@@ -1,0 +1,156 @@
+/* ================= ANIMALS ================= */
+// Procedural low-poly wildlife. Each beast faces +z in its own space; legs are two-bone IK chains that step on the ground.
+const BEAST_DEF = {
+  horse: { len: 1.75, bw: 0.3, bh: 0.38, back: 1.3, hipH: 1.14, legT: 0.12, legB: 0.065, uLeg: 0.55, lLeg: 0.55, neckL: 0.78, neckA: 0.85, neckR: 0.15, headL: 0.56, headR: 0.11, ear: [0.035, 0.13], tail: 'hair', tailL: 0.75, cols: [0x6a4630, 0x4a2e1e, 0x8a5a36, 0x3a3330, 0xb8b0a4, 0x2a2420], mane: 0x24180f, hoof: 0x2a2420, stride: 2.0, lift: 0.14 },
+  deer: { len: 1.05, bw: 0.18, bh: 0.23, back: 1.0, hipH: 0.88, legT: 0.055, legB: 0.03, uLeg: 0.43, lLeg: 0.46, neckL: 0.52, neckA: 1.0, neckR: 0.075, headL: 0.3, headR: 0.07, ear: [0.035, 0.12], tail: 'short', tailL: 0.12, cols: [0x9a6a3e, 0x8a5c34, 0xa87848], belly: 0xe8dcc4, hoof: 0x2a2420, antlers: true, stride: 1.5, lift: 0.12 },
+  lion: { len: 1.2, bw: 0.2, bh: 0.22, back: 0.74, hipH: 0.64, legT: 0.08, legB: 0.055, uLeg: 0.33, lLeg: 0.33, neckL: 0.3, neckA: 0.35, neckR: 0.11, headL: 0.26, headR: 0.15, ear: [0.04, 0.05], tail: 'thin', tailL: 0.85, cols: [0xc8955a, 0xb88550, 0xd0a066], belly: 0xead8bc, hoof: 0x9a7a56, paw: true, stride: 1.3, lift: 0.1 },
+  rabbit: { len: 0.3, bw: 0.095, bh: 0.1, back: 0.17, hipH: 0.12, legT: 0.028, legB: 0.02, uLeg: 0.07, lLeg: 0.08, neckL: 0.05, neckA: 0.9, neckR: 0.045, headL: 0.1, headR: 0.055, ear: [0.022, 0.13], tail: 'puff', tailL: 0.05, cols: [0x8a7a68, 0x6a5a4a, 0xa89880, 0xd8d0c4], belly: 0xd8ccb8, hoof: 0x6a5a4a, hop: true, stride: 0.55, lift: 0.05 },
+  chicken: { bird: true, cols: [0xf0ece4, 0x9a5a2a, 0x6a4a2a, 0xd8c8a8], comb: 0xd02a1a, leg: 0xd8a830, stride: 0.3 }
+};
+const UNIT_CYL = {}; function unitCyl(rt, rb, n = 6) { const k = rt + '|' + rb + '|' + n; return UNIT_CYL[k] || (UNIT_CYL[k] = new THREE.CylinderGeometry(rt, rb, 1, n).translate(0, 0.5, 0)); }
+const _bA = new V3(), _bB = new V3(), _bM = new V3(), _bE = new V3(), _bP = new V3(), _bQ = new V3();
+function limb(mesh, a, b, ref) { orientTo(mesh, a, b, ref); mesh.scale.set(1, Math.max(0.001, a.distanceTo(b)), 1); }
+
+class Beast {
+  constructor(o) {
+    this.sp = o.sp; this.D = BEAST_DEF[o.sp] || BEAST_DEF.deer; this.scene = o.scene === undefined ? scene : o.scene; this.beast = true; this.net = true;
+    this.pos = (o.pos || new V3()).clone(); this.vel = new V3(); this.yaw = o.yaw || 0; this.faceYaw = this.yaw; this.rYaw = this.yaw;
+    this.alive = true; this.state = 'active'; this.gone = false; this.deadT = 0; this.hp = 100; this.missing = new Set(); this.equip = {}; this.combat = { st: 'idle', dir: 'right' };
+    this.joints = {}; this.prevJ = {}; for (const n of JOINTS) { this.joints[n] = new V3(); this.prevJ[n] = new V3(); }
+    this.phase = Math.random() * 6; this.grazeT = rand(2, 6); this.graze = 0; this.bite = -1; this.fall = 0; this.flinch = new V3(); this.flinchV = new V3(); this.y = 0; this.ear = 0;
+    this.rag = null; this.cape = null; this.weaponObj = null; this.offObj = null; this.ring = null; this.tag = null; this.charging = 0; this.sleeping = false; this.rider = 0;
+    this.seed = o.seed || Math.floor(Math.random() * 1e6); this.stag = this.D.antlers && (this.seed % 2 === 0);
+    this.build(); if (this.scene) this.scene.add(this.root); this.pose(0);
+  }
+  M(c) { return new THREE.MeshStandardMaterial({ color: c, roughness: 0.92 }); }
+  build() {
+    const D = this.D, g = this.root = new THREE.Group(); const col = D.cols[this.seed % D.cols.length]; const m = this.M(col); this.mat = m;
+    const add = (geo, mt) => { const x = new THREE.Mesh(geo, mt); x.castShadow = true; g.add(x); return x; };
+    if (D.bird) {
+      this.body = add(new THREE.SphereGeometry(1, 10, 8), m); this.body.scale.set(0.12, 0.12, 0.16);
+      this.headM = add(new THREE.SphereGeometry(0.058, 8, 6), m); this.beak = add(new THREE.ConeGeometry(0.018, 0.05, 5), this.M(0xe0a030)); this.comb = add(new THREE.BoxGeometry(0.012, 0.045, 0.06), this.M(D.comb));
+      this.tailM = add(new THREE.ConeGeometry(0.07, 0.14, 5), m); this.wings = [-1, 1].map(() => { const w = add(new THREE.SphereGeometry(1, 6, 5), m); w.scale.set(0.025, 0.07, 0.11); return w; });
+      this.legs = [-1, 1].map(side => ({ side, front: false, up: add(unitCyl(0.012, 0.012, 4), this.M(D.leg)), lo: add(unitCyl(0.009, 0.009, 4), this.M(D.leg)), off: side < 0 ? 0 : 0.5 }));
+      return;
+    }
+    this.body = add(new THREE.SphereGeometry(1, 12, 9), m); this.body.scale.set(D.bw, D.bh, D.len / 2);
+    if (D.belly) { this.bellyM = add(new THREE.SphereGeometry(1, 10, 7), this.M(D.belly)); this.bellyM.scale.set(D.bw * 0.85, D.bh * 0.7, D.len * 0.4); }
+    this.neckM = add(unitCyl(D.neckR * 0.8, D.neckR, 7), m);
+    this.headM = add(D.sp === 'lion' || D.paw ? new THREE.SphereGeometry(1, 10, 8) : unitCyl(D.headR * 0.65, D.headR, 7), m);
+    if (D.paw) { this.headM.scale.setScalar(D.headR); this.muzzle = add(new THREE.SphereGeometry(1, 8, 6), this.M(D.belly)); this.muzzle.scale.set(D.headR * 0.55, D.headR * 0.45, D.headR * 0.55); }
+    this.ears = [-1, 1].map(() => add(new THREE.ConeGeometry(D.ear[0], D.ear[1], 5), m));
+    if (D.mane) { this.maneM = add(new THREE.BoxGeometry(0.05, 1, 0.13).translate(0, 0.5, 0), this.M(D.mane)); }
+    this.tailM = add(D.tail === 'puff' ? new THREE.SphereGeometry(D.tailL, 6, 5) : unitCyl(D.tail === 'hair' ? 0.07 : 0.025, D.tail === 'hair' ? 0.035 : 0.035, 5), D.tail === 'hair' ? this.M(D.mane) : D.tail === 'puff' ? this.M(0xf4f0e8) : m);
+    if (D.tail === 'thin') { this.tuft = add(new THREE.SphereGeometry(0.045, 6, 5), this.M(0x4a3020)); }
+    if (this.stag) { this.antl = []; for (let i = 0; i < 6; i++) this.antl.push(add(unitCyl(0.008, 0.014, 4), this.M(0xd8c8a0))); }
+    const lm = this.M(col), hm = this.M(D.hoof);
+    this.legs = [];
+    for (const front of [true, false]) for (const side of [-1, 1]) {
+      const L = { front, side, up: add(unitCyl(D.legT * 0.8, D.legT, 6), lm), lo: add(unitCyl(D.legB, D.legB * 1.15, 6), lm), hoof: add(D.paw ? new THREE.SphereGeometry(D.legB * 1.5, 6, 5) : unitCyl(D.legB * 1.15, D.legB * 1.3, 6), hm) };
+      L.off = front ? (side < 0 ? 0 : 0.5) : (side < 0 ? 0.25 : 0.75); this.legs.push(L);
+    }
+  }
+  /* world-space saddle point and forward for riders */
+  saddle(out) { const D = this.D; return this.root.localToWorld(out.set(0, D.back + D.bh * 0.85 + this.y, -0.08)); }
+  get fwd() { return _bQ.set(Math.sin(this.rYaw), 0, Math.cos(this.rYaw)); }
+  netUpdate(dt) {
+    if (this.gone) return;
+    const sp = Math.hypot(this.vel.x, this.vel.z);
+    if (this.state === 'dead') { this.deadT += dt; this.fall = Math.min(1, this.fall + dt * 2.6); }
+    else {
+      this.phase += dt * sp / this.D.stride * Math.PI * 2 * (this.D.hop ? 0.8 : 1);
+      if (sp < 0.15) { this.grazeT -= dt; if (this.grazeT < 0) { this.grazeT = this.graze > 0.5 ? rand(3, 8) : rand(2, 5); this.grazeTo = this.graze > 0.5 ? 0 : 1; } } else { this.grazeTo = 0; this.grazeT = rand(1, 4); }
+      if (this.sp === 'lion') this.grazeTo = 0;
+      this.graze += ((this.grazeTo || 0) - this.graze) * Math.min(1, dt * 2.5);
+      if (this.bite >= 0) { this.bite += dt; if (this.bite > 0.45) this.bite = -1; }
+      this.flinchV.addScaledVector(this.flinch, -120 * dt).multiplyScalar(Math.pow(0.002, dt)); this.flinch.addScaledVector(this.flinchV, dt);
+    }
+    const k = Math.min(1, dt * 8); this.rYaw += angWrap(this.yaw - this.rYaw) * k;
+    this.speed = sp; this.pose(dt);
+  }
+  pose(dt) {
+    const D = this.D, g = this.root; g.position.set(this.pos.x + this.flinch.x, 0, this.pos.z + this.flinch.z); g.rotation.set(0, this.rYaw, 0);
+    const sp = this.speed || 0, run = this.sp === 'horse' ? 3.8 : this.sp === 'chicken' ? 1.8 : this.sp === 'rabbit' ? 2 : 3.2; const gal = clamp((sp - run * 0.6) / (run * 0.6), 0, 1);
+    const ph = this.phase, mv = clamp(sp / 1.2, 0, 1);
+    if (this.fall > 0) { g.rotation.z = (this.seed % 2 ? 1 : -1) * ease(this.fall) * Math.PI / 2; g.position.y = (D.bird ? 0.12 : D.bw * 0.9) * ease(this.fall); }
+    if (D.bird) return this.poseBird(sp, ph, mv);
+    let bob = (D.hop ? Math.abs(Math.sin(ph)) * 0.09 * mv : Math.abs(Math.sin(ph * 2)) * 0.025 * mv * (1 + gal)) + (this.sleeping ? -D.hipH * 0.5 : 0);
+    const pitch = gal * Math.sin(ph * 2 + 0.6) * 0.09 + (D.hop ? Math.sin(ph) * 0.2 * mv : 0);
+    this.y = bob; const cy = D.back + bob;
+    this.body.position.set(0, cy, 0); this.body.rotation.set(-pitch, 0, 0);
+    if (this.bellyM) { this.bellyM.position.set(0, cy - D.bh * 0.3, 0); this.bellyM.rotation.set(-pitch, 0, 0); }
+    // legs
+    const gaitOff = gal > 0.5 ? [0, 0.12, 0.55, 0.67] : D.hop ? [0, 0, 0.5, 0.5] : null;
+    this.legs.forEach((L, i) => {
+      const zf = (L.front ? 1 : -1) * D.len * 0.34, hy = D.hipH + bob + zf * Math.sin(pitch);
+      _bA.set(L.side * D.bw * 0.62, hy, zf);
+      const off = gaitOff ? gaitOff[i] : L.off; const a = (ph / (Math.PI * 2) + off) * Math.PI * 2;
+      const sw = Math.sin(a) * D.stride * 0.32 * mv * (1 + gal * 0.5), lift = Math.max(0, Math.cos(a)) * D.lift * mv * (1 + gal);
+      _bE.set(L.side * D.bw * 0.55, Math.max(0, lift) + (D.legB * 1.2), zf + sw);
+      if (this.fall > 0) { _bE.set(L.side * D.bw * 0.55 + L.side * this.fall * 0.25, hy - (D.uLeg + D.lLeg) * 0.95, zf + (L.front ? 0.15 : -0.15) * this.fall); }
+      if (this.sleeping) _bE.set(L.side * D.bw * 0.8, D.legB, zf + (L.front ? 0.25 : -0.1));
+      _bP.set(0, 0.2, L.front ? 1 : -1);
+      ik2(_bA, _bE, D.uLeg, D.lLeg, _bP, _bM, _bB);
+      limb(L.up, _bA, _bM, _bP); limb(L.lo, _bM, _bB, _bP);
+      if (L.hoof) { if (D.paw) L.hoof.position.copy(_bB); else { _bE.copy(_bB); _bE.y -= D.legB * 1.2; limb(L.hoof, _bE, _bB, _bP); } }
+      if (i === 0) { this._fl = (this._fl || new V3()).copy(_bB); this._sh = (this._sh || new V3()).copy(_bA); } if (i === 2) { this._hl = (this._hl || new V3()).copy(_bB); this._hp = (this._hp || new V3()).copy(_bA); }
+    });
+    // neck and head
+    let na = D.neckA - this.graze * (D.neckA + 0.75) - (this.state === 'dead' ? 0.6 : 0); let reach = 0;
+    if (this.bite >= 0) { const t = this.bite / 0.45; reach = Math.sin(Math.PI * t) * 0.22; na -= Math.sin(Math.PI * t) * 0.35; }
+    if (this.sleeping) na = 0.05;
+    _bA.set(0, cy + D.bh * 0.45, D.len * 0.4 + reach * 0.3); _bB.set(0, _bA.y + Math.sin(na) * D.neckL, _bA.z + Math.cos(na) * D.neckL + reach);
+    limb(this.neckM, _bA, _bB, _bP.set(0, 0, 1)); this._neck = (this._neck || new V3()).copy(_bA);
+    if (this.maneM) { limb(this.maneM, _bA, _bB, _bP.set(0, 1, 0)); this.maneM.position.y += D.neckR * 0.85; this.maneM.position.z -= D.neckR * 0.3; }
+    const ha = na - (D.paw ? 0.25 : 1.75) + (this.sp === 'rabbit' ? 1.2 : 0);
+    _bE.set(0, _bB.y + Math.sin(ha) * D.headL, _bB.z + Math.cos(ha) * D.headL);
+    if (D.paw) { this.headM.position.lerpVectors(_bB, _bE, 0.4); this.muzzle.position.lerpVectors(_bB, _bE, 0.95); this.muzzle.position.y -= D.headR * 0.25; }
+    else limb(this.headM, _bB, _bE, _bP.set(0, 1, 0));
+    this._head = (this._head || new V3()).copy(_bE);
+    const eb = D.paw ? this.headM.position : _bB;
+    this.ears.forEach((e, i) => { const s = i ? 1 : -1; e.position.set(s * D.headR * 0.6, eb.y + D.headR * (D.paw ? 0.85 : 0.9) + D.ear[1] * 0.3, eb.z + (D.paw ? 0 : 0.02)); e.rotation.set(this.sp === 'rabbit' ? -0.25 - this.graze * 0.6 : -0.2, 0, s * (this.sp === 'rabbit' ? 0.12 : 0.35)); });
+    if (this.antl) { const b = _bB, pts = [[0, 0, 0, 0.12, 0.2, -0.05], [0.12, 0.2, -0.05, 0.2, 0.36, -0.12], [0.12, 0.2, -0.05, 0.08, 0.32, 0.06]]; let i = 0; for (const s of [-1, 1]) for (const p of pts) { _bA.set(b.x + s * (0.04 + p[0]), b.y + 0.05 + p[1], b.z + p[2]); _bM.set(b.x + s * (0.04 + p[3]), b.y + 0.05 + p[4], b.z + p[5]); limb(this.antl[i++], _bA, _bM, _bP.set(0, 0, 1)); } }
+    // tail
+    const sway = Math.sin(G.time * (this.sp === 'lion' ? 1.6 : 2.4) + this.seed) * 0.25;
+    _bA.set(0, cy + D.bh * 0.45, -D.len * 0.48);
+    if (D.tail === 'puff') this.tailM.position.copy(_bA).add(_bB.set(0, 0, -0.01));
+    else { const droop = D.tail === 'thin' ? 0.55 : D.tail === 'hair' ? 1.1 : 0.2; _bB.set(sway * D.tailL * 0.5, _bA.y - Math.sin(droop) * D.tailL + gal * 0.25, _bA.z - Math.cos(droop) * D.tailL * 0.9); limb(this.tailM, _bA, _bB, _bP.set(0, 0, 1)); if (this.tuft) this.tuft.position.copy(_bB); }
+    this.syncJ();
+  }
+  poseBird(sp, ph, mv) {
+    const D = this.D; const bob = Math.abs(Math.sin(ph)) * 0.025 * mv; const cy = 0.3 + bob - (this.sleeping ? 0.12 : 0); this.y = bob;
+    this.body.position.set(0, cy, 0); this.body.rotation.set(-0.2 + mv * 0.15, 0, 0);
+    const peck = this.graze > 0.3 ? Math.max(0, Math.sin(G.time * 9 + this.seed)) * 0.12 * this.graze : 0;
+    const hx = 0, hy = cy + 0.15 - this.graze * 0.2 - peck, hz = 0.13 + this.graze * 0.06 + peck * 0.4;
+    this.headM.position.set(hx, hy, hz); this.beak.position.set(hx, hy - 0.01, hz + 0.06); this.beak.rotation.set(Math.PI / 2 + 0.2, 0, 0); this.comb.position.set(hx, hy + 0.05, hz - 0.005);
+    this.tailM.position.set(0, cy + 0.06, -0.16); this.tailM.rotation.set(-2.2, 0, 0);
+    const flap = mv > 0.6 ? Math.sin(G.time * 30) * 0.6 : 0; this.wings.forEach((w, i) => { const s = i ? 1 : -1; w.position.set(s * 0.11, cy + 0.01, -0.01); w.rotation.set(0, 0, s * (0.15 + Math.max(0, flap))); });
+    this.legs.forEach(L => { const a = ph + L.off * Math.PI * 2; _bA.set(L.side * 0.05, cy - 0.08, 0); _bE.set(L.side * 0.05, Math.max(0, Math.cos(a)) * 0.04 * mv, Math.sin(a) * 0.09 * mv); limb(L.up, _bA, _bE, _bP.set(0, 0, 1)); L.lo.visible = false; if (this.fall > 0 || this.sleeping) L.up.visible = !this.sleeping; });
+    this._head = (this._head || new V3()).copy(this.headM.position); this._neck = (this._neck || new V3()).set(0, cy + 0.08, 0.08);
+    this._fl = (this._fl || new V3()).set(0.05, 0, 0); this._hl = (this._hl || new V3()).set(-0.05, 0, 0); this._sh = (this._sh || new V3()).set(0, cy, 0.08); this._hp = (this._hp || new V3()).set(0, cy, -0.08);
+    this.syncJ();
+  }
+  syncJ() {
+    const g = this.root; g.updateMatrixWorld(true); const J = this.joints; const W = (v, o) => g.localToWorld(o.copy(v));
+    W(this.body.position, J.pelvis); W(this._neck, J.neck); W(this._neck, J.sternum); W(this._head, J.headTop); J.face.copy(J.headTop);
+    for (const n of ['shL', 'shR', 'elL', 'elR']) W(this._sh, J[n]); W(this._fl, J.haL); W(this._fl, J.haR);
+    for (const n of ['hipL', 'hipR', 'knL', 'knR']) W(this._hp, J[n]); for (const n of ['ftL', 'ftR', 'toL', 'toR']) W(this._hl, J[n]);
+  }
+  applyImpulse(d, f) { this.flinchV.x += d.x * f * 0.15; this.flinchV.z += d.z * f * 0.15; }
+  pain() { if (Math.random() < 0.6) beastCry(this); }
+  die() { if (!this.alive) return; this.alive = false; this.state = 'dead'; this.fall = 0.001; this.deadT = 0; this.bite = -1; if (this.ring) this.ring.visible = false; }
+  knockdown() { } getUp() { } freeze() { } unfreeze() { } setCarry() { } rebuild() { } syncJoints() { } orient() { if (this.tag) this.tag.position.set(this.pos.x, this.D.bird ? 0.95 : (this.D.back || 0.5) + 0.95, this.pos.z); if (this.ring) { this.ring.position.set(this.pos.x, 0.02, this.pos.z); } }
+  dispose() { this.gone = true; if (this.scene) this.scene.remove(this.root); if (this.tag) this.scene.remove(this.tag); if (this.ring) this.scene.remove(this.ring); }
+}
+function beastCry(b) {
+  const p = b.joints.headTop;
+  switch (b.sp) {
+    case 'horse': SFX.tone({ f: 620, f2: 380, dur: 0.5, v: 0.12, type: 'sawtooth', pos: p }); SFX.tone({ f: 540, f2: 300, dur: 0.6, v: 0.08, type: 'square', pos: p }); break;
+    case 'lion': SFX.noise({ dur: 0.7, f: 260, f2: 140, q: 2, v: 0.35, type: 'lowpass', pos: p, a: 0.06 }); SFX.tone({ f: 120, f2: 80, dur: 0.6, v: 0.16, type: 'sawtooth', pos: p }); break;
+    case 'deer': SFX.tone({ f: 900, f2: 500, dur: 0.25, v: 0.08, type: 'triangle', pos: p }); break;
+    case 'chicken': for (let i = 0; i < 3; i++) setTimeout(() => SFX.tone({ f: 1100 + Math.random() * 300, f2: 800, dur: 0.07, v: 0.07, type: 'square', pos: p }), i * 90); break;
+    case 'rabbit': SFX.tone({ f: 1800, f2: 1400, dur: 0.08, v: 0.05, type: 'triangle', pos: p }); break;
+  }
+}
+/* a dead animal lying on its side, for carcass items */
+function carcassModel(sp) { const b = new Beast({ sp, scene: null, seed: 7 }); b.alive = false; b.state = 'dead'; b.fall = 1; b.pos.set(0, 0, 0); b.pose(0); const g = new THREE.Group(); g.add(b.root); return g; }

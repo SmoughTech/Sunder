@@ -328,6 +328,28 @@ defItem('branch', { name: 'Branch', slot: null, cat: 'Carried', desc: 'Carried i
 defItem('log', { name: 'Log', slot: null, cat: 'Carried', desc: 'Carried in both arms, one at a time.' });
 defItem('bag', { name: 'Bag', slot: null, cat: 'Container', desc: 'Dropped on death.' });
 defItem('fiber', { name: 'Plant Fiber', slot: null, cat: 'Resource', desc: 'Gathered from tall fiber grass. Woven into clothes and torches.' });
+defItem('plank', { name: 'Plank', slot: null, cat: 'Building', desc: 'Sawn from a log at a crafting table. Used for floors, doors, beds and roofs.' });
+defItem('carcass_rabbit', { name: 'Rabbit Carcass', slot: null, cat: 'Game', desc: 'Skin it with a knife (crafting panel) for meat and a pelt.' });
+defItem('carcass_chicken', { name: 'Chicken Carcass', slot: null, cat: 'Game', desc: 'Pluck it with a knife (crafting panel) for meat and feathers.' });
+defItem('carcass_deer', { name: 'Deer Carcass', slot: null, cat: 'Game', desc: 'Too heavy to carry. Press E with a knife to butcher it.' });
+defItem('carcass_lion', { name: 'Mountain Lion Carcass', slot: null, cat: 'Game', desc: 'Press E with a knife to butcher it.' });
+defItem('carcass_horse', { name: 'Horse Carcass', slot: null, cat: 'Game', desc: 'Press E with a knife to butcher it.' });
+defItem('skinned_rabbit', { name: 'Skinned Rabbit', slot: null, cat: 'Food', food: 5, desc: 'Cook it on a campfire. Also tames mountain lions.' });
+defItem('cooked_rabbit', { name: 'Roast Rabbit', slot: null, cat: 'Food', food: 30, desc: 'Crisp and filling.' });
+defItem('plucked_chicken', { name: 'Plucked Chicken', slot: null, cat: 'Food', food: 5, desc: 'Cook it on a campfire.' });
+defItem('roast_chicken', { name: 'Roast Chicken', slot: null, cat: 'Food', food: 35, desc: 'The best meal around.' });
+defItem('venison', { name: 'Raw Venison', slot: null, cat: 'Food', food: 5, desc: 'Cook it on a campfire. Mountain lions love it.' });
+defItem('venison_steak', { name: 'Venison Steak', slot: null, cat: 'Food', food: 25, desc: 'Rich and lean.' });
+defItem('lion_meat', { name: 'Raw Lion Meat', slot: null, cat: 'Food', food: 4, desc: 'Tough. Cook it first.' });
+defItem('lion_steak', { name: 'Lion Steak', slot: null, cat: 'Food', food: 22, desc: 'Chewy.' });
+defItem('horse_meat', { name: 'Raw Horse Meat', slot: null, cat: 'Food', food: 4, desc: 'Cook it first.' });
+defItem('horse_steak', { name: 'Horse Steak', slot: null, cat: 'Food', food: 22, desc: 'Filling.' });
+defItem('rabbit_pelt', { name: 'Rabbit Pelt', slot: null, cat: 'Hide', desc: 'Three make a fur hood.' });
+defItem('feather', { name: 'Feather', slot: null, cat: 'Resource', desc: 'Light and soft. Fletching comes later.' });
+defItem('deer_hide', { name: 'Deer Hide', slot: null, cat: 'Hide', desc: 'Stitch it into leather caps, boots, pants and jerkins at a crafting table.' });
+defItem('lion_pelt', { name: 'Lion Pelt', slot: null, cat: 'Hide', desc: 'Make a cape out of it at a crafting table.' });
+defItem('horse_hide', { name: 'Horse Hide', slot: null, cat: 'Hide', desc: 'Thick hide.' });
+defItem('cape_lion', { name: 'Lion Pelt Cape', slot: 'back', cat: 'Cape', armor: { torso: 0.04 }, cape: { c: 0xc8955a, len: 0.75 } });
 defItem('charcoal', { name: 'Charcoal', slot: null, cat: 'Resource', desc: 'What is left of food forgotten on the fire. Useful later.' });
 defItem('berries', { name: 'Berries', slot: null, cat: 'Food', food: 6, desc: 'Eat raw.' });
 defItem('mushroom', { name: 'Mushroom', slot: null, cat: 'Food', food: 3, desc: 'Better roasted on a campfire.' });
@@ -525,6 +547,15 @@ function resourceModel(id) {
   else if (id === 'branch') { const st = mk(cyl(0.018, 0.024, 1.0, 5), mat(0x6a4a30)); st.rotation.z = Math.PI / 2; g.add(st); for (const [x, a] of [[0.2, 0.6], [-0.15, -0.7], [0.38, -0.5]]) { const t = mk(cyl(0.008, 0.012, 0.25, 4), mat(0x6a4a30), x, 0.04, 0); t.rotation.set(0, 0, Math.PI / 2 + a); t.position.z = a * 0.05; g.add(t); } { const lf = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x3f5f2a), 0.48, 0.03, 0.02); lf.scale.set(0.07, 0.05, 0.06); g.add(lf); } }
   else if (id === 'log') { const l = mk(cyl(0.16, 0.17, 1.4, 10), mat(0x5a3f28, { rough: 1 })); l.rotation.z = Math.PI / 2; g.add(l); for (const sx of [-0.701, 0.701]) { const e = mk(cyl(0.15, 0.15, 0.004, 10), mat(0xc8a070)); e.rotation.z = Math.PI / 2; e.position.x = sx; g.add(e); } }
   else if (id === 'fiber') { for (let i = 0; i < 7; i++) { const b = mk(cyl(0.006, 0.008, 0.45, 4), mat(0xb8a868)); b.rotation.z = Math.PI / 2 + rand(-0.15, 0.15); b.position.set(0, (i % 3) * 0.012, (i - 3) * 0.008); g.add(b); } { const tie = mk(cyl(0.03, 0.03, 0.03, 6), mat(0x6a5a3a)); tie.rotation.z = Math.PI / 2; g.add(tie); } }
+  else if (id === 'plank') { const p = mk(box(0.9, 0.04, 0.16), mat(0xb08a5a, { rough: 1 })); p.position.y = 0.02; g.add(p); const p2 = mk(box(0.9, 0.04, 0.16), mat(0xa07a4a, { rough: 1 })); p2.position.set(0.04, 0.06, 0.03); p2.rotation.y = 0.08; g.add(p2); }
+  else if (id.startsWith('carcass_')) { g.add(carcassModel(id.slice(8))); }
+  else if (['skinned_rabbit', 'plucked_chicken', 'venison', 'lion_meat', 'horse_meat', 'cooked_rabbit', 'roast_chicken', 'venison_steak', 'lion_steak', 'horse_steak'].includes(id)) {
+    const ck = /cooked|roast|steak/.test(id), poultry = /rabbit|chicken/.test(id); const m = mat(ck ? 0x8a4a20 : id === 'plucked_chicken' ? 0xf0d0b0 : 0xb0383a, { rough: 0.7 });
+    if (poultry) { const b = mk(sph(0.08, 8), m); b.scale.set(1, 0.7, 1.3); b.position.y = 0.05; g.add(b); for (const s of [-1, 1]) { const l = mk(cyl(0.022, 0.012, 0.09, 6), m); l.rotation.x = 1.2; l.position.set(s * 0.04, 0.04, -0.1); g.add(l); } }
+    else { const b = mk(sph(0.08, 8), m); b.scale.set(1.3, 0.35, 0.9); b.position.y = 0.03; g.add(b); const f = mk(sph(0.05, 6), mat(ck ? 0x6a3416 : 0xf0e0d0)); f.scale.set(1, 0.3, 0.6); f.position.set(0.06, 0.04, 0.02); g.add(f); }
+  }
+  else if (['rabbit_pelt', 'deer_hide', 'lion_pelt', 'horse_hide'].includes(id)) { const c = { rabbit_pelt: 0x9a8a78, deer_hide: 0xa87848, lion_pelt: 0xc8955a, horse_hide: 0x5a3a26 }[id]; const sz = id === 'rabbit_pelt' ? 0.16 : 0.3; const h = mk(box(sz * 1.4, 0.015, sz), mat(c, { rough: 1 })); h.position.y = 0.01; h.rotation.y = 0.3; g.add(h); const f = mk(box(sz * 0.9, 0.02, sz * 0.6), mat(c, { rough: 1 })); f.position.set(0.02, 0.025, 0.01); f.rotation.y = -0.2; g.add(f); }
+  else if (id === 'feather') { const q = mk(cyl(0.003, 0.003, 0.18, 4), mat(0xe8e0d0)); q.rotation.z = Math.PI / 2; g.add(q); const v = mk(sph(0.03, 6), mat(0xf4f0e8)); v.scale.set(2.2, 0.15, 0.7); v.position.x = 0.02; g.add(v); }
   else if (id === 'charcoal') { const s = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x1a1714, { rough: 1 })); s.scale.set(0.06, 0.045, 0.05); g.add(s); }
   else if (id === 'bandage') { const m = mat(0xe8e0cc, { rough: 1 }); const r = mk(cyl(0.05, 0.05, 0.07, 12), m); r.rotation.z = Math.PI / 2; g.add(r); const tail = mk(box(0.12, 0.004, 0.06), m, 0.07, -0.045, 0); g.add(tail); const core = mk(cyl(0.018, 0.018, 0.072, 8), mat(0xc8b89a)); core.rotation.z = Math.PI / 2; g.add(core); }
   else if (id === 'berries') { const m = mat(0xb0182a, { rough: 0.4 }); for (let i = 0; i < 9; i++) g.add(mk(sph(0.022, 6), m, rand(-0.04, 0.04), 0.02 + rand(0, 0.03), rand(-0.04, 0.04))); g.add(mk(box(0.06, 0.004, 0.03), mat(0x3d6a2a), 0, 0.055, 0)); }
@@ -535,7 +566,7 @@ function resourceModel(id) {
   return g;
 }
 function buildItemModel(id) {
-  if (['stone', 'branch', 'log', 'bag', 'fiber', 'bandage', 'charcoal', 'berries', 'mushroom', 'mushroom_cooked', 'carrot', 'carrot_cooked', 'onion', 'onion_cooked'].includes(id)) return resourceModel(id);
+  if (['stone', 'branch', 'log', 'bag', 'fiber', 'bandage', 'plank', 'carcass_rabbit', 'carcass_chicken', 'carcass_deer', 'carcass_lion', 'carcass_horse', 'skinned_rabbit', 'plucked_chicken', 'venison', 'lion_meat', 'horse_meat', 'cooked_rabbit', 'roast_chicken', 'venison_steak', 'lion_steak', 'horse_steak', 'rabbit_pelt', 'deer_hide', 'lion_pelt', 'horse_hide', 'feather', 'charcoal', 'berries', 'mushroom', 'mushroom_cooked', 'carrot', 'carrot_cooked', 'onion', 'onion_cooked'].includes(id)) return resourceModel(id);
   const d = ITEMS[id]; if (!d) return new THREE.Group();
   if (d.slot === 'main' || d.slot === 'off') return weaponModel(id);
   return armorModel(id);

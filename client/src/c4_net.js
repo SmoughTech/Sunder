@@ -206,6 +206,7 @@ function makeTag(text, color) {
 function tagColor(e) { if (e.flagged) return '#ff5a4a'; if (e.look.team === 'bandit') return '#ff8a6a'; if (e.look.team === 'law') return '#8fc0ff'; if (e.look.kind === 'player') return e.id === Net.myId ? '#f3d998' : '#ffffff'; return '#d8d0bc'; }
 function refreshTag(e) {
   const c = e.c; if (c.tag) { c.scene.remove(c.tag); c.tag = null; }
+  if (c.beast) { if (!e.look.owner) return; c.tag = makeTag(`${e.look.owner}'s ${e.look.name.toLowerCase()}`, e.look.owner === Net.name ? '#b8f0a0' : '#d8d0b8'); c.tag.scale.multiplyScalar(0.8); c.scene.add(c.tag); return; }
   if (e.look.kind === 'civ' && !e.flagged) return;
   c.tag = makeTag(e.look.name + (e.flagged ? ' ⚑' : ''), tagColor(e)); c.scene.add(c.tag);
 }
@@ -214,6 +215,11 @@ function refreshTag(e) {
 const TEAM_RING = { bandit: 0xd04030, law: 0x4a8fe0 };
 function onLook(L) {
   let e = Net.chars.get(L.id);
+  if (L.sp) {
+    if (e && e.c.beast) { e.look = L; refreshTag(e); return e; }
+    const c = new Beast({ sp: L.sp, seed: L.id * 7919 }); e = { id: L.id, c, look: L, buf: [], flagged: false, seen: 0, hp: 100 }; Net.chars.set(L.id, e); refreshTag(e);
+    if (L.st === 'dead') c.die(); return e;
+  }
   if (!e) {
     const isMe = L.id === Net.myId;
     const c = new Character({ team: L.team, name: L.name, isPlayer: isMe, pos: new V3(0, 0, 0), equip: Object.assign({}, L.equip), hp: 100, skin: L.app.skin, hair: L.app.hair, hairStyle: L.app.hairStyle, beard: L.app.beard, voice: L.kind === 'civ' ? rand(420, 680) : rand(260, 420) });
@@ -241,6 +247,13 @@ function removeChar(id) { const e = Net.chars.get(id); if (!e) return; e.c.dispo
 
 function applyRow(e, r, isMe) {
   const c = e.c; const st = ST_N[r[6]];
+  if (c.beast) {
+    c.rider = r[22] || 0; e.hp = r[12];
+    if (!(c.rider && c.rider === Net.myId && Net.ride)) { c.vel.set(r[4], 0, r[5]); c.pos.set(r[1], 0, r[2]); c.yaw = r[3]; }
+    if (st === 'dead' && c.alive) c.die(); if (r[15] >= 0 && r[15] < 0.2 && c.bite < 0) c.bite = r[15];
+    return;
+  }
+  c.sleeping = !!(r[14] & 64); { const me2 = r[22] ? Net.chars.get(r[22]) : null; c.mountC = me2 && me2.c.beast ? me2.c : null; }
   c.vel.set(r[4], 0, r[5]);
   if (!isMe || st !== 'active' || c.state !== 'active') { c.pos.set(r[1], 0, r[2]); }
   if (!isMe) { c.yaw = r[3]; c.faceYaw = r[3]; }
@@ -332,7 +345,13 @@ function predict(dt) {
   const yaw = Math.atan2(aim.x - c.pos.x, aim.z - c.pos.z);
   Net.inp = { mx, mz, ax: +aim.x.toFixed(2), ay: +aim.y.toFixed(2), az: +aim.z.toFixed(2), run: !!(K.ShiftLeft || K.ShiftRight), yaw, blk: !G.uiFocus && !G.invOpen && Input.rDown && !Build.type, bdir: Input.dir, crouch: !G.uiFocus && !!(K.ControlLeft || K.ControlRight) };
   if (Net.climb && (c.state !== 'active' || Net.you.st !== 'active')) { Net.climb = null; c.climbU = -1; }
-  if (Net.climb) {
+  const mountE = Net.mountId ? Net.chars.get(Net.mountId) : null;
+  if (mountE && Net.ride && c.state === 'active' && Net.you.st === 'active') {
+    const v = SH.rideStep(Net.ride, mx, mz, !!(K.ShiftLeft || K.ShiftRight), dt); c.vel.set(v[0], 0, v[1]);
+    c.pos.x += v[0] * dt; c.pos.z += v[1] * dt; circleObstaclesY(c.pos, 0.5, 0);
+    c.faceYaw = yaw; c.yaw += clamp(angWrap(yaw - c.yaw), -8 * dt, 8 * dt); Net.localY = 0; Net.localVy = 0; c.airY = 0; c.groundY = 0; Net.ground = 0; c.climbU = -1; c.rollU = -1;
+    const h = mountE.c; h.pos.copy(c.pos); h.yaw = Net.ride.yaw; h.vel.copy(c.vel); c.mountC = h;
+  } else if (Net.climb) {
     // climbing: follow the shared climb path
     Net.climb.t += dt; const cl = Net.climb.cl, u = Math.min(1, Net.climb.t / cl.dur), p = SH.climbPath(cl, u);
     c.pos.x = p.x; c.pos.z = p.z; Net.localY = p.y; Net.localVy = 0; c.vel.set(0, 0, 0); c.climbU = u; c.climbData = cl; c.yaw = c.faceYaw = Math.atan2(cl.dx, cl.dz); c.airY = 0; c.groundY = p.y; Net.ground = p.y;
@@ -363,13 +382,14 @@ function predict(dt) {
   Net.sendT += dt;
   if (Net.sendT >= 1 / 30) {
     Net.sendT = 0; const m = Object.assign({ t: 'in', seq: ++Net.seq }, Net.inp, Net.queued); Net.queued = {};
-    send(m); Net.hist.push({ seq: Net.seq, x: c.pos.x, z: c.pos.z }); if (Net.hist.length > 120) Net.hist.shift();
+    send(m); Net.hist.push({ seq: Net.seq, x: c.pos.x, z: c.pos.z, ry: Net.ride ? Net.ride.yaw : undefined, rs: Net.ride ? Net.ride.spd : 0 }); if (Net.hist.length > 120) Net.hist.shift();
   }
 }
 function r20Climbing(c) { return c.climbU >= 0 && !Net.climb && c._srvClimbT && performance.now() - c._srvClimbT < 200; }
 function queueAction(k, v) { Net.queued[k] = v; }
 function reconcile(row, ack) {
   const c = me(); if (!c) return;
+  if (Net.snapNext) { Net.snapNext = false; c.pos.set(row[1], 0, row[2]); Net.hist = []; return; }
   if (Net.climb || row[20] >= 0) { Net.hist = []; return; }
   if (c.state !== 'active' || ST_N[row[6]] !== 'active') { Net.hist = []; return; }
   const i = Net.hist.findIndex(h => h.seq === ack); if (i < 0) return;
@@ -377,6 +397,7 @@ function reconcile(row, ack) {
   Net.hist.splice(0, i + 1);
   if (err > 2.5) { c.pos.set(row[1], 0, row[2]); Net.hist = []; return; }
   const k = err > 0.6 ? 0.5 : 0.25; c.pos.x += ex * k; c.pos.z += ez * k; for (const q of Net.hist) { q.x += ex * k; q.z += ez * k; }
+  if (Net.ride && h.ry !== undefined) { const hr = Net.rowsById && Net.rowsById.get(Net.mountId); if (hr) { const ey = angWrap(hr[3] - h.ry); Net.ride.yaw = angWrap(Net.ride.yaw + ey * k); for (const q of Net.hist) if (q.ry !== undefined) q.ry += ey * k; const hs = Math.hypot(hr[4], hr[5]) * Math.sign(Math.cos(Math.atan2(hr[4], hr[5]) - hr[3]) || 1); Net.ride.spd += (hs - h.rs) * k * 0.5; } }
 }
 
 /* ---------- events ---------- */
@@ -398,9 +419,21 @@ function onEvent(e) {
     case 'sever': { const t = Net.chars.get(e.t); if (t) t.c.sever(e.p, new V3(e.dx, 0, e.dz), null); break; }
     case 'down': { const t = Net.chars.get(e.t); if (!t) break; const c = t.c; if (c.state === 'active' || c.state === 'getup') { if (c.state === 'getup') { c.state = 'active'; c.gu = null; } c.knockdown(new V3(e.dx * e.f, 2, e.dz * e.f)); } if (e.perm) c.downed = true; break; }
     case 'up': { const t = Net.chars.get(e.t); if (t && t.c.state === 'ragdoll') { t.c.downed = false; t.c.getUp(); } break; }
-    case 'die': { const t = Net.chars.get(e.t); if (!t) break; const c = t.c; if (c.state === 'getup') { c.state = 'active'; c.gu = null; } c.die(null, new V3(e.dx * e.f, 1.5, e.dz * e.f), 'torso'); break; }
+    case 'die': { const t = Net.chars.get(e.t); if (!t) break; const c = t.c; if (c.beast) { c.die(); beastCry(c); Blood.burst(c.joints.pelvis, new V3(e.dx, 0.5, e.dz), 40, 2); break; } if (c.state === 'getup') { c.state = 'active'; c.gu = null; } c.die(null, new V3(e.dx * e.f, 1.5, e.dz * e.f), 'torso'); break; }
     case 'heal': { const t = Net.chars.get(e.id); if (!t) break; const c = t.c; if (e.from || e.band) { SFX.heal(c.joints.pelvis); for (let i = 0; i < (e.band ? 10 : 22); i++) FXS.spawn(c.joints.pelvis, rand(-0.6, 0.6), rand(0.6, 2.4), rand(-0.6, 0.6), e.band ? 0xf0e8d0 : 0x80ffb0, rand(0.35, 0.7), -1); const a = e.from && Net.chars.get(e.from); if (a && a !== t) { const A = a.c.joints.haR, B = c.joints.sternum; for (let i = 0; i < 16; i++) { const q = new V3().lerpVectors(A, B, i / 16); FXS.spawn(q, rand(-0.3, 0.3), rand(0.2, 1), rand(-0.3, 0.3), 0x80ffb0, rand(0.25, 0.45), -1); } } break; } c.missing.clear(); c.stumps = []; c.downed = false; c.rebuild(); if (c.state === 'ragdoll') c.getUp(); for (let i = 0; i < 24; i++) FXS.spawn(c.joints.pelvis, rand(-1, 1), rand(0.5, 3), rand(-1, 1), 0x80ffc0, rand(0.4, 0.9)); break; }
     case 'tp': { if (e.id === Net.myId) { Net.hist = []; Net.climb = null; Net.roll = null; } break; }
+    case 'mount': {
+      const t = Net.chars.get(e.id), h = e.h ? Net.chars.get(e.h) : null;
+      if (e.id === Net.myId) { if (e.h) { Net.mountId = e.h; Net.ride = { yaw: e.yaw || 0, spd: 0 }; Net.climb = null; Net.roll = null; Net.hist = []; } else { Net.mountId = 0; Net.ride = null; Net.snapNext = true; } }
+      if (t) { t.c.mountC = h ? h.c : null; SFX.noise({ dur: 0.25, f: 500, f2: 250, q: 1, v: 0.15, pos: t.c.pos, bus: 'step' }); }
+      if (h && Math.random() < 0.5) beastCry(h.c); break;
+    }
+    case 'sleep': { if (e.id === Net.myId) Net.snapNext = true; break; }
+    case 'acry': { const t = Net.chars.get(e.id); if (t && t.c.beast) beastCry(t.c); break; }
+    case 'feed': { const t = Net.chars.get(e.id); if (!t) break; const p = t.c.joints.headTop; SFX.noise({ dur: 0.3, f: 900, f2: 500, q: 2, v: 0.12, pos: p }); for (let i = 0; i < 5; i++) FXS.spawn(p, rand(-0.3, 0.3), rand(0.5, 1.2), rand(-0.3, 0.3), 0xffb0c0, rand(0.4, 0.7), -0.5); break; }
+    case 'tamed': { const t = Net.chars.get(e.id); if (!t) break; SFX.heal(t.c.joints.pelvis); beastCry(t.c); for (let i = 0; i < 24; i++) FXS.spawn(t.c.joints.pelvis, rand(-0.8, 0.8), rand(1, 2.5), rand(-0.8, 0.8), 0xffe080, rand(0.4, 0.8), -1); break; }
+    case 'door': { const s = Structs.map.get(e.id); if (s) SFX.noise({ dur: 0.45, f: 380, f2: e.open ? 260 : 520, q: 6, v: 0.16, pos: new V3(s.x, 1, s.z), a: 0.05 }); break; }
+    case 'butcher': { const p = new V3(e.x, 0.2, e.z); SFX.squish(p); Blood.burst(p, new V3(0, 1, 0), 30, 1.5); Decals.pool(e.x, e.z, 0.5); break; }
     case 'climb': { const t = Net.chars.get(e.id); if (!t) break; t.c.climbData = e.cl; if (e.id === Net.myId) { if (Net.climb) Net.climb.cl = e.cl; } else SFX.climb(t.c.pos); break; }
     case 'dodge': { const t = Net.chars.get(e.id); if (!t) break; SFX.dodge(t.c.pos); for (let i = 0; i < 8; i++) FXS.spawn(t.c.joints.pelvis, rand(-1, 1), rand(0, 1), rand(-1, 1), 0xe8e8f0, rand(0.25, 0.45), 4); break; }
     case 'bandage': { const t = Net.chars.get(e.id); if (t) SFX.wrap(t.c.joints.haL); break; }
@@ -437,7 +470,7 @@ function connect(url, name, app) {
 }
 function resetWorld() {
   for (const id of [...Net.chars.keys()]) removeChar(id);
-  Items.clear(); Shots.clear(); for (const g of G.gibs) g.dispose(); G.gibs = []; Debris.clear(); Blood.clear(); Decals.clear(); Net.hist = []; Net.offset = null;
+  Items.clear(); Shots.clear(); for (const g of G.gibs) g.dispose(); G.gibs = []; Debris.clear(); Blood.clear(); Decals.clear(); Net.hist = []; Net.offset = null; Net.mountId = 0; Net.ride = null;
 }
 function onMsg(m) {
   switch (m.t) {
@@ -456,6 +489,7 @@ function onMsg(m) {
       if (Net.offset == null || Math.abs(target - Net.offset) > 0.5) Net.offset = target; else Net.offset += (target - Net.offset) * 0.05;
       Net.lastSnap = now; if (m.sta != null) { Net.sta = m.sta; if (Net.you) Net.you.sta = m.sta; } if (m.mana != null) Net.mana = m.mana; Net.band = m.band || 0;
       if (m.ev) for (const e of m.ev) onEvent(e);
+      Net.rowsById = new Map(); for (const r of m.c) Net.rowsById.set(r[0], r);
       for (const r of m.c) { const e = Net.chars.get(r[0]); if (!e) continue; e.seen = now; if (r[0] === Net.myId) { applyRow(e, r, true); reconcile(r, m.ack); } else { e.buf.push({ tm: m.tm, r }); if (e.buf.length > 30) e.buf.shift(); } }
       if (m.i) for (const r of m.i) Items.moveRow(r);
       break;

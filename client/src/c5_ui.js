@@ -247,10 +247,11 @@ const UI = {
     const cookables = (y ? y.inv : []).map((it, i) => ({ it, i })).filter(o => o.it && SH.ITEMS[o.it.id] && SH.ITEMS[o.it.id].cook);
     $('cookList').innerHTML = cookables.length ? cookables.map(o => `<div class="cookrow"><img src="${icon(o.it.id)}" alt=""><span>${ITEMS[o.it.id].name} ×${o.it.n}</span><button class="mini" data-idx="${o.i}" ${s.slots.length >= SH.COOK_SLOTS ? 'disabled' : ''}>Cook</button></div>`).join('') : '<div style="font-size:12px;color:var(--dim)">Nothing cookable in your inventory. Mushrooms, wild carrots and onions roast well.</div>';
   },
-  have(k) { const y = Net.you; if (!y) return 0; if (k === 'branch') return y.carry && y.carry.type === 'branch' ? y.carry.n : 0; let n = 0; for (const s of y.inv) if (s && s.id === k) n += s.n; return n; },
+  hasKnife() { const y = Net.you; return !!y && (['stone_knife', 'dagger'].includes(y.equip.main) || y.inv.some(s => s && (s.id === 'stone_knife' || s.id === 'dagger'))); },
+  have(k) { const y = Net.you; if (!y) return 0; if (k === 'branch' || k === 'log') return y.carry && y.carry.type === k ? y.carry.n : 0; let n = 0; for (const s of y.inv) if (s && s.id === k) n += s.n; return n; },
   renderCraft() {
     const c = me(); const atTable = c && Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === 'crafting_table'); const atFire = c && Structs.nearest(c.pos.x, c.pos.z, 2.6, s => Structs.lit(s));
-    const row = (r, needs, btn, enabled) => { let ok = enabled; const need = Object.entries(needs).map(([k, n]) => { const h = this.have(k); if (h < n && btn === 'Craft') ok = false; return `<span class="${h >= n ? 'ok' : 'no'}">${n} ${k}${n > 1 ? (k === 'branch' ? 'es' : 's') : ''} (${h})</span>`; }).join(' · '); return `<div class="rec"><img src="${btn === 'Place' ? '' : icon(r.id)}" alt="" ${btn === 'Place' ? 'style="visibility:hidden;width:0"' : ''}><div class="info"><div class="nm">${r.name}</div><div class="need">${need}</div></div><button ${btn === 'Place' ? `data-b="${r.id}"` : `data-r="${r.id}"`} ${ok ? '' : 'disabled'}>${btn}</button></div>`; };
+    const row = (r, needs, btn, enabled) => { let ok = enabled; let need = Object.entries(needs).map(([k, n]) => { const h = this.have(k); if (h < n && btn === 'Craft') ok = false; const nm = SH.ITEMS[k] && !['branch', 'log', 'stone', 'fiber', 'plank'].includes(k) ? SH.ITEMS[k].name.toLowerCase() : k + (n > 1 ? (k === 'branch' ? 'es' : 's') : ''); return `<span class="${h >= n ? 'ok' : 'no'}">${n} ${nm} (${h})</span>`; }).join(' · '); if (r.tool === 'knife') { const kn = this.hasKnife(); if (!kn) ok = false; need += ` · <span class="${kn ? 'ok' : 'no'}">knife</span>`; } return `<div class="rec"><img src="${btn === 'Place' ? '' : icon(r.icon || r.id)}" alt="" ${btn === 'Place' ? 'style="visibility:hidden;width:0"' : ''}><div class="info"><div class="nm">${r.name}</div><div class="need">${need}</div></div><button ${btn === 'Place' ? `data-b="${r.id}"` : `data-r="${r.id}"`} ${ok ? '' : 'disabled'}>${btn}</button></div>`; };
     let html = '<div class="rgroup">By hand</div>' + SH.RECIPES.filter(r => !r.station).map(r => row(r, r.needs, 'Craft', true)).join('');
     html += `<div class="rgroup">At a crafting table ${atTable ? '' : '<span class="warn">— stand next to one</span>'}</div>` + SH.RECIPES.filter(r => r.station === 'table').map(r => row(r, r.needs, 'Craft', !!atTable)).join('');
     html += `<div class="rgroup">At a lit campfire ${atFire ? '' : '<span class="warn">— stand next to one</span>'}</div>` + SH.RECIPES.filter(r => r.station === 'fire').map(r => row(r, r.needs, 'Craft', !!atFire)).join('');
@@ -314,6 +315,28 @@ function updateCamera(dt) {
 }
 let hudT = 0;
 function fmtTime(h) { const hh = Math.floor(h), mm = Math.floor((h - hh) * 60); const part = h < 5 ? 'Night' : h < 7 ? 'Dawn' : h < 12 ? 'Morning' : h < 17 ? 'Afternoon' : h < 19.5 ? 'Dusk' : 'Night'; return `${part} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`; }
+/* prompts for doors, beds, animals and riding (null = fall through to the usual item/plant/site prompts) */
+function interactPrompt(c, y) {
+  if (Net.mountId) return '<kbd>E</kbd> Get off · <kbd>Shift</kbd> gallop';
+  if (c.sleeping) return 'Sleeping (healing) · <kbd>E</kbd> or move to get up';
+  if (c.state !== 'active' || G.invOpen) return null;
+  if (Items.nearest(c.pos.x, c.pos.z, 1.9)) return null;
+  let best = null, bd = 1e9; const put = (d, t) => { if (d < bd) { bd = d; best = t; } };
+  const pl = Plants.nearest(c.pos.x, c.pos.z, 1.6); if (pl) put(Math.hypot(pl.x - c.pos.x, pl.z - c.pos.z), null);
+  const site = Structs.nearest(c.pos.x, c.pos.z, 1.8, s => !s.built); if (site) put(Math.max(0, Math.hypot(site.x - c.pos.x, site.z - c.pos.z) - site.r) + 0.2, null);
+  for (const s of Structs.map.values()) {
+    if (!s.built || !s.piece || Math.abs(s.x - c.pos.x) > 3 || Math.abs(s.z - c.pos.z) > 3) continue;
+    for (const b of SH.pieceBoxes(s.type, s.x, s.z, s.rot)) { const d = Math.hypot(c.pos.x - clamp(c.pos.x, b.x0, b.x1), c.pos.z - clamp(c.pos.z, b.z0, b.z1)); if (b.door && d < 1.5) put(d - 0.1, `<kbd>E</kbd> ${s.open ? 'Close' : 'Open'} the ${s.type === 'log_gate' ? 'gate' : 'door'}`); if (s.type === 'bed' && d < 1.1) put(d, `<kbd>E</kbd> Sleep${s.owner && s.owner !== Net.name ? ` in ${s.owner}'s bed` : ' (heals you, and you wake up here after dying)'}`); }
+  }
+  for (const e of Net.chars.values()) {
+    const a = e.c; if (!a.beast || !a.alive) continue; const d = Math.hypot(a.pos.x - c.pos.x, a.pos.z - c.pos.z) - SH.SPECIES[a.sp].r; if (d >= 1.7) continue;
+    const SP = SH.SPECIES[a.sp], nm = SP.name.toLowerCase(), o = e.look.owner; let t;
+    if (o) t = o !== Net.name ? `${o}'s ${nm}` : SP.ride ? (a.rider ? 'Someone is riding it' : `<kbd>E</kbd> Ride your ${nm}`) : `<kbd>E</kbd> Tell your ${nm} to stay or follow`;
+    else { const f = SP.tame.food.find(k => UI.have(k) > 0); t = f ? `<kbd>E</kbd> Feed the ${nm} ${ITEMS[f].name.toLowerCase()} (${SP.tame.n} to tame it)` : `${SP.name}: tame it with ${SP.tame.food.map(k => ITEMS[k].name.toLowerCase()).join(' or ')}`; }
+    put(d + 0.15, t);
+  }
+  return best;
+}
 function updateHUD(dt, h) {
   const ret = $('reticle'); ret.style.left = Input.mx + 'px'; ret.style.top = Input.my + 'px';
   const c = me(), y = Net.you; if (!c || !y) return;
@@ -333,12 +356,15 @@ function updateHUD(dt, h) {
   $('netinfo').textContent = `${Net.serverName} · ${pl} online${Net.admin ? ' · admin' : ''}`;
   // context prompt
   const pr = $('prompt'); let txt = ''; UI.promptFire = null;
-  if (c.state === 'active' && !G.invOpen) {
+  const P = interactPrompt(c, y);
+  if (P !== null) txt = P;
+  else if (c.state === 'active' && !G.invOpen) {
     const it = Items.nearest(c.pos.x, c.pos.z, 1.9);
     if (it) {
       if (it.type === 'bag') txt = `<kbd>E</kbd> Loot ${it.owner ? it.owner + "'s " : ''}bag${it.owner && it.owner !== Net.name ? ' <span style="color:#ff8a70">(crime unless they were flagged)</span>' : ''}`;
       else if (it.type === 'branch') txt = y.carry && y.carry.type === 'log' ? 'Hands full (G to drop the log)' : `<kbd>E</kbd> Pick up branch (${y.carry ? y.carry.n : 0}/12)`;
       else if (it.type === 'log') txt = y.carry ? 'Drop what you carry first (G)' : '<kbd>E</kbd> Pick up log';
+      else if (it.type.startsWith('carcass_')) { const nm = ITEMS[it.type].name.replace(' Carcass', '').toLowerCase(); txt = UI.hasKnife() ? `<kbd>E</kbd> Butcher the ${nm}` : SH.ITEMS[it.type].heavy ? `Dead ${nm}: you need a knife to butcher it` : `<kbd>E</kbd> Pick up the ${nm} (a knife lets you butcher it here)`; }
       else txt = `<kbd>E</kbd> Pick up ${(ITEMS[it.type] || { name: it.type }).name}`;
     } else {
       const pl = Plants.nearest(c.pos.x, c.pos.z, 1.6);

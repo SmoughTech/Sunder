@@ -277,6 +277,7 @@ const Col = {
   remove(o) { const a = this.cells.get(this.key(o.x, o.z)); if (a) { const i = a.indexOf(o); if (i >= 0) a.splice(i, 1); } },
   clear() { this.cells.clear(); },
   addBox(b) { const o = Object.assign({ box: true }, b); for (let gx = Math.floor(o.x0 / 4); gx <= Math.floor(o.x1 / 4); gx++) for (let gz = Math.floor(o.z0 / 4); gz <= Math.floor(o.z1 / 4); gz++) { const k = (gx + 1000) * 4096 + (gz + 1000); let a = this.cells.get(k); if (!a) this.cells.set(k, a = []); a.push(o); } return o; },
+  removeBox(o) { for (let gx = Math.floor(o.x0 / 4); gx <= Math.floor(o.x1 / 4); gx++) for (let gz = Math.floor(o.z0 / 4); gz <= Math.floor(o.z1 / 4); gz++) { const a = this.cells.get((gx + 1000) * 4096 + (gz + 1000)); if (a) { const i = a.indexOf(o); if (i >= 0) a.splice(i, 1); } } },
   near(x, z, r, fn) { const x0 = Math.floor((x - r) / 4), x1 = Math.floor((x + r) / 4), z0 = Math.floor((z - r) / 4), z1 = Math.floor((z + r) / 4); for (let gx = x0; gx <= x1; gx++) for (let gz = z0; gz <= z1; gz++) { const a = this.cells.get((gx + 1000) * 4096 + (gz + 1000)); if (a) for (const o of a) fn(o); } }
 };
 function pushOutObstacles(p, r, o) {

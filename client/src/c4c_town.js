@@ -95,7 +95,7 @@ const Town = {
     const cy = G.camYaw || 0, dx = Math.sin(cy), dz = Math.cos(cy); const k = Math.min(1, dt * 7);
     for (const f of this.faders) {
       const b = f.box; const near = px > b.x0 - 9 && px < b.x1 + 9 && pz > b.z0 - 9 && pz < b.z1 + 9;
-      const target = near && this.occludes(b, f.h, px, pz, dx, dz) ? 0.22 : 1; if (Math.abs(target - f.fade) < 0.005 && f.fade === target) continue;
+      const inside = f.roof && px > b.x0 && px < b.x1 && pz > b.z0 && pz < b.z1; const target = inside ? 0.06 : near && this.occludes(b, f.h, px, pz, dx, dz) ? 0.22 : 1; if (Math.abs(target - f.fade) < 0.005 && f.fade === target) continue;
       f.fade += (target - f.fade) * k; if (Math.abs(target - f.fade) < 0.01) f.fade = target;
       for (const m of f.mats) { m.opacity = f.fade; m.depthWrite = f.fade > 0.95; m.transparent = f.fade < 0.999; }
     }

@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 5;
+  const PROTOCOL = 6;
   const INV_SIZE = 24;
   const HALF = 80;            // world is 160 x 160 m
   const SPAWN_R = 12;         // clear area around the origin
@@ -73,6 +73,17 @@
     cape_red: { name: 'Red Cape', slot: 'back', stack: 1, kind: 'wear', armor: {} },
     cape_blue: { name: 'Blue Cape', slot: 'back', stack: 1, kind: 'wear', armor: {} },
     fiber: { name: 'Plant Fiber', stack: 30, kind: 'res' },
+    plank: { name: 'Plank', stack: 20, kind: 'res' },
+    carcass_rabbit: { name: 'Rabbit Carcass', stack: 5, kind: 'res' }, carcass_chicken: { name: 'Chicken Carcass', stack: 5, kind: 'res' },
+    carcass_deer: { name: 'Deer Carcass', stack: 1, kind: 'res', heavy: true }, carcass_lion: { name: 'Mountain Lion Carcass', stack: 1, kind: 'res', heavy: true }, carcass_horse: { name: 'Horse Carcass', stack: 1, kind: 'res', heavy: true },
+    skinned_rabbit: { name: 'Skinned Rabbit', stack: 5, kind: 'food', food: 5, cook: 'cooked_rabbit', cookT: 20 }, cooked_rabbit: { name: 'Roast Rabbit', stack: 5, kind: 'food', food: 30 },
+    plucked_chicken: { name: 'Plucked Chicken', stack: 5, kind: 'food', food: 5, cook: 'roast_chicken', cookT: 22 }, roast_chicken: { name: 'Roast Chicken', stack: 5, kind: 'food', food: 35 },
+    venison: { name: 'Raw Venison', stack: 10, kind: 'food', food: 5, cook: 'venison_steak', cookT: 18 }, venison_steak: { name: 'Venison Steak', stack: 10, kind: 'food', food: 25 },
+    lion_meat: { name: 'Raw Lion Meat', stack: 10, kind: 'food', food: 4, cook: 'lion_steak', cookT: 18 }, lion_steak: { name: 'Lion Steak', stack: 10, kind: 'food', food: 22 },
+    horse_meat: { name: 'Raw Horse Meat', stack: 10, kind: 'food', food: 4, cook: 'horse_steak', cookT: 18 }, horse_steak: { name: 'Horse Steak', stack: 10, kind: 'food', food: 22 },
+    rabbit_pelt: { name: 'Rabbit Pelt', stack: 10, kind: 'res' }, feather: { name: 'Feather', stack: 30, kind: 'res' }, deer_hide: { name: 'Deer Hide', stack: 10, kind: 'res' },
+    lion_pelt: { name: 'Lion Pelt', stack: 5, kind: 'res' }, horse_hide: { name: 'Horse Hide', stack: 10, kind: 'res' },
+    cape_lion: { name: 'Lion Pelt Cape', slot: 'back', stack: 1, kind: 'wear', armor: { torso: 0.04 } },
     charcoal: { name: 'Charcoal', stack: 20, kind: 'res' },
     berries: { name: 'Berries', stack: 20, kind: 'food', food: 6 },
     mushroom: { name: 'Mushroom', stack: 10, kind: 'food', food: 3, cook: 'mushroom_cooked', cookT: 10 },
@@ -123,12 +134,29 @@
     { id: 'torch', name: 'Torch', needs: { branch: 1, fiber: 2 }, station: 'fire', desc: 'Held in the off hand. Lights up the night.' },
     { id: 'fiber_shirt', name: 'Fiber Shirt', needs: { fiber: 8 }, station: 'table', desc: 'Woven from plant fiber.' },
     { id: 'fiber_pants', name: 'Fiber Trousers', needs: { fiber: 6 }, station: 'table', desc: 'Woven from plant fiber.' },
-    { id: 'straw_hat', name: 'Straw Hat', needs: { fiber: 4 }, station: 'table', desc: 'Keeps the sun off.' }
+    { id: 'straw_hat', name: 'Straw Hat', needs: { fiber: 4 }, station: 'table', desc: 'Keeps the sun off.' },
+    { id: 'plank', name: 'Planks ×4', needs: { log: 1 }, out: 4, station: 'table', desc: 'Saw a carried log into four planks.' },
+    { id: 'skin_rabbit', name: 'Skin a Rabbit', icon: 'skinned_rabbit', needs: { carcass_rabbit: 1 }, outs: [['skinned_rabbit', 1], ['rabbit_pelt', 1]], tool: 'knife', desc: 'Needs a knife. Gives meat and a pelt.' },
+    { id: 'pluck_chicken', name: 'Pluck a Chicken', icon: 'plucked_chicken', needs: { carcass_chicken: 1 }, outs: [['plucked_chicken', 1], ['feather', 4]], tool: 'knife', desc: 'Needs a knife. Gives meat and feathers.' },
+    { id: 'cap_leather', name: 'Leather Cap', needs: { deer_hide: 1, fiber: 2 }, station: 'table', desc: 'Stitched from deer hide.' },
+    { id: 'boots', name: 'Leather Boots', needs: { deer_hide: 1, fiber: 2 }, station: 'table', desc: 'Stitched from deer hide.' },
+    { id: 'pants_leather', name: 'Leather Pants', needs: { deer_hide: 2, fiber: 3 }, station: 'table', desc: 'Stitched from deer hide.' },
+    { id: 'jerkin', name: 'Leather Jerkin', needs: { deer_hide: 3, fiber: 4 }, station: 'table', desc: 'Stitched from deer hide.' },
+    { id: 'hood', name: 'Fur Hood', needs: { rabbit_pelt: 3 }, station: 'table', desc: 'Sewn from rabbit pelts.' },
+    { id: 'cape_lion', name: 'Lion Pelt Cape', needs: { lion_pelt: 1, fiber: 2 }, station: 'table', desc: 'Proof you won.' }
   ];
   const STATIONS = { table: { name: 'Crafting Table', build: 'crafting_table' }, fire: { name: 'lit Campfire', build: 'campfire' } };
   const BUILDS = {
     campfire: { name: 'Campfire', needs: { branch: 6, stone: 4 }, r: 0.6, h: 0.35, desc: 'Burns branches and logs. Cooks food and lights the night.' },
-    crafting_table: { name: 'Crafting Table', needs: { log: 2, branch: 4, fiber: 2 }, r: 0.75, h: 0.85, desc: 'Unlocks clothing and other table recipes.' }
+    crafting_table: { name: 'Crafting Table', needs: { log: 2, branch: 4, fiber: 2 }, r: 0.75, h: 0.85, desc: 'Unlocks clothing and other table recipes.' },
+    bed: { name: 'Bed', needs: { plank: 4, fiber: 8, log: 1 }, r: 0.7, h: 0.5, desc: 'E to sleep: heals you and sets where you wake up after dying.' },
+    log_floor: { name: 'Log Floor', needs: { plank: 6 }, r: 1.2, h: 0.22, piece: 'cell', desc: 'Plank floor on log joists. 2.4 m square, snaps to the grid.' },
+    log_wall: { name: 'Log Wall', needs: { log: 3 }, r: 1.2, h: 2.6, piece: 'edge', desc: 'Stacked logs, one carried log at a time.' },
+    log_window: { name: 'Log Wall, Window', needs: { log: 2, plank: 2 }, r: 1.2, h: 2.6, piece: 'edge', desc: 'A log wall with a shuttered window.' },
+    log_doorway: { name: 'Log Wall, Door', needs: { log: 2, plank: 4 }, r: 1.2, h: 2.6, piece: 'edge', desc: 'A log wall with a plank door. E opens and closes it.' },
+    log_roof: { name: 'Thatch Roof', needs: { plank: 4, fiber: 6 }, r: 1.2, h: 0.3, piece: 'roof', desc: 'Sits on top of walls. Needs at least two walls around its square.' },
+    log_fence: { name: 'Fence', needs: { branch: 4, log: 1 }, r: 1.2, h: 1.05, piece: 'edge', desc: 'Keeps animals in. People can climb over.' },
+    log_gate: { name: 'Fence Gate', needs: { plank: 3, branch: 3 }, r: 1.2, h: 1.05, piece: 'edge', desc: 'A gate for your fence. E opens and closes it.' }
   };
   const FUEL = { log: 150, branch: 30 };
   const COOK_SLOTS = 3, BURN_AFTER = 45;
@@ -147,7 +175,52 @@
   /* climbing and standing on things. Boxes: {x0,z0,x1,z1,h,kind}; circles: {x,z,r,top,standR} */
   const CLIMB = { minH: 0.45, maxH: 2.7, reach: 0.62, step: 0.32 };
   const cl01 = (v, a, b) => v < a ? a : v > b ? b : v;
-  function climbMode(b) { return b.kind === 'palisade' ? 'over' : (b.kind === 'prop' || b.kind === 'stall' || b.kind === 'well') ? 'top' : null; }
+  function climbMode(b) { return (b.kind === 'palisade' || b.kind === 'fence') ? 'over' : (b.kind === 'prop' || b.kind === 'stall' || b.kind === 'well' || b.kind === 'floor' || b.kind === 'bed') ? 'top' : null; }
+  /* building pieces on a 2.4 m grid */
+  const GRID = 2.4, WALL_H = 2.6, WALL_T = 0.3;
+  function snapPiece(type, px, pz) {
+    const k = BUILDS[type] && BUILDS[type].piece; if (!k) return null;
+    if (k === 'cell' || k === 'roof') { const i = Math.floor(px / GRID), j = Math.floor(pz / GRID); return { x: (i + 0.5) * GRID, z: (j + 0.5) * GRID, rot: 0, slot: (k === 'cell' ? 'f:' : 'r:') + i + ':' + j, i, j }; }
+    const i = Math.round(px / GRID), j = Math.round(pz / GRID), ci = Math.floor(px / GRID), cj = Math.floor(pz / GRID);
+    if (Math.abs(pz - j * GRID) <= Math.abs(px - i * GRID)) return { x: (ci + 0.5) * GRID, z: j * GRID, rot: 0, slot: 'e:' + ci + ':' + j + ':h' };
+    return { x: i * GRID, z: (cj + 0.5) * GRID, rot: Math.PI / 2, slot: 'e:' + i + ':' + cj + ':v' };
+  }
+  /* edges around grid cell i,j */
+  const cellEdges = (i, j) => ['e:' + i + ':' + j + ':h', 'e:' + i + ':' + (j + 1) + ':h', 'e:' + i + ':' + j + ':v', 'e:' + (i + 1) + ':' + j + ':v'];
+  function pieceBoxes(type, x, z, rot) {
+    const al = Math.abs(Math.sin(rot || 0)) < 0.5, H = GRID / 2;
+    const seg = (a0, a1, t, h, kind, door) => { const o = al ? { x0: x + a0, x1: x + a1, z0: z - t, z1: z + t } : { x0: x - t, x1: x + t, z0: z + a0, z1: z + a1 }; o.h = h; o.kind = kind; if (door) o.door = true; return o; };
+    switch (type) {
+      case 'log_wall': case 'log_window': return [seg(-H, H, WALL_T / 2, WALL_H, 'logwall')];
+      case 'log_doorway': return [seg(-H, -0.55, WALL_T / 2, WALL_H, 'logwall'), seg(0.55, H, WALL_T / 2, WALL_H, 'logwall'), seg(-0.55, 0.55, 0.08, 2.1, 'logwall', true)];
+      case 'log_fence': return [seg(-H, H, 0.1, 1.05, 'fence')];
+      case 'log_gate': return [seg(-H, -0.7, 0.1, 1.05, 'fence'), seg(0.7, H, 0.1, 1.05, 'fence'), seg(-0.7, 0.7, 0.08, 1.05, 'fence', true)];
+      case 'log_floor': return [{ x0: x - H, x1: x + H, z0: z - H, z1: z + H, h: 0.22, kind: 'floor' }];
+      case 'bed': return [al ? { x0: x - 0.5, x1: x + 0.5, z0: z - 1.05, z1: z + 1.05, h: 0.5, kind: 'bed' } : { x0: x - 1.05, x1: x + 1.05, z0: z - 0.5, z1: z + 0.5, h: 0.5, kind: 'bed' }];
+    }
+    return [];
+  }
+  /* wildlife */
+  const SPECIES = {
+    chicken: { name: 'Chicken', hp: 12, r: 0.2, h: 0.5, walk: 0.9, run: 4.2, flee: 6, tame: { food: ['berries'], n: 2 }, carcass: 'carcass_chicken', butcher: [['plucked_chicken', 1], ['feather', 4]], wild: 8, herd: 3 },
+    rabbit: { name: 'Rabbit', hp: 8, r: 0.18, h: 0.35, walk: 1.1, run: 6.5, flee: 9, tame: { food: ['carrot'], n: 2 }, carcass: 'carcass_rabbit', butcher: [['skinned_rabbit', 1], ['rabbit_pelt', 1]], wild: 14, herd: 1 },
+    deer: { name: 'Deer', hp: 55, r: 0.42, h: 1.45, walk: 1.4, run: 7.8, flee: 14, tame: { food: ['berries', 'carrot'], n: 4 }, carcass: 'carcass_deer', butcher: [['venison', 4], ['deer_hide', 2]], wild: 10, herd: 3 },
+    lion: { name: 'Mountain Lion', hp: 90, r: 0.42, h: 1.0, walk: 1.6, run: 7.2, flee: 0, predator: true, dmg: [7, 12], tame: { food: ['venison', 'skinned_rabbit', 'plucked_chicken', 'horse_meat', 'lion_meat'], n: 2 }, carcass: 'carcass_lion', butcher: [['lion_meat', 2], ['lion_pelt', 1]], wild: 3, herd: 1 },
+    horse: { name: 'Horse', hp: 140, r: 0.5, h: 1.75, walk: 1.5, run: 7.5, flee: 10, ride: true, tame: { food: ['carrot', 'onion'], n: 3 }, carcass: 'carcass_horse', butcher: [['horse_meat', 5], ['horse_hide', 2]], wild: 6, herd: 3 }
+  };
+  const HORSE = { walk: 3.3, gallop: 8.6, back: -1.2, turn: 2.9, acc: 5, dec: 7, saddle: 1.12 };
+  const angW = a => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
+  /* one riding step: state {yaw, spd}; mx,mz world-space input; returns velocity */
+  function rideStep(s, mx, mz, run, dt) {
+    const il = Math.hypot(mx, mz); let target = 0;
+    if (il > 0.1) {
+      const da = angW(Math.atan2(mx, mz) - s.yaw);
+      if (Math.abs(da) > 2.5) target = HORSE.back;
+      else { const tr = HORSE.turn * (1 - 0.45 * Math.max(0, s.spd) / HORSE.gallop) * dt; s.yaw = angW(s.yaw + Math.max(-tr, Math.min(tr, da))); target = (run ? HORSE.gallop : HORSE.walk) * Math.max(0.3, Math.cos(Math.min(Math.abs(da), 1.25))); }
+    }
+    const a = (Math.abs(target) > Math.abs(s.spd) ? HORSE.acc : HORSE.dec) * dt; s.spd += Math.max(-a, Math.min(a, target - s.spd));
+    return [Math.sin(s.yaw) * s.spd, Math.cos(s.yaw) * s.spd];
+  }
   function blocksAt(o, y) { if (o.x0 !== undefined) return o.h > y + CLIMB.step; return o.top === undefined || o.top > y + CLIMB.step; }
   function supportAt(x, z, y, cands) {
     let g = 0;
@@ -313,7 +386,7 @@
     return { trees, rocks, items, plants, nextId: id };
   }
 
-  const SHARED = { PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

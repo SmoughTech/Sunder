@@ -607,6 +607,28 @@ defItem('branch', { name: 'Branch', slot: null, cat: 'Carried', desc: 'Carried i
 defItem('log', { name: 'Log', slot: null, cat: 'Carried', desc: 'Carried in both arms, one at a time.' });
 defItem('bag', { name: 'Bag', slot: null, cat: 'Container', desc: 'Dropped on death.' });
 defItem('fiber', { name: 'Plant Fiber', slot: null, cat: 'Resource', desc: 'Gathered from tall fiber grass. Woven into clothes and torches.' });
+defItem('plank', { name: 'Plank', slot: null, cat: 'Building', desc: 'Sawn from a log at a crafting table. Used for floors, doors, beds and roofs.' });
+defItem('carcass_rabbit', { name: 'Rabbit Carcass', slot: null, cat: 'Game', desc: 'Skin it with a knife (crafting panel) for meat and a pelt.' });
+defItem('carcass_chicken', { name: 'Chicken Carcass', slot: null, cat: 'Game', desc: 'Pluck it with a knife (crafting panel) for meat and feathers.' });
+defItem('carcass_deer', { name: 'Deer Carcass', slot: null, cat: 'Game', desc: 'Too heavy to carry. Press E with a knife to butcher it.' });
+defItem('carcass_lion', { name: 'Mountain Lion Carcass', slot: null, cat: 'Game', desc: 'Press E with a knife to butcher it.' });
+defItem('carcass_horse', { name: 'Horse Carcass', slot: null, cat: 'Game', desc: 'Press E with a knife to butcher it.' });
+defItem('skinned_rabbit', { name: 'Skinned Rabbit', slot: null, cat: 'Food', food: 5, desc: 'Cook it on a campfire. Also tames mountain lions.' });
+defItem('cooked_rabbit', { name: 'Roast Rabbit', slot: null, cat: 'Food', food: 30, desc: 'Crisp and filling.' });
+defItem('plucked_chicken', { name: 'Plucked Chicken', slot: null, cat: 'Food', food: 5, desc: 'Cook it on a campfire.' });
+defItem('roast_chicken', { name: 'Roast Chicken', slot: null, cat: 'Food', food: 35, desc: 'The best meal around.' });
+defItem('venison', { name: 'Raw Venison', slot: null, cat: 'Food', food: 5, desc: 'Cook it on a campfire. Mountain lions love it.' });
+defItem('venison_steak', { name: 'Venison Steak', slot: null, cat: 'Food', food: 25, desc: 'Rich and lean.' });
+defItem('lion_meat', { name: 'Raw Lion Meat', slot: null, cat: 'Food', food: 4, desc: 'Tough. Cook it first.' });
+defItem('lion_steak', { name: 'Lion Steak', slot: null, cat: 'Food', food: 22, desc: 'Chewy.' });
+defItem('horse_meat', { name: 'Raw Horse Meat', slot: null, cat: 'Food', food: 4, desc: 'Cook it first.' });
+defItem('horse_steak', { name: 'Horse Steak', slot: null, cat: 'Food', food: 22, desc: 'Filling.' });
+defItem('rabbit_pelt', { name: 'Rabbit Pelt', slot: null, cat: 'Hide', desc: 'Three make a fur hood.' });
+defItem('feather', { name: 'Feather', slot: null, cat: 'Resource', desc: 'Light and soft. Fletching comes later.' });
+defItem('deer_hide', { name: 'Deer Hide', slot: null, cat: 'Hide', desc: 'Stitch it into leather caps, boots, pants and jerkins at a crafting table.' });
+defItem('lion_pelt', { name: 'Lion Pelt', slot: null, cat: 'Hide', desc: 'Make a cape out of it at a crafting table.' });
+defItem('horse_hide', { name: 'Horse Hide', slot: null, cat: 'Hide', desc: 'Thick hide.' });
+defItem('cape_lion', { name: 'Lion Pelt Cape', slot: 'back', cat: 'Cape', armor: { torso: 0.04 }, cape: { c: 0xc8955a, len: 0.75 } });
 defItem('charcoal', { name: 'Charcoal', slot: null, cat: 'Resource', desc: 'What is left of food forgotten on the fire. Useful later.' });
 defItem('berries', { name: 'Berries', slot: null, cat: 'Food', food: 6, desc: 'Eat raw.' });
 defItem('mushroom', { name: 'Mushroom', slot: null, cat: 'Food', food: 3, desc: 'Better roasted on a campfire.' });
@@ -804,6 +826,15 @@ function resourceModel(id) {
   else if (id === 'branch') { const st = mk(cyl(0.018, 0.024, 1.0, 5), mat(0x6a4a30)); st.rotation.z = Math.PI / 2; g.add(st); for (const [x, a] of [[0.2, 0.6], [-0.15, -0.7], [0.38, -0.5]]) { const t = mk(cyl(0.008, 0.012, 0.25, 4), mat(0x6a4a30), x, 0.04, 0); t.rotation.set(0, 0, Math.PI / 2 + a); t.position.z = a * 0.05; g.add(t); } { const lf = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x3f5f2a), 0.48, 0.03, 0.02); lf.scale.set(0.07, 0.05, 0.06); g.add(lf); } }
   else if (id === 'log') { const l = mk(cyl(0.16, 0.17, 1.4, 10), mat(0x5a3f28, { rough: 1 })); l.rotation.z = Math.PI / 2; g.add(l); for (const sx of [-0.701, 0.701]) { const e = mk(cyl(0.15, 0.15, 0.004, 10), mat(0xc8a070)); e.rotation.z = Math.PI / 2; e.position.x = sx; g.add(e); } }
   else if (id === 'fiber') { for (let i = 0; i < 7; i++) { const b = mk(cyl(0.006, 0.008, 0.45, 4), mat(0xb8a868)); b.rotation.z = Math.PI / 2 + rand(-0.15, 0.15); b.position.set(0, (i % 3) * 0.012, (i - 3) * 0.008); g.add(b); } { const tie = mk(cyl(0.03, 0.03, 0.03, 6), mat(0x6a5a3a)); tie.rotation.z = Math.PI / 2; g.add(tie); } }
+  else if (id === 'plank') { const p = mk(box(0.9, 0.04, 0.16), mat(0xb08a5a, { rough: 1 })); p.position.y = 0.02; g.add(p); const p2 = mk(box(0.9, 0.04, 0.16), mat(0xa07a4a, { rough: 1 })); p2.position.set(0.04, 0.06, 0.03); p2.rotation.y = 0.08; g.add(p2); }
+  else if (id.startsWith('carcass_')) { g.add(carcassModel(id.slice(8))); }
+  else if (['skinned_rabbit', 'plucked_chicken', 'venison', 'lion_meat', 'horse_meat', 'cooked_rabbit', 'roast_chicken', 'venison_steak', 'lion_steak', 'horse_steak'].includes(id)) {
+    const ck = /cooked|roast|steak/.test(id), poultry = /rabbit|chicken/.test(id); const m = mat(ck ? 0x8a4a20 : id === 'plucked_chicken' ? 0xf0d0b0 : 0xb0383a, { rough: 0.7 });
+    if (poultry) { const b = mk(sph(0.08, 8), m); b.scale.set(1, 0.7, 1.3); b.position.y = 0.05; g.add(b); for (const s of [-1, 1]) { const l = mk(cyl(0.022, 0.012, 0.09, 6), m); l.rotation.x = 1.2; l.position.set(s * 0.04, 0.04, -0.1); g.add(l); } }
+    else { const b = mk(sph(0.08, 8), m); b.scale.set(1.3, 0.35, 0.9); b.position.y = 0.03; g.add(b); const f = mk(sph(0.05, 6), mat(ck ? 0x6a3416 : 0xf0e0d0)); f.scale.set(1, 0.3, 0.6); f.position.set(0.06, 0.04, 0.02); g.add(f); }
+  }
+  else if (['rabbit_pelt', 'deer_hide', 'lion_pelt', 'horse_hide'].includes(id)) { const c = { rabbit_pelt: 0x9a8a78, deer_hide: 0xa87848, lion_pelt: 0xc8955a, horse_hide: 0x5a3a26 }[id]; const sz = id === 'rabbit_pelt' ? 0.16 : 0.3; const h = mk(box(sz * 1.4, 0.015, sz), mat(c, { rough: 1 })); h.position.y = 0.01; h.rotation.y = 0.3; g.add(h); const f = mk(box(sz * 0.9, 0.02, sz * 0.6), mat(c, { rough: 1 })); f.position.set(0.02, 0.025, 0.01); f.rotation.y = -0.2; g.add(f); }
+  else if (id === 'feather') { const q = mk(cyl(0.003, 0.003, 0.18, 4), mat(0xe8e0d0)); q.rotation.z = Math.PI / 2; g.add(q); const v = mk(sph(0.03, 6), mat(0xf4f0e8)); v.scale.set(2.2, 0.15, 0.7); v.position.x = 0.02; g.add(v); }
   else if (id === 'charcoal') { const s = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x1a1714, { rough: 1 })); s.scale.set(0.06, 0.045, 0.05); g.add(s); }
   else if (id === 'bandage') { const m = mat(0xe8e0cc, { rough: 1 }); const r = mk(cyl(0.05, 0.05, 0.07, 12), m); r.rotation.z = Math.PI / 2; g.add(r); const tail = mk(box(0.12, 0.004, 0.06), m, 0.07, -0.045, 0); g.add(tail); const core = mk(cyl(0.018, 0.018, 0.072, 8), mat(0xc8b89a)); core.rotation.z = Math.PI / 2; g.add(core); }
   else if (id === 'berries') { const m = mat(0xb0182a, { rough: 0.4 }); for (let i = 0; i < 9; i++) g.add(mk(sph(0.022, 6), m, rand(-0.04, 0.04), 0.02 + rand(0, 0.03), rand(-0.04, 0.04))); g.add(mk(box(0.06, 0.004, 0.03), mat(0x3d6a2a), 0, 0.055, 0)); }
@@ -814,7 +845,7 @@ function resourceModel(id) {
   return g;
 }
 function buildItemModel(id) {
-  if (['stone', 'branch', 'log', 'bag', 'fiber', 'bandage', 'charcoal', 'berries', 'mushroom', 'mushroom_cooked', 'carrot', 'carrot_cooked', 'onion', 'onion_cooked'].includes(id)) return resourceModel(id);
+  if (['stone', 'branch', 'log', 'bag', 'fiber', 'bandage', 'plank', 'carcass_rabbit', 'carcass_chicken', 'carcass_deer', 'carcass_lion', 'carcass_horse', 'skinned_rabbit', 'plucked_chicken', 'venison', 'lion_meat', 'horse_meat', 'cooked_rabbit', 'roast_chicken', 'venison_steak', 'lion_steak', 'horse_steak', 'rabbit_pelt', 'deer_hide', 'lion_pelt', 'horse_hide', 'feather', 'charcoal', 'berries', 'mushroom', 'mushroom_cooked', 'carrot', 'carrot_cooked', 'onion', 'onion_cooked'].includes(id)) return resourceModel(id);
   const d = ITEMS[id]; if (!d) return new THREE.Group();
   if (d.slot === 'main' || d.slot === 'off') return weaponModel(id);
   return armorModel(id);
@@ -1098,6 +1129,7 @@ const Col = {
   remove(o) { const a = this.cells.get(this.key(o.x, o.z)); if (a) { const i = a.indexOf(o); if (i >= 0) a.splice(i, 1); } },
   clear() { this.cells.clear(); },
   addBox(b) { const o = Object.assign({ box: true }, b); for (let gx = Math.floor(o.x0 / 4); gx <= Math.floor(o.x1 / 4); gx++) for (let gz = Math.floor(o.z0 / 4); gz <= Math.floor(o.z1 / 4); gz++) { const k = (gx + 1000) * 4096 + (gz + 1000); let a = this.cells.get(k); if (!a) this.cells.set(k, a = []); a.push(o); } return o; },
+  removeBox(o) { for (let gx = Math.floor(o.x0 / 4); gx <= Math.floor(o.x1 / 4); gx++) for (let gz = Math.floor(o.z0 / 4); gz <= Math.floor(o.z1 / 4); gz++) { const a = this.cells.get((gx + 1000) * 4096 + (gz + 1000)); if (a) { const i = a.indexOf(o); if (i >= 0) a.splice(i, 1); } } },
   near(x, z, r, fn) { const x0 = Math.floor((x - r) / 4), x1 = Math.floor((x + r) / 4), z0 = Math.floor((z - r) / 4), z1 = Math.floor((z + r) / 4); for (let gx = x0; gx <= x1; gx++) for (let gz = z0; gz <= z1; gz++) { const a = this.cells.get((gx + 1000) * 4096 + (gz + 1000)); if (a) for (const o of a) fn(o); } }
 };
 function pushOutObstacles(p, r, o) {
@@ -1316,12 +1348,13 @@ class Character {
     const gk = dt > 0 ? 1 - Math.exp(-dt * 14) : 1, gT = this.groundY || 0; this.gyS += (gT - this.gyS) * gk; if (Math.abs(gT - this.gyS) > 1.6) this.gyS = gT; const G0 = this.gyS;
     const CL = this.climbU >= 0 && this.climbData ? this.climbPose(this.climbU) : null;
     const RO = !CL && this.rollU >= 0 ? this.rollPose(this.rollU, f, r, G0) : null;
+    const RI = !CL && !RO && this.mountC && !this.mountC.gone ? this.ridePose() : null, SL = !CL && !RO && !RI && this.sleeping ? this.sleepPose(f, r) : null;
     const cs = this.crouch;
     const hipH = 0.85 - cs * 0.38 - Math.min(speed, 6) * 0.022 - 0.03 * Math.min(speed / 5, 1) * (0.5 + 0.5 * Math.cos(this.phase * 2));
     const extra = cs * 0.6 + this.atkLean;
     const tu = _pu.set(this.lean.x + f.x * extra, 1, this.lean.z + f.z * extra).normalize();
     J.pelvis.set(this.pos.x + this.pOff.x, hipH + this.pOff.y + (this.airY || 0) + G0, this.pos.z + this.pOff.z);
-    const SP = CL || RO; if (SP) { tu.copy(SP.tu); J.pelvis.copy(SP.pel); }
+    const SP = CL || RO || RI || SL; if (SP) { tu.copy(SP.tu); J.pelvis.copy(SP.pel); }
     const tw = this.twist;
     const rT = _prT.copy(r).multiplyScalar(Math.cos(tw)).addScaledVector(f, -Math.sin(tw)); rT.addScaledVector(tu, -rT.dot(tu)).normalize();
     const fT = _pfT.crossVectors(tu, rT);
@@ -1384,6 +1417,22 @@ class Character {
       o.hw = 1 - k; o.knee.copy(d).addScaledVector(UP, 0.2);
     }
     return o;
+  }
+  ridePose() {
+    const o = this._rip || (this._rip = { pel: new V3(), tu: new V3(), ftL: new V3(), ftR: new V3(), haL: new V3(), haR: new V3(), knee: new V3(), hw: 1 });
+    const h = this.mountC; h.saddle(o.pel); o.pel.y += 0.03; const hf = _cD.set(Math.sin(h.rYaw), 0, Math.cos(h.rYaw)), hr = _cR.set(-hf.z, 0, hf.x);
+    o.tu.copy(UP).addScaledVector(hf, 0.05 + 0.14 * clamp((h.speed || 0) / 8, 0, 1)).normalize();
+    for (const [q, sd] of [[o.ftL, -1], [o.ftR, 1]]) q.copy(o.pel).addScaledVector(hr, sd * 0.31).addScaledVector(UP, -0.6).addScaledVector(hf, 0.12);
+    o.haL.copy(o.pel).addScaledVector(hf, 0.42).addScaledVector(UP, 0.3).addScaledVector(hr, -0.1); o.haR.copy(o.pel).addScaledVector(hf, 0.42).addScaledVector(UP, 0.3).addScaledVector(hr, 0.1);
+    o.hw = this.armed === false ? 1 : 0; o.knee.copy(hf).addScaledVector(UP, 0.3); return o;
+  }
+  sleepPose(f, r) {
+    const o = this._slp || (this._slp = { pel: new V3(), tu: new V3(), ftL: new V3(), ftR: new V3(), haL: new V3(), haR: new V3(), knee: new V3(), hw: 1 });
+    const br = Math.sin(G.time * 1.3 + this.id) * 0.012; o.pel.set(this.pos.x, 0.64 + br, this.pos.z).addScaledVector(f, -0.22);
+    o.tu.copy(f).addScaledVector(UP, 0.1).normalize();
+    for (const [q, sd] of [[o.ftL, -1], [o.ftR, 1]]) { q.copy(o.pel).addScaledVector(f, -0.82).addScaledVector(r, sd * 0.12); q.y = 0.6; }
+    for (const [q, sd] of [[o.haL, -1], [o.haR, 1]]) q.copy(o.pel).addScaledVector(f, 0.3).addScaledVector(r, sd * 0.12).setY(0.74 + br);
+    o.hw = 1; o.knee.copy(UP); return o;
   }
   rollPose(u, f, r, G0) {
     const o = this._rp || (this._rp = { pel: new V3(), tu: new V3(), ftL: new V3(), ftR: new V3(), haL: new V3(), haR: new V3(), knee: new V3(), hw: 1 });
@@ -1802,6 +1851,162 @@ function damageChar(t, o) {
   } else if (t.rag) t.rag.impulse(SEG_DEFS[o.seg], kv.clone().multiplyScalar(o.knock * 0.8 + 2));
   return eff;
 }
+/* ================= ANIMALS ================= */
+// Procedural low-poly wildlife. Each beast faces +z in its own space; legs are two-bone IK chains that step on the ground.
+const BEAST_DEF = {
+  horse: { len: 1.75, bw: 0.3, bh: 0.38, back: 1.3, hipH: 1.14, legT: 0.12, legB: 0.065, uLeg: 0.55, lLeg: 0.55, neckL: 0.78, neckA: 0.85, neckR: 0.15, headL: 0.56, headR: 0.11, ear: [0.035, 0.13], tail: 'hair', tailL: 0.75, cols: [0x6a4630, 0x4a2e1e, 0x8a5a36, 0x3a3330, 0xb8b0a4, 0x2a2420], mane: 0x24180f, hoof: 0x2a2420, stride: 2.0, lift: 0.14 },
+  deer: { len: 1.05, bw: 0.18, bh: 0.23, back: 1.0, hipH: 0.88, legT: 0.055, legB: 0.03, uLeg: 0.43, lLeg: 0.46, neckL: 0.52, neckA: 1.0, neckR: 0.075, headL: 0.3, headR: 0.07, ear: [0.035, 0.12], tail: 'short', tailL: 0.12, cols: [0x9a6a3e, 0x8a5c34, 0xa87848], belly: 0xe8dcc4, hoof: 0x2a2420, antlers: true, stride: 1.5, lift: 0.12 },
+  lion: { len: 1.2, bw: 0.2, bh: 0.22, back: 0.74, hipH: 0.64, legT: 0.08, legB: 0.055, uLeg: 0.33, lLeg: 0.33, neckL: 0.3, neckA: 0.35, neckR: 0.11, headL: 0.26, headR: 0.15, ear: [0.04, 0.05], tail: 'thin', tailL: 0.85, cols: [0xc8955a, 0xb88550, 0xd0a066], belly: 0xead8bc, hoof: 0x9a7a56, paw: true, stride: 1.3, lift: 0.1 },
+  rabbit: { len: 0.3, bw: 0.095, bh: 0.1, back: 0.17, hipH: 0.12, legT: 0.028, legB: 0.02, uLeg: 0.07, lLeg: 0.08, neckL: 0.05, neckA: 0.9, neckR: 0.045, headL: 0.1, headR: 0.055, ear: [0.022, 0.13], tail: 'puff', tailL: 0.05, cols: [0x8a7a68, 0x6a5a4a, 0xa89880, 0xd8d0c4], belly: 0xd8ccb8, hoof: 0x6a5a4a, hop: true, stride: 0.55, lift: 0.05 },
+  chicken: { bird: true, cols: [0xf0ece4, 0x9a5a2a, 0x6a4a2a, 0xd8c8a8], comb: 0xd02a1a, leg: 0xd8a830, stride: 0.3 }
+};
+const UNIT_CYL = {}; function unitCyl(rt, rb, n = 6) { const k = rt + '|' + rb + '|' + n; return UNIT_CYL[k] || (UNIT_CYL[k] = new THREE.CylinderGeometry(rt, rb, 1, n).translate(0, 0.5, 0)); }
+const _bA = new V3(), _bB = new V3(), _bM = new V3(), _bE = new V3(), _bP = new V3(), _bQ = new V3();
+function limb(mesh, a, b, ref) { orientTo(mesh, a, b, ref); mesh.scale.set(1, Math.max(0.001, a.distanceTo(b)), 1); }
+
+class Beast {
+  constructor(o) {
+    this.sp = o.sp; this.D = BEAST_DEF[o.sp] || BEAST_DEF.deer; this.scene = o.scene === undefined ? scene : o.scene; this.beast = true; this.net = true;
+    this.pos = (o.pos || new V3()).clone(); this.vel = new V3(); this.yaw = o.yaw || 0; this.faceYaw = this.yaw; this.rYaw = this.yaw;
+    this.alive = true; this.state = 'active'; this.gone = false; this.deadT = 0; this.hp = 100; this.missing = new Set(); this.equip = {}; this.combat = { st: 'idle', dir: 'right' };
+    this.joints = {}; this.prevJ = {}; for (const n of JOINTS) { this.joints[n] = new V3(); this.prevJ[n] = new V3(); }
+    this.phase = Math.random() * 6; this.grazeT = rand(2, 6); this.graze = 0; this.bite = -1; this.fall = 0; this.flinch = new V3(); this.flinchV = new V3(); this.y = 0; this.ear = 0;
+    this.rag = null; this.cape = null; this.weaponObj = null; this.offObj = null; this.ring = null; this.tag = null; this.charging = 0; this.sleeping = false; this.rider = 0;
+    this.seed = o.seed || Math.floor(Math.random() * 1e6); this.stag = this.D.antlers && (this.seed % 2 === 0);
+    this.build(); if (this.scene) this.scene.add(this.root); this.pose(0);
+  }
+  M(c) { return new THREE.MeshStandardMaterial({ color: c, roughness: 0.92 }); }
+  build() {
+    const D = this.D, g = this.root = new THREE.Group(); const col = D.cols[this.seed % D.cols.length]; const m = this.M(col); this.mat = m;
+    const add = (geo, mt) => { const x = new THREE.Mesh(geo, mt); x.castShadow = true; g.add(x); return x; };
+    if (D.bird) {
+      this.body = add(new THREE.SphereGeometry(1, 10, 8), m); this.body.scale.set(0.12, 0.12, 0.16);
+      this.headM = add(new THREE.SphereGeometry(0.058, 8, 6), m); this.beak = add(new THREE.ConeGeometry(0.018, 0.05, 5), this.M(0xe0a030)); this.comb = add(new THREE.BoxGeometry(0.012, 0.045, 0.06), this.M(D.comb));
+      this.tailM = add(new THREE.ConeGeometry(0.07, 0.14, 5), m); this.wings = [-1, 1].map(() => { const w = add(new THREE.SphereGeometry(1, 6, 5), m); w.scale.set(0.025, 0.07, 0.11); return w; });
+      this.legs = [-1, 1].map(side => ({ side, front: false, up: add(unitCyl(0.012, 0.012, 4), this.M(D.leg)), lo: add(unitCyl(0.009, 0.009, 4), this.M(D.leg)), off: side < 0 ? 0 : 0.5 }));
+      return;
+    }
+    this.body = add(new THREE.SphereGeometry(1, 12, 9), m); this.body.scale.set(D.bw, D.bh, D.len / 2);
+    if (D.belly) { this.bellyM = add(new THREE.SphereGeometry(1, 10, 7), this.M(D.belly)); this.bellyM.scale.set(D.bw * 0.85, D.bh * 0.7, D.len * 0.4); }
+    this.neckM = add(unitCyl(D.neckR * 0.8, D.neckR, 7), m);
+    this.headM = add(D.sp === 'lion' || D.paw ? new THREE.SphereGeometry(1, 10, 8) : unitCyl(D.headR * 0.65, D.headR, 7), m);
+    if (D.paw) { this.headM.scale.setScalar(D.headR); this.muzzle = add(new THREE.SphereGeometry(1, 8, 6), this.M(D.belly)); this.muzzle.scale.set(D.headR * 0.55, D.headR * 0.45, D.headR * 0.55); }
+    this.ears = [-1, 1].map(() => add(new THREE.ConeGeometry(D.ear[0], D.ear[1], 5), m));
+    if (D.mane) { this.maneM = add(new THREE.BoxGeometry(0.05, 1, 0.13).translate(0, 0.5, 0), this.M(D.mane)); }
+    this.tailM = add(D.tail === 'puff' ? new THREE.SphereGeometry(D.tailL, 6, 5) : unitCyl(D.tail === 'hair' ? 0.07 : 0.025, D.tail === 'hair' ? 0.035 : 0.035, 5), D.tail === 'hair' ? this.M(D.mane) : D.tail === 'puff' ? this.M(0xf4f0e8) : m);
+    if (D.tail === 'thin') { this.tuft = add(new THREE.SphereGeometry(0.045, 6, 5), this.M(0x4a3020)); }
+    if (this.stag) { this.antl = []; for (let i = 0; i < 6; i++) this.antl.push(add(unitCyl(0.008, 0.014, 4), this.M(0xd8c8a0))); }
+    const lm = this.M(col), hm = this.M(D.hoof);
+    this.legs = [];
+    for (const front of [true, false]) for (const side of [-1, 1]) {
+      const L = { front, side, up: add(unitCyl(D.legT * 0.8, D.legT, 6), lm), lo: add(unitCyl(D.legB, D.legB * 1.15, 6), lm), hoof: add(D.paw ? new THREE.SphereGeometry(D.legB * 1.5, 6, 5) : unitCyl(D.legB * 1.15, D.legB * 1.3, 6), hm) };
+      L.off = front ? (side < 0 ? 0 : 0.5) : (side < 0 ? 0.25 : 0.75); this.legs.push(L);
+    }
+  }
+  /* world-space saddle point and forward for riders */
+  saddle(out) { const D = this.D; return this.root.localToWorld(out.set(0, D.back + D.bh * 0.85 + this.y, -0.08)); }
+  get fwd() { return _bQ.set(Math.sin(this.rYaw), 0, Math.cos(this.rYaw)); }
+  netUpdate(dt) {
+    if (this.gone) return;
+    const sp = Math.hypot(this.vel.x, this.vel.z);
+    if (this.state === 'dead') { this.deadT += dt; this.fall = Math.min(1, this.fall + dt * 2.6); }
+    else {
+      this.phase += dt * sp / this.D.stride * Math.PI * 2 * (this.D.hop ? 0.8 : 1);
+      if (sp < 0.15) { this.grazeT -= dt; if (this.grazeT < 0) { this.grazeT = this.graze > 0.5 ? rand(3, 8) : rand(2, 5); this.grazeTo = this.graze > 0.5 ? 0 : 1; } } else { this.grazeTo = 0; this.grazeT = rand(1, 4); }
+      if (this.sp === 'lion') this.grazeTo = 0;
+      this.graze += ((this.grazeTo || 0) - this.graze) * Math.min(1, dt * 2.5);
+      if (this.bite >= 0) { this.bite += dt; if (this.bite > 0.45) this.bite = -1; }
+      this.flinchV.addScaledVector(this.flinch, -120 * dt).multiplyScalar(Math.pow(0.002, dt)); this.flinch.addScaledVector(this.flinchV, dt);
+    }
+    const k = Math.min(1, dt * 8); this.rYaw += angWrap(this.yaw - this.rYaw) * k;
+    this.speed = sp; this.pose(dt);
+  }
+  pose(dt) {
+    const D = this.D, g = this.root; g.position.set(this.pos.x + this.flinch.x, 0, this.pos.z + this.flinch.z); g.rotation.set(0, this.rYaw, 0);
+    const sp = this.speed || 0, run = this.sp === 'horse' ? 3.8 : this.sp === 'chicken' ? 1.8 : this.sp === 'rabbit' ? 2 : 3.2; const gal = clamp((sp - run * 0.6) / (run * 0.6), 0, 1);
+    const ph = this.phase, mv = clamp(sp / 1.2, 0, 1);
+    if (this.fall > 0) { g.rotation.z = (this.seed % 2 ? 1 : -1) * ease(this.fall) * Math.PI / 2; g.position.y = (D.bird ? 0.12 : D.bw * 0.9) * ease(this.fall); }
+    if (D.bird) return this.poseBird(sp, ph, mv);
+    let bob = (D.hop ? Math.abs(Math.sin(ph)) * 0.09 * mv : Math.abs(Math.sin(ph * 2)) * 0.025 * mv * (1 + gal)) + (this.sleeping ? -D.hipH * 0.5 : 0);
+    const pitch = gal * Math.sin(ph * 2 + 0.6) * 0.09 + (D.hop ? Math.sin(ph) * 0.2 * mv : 0);
+    this.y = bob; const cy = D.back + bob;
+    this.body.position.set(0, cy, 0); this.body.rotation.set(-pitch, 0, 0);
+    if (this.bellyM) { this.bellyM.position.set(0, cy - D.bh * 0.3, 0); this.bellyM.rotation.set(-pitch, 0, 0); }
+    // legs
+    const gaitOff = gal > 0.5 ? [0, 0.12, 0.55, 0.67] : D.hop ? [0, 0, 0.5, 0.5] : null;
+    this.legs.forEach((L, i) => {
+      const zf = (L.front ? 1 : -1) * D.len * 0.34, hy = D.hipH + bob + zf * Math.sin(pitch);
+      _bA.set(L.side * D.bw * 0.62, hy, zf);
+      const off = gaitOff ? gaitOff[i] : L.off; const a = (ph / (Math.PI * 2) + off) * Math.PI * 2;
+      const sw = Math.sin(a) * D.stride * 0.32 * mv * (1 + gal * 0.5), lift = Math.max(0, Math.cos(a)) * D.lift * mv * (1 + gal);
+      _bE.set(L.side * D.bw * 0.55, Math.max(0, lift) + (D.legB * 1.2), zf + sw);
+      if (this.fall > 0) { _bE.set(L.side * D.bw * 0.55 + L.side * this.fall * 0.25, hy - (D.uLeg + D.lLeg) * 0.95, zf + (L.front ? 0.15 : -0.15) * this.fall); }
+      if (this.sleeping) _bE.set(L.side * D.bw * 0.8, D.legB, zf + (L.front ? 0.25 : -0.1));
+      _bP.set(0, 0.2, L.front ? 1 : -1);
+      ik2(_bA, _bE, D.uLeg, D.lLeg, _bP, _bM, _bB);
+      limb(L.up, _bA, _bM, _bP); limb(L.lo, _bM, _bB, _bP);
+      if (L.hoof) { if (D.paw) L.hoof.position.copy(_bB); else { _bE.copy(_bB); _bE.y -= D.legB * 1.2; limb(L.hoof, _bE, _bB, _bP); } }
+      if (i === 0) { this._fl = (this._fl || new V3()).copy(_bB); this._sh = (this._sh || new V3()).copy(_bA); } if (i === 2) { this._hl = (this._hl || new V3()).copy(_bB); this._hp = (this._hp || new V3()).copy(_bA); }
+    });
+    // neck and head
+    let na = D.neckA - this.graze * (D.neckA + 0.75) - (this.state === 'dead' ? 0.6 : 0); let reach = 0;
+    if (this.bite >= 0) { const t = this.bite / 0.45; reach = Math.sin(Math.PI * t) * 0.22; na -= Math.sin(Math.PI * t) * 0.35; }
+    if (this.sleeping) na = 0.05;
+    _bA.set(0, cy + D.bh * 0.45, D.len * 0.4 + reach * 0.3); _bB.set(0, _bA.y + Math.sin(na) * D.neckL, _bA.z + Math.cos(na) * D.neckL + reach);
+    limb(this.neckM, _bA, _bB, _bP.set(0, 0, 1)); this._neck = (this._neck || new V3()).copy(_bA);
+    if (this.maneM) { limb(this.maneM, _bA, _bB, _bP.set(0, 1, 0)); this.maneM.position.y += D.neckR * 0.85; this.maneM.position.z -= D.neckR * 0.3; }
+    const ha = na - (D.paw ? 0.25 : 1.75) + (this.sp === 'rabbit' ? 1.2 : 0);
+    _bE.set(0, _bB.y + Math.sin(ha) * D.headL, _bB.z + Math.cos(ha) * D.headL);
+    if (D.paw) { this.headM.position.lerpVectors(_bB, _bE, 0.4); this.muzzle.position.lerpVectors(_bB, _bE, 0.95); this.muzzle.position.y -= D.headR * 0.25; }
+    else limb(this.headM, _bB, _bE, _bP.set(0, 1, 0));
+    this._head = (this._head || new V3()).copy(_bE);
+    const eb = D.paw ? this.headM.position : _bB;
+    this.ears.forEach((e, i) => { const s = i ? 1 : -1; e.position.set(s * D.headR * 0.6, eb.y + D.headR * (D.paw ? 0.85 : 0.9) + D.ear[1] * 0.3, eb.z + (D.paw ? 0 : 0.02)); e.rotation.set(this.sp === 'rabbit' ? -0.25 - this.graze * 0.6 : -0.2, 0, s * (this.sp === 'rabbit' ? 0.12 : 0.35)); });
+    if (this.antl) { const b = _bB, pts = [[0, 0, 0, 0.12, 0.2, -0.05], [0.12, 0.2, -0.05, 0.2, 0.36, -0.12], [0.12, 0.2, -0.05, 0.08, 0.32, 0.06]]; let i = 0; for (const s of [-1, 1]) for (const p of pts) { _bA.set(b.x + s * (0.04 + p[0]), b.y + 0.05 + p[1], b.z + p[2]); _bM.set(b.x + s * (0.04 + p[3]), b.y + 0.05 + p[4], b.z + p[5]); limb(this.antl[i++], _bA, _bM, _bP.set(0, 0, 1)); } }
+    // tail
+    const sway = Math.sin(G.time * (this.sp === 'lion' ? 1.6 : 2.4) + this.seed) * 0.25;
+    _bA.set(0, cy + D.bh * 0.45, -D.len * 0.48);
+    if (D.tail === 'puff') this.tailM.position.copy(_bA).add(_bB.set(0, 0, -0.01));
+    else { const droop = D.tail === 'thin' ? 0.55 : D.tail === 'hair' ? 1.1 : 0.2; _bB.set(sway * D.tailL * 0.5, _bA.y - Math.sin(droop) * D.tailL + gal * 0.25, _bA.z - Math.cos(droop) * D.tailL * 0.9); limb(this.tailM, _bA, _bB, _bP.set(0, 0, 1)); if (this.tuft) this.tuft.position.copy(_bB); }
+    this.syncJ();
+  }
+  poseBird(sp, ph, mv) {
+    const D = this.D; const bob = Math.abs(Math.sin(ph)) * 0.025 * mv; const cy = 0.3 + bob - (this.sleeping ? 0.12 : 0); this.y = bob;
+    this.body.position.set(0, cy, 0); this.body.rotation.set(-0.2 + mv * 0.15, 0, 0);
+    const peck = this.graze > 0.3 ? Math.max(0, Math.sin(G.time * 9 + this.seed)) * 0.12 * this.graze : 0;
+    const hx = 0, hy = cy + 0.15 - this.graze * 0.2 - peck, hz = 0.13 + this.graze * 0.06 + peck * 0.4;
+    this.headM.position.set(hx, hy, hz); this.beak.position.set(hx, hy - 0.01, hz + 0.06); this.beak.rotation.set(Math.PI / 2 + 0.2, 0, 0); this.comb.position.set(hx, hy + 0.05, hz - 0.005);
+    this.tailM.position.set(0, cy + 0.06, -0.16); this.tailM.rotation.set(-2.2, 0, 0);
+    const flap = mv > 0.6 ? Math.sin(G.time * 30) * 0.6 : 0; this.wings.forEach((w, i) => { const s = i ? 1 : -1; w.position.set(s * 0.11, cy + 0.01, -0.01); w.rotation.set(0, 0, s * (0.15 + Math.max(0, flap))); });
+    this.legs.forEach(L => { const a = ph + L.off * Math.PI * 2; _bA.set(L.side * 0.05, cy - 0.08, 0); _bE.set(L.side * 0.05, Math.max(0, Math.cos(a)) * 0.04 * mv, Math.sin(a) * 0.09 * mv); limb(L.up, _bA, _bE, _bP.set(0, 0, 1)); L.lo.visible = false; if (this.fall > 0 || this.sleeping) L.up.visible = !this.sleeping; });
+    this._head = (this._head || new V3()).copy(this.headM.position); this._neck = (this._neck || new V3()).set(0, cy + 0.08, 0.08);
+    this._fl = (this._fl || new V3()).set(0.05, 0, 0); this._hl = (this._hl || new V3()).set(-0.05, 0, 0); this._sh = (this._sh || new V3()).set(0, cy, 0.08); this._hp = (this._hp || new V3()).set(0, cy, -0.08);
+    this.syncJ();
+  }
+  syncJ() {
+    const g = this.root; g.updateMatrixWorld(true); const J = this.joints; const W = (v, o) => g.localToWorld(o.copy(v));
+    W(this.body.position, J.pelvis); W(this._neck, J.neck); W(this._neck, J.sternum); W(this._head, J.headTop); J.face.copy(J.headTop);
+    for (const n of ['shL', 'shR', 'elL', 'elR']) W(this._sh, J[n]); W(this._fl, J.haL); W(this._fl, J.haR);
+    for (const n of ['hipL', 'hipR', 'knL', 'knR']) W(this._hp, J[n]); for (const n of ['ftL', 'ftR', 'toL', 'toR']) W(this._hl, J[n]);
+  }
+  applyImpulse(d, f) { this.flinchV.x += d.x * f * 0.15; this.flinchV.z += d.z * f * 0.15; }
+  pain() { if (Math.random() < 0.6) beastCry(this); }
+  die() { if (!this.alive) return; this.alive = false; this.state = 'dead'; this.fall = 0.001; this.deadT = 0; this.bite = -1; if (this.ring) this.ring.visible = false; }
+  knockdown() { } getUp() { } freeze() { } unfreeze() { } setCarry() { } rebuild() { } syncJoints() { } orient() { if (this.tag) this.tag.position.set(this.pos.x, this.D.bird ? 0.95 : (this.D.back || 0.5) + 0.95, this.pos.z); if (this.ring) { this.ring.position.set(this.pos.x, 0.02, this.pos.z); } }
+  dispose() { this.gone = true; if (this.scene) this.scene.remove(this.root); if (this.tag) this.scene.remove(this.tag); if (this.ring) this.scene.remove(this.ring); }
+}
+function beastCry(b) {
+  const p = b.joints.headTop;
+  switch (b.sp) {
+    case 'horse': SFX.tone({ f: 620, f2: 380, dur: 0.5, v: 0.12, type: 'sawtooth', pos: p }); SFX.tone({ f: 540, f2: 300, dur: 0.6, v: 0.08, type: 'square', pos: p }); break;
+    case 'lion': SFX.noise({ dur: 0.7, f: 260, f2: 140, q: 2, v: 0.35, type: 'lowpass', pos: p, a: 0.06 }); SFX.tone({ f: 120, f2: 80, dur: 0.6, v: 0.16, type: 'sawtooth', pos: p }); break;
+    case 'deer': SFX.tone({ f: 900, f2: 500, dur: 0.25, v: 0.08, type: 'triangle', pos: p }); break;
+    case 'chicken': for (let i = 0; i < 3; i++) setTimeout(() => SFX.tone({ f: 1100 + Math.random() * 300, f2: 800, dur: 0.07, v: 0.07, type: 'square', pos: p }), i * 90); break;
+    case 'rabbit': SFX.tone({ f: 1800, f2: 1400, dur: 0.08, v: 0.05, type: 'triangle', pos: p }); break;
+  }
+}
+/* a dead animal lying on its side, for carcass items */
+function carcassModel(sp) { const b = new Beast({ sp, scene: null, seed: 7 }); b.alive = false; b.state = 'dead'; b.fall = 1; b.pos.set(0, 0, 0); b.pose(0); const g = new THREE.Group(); g.add(b.root); return g; }
 /* ================= MULTIPLAYER WORLD (client) ================= */
 const SH = window.SHARED;
 const CST_N = ['idle', 'windup', 'strike', 'recover', 'block', 'stagger'];
@@ -2010,6 +2215,7 @@ function makeTag(text, color) {
 function tagColor(e) { if (e.flagged) return '#ff5a4a'; if (e.look.team === 'bandit') return '#ff8a6a'; if (e.look.team === 'law') return '#8fc0ff'; if (e.look.kind === 'player') return e.id === Net.myId ? '#f3d998' : '#ffffff'; return '#d8d0bc'; }
 function refreshTag(e) {
   const c = e.c; if (c.tag) { c.scene.remove(c.tag); c.tag = null; }
+  if (c.beast) { if (!e.look.owner) return; c.tag = makeTag(`${e.look.owner}'s ${e.look.name.toLowerCase()}`, e.look.owner === Net.name ? '#b8f0a0' : '#d8d0b8'); c.tag.scale.multiplyScalar(0.8); c.scene.add(c.tag); return; }
   if (e.look.kind === 'civ' && !e.flagged) return;
   c.tag = makeTag(e.look.name + (e.flagged ? ' ⚑' : ''), tagColor(e)); c.scene.add(c.tag);
 }
@@ -2018,6 +2224,11 @@ function refreshTag(e) {
 const TEAM_RING = { bandit: 0xd04030, law: 0x4a8fe0 };
 function onLook(L) {
   let e = Net.chars.get(L.id);
+  if (L.sp) {
+    if (e && e.c.beast) { e.look = L; refreshTag(e); return e; }
+    const c = new Beast({ sp: L.sp, seed: L.id * 7919 }); e = { id: L.id, c, look: L, buf: [], flagged: false, seen: 0, hp: 100 }; Net.chars.set(L.id, e); refreshTag(e);
+    if (L.st === 'dead') c.die(); return e;
+  }
   if (!e) {
     const isMe = L.id === Net.myId;
     const c = new Character({ team: L.team, name: L.name, isPlayer: isMe, pos: new V3(0, 0, 0), equip: Object.assign({}, L.equip), hp: 100, skin: L.app.skin, hair: L.app.hair, hairStyle: L.app.hairStyle, beard: L.app.beard, voice: L.kind === 'civ' ? rand(420, 680) : rand(260, 420) });
@@ -2045,6 +2256,13 @@ function removeChar(id) { const e = Net.chars.get(id); if (!e) return; e.c.dispo
 
 function applyRow(e, r, isMe) {
   const c = e.c; const st = ST_N[r[6]];
+  if (c.beast) {
+    c.rider = r[22] || 0; e.hp = r[12];
+    if (!(c.rider && c.rider === Net.myId && Net.ride)) { c.vel.set(r[4], 0, r[5]); c.pos.set(r[1], 0, r[2]); c.yaw = r[3]; }
+    if (st === 'dead' && c.alive) c.die(); if (r[15] >= 0 && r[15] < 0.2 && c.bite < 0) c.bite = r[15];
+    return;
+  }
+  c.sleeping = !!(r[14] & 64); { const me2 = r[22] ? Net.chars.get(r[22]) : null; c.mountC = me2 && me2.c.beast ? me2.c : null; }
   c.vel.set(r[4], 0, r[5]);
   if (!isMe || st !== 'active' || c.state !== 'active') { c.pos.set(r[1], 0, r[2]); }
   if (!isMe) { c.yaw = r[3]; c.faceYaw = r[3]; }
@@ -2136,7 +2354,13 @@ function predict(dt) {
   const yaw = Math.atan2(aim.x - c.pos.x, aim.z - c.pos.z);
   Net.inp = { mx, mz, ax: +aim.x.toFixed(2), ay: +aim.y.toFixed(2), az: +aim.z.toFixed(2), run: !!(K.ShiftLeft || K.ShiftRight), yaw, blk: !G.uiFocus && !G.invOpen && Input.rDown && !Build.type, bdir: Input.dir, crouch: !G.uiFocus && !!(K.ControlLeft || K.ControlRight) };
   if (Net.climb && (c.state !== 'active' || Net.you.st !== 'active')) { Net.climb = null; c.climbU = -1; }
-  if (Net.climb) {
+  const mountE = Net.mountId ? Net.chars.get(Net.mountId) : null;
+  if (mountE && Net.ride && c.state === 'active' && Net.you.st === 'active') {
+    const v = SH.rideStep(Net.ride, mx, mz, !!(K.ShiftLeft || K.ShiftRight), dt); c.vel.set(v[0], 0, v[1]);
+    c.pos.x += v[0] * dt; c.pos.z += v[1] * dt; circleObstaclesY(c.pos, 0.5, 0);
+    c.faceYaw = yaw; c.yaw += clamp(angWrap(yaw - c.yaw), -8 * dt, 8 * dt); Net.localY = 0; Net.localVy = 0; c.airY = 0; c.groundY = 0; Net.ground = 0; c.climbU = -1; c.rollU = -1;
+    const h = mountE.c; h.pos.copy(c.pos); h.yaw = Net.ride.yaw; h.vel.copy(c.vel); c.mountC = h;
+  } else if (Net.climb) {
     // climbing: follow the shared climb path
     Net.climb.t += dt; const cl = Net.climb.cl, u = Math.min(1, Net.climb.t / cl.dur), p = SH.climbPath(cl, u);
     c.pos.x = p.x; c.pos.z = p.z; Net.localY = p.y; Net.localVy = 0; c.vel.set(0, 0, 0); c.climbU = u; c.climbData = cl; c.yaw = c.faceYaw = Math.atan2(cl.dx, cl.dz); c.airY = 0; c.groundY = p.y; Net.ground = p.y;
@@ -2167,13 +2391,14 @@ function predict(dt) {
   Net.sendT += dt;
   if (Net.sendT >= 1 / 30) {
     Net.sendT = 0; const m = Object.assign({ t: 'in', seq: ++Net.seq }, Net.inp, Net.queued); Net.queued = {};
-    send(m); Net.hist.push({ seq: Net.seq, x: c.pos.x, z: c.pos.z }); if (Net.hist.length > 120) Net.hist.shift();
+    send(m); Net.hist.push({ seq: Net.seq, x: c.pos.x, z: c.pos.z, ry: Net.ride ? Net.ride.yaw : undefined, rs: Net.ride ? Net.ride.spd : 0 }); if (Net.hist.length > 120) Net.hist.shift();
   }
 }
 function r20Climbing(c) { return c.climbU >= 0 && !Net.climb && c._srvClimbT && performance.now() - c._srvClimbT < 200; }
 function queueAction(k, v) { Net.queued[k] = v; }
 function reconcile(row, ack) {
   const c = me(); if (!c) return;
+  if (Net.snapNext) { Net.snapNext = false; c.pos.set(row[1], 0, row[2]); Net.hist = []; return; }
   if (Net.climb || row[20] >= 0) { Net.hist = []; return; }
   if (c.state !== 'active' || ST_N[row[6]] !== 'active') { Net.hist = []; return; }
   const i = Net.hist.findIndex(h => h.seq === ack); if (i < 0) return;
@@ -2181,6 +2406,7 @@ function reconcile(row, ack) {
   Net.hist.splice(0, i + 1);
   if (err > 2.5) { c.pos.set(row[1], 0, row[2]); Net.hist = []; return; }
   const k = err > 0.6 ? 0.5 : 0.25; c.pos.x += ex * k; c.pos.z += ez * k; for (const q of Net.hist) { q.x += ex * k; q.z += ez * k; }
+  if (Net.ride && h.ry !== undefined) { const hr = Net.rowsById && Net.rowsById.get(Net.mountId); if (hr) { const ey = angWrap(hr[3] - h.ry); Net.ride.yaw = angWrap(Net.ride.yaw + ey * k); for (const q of Net.hist) if (q.ry !== undefined) q.ry += ey * k; const hs = Math.hypot(hr[4], hr[5]) * Math.sign(Math.cos(Math.atan2(hr[4], hr[5]) - hr[3]) || 1); Net.ride.spd += (hs - h.rs) * k * 0.5; } }
 }
 
 /* ---------- events ---------- */
@@ -2202,9 +2428,21 @@ function onEvent(e) {
     case 'sever': { const t = Net.chars.get(e.t); if (t) t.c.sever(e.p, new V3(e.dx, 0, e.dz), null); break; }
     case 'down': { const t = Net.chars.get(e.t); if (!t) break; const c = t.c; if (c.state === 'active' || c.state === 'getup') { if (c.state === 'getup') { c.state = 'active'; c.gu = null; } c.knockdown(new V3(e.dx * e.f, 2, e.dz * e.f)); } if (e.perm) c.downed = true; break; }
     case 'up': { const t = Net.chars.get(e.t); if (t && t.c.state === 'ragdoll') { t.c.downed = false; t.c.getUp(); } break; }
-    case 'die': { const t = Net.chars.get(e.t); if (!t) break; const c = t.c; if (c.state === 'getup') { c.state = 'active'; c.gu = null; } c.die(null, new V3(e.dx * e.f, 1.5, e.dz * e.f), 'torso'); break; }
+    case 'die': { const t = Net.chars.get(e.t); if (!t) break; const c = t.c; if (c.beast) { c.die(); beastCry(c); Blood.burst(c.joints.pelvis, new V3(e.dx, 0.5, e.dz), 40, 2); break; } if (c.state === 'getup') { c.state = 'active'; c.gu = null; } c.die(null, new V3(e.dx * e.f, 1.5, e.dz * e.f), 'torso'); break; }
     case 'heal': { const t = Net.chars.get(e.id); if (!t) break; const c = t.c; if (e.from || e.band) { SFX.heal(c.joints.pelvis); for (let i = 0; i < (e.band ? 10 : 22); i++) FXS.spawn(c.joints.pelvis, rand(-0.6, 0.6), rand(0.6, 2.4), rand(-0.6, 0.6), e.band ? 0xf0e8d0 : 0x80ffb0, rand(0.35, 0.7), -1); const a = e.from && Net.chars.get(e.from); if (a && a !== t) { const A = a.c.joints.haR, B = c.joints.sternum; for (let i = 0; i < 16; i++) { const q = new V3().lerpVectors(A, B, i / 16); FXS.spawn(q, rand(-0.3, 0.3), rand(0.2, 1), rand(-0.3, 0.3), 0x80ffb0, rand(0.25, 0.45), -1); } } break; } c.missing.clear(); c.stumps = []; c.downed = false; c.rebuild(); if (c.state === 'ragdoll') c.getUp(); for (let i = 0; i < 24; i++) FXS.spawn(c.joints.pelvis, rand(-1, 1), rand(0.5, 3), rand(-1, 1), 0x80ffc0, rand(0.4, 0.9)); break; }
     case 'tp': { if (e.id === Net.myId) { Net.hist = []; Net.climb = null; Net.roll = null; } break; }
+    case 'mount': {
+      const t = Net.chars.get(e.id), h = e.h ? Net.chars.get(e.h) : null;
+      if (e.id === Net.myId) { if (e.h) { Net.mountId = e.h; Net.ride = { yaw: e.yaw || 0, spd: 0 }; Net.climb = null; Net.roll = null; Net.hist = []; } else { Net.mountId = 0; Net.ride = null; Net.snapNext = true; } }
+      if (t) { t.c.mountC = h ? h.c : null; SFX.noise({ dur: 0.25, f: 500, f2: 250, q: 1, v: 0.15, pos: t.c.pos, bus: 'step' }); }
+      if (h && Math.random() < 0.5) beastCry(h.c); break;
+    }
+    case 'sleep': { if (e.id === Net.myId) Net.snapNext = true; break; }
+    case 'acry': { const t = Net.chars.get(e.id); if (t && t.c.beast) beastCry(t.c); break; }
+    case 'feed': { const t = Net.chars.get(e.id); if (!t) break; const p = t.c.joints.headTop; SFX.noise({ dur: 0.3, f: 900, f2: 500, q: 2, v: 0.12, pos: p }); for (let i = 0; i < 5; i++) FXS.spawn(p, rand(-0.3, 0.3), rand(0.5, 1.2), rand(-0.3, 0.3), 0xffb0c0, rand(0.4, 0.7), -0.5); break; }
+    case 'tamed': { const t = Net.chars.get(e.id); if (!t) break; SFX.heal(t.c.joints.pelvis); beastCry(t.c); for (let i = 0; i < 24; i++) FXS.spawn(t.c.joints.pelvis, rand(-0.8, 0.8), rand(1, 2.5), rand(-0.8, 0.8), 0xffe080, rand(0.4, 0.8), -1); break; }
+    case 'door': { const s = Structs.map.get(e.id); if (s) SFX.noise({ dur: 0.45, f: 380, f2: e.open ? 260 : 520, q: 6, v: 0.16, pos: new V3(s.x, 1, s.z), a: 0.05 }); break; }
+    case 'butcher': { const p = new V3(e.x, 0.2, e.z); SFX.squish(p); Blood.burst(p, new V3(0, 1, 0), 30, 1.5); Decals.pool(e.x, e.z, 0.5); break; }
     case 'climb': { const t = Net.chars.get(e.id); if (!t) break; t.c.climbData = e.cl; if (e.id === Net.myId) { if (Net.climb) Net.climb.cl = e.cl; } else SFX.climb(t.c.pos); break; }
     case 'dodge': { const t = Net.chars.get(e.id); if (!t) break; SFX.dodge(t.c.pos); for (let i = 0; i < 8; i++) FXS.spawn(t.c.joints.pelvis, rand(-1, 1), rand(0, 1), rand(-1, 1), 0xe8e8f0, rand(0.25, 0.45), 4); break; }
     case 'bandage': { const t = Net.chars.get(e.id); if (t) SFX.wrap(t.c.joints.haL); break; }
@@ -2241,7 +2479,7 @@ function connect(url, name, app) {
 }
 function resetWorld() {
   for (const id of [...Net.chars.keys()]) removeChar(id);
-  Items.clear(); Shots.clear(); for (const g of G.gibs) g.dispose(); G.gibs = []; Debris.clear(); Blood.clear(); Decals.clear(); Net.hist = []; Net.offset = null;
+  Items.clear(); Shots.clear(); for (const g of G.gibs) g.dispose(); G.gibs = []; Debris.clear(); Blood.clear(); Decals.clear(); Net.hist = []; Net.offset = null; Net.mountId = 0; Net.ride = null;
 }
 function onMsg(m) {
   switch (m.t) {
@@ -2260,6 +2498,7 @@ function onMsg(m) {
       if (Net.offset == null || Math.abs(target - Net.offset) > 0.5) Net.offset = target; else Net.offset += (target - Net.offset) * 0.05;
       Net.lastSnap = now; if (m.sta != null) { Net.sta = m.sta; if (Net.you) Net.you.sta = m.sta; } if (m.mana != null) Net.mana = m.mana; Net.band = m.band || 0;
       if (m.ev) for (const e of m.ev) onEvent(e);
+      Net.rowsById = new Map(); for (const r of m.c) Net.rowsById.set(r[0], r);
       for (const r of m.c) { const e = Net.chars.get(r[0]); if (!e) continue; e.seen = now; if (r[0] === Net.myId) { applyRow(e, r, true); reconcile(r, m.ack); } else { e.buf.push({ tm: m.tm, r }); if (e.buf.length > 30) e.buf.shift(); } }
       if (m.i) for (const r of m.i) Items.moveRow(r);
       break;
@@ -2322,7 +2561,44 @@ const Plants = {
 };
 
 /* ---------- structures ---------- */
-function structModel(type, ghost) {
+/* log building pieces. frac (0..1) shows real logs/planks stacked on an unfinished site */
+function pieceModel(type, ghost, frac) {
+  const g = new THREE.Group(), mats = []; g.userData.mats = mats; const H = SH.GRID / 2;
+  const M = c => { const m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.95 }); mats.push(m); return m; };
+  const logM = M(0x6a4a30), endM = M(0xc8a070), plankM = M(0xa8804e), darkM = M(0x4a3424), thatchM = M(0xc8a85a), clothM = M(0xd8ccb0), blanketM = M(0x8a3a2a);
+  const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+  const logRow = (y, x0, x1) => { const lg = add(cyl(0.17, 0.17, x1 - x0 + 0.16, 8), logM, (x0 + x1) / 2, y, 0); lg.rotation.z = Math.PI / 2; for (const ex of [x0 - 0.081, x1 + 0.081]) { const e = add(cyl(0.16, 0.16, 0.01, 8), endM, ex, y, 0); e.rotation.z = Math.PI / 2; } };
+  const rows = ghost ? Math.round(7 * (frac || 0)) : 7;
+  if (ghost) { const B = SH.BUILDS[type]; const gb = type === 'log_floor' ? [2.4, 0.22, 2.4, 0.11] : type === 'log_roof' ? [2.6, 0.25, 2.6, 2.72] : type === 'bed' ? [1, 0.5, 2.1, 0.25] : [2.4, B.h, type === 'log_fence' || type === 'log_gate' ? 0.2 : 0.3, B.h / 2]; g.add(mk(box(gb[0], gb[1], gb[2]), GHOST_MAT, 0, gb[3], 0)); }
+  if (type === 'log_wall') for (let i = 0; i < rows; i++) logRow(0.17 + i * 0.34, -H, H);
+  else if (type === 'log_window') for (let i = 0; i < rows; i++) { const y = 0.17 + i * 0.34; if (i === 3 || i === 4) { logRow(y, -H, -0.45); logRow(y, 0.45, H); } else logRow(y, -H, H); if (!ghost && i === 6) { add(box(0.95, 0.06, 0.4), plankM, 0, 1.03, 0); for (const sx of [-1, 1]) { const sh = add(box(0.45, 0.66, 0.04), plankM, sx * 0.7, 1.36, 0.2); sh.rotation.y = sx * 0.5; } } }
+  else if (type === 'log_doorway') {
+    for (let i = 0; i < rows; i++) { const y = 0.17 + i * 0.34; if (i < 6) { logRow(y, -H, -0.55); logRow(y, 0.55, H); } else logRow(y, -H, H); }
+    if (!ghost) { const piv = new THREE.Group(); piv.position.set(-0.55, 0, 0); g.add(piv); const d = new THREE.Mesh(box(1.08, 2.02, 0.07), plankM); d.position.set(0.54, 1.03, 0); d.castShadow = true; piv.add(d); for (const y of [0.4, 1.65]) { const b = new THREE.Mesh(box(1.0, 0.1, 0.03), darkM); b.position.set(0.54, y, 0.05); piv.add(b); } const hd = new THREE.Mesh(sph(0.035, 6), darkM); hd.position.set(0.95, 1.05, 0.07); piv.add(hd); g.userData.door = piv; }
+  }
+  else if (type === 'log_fence' || type === 'log_gate') {
+    const gate = type === 'log_gate', posts = gate ? [-H, -0.72, 0.72, H] : [-H, 0, H], n = ghost ? Math.round(posts.length * (frac || 0)) : posts.length;
+    posts.slice(0, n).forEach(x => add(cyl(0.07, 0.08, 1.12, 6), logM, x, 0.56, 0));
+    if (!ghost || frac >= 0.99) { const segs = gate ? [[-H, -0.72], [0.72, H]] : [[-H, H]]; for (const [a, b] of segs) for (const y of [0.42, 0.88]) { const r = add(cyl(0.045, 0.045, b - a, 6), logM, (a + b) / 2, y, 0); r.rotation.z = Math.PI / 2; } }
+    if (gate && !ghost) { const piv = new THREE.Group(); piv.position.set(-0.7, 0, 0); g.add(piv); for (const y of [0.3, 0.6, 0.9]) { const p = new THREE.Mesh(box(1.38, 0.1, 0.05), plankM); p.position.set(0.7, y, 0); p.castShadow = true; piv.add(p); } const br = new THREE.Mesh(box(0.06, 0.8, 0.05), darkM); br.position.set(0.7, 0.6, 0.03); br.rotation.z = 1.05; piv.add(br); g.userData.door = piv; }
+  }
+  else if (type === 'log_floor') {
+    const np = ghost ? Math.round(8 * (frac || 0)) : 8;
+    if (!ghost || np > 0) for (const z of [-0.9, 0, 0.9]) { const j = add(cyl(0.08, 0.08, 2.4, 6), logM, 0, 0.08, z); j.rotation.z = Math.PI / 2; }
+    for (let i = 0; i < np; i++) add(box(2.4, 0.05, 0.29), i % 2 ? plankM : M(0xb89060), 0, 0.195, -1.05 + i * 0.3);
+  }
+  else if (type === 'log_roof') {
+    if (!ghost || frac > 0) add(box(2.5, 0.05, 2.5), plankM, 0, 2.63, 0);
+    if (!ghost) { add(box(2.62, 0.22, 2.62), thatchM, 0, 2.77, 0); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, f = add(box(2.62, 0.12, 0.1), thatchM, Math.sin(a) * 1.3, 2.62, Math.cos(a) * 1.3); f.rotation.order = 'YXZ'; f.rotation.set(0.4, a, 0); } }
+  }
+  else if (type === 'bed') {
+    if (!ghost || frac > 0) { add(box(1.0, 0.28, 2.1), plankM, 0, 0.14, 0); add(box(1.0, 0.62, 0.08), darkM, 0, 0.31, 1.03); }
+    if (!ghost) { add(box(0.9, 0.14, 1.92), clothM, 0, 0.35, -0.02); add(box(0.6, 0.1, 0.3), M(0xf0e8dc), 0, 0.47, 0.78); add(box(0.94, 0.06, 1.25), blanketM, 0, 0.44, -0.35); }
+  }
+  return g;
+}
+function structModel(type, ghost, frac) {
+  if (SH.BUILDS[type] && (SH.BUILDS[type].piece || type === 'bed')) return pieceModel(type, ghost, frac);
   const g = new THREE.Group(); const m = c => ghost ? GHOST_MAT : mat(c);
   if (type === 'campfire') {
     for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; const s = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), m(0x7d7a74), Math.cos(a) * 0.48, 0.07, Math.sin(a) * 0.48); s.scale.set(0.13, 0.09, 0.11); s.rotation.y = a; g.add(s); }
@@ -2340,28 +2616,34 @@ function structModel(type, ghost) {
 const GHOST_MAT = new THREE.MeshBasicMaterial({ color: 0x9fd0ff, transparent: true, opacity: 0.35, depthWrite: false });
 const Structs = {
   map: new Map(),
-  clear() { for (const s of this.map.values()) { scene.remove(s.obj); if (s.col) Col.remove(s.col); } this.map.clear(); },
+  clear() { for (const s of [...this.map.values()]) this.drop(s); this.map.clear(); },
   load(list) { this.clear(); for (const d of list) this.set(d); },
   set(d) {
     let s = this.map.get(d.id); const B = SH.BUILDS[d.type]; if (!B) return;
-    if (s && s.built !== !!d.built) { scene.remove(s.obj); if (s.col) Col.remove(s.col); this.map.delete(d.id); s = null; }
+    const piece = !!(B.piece || d.type === 'bed');
+    const frac = d.built ? 1 : Object.keys(B.needs).reduce((a, k) => a + Math.min(B.needs[k], (d.have || {})[k] || 0), 0) / Object.values(B.needs).reduce((a, n) => a + n, 0);
+    if (s && (s.built !== !!d.built || (piece && !d.built && Math.abs(frac - s.frac) > 1e-3))) { this.drop(s); s = null; }
     if (!s) {
-      const obj = structModel(d.type, !d.built); obj.position.set(d.x, 0, d.z); obj.rotation.y = d.rot || 0; scene.add(obj);
-      s = { id: d.id, type: d.type, x: d.x, z: d.z, r: B.r, obj, built: !!d.built };
-      if (s.built) s.col = Col.add({ x: d.x, z: d.z, r: B.r, h: B.h });
+      const obj = structModel(d.type, !d.built, frac); obj.position.set(d.x, 0, d.z); obj.rotation.y = d.rot || 0; scene.add(obj);
+      s = { id: d.id, type: d.type, x: d.x, z: d.z, r: B.r, obj, built: !!d.built, piece, frac, slot: d.slot, rot: d.rot || 0, cols: [], doorAng: d.open ? -1.6 : 0 };
+      if (s.built && !piece) s.col = Col.add({ x: d.x, z: d.z, r: B.r, h: B.h });
+      if (s.built && piece && obj.userData.mats && /wall|window|doorway|roof/.test(d.type)) { const bx = SH.pieceBoxes(d.type === 'log_roof' ? 'log_floor' : d.type, d.x, d.z, d.rot)[0]; const fb = d.type === 'log_doorway' ? { x0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x0)), x1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x1)), z0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z0)), z1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z1)) } : bx; Town.faders.push({ mats: obj.userData.mats, box: fb, h: d.type === 'log_roof' ? 3.0 : 2.6, fade: 1, roof: d.type === 'log_roof', sid: d.id }); }
       this.map.set(d.id, s);
     }
+    if (piece && s.built && (s.open !== !!d.open || !s.cols.length)) { s.open = !!d.open; for (const o of s.cols) Col.removeBox(o); s.cols = []; for (const b of SH.pieceBoxes(d.type, d.x, d.z, d.rot)) if (!(b.door && s.open)) s.cols.push(Col.addBox(b)); }
     Object.assign(s, { have: d.have || {}, fuel: d.fuel || 0, slots: d.slots || [], owner: d.owner, at: performance.now() / 1000 });
     if (s.obj.userData.embers) s.obj.userData.embers.visible = s.fuel > 0;
     if (UI.fireId === s.id) UI.renderFire();
   },
-  remove(id) { const s = this.map.get(id); if (!s) return; scene.remove(s.obj); if (s.col) Col.remove(s.col); this.map.delete(id); if (UI.fireId === id) UI.closeFire(); },
+  drop(s) { scene.remove(s.obj); if (s.col) Col.remove(s.col); for (const o of s.cols || []) Col.removeBox(o); Town.faders = Town.faders.filter(f => f.sid !== s.id); this.map.delete(s.id); },
+  remove(id) { const s = this.map.get(id); if (!s) return; this.drop(s); if (UI.fireId === id) UI.closeFire(); },
   fuelNow(s) { return Math.max(0, s.fuel - (s.fuel > 0 ? performance.now() / 1000 - s.at : 0)); },
   lit(s) { return s.type === 'campfire' && s.built && this.fuelNow(s) > 0; },
   nearest(x, z, rad, fn) { let best = null, bd = rad; for (const s of this.map.values()) { if (fn && !fn(s)) continue; const d = Math.hypot(s.x - x, s.z - z) - s.r; if (d < bd) { bd = d; best = s; } } return best; },
   missing(s) { const B = SH.BUILDS[s.type]; return Object.keys(B.needs).filter(k => (s.have[k] || 0) < B.needs[k]).map(k => `${B.needs[k] - (s.have[k] || 0)} ${k}${B.needs[k] - (s.have[k] || 0) > 1 ? (k === 'branch' ? 'es' : 's') : ''}`); },
   step(dt) {
     for (const s of this.map.values()) {
+      const dr = s.obj.userData.door; if (dr) { const t = s.open ? -1.6 : 0; s.doorAng += (t - s.doorAng) * Math.min(1, dt * 7); dr.rotation.y = s.doorAng; }
       if (!this.lit(s)) continue;
       const p = _sfx.set(s.x, 0.15, s.z); const k = Math.min(1, this.fuelNow(s) / 30 + 0.4);
       if (Math.random() < 0.9 * k) FXB.spawn(p, rand(-0.25, 0.25), rand(1, 2.2), rand(-0.25, 0.25), pick([0xff7a1a, 0xffa030, 0xff5010, 0xffc060]), rand(0.35, 0.8), -1.2);
@@ -2391,20 +2673,31 @@ const Lights = {
 const groundPlane = new THREE.Plane(new V3(0, 1, 0), 0), _gp = new V3();
 const Build = {
   type: null, rot: 0, ghost: null, valid: false, pos: new V3(),
-  start(type) { this.cancel(); this.type = type; this.rot = 0; this.ghost = structModel(type, true); scene.add(this.ghost); UI.toggleCraft(false); feed(`Placing ${SH.BUILDS[type].name}: left-click to place, R to rotate, right-click to cancel`, 'info'); },
+  start(type) { this.cancel(); this.type = type; this.rot = 0; this.ghost = structModel(type, true, 0); scene.add(this.ghost); UI.toggleCraft(false); feed(SH.BUILDS[type].piece ? `Placing ${SH.BUILDS[type].name}: it snaps to the building grid. Left-click to place, right-click to cancel` : `Placing ${SH.BUILDS[type].name}: left-click to place, R to rotate, right-click to cancel`, 'info'); },
   cancel() { if (this.ghost) scene.remove(this.ghost); this.ghost = null; this.type = null; },
   update() {
     if (!this.type) return; const c = me(); if (!c || !c.alive) return this.cancel();
     ndc.set(Input.mx / innerWidth * 2 - 1, -(Input.my / innerHeight) * 2 + 1); raycaster.setFromCamera(ndc, camera);
     const hit = raycaster.ray.intersectPlane(groundPlane, _gp); if (!hit) return;
     const dx = _gp.x - c.pos.x, dz = _gp.z - c.pos.z, d = Math.hypot(dx, dz); if (d > 5) { _gp.x = c.pos.x + dx / d * 5; _gp.z = c.pos.z + dz / d * 5; }
-    this.pos.set(_gp.x, 0, _gp.z); this.ghost.position.copy(this.pos); this.ghost.rotation.y = this.rot;
-    const B = SH.BUILDS[this.type]; let ok = Math.abs(_gp.x) < ARENA - 1.5 && Math.abs(_gp.z) < ARENA - 1.5 && !SH.inTown(_gp.x, _gp.z, 1.5);
+    const B = SH.BUILDS[this.type];
+    if (B.piece || this.type === 'bed') {
+      let x = _gp.x, z = _gp.z, rot = Math.round(this.rot / (Math.PI / 2)) * (Math.PI / 2); this.slot = null;
+      if (B.piece) { const sn = SH.snapPiece(this.type, x, z); x = sn.x; z = sn.z; rot = sn.rot; this.slot = sn.slot; this.cell = sn; }
+      this.pos.set(x, 0, z); this.placeRot = rot; this.ghost.position.copy(this.pos); this.ghost.rotation.y = rot;
+      let ok = Math.abs(x) < ARENA - 2 && Math.abs(z) < ARENA - 2 && !SH.inTown(x, z, 2) && Math.hypot(x - c.pos.x, z - c.pos.z) < 6; this.why = ok ? '' : 'Too far, or inside the town.';
+      if (ok && this.slot) for (const s of Structs.map.values()) if (s.slot === this.slot) { ok = false; this.why = 'Something is already built there.'; }
+      if (ok && B.piece === 'roof') { const ed = SH.cellEdges(this.cell.i, this.cell.j); let n = 0; for (const s of Structs.map.values()) if (s.built && ed.includes(s.slot) && SH.BUILDS[s.type].h >= 2.5) n++; if (n < 2) { ok = false; this.why = 'A roof needs at least two finished walls around its square.'; } }
+      if (ok) for (const b of SH.pieceBoxes(this.type, x, z, rot)) Col.near((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, 3, o => { if (o.box || !(o.tree || o.standR)) return; const d = Math.hypot(o.x - clamp(o.x, b.x0, b.x1), o.z - clamp(o.z, b.z0, b.z1)); if (d < (o.tree ? o.r + 0.05 : o.r)) { ok = false; this.why = 'Something is in the way.'; } });
+      this.valid = ok; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a); return;
+    }
+    this.pos.set(_gp.x, 0, _gp.z); this.ghost.position.copy(this.pos); this.ghost.rotation.y = this.rot; this.placeRot = this.rot;
+    let ok = Math.abs(_gp.x) < ARENA - 1.5 && Math.abs(_gp.z) < ARENA - 1.5 && !SH.inTown(_gp.x, _gp.z, 1.5);
     Col.near(_gp.x, _gp.z, 3, o => { if (o.box) { if (Math.hypot(_gp.x - clamp(_gp.x, o.x0, o.x1), _gp.z - clamp(_gp.z, o.z0, o.z1)) < B.r + 0.1) ok = false; return; } if (o.h >= 0.3 && Math.hypot(o.x - _gp.x, o.z - _gp.z) < o.r + B.r + 0.15) ok = false; });
     for (const s of Structs.map.values()) if (Math.hypot(s.x - _gp.x, s.z - _gp.z) < s.r + B.r + 0.1) ok = false;
     this.valid = ok; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a);
   },
-  place() { if (!this.type || !this.valid) { if (this.type) feed('Something is in the way.', 'info'); return; } send({ t: 'place', type: this.type, x: +this.pos.x.toFixed(2), z: +this.pos.z.toFixed(2), rot: +this.rot.toFixed(2) }); this.cancel(); }
+  place() { if (!this.type || !this.valid) { if (this.type) feed(this.why || 'Something is in the way.', 'info'); return; } const keep = !!SH.BUILDS[this.type].piece; send({ t: 'place', type: this.type, x: +this.pos.x.toFixed(2), z: +this.pos.z.toFixed(2), rot: +this.placeRot.toFixed(3) }); if (!keep || !(Input.keys.ShiftLeft || Input.keys.ShiftRight)) this.cancel(); }
 };
 /* ================= STARTER TOWN (client rendering) ================= */
 const TOWN = SH.genTown();
@@ -2503,7 +2796,7 @@ const Town = {
     const cy = G.camYaw || 0, dx = Math.sin(cy), dz = Math.cos(cy); const k = Math.min(1, dt * 7);
     for (const f of this.faders) {
       const b = f.box; const near = px > b.x0 - 9 && px < b.x1 + 9 && pz > b.z0 - 9 && pz < b.z1 + 9;
-      const target = near && this.occludes(b, f.h, px, pz, dx, dz) ? 0.22 : 1; if (Math.abs(target - f.fade) < 0.005 && f.fade === target) continue;
+      const inside = f.roof && px > b.x0 && px < b.x1 && pz > b.z0 && pz < b.z1; const target = inside ? 0.06 : near && this.occludes(b, f.h, px, pz, dx, dz) ? 0.22 : 1; if (Math.abs(target - f.fade) < 0.005 && f.fade === target) continue;
       f.fade += (target - f.fade) * k; if (Math.abs(target - f.fade) < 0.01) f.fade = target;
       for (const m of f.mats) { m.opacity = f.fade; m.depthWrite = f.fade > 0.95; m.transparent = f.fade < 0.999; }
     }
@@ -2842,10 +3135,11 @@ const UI = {
     const cookables = (y ? y.inv : []).map((it, i) => ({ it, i })).filter(o => o.it && SH.ITEMS[o.it.id] && SH.ITEMS[o.it.id].cook);
     $('cookList').innerHTML = cookables.length ? cookables.map(o => `<div class="cookrow"><img src="${icon(o.it.id)}" alt=""><span>${ITEMS[o.it.id].name} ×${o.it.n}</span><button class="mini" data-idx="${o.i}" ${s.slots.length >= SH.COOK_SLOTS ? 'disabled' : ''}>Cook</button></div>`).join('') : '<div style="font-size:12px;color:var(--dim)">Nothing cookable in your inventory. Mushrooms, wild carrots and onions roast well.</div>';
   },
-  have(k) { const y = Net.you; if (!y) return 0; if (k === 'branch') return y.carry && y.carry.type === 'branch' ? y.carry.n : 0; let n = 0; for (const s of y.inv) if (s && s.id === k) n += s.n; return n; },
+  hasKnife() { const y = Net.you; return !!y && (['stone_knife', 'dagger'].includes(y.equip.main) || y.inv.some(s => s && (s.id === 'stone_knife' || s.id === 'dagger'))); },
+  have(k) { const y = Net.you; if (!y) return 0; if (k === 'branch' || k === 'log') return y.carry && y.carry.type === k ? y.carry.n : 0; let n = 0; for (const s of y.inv) if (s && s.id === k) n += s.n; return n; },
   renderCraft() {
     const c = me(); const atTable = c && Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === 'crafting_table'); const atFire = c && Structs.nearest(c.pos.x, c.pos.z, 2.6, s => Structs.lit(s));
-    const row = (r, needs, btn, enabled) => { let ok = enabled; const need = Object.entries(needs).map(([k, n]) => { const h = this.have(k); if (h < n && btn === 'Craft') ok = false; return `<span class="${h >= n ? 'ok' : 'no'}">${n} ${k}${n > 1 ? (k === 'branch' ? 'es' : 's') : ''} (${h})</span>`; }).join(' · '); return `<div class="rec"><img src="${btn === 'Place' ? '' : icon(r.id)}" alt="" ${btn === 'Place' ? 'style="visibility:hidden;width:0"' : ''}><div class="info"><div class="nm">${r.name}</div><div class="need">${need}</div></div><button ${btn === 'Place' ? `data-b="${r.id}"` : `data-r="${r.id}"`} ${ok ? '' : 'disabled'}>${btn}</button></div>`; };
+    const row = (r, needs, btn, enabled) => { let ok = enabled; let need = Object.entries(needs).map(([k, n]) => { const h = this.have(k); if (h < n && btn === 'Craft') ok = false; const nm = SH.ITEMS[k] && !['branch', 'log', 'stone', 'fiber', 'plank'].includes(k) ? SH.ITEMS[k].name.toLowerCase() : k + (n > 1 ? (k === 'branch' ? 'es' : 's') : ''); return `<span class="${h >= n ? 'ok' : 'no'}">${n} ${nm} (${h})</span>`; }).join(' · '); if (r.tool === 'knife') { const kn = this.hasKnife(); if (!kn) ok = false; need += ` · <span class="${kn ? 'ok' : 'no'}">knife</span>`; } return `<div class="rec"><img src="${btn === 'Place' ? '' : icon(r.icon || r.id)}" alt="" ${btn === 'Place' ? 'style="visibility:hidden;width:0"' : ''}><div class="info"><div class="nm">${r.name}</div><div class="need">${need}</div></div><button ${btn === 'Place' ? `data-b="${r.id}"` : `data-r="${r.id}"`} ${ok ? '' : 'disabled'}>${btn}</button></div>`; };
     let html = '<div class="rgroup">By hand</div>' + SH.RECIPES.filter(r => !r.station).map(r => row(r, r.needs, 'Craft', true)).join('');
     html += `<div class="rgroup">At a crafting table ${atTable ? '' : '<span class="warn">— stand next to one</span>'}</div>` + SH.RECIPES.filter(r => r.station === 'table').map(r => row(r, r.needs, 'Craft', !!atTable)).join('');
     html += `<div class="rgroup">At a lit campfire ${atFire ? '' : '<span class="warn">— stand next to one</span>'}</div>` + SH.RECIPES.filter(r => r.station === 'fire').map(r => row(r, r.needs, 'Craft', !!atFire)).join('');
@@ -2909,6 +3203,28 @@ function updateCamera(dt) {
 }
 let hudT = 0;
 function fmtTime(h) { const hh = Math.floor(h), mm = Math.floor((h - hh) * 60); const part = h < 5 ? 'Night' : h < 7 ? 'Dawn' : h < 12 ? 'Morning' : h < 17 ? 'Afternoon' : h < 19.5 ? 'Dusk' : 'Night'; return `${part} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`; }
+/* prompts for doors, beds, animals and riding (null = fall through to the usual item/plant/site prompts) */
+function interactPrompt(c, y) {
+  if (Net.mountId) return '<kbd>E</kbd> Get off · <kbd>Shift</kbd> gallop';
+  if (c.sleeping) return 'Sleeping (healing) · <kbd>E</kbd> or move to get up';
+  if (c.state !== 'active' || G.invOpen) return null;
+  if (Items.nearest(c.pos.x, c.pos.z, 1.9)) return null;
+  let best = null, bd = 1e9; const put = (d, t) => { if (d < bd) { bd = d; best = t; } };
+  const pl = Plants.nearest(c.pos.x, c.pos.z, 1.6); if (pl) put(Math.hypot(pl.x - c.pos.x, pl.z - c.pos.z), null);
+  const site = Structs.nearest(c.pos.x, c.pos.z, 1.8, s => !s.built); if (site) put(Math.max(0, Math.hypot(site.x - c.pos.x, site.z - c.pos.z) - site.r) + 0.2, null);
+  for (const s of Structs.map.values()) {
+    if (!s.built || !s.piece || Math.abs(s.x - c.pos.x) > 3 || Math.abs(s.z - c.pos.z) > 3) continue;
+    for (const b of SH.pieceBoxes(s.type, s.x, s.z, s.rot)) { const d = Math.hypot(c.pos.x - clamp(c.pos.x, b.x0, b.x1), c.pos.z - clamp(c.pos.z, b.z0, b.z1)); if (b.door && d < 1.5) put(d - 0.1, `<kbd>E</kbd> ${s.open ? 'Close' : 'Open'} the ${s.type === 'log_gate' ? 'gate' : 'door'}`); if (s.type === 'bed' && d < 1.1) put(d, `<kbd>E</kbd> Sleep${s.owner && s.owner !== Net.name ? ` in ${s.owner}'s bed` : ' (heals you, and you wake up here after dying)'}`); }
+  }
+  for (const e of Net.chars.values()) {
+    const a = e.c; if (!a.beast || !a.alive) continue; const d = Math.hypot(a.pos.x - c.pos.x, a.pos.z - c.pos.z) - SH.SPECIES[a.sp].r; if (d >= 1.7) continue;
+    const SP = SH.SPECIES[a.sp], nm = SP.name.toLowerCase(), o = e.look.owner; let t;
+    if (o) t = o !== Net.name ? `${o}'s ${nm}` : SP.ride ? (a.rider ? 'Someone is riding it' : `<kbd>E</kbd> Ride your ${nm}`) : `<kbd>E</kbd> Tell your ${nm} to stay or follow`;
+    else { const f = SP.tame.food.find(k => UI.have(k) > 0); t = f ? `<kbd>E</kbd> Feed the ${nm} ${ITEMS[f].name.toLowerCase()} (${SP.tame.n} to tame it)` : `${SP.name}: tame it with ${SP.tame.food.map(k => ITEMS[k].name.toLowerCase()).join(' or ')}`; }
+    put(d + 0.15, t);
+  }
+  return best;
+}
 function updateHUD(dt, h) {
   const ret = $('reticle'); ret.style.left = Input.mx + 'px'; ret.style.top = Input.my + 'px';
   const c = me(), y = Net.you; if (!c || !y) return;
@@ -2928,12 +3244,15 @@ function updateHUD(dt, h) {
   $('netinfo').textContent = `${Net.serverName} · ${pl} online${Net.admin ? ' · admin' : ''}`;
   // context prompt
   const pr = $('prompt'); let txt = ''; UI.promptFire = null;
-  if (c.state === 'active' && !G.invOpen) {
+  const P = interactPrompt(c, y);
+  if (P !== null) txt = P;
+  else if (c.state === 'active' && !G.invOpen) {
     const it = Items.nearest(c.pos.x, c.pos.z, 1.9);
     if (it) {
       if (it.type === 'bag') txt = `<kbd>E</kbd> Loot ${it.owner ? it.owner + "'s " : ''}bag${it.owner && it.owner !== Net.name ? ' <span style="color:#ff8a70">(crime unless they were flagged)</span>' : ''}`;
       else if (it.type === 'branch') txt = y.carry && y.carry.type === 'log' ? 'Hands full (G to drop the log)' : `<kbd>E</kbd> Pick up branch (${y.carry ? y.carry.n : 0}/12)`;
       else if (it.type === 'log') txt = y.carry ? 'Drop what you carry first (G)' : '<kbd>E</kbd> Pick up log';
+      else if (it.type.startsWith('carcass_')) { const nm = ITEMS[it.type].name.replace(' Carcass', '').toLowerCase(); txt = UI.hasKnife() ? `<kbd>E</kbd> Butcher the ${nm}` : SH.ITEMS[it.type].heavy ? `Dead ${nm}: you need a knife to butcher it` : `<kbd>E</kbd> Pick up the ${nm} (a knife lets you butcher it here)`; }
       else txt = `<kbd>E</kbd> Pick up ${(ITEMS[it.type] || { name: it.type }).name}`;
     } else {
       const pl = Plants.nearest(c.pos.x, c.pos.z, 1.6);

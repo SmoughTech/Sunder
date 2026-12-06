@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<title>Sunder</title>
+<style>
+:root{--bg:#14110d;--panel:#1d1913;--line:rgba(217,178,95,.28);--gold:#d9b25f;--gold2:#f3d998;--ink:#ece4d0;--dim:#978f7c;--red:#b3261e}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;user-select:none;overflow:hidden}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 340px;height:100%}
+.hero{position:relative;overflow:hidden;background:radial-gradient(ellipse at 30% 70%,#3a2a18 0%,#1a150f 55%,#0f0c09 100%)}
+.hero svg{position:absolute;inset:0;width:100%;height:100%}
+.title{position:absolute;left:44px;bottom:150px}
+.title h1{margin:0;font:normal 54px/1 Georgia,"Palatino Linotype",serif;letter-spacing:.08em;color:var(--gold2);text-shadow:0 3px 18px rgba(0,0,0,.7)}
+.title p{margin:10px 0 0;color:var(--dim);max-width:440px}
+.playbar{position:absolute;left:44px;right:44px;bottom:40px;display:flex;align-items:center;gap:18px}
+.play{appearance:none;border:1px solid var(--gold);background:linear-gradient(#5a4320,#2e2312);color:var(--gold2);font:600 20px Georgia,serif;letter-spacing:.14em;padding:16px 48px;border-radius:3px;cursor:pointer;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+.play:hover{background:linear-gradient(#6b5228,#3a2c16)}
+.play:focus-visible,.sec:focus-visible{outline:2px solid var(--gold2);outline-offset:3px}
+.play[disabled]{opacity:.5;cursor:default}
+.sec{appearance:none;border:1px solid var(--line);background:rgba(0,0,0,.35);color:var(--ink);padding:10px 16px;border-radius:3px;cursor:pointer;font:500 13px system-ui}
+.sec:hover{border-color:var(--gold)}
+.status{flex:1;min-width:0}
+.status .line{font-size:13px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.status .sub{font-size:12px;color:var(--dim);margin-top:2px}
+.bar{height:6px;background:rgba(255,255,255,.08);border-radius:3px;overflow:hidden;margin-top:8px;display:none}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#8a6a2a,var(--gold2));transition:width .2s}
+.side{background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.side h2{margin:0;padding:18px 20px 12px;font:normal 15px Georgia,serif;letter-spacing:.12em;color:var(--gold2);border-bottom:1px solid var(--line)}
+.notes{flex:1;overflow:auto;padding:14px 20px;font-size:13px;color:var(--ink)}
+.notes .v{font:600 13px Georgia,serif;color:var(--gold2);margin:14px 0 4px}
+.notes .v:first-child{margin-top:0}
+.notes ul{margin:0;padding-left:18px;color:#cfc6b0}
+.notes li{margin:3px 0}
+.notes pre{white-space:pre-wrap;font:13px/1.5 system-ui;margin:0;color:#cfc6b0}
+.foot{padding:12px 20px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--dim)}
+.foot a{color:var(--gold);text-decoration:none;cursor:pointer}
+.ver{font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <svg viewBox="0 0 800 620" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <radialGradient id="glow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ff9a3a" stop-opacity=".55"/><stop offset="1" stop-color="#ff9a3a" stop-opacity="0"/></radialGradient>
+        <linearGradient id="blade" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#eef1f4"/><stop offset="1" stop-color="#8a9199"/></linearGradient>
+      </defs>
+      <ellipse cx="600" cy="230" rx="300" ry="220" fill="url(#glow)"/>
+      <g opacity=".22" fill="#000">
+        <ellipse cx="520" cy="470" rx="230" ry="38"/>
+      </g>
+      <!-- blood pools -->
+      <g fill="#5e0303" opacity=".85"><ellipse cx="430" cy="468" rx="70" ry="14"/><ellipse cx="640" cy="482" rx="40" ry="9"/><circle cx="700" cy="470" r="6"/><circle cx="372" cy="476" r="4"/></g>
+      <!-- crossed swords -->
+      <g transform="translate(600 210) scale(.8) rotate(-38)">
+        <rect x="-9" y="-190" width="18" height="300" rx="2" fill="url(#blade)"/><polygon points="-9,-190 9,-190 0,-222" fill="#eef1f4"/>
+        <rect x="-46" y="108" width="92" height="12" rx="3" fill="#d4a92a"/><rect x="-7" y="120" width="14" height="60" fill="#3e2a1a"/><circle cx="0" cy="190" r="12" fill="#d4a92a"/>
+      </g>
+      <g transform="translate(600 210) scale(.8) rotate(38)">
+        <rect x="-9" y="-190" width="18" height="300" rx="2" fill="url(#blade)"/><polygon points="-9,-190 9,-190 0,-222" fill="#eef1f4"/>
+        <rect x="-46" y="108" width="92" height="12" rx="3" fill="#d4a92a"/><rect x="-7" y="120" width="14" height="60" fill="#3e2a1a"/><circle cx="0" cy="190" r="12" fill="#d4a92a"/>
+      </g>
+      <!-- blocky figure silhouettes -->
+      <g fill="#0c0a08">
+        <g transform="translate(250 330)"><rect x="-22" y="-120" width="44" height="64"/><rect x="-18" y="-160" width="36" height="36"/><rect x="-20" y="-56" width="16" height="70" transform="rotate(8)"/><rect x="4" y="-56" width="16" height="70" transform="rotate(-10)"/><rect x="18" y="-116" width="12" height="60" transform="rotate(-50 24 -116)"/></g>
+        <g transform="translate(720 360) rotate(78)"><rect x="-22" y="-120" width="44" height="64"/><rect x="-18" y="-160" width="36" height="36"/><rect x="-20" y="-56" width="16" height="70"/><rect x="4" y="-56" width="16" height="60" transform="rotate(14)"/></g>
+      </g>
+    </svg>
+    <div class="title">
+      <h1>SUNDER</h1>
+      <p>Directional melee, bows, wands, armor, ragdolls and a lot of blood. Prototype build.</p>
+    </div>
+    <div class="playbar">
+      <button class="play" id="play">PLAY</button>
+      <div class="status">
+        <div class="line" id="statusLine">Starting…</div>
+        <div class="sub" id="statusSub"></div>
+        <div class="bar" id="bar"><i id="barFill"></i></div>
+      </div>
+      <button class="sec" id="restart" hidden>Restart &amp; update</button>
+      <button class="sec" id="check">Check for updates</button>
+    </div>
+  </div>
+  <aside class="side">
+    <h2>PATCH NOTES</h2>
+    <div class="notes" id="notes"></div>
+    <div class="foot"><span>Version <span class="ver" id="ver">—</span></span><a id="releases">All releases</a></div>
+  </aside>
+</div>
+<script>
+{
+  // Notes for builds already installed. New release notes come from the GitHub release text.
+  const LOCAL_NOTES = [
+    { v: '0.1.0', items: [
+      'First installable build with an auto-updating launcher.',
+      'Single-player arena: civilians, soldiers, allies, loot rain and 6v6 battles from the spawn buttons.',
+      'Directional melee and blocking, bows, crossbows and four wands.',
+      'Ragdolls, dismemberment and gore.',
+      'Inventory with a 3D paperdoll and drag-and-drop equipping.'
+    ] }
+  ];
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const stripTags = s => String(s).replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|li|h\d)>/gi, '\n').replace(/<li>/gi, '• ').replace(/<[^>]+>/g, '');
+  const fmtMB = b => (b / 1048576).toFixed(1) + ' MB';
+  let remoteNotes = null;
+
+  function renderNotes() {
+    let html = '';
+    if (remoteNotes) html += `<div class="v">v${esc(remoteNotes.version)} — new</div><pre>${esc(stripTags(remoteNotes.text || 'No notes for this release.'))}</pre>`;
+    html += LOCAL_NOTES.map(n => `<div class="v">v${esc(n.v)}</div><ul>${n.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>`).join('');
+    $('notes').innerHTML = html;
+  }
+  function setStatus(s) {
+    const line = $('statusLine'), sub = $('statusSub'), bar = $('bar');
+    bar.style.display = 'none'; sub.textContent = ''; $('restart').hidden = true; $('check').hidden = false;
+    switch (s.state) {
+      case 'checking': line.textContent = 'Checking for updates…'; break;
+      case 'latest': line.textContent = 'You have the latest version.'; break;
+      case 'available': line.textContent = `Update ${s.version} found — downloading…`; remoteNotes = { version: s.version, text: s.notes }; renderNotes(); break;
+      case 'downloading':
+        line.textContent = `Downloading update… ${Math.floor(s.percent || 0)}%`;
+        sub.textContent = s.total ? `${fmtMB(s.transferred)} of ${fmtMB(s.total)} · ${fmtMB(s.bps || 0)}/s` : '';
+        bar.style.display = 'block'; $('barFill').style.width = (s.percent || 0) + '%'; $('check').hidden = true; break;
+      case 'ready':
+        line.textContent = `Update ${s.version} is ready.`; sub.textContent = 'Restart to install it, or keep playing on this version.';
+        $('restart').hidden = false; $('check').hidden = true;
+        if (s.notes) { remoteNotes = { version: s.version, text: s.notes }; renderNotes(); } break;
+      case 'error': line.textContent = 'Could not check for updates.'; sub.textContent = s.message || 'You can still play offline.'; break;
+      case 'dev': line.textContent = 'Development build — updates are only checked in the installed game.'; break;
+      default: line.textContent = 'Ready.';
+    }
+  }
+  renderNotes();
+  window.launcher.getInfo().then(info => { $('ver').textContent = info.version; setStatus(info.status); });
+  window.launcher.onStatus(setStatus);
+  $('play').onclick = () => window.launcher.play();
+  $('restart').onclick = () => window.launcher.installUpdate();
+  $('check').onclick = () => window.launcher.checkUpdates();
+  $('releases').onclick = () => window.launcher.openExternal('https://github.com/SmoughTech/Sunder/releases');
+  addEventListener('keydown', e => { if (e.key === 'Enter') window.launcher.play(); });
+  $('play').focus();
+}
+</script>
+</body>
+</html>

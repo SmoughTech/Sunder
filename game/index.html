@@ -116,7 +116,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 #dbg .hint{padding:6px 10px;color:var(--dim);font-size:11px;border-top:1px solid var(--line)}
 #conLog .in{color:var(--gold2)}
 #conInput{border:0;border-top:1px solid var(--line);background:rgba(0,0,0,.4);color:var(--ink);font:14px ui-monospace,Consolas,monospace;padding:10px 16px;outline:none}
-#craft{position:fixed;right:18px;top:80px;width:330px;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.6);pointer-events:auto}
+#craft{position:fixed;right:18px;top:70px;width:380px;max-height:calc(100vh - 235px);display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.6);pointer-events:auto}
 #craft h3{margin:0;padding:10px 14px;font:normal 15px Georgia,serif;letter-spacing:.12em;color:var(--gold2);border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
 #craft .hint{padding:8px 14px 0;font-size:11px;color:var(--dim)}
 .rec{display:flex;gap:10px;align-items:center;padding:8px 14px;border-bottom:1px solid rgba(255,255,255,.05)}
@@ -149,6 +149,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 .cookrow{display:flex;align-items:center;gap:8px;margin:4px 0}.cookrow img{width:30px;height:30px}.cookrow span{flex:1}
 .mini{background:linear-gradient(#3a2f1c,#241c10);color:var(--gold2);border:1px solid var(--gold);padding:5px 10px;border-radius:3px;cursor:pointer;font:600 12px Georgia,serif}
 .mini[disabled]{opacity:.4;cursor:default}
+.craftTabs{display:flex;border-bottom:1px solid var(--line);flex:none}.craftTabs span{flex:1;text-align:center;padding:8px 2px 7px;font:600 11px system-ui;letter-spacing:.06em;color:var(--dim);cursor:pointer;border-bottom:2px solid transparent;user-select:none}
+.craftTabs span.on{color:var(--gold2);border-bottom-color:var(--gold2)}.craftTabs span b{display:inline-block;min-width:15px;margin-left:4px;padding:0 4px;border-radius:8px;background:#3a5a2a;color:#d8f0c8;font-size:10px}
+.craftBar{display:flex;justify-content:space-between;align-items:center;padding:6px 14px;font-size:11px;color:var(--dim);flex:none;border-bottom:1px solid rgba(255,255,255,.05)}.craftBar label{cursor:pointer;display:flex;gap:5px;align-items:center}
+#recipes{overflow-y:auto;flex:1;min-height:0;scrollbar-width:thin;scrollbar-color:#5a4a30 transparent}#recipes::-webkit-scrollbar{width:7px}#recipes::-webkit-scrollbar-thumb{background:#5a4a30;border-radius:4px}
+.rec .need .st{color:#c8b070}.rec .need .st.no{color:#e08a70}.craftEmpty{padding:24px 14px;text-align:center;color:var(--dim);font-size:12px}
 .rgroup{padding:8px 14px 2px;font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:var(--dim)}
 .rgroup .warn{color:#e0a070;text-transform:none;letter-spacing:0}
 #connErr{color:#ff8a70;min-height:18px;margin-top:6px;font-size:13px}
@@ -216,7 +221,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
   <div class="sec"><div style="font-size:11px;color:var(--dim);margin-bottom:6px">Cooking (click a finished item to take it)</div><div class="fslots" id="fslots"></div></div>
   <div class="sec" id="cookList"></div>
 </div>
-<div id="craft" class="hidden"><h3><span>CRAFTING</span><span style="cursor:pointer" id="craftClose">✕</span></h3><div class="hint">Branches come from your arms, stones from your inventory.</div><div id="recipes"></div></div>
+<div id="craft" class="hidden"><h3><span>CRAFTING</span><span style="cursor:pointer" id="craftClose">✕</span></h3><div class="craftTabs" id="craftTabs"></div><div class="craftBar"><span id="craftWhere"></span><label><input type="checkbox" id="craftOnly">Can make now</label></div><div id="recipes"></div></div>
 <div id="console" class="hidden"><div id="conMain"><div id="conLeft"><div id="conLog"></div><input id="conInput" autocomplete="off" spellcheck="false" placeholder="Enter access code or command"></div>
   <div id="dbg" class="hidden"><div class="tabs"><span data-tab="spawn" class="on">Spawn &amp; world</span><span data-tab="items">Items</span></div>
     <div id="dbgSpawn"></div><div id="dbgItems" class="hidden"></div><div class="hint">Click to use. Items: click gives 1, Shift+click gives 5. Hold Alt and move the mouse to turn the camera (V resets it).</div></div></div></div>
@@ -1854,10 +1859,10 @@ function damageChar(t, o) {
 /* ================= ANIMALS ================= */
 // Procedural low-poly wildlife. Each beast faces +z in its own space; legs are two-bone IK chains that step on the ground.
 const BEAST_DEF = {
-  horse: { len: 1.75, bw: 0.3, bh: 0.38, back: 1.3, hipH: 1.14, legT: 0.12, legB: 0.065, uLeg: 0.55, lLeg: 0.55, neckL: 0.78, neckA: 0.85, neckR: 0.15, headL: 0.56, headR: 0.11, ear: [0.035, 0.13], tail: 'hair', tailL: 0.75, cols: [0x6a4630, 0x4a2e1e, 0x8a5a36, 0x3a3330, 0xb8b0a4, 0x2a2420], mane: 0x24180f, hoof: 0x2a2420, stride: 2.0, lift: 0.14 },
-  deer: { len: 1.05, bw: 0.18, bh: 0.23, back: 1.0, hipH: 0.88, legT: 0.055, legB: 0.03, uLeg: 0.43, lLeg: 0.46, neckL: 0.52, neckA: 1.0, neckR: 0.075, headL: 0.3, headR: 0.07, ear: [0.035, 0.12], tail: 'short', tailL: 0.12, cols: [0x9a6a3e, 0x8a5c34, 0xa87848], belly: 0xe8dcc4, hoof: 0x2a2420, antlers: true, stride: 1.5, lift: 0.12 },
-  lion: { len: 1.2, bw: 0.2, bh: 0.22, back: 0.74, hipH: 0.64, legT: 0.08, legB: 0.055, uLeg: 0.33, lLeg: 0.33, neckL: 0.3, neckA: 0.35, neckR: 0.11, headL: 0.26, headR: 0.15, ear: [0.04, 0.05], tail: 'thin', tailL: 0.85, cols: [0xc8955a, 0xb88550, 0xd0a066], belly: 0xead8bc, hoof: 0x9a7a56, paw: true, stride: 1.3, lift: 0.1 },
-  rabbit: { len: 0.3, bw: 0.095, bh: 0.1, back: 0.17, hipH: 0.12, legT: 0.028, legB: 0.02, uLeg: 0.07, lLeg: 0.08, neckL: 0.05, neckA: 0.9, neckR: 0.045, headL: 0.1, headR: 0.055, ear: [0.022, 0.13], tail: 'puff', tailL: 0.05, cols: [0x8a7a68, 0x6a5a4a, 0xa89880, 0xd8d0c4], belly: 0xd8ccb8, hoof: 0x6a5a4a, hop: true, stride: 0.55, lift: 0.05 },
+  horse: { len: 1.75, bw: 0.3, bh: 0.38, back: 1.3, hipH: 1.14, legT: 0.12, legB: 0.065, uLeg: 0.6, lLeg: 0.62, neckL: 0.78, neckA: 0.85, neckR: 0.15, headL: 0.56, headR: 0.11, ear: [0.035, 0.13], tail: 'hair', tailL: 0.75, cols: [0x6a4630, 0x4a2e1e, 0x8a5a36, 0x3a3330, 0xb8b0a4, 0x2a2420], mane: 0x24180f, hoof: 0x2a2420, stride: 2.0, lift: 0.14 },
+  deer: { len: 1.05, bw: 0.18, bh: 0.23, back: 1.0, hipH: 0.88, legT: 0.055, legB: 0.03, uLeg: 0.47, lLeg: 0.5, neckL: 0.52, neckA: 1.0, neckR: 0.075, headL: 0.3, headR: 0.07, ear: [0.035, 0.12], tail: 'short', tailL: 0.12, cols: [0x9a6a3e, 0x8a5c34, 0xa87848], belly: 0xe8dcc4, hoof: 0x2a2420, antlers: true, stride: 1.5, lift: 0.12 },
+  lion: { len: 1.2, bw: 0.2, bh: 0.22, back: 0.74, hipH: 0.64, legT: 0.08, legB: 0.055, uLeg: 0.36, lLeg: 0.37, neckL: 0.3, neckA: 0.35, neckR: 0.11, headL: 0.26, headR: 0.15, ear: [0.04, 0.05], tail: 'thin', tailL: 0.85, cols: [0xc8955a, 0xb88550, 0xd0a066], belly: 0xead8bc, hoof: 0x9a7a56, paw: true, stride: 1.3, lift: 0.1 },
+  rabbit: { len: 0.3, bw: 0.095, bh: 0.1, back: 0.17, hipH: 0.12, legT: 0.028, legB: 0.02, uLeg: 0.08, lLeg: 0.09, neckL: 0.05, neckA: 0.9, neckR: 0.045, headL: 0.1, headR: 0.055, ear: [0.022, 0.13], tail: 'puff', tailL: 0.05, cols: [0x8a7a68, 0x6a5a4a, 0xa89880, 0xd8d0c4], belly: 0xd8ccb8, hoof: 0x6a5a4a, hop: true, stride: 0.55, lift: 0.05 },
   chicken: { bird: true, cols: [0xf0ece4, 0x9a5a2a, 0x6a4a2a, 0xd8c8a8], comb: 0xd02a1a, leg: 0xd8a830, stride: 0.3 }
 };
 const UNIT_CYL = {}; function unitCyl(rt, rb, n = 6) { const k = rt + '|' + rb + '|' + n; return UNIT_CYL[k] || (UNIT_CYL[k] = new THREE.CylinderGeometry(rt, rb, 1, n).translate(0, 0.5, 0)); }
@@ -1908,22 +1913,27 @@ class Beast {
   get fwd() { return _bQ.set(Math.sin(this.rYaw), 0, Math.cos(this.rYaw)); }
   netUpdate(dt) {
     if (this.gone) return;
-    const sp = Math.hypot(this.vel.x, this.vel.z);
+    // animate from how far the body actually moved, so a beast pushing into a tree doesn't run on the spot
+    const lp = this._lp || (this._lp = this.pos.clone()); const mdx = this.pos.x - lp.x, mdz = this.pos.z - lp.z, md = Math.hypot(mdx, mdz); lp.copy(this.pos);
+    const ms = dt > 0 && md < 3 ? md / dt : 0; this.mspd = this.mspd === undefined ? ms : this.mspd + (Math.min(ms, 12) - this.mspd) * Math.min(1, dt * 6);
+    if (md > 1e-3 && md < 3) { const my = Math.atan2(mdx, mdz); this.myaw = this.myaw === undefined ? my : this.myaw + angWrap(my - this.myaw) * Math.min(1, dt * 6); }
+    const sp = this.mspd; const runRef = this.sp === 'horse' ? 3.8 : this.sp === 'chicken' ? 1.8 : this.sp === 'rabbit' ? 2 : 3.2; this.gal = clamp((sp - runRef * 0.6) / (runRef * 0.6), 0, 1);
     if (this.state === 'dead') { this.deadT += dt; this.fall = Math.min(1, this.fall + dt * 2.6); }
     else {
-      this.phase += dt * sp / this.D.stride * Math.PI * 2 * (this.D.hop ? 0.8 : 1);
+      this.phase += dt * sp / (this.D.stride * (1 + this.gal * 1.3)) * Math.PI * 2 * (this.D.hop ? 0.8 : 1);
       if (sp < 0.15) { this.grazeT -= dt; if (this.grazeT < 0) { this.grazeT = this.graze > 0.5 ? rand(3, 8) : rand(2, 5); this.grazeTo = this.graze > 0.5 ? 0 : 1; } } else { this.grazeTo = 0; this.grazeT = rand(1, 4); }
       if (this.sp === 'lion') this.grazeTo = 0;
       this.graze += ((this.grazeTo || 0) - this.graze) * Math.min(1, dt * 2.5);
       if (this.bite >= 0) { this.bite += dt; if (this.bite > 0.45) this.bite = -1; }
       this.flinchV.addScaledVector(this.flinch, -120 * dt).multiplyScalar(Math.pow(0.002, dt)); this.flinch.addScaledVector(this.flinchV, dt);
     }
-    const k = Math.min(1, dt * 8); this.rYaw += angWrap(this.yaw - this.rYaw) * k;
+    let ty = this.yaw; if (!this.rider && sp > 0.8 && this.myaw !== undefined && Math.abs(angWrap(this.myaw - ty)) > 0.9) ty = this.myaw;
+    const k = Math.min(1, dt * 8); this.rYaw += angWrap(ty - this.rYaw) * k;
     this.speed = sp; this.pose(dt);
   }
   pose(dt) {
     const D = this.D, g = this.root; g.position.set(this.pos.x + this.flinch.x, 0, this.pos.z + this.flinch.z); g.rotation.set(0, this.rYaw, 0);
-    const sp = this.speed || 0, run = this.sp === 'horse' ? 3.8 : this.sp === 'chicken' ? 1.8 : this.sp === 'rabbit' ? 2 : 3.2; const gal = clamp((sp - run * 0.6) / (run * 0.6), 0, 1);
+    const sp = this.speed || 0, gal = this.gal || 0;
     const ph = this.phase, mv = clamp(sp / 1.2, 0, 1);
     if (this.fall > 0) { g.rotation.z = (this.seed % 2 ? 1 : -1) * ease(this.fall) * Math.PI / 2; g.position.y = (D.bird ? 0.12 : D.bw * 0.9) * ease(this.fall); }
     if (D.bird) return this.poseBird(sp, ph, mv);
@@ -1938,7 +1948,7 @@ class Beast {
       const zf = (L.front ? 1 : -1) * D.len * 0.34, hy = D.hipH + bob + zf * Math.sin(pitch);
       _bA.set(L.side * D.bw * 0.62, hy, zf);
       const off = gaitOff ? gaitOff[i] : L.off; const a = (ph / (Math.PI * 2) + off) * Math.PI * 2;
-      const sw = Math.sin(a) * D.stride * 0.32 * mv * (1 + gal * 0.5), lift = Math.max(0, Math.cos(a)) * D.lift * mv * (1 + gal);
+      const sw = Math.sin(a) * Math.min(D.stride * 0.32 * (1 + gal * 0.5), (D.uLeg + D.lLeg) * 0.42) * mv, lift = Math.max(0, Math.cos(a)) * D.lift * mv * (1 + gal);
       _bE.set(L.side * D.bw * 0.55, Math.max(0, lift) + (D.legB * 1.2), zf + sw);
       if (this.fall > 0) { _bE.set(L.side * D.bw * 0.55 + L.side * this.fall * 0.25, hy - (D.uLeg + D.lLeg) * 0.95, zf + (L.front ? 0.15 : -0.15) * this.fall); }
       if (this.sleeping) _bE.set(L.side * D.bw * 0.8, D.legB, zf + (L.front ? 0.25 : -0.1));
@@ -3052,6 +3062,8 @@ const UI = {
     $('inv').addEventListener('contextmenu', e => e.preventDefault());
     $('craftClose').onclick = () => this.toggleCraft(false);
     $('recipes').addEventListener('click', e => { const b = e.target.closest('button[data-r]'); if (b) send({ t: 'craft', id: b.dataset.r }); const p = e.target.closest('button[data-b]'); if (p) Build.start(p.dataset.b); });
+    $('craftTabs').addEventListener('click', e => { const t = e.target.closest('[data-ct]'); if (t) { this.craftTab = t.dataset.ct; this.renderCraft(); } });
+    $('craftOnly').addEventListener('change', e => { this.craftOnly = e.target.checked; this.renderCraft(); });
     $('fireClose').onclick = () => this.closeFire();
     $('fuelBtn').onclick = () => { if (this.fireId) send({ t: 'fire', id: this.fireId, op: 'fuel' }); };
     $('fslots').addEventListener('click', e => { const s = e.target.closest('.fslot[data-i]'); if (s && this.fireId) send({ t: 'fire', id: this.fireId, op: 'take', slot: +s.dataset.i }); });
@@ -3137,18 +3149,32 @@ const UI = {
   },
   hasKnife() { const y = Net.you; return !!y && (['stone_knife', 'dagger'].includes(y.equip.main) || y.inv.some(s => s && (s.id === 'stone_knife' || s.id === 'dagger'))); },
   have(k) { const y = Net.you; if (!y) return 0; if (k === 'branch' || k === 'log') return y.carry && y.carry.type === k ? y.carry.n : 0; let n = 0; for (const s of y.inv) if (s && s.id === k) n += s.n; return n; },
+  craftTab: 'tools', craftOnly: false,
+  craftCat(r) { if (r.station === 'fire' && r.id !== 'torch') return 'supplies'; const it = SH.ITEMS[r.id]; if (!it || it.kind === 'med' || it.kind === 'res' || it.kind === 'food') return 'supplies'; if (it.kind === 'wear' && it.slot !== 'off') return 'clothing'; return 'tools'; },
   renderCraft() {
-    const c = me(); const atTable = c && Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === 'crafting_table'); const atFire = c && Structs.nearest(c.pos.x, c.pos.z, 2.6, s => Structs.lit(s));
-    const row = (r, needs, btn, enabled) => { let ok = enabled; let need = Object.entries(needs).map(([k, n]) => { const h = this.have(k); if (h < n && btn === 'Craft') ok = false; const nm = SH.ITEMS[k] && !['branch', 'log', 'stone', 'fiber', 'plank'].includes(k) ? SH.ITEMS[k].name.toLowerCase() : k + (n > 1 ? (k === 'branch' ? 'es' : 's') : ''); return `<span class="${h >= n ? 'ok' : 'no'}">${n} ${nm} (${h})</span>`; }).join(' · '); if (r.tool === 'knife') { const kn = this.hasKnife(); if (!kn) ok = false; need += ` · <span class="${kn ? 'ok' : 'no'}">knife</span>`; } return `<div class="rec"><img src="${btn === 'Place' ? '' : icon(r.icon || r.id)}" alt="" ${btn === 'Place' ? 'style="visibility:hidden;width:0"' : ''}><div class="info"><div class="nm">${r.name}</div><div class="need">${need}</div></div><button ${btn === 'Place' ? `data-b="${r.id}"` : `data-r="${r.id}"`} ${ok ? '' : 'disabled'}>${btn}</button></div>`; };
-    let html = '<div class="rgroup">By hand</div>' + SH.RECIPES.filter(r => !r.station).map(r => row(r, r.needs, 'Craft', true)).join('');
-    html += `<div class="rgroup">At a crafting table ${atTable ? '' : '<span class="warn">— stand next to one</span>'}</div>` + SH.RECIPES.filter(r => r.station === 'table').map(r => row(r, r.needs, 'Craft', !!atTable)).join('');
-    html += `<div class="rgroup">At a lit campfire ${atFire ? '' : '<span class="warn">— stand next to one</span>'}</div>` + SH.RECIPES.filter(r => r.station === 'fire').map(r => row(r, r.needs, 'Craft', !!atFire)).join('');
-    html += '<div class="rgroup">Build (place a site, then bring the materials)</div>' + Object.entries(SH.BUILDS).map(([id, b]) => row({ id, name: b.name }, b.needs, 'Place', true)).join('');
-    $('recipes').innerHTML = html; return;
-    $('recipes').innerHTML = SH.RECIPES.map(r => {
-      let ok = true; const need = Object.entries(r.needs).map(([k, n]) => { const h = this.have(k); if (h < n) ok = false; return `<span class="${h >= n ? 'ok' : 'no'}">${n} ${k}${n > 1 ? (k === 'branch' ? 'es' : 's') : ''} (${h})</span>`; }).join(' · ');
-      return `<div class="rec"><img src="${icon(r.id)}" alt=""><div class="info"><div class="nm">${r.name}</div><div class="need">${need}</div></div><button data-r="${r.id}" ${ok ? '' : 'disabled'}>Craft</button></div>`;
-    }).join('');
+    const c = me(); const atTable = !!(c && Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === 'crafting_table')), atFire = !!(c && Structs.nearest(c.pos.x, c.pos.z, 2.6, s => Structs.lit(s)));
+    const nm = (k, n) => SH.ITEMS[k] && !['branch', 'log', 'stone', 'fiber', 'plank'].includes(k) ? SH.ITEMS[k].name.toLowerCase() : k + (n > 1 ? (k === 'branch' ? 'es' : 's') : '');
+    const can = (r, needs, build) => Object.entries(needs).every(([k, n]) => build || this.have(k) >= n) && (build || ((!r.station || (r.station === 'table' ? atTable : atFire)) && (r.tool !== 'knife' || this.hasKnife())));
+    const row = (r, needs, build) => {
+      const ok = can(r, needs, build);
+      let need = Object.entries(needs).map(([k, n]) => { const h = this.have(k); return `<span class="${h >= n ? 'ok' : 'no'}">${n} ${nm(k, n)}${build ? '' : ` (${h})`}</span>`; }).join(' · ');
+      if (r.tool === 'knife') need += ` · <span class="${this.hasKnife() ? 'ok' : 'no'}">knife</span>`;
+      if (r.station) need += ` · <span class="st ${(r.station === 'table' ? atTable : atFire) ? '' : 'no'}">at a ${r.station === 'table' ? 'crafting table' : 'lit campfire'}</span>`;
+      const ic = build ? '' : icon(r.icon || r.id);
+      return `<div class="rec" title="${(r.desc || '').replace(/"/g, '&quot;')}"><img src="${ic}" alt="" ${build ? 'style="visibility:hidden;width:0"' : ''}><div class="info"><div class="nm">${r.name}</div><div class="need">${need}</div></div><button ${build ? `data-b="${r.id}"` : `data-r="${r.id}"`} ${ok ? '' : 'disabled'}>${build ? 'Place' : 'Craft'}</button></div>`;
+    };
+    const tabs = { tools: [], clothing: [], supplies: [], build: [] };
+    for (const r of SH.RECIPES) tabs[this.craftCat(r)].push(r);
+    const camp = [], logs = []; for (const [id, b] of Object.entries(SH.BUILDS)) (b.piece ? logs : camp).push({ id, name: b.name, needs: b.needs, desc: b.desc });
+    const counts = { tools: tabs.tools.filter(r => can(r, r.needs)).length, clothing: tabs.clothing.filter(r => can(r, r.needs)).length, supplies: tabs.supplies.filter(r => can(r, r.needs)).length, build: 0 };
+    const label = { tools: 'Tools', clothing: 'Clothing', supplies: 'Supplies', build: 'Build' };
+    $('craftTabs').innerHTML = Object.keys(label).map(k => `<span data-ct="${k}" class="${k === this.craftTab ? 'on' : ''}">${label[k]}${counts[k] ? `<b>${counts[k]}</b>` : ''}</span>`).join('');
+    $('craftOnly').parentElement.style.visibility = this.craftTab === 'build' ? 'hidden' : ''; $('craftWhere').textContent = this.craftTab === 'build' ? 'Place a site, bring materials, press E' : atTable && atFire ? 'At a crafting table and a fire' : atTable ? 'At a crafting table' : atFire ? 'At a campfire' : 'Crafting by hand';
+    const keepScroll = this._lastTab === this.craftTab ? $('recipes').scrollTop : 0; this._lastTab = this.craftTab;
+    let html;
+    if (this.craftTab === 'build') html = '<div class="rgroup">Camp</div>' + camp.map(r => row(r, r.needs, true)).join('') + '<div class="rgroup">Log building (snaps to a grid)</div>' + logs.map(r => row(r, r.needs, true)).join('');
+    else { let L = tabs[this.craftTab]; L = [...L].sort((a, b) => can(b, b.needs) - can(a, a.needs)); if (this.craftOnly) L = L.filter(r => can(r, r.needs)); html = L.map(r => row(r, r.needs, false)).join('') || '<div class="craftEmpty">Nothing you can make right now. Untick "Can make now" to see everything.</div>'; }
+    $('recipes').innerHTML = html; $('recipes').scrollTop = keepScroll;
   },
   handleDrop(dr, el) {
     const hbEl = el && el.closest('.hb'); if (hbEl) { const i = +hbEl.dataset.i; const j = Hotbar.slots.indexOf(dr.id); if (j >= 0) Hotbar.slots[j] = Hotbar.slots[i]; Hotbar.slots[i] = dr.id; Hotbar.known.add(dr.id); Hotbar.save(); Hotbar.render(true); return; }

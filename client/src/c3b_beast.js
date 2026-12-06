@@ -1,10 +1,10 @@
 /* ================= ANIMALS ================= */
 // Procedural low-poly wildlife. Each beast faces +z in its own space; legs are two-bone IK chains that step on the ground.
 const BEAST_DEF = {
-  horse: { len: 1.75, bw: 0.3, bh: 0.38, back: 1.3, hipH: 1.14, legT: 0.12, legB: 0.065, uLeg: 0.55, lLeg: 0.55, neckL: 0.78, neckA: 0.85, neckR: 0.15, headL: 0.56, headR: 0.11, ear: [0.035, 0.13], tail: 'hair', tailL: 0.75, cols: [0x6a4630, 0x4a2e1e, 0x8a5a36, 0x3a3330, 0xb8b0a4, 0x2a2420], mane: 0x24180f, hoof: 0x2a2420, stride: 2.0, lift: 0.14 },
-  deer: { len: 1.05, bw: 0.18, bh: 0.23, back: 1.0, hipH: 0.88, legT: 0.055, legB: 0.03, uLeg: 0.43, lLeg: 0.46, neckL: 0.52, neckA: 1.0, neckR: 0.075, headL: 0.3, headR: 0.07, ear: [0.035, 0.12], tail: 'short', tailL: 0.12, cols: [0x9a6a3e, 0x8a5c34, 0xa87848], belly: 0xe8dcc4, hoof: 0x2a2420, antlers: true, stride: 1.5, lift: 0.12 },
-  lion: { len: 1.2, bw: 0.2, bh: 0.22, back: 0.74, hipH: 0.64, legT: 0.08, legB: 0.055, uLeg: 0.33, lLeg: 0.33, neckL: 0.3, neckA: 0.35, neckR: 0.11, headL: 0.26, headR: 0.15, ear: [0.04, 0.05], tail: 'thin', tailL: 0.85, cols: [0xc8955a, 0xb88550, 0xd0a066], belly: 0xead8bc, hoof: 0x9a7a56, paw: true, stride: 1.3, lift: 0.1 },
-  rabbit: { len: 0.3, bw: 0.095, bh: 0.1, back: 0.17, hipH: 0.12, legT: 0.028, legB: 0.02, uLeg: 0.07, lLeg: 0.08, neckL: 0.05, neckA: 0.9, neckR: 0.045, headL: 0.1, headR: 0.055, ear: [0.022, 0.13], tail: 'puff', tailL: 0.05, cols: [0x8a7a68, 0x6a5a4a, 0xa89880, 0xd8d0c4], belly: 0xd8ccb8, hoof: 0x6a5a4a, hop: true, stride: 0.55, lift: 0.05 },
+  horse: { len: 1.75, bw: 0.3, bh: 0.38, back: 1.3, hipH: 1.14, legT: 0.12, legB: 0.065, uLeg: 0.6, lLeg: 0.62, neckL: 0.78, neckA: 0.85, neckR: 0.15, headL: 0.56, headR: 0.11, ear: [0.035, 0.13], tail: 'hair', tailL: 0.75, cols: [0x6a4630, 0x4a2e1e, 0x8a5a36, 0x3a3330, 0xb8b0a4, 0x2a2420], mane: 0x24180f, hoof: 0x2a2420, stride: 2.0, lift: 0.14 },
+  deer: { len: 1.05, bw: 0.18, bh: 0.23, back: 1.0, hipH: 0.88, legT: 0.055, legB: 0.03, uLeg: 0.47, lLeg: 0.5, neckL: 0.52, neckA: 1.0, neckR: 0.075, headL: 0.3, headR: 0.07, ear: [0.035, 0.12], tail: 'short', tailL: 0.12, cols: [0x9a6a3e, 0x8a5c34, 0xa87848], belly: 0xe8dcc4, hoof: 0x2a2420, antlers: true, stride: 1.5, lift: 0.12 },
+  lion: { len: 1.2, bw: 0.2, bh: 0.22, back: 0.74, hipH: 0.64, legT: 0.08, legB: 0.055, uLeg: 0.36, lLeg: 0.37, neckL: 0.3, neckA: 0.35, neckR: 0.11, headL: 0.26, headR: 0.15, ear: [0.04, 0.05], tail: 'thin', tailL: 0.85, cols: [0xc8955a, 0xb88550, 0xd0a066], belly: 0xead8bc, hoof: 0x9a7a56, paw: true, stride: 1.3, lift: 0.1 },
+  rabbit: { len: 0.3, bw: 0.095, bh: 0.1, back: 0.17, hipH: 0.12, legT: 0.028, legB: 0.02, uLeg: 0.08, lLeg: 0.09, neckL: 0.05, neckA: 0.9, neckR: 0.045, headL: 0.1, headR: 0.055, ear: [0.022, 0.13], tail: 'puff', tailL: 0.05, cols: [0x8a7a68, 0x6a5a4a, 0xa89880, 0xd8d0c4], belly: 0xd8ccb8, hoof: 0x6a5a4a, hop: true, stride: 0.55, lift: 0.05 },
   chicken: { bird: true, cols: [0xf0ece4, 0x9a5a2a, 0x6a4a2a, 0xd8c8a8], comb: 0xd02a1a, leg: 0xd8a830, stride: 0.3 }
 };
 const UNIT_CYL = {}; function unitCyl(rt, rb, n = 6) { const k = rt + '|' + rb + '|' + n; return UNIT_CYL[k] || (UNIT_CYL[k] = new THREE.CylinderGeometry(rt, rb, 1, n).translate(0, 0.5, 0)); }
@@ -55,22 +55,27 @@ class Beast {
   get fwd() { return _bQ.set(Math.sin(this.rYaw), 0, Math.cos(this.rYaw)); }
   netUpdate(dt) {
     if (this.gone) return;
-    const sp = Math.hypot(this.vel.x, this.vel.z);
+    // animate from how far the body actually moved, so a beast pushing into a tree doesn't run on the spot
+    const lp = this._lp || (this._lp = this.pos.clone()); const mdx = this.pos.x - lp.x, mdz = this.pos.z - lp.z, md = Math.hypot(mdx, mdz); lp.copy(this.pos);
+    const ms = dt > 0 && md < 3 ? md / dt : 0; this.mspd = this.mspd === undefined ? ms : this.mspd + (Math.min(ms, 12) - this.mspd) * Math.min(1, dt * 6);
+    if (md > 1e-3 && md < 3) { const my = Math.atan2(mdx, mdz); this.myaw = this.myaw === undefined ? my : this.myaw + angWrap(my - this.myaw) * Math.min(1, dt * 6); }
+    const sp = this.mspd; const runRef = this.sp === 'horse' ? 3.8 : this.sp === 'chicken' ? 1.8 : this.sp === 'rabbit' ? 2 : 3.2; this.gal = clamp((sp - runRef * 0.6) / (runRef * 0.6), 0, 1);
     if (this.state === 'dead') { this.deadT += dt; this.fall = Math.min(1, this.fall + dt * 2.6); }
     else {
-      this.phase += dt * sp / this.D.stride * Math.PI * 2 * (this.D.hop ? 0.8 : 1);
+      this.phase += dt * sp / (this.D.stride * (1 + this.gal * 1.3)) * Math.PI * 2 * (this.D.hop ? 0.8 : 1);
       if (sp < 0.15) { this.grazeT -= dt; if (this.grazeT < 0) { this.grazeT = this.graze > 0.5 ? rand(3, 8) : rand(2, 5); this.grazeTo = this.graze > 0.5 ? 0 : 1; } } else { this.grazeTo = 0; this.grazeT = rand(1, 4); }
       if (this.sp === 'lion') this.grazeTo = 0;
       this.graze += ((this.grazeTo || 0) - this.graze) * Math.min(1, dt * 2.5);
       if (this.bite >= 0) { this.bite += dt; if (this.bite > 0.45) this.bite = -1; }
       this.flinchV.addScaledVector(this.flinch, -120 * dt).multiplyScalar(Math.pow(0.002, dt)); this.flinch.addScaledVector(this.flinchV, dt);
     }
-    const k = Math.min(1, dt * 8); this.rYaw += angWrap(this.yaw - this.rYaw) * k;
+    let ty = this.yaw; if (!this.rider && sp > 0.8 && this.myaw !== undefined && Math.abs(angWrap(this.myaw - ty)) > 0.9) ty = this.myaw;
+    const k = Math.min(1, dt * 8); this.rYaw += angWrap(ty - this.rYaw) * k;
     this.speed = sp; this.pose(dt);
   }
   pose(dt) {
     const D = this.D, g = this.root; g.position.set(this.pos.x + this.flinch.x, 0, this.pos.z + this.flinch.z); g.rotation.set(0, this.rYaw, 0);
-    const sp = this.speed || 0, run = this.sp === 'horse' ? 3.8 : this.sp === 'chicken' ? 1.8 : this.sp === 'rabbit' ? 2 : 3.2; const gal = clamp((sp - run * 0.6) / (run * 0.6), 0, 1);
+    const sp = this.speed || 0, gal = this.gal || 0;
     const ph = this.phase, mv = clamp(sp / 1.2, 0, 1);
     if (this.fall > 0) { g.rotation.z = (this.seed % 2 ? 1 : -1) * ease(this.fall) * Math.PI / 2; g.position.y = (D.bird ? 0.12 : D.bw * 0.9) * ease(this.fall); }
     if (D.bird) return this.poseBird(sp, ph, mv);
@@ -85,7 +90,7 @@ class Beast {
       const zf = (L.front ? 1 : -1) * D.len * 0.34, hy = D.hipH + bob + zf * Math.sin(pitch);
       _bA.set(L.side * D.bw * 0.62, hy, zf);
       const off = gaitOff ? gaitOff[i] : L.off; const a = (ph / (Math.PI * 2) + off) * Math.PI * 2;
-      const sw = Math.sin(a) * D.stride * 0.32 * mv * (1 + gal * 0.5), lift = Math.max(0, Math.cos(a)) * D.lift * mv * (1 + gal);
+      const sw = Math.sin(a) * Math.min(D.stride * 0.32 * (1 + gal * 0.5), (D.uLeg + D.lLeg) * 0.42) * mv, lift = Math.max(0, Math.cos(a)) * D.lift * mv * (1 + gal);
       _bE.set(L.side * D.bw * 0.55, Math.max(0, lift) + (D.legB * 1.2), zf + sw);
       if (this.fall > 0) { _bE.set(L.side * D.bw * 0.55 + L.side * this.fall * 0.25, hy - (D.uLeg + D.lLeg) * 0.95, zf + (L.front ? 0.15 : -0.15) * this.fall); }
       if (this.sleeping) _bE.set(L.side * D.bw * 0.8, D.legB, zf + (L.front ? 0.25 : -0.1));

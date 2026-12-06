@@ -10,7 +10,7 @@ const S = require('../shared/shared.js');
 const { WEAPONS, ITEMS, CARRY, RECIPES, DIRS, MIRROR, HALF, TREE_TYPES, BUILDS, STATIONS, FUEL, PLANTS, STA, INV_SIZE, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, SPECIES, HORSE } = S;
 const TOWN = S.genTown();
 
-const VERSION = '0.7.0';
+const VERSION = '0.7.1';
 const TICK = 1 / 30, SNAP_EVERY = 2, VIEW = 70, MAX_PLAYERS = 64;
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -960,7 +960,7 @@ function start(opts = {}) {
     constructor(c) { this.c = c; this.mode = 'idle'; this.t = rand(1, 5); this.tx = c.x; this.tz = c.z; this.calmT = 0; this.cd = 0; this.target = null; this.follow = true; this.scanT = rand(0, 0.3); this.home = { x: c.x, z: c.z }; this.biteT = 0; }
     get SP() { return SPECIES[this.c.sp]; }
     onHit(a) { if (!a || !a.alive || a === this.c) return; if (this.c.owner && a.name === this.c.owner) { this.flee(a, 2); return; } if (this.SP.predator || (this.c.owner && this.c.sp === 'lion')) { if (this.c.hp > this.c.maxHp * 0.3) { this.target = a; this.mode = 'hunt'; this.t = 25; return; } } this.flee(a, rand(5, 8)); }
-    flee(a, t) { if (this.c.rider) return; this.mode = 'flee'; this.fx = a.x; this.fz = a.z; this.t = t; this.pathT = undefined; this.path = null; }
+    flee(a, t) { if (this.c.rider) return; this.fleeRot = 0; this.mode = 'flee'; this.fx = a.x; this.fz = a.z; this.t = t; this.pathT = undefined; this.path = null; }
     threat() {
       const c = this.c, SP = this.SP; let best = null, bd = 1e9;
       for (const t of W.chars.values()) {
@@ -981,13 +981,20 @@ function start(opts = {}) {
       else if (this.mode === 'walk') { const d = Math.hypot(this.tx - c.x, this.tz - c.z); if (d < 0.6 || this.t <= 0) { this.mode = 'idle'; this.t = rand(2, 8); c.dx = c.dz = 0; } else pathSteer(c, this, this.tx, this.tz, sp); }
     }
     update(dt) {
+      const c = this.c; this.think(dt); if (c.rider || c.state !== 'active') return;
+      if (Math.hypot(c.dx, c.dz) > 0.2) c.faceYaw = Math.atan2(c.dx, c.dz);
+      this.stT = (this.stT || 0) + dt;
+      if (this.stT > 1) { this.stT = 0; const lp = this.lp || { x: c.x, z: c.z }; const moved = Math.hypot(c.x - lp.x, c.z - lp.z); this.lp = { x: c.x, z: c.z };
+        if (moved < 0.35 && Math.hypot(c.dx, c.dz) > 0.5) { this.path = null; this.pathT = undefined; if (this.mode === 'walk') { this.mode = 'idle'; this.t = rand(1, 3); c.dx = c.dz = 0; } else if (this.mode === 'flee') this.fleeRot = (this.fleeRot || 0) + (Math.random() < 0.5 ? 1.4 : -1.4); } }
+    }
+    think(dt) {
       const c = this.c, SP = this.SP; if (c.state !== 'active' || c.rider) { if (!c.rider) { c.dx = c.dz = 0; } return; }
       this.t -= dt; this.cd -= dt; this.calmT -= dt; this.scanT -= dt;
       if (c.kickT >= 0) { c.kickT += dt; if (c.kickT > 0.45) c.kickT = -1; }
       if (this.biteT > 0) { this.biteT -= dt; if (this.biteT <= 0) this.bite(); }
       if (this.mode === 'flee') {
         if (this.scanT <= 0) { this.scanT = 0.4; const th = this.threat(); if (th) { this.fx = th.x; this.fz = th.z; this.t = Math.max(this.t, 2.5); } }
-        const ax = c.x - this.fx, az = c.z - this.fz, l = Math.hypot(ax, az) || 1; const tx = clamp(c.x + ax / l * 7, -HALF + 4, HALF - 4), tz = clamp(c.z + az / l * 7, -HALF + 4, HALF - 4);
+        const ang = Math.atan2(c.x - this.fx, c.z - this.fz) + (this.fleeRot || 0); const tx = clamp(c.x + Math.sin(ang) * 7, -HALF + 4, HALF - 4), tz = clamp(c.z + Math.cos(ang) * 7, -HALF + 4, HALF - 4);
         if (Math.hypot(tx - (this.pgx || 0), tz - (this.pgz || 0)) > 3) this.pathT = undefined; pathSteer(c, this, tx, tz, SP.run);
         if (this.t <= 0) { this.mode = 'idle'; this.t = rand(1, 3); this.home = { x: c.x, z: c.z }; } return;
       }

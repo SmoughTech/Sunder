@@ -116,7 +116,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 #dbg .hint{padding:6px 10px;color:var(--dim);font-size:11px;border-top:1px solid var(--line)}
 #conLog .in{color:var(--gold2)}
 #conInput{border:0;border-top:1px solid var(--line);background:rgba(0,0,0,.4);color:var(--ink);font:14px ui-monospace,Consolas,monospace;padding:10px 16px;outline:none}
-#craft{position:fixed;right:18px;top:80px;width:330px;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.6);pointer-events:auto}
+#craft{position:fixed;right:18px;top:70px;width:380px;max-height:calc(100vh - 235px);display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.6);pointer-events:auto}
 #craft h3{margin:0;padding:10px 14px;font:normal 15px Georgia,serif;letter-spacing:.12em;color:var(--gold2);border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
 #craft .hint{padding:8px 14px 0;font-size:11px;color:var(--dim)}
 .rec{display:flex;gap:10px;align-items:center;padding:8px 14px;border-bottom:1px solid rgba(255,255,255,.05)}
@@ -149,6 +149,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 .cookrow{display:flex;align-items:center;gap:8px;margin:4px 0}.cookrow img{width:30px;height:30px}.cookrow span{flex:1}
 .mini{background:linear-gradient(#3a2f1c,#241c10);color:var(--gold2);border:1px solid var(--gold);padding:5px 10px;border-radius:3px;cursor:pointer;font:600 12px Georgia,serif}
 .mini[disabled]{opacity:.4;cursor:default}
+.craftTabs{display:flex;border-bottom:1px solid var(--line);flex:none}.craftTabs span{flex:1;text-align:center;padding:8px 2px 7px;font:600 11px system-ui;letter-spacing:.06em;color:var(--dim);cursor:pointer;border-bottom:2px solid transparent;user-select:none}
+.craftTabs span.on{color:var(--gold2);border-bottom-color:var(--gold2)}.craftTabs span b{display:inline-block;min-width:15px;margin-left:4px;padding:0 4px;border-radius:8px;background:#3a5a2a;color:#d8f0c8;font-size:10px}
+.craftBar{display:flex;justify-content:space-between;align-items:center;padding:6px 14px;font-size:11px;color:var(--dim);flex:none;border-bottom:1px solid rgba(255,255,255,.05)}.craftBar label{cursor:pointer;display:flex;gap:5px;align-items:center}
+#recipes{overflow-y:auto;flex:1;min-height:0;scrollbar-width:thin;scrollbar-color:#5a4a30 transparent}#recipes::-webkit-scrollbar{width:7px}#recipes::-webkit-scrollbar-thumb{background:#5a4a30;border-radius:4px}
+.rec .need .st{color:#c8b070}.rec .need .st.no{color:#e08a70}.craftEmpty{padding:24px 14px;text-align:center;color:var(--dim);font-size:12px}
 .rgroup{padding:8px 14px 2px;font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:var(--dim)}
 .rgroup .warn{color:#e0a070;text-transform:none;letter-spacing:0}
 #connErr{color:#ff8a70;min-height:18px;margin-top:6px;font-size:13px}
@@ -216,7 +221,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
   <div class="sec"><div style="font-size:11px;color:var(--dim);margin-bottom:6px">Cooking (click a finished item to take it)</div><div class="fslots" id="fslots"></div></div>
   <div class="sec" id="cookList"></div>
 </div>
-<div id="craft" class="hidden"><h3><span>CRAFTING</span><span style="cursor:pointer" id="craftClose">✕</span></h3><div class="hint">Branches come from your arms, stones from your inventory.</div><div id="recipes"></div></div>
+<div id="craft" class="hidden"><h3><span>CRAFTING</span><span style="cursor:pointer" id="craftClose">✕</span></h3><div class="craftTabs" id="craftTabs"></div><div class="craftBar"><span id="craftWhere"></span><label><input type="checkbox" id="craftOnly">Can make now</label></div><div id="recipes"></div></div>
 <div id="console" class="hidden"><div id="conMain"><div id="conLeft"><div id="conLog"></div><input id="conInput" autocomplete="off" spellcheck="false" placeholder="Enter access code or command"></div>
   <div id="dbg" class="hidden"><div class="tabs"><span data-tab="spawn" class="on">Spawn &amp; world</span><span data-tab="items">Items</span></div>
     <div id="dbgSpawn"></div><div id="dbgItems" class="hidden"></div><div class="hint">Click to use. Items: click gives 1, Shift+click gives 5. Hold Alt and move the mouse to turn the camera (V resets it).</div></div></div></div>

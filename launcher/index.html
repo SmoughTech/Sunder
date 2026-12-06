@@ -114,6 +114,12 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
 {
   // Notes for builds already installed. New release notes come from the GitHub release text.
   const LOCAL_NOTES = [
+    { v: '0.7.1', items: [
+      'Animals now face the way they move instead of sliding sideways, and their legs animate from how fast they actually move, so nothing runs on the spot.',
+      'Animals that walk into a rock or tree give up and pick another way instead of pushing against it.',
+      'Horse and deer legs keep a natural bend and stride further at a gallop instead of over-stretching.',
+      'Crafting panel (C) has tabs (Tools, Clothing, Supplies, Build), scrolls instead of running off screen, puts what you can make first, and has a "Can make now" filter.',
+    ] },
     { v: '0.7.0', items: [
       'Log building on a 2.4 m grid: floors, log walls, walls with a window or a door, thatch roofs, fences and gates. Sites fill in log by log as you bring materials. Hold Shift when placing to keep placing.',
       'Planks: saw a carried log into 4 planks at a crafting table.',

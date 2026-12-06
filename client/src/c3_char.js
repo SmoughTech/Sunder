@@ -21,6 +21,8 @@ const BLK = {
 };
 const PIVOT = PV(0, -0.12, -0.06);
 const _pf = new V3(), _pr = new V3(), _pu = new V3(), _prT = new V3(), _pfT = new V3(), _ph = new V3(), _phf = new V3(), _pt = new V3(), _pp = new V3(), _pff = new V3(), _pc = new V3();
+const _cE = new V3(), _cD = new V3(), _cR = new V3(), _cT = new V3(), _v9b = new V3();
+const SH_ease = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 const _lR = new V3(), _lL = new V3(), _lB = new V3(), _hm = [new V3(), new V3()], _ta = new V3(), _tb = new V3(), _tc = new V3();
 function bez(out, a, m, e, u) { const w0 = (1 - u) * (1 - u), w1 = 2 * u * (1 - u), w2 = u * u; out.set(a.x * w0 + (2 * m.x - 0.5 * (a.x + e.x)) * w1 + e.x * w2, a.y * w0 + (2 * m.y - 0.5 * (a.y + e.y)) * w1 + e.y * w2, a.z * w0 + (2 * m.z - 0.5 * (a.z + e.z)) * w1 + e.z * w2); return out; }
 function bladeFor(out, h, A) { if (A && A.thrust) return out.copy(A.b).normalize(); return out.subVectors(h, PIVOT).normalize(); }
@@ -50,6 +52,7 @@ class Character {
     this.segs = {}; this.weaponObj = null; this.offObj = null; this.cape = null; this.rag = null; this.ragT = 0; this.gu = null;
     this.ai = null; this.lastHitBy = null; this.deadT = 0; this.pooled = false; this.bladePrev = { b: new V3(), t: new V3(), ok: false }; this.writheT = 0;
     this.ring = null; this.tele = null;
+    this.armed = true; this.groundY = 0; this.gyS = 0; this.climbU = -1; this.climbData = null; this.rollU = -1; this.banding = false; this._rT = new V3(-1, 0, 0); this._fT = new V3(0, 0, 1);
     this.rebuild(); this.snap();
   }
   get mainDef() { return this.equip.main ? ITEMS[this.equip.main] : null; }
@@ -182,11 +185,15 @@ class Character {
     const f = _pf.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)), r = _pr.set(-f.z, 0, f.x);
     const speed = Math.hypot(this.vel.x, this.vel.z);
     this.phase += dt * (2 + speed * 2.2);
+    const gk = dt > 0 ? 1 - Math.exp(-dt * 14) : 1, gT = this.groundY || 0; this.gyS += (gT - this.gyS) * gk; if (Math.abs(gT - this.gyS) > 1.6) this.gyS = gT; const G0 = this.gyS;
+    const CL = this.climbU >= 0 && this.climbData ? this.climbPose(this.climbU) : null;
+    const RO = !CL && this.rollU >= 0 ? this.rollPose(this.rollU, f, r, G0) : null;
     const cs = this.crouch;
     const hipH = 0.85 - cs * 0.38 - Math.min(speed, 6) * 0.022 - 0.03 * Math.min(speed / 5, 1) * (0.5 + 0.5 * Math.cos(this.phase * 2));
     const extra = cs * 0.6 + this.atkLean;
     const tu = _pu.set(this.lean.x + f.x * extra, 1, this.lean.z + f.z * extra).normalize();
-    J.pelvis.set(this.pos.x + this.pOff.x, hipH + this.pOff.y + (this.airY || 0), this.pos.z + this.pOff.z);
+    J.pelvis.set(this.pos.x + this.pOff.x, hipH + this.pOff.y + (this.airY || 0) + G0, this.pos.z + this.pOff.z);
+    const SP = CL || RO; if (SP) { tu.copy(SP.tu); J.pelvis.copy(SP.pel); }
     const tw = this.twist;
     const rT = _prT.copy(r).multiplyScalar(Math.cos(tw)).addScaledVector(f, -Math.sin(tw)); rT.addScaledVector(tu, -rT.dot(tu)).normalize();
     const fT = _pfT.crossVectors(tu, rT);
@@ -198,24 +205,75 @@ class Character {
     const hu = _ph.copy(tu).addScaledVector(fT, this.cower ? 0.5 : 0).normalize();
     const hf = _phf.copy(f).multiplyScalar(0.6).addScaledVector(fT, 0.4); hf.addScaledVector(hu, -hf.dot(hu)).normalize();
     J.headTop.copy(J.neck).addScaledVector(hu, 0.27); J.face.copy(J.neck).addScaledVector(hu, 0.15).addScaledVector(hf, 0.12);
-    this._f.copy(f); this._tu.copy(tu);
+    this._f.copy(f); this._tu.copy(tu); this._rT.copy(rT); this._fT.copy(fT);
     // legs
-    this.stepFeet(dt, f, r, speed);
+    if (!SP) this.stepFeet(dt, f, r, speed);
     for (const ft of this.feet) {
       const L = ft.side < 0; const hip = L ? J.hipL : J.hipR, kn = L ? J.knL : J.knR, an = L ? J.ftL : J.ftR, to = L ? J.toL : J.toR;
-      let tx = ft.cur.x, ty = 0.075 + ft.lift, tz = ft.cur.z; let kick = 0;
+      let tx = ft.cur.x, ty = 0.075 + ft.lift + G0, tz = ft.cur.z; let kick = 0;
       if (!L && this.kickT >= 0) { kick = Math.sin(Math.PI * clamp(this.kickT / 0.42, 0, 1)); tx = lerp(tx, this.pos.x + f.x * 0.74, kick); tz = lerp(tz, this.pos.z + f.z * 0.74, kick); ty = lerp(ty, 0.62, kick); }
-      if ((this.airY || 0) > 0.03) { tx = this.pos.x + r.x * ft.side * 0.12 + f.x * (L ? 0.08 : -0.04); tz = this.pos.z + r.z * ft.side * 0.12 + f.z * (L ? 0.08 : -0.04); ty = 0.075 + this.airY * 0.9 + 0.13; ft.cur.set(tx, 0, tz); ft.t = 1; ft.lift = 0; }
-      _pt.set(tx, ty, tz); _pp.copy(f).addScaledVector(r, ft.side * 0.15).addScaledVector(UP, 0.1);
+      if ((this.airY || 0) > 0.03 && !SP) { tx = this.pos.x + r.x * ft.side * 0.12 + f.x * (L ? 0.08 : -0.04); tz = this.pos.z + r.z * ft.side * 0.12 + f.z * (L ? 0.08 : -0.04); ty = 0.075 + this.airY * 0.9 + 0.13 + G0; ft.cur.set(tx, 0, tz); ft.t = 1; ft.lift = 0; }
+      if (SP) { const q = L ? SP.ftL : SP.ftR; tx = q.x; ty = q.y; tz = q.z; ft.cur.set(tx, 0, tz); ft.t = 1; ft.lift = 0; }
+      _pt.set(tx, ty, tz); if (SP) _pp.copy(SP.knee).addScaledVector(r, ft.side * 0.15); else _pp.copy(f).addScaledVector(r, ft.side * 0.15).addScaledVector(UP, 0.1);
       ik2(hip, _pt, 0.41, 0.41, _pp, kn, an);
       const ff = _pff.copy(f).addScaledVector(r, ft.side * 0.18).normalize();
       to.copy(an).addScaledVector(ff, 0.17).addScaledVector(UP, -0.045 - ft.lift * 0.25 + kick * 0.12);
     }
     // arms
     this.poseHands(dt, f, r, tu, fT, rT, speed);
+    if (SP && SP.haL) { if (SP.hw >= 1) { this.hL.copy(SP.haL); this.hR.copy(SP.haR); } else { this.hL.lerp(SP.haL, SP.hw); this.hR.lerp(SP.haR, SP.hw); } }
     _pp.copy(tu).multiplyScalar(-0.6).addScaledVector(fT, -0.35).addScaledVector(rT, -0.5); ik2(J.shL, this.hL, 0.28, 0.28, _pp, J.elL, J.haL);
     _pp.copy(tu).multiplyScalar(-0.6).addScaledVector(fT, -0.35).addScaledVector(rT, 0.5); ik2(J.shR, this.hR, 0.28, 0.28, _pp, J.elR, J.haR);
     if (dt > 0) for (const n of JOINTS) this.jVel[n].subVectors(J[n], this.prevJ[n]).multiplyScalar(1 / dt);
+  }
+  climbPose(u) {
+    const cl = this.climbData, E = _cE.set(cl.ex, cl.top, cl.ez), d = _cD.set(cl.dx, 0, cl.dz), rr = _cR.set(-cl.dz, 0, cl.dx), o = this._cp || (this._cp = { pel: new V3(), tu: new V3(), ftL: new V3(), ftR: new V3(), haL: new V3(), haR: new V3(), knee: new V3(), hw: 1 });
+    const top = cl.top, hy = Math.max(cl.y0, top - 0.8), hx = cl.ex - cl.dx * 0.32, hz = cl.ez - cl.dz * 0.32;
+    o.haL.copy(E).addScaledVector(rr, -0.21).addScaledVector(d, 0.06).setY(top + 0.03); o.haR.copy(E).addScaledVector(rr, 0.21).addScaledVector(d, 0.06).setY(top + 0.03);
+    o.hw = Math.min(1, u / 0.14); o.knee.copy(d).addScaledVector(UP, 0.6);
+    if (u < 0.5) {
+      const k = SH_ease(u / 0.5), kk = Math.min(1, u / 0.18), fy = cl.y0 + (hy - cl.y0) * k;
+      o.pel.set(cl.x0 + (hx - cl.x0) * kk, fy + 0.85 - 0.08 * Math.sin(Math.PI * k), cl.z0 + (hz - cl.z0) * kk);
+      o.tu.copy(UP).addScaledVector(d, 0.18).normalize();
+      const st = Math.sin(k * Math.PI * 2) * 0.14;
+      o.ftL.copy(E).addScaledVector(d, -0.2).addScaledVector(rr, -0.12).setY(Math.max(cl.y0 + 0.075, fy + 0.1 + st)); o.ftR.copy(E).addScaledVector(d, -0.2).addScaledVector(rr, 0.12).setY(Math.max(cl.y0 + 0.075, fy + 0.1 - st));
+      if (kk < 1) { o.ftL.lerp(_cT.set(cl.x0, cl.y0 + 0.075, cl.z0).addScaledVector(rr, -0.11), 1 - kk); o.ftR.lerp(_cT.set(cl.x0, cl.y0 + 0.075, cl.z0).addScaledVector(rr, 0.11), 1 - kk); }
+    } else if (u < 0.8) {
+      const k = SH_ease((u - 0.5) / 0.3);
+      o.pel.set(hx + (cl.ex + cl.dx * 0.15 - hx) * k, hy + 0.85 - 0.08 + (top + 0.5 - (hy + 0.77)) * k, hz + (cl.ez + cl.dz * 0.15 - hz) * k);
+      o.tu.copy(UP).addScaledVector(d, 0.18 + 0.9 * Math.sin(Math.PI * k)).normalize();
+      o.ftR.copy(E).addScaledVector(d, -0.2 + 0.32 * k).addScaledVector(rr, 0.12).setY(hy + 0.1 + (top + 0.075 - hy - 0.1) * k + 0.25 * Math.sin(Math.PI * k));
+      o.ftL.copy(E).addScaledVector(d, -0.18).addScaledVector(rr, -0.12).setY(hy + 0.1 + 0.35 * k);
+      o.haL.addScaledVector(d, 0.06 * k); o.haR.addScaledVector(d, 0.06 * k);
+    } else {
+      const k = SH_ease((u - 0.8) / 0.2), y1 = cl.y1, hop = cl.mode === 'over' ? Math.sin(Math.PI * k) * 0.2 : 0;
+      const sx = cl.ex + cl.dx * 0.15, sz = cl.ez + cl.dz * 0.15;
+      o.pel.set(sx + (cl.x1 - sx) * k, top + 0.42 + (y1 + 0.85 - top - 0.42) * k + hop, sz + (cl.z1 - sz) * k);
+      o.tu.copy(UP).addScaledVector(d, 0.6 * (1 - k)).normalize();
+      const fx = cl.x1, fz = cl.z1, fyE = y1 + 0.075;
+      o.ftR.copy(E).addScaledVector(d, 0.12).addScaledVector(rr, 0.12).setY(top + 0.075).lerp(_cT.set(fx, fyE, fz).addScaledVector(rr, 0.11), k);
+      o.ftL.copy(E).addScaledVector(d, -0.18).addScaledVector(rr, -0.12).setY(top - 0.45).lerp(_cT.set(fx, fyE, fz).addScaledVector(rr, -0.11), Math.min(1, k * 1.3));
+      o.hw = 1 - k; o.knee.copy(d).addScaledVector(UP, 0.2);
+    }
+    return o;
+  }
+  rollPose(u, f, r, G0) {
+    const o = this._rp || (this._rp = { pel: new V3(), tu: new V3(), ftL: new V3(), ftR: new V3(), haL: new V3(), haR: new V3(), knee: new V3(), hw: 1 });
+    const a = Math.PI * 2 * Math.min(1, u * 1.08), ca = Math.cos(a), sa = Math.sin(a);
+    const w = Math.min(1, Math.sin(Math.PI * Math.min(1, u)) * 2.6);
+    o.tu.copy(UP).multiplyScalar(ca).addScaledVector(f, sa).normalize();
+    const bf = _cD.copy(f).multiplyScalar(ca).addScaledVector(UP, -sa);
+    const ch = 0.42 + 0.36 * Math.max(0, -ca) + G0;
+    _cT.set(this.pos.x, ch, this.pos.z).addScaledVector(o.tu, -0.14);
+    o.pel.set(this.pos.x, 0.85 + G0 - 0.25 * this.crouch, this.pos.z).lerp(_cT, w);
+    o.tu.lerp(UP, 1 - w).normalize();
+    for (const [q, sd] of [[o.ftL, -1], [o.ftR, 1]]) {
+      q.copy(o.pel).addScaledVector(bf, 0.14).addScaledVector(o.tu, -0.3).addScaledVector(r, sd * 0.12); q.y = Math.max(G0 + 0.07, q.y);
+      q.lerp(_cE.set(this.pos.x, G0 + 0.075, this.pos.z).addScaledVector(r, sd * 0.11), 1 - w);
+    }
+    o.haL.copy(o.pel).addScaledVector(bf, 0.27).addScaledVector(o.tu, 0.1).addScaledVector(r, -0.13); o.haR.copy(o.pel).addScaledVector(bf, 0.27).addScaledVector(o.tu, 0.1).addScaledVector(r, 0.13);
+    o.hw = w; o.knee.copy(bf).addScaledVector(o.tu, 0.4);
+    return o;
   }
   stepFeet(dt, f, r, speed) {
     this.idleT = speed < 0.2 ? this.idleT + dt : 0;
@@ -251,6 +309,11 @@ class Character {
     this.drawingPose = false;
     if (this.carry) { const lg = this.carry.type === 'log'; hR.set(lg ? 0.2 : 0.15, lg ? -0.1 : -0.06, lg ? 0.26 : 0.3); hL.set(lg ? -0.2 : -0.15, lg ? -0.1 : -0.06, lg ? 0.26 : 0.3); }
     else if (this.cower) { hR.set(0.09, 0.38, 0.16); hL.set(-0.09, 0.38, 0.16); }
+    else if (this.banding) { const a = G.time * 7.5; hL.set(-0.04, 0.0, 0.32); hR.set(-0.03 + Math.cos(a) * 0.075, 0.02 + Math.sin(a) * 0.075, 0.31 + Math.sin(a) * 0.035); tw = 0.15; }
+    else if (this.armed === false && !(this.panicArms > 0)) {
+      const br = Math.sin(G.time * 1.7 + this.id) * 0.008, sw = Math.min(1, speed / 3) * 0.2;
+      hR.set(0.19 - sw * 0.04, -0.47 + Math.abs(fl) * 0.14 + br, 0.03 + fl * (0.75 + sw)); hL.set(-0.19 + sw * 0.04, -0.47 + Math.abs(fr) * 0.14 + br, 0.03 + fr * (0.75 + sw)); bl.set(0, -0.3, 1);
+    }
     else if (wt === 'melee' || (wt === 'fists' && (c.st !== 'idle' || (this.team !== 'civ' && (this.combatT > 0 || this.isPlayer))))) {
       const fists = wt === 'fists';
       const idle = fists ? IDLE.fist : def.spear ? IDLE.spear : def.twoH ? IDLE.two : IDLE.one;
@@ -537,7 +600,21 @@ class Character {
     if (this.gone) return; const J = this.joints; torsoFwd(J, _tf);
     for (const s in this.segs) { const d = SEG_DEFS[s]; segRef(s, J, _tf, _sr); orientTo(this.segs[s], J[d[0]], J[d[1]], _sr); }
     const active = this.state === 'active' || this.state === 'getup';
-    if (this.weaponObj) {
+    const sheath = active && (this.armed === false || this.banding) && !this.preview;
+    if (sheath && (this.weaponObj || this.offObj)) {
+      const rT = this._rT, tu = this._tu, fT = this._fT; const back = _ta.addVectors(J.shL, J.shR).multiplyScalar(0.5);
+      const shieldBack = this.offObj && this.offDef && this.offDef.shield;
+      if (this.weaponObj) {
+        const id = this.equip.main, wt = this.mainDef.wtype;
+        if (wt === 'wand' || id === 'dagger' || id === 'stone_knife' || id === 'torch') { _tb.copy(J.hipR).addScaledVector(rT, 0.07).addScaledVector(tu, 0.06).addScaledVector(fT, -0.02); _tc.copy(tu).multiplyScalar(-0.95).addScaledVector(fT, 0.25); orientTo(this.weaponObj, _tb, _tc.add(_tb), rT); }
+        else if (wt === 'bow') { _tb.copy(back).addScaledVector(fT, shieldBack ? -0.26 : -0.17).addScaledVector(tu, -0.16); _tc.copy(tu).multiplyScalar(0.75).addScaledVector(rT, 0.66); orientTo(this.weaponObj, _tb, _tc.add(_tb), _v9b.copy(fT).negate()); if (this.weaponObj.userData.setDraw) this.weaponObj.userData.setDraw(0); }
+        else { _tb.copy(back).addScaledVector(fT, shieldBack ? -0.27 : -0.17).addScaledVector(rT, 0.13).addScaledVector(tu, 0.06); _tc.copy(tu).multiplyScalar(-0.8).addScaledVector(rT, -0.6); orientTo(this.weaponObj, _tb, _tc.add(_tb), _v9b.copy(fT).negate()); }
+        this.weaponObj.visible = true;
+      }
+      if (shieldBack) { _tb.copy(back).addScaledVector(fT, -0.2).addScaledVector(tu, -0.14); orientTo(this.offObj, _tb, _tc.copy(_tb).add(tu), _v9b.copy(fT).negate()); this.offObj.visible = true; }
+      else if (this.offObj) { if (J.haL && J.elL) orientTo(this.offObj, J.haL, _ta.copy(J.haL).add(this._tu), _tf); }
+    }
+    if (this.weaponObj && !sheath) {
       const w = this.weaponObj, wt = this.mainDef.wtype;
       if (active) {
         if (wt === 'bow') { orientTo(w, J.haL, _ta.copy(J.haL).add(this.bowUp), this.aimDirW); if (w.userData.setDraw) w.userData.setDraw(this.drawing ? this.drawAmt : 0); }
@@ -545,12 +622,12 @@ class Character {
         else orientTo(w, J.haR, _ta.copy(J.haR).add(this.bladeDir), _tf);
       } else { const h = wt === 'bow' ? J.haL : J.haR, e = wt === 'bow' ? J.elL : J.elR; if (h && e) orientTo(w, h, _ta.copy(h).add(_tb.subVectors(h, e)), UP); }
     }
-    if (this.offObj) {
+    if (this.offObj && !sheath) {
       if (active) orientTo(this.offObj, J.haL, _ta.copy(J.haL).add(this._tu), _tf);
       else if (J.haL && J.elL) orientTo(this.offObj, J.haL, _ta.copy(J.haL).add(_tb.subVectors(J.haL, J.elL)), UP);
     }
-    if (this.weaponObj) this.weaponObj.visible = !this.carry;
-    if (this.offObj) this.offObj.visible = !(this.carry && this.carry.type === 'log');
+    if (this.weaponObj) this.weaponObj.visible = sheath || !this.carry;
+    if (this.offObj) this.offObj.visible = sheath || !(this.carry && this.carry.type === 'log');
     if (this.carryObj) { _ta.addVectors(J.haL, J.haR).multiplyScalar(0.5).addScaledVector(this._f, 0.06).addScaledVector(this._tu, 0.03); orientTo(this.carryObj, _ta, _tb.copy(_ta).add(this._tu), this._f); }
     if (this.ring) { this.ring.position.set(this.pos.x, 0.02, this.pos.z); this.ring.visible = this.state !== 'ragdoll' && this.state !== 'dead'; }
     if (this.tag) { this.tag.position.set(J.headTop.x, J.headTop.y + 0.42, J.headTop.z); }

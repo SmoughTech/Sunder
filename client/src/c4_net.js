@@ -150,7 +150,7 @@ const Rocks = {
     for (const d of list) {
       const r = Object.assign({}, d, { idx: this.n++ }); e.set(r.rot * 0.3, r.rot, r.rot * 0.2); q.setFromEuler(e);
       r.M = new THREE.Matrix4().compose(new V3(r.x, r.s * 0.32, r.z), q, new V3(r.s, r.s * 0.72, r.s * 0.95));
-      this.mesh.setMatrixAt(r.idx, r.M); r.col = Col.add({ x: r.x, z: r.z, r: r.s * 0.85, h: r.s * 0.9 }); this.map.set(r.id, r);
+      this.mesh.setMatrixAt(r.idx, r.M); r.col = Col.add({ x: r.x, z: r.z, r: r.s * 0.85, h: r.s * 0.9, top: r.s * 0.95, standR: r.s * 0.6 }); this.map.set(r.id, r);
     }
     this.mesh.count = this.n; this.mesh.instanceMatrix.needsUpdate = true;
   },
@@ -161,10 +161,20 @@ const Rocks = {
 const Items = {
   map: new Map(),
   clear() { for (const it of this.map.values()) { scene.remove(it.obj); if (it.ring) scene.remove(it.ring); } this.map.clear(); },
+  drawRing(it, f) {
+    const x = it.ringCv.getContext('2d'); x.clearRect(0, 0, 64, 64);
+    x.lineWidth = 8; x.strokeStyle = 'rgba(10,8,6,0.6)'; x.beginPath(); x.arc(32, 32, 23, 0, Math.PI * 2); x.stroke();
+    x.lineWidth = 5; x.strokeStyle = f < 0.2 ? '#ff6a4a' : '#f3e2b0'; x.beginPath(); x.arc(32, 32, 23, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f); x.stroke();
+    it.ring.material.map.needsUpdate = true;
+  },
   set(d) {
     let it = this.map.get(d.id);
     if (!it) { const obj = buildItemModel(d.type); obj.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(obj); it = { id: d.id, type: d.type, obj, tx: d.x, ty: d.y, tz: d.z }; this.map.set(d.id, it); obj.position.set(d.x, d.y, d.z); }
     it.tx = d.x; it.ty = d.y; it.tz = d.z; it.rest = !!d.rest; it.owner = d.owner; it.ry = d.ry || 0;
+    if (d.type === 'bag' && d.dl !== undefined) {
+      it.expire = performance.now() / 1000 + d.dl; it.life = d.dt || 300;
+      if (!it.ring) { it.ringCv = document.createElement('canvas'); it.ringCv.width = it.ringCv.height = 64; it.ring = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(it.ringCv), transparent: true, depthWrite: false })); it.ring.scale.set(0.42, 0.42, 0.42); it.ring.renderOrder = 4; scene.add(it.ring); it.ringQ = -1; }
+    }
     const o = it.obj; o.rotation.order = 'YXZ';
     const res = d.type === 'branch' || d.type === 'log' || d.type === 'stone' || d.type === 'bag';
     if (it.rest) {
@@ -174,9 +184,11 @@ const Items = {
     } else if (!res) { o.rotation.set(it.ry * 3, it.ry, 0); }
   },
   moveRow(r) { const it = this.map.get(r[0]); if (!it) return; it.tx = r[1]; it.ty = r[2]; it.tz = r[3]; it.rest = false; },
-  remove(id) { const it = this.map.get(id); if (!it) return; scene.remove(it.obj); this.map.delete(id); },
+  remove(id) { const it = this.map.get(id); if (!it) return; scene.remove(it.obj); if (it.ring) scene.remove(it.ring); this.map.delete(id); },
   step(dt) {
     const k = 1 - Math.exp(-dt * 18);
+    const now = performance.now() / 1000;
+    for (const it of this.map.values()) { if (!it.ring) continue; const f = clamp((it.expire - now) / it.life, 0, 1), q = Math.ceil(f * 60); if (q !== it.ringQ) { it.ringQ = q; this.drawRing(it, f); } it.ring.position.copy(it.obj.position).y += 0.62; }
     for (const it of this.map.values()) { if (it.rest) continue; const p = it.obj.position; p.x += (it.tx - p.x) * k; p.y += (it.ty - p.y) * k; p.z += (it.tz - p.z) * k; it.obj.rotation.y += dt * 4; }
   },
   nearest(x, z, r) { let best = null, bd = r; for (const it of this.map.values()) { const p = it.obj.position; const d = Math.hypot(p.x - x, p.z - z); if (d < bd && p.y < 1.3) { bd = d; best = it; } } return best; }
@@ -238,7 +250,9 @@ function applyRow(e, r, isMe) {
     if (cs === 'block') c.combat.dir = 'right';
   }
   const fl = r[14]; c.cower = !!(fl & 2); c.crouchT = c.cower ? 0.95 : (fl & 8 ? 0.62 : 0); c.panicArms = fl & 4 ? 1 : 0; c.kickT = r[15];
-  if (!isMe) { const py = c.airY || 0; c.airY = r[16] || 0; if (py > 0.08 && c.airY < 0.01) c.pOffV.y -= 1.2; }
+  if (!isMe) { const py = c.airY || 0; c.groundY = r[19] || 0; c.airY = Math.max(0, (r[16] || 0) - c.groundY); if (py > 0.08 && c.airY < 0.01) c.pOffV.y -= 1.2; c.climbU = r[20] == null ? -1 : r[20]; c.rollU = r[21] == null ? -1 : r[21]; c.armed = !!(fl & 16); }
+  else { if (performance.now() - (Net.armT || 0) > 700) Net.armed = !!(fl & 16); c.armed = Net.armed; if (!Net.climb && r[20] >= 0 && st === 'active') { c.pos.set(r[1], 0, r[2]); Net.localY = r[16] || 0; c.climbU = r[20]; c._srvClimbT = performance.now(); } }
+  c.banding = !!(fl & 32);
   const dr = r[17] == null ? -1 : r[17], f2 = r[18] || 0; c.drawing = dr >= 0; c.drawAmt = Math.max(0, dr); c.loaded = !!(f2 & 1);
   if ((f2 & 2) && c.frozen <= 0 && c.alive && c.state === 'active') c.freeze(999); else if (!(f2 & 2) && c.frozen > 0) c.unfreeze();
   if (f2 & 4) c.burning = Math.max(c.burning, 0.25);
@@ -258,7 +272,7 @@ function interpolate() {
     let r;
     if (b.length >= 2 && b[0].tm <= rt && b[1].tm > rt) {
       const A = b[0].r, B = b[1].r, t = (rt - b[0].tm) / (b[1].tm - b[0].tm);
-      r = B.slice(); r[1] = A[1] + (B[1] - A[1]) * t; r[2] = A[2] + (B[2] - A[2]) * t; r[3] = A[3] + angWrap(B[3] - A[3]) * t; r[16] = (A[16] || 0) + ((B[16] || 0) - (A[16] || 0)) * t;
+      r = B.slice(); r[1] = A[1] + (B[1] - A[1]) * t; r[2] = A[2] + (B[2] - A[2]) * t; r[3] = A[3] + angWrap(B[3] - A[3]) * t; r[16] = (A[16] || 0) + ((B[16] || 0) - (A[16] || 0)) * t; r[19] = (A[19] || 0) + ((B[19] || 0) - (A[19] || 0)) * t; if (A[20] >= 0 && B[20] >= 0) r[20] = A[20] + (B[20] - A[20]) * t; if (A[21] >= 0 && B[21] >= 0) r[21] = A[21] + (B[21] - A[21]) * t;
       if (A[7] === B[7]) r[9] = A[9] + (B[9] - A[9]) * t;
     } else r = b[b.length - 1].r;
     applyRow(e, r, false);
@@ -267,10 +281,43 @@ function interpolate() {
 
 /* ---------- local player: input, prediction, reconciliation ---------- */
 Net.localAtk = 0; Net.localY = 0; Net.localVy = 0; Net.sta = 100;
-function tryJump() { const c = me(); if (!c || c.state !== 'active' || !Net.you || Net.localY > 0.001 || Net.sta < 6) return; Net.localVy = SH.STA.jumpVel * (Net.you.carry && Net.you.carry.type === 'log' ? 0.6 : 1); Net.sta -= SH.STA.jump; queueAction('jump', 1); }
-function localSpeed(c) {
+function standCandsC(x, z) { const out = []; Col.near(x, z, 2.5, o => { if (o.box || o.standR) out.push(o); }); return out; }
+function freeAtC(x, z) {
+  if (Math.abs(x) > ARENA - 1 || Math.abs(z) > ARENA - 1) return null; let ok = true;
+  Col.near(x, z, 2, o => { if (o.tree && Math.hypot(o.x - x, o.z - z) < o.r + 0.3) ok = false; if (o.box && SH.climbMode(o) !== 'top' && x > o.x0 - 0.3 && x < o.x1 + 0.3 && z > o.z0 - 0.3 && z < o.z1 + 0.3) ok = false; });
+  return ok ? SH.supportAt(x, z, 2.4, standCandsC(x, z)) : null;
+}
+function circleObstaclesY(p, r, y) {
+  const st = SH.CLIMB.step;
+  Col.near(p.x, p.z, 2.5, b => {
+    if (b.box) { if (b.h <= y + st) return; const cx = clamp(p.x, b.x0, b.x1), cz = clamp(p.z, b.z0, b.z1); const dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz; if (d2 >= r * r) return; if (d2 > 1e-8) { const d = Math.sqrt(d2); p.x = cx + dx / d * r; p.z = cz + dz / d * r; } else { const l = p.x - b.x0, rr = b.x1 - p.x, f = p.z - b.z0, bk = b.z1 - p.z, m = Math.min(l, rr, f, bk); if (m === l) p.x = b.x0 - r; else if (m === rr) p.x = b.x1 + r; else if (m === f) p.z = b.z0 - r; else p.z = b.z1 + r; } return; }
+    if (b.h < 0.3 && !b.top) return; const top = b.top !== undefined ? b.top : b.h; if (!b.tree && top <= y + st) return;
+    const R = b.r + r; const dx = p.x - b.x, dz = p.z - b.z; const d = Math.hypot(dx, dz); if (d < R && d > 1e-4) { p.x = b.x + dx / d * R; p.z = b.z + dz / d * R; }
+  });
+}
+const legGone = c => c.missing.has('legL') || c.missing.has('legR') || c.missing.has('shinL') || c.missing.has('shinR');
+function facingFor(c) { const I = Net.inp || {}; let fx = I.mx || 0, fz = I.mz || 0; const l = Math.hypot(fx, fz); if (l < 0.3) return [Math.sin(c.yaw), Math.cos(c.yaw)]; return [fx / l, fz / l]; }
+function tryJump() {
+  const c = me(); if (!c || c.state !== 'active' || !Net.you || Net.climb || Net.roll || legGone(c)) return;
+  if (Net.localY > (Net.ground || 0) + 0.02 || Net.sta < 6) return;
+  const [fx, fz] = facingFor(c); queueAction('jump', 1); queueAction('fx', +fx.toFixed(3)); queueAction('fz', +fz.toFixed(3));
+  if (!Net.you.carry && Net.sta >= 8 && (c.hasLeftHand() || c.hasRightHand())) {
+    const L = SH.findLedge(c.pos.x, c.pos.z, Net.localY, fx, fz, standCandsC(c.pos.x, c.pos.z), freeAtC);
+    if (L) { Net.climb = { cl: L, t: 0 }; Net.sta -= 10; c.combat.st = 'idle'; Net.localAtk = 0; SFX.climb(c.pos); return; }
+  }
+  Net.localVy = SH.STA.jumpVel * (Net.you.carry && Net.you.carry.type === 'log' ? 0.6 : 1); Net.sta -= SH.STA.jump;
+}
+function tryRoll() {
+  const c = me(); if (!c || c.state !== 'active' || !Net.you || Net.climb || Net.roll || legGone(c) || c.frozen > 0) return;
+  if (Net.localY > (Net.ground || 0) + 0.05 || Net.sta < SH.STA.roll || (Net.you.carry && Net.you.carry.type === 'log') || c.combat.st === 'strike') return;
+  const I = Net.inp || {}; let dx = I.mx || 0, dz = I.mz || 0; const l = Math.hypot(dx, dz); if (l < 0.2) { dx = Math.sin(c.yaw); dz = Math.cos(c.yaw); } else { dx /= l; dz /= l; }
+  Net.roll = { t: 0, dx, dz }; Net.sta -= SH.STA.roll; queueAction('roll', [+dx.toFixed(3), +dz.toFixed(3)]); c.combat.st = 'idle'; Net.localAtk = 0; SFX.roll(c.pos);
+}
+function localSpeed(c, mx, mz) {
   const you = Net.you; const crouch = !!(Input.keys.ControlLeft || Input.keys.ControlRight);
-  let sp = (Input.keys.ShiftLeft || Input.keys.ShiftRight) && !crouch && Net.sta > 1 ? 5.8 : crouch ? 1.6 : 3.0;
+  const il = Math.hypot(mx, mz), back = il > 0.1 && (mx * Math.sin(c.faceYaw) + mz * Math.cos(c.faceYaw)) / il < -0.3;
+  let sp = (Input.keys.ShiftLeft || Input.keys.ShiftRight) && !crouch && Net.sta > 1 && !back ? 5.8 : crouch ? 1.6 : back ? 2.5 : 3.0;
+  if (Net.band > 0) sp = Math.min(sp, 1.3);
   if (c.combat.st === 'block') sp = 1.7; if (c.combat.st === 'strike') sp *= 0.6;
   const cv = you && you.carry; if (cv) sp *= cv.type === 'log' ? 0.55 : (cv.n > 6 ? 0.82 : 0.92);
   if (c.missing.size) sp *= 0.85; return sp;
@@ -284,16 +331,33 @@ function predict(dt) {
   const aim = mouseWorld(); c.aim.copy(aim);
   const yaw = Math.atan2(aim.x - c.pos.x, aim.z - c.pos.z);
   Net.inp = { mx, mz, ax: +aim.x.toFixed(2), ay: +aim.y.toFixed(2), az: +aim.z.toFixed(2), run: !!(K.ShiftLeft || K.ShiftRight), yaw, blk: !G.uiFocus && !G.invOpen && Input.rDown && !Build.type, bdir: Input.dir, crouch: !G.uiFocus && !!(K.ControlLeft || K.ControlRight) };
-  // local vertical motion (jumping)
-  if (Net.localY > 0 || Net.localVy > 0) { Net.localVy -= SH.STA.grav * dt; Net.localY += Net.localVy * dt; if (Net.localY <= 0) { Net.localY = 0; Net.localVy = 0; c.pOffV.y -= 1.3; SFX.step(c.pos); } }
-  if (c.state !== 'active') { Net.localY = 0; Net.localVy = 0; }
-  c.airY = Net.localY;
-  if (c.state === 'active' && Net.you.st === 'active') {
-    const sp = localSpeed(c); c.desired.set(mx * sp, 0, mz * sp); c.faceYaw = yaw;
-    const acc = 22 * dt; const ex = c.desired.x - c.vel.x, ez = c.desired.z - c.vel.z, el = Math.hypot(ex, ez);
-    if (el > acc) { c.vel.x += ex / el * acc; c.vel.z += ez / el * acc; } else { c.vel.x = c.desired.x; c.vel.z = c.desired.z; }
-    c.pos.x += c.vel.x * dt; c.pos.z += c.vel.z * dt; circleObstacles(c.pos, 0.3);
-    const tr = (c.combat.st === 'strike' ? 4 : 11) * dt; c.yaw += clamp(angWrap(c.faceYaw - c.yaw), -tr, tr);
+  if (Net.climb && (c.state !== 'active' || Net.you.st !== 'active')) { Net.climb = null; c.climbU = -1; }
+  if (Net.climb) {
+    // climbing: follow the shared climb path
+    Net.climb.t += dt; const cl = Net.climb.cl, u = Math.min(1, Net.climb.t / cl.dur), p = SH.climbPath(cl, u);
+    c.pos.x = p.x; c.pos.z = p.z; Net.localY = p.y; Net.localVy = 0; c.vel.set(0, 0, 0); c.climbU = u; c.climbData = cl; c.yaw = c.faceYaw = Math.atan2(cl.dx, cl.dz); c.airY = 0; c.groundY = p.y; Net.ground = p.y;
+    if (u >= 1) { Net.climb = null; c.climbU = -1; Net.hist = []; }
+  } else {
+    if (!(r20Climbing(c))) c.climbU = -1;
+    const g = SH.supportAt(c.pos.x, c.pos.z, Net.localY, standCandsC(c.pos.x, c.pos.z)); Net.ground = g;
+    if (Net.localY > g + 0.001 || Net.localVy > 0) { Net.localVy -= SH.STA.grav * dt; Net.localY += Net.localVy * dt; if (Net.localY <= g) { if (Net.localVy < -2.5) { c.pOffV.y -= 1.3; SFX.step(c.pos); } Net.localY = g; Net.localVy = 0; } }
+    else { Net.localY = g; Net.localVy = 0; }
+    if (c.state !== 'active') { Net.localY = g; Net.localVy = 0; }
+    c.groundY = g; c.airY = Math.max(0, Net.localY - g);
+    if (c.state === 'active' && Net.you.st === 'active') {
+      if (Net.roll) {
+        Net.roll.t += dt; const u = Math.min(1, Net.roll.t / SH.ROLL.dur), sp = SH.rollSpeed(u);
+        c.vel.set(Net.roll.dx * sp, 0, Net.roll.dz * sp); c.rollU = u; c.yaw = c.faceYaw = Math.atan2(Net.roll.dx, Net.roll.dz);
+        if (u >= 1) { Net.roll = null; c.rollU = -1; }
+      } else {
+        c.rollU = -1;
+        const sp = localSpeed(c, mx, mz); c.desired.set(mx * sp, 0, mz * sp); c.faceYaw = yaw;
+        const acc = 22 * dt; const ex = c.desired.x - c.vel.x, ez = c.desired.z - c.vel.z, el = Math.hypot(ex, ez);
+        if (el > acc) { c.vel.x += ex / el * acc; c.vel.z += ez / el * acc; } else { c.vel.x = c.desired.x; c.vel.z = c.desired.z; }
+        const tr = (c.combat.st === 'strike' ? 4 : 11) * dt; c.yaw += clamp(angWrap(c.faceYaw - c.yaw), -tr, tr);
+      }
+      c.pos.x += c.vel.x * dt; c.pos.z += c.vel.z * dt; circleObstaclesY(c.pos, 0.3, Net.localY);
+    } else { Net.roll = null; c.rollU = -1; }
   }
   if (Net.localAtk > 0) Net.localAtk -= dt;
   Net.sendT += dt;
@@ -302,9 +366,11 @@ function predict(dt) {
     send(m); Net.hist.push({ seq: Net.seq, x: c.pos.x, z: c.pos.z }); if (Net.hist.length > 120) Net.hist.shift();
   }
 }
+function r20Climbing(c) { return c.climbU >= 0 && !Net.climb && c._srvClimbT && performance.now() - c._srvClimbT < 200; }
 function queueAction(k, v) { Net.queued[k] = v; }
 function reconcile(row, ack) {
   const c = me(); if (!c) return;
+  if (Net.climb || row[20] >= 0) { Net.hist = []; return; }
   if (c.state !== 'active' || ST_N[row[6]] !== 'active') { Net.hist = []; return; }
   const i = Net.hist.findIndex(h => h.seq === ack); if (i < 0) return;
   const h = Net.hist[i]; const ex = row[1] - h.x, ez = row[2] - h.z; const err = Math.hypot(ex, ez);
@@ -333,8 +399,11 @@ function onEvent(e) {
     case 'down': { const t = Net.chars.get(e.t); if (!t) break; const c = t.c; if (c.state === 'active' || c.state === 'getup') { if (c.state === 'getup') { c.state = 'active'; c.gu = null; } c.knockdown(new V3(e.dx * e.f, 2, e.dz * e.f)); } if (e.perm) c.downed = true; break; }
     case 'up': { const t = Net.chars.get(e.t); if (t && t.c.state === 'ragdoll') { t.c.downed = false; t.c.getUp(); } break; }
     case 'die': { const t = Net.chars.get(e.t); if (!t) break; const c = t.c; if (c.state === 'getup') { c.state = 'active'; c.gu = null; } c.die(null, new V3(e.dx * e.f, 1.5, e.dz * e.f), 'torso'); break; }
-    case 'heal': { const t = Net.chars.get(e.id); if (!t) break; const c = t.c; c.missing.clear(); c.stumps = []; c.downed = false; c.rebuild(); if (c.state === 'ragdoll') c.getUp(); for (let i = 0; i < 24; i++) FXS.spawn(c.joints.pelvis, rand(-1, 1), rand(0.5, 3), rand(-1, 1), 0x80ffc0, rand(0.4, 0.9)); break; }
-    case 'tp': { if (e.id === Net.myId) Net.hist = []; break; }
+    case 'heal': { const t = Net.chars.get(e.id); if (!t) break; const c = t.c; if (e.from || e.band) { SFX.heal(c.joints.pelvis); for (let i = 0; i < (e.band ? 10 : 22); i++) FXS.spawn(c.joints.pelvis, rand(-0.6, 0.6), rand(0.6, 2.4), rand(-0.6, 0.6), e.band ? 0xf0e8d0 : 0x80ffb0, rand(0.35, 0.7), -1); const a = e.from && Net.chars.get(e.from); if (a && a !== t) { const A = a.c.joints.haR, B = c.joints.sternum; for (let i = 0; i < 16; i++) { const q = new V3().lerpVectors(A, B, i / 16); FXS.spawn(q, rand(-0.3, 0.3), rand(0.2, 1), rand(-0.3, 0.3), 0x80ffb0, rand(0.25, 0.45), -1); } } break; } c.missing.clear(); c.stumps = []; c.downed = false; c.rebuild(); if (c.state === 'ragdoll') c.getUp(); for (let i = 0; i < 24; i++) FXS.spawn(c.joints.pelvis, rand(-1, 1), rand(0.5, 3), rand(-1, 1), 0x80ffc0, rand(0.4, 0.9)); break; }
+    case 'tp': { if (e.id === Net.myId) { Net.hist = []; Net.climb = null; Net.roll = null; } break; }
+    case 'climb': { const t = Net.chars.get(e.id); if (!t) break; t.c.climbData = e.cl; if (e.id === Net.myId) { if (Net.climb) Net.climb.cl = e.cl; } else SFX.climb(t.c.pos); break; }
+    case 'dodge': { const t = Net.chars.get(e.id); if (!t) break; SFX.dodge(t.c.pos); for (let i = 0; i < 8; i++) FXS.spawn(t.c.joints.pelvis, rand(-1, 1), rand(0, 1), rand(-1, 1), 0xe8e8f0, rand(0.25, 0.45), 4); break; }
+    case 'bandage': { const t = Net.chars.get(e.id); if (t) SFX.wrap(t.c.joints.haL); break; }
     case 'flag': { const t = Net.chars.get(e.id); if (t) { t.flagged = !!e.on; refreshTag(t); } break; }
     case 'scream': { const t = Net.chars.get(e.id); if (t) SFX.scream(t.c.joints.neck, t.c.voice); break; }
     case 'chop': { const p = new V3(e.x, 1.0, e.z); SFX.chop(p); for (let i = 0; i < 10; i++) FXS.spawn(p, rand(-2, 2), rand(0.5, 3), rand(-2, 2), pick([0xc8a070, 0x8a6a40, 0xe0c090]), rand(0.3, 0.7), 9); break; }
@@ -385,7 +454,7 @@ function onMsg(m) {
     case 's': {
       const now = performance.now() / 1000; const target = m.tm - now;
       if (Net.offset == null || Math.abs(target - Net.offset) > 0.5) Net.offset = target; else Net.offset += (target - Net.offset) * 0.05;
-      Net.lastSnap = now; if (m.sta != null) { Net.sta = m.sta; if (Net.you) Net.you.sta = m.sta; }
+      Net.lastSnap = now; if (m.sta != null) { Net.sta = m.sta; if (Net.you) Net.you.sta = m.sta; } if (m.mana != null) Net.mana = m.mana; Net.band = m.band || 0;
       if (m.ev) for (const e of m.ev) onEvent(e);
       for (const r of m.c) { const e = Net.chars.get(r[0]); if (!e) continue; e.seen = now; if (r[0] === Net.myId) { applyRow(e, r, true); reconcile(r, m.ack); } else { e.buf.push({ tm: m.tm, r }); if (e.buf.length > 30) e.buf.shift(); } }
       if (m.i) for (const r of m.i) Items.moveRow(r);

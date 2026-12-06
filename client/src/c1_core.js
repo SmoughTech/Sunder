@@ -135,11 +135,13 @@ const SFX = {
   init() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
-    this.ctx = new C(); this.master = this.ctx.createGain(); this.master.gain.value = 0.5;
-    const comp = this.ctx.createDynamicsCompressor(); this.master.connect(comp); comp.connect(this.ctx.destination);
+    this.ctx = new C(); this.out = this.ctx.createGain(); this.master = this.ctx.createGain(); this.stepBus = this.ctx.createGain(); this.master.connect(this.out); this.stepBus.connect(this.out);
+    const comp = this.ctx.createDynamicsCompressor(); this.out.connect(comp); comp.connect(this.ctx.destination); this.applyVolumes();
     const len = this.ctx.sampleRate; const b = this.ctx.createBuffer(1, len, this.ctx.sampleRate); const d = b.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1; this.nb = b;
   },
+  vols: { master: 0.8, fx: 0.7, steps: 0.6 },
+  applyVolumes() { if (!this.ctx) return; this.out.gain.value = this.vols.master; this.master.gain.value = this.vols.fx * 0.7; this.stepBus.gain.value = this.vols.steps * 0.9; },
   vol(pos) { if (!pos) return 1; const d = pos.distanceTo(G.camTarget); return clamp(1.15 - d / 30, 0, 1); },
   ok(name, gap) { const t = performance.now(); if (this.last[name] && t - this.last[name] < gap) return false; this.last[name] = t; return true; },
   noise(o) {
@@ -148,7 +150,7 @@ const SFX = {
     const f = c.createBiquadFilter(); f.type = o.type || 'bandpass'; f.frequency.value = o.f || 1000; f.Q.value = o.q || 1;
     const t = c.currentTime; if (o.f2) f.frequency.exponentialRampToValueAtTime(o.f2, t + o.dur);
     const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + (o.a || 0.005)); g.gain.exponentialRampToValueAtTime(0.0001, t + o.dur);
-    s.connect(f); f.connect(g); g.connect(this.master); s.start(t, Math.random() * 0.5); s.stop(t + o.dur + 0.05);
+    s.connect(f); f.connect(g); g.connect(o.bus === 'step' ? this.stepBus : this.master); s.start(t, Math.random() * 0.5); s.stop(t + o.dur + 0.05);
   },
   tone(o) {
     const c = this.ctx; if (!c || this.muted) return; const v = (o.v || 0.3) * this.vol(o.pos); if (v < 0.01) return;
@@ -173,7 +175,12 @@ const SFX = {
   clink(p) { if (!this.ok('clink', 40)) return; this.tone({ f: rand(1800, 2600), dur: 0.12, v: 0.15, type: 'triangle', pos: p }); this.noise({ dur: 0.05, f: 3500, q: 2, v: 0.25, pos: p }); },
   thud(p, big) { this.noise({ dur: big ? 0.7 : 0.15, f: big ? 180 : 300, f2: big ? 60 : 120, q: 0.8, v: big ? 0.9 : 0.4, type: 'lowpass', pos: p }); if (big) this.tone({ f: 60, f2: 30, dur: 0.6, v: 0.5, pos: p }); },
   click(p) { this.tone({ f: 600, f2: 300, dur: 0.06, v: 0.25, type: 'square', pos: p }); },
-  step(p) { if (!this.ok('step', 70)) return; this.noise({ dur: 0.05, f: 260, q: 1, v: 0.05, type: 'lowpass', pos: p }); },
+  step(p) { if (!this.ok('step', 70)) return; this.noise({ dur: 0.05, f: 260, q: 1, v: 0.07, type: 'lowpass', pos: p, bus: 'step' }); },
+  roll(p) { this.noise({ dur: 0.35, f: 300, f2: 120, q: 0.7, v: 0.3, type: 'lowpass', pos: p, a: 0.04, bus: 'step' }); this.noise({ dur: 0.25, f: 900, f2: 400, q: 1, v: 0.12, pos: p, a: 0.03 }); },
+  climb(p) { this.noise({ dur: 0.18, f: 500, f2: 250, q: 1, v: 0.18, pos: p, bus: 'step' }); this.tone({ f: 150, f2: 110, dur: 0.12, v: 0.08, pos: p }); },
+  dodge(p) { this.noise({ dur: 0.22, f: 1600, f2: 3200, q: 2, v: 0.18, pos: p }); },
+  heal(p) { [523, 659, 784].forEach((f, i) => setTimeout(() => this.tone({ f, dur: 0.35, v: 0.09, type: 'sine', pos: p }), i * 70)); this.noise({ dur: 0.5, f: 4000, f2: 7000, q: 6, v: 0.06, pos: p, a: 0.1 }); },
+  wrap(p) { this.noise({ dur: 0.4, f: 2200, f2: 1400, q: 1.5, v: 0.1, pos: p, a: 0.1 }); },
   pickup() { this.tone({ f: 500, f2: 900, dur: 0.12, v: 0.2, type: 'triangle' }); },
   scream(p, pitch) {
     const c = this.ctx; if (!c || this.muted || !this.ok('scream', 260)) return; const v = 0.2 * this.vol(p); if (v < 0.01) return;
@@ -239,6 +246,8 @@ defItem('arbalest', { name: 'Arbalest', slot: 'main', cat: 'Heavy crossbow', wty
 defItem('wand_fire', { name: 'Wand of Fire', slot: 'main', cat: 'Wand', wtype: 'wand', spell: 'fire', cd: 1.0, color: 0xff6a1a, desc: 'Fireballs that explode and burn.' });
 defItem('wand_frost', { name: 'Frost Wand', slot: 'main', cat: 'Wand', wtype: 'wand', spell: 'frost', cd: 0.45, color: 0x8fe3ff, desc: 'Ice shards freeze targets. Hit frozen people to shatter them.' });
 defItem('wand_storm', { name: 'Storm Wand', slot: 'main', cat: 'Wand', wtype: 'wand', spell: 'storm', cd: 0.9, color: 0xc8b8ff, desc: 'Chain lightning between nearby bodies.' });
+defItem('wand_heal', { name: 'Healing Wand', slot: 'main', cat: 'Wand', wtype: 'wand', spell: 'heal', cd: 1.3, color: 0x7dffb0, desc: 'Heals whoever you aim at for 30, or yourself if nobody is there. Costs 28 mana.' });
+defItem('bandage', { name: 'Bandage', slot: null, cat: 'Medical', desc: 'Takes 3 seconds to apply. Stops bleeding and heals 40. Use from the hotbar or double-click.' });
 defItem('wand_force', { name: 'Wand of Force', slot: 'main', cat: 'Wand', wtype: 'wand', spell: 'force', cd: 1.1, color: 0xf2f2ff, desc: 'A cone blast that throws people like dolls.' });
 // shields
 defItem('shield_round', { name: 'Round Shield', slot: 'off', cat: 'Shield', shield: true, armor: { arms: 0.05 }, weight: 0.03, desc: 'Blocks from any direction while held up. Stops arrows.' });
@@ -463,7 +472,7 @@ function weaponModel(id) {
       g.userData.setLoaded = (l) => { const p = sg.attributes.position; p.setZ(1, l ? 0.12 * s : 0.42 * s); p.needsUpdate = true; bolt.visible = l; };
       break;
     }
-    case 'wand_fire': case 'wand_frost': case 'wand_storm': case 'wand_force': {
+    case 'wand_fire': case 'wand_frost': case 'wand_storm': case 'wand_force': case 'wand_heal': {
       add(cyl(0.014, 0.014, 0.1, 6), lt, 0, -0.02, 0); add(cyl(0.011, 0.007, 0.3, 6), mat(0x2a1a14), 0, 0.17, 0);
       add(sph(0.024, 8), mat(d.color, { emissive: d.color }), 0, 0.33, 0); const s = glowSprite(d.color, 0.22); s.position.y = 0.33; g.add(s); break;
     }
@@ -517,6 +526,7 @@ function resourceModel(id) {
   else if (id === 'log') { const l = mk(cyl(0.16, 0.17, 1.4, 10), mat(0x5a3f28, { rough: 1 })); l.rotation.z = Math.PI / 2; g.add(l); for (const sx of [-0.701, 0.701]) { const e = mk(cyl(0.15, 0.15, 0.004, 10), mat(0xc8a070)); e.rotation.z = Math.PI / 2; e.position.x = sx; g.add(e); } }
   else if (id === 'fiber') { for (let i = 0; i < 7; i++) { const b = mk(cyl(0.006, 0.008, 0.45, 4), mat(0xb8a868)); b.rotation.z = Math.PI / 2 + rand(-0.15, 0.15); b.position.set(0, (i % 3) * 0.012, (i - 3) * 0.008); g.add(b); } { const tie = mk(cyl(0.03, 0.03, 0.03, 6), mat(0x6a5a3a)); tie.rotation.z = Math.PI / 2; g.add(tie); } }
   else if (id === 'charcoal') { const s = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x1a1714, { rough: 1 })); s.scale.set(0.06, 0.045, 0.05); g.add(s); }
+  else if (id === 'bandage') { const m = mat(0xe8e0cc, { rough: 1 }); const r = mk(cyl(0.05, 0.05, 0.07, 12), m); r.rotation.z = Math.PI / 2; g.add(r); const tail = mk(box(0.12, 0.004, 0.06), m, 0.07, -0.045, 0); g.add(tail); const core = mk(cyl(0.018, 0.018, 0.072, 8), mat(0xc8b89a)); core.rotation.z = Math.PI / 2; g.add(core); }
   else if (id === 'berries') { const m = mat(0xb0182a, { rough: 0.4 }); for (let i = 0; i < 9; i++) g.add(mk(sph(0.022, 6), m, rand(-0.04, 0.04), 0.02 + rand(0, 0.03), rand(-0.04, 0.04))); g.add(mk(box(0.06, 0.004, 0.03), mat(0x3d6a2a), 0, 0.055, 0)); }
   else if (id === 'mushroom' || id === 'mushroom_cooked') { const ck = id !== 'mushroom'; g.add(mk(cyl(0.018, 0.022, 0.07, 6), mat(ck ? 0x8a6a40 : 0xe8dcc0), 0, 0.035, 0)); if (!GEOS.cap) GEOS.cap = new THREE.SphereGeometry(0.05, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2); g.add(mk(GEOS.cap, mat(ck ? 0x5a3a20 : 0xa8402a), 0, 0.065, 0)); }
   else if (id === 'carrot' || id === 'carrot_cooked') { const ck = id !== 'carrot'; const c = mk(cone(0.03, 0.18, 7), mat(ck ? 0xa8501a : 0xe07a20)); c.rotation.z = -Math.PI / 2; c.position.y = 0.03; g.add(c); if (!ck) for (const a of [-0.4, 0, 0.4]) { const l = mk(cone(0.008, 0.1, 3), mat(0x4a8a2a), -0.12, 0.03, 0); l.rotation.z = Math.PI / 2 + a; g.add(l); } }
@@ -525,7 +535,7 @@ function resourceModel(id) {
   return g;
 }
 function buildItemModel(id) {
-  if (['stone', 'branch', 'log', 'bag', 'fiber', 'charcoal', 'berries', 'mushroom', 'mushroom_cooked', 'carrot', 'carrot_cooked', 'onion', 'onion_cooked'].includes(id)) return resourceModel(id);
+  if (['stone', 'branch', 'log', 'bag', 'fiber', 'bandage', 'charcoal', 'berries', 'mushroom', 'mushroom_cooked', 'carrot', 'carrot_cooked', 'onion', 'onion_cooked'].includes(id)) return resourceModel(id);
   const d = ITEMS[id]; if (!d) return new THREE.Group();
   if (d.slot === 'main' || d.slot === 'off') return weaponModel(id);
   return armorModel(id);

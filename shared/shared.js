@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 4;
+  const PROTOCOL = 5;
   const INV_SIZE = 24;
   const HALF = 80;            // world is 160 x 160 m
   const SPAWN_R = 12;         // clear area around the origin
@@ -36,10 +36,11 @@
     longbow: { ranged: 'bow', dmg: 50, draw: 1.0, vel: 46, twoH: true, speed: 1, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
     crossbow: { ranged: 'xbow', dmg: 58, reload: 1.2, vel: 52, twoH: true, speed: 1, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
     arbalest: { ranged: 'xbow', dmg: 90, reload: 2.3, vel: 64, twoH: true, speed: 1, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
-    wand_fire: { ranged: 'wand', spell: 'fire', cd: 1.0, speed: 1, dmg: 6, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
-    wand_frost: { ranged: 'wand', spell: 'frost', cd: 0.45, speed: 1, dmg: 6, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
-    wand_storm: { ranged: 'wand', spell: 'storm', cd: 0.9, speed: 1, dmg: 6, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
-    wand_force: { ranged: 'wand', spell: 'force', cd: 1.1, speed: 1, dmg: 6, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 }
+    wand_heal: { ranged: 'wand', spell: 'heal', cd: 1.3, mana: 28, speed: 1, dmg: 6, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
+    wand_fire: { ranged: 'wand', spell: 'fire', cd: 1.0, mana: 18, speed: 1, dmg: 6, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
+    wand_frost: { ranged: 'wand', spell: 'frost', cd: 0.45, mana: 9, speed: 1, dmg: 6, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
+    wand_storm: { ranged: 'wand', spell: 'storm', cd: 0.9, mana: 22, speed: 1, dmg: 6, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
+    wand_force: { ranged: 'wand', spell: 'force', cd: 1.1, mana: 15, speed: 1, dmg: 6, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 }
   };
   /* Everything that can sit in an inventory slot */
   const ITEMS = {
@@ -88,6 +89,7 @@
     shortbow: { name: 'Short Bow', slot: 'main', stack: 1, kind: 'tool' }, longbow: { name: 'Longbow', slot: 'main', stack: 1, kind: 'tool' },
     crossbow: { name: 'Crossbow', slot: 'main', stack: 1, kind: 'tool' }, arbalest: { name: 'Arbalest', slot: 'main', stack: 1, kind: 'tool' },
     wand_fire: { name: 'Wand of Fire', slot: 'main', stack: 1, kind: 'tool' }, wand_frost: { name: 'Frost Wand', slot: 'main', stack: 1, kind: 'tool' },
+    wand_heal: { name: 'Healing Wand', slot: 'main', stack: 1, kind: 'tool' }, bandage: { name: 'Bandage', stack: 10, kind: 'med', heal: 40 },
     wand_storm: { name: 'Storm Wand', slot: 'main', stack: 1, kind: 'tool' }, wand_force: { name: 'Wand of Force', slot: 'main', stack: 1, kind: 'tool' },
     hat_wizard: { name: 'Wizard Hat', slot: 'head', stack: 1, kind: 'wear', armor: {} }, crown: { name: 'Crown', slot: 'head', stack: 1, kind: 'wear', armor: {} },
     robe: { name: 'Wizard Robe', slot: 'chest', stack: 1, kind: 'wear', armor: { torso: 0.05 } }, doublet: { name: 'Noble Doublet', slot: 'chest', stack: 1, kind: 'wear', armor: { torso: 0.06 } },
@@ -105,7 +107,8 @@
     tunic_grey: { name: 'Tunic', slot: 'chest', stack: 1, kind: 'wear', armor: { torso: 0.02 }, color: 0x666a72 }
   };
   const KITS = {
-    weapons: ['sword', 'dagger', 'axe', 'mace', 'club', 'greatsword', 'warhammer', 'execaxe', 'spear', 'shortbow', 'longbow', 'crossbow', 'arbalest', 'wand_fire', 'wand_frost', 'wand_storm', 'wand_force', 'shield_round', 'shield_kite'],
+    weapons: ['sword', 'dagger', 'axe', 'mace', 'club', 'greatsword', 'warhammer', 'execaxe', 'spear', 'shortbow', 'longbow', 'crossbow', 'arbalest', 'wand_fire', 'wand_frost', 'wand_storm', 'wand_force', 'wand_heal', 'shield_round', 'shield_kite'],
+    supplies: [['bandage', 10], ['berries', 10], ['carrot_cooked', 5]],
     armor: ['cap_leather', 'helm_iron', 'helm_kettle', 'hat_wizard', 'hood', 'crown', 'jerkin', 'chainmail', 'plate', 'robe', 'doublet', 'pants_leather', 'greaves', 'kilt', 'boots', 'sabatons', 'sandals', 'gloves', 'gauntlets', 'cape_red', 'cloak_dark', 'cape_royal', 'quiver']
   };
   const CARRY = { branch: { name: 'Branch', max: 12 }, log: { name: 'Log', max: 1 } };
@@ -114,6 +117,7 @@
     { id: 'stone_pick', name: 'Stone Pickaxe', needs: { branch: 1, stone: 3 }, desc: 'Breaks boulders into stones.' },
     { id: 'stone_knife', name: 'Stone Knife', needs: { stone: 2 }, desc: 'Fast and short. Skinning comes later.' },
     { id: 'club', name: 'Wooden Club', needs: { branch: 2 }, desc: 'A heavy stick that knocks people down.' },
+    { id: 'bandage', name: 'Bandage', needs: { fiber: 3 }, desc: 'Takes a few seconds to apply. Stops bleeding and heals 40.' },
     { id: 'wood_spear', name: 'Wooden Spear', needs: { branch: 2, stone: 1 }, desc: 'Long reach, two-handed thrusts.' },
     { id: 'fiber_wraps', name: 'Foot Wraps', needs: { fiber: 3 }, desc: 'Better than bare feet.' },
     { id: 'torch', name: 'Torch', needs: { branch: 1, fiber: 2 }, station: 'fire', desc: 'Held in the off hand. Lights up the night.' },
@@ -135,7 +139,63 @@
     carrot: { name: 'Wild carrot', verb: 'Pull carrot', give: 'carrot', n: [1, 2], regrow: 360 },
     onion: { name: 'Wild onion', verb: 'Pull onion', give: 'onion', n: [1, 2], regrow: 360 }
   };
-  const STA = { max: 100, regen: 20, regenBlock: 7, delay: 0.9, sprint: 14, jump: 12, kick: 12, jumpVel: 4.6, grav: 16, attack: w => 5 + w.dmg * 0.22, blocked: dmg => 6 + dmg * 0.35 };
+  const STA = { max: 100, regen: 20, regenBlock: 7, delay: 0.9, sprint: 14, jump: 12, kick: 12, roll: 16, jumpVel: 5.7, grav: 16, attack: w => 5 + w.dmg * 0.22, blocked: dmg => 6 + dmg * 0.35 };
+  const MANA = { max: 100, regen: 6, delay: 1.2 };
+  const ROLL = { dur: 0.55, dist: 3.4, i0: 0.04, i1: 0.38 };
+  const BANDAGE = { dur: 3.0, heal: 40 };
+  const BAG_LIFE = 300;
+  /* climbing and standing on things. Boxes: {x0,z0,x1,z1,h,kind}; circles: {x,z,r,top,standR} */
+  const CLIMB = { minH: 0.45, maxH: 2.7, reach: 0.62, step: 0.32 };
+  const cl01 = (v, a, b) => v < a ? a : v > b ? b : v;
+  function climbMode(b) { return b.kind === 'palisade' ? 'over' : (b.kind === 'prop' || b.kind === 'stall' || b.kind === 'well') ? 'top' : null; }
+  function blocksAt(o, y) { if (o.x0 !== undefined) return o.h > y + CLIMB.step; return o.top === undefined || o.top > y + CLIMB.step; }
+  function supportAt(x, z, y, cands) {
+    let g = 0;
+    for (const o of cands) {
+      if (o.x0 !== undefined) { if (climbMode(o) !== 'top' || o.h > y + CLIMB.step || o.h <= g) continue; if (x >= o.x0 - 0.05 && x <= o.x1 + 0.05 && z >= o.z0 - 0.05 && z <= o.z1 + 0.05) g = o.h; }
+      else if (o.standR && o.top <= y + CLIMB.step && o.top > g && Math.hypot(x - o.x, z - o.z) <= o.standR) g = o.top;
+    }
+    return g;
+  }
+  function findLedge(x, z, y, fx, fz, cands, freeAt) {
+    let best = null, bd = 1e9;
+    for (const o of cands) {
+      let top, ex, ez, dx, dz, d, mode, depth, latC = null;
+      if (o.x0 !== undefined) {
+        mode = climbMode(o); if (!mode) continue; top = o.h;
+        const inX = x >= o.x0 && x <= o.x1, inZ = z >= o.z0 && z <= o.z1;
+        ex = cl01(x, o.x0, o.x1); ez = cl01(z, o.z0, o.z1); d = Math.hypot(ex - x, ez - z); if (d > CLIMB.reach) continue;
+        let xf = !inX && (inZ || Math.abs(ex - x) >= Math.abs(ez - z));
+        if (xf) { dx = x < o.x0 ? 1 : -1; dz = 0; depth = o.x1 - o.x0; latC = [o.z0, o.z1]; } else { dx = 0; dz = z < o.z0 ? 1 : -1; depth = o.z1 - o.z0; latC = [o.x0, o.x1]; }
+      } else {
+        if (!o.standR) continue; mode = 'top'; top = o.top; const cx = o.x - x, cz = o.z - z, cd = Math.hypot(cx, cz) || 1e-4;
+        d = cd - o.r; if (d > CLIMB.reach) continue; dx = cx / cd; dz = cz / cd; ex = o.x - dx * o.r; ez = o.z - dz * o.r; depth = o.r * 2;
+      }
+      const dh = top - y; if (dh < CLIMB.minH || dh > CLIMB.maxH) continue;
+      if (dx * fx + dz * fz < 0.5) continue;
+      let x1, z1, y1;
+      if (mode === 'over') { x1 = ex + dx * (depth + 0.5); z1 = ez + dz * (depth + 0.5); y1 = freeAt ? freeAt(x1, z1) : 0; if (y1 === null) continue; }
+      else if (o.x0 !== undefined) {
+        const inset = Math.min(0.45, depth / 2); x1 = ex + dx * inset; z1 = ez + dz * inset;
+        if (dx) { z1 = latC[1] - latC[0] < 0.4 ? (latC[0] + latC[1]) / 2 : cl01(z1, latC[0] + 0.2, latC[1] - 0.2); } else { x1 = latC[1] - latC[0] < 0.4 ? (latC[0] + latC[1]) / 2 : cl01(x1, latC[0] + 0.2, latC[1] - 0.2); }
+        y1 = top;
+      } else { x1 = o.x - dx * Math.min(o.standR * 0.5, 0.3); z1 = o.z - dz * Math.min(o.standR * 0.5, 0.3); y1 = top; }
+      if (d < bd) { bd = d; best = { mode, ex: +ex.toFixed(2), ez: +ez.toFixed(2), dx, dz, top: +top.toFixed(2), x0: +x.toFixed(2), z0: +z.toFixed(2), y0: +y.toFixed(2), x1: +x1.toFixed(2), z1: +z1.toFixed(2), y1: +y1.toFixed(2), dur: +(0.6 + 0.22 * dh + (mode === 'over' ? 0.25 : 0)).toFixed(2) }; }
+    }
+    return best;
+  }
+  const easeIO = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+  /* feet position along a climb, u in 0..1 */
+  function climbPath(cl, u) {
+    const hx = cl.ex - cl.dx * 0.32, hz = cl.ez - cl.dz * 0.32, hy = Math.max(cl.y0, cl.top - 0.8);
+    if (u < 0.5) { const k = easeIO(u / 0.5), kk = Math.min(1, u / 0.18); return { x: cl.x0 + (hx - cl.x0) * kk, z: cl.z0 + (hz - cl.z0) * kk, y: cl.y0 + (hy - cl.y0) * k }; }
+    const mx = cl.ex + cl.dx * 0.15, mz = cl.ez + cl.dz * 0.15;
+    if (u < 0.8) { const k = easeIO((u - 0.5) / 0.3); return { x: hx + (mx - hx) * k, z: hz + (mz - hz) * k, y: hy + (cl.top - hy) * k }; }
+    const k = easeIO((u - 0.8) / 0.2); const hop = cl.mode === 'over' ? Math.sin(Math.PI * k) * 0.15 : 0;
+    return { x: mx + (cl.x1 - mx) * k, z: mz + (cl.z1 - mz) * k, y: cl.top + (cl.y1 - cl.top) * k * k + hop };
+  }
+  /* roll distance travelled at progress u (ease-out) */
+  const rollSpeed = u => ROLL.dist * 2 * (1 - u) / ROLL.dur;
   const SLOTS = ['head', 'chest', 'legs', 'feet', 'hands', 'back', 'main', 'off'];
 
   /* Trees */
@@ -253,7 +313,7 @@
     return { trees, rocks, items, plants, nextId: id };
   }
 
-  const SHARED = { PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, STA, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

@@ -42,7 +42,7 @@ function createGame(query) {
     width: 1600, height: 900, minWidth: 960, minHeight: 600,
     backgroundColor: '#111111', autoHideMenuBar: true, title: 'Sunder',
     icon: path.join(__dirname, 'build', 'icon.png'),
-    webPreferences: { contextIsolation: true, nodeIntegration: false, backgroundThrottling: false }
+    webPreferences: { contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, preload: path.join(__dirname, 'preload.js') }
   });
   gameWin.loadFile(path.join(__dirname, 'game', 'index.html'), { query: query || {} });
   // F11 toggles fullscreen; Ctrl+Shift+I opens devtools for debugging.
@@ -95,6 +95,14 @@ ipcMain.on('check-updates', () => { if (app.isPackaged) autoUpdater.checkForUpda
 ipcMain.on('install-update', () => { if (updateReady) autoUpdater.quitAndInstall(false, true); });
 ipcMain.on('open-external', (e, url) => { if (/^https:\/\//.test(url)) shell.openExternal(url); });
 ipcMain.on('quit', () => app.quit());
+ipcMain.on('game-res', (e, o) => {
+  if (!gameWin || !o) return;
+  if (o.full) { gameWin.setFullScreen(true); return; }
+  const w = Math.max(960, Math.min(7680, o.w | 0)), h = Math.max(600, Math.min(4320, o.h | 0));
+  if (gameWin.isFullScreen()) gameWin.setFullScreen(false);
+  gameWin.setContentSize(w, h); gameWin.center();
+});
+ipcMain.on('game-leave', () => { if (gameWin) gameWin.close(); });
 app.on('before-quit', () => { if (hosted) { try { hosted.stop(); } catch (e) { } hosted = null; } });
 
 const gotLock = app.requestSingleInstanceLock();

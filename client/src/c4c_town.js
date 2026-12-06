@@ -59,12 +59,16 @@ const Town = {
       if (h.kind === 'house') { const bx = h.cx - h.w / 2 + 0.7, bz = h.cz + (h.door === 's' ? -h.d / 2 + 0.6 : h.d / 2 - 0.6); scene.add(mk(box(1.0, 0.35, 1.9), mat(0x6a4a2a), bx, 0.18, bz)); scene.add(mk(box(0.9, 0.1, 1.6), mat(0xc8b8a0), bx, 0.4, bz + 0.1)); scene.add(mk(box(0.9, 0.5, 0.6), mat(0x6a4a2a), h.cx + h.w / 2 - 0.8, 0.25, h.cz)); }
       if (h.kind === 'tavern') { for (const [x, z] of [[-1.5, -1.2], [1.2, 1.2], [1.5, -1.4]]) { scene.add(mk(cyl(0.5, 0.5, 0.08, 10), mat(0x7a5a3a), h.cx + x, 0.75, h.cz + z)); scene.add(mk(cyl(0.08, 0.1, 0.72, 6), timber, h.cx + x, 0.36, h.cz + z)); } scene.add(mk(box(0.6, 1.05, 4.4), mat(0x6a4a2a), h.cx + 2.6, 0.52, h.cz)); for (let i = 0; i < 3; i++) scene.add(mk(cyl(0.3, 0.3, 0.7, 10), mat(0x7a5a38), h.cx + 3.0, 0.35, h.cz - 1.4 + i * 1.4)); const sign = mk(box(0.06, 0.5, 1.2), mat(0x8a6a3a), h.cx - h.w / 2 - 0.45, 2.2, h.cz + 1.3); scene.add(sign); }
       // roof: gable along the longer side, fades when you step inside
-      const rm = new THREE.MeshStandardMaterial({ color: h.kind === 'smithy' ? 0x4a4440 : h.kind === 'tavern' ? 0x5a2e22 : pick([0x7a3e2a, 0x6a4a2a, 0x5a3a2a, 0x8a5a2a]), roughness: 0.9, transparent: true, opacity: 1 });
+      const rm = new THREE.MeshStandardMaterial({ color: h.kind === 'smithy' ? 0x4a4440 : h.kind === 'tavern' ? 0x5a2e22 : pick([0x7a3e2a, 0x6a4a2a, 0x5a3a2a, 0x8a5a2a]), roughness: 0.9, transparent: false, opacity: 1 });
       const roof = new THREE.Group(); roof.position.set(h.cx, 2.5, h.cz);
       const along = h.w >= h.d, span = (along ? h.d : h.w) / 2 + 0.35, len = (along ? h.w : h.d) + 0.6, pitch = 0.62, slope = span / Math.cos(pitch);
       for (const s of [-1, 1]) { const p = new THREE.Mesh(box(along ? len : slope, 0.1, along ? slope : len), rm); p.castShadow = true; if (along) { p.rotation.x = -s * pitch; p.position.set(0, Math.tan(pitch) * span / 2, -s * span / 2); } else { p.rotation.z = s * pitch; p.position.set(-s * span / 2, Math.tan(pitch) * span / 2, 0); } roof.add(p); }
-      const gable = new THREE.Shape(); gable.moveTo(-span + 0.35, 0); gable.lineTo(span - 0.35, 0); gable.lineTo(0, Math.tan(pitch) * (span - 0.35)); gable.closePath();
-      const gg = new THREE.ShapeGeometry(gable); for (const s of [-1, 1]) { const gm = new THREE.Mesh(gg, rm === null ? plaster : new THREE.MeshStandardMaterial({ color: 0xc8bc9c, transparent: true, side: THREE.DoubleSide })); if (along) { gm.rotation.y = Math.PI / 2; gm.position.x = s * (len / 2 - 0.3); } else gm.position.z = s * (len / 2 - 0.3); roof.add(gm); }
+      // gable ends: flush with the outside of the end walls, shaped to the underside of the roof so nothing overlaps
+      const tp = Math.tan(pitch), under = x => tp * (span - Math.abs(x)) - 0.05 / Math.cos(pitch) - 0.015, bw = span - 0.11;
+      const gable = new THREE.Shape(); gable.moveTo(-bw, 0); gable.lineTo(bw, 0); gable.lineTo(bw, Math.max(0, under(bw))); gable.lineTo(0, under(0)); gable.lineTo(-bw, Math.max(0, under(bw))); gable.closePath();
+      const gg = new THREE.ShapeGeometry(gable); const gmat = new THREE.MeshStandardMaterial({ color: 0xc8bc9c, roughness: 0.95, side: THREE.DoubleSide });
+      for (const s of [-1, 1]) { const gm = new THREE.Mesh(gg, gmat); const off = len / 2 - 0.3 + 0.245; if (along) { gm.rotation.y = Math.PI / 2; gm.position.x = s * off; } else gm.position.z = s * off; roof.add(gm); }
+      { const cap = new THREE.Mesh(along ? box(len + 0.04, 0.12, 0.2) : box(0.2, 0.12, len + 0.04), rm); cap.position.y = tp * span + 0.035; cap.castShadow = true; roof.add(cap); }
       scene.add(roof); this.roofs.push({ h, roof, mats: roof.children.map(c => c.material), fade: 1 });
     }
     // well, stalls, props, braziers
@@ -98,8 +102,9 @@ const Town = {
     for (const r of this.roofs) {
       const inside = Math.abs(px - r.h.cx) < r.h.w / 2 + 0.2 && Math.abs(pz - r.h.cz) < r.h.d / 2 + 0.2;
       const hb = { x0: r.h.cx - r.h.w / 2 - 0.4, x1: r.h.cx + r.h.w / 2 + 0.4, z0: r.h.cz - r.h.d / 2 - 0.4, z1: r.h.cz + r.h.d / 2 + 0.4 };
-      const target = inside ? 0.08 : this.occludes(hb, 4.6, px, pz, dx, dz) ? 0.25 : 1; r.fade += (target - r.fade) * Math.min(1, dt * 6);
-      for (const m of r.mats) { m.opacity = r.fade; m.depthWrite = r.fade > 0.95; }
+      const target = inside ? 0.08 : this.occludes(hb, 4.6, px, pz, dx, dz) ? 0.25 : 1; if (r.fade === target) { r.roof.visible = r.fade > 0.03; continue; }
+      r.fade += (target - r.fade) * Math.min(1, dt * 6); if (Math.abs(target - r.fade) < 0.01) r.fade = target;
+      for (const m of new Set(r.mats)) { m.opacity = r.fade; m.depthWrite = r.fade > 0.95; m.transparent = r.fade < 0.999; }
       r.roof.visible = r.fade > 0.03;
     }
     for (const l of this.lights) if (l.fire && Math.random() < 0.7) FXB.spawn(_sfx.set(l.x, 1.25, l.z), rand(-0.12, 0.12), rand(0.6, 1.4), rand(-0.12, 0.12), pick([0xff7a1a, 0xffa030, 0xff5010]), rand(0.3, 0.6), -1);

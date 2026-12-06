@@ -152,6 +152,27 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 .rgroup{padding:8px 14px 2px;font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:var(--dim)}
 .rgroup .warn{color:#e0a070;text-transform:none;letter-spacing:0}
 #connErr{color:#ff8a70;min-height:18px;margin-top:6px;font-size:13px}
+#manawrap{margin-top:4px}#manabar{height:6px;background:rgba(0,0,0,.55);border:1px solid var(--line);border-radius:2px;overflow:hidden}
+#manafill{height:100%;width:100%;background:linear-gradient(90deg,#1e3f8a,#5aa0ff);transition:width .1s}
+#hotbar{position:fixed;left:50%;bottom:44px;transform:translateX(-50%);display:flex;gap:5px;z-index:5;pointer-events:auto}
+#hotbar .hb{width:50px;height:50px;background:rgba(0,0,0,.5);border:1px solid var(--line);border-radius:3px;position:relative;cursor:pointer}
+#hotbar .hb img{width:100%;height:100%;display:block}#hotbar .hb.eq{border-color:var(--gold2);box-shadow:0 0 0 1px var(--gold2) inset}
+#hotbar .hb .k{position:absolute;left:3px;top:1px;font:700 10px system-ui;color:var(--gold2);text-shadow:0 1px 2px #000}
+#hotbar .hb .n{position:absolute;right:3px;bottom:1px;font:700 11px system-ui;color:#fff;text-shadow:0 1px 2px #000}
+#hotbar .hb.none img{opacity:.3;filter:grayscale(1)}#hotbar .hb.over{border-color:#fff}
+#hotbar .hb.flash{animation:hbf .25s}@keyframes hbf{from{background:rgba(243,217,152,.5)}to{background:rgba(0,0,0,.5)}}
+#actbar{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);width:220px;text-align:center;font:600 12px system-ui;color:var(--gold2);text-shadow:0 1px 2px #000;pointer-events:none}
+#actbar .b{height:6px;margin-top:4px;background:rgba(0,0,0,.6);border:1px solid var(--line);border-radius:2px;overflow:hidden}#actbar .b i{display:block;height:100%;width:0;background:linear-gradient(90deg,#a08040,#f3d998)}
+#prompt{bottom:108px}
+#menu{z-index:30}#menu .card{width:min(460px,94vw);max-height:90vh;overflow:auto}
+#menu h2{margin:0 0 6px;font:normal 26px Georgia,serif;letter-spacing:.2em;color:var(--gold2);text-align:center}
+#menu h4{margin:16px 0 6px;font:600 10px system-ui;letter-spacing:.18em;color:var(--dim);text-transform:uppercase;border-bottom:1px solid var(--line);padding-bottom:4px}
+#menu .row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:7px 0;font-size:13px}
+#menu .row select,#menu .row input[type=range]{width:200px}#menu .row select{background:#1a1610;color:var(--ink);border:1px solid var(--line);padding:4px;border-radius:3px}
+#menu .row output{width:34px;text-align:right;color:var(--gold2);font:600 12px system-ui}
+#menu .note{font-size:11px;color:var(--dim);margin:2px 0 4px}
+#menu .btns{display:flex;gap:8px;justify-content:center;margin-top:18px}
+#dbgSpawn button.warn{border-color:rgba(224,160,64,.7)}#dbgSpawn button.danger{border-color:#d04030;color:#ffb0a0}
 </style>
 </head>
 <body>
@@ -159,7 +180,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 <div id="flash"></div>
 <div id="hud">
   <div id="topleft">
-    <div id="hpwrap" style="position:static;width:auto"><div class="lbl">HEALTH</div><div id="hpbar"><div id="hpfill"></div></div><div id="stawrap"><div id="stabar"><div id="stafill"></div></div></div><div id="status"></div></div>
+    <div id="hpwrap" style="position:static;width:auto"><div class="lbl">HEALTH</div><div id="hpbar"><div id="hpfill"></div></div><div id="stawrap"><div id="stabar"><div id="stafill"></div></div></div><div id="manawrap"><div id="manabar"><div id="manafill"></div></div></div><div id="status"></div></div>
     <div id="flagbox"></div>
     <div id="carry"></div>
   </div>
@@ -168,12 +189,16 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
   <div id="feed"></div>
   <div id="chatLog"></div>
   <div id="prompt"></div>
-  <div id="bottomhint"><kbd>WASD</kbd>move <kbd>Space</kbd>jump <kbd>Ctrl</kbd>crouch <kbd>LMB</kbd>attack/chop <kbd>RMB</kbd>block <kbd>E</kbd>use <kbd>G</kbd>drop <kbd>C</kbd>craft/build <kbd>I</kbd>inventory <kbd>H</kbd>help</div>
+  <div id="bottomhint"><kbd>WASD</kbd>move <kbd>Space</kbd>jump/climb <kbd>Ctrl</kbd>×2 roll <kbd>R</kbd>hold: draw/sheathe <kbd>LMB</kbd>attack <kbd>RMB</kbd>block <kbd>E</kbd>use <kbd>1</kbd>-<kbd>8</kbd>hotbar <kbd>I</kbd>inventory <kbd>Esc</kbd>menu <kbd>H</kbd>help</div>
+  <div id="actbar" class="hidden"><span id="actlbl"></span><div class="b"><i id="actfill"></i></div></div>
   <div id="netinfo"></div>
   <div id="reticle"><div class="ar up"></div><div class="ar down"></div><div class="ar left"></div><div class="ar right"></div><div class="ring"></div><div class="core"></div></div>
   <div id="helpPanel" class="hidden"><div class="card"><div class="help">
-    <span class="k"><kbd>WASD</kbd></span><span>Move · <kbd>Shift</kbd> sprint · <kbd>Space</kbd> jump · <kbd>Ctrl</kbd> crouch (sprinting, swinging and jumping use stamina)</span>
-    <span class="k">Mouse</span><span>Aim. Flick ← → ↑ ↓ (or arrow keys) to pick a swing direction</span>
+    <span class="k"><kbd>WASD</kbd></span><span>Move · <kbd>Shift</kbd> sprint (not backwards) · <kbd>Space</kbd> jump · <kbd>Ctrl</kbd> crouch, double-tap to roll (the start of a roll dodges hits)</span>
+    <span class="k">Climb</span><span>Press <kbd>Space</kbd> facing a crate, rock, stall or wall to climb onto it or over it</span>
+    <span class="k"><kbd>R</kbd> hold</span><span>Draw or sheathe your weapons. Sheathed weapons ride on your back. Clicking while sheathed draws them</span>
+    <span class="k"><kbd>1</kbd>-<kbd>8</kbd></span><span>Hotbar: drag items from the inventory onto it. Equips gear, eats food, applies bandages. Right-click a slot to clear it</span>
+    <span class="k">Mouse</span><span>Aim. Flick ← → ↑ ↓ (or arrow keys) to pick a swing direction. Esc → Settings switches this to WASD</span>
     <span class="k"><kbd>LMB</kbd></span><span>Attack, chop trees and branches (axe), break rocks (pickaxe)</span>
     <span class="k"><kbd>RMB</kbd></span><span>Block. Match the direction of the incoming swing</span>
     <span class="k"><kbd>E</kbd> / <kbd>G</kbd></span><span>Pick up / drop one carried branch or the log (<kbd>Shift</kbd>+<kbd>G</kbd> drops all)</span>
@@ -195,6 +220,22 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 <div id="console" class="hidden"><div id="conMain"><div id="conLeft"><div id="conLog"></div><input id="conInput" autocomplete="off" spellcheck="false" placeholder="Enter access code or command"></div>
   <div id="dbg" class="hidden"><div class="tabs"><span data-tab="spawn" class="on">Spawn &amp; world</span><span data-tab="items">Items</span></div>
     <div id="dbgSpawn"></div><div id="dbgItems" class="hidden"></div><div class="hint">Click to use. Items: click gives 1, Shift+click gives 5. Hold Alt and move the mouse to turn the camera (V resets it).</div></div></div></div>
+<div id="hotbar" class="hidden"></div>
+<div id="menu" class="overlay hidden"><div class="card">
+  <h2>SUNDER</h2>
+  <h4>Display</h4>
+  <div class="row" id="resRow"><span>Window</span><select id="sRes"><option value="1280x720">1280 × 720</option><option value="1600x900">1600 × 900</option><option value="1920x1080">1920 × 1080</option><option value="2560x1440">2560 × 1440</option><option value="full">Fullscreen</option></select></div>
+  <div class="note" id="resNote"></div>
+  <div class="row"><span>Render scale</span><input type="range" id="sScale" min="50" max="100" step="5"><output id="oScale"></output></div>
+  <h4>Audio</h4>
+  <div class="row"><span>Master</span><input type="range" id="sMaster" min="0" max="100"><output id="oMaster"></output></div>
+  <div class="row"><span>Combat &amp; effects</span><input type="range" id="sFx" min="0" max="100"><output id="oFx"></output></div>
+  <div class="row"><span>Footsteps</span><input type="range" id="sSteps" min="0" max="100"><output id="oSteps"></output></div>
+  <h4>Combat</h4>
+  <div class="row"><span>Attack direction</span><select id="sDir"><option value="mouse">Mouse flick</option><option value="keys">Movement keys (WASD)</option></select></div>
+  <div class="note" id="dirNote"></div>
+  <div class="btns"><button class="mini" id="mResume">Resume</button><button class="mini" id="mLeave">Leave server</button></div>
+</div></div>
 <input id="chatInput" class="hidden" maxlength="160" autocomplete="off" placeholder="Say something… (Enter to send, Esc to cancel)">
 <div id="connect" class="overlay"><div class="card" style="width:min(520px,94vw)">
   <h1>SUNDER</h1>

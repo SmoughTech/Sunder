@@ -1,0 +1,597 @@
+/* ================= CHARACTER ================= */
+const PV = (x, y, z) => new V3(x, y, z);
+const ATK = {
+  right: { w: PV(0.42, 0.28, -0.16), m: PV(0.16, 0.12, 0.62), e: PV(-0.42, -0.02, 0.3), tw: 0.55, te: -0.55 },
+  left: { w: PV(-0.34, 0.3, 0.06), m: PV(-0.04, 0.12, 0.62), e: PV(0.48, 0.0, 0.26), tw: -0.45, te: 0.5 },
+  up: { w: PV(0.12, 0.62, -0.1), m: PV(0.08, 0.36, 0.55), e: PV(0.04, -0.28, 0.5), tw: 0.2, te: -0.1 },
+  down: { w: PV(0.22, -0.02, -0.2), m: PV(0.12, 0.05, 0.42), e: PV(0.04, 0.06, 0.8), tw: 0.35, te: -0.25, thrust: true, b: PV(0, 0.05, 1) }
+};
+const ATK_SPEAR = {
+  right: { w: PV(0.26, 0.0, -0.18), m: PV(0.16, 0.03, 0.2), e: PV(0.04, 0.05, 0.56), tw: 0.5, te: -0.2, thrust: true, b: PV(-0.3, 0.02, 1) },
+  left: { w: PV(0.2, 0.02, -0.16), m: PV(0.1, 0.04, 0.2), e: PV(-0.02, 0.05, 0.56), tw: 0.3, te: -0.3, thrust: true, b: PV(0.3, 0.02, 1) },
+  up: { w: PV(0.2, 0.3, -0.12), m: PV(0.12, 0.25, 0.2), e: PV(0.04, 0.22, 0.56), tw: 0.4, te: -0.2, thrust: true, b: PV(0, -0.22, 1) },
+  down: { w: PV(0.2, -0.1, -0.16), m: PV(0.12, -0.06, 0.2), e: PV(0.04, -0.04, 0.6), tw: 0.4, te: -0.2, thrust: true, b: PV(0, 0.12, 1) }
+};
+const FISTA = { w: PV(0.17, 0.08, 0.02), m: PV(0.12, 0.12, 0.35), e: PV(0.07, 0.14, 0.56), tw: 0.4, te: -0.35, thrust: true, b: PV(0, 0, 1) };
+const ATK_FIST = { right: FISTA, left: { w: PV(0.34, 0.1, 0.08), m: PV(0.2, 0.14, 0.4), e: PV(-0.06, 0.14, 0.46), tw: 0.6, te: -0.5, thrust: true, b: PV(-0.4, 0, 1) }, up: FISTA, down: FISTA };
+const IDLE = { one: { h: PV(0.27, -0.1, 0.28), b: PV(0.08, 0.6, 0.8) }, two: { h: PV(0.1, -0.12, 0.32), b: PV(0, 0.65, 0.75) }, spear: { h: PV(0.16, -0.08, 0.02), b: PV(0, 0.12, 1) }, fist: { h: PV(0.12, 0.2, 0.28), b: PV(0, 0, 1) } };
+const BLK = {
+  left: { h: PV(-0.18, 0.18, 0.38), b: PV(0.12, 1, 0.2) }, right: { h: PV(0.36, 0.18, 0.36), b: PV(-0.1, 1, 0.2) },
+  up: { h: PV(0.15, 0.48, 0.32), b: PV(-1, 0.15, 0.25) }, down: { h: PV(0.14, -0.04, 0.42), b: PV(-0.5, -0.55, 0.55) }
+};
+const PIVOT = PV(0, -0.12, -0.06);
+const _pf = new V3(), _pr = new V3(), _pu = new V3(), _prT = new V3(), _pfT = new V3(), _ph = new V3(), _phf = new V3(), _pt = new V3(), _pp = new V3(), _pff = new V3(), _pc = new V3();
+const _lR = new V3(), _lL = new V3(), _lB = new V3(), _hm = [new V3(), new V3()], _ta = new V3(), _tb = new V3(), _tc = new V3();
+function bez(out, a, m, e, u) { const w0 = (1 - u) * (1 - u), w1 = 2 * u * (1 - u), w2 = u * u; out.set(a.x * w0 + (2 * m.x - 0.5 * (a.x + e.x)) * w1 + e.x * w2, a.y * w0 + (2 * m.y - 0.5 * (a.y + e.y)) * w1 + e.y * w2, a.z * w0 + (2 * m.z - 0.5 * (a.z + e.z)) * w1 + e.z * w2); return out; }
+function bladeFor(out, h, A) { if (A && A.thrust) return out.copy(A.b).normalize(); return out.subVectors(h, PIVOT).normalize(); }
+const toW = (out, C, r, u, f, l) => out.copy(C).addScaledVector(r, l.x).addScaledVector(u, l.y).addScaledVector(f, l.z);
+
+let CHAR_ID = 0;
+class Character {
+  constructor(o = {}) {
+    this.id = ++CHAR_ID; this.scene = o.scene || scene; this.preview = !!o.preview; this.isPlayer = !!o.isPlayer;
+    this.team = o.team || 'civ'; this.name = o.name || 'Civilian'; this.voice = o.voice || rand(380, 640);
+    this.pos = (o.pos || new V3()).clone(); this.pos.y = 0; this.vel = new V3(); this.desired = new V3(); this.yaw = o.yaw || 0; this.faceYaw = this.yaw;
+    this.app = { skin: o.skin != null ? o.skin : pick(SKINS), hair: o.hair != null ? o.hair : pick(HAIRS), hairStyle: o.hairStyle != null ? o.hairStyle : randi(0, 2), beard: o.beard != null ? o.beard : Math.random() < 0.25 };
+    this.equip = { head: null, chest: null, legs: null, feet: null, hands: null, back: null, main: null, off: null }; Object.assign(this.equip, o.equip || {});
+    this.maxHp = o.hp || 100; this.hp = this.maxHp; this.alive = true; this.state = 'active'; this.downed = false; this.gone = false;
+    this.missing = new Set(); this.missingJ = new Set(); this.missingS = new Set();
+    this.joints = {}; this.prevJ = {}; this.jVel = {}; for (const n of JOINTS) { this.joints[n] = new V3(); this.prevJ[n] = new V3(); this.jVel[n] = new V3(); }
+    this.lean = new V3(); this.leanV = new V3(); this.pOff = new V3(); this.pOffV = new V3(); this.lastVel = new V3();
+    this.feet = [-1, 1].map(side => ({ side, cur: new V3(), from: new V3(), to: new V3(), t: 1, dur: 0.25, h: 0.08, lift: 0 }));
+    this.idleT = 0; this.phase = 0; this.crouch = 0; this.crouchT = 0; this.cower = false; this.panicArms = 0; this.twist = 0; this.atkLean = 0; this.combatT = 0;
+    this.hRL = PV(0.2, -0.47, 0.04); this.hLL = PV(-0.2, -0.47, 0.04); this.bladeL = PV(0, 0.6, 0.8).normalize();
+    this.hL = new V3(); this.hR = new V3(); this.bladeDir = new V3(0, 0, 1);
+    this._f = new V3(0, 0, 1); this._tu = new V3(0, 1, 0); this.aimDirW = new V3(0, 0, 1); this.bowUp = new V3(0, 1, 0);
+    this.combat = { st: 'idle', t: 0, dur: 0, dir: 'right', blockDir: 'left', hit: new Set(), blockT: 0 };
+    this.drawing = false; this.drawAmt = 0; this.loaded = true; this.reloadT = 0; this.cd = 0; this.castT = 0;
+    this.kickT = -1; this.kickHit = new Set();
+    this.aim = new V3(0, 1, 5); this.frozen = 0; this.burning = 0; this.charred = false; this.bleed = 0; this.stumps = [];
+    this.segs = {}; this.weaponObj = null; this.offObj = null; this.cape = null; this.rag = null; this.ragT = 0; this.gu = null;
+    this.ai = null; this.lastHitBy = null; this.deadT = 0; this.pooled = false; this.bladePrev = { b: new V3(), t: new V3(), ok: false }; this.writheT = 0;
+    this.ring = null; this.tele = null;
+    this.rebuild(); this.snap();
+  }
+  get mainDef() { return this.equip.main ? ITEMS[this.equip.main] : null; }
+  get offDef() { return this.equip.off ? ITEMS[this.equip.off] : null; }
+  wtype() { const d = this.mainDef; return d && this.weaponObj ? d.wtype : 'fists'; }
+  hasRightHand() { return !this.missing.has('foreR') && !this.missing.has('armR'); }
+  hasLeftHand() { return !this.missing.has('foreL') && !this.missing.has('armL'); }
+  hasShield() { return !!(this.offDef && this.offObj); }
+  get reach() { const d = this.mainDef; return this.wtype() === 'melee' ? d.reach : 0.12; }
+  computeLook() {
+    const L = { skin: this.app.skin, hair: this.app.hair, hairStyle: this.app.hairStyle, beard: this.app.beard, paint: { hips: 0x4a3a2a }, adds: {}, hideHair: false, hideFace: false };
+    for (const s of SLOT_ORDER) { const id = this.equip[s]; if (id && ITEMS[id]) applyItemLook(L, ITEMS[id]); }
+    return L;
+  }
+  calcArmor() {
+    const a = { head: 0, torso: 0, arms: 0, legs: 0 }; let w = 0;
+    for (const s in this.equip) { const id = this.equip[s]; if (!id) continue; const d = ITEMS[id]; if (d.armor) for (const k in d.armor) a[k] += d.armor[k]; w += d.weight || 0; }
+    for (const k in a) a[k] = Math.min(0.85, a[k]); this.armor = a; this.weight = Math.min(0.45, w);
+  }
+  recalcMissing() { this.missingJ.clear(); this.missingS.clear(); for (const p of this.missing) { for (const j of PIECES[p].j) this.missingJ.add(j); for (const s of PIECES[p].s) this.missingS.add(s); } }
+  rebuild() {
+    for (const k in this.segs) this.scene.remove(this.segs[k]); this.segs = {};
+    if (this.weaponObj) { this.scene.remove(this.weaponObj); this.weaponObj = null; }
+    if (this.offObj) { this.scene.remove(this.offObj); this.offObj = null; }
+    this.recalcMissing(); const L = this.computeLook();
+    for (const s in SEG_DEFS) { if (this.missingS.has(s)) continue; const g = buildSegment(s, L, false); this.scene.add(g); this.segs[s] = g; }
+    const md = this.mainDef;
+    if (md && this.hasRightHand() && !((md.wtype === 'bow' || md.wtype === 'xbow') && !this.hasLeftHand())) { this.weaponObj = buildItemModel(this.equip.main); this.scene.add(this.weaponObj); }
+    if (this.offDef && this.hasLeftHand() && !(md && md.twoH)) { this.offObj = buildItemModel(this.equip.off); this.scene.add(this.offObj); }
+    const back = this.equip.back && ITEMS[this.equip.back];
+    if (back && back.cape) { if (!this.cape || this.cape.def !== back) { if (this.cape) this.cape.dispose(); this.cape = new Cape(this, back); } }
+    else if (this.cape) { this.cape.dispose(); this.cape = null; }
+    this.calcArmor();
+    if (this.charred) this.applyCharred();
+  }
+  snap() {
+    const f = _pf.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)), r = _pr.set(-f.z, 0, f.x);
+    for (const ft of this.feet) { ft.cur.set(this.pos.x + r.x * ft.side * 0.11, 0, this.pos.z + r.z * ft.side * 0.11); ft.t = 1; ft.lift = 0; }
+    this.pose(0); for (const n of JOINTS) { this.prevJ[n].copy(this.joints[n]); this.jVel[n].set(0, 0, 0); }
+  }
+  dispose() {
+    for (const k in this.segs) this.scene.remove(this.segs[k]); this.segs = {};
+    if (this.weaponObj) this.scene.remove(this.weaponObj); if (this.offObj) this.scene.remove(this.offObj);
+    if (this.cape) this.cape.dispose(); if (this.ring) this.scene.remove(this.ring); if (this.tele) this.scene.remove(this.tele); if (this.carryObj) this.scene.remove(this.carryObj); if (this.tag) this.scene.remove(this.tag);
+    this.gone = true;
+  }
+  /* ---------- per-frame ---------- */
+  update(dt) {
+    if (this.gone) return;
+    if (this.state === 'active') {
+      if (this.frozen > 0) { this.frozen -= dt; if (this.frozen <= 0) this.unfreeze(); else { this.vel.set(0, 0, 0); for (const n of JOINTS) this.jVel[n].set(0, 0, 0); this.effects(dt); return; } }
+      this.move(dt); this.updateCombat(dt); this.pose(dt);
+    } else if (this.state === 'getup') {
+      this.gu.t += dt / 0.7; this.vel.set(0, 0, 0); this.pose(dt);
+      const t = ease(this.gu.t); for (const n of JOINTS) if (this.gu.from[n]) this.joints[n].lerpVectors(this.gu.from[n], this.joints[n], t);
+      if (this.gu.t >= 1) { this.state = 'active'; this.gu = null; }
+    } else if (this.state === 'ragdoll') {
+      this.ragT -= dt;
+      if (this.downed && this.alive) { this.writheT -= dt; if (this.writheT < 0) { this.writheT = rand(0.3, 0.9); this.rag.impulse([pick(['haL', 'haR', 'headTop', 'ftL', 'ftR'])], new V3(rand(-2, 2), rand(1, 3), rand(-2, 2))); if (Math.random() < 0.4) SFX.scream(this.joints.neck, this.voice * 0.9); } }
+      if (!this.downed && this.alive && this.ragT <= 0 && (this.rag.asleep || this.ragT < -1.2)) this.getUp();
+    } else if (this.state === 'dead') { this.deadT += dt; }
+    this.effects(dt);
+  }
+  effects(dt) {
+    for (const s of this.stumps) {
+      s.t -= dt; if (s.t <= 0) continue; const jp = this.joints[s.j], fr = this.joints[STUMP_FROM[s.j]];
+      if (!jp || !fr) continue;
+      if (Math.random() < dt * 45 * (0.3 + s.t / s.max)) { _v9.subVectors(jp, fr).normalize(); Blood.spurt(jp, _v9, 0.5 + 0.8 * Math.max(0, Math.sin(G.time * 9))); }
+    }
+    if (this.alive && this.bleed > 0 && !this.net) { this.hp -= this.bleed * dt; if (this.hp <= 0) this.die(this.lastHitBy, null, null); }
+    if (this.burning > 0) {
+      this.burning -= dt;
+      if (Math.random() < dt * 30) { const j = this.joints[pick(['pelvis', 'neck', 'shL', 'shR', 'knL', 'knR', 'headTop'])]; if (j) FXB.spawn(j, rand(-0.3, 0.3), rand(0.8, 2), rand(-0.3, 0.3), pick([0xff7a1a, 0xffa030, 0xff4a10]), rand(0.3, 0.6), -2); }
+      if (this.alive && !this.net) { this.hp -= 9 * dt; if (this.ai && this.ai.fear) this.ai.fear(this.pos, 1); if (this.hp <= 0) this.die(this.lastHitBy, null, null); }
+    }
+    if (!this.alive && !this.pooled && this.rag && this.rag.asleep) { this.pooled = true; const p = this.rag.pts.pelvis || this.rag.pts.neck; if (p) Decals.pool(p.p.x, p.p.z, rand(0.45, 0.9)); }
+  }
+  move(dt) {
+    const d = this.desired; const acc = (this.isPlayer ? 22 : 15) * (1 - this.weight * 0.5);
+    const dvx = d.x - this.vel.x, dvz = d.z - this.vel.z; const dl = Math.hypot(dvx, dvz), mx = acc * dt;
+    if (dl > mx) { this.vel.x += dvx / dl * mx; this.vel.z += dvz / dl * mx; } else { this.vel.x = d.x; this.vel.z = d.z; }
+    this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt;
+    const tr = (this.combat.st === 'strike' ? 4 : 11) * dt; const da = angWrap(this.faceYaw - this.yaw); this.yaw += clamp(da, -tr, tr);
+    this.springs(dt);
+  }
+  springs(dt) {
+    if (dt > 0) {
+      const ax = (this.vel.x - this.lastVel.x) / dt, az = (this.vel.z - this.lastVel.z) / dt; this.lastVel.copy(this.vel);
+      const ltx = clamp(this.vel.x * 0.04 + ax * 0.01, -0.5, 0.5), ltz = clamp(this.vel.z * 0.04 + az * 0.01, -0.5, 0.5);
+      this.leanV.x += ((ltx - this.lean.x) * 80 - this.leanV.x * 11) * dt; this.leanV.z += ((ltz - this.lean.z) * 80 - this.leanV.z * 11) * dt;
+      this.lean.x += this.leanV.x * dt; this.lean.z += this.leanV.z * dt; this.lean.y = 0;
+      if (this.lean.length() > 0.8) this.lean.setLength(0.8);
+      this.pOffV.x += (-this.pOff.x * 140 - this.pOffV.x * 13) * dt; this.pOffV.y += (-this.pOff.y * 140 - this.pOffV.y * 13) * dt; this.pOffV.z += (-this.pOff.z * 140 - this.pOffV.z * 13) * dt;
+      this.pOff.addScaledVector(this.pOffV, dt); if (this.pOff.length() > 0.25) this.pOff.setLength(0.25);
+    }
+    this.crouch += (this.crouchT - this.crouch) * Math.min(1, dt * 8);
+    this.combatT -= dt;
+  }
+  netUpdate(dt) {
+    if (this.gone) return;
+    if (this.state === 'active') { if (this.frozen > 0) return; this.springs(dt); this.pose(dt); }
+    else if (this.state === 'getup') {
+      this.gu.t += dt / 0.7; this.vel.set(0, 0, 0); this.springs(dt); this.pose(dt);
+      const t = ease(this.gu.t); for (const n of JOINTS) if (this.gu.from[n]) this.joints[n].lerpVectors(this.gu.from[n], this.joints[n], t);
+      if (this.gu.t >= 1) { this.state = 'active'; this.gu = null; }
+    } else if (this.state === 'ragdoll' && this.downed && this.alive) {
+      this.writheT -= dt; if (this.writheT < 0) { this.writheT = rand(0.3, 0.9); this.rag.impulse([pick(['haL', 'haR', 'headTop', 'ftL', 'ftR'])], new V3(rand(-2, 2), rand(1, 3), rand(-2, 2))); }
+    } else if (this.state === 'dead') this.deadT += dt;
+    this.effects(dt);
+  }
+  setCarry(cv) {
+    const key = cv ? cv.type + (cv.type === 'branch' ? cv.n : '') : '';
+    if (key === this.carryKey) return; this.carryKey = key; this.carry = cv;
+    if (this.carryObj) { this.scene.remove(this.carryObj); this.carryObj = null; }
+    if (!cv) return;
+    const g = new THREE.Group();
+    if (cv.type === 'log') { const l = resourceModel('log'); g.add(l); }
+    else for (let i = 0; i < cv.n; i++) { const b = mk(cyl(0.018, 0.024, 0.95, 5), mat(0x6a4a30)); b.rotation.z = Math.PI / 2 + rand(-0.12, 0.12); b.rotation.y = rand(-0.15, 0.15); b.position.set(rand(-0.06, 0.06), 0.03 + Math.floor(i / 4) * 0.04, (i % 4) * 0.04 - 0.06); g.add(b); }
+    this.scene.add(g); this.carryObj = g;
+  }
+  applyImpulse(dir, mag) {
+    if (this.state !== 'active') return;
+    this.leanV.x += dir.x * mag * 0.9; this.leanV.z += dir.z * mag * 0.9;
+    this.pOffV.x += dir.x * mag * 0.25; this.pOffV.z += dir.z * mag * 0.25; this.pOffV.y -= mag * 0.08;
+    this.vel.x += dir.x * mag * 0.45; this.vel.z += dir.z * mag * 0.45;
+  }
+  /* ---------- procedural pose ---------- */
+  pose(dt) {
+    const J = this.joints;
+    const f = _pf.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)), r = _pr.set(-f.z, 0, f.x);
+    const speed = Math.hypot(this.vel.x, this.vel.z);
+    this.phase += dt * (2 + speed * 2.2);
+    const cs = this.crouch;
+    const hipH = 0.85 - cs * 0.38 - 0.035 * Math.min(speed / 5, 1) * (0.5 + 0.5 * Math.cos(this.phase * 2));
+    const extra = cs * 0.6 + this.atkLean;
+    const tu = _pu.set(this.lean.x + f.x * extra, 1, this.lean.z + f.z * extra).normalize();
+    J.pelvis.set(this.pos.x + this.pOff.x, hipH + this.pOff.y, this.pos.z + this.pOff.z);
+    const tw = this.twist;
+    const rT = _prT.copy(r).multiplyScalar(Math.cos(tw)).addScaledVector(f, -Math.sin(tw)); rT.addScaledVector(tu, -rT.dot(tu)).normalize();
+    const fT = _pfT.crossVectors(tu, rT);
+    J.neck.copy(J.pelvis).addScaledVector(tu, 0.55);
+    J.shL.copy(J.neck).addScaledVector(tu, -0.065).addScaledVector(rT, -0.19);
+    J.shR.copy(J.neck).addScaledVector(tu, -0.065).addScaledVector(rT, 0.19);
+    J.sternum.copy(J.pelvis).addScaledVector(tu, 0.3).addScaledVector(fT, 0.12);
+    J.hipL.copy(J.pelvis).addScaledVector(r, -0.1); J.hipR.copy(J.pelvis).addScaledVector(r, 0.1);
+    const hu = _ph.copy(tu).addScaledVector(fT, this.cower ? 0.5 : 0).normalize();
+    const hf = _phf.copy(f).multiplyScalar(0.6).addScaledVector(fT, 0.4); hf.addScaledVector(hu, -hf.dot(hu)).normalize();
+    J.headTop.copy(J.neck).addScaledVector(hu, 0.27); J.face.copy(J.neck).addScaledVector(hu, 0.15).addScaledVector(hf, 0.12);
+    this._f.copy(f); this._tu.copy(tu);
+    // legs
+    this.stepFeet(dt, f, r, speed);
+    for (const ft of this.feet) {
+      const L = ft.side < 0; const hip = L ? J.hipL : J.hipR, kn = L ? J.knL : J.knR, an = L ? J.ftL : J.ftR, to = L ? J.toL : J.toR;
+      let tx = ft.cur.x, ty = 0.075 + ft.lift, tz = ft.cur.z; let kick = 0;
+      if (!L && this.kickT >= 0) { kick = Math.sin(Math.PI * clamp(this.kickT / 0.42, 0, 1)); tx = lerp(tx, this.pos.x + f.x * 0.74, kick); tz = lerp(tz, this.pos.z + f.z * 0.74, kick); ty = lerp(ty, 0.62, kick); }
+      _pt.set(tx, ty, tz); _pp.copy(f).addScaledVector(r, ft.side * 0.15).addScaledVector(UP, 0.1);
+      ik2(hip, _pt, 0.41, 0.41, _pp, kn, an);
+      const ff = _pff.copy(f).addScaledVector(r, ft.side * 0.18).normalize();
+      to.copy(an).addScaledVector(ff, 0.17).addScaledVector(UP, -0.045 - ft.lift * 0.25 + kick * 0.12);
+    }
+    // arms
+    this.poseHands(dt, f, r, tu, fT, rT, speed);
+    _pp.copy(tu).multiplyScalar(-0.6).addScaledVector(fT, -0.35).addScaledVector(rT, -0.5); ik2(J.shL, this.hL, 0.28, 0.28, _pp, J.elL, J.haL);
+    _pp.copy(tu).multiplyScalar(-0.6).addScaledVector(fT, -0.35).addScaledVector(rT, 0.5); ik2(J.shR, this.hR, 0.28, 0.28, _pp, J.elR, J.haR);
+    if (dt > 0) for (const n of JOINTS) this.jVel[n].subVectors(J[n], this.prevJ[n]).multiplyScalar(1 / dt);
+  }
+  stepFeet(dt, f, r, speed) {
+    this.idleT = speed < 0.2 ? this.idleT + dt : 0;
+    for (const ft of this.feet) {
+      if (ft.t < 1) {
+        ft.t = Math.min(1, ft.t + dt / ft.dur); ft.cur.lerpVectors(ft.from, ft.to, ease(ft.t)); ft.lift = Math.sin(Math.PI * ft.t) * ft.h;
+        if (ft.t >= 1) { ft.lift = 0; if (speed > 1.5 && !this.preview) SFX.step(ft.cur); }
+      }
+    }
+    if (this.crouch > 0.7 && speed < 0.5) return;
+    let best = -1, bd = 0;
+    for (let i = 0; i < 2; i++) {
+      const ft = this.feet[i], o = this.feet[1 - i];
+      const h = _hm[i].set(this.pos.x + r.x * ft.side * 0.11 + this.vel.x * 0.08, 0, this.pos.z + r.z * ft.side * 0.11 + this.vel.z * 0.08);
+      if (ft.t < 1) continue; if (!(o.t >= 1 || (speed > 2.5 && o.t > 0.65))) continue;
+      const d = Math.hypot(ft.cur.x - h.x, ft.cur.z - h.z);
+      const th = speed > 0.25 ? 0.12 + Math.min(speed, 6) * 0.045 : (this.idleT > 0.15 ? 0.05 : 9);
+      if (d > th && d > bd) { bd = d; best = i; }
+    }
+    if (best >= 0) {
+      const ft = this.feet[best], h = _hm[best]; ft.from.copy(ft.cur); ft.dur = clamp(0.3 - speed * 0.03, 0.13, 0.3);
+      ft.to.set(h.x + this.vel.x * ft.dur * 0.55, 0, h.z + this.vel.z * ft.dur * 0.55); ft.h = 0.05 + Math.min(speed, 6) * 0.013; ft.t = 0;
+      if (bd > 1.5) { ft.cur.copy(ft.to); ft.t = 1; }
+    }
+  }
+  poseHands(dt, f, r, tu, fT, rT, speed) {
+    const J = this.joints; const C = _pc.copy(J.neck).addScaledVector(tu, -0.14);
+    const c = this.combat; const wt = this.wtype(); const def = this.mainDef;
+    const hR = _lR, hL = _lL, bl = _lB; let tw = 0, lean = 0, sm = 14, twoH = false, offGrip = 0;
+    const fl = (this.feet[0].cur.x - this.pos.x) * f.x + (this.feet[0].cur.z - this.pos.z) * f.z;
+    const fr = (this.feet[1].cur.x - this.pos.x) * f.x + (this.feet[1].cur.z - this.pos.z) * f.z;
+    hR.set(0.2, -0.47 + Math.abs(fl) * 0.12, 0.04 + fl * 0.7); hL.set(-0.2, -0.47 + Math.abs(fr) * 0.12, 0.04 + fr * 0.7); bl.set(0, 0.5, 0.85);
+    this.drawingPose = false;
+    if (this.carry) { const lg = this.carry.type === 'log'; hR.set(lg ? 0.2 : 0.15, lg ? -0.1 : -0.06, lg ? 0.26 : 0.3); hL.set(lg ? -0.2 : -0.15, lg ? -0.1 : -0.06, lg ? 0.26 : 0.3); }
+    else if (this.cower) { hR.set(0.09, 0.38, 0.16); hL.set(-0.09, 0.38, 0.16); }
+    else if (wt === 'melee' || (wt === 'fists' && (c.st !== 'idle' || (this.team !== 'civ' && (this.combatT > 0 || this.isPlayer))))) {
+      const fists = wt === 'fists';
+      const idle = fists ? IDLE.fist : def.spear ? IDLE.spear : def.twoH ? IDLE.two : IDLE.one;
+      const T = fists ? ATK_FIST : def.spear ? ATK_SPEAR : ATK;
+      const A = T[c.dir];
+      if (c.st === 'windup') { const u = ease(c.t / c.dur); hR.lerpVectors(idle.h, A.w, u); bladeFor(_ta, A.w, A); bl.copy(idle.b).normalize().lerp(_ta, u); tw = A.tw * u; }
+      else if (c.st === 'strike') { const u = clamp(c.t / c.dur, 0, 1); bez(hR, A.w, A.m, A.e, u); bladeFor(bl, hR, A); tw = lerp(A.tw, A.te, u); lean = 0.18 * Math.sin(Math.PI * u); sm = 45; }
+      else if (c.st === 'recover') { const u = ease(c.t / c.dur); hR.lerpVectors(A.e, idle.h, u); bladeFor(_ta, A.e, A); bl.copy(_ta).lerp(_tb.copy(idle.b).normalize(), u); tw = A.te * (1 - u); }
+      else if (c.st === 'block') {
+        if (fists) { hR.set(0.1, 0.34, 0.24); bl.set(0, 0, 1); } else if (def.spear) { hR.set(0.15, 0.1, 0.1); bl.set(-0.6, 0.6, 0.6); } else { hR.copy(BLK[c.blockDir].h); bl.copy(BLK[c.blockDir].b); }
+      }
+      else if (c.st === 'stagger') { const u = Math.sin(Math.PI * clamp(c.t / c.dur, 0, 1)); hR.lerpVectors(idle.h, _ta.set(0.38, 0.32, -0.12), u); bl.copy(idle.b).lerp(_tb.set(0.4, 0.8, -0.4), u); tw = -0.35 * u; lean = -0.12 * u; }
+      else { hR.copy(idle.h); bl.copy(idle.b); }
+      if (fists) { hL.set(-0.12, 0.22, 0.26); if (c.st === 'block') hL.set(-0.1, 0.34, 0.24); }
+      else if (def.twoH) { twoH = true; offGrip = def.offGrip || -0.15; }
+      else if (this.hasShield()) { if (c.st === 'block') hL.set(-0.04, 0.2, 0.44); else hL.set(-0.2, 0.0, 0.32); }
+      else if (c.st === 'strike' || c.st === 'windup') hL.set(-0.26, -0.1, 0.18);
+    } else if (wt === 'bow') {
+      this.drawingPose = this.drawing;
+      if (this.drawing) { hL.set(0.0, 0.1, 0.58); hR.set(0, 0.11, 0.5).lerp(_ta.set(0.05, 0.14, 0.03), Math.min(1, this.drawAmt * 1.2)); tw = 0.5; }
+      else { hL.set(-0.14, -0.12, 0.36); }
+      bl.set(0, 0, 1);
+    } else if (wt === 'xbow') {
+      if (this.loaded) { hR.set(0.04, 0.0, 0.3); hL.set(0.0, 0.02, 0.52); bl.set(0, 0.02, 1); }
+      else { const k = Math.sin(G.time * 10); hR.set(0.06, -0.16, 0.26); hL.set(0.02, -0.22 + k * 0.08, 0.46); bl.set(0, -0.5, 0.85); }
+    } else if (wt === 'wand') {
+      if (this.castT > 0) { hR.set(0.08, 0.14, 0.56); bl.set(0, 0.3, 1); } else if (this.combatT > 0 || this.isPlayer) { hR.set(0.14, 0.02, 0.46); bl.set(0, 0.1, 1); } else { hR.set(0.25, -0.12, 0.3); bl.set(0, 0.6, 0.8); }
+    } else if (this.panicArms > 0) { const s = Math.sin(G.time * 13 + this.id); hR.set(0.24, 0.24 + s * 0.12, 0.14); hL.set(-0.24, 0.24 - s * 0.12, 0.14); }
+    const k = dt > 0 ? 1 - Math.exp(-dt * sm) : 1;
+    this.hRL.lerp(hR, k); this.bladeL.lerp(bl.normalize(), k).normalize();
+    if (twoH && this.hasLeftHand()) this.hLL.copy(this.hRL).addScaledVector(this.bladeL, offGrip); else this.hLL.lerp(hL, dt > 0 ? 1 - Math.exp(-dt * 14) : 1);
+    if (dt > 0) { this.twist += (tw - this.twist) * Math.min(1, dt * 12); this.atkLean += (lean - this.atkLean) * Math.min(1, dt * 10); }
+    toW(this.hR, C, r, tu, f, this.hRL); toW(this.hL, C, r, tu, f, this.hLL);
+    this.bladeDir.set(0, 0, 0).addScaledVector(r, this.bladeL.x).addScaledVector(tu, this.bladeL.y).addScaledVector(f, this.bladeL.z).normalize();
+    this.aimDirW.subVectors(this.aim, C); this.aimDirW.y = clamp(this.aimDirW.y, -0.3, 0.3); if (this.aimDirW.lengthSq() < 1e-4) this.aimDirW.copy(f); this.aimDirW.normalize();
+    this.bowUp.copy(tu).multiplyScalar(0.95).addScaledVector(rT, -0.28).normalize();
+  }
+  /* ---------- combat ---------- */
+  startAttack(dir) {
+    const c = this.combat; if (this.state !== 'active' || this.frozen > 0) return false;
+    if (!(c.st === 'idle' || c.st === 'block')) return false;
+    const wt = this.wtype(); if (wt !== 'melee' && wt !== 'fists') return false;
+    if (wt === 'fists' && !this.hasRightHand()) return false;
+    const sp = wt === 'melee' ? this.mainDef.speed : 1.7;
+    c.st = 'windup'; c.dir = dir; c.t = 0; c.dur = (this.isPlayer ? 0.3 : (this.ai && this.ai.windup ? this.ai.windup : 0.55)) / sp; c.hit.clear(); this.combatT = 4; return true;
+  }
+  setBlock(on, dir) {
+    const c = this.combat; if (this.state !== 'active') return;
+    const wt = this.wtype(); if (wt !== 'melee' && wt !== 'fists') { if (c.st === 'block') c.st = 'idle'; return; }
+    if (on) { if (c.st === 'idle') { c.st = 'block'; c.blockT = 0; c.t = 0; } if (c.st === 'block') c.blockDir = dir; this.combatT = 3; }
+    else if (c.st === 'block') { c.st = 'idle'; c.t = 0; }
+  }
+  updateCombat(dt) {
+    const c = this.combat; c.t += dt; const wt = this.wtype(); const sp = wt === 'melee' ? this.mainDef.speed : 1.7;
+    if (c.st === 'windup' && c.t >= c.dur) { c.st = 'strike'; c.t = 0; c.dur = (wt === 'fists' ? 0.12 : 0.17) / sp; c.hit.clear(); this.bladePrev.ok = false; SFX.swing(this.pos, sp < 0.9); if (!this.isPlayer && this.team !== 'civ') SFX.grunt(this.pos, this.voice); }
+    else if (c.st === 'strike' && c.t >= c.dur) { c.st = 'recover'; c.t = 0; c.dur = 0.3 / sp; }
+    else if (c.st === 'recover' && c.t >= c.dur) { c.st = 'idle'; c.t = 0; }
+    else if (c.st === 'stagger' && c.t >= c.dur) { c.st = 'idle'; c.t = 0; }
+    else if (c.st === 'block') c.blockT += dt;
+    if (wt !== 'melee' && wt !== 'fists' && c.st !== 'idle') c.st = 'idle';
+    if (this.drawing) { if (wt !== 'bow') this.drawing = false; else this.drawAmt = Math.min(1, this.drawAmt + dt / this.mainDef.draw); }
+    if (!this.loaded) { this.reloadT -= dt; if (this.reloadT <= 0) { this.loaded = true; SFX.click(this.pos); } }
+    this.cd -= dt; this.castT -= dt;
+    if (this.kickT >= 0) { this.kickT += dt; if (this.kickT > 0.42) this.kickT = -1; }
+  }
+  blocksAgainst(att) {
+    const c = this.combat; if (c.st !== 'block' || this.state !== 'active') return false;
+    const dx = att.pos.x - this.pos.x, dz = att.pos.z - this.pos.z; const l = Math.hypot(dx, dz) || 1;
+    const dot = (dx * Math.sin(this.yaw) + dz * Math.cos(this.yaw)) / l;
+    if (this.hasShield()) return dot > -0.1;
+    if (this.wtype() === 'fists' && att.wtype() !== 'fists') return false;
+    return dot > 0.3 && c.blockDir === MIRROR[att.combat.dir];
+  }
+  testCapsule(a, b, rad) {
+    let best = null, bd = 1e9;
+    for (const s in this.segs) {
+      const d = SEG_DEFS[s]; const p = this.joints[d[0]], q = this.joints[d[1]]; const R = SEG_RAD[segBase(s)] + rad;
+      const d2 = segSeg(a, b, p, q); if (d2 < R * R && d2 < bd) { bd = d2; best = { seg: s, point: _c2.clone() }; }
+    }
+    return best;
+  }
+  bladeCheck() {
+    const c = this.combat; if (c.st !== 'strike' || this.state !== 'active') { this.bladePrev.ok = false; return; }
+    const wt = this.wtype(); const reach = wt === 'melee' ? this.mainDef.reach : 0.1;
+    const base = _ta.copy(this.joints.haR); if (wt === 'fists') base.addScaledVector(this.bladeDir, -0.04);
+    const tip = _tb.copy(base).addScaledVector(this.bladeDir, reach);
+    const BP = this.bladePrev; if (!BP.ok) { BP.b.copy(base); BP.t.copy(tip); BP.ok = true; }
+    const mv = _tc.subVectors(tip, BP.t); if (mv.lengthSq() < 1e-6) mv.copy(this._f); mv.normalize();
+    const sb = new V3(), st = new V3();
+    outer: for (let s = 1; s <= 3; s++) {
+      sb.lerpVectors(BP.b, base, s / 3); st.lerpVectors(BP.t, tip, s / 3);
+      for (const o of G.chars) {
+        if (o === this || o.gone || c.hit.has(o)) continue;
+        const pj = o.joints.pelvis; if (Math.hypot(pj.x - this.pos.x, pj.z - this.pos.z) > reach + 1.8) continue;
+        const h = o.testCapsule(sb, st, 0.03);
+        if (h) { c.hit.add(o); this.onBladeHit(o, h.seg, h.point, mv.clone()); if (c.st !== 'strike') break outer; }
+      }
+    }
+    BP.b.copy(base); BP.t.copy(tip);
+  }
+  onBladeHit(o, seg, point, dir) {
+    const c = this.combat; const def = this.wtype() === 'melee' ? this.mainDef : null;
+    if (o.frozen > 0 && o.alive) { o.shatter(dir); return; }
+    if (o.alive && o.blocksAgainst(this)) {
+      SFX.clang(point); sparks(point, 16);
+      const parry = o.combat.blockT < 0.22;
+      c.st = 'stagger'; c.t = 0; c.dur = parry ? 0.85 : 0.45;
+      _v9.subVectors(this.pos, o.pos).setY(0).normalize(); this.applyImpulse(_v9, parry ? 4 : 2);
+      o.applyImpulse(_v9.negate(), (def ? def.knock : 1) * 0.4);
+      if (parry && (o.isPlayer || this.isPlayer)) feed(o.isPlayer ? 'Parry!' : 'Parried!', o.isPlayer ? 'good' : 'info');
+      return;
+    }
+    damageChar(o, { dmg: def ? def.dmg : 7, kind: def ? def.kind : 'blunt', seg, point, dir, knock: def ? def.knock : 3, dism: def ? def.dism : 0, attacker: this, headPop: def && def.headPop && c.dir === 'up', attackDir: c.dir });
+    if (def && def.dmg > 35) G.shake = Math.max(G.shake, this.isPlayer ? 0.25 : 0.1);
+  }
+  startKick() { if (this.state !== 'active' || this.kickT >= 0 || this.missing.has('legR') || this.missing.has('shinR') || this.frozen > 0) return; this.kickT = 0; this.kickHit.clear(); SFX.swing(this.pos, false); this.combatT = 3; }
+  kickCheck() {
+    if (this.kickT < 0.12 || this.kickT > 0.32 || this.state !== 'active') return;
+    const a = this.joints.knR, b = this.joints.toR; const f = this._f;
+    for (const o of G.chars) {
+      if (o === this || o.gone || this.kickHit.has(o)) continue;
+      if (o.joints.pelvis.distanceTo(this.joints.pelvis) > 1.8) continue;
+      const h = o.testCapsule(a, b, 0.07); if (!h) continue; this.kickHit.add(o);
+      if (o.alive && o.hasShield() && o.combat.st === 'block' && o.blocksAgainst(this)) { SFX.thunk(h.point); o.applyImpulse(f, 5); o.combat.st = 'stagger'; o.combat.t = 0; o.combat.dur = 0.9; if (this.isPlayer) feed('Guard broken!', 'good'); continue; }
+      SFX.hit(h.point, true); G.events.push({ pos: h.point.clone(), r: 10, t: G.time, type: 'violence' });
+      const imp = f.clone().multiplyScalar(7).add(new V3(0, 2.5, 0));
+      if (o.alive) { o.hp -= 6; o.lastHitBy = this; if (o.hp <= 0) o.die(this, imp, h.seg); else { o.knockdown(imp); o.pain(10); if (o.ai) o.ai.onHit(this, 6); } }
+      else if (o.rag) o.rag.impulseAll(imp);
+    }
+  }
+  startDraw() { if (this.state !== 'active' || this.wtype() !== 'bow' || this.frozen > 0) return; if (!this.drawing) { this.drawing = true; this.drawAmt = 0; this.combatT = 3; } }
+  releaseDraw() {
+    if (!this.drawing) return; this.drawing = false; const d = this.mainDef;
+    if (this.drawAmt < 0.2 || this.state !== 'active') { this.drawAmt = 0; return; }
+    const pw = 0.35 + 0.65 * this.drawAmt; const o = this.joints.haL.clone().addScaledVector(this.aimDirW, 0.15);
+    fireProjectile('arrow', this, o, this.aim, d.vel * pw, d.dmg * pw); SFX.twang(o); this.drawAmt = 0;
+  }
+  fireXbow() {
+    if (!this.loaded || this.state !== 'active' || this.wtype() !== 'xbow' || this.frozen > 0) return; const d = this.mainDef;
+    const o = this.joints.haR.clone().addScaledVector(this.bladeDir, 0.5).addScaledVector(this._tu, 0.06);
+    fireProjectile('bolt', this, o, this.aim, d.vel, d.dmg); SFX.twang(o); SFX.thunk(o); this.loaded = false; this.reloadT = d.reload; this.combatT = 3;
+  }
+  castWand() {
+    if (this.cd > 0 || this.state !== 'active' || this.wtype() !== 'wand' || this.frozen > 0) return; const d = this.mainDef; this.cd = d.cd; this.castT = 0.25; this.combatT = 3;
+    const o = this.joints.haR.clone().addScaledVector(this.bladeDir, 0.34);
+    castSpell(d.spell, this, o, this.aim.clone());
+  }
+  /* ---------- damage states ---------- */
+  pain(eff) {
+    if (!this.alive) return;
+    if (this.team === 'civ') { if (Math.random() < 0.8) SFX.scream(this.joints.neck, this.voice); }
+    else SFX.grunt(this.joints.neck, this.voice);
+    if (this.isPlayer) { painFlash(clamp(eff / 30, 0.25, 1)); G.shake = Math.max(G.shake, 0.15); }
+  }
+  makeRagdoll() {
+    const R = new Ragdoll();
+    for (const n of JOINTS) { if (this.missingJ.has(n)) continue; R.add(n, this.joints[n], this.jVel[n].clone().clampLength(0, 10), JR[n]); }
+    for (const [a, b, k] of RAG_LINKS) R.link(a, b, k);
+    this.rag = R; return R;
+  }
+  knockdown(imp) {
+    if (!this.alive || this.state !== 'active') return;
+    if (this.frozen > 0) this.unfreeze();
+    this.makeRagdoll(); if (imp) this.rag.impulseAll(imp, n => /^(kn|ft|to)/.test(n) ? 0.25 : 1);
+    this.state = 'ragdoll'; this.ragT = rand(1.4, 2.4); this.combat.st = 'idle'; this.drawing = false; this.cower = false; this.kickT = -1; this.setCarry(null);
+    SFX.grunt(this.joints.neck, this.voice);
+  }
+  getUp() {
+    const R = this.rag; const pel = R.pts.pelvis.p, nk = R.pts.neck.p;
+    this.pos.set(pel.x, 0, pel.z); circleObstacles(this.pos, 0.3);
+    const dx = nk.x - pel.x, dz = nk.z - pel.z; if (Math.hypot(dx, dz) > 0.1) this.yaw = Math.atan2(dx, dz); this.faceYaw = this.yaw;
+    this.gu = { t: 0, from: {} }; for (const n of JOINTS) if (R.pts[n]) this.gu.from[n] = R.pts[n].p.clone();
+    this.rag = null; this.state = 'getup'; this.vel.set(0, 0, 0); this.crouch = 1; this.crouchT = 0;
+    this.lean.set(0, 0, 0); this.leanV.set(0, 0, 0); this.pOff.set(0, 0, 0); this.pOffV.set(0, 0, 0);
+    const f = _pf.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)), r = _pr.set(-f.z, 0, f.x);
+    for (const ft of this.feet) { ft.cur.set(this.pos.x + r.x * ft.side * 0.13, 0, this.pos.z + r.z * ft.side * 0.13); ft.t = 1; ft.lift = 0; }
+  }
+  die(killer, imp, seg) {
+    if (!this.alive) return; this.alive = false; this.hp = 0; this.combat.st = 'idle'; this.cower = false; this.drawing = false; this.bleed = 0;
+    if (this.frozen > 0) this.unfreeze();
+    if (!this.rag) this.makeRagdoll();
+    this.state = 'dead'; this.downed = false;
+    if (imp) { if (seg) this.rag.impulse(SEG_DEFS[seg], imp.clone().multiplyScalar(1.3)); this.rag.impulseAll(imp, n => /^(kn|ft|to)/.test(n) ? 0.3 : 1); }
+    if (this.net) { this.setCarry(null); if (this.weaponObj) { this.scene.remove(this.weaponObj); this.weaponObj = null; } if (this.offObj) { this.scene.remove(this.offObj); this.offObj = null; } }
+    else this.dropMain(); if (!this.net) this.dropOff();
+    if (killer && killer.isPlayer && !this.isPlayer) G.kills++;
+    if (this.team === 'civ') SFX.scream(this.joints.neck, this.voice * 1.1); else SFX.grunt(this.joints.neck, this.voice * 0.8);
+    if (this.ring) { this.scene.remove(this.ring); this.ring = null; } if (this.tele) this.tele.visible = false;
+    G.events.push({ pos: this.joints.pelvis.clone(), r: 18, t: G.time, type: 'violence' });
+    if (!this.net) { if (!this.isPlayer && (killer && killer.isPlayer)) feed(`${this.name} killed`); if (this.isPlayer) onPlayerDeath(); }
+  }
+  sever(piece, dir, attacker) {
+    if (this.missing.has(piece) || !PIECES[piece]) return false;
+    for (const pp in PIECES) if (PIECES[pp].sub.includes(piece) && this.missing.has(pp)) return false;
+    const P = PIECES[piece]; const jn = [P.cut, ...P.j.filter(j => !this.missingJ.has(j))];
+    const gib = new Gib(this.scene);
+    for (const n of jn) {
+      const rp = this.rag && this.rag.pts[n]; let p, v;
+      if (rp) { p = rp.p; v = new V3().subVectors(rp.p, rp.o).multiplyScalar(1 / RAG_H); } else { p = this.joints[n]; v = this.jVel[n].clone(); }
+      gib.rag.add(n, p, v.clampLength(0, 8), JR[n]);
+    }
+    for (const [a, b, k] of RAG_LINKS) if (jn.includes(a) && jn.includes(b)) gib.rag.link(a, b, k);
+    const imp = new V3(); if (dir) imp.copy(dir).setY(0); if (imp.lengthSq() < 1e-4) imp.set(rand(-1, 1), 0, rand(-1, 1)); imp.normalize().multiplyScalar(rand(2.5, 5)); imp.y = rand(2, 4.5);
+    gib.rag.impulseAll(imp);
+    for (const s of P.s) if (this.segs[s]) { gib.segs[s] = this.segs[s]; delete this.segs[s]; }
+    gib.cut = P.cut; gib.other = jn[1] || null; G.gibs.push(gib);
+    this.missing.add(piece); for (const sp of P.sub) this.missing.add(sp); this.recalcMissing();
+    if (this.rag) this.rag.remove(P.j);
+    this.stumps.push({ j: P.cut, t: rand(4, 8), max: 6 });
+    const cp = this.joints[P.cut]; Blood.burst(cp, imp.clone().normalize(), 45, 3); SFX.squish(cp); SFX.hit(cp, true);
+    G.events.push({ pos: cp.clone(), r: 18, t: G.time, type: 'violence' });
+    const who = this.isPlayer ? 'You' : this.name;
+    if (!this.net || (G.player && this.pos.distanceTo(G.player.pos) < 25)) feed(piece === 'head' ? `${who} ${this.isPlayer ? 'were' : 'was'} decapitated!` : `${who} lost ${this.isPlayer ? 'your' : 'their'} ${PIECE_NAME[piece]}!`, this.isPlayer ? '' : (attacker && attacker.isPlayer ? 'good' : ''));
+    if (this.net) {
+      if ((piece === 'armR' || piece === 'foreR') && this.weaponObj) { this.scene.remove(this.weaponObj); this.weaponObj = null; }
+      if ((piece === 'armL' || piece === 'foreL') && this.offObj) { this.scene.remove(this.offObj); this.offObj = null; }
+      return true;
+    }
+    if (piece === 'armR' || piece === 'foreR') this.dropMain();
+    if (piece === 'armL' || piece === 'foreL') { this.dropOff(); const d = this.mainDef; if (d && (d.wtype === 'bow' || d.wtype === 'xbow')) this.dropMain(); }
+    if (this.alive) {
+      if (piece === 'head') this.die(attacker, null, null);
+      else if (piece.startsWith('leg') || piece.startsWith('shin')) {
+        if (this.state === 'active') this.knockdown(imp.clone().multiplyScalar(0.4));
+        this.downed = true; this.bleed = Math.max(this.bleed, this.hp / rand(3.5, 6)); SFX.scream(cp, this.voice);
+      } else { this.bleed += 2.5; this.pain(40); if (this.ai && this.ai.onMaimed) this.ai.onMaimed(); }
+    }
+    if (this.isPlayer) UI.refresh();
+    return true;
+  }
+  explodeHead(dir) {
+    if (this.missing.has('head')) return;
+    const hp = this.joints.headTop.clone().lerp(this.joints.neck, 0.4);
+    if (this.equip.head) { const id = this.equip.head; this.equip.head = null; spawnPickup(id, hp, new V3(rand(-2, 2), rand(4, 6), rand(-2, 2))); }
+    if (this.segs.head) { this.scene.remove(this.segs.head); delete this.segs.head; }
+    this.missing.add('head'); this.recalcMissing(); if (this.rag) this.rag.remove(PIECES.head.j);
+    for (let i = 0; i < 16; i++) Debris.add(hp, new V3(rand(-3, 3) + (dir ? dir.x * 3 : 0), rand(1, 5), rand(-3, 3) + (dir ? dir.z * 3 : 0)), pick([0x8a0f0f, 0x5a0505, this.app.skin, 0xd8c8b0, 0x9a2020]), rand(0.03, 0.07));
+    Blood.burst(hp, UP, 120, 4); this.stumps.push({ j: 'neck', t: 7, max: 7 });
+    SFX.squish(hp); SFX.hit(hp, true); G.shake = Math.max(G.shake, 0.3);
+    feed(`${this.isPlayer ? 'Your' : this.name + "'s"} head burst!`, 'good');
+    if (this.alive) this.die(this.lastHitBy, null, null);
+  }
+  dropMain() {
+    if (!this.equip.main) return; const id = this.equip.main; this.equip.main = null; this.drawing = false;
+    let p = this.joints.haR.clone(), q = null;
+    if (this.weaponObj) { p = this.weaponObj.position.clone(); q = this.weaponObj.quaternion.clone(); this.scene.remove(this.weaponObj); this.weaponObj = null; }
+    if (this.offDef && !this.offObj && this.hasLeftHand()) { this.offObj = buildItemModel(this.equip.off); this.scene.add(this.offObj); }
+    if (!this.preview) spawnPickup(id, p, this.jVel.haR.clone().clampLength(0, 5).add(new V3(rand(-1, 1), 2, rand(-1, 1))), q);
+    if (this.isPlayer) UI.refresh();
+  }
+  dropOff() {
+    if (!this.equip.off) return; const id = this.equip.off; this.equip.off = null;
+    let p = this.joints.haL.clone(), q = null;
+    if (this.offObj) { p = this.offObj.position.clone(); q = this.offObj.quaternion.clone(); this.scene.remove(this.offObj); this.offObj = null; }
+    if (!this.preview) spawnPickup(id, p, this.jVel.haL.clone().clampLength(0, 5).add(new V3(rand(-1, 1), 2, rand(-1, 1))), q);
+    if (this.isPlayer) UI.refresh();
+  }
+  eachMesh(fn) { for (const s in this.segs) this.segs[s].traverse(o => { if (o.isMesh) fn(o); }); }
+  freeze(t) {
+    if (!this.alive) return; if (this.state !== 'active') { this.burning = 0; return; }
+    if (this.frozen <= 0) this.eachMesh(m => { if (m.userData.om === undefined) { m.userData.om = m.material; m.material = MAT_ICE; } });
+    this.frozen = Math.max(this.frozen, t); this.burning = 0; this.combat.st = 'idle'; this.drawing = false;
+  }
+  unfreeze() { this.frozen = 0; this.eachMesh(m => { if (m.userData.om !== undefined) { m.material = m.userData.om; delete m.userData.om; } }); }
+  shatter(dir) {
+    const killer = this.lastHitBy;
+    for (const s in this.segs) {
+      const g = this.segs[s]; const p = new V3().setFromMatrixPosition(g.matrixWorld);
+      for (let i = 0; i < 4; i++) Debris.add(p, new V3(rand(-3, 3) + (dir ? dir.x * 2 : 0), rand(1, 5), rand(-3, 3) + (dir ? dir.z * 2 : 0)), 0, rand(0.04, 0.09), i < 3 ? MAT_ICE : mat(0x8a1010));
+      this.scene.remove(g);
+    }
+    this.segs = {}; for (const p in PIECES) this.missing.add(p);
+    SFX.shatter(this.joints.pelvis); G.shake = Math.max(G.shake, 0.2);
+    feed(`${this.name} shattered!`, 'good');
+    this.frozen = 0; this.die(killer, null, null);
+    if (this.cape) { this.cape.dispose(); this.cape = null; }
+    this.dispose(); this.gone = true;
+  }
+  applyCharred() { this.charred = true; this.eachMesh(m => { if (m.material !== MAT_ICE && !(m.material.metalness > 0.5)) m.material = MAT_CHAR; }); }
+  /* ---------- render sync ---------- */
+  syncJoints() { if (this.rag && (this.state === 'ragdoll' || this.state === 'dead')) for (const n in this.rag.pts) this.joints[n].copy(this.rag.pts[n].p); }
+  orient() {
+    if (this.gone) return; const J = this.joints; torsoFwd(J, _tf);
+    for (const s in this.segs) { const d = SEG_DEFS[s]; segRef(s, J, _tf, _sr); orientTo(this.segs[s], J[d[0]], J[d[1]], _sr); }
+    const active = this.state === 'active' || this.state === 'getup';
+    if (this.weaponObj) {
+      const w = this.weaponObj, wt = this.mainDef.wtype;
+      if (active) {
+        if (wt === 'bow') { orientTo(w, J.haL, _ta.copy(J.haL).add(this.bowUp), this.aimDirW); if (w.userData.setDraw) w.userData.setDraw(this.drawing ? this.drawAmt : 0); }
+        else if (wt === 'xbow') { orientTo(w, J.haR, _ta.copy(J.haR).add(this._tu), this.bladeDir); if (w.userData.setLoaded) w.userData.setLoaded(this.loaded); }
+        else orientTo(w, J.haR, _ta.copy(J.haR).add(this.bladeDir), _tf);
+      } else { const h = wt === 'bow' ? J.haL : J.haR, e = wt === 'bow' ? J.elL : J.elR; if (h && e) orientTo(w, h, _ta.copy(h).add(_tb.subVectors(h, e)), UP); }
+    }
+    if (this.offObj) {
+      if (active) orientTo(this.offObj, J.haL, _ta.copy(J.haL).add(this._tu), _tf);
+      else if (J.haL && J.elL) orientTo(this.offObj, J.haL, _ta.copy(J.haL).add(_tb.subVectors(J.haL, J.elL)), UP);
+    }
+    if (this.weaponObj) this.weaponObj.visible = !this.carry;
+    if (this.offObj) this.offObj.visible = !(this.carry && this.carry.type === 'log');
+    if (this.carryObj) { _ta.addVectors(J.haL, J.haR).multiplyScalar(0.5).addScaledVector(this._f, 0.06).addScaledVector(this._tu, 0.03); orientTo(this.carryObj, _ta, _tb.copy(_ta).add(this._tu), this._f); }
+    if (this.ring) { this.ring.position.set(this.pos.x, 0.02, this.pos.z); this.ring.visible = this.state !== 'ragdoll' && this.state !== 'dead'; }
+    if (this.tag) { this.tag.position.set(J.headTop.x, J.headTop.y + 0.42, J.headTop.z); }
+  }
+}
+
+/* ================= DAMAGE ================= */
+function damageChar(t, o) {
+  const base = segBase(o.seg); const region = SEG_REGION[base]; const armor = (t.armor && t.armor[region]) || 0;
+  let kind = o.kind, dism = o.dism, dmg = o.dmg;
+  if (o.attackDir === 'down' && kind === 'cut') { kind = 'pierce'; dism *= 0.15; }
+  if (o.attackDir === 'up') dmg *= 1.2;
+  const pen = kind === 'blunt' ? 0.45 : kind === 'pierce' ? 0.7 : 1;
+  const partMul = { head: 1.8, torso: 1, uArm: 0.6, fArm: 0.55, thigh: 0.7, shin: 0.6, foot: 0.5 }[base];
+  const eff = dmg * partMul * (1 - armor * pen) * rand(0.85, 1.15);
+  const p = o.point; const metal = armor >= 0.35;
+  if (metal && kind !== 'blunt') { sparks(p, 10); SFX.clang(p); } else SFX.hit(p, eff > 25);
+  const dir = o.dir ? o.dir.clone() : new V3(0, 0, 1);
+  if (eff > 2) { Blood.burst(p, dir, Math.min(70, eff * 1.6) * (metal ? 0.45 : 1), 2.5); if (eff > 18) SFX.squish(p); }
+  G.events.push({ pos: p.clone(), r: 16, t: G.time, type: 'violence' });
+  if (t.alive) { t.hp -= eff; t.combatT = 4; if (o.attacker) t.lastHitBy = o.attacker; }
+  const piece = SEG_PIECE[o.seg];
+  if (piece && !t.missing.has(piece)) {
+    const minEff = base === 'head' ? 18 : 10;
+    if (o.headPop && base === 'head' && eff > 30) t.explodeHead(dir);
+    else if ((kind === 'cut' || (kind === 'blunt' && dism > 0.1) || kind === 'pierce') && eff > minEff) {
+      let ch = dism * eff / 32 * (metal ? 0.45 : 1); if (t.alive && t.hp <= 0) ch *= 1.9; if (!t.alive) ch *= 1.6; if (base === 'head') ch *= 0.6;
+      if (Math.random() < ch) t.sever(piece, dir, o.attacker);
+    }
+  }
+  const kv = dir.clone().setY(0); if (kv.lengthSq() < 1e-6) kv.set(0, 0, 1); kv.normalize();
+  if (t.alive) {
+    if (t.hp <= 0) t.die(o.attacker, kv.clone().multiplyScalar(2 + o.knock * 0.5).add(new V3(0, 1.5, 0)), o.seg);
+    else {
+      t.applyImpulse(kv, o.knock * 0.35 + eff * 0.05);
+      if (t.state === 'active') {
+        if (t.combat.st === 'windup' || (t.combat.st === 'strike' && eff > 20)) { t.combat.st = 'stagger'; t.combat.t = 0; t.combat.dur = 0.35; }
+        if (t.drawing && eff > 8) t.drawing = false;
+        if (o.knock * eff > 230 || (kind === 'blunt' && eff > 28 && Math.random() < 0.5)) t.knockdown(kv.clone().multiplyScalar(o.knock * 0.6).add(new V3(0, 2, 0)));
+      }
+      if (t.ai) t.ai.onHit(o.attacker, eff);
+      t.pain(eff);
+    }
+  } else if (t.rag) t.rag.impulse(SEG_DEFS[o.seg], kv.clone().multiplyScalar(o.knock * 0.8 + 2));
+  return eff;
+}

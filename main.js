@@ -1,6 +1,7 @@
 // Sunder — desktop shell: launcher window, auto-updater, game window.
 const { app, BrowserWindow, ipcMain, shell, Menu } = require('electron');
 const path = require('path');
+const os = require('os');
 const { autoUpdater } = require('electron-updater');
 
 // Let the game's synthesized audio start without an extra click.
@@ -10,6 +11,7 @@ let launcherWin = null;
 let gameWin = null;
 let lastStatus = { state: 'idle' };
 let updateReady = false;
+let hosted = null; // local game server started from the launcher
 
 function sendStatus(status) {
   lastStatus = status;
@@ -34,7 +36,7 @@ function createLauncher() {
   launcherWin.on('closed', () => { launcherWin = null; if (!gameWin) app.quit(); });
 }
 
-function createGame() {
+function createGame(query) {
   if (gameWin) { gameWin.focus(); return; }
   gameWin = new BrowserWindow({
     width: 1600, height: 900, minWidth: 960, minHeight: 600,
@@ -42,7 +44,7 @@ function createGame() {
     icon: path.join(__dirname, 'build', 'icon.png'),
     webPreferences: { contextIsolation: true, nodeIntegration: false, backgroundThrottling: false }
   });
-  gameWin.loadFile(path.join(__dirname, 'game', 'index.html'));
+  gameWin.loadFile(path.join(__dirname, 'game', 'index.html'), { query: query || {} });
   // F11 toggles fullscreen; Ctrl+Shift+I opens devtools for debugging.
   gameWin.webContents.on('before-input-event', (e, input) => {
     if (input.type !== 'keyDown') return;
@@ -72,11 +74,28 @@ function setupUpdater() {
 }
 
 ipcMain.handle('get-info', () => ({ version: app.getVersion(), status: lastStatus, packaged: app.isPackaged }));
-ipcMain.on('play', () => createGame());
+ipcMain.on('play', (e, q) => createGame({ server: String((q && q.server) || ''), name: String((q && q.name) || '') }));
+function lanAddresses() {
+  const out = []; for (const list of Object.values(os.networkInterfaces())) for (const a of list || []) if (a.family === 'IPv4' && !a.internal) out.push(a.address);
+  return out;
+}
+ipcMain.handle('host', (e, opts) => new Promise(resolve => {
+  const port = (opts && +opts.port) || 7777;
+  if (hosted) return resolve({ ok: true, url: `ws://127.0.0.1:${hosted.port}`, lan: lanAddresses().map(a => `ws://${a}:${hosted.port}`) });
+  try {
+    const { start } = require('./server/server.js');
+    const srv = start({
+      port, save: path.join(app.getPath('userData'), 'world.json'), name: `${(opts && opts.name) || 'Player'}'s world`,
+      onListening: () => { hosted = srv; resolve({ ok: true, url: `ws://127.0.0.1:${port}`, lan: lanAddresses().map(a => `ws://${a}:${port}`) }); },
+      onError: err => resolve({ ok: false, error: err.code === 'EADDRINUSE' ? `Port ${port} is already in use (is another Sunder server running?).` : err.message })
+    });
+  } catch (err) { resolve({ ok: false, error: err.message }); }
+}));
 ipcMain.on('check-updates', () => { if (app.isPackaged) autoUpdater.checkForUpdates().catch(() => {}); });
 ipcMain.on('install-update', () => { if (updateReady) autoUpdater.quitAndInstall(false, true); });
 ipcMain.on('open-external', (e, url) => { if (/^https:\/\//.test(url)) shell.openExternal(url); });
 ipcMain.on('quit', () => app.quit());
+app.on('before-quit', () => { if (hosted) { try { hosted.stop(); } catch (e) { } hosted = null; } });
 
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) app.quit();

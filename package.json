@@ -1,7 +1,7 @@
 {
   "name": "sunder",
   "productName": "Sunder",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Top-down physics brawler with directional combat, ragdolls and gore.",
   "author": "SmoughTech",
   "license": "UNLICENSED",
@@ -11,11 +11,14 @@
     "start": "electron .",
     "dist": "electron-builder --win",
     "dist:all": "electron-builder --win --linux",
-    "release": "electron-builder --win --publish always"
+    "release": "electron-builder --win --publish always",
+    "server": "node server/server.js",
+    "build:client": "sh client/build.sh"
   },
   "dependencies": {
     "electron-updater": "^6.3.9",
-    "three": "0.128.0"
+    "three": "0.128.0",
+    "ws": "^8.18.0"
   },
   "devDependencies": {
     "electron": "^33.2.1",
@@ -34,6 +37,9 @@
       "preload.js",
       "launcher/**/*",
       "game/**/*",
+      "shared/**/*",
+      "server/**/*",
+      "!server/data/**",
       "package.json"
     ],
     "publish": [

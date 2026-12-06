@@ -1,0 +1,305 @@
+/* ================= UI, CAMERA, MAIN LOOP (client) ================= */
+const $ = id => document.getElementById(id);
+function spawnPickup() { } function onPlayerDeath() { } function fireProjectile() { } function castSpell() { }
+
+/* telegraph arrows over hostile NPCs winding up */
+const TELE = {};
+DIRS.forEach(d => {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  x.translate(64, 64); x.rotate({ right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 }[d]);
+  x.beginPath(); x.moveTo(46, 0); x.lineTo(2, -36); x.lineTo(2, -15); x.lineTo(-44, -15); x.lineTo(-44, 15); x.lineTo(2, 15); x.lineTo(2, 36); x.closePath();
+  x.fillStyle = '#ff3b2b'; x.strokeStyle = '#1a0805'; x.lineWidth = 8; x.stroke(); x.fill();
+  TELE[d] = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true });
+});
+
+/* doll + icon renderer */
+const DOLL_W = 248, DOLL_H = 380;
+const dollRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+dollRenderer.setPixelRatio(1); dollRenderer.setClearColor(0x000000, 0); dollRenderer.setSize(DOLL_W * 2, DOLL_H * 2, false);
+$('dollWrap').appendChild(dollRenderer.domElement);
+const dollScene = new THREE.Scene(); dollScene.environment = makeEnv(dollRenderer);
+dollScene.add(new THREE.HemisphereLight(0xfff4e0, 0x403020, 0.9));
+{ const dl = new THREE.DirectionalLight(0xffffff, 1.1); dl.position.set(2, 4, 3); dollScene.add(dl); const dl2 = new THREE.DirectionalLight(0xffd7a0, 0.5); dl2.position.set(-3, 2, -2); dollScene.add(dl2); }
+{ const disc = new THREE.Mesh(new THREE.CircleGeometry(0.75, 40), new THREE.MeshStandardMaterial({ color: 0x2a241c, roughness: 1 })); disc.rotation.x = -Math.PI / 2; dollScene.add(disc); }
+const dollCam = new THREE.PerspectiveCamera(28, DOLL_W / DOLL_H, 0.1, 30);
+const iconScene = new THREE.Scene(); iconScene.environment = dollScene.environment;
+iconScene.add(new THREE.HemisphereLight(0xfff4e0, 0x403020, 1.0)); { const dl = new THREE.DirectionalLight(0xffffff, 1.2); dl.position.set(2, 3, 4); iconScene.add(dl); }
+const iconCam = new THREE.PerspectiveCamera(30, 1, 0.01, 30);
+const ICONS = {};
+function makeIcon(id) {
+  const d = ITEMS[id] || {}; const model = buildItemModel(id);
+  if (d.slot === 'main') model.rotation.z = -Math.PI / 4;
+  if (d.slot === 'off') model.rotation.set(0, -0.4, 0);
+  if (id === 'branch' || id === 'log') model.rotation.set(0.4, 0.5, 0.3);
+  iconScene.add(model); model.updateMatrixWorld(true);
+  const b = new THREE.Box3().setFromObject(model); const c = b.getCenter(new V3()); const s = b.getSize(new V3()); const r = Math.max(s.x, s.y, s.z) * 0.5 + 0.01;
+  const dist = r / Math.tan(THREE.MathUtils.degToRad(15)) * 1.05;
+  const dir = d.slot === 'main' || d.slot === 'off' ? new V3(0, 0.15, 1) : new V3(0.35, 0.45, 1);
+  iconCam.position.copy(c).addScaledVector(dir.normalize(), dist); iconCam.lookAt(c);
+  dollRenderer.setSize(80, 80, false); dollRenderer.render(iconScene, iconCam);
+  const url = dollRenderer.domElement.toDataURL(); iconScene.remove(model); dollRenderer.setSize(DOLL_W * 2, DOLL_H * 2, false);
+  ICONS[id] = url; return url;
+}
+const icon = id => ICONS[id] || makeIcon(id);
+let dollChar = null;
+function refreshDoll() {
+  const y = Net.you; if (!y || !Net.app) return;
+  const yaw = dollChar ? dollChar.yaw : 0.4; if (dollChar) dollChar.dispose();
+  dollChar = new Character({ scene: dollScene, preview: true, team: 'player', name: 'doll', pos: new V3(0, 0, 0), yaw, equip: Object.assign({}, y.equip), skin: Net.app.skin, hair: Net.app.hair, hairStyle: Net.app.hairStyle, beard: Net.app.beard });
+  if (y.missing && y.missing.length) { dollChar.missing = new Set(y.missing); dollChar.rebuild(); }
+  dollChar.combatT = 1e9; dollChar.isPlayer = true; dollChar.snap();
+}
+function renderDoll(dt) {
+  if (!dollChar) return;
+  dollChar.yaw += dt * 0.5; dollChar.faceYaw = dollChar.yaw; dollChar.aim.set(Math.sin(dollChar.yaw) * 5, 1.1, Math.cos(dollChar.yaw) * 5);
+  for (const n of JOINTS) dollChar.prevJ[n].copy(dollChar.joints[n]);
+  dollChar.pose(dt); if (dollChar.cape) dollChar.cape.update(dt); dollChar.orient();
+  dollCam.position.set(0, 1.0, 4.3); dollCam.lookAt(0, 0.86, 0); dollRenderer.render(dollScene, dollCam);
+}
+
+/* ================= UI ================= */
+const INV_N = 16;
+const UI = {
+  drag: null, hoverKey: null, craftOpen: false, conOpen: false, chatOpen: false,
+  init() {
+    const grid = $('grid'); for (let i = 0; i < INV_N; i++) { const d = document.createElement('div'); d.className = 'cell'; d.dataset.idx = i; grid.appendChild(d); }
+    const panel = $('invPanel');
+    panel.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || !Net.you) return; const cell = e.target.closest('.cell'), slot = e.target.closest('.slot'); let id = null, src = null;
+      if (cell && Net.you.inv[+cell.dataset.idx]) { id = Net.you.inv[+cell.dataset.idx].id; src = { type: 'cell', idx: +cell.dataset.idx }; }
+      else if (slot && Net.you.equip[slot.dataset.slot]) { id = Net.you.equip[slot.dataset.slot]; src = { type: 'slot', slot: slot.dataset.slot }; }
+      if (!id) return; e.preventDefault(); this.drag = { id, src, sx: e.clientX, sy: e.clientY, moved: false };
+    });
+    addEventListener('pointermove', e => {
+      const dr = this.drag; if (!dr) return;
+      if (!dr.moved && Math.hypot(e.clientX - dr.sx, e.clientY - dr.sy) > 4) { dr.moved = true; const g = $('ghost'); g.src = icon(dr.id); g.classList.remove('hidden'); const s = (ITEMS[dr.id] || {}).slot; document.querySelectorAll('.slot').forEach(el => el.classList.toggle('can', el.dataset.slot === s)); }
+      if (!dr.moved) return; const g = $('ghost'); g.style.left = e.clientX + 'px'; g.style.top = e.clientY + 'px';
+      const el = document.elementFromPoint(e.clientX, e.clientY); document.querySelectorAll('.over').forEach(o => o.classList.remove('over'));
+      const tg = el && (el.closest('.slot') || el.closest('.cell') || el.closest('#dollWrap')); if (tg) tg.classList.add('over');
+      $('dropHint').classList.toggle('hidden', !!(el && el.closest('#invPanel')));
+    });
+    addEventListener('pointerup', e => {
+      const dr = this.drag; if (!dr) return; this.drag = null; $('ghost').classList.add('hidden'); $('dropHint').classList.add('hidden');
+      document.querySelectorAll('.over,.can').forEach(o => o.classList.remove('over', 'can')); if (!dr.moved) return;
+      this.handleDrop(dr, document.elementFromPoint(e.clientX, e.clientY));
+    });
+    panel.addEventListener('dblclick', e => { const cell = e.target.closest('.cell'), slot = e.target.closest('.slot'); if (cell && Net.you.inv[+cell.dataset.idx]) send({ t: 'inv', op: 'equip', idx: +cell.dataset.idx }); else if (slot) send({ t: 'inv', op: 'unequip', slot: slot.dataset.slot }); });
+    panel.addEventListener('mouseover', e => { if (!Net.you) return; const cell = e.target.closest('.cell'), slot = e.target.closest('.slot'); const s = cell ? Net.you.inv[+cell.dataset.idx] : null; const id = s ? s.id : slot ? Net.you.equip[slot.dataset.slot] : null; if (id !== this.hoverKey) { this.hoverKey = id; this.tip(id); } });
+    $('invClose').onclick = () => this.toggleInv(false);
+    $('inv').addEventListener('pointerdown', e => { if (e.target.id === 'inv' && !this.drag) this.toggleInv(false); });
+    $('inv').addEventListener('contextmenu', e => e.preventDefault());
+    $('craftClose').onclick = () => this.toggleCraft(false);
+    $('recipes').addEventListener('click', e => { const b = e.target.closest('button[data-r]'); if (b) send({ t: 'craft', id: b.dataset.r }); });
+    $('respawnBtn').onclick = () => send({ t: 'respawn' });
+    $('reconnectBtn').onclick = () => { $('disc').classList.add('hidden'); connect(Net.url, Net.name, Net.app); };
+    $('conInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter') { const v = e.target.value.trim(); if (v) { this.conLines(['> ' + (Net.admin || /^\d+$/.test(v) ? (Net.admin ? v : '••••') : v)], true); send({ t: 'cmd', text: v }); } e.target.value = ''; }
+      if (e.key === 'Escape' || e.key === '`' || e.key === '~') { e.preventDefault(); this.toggleConsole(false); }
+      e.stopPropagation();
+    });
+    $('chatInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter') { const v = e.target.value.trim(); if (v) send({ t: 'chat', text: v }); this.toggleChat(false); }
+      else if (e.key === 'Escape') this.toggleChat(false);
+      e.stopPropagation();
+    });
+    this.initConnect();
+  },
+  initConnect() {
+    const q = new URLSearchParams(location.search); let saved = {}; try { saved = JSON.parse(localStorage.getItem('sunder.profile') || '{}'); } catch (e) { }
+    const prof = Object.assign({ name: '', server: 'ws://localhost:7777', skin: SKINS[1], hair: HAIRS[0], hairStyle: 0, beard: false }, saved);
+    if (q.get('name')) prof.name = q.get('name'); if (q.get('server')) prof.server = q.get('server');
+    $('cName').value = prof.name; $('cServer').value = prof.server;
+    const sw = (el, list, key) => { el.innerHTML = list.map(c => `<span class="sw" data-c="${c}" style="background:#${c.toString(16).padStart(6, '0')}"></span>`).join(''); const mark = () => el.querySelectorAll('.sw').forEach(s => s.classList.toggle('on', +s.dataset.c === prof[key])); mark(); el.onclick = e => { const s = e.target.closest('.sw'); if (s) { prof[key] = +s.dataset.c; mark(); } }; };
+    sw($('cSkin'), SKINS, 'skin'); sw($('cHair'), HAIRS, 'hair');
+    const chips = () => { document.querySelectorAll('[data-hs]').forEach(c => c.classList.toggle('on', +c.dataset.hs === prof.hairStyle)); $('cBeard').classList.toggle('on', !!prof.beard); }; chips();
+    document.querySelectorAll('[data-hs]').forEach(c => c.onclick = () => { prof.hairStyle = +c.dataset.hs; chips(); }); $('cBeard').onclick = () => { prof.beard = !prof.beard; chips(); };
+    const go = () => {
+      prof.name = $('cName').value.trim() || 'Wanderer'; prof.server = $('cServer').value.trim() || 'ws://localhost:7777';
+      if (!/^wss?:\/\//.test(prof.server)) prof.server = 'ws://' + prof.server;
+      try { localStorage.setItem('sunder.profile', JSON.stringify(prof)); } catch (e) { }
+      SFX.init(); connect(prof.server, prof.name, { skin: prof.skin, hair: prof.hair, hairStyle: prof.hairStyle, beard: prof.beard });
+    };
+    $('cGo').onclick = go; [$('cName'), $('cServer')].forEach(el => el.addEventListener('keydown', e => { if (e.key === 'Enter') go(); e.stopPropagation(); }));
+  },
+  status(t, bad) { $('connErr').textContent = t; $('connErr').style.color = bad ? '#ff8a70' : 'var(--dim)'; },
+  connected() { $('connect').classList.add('hidden'); $('disc').classList.add('hidden'); feed(`Connected to ${Net.serverName}`, 'good'); },
+  disconnected(msg) { if (!$('connect').classList.contains('hidden')) { this.status(msg, true); return; } $('discMsg').textContent = msg; $('disc').classList.remove('hidden'); },
+  showDeath(by) { $('deathMsg').textContent = by ? `Killed by ${by}.` : 'You died.'; setTimeout(() => { if (Net.you && Net.you.dead) $('death').classList.remove('hidden'); }, 1300); },
+  hideDeath() { $('death').classList.add('hidden'); },
+  chatLine(from, text, flagged) {
+    const el = $('chatLog'); const d = document.createElement('div'); const b = document.createElement('b'); b.textContent = from + ': '; if (flagged) b.className = 'flag'; d.appendChild(b); d.appendChild(document.createTextNode(text));
+    el.appendChild(d); while (el.children.length > 8) el.firstChild.remove(); setTimeout(() => { d.style.opacity = 0; setTimeout(() => d.remove(), 1000); }, 12000);
+  },
+  conLines(lines, isInput) { const el = $('conLog'); for (const l of lines) { const d = document.createElement('div'); d.textContent = l; if (isInput) d.className = 'in'; el.appendChild(d); } el.scrollTop = el.scrollHeight; },
+  focus() { G.uiFocus = this.conOpen || this.chatOpen; if (G.uiFocus) { Input.keys = {}; Input.lDown = Input.rDown = false; } },
+  toggleConsole(on) { this.conOpen = on === undefined ? !this.conOpen : on; $('console').classList.toggle('hidden', !this.conOpen); if (this.conOpen) { if (!$('conLog').children.length) this.conLines(['Sunder debug console. Enter the access code to unlock commands.']); setTimeout(() => $('conInput').focus(), 0); } else $('conInput').blur(); this.focus(); },
+  toggleChat(on) { this.chatOpen = on === undefined ? !this.chatOpen : on; $('chatInput').classList.toggle('hidden', !this.chatOpen); if (this.chatOpen) setTimeout(() => $('chatInput').focus(), 0); else { $('chatInput').value = ''; $('chatInput').blur(); } this.focus(); },
+  toggleCraft(on) { this.craftOpen = on === undefined ? !this.craftOpen : on; $('craft').classList.toggle('hidden', !this.craftOpen); if (this.craftOpen) this.renderCraft(); },
+  toggleInv(on) {
+    if (on === undefined) on = !G.invOpen; if (on && (!Net.you || Net.you.dead)) return;
+    G.invOpen = on; $('inv').classList.toggle('hidden', !on);
+    if (on) { Input.lDown = Input.rDown = false; this.refresh(); refreshDoll(); } else this.tip(null);
+  },
+  have(k) { const y = Net.you; if (!y) return 0; if (k === 'branch') return y.carry && y.carry.type === 'branch' ? y.carry.n : 0; let n = 0; for (const s of y.inv) if (s && s.id === k) n += s.n; return n; },
+  renderCraft() {
+    $('recipes').innerHTML = SH.RECIPES.map(r => {
+      let ok = true; const need = Object.entries(r.needs).map(([k, n]) => { const h = this.have(k); if (h < n) ok = false; return `<span class="${h >= n ? 'ok' : 'no'}">${n} ${k}${n > 1 ? (k === 'branch' ? 'es' : 's') : ''} (${h})</span>`; }).join(' · ');
+      return `<div class="rec"><img src="${icon(r.id)}" alt=""><div class="info"><div class="nm">${r.name}</div><div class="need">${need}</div></div><button data-r="${r.id}" ${ok ? '' : 'disabled'}>Craft</button></div>`;
+    }).join('');
+  },
+  handleDrop(dr, el) {
+    const slotEl = el && el.closest('.slot'), cellEl = el && el.closest('.cell'), dollEl = el && el.closest('#dollWrap'), inPanel = el && el.closest('#invPanel'); const d = ITEMS[dr.id] || {};
+    if (slotEl || dollEl) {
+      if (dr.src.type !== 'cell') return;
+      if (!d.slot) { feed(`${d.name || dr.id} can't be equipped`, 'info'); return; }
+      if (slotEl && slotEl.dataset.slot !== d.slot) { feed(`${d.name} goes in the ${d.slot === 'main' ? 'main hand' : d.slot === 'off' ? 'off hand' : d.slot} slot`, 'info'); return; }
+      send({ t: 'inv', op: 'equip', idx: dr.src.idx });
+    } else if (cellEl) {
+      const idx = +cellEl.dataset.idx;
+      if (dr.src.type === 'cell') send({ t: 'inv', op: 'move', from: dr.src.idx, to: idx });
+      else send({ t: 'inv', op: 'unequip', slot: dr.src.slot, idx });
+    } else if (!inPanel) {
+      if (dr.src.type === 'cell') send({ t: 'inv', op: 'drop', idx: dr.src.idx, all: true }); else send({ t: 'inv', op: 'drop', slot: dr.src.slot });
+      SFX.thunk();
+    }
+  },
+  tip(id) {
+    const t = $('tip'); if (!id) { t.innerHTML = 'Hover an item to see its stats.'; return; }
+    const d = ITEMS[id] || { name: id }; let s = [];
+    if (d.wtype === 'melee') s = [`Damage <b>${d.dmg}</b>`, `Speed <b>${d.speed}</b>`, `Reach <b>${d.reach}m</b>`, `Type <b>${d.kind}</b>`, d.twoH ? '<b>Two-handed</b>' : 'One-handed'];
+    if (d.armor) for (const k in d.armor) s.push(`${k[0].toUpperCase() + k.slice(1)} armor <b>+${Math.round(d.armor[k] * 100)}%</b>`);
+    const esc = v => String(v).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+    t.innerHTML = `<div class="n">${esc(d.name)}</div><div class="c">${esc(d.cat || '')}</div><div class="s">${s.map(x => `<span>${x}</span>`).join('')}</div>${d.desc ? `<div style="margin-top:6px">${esc(d.desc)}</div>` : ''}`;
+  },
+  refresh() {
+    const y = Net.you; if (!y) return;
+    document.querySelectorAll('.cell').forEach(el => { const s = y.inv[+el.dataset.idx]; el.innerHTML = s ? `<img src="${icon(s.id)}" alt="">${s.n > 1 ? `<span class="cnt">${s.n}</span>` : ''}` : ''; el.classList.toggle('filled', !!s); });
+    document.querySelectorAll('.slot').forEach(el => { const id = y.equip[el.dataset.slot]; const lbl = el.querySelector('span').outerHTML; el.innerHTML = (id ? `<img src="${icon(id)}" alt="">` : '') + lbl; el.classList.toggle('filled', !!id); });
+    const c = me(); if (c) { const a = c.armor || { head: 0, torso: 0, arms: 0, legs: 0 }; $('armorSum').innerHTML = ['head', 'torso', 'arms', 'legs'].map(k => `<span>${k} <b>${Math.round(a[k] * 100)}%</b></span>`).join(''); }
+    const d = y.equip.main ? ITEMS[y.equip.main] : null; $('wicon').src = d ? icon(d.id) : ''; $('wicon').style.visibility = d ? 'visible' : 'hidden';
+    $('wname').textContent = d ? d.name : 'Bare hands';
+    $('whint').textContent = !d ? 'Punch, kick, carry. Craft tools with C.' : y.equip.main === 'stone_axe' ? 'LMB chop trees, branches and logs' : y.equip.main === 'stone_pick' ? 'LMB break boulders into stones' : 'LMB attack · RMB block';
+    if (this.craftOpen) this.renderCraft();
+    if (G.invOpen) refreshDoll();
+  }
+};
+
+/* ================= CAMERA & HUD ================= */
+const raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2(), aimPlane = new THREE.Plane(new V3(0, 1, 0), -1.05), _aimP = new V3();
+function mouseWorld() { ndc.set(Input.mx / innerWidth * 2 - 1, -(Input.my / innerHeight) * 2 + 1); raycaster.setFromCamera(ndc, camera); return raycaster.ray.intersectPlane(aimPlane, _aimP) || _aimP; }
+const CAM_OFF = new V3(0, 13.5, 8.6), _cam = new V3();
+function updateCamera(dt) {
+  const c = me(); const t = _cam.set(0, 0, 0);
+  if (c) { t.copy(c.state === 'active' || c.state === 'getup' ? c.pos : c.joints.pelvis).setY(0); if (c.alive && c.state === 'active') { t.x += clamp((c.aim.x - c.pos.x) * 0.18, -2.5, 2.5); t.z += clamp((c.aim.z - c.pos.z) * 0.18, -2.5, 2.5); } }
+  G.camTarget.lerp(t, 1 - Math.exp(-dt * 6)); G.zoom = clamp(G.zoom + Input.wheel * 0.08, 0.5, 1.8);
+  camera.position.copy(G.camTarget).addScaledVector(CAM_OFF, G.zoom);
+  if (G.shake > 0) { camera.position.x += rand(-1, 1) * G.shake * 0.5; camera.position.y += rand(-1, 1) * G.shake * 0.3; camera.position.z += rand(-1, 1) * G.shake * 0.5; G.shake = Math.max(0, G.shake - dt * 1.8); }
+  camera.lookAt(G.camTarget.x, 0.6, G.camTarget.z);
+}
+let hudT = 0;
+function fmtTime(h) { const hh = Math.floor(h), mm = Math.floor((h - hh) * 60); const part = h < 5 ? 'Night' : h < 7 ? 'Dawn' : h < 12 ? 'Morning' : h < 17 ? 'Afternoon' : h < 19.5 ? 'Dusk' : 'Night'; return `${part} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`; }
+function updateHUD(dt, h) {
+  const ret = $('reticle'); ret.style.left = Input.mx + 'px'; ret.style.top = Input.my + 'px';
+  const c = me(), y = Net.you; if (!c || !y) return;
+  ret.className = c.combat.st === 'block' ? 'blk' : 'atk';
+  ret.querySelectorAll('.ar').forEach(a => a.classList.toggle('on', a.classList.contains(c.combat.st === 'block' ? c.combat.blockDir : Input.dir)));
+  hudT -= dt; if (hudT > 0) return; hudT = 0.1;
+  $('hpfill').style.width = Math.max(0, y.hp / y.maxHp * 100) + '%';
+  const st = []; if (y.bleed) st.push('Bleeding'); if (y.st === 'kd') st.push('Knocked down'); if (y.st === 'down') st.push('Downed — bleeding out');
+  if (y.missing && y.missing.length) st.push('Missing: ' + y.missing.map(m => PIECE_NAME[m]).join(', '));
+  $('status').textContent = st.join(' · ');
+  const fb = $('flagbox'); if (y.flag > 0) { fb.style.display = 'block'; fb.textContent = `⚑ Flagged criminal — ${Math.floor(y.flag / 60)}:${String(y.flag % 60).padStart(2, '0')}`; } else fb.style.display = 'none';
+  $('carry').textContent = y.carry ? (y.carry.type === 'log' ? 'Carrying a log · G to drop' : `Carrying ${y.carry.n}/12 branches · G drop one, Shift+G drop all`) : '';
+  $('clock').textContent = fmtTime(h);
+  let pl = 0; for (const e of Net.chars.values()) if (e.look.kind === 'player' && e.c.alive) pl++;
+  $('netinfo').textContent = `${Net.serverName} · ${pl} online${Net.admin ? ' · admin' : ''}`;
+  // context prompt
+  const pr = $('prompt'); let txt = '';
+  if (c.state === 'active' && !G.invOpen) {
+    const it = Items.nearest(c.pos.x, c.pos.z, 1.9);
+    if (it) {
+      if (it.type === 'bag') txt = `<kbd>E</kbd> Loot ${it.owner ? it.owner + "'s " : ''}bag${it.owner && it.owner !== Net.name ? ' <span style="color:#ff8a70">(crime unless they were flagged)</span>' : ''}`;
+      else if (it.type === 'branch') txt = y.carry && y.carry.type === 'log' ? 'Hands full (G to drop the log)' : `<kbd>E</kbd> Pick up branch (${y.carry ? y.carry.n : 0}/12)`;
+      else if (it.type === 'log') txt = y.carry ? 'Drop what you carry first (G)' : '<kbd>E</kbd> Pick up log';
+      else txt = `<kbd>E</kbd> Pick up ${(ITEMS[it.type] || { name: it.type }).name}`;
+    } else if (y.carry && y.carry.type === 'branch' && !y.equip.main) txt = '<kbd>C</kbd> Craft a stone axe (1 branch + 2 stones)';
+  }
+  if (txt) { pr.style.display = 'block'; pr.innerHTML = txt; } else pr.style.display = 'none';
+}
+
+/* ================= INPUT ================= */
+function updateDir(dt) {
+  const f = Input.flick; if (f.length() > 16) { Input.dir = Math.abs(f.x) > Math.abs(f.y) ? (f.x < 0 ? 'left' : 'right') : (f.y < 0 ? 'up' : 'down'); f.set(0, 0); }
+  f.multiplyScalar(Math.exp(-dt * 10));
+  const P = Input.pressed; if (P.ArrowLeft) Input.dir = 'left'; if (P.ArrowRight) Input.dir = 'right'; if (P.ArrowUp) Input.dir = 'up'; if (P.ArrowDown) Input.dir = 'down';
+}
+addEventListener('keydown', e => {
+  if (!Net.connected) return;
+  if (e.code === 'Backquote') { e.preventDefault(); UI.toggleConsole(); return; }
+  if (G.uiFocus) return;
+  if (e.code === 'Enter') { e.preventDefault(); UI.toggleChat(true); return; }
+  if (e.repeat) return;
+  const y = Net.you;
+  switch (e.code) {
+    case 'KeyI': case 'Tab': UI.toggleInv(); break;
+    case 'Escape': if (G.invOpen) UI.toggleInv(false); else if (UI.craftOpen) UI.toggleCraft(false); break;
+    case 'KeyC': UI.toggleCraft(); break;
+    case 'KeyH': $('helpPanel').classList.toggle('hidden'); break;
+    case 'KeyM': SFX.muted = !SFX.muted; feed(SFX.muted ? 'Sound muted' : 'Sound on', 'info'); break;
+    case 'KeyR': if (y && y.dead) send({ t: 'respawn' }); break;
+    case 'KeyE': if (!G.invOpen) queueAction('use', 1); break;
+    case 'KeyG': if (!G.invOpen) queueAction('drop', e.shiftKey ? 'all' : 1); break;
+    case 'KeyF': if (!G.invOpen) queueAction('kick', 1); break;
+  }
+});
+function playerActions() {
+  const c = me(), y = Net.you; if (!c || !y || G.uiFocus || G.invOpen) return;
+  if (Input.lPress && c.state === 'active' && !y.carry) {
+    queueAction('atk', Input.dir);
+    if (c.combat.st === 'idle' || c.combat.st === 'block') { const d = c.mainDef; const sp = d && d.wtype === 'melee' ? d.speed : 1.7; c.combat.st = 'windup'; c.combat.dir = Input.dir; c.combat.t = 0; c.combat.dur = 0.3 / sp; Net.localAtk = 0.3; }
+  }
+}
+
+/* ================= MAIN LOOP ================= */
+let last = performance.now(), acc = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  let h = 12;
+  if (Net.connected) {
+    G.time += dt; if (!G.uiFocus) updateDir(dt);
+    for (const e of Net.chars.values()) for (const n of JOINTS) e.c.prevJ[n].copy(e.c.joints[n]);
+    playerActions(); predict(dt); interpolate();
+    for (const e of Net.chars.values()) e.c.netUpdate(dt);
+    acc += dt; let n = 0;
+    while (acc >= RAG_H && n < 4) { for (const e of Net.chars.values()) if (e.c.rag && !e.c.gone) e.c.rag.step(); for (const g of G.gibs) g.rag.step(); acc -= RAG_H; n++; }
+    if (n >= 4) acc = 0;
+    for (const e of Net.chars.values()) { e.c.syncJoints(); if (e.c.cape) e.c.cape.update(dt); }
+    for (const g of G.gibs) g.update(dt); while (G.gibs.length > 70) G.gibs.shift().dispose();
+    Blood.update(dt); FXB.update(dt); FXS.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt);
+    // keep the number of corpses bounded on the client
+    const dead = [...Net.chars.values()].filter(e => !e.c.alive && e.id !== Net.myId); if (dead.length > 45) removeChar(dead.sort((a, b) => b.c.deadT - a.c.deadT)[0].id);
+    for (const e of Net.chars.values()) {
+      const c = e.c; c.orient();
+      if (e.look.team === 'bandit' && c.weaponObj) {
+        const mc = me(); const show = c.alive && c.state === 'active' && c.combat.st === 'windup' && mc && c.pos.distanceTo(mc.pos) < 14;
+        if (show) { if (!c.tele) { c.tele = new THREE.Sprite(TELE.left); c.tele.scale.set(0.55, 0.55, 0.55); c.tele.renderOrder = 5; scene.add(c.tele); } c.tele.material = TELE[MIRROR[c.combat.dir]]; c.tele.visible = true; c.tele.position.copy(c.joints.headTop).y += 0.75; }
+        else if (c.tele) c.tele.visible = false;
+      }
+      if (c.tag) c.tag.visible = c.alive;
+    }
+    for (const g of G.gibs) g.sync();
+    h = applyDayNight();
+  }
+  flashT = Math.max(0, flashT - dt * 1.5); $('flash').style.opacity = flashT;
+  updateCamera(dt); updateHUD(dt, h);
+  renderer.render(scene, camera);
+  if (G.invOpen) renderDoll(dt);
+  Input.lPress = false; Input.pressed = {}; Input.wheel = 0;
+}
+
+/* ================= INIT ================= */
+World.build();
+UI.init();
+camera.position.set(0, 14, 9); camera.lookAt(0, 0, 0);
+requestAnimationFrame(frame);

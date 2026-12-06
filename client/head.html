@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sunder</title>
+<style>
+:root{--gold:#d9b25f;--gold2:#f3d998;--ink:#e9e2d0;--dim:#9a927f;--panel:rgba(18,16,13,.92);--line:rgba(217,178,95,.35);--red:#b3261e;--blue:#4a8fe0}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);font:13px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;user-select:none;-webkit-user-select:none}
+#game{position:fixed;inset:0}
+#game canvas{display:block;cursor:none}
+.serif{font-family:Georgia,'Palatino Linotype',serif}
+#hud{position:fixed;inset:0;pointer-events:none}
+#hpwrap{position:absolute;left:18px;top:16px;width:260px}
+#hpwrap .lbl{font:600 10px/1 system-ui;letter-spacing:.18em;color:var(--dim);margin-bottom:5px}
+#hpbar{height:12px;background:rgba(0,0,0,.55);border:1px solid var(--line);border-radius:2px;overflow:hidden}
+#hpfill{height:100%;width:100%;background:linear-gradient(90deg,#7d1410,#d0362a);transition:width .12s}
+#status{margin-top:6px;font-size:12px;color:#f0a08f;min-height:16px;text-shadow:0 1px 2px #000}
+#weaponbox{position:absolute;left:18px;top:64px;display:flex;gap:10px;align-items:center;background:rgba(0,0,0,.4);border:1px solid var(--line);padding:6px 10px 6px 6px;border-radius:3px}
+#weaponbox img{width:40px;height:40px;background:rgba(255,255,255,.04);border-radius:2px}
+#wname{font-family:Georgia,serif;font-size:15px;color:var(--gold2)}
+#whint{font-size:11px;color:var(--dim)}
+#stats{position:absolute;right:18px;top:16px;font-size:12px;color:var(--dim);text-align:right;text-shadow:0 1px 2px #000}
+#stats b{color:var(--ink)}
+#feed{position:absolute;right:18px;top:40px;display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+#feed div{background:rgba(0,0,0,.55);border-left:2px solid var(--red);padding:3px 9px;font-size:12px;animation:fin .2s ease-out;transition:opacity .5s}
+#feed div.good{border-color:var(--gold)}
+#feed div.info{border-color:#888}
+@keyframes fin{from{transform:translateX(20px);opacity:0}}
+#prompt{position:absolute;left:50%;bottom:74px;transform:translateX(-50%);background:rgba(0,0,0,.65);border:1px solid var(--line);padding:7px 14px;border-radius:3px;font-size:14px;display:none;white-space:nowrap}
+#prompt kbd,#bottomhint kbd,.help kbd{display:inline-block;min-width:18px;padding:1px 5px;border:1px solid var(--gold);border-radius:3px;color:var(--gold2);font:600 11px/1.3 system-ui;text-align:center;margin-right:3px}
+#bottomhint{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);font-size:12px;color:var(--dim);background:rgba(0,0,0,.4);padding:6px 12px;border-radius:3px;white-space:nowrap;text-shadow:0 1px 2px #000}
+#reticle{position:absolute;width:64px;height:64px;margin:-32px 0 0 -32px;left:50%;top:50%}
+#reticle .core{position:absolute;left:29px;top:29px;width:6px;height:6px;border-radius:50%;background:#fff;box-shadow:0 0 4px #000}
+#reticle .ar{position:absolute;width:0;height:0;border:8px solid transparent;opacity:.35;filter:drop-shadow(0 0 2px #000)}
+#reticle .ar.up{left:24px;top:-2px;border-bottom:11px solid #fff;border-top:0}
+#reticle .ar.down{left:24px;bottom:-2px;border-top:11px solid #fff;border-bottom:0}
+#reticle .ar.left{top:24px;left:-2px;border-right:11px solid #fff;border-left:0}
+#reticle .ar.right{top:24px;right:-2px;border-left:11px solid #fff;border-right:0}
+#reticle .ar.on{opacity:1}
+#reticle.atk .ar.on.up{border-bottom-color:var(--gold2)}#reticle.atk .ar.on.down{border-top-color:var(--gold2)}#reticle.atk .ar.on.left{border-right-color:var(--gold2)}#reticle.atk .ar.on.right{border-left-color:var(--gold2)}
+#reticle.blk .ar.on.up{border-bottom-color:#7fc0ff}#reticle.blk .ar.on.down{border-top-color:#7fc0ff}#reticle.blk .ar.on.left{border-right-color:#7fc0ff}#reticle.blk .ar.on.right{border-left-color:#7fc0ff}
+#reticle.blk .core{background:#7fc0ff;width:10px;height:10px;left:27px;top:27px}
+#reticle.ranged .ar{display:none}
+#reticle .ring{position:absolute;inset:14px;border-radius:50%;display:none}
+#reticle.ranged .ring{display:block}
+#flash{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 45%,rgba(160,0,0,.55));opacity:0;transition:opacity .25s}
+.overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(8,7,6,.72)}
+.hidden{display:none!important}
+.card{background:var(--panel);border:1px solid var(--line);padding:28px 34px;max-width:620px;border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.card h1{font-family:Georgia,serif;font-weight:normal;letter-spacing:.06em;color:var(--gold2);margin:0 0 4px;font-size:32px}
+.card .tag{color:var(--dim);margin-bottom:18px}
+.btn{pointer-events:auto;display:inline-block;background:linear-gradient(#3a2f1c,#241c10);color:var(--gold2);border:1px solid var(--gold);padding:10px 22px;font:600 14px Georgia,serif;letter-spacing:.08em;cursor:pointer;border-radius:3px}
+.btn:hover{background:linear-gradient(#4a3c22,#2e2414)}
+.help{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;font-size:13px;margin:12px 0 20px}
+.help .k{white-space:nowrap;text-align:right}
+#helpPanel{position:fixed;right:18px;bottom:54px;width:330px;pointer-events:none}
+#helpPanel .card{padding:14px 18px}
+#helpPanel .help{margin:0;font-size:12px}
+#death h1{color:#e05a4a}
+/* Inventory */
+#inv{position:fixed;inset:0;background:rgba(6,5,4,.62);display:flex;align-items:center;justify-content:center}
+#invPanel{background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 30px 80px rgba(0,0,0,.7);width:min(980px,96vw)}
+#invHead{display:flex;align-items:baseline;gap:14px;padding:12px 16px;border-bottom:1px solid var(--line)}
+#invHead .t{font-family:Georgia,serif;font-size:18px;letter-spacing:.12em;color:var(--gold2)}
+#invHead .sub{color:var(--dim);font-size:12px;flex:1}
+#invClose{background:none;border:1px solid var(--line);color:var(--ink);width:28px;height:28px;cursor:pointer;border-radius:3px}
+#invBody{display:flex;gap:16px;padding:16px}
+#doll{position:relative;width:440px;height:430px;flex:none;background:radial-gradient(ellipse at 50% 60%,rgba(217,178,95,.08),transparent 65%);border:1px solid rgba(255,255,255,.05);border-radius:3px}
+#dollWrap{position:absolute;left:96px;top:6px;width:248px;height:380px}
+#dollWrap canvas{width:248px!important;height:380px!important;display:block}
+#dollWrap.over{outline:2px dashed var(--gold);outline-offset:-4px}
+.slot{position:absolute;width:66px;height:66px;border:1px solid var(--line);background:rgba(0,0,0,.45);border-radius:3px;display:flex;align-items:center;justify-content:center}
+.slot>span{position:absolute;bottom:-15px;left:0;right:0;text-align:center;font-size:10px;letter-spacing:.12em;color:var(--dim);text-transform:uppercase}
+.slot img,.cell img{width:58px;height:58px;pointer-events:none}
+.slot.can{border-color:var(--gold2);box-shadow:0 0 10px rgba(243,217,152,.45)}
+.slot.over,.cell.over{background:rgba(217,178,95,.22)}
+.slot.filled,.cell.filled{cursor:grab}
+#armorSum{position:absolute;left:96px;right:96px;bottom:8px;display:flex;justify-content:space-between;font-size:11px;color:var(--dim)}
+#armorSum b{color:var(--ink);font-weight:600}
+#rightCol{flex:1;display:flex;flex-direction:column;gap:12px;min-width:0}
+#grid{display:grid;grid-template-columns:repeat(8,1fr);gap:5px}
+.cell{aspect-ratio:1;border:1px solid rgba(255,255,255,.08);background:rgba(0,0,0,.35);border-radius:3px;display:flex;align-items:center;justify-content:center;position:relative}
+.cell img{width:88%;height:88%}
+.cell:hover,.slot:hover{border-color:var(--gold)}
+#tip{min-height:96px;border-top:1px solid var(--line);padding-top:10px;font-size:12px;color:var(--dim)}
+#tip .n{font-family:Georgia,serif;font-size:16px;color:var(--gold2)}
+#tip .c{font-size:10px;letter-spacing:.15em;text-transform:uppercase;margin-bottom:6px}
+#tip .s{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--ink)}
+#dropHint{position:fixed;left:50%;top:18px;transform:translateX(-50%);background:rgba(120,20,15,.85);border:1px solid #e07060;padding:6px 14px;border-radius:3px;font-size:13px;pointer-events:none}
+#ghost{position:fixed;width:58px;height:58px;pointer-events:none;margin:-29px 0 0 -29px;z-index:10;filter:drop-shadow(0 4px 8px #000)}
+
+#topleft{position:absolute;left:18px;top:16px;width:270px}
+#clock{position:absolute;left:50%;top:14px;transform:translateX(-50%);font:600 13px Georgia,serif;color:var(--gold2);background:rgba(0,0,0,.45);border:1px solid var(--line);padding:5px 14px;border-radius:3px;text-shadow:0 1px 2px #000}
+#carry{margin-top:6px;font-size:12px;color:#e8dcc0;min-height:16px;text-shadow:0 1px 2px #000}
+#flagbox{display:none;margin-top:6px;font-size:12px;color:#ff8070;font-weight:600;text-shadow:0 1px 2px #000}
+#netinfo{position:absolute;right:18px;bottom:14px;font-size:11px;color:var(--dim);text-shadow:0 1px 2px #000}
+#chatLog{position:absolute;left:18px;bottom:54px;width:420px;display:flex;flex-direction:column;gap:2px;font-size:13px}
+#chatLog div{background:rgba(0,0,0,.45);padding:2px 8px;border-radius:2px;transition:opacity 1s}
+#chatLog b{color:var(--gold2)}#chatLog b.flag{color:#ff7060}
+#chatInput{position:fixed;left:18px;bottom:20px;width:420px;background:rgba(10,8,6,.92);border:1px solid var(--gold);color:var(--ink);font:14px system-ui;padding:8px 10px;border-radius:3px;outline:none;pointer-events:auto}
+#console{position:fixed;left:0;right:0;top:0;height:44vh;background:rgba(8,7,5,.94);border-bottom:1px solid var(--gold);display:flex;flex-direction:column;font:13px/1.45 ui-monospace,Consolas,monospace;z-index:20}
+#conLog{flex:1;overflow:auto;padding:10px 16px;white-space:pre-wrap;color:#d8d0bc}
+#conLog .in{color:var(--gold2)}
+#conInput{border:0;border-top:1px solid var(--line);background:rgba(0,0,0,.4);color:var(--ink);font:14px ui-monospace,Consolas,monospace;padding:10px 16px;outline:none}
+#craft{position:fixed;right:18px;top:80px;width:330px;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.6);pointer-events:auto}
+#craft h3{margin:0;padding:10px 14px;font:normal 15px Georgia,serif;letter-spacing:.12em;color:var(--gold2);border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
+#craft .hint{padding:8px 14px 0;font-size:11px;color:var(--dim)}
+.rec{display:flex;gap:10px;align-items:center;padding:8px 14px;border-bottom:1px solid rgba(255,255,255,.05)}
+.rec img{width:44px;height:44px;background:rgba(255,255,255,.04);border-radius:3px;flex:none}
+.rec .info{flex:1;min-width:0}.rec .nm{font-family:Georgia,serif;color:var(--ink);font-size:14px}
+.rec .need{font-size:11px;color:var(--dim)}.rec .need .ok{color:#9fd08a}.rec .need .no{color:#e08a70}
+.rec button{background:linear-gradient(#3a2f1c,#241c10);color:var(--gold2);border:1px solid var(--gold);padding:7px 12px;border-radius:3px;cursor:pointer;font:600 12px Georgia,serif}
+.rec button[disabled]{opacity:.4;cursor:default}
+.cnt{position:absolute;right:4px;bottom:2px;font:600 12px system-ui;color:#fff;text-shadow:0 1px 2px #000}
+#connect .row{display:flex;gap:10px;align-items:center;margin:8px 0}
+#connect label{width:90px;color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:.1em}
+#connect input{flex:1;background:rgba(0,0,0,.4);border:1px solid var(--line);color:var(--ink);font:15px system-ui;padding:8px 10px;border-radius:3px;outline:none}
+#connect input:focus{border-color:var(--gold)}
+.swatches{display:flex;gap:6px;flex-wrap:wrap}
+.sw{width:26px;height:26px;border-radius:50%;border:2px solid transparent;cursor:pointer}
+.sw.on{border-color:var(--gold2)}
+.chip{background:rgba(0,0,0,.4);border:1px solid var(--line);color:var(--ink);padding:5px 10px;border-radius:3px;cursor:pointer;font-size:12px}
+.chip.on{border-color:var(--gold2);color:var(--gold2)}
+#connErr{color:#ff8a70;min-height:18px;margin-top:6px;font-size:13px}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="flash"></div>
+<div id="hud">
+  <div id="topleft">
+    <div id="hpwrap" style="position:static;width:auto"><div class="lbl">HEALTH</div><div id="hpbar"><div id="hpfill"></div></div><div id="status"></div></div>
+    <div id="flagbox"></div>
+    <div id="carry"></div>
+  </div>
+  <div id="weaponbox" style="top:auto;bottom:54px;left:auto;right:18px"><img id="wicon" alt=""><div><div id="wname">Bare hands</div><div id="whint"></div></div></div>
+  <div id="clock">Day</div>
+  <div id="feed"></div>
+  <div id="chatLog"></div>
+  <div id="prompt"></div>
+  <div id="bottomhint"><kbd>WASD</kbd>move <kbd>LMB</kbd>attack/chop <kbd>RMB</kbd>block <kbd>E</kbd>pick up <kbd>G</kbd>drop <kbd>C</kbd>craft <kbd>I</kbd>inventory <kbd>Enter</kbd>chat <kbd>H</kbd>help</div>
+  <div id="netinfo"></div>
+  <div id="reticle"><div class="ar up"></div><div class="ar down"></div><div class="ar left"></div><div class="ar right"></div><div class="ring"></div><div class="core"></div></div>
+  <div id="helpPanel" class="hidden"><div class="card"><div class="help">
+    <span class="k"><kbd>WASD</kbd></span><span>Move · <kbd>Shift</kbd> sprint</span>
+    <span class="k">Mouse</span><span>Aim. Flick ← → ↑ ↓ (or arrow keys) to pick a swing direction</span>
+    <span class="k"><kbd>LMB</kbd></span><span>Attack, chop trees and branches (axe), break rocks (pickaxe)</span>
+    <span class="k"><kbd>RMB</kbd></span><span>Block. Match the direction of the incoming swing</span>
+    <span class="k"><kbd>E</kbd> / <kbd>G</kbd></span><span>Pick up / drop one carried branch or the log (<kbd>Shift</kbd>+<kbd>G</kbd> drops all)</span>
+    <span class="k"><kbd>C</kbd> / <kbd>I</kbd></span><span>Crafting / inventory</span>
+    <span class="k"><kbd>F</kbd></span><span>Kick</span>
+    <span class="k"><kbd>Enter</kbd></span><span>Chat · <kbd>M</kbd> mute · wheel zoom</span>
+    <span class="k">Law</span><span>Attacking innocent people or looting someone else's bag flags you red. Guards attack flagged players.</span>
+  </div></div></div>
+</div>
+<div id="craft" class="hidden"><h3><span>CRAFTING</span><span style="cursor:pointer" id="craftClose">✕</span></h3><div class="hint">Branches come from your arms, stones from your inventory.</div><div id="recipes"></div></div>
+<div id="console" class="hidden"><div id="conLog"></div><input id="conInput" autocomplete="off" spellcheck="false" placeholder="Enter access code or command"></div>
+<input id="chatInput" class="hidden" maxlength="160" autocomplete="off" placeholder="Say something… (Enter to send, Esc to cancel)">
+<div id="connect" class="overlay"><div class="card" style="width:min(520px,94vw)">
+  <h1>SUNDER</h1>
+  <div class="tag">You wake up in the forest with nothing. Not even clothes.</div>
+  <div class="row"><label>Name</label><input id="cName" maxlength="16" placeholder="Your name"></div>
+  <div class="row"><label>Server</label><input id="cServer" placeholder="ws://localhost:7777"></div>
+  <div class="row"><label>Skin</label><div class="swatches" id="cSkin"></div></div>
+  <div class="row"><label>Hair</label><div class="swatches" id="cHair"></div></div>
+  <div class="row"><label>Style</label><div style="display:flex;gap:6px"><span class="chip" data-hs="0">Short</span><span class="chip" data-hs="1">Long</span><span class="chip" data-hs="2">Bald</span><span class="chip" id="cBeard">Beard</span></div></div>
+  <div style="margin-top:16px;display:flex;gap:12px;align-items:center"><div class="btn" id="cGo">ENTER THE WORLD</div><span id="connErr"></span></div>
+  <div style="margin-top:12px;color:var(--dim);font-size:11px">Contains cartoon blood and dismemberment. Sound is synthesized — press M to mute.</div>
+</div></div>
+<div id="death" class="overlay hidden"><div class="card" style="text-align:center">
+  <h1>YOU DIED</h1><div class="tag" id="deathMsg"></div>
+  <div class="btn" id="respawnBtn">WAKE UP AGAIN (R)</div>
+  <div style="margin-top:10px;color:var(--dim);font-size:12px">You'll respawn naked near the clearing. Your bag stays where you fell.</div>
+</div></div>
+<div id="disc" class="overlay hidden"><div class="card" style="text-align:center"><h1 style="color:#e08a70">DISCONNECTED</h1><div class="tag" id="discMsg"></div><div class="btn" id="reconnectBtn">RECONNECT</div></div></div>
+<div id="inv" class="hidden"><div id="invPanel">
+  <div id="invHead"><span class="t">INVENTORY</span><span class="sub">Drag onto a slot or the figure to equip · drag outside to drop · double-click to equip/unequip</span><button id="invClose">✕</button></div>
+  <div id="invBody">
+    <div id="doll">
+      <div id="dollWrap"></div>
+      <div class="slot" data-slot="head" style="left:14px;top:14px"><span>Head</span></div>
+      <div class="slot" data-slot="chest" style="left:14px;top:110px"><span>Body</span></div>
+      <div class="slot" data-slot="legs" style="left:14px;top:206px"><span>Legs</span></div>
+      <div class="slot" data-slot="feet" style="left:14px;top:302px"><span>Feet</span></div>
+      <div class="slot" data-slot="back" style="right:14px;top:14px"><span>Back</span></div>
+      <div class="slot" data-slot="hands" style="right:14px;top:110px"><span>Hands</span></div>
+      <div class="slot" data-slot="main" style="right:14px;top:206px"><span>Main hand</span></div>
+      <div class="slot" data-slot="off" style="right:14px;top:302px"><span>Off hand</span></div>
+      <div id="armorSum"></div>
+    </div>
+    <div id="rightCol"><div id="grid"></div><div id="tip">Hover an item to see its stats.</div></div>
+  </div>
+</div></div>
+<div id="dropHint" class="hidden">Release to drop on the ground</div>
+<img id="ghost" class="hidden" alt="">
+<script src="../node_modules/three/build/three.min.js"></script>
+<script src="../shared/shared.js"></script>
+<script>

@@ -11,11 +11,21 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
 .wrap{display:grid;grid-template-columns:minmax(0,1fr) 340px;height:100%}
 .hero{position:relative;overflow:hidden;background:radial-gradient(ellipse at 30% 70%,#3a2a18 0%,#1a150f 55%,#0f0c09 100%)}
 .hero svg{position:absolute;inset:0;width:100%;height:100%}
-.title{position:absolute;left:44px;bottom:150px}
+.title{position:absolute;left:44px;bottom:250px}
 .title h1{margin:0;font:normal 54px/1 Georgia,"Palatino Linotype",serif;letter-spacing:.08em;color:var(--gold2);text-shadow:0 3px 18px rgba(0,0,0,.7)}
 .title p{margin:10px 0 0;color:var(--dim);max-width:440px}
-.playbar{position:absolute;left:44px;right:44px;bottom:40px;display:flex;align-items:center;gap:18px}
-.play{appearance:none;border:1px solid var(--gold);background:linear-gradient(#5a4320,#2e2312);color:var(--gold2);font:600 20px Georgia,serif;letter-spacing:.14em;padding:16px 48px;border-radius:3px;cursor:pointer;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+.playbar{position:absolute;left:44px;right:44px;bottom:34px;display:flex;flex-direction:column;gap:10px}
+.fields{display:flex;gap:10px;flex-wrap:wrap}
+.fields label{display:flex;flex-direction:column;gap:4px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+.fields input{background:rgba(0,0,0,.45);border:1px solid var(--line);color:var(--ink);font:15px system-ui;padding:9px 11px;border-radius:3px;outline:none;width:200px}
+.fields input:focus{border-color:var(--gold)}
+.btns{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.join{appearance:none;border:1px solid var(--gold);background:rgba(0,0,0,.45);color:var(--gold2);font:600 16px Georgia,serif;letter-spacing:.12em;padding:14px 28px;border-radius:3px;cursor:pointer}
+.join:hover{background:rgba(60,45,20,.6)}
+.hostinfo{font-size:12px;color:var(--dim);min-height:16px}
+.hostinfo b{color:var(--gold2);font-weight:600;user-select:text}
+.statusrow{display:flex;gap:12px;align-items:center}
+.play{appearance:none;border:1px solid var(--gold);background:linear-gradient(#5a4320,#2e2312);color:var(--gold2);font:600 18px Georgia,serif;letter-spacing:.14em;padding:15px 36px;border-radius:3px;cursor:pointer;box-shadow:0 8px 30px rgba(0,0,0,.5)}
 .play:hover{background:linear-gradient(#6b5228,#3a2c16)}
 .play:focus-visible,.sec:focus-visible{outline:2px solid var(--gold2);outline-offset:3px}
 .play[disabled]{opacity:.5;cursor:default}
@@ -71,17 +81,27 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
     </svg>
     <div class="title">
       <h1>SUNDER</h1>
-      <p>Directional melee, bows, wands, armor, ragdolls and a lot of blood. Prototype build.</p>
+      <p>Wake up with nothing. Chop, carry, craft and fight in a shared medieval world. Prototype build.</p>
     </div>
     <div class="playbar">
-      <button class="play" id="play">PLAY</button>
-      <div class="status">
-        <div class="line" id="statusLine">Starting…</div>
-        <div class="sub" id="statusSub"></div>
-        <div class="bar" id="bar"><i id="barFill"></i></div>
+      <div class="fields">
+        <label>Your name<input id="pname" maxlength="16" placeholder="Wanderer"></label>
+        <label>Server to join<input id="paddr" placeholder="ws://192.168.1.20:7777"></label>
       </div>
-      <button class="sec" id="restart" hidden>Restart &amp; update</button>
-      <button class="sec" id="check">Check for updates</button>
+      <div class="btns">
+        <button class="play" id="host">HOST &amp; PLAY</button>
+        <button class="join" id="join">JOIN</button>
+        <span class="hostinfo" id="hostinfo">Host runs a server on this computer. Friends join with your address.</span>
+      </div>
+      <div class="statusrow">
+        <div class="status">
+          <div class="line" id="statusLine">Starting…</div>
+          <div class="sub" id="statusSub"></div>
+          <div class="bar" id="bar"><i id="barFill"></i></div>
+        </div>
+        <button class="sec" id="restart" hidden>Restart &amp; update</button>
+        <button class="sec" id="check">Check for updates</button>
+      </div>
     </div>
   </div>
   <aside class="side">
@@ -94,6 +114,17 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
 {
   // Notes for builds already installed. New release notes come from the GitHub release text.
   const LOCAL_NOTES = [
+    { v: '0.2.0', items: [
+      'Multiplayer: Host & Play runs a world on your computer; friends join with your address.',
+      'New survival start: you wake up naked in a forest of trees, rocks, branches and stones.',
+      'Trees fall over physically. Chop off the branches, then chop the trunk into logs.',
+      'Carry up to 12 branches or one log in your arms (E to pick up, G to drop).',
+      'Craft a stone axe, pickaxe, knife, club or wooden spear (C). Break boulders for stone.',
+      'Day and night cycle. The world and your inventory are saved.',
+      'Law: attacking innocents or looting someone else\'s bag flags you; guards hunt flagged players.',
+      'Debug console on the tilde key (code required).',
+      'Rounder, more head-shaped heads.'
+    ] },
     { v: '0.1.0', items: [
       'First installable build with an auto-updating launcher.',
       'Single-player arena: civilians, soldiers, allies, loot rain and 6v6 battles from the spawn buttons.',
@@ -137,12 +168,27 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
   renderNotes();
   window.launcher.getInfo().then(info => { $('ver').textContent = info.version; setStatus(info.status); });
   window.launcher.onStatus(setStatus);
-  $('play').onclick = () => window.launcher.play();
+  let prof = {}; try { prof = JSON.parse(localStorage.getItem('sunder.launcher') || '{}'); } catch (e) { }
+  $('pname').value = prof.name || ''; $('paddr').value = prof.addr || '';
+  const saveProf = () => { try { localStorage.setItem('sunder.launcher', JSON.stringify({ name: $('pname').value.trim(), addr: $('paddr').value.trim() })); } catch (e) { } };
+  const nameVal = () => $('pname').value.trim() || 'Wanderer';
+  $('host').onclick = async () => {
+    saveProf(); $('host').disabled = true; $('hostinfo').textContent = 'Starting your world…';
+    const r = await window.launcher.host({ name: nameVal() });
+    $('host').disabled = false;
+    if (!r.ok) { $('hostinfo').textContent = r.error; return; }
+    $('hostinfo').innerHTML = r.lan && r.lan.length ? `Your world is running. Friends on your network join with <b>${esc(r.lan[0])}</b>` : 'Your world is running.';
+    window.launcher.play({ server: r.url, name: nameVal() });
+  };
+  $('join').onclick = () => {
+    let a = $('paddr').value.trim(); if (!a) { $('paddr').focus(); $('hostinfo').textContent = 'Enter the server address to join, e.g. ws://192.168.1.20:7777'; return; }
+    if (!/^wss?:\/\//.test(a)) a = 'ws://' + a; if (!/:\d+$/.test(a.replace(/\/$/, ''))) a = a.replace(/\/$/, '') + ':7777';
+    $('paddr').value = a; saveProf(); window.launcher.play({ server: a, name: nameVal() });
+  };
   $('restart').onclick = () => window.launcher.installUpdate();
   $('check').onclick = () => window.launcher.checkUpdates();
   $('releases').onclick = () => window.launcher.openExternal('https://github.com/SmoughTech/Sunder/releases');
-  addEventListener('keydown', e => { if (e.key === 'Enter') window.launcher.play(); });
-  $('play').focus();
+  $('pname').focus();
 }
 </script>
 </body>

@@ -40,15 +40,14 @@ To build the installer on your own machine, run `npm run dist`. It ends up at `d
 ## Publishing a release (players get it automatically)
 
 1. Change `"version"` in `package.json`, for example from `0.1.0` to `0.1.1`. Also add a line to `LOCAL_NOTES` in `launcher/index.html` if you like.
-2. Commit, then tag with the **same** version number, prefixed with `v`:
+2. Commit and push to `main`:
 
    ```
    git commit -am "v0.1.1"
-   git tag v0.1.1
-   git push --follow-tags
+   git push
    ```
 
-3. GitHub Actions (the **Actions** tab) builds the Windows installer and creates the release. It takes about five minutes.
+3. GitHub Actions (the **Actions** tab) sees the new version number, builds the Windows installer, and creates release `v0.1.1`. It takes about five minutes. A push that doesn't change the version doesn't release anything.
 4. Optional: edit the release text on GitHub. The launcher shows it as patch notes.
 
 The next time anyone opens the launcher, it finds the new version, downloads it with a progress bar, and offers **Restart & update**. If a player ignores that, the update installs the next time they quit.
@@ -58,6 +57,6 @@ The next time anyone opens the launcher, it finds the new version, downloads it 
 ## Things to know
 
 - **"Windows protected your PC" warning:** the installer isn't code-signed, so SmartScreen warns on first run. Players click **More info → Run anyway**. Buying a code-signing certificate removes this; electron-builder picks it up from the `CSC_LINK` and `CSC_KEY_PASSWORD` secrets.
-- **The tag and version must match.** Releases are published under `v` + the `package.json` version. Pushing tag `v0.2.0` while the file still says `0.1.9` publishes the wrong number.
+- **Never reuse a version number.** If `v0.1.1` already exists, the workflow skips the build. Bump the number for every release.
 - **Mac and Linux:** Linux AppImage builds work. Uncomment the Linux job in the workflow, or run `npm run dist:all`. Mac auto-update requires a paid Apple developer account for signing, so it's left out for now.
 - **Controls in the game window:** F11 toggles fullscreen. Ctrl+Shift+I opens developer tools if something breaks. Closing the game window returns to the launcher.

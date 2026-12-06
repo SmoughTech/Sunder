@@ -8,7 +8,7 @@ preload.js                    safe bridge between the launcher page and the shel
 launcher/index.html           launcher screen (Play button, update progress, patch notes)
 game/index.html               the game itself
 build/icon.png                app icon
-.github/workflows/release.yml builds and publishes installers when you push a version tag
+.github/workflows/release.yml builds and publishes installers when the version changes
 ```
 
 ## One-time setup

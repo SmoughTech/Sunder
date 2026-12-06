@@ -233,6 +233,7 @@ function tagColor(e) { if (e.flagged) return '#ff5a4a'; if (e.look.team === 'ban
 function refreshTag(e) {
   const c = e.c; if (c.tag) { c.scene.remove(c.tag); c.tag = null; }
   if (c.beast) { if (!e.look.owner) return; c.tag = makeTag(`${e.look.owner}'s ${e.look.name.toLowerCase()}`, e.look.owner === Net.name ? '#b8f0a0' : '#d8d0b8'); c.tag.scale.multiplyScalar(0.8); c.scene.add(c.tag); return; }
+  if (e.look.job) { c.tag = makeTag(`${e.look.name} · ${e.look.job}` + (e.flagged ? ' ⚑' : ''), e.flagged ? '#ff5a4a' : e.look.home === Net.name ? '#b8f0a0' : '#d8d0b8'); c.tag.scale.multiplyScalar(0.85); c.scene.add(c.tag); return; }
   if (e.look.kind === 'civ' && !e.flagged) return;
   c.tag = makeTag(e.look.name + (e.flagged ? ' ⚑' : ''), tagColor(e)); c.scene.add(c.tag);
 }

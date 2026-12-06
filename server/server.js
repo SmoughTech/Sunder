@@ -10,7 +10,7 @@ const S = require('../shared/shared.js');
 const { WEAPONS, ITEMS, CARRY, RECIPES, DIRS, MIRROR, HALF, TREE_TYPES, BUILDS, STATIONS, FUEL, PLANTS, STA, INV_SIZE, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, SPECIES, HORSE } = S;
 const TOWN = S.genTown();
 
-const VERSION = '0.14.0';
+const VERSION = '0.15.0';
 const TICK = 1 / 30, SNAP_EVERY = 2, VIEW = 70, MAX_PLAYERS = 64;
 const rand = (a, b) => a + Math.random() * (b - a);
 const randi = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
@@ -373,7 +373,7 @@ function start(opts = {}) {
     for (const [s, w] of tbl) { r -= w; if (r <= 0) return (s === 'torso' || s === 'head') ? s : s + (Math.random() < 0.5 ? 'L' : 'R'); }
     return 'torso';
   }
-  function innocent(t, a) { if (!a || a === t) return false; if (t.sp) return !!(t.owner && a.kind === 'player' && a.name !== t.owner); if (t.team === 'bandit' || t.flagT > 0) return false; if (a.team === 'law' || a.team === 'bandit') return false; return true; }
+  function innocent(t, a) { if (!a || a === t) return false; if (a.kind === 'player' && t.kind === 'player' && duelOn(a.name, t.name)) { duelTouch(a.name, t.name); return false; } if (t.sp) return !!(t.owner && a.kind === 'player' && a.name !== t.owner); if (t.team === 'bandit' || t.flagT > 0) return false; if (a.team === 'law' || a.team === 'bandit') return false; return true; }
   function flag(c, why) { if (c.team === 'law' || c.team === 'bandit') return; const was = c.flagT > 0; c.flagT = 180; c.youDirty = true; if (!was) { c.msg(`You are flagged as a criminal (${why}). Guards will attack you.`, 'bad'); ev({ k: 'flag', id: c.id, on: 1 }); } }
   function hurt(t, a, o) {
     if (t.roll && t.roll.t > ROLL.i0 && t.roll.t < ROLL.i1) { ev({ k: 'dodge', id: t.id }); return 0; }
@@ -1417,6 +1417,71 @@ function start(opts = {}) {
     else c.ai = new FighterAI(c, Object.assign({}, pr, role ? { post: role.post, route: role.route, range: role.post ? 16 : 22 } : {}));
     return addChar(c);
   }
+  /* ---------------- parties, duels and trades ---------------- */
+  const DUEL_T = 300, PARTY_MAX = 6;
+  const reqs = new Map(), duels = new Map(), parties = new Map(), trades = new Map();
+  const pkey = (a, b) => [a, b].sort().join('|');
+  const playerNamed = n => { for (const c of W.chars.values()) if (c.kind === 'player' && c.client && c.name === n) return c; return null; };
+  const sendTo = (name, o) => { const c = playerNamed(name); if (c && c.client) send(c.client, o); };
+  function duelOn(a, b) { const d = duels.get(pkey(a, b)); return !!d && d.until > W.clock; }
+  function duelTouch(a, b) { const d = duels.get(pkey(a, b)); if (d) { d.until = W.clock + DUEL_T; for (const n of [a, b]) sendTo(n, { t: 'duel', with: n === a ? b : a, left: DUEL_T }); } }
+  function partyOf(name) { for (const p of parties.values()) if (p.members.has(name)) return p; return null; }
+  function partyLeave(name, quiet) {
+    const p = partyOf(name); if (!p) return; p.members.delete(name); sendTo(name, { t: 'party', members: [] });
+    for (const n of p.members) { if (!quiet) sendTo(n, { t: 'msg', text: `${name} left the party.`, cls: 'info' }); }
+    if (p.members.size <= 1) { for (const n of p.members) sendTo(n, { t: 'party', members: [] }); parties.delete(p.id); }
+  }
+  function socialLeft(name) { partyLeave(name); for (const [k, d] of duels) if (k.split('|').includes(name)) duels.delete(k); const t = trades.get(name); if (t) tradeClose(t, `${name} left.`); for (const [k, r] of reqs) if (r.from === name || r.to === name) reqs.delete(k); }
+  const KIND_NAME = { party: 'party', duel: 'duel', trade: 'trade' };
+  function socialOp(c, m) {
+    const kind = KIND_NAME[m.kind];
+    if (m.op === 'leave') return partyLeave(c.name);
+    if (!kind) return;
+    if (m.op === 'invite') {
+      const t = W.chars.get(m.to); if (!t || t.kind !== 'player' || !t.client || t === c || !t.alive) return; if (Math.hypot(t.x - c.x, t.z - c.z) > 8) return c.msg('Get closer first.', 'info');
+      if (kind === 'party') { const p = partyOf(c.name); if (p && p.members.has(t.name)) return c.msg(`${t.name} is already in your party.`, 'info'); if (p && p.members.size >= PARTY_MAX) return c.msg('Your party is full (6).', 'info'); if (partyOf(t.name)) return c.msg(`${t.name} is already in a party.`, 'info'); }
+      if (kind === 'duel' && duelOn(c.name, t.name)) return c.msg(`You are already dueling ${t.name}.`, 'info');
+      if (kind === 'trade' && (trades.has(c.name) || trades.has(t.name))) return c.msg('One of you is already trading.', 'info');
+      reqs.set(`${c.name}>${t.name}:${kind}`, { kind, from: c.name, to: t.name, until: W.clock + 30 });
+      send(t.client, { t: 'req', kind, from: c.name }); return c.msg(`Asked ${t.name} to ${kind === 'party' ? 'join your party' : kind === 'duel' ? 'duel' : 'trade'}.`, 'info');
+    }
+    const key = `${m.from}>${c.name}:${kind}`, r = reqs.get(key); if (!r || r.until < W.clock) return c.msg('That request has expired.', 'info'); reqs.delete(key);
+    const a = playerNamed(r.from); if (!a) return c.msg(`${r.from} is gone.`, 'info');
+    if (m.op === 'decline') return a.msg(`${c.name} declined your ${kind} request.`, 'info');
+    if (m.op !== 'accept') return;
+    if (kind === 'party') {
+      let p = partyOf(a.name); if (partyOf(c.name)) partyLeave(c.name, true); if (!p) { p = { id: newId(), members: new Set([a.name]) }; parties.set(p.id, p); } if (p.members.size >= PARTY_MAX) return c.msg('That party is full.', 'info');
+      p.members.add(c.name); for (const n of p.members) sendTo(n, { t: 'msg', text: n === c.name ? `You joined ${a.name}'s party.` : `${c.name} joined the party.`, cls: 'good' }); partySync(); return;
+    }
+    if (kind === 'duel') { duels.set(pkey(a.name, c.name), { until: W.clock + DUEL_T }); for (const [x, y] of [[a, c], [c, a]]) { send(x.client, { t: 'duel', with: y.name, left: DUEL_T }); x.msg(`Duel with ${y.name}! You can fight without being flagged. It ends 5 minutes after the last hit.`, 'good'); } return; }
+    if (kind === 'trade') { if (Math.hypot(a.x - c.x, a.z - c.z) > 8) return c.msg('Get closer to trade.', 'info'); const t = { a: a.name, b: c.name, off: { [a.name]: [], [c.name]: [] }, ok: { [a.name]: false, [c.name]: false } }; trades.set(a.name, t); trades.set(c.name, t); tradeSync(t); }
+  }
+  function tradeSync(t) {
+    for (const n of [t.a, t.b]) { const o = n === t.a ? t.b : t.a, me = playerNamed(n), him = playerNamed(o); if (!me || !him) continue;
+      send(me.client, { t: 'trade', with: o, mine: t.off[n].map(i => ({ idx: i, id: me.inv[i] && me.inv[i].id, n: me.inv[i] && me.inv[i].n })).filter(q => q.id), theirs: t.off[o].map(i => him.inv[i] && { id: him.inv[i].id, n: him.inv[i].n }).filter(Boolean), okMine: t.ok[n], okTheirs: t.ok[o] }); }
+  }
+  function tradeClose(t, why) { for (const n of [t.a, t.b]) { trades.delete(n); sendTo(n, { t: 'trade', closed: 1, why }); } }
+  function tradeOp(c, m) {
+    const t = trades.get(c.name); if (!t) return; const o = c.name === t.a ? t.b : t.a, other = playerNamed(o);
+    if (m.op === 'cancel' || !other) return tradeClose(t, `${c.name} cancelled the trade.`);
+    if (m.op === 'offer') { const i = m.idx | 0; if (!c.inv[i]) return; const L = t.off[c.name], k = L.indexOf(i); if (k >= 0) L.splice(k, 1); else L.push(i); t.ok[t.a] = t.ok[t.b] = false; return tradeSync(t); }
+    if (m.op === 'accept') {
+      t.ok[c.name] = true; if (!(t.ok[t.a] && t.ok[t.b])) return tradeSync(t);
+      const A = playerNamed(t.a), B = playerNamed(t.b); if (!A || !B || Math.hypot(A.x - B.x, A.z - B.z) > 10) return tradeClose(t, 'You are too far apart.');
+      const save = [A.inv.map(q => q && Object.assign({}, q)), B.inv.map(q => q && Object.assign({}, q))];
+      const take = (P, L) => { const out = []; for (const i of L) { if (P.inv[i]) { out.push(P.inv[i]); P.inv[i] = null; } } return out; };
+      const ga = take(A, t.off[t.a]), gb = take(B, t.off[t.b]); let fail = false;
+      for (const q of ga) if (invAdd(B, q.id, q.n)) fail = true; for (const q of gb) if (invAdd(A, q.id, q.n)) fail = true;
+      if (fail) { A.inv = save[0]; B.inv = save[1]; A.youDirty = B.youDirty = true; t.ok[t.a] = t.ok[t.b] = false; tradeSync(t); A.msg('Not enough room in someone\'s bags. Nothing was traded.', 'bad'); B.msg('Not enough room in someone\'s bags. Nothing was traded.', 'bad'); return; }
+      A.youDirty = B.youDirty = true; tradeClose(t, 'Trade complete.'); A.msg(`Traded with ${B.name}.`, 'good'); B.msg(`Traded with ${A.name}.`, 'good');
+    }
+  }
+  function partySync() {
+    for (const p of parties.values()) { const L = []; for (const n of p.members) { const c = playerNamed(n); L.push(c ? { name: n, id: c.id, x: r2(c.x), z: r2(c.z), hp: Math.round(c.hp / c.maxHp * 100), dead: !c.alive } : { name: n, off: 1 }); } for (const n of p.members) sendTo(n, { t: 'party', members: L }); }
+    for (const t of new Set(trades.values())) { const A = playerNamed(t.a), B = playerNamed(t.b); if (!A || !B || !A.alive || !B.alive || Math.hypot(A.x - B.x, A.z - B.z) > 10) tradeClose(t, 'The trade was cancelled (too far apart).'); }
+    for (const [k, d] of duels) if (d.until <= W.clock) { duels.delete(k); for (const n of k.split('|')) sendTo(n, { t: 'duel', with: k.split('|').find(x => x !== n), left: 0 }); }
+  }
+
   /* ---------------- boss camps ---------------- */
   const BOSS_RESPAWN = 900, CHEST_LIFE = 600;
   const poiOut = p => ({ id: p.id, type: p.type, x: p.x, z: p.z, state: p.state, name: S.CAMPS[p.type].name });
@@ -1709,6 +1774,8 @@ function start(opts = {}) {
     if (m.t === 'chat') { const text = String(m.text || '').slice(0, 160).trim(); if (text) for (const o of clients) send(o, { t: 'chat', from: cl.name, text, flagged: c && c.flagT > 0 }); return; }
     if (m.t === 'cmd') { command(cl, c, String(m.text || '').trim()); return; }
     if (!c) return;
+    if (m.t === 'social') { socialOp(c, m); return; }
+    if (m.t === 'trade') { tradeOp(c, m); return; }
     if (m.t === 'in') {
       const I = c.inp; I.mx = clamp(+m.mx || 0, -1, 1); I.mz = clamp(+m.mz || 0, -1, 1); I.run = !!m.run; if (Number.isFinite(m.yaw)) I.yaw = m.yaw;
       I.blk = !!m.blk; I.bdir = DIRS.includes(m.bdir) ? m.bdir : I.bdir; if (Number.isFinite(m.seq)) I.seq = m.seq;
@@ -1896,6 +1963,7 @@ function start(opts = {}) {
     stepTrees(dt); stepItems(dt); stepStructs(dt); stepProjectiles(dt);
     if (tickN % 30 === 0) { stepPlants(); stepRocks(); stepFarms(1); }
     if (tickN % 60 === 1) { townPopulate(); stepSettlements(); stepPOIs(); }
+    if (tickN % 30 === 7) partySync();
     stepRings();
     if (tickN % 600 === 7) wildlifePopulate(false);
     if (tickN % 15 === 3) for (const it of [...W.items.values()]) if (it.type === 'bag' && W.clock - (it.born || 0) >= (it.life || BAG_LIFE)) removeItem(it);
@@ -1947,7 +2015,7 @@ function start(opts = {}) {
       const c = W.chars.get(cl.charId);
       if (c && c.alive) { W.profiles[cl.name] = { inv: c.inv, equip: c.equip, carry: c.carry, x: c.x, z: c.z, hp: c.hp }; removeChar(c); }
       else if (c) c.client = null;
-      broadcastMsg(`${cl.name} left`, 'info'); log(`${cl.name} left`);
+      broadcastMsg(`${cl.name} left`, 'info'); log(`${cl.name} left`); socialLeft(cl.name);
     });
     ws.on('error', () => { });
   });

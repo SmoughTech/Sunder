@@ -139,6 +139,19 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 #stafill{height:100%;width:100%;background:linear-gradient(90deg,#3a7a2a,#9ad060);transition:width .1s}
 #stawrap.low #stafill{background:linear-gradient(90deg,#8a5a1a,#e0a040)}
 #buffBox{display:inline-flex;align-items:center;gap:5px;margin-top:6px;padding:2px 7px 2px 2px;background:rgba(0,0,0,.4);border:1px solid rgba(159,208,138,.4);border-radius:3px;font:600 11px system-ui;color:#c8e8b8;pointer-events:auto}#buffBox img{width:24px;height:24px}#buffBox .bfw{width:4px;height:22px;background:rgba(255,255,255,.1);position:relative}#buffBox .bf{position:absolute;bottom:0;left:0;right:0;background:#9fd08a}
+#mapPanel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 30px 80px rgba(0,0,0,.7);pointer-events:auto;z-index:8}
+#mapPanel .mh{display:flex;justify-content:space-between;padding:8px 12px;font:15px Georgia,serif;letter-spacing:.14em;color:var(--gold2);border-bottom:1px solid var(--line)}#mapCanvas{display:block;width:min(640px,80vh);height:min(640px,80vh)}#mapPanel .mlg{padding:6px 12px;font:12px system-ui;color:var(--dim)}
+#imenu{position:fixed;width:180px;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 12px 40px rgba(0,0,0,.6);pointer-events:auto;z-index:9;padding-bottom:4px}#imenu .ih{display:flex;justify-content:space-between;padding:7px 10px;font:600 13px system-ui;color:var(--gold2);border-bottom:1px solid var(--line)}#imenu .ih span:last-child{cursor:pointer;color:var(--dim)}
+#imenu button{display:block;width:calc(100% - 12px);margin:5px 6px 0;padding:6px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:#e8e0cc;font:13px system-ui;border-radius:3px;cursor:pointer;text-align:left}#imenu button:hover:not([disabled]){background:rgba(217,178,95,.2)}#imenu button[disabled]{opacity:.5;cursor:default}
+#holdRing{position:fixed;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:conic-gradient(#f3d998 var(--p,0deg),rgba(0,0,0,.3) 0);-webkit-mask:radial-gradient(circle,transparent 11px,#000 12px);mask:radial-gradient(circle,transparent 11px,#000 12px);pointer-events:none;z-index:9}
+#reqBox{position:fixed;right:18px;top:120px;display:flex;flex-direction:column;gap:8px;z-index:9}#reqBox .req{background:var(--panel);border:1px solid var(--gold2);border-radius:4px;padding:8px 10px;font:13px system-ui;color:#e8e0cc;pointer-events:auto;box-shadow:0 10px 30px rgba(0,0,0,.6)}#reqBox .req div{margin-bottom:6px}
+#partyBox{margin-top:8px;width:200px;font:12px system-ui;color:#e8e0cc;pointer-events:auto}#partyBox .ph{font:600 11px system-ui;letter-spacing:.1em;color:#9fd08a;display:flex;justify-content:space-between}#partyBox #pLeave{cursor:pointer;color:var(--dim);font-weight:400}#partyBox .pm{margin-top:4px}#partyBox .pm.off{opacity:.45}#partyBox .pb{height:4px;background:rgba(0,0,0,.5);margin-top:2px}#partyBox .pb i{display:block;height:100%;background:#c0392b}
+#duelBox{margin-top:8px;font:600 12px system-ui;color:#ffb8a0}
+#tradePanel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:520px;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 30px 80px rgba(0,0,0,.7);pointer-events:auto;z-index:8}#tradePanel h3{margin:0;padding:9px 12px;font:normal 14px Georgia,serif;letter-spacing:.12em;color:var(--gold2);border-bottom:1px solid var(--line)}
+#tradePanel .tcols{display:flex;gap:10px;padding:10px 12px}#tradePanel .tcols>div{flex:1}#tradePanel .tl{font:600 10px system-ui;letter-spacing:.1em;color:var(--dim);margin-bottom:4px}#tradePanel .tlist{min-height:120px;max-height:200px;overflow-y:auto;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.06);padding:4px}
+#tradePanel .trow{display:flex;align-items:center;gap:6px;font:12px system-ui;color:#e8e0cc}#tradePanel .trow img{width:26px;height:26px}#tradePanel .trow b{margin-left:auto;color:var(--dim)}#tradePanel .tempty{font:11px system-ui;color:var(--dim);padding:6px}#tradePanel .tok{font:600 11px system-ui;color:#9fd08a;height:16px;margin-top:4px}
+#tInv{display:flex;flex-wrap:wrap;gap:4px;padding:4px 12px}#tInv .tslot{position:relative;width:40px;height:40px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.3);cursor:pointer}#tInv .tslot img{width:36px;height:36px;margin:2px}#tInv .tslot b{position:absolute;right:2px;bottom:0;font:600 10px system-ui;color:#fff}#tInv .tslot.on{border-color:var(--gold2);background:rgba(217,178,95,.25)}
+#tradePanel .tbtn{padding:10px 12px;text-align:right;border-top:1px solid rgba(255,255,255,.06)}
 #bossBar{position:fixed;left:50%;top:58px;transform:translateX(-50%);width:min(520px,60vw);text-align:center;pointer-events:none}#bossBar .nm{font:15px Georgia,serif;letter-spacing:.14em;color:#ffb8a0;text-shadow:0 2px 6px #000;margin-bottom:4px;text-transform:uppercase}#bossBar .bar{height:10px;background:rgba(0,0,0,.6);border:1px solid rgba(255,140,110,.5)}#bossBar .bar i{display:block;height:100%;background:linear-gradient(#d0402a,#8a2014);transition:width .2s}
 #lootPanel{position:fixed;left:calc(50% + 70px);top:22%;width:300px;max-height:56vh;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.6);pointer-events:auto;z-index:6}
 #lootPanel h3{margin:0;padding:8px 12px;font:normal 14px Georgia,serif;letter-spacing:.12em;color:var(--gold2);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
@@ -195,7 +208,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 <div id="flash"></div>
 <div id="hud">
   <div id="topleft">
-    <div id="hpwrap" style="position:static;width:auto"><div class="lbl">HEALTH</div><div id="hpbar"><div id="hpfill"></div></div><div id="stawrap"><div id="stabar"><div id="stafill"></div></div></div><div id="manawrap"><div id="manabar"><div id="manafill"></div></div></div><div id="status"></div><div id="buffBox" class="hidden"><img alt=""><div class="bfw"><div class="bf"></div></div><span class="bt"></span></div></div>
+    <div id="hpwrap" style="position:static;width:auto"><div class="lbl">HEALTH</div><div id="hpbar"><div id="hpfill"></div></div><div id="stawrap"><div id="stabar"><div id="stafill"></div></div></div><div id="manawrap"><div id="manabar"><div id="manafill"></div></div></div><div id="status"></div><div id="buffBox" class="hidden"><img alt=""><div class="bfw"><div class="bf"></div></div><span class="bt"></span></div><div id="duelBox" class="hidden"></div><div id="partyBox" class="hidden"></div></div>
     <div id="flagbox"></div>
     <div id="carry"></div>
   </div>
@@ -204,7 +217,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
   <div id="feed"></div>
   <div id="chatLog"></div>
   <div id="prompt"></div>
-  <div id="bottomhint"><kbd>WASD</kbd>move <kbd>Space</kbd>jump/climb <kbd>Ctrl</kbd>×2 roll <kbd>R</kbd>hold: draw/sheathe <kbd>LMB</kbd>attack <kbd>RMB</kbd>block <kbd>F</kbd>use <kbd>C</kbd>kick <kbd>1</kbd>-<kbd>8</kbd>hotbar <kbd>I</kbd>inventory &amp; crafting <kbd>Esc</kbd>menu <kbd>H</kbd>help</div>
+  <div id="bottomhint"><kbd>WASD</kbd>move <kbd>Space</kbd>jump/climb <kbd>Ctrl</kbd>×2 roll <kbd>R</kbd>hold: draw/sheathe <kbd>LMB</kbd>attack <kbd>RMB</kbd>block <kbd>F</kbd>use <kbd>C</kbd>kick <kbd>1</kbd>-<kbd>8</kbd>hotbar <kbd>I</kbd>inventory &amp; crafting <kbd>M</kbd>map <kbd>Esc</kbd>menu <kbd>H</kbd>help</div>
   <div id="actbar" class="hidden"><span id="actlbl"></span><div class="b"><i id="actfill"></i></div></div>
   <div id="netinfo"></div>
   <div id="reticle"><div class="ar up"></div><div class="ar down"></div><div class="ar left"></div><div class="ar right"></div><div class="ring"></div><div class="core"></div></div>
@@ -222,7 +235,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
     <span class="k"><kbd>C</kbd> / <kbd>Q</kbd></span><span>Kick / feint (cancel your windup to bait a block)</span>
     <span class="k">Charge</span><span>Hold <kbd>LMB</kbd> past the windup for a heavier hit (uses stamina while held)</span>
     <span class="k"><kbd>Alt</kbd>+mouse</span><span>Turn the camera · <kbd>V</kbd> resets it</span>
-    <span class="k"><kbd>Enter</kbd></span><span>Chat · <kbd>M</kbd> mute · wheel zoom</span>
+    <span class="k"><kbd>Enter</kbd> / <kbd>M</kbd></span><span>Chat · map (shows your party) · wheel zoom. Sound: Esc → Settings</span>
+    <span class="k">Hold <kbd>F</kbd></span><span>On another player for half a second: trade, invite to party, or duel (no flagging for 5 minutes after the last hit)</span>
     <span class="k">Law</span><span>Attacking innocent people or looting someone else's bag flags you red. Guards attack flagged players.</span>
   </div></div></div>
 </div>
@@ -269,6 +283,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
   <div style="margin-top:10px;color:var(--dim);font-size:12px">You'll respawn naked near the clearing. Your bag stays where you fell.</div>
 </div></div>
 <div id="disc" class="overlay hidden"><div class="card" style="text-align:center"><h1 style="color:#e08a70">DISCONNECTED</h1><div class="tag" id="discMsg"></div><div class="btn" id="reconnectBtn">RECONNECT</div></div></div>
+<div id="mapPanel" class="hidden"><div class="mh"><span>MAP</span><span style="cursor:pointer" id="mapClose">✕</span></div><canvas id="mapCanvas" width="640" height="640"></canvas><div class="mlg"><span style="color:#f3d998">▲ you</span> <span style="color:#6ae06a">● party</span> <span style="color:#d0402a">● boss camp</span> <span style="color:#9fd08a">● chest open</span> <span>⚑ settlement</span> · <kbd>M</kbd> closes</div></div>
+<div id="imenu" class="hidden"><div class="ih"><span class="who"></span><span id="imClose">✕</span></div><button data-k="trade">Trade</button><button data-k="party">Invite to party</button><button data-k="duel">Duel</button></div>
+<div id="holdRing" class="hidden"></div>
+<div id="reqBox"></div>
+<div id="tradePanel" class="hidden"><h3><span>TRADE WITH <span class="with"></span></span></h3><div class="tcols"><div><div class="tl">YOUR OFFER</div><div id="tMine" class="tlist"></div><div id="tOkMine" class="tok"></div></div><div><div class="tl">THEIR OFFER</div><div id="tTheirs" class="tlist"></div><div id="tOkTheirs" class="tok"></div></div></div><div class="tl" style="padding:0 12px">YOUR BAGS (click to offer)</div><div id="tInv"></div><div class="tbtn"><button class="mini" id="tAccept">Accept</button> <button class="mini" id="tCancel">Cancel</button></div></div>
 <div id="bossBar" class="hidden"><div class="nm"></div><div class="bar"><i></i></div></div>
 <div id="lootPanel" class="hidden"><h3><span>LOOT</span><span><button class="mini" id="lootAll">Take all</button> <span style="cursor:pointer" id="lootClose">✕</span></span></h3><div id="lootList"></div><div class="lhint">Click an item to take it · <kbd>F</kbd> or <kbd>Esc</kbd> closes</div></div>
 <div id="inv" class="hidden"><div id="invPanel">
@@ -2489,7 +2508,7 @@ function makeTag(text, color) {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
   s.scale.set(1.5, 0.33, 1); s.renderOrder = 4; return s;
 }
-function tagColor(e) { if (e.flagged) return '#ff5a4a'; if (e.look.team === 'bandit') return '#ff8a6a'; if (e.look.team === 'law') return '#8fc0ff'; if (e.look.kind === 'player') return e.id === Net.myId ? '#f3d998' : '#ffffff'; return '#d8d0bc'; }
+function tagColor(e) { if (e.flagged) return '#ff5a4a'; if (e.look.team === 'bandit') return '#ff8a6a'; if (e.look.team === 'law') return '#8fc0ff'; if (e.look.kind === 'player') return e.id === Net.myId ? '#f3d998' : Social.inParty(e.look.name) ? '#8ae07a' : '#ffffff'; return '#d8d0bc'; }
 function refreshTag(e) {
   const c = e.c; if (c.tag) { c.scene.remove(c.tag); c.tag = null; }
   if (c.monster) { c.tag = makeTag(e.look.name, '#ff8a6a'); c.tag.scale.multiplyScalar(1.3); c.scene.add(c.tag); return; }
@@ -2785,6 +2804,10 @@ function resetWorld() {
 }
 function onMsg(m) {
   switch (m.t) {
+    case 'req': Social.request(m); break;
+    case 'party': Social.onParty(m); break;
+    case 'duel': Social.onDuel(m); break;
+    case 'trade': Social.onTrade(m); break;
     case 'welcome':
       World.build(); if (m.seed != null) World.setTerrain(m.seed); resetWorld(); Net.connected = true; Net.serverName = m.name; Net.time = m.time; Net.dayLen = m.dayLen; Net.timeAt = performance.now() / 1000;
       Trees.load(m.trees); Rocks.load(m.rocks); for (const it of m.items) Items.set(it); Plants.load(m.plants || []); Structs.load(m.structs || []); Camps.load(m.pois || []);
@@ -3813,15 +3836,15 @@ addEventListener('keydown', e => {
   const y = Net.you;
   switch (e.code) {
     case 'KeyI': case 'Tab': UI.toggleInv(); break;
-    case 'Escape': if (UI.lootOpen) UI.closeLoot(); else if (Build.type) Build.cancel(); else if (UI.fireId) UI.closeFire(); else if (G.invOpen) UI.toggleInv(false); else if (UI.craftOpen) UI.toggleCraft(false); else if (!$('helpPanel').classList.contains('hidden')) $('helpPanel').classList.add('hidden'); else Menu.toggle(true); break;
+    case 'Escape': if (Social.mapOpen) Social.toggleMap(false); else if (Social.menuFor) Social.closeMenu(); else if (UI.lootOpen) UI.closeLoot(); else if (Build.type) Build.cancel(); else if (UI.fireId) UI.closeFire(); else if (G.invOpen) UI.toggleInv(false); else if (UI.craftOpen) UI.toggleCraft(false); else if (!$('helpPanel').classList.contains('hidden')) $('helpPanel').classList.add('hidden'); else Menu.toggle(true); break;
     case 'KeyC': if (!G.invOpen) queueAction('kick', 1); break;
     case 'KeyH': $('helpPanel').classList.toggle('hidden'); break;
     case 'KeyV': G.camYaw = 0; break;
-    case 'KeyM': SFX.muted = !SFX.muted; feed(SFX.muted ? 'Sound muted' : 'Sound on', 'info'); break;
+    case 'KeyM': Social.toggleMap(); break;
     case 'KeyR': if (y && y.dead) send({ t: 'respawn' }); else if (Build.type) Build.turn(); else Net.rHold = 0.0001; break;
     case 'ControlLeft': case 'ControlRight': { const t = performance.now(); if (t - (Net.ctrlT || 0) < 300) { tryRoll(); Net.ctrlT = 0; } else Net.ctrlT = t; break; }
     case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': case 'Digit5': case 'Digit6': case 'Digit7': case 'Digit8': Hotbar.use(+e.code.slice(5) - 1); break;
-    case 'KeyF': if (!G.invOpen && !e.repeat) UI.interactKey(); break;
+    case 'KeyF': if (!G.invOpen && !e.repeat) { if (Social.menuFor) Social.closeMenu(); else if (UI.lootOpen || !Social.fDown()) UI.interactKey(); } break;
     case 'Space': e.preventDefault(); if (!G.invOpen) tryJump(); break;
     case 'KeyG': if (!G.invOpen) queueAction('drop', e.shiftKey ? 'all' : 1); break;
     case 'KeyQ': if (!G.invOpen) { queueAction('feint', 1); const c = me(); if (c && c.combat.st === 'windup') { c.combat.st = 'recover'; c.combat.t = 0; c.combat.dur = 0.16; Net.localAtk = 0; } } break;
@@ -3886,6 +3909,87 @@ UI.init();
 Settings.load(); Menu.init(); Hotbar.load(); Hotbar.build();
 camera.position.set(0, 14, 9); camera.lookAt(0, 0, 0);
 requestAnimationFrame(frame);
+/* ================= SOCIAL: map, hold-F menu, parties, duels, trades ================= */
+const Social = {
+  party: [], duel: null, trade: null, hold: null, menuFor: null, mapOpen: false, mapImg: null, mapSeed: null,
+  inParty(name) { return this.party.some(p => p.name === name); },
+  /* the player the cursor is on (or the one right in front of you) */
+  lookTarget() {
+    const c = me(); if (!c) return null; const mw = mouseWorld(); let best = null, bd = 1.4;
+    for (const e of Net.chars.values()) { if (e.id === Net.myId || e.look.kind !== 'player' || !e.c.alive) continue; const d0 = Math.hypot(e.c.pos.x - c.pos.x, e.c.pos.z - c.pos.z); if (d0 > 6) continue; const d = Math.hypot(e.c.pos.x - mw.x, e.c.pos.z - mw.z); if (d < bd) { bd = d; best = e; } }
+    if (!best) { bd = 2.2; for (const e of Net.chars.values()) { if (e.id === Net.myId || e.look.kind !== 'player' || !e.c.alive) continue; const dx = e.c.pos.x - c.pos.x, dz = e.c.pos.z - c.pos.z, d = Math.hypot(dx, dz); if (d < bd && (dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw)) / (d || 1) > 0.3) { bd = d; best = e; } } }
+    return best;
+  },
+  fDown() { const t = this.lookTarget(); if (!t) return false; this.hold = { t0: performance.now(), id: t.id }; $('holdRing').classList.remove('hidden'); return true; },
+  fUp() { if (!this.hold) return; const el = performance.now() - this.hold.t0; this.hold = null; $('holdRing').classList.add('hidden'); if (el < 500) UI.interactKey(); },
+  step() {
+    if (this.hold) { const f = (performance.now() - this.hold.t0) / 500; $('holdRing').style.left = Input.mx + 'px'; $('holdRing').style.top = Input.my + 'px'; $('holdRing').style.setProperty('--p', Math.min(1, f) * 360 + 'deg'); if (f >= 1) { const id = this.hold.id; this.hold = null; $('holdRing').classList.add('hidden'); this.openMenu(id); } }
+    if (this.menuFor) { const e = Net.chars.get(this.menuFor), c = me(); if (!e || !c || Math.hypot(e.c.pos.x - c.pos.x, e.c.pos.z - c.pos.z) > 8) this.closeMenu(); }
+    if (this.duel) { const left = Math.max(0, this.duel.left - (performance.now() / 1000 - this.duel.at)); $('duelBox').textContent = `⚔ Duel with ${this.duel.with} · ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`; if (left <= 0) { this.duel = null; $('duelBox').classList.add('hidden'); } }
+    if (this.mapOpen && (this._mt = (this._mt || 0) + 1) % 8 === 0) this.drawMap();
+  },
+  openMenu(id) {
+    const e = Net.chars.get(id); if (!e) return; this.menuFor = id; const m = $('imenu'); m.querySelector('.who').textContent = e.look.name;
+    m.querySelector('[data-k="party"]').textContent = this.inParty(e.look.name) ? 'In your party' : 'Invite to party'; m.querySelector('[data-k="party"]').disabled = this.inParty(e.look.name);
+    m.style.left = Math.min(innerWidth - 200, Input.mx + 12) + 'px'; m.style.top = Math.min(innerHeight - 170, Input.my - 20) + 'px'; m.classList.remove('hidden');
+  },
+  closeMenu() { this.menuFor = null; $('imenu').classList.add('hidden'); },
+  request(m) {
+    const box = document.createElement('div'); box.className = 'req'; const what = m.kind === 'party' ? 'invites you to their party' : m.kind === 'duel' ? 'challenges you to a duel' : 'wants to trade with you';
+    box.innerHTML = `<div><b>${escH(m.from)}</b> ${what}</div><button class="mini" data-a="accept">Accept</button> <button class="mini" data-a="decline">Decline</button>`;
+    box.onclick = ev => { const b = ev.target.closest('button[data-a]'); if (!b) return; send({ t: 'social', op: b.dataset.a, kind: m.kind, from: m.from }); box.remove(); };
+    $('reqBox').appendChild(box); SFX.tone({ f: 660, f2: 880, dur: 0.15, v: 0.12, type: 'triangle' }); setTimeout(() => box.remove(), 30000);
+  },
+  onParty(m) {
+    const before = new Set(this.party.map(p => p.name)); this.party = m.members.filter(p => p.name !== Net.name); const after = new Set(this.party.map(p => p.name));
+    for (const e of Net.chars.values()) if (e.look.kind === 'player' && before.has(e.look.name) !== after.has(e.look.name)) refreshTag(e);
+    const pb = $('partyBox'); if (!this.party.length) { pb.classList.add('hidden'); return; } pb.classList.remove('hidden');
+    pb.innerHTML = '<div class="ph">PARTY <span id="pLeave">leave</span></div>' + this.party.map(p => `<div class="pm ${p.off ? 'off' : ''}"><span>${escH(p.name)}${p.dead ? ' ☠' : ''}</span><div class="pb"><i style="width:${p.off ? 0 : p.hp}%"></i></div></div>`).join('');
+    $('pLeave').onclick = () => send({ t: 'social', op: 'leave' });
+  },
+  onDuel(m) { if (m.left > 0) { this.duel = { with: m.with, left: m.left, at: performance.now() / 1000 }; $('duelBox').classList.remove('hidden'); } else { if (this.duel) feed(`Your duel with ${m.with} is over.`, 'info'); this.duel = null; $('duelBox').classList.add('hidden'); } },
+  onTrade(m) {
+    const P = $('tradePanel'); if (m.closed) { this.trade = null; P.classList.add('hidden'); if (m.why) feed(m.why, 'info'); return; }
+    this.trade = m; P.classList.remove('hidden'); P.querySelector('.with').textContent = m.with;
+    const row = q => `<div class="trow"><img src="${icon(q.id)}" alt=""><span>${escH((ITEMS[q.id] || { name: q.id }).name)}</span><b>${q.n > 1 ? '×' + q.n : ''}</b></div>`;
+    $('tMine').innerHTML = m.mine.map(row).join('') || '<div class="tempty">Click items below to offer them</div>'; $('tTheirs').innerHTML = m.theirs.map(row).join('') || '<div class="tempty">Nothing yet</div>';
+    $('tOkMine').textContent = m.okMine ? '✔ You accepted' : ''; $('tOkTheirs').textContent = m.okTheirs ? `✔ ${m.with} accepted` : '';
+    const offered = new Set(m.mine.map(q => q.idx)); const inv = Net.you ? Net.you.inv : [];
+    $('tInv').innerHTML = inv.map((s, i) => s ? `<div class="tslot ${offered.has(i) ? 'on' : ''}" data-i="${i}" title="${escH((ITEMS[s.id] || { name: s.id }).name)}"><img src="${icon(s.id)}" alt="">${s.n > 1 ? `<b>${s.n}</b>` : ''}</div>` : '').join('');
+  },
+  toggleMap(on) {
+    this.mapOpen = on === undefined ? !this.mapOpen : on; $('mapPanel').classList.toggle('hidden', !this.mapOpen); if (this.mapOpen) this.drawMap();
+  },
+  baseMap() {
+    if (this.mapImg && this.mapSeed === World.seed) return this.mapImg; const T = SH.setTerrain && World.seed != null ? true : false; const S = 300, cv = document.createElement('canvas'); cv.width = cv.height = S; const x = cv.getContext('2d'), img = x.createImageData(S, S), H = SH.HALF;
+    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+      const wx = -H + (i + 0.5) / S * 2 * H, wz = -H + (j + 0.5) / S * 2 * H, h = SH.terrainH(wx, wz), k = (j * S + i) * 4; let r, g, b;
+      if (h < SH.WL) { const d = Math.min(1, (SH.WL - h) / 2); r = 40 - d * 15; g = 80 - d * 25; b = 110 - d * 20; }
+      else { const sl = SH.slopeAt(wx, wz), t = clamp((h + 1) / 8, 0, 1); r = 70 + t * 60; g = 95 + t * 45; b = 55 + t * 40; if (sl > 0.9) { r = g = b = 120 + t * 40; } else if (sl > 0.55) { r += 18; g += 6; } if (h < SH.WL + 0.4) { r = 170; g = 160; b = 120; } }
+      img.data[k] = r; img.data[k + 1] = g; img.data[k + 2] = b; img.data[k + 3] = 255;
+    }
+    x.putImageData(img, 0, 0); this.mapImg = cv; this.mapSeed = World.seed; return cv;
+  },
+  drawMap() {
+    const cv = $('mapCanvas'), x = cv.getContext('2d'), S = cv.width, H = SH.HALF, P = (wx, wz) => [(wx + H) / (2 * H) * S, (wz + H) / (2 * H) * S];
+    x.imageSmoothingEnabled = true; x.drawImage(this.baseMap(), 0, 0, S, S);
+    const t = SH.TOWN_HALF, [tx0, tz0] = P(-t, -t), [tx1] = P(t, t); x.strokeStyle = '#3a2a1a'; x.lineWidth = 3; x.fillStyle = 'rgba(160,130,90,.55)'; x.fillRect(tx0, tz0, tx1 - tx0, tx1 - tx0); x.strokeRect(tx0, tz0, tx1 - tx0, tx1 - tx0);
+    x.font = '600 12px system-ui'; x.textAlign = 'center'; const label = (s, px, py, col) => { x.fillStyle = 'rgba(0,0,0,.65)'; x.fillText(s, px + 1, py + 1); x.fillStyle = col || '#f3e2b0'; x.fillText(s, px, py); };
+    label('Town', (tx0 + tx1) / 2, tz0 - 6);
+    for (const c of Camps.list.values()) { const p = c.poi, [px, py] = P(p.x, p.z); x.fillStyle = p.state === 'open' ? '#9fd08a' : '#d0402a'; x.beginPath(); x.arc(px, py, 7, 0, 7); x.fill(); x.strokeStyle = '#000'; x.lineWidth = 2; x.stroke(); x.fillStyle = '#fff'; x.fillText('☠', px, py + 4); label(p.name + (p.state === 'open' ? ' (chest open)' : ''), px, py - 11, '#ffb8a0'); }
+    for (const s of Structs.map.values()) if (s.type === 'town_banner' && s.built) { const [px, py] = P(s.x, s.z); x.fillStyle = s.owner === Net.name ? '#9fd08a' : '#d8d0b8'; x.fillRect(px - 2, py - 10, 2, 12); x.fillRect(px, py - 10, 7, 5); label(`${s.owner}'s settlement`, px, py - 13, s.owner === Net.name ? '#b8f0a0' : '#e8e0cc'); }
+    for (const p of this.party) { if (p.off || p.x == null) continue; const [px, py] = P(p.x, p.z); x.fillStyle = p.dead ? '#888' : '#6ae06a'; x.beginPath(); x.arc(px, py, 5, 0, 7); x.fill(); x.strokeStyle = '#000'; x.stroke(); label(p.name, px, py - 9, '#b8f0a0'); }
+    const c = me(); if (c) { const [px, py] = P(c.pos.x, c.pos.z); x.save(); x.translate(px, py); x.rotate(-c.yaw + Math.PI); x.fillStyle = '#f3d998'; x.beginPath(); x.moveTo(0, -9); x.lineTo(6, 7); x.lineTo(0, 3); x.lineTo(-6, 7); x.closePath(); x.fill(); x.strokeStyle = '#000'; x.lineWidth = 1.5; x.stroke(); x.restore(); }
+  }
+};
+// wiring
+$('imenu').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (!b || !Social.menuFor) return; send({ t: 'social', op: 'invite', kind: b.dataset.k, to: Social.menuFor }); Social.closeMenu(); });
+$('imClose').onclick = () => Social.closeMenu();
+$('tInv').addEventListener('click', e => { const s = e.target.closest('.tslot[data-i]'); if (s) send({ t: 'trade', op: 'offer', idx: +s.dataset.i }); });
+$('tAccept').onclick = () => send({ t: 'trade', op: 'accept' }); $('tCancel').onclick = () => send({ t: 'trade', op: 'cancel' });
+$('mapClose').onclick = () => Social.toggleMap(false);
+addEventListener('keyup', e => { if (e.code === 'KeyF') Social.fUp(); });
+setInterval(() => Social.step(), 50);
 
 </script>
 </body>

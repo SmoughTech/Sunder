@@ -139,6 +139,19 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 #stafill{height:100%;width:100%;background:linear-gradient(90deg,#3a7a2a,#9ad060);transition:width .1s}
 #stawrap.low #stafill{background:linear-gradient(90deg,#8a5a1a,#e0a040)}
 #buffBox{display:inline-flex;align-items:center;gap:5px;margin-top:6px;padding:2px 7px 2px 2px;background:rgba(0,0,0,.4);border:1px solid rgba(159,208,138,.4);border-radius:3px;font:600 11px system-ui;color:#c8e8b8;pointer-events:auto}#buffBox img{width:24px;height:24px}#buffBox .bfw{width:4px;height:22px;background:rgba(255,255,255,.1);position:relative}#buffBox .bf{position:absolute;bottom:0;left:0;right:0;background:#9fd08a}
+#mapPanel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 30px 80px rgba(0,0,0,.7);pointer-events:auto;z-index:8}
+#mapPanel .mh{display:flex;justify-content:space-between;padding:8px 12px;font:15px Georgia,serif;letter-spacing:.14em;color:var(--gold2);border-bottom:1px solid var(--line)}#mapCanvas{display:block;width:min(640px,80vh);height:min(640px,80vh)}#mapPanel .mlg{padding:6px 12px;font:12px system-ui;color:var(--dim)}
+#imenu{position:fixed;width:180px;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 12px 40px rgba(0,0,0,.6);pointer-events:auto;z-index:9;padding-bottom:4px}#imenu .ih{display:flex;justify-content:space-between;padding:7px 10px;font:600 13px system-ui;color:var(--gold2);border-bottom:1px solid var(--line)}#imenu .ih span:last-child{cursor:pointer;color:var(--dim)}
+#imenu button{display:block;width:calc(100% - 12px);margin:5px 6px 0;padding:6px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:#e8e0cc;font:13px system-ui;border-radius:3px;cursor:pointer;text-align:left}#imenu button:hover:not([disabled]){background:rgba(217,178,95,.2)}#imenu button[disabled]{opacity:.5;cursor:default}
+#holdRing{position:fixed;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:conic-gradient(#f3d998 var(--p,0deg),rgba(0,0,0,.3) 0);-webkit-mask:radial-gradient(circle,transparent 11px,#000 12px);mask:radial-gradient(circle,transparent 11px,#000 12px);pointer-events:none;z-index:9}
+#reqBox{position:fixed;right:18px;top:120px;display:flex;flex-direction:column;gap:8px;z-index:9}#reqBox .req{background:var(--panel);border:1px solid var(--gold2);border-radius:4px;padding:8px 10px;font:13px system-ui;color:#e8e0cc;pointer-events:auto;box-shadow:0 10px 30px rgba(0,0,0,.6)}#reqBox .req div{margin-bottom:6px}
+#partyBox{margin-top:8px;width:200px;font:12px system-ui;color:#e8e0cc;pointer-events:auto}#partyBox .ph{font:600 11px system-ui;letter-spacing:.1em;color:#9fd08a;display:flex;justify-content:space-between}#partyBox #pLeave{cursor:pointer;color:var(--dim);font-weight:400}#partyBox .pm{margin-top:4px}#partyBox .pm.off{opacity:.45}#partyBox .pb{height:4px;background:rgba(0,0,0,.5);margin-top:2px}#partyBox .pb i{display:block;height:100%;background:#c0392b}
+#duelBox{margin-top:8px;font:600 12px system-ui;color:#ffb8a0}
+#tradePanel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:520px;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 30px 80px rgba(0,0,0,.7);pointer-events:auto;z-index:8}#tradePanel h3{margin:0;padding:9px 12px;font:normal 14px Georgia,serif;letter-spacing:.12em;color:var(--gold2);border-bottom:1px solid var(--line)}
+#tradePanel .tcols{display:flex;gap:10px;padding:10px 12px}#tradePanel .tcols>div{flex:1}#tradePanel .tl{font:600 10px system-ui;letter-spacing:.1em;color:var(--dim);margin-bottom:4px}#tradePanel .tlist{min-height:120px;max-height:200px;overflow-y:auto;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.06);padding:4px}
+#tradePanel .trow{display:flex;align-items:center;gap:6px;font:12px system-ui;color:#e8e0cc}#tradePanel .trow img{width:26px;height:26px}#tradePanel .trow b{margin-left:auto;color:var(--dim)}#tradePanel .tempty{font:11px system-ui;color:var(--dim);padding:6px}#tradePanel .tok{font:600 11px system-ui;color:#9fd08a;height:16px;margin-top:4px}
+#tInv{display:flex;flex-wrap:wrap;gap:4px;padding:4px 12px}#tInv .tslot{position:relative;width:40px;height:40px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.3);cursor:pointer}#tInv .tslot img{width:36px;height:36px;margin:2px}#tInv .tslot b{position:absolute;right:2px;bottom:0;font:600 10px system-ui;color:#fff}#tInv .tslot.on{border-color:var(--gold2);background:rgba(217,178,95,.25)}
+#tradePanel .tbtn{padding:10px 12px;text-align:right;border-top:1px solid rgba(255,255,255,.06)}
 #bossBar{position:fixed;left:50%;top:58px;transform:translateX(-50%);width:min(520px,60vw);text-align:center;pointer-events:none}#bossBar .nm{font:15px Georgia,serif;letter-spacing:.14em;color:#ffb8a0;text-shadow:0 2px 6px #000;margin-bottom:4px;text-transform:uppercase}#bossBar .bar{height:10px;background:rgba(0,0,0,.6);border:1px solid rgba(255,140,110,.5)}#bossBar .bar i{display:block;height:100%;background:linear-gradient(#d0402a,#8a2014);transition:width .2s}
 #lootPanel{position:fixed;left:calc(50% + 70px);top:22%;width:300px;max-height:56vh;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.6);pointer-events:auto;z-index:6}
 #lootPanel h3{margin:0;padding:8px 12px;font:normal 14px Georgia,serif;letter-spacing:.12em;color:var(--gold2);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
@@ -195,7 +208,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 <div id="flash"></div>
 <div id="hud">
   <div id="topleft">
-    <div id="hpwrap" style="position:static;width:auto"><div class="lbl">HEALTH</div><div id="hpbar"><div id="hpfill"></div></div><div id="stawrap"><div id="stabar"><div id="stafill"></div></div></div><div id="manawrap"><div id="manabar"><div id="manafill"></div></div></div><div id="status"></div><div id="buffBox" class="hidden"><img alt=""><div class="bfw"><div class="bf"></div></div><span class="bt"></span></div></div>
+    <div id="hpwrap" style="position:static;width:auto"><div class="lbl">HEALTH</div><div id="hpbar"><div id="hpfill"></div></div><div id="stawrap"><div id="stabar"><div id="stafill"></div></div></div><div id="manawrap"><div id="manabar"><div id="manafill"></div></div></div><div id="status"></div><div id="buffBox" class="hidden"><img alt=""><div class="bfw"><div class="bf"></div></div><span class="bt"></span></div><div id="duelBox" class="hidden"></div><div id="partyBox" class="hidden"></div></div>
     <div id="flagbox"></div>
     <div id="carry"></div>
   </div>
@@ -204,7 +217,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
   <div id="feed"></div>
   <div id="chatLog"></div>
   <div id="prompt"></div>
-  <div id="bottomhint"><kbd>WASD</kbd>move <kbd>Space</kbd>jump/climb <kbd>Ctrl</kbd>×2 roll <kbd>R</kbd>hold: draw/sheathe <kbd>LMB</kbd>attack <kbd>RMB</kbd>block <kbd>F</kbd>use <kbd>C</kbd>kick <kbd>1</kbd>-<kbd>8</kbd>hotbar <kbd>I</kbd>inventory &amp; crafting <kbd>Esc</kbd>menu <kbd>H</kbd>help</div>
+  <div id="bottomhint"><kbd>WASD</kbd>move <kbd>Space</kbd>jump/climb <kbd>Ctrl</kbd>×2 roll <kbd>R</kbd>hold: draw/sheathe <kbd>LMB</kbd>attack <kbd>RMB</kbd>block <kbd>F</kbd>use <kbd>C</kbd>kick <kbd>1</kbd>-<kbd>8</kbd>hotbar <kbd>I</kbd>inventory &amp; crafting <kbd>M</kbd>map <kbd>Esc</kbd>menu <kbd>H</kbd>help</div>
   <div id="actbar" class="hidden"><span id="actlbl"></span><div class="b"><i id="actfill"></i></div></div>
   <div id="netinfo"></div>
   <div id="reticle"><div class="ar up"></div><div class="ar down"></div><div class="ar left"></div><div class="ar right"></div><div class="ring"></div><div class="core"></div></div>
@@ -222,7 +235,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
     <span class="k"><kbd>C</kbd> / <kbd>Q</kbd></span><span>Kick / feint (cancel your windup to bait a block)</span>
     <span class="k">Charge</span><span>Hold <kbd>LMB</kbd> past the windup for a heavier hit (uses stamina while held)</span>
     <span class="k"><kbd>Alt</kbd>+mouse</span><span>Turn the camera · <kbd>V</kbd> resets it</span>
-    <span class="k"><kbd>Enter</kbd></span><span>Chat · <kbd>M</kbd> mute · wheel zoom</span>
+    <span class="k"><kbd>Enter</kbd> / <kbd>M</kbd></span><span>Chat · map (shows your party) · wheel zoom. Sound: Esc → Settings</span>
+    <span class="k">Hold <kbd>F</kbd></span><span>On another player for half a second: trade, invite to party, or duel (no flagging for 5 minutes after the last hit)</span>
     <span class="k">Law</span><span>Attacking innocent people or looting someone else's bag flags you red. Guards attack flagged players.</span>
   </div></div></div>
 </div>
@@ -269,6 +283,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
   <div style="margin-top:10px;color:var(--dim);font-size:12px">You'll respawn naked near the clearing. Your bag stays where you fell.</div>
 </div></div>
 <div id="disc" class="overlay hidden"><div class="card" style="text-align:center"><h1 style="color:#e08a70">DISCONNECTED</h1><div class="tag" id="discMsg"></div><div class="btn" id="reconnectBtn">RECONNECT</div></div></div>
+<div id="mapPanel" class="hidden"><div class="mh"><span>MAP</span><span style="cursor:pointer" id="mapClose">✕</span></div><canvas id="mapCanvas" width="640" height="640"></canvas><div class="mlg"><span style="color:#f3d998">▲ you</span> <span style="color:#6ae06a">● party</span> <span style="color:#d0402a">● boss camp</span> <span style="color:#9fd08a">● chest open</span> <span>⚑ settlement</span> · <kbd>M</kbd> closes</div></div>
+<div id="imenu" class="hidden"><div class="ih"><span class="who"></span><span id="imClose">✕</span></div><button data-k="trade">Trade</button><button data-k="party">Invite to party</button><button data-k="duel">Duel</button></div>
+<div id="holdRing" class="hidden"></div>
+<div id="reqBox"></div>
+<div id="tradePanel" class="hidden"><h3><span>TRADE WITH <span class="with"></span></span></h3><div class="tcols"><div><div class="tl">YOUR OFFER</div><div id="tMine" class="tlist"></div><div id="tOkMine" class="tok"></div></div><div><div class="tl">THEIR OFFER</div><div id="tTheirs" class="tlist"></div><div id="tOkTheirs" class="tok"></div></div></div><div class="tl" style="padding:0 12px">YOUR BAGS (click to offer)</div><div id="tInv"></div><div class="tbtn"><button class="mini" id="tAccept">Accept</button> <button class="mini" id="tCancel">Cancel</button></div></div>
 <div id="bossBar" class="hidden"><div class="nm"></div><div class="bar"><i></i></div></div>
 <div id="lootPanel" class="hidden"><h3><span>LOOT</span><span><button class="mini" id="lootAll">Take all</button> <span style="cursor:pointer" id="lootClose">✕</span></span></h3><div id="lootList"></div><div class="lhint">Click an item to take it · <kbd>F</kbd> or <kbd>Esc</kbd> closes</div></div>
 <div id="inv" class="hidden"><div id="invPanel">

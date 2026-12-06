@@ -114,6 +114,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
 {
   // Notes for builds already installed. New release notes come from the GitHub release text.
   const LOCAL_NOTES = [
+    { v: '0.7.2', items: [
+      'Fixed getting stuck facing one direction after being knocked down. The server now tells you when you are back on your feet, and the game no longer depends on that one message.',
+    ] },
     { v: '0.7.1', items: [
       'Animals now face the way they move instead of sliding sideways, and their legs animate from how fast they actually move, so nothing runs on the spot.',
       'Animals that walk into a rock or tree give up and pick another way instead of pushing against it.',

@@ -10,7 +10,7 @@ const S = require('../shared/shared.js');
 const { WEAPONS, ITEMS, CARRY, RECIPES, DIRS, MIRROR, HALF, TREE_TYPES, BUILDS, STATIONS, FUEL, PLANTS, STA, INV_SIZE, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, SPECIES, HORSE } = S;
 const TOWN = S.genTown();
 
-const VERSION = '0.7.1';
+const VERSION = '0.7.2';
 const TICK = 1 / 30, SNAP_EVERY = 2, VIEW = 70, MAX_PLAYERS = 64;
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -1347,7 +1347,7 @@ function start(opts = {}) {
         if (!ITEMS[a0]) return out('Unknown item. Items: ' + Object.keys(ITEMS).join(', ') + ', branch, log');
         const left = invAdd(c, a0, Math.min(99, parseInt(args[1]) || 1)); return out(left ? `Inventory full (${left} not given).` : `Gave ${a0}.`);
       }
-      case 'heal': if (c && c.alive) { c.hp = c.maxHp; c.missing.clear(); c.bleed = 0; if (c.state === 'down' || c.state === 'kd') { c.state = 'active'; ev({ k: 'up', t: c.id }); } lookChanged(c); ev({ k: 'heal', id: c.id }); return out('Healed.'); } return out('You need to be alive.');
+      case 'heal': if (c && c.alive) { c.hp = c.maxHp; c.missing.clear(); c.bleed = 0; if (c.state === 'down' || c.state === 'kd') { c.state = 'active'; c.youDirty = true; ev({ k: 'up', t: c.id }); } lookChanged(c); ev({ k: 'heal', id: c.id }); return out('Healed.'); } return out('You need to be alive.');
       case 'time': { const h = parseFloat(a0); if (!(h >= 0 && h < 24)) return out('Usage: time <0-24>'); W.time = h; sendTime(); return out(`Time set to ${h}:00.`); }
       case 'daylen': { const m = parseFloat(a0); if (!(m >= 1 && m <= 240)) return out('Usage: daylen <minutes 1-240>'); W.dayLen = m * 60; sendTime(); return out(`A full day now lasts ${m} minutes.`); }
       case 'tp': { const x = parseFloat(args[0]), z = parseFloat(args[1]); if (!c || !Number.isFinite(x) || !Number.isFinite(z)) return out('Usage: tp <x> <z>'); c.x = clamp(x, -HALF + 1, HALF - 1); c.z = clamp(z, -HALF + 1, HALF - 1); ev({ k: 'tp', id: c.id }); return out(`Teleported to ${x}, ${z}.`); }
@@ -1457,7 +1457,7 @@ function start(opts = {}) {
         if (c.y > c.gy + 0.001 || c.vy > 0) { c.vy -= STA.grav * dt; c.y += c.vy * dt; if (c.y <= c.gy) { c.y = c.gy; c.vy = 0; } } else { c.y = c.gy; c.vy = 0; }
         if (c.state !== 'active') { c.y = c.gy; c.vy = 0; }
       }
-      if (c.state === 'kd') { c.stateT -= dt; if (c.stateT <= 0) { c.state = 'active'; c.c.st = 'idle'; ev({ k: 'up', t: c.id }); } }
+      if (c.state === 'kd') { c.stateT -= dt; if (c.stateT <= 0) { c.state = 'active'; c.c.st = 'idle'; c.youDirty = true; ev({ k: 'up', t: c.id }); } }
       if (c.alive && c.bleed > 0) { c.hp -= c.bleed * dt; c.youDirty = true; if (c.hp <= 0) die(c, c.lastHit, 0, 0, 1); }
       if (c.flagT > 0) { c.flagT -= dt; if (c.flagT <= 0) { c.flagT = 0; c.youDirty = true; ev({ k: 'flag', id: c.id, on: 0 }); c.msg('You are no longer flagged.', 'good'); } }
       if (!c.alive && c.sp) { c.deadT += dt; if (c.deadT > 1.3) { const it = spawnItem(SPECIES[c.sp].carcass, c.x, 0.05, c.z, 0, 0, 0, undefined, true); it.ry = c.yaw; ev({ k: 'item', i: itemOut(it) }); removeChar(c); } continue; }
@@ -1531,7 +1531,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); clearInterval(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { clearInterval(loop); save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { spawnNpc, command, findPath, losClear, NAV } };
+  return { stop, port, world: W, save, _debug: { spawnNpc, command, findPath, losClear, NAV, knockDown } };
 }
 
 module.exports = { start, VERSION };

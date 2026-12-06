@@ -13,7 +13,13 @@ function cobbleTexture() {
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(4, 4); return t;
 }
 const Town = {
-  roofs: [], lights: [], built: false,
+  roofs: [], lights: [], faders: [], built: false,
+  fmat(color) { return new THREE.MeshStandardMaterial({ color, roughness: 0.95, transparent: false, opacity: 1 }); },
+  occludes(b, h, px, pz, dx, dz) {
+    const dmax = (h - 1.0) / 1.57 + 0.35; const pad = 0.45;
+    for (let d = 0.15; d <= dmax; d += 0.3) { const x = px + dx * d, z = pz + dz * d; if (x > b.x0 - pad && x < b.x1 + pad && z > b.z0 - pad && z < b.z1 + pad) return true; }
+    return false;
+  },
   build() {
     if (this.built) return; this.built = true; const T = TOWN.half;
     for (const b of TOWN.boxes) Col.addBox(b);
@@ -24,25 +30,29 @@ const Town = {
     flat(4.6, T * 2 + 14, road, 0, 0, 0.006); const road2 = flat(4.6, T * 2 + 14, road, 0, 0, 0.0065); road2.rotation.z = Math.PI / 2;
     const plaza = new THREE.Mesh(new THREE.CircleGeometry(5.6, 40), new THREE.MeshStandardMaterial({ map: cobbleTexture(), roughness: 0.95 })); plaza.rotation.x = -Math.PI / 2; plaza.position.y = 0.009; plaza.receiveShadow = true; scene.add(plaza);
     // palisade: instanced logs with pointed tops
-    const logs = [], spacing = 0.36;
-    for (const b of TOWN.boxes) if (b.kind === 'palisade') { const alongX = b.x1 - b.x0 > b.z1 - b.z0; const L = alongX ? b.x1 - b.x0 : b.z1 - b.z0; const n = Math.max(1, Math.round(L / spacing)); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; logs.push(alongX ? [b.x0 + t * L, (b.z0 + b.z1) / 2] : [(b.x0 + b.x1) / 2, b.z0 + t * L]); } }
-    const logM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.17, 0.19, 2.6, 6).translate(0, 1.3, 0), mat(0x5a4028, { rough: 1 }), logs.length);
-    const tipM = new THREE.InstancedMesh(new THREE.ConeGeometry(0.17, 0.4, 6).translate(0, 2.8, 0), mat(0x4a3420, { rough: 1 }), logs.length);
-    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sv = new V3();
-    logs.forEach(([x, z], i) => { const h = 0.92 + ((i * 37) % 17) / 100; q.setFromAxisAngle(UP, i); m4.compose(new V3(x, 0, z), q, sv.set(1, h, 1)); logM.setMatrixAt(i, m4); tipM.setMatrixAt(i, m4); });
-    logM.castShadow = tipM.castShadow = true; logM.receiveShadow = true; scene.add(logM); scene.add(tipM);
+    const spacing = 0.36, logG = new THREE.CylinderGeometry(0.17, 0.19, 2.6, 6).translate(0, 1.3, 0), tipG = new THREE.ConeGeometry(0.17, 0.4, 6).translate(0, 2.8, 0);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sv = new V3(); let li = 0;
+    for (const b of TOWN.boxes) if (b.kind === 'palisade') {
+      const alongX = b.x1 - b.x0 > b.z1 - b.z0; const L = alongX ? b.x1 - b.x0 : b.z1 - b.z0; const n = Math.max(1, Math.round(L / spacing));
+      const lm = this.fmat(0x5a4028), tm = this.fmat(0x4a3420);
+      const logM = new THREE.InstancedMesh(logG, lm, n), tipM = new THREE.InstancedMesh(tipG, tm, n);
+      for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; const x = alongX ? b.x0 + t * L : (b.x0 + b.x1) / 2, z = alongX ? (b.z0 + b.z1) / 2 : b.z0 + t * L; const h = 0.92 + ((li * 37) % 17) / 100; q.setFromAxisAngle(UP, li++); m4.compose(new V3(x, 0, z), q, sv.set(1, h, 1)); logM.setMatrixAt(i, m4); tipM.setMatrixAt(i, m4); }
+      logM.castShadow = tipM.castShadow = true; logM.receiveShadow = true; scene.add(logM); scene.add(tipM);
+      this.faders.push({ mats: [lm, tm], box: b, h: 3.0, fade: 1 });
+    }
     // towers
     const wood = mat(0x5a4028), dark = mat(0x3e2c1c), roofC = mat(0x6a3a2a);
     for (const b of TOWN.boxes) if (b.kind === 'tower') {
-      const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, w = b.x1 - b.x0, H = b.h;
-      for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) scene.add(mk(box(0.2, H, 0.2), dark, cx + sx * (w / 2 - 0.1), H / 2, cz + sz * (w / 2 - 0.1)));
-      scene.add(mk(box(w + 0.3, 0.15, w + 0.3), wood, cx, H - 0.9, cz)); scene.add(mk(box(w + 0.3, 0.5, 0.08), wood, cx, H - 0.6, cz - w / 2 - 0.1)); scene.add(mk(box(w + 0.3, 0.5, 0.08), wood, cx, H - 0.6, cz + w / 2 + 0.1));
-      const rf = mk(new THREE.ConeGeometry(w * 0.95, 1.2, 4), roofC, cx, H + 0.45, cz); rf.rotation.y = Math.PI / 4; scene.add(rf);
+      const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, w = b.x1 - b.x0, H = b.h; const dm = this.fmat(0x3e2c1c), wm = this.fmat(0x5a4028), rm = this.fmat(0x6a3a2a);
+      for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) scene.add(mk(box(0.2, H, 0.2), dm, cx + sx * (w / 2 - 0.1), H / 2, cz + sz * (w / 2 - 0.1)));
+      scene.add(mk(box(w + 0.3, 0.15, w + 0.3), wm, cx, H - 0.9, cz)); scene.add(mk(box(w + 0.3, 0.5, 0.08), wm, cx, H - 0.6, cz - w / 2 - 0.1)); scene.add(mk(box(w + 0.3, 0.5, 0.08), wm, cx, H - 0.6, cz + w / 2 + 0.1));
+      const rf = mk(new THREE.ConeGeometry(w * 0.95, 1.2, 4), rm, cx, H + 0.45, cz); rf.rotation.y = Math.PI / 4; scene.add(rf);
+      this.faders.push({ mats: [dm, wm, rm], box: b, h: H + 1, fade: 1 });
     }
     // houses
     const plaster = mat(0xd8cdb0, { rough: 0.95 }), timber = mat(0x4a3424), floor = mat(0x7a5a3a);
     for (const h of TOWN.houses) {
-      for (const wl of h.walls) { const w = wl.x1 - wl.x0, d = wl.z1 - wl.z0; const m = mk(box(w, wl.h, d), h.kind === 'smithy' ? mat(0x6a6a66) : plaster, (wl.x0 + wl.x1) / 2, wl.h / 2, (wl.z0 + wl.z1) / 2); m.receiveShadow = true; scene.add(m); scene.add(mk(box(w + 0.02, 0.14, d + 0.02), timber, (wl.x0 + wl.x1) / 2, wl.h - 0.07, (wl.z0 + wl.z1) / 2)); }
+      for (const wl of h.walls) { const w = wl.x1 - wl.x0, d = wl.z1 - wl.z0; const pm = this.fmat(h.kind === 'smithy' ? 0x6a6a66 : 0xd8cdb0), tm = this.fmat(0x4a3424); const m = mk(box(w, wl.h, d), pm, (wl.x0 + wl.x1) / 2, wl.h / 2, (wl.z0 + wl.z1) / 2); m.receiveShadow = true; scene.add(m); scene.add(mk(box(w + 0.02, 0.14, d + 0.02), tm, (wl.x0 + wl.x1) / 2, wl.h - 0.07, (wl.z0 + wl.z1) / 2)); this.faders.push({ mats: [pm, tm], box: wl, h: 2.6, fade: 1 }); }
       for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) scene.add(mk(box(0.26, 2.52, 0.26), timber, h.cx + sx * h.w / 2, 1.26, h.cz + sz * h.d / 2));
       const fl = new THREE.Mesh(new THREE.PlaneGeometry(h.w, h.d), floor); fl.rotation.x = -Math.PI / 2; fl.position.set(h.cx, 0.012, h.cz); fl.receiveShadow = true; scene.add(fl);
       // furniture
@@ -52,7 +62,7 @@ const Town = {
       const rm = new THREE.MeshStandardMaterial({ color: h.kind === 'smithy' ? 0x4a4440 : h.kind === 'tavern' ? 0x5a2e22 : pick([0x7a3e2a, 0x6a4a2a, 0x5a3a2a, 0x8a5a2a]), roughness: 0.9, transparent: true, opacity: 1 });
       const roof = new THREE.Group(); roof.position.set(h.cx, 2.5, h.cz);
       const along = h.w >= h.d, span = (along ? h.d : h.w) / 2 + 0.35, len = (along ? h.w : h.d) + 0.6, pitch = 0.62, slope = span / Math.cos(pitch);
-      for (const s of [-1, 1]) { const p = new THREE.Mesh(box(along ? len : slope, 0.1, along ? slope : len), rm); p.castShadow = true; if (along) { p.rotation.x = s * pitch; p.position.set(0, Math.tan(pitch) * span / 2, -s * span / 2); } else { p.rotation.z = -s * pitch; p.position.set(-s * span / 2, Math.tan(pitch) * span / 2, 0); } roof.add(p); }
+      for (const s of [-1, 1]) { const p = new THREE.Mesh(box(along ? len : slope, 0.1, along ? slope : len), rm); p.castShadow = true; if (along) { p.rotation.x = -s * pitch; p.position.set(0, Math.tan(pitch) * span / 2, -s * span / 2); } else { p.rotation.z = s * pitch; p.position.set(-s * span / 2, Math.tan(pitch) * span / 2, 0); } roof.add(p); }
       const gable = new THREE.Shape(); gable.moveTo(-span + 0.35, 0); gable.lineTo(span - 0.35, 0); gable.lineTo(0, Math.tan(pitch) * (span - 0.35)); gable.closePath();
       const gg = new THREE.ShapeGeometry(gable); for (const s of [-1, 1]) { const gm = new THREE.Mesh(gg, rm === null ? plaster : new THREE.MeshStandardMaterial({ color: 0xc8bc9c, transparent: true, side: THREE.DoubleSide })); if (along) { gm.rotation.y = Math.PI / 2; gm.position.x = s * (len / 2 - 0.3); } else gm.position.z = s * (len / 2 - 0.3); roof.add(gm); }
       scene.add(roof); this.roofs.push({ h, roof, mats: roof.children.map(c => c.material), fade: 1 });
@@ -71,16 +81,24 @@ const Town = {
       g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); scene.add(g);
     }
     // well
-    const wl = new THREE.Group(); wl.add(mk(cyl(0.85, 0.9, 0.9, 14, true), mat(0x7d7a74), 0, 0.45, 0)); wl.add(mk(cyl(0.7, 0.7, 0.02, 14), mat(0x1a2a3a, { rough: 0.2 }), 0, 0.6, 0)); for (const s of [-1, 1]) wl.add(mk(box(0.12, 1.8, 0.12), timber, s * 0.8, 0.9, 0)); wl.add(mk(cyl(0.06, 0.06, 1.7, 6), timber, 0, 1.6, 0)).rotation.z = Math.PI / 2; const wr = mk(new THREE.ConeGeometry(1.25, 0.7, 4), roofC, 0, 2.1, 0); wr.rotation.y = Math.PI / 4; wl.add(wr);
+    const wl = new THREE.Group(); wl.add(mk(cyl(0.85, 0.9, 0.9, 14, true), mat(0x7d7a74), 0, 0.45, 0)); wl.add(mk(cyl(0.7, 0.7, 0.02, 14), mat(0x1a2a3a, { rough: 0.2 }), 0, 0.6, 0)); for (const s of [-1, 1]) wl.add(mk(box(0.12, 1.8, 0.12), timber, s * 0.8, 0.9, 0)); { const ax = mk(cyl(0.06, 0.06, 1.7, 6), timber, 0, 1.6, 0); ax.rotation.z = Math.PI / 2; wl.add(ax); } const wr = mk(new THREE.ConeGeometry(1.25, 0.7, 4), roofC, 0, 2.1, 0); wr.rotation.y = Math.PI / 4; wl.add(wr);
     wl.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(wl);
     // gate arches
     for (const [x, z, r] of [[0, -T, 0], [0, T, 0], [-T, 0, Math.PI / 2], [T, 0, Math.PI / 2]]) { const a = mk(box(5.2, 0.35, 0.4), wood, x, 3.3, z); a.rotation.y = r; scene.add(a); }
   },
   update(dt) {
     const c = me(); const px = c ? c.pos.x : 1e9, pz = c ? c.pos.z : 1e9;
+    const cy = G.camYaw || 0, dx = Math.sin(cy), dz = Math.cos(cy); const k = Math.min(1, dt * 7);
+    for (const f of this.faders) {
+      const b = f.box; const near = px > b.x0 - 9 && px < b.x1 + 9 && pz > b.z0 - 9 && pz < b.z1 + 9;
+      const target = near && this.occludes(b, f.h, px, pz, dx, dz) ? 0.22 : 1; if (Math.abs(target - f.fade) < 0.005 && f.fade === target) continue;
+      f.fade += (target - f.fade) * k; if (Math.abs(target - f.fade) < 0.01) f.fade = target;
+      for (const m of f.mats) { m.opacity = f.fade; m.depthWrite = f.fade > 0.95; m.transparent = f.fade < 0.999; }
+    }
     for (const r of this.roofs) {
       const inside = Math.abs(px - r.h.cx) < r.h.w / 2 + 0.2 && Math.abs(pz - r.h.cz) < r.h.d / 2 + 0.2;
-      const target = inside ? 0.08 : 1; r.fade += (target - r.fade) * Math.min(1, dt * 6);
+      const hb = { x0: r.h.cx - r.h.w / 2 - 0.4, x1: r.h.cx + r.h.w / 2 + 0.4, z0: r.h.cz - r.h.d / 2 - 0.4, z1: r.h.cz + r.h.d / 2 + 0.4 };
+      const target = inside ? 0.08 : this.occludes(hb, 4.6, px, pz, dx, dz) ? 0.25 : 1; r.fade += (target - r.fade) * Math.min(1, dt * 6);
       for (const m of r.mats) { m.opacity = r.fade; m.depthWrite = r.fade > 0.95; }
       r.roof.visible = r.fade > 0.03;
     }

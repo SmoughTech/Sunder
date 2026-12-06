@@ -10,7 +10,7 @@ const S = require('../shared/shared.js');
 const { WEAPONS, ITEMS, CARRY, RECIPES, DIRS, MIRROR, HALF, TREE_TYPES, BUILDS, STATIONS, FUEL, PLANTS, STA, INV_SIZE } = S;
 const TOWN = S.genTown();
 
-const VERSION = '0.4.0';
+const VERSION = '0.5.0';
 const TICK = 1 / 30, SNAP_EVERY = 2, VIEW = 70, MAX_PLAYERS = 64;
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -270,7 +270,7 @@ function start(opts = {}) {
     const cands = [];
     for (const t of W.chars.values()) {
       if (t === a) continue; const dx = t.x - a.x, dz = t.z - a.z; const d = Math.hypot(dx, dz); if (d > reach || d < 0.01) continue;
-      if ((dx * fx + dz * fz) / d < cosLim) continue; cands.push({ t, d });
+      if ((dx * fx + dz * fz) / d < cosLim) continue; if (d > 0.9 && !losClear(a.x, a.z, t.x, t.z)) continue; cands.push({ t, d });
     }
     cands.sort((p, q) => p.d - q.d);
     let hits = 0; const maxHits = slash ? 2 : 1;
@@ -562,7 +562,7 @@ function start(opts = {}) {
       rk.hp -= mine; const hx = rk.x - fx * rk.s * 0.7, hz = rk.z - fz * rk.s * 0.7;
       spawnItem('stone', hx, 0.6, hz, -fx * 1.5 + rand(-1, 1), rand(1.5, 3), -fz * 1.5 + rand(-1, 1));
       ev({ k: 'mine', x: r2(hx), z: r2(hz) });
-      if (rk.hp <= 0) { W.rocks.delete(rk.id); for (let i = 0; i < 2; i++) spawnItem('stone', rk.x, 0.6, rk.z, rand(-2, 2), rand(2, 3), rand(-2, 2)); ev({ k: 'rock', id: rk.id, gone: 1 }); }
+      if (rk.hp <= 0) { W.rocks.delete(rk.id); NAV.dirty = true; for (let i = 0; i < 2; i++) spawnItem('stone', rk.x, 0.6, rk.z, rand(-2, 2), rand(2, 3), rand(-2, 2)); ev({ k: 'rock', id: rk.id, gone: 1 }); }
     }
   }
   function stepTrees(dt) {
@@ -657,7 +657,7 @@ function start(opts = {}) {
     }
     if (!gave) { const miss = Object.keys(B.needs).filter(k => (st.have[k] || 0) < B.needs[k]).map(k => `${B.needs[k] - (st.have[k] || 0)} ${k}`).join(', '); c.msg(`${B.name} still needs ${miss}.`, 'info', 'site'); return true; }
     c.youDirty = true;
-    if (Object.keys(B.needs).every(k => (st.have[k] || 0) >= B.needs[k])) { st.built = true; c.msg(`${B.name} built!`, 'good'); ev({ k: 'built', id: st.id }); }
+    if (Object.keys(B.needs).every(k => (st.have[k] || 0) >= B.needs[k])) { st.built = true; NAV.dirty = true; c.msg(`${B.name} built!`, 'good'); ev({ k: 'built', id: st.id }); }
     ev({ k: 'struct', s: structOut(st) }); return true;
   }
   function placeBuild(c, m) {
@@ -783,8 +783,8 @@ function start(opts = {}) {
       const c = this.c; if (c.state !== 'active') return;
       for (const f of W.fear) if (f.t > this.lastFear && Math.hypot(f.x - c.x, f.z - c.z) < f.r) this.fear(f.x, f.z);
       this.lastFear = W.clock; c.panic = false; c.cower = false;
-      if (this.mode === 'idle') { c.dx = c.dz = 0; this.t -= dt; if (this.t < 0) { this.mode = 'wander'; this.t = 25; const p = this.pickTarget(); this.tx = p.x; this.tz = p.z; } }
-      else if (this.mode === 'wander') { const dx = this.tx - c.x, dz = this.tz - c.z, d = Math.hypot(dx, dz); this.t -= dt; if (d < 0.5 || this.t < 0) { this.mode = 'idle'; this.t = rand(1, 5); c.dx = c.dz = 0; } else steer(c, dx / d, dz / d, 1.3); }
+      if (this.mode === 'idle') { c.dx = c.dz = 0; this.t -= dt; if (this.t < 0) { this.mode = 'wander'; this.t = 25; const p = this.pickTarget(); this.tx = p.x; this.tz = p.z; this.pathT = undefined; this.path = null; } }
+      else if (this.mode === 'wander') { const dx = this.tx - c.x, dz = this.tz - c.z, d = Math.hypot(dx, dz); this.t -= dt; if (d < 0.5 || this.t < 0) { this.mode = 'idle'; this.t = rand(1, 5); c.dx = c.dz = 0; } else pathSteer(c, this, this.tx, this.tz, 1.3); }
       else if (this.mode === 'flee') {
         let dx = c.x - this.sx, dz = c.z - this.sz; const d = Math.hypot(dx, dz) || 1; steer(c, dx / d, dz / d, 4.6); c.panic = true; this.t -= dt;
         if (Math.hypot(c.vx, c.vz) < 1.2) this.stuck += dt; else this.stuck = 0; if (this.stuck > 0.8) { this.stuck = 0; this.cowerNow(); }
@@ -815,16 +815,16 @@ function start(opts = {}) {
       if (calm && isNight() && inHouse === h) { this.inside = true; c.dx = c.dz = 0; return; }
       if (calm && inHouse && inHouse !== h && Math.hypot(this.tx - inHouse.cx, this.tz - inHouse.cz) > 3) { c.x = inHouse.doorPt[0]; c.z = inHouse.doorPt[1]; ev({ k: 'tp', id: c.id }); }
       if (this.mode === 'wander') {
-        this.progT = (this.progT || 0) + dt; const dTo = Math.hypot(this.tx - c.x, this.tz - c.z);
-        if (this.lastD == null) this.lastD = dTo;
+        this.progT = (this.progT || 0) + dt;
+        if (this.lastD == null) this.lastD = [c.x, c.z];
         if (this.progT > 3) {
-          if (this.lastD - dTo < 0.4) {
+          if (Math.hypot(c.x - this.lastD[0], c.z - this.lastD[1]) < 0.6) {
             this.stuckN = (this.stuckN || 0) + 1;
             if (inHouse && inHouse !== h) { c.x = inHouse.doorPt[0]; c.z = inHouse.doorPt[1]; ev({ k: 'tp', id: c.id }); this.stuckN = 0; }
             else if (this.stuckN >= 2) { const p = spawnPoint(this.tx, this.tz, 0, 1); c.x = p.x; c.z = p.z; ev({ k: 'tp', id: c.id }); this.stuckN = 0; }
             else { const ang = Math.atan2(this.tx - c.x, this.tz - c.z) + (Math.random() < 0.5 ? 1.2 : -1.2); c.dx = Math.sin(ang) * 1.3; c.dz = Math.cos(ang) * 1.3; }
           } else this.stuckN = 0;
-          this.progT = 0; this.lastD = dTo;
+          this.progT = 0; this.lastD = [c.x, c.z];
         }
       } else { this.progT = 0; this.lastD = null; }
       if (calm && isNight() && Math.hypot(c.x - h.doorPt[0], c.z - h.doorPt[1]) < 1.1) { this.inside = true; c.x = h.inPt[0]; c.z = h.inPt[1]; c.dx = c.dz = 0; ev({ k: 'tp', id: c.id }); }
@@ -852,15 +852,18 @@ function start(opts = {}) {
         let gx, gz; if (this.route) { const w = this.route[this.wp]; gx = w[0]; gz = w[1]; if (Math.hypot(gx - c.x, gz - c.z) < 0.8) { this.wp = (this.wp + 1) % this.route.length; } }
         else { gx = this.post[0]; gz = this.post[1]; }
         const dx = gx - c.x, dz = gz - c.z, d = Math.hypot(dx, dz);
-        if (d > 0.5) { steer(c, dx / d, dz / d, this.route ? 1.4 : 2.2); c.faceYaw = Math.atan2(dx, dz); } else { c.dx = c.dz = 0; if (this.post) c.faceYaw = this.post[2]; }
+        if (d > 0.5) { pathSteer(c, this, gx, gz, this.route ? 1.4 : 2.2); c.faceYaw = Math.atan2(c.dx, c.dz); } else { c.dx = c.dz = 0; if (this.post) c.faceYaw = this.post[2]; }
         return;
       }
       if (!t) {
         setBlock(c, false); this.wT -= dt;
         if (this.wT <= 0) { this.wT = rand(3, 7); const p = spawnPoint(this.homeX, this.homeZ, 1, c.team === 'law' ? 14 : 8); this.wx = p.x; this.wz = p.z; }
-        const dx = this.wx - c.x, dz = this.wz - c.z, d = Math.hypot(dx, dz); if (d > 0.6) { steer(c, dx / d, dz / d, 1.3); c.faceYaw = Math.atan2(dx, dz); } else c.dx = c.dz = 0; return;
+        const dx = this.wx - c.x, dz = this.wz - c.z, d = Math.hypot(dx, dz); if (d > 0.6) { pathSteer(c, this, this.wx, this.wz, 1.3); c.faceYaw = Math.atan2(c.dx, c.dz); } else c.dx = c.dz = 0; return;
       }
-      const dx = t.x - c.x, dz = t.z - c.z, d = Math.hypot(dx, dz) || 0.01, tx = dx / d, tz = dz / d; c.faceYaw = Math.atan2(dx, dz);
+      const dx = t.x - c.x, dz = t.z - c.z, d = Math.hypot(dx, dz) || 0.01, tx = dx / d, tz = dz / d;
+      this.seeT = (this.seeT || 0) - dt; if (this.seeT <= 0) { this.seeT = 0.25; this.sees = losClear(c.x, c.z, t.x, t.z); }
+      if (!this.sees) { setBlock(c, false); if (c.drawing) c.drawing = false; pathSteer(c, this, t.x, t.z, d > 5 ? 4.2 : 2.8); c.faceYaw = Math.atan2(c.dx, c.dz); return; }
+      c.faceYaw = Math.atan2(dx, dz);
       if (c.w.ranged) return this.ranged(dt, t, d, tx, tz);
       const reach = c.w.reach + 0.5, tc = t.c;
       const threat = t.state === 'active' && (tc.st === 'windup' || tc.st === 'strike') && d < t.w.reach + 1.3;
@@ -868,7 +871,7 @@ function start(opts = {}) {
       if (this.reacting && !this.decided) { this.reactT -= dt; if (this.reactT <= 0) { this.decided = true; if (Math.random() < this.skill * (c.hasShield() ? 1.15 : 0.9) && (c.c.st === 'idle' || c.c.st === 'block')) { setBlock(c, true, Math.random() < this.skill + 0.2 ? MIRROR[tc.dir] : pick(DIRS)); this.blocking = true; } } }
       if (this.blocking) { if (!threat) { this.linger -= dt; if (this.linger <= 0) { setBlock(c, false); this.blocking = false; } } else this.linger = 0.25; }
       if (c.c.st === 'windup' || c.c.st === 'strike') { c.dx = tx * (c.c.st === 'strike' ? 1.8 : 0.5); c.dz = tz * (c.c.st === 'strike' ? 1.8 : 0.5); }
-      else if (d > reach + 0.25) steer(c, tx, tz, d > 5 ? 4.2 : 2.7);
+      else if (d > reach + 0.25) pathSteer(c, this, t.x, t.z, d > 5 ? 4.2 : 2.7);
       else {
         this.strafeT -= dt; if (this.strafeT < 0) { this.strafe *= -1; this.strafeT = rand(0.8, 2.5); }
         c.dx = -tz * this.strafe * 0.9; c.dz = tx * this.strafe * 0.9; if (d < reach - 0.35) { c.dx -= tx * 1.6; c.dz -= tz * 1.6; }
@@ -881,7 +884,7 @@ function start(opts = {}) {
     }
     ranged(dt, t, d, tx, tz) {
       const c = this.c, w = c.w; this.shootT -= dt;
-      if (d < 4.5) steer(c, -tx, -tz, 2.6); else if (d > 15) steer(c, tx, tz, 3.4);
+      if (d < 4.5) steer(c, -tx, -tz, 2.6); else if (d > 15) pathSteer(c, this, t.x, t.z, 3.4);
       else { this.strafeT -= dt; if (this.strafeT < 0) { this.strafe *= -1; this.strafeT = rand(1, 3); } c.dx = -tz * this.strafe * 0.7; c.dz = tx * this.strafe * 0.7; }
       if (c.drawing) { c.dx *= 0.4; c.dz *= 0.4; }
       const err = (1 - this.skill) * 1.6, lead = d / 40;
@@ -891,6 +894,62 @@ function start(opts = {}) {
       else if (w.ranged === 'xbow') { if (c.loaded && this.shootT <= 0) { rangedPress(c); this.shootT = rand(0.5, 1.2); } }
       else if (this.shootT <= 0) { c.wantCast = true; tryCast(c); c.wantCast = false; this.shootT = rand(1.6, 3.0); }
     }
+  }
+
+  /* ---------------- navigation grid, line of sight, A* ---------------- */
+  const NAV = { cell: 0.5, n: Math.ceil(HALF * 2 / 0.5), blocked: null, dirty: true, lastBuild: -9, budget: 0 };
+  const NN = NAV.n * NAV.n; const navG = new Float32Array(NN), navF = new Float32Array(NN), navFrom = new Int32Array(NN), navGen = new Uint32Array(NN), navClosed = new Uint32Array(NN); let navStamp = 0;
+  const navIdx = (x, z) => { const i = Math.floor((x + HALF) / NAV.cell), j = Math.floor((z + HALF) / NAV.cell); return (i < 0 || j < 0 || i >= NAV.n || j >= NAV.n) ? -1 : j * NAV.n + i; };
+  const navX = i => (i % NAV.n + 0.5) * NAV.cell - HALF, navZ = i => (Math.floor(i / NAV.n) + 0.5) * NAV.cell - HALF;
+  function navMarkCircle(x, z, r) { const B = NAV.blocked, c = NAV.cell, i0 = Math.floor((x - r + HALF) / c), i1 = Math.floor((x + r + HALF) / c), j0 = Math.floor((z - r + HALF) / c), j1 = Math.floor((z + r + HALF) / c); for (let j = Math.max(0, j0); j <= Math.min(NAV.n - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(NAV.n - 1, i1); i++) { const cx = (i + 0.5) * c - HALF, cz = (j + 0.5) * c - HALF; if ((cx - x) ** 2 + (cz - z) ** 2 <= r * r) B[j * NAV.n + i] = 1; } }
+  function navMarkBox(b, pad) { const B = NAV.blocked, c = NAV.cell; for (let j = Math.max(0, Math.floor((b.z0 - pad + HALF) / c)); j <= Math.min(NAV.n - 1, Math.floor((b.z1 + pad + HALF) / c)); j++) for (let i = Math.max(0, Math.floor((b.x0 - pad + HALF) / c)); i <= Math.min(NAV.n - 1, Math.floor((b.x1 + pad + HALF) / c)); i++) { const cx = (i + 0.5) * c - HALF, cz = (j + 0.5) * c - HALF; if (cx >= b.x0 - pad && cx <= b.x1 + pad && cz >= b.z0 - pad && cz <= b.z1 + pad) B[j * NAV.n + i] = 1; } }
+  function navBuild() {
+    NAV.blocked = new Uint8Array(NN);
+    for (const b of TOWN.boxes) navMarkBox(b, 0.3);
+    for (const t of W.trees.values()) navMarkCircle(t.x, t.z, t.r + 0.32);
+    for (const r of W.rocks.values()) navMarkCircle(r.x, r.z, r.s * 0.85 + 0.32);
+    for (const st of W.structs.values()) if (st.built) navMarkCircle(st.x, st.z, st.r + 0.3);
+    for (let i = 0; i < NAV.n; i++) { NAV.blocked[i] = NAV.blocked[(NAV.n - 1) * NAV.n + i] = NAV.blocked[i * NAV.n] = NAV.blocked[i * NAV.n + NAV.n - 1] = 1; }
+    NAV.dirty = false; NAV.lastBuild = W.clock;
+  }
+  function navMaybeRebuild() { if (NAV.dirty && W.clock - NAV.lastBuild > 2) navBuild(); }
+  function blockedAt(x, z) { const i = navIdx(x, z); return i < 0 || NAV.blocked[i] === 1; }
+  function losClear(ax, az, bx, bz) {
+    const dx = bx - ax, dz = bz - az, d = Math.hypot(dx, dz); if (d < 0.5) return true;
+    const n = Math.ceil(d / 0.25); for (let k = 1; k < n; k++) { const t = k / n; if (t * d < 0.35 || (1 - t) * d < 0.35) continue; if (blockedAt(ax + dx * t, az + dz * t)) return false; }
+    return true;
+  }
+  function nearestFree(idx) { const n = NAV.n, ci = idx % n, cj = Math.floor(idx / n); for (let r = 1; r < 8; r++) for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) { if (i < 0 || j < 0 || i >= n || j >= n) continue; const k = j * n + i; if (!NAV.blocked[k]) return k; } return -1; }
+  const heap = { a: [], push(i) { const a = this.a; a.push(i); let k = a.length - 1; while (k > 0) { const p = (k - 1) >> 1; if (navF[a[p]] <= navF[a[k]]) break; [a[p], a[k]] = [a[k], a[p]]; k = p; } }, pop() { const a = this.a; const top = a[0], last = a.pop(); if (a.length) { a[0] = last; let k = 0; for (;;) { const l = 2 * k + 1, r = l + 1; let m = k; if (l < a.length && navF[a[l]] < navF[a[m]]) m = l; if (r < a.length && navF[a[r]] < navF[a[m]]) m = r; if (m === k) break; [a[m], a[k]] = [a[k], a[m]]; k = m; } } return top; } };
+  function findPath(ax, az, bx, bz) {
+    if (!NAV.blocked) navBuild();
+    let s = navIdx(ax, az), g = navIdx(bx, bz); if (s < 0 || g < 0) return null;
+    if (NAV.blocked[s]) s = nearestFree(s); if (NAV.blocked[g]) g = nearestFree(g); if (s < 0 || g < 0) return null;
+    const n = NAV.n, B = NAV.blocked, gx = g % n, gz = Math.floor(g / n); navStamp++; heap.a.length = 0;
+    const h = i => { const dx = Math.abs(i % n - gx), dz = Math.abs(Math.floor(i / n) - gz); return Math.max(dx, dz) + 0.414 * Math.min(dx, dz); };
+    navGen[s] = navStamp; navG[s] = 0; navF[s] = h(s); navFrom[s] = -1; heap.push(s); let exp = 0;
+    while (heap.a.length && exp < 9000) {
+      const cur = heap.pop(); if (navClosed[cur] === navStamp) continue; navClosed[cur] = navStamp; exp++;
+      if (cur === g) { const pts = []; let k = g; while (k !== -1) { pts.push([navX(k), navZ(k)]); k = navFrom[k]; } pts.reverse(); pts[pts.length - 1] = [bx, bz]; return pts; }
+      const ci = cur % n, cj = Math.floor(cur / n);
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+        if (!di && !dj) continue; const ni = ci + di, nj = cj + dj; if (ni < 0 || nj < 0 || ni >= n || nj >= n) continue; const k = nj * n + ni; if (B[k]) continue;
+        if (di && dj && (B[cj * n + ni] || B[nj * n + ci])) continue;
+        const ng = navG[cur] + (di && dj ? 1.414 : 1); if (navGen[k] === navStamp && ng >= navG[k]) continue;
+        navGen[k] = navStamp; navG[k] = ng; navF[k] = ng + h(k); navFrom[k] = cur; heap.push(k);
+      }
+    }
+    return null;
+  }
+  function pathSteer(c, ai, tx, tz, speed) {
+    if (losClear(c.x, c.z, tx, tz)) { ai.path = null; const dx = tx - c.x, dz = tz - c.z, d = Math.hypot(dx, dz) || 1; steer(c, dx / d, dz / d, speed); return; }
+    const stale = ai.pathT === undefined || W.clock - ai.pathT > 1.2 || (ai.path && Math.hypot(ai.pgx - tx, ai.pgz - tz) > 2 && W.clock - ai.pathT > 0.3);
+    if (stale && NAV.budget > 0) { NAV.budget--; ai.path = findPath(c.x, c.z, tx, tz); ai.pathT = W.clock; ai.pgx = tx; ai.pgz = tz; ai.pi = 0; }
+    if (!ai.path || !ai.path.length) { const dx = tx - c.x, dz = tz - c.z, d = Math.hypot(dx, dz) || 1; steer(c, dx / d, dz / d, speed); return; }
+    let look = 0; while (ai.pi < ai.path.length - 1 && look++ < 8 && losClear(c.x, c.z, ai.path[ai.pi + 1][0], ai.path[ai.pi + 1][1])) ai.pi++;
+    const w = ai.path[ai.pi]; let dx = w[0] - c.x, dz = w[1] - c.z; const d = Math.hypot(dx, dz);
+    if (d < 0.35 && ai.pi < ai.path.length - 1) ai.pi++;
+    steer(c, dx / (d || 1), dz / (d || 1), speed);
   }
   function steer(c, dx, dz, speed) {
     let ax = dx, az = dz;
@@ -1022,13 +1081,13 @@ function start(opts = {}) {
       case 'regrow': {
         const g = S.genWorld(W.seed); for (const t of W.trees.values()) t.dead = true; W.trees.clear(); W.rocks.clear(); grid.clear();
         for (const t of g.trees) addTree(Object.assign(t, { st: 'stand' })); for (const r of g.rocks) addRock(r);
-        for (const st of W.structs.values()) gridAdd(st);
+        for (const st of W.structs.values()) gridAdd(st); addTownColliders(); NAV.dirty = true; NAV.lastBuild = -9;
         for (const p of W.plants.values()) { p.ripe = true; }
         for (const cl2 of clients) send(cl2, { t: 'world', trees: [...W.trees.values()].map(treeOut), rocks: [...W.rocks.values()].map(rockOut), plants: [...W.plants.values()].map(plantOut) });
         return out('Forest and rocks regrown.');
       }
       case 'build': { if (!c) return; let k = 0; for (const st of W.structs.values()) if (!st.built && Math.hypot(st.x - c.x, st.z - c.z) < 12) { st.built = true; st.have = Object.assign({}, BUILDS[st.type].needs); ev({ k: 'struct', s: structOut(st) }); k++; } return out(`Finished ${k} construction site${k === 1 ? '' : 's'} near you.`); }
-      case 'unbuild': { if (!c) return; const st = nearStruct(c, 3); if (!st) return out('No structure within 3 m.'); W.structs.delete(st.id); ev({ k: 'sgone', id: st.id }); return out('Removed.'); }
+      case 'unbuild': { if (!c) return; const st = nearStruct(c, 3); if (!st) return out('No structure within 3 m.'); W.structs.delete(st.id); NAV.dirty = true; ev({ k: 'sgone', id: st.id }); return out('Removed.'); }
       case 'kit': {
         if (!c || !c.alive) return out('You need to be alive.'); const list = S.KITS[a0]; if (!list) return out('Usage: kit <weapons|armor>');
         const b = spawnItem('bag', c.x + Math.sin(c.yaw) * 0.9, 0.8, c.z + Math.cos(c.yaw) * 0.9, 0, 1, 0); b.inv = list.map(id => ({ id, n: 1 })); b.owner = c.name; b.ownerName = c.name; b.ownerFlagged = false; ev({ k: 'item', i: itemOut(b) });
@@ -1069,7 +1128,7 @@ function start(opts = {}) {
   /* ---------------- main loop ---------------- */
   let tickN = 0, saveT = 0, timeT = 0;
   function tick() {
-    const dt = TICK; W.clock += dt; tickN++;
+    const dt = TICK; W.clock += dt; tickN++; NAV.budget = 6; navMaybeRebuild();
     W.time = (W.time + 24 * dt / W.dayLen) % 24;
     for (const c of W.chars.values()) {
       if (c.client && c.state === 'active') {
@@ -1132,6 +1191,7 @@ function start(opts = {}) {
 
   /* ---------------- boot ---------------- */
   if (!load()) freshWorld(opts.seed || (Math.random() * 1e9) | 0);
+  navBuild();
   const httpServer = http.createServer((req, res) => {
     if (req.url === '/status' || req.url === '/') {
       res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
@@ -1160,7 +1220,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); clearInterval(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { clearInterval(loop); save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { spawnNpc, command } };
+  return { stop, port, world: W, save, _debug: { spawnNpc, command, findPath, losClear, NAV } };
 }
 
 module.exports = { start, VERSION };

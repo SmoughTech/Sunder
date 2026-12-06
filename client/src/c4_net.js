@@ -54,6 +54,7 @@ const Trees = {
   },
   matFor(t) { const s = t.h / 7; const q = new THREE.Quaternion().setFromAxisAngle(UP, (t.id * 2.399) % 6.28); return new THREE.Matrix4().compose(new V3(t.x, 0, t.z), q, new V3(s, s, s)); },
   clear() {
+    for (const f of this.faded.values()) scene.remove(f.g); this.faded.clear();
     for (const t of this.map.values()) { this.dropGroup(t); if (t.col) Col.remove(t.col); }
     this.map.clear(); for (const k in this.counts) this.counts[k] = 0; for (const k in this.inst) for (const m of this.inst[k]) m.count = 0;
   },
@@ -66,11 +67,31 @@ const Trees = {
     t.col = Col.add({ x: t.x, z: t.z, r: t.r, h: 8, tree: t });
     this.map.set(t.id, t); this.apply(t);
   },
+  fadeMats: {}, faded: new Map(),
+  updateFade(px, pz, dt) {
+    const cy = G.camYaw || 0, dx = Math.sin(cy), dz = Math.cos(cy); const want = new Set();
+    Col.near(px, pz, 7, o => {
+      const t = o.tree; if (!t || t.st !== 'stand') return; const s = t.h / 7; const rx = t.x - px, rz = t.z - pz;
+      const along = rx * dx + rz * dz, lat = Math.abs(rx * dz - rz * dx);
+      if (along > -0.8 && along < (t.h - 1.2) / 1.57 + 1.0 && lat < 1.45 * s + 0.35) want.add(t.id);
+    });
+    for (const id of want) if (!this.faded.has(id)) {
+      const t = this.map.get(id); if (!this.fadeMats[t.type]) this.fadeMats[t.type] = this.parts[t.type].map(pp => { const m = pp.mat.clone(); m.transparent = true; m.opacity = 0.25; m.depthWrite = false; return m; });
+      const g = new THREE.Group(); this.parts[t.type].forEach((pp, i) => g.add(new THREE.Mesh(pp.geo, this.fadeMats[t.type][i]))); g.matrixAutoUpdate = false; g.matrix.copy(t.M); scene.add(g);
+      this.setInst(t, false); this.faded.set(id, { g, t, off: 0 });
+    }
+    for (const [id, f] of this.faded) {
+      if (want.has(id) && f.t.st === 'stand') { f.off = 0; continue; }
+      f.off += dt; if (f.off < 0.25 && f.t.st === 'stand') continue;
+      scene.remove(f.g); this.faded.delete(id); if (f.t.st === 'stand') this.setInst(f.t, true);
+    }
+  },
   setInst(t, on) { for (const m of this.inst[t.type]) { m.setMatrixAt(t.idx, on ? t.M : ZERO_M); m.instanceMatrix.needsUpdate = true; } },
   dropGroup(t) { if (t.grp) { scene.remove(t.grp); t.grp = null; } if (t.brM) { for (const b of t.brM) if (b) scene.remove(b); t.brM = null; } t.inner = null; t.trunkM = null; },
   update(d) { const t = this.map.get(d.id); if (!t) return; const prev = t.st; Object.assign(t, d); t.fallDir = d.fd; if (d.st === 'fall' && prev !== 'fall') { t.ang = 0.04; t.vel = 0.15; } if (d.st !== 'fall' && d.st !== 'stand') t.ang = Math.PI / 2; this.apply(t, prev); },
   apply(t, prev) {
-    if (t.st === 'stand') { this.setInst(t, true); this.dropGroup(t); t.col.h = 8; return; }
+    if (t.st !== 'stand' && this.faded.has(t.id)) { scene.remove(this.faded.get(t.id).g); this.faded.delete(t.id); }
+    if (t.st === 'stand') { if (!this.faded.has(t.id)) this.setInst(t, true); this.dropGroup(t); t.col.h = 8; return; }
     this.setInst(t, false); t.col.h = 0.35;
     if (!t.grp) {
       const g = new THREE.Group(); g.position.set(t.x, 0, t.z);

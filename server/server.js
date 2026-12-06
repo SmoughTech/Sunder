@@ -10,7 +10,7 @@ const S = require('../shared/shared.js');
 const { WEAPONS, ITEMS, CARRY, RECIPES, DIRS, MIRROR, HALF, TREE_TYPES, BUILDS, STATIONS, FUEL, PLANTS, STA, INV_SIZE, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, SPECIES, HORSE } = S;
 const TOWN = S.genTown();
 
-const VERSION = '0.7.2';
+const VERSION = '0.7.3';
 const TICK = 1 / 30, SNAP_EVERY = 2, VIEW = 70, MAX_PLAYERS = 64;
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -485,6 +485,20 @@ function start(opts = {}) {
     const p = { id: newId(), type, owner: c, x: o.x, y: o.y, z: o.z, vx: dir.x * speed, vy: dir.y * speed, vz: dir.z * speed, g, dmg, life: 4 };
     projs.push(p); ev({ k: 'proj', id: p.id, type, o: c.id, x: r2(p.x), y: r2(p.y), z: r2(p.z), vx: r2(p.vx), vy: r2(p.vy), vz: r2(p.vz), g });
   }
+  function segBox(p0, p1, b) {
+    let t0 = 0, t1 = 1;
+    for (const [p, d, lo, hi] of [[p0.x, p1.x - p0.x, b.x0, b.x1], [p0.z, p1.z - p0.z, b.z0, b.z1]]) {
+      if (Math.abs(d) < 1e-9) { if (p < lo || p > hi) return null; }
+      else { let a = (lo - p) / d, c = (hi - p) / d; if (a > c) { const q = a; a = c; c = q; } t0 = Math.max(t0, a); t1 = Math.min(t1, c); if (t0 > t1) return null; }
+    }
+    return p0.y + (p1.y - p0.y) * t0 < b.h ? t0 : null;
+  }
+  function segCircle(p0, p1, cx, cz, r, h) {
+    const dx = p1.x - p0.x, dz = p1.z - p0.z, L2 = dx * dx + dz * dz; const fx = p0.x - cx, fz = p0.z - cz;
+    if (fx * fx + fz * fz < r * r) return p0.y < h ? 0 : null; if (L2 < 1e-12) return null;
+    const b = 2 * (fx * dx + fz * dz), c = fx * fx + fz * fz - r * r, disc = b * b - 4 * L2 * c; if (disc < 0) return null;
+    const t = (-b - Math.sqrt(disc)) / (2 * L2); if (t < 0 || t > 1) return null; return p0.y + (p1.y - p0.y) * t < h ? t : null;
+  }
   function axisHit(p0, p1, cx, cz) {
     const dx = p1.x - p0.x, dz = p1.z - p0.z, L2 = dx * dx + dz * dz; let t = L2 > 1e-9 ? ((cx - p0.x) * dx + (cz - p0.z) * dz) / L2 : 0; t = clamp(t, 0, 1);
     const x = p0.x + dx * t, z = p0.z + dz * t, y = p0.y + (p1.y - p0.y) * t; return { d: Math.hypot(x - cx, z - cz), x, y, z };
@@ -499,16 +513,18 @@ function start(opts = {}) {
         const cy = c.y + (c.mount ? HORSE.saddle - 0.35 : 0), top = c.sp ? SPECIES[c.sp].h + 0.15 : 1.75;
         const q = axisHit(p0, p1, c.x, c.z); if (q.d < R + c.rad - 0.3 && q.y > 0.1 + cy && q.y < top + cy) { const dd = (q.x - p0.x) ** 2 + (q.z - p0.z) ** 2; if (dd < hd) { hd = dd; hit = { c, q }; } }
       }
-      if (hit) { projs.splice(i, 1); projHitChar(p, hit.c, hit.q); continue; }
-      let blocked = p.y <= 0.02 || p.life <= 0 || Math.abs(p.x) > HALF || Math.abs(p.z) > HALF;
-      if (!blocked) near(p.x, p.z, 1.6, o => {
-        if (blocked) return;
-        if (o.ob === 'box') { if (p.y < o.h && p.x > o.x0 && p.x < o.x1 && p.z > o.z0 && p.z < o.z1 && boxLive(o)) blocked = true; }
-        else if (o.ob === 'tree') { if (W.trees.has(o.id) && p.y < (o.st === 'stand' || o.st === 'fall' ? 8 : 0.4) && Math.hypot(p.x - o.x, p.z - o.z) < o.r) blocked = true; }
-        else if (o.ob === 'rock') { if (W.rocks.has(o.id) && p.y < o.s * 0.9 && Math.hypot(p.x - o.x, p.z - o.z) < o.s * 0.85) blocked = true; }
-        else if (o.ob === 'struct') { if (W.structs.has(o.id) && o.built && !isPiece(o) && p.y < BUILDS[o.type].h && Math.hypot(p.x - o.x, p.z - o.z) < o.r) blocked = true; }
+      // swept test against the world, so fast arrows can't skip through thin walls between ticks
+      const sdx = p1.x - p0.x, sdz = p1.z - p0.z, L = Math.hypot(sdx, sdz); let tw = (p.y <= 0.02 || p.life <= 0 || Math.abs(p.x) > HALF || Math.abs(p.z) > HALF) ? 1 : 2;
+      near((p0.x + p1.x) / 2, (p0.z + p1.z) / 2, L / 2 + 1.6, o => {
+        let t = null;
+        if (o.ob === 'box') { if (boxLive(o)) t = segBox(p0, p1, o); }
+        else if (o.ob === 'tree') { if (W.trees.has(o.id)) t = segCircle(p0, p1, o.x, o.z, o.r, o.st === 'stand' || o.st === 'fall' ? 8 : 0.4); }
+        else if (o.ob === 'rock') { if (W.rocks.has(o.id)) t = segCircle(p0, p1, o.x, o.z, o.s * 0.85, o.s * 0.9); }
+        else if (o.ob === 'struct') { if (W.structs.has(o.id) && o.built && !isPiece(o)) t = segCircle(p0, p1, o.x, o.z, o.r, BUILDS[o.type].h); }
+        if (t !== null && t < tw) tw = t;
       });
-      if (blocked) { projs.splice(i, 1); projHitWorld(p); }
+      if (hit && (tw > 1 || Math.sqrt(hd) / (L || 1) < tw)) { projs.splice(i, 1); projHitChar(p, hit.c, hit.q); continue; }
+      if (tw <= 1) { const back = L > 1e-6 ? 0.04 / L : 0; const tt = Math.max(0, tw - back); p.x = p0.x + sdx * tt; p.z = p0.z + sdz * tt; p.y = p0.y + (p1.y - p0.y) * tt; projs.splice(i, 1); projHitWorld(p); }
     }
   }
   function segFromHeight(c, q) {
@@ -1531,7 +1547,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); clearInterval(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { clearInterval(loop); save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { spawnNpc, command, findPath, losClear, NAV, knockDown } };
+  return { stop, port, world: W, save, _debug: { spawnNpc, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 
 module.exports = { start, VERSION };

@@ -114,6 +114,10 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
 {
   // Notes for builds already installed. New release notes come from the GitHub release text.
   const LOCAL_NOTES = [
+    { v: '0.7.3', items: [
+      'Other players drawing a bow now point it the way they are facing, instead of seeming to pull it backwards.',
+      'Arrows, bolts and spells stop at log walls, fences, doors and other thin walls instead of flying through them, and can no longer hit someone standing behind a wall.',
+    ] },
     { v: '0.7.2', items: [
       'Fixed getting stuck facing one direction after being knocked down. The server now tells you when you are back on your feet, and the game no longer depends on that one message.',
     ] },

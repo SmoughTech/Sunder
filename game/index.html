@@ -2275,7 +2275,7 @@ function applyRow(e, r, isMe) {
   c.sleeping = !!(r[14] & 64); { const me2 = r[22] ? Net.chars.get(r[22]) : null; c.mountC = me2 && me2.c.beast ? me2.c : null; }
   c.vel.set(r[4], 0, r[5]);
   if (!isMe || st !== 'active' || c.state !== 'active') { c.pos.set(r[1], 0, r[2]); }
-  if (!isMe) { c.yaw = r[3]; c.faceYaw = r[3]; }
+  if (!isMe) { c.yaw = r[3]; c.faceYaw = r[3]; c.aim.set(r[1] + Math.sin(r[3]) * 6, 1.25 + (r[16] || 0), r[2] + Math.cos(r[3]) * 6); }
   const cs = CST_N[r[7]] || 'idle';
   if (!(isMe && Net.localAtk > 0 && cs === 'idle')) {
     c.combat.st = cs; c.combat.dir = SH.DIRS[r[8]] || 'right'; c.combat.blockDir = SH.DIRS[r[11]] || 'left'; c.combat.dur = r[10] || 0.3; c.combat.t = r[9] * (r[10] || 0);

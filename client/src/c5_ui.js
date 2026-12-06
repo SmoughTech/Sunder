@@ -265,6 +265,7 @@ const UI = {
     const row = (r, needs, build) => {
       const ok = can(r, needs, build);
       let need = Object.entries(needs).map(([k, n]) => { const h = this.have(k); return `<span class="${h >= n ? 'ok' : 'no'}">${n} ${nm(k, n)}${build ? '' : ` (${h})`}</span>`; }).join(' · ');
+      if (build && SH.BUILDS[r.id] && SH.BUILDS[r.id].tool === 'hoe') need = `<span class="${this.have('hoe') || (Net.you && Net.you.equip.main === 'hoe') ? 'ok' : 'no'}">needs a hoe</span>`;
       if (r.tool === 'knife') need += ` · <span class="${this.hasKnife() ? 'ok' : 'no'}">knife</span>`;
       if (r.station) need += ` · <span class="st ${atSt(r.station) ? '' : 'no'}">at ${r.station === 'anvil' ? 'an' : 'a'} ${stName(r.station)}</span>`;
       const ic = build ? '' : icon(r.icon || r.id);
@@ -272,14 +273,14 @@ const UI = {
     };
     const tabs = { tools: [], clothing: [], supplies: [], smithing: [], build: [] };
     for (const r of SH.RECIPES) tabs[this.craftCat(r)].push(r);
-    const groups = { camp: [], craft: [], log: [], brick: [] }; for (const [id, b] of Object.entries(SH.BUILDS)) groups[b.piece ? (b.mat ? 'brick' : 'log') : (SH.FIRES[id] && id !== 'campfire') || id === 'anvil' ? 'craft' : 'camp'].push({ id, name: b.name, needs: b.needs, desc: b.desc });
+    const groups = { camp: [], farm: [], craft: [], log: [], brick: [] }; for (const [id, b] of Object.entries(SH.BUILDS)) groups[b.piece === 'plot' ? 'farm' : b.piece ? (b.mat ? 'brick' : 'log') : (SH.FIRES[id] && id !== 'campfire') || id === 'anvil' ? 'craft' : 'camp'].push({ id, name: b.name, needs: b.needs, desc: b.desc });
     const counts = {}; for (const k of Object.keys(tabs)) counts[k] = k === 'build' ? 0 : tabs[k].filter(r => can(r, r.needs)).length;
     const label = { tools: 'Tools', clothing: 'Clothing', supplies: 'Supplies', smithing: 'Smithing', build: 'Build' };
     $('craftTabs').innerHTML = Object.keys(label).map(k => `<span data-ct="${k}" class="${k === this.craftTab ? 'on' : ''}">${label[k]}${counts[k] ? `<b>${counts[k]}</b>` : ''}</span>`).join('');
     $('craftOnly').parentElement.style.visibility = this.craftTab === 'build' ? 'hidden' : ''; $('craftWhere').textContent = this.craftTab === 'build' ? 'Place a site, bring materials, press E' : (L => L.length ? 'At ' + L.join(', ') : 'Crafting by hand')([atTable && 'a crafting table', atFire && 'a campfire', atAnvil && 'an anvil'].filter(Boolean));
     const keepScroll = this._lastTab === this.craftTab ? $('recipes').scrollTop : 0; this._lastTab = this.craftTab;
     let html;
-    if (this.craftTab === 'build') html = [['camp', 'Camp'], ['craft', 'Kilns, furnace and anvil'], ['log', 'Log building (snaps to a grid)'], ['brick', 'Brick building (snaps to a grid)']].map(([k, t]) => `<div class="rgroup">${t}</div>` + groups[k].map(r => row(r, r.needs, true)).join('')).join('');
+    if (this.craftTab === 'build') html = [['camp', 'Camp'], ['farm', 'Farming (needs a hoe)'], ['craft', 'Kilns, furnace and anvil'], ['log', 'Log building (snaps to a grid)'], ['brick', 'Brick building (snaps to a grid)']].map(([k, t]) => `<div class="rgroup">${t}</div>` + groups[k].map(r => row(r, r.needs, true)).join('')).join('');
     else { let L = tabs[this.craftTab]; L = [...L].sort((a, b) => can(b, b.needs) - can(a, a.needs)); if (this.craftOnly) L = L.filter(r => can(r, r.needs)); html = L.map(r => row(r, r.needs, false)).join('') || '<div class="craftEmpty">Nothing you can make right now. Untick "Can make now" to see everything.</div>'; }
     $('recipes').innerHTML = html; $('recipes').scrollTop = keepScroll;
   },
@@ -345,8 +346,16 @@ function interactPrompt(c, y) {
   let best = null, bd = 1e9; const put = (d, t) => { if (d < bd) { bd = d; best = t; } };
   const pl = Plants.nearest(c.pos.x, c.pos.z, 1.6); if (pl) put(Math.hypot(pl.x - c.pos.x, pl.z - c.pos.z), null);
   const site = Structs.nearest(c.pos.x, c.pos.z, 1.8, s => !s.built); if (site) put(Math.max(0, Math.hypot(site.x - c.pos.x, site.z - c.pos.z) - site.r) + 0.2, null);
+  const seed = y.inv.find(q => q && SH.ITEMS[q.id] && SH.ITEMS[q.id].seed), water = UI.have('bucket_water') > 0;
   for (const s of Structs.map.values()) {
     if (!s.built || !s.piece || Math.abs(s.x - c.pos.x) > 3 || Math.abs(s.z - c.pos.z) > 3) continue;
+    if (s.type === 'farm_plot') { const d = Math.hypot(c.pos.x - clamp(c.pos.x, s.x - 0.6, s.x + 0.6), c.pos.z - clamp(c.pos.z, s.z - 0.6, s.z + 0.6)) + Math.hypot(s.x - c.pos.x, s.z - c.pos.z) * 0.05; if (d >= 0.9) continue;
+      const CR = s.crop && SH.CROPS[s.crop], g = s.g || 0; let t;
+      if (CR && g >= 1) t = `<kbd>E</kbd> Harvest ${CR.name.toLowerCase()}`;
+      else if (water && !s.wet) t = `<kbd>E</kbd> Water the plots around you`;
+      else if (!CR) t = seed ? `<kbd>E</kbd> Plant ${ITEMS[seed.id].name.toLowerCase()}` : 'Farm plot: you need seeds (wild carrots, onions and fiber grass drop them)';
+      else t = `${CR.name}: ${Math.floor(g * 100)}% grown · ${s.wet ? 'wet soil' : 'dry soil (water it to grow faster)'}`;
+      put(d + 0.3, t); continue; }
     for (const b of SH.pieceBoxes(s.type, s.x, s.z, s.rot)) { const d = Math.hypot(c.pos.x - clamp(c.pos.x, b.x0, b.x1), c.pos.z - clamp(c.pos.z, b.z0, b.z1)); if (b.door && d < 1.5) put(d - 0.1, `<kbd>E</kbd> ${s.open ? 'Close' : 'Open'} the ${SH.BUILDS[s.type].shape === 'gate' ? 'gate' : 'door'}`); if (s.type === 'bed' && d < 1.1) put(d, `<kbd>E</kbd> Sleep${s.owner && s.owner !== Net.name ? ` in ${s.owner}'s bed` : ' (heals you, and you wake up here after dying)'}`); }
   }
   for (const e of Net.chars.values()) {
@@ -392,15 +401,17 @@ function updateHUD(dt, h) {
       const site = Structs.nearest(c.pos.x, c.pos.z, 1.8, s => !s.built);
       const fire = Structs.nearest(c.pos.x, c.pos.z, 2.2, s => s.built && !!SH.FIRES[s.type]);
       const anvil = Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === 'anvil');
+      const fill = !Net.swim && !Net.mountId && UI.have('bucket') > 0 && (SH.waterDepth(c.pos.x, c.pos.z) > 0.05 || SH.waterDepth(c.pos.x + Math.sin(c.yaw) * 0.8, c.pos.z + Math.cos(c.yaw) * 0.8) > 0.1);
       const clay = !Net.swim && !Net.mountId && (SH.clayAt(c.pos.x, c.pos.z) || SH.clayAt(c.pos.x + Math.sin(c.yaw) * 0.7, c.pos.z + Math.cos(c.yaw) * 0.7));
       const table = Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === 'crafting_table');
       const edge = s => Math.max(0, Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - s.r);
-      const cands = []; if (pl) cands.push({ k: 'plant', d: Math.hypot(pl.x - c.pos.x, pl.z - c.pos.z) }); if (site) cands.push({ k: 'site', d: edge(site) }); if (fire) cands.push({ k: 'fire', d: edge(fire) }); if (clay) cands.push({ k: 'clay', d: 1.75 }); if (anvil) cands.push({ k: 'anvil', d: edge(anvil) });
+      const cands = []; if (pl) cands.push({ k: 'plant', d: Math.hypot(pl.x - c.pos.x, pl.z - c.pos.z) }); if (site) cands.push({ k: 'site', d: edge(site) }); if (fire) cands.push({ k: 'fire', d: edge(fire) }); if (clay) cands.push({ k: 'clay', d: 1.75 }); if (fill) cands.push({ k: 'fill', d: 1.7 }); if (anvil) cands.push({ k: 'anvil', d: edge(anvil) });
       cands.sort((a, b) => a.d - b.d); const pickK = cands.length ? cands[0].k : null;
       if (pickK === 'plant') txt = `<kbd>E</kbd> ${SH.PLANTS[pl.type].verb}`;
       else if (pickK === 'site') txt = `<kbd>E</kbd> Add materials — ${SH.BUILDS[site.type].name} needs ${Structs.missing(site).join(', ')}`;
       else if (pickK === 'fire') txt = `<kbd>E</kbd> Open ${SH.FIRES[fire.type].name.toLowerCase()}${Structs.lit(fire) ? '' : ' (not lit — add fuel)'}`;
       else if (pickK === 'clay') txt = `<kbd>E</kbd> Dig clay`;
+      else if (pickK === 'fill') txt = `<kbd>E</kbd> Fill the bucket with water`;
       else if (pickK === 'anvil') txt = 'Anvil — smithing recipes unlocked (<kbd>C</kbd>)';
       else if (table) txt = 'Crafting table — table recipes unlocked (<kbd>C</kbd>)';
       else if (y.carry && y.carry.type === 'branch' && !y.equip.main) txt = '<kbd>C</kbd> Craft a stone axe (1 branch + 2 stones)';

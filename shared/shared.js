@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 8;
+  const PROTOCOL = 9;
   const INV_SIZE = 24;
   const HALF = 150;           // world is 300 x 300 m
   const SPAWN_R = 12;         // clear area around the origin
@@ -75,8 +75,10 @@
   function waterSpeed(x, z) { const d = waterDepth(x, z); return d > SWIM_DEPTH ? 0.45 : d > 0.25 ? 1 - 0.45 * Math.min(1, (d - 0.25) / 1.0) : 1; }
   const swimY = sp => WL - (sp && SPECIES[sp] ? Math.max(0.2, SPECIES[sp].h * 0.6) : 1.2);
   /* footprint base for a structure: null if too steep or wet */
+  /* the ground a structure covers */
+  function footprint(type, x, z, rot) { const B = BUILDS[type]; if (B.piece === 'plot') return [{ x0: x - 0.6, x1: x + 0.6, z0: z - 0.6, z1: z + 0.6 }]; return (B.piece || type === 'bed') ? pieceBoxes(type, x, z, rot, 0) : [{ x0: x - B.r, x1: x + B.r, z0: z - B.r, z1: z + B.r }]; }
   function siteBase(type, x, z, rot) {
-    const B = BUILDS[type]; if (!B) return null; const boxes = (B.piece || type === 'bed') ? pieceBoxes(type, x, z, rot, 0) : [{ x0: x - B.r, x1: x + B.r, z0: z - B.r, z1: z + B.r }];
+    const B = BUILDS[type]; if (!B) return null; const boxes = footprint(type, x, z, rot);
     let lo = 1e9, hi = -1e9;
     for (const b of boxes) for (const [px, pz] of [[b.x0, b.z0], [b.x1, b.z0], [b.x0, b.z1], [b.x1, b.z1], [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2]]) { const h = terrainH(px, pz); lo = Math.min(lo, h); hi = Math.max(hi, h); }
     if (lo < WL + 0.05) return null; if (hi - lo > (B.piece === 'roof' ? 99 : 0.55)) return null; return +hi.toFixed(2);
@@ -88,6 +90,7 @@
     stone_axe: { dmg: 16, speed: 1.0, reach: 0.56, kind: 'cut', dism: 0.7, knock: 3, chop: 1 },
     stone_pick: { dmg: 14, speed: 0.9, reach: 0.56, kind: 'pierce', dism: 0.2, knock: 3, mine: 1 },
     stone_knife: { dmg: 11, speed: 1.5, reach: 0.26, kind: 'cut', dism: 0.45, knock: 2 },
+    hoe: { dmg: 9, speed: 1.1, reach: 0.6, kind: 'blunt', dism: 0, knock: 3 },
     iron_axe: { dmg: 22, speed: 1.05, reach: 0.6, kind: 'cut', dism: 0.9, knock: 3, chop: 2 },
     iron_pick: { dmg: 19, speed: 0.95, reach: 0.6, kind: 'pierce', dism: 0.25, knock: 3, mine: 2 },
     wood_spear: { dmg: 20, speed: 1.0, reach: 1.3, kind: 'pierce', dism: 0.2, knock: 4, twoH: true, spear: true },
@@ -145,6 +148,10 @@
     clay: { name: 'Clay', stack: 30, kind: 'res' }, raw_brick: { name: 'Unfired Brick', stack: 30, kind: 'res' }, brick: { name: 'Brick', stack: 40, kind: 'res' },
     raw_tile: { name: 'Unfired Roof Tile', stack: 30, kind: 'res' }, roof_tile: { name: 'Roof Tile', stack: 40, kind: 'res' },
     iron_ore: { name: 'Iron Ore', stack: 20, kind: 'res' }, iron_bar: { name: 'Iron Bar', stack: 20, kind: 'res' },
+    hoe: { name: 'Hoe', slot: 'main', stack: 1, kind: 'tool' }, bucket: { name: 'Bucket', stack: 1, kind: 'res' }, bucket_water: { name: 'Bucket of Water', stack: 1, kind: 'res' },
+    carrot_seed: { name: 'Carrot Seeds', stack: 30, kind: 'res', seed: 'carrot' }, onion_seed: { name: 'Onion Sets', stack: 30, kind: 'res', seed: 'onion' }, wheat_seed: { name: 'Wheat Seeds', stack: 30, kind: 'res', seed: 'wheat' },
+    wheat: { name: 'Wheat', stack: 30, kind: 'res' }, dough: { name: 'Dough', stack: 10, kind: 'food', food: 2, cook: 'bread', cookT: 25 }, bread: { name: 'Bread', stack: 10, kind: 'food', food: 40 },
+    egg: { name: 'Egg', stack: 12, kind: 'food', food: 4, cook: 'boiled_egg', cookT: 12 }, boiled_egg: { name: 'Boiled Egg', stack: 12, kind: 'food', food: 16 },
     iron_axe: { name: 'Iron Axe', slot: 'main', stack: 1, kind: 'tool' }, iron_pick: { name: 'Iron Pickaxe', slot: 'main', stack: 1, kind: 'tool' },
     carcass_rabbit: { name: 'Rabbit Carcass', stack: 5, kind: 'res' }, carcass_chicken: { name: 'Chicken Carcass', stack: 5, kind: 'res' },
     carcass_deer: { name: 'Deer Carcass', stack: 1, kind: 'res', heavy: true }, carcass_lion: { name: 'Mountain Lion Carcass', stack: 1, kind: 'res', heavy: true }, carcass_horse: { name: 'Horse Carcass', stack: 1, kind: 'res', heavy: true },
@@ -217,6 +224,9 @@
     { id: 'jerkin', name: 'Leather Jerkin', needs: { deer_hide: 3, fiber: 4 }, station: 'table', desc: 'Stitched from deer hide.' },
     { id: 'hood', name: 'Fur Hood', needs: { rabbit_pelt: 3 }, station: 'table', desc: 'Sewn from rabbit pelts.' },
     { id: 'cape_lion', name: 'Lion Pelt Cape', needs: { lion_pelt: 1, fiber: 2 }, station: 'table', desc: 'Proof you won.' },
+    { id: 'hoe', name: 'Hoe', needs: { branch: 2, stone: 1 }, desc: 'Tills soil into farm plots (Build tab).' },
+    { id: 'bucket', name: 'Bucket', needs: { plank: 3, fiber: 2 }, station: 'table', desc: 'Fill it at any water (E), then water your crops (E).' },
+    { id: 'dough', name: 'Dough', needs: { wheat: 3 }, station: 'table', desc: 'Bake it on a campfire into bread.' },
     { id: 'raw_brick', name: 'Mold Bricks ×2', needs: { clay: 3 }, out: 2, desc: 'Shape clay into bricks. Fire them in a brick kiln.' },
     { id: 'raw_tile', name: 'Mold Roof Tiles ×2', needs: { clay: 3 }, out: 2, desc: 'Shape clay into roof tiles. Fire them in a brick kiln.' },
     { id: 'shortbow', name: 'Short Bow', needs: { branch: 2, fiber: 4 }, station: 'table', desc: 'Quick to draw.' },
@@ -254,6 +264,7 @@
     log_roof: { name: 'Thatch Roof', needs: { plank: 4, fiber: 6 }, r: 1.2, h: 0.3, piece: 'roof', shape: 'roof', desc: 'Sits on top of walls. Needs at least two walls around its square.' },
     log_fence: { name: 'Fence', needs: { branch: 4, log: 1 }, r: 1.2, h: 1.05, piece: 'edge', shape: 'fence', desc: 'Keeps animals in. People can climb over.' },
     log_gate: { name: 'Fence Gate', needs: { plank: 3, branch: 3 }, r: 1.2, h: 1.05, piece: 'edge', shape: 'gate', desc: 'A gate for your fence. E opens and closes it.' },
+    farm_plot: { name: 'Farm Plot', needs: {}, r: 0.6, h: 0.05, piece: 'plot', shape: 'plot', instant: true, tool: 'hoe', desc: 'Till a 1.2 m square of soil with a hoe. Then plant seeds in it with E.' },
     brick_kiln: { name: 'Brick Kiln', needs: { clay: 10, stone: 8 }, r: 0.85, h: 1.5, desc: 'Fires bricks and roof tiles. Burns branches and logs.' },
     furnace: { name: 'Furnace', needs: { brick: 12, clay: 4, stone: 4 }, r: 0.8, h: 1.7, desc: 'Smelts iron ore into iron bars. Burns branches and logs.' },
     anvil: { name: 'Anvil', needs: { iron_bar: 3, log: 1 }, r: 0.55, h: 0.8, desc: 'Forge iron tools, weapons and armor here.' },
@@ -278,11 +289,18 @@
   const COOK_SLOTS = 3, BURN_AFTER = 45;
   const PLANTS = {
     berry: { name: 'Berry bush', verb: 'Pick berries', give: 'berries', n: [2, 4], regrow: 240 },
-    fiber: { name: 'Fiber grass', verb: 'Gather fiber', give: 'fiber', n: [2, 3], regrow: 180 },
+    fiber: { name: 'Fiber grass', verb: 'Gather fiber', give: 'fiber', n: [2, 3], regrow: 180, seed: ['wheat_seed', 0.15] },
     mushroom: { name: 'Mushroom', verb: 'Pick mushroom', give: 'mushroom', n: [1, 2], regrow: 300 },
-    carrot: { name: 'Wild carrot', verb: 'Pull carrot', give: 'carrot', n: [1, 2], regrow: 360 },
-    onion: { name: 'Wild onion', verb: 'Pull onion', give: 'onion', n: [1, 2], regrow: 360 }
+    carrot: { name: 'Wild carrot', verb: 'Pull carrot', give: 'carrot', n: [1, 2], regrow: 360, seed: ['carrot_seed', 0.45] },
+    onion: { name: 'Wild onion', verb: 'Pull onion', give: 'onion', n: [1, 2], regrow: 360, seed: ['onion_seed', 0.45] }
   };
+  /* farming: growth is measured in game days; dry soil grows slowly */
+  const CROPS = {
+    carrot: { name: 'Carrots', seed: 'carrot_seed', give: 'carrot', n: [2, 4], days: 1.0 },
+    onion: { name: 'Onions', seed: 'onion_seed', give: 'onion', n: [2, 4], days: 1.0 },
+    wheat: { name: 'Wheat', seed: 'wheat_seed', give: 'wheat', n: [3, 5], days: 1.5 }
+  };
+  const FARM = { dry: 0.3, wetDays: 0.75, cell: 1.2, waterR: 2.0 };
   const STA = { max: 100, regen: 20, regenBlock: 7, delay: 0.9, sprint: 14, jump: 12, kick: 12, roll: 16, jumpVel: 5.7, grav: 16, attack: w => 5 + w.dmg * 0.22, blocked: dmg => 6 + dmg * 0.35 };
   const MANA = { max: 100, regen: 6, delay: 1.2 };
   const ROLL = { dur: 0.55, dist: 3.4, i0: 0.04, i1: 0.38 };
@@ -296,6 +314,7 @@
   const GRID = 2.4, WALL_H = 2.6, WALL_T = 0.3;
   function snapPiece(type, px, pz) {
     const k = BUILDS[type] && BUILDS[type].piece; if (!k) return null;
+    if (k === 'plot') { const P = 1.2, i = Math.floor(px / P), j = Math.floor(pz / P); return { x: (i + 0.5) * P, z: (j + 0.5) * P, rot: 0, slot: 'p:' + i + ':' + j, i, j }; }
     if (k === 'cell' || k === 'roof') { const i = Math.floor(px / GRID), j = Math.floor(pz / GRID); return { x: (i + 0.5) * GRID, z: (j + 0.5) * GRID, rot: 0, slot: (k === 'cell' ? 'f:' : 'r:') + i + ':' + j, i, j }; }
     const i = Math.round(px / GRID), j = Math.round(pz / GRID), ci = Math.floor(px / GRID), cj = Math.floor(pz / GRID);
     if (Math.abs(pz - j * GRID) <= Math.abs(px - i * GRID)) return { x: (ci + 0.5) * GRID, z: j * GRID, rot: 0, slot: 'e:' + ci + ':' + j + ':h' };
@@ -312,6 +331,7 @@
       case 'doorway': return [seg(-H, -0.55, WALL_T / 2, WALL_H, 'logwall'), seg(0.55, H, WALL_T / 2, WALL_H, 'logwall'), seg(-0.55, 0.55, 0.08, 2.1, 'logwall', true)];
       case 'fence': return [seg(-H, H, 0.1, 1.05, 'fence')];
       case 'gate': return [seg(-H, -0.7, 0.1, 1.05, 'fence'), seg(0.7, H, 0.1, 1.05, 'fence'), seg(-0.7, 0.7, 0.08, 1.05, 'fence', true)];
+      case 'plot': return [];
       case 'floor': return [{ x0: x - H, x1: x + H, z0: z - H, z1: z + H, h: 0.22, kind: 'floor' }];
       case 'bed': return [al ? { x0: x - 0.5, x1: x + 0.5, z0: z - 1.05, z1: z + 1.05, h: 0.5, kind: 'bed' } : { x0: x - 1.05, x1: x + 1.05, z0: z - 0.5, z1: z + 0.5, h: 0.5, kind: 'bed' }];
     }
@@ -517,7 +537,7 @@
     return { trees, rocks, items, plants, nextId: id };
   }
 
-  const SHARED = { PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, CROPS, FARM, footprint, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

@@ -10,7 +10,7 @@ const S = require('../shared/shared.js');
 const { WEAPONS, ITEMS, CARRY, RECIPES, DIRS, MIRROR, HALF, TREE_TYPES, BUILDS, STATIONS, FUEL, PLANTS, STA, INV_SIZE, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, SPECIES, HORSE } = S;
 const TOWN = S.genTown();
 
-const VERSION = '0.9.0';
+const VERSION = '0.10.0';
 const TICK = 1 / 30, SNAP_EVERY = 2, VIEW = 70, MAX_PLAYERS = 64;
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -102,7 +102,7 @@ function start(opts = {}) {
   function addPieceBoxes(st) { st.boxes = S.pieceBoxes(st.type, st.x, st.z, st.rot, st.y || 0).map(b => Object.assign({ ob: 'box', sid: st.id }, b)); for (const b of st.boxes) gridAdd(b); }
   function boxLive(o) { if (!o.sid) return true; const st = W.structs.get(o.sid); return !!(st && st.built && st.boxes && st.boxes.includes(o) && !(o.door && st.open)); }
   const isPiece = st => !!(BUILDS[st.type] && (BUILDS[st.type].piece || st.type === 'bed'));
-  function structOut(st) { return { id: st.id, type: st.type, x: r2(st.x), y: r2(st.y || 0), z: r2(st.z), rot: r2(st.rot), built: st.built ? 1 : 0, have: st.have, fuel: Math.round(st.fuel), slots: st.slots.map(sl => ({ id: sl.id, n: sl.n || 1, t: r2(sl.t), out: sl.out || null })), owner: st.owner, open: st.open ? 1 : 0, slot: st.slot }; }
+  function structOut(st) { return { id: st.id, type: st.type, x: r2(st.x), y: r2(st.y || 0), z: r2(st.z), rot: r2(st.rot), built: st.built ? 1 : 0, have: st.have, fuel: Math.round(st.fuel), slots: st.slots.map(sl => ({ id: sl.id, n: sl.n || 1, t: r2(sl.t), out: sl.out || null })), owner: st.owner, open: st.open ? 1 : 0, slot: st.slot, crop: st.crop || null, g: r2(st.g || 0), wet: st.wetT > 0 ? 1 : 0 }; }
   function plantOut(p) { return [p.id, p.type, p.x, p.z, p.ripe ? 1 : 0]; }
   function addTree(t) {
     const n = TREE_TYPES[t.type].branches;
@@ -124,7 +124,7 @@ function start(opts = {}) {
         rocks: [...W.rocks.values()].map(r => ({ id: r.id, x: r.x, z: r.z, s: r.s, rot: r.rot, hp: r.hp })),
         items: [...W.items.values()].map(i => ({ id: i.id, type: i.type, x: i.x, y: i.y, z: i.z, ry: i.ry, inv: i.inv, owner: i.owner, ownerName: i.ownerName, ownerFlagged: i.ownerFlagged, left: i.type === 'bag' ? Math.max(1, (i.life || BAG_LIFE) - (W.clock - (i.born || 0))) : undefined })),
         plants: [...W.plants.values()].map(p => ({ id: p.id, type: p.type, x: p.x, z: p.z, ripe: p.ripe, regrowLeft: p.ripe ? 0 : Math.max(1, p.regrowAt - W.clock) })),
-        structs: [...W.structs.values()].map(st => ({ id: st.id, type: st.type, x: st.x, z: st.z, rot: st.rot, built: st.built, have: st.have, fuel: st.fuel, slots: st.slots, owner: st.owner, town: !!st.town, eternal: !!st.eternal, slot: st.slot, open: !!st.open, y: st.y })),
+        structs: [...W.structs.values()].map(st => ({ id: st.id, type: st.type, x: st.x, z: st.z, rot: st.rot, built: st.built, have: st.have, fuel: st.fuel, slots: st.slots, owner: st.owner, town: !!st.town, eternal: !!st.eternal, slot: st.slot, open: !!st.open, y: st.y, crop: st.crop || undefined, g: st.g || undefined, wetT: st.wetT || undefined })),
         profiles: W.profiles, beds: W.beds,
         pets: [...W.chars.values()].filter(c => c.sp && c.owner && c.alive).map(c => ({ sp: c.sp, x: c.x, z: c.z, owner: c.owner, hp: c.hp, follow: c.ai ? c.ai.follow : true, name: c.petName || null }))
       };
@@ -711,6 +711,7 @@ function start(opts = {}) {
     const it = spawnItem(id, p.x, 1.1, p.z, rand(-1.5, 1.5), fling ? 2.5 : 1, rand(-1.5, 1.5)); it.single = true;
     lookChanged(c);
   }
+  const hasHoe = c => c.equip.main === 'hoe' || invCount(c, 'hoe') > 0;
   const hasKnife = c => ['stone_knife', 'dagger'].some(k => c.equip.main === k || invCount(c, k) > 0);
   function doorOf(st) { return st.boxes && st.boxes.find(b => b.door); }
   function useTargets(c) {
@@ -721,9 +722,11 @@ function start(opts = {}) {
     for (const st of W.structs.values()) {
       if (!st.built || Math.abs(st.x - c.x) > 3 || Math.abs(st.z - c.z) > 3) continue;
       const dr = doorOf(st); if (dr) { const d = Math.hypot(c.x - clamp(c.x, dr.x0, dr.x1), c.z - clamp(c.z, dr.z0, dr.z1)); if (d < 1.5) L.push({ k: 'door', o: st, d: d - 0.1 }); }
+      if (st.type === 'farm_plot') { const d = Math.hypot(c.x - clamp(c.x, st.x - 0.6, st.x + 0.6), c.z - clamp(c.z, st.z - 0.6, st.z + 0.6)) + Math.hypot(st.x - c.x, st.z - c.z) * 0.05; if (d < 0.9) L.push({ k: 'plot', o: st, d: d + 0.3 }); }
       if (st.type === 'bed') { const b = st.boxes[0]; const d = Math.hypot(c.x - clamp(c.x, b.x0, b.x1), c.z - clamp(c.z, b.z0, b.z1)); if (d < 1.1) L.push({ k: 'bed', o: st, d }); }
     }
     for (const a of W.chars.values()) { if (!a.sp || !a.alive || a.state !== 'active') continue; const d = Math.hypot(a.x - c.x, a.z - c.z) - a.rad; if (d < 1.7) L.push({ k: 'animal', o: a, d: d + 0.15 }); }
+    if (!c.swim && !c.mount && invCount(c, 'bucket') > 0 && (S.waterDepth(c.x, c.z) > 0.05 || S.waterDepth(c.x + Math.sin(c.yaw) * 0.8, c.z + Math.cos(c.yaw) * 0.8) > 0.1)) L.push({ k: 'fill', o: null, d: 1.7 });
     if (!c.swim && !c.mount && (S.clayAt(c.x, c.z) || S.clayAt(c.x + Math.sin(c.yaw) * 0.7, c.z + Math.cos(c.yaw) * 0.7))) L.push({ k: 'clay', o: null, d: 1.75 });
     L.sort((p, q) => p.d - q.d); return L;
   }
@@ -738,6 +741,8 @@ function start(opts = {}) {
     if (T.k === 'bed') return sleepIn(c, T.o);
     if (T.k === 'animal') return animalUse(c, T.o);
     if (T.k === 'clay') return digClay(c);
+    if (T.k === 'fill') { const i = c.inv.findIndex(s => s && s.id === 'bucket'); if (i < 0) return; c.inv[i] = { id: 'bucket_water', n: 1 }; c.youDirty = true; ev({ k: 'splash', x: r2(c.x + Math.sin(c.yaw) * 0.7), z: r2(c.z + Math.cos(c.yaw) * 0.7) }); return c.msg('Filled the bucket.', 'good'); }
+    if (T.k === 'plot') return plotUse(c, T.o);
     const it = T.o;
     if (it.type.startsWith('carcass_')) {
       const sp = it.type.slice(8), SP = SPECIES[sp];
@@ -807,6 +812,38 @@ function start(opts = {}) {
     c.y = Math.max(S.terrainH(c.x, c.z), S.WL - 1.2); c.vy = 0; ev({ k: 'mount', id: c.id, h: 0, thrown: thrown ? 1 : 0 });
   }
   function nearestPlant(c, r) { let best = null, bd = r; for (const p of W.plants.values()) { if (!p.ripe) continue; const d = Math.hypot(p.x - c.x, p.z - c.z); if (d < bd) { bd = d; best = p; } } return best; }
+  const seedOf = c => { for (let i = 0; i < c.inv.length; i++) { const s = c.inv[i]; if (s && ITEMS[s.id] && ITEMS[s.id].seed) return i; } return -1; };
+  function plotUse(c, st) {
+    const CR = st.crop && S.CROPS[st.crop];
+    if (CR && st.g >= 1) {
+      const n = CR.n[0] + Math.floor(Math.random() * (CR.n[1] - CR.n[0] + 1)), ns = Math.random() < 0.75 ? 1 + (Math.random() < 0.4 ? 1 : 0) : 0; const got = [];
+      for (const [id, k] of [[CR.give, n], [CR.seed, ns]]) { if (!k) continue; const left = invAdd(c, id, k); for (let i = 0; i < left; i++) spawnItem(id, st.x, 0.5, st.z, rand(-1, 1), 2, rand(-1, 1)); got.push(`${k} ${ITEMS[id].name}`); }
+      st.crop = null; st.g = 0; ev({ k: 'struct', s: structOut(st) }); ev({ k: 'harvest', id: c.id, type: 'crop', x: r2(st.x), z: r2(st.z) }); c.youDirty = true; return c.msg(`Harvested ${got.join(' and ')}.`, 'good');
+    }
+    const wb = c.inv.findIndex(s => s && s.id === 'bucket_water');
+    if (wb >= 0 && !(st.wetT > 0)) {
+      let n = 0; for (const p of W.structs.values()) if (p.type === 'farm_plot' && p.built && Math.hypot(p.x - c.x, p.z - c.z) < S.FARM.waterR) { p.wetT = S.FARM.wetDays * W.dayLen; n++; ev({ k: 'struct', s: structOut(p) }); }
+      c.inv[wb] = { id: 'bucket', n: 1 }; c.youDirty = true; ev({ k: 'splash', x: r2(st.x), z: r2(st.z) }); return c.msg(`Watered ${n} plot${n > 1 ? 's' : ''}. Wet soil grows crops about three times faster.`, 'good');
+    }
+    if (!CR) {
+      const si = seedOf(c); if (si < 0) return c.msg('You have no seeds. Wild carrots, wild onions and fiber grass sometimes drop them.', 'info', 'seed');
+      const s = c.inv[si]; st.crop = ITEMS[s.id].seed; st.g = 0; s.n--; if (!s.n) c.inv[si] = null; c.youDirty = true;
+      ev({ k: 'struct', s: structOut(st) }); ev({ k: 'harvest', id: c.id, type: 'plant', x: r2(st.x), z: r2(st.z) }); return c.msg(`Planted ${S.CROPS[st.crop].name.toLowerCase()}.${st.wetT > 0 ? '' : ' Water it with a bucket to make it grow faster.'}`, 'good');
+    }
+    return c.msg(`${CR.name}: ${Math.floor(st.g * 100)}% grown${st.wetT > 0 ? ', soil is wet' : ' — the soil is dry; water it to speed it up'}.`, 'info', 'grow');
+  }
+  function stepFarms(dt) {
+    for (const st of W.structs.values()) {
+      if (st.type !== 'farm_plot' || !st.built) continue; const wet0 = st.wetT > 0; if (st.wetT > 0) st.wetT -= dt;
+      let changed = wet0 !== st.wetT > 0; const CR = st.crop && S.CROPS[st.crop];
+      if (CR && st.g < 1) { const q0 = Math.floor(st.g * 4); st.g = Math.min(1, st.g + dt / (CR.days * W.dayLen) * (st.wetT > 0 ? 1 : S.FARM.dry)); if (Math.floor(st.g * 4) !== q0) changed = true; }
+      if (changed) ev({ k: 'struct', s: structOut(st) });
+    }
+    for (const a of W.chars.values()) {
+      if (a.sp !== 'chicken' || !a.alive || !a.owner) continue; if (a.eggT == null) a.eggT = W.dayLen * rand(0.25, 0.5); a.eggT -= dt;
+      if (a.eggT <= 0) { a.eggT = W.dayLen * rand(0.35, 0.6); spawnItem('egg', a.x, 0.3, a.z, rand(-0.5, 0.5), 1, rand(-0.5, 0.5)); ev({ k: 'acry', id: a.id }); }
+    }
+  }
   function digClay(c) {
     if ((c.digT || 0) > W.clock) return; c.digT = W.clock + 0.8;
     const n = Math.random() < 0.4 ? 2 : 1; const left = invAdd(c, 'clay', n); if (left === n) return c.msg('Inventory full.', 'info', 'full');
@@ -816,6 +853,7 @@ function start(opts = {}) {
   function harvest(c, best) {
     const P = PLANTS[best.type]; const n = P.n[0] + Math.floor(Math.random() * (P.n[1] - P.n[0] + 1));
     const left = invAdd(c, P.give, n); if (left === n) { c.msg('Inventory full.', 'info', 'full'); return true; }
+    if (P.seed && Math.random() < P.seed[1] && invAdd(c, P.seed[0], 1) === 0) c.msg(`Found ${ITEMS[P.seed[0]].name.toLowerCase()}!`, 'good');
     best.ripe = false; best.regrowAt = W.clock + P.regrow * rand(0.8, 1.2);
     ev({ k: 'plant', p: plantOut(best) }); ev({ k: 'harvest', id: c.id, type: best.type, x: r2(best.x), z: r2(best.z) });
     c.msg(`+${n - left} ${ITEMS[P.give].name}`, 'good');
@@ -847,7 +885,8 @@ function start(opts = {}) {
       if (Math.abs(x) > HALF - 2 || Math.abs(z) > HALF - 2) return c.msg('Too close to the edge of the world.', 'info');
       if (S.inTown(x, z, 2)) return c.msg('You can\'t build inside the town walls. Find a spot outside.', 'info');
       let blocked = false;
-      for (const b of S.pieceBoxes(m.type, x, z, rot)) near((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, 3, o => {
+      if (B.tool === 'hoe' && !hasHoe(c)) return c.msg('You need a hoe to till soil. Make one in the crafting menu (C).', 'info', 'hoe');
+      for (const b of S.footprint(m.type, x, z, rot)) near((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, 3, o => {
         const dist = (px, pz) => Math.hypot(px - clamp(px, b.x0, b.x1), pz - clamp(pz, b.z0, b.z1));
         if (o.ob === 'tree' && W.trees.has(o.id) && dist(o.x, o.z) < o.r + 0.05) blocked = true;
         if (o.ob === 'rock' && W.rocks.has(o.id) && dist(o.x, o.z) < o.s * 0.85) blocked = true;
@@ -857,7 +896,8 @@ function start(opts = {}) {
       if (blocked) return c.msg('Something is in the way.', 'info');
       if ([...W.structs.values()].filter(st => !st.built && st.owner === c.name).length >= 12) return c.msg('Finish some of your construction sites first (max 12).', 'info');
       const base = S.siteBase(m.type, x, z, rot); if (base === null) return c.msg('The ground there is too steep or too wet to build on.', 'info');
-      const st = addStruct({ type: m.type, x, y: base, z, rot, owner: c.name, slot });
+      const st = addStruct({ type: m.type, x, y: base, z, rot, owner: c.name, slot, built: !!B.instant });
+      if (B.instant) { ev({ k: 'struct', s: structOut(st) }); ev({ k: 'dig', id: c.id, x: r2(x), z: r2(z), till: 1 }); return; }
       ev({ k: 'struct', s: structOut(st) }); c.msg(`${B.name} site placed. Bring the materials and press E next to it.`, 'good'); return;
     }
     if (Math.hypot(x - c.x, z - c.z) > 5.5) return c.msg('Too far away to place that.', 'info');
@@ -1534,7 +1574,7 @@ function start(opts = {}) {
       const d = Math.sqrt(d2), p = (R - d) * 0.5; a.x -= dx / d * p; a.z -= dz / d * p; b.x += dx / d * p; b.z += dz / d * p;
     }
     stepTrees(dt); stepItems(dt); stepStructs(dt); stepProjectiles(dt);
-    if (tickN % 30 === 0) { stepPlants(); stepRocks(); }
+    if (tickN % 30 === 0) { stepPlants(); stepRocks(); stepFarms(1); }
     if (tickN % 60 === 1) townPopulate();
     if (tickN % 600 === 7) wildlifePopulate(false);
     if (tickN % 15 === 3) for (const it of [...W.items.values()]) if (it.type === 'bag' && W.clock - (it.born || 0) >= (it.life || BAG_LIFE)) removeItem(it);

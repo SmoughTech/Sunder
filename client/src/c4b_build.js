@@ -31,6 +31,30 @@ const Plants = {
 
 /* ---------- structures ---------- */
 /* log building pieces. frac (0..1) shows real logs/planks stacked on an unfinished site */
+/* crops in a plot: all the leaves merged into one mesh per growth stage */
+const _cropMats = {}; const cropMat = c => _cropMats[c] || (_cropMats[c] = new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 }));
+function cropGeo(crop, st) {
+  const key = 'crop:' + crop + ':' + st; if (GEOS[key]) return GEOS[key]; const k = 0.35 + 0.65 * Math.min(1, st / 4), parts = [];
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {
+    const x = -0.42 + i * 0.28, z = -0.36 + j * 0.36;
+    if (crop === 'wheat') { const n = st === 0 ? 1 : 3; for (let q = 0; q < n; q++) { const sx = x + (q - 1) * 0.05, zz = z + (q % 2) * 0.04; parts.push([cyl(0.008, 0.01, 0.75, 4), sx, 0.06 + 0.375 * k, zz, 0, (q - 1) * 0.12, k]); if (st >= 2) parts.push([cyl(0.022, 0.012, 0.12, 5), sx + (q - 1) * 0.045 * k, 0.1 + 0.75 * k, zz, 0, 0, k]); } }
+    else { for (let q = 0; q < (crop === 'onion' ? 3 : 4); q++) { const a = q * 1.9 + i; parts.push([cone(crop === 'onion' ? 0.012 : 0.03, 0.3, crop === 'onion' ? 4 : 3), x + Math.cos(a) * 0.03, 0.06 + 0.15 * k, z + Math.sin(a) * 0.03, Math.sin(a) * 0.35, Math.cos(a) * 0.35, k]); }
+      if (st >= 2) parts.push([sph(crop === 'onion' ? 0.04 : 0.028, 6), x, 0.05, z, 0, 0, 0.7, true]); }
+  }
+  const merge = list => {
+    let n = 0; for (const p of list) { const g = p[0]; n += g.index ? g.index.count : g.attributes.position.count; }
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3); let o = 0; const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new V3(), nm = new THREE.Matrix3();
+    for (const [g, x, y, z, rx, rz, sy] of list) {
+      e.set(rx, 0, rz); q.setFromEuler(e); m4.compose(new V3(x, y, z), q, new V3(1, sy, 1)); nm.getNormalMatrix(m4);
+      const P = g.attributes.position, N = g.attributes.normal, I = g.index, cnt = I ? I.count : P.count;
+      for (let t = 0; t < cnt; t++) { const idx = I ? I.getX(t) : t; v.fromBufferAttribute(P, idx).applyMatrix4(m4); pos[o * 3] = v.x; pos[o * 3 + 1] = v.y; pos[o * 3 + 2] = v.z; v.fromBufferAttribute(N, idx).applyMatrix3(nm).normalize(); nor[o * 3] = v.x; nor[o * 3 + 1] = v.y; nor[o * 3 + 2] = v.z; o++; }
+    }
+    const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); bg.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); return bg;
+  };
+  let out; const real = parts.length && parts[0][0].attributes && parts[0][0].attributes.position && parts[0][0].attributes.normal;
+  if (real) { const L = parts.filter(p => !p[7]), T = parts.filter(p => p[7]); out = { leaf: merge(L), top: T.length ? merge(T) : null }; } else out = { parts };
+  return (GEOS[key] = out);
+}
 let _brickTex = null;
 function brickTexture() {
   if (_brickTex) return _brickTex; const c = document.createElement('canvas'); c.width = 256; c.height = 174; const x = c.getContext('2d');
@@ -45,7 +69,7 @@ function brickBoxGeo(w, h, d) {
   if (uv) { const span = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]]; for (let f = 0; f < 6; f++) for (let v = 0; v < 4; v++) { const i = f * 4 + v; uv.setXY(i, uv.getX(i) * span[f][0] / 0.5, uv.getY(i) * span[f][1] / 0.34); } uv.needsUpdate = true; }
   return (GEOS[k] = g);
 }
-function pieceModel(type, ghost, frac) {
+function pieceModel(type, ghost, frac, d) {
   const g = new THREE.Group(), mats = []; g.userData.mats = mats; const H = SH.GRID / 2;
   const M = c => { const m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.95 }); mats.push(m); return m; };
   const logM = M(0x6a4a30), endM = M(0xc8a070), plankM = M(0xa8804e), darkM = M(0x4a3424), thatchM = M(0xc8a85a), clothM = M(0xd8ccb0), blanketM = M(0x8a3a2a);
@@ -57,7 +81,7 @@ function pieceModel(type, ghost, frac) {
   const logRow0 = (y, x0, x1) => { const lg = add(cyl(0.17, 0.17, x1 - x0 + 0.16, 8), logM, (x0 + x1) / 2, y, 0); lg.rotation.z = Math.PI / 2; for (const ex of [x0 - 0.081, x1 + 0.081]) { const e = add(cyl(0.16, 0.16, 0.01, 8), endM, ex, y, 0); e.rotation.z = Math.PI / 2; } };
   const logRow = (y, x0, x1, i) => brick ? brickRow(y, x0, x1) : logRow0(y, x0, x1);
   const rows = ghost ? Math.round(7 * (frac || 0)) : 7;
-  if (ghost) { const B = SH.BUILDS[type]; const gb = shape === 'floor' ? [2.4, 0.22, 2.4, 0.11] : shape === 'roof' ? [2.6, 0.25, 2.6, 2.72] : type === 'bed' ? [1, 0.5, 2.1, 0.25] : [2.4, B.h, shape === 'fence' || shape === 'gate' ? 0.2 : 0.3, B.h / 2]; g.add(mk(box(gb[0], gb[1], gb[2]), GHOST_MAT, 0, gb[3], 0)); }
+  if (ghost) { const B = SH.BUILDS[type]; const gb = shape === 'plot' ? [1.15, 0.06, 1.15, 0.03] : shape === 'floor' ? [2.4, 0.22, 2.4, 0.11] : shape === 'roof' ? [2.6, 0.25, 2.6, 2.72] : type === 'bed' ? [1, 0.5, 2.1, 0.25] : [2.4, B.h, shape === 'fence' || shape === 'gate' ? 0.2 : 0.3, B.h / 2]; g.add(mk(box(gb[0], gb[1], gb[2]), GHOST_MAT, 0, gb[3], 0)); }
   if (brick && shape !== 'floor') {
     const top = rows * 0.34 + (rows === 7 ? 0.22 : 0); if (top > 0) {
       if (shape === 'wall') bbox(-H, H, 0, top, 0.3);
@@ -77,6 +101,16 @@ function pieceModel(type, ghost, frac) {
     posts.slice(0, n).forEach(x => add(cyl(0.07, 0.08, 1.12, 6), logM, x, 0.56, 0));
     if (!ghost || frac >= 0.99) { const segs = gate ? [[-H, -0.72], [0.72, H]] : [[-H, H]]; for (const [a, b] of segs) for (const y of [0.42, 0.88]) { const r = add(cyl(0.045, 0.045, b - a, 6), logM, (a + b) / 2, y, 0); r.rotation.z = Math.PI / 2; } }
     if (gate && !ghost) { const piv = new THREE.Group(); piv.position.set(-0.7, 0, 0); g.add(piv); for (const y of [0.3, 0.6, 0.9]) { const p = new THREE.Mesh(box(1.38, 0.1, 0.05), plankM); p.position.set(0.7, y, 0); p.castShadow = true; piv.add(p); } const br = new THREE.Mesh(box(0.06, 0.8, 0.05), darkM); br.position.set(0.7, 0.6, 0.03); br.rotation.z = 1.05; piv.add(br); g.userData.door = piv; }
+  }
+  else if (shape === 'plot') {
+    const wet = d && d.wet, soil = M(wet ? 0x3e2c1e : 0x6a4c34), ridge = M(wet ? 0x4a3424 : 0x7a5a40);
+    if (!ghost) { add(box(1.14, 0.05, 1.14), soil, 0, 0.0, 0); for (let i = 0; i < 4; i++) add(box(1.08, 0.05, 0.12), ridge, 0, 0.04, -0.42 + i * 0.28); }
+    if (!ghost && d && d.crop) {
+      const g = d.g || 0, st = Math.min(4, Math.floor(g * 4)), ripe = g >= 1;
+      const leafC = d.crop === 'wheat' ? (ripe ? 0xd8b850 : st >= 2 ? 0xa8b048 : 0x6a9a3a) : 0x4f8a2e;
+      const geo = cropGeo(d.crop, st); if (geo.leaf) { add(geo.leaf, cropMat(leafC), 0, 0, 0); if (geo.top) add(geo.top, cropMat(d.crop === 'onion' ? 0xd8c0d0 : 0xe07a20), 0, 0, 0); }
+      else for (const [gg, x, y, z, rx, rz, sy, top] of geo.parts) { const o = add(gg, cropMat(top ? (d.crop === 'onion' ? 0xd8c0d0 : 0xe07a20) : leafC), x, y, z); o.rotation.set(rx, 0, rz); o.scale.y = sy; }
+    }
   }
   else if (shape === 'floor' && brick) {
     const np = ghost ? Math.round(8 * (frac || 0)) : 8; if (np > 0) { const d = 2.4 * np / 8; const f = add(brickBoxGeo(2.4, 0.22, d), brickM, 0, 0.11, -1.2 + d / 2); }
@@ -100,8 +134,8 @@ function pieceModel(type, ghost, frac) {
   }
   return g;
 }
-function structModel(type, ghost, frac) {
-  if (SH.BUILDS[type] && (SH.BUILDS[type].piece || type === 'bed')) return pieceModel(type, ghost, frac);
+function structModel(type, ghost, frac, d) {
+  if (SH.BUILDS[type] && (SH.BUILDS[type].piece || type === 'bed')) return pieceModel(type, ghost, frac, d);
   const g = new THREE.Group(); const m = c => ghost ? GHOST_MAT : mat(c);
   if (type === 'campfire') {
     for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; const s = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), m(0x7d7a74), Math.cos(a) * 0.48, 0.07, Math.sin(a) * 0.48); s.scale.set(0.13, 0.09, 0.11); s.rotation.y = a; g.add(s); }
@@ -143,16 +177,17 @@ const Structs = {
     let s = this.map.get(d.id); const B = SH.BUILDS[d.type]; if (!B) return;
     const piece = !!(B.piece || d.type === 'bed');
     const frac = d.built ? 1 : Object.keys(B.needs).reduce((a, k) => a + Math.min(B.needs[k], (d.have || {})[k] || 0), 0) / Object.values(B.needs).reduce((a, n) => a + n, 0);
-    if (s && (s.built !== !!d.built || (piece && !d.built && Math.abs(frac - s.frac) > 1e-3))) { this.drop(s); s = null; }
+    const mkey = d.type === 'farm_plot' ? (d.crop || '') + ':' + Math.floor((d.g || 0) * 4) + ':' + (d.wet ? 1 : 0) : '';
+    if (s && (s.built !== !!d.built || s.mkey !== mkey || (piece && !d.built && Math.abs(frac - s.frac) > 1e-3))) { this.drop(s); s = null; }
     if (!s) {
-      const obj = structModel(d.type, !d.built, frac); obj.position.set(d.x, d.y || 0, d.z); obj.rotation.y = d.rot || 0; scene.add(obj);
-      s = { id: d.id, type: d.type, x: d.x, y: d.y || 0, z: d.z, r: B.r, obj, built: !!d.built, piece, frac, slot: d.slot, rot: d.rot || 0, cols: [], doorAng: d.open ? -1.6 : 0 };
+      const obj = structModel(d.type, !d.built, frac, d); obj.position.set(d.x, d.y || 0, d.z); obj.rotation.y = d.rot || 0; scene.add(obj);
+      s = { id: d.id, type: d.type, mkey, x: d.x, y: d.y || 0, z: d.z, r: B.r, obj, built: !!d.built, piece, frac, slot: d.slot, rot: d.rot || 0, cols: [], doorAng: d.open ? -1.6 : 0 };
       if (s.built && !piece) s.col = Col.add({ x: d.x, z: d.z, r: B.r, h: (d.y || 0) + B.h, top: (d.y || 0) + B.h, standR: d.type === 'crafting_table' ? B.r * 0.8 : undefined });
       const shp = B.shape; if (s.built && piece && obj.userData.mats && /wall|window|doorway|roof/.test(shp || '')) { const bx = SH.pieceBoxes(shp === 'roof' ? 'log_floor' : d.type, d.x, d.z, d.rot)[0]; const fb = shp === 'doorway' ? { x0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x0)), x1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x1)), z0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z0)), z1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z1)) } : bx; Town.faders.push({ mats: obj.userData.mats, box: fb, h: shp === 'roof' ? 3.0 : 2.6, fade: 1, roof: shp === 'roof', sid: d.id }); }
       this.map.set(d.id, s);
     }
     if (piece && s.built && (s.open !== !!d.open || !s.cols.length)) { s.open = !!d.open; for (const o of s.cols) Col.removeBox(o); s.cols = []; for (const b of SH.pieceBoxes(d.type, d.x, d.z, d.rot, d.y || 0)) if (!(b.door && s.open)) s.cols.push(Col.addBox(b)); }
-    Object.assign(s, { have: d.have || {}, fuel: d.fuel || 0, slots: d.slots || [], owner: d.owner, at: performance.now() / 1000 });
+    Object.assign(s, { have: d.have || {}, fuel: d.fuel || 0, slots: d.slots || [], owner: d.owner, crop: d.crop || null, g: d.g || 0, wet: !!d.wet, at: performance.now() / 1000 });
     if (s.obj.userData.embers) s.obj.userData.embers.visible = s.fuel > 0;
     if (UI.fireId === s.id) UI.renderFire();
   },
@@ -196,7 +231,7 @@ const Lights = {
 const groundPlane = new THREE.Plane(new V3(0, 1, 0), 0), _gp = new V3();
 const Build = {
   type: null, rot: 0, ghost: null, valid: false, pos: new V3(),
-  start(type) { this.cancel(); this.type = type; this.rot = 0; this.ghost = structModel(type, true, 0); scene.add(this.ghost); UI.toggleCraft(false); feed(SH.BUILDS[type].piece ? `Placing ${SH.BUILDS[type].name}: it snaps to the building grid. Left-click to place, right-click to cancel` : `Placing ${SH.BUILDS[type].name}: left-click to place, R to rotate, right-click to cancel`, 'info'); },
+  start(type) { this.cancel(); this.type = type; this.rot = 0; this.ghost = structModel(type, true, 0); scene.add(this.ghost); UI.toggleCraft(false); feed(SH.BUILDS[type].piece === 'plot' ? 'Tilling farm plots: left-click to till, hold Shift to keep tilling, right-click to stop' : SH.BUILDS[type].piece ? `Placing ${SH.BUILDS[type].name}: it snaps to the building grid. Left-click to place, right-click to cancel` : `Placing ${SH.BUILDS[type].name}: left-click to place, R to rotate, right-click to cancel`, 'info'); },
   cancel() { if (this.ghost) scene.remove(this.ghost); this.ghost = null; this.type = null; },
   update() {
     if (!this.type) return; const c = me(); if (!c || !c.alive) return this.cancel();
@@ -211,7 +246,8 @@ const Build = {
       let ok = base !== null && Math.abs(x) < ARENA - 2 && Math.abs(z) < ARENA - 2 && !SH.inTown(x, z, 2) && Math.hypot(x - c.pos.x, z - c.pos.z) < 6; this.why = ok ? '' : base === null ? 'The ground there is too steep or too wet.' : 'Too far, or inside the town.';
       if (ok && this.slot) for (const s of Structs.map.values()) if (s.slot === this.slot) { ok = false; this.why = 'Something is already built there.'; }
       if (ok && B.piece === 'roof') { const ed = SH.cellEdges(this.cell.i, this.cell.j); let n = 0; for (const s of Structs.map.values()) if (s.built && ed.includes(s.slot) && SH.BUILDS[s.type].h >= 2.5) n++; if (n < 2) { ok = false; this.why = 'A roof needs at least two finished walls around its square.'; } }
-      if (ok) for (const b of SH.pieceBoxes(this.type, x, z, rot)) Col.near((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, 3, o => { if (o.box || !(o.tree || o.standR)) return; const d = Math.hypot(o.x - clamp(o.x, b.x0, b.x1), o.z - clamp(o.z, b.z0, b.z1)); if (d < (o.tree ? o.r + 0.05 : o.r)) { ok = false; this.why = 'Something is in the way.'; } });
+      if (ok && B.tool === 'hoe' && !(UI.have('hoe') > 0 || (Net.you && Net.you.equip.main === 'hoe'))) { ok = false; this.why = 'You need a hoe to till soil. Make one in the crafting menu (C).'; }
+      if (ok) for (const b of SH.footprint(this.type, x, z, rot)) Col.near((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, 3, o => { if (o.box || !(o.tree || o.standR)) return; const d = Math.hypot(o.x - clamp(o.x, b.x0, b.x1), o.z - clamp(o.z, b.z0, b.z1)); if (d < (o.tree ? o.r + 0.05 : o.r)) { ok = false; this.why = 'Something is in the way.'; } });
       this.valid = ok; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a); return;
     }
     const nb = SH.siteBase(this.type, _gp.x, _gp.z, this.rot); this.pos.set(_gp.x, nb ?? GH(_gp.x, _gp.z), _gp.z); this.ghost.position.copy(this.pos); this.ghost.rotation.y = this.rot; this.placeRot = this.rot;

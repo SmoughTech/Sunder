@@ -611,6 +611,17 @@ defItem('stone_knife', { name: 'Stone Knife', slot: 'main', cat: 'Tool', wtype: 
 defItem('wood_spear', { name: 'Wooden Spear', slot: 'main', cat: 'Weapon', wtype: 'melee', twoH: true, spear: true, dmg: 20, speed: 1.0, reach: 1.3, kind: 'pierce', dism: 0.2, knock: 4, offGrip: 0.45, desc: 'Long reach, two-handed thrusts.' });
 defItem('iron_axe', { name: 'Iron Axe', slot: 'main', cat: 'Tool', wtype: 'melee', dmg: 22, speed: 1.05, reach: 0.6, kind: 'cut', dism: 0.9, knock: 3, desc: 'Chops trees, branches and logs twice as fast as stone.' });
 defItem('iron_pick', { name: 'Iron Pickaxe', slot: 'main', cat: 'Tool', wtype: 'melee', dmg: 19, speed: 0.95, reach: 0.6, kind: 'pierce', dism: 0.25, knock: 3, desc: 'Breaks boulders twice as fast and gets more ore out of them.' });
+defItem('hoe', { name: 'Hoe', slot: 'main', cat: 'Tool', wtype: 'melee', dmg: 9, speed: 1.1, reach: 0.6, kind: 'blunt', dism: 0, knock: 3, desc: 'Tills soil into farm plots (Build tab, Farming).' });
+defItem('bucket', { name: 'Bucket', slot: null, cat: 'Tool', desc: 'Press E at the water to fill it.' });
+defItem('bucket_water', { name: 'Bucket of Water', slot: null, cat: 'Tool', desc: 'Press E at a farm plot to water every plot around you.' });
+defItem('carrot_seed', { name: 'Carrot Seeds', slot: null, cat: 'Seed', desc: 'Plant in a farm plot (E). Ready in about a day if watered.' });
+defItem('onion_seed', { name: 'Onion Sets', slot: null, cat: 'Seed', desc: 'Plant in a farm plot (E). Ready in about a day if watered.' });
+defItem('wheat_seed', { name: 'Wheat Seeds', slot: null, cat: 'Seed', desc: 'Plant in a farm plot (E). Ready in about a day and a half if watered.' });
+defItem('wheat', { name: 'Wheat', slot: null, cat: 'Crop', desc: 'Knead three into dough at a crafting table.' });
+defItem('dough', { name: 'Dough', slot: null, cat: 'Food', food: 2, desc: 'Bake it on a campfire.' });
+defItem('bread', { name: 'Bread', slot: null, cat: 'Food', food: 40, desc: 'Warm and filling.' });
+defItem('egg', { name: 'Egg', slot: null, cat: 'Food', food: 4, desc: 'Laid by tame chickens. Boil it on a campfire.' });
+defItem('boiled_egg', { name: 'Boiled Egg', slot: null, cat: 'Food', food: 16, desc: 'Simple and good.' });
 defItem('clay', { name: 'Clay', slot: null, cat: 'Resource', desc: 'Dug from reddish clay banks along rivers and lakes (E). Mold it into bricks and roof tiles.' });
 defItem('raw_brick', { name: 'Unfired Brick', slot: null, cat: 'Resource', desc: 'Soft clay brick. Fire it in a brick kiln.' });
 defItem('brick', { name: 'Brick', slot: null, cat: 'Building', desc: 'Fired clay brick. Builds walls, floors and a furnace.' });
@@ -795,6 +806,7 @@ function weaponModel(id) {
     }
     case 'stone_axe': { add(cyl(0.017, 0.02, 0.62, 6), wd, 0, 0.2, 0); const h = add(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x8a8780, { rough: 0.95 }), 0.07, 0.45, 0); h.scale.set(0.085, 0.06, 0.025); add(cyl(0.024, 0.024, 0.05, 6), mat(0x5a4630), 0, 0.45, 0); break; }
     case 'stone_pick': { add(cyl(0.017, 0.02, 0.62, 6), wd, 0, 0.2, 0); const h = add(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x7d7a74, { rough: 0.95 }), 0, 0.47, 0); h.scale.set(0.15, 0.035, 0.035); add(cyl(0.024, 0.024, 0.05, 6), mat(0x5a4630), 0, 0.47, 0); break; }
+    case 'hoe': { add(cyl(0.016, 0.019, 0.95, 6), wd, 0, 0.32, 0); const b = add(box(0.16, 0.025, 0.12), mat(0x7d7a74, { rough: 0.9 }), 0, 0.8, 0.06); b.rotation.x = 0.3; add(cyl(0.022, 0.022, 0.05, 6), mat(0x5a4630), 0, 0.79, 0); break; }
     case 'iron_axe': { add(cyl(0.017, 0.02, 0.66, 6), wd, 0, 0.21, 0); const bl = add(box(0.16, 0.12, 0.018), mat(0x6a6c72, { metal: 0.6, rough: 0.4 }), 0.08, 0.47, 0); add(box(0.05, 0.06, 0.04), mat(0x55575c, { metal: 0.6 }), 0, 0.47, 0); break; }
     case 'iron_pick': { add(cyl(0.017, 0.02, 0.66, 6), wd, 0, 0.21, 0); const h = add(cone(0.025, 0.2, 6), mat(0x6a6c72, { metal: 0.6, rough: 0.4 }), 0.1, 0.5, 0); h.rotation.z = -Math.PI / 2 + 0.15; const h2 = add(cone(0.025, 0.2, 6), mat(0x6a6c72, { metal: 0.6, rough: 0.4 }), -0.1, 0.5, 0); h2.rotation.z = Math.PI / 2 - 0.15; break; }
     case 'stone_knife': { add(cyl(0.016, 0.016, 0.1, 6), mat(0x5a4630), 0, -0.03, 0); const b = add(cone(0.03, 0.2, 4), mat(0x55534f, { rough: 0.5 }), 0, 0.12, 0); b.scale.z = 0.3; break; }
@@ -853,6 +865,11 @@ function resourceModel(id) {
   }
   else if (['rabbit_pelt', 'deer_hide', 'lion_pelt', 'horse_hide'].includes(id)) { const c = { rabbit_pelt: 0x9a8a78, deer_hide: 0xa87848, lion_pelt: 0xc8955a, horse_hide: 0x5a3a26 }[id]; const sz = id === 'rabbit_pelt' ? 0.16 : 0.3; const h = mk(box(sz * 1.4, 0.015, sz), mat(c, { rough: 1 })); h.position.y = 0.01; h.rotation.y = 0.3; g.add(h); const f = mk(box(sz * 0.9, 0.02, sz * 0.6), mat(c, { rough: 1 })); f.position.set(0.02, 0.025, 0.01); f.rotation.y = -0.2; g.add(f); }
   else if (id === 'feather') { const q = mk(cyl(0.003, 0.003, 0.18, 4), mat(0xe8e0d0)); q.rotation.z = Math.PI / 2; g.add(q); const v = mk(sph(0.03, 6), mat(0xf4f0e8)); v.scale.set(2.2, 0.15, 0.7); v.position.x = 0.02; g.add(v); }
+  else if (id === 'bucket' || id === 'bucket_water') { const w = mat(0x8a6440, { rough: 1 }); const b = mk(cyl(0.11, 0.09, 0.2, 10, true), w, 0, 0.1, 0); g.add(b); g.add(mk(cyl(0.09, 0.09, 0.01, 10), w, 0, 0.005, 0)); for (const y of [0.04, 0.16]) g.add(mk(cyl(0.112, 0.102, 0.02, 10, true), mat(0x4a4c52), 0, y, 0)); const h = mk(new THREE.TorusGeometry(0.1, 0.006, 4, 10, Math.PI), mat(0x4a4c52), 0, 0.2, 0); g.add(h); if (id === 'bucket_water') g.add(mk(cyl(0.104, 0.104, 0.01, 10), mat(0x3a6a88, { rough: 0.2 }), 0, 0.17, 0)); }
+  else if (/_seed$/.test(id)) { const c = { carrot_seed: 0xc8a860, onion_seed: 0xd0c0a0, wheat_seed: 0xd8c070 }[id]; const p = mk(box(0.12, 0.02, 0.16), mat(0xc8b890, { rough: 1 }), 0, 0.01, 0); g.add(p); for (let i = 0; i < 7; i++) g.add(mk(sph(0.012, 4), mat(c), rand(-0.04, 0.04), 0.025, rand(-0.05, 0.05))); }
+  else if (id === 'wheat') { const m = mat(0xd8b850); for (let i = 0; i < 6; i++) { const s = mk(cyl(0.005, 0.006, 0.5, 4), m, 0, 0.02 + (i % 2) * 0.01, (i - 2.5) * 0.012); s.rotation.z = Math.PI / 2 + rand(-0.1, 0.1); g.add(s); const h = mk(cyl(0.016, 0.01, 0.09, 5), m, 0.27, 0.02, (i - 2.5) * 0.012); h.rotation.z = Math.PI / 2; g.add(h); } }
+  else if (id === 'dough' || id === 'bread') { const b = mk(sph(0.08, 10), mat(id === 'bread' ? 0xb07838 : 0xe8dcc0, { rough: 0.9 }), 0, 0.04, 0); b.scale.set(1.4, 0.6, 1); g.add(b); if (id === 'bread') for (const x of [-0.05, 0, 0.05]) g.add(mk(box(0.012, 0.01, 0.1), mat(0xd8a860), x, 0.085, 0)); }
+  else if (id === 'egg' || id === 'boiled_egg') { const e = mk(sph(0.035, 8), mat(id === 'egg' ? 0xf0e4cc : 0xf8f4ec, { rough: 0.6 }), 0, 0.035, 0); e.scale.set(1, 1.3, 1); g.add(e); }
   else if (id === 'clay') { const c = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x9a6448, { rough: 1 })); c.scale.set(0.08, 0.05, 0.07); c.position.y = 0.03; g.add(c); const c2 = mk(GEOS.ico, mat(0x8a5a40, { rough: 1 })); c2.scale.set(0.05, 0.04, 0.05); c2.position.set(0.06, 0.03, 0.03); g.add(c2); }
   else if (id === 'raw_brick' || id === 'brick') { const m = mat(id === 'brick' ? 0xa4573c : 0x9a7058, { rough: 1 }); for (let i = 0; i < 2; i++) { const b = mk(box(0.22, 0.065, 0.1), m, 0, 0.033 + i * 0.066, 0); b.rotation.y = i * 0.15; g.add(b); } }
   else if (id === 'raw_tile' || id === 'roof_tile') { const m = mat(id === 'roof_tile' ? 0xa2462c : 0x9a7058, { rough: 1 }); for (let i = 0; i < 2; i++) { const t = mk(cyl(0.07, 0.07, 0.22, 8, true), m, 0, 0.04 + i * 0.03, 0); t.rotation.z = Math.PI / 2; t.scale.set(1, 1, 0.55); g.add(t); } }
@@ -2645,6 +2662,30 @@ const Plants = {
 
 /* ---------- structures ---------- */
 /* log building pieces. frac (0..1) shows real logs/planks stacked on an unfinished site */
+/* crops in a plot: all the leaves merged into one mesh per growth stage */
+const _cropMats = {}; const cropMat = c => _cropMats[c] || (_cropMats[c] = new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 }));
+function cropGeo(crop, st) {
+  const key = 'crop:' + crop + ':' + st; if (GEOS[key]) return GEOS[key]; const k = 0.35 + 0.65 * Math.min(1, st / 4), parts = [];
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {
+    const x = -0.42 + i * 0.28, z = -0.36 + j * 0.36;
+    if (crop === 'wheat') { const n = st === 0 ? 1 : 3; for (let q = 0; q < n; q++) { const sx = x + (q - 1) * 0.05, zz = z + (q % 2) * 0.04; parts.push([cyl(0.008, 0.01, 0.75, 4), sx, 0.06 + 0.375 * k, zz, 0, (q - 1) * 0.12, k]); if (st >= 2) parts.push([cyl(0.022, 0.012, 0.12, 5), sx + (q - 1) * 0.045 * k, 0.1 + 0.75 * k, zz, 0, 0, k]); } }
+    else { for (let q = 0; q < (crop === 'onion' ? 3 : 4); q++) { const a = q * 1.9 + i; parts.push([cone(crop === 'onion' ? 0.012 : 0.03, 0.3, crop === 'onion' ? 4 : 3), x + Math.cos(a) * 0.03, 0.06 + 0.15 * k, z + Math.sin(a) * 0.03, Math.sin(a) * 0.35, Math.cos(a) * 0.35, k]); }
+      if (st >= 2) parts.push([sph(crop === 'onion' ? 0.04 : 0.028, 6), x, 0.05, z, 0, 0, 0.7, true]); }
+  }
+  const merge = list => {
+    let n = 0; for (const p of list) { const g = p[0]; n += g.index ? g.index.count : g.attributes.position.count; }
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3); let o = 0; const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new V3(), nm = new THREE.Matrix3();
+    for (const [g, x, y, z, rx, rz, sy] of list) {
+      e.set(rx, 0, rz); q.setFromEuler(e); m4.compose(new V3(x, y, z), q, new V3(1, sy, 1)); nm.getNormalMatrix(m4);
+      const P = g.attributes.position, N = g.attributes.normal, I = g.index, cnt = I ? I.count : P.count;
+      for (let t = 0; t < cnt; t++) { const idx = I ? I.getX(t) : t; v.fromBufferAttribute(P, idx).applyMatrix4(m4); pos[o * 3] = v.x; pos[o * 3 + 1] = v.y; pos[o * 3 + 2] = v.z; v.fromBufferAttribute(N, idx).applyMatrix3(nm).normalize(); nor[o * 3] = v.x; nor[o * 3 + 1] = v.y; nor[o * 3 + 2] = v.z; o++; }
+    }
+    const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); bg.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); return bg;
+  };
+  let out; const real = parts.length && parts[0][0].attributes && parts[0][0].attributes.position && parts[0][0].attributes.normal;
+  if (real) { const L = parts.filter(p => !p[7]), T = parts.filter(p => p[7]); out = { leaf: merge(L), top: T.length ? merge(T) : null }; } else out = { parts };
+  return (GEOS[key] = out);
+}
 let _brickTex = null;
 function brickTexture() {
   if (_brickTex) return _brickTex; const c = document.createElement('canvas'); c.width = 256; c.height = 174; const x = c.getContext('2d');
@@ -2659,7 +2700,7 @@ function brickBoxGeo(w, h, d) {
   if (uv) { const span = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]]; for (let f = 0; f < 6; f++) for (let v = 0; v < 4; v++) { const i = f * 4 + v; uv.setXY(i, uv.getX(i) * span[f][0] / 0.5, uv.getY(i) * span[f][1] / 0.34); } uv.needsUpdate = true; }
   return (GEOS[k] = g);
 }
-function pieceModel(type, ghost, frac) {
+function pieceModel(type, ghost, frac, d) {
   const g = new THREE.Group(), mats = []; g.userData.mats = mats; const H = SH.GRID / 2;
   const M = c => { const m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.95 }); mats.push(m); return m; };
   const logM = M(0x6a4a30), endM = M(0xc8a070), plankM = M(0xa8804e), darkM = M(0x4a3424), thatchM = M(0xc8a85a), clothM = M(0xd8ccb0), blanketM = M(0x8a3a2a);
@@ -2671,7 +2712,7 @@ function pieceModel(type, ghost, frac) {
   const logRow0 = (y, x0, x1) => { const lg = add(cyl(0.17, 0.17, x1 - x0 + 0.16, 8), logM, (x0 + x1) / 2, y, 0); lg.rotation.z = Math.PI / 2; for (const ex of [x0 - 0.081, x1 + 0.081]) { const e = add(cyl(0.16, 0.16, 0.01, 8), endM, ex, y, 0); e.rotation.z = Math.PI / 2; } };
   const logRow = (y, x0, x1, i) => brick ? brickRow(y, x0, x1) : logRow0(y, x0, x1);
   const rows = ghost ? Math.round(7 * (frac || 0)) : 7;
-  if (ghost) { const B = SH.BUILDS[type]; const gb = shape === 'floor' ? [2.4, 0.22, 2.4, 0.11] : shape === 'roof' ? [2.6, 0.25, 2.6, 2.72] : type === 'bed' ? [1, 0.5, 2.1, 0.25] : [2.4, B.h, shape === 'fence' || shape === 'gate' ? 0.2 : 0.3, B.h / 2]; g.add(mk(box(gb[0], gb[1], gb[2]), GHOST_MAT, 0, gb[3], 0)); }
+  if (ghost) { const B = SH.BUILDS[type]; const gb = shape === 'plot' ? [1.15, 0.06, 1.15, 0.03] : shape === 'floor' ? [2.4, 0.22, 2.4, 0.11] : shape === 'roof' ? [2.6, 0.25, 2.6, 2.72] : type === 'bed' ? [1, 0.5, 2.1, 0.25] : [2.4, B.h, shape === 'fence' || shape === 'gate' ? 0.2 : 0.3, B.h / 2]; g.add(mk(box(gb[0], gb[1], gb[2]), GHOST_MAT, 0, gb[3], 0)); }
   if (brick && shape !== 'floor') {
     const top = rows * 0.34 + (rows === 7 ? 0.22 : 0); if (top > 0) {
       if (shape === 'wall') bbox(-H, H, 0, top, 0.3);
@@ -2691,6 +2732,16 @@ function pieceModel(type, ghost, frac) {
     posts.slice(0, n).forEach(x => add(cyl(0.07, 0.08, 1.12, 6), logM, x, 0.56, 0));
     if (!ghost || frac >= 0.99) { const segs = gate ? [[-H, -0.72], [0.72, H]] : [[-H, H]]; for (const [a, b] of segs) for (const y of [0.42, 0.88]) { const r = add(cyl(0.045, 0.045, b - a, 6), logM, (a + b) / 2, y, 0); r.rotation.z = Math.PI / 2; } }
     if (gate && !ghost) { const piv = new THREE.Group(); piv.position.set(-0.7, 0, 0); g.add(piv); for (const y of [0.3, 0.6, 0.9]) { const p = new THREE.Mesh(box(1.38, 0.1, 0.05), plankM); p.position.set(0.7, y, 0); p.castShadow = true; piv.add(p); } const br = new THREE.Mesh(box(0.06, 0.8, 0.05), darkM); br.position.set(0.7, 0.6, 0.03); br.rotation.z = 1.05; piv.add(br); g.userData.door = piv; }
+  }
+  else if (shape === 'plot') {
+    const wet = d && d.wet, soil = M(wet ? 0x3e2c1e : 0x6a4c34), ridge = M(wet ? 0x4a3424 : 0x7a5a40);
+    if (!ghost) { add(box(1.14, 0.05, 1.14), soil, 0, 0.0, 0); for (let i = 0; i < 4; i++) add(box(1.08, 0.05, 0.12), ridge, 0, 0.04, -0.42 + i * 0.28); }
+    if (!ghost && d && d.crop) {
+      const g = d.g || 0, st = Math.min(4, Math.floor(g * 4)), ripe = g >= 1;
+      const leafC = d.crop === 'wheat' ? (ripe ? 0xd8b850 : st >= 2 ? 0xa8b048 : 0x6a9a3a) : 0x4f8a2e;
+      const geo = cropGeo(d.crop, st); if (geo.leaf) { add(geo.leaf, cropMat(leafC), 0, 0, 0); if (geo.top) add(geo.top, cropMat(d.crop === 'onion' ? 0xd8c0d0 : 0xe07a20), 0, 0, 0); }
+      else for (const [gg, x, y, z, rx, rz, sy, top] of geo.parts) { const o = add(gg, cropMat(top ? (d.crop === 'onion' ? 0xd8c0d0 : 0xe07a20) : leafC), x, y, z); o.rotation.set(rx, 0, rz); o.scale.y = sy; }
+    }
   }
   else if (shape === 'floor' && brick) {
     const np = ghost ? Math.round(8 * (frac || 0)) : 8; if (np > 0) { const d = 2.4 * np / 8; const f = add(brickBoxGeo(2.4, 0.22, d), brickM, 0, 0.11, -1.2 + d / 2); }
@@ -2714,8 +2765,8 @@ function pieceModel(type, ghost, frac) {
   }
   return g;
 }
-function structModel(type, ghost, frac) {
-  if (SH.BUILDS[type] && (SH.BUILDS[type].piece || type === 'bed')) return pieceModel(type, ghost, frac);
+function structModel(type, ghost, frac, d) {
+  if (SH.BUILDS[type] && (SH.BUILDS[type].piece || type === 'bed')) return pieceModel(type, ghost, frac, d);
   const g = new THREE.Group(); const m = c => ghost ? GHOST_MAT : mat(c);
   if (type === 'campfire') {
     for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; const s = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), m(0x7d7a74), Math.cos(a) * 0.48, 0.07, Math.sin(a) * 0.48); s.scale.set(0.13, 0.09, 0.11); s.rotation.y = a; g.add(s); }
@@ -2757,16 +2808,17 @@ const Structs = {
     let s = this.map.get(d.id); const B = SH.BUILDS[d.type]; if (!B) return;
     const piece = !!(B.piece || d.type === 'bed');
     const frac = d.built ? 1 : Object.keys(B.needs).reduce((a, k) => a + Math.min(B.needs[k], (d.have || {})[k] || 0), 0) / Object.values(B.needs).reduce((a, n) => a + n, 0);
-    if (s && (s.built !== !!d.built || (piece && !d.built && Math.abs(frac - s.frac) > 1e-3))) { this.drop(s); s = null; }
+    const mkey = d.type === 'farm_plot' ? (d.crop || '') + ':' + Math.floor((d.g || 0) * 4) + ':' + (d.wet ? 1 : 0) : '';
+    if (s && (s.built !== !!d.built || s.mkey !== mkey || (piece && !d.built && Math.abs(frac - s.frac) > 1e-3))) { this.drop(s); s = null; }
     if (!s) {
-      const obj = structModel(d.type, !d.built, frac); obj.position.set(d.x, d.y || 0, d.z); obj.rotation.y = d.rot || 0; scene.add(obj);
-      s = { id: d.id, type: d.type, x: d.x, y: d.y || 0, z: d.z, r: B.r, obj, built: !!d.built, piece, frac, slot: d.slot, rot: d.rot || 0, cols: [], doorAng: d.open ? -1.6 : 0 };
+      const obj = structModel(d.type, !d.built, frac, d); obj.position.set(d.x, d.y || 0, d.z); obj.rotation.y = d.rot || 0; scene.add(obj);
+      s = { id: d.id, type: d.type, mkey, x: d.x, y: d.y || 0, z: d.z, r: B.r, obj, built: !!d.built, piece, frac, slot: d.slot, rot: d.rot || 0, cols: [], doorAng: d.open ? -1.6 : 0 };
       if (s.built && !piece) s.col = Col.add({ x: d.x, z: d.z, r: B.r, h: (d.y || 0) + B.h, top: (d.y || 0) + B.h, standR: d.type === 'crafting_table' ? B.r * 0.8 : undefined });
       const shp = B.shape; if (s.built && piece && obj.userData.mats && /wall|window|doorway|roof/.test(shp || '')) { const bx = SH.pieceBoxes(shp === 'roof' ? 'log_floor' : d.type, d.x, d.z, d.rot)[0]; const fb = shp === 'doorway' ? { x0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x0)), x1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x1)), z0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z0)), z1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z1)) } : bx; Town.faders.push({ mats: obj.userData.mats, box: fb, h: shp === 'roof' ? 3.0 : 2.6, fade: 1, roof: shp === 'roof', sid: d.id }); }
       this.map.set(d.id, s);
     }
     if (piece && s.built && (s.open !== !!d.open || !s.cols.length)) { s.open = !!d.open; for (const o of s.cols) Col.removeBox(o); s.cols = []; for (const b of SH.pieceBoxes(d.type, d.x, d.z, d.rot, d.y || 0)) if (!(b.door && s.open)) s.cols.push(Col.addBox(b)); }
-    Object.assign(s, { have: d.have || {}, fuel: d.fuel || 0, slots: d.slots || [], owner: d.owner, at: performance.now() / 1000 });
+    Object.assign(s, { have: d.have || {}, fuel: d.fuel || 0, slots: d.slots || [], owner: d.owner, crop: d.crop || null, g: d.g || 0, wet: !!d.wet, at: performance.now() / 1000 });
     if (s.obj.userData.embers) s.obj.userData.embers.visible = s.fuel > 0;
     if (UI.fireId === s.id) UI.renderFire();
   },
@@ -2810,7 +2862,7 @@ const Lights = {
 const groundPlane = new THREE.Plane(new V3(0, 1, 0), 0), _gp = new V3();
 const Build = {
   type: null, rot: 0, ghost: null, valid: false, pos: new V3(),
-  start(type) { this.cancel(); this.type = type; this.rot = 0; this.ghost = structModel(type, true, 0); scene.add(this.ghost); UI.toggleCraft(false); feed(SH.BUILDS[type].piece ? `Placing ${SH.BUILDS[type].name}: it snaps to the building grid. Left-click to place, right-click to cancel` : `Placing ${SH.BUILDS[type].name}: left-click to place, R to rotate, right-click to cancel`, 'info'); },
+  start(type) { this.cancel(); this.type = type; this.rot = 0; this.ghost = structModel(type, true, 0); scene.add(this.ghost); UI.toggleCraft(false); feed(SH.BUILDS[type].piece === 'plot' ? 'Tilling farm plots: left-click to till, hold Shift to keep tilling, right-click to stop' : SH.BUILDS[type].piece ? `Placing ${SH.BUILDS[type].name}: it snaps to the building grid. Left-click to place, right-click to cancel` : `Placing ${SH.BUILDS[type].name}: left-click to place, R to rotate, right-click to cancel`, 'info'); },
   cancel() { if (this.ghost) scene.remove(this.ghost); this.ghost = null; this.type = null; },
   update() {
     if (!this.type) return; const c = me(); if (!c || !c.alive) return this.cancel();
@@ -2825,7 +2877,8 @@ const Build = {
       let ok = base !== null && Math.abs(x) < ARENA - 2 && Math.abs(z) < ARENA - 2 && !SH.inTown(x, z, 2) && Math.hypot(x - c.pos.x, z - c.pos.z) < 6; this.why = ok ? '' : base === null ? 'The ground there is too steep or too wet.' : 'Too far, or inside the town.';
       if (ok && this.slot) for (const s of Structs.map.values()) if (s.slot === this.slot) { ok = false; this.why = 'Something is already built there.'; }
       if (ok && B.piece === 'roof') { const ed = SH.cellEdges(this.cell.i, this.cell.j); let n = 0; for (const s of Structs.map.values()) if (s.built && ed.includes(s.slot) && SH.BUILDS[s.type].h >= 2.5) n++; if (n < 2) { ok = false; this.why = 'A roof needs at least two finished walls around its square.'; } }
-      if (ok) for (const b of SH.pieceBoxes(this.type, x, z, rot)) Col.near((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, 3, o => { if (o.box || !(o.tree || o.standR)) return; const d = Math.hypot(o.x - clamp(o.x, b.x0, b.x1), o.z - clamp(o.z, b.z0, b.z1)); if (d < (o.tree ? o.r + 0.05 : o.r)) { ok = false; this.why = 'Something is in the way.'; } });
+      if (ok && B.tool === 'hoe' && !(UI.have('hoe') > 0 || (Net.you && Net.you.equip.main === 'hoe'))) { ok = false; this.why = 'You need a hoe to till soil. Make one in the crafting menu (C).'; }
+      if (ok) for (const b of SH.footprint(this.type, x, z, rot)) Col.near((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, 3, o => { if (o.box || !(o.tree || o.standR)) return; const d = Math.hypot(o.x - clamp(o.x, b.x0, b.x1), o.z - clamp(o.z, b.z0, b.z1)); if (d < (o.tree ? o.r + 0.05 : o.r)) { ok = false; this.why = 'Something is in the way.'; } });
       this.valid = ok; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a); return;
     }
     const nb = SH.siteBase(this.type, _gp.x, _gp.z, this.rot); this.pos.set(_gp.x, nb ?? GH(_gp.x, _gp.z), _gp.z); this.ghost.position.copy(this.pos); this.ghost.rotation.y = this.rot; this.placeRot = this.rot;
@@ -3290,6 +3343,7 @@ const UI = {
     const row = (r, needs, build) => {
       const ok = can(r, needs, build);
       let need = Object.entries(needs).map(([k, n]) => { const h = this.have(k); return `<span class="${h >= n ? 'ok' : 'no'}">${n} ${nm(k, n)}${build ? '' : ` (${h})`}</span>`; }).join(' · ');
+      if (build && SH.BUILDS[r.id] && SH.BUILDS[r.id].tool === 'hoe') need = `<span class="${this.have('hoe') || (Net.you && Net.you.equip.main === 'hoe') ? 'ok' : 'no'}">needs a hoe</span>`;
       if (r.tool === 'knife') need += ` · <span class="${this.hasKnife() ? 'ok' : 'no'}">knife</span>`;
       if (r.station) need += ` · <span class="st ${atSt(r.station) ? '' : 'no'}">at ${r.station === 'anvil' ? 'an' : 'a'} ${stName(r.station)}</span>`;
       const ic = build ? '' : icon(r.icon || r.id);
@@ -3297,14 +3351,14 @@ const UI = {
     };
     const tabs = { tools: [], clothing: [], supplies: [], smithing: [], build: [] };
     for (const r of SH.RECIPES) tabs[this.craftCat(r)].push(r);
-    const groups = { camp: [], craft: [], log: [], brick: [] }; for (const [id, b] of Object.entries(SH.BUILDS)) groups[b.piece ? (b.mat ? 'brick' : 'log') : (SH.FIRES[id] && id !== 'campfire') || id === 'anvil' ? 'craft' : 'camp'].push({ id, name: b.name, needs: b.needs, desc: b.desc });
+    const groups = { camp: [], farm: [], craft: [], log: [], brick: [] }; for (const [id, b] of Object.entries(SH.BUILDS)) groups[b.piece === 'plot' ? 'farm' : b.piece ? (b.mat ? 'brick' : 'log') : (SH.FIRES[id] && id !== 'campfire') || id === 'anvil' ? 'craft' : 'camp'].push({ id, name: b.name, needs: b.needs, desc: b.desc });
     const counts = {}; for (const k of Object.keys(tabs)) counts[k] = k === 'build' ? 0 : tabs[k].filter(r => can(r, r.needs)).length;
     const label = { tools: 'Tools', clothing: 'Clothing', supplies: 'Supplies', smithing: 'Smithing', build: 'Build' };
     $('craftTabs').innerHTML = Object.keys(label).map(k => `<span data-ct="${k}" class="${k === this.craftTab ? 'on' : ''}">${label[k]}${counts[k] ? `<b>${counts[k]}</b>` : ''}</span>`).join('');
     $('craftOnly').parentElement.style.visibility = this.craftTab === 'build' ? 'hidden' : ''; $('craftWhere').textContent = this.craftTab === 'build' ? 'Place a site, bring materials, press E' : (L => L.length ? 'At ' + L.join(', ') : 'Crafting by hand')([atTable && 'a crafting table', atFire && 'a campfire', atAnvil && 'an anvil'].filter(Boolean));
     const keepScroll = this._lastTab === this.craftTab ? $('recipes').scrollTop : 0; this._lastTab = this.craftTab;
     let html;
-    if (this.craftTab === 'build') html = [['camp', 'Camp'], ['craft', 'Kilns, furnace and anvil'], ['log', 'Log building (snaps to a grid)'], ['brick', 'Brick building (snaps to a grid)']].map(([k, t]) => `<div class="rgroup">${t}</div>` + groups[k].map(r => row(r, r.needs, true)).join('')).join('');
+    if (this.craftTab === 'build') html = [['camp', 'Camp'], ['farm', 'Farming (needs a hoe)'], ['craft', 'Kilns, furnace and anvil'], ['log', 'Log building (snaps to a grid)'], ['brick', 'Brick building (snaps to a grid)']].map(([k, t]) => `<div class="rgroup">${t}</div>` + groups[k].map(r => row(r, r.needs, true)).join('')).join('');
     else { let L = tabs[this.craftTab]; L = [...L].sort((a, b) => can(b, b.needs) - can(a, a.needs)); if (this.craftOnly) L = L.filter(r => can(r, r.needs)); html = L.map(r => row(r, r.needs, false)).join('') || '<div class="craftEmpty">Nothing you can make right now. Untick "Can make now" to see everything.</div>'; }
     $('recipes').innerHTML = html; $('recipes').scrollTop = keepScroll;
   },
@@ -3370,8 +3424,16 @@ function interactPrompt(c, y) {
   let best = null, bd = 1e9; const put = (d, t) => { if (d < bd) { bd = d; best = t; } };
   const pl = Plants.nearest(c.pos.x, c.pos.z, 1.6); if (pl) put(Math.hypot(pl.x - c.pos.x, pl.z - c.pos.z), null);
   const site = Structs.nearest(c.pos.x, c.pos.z, 1.8, s => !s.built); if (site) put(Math.max(0, Math.hypot(site.x - c.pos.x, site.z - c.pos.z) - site.r) + 0.2, null);
+  const seed = y.inv.find(q => q && SH.ITEMS[q.id] && SH.ITEMS[q.id].seed), water = UI.have('bucket_water') > 0;
   for (const s of Structs.map.values()) {
     if (!s.built || !s.piece || Math.abs(s.x - c.pos.x) > 3 || Math.abs(s.z - c.pos.z) > 3) continue;
+    if (s.type === 'farm_plot') { const d = Math.hypot(c.pos.x - clamp(c.pos.x, s.x - 0.6, s.x + 0.6), c.pos.z - clamp(c.pos.z, s.z - 0.6, s.z + 0.6)) + Math.hypot(s.x - c.pos.x, s.z - c.pos.z) * 0.05; if (d >= 0.9) continue;
+      const CR = s.crop && SH.CROPS[s.crop], g = s.g || 0; let t;
+      if (CR && g >= 1) t = `<kbd>E</kbd> Harvest ${CR.name.toLowerCase()}`;
+      else if (water && !s.wet) t = `<kbd>E</kbd> Water the plots around you`;
+      else if (!CR) t = seed ? `<kbd>E</kbd> Plant ${ITEMS[seed.id].name.toLowerCase()}` : 'Farm plot: you need seeds (wild carrots, onions and fiber grass drop them)';
+      else t = `${CR.name}: ${Math.floor(g * 100)}% grown · ${s.wet ? 'wet soil' : 'dry soil (water it to grow faster)'}`;
+      put(d + 0.3, t); continue; }
     for (const b of SH.pieceBoxes(s.type, s.x, s.z, s.rot)) { const d = Math.hypot(c.pos.x - clamp(c.pos.x, b.x0, b.x1), c.pos.z - clamp(c.pos.z, b.z0, b.z1)); if (b.door && d < 1.5) put(d - 0.1, `<kbd>E</kbd> ${s.open ? 'Close' : 'Open'} the ${SH.BUILDS[s.type].shape === 'gate' ? 'gate' : 'door'}`); if (s.type === 'bed' && d < 1.1) put(d, `<kbd>E</kbd> Sleep${s.owner && s.owner !== Net.name ? ` in ${s.owner}'s bed` : ' (heals you, and you wake up here after dying)'}`); }
   }
   for (const e of Net.chars.values()) {
@@ -3417,15 +3479,17 @@ function updateHUD(dt, h) {
       const site = Structs.nearest(c.pos.x, c.pos.z, 1.8, s => !s.built);
       const fire = Structs.nearest(c.pos.x, c.pos.z, 2.2, s => s.built && !!SH.FIRES[s.type]);
       const anvil = Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === 'anvil');
+      const fill = !Net.swim && !Net.mountId && UI.have('bucket') > 0 && (SH.waterDepth(c.pos.x, c.pos.z) > 0.05 || SH.waterDepth(c.pos.x + Math.sin(c.yaw) * 0.8, c.pos.z + Math.cos(c.yaw) * 0.8) > 0.1);
       const clay = !Net.swim && !Net.mountId && (SH.clayAt(c.pos.x, c.pos.z) || SH.clayAt(c.pos.x + Math.sin(c.yaw) * 0.7, c.pos.z + Math.cos(c.yaw) * 0.7));
       const table = Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === 'crafting_table');
       const edge = s => Math.max(0, Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - s.r);
-      const cands = []; if (pl) cands.push({ k: 'plant', d: Math.hypot(pl.x - c.pos.x, pl.z - c.pos.z) }); if (site) cands.push({ k: 'site', d: edge(site) }); if (fire) cands.push({ k: 'fire', d: edge(fire) }); if (clay) cands.push({ k: 'clay', d: 1.75 }); if (anvil) cands.push({ k: 'anvil', d: edge(anvil) });
+      const cands = []; if (pl) cands.push({ k: 'plant', d: Math.hypot(pl.x - c.pos.x, pl.z - c.pos.z) }); if (site) cands.push({ k: 'site', d: edge(site) }); if (fire) cands.push({ k: 'fire', d: edge(fire) }); if (clay) cands.push({ k: 'clay', d: 1.75 }); if (fill) cands.push({ k: 'fill', d: 1.7 }); if (anvil) cands.push({ k: 'anvil', d: edge(anvil) });
       cands.sort((a, b) => a.d - b.d); const pickK = cands.length ? cands[0].k : null;
       if (pickK === 'plant') txt = `<kbd>E</kbd> ${SH.PLANTS[pl.type].verb}`;
       else if (pickK === 'site') txt = `<kbd>E</kbd> Add materials — ${SH.BUILDS[site.type].name} needs ${Structs.missing(site).join(', ')}`;
       else if (pickK === 'fire') txt = `<kbd>E</kbd> Open ${SH.FIRES[fire.type].name.toLowerCase()}${Structs.lit(fire) ? '' : ' (not lit — add fuel)'}`;
       else if (pickK === 'clay') txt = `<kbd>E</kbd> Dig clay`;
+      else if (pickK === 'fill') txt = `<kbd>E</kbd> Fill the bucket with water`;
       else if (pickK === 'anvil') txt = 'Anvil — smithing recipes unlocked (<kbd>C</kbd>)';
       else if (table) txt = 'Crafting table — table recipes unlocked (<kbd>C</kbd>)';
       else if (y.carry && y.carry.type === 'branch' && !y.equip.main) txt = '<kbd>C</kbd> Craft a stone axe (1 branch + 2 stones)';

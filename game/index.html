@@ -2524,12 +2524,12 @@ function onLook(L) {
   let e = Net.chars.get(L.id);
   if (L.sp) {
     if (e && e.c.beast) { e.look = L; refreshTag(e); return e; }
-    const c = isMonster(L.sp) ? new Monster({ sp: L.sp }) : new Beast({ sp: L.sp, seed: L.id * 7919 }); e = { id: L.id, c, look: L, buf: [], flagged: false, seen: 0, hp: 100 }; Net.chars.set(L.id, e); refreshTag(e);
+    const P0 = new V3(L.x || 0, 0, L.z || 0), c = isMonster(L.sp) ? new Monster({ sp: L.sp, pos: P0 }) : new Beast({ sp: L.sp, seed: L.id * 7919, pos: P0 }); e = { id: L.id, c, look: L, buf: [], flagged: false, seen: 0, hp: 100 }; Net.chars.set(L.id, e); refreshTag(e);
     if (L.st === 'dead') c.die(); return e;
   }
   if (!e) {
     const isMe = L.id === Net.myId;
-    const c = new Character({ team: L.team, name: L.name, isPlayer: isMe, pos: new V3(0, 0, 0), equip: Object.assign({}, L.equip), hp: 100, skin: L.app.skin, hair: L.app.hair, hairStyle: L.app.hairStyle, beard: L.app.beard, voice: L.kind === 'civ' ? rand(420, 680) : rand(260, 420) });
+    const c = new Character({ team: L.team, name: L.name, isPlayer: isMe, pos: new V3(L.x || 0, 0, L.z || 0), equip: Object.assign({}, L.equip), hp: 100, skin: L.app.skin, hair: L.app.hair, hairStyle: L.app.hairStyle, beard: L.app.beard, voice: L.kind === 'civ' ? rand(420, 680) : rand(260, 420) });
     c.net = true; c.alive = true;
     e = { id: L.id, c, look: L, buf: [], flagged: false, seen: 0, hp: 100 };
     Net.chars.set(L.id, e);

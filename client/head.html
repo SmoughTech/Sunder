@@ -146,6 +146,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 .fslots{display:flex;gap:8px}.fslot{width:72px;height:84px;border:1px solid var(--line);background:rgba(0,0,0,.35);border-radius:3px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px;color:var(--dim);cursor:pointer;position:relative}
 .fslot img{width:44px;height:44px}.fslot .pb{position:absolute;left:4px;right:4px;bottom:4px;height:4px;background:rgba(255,255,255,.1)}.fslot .pb i{display:block;height:100%;background:#e0a040}
 .fslot.done{border-color:#9fd08a}.fslot.burnt{border-color:#e08a70}
+.fslot .fn{position:absolute;top:3px;right:5px;font:600 11px system-ui;color:#f3e2b0}
 .cookrow{display:flex;align-items:center;gap:8px;margin:4px 0}.cookrow img{width:30px;height:30px}.cookrow span{flex:1}
 .mini{background:linear-gradient(#3a2f1c,#241c10);color:var(--gold2);border:1px solid var(--gold);padding:5px 10px;border-radius:3px;cursor:pointer;font:600 12px Georgia,serif}
 .mini[disabled]{opacity:.4;cursor:default}
@@ -216,9 +217,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
     <span class="k">Law</span><span>Attacking innocent people or looting someone else's bag flags you red. Guards attack flagged players.</span>
   </div></div></div>
 </div>
-<div id="firePanel" class="hidden"><h3><span>CAMPFIRE</span><span style="cursor:pointer" id="fireClose">✕</span></h3>
+<div id="firePanel" class="hidden"><h3><span id="fireTitle">CAMPFIRE</span><span style="cursor:pointer" id="fireClose">✕</span></h3>
   <div class="sec"><div id="fireState"></div><div id="fuelbar"><div id="fuelfill"></div></div><button class="mini" id="fuelBtn">Add carried fuel</button> <span id="fuelHint" style="font-size:11px;color:var(--dim)"></span></div>
-  <div class="sec"><div style="font-size:11px;color:var(--dim);margin-bottom:6px">Cooking (click a finished item to take it)</div><div class="fslots" id="fslots"></div></div>
+  <div class="sec"><div style="font-size:11px;color:var(--dim);margin-bottom:6px" id="fireSlotsHdr">Cooking (click a finished item to take it)</div><div class="fslots" id="fslots"></div></div>
   <div class="sec" id="cookList"></div>
 </div>
 <div id="craft" class="hidden"><h3><span>CRAFTING</span><span style="cursor:pointer" id="craftClose">✕</span></h3><div class="craftTabs" id="craftTabs"></div><div class="craftBar"><span id="craftWhere"></span><label><input type="checkbox" id="craftOnly">Can make now</label></div><div id="recipes"></div></div>

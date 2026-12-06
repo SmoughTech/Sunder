@@ -324,6 +324,15 @@ defItem('stone_axe', { name: 'Stone Axe', slot: 'main', cat: 'Tool', wtype: 'mel
 defItem('stone_pick', { name: 'Stone Pickaxe', slot: 'main', cat: 'Tool', wtype: 'melee', dmg: 14, speed: 0.9, reach: 0.56, kind: 'pierce', dism: 0.2, knock: 3, desc: 'Breaks boulders into stones.' });
 defItem('stone_knife', { name: 'Stone Knife', slot: 'main', cat: 'Tool', wtype: 'melee', dmg: 11, speed: 1.5, reach: 0.26, kind: 'cut', dism: 0.45, knock: 2, desc: 'Fast and short.' });
 defItem('wood_spear', { name: 'Wooden Spear', slot: 'main', cat: 'Weapon', wtype: 'melee', twoH: true, spear: true, dmg: 20, speed: 1.0, reach: 1.3, kind: 'pierce', dism: 0.2, knock: 4, offGrip: 0.45, desc: 'Long reach, two-handed thrusts.' });
+defItem('iron_axe', { name: 'Iron Axe', slot: 'main', cat: 'Tool', wtype: 'melee', dmg: 22, speed: 1.05, reach: 0.6, kind: 'cut', dism: 0.9, knock: 3, desc: 'Chops trees, branches and logs twice as fast as stone.' });
+defItem('iron_pick', { name: 'Iron Pickaxe', slot: 'main', cat: 'Tool', wtype: 'melee', dmg: 19, speed: 0.95, reach: 0.6, kind: 'pierce', dism: 0.25, knock: 3, desc: 'Breaks boulders twice as fast and gets more ore out of them.' });
+defItem('clay', { name: 'Clay', slot: null, cat: 'Resource', desc: 'Dug from reddish clay banks along rivers and lakes (E). Mold it into bricks and roof tiles.' });
+defItem('raw_brick', { name: 'Unfired Brick', slot: null, cat: 'Resource', desc: 'Soft clay brick. Fire it in a brick kiln.' });
+defItem('brick', { name: 'Brick', slot: null, cat: 'Building', desc: 'Fired clay brick. Builds walls, floors and a furnace.' });
+defItem('raw_tile', { name: 'Unfired Roof Tile', slot: null, cat: 'Resource', desc: 'Soft clay tile. Fire it in a brick kiln.' });
+defItem('roof_tile', { name: 'Roof Tile', slot: null, cat: 'Building', desc: 'Fired clay tile for tile roofs.' });
+defItem('iron_ore', { name: 'Iron Ore', slot: null, cat: 'Resource', desc: 'Mined from rusty boulders on cliffs and slopes. Smelt it in a furnace.' });
+defItem('iron_bar', { name: 'Iron Bar', slot: null, cat: 'Metal', desc: 'Smelted iron. Forge it into tools, weapons and armor at an anvil.' });
 defItem('stone', { name: 'Stone', slot: null, cat: 'Resource', desc: 'Found on the ground or broken off boulders with a pickaxe.' });
 defItem('branch', { name: 'Branch', slot: null, cat: 'Carried', desc: 'Carried in your arms, up to 12.' });
 defItem('log', { name: 'Log', slot: null, cat: 'Carried', desc: 'Carried in both arms, one at a time.' });
@@ -501,6 +510,8 @@ function weaponModel(id) {
     }
     case 'stone_axe': { add(cyl(0.017, 0.02, 0.62, 6), wd, 0, 0.2, 0); const h = add(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x8a8780, { rough: 0.95 }), 0.07, 0.45, 0); h.scale.set(0.085, 0.06, 0.025); add(cyl(0.024, 0.024, 0.05, 6), mat(0x5a4630), 0, 0.45, 0); break; }
     case 'stone_pick': { add(cyl(0.017, 0.02, 0.62, 6), wd, 0, 0.2, 0); const h = add(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x7d7a74, { rough: 0.95 }), 0, 0.47, 0); h.scale.set(0.15, 0.035, 0.035); add(cyl(0.024, 0.024, 0.05, 6), mat(0x5a4630), 0, 0.47, 0); break; }
+    case 'iron_axe': { add(cyl(0.017, 0.02, 0.66, 6), wd, 0, 0.21, 0); const bl = add(box(0.16, 0.12, 0.018), mat(0x6a6c72, { metal: 0.6, rough: 0.4 }), 0.08, 0.47, 0); add(box(0.05, 0.06, 0.04), mat(0x55575c, { metal: 0.6 }), 0, 0.47, 0); break; }
+    case 'iron_pick': { add(cyl(0.017, 0.02, 0.66, 6), wd, 0, 0.21, 0); const h = add(cone(0.025, 0.2, 6), mat(0x6a6c72, { metal: 0.6, rough: 0.4 }), 0.1, 0.5, 0); h.rotation.z = -Math.PI / 2 + 0.15; const h2 = add(cone(0.025, 0.2, 6), mat(0x6a6c72, { metal: 0.6, rough: 0.4 }), -0.1, 0.5, 0); h2.rotation.z = Math.PI / 2 - 0.15; break; }
     case 'stone_knife': { add(cyl(0.016, 0.016, 0.1, 6), mat(0x5a4630), 0, -0.03, 0); const b = add(cone(0.03, 0.2, 4), mat(0x55534f, { rough: 0.5 }), 0, 0.12, 0); b.scale.z = 0.3; break; }
     case 'wood_spear': { add(cyl(0.015, 0.017, 1.6, 6), wd, 0, 0.3, 0); const t = add(cone(0.032, 0.17, 4), mat(0x6d6a64, { rough: 0.6 }), 0, 1.18, 0); t.scale.z = 0.4; add(cyl(0.02, 0.02, 0.05, 6), mat(0x5a4630), 0, 1.08, 0); break; }
     case 'torch': {
@@ -557,6 +568,11 @@ function resourceModel(id) {
   }
   else if (['rabbit_pelt', 'deer_hide', 'lion_pelt', 'horse_hide'].includes(id)) { const c = { rabbit_pelt: 0x9a8a78, deer_hide: 0xa87848, lion_pelt: 0xc8955a, horse_hide: 0x5a3a26 }[id]; const sz = id === 'rabbit_pelt' ? 0.16 : 0.3; const h = mk(box(sz * 1.4, 0.015, sz), mat(c, { rough: 1 })); h.position.y = 0.01; h.rotation.y = 0.3; g.add(h); const f = mk(box(sz * 0.9, 0.02, sz * 0.6), mat(c, { rough: 1 })); f.position.set(0.02, 0.025, 0.01); f.rotation.y = -0.2; g.add(f); }
   else if (id === 'feather') { const q = mk(cyl(0.003, 0.003, 0.18, 4), mat(0xe8e0d0)); q.rotation.z = Math.PI / 2; g.add(q); const v = mk(sph(0.03, 6), mat(0xf4f0e8)); v.scale.set(2.2, 0.15, 0.7); v.position.x = 0.02; g.add(v); }
+  else if (id === 'clay') { const c = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x9a6448, { rough: 1 })); c.scale.set(0.08, 0.05, 0.07); c.position.y = 0.03; g.add(c); const c2 = mk(GEOS.ico, mat(0x8a5a40, { rough: 1 })); c2.scale.set(0.05, 0.04, 0.05); c2.position.set(0.06, 0.03, 0.03); g.add(c2); }
+  else if (id === 'raw_brick' || id === 'brick') { const m = mat(id === 'brick' ? 0xa4573c : 0x9a7058, { rough: 1 }); for (let i = 0; i < 2; i++) { const b = mk(box(0.22, 0.065, 0.1), m, 0, 0.033 + i * 0.066, 0); b.rotation.y = i * 0.15; g.add(b); } }
+  else if (id === 'raw_tile' || id === 'roof_tile') { const m = mat(id === 'roof_tile' ? 0xa2462c : 0x9a7058, { rough: 1 }); for (let i = 0; i < 2; i++) { const t = mk(cyl(0.07, 0.07, 0.22, 8, true), m, 0, 0.04 + i * 0.03, 0); t.rotation.z = Math.PI / 2; t.scale.set(1, 1, 0.55); g.add(t); } }
+  else if (id === 'iron_ore') { const s = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x7a5040, { rough: 0.9 })); s.scale.set(0.075, 0.06, 0.065); s.rotation.set(1, 2, 0); g.add(s); for (let i = 0; i < 3; i++) g.add(mk(sph(0.018, 5), mat(0xb0602a, { rough: 0.6 }), rand(-0.05, 0.05), 0.05, rand(-0.04, 0.04))); }
+  else if (id === 'iron_bar') { const m = mat(0x6a6c72, { metal: 0.7, rough: 0.4 }); const b = mk(box(0.26, 0.06, 0.08), m, 0, 0.03, 0); g.add(b); const b2 = mk(box(0.22, 0.04, 0.06), m, 0, 0.08, 0); g.add(b2); }
   else if (id === 'charcoal') { const s = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x1a1714, { rough: 1 })); s.scale.set(0.06, 0.045, 0.05); g.add(s); }
   else if (id === 'bandage') { const m = mat(0xe8e0cc, { rough: 1 }); const r = mk(cyl(0.05, 0.05, 0.07, 12), m); r.rotation.z = Math.PI / 2; g.add(r); const tail = mk(box(0.12, 0.004, 0.06), m, 0.07, -0.045, 0); g.add(tail); const core = mk(cyl(0.018, 0.018, 0.072, 8), mat(0xc8b89a)); core.rotation.z = Math.PI / 2; g.add(core); }
   else if (id === 'berries') { const m = mat(0xb0182a, { rough: 0.4 }); for (let i = 0; i < 9; i++) g.add(mk(sph(0.022, 6), m, rand(-0.04, 0.04), 0.02 + rand(0, 0.03), rand(-0.04, 0.04))); g.add(mk(box(0.06, 0.004, 0.03), mat(0x3d6a2a), 0, 0.055, 0)); }
@@ -567,6 +583,7 @@ function resourceModel(id) {
   return g;
 }
 function buildItemModel(id) {
+  if (ITEMS[id] && !ITEMS[id].slot && id !== 'bag') return resourceModel(id);
   if (['stone', 'branch', 'log', 'bag', 'fiber', 'bandage', 'plank', 'carcass_rabbit', 'carcass_chicken', 'carcass_deer', 'carcass_lion', 'carcass_horse', 'skinned_rabbit', 'plucked_chicken', 'venison', 'lion_meat', 'horse_meat', 'cooked_rabbit', 'roast_chicken', 'venison_steak', 'lion_steak', 'horse_steak', 'rabbit_pelt', 'deer_hide', 'lion_pelt', 'horse_hide', 'feather', 'charcoal', 'berries', 'mushroom', 'mushroom_cooked', 'carrot', 'carrot_cooked', 'onion', 'onion_cooked'].includes(id)) return resourceModel(id);
   const d = ITEMS[id]; if (!d) return new THREE.Group();
   if (d.slot === 'main' || d.slot === 'off') return weaponModel(id);

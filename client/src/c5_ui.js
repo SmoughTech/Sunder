@@ -236,45 +236,50 @@ const UI = {
   closeFire() { this.fireId = null; $('firePanel').classList.add('hidden'); },
   tickFire(dt) { if (!this.fireId) return; const s = Structs.map.get(this.fireId), c = me(); if (!s || !c || Math.hypot(s.x - c.pos.x, s.z - c.pos.z) > 3.6) return this.closeFire(); this.fireT -= dt; if (this.fireT <= 0) { this.fireT = 0.25; this.renderFire(); } },
   renderFire() {
-    const s = Structs.map.get(this.fireId); if (!s) return; const y = Net.you; const fuel = Structs.fuelNow(s); const lit = fuel > 0; const el = lit ? performance.now() / 1000 - s.at : 0;
-    $('fireState').innerHTML = lit ? `<b style="color:#ffb060">Burning</b> — ${Math.ceil(fuel)}s of fuel left` : '<b style="color:#9a927f">Out</b> — add branches or a log to light it';
+    const s = Structs.map.get(this.fireId); if (!s) return; const F = SH.FIRES[s.type]; if (!F) return; const y = Net.you; const fuel = Structs.fuelNow(s); const lit = fuel > 0; const el = lit ? performance.now() / 1000 - s.at : 0;
+    const camp = s.type === 'campfire', what = F.name.toLowerCase();
+    $('fireTitle').textContent = F.name.toUpperCase(); $('fireSlotsHdr').textContent = (camp ? 'Cooking' : F.verb === 'Smelt' ? 'Smelting' : 'Firing') + ' (click a finished slot to take it)';
+    $('fireState').innerHTML = lit ? `<b style="color:#ffb060">Burning</b> — ${Math.ceil(fuel)}s of fuel left` : `<b style="color:#9a927f">Out</b> — add branches or a log to light the ${what}`;
     $('fuelfill').style.width = clamp(fuel / 300 * 100, 0, 100) + '%';
     const cv = y && y.carry; $('fuelBtn').disabled = !cv; $('fuelHint').textContent = cv ? (cv.type === 'log' ? `Log: +${SH.FUEL.log}s` : `Branch: +${SH.FUEL.branch}s`) : 'Carry branches or a log';
-    let sl = ''; for (let i = 0; i < SH.COOK_SLOTS; i++) {
+    let sl = ''; for (let i = 0; i < F.slots; i++) {
       const it = s.slots[i]; if (!it) { sl += '<div class="fslot">empty</div>'; continue; }
-      const d = SH.ITEMS[it.id]; const t = it.t + (lit ? el : 0); const out = it.out || (t >= d.cookT ? d.cook : null); const burnt = out === 'charcoal' || t >= d.cookT + SH.BURN_AFTER;
-      const pct = clamp(t / d.cookT * 100, 0, 100); sl += `<div class="fslot ${burnt ? 'burnt' : out ? 'done' : ''}" data-i="${i}" title="${burnt ? 'Burnt to charcoal' : out ? 'Done — click to take' : 'Cooking'}"><img src="${icon(burnt ? 'charcoal' : out || it.id)}" alt="">${burnt ? 'charcoal' : out ? 'done' : Math.floor(pct) + '%'}${out ? '' : `<div class="pb"><i style="width:${pct}%"></i></div>`}</div>`;
+      const mk = SH.fireMake(s.type, it.id); if (!mk) continue; const n = it.n || 1; const t = it.t + (lit ? el : 0); const out = it.out || (t >= mk.t ? mk.out : null); const burnt = out === 'charcoal' || (mk.burn && t >= mk.t + SH.BURN_AFTER);
+      const pct = clamp(t / mk.t * 100, 0, 100), cnt = n > 1 ? `<span class="fn">×${n}</span>` : '';
+      sl += `<div class="fslot ${burnt ? 'burnt' : out ? 'done' : ''}" data-i="${i}" title="${burnt ? 'Burnt to charcoal' : out ? 'Done — click to take' : camp ? 'Cooking' : F.verb === 'Smelt' ? 'Smelting' : 'Firing'}"><img src="${icon(burnt ? 'charcoal' : out || it.id)}" alt="">${cnt}${burnt ? 'charcoal' : out ? 'done' : Math.floor(pct) + '%'}${out ? '' : `<div class="pb"><i style="width:${pct}%"></i></div>`}</div>`;
     }
     $('fslots').innerHTML = sl;
-    const cookables = (y ? y.inv : []).map((it, i) => ({ it, i })).filter(o => o.it && SH.ITEMS[o.it.id] && SH.ITEMS[o.it.id].cook);
-    $('cookList').innerHTML = cookables.length ? cookables.map(o => `<div class="cookrow"><img src="${icon(o.it.id)}" alt=""><span>${ITEMS[o.it.id].name} ×${o.it.n}</span><button class="mini" data-idx="${o.i}" ${s.slots.length >= SH.COOK_SLOTS ? 'disabled' : ''}>Cook</button></div>`).join('') : '<div style="font-size:12px;color:var(--dim)">Nothing cookable in your inventory. Mushrooms, wild carrots and onions roast well.</div>';
+    const ok = (y ? y.inv : []).map((it, i) => ({ it, i })).filter(o => o.it && SH.fireMake(s.type, o.it.id));
+    const hint = camp ? 'Nothing cookable in your inventory. Mushrooms, wild carrots, onions and raw meat roast here.' : s.type === 'furnace' ? 'No iron ore in your inventory. Mine the rusty boulders on cliffs and slopes with a pickaxe.' : 'Nothing to fire. Mold clay into unfired bricks or roof tiles (C), then fire them here.';
+    $('cookList').innerHTML = ok.length ? ok.map(o => { const m = SH.fireMake(s.type, o.it.id); const take = Math.min(o.it.n, F.batch || 1); return `<div class="cookrow"><img src="${icon(o.it.id)}" alt=""><span>${ITEMS[o.it.id].name} ×${o.it.n}${camp ? '' : ` → ${ITEMS[m.out].name}`}</span><button class="mini" data-idx="${o.i}" ${s.slots.length >= F.slots ? 'disabled' : ''}>${F.verb}${take > 1 ? ' ' + take : ''}</button></div>`; }).join('') : `<div style="font-size:12px;color:var(--dim)">${hint}</div>`;
   },
   hasKnife() { const y = Net.you; return !!y && (['stone_knife', 'dagger'].includes(y.equip.main) || y.inv.some(s => s && (s.id === 'stone_knife' || s.id === 'dagger'))); },
   have(k) { const y = Net.you; if (!y) return 0; if (k === 'branch' || k === 'log') return y.carry && y.carry.type === k ? y.carry.n : 0; let n = 0; for (const s of y.inv) if (s && s.id === k) n += s.n; return n; },
   craftTab: 'tools', craftOnly: false,
-  craftCat(r) { if (r.station === 'fire' && r.id !== 'torch') return 'supplies'; const it = SH.ITEMS[r.id]; if (!it || it.kind === 'med' || it.kind === 'res' || it.kind === 'food') return 'supplies'; if (it.kind === 'wear' && it.slot !== 'off') return 'clothing'; return 'tools'; },
+  craftCat(r) { if (r.station === 'anvil') return 'smithing'; if (r.station === 'fire' && r.id !== 'torch') return 'supplies'; const it = SH.ITEMS[r.id]; if (!it || it.kind === 'med' || it.kind === 'res' || it.kind === 'food') return 'supplies'; if (it.kind === 'wear' && it.slot !== 'off') return 'clothing'; return 'tools'; },
   renderCraft() {
-    const c = me(); const atTable = !!(c && Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === 'crafting_table')), atFire = !!(c && Structs.nearest(c.pos.x, c.pos.z, 2.6, s => Structs.lit(s)));
+    const c = me(); const atTable = !!(c && Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === 'crafting_table')), atFire = !!(c && Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.type === 'campfire' && Structs.lit(s))), atAnvil = !!(c && Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === 'anvil'));
+    const atSt = st => st === 'table' ? atTable : st === 'anvil' ? atAnvil : atFire, stName = st => st === 'table' ? 'crafting table' : st === 'anvil' ? 'anvil' : 'lit campfire';
     const nm = (k, n) => SH.ITEMS[k] && !['branch', 'log', 'stone', 'fiber', 'plank'].includes(k) ? SH.ITEMS[k].name.toLowerCase() : k + (n > 1 ? (k === 'branch' ? 'es' : 's') : '');
-    const can = (r, needs, build) => Object.entries(needs).every(([k, n]) => build || this.have(k) >= n) && (build || ((!r.station || (r.station === 'table' ? atTable : atFire)) && (r.tool !== 'knife' || this.hasKnife())));
+    const can = (r, needs, build) => Object.entries(needs).every(([k, n]) => build || this.have(k) >= n) && (build || ((!r.station || atSt(r.station)) && (r.tool !== 'knife' || this.hasKnife())));
     const row = (r, needs, build) => {
       const ok = can(r, needs, build);
       let need = Object.entries(needs).map(([k, n]) => { const h = this.have(k); return `<span class="${h >= n ? 'ok' : 'no'}">${n} ${nm(k, n)}${build ? '' : ` (${h})`}</span>`; }).join(' · ');
       if (r.tool === 'knife') need += ` · <span class="${this.hasKnife() ? 'ok' : 'no'}">knife</span>`;
-      if (r.station) need += ` · <span class="st ${(r.station === 'table' ? atTable : atFire) ? '' : 'no'}">at a ${r.station === 'table' ? 'crafting table' : 'lit campfire'}</span>`;
+      if (r.station) need += ` · <span class="st ${atSt(r.station) ? '' : 'no'}">at ${r.station === 'anvil' ? 'an' : 'a'} ${stName(r.station)}</span>`;
       const ic = build ? '' : icon(r.icon || r.id);
       return `<div class="rec" title="${(r.desc || '').replace(/"/g, '&quot;')}"><img src="${ic}" alt="" ${build ? 'style="visibility:hidden;width:0"' : ''}><div class="info"><div class="nm">${r.name}</div><div class="need">${need}</div></div><button ${build ? `data-b="${r.id}"` : `data-r="${r.id}"`} ${ok ? '' : 'disabled'}>${build ? 'Place' : 'Craft'}</button></div>`;
     };
-    const tabs = { tools: [], clothing: [], supplies: [], build: [] };
+    const tabs = { tools: [], clothing: [], supplies: [], smithing: [], build: [] };
     for (const r of SH.RECIPES) tabs[this.craftCat(r)].push(r);
-    const camp = [], logs = []; for (const [id, b] of Object.entries(SH.BUILDS)) (b.piece ? logs : camp).push({ id, name: b.name, needs: b.needs, desc: b.desc });
-    const counts = { tools: tabs.tools.filter(r => can(r, r.needs)).length, clothing: tabs.clothing.filter(r => can(r, r.needs)).length, supplies: tabs.supplies.filter(r => can(r, r.needs)).length, build: 0 };
-    const label = { tools: 'Tools', clothing: 'Clothing', supplies: 'Supplies', build: 'Build' };
+    const groups = { camp: [], craft: [], log: [], brick: [] }; for (const [id, b] of Object.entries(SH.BUILDS)) groups[b.piece ? (b.mat ? 'brick' : 'log') : (SH.FIRES[id] && id !== 'campfire') || id === 'anvil' ? 'craft' : 'camp'].push({ id, name: b.name, needs: b.needs, desc: b.desc });
+    const counts = {}; for (const k of Object.keys(tabs)) counts[k] = k === 'build' ? 0 : tabs[k].filter(r => can(r, r.needs)).length;
+    const label = { tools: 'Tools', clothing: 'Clothing', supplies: 'Supplies', smithing: 'Smithing', build: 'Build' };
     $('craftTabs').innerHTML = Object.keys(label).map(k => `<span data-ct="${k}" class="${k === this.craftTab ? 'on' : ''}">${label[k]}${counts[k] ? `<b>${counts[k]}</b>` : ''}</span>`).join('');
-    $('craftOnly').parentElement.style.visibility = this.craftTab === 'build' ? 'hidden' : ''; $('craftWhere').textContent = this.craftTab === 'build' ? 'Place a site, bring materials, press E' : atTable && atFire ? 'At a crafting table and a fire' : atTable ? 'At a crafting table' : atFire ? 'At a campfire' : 'Crafting by hand';
+    $('craftOnly').parentElement.style.visibility = this.craftTab === 'build' ? 'hidden' : ''; $('craftWhere').textContent = this.craftTab === 'build' ? 'Place a site, bring materials, press E' : (L => L.length ? 'At ' + L.join(', ') : 'Crafting by hand')([atTable && 'a crafting table', atFire && 'a campfire', atAnvil && 'an anvil'].filter(Boolean));
     const keepScroll = this._lastTab === this.craftTab ? $('recipes').scrollTop : 0; this._lastTab = this.craftTab;
     let html;
-    if (this.craftTab === 'build') html = '<div class="rgroup">Camp</div>' + camp.map(r => row(r, r.needs, true)).join('') + '<div class="rgroup">Log building (snaps to a grid)</div>' + logs.map(r => row(r, r.needs, true)).join('');
+    if (this.craftTab === 'build') html = [['camp', 'Camp'], ['craft', 'Kilns, furnace and anvil'], ['log', 'Log building (snaps to a grid)'], ['brick', 'Brick building (snaps to a grid)']].map(([k, t]) => `<div class="rgroup">${t}</div>` + groups[k].map(r => row(r, r.needs, true)).join('')).join('');
     else { let L = tabs[this.craftTab]; L = [...L].sort((a, b) => can(b, b.needs) - can(a, a.needs)); if (this.craftOnly) L = L.filter(r => can(r, r.needs)); html = L.map(r => row(r, r.needs, false)).join('') || '<div class="craftEmpty">Nothing you can make right now. Untick "Can make now" to see everything.</div>'; }
     $('recipes').innerHTML = html; $('recipes').scrollTop = keepScroll;
   },
@@ -342,7 +347,7 @@ function interactPrompt(c, y) {
   const site = Structs.nearest(c.pos.x, c.pos.z, 1.8, s => !s.built); if (site) put(Math.max(0, Math.hypot(site.x - c.pos.x, site.z - c.pos.z) - site.r) + 0.2, null);
   for (const s of Structs.map.values()) {
     if (!s.built || !s.piece || Math.abs(s.x - c.pos.x) > 3 || Math.abs(s.z - c.pos.z) > 3) continue;
-    for (const b of SH.pieceBoxes(s.type, s.x, s.z, s.rot)) { const d = Math.hypot(c.pos.x - clamp(c.pos.x, b.x0, b.x1), c.pos.z - clamp(c.pos.z, b.z0, b.z1)); if (b.door && d < 1.5) put(d - 0.1, `<kbd>E</kbd> ${s.open ? 'Close' : 'Open'} the ${s.type === 'log_gate' ? 'gate' : 'door'}`); if (s.type === 'bed' && d < 1.1) put(d, `<kbd>E</kbd> Sleep${s.owner && s.owner !== Net.name ? ` in ${s.owner}'s bed` : ' (heals you, and you wake up here after dying)'}`); }
+    for (const b of SH.pieceBoxes(s.type, s.x, s.z, s.rot)) { const d = Math.hypot(c.pos.x - clamp(c.pos.x, b.x0, b.x1), c.pos.z - clamp(c.pos.z, b.z0, b.z1)); if (b.door && d < 1.5) put(d - 0.1, `<kbd>E</kbd> ${s.open ? 'Close' : 'Open'} the ${SH.BUILDS[s.type].shape === 'gate' ? 'gate' : 'door'}`); if (s.type === 'bed' && d < 1.1) put(d, `<kbd>E</kbd> Sleep${s.owner && s.owner !== Net.name ? ` in ${s.owner}'s bed` : ' (heals you, and you wake up here after dying)'}`); }
   }
   for (const e of Net.chars.values()) {
     const a = e.c; if (!a.beast || !a.alive) continue; const d = Math.hypot(a.pos.x - c.pos.x, a.pos.z - c.pos.z) - SH.SPECIES[a.sp].r; if (d >= 1.7) continue;
@@ -385,14 +390,18 @@ function updateHUD(dt, h) {
     } else {
       const pl = Plants.nearest(c.pos.x, c.pos.z, 1.6);
       const site = Structs.nearest(c.pos.x, c.pos.z, 1.8, s => !s.built);
-      const fire = Structs.nearest(c.pos.x, c.pos.z, 2.2, s => s.built && s.type === 'campfire');
+      const fire = Structs.nearest(c.pos.x, c.pos.z, 2.2, s => s.built && !!SH.FIRES[s.type]);
+      const anvil = Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === 'anvil');
+      const clay = !Net.swim && !Net.mountId && (SH.clayAt(c.pos.x, c.pos.z) || SH.clayAt(c.pos.x + Math.sin(c.yaw) * 0.7, c.pos.z + Math.cos(c.yaw) * 0.7));
       const table = Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === 'crafting_table');
       const edge = s => Math.max(0, Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - s.r);
-      const cands = []; if (pl) cands.push({ k: 'plant', d: Math.hypot(pl.x - c.pos.x, pl.z - c.pos.z) }); if (site) cands.push({ k: 'site', d: edge(site) }); if (fire) cands.push({ k: 'fire', d: edge(fire) });
+      const cands = []; if (pl) cands.push({ k: 'plant', d: Math.hypot(pl.x - c.pos.x, pl.z - c.pos.z) }); if (site) cands.push({ k: 'site', d: edge(site) }); if (fire) cands.push({ k: 'fire', d: edge(fire) }); if (clay) cands.push({ k: 'clay', d: 1.75 }); if (anvil) cands.push({ k: 'anvil', d: edge(anvil) });
       cands.sort((a, b) => a.d - b.d); const pickK = cands.length ? cands[0].k : null;
       if (pickK === 'plant') txt = `<kbd>E</kbd> ${SH.PLANTS[pl.type].verb}`;
       else if (pickK === 'site') txt = `<kbd>E</kbd> Add materials — ${SH.BUILDS[site.type].name} needs ${Structs.missing(site).join(', ')}`;
-      else if (pickK === 'fire') txt = `<kbd>E</kbd> Open campfire${Structs.lit(fire) ? '' : ' (not lit — add fuel)'}`;
+      else if (pickK === 'fire') txt = `<kbd>E</kbd> Open ${SH.FIRES[fire.type].name.toLowerCase()}${Structs.lit(fire) ? '' : ' (not lit — add fuel)'}`;
+      else if (pickK === 'clay') txt = `<kbd>E</kbd> Dig clay`;
+      else if (pickK === 'anvil') txt = 'Anvil — smithing recipes unlocked (<kbd>C</kbd>)';
       else if (table) txt = 'Crafting table — table recipes unlocked (<kbd>C</kbd>)';
       else if (y.carry && y.carry.type === 'branch' && !y.equip.main) txt = '<kbd>C</kbd> Craft a stone axe (1 branch + 2 stones)';
       UI.promptFire = pickK === 'fire' ? fire.id : null;

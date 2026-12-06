@@ -146,6 +146,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 .fslots{display:flex;gap:8px}.fslot{width:72px;height:84px;border:1px solid var(--line);background:rgba(0,0,0,.35);border-radius:3px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px;color:var(--dim);cursor:pointer;position:relative}
 .fslot img{width:44px;height:44px}.fslot .pb{position:absolute;left:4px;right:4px;bottom:4px;height:4px;background:rgba(255,255,255,.1)}.fslot .pb i{display:block;height:100%;background:#e0a040}
 .fslot.done{border-color:#9fd08a}.fslot.burnt{border-color:#e08a70}
+.fslot .fn{position:absolute;top:3px;right:5px;font:600 11px system-ui;color:#f3e2b0}
 .cookrow{display:flex;align-items:center;gap:8px;margin:4px 0}.cookrow img{width:30px;height:30px}.cookrow span{flex:1}
 .mini{background:linear-gradient(#3a2f1c,#241c10);color:var(--gold2);border:1px solid var(--gold);padding:5px 10px;border-radius:3px;cursor:pointer;font:600 12px Georgia,serif}
 .mini[disabled]{opacity:.4;cursor:default}
@@ -216,9 +217,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
     <span class="k">Law</span><span>Attacking innocent people or looting someone else's bag flags you red. Guards attack flagged players.</span>
   </div></div></div>
 </div>
-<div id="firePanel" class="hidden"><h3><span>CAMPFIRE</span><span style="cursor:pointer" id="fireClose">✕</span></h3>
+<div id="firePanel" class="hidden"><h3><span id="fireTitle">CAMPFIRE</span><span style="cursor:pointer" id="fireClose">✕</span></h3>
   <div class="sec"><div id="fireState"></div><div id="fuelbar"><div id="fuelfill"></div></div><button class="mini" id="fuelBtn">Add carried fuel</button> <span id="fuelHint" style="font-size:11px;color:var(--dim)"></span></div>
-  <div class="sec"><div style="font-size:11px;color:var(--dim);margin-bottom:6px">Cooking (click a finished item to take it)</div><div class="fslots" id="fslots"></div></div>
+  <div class="sec"><div style="font-size:11px;color:var(--dim);margin-bottom:6px" id="fireSlotsHdr">Cooking (click a finished item to take it)</div><div class="fslots" id="fslots"></div></div>
   <div class="sec" id="cookList"></div>
 </div>
 <div id="craft" class="hidden"><h3><span>CRAFTING</span><span style="cursor:pointer" id="craftClose">✕</span></h3><div class="craftTabs" id="craftTabs"></div><div class="craftBar"><span id="craftWhere"></span><label><input type="checkbox" id="craftOnly">Can make now</label></div><div id="recipes"></div></div>
@@ -608,6 +609,15 @@ defItem('stone_axe', { name: 'Stone Axe', slot: 'main', cat: 'Tool', wtype: 'mel
 defItem('stone_pick', { name: 'Stone Pickaxe', slot: 'main', cat: 'Tool', wtype: 'melee', dmg: 14, speed: 0.9, reach: 0.56, kind: 'pierce', dism: 0.2, knock: 3, desc: 'Breaks boulders into stones.' });
 defItem('stone_knife', { name: 'Stone Knife', slot: 'main', cat: 'Tool', wtype: 'melee', dmg: 11, speed: 1.5, reach: 0.26, kind: 'cut', dism: 0.45, knock: 2, desc: 'Fast and short.' });
 defItem('wood_spear', { name: 'Wooden Spear', slot: 'main', cat: 'Weapon', wtype: 'melee', twoH: true, spear: true, dmg: 20, speed: 1.0, reach: 1.3, kind: 'pierce', dism: 0.2, knock: 4, offGrip: 0.45, desc: 'Long reach, two-handed thrusts.' });
+defItem('iron_axe', { name: 'Iron Axe', slot: 'main', cat: 'Tool', wtype: 'melee', dmg: 22, speed: 1.05, reach: 0.6, kind: 'cut', dism: 0.9, knock: 3, desc: 'Chops trees, branches and logs twice as fast as stone.' });
+defItem('iron_pick', { name: 'Iron Pickaxe', slot: 'main', cat: 'Tool', wtype: 'melee', dmg: 19, speed: 0.95, reach: 0.6, kind: 'pierce', dism: 0.25, knock: 3, desc: 'Breaks boulders twice as fast and gets more ore out of them.' });
+defItem('clay', { name: 'Clay', slot: null, cat: 'Resource', desc: 'Dug from reddish clay banks along rivers and lakes (E). Mold it into bricks and roof tiles.' });
+defItem('raw_brick', { name: 'Unfired Brick', slot: null, cat: 'Resource', desc: 'Soft clay brick. Fire it in a brick kiln.' });
+defItem('brick', { name: 'Brick', slot: null, cat: 'Building', desc: 'Fired clay brick. Builds walls, floors and a furnace.' });
+defItem('raw_tile', { name: 'Unfired Roof Tile', slot: null, cat: 'Resource', desc: 'Soft clay tile. Fire it in a brick kiln.' });
+defItem('roof_tile', { name: 'Roof Tile', slot: null, cat: 'Building', desc: 'Fired clay tile for tile roofs.' });
+defItem('iron_ore', { name: 'Iron Ore', slot: null, cat: 'Resource', desc: 'Mined from rusty boulders on cliffs and slopes. Smelt it in a furnace.' });
+defItem('iron_bar', { name: 'Iron Bar', slot: null, cat: 'Metal', desc: 'Smelted iron. Forge it into tools, weapons and armor at an anvil.' });
 defItem('stone', { name: 'Stone', slot: null, cat: 'Resource', desc: 'Found on the ground or broken off boulders with a pickaxe.' });
 defItem('branch', { name: 'Branch', slot: null, cat: 'Carried', desc: 'Carried in your arms, up to 12.' });
 defItem('log', { name: 'Log', slot: null, cat: 'Carried', desc: 'Carried in both arms, one at a time.' });
@@ -785,6 +795,8 @@ function weaponModel(id) {
     }
     case 'stone_axe': { add(cyl(0.017, 0.02, 0.62, 6), wd, 0, 0.2, 0); const h = add(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x8a8780, { rough: 0.95 }), 0.07, 0.45, 0); h.scale.set(0.085, 0.06, 0.025); add(cyl(0.024, 0.024, 0.05, 6), mat(0x5a4630), 0, 0.45, 0); break; }
     case 'stone_pick': { add(cyl(0.017, 0.02, 0.62, 6), wd, 0, 0.2, 0); const h = add(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x7d7a74, { rough: 0.95 }), 0, 0.47, 0); h.scale.set(0.15, 0.035, 0.035); add(cyl(0.024, 0.024, 0.05, 6), mat(0x5a4630), 0, 0.47, 0); break; }
+    case 'iron_axe': { add(cyl(0.017, 0.02, 0.66, 6), wd, 0, 0.21, 0); const bl = add(box(0.16, 0.12, 0.018), mat(0x6a6c72, { metal: 0.6, rough: 0.4 }), 0.08, 0.47, 0); add(box(0.05, 0.06, 0.04), mat(0x55575c, { metal: 0.6 }), 0, 0.47, 0); break; }
+    case 'iron_pick': { add(cyl(0.017, 0.02, 0.66, 6), wd, 0, 0.21, 0); const h = add(cone(0.025, 0.2, 6), mat(0x6a6c72, { metal: 0.6, rough: 0.4 }), 0.1, 0.5, 0); h.rotation.z = -Math.PI / 2 + 0.15; const h2 = add(cone(0.025, 0.2, 6), mat(0x6a6c72, { metal: 0.6, rough: 0.4 }), -0.1, 0.5, 0); h2.rotation.z = Math.PI / 2 - 0.15; break; }
     case 'stone_knife': { add(cyl(0.016, 0.016, 0.1, 6), mat(0x5a4630), 0, -0.03, 0); const b = add(cone(0.03, 0.2, 4), mat(0x55534f, { rough: 0.5 }), 0, 0.12, 0); b.scale.z = 0.3; break; }
     case 'wood_spear': { add(cyl(0.015, 0.017, 1.6, 6), wd, 0, 0.3, 0); const t = add(cone(0.032, 0.17, 4), mat(0x6d6a64, { rough: 0.6 }), 0, 1.18, 0); t.scale.z = 0.4; add(cyl(0.02, 0.02, 0.05, 6), mat(0x5a4630), 0, 1.08, 0); break; }
     case 'torch': {
@@ -841,6 +853,11 @@ function resourceModel(id) {
   }
   else if (['rabbit_pelt', 'deer_hide', 'lion_pelt', 'horse_hide'].includes(id)) { const c = { rabbit_pelt: 0x9a8a78, deer_hide: 0xa87848, lion_pelt: 0xc8955a, horse_hide: 0x5a3a26 }[id]; const sz = id === 'rabbit_pelt' ? 0.16 : 0.3; const h = mk(box(sz * 1.4, 0.015, sz), mat(c, { rough: 1 })); h.position.y = 0.01; h.rotation.y = 0.3; g.add(h); const f = mk(box(sz * 0.9, 0.02, sz * 0.6), mat(c, { rough: 1 })); f.position.set(0.02, 0.025, 0.01); f.rotation.y = -0.2; g.add(f); }
   else if (id === 'feather') { const q = mk(cyl(0.003, 0.003, 0.18, 4), mat(0xe8e0d0)); q.rotation.z = Math.PI / 2; g.add(q); const v = mk(sph(0.03, 6), mat(0xf4f0e8)); v.scale.set(2.2, 0.15, 0.7); v.position.x = 0.02; g.add(v); }
+  else if (id === 'clay') { const c = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x9a6448, { rough: 1 })); c.scale.set(0.08, 0.05, 0.07); c.position.y = 0.03; g.add(c); const c2 = mk(GEOS.ico, mat(0x8a5a40, { rough: 1 })); c2.scale.set(0.05, 0.04, 0.05); c2.position.set(0.06, 0.03, 0.03); g.add(c2); }
+  else if (id === 'raw_brick' || id === 'brick') { const m = mat(id === 'brick' ? 0xa4573c : 0x9a7058, { rough: 1 }); for (let i = 0; i < 2; i++) { const b = mk(box(0.22, 0.065, 0.1), m, 0, 0.033 + i * 0.066, 0); b.rotation.y = i * 0.15; g.add(b); } }
+  else if (id === 'raw_tile' || id === 'roof_tile') { const m = mat(id === 'roof_tile' ? 0xa2462c : 0x9a7058, { rough: 1 }); for (let i = 0; i < 2; i++) { const t = mk(cyl(0.07, 0.07, 0.22, 8, true), m, 0, 0.04 + i * 0.03, 0); t.rotation.z = Math.PI / 2; t.scale.set(1, 1, 0.55); g.add(t); } }
+  else if (id === 'iron_ore') { const s = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x7a5040, { rough: 0.9 })); s.scale.set(0.075, 0.06, 0.065); s.rotation.set(1, 2, 0); g.add(s); for (let i = 0; i < 3; i++) g.add(mk(sph(0.018, 5), mat(0xb0602a, { rough: 0.6 }), rand(-0.05, 0.05), 0.05, rand(-0.04, 0.04))); }
+  else if (id === 'iron_bar') { const m = mat(0x6a6c72, { metal: 0.7, rough: 0.4 }); const b = mk(box(0.26, 0.06, 0.08), m, 0, 0.03, 0); g.add(b); const b2 = mk(box(0.22, 0.04, 0.06), m, 0, 0.08, 0); g.add(b2); }
   else if (id === 'charcoal') { const s = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x1a1714, { rough: 1 })); s.scale.set(0.06, 0.045, 0.05); g.add(s); }
   else if (id === 'bandage') { const m = mat(0xe8e0cc, { rough: 1 }); const r = mk(cyl(0.05, 0.05, 0.07, 12), m); r.rotation.z = Math.PI / 2; g.add(r); const tail = mk(box(0.12, 0.004, 0.06), m, 0.07, -0.045, 0); g.add(tail); const core = mk(cyl(0.018, 0.018, 0.072, 8), mat(0xc8b89a)); core.rotation.z = Math.PI / 2; g.add(core); }
   else if (id === 'berries') { const m = mat(0xb0182a, { rough: 0.4 }); for (let i = 0; i < 9; i++) g.add(mk(sph(0.022, 6), m, rand(-0.04, 0.04), 0.02 + rand(0, 0.03), rand(-0.04, 0.04))); g.add(mk(box(0.06, 0.004, 0.03), mat(0x3d6a2a), 0, 0.055, 0)); }
@@ -851,6 +868,7 @@ function resourceModel(id) {
   return g;
 }
 function buildItemModel(id) {
+  if (ITEMS[id] && !ITEMS[id].slot && id !== 'bag') return resourceModel(id);
   if (['stone', 'branch', 'log', 'bag', 'fiber', 'bandage', 'plank', 'carcass_rabbit', 'carcass_chicken', 'carcass_deer', 'carcass_lion', 'carcass_horse', 'skinned_rabbit', 'plucked_chicken', 'venison', 'lion_meat', 'horse_meat', 'cooked_rabbit', 'roast_chicken', 'venison_steak', 'lion_steak', 'horse_steak', 'rabbit_pelt', 'deer_hide', 'lion_pelt', 'horse_hide', 'feather', 'charcoal', 'berries', 'mushroom', 'mushroom_cooked', 'carrot', 'carrot_cooked', 'onion', 'onion_cooked'].includes(id)) return resourceModel(id);
   const d = ITEMS[id]; if (!d) return new THREE.Group();
   if (d.slot === 'main' || d.slot === 'off') return weaponModel(id);
@@ -2062,14 +2080,14 @@ const World = {
     for (const o of this.objs) { scene.remove(o); if (o.geometry) o.geometry.dispose(); } this.objs = [];
     const T = SH.genTerrain(seed); SH.setTerrain(T); const N = T.N, E = T.E, H = T.H;
     const pos = new Float32Array(N * N * 3), col = new Float32Array(N * N * 3), uv = new Float32Array(N * N * 2); const cc = new THREE.Color();
-    const C = { grass: new THREE.Color(0x6b8c46), grass2: new THREE.Color(0x7d9448), dirt: new THREE.Color(0x8a7650), rock: new THREE.Color(0x85807a), sand: new THREE.Color(0xbcae80), mud: new THREE.Color(0x5e5444), dark: new THREE.Color(0x4f6a38) };
+    const C = { grass: new THREE.Color(0x6b8c46), grass2: new THREE.Color(0x7d9448), dirt: new THREE.Color(0x8a7650), rock: new THREE.Color(0x85807a), sand: new THREE.Color(0xbcae80), mud: new THREE.Color(0x5e5444), clay: new THREE.Color(0x9a5e40), dark: new THREE.Color(0x4f6a38) };
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const k = j * N + i, x = -E + i * T.res, z = -E + j * T.res; let h = H[k]; if (SH.inTown(x, z, 0.5)) h -= 0.03;
       pos[k * 3] = x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = z; uv[k * 2] = x / 7; uv[k * 2 + 1] = z / 7;
       const sl = SH.slopeAt(x, z), n1 = SH.fbm(x / 18, z / 18, seed + 41, 2);
       cc.copy(C.grass).lerp(C.grass2, n1).lerp(C.dark, SH.fbm(x / 7, z / 7, seed + 43, 1) * 0.35);
       if (sl > 0.55) cc.lerp(C.dirt, Math.min(1, (sl - 0.55) * 2)); if (sl > 0.95) cc.lerp(C.rock, Math.min(1, (sl - 0.95) * 2.5));
-      if (h < SH.WL + 0.45) cc.lerp(C.sand, Math.min(1, (SH.WL + 0.45 - h) * 2.2)); if (h < SH.WL - 0.05) cc.lerp(C.mud, Math.min(1, (SH.WL - 0.05 - h) * 1.5));
+      if (h < SH.WL + 0.45) cc.lerp(C.sand, Math.min(1, (SH.WL + 0.45 - h) * 2.2)); if (SH.clayAt(x, z)) cc.lerp(C.clay, 0.8); if (h < SH.WL - 0.05) cc.lerp(C.mud, Math.min(1, (SH.WL - 0.05 - h) * 1.5));
       col[k * 3] = cc.r; col[k * 3 + 1] = cc.g; col[k * 3 + 2] = cc.b;
     }
     const idx = new Uint32Array((N - 1) * (N - 1) * 6); let q = 0;
@@ -2191,24 +2209,25 @@ const Trees = {
 };
 
 /* ---------- rocks ---------- */
+const ROCK_CAP = 1000, ROCK_GREY = new THREE.Color(1, 1, 1), ROCK_ORE = new THREE.Color(1.3, 0.76, 0.52);
 const Rocks = {
-  mesh: null, map: new Map(), n: 0,
+  mesh: null, map: new Map(), n: 0, free: [],
   init() {
     const g = new THREE.DodecahedronGeometry(1, 0);
-    this.mesh = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: 0x84807a, roughness: 0.95, flatShading: true }), 600);
+    this.mesh = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: 0x84807a, roughness: 0.95, flatShading: true }), ROCK_CAP);
+    for (let i = 0; i < ROCK_CAP; i++) this.mesh.setColorAt(i, ROCK_GREY);
     this.mesh.castShadow = true; this.mesh.receiveShadow = true; this.mesh.count = 0; this.mesh.frustumCulled = false; scene.add(this.mesh);
   },
-  clear() { for (const r of this.map.values()) Col.remove(r.col); this.map.clear(); this.n = 0; this.mesh.count = 0; },
-  load(list) {
-    this.clear(); const q = new THREE.Quaternion(), e = new THREE.Euler();
-    for (const d of list) {
-      const r = Object.assign({}, d, { idx: this.n++ }); e.set(r.rot * 0.3, r.rot, r.rot * 0.2); q.setFromEuler(e);
-      r.y = GH(r.x, r.z); r.M = new THREE.Matrix4().compose(new V3(r.x, r.y + r.s * 0.32, r.z), q, new V3(r.s, r.s * 0.72, r.s * 0.95));
-      this.mesh.setMatrixAt(r.idx, r.M); r.col = Col.add({ x: r.x, z: r.z, r: r.s * 0.85, h: r.y + r.s * 0.9, top: r.y + r.s * 0.95, standR: r.s * 0.6 }); this.map.set(r.id, r);
-    }
-    this.mesh.count = this.n; this.mesh.instanceMatrix.needsUpdate = true;
+  clear() { for (const r of this.map.values()) Col.remove(r.col); this.map.clear(); this.n = 0; this.free = []; this.mesh.count = 0; },
+  add(d) {
+    if (this.map.has(d.id)) return; const idx = this.free.length ? this.free.pop() : this.n < ROCK_CAP ? this.n++ : -1; if (idx < 0) return;
+    const q = new THREE.Quaternion(), e = new THREE.Euler(); const r = Object.assign({}, d, { idx }); e.set(r.rot * 0.3, r.rot, r.rot * 0.2); q.setFromEuler(e);
+    r.y = GH(r.x, r.z); r.M = new THREE.Matrix4().compose(new V3(r.x, r.y + r.s * 0.32, r.z), q, new V3(r.s, r.s * 0.72, r.s * 0.95));
+    this.mesh.setMatrixAt(idx, r.M); this.mesh.setColorAt(idx, r.ore ? ROCK_ORE : ROCK_GREY); r.col = Col.add({ x: r.x, z: r.z, r: r.s * 0.85, h: r.y + r.s * 0.9, top: r.y + r.s * 0.95, standR: r.s * 0.6 }); this.map.set(r.id, r);
+    this.mesh.count = this.n; this.mesh.instanceMatrix.needsUpdate = true; if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
   },
-  remove(id) { const r = this.map.get(id); if (!r) return; this.mesh.setMatrixAt(r.idx, ZERO_M); this.mesh.instanceMatrix.needsUpdate = true; Col.remove(r.col); this.map.delete(id); }
+  load(list) { this.clear(); for (const d of list) this.add(d); },
+  remove(id) { const r = this.map.get(id); if (!r) return; this.mesh.setMatrixAt(r.idx, ZERO_M); this.mesh.instanceMatrix.needsUpdate = true; Col.remove(r.col); this.map.delete(id); this.free.push(r.idx); }
 };
 
 /* ---------- ground items ---------- */
@@ -2512,10 +2531,11 @@ function onEvent(e) {
     case 'flag': { const t = Net.chars.get(e.id); if (t) { t.flagged = !!e.on; refreshTag(t); } break; }
     case 'scream': { const t = Net.chars.get(e.id); if (t) SFX.scream(t.c.joints.neck, t.c.voice); break; }
     case 'chop': { const p = new V3(e.x, 1.0, e.z); SFX.chop(p); for (let i = 0; i < 10; i++) FXS.spawn(p, rand(-2, 2), rand(0.5, 3), rand(-2, 2), pick([0xc8a070, 0x8a6a40, 0xe0c090]), rand(0.3, 0.7), 9); break; }
-    case 'mine': { const p = new V3(e.x, GH(e.x, e.z) + 0.6, e.z); SFX.clink(p); sparks(p, 6); for (let i = 0; i < 8; i++) FXS.spawn(p, rand(-2, 2), rand(0.5, 3), rand(-2, 2), 0xb0aca4, rand(0.3, 0.6), 9); break; }
+    case 'mine': { const p = new V3(e.x, GH(e.x, e.z) + 0.6, e.z); SFX.clink(p); sparks(p, e.ore ? 12 : 6); for (let i = 0; i < 8; i++) FXS.spawn(p, rand(-2, 2), rand(0.5, 3), rand(-2, 2), 0xb0aca4, rand(0.3, 0.6), 9); break; }
     case 'thud': { const p = new V3(e.x, GH(e.x, e.z) + 0.5, e.z); SFX.thud(p, !!e.big); if (e.big) { G.shake = Math.max(G.shake, 0.3); for (let i = 0; i < 30; i++) FXB.spawn(p, rand(-2, 2), rand(0, 1), rand(-2, 2), 0x6a5a40, rand(0.5, 1), 1); } else if (e.rock) SFX.clink(p); break; }
     case 'tree': Trees.update(e.tr); break;
-    case 'rock': if (e.gone) Rocks.remove(e.id); break;
+    case 'rock': if (e.gone) Rocks.remove(e.id); else if (e.r) Rocks.add(e.r); break;
+    case 'dig': { const p = new V3(e.x, GH(e.x, e.z) + 0.1, e.z); SFX.noise({ dur: 0.22, f: 500, f2: 200, q: 0.9, v: 0.3, type: 'lowpass', pos: p }); for (let i = 0; i < 10; i++) FXS.spawn(p, rand(-1, 1), rand(1, 2.5), rand(-1, 1), pick([0x8f6048, 0x7a5038, 0x9a6a50]), rand(0.3, 0.6), 9); break; }
     case 'item': Items.set(e.i); break;
     case 'igone': Items.remove(e.id); break;
     case 'craft': { const t = Net.chars.get(e.id); if (t) { SFX.pickup(); for (let i = 0; i < 10; i++) FXS.spawn(t.c.joints.haR, rand(-1, 1), rand(0, 2), rand(-1, 1), 0xf3d998, 0.4); } break; }
@@ -2625,32 +2645,66 @@ const Plants = {
 
 /* ---------- structures ---------- */
 /* log building pieces. frac (0..1) shows real logs/planks stacked on an unfinished site */
+let _brickTex = null;
+function brickTexture() {
+  if (_brickTex) return _brickTex; const c = document.createElement('canvas'); c.width = 256; c.height = 174; const x = c.getContext('2d');
+  x.fillStyle = '#b8ad98'; x.fillRect(0, 0, 256, 174); const bw = 256, bh = 87;
+  for (let row = 0; row < 2; row++) for (let k = -1; k < 2; k++) { const off = row ? bw / 2 : 0, x0 = k * bw + off + 5, y0 = row * bh + 5; const r = 150 + Math.random() * 30 | 0, gg = 70 + Math.random() * 20 | 0, b = 48 + Math.random() * 14 | 0; x.fillStyle = `rgb(${r},${gg},${b})`; x.fillRect(x0, y0, bw - 10, bh - 10);
+    for (let i = 0; i < 60; i++) { x.fillStyle = `rgba(${Math.random() < 0.5 ? '60,30,20' : '220,160,120'},${Math.random() * 0.15})`; x.fillRect(x0 + Math.random() * (bw - 14), y0 + Math.random() * (bh - 14), 3 + Math.random() * 8, 2 + Math.random() * 5); } }
+  _brickTex = new THREE.CanvasTexture(c); _brickTex.wrapS = _brickTex.wrapT = THREE.RepeatWrapping; return _brickTex;
+}
+/* a box whose brick texture keeps real-world scale: one brick is 0.5 m x 0.17 m */
+function brickBoxGeo(w, h, d) {
+  const k = 'bb' + [w, h, d].map(v => v.toFixed(3)); if (GEOS[k]) return GEOS[k]; const g = new THREE.BoxGeometry(w, h, d); const uv = g.attributes && g.attributes.uv;
+  if (uv) { const span = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]]; for (let f = 0; f < 6; f++) for (let v = 0; v < 4; v++) { const i = f * 4 + v; uv.setXY(i, uv.getX(i) * span[f][0] / 0.5, uv.getY(i) * span[f][1] / 0.34); } uv.needsUpdate = true; }
+  return (GEOS[k] = g);
+}
 function pieceModel(type, ghost, frac) {
   const g = new THREE.Group(), mats = []; g.userData.mats = mats; const H = SH.GRID / 2;
   const M = c => { const m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.95 }); mats.push(m); return m; };
   const logM = M(0x6a4a30), endM = M(0xc8a070), plankM = M(0xa8804e), darkM = M(0x4a3424), thatchM = M(0xc8a85a), clothM = M(0xd8ccb0), blanketM = M(0x8a3a2a);
   const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
-  const logRow = (y, x0, x1) => { const lg = add(cyl(0.17, 0.17, x1 - x0 + 0.16, 8), logM, (x0 + x1) / 2, y, 0); lg.rotation.z = Math.PI / 2; for (const ex of [x0 - 0.081, x1 + 0.081]) { const e = add(cyl(0.16, 0.16, 0.01, 8), endM, ex, y, 0); e.rotation.z = Math.PI / 2; } };
+  const B0 = SH.BUILDS[type] || {}, shape = B0.shape || type, brick = B0.mat === 'brick', tile = B0.mat === 'tile';
+  let brickM = null; if (brick) { brickM = new THREE.MeshStandardMaterial({ map: brickTexture(), roughness: 0.95 }); mats.push(brickM); }
+  const bbox = (x0, x1, y0, y1, t) => { const o = add(brickBoxGeo(x1 - x0, y1 - y0, t), brickM, (x0 + x1) / 2, (y0 + y1) / 2, 0); return o; };
+  const brickRow = (y, x0, x1) => bbox(x0, x1, y - 0.17, y + 0.17, 0.3);
+  const logRow0 = (y, x0, x1) => { const lg = add(cyl(0.17, 0.17, x1 - x0 + 0.16, 8), logM, (x0 + x1) / 2, y, 0); lg.rotation.z = Math.PI / 2; for (const ex of [x0 - 0.081, x1 + 0.081]) { const e = add(cyl(0.16, 0.16, 0.01, 8), endM, ex, y, 0); e.rotation.z = Math.PI / 2; } };
+  const logRow = (y, x0, x1, i) => brick ? brickRow(y, x0, x1) : logRow0(y, x0, x1);
   const rows = ghost ? Math.round(7 * (frac || 0)) : 7;
-  if (ghost) { const B = SH.BUILDS[type]; const gb = type === 'log_floor' ? [2.4, 0.22, 2.4, 0.11] : type === 'log_roof' ? [2.6, 0.25, 2.6, 2.72] : type === 'bed' ? [1, 0.5, 2.1, 0.25] : [2.4, B.h, type === 'log_fence' || type === 'log_gate' ? 0.2 : 0.3, B.h / 2]; g.add(mk(box(gb[0], gb[1], gb[2]), GHOST_MAT, 0, gb[3], 0)); }
-  if (type === 'log_wall') for (let i = 0; i < rows; i++) logRow(0.17 + i * 0.34, -H, H);
-  else if (type === 'log_window') for (let i = 0; i < rows; i++) { const y = 0.17 + i * 0.34; if (i === 3 || i === 4) { logRow(y, -H, -0.45); logRow(y, 0.45, H); } else logRow(y, -H, H); if (!ghost && i === 6) { add(box(0.95, 0.06, 0.4), plankM, 0, 1.03, 0); for (const sx of [-1, 1]) { const sh = add(box(0.45, 0.66, 0.04), plankM, sx * 0.7, 1.36, 0.2); sh.rotation.y = sx * 0.5; } } }
-  else if (type === 'log_doorway') {
-    for (let i = 0; i < rows; i++) { const y = 0.17 + i * 0.34; if (i < 6) { logRow(y, -H, -0.55); logRow(y, 0.55, H); } else logRow(y, -H, H); }
+  if (ghost) { const B = SH.BUILDS[type]; const gb = shape === 'floor' ? [2.4, 0.22, 2.4, 0.11] : shape === 'roof' ? [2.6, 0.25, 2.6, 2.72] : type === 'bed' ? [1, 0.5, 2.1, 0.25] : [2.4, B.h, shape === 'fence' || shape === 'gate' ? 0.2 : 0.3, B.h / 2]; g.add(mk(box(gb[0], gb[1], gb[2]), GHOST_MAT, 0, gb[3], 0)); }
+  if (brick && shape !== 'floor') {
+    const top = rows * 0.34 + (rows === 7 ? 0.22 : 0); if (top > 0) {
+      if (shape === 'wall') bbox(-H, H, 0, top, 0.3);
+      else if (shape === 'window') { bbox(-H, H, 0, Math.min(top, 1.02), 0.3); if (top > 1.02) { bbox(-H, -0.45, 1.02, Math.min(top, 1.7), 0.3); bbox(0.45, H, 1.02, Math.min(top, 1.7), 0.3); } if (top > 1.7) bbox(-H, H, 1.7, top, 0.3); if (!ghost) { add(box(0.95, 0.06, 0.4), plankM, 0, 1.03, 0); for (const sx of [-1, 1]) { const sh = add(box(0.45, 0.66, 0.04), plankM, sx * 0.24, 1.36, 0.2); sh.rotation.y = sx * 0.5; } } }
+      else if (shape === 'doorway') { bbox(-H, -0.55, 0, Math.min(top, 2.1), 0.3); bbox(0.55, H, 0, Math.min(top, 2.1), 0.3); if (top > 2.1) bbox(-H, H, 2.1, top, 0.3); }
+    }
+    if (shape === 'doorway' && !ghost) { const piv = new THREE.Group(); piv.position.set(-0.55, 0, 0); g.add(piv); const d = new THREE.Mesh(box(1.08, 2.02, 0.07), plankM); d.position.set(0.54, 1.03, 0); d.castShadow = true; piv.add(d); for (const y of [0.4, 1.65]) { const b = new THREE.Mesh(box(1.0, 0.1, 0.03), darkM); b.position.set(0.54, y, 0.05); piv.add(b); } g.userData.door = piv; }
+  }
+  else if (shape === 'wall') for (let i = 0; i < rows; i++) logRow(0.17 + i * 0.34, -H, H, i);
+  else if (shape === 'window') for (let i = 0; i < rows; i++) { const y = 0.17 + i * 0.34; if (i === 3 || i === 4) { logRow(y, -H, -0.45, i); logRow(y, 0.45, H, i); } else logRow(y, -H, H, i); if (!ghost && i === 6) { add(box(0.95, 0.06, 0.4), plankM, 0, 1.03, 0); for (const sx of [-1, 1]) { const sh = add(box(0.45, 0.66, 0.04), plankM, sx * 0.7, 1.36, 0.2); sh.rotation.y = sx * 0.5; } } }
+  else if (shape === 'doorway') {
+    for (let i = 0; i < rows; i++) { const y = 0.17 + i * 0.34; if (i < 6) { logRow(y, -H, -0.55, i); logRow(y, 0.55, H, i); } else logRow(y, -H, H, i); }
     if (!ghost) { const piv = new THREE.Group(); piv.position.set(-0.55, 0, 0); g.add(piv); const d = new THREE.Mesh(box(1.08, 2.02, 0.07), plankM); d.position.set(0.54, 1.03, 0); d.castShadow = true; piv.add(d); for (const y of [0.4, 1.65]) { const b = new THREE.Mesh(box(1.0, 0.1, 0.03), darkM); b.position.set(0.54, y, 0.05); piv.add(b); } const hd = new THREE.Mesh(sph(0.035, 6), darkM); hd.position.set(0.95, 1.05, 0.07); piv.add(hd); g.userData.door = piv; }
   }
-  else if (type === 'log_fence' || type === 'log_gate') {
-    const gate = type === 'log_gate', posts = gate ? [-H, -0.72, 0.72, H] : [-H, 0, H], n = ghost ? Math.round(posts.length * (frac || 0)) : posts.length;
+  else if (shape === 'fence' || shape === 'gate') {
+    const gate = shape === 'gate', posts = gate ? [-H, -0.72, 0.72, H] : [-H, 0, H], n = ghost ? Math.round(posts.length * (frac || 0)) : posts.length;
     posts.slice(0, n).forEach(x => add(cyl(0.07, 0.08, 1.12, 6), logM, x, 0.56, 0));
     if (!ghost || frac >= 0.99) { const segs = gate ? [[-H, -0.72], [0.72, H]] : [[-H, H]]; for (const [a, b] of segs) for (const y of [0.42, 0.88]) { const r = add(cyl(0.045, 0.045, b - a, 6), logM, (a + b) / 2, y, 0); r.rotation.z = Math.PI / 2; } }
     if (gate && !ghost) { const piv = new THREE.Group(); piv.position.set(-0.7, 0, 0); g.add(piv); for (const y of [0.3, 0.6, 0.9]) { const p = new THREE.Mesh(box(1.38, 0.1, 0.05), plankM); p.position.set(0.7, y, 0); p.castShadow = true; piv.add(p); } const br = new THREE.Mesh(box(0.06, 0.8, 0.05), darkM); br.position.set(0.7, 0.6, 0.03); br.rotation.z = 1.05; piv.add(br); g.userData.door = piv; }
   }
-  else if (type === 'log_floor') {
+  else if (shape === 'floor' && brick) {
+    const np = ghost ? Math.round(8 * (frac || 0)) : 8; if (np > 0) { const d = 2.4 * np / 8; const f = add(brickBoxGeo(2.4, 0.22, d), brickM, 0, 0.11, -1.2 + d / 2); }
+  }
+  else if (shape === 'floor') {
     const np = ghost ? Math.round(8 * (frac || 0)) : 8;
     if (!ghost || np > 0) for (const z of [-0.9, 0, 0.9]) { const j = add(cyl(0.08, 0.08, 2.4, 6), logM, 0, 0.08, z); j.rotation.z = Math.PI / 2; }
     for (let i = 0; i < np; i++) add(box(2.4, 0.05, 0.29), i % 2 ? plankM : M(0xb89060), 0, 0.195, -1.05 + i * 0.3);
   }
-  else if (type === 'log_roof') {
+  else if (shape === 'roof' && tile) {
+    if (!ghost || frac > 0) add(box(2.5, 0.05, 2.5), plankM, 0, 2.63, 0);
+    if (!ghost) { const tM = M(0xa2462c), tM2 = M(0x8e3c26); add(box(2.6, 0.08, 2.6), tM2, 0, 2.7, 0); for (let i = 0; i < 9; i++) { const r = add(cyl(0.085, 0.085, 2.62, 8, true), i % 2 ? tM : tM2, -1.2 + i * 0.3, 2.76, 0); r.rotation.x = Math.PI / 2; r.scale.set(1, 1, 0.55); } for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, f = add(box(2.66, 0.1, 0.12), tM2, Math.sin(a) * 1.31, 2.66, Math.cos(a) * 1.31); f.rotation.order = 'YXZ'; f.rotation.set(0.4, a, 0); } }
+  }
+  else if (shape === 'roof') {
     if (!ghost || frac > 0) add(box(2.5, 0.05, 2.5), plankM, 0, 2.63, 0);
     if (!ghost) { add(box(2.62, 0.22, 2.62), thatchM, 0, 2.77, 0); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, f = add(box(2.62, 0.12, 0.1), thatchM, Math.sin(a) * 1.3, 2.62, Math.cos(a) * 1.3); f.rotation.order = 'YXZ'; f.rotation.set(0.4, a, 0); } }
   }
@@ -2667,6 +2721,24 @@ function structModel(type, ghost, frac) {
     for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; const s = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), m(0x7d7a74), Math.cos(a) * 0.48, 0.07, Math.sin(a) * 0.48); s.scale.set(0.13, 0.09, 0.11); s.rotation.y = a; g.add(s); }
     for (let i = 0; i < 4; i++) { const l = mk(cyl(0.05, 0.06, 0.75, 6), m(0x4a3424), 0, 0.2, 0); l.rotation.set(0.95, i * Math.PI / 2 + 0.4, 0); g.add(l); }
     if (!ghost) { const ash = mk(cyl(0.3, 0.32, 0.02, 10), mat(0x2a2420), 0, 0.01, 0); g.add(ash); const emb = mk(sph(0.14, 8), mat(0xff5a10, { emissive: 0xff4a00 }), 0, 0.06, 0); emb.scale.y = 0.4; emb.visible = false; g.add(emb); g.userData.embers = emb; }
+  } else if (type === 'brick_kiln') {
+    const cl = m(0x9a6a4e), dk = m(0x6a4632);
+    const dome = mk(GEOS.kdome || (GEOS.kdome = new THREE.SphereGeometry(0.82, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2)), cl, 0, 0.32, 0); dome.scale.y = 1.15; g.add(dome); g.add(mk(cyl(0.85, 0.9, 0.34, 14), cl, 0, 0.17, 0));
+    g.add(mk(cyl(0.16, 0.2, 0.5, 8), dk, 0, 1.4, 0)); const mouth = mk(box(0.5, 0.42, 0.3), mat(ghost ? 0x9fd0ff : 0x1a1210), 0, 0.3, 0.74); g.add(mouth);
+    if (!ghost) { const emb = mk(box(0.42, 0.3, 0.05), mat(0xff6a10, { emissive: 0xff5a00 }), 0, 0.28, 0.86); emb.visible = false; g.add(emb); g.userData.embers = emb; for (let i = 0; i < 6; i++) g.add(mk(box(0.24, 0.07, 0.11), m(0xa4573c), 0.95 + (i % 2) * 0.05, 0.04 + Math.floor(i / 2) * 0.075, -0.3 + (i % 3) * 0.12)); }
+    g.userData.smokeY = 1.7;
+  } else if (type === 'furnace') {
+    const br = m(0xa4573c), dk = m(0x4a3a32);
+    g.add(mk(box(1.25, 1.0, 1.25), br, 0, 0.5, 0)); g.add(mk(box(0.95, 0.5, 0.95), br, 0, 1.25, 0)); g.add(mk(cyl(0.22, 0.26, 0.9, 8), br, 0, 1.9, 0));
+    for (const y of [0.25, 0.5, 0.75]) g.add(mk(box(1.27, 0.02, 1.27), m(0xb8ad98), 0, y, 0));
+    g.add(mk(box(0.5, 0.45, 0.1), mat(ghost ? 0x9fd0ff : 0x140e0c), 0, 0.32, 0.6)); g.add(mk(box(0.8, 0.08, 0.3), dk, 0, 0.06, 0.75));
+    if (!ghost) { const emb = mk(box(0.42, 0.36, 0.04), mat(0xff7a1a, { emissive: 0xff6a00 }), 0, 0.32, 0.66); emb.visible = false; g.add(emb); g.userData.embers = emb; }
+    g.userData.smokeY = 2.4;
+  } else if (type === 'anvil') {
+    const ir = ghost ? GHOST_MAT : mat(0x4a4c52, { metal: 0.6, rough: 0.45 });
+    g.add(mk(cyl(0.3, 0.34, 0.55, 10), m(0x5a3f28), 0, 0.27, 0)); g.add(mk(box(0.22, 0.16, 0.2), ir, 0, 0.62, 0)); g.add(mk(box(0.62, 0.12, 0.24), ir, 0, 0.75, 0));
+    const horn = mk(cone(0.1, 0.32, 8), ir, 0.45, 0.76, 0); horn.rotation.z = -Math.PI / 2; horn.scale.x = 1.2; g.add(horn);
+    if (!ghost) { const hm = mk(cyl(0.015, 0.015, 0.32, 6), mat(0x6a4a30), -0.2, 0.83, 0.18); hm.rotation.z = Math.PI / 2; g.add(hm); g.add(mk(box(0.08, 0.06, 0.06), mat(0x3a3c40), -0.05, 0.83, 0.18)); }
   } else if (type === 'crafting_table') {
     const top = mk(box(1.25, 0.08, 0.72), m(0x9a7448), 0, 0.82, 0); g.add(top);
     for (const [x, z] of [[-0.55, -0.28], [0.55, -0.28], [-0.55, 0.28], [0.55, 0.28]]) g.add(mk(box(0.09, 0.8, 0.09), m(0x6a4a2a), x, 0.4, z));
@@ -2690,7 +2762,7 @@ const Structs = {
       const obj = structModel(d.type, !d.built, frac); obj.position.set(d.x, d.y || 0, d.z); obj.rotation.y = d.rot || 0; scene.add(obj);
       s = { id: d.id, type: d.type, x: d.x, y: d.y || 0, z: d.z, r: B.r, obj, built: !!d.built, piece, frac, slot: d.slot, rot: d.rot || 0, cols: [], doorAng: d.open ? -1.6 : 0 };
       if (s.built && !piece) s.col = Col.add({ x: d.x, z: d.z, r: B.r, h: (d.y || 0) + B.h, top: (d.y || 0) + B.h, standR: d.type === 'crafting_table' ? B.r * 0.8 : undefined });
-      if (s.built && piece && obj.userData.mats && /wall|window|doorway|roof/.test(d.type)) { const bx = SH.pieceBoxes(d.type === 'log_roof' ? 'log_floor' : d.type, d.x, d.z, d.rot)[0]; const fb = d.type === 'log_doorway' ? { x0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x0)), x1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x1)), z0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z0)), z1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z1)) } : bx; Town.faders.push({ mats: obj.userData.mats, box: fb, h: d.type === 'log_roof' ? 3.0 : 2.6, fade: 1, roof: d.type === 'log_roof', sid: d.id }); }
+      const shp = B.shape; if (s.built && piece && obj.userData.mats && /wall|window|doorway|roof/.test(shp || '')) { const bx = SH.pieceBoxes(shp === 'roof' ? 'log_floor' : d.type, d.x, d.z, d.rot)[0]; const fb = shp === 'doorway' ? { x0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x0)), x1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x1)), z0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z0)), z1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z1)) } : bx; Town.faders.push({ mats: obj.userData.mats, box: fb, h: shp === 'roof' ? 3.0 : 2.6, fade: 1, roof: shp === 'roof', sid: d.id }); }
       this.map.set(d.id, s);
     }
     if (piece && s.built && (s.open !== !!d.open || !s.cols.length)) { s.open = !!d.open; for (const o of s.cols) Col.removeBox(o); s.cols = []; for (const b of SH.pieceBoxes(d.type, d.x, d.z, d.rot, d.y || 0)) if (!(b.door && s.open)) s.cols.push(Col.addBox(b)); }
@@ -2701,14 +2773,16 @@ const Structs = {
   drop(s) { scene.remove(s.obj); if (s.col) Col.remove(s.col); for (const o of s.cols || []) Col.removeBox(o); Town.faders = Town.faders.filter(f => f.sid !== s.id); this.map.delete(s.id); },
   remove(id) { const s = this.map.get(id); if (!s) return; this.drop(s); if (UI.fireId === id) UI.closeFire(); },
   fuelNow(s) { return Math.max(0, s.fuel - (s.fuel > 0 ? performance.now() / 1000 - s.at : 0)); },
-  lit(s) { return s.type === 'campfire' && s.built && this.fuelNow(s) > 0; },
+  lit(s) { return !!SH.FIRES[s.type] && s.built && this.fuelNow(s) > 0; },
   nearest(x, z, rad, fn) { let best = null, bd = rad; for (const s of this.map.values()) { if (fn && !fn(s)) continue; const d = Math.hypot(s.x - x, s.z - z) - s.r; if (d < bd) { bd = d; best = s; } } return best; },
   missing(s) { const B = SH.BUILDS[s.type]; return Object.keys(B.needs).filter(k => (s.have[k] || 0) < B.needs[k]).map(k => `${B.needs[k] - (s.have[k] || 0)} ${k}${B.needs[k] - (s.have[k] || 0) > 1 ? (k === 'branch' ? 'es' : 's') : ''}`); },
   step(dt) {
     for (const s of this.map.values()) {
       const dr = s.obj.userData.door; if (dr) { const t = s.open ? -1.6 : 0; s.doorAng += (t - s.doorAng) * Math.min(1, dt * 7); dr.rotation.y = s.doorAng; }
       if (!this.lit(s)) continue;
-      const p = _sfx.set(s.x, s.y + 0.15, s.z); const k = Math.min(1, this.fuelNow(s) / 30 + 0.4);
+      const k = Math.min(1, this.fuelNow(s) / 30 + 0.4);
+      if (s.type !== 'campfire') { const sy = s.obj.userData.smokeY || 1.6, sm = _sfx.set(s.x, s.y + sy, s.z); if (Math.random() < 0.35) FXS.spawn(sm, rand(-0.15, 0.15), rand(0.8, 1.4), rand(-0.15, 0.15), pick([0x5a5652, 0x6a6662, 0x4a4642]), rand(1.0, 1.8), 1); if (Math.random() < 0.25) FXB.spawn(sm, rand(-0.1, 0.1), rand(0.6, 1.2), rand(-0.1, 0.1), pick([0xff7a1a, 0xffa030]), rand(0.15, 0.3), -1); continue; }
+      const p = _sfx.set(s.x, s.y + 0.15, s.z);
       if (Math.random() < 0.9 * k) FXB.spawn(p, rand(-0.25, 0.25), rand(1, 2.2), rand(-0.25, 0.25), pick([0xff7a1a, 0xffa030, 0xff5010, 0xffc060]), rand(0.35, 0.8), -1.2);
       if (Math.random() < 0.15) FXS.spawn(p, rand(-0.5, 0.5), rand(2, 4), rand(-0.5, 0.5), 0xffd080, rand(0.6, 1.2), 1);
     }
@@ -3187,45 +3261,50 @@ const UI = {
   closeFire() { this.fireId = null; $('firePanel').classList.add('hidden'); },
   tickFire(dt) { if (!this.fireId) return; const s = Structs.map.get(this.fireId), c = me(); if (!s || !c || Math.hypot(s.x - c.pos.x, s.z - c.pos.z) > 3.6) return this.closeFire(); this.fireT -= dt; if (this.fireT <= 0) { this.fireT = 0.25; this.renderFire(); } },
   renderFire() {
-    const s = Structs.map.get(this.fireId); if (!s) return; const y = Net.you; const fuel = Structs.fuelNow(s); const lit = fuel > 0; const el = lit ? performance.now() / 1000 - s.at : 0;
-    $('fireState').innerHTML = lit ? `<b style="color:#ffb060">Burning</b> — ${Math.ceil(fuel)}s of fuel left` : '<b style="color:#9a927f">Out</b> — add branches or a log to light it';
+    const s = Structs.map.get(this.fireId); if (!s) return; const F = SH.FIRES[s.type]; if (!F) return; const y = Net.you; const fuel = Structs.fuelNow(s); const lit = fuel > 0; const el = lit ? performance.now() / 1000 - s.at : 0;
+    const camp = s.type === 'campfire', what = F.name.toLowerCase();
+    $('fireTitle').textContent = F.name.toUpperCase(); $('fireSlotsHdr').textContent = (camp ? 'Cooking' : F.verb === 'Smelt' ? 'Smelting' : 'Firing') + ' (click a finished slot to take it)';
+    $('fireState').innerHTML = lit ? `<b style="color:#ffb060">Burning</b> — ${Math.ceil(fuel)}s of fuel left` : `<b style="color:#9a927f">Out</b> — add branches or a log to light the ${what}`;
     $('fuelfill').style.width = clamp(fuel / 300 * 100, 0, 100) + '%';
     const cv = y && y.carry; $('fuelBtn').disabled = !cv; $('fuelHint').textContent = cv ? (cv.type === 'log' ? `Log: +${SH.FUEL.log}s` : `Branch: +${SH.FUEL.branch}s`) : 'Carry branches or a log';
-    let sl = ''; for (let i = 0; i < SH.COOK_SLOTS; i++) {
+    let sl = ''; for (let i = 0; i < F.slots; i++) {
       const it = s.slots[i]; if (!it) { sl += '<div class="fslot">empty</div>'; continue; }
-      const d = SH.ITEMS[it.id]; const t = it.t + (lit ? el : 0); const out = it.out || (t >= d.cookT ? d.cook : null); const burnt = out === 'charcoal' || t >= d.cookT + SH.BURN_AFTER;
-      const pct = clamp(t / d.cookT * 100, 0, 100); sl += `<div class="fslot ${burnt ? 'burnt' : out ? 'done' : ''}" data-i="${i}" title="${burnt ? 'Burnt to charcoal' : out ? 'Done — click to take' : 'Cooking'}"><img src="${icon(burnt ? 'charcoal' : out || it.id)}" alt="">${burnt ? 'charcoal' : out ? 'done' : Math.floor(pct) + '%'}${out ? '' : `<div class="pb"><i style="width:${pct}%"></i></div>`}</div>`;
+      const mk = SH.fireMake(s.type, it.id); if (!mk) continue; const n = it.n || 1; const t = it.t + (lit ? el : 0); const out = it.out || (t >= mk.t ? mk.out : null); const burnt = out === 'charcoal' || (mk.burn && t >= mk.t + SH.BURN_AFTER);
+      const pct = clamp(t / mk.t * 100, 0, 100), cnt = n > 1 ? `<span class="fn">×${n}</span>` : '';
+      sl += `<div class="fslot ${burnt ? 'burnt' : out ? 'done' : ''}" data-i="${i}" title="${burnt ? 'Burnt to charcoal' : out ? 'Done — click to take' : camp ? 'Cooking' : F.verb === 'Smelt' ? 'Smelting' : 'Firing'}"><img src="${icon(burnt ? 'charcoal' : out || it.id)}" alt="">${cnt}${burnt ? 'charcoal' : out ? 'done' : Math.floor(pct) + '%'}${out ? '' : `<div class="pb"><i style="width:${pct}%"></i></div>`}</div>`;
     }
     $('fslots').innerHTML = sl;
-    const cookables = (y ? y.inv : []).map((it, i) => ({ it, i })).filter(o => o.it && SH.ITEMS[o.it.id] && SH.ITEMS[o.it.id].cook);
-    $('cookList').innerHTML = cookables.length ? cookables.map(o => `<div class="cookrow"><img src="${icon(o.it.id)}" alt=""><span>${ITEMS[o.it.id].name} ×${o.it.n}</span><button class="mini" data-idx="${o.i}" ${s.slots.length >= SH.COOK_SLOTS ? 'disabled' : ''}>Cook</button></div>`).join('') : '<div style="font-size:12px;color:var(--dim)">Nothing cookable in your inventory. Mushrooms, wild carrots and onions roast well.</div>';
+    const ok = (y ? y.inv : []).map((it, i) => ({ it, i })).filter(o => o.it && SH.fireMake(s.type, o.it.id));
+    const hint = camp ? 'Nothing cookable in your inventory. Mushrooms, wild carrots, onions and raw meat roast here.' : s.type === 'furnace' ? 'No iron ore in your inventory. Mine the rusty boulders on cliffs and slopes with a pickaxe.' : 'Nothing to fire. Mold clay into unfired bricks or roof tiles (C), then fire them here.';
+    $('cookList').innerHTML = ok.length ? ok.map(o => { const m = SH.fireMake(s.type, o.it.id); const take = Math.min(o.it.n, F.batch || 1); return `<div class="cookrow"><img src="${icon(o.it.id)}" alt=""><span>${ITEMS[o.it.id].name} ×${o.it.n}${camp ? '' : ` → ${ITEMS[m.out].name}`}</span><button class="mini" data-idx="${o.i}" ${s.slots.length >= F.slots ? 'disabled' : ''}>${F.verb}${take > 1 ? ' ' + take : ''}</button></div>`; }).join('') : `<div style="font-size:12px;color:var(--dim)">${hint}</div>`;
   },
   hasKnife() { const y = Net.you; return !!y && (['stone_knife', 'dagger'].includes(y.equip.main) || y.inv.some(s => s && (s.id === 'stone_knife' || s.id === 'dagger'))); },
   have(k) { const y = Net.you; if (!y) return 0; if (k === 'branch' || k === 'log') return y.carry && y.carry.type === k ? y.carry.n : 0; let n = 0; for (const s of y.inv) if (s && s.id === k) n += s.n; return n; },
   craftTab: 'tools', craftOnly: false,
-  craftCat(r) { if (r.station === 'fire' && r.id !== 'torch') return 'supplies'; const it = SH.ITEMS[r.id]; if (!it || it.kind === 'med' || it.kind === 'res' || it.kind === 'food') return 'supplies'; if (it.kind === 'wear' && it.slot !== 'off') return 'clothing'; return 'tools'; },
+  craftCat(r) { if (r.station === 'anvil') return 'smithing'; if (r.station === 'fire' && r.id !== 'torch') return 'supplies'; const it = SH.ITEMS[r.id]; if (!it || it.kind === 'med' || it.kind === 'res' || it.kind === 'food') return 'supplies'; if (it.kind === 'wear' && it.slot !== 'off') return 'clothing'; return 'tools'; },
   renderCraft() {
-    const c = me(); const atTable = !!(c && Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === 'crafting_table')), atFire = !!(c && Structs.nearest(c.pos.x, c.pos.z, 2.6, s => Structs.lit(s)));
+    const c = me(); const atTable = !!(c && Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === 'crafting_table')), atFire = !!(c && Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.type === 'campfire' && Structs.lit(s))), atAnvil = !!(c && Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === 'anvil'));
+    const atSt = st => st === 'table' ? atTable : st === 'anvil' ? atAnvil : atFire, stName = st => st === 'table' ? 'crafting table' : st === 'anvil' ? 'anvil' : 'lit campfire';
     const nm = (k, n) => SH.ITEMS[k] && !['branch', 'log', 'stone', 'fiber', 'plank'].includes(k) ? SH.ITEMS[k].name.toLowerCase() : k + (n > 1 ? (k === 'branch' ? 'es' : 's') : '');
-    const can = (r, needs, build) => Object.entries(needs).every(([k, n]) => build || this.have(k) >= n) && (build || ((!r.station || (r.station === 'table' ? atTable : atFire)) && (r.tool !== 'knife' || this.hasKnife())));
+    const can = (r, needs, build) => Object.entries(needs).every(([k, n]) => build || this.have(k) >= n) && (build || ((!r.station || atSt(r.station)) && (r.tool !== 'knife' || this.hasKnife())));
     const row = (r, needs, build) => {
       const ok = can(r, needs, build);
       let need = Object.entries(needs).map(([k, n]) => { const h = this.have(k); return `<span class="${h >= n ? 'ok' : 'no'}">${n} ${nm(k, n)}${build ? '' : ` (${h})`}</span>`; }).join(' · ');
       if (r.tool === 'knife') need += ` · <span class="${this.hasKnife() ? 'ok' : 'no'}">knife</span>`;
-      if (r.station) need += ` · <span class="st ${(r.station === 'table' ? atTable : atFire) ? '' : 'no'}">at a ${r.station === 'table' ? 'crafting table' : 'lit campfire'}</span>`;
+      if (r.station) need += ` · <span class="st ${atSt(r.station) ? '' : 'no'}">at ${r.station === 'anvil' ? 'an' : 'a'} ${stName(r.station)}</span>`;
       const ic = build ? '' : icon(r.icon || r.id);
       return `<div class="rec" title="${(r.desc || '').replace(/"/g, '&quot;')}"><img src="${ic}" alt="" ${build ? 'style="visibility:hidden;width:0"' : ''}><div class="info"><div class="nm">${r.name}</div><div class="need">${need}</div></div><button ${build ? `data-b="${r.id}"` : `data-r="${r.id}"`} ${ok ? '' : 'disabled'}>${build ? 'Place' : 'Craft'}</button></div>`;
     };
-    const tabs = { tools: [], clothing: [], supplies: [], build: [] };
+    const tabs = { tools: [], clothing: [], supplies: [], smithing: [], build: [] };
     for (const r of SH.RECIPES) tabs[this.craftCat(r)].push(r);
-    const camp = [], logs = []; for (const [id, b] of Object.entries(SH.BUILDS)) (b.piece ? logs : camp).push({ id, name: b.name, needs: b.needs, desc: b.desc });
-    const counts = { tools: tabs.tools.filter(r => can(r, r.needs)).length, clothing: tabs.clothing.filter(r => can(r, r.needs)).length, supplies: tabs.supplies.filter(r => can(r, r.needs)).length, build: 0 };
-    const label = { tools: 'Tools', clothing: 'Clothing', supplies: 'Supplies', build: 'Build' };
+    const groups = { camp: [], craft: [], log: [], brick: [] }; for (const [id, b] of Object.entries(SH.BUILDS)) groups[b.piece ? (b.mat ? 'brick' : 'log') : (SH.FIRES[id] && id !== 'campfire') || id === 'anvil' ? 'craft' : 'camp'].push({ id, name: b.name, needs: b.needs, desc: b.desc });
+    const counts = {}; for (const k of Object.keys(tabs)) counts[k] = k === 'build' ? 0 : tabs[k].filter(r => can(r, r.needs)).length;
+    const label = { tools: 'Tools', clothing: 'Clothing', supplies: 'Supplies', smithing: 'Smithing', build: 'Build' };
     $('craftTabs').innerHTML = Object.keys(label).map(k => `<span data-ct="${k}" class="${k === this.craftTab ? 'on' : ''}">${label[k]}${counts[k] ? `<b>${counts[k]}</b>` : ''}</span>`).join('');
-    $('craftOnly').parentElement.style.visibility = this.craftTab === 'build' ? 'hidden' : ''; $('craftWhere').textContent = this.craftTab === 'build' ? 'Place a site, bring materials, press E' : atTable && atFire ? 'At a crafting table and a fire' : atTable ? 'At a crafting table' : atFire ? 'At a campfire' : 'Crafting by hand';
+    $('craftOnly').parentElement.style.visibility = this.craftTab === 'build' ? 'hidden' : ''; $('craftWhere').textContent = this.craftTab === 'build' ? 'Place a site, bring materials, press E' : (L => L.length ? 'At ' + L.join(', ') : 'Crafting by hand')([atTable && 'a crafting table', atFire && 'a campfire', atAnvil && 'an anvil'].filter(Boolean));
     const keepScroll = this._lastTab === this.craftTab ? $('recipes').scrollTop : 0; this._lastTab = this.craftTab;
     let html;
-    if (this.craftTab === 'build') html = '<div class="rgroup">Camp</div>' + camp.map(r => row(r, r.needs, true)).join('') + '<div class="rgroup">Log building (snaps to a grid)</div>' + logs.map(r => row(r, r.needs, true)).join('');
+    if (this.craftTab === 'build') html = [['camp', 'Camp'], ['craft', 'Kilns, furnace and anvil'], ['log', 'Log building (snaps to a grid)'], ['brick', 'Brick building (snaps to a grid)']].map(([k, t]) => `<div class="rgroup">${t}</div>` + groups[k].map(r => row(r, r.needs, true)).join('')).join('');
     else { let L = tabs[this.craftTab]; L = [...L].sort((a, b) => can(b, b.needs) - can(a, a.needs)); if (this.craftOnly) L = L.filter(r => can(r, r.needs)); html = L.map(r => row(r, r.needs, false)).join('') || '<div class="craftEmpty">Nothing you can make right now. Untick "Can make now" to see everything.</div>'; }
     $('recipes').innerHTML = html; $('recipes').scrollTop = keepScroll;
   },
@@ -3293,7 +3372,7 @@ function interactPrompt(c, y) {
   const site = Structs.nearest(c.pos.x, c.pos.z, 1.8, s => !s.built); if (site) put(Math.max(0, Math.hypot(site.x - c.pos.x, site.z - c.pos.z) - site.r) + 0.2, null);
   for (const s of Structs.map.values()) {
     if (!s.built || !s.piece || Math.abs(s.x - c.pos.x) > 3 || Math.abs(s.z - c.pos.z) > 3) continue;
-    for (const b of SH.pieceBoxes(s.type, s.x, s.z, s.rot)) { const d = Math.hypot(c.pos.x - clamp(c.pos.x, b.x0, b.x1), c.pos.z - clamp(c.pos.z, b.z0, b.z1)); if (b.door && d < 1.5) put(d - 0.1, `<kbd>E</kbd> ${s.open ? 'Close' : 'Open'} the ${s.type === 'log_gate' ? 'gate' : 'door'}`); if (s.type === 'bed' && d < 1.1) put(d, `<kbd>E</kbd> Sleep${s.owner && s.owner !== Net.name ? ` in ${s.owner}'s bed` : ' (heals you, and you wake up here after dying)'}`); }
+    for (const b of SH.pieceBoxes(s.type, s.x, s.z, s.rot)) { const d = Math.hypot(c.pos.x - clamp(c.pos.x, b.x0, b.x1), c.pos.z - clamp(c.pos.z, b.z0, b.z1)); if (b.door && d < 1.5) put(d - 0.1, `<kbd>E</kbd> ${s.open ? 'Close' : 'Open'} the ${SH.BUILDS[s.type].shape === 'gate' ? 'gate' : 'door'}`); if (s.type === 'bed' && d < 1.1) put(d, `<kbd>E</kbd> Sleep${s.owner && s.owner !== Net.name ? ` in ${s.owner}'s bed` : ' (heals you, and you wake up here after dying)'}`); }
   }
   for (const e of Net.chars.values()) {
     const a = e.c; if (!a.beast || !a.alive) continue; const d = Math.hypot(a.pos.x - c.pos.x, a.pos.z - c.pos.z) - SH.SPECIES[a.sp].r; if (d >= 1.7) continue;
@@ -3336,14 +3415,18 @@ function updateHUD(dt, h) {
     } else {
       const pl = Plants.nearest(c.pos.x, c.pos.z, 1.6);
       const site = Structs.nearest(c.pos.x, c.pos.z, 1.8, s => !s.built);
-      const fire = Structs.nearest(c.pos.x, c.pos.z, 2.2, s => s.built && s.type === 'campfire');
+      const fire = Structs.nearest(c.pos.x, c.pos.z, 2.2, s => s.built && !!SH.FIRES[s.type]);
+      const anvil = Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === 'anvil');
+      const clay = !Net.swim && !Net.mountId && (SH.clayAt(c.pos.x, c.pos.z) || SH.clayAt(c.pos.x + Math.sin(c.yaw) * 0.7, c.pos.z + Math.cos(c.yaw) * 0.7));
       const table = Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === 'crafting_table');
       const edge = s => Math.max(0, Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - s.r);
-      const cands = []; if (pl) cands.push({ k: 'plant', d: Math.hypot(pl.x - c.pos.x, pl.z - c.pos.z) }); if (site) cands.push({ k: 'site', d: edge(site) }); if (fire) cands.push({ k: 'fire', d: edge(fire) });
+      const cands = []; if (pl) cands.push({ k: 'plant', d: Math.hypot(pl.x - c.pos.x, pl.z - c.pos.z) }); if (site) cands.push({ k: 'site', d: edge(site) }); if (fire) cands.push({ k: 'fire', d: edge(fire) }); if (clay) cands.push({ k: 'clay', d: 1.75 }); if (anvil) cands.push({ k: 'anvil', d: edge(anvil) });
       cands.sort((a, b) => a.d - b.d); const pickK = cands.length ? cands[0].k : null;
       if (pickK === 'plant') txt = `<kbd>E</kbd> ${SH.PLANTS[pl.type].verb}`;
       else if (pickK === 'site') txt = `<kbd>E</kbd> Add materials — ${SH.BUILDS[site.type].name} needs ${Structs.missing(site).join(', ')}`;
-      else if (pickK === 'fire') txt = `<kbd>E</kbd> Open campfire${Structs.lit(fire) ? '' : ' (not lit — add fuel)'}`;
+      else if (pickK === 'fire') txt = `<kbd>E</kbd> Open ${SH.FIRES[fire.type].name.toLowerCase()}${Structs.lit(fire) ? '' : ' (not lit — add fuel)'}`;
+      else if (pickK === 'clay') txt = `<kbd>E</kbd> Dig clay`;
+      else if (pickK === 'anvil') txt = 'Anvil — smithing recipes unlocked (<kbd>C</kbd>)';
       else if (table) txt = 'Crafting table — table recipes unlocked (<kbd>C</kbd>)';
       else if (y.carry && y.carry.type === 'branch' && !y.equip.main) txt = '<kbd>C</kbd> Craft a stone axe (1 branch + 2 stones)';
       UI.promptFire = pickK === 'fire' ? fire.id : null;

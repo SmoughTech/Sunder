@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 7;
+  const PROTOCOL = 8;
   const INV_SIZE = 24;
   const HALF = 150;           // world is 300 x 300 m
   const SPAWN_R = 12;         // clear area around the origin
@@ -59,6 +59,13 @@
   }
   const waterDepth = (x, z) => WL - terrainH(x, z);
   function slopeAt(x, z) { const e = 0.35; return Math.hypot(terrainH(x + e, z) - terrainH(x - e, z), terrainH(x, z + e) - terrainH(x, z - e)) / (2 * e); }
+  /* clay banks: patches of the shoreline you can dig with E */
+  function clayAt(x, z) {
+    const T = TERR; if (!T) return false; const h = terrainH(x, z); if (h < WL - 0.55 || h > WL + 0.35 || inTown(x, z, 2)) return false;
+    return fbm(x / 9, z / 9, T.seed + 77, 2) > 0.47;
+  }
+  /* rusty boulders that give iron ore: most rocks on cliffs and slopes, a few elsewhere */
+  function oreRock(r) { const hsh = ((r.id * 2654435761) >>> 0) / 4294967296; return (slopeAt(r.x, r.z) > 0.3 ? hsh < 0.7 : hsh < 0.12) ? 1 : 0; }
   /* moving to (x1,z1) with feet at y: blocked when the ground there is above you and too steep to walk up */
   const MAX_SLOPE = 1.15, SWIM_DEPTH = 1.25;
   function steepAt(x0, z0, x1, z1, y) {
@@ -81,6 +88,8 @@
     stone_axe: { dmg: 16, speed: 1.0, reach: 0.56, kind: 'cut', dism: 0.7, knock: 3, chop: 1 },
     stone_pick: { dmg: 14, speed: 0.9, reach: 0.56, kind: 'pierce', dism: 0.2, knock: 3, mine: 1 },
     stone_knife: { dmg: 11, speed: 1.5, reach: 0.26, kind: 'cut', dism: 0.45, knock: 2 },
+    iron_axe: { dmg: 22, speed: 1.05, reach: 0.6, kind: 'cut', dism: 0.9, knock: 3, chop: 2 },
+    iron_pick: { dmg: 19, speed: 0.95, reach: 0.6, kind: 'pierce', dism: 0.25, knock: 3, mine: 2 },
     wood_spear: { dmg: 20, speed: 1.0, reach: 1.3, kind: 'pierce', dism: 0.2, knock: 4, twoH: true, spear: true },
     club: { dmg: 16, speed: 1.1, reach: 0.56, kind: 'blunt', dism: 0.04, knock: 6 },
     dagger: { dmg: 15, speed: 1.6, reach: 0.28, kind: 'cut', dism: 0.5, knock: 2 },
@@ -133,6 +142,10 @@
     cape_blue: { name: 'Blue Cape', slot: 'back', stack: 1, kind: 'wear', armor: {} },
     fiber: { name: 'Plant Fiber', stack: 30, kind: 'res' },
     plank: { name: 'Plank', stack: 20, kind: 'res' },
+    clay: { name: 'Clay', stack: 30, kind: 'res' }, raw_brick: { name: 'Unfired Brick', stack: 30, kind: 'res' }, brick: { name: 'Brick', stack: 40, kind: 'res' },
+    raw_tile: { name: 'Unfired Roof Tile', stack: 30, kind: 'res' }, roof_tile: { name: 'Roof Tile', stack: 40, kind: 'res' },
+    iron_ore: { name: 'Iron Ore', stack: 20, kind: 'res' }, iron_bar: { name: 'Iron Bar', stack: 20, kind: 'res' },
+    iron_axe: { name: 'Iron Axe', slot: 'main', stack: 1, kind: 'tool' }, iron_pick: { name: 'Iron Pickaxe', slot: 'main', stack: 1, kind: 'tool' },
     carcass_rabbit: { name: 'Rabbit Carcass', stack: 5, kind: 'res' }, carcass_chicken: { name: 'Chicken Carcass', stack: 5, kind: 'res' },
     carcass_deer: { name: 'Deer Carcass', stack: 1, kind: 'res', heavy: true }, carcass_lion: { name: 'Mountain Lion Carcass', stack: 1, kind: 'res', heavy: true }, carcass_horse: { name: 'Horse Carcass', stack: 1, kind: 'res', heavy: true },
     skinned_rabbit: { name: 'Skinned Rabbit', stack: 5, kind: 'food', food: 5, cook: 'cooked_rabbit', cookT: 20 }, cooked_rabbit: { name: 'Roast Rabbit', stack: 5, kind: 'food', food: 30 },
@@ -179,6 +192,7 @@
   const KITS = {
     weapons: ['sword', 'dagger', 'axe', 'mace', 'club', 'greatsword', 'warhammer', 'execaxe', 'spear', 'shortbow', 'longbow', 'crossbow', 'arbalest', 'wand_fire', 'wand_frost', 'wand_storm', 'wand_force', 'wand_heal', 'shield_round', 'shield_kite'],
     supplies: [['bandage', 10], ['berries', 10], ['carrot_cooked', 5]],
+    smith: [['iron_bar', 20], ['brick', 40], ['clay', 30], ['roof_tile', 20], ['plank', 20], ['iron_ore', 10], ['raw_brick', 12], 'iron_pick'],
     armor: ['cap_leather', 'helm_iron', 'helm_kettle', 'hat_wizard', 'hood', 'crown', 'jerkin', 'chainmail', 'plate', 'robe', 'doublet', 'pants_leather', 'greaves', 'kilt', 'boots', 'sabatons', 'sandals', 'gloves', 'gauntlets', 'cape_red', 'cloak_dark', 'cape_royal', 'quiver']
   };
   const CARRY = { branch: { name: 'Branch', max: 12 }, log: { name: 'Log', max: 1 } };
@@ -202,21 +216,64 @@
     { id: 'pants_leather', name: 'Leather Pants', needs: { deer_hide: 2, fiber: 3 }, station: 'table', desc: 'Stitched from deer hide.' },
     { id: 'jerkin', name: 'Leather Jerkin', needs: { deer_hide: 3, fiber: 4 }, station: 'table', desc: 'Stitched from deer hide.' },
     { id: 'hood', name: 'Fur Hood', needs: { rabbit_pelt: 3 }, station: 'table', desc: 'Sewn from rabbit pelts.' },
-    { id: 'cape_lion', name: 'Lion Pelt Cape', needs: { lion_pelt: 1, fiber: 2 }, station: 'table', desc: 'Proof you won.' }
+    { id: 'cape_lion', name: 'Lion Pelt Cape', needs: { lion_pelt: 1, fiber: 2 }, station: 'table', desc: 'Proof you won.' },
+    { id: 'raw_brick', name: 'Mold Bricks ×2', needs: { clay: 3 }, out: 2, desc: 'Shape clay into bricks. Fire them in a brick kiln.' },
+    { id: 'raw_tile', name: 'Mold Roof Tiles ×2', needs: { clay: 3 }, out: 2, desc: 'Shape clay into roof tiles. Fire them in a brick kiln.' },
+    { id: 'shortbow', name: 'Short Bow', needs: { branch: 2, fiber: 4 }, station: 'table', desc: 'Quick to draw.' },
+    { id: 'longbow', name: 'Longbow', needs: { plank: 2, fiber: 6 }, station: 'table', desc: 'Slow to draw, hits hard.' },
+    { id: 'shield_round', name: 'Round Shield', needs: { plank: 4, iron_bar: 1 }, station: 'anvil', desc: 'Planks bound with an iron rim.' },
+    { id: 'iron_axe', name: 'Iron Axe', needs: { iron_bar: 2, branch: 1 }, station: 'anvil', desc: 'Chops twice as fast as stone.' },
+    { id: 'iron_pick', name: 'Iron Pickaxe', needs: { iron_bar: 2, branch: 1 }, station: 'anvil', desc: 'Mines twice as fast and finds more ore.' },
+    { id: 'dagger', name: 'Dagger', needs: { iron_bar: 1, branch: 1 }, station: 'anvil', desc: 'Fast, short, and a good skinning knife.' },
+    { id: 'spear', name: 'Spear', needs: { iron_bar: 1, branch: 2 }, station: 'anvil', desc: 'An iron head on a long shaft.' },
+    { id: 'sword', name: 'Arming Sword', needs: { iron_bar: 3, plank: 1 }, station: 'anvil', desc: 'The all-rounder.' },
+    { id: 'axe', name: 'Battle Axe', needs: { iron_bar: 3, plank: 1 }, station: 'anvil', desc: 'Lops off limbs. Chops trees well too.' },
+    { id: 'mace', name: 'Flanged Mace', needs: { iron_bar: 4, plank: 1 }, station: 'anvil', desc: 'Knocks people down, armor or not.' },
+    { id: 'crossbow', name: 'Crossbow', needs: { iron_bar: 2, plank: 3, fiber: 4 }, station: 'anvil', desc: 'Point and shoot. Slow to reload.' },
+    { id: 'greatsword', name: 'Greatsword', needs: { iron_bar: 6, plank: 1 }, station: 'anvil', desc: 'Two hands, long reach.' },
+    { id: 'warhammer', name: 'War Hammer', needs: { iron_bar: 6, plank: 2 }, station: 'anvil', desc: 'Crushes armor and breaks rocks.' },
+    { id: 'execaxe', name: "Executioner's Axe", needs: { iron_bar: 7, plank: 2 }, station: 'anvil', desc: 'Huge, slow, final.' },
+    { id: 'shield_kite', name: 'Kite Shield', needs: { iron_bar: 3, plank: 4 }, station: 'anvil', desc: 'Covers more of you.' },
+    { id: 'helm_kettle', name: 'Kettle Hat', needs: { iron_bar: 3 }, station: 'anvil', desc: 'A wide iron brim.' },
+    { id: 'gauntlets', name: 'Gauntlets', needs: { iron_bar: 3, deer_hide: 1 }, station: 'anvil', desc: 'Iron plates on leather gloves.' },
+    { id: 'sabatons', name: 'Iron Sabatons', needs: { iron_bar: 3 }, station: 'anvil', desc: 'Armored boots.' },
+    { id: 'helm_iron', name: 'Great Helm', needs: { iron_bar: 5 }, station: 'anvil', desc: 'Covers the whole head.' },
+    { id: 'greaves', name: 'Plate Greaves', needs: { iron_bar: 6, deer_hide: 1 }, station: 'anvil', desc: 'Plate for the legs.' },
+    { id: 'chainmail', name: 'Chainmail', needs: { iron_bar: 8 }, station: 'anvil', desc: 'Thousands of riveted rings.' },
+    { id: 'plate', name: 'Plate Cuirass', needs: { iron_bar: 10, deer_hide: 1 }, station: 'anvil', desc: 'The best protection there is.' }
   ];
-  const STATIONS = { table: { name: 'Crafting Table', build: 'crafting_table' }, fire: { name: 'lit Campfire', build: 'campfire' } };
+  const STATIONS = { table: { name: 'Crafting Table', build: 'crafting_table' }, fire: { name: 'lit Campfire', build: 'campfire' }, anvil: { name: 'Anvil', build: 'anvil' } };
   const BUILDS = {
     campfire: { name: 'Campfire', needs: { branch: 6, stone: 4 }, r: 0.6, h: 0.35, desc: 'Burns branches and logs. Cooks food and lights the night.' },
     crafting_table: { name: 'Crafting Table', needs: { log: 2, branch: 4, fiber: 2 }, r: 0.75, h: 0.85, desc: 'Unlocks clothing and other table recipes.' },
     bed: { name: 'Bed', needs: { plank: 4, fiber: 8, log: 1 }, r: 0.7, h: 0.5, desc: 'E to sleep: heals you and sets where you wake up after dying.' },
-    log_floor: { name: 'Log Floor', needs: { plank: 6 }, r: 1.2, h: 0.22, piece: 'cell', desc: 'Plank floor on log joists. 2.4 m square, snaps to the grid.' },
-    log_wall: { name: 'Log Wall', needs: { log: 3 }, r: 1.2, h: 2.6, piece: 'edge', desc: 'Stacked logs, one carried log at a time.' },
-    log_window: { name: 'Log Wall, Window', needs: { log: 2, plank: 2 }, r: 1.2, h: 2.6, piece: 'edge', desc: 'A log wall with a shuttered window.' },
-    log_doorway: { name: 'Log Wall, Door', needs: { log: 2, plank: 4 }, r: 1.2, h: 2.6, piece: 'edge', desc: 'A log wall with a plank door. E opens and closes it.' },
-    log_roof: { name: 'Thatch Roof', needs: { plank: 4, fiber: 6 }, r: 1.2, h: 0.3, piece: 'roof', desc: 'Sits on top of walls. Needs at least two walls around its square.' },
-    log_fence: { name: 'Fence', needs: { branch: 4, log: 1 }, r: 1.2, h: 1.05, piece: 'edge', desc: 'Keeps animals in. People can climb over.' },
-    log_gate: { name: 'Fence Gate', needs: { plank: 3, branch: 3 }, r: 1.2, h: 1.05, piece: 'edge', desc: 'A gate for your fence. E opens and closes it.' }
+    log_floor: { name: 'Log Floor', needs: { plank: 6 }, r: 1.2, h: 0.22, piece: 'cell', shape: 'floor', desc: 'Plank floor on log joists. 2.4 m square, snaps to the grid.' },
+    log_wall: { name: 'Log Wall', needs: { log: 3 }, r: 1.2, h: 2.6, piece: 'edge', shape: 'wall', desc: 'Stacked logs, one carried log at a time.' },
+    log_window: { name: 'Log Wall, Window', needs: { log: 2, plank: 2 }, r: 1.2, h: 2.6, piece: 'edge', shape: 'window', desc: 'A log wall with a shuttered window.' },
+    log_doorway: { name: 'Log Wall, Door', needs: { log: 2, plank: 4 }, r: 1.2, h: 2.6, piece: 'edge', shape: 'doorway', desc: 'A log wall with a plank door. E opens and closes it.' },
+    log_roof: { name: 'Thatch Roof', needs: { plank: 4, fiber: 6 }, r: 1.2, h: 0.3, piece: 'roof', shape: 'roof', desc: 'Sits on top of walls. Needs at least two walls around its square.' },
+    log_fence: { name: 'Fence', needs: { branch: 4, log: 1 }, r: 1.2, h: 1.05, piece: 'edge', shape: 'fence', desc: 'Keeps animals in. People can climb over.' },
+    log_gate: { name: 'Fence Gate', needs: { plank: 3, branch: 3 }, r: 1.2, h: 1.05, piece: 'edge', shape: 'gate', desc: 'A gate for your fence. E opens and closes it.' },
+    brick_kiln: { name: 'Brick Kiln', needs: { clay: 10, stone: 8 }, r: 0.85, h: 1.5, desc: 'Fires bricks and roof tiles. Burns branches and logs.' },
+    furnace: { name: 'Furnace', needs: { brick: 12, clay: 4, stone: 4 }, r: 0.8, h: 1.7, desc: 'Smelts iron ore into iron bars. Burns branches and logs.' },
+    anvil: { name: 'Anvil', needs: { iron_bar: 3, log: 1 }, r: 0.55, h: 0.8, desc: 'Forge iron tools, weapons and armor here.' },
+    brick_floor: { name: 'Brick Floor', needs: { brick: 8 }, r: 1.2, h: 0.22, piece: 'cell', shape: 'floor', mat: 'brick', desc: 'Laid brick paving. 2.4 m square, snaps to the grid.' },
+    brick_wall: { name: 'Brick Wall', needs: { brick: 14 }, r: 1.2, h: 2.6, piece: 'edge', shape: 'wall', mat: 'brick', desc: 'A solid brick wall.' },
+    brick_window: { name: 'Brick Wall, Window', needs: { brick: 10, plank: 2 }, r: 1.2, h: 2.6, piece: 'edge', shape: 'window', mat: 'brick', desc: 'A brick wall with a shuttered window.' },
+    brick_doorway: { name: 'Brick Wall, Door', needs: { brick: 10, plank: 4 }, r: 1.2, h: 2.6, piece: 'edge', shape: 'doorway', mat: 'brick', desc: 'A brick wall with a plank door. E opens and closes it.' },
+    tile_roof: { name: 'Tile Roof', needs: { roof_tile: 10, plank: 4 }, r: 1.2, h: 0.3, piece: 'roof', shape: 'roof', mat: 'tile', desc: 'Fired clay tiles. Sits on top of walls.' }
   };
+  /* stations that burn fuel and turn what you put in them into something else */
+  const FIRES = {
+    campfire: { name: 'Campfire', slots: 3, verb: 'Cook' },
+    brick_kiln: { name: 'Brick Kiln', slots: 4, batch: 6, verb: 'Fire', make: { raw_brick: ['brick', 30], raw_tile: ['roof_tile', 30], clay: ['brick', 45] } },
+    furnace: { name: 'Furnace', slots: 3, batch: 4, verb: 'Smelt', make: { iron_ore: ['iron_bar', 35] } }
+  };
+  function fireMake(type, id) {
+    const F = FIRES[type]; if (!F) return null;
+    if (!F.make) { const d = ITEMS[id]; return d && d.cook ? { out: d.cook, t: d.cookT, burn: true } : null; }
+    const m = F.make[id]; return m ? { out: m[0], t: m[1], burn: false } : null;
+  }
   const FUEL = { log: 150, branch: 30 };
   const COOK_SLOTS = 3, BURN_AFTER = 45;
   const PLANTS = {
@@ -250,12 +307,12 @@
   function pieceBoxes0(type, x, z, rot) {
     const al = Math.abs(Math.sin(rot || 0)) < 0.5, H = GRID / 2;
     const seg = (a0, a1, t, h, kind, door) => { const o = al ? { x0: x + a0, x1: x + a1, z0: z - t, z1: z + t } : { x0: x - t, x1: x + t, z0: z + a0, z1: z + a1 }; o.h = h; o.kind = kind; if (door) o.door = true; return o; };
-    switch (type) {
-      case 'log_wall': case 'log_window': return [seg(-H, H, WALL_T / 2, WALL_H, 'logwall')];
-      case 'log_doorway': return [seg(-H, -0.55, WALL_T / 2, WALL_H, 'logwall'), seg(0.55, H, WALL_T / 2, WALL_H, 'logwall'), seg(-0.55, 0.55, 0.08, 2.1, 'logwall', true)];
-      case 'log_fence': return [seg(-H, H, 0.1, 1.05, 'fence')];
-      case 'log_gate': return [seg(-H, -0.7, 0.1, 1.05, 'fence'), seg(0.7, H, 0.1, 1.05, 'fence'), seg(-0.7, 0.7, 0.08, 1.05, 'fence', true)];
-      case 'log_floor': return [{ x0: x - H, x1: x + H, z0: z - H, z1: z + H, h: 0.22, kind: 'floor' }];
+    switch ((BUILDS[type] && BUILDS[type].shape) || type) {
+      case 'wall': case 'window': return [seg(-H, H, WALL_T / 2, WALL_H, 'logwall')];
+      case 'doorway': return [seg(-H, -0.55, WALL_T / 2, WALL_H, 'logwall'), seg(0.55, H, WALL_T / 2, WALL_H, 'logwall'), seg(-0.55, 0.55, 0.08, 2.1, 'logwall', true)];
+      case 'fence': return [seg(-H, H, 0.1, 1.05, 'fence')];
+      case 'gate': return [seg(-H, -0.7, 0.1, 1.05, 'fence'), seg(0.7, H, 0.1, 1.05, 'fence'), seg(-0.7, 0.7, 0.08, 1.05, 'fence', true)];
+      case 'floor': return [{ x0: x - H, x1: x + H, z0: z - H, z1: z + H, h: 0.22, kind: 'floor' }];
       case 'bed': return [al ? { x0: x - 0.5, x1: x + 0.5, z0: z - 1.05, z1: z + 1.05, h: 0.5, kind: 'bed' } : { x0: x - 1.05, x1: x + 1.05, z0: z - 0.5, z1: z + 0.5, h: 0.5, kind: 'bed' }];
     }
     return [];
@@ -460,7 +517,7 @@
     return { trees, rocks, items, plants, nextId: id };
   }
 
-  const SHARED = { PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

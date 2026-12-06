@@ -61,7 +61,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 #death h1{color:#e05a4a}
 /* Inventory */
 #inv{position:fixed;inset:0;background:rgba(6,5,4,.62);display:flex;align-items:center;justify-content:center}
-#invPanel{background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 30px 80px rgba(0,0,0,.7);width:min(980px,96vw)}
+#invPanel{background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 30px 80px rgba(0,0,0,.7);width:min(1370px,98vw)}
 #invHead{display:flex;align-items:baseline;gap:14px;padding:12px 16px;border-bottom:1px solid var(--line)}
 #invHead .t{font-family:Georgia,serif;font-size:18px;letter-spacing:.12em;color:var(--gold2)}
 #invHead .sub{color:var(--dim);font-size:12px;flex:1}
@@ -138,6 +138,13 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 #stawrap{margin-top:6px}#stabar{height:7px;background:rgba(0,0,0,.55);border:1px solid var(--line);border-radius:2px;overflow:hidden}
 #stafill{height:100%;width:100%;background:linear-gradient(90deg,#3a7a2a,#9ad060);transition:width .1s}
 #stawrap.low #stafill{background:linear-gradient(90deg,#8a5a1a,#e0a040)}
+#lootPanel{position:fixed;left:calc(50% + 70px);top:22%;width:300px;max-height:56vh;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.6);pointer-events:auto;z-index:6}
+#lootPanel h3{margin:0;padding:8px 12px;font:normal 14px Georgia,serif;letter-spacing:.12em;color:var(--gold2);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+#lootList{overflow-y:auto;padding:4px 0}#lootList .lrow{display:flex;align-items:center;gap:8px;padding:4px 12px;cursor:pointer;font:13px system-ui;color:#e8e0cc}
+#lootList .lrow:hover,#lootList .lrow.sel{background:rgba(217,178,95,.16)}#lootList .lrow img{width:30px;height:30px;flex:none}#lootList .lrow .n{margin-left:auto;color:var(--dim);font-size:12px}
+#lootList .lhead{padding:6px 12px 3px;font:600 11px system-ui;letter-spacing:.08em;color:var(--gold2);text-transform:uppercase;display:flex;justify-content:space-between}#lootList .lrow.sub{padding-left:22px}
+#lootPanel .lhint{padding:6px 12px;font:11px system-ui;color:var(--dim);border-top:1px solid rgba(255,255,255,.06)}
+#invBody #craft{position:static;width:350px;max-height:none;height:430px;box-shadow:none;flex:none}#invBody #craft h3 #craftClose{display:none}
 #firePanel{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);width:360px;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.6);pointer-events:auto}
 #firePanel h3{margin:0;padding:10px 14px;font:normal 15px Georgia,serif;letter-spacing:.12em;color:var(--gold2);border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
 #firePanel .sec{padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.05)}
@@ -195,7 +202,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
   <div id="feed"></div>
   <div id="chatLog"></div>
   <div id="prompt"></div>
-  <div id="bottomhint"><kbd>WASD</kbd>move <kbd>Space</kbd>jump/climb <kbd>Ctrl</kbd>×2 roll <kbd>R</kbd>hold: draw/sheathe <kbd>LMB</kbd>attack <kbd>RMB</kbd>block <kbd>E</kbd>use <kbd>1</kbd>-<kbd>8</kbd>hotbar <kbd>I</kbd>inventory <kbd>Esc</kbd>menu <kbd>H</kbd>help</div>
+  <div id="bottomhint"><kbd>WASD</kbd>move <kbd>Space</kbd>jump/climb <kbd>Ctrl</kbd>×2 roll <kbd>R</kbd>hold: draw/sheathe <kbd>LMB</kbd>attack <kbd>RMB</kbd>block <kbd>F</kbd>use <kbd>C</kbd>kick <kbd>1</kbd>-<kbd>8</kbd>hotbar <kbd>I</kbd>inventory &amp; crafting <kbd>Esc</kbd>menu <kbd>H</kbd>help</div>
   <div id="actbar" class="hidden"><span id="actlbl"></span><div class="b"><i id="actfill"></i></div></div>
   <div id="netinfo"></div>
   <div id="reticle"><div class="ar up"></div><div class="ar down"></div><div class="ar left"></div><div class="ar right"></div><div class="ring"></div><div class="core"></div></div>
@@ -207,10 +214,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
     <span class="k">Mouse</span><span>Aim. Flick ← → ↑ ↓ (or arrow keys) to pick a swing direction. Esc → Settings switches this to WASD</span>
     <span class="k"><kbd>LMB</kbd></span><span>Attack, chop trees and branches (axe), break rocks (pickaxe)</span>
     <span class="k"><kbd>RMB</kbd></span><span>Block. Match the direction of the incoming swing</span>
-    <span class="k"><kbd>E</kbd> / <kbd>G</kbd></span><span>Pick up / drop one carried branch or the log (<kbd>Shift</kbd>+<kbd>G</kbd> drops all)</span>
-    <span class="k"><kbd>C</kbd> / <kbd>I</kbd></span><span>Crafting and building / inventory (double-click food to eat)</span>
-    <span class="k">Build</span><span>Place a site from the crafting panel, then bring materials and press <kbd>E</kbd> next to it</span>
-    <span class="k"><kbd>F</kbd> / <kbd>Q</kbd></span><span>Kick / feint (cancel your windup to bait a block)</span>
+    <span class="k"><kbd>F</kbd> / <kbd>G</kbd></span><span>Use, pick up, loot / drop one carried branch or the log (<kbd>Shift</kbd>+<kbd>G</kbd> drops all). Standing on several items or a bag opens a loot list</span>
+    <span class="k"><kbd>I</kbd> / <kbd>Tab</kbd></span><span>Inventory with crafting and building beside it (double-click food to eat)</span>
+    <span class="k">Build</span><span>Place a site from the Build tab, then bring materials and press <kbd>F</kbd> next to it. <kbd>R</kbd> turns walls; the Remove tool takes your pieces down</span>
+    <span class="k"><kbd>C</kbd> / <kbd>Q</kbd></span><span>Kick / feint (cancel your windup to bait a block)</span>
     <span class="k">Charge</span><span>Hold <kbd>LMB</kbd> past the windup for a heavier hit (uses stamina while held)</span>
     <span class="k"><kbd>Alt</kbd>+mouse</span><span>Turn the camera · <kbd>V</kbd> resets it</span>
     <span class="k"><kbd>Enter</kbd></span><span>Chat · <kbd>M</kbd> mute · wheel zoom</span>
@@ -218,7 +225,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
   </div></div></div>
 </div>
 <div id="firePanel" class="hidden"><h3><span id="fireTitle">CAMPFIRE</span><span style="cursor:pointer" id="fireClose">✕</span></h3>
-  <div class="sec"><div id="fireState"></div><div id="fuelbar"><div id="fuelfill"></div></div><button class="mini" id="fuelBtn">Add carried fuel</button> <span id="fuelHint" style="font-size:11px;color:var(--dim)"></span></div>
+  <div class="sec"><div id="fireState"></div><div id="fuelbar"><div id="fuelfill"></div></div><button class="mini" id="fuelBtn">Add carried fuel</button> <button class="mini" id="fireOut">Put out</button> <span id="fuelHint" style="font-size:11px;color:var(--dim)"></span></div>
   <div class="sec"><div style="font-size:11px;color:var(--dim);margin-bottom:6px" id="fireSlotsHdr">Cooking (click a finished item to take it)</div><div class="fslots" id="fslots"></div></div>
   <div class="sec" id="cookList"></div>
 </div>
@@ -260,6 +267,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
   <div style="margin-top:10px;color:var(--dim);font-size:12px">You'll respawn naked near the clearing. Your bag stays where you fell.</div>
 </div></div>
 <div id="disc" class="overlay hidden"><div class="card" style="text-align:center"><h1 style="color:#e08a70">DISCONNECTED</h1><div class="tag" id="discMsg"></div><div class="btn" id="reconnectBtn">RECONNECT</div></div></div>
+<div id="lootPanel" class="hidden"><h3><span>LOOT</span><span><button class="mini" id="lootAll">Take all</button> <span style="cursor:pointer" id="lootClose">✕</span></span></h3><div id="lootList"></div><div class="lhint">Click an item to take it · <kbd>F</kbd> or <kbd>Esc</kbd> closes</div></div>
 <div id="inv" class="hidden"><div id="invPanel">
   <div id="invHead"><span class="t">INVENTORY</span><span class="sub">Drag onto a slot or the figure to equip · drag outside to drop · double-click to equip/unequip</span><button id="invClose">✕</button></div>
   <div id="invBody">

@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 10;
+  const PROTOCOL = 11;
   const INV_SIZE = 24;
   const HALF = 150;           // world is 300 x 300 m
   const SPAWN_R = 12;         // clear area around the origin
@@ -59,7 +59,7 @@
   }
   const waterDepth = (x, z) => WL - terrainH(x, z);
   function slopeAt(x, z) { const e = 0.35; return Math.hypot(terrainH(x + e, z) - terrainH(x - e, z), terrainH(x, z + e) - terrainH(x, z - e)) / (2 * e); }
-  /* clay banks: patches of the shoreline you can dig with E */
+  /* clay banks: patches of the shoreline you can dig with F */
   function clayAt(x, z) {
     const T = TERR; if (!T) return false; const h = terrainH(x, z); if (h < WL - 0.55 || h > WL + 0.35 || inTown(x, z, 2)) return false;
     return fbm(x / 9, z / 9, T.seed + 77, 2) > 0.47;
@@ -225,7 +225,7 @@
     { id: 'hood', name: 'Fur Hood', needs: { rabbit_pelt: 3 }, station: 'table', desc: 'Sewn from rabbit pelts.' },
     { id: 'cape_lion', name: 'Lion Pelt Cape', needs: { lion_pelt: 1, fiber: 2 }, station: 'table', desc: 'Proof you won.' },
     { id: 'hoe', name: 'Hoe', needs: { branch: 2, stone: 1 }, desc: 'Tills soil into farm plots (Build tab).' },
-    { id: 'bucket', name: 'Bucket', needs: { plank: 3, fiber: 2 }, station: 'table', desc: 'Fill it at any water (E), then water your crops (E).' },
+    { id: 'bucket', name: 'Bucket', needs: { plank: 3, fiber: 2 }, station: 'table', desc: 'Fill it at any water (F), then water your crops (F).' },
     { id: 'dough', name: 'Dough', needs: { wheat: 3 }, station: 'table', desc: 'Bake it on a campfire into bread.' },
     { id: 'raw_brick', name: 'Mold Bricks ×2', needs: { clay: 3 }, out: 2, desc: 'Shape clay into bricks. Fire them in a brick kiln.' },
     { id: 'raw_tile', name: 'Mold Roof Tiles ×2', needs: { clay: 3 }, out: 2, desc: 'Shape clay into roof tiles. Fire them in a brick kiln.' },
@@ -256,24 +256,24 @@
   const BUILDS = {
     campfire: { name: 'Campfire', needs: { branch: 6, stone: 4 }, r: 0.6, h: 0.35, desc: 'Burns branches and logs. Cooks food and lights the night.' },
     crafting_table: { name: 'Crafting Table', needs: { log: 2, branch: 4, fiber: 2 }, r: 0.75, h: 0.85, desc: 'Unlocks clothing and other table recipes.' },
-    bed: { name: 'Bed', needs: { plank: 4, fiber: 8, log: 1 }, r: 0.7, h: 0.5, desc: 'E to sleep: heals you and sets where you wake up after dying.' },
+    bed: { name: 'Bed', needs: { plank: 4, fiber: 8, log: 1 }, r: 0.7, h: 0.5, desc: 'F to sleep: heals you and sets where you wake up after dying.' },
     log_floor: { name: 'Log Floor', needs: { plank: 6 }, r: 1.2, h: 0.22, piece: 'cell', shape: 'floor', desc: 'Plank floor on log joists. 2.4 m square, snaps to the grid.' },
     log_wall: { name: 'Log Wall', needs: { log: 3 }, r: 1.2, h: 2.6, piece: 'edge', shape: 'wall', desc: 'Stacked logs, one carried log at a time.' },
     log_window: { name: 'Log Wall, Window', needs: { log: 2, plank: 2 }, r: 1.2, h: 2.6, piece: 'edge', shape: 'window', desc: 'A log wall with a shuttered window.' },
-    log_doorway: { name: 'Log Wall, Door', needs: { log: 2, plank: 4 }, r: 1.2, h: 2.6, piece: 'edge', shape: 'doorway', desc: 'A log wall with a plank door. E opens and closes it.' },
+    log_doorway: { name: 'Log Wall, Door', needs: { log: 2, plank: 4 }, r: 1.2, h: 2.6, piece: 'edge', shape: 'doorway', desc: 'A log wall with a plank door. F opens and closes it.' },
     log_roof: { name: 'Thatch Roof', needs: { plank: 4, fiber: 6 }, r: 1.2, h: 0.3, piece: 'roof', shape: 'roof', desc: 'Sits on top of walls. Needs at least two walls around its square.' },
     log_fence: { name: 'Fence', needs: { branch: 4, log: 1 }, r: 1.2, h: 1.05, piece: 'edge', shape: 'fence', desc: 'Keeps animals in. People can climb over.' },
-    log_gate: { name: 'Fence Gate', needs: { plank: 3, branch: 3 }, r: 1.2, h: 1.05, piece: 'edge', shape: 'gate', desc: 'A gate for your fence. E opens and closes it.' },
+    log_gate: { name: 'Fence Gate', needs: { plank: 3, branch: 3 }, r: 1.2, h: 1.05, piece: 'edge', shape: 'gate', desc: 'A gate for your fence. F opens and closes it.' },
     town_banner: { name: 'Settlement Banner', needs: { plank: 2, branch: 4, fiber: 6 }, r: 0.35, h: 3.2, desc: 'Founds your settlement. Settlers move in when there are free beds within 30 m of it. One per player.' },
-    stockpile: { name: 'Stockpile', needs: { plank: 4, log: 1 }, r: 0.7, h: 0.7, desc: 'Settlers bring what they gather and harvest here. E takes everything that fits in your bags.' },
-    farm_plot: { name: 'Farm Plot', needs: {}, r: 0.6, h: 0.05, piece: 'plot', shape: 'plot', instant: true, tool: 'hoe', desc: 'Till a 1.2 m square of soil with a hoe. Then plant seeds in it with E.' },
+    stockpile: { name: 'Stockpile', needs: { plank: 4, log: 1 }, r: 0.7, h: 0.7, desc: 'Settlers bring what they gather and harvest here. F takes everything that fits in your bags.' },
+    farm_plot: { name: 'Farm Plot', needs: {}, r: 0.6, h: 0.05, piece: 'plot', shape: 'plot', instant: true, tool: 'hoe', desc: 'Till a 1.2 m square of soil with a hoe. Then plant seeds in it with F.' },
     brick_kiln: { name: 'Brick Kiln', needs: { clay: 10, stone: 8 }, r: 0.85, h: 1.5, desc: 'Fires bricks and roof tiles. Burns branches and logs.' },
     furnace: { name: 'Furnace', needs: { brick: 12, clay: 4, stone: 4 }, r: 0.8, h: 1.7, desc: 'Smelts iron ore into iron bars. Burns branches and logs.' },
     anvil: { name: 'Anvil', needs: { iron_bar: 3, log: 1 }, r: 0.55, h: 0.8, desc: 'Forge iron tools, weapons and armor here.' },
     brick_floor: { name: 'Brick Floor', needs: { brick: 8 }, r: 1.2, h: 0.22, piece: 'cell', shape: 'floor', mat: 'brick', desc: 'Laid brick paving. 2.4 m square, snaps to the grid.' },
     brick_wall: { name: 'Brick Wall', needs: { brick: 14 }, r: 1.2, h: 2.6, piece: 'edge', shape: 'wall', mat: 'brick', desc: 'A solid brick wall.' },
     brick_window: { name: 'Brick Wall, Window', needs: { brick: 10, plank: 2 }, r: 1.2, h: 2.6, piece: 'edge', shape: 'window', mat: 'brick', desc: 'A brick wall with a shuttered window.' },
-    brick_doorway: { name: 'Brick Wall, Door', needs: { brick: 10, plank: 4 }, r: 1.2, h: 2.6, piece: 'edge', shape: 'doorway', mat: 'brick', desc: 'A brick wall with a plank door. E opens and closes it.' },
+    brick_doorway: { name: 'Brick Wall, Door', needs: { brick: 10, plank: 4 }, r: 1.2, h: 2.6, piece: 'edge', shape: 'doorway', mat: 'brick', desc: 'A brick wall with a plank door. F opens and closes it.' },
     tile_roof: { name: 'Tile Roof', needs: { roof_tile: 10, plank: 4 }, r: 1.2, h: 0.3, piece: 'roof', shape: 'roof', mat: 'tile', desc: 'Fired clay tiles. Sits on top of walls.' }
   };
   /* stations that burn fuel and turn what you put in them into something else */
@@ -316,17 +316,36 @@
   function climbMode(b) { return (b.kind === 'palisade' || b.kind === 'fence') ? 'over' : (b.kind === 'prop' || b.kind === 'stall' || b.kind === 'well' || b.kind === 'floor' || b.kind === 'bed') ? 'top' : null; }
   /* building pieces on a 2.4 m grid */
   const GRID = 2.4, WALL_H = 2.6, WALL_T = 0.3;
-  function snapPiece(type, px, pz) {
+  function snapPiece(type, px, pz, lock) {
     const k = BUILDS[type] && BUILDS[type].piece; if (!k) return null;
     if (k === 'plot') { const P = 1.2, i = Math.floor(px / P), j = Math.floor(pz / P); return { x: (i + 0.5) * P, z: (j + 0.5) * P, rot: 0, slot: 'p:' + i + ':' + j, i, j }; }
     if (k === 'cell' || k === 'roof') { const i = Math.floor(px / GRID), j = Math.floor(pz / GRID); return { x: (i + 0.5) * GRID, z: (j + 0.5) * GRID, rot: 0, slot: (k === 'cell' ? 'f:' : 'r:') + i + ':' + j, i, j }; }
     const i = Math.round(px / GRID), j = Math.round(pz / GRID), ci = Math.floor(px / GRID), cj = Math.floor(pz / GRID);
-    if (Math.abs(pz - j * GRID) <= Math.abs(px - i * GRID)) return { x: (ci + 0.5) * GRID, z: j * GRID, rot: 0, slot: 'e:' + ci + ':' + j + ':h' };
+    if (lock === 'x' || (lock !== 'z' && Math.abs(pz - j * GRID) <= Math.abs(px - i * GRID))) return { x: (ci + 0.5) * GRID, z: j * GRID, rot: 0, slot: 'e:' + ci + ':' + j + ':h' };
     return { x: i * GRID, z: (cj + 0.5) * GRID, rot: Math.PI / 2, slot: 'e:' + i + ':' + cj + ':v' };
   }
   /* edges around grid cell i,j */
   const cellEdges = (i, j) => ['e:' + i + ':' + j + ':h', 'e:' + i + ':' + (j + 1) + ':h', 'e:' + i + ':' + j + ':v', 'e:' + (i + 1) + ':' + j + ':v'];
-  function pieceBoxes(type, x, z, rot, y0) { const L = pieceBoxes0(type, x, z, rot); if (y0) for (const b of L) b.y0 = y0; return L; }
+  /* fd: how far the foundation reaches down below y0, so raised floors and walls are solid to the ground */
+  function pieceBoxes(type, x, z, rot, y0, fd) { const L = pieceBoxes0(type, x, z, rot); fd = fd > 0 ? fd : 0; if (y0 || fd) for (const b of L) { if (fd && b.kind !== 'bed' && !b.door) { b.y0 = (y0 || 0) - fd; b.h += fd; } else b.y0 = y0 || 0; } return L; }
+  /* building level: pieces join the level of the building next to them; the foundation fills the gap down to the ground */
+  const LEVEL = { up: 0.45, down: 2.2, join: 3.5 };
+  function pieceLevel(type, x, z, rot, list) {
+    const B = BUILDS[type]; if (!B) return { y: null, why: 'none' };
+    if (type === 'bed') for (const f of list || []) { const FB = BUILDS[f.type]; if (FB && FB.shape === 'floor' && f.built !== false && f.built !== 0 && Math.abs(f.x - x) < 1.2 && Math.abs(f.z - z) < 1.2) return { y: +((f.y || 0) + 0.22).toFixed(2), fd: 0, why: '' }; }
+    if (B.piece === 'plot' || !B.piece) { const y = siteBase(type, x, z, rot); return { y, fd: 0, why: y === null ? 'steep' : '' }; }
+    const fp = footprint(type, x, z, rot); let lo = 1e9, hi = -1e9;
+    for (const b of fp) for (let u = 0; u <= 1; u += 0.5) for (let v = 0; v <= 1; v += 0.5) { const h = terrainH(b.x0 + (b.x1 - b.x0) * u, b.z0 + (b.z1 - b.z0) * v); lo = Math.min(lo, h); hi = Math.max(hi, h); }
+    let ref = null, bd = LEVEL.join;
+    for (const s of list || []) { const SB = BUILDS[s.type]; if (!SB || !SB.piece || SB.piece === 'plot' || s.y == null) continue; const d = Math.hypot(s.x - x, s.z - z); if (d < bd) { bd = d; ref = s; } }
+    if (B.piece === 'roof') return { y: ref ? ref.y : hi, fd: 0, why: '' };
+    if (lo < WL + 0.05) return { y: null, why: 'wet' };
+    const y = ref ? ref.y : hi;
+    if (hi - y > LEVEL.up) return { y: null, why: 'high' };
+    if (y - lo > LEVEL.down) return { y: null, why: 'low' };
+    return { y: +y.toFixed(2), fd: +Math.max(0, y - lo).toFixed(2), why: '' };
+  }
+  const LEVEL_WHY = { wet: 'The ground there is too wet to build on.', high: 'The ground rises too much here for this building level.', low: 'Too far above the ground here; the foundation would be too tall.', steep: 'The ground there is too steep or too wet to build on.' };
   function pieceBoxes0(type, x, z, rot) {
     const al = Math.abs(Math.sin(rot || 0)) < 0.5, H = GRID / 2;
     const seg = (a0, a1, t, h, kind, door) => { const o = al ? { x0: x + a0, x1: x + a1, z0: z - t, z1: z + t } : { x0: x - t, x1: x + t, z0: z + a0, z1: z + a1 }; o.h = h; o.kind = kind; if (door) o.door = true; return o; };
@@ -541,7 +560,7 @@
     return { trees, rocks, items, plants, nextId: id };
   }
 
-  const SHARED = { PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, CROPS, FARM, footprint, SETTLE, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, CROPS, FARM, footprint, SETTLE, pieceLevel, LEVEL_WHY, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

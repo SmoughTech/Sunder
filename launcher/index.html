@@ -114,6 +114,15 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
 {
   // Notes for builds already installed. New release notes come from the GitHub release text.
   const LOCAL_NOTES = [
+    { v: '0.12.0', items: [
+      'Controls: F is now use / pick up / loot, and C is kick. Crafting and building now sit beside your inventory (I or Tab).',
+      'Loot window: standing on a bag or a pile of items opens a list (F). Click what you want, or Take all.',
+      'Dropped and loose items now disappear after 2 minutes (logs and loot bags keep their own timers). Items that are part of the world stay.',
+      'Building levels itself: new floors and walls join the height of the building next to them, and a stone foundation fills the gap to the ground.',
+      'Walls: arrows on the ghost show which way a wall faces. R turns walls: nearest edge, east–west, or north–south.',
+      'Remove tool (Build tab): take down your own pieces. You get half the materials back, or everything you put into an unfinished site.',
+      'Fires, kilns and furnaces have a Put out button.',
+    ] },
     { v: '0.11.0', items: [
       'Settlements: build a Settlement Banner (Build tab, Settlement) at least 40 m outside the old town. Each player can found one, and they must be 70 m apart.',
       'Settlers: every free bed within 30 m of your banner attracts a settler. They walk in from the wilds, claim a bed, and sleep in it at night. Up to 10 per settlement.',

@@ -139,6 +139,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 #stafill{height:100%;width:100%;background:linear-gradient(90deg,#3a7a2a,#9ad060);transition:width .1s}
 #stawrap.low #stafill{background:linear-gradient(90deg,#8a5a1a,#e0a040)}
 #buffBox{display:inline-flex;align-items:center;gap:5px;margin-top:6px;padding:2px 7px 2px 2px;background:rgba(0,0,0,.4);border:1px solid rgba(159,208,138,.4);border-radius:3px;font:600 11px system-ui;color:#c8e8b8;pointer-events:auto}#buffBox img{width:24px;height:24px}#buffBox .bfw{width:4px;height:22px;background:rgba(255,255,255,.1);position:relative}#buffBox .bf{position:absolute;bottom:0;left:0;right:0;background:#9fd08a}
+#bossBar{position:fixed;left:50%;top:58px;transform:translateX(-50%);width:min(520px,60vw);text-align:center;pointer-events:none}#bossBar .nm{font:15px Georgia,serif;letter-spacing:.14em;color:#ffb8a0;text-shadow:0 2px 6px #000;margin-bottom:4px;text-transform:uppercase}#bossBar .bar{height:10px;background:rgba(0,0,0,.6);border:1px solid rgba(255,140,110,.5)}#bossBar .bar i{display:block;height:100%;background:linear-gradient(#d0402a,#8a2014);transition:width .2s}
 #lootPanel{position:fixed;left:calc(50% + 70px);top:22%;width:300px;max-height:56vh;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.6);pointer-events:auto;z-index:6}
 #lootPanel h3{margin:0;padding:8px 12px;font:normal 14px Georgia,serif;letter-spacing:.12em;color:var(--gold2);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
 #lootList{overflow-y:auto;padding:4px 0}#lootList .lrow{display:flex;align-items:center;gap:8px;padding:4px 12px;cursor:pointer;font:13px system-ui;color:#e8e0cc}
@@ -268,6 +269,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
   <div style="margin-top:10px;color:var(--dim);font-size:12px">You'll respawn naked near the clearing. Your bag stays where you fell.</div>
 </div></div>
 <div id="disc" class="overlay hidden"><div class="card" style="text-align:center"><h1 style="color:#e08a70">DISCONNECTED</h1><div class="tag" id="discMsg"></div><div class="btn" id="reconnectBtn">RECONNECT</div></div></div>
+<div id="bossBar" class="hidden"><div class="nm"></div><div class="bar"><i></i></div></div>
 <div id="lootPanel" class="hidden"><h3><span>LOOT</span><span><button class="mini" id="lootAll">Take all</button> <span style="cursor:pointer" id="lootClose">✕</span></span></h3><div id="lootList"></div><div class="lhint">Click an item to take it · <kbd>F</kbd> or <kbd>Esc</kbd> closes</div></div>
 <div id="inv" class="hidden"><div id="invPanel">
   <div id="invHead"><span class="t">INVENTORY</span><span class="sub">Drag onto a slot or the figure to equip · drag outside to drop · double-click to equip/unequip</span><button id="invClose">✕</button></div>
@@ -636,6 +638,11 @@ defItem('rabbit_stew', { name: 'Rabbit Stew', slot: null, cat: 'Meal', food: 50,
 defItem('smoked_venison', { name: 'Smoked Venison', slot: null, cat: 'Food', food: 28, desc: 'Smoked on a rack. Long-lasting energy.' });
 defItem('jerky', { name: 'Jerky', slot: null, cat: 'Food', food: 20, desc: 'Tough smoked meat. Keeps your stamina coming back.' });
 defItem('dried_mushroom', { name: 'Dried Mushrooms', slot: null, cat: 'Food', food: 10, desc: 'Smoked mushrooms. Light but lasting.' });
+defItem('minotaur_horn', { name: 'Minotaur Horn', slot: null, cat: 'Trophy', desc: 'Torn from the Minotaur. Proof of a hard fight.' });
+defItem('giant_tooth', { name: "Giant's Tooth", slot: null, cat: 'Trophy', desc: 'As big as your fist.' });
+defItem('eye_lens', { name: 'Giant Eye Lens', slot: null, cat: 'Trophy', desc: 'It still seems to follow you.' });
+defItem('centaur_hoof', { name: 'Centaur Hoof', slot: null, cat: 'Trophy', desc: 'Shod in iron, scarred from battle.' });
+defItem('knight_sigil', { name: "Black Knight's Sigil", slot: null, cat: 'Trophy', desc: 'Cut from the Black Knight\'s surcoat.' });
 defItem('cauldron', { name: 'Cauldron', slot: null, cat: 'Cooking', desc: 'Open a campfire (F) and hang this over it to cook soups and stews.' });
 defItem('clay', { name: 'Clay', slot: null, cat: 'Resource', desc: 'Dug from reddish clay banks along rivers and lakes (F). Mold it into bricks and roof tiles.' });
 defItem('raw_brick', { name: 'Unfired Brick', slot: null, cat: 'Resource', desc: 'Soft clay brick. Fire it in a brick kiln.' });
@@ -888,6 +895,12 @@ function resourceModel(id) {
   else if (id === 'vegetable_soup' || id === 'rabbit_stew') { g.add(mk(GEOS.bowl || (GEOS.bowl = new THREE.SphereGeometry(0.08, 10, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2)), mat(0x8a6440, { rough: 1 }), 0, 0.08, 0)); const f = mk(cyl(0.075, 0.075, 0.01, 10), mat(id === 'rabbit_stew' ? 0x7a4a24 : 0xb08a3a, { rough: 0.4 }), 0, 0.075, 0); g.add(f); for (let i = 0; i < 4; i++) g.add(mk(sph(0.014, 5), mat(i % 2 ? 0xe07a20 : (id === 'rabbit_stew' ? 0x9a5a3a : 0x4f8a2e)), rand(-0.04, 0.04), 0.082, rand(-0.04, 0.04))); }
   else if (id === 'smoked_venison' || id === 'jerky') { for (let i = 0; i < (id === 'jerky' ? 3 : 1); i++) { const b = mk(box(id === 'jerky' ? 0.16 : 0.18, 0.02, id === 'jerky' ? 0.035 : 0.1), mat(id === 'jerky' ? 0x5a2a18 : 0x6a3020, { rough: 0.8 }), 0, 0.012 + i * 0.02, (i - 1) * 0.03); b.rotation.y = i * 0.3; g.add(b); } }
   else if (id === 'dried_mushroom') { for (let i = 0; i < 3; i++) { const c = mk(sph(0.03, 6), mat(0x6a4a2a), (i - 1) * 0.05, 0.02, 0); c.scale.y = 0.4; g.add(c); } }
+  else if (id === 'chest') { const wd = mat(0x6a4a2a, { rough: 0.9 }), ir = mat(0x3a3a3e, { metal: 0.6 }); g.add(mk(box(0.9, 0.5, 0.6), wd, 0, 0.25, 0)); const lid = mk(cyl(0.3, 0.3, 0.9, 10, false), wd, 0, 0.5, 0); lid.rotation.z = Math.PI / 2; lid.scale.set(1, 1, 1); g.add(lid); for (const x of [-0.3, 0.3]) g.add(mk(box(0.06, 0.56, 0.64), ir, x, 0.32, 0)); g.add(mk(box(0.1, 0.12, 0.04), mat(0xc8a040, { metal: 0.8 }), 0, 0.45, 0.31)); }
+  else if (id === 'minotaur_horn') { const h = mk(cone(0.04, 0.3, 6), mat(0xe8dcc0), 0, 0.04, 0); h.rotation.z = Math.PI / 2 - 0.3; g.add(h); }
+  else if (id === 'giant_tooth') { const t = mk(cone(0.05, 0.16, 5), mat(0xf0e8d8), 0, 0.08, 0); g.add(t); }
+  else if (id === 'eye_lens') { const l = mk(sph(0.07, 12), mat(0xb8a0e8, { rough: 0.1, emissive: 0x4a2a8a }), 0, 0.04, 0); l.scale.y = 0.45; g.add(l); }
+  else if (id === 'centaur_hoof') { g.add(mk(cyl(0.06, 0.075, 0.08, 8), mat(0x2a2420), 0, 0.04, 0)); g.add(mk(cyl(0.077, 0.077, 0.015, 8), mat(0x6a6c72, { metal: 0.6 }), 0, 0.01, 0)); }
+  else if (id === 'knight_sigil') { g.add(mk(box(0.16, 0.01, 0.2), mat(0x1a1a1e), 0, 0.005, 0)); g.add(mk(box(0.07, 0.012, 0.07), mat(0xa02a22), 0, 0.012, 0)); }
   else if (id === 'cauldron') { g.add(mk(GEOS.potG || (GEOS.potG = new THREE.SphereGeometry(0.26, 12, 8, 0, Math.PI * 2, Math.PI * 0.35, Math.PI * 0.65)), mat(0x2a2a2e, { metal: 0.5, rough: 0.6 }), 0, 0.26, 0)); }
   else if (id === 'clay') { const c = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x9a6448, { rough: 1 })); c.scale.set(0.08, 0.05, 0.07); c.position.y = 0.03; g.add(c); const c2 = mk(GEOS.ico, mat(0x8a5a40, { rough: 1 })); c2.scale.set(0.05, 0.04, 0.05); c2.position.set(0.06, 0.03, 0.03); g.add(c2); }
   else if (id === 'raw_brick' || id === 'brick') { const m = mat(id === 'brick' ? 0xa4573c : 0x9a7058, { rough: 1 }); for (let i = 0; i < 2; i++) { const b = mk(box(0.22, 0.065, 0.1), m, 0, 0.033 + i * 0.066, 0); b.rotation.y = i * 0.15; g.add(b); } }
@@ -904,7 +917,7 @@ function resourceModel(id) {
   return g;
 }
 function buildItemModel(id) {
-  if (ITEMS[id] && !ITEMS[id].slot && id !== 'bag') return resourceModel(id);
+  if (id === 'chest' || (ITEMS[id] && !ITEMS[id].slot && id !== 'bag')) return resourceModel(id);
   if (['stone', 'branch', 'log', 'bag', 'fiber', 'bandage', 'plank', 'carcass_rabbit', 'carcass_chicken', 'carcass_deer', 'carcass_lion', 'carcass_horse', 'skinned_rabbit', 'plucked_chicken', 'venison', 'lion_meat', 'horse_meat', 'cooked_rabbit', 'roast_chicken', 'venison_steak', 'lion_steak', 'horse_steak', 'rabbit_pelt', 'deer_hide', 'lion_pelt', 'horse_hide', 'feather', 'charcoal', 'berries', 'mushroom', 'mushroom_cooked', 'carrot', 'carrot_cooked', 'onion', 'onion_cooked'].includes(id)) return resourceModel(id);
   const d = ITEMS[id]; if (!d) return new THREE.Group();
   if (d.slot === 'main' || d.slot === 'off') return weaponModel(id);
@@ -2066,7 +2079,7 @@ class Beast {
   applyImpulse(d, f) { this.flinchV.x += d.x * f * 0.15; this.flinchV.z += d.z * f * 0.15; }
   pain() { if (Math.random() < 0.6) beastCry(this); }
   die() { if (!this.alive) return; this.alive = false; this.state = 'dead'; this.fall = 0.001; this.deadT = 0; this.bite = -1; if (this.ring) this.ring.visible = false; }
-  knockdown() { } getUp() { } freeze() { } unfreeze() { } setCarry() { } rebuild() { } syncJoints() { } orient() { if (this.tag) this.tag.position.set(this.pos.x, this.D.bird ? 0.95 : (this.D.back || 0.5) + 0.95, this.pos.z); if (this.ring) { this.ring.position.set(this.pos.x, 0.02, this.pos.z); } }
+  knockdown() { } getUp() { } freeze() { } unfreeze() { } setCarry() { } rebuild() { } syncJoints() { } orient() { const gy = this.gy ?? GH(this.pos.x, this.pos.z); if (this.tag) this.tag.position.set(this.pos.x, gy + (this.D.bird ? 0.95 : (this.D.back || 0.5) + 0.95), this.pos.z); if (this.ring) { this.ring.position.set(this.pos.x, gy + 0.02, this.pos.z); } }
   dispose() { this.gone = true; if (this.scene) this.scene.remove(this.root); if (this.tag) this.scene.remove(this.tag); if (this.ring) this.scene.remove(this.ring); }
 }
 function beastCry(b) {
@@ -2077,10 +2090,174 @@ function beastCry(b) {
     case 'deer': SFX.tone({ f: 900, f2: 500, dur: 0.25, v: 0.08, type: 'triangle', pos: p }); break;
     case 'chicken': for (let i = 0; i < 3; i++) setTimeout(() => SFX.tone({ f: 1100 + Math.random() * 300, f2: 800, dur: 0.07, v: 0.07, type: 'square', pos: p }), i * 90); break;
     case 'rabbit': SFX.tone({ f: 1800, f2: 1400, dur: 0.08, v: 0.05, type: 'triangle', pos: p }); break;
+    case 'minotaur': case 'centaur': SFX.noise({ dur: 1.0, f: 200, f2: 90, q: 2.2, v: 0.5, type: 'lowpass', pos: p, a: 0.08 }); SFX.tone({ f: 95, f2: 60, dur: 0.9, v: 0.22, type: 'sawtooth', pos: p }); break;
+    case 'giant': SFX.tone({ f: 70, f2: 45, dur: 1.2, v: 0.3, type: 'sawtooth', pos: p }); SFX.noise({ dur: 1.0, f: 140, f2: 70, q: 1.5, v: 0.4, type: 'lowpass', pos: p, a: 0.1 }); break;
+    case 'eye': SFX.tone({ f: 300, f2: 900, dur: 0.8, v: 0.12, type: 'sine', pos: p }); SFX.tone({ f: 310, f2: 940, dur: 0.8, v: 0.08, type: 'triangle', pos: p }); break;
   }
 }
 /* a dead animal lying on its side, for carcass items */
 function carcassModel(sp) { const b = new Beast({ sp, scene: null, seed: 7 }); b.alive = false; b.state = 'dead'; b.fall = 1; b.pos.set(0, 0, 0); b.pose(0); const g = new THREE.Group(); g.add(b.root); return g; }
+/* ================= BOSSES ================= */
+// Big procedural monsters. They share the Beast interface (beast = true) so the net code,
+// name tags and hit effects treat them like animals; only the model and animation differ.
+const MONSTER_DEF = {
+  minotaur: { kind: 'biped', s: 1.55, skin: 0x5a3a26, cloth: 0x3a2a20, head: 'bull', weapon: 'labrys' },
+  giant: { kind: 'biped', s: 2.45, skin: 0xc8957a, cloth: 0x6a5238, head: 'giant', weapon: 'trunk' },
+  centaur: { kind: 'centaur', s: 1.15, skin: 0xd0a080, coat: 0x6a3e22, weapon: 'greataxe' },
+  eye: { kind: 'eye', s: 1.0, skin: 0xe8e0d0, iris: 0x7a3aa8 }
+};
+const isMonster = sp => !!MONSTER_DEF[sp];
+class Monster {
+  constructor(o) {
+    this.sp = o.sp; this.D = MONSTER_DEF[o.sp]; this.scene = scene; this.beast = true; this.monster = true; this.net = true;
+    this.pos = (o.pos || new V3()).clone(); this.vel = new V3(); this.yaw = 0; this.faceYaw = 0; this.rYaw = 0; this.gy = undefined;
+    this.alive = true; this.state = 'active'; this.gone = false; this.deadT = 0; this.fall = 0; this.bite = -1; this.casting = false; this.castA = 0;
+    this.missing = new Set(); this.equip = {}; this.combat = { st: 'idle', dir: 'right' }; this.hp = 100; this.flinch = new V3(); this.flinchV = new V3();
+    this.joints = {}; this.prevJ = {}; for (const n of JOINTS) { this.joints[n] = new V3(); this.prevJ[n] = new V3(); }
+    this.rag = null; this.cape = null; this.weaponObj = null; this.offObj = null; this.ring = null; this.tag = null; this.rider = 0; this.sleeping = false;
+    this.phase = 0; this.speed = 0; this.t = Math.random() * 10;
+    this.build(); scene.add(this.root);
+  }
+  M(c, o) { return new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.9 }, o || {})); }
+  part(parent, geo, mat, x, y, z) { const m = new THREE.Mesh(geo, mat); m.position.set(x || 0, y || 0, z || 0); m.castShadow = true; parent.add(m); return m; }
+  piv(parent, x, y, z) { const g = new THREE.Group(); g.position.set(x || 0, y || 0, z || 0); parent.add(g); return g; }
+  weapon(hand, kind) {
+    const wd = this.M(0x4a3424), ir = this.M(0x55575c, { metalness: 0.6, roughness: 0.45 });
+    if (kind === 'labrys') { this.part(hand, new THREE.CylinderGeometry(0.035, 0.04, 1.5, 6), wd, 0, -0.1, 0); for (const sd of [-1, 1]) { const b = this.part(hand, new THREE.CylinderGeometry(0.28, 0.28, 0.04, 3, 1, false, 0, Math.PI), ir, sd * 0.14, 0.52, 0); b.rotation.set(0, sd > 0 ? 0 : Math.PI, Math.PI / 2); } }
+    else if (kind === 'trunk') { const t = this.part(hand, new THREE.CylinderGeometry(0.09, 0.16, 1.4, 7), this.M(0x5a3f28), 0, 0.15, 0); for (let i = 0; i < 3; i++) this.part(hand, new THREE.CylinderGeometry(0.02, 0.03, 0.3, 4), this.M(0x5a3f28), Math.cos(i * 2) * 0.12, 0.6 + i * 0.1, Math.sin(i * 2) * 0.12).rotation.z = 0.8; }
+    else if (kind === 'greataxe') { this.part(hand, new THREE.CylinderGeometry(0.03, 0.035, 1.6, 6), wd, 0, 0.05, 0); const b = this.part(hand, new THREE.CylinderGeometry(0.34, 0.34, 0.035, 3, 1, false, 0, Math.PI * 0.9), ir, 0.16, 0.66, 0); b.rotation.set(0, 0, Math.PI / 2); }
+  }
+  arm(parent, side, skin, len) {
+    const sh = this.piv(parent, side * 0.27, 0.5, 0); this.part(sh, new THREE.SphereGeometry(0.1, 8, 6), skin);
+    this.part(sh, new THREE.CylinderGeometry(0.075, 0.065, len, 7), skin, 0, -len / 2, 0); const el = this.piv(sh, 0, -len, 0);
+    this.part(el, new THREE.CylinderGeometry(0.065, 0.055, len * 0.95, 7), skin, 0, -len * 0.47, 0); const hand = this.piv(el, 0, -len * 0.95, 0); this.part(hand, new THREE.SphereGeometry(0.07, 7, 5), skin);
+    return { sh, el, hand };
+  }
+  build() {
+    const D = this.D, r = this.root = new THREE.Group(), body = this.body = this.piv(r, 0, 0, 0); body.scale.setScalar(D.s);
+    const skin = this.M(D.skin), cloth = this.M(D.cloth || 0x3a2a20);
+    if (D.kind === 'biped') {
+      const hips = this.hips = this.piv(body, 0, 0.95, 0); this.part(hips, new THREE.BoxGeometry(0.42, 0.22, 0.26), cloth);
+      this.legs = [-1, 1].map(sd => { const h = this.piv(hips, sd * 0.13, -0.05, 0); this.part(h, new THREE.CylinderGeometry(0.1, 0.085, 0.46, 7), D.head === 'bull' ? skin : cloth, 0, -0.23, 0); const k = this.piv(h, 0, -0.46, 0); this.part(k, new THREE.CylinderGeometry(0.08, 0.065, 0.44, 7), skin, 0, -0.22, 0); this.part(k, D.head === 'bull' ? new THREE.CylinderGeometry(0.07, 0.09, 0.1, 6) : new THREE.BoxGeometry(0.14, 0.08, 0.24), this.M(0x2a2420), 0, -0.45, 0.03); return { h, k }; });
+      const torso = this.torso = this.piv(hips, 0, 0.1, 0); this.part(torso, new THREE.BoxGeometry(0.56, 0.62, 0.32), skin, 0, 0.3, 0); this.part(torso, new THREE.BoxGeometry(0.5, 0.16, 0.34), cloth, 0, 0.04, 0);
+      if (D.head === 'giant') { this.part(torso, new THREE.SphereGeometry(0.3, 10, 8), skin, 0, 0.2, 0.06).scale.set(1, 0.9, 0.8); }
+      const neck = this.neck = this.piv(torso, 0, 0.66, 0);
+      if (D.head === 'bull') { const h = this.part(neck, new THREE.BoxGeometry(0.26, 0.26, 0.3), skin, 0, 0.13, 0.04); this.part(neck, new THREE.BoxGeometry(0.2, 0.16, 0.18), this.M(0x3a261a), 0, 0.07, 0.24);
+        for (const sd of [-1, 1]) { const hn = this.part(neck, new THREE.ConeGeometry(0.045, 0.34, 6), this.M(0xe8dcc0), sd * 0.2, 0.28, 0.02); hn.rotation.z = -sd * 1.0; } this.part(neck, new THREE.TorusGeometry(0.05, 0.012, 5, 10), this.M(0xc8a040, { metalness: 0.7 }), 0, 0.02, 0.33); }
+      else { this.part(neck, new THREE.SphereGeometry(0.17, 10, 8), skin, 0, 0.16, 0.02); this.part(neck, new THREE.BoxGeometry(0.22, 0.14, 0.12), this.M(0x6a4a2a), 0, 0.06, 0.12); for (const sd of [-1, 1]) this.part(neck, new THREE.SphereGeometry(0.022, 5, 4), this.M(0x1a1410), sd * 0.06, 0.2, 0.16); }
+      this.arms = [-1, 1].map(sd => this.arm(torso, sd, skin, 0.36));
+      this.weapon(this.arms[1].hand, D.weapon); this.headY = 1.95;
+    } else if (D.kind === 'centaur') {
+      const coat = this.M(D.coat), hoof = this.M(0x2a2420);
+      const barrel = this.hips = this.piv(body, 0, 1.15, 0); this.part(barrel, new THREE.SphereGeometry(1, 12, 9), coat).scale.set(0.34, 0.36, 0.8);
+      this.legs = []; for (const fz of [0.55, -0.55]) for (const sd of [-1, 1]) { const h = this.piv(barrel, sd * 0.2, -0.15, fz); this.part(h, new THREE.CylinderGeometry(0.09, 0.06, 0.52, 7), coat, 0, -0.26, 0); const k = this.piv(h, 0, -0.52, 0); this.part(k, new THREE.CylinderGeometry(0.05, 0.045, 0.46, 6), coat, 0, -0.23, 0); this.part(k, new THREE.CylinderGeometry(0.055, 0.065, 0.08, 6), hoof, 0, -0.48, 0); this.legs.push({ h, k, front: fz > 0, sd }); }
+      const tail = this.part(barrel, new THREE.CylinderGeometry(0.06, 0.02, 0.7, 5), this.M(0x2a1a10), 0, -0.1, -0.95); tail.rotation.x = -0.6;
+      const torso = this.torso = this.piv(barrel, 0, 0.25, 0.62); this.part(torso, new THREE.BoxGeometry(0.46, 0.62, 0.28), skin, 0, 0.32, 0); this.part(torso, new THREE.BoxGeometry(0.5, 0.3, 0.32), this.M(0x5a4a3a, { metalness: 0.3 }), 0, 0.46, 0);
+      const neck = this.neck = this.piv(torso, 0, 0.68, 0); this.part(neck, new THREE.SphereGeometry(0.15, 10, 8), skin, 0, 0.14, 0); this.part(neck, new THREE.BoxGeometry(0.3, 0.16, 0.32), this.M(0x2a1a10), 0, 0.22, -0.04);
+      this.arms = [-1, 1].map(sd => this.arm(torso, sd, skin, 0.3)); this.weapon(this.arms[1].hand, 'greataxe'); this.headY = 2.3;
+    } else {
+      const eye = this.eyeG = this.piv(body, 0, 2.1, 0); this.part(eye, new THREE.SphereGeometry(0.75, 20, 14), skin);
+      this.iris = this.part(eye, new THREE.SphereGeometry(0.34, 16, 10), this.M(D.iris, { emissive: D.iris, emissiveIntensity: 0.3 }), 0, 0, 0.55); this.iris.scale.z = 0.4;
+      this.part(eye, new THREE.SphereGeometry(0.15, 10, 8), this.M(0x0a0608), 0, 0, 0.66).scale.z = 0.4;
+      for (const sd of [-1, 1]) { const lid = this.part(eye, new THREE.SphereGeometry(0.79, 16, 8, 0, Math.PI * 2, 0, 0.9), this.M(0x6a4a5a), 0, 0, 0); lid.rotation.x = sd > 0 ? -0.15 : Math.PI + 0.15; }
+      this.tents = []; for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2, segs = []; let p = this.piv(eye, Math.cos(a) * 0.45, -0.55, Math.sin(a) * 0.45); for (let k = 0; k < 5; k++) { this.part(p, new THREE.SphereGeometry(0.09 - k * 0.013, 7, 5), this.M(0x6a4a5a)); segs.push(p); p = this.piv(p, 0, -0.17, 0); } this.tents.push({ segs, a }); }
+      this.glow = glowSprite(D.iris, 2.2); this.glow.position.set(0, 0, 0.9); eye.add(this.glow); this.headY = 2.9;
+    }
+  }
+  saddle(out) { return out.copy(this.pos); }
+  die() { if (!this.alive) return; this.alive = false; this.state = 'dead'; this.fall = 0.001; this.deadT = 0; this.bite = -1; if (this.ring) this.ring.visible = false; }
+  netUpdate(dt) {
+    if (this.gone) return; this.t += dt;
+    const lp = this._lp || (this._lp = this.pos.clone()); const md = Math.hypot(this.pos.x - lp.x, this.pos.z - lp.z); lp.copy(this.pos);
+    const ms = dt > 0 && md < 4 ? md / dt : 0; this.speed += (Math.min(ms, 16) - this.speed) * Math.min(1, dt * 6);
+    if (this.state === 'dead') { this.deadT += dt; this.fall = Math.min(1, this.fall + dt * 1.4); }
+    if (this.bite >= 0) { this.bite += dt; if (this.bite > 0.6) this.bite = -1; }
+    this.castA += ((this.casting ? 1 : 0) - this.castA) * Math.min(1, dt * 5);
+    this.rYaw += angWrap(this.yaw - this.rYaw) * Math.min(1, dt * 6); this.pose(dt);
+  }
+  pose(dt) {
+    const D = this.D, r = this.root, sp = this.speed, mv = clamp(sp / 2, 0, 1), s = D.s;
+    const gy = this.gy ?? GH(this.pos.x, this.pos.z); r.position.set(this.pos.x, gy, this.pos.z); r.rotation.set(0, this.rYaw, 0);
+    this.phase += dt * sp / (D.kind === 'centaur' ? 2.4 : 1.1 * s) * Math.PI * 2; const ph = this.phase;
+    const sw = this.bite >= 0 ? this.bite / 0.6 : -1, ca = this.castA;
+    if (D.kind === 'eye') {
+      const e = this.eyeG; e.position.y = 2.1 + Math.sin(this.t * 1.6) * 0.15 - (this.fall > 0 ? ease(this.fall) * 1.6 : 0); e.rotation.x = this.fall > 0 ? ease(this.fall) * 1.2 : Math.sin(this.t * 0.7) * 0.06;
+      this.iris.material.emissiveIntensity = 0.3 + ca * 1.6 + (this.alive ? 0 : -0.3); this.glow.material.opacity = 0.25 + ca * 0.7; this.glow.visible = this.alive; const pul = 1 + ca * 0.08 * Math.sin(this.t * 20); e.scale.setScalar(pul);
+      for (const T of this.tents) T.segs.forEach((p, k) => { if (k) { p.rotation.x = Math.sin(this.t * 2.2 + T.a * 3 + k * 0.7) * 0.35; p.rotation.z = Math.cos(this.t * 1.9 + T.a * 2 + k) * 0.3; } });
+    } else {
+      const fall = this.fall > 0 ? ease(this.fall) : 0; this.body.rotation.x = -fall * Math.PI / 2 * 0.98; this.body.position.y = fall * 0.25 * s;
+      if (D.kind === 'biped') {
+        this.legs.forEach((L, i) => { const p = ph + i * Math.PI; L.h.rotation.x = Math.sin(p) * 0.55 * mv; L.k.rotation.x = Math.max(0, -Math.cos(p)) * 0.8 * mv; });
+        this.hips.position.y = 0.95 - Math.abs(Math.sin(ph)) * 0.04 * mv; this.torso.rotation.y = Math.sin(ph) * 0.12 * mv;
+        this.torso.rotation.x = 0.08 + (sw >= 0 ? (sw < 0.45 ? -0.25 * sw / 0.45 : 0.45 * Math.sin((sw - 0.45) / 0.55 * Math.PI)) : 0) + ca * -0.15;
+      } else {
+        this.legs.forEach(L => { const p = ph + (L.front ? 0 : Math.PI) + (L.sd > 0 ? Math.PI / 2 : 0); L.h.rotation.x = Math.sin(p) * 0.6 * mv; L.k.rotation.x = Math.max(0, Math.cos(p)) * 0.9 * mv; });
+        this.hips.position.y = 1.15 + Math.abs(Math.sin(ph)) * 0.05 * mv; this.torso.rotation.x = -0.1 + (sw >= 0 ? 0.4 * Math.sin(sw * Math.PI) : 0);
+      }
+      const [aL, aR] = this.arms; const swing = Math.sin(ph) * 0.4 * mv;
+      aL.sh.rotation.set(-swing - ca * 2.6, 0, -0.15 - ca * 0.3); aL.el.rotation.x = -0.3 - ca * 0.4;
+      let rx = swing * 0.6 - 0.2, ez = -0.5;
+      if (sw >= 0) { rx = sw < 0.45 ? -2.8 * sw / 0.45 : -2.8 + 3.6 * Math.min(1, (sw - 0.45) / 0.2); ez = -0.3; }
+      aR.sh.rotation.set(rx - ca * 2.4, 0, 0.15 + ca * 0.3); aR.el.rotation.x = ez - ca * 0.3; aR.hand.rotation.x = 1.3;
+      if (this.neck) this.neck.rotation.x = -0.1 + ca * -0.3;
+    }
+    // points the rest of the game uses (tags, blood, rings)
+    const top = this.root.localToWorld(_mT.set(0, D.kind === 'eye' ? 2.9 : (this.headY + 0.2) * s, 0));
+    this.joints.headTop.copy(top); this.joints.pelvis.set(this.pos.x, gy + (D.kind === 'eye' ? 2.1 : 1.0 * s), this.pos.z); this.joints.neck.copy(this.joints.pelvis).lerp(top, 0.75); this.joints.sternum.copy(this.joints.pelvis).lerp(top, 0.5);
+    for (const n of ['face', 'shL', 'shR', 'elL', 'elR', 'haL', 'haR']) this.joints[n].copy(this.joints.sternum); for (const n of ['hipL', 'hipR', 'knL', 'knR', 'ftL', 'ftR', 'toL', 'toR']) this.joints[n].copy(this.joints.pelvis);
+  }
+  applyImpulse(d, f) { } pain() { if (Math.random() < 0.4) beastCry(this); } knockdown() { } getUp() { } freeze() { } unfreeze() { } setCarry() { } rebuild() { } syncJoints() { }
+  orient() { if (this.tag) this.tag.position.set(this.pos.x, this.joints.headTop.y + 0.5, this.pos.z); if (this.ring) this.ring.position.set(this.pos.x, (this.gy ?? GH(this.pos.x, this.pos.z)) + 0.02, this.pos.z); }
+  dispose() { this.gone = true; scene.remove(this.root); if (this.tag) scene.remove(this.tag); if (this.ring) scene.remove(this.ring); }
+}
+const _mT = new V3();
+
+/* ground telegraphs: rings fill in, then land; a charge shows its lane */
+const Tele = {
+  list: [],
+  ring(e) {
+    const g = new THREE.Group(), col = e.zap ? 0x9a8aff : 0xff5a2a; const y = GH(e.x, e.z) + 0.06;
+    const out = new THREE.Mesh(new THREE.RingGeometry(e.r * 0.96, e.r, 48), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
+    const fill = new THREE.Mesh(new THREE.CircleGeometry(e.r, 48), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide }));
+    for (const m of [out, fill]) { m.rotation.x = -Math.PI / 2; g.add(m); } g.position.set(e.x, y, e.z); scene.add(g);
+    this.list.push({ g, fill, out, t: 0, dur: e.t, kind: 'ring' });
+  },
+  lane(e) {
+    const g = new THREE.Group(); const len = e.len, w = e.w; const geo = new THREE.PlaneGeometry(w, 1); geo.translate(0, 0.5, 0);
+    const base = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xff5a2a, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide })); base.scale.y = len;
+    const fill = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xff5a2a, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide })); fill.scale.y = 0.01;
+    for (const m of [base, fill]) { m.rotation.x = -Math.PI / 2; g.add(m); } g.position.set(e.x, GH(e.x, e.z) + 0.07, e.z); g.rotation.y = Math.atan2(e.dx, e.dz) + Math.PI; scene.add(g);
+    this.list.push({ g, fill, out: base, t: 0, dur: e.t, kind: 'lane', len });
+  },
+  step(dt) {
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const T = this.list[i]; T.t += dt; const f = clamp(T.t / T.dur, 0, 1);
+      if (T.kind === 'ring') { T.fill.scale.setScalar(0.05 + 0.95 * f); T.fill.material.opacity = 0.1 + 0.5 * f; T.out.material.opacity = 0.5 + 0.5 * Math.abs(Math.sin(T.t * (6 + f * 14))); }
+      else { T.fill.scale.y = Math.max(0.01, T.len * f); }
+      if (T.t > T.dur + 0.15) { scene.remove(T.g); this.list.splice(i, 1); }
+    }
+  }
+};
+
+/* boss camps: tents, a banner, and the chest that stays locked while the boss lives */
+const CAMP_COL = { knight: 0x2a2a30, minotaur: 0x7a2a1a, giant: 0x5a6a3a, eye: 0x4a2a6a, centaur: 0x8a6a2a };
+const Camps = {
+  list: new Map(),
+  load(pois) { for (const c of this.list.values()) scene.remove(c.g); this.list.clear(); for (const p of pois) this.set(p); },
+  set(p) {
+    let c = this.list.get(p.id);
+    if (!c) {
+      const g = new THREE.Group(); const y0 = GH(p.x, p.z); g.position.set(p.x, y0, p.z); const cloth = mat(CAMP_COL[p.type] || 0x5a4a3a, { rough: 1 }), wd = mat(0x4a3424);
+      for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2 + 0.5, x = Math.cos(a) * 8, z = Math.sin(a) * 8, tent = mk(new THREE.ConeGeometry(1.6, 2.2, 4), cloth, x, GH(p.x + x, p.z + z) - y0 + 1.1, z); tent.rotation.y = a + Math.PI / 4; tent.castShadow = true; g.add(tent); }
+      const pole = mk(cyl(0.05, 0.06, 3.6, 6), wd, -2.2, 1.8, -1.2); g.add(pole); const ban = mk(box(0.8, 1.2, 0.02), cloth, -1.8, 2.8, -1.2); g.add(ban); g.add(mk(sph(0.14, 8), mat(0xe8dcc0), -2.2, 3.7, -1.2));
+      for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28; const st = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x6d6a64), 3 + Math.cos(a) * 0.5, 0.08, 2 + Math.sin(a) * 0.5); st.scale.set(0.12, 0.09, 0.11); g.add(st); }
+      for (const [x, z] of [[-3.5, 2.5], [3.2, -2.8]]) g.add(mk(box(0.7, 0.6, 0.7), mat(0x7a5a3a), x, GH(p.x + x, p.z + z) - y0 + 0.3, z));
+      const chest = resourceModel('chest'); chest.scale.setScalar(1.3); const lock = new THREE.Group(); for (const x of [-0.25, 0.25]) lock.add(mk(box(0.05, 0.05, 0.9), mat(0x3a3a3e, { metal: 0.7 }), x, 0.5, 0)); lock.add(mk(box(0.16, 0.18, 0.08), mat(0x8a8a90, { metal: 0.8 }), 0, 0.42, 0.42)); chest.add(lock); g.add(chest);
+      scene.add(g); c = { g, chest, poi: p }; this.list.set(p.id, c);
+    }
+    c.poi = p; c.chest.visible = p.state !== 'open';
+  }
+};
 /* ================= MULTIPLAYER WORLD (client) ================= */
 const SH = window.SHARED;
 const CST_N = ['idle', 'windup', 'strike', 'recover', 'block', 'stagger'];
@@ -2278,8 +2455,8 @@ const Items = {
   },
   set(d) {
     let it = this.map.get(d.id);
-    if (!it) { const obj = buildItemModel(d.type); obj.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(obj); it = { id: d.id, type: d.type, obj, tx: d.x, ty: d.y, tz: d.z }; this.map.set(d.id, it); obj.position.set(d.x, d.y, d.z); }
-    it.tx = d.x; it.ty = d.y; it.tz = d.z; it.rest = !!d.rest; it.owner = d.owner; it.ry = d.ry || 0; if (d.inv) it.inv = d.inv; if (UI.lootOpen) UI.renderLoot();
+    if (!it) { const obj = buildItemModel(d.chest ? 'chest' : d.type); obj.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(obj); it = { id: d.id, type: d.type, obj, tx: d.x, ty: d.y, tz: d.z }; this.map.set(d.id, it); obj.position.set(d.x, d.y, d.z); }
+    it.tx = d.x; it.ty = d.y; it.tz = d.z; it.rest = !!d.rest; it.owner = d.owner; it.ry = d.ry || 0; if (d.inv) it.inv = d.inv; it.chest = !!d.chest; it.label = d.label; if (UI.lootOpen) UI.renderLoot();
     if (d.type === 'bag' && d.dl !== undefined) {
       it.expire = performance.now() / 1000 + d.dl; it.life = d.dt || 300;
       if (!it.ring) { it.ringCv = document.createElement('canvas'); it.ringCv.width = it.ringCv.height = 64; it.ring = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(it.ringCv), transparent: true, depthWrite: false })); it.ring.scale.set(0.42, 0.42, 0.42); it.ring.renderOrder = 4; scene.add(it.ring); it.ringQ = -1; }
@@ -2315,6 +2492,7 @@ function makeTag(text, color) {
 function tagColor(e) { if (e.flagged) return '#ff5a4a'; if (e.look.team === 'bandit') return '#ff8a6a'; if (e.look.team === 'law') return '#8fc0ff'; if (e.look.kind === 'player') return e.id === Net.myId ? '#f3d998' : '#ffffff'; return '#d8d0bc'; }
 function refreshTag(e) {
   const c = e.c; if (c.tag) { c.scene.remove(c.tag); c.tag = null; }
+  if (c.monster) { c.tag = makeTag(e.look.name, '#ff8a6a'); c.tag.scale.multiplyScalar(1.3); c.scene.add(c.tag); return; }
   if (c.beast) { if (!e.look.owner) return; c.tag = makeTag(`${e.look.owner}'s ${e.look.name.toLowerCase()}`, e.look.owner === Net.name ? '#b8f0a0' : '#d8d0b8'); c.tag.scale.multiplyScalar(0.8); c.scene.add(c.tag); return; }
   if (e.look.job) { c.tag = makeTag(`${e.look.name} · ${e.look.job}` + (e.flagged ? ' ⚑' : ''), e.flagged ? '#ff5a4a' : e.look.home === Net.name ? '#b8f0a0' : '#d8d0b8'); c.tag.scale.multiplyScalar(0.85); c.scene.add(c.tag); return; }
   if (e.look.kind === 'civ' && !e.flagged) return;
@@ -2327,7 +2505,7 @@ function onLook(L) {
   let e = Net.chars.get(L.id);
   if (L.sp) {
     if (e && e.c.beast) { e.look = L; refreshTag(e); return e; }
-    const c = new Beast({ sp: L.sp, seed: L.id * 7919 }); e = { id: L.id, c, look: L, buf: [], flagged: false, seen: 0, hp: 100 }; Net.chars.set(L.id, e); refreshTag(e);
+    const c = isMonster(L.sp) ? new Monster({ sp: L.sp }) : new Beast({ sp: L.sp, seed: L.id * 7919 }); e = { id: L.id, c, look: L, buf: [], flagged: false, seen: 0, hp: 100 }; Net.chars.set(L.id, e); refreshTag(e);
     if (L.st === 'dead') c.die(); return e;
   }
   if (!e) {
@@ -2358,7 +2536,7 @@ function removeChar(id) { const e = Net.chars.get(id); if (!e) return; e.c.dispo
 function applyRow(e, r, isMe) {
   const c = e.c; const st = ST_N[r[6]];
   if (c.beast) {
-    c.rider = r[22] || 0; e.hp = r[12];
+    c.rider = r[22] || 0; e.hp = r[12]; c.casting = !!(r[14] & 512);
     if (!(c.rider && c.rider === Net.myId && Net.ride)) { c.vel.set(r[4], 0, r[5]); c.pos.set(r[1], 0, r[2]); c.yaw = r[3]; c.gy = r[16] || 0; }
     if (st === 'dead' && c.alive) c.die(); if (r[15] >= 0 && r[15] < 0.2 && c.bite < 0) c.bite = r[15];
     return;
@@ -2574,6 +2752,10 @@ function onEvent(e) {
     case 'rock': if (e.gone) Rocks.remove(e.id); else if (e.r) Rocks.add(e.r); break;
     case 'dig': { const p = new V3(e.x, GH(e.x, e.z) + 0.1, e.z); SFX.noise({ dur: 0.22, f: 500, f2: 200, q: 0.9, v: 0.3, type: 'lowpass', pos: p }); for (let i = 0; i < 10; i++) FXS.spawn(p, rand(-1, 1), rand(1, 2.5), rand(-1, 1), pick([0x8f6048, 0x7a5038, 0x9a6a50]), rand(0.3, 0.6), 9); break; }
     case 'item': Items.set(e.i); break;
+    case 'ring': Tele.ring(e); break;
+    case 'tele': Tele.lane(e); break;
+    case 'poi': Camps.set(e.p); break;
+    case 'bcast': { const t = Net.chars.get(e.id); if (t) SFX.noise({ dur: 0.7, f: 160, f2: 80, q: 1.4, v: 0.4, type: 'lowpass', pos: t.c.pos.clone(), a: 0.1 }); break; }
     case 'igone': Items.remove(e.id); break;
     case 'craft': { const t = Net.chars.get(e.id); if (t) { SFX.pickup(); for (let i = 0; i < 10; i++) FXS.spawn(t.c.joints.haR, rand(-1, 1), rand(0, 2), rand(-1, 1), 0xf3d998, 0.4); } break; }
     case 'plant': Plants.set(e.p); break;
@@ -2605,7 +2787,7 @@ function onMsg(m) {
   switch (m.t) {
     case 'welcome':
       World.build(); if (m.seed != null) World.setTerrain(m.seed); resetWorld(); Net.connected = true; Net.serverName = m.name; Net.time = m.time; Net.dayLen = m.dayLen; Net.timeAt = performance.now() / 1000;
-      Trees.load(m.trees); Rocks.load(m.rocks); for (const it of m.items) Items.set(it); Plants.load(m.plants || []); Structs.load(m.structs || []);
+      Trees.load(m.trees); Rocks.load(m.rocks); for (const it of m.items) Items.set(it); Plants.load(m.plants || []); Structs.load(m.structs || []); Camps.load(m.pois || []);
       for (const L of m.chars) onLook(L);
       UI.connected(); break;
     case 'you': {
@@ -3063,6 +3245,8 @@ const Shots = {
   spawn(e) {
     let mesh;
     if (e.type === 'arrow' || e.type === 'bolt') mesh = arrowMesh(e.type === 'bolt');
+    else if (e.type === 'boulder') { mesh = new THREE.Group(); const b = mk(new THREE.DodecahedronGeometry(0.55, 0), mat(0x7d7a74, { rough: 1 })); b.castShadow = true; mesh.add(b); }
+    else if (e.type === 'spark') { mesh = new THREE.Group(); mesh.add(mk(sph(0.16, 10), mat(0xd0c0ff, { emissive: 0x8a6aff }))); mesh.add(glowSprite(0x9a7aff, 1.3)); }
     else if (e.type === 'fire') { mesh = new THREE.Group(); mesh.add(mk(sph(0.12, 10), mat(0xffa040, { emissive: 0xff6a1a }))); mesh.add(glowSprite(0xff7a2a, 1.0)); }
     else { mesh = new THREE.Group(); const c = mk(cone(0.05, 0.32, 6), MAT_ICE); c.position.y = -0.16; mesh.add(c); mesh.add(glowSprite(0x8fe3ff, 0.5)); }
     const s = { id: e.id, type: e.type, mesh, pos: new V3(e.x, e.y, e.z), vel: new V3(e.vx, e.vy, e.vz), g: e.g, age: 0 };
@@ -3378,7 +3562,7 @@ const UI = {
     const nm = id => (ITEMS[id] || { name: id }).name; let h = ''; const loose = L.filter(i => i.type !== 'bag');
     if (loose.length) { h += `<div class="lhead"><span>On the ground</span></div>`; const groups = new Map(); for (const it of loose) { const g = groups.get(it.type) || []; g.push(it); groups.set(it.type, g); }
       for (const [type, g] of groups) h += `<div class="lrow" data-id="${g[0].id}"><img src="${icon(type)}" alt=""><span>${nm(type)}${SH.ITEMS[type] && SH.ITEMS[type].heavy ? ' <span style="color:var(--dim)">(butcher with a knife)</span>' : ''}</span><span class="n">${g.length > 1 ? '×' + g.length : ''}</span></div>`; }
-    for (const b of L.filter(i => i.type === 'bag')) { h += `<div class="lhead"><span>${b.owner ? escH(b.owner) + "'s bag" : 'Bag'}${b.owner && b.owner !== Net.name ? ' <span style="color:#ff8a70">· crime</span>' : ''}</span></div>`; (b.inv || []).forEach((s, i) => { h += `<div class="lrow sub" data-id="${b.id}" data-idx="${i}"><img src="${icon(s.id)}" alt=""><span>${nm(s.id)}</span><span class="n">${s.n > 1 ? '×' + s.n : ''}</span></div>`; }); }
+    for (const b of L.filter(i => i.type === 'bag')) { h += `<div class="lhead"><span>${b.chest ? escH(b.label || 'Chest') + ' chest' : b.owner ? escH(b.owner) + "'s bag" : 'Bag'}${b.owner && b.owner !== Net.name ? ' <span style="color:#ff8a70">· crime</span>' : ''}</span></div>`; (b.inv || []).forEach((s, i) => { h += `<div class="lrow sub" data-id="${b.id}" data-idx="${i}"><img src="${icon(s.id)}" alt=""><span>${nm(s.id)}</span><span class="n">${s.n > 1 ? '×' + s.n : ''}</span></div>`; }); }
     $('lootList').innerHTML = h;
   },
   lootAll() { for (const it of this.lootItems()) if (it.type === 'bag') send({ t: 'take', id: it.id, idx: null }); else if (!(SH.ITEMS[it.type] && SH.ITEMS[it.type].heavy) && it.type !== 'log') send({ t: 'take', id: it.id }); },
@@ -3529,7 +3713,7 @@ function interactPrompt(c, y) {
     for (const b of SH.pieceBoxes(s.type, s.x, s.z, s.rot)) { const d = Math.hypot(c.pos.x - clamp(c.pos.x, b.x0, b.x1), c.pos.z - clamp(c.pos.z, b.z0, b.z1)); if (b.door && d < 1.5) put(d - 0.1, `<kbd>F</kbd> ${s.open ? 'Close' : 'Open'} the ${SH.BUILDS[s.type].shape === 'gate' ? 'gate' : 'door'}`); if (s.type === 'bed' && d < 1.1) put(d, `<kbd>F</kbd> Sleep${s.owner && s.owner !== Net.name ? ` in ${s.owner}'s bed` : ' (heals you, and you wake up here after dying)'}`); }
   }
   for (const e of Net.chars.values()) {
-    const a = e.c; if (!a.beast || !a.alive) continue; const d = Math.hypot(a.pos.x - c.pos.x, a.pos.z - c.pos.z) - SH.SPECIES[a.sp].r; if (d >= 1.7) continue;
+    const a = e.c; if (!a.beast || !a.alive || a.monster) continue; const d = Math.hypot(a.pos.x - c.pos.x, a.pos.z - c.pos.z) - SH.SPECIES[a.sp].r; if (d >= 1.7) continue;
     const SP = SH.SPECIES[a.sp], nm = SP.name.toLowerCase(), o = e.look.owner; let t;
     if (o) t = o !== Net.name ? `${o}'s ${nm}` : SP.ride ? (a.rider ? 'Someone is riding it' : `<kbd>F</kbd> Ride your ${nm}`) : `<kbd>F</kbd> Tell your ${nm} to stay or follow`;
     else { const f = SP.tame.food.find(k => UI.have(k) > 0); t = f ? `<kbd>F</kbd> Feed the ${nm} ${ITEMS[f].name.toLowerCase()} (${SP.tame.n} to tame it)` : `${SP.name}: tame it with ${SP.tame.food.map(k => ITEMS[k].name.toLowerCase()).join(' or ')}`; }
@@ -3550,6 +3734,8 @@ function updateHUD(dt, h) {
   ret.className = c.combat.st === 'block' ? 'blk' : 'atk';
   ret.querySelectorAll('.ar').forEach(a => a.classList.toggle('on', a.classList.contains(c.combat.st === 'block' ? c.combat.blockDir : Input.dir)));
   hudT -= dt; if (hudT > 0) return; hudT = 0.1; settlementNotice(c);
+  { let boss = null, bd = 28; for (const e of Net.chars.values()) { const isB = e.c.monster || e.look.name === 'The Black Knight'; if (!isB || !e.c.alive) continue; const d = Math.hypot(e.c.pos.x - c.pos.x, e.c.pos.z - c.pos.z); if (d < bd) { bd = d; boss = e; } }
+    const bb = $('bossBar'); if (boss) { bb.classList.remove('hidden'); bb.querySelector('.nm').textContent = boss.look.name; bb.querySelector('i').style.width = clamp(boss.hp, 0, 100) + '%'; } else bb.classList.add('hidden'); }
   { const b = y.buff, el = $('buffBox'); if (b && b.id) { if (y.buffAt == null || y._buffRef !== b) { y._buffRef = b; y.buffAt = performance.now() / 1000; } const left = Math.max(0, b.left - (performance.now() / 1000 - y.buffAt)); el.classList.remove('hidden'); const key = b.id; if (el.dataset.id !== key) { el.dataset.id = key; el.querySelector('img').src = icon(b.id); el.title = (ITEMS[b.id] || {}).name + ': ' + SH.describeBuff(SH.ITEMS[b.id].buff); } el.querySelector('.bt').textContent = left >= 60 ? Math.ceil(left / 60) + 'm' : Math.ceil(left) + 's'; el.querySelector('.bf').style.height = clamp(left / b.t * 100, 0, 100) + '%'; } else el.classList.add('hidden'); }
   $('hpfill').style.width = Math.max(0, y.hp / y.maxHp * 100) + '%'; $('stafill').style.width = clamp(Net.sta, 0, 100) + '%'; $('stawrap').classList.toggle('low', Net.sta < 25); $('manafill').style.width = clamp(Net.mana == null ? 100 : Net.mana, 0, 100) + '%';
   { const ab = $('actbar'); if (Net.band > 0) { ab.classList.remove('hidden'); $('actlbl').textContent = 'Bandaging…'; $('actfill').style.width = Net.band * 100 + '%'; } else if (Net.rHold > 0.12) { ab.classList.remove('hidden'); $('actlbl').textContent = Net.armed ? 'Sheathing weapons…' : 'Drawing weapons…'; $('actfill').style.width = Math.min(1, Net.rHold) * 100 + '%'; } else ab.classList.add('hidden'); }
@@ -3671,7 +3857,7 @@ function frame(now) {
     if (n >= 4) acc = 0;
     for (const e of Net.chars.values()) { e.c.syncJoints(); if (e.c.cape) e.c.cape.update(dt); }
     for (const g of G.gibs) g.update(dt); while (G.gibs.length > 70) G.gibs.shift().dispose();
-    Blood.update(dt); FXB.update(dt); FXS.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Build.update(); UI.tickFire(dt); Town.update(dt); Shots.step(dt); fxStep(dt); { const mc = me(); if (mc) Trees.updateFade(mc.pos.x, mc.pos.z, dt); }
+    Blood.update(dt); FXB.update(dt); FXS.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Tele.step(dt); Build.update(); UI.tickFire(dt); Town.update(dt); Shots.step(dt); fxStep(dt); { const mc = me(); if (mc) Trees.updateFade(mc.pos.x, mc.pos.z, dt); }
     // keep the number of corpses bounded on the client
     const dead = [...Net.chars.values()].filter(e => !e.c.alive && e.id !== Net.myId); if (dead.length > 45) removeChar(dead.sort((a, b) => b.c.deadT - a.c.deadT)[0].id);
     for (const e of Net.chars.values()) {

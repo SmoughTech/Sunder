@@ -1,0 +1,161 @@
+/* ================= BOSSES ================= */
+// Big procedural monsters. They share the Beast interface (beast = true) so the net code,
+// name tags and hit effects treat them like animals; only the model and animation differ.
+const MONSTER_DEF = {
+  minotaur: { kind: 'biped', s: 1.55, skin: 0x5a3a26, cloth: 0x3a2a20, head: 'bull', weapon: 'labrys' },
+  giant: { kind: 'biped', s: 2.45, skin: 0xc8957a, cloth: 0x6a5238, head: 'giant', weapon: 'trunk' },
+  centaur: { kind: 'centaur', s: 1.15, skin: 0xd0a080, coat: 0x6a3e22, weapon: 'greataxe' },
+  eye: { kind: 'eye', s: 1.0, skin: 0xe8e0d0, iris: 0x7a3aa8 }
+};
+const isMonster = sp => !!MONSTER_DEF[sp];
+class Monster {
+  constructor(o) {
+    this.sp = o.sp; this.D = MONSTER_DEF[o.sp]; this.scene = scene; this.beast = true; this.monster = true; this.net = true;
+    this.pos = (o.pos || new V3()).clone(); this.vel = new V3(); this.yaw = 0; this.faceYaw = 0; this.rYaw = 0; this.gy = undefined;
+    this.alive = true; this.state = 'active'; this.gone = false; this.deadT = 0; this.fall = 0; this.bite = -1; this.casting = false; this.castA = 0;
+    this.missing = new Set(); this.equip = {}; this.combat = { st: 'idle', dir: 'right' }; this.hp = 100; this.flinch = new V3(); this.flinchV = new V3();
+    this.joints = {}; this.prevJ = {}; for (const n of JOINTS) { this.joints[n] = new V3(); this.prevJ[n] = new V3(); }
+    this.rag = null; this.cape = null; this.weaponObj = null; this.offObj = null; this.ring = null; this.tag = null; this.rider = 0; this.sleeping = false;
+    this.phase = 0; this.speed = 0; this.t = Math.random() * 10;
+    this.build(); scene.add(this.root);
+  }
+  M(c, o) { return new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.9 }, o || {})); }
+  part(parent, geo, mat, x, y, z) { const m = new THREE.Mesh(geo, mat); m.position.set(x || 0, y || 0, z || 0); m.castShadow = true; parent.add(m); return m; }
+  piv(parent, x, y, z) { const g = new THREE.Group(); g.position.set(x || 0, y || 0, z || 0); parent.add(g); return g; }
+  weapon(hand, kind) {
+    const wd = this.M(0x4a3424), ir = this.M(0x55575c, { metalness: 0.6, roughness: 0.45 });
+    if (kind === 'labrys') { this.part(hand, new THREE.CylinderGeometry(0.035, 0.04, 1.5, 6), wd, 0, -0.1, 0); for (const sd of [-1, 1]) { const b = this.part(hand, new THREE.CylinderGeometry(0.28, 0.28, 0.04, 3, 1, false, 0, Math.PI), ir, sd * 0.14, 0.52, 0); b.rotation.set(0, sd > 0 ? 0 : Math.PI, Math.PI / 2); } }
+    else if (kind === 'trunk') { const t = this.part(hand, new THREE.CylinderGeometry(0.09, 0.16, 1.4, 7), this.M(0x5a3f28), 0, 0.15, 0); for (let i = 0; i < 3; i++) this.part(hand, new THREE.CylinderGeometry(0.02, 0.03, 0.3, 4), this.M(0x5a3f28), Math.cos(i * 2) * 0.12, 0.6 + i * 0.1, Math.sin(i * 2) * 0.12).rotation.z = 0.8; }
+    else if (kind === 'greataxe') { this.part(hand, new THREE.CylinderGeometry(0.03, 0.035, 1.6, 6), wd, 0, 0.05, 0); const b = this.part(hand, new THREE.CylinderGeometry(0.34, 0.34, 0.035, 3, 1, false, 0, Math.PI * 0.9), ir, 0.16, 0.66, 0); b.rotation.set(0, 0, Math.PI / 2); }
+  }
+  arm(parent, side, skin, len) {
+    const sh = this.piv(parent, side * 0.27, 0.5, 0); this.part(sh, new THREE.SphereGeometry(0.1, 8, 6), skin);
+    this.part(sh, new THREE.CylinderGeometry(0.075, 0.065, len, 7), skin, 0, -len / 2, 0); const el = this.piv(sh, 0, -len, 0);
+    this.part(el, new THREE.CylinderGeometry(0.065, 0.055, len * 0.95, 7), skin, 0, -len * 0.47, 0); const hand = this.piv(el, 0, -len * 0.95, 0); this.part(hand, new THREE.SphereGeometry(0.07, 7, 5), skin);
+    return { sh, el, hand };
+  }
+  build() {
+    const D = this.D, r = this.root = new THREE.Group(), body = this.body = this.piv(r, 0, 0, 0); body.scale.setScalar(D.s);
+    const skin = this.M(D.skin), cloth = this.M(D.cloth || 0x3a2a20);
+    if (D.kind === 'biped') {
+      const hips = this.hips = this.piv(body, 0, 0.95, 0); this.part(hips, new THREE.BoxGeometry(0.42, 0.22, 0.26), cloth);
+      this.legs = [-1, 1].map(sd => { const h = this.piv(hips, sd * 0.13, -0.05, 0); this.part(h, new THREE.CylinderGeometry(0.1, 0.085, 0.46, 7), D.head === 'bull' ? skin : cloth, 0, -0.23, 0); const k = this.piv(h, 0, -0.46, 0); this.part(k, new THREE.CylinderGeometry(0.08, 0.065, 0.44, 7), skin, 0, -0.22, 0); this.part(k, D.head === 'bull' ? new THREE.CylinderGeometry(0.07, 0.09, 0.1, 6) : new THREE.BoxGeometry(0.14, 0.08, 0.24), this.M(0x2a2420), 0, -0.45, 0.03); return { h, k }; });
+      const torso = this.torso = this.piv(hips, 0, 0.1, 0); this.part(torso, new THREE.BoxGeometry(0.56, 0.62, 0.32), skin, 0, 0.3, 0); this.part(torso, new THREE.BoxGeometry(0.5, 0.16, 0.34), cloth, 0, 0.04, 0);
+      if (D.head === 'giant') { this.part(torso, new THREE.SphereGeometry(0.3, 10, 8), skin, 0, 0.2, 0.06).scale.set(1, 0.9, 0.8); }
+      const neck = this.neck = this.piv(torso, 0, 0.66, 0);
+      if (D.head === 'bull') { const h = this.part(neck, new THREE.BoxGeometry(0.26, 0.26, 0.3), skin, 0, 0.13, 0.04); this.part(neck, new THREE.BoxGeometry(0.2, 0.16, 0.18), this.M(0x3a261a), 0, 0.07, 0.24);
+        for (const sd of [-1, 1]) { const hn = this.part(neck, new THREE.ConeGeometry(0.045, 0.34, 6), this.M(0xe8dcc0), sd * 0.2, 0.28, 0.02); hn.rotation.z = -sd * 1.0; } this.part(neck, new THREE.TorusGeometry(0.05, 0.012, 5, 10), this.M(0xc8a040, { metalness: 0.7 }), 0, 0.02, 0.33); }
+      else { this.part(neck, new THREE.SphereGeometry(0.17, 10, 8), skin, 0, 0.16, 0.02); this.part(neck, new THREE.BoxGeometry(0.22, 0.14, 0.12), this.M(0x6a4a2a), 0, 0.06, 0.12); for (const sd of [-1, 1]) this.part(neck, new THREE.SphereGeometry(0.022, 5, 4), this.M(0x1a1410), sd * 0.06, 0.2, 0.16); }
+      this.arms = [-1, 1].map(sd => this.arm(torso, sd, skin, 0.36));
+      this.weapon(this.arms[1].hand, D.weapon); this.headY = 1.95;
+    } else if (D.kind === 'centaur') {
+      const coat = this.M(D.coat), hoof = this.M(0x2a2420);
+      const barrel = this.hips = this.piv(body, 0, 1.15, 0); this.part(barrel, new THREE.SphereGeometry(1, 12, 9), coat).scale.set(0.34, 0.36, 0.8);
+      this.legs = []; for (const fz of [0.55, -0.55]) for (const sd of [-1, 1]) { const h = this.piv(barrel, sd * 0.2, -0.15, fz); this.part(h, new THREE.CylinderGeometry(0.09, 0.06, 0.52, 7), coat, 0, -0.26, 0); const k = this.piv(h, 0, -0.52, 0); this.part(k, new THREE.CylinderGeometry(0.05, 0.045, 0.46, 6), coat, 0, -0.23, 0); this.part(k, new THREE.CylinderGeometry(0.055, 0.065, 0.08, 6), hoof, 0, -0.48, 0); this.legs.push({ h, k, front: fz > 0, sd }); }
+      const tail = this.part(barrel, new THREE.CylinderGeometry(0.06, 0.02, 0.7, 5), this.M(0x2a1a10), 0, -0.1, -0.95); tail.rotation.x = -0.6;
+      const torso = this.torso = this.piv(barrel, 0, 0.25, 0.62); this.part(torso, new THREE.BoxGeometry(0.46, 0.62, 0.28), skin, 0, 0.32, 0); this.part(torso, new THREE.BoxGeometry(0.5, 0.3, 0.32), this.M(0x5a4a3a, { metalness: 0.3 }), 0, 0.46, 0);
+      const neck = this.neck = this.piv(torso, 0, 0.68, 0); this.part(neck, new THREE.SphereGeometry(0.15, 10, 8), skin, 0, 0.14, 0); this.part(neck, new THREE.BoxGeometry(0.3, 0.16, 0.32), this.M(0x2a1a10), 0, 0.22, -0.04);
+      this.arms = [-1, 1].map(sd => this.arm(torso, sd, skin, 0.3)); this.weapon(this.arms[1].hand, 'greataxe'); this.headY = 2.3;
+    } else {
+      const eye = this.eyeG = this.piv(body, 0, 2.1, 0); this.part(eye, new THREE.SphereGeometry(0.75, 20, 14), skin);
+      this.iris = this.part(eye, new THREE.SphereGeometry(0.34, 16, 10), this.M(D.iris, { emissive: D.iris, emissiveIntensity: 0.3 }), 0, 0, 0.55); this.iris.scale.z = 0.4;
+      this.part(eye, new THREE.SphereGeometry(0.15, 10, 8), this.M(0x0a0608), 0, 0, 0.66).scale.z = 0.4;
+      for (const sd of [-1, 1]) { const lid = this.part(eye, new THREE.SphereGeometry(0.79, 16, 8, 0, Math.PI * 2, 0, 0.9), this.M(0x6a4a5a), 0, 0, 0); lid.rotation.x = sd > 0 ? -0.15 : Math.PI + 0.15; }
+      this.tents = []; for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2, segs = []; let p = this.piv(eye, Math.cos(a) * 0.45, -0.55, Math.sin(a) * 0.45); for (let k = 0; k < 5; k++) { this.part(p, new THREE.SphereGeometry(0.09 - k * 0.013, 7, 5), this.M(0x6a4a5a)); segs.push(p); p = this.piv(p, 0, -0.17, 0); } this.tents.push({ segs, a }); }
+      this.glow = glowSprite(D.iris, 2.2); this.glow.position.set(0, 0, 0.9); eye.add(this.glow); this.headY = 2.9;
+    }
+  }
+  saddle(out) { return out.copy(this.pos); }
+  die() { if (!this.alive) return; this.alive = false; this.state = 'dead'; this.fall = 0.001; this.deadT = 0; this.bite = -1; if (this.ring) this.ring.visible = false; }
+  netUpdate(dt) {
+    if (this.gone) return; this.t += dt;
+    const lp = this._lp || (this._lp = this.pos.clone()); const md = Math.hypot(this.pos.x - lp.x, this.pos.z - lp.z); lp.copy(this.pos);
+    const ms = dt > 0 && md < 4 ? md / dt : 0; this.speed += (Math.min(ms, 16) - this.speed) * Math.min(1, dt * 6);
+    if (this.state === 'dead') { this.deadT += dt; this.fall = Math.min(1, this.fall + dt * 1.4); }
+    if (this.bite >= 0) { this.bite += dt; if (this.bite > 0.6) this.bite = -1; }
+    this.castA += ((this.casting ? 1 : 0) - this.castA) * Math.min(1, dt * 5);
+    this.rYaw += angWrap(this.yaw - this.rYaw) * Math.min(1, dt * 6); this.pose(dt);
+  }
+  pose(dt) {
+    const D = this.D, r = this.root, sp = this.speed, mv = clamp(sp / 2, 0, 1), s = D.s;
+    const gy = this.gy ?? GH(this.pos.x, this.pos.z); r.position.set(this.pos.x, gy, this.pos.z); r.rotation.set(0, this.rYaw, 0);
+    this.phase += dt * sp / (D.kind === 'centaur' ? 2.4 : 1.1 * s) * Math.PI * 2; const ph = this.phase;
+    const sw = this.bite >= 0 ? this.bite / 0.6 : -1, ca = this.castA;
+    if (D.kind === 'eye') {
+      const e = this.eyeG; e.position.y = 2.1 + Math.sin(this.t * 1.6) * 0.15 - (this.fall > 0 ? ease(this.fall) * 1.6 : 0); e.rotation.x = this.fall > 0 ? ease(this.fall) * 1.2 : Math.sin(this.t * 0.7) * 0.06;
+      this.iris.material.emissiveIntensity = 0.3 + ca * 1.6 + (this.alive ? 0 : -0.3); this.glow.material.opacity = 0.25 + ca * 0.7; this.glow.visible = this.alive; const pul = 1 + ca * 0.08 * Math.sin(this.t * 20); e.scale.setScalar(pul);
+      for (const T of this.tents) T.segs.forEach((p, k) => { if (k) { p.rotation.x = Math.sin(this.t * 2.2 + T.a * 3 + k * 0.7) * 0.35; p.rotation.z = Math.cos(this.t * 1.9 + T.a * 2 + k) * 0.3; } });
+    } else {
+      const fall = this.fall > 0 ? ease(this.fall) : 0; this.body.rotation.x = -fall * Math.PI / 2 * 0.98; this.body.position.y = fall * 0.25 * s;
+      if (D.kind === 'biped') {
+        this.legs.forEach((L, i) => { const p = ph + i * Math.PI; L.h.rotation.x = Math.sin(p) * 0.55 * mv; L.k.rotation.x = Math.max(0, -Math.cos(p)) * 0.8 * mv; });
+        this.hips.position.y = 0.95 - Math.abs(Math.sin(ph)) * 0.04 * mv; this.torso.rotation.y = Math.sin(ph) * 0.12 * mv;
+        this.torso.rotation.x = 0.08 + (sw >= 0 ? (sw < 0.45 ? -0.25 * sw / 0.45 : 0.45 * Math.sin((sw - 0.45) / 0.55 * Math.PI)) : 0) + ca * -0.15;
+      } else {
+        this.legs.forEach(L => { const p = ph + (L.front ? 0 : Math.PI) + (L.sd > 0 ? Math.PI / 2 : 0); L.h.rotation.x = Math.sin(p) * 0.6 * mv; L.k.rotation.x = Math.max(0, Math.cos(p)) * 0.9 * mv; });
+        this.hips.position.y = 1.15 + Math.abs(Math.sin(ph)) * 0.05 * mv; this.torso.rotation.x = -0.1 + (sw >= 0 ? 0.4 * Math.sin(sw * Math.PI) : 0);
+      }
+      const [aL, aR] = this.arms; const swing = Math.sin(ph) * 0.4 * mv;
+      aL.sh.rotation.set(-swing - ca * 2.6, 0, -0.15 - ca * 0.3); aL.el.rotation.x = -0.3 - ca * 0.4;
+      let rx = swing * 0.6 - 0.2, ez = -0.5;
+      if (sw >= 0) { rx = sw < 0.45 ? -2.8 * sw / 0.45 : -2.8 + 3.6 * Math.min(1, (sw - 0.45) / 0.2); ez = -0.3; }
+      aR.sh.rotation.set(rx - ca * 2.4, 0, 0.15 + ca * 0.3); aR.el.rotation.x = ez - ca * 0.3; aR.hand.rotation.x = 1.3;
+      if (this.neck) this.neck.rotation.x = -0.1 + ca * -0.3;
+    }
+    // points the rest of the game uses (tags, blood, rings)
+    const top = this.root.localToWorld(_mT.set(0, D.kind === 'eye' ? 2.9 : (this.headY + 0.2) * s, 0));
+    this.joints.headTop.copy(top); this.joints.pelvis.set(this.pos.x, gy + (D.kind === 'eye' ? 2.1 : 1.0 * s), this.pos.z); this.joints.neck.copy(this.joints.pelvis).lerp(top, 0.75); this.joints.sternum.copy(this.joints.pelvis).lerp(top, 0.5);
+    for (const n of ['face', 'shL', 'shR', 'elL', 'elR', 'haL', 'haR']) this.joints[n].copy(this.joints.sternum); for (const n of ['hipL', 'hipR', 'knL', 'knR', 'ftL', 'ftR', 'toL', 'toR']) this.joints[n].copy(this.joints.pelvis);
+  }
+  applyImpulse(d, f) { } pain() { if (Math.random() < 0.4) beastCry(this); } knockdown() { } getUp() { } freeze() { } unfreeze() { } setCarry() { } rebuild() { } syncJoints() { }
+  orient() { if (this.tag) this.tag.position.set(this.pos.x, this.joints.headTop.y + 0.5, this.pos.z); if (this.ring) this.ring.position.set(this.pos.x, (this.gy ?? GH(this.pos.x, this.pos.z)) + 0.02, this.pos.z); }
+  dispose() { this.gone = true; scene.remove(this.root); if (this.tag) scene.remove(this.tag); if (this.ring) scene.remove(this.ring); }
+}
+const _mT = new V3();
+
+/* ground telegraphs: rings fill in, then land; a charge shows its lane */
+const Tele = {
+  list: [],
+  ring(e) {
+    const g = new THREE.Group(), col = e.zap ? 0x9a8aff : 0xff5a2a; const y = GH(e.x, e.z) + 0.06;
+    const out = new THREE.Mesh(new THREE.RingGeometry(e.r * 0.96, e.r, 48), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
+    const fill = new THREE.Mesh(new THREE.CircleGeometry(e.r, 48), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide }));
+    for (const m of [out, fill]) { m.rotation.x = -Math.PI / 2; g.add(m); } g.position.set(e.x, y, e.z); scene.add(g);
+    this.list.push({ g, fill, out, t: 0, dur: e.t, kind: 'ring' });
+  },
+  lane(e) {
+    const g = new THREE.Group(); const len = e.len, w = e.w; const geo = new THREE.PlaneGeometry(w, 1); geo.translate(0, 0.5, 0);
+    const base = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xff5a2a, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide })); base.scale.y = len;
+    const fill = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xff5a2a, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide })); fill.scale.y = 0.01;
+    for (const m of [base, fill]) { m.rotation.x = -Math.PI / 2; g.add(m); } g.position.set(e.x, GH(e.x, e.z) + 0.07, e.z); g.rotation.y = Math.atan2(e.dx, e.dz) + Math.PI; scene.add(g);
+    this.list.push({ g, fill, out: base, t: 0, dur: e.t, kind: 'lane', len });
+  },
+  step(dt) {
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const T = this.list[i]; T.t += dt; const f = clamp(T.t / T.dur, 0, 1);
+      if (T.kind === 'ring') { T.fill.scale.setScalar(0.05 + 0.95 * f); T.fill.material.opacity = 0.1 + 0.5 * f; T.out.material.opacity = 0.5 + 0.5 * Math.abs(Math.sin(T.t * (6 + f * 14))); }
+      else { T.fill.scale.y = Math.max(0.01, T.len * f); }
+      if (T.t > T.dur + 0.15) { scene.remove(T.g); this.list.splice(i, 1); }
+    }
+  }
+};
+
+/* boss camps: tents, a banner, and the chest that stays locked while the boss lives */
+const CAMP_COL = { knight: 0x2a2a30, minotaur: 0x7a2a1a, giant: 0x5a6a3a, eye: 0x4a2a6a, centaur: 0x8a6a2a };
+const Camps = {
+  list: new Map(),
+  load(pois) { for (const c of this.list.values()) scene.remove(c.g); this.list.clear(); for (const p of pois) this.set(p); },
+  set(p) {
+    let c = this.list.get(p.id);
+    if (!c) {
+      const g = new THREE.Group(); const y0 = GH(p.x, p.z); g.position.set(p.x, y0, p.z); const cloth = mat(CAMP_COL[p.type] || 0x5a4a3a, { rough: 1 }), wd = mat(0x4a3424);
+      for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2 + 0.5, x = Math.cos(a) * 8, z = Math.sin(a) * 8, tent = mk(new THREE.ConeGeometry(1.6, 2.2, 4), cloth, x, GH(p.x + x, p.z + z) - y0 + 1.1, z); tent.rotation.y = a + Math.PI / 4; tent.castShadow = true; g.add(tent); }
+      const pole = mk(cyl(0.05, 0.06, 3.6, 6), wd, -2.2, 1.8, -1.2); g.add(pole); const ban = mk(box(0.8, 1.2, 0.02), cloth, -1.8, 2.8, -1.2); g.add(ban); g.add(mk(sph(0.14, 8), mat(0xe8dcc0), -2.2, 3.7, -1.2));
+      for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28; const st = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x6d6a64), 3 + Math.cos(a) * 0.5, 0.08, 2 + Math.sin(a) * 0.5); st.scale.set(0.12, 0.09, 0.11); g.add(st); }
+      for (const [x, z] of [[-3.5, 2.5], [3.2, -2.8]]) g.add(mk(box(0.7, 0.6, 0.7), mat(0x7a5a3a), x, GH(p.x + x, p.z + z) - y0 + 0.3, z));
+      const chest = resourceModel('chest'); chest.scale.setScalar(1.3); const lock = new THREE.Group(); for (const x of [-0.25, 0.25]) lock.add(mk(box(0.05, 0.05, 0.9), mat(0x3a3a3e, { metal: 0.7 }), x, 0.5, 0)); lock.add(mk(box(0.16, 0.18, 0.08), mat(0x8a8a90, { metal: 0.8 }), 0, 0.42, 0.42)); chest.add(lock); g.add(chest);
+      scene.add(g); c = { g, chest, poi: p }; this.list.set(p.id, c);
+    }
+    c.poi = p; c.chest.visible = p.state !== 'open';
+  }
+};

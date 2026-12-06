@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 12;
+  const PROTOCOL = 13;
   const INV_SIZE = 24;
   const HALF = 150;           // world is 300 x 300 m
   const SPAWN_R = 12;         // clear area around the origin
@@ -40,7 +40,7 @@
       let h = 1.3 + (fbm(x / 48, z / 48, seed + 1, 3) - 0.5) * 4.2 + (noise(x / 13, z / 13, seed + 2) - 0.5) * 0.7;
       const p = fbm(x / 72, z / 72, seed + 11, 2); h += 3.0 * sstep(0.585, 0.6, p) + 2.6 * sstep(0.69, 0.703, p);
       const ed = Math.max(Math.abs(x), Math.abs(z)) - (HALF - 12); if (ed > 0) h += ed * 0.5 + sstep(0, 8, ed) * 5;
-      const td = Math.max(Math.abs(x), Math.abs(z)) - (TOWN_HALF + 5); h *= sstep(0, 18, td);
+      const td = Math.max(Math.abs(x), Math.abs(z)) - (TOWN_FLAT + 5); h *= sstep(0, 18, td);
       // river (distance measured across its local direction)
       const rz = riverZ(x), sl = (riverZ(x + 0.5) - riverZ(x - 0.5)); const dr = Math.abs(z - rz) / Math.sqrt(1 + sl * sl);
       h = carve(h, dr, 4.2 + noise(x / 30, 3, seed + 5) * 1.8, 0.45 + noise(x / 22, 7, seed + 6) * 1.5);
@@ -158,6 +158,8 @@
     jerky: { name: 'Jerky', stack: 10, kind: 'food', food: 20, buff: { sta: 0.2, t: 600 } },
     dried_mushroom: { name: 'Dried Mushrooms', stack: 10, kind: 'food', food: 10, buff: { hp: 0.2, t: 420 } },
     cauldron: { name: 'Cauldron', stack: 1, kind: 'res' },
+    minotaur_horn: { name: 'Minotaur Horn', stack: 5, kind: 'res', trophy: true }, giant_tooth: { name: "Giant's Tooth", stack: 5, kind: 'res', trophy: true },
+    eye_lens: { name: 'Giant Eye Lens', stack: 5, kind: 'res', trophy: true }, centaur_hoof: { name: 'Centaur Hoof', stack: 5, kind: 'res', trophy: true }, knight_sigil: { name: "Black Knight's Sigil", stack: 5, kind: 'res', trophy: true },
     iron_axe: { name: 'Iron Axe', slot: 'main', stack: 1, kind: 'tool' }, iron_pick: { name: 'Iron Pickaxe', slot: 'main', stack: 1, kind: 'tool' },
     carcass_rabbit: { name: 'Rabbit Carcass', stack: 5, kind: 'res' }, carcass_chicken: { name: 'Chicken Carcass', stack: 5, kind: 'res' },
     carcass_deer: { name: 'Deer Carcass', stack: 1, kind: 'res', heavy: true }, carcass_lion: { name: 'Mountain Lion Carcass', stack: 1, kind: 'res', heavy: true }, carcass_horse: { name: 'Horse Carcass', stack: 1, kind: 'res', heavy: true },
@@ -384,6 +386,41 @@
     lion: { name: 'Mountain Lion', hp: 90, r: 0.42, h: 1.0, walk: 1.6, run: 7.2, flee: 0, predator: true, dmg: [7, 12], tame: { food: ['venison', 'skinned_rabbit', 'plucked_chicken', 'horse_meat', 'lion_meat'], n: 2 }, carcass: 'carcass_lion', butcher: [['lion_meat', 2], ['lion_pelt', 1]], wild: 6, herd: 1 },
     horse: { name: 'Horse', hp: 140, r: 0.5, h: 1.75, walk: 1.5, run: 7.5, flee: 10, ride: true, tame: { food: ['carrot', 'onion'], n: 3 }, carcass: 'carcass_horse', butcher: [['horse_meat', 5], ['horse_hide', 2]], wild: 12, herd: 3 }
   };
+  /* bosses guard camps around the map */
+  Object.assign(SPECIES, {
+    minotaur: { name: 'Minotaur', boss: true, hp: 650, r: 0.75, h: 2.7, walk: 1.6, run: 5.6, dmg: [22, 32], reach: 2.2, drop: 'minotaur_horn' },
+    giant: { name: 'Hill Giant', boss: true, hp: 950, r: 1.0, h: 4.4, walk: 1.5, run: 4.2, dmg: [30, 42], reach: 3.0, drop: 'giant_tooth' },
+    eye: { name: 'The Watching Eye', boss: true, hp: 520, r: 0.9, h: 3.4, walk: 1.4, run: 3.6, dmg: [0, 0], reach: 0, fly: true, drop: 'eye_lens' },
+    centaur: { name: 'Centaur Warlord', boss: true, hp: 720, r: 0.65, h: 2.6, walk: 2.0, run: 8.4, dmg: [24, 34], reach: 2.2, drop: 'centaur_hoof' }
+  });
+  /* camps: weaker guards leashed around a chest, and the boss that holds its key */
+  const CAMPS = {
+    knight: { name: 'Black Knight\'s camp', boss: 'black_knight', mobs: ['bandit', 'bandit', 'bandit', 'archer'], drop: 'knight_sigil', near: true },
+    minotaur: { name: 'Minotaur\'s lair', boss: 'minotaur', mobs: ['bandit', 'bandit', 'bandit', 'bandit'] },
+    giant: { name: 'Giant\'s hill', boss: 'giant', mobs: ['bandit', 'archer', 'archer'] },
+    eye: { name: 'Shrine of the Eye', boss: 'eye', mobs: ['mage', 'mage', 'mage'] },
+    centaur: { name: 'Centaur war camp', boss: 'centaur', mobs: ['archer', 'archer', 'archer', 'bandit'] }
+  };
+  /* each boss's moves: rings on the ground that fill in before they hit, and volleys of projectiles */
+  const BOSS_MOVES = {
+    black_knight: [{ k: 'slam', r: 3.4, t: 1.4, dmg: 26, cd: 9 }],
+    minotaur: [{ k: 'slam', r: 4.2, t: 1.3, dmg: 34, cd: 8 }, { k: 'charge', t: 0.7, speed: 12, dur: 1.1, dmg: 30, cd: 11 }],
+    giant: [{ k: 'rings', n: 4, r: 2.6, t: 1.7, dmg: 38, cd: 9 }, { k: 'volley', proj: 'boulder', n: 3, speed: 15, dmg: 30, spread: 0.22, cd: 7 }, { k: 'slam', r: 5.0, t: 1.5, dmg: 30, cd: 12 }],
+    eye: [{ k: 'volley', proj: 'spark', n: 5, speed: 17, dmg: 18, spread: 0.18, cd: 3.2 }, { k: 'rings', n: 5, r: 2.2, t: 1.5, dmg: 30, cd: 7.5, zap: 1 }],
+    centaur: [{ k: 'charge', t: 0.6, speed: 15, dur: 1.0, dmg: 32, cd: 8 }, { k: 'slam', r: 3.6, t: 1.1, dmg: 28, cd: 7 }, { k: 'volley', proj: 'arrow', n: 5, speed: 34, dmg: 22, spread: 0.12, cd: 9 }]
+  };
+  function genPOIs(seed) {
+    const R = rng(seed + 991), out = []; const types = ['knight', 'minotaur', 'giant', 'eye', 'centaur'];
+    for (const type of types) {
+      for (let k = 0; k < 400; k++) {
+        const near = CAMPS[type].near, a = R() * Math.PI * 2, d = near ? 55 + R() * 25 : 85 + R() * 50; const x = Math.cos(a) * d, z = Math.sin(a) * d;
+        if (Math.abs(x) > HALF - 12 || Math.abs(z) > HALF - 12 || out.some(p => Math.hypot(p.x - x, p.z - z) < 55)) continue;
+        let ok = true; for (let dx = -8; dx <= 8 && ok; dx += 2) for (let dz = -8; dz <= 8; dz += 2) if (slopeAt(x + dx, z + dz) > 0.55 || waterDepth(x + dx, z + dz) > -0.3) { ok = false; break; }
+        if (ok) { out.push({ id: out.length + 1, type, x: +x.toFixed(1), z: +z.toFixed(1) }); break; }
+      }
+    }
+    return out;
+  }
   const HORSE = { walk: 3.3, gallop: 8.6, back: -1.2, turn: 2.9, acc: 5, dec: 7, saddle: 1.12 };
   const angW = a => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
   /* one riding step: state {yaw, spd}; mx,mz world-space input; returns velocity */
@@ -482,7 +519,7 @@
   }
 
   /* ---------- the starter town (fixed layout, shared by server and client) ---------- */
-  const TOWN_HALF = 24;
+  const TOWN_HALF = 14, TOWN_FLAT = 24;   // the walls; the flattened ground around the town stays as it was
   function inTown(x, z, pad) { const h = TOWN_HALF + (pad || 0); return Math.abs(x) < h && Math.abs(z) < h; }
   function genTown() {
     const T = TOWN_HALF, gate = 2.2, boxes = [], houses = [], props = [];
@@ -508,21 +545,21 @@
       houses.push(h); return h;
     };
     let hn = 1;
-    for (const x of [-15, -7.5, 7.5, 15]) { house('House ' + hn++, x, -13, 5.5, 4.5, 's', 'house'); house('House ' + hn++, x, 13, 5.5, 4.5, 'n', 'house'); }
-    house('The Split Log Tavern', 14.5, 0, 7, 6, 'w', 'tavern');
-    house('Smithy', -14.5, 0, 6, 5, 'E', 'smithy');
+    for (const x of [-7.6, 7.6]) { house('House ' + hn++, x, -8.6, 5, 4, 's', 'house'); house('House ' + hn++, x, 8.6, 5, 4, 'n', 'house'); }
+    house('The Split Log Tavern', 9.2, 0, 5, 5.2, 'w', 'tavern');
+    house('Smithy', -9.4, 0, 5, 4.6, 'E', 'smithy');
     B(-0.85, -0.85, 0.85, 0.85, 0.95, 'well');
-    const stalls = [[-6.5, -6.5, 0], [6.5, -6.5, 0], [-6.5, 6.5, Math.PI], [6.5, 6.5, Math.PI]];
+    const stalls = [[-4.6, 4.8, Math.PI], [4.6, 4.8, Math.PI]];
     for (const [x, z, r] of stalls) { B(x - 1.1, z - 0.4, x + 1.1, z + 0.4, 1.0, 'stall'); props.push({ kind: 'stall', x, z, rot: r }); }
-    props.push({ kind: 'anvil', x: -14.2, z: 0.8 }); B(-14.5, 0.55, -13.9, 1.05, 0.7, 'prop');
-    props.push({ kind: 'forge', x: -16.2, z: -1.2 }); B(-17, -2, -15.4, -0.4, 1.1, 'prop');
-    for (const [x, z] of [[-3.6, -3.6], [3.6, -3.6], [-3.6, 3.6], [3.6, 3.6], [-2.9, -21.8], [2.9, -21.8], [-2.9, 21.8], [2.9, 21.8], [-21.8, -2.9], [-21.8, 2.9], [21.8, -2.9], [21.8, 2.9]]) { props.push({ kind: 'brazier', x, z }); B(x - 0.3, z - 0.3, x + 0.3, z + 0.3, 1.2, 'prop'); }
-    for (const [x, z, k] of [[-18, -18, 'barrels'], [18, -19, 'crates'], [-19, 18, 'hay'], [19, 19, 'barrels'], [10.2, -3.6, 'barrels'], [-11, 4.2, 'crates'], [-8.6, -6.2, 'crates'], [8.6, 6.2, 'barrels']]) { props.push({ kind: k, x, z }); B(x - 0.6, z - 0.6, x + 0.6, z + 0.6, 1.0, 'prop'); }
-    for (const [x, z, r] of [[-4.5, 0, Math.PI / 2], [4.5, 0, Math.PI / 2], [0, -4.5, 0], [0, 4.5, 0]]) props.push({ kind: 'bench', x, z, rot: r });
-    const pois = [[0, -2.6], [2.6, 0], [0, 2.6], [-2.6, 0], [-2, -2.2], [2.2, 2], [-6.5, -5.4], [6.5, -5.4], [-6.5, 5.4], [6.5, 5.4], [9.6, 0.8], [9.6, -0.8], [-11.5, 1], [0, -9], [0, 9], [-9, 0]];
-    const posts = [[-1.9, -21.7, Math.PI], [1.9, -21.7, Math.PI], [-1.9, 21.7, 0], [1.9, 21.7, 0], [-21.7, -1.9, -Math.PI / 2], [-21.7, 1.9, -Math.PI / 2], [21.7, -1.9, Math.PI / 2], [21.7, 1.9, Math.PI / 2]];
-    const patrols = [[[-10, -8.5], [10, -8.5], [10, 8.5], [-10, 8.5]], [[-20.5, -20.5], [20.5, -20.5], [20.5, 20.5], [-20.5, 20.5]]];
-    const publicStructs = [{ type: 'campfire', x: 3.2, z: -8.6, eternal: true }, { type: 'crafting_table', x: -3.4, z: -8.6 }];
+    props.push({ kind: 'anvil', x: -9.1, z: 0.8 }); B(-9.4, 0.55, -8.8, 1.05, 0.7, 'prop');
+    props.push({ kind: 'forge', x: -10.9, z: -1.1 }); B(-11.7, -1.9, -10.1, -0.3, 1.1, 'prop');
+    for (const [x, z] of [[-2.6, -2.6], [2.6, -2.6], [-2.6, 2.6], [2.6, 2.6], [-2.9, -12.2], [2.9, -12.2], [-2.9, 12.2], [2.9, 12.2], [-12.2, -2.9], [-12.2, 2.9], [12.2, -2.9], [12.2, 2.9]]) { props.push({ kind: 'brazier', x, z }); B(x - 0.3, z - 0.3, x + 0.3, z + 0.3, 1.0, 'prop'); }
+    for (const [x, z, k] of [[-12, -12, 'barrels'], [12, -12, 'crates'], [-12, 12, 'hay'], [12, 12, 'barrels']]) { props.push({ kind: k, x, z }); B(x - 0.6, z - 0.6, x + 0.6, z + 0.6, 1.0, 'prop'); }
+    for (const [x, z, r] of [[-3.8, 0, Math.PI / 2], [3.8, 0, Math.PI / 2]]) props.push({ kind: 'bench', x, z, rot: r });
+    const pois = [[0, -2.2], [2.2, 0], [0, 2.2], [-2.2, 0], [-4.6, 3.7], [4.6, 3.7], [5.8, 0.6], [-6.2, 1], [0, -6], [0, 6]];
+    const posts = [[-1.9, -12.6, Math.PI], [1.9, -12.6, Math.PI], [-1.9, 12.6, 0], [1.9, 12.6, 0], [-12.6, -1.9, -Math.PI / 2], [-12.6, 1.9, -Math.PI / 2], [12.6, -1.9, Math.PI / 2], [12.6, 1.9, Math.PI / 2]];
+    const patrols = [[[-4.5, -4], [4.5, -4], [4.5, 3.4], [-4.5, 3.4]], [[-12, -12], [12, -12], [12, 12], [-12, 12]]];
+    const publicStructs = [{ type: 'campfire', x: 3, z: -4.6, eternal: true }, { type: 'crafting_table', x: -3, z: -4.6 }];
     return { half: T, gate, boxes, houses, props, pois, posts, patrols, publicStructs };
   }
 
@@ -576,7 +613,7 @@
     return { trees, rocks, items, plants, nextId: id };
   }
 
-  const SHARED = { PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, CROPS, FARM, footprint, SETTLE, pieceLevel, LEVEL_WHY, POT, describeBuff, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, CROPS, FARM, footprint, SETTLE, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

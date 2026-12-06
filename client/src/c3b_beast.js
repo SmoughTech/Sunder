@@ -144,7 +144,7 @@ class Beast {
   applyImpulse(d, f) { this.flinchV.x += d.x * f * 0.15; this.flinchV.z += d.z * f * 0.15; }
   pain() { if (Math.random() < 0.6) beastCry(this); }
   die() { if (!this.alive) return; this.alive = false; this.state = 'dead'; this.fall = 0.001; this.deadT = 0; this.bite = -1; if (this.ring) this.ring.visible = false; }
-  knockdown() { } getUp() { } freeze() { } unfreeze() { } setCarry() { } rebuild() { } syncJoints() { } orient() { if (this.tag) this.tag.position.set(this.pos.x, this.D.bird ? 0.95 : (this.D.back || 0.5) + 0.95, this.pos.z); if (this.ring) { this.ring.position.set(this.pos.x, 0.02, this.pos.z); } }
+  knockdown() { } getUp() { } freeze() { } unfreeze() { } setCarry() { } rebuild() { } syncJoints() { } orient() { const gy = this.gy ?? GH(this.pos.x, this.pos.z); if (this.tag) this.tag.position.set(this.pos.x, gy + (this.D.bird ? 0.95 : (this.D.back || 0.5) + 0.95), this.pos.z); if (this.ring) { this.ring.position.set(this.pos.x, gy + 0.02, this.pos.z); } }
   dispose() { this.gone = true; if (this.scene) this.scene.remove(this.root); if (this.tag) this.scene.remove(this.tag); if (this.ring) this.scene.remove(this.ring); }
 }
 function beastCry(b) {
@@ -155,6 +155,9 @@ function beastCry(b) {
     case 'deer': SFX.tone({ f: 900, f2: 500, dur: 0.25, v: 0.08, type: 'triangle', pos: p }); break;
     case 'chicken': for (let i = 0; i < 3; i++) setTimeout(() => SFX.tone({ f: 1100 + Math.random() * 300, f2: 800, dur: 0.07, v: 0.07, type: 'square', pos: p }), i * 90); break;
     case 'rabbit': SFX.tone({ f: 1800, f2: 1400, dur: 0.08, v: 0.05, type: 'triangle', pos: p }); break;
+    case 'minotaur': case 'centaur': SFX.noise({ dur: 1.0, f: 200, f2: 90, q: 2.2, v: 0.5, type: 'lowpass', pos: p, a: 0.08 }); SFX.tone({ f: 95, f2: 60, dur: 0.9, v: 0.22, type: 'sawtooth', pos: p }); break;
+    case 'giant': SFX.tone({ f: 70, f2: 45, dur: 1.2, v: 0.3, type: 'sawtooth', pos: p }); SFX.noise({ dur: 1.0, f: 140, f2: 70, q: 1.5, v: 0.4, type: 'lowpass', pos: p, a: 0.1 }); break;
+    case 'eye': SFX.tone({ f: 300, f2: 900, dur: 0.8, v: 0.12, type: 'sine', pos: p }); SFX.tone({ f: 310, f2: 940, dur: 0.8, v: 0.08, type: 'triangle', pos: p }); break;
   }
 }
 /* a dead animal lying on its side, for carcass items */

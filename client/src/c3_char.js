@@ -183,7 +183,7 @@ class Character {
     const speed = Math.hypot(this.vel.x, this.vel.z);
     this.phase += dt * (2 + speed * 2.2);
     const cs = this.crouch;
-    const hipH = 0.85 - cs * 0.38 - 0.035 * Math.min(speed / 5, 1) * (0.5 + 0.5 * Math.cos(this.phase * 2));
+    const hipH = 0.85 - cs * 0.38 - Math.min(speed, 6) * 0.022 - 0.03 * Math.min(speed / 5, 1) * (0.5 + 0.5 * Math.cos(this.phase * 2));
     const extra = cs * 0.6 + this.atkLean;
     const tu = _pu.set(this.lean.x + f.x * extra, 1, this.lean.z + f.z * extra).normalize();
     J.pelvis.set(this.pos.x + this.pOff.x, hipH + this.pOff.y + (this.airY || 0), this.pos.z + this.pOff.z);
@@ -229,15 +229,15 @@ class Character {
     let best = -1, bd = 0;
     for (let i = 0; i < 2; i++) {
       const ft = this.feet[i], o = this.feet[1 - i];
-      const h = _hm[i].set(this.pos.x + r.x * ft.side * 0.11 + this.vel.x * 0.08, 0, this.pos.z + r.z * ft.side * 0.11 + this.vel.z * 0.08);
-      if (ft.t < 1) continue; if (!(o.t >= 1 || (speed > 2.5 && o.t > 0.65))) continue;
+      const h = _hm[i].set(this.pos.x + r.x * ft.side * 0.11 + this.vel.x * 0.1, 0, this.pos.z + r.z * ft.side * 0.11 + this.vel.z * 0.1);
+      if (ft.t < 1) continue; if (!(o.t >= 1 || (speed > 2.5 && o.t > 0.55))) continue;
       const d = Math.hypot(ft.cur.x - h.x, ft.cur.z - h.z);
-      const th = speed > 0.25 ? 0.12 + Math.min(speed, 6) * 0.045 : (this.idleT > 0.15 ? 0.05 : 9);
+      const th = speed > 0.25 ? 0.16 + Math.min(speed, 6) * 0.06 : (this.idleT > 0.15 ? 0.05 : 9);
       if (d > th && d > bd) { bd = d; best = i; }
     }
     if (best >= 0) {
-      const ft = this.feet[best], h = _hm[best]; ft.from.copy(ft.cur); ft.dur = clamp(0.3 - speed * 0.03, 0.13, 0.3);
-      ft.to.set(h.x + this.vel.x * ft.dur * 0.55, 0, h.z + this.vel.z * ft.dur * 0.55); ft.h = 0.05 + Math.min(speed, 6) * 0.013; ft.t = 0;
+      const ft = this.feet[best], h = _hm[best]; ft.from.copy(ft.cur); ft.dur = clamp(0.34 - speed * 0.022, 0.2, 0.34);
+      const lead = ft.dur * 0.5 + 0.06; ft.to.set(h.x + this.vel.x * lead, 0, h.z + this.vel.z * lead); ft.h = 0.06 + Math.min(speed, 6) * 0.014; ft.t = 0;
       if (bd > 1.5) { ft.cur.copy(ft.to); ft.t = 1; }
     }
   }
@@ -256,7 +256,7 @@ class Character {
       const idle = fists ? IDLE.fist : def.spear ? IDLE.spear : def.twoH ? IDLE.two : IDLE.one;
       const T = fists ? ATK_FIST : def.spear ? ATK_SPEAR : ATK;
       const A = T[c.dir];
-      if (c.st === 'windup') { const u = ease(c.t / c.dur); hR.lerpVectors(idle.h, A.w, u); bladeFor(_ta, A.w, A); bl.copy(idle.b).normalize().lerp(_ta, u); tw = A.tw * u; }
+      if (c.st === 'windup') { const u = ease(c.t / c.dur); hR.lerpVectors(idle.h, A.w, u); bladeFor(_ta, A.w, A); bl.copy(idle.b).normalize().lerp(_ta, u); tw = A.tw * u; if (c.t > c.dur + 0.02) { const k = Math.min(1, (c.t - c.dur) / 0.8); hR.x += Math.sin(G.time * 47) * 0.012 * k; hR.y += Math.cos(G.time * 39) * 0.012 * k + 0.04 * k; tw *= 1 + 0.35 * k; this.charging = k; } else this.charging = 0; }
       else if (c.st === 'strike') { const u = clamp(c.t / c.dur, 0, 1); bez(hR, A.w, A.m, A.e, u); bladeFor(bl, hR, A); tw = lerp(A.tw, A.te, u); lean = 0.18 * Math.sin(Math.PI * u); sm = 45; }
       else if (c.st === 'recover') { const u = ease(c.t / c.dur); hR.lerpVectors(A.e, idle.h, u); bladeFor(_ta, A.e, A); bl.copy(_ta).lerp(_tb.copy(idle.b).normalize(), u); tw = A.te * (1 - u); }
       else if (c.st === 'block') {

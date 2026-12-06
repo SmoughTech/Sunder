@@ -58,7 +58,7 @@ function renderDoll(dt) {
 }
 
 /* ================= UI ================= */
-const INV_N = 16;
+const INV_N = SH.INV_SIZE;
 const UI = {
   drag: null, hoverKey: null, craftOpen: false, conOpen: false, chatOpen: false,
   init() {
@@ -134,8 +134,18 @@ const UI = {
     const el = $('chatLog'); const d = document.createElement('div'); const b = document.createElement('b'); b.textContent = from + ': '; if (flagged) b.className = 'flag'; d.appendChild(b); d.appendChild(document.createTextNode(text));
     el.appendChild(d); while (el.children.length > 8) el.firstChild.remove(); setTimeout(() => { d.style.opacity = 0; setTimeout(() => d.remove(), 1000); }, 12000);
   },
-  conLines(lines, isInput) { const el = $('conLog'); for (const l of lines) { const d = document.createElement('div'); d.textContent = l; if (isInput) d.className = 'in'; el.appendChild(d); } el.scrollTop = el.scrollHeight; },
+  conLines(lines, isInput) { if (Net.admin || (lines[0] && /Access granted/.test(lines[0]))) { this.buildDebug(); $('dbg').classList.remove('hidden'); } const el = $('conLog'); for (const l of lines) { const d = document.createElement('div'); d.textContent = l; if (isInput) d.className = 'in'; el.appendChild(d); } el.scrollTop = el.scrollHeight; },
   focus() { G.uiFocus = this.conOpen || this.chatOpen; if (G.uiFocus) { Input.keys = {}; Input.lDown = Input.rDown = false; } },
+  buildDebug() {
+    if (this.dbgBuilt) return; this.dbgBuilt = true;
+    const B = [['Civilian', 'spawn civ', 'green'], ['Crowd ×6', 'spawn civ 6', 'green'], ['Guard', 'spawn guard', 'blue'], ['Bandit', 'spawn bandit', 'red'], ['Knight', 'spawn knight', 'red'], ['Archer', 'spawn archer', 'red'], ['Battle Mage', 'spawn mage', 'red'], ['Bandits ×5', 'spawn bandit 5', 'red'], ['Battle 6v6', 'battle', ''], ['Weapon kit', 'kit weapons', ''], ['Armor kit', 'kit armor', ''], ['Loot rain', 'lootrain', ''], ['Heal me', 'heal', 'green'], ['Clear bodies', 'clear', ''], ['Kill NPCs', 'kill npcs', 'red'], ['Daytime', 'time 12', ''], ['Night', 'time 22', ''], ['Regrow forest', 'regrow', ''], ['Finish my sites', 'build', ''], ['Unflag me', 'unflag', ''], ['Save world', 'save', '']];
+    $('dbgSpawn').innerHTML = B.map(([l, c, k]) => `<button class="${k}" data-c="${c}">${l}</button>`).join('');
+    const ids = Object.keys(SH.ITEMS).filter(id => ITEMS[id]);
+    $('dbgItems').innerHTML = ids.map(id => `<div data-id="${id}" title="${(ITEMS[id] || {}).name || id}"><img src="${icon(id)}" alt=""></div>`).join('');
+    $('dbgSpawn').onclick = e => { const b = e.target.closest('button[data-c]'); if (b) { send({ t: 'cmd', text: b.dataset.c }); this.conLines(['> ' + b.dataset.c], true); } };
+    $('dbgItems').onclick = e => { const d = e.target.closest('div[data-id]'); if (d) send({ t: 'cmd', text: `give ${d.dataset.id}${e.shiftKey ? ' 5' : ''}` }); };
+    document.querySelectorAll('#dbg .tabs span').forEach(t => t.onclick = () => { document.querySelectorAll('#dbg .tabs span').forEach(x => x.classList.toggle('on', x === t)); $('dbgSpawn').classList.toggle('hidden', t.dataset.tab !== 'spawn'); $('dbgItems').classList.toggle('hidden', t.dataset.tab !== 'items'); });
+  },
   toggleConsole(on) { this.conOpen = on === undefined ? !this.conOpen : on; $('console').classList.toggle('hidden', !this.conOpen); if (this.conOpen) { if (!$('conLog').children.length) this.conLines(['Sunder debug console. Enter the access code to unlock commands.']); setTimeout(() => $('conInput').focus(), 0); } else $('conInput').blur(); this.focus(); },
   toggleChat(on) { this.chatOpen = on === undefined ? !this.chatOpen : on; $('chatInput').classList.toggle('hidden', !this.chatOpen); if (this.chatOpen) setTimeout(() => $('chatInput').focus(), 0); else { $('chatInput').value = ''; $('chatInput').blur(); } this.focus(); },
   toggleCraft(on) { this.craftOpen = on === undefined ? !this.craftOpen : on; $('craft').classList.toggle('hidden', !this.craftOpen); if (this.craftOpen) this.renderCraft(); },
@@ -208,7 +218,7 @@ const UI = {
     const c = me(); if (c) { const a = c.armor || { head: 0, torso: 0, arms: 0, legs: 0 }; $('armorSum').innerHTML = ['head', 'torso', 'arms', 'legs'].map(k => `<span>${k} <b>${Math.round(a[k] * 100)}%</b></span>`).join(''); }
     const d = y.equip.main ? ITEMS[y.equip.main] : null; $('wicon').src = d ? icon(d.id) : ''; $('wicon').style.visibility = d ? 'visible' : 'hidden';
     $('wname').textContent = d ? d.name : 'Bare hands';
-    $('whint').textContent = !d ? 'Punch, kick, carry. Craft tools with C.' : y.equip.main === 'stone_axe' ? 'LMB chop trees, branches and logs' : y.equip.main === 'stone_pick' ? 'LMB break boulders into stones' : 'LMB attack · RMB block';
+    $('whint').textContent = !d ? 'Punch, kick, carry. Craft tools with C.' : y.equip.main === 'stone_axe' ? 'LMB chop trees, branches and logs' : y.equip.main === 'stone_pick' ? 'LMB break boulders into stones' : d.wtype === 'bow' ? 'Hold LMB to draw, release to shoot' : d.wtype === 'xbow' ? 'LMB to fire · reloads automatically' : d.wtype === 'wand' ? (d.desc || 'LMB to cast') : 'LMB attack (hold to charge) · RMB block · Q feint';
     if (this.craftOpen) this.renderCraft();
     if (G.invOpen) refreshDoll();
   }
@@ -222,7 +232,7 @@ function updateCamera(dt) {
   const c = me(); const t = _cam.set(0, 0, 0);
   if (c) { t.copy(c.state === 'active' || c.state === 'getup' ? c.pos : c.joints.pelvis).setY(0); if (c.alive && c.state === 'active') { t.x += clamp((c.aim.x - c.pos.x) * 0.18, -2.5, 2.5); t.z += clamp((c.aim.z - c.pos.z) * 0.18, -2.5, 2.5); } }
   G.camTarget.lerp(t, 1 - Math.exp(-dt * 6)); G.zoom = clamp(G.zoom + Input.wheel * 0.08, 0.5, 1.8);
-  camera.position.copy(G.camTarget).addScaledVector(CAM_OFF, G.zoom);
+  const cy = G.camYaw || 0; camera.position.set(G.camTarget.x + Math.sin(cy) * CAM_OFF.z * G.zoom, G.camTarget.y + CAM_OFF.y * G.zoom, G.camTarget.z + Math.cos(cy) * CAM_OFF.z * G.zoom);
   if (G.shake > 0) { camera.position.x += rand(-1, 1) * G.shake * 0.5; camera.position.y += rand(-1, 1) * G.shake * 0.3; camera.position.z += rand(-1, 1) * G.shake * 0.5; G.shake = Math.max(0, G.shake - dt * 1.8); }
   camera.lookAt(G.camTarget.x, 0.6, G.camTarget.z);
 }
@@ -272,7 +282,10 @@ function updateHUD(dt, h) {
 }
 
 /* ================= INPUT ================= */
+addEventListener('mousemove', e => { if (e.altKey && Net.connected && !G.uiFocus) { G.camYaw = (G.camYaw || 0) - (e.movementX || 0) * 0.006; Input.flick.set(0, 0); } });
+addEventListener('keydown', e => { if (e.key === 'Alt') e.preventDefault(); });
 function updateDir(dt) {
+  if (Input.keys.AltLeft || Input.keys.AltRight) { Input.flick.set(0, 0); return; }
   const f = Input.flick; if (f.length() > 16) { Input.dir = Math.abs(f.x) > Math.abs(f.y) ? (f.x < 0 ? 'left' : 'right') : (f.y < 0 ? 'up' : 'down'); f.set(0, 0); }
   f.multiplyScalar(Math.exp(-dt * 10));
   const P = Input.pressed; if (P.ArrowLeft) Input.dir = 'left'; if (P.ArrowRight) Input.dir = 'right'; if (P.ArrowUp) Input.dir = 'up'; if (P.ArrowDown) Input.dir = 'down';
@@ -289,19 +302,24 @@ addEventListener('keydown', e => {
     case 'Escape': if (Build.type) Build.cancel(); else if (UI.fireId) UI.closeFire(); else if (G.invOpen) UI.toggleInv(false); else if (UI.craftOpen) UI.toggleCraft(false); break;
     case 'KeyC': UI.toggleCraft(); break;
     case 'KeyH': $('helpPanel').classList.toggle('hidden'); break;
+    case 'KeyV': G.camYaw = 0; break;
     case 'KeyM': SFX.muted = !SFX.muted; feed(SFX.muted ? 'Sound muted' : 'Sound on', 'info'); break;
     case 'KeyR': if (y && y.dead) send({ t: 'respawn' }); else if (Build.type) Build.rot += Math.PI / 4; break;
     case 'KeyE': if (!G.invOpen) { if (UI.promptFire) UI.openFire(UI.promptFire); else queueAction('use', 1); } break;
     case 'Space': e.preventDefault(); if (!G.invOpen) tryJump(); break;
     case 'KeyG': if (!G.invOpen) queueAction('drop', e.shiftKey ? 'all' : 1); break;
     case 'KeyF': if (!G.invOpen) queueAction('kick', 1); break;
+    case 'KeyQ': if (!G.invOpen) { queueAction('feint', 1); const c = me(); if (c && c.combat.st === 'windup') { c.combat.st = 'recover'; c.combat.t = 0; c.combat.dur = 0.16; Net.localAtk = 0; } } break;
   }
 });
 function playerActions() {
   const c = me(), y = Net.you; if (!c || !y || G.uiFocus || G.invOpen) return;
   if (Build.type) { if (Input.lPress) Build.place(); else if (Input.rDown) Build.cancel(); return; }
+  if (Net.lWas && !Input.lDown) queueAction('rel', 1);
+  Net.lWas = Input.lDown;
   if (Input.lPress && c.state === 'active' && !y.carry) {
     queueAction('atk', Input.dir);
+    const d0 = c.mainDef; if (d0 && d0.wtype !== 'melee') return;
     if (c.combat.st === 'idle' || c.combat.st === 'block') { const d = c.mainDef; const sp = d && d.wtype === 'melee' ? d.speed : 1.7; c.combat.st = 'windup'; c.combat.dir = Input.dir; c.combat.t = 0; c.combat.dur = 0.3 / sp; Net.localAtk = 0.3; }
   }
 }
@@ -322,7 +340,7 @@ function frame(now) {
     if (n >= 4) acc = 0;
     for (const e of Net.chars.values()) { e.c.syncJoints(); if (e.c.cape) e.c.cape.update(dt); }
     for (const g of G.gibs) g.update(dt); while (G.gibs.length > 70) G.gibs.shift().dispose();
-    Blood.update(dt); FXB.update(dt); FXS.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Build.update(); UI.tickFire(dt);
+    Blood.update(dt); FXB.update(dt); FXS.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Build.update(); UI.tickFire(dt); Town.update(dt); Shots.step(dt); fxStep(dt);
     // keep the number of corpses bounded on the client
     const dead = [...Net.chars.values()].filter(e => !e.c.alive && e.id !== Net.myId); if (dead.length > 45) removeChar(dead.sort((a, b) => b.c.deadT - a.c.deadT)[0].id);
     for (const e of Net.chars.values()) {
@@ -333,6 +351,7 @@ function frame(now) {
         else if (c.tele) c.tele.visible = false;
       }
       if (c.tag) c.tag.visible = c.alive;
+      if (c.charging > 0.3 && c.weaponObj && Math.random() < 0.3) FXS.spawn(_sfx.copy(c.joints.haR).addScaledVector(c.bladeDir, c.reach * 0.9), rand(-0.3, 0.3), rand(0, 0.6), rand(-0.3, 0.3), 0xffe0a0, 0.25);
     }
     for (const g of G.gibs) g.sync();
     h = applyDayNight(); Lights.update();

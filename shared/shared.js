@@ -1,7 +1,8 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 3;
+  const PROTOCOL = 4;
+  const INV_SIZE = 24;
   const HALF = 80;            // world is 160 x 160 m
   const SPAWN_R = 12;         // clear area around the origin
   const DIRS = ['left', 'right', 'up', 'down'];
@@ -30,7 +31,15 @@
     greatsword: { dmg: 40, speed: 0.82, reach: 1.12, kind: 'cut', dism: 1.4, knock: 6, twoH: true, chop: 0.5 },
     warhammer: { dmg: 46, speed: 0.7, reach: 0.9, kind: 'blunt', dism: 0.3, knock: 13, twoH: true, mine: 1 },
     execaxe: { dmg: 50, speed: 0.66, reach: 0.95, kind: 'cut', dism: 2.2, knock: 7, twoH: true, chop: 2 },
-    spear: { dmg: 30, speed: 1.05, reach: 1.45, kind: 'pierce', dism: 0.2, knock: 4, twoH: true, spear: true }
+    spear: { dmg: 30, speed: 1.05, reach: 1.45, kind: 'pierce', dism: 0.2, knock: 4, twoH: true, spear: true },
+    shortbow: { ranged: 'bow', dmg: 30, draw: 0.55, vel: 34, twoH: true, speed: 1, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
+    longbow: { ranged: 'bow', dmg: 50, draw: 1.0, vel: 46, twoH: true, speed: 1, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
+    crossbow: { ranged: 'xbow', dmg: 58, reload: 1.2, vel: 52, twoH: true, speed: 1, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
+    arbalest: { ranged: 'xbow', dmg: 90, reload: 2.3, vel: 64, twoH: true, speed: 1, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
+    wand_fire: { ranged: 'wand', spell: 'fire', cd: 1.0, speed: 1, dmg: 6, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
+    wand_frost: { ranged: 'wand', spell: 'frost', cd: 0.45, speed: 1, dmg: 6, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
+    wand_storm: { ranged: 'wand', spell: 'storm', cd: 0.9, speed: 1, dmg: 6, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
+    wand_force: { ranged: 'wand', spell: 'force', cd: 1.1, speed: 1, dmg: 6, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 }
   };
   /* Everything that can sit in an inventory slot */
   const ITEMS = {
@@ -75,7 +84,29 @@
     fiber_shirt: { name: 'Fiber Shirt', slot: 'chest', stack: 1, kind: 'wear', armor: { torso: 0.05 } },
     fiber_pants: { name: 'Fiber Trousers', slot: 'legs', stack: 1, kind: 'wear', armor: { legs: 0.04 } },
     fiber_wraps: { name: 'Foot Wraps', slot: 'feet', stack: 1, kind: 'wear', armor: { legs: 0.02 } },
-    straw_hat: { name: 'Straw Hat', slot: 'head', stack: 1, kind: 'wear', armor: { head: 0.02 } }
+    straw_hat: { name: 'Straw Hat', slot: 'head', stack: 1, kind: 'wear', armor: { head: 0.02 } },
+    shortbow: { name: 'Short Bow', slot: 'main', stack: 1, kind: 'tool' }, longbow: { name: 'Longbow', slot: 'main', stack: 1, kind: 'tool' },
+    crossbow: { name: 'Crossbow', slot: 'main', stack: 1, kind: 'tool' }, arbalest: { name: 'Arbalest', slot: 'main', stack: 1, kind: 'tool' },
+    wand_fire: { name: 'Wand of Fire', slot: 'main', stack: 1, kind: 'tool' }, wand_frost: { name: 'Frost Wand', slot: 'main', stack: 1, kind: 'tool' },
+    wand_storm: { name: 'Storm Wand', slot: 'main', stack: 1, kind: 'tool' }, wand_force: { name: 'Wand of Force', slot: 'main', stack: 1, kind: 'tool' },
+    hat_wizard: { name: 'Wizard Hat', slot: 'head', stack: 1, kind: 'wear', armor: {} }, crown: { name: 'Crown', slot: 'head', stack: 1, kind: 'wear', armor: {} },
+    robe: { name: 'Wizard Robe', slot: 'chest', stack: 1, kind: 'wear', armor: { torso: 0.05 } }, doublet: { name: 'Noble Doublet', slot: 'chest', stack: 1, kind: 'wear', armor: { torso: 0.06 } },
+    kilt: { name: 'Kilt', slot: 'legs', stack: 1, kind: 'wear', armor: {} }, sandals: { name: 'Sandals', slot: 'feet', stack: 1, kind: 'wear', armor: {} },
+    gloves: { name: 'Leather Gloves', slot: 'hands', stack: 1, kind: 'wear', armor: { arms: 0.05 } },
+    cloak_dark: { name: 'Traveler Cloak', slot: 'back', stack: 1, kind: 'wear', armor: { torso: 0.03 } }, cape_royal: { name: 'Royal Cape', slot: 'back', stack: 1, kind: 'wear', armor: {} },
+    quiver: { name: 'Quiver', slot: 'back', stack: 1, kind: 'wear', armor: {} },
+    tunic_red: { name: 'Tunic', slot: 'chest', stack: 1, kind: 'wear', armor: { torso: 0.02 }, color: 0x8a3b2b },
+    tunic_blue: { name: 'Tunic', slot: 'chest', stack: 1, kind: 'wear', armor: { torso: 0.02 }, color: 0x3b5d8f },
+    tunic_green: { name: 'Tunic', slot: 'chest', stack: 1, kind: 'wear', armor: { torso: 0.02 }, color: 0x4f7a3a },
+    tunic_brown: { name: 'Tunic', slot: 'chest', stack: 1, kind: 'wear', armor: { torso: 0.02 }, color: 0x7a6a3a },
+    tunic_yellow: { name: 'Tunic', slot: 'chest', stack: 1, kind: 'wear', armor: { torso: 0.02 }, color: 0xb08a3a },
+    tunic_purple: { name: 'Tunic', slot: 'chest', stack: 1, kind: 'wear', armor: { torso: 0.02 }, color: 0x5a3a6a },
+    tunic_teal: { name: 'Tunic', slot: 'chest', stack: 1, kind: 'wear', armor: { torso: 0.02 }, color: 0x2f5f6f },
+    tunic_grey: { name: 'Tunic', slot: 'chest', stack: 1, kind: 'wear', armor: { torso: 0.02 }, color: 0x666a72 }
+  };
+  const KITS = {
+    weapons: ['sword', 'dagger', 'axe', 'mace', 'club', 'greatsword', 'warhammer', 'execaxe', 'spear', 'shortbow', 'longbow', 'crossbow', 'arbalest', 'wand_fire', 'wand_frost', 'wand_storm', 'wand_force', 'shield_round', 'shield_kite'],
+    armor: ['cap_leather', 'helm_iron', 'helm_kettle', 'hat_wizard', 'hood', 'crown', 'jerkin', 'chainmail', 'plate', 'robe', 'doublet', 'pants_leather', 'greaves', 'kilt', 'boots', 'sabatons', 'sandals', 'gloves', 'gauntlets', 'cape_red', 'cloak_dark', 'cape_royal', 'quiver']
   };
   const CARRY = { branch: { name: 'Branch', max: 12 }, log: { name: 'Log', max: 1 } };
   const RECIPES = [
@@ -130,12 +161,57 @@
     return false;
   }
 
+  /* ---------- the starter town (fixed layout, shared by server and client) ---------- */
+  const TOWN_HALF = 24;
+  function inTown(x, z, pad) { const h = TOWN_HALF + (pad || 0); return Math.abs(x) < h && Math.abs(z) < h; }
+  function genTown() {
+    const T = TOWN_HALF, gate = 2.2, boxes = [], houses = [], props = [];
+    const B = (x0, z0, x1, z1, h, kind) => { const b = { x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1), h, kind }; boxes.push(b); return b; };
+    for (const s of [-1, 1]) {
+      B(-T, s * T - 0.35, -gate, s * T + 0.35, 2.6, 'palisade'); B(gate, s * T - 0.35, T, s * T + 0.35, 2.6, 'palisade');
+      B(s * T - 0.35, -T, s * T + 0.35, -gate, 2.6, 'palisade'); B(s * T - 0.35, gate, s * T + 0.35, T, 2.6, 'palisade');
+    }
+    for (const [x, z] of [[-gate - 0.7, -T], [gate + 0.7, -T], [-gate - 0.7, T], [gate + 0.7, T], [-T, -gate - 0.7], [-T, gate + 0.7], [T, -gate - 0.7], [T, gate + 0.7]]) B(x - 0.7, z - 0.7, x + 0.7, z + 0.7, 4.2, 'tower');
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) B(sx * T - 1, sz * T - 1, sx * T + 1, sz * T + 1, 4.6, 'tower');
+    const house = (name, cx, cz, w, d, door, kind) => {
+      const t = 0.22, hw = w / 2, hd = d / 2, g = 0.68, H = 2.5; const h = { name, cx, cz, w, d, door, kind, walls: [] };
+      const wall = (x0, z0, x1, z1) => h.walls.push(B(x0, z0, x1, z1, H, 'wall'));
+      const side = (nm, x0, z0, x1, z1, horiz) => {
+        if (door === nm.toUpperCase()) return; // fully open side
+        if (door === nm) { if (horiz) { const m = (x0 + x1) / 2; wall(x0, z0, m - g, z1); wall(m + g, z0, x1, z1); } else { const m = (z0 + z1) / 2; wall(x0, z0, x1, m - g); wall(x0, m + g, x1, z1); } }
+        else wall(x0, z0, x1, z1);
+      };
+      side('n', cx - hw - t, cz - hd - t, cx + hw + t, cz - hd + t, true); side('s', cx - hw - t, cz + hd - t, cx + hw + t, cz + hd + t, true);
+      side('w', cx - hw - t, cz - hd, cx - hw + t, cz + hd, false); side('e', cx + hw - t, cz - hd, cx + hw + t, cz + hd, false);
+      const dd = door.toLowerCase(); h.doorPt = { n: [cx, cz - hd - 1.3], s: [cx, cz + hd + 1.3], w: [cx - hw - 1.3, cz], e: [cx + hw + 1.3, cz] }[dd];
+      h.inPt = { n: [cx, cz - hd + 0.9], s: [cx, cz + hd - 0.9], w: [cx - hw + 0.9, cz], e: [cx + hw - 0.9, cz] }[dd];
+      houses.push(h); return h;
+    };
+    let hn = 1;
+    for (const x of [-15, -7.5, 7.5, 15]) { house('House ' + hn++, x, -13, 5.5, 4.5, 's', 'house'); house('House ' + hn++, x, 13, 5.5, 4.5, 'n', 'house'); }
+    house('The Split Log Tavern', 14.5, 0, 7, 6, 'w', 'tavern');
+    house('Smithy', -14.5, 0, 6, 5, 'E', 'smithy');
+    B(-0.85, -0.85, 0.85, 0.85, 0.95, 'well');
+    const stalls = [[-6.5, -6.5, 0], [6.5, -6.5, 0], [-6.5, 6.5, Math.PI], [6.5, 6.5, Math.PI]];
+    for (const [x, z, r] of stalls) { B(x - 1.1, z - 0.4, x + 1.1, z + 0.4, 1.0, 'stall'); props.push({ kind: 'stall', x, z, rot: r }); }
+    props.push({ kind: 'anvil', x: -14.2, z: 0.8 }); B(-14.5, 0.55, -13.9, 1.05, 0.7, 'prop');
+    props.push({ kind: 'forge', x: -16.2, z: -1.2 }); B(-17, -2, -15.4, -0.4, 1.1, 'prop');
+    for (const [x, z] of [[-3.6, -3.6], [3.6, -3.6], [-3.6, 3.6], [3.6, 3.6], [-2.9, -21.8], [2.9, -21.8], [-2.9, 21.8], [2.9, 21.8], [-21.8, -2.9], [-21.8, 2.9], [21.8, -2.9], [21.8, 2.9]]) { props.push({ kind: 'brazier', x, z }); B(x - 0.3, z - 0.3, x + 0.3, z + 0.3, 1.2, 'prop'); }
+    for (const [x, z, k] of [[-18, -18, 'barrels'], [18, -19, 'crates'], [-19, 18, 'hay'], [19, 19, 'barrels'], [10.2, -3.6, 'barrels'], [-11, 4.2, 'crates'], [-8.6, -6.2, 'crates'], [8.6, 6.2, 'barrels']]) { props.push({ kind: k, x, z }); B(x - 0.6, z - 0.6, x + 0.6, z + 0.6, 1.0, 'prop'); }
+    for (const [x, z, r] of [[-4.5, 0, Math.PI / 2], [4.5, 0, Math.PI / 2], [0, -4.5, 0], [0, 4.5, 0]]) props.push({ kind: 'bench', x, z, rot: r });
+    const pois = [[0, -2.6], [2.6, 0], [0, 2.6], [-2.6, 0], [-2, -2.2], [2.2, 2], [-6.5, -5.4], [6.5, -5.4], [-6.5, 5.4], [6.5, 5.4], [9.6, 0.8], [9.6, -0.8], [-11.5, 1], [0, -9], [0, 9], [-9, 0]];
+    const posts = [[-1.9, -21.7, Math.PI], [1.9, -21.7, Math.PI], [-1.9, 21.7, 0], [1.9, 21.7, 0], [-21.7, -1.9, -Math.PI / 2], [-21.7, 1.9, -Math.PI / 2], [21.7, -1.9, Math.PI / 2], [21.7, 1.9, Math.PI / 2]];
+    const patrols = [[[-10, -8.5], [10, -8.5], [10, 8.5], [-10, 8.5]], [[-20.5, -20.5], [20.5, -20.5], [20.5, 20.5], [-20.5, 20.5]]];
+    const publicStructs = [{ type: 'campfire', x: 3.2, z: -8.6, eternal: true }, { type: 'crafting_table', x: -3.4, z: -8.6 }];
+    return { half: T, gate, boxes, houses, props, pois, posts, patrols, publicStructs };
+  }
+
   function genWorld(seed) {
     const R = rng(seed); const trees = [], rocks = [], items = [];
     let id = 1;
     for (let gx = -HALF + 2; gx < HALF - 2; gx += 3.4) for (let gz = -HALF + 2; gz < HALF - 2; gz += 3.4) {
       const x = gx + (R() - 0.5) * 2.8, z = gz + (R() - 0.5) * 2.8; const d = Math.hypot(x, z);
-      if (d < SPAWN_R) continue;
+      if (d < SPAWN_R || inTown(x, z, 5)) continue;
       const dens = noise(x / 22, z / 22, seed) * 0.8 + noise(x / 7, z / 7, seed + 7) * 0.35;
       if (R() > (dens - 0.35) * 1.25 + (d < SPAWN_R + 10 ? -0.15 : 0)) continue;
       const tn = noise(x / 30, z / 30, seed + 3); const type = tn < 0.38 ? 'birch' : tn < 0.62 ? 'oak' : 'pine';
@@ -145,11 +221,13 @@
     }
     for (let i = 0; i < 170; i++) {
       const a = R() * Math.PI * 2, d = 8 + Math.sqrt(R()) * (HALF - 10); const x = Math.cos(a) * d, z = Math.sin(a) * d;
+      if (inTown(x, z, 5)) continue;
       rocks.push({ id: id++, x: +x.toFixed(2), z: +z.toFixed(2), s: +(0.55 + R() * 1.0).toFixed(2), rot: +(R() * 6.28).toFixed(2) });
     }
-    for (let i = 0; i < 260; i++) {
-      const a = R() * Math.PI * 2, d = 3 + Math.pow(R(), 1.6) * (HALF - 6);
-      items.push({ type: i % 2 ? 'branch' : 'stone', x: +(Math.cos(a) * d).toFixed(2), z: +(Math.sin(a) * d).toFixed(2) });
+    for (let i = 0; i < 320; i++) {
+      const a = R() * Math.PI * 2, d = 30 + Math.pow(R(), 1.5) * (HALF - 33);
+      const ix = Math.cos(a) * d, iz = Math.sin(a) * d; if (inTown(ix, iz, 2)) continue;
+      items.push({ type: i % 2 ? 'branch' : 'stone', x: +ix.toFixed(2), z: +iz.toFixed(2) });
     }
     const plants = [];
     const tooClose = (x, z, r) => { for (const t of trees) if (Math.abs(t.x - x) < r && Math.abs(t.z - z) < r && Math.hypot(t.x - x, t.z - z) < r) return true; for (const k of rocks) if (Math.abs(k.x - x) < k.s + r && Math.hypot(k.x - x, k.z - z) < k.s + r) return true; return false; };
@@ -162,7 +240,7 @@
         const cluster = type === 'fiber' ? 3 + Math.floor(R() * 4) : type === 'berry' ? 1 + Math.floor(R() * 2) : 1 + Math.floor(R() * 3);
         for (let k = 0; k < cluster && made < count; k++) {
           const x = cx + (R() - 0.5) * 3, z = cz + (R() - 0.5) * 3;
-          if (Math.hypot(x, z) < 3 || tooClose(x, z, type === 'berry' ? 0.9 : 0.5)) continue;
+          if (inTown(x, z, 3) || tooClose(x, z, type === 'berry' ? 0.9 : 0.5)) continue;
           plants.push({ id: id++, type, x: +x.toFixed(2), z: +z.toFixed(2) }); made++;
         }
       }
@@ -175,7 +253,7 @@
     return { trees, rocks, items, plants, nextId: id };
   }
 
-  const SHARED = { PROTOCOL, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, STA, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, STA, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

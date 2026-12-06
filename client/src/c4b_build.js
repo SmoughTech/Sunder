@@ -86,6 +86,7 @@ const Lights = {
   update() {
     const src = []; const T = G.camTarget;
     for (const s of Structs.map.values()) if (Structs.lit(s)) src.push({ x: s.x, y: 0.7, z: s.z, i: 2.4, d: (s.x - T.x) ** 2 + (s.z - T.z) ** 2 });
+    const nk = 0.35 + 0.65 * (G.night || 0); for (const l of Town.lights) src.push({ x: l.x, y: l.y, z: l.z, i: l.i * nk, d: (l.x - T.x) ** 2 + (l.z - T.z) ** 2 });
     for (const e of Net.chars.values()) { const c = e.c; if (c.offObj && c.offDef && c.offDef.id === 'torch' && c.offObj.visible) { const p = c.offObj.localToWorld(_sfx.set(0, 0.55, 0)); src.push({ x: p.x, y: p.y, z: p.z, i: 1.6, d: (p.x - T.x) ** 2 + (p.z - T.z) ** 2, torch: c }); } }
     src.sort((a, b) => a.d - b.d);
     const flick = 0.85 + Math.sin(performance.now() * 0.013) * 0.08 + Math.random() * 0.07;
@@ -106,8 +107,8 @@ const Build = {
     const hit = raycaster.ray.intersectPlane(groundPlane, _gp); if (!hit) return;
     const dx = _gp.x - c.pos.x, dz = _gp.z - c.pos.z, d = Math.hypot(dx, dz); if (d > 5) { _gp.x = c.pos.x + dx / d * 5; _gp.z = c.pos.z + dz / d * 5; }
     this.pos.set(_gp.x, 0, _gp.z); this.ghost.position.copy(this.pos); this.ghost.rotation.y = this.rot;
-    const B = SH.BUILDS[this.type]; let ok = Math.abs(_gp.x) < ARENA - 1.5 && Math.abs(_gp.z) < ARENA - 1.5;
-    Col.near(_gp.x, _gp.z, 3, o => { if (o.h >= 0.3 && Math.hypot(o.x - _gp.x, o.z - _gp.z) < o.r + B.r + 0.15) ok = false; });
+    const B = SH.BUILDS[this.type]; let ok = Math.abs(_gp.x) < ARENA - 1.5 && Math.abs(_gp.z) < ARENA - 1.5 && !SH.inTown(_gp.x, _gp.z, 1.5);
+    Col.near(_gp.x, _gp.z, 3, o => { if (o.box) { if (Math.hypot(_gp.x - clamp(_gp.x, o.x0, o.x1), _gp.z - clamp(_gp.z, o.z0, o.z1)) < B.r + 0.1) ok = false; return; } if (o.h >= 0.3 && Math.hypot(o.x - _gp.x, o.z - _gp.z) < o.r + B.r + 0.15) ok = false; });
     for (const s of Structs.map.values()) if (Math.hypot(s.x - _gp.x, s.z - _gp.z) < s.r + B.r + 0.1) ok = false;
     this.valid = ok; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a);
   },

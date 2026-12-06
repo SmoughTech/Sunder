@@ -32,7 +32,7 @@ const World = {
     // edge of the world: a ring of dark trees just outside
     const trunk = mat(0x3a2a1c), leaf = mat(0x223a22);
     for (let i = 0; i < 140; i++) { const a = i / 140 * 6.28 + rand(-0.02, 0.02), r = ARENA + rand(3, 14); const x = Math.cos(a) * r, z = Math.sin(a) * r, k = rand(1, 1.6); scene.add(mk(cyl(0.2 * k, 0.28 * k, 2 * k, 6), trunk, x, k, z)); scene.add(mk(cone(1.5 * k, 4.2 * k, 7), leaf, x, 3.6 * k, z)); }
-    Trees.init(); Rocks.init(); Plants.init(); Lights.init();
+    Trees.init(); Rocks.init(); Plants.init(); Lights.init(); Town.build();
   }
 };
 
@@ -218,6 +218,9 @@ function applyRow(e, r, isMe) {
   }
   const fl = r[14]; c.cower = !!(fl & 2); c.crouchT = c.cower ? 0.95 : (fl & 8 ? 0.62 : 0); c.panicArms = fl & 4 ? 1 : 0; c.kickT = r[15];
   if (!isMe) { const py = c.airY || 0; c.airY = r[16] || 0; if (py > 0.08 && c.airY < 0.01) c.pOffV.y -= 1.2; }
+  const dr = r[17] == null ? -1 : r[17], f2 = r[18] || 0; c.drawing = dr >= 0; c.drawAmt = Math.max(0, dr); c.loaded = !!(f2 & 1);
+  if ((f2 & 2) && c.frozen <= 0 && c.alive && c.state === 'active') c.freeze(999); else if (!(f2 & 2) && c.frozen > 0) c.unfreeze();
+  if (f2 & 4) c.burning = Math.max(c.burning, 0.25);
   const flagged = !!(fl & 1); if (flagged !== e.flagged) { e.flagged = flagged; refreshTag(e); }
   e.hp = r[12];
   if (c.state === 'active' || c.state === 'getup') c.setCarry(r[13] ? (r[13] === 20 ? { type: 'log', n: 1 } : { type: 'branch', n: r[13] }) : null);
@@ -256,9 +259,10 @@ function predict(dt) {
   const K = Input.keys; let mx = 0, mz = 0;
   if (!G.uiFocus && !G.invOpen) { if (K.KeyW) mz -= 1; if (K.KeyS) mz += 1; if (K.KeyA) mx -= 1; if (K.KeyD) mx += 1; }
   const l = Math.hypot(mx, mz); if (l) { mx /= l; mz /= l; }
+  { const cy = G.camYaw || 0, cs = Math.cos(cy), sn = Math.sin(cy); const rx = mx * cs + mz * sn, rz = -mx * sn + mz * cs; mx = rx; mz = rz; }
   const aim = mouseWorld(); c.aim.copy(aim);
   const yaw = Math.atan2(aim.x - c.pos.x, aim.z - c.pos.z);
-  Net.inp = { mx, mz, run: !!(K.ShiftLeft || K.ShiftRight), yaw, blk: !G.uiFocus && !G.invOpen && Input.rDown && !Build.type, bdir: Input.dir, crouch: !G.uiFocus && !!(K.ControlLeft || K.ControlRight) };
+  Net.inp = { mx, mz, ax: +aim.x.toFixed(2), ay: +aim.y.toFixed(2), az: +aim.z.toFixed(2), run: !!(K.ShiftLeft || K.ShiftRight), yaw, blk: !G.uiFocus && !G.invOpen && Input.rDown && !Build.type, bdir: Input.dir, crouch: !G.uiFocus && !!(K.ControlLeft || K.ControlRight) };
   // local vertical motion (jumping)
   if (Net.localY > 0 || Net.localVy > 0) { Net.localVy -= SH.STA.grav * dt; Net.localY += Net.localVy * dt; if (Net.localY <= 0) { Net.localY = 0; Net.localVy = 0; c.pOffV.y -= 1.3; SFX.step(c.pos); } }
   if (c.state !== 'active') { Net.localY = 0; Net.localVy = 0; }
@@ -291,6 +295,7 @@ function reconcile(row, ack) {
 /* ---------- events ---------- */
 function segPoint(c, seg) { const d = SEG_DEFS[seg] || SEG_DEFS.torso; const a = c.joints[d[0]], b = c.joints[d[1]]; return new V3().addVectors(a, b).multiplyScalar(0.5); }
 function onEvent(e) {
+  if (onMagicEvent(e)) return;
   switch (e.k) {
     case 'look': onLook(e); break;
     case 'gone': removeChar(e.id); break;
@@ -342,7 +347,7 @@ function connect(url, name, app) {
 }
 function resetWorld() {
   for (const id of [...Net.chars.keys()]) removeChar(id);
-  Items.clear(); for (const g of G.gibs) g.dispose(); G.gibs = []; Debris.clear(); Blood.clear(); Decals.clear(); Net.hist = []; Net.offset = null;
+  Items.clear(); Shots.clear(); for (const g of G.gibs) g.dispose(); G.gibs = []; Debris.clear(); Blood.clear(); Decals.clear(); Net.hist = []; Net.offset = null;
 }
 function onMsg(m) {
   switch (m.t) {
@@ -380,7 +385,7 @@ const DAY = { sky: new THREE.Color(0x93a7b2), dusk: new THREE.Color(0x7a5848), n
 function timeOfDay() { return (Net.time + (performance.now() / 1000 - Net.timeAt) * 24 / Net.dayLen) % 24; }
 function applyDayNight() {
   const h = timeOfDay(); const a = (h - 6) / 12 * Math.PI; const el = Math.sin(a);
-  const day = clamp(el * 3 + 0.3, 0, 1);
+  const day = clamp(el * 3 + 0.3, 0, 1); G.night = 1 - day;
   const duskAmt = clamp(1 - Math.abs(el) * 4, 0, 1);
   const c = DAY.tmp.copy(DAY.night).lerp(DAY.sky, day); c.lerp(DAY.dusk, duskAmt * 0.55 * (day > 0 ? 1 : 0.5));
   scene.background = scene.background || new THREE.Color(); scene.background.copy(c); scene.fog.color.copy(c);

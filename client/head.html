@@ -100,8 +100,20 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 #chatLog div{background:rgba(0,0,0,.45);padding:2px 8px;border-radius:2px;transition:opacity 1s}
 #chatLog b{color:var(--gold2)}#chatLog b.flag{color:#ff7060}
 #chatInput{position:fixed;left:18px;bottom:20px;width:420px;background:rgba(10,8,6,.92);border:1px solid var(--gold);color:var(--ink);font:14px system-ui;padding:8px 10px;border-radius:3px;outline:none;pointer-events:auto}
-#console{position:fixed;left:0;right:0;top:0;height:44vh;background:rgba(8,7,5,.94);border-bottom:1px solid var(--gold);display:flex;flex-direction:column;font:13px/1.45 ui-monospace,Consolas,monospace;z-index:20}
+#console{position:fixed;left:0;right:0;top:0;height:58vh;background:rgba(8,7,5,.94);border-bottom:1px solid var(--gold);display:flex;flex-direction:column;font:13px/1.45 ui-monospace,Consolas,monospace;z-index:20}
+#conMain{flex:1;display:flex;min-height:0}
+#conLeft{flex:1;display:flex;flex-direction:column;min-width:0}
 #conLog{flex:1;overflow:auto;padding:10px 16px;white-space:pre-wrap;color:#d8d0bc}
+#dbg{width:460px;border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0;font:13px system-ui}
+#dbg .tabs{display:flex;border-bottom:1px solid var(--line)}#dbg .tabs span{flex:1;text-align:center;padding:8px;cursor:pointer;color:var(--dim);letter-spacing:.1em;font-size:11px;text-transform:uppercase}
+#dbg .tabs span.on{color:var(--gold2);border-bottom:2px solid var(--gold)}
+#dbgItems{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(7,1fr);gap:4px;padding:8px;align-content:start}
+#dbgItems div{aspect-ratio:1;border:1px solid rgba(255,255,255,.08);background:rgba(0,0,0,.35);border-radius:3px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+#dbgItems div:hover{border-color:var(--gold)}#dbgItems img{width:90%;height:90%;pointer-events:none}
+#dbgSpawn{flex:1;overflow:auto;padding:10px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;align-content:start}
+#dbgSpawn button{background:rgba(0,0,0,.4);border:1px solid var(--line);color:var(--ink);padding:9px 6px;border-radius:3px;cursor:pointer;font:600 12px system-ui}
+#dbgSpawn button:hover{border-color:var(--gold);color:var(--gold2)}#dbgSpawn button.red{border-color:rgba(208,64,48,.6)}#dbgSpawn button.blue{border-color:rgba(74,143,224,.6)}#dbgSpawn button.green{border-color:rgba(123,196,127,.6)}
+#dbg .hint{padding:6px 10px;color:var(--dim);font-size:11px;border-top:1px solid var(--line)}
 #conLog .in{color:var(--gold2)}
 #conInput{border:0;border-top:1px solid var(--line);background:rgba(0,0,0,.4);color:var(--ink);font:14px ui-monospace,Consolas,monospace;padding:10px 16px;outline:none}
 #craft{position:fixed;right:18px;top:80px;width:330px;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.6);pointer-events:auto}
@@ -167,7 +179,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
     <span class="k"><kbd>E</kbd> / <kbd>G</kbd></span><span>Pick up / drop one carried branch or the log (<kbd>Shift</kbd>+<kbd>G</kbd> drops all)</span>
     <span class="k"><kbd>C</kbd> / <kbd>I</kbd></span><span>Crafting and building / inventory (double-click food to eat)</span>
     <span class="k">Build</span><span>Place a site from the crafting panel, then bring materials and press <kbd>E</kbd> next to it</span>
-    <span class="k"><kbd>F</kbd></span><span>Kick</span>
+    <span class="k"><kbd>F</kbd> / <kbd>Q</kbd></span><span>Kick / feint (cancel your windup to bait a block)</span>
+    <span class="k">Charge</span><span>Hold <kbd>LMB</kbd> past the windup for a heavier hit (uses stamina while held)</span>
+    <span class="k"><kbd>Alt</kbd>+mouse</span><span>Turn the camera · <kbd>V</kbd> resets it</span>
     <span class="k"><kbd>Enter</kbd></span><span>Chat · <kbd>M</kbd> mute · wheel zoom</span>
     <span class="k">Law</span><span>Attacking innocent people or looting someone else's bag flags you red. Guards attack flagged players.</span>
   </div></div></div>
@@ -178,7 +192,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
   <div class="sec" id="cookList"></div>
 </div>
 <div id="craft" class="hidden"><h3><span>CRAFTING</span><span style="cursor:pointer" id="craftClose">✕</span></h3><div class="hint">Branches come from your arms, stones from your inventory.</div><div id="recipes"></div></div>
-<div id="console" class="hidden"><div id="conLog"></div><input id="conInput" autocomplete="off" spellcheck="false" placeholder="Enter access code or command"></div>
+<div id="console" class="hidden"><div id="conMain"><div id="conLeft"><div id="conLog"></div><input id="conInput" autocomplete="off" spellcheck="false" placeholder="Enter access code or command"></div>
+  <div id="dbg" class="hidden"><div class="tabs"><span data-tab="spawn" class="on">Spawn &amp; world</span><span data-tab="items">Items</span></div>
+    <div id="dbgSpawn"></div><div id="dbgItems" class="hidden"></div><div class="hint">Click to use. Items: click gives 1, Shift+click gives 5. Hold Alt and move the mouse to turn the camera (V resets it).</div></div></div></div>
 <input id="chatInput" class="hidden" maxlength="160" autocomplete="off" placeholder="Say something… (Enter to send, Esc to cancel)">
 <div id="connect" class="overlay"><div class="card" style="width:min(520px,94vw)">
   <h1>SUNDER</h1>

@@ -332,6 +332,7 @@ defItem('fiber_shirt', { name: 'Fiber Shirt', slot: 'chest', cat: 'Clothing', ar
 defItem('fiber_pants', { name: 'Fiber Trousers', slot: 'legs', cat: 'Clothing', armor: { legs: 0.04 }, vis: { paint: { hips: 0x857550, thigh: 0x857550, shin: 0x857550 } } });
 defItem('fiber_wraps', { name: 'Foot Wraps', slot: 'feet', cat: 'Clothing', armor: { legs: 0.02 }, vis: { paint: { foot: 0x8a7a55 }, adds: [{ seg: 'shin', s: 'box', d: [0.108, 0.12, 0.108], p: [0, 0.35, 0], c: 0x8a7a55 }] } });
 defItem('straw_hat', { name: 'Straw Hat', slot: 'head', cat: 'Clothing', armor: { head: 0.02 }, vis: { adds: [{ seg: 'head', s: 'cyl', d: [0.215, 0.215, 0.014, 16], p: [0, 0.265, 0], c: 0xd8c078 }, { seg: 'head', s: 'cone', d: [0.12, 0.11, 10], p: [0, 0.32, 0], c: 0xcfb56a }, { seg: 'head', s: 'cyl', d: [0.112, 0.112, 0.025, 12, true], p: [0, 0.282, 0], c: 0x7a3a2a }] } });
+for (const [tid, td] of Object.entries(window.SHARED ? window.SHARED.ITEMS : {})) if (tid.startsWith('tunic_')) defItem(tid, { name: 'Tunic', slot: 'chest', cat: 'Clothing', armor: { torso: 0.02 }, vis: { paint: { waist: td.color, chest: td.color, uArm: td.color }, adds: [BELT] } });
 const SLOT_ORDER = ['legs', 'chest', 'feet', 'hands', 'head', 'back'];
 
 /* ================= MODELS ================= */

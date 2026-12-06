@@ -276,11 +276,14 @@ const Col = {
   add(o) { const k = this.key(o.x, o.z); let a = this.cells.get(k); if (!a) this.cells.set(k, a = []); a.push(o); return o; },
   remove(o) { const a = this.cells.get(this.key(o.x, o.z)); if (a) { const i = a.indexOf(o); if (i >= 0) a.splice(i, 1); } },
   clear() { this.cells.clear(); },
+  addBox(b) { const o = Object.assign({ box: true }, b); for (let gx = Math.floor(o.x0 / 4); gx <= Math.floor(o.x1 / 4); gx++) for (let gz = Math.floor(o.z0 / 4); gz <= Math.floor(o.z1 / 4); gz++) { const k = (gx + 1000) * 4096 + (gz + 1000); let a = this.cells.get(k); if (!a) this.cells.set(k, a = []); a.push(o); } return o; },
   near(x, z, r, fn) { const x0 = Math.floor((x - r) / 4), x1 = Math.floor((x + r) / 4), z0 = Math.floor((z - r) / 4), z1 = Math.floor((z + r) / 4); for (let gx = x0; gx <= x1; gx++) for (let gz = z0; gz <= z1; gz++) { const a = this.cells.get((gx + 1000) * 4096 + (gz + 1000)); if (a) for (const o of a) fn(o); } }
 };
 function pushOutObstacles(p, r, o) {
   Col.near(p.x, p.z, 2.5, b => {
-    if (p.y - r > b.h) return; const R = b.r + r; const dx = p.x - b.x, dz = p.z - b.z; const d2 = dx * dx + dz * dz; if (d2 >= R * R) return;
+    if (p.y - r > b.h) return;
+    if (b.box) { const cx = clamp(p.x, b.x0, b.x1), cz = clamp(p.z, b.z0, b.z1); const dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz; if (d2 >= r * r) return; const pen = r - Math.sqrt(d2); if (b.h - (p.y - r) < pen + 0.05 && o) { p.y = b.h + r; return; } if (d2 > 1e-8) { const d = Math.sqrt(d2); p.x = cx + dx / d * r; p.z = cz + dz / d * r; } else { const l = p.x - b.x0, rr = b.x1 - p.x, f = p.z - b.z0, bk = b.z1 - p.z, m = Math.min(l, rr, f, bk); if (m === l) p.x = b.x0 - r; else if (m === rr) p.x = b.x1 + r; else if (m === f) p.z = b.z0 - r; else p.z = b.z1 + r; } return; }
+    const R = b.r + r; const dx = p.x - b.x, dz = p.z - b.z; const d2 = dx * dx + dz * dz; if (d2 >= R * R) return;
     const d = Math.sqrt(d2) || 1e-4; const pen = R - d;
     if (b.h - (p.y - r) < pen && o) { p.y = b.h + r; o.x = p.x - (p.x - o.x) * 0.86; o.z = p.z - (p.z - o.z) * 0.86; return; }
     p.x = b.x + dx / d * R; p.z = b.z + dz / d * R;
@@ -288,10 +291,12 @@ function pushOutObstacles(p, r, o) {
   const lim = ARENA - r; if (p.x < -lim) p.x = -lim; if (p.x > lim) p.x = lim; if (p.z < -lim) p.z = -lim; if (p.z > lim) p.z = lim;
 }
 function circleObstacles(p, r) {
-  Col.near(p.x, p.z, 2.5, b => { if (b.h < 0.3) return; const R = b.r + r; const dx = p.x - b.x, dz = p.z - b.z; const d = Math.hypot(dx, dz); if (d < R && d > 1e-4) { p.x = b.x + dx / d * R; p.z = b.z + dz / d * R; } });
+  Col.near(p.x, p.z, 2.5, b => {
+    if (b.box) { const cx = clamp(p.x, b.x0, b.x1), cz = clamp(p.z, b.z0, b.z1); const dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz; if (d2 >= r * r) return; if (d2 > 1e-8) { const d = Math.sqrt(d2); p.x = cx + dx / d * r; p.z = cz + dz / d * r; } else { const l = p.x - b.x0, rr = b.x1 - p.x, f = p.z - b.z0, bk = b.z1 - p.z, m = Math.min(l, rr, f, bk); if (m === l) p.x = b.x0 - r; else if (m === rr) p.x = b.x1 + r; else if (m === f) p.z = b.z0 - r; else p.z = b.z1 + r; } return; }
+    if (b.h < 0.3) return; const R = b.r + r; const dx = p.x - b.x, dz = p.z - b.z; const d = Math.hypot(dx, dz); if (d < R && d > 1e-4) { p.x = b.x + dx / d * R; p.z = b.z + dz / d * R; } });
   const lim = ARENA - r; p.x = clamp(p.x, -lim, lim); p.z = clamp(p.z, -lim, lim);
 }
-function insideObstacle(p) { let hit = false; Col.near(p.x, p.z, 2, b => { if (p.y < b.h && Math.hypot(p.x - b.x, p.z - b.z) < b.r) hit = true; }); return hit || Math.abs(p.x) > ARENA || Math.abs(p.z) > ARENA; }
+function insideObstacle(p) { let hit = false; Col.near(p.x, p.z, 2, b => { if (b.box) { if (p.y < b.h && p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1) hit = true; return; } if (p.y < b.h && Math.hypot(p.x - b.x, p.z - b.z) < b.r) hit = true; }); return hit || Math.abs(p.x) > ARENA || Math.abs(p.z) > ARENA; }
 
 /* feed / flash */
 function feed(text, cls) {

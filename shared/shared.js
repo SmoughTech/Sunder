@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 2;
+  const PROTOCOL = 3;
   const HALF = 80;            // world is 160 x 160 m
   const SPAWN_R = 12;         // clear area around the origin
   const DIRS = ['left', 'right', 'up', 'down'];
@@ -61,7 +61,21 @@
     sabatons: { name: 'Iron Sabatons', slot: 'feet', stack: 1, kind: 'wear', armor: { legs: 0.12 } },
     gauntlets: { name: 'Gauntlets', slot: 'hands', stack: 1, kind: 'wear', armor: { arms: 0.15 } },
     cape_red: { name: 'Red Cape', slot: 'back', stack: 1, kind: 'wear', armor: {} },
-    cape_blue: { name: 'Blue Cape', slot: 'back', stack: 1, kind: 'wear', armor: {} }
+    cape_blue: { name: 'Blue Cape', slot: 'back', stack: 1, kind: 'wear', armor: {} },
+    fiber: { name: 'Plant Fiber', stack: 30, kind: 'res' },
+    charcoal: { name: 'Charcoal', stack: 20, kind: 'res' },
+    berries: { name: 'Berries', stack: 20, kind: 'food', food: 6 },
+    mushroom: { name: 'Mushroom', stack: 10, kind: 'food', food: 3, cook: 'mushroom_cooked', cookT: 10 },
+    mushroom_cooked: { name: 'Roasted Mushroom', stack: 10, kind: 'food', food: 14 },
+    carrot: { name: 'Wild Carrot', stack: 10, kind: 'food', food: 6, cook: 'carrot_cooked', cookT: 14 },
+    carrot_cooked: { name: 'Roasted Carrot', stack: 10, kind: 'food', food: 13 },
+    onion: { name: 'Wild Onion', stack: 10, kind: 'food', food: 4, cook: 'onion_cooked', cookT: 12 },
+    onion_cooked: { name: 'Roasted Onion', stack: 10, kind: 'food', food: 10 },
+    torch: { name: 'Torch', slot: 'off', stack: 1, kind: 'wear', armor: {} },
+    fiber_shirt: { name: 'Fiber Shirt', slot: 'chest', stack: 1, kind: 'wear', armor: { torso: 0.05 } },
+    fiber_pants: { name: 'Fiber Trousers', slot: 'legs', stack: 1, kind: 'wear', armor: { legs: 0.04 } },
+    fiber_wraps: { name: 'Foot Wraps', slot: 'feet', stack: 1, kind: 'wear', armor: { legs: 0.02 } },
+    straw_hat: { name: 'Straw Hat', slot: 'head', stack: 1, kind: 'wear', armor: { head: 0.02 } }
   };
   const CARRY = { branch: { name: 'Branch', max: 12 }, log: { name: 'Log', max: 1 } };
   const RECIPES = [
@@ -69,8 +83,28 @@
     { id: 'stone_pick', name: 'Stone Pickaxe', needs: { branch: 1, stone: 3 }, desc: 'Breaks boulders into stones.' },
     { id: 'stone_knife', name: 'Stone Knife', needs: { stone: 2 }, desc: 'Fast and short. Skinning comes later.' },
     { id: 'club', name: 'Wooden Club', needs: { branch: 2 }, desc: 'A heavy stick that knocks people down.' },
-    { id: 'wood_spear', name: 'Wooden Spear', needs: { branch: 2, stone: 1 }, desc: 'Long reach, two-handed thrusts.' }
+    { id: 'wood_spear', name: 'Wooden Spear', needs: { branch: 2, stone: 1 }, desc: 'Long reach, two-handed thrusts.' },
+    { id: 'fiber_wraps', name: 'Foot Wraps', needs: { fiber: 3 }, desc: 'Better than bare feet.' },
+    { id: 'torch', name: 'Torch', needs: { branch: 1, fiber: 2 }, station: 'fire', desc: 'Held in the off hand. Lights up the night.' },
+    { id: 'fiber_shirt', name: 'Fiber Shirt', needs: { fiber: 8 }, station: 'table', desc: 'Woven from plant fiber.' },
+    { id: 'fiber_pants', name: 'Fiber Trousers', needs: { fiber: 6 }, station: 'table', desc: 'Woven from plant fiber.' },
+    { id: 'straw_hat', name: 'Straw Hat', needs: { fiber: 4 }, station: 'table', desc: 'Keeps the sun off.' }
   ];
+  const STATIONS = { table: { name: 'Crafting Table', build: 'crafting_table' }, fire: { name: 'lit Campfire', build: 'campfire' } };
+  const BUILDS = {
+    campfire: { name: 'Campfire', needs: { branch: 6, stone: 4 }, r: 0.6, h: 0.35, desc: 'Burns branches and logs. Cooks food and lights the night.' },
+    crafting_table: { name: 'Crafting Table', needs: { log: 2, branch: 4, fiber: 2 }, r: 0.75, h: 0.85, desc: 'Unlocks clothing and other table recipes.' }
+  };
+  const FUEL = { log: 150, branch: 30 };
+  const COOK_SLOTS = 3, BURN_AFTER = 45;
+  const PLANTS = {
+    berry: { name: 'Berry bush', verb: 'Pick berries', give: 'berries', n: [2, 4], regrow: 240 },
+    fiber: { name: 'Fiber grass', verb: 'Gather fiber', give: 'fiber', n: [2, 3], regrow: 180 },
+    mushroom: { name: 'Mushroom', verb: 'Pick mushroom', give: 'mushroom', n: [1, 2], regrow: 300 },
+    carrot: { name: 'Wild carrot', verb: 'Pull carrot', give: 'carrot', n: [1, 2], regrow: 360 },
+    onion: { name: 'Wild onion', verb: 'Pull onion', give: 'onion', n: [1, 2], regrow: 360 }
+  };
+  const STA = { max: 100, regen: 20, regenBlock: 7, delay: 0.9, sprint: 14, jump: 12, kick: 12, jumpVel: 4.6, grav: 16, attack: w => 5 + w.dmg * 0.22, blocked: dmg => 6 + dmg * 0.35 };
   const SLOTS = ['head', 'chest', 'legs', 'feet', 'hands', 'back', 'main', 'off'];
 
   /* Trees */
@@ -117,10 +151,31 @@
       const a = R() * Math.PI * 2, d = 3 + Math.pow(R(), 1.6) * (HALF - 6);
       items.push({ type: i % 2 ? 'branch' : 'stone', x: +(Math.cos(a) * d).toFixed(2), z: +(Math.sin(a) * d).toFixed(2) });
     }
-    return { trees, rocks, items, nextId: id };
+    const plants = [];
+    const tooClose = (x, z, r) => { for (const t of trees) if (Math.abs(t.x - x) < r && Math.abs(t.z - z) < r && Math.hypot(t.x - x, t.z - z) < r) return true; for (const k of rocks) if (Math.abs(k.x - x) < k.s + r && Math.hypot(k.x - x, k.z - z) < k.s + r) return true; return false; };
+    const place = (type, count, accept) => {
+      let made = 0;
+      for (let tries = 0; tries < count * 30 && made < count; tries++) {
+        const a = R() * Math.PI * 2, d = 4 + Math.sqrt(R()) * (HALF - 6); const cx = Math.cos(a) * d, cz = Math.sin(a) * d;
+        const dens = noise(cx / 22, cz / 22, seed) * 0.8 + noise(cx / 7, cz / 7, seed + 7) * 0.35;
+        if (!accept(dens, d)) continue;
+        const cluster = type === 'fiber' ? 3 + Math.floor(R() * 4) : type === 'berry' ? 1 + Math.floor(R() * 2) : 1 + Math.floor(R() * 3);
+        for (let k = 0; k < cluster && made < count; k++) {
+          const x = cx + (R() - 0.5) * 3, z = cz + (R() - 0.5) * 3;
+          if (Math.hypot(x, z) < 3 || tooClose(x, z, type === 'berry' ? 0.9 : 0.5)) continue;
+          plants.push({ id: id++, type, x: +x.toFixed(2), z: +z.toFixed(2) }); made++;
+        }
+      }
+    };
+    place('fiber', 300, dn => dn < 0.6);
+    place('berry', 110, dn => dn > 0.35 && dn < 0.75);
+    place('mushroom', 120, dn => dn > 0.6);
+    place('carrot', 60, dn => dn < 0.5);
+    place('onion', 60, dn => dn < 0.5);
+    return { trees, rocks, items, plants, nextId: id };
   }
 
-  const SHARED = { PROTOCOL, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { PROTOCOL, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, STA, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

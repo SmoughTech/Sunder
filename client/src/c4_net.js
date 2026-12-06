@@ -32,7 +32,7 @@ const World = {
     // edge of the world: a ring of dark trees just outside
     const trunk = mat(0x3a2a1c), leaf = mat(0x223a22);
     for (let i = 0; i < 140; i++) { const a = i / 140 * 6.28 + rand(-0.02, 0.02), r = ARENA + rand(3, 14); const x = Math.cos(a) * r, z = Math.sin(a) * r, k = rand(1, 1.6); scene.add(mk(cyl(0.2 * k, 0.28 * k, 2 * k, 6), trunk, x, k, z)); scene.add(mk(cone(1.5 * k, 4.2 * k, 7), leaf, x, 3.6 * k, z)); }
-    Trees.init(); Rocks.init();
+    Trees.init(); Rocks.init(); Plants.init(); Lights.init();
   }
 };
 
@@ -216,7 +216,8 @@ function applyRow(e, r, isMe) {
     c.combat.st = cs; c.combat.dir = SH.DIRS[r[8]] || 'right'; c.combat.blockDir = SH.DIRS[r[11]] || 'left'; c.combat.dur = r[10] || 0.3; c.combat.t = r[9] * (r[10] || 0);
     if (cs === 'block') c.combat.dir = 'right';
   }
-  const fl = r[14]; c.cower = !!(fl & 2); c.crouchT = c.cower ? 0.95 : 0; c.panicArms = fl & 4 ? 1 : 0; c.kickT = r[15];
+  const fl = r[14]; c.cower = !!(fl & 2); c.crouchT = c.cower ? 0.95 : (fl & 8 ? 0.62 : 0); c.panicArms = fl & 4 ? 1 : 0; c.kickT = r[15];
+  if (!isMe) { const py = c.airY || 0; c.airY = r[16] || 0; if (py > 0.08 && c.airY < 0.01) c.pOffV.y -= 1.2; }
   const flagged = !!(fl & 1); if (flagged !== e.flagged) { e.flagged = flagged; refreshTag(e); }
   e.hp = r[12];
   if (c.state === 'active' || c.state === 'getup') c.setCarry(r[13] ? (r[13] === 20 ? { type: 'log', n: 1 } : { type: 'branch', n: r[13] }) : null);
@@ -233,7 +234,7 @@ function interpolate() {
     let r;
     if (b.length >= 2 && b[0].tm <= rt && b[1].tm > rt) {
       const A = b[0].r, B = b[1].r, t = (rt - b[0].tm) / (b[1].tm - b[0].tm);
-      r = B.slice(); r[1] = A[1] + (B[1] - A[1]) * t; r[2] = A[2] + (B[2] - A[2]) * t; r[3] = A[3] + angWrap(B[3] - A[3]) * t;
+      r = B.slice(); r[1] = A[1] + (B[1] - A[1]) * t; r[2] = A[2] + (B[2] - A[2]) * t; r[3] = A[3] + angWrap(B[3] - A[3]) * t; r[16] = (A[16] || 0) + ((B[16] || 0) - (A[16] || 0)) * t;
       if (A[7] === B[7]) r[9] = A[9] + (B[9] - A[9]) * t;
     } else r = b[b.length - 1].r;
     applyRow(e, r, false);
@@ -241,9 +242,11 @@ function interpolate() {
 }
 
 /* ---------- local player: input, prediction, reconciliation ---------- */
-Net.localAtk = 0;
+Net.localAtk = 0; Net.localY = 0; Net.localVy = 0; Net.sta = 100;
+function tryJump() { const c = me(); if (!c || c.state !== 'active' || !Net.you || Net.localY > 0.001 || Net.sta < 6) return; Net.localVy = SH.STA.jumpVel * (Net.you.carry && Net.you.carry.type === 'log' ? 0.6 : 1); Net.sta -= SH.STA.jump; queueAction('jump', 1); }
 function localSpeed(c) {
-  const you = Net.you; let sp = Input.keys.ShiftLeft || Input.keys.ShiftRight ? 5.8 : 3.0;
+  const you = Net.you; const crouch = !!(Input.keys.ControlLeft || Input.keys.ControlRight);
+  let sp = (Input.keys.ShiftLeft || Input.keys.ShiftRight) && !crouch && Net.sta > 1 ? 5.8 : crouch ? 1.6 : 3.0;
   if (c.combat.st === 'block') sp = 1.7; if (c.combat.st === 'strike') sp *= 0.6;
   const cv = you && you.carry; if (cv) sp *= cv.type === 'log' ? 0.55 : (cv.n > 6 ? 0.82 : 0.92);
   if (c.missing.size) sp *= 0.85; return sp;
@@ -255,7 +258,11 @@ function predict(dt) {
   const l = Math.hypot(mx, mz); if (l) { mx /= l; mz /= l; }
   const aim = mouseWorld(); c.aim.copy(aim);
   const yaw = Math.atan2(aim.x - c.pos.x, aim.z - c.pos.z);
-  Net.inp = { mx, mz, run: !!(K.ShiftLeft || K.ShiftRight), yaw, blk: !G.uiFocus && !G.invOpen && Input.rDown, bdir: Input.dir };
+  Net.inp = { mx, mz, run: !!(K.ShiftLeft || K.ShiftRight), yaw, blk: !G.uiFocus && !G.invOpen && Input.rDown && !Build.type, bdir: Input.dir, crouch: !G.uiFocus && !!(K.ControlLeft || K.ControlRight) };
+  // local vertical motion (jumping)
+  if (Net.localY > 0 || Net.localVy > 0) { Net.localVy -= SH.STA.grav * dt; Net.localY += Net.localVy * dt; if (Net.localY <= 0) { Net.localY = 0; Net.localVy = 0; c.pOffV.y -= 1.3; SFX.step(c.pos); } }
+  if (c.state !== 'active') { Net.localY = 0; Net.localVy = 0; }
+  c.airY = Net.localY;
   if (c.state === 'active' && Net.you.st === 'active') {
     const sp = localSpeed(c); c.desired.set(mx * sp, 0, mz * sp); c.faceYaw = yaw;
     const acc = 22 * dt; const ex = c.desired.x - c.vel.x, ez = c.desired.z - c.vel.z, el = Math.hypot(ex, ez);
@@ -312,6 +319,12 @@ function onEvent(e) {
     case 'item': Items.set(e.i); break;
     case 'igone': Items.remove(e.id); break;
     case 'craft': { const t = Net.chars.get(e.id); if (t) { SFX.pickup(); for (let i = 0; i < 10; i++) FXS.spawn(t.c.joints.haR, rand(-1, 1), rand(0, 2), rand(-1, 1), 0xf3d998, 0.4); } break; }
+    case 'plant': Plants.set(e.p); break;
+    case 'harvest': { const p = new V3(e.x, 0.3, e.z); SFX.noise({ dur: 0.18, f: 1400, f2: 600, q: 1.2, v: 0.25, pos: p }); for (let i = 0; i < 8; i++) FXS.spawn(p, rand(-1, 1), rand(0.5, 2), rand(-1, 1), e.type === 'berry' ? 0xc0182a : 0x8aa04a, rand(0.3, 0.6), 6); break; }
+    case 'struct': Structs.set(e.s); break;
+    case 'sgone': Structs.remove(e.id); break;
+    case 'built': { const s = Structs.map.get(e.id); const p = s ? new V3(s.x, 0.5, s.z) : null; if (p) { SFX.tone({ f: 300, f2: 600, dur: 0.3, v: 0.25, type: 'triangle', pos: p }); for (let i = 0; i < 24; i++) FXS.spawn(p, rand(-1.5, 1.5), rand(0.5, 2.5), rand(-1.5, 1.5), 0xf3d998, rand(0.4, 0.8), 4); } break; }
+    case 'eat': { const t = Net.chars.get(e.id); if (t) SFX.noise({ dur: 0.25, f: 700, f2: 300, q: 2, v: 0.25, pos: t.c.joints.headTop }); break; }
     case 'clear': { for (const g of G.gibs) g.dispose(); G.gibs = []; Debris.clear(); Blood.clear(); Decals.clear(); break; }
   }
 }
@@ -335,7 +348,7 @@ function onMsg(m) {
   switch (m.t) {
     case 'welcome':
       World.build(); resetWorld(); Net.connected = true; Net.serverName = m.name; Net.time = m.time; Net.dayLen = m.dayLen; Net.timeAt = performance.now() / 1000;
-      Trees.load(m.trees); Rocks.load(m.rocks); for (const it of m.items) Items.set(it);
+      Trees.load(m.trees); Rocks.load(m.rocks); for (const it of m.items) Items.set(it); Plants.load(m.plants || []); Structs.load(m.structs || []);
       for (const L of m.chars) onLook(L);
       UI.connected(); break;
     case 'you': {
@@ -346,7 +359,7 @@ function onMsg(m) {
     case 's': {
       const now = performance.now() / 1000; const target = m.tm - now;
       if (Net.offset == null || Math.abs(target - Net.offset) > 0.5) Net.offset = target; else Net.offset += (target - Net.offset) * 0.05;
-      Net.lastSnap = now;
+      Net.lastSnap = now; if (m.sta != null) { Net.sta = m.sta; if (Net.you) Net.you.sta = m.sta; }
       if (m.ev) for (const e of m.ev) onEvent(e);
       for (const r of m.c) { const e = Net.chars.get(r[0]); if (!e) continue; e.seen = now; if (r[0] === Net.myId) { applyRow(e, r, true); reconcile(r, m.ack); } else { e.buf.push({ tm: m.tm, r }); if (e.buf.length > 30) e.buf.shift(); } }
       if (m.i) for (const r of m.i) Items.moveRow(r);
@@ -358,7 +371,7 @@ function onMsg(m) {
     case 'dead': UI.showDeath(m.by); break;
     case 'kick': UI.disconnected(m.reason); break;
     case 'time': Net.time = m.time; Net.dayLen = m.dayLen; Net.timeAt = performance.now() / 1000; break;
-    case 'world': Trees.load(m.trees); Rocks.load(m.rocks); break;
+    case 'world': Trees.load(m.trees); Rocks.load(m.rocks); if (m.plants) Plants.load(m.plants); for (const s of Structs.map.values()) if (s.col) { Col.remove(s.col); Col.add(s.col); } break;
   }
 }
 
@@ -373,8 +386,8 @@ function applyDayNight() {
   scene.background = scene.background || new THREE.Color(); scene.background.copy(c); scene.fog.color.copy(c);
   const T = G.camTarget;
   if (el > -0.05) { sun.color.copy(DAY.sunO).lerp(DAY.sunW, clamp(el * 2.5, 0, 1)); sun.intensity = clamp(el * 2.2, 0.05, 1.1); sun.position.set(T.x + Math.cos(a) * 14, Math.max(2, el * 20), T.z + 6); }
-  else { sun.color.copy(DAY.moon); sun.intensity = 0.32; sun.position.set(T.x - 8, 16, T.z - 4); }
+  else { sun.color.copy(DAY.moon); sun.intensity = 0.24; sun.position.set(T.x - 8, 16, T.z - 4); }
   sun.target.position.set(T.x, 0, T.z);
-  hemi.intensity = 0.2 + 0.55 * day; hemi.color.setHex(day > 0.3 ? 0xdfe8ff : 0x6a7aa8); hemi.groundColor.setHex(day > 0.3 ? 0x3a3020 : 0x151520);
+  hemi.intensity = 0.15 + 0.6 * day; hemi.color.setHex(day > 0.3 ? 0xdfe8ff : 0x6a7aa8); hemi.groundColor.setHex(day > 0.3 ? 0x3a3020 : 0x151520);
   return h;
 }

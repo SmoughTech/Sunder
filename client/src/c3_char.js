@@ -57,7 +57,7 @@ class Character {
   wtype() { const d = this.mainDef; return d && this.weaponObj ? d.wtype : 'fists'; }
   hasRightHand() { return !this.missing.has('foreR') && !this.missing.has('armR'); }
   hasLeftHand() { return !this.missing.has('foreL') && !this.missing.has('armL'); }
-  hasShield() { return !!(this.offDef && this.offObj); }
+  hasShield() { return !!(this.offDef && this.offDef.shield && this.offObj); }
   get reach() { const d = this.mainDef; return this.wtype() === 'melee' ? d.reach : 0.12; }
   computeLook() {
     const L = { skin: this.app.skin, hair: this.app.hair, hairStyle: this.app.hairStyle, beard: this.app.beard, paint: { hips: 0x4a3a2a }, adds: {}, hideHair: false, hideFace: false };
@@ -186,7 +186,7 @@ class Character {
     const hipH = 0.85 - cs * 0.38 - 0.035 * Math.min(speed / 5, 1) * (0.5 + 0.5 * Math.cos(this.phase * 2));
     const extra = cs * 0.6 + this.atkLean;
     const tu = _pu.set(this.lean.x + f.x * extra, 1, this.lean.z + f.z * extra).normalize();
-    J.pelvis.set(this.pos.x + this.pOff.x, hipH + this.pOff.y, this.pos.z + this.pOff.z);
+    J.pelvis.set(this.pos.x + this.pOff.x, hipH + this.pOff.y + (this.airY || 0), this.pos.z + this.pOff.z);
     const tw = this.twist;
     const rT = _prT.copy(r).multiplyScalar(Math.cos(tw)).addScaledVector(f, -Math.sin(tw)); rT.addScaledVector(tu, -rT.dot(tu)).normalize();
     const fT = _pfT.crossVectors(tu, rT);
@@ -205,6 +205,7 @@ class Character {
       const L = ft.side < 0; const hip = L ? J.hipL : J.hipR, kn = L ? J.knL : J.knR, an = L ? J.ftL : J.ftR, to = L ? J.toL : J.toR;
       let tx = ft.cur.x, ty = 0.075 + ft.lift, tz = ft.cur.z; let kick = 0;
       if (!L && this.kickT >= 0) { kick = Math.sin(Math.PI * clamp(this.kickT / 0.42, 0, 1)); tx = lerp(tx, this.pos.x + f.x * 0.74, kick); tz = lerp(tz, this.pos.z + f.z * 0.74, kick); ty = lerp(ty, 0.62, kick); }
+      if ((this.airY || 0) > 0.03) { tx = this.pos.x + r.x * ft.side * 0.12 + f.x * (L ? 0.08 : -0.04); tz = this.pos.z + r.z * ft.side * 0.12 + f.z * (L ? 0.08 : -0.04); ty = 0.075 + this.airY * 0.9 + 0.13; ft.cur.set(tx, 0, tz); ft.t = 1; ft.lift = 0; }
       _pt.set(tx, ty, tz); _pp.copy(f).addScaledVector(r, ft.side * 0.15).addScaledVector(UP, 0.1);
       ik2(hip, _pt, 0.41, 0.41, _pp, kn, an);
       const ff = _pff.copy(f).addScaledVector(r, ft.side * 0.18).normalize();
@@ -278,6 +279,7 @@ class Character {
     } else if (wt === 'wand') {
       if (this.castT > 0) { hR.set(0.08, 0.14, 0.56); bl.set(0, 0.3, 1); } else if (this.combatT > 0 || this.isPlayer) { hR.set(0.14, 0.02, 0.46); bl.set(0, 0.1, 1); } else { hR.set(0.25, -0.12, 0.3); bl.set(0, 0.6, 0.8); }
     } else if (this.panicArms > 0) { const s = Math.sin(G.time * 13 + this.id); hR.set(0.24, 0.24 + s * 0.12, 0.14); hL.set(-0.24, 0.24 - s * 0.12, 0.14); }
+    if (!this.carry && this.offDef && this.offDef.id === 'torch' && this.offObj && !(def && def.twoH) && !this.cower) hL.set(-0.22, 0.08, 0.3);
     const k = dt > 0 ? 1 - Math.exp(-dt * sm) : 1;
     this.hRL.lerp(hR, k); this.bladeL.lerp(bl.normalize(), k).normalize();
     if (twoH && this.hasLeftHand()) this.hLL.copy(this.hRL).addScaledVector(this.bladeL, offGrip); else this.hLL.lerp(hL, dt > 0 ? 1 - Math.exp(-dt * 14) : 1);

@@ -83,13 +83,17 @@ const UI = {
       document.querySelectorAll('.over,.can').forEach(o => o.classList.remove('over', 'can')); if (!dr.moved) return;
       this.handleDrop(dr, document.elementFromPoint(e.clientX, e.clientY));
     });
-    panel.addEventListener('dblclick', e => { const cell = e.target.closest('.cell'), slot = e.target.closest('.slot'); if (cell && Net.you.inv[+cell.dataset.idx]) send({ t: 'inv', op: 'equip', idx: +cell.dataset.idx }); else if (slot) send({ t: 'inv', op: 'unequip', slot: slot.dataset.slot }); });
+    panel.addEventListener('dblclick', e => { const cell = e.target.closest('.cell'), slot = e.target.closest('.slot'); const cs = cell && Net.you.inv[+cell.dataset.idx]; if (cs && ITEMS[cs.id] && ITEMS[cs.id].food) send({ t: 'inv', op: 'eat', idx: +cell.dataset.idx }); else if (cs) send({ t: 'inv', op: 'equip', idx: +cell.dataset.idx }); else if (slot) send({ t: 'inv', op: 'unequip', slot: slot.dataset.slot }); });
     panel.addEventListener('mouseover', e => { if (!Net.you) return; const cell = e.target.closest('.cell'), slot = e.target.closest('.slot'); const s = cell ? Net.you.inv[+cell.dataset.idx] : null; const id = s ? s.id : slot ? Net.you.equip[slot.dataset.slot] : null; if (id !== this.hoverKey) { this.hoverKey = id; this.tip(id); } });
     $('invClose').onclick = () => this.toggleInv(false);
     $('inv').addEventListener('pointerdown', e => { if (e.target.id === 'inv' && !this.drag) this.toggleInv(false); });
     $('inv').addEventListener('contextmenu', e => e.preventDefault());
     $('craftClose').onclick = () => this.toggleCraft(false);
-    $('recipes').addEventListener('click', e => { const b = e.target.closest('button[data-r]'); if (b) send({ t: 'craft', id: b.dataset.r }); });
+    $('recipes').addEventListener('click', e => { const b = e.target.closest('button[data-r]'); if (b) send({ t: 'craft', id: b.dataset.r }); const p = e.target.closest('button[data-b]'); if (p) Build.start(p.dataset.b); });
+    $('fireClose').onclick = () => this.closeFire();
+    $('fuelBtn').onclick = () => { if (this.fireId) send({ t: 'fire', id: this.fireId, op: 'fuel' }); };
+    $('fslots').addEventListener('click', e => { const s = e.target.closest('.fslot[data-i]'); if (s && this.fireId) send({ t: 'fire', id: this.fireId, op: 'take', slot: +s.dataset.i }); });
+    $('cookList').addEventListener('click', e => { const b = e.target.closest('button[data-idx]'); if (b && this.fireId) send({ t: 'fire', id: this.fireId, op: 'cook', idx: +b.dataset.idx }); });
     $('respawnBtn').onclick = () => send({ t: 'respawn' });
     $('reconnectBtn').onclick = () => { $('disc').classList.add('hidden'); connect(Net.url, Net.name, Net.app); };
     $('conInput').addEventListener('keydown', e => {
@@ -140,8 +144,33 @@ const UI = {
     G.invOpen = on; $('inv').classList.toggle('hidden', !on);
     if (on) { Input.lDown = Input.rDown = false; this.refresh(); refreshDoll(); } else this.tip(null);
   },
+  fireId: null, fireT: 0, promptFire: null,
+  openFire(id) { this.fireId = id; $('firePanel').classList.remove('hidden'); this.renderFire(); },
+  closeFire() { this.fireId = null; $('firePanel').classList.add('hidden'); },
+  tickFire(dt) { if (!this.fireId) return; const s = Structs.map.get(this.fireId), c = me(); if (!s || !c || Math.hypot(s.x - c.pos.x, s.z - c.pos.z) > 3.6) return this.closeFire(); this.fireT -= dt; if (this.fireT <= 0) { this.fireT = 0.25; this.renderFire(); } },
+  renderFire() {
+    const s = Structs.map.get(this.fireId); if (!s) return; const y = Net.you; const fuel = Structs.fuelNow(s); const lit = fuel > 0; const el = lit ? performance.now() / 1000 - s.at : 0;
+    $('fireState').innerHTML = lit ? `<b style="color:#ffb060">Burning</b> — ${Math.ceil(fuel)}s of fuel left` : '<b style="color:#9a927f">Out</b> — add branches or a log to light it';
+    $('fuelfill').style.width = clamp(fuel / 300 * 100, 0, 100) + '%';
+    const cv = y && y.carry; $('fuelBtn').disabled = !cv; $('fuelHint').textContent = cv ? (cv.type === 'log' ? `Log: +${SH.FUEL.log}s` : `Branch: +${SH.FUEL.branch}s`) : 'Carry branches or a log';
+    let sl = ''; for (let i = 0; i < SH.COOK_SLOTS; i++) {
+      const it = s.slots[i]; if (!it) { sl += '<div class="fslot">empty</div>'; continue; }
+      const d = SH.ITEMS[it.id]; const t = it.t + (lit ? el : 0); const out = it.out || (t >= d.cookT ? d.cook : null); const burnt = out === 'charcoal' || t >= d.cookT + SH.BURN_AFTER;
+      const pct = clamp(t / d.cookT * 100, 0, 100); sl += `<div class="fslot ${burnt ? 'burnt' : out ? 'done' : ''}" data-i="${i}" title="${burnt ? 'Burnt to charcoal' : out ? 'Done — click to take' : 'Cooking'}"><img src="${icon(burnt ? 'charcoal' : out || it.id)}" alt="">${burnt ? 'charcoal' : out ? 'done' : Math.floor(pct) + '%'}${out ? '' : `<div class="pb"><i style="width:${pct}%"></i></div>`}</div>`;
+    }
+    $('fslots').innerHTML = sl;
+    const cookables = (y ? y.inv : []).map((it, i) => ({ it, i })).filter(o => o.it && SH.ITEMS[o.it.id] && SH.ITEMS[o.it.id].cook);
+    $('cookList').innerHTML = cookables.length ? cookables.map(o => `<div class="cookrow"><img src="${icon(o.it.id)}" alt=""><span>${ITEMS[o.it.id].name} ×${o.it.n}</span><button class="mini" data-idx="${o.i}" ${s.slots.length >= SH.COOK_SLOTS ? 'disabled' : ''}>Cook</button></div>`).join('') : '<div style="font-size:12px;color:var(--dim)">Nothing cookable in your inventory. Mushrooms, wild carrots and onions roast well.</div>';
+  },
   have(k) { const y = Net.you; if (!y) return 0; if (k === 'branch') return y.carry && y.carry.type === 'branch' ? y.carry.n : 0; let n = 0; for (const s of y.inv) if (s && s.id === k) n += s.n; return n; },
   renderCraft() {
+    const c = me(); const atTable = c && Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === 'crafting_table'); const atFire = c && Structs.nearest(c.pos.x, c.pos.z, 2.6, s => Structs.lit(s));
+    const row = (r, needs, btn, enabled) => { let ok = enabled; const need = Object.entries(needs).map(([k, n]) => { const h = this.have(k); if (h < n && btn === 'Craft') ok = false; return `<span class="${h >= n ? 'ok' : 'no'}">${n} ${k}${n > 1 ? (k === 'branch' ? 'es' : 's') : ''} (${h})</span>`; }).join(' · '); return `<div class="rec"><img src="${btn === 'Place' ? '' : icon(r.id)}" alt="" ${btn === 'Place' ? 'style="visibility:hidden;width:0"' : ''}><div class="info"><div class="nm">${r.name}</div><div class="need">${need}</div></div><button ${btn === 'Place' ? `data-b="${r.id}"` : `data-r="${r.id}"`} ${ok ? '' : 'disabled'}>${btn}</button></div>`; };
+    let html = '<div class="rgroup">By hand</div>' + SH.RECIPES.filter(r => !r.station).map(r => row(r, r.needs, 'Craft', true)).join('');
+    html += `<div class="rgroup">At a crafting table ${atTable ? '' : '<span class="warn">— stand next to one</span>'}</div>` + SH.RECIPES.filter(r => r.station === 'table').map(r => row(r, r.needs, 'Craft', !!atTable)).join('');
+    html += `<div class="rgroup">At a lit campfire ${atFire ? '' : '<span class="warn">— stand next to one</span>'}</div>` + SH.RECIPES.filter(r => r.station === 'fire').map(r => row(r, r.needs, 'Craft', !!atFire)).join('');
+    html += '<div class="rgroup">Build (place a site, then bring the materials)</div>' + Object.entries(SH.BUILDS).map(([id, b]) => row({ id, name: b.name }, b.needs, 'Place', true)).join('');
+    $('recipes').innerHTML = html; return;
     $('recipes').innerHTML = SH.RECIPES.map(r => {
       let ok = true; const need = Object.entries(r.needs).map(([k, n]) => { const h = this.have(k); if (h < n) ok = false; return `<span class="${h >= n ? 'ok' : 'no'}">${n} ${k}${n > 1 ? (k === 'branch' ? 'es' : 's') : ''} (${h})</span>`; }).join(' · ');
       return `<div class="rec"><img src="${icon(r.id)}" alt=""><div class="info"><div class="nm">${r.name}</div><div class="need">${need}</div></div><button data-r="${r.id}" ${ok ? '' : 'disabled'}>Craft</button></div>`;
@@ -167,6 +196,7 @@ const UI = {
     const t = $('tip'); if (!id) { t.innerHTML = 'Hover an item to see its stats.'; return; }
     const d = ITEMS[id] || { name: id }; let s = [];
     if (d.wtype === 'melee') s = [`Damage <b>${d.dmg}</b>`, `Speed <b>${d.speed}</b>`, `Reach <b>${d.reach}m</b>`, `Type <b>${d.kind}</b>`, d.twoH ? '<b>Two-handed</b>' : 'One-handed'];
+    if (d.food) s.push(`Restores <b>${d.food}</b> health`, 'Double-click to eat'); if (SH.ITEMS[id] && SH.ITEMS[id].cook) s.push('Cook on a campfire');
     if (d.armor) for (const k in d.armor) s.push(`${k[0].toUpperCase() + k.slice(1)} armor <b>+${Math.round(d.armor[k] * 100)}%</b>`);
     const esc = v => String(v).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
     t.innerHTML = `<div class="n">${esc(d.name)}</div><div class="c">${esc(d.cat || '')}</div><div class="s">${s.map(x => `<span>${x}</span>`).join('')}</div>${d.desc ? `<div style="margin-top:6px">${esc(d.desc)}</div>` : ''}`;
@@ -204,7 +234,7 @@ function updateHUD(dt, h) {
   ret.className = c.combat.st === 'block' ? 'blk' : 'atk';
   ret.querySelectorAll('.ar').forEach(a => a.classList.toggle('on', a.classList.contains(c.combat.st === 'block' ? c.combat.blockDir : Input.dir)));
   hudT -= dt; if (hudT > 0) return; hudT = 0.1;
-  $('hpfill').style.width = Math.max(0, y.hp / y.maxHp * 100) + '%';
+  $('hpfill').style.width = Math.max(0, y.hp / y.maxHp * 100) + '%'; $('stafill').style.width = clamp(Net.sta, 0, 100) + '%'; $('stawrap').classList.toggle('low', Net.sta < 25);
   const st = []; if (y.bleed) st.push('Bleeding'); if (y.st === 'kd') st.push('Knocked down'); if (y.st === 'down') st.push('Downed — bleeding out');
   if (y.missing && y.missing.length) st.push('Missing: ' + y.missing.map(m => PIECE_NAME[m]).join(', '));
   $('status').textContent = st.join(' · ');
@@ -214,7 +244,7 @@ function updateHUD(dt, h) {
   let pl = 0; for (const e of Net.chars.values()) if (e.look.kind === 'player' && e.c.alive) pl++;
   $('netinfo').textContent = `${Net.serverName} · ${pl} online${Net.admin ? ' · admin' : ''}`;
   // context prompt
-  const pr = $('prompt'); let txt = '';
+  const pr = $('prompt'); let txt = ''; UI.promptFire = null;
   if (c.state === 'active' && !G.invOpen) {
     const it = Items.nearest(c.pos.x, c.pos.z, 1.9);
     if (it) {
@@ -222,7 +252,21 @@ function updateHUD(dt, h) {
       else if (it.type === 'branch') txt = y.carry && y.carry.type === 'log' ? 'Hands full (G to drop the log)' : `<kbd>E</kbd> Pick up branch (${y.carry ? y.carry.n : 0}/12)`;
       else if (it.type === 'log') txt = y.carry ? 'Drop what you carry first (G)' : '<kbd>E</kbd> Pick up log';
       else txt = `<kbd>E</kbd> Pick up ${(ITEMS[it.type] || { name: it.type }).name}`;
-    } else if (y.carry && y.carry.type === 'branch' && !y.equip.main) txt = '<kbd>C</kbd> Craft a stone axe (1 branch + 2 stones)';
+    } else {
+      const pl = Plants.nearest(c.pos.x, c.pos.z, 1.6);
+      const site = Structs.nearest(c.pos.x, c.pos.z, 1.8, s => !s.built);
+      const fire = Structs.nearest(c.pos.x, c.pos.z, 2.2, s => s.built && s.type === 'campfire');
+      const table = Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === 'crafting_table');
+      const edge = s => Math.max(0, Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - s.r);
+      const cands = []; if (pl) cands.push({ k: 'plant', d: Math.hypot(pl.x - c.pos.x, pl.z - c.pos.z) }); if (site) cands.push({ k: 'site', d: edge(site) }); if (fire) cands.push({ k: 'fire', d: edge(fire) });
+      cands.sort((a, b) => a.d - b.d); const pickK = cands.length ? cands[0].k : null;
+      if (pickK === 'plant') txt = `<kbd>E</kbd> ${SH.PLANTS[pl.type].verb}`;
+      else if (pickK === 'site') txt = `<kbd>E</kbd> Add materials — ${SH.BUILDS[site.type].name} needs ${Structs.missing(site).join(', ')}`;
+      else if (pickK === 'fire') txt = `<kbd>E</kbd> Open campfire${Structs.lit(fire) ? '' : ' (not lit — add fuel)'}`;
+      else if (table) txt = 'Crafting table — table recipes unlocked (<kbd>C</kbd>)';
+      else if (y.carry && y.carry.type === 'branch' && !y.equip.main) txt = '<kbd>C</kbd> Craft a stone axe (1 branch + 2 stones)';
+      UI.promptFire = pickK === 'fire' ? fire.id : null;
+    }
   }
   if (txt) { pr.style.display = 'block'; pr.innerHTML = txt; } else pr.style.display = 'none';
 }
@@ -242,18 +286,20 @@ addEventListener('keydown', e => {
   const y = Net.you;
   switch (e.code) {
     case 'KeyI': case 'Tab': UI.toggleInv(); break;
-    case 'Escape': if (G.invOpen) UI.toggleInv(false); else if (UI.craftOpen) UI.toggleCraft(false); break;
+    case 'Escape': if (Build.type) Build.cancel(); else if (UI.fireId) UI.closeFire(); else if (G.invOpen) UI.toggleInv(false); else if (UI.craftOpen) UI.toggleCraft(false); break;
     case 'KeyC': UI.toggleCraft(); break;
     case 'KeyH': $('helpPanel').classList.toggle('hidden'); break;
     case 'KeyM': SFX.muted = !SFX.muted; feed(SFX.muted ? 'Sound muted' : 'Sound on', 'info'); break;
-    case 'KeyR': if (y && y.dead) send({ t: 'respawn' }); break;
-    case 'KeyE': if (!G.invOpen) queueAction('use', 1); break;
+    case 'KeyR': if (y && y.dead) send({ t: 'respawn' }); else if (Build.type) Build.rot += Math.PI / 4; break;
+    case 'KeyE': if (!G.invOpen) { if (UI.promptFire) UI.openFire(UI.promptFire); else queueAction('use', 1); } break;
+    case 'Space': e.preventDefault(); if (!G.invOpen) tryJump(); break;
     case 'KeyG': if (!G.invOpen) queueAction('drop', e.shiftKey ? 'all' : 1); break;
     case 'KeyF': if (!G.invOpen) queueAction('kick', 1); break;
   }
 });
 function playerActions() {
   const c = me(), y = Net.you; if (!c || !y || G.uiFocus || G.invOpen) return;
+  if (Build.type) { if (Input.lPress) Build.place(); else if (Input.rDown) Build.cancel(); return; }
   if (Input.lPress && c.state === 'active' && !y.carry) {
     queueAction('atk', Input.dir);
     if (c.combat.st === 'idle' || c.combat.st === 'block') { const d = c.mainDef; const sp = d && d.wtype === 'melee' ? d.speed : 1.7; c.combat.st = 'windup'; c.combat.dir = Input.dir; c.combat.t = 0; c.combat.dur = 0.3 / sp; Net.localAtk = 0.3; }
@@ -276,7 +322,7 @@ function frame(now) {
     if (n >= 4) acc = 0;
     for (const e of Net.chars.values()) { e.c.syncJoints(); if (e.c.cape) e.c.cape.update(dt); }
     for (const g of G.gibs) g.update(dt); while (G.gibs.length > 70) G.gibs.shift().dispose();
-    Blood.update(dt); FXB.update(dt); FXS.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt);
+    Blood.update(dt); FXB.update(dt); FXS.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Build.update(); UI.tickFire(dt);
     // keep the number of corpses bounded on the client
     const dead = [...Net.chars.values()].filter(e => !e.c.alive && e.id !== Net.myId); if (dead.length > 45) removeChar(dead.sort((a, b) => b.c.deadT - a.c.deadT)[0].id);
     for (const e of Net.chars.values()) {
@@ -289,7 +335,7 @@ function frame(now) {
       if (c.tag) c.tag.visible = c.alive;
     }
     for (const g of G.gibs) g.sync();
-    h = applyDayNight();
+    h = applyDayNight(); Lights.update();
   }
   flashT = Math.max(0, flashT - dt * 1.5); $('flash').style.opacity = flashT;
   updateCamera(dt); updateHUD(dt, h);

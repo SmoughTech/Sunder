@@ -318,6 +318,20 @@ defItem('stone', { name: 'Stone', slot: null, cat: 'Resource', desc: 'Found on t
 defItem('branch', { name: 'Branch', slot: null, cat: 'Carried', desc: 'Carried in your arms, up to 12.' });
 defItem('log', { name: 'Log', slot: null, cat: 'Carried', desc: 'Carried in both arms, one at a time.' });
 defItem('bag', { name: 'Bag', slot: null, cat: 'Container', desc: 'Dropped on death.' });
+defItem('fiber', { name: 'Plant Fiber', slot: null, cat: 'Resource', desc: 'Gathered from tall fiber grass. Woven into clothes and torches.' });
+defItem('charcoal', { name: 'Charcoal', slot: null, cat: 'Resource', desc: 'What is left of food forgotten on the fire. Useful later.' });
+defItem('berries', { name: 'Berries', slot: null, cat: 'Food', food: 6, desc: 'Eat raw.' });
+defItem('mushroom', { name: 'Mushroom', slot: null, cat: 'Food', food: 3, desc: 'Better roasted on a campfire.' });
+defItem('mushroom_cooked', { name: 'Roasted Mushroom', slot: null, cat: 'Food', food: 14, desc: 'Earthy and filling.' });
+defItem('carrot', { name: 'Wild Carrot', slot: null, cat: 'Food', food: 6, desc: 'Better roasted on a campfire.' });
+defItem('carrot_cooked', { name: 'Roasted Carrot', slot: null, cat: 'Food', food: 13, desc: 'Sweet and soft.' });
+defItem('onion', { name: 'Wild Onion', slot: null, cat: 'Food', food: 4, desc: 'Better roasted on a campfire.' });
+defItem('onion_cooked', { name: 'Roasted Onion', slot: null, cat: 'Food', food: 10, desc: 'Caramelized.' });
+defItem('torch', { name: 'Torch', slot: 'off', cat: 'Light', armor: {}, desc: 'Held in the off hand. Lights the area around you.' });
+defItem('fiber_shirt', { name: 'Fiber Shirt', slot: 'chest', cat: 'Clothing', armor: { torso: 0.05 }, vis: { paint: { waist: 0x9a8a5a, chest: 0x9a8a5a, uArm: 0x8f7f50 }, adds: [{ seg: 'torso', s: 'box', d: [0.285, 0.03, 0.185], p: [0, 0.13, 0], c: 0x5a4a2a }] } });
+defItem('fiber_pants', { name: 'Fiber Trousers', slot: 'legs', cat: 'Clothing', armor: { legs: 0.04 }, vis: { paint: { hips: 0x857550, thigh: 0x857550, shin: 0x857550 } } });
+defItem('fiber_wraps', { name: 'Foot Wraps', slot: 'feet', cat: 'Clothing', armor: { legs: 0.02 }, vis: { paint: { foot: 0x8a7a55 }, adds: [{ seg: 'shin', s: 'box', d: [0.108, 0.12, 0.108], p: [0, 0.35, 0], c: 0x8a7a55 }] } });
+defItem('straw_hat', { name: 'Straw Hat', slot: 'head', cat: 'Clothing', armor: { head: 0.02 }, vis: { adds: [{ seg: 'head', s: 'cyl', d: [0.215, 0.215, 0.014, 16], p: [0, 0.265, 0], c: 0xd8c078 }, { seg: 'head', s: 'cone', d: [0.12, 0.11, 10], p: [0, 0.32, 0], c: 0xcfb56a }, { seg: 'head', s: 'cyl', d: [0.112, 0.112, 0.025, 12, true], p: [0, 0.282, 0], c: 0x7a3a2a }] } });
 const SLOT_ORDER = ['legs', 'chest', 'feet', 'hands', 'head', 'back'];
 
 /* ================= MODELS ================= */
@@ -456,6 +470,11 @@ function weaponModel(id) {
     case 'stone_pick': { add(cyl(0.017, 0.02, 0.62, 6), wd, 0, 0.2, 0); const h = add(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x7d7a74, { rough: 0.95 }), 0, 0.47, 0); h.scale.set(0.15, 0.035, 0.035); add(cyl(0.024, 0.024, 0.05, 6), mat(0x5a4630), 0, 0.47, 0); break; }
     case 'stone_knife': { add(cyl(0.016, 0.016, 0.1, 6), mat(0x5a4630), 0, -0.03, 0); const b = add(cone(0.03, 0.2, 4), mat(0x55534f, { rough: 0.5 }), 0, 0.12, 0); b.scale.z = 0.3; break; }
     case 'wood_spear': { add(cyl(0.015, 0.017, 1.6, 6), wd, 0, 0.3, 0); const t = add(cone(0.032, 0.17, 4), mat(0x6d6a64, { rough: 0.6 }), 0, 1.18, 0); t.scale.z = 0.4; add(cyl(0.02, 0.02, 0.05, 6), mat(0x5a4630), 0, 1.08, 0); break; }
+    case 'torch': {
+      add(cyl(0.018, 0.024, 0.5, 6), wd, 0, 0.12, 0); add(cyl(0.04, 0.03, 0.09, 7), mat(0x2e2418), 0, 0.4, 0);
+      add(cone(0.035, 0.12, 6), mat(0xffa040, { emissive: 0xff7a20 }), 0, 0.5, 0).castShadow = false;
+      const s = glowSprite(0xff9a40, 0.55); s.position.y = 0.52; g.add(s); g.userData.flame = new V3(0, 0.55, 0); break;
+    }
     case 'shield_round': {
       const f = add(cyl(0.3, 0.3, 0.035, 20), mat(0x8a5a30), 0, 0, 0.06, Math.PI / 2, 0, 0);
       add(torus(0.3, 0.016), ds, 0, 0, 0.06); add(sph(0.06, 10), st, 0, 0, 0.08); add(box(0.06, 0.5, 0.004), mat(0xb03020), 0, 0, 0.079); add(box(0.5, 0.06, 0.004), mat(0xb03020), 0, 0, 0.079); f.castShadow = true; break;
@@ -495,11 +514,17 @@ function resourceModel(id) {
   if (id === 'stone') { const s = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x8a8780, { rough: 0.95 })); s.scale.set(0.075, 0.055, 0.065); s.rotation.set(Math.random() * 3, Math.random() * 3, 0); g.add(s); }
   else if (id === 'branch') { const st = mk(cyl(0.018, 0.024, 1.0, 5), mat(0x6a4a30)); st.rotation.z = Math.PI / 2; g.add(st); for (const [x, a] of [[0.2, 0.6], [-0.15, -0.7], [0.38, -0.5]]) { const t = mk(cyl(0.008, 0.012, 0.25, 4), mat(0x6a4a30), x, 0.04, 0); t.rotation.set(0, 0, Math.PI / 2 + a); t.position.z = a * 0.05; g.add(t); } g.add(mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x3f5f2a), 0.48, 0.03, 0.02)).scale.set(0.07, 0.05, 0.06); }
   else if (id === 'log') { const l = mk(cyl(0.16, 0.17, 1.4, 10), mat(0x5a3f28, { rough: 1 })); l.rotation.z = Math.PI / 2; g.add(l); for (const sx of [-0.701, 0.701]) { const e = mk(cyl(0.15, 0.15, 0.004, 10), mat(0xc8a070)); e.rotation.z = Math.PI / 2; e.position.x = sx; g.add(e); } }
+  else if (id === 'fiber') { for (let i = 0; i < 7; i++) { const b = mk(cyl(0.006, 0.008, 0.45, 4), mat(0xb8a868)); b.rotation.z = Math.PI / 2 + rand(-0.15, 0.15); b.position.set(0, (i % 3) * 0.012, (i - 3) * 0.008); g.add(b); } g.add(mk(cyl(0.03, 0.03, 0.03, 6), mat(0x6a5a3a))).rotation.z = Math.PI / 2; }
+  else if (id === 'charcoal') { const s = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x1a1714, { rough: 1 })); s.scale.set(0.06, 0.045, 0.05); g.add(s); }
+  else if (id === 'berries') { const m = mat(0xb0182a, { rough: 0.4 }); for (let i = 0; i < 9; i++) g.add(mk(sph(0.022, 6), m, rand(-0.04, 0.04), 0.02 + rand(0, 0.03), rand(-0.04, 0.04))); g.add(mk(box(0.06, 0.004, 0.03), mat(0x3d6a2a), 0, 0.055, 0)); }
+  else if (id === 'mushroom' || id === 'mushroom_cooked') { const ck = id !== 'mushroom'; g.add(mk(cyl(0.018, 0.022, 0.07, 6), mat(ck ? 0x8a6a40 : 0xe8dcc0), 0, 0.035, 0)); if (!GEOS.cap) GEOS.cap = new THREE.SphereGeometry(0.05, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2); g.add(mk(GEOS.cap, mat(ck ? 0x5a3a20 : 0xa8402a), 0, 0.065, 0)); }
+  else if (id === 'carrot' || id === 'carrot_cooked') { const ck = id !== 'carrot'; const c = mk(cone(0.03, 0.18, 7), mat(ck ? 0xa8501a : 0xe07a20)); c.rotation.z = -Math.PI / 2; c.position.y = 0.03; g.add(c); if (!ck) for (const a of [-0.4, 0, 0.4]) { const l = mk(cone(0.008, 0.1, 3), mat(0x4a8a2a), -0.12, 0.03, 0); l.rotation.z = Math.PI / 2 + a; g.add(l); } }
+  else if (id === 'onion' || id === 'onion_cooked') { const ck = id !== 'onion'; const o = mk(sph(0.04, 8), mat(ck ? 0x9a6a30 : 0xd8c0d0), 0, 0.04, 0); o.scale.y = 0.9; g.add(o); g.add(mk(cone(0.012, 0.05, 5), mat(ck ? 0x6a4a20 : 0xc0b090), 0, 0.09, 0)); }
   else if (id === 'bag') { const b = mk(sph(0.2, 10), mat(0x7a5a38)); b.scale.set(1, 0.8, 1); g.add(b); g.add(mk(cyl(0.05, 0.08, 0.1, 8), mat(0x6a4a2a), 0, 0.17, 0)); }
   return g;
 }
 function buildItemModel(id) {
-  if (id === 'stone' || id === 'branch' || id === 'log' || id === 'bag') return resourceModel(id);
+  if (['stone', 'branch', 'log', 'bag', 'fiber', 'charcoal', 'berries', 'mushroom', 'mushroom_cooked', 'carrot', 'carrot_cooked', 'onion', 'onion_cooked'].includes(id)) return resourceModel(id);
   const d = ITEMS[id]; if (!d) return new THREE.Group();
   if (d.slot === 'main' || d.slot === 'off') return weaponModel(id);
   return armorModel(id);

@@ -2,7 +2,7 @@
 # Builds game/index.html from the client sources.
 set -e
 cd "$(dirname "$0")"
-cat src/c1_core.js src/c2_fx.js src/c3_char.js src/c4_net.js src/c5_ui.js > /tmp/sunder_client.js
+cat src/c1_core.js src/c2_fx.js src/c3_char.js src/c4_net.js src/c4b_build.js src/c5_ui.js > /tmp/sunder_client.js
 node --check /tmp/sunder_client.js
 { cat head.html; cat /tmp/sunder_client.js; printf '\n</script>\n</body>\n</html>\n'; } > ../game/index.html
 echo "built game/index.html ($(wc -c < ../game/index.html) bytes)"

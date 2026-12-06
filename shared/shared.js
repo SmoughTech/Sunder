@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 11;
+  const PROTOCOL = 12;
   const INV_SIZE = 24;
   const HALF = 150;           // world is 300 x 300 m
   const SPAWN_R = 12;         // clear area around the origin
@@ -150,27 +150,33 @@
     iron_ore: { name: 'Iron Ore', stack: 20, kind: 'res' }, iron_bar: { name: 'Iron Bar', stack: 20, kind: 'res' },
     hoe: { name: 'Hoe', slot: 'main', stack: 1, kind: 'tool' }, bucket: { name: 'Bucket', stack: 1, kind: 'res' }, bucket_water: { name: 'Bucket of Water', stack: 1, kind: 'res' },
     carrot_seed: { name: 'Carrot Seeds', stack: 30, kind: 'res', seed: 'carrot' }, onion_seed: { name: 'Onion Sets', stack: 30, kind: 'res', seed: 'onion' }, wheat_seed: { name: 'Wheat Seeds', stack: 30, kind: 'res', seed: 'wheat' },
-    wheat: { name: 'Wheat', stack: 30, kind: 'res' }, dough: { name: 'Dough', stack: 10, kind: 'food', food: 2, cook: 'bread', cookT: 25 }, bread: { name: 'Bread', stack: 10, kind: 'food', food: 40 },
-    egg: { name: 'Egg', stack: 12, kind: 'food', food: 4, cook: 'boiled_egg', cookT: 12 }, boiled_egg: { name: 'Boiled Egg', stack: 12, kind: 'food', food: 16 },
+    wheat: { name: 'Wheat', stack: 30, kind: 'res' }, dough: { name: 'Dough', stack: 10, kind: 'food', food: 2, cook: 'bread', cookT: 25 }, bread: { name: 'Bread', stack: 10, kind: 'food', food: 40, buff: { sta: 0.25, t: 300 } },
+    egg: { name: 'Egg', stack: 12, kind: 'food', food: 4, cook: 'boiled_egg', cookT: 12 }, boiled_egg: { name: 'Boiled Egg', stack: 12, kind: 'food', food: 16, buff: { hp: 0.3, sta: 0.1, t: 180 } },
+    vegetable_soup: { name: 'Vegetable Soup', stack: 5, kind: 'food', food: 35, buff: { hp: 1.0, sta: 0.3, t: 480 } },
+    rabbit_stew: { name: 'Rabbit Stew', stack: 5, kind: 'food', food: 50, buff: { hp: 1.5, sta: 0.35, max: 20, t: 600 } },
+    smoked_venison: { name: 'Smoked Venison', stack: 10, kind: 'food', food: 28, buff: { hp: 0.4, sta: 0.15, t: 600 } },
+    jerky: { name: 'Jerky', stack: 10, kind: 'food', food: 20, buff: { sta: 0.2, t: 600 } },
+    dried_mushroom: { name: 'Dried Mushrooms', stack: 10, kind: 'food', food: 10, buff: { hp: 0.2, t: 420 } },
+    cauldron: { name: 'Cauldron', stack: 1, kind: 'res' },
     iron_axe: { name: 'Iron Axe', slot: 'main', stack: 1, kind: 'tool' }, iron_pick: { name: 'Iron Pickaxe', slot: 'main', stack: 1, kind: 'tool' },
     carcass_rabbit: { name: 'Rabbit Carcass', stack: 5, kind: 'res' }, carcass_chicken: { name: 'Chicken Carcass', stack: 5, kind: 'res' },
     carcass_deer: { name: 'Deer Carcass', stack: 1, kind: 'res', heavy: true }, carcass_lion: { name: 'Mountain Lion Carcass', stack: 1, kind: 'res', heavy: true }, carcass_horse: { name: 'Horse Carcass', stack: 1, kind: 'res', heavy: true },
-    skinned_rabbit: { name: 'Skinned Rabbit', stack: 5, kind: 'food', food: 5, cook: 'cooked_rabbit', cookT: 20 }, cooked_rabbit: { name: 'Roast Rabbit', stack: 5, kind: 'food', food: 30 },
-    plucked_chicken: { name: 'Plucked Chicken', stack: 5, kind: 'food', food: 5, cook: 'roast_chicken', cookT: 22 }, roast_chicken: { name: 'Roast Chicken', stack: 5, kind: 'food', food: 35 },
-    venison: { name: 'Raw Venison', stack: 10, kind: 'food', food: 5, cook: 'venison_steak', cookT: 18 }, venison_steak: { name: 'Venison Steak', stack: 10, kind: 'food', food: 25 },
-    lion_meat: { name: 'Raw Lion Meat', stack: 10, kind: 'food', food: 4, cook: 'lion_steak', cookT: 18 }, lion_steak: { name: 'Lion Steak', stack: 10, kind: 'food', food: 22 },
-    horse_meat: { name: 'Raw Horse Meat', stack: 10, kind: 'food', food: 4, cook: 'horse_steak', cookT: 18 }, horse_steak: { name: 'Horse Steak', stack: 10, kind: 'food', food: 22 },
+    skinned_rabbit: { name: 'Skinned Rabbit', stack: 5, kind: 'food', food: 5, cook: 'cooked_rabbit', cookT: 20 }, cooked_rabbit: { name: 'Roast Rabbit', stack: 5, kind: 'food', food: 30, buff: { hp: 0.5, t: 180 } },
+    plucked_chicken: { name: 'Plucked Chicken', stack: 5, kind: 'food', food: 5, cook: 'roast_chicken', cookT: 22 }, roast_chicken: { name: 'Roast Chicken', stack: 5, kind: 'food', food: 35, buff: { hp: 0.6, t: 180 } },
+    venison: { name: 'Raw Venison', stack: 10, kind: 'food', food: 5, cook: 'venison_steak', cookT: 18 }, venison_steak: { name: 'Venison Steak', stack: 10, kind: 'food', food: 25, buff: { hp: 0.5, t: 180 } },
+    lion_meat: { name: 'Raw Lion Meat', stack: 10, kind: 'food', food: 4, cook: 'lion_steak', cookT: 18 }, lion_steak: { name: 'Lion Steak', stack: 10, kind: 'food', food: 22, buff: { hp: 0.4, sta: 0.1, t: 180 } },
+    horse_meat: { name: 'Raw Horse Meat', stack: 10, kind: 'food', food: 4, cook: 'horse_steak', cookT: 18 }, horse_steak: { name: 'Horse Steak', stack: 10, kind: 'food', food: 22, buff: { hp: 0.4, t: 180 } },
     rabbit_pelt: { name: 'Rabbit Pelt', stack: 10, kind: 'res' }, feather: { name: 'Feather', stack: 30, kind: 'res' }, deer_hide: { name: 'Deer Hide', stack: 10, kind: 'res' },
     lion_pelt: { name: 'Lion Pelt', stack: 5, kind: 'res' }, horse_hide: { name: 'Horse Hide', stack: 10, kind: 'res' },
     cape_lion: { name: 'Lion Pelt Cape', slot: 'back', stack: 1, kind: 'wear', armor: { torso: 0.04 } },
     charcoal: { name: 'Charcoal', stack: 20, kind: 'res' },
     berries: { name: 'Berries', stack: 20, kind: 'food', food: 6 },
     mushroom: { name: 'Mushroom', stack: 10, kind: 'food', food: 3, cook: 'mushroom_cooked', cookT: 10 },
-    mushroom_cooked: { name: 'Roasted Mushroom', stack: 10, kind: 'food', food: 14 },
+    mushroom_cooked: { name: 'Roasted Mushroom', stack: 10, kind: 'food', food: 14, buff: { hp: 0.25, t: 90 } },
     carrot: { name: 'Wild Carrot', stack: 10, kind: 'food', food: 6, cook: 'carrot_cooked', cookT: 14 },
-    carrot_cooked: { name: 'Roasted Carrot', stack: 10, kind: 'food', food: 13 },
+    carrot_cooked: { name: 'Roasted Carrot', stack: 10, kind: 'food', food: 13, buff: { hp: 0.25, t: 90 } },
     onion: { name: 'Wild Onion', stack: 10, kind: 'food', food: 4, cook: 'onion_cooked', cookT: 12 },
-    onion_cooked: { name: 'Roasted Onion', stack: 10, kind: 'food', food: 10 },
+    onion_cooked: { name: 'Roasted Onion', stack: 10, kind: 'food', food: 10, buff: { hp: 0.2, t: 90 } },
     torch: { name: 'Torch', slot: 'off', stack: 1, kind: 'wear', armor: {} },
     fiber_shirt: { name: 'Fiber Shirt', slot: 'chest', stack: 1, kind: 'wear', armor: { torso: 0.05 } },
     fiber_pants: { name: 'Fiber Trousers', slot: 'legs', stack: 1, kind: 'wear', armor: { legs: 0.04 } },
@@ -231,6 +237,7 @@
     { id: 'raw_tile', name: 'Mold Roof Tiles ×2', needs: { clay: 3 }, out: 2, desc: 'Shape clay into roof tiles. Fire them in a brick kiln.' },
     { id: 'shortbow', name: 'Short Bow', needs: { branch: 2, fiber: 4 }, station: 'table', desc: 'Quick to draw.' },
     { id: 'longbow', name: 'Longbow', needs: { plank: 2, fiber: 6 }, station: 'table', desc: 'Slow to draw, hits hard.' },
+    { id: 'cauldron', name: 'Cauldron', needs: { iron_bar: 2 }, station: 'anvil', desc: 'Hang it over a campfire (open the fire with F) to cook soups and stews.' },
     { id: 'shield_round', name: 'Round Shield', needs: { plank: 4, iron_bar: 1 }, station: 'anvil', desc: 'Planks bound with an iron rim.' },
     { id: 'iron_axe', name: 'Iron Axe', needs: { iron_bar: 2, branch: 1 }, station: 'anvil', desc: 'Chops twice as fast as stone.' },
     { id: 'iron_pick', name: 'Iron Pickaxe', needs: { iron_bar: 2, branch: 1 }, station: 'anvil', desc: 'Mines twice as fast and finds more ore.' },
@@ -265,6 +272,7 @@
     log_fence: { name: 'Fence', needs: { branch: 4, log: 1 }, r: 1.2, h: 1.05, piece: 'edge', shape: 'fence', desc: 'Keeps animals in. People can climb over.' },
     log_gate: { name: 'Fence Gate', needs: { plank: 3, branch: 3 }, r: 1.2, h: 1.05, piece: 'edge', shape: 'gate', desc: 'A gate for your fence. F opens and closes it.' },
     town_banner: { name: 'Settlement Banner', needs: { plank: 2, branch: 4, fiber: 6 }, r: 0.35, h: 3.2, desc: 'Founds your settlement. Settlers move in when there are free beds within 30 m of it. One per player.' },
+    smoke_rack: { name: 'Smoke Rack', needs: { branch: 6, fiber: 4 }, r: 0.6, h: 1.4, desc: 'Smokes meat and mushrooms slowly. Needs a lit campfire within 2.5 m.' },
     stockpile: { name: 'Stockpile', needs: { plank: 4, log: 1 }, r: 0.7, h: 0.7, desc: 'Settlers bring what they gather and harvest here. F takes everything that fits in your bags.' },
     farm_plot: { name: 'Farm Plot', needs: {}, r: 0.6, h: 0.05, piece: 'plot', shape: 'plot', instant: true, tool: 'hoe', desc: 'Till a 1.2 m square of soil with a hoe. Then plant seeds in it with F.' },
     brick_kiln: { name: 'Brick Kiln', needs: { clay: 10, stone: 8 }, r: 0.85, h: 1.5, desc: 'Fires bricks and roof tiles. Burns branches and logs.' },
@@ -280,10 +288,18 @@
   const FIRES = {
     campfire: { name: 'Campfire', slots: 3, verb: 'Cook' },
     brick_kiln: { name: 'Brick Kiln', slots: 4, batch: 6, verb: 'Fire', make: { raw_brick: ['brick', 30], raw_tile: ['roof_tile', 30], clay: ['brick', 45] } },
-    furnace: { name: 'Furnace', slots: 3, batch: 4, verb: 'Smelt', make: { iron_ore: ['iron_bar', 35] } }
+    furnace: { name: 'Furnace', slots: 3, batch: 4, verb: 'Smelt', make: { iron_ore: ['iron_bar', 35] } },
+    smoke_rack: { name: 'Smoke Rack', slots: 4, batch: 4, verb: 'Smoke', needFire: 2.6, make: { venison: ['smoked_venison', 90], lion_meat: ['jerky', 90], horse_meat: ['jerky', 90], mushroom: ['dried_mushroom', 60] } }
   };
+  /* one-pot meals for a campfire with a cauldron hung over it; water comes from a bucket */
+  const POT = {
+    vegetable_soup: { name: 'Vegetable Soup', needs: { carrot: 2, onion: 1, mushroom: 1, bucket_water: 1 }, t: 40, n: 2 },
+    rabbit_stew: { name: 'Rabbit Stew', needs: { skinned_rabbit: 1, carrot: 1, onion: 1, bucket_water: 1 }, t: 50, n: 2 }
+  };
+  const describeBuff = b => !b ? '' : [b.hp ? `+${b.hp} health/s` : '', b.sta ? `+${Math.round(b.sta * 100)}% stamina regen` : '', b.max ? `+${b.max} max health` : ''].filter(Boolean).join(', ') + ` for ${b.t >= 120 ? Math.round(b.t / 60) + ' min' : b.t + ' s'}`;
   function fireMake(type, id) {
     const F = FIRES[type]; if (!F) return null;
+    if (id && id.startsWith('pot:')) { const P = POT[id.slice(4)]; return P && type === 'campfire' ? { out: id.slice(4), t: P.t, burn: false } : null; }
     if (!F.make) { const d = ITEMS[id]; return d && d.cook ? { out: d.cook, t: d.cookT, burn: true } : null; }
     const m = F.make[id]; return m ? { out: m[0], t: m[1], burn: false } : null;
   }
@@ -560,7 +576,7 @@
     return { trees, rocks, items, plants, nextId: id };
   }
 
-  const SHARED = { PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, CROPS, FARM, footprint, SETTLE, pieceLevel, LEVEL_WHY, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, CROPS, FARM, footprint, SETTLE, pieceLevel, LEVEL_WHY, POT, describeBuff, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

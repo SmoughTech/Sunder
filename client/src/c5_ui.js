@@ -172,7 +172,7 @@ const UI = {
     $('fireClose').onclick = () => this.closeFire();
     $('fuelBtn').onclick = () => { if (this.fireId) send({ t: 'fire', id: this.fireId, op: 'fuel' }); };
     $('fslots').addEventListener('click', e => { const s = e.target.closest('.fslot[data-i]'); if (s && this.fireId) send({ t: 'fire', id: this.fireId, op: 'take', slot: +s.dataset.i }); });
-    $('cookList').addEventListener('click', e => { const b = e.target.closest('button[data-idx]'); if (b && this.fireId) send({ t: 'fire', id: this.fireId, op: 'cook', idx: +b.dataset.idx }); });
+    $('cookList').addEventListener('click', e => { const pb = e.target.closest('button[data-pot]'); if (pb && this.fireId) return send({ t: 'fire', id: this.fireId, op: pb.dataset.pot }); const sb = e.target.closest('button[data-stew]'); if (sb && this.fireId) return send({ t: 'fire', id: this.fireId, op: 'stew', r: sb.dataset.stew }); const b = e.target.closest('button[data-idx]'); if (b && this.fireId) send({ t: 'fire', id: this.fireId, op: 'cook', idx: +b.dataset.idx }); });
     $('respawnBtn').onclick = () => send({ t: 'respawn' });
     $('reconnectBtn').onclick = () => { $('disc').classList.add('hidden'); connect(Net.url, Net.name, Net.app); };
     $('conInput').addEventListener('keydown', e => {
@@ -261,21 +261,25 @@ const UI = {
   tickFire(dt) { if (!this.fireId) return; const s = Structs.map.get(this.fireId), c = me(); if (!s || !c || Math.hypot(s.x - c.pos.x, s.z - c.pos.z) > 3.6) return this.closeFire(); this.fireT -= dt; if (this.fireT <= 0) { this.fireT = 0.25; this.renderFire(); } },
   renderFire() {
     const s = Structs.map.get(this.fireId); if (!s) return; const F = SH.FIRES[s.type]; if (!F) return; const y = Net.you; const fuel = Structs.fuelNow(s); const lit = fuel > 0; const el = lit ? performance.now() / 1000 - s.at : 0;
-    const camp = s.type === 'campfire', what = F.name.toLowerCase();
+    const camp = s.type === 'campfire', what = F.name.toLowerCase(), rack = !!F.needFire;
     $('fireTitle').textContent = F.name.toUpperCase(); $('fireSlotsHdr').textContent = (camp ? 'Cooking' : F.verb === 'Smelt' ? 'Smelting' : 'Firing') + ' (click a finished slot to take it)';
-    $('fireState').innerHTML = lit ? `<b style="color:#ffb060">Burning</b> — ${Math.ceil(fuel)}s of fuel left` : `<b style="color:#9a927f">Out</b> — add branches or a log to light the ${what}`;
+    $('fireState').innerHTML = rack ? (s.fuel > 0 ? '<b style="color:#ffb060">Smoking</b> — a lit campfire is close enough' : '<b style="color:#9a927f">Cold</b> — needs a lit campfire within 2.5 m') : lit ? `<b style="color:#ffb060">Burning</b> — ${Math.ceil(fuel)}s of fuel left` : `<b style="color:#9a927f">Out</b> — add branches or a log to light the ${what}`;
+    $('fuelBtn').style.display = $('fuelHint').style.display = $('fuelbar').style.display = $('fireOut').style.display = rack ? 'none' : '';
     $('fuelfill').style.width = clamp(fuel / 300 * 100, 0, 100) + '%';
     const cv = y && y.carry; $('fuelBtn').disabled = !cv; $('fuelHint').textContent = cv ? (cv.type === 'log' ? `Log: +${SH.FUEL.log}s` : `Branch: +${SH.FUEL.branch}s`) : 'Carry branches or a log';
     let sl = ''; for (let i = 0; i < F.slots; i++) {
       const it = s.slots[i]; if (!it) { sl += '<div class="fslot">empty</div>'; continue; }
       const mk = SH.fireMake(s.type, it.id); if (!mk) continue; const n = it.n || 1; const t = it.t + (lit ? el : 0); const out = it.out || (t >= mk.t ? mk.out : null); const burnt = out === 'charcoal' || (mk.burn && t >= mk.t + SH.BURN_AFTER);
       const pct = clamp(t / mk.t * 100, 0, 100), cnt = n > 1 ? `<span class="fn">×${n}</span>` : '';
-      sl += `<div class="fslot ${burnt ? 'burnt' : out ? 'done' : ''}" data-i="${i}" title="${burnt ? 'Burnt to charcoal' : out ? 'Done — click to take' : camp ? 'Cooking' : F.verb === 'Smelt' ? 'Smelting' : 'Firing'}"><img src="${icon(burnt ? 'charcoal' : out || it.id)}" alt="">${cnt}${burnt ? 'charcoal' : out ? 'done' : Math.floor(pct) + '%'}${out ? '' : `<div class="pb"><i style="width:${pct}%"></i></div>`}</div>`;
+      sl += `<div class="fslot ${burnt ? 'burnt' : out ? 'done' : ''}" data-i="${i}" title="${burnt ? 'Burnt to charcoal' : out ? 'Done — click to take' : camp ? 'Cooking' : F.verb === 'Smelt' ? 'Smelting' : 'Firing'}"><img src="${icon(burnt ? 'charcoal' : out || (it.id.startsWith('pot:') ? mk.out : it.id))}" alt="">${cnt}${burnt ? 'charcoal' : out ? 'done' : Math.floor(pct) + '%'}${out ? '' : `<div class="pb"><i style="width:${pct}%"></i></div>`}</div>`;
     }
     $('fslots').innerHTML = sl;
+    let pot = '';
+    if (camp) { if (!s.pot) pot = this.have('cauldron') ? '<div class="cookrow"><span>You have a cauldron.</span><button class="mini" data-pot="pot">Hang it over the fire</button></div>' : '<div style="font-size:11px;color:var(--dim);margin-bottom:6px">Hang a cauldron here (forge one at an anvil) to cook soups and stews.</div>';
+      else { const busy = s.slots.some(q => q.id.startsWith('pot:')); pot = '<div style="font-size:11px;color:var(--gold2);margin-bottom:4px;letter-spacing:.06em">CAULDRON</div>' + Object.entries(SH.POT).map(([k, P]) => { const can = Object.entries(P.needs).every(([q, n]) => this.have(q) >= n); return `<div class="cookrow" title="${SH.describeBuff(SH.ITEMS[k].buff)}"><img src="${icon(k)}" alt=""><span>${P.name} ×${P.n}<br><small style="color:var(--dim)">${Object.entries(P.needs).map(([q, n]) => `<span style="color:${this.have(q) >= n ? '#9fd08a' : '#e08a70'}">${n} ${ITEMS[q].name.toLowerCase()}</span>`).join(', ')}</small></span><button class="mini" data-stew="${k}" ${can && !busy && s.slots.length < F.slots ? '' : 'disabled'}>Cook</button></div>`; }).join('') + `<div style="text-align:right;margin:2px 0 8px"><button class="mini" data-pot="unpot" ${busy ? 'disabled' : ''}>Take the cauldron down</button></div>`; } }
     const ok = (y ? y.inv : []).map((it, i) => ({ it, i })).filter(o => o.it && SH.fireMake(s.type, o.it.id));
-    const hint = camp ? 'Nothing cookable in your inventory. Mushrooms, wild carrots, onions and raw meat roast here.' : s.type === 'furnace' ? 'No iron ore in your inventory. Mine the rusty boulders on cliffs and slopes with a pickaxe.' : 'Nothing to fire. Mold clay into unfired bricks or roof tiles (I, crafting), then fire them here.';
-    $('cookList').innerHTML = ok.length ? ok.map(o => { const m = SH.fireMake(s.type, o.it.id); const take = Math.min(o.it.n, F.batch || 1); return `<div class="cookrow"><img src="${icon(o.it.id)}" alt=""><span>${ITEMS[o.it.id].name} ×${o.it.n}${camp ? '' : ` → ${ITEMS[m.out].name}`}</span><button class="mini" data-idx="${o.i}" ${s.slots.length >= F.slots ? 'disabled' : ''}>${F.verb}${take > 1 ? ' ' + take : ''}</button></div>`; }).join('') : `<div style="font-size:12px;color:var(--dim)">${hint}</div>`;
+    const hint = rack ? 'Nothing to smoke. Raw venison, lion or horse meat and mushrooms keep for a long time once smoked.' : camp ? 'Nothing cookable in your inventory. Mushrooms, wild carrots, onions and raw meat roast here.' : s.type === 'furnace' ? 'No iron ore in your inventory. Mine the rusty boulders on cliffs and slopes with a pickaxe.' : 'Nothing to fire. Mold clay into unfired bricks or roof tiles (I, crafting), then fire them here.';
+    $('cookList').innerHTML = pot + (ok.length ? ok.map(o => { const m = SH.fireMake(s.type, o.it.id); const take = Math.min(o.it.n, F.batch || 1); return `<div class="cookrow"><img src="${icon(o.it.id)}" alt=""><span>${ITEMS[o.it.id].name} ×${o.it.n}${camp ? '' : ` → ${ITEMS[m.out].name}`}</span><button class="mini" data-idx="${o.i}" ${s.slots.length >= F.slots ? 'disabled' : ''}>${F.verb}${take > 1 ? ' ' + take : ''}</button></div>`; }).join('') : `<div style="font-size:12px;color:var(--dim)">${hint}</div>`);
   },
   hasKnife() { const y = Net.you; return !!y && (['stone_knife', 'dagger'].includes(y.equip.main) || y.inv.some(s => s && (s.id === 'stone_knife' || s.id === 'dagger'))); },
   have(k) { const y = Net.you; if (!y) return 0; if (k === 'branch' || k === 'log') return y.carry && y.carry.type === k ? y.carry.n : 0; let n = 0; for (const s of y.inv) if (s && s.id === k) n += s.n; return n; },
@@ -329,7 +333,7 @@ const UI = {
     const t = $('tip'); if (!id) { t.innerHTML = 'Hover an item to see its stats.'; return; }
     const d = ITEMS[id] || { name: id }; let s = [];
     if (d.wtype === 'melee') s = [`Damage <b>${d.dmg}</b>`, `Speed <b>${d.speed}</b>`, `Reach <b>${d.reach}m</b>`, `Type <b>${d.kind}</b>`, d.twoH ? '<b>Two-handed</b>' : 'One-handed'];
-    if (d.food) s.push(`Restores <b>${d.food}</b> health`, 'Double-click to eat'); if (SH.ITEMS[id] && SH.ITEMS[id].cook) s.push('Cook on a campfire');
+    if (d.food) s.push(`Restores <b>${d.food}</b> health`, 'Double-click to eat'); if (SH.ITEMS[id] && SH.ITEMS[id].cook) s.push('Cook on a campfire'); if (SH.ITEMS[id] && SH.ITEMS[id].buff) s.push(`Buff: <b>${SH.describeBuff(SH.ITEMS[id].buff)}</b>`);
     if (d.armor) for (const k in d.armor) s.push(`${k[0].toUpperCase() + k.slice(1)} armor <b>+${Math.round(d.armor[k] * 100)}%</b>`);
     const esc = v => String(v).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
     t.innerHTML = `<div class="n">${esc(d.name)}</div><div class="c">${esc(d.cat || '')}</div><div class="s">${s.map(x => `<span>${x}</span>`).join('')}</div>${d.desc ? `<div style="margin-top:6px">${esc(d.desc)}</div>` : ''}`;
@@ -413,6 +417,7 @@ function updateHUD(dt, h) {
   ret.className = c.combat.st === 'block' ? 'blk' : 'atk';
   ret.querySelectorAll('.ar').forEach(a => a.classList.toggle('on', a.classList.contains(c.combat.st === 'block' ? c.combat.blockDir : Input.dir)));
   hudT -= dt; if (hudT > 0) return; hudT = 0.1; settlementNotice(c);
+  { const b = y.buff, el = $('buffBox'); if (b && b.id) { if (y.buffAt == null || y._buffRef !== b) { y._buffRef = b; y.buffAt = performance.now() / 1000; } const left = Math.max(0, b.left - (performance.now() / 1000 - y.buffAt)); el.classList.remove('hidden'); const key = b.id; if (el.dataset.id !== key) { el.dataset.id = key; el.querySelector('img').src = icon(b.id); el.title = (ITEMS[b.id] || {}).name + ': ' + SH.describeBuff(SH.ITEMS[b.id].buff); } el.querySelector('.bt').textContent = left >= 60 ? Math.ceil(left / 60) + 'm' : Math.ceil(left) + 's'; el.querySelector('.bf').style.height = clamp(left / b.t * 100, 0, 100) + '%'; } else el.classList.add('hidden'); }
   $('hpfill').style.width = Math.max(0, y.hp / y.maxHp * 100) + '%'; $('stafill').style.width = clamp(Net.sta, 0, 100) + '%'; $('stawrap').classList.toggle('low', Net.sta < 25); $('manafill').style.width = clamp(Net.mana == null ? 100 : Net.mana, 0, 100) + '%';
   { const ab = $('actbar'); if (Net.band > 0) { ab.classList.remove('hidden'); $('actlbl').textContent = 'Bandaging…'; $('actfill').style.width = Net.band * 100 + '%'; } else if (Net.rHold > 0.12) { ab.classList.remove('hidden'); $('actlbl').textContent = Net.armed ? 'Sheathing weapons…' : 'Drawing weapons…'; $('actfill').style.width = Math.min(1, Net.rHold) * 100 + '%'; } else ab.classList.add('hidden'); }
   Hotbar.render();

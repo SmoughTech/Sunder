@@ -143,6 +143,8 @@ function structModel(type, ghost, frac, d) {
     for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; const s = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), m(0x7d7a74), Math.cos(a) * 0.48, 0.07, Math.sin(a) * 0.48); s.scale.set(0.13, 0.09, 0.11); s.rotation.y = a; g.add(s); }
     for (let i = 0; i < 4; i++) { const l = mk(cyl(0.05, 0.06, 0.75, 6), m(0x4a3424), 0, 0.2, 0); l.rotation.set(0.95, i * Math.PI / 2 + 0.4, 0); g.add(l); }
     if (!ghost) { const ash = mk(cyl(0.3, 0.32, 0.02, 10), mat(0x2a2420), 0, 0.01, 0); g.add(ash); const emb = mk(sph(0.14, 8), mat(0xff5a10, { emissive: 0xff4a00 }), 0, 0.06, 0); emb.scale.y = 0.4; emb.visible = false; g.add(emb); g.userData.embers = emb; }
+    if (!ghost && d && d.pot) { const ir = mat(0x2a2a2e, { metal: 0.5, rough: 0.6 }); for (let i = 0; i < 3; i++) { const a = i / 3 * 6.28, l = mk(cyl(0.025, 0.025, 1.45, 5), mat(0x4a3424), Math.cos(a) * 0.45, 0.68, Math.sin(a) * 0.45); l.rotation.set(-Math.sin(a) * 0.32, 0, Math.cos(a) * 0.32); g.add(l); }
+      const pot = mk(GEOS.potG || (GEOS.potG = new THREE.SphereGeometry(0.26, 12, 8, 0, Math.PI * 2, Math.PI * 0.35, Math.PI * 0.65)), ir, 0, 0.62, 0); g.add(pot); g.add(mk(cyl(0.2, 0.2, 0.02, 12), mat(0x7a5a2a, { rough: 0.3 }), 0, 0.74, 0)); g.add(mk(cyl(0.004, 0.004, 0.5, 4), ir, 0, 1.05, 0)); }
   } else if (type === 'brick_kiln') {
     const cl = m(0x9a6a4e), dk = m(0x6a4632);
     const dome = mk(GEOS.kdome || (GEOS.kdome = new THREE.SphereGeometry(0.82, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2)), cl, 0, 0.32, 0); dome.scale.y = 1.15; g.add(dome); g.add(mk(cyl(0.85, 0.9, 0.34, 14), cl, 0, 0.17, 0));
@@ -161,6 +163,11 @@ function structModel(type, ghost, frac, d) {
     g.add(mk(cyl(0.3, 0.34, 0.55, 10), m(0x5a3f28), 0, 0.27, 0)); g.add(mk(box(0.22, 0.16, 0.2), ir, 0, 0.62, 0)); g.add(mk(box(0.62, 0.12, 0.24), ir, 0, 0.75, 0));
     const horn = mk(cone(0.1, 0.32, 8), ir, 0.45, 0.76, 0); horn.rotation.z = -Math.PI / 2; horn.scale.x = 1.2; g.add(horn);
     if (!ghost) { const hm = mk(cyl(0.015, 0.015, 0.32, 6), mat(0x6a4a30), -0.2, 0.83, 0.18); hm.rotation.z = Math.PI / 2; g.add(hm); g.add(mk(box(0.08, 0.06, 0.06), mat(0x3a3c40), -0.05, 0.83, 0.18)); }
+  } else if (type === 'smoke_rack') {
+    const wd = m(0x5a3f28); for (const sx of [-0.55, 0.55]) for (const sz of [-1, 1]) { const p = mk(cyl(0.03, 0.035, 1.5, 5), wd, sx, 0.7, sz * 0.18); p.rotation.x = sz * 0.25; g.add(p); }
+    for (const y of [1.25, 0.95]) { const r = mk(cyl(0.022, 0.022, 1.2, 5), wd, 0, y, 0); r.rotation.z = Math.PI / 2; g.add(r); }
+    if (!ghost) for (let i = 0; i < 4; i++) { const c = mk(box(0.1, 0.22, 0.04), mat(i % 2 ? 0x7a3020 : 0x8a4028, { rough: 0.8 }), -0.38 + i * 0.25, 1.06 - (i % 2) * 0.3, 0); g.add(c); }
+    g.userData.smokeY = 1.3;
   } else if (type === 'town_banner') {
     g.add(mk(cyl(0.05, 0.06, 3.2, 6), m(0x5a3f28), 0, 1.6, 0)); { const arm = mk(cyl(0.025, 0.025, 1.1, 5), m(0x5a3f28), 0.5, 3.0, 0); arm.rotation.z = Math.PI / 2; g.add(arm); }
     const fl = mk(box(0.9, 1.3, 0.02), m(0x8a2a22), 0.5, 2.3, 0); g.add(fl); if (!ghost) { g.add(mk(box(0.5, 0.5, 0.025), mat(0xd8b850), 0.5, 2.45, 0)); g.userData.flag = fl; }
@@ -187,7 +194,7 @@ const Structs = {
     let s = this.map.get(d.id); const B = SH.BUILDS[d.type]; if (!B) return;
     const piece = !!(B.piece || d.type === 'bed');
     const frac = d.built ? 1 : Object.keys(B.needs).reduce((a, k) => a + Math.min(B.needs[k], (d.have || {})[k] || 0), 0) / Object.values(B.needs).reduce((a, n) => a + n, 0);
-    const mkey = d.type === 'farm_plot' ? (d.crop || '') + ':' + Math.floor((d.g || 0) * 4) + ':' + (d.wet ? 1 : 0) : d.type === 'stockpile' && d.inv ? Object.keys(d.inv).join(',') + ':' + Math.ceil(Object.values(d.inv).reduce((a, k) => a + k, 0) / 6) : '';
+    const mkey = d.type === 'farm_plot' ? (d.crop || '') + ':' + Math.floor((d.g || 0) * 4) + ':' + (d.wet ? 1 : 0) : d.type === 'campfire' ? (d.pot ? 'pot' : '') : d.type === 'stockpile' && d.inv ? Object.keys(d.inv).join(',') + ':' + Math.ceil(Object.values(d.inv).reduce((a, k) => a + k, 0) / 6) : '';
     if (s && (s.built !== !!d.built || s.mkey !== mkey || (piece && !d.built && Math.abs(frac - s.frac) > 1e-3))) { this.drop(s); s = null; }
     if (!s) {
       const obj = structModel(d.type, !d.built, frac, d); obj.position.set(d.x, d.y || 0, d.z); obj.rotation.y = d.rot || 0; scene.add(obj);
@@ -197,13 +204,13 @@ const Structs = {
       this.map.set(d.id, s);
     }
     if (piece && s.built && (s.open !== !!d.open || !s.cols.length)) { s.open = !!d.open; for (const o of s.cols) Col.removeBox(o); s.cols = []; for (const b of SH.pieceBoxes(d.type, d.x, d.z, d.rot, d.y || 0, d.fd || 0)) if (!(b.door && s.open)) s.cols.push(Col.addBox(b)); }
-    Object.assign(s, { have: d.have || {}, fuel: d.fuel || 0, slots: d.slots || [], owner: d.owner, crop: d.crop || null, g: d.g || 0, wet: !!d.wet, inv: d.inv || null, pop: d.pop || 0, at: performance.now() / 1000 });
+    Object.assign(s, { have: d.have || {}, fuel: d.fuel || 0, slots: d.slots || [], owner: d.owner, crop: d.crop || null, g: d.g || 0, wet: !!d.wet, inv: d.inv || null, pop: d.pop || 0, pot: !!d.pot, at: performance.now() / 1000 });
     if (s.obj.userData.embers) s.obj.userData.embers.visible = s.fuel > 0;
     if (UI.fireId === s.id) UI.renderFire();
   },
   drop(s) { scene.remove(s.obj); if (s.col) Col.remove(s.col); for (const o of s.cols || []) Col.removeBox(o); Town.faders = Town.faders.filter(f => f.sid !== s.id); this.map.delete(s.id); },
   remove(id) { const s = this.map.get(id); if (!s) return; this.drop(s); if (UI.fireId === id) UI.closeFire(); },
-  fuelNow(s) { return Math.max(0, s.fuel - (s.fuel > 0 ? performance.now() / 1000 - s.at : 0)); },
+  fuelNow(s) { if (SH.FIRES[s.type] && SH.FIRES[s.type].needFire) return s.fuel > 0 ? 1 : 0; return Math.max(0, s.fuel - (s.fuel > 0 ? performance.now() / 1000 - s.at : 0)); },
   lit(s) { return !!SH.FIRES[s.type] && s.built && this.fuelNow(s) > 0; },
   nearest(x, z, rad, fn) { let best = null, bd = rad; for (const s of this.map.values()) { if (fn && !fn(s)) continue; const d = Math.hypot(s.x - x, s.z - z) - s.r; if (d < bd) { bd = d; best = s; } } return best; },
   missing(s) { const B = SH.BUILDS[s.type]; return Object.keys(B.needs).filter(k => (s.have[k] || 0) < B.needs[k]).map(k => `${B.needs[k] - (s.have[k] || 0)} ${k}${B.needs[k] - (s.have[k] || 0) > 1 ? (k === 'branch' ? 'es' : 's') : ''}`); },

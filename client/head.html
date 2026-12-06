@@ -138,6 +138,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 #stawrap{margin-top:6px}#stabar{height:7px;background:rgba(0,0,0,.55);border:1px solid var(--line);border-radius:2px;overflow:hidden}
 #stafill{height:100%;width:100%;background:linear-gradient(90deg,#3a7a2a,#9ad060);transition:width .1s}
 #stawrap.low #stafill{background:linear-gradient(90deg,#8a5a1a,#e0a040)}
+#buffBox{display:inline-flex;align-items:center;gap:5px;margin-top:6px;padding:2px 7px 2px 2px;background:rgba(0,0,0,.4);border:1px solid rgba(159,208,138,.4);border-radius:3px;font:600 11px system-ui;color:#c8e8b8;pointer-events:auto}#buffBox img{width:24px;height:24px}#buffBox .bfw{width:4px;height:22px;background:rgba(255,255,255,.1);position:relative}#buffBox .bf{position:absolute;bottom:0;left:0;right:0;background:#9fd08a}
 #lootPanel{position:fixed;left:calc(50% + 70px);top:22%;width:300px;max-height:56vh;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.6);pointer-events:auto;z-index:6}
 #lootPanel h3{margin:0;padding:8px 12px;font:normal 14px Georgia,serif;letter-spacing:.12em;color:var(--gold2);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
 #lootList{overflow-y:auto;padding:4px 0}#lootList .lrow{display:flex;align-items:center;gap:8px;padding:4px 12px;cursor:pointer;font:13px system-ui;color:#e8e0cc}
@@ -193,7 +194,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 <div id="flash"></div>
 <div id="hud">
   <div id="topleft">
-    <div id="hpwrap" style="position:static;width:auto"><div class="lbl">HEALTH</div><div id="hpbar"><div id="hpfill"></div></div><div id="stawrap"><div id="stabar"><div id="stafill"></div></div></div><div id="manawrap"><div id="manabar"><div id="manafill"></div></div></div><div id="status"></div></div>
+    <div id="hpwrap" style="position:static;width:auto"><div class="lbl">HEALTH</div><div id="hpbar"><div id="hpfill"></div></div><div id="stawrap"><div id="stabar"><div id="stafill"></div></div></div><div id="manawrap"><div id="manabar"><div id="manafill"></div></div></div><div id="status"></div><div id="buffBox" class="hidden"><img alt=""><div class="bfw"><div class="bf"></div></div><span class="bt"></span></div></div>
     <div id="flagbox"></div>
     <div id="carry"></div>
   </div>

@@ -10,7 +10,7 @@ const S = require('../shared/shared.js');
 const { WEAPONS, ITEMS, CARRY, RECIPES, DIRS, MIRROR, HALF, TREE_TYPES, BUILDS, STATIONS, FUEL, PLANTS, STA, INV_SIZE, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, SPECIES, HORSE } = S;
 const TOWN = S.genTown();
 
-const VERSION = '0.12.0';
+const VERSION = '0.13.0';
 const TICK = 1 / 30, SNAP_EVERY = 2, VIEW = 70, MAX_PLAYERS = 64;
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -102,7 +102,7 @@ function start(opts = {}) {
   function addPieceBoxes(st) { st.boxes = S.pieceBoxes(st.type, st.x, st.z, st.rot, st.y || 0, st.fd || 0).map(b => Object.assign({ ob: 'box', sid: st.id }, b)); for (const b of st.boxes) gridAdd(b); }
   function boxLive(o) { if (!o.sid) return true; const st = W.structs.get(o.sid); return !!(st && st.built && st.boxes && st.boxes.includes(o) && !(o.door && st.open)); }
   const isPiece = st => !!(BUILDS[st.type] && (BUILDS[st.type].piece || st.type === 'bed'));
-  function structOut(st) { return { id: st.id, type: st.type, x: r2(st.x), y: r2(st.y || 0), z: r2(st.z), rot: r2(st.rot), built: st.built ? 1 : 0, have: st.have, fuel: Math.round(st.fuel), slots: st.slots.map(sl => ({ id: sl.id, n: sl.n || 1, t: r2(sl.t), out: sl.out || null })), owner: st.owner, open: st.open ? 1 : 0, slot: st.slot, fd: st.fd || 0, crop: st.crop || null, g: r2(st.g || 0), wet: st.wetT > 0 ? 1 : 0, inv: st.inv || undefined, pop: st.settlers ? st.settlers.length : undefined }; }
+  function structOut(st) { return { id: st.id, type: st.type, x: r2(st.x), y: r2(st.y || 0), z: r2(st.z), rot: r2(st.rot), built: st.built ? 1 : 0, have: st.have, fuel: Math.round(st.fuel), slots: st.slots.map(sl => ({ id: sl.id, n: sl.n || 1, t: r2(sl.t), out: sl.out || null })), owner: st.owner, open: st.open ? 1 : 0, slot: st.slot, fd: st.fd || 0, pot: st.pot ? 1 : 0, crop: st.crop || null, g: r2(st.g || 0), wet: st.wetT > 0 ? 1 : 0, inv: st.inv || undefined, pop: st.settlers ? st.settlers.length : undefined }; }
   function plantOut(p) { return [p.id, p.type, p.x, p.z, p.ripe ? 1 : 0]; }
   function addTree(t) {
     const n = TREE_TYPES[t.type].branches;
@@ -124,7 +124,7 @@ function start(opts = {}) {
         rocks: [...W.rocks.values()].map(r => ({ id: r.id, x: r.x, z: r.z, s: r.s, rot: r.rot, hp: r.hp })),
         items: [...W.items.values()].map(i => ({ id: i.id, type: i.type, x: i.x, y: i.y, z: i.z, ry: i.ry, inv: i.inv, owner: i.owner, ownerName: i.ownerName, ownerFlagged: i.ownerFlagged, ttl: i.exp ? Math.max(1, i.exp - W.clock) : undefined, left: i.type === 'bag' ? Math.max(1, (i.life || BAG_LIFE) - (W.clock - (i.born || 0))) : undefined })),
         plants: [...W.plants.values()].map(p => ({ id: p.id, type: p.type, x: p.x, z: p.z, ripe: p.ripe, regrowLeft: p.ripe ? 0 : Math.max(1, p.regrowAt - W.clock) })),
-        structs: [...W.structs.values()].map(st => ({ id: st.id, type: st.type, x: st.x, z: st.z, rot: st.rot, built: st.built, have: st.have, fuel: st.fuel, slots: st.slots, owner: st.owner, town: !!st.town, eternal: !!st.eternal, slot: st.slot, open: !!st.open, y: st.y, fd: st.fd || undefined, crop: st.crop || undefined, g: st.g || undefined, wetT: st.wetT || undefined, settlers: st.settlers ? st.settlers.map(r => ({ name: r.name, job: r.job, bed: r.bed, app: r.app })) : undefined, inv: st.inv || undefined, arriveAt: st.arriveAt ? st.arriveAt - W.clock : undefined })),
+        structs: [...W.structs.values()].map(st => ({ id: st.id, type: st.type, x: st.x, z: st.z, rot: st.rot, built: st.built, have: st.have, fuel: st.fuel, slots: st.slots, owner: st.owner, town: !!st.town, eternal: !!st.eternal, slot: st.slot, open: !!st.open, y: st.y, fd: st.fd || undefined, pot: st.pot || undefined, crop: st.crop || undefined, g: st.g || undefined, wetT: st.wetT || undefined, settlers: st.settlers ? st.settlers.map(r => ({ name: r.name, job: r.job, bed: r.bed, app: r.app })) : undefined, inv: st.inv || undefined, arriveAt: st.arriveAt ? st.arriveAt - W.clock : undefined })),
         profiles: W.profiles, beds: W.beds,
         pets: [...W.chars.values()].filter(c => c.sp && c.owner && c.alive).map(c => ({ sp: c.sp, x: c.x, z: c.z, owner: c.owner, hp: c.hp, follow: c.ai ? c.ai.follow : true, name: c.petName || null }))
       };
@@ -951,6 +951,7 @@ function start(opts = {}) {
     if (!st.built) Object.assign(back, st.have || {}); else for (const [k, n] of Object.entries(B.needs)) { const r = Math.floor(n / 2); if (r) back[k] = r; }
     if (st.slots) for (const sl of st.slots) back[sl.out || sl.id] = (back[sl.out || sl.id] || 0) + (sl.n || 1);
     if (st.inv) for (const [k, n] of Object.entries(st.inv)) back[k] = (back[k] || 0) + n;
+    if (st.pot) back.cauldron = 1;
     W.structs.delete(st.id); NAV.dirty = true; for (const [n, id] of Object.entries(W.beds)) if (id === st.id) delete W.beds[n];
     for (const o of W.chars.values()) if (o.sleep && o.sleep.bed === st.id) wake(o);
     ev({ k: 'sgone', id: st.id }); ev({ k: 'thud', x: r2(st.x), z: r2(st.z), big: B.h > 2 ? 1 : 0 });
@@ -964,6 +965,15 @@ function start(opts = {}) {
   function fireOp(c, m) {
     const st = W.structs.get(m.id); const F = st && S.FIRES[st.type]; if (!F || !st.built || !c.alive) return;
     if (Math.hypot(st.x - c.x, st.z - c.z) > 3) return c.msg(`Get closer to the ${F.name.toLowerCase()}.`, 'info');
+    if (m.op === 'pot' && st.type === 'campfire') { if (st.pot) return; const i = c.inv.findIndex(q => q && q.id === 'cauldron'); if (i < 0) return c.msg('You need a cauldron. Forge one at an anvil (2 iron bars).', 'info'); c.inv[i] = null; st.pot = true; c.youDirty = true; ev({ k: 'struct', s: structOut(st) }); return c.msg('You hang the cauldron over the fire.', 'good'); }
+    if (m.op === 'unpot' && st.type === 'campfire') { if (!st.pot || st.slots.some(q => q.id.startsWith('pot:'))) return c.msg('Empty the cauldron first.', 'info'); if (invAdd(c, 'cauldron', 1)) return c.msg('Inventory full.', 'info'); st.pot = false; c.youDirty = true; ev({ k: 'struct', s: structOut(st) }); return; }
+    if (m.op === 'stew' && st.type === 'campfire') {
+      const P = S.POT[m.r]; if (!P || !st.pot) return; if (st.slots.some(q => q.id.startsWith('pot:'))) return c.msg('The cauldron is already cooking.', 'info'); if (st.slots.length >= F.slots) return c.msg('The fire is full.', 'info');
+      for (const [k, n] of Object.entries(P.needs)) if (invCount(c, k) < n) return c.msg(`${P.name} needs ${Object.entries(P.needs).map(([k2, n2]) => n2 + ' ' + ITEMS[k2].name.toLowerCase()).join(', ')}.`, 'info');
+      for (const [k, n] of Object.entries(P.needs)) { invTake(c, k, n); if (k === 'bucket_water') invAdd(c, 'bucket', n); }
+      st.slots.push({ id: 'pot:' + m.r, n: P.n, t: 0, out: null }); c.youDirty = true; ev({ k: 'struct', s: structOut(st) }); return;
+    }
+    if (m.op === 'fuel' && F.needFire) return c.msg('A smoke rack burns no fuel. Keep a lit campfire within 2.5 m of it.', 'info');
     if (m.op === 'out') { if (st.fuel <= 0) return; st.fuel = 0; ev({ k: 'struct', s: structOut(st) }); ev({ k: 'splash', x: r2(st.x), z: r2(st.z) }); return c.msg(`You put out the ${F.name.toLowerCase()}.`, 'info'); }
     if (m.op === 'fuel') {
       if (!c.carry) return c.msg('Carry branches or a log to fuel the fire.', 'info', 'fuel');
@@ -987,9 +997,9 @@ function start(opts = {}) {
   function stepStructs(dt) {
     for (const st of W.structs.values()) {
       if (!S.FIRES[st.type] || !st.built) continue;
-      if (st.eternal) st.fuel = 9999;
-      if (st.fuel <= 0) continue;
-      st.fuel -= dt; let changed = st.fuel <= 0;
+      if (st.eternal) st.fuel = 9999; const F = S.FIRES[st.type]; let changed = false;
+      if (F.needFire) { let lit = false; for (const o of W.structs.values()) if (o.type === 'campfire' && o.built && o.fuel > 0 && Math.hypot(o.x - st.x, o.z - st.z) < F.needFire) { lit = true; break; } const f0 = st.fuel > 0; st.fuel = lit ? 1 : 0; if (f0 !== lit) changed = true; if (!lit) { if (changed) ev({ k: 'struct', s: structOut(st) }); continue; } }
+      else { if (st.fuel <= 0) continue; st.fuel -= dt; changed = st.fuel <= 0; }
       for (const sl of st.slots) {
         const mk = S.fireMake(st.type, sl.id); if (!mk) continue; sl.t += dt;
         if (!sl.out && sl.t >= mk.t) { sl.out = mk.out; changed = true; }
@@ -1012,8 +1022,19 @@ function start(opts = {}) {
   function stepPlants() { for (const p of W.plants.values()) if (!p.ripe && W.clock >= p.regrowAt) { p.ripe = true; ev({ k: 'plant', p: plantOut(p) }); } }
   function eat(c, idx) {
     const s = c.inv[idx]; if (!s || !c.alive) return; const d = ITEMS[s.id]; if (!d || d.kind !== 'food') return;
-    if (c.hp >= c.maxHp) return c.msg('You are not hungry right now.', 'info', 'eat');
-    c.hp = Math.min(c.maxHp, c.hp + d.food); s.n--; if (!s.n) c.inv[idx] = null; c.youDirty = true; ev({ k: 'eat', id: c.id }); c.msg(`Ate ${d.name} (+${d.food} health)`, 'good');
+    if (c.hp >= c.maxHp && !d.buff) return c.msg('You are not hungry right now.', 'info', 'eat');
+    if (d.buff) setBuff(c, s.id, d.buff);
+    c.hp = Math.min(c.maxHp, c.hp + d.food); s.n--; if (!s.n) c.inv[idx] = null; c.youDirty = true; ev({ k: 'eat', id: c.id }); c.msg(`Ate ${d.name} (+${d.food} health${d.buff ? '; ' + S.describeBuff(d.buff) : ''})`, 'good');
+  }
+  /* one food buff at a time: eating something with a buff replaces the old one */
+  function setBuff(c, id, b) {
+    if (c.buff && c.buff.max) { c.maxHp -= c.buff.max; c.hp = Math.min(c.hp, c.maxHp); }
+    c.buff = { id, hp: b.hp || 0, sta: b.sta || 0, max: b.max || 0, until: W.clock + b.t, t: b.t }; if (b.max) { c.maxHp += b.max; c.hp += b.max; } c.youDirty = true;
+  }
+  function stepBuff(c, dt) {
+    const b = c.buff; if (!b) return;
+    if (W.clock >= b.until || !c.alive) { if (b.max) { c.maxHp -= b.max; c.hp = Math.min(c.hp, c.maxHp); } c.buff = null; c.youDirty = true; c.msg(`The ${ITEMS[b.id] ? ITEMS[b.id].name.toLowerCase() : 'meal'} has worn off.`, 'info'); return; }
+    if (b.hp && c.hp < c.maxHp && c.state === 'active') { c.hp = Math.min(c.maxHp, c.hp + b.hp * dt); c.hudT = (c.hudT || 0) + dt; if (c.hudT > 1) { c.hudT = 0; c.youDirty = true; } }
   }
   function dropAction(c, all) {
     if (!c.carry || c.state !== 'active') return; const p = frontPos(c, 0.6);
@@ -1545,7 +1566,7 @@ function start(opts = {}) {
   function send(cl, obj) { if (cl.ws.readyState === 1) cl.ws.send(JSON.stringify(obj)); }
   function broadcastMsg(text, cls) { for (const cl of clients) send(cl, { t: 'msg', text, cls }); }
   function nearbyMsg(x, z, r, text, cls) { for (const cl of clients) { const c = W.chars.get(cl.charId); if (c && Math.hypot(c.x - x, c.z - z) < r) send(cl, { t: 'msg', text, cls }); } }
-  function youOut(c) { return { t: 'you', id: c.id, hp: Math.max(0, Math.round(c.hp)), maxHp: c.maxHp, inv: c.inv, equip: c.equip, carry: c.carry, flag: Math.ceil(c.flagT), dead: !c.alive, st: c.state, missing: [...c.missing], bleed: c.bleed > 0 ? 1 : 0, admin: c.admin }; }
+  function youOut(c) { return { t: 'you', id: c.id, hp: Math.max(0, Math.round(c.hp)), maxHp: c.maxHp, inv: c.inv, equip: c.equip, carry: c.carry, flag: Math.ceil(c.flagT), dead: !c.alive, st: c.state, missing: [...c.missing], bleed: c.bleed > 0 ? 1 : 0, admin: c.admin, buff: c.buff ? { id: c.buff.id, left: Math.ceil(c.buff.until - W.clock), t: c.buff.t } : null }; }
   function spawnPlayer(cl) {
     const prof = W.profiles[cl.name];
     let p = prof ? { x: prof.x, z: prof.z } : spawnPoint(0, 0, 2.5, 6.5);
@@ -1735,7 +1756,8 @@ function start(opts = {}) {
       const moving = Math.hypot(c.vx, c.vz) > 3.4;
       if (c.client && c.inp.run && moving && !c.crouch && c.sta > 0 && c.state === 'active') { c.sta = Math.max(0, c.sta - STA.sprint * dt); c.staDelay = 0.5; }
       else if (c.staDelay > 0) c.staDelay -= dt;
-      else if (c.sta < STA.max) c.sta = Math.min(STA.max, c.sta + (c.c.st === 'block' ? STA.regenBlock : STA.regen) * dt);
+      else if (c.sta < STA.max) c.sta = Math.min(STA.max, c.sta + (c.c.st === 'block' ? STA.regenBlock : STA.regen) * (c.buff ? 1 + c.buff.sta : 1) * dt);
+      if (c.buff) stepBuff(c, dt);
       if (!c.climb && !c.mount) {
         const depth = S.waterDepth(c.x, c.z), wasSwim = c.swim; c.swim = depth > S.SWIM_DEPTH && c.alive;
         if (c.swim) { c.gy = S.swimY(c.sp); c.y = c.gy; c.vy = 0; c.onGround = false; if (!wasSwim) { ev({ k: 'splash', x: r2(c.x), z: r2(c.z), big: 1 }); c.c.st = 'idle'; c.drawing = false; c.band = null; c.roll = null; } }

@@ -323,11 +323,11 @@ function mouseWorld() { ndc.set(Input.mx / innerWidth * 2 - 1, -(Input.my / inne
 const CAM_OFF = new V3(0, 13.5, 8.6), _cam = new V3();
 function updateCamera(dt) {
   const c = me(); const t = _cam.set(0, 0, 0);
-  if (c) { t.copy(c.state === 'active' || c.state === 'getup' ? c.pos : c.joints.pelvis).setY(0); if (c.alive && c.state === 'active') { t.x += clamp((c.aim.x - c.pos.x) * 0.18, -2.5, 2.5); t.z += clamp((c.aim.z - c.pos.z) * 0.18, -2.5, 2.5); } }
+  if (c) { t.copy(c.state === 'active' || c.state === 'getup' ? c.pos : c.joints.pelvis).setY(c.state === 'active' || c.state === 'getup' ? (c.gyS ?? c.groundY ?? 0) : c.joints.pelvis.y - 0.6); if (c.alive && c.state === 'active') { t.x += clamp((c.aim.x - c.pos.x) * 0.18, -2.5, 2.5); t.z += clamp((c.aim.z - c.pos.z) * 0.18, -2.5, 2.5); } }
   G.camTarget.lerp(t, 1 - Math.exp(-dt * 6)); G.zoom = clamp(G.zoom + Input.wheel * 0.08, 0.5, 1.8);
   const cy = G.camYaw || 0; camera.position.set(G.camTarget.x + Math.sin(cy) * CAM_OFF.z * G.zoom, G.camTarget.y + CAM_OFF.y * G.zoom, G.camTarget.z + Math.cos(cy) * CAM_OFF.z * G.zoom);
   if (G.shake > 0) { camera.position.x += rand(-1, 1) * G.shake * 0.5; camera.position.y += rand(-1, 1) * G.shake * 0.3; camera.position.z += rand(-1, 1) * G.shake * 0.5; G.shake = Math.max(0, G.shake - dt * 1.8); }
-  camera.lookAt(G.camTarget.x, 0.6, G.camTarget.z);
+  camera.lookAt(G.camTarget.x, G.camTarget.y + 0.6, G.camTarget.z); aimPlane.constant = -(G.camTarget.y + 1.05);
 }
 let hudT = 0;
 function fmtTime(h) { const hh = Math.floor(h), mm = Math.floor((h - hh) * 60); const part = h < 5 ? 'Night' : h < 7 ? 'Dawn' : h < 12 ? 'Morning' : h < 17 ? 'Afternoon' : h < 19.5 ? 'Dusk' : 'Night'; return `${part} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`; }

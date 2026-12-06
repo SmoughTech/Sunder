@@ -19,7 +19,7 @@ const Plants = {
     for (const r of list) {
       const [id, type, x, z, ripe] = r; if (!this.parts[type]) continue; const idx = this.counts[type]++; if (idx >= this.CAP) continue;
       const k = 0.8 + ((id * 7919) % 100) / 250; const q = new THREE.Quaternion().setFromAxisAngle(UP, (id * 2.399) % 6.28);
-      const p = { id, type, x, z, ripe: !!ripe, idx, M: new THREE.Matrix4().compose(new V3(x, 0, z), q, new V3(k, k, k)) };
+      const p = { id, type, x, z, ripe: !!ripe, idx, M: new THREE.Matrix4().compose(new V3(x, GH(x, z) - 0.02, z), q, new V3(k, k, k)) };
       this.map.set(id, p); this.apply(p);
     }
     for (const t in this.inst) for (const m of this.inst[t]) { m.count = this.counts[t]; m.instanceMatrix.needsUpdate = true; }
@@ -93,13 +93,13 @@ const Structs = {
     const frac = d.built ? 1 : Object.keys(B.needs).reduce((a, k) => a + Math.min(B.needs[k], (d.have || {})[k] || 0), 0) / Object.values(B.needs).reduce((a, n) => a + n, 0);
     if (s && (s.built !== !!d.built || (piece && !d.built && Math.abs(frac - s.frac) > 1e-3))) { this.drop(s); s = null; }
     if (!s) {
-      const obj = structModel(d.type, !d.built, frac); obj.position.set(d.x, 0, d.z); obj.rotation.y = d.rot || 0; scene.add(obj);
-      s = { id: d.id, type: d.type, x: d.x, z: d.z, r: B.r, obj, built: !!d.built, piece, frac, slot: d.slot, rot: d.rot || 0, cols: [], doorAng: d.open ? -1.6 : 0 };
-      if (s.built && !piece) s.col = Col.add({ x: d.x, z: d.z, r: B.r, h: B.h });
+      const obj = structModel(d.type, !d.built, frac); obj.position.set(d.x, d.y || 0, d.z); obj.rotation.y = d.rot || 0; scene.add(obj);
+      s = { id: d.id, type: d.type, x: d.x, y: d.y || 0, z: d.z, r: B.r, obj, built: !!d.built, piece, frac, slot: d.slot, rot: d.rot || 0, cols: [], doorAng: d.open ? -1.6 : 0 };
+      if (s.built && !piece) s.col = Col.add({ x: d.x, z: d.z, r: B.r, h: (d.y || 0) + B.h, top: (d.y || 0) + B.h, standR: d.type === 'crafting_table' ? B.r * 0.8 : undefined });
       if (s.built && piece && obj.userData.mats && /wall|window|doorway|roof/.test(d.type)) { const bx = SH.pieceBoxes(d.type === 'log_roof' ? 'log_floor' : d.type, d.x, d.z, d.rot)[0]; const fb = d.type === 'log_doorway' ? { x0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x0)), x1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x1)), z0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z0)), z1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z1)) } : bx; Town.faders.push({ mats: obj.userData.mats, box: fb, h: d.type === 'log_roof' ? 3.0 : 2.6, fade: 1, roof: d.type === 'log_roof', sid: d.id }); }
       this.map.set(d.id, s);
     }
-    if (piece && s.built && (s.open !== !!d.open || !s.cols.length)) { s.open = !!d.open; for (const o of s.cols) Col.removeBox(o); s.cols = []; for (const b of SH.pieceBoxes(d.type, d.x, d.z, d.rot)) if (!(b.door && s.open)) s.cols.push(Col.addBox(b)); }
+    if (piece && s.built && (s.open !== !!d.open || !s.cols.length)) { s.open = !!d.open; for (const o of s.cols) Col.removeBox(o); s.cols = []; for (const b of SH.pieceBoxes(d.type, d.x, d.z, d.rot, d.y || 0)) if (!(b.door && s.open)) s.cols.push(Col.addBox(b)); }
     Object.assign(s, { have: d.have || {}, fuel: d.fuel || 0, slots: d.slots || [], owner: d.owner, at: performance.now() / 1000 });
     if (s.obj.userData.embers) s.obj.userData.embers.visible = s.fuel > 0;
     if (UI.fireId === s.id) UI.renderFire();
@@ -114,7 +114,7 @@ const Structs = {
     for (const s of this.map.values()) {
       const dr = s.obj.userData.door; if (dr) { const t = s.open ? -1.6 : 0; s.doorAng += (t - s.doorAng) * Math.min(1, dt * 7); dr.rotation.y = s.doorAng; }
       if (!this.lit(s)) continue;
-      const p = _sfx.set(s.x, 0.15, s.z); const k = Math.min(1, this.fuelNow(s) / 30 + 0.4);
+      const p = _sfx.set(s.x, s.y + 0.15, s.z); const k = Math.min(1, this.fuelNow(s) / 30 + 0.4);
       if (Math.random() < 0.9 * k) FXB.spawn(p, rand(-0.25, 0.25), rand(1, 2.2), rand(-0.25, 0.25), pick([0xff7a1a, 0xffa030, 0xff5010, 0xffc060]), rand(0.35, 0.8), -1.2);
       if (Math.random() < 0.15) FXS.spawn(p, rand(-0.5, 0.5), rand(2, 4), rand(-0.5, 0.5), 0xffd080, rand(0.6, 1.2), 1);
     }
@@ -128,7 +128,7 @@ const Lights = {
   init() { for (let i = 0; i < 6; i++) { const l = new THREE.PointLight(0xff9a40, 0, 10, 2); scene.add(l); this.pool.push(l); } },
   update() {
     const src = []; const T = G.camTarget;
-    for (const s of Structs.map.values()) if (Structs.lit(s)) src.push({ x: s.x, y: 0.7, z: s.z, i: 2.4, d: (s.x - T.x) ** 2 + (s.z - T.z) ** 2 });
+    for (const s of Structs.map.values()) if (Structs.lit(s)) src.push({ x: s.x, y: s.y + 0.7, z: s.z, i: 2.4, d: (s.x - T.x) ** 2 + (s.z - T.z) ** 2 });
     const nk = 0.35 + 0.65 * (G.night || 0); for (const l of Town.lights) src.push({ x: l.x, y: l.y, z: l.z, i: l.i * nk, d: (l.x - T.x) ** 2 + (l.z - T.z) ** 2 });
     for (const e of Net.chars.values()) { const c = e.c; if (c.offObj && c.offDef && c.offDef.id === 'torch' && c.offObj.visible) { const p = c.offObj.localToWorld(_sfx.set(0, 0.55, 0)); src.push({ x: p.x, y: p.y, z: p.z, i: 1.6, d: (p.x - T.x) ** 2 + (p.z - T.z) ** 2, torch: c }); } }
     src.sort((a, b) => a.d - b.d);
@@ -147,24 +147,24 @@ const Build = {
   update() {
     if (!this.type) return; const c = me(); if (!c || !c.alive) return this.cancel();
     ndc.set(Input.mx / innerWidth * 2 - 1, -(Input.my / innerHeight) * 2 + 1); raycaster.setFromCamera(ndc, camera);
-    const hit = raycaster.ray.intersectPlane(groundPlane, _gp); if (!hit) return;
+    groundPlane.constant = -(c.groundY || 0); const hit = raycaster.ray.intersectPlane(groundPlane, _gp); if (!hit) return;
     const dx = _gp.x - c.pos.x, dz = _gp.z - c.pos.z, d = Math.hypot(dx, dz); if (d > 5) { _gp.x = c.pos.x + dx / d * 5; _gp.z = c.pos.z + dz / d * 5; }
     const B = SH.BUILDS[this.type];
     if (B.piece || this.type === 'bed') {
       let x = _gp.x, z = _gp.z, rot = Math.round(this.rot / (Math.PI / 2)) * (Math.PI / 2); this.slot = null;
       if (B.piece) { const sn = SH.snapPiece(this.type, x, z); x = sn.x; z = sn.z; rot = sn.rot; this.slot = sn.slot; this.cell = sn; }
-      this.pos.set(x, 0, z); this.placeRot = rot; this.ghost.position.copy(this.pos); this.ghost.rotation.y = rot;
-      let ok = Math.abs(x) < ARENA - 2 && Math.abs(z) < ARENA - 2 && !SH.inTown(x, z, 2) && Math.hypot(x - c.pos.x, z - c.pos.z) < 6; this.why = ok ? '' : 'Too far, or inside the town.';
+      const base = SH.siteBase(this.type, x, z, rot); this.pos.set(x, base ?? GH(x, z), z); this.placeRot = rot; this.ghost.position.copy(this.pos); this.ghost.rotation.y = rot;
+      let ok = base !== null && Math.abs(x) < ARENA - 2 && Math.abs(z) < ARENA - 2 && !SH.inTown(x, z, 2) && Math.hypot(x - c.pos.x, z - c.pos.z) < 6; this.why = ok ? '' : base === null ? 'The ground there is too steep or too wet.' : 'Too far, or inside the town.';
       if (ok && this.slot) for (const s of Structs.map.values()) if (s.slot === this.slot) { ok = false; this.why = 'Something is already built there.'; }
       if (ok && B.piece === 'roof') { const ed = SH.cellEdges(this.cell.i, this.cell.j); let n = 0; for (const s of Structs.map.values()) if (s.built && ed.includes(s.slot) && SH.BUILDS[s.type].h >= 2.5) n++; if (n < 2) { ok = false; this.why = 'A roof needs at least two finished walls around its square.'; } }
       if (ok) for (const b of SH.pieceBoxes(this.type, x, z, rot)) Col.near((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, 3, o => { if (o.box || !(o.tree || o.standR)) return; const d = Math.hypot(o.x - clamp(o.x, b.x0, b.x1), o.z - clamp(o.z, b.z0, b.z1)); if (d < (o.tree ? o.r + 0.05 : o.r)) { ok = false; this.why = 'Something is in the way.'; } });
       this.valid = ok; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a); return;
     }
-    this.pos.set(_gp.x, 0, _gp.z); this.ghost.position.copy(this.pos); this.ghost.rotation.y = this.rot; this.placeRot = this.rot;
-    let ok = Math.abs(_gp.x) < ARENA - 1.5 && Math.abs(_gp.z) < ARENA - 1.5 && !SH.inTown(_gp.x, _gp.z, 1.5);
-    Col.near(_gp.x, _gp.z, 3, o => { if (o.box) { if (Math.hypot(_gp.x - clamp(_gp.x, o.x0, o.x1), _gp.z - clamp(_gp.z, o.z0, o.z1)) < B.r + 0.1) ok = false; return; } if (o.h >= 0.3 && Math.hypot(o.x - _gp.x, o.z - _gp.z) < o.r + B.r + 0.15) ok = false; });
+    const nb = SH.siteBase(this.type, _gp.x, _gp.z, this.rot); this.pos.set(_gp.x, nb ?? GH(_gp.x, _gp.z), _gp.z); this.ghost.position.copy(this.pos); this.ghost.rotation.y = this.rot; this.placeRot = this.rot;
+    let ok = nb !== null && Math.abs(_gp.x) < ARENA - 1.5 && Math.abs(_gp.z) < ARENA - 1.5 && !SH.inTown(_gp.x, _gp.z, 1.5);
+    Col.near(_gp.x, _gp.z, 3, o => { if (o.box) { if (Math.hypot(_gp.x - clamp(_gp.x, o.x0, o.x1), _gp.z - clamp(_gp.z, o.z0, o.z1)) < B.r + 0.1) ok = false; return; } if (Math.hypot(o.x - _gp.x, o.z - _gp.z) < o.r + B.r + 0.15) ok = false; });
     for (const s of Structs.map.values()) if (Math.hypot(s.x - _gp.x, s.z - _gp.z) < s.r + B.r + 0.1) ok = false;
-    this.valid = ok; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a);
+    this.valid = ok; this.why = ok ? '' : nb === null ? 'The ground there is too steep or too wet.' : ''; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a);
   },
   place() { if (!this.type || !this.valid) { if (this.type) feed(this.why || 'Something is in the way.', 'info'); return; } const keep = !!SH.BUILDS[this.type].piece; send({ t: 'place', type: this.type, x: +this.pos.x.toFixed(2), z: +this.pos.z.toFixed(2), rot: +this.placeRot.toFixed(3) }); if (!keep || !(Input.keys.ShiftLeft || Input.keys.ShiftRight)) this.cancel(); }
 };

@@ -74,10 +74,10 @@ class Beast {
     this.speed = sp; this.pose(dt);
   }
   pose(dt) {
-    const D = this.D, g = this.root; g.position.set(this.pos.x + this.flinch.x, 0, this.pos.z + this.flinch.z); g.rotation.set(0, this.rYaw, 0);
+    const D = this.D, g = this.root; g.position.set(this.pos.x + this.flinch.x, this.scene ? (this.gy ?? GH(this.pos.x, this.pos.z)) : 0, this.pos.z + this.flinch.z); g.rotation.set(0, this.rYaw, 0);
     const sp = this.speed || 0, gal = this.gal || 0;
     const ph = this.phase, mv = clamp(sp / 1.2, 0, 1);
-    if (this.fall > 0) { g.rotation.z = (this.seed % 2 ? 1 : -1) * ease(this.fall) * Math.PI / 2; g.position.y = (D.bird ? 0.12 : D.bw * 0.9) * ease(this.fall); }
+    if (this.fall > 0) { g.rotation.z = (this.seed % 2 ? 1 : -1) * ease(this.fall) * Math.PI / 2; g.position.y += (D.bird ? 0.12 : D.bw * 0.9) * ease(this.fall); }
     if (D.bird) return this.poseBird(sp, ph, mv);
     let bob = (D.hop ? Math.abs(Math.sin(ph)) * 0.09 * mv : Math.abs(Math.sin(ph * 2)) * 0.025 * mv * (1 + gal)) + (this.sleeping ? -D.hipH * 0.5 : 0);
     const pitch = gal * Math.sin(ph * 2 + 0.6) * 0.09 + (D.hop ? Math.sin(ph) * 0.2 * mv : 0);

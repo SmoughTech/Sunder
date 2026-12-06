@@ -26,8 +26,8 @@ const Blood = (() => {
     update(dt) {
       for (let i = 0; i < n; i++) {
         const j = i * 3; Vv[j + 1] -= 15 * dt; P[j] += Vv[j] * dt; P[j + 1] += Vv[j + 1] * dt; P[j + 2] += Vv[j + 2] * dt; Lf[i] -= dt;
-        if (P[j + 1] < 0.01 || Lf[i] < 0) {
-          if (P[j + 1] < 0.05 && Math.random() < 0.55) Decals.add(P[j], P[j + 2], S[i] * rand(1.5, 4), 0x5e0303);
+        const gh = GH(P[j], P[j + 2]); if (P[j + 1] < gh + 0.01 || Lf[i] < 0) {
+          if (P[j + 1] < gh + 0.05 && Math.random() < 0.55 && gh > SHARED.WL) Decals.add(P[j], P[j + 2], S[i] * rand(1.5, 4), 0x5e0303);
           n--; P[j] = P[n * 3]; P[j + 1] = P[n * 3 + 1]; P[j + 2] = P[n * 3 + 2]; Vv[j] = Vv[n * 3]; Vv[j + 1] = Vv[n * 3 + 1]; Vv[j + 2] = Vv[n * 3 + 2]; S[i] = S[n]; Lf[i] = Lf[n]; i--; continue;
         }
       }
@@ -50,7 +50,7 @@ const Decals = (() => {
   return {
     add(x, z, s, color, y) {
       const i = head; head = (head + 1) % MAX; total++;
-      set(i, x, z, s * rand(0.8, 1.2), s * rand(0.7, 1.3), rand(0, 6.28), y != null ? y : 0.006 + Math.random() * 0.004);
+      set(i, x, z, s * rand(0.8, 1.2), s * rand(0.7, 1.3), rand(0, 6.28), y != null ? y : GH(x, z) + 0.012 + Math.random() * 0.004);
       col.set(color); col.offsetHSL(0, 0, rand(-0.03, 0.03)); mesh.setColorAt(i, col);
       mesh.count = Math.min(total, MAX); mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true; return i;
     },
@@ -94,7 +94,7 @@ class FXPoints {
       }
       V[j + 1] -= this.grav[i] * dt; V[j] *= 0.98; V[j + 2] *= 0.98;
       P[j] += V[j] * dt; P[j + 1] += V[j + 1] * dt; P[j + 2] += V[j + 2] * dt;
-      if (P[j + 1] < 0.02) { P[j + 1] = 0.02; V[j + 1] *= -0.3; }
+      { const gh = GH(P[j], P[j + 2]) + 0.02; if (P[j + 1] < gh) { P[j + 1] = gh; V[j + 1] *= -0.3; } }
       const f = this.life[i] / this.ml[i]; this.col[j] = this.base[j] * f; this.col[j + 1] = this.base[j + 1] * f; this.col[j + 2] = this.base[j + 2] * f;
     }
     this.geo.setDrawRange(0, this.n); this.geo.attributes.position.needsUpdate = true; this.geo.attributes.color.needsUpdate = true;
@@ -117,8 +117,8 @@ const Debris = {
       const u = m.userData; if (u.rest) continue;
       u.v.y -= 16 * dt; m.position.addScaledVector(u.v, dt);
       m.rotation.x += u.spin.x * dt; m.rotation.y += u.spin.y * dt; m.rotation.z += u.spin.z * dt;
-      if (m.position.y < u.r) {
-        m.position.y = u.r; u.v.y *= -0.3; u.v.x *= 0.6; u.v.z *= 0.6; u.spin.multiplyScalar(0.5);
+      const gh = GH(m.position.x, m.position.z) + u.r; if (m.position.y < gh) {
+        m.position.y = gh; u.v.y *= -0.3; u.v.x *= 0.6; u.v.z *= 0.6; u.spin.multiplyScalar(0.5);
         if (Math.random() < 0.3) Decals.add(m.position.x, m.position.z, rand(0.05, 0.1), 0x5e0303);
         if (u.v.lengthSq() < 0.2) u.rest = true;
       }
@@ -198,7 +198,7 @@ class Ragdoll {
   collide() {
     for (const n in this.pts) {
       const P = this.pts[n], p = P.p, o = P.o;
-      if (p.y < P.r) { const vy = p.y - o.y; p.y = P.r; o.y = p.y + vy * 0.25; o.x = p.x - (p.x - o.x) * 0.86; o.z = p.z - (p.z - o.z) * 0.86; }
+      const gr = GH(p.x, p.z) + P.r; if (p.y < gr) { const vy = p.y - o.y; p.y = gr; o.y = p.y + vy * 0.25; o.x = p.x - (p.x - o.x) * 0.86; o.z = p.z - (p.z - o.z) * 0.86; }
       pushOutObstacles(p, P.r, o);
     }
   }
@@ -256,7 +256,7 @@ class Cape {
       for (let k = W; k < W * H; k++) {
         const p = this.p[k]; _v9.subVectors(p, this.C); const d = _v9.dot(this.fw);
         if (d > -0.13) p.addScaledVector(this.fw, -(d + 0.13));
-        if (p.y < 0.02) p.y = 0.02;
+        { const gh = GH(p.x, p.z) + 0.02; if (p.y < gh) p.y = gh; }
       }
     }
     this.write();
@@ -282,11 +282,11 @@ const Col = {
 };
 function pushOutObstacles(p, r, o) {
   Col.near(p.x, p.z, 2.5, b => {
-    if (p.y - r > b.h) return;
-    if (b.box) { const cx = clamp(p.x, b.x0, b.x1), cz = clamp(p.z, b.z0, b.z1); const dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz; if (d2 >= r * r) return; const pen = r - Math.sqrt(d2); if (b.h - (p.y - r) < pen + 0.05 && o) { p.y = b.h + r; return; } if (d2 > 1e-8) { const d = Math.sqrt(d2); p.x = cx + dx / d * r; p.z = cz + dz / d * r; } else { const l = p.x - b.x0, rr = b.x1 - p.x, f = p.z - b.z0, bk = b.z1 - p.z, m = Math.min(l, rr, f, bk); if (m === l) p.x = b.x0 - r; else if (m === rr) p.x = b.x1 + r; else if (m === f) p.z = b.z0 - r; else p.z = b.z1 + r; } return; }
+    const bt = b.box ? (b.y0 || 0) + b.h : b.h; if (p.y - r > bt) return; if (b.box && p.y + r < (b.y0 || 0)) return;
+    if (b.box) { const cx = clamp(p.x, b.x0, b.x1), cz = clamp(p.z, b.z0, b.z1); const dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz; if (d2 >= r * r) return; const pen = r - Math.sqrt(d2); if (bt - (p.y - r) < pen + 0.05 && o) { p.y = bt + r; return; } if (d2 > 1e-8) { const d = Math.sqrt(d2); p.x = cx + dx / d * r; p.z = cz + dz / d * r; } else { const l = p.x - b.x0, rr = b.x1 - p.x, f = p.z - b.z0, bk = b.z1 - p.z, m = Math.min(l, rr, f, bk); if (m === l) p.x = b.x0 - r; else if (m === rr) p.x = b.x1 + r; else if (m === f) p.z = b.z0 - r; else p.z = b.z1 + r; } return; }
     const R = b.r + r; const dx = p.x - b.x, dz = p.z - b.z; const d2 = dx * dx + dz * dz; if (d2 >= R * R) return;
     const d = Math.sqrt(d2) || 1e-4; const pen = R - d;
-    if (b.h - (p.y - r) < pen && o) { p.y = b.h + r; o.x = p.x - (p.x - o.x) * 0.86; o.z = p.z - (p.z - o.z) * 0.86; return; }
+    if (bt - (p.y - r) < pen && o) { p.y = bt + r; o.x = p.x - (p.x - o.x) * 0.86; o.z = p.z - (p.z - o.z) * 0.86; return; }
     p.x = b.x + dx / d * R; p.z = b.z + dz / d * R;
   });
   const lim = ARENA - r; if (p.x < -lim) p.x = -lim; if (p.x > lim) p.x = lim; if (p.z < -lim) p.z = -lim; if (p.z > lim) p.z = lim;
@@ -297,7 +297,7 @@ function circleObstacles(p, r) {
     if (b.h < 0.3) return; const R = b.r + r; const dx = p.x - b.x, dz = p.z - b.z; const d = Math.hypot(dx, dz); if (d < R && d > 1e-4) { p.x = b.x + dx / d * R; p.z = b.z + dz / d * R; } });
   const lim = ARENA - r; p.x = clamp(p.x, -lim, lim); p.z = clamp(p.z, -lim, lim);
 }
-function insideObstacle(p) { let hit = false; Col.near(p.x, p.z, 2, b => { if (b.box) { if (p.y < b.h && p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1) hit = true; return; } if (p.y < b.h && Math.hypot(p.x - b.x, p.z - b.z) < b.r) hit = true; }); return hit || Math.abs(p.x) > ARENA || Math.abs(p.z) > ARENA; }
+function insideObstacle(p) { let hit = false; Col.near(p.x, p.z, 2, b => { if (b.box) { if (p.y < (b.y0 || 0) + b.h && p.y > (b.y0 || 0) && p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1) hit = true; return; } if (p.y < b.h && Math.hypot(p.x - b.x, p.z - b.z) < b.r) hit = true; }); return hit || Math.abs(p.x) > ARENA || Math.abs(p.z) > ARENA; }
 
 /* feed / flash */
 function feed(text, cls) {

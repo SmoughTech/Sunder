@@ -11,7 +11,8 @@ const ease = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const angWrap = a => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
 const DIRS = ['left', 'right', 'up', 'down'];
 const MIRROR = { left: 'right', right: 'left', up: 'up', down: 'down' };
-const ARENA = 80;
+const ARENA = window.SHARED ? window.SHARED.HALF : 150;
+const GH = (x, z) => window.SHARED ? window.SHARED.terrainH(x, z) : 0;   // terrain height
 
 const G = {
   time: 0, timeScale: 1, slowmo: false, started: false, kills: 0,

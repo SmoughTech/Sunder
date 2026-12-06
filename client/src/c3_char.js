@@ -188,13 +188,13 @@ class Character {
     const gk = dt > 0 ? 1 - Math.exp(-dt * 14) : 1, gT = this.groundY || 0; this.gyS += (gT - this.gyS) * gk; if (Math.abs(gT - this.gyS) > 1.6) this.gyS = gT; const G0 = this.gyS;
     const CL = this.climbU >= 0 && this.climbData ? this.climbPose(this.climbU) : null;
     const RO = !CL && this.rollU >= 0 ? this.rollPose(this.rollU, f, r, G0) : null;
-    const RI = !CL && !RO && this.mountC && !this.mountC.gone ? this.ridePose() : null, SL = !CL && !RO && !RI && this.sleeping ? this.sleepPose(f, r) : null;
+    const RI = !CL && !RO && this.mountC && !this.mountC.gone ? this.ridePose() : null, SL = !CL && !RO && !RI && this.sleeping ? this.sleepPose(f, r) : null, SW = !CL && !RO && !RI && !SL && this.swimming ? this.swimPose(f, r) : null;
     const cs = this.crouch;
     const hipH = 0.85 - cs * 0.38 - Math.min(speed, 6) * 0.022 - 0.03 * Math.min(speed / 5, 1) * (0.5 + 0.5 * Math.cos(this.phase * 2));
     const extra = cs * 0.6 + this.atkLean;
     const tu = _pu.set(this.lean.x + f.x * extra, 1, this.lean.z + f.z * extra).normalize();
     J.pelvis.set(this.pos.x + this.pOff.x, hipH + this.pOff.y + (this.airY || 0) + G0, this.pos.z + this.pOff.z);
-    const SP = CL || RO || RI || SL; if (SP) { tu.copy(SP.tu); J.pelvis.copy(SP.pel); }
+    const SP = CL || RO || RI || SL || SW; if (SP) { tu.copy(SP.tu); J.pelvis.copy(SP.pel); }
     const tw = this.twist;
     const rT = _prT.copy(r).multiplyScalar(Math.cos(tw)).addScaledVector(f, -Math.sin(tw)); rT.addScaledVector(tu, -rT.dot(tu)).normalize();
     const fT = _pfT.crossVectors(tu, rT);
@@ -211,7 +211,7 @@ class Character {
     if (!SP) this.stepFeet(dt, f, r, speed);
     for (const ft of this.feet) {
       const L = ft.side < 0; const hip = L ? J.hipL : J.hipR, kn = L ? J.knL : J.knR, an = L ? J.ftL : J.ftR, to = L ? J.toL : J.toR;
-      let tx = ft.cur.x, ty = 0.075 + ft.lift + G0, tz = ft.cur.z; let kick = 0;
+      let tx = ft.cur.x, tz = ft.cur.z; const onBox = this.preview || this.swimming || gT - GH(this.pos.x, this.pos.z) > 0.08; let ty = 0.075 + ft.lift + (onBox ? G0 : G0 + clamp(GH(tx, tz) - GH(this.pos.x, this.pos.z), -0.45, 0.45)); let kick = 0;
       if (!L && this.kickT >= 0) { kick = Math.sin(Math.PI * clamp(this.kickT / 0.42, 0, 1)); tx = lerp(tx, this.pos.x + f.x * 0.74, kick); tz = lerp(tz, this.pos.z + f.z * 0.74, kick); ty = lerp(ty, 0.62, kick); }
       if ((this.airY || 0) > 0.03 && !SP) { tx = this.pos.x + r.x * ft.side * 0.12 + f.x * (L ? 0.08 : -0.04); tz = this.pos.z + r.z * ft.side * 0.12 + f.z * (L ? 0.08 : -0.04); ty = 0.075 + this.airY * 0.9 + 0.13 + G0; ft.cur.set(tx, 0, tz); ft.t = 1; ft.lift = 0; }
       if (SP) { const q = L ? SP.ftL : SP.ftR; tx = q.x; ty = q.y; tz = q.z; ft.cur.set(tx, 0, tz); ft.t = 1; ft.lift = 0; }
@@ -265,6 +265,15 @@ class Character {
     for (const [q, sd] of [[o.ftL, -1], [o.ftR, 1]]) q.copy(o.pel).addScaledVector(hr, sd * 0.31).addScaledVector(UP, -0.6).addScaledVector(hf, 0.12);
     o.haL.copy(o.pel).addScaledVector(hf, 0.42).addScaledVector(UP, 0.3).addScaledVector(hr, -0.1); o.haR.copy(o.pel).addScaledVector(hf, 0.42).addScaledVector(UP, 0.3).addScaledVector(hr, 0.1);
     o.hw = this.armed === false ? 1 : 0; o.knee.copy(hf).addScaledVector(UP, 0.3); return o;
+  }
+  swimPose(f, r) {
+    const o = this._swp || (this._swp = { pel: new V3(), tu: new V3(), ftL: new V3(), ftR: new V3(), haL: new V3(), haR: new V3(), knee: new V3(), hw: 1 });
+    const mv = Math.hypot(this.vel.x, this.vel.z) > 0.3, t = G.time * (mv ? 5 : 2.2), wl = SHARED.WL;
+    o.pel.set(this.pos.x, wl - 0.26 + Math.sin(t * 0.5) * 0.03, this.pos.z);
+    o.tu.copy(f).multiplyScalar(mv ? 0.9 : 0.35).addScaledVector(UP, mv ? 0.5 : 0.95).normalize();
+    for (const [q, sd] of [[o.ftL, -1], [o.ftR, 1]]) { q.copy(o.pel).addScaledVector(f, mv ? -0.78 : -0.25).addScaledVector(r, sd * 0.13); q.y = wl - (mv ? 0.5 : 1.0) + Math.sin(t * 1.6 + (sd > 0 ? 0 : Math.PI)) * 0.12; }
+    for (const [q, sd] of [[o.haL, -1], [o.haR, 1]]) { const a = t + (sd > 0 ? 0 : Math.PI); q.copy(o.pel).addScaledVector(f, (mv ? 0.6 : 0.3) + 0.22 * Math.cos(a)).addScaledVector(r, sd * (mv ? 0.26 : 0.38)); q.y = wl - 0.04 + 0.14 * Math.sin(a); }
+    o.hw = 1; o.knee.copy(f).multiplyScalar(-0.3).addScaledVector(UP, -0.6); return o;
   }
   sleepPose(f, r) {
     const o = this._slp || (this._slp = { pel: new V3(), tu: new V3(), ftL: new V3(), ftR: new V3(), haL: new V3(), haR: new V3(), knee: new V3(), hw: 1 });

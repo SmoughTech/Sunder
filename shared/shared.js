@@ -1,9 +1,9 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 6;
+  const PROTOCOL = 7;
   const INV_SIZE = 24;
-  const HALF = 80;            // world is 160 x 160 m
+  const HALF = 150;           // world is 300 x 300 m
   const SPAWN_R = 12;         // clear area around the origin
   const DIRS = ['left', 'right', 'up', 'down'];
   const MIRROR = { left: 'right', right: 'left', up: 'up', down: 'down' };
@@ -14,6 +14,65 @@
     const xi = Math.floor(x), zi = Math.floor(z), xf = x - xi, zf = z - zi; const u = xf * xf * (3 - 2 * xf), v = zf * zf * (3 - 2 * zf);
     const a = hash2(xi, zi, s), b = hash2(xi + 1, zi, s), c = hash2(xi, zi + 1, s), d = hash2(xi + 1, zi + 1, s);
     return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  }
+  function fbm(x, z, s, oct) { let a = 0, f = 1, amp = 0.5, n = 0; for (let i = 0; i < oct; i++) { a += noise(x * f, z * f, s + i * 31) * amp; n += amp; f *= 2.03; amp *= 0.5; } return a / n; }
+  const sstep = (a, b, x) => { const t = x <= a ? 0 : x >= b ? 1 : (x - a) / (b - a); return t * t * (3 - 2 * t); };
+
+  /* ---------------- terrain: seeded heightmap with hills, plateau cliffs, a river, a stream and lakes ---------------- */
+  const WL = -0.45;                       // water level
+  let TERR = null;                        // current terrain (one world per process)
+  function genTerrain(seed) {
+    const E = HALF + 34, res = 1, N = Math.round(E * 2 / res) + 1, H = new Float32Array(N * N);
+    const R = rng((seed ^ 0x5eed) >>> 0);
+    const rSide = R() < 0.5 ? -1 : 1, rOff = 64 + R() * 16, rP1 = R() * 6.28, rP2 = R() * 6.28;
+    const riverZ = x => rSide * (rOff + Math.sin(x / 38 + rP1) * 13 + Math.sin(x / 15 + rP2) * 4.5);
+    const sSide = R() < 0.5 ? -1 : 1, sOff = 58 + R() * 30, sP = R() * 6.28;
+    const streamX = z => sSide * (sOff + Math.sin(z / 26 + sP) * 9 + Math.sin(z / 9 + sP * 2) * 2.5);
+    const lakes = [];
+    for (let i = 0; i < 3; i++) for (let k = 0; k < 40; k++) {
+      const a = R() * 6.28, d = 72 + R() * 50, x = Math.cos(a) * d, z = Math.sin(a) * d;
+      if (Math.abs(z - riverZ(x)) < 32 || Math.abs(x - streamX(z)) < 22 || lakes.some(l => Math.hypot(l.x - x, l.z - z) < 55)) continue;
+      lakes.push({ x, z, r: 11 + R() * 9, e: 0.65 + R() * 0.7, a: R() * 3 }); break;
+    }
+    const carve = (h, d, w, depth) => { if (d < w) return Math.min(h, WL - depth * (1 - (d / w) * (d / w))); if (d < w + 8) return Math.min(h, WL + 0.2 + (d - w) * 0.32); return h; };
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const x = -E + i * res, z = -E + j * res;
+      let h = 1.3 + (fbm(x / 48, z / 48, seed + 1, 3) - 0.5) * 4.2 + (noise(x / 13, z / 13, seed + 2) - 0.5) * 0.7;
+      const p = fbm(x / 72, z / 72, seed + 11, 2); h += 3.0 * sstep(0.585, 0.6, p) + 2.6 * sstep(0.69, 0.703, p);
+      const ed = Math.max(Math.abs(x), Math.abs(z)) - (HALF - 12); if (ed > 0) h += ed * 0.5 + sstep(0, 8, ed) * 5;
+      const td = Math.max(Math.abs(x), Math.abs(z)) - (TOWN_HALF + 5); h *= sstep(0, 18, td);
+      // river (distance measured across its local direction)
+      const rz = riverZ(x), sl = (riverZ(x + 0.5) - riverZ(x - 0.5)); const dr = Math.abs(z - rz) / Math.sqrt(1 + sl * sl);
+      h = carve(h, dr, 4.2 + noise(x / 30, 3, seed + 5) * 1.8, 0.45 + noise(x / 22, 7, seed + 6) * 1.5);
+      // stream, from the far edge up to the river
+      if (Math.sign(z - rz) === -rSide || Math.abs(z - rz) < 6) { const sx = streamX(z), ss = streamX(z + 0.5) - streamX(z - 0.5); const ds = Math.abs(x - sx) / Math.sqrt(1 + ss * ss); h = carve(h, ds, 1.7, 0.55); }
+      for (const L of lakes) { const cx = x - L.x, cz = z - L.z, ca = Math.cos(L.a), sa = Math.sin(L.a); const u = (cx * ca + cz * sa) / L.r, v = (-cx * sa + cz * ca) / (L.r * L.e); const de = Math.sqrt(u * u + v * v) * (1 + (noise(x / 9, z / 9, seed + 9) - 0.5) * 0.25); if (de < 1) h = Math.min(h, WL - 2.6 * (1 - de * de) - 0.05); else if (de < 1.6) h = Math.min(h, WL + 0.2 + (de - 1) * L.r * 0.3); }
+      H[j * N + i] = h;
+    }
+    return { seed, H, N, E, res, WL, riverZ, streamX, lakes, rSide, sSide };
+  }
+  function setTerrain(T) { TERR = T; }
+  function terrainH(x, z) {
+    const T = TERR; if (!T) return 0; const fx = (x + T.E) / T.res, fz = (z + T.E) / T.res; let i = Math.floor(fx), j = Math.floor(fz);
+    if (i < 0) i = 0; if (j < 0) j = 0; if (i > T.N - 2) i = T.N - 2; if (j > T.N - 2) j = T.N - 2; const u = Math.min(1, Math.max(0, fx - i)), v = Math.min(1, Math.max(0, fz - j)); const H = T.H, N = T.N, k = j * N + i;
+    return H[k] * (1 - u) * (1 - v) + H[k + 1] * u * (1 - v) + H[k + N] * (1 - u) * v + H[k + N + 1] * u * v;
+  }
+  const waterDepth = (x, z) => WL - terrainH(x, z);
+  function slopeAt(x, z) { const e = 0.35; return Math.hypot(terrainH(x + e, z) - terrainH(x - e, z), terrainH(x, z + e) - terrainH(x, z - e)) / (2 * e); }
+  /* moving to (x1,z1) with feet at y: blocked when the ground there is above you and too steep to walk up */
+  const MAX_SLOPE = 1.15, SWIM_DEPTH = 1.25;
+  function steepAt(x0, z0, x1, z1, y) {
+    const h1 = terrainH(x1, z1); if (h1 <= y + 0.04) return false; const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz); if (l < 1e-6) return false;
+    return (h1 - terrainH(x1 - dx / l * 0.3, z1 - dz / l * 0.3)) / 0.3 > MAX_SLOPE;
+  }
+  function waterSpeed(x, z) { const d = waterDepth(x, z); return d > SWIM_DEPTH ? 0.45 : d > 0.25 ? 1 - 0.45 * Math.min(1, (d - 0.25) / 1.0) : 1; }
+  const swimY = sp => WL - (sp && SPECIES[sp] ? Math.max(0.2, SPECIES[sp].h * 0.6) : 1.2);
+  /* footprint base for a structure: null if too steep or wet */
+  function siteBase(type, x, z, rot) {
+    const B = BUILDS[type]; if (!B) return null; const boxes = (B.piece || type === 'bed') ? pieceBoxes(type, x, z, rot, 0) : [{ x0: x - B.r, x1: x + B.r, z0: z - B.r, z1: z + B.r }];
+    let lo = 1e9, hi = -1e9;
+    for (const b of boxes) for (const [px, pz] of [[b.x0, b.z0], [b.x1, b.z0], [b.x0, b.z1], [b.x1, b.z1], [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2]]) { const h = terrainH(px, pz); lo = Math.min(lo, h); hi = Math.max(hi, h); }
+    if (lo < WL + 0.05) return null; if (hi - lo > (B.piece === 'roof' ? 99 : 0.55)) return null; return +hi.toFixed(2);
   }
 
   /* Main-hand weapons/tools: combat stats (server) — visuals live in the client */
@@ -187,7 +246,8 @@
   }
   /* edges around grid cell i,j */
   const cellEdges = (i, j) => ['e:' + i + ':' + j + ':h', 'e:' + i + ':' + (j + 1) + ':h', 'e:' + i + ':' + j + ':v', 'e:' + (i + 1) + ':' + j + ':v'];
-  function pieceBoxes(type, x, z, rot) {
+  function pieceBoxes(type, x, z, rot, y0) { const L = pieceBoxes0(type, x, z, rot); if (y0) for (const b of L) b.y0 = y0; return L; }
+  function pieceBoxes0(type, x, z, rot) {
     const al = Math.abs(Math.sin(rot || 0)) < 0.5, H = GRID / 2;
     const seg = (a0, a1, t, h, kind, door) => { const o = al ? { x0: x + a0, x1: x + a1, z0: z - t, z1: z + t } : { x0: x - t, x1: x + t, z0: z + a0, z1: z + a1 }; o.h = h; o.kind = kind; if (door) o.door = true; return o; };
     switch (type) {
@@ -202,11 +262,11 @@
   }
   /* wildlife */
   const SPECIES = {
-    chicken: { name: 'Chicken', hp: 12, r: 0.2, h: 0.5, walk: 0.9, run: 4.2, flee: 6, tame: { food: ['berries'], n: 2 }, carcass: 'carcass_chicken', butcher: [['plucked_chicken', 1], ['feather', 4]], wild: 8, herd: 3 },
-    rabbit: { name: 'Rabbit', hp: 8, r: 0.18, h: 0.35, walk: 1.1, run: 6.5, flee: 9, tame: { food: ['carrot'], n: 2 }, carcass: 'carcass_rabbit', butcher: [['skinned_rabbit', 1], ['rabbit_pelt', 1]], wild: 14, herd: 1 },
-    deer: { name: 'Deer', hp: 55, r: 0.42, h: 1.45, walk: 1.4, run: 7.8, flee: 14, tame: { food: ['berries', 'carrot'], n: 4 }, carcass: 'carcass_deer', butcher: [['venison', 4], ['deer_hide', 2]], wild: 10, herd: 3 },
-    lion: { name: 'Mountain Lion', hp: 90, r: 0.42, h: 1.0, walk: 1.6, run: 7.2, flee: 0, predator: true, dmg: [7, 12], tame: { food: ['venison', 'skinned_rabbit', 'plucked_chicken', 'horse_meat', 'lion_meat'], n: 2 }, carcass: 'carcass_lion', butcher: [['lion_meat', 2], ['lion_pelt', 1]], wild: 3, herd: 1 },
-    horse: { name: 'Horse', hp: 140, r: 0.5, h: 1.75, walk: 1.5, run: 7.5, flee: 10, ride: true, tame: { food: ['carrot', 'onion'], n: 3 }, carcass: 'carcass_horse', butcher: [['horse_meat', 5], ['horse_hide', 2]], wild: 6, herd: 3 }
+    chicken: { name: 'Chicken', hp: 12, r: 0.2, h: 0.5, walk: 0.9, run: 4.2, flee: 6, tame: { food: ['berries'], n: 2 }, carcass: 'carcass_chicken', butcher: [['plucked_chicken', 1], ['feather', 4]], wild: 16, herd: 3 },
+    rabbit: { name: 'Rabbit', hp: 8, r: 0.18, h: 0.35, walk: 1.1, run: 6.5, flee: 9, tame: { food: ['carrot'], n: 2 }, carcass: 'carcass_rabbit', butcher: [['skinned_rabbit', 1], ['rabbit_pelt', 1]], wild: 28, herd: 1 },
+    deer: { name: 'Deer', hp: 55, r: 0.42, h: 1.45, walk: 1.4, run: 7.8, flee: 14, tame: { food: ['berries', 'carrot'], n: 4 }, carcass: 'carcass_deer', butcher: [['venison', 4], ['deer_hide', 2]], wild: 22, herd: 3 },
+    lion: { name: 'Mountain Lion', hp: 90, r: 0.42, h: 1.0, walk: 1.6, run: 7.2, flee: 0, predator: true, dmg: [7, 12], tame: { food: ['venison', 'skinned_rabbit', 'plucked_chicken', 'horse_meat', 'lion_meat'], n: 2 }, carcass: 'carcass_lion', butcher: [['lion_meat', 2], ['lion_pelt', 1]], wild: 6, herd: 1 },
+    horse: { name: 'Horse', hp: 140, r: 0.5, h: 1.75, walk: 1.5, run: 7.5, flee: 10, ride: true, tame: { food: ['carrot', 'onion'], n: 3 }, carcass: 'carcass_horse', butcher: [['horse_meat', 5], ['horse_hide', 2]], wild: 12, herd: 3 }
   };
   const HORSE = { walk: 3.3, gallop: 8.6, back: -1.2, turn: 2.9, acc: 5, dec: 7, saddle: 1.12 };
   const angW = a => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
@@ -221,11 +281,12 @@
     const a = (Math.abs(target) > Math.abs(s.spd) ? HORSE.acc : HORSE.dec) * dt; s.spd += Math.max(-a, Math.min(a, target - s.spd));
     return [Math.sin(s.yaw) * s.spd, Math.cos(s.yaw) * s.spd];
   }
-  function blocksAt(o, y) { if (o.x0 !== undefined) return o.h > y + CLIMB.step; return o.top === undefined || o.top > y + CLIMB.step; }
-  function supportAt(x, z, y, cands) {
-    let g = 0;
+  const boxTop = o => (o.y0 || 0) + o.h;
+  function blocksAt(o, y) { if (o.x0 !== undefined) return boxTop(o) > y + CLIMB.step && (o.y0 || 0) < y + 1.6; return o.top === undefined || o.top > y + CLIMB.step; }
+  function supportAt(x, z, y, cands, g0) {
+    let g = g0 === undefined ? terrainH(x, z) : g0;
     for (const o of cands) {
-      if (o.x0 !== undefined) { if (climbMode(o) !== 'top' || o.h > y + CLIMB.step || o.h <= g) continue; if (x >= o.x0 - 0.05 && x <= o.x1 + 0.05 && z >= o.z0 - 0.05 && z <= o.z1 + 0.05) g = o.h; }
+      if (o.x0 !== undefined) { const t = boxTop(o); if (climbMode(o) !== 'top' || t > y + CLIMB.step || t <= g) continue; if (x >= o.x0 - 0.05 && x <= o.x1 + 0.05 && z >= o.z0 - 0.05 && z <= o.z1 + 0.05) g = t; }
       else if (o.standR && o.top <= y + CLIMB.step && o.top > g && Math.hypot(x - o.x, z - o.z) <= o.standR) g = o.top;
     }
     return g;
@@ -235,7 +296,7 @@
     for (const o of cands) {
       let top, ex, ez, dx, dz, d, mode, depth, latC = null;
       if (o.x0 !== undefined) {
-        mode = climbMode(o); if (!mode) continue; top = o.h;
+        mode = climbMode(o); if (!mode) continue; top = boxTop(o);
         const inX = x >= o.x0 && x <= o.x1, inZ = z >= o.z0 && z <= o.z1;
         ex = cl01(x, o.x0, o.x1); ez = cl01(z, o.z0, o.z1); d = Math.hypot(ex - x, ez - z); if (d > CLIMB.reach) continue;
         let xf = !inX && (inZ || Math.abs(ex - x) >= Math.abs(ez - z));
@@ -253,7 +314,17 @@
         if (dx) { z1 = latC[1] - latC[0] < 0.4 ? (latC[0] + latC[1]) / 2 : cl01(z1, latC[0] + 0.2, latC[1] - 0.2); } else { x1 = latC[1] - latC[0] < 0.4 ? (latC[0] + latC[1]) / 2 : cl01(x1, latC[0] + 0.2, latC[1] - 0.2); }
         y1 = top;
       } else { x1 = o.x - dx * Math.min(o.standR * 0.5, 0.3); z1 = o.z - dz * Math.min(o.standR * 0.5, 0.3); y1 = top; }
+      if (mode === 'over' && y1 !== null && o.x0 !== undefined) { const gt = terrainH(x1, z1); if (gt > y1) y1 = gt; }
       if (d < bd) { bd = d; best = { mode, ex: +ex.toFixed(2), ez: +ez.toFixed(2), dx, dz, top: +top.toFixed(2), x0: +x.toFixed(2), z0: +z.toFixed(2), y0: +y.toFixed(2), x1: +x1.toFixed(2), z1: +z1.toFixed(2), y1: +y1.toFixed(2), dur: +(0.6 + 0.22 * dh + (mode === 'over' ? 0.25 : 0)).toFixed(2) }; }
+    }
+    if (!best && TERR) {
+      // natural ledges: a terrain step ahead that is too steep to walk but low enough to climb
+      for (let st = 0.15; st <= CLIMB.reach + 0.35; st += 0.1) {
+        const ex = x + fx * st, ez = z + fz * st, hh = terrainH(ex, ez); if (hh - y < CLIMB.minH) continue; if (hh - y > CLIMB.maxH + 0.3) break;
+        let tx = ex + fx * 0.5, tz = ez + fz * 0.5; const top = terrainH(tx, tz); if (top - y > CLIMB.maxH || top - y < CLIMB.minH || Math.abs(top - terrainH(tx + fx * 0.3, tz + fz * 0.3)) > 0.45) break;
+        if (freeAt && freeAt(tx, tz) === null) break;
+        best = { mode: 'top', ex: +ex.toFixed(2), ez: +ez.toFixed(2), dx: +fx.toFixed(3), dz: +fz.toFixed(3), top: +top.toFixed(2), x0: +x.toFixed(2), z0: +z.toFixed(2), y0: +y.toFixed(2), x1: +tx.toFixed(2), z1: +tz.toFixed(2), y1: +top.toFixed(2), dur: +(0.6 + 0.22 * (top - y)).toFixed(2) }; break;
+      }
     }
     return best;
   }
@@ -340,11 +411,13 @@
   }
 
   function genWorld(seed) {
+    if (!TERR || TERR.seed !== seed) setTerrain(genTerrain(seed));
+    const dry = (x, z, sl) => terrainH(x, z) > WL + 0.35 && slopeAt(x, z) < (sl || 0.8) && Math.max(Math.abs(x), Math.abs(z)) < HALF - 6;
     const R = rng(seed); const trees = [], rocks = [], items = [];
     let id = 1;
     for (let gx = -HALF + 2; gx < HALF - 2; gx += 3.4) for (let gz = -HALF + 2; gz < HALF - 2; gz += 3.4) {
       const x = gx + (R() - 0.5) * 2.8, z = gz + (R() - 0.5) * 2.8; const d = Math.hypot(x, z);
-      if (d < SPAWN_R || inTown(x, z, 5)) continue;
+      if (d < SPAWN_R || inTown(x, z, 5) || !dry(x, z)) continue;
       const dens = noise(x / 22, z / 22, seed) * 0.8 + noise(x / 7, z / 7, seed + 7) * 0.35;
       if (R() > (dens - 0.35) * 1.25 + (d < SPAWN_R + 10 ? -0.15 : 0)) continue;
       const tn = noise(x / 30, z / 30, seed + 3); const type = tn < 0.38 ? 'birch' : tn < 0.62 ? 'oak' : 'pine';
@@ -352,14 +425,15 @@
       const r = (type === 'oak' ? 0.24 : type === 'pine' ? 0.2 : 0.15) + R() * 0.1;
       trees.push({ id: id++, x: +x.toFixed(2), z: +z.toFixed(2), type, h: +h.toFixed(2), r: +r.toFixed(3) });
     }
-    for (let i = 0; i < 170; i++) {
-      const a = R() * Math.PI * 2, d = 8 + Math.sqrt(R()) * (HALF - 10); const x = Math.cos(a) * d, z = Math.sin(a) * d;
+    for (let i = 0; i < 600; i++) {
+      let x, z; if (i < 440) { const a = R() * Math.PI * 2, d = 8 + Math.sqrt(R()) * (HALF - 10); x = Math.cos(a) * d; z = Math.sin(a) * d; if (!dry(x, z, 1.0)) continue; }
+      else { x = (R() * 2 - 1) * (HALF - 8); z = (R() * 2 - 1) * (HALF - 8); const sl = slopeAt(x, z); if (sl < 0.5 || sl > 1.6 || terrainH(x, z) < WL + 0.3) continue; }
       if (inTown(x, z, 5)) continue;
       rocks.push({ id: id++, x: +x.toFixed(2), z: +z.toFixed(2), s: +(0.55 + R() * 1.0).toFixed(2), rot: +(R() * 6.28).toFixed(2) });
     }
-    for (let i = 0; i < 320; i++) {
-      const a = R() * Math.PI * 2, d = 30 + Math.pow(R(), 1.5) * (HALF - 33);
-      const ix = Math.cos(a) * d, iz = Math.sin(a) * d; if (inTown(ix, iz, 2)) continue;
+    for (let i = 0; i < 900; i++) {
+      const a = R() * Math.PI * 2, d = 30 + Math.pow(R(), 1.4) * (HALF - 36);
+      const ix = Math.cos(a) * d, iz = Math.sin(a) * d; if (inTown(ix, iz, 2) || !dry(ix, iz, 1)) continue;
       items.push({ type: i % 2 ? 'branch' : 'stone', x: +ix.toFixed(2), z: +iz.toFixed(2) });
     }
     const plants = [];
@@ -373,20 +447,20 @@
         const cluster = type === 'fiber' ? 3 + Math.floor(R() * 4) : type === 'berry' ? 1 + Math.floor(R() * 2) : 1 + Math.floor(R() * 3);
         for (let k = 0; k < cluster && made < count; k++) {
           const x = cx + (R() - 0.5) * 3, z = cz + (R() - 0.5) * 3;
-          if (inTown(x, z, 3) || tooClose(x, z, type === 'berry' ? 0.9 : 0.5)) continue;
+          if (inTown(x, z, 3) || !dry(x, z) || tooClose(x, z, type === 'berry' ? 0.9 : 0.5)) continue;
           plants.push({ id: id++, type, x: +x.toFixed(2), z: +z.toFixed(2) }); made++;
         }
       }
     };
-    place('fiber', 300, dn => dn < 0.6);
-    place('berry', 110, dn => dn > 0.35 && dn < 0.75);
-    place('mushroom', 120, dn => dn > 0.6);
-    place('carrot', 60, dn => dn < 0.5);
-    place('onion', 60, dn => dn < 0.5);
+    place('fiber', 850, dn => dn < 0.6);
+    place('berry', 320, dn => dn > 0.35 && dn < 0.75);
+    place('mushroom', 330, dn => dn > 0.6);
+    place('carrot', 170, dn => dn < 0.5);
+    place('onion', 170, dn => dn < 0.5);
     return { trees, rocks, items, plants, nextId: id };
   }
 
-  const SHARED = { PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

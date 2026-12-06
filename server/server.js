@@ -10,7 +10,7 @@ const S = require('../shared/shared.js');
 const { WEAPONS, ITEMS, CARRY, RECIPES, DIRS, MIRROR, HALF, TREE_TYPES, BUILDS, STATIONS, FUEL, PLANTS, STA, INV_SIZE, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, SPECIES, HORSE } = S;
 const TOWN = S.genTown();
 
-const VERSION = '0.7.3';
+const VERSION = '0.8.0';
 const TICK = 1 / 30, SNAP_EVERY = 2, VIEW = 70, MAX_PLAYERS = 64;
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -67,7 +67,7 @@ function start(opts = {}) {
 
   /* ---------------- world setup / persistence ---------------- */
   function freshWorld(seed) {
-    W.seed = seed; const g = S.genWorld(seed); W.trees.clear(); W.rocks.clear(); W.items.clear(); grid.clear();
+    W.seed = seed; S.setTerrain(S.genTerrain(seed)); terrainNav = null; const g = S.genWorld(seed); W.trees.clear(); W.rocks.clear(); W.items.clear(); grid.clear();
     W.nextId = Math.max(W.nextId, g.nextId);
     for (const t of g.trees) addTree(Object.assign(t, { st: 'stand' }));
     for (const r of g.rocks) addRock(r);
@@ -95,14 +95,14 @@ function start(opts = {}) {
   }
   function loadPlants(list, keepIds) { W.plants.clear(); for (const p of list) { const q = { id: keepIds ? p.id : newId(), type: p.type, x: p.x, z: p.z, ripe: p.ripe !== false, regrowAt: p.regrowLeft ? W.clock + p.regrowLeft : 0 }; W.plants.set(q.id, q); } }
   function addStruct(o) {
-    const B = BUILDS[o.type]; if (!B) return null;
+    const B = BUILDS[o.type]; if (!B) return null; if (o.y === undefined) o.y = o.town ? 0 : (S.siteBase(o.type, o.x, o.z, o.rot || 0) ?? S.terrainH(o.x, o.z));
     const st = Object.assign({ id: newId(), rot: 0, built: false, have: {}, fuel: 0, slots: [], owner: '' }, o);
     st.ob = 'struct'; st.r = B.r; W.structs.set(st.id, st); gridAdd(st); if (st.built) addPieceBoxes(st); return st;
   }
-  function addPieceBoxes(st) { st.boxes = S.pieceBoxes(st.type, st.x, st.z, st.rot).map(b => Object.assign({ ob: 'box', sid: st.id }, b)); for (const b of st.boxes) gridAdd(b); }
+  function addPieceBoxes(st) { st.boxes = S.pieceBoxes(st.type, st.x, st.z, st.rot, st.y || 0).map(b => Object.assign({ ob: 'box', sid: st.id }, b)); for (const b of st.boxes) gridAdd(b); }
   function boxLive(o) { if (!o.sid) return true; const st = W.structs.get(o.sid); return !!(st && st.built && st.boxes && st.boxes.includes(o) && !(o.door && st.open)); }
   const isPiece = st => !!(BUILDS[st.type] && (BUILDS[st.type].piece || st.type === 'bed'));
-  function structOut(st) { return { id: st.id, type: st.type, x: r2(st.x), z: r2(st.z), rot: r2(st.rot), built: st.built ? 1 : 0, have: st.have, fuel: Math.round(st.fuel), slots: st.slots.map(sl => ({ id: sl.id, t: r2(sl.t), out: sl.out || null })), owner: st.owner, open: st.open ? 1 : 0, slot: st.slot }; }
+  function structOut(st) { return { id: st.id, type: st.type, x: r2(st.x), y: r2(st.y || 0), z: r2(st.z), rot: r2(st.rot), built: st.built ? 1 : 0, have: st.have, fuel: Math.round(st.fuel), slots: st.slots.map(sl => ({ id: sl.id, t: r2(sl.t), out: sl.out || null })), owner: st.owner, open: st.open ? 1 : 0, slot: st.slot }; }
   function plantOut(p) { return [p.id, p.type, p.x, p.z, p.ripe ? 1 : 0]; }
   function addTree(t) {
     const n = TREE_TYPES[t.type].branches;
@@ -111,7 +111,7 @@ function start(opts = {}) {
     if (t.st === 'fall') { t.st = 'down'; t.ang = Math.PI / 2; }
     W.trees.set(t.id, t); gridAdd(t);
   }
-  function addRock(r) { r.ob = 'rock'; r.hp = r.hp != null ? r.hp : Math.round(r.s * 6) + 2; W.rocks.set(r.id, r); gridAdd(r); }
+  function addRock(r) { r.y = S.terrainH(r.x, r.z); r.ob = 'rock'; r.hp = r.hp != null ? r.hp : Math.round(r.s * 6) + 2; W.rocks.set(r.id, r); gridAdd(r); }
   function treeOut(t) { return { id: t.id, x: t.x, z: t.z, type: t.type, h: t.h, r: t.r, st: t.st, fd: r2(t.fallDir), ang: r2(t.ang), br: t.br, logs: t.logs }; }
   function rockOut(r) { return { id: r.id, x: r.x, z: r.z, s: r.s, rot: r.rot, hp: r.hp }; }
   function itemOut(i) { const o = { id: i.id, type: i.type, x: r2(i.x), y: r2(i.y), z: r2(i.z), ry: r2(i.ry), rest: i.rest ? 1 : 0 }; if (i.type === 'bag') { o.owner = i.ownerName || ''; o.dl = r2(Math.max(0, (i.life || BAG_LIFE) - (W.clock - (i.born || 0)))); o.dt = i.life || BAG_LIFE; } return o; }
@@ -119,12 +119,12 @@ function start(opts = {}) {
     if (!savePath) return;
     try {
       const data = {
-        v: 1, seed: W.seed, time: W.time, dayLen: W.dayLen, nextId: W.nextId,
+        v: 1, tv: 1, seed: W.seed, time: W.time, dayLen: W.dayLen, nextId: W.nextId,
         trees: [...W.trees.values()].map(t => ({ id: t.id, x: t.x, z: t.z, type: t.type, h: t.h, r: t.r, st: t.st, hp: t.hp, fallDir: t.fallDir, br: t.br, logs: t.logs, logHits: t.logHits })),
         rocks: [...W.rocks.values()].map(r => ({ id: r.id, x: r.x, z: r.z, s: r.s, rot: r.rot, hp: r.hp })),
         items: [...W.items.values()].map(i => ({ id: i.id, type: i.type, x: i.x, y: i.y, z: i.z, ry: i.ry, inv: i.inv, owner: i.owner, ownerName: i.ownerName, ownerFlagged: i.ownerFlagged, left: i.type === 'bag' ? Math.max(1, (i.life || BAG_LIFE) - (W.clock - (i.born || 0))) : undefined })),
         plants: [...W.plants.values()].map(p => ({ id: p.id, type: p.type, x: p.x, z: p.z, ripe: p.ripe, regrowLeft: p.ripe ? 0 : Math.max(1, p.regrowAt - W.clock) })),
-        structs: [...W.structs.values()].map(st => ({ id: st.id, type: st.type, x: st.x, z: st.z, rot: st.rot, built: st.built, have: st.have, fuel: st.fuel, slots: st.slots, owner: st.owner, town: !!st.town, eternal: !!st.eternal, slot: st.slot, open: !!st.open })),
+        structs: [...W.structs.values()].map(st => ({ id: st.id, type: st.type, x: st.x, z: st.z, rot: st.rot, built: st.built, have: st.have, fuel: st.fuel, slots: st.slots, owner: st.owner, town: !!st.town, eternal: !!st.eternal, slot: st.slot, open: !!st.open, y: st.y })),
         profiles: W.profiles, beds: W.beds,
         pets: [...W.chars.values()].filter(c => c.sp && c.owner && c.alive).map(c => ({ sp: c.sp, x: c.x, z: c.z, owner: c.owner, hp: c.hp, follow: c.ai ? c.ai.follow : true, name: c.petName || null }))
       };
@@ -136,6 +136,8 @@ function start(opts = {}) {
     if (!savePath || !fs.existsSync(savePath)) return false;
     try {
       const d = JSON.parse(fs.readFileSync(savePath, 'utf8'));
+      if (!d.tv) { log('save is from before terrain (v0.8); starting a fresh world'); return false; }
+      S.setTerrain(S.genTerrain(d.seed)); terrainNav = null;
       W.seed = d.seed; W.time = d.time; W.dayLen = d.dayLen || 1200; W.nextId = d.nextId; W.profiles = d.profiles || {};
       for (const t of d.trees) addTree(t); for (const r of d.rocks) addRock(r);
       for (const i of d.items) { const it = spawnItem(i.type, i.x, i.y, i.z, 0, 0, 0, i.id, true); it.ry = i.ry || 0; if (i.inv) { it.inv = i.inv; it.owner = i.owner; it.ownerName = i.ownerName; it.ownerFlagged = i.ownerFlagged; } if (i.type === 'bag') { it.life = BAG_LIFE; it.born = W.clock - (BAG_LIFE - Math.min(BAG_LIFE, i.left || BAG_LIFE)); } }
@@ -152,7 +154,7 @@ function start(opts = {}) {
   const ITEM_Y = { branch: 0.05, log: 0.16, stone: 0.06, bag: 0.16 };
   function spawnItem(type, x, y, z, vx, vy, vz, id, rest) {
     const it = { id: id || newId(), type, x, y, z, vx, vy, vz, ry: Math.random() * 6.28, rest: !!rest };
-    if (rest) it.y = ITEM_Y[type] != null ? ITEM_Y[type] : 0.05;
+    it.y += S.terrainH(x, z); if (rest) it.y = S.terrainH(x, z) + (ITEM_Y[type] != null ? ITEM_Y[type] : 0.05);
     if (type === 'bag') { it.born = W.clock; it.life = BAG_LIFE; }
     W.items.set(it.id, it); if (!rest || W.clock > 0) ev({ k: 'item', i: itemOut(it) }); return it;
   }
@@ -162,7 +164,7 @@ function start(opts = {}) {
       if (it.rest) continue;
       it.vy -= 16 * dt; it.x += it.vx * dt; it.y += it.vy * dt; it.z += it.vz * dt;
       it.x = clamp(it.x, -HALF + 0.5, HALF - 0.5); it.z = clamp(it.z, -HALF + 0.5, HALF - 0.5);
-      const gy = ITEM_Y[it.type] != null ? ITEM_Y[it.type] : 0.05;
+      const gy = S.terrainH(it.x, it.z) + (ITEM_Y[it.type] != null ? ITEM_Y[it.type] : 0.05);
       if (it.y <= gy) { it.y = gy; it.vy *= -0.3; it.vx *= 0.65; it.vz *= 0.65; if (Math.abs(it.vy) < 0.8 && Math.hypot(it.vx, it.vz) < 0.5) { it.rest = true; it.vx = it.vy = it.vz = 0; ev({ k: 'item', i: itemOut(it) }); } }
     }
   }
@@ -210,28 +212,28 @@ function start(opts = {}) {
     const out = [];
     near(x, z, 2.5, o => {
       if (o.ob === 'box') { if (boxLive(o)) out.push(o); }
-      else if (o.ob === 'rock') { if (W.rocks.has(o.id)) out.push({ x: o.x, z: o.z, r: o.s * 0.85, top: o.s * 0.95, standR: o.s * 0.6 }); }
-      else if (o.ob === 'struct') { if (W.structs.has(o.id) && o.built && o.type === 'crafting_table') out.push({ x: o.x, z: o.z, r: o.r, top: BUILDS[o.type].h, standR: o.r * 0.8 }); }
+      else if (o.ob === 'rock') { if (W.rocks.has(o.id)) out.push({ x: o.x, z: o.z, r: o.s * 0.85, top: (o.y || 0) + o.s * 0.95, standR: o.s * 0.6 }); }
+      else if (o.ob === 'struct') { if (W.structs.has(o.id) && o.built && o.type === 'crafting_table') out.push({ x: o.x, z: o.z, r: o.r, top: (o.y || 0) + BUILDS[o.type].h, standR: o.r * 0.8 }); }
     });
     return out;
   }
   function freeAt(x, z) {
-    if (Math.abs(x) > HALF - 1 || Math.abs(z) > HALF - 1) return null; let ok = true;
+    if (Math.abs(x) > HALF - 1 || Math.abs(z) > HALF - 1 || S.waterDepth(x, z) > 0.3 || S.slopeAt(x, z) > S.MAX_SLOPE) return null; let ok = true;
     near(x, z, 2, o => {
       if (o.ob === 'tree' && W.trees.has(o.id) && Math.hypot(o.x - x, o.z - z) < o.r + 0.3) ok = false;
       if (o.ob === 'box' && boxLive(o) && S.climbMode(o) !== 'top' && x > o.x0 - 0.3 && x < o.x1 + 0.3 && z > o.z0 - 0.3 && z < o.z1 + 0.3) ok = false;
     });
-    return ok ? S.supportAt(x, z, 2.4, standCands(x, z)) : null;
+    return ok ? S.supportAt(x, z, S.terrainH(x, z) + 2.4, standCands(x, z)) : null;
   }
   function tryClimb(c, fx, fz) {
-    if (c.carry || c.sta < 8 || (!c.hasHand('L') && !c.hasHand('R'))) return null;
+    if (c.carry || c.swim || c.sta < 8 || (!c.hasHand('L') && !c.hasHand('R'))) return null;
     const l = Math.hypot(fx, fz); if (l < 0.1) { fx = Math.sin(c.yaw); fz = Math.cos(c.yaw); } else { fx /= l; fz /= l; }
     const L = S.findLedge(c.x, c.z, c.y, fx, fz, standCands(c.x, c.z), freeAt); if (!L) return null;
     c.climb = Object.assign(L, { t: 0 }); c.spend(10); c.c.st = 'idle'; c.drawing = false; c.band = null; c.vy = 0; c.yaw = c.faceYaw = Math.atan2(L.dx, L.dz);
     ev({ k: 'climb', id: c.id, cl: L }); return L;
   }
   function startRoll(c, d) {
-    if (!Array.isArray(d) || c.state !== 'active' || c.roll || c.climb || c.frozenT > 0 || c.y > c.gy + 0.05 || c.sta < STA.roll) return;
+    if (!Array.isArray(d) || c.state !== 'active' || c.roll || c.climb || c.swim || S.waterDepth(c.x, c.z) > 0.5 || c.frozenT > 0 || c.y > c.gy + 0.05 || c.sta < STA.roll) return;
     if ((c.carry && c.carry.type === 'log') || c.c.st === 'strike' || c.missing.has('legL') || c.missing.has('legR') || c.missing.has('shinL') || c.missing.has('shinR')) return;
     let dx = +d[0], dz = +d[1]; const l = Math.hypot(dx, dz); if (!(l > 0.1)) { dx = Math.sin(c.yaw); dz = Math.cos(c.yaw); } else { dx /= l; dz /= l; }
     c.roll = { t: 0, dx, dz }; c.spend(STA.roll); c.c.st = 'idle'; c.c.held = false; c.drawing = false; c.band = null; c.yaw = c.faceYaw = Math.atan2(dx, dz);
@@ -255,22 +257,25 @@ function start(opts = {}) {
   }
   function moveChar(c, dt) {
     if (c.climb || c.mount || c.sleep) return;
-    let dx = c.dx, dz = c.dz;
+    const wm = S.waterSpeed(c.x, c.z); let dx = c.dx * wm, dz = c.dz * wm;
     if (c.state !== 'active') { dx = 0; dz = 0; }
     const acc = (c.kind === 'player' ? 22 : 15) * dt; const ex = dx - c.vx, ez = dz - c.vz; const el = Math.hypot(ex, ez);
-    if (c.rideVel) { c.vx = c.rideVel[0]; c.vz = c.rideVel[1]; c.rideVel = null; }
+    if (c.rideVel) { c.vx = c.rideVel[0] * wm; c.vz = c.rideVel[1] * wm; c.rideVel = null; }
     else if (c.roll) { const sp = S.rollSpeed(clamp(c.roll.t / ROLL.dur, 0, 1)); c.vx = c.roll.dx * sp; c.vz = c.roll.dz * sp; }
     else if (c.state === 'kd' || c.state === 'down') { c.vx *= Math.pow(0.02, dt); c.vz *= Math.pow(0.02, dt); }
     else if (el > acc) { c.vx += ex / el * acc; c.vz += ez / el * acc; } else { c.vx = dx; c.vz = dz; }
-    c.x += c.vx * dt; c.z += c.vz * dt;
+    const ox = c.x, oz = c.z; c.x += c.vx * dt; c.z += c.vz * dt;
+    if (S.steepAt(ox, oz, c.x, c.z, c.y)) {
+      if (!S.steepAt(ox, oz, c.x, oz, c.y)) { c.z = oz; c.vz = 0; } else if (!S.steepAt(ox, oz, ox, c.z, c.y)) { c.x = ox; c.vx = 0; } else { c.x = ox; c.z = oz; c.vx = c.vz = 0; }
+    }
     if (c.state === 'active' && !c.roll && !c.rider) { const tr = (c.c.st === 'strike' ? 4 : 11) * (c.sp ? 0.5 : 1) * dt; c.yaw += clamp(angWrap(c.faceYaw - c.yaw), -tr, tr); }
     // static obstacles
     near(c.x, c.z, 2.5, o => {
       let R;
       if (o.ob === 'tree') { if (!W.trees.has(o.id)) return; R = o.r + 0.3; }
-      else if (o.ob === 'struct') { if (!W.structs.has(o.id) || !o.built || isPiece(o)) return; if (BUILDS[o.type] && BUILDS[o.type].h <= c.y + CLIMB.step) return; R = o.r + c.rad - 0.05; }
-      else if (o.ob === 'box') { if (o.h <= c.y + CLIMB.step || !boxLive(o)) return; const q = boxPush(o, c.x, c.z, c.rad); if (q) { c.x = q[0]; c.z = q[1]; } return; }
-      else { if (!W.rocks.has(o.id) || o.s * 0.95 <= c.y + CLIMB.step) return; R = o.s * 0.85 + c.rad - 0.02; }
+      else if (o.ob === 'struct') { if (!W.structs.has(o.id) || !o.built || isPiece(o)) return; if (BUILDS[o.type] && (o.y || 0) + BUILDS[o.type].h <= c.y + CLIMB.step) return; R = o.r + c.rad - 0.05; }
+      else if (o.ob === 'box') { if (!S.blocksAt(o, c.y) || !boxLive(o)) return; const q = boxPush(o, c.x, c.z, c.rad); if (q) { c.x = q[0]; c.z = q[1]; } return; }
+      else { if (!W.rocks.has(o.id) || (o.y || 0) + o.s * 0.95 <= c.y + CLIMB.step) return; R = o.s * 0.85 + c.rad - 0.02; }
       const ox = c.x - o.x, oz = c.z - o.z; const d = Math.hypot(ox, oz);
       if (d < R && d > 1e-4) { c.x = o.x + ox / d * R; c.z = o.z + oz / d * R; }
     });
@@ -288,7 +293,7 @@ function start(opts = {}) {
 
   /* ---------------- combat ---------------- */
   function startAttack(c, dir) {
-    if (c.state !== 'active' || c.carry || c.climb || c.roll) return false; const cc = c.c;
+    if (c.state !== 'active' || c.carry || c.climb || c.roll || c.swim) return false; const cc = c.c;
     if (c.client && !c.armed) { setArmed(c, true); return false; }
     if (!(cc.st === 'idle' || cc.st === 'block')) return false;
     if (!c.wid && !c.hasHand('R')) return false;
@@ -303,7 +308,7 @@ function start(opts = {}) {
   }
   function setBlock(c, on, dir) {
     const cc = c.c; if (c.state !== 'active') return;
-    if (on && !c.carry && c.armed && !c.band && !c.roll && !c.climb) { if (cc.st === 'idle') { cc.st = 'block'; cc.bt = 0; cc.t = 0; } if (cc.st === 'block') cc.bdir = DIRS.includes(dir) ? dir : cc.bdir; }
+    if (on && !c.carry && c.armed && !c.band && !c.roll && !c.climb && !c.swim) { if (cc.st === 'idle') { cc.st = 'block'; cc.bt = 0; cc.t = 0; } if (cc.st === 'block') cc.bdir = DIRS.includes(dir) ? dir : cc.bdir; }
     else if (cc.st === 'block') { cc.st = 'idle'; cc.t = 0; }
   }
   function updateCombat(c, dt) {
@@ -401,6 +406,10 @@ function start(opts = {}) {
     if (t.ai) t.ai.onHit(a);
     return eff;
   }
+  function fallHurt(c, v) {
+    const dmg = (v - 10.5) * 7; c.msg(dmg > 25 ? 'That was a long fall.' : 'Ouch, hard landing.', 'info', 'fall');
+    hurt(c, null, { dmg, kind: 'blunt', dism: 0, knock: 0, dx: 0, dz: 0, seg: Math.random() < 0.5 ? 'shinL' : 'shinR' }); if (dmg > 24 && c.alive) knockDown(c, 0, 0, 1);
+  }
   function hurtAnimal(t, a, o) {
     const eff = o.dmg * rand(0.85, 1.15) * (o.seg === 'head' ? 1.4 : 1);
     ev({ k: 'hit', t: t.id, a: a ? a.id : 0, seg: 'torso', dx: r2(o.dx), dz: r2(o.dz), e: Math.round(eff), m: 0 });
@@ -454,7 +463,7 @@ function start(opts = {}) {
     return { x: dx / d * Math.cos(th), y: Math.sin(th), z: dz / d * Math.cos(th) };
   }
   function rangedPress(c) {
-    const w = c.w; if (c.carry || c.frozenT > 0 || c.state !== 'active') return false;
+    const w = c.w; if (c.carry || c.frozenT > 0 || c.state !== 'active' || c.swim) return false;
     if (w.ranged === 'bow') { if (!c.hasHand('L')) return false; if (!c.drawing) { c.drawing = true; c.drawT = 0; } return true; }
     if (w.ranged === 'xbow') { if (!c.loaded || !c.hasHand('L')) return false; fireProj(c, 'bolt', w.vel, w.dmg); c.loaded = false; c.reloadT = w.reload; ev({ k: 'shoot', id: c.id, x: 1 }); return true; }
     if (w.ranged === 'wand') { c.wantCast = true; tryCast(c); return true; }
@@ -514,7 +523,7 @@ function start(opts = {}) {
         const q = axisHit(p0, p1, c.x, c.z); if (q.d < R + c.rad - 0.3 && q.y > 0.1 + cy && q.y < top + cy) { const dd = (q.x - p0.x) ** 2 + (q.z - p0.z) ** 2; if (dd < hd) { hd = dd; hit = { c, q }; } }
       }
       // swept test against the world, so fast arrows can't skip through thin walls between ticks
-      const sdx = p1.x - p0.x, sdz = p1.z - p0.z, L = Math.hypot(sdx, sdz); let tw = (p.y <= 0.02 || p.life <= 0 || Math.abs(p.x) > HALF || Math.abs(p.z) > HALF) ? 1 : 2;
+      const sdx = p1.x - p0.x, sdz = p1.z - p0.z, L = Math.hypot(sdx, sdz); const pg = S.terrainH(p.x, p.z); let tw = (p.y <= Math.max(pg + 0.02, S.WL) || p.life <= 0 || Math.abs(p.x) > HALF || Math.abs(p.z) > HALF) ? 1 : 2; if (p.y <= S.WL && pg < S.WL) p.wet = true;
       near((p0.x + p1.x) / 2, (p0.z + p1.z) / 2, L / 2 + 1.6, o => {
         let t = null;
         if (o.ob === 'box') { if (boxLive(o)) t = segBox(p0, p1, o); }
@@ -546,6 +555,7 @@ function start(opts = {}) {
     }
   }
   function projHitWorld(p) {
+    if (p.wet || (p.y <= S.WL + 0.05 && S.terrainH(p.x, p.z) < S.WL)) { ev({ k: 'phit', id: p.id, gone: 1 }); ev({ k: 'splash', x: r2(p.x), z: r2(p.z) }); if (p.type === 'fire') explosion(p.x, S.WL + 0.3, p.z, 2.4, 30, p.owner); return; }
     if (p.type === 'arrow' || p.type === 'bolt') { if (p.life <= 0) return ev({ k: 'phit', id: p.id, gone: 1 }); ev({ k: 'phit', id: p.id, x: r2(p.x), y: r2(Math.max(-0.05, p.y)), z: r2(p.z), stick: 1 }); }
     else if (p.type === 'fire') { ev({ k: 'phit', id: p.id, gone: 1 }); explosion(p.x, Math.max(0.3, p.y), p.z, 3.4, 60, p.owner); }
     else ev({ k: 'phit', id: p.id, gone: 1, ice: 1, x: r2(p.x), y: r2(Math.max(0.1, p.y)), z: r2(p.z) });
@@ -580,7 +590,7 @@ function start(opts = {}) {
   function lightning(c) {
     const pts = [[r2(c.x + Math.sin(c.yaw) * 0.5), r2(1.3 + c.y), r2(c.z + Math.cos(c.yaw) * 0.5)]];
     let best = null, bd = 2.4; for (const t of W.chars.values()) { if (t === c || !t.alive) continue; const d = Math.hypot(t.x - c.aimX, t.z - c.aimZ); if (d < bd) { bd = d; best = t; } }
-    if (!best) { pts.push([r2(c.aimX), 0.05, r2(c.aimZ)]); ev({ k: 'zap', pts }); return; }
+    if (!best) { pts.push([r2(c.aimX), r2(S.terrainH(c.aimX, c.aimZ) + 0.05), r2(c.aimZ)]); ev({ k: 'zap', pts }); return; }
     const hit = new Set(); let cur = best, n = 0;
     while (cur && n < 5) {
       hit.add(cur); pts.push([r2(cur.x), r2(1.15 + cur.y), r2(cur.z)]);
@@ -704,7 +714,7 @@ function start(opts = {}) {
   function doorOf(st) { return st.boxes && st.boxes.find(b => b.door); }
   function useTargets(c) {
     const L = [];
-    for (const it of W.items.values()) { const d = Math.hypot(it.x - c.x, it.z - c.z); if (d < 1.9 && it.y < 1.3) L.push({ k: 'item', o: it, d }); }
+    for (const it of W.items.values()) { const d = Math.hypot(it.x - c.x, it.z - c.z); if (d < 1.9 && it.y - c.y < 1.3) L.push({ k: 'item', o: it, d }); }
     const pl = nearestPlant(c, 1.6); if (pl) L.push({ k: 'plant', o: pl, d: Math.hypot(pl.x - c.x, pl.z - c.z) });
     const site = nearStruct(c, 1.8, s => !s.built); if (site) L.push({ k: 'site', o: site, d: Math.max(0, Math.hypot(site.x - c.x, site.z - c.z) - site.r) + 0.2 });
     for (const st of W.structs.values()) {
@@ -757,7 +767,7 @@ function start(opts = {}) {
   function sleepIn(c, st) {
     if (c.carry) return c.msg('Put down what you are carrying first.', 'info');
     for (const o of W.chars.values()) if (o.sleep && o.sleep.bed === st.id) return c.msg('Someone is already sleeping there.', 'info');
-    c.sleep = { bed: st.id }; c.x = st.x; c.z = st.z; c.y = c.gy = 0.5; c.vx = c.vz = 0; c.yaw = c.faceYaw = st.rot; c.c.st = 'idle'; c.armed = false; c.band = null;
+    c.sleep = { bed: st.id }; c.x = st.x; c.z = st.z; c.y = c.gy = (st.y || 0) + 0.5; c.vx = c.vz = 0; c.yaw = c.faceYaw = st.rot; c.c.st = 'idle'; c.armed = false; c.band = null;
     if (!st.owner || st.owner === c.name) { W.beds[c.name] = st.id; c.msg('You lie down. This bed is now where you wake up after dying. Press E or move to get up.', 'good', 'bed'); }
     else c.msg(`You lie down in ${st.owner}'s bed. Press E or move to get up.`, 'info', 'bed');
     ev({ k: 'sleep', id: c.id, on: 1 });
@@ -765,7 +775,7 @@ function start(opts = {}) {
   function wake(c) {
     if (!c.sleep) return; const st = W.structs.get(c.sleep.bed); c.sleep = null;
     if (st) { const fx = -Math.cos(st.rot), fz = Math.sin(st.rot); for (const sd of [1, -1]) { const x = st.x + fx * 0.95 * sd, z = st.z + fz * 0.95 * sd; if (freeAt(x, z) !== null) { c.x = x; c.z = z; break; } } }
-    c.y = 0; ev({ k: 'sleep', id: c.id, on: 0 });
+    c.y = S.terrainH(c.x, c.z); ev({ k: 'sleep', id: c.id, on: 0 });
   }
   function animalUse(c, a) {
     const SP = SPECIES[a.sp], nm = SP.name.toLowerCase();
@@ -791,7 +801,7 @@ function start(opts = {}) {
   function dismount(c, thrown) {
     const h = W.chars.get(c.mount); c.mount = 0; if (h) { h.rider = 0; h.ride = null; h.dx = h.dz = 0; }
     if (h) { const rx = -Math.cos(h.yaw), rz = Math.sin(h.yaw); for (const [ox, oz] of [[rx, rz], [-rx, -rz], [-Math.sin(h.yaw), -Math.cos(h.yaw)]]) { const x = h.x + ox * 0.95, z = h.z + oz * 0.95; if (freeAt(x, z) !== null) { c.x = x; c.z = z; break; } } }
-    c.y = 0; c.vy = 0; ev({ k: 'mount', id: c.id, h: 0, thrown: thrown ? 1 : 0 });
+    c.y = Math.max(S.terrainH(c.x, c.z), S.WL - 1.2); c.vy = 0; ev({ k: 'mount', id: c.id, h: 0, thrown: thrown ? 1 : 0 });
   }
   function nearestPlant(c, r) { let best = null, bd = r; for (const p of W.plants.values()) { if (!p.ripe) continue; const d = Math.hypot(p.x - c.x, p.z - c.z); if (d < bd) { bd = d; best = p; } } return best; }
   function harvest(c, best) {
@@ -837,7 +847,8 @@ function start(opts = {}) {
       });
       if (blocked) return c.msg('Something is in the way.', 'info');
       if ([...W.structs.values()].filter(st => !st.built && st.owner === c.name).length >= 12) return c.msg('Finish some of your construction sites first (max 12).', 'info');
-      const st = addStruct({ type: m.type, x, z, rot, owner: c.name, slot });
+      const base = S.siteBase(m.type, x, z, rot); if (base === null) return c.msg('The ground there is too steep or too wet to build on.', 'info');
+      const st = addStruct({ type: m.type, x, y: base, z, rot, owner: c.name, slot });
       ev({ k: 'struct', s: structOut(st) }); c.msg(`${B.name} site placed. Bring the materials and press E next to it.`, 'good'); return;
     }
     if (Math.hypot(x - c.x, z - c.z) > 5.5) return c.msg('Too far away to place that.', 'info');
@@ -850,6 +861,7 @@ function start(opts = {}) {
       if (o.ob === 'struct' && W.structs.has(o.id) && Math.hypot(o.x - x, o.z - z) < o.r + B.r + 0.1) blocked = true;
     });
     if (blocked) return c.msg('Something is in the way.', 'info');
+    if (S.siteBase(m.type, x, z, rot) === null) return c.msg('The ground there is too steep or too wet to build on.', 'info');
     if ([...W.structs.values()].filter(st => !st.built && st.owner === c.name).length >= 5) return c.msg('Finish some of your construction sites first (max 5).', 'info');
     const st = addStruct({ type: m.type, x, z, rot: +m.rot || 0, owner: c.name });
     ev({ k: 'struct', s: structOut(st) }); c.msg(`${B.name} site placed. Bring the materials and press E next to it.`, 'good');
@@ -956,7 +968,7 @@ function start(opts = {}) {
     for (let k = 0; k < 40; k++) {
       const x = rand(-HALF + 5, HALF - 5), z = rand(-HALF + 5, HALF - 5); if (Math.hypot(x, z) < minD) continue;
       if (farFromPlayers && [...W.chars.values()].some(c => c.kind === 'player' && Math.hypot(c.x - x, c.z - z) < 28)) continue;
-      if (freeAt(x, z) !== 0) continue; let near2 = false; for (const st of W.structs.values()) if (Math.hypot(st.x - x, st.z - z) < 12) { near2 = true; break; } if (near2) continue;
+      if (freeAt(x, z) === null) continue; let near2 = false; for (const st of W.structs.values()) if (Math.hypot(st.x - x, st.z - z) < 12) { near2 = true; break; } if (near2) continue;
       return { x, z };
     }
     return null;
@@ -1190,8 +1202,15 @@ function start(opts = {}) {
   const navX = i => (i % NAV.n + 0.5) * NAV.cell - HALF, navZ = i => (Math.floor(i / NAV.n) + 0.5) * NAV.cell - HALF;
   function navMarkCircle(x, z, r) { const B = NAV.blocked, c = NAV.cell, i0 = Math.floor((x - r + HALF) / c), i1 = Math.floor((x + r + HALF) / c), j0 = Math.floor((z - r + HALF) / c), j1 = Math.floor((z + r + HALF) / c); for (let j = Math.max(0, j0); j <= Math.min(NAV.n - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(NAV.n - 1, i1); i++) { const cx = (i + 0.5) * c - HALF, cz = (j + 0.5) * c - HALF; if ((cx - x) ** 2 + (cz - z) ** 2 <= r * r) B[j * NAV.n + i] = 1; } }
   function navMarkBox(b, pad) { const B = NAV.blocked, c = NAV.cell; for (let j = Math.max(0, Math.floor((b.z0 - pad + HALF) / c)); j <= Math.min(NAV.n - 1, Math.floor((b.z1 + pad + HALF) / c)); j++) for (let i = Math.max(0, Math.floor((b.x0 - pad + HALF) / c)); i <= Math.min(NAV.n - 1, Math.floor((b.x1 + pad + HALF) / c)); i++) { const cx = (i + 0.5) * c - HALF, cz = (j + 0.5) * c - HALF; if (cx >= b.x0 - pad && cx <= b.x1 + pad && cz >= b.z0 - pad && cz <= b.z1 + pad) B[j * NAV.n + i] = 1; } }
+  let terrainNav = null;
+  function navTerrain() {
+    const T = new Uint8Array(NN), n = NAV.n, c = NAV.cell;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = (i + 0.5) * c - HALF, z = (j + 0.5) * c - HALF; if (S.waterDepth(x, z) > 0.95 || S.slopeAt(x, z) > S.MAX_SLOPE * 0.9) T[j * n + i] = 1; }
+    return T;
+  }
   function navBuild() {
-    NAV.blocked = new Uint8Array(NN);
+    if (!terrainNav) terrainNav = navTerrain();
+    NAV.blocked = new Uint8Array(terrainNav);
     for (const b of TOWN.boxes) navMarkBox(b, 0.3);
     for (const t of W.trees.values()) navMarkCircle(t.x, t.z, t.r + 0.32);
     for (const r of W.rocks.values()) navMarkCircle(r.x, r.z, r.s * 0.85 + 0.32);
@@ -1291,7 +1310,7 @@ function start(opts = {}) {
   function welcome(cl) {
     const chars = [...W.chars.values()].map(c => c.lookOut());
     send(cl, {
-      t: 'welcome', v: VERSION, protocol: S.PROTOCOL, name: serverName, time: W.time, dayLen: W.dayLen, tm: W.clock,
+      t: 'welcome', v: VERSION, protocol: S.PROTOCOL, name: serverName, seed: W.seed, time: W.time, dayLen: W.dayLen, tm: W.clock,
       trees: [...W.trees.values()].map(treeOut), rocks: [...W.rocks.values()].map(rockOut), items: [...W.items.values()].map(itemOut), chars,
       plants: [...W.plants.values()].map(plantOut), structs: [...W.structs.values()].map(structOut)
     });
@@ -1329,7 +1348,7 @@ function start(opts = {}) {
         if (m.arm !== undefined) setArmed(c, !!m.arm);
         if (m.roll) startRoll(c, m.roll);
         if (m.kick && !c.climb && !c.roll && c.kickT < 0 && !c.missing.has('legR') && !c.missing.has('shinR') && !c.carry && c.sta >= 6) { c.kickT = 0; c.kicked = false; c.spend(STA.kick); }
-        if (m.jump && !c.roll && !c.climb && c.y <= c.gy + 0.02 && c.sta >= 6 && !tryClimb(c, +m.fx || 0, +m.fz || 0) && !c.missing.has('legL') && !c.missing.has('legR') && !c.missing.has('shinL') && !c.missing.has('shinR')) { c.vy = STA.jumpVel * (c.carry && c.carry.type === 'log' ? 0.6 : 1); c.spend(STA.jump); c.band = null; }
+        if (m.jump && !c.roll && !c.climb && !c.swim && c.y <= c.gy + 0.02 && c.sta >= 6 && !tryClimb(c, +m.fx || 0, +m.fz || 0) && !c.missing.has('legL') && !c.missing.has('legR') && !c.missing.has('shinL') && !c.missing.has('shinR')) { c.vy = STA.jumpVel * (c.carry && c.carry.type === 'log' ? 0.6 : 1); c.spend(STA.jump); c.band = null; }
         if (m.use) useAction(c); if (m.drop) dropAction(c, m.drop === 'all');
       }
       return;
@@ -1469,9 +1488,16 @@ function start(opts = {}) {
       else if (c.staDelay > 0) c.staDelay -= dt;
       else if (c.sta < STA.max) c.sta = Math.min(STA.max, c.sta + (c.c.st === 'block' ? STA.regenBlock : STA.regen) * dt);
       if (!c.climb && !c.mount) {
-        c.gy = S.supportAt(c.x, c.z, c.y, standCands(c.x, c.z));
-        if (c.y > c.gy + 0.001 || c.vy > 0) { c.vy -= STA.grav * dt; c.y += c.vy * dt; if (c.y <= c.gy) { c.y = c.gy; c.vy = 0; } } else { c.y = c.gy; c.vy = 0; }
-        if (c.state !== 'active') { c.y = c.gy; c.vy = 0; }
+        const depth = S.waterDepth(c.x, c.z), wasSwim = c.swim; c.swim = depth > S.SWIM_DEPTH && c.alive;
+        if (c.swim) { c.gy = S.swimY(c.sp); c.y = c.gy; c.vy = 0; c.onGround = false; if (!wasSwim) { ev({ k: 'splash', x: r2(c.x), z: r2(c.z), big: 1 }); c.c.st = 'idle'; c.drawing = false; c.band = null; c.roll = null; } }
+        else {
+          c.gy = S.supportAt(c.x, c.z, c.y, standCands(c.x, c.z));
+          if (c.onGround && c.vy <= 0 && c.y > c.gy && c.y - c.gy < 0.5) c.y = c.gy;   // follow the ground down slopes instead of hopping
+          if (c.y > c.gy + 0.001 || c.vy > 0) { c.vy -= STA.grav * dt; c.y += c.vy * dt; if (c.y <= c.gy) { const v = c.vy; c.y = c.gy; c.vy = 0; if (v < -10.5 && !c.sp && c.alive) fallHurt(c, -v); } } else { c.y = c.gy; c.vy = 0; }
+          if (c.state !== 'active') { c.y = c.gy; c.vy = 0; }
+          c.onGround = c.y <= c.gy + 0.001;
+        }
+        if (c.swim && c.alive && !c.sp) { const mv = Math.hypot(c.vx, c.vz) > 0.3; c.sta = Math.max(0, c.sta - (mv ? 3.5 : 1) * dt); c.staDelay = 1; if (c.sta <= 0) { c.drownT = (c.drownT || 0) + dt; if (c.drownT > 1) { c.drownT = 0; hurt(c, null, { dmg: 7, kind: 'blunt', dism: 0, knock: 0, dx: 0, dz: 0, seg: 'head', drown: 1 }); } } }
       }
       if (c.state === 'kd') { c.stateT -= dt; if (c.stateT <= 0) { c.state = 'active'; c.c.st = 'idle'; c.youDirty = true; ev({ k: 'up', t: c.id }); } }
       if (c.alive && c.bleed > 0) { c.hp -= c.bleed * dt; c.youDirty = true; if (c.hp <= 0) die(c, c.lastHit, 0, 0, 1); }
@@ -1498,7 +1524,7 @@ function start(opts = {}) {
   }
   function charRow(c) {
     const cc = c.c; const carry = c.carry ? (c.carry.type === 'log' ? 20 : c.carry.n) : 0;
-    const flags = (c.flagT > 0 ? 1 : 0) | (c.cower ? 2 : 0) | (c.panic ? 4 : 0) | (c.crouch ? 8 : 0) | (c.armed ? 16 : 0) | (c.band ? 32 : 0) | (c.sleep ? 64 : 0) | (c.owner ? 128 : 0);
+    const flags = (c.flagT > 0 ? 1 : 0) | (c.cower ? 2 : 0) | (c.panic ? 4 : 0) | (c.crouch ? 8 : 0) | (c.armed ? 16 : 0) | (c.band ? 32 : 0) | (c.sleep ? 64 : 0) | (c.owner ? 128 : 0) | (c.swim ? 256 : 0);
     return [c.id, r2(c.x), r2(c.z), r2(c.yaw), r2(c.vx), r2(c.vz), ST[c.state], CST[cc.st] || 0, DIRS.indexOf(cc.st === 'block' ? cc.bdir : cc.dir), r2(cc.dur ? (cc.t + (cc.st === 'windup' ? cc.charge : 0)) / cc.dur : 0), r2(cc.dur), DIRS.indexOf(cc.bdir), Math.max(0, Math.round(c.hp / c.maxHp * 100)), carry, flags, c.kickT >= 0 ? r2(c.kickT) : -1, r2(c.y),
       c.drawing ? r2(Math.min(1, c.drawT / ((WEAPONS[c.equip.main] || {}).draw || 1))) : -1, (c.loaded ? 1 : 0) | (c.frozenT > 0 ? 2 : 0) | (c.burnT > 0 ? 4 : 0), r2(c.gy), c.climb ? r2(Math.min(1, c.climb.t / c.climb.dur)) : -1, c.roll ? r2(c.roll.t / ROLL.dur) : -1, c.mount || c.rider || 0];
   }

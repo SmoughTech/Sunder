@@ -339,7 +339,7 @@ function start(opts = {}) {
     if (cc.st === 'windup' && cc.t >= cc.dur) {
       if (c.ai && c.ai.holdT > 0) { c.ai.holdT -= dt; cc.held = c.ai.holdT > 0; } else if (c.ai) cc.held = false;
       if (cc.held && cc.charge < 1.6 && c.sta > 0) { cc.charge += dt; cc.t = cc.dur; c.sta = Math.max(0, c.sta - 8 * dt); c.staDelay = 0.5; }
-      else { cc.power = 1 + 0.6 * Math.min(1, cc.charge / 0.8); cc.st = 'strike'; cc.t = 0; cc.dur = (c.wid ? 0.17 : 0.12) / w.speed; cc.resolved = false; if (cc.charge > 0.3) ev({ k: 'heavy', id: c.id }); }
+      else { const ch = Math.min(1, cc.charge / 0.8); cc.power = c.kind === 'player' ? 0.55 + 1.05 * ch : 1 + 0.6 * ch; cc.st = 'strike'; cc.t = 0; cc.dur = (c.wid ? 0.17 : 0.12) / w.speed; cc.resolved = false; if (cc.charge > 0.3) ev({ k: 'heavy', id: c.id }); }
     }
     else if (cc.st === 'strike') { if (!cc.resolved && cc.t >= cc.dur * 0.5) { cc.resolved = true; resolveStrike(c); } if (cc.st === 'strike' && cc.t >= cc.dur) { cc.st = 'recover'; cc.t = 0; cc.dur = 0.3 / w.speed; } }
     else if ((cc.st === 'recover' || cc.st === 'stagger') && cc.t >= cc.dur) { cc.st = 'idle'; cc.t = 0; }
@@ -1728,20 +1728,20 @@ function start(opts = {}) {
     projs.push(p); ev({ k: 'proj', id: p.id, type, o: c.id, x: r2(p.x), y: r2(p.y), z: r2(p.z), vx: r2(p.vx), vy: r2(p.vy), vz: r2(p.vz), g });
   }
   class BossAI {
-    constructor(c, poi, bossKey) { this.c = c; this.poi = poi; this.key = bossKey; this.moves = (S.BOSS_MOVES[bossKey] || []).map(m => Object.assign({ cdT: rand(1.5, m.cd * 0.6) }, m)); this.target = null; this.scanT = 0; this.cast = null; this.cd = 0; this.home = { x: poi.x, z: poi.z };
+    constructor(c, poi, bossKey) { this.L = 30; this.c = c; this.poi = poi; this.key = bossKey; this.moves = (S.BOSS_MOVES[bossKey] || []).map(m => Object.assign({ cdT: rand(1.5, m.cd * 0.6) }, m)); this.target = null; this.scanT = 0; this.cast = null; this.cd = 0; this.home = { x: poi.x, z: poi.z };
       if (!c.sp) this.fighter = new FighterAI(c, { skill: 0.75, windup: 0.58, aggr: 1.2, post: [poi.x + 2, poi.z, 0], range: 16 }); }
     onHit(a) { if (a && a.alive && a !== this.c && !a.sp) this.target = a; if (this.fighter) this.fighter.onHit(a); }
     onMaimed() {}
     onDeath(killer) { poiBossDied(this.poi, killer); }
-    pickTarget() { let best = null, bd = 20; for (const t of W.chars.values()) { if (!t.alive || t.sp || t.team === 'bandit' || t === this.c || (t.kind !== 'player' && !t.settle)) continue; const d = Math.hypot(t.x - this.c.x, t.z - this.c.z); if (d < bd && Math.hypot(t.x - this.home.x, t.z - this.home.z) < 32) { bd = d; best = t; } } return best; }
+    pickTarget() { let best = null, bd = this.L > 30 ? 60 : 20; for (const t of W.chars.values()) { if (!t.alive || t.sp || t.team === 'bandit' || t === this.c || (t.kind !== 'player' && !t.settle)) continue; const d = Math.hypot(t.x - this.c.x, t.z - this.c.z); if (d < bd && Math.hypot(t.x - this.home.x, t.z - this.home.z) < this.L + 2) { bd = d; best = t; } } return best; }
     update(dt) {
       const c = this.c; if (c.state !== 'active' || !c.alive) return; const SP = SPECIES[c.sp] || {};
       if (c.kickT >= 0) { c.kickT += dt; if (c.kickT > 0.45) c.kickT = -1; }
       if (this.biteT > 0) { this.biteT -= dt; if (this.biteT <= 0) this.swing(); }
-      this.scanT -= dt; if (this.scanT <= 0) { this.scanT = 0.5; const t = this.target; if (!t || !t.alive || !W.chars.has(t.id) || Math.hypot(t.x - this.home.x, t.z - this.home.z) > 34) this.target = this.pickTarget(); }
+      this.scanT -= dt; if (this.scanT <= 0) { this.scanT = 0.5; const t = this.target; if (!t || !t.alive || !W.chars.has(t.id) || Math.hypot(t.x - this.home.x, t.z - this.home.z) > this.L + 4) this.target = this.pickTarget(); }
       const hd = Math.hypot(c.x - this.home.x, c.z - this.home.z), t = this.target;
       // leash: too far from home, or nobody to fight -> go home and recover
-      if (!t || hd > 30) { this.cast = null; c.casting = 0; if (hd > 30) this.target = null; if (hd > 2.5) { pathSteer(c, this, this.home.x, this.home.z, c.sp ? SP.run * 0.7 : 3.2); c.faceYaw = Math.atan2(c.dx, c.dz); } else { c.dx = c.dz = 0; c.hp = Math.min(c.maxHp, c.hp + c.maxHp * 0.05 * dt); } return; }
+      if (!t || hd > this.L) { this.cast = null; c.casting = 0; if (hd > this.L) this.target = null; if (hd > 2.5) { pathSteer(c, this, this.home.x, this.home.z, c.sp ? SP.run * 0.7 : 3.2); c.faceYaw = Math.atan2(c.dx, c.dz); } else { c.dx = c.dz = 0; c.hp = Math.min(c.maxHp, c.hp + c.maxHp * 0.05 * dt); } return; }
       const dx = t.x - c.x, dz = t.z - c.z, d = Math.hypot(dx, dz) || 0.01;
       // a move in progress
       if (this.cast) {
@@ -2221,7 +2221,12 @@ function start(opts = {}) {
     const m = spawnNpc(kind, p.x + rand(-0.8, 0.8), p.z + rand(-0.8, 0.8), { post: [mid.x, mid.z, 0], route: null }); m.dun = d.id; m.team = 'undead'; m.dunTier = d.tier; m.dunK = K * (boss ? 1.2 : 1);
     m.maxHp = m.hp = Math.round(m.maxHp * K * (boss ? 3.2 : 1)); m.dmgMul = (m.dmgMul || 1) * (boss ? 1.3 + 0.15 * (d.tier - 1) : 1 + 0.15 * (d.tier - 1)); m.ai.range = 45; m.ai.leash = 80;
     const pl = [...W.chars.values()].filter(c => c.kind === 'player' && c.alive && dunAt(c.x) === d); if (pl.length) m.ai.target = pick(pl);
-    if (boss) { m.dunBoss = true; m.name = 'Warden of the Deep'; lookChanged(m); d.bossId = m.id; } ev({ k: 'zdust', x: r2(m.x), z: r2(m.z), rise: 1 }); d.mobs.push(m.id); return m;
+    if (boss) { // a huge armored revenant with a crown of iron, its own moves, and a leash as wide as the arena
+      m.dunBoss = true; m.name = 'Warden of the Deep'; m.ghostly = false; m.rad = 0.55; m.spd = Math.max(m.spd || 1, 1.05);
+      m.app = Object.assign({}, m.app, { race: 'warden', skin: [0x6f7c80, 0x5a6a74, 0x7a6a70, 0x4a5a6a, 0x6a5a52][d.tier - 1] || 0x6f7c80 });
+      m.equip = { main: d.tier >= 3 ? 'greatsword' : 'warhammer', off: null, chest: d.tier >= 3 ? 'plate' : 'chainmail', legs: d.tier >= 3 ? 'greaves' : 'pants_leather', hands: 'gauntlets', feet: 'sabatons', head: null, back: 'cape_red' };
+      m.ai = new BossAI(m, { x: mid.x, z: mid.z }, 'warden'); m.ai.L = 60; if (m.ai.fighter) { m.ai.fighter.range = 60; m.ai.fighter.leash = 90; m.ai.fighter.post = [mid.x, mid.z, 0]; } for (const mv of m.ai.moves) mv.dmg = Math.round(mv.dmg * (1 + 0.2 * (d.tier - 1)));
+      lookChanged(m); d.bossId = m.id; } ev({ k: 'zdust', x: r2(m.x), z: r2(m.z), rise: 1 }); d.mobs.push(m.id); return m;
   }
   function stepArena(d) {
     if (d.done) return; const inside = [...W.chars.values()].filter(c => c.kind === 'player' && c.alive && dunAt(c.x) === d); if (!inside.length) return;

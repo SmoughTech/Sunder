@@ -443,7 +443,7 @@ const UI = {
     const d = y.equip.main ? ITEMS[y.equip.main] : null; $('wicon').src = d ? icon(d.id) : ''; $('wicon').style.visibility = d ? 'visible' : 'hidden';
     $('wname').textContent = d ? d.name : 'Bare hands';
     $('whint').textContent = !d ? 'Punch, kick, carry. Craft in your inventory (I).' : y.equip.main === 'stone_axe' ? 'LMB chop trees, branches and logs' : y.equip.main === 'stone_pick' ? 'LMB break boulders into stones' : d.wtype === 'bow' ? 'Hold LMB to draw, release to shoot' : d.wtype === 'xbow' ? 'LMB to fire · reloads automatically' : d.wtype === 'wand' ? (d.desc || 'LMB to cast') : 'LMB attack (hold to charge) · RMB block · Q feint';
-    { const wd = y.equip.main && SH.WEAPONS[y.equip.main]; if (wd && (wd.ranged === 'bow' || wd.ranged === 'xbow' || wd.ranged === 'gun')) { const kind = wd.ranged; let n = 0; for (const q of y.inv) if (q && SH.AMMO[q.id] && SH.AMMO[q.id].for === kind) n += q.n; $('whint').textContent += ` · ${kind === 'bow' ? 'arrows' : kind === 'gun' ? 'iron balls' : 'bolts'}: ${n}${n ? '' : ' (craft some!)'}${kind === 'bow' ? ' · hold to draw fully, holding drains stamina' : ''}`; } }
+    { const wd = y.equip.main && SH.WEAPONS[y.equip.main]; if (wd && (wd.ranged === 'bow' || wd.ranged === 'xbow' || wd.ranged === 'gun')) { const kind = wd.ranged; let n = 0; for (const q of y.inv) if (q && SH.AMMO[q.id] && SH.AMMO[q.id].for === kind) n += q.n; const sel = y.ammoSel && y.ammoSel[kind]; const sn = sel ? y.inv.reduce((a, q) => a + (q && q.id === sel ? q.n : 0), 0) : 0; $('whint').textContent += ` · ${kind === 'bow' ? 'arrows' : kind === 'gun' ? 'iron balls' : 'bolts'}: ${n}${n ? '' : ' (craft some!)'}${sel && sn ? ` · shooting ${ITEMS[sel] ? ITEMS[sel].name : sel}s (B to switch)` : kind !== 'gun' && n ? ' · B picks ammo' : ''}${kind === 'bow' ? ' · hold to draw fully, holding drains stamina' : ''}`; } }
     if (this.craftOpen) this.renderCraft();
     if (G.invOpen) refreshDoll();
   }
@@ -494,6 +494,7 @@ function interactPrompt(c, y) {
   if (c.sleeping) return 'Sleeping (healing) · <kbd>F</kbd> or move to get up';
   if (c.state !== 'active' || G.invOpen) return null;
   let best = null, bd = 1e9; const put = (d, t) => { if (d < bd) { bd = d; best = t; } };
+  for (const s of Structs.map.values()) if (s.burn && Math.hypot(s.x - c.pos.x, s.z - c.pos.z) < 3) { put(0.05, `<kbd>F</kbd> Douse the fire${Net.you && Net.you.inv.some(q => q && q.id === 'bucket_water') ? '' : ' (you need a bucket of water)'}`); break; }
   { const d = Math.hypot(c.pos.x - 0, c.pos.z + 3.6); if (d < 2.4) { const T = TownCap.st || {}; put(d - 1, `<kbd>F</kbd> Town standard · ${T.owner ? `held by ${T.owner} (level ${T.level})` : 'Old Town, held by no one'}`); } }
   const pl = Plants.nearest(c.pos.x, c.pos.z, 1.6); if (pl) put(Math.hypot(pl.x - c.pos.x, pl.z - c.pos.z), null);
   const site = Structs.nearest(c.pos.x, c.pos.z, 1.8, s => !s.built); if (site) put(Math.max(0, Math.hypot(site.x - c.pos.x, site.z - c.pos.z) - site.r) + 0.2, null);
@@ -643,6 +644,7 @@ addEventListener('keydown', e => {
     case 'Escape': if (Level.open) Level.toggle(false); else if (UI.storeId) UI.closeStore(); else if (Social.mapOpen) Social.toggleMap(false); else if (Social.menuFor) Social.closeMenu(); else if (UI.lootOpen) UI.closeLoot(); else if (Build.type) Build.cancel(); else if (UI.fireId) UI.closeFire(); else if (G.invOpen) UI.toggleInv(false); else if (UI.craftOpen) UI.toggleCraft(false); else if (!$('helpPanel').classList.contains('hidden')) $('helpPanel').classList.add('hidden'); else Menu.toggle(true); break;
     case 'KeyC': if (!G.invOpen) queueAction('kick', 1); break;
     case 'KeyH': $('helpPanel').classList.toggle('hidden'); break;
+    case 'KeyB': send({ t: 'inv', op: 'ammo' }); break;
     case 'KeyP': if (Net.you && Net.you.arrows) send({ t: 'inv', op: 'pull' }); else feed('There is nothing stuck in you.', 'info'); break;
     case 'KeyN': { const s = UI.bedNear && Structs.map.get(UI.bedNear); if (s && s.type === 'bed' && Net.chars.get(Net.myId) && Math.hypot(s.x - Net.chars.get(Net.myId).c.pos.x, s.z - Net.chars.get(Net.myId).c.pos.z) < 2.5) send({ t: 'bed', id: s.id, op: 'list' }); break; }
     case 'KeyV': G.camYaw = 0; break;

@@ -363,6 +363,8 @@ defItem('iron_rod', { name: 'Iron Rod', slot: null, cat: 'Metal', desc: 'Shafts 
 defItem('arrow_crude', { name: 'Crude Arrow', slot: null, cat: 'Ammo', desc: 'For bows. Flies wild and hits soft.' });
 defItem('arrow_feather', { name: 'Fletched Arrow', slot: null, cat: 'Ammo', desc: 'For bows. Accurate.' });
 defItem('arrow_iron', { name: 'Iron Arrow', slot: null, cat: 'Ammo', desc: 'For bows. Accurate and hits 30% harder.' });
+defItem('arrow_fire', { name: 'Fire Arrow', slot: null, cat: 'Ammo', desc: 'For bows. Lit as you loose it: sets people, beasts and wooden buildings on fire. Press B with a bow in hand to shoot these.' });
+defItem('bolt_fire', { name: 'Fire Bolt', slot: null, cat: 'Ammo', desc: 'For crossbows. Sets people, beasts and wooden buildings on fire. Press B with a crossbow in hand to shoot these.' });
 defItem('bolt_crude', { name: 'Crude Bolt', slot: null, cat: 'Ammo', desc: 'For crossbows. Flies wild.' });
 defItem('bolt_feather', { name: 'Fletched Bolt', slot: null, cat: 'Ammo', desc: 'For crossbows. Accurate.' });
 defItem('bolt_iron', { name: 'Iron Bolt', slot: null, cat: 'Ammo', desc: 'For crossbows. Accurate and hits 30% harder.' });

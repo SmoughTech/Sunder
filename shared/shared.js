@@ -171,7 +171,7 @@
     essence_i1: { name: 'Incorporeal Essence I', stack: 20, kind: 'res', tier: 1 }, essence_i2: { name: 'Incorporeal Essence II', stack: 20, kind: 'res', tier: 2 }, essence_i3: { name: 'Incorporeal Essence III', stack: 20, kind: 'res', tier: 3 }, essence_i4: { name: 'Incorporeal Essence IV', stack: 20, kind: 'res', tier: 4 }, essence_i5: { name: 'Incorporeal Essence V', stack: 20, kind: 'res', tier: 5 },
     portal_key_1: { name: 'Portal Key I', stack: 5, kind: 'key', tier: 1 }, portal_key_2: { name: 'Portal Key II', stack: 5, kind: 'key', tier: 2 }, portal_key_3: { name: 'Portal Key III', stack: 5, kind: 'key', tier: 3 }, portal_key_4: { name: 'Portal Key IV', stack: 5, kind: 'key', tier: 4 }, portal_key_5: { name: 'Portal Key V', stack: 5, kind: 'key', tier: 5 },
     gold_coin: { name: 'Gold Coin', stack: 999, kind: 'res' }, silver_coin: { name: 'Silver Coin', stack: 999, kind: 'res' },
-    arrow_crude: { name: 'Crude Arrow', stack: 50, kind: 'ammo' }, arrow_feather: { name: 'Fletched Arrow', stack: 50, kind: 'ammo' }, arrow_iron: { name: 'Iron Arrow', stack: 50, kind: 'ammo' },
+    arrow_crude: { name: 'Crude Arrow', stack: 50, kind: 'ammo' }, arrow_feather: { name: 'Fletched Arrow', stack: 50, kind: 'ammo' }, arrow_iron: { name: 'Iron Arrow', stack: 50, kind: 'ammo' }, arrow_fire: { name: 'Fire Arrow', stack: 50, kind: 'ammo' }, bolt_fire: { name: 'Fire Bolt', stack: 50, kind: 'ammo' },
     bolt_crude: { name: 'Crude Bolt', stack: 50, kind: 'ammo' }, bolt_feather: { name: 'Fletched Bolt', stack: 50, kind: 'ammo' }, bolt_iron: { name: 'Iron Bolt', stack: 50, kind: 'ammo' },
     minotaur_horn: { name: 'Minotaur Horn', stack: 5, kind: 'res', trophy: true }, giant_tooth: { name: "Giant's Tooth", stack: 5, kind: 'res', trophy: true },
     eye_lens: { name: 'Giant Eye Lens', stack: 5, kind: 'res', trophy: true }, centaur_hoof: { name: 'Centaur Hoof', stack: 5, kind: 'res', trophy: true }, knight_sigil: { name: "Black Knight's Sigil", stack: 5, kind: 'res', trophy: true },
@@ -259,6 +259,8 @@
     { id: 'jerkin', name: 'Leather Jerkin', needs: { deer_hide: 3, fiber: 4 }, station: 'table', desc: 'Stitched from deer hide.' },
     { id: 'hood', name: 'Fur Hood', needs: { rabbit_pelt: 3 }, station: 'table', desc: 'Sewn from rabbit pelts.' },
     { id: 'cape_lion', name: 'Lion Pelt Cape', needs: { lion_pelt: 1, fiber: 2 }, station: 'table', desc: 'Proof you won.' },
+    { id: 'arrow_fire', name: 'Fire Arrows ×10', needs: { arrow_crude: 10, fiber: 4, charcoal: 1 }, out: 10, station: 'fire', desc: 'Pitch-soaked rags on crude arrows, lit as you loose them. They set people, beasts and wooden buildings alight. Pick them with B.' },
+    { id: 'bolt_fire', name: 'Fire Bolts ×10', needs: { bolt_crude: 10, fiber: 4, charcoal: 1 }, out: 10, station: 'fire', desc: 'Pitch-soaked rags on crude bolts. They set people, beasts and wooden buildings alight. Pick them with B.' },
     { id: 'arrow_crude', name: 'Crude Arrows ×10', needs: { branch: 4, stone: 2 }, out: 10, desc: 'A sharpened stick. Flies wild and hits soft.' },
     { id: 'arrow_feather', name: 'Fletched Arrows ×10', needs: { branch: 4, stone: 2, feather: 5 }, out: 10, desc: 'Feathers keep it straight. Accurate.' },
     { id: 'arrow_iron', name: 'Iron Arrows ×10', needs: { iron_rod: 3, feather: 5 }, out: 10, desc: 'Iron shaft and head. Accurate and hits hard.' },
@@ -381,6 +383,7 @@
   const STA = { max: 100, regen: 20, regenBlock: 7, delay: 0.9, sprint: 14, jump: 12, kick: 12, roll: 16, jumpVel: 5.7, grav: 16, attack: w => 5 + w.dmg * 0.22, blocked: dmg => 6 + dmg * 0.35 };
   /* ammunition: bows shoot arrows, crossbows shoot bolts; the best you carry is used first */
   const AMMO = {
+    arrow_fire: { for: 'bow', dmg: 0.8, spread: 0.012, rank: 0, keep: 0, fire: 1 }, bolt_fire: { for: 'xbow', dmg: 0.85, spread: 0.01, rank: 0, keep: 0, fire: 1 },
     arrow_iron: { for: 'bow', dmg: 1.3, spread: 0.004, rank: 3, keep: 0.85 }, arrow_feather: { for: 'bow', dmg: 1.0, spread: 0.007, rank: 2, keep: 0.7 }, arrow_crude: { for: 'bow', dmg: 0.7, spread: 0.075, rank: 1, keep: 0.55 },
     bolt_iron: { for: 'xbow', dmg: 1.3, spread: 0.003, rank: 3, keep: 0.85 }, iron_ball: { for: 'gun', dmg: 1, spread: 0, rank: 1 }, bolt_feather: { for: 'xbow', dmg: 1.0, spread: 0.006, rank: 2, keep: 0.7 }, bolt_crude: { for: 'xbow', dmg: 0.7, spread: 0.06, rank: 1, keep: 0.55 }
   };

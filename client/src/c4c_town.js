@@ -120,14 +120,15 @@ const Shots = {
     else if (e.type === 'spark') { mesh = new THREE.Group(); mesh.add(mk(sph(0.16, 10), mat(0xd0c0ff, { emissive: 0x8a6aff }))); mesh.add(glowSprite(0x9a7aff, 1.3)); }
     else if (e.type === 'fire') { mesh = new THREE.Group(); mesh.add(mk(sph(0.07, 8), mat(0xffa040, { emissive: 0xff6a1a }))); mesh.add(glowSprite(0xff7a2a, 0.55)); }
     else { mesh = new THREE.Group(); const c = mk(cone(0.05, 0.32, 6), MAT_ICE); c.position.y = -0.16; mesh.add(c); mesh.add(glowSprite(0x8fe3ff, 0.5)); }
-    const s = { id: e.id, type: e.type, mesh, pos: new V3(e.x, e.y, e.z), vel: new V3(e.vx, e.vy, e.vz), g: e.g, age: 0 };
+    if (e.fire && mesh) { mesh.add(glowSprite(0xff7a2a, 0.5)); }
+    const s = { id: e.id, type: e.type, mesh, pos: new V3(e.x, e.y, e.z), vel: new V3(e.vx, e.vy, e.vz), g: e.g, age: 0, fire: !!e.fire };
     scene.add(mesh); this.orient(s); this.map.set(e.id, s);
     const o = Net.chars.get(e.o); if (o && (e.type === 'arrow' || e.type === 'bolt')) SFX.twang(o.c.joints.haL);
   },
   orient(s) { orientTo(s.mesh, s.pos, _pa2.copy(s.pos).add(s.vel), UP); },
   step(dt) {
     for (const s of this.map.values()) {
-      s.vel.y -= s.g * dt; s.pos.addScaledVector(s.vel, dt); s.age += dt; this.orient(s);
+      s.vel.y -= s.g * dt; s.pos.addScaledVector(s.vel, dt); s.age += dt; this.orient(s); if (s.fire && Math.random() < 0.7) FXS.spawn(s.pos.clone(), rand(-0.2, 0.2), rand(0.2, 0.6), rand(-0.2, 0.2), pick([0xff7a20, 0xffb040]), rand(0.25, 0.45));
       if (s.type === 'fire' && Math.random() < 0.9) FXB.spawn(s.pos, rand(-0.3, 0.3), rand(0, 0.5), rand(-0.3, 0.3), pick([0xff7a1a, 0xffa030, 0xff4a10]), rand(0.2, 0.45), -1);
       else if (s.type === 'ice') FXS.spawn(s.pos, rand(-0.2, 0.2), rand(-0.2, 0.2), rand(-0.2, 0.2), 0xbff0ff, 0.3);
       if (s.age > 5) this.drop(s.id);

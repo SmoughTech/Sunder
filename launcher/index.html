@@ -113,6 +113,10 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
 {
   // Notes for builds already installed. New release notes come from the GitHub release text.
   const LOCAL_NOTES = [
+    { v: '0.33.0', items: [
+      'Arrows, bolts and other shots work inside portal arenas again. The server thought they had left the world and stopped them as soon as they were fired.',
+      'Bodies knocked flying now end up where you see them land, on the server too, so they no longer jump back to where they died, and their loot bag drops where the body is.',
+    ] },
     { v: '0.32.0', items: [
       'Arrows and bolts that hit you stay in you until you pull them out with P. Each one slows you a little. Pulling one hurts a bit, and you keep the shaft if it did not snap.',
       'Arrows stuck in the ground and walls disappear after a minute. Ones in shields and creatures disappear after three minutes.',

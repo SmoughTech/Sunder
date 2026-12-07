@@ -478,6 +478,8 @@ function start(opts = {}) {
   }
   function die(t, killer, dx, dz, f) {
     if (!t.alive) return; t.state = 'dead'; t.hp = 0; t.c.st = 'idle'; t.deadT = 0; t.bleed = 0; t.youDirty = true;
+    // the body flies about as far as the client's ragdoll does, so the corpse, its loot and its name tag end up where you see it land
+    { const L = Math.hypot(dx || 0, dz || 0); if (L > 0.01 && !t.sp && !t.mount && (t.x > S.DUN.x || NAV.blocked)) { const ux = dx / L, uz = dz / L, D = Math.min(4.5, 0.45 * (f || 2) * Math.min(1, L)); let k = 0; for (let q = 0.25; q <= D + 1e-6; q += 0.25) { const nx = t.x + ux * q, nz = t.z + uz * q; if (blockedAt(nx, nz) || (nx <= S.DUN.x && S.waterDepth(nx, nz) > 0.6)) break; k = q; } if (k > 0) { t.x += ux * k; t.z += uz * k; t.y = t.gy = S.supportAt(t.x, t.z, t.y + 0.4, standCands(t.x, t.z)); t.vx = t.vz = 0; } } }
     if (t.mount) dismount(t, true); if (t.rider) { const r = W.chars.get(t.rider); if (r) dismount(r, true); } t.sleep = null;
     ev({ k: 'die', t: t.id, dx: r2(dx || 0), dz: r2(dz || 0), f: r2(f || 2) }); if (t.grab) endGrab(t);
     killXp(t, killer); dropEssence(t, killer); if (t.dunBoss) dunBossDied(t); if (t.kind === 'player' && t.prog && t.prog.xp > 0) { t.prog.xp = 0; sendProg(t); }
@@ -576,7 +578,7 @@ function start(opts = {}) {
         const q = axisHit(p0, p1, c.x, c.z); if (q.d < R + c.rad - 0.3 + (c.sp ? 0.18 : 0) && q.y > 0.1 + cy && q.y < top + cy) { const dd = (q.x - p0.x) ** 2 + (q.z - p0.z) ** 2; if (dd < hd) { hd = dd; hit = { c, q }; } }
       }
       // swept test against the world, so fast arrows can't skip through thin walls between ticks
-      const sdx = p1.x - p0.x, sdz = p1.z - p0.z, L = Math.hypot(sdx, sdz); const pg = S.terrainH(p.x, p.z); let tw = (p.y <= Math.max(pg + 0.02, S.WL) || p.life <= 0 || Math.abs(p.x) > HALF || Math.abs(p.z) > HALF) ? 1 : 2; if (p.y <= S.WL && pg < S.WL) p.wet = true;
+      const sdx = p1.x - p0.x, sdz = p1.z - p0.z, L = Math.hypot(sdx, sdz); const pg = S.terrainH(p.x, p.z); let tw = (p.y <= Math.max(pg + 0.02, S.WL) || p.life <= 0 || (p.x <= S.DUN.x && (Math.abs(p.x) > HALF || Math.abs(p.z) > HALF))) ? 1 : 2; if (p.y <= S.WL && pg < S.WL) p.wet = true;
       near((p0.x + p1.x) / 2, (p0.z + p1.z) / 2, L / 2 + 1.6, o => {
         let t = null;
         if (o.ob === 'box') { if (boxLive(o)) t = segBox(p0, p1, o); }

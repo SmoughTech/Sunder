@@ -1,7 +1,6 @@
 // Sunder — desktop shell: launcher window, auto-updater, game window.
 const { app, BrowserWindow, ipcMain, shell, Menu } = require('electron');
 const path = require('path');
-const os = require('os');
 const { autoUpdater } = require('electron-updater');
 
 // Let the game's synthesized audio start without an extra click.
@@ -11,7 +10,6 @@ let launcherWin = null;
 let gameWin = null;
 let lastStatus = { state: 'idle' };
 let updateReady = false;
-let hosted = null; // local game server started from the launcher
 
 function sendStatus(status) {
   lastStatus = status;
@@ -75,22 +73,6 @@ function setupUpdater() {
 
 ipcMain.handle('get-info', () => ({ version: app.getVersion(), status: lastStatus, packaged: app.isPackaged }));
 ipcMain.on('play', (e, q) => createGame({ server: String((q && q.server) || ''), launch: '1' }));
-function lanAddresses() {
-  const out = []; for (const list of Object.values(os.networkInterfaces())) for (const a of list || []) if (a.family === 'IPv4' && !a.internal) out.push(a.address);
-  return out;
-}
-ipcMain.handle('host', (e, opts) => new Promise(resolve => {
-  const port = (opts && +opts.port) || 7777;
-  if (hosted) return resolve({ ok: true, url: `ws://127.0.0.1:${hosted.port}`, lan: lanAddresses().map(a => `ws://${a}:${hosted.port}`) });
-  try {
-    const { start } = require('./server/server.js');
-    const srv = start({
-      port, save: path.join(app.getPath('userData'), 'world.json'), name: (opts && opts.name) || 'Hosted world',
-      onListening: () => { hosted = srv; resolve({ ok: true, url: `ws://127.0.0.1:${port}`, lan: lanAddresses().map(a => `ws://${a}:${port}`) }); },
-      onError: err => resolve({ ok: false, error: err.code === 'EADDRINUSE' ? `Port ${port} is already in use (is another Sunder server running?).` : err.message })
-    });
-  } catch (err) { resolve({ ok: false, error: err.message }); }
-}));
 ipcMain.on('check-updates', () => { if (app.isPackaged) autoUpdater.checkForUpdates().catch(() => {}); });
 ipcMain.on('install-update', () => { if (updateReady) autoUpdater.quitAndInstall(false, true); });
 ipcMain.on('open-external', (e, url) => { if (/^https:\/\//.test(url)) shell.openExternal(url); });
@@ -103,7 +85,6 @@ ipcMain.on('game-res', (e, o) => {
   gameWin.setContentSize(w, h); gameWin.center();
 });
 ipcMain.on('game-leave', () => { if (gameWin) gameWin.close(); });
-app.on('before-quit', () => { if (hosted) { try { hosted.stop(); } catch (e) { } hosted = null; } });
 
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) app.quit();

@@ -113,3 +113,28 @@ const Aim = {
     this.mark.visible = hit || n > 1; this.mark.position.set(B[(n - 1) * 3], B[(n - 1) * 3 + 1], B[(n - 1) * 3 + 2]); this.mark.material.color.set(this.hover ? 0xffd060 : 0xd0d0d0);
   }
 };
+
+/* ================= CHARACTER SELECT: five slots ================= */
+const CharSel = {
+  list: [], auto: null, pendingPlay: null,
+  show(m) {
+    this.list = m.list; $('connect').classList.add('hidden'); $('death').classList.add('hidden'); $('charsel').classList.remove('hidden'); Net.connected = false; Net.you = null; G.player = null;
+    $('hotbar').classList.add('hidden'); $('abilbar').classList.add('hidden'); $('xpwrap').classList.add('hidden'); Level.toggle(false);
+    $('csErr').textContent = m.err || ''; $('csTag').textContent = `Pick a character or make a new one (${m.list.length}/${m.max} slots). Each character keeps its own race, level, class, cards and gear.`;
+    const play = this.pendingPlay && m.list.find(c => c.name.toLowerCase() === this.pendingPlay.toLowerCase()); this.pendingPlay = null;
+    if (play && !m.err) return send({ t: 'play', name: play.name });
+    if (UI.autoName) { const a = UI.autoName; UI.autoName = null; const c = m.list.find(x => x.name.toLowerCase() === a.toLowerCase()); if (c) return send({ t: 'play', name: c.name }); if (!c) { $('cName').value = a; return $('csCreate').click(); } }
+    this.showNew(!m.list.length && !m.err ? true : $('csNew').classList.contains('hidden') ? false : !!m.err);
+    this.render(m);
+  },
+  showNew(on) { $('csNew').classList.toggle('hidden', !on); $('csSlots').classList.toggle('hidden', on); if (on) setTimeout(() => $('cName').focus(), 50); },
+  render(m) {
+    let h = '';
+    for (let i = 0; i < m.max; i++) { const c = m.list[i];
+      if (!c) { h += `<div class="cslot empty" data-act="new">+ New character</div>`; continue; }
+      const R = SH.RACES[c.race] || SH.RACES.human, skin = (c.app && c.app.skin) || 0xd9a07a, cls = c.cls ? SH.CLASSES[c.cls].name : 'No class yet';
+      h += `<div class="cslot"><div style="display:flex;gap:8px;align-items:center"><span class="face" style="background:#${skin.toString(16).padStart(6, '0')}"></span><div><div class="nm">${escH(c.name)}</div><div class="sub">Level ${c.lvl} ${escH(R.name)} · ${escH(cls)}</div></div></div>
+        <div class="st">${c.online ? 'In the world right now.' : ''}</div><div class="btn" data-act="play" data-name="${escH(c.name)}">PLAY</div><div class="del" data-act="delchar" data-name="${escH(c.name)}">Delete</div></div>`; }
+    $('csSlots').innerHTML = h;
+  }
+};

@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 21;
+  const PROTOCOL = 22;
   const INV_SIZE = 24;
   const HALF = 150;           // world is 300 x 300 m
   const SPAWN_R = 12;         // clear area around the origin
@@ -359,8 +359,8 @@
   const STA = { max: 100, regen: 20, regenBlock: 7, delay: 0.9, sprint: 14, jump: 12, kick: 12, roll: 16, jumpVel: 5.7, grav: 16, attack: w => 5 + w.dmg * 0.22, blocked: dmg => 6 + dmg * 0.35 };
   /* ammunition: bows shoot arrows, crossbows shoot bolts; the best you carry is used first */
   const AMMO = {
-    arrow_iron: { for: 'bow', dmg: 1.3, spread: 0.008, rank: 3, keep: 0.85 }, arrow_feather: { for: 'bow', dmg: 1.0, spread: 0.015, rank: 2, keep: 0.7 }, arrow_crude: { for: 'bow', dmg: 0.7, spread: 0.075, rank: 1, keep: 0.55 },
-    bolt_iron: { for: 'xbow', dmg: 1.3, spread: 0.006, rank: 3, keep: 0.85 }, iron_ball: { for: 'gun', dmg: 1, spread: 0, rank: 1 }, bolt_feather: { for: 'xbow', dmg: 1.0, spread: 0.012, rank: 2, keep: 0.7 }, bolt_crude: { for: 'xbow', dmg: 0.7, spread: 0.06, rank: 1, keep: 0.55 }
+    arrow_iron: { for: 'bow', dmg: 1.3, spread: 0.004, rank: 3, keep: 0.85 }, arrow_feather: { for: 'bow', dmg: 1.0, spread: 0.007, rank: 2, keep: 0.7 }, arrow_crude: { for: 'bow', dmg: 0.7, spread: 0.075, rank: 1, keep: 0.55 },
+    bolt_iron: { for: 'xbow', dmg: 1.3, spread: 0.003, rank: 3, keep: 0.85 }, iron_ball: { for: 'gun', dmg: 1, spread: 0, rank: 1 }, bolt_feather: { for: 'xbow', dmg: 1.0, spread: 0.006, rank: 2, keep: 0.7 }, bolt_crude: { for: 'xbow', dmg: 0.7, spread: 0.06, rank: 1, keep: 0.55 }
   };
   const BOW = { holdDrain: 14, minDraw: 0.2, curve: 1.6 };
   const MANA = { max: 100, regen: 6, delay: 1.2 };
@@ -533,6 +533,9 @@
   /* roll distance travelled at progress u (ease-out) */
   const rollSpeed = u => ROLL.dist * 2 * (1 - u) / ROLL.dur;
   const SLOTS = ['head', 'chest', 'legs', 'feet', 'hands', 'back', 'main', 'off', 'ring'];
+  /* centaurs wear two body pieces (torso + horse body) and two leg pieces (front + hind legs); each counts half */
+  const DOUBLE_SLOTS = { chest2: 'chest', legs2: 'legs' };
+  const armorK = (race, slot) => race === 'centaur' && (slot === 'chest' || slot === 'chest2' || slot === 'legs' || slot === 'legs2') ? 0.5 : 1;
 
   /* Trees */
   const TREE_TYPES = {
@@ -755,7 +758,7 @@
     goblin: { name: 'Goblin', attrs: { str: 3, con: 4, dex: 8, int: 6, wis: 4, chr: 5 }, mods: { speed: 0.06, sprint: 0.15, hp: -15 }, scale: 0.75, ears: 'wide', skins: [0x8a9a3a, 0x9aa050, 0x7a8a30, 0xa0a860], abil: ['scurry'], desc: 'Small, fast and sneaky.' },
     halfling: { name: 'Halfling', attrs: { str: 3, con: 5, dex: 6, int: 5, wis: 5, chr: 6 }, mods: { price: 0.1, keep: 0.1, hp: -15 }, scale: 0.72, abil: ['lucky'], desc: 'Tiny, charming and very lucky.' },
     giant: { name: 'Giant', attrs: { str: 9, con: 9, dex: 3, int: 3, wis: 4, chr: 2 }, mods: { hp: 40, speed: -0.08 }, scale: 1.38, wide: 1.1, abil: ['slam'], desc: 'Huge and slow. Shakes the ground.' },
-    centaur: { name: 'Centaur', attrs: { str: 7, con: 6, dex: 6, int: 4, wis: 5, chr: 2 }, mods: { speed: 0.14, sprint: 0.15 }, scale: 1.18, legs: 0x6a4a30, abil: ['charge'], desc: 'Born to run. Tramples anything in the way.' },
+    centaur: { name: 'Centaur', attrs: { str: 7, con: 6, dex: 6, int: 4, wis: 5, chr: 2 }, mods: { speed: 0.14, sprint: 0.15 }, scale: 1.18, legs: 0x6a4a30, abil: ['charge'], desc: 'Born to run. Tramples anything in the way. Wears two body pieces and two leg pieces, and can offer other players a ride (hold F on them).' },
     reptilian: { name: 'Reptilian', attrs: { str: 6, con: 6, dex: 6, int: 4, wis: 5, chr: 3 }, mods: { res: 0.04, bleed: 0.2 }, scale: 1.02, swim: 1, skins: [0x4a7a4a, 0x3a6a5a, 0x6a7a3a, 0x5a8a6a], abil: ['shed'], desc: 'Scaled hide and cold patience. Swims without tiring.' },
     frogfolk: { name: 'Frogman', attrs: { str: 4, con: 5, dex: 7, int: 5, wis: 6, chr: 3 }, mods: { jump: 0.45 }, scale: 0.92, swim: 1, skins: [0x5a9a4a, 0x3a8a6a, 0x7aa05a, 0x4a7a3a], abil: ['leap'], desc: 'Huge jumps. Swims without tiring.' },
     troglodyte: { name: 'Troglodyte', attrs: { str: 7, con: 7, dex: 5, int: 3, wis: 5, chr: 3 }, mods: { res: 0.05 }, scale: 0.96, wide: 1.1, skins: [0x7a7a70, 0x6a6a64, 0x8a8478, 0x5a5a54], abil: ['stench'], desc: 'Cave-dwelling brutes with an awful stink.' },
@@ -777,7 +780,7 @@
     frogfolk: { sc: 0.9, leg: 0.84, torso: 0.9, arm: 0.95, head: 1.25, foot: 1.5, wide: 1.15, girth: 1.08 },
     undead: { sc: 1, arm: 1.05, head: 0.95, wide: 0.85, girth: 0.7, hunch: 0.12 },
     vampire: { sc: 1.02, leg: 1.05, head: 0.95, wide: 0.95, girth: 0.85 },
-    werewolf: { sc: 1 }, wolf: { sc: 1.15, torso: 1.15, arm: 1.15, head: 1.05, wide: 1.25, girth: 1.25, hunch: 0.25, tail: 1 },
+    werewolf: { sc: 1 }, wolf: { sc: 1.18, torso: 1.15, arm: 1.18, head: 1.12, foot: 1.45, wide: 1.3, girth: 1.3, hunch: 0.3, tail: 1 },
     centaur: { sc: 1, torso: 1.05, arm: 1.05, wide: 1.1, girth: 1.05, horse: 1 }
   };
   const bodyOf = (race, wolf) => { const b = BODY[wolf ? 'wolf' : race] || BODY.human; return { sc: b.sc || 1, leg: b.leg || 1, torso: b.torso || 1, arm: b.arm || 1, head: b.head || 1, foot: b.foot || 1, wide: b.wide || 1, girth: b.girth || 1, hunch: b.hunch || 0, tail: b.tail || 0, horse: b.horse || 0 }; };
@@ -811,7 +814,7 @@
   const ABIL_KEYS = ['KeyZ', 'KeyX', 'KeyT'];
   /* the three ability slots: class (Z), then the race's one or two (X, T) */
   function abilSlots(p) { const r = RACES[(p && p.race) || 'human'] || RACES.human; return [p && p.cls ? CLASS_ABIL[p.cls] : null, r.abil[0] || null, r.abil[1] || null]; }
-  const SHARED = { BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

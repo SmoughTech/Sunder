@@ -10,7 +10,7 @@ const S = require('../shared/shared.js');
 const { WEAPONS, ITEMS, CARRY, RECIPES, DIRS, MIRROR, HALF, TREE_TYPES, BUILDS, STATIONS, FUEL, PLANTS, STA, INV_SIZE, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, SPECIES, HORSE } = S;
 const TOWN = S.genTown();
 
-const VERSION = '0.25.0';
+const VERSION = '0.26.0';
 const TICK = 1 / 30, SNAP_EVERY = 2, VIEW = 70, MAX_PLAYERS = 64;
 const rand = (a, b) => a + Math.random() * (b - a);
 const randi = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
@@ -123,7 +123,7 @@ function start(opts = {}) {
     if (!savePath) return;
     try {
       const data = {
-        v: 1, tv: 1, seed: W.seed, time: W.time, dayLen: W.dayLen, nextId: W.nextId, rockGoal: W.rockGoal || 0, progress: W.progress || {},
+        v: 1, tv: 1, seed: W.seed, time: W.time, dayLen: W.dayLen, nextId: W.nextId, rockGoal: W.rockGoal || 0, progress: W.progress || {}, accounts: W.accounts || {},
         trees: [...W.trees.values()].map(t => ({ id: t.id, x: t.x, z: t.z, type: t.type, h: t.h, r: t.r, st: t.st, hp: t.hp, fallDir: t.fallDir, br: t.br, logs: t.logs, logHits: t.logHits })),
         rocks: [...W.rocks.values()].map(r => ({ id: r.id, x: r.x, z: r.z, s: r.s, rot: r.rot, hp: r.hp })),
         items: [...W.items.values()].map(i => ({ id: i.id, type: i.type, x: i.x, y: i.y, z: i.z, ry: i.ry, inv: i.inv, owner: i.owner, ownerName: i.ownerName, ownerFlagged: i.ownerFlagged, ttl: i.exp ? Math.max(1, i.exp - W.clock) : undefined, left: i.type === 'bag' ? Math.max(1, (i.life || BAG_LIFE) - (W.clock - (i.born || 0))) : undefined })),
@@ -142,7 +142,7 @@ function start(opts = {}) {
       const d = JSON.parse(fs.readFileSync(savePath, 'utf8'));
       if (!d.tv) { log('save is from before terrain (v0.8); starting a fresh world'); return false; }
       S.setTerrain(S.genTerrain(d.seed)); terrainNav = null;
-      W.seed = d.seed; W.time = d.time; W.dayLen = d.dayLen || 1200; W.nextId = d.nextId; W.rockGoal = d.rockGoal || 0; W.profiles = d.profiles || {}; W.progress = d.progress || {};
+      W.seed = d.seed; W.time = d.time; W.dayLen = d.dayLen || 1200; W.nextId = d.nextId; W.rockGoal = d.rockGoal || 0; W.profiles = d.profiles || {}; W.progress = d.progress || {}; W.accounts = d.accounts || {};
       for (const t of d.trees) addTree(t); for (const r of d.rocks) addRock(r);
       for (const i of d.items) { const it = spawnItem(i.type, i.x, i.y, i.z, 0, 0, 0, i.id, true, true); it.ry = i.ry || 0; if (i.ttl) it.exp = W.clock + i.ttl; if (i.inv) { it.inv = i.inv; it.owner = i.owner; it.ownerName = i.ownerName; it.ownerFlagged = i.ownerFlagged; } if (i.type === 'bag') { it.life = BAG_LIFE; it.born = W.clock - (BAG_LIFE - Math.min(BAG_LIFE, i.left || BAG_LIFE)); } }
       if (d.plants) loadPlants(d.plants, true); else loadPlants(S.genWorld(W.seed).plants);
@@ -182,7 +182,7 @@ function start(opts = {}) {
       this.id = newId(); this.kind = o.kind; this.name = o.name; this.team = o.team || 'player';
       this.x = o.x; this.z = o.z; this.vx = 0; this.vz = 0; this.dx = 0; this.dz = 0; this.yaw = o.yaw || 0; this.faceYaw = this.yaw;
       this.maxHp = o.hp || 100; this.hp = this.maxHp; this.state = 'active'; this.stateT = 0; this.missing = new Set(); this.bleed = 0; this.burnT = 0;
-      this.inv = new Array(INV_SIZE).fill(null); this.equip = { head: null, chest: null, legs: null, feet: null, hands: null, back: null, main: null, off: null };
+      this.inv = new Array(INV_SIZE).fill(null); this.equip = { head: null, chest: null, legs: null, feet: null, hands: null, back: null, main: null, off: null, chest2: null, legs2: null };
       Object.assign(this.equip, o.equip || {});
       this.carry = null; this.app = o.app || { skin: pick(SKINS), hair: pick(HAIRS), hairStyle: Math.floor(Math.random() * 3), beard: Math.random() < 0.3 };
       this.flagT = 0; this.c = { st: 'idle', t: 0, dur: 0, dir: 'right', bdir: 'left', bt: 0, resolved: false, held: false, charge: 0, power: 1 };
@@ -199,7 +199,7 @@ function start(opts = {}) {
     hasHand(s) { return !this.missing.has('fore' + s) && !this.missing.has('arm' + s); }
     hasShield() { return !!(this.equip.off && /^shield/.test(this.equip.off) && this.hasHand('L') && !(this.wid && this.w.twoH)); }
     spend(n) { this.sta = Math.max(0, this.sta - n); this.staDelay = STA.delay; }
-    armor() { const a = { head: 0, torso: 0, arms: 0, legs: 0 }; for (const s in this.equip) { const id = this.equip[s]; const d = id && ITEMS[id]; if (d && d.armor) for (const k in d.armor) a[k] += d.armor[k]; } for (const k in a) a[k] = Math.min(0.85, a[k]); return a; }
+    armor() { const a = { head: 0, torso: 0, arms: 0, legs: 0 }; for (const s in this.equip) { const id = this.equip[s]; const d = id && ITEMS[id]; if (d && d.armor) { const kk = S.armorK(this.race, s); for (const k in d.armor) a[k] += d.armor[k] * kk; } } for (const k in a) a[k] = Math.min(0.85, a[k]); return a; }
     lookOut() { return { k: 'look', id: this.id, x: Math.round(this.x * 100) / 100, z: Math.round(this.z * 100) / 100, name: this.name, kind: this.kind, team: this.team, app: this.app, equip: this.equip, missing: [...this.missing], st: this.state, sp: this.sp || undefined, owner: this.owner || undefined, job: this.settle ? this.settle.rec.job : undefined, comp: this.companion || undefined, recruit: this.ai instanceof TownCivAI ? 1 : undefined, jeweler: this.ai instanceof TownCivAI && this.ai.role.job === 'trader' ? 1 : undefined, home: this.settle ? this.settle.owner : undefined }; }
     msg(text, cls, key) { if (!this.client) return; if (key) { const t = W.clock; if (this.lastMsg[key] && t - this.lastMsg[key] < 2) return; this.lastMsg[key] = t; } send(this.client, { t: 'msg', text, cls: cls || 'info' }); }
   }
@@ -1086,9 +1086,10 @@ function start(opts = {}) {
     else { const n = all ? c.carry.n : 1; for (let i = 0; i < n; i++) spawnItem('branch', p.x + rand(-0.2, 0.2), 1.0 + i * 0.04, p.z + rand(-0.2, 0.2), Math.sin(c.yaw) * 1 + rand(-0.4, 0.4), 0.5, Math.cos(c.yaw) * 1 + rand(-0.4, 0.4)); c.carry.n -= n; if (c.carry.n <= 0) c.carry = null; }
     c.youDirty = true;
   }
-  function equipFrom(c, idx) {
+  function equipFrom(c, idx, want) {
     const s = c.inv[idx]; if (!s) return; const d = ITEMS[s.id]; if (!d || !d.slot) return;
-    const prev = c.equip[d.slot]; c.equip[d.slot] = s.id; s.n--; if (!s.n) c.inv[idx] = null;
+    let slot = d.slot; if (c.race === 'centaur' && S.DOUBLE_SLOTS[want] === d.slot) slot = want; else if (c.race === 'centaur' && !want && c.equip[d.slot]) { const two = Object.keys(S.DOUBLE_SLOTS).find(k => S.DOUBLE_SLOTS[k] === d.slot); if (two && !c.equip[two]) slot = two; }
+    const prev = c.equip[slot]; c.equip[slot] = s.id; s.n--; if (!s.n) c.inv[idx] = null;
     if (prev) { if (!c.inv[idx]) c.inv[idx] = { id: prev, n: 1 }; else if (invAdd(c, prev, 1)) { const p = frontPos(c); spawnItem(prev, p.x, 1, p.z, 0, 1, 0); } }
     if (d.slot === 'main' && WEAPONS[s.id] && WEAPONS[s.id].twoH && c.equip.off) { const o = c.equip.off; c.equip.off = null; if (invAdd(c, o, 1)) { const p = frontPos(c); spawnItem(o, p.x, 1, p.z, 0, 1, 0); } }
     if (d.slot === 'off' && c.equip.main && WEAPONS[c.equip.main] && WEAPONS[c.equip.main].twoH) { const m = c.equip.main; c.equip.main = null; if (invAdd(c, m, 1)) { const p = frontPos(c); spawnItem(m, p.x, 1, p.z, 0, 1, 0); } }
@@ -1098,8 +1099,8 @@ function start(opts = {}) {
     if (!c.alive) return;
     if (m.op === 'eat' && Number.isInteger(m.idx)) eat(c, m.idx);
     else if (m.op === 'bandage') startBandage(c);
-    else if (m.op === 'equip' && Number.isInteger(m.idx)) { equipFrom(c, m.idx); applyRingHp(c); }
-    else if (m.op === 'unequip' && c.equip[m.slot]) { setTimeout(() => applyRingHp(c), 0);
+    else if (m.op === 'equip' && Number.isInteger(m.idx)) { equipFrom(c, m.idx, typeof m.slot === 'string' ? m.slot : null); applyRingHp(c); }
+    else if (m.op === 'unequip' && Object.prototype.hasOwnProperty.call(c.equip, m.slot) && c.equip[m.slot]) { setTimeout(() => applyRingHp(c), 0);
       const id = c.equip[m.slot]; let ok = false;
       if (Number.isInteger(m.idx) && m.idx >= 0 && m.idx < c.inv.length && !c.inv[m.idx]) { c.inv[m.idx] = { id, n: 1 }; ok = true; } else ok = invAdd(c, id, 1) === 0;
       if (ok) { c.equip[m.slot] = null; c.c.st = 'idle'; lookChanged(c); } else c.msg('Inventory full.', 'info');
@@ -1479,7 +1480,7 @@ function start(opts = {}) {
     if (p.members.size <= 1) { for (const n of p.members) sendTo(n, { t: 'party', members: [] }); parties.delete(p.id); }
   }
   function socialLeft(name) { partyLeave(name); for (const [k, d] of duels) if (k.split('|').includes(name)) duels.delete(k); const t = trades.get(name); if (t) tradeClose(t, `${name} left.`); for (const [k, r] of reqs) if (r.from === name || r.to === name) reqs.delete(k); }
-  const KIND_NAME = { party: 'party', duel: 'duel', trade: 'trade' };
+  const KIND_NAME = { party: 'party', duel: 'duel', trade: 'trade', ride: 'ride' };
   function socialOp(c, m) {
     const kind = KIND_NAME[m.kind];
     if (m.op === 'leave') return partyLeave(c.name);
@@ -1491,13 +1492,19 @@ function start(opts = {}) {
       if (kind === 'party') { const p = partyOf(c.name); if (p && p.members.has(t.name)) return c.msg(`${t.name} is already in your party.`, 'info'); if (p && p.members.size >= PARTY_MAX) return c.msg('Your party is full (6).', 'info'); if (partyOf(t.name)) return c.msg(`${t.name} is already in a party.`, 'info'); }
       if (kind === 'duel' && duelOn(c.name, t.name)) return c.msg(`You are already dueling ${t.name}.`, 'info');
       if (kind === 'trade' && (trades.has(c.name) || trades.has(t.name))) return c.msg('One of you is already trading.', 'info');
+      if (kind === 'ride') { if (c.race !== 'centaur') return; if (c.rider) return c.msg('Someone is already riding you.', 'info'); if (t.race === 'centaur' || t.mount) return c.msg(`${t.name} can't ride you.`, 'info'); }
       reqs.set(`${c.name}>${t.name}:${kind}`, { kind, from: c.name, to: t.name, until: W.clock + 30 });
-      send(t.client, { t: 'req', kind, from: c.name }); return c.msg(`Asked ${t.name} to ${kind === 'party' ? 'join your party' : kind === 'duel' ? 'duel' : 'trade'}.`, 'info');
+      send(t.client, { t: 'req', kind, from: c.name }); return c.msg(`Asked ${t.name} to ${kind === 'party' ? 'join your party' : kind === 'duel' ? 'duel' : kind === 'ride' ? 'climb on your back' : 'trade'}.`, 'info');
     }
     const key = `${m.from}>${c.name}:${kind}`, r = reqs.get(key); if (!r || r.until < W.clock) return c.msg('That request has expired.', 'info'); reqs.delete(key);
     const a = playerNamed(r.from); if (!a) return c.msg(`${r.from} is gone.`, 'info');
     if (m.op === 'decline') return a.msg(`${c.name} declined your ${kind} request.`, 'info');
     if (m.op !== 'accept') return;
+    if (kind === 'ride') {
+      if (a.race !== 'centaur' || a.rider || c.mount || !a.alive || a.state !== 'active' || c.state !== 'active' || c.carry || Math.hypot(a.x - c.x, a.z - c.z) > 8) return c.msg("You can't climb on right now.", 'info');
+      c.mount = a.id; a.rider = c.id; c.x = a.x; c.z = a.z; c.vx = c.vz = 0; c.c.st = 'idle'; c.crouch = false; c.band = null; c.roll = null; c.climb = null;
+      ev({ k: 'mount', id: c.id, h: a.id, yaw: r2(a.yaw), cen: 1 }); c.msg(`You climb onto ${a.name}'s back. They steer; F gets you off.`, 'good'); a.msg(`${c.name} is riding on your back.`, 'good'); return;
+    }
     if (kind === 'party') {
       let p = partyOf(a.name); if (partyOf(c.name)) partyLeave(c.name, true); if (!p) { p = { id: newId(), members: new Set([a.name]) }; parties.set(p.id, p); } if (p.members.size >= PARTY_MAX) return c.msg('That party is full.', 'info');
       p.members.add(c.name); for (const n of p.members) sendTo(n, { t: 'msg', text: n === c.name ? `You joined ${a.name}'s party.` : `${c.name} joined the party.`, cls: 'good' }); partySync(); return;
@@ -1903,6 +1910,45 @@ function start(opts = {}) {
   function send(cl, obj) { if (cl.ws.readyState === 1) cl.ws.send(JSON.stringify(obj)); }
   function broadcastMsg(text, cls) { for (const cl of clients) send(cl, { t: 'msg', text, cls }); }
   function nearbyMsg(x, z, r, text, cls) { for (const cl of clients) { const c = W.chars.get(cl.charId); if (c && Math.hypot(c.x - x, c.z - z) < r) send(cl, { t: 'msg', text, cls }); } }
+  /* ---------------- accounts: up to 5 characters each ---------------- */
+  const CHAR_SLOTS = 5;
+  function acctChars(acct) { W.accounts = W.accounts || {}; const L = (W.accounts[acct] || []).filter(n => W.progress && W.progress[n]); W.accounts[acct] = L; return L; }
+  const ownerOf = name => { for (const a in W.accounts || {}) if (W.accounts[a].some(n => n.toLowerCase() === name.toLowerCase())) return a; return null; };
+  const onlineAs = name => [...clients].some(o => o.joined && o.name && o.name.toLowerCase() === name.toLowerCase());
+  function sendChars(cl, err) {
+    const list = acctChars(cl.acct).map(n => { const p = W.progress[n]; return { name: n, race: p.race || 'human', lvl: p.lvl, cls: p.cls, app: p.app || null, online: onlineAs(n) }; });
+    send(cl, { t: 'chars', list, max: CHAR_SLOTS, err: err || null });
+  }
+  function charOp(cl, m) {
+    const mine = acctChars(cl.acct), name = String(m.name || '');
+    const own = mine.find(n => n === name);
+    if (m.t === 'create') {
+      const nm = name.replace(/[^\w \-']/g, '').trim().slice(0, 16); if (nm.length < 2) return sendChars(cl, 'Names need at least 2 letters.');
+      if (mine.length >= CHAR_SLOTS) return sendChars(cl, `All ${CHAR_SLOTS} slots are full. Delete a character first.`);
+      const o = ownerOf(nm); if (o && o !== cl.acct) return sendChars(cl, `Someone already has a character called ${nm}.`);
+      if (mine.some(n => n.toLowerCase() === nm.toLowerCase())) return sendChars(cl, `You already have ${nm}.`);
+      const legacy = W.progress && W.progress[nm]; const p = progOf(nm);
+      if (!legacy || !p.race) { p.race = S.RACES[m.race] ? m.race : 'human'; const R = S.RACES[p.race]; for (const a in S.ATTRS) p.attrs[a] = S.BASE_ATTR + (p.attrs[a] - S.BASE_ATTR) + R.attrs[a] - S.BASE_ATTR; }
+      p.app = Object.assign(sanitizeApp(m.app), { race: p.race }); p.born = p.born || Date.now();
+      W.accounts[cl.acct] = mine.concat(nm); log(`${nm} (${p.race}) created`); return sendChars(cl);
+    }
+    if (!own) return sendChars(cl, 'That character is not yours.');
+    const p = W.progress[own];
+    if (m.t === 'delchar') { W.accounts[cl.acct] = mine.filter(n => n !== own); delete W.progress[own]; delete W.profiles[own]; delete W.beds[own]; for (const it of W.items.values()) if (it.type === 'bag' && it.ownerName === own) it.owner = ''; log(`${own} deleted`); return sendChars(cl); }
+    if (m.t === 'play') {
+      if (onlineAs(own)) return sendChars(cl, `${own} is already in the world.`);
+      if ([...clients].filter(o => o.joined).length >= MAX_PLAYERS) return sendChars(cl, 'Server is full.');
+      cl.name = own; cl.app = Object.assign(sanitizeApp(p.app), { race: p.race }); cl.race = p.race; cl.joined = true; welcome(cl); spawnPlayer(cl);
+      broadcastMsg(`${own} joined`, 'info'); log(`${own} joined (${clients.size} connected)`);
+    }
+  }
+  /* leave the world (or the body) and go back to the character list */
+  function toSelect(cl) {
+    const c = W.chars.get(cl.charId);
+    if (c && c.alive) { W.profiles[cl.name] = { inv: c.inv, equip: c.equip, carry: c.carry, x: c.x, z: c.z, hp: Math.min(c.hp, c.maxHp - (c.ringHp || 0)), fed: c.fed }; saveCompanions(cl.name); removeChar(c); }
+    else if (c) { c.client = null; c.kind = 'corpse'; }
+    broadcastMsg(`${cl.name} left`, 'info'); socialLeft(cl.name); cl.joined = false; cl.charId = 0; cl.name = null; sendChars(cl);
+  }
   /* ---------------- levels: XP, attribute points, class and card drafts ---------------- */
   const XPL = S.XPL;
   function progOf(name) { W.progress = W.progress || {}; const p = W.progress[name] || (W.progress[name] = { lvl: 1, xp: 0, pts: 0, attrs: {}, cls: null, cards: [], draws: 0, hand: null }); for (const a in S.ATTRS) if (p.attrs[a] == null) p.attrs[a] = S.BASE_ATTR; return p; }
@@ -2019,7 +2065,7 @@ function start(opts = {}) {
   function welcome(cl) {
     const chars = [...W.chars.values()].map(c => c.lookOut());
     send(cl, {
-      t: 'welcome', v: VERSION, protocol: S.PROTOCOL, name: serverName, seed: W.seed, pois: W.pois.map(poiOut), time: W.time, dayLen: W.dayLen, tm: W.clock,
+      t: 'welcome', v: VERSION, protocol: S.PROTOCOL, name: serverName, me: cl.name, seed: W.seed, pois: W.pois.map(poiOut), time: W.time, dayLen: W.dayLen, tm: W.clock,
       trees: [...W.trees.values()].map(treeOut), rocks: [...W.rocks.values()].map(rockOut), items: [...W.items.values()].map(itemOut), chars,
       plants: [...W.plants.values()].map(plantOut), structs: [...W.structs.values()].map(structOut)
     });
@@ -2027,15 +2073,14 @@ function start(opts = {}) {
   function onMessage(cl, m) {
     if (!m || typeof m.t !== 'string') return;
     if (m.t === 'hello') {
-      if (cl.joined) return;
+      if (cl.joined || cl.acct) return;
       if (m.protocol !== S.PROTOCOL) { send(cl, { t: 'kick', reason: `Version mismatch. Server is ${VERSION}; update your game.` }); cl.ws.close(); return; }
-      let name = String(m.name || '').replace(/[^\w \-']/g, '').trim().slice(0, 16) || 'Wanderer';
-      const taken = n => [...clients].some(o => o !== cl && o.joined && o.name.toLowerCase() === n.toLowerCase());
-      if (taken(name)) { let i = 2; while (taken(name + i)) i++; name = name + i; }
-      if ([...clients].filter(o => o.joined).length >= MAX_PLAYERS) { send(cl, { t: 'kick', reason: 'Server is full.' }); cl.ws.close(); return; }
-      cl.name = name; cl.app = sanitizeApp(m.app); cl.race = S.RACES[m.race] ? m.race : 'human'; cl.joined = true; welcome(cl); spawnPlayer(cl);
-      broadcastMsg(`${name} joined`, 'info'); log(`${name} joined (${clients.size} connected)`); return;
+      const acct = String(m.acct || ''); if (!/^[A-Za-z0-9]{16,64}$/.test(acct)) { send(cl, { t: 'kick', reason: 'Bad account key.' }); cl.ws.close(); return; }
+      cl.acct = acct; return sendChars(cl);
     }
+    if (!cl.acct) return;
+    if (m.t === 'create' || m.t === 'play' || m.t === 'delchar') { if (!cl.joined) charOp(cl, m); return; }
+    if (m.t === 'tosel') { if (cl.joined) toSelect(cl); return; }
     if (!cl.joined) return;
     const c = W.chars.get(cl.charId);
     if (m.t === 'respawn') { if (!c || !c.alive) { if (c) { c.client = null; c.kind = 'corpse'; } spawnPlayer(cl); } return; }
@@ -2172,7 +2217,7 @@ function start(opts = {}) {
   function resetWorld() {
     W.chars.clear(); projs.length = 0; W.structs.clear(); W.plants.clear(); W.profiles = {}; W.progress = {}; W.events = []; W.fear = [];
     W.beds = {}; freshWorld((Math.random() * 1e9) | 0); NAV.dirty = true; navBuild(); wildlifePopulate(true);
-    for (const cl of clients) if (cl.joined) { welcome(cl); spawnPlayer(cl); send(cl, { t: 'msg', text: 'The world has been reset.', cls: 'info' }); }
+    W.accounts = {}; for (const cl of clients) { if (cl.joined) { cl.joined = false; cl.charId = 0; cl.name = null; } if (cl.acct) { send(cl, { t: 'msg', text: 'The world has been reset. Make a new character.', cls: 'info' }); sendChars(cl); } }
     save();
   }
   function sendTime() { for (const cl of clients) send(cl, { t: 'time', time: W.time, dayLen: W.dayLen }); }

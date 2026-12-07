@@ -290,7 +290,7 @@ function applyRow(e, r, isMe) {
     if (st === 'dead' && c.alive) c.die(); if (r[15] >= 0 && r[15] < 0.2 && c.bite < 0) c.bite = r[15];
     return;
   }
-  c.setHidden(!!(r[14] & 1024)); c.sleeping = !!(r[14] & 64); if (!isMe) c.swimming = !!(r[14] & 256); { const me2 = r[22] ? Net.chars.get(r[22]) : null; c.mountC = me2 && me2.c.beast ? me2.c : null; }
+  c.setHidden(!!(r[14] & 1024)); c.sleeping = !!(r[14] & 64); if (!isMe) c.swimming = !!(r[14] & 256); { const me2 = r[22] ? Net.chars.get(r[22]) : null; c.mountC = me2 && me2.c.beast ? me2.c : me2 && me2.c.horse ? me2.c.horse : null; }
   c.vel.set(r[4], 0, r[5]);
   if (!isMe || st !== 'active' || c.state !== 'active') { c.pos.set(r[1], 0, r[2]); }
   if (!isMe) { c.yaw = r[3]; c.faceYaw = r[3]; c.aim.set(r[1] + Math.sin(r[3]) * 6, 1.25 + (r[16] || 0), r[2] + Math.cos(r[3]) * 6); }
@@ -398,6 +398,10 @@ function predict(dt) {
     const ny = SH.waterDepth(c.pos.x, c.pos.z) > SH.SWIM_DEPTH ? SH.swimY('horse') : GH(c.pos.x, c.pos.z);
     c.faceYaw = yaw; c.yaw += clamp(angWrap(yaw - c.yaw), -8 * dt, 8 * dt); Net.localY = ny; Net.localVy = 0; c.airY = 0; c.groundY = ny; Net.ground = ny; Net.swim = false; c.swimming = false; c.climbU = -1; c.rollU = -1;
     const h = mountE.c; h.pos.copy(c.pos); h.gy = ny; h.yaw = Net.ride.yaw; h.vel.copy(c.vel); c.mountC = h;
+  } else if (mountE && !Net.ride && mountE.c.horse) {
+    // riding on a centaur's back: they steer, we just sit and look around
+    const h = mountE.c; c.pos.copy(h.pos); c.vel.copy(h.vel); const gy = h.gyS || 0; Net.localY = gy; Net.localVy = 0; c.airY = 0; c.groundY = gy; Net.ground = gy; Net.swim = false; c.swimming = false; c.climbU = -1; c.rollU = -1;
+    c.faceYaw = yaw; c.yaw += clamp(angWrap(yaw - c.yaw), -8 * dt, 8 * dt); c.mountC = h.horse;
   } else if (Net.climb) {
     // climbing: follow the shared climb path
     Net.climb.t += dt; const cl = Net.climb.cl, u = Math.min(1, Net.climb.t / cl.dur), p = SH.climbPath(cl, u);
@@ -484,8 +488,8 @@ function onEvent(e) {
       if (e.rise) { SFX.noise({ dur: 0.9, f: 220, f2: 90, q: 1.2, v: 0.5, pos: p, a: 0.08 }); SFX.tone({ f: 95, f2: 70, dur: 1.1, v: 0.22, type: 'sawtooth', pos: p, a: 0.2 }); } else SFX.noise({ dur: 0.5, f: 300, f2: 120, q: 1, v: 0.35, pos: p }); break; }
     case 'mount': {
       const t = Net.chars.get(e.id), h = e.h ? Net.chars.get(e.h) : null;
-      if (e.id === Net.myId) { if (e.h) { Net.mountId = e.h; Net.ride = { yaw: e.yaw || 0, spd: 0 }; Net.climb = null; Net.roll = null; Net.hist = []; } else { Net.mountId = 0; Net.ride = null; Net.snapNext = true; } }
-      if (t) { t.c.mountC = h ? h.c : null; SFX.noise({ dur: 0.25, f: 500, f2: 250, q: 1, v: 0.15, pos: t.c.pos, bus: 'step' }); }
+      if (e.id === Net.myId) { if (e.h) { Net.mountId = e.h; Net.ride = e.cen ? null : { yaw: e.yaw || 0, spd: 0 }; Net.climb = null; Net.roll = null; Net.hist = []; } else { Net.mountId = 0; Net.ride = null; Net.snapNext = true; } }
+      if (t) { t.c.mountC = h ? (h.c.horse || h.c) : null; SFX.noise({ dur: 0.25, f: 500, f2: 250, q: 1, v: 0.15, pos: t.c.pos, bus: 'step' }); }
       if (h && Math.random() < 0.5) beastCry(h.c); break;
     }
     case 'sleep': { if (e.id === Net.myId) Net.snapNext = true; break; }
@@ -524,13 +528,13 @@ function onEvent(e) {
 
 /* ---------- connection ---------- */
 function send(o) { if (Net.ws && Net.ws.readyState === 1) Net.ws.send(JSON.stringify(o)); }
-function connect(url, name, app) {
-  Net.url = url; Net.name = name; Net.app = app; UI.status('Connecting to ' + url + '…');
+function connect(url, acct) {
+  Net.url = url; UI.status('Connecting to ' + url + '…');
   let ws; try { ws = new WebSocket(url); } catch (err) { UI.status('Bad server address: ' + err.message, true); return; }
   Net.ws = ws;
-  ws.onopen = () => { send({ t: 'hello', name, protocol: SH.PROTOCOL, app, race: app.race }); };
+  ws.onopen = () => { Net.linked = true; send({ t: 'hello', acct, protocol: SH.PROTOCOL }); };
   ws.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } try { onMsg(m); } catch (e) { console.error(e); } };
-  ws.onclose = () => { const was = Net.connected; Net.connected = false; UI.disconnected(was ? 'Disconnected from the server.' : 'Could not reach the server at ' + url + '.'); };
+  ws.onclose = () => { const was = Net.connected || Net.linked; Net.linked = false; $('charsel').classList.add('hidden'); Net.connected = false; UI.disconnected(was ? 'Disconnected from the server.' : 'Could not reach the server at ' + url + '.'); };
   ws.onerror = () => { };
 }
 function resetWorld() {
@@ -548,7 +552,7 @@ function onMsg(m) {
       World.build(); if (m.seed != null) World.setTerrain(m.seed); resetWorld(); Net.connected = true; Net.serverName = m.name; Net.time = m.time; Net.dayLen = m.dayLen; Net.timeAt = performance.now() / 1000;
       Trees.load(m.trees); Rocks.load(m.rocks); for (const it of m.items) Items.set(it); Plants.load(m.plants || []); Structs.load(m.structs || []); Camps.load(m.pois || []);
       for (const L of m.chars) onLook(L);
-      UI.connected(); break;
+      Net.name = m.me; Net.you = null; Net.myId = 0; $('charsel').classList.add('hidden'); UI.hideDeath(); UI.connected(); break;
     case 'you': {
       const first = !Net.you || Net.myId !== m.id; Net.you = m; Net.admin = m.admin; Abil.onYou(m); Net.rl = m.rl ? { left: m.rl[0], total: m.rl[1], at: performance.now() / 1000 } : null;
       if (first) { Net.myId = m.id; const e = Net.chars.get(m.id); if (e) { G.player = e.c; e.c.isPlayer = true; if (e.c.ring) { e.c.scene.remove(e.c.ring); } addRing(e.c, 0xf3d998); refreshTag(e); } }
@@ -568,6 +572,7 @@ function onMsg(m) {
     case 'chat': UI.chatLine(m.from, m.text, m.flagged); break;
     case 'con': UI.conLines(m.lines); break;
     case 'dead': UI.showDeath(m.by); break;
+    case 'chars': CharSel.show(m); break;
     case 'kick': UI.disconnected(m.reason); break;
     case 'time': Net.time = m.time; Net.dayLen = m.dayLen; Net.timeAt = performance.now() / 1000; break;
     case 'world': Trees.load(m.trees); Rocks.load(m.rocks); if (m.plants) Plants.load(m.plants); for (const s of Structs.map.values()) if (s.col) { Col.remove(s.col); Col.add(s.col); } break;

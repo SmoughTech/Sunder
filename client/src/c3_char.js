@@ -75,6 +75,13 @@ class Character {
     const h = this.horse = new Beast({ sp: 'horse', seed: this.id * 7919 + 3, pos: this.pos.clone(), yaw: this.yaw, scene: this.scene });
     for (const m of [h.neckM, h.headM, h.maneM, h.muzzle, ...(h.ears || [])]) if (m) m.visible = false;
   }
+  /* horse armor: the second body piece covers the horse's barrel, leg pieces wrap the front and hind legs */
+  dressHorse() {
+    const h = this.horse; if (!h || !h.body) return; const col = id => { const v = id && ITEMS[id] && ITEMS[id].vis; const p = v && v.paint || {}; const c = p.chest || p.waist || p.thigh || p.hips || p.shin; return c == null ? null : typeof c === 'object' ? c : { c, m: 0 }; };
+    if (h.bard) { h.body.remove(h.bard); h.bard = null; } const b = col(this.equip.chest2);
+    if (b) { h.bard = new THREE.Mesh(new THREE.SphereGeometry(1.07, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), new THREE.MeshStandardMaterial({ color: b.c, roughness: b.m ? 0.35 : 0.85, metalness: b.m ? 0.7 : 0 })); h.bard.castShadow = true; h.body.add(h.bard); }
+    for (const L of h.legs || []) { L.baseMat = L.baseMat || L.up.material; const c = col(L.front ? this.equip.legs : this.equip.legs2); L.up.material = c ? new THREE.MeshStandardMaterial({ color: c.c, roughness: c.m ? 0.35 : 0.85, metalness: c.m ? 0.7 : 0 }) : L.baseMat; }
+  }
   stepHorse(dt) {
     const h = this.horse; if (!h || h.gone) return; const f = Math.sin(this.yaw), g = Math.cos(this.yaw);
     h.pos.set(this.pos.x - f * 0.55, 0, this.pos.z - g * 0.55); h.yaw = h.faceYaw = this.yaw; h.gy = (this.gyS || 0) + (this.airY || 0);
@@ -94,21 +101,34 @@ class Character {
     const B = this.body || {}; const tor = this.segs.torso;
     if (B.tail && tor) { const tm = mat(this.wolf ? 0x3a3028 : this.app.skin, { rough: 0.85 }); const t = mk(new THREE.ConeGeometry(0.07, 0.75, 6), tm, 0, 0.02, -0.38); t.rotation.x = -1.95; tor.add(t); }
     if (this.race === 'frogfolk' && !this.wolf) for (const s of [-1, 1]) { const e = mk(sph(0.045, 8), mat(0xe8e4a0), s * 0.07, 0.2, 0.06); h.add(e); const pu = mk(sph(0.02, 6), mat(0x111111), s * 0.075, 0.21, 0.1); h.add(pu); }
-    if (this.wolf) { for (const s of [-1, 1]) { const e = mk(new THREE.ConeGeometry(0.035, 0.11, 4), skinM, s * 0.06, 0.26, -0.01); e.rotation.z = -s * 0.25; h.add(e); } const sn = mk(box(0.07, 0.06, 0.12), skinM, 0, 0.08, 0.13); h.add(sn); const no = mk(sph(0.018, 6), mat(0x111111), 0, 0.1, 0.19); h.add(no); return; }
+    if (this.wolf) { // a wolf's head, ruff, claws
+      const fur = mat(0x4a3c32, { rough: 0.95 }), dark = mat(0x2e2620, { rough: 1 }), bone = mat(0xece4d4, { rough: 0.6 });
+      const mz = mk(new THREE.CylinderGeometry(0.04, 0.075, 0.2, 7), fur, 0, 0.09, 0.15); mz.rotation.x = Math.PI / 2; h.add(mz);
+      const jaw = mk(box(0.08, 0.028, 0.15), dark, 0, 0.035, 0.13); jaw.rotation.x = 0.12; h.add(jaw);
+      h.add(mk(sph(0.024, 7), mat(0x101010), 0, 0.11, 0.255));
+      for (const s of [-1, 1]) {
+        const e = mk(new THREE.ConeGeometry(0.045, 0.15, 4), fur, s * 0.07, 0.27, -0.02); e.rotation.z = -s * 0.22; h.add(e);
+        h.add(mk(sph(0.016, 6), new THREE.MeshBasicMaterial({ color: 0xffd040 }), s * 0.05, 0.155, 0.095));
+        const f = mk(new THREE.ConeGeometry(0.008, 0.035, 4), bone, s * 0.028, 0.045, 0.21); f.rotation.x = Math.PI; h.add(f);
+      }
+      const tor = this.segs.torso; if (tor) { const ruff = mk(sph(1, 8, 6), dark, 0, 0.44, -0.02); ruff.scale.set(0.2, 0.13, 0.17); tor.add(ruff); const back = mk(sph(1, 7, 5), dark, 0, 0.3, -0.1); back.scale.set(0.13, 0.2, 0.06); tor.add(back); }
+      for (const sd of ['L', 'R']) { const fa = this.segs['fArm' + sd]; if (fa) for (let i = -1; i <= 1; i++) { const cl = mk(new THREE.ConeGeometry(0.009, 0.055, 4), bone, i * 0.022, 0.3, 0.02); cl.rotation.x = 0.35; fa.add(cl); } const ft = this.segs['foot' + sd]; if (ft) for (let i = -1; i <= 1; i++) { const cl = mk(new THREE.ConeGeometry(0.008, 0.04, 4), bone, i * 0.025, 0.22, -0.01); ft.add(cl); } }
+      return; }
     if (R && R.ears) { const L = R.ears === 'long' ? 0.13 : 0.1; for (const s of [-1, 1]) { const e = mk(new THREE.ConeGeometry(0.022, L, 4), skinM, s * 0.12, 0.14, -0.01); e.rotation.z = -s * (R.ears === 'long' ? 1.05 : 1.4); h.add(e); } }
     if (R && R.tusks) for (const s of [-1, 1]) { const t = mk(new THREE.ConeGeometry(0.011, 0.045, 5), mat(0xf0e8d0), s * 0.04, 0.035, 0.1); h.add(t); }
   }
   computeLook() {
     const R = this.race && SHARED.RACES[this.race];
-    const L = { skin: this.wolf ? 0x4a3c32 : this.app.skin, hair: this.wolf ? 0x2a2420 : this.app.hair, hairStyle: this.wolf ? 1 : this.app.hairStyle, beard: this.wolf ? true : this.app.beard, paint: { hips: 0x4a3a2a }, adds: {}, hideHair: false, hideFace: false };
+    const L = { skin: this.wolf ? 0x4a3c32 : this.app.skin, hair: this.wolf ? 0x2a2420 : this.app.hair, hairStyle: this.wolf ? 1 : this.app.hairStyle, beard: this.wolf ? false : this.app.beard, paint: { hips: this.wolf ? 0x3e3229 : 0x4a3a2a }, adds: {}, hideHair: !!this.wolf, hideFace: !!this.wolf };
+    if (this.wolf) return L; // the clothes don't survive the change
 
-    for (const s of SLOT_ORDER) { const id = this.equip[s]; if (id && ITEMS[id]) applyItemLook(L, ITEMS[id]); }
+    for (const s of SLOT_ORDER) { if (this.horse && s === 'legs') continue; const id = this.equip[s]; if (id && ITEMS[id]) applyItemLook(L, ITEMS[id]); }
     if (R && R.legs) { L.paint.thigh = L.paint.shin = L.paint.hips = R.legs; L.paint.foot = 0x2a2018; }
     return L;
   }
   calcArmor() {
     const a = { head: 0, torso: 0, arms: 0, legs: 0 }; let w = 0;
-    for (const s in this.equip) { const id = this.equip[s]; if (!id) continue; const d = ITEMS[id]; if (d.armor) for (const k in d.armor) a[k] += d.armor[k]; w += d.weight || 0; }
+    for (const s in this.equip) { const id = this.equip[s]; if (!id) continue; const d = ITEMS[id]; if (!d) continue; const kk = SHARED.armorK(this.race, s); if (d.armor) for (const k in d.armor) a[k] += d.armor[k] * kk; w += (d.weight || 0) * kk; }
     for (const k in a) a[k] = Math.min(0.85, a[k]); this.armor = a; this.weight = Math.min(0.45, w);
   }
   recalcMissing() { this.missingJ.clear(); this.missingS.clear(); for (const p of this.missing) { for (const j of PIECES[p].j) this.missingJ.add(j); for (const s of PIECES[p].s) this.missingS.add(s); } }
@@ -120,7 +140,7 @@ class Character {
     const B = this.body || SHARED.bodyOf(null), k = this.sc;
     for (const s in SEG_DEFS) { if (this.missingS.has(s)) continue; const b = segBase(s); if (this.horse && (b === 'thigh' || b === 'shin' || b === 'foot')) continue; const g = buildSegment(s, L, false); this.scene.add(g); this.segs[s] = g;
       if (this.shaped) { const len = b === 'torso' ? B.torso : b === 'head' ? B.head : b === 'uArm' || b === 'fArm' ? B.arm : b === 'foot' ? B.foot : B.leg, th = b === 'head' ? B.head : b === 'foot' ? Math.sqrt(B.foot) * B.girth : B.girth; g.scale.set(k * th * (b === 'torso' ? B.wide / B.girth * Math.sqrt(B.girth) : 1), k * len, k * th); } }
-    this.raceBits();
+    this.raceBits(); this.dressHorse();
     const md = this.mainDef;
     if (md && this.hasRightHand() && !((md.wtype === 'bow' || md.wtype === 'xbow') && !this.hasLeftHand())) { this.weaponObj = buildItemModel(this.equip.main); this.scene.add(this.weaponObj); if (this.sc !== 1) this.weaponObj.scale.setScalar(this.sc); }
     if (this.offDef && this.hasLeftHand() && !(md && md.twoH)) { this.offObj = buildItemModel(this.equip.off); this.scene.add(this.offObj); if (this.sc !== 1) this.offObj.scale.setScalar(this.sc); }

@@ -146,7 +146,7 @@ const UI = {
     });
     addEventListener('pointermove', e => {
       const dr = this.drag; if (!dr) return;
-      if (!dr.moved && Math.hypot(e.clientX - dr.sx, e.clientY - dr.sy) > 4) { dr.moved = true; const g = $('ghost'); g.src = icon(dr.id); g.classList.remove('hidden'); const s = (ITEMS[dr.id] || {}).slot; document.querySelectorAll('.slot').forEach(el => el.classList.toggle('can', el.dataset.slot === s)); }
+      if (!dr.moved && Math.hypot(e.clientX - dr.sx, e.clientY - dr.sy) > 4) { dr.moved = true; const g = $('ghost'); g.src = icon(dr.id); g.classList.remove('hidden'); const s = (ITEMS[dr.id] || {}).slot; document.querySelectorAll('.slot').forEach(el => el.classList.toggle('can', el.dataset.slot === s || SH.DOUBLE_SLOTS[el.dataset.slot] === s)); }
       if (!dr.moved) return; const g = $('ghost'); g.style.left = e.clientX + 'px'; g.style.top = e.clientY + 'px';
       const el = document.elementFromPoint(e.clientX, e.clientY); document.querySelectorAll('.over').forEach(o => o.classList.remove('over'));
       const tg = el && (el.closest('.slot') || el.closest('.cell') || el.closest('#dollWrap') || el.closest('.hb')); if (tg) tg.classList.add('over');
@@ -178,8 +178,8 @@ const UI = {
     $('fuelBtn').onclick = () => { if (this.fireId) send({ t: 'fire', id: this.fireId, op: 'fuel' }); };
     $('fslots').addEventListener('click', e => { const s = e.target.closest('.fslot[data-i]'); if (s && this.fireId) send({ t: 'fire', id: this.fireId, op: 'take', slot: +s.dataset.i }); });
     $('cookList').addEventListener('click', e => { const pb = e.target.closest('button[data-pot]'); if (pb && this.fireId) return send({ t: 'fire', id: this.fireId, op: pb.dataset.pot }); const sb = e.target.closest('button[data-stew]'); if (sb && this.fireId) return send({ t: 'fire', id: this.fireId, op: 'stew', r: sb.dataset.stew }); const b = e.target.closest('button[data-idx]'); if (b && this.fireId) send({ t: 'fire', id: this.fireId, op: 'cook', idx: +b.dataset.idx }); });
-    $('respawnBtn').onclick = () => send({ t: 'respawn' });
-    $('reconnectBtn').onclick = () => { $('disc').classList.add('hidden'); connect(Net.url, Net.name, Net.app); };
+    $('respawnBtn').onclick = () => send({ t: 'respawn' }); $('deathSel').onclick = () => send({ t: 'tosel' }); $('mChars').onclick = () => { Menu.toggle(false); send({ t: 'tosel' }); };
+    $('reconnectBtn').onclick = () => { $('disc').classList.add('hidden'); connect(Net.url, Net.acct); };
     $('conInput').addEventListener('keydown', e => {
       if (e.key === 'Enter') { const v = e.target.value.trim(); if (v) { this.conLines(['> ' + (Net.admin || /^\d+$/.test(v) ? (Net.admin ? v : '••••') : v)], true); send({ t: 'cmd', text: v }); } e.target.value = ''; }
       if (e.key === 'Escape' || e.key === '`' || e.key === '~') { e.preventDefault(); this.toggleConsole(false); }
@@ -194,27 +194,32 @@ const UI = {
   },
   initConnect() {
     const q = new URLSearchParams(location.search); let saved = {}; try { saved = JSON.parse(localStorage.getItem('sunder.profile') || '{}'); } catch (e) { }
-    const prof = Object.assign({ name: '', server: 'ws://localhost:7777', skin: SKINS[1], hair: HAIRS[0], hairStyle: 0, beard: false }, saved);
+    const prof = this.prof = Object.assign({ name: '', server: 'ws://localhost:7777', skin: SKINS[1], hair: HAIRS[0], hairStyle: 0, beard: false, race: 'human' }, saved);
     if (q.get('name')) prof.name = q.get('name'); if (q.get('server')) prof.server = q.get('server');
-    $('cName').value = prof.name; $('cServer').value = prof.server;
+    let acct = ''; try { acct = localStorage.getItem('sunder.acct') || ''; } catch (e) { } if (!/^[A-Za-z0-9]{16,64}$/.test(acct)) { acct = ''; const C = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'; for (let i = 0; i < 32; i++) acct += C[Math.floor(Math.random() * C.length)]; try { localStorage.setItem('sunder.acct', acct); } catch (e) { } }
+    Net.acct = acct; $('cName').value = prof.name; $('cServer').value = prof.server;
     const sw = (el, list, key) => { el.innerHTML = list.map(c => `<span class="sw" data-c="${c}" style="background:#${c.toString(16).padStart(6, '0')}"></span>`).join(''); const mark = () => el.querySelectorAll('.sw').forEach(s => s.classList.toggle('on', +s.dataset.c === prof[key])); mark(); el.onclick = e => { const s = e.target.closest('.sw'); if (s) { prof[key] = +s.dataset.c; mark(); } }; };
     if (!SH.RACES[prof.race]) prof.race = 'human';
     const raceUI = () => { const R = SH.RACES[prof.race]; $('cRace').querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.race === prof.race));
       const ab = R.abil.map(a => `<b>${SH.ABIL[a].name}</b>: ${SH.ABIL[a].desc}`).join('<br>'); const at = Object.keys(SH.ATTRS).map(k => `${SH.ATTRS[k].short} ${R.attrs[k]}`).join(' · ');
-      $('cRaceInfo').innerHTML = `<b>${R.name}</b>: ${R.desc}<br><span class="ra">${at}${SH.describeMods(R.mods) ? ' · ' + SH.describeMods(R.mods) : ''}</span><br>${ab}<br><span style="color:var(--dim)">A name keeps the race it first plays as.</span>`;
+      $('cRaceInfo').innerHTML = `<b>${R.name}</b>: ${R.desc}<br><span class="ra">${at}${SH.describeMods(R.mods) ? ' · ' + SH.describeMods(R.mods) : ''}</span><br>${ab}`;
       const skins = R.skins || SKINS; if (!skins.includes(prof.skin)) prof.skin = skins[0]; sw($('cSkin'), skins, 'skin'); };
     $('cRace').innerHTML = Object.keys(SH.RACES).map(k => `<span class="chip" data-race="${k}">${SH.RACES[k].name}</span>`).join('');
     $('cRace').querySelectorAll('.chip').forEach(c => c.onclick = () => { prof.race = c.dataset.race; raceUI(); });
     sw($('cSkin'), SKINS, 'skin'); sw($('cHair'), HAIRS, 'hair'); raceUI();
     const chips = () => { document.querySelectorAll('[data-hs]').forEach(c => c.classList.toggle('on', +c.dataset.hs === prof.hairStyle)); $('cBeard').classList.toggle('on', !!prof.beard); }; chips();
     document.querySelectorAll('[data-hs]').forEach(c => c.onclick = () => { prof.hairStyle = +c.dataset.hs; chips(); }); $('cBeard').onclick = () => { prof.beard = !prof.beard; chips(); };
-    const go = () => {
-      prof.name = $('cName').value.trim() || 'Wanderer'; prof.server = $('cServer').value.trim() || 'ws://localhost:7777';
-      if (!/^wss?:\/\//.test(prof.server)) prof.server = 'ws://' + prof.server;
-      try { localStorage.setItem('sunder.profile', JSON.stringify(prof)); } catch (e) { }
-      SFX.init(); connect(prof.server, prof.name, { skin: prof.skin, hair: prof.hair, hairStyle: prof.hairStyle, beard: prof.beard, race: prof.race });
-    };
-    $('cGo').onclick = go; [$('cName'), $('cServer')].forEach(el => el.addEventListener('keydown', e => { if (e.key === 'Enter') go(); e.stopPropagation(); }));
+    const save = () => { try { localStorage.setItem('sunder.profile', JSON.stringify(prof)); } catch (e) { } };
+    const go = () => { prof.server = $('cServer').value.trim() || 'ws://localhost:7777'; if (!/^wss?:\/\//.test(prof.server)) prof.server = 'ws://' + prof.server; save(); SFX.init(); connect(prof.server, acct); };
+    $('cGo').onclick = go; $('cServer').addEventListener('keydown', e => { if (e.key === 'Enter') go(); e.stopPropagation(); });
+    $('cName').addEventListener('keydown', e => { if (e.key === 'Enter') $('csCreate').click(); e.stopPropagation(); });
+    $('csCreate').onclick = () => { prof.name = $('cName').value.trim(); save(); send({ t: 'create', name: prof.name, race: prof.race, app: { skin: prof.skin, hair: prof.hair, hairStyle: prof.hairStyle, beard: prof.beard } }); CharSel.pendingPlay = prof.name; };
+    $('csBack').onclick = () => CharSel.showNew(false); $('csLeave').onclick = () => { try { Net.ws.close(); } catch (e) { } location.reload(); };
+    $('csSlots').onclick = e => { const t = e.target.closest('[data-act]'); if (!t) return; const { act, name } = t.dataset;
+      if (act === 'new') return CharSel.showNew(true);
+      if (act === 'delchar' && !confirm(`Delete ${name} for good? This cannot be undone.`)) return;
+      send({ t: act, name }); };
+    this.autoName = q.get('auto') ? prof.name : null;
   },
   status(t, bad) { $('connErr').textContent = t; $('connErr').style.color = bad ? '#ff8a70' : 'var(--dim)'; },
   connected() { $('connect').classList.add('hidden'); $('disc').classList.add('hidden'); $('hotbar').classList.remove('hidden'); Hotbar.render(true); feed(`Connected to ${Net.serverName}`, 'good'); },
@@ -359,8 +364,8 @@ const UI = {
     if (slotEl || dollEl) {
       if (dr.src.type !== 'cell') return;
       if (!d.slot) { feed(`${d.name || dr.id} can't be equipped`, 'info'); return; }
-      if (slotEl && slotEl.dataset.slot !== d.slot) { feed(`${d.name} goes in the ${d.slot === 'main' ? 'main hand' : d.slot === 'off' ? 'off hand' : d.slot} slot`, 'info'); return; }
-      send({ t: 'inv', op: 'equip', idx: dr.src.idx });
+      if (slotEl && slotEl.dataset.slot !== d.slot && SH.DOUBLE_SLOTS[slotEl.dataset.slot] !== d.slot) { feed(`${d.name} goes in the ${d.slot === 'main' ? 'main hand' : d.slot === 'off' ? 'off hand' : d.slot} slot`, 'info'); return; }
+      send(Object.assign({ t: 'inv', op: 'equip', idx: dr.src.idx }, slotEl ? { slot: slotEl.dataset.slot } : {}));
     } else if (cellEl) {
       const idx = +cellEl.dataset.idx;
       if (dr.src.type === 'cell') send({ t: 'inv', op: 'move', from: dr.src.idx, to: idx });
@@ -382,6 +387,7 @@ const UI = {
   refresh() {
     const y = Net.you; if (!y) return;
     document.querySelectorAll('.cell').forEach(el => { const s = y.inv[+el.dataset.idx]; el.innerHTML = s ? `<img src="${icon(s.id)}" alt="">${s.n > 1 ? `<span class="cnt">${s.n}</span>` : ''}` : ''; el.classList.toggle('filled', !!s); });
+    { const cen = !!(me() && me().race === 'centaur'); $('doll').classList.toggle('centaur', cen); document.querySelector('.slot[data-slot="chest"] span').textContent = cen ? 'Torso' : 'Body'; document.querySelector('.slot[data-slot="legs"] span').textContent = cen ? 'Front legs' : 'Legs'; }
     document.querySelectorAll('.slot').forEach(el => { const id = y.equip[el.dataset.slot]; const lbl = el.querySelector('span').outerHTML; el.innerHTML = (id ? `<img src="${icon(id)}" alt="">` : '') + lbl; el.classList.toggle('filled', !!id); });
     const c = me(); if (c) { const a = c.armor || { head: 0, torso: 0, arms: 0, legs: 0 }; $('armorSum').innerHTML = ['head', 'torso', 'arms', 'legs'].map(k => `<span>${k} <b>${Math.round(a[k] * 100)}%</b></span>`).join(''); }
     const d = y.equip.main ? ITEMS[y.equip.main] : null; $('wicon').src = d ? icon(d.id) : ''; $('wicon').style.visibility = d ? 'visible' : 'hidden';

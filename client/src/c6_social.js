@@ -21,12 +21,12 @@ const Social = {
     const e = Net.chars.get(id); if (!e) return; this.menuFor = id; const m = $('imenu'); m.querySelector('.who').textContent = e.look.name;
     const npc = e.look.kind !== 'player'; for (const b of m.querySelectorAll('button[data-k]')) b.style.display = npc ? 'none' : ''; for (const b of m.querySelectorAll('button[data-n]')) b.style.display = 'none';
     if (npc) { const b = m.querySelector(e.look.comp === Net.name ? '[data-n="dismiss"]' : '[data-n="recruit"]'); b.style.display = ''; }
-    else { m.querySelector('[data-k="party"]').textContent = this.inParty(e.look.name) ? 'In your party' : 'Invite to party'; m.querySelector('[data-k="party"]').disabled = this.inParty(e.look.name); }
+    else { m.querySelector('[data-k="ride"]').style.display = me() && me().race === 'centaur' && e.c.race !== 'centaur' ? '' : 'none'; m.querySelector('[data-k="party"]').textContent = this.inParty(e.look.name) ? 'In your party' : 'Invite to party'; m.querySelector('[data-k="party"]').disabled = this.inParty(e.look.name); }
     m.style.left = Math.min(innerWidth - 200, Input.mx + 12) + 'px'; m.style.top = Math.min(innerHeight - 170, Input.my - 20) + 'px'; m.classList.remove('hidden');
   },
   closeMenu() { this.menuFor = null; $('imenu').classList.add('hidden'); },
   request(m) {
-    const box = document.createElement('div'); box.className = 'req'; const what = m.kind === 'party' ? 'invites you to their party' : m.kind === 'duel' ? 'challenges you to a duel' : 'wants to trade with you';
+    const box = document.createElement('div'); box.className = 'req'; const what = m.kind === 'party' ? 'invites you to their party' : m.kind === 'duel' ? 'challenges you to a duel' : m.kind === 'ride' ? 'offers you a ride on their back' : 'wants to trade with you';
     box.innerHTML = `<div><b>${escH(m.from)}</b> ${what}</div><button class="mini" data-a="accept">Accept</button> <button class="mini" data-a="decline">Decline</button>`;
     box.onclick = ev => { const b = ev.target.closest('button[data-a]'); if (!b) return; send({ t: 'social', op: b.dataset.a, kind: m.kind, from: m.from }); box.remove(); };
     $('reqBox').appendChild(box); SFX.tone({ f: 660, f2: 880, dur: 0.15, v: 0.12, type: 'triangle' }); setTimeout(() => box.remove(), 30000);

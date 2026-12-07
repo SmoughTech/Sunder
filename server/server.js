@@ -11,7 +11,7 @@ const { WEAPONS, ITEMS, CARRY, RECIPES, DIRS, MIRROR, HALF, TREE_TYPES, BUILDS, 
 const TOWN = S.genTown();
 const FORTS = S.genForts(), FORT = Object.fromEntries(FORTS.map(f => [f.id, f]));
 
-const VERSION = '0.48.0';
+const VERSION = '0.49.0';
 const TICK = 1 / 30, SNAP_EVERY = 2, VIEW = 70, MAX_PLAYERS = 64;
 const rand = (a, b) => a + Math.random() * (b - a);
 const randi = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
@@ -102,6 +102,11 @@ function start(opts = {}) {
       if (ps.eternal) st.fuel = 9999;
     }
     for (const F of FORTS) for (const gp of F.guardPosts) { const sv = (W.forts[F.id].posts || []).find(q => q.i === gp.i); const st = addStruct({ type: 'guard_post', x: gp.x, z: gp.z, y: 0, rot: Math.atan2(gp.x - F.cx, gp.z - F.cz), built: sv ? sv.built !== false : true, owner: F.name, town: true, fort: F.id, post: gp.i, have: sv && sv.built === false ? (sv.have || {}) : Object.assign({}, BUILDS.guard_post.needs) }); if (sv && sv.hp != null && st.built) st.hp = sv.hp; if (!st.built) st.ruinAt = W.clock; }
+    // one watchtower per hex that has no town or fort in it: ruined until someone rebuilds it
+    W.hexes = S.genHexes(); HEXES.clear(); for (const h of W.hexes) HEXES.set(h.key, h);
+    const have = new Map(); for (const st of W.structs.values()) if (st.type === 'claim_tower') { if (!HEXES.has(st.hex) || have.has(st.hex)) { W.structs.delete(st.id); continue; } have.set(st.hex, st); }
+    for (const h of W.hexes) { if (!h.tower) continue; let st = have.get(h.key); if (!st) st = addStruct({ type: 'claim_tower', x: h.tower.x, z: h.tower.z, rot: (h.q * 7 + h.r * 13) % 6, built: false, owner: '', hex: h.key, have: {} }); h.towerId = st.id;
+      for (const t of [...W.trees.values()]) if (Math.abs(t.x - st.x) < 4 && Math.hypot(t.x - st.x, t.z - st.z) < 3.2) W.trees.delete(t.id); for (const r of [...W.rocks.values()]) if (Math.abs(r.x - st.x) < 5 && Math.hypot(r.x - st.x, r.z - st.z) < 3.5) W.rocks.delete(r.id); }
     W.roles = [];
     let hi = 0; const homes = TOWN.houses.filter(h => h.kind === 'house');
     for (let i = 0; i < 5; i++) W.roles.push({ role: 'civ', home: homes[i % homes.length], job: i < 1 ? 'smith' : i < 3 ? 'trader' : 'folk', id: 0, respawnAt: 0 });
@@ -119,7 +124,7 @@ function start(opts = {}) {
   function addPieceBoxes(st) { st.boxes = S.pieceBoxes(st.type, st.x, st.z, st.rot, st.y || 0, st.fd || 0).map(b => Object.assign({ ob: 'box', sid: st.id }, b)); for (const b of st.boxes) gridAdd(b); }
   function boxLive(o) { if (!o.sid) return true; const st = W.structs.get(o.sid); return !!(st && st.built && st.boxes && st.boxes.includes(o) && !(o.door && st.open)); }
   const isPiece = st => !!(BUILDS[st.type] && (BUILDS[st.type].piece || st.type === 'bed'));
-  function structOut(st) { return { log: st.log || undefined, orders: st.orders && st.orders.length ? st.orders.map(o => [o.rid, r2(Math.min(1, o.prog / o.need)), o.owner, o.wood || '']) : undefined, done: st.done && st.done.length ? st.done.map(d => [d.owner, d.id, d.n]) : undefined, burn: st.burnUntil > W.clock ? 1 : undefined, hp: st.hp != null ? Math.max(0, Math.round(st.hp)) : undefined, mhp: st.hp != null ? structMaxHp(st) : undefined, bh: st.type === 'bed' ? bedHolder(st) : undefined, id: st.id, type: st.type, x: r2(st.x), y: r2(st.y || 0), z: r2(st.z), rot: r2(st.rot), built: st.built ? 1 : 0, have: st.have, fuel: Math.round(st.fuel), slots: st.slots.map(sl => ({ id: sl.id, n: sl.n || 1, t: r2(sl.t), out: sl.out || null })), owner: st.owner, open: st.open ? 1 : 0, slot: st.slot, fd: st.fd || 0, pot: st.pot ? 1 : 0, crop: st.crop || null, g: r2(st.g || 0), wet: st.wetT > 0 ? 1 : 0, inv: st.inv || undefined, perm: st.perm || undefined, pop: st.settlers ? st.settlers.length : undefined }; }
+  function structOut(st) { return { log: st.log || undefined, orders: st.orders && st.orders.length ? st.orders.map(o => [o.rid, r2(Math.min(1, o.prog / o.need)), o.owner, o.wood || '']) : undefined, done: st.done && st.done.length ? st.done.map(d => [d.owner, d.id, d.n]) : undefined, burn: st.burnUntil > W.clock ? 1 : undefined, hp: st.hp != null ? Math.max(0, Math.round(st.hp)) : undefined, mhp: st.hp != null ? structMaxHp(st) : undefined, bh: st.type === 'bed' ? bedHolder(st) : undefined, id: st.id, type: st.type, x: r2(st.x), y: r2(st.y || 0), z: r2(st.z), rot: r2(st.rot), built: st.built ? 1 : 0, have: st.have, fuel: Math.round(st.fuel), slots: st.slots.map(sl => ({ id: sl.id, n: sl.n || 1, t: r2(sl.t), out: sl.out || null })), owner: st.owner, open: st.open ? 1 : 0, slot: st.slot, fd: st.fd || 0, pot: st.pot ? 1 : 0, crop: st.crop || null, g: r2(st.g || 0), wet: st.wetT > 0 ? 1 : 0, inv: st.inv || undefined, perm: st.perm || undefined, pop: st.settlers ? st.settlers.length : undefined, tw: st.type === 'claim_tower' ? towerOut(st) : undefined }; }
   function plantOut(p) { return [p.id, p.type, p.x, p.z, p.ripe ? 1 : 0]; }
   function addTree(t) {
     const n = TREE_TYPES[t.type].branches;
@@ -141,7 +146,7 @@ function start(opts = {}) {
         rocks: [...W.rocks.values()].map(r => ({ id: r.id, x: r.x, z: r.z, s: r.s, rot: r.rot, hp: r.hp })),
         items: [...W.items.values()].map(i => ({ wood: i.wood, id: i.id, type: i.type, x: i.x, y: i.y, z: i.z, ry: i.ry, inv: i.inv, owner: i.owner, ownerName: i.ownerName, ownerFlagged: i.ownerFlagged, ttl: i.exp ? Math.max(1, i.exp - W.clock) : undefined, left: i.type === 'bag' ? Math.max(1, (i.life || BAG_LIFE) - (W.clock - (i.born || 0))) : undefined })),
         plants: [...W.plants.values()].map(p => ({ id: p.id, type: p.type, x: p.x, z: p.z, ripe: p.ripe, regrowLeft: p.ripe ? 0 : Math.max(1, p.regrowAt - W.clock) })),
-        structs: [...W.structs.values()].map(st => ({ id: st.id, type: st.type, x: st.x, z: st.z, rot: st.rot, built: st.built, have: st.have, fuel: st.fuel, slots: st.slots, owner: st.owner, assigned: st.assigned, orders: st.orders && st.orders.length ? st.orders : undefined, done: st.done && st.done.length ? st.done : undefined, log: st.log || undefined, town: !!st.town, eternal: !!st.eternal, slot: st.slot, open: !!st.open, y: st.y, fd: st.fd || undefined, pot: st.pot || undefined, crop: st.crop || undefined, g: st.g || undefined, wetT: st.wetT || undefined, settlers: st.settlers ? st.settlers.map(r => ({ name: r.name, job: r.job, bed: r.bed, app: r.app })) : undefined, inv: st.inv || undefined, perm: st.perm || undefined, arriveAt: st.arriveAt ? st.arriveAt - W.clock : undefined })),
+        structs: [...W.structs.values()].map(st => ({ id: st.id, type: st.type, x: st.x, z: st.z, rot: st.rot, built: st.built, have: st.have, fuel: st.fuel, slots: st.slots, owner: st.owner, assigned: st.assigned, orders: st.orders && st.orders.length ? st.orders : undefined, done: st.done && st.done.length ? st.done : undefined, log: st.log || undefined, town: !!st.town, eternal: !!st.eternal, slot: st.slot, open: !!st.open, y: st.y, fd: st.fd || undefined, pot: st.pot || undefined, crop: st.crop || undefined, g: st.g || undefined, wetT: st.wetT || undefined, settlers: st.settlers ? st.settlers.map(r => ({ name: r.name, job: r.job, bed: r.bed, app: r.app })) : undefined, inv: st.inv || undefined, perm: st.perm || undefined, arriveAt: st.arriveAt ? st.arriveAt - W.clock : undefined, hex: st.hex || undefined, builder: st.builder || undefined, stash: st.stash || undefined, upLeft: st.upAt ? Math.max(1, st.upAt - W.clock) : undefined, hp: st.hp != null ? Math.round(st.hp) : undefined })),
         profiles: W.profiles, beds: W.beds, forts: Object.fromEntries(FORTS.map(F => { const T = W.forts[F.id]; return [F.id, { owner: T.owner, level: T.level, coffer: T.coffer, posts: [...W.structs.values()].filter(s => s.type === 'guard_post' && s.fort === F.id).map(s => ({ i: s.post, built: s.built, have: s.have, hp: s.hp })) }]; })),
         pets: [...W.chars.values()].filter(c => c.sp && c.owner && c.alive).map(c => ({ sp: c.sp, x: c.x, z: c.z, owner: c.owner, hp: c.hp, follow: c.ai ? c.ai.follow : true, name: c.petName || null }))
       };
@@ -166,7 +171,7 @@ function start(opts = {}) {
       for (const t of d.trees) addTree(t); for (const r of d.rocks) addRock(r);
       for (const i of d.items) { const it = spawnItem(i.type, i.x, i.y, i.z, 0, 0, 0, i.id, true, true); it.ry = i.ry || 0; if (i.wood) it.wood = i.wood; if (i.ttl) it.exp = W.clock + i.ttl; if (i.inv) { it.inv = i.inv; it.owner = i.owner; it.ownerName = i.ownerName; it.ownerFlagged = i.ownerFlagged; } if (i.type === 'bag') { it.life = BAG_LIFE; it.born = W.clock - (BAG_LIFE - Math.min(BAG_LIFE, i.left || BAG_LIFE)); } }
       if (d.plants) loadPlants(d.plants, true); else loadPlants(S.genWorld(W.seed).plants);
-      if (d.structs) for (const st of d.structs) { if (st.arriveAt) st.arriveAt += W.clock; if (st.settlers) for (const r of st.settlers) r.id = 0; addStruct(st); }
+      if (d.structs) for (const st of d.structs) { if (st.arriveAt) st.arriveAt += W.clock; if (st.upLeft) { st.upAt = W.clock + st.upLeft; delete st.upLeft; } if (st.settlers) for (const r of st.settlers) r.id = 0; addStruct(st); }
       W.forts = freshForts(); for (const id in d.forts || {}) if (W.forts[id]) Object.assign(W.forts[id], d.forts[id]); W.beds = d.beds || {}; W.graves = {}; { const best = {}; for (const it of W.items.values()) if (it.type === 'bag' && it.owner && !it.chest && (!best[it.owner] || (it.born || 0) > (best[it.owner].born || 0))) best[it.owner] = it; for (const n in best) W.graves[n] = best[n].id; }
       setupTown();
       for (const pt of d.pets || []) { const a = spawnAnimal(pt.sp, pt.x, pt.z, pt.owner); if (a) { a.hp = Math.min(a.maxHp, pt.hp || a.maxHp); a.ai.follow = pt.follow !== false; } }
@@ -731,7 +736,7 @@ function start(opts = {}) {
   const _p = { x: 0, y: 0, z: 0 };
   function worldHit(a) {
     const w = a.w, fx = Math.sin(a.yaw), fz = Math.cos(a.yaw); const cx = a.x + fx * (w.reach * 0.6 + 0.5), cz = a.z + fz * (w.reach * 0.6 + 0.5);
-    for (const st of W.structs.values()) { if (st.type !== 'guard_post' || !st.built || Math.abs(st.x - cx) > 2.4 || Math.abs(st.z - cz) > 2.4) continue; const qx = clamp(cx, st.x - 1.1, st.x + 1.1), qz = clamp(cz, st.z - 1.1, st.z + 1.1); if (Math.hypot(cx - qx, cz - qz) < 0.9) { damagePost(st, a, w.dmg * (a.c.power || 1) * (w.kind === 'blunt' ? 1 : 0.6)); return; } }
+    for (const st of W.structs.values()) { if ((st.type !== 'guard_post' && st.type !== 'claim_tower') || !st.built || Math.abs(st.x - cx) > 2.6 || Math.abs(st.z - cz) > 2.6) continue; const hw = st.type === 'claim_tower' ? 1.25 : 1.1, qx = clamp(cx, st.x - hw, st.x + hw), qz = clamp(cz, st.z - hw, st.z + hw); if (Math.hypot(cx - qx, cz - qz) < 0.9) { (st.type === 'claim_tower' ? damageTower : damagePost)(st, a, w.dmg * (a.c.power || 1) * (w.kind === 'blunt' ? 1 : 0.6)); return; } }
     const chop = w.chop || 0, mine = w.mine || 0;
     // standing trees
     let best = null, bd = 1e9;
@@ -1024,6 +1029,7 @@ function start(opts = {}) {
   function nearStruct(c, r, fn) { let best = null, bd = r; for (const st of W.structs.values()) { if (fn && !fn(st)) continue; const d = Math.hypot(st.x - c.x, st.z - c.z) - st.r; if (d < bd) { bd = d; best = st; } } return best; }
   function deposit(c, st) {
     const B = BUILDS[st.type]; let gave = false;
+    if (st.type === 'claim_tower') { if (st.builder && st.builder !== c.name && !sameSide(st.builder, c.name) && W.clock - (st.lastDep || 0) < 1800) { c.msg(`${st.builder} is rebuilding this watchtower.`, 'info', 'site'); return true; } }
     if (st.type === 'guard_post' && !fortSide(st.fort, c.name)) { const T = W.forts[st.fort] || {}; c.msg(T.owner ? `Only ${T.owner} and their party can rebuild these guard posts.` : 'The mercenaries rebuild their own guard posts. Capture the fort first.', 'info', 'site'); return true; }
     for (const k in B.needs) {
       const need = B.needs[k] - (st.have[k] || 0); if (need <= 0) continue;
@@ -1032,8 +1038,8 @@ function start(opts = {}) {
       } else { const n = Math.min(need, invCount(c, k)); if (n > 0) { invTake(c, k, n); st.have[k] = (st.have[k] || 0) + n; gave = true; } }
     }
     if (!gave) { const miss = Object.keys(B.needs).filter(k => (st.have[k] || 0) < B.needs[k]).map(k => `${B.needs[k] - (st.have[k] || 0)} ${k}`).join(', '); c.msg(`${B.name} still needs ${miss}.`, 'info', 'site'); return true; }
-    c.youDirty = true;
-    if (Object.keys(B.needs).every(k => (st.have[k] || 0) >= B.needs[k])) { st.built = true; gainXp(c, XPL.act.build, 'build'); NAV.dirty = true; if (isPiece(st)) addPieceBoxes(st); c.msg(`${B.name} built!`, 'good'); ev({ k: 'built', id: st.id }); if (st.type === 'guard_post') { st.hp = null; broadcastMsg(`${c.name} rebuilt one of ${FORT[st.fort].name}'s guard posts.`, 'info'); setTimeout(() => fortSync(st.fort), 0); } }
+    c.youDirty = true; if (st.type === 'claim_tower') { if (!st.builder || (st.builder !== c.name && !sameSide(st.builder, c.name))) st.builder = c.name; st.lastDep = W.clock; }
+    if (Object.keys(B.needs).every(k => (st.have[k] || 0) >= B.needs[k])) { if (st.type === 'claim_tower') towerClaimed(st, c); st.built = true; gainXp(c, XPL.act.build, 'build'); NAV.dirty = true; if (isPiece(st)) addPieceBoxes(st); c.msg(`${B.name} built!`, 'good'); ev({ k: 'built', id: st.id }); if (st.type === 'guard_post') { st.hp = null; broadcastMsg(`${c.name} rebuilt one of ${FORT[st.fort].name}'s guard posts.`, 'info'); setTimeout(() => fortSync(st.fort), 0); } }
     ev({ k: 'struct', s: structOut(st) }); return true;
   }
   function placeBuild(c, m) {
@@ -1047,6 +1053,7 @@ function start(opts = {}) {
       if (Math.hypot(x - c.x, z - c.z) > 6) return c.msg('Too far away to place that.', 'info');
       if (Math.abs(x) > HALF - 2 || Math.abs(z) > HALF - 2) return c.msg('Too close to the edge of the world.', 'info');
       if (S.settlementAt(x, z, 2)) return c.msg('You can\'t build inside these walls. Find a spot outside.', 'info');
+      { const why = claimBlocks(c, m.type, x, z); if (why) return c.msg(why, 'info', 'claim'); }
       let blocked = false;
       if (B.tool === 'hoe' && !hasHoe(c)) return c.msg('You need a hoe to till soil. Craft one from your inventory (I).', 'info', 'hoe');
       for (const b of S.footprint(m.type, x, z, rot)) near((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, 3, o => {
@@ -1066,6 +1073,7 @@ function start(opts = {}) {
     if (Math.hypot(x - c.x, z - c.z) > 5.5) return c.msg('Too far away to place that.', 'info');
     if (Math.abs(x) > HALF - 1.5 || Math.abs(z) > HALF - 1.5) return c.msg('Too close to the edge of the world.', 'info');
     if (S.settlementAt(x, z, 1.5)) return c.msg('You can\'t build inside these walls. Find a spot outside.', 'info');
+    { const why = claimBlocks(c, m.type, x, z); if (why) return c.msg(why, 'info', 'claim'); }
     let blocked = false;
     near(x, z, 3, o => {
       if (o.ob === 'tree' && W.trees.has(o.id) && Math.hypot(o.x - x, o.z - z) < o.r + B.r + 0.2) blocked = true;
@@ -1823,7 +1831,7 @@ function start(opts = {}) {
   }
   /* ---------------- blood moon: every few nights the dead march on settlements ---------------- */
   const BM = { every: 5, waves: 3, gap: 75 };
-  const structMaxHp = st => { if (st.type === 'guard_post') return fortLv(st.fort).php; const B = BUILDS[st.type]; if (!B || B.piece !== 'edge') return 0; return Math.round((B.h > 2 ? 400 : 120) * (B.mat === 'brick' ? 2.2 : 1)); };
+  const structMaxHp = st => { if (st.type === 'guard_post') return fortLv(st.fort).php; if (st.type === 'claim_tower') return S.TOWER_HP; const B = BUILDS[st.type]; if (!B || B.piece !== 'edge') return 0; return Math.round((B.h > 2 ? 400 : 120) * (B.mat === 'brick' ? 2.2 : 1)); };
   function startBlood() {
     W.blood = { raids: [] }; W.forceBlood = false;
     broadcastMsg('The moon rises red. Tonight the dead march on the settlements: light fires, close your gates and stand together.', 'bad'); ev({ k: 'blood', on: 1 });
@@ -1867,13 +1875,13 @@ function start(opts = {}) {
   /* fire: wooden walls, fences, doors, gates and guard posts burn when a fire arrow sticks in them; a bucket of water puts it out */
   const burnable = st => { const B = BUILDS[st.type]; return st.built && structMaxHp(st) > 0 && B.mat !== 'brick'; };
   function ignite(st, by) {
-    if (!burnable(st)) return; if (by && by.kind === 'player' && st.type !== 'guard_post' && st.owner && st.owner !== by.name && !sideOf(by.name)) flag(by, 'arson');
+    if (!burnable(st)) return; if (by && by.kind === 'player' && st.type !== 'guard_post' && st.type !== 'claim_tower' && st.owner && st.owner !== by.name && !sideOf(by.name)) flag(by, 'arson');
     const was = st.burnUntil > W.clock; st.burnUntil = Math.max(st.burnUntil || 0, W.clock) + (was ? 8 : 22); st.burnBy = by ? by.id : 0; if (st.hp == null) st.hp = structMaxHp(st);
     if (!was) { ev({ k: 'struct', s: structOut(st) }); const o = st.owner && settlerOnline(st.owner); if (o && o !== by) o.msg(`Your ${BUILDS[st.type].name.toLowerCase()} is on fire! Douse it with a bucket of water (F).`, 'bad', 'fire'); }
   }
   function stepBurning() {
     for (const st of [...W.structs.values()]) {
-      if (st.burnUntil > W.clock) { if (!st.built) { st.burnUntil = 0; continue; } const by = W.chars.get(st.burnBy); if (st.type === 'guard_post') damagePost(st, by && by.kind === 'player' ? by : null, 14); else { st.hp -= 14; if (st.hp <= 0) breakStruct(st); else if (Math.random() < 0.25) ev({ k: 'struct', s: structOut(st) }); } }
+      if (st.burnUntil > W.clock) { if (!st.built) { st.burnUntil = 0; continue; } const by = W.chars.get(st.burnBy); if (st.type === 'guard_post') damagePost(st, by && by.kind === 'player' ? by : null, 14); else if (st.type === 'claim_tower') damageTower(st, by && by.kind === 'player' ? by : null, 14); else { st.hp -= 14; if (st.hp <= 0) breakStruct(st); else if (Math.random() < 0.25) ev({ k: 'struct', s: structOut(st) }); } }
       else if (st.burnUntil) { st.burnUntil = 0; ev({ k: 'struct', s: structOut(st) }); }
       else if (st.hp != null && !W.blood && st.built) { st.hp += 2; if (st.hp >= structMaxHp(st)) st.hp = null; if (Math.random() < 0.05 || st.hp == null) ev({ k: 'struct', s: structOut(st) }); }
     }
@@ -2211,6 +2219,68 @@ function start(opts = {}) {
       super.update(dt);
     }
   }
+  /* ---------------- territory: hex claims through watchtowers ---------------- */
+  const HEXES = new Map();
+  const sameSide = (a, b) => { if (!a || !b) return false; if (a === b) return true; const P = partyOf(a); return !!(P && P.members.has(b)); };
+  const towerOf = key => { const h = HEXES.get(key); const st = h && h.towerId && W.structs.get(h.towerId); return st || null; };
+  /* who may build at x,z: the lord of a fort in its hex, the holder of a standing watchtower (and their party), nobody on the starter town's grounds */
+  function claimBlocks(c, type, x, z) {
+    if (S.BUILD_ANYWHERE[type] || x > S.DUN.x) return null; const h = HEXES.get(S.hexKeyAt(x, z)); if (!h) return null;
+    if (h.main === 'town') return "The starter town's grounds belong to no one. Build out in the wilds.";
+    if (h.main) { const F = FORT[h.main]; return fortSide(h.main, c.name) ? null : `This is ${F.name}'s land. Capture the fort to build here.`; }
+    const st = towerOf(h.key); if (!st) return null;
+    if (!st.built) return 'This land is unclaimed. Rebuild its ruined watchtower (logs, stone, branches and fiber) to claim it, then you can build here.';
+    return sameSide(st.owner, c.name) ? null : `This land is claimed by ${st.owner}. Bring down their watchtower to take it.`;
+  }
+  function hexStructTypes(st) { const L = []; for (const o of W.structs.values()) if (o !== st && o.built && o.hex !== st.hex && (o.owner === st.owner || sameSide(st.owner, o.owner)) && S.hexKeyAt(o.x, o.z) === st.hex) L.push(o.type); return L; }
+  function towerOut(st) { const up = st.built ? S.upkeepFor(hexStructTypes(st)) : null; return { hex: st.hex, builder: st.builder || '', stash: st.stash || {}, up, due: st.built && st.upAt ? Math.max(0, Math.round(st.upAt - W.clock)) : 0, day: W.dayLen }; }
+  function towerClaimed(st, c) {
+    st.owner = st.builder || c.name; st.hp = null; st.stash = st.stash || {}; st.upAt = W.clock + W.dayLen; st.builder = '';
+    broadcastMsg(`${st.owner} rebuilt a watchtower and claimed the land around it.`, 'info'); const o = settlerOnline(st.owner); if (o) o.msg('This hex is yours: you and your party can build in it. Keep its upkeep in the tower (F) or it decays.', 'good', 'claim');
+  }
+  function towerRuin(st, why, by) {
+    const was = st.owner; if (st.stash && Object.keys(st.stash).length) { const loot = Object.entries(st.stash).filter(([k, n]) => n > 0 && k !== 'log').map(([id, n]) => ({ id, n })); if (loot.length) lootBag(st.x + 1.8, st.z, loot, 'Watchtower stash'); for (let i = 0; i < (st.stash.log || 0) && i < 12; i++) spawnItem('log', st.x + rand(-2, 2), 0.4, st.z + rand(-2, 2), 0, 0, 0, undefined, true); }
+    st.built = false; st.have = {}; st.hp = null; st.owner = ''; st.builder = ''; st.stash = {}; st.upAt = 0; st.burnUntil = 0; NAV.dirty = true; ev({ k: 'struct', s: structOut(st) }); ev({ k: 'thud', x: r2(st.x), z: r2(st.z), big: 1 });
+    if (was) { broadcastMsg(why === 'decay' ? `${was}'s watchtower fell into ruin: its upkeep went unpaid.` : `${by && by.name ? by.name : 'Someone'} brought down ${was}'s watchtower. The land is unclaimed.`, 'bad'); }
+  }
+  function damageTower(st, a, dmg) {
+    if (!st.built || !(dmg > 0)) return; if (a && a.kind === 'player' && sameSide(st.owner, a.name)) return a.msg('That is your own watchtower.', 'info', 'post');
+    st.hp = (st.hp == null ? S.TOWER_HP : st.hp) - dmg; ev({ k: 'bash', id: st.id, a: a ? a.id : 0, x: r2(st.x), z: r2(st.z) });
+    if (st.owner && W.clock - (st.warnAt || 0) > 60) { st.warnAt = W.clock; const o = settlerOnline(st.owner); if (o) o.msg(`Your watchtower is under attack${a && a.name ? ' by ' + a.name : ''}!`, 'bad', 'towatk'); }
+    if (st.hp > 0) { if (Math.random() < 0.4) ev({ k: 'struct', s: structOut(st) }); return; }
+    towerRuin(st, 'attack', a);
+  }
+  /* once a game day each tower takes its upkeep from its stash; unpaid, it loses a third of its strength */
+  function stepTowers() {
+    for (const st of W.structs.values()) {
+      if (st.type !== 'claim_tower') continue;
+      if (!st.built) { if (st.builder && W.clock - (st.lastDep || 0) > 1800) { st.builder = ''; } continue; }
+      if (!st.upAt) st.upAt = W.clock + W.dayLen;
+      const out = towerOut(st), sig = JSON.stringify(out.up);
+      if (W.clock >= st.upAt) {
+        st.upAt += W.dayLen; const u = out.up, sh = st.stash = st.stash || {};
+        if (Object.entries(u).every(([k, n]) => (sh[k] || 0) >= n)) { for (const [k, n] of Object.entries(u)) { if (!(n > 0)) continue; sh[k] -= n; if (sh[k] <= 0) delete sh[k]; } if (st.hp != null) { st.hp += S.TOWER_HP * 0.1; if (st.hp >= S.TOWER_HP) st.hp = null; } }
+        else { st.hp = (st.hp == null ? S.TOWER_HP : st.hp) - S.TOWER_HP * 0.34; const o = settlerOnline(st.owner); if (st.hp <= 0) { towerRuin(st, 'decay'); continue; } if (o) o.msg('Your watchtower could not pay its upkeep and is falling apart. Put gold and materials in it (F).', 'bad', 'upkeep'); }
+        ev({ k: 'struct', s: structOut(st) }); st._sig = sig; continue;
+      }
+      if (st._sig !== sig) { st._sig = sig; ev({ k: 'struct', s: structOut(st) }); }
+    }
+  }
+  /* F at a standing tower: put upkeep in, or (its holder) take it back out */
+  function towerOp(c, m) {
+    const st = W.structs.get(+m.id); if (!st || st.type !== 'claim_tower' || !st.built || !c.alive || Math.hypot(st.x - c.x, st.z - c.z) > 4) return;
+    const sh = st.stash = st.stash || {}, up = S.upkeepFor(hexStructTypes(st));
+    if (m.op === 'stash') {
+      let gave = []; for (const k of S.UPKEEP_ITEMS) { const cap = Math.max(10, (up[k] || 0) * 10), room = cap - (sh[k] || 0); if (room <= 0) continue;
+        if (k === 'log') { if (c.carry && c.carry.type === 'log') { const n = Math.min(room, c.carry.n); c.carry.n -= n; if (c.carry.n <= 0) c.carry = null; sh.log = (sh.log || 0) + n; gave.push(`${n} log${n > 1 ? 's' : ''}`); } continue; }
+        const n = Math.min(room, invCount(c, k)); if (n > 0) { invTake(c, k, n); sh[k] = (sh[k] || 0) + n; gave.push(`${n} ${ITEMS[k] ? ITEMS[k].name.toLowerCase() : k}`); } }
+      if (!gave.length) return c.msg('You have nothing the tower needs (gold, stone, fiber, or a carried log), or its stash is full (10 days of upkeep).', 'info', 'stash');
+      c.youDirty = true; c.msg(`Into the tower's stash: ${gave.join(', ')}.`, 'good'); ev({ k: 'struct', s: structOut(st) }); return;
+    }
+    if (m.op === 'take') { if (c.name !== st.owner) return c.msg('Only the holder of the tower can take from its stash.', 'info');
+      for (const k of Object.keys(sh)) { if (k === 'log') continue; const left = invAdd(c, k, sh[k]); sh[k] = left; if (!left) delete sh[k]; } c.youDirty = true; ev({ k: 'struct', s: structOut(st) }); return; }
+  }
+
   /* ---------------- the forts: mercenary guard posts, capture, upgrades (the starter town is neutral) ---------------- */
   const fortLv = id => S.TOWN_LV[(W.forts[id] || {}).level] || S.TOWN_LV[1];
   const postOf = (fid, i) => [...W.structs.values()].find(s => s.type === 'guard_post' && s.fort === fid && s.post === i);
@@ -2668,6 +2738,7 @@ function start(opts = {}) {
     if (m.t === 'store') { storeOp(c, m); return; }
     if (m.t === 'bed') { bedOp(c, m); return; }
     if (m.t === 'town') { fortOp(c, m); return; }
+    if (m.t === 'tower') { towerOp(c, m); return; }
     if (m.t === 'shop') { shopOp(c, m); return; }
     if (m.t === 'lvl') { const c = W.chars.get(cl.charId); if (c && c.alive) lvlOp(c, m); return; }
     if (m.t === 'abil') { const c = W.chars.get(cl.charId); if (c && c.prog && [0, 1, 2].includes(m.slot)) useAbility(c, m.slot); return; }
@@ -2873,6 +2944,7 @@ function start(opts = {}) {
     if (tickN % 30 === 0) { stepPlants(); stepRocks(); stepFarms(1); }
     if (tickN % 60 === 1) { townPopulate(); stepSettlements(); stepPOIs(); stepBands(); stepZombies(); stepBlood(); stepRaces(); stepDungeons(); }
     if (tickN % 30 === 7) stepForts(1);
+    if (tickN % 150 === 11) stepTowers();
     if (tickN % 30 === 17) stepBurning();
     if (tickN % 8 === 3) stepRaidBash();
     if (tickN % 30 === 7) partySync();
@@ -2935,7 +3007,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); clearInterval(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { clearInterval(loop); save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
+  return { stop, port, world: W, save, _debug: { towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 
 module.exports = { start, VERSION };

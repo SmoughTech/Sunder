@@ -108,6 +108,41 @@ const Forts = {
     P.classList.remove('hidden'); $('townCl').onclick = () => P.classList.add('hidden'); if ($('townCollect')) $('townCollect').onclick = () => send({ t: 'town', op: 'collect' }); if ($('townUp')) $('townUp').onclick = () => send({ t: 'town', op: 'upgrade' });
   }
 };
+/* territory: whose hex you are standing in, and the watchtower's window (upkeep, stash) */
+const Towers = {
+  panelFor: null, hexT: 0, lastKey: '',
+  hexes() { if (!this._hx || this._seed !== World.seed) { this._seed = World.seed; this._hx = new Map(SH.genHexes().map(h => [h.key, h])); } return this._hx; },
+  towerIn(key) { for (const s of Structs.map.values()) if (s.type === 'claim_tower' && s.tw && s.tw.hex === key) return s; return null; },
+  side(name) { return !!name && (name === Net.name || Social.inParty(name)); },
+  /* the same rule the server uses, so the build ghost can turn red with a reason */
+  blocks(type, x, z) {
+    if (SH.BUILD_ANYWHERE[type] || x > SH.DUN.x) return ''; const h = this.hexes().get(SH.hexKeyAt(x, z)); if (!h) return '';
+    if (h.main === 'town') return "the starter town's grounds belong to no one"; if (h.main) return Forts.mine(h.main) ? '' : 'this is a fort\'s land';
+    const t = this.towerIn(h.key); if (!t) return ''; if (!t.built) return 'unclaimed land: rebuild its watchtower first'; return this.side(t.owner) ? '' : `claimed by ${t.owner}`;
+  },
+  label(x, z) {
+    const h = this.hexes().get(SH.hexKeyAt(x, z)); if (!h) return ''; if (h.main === 'town') return 'Starter town grounds · neutral';
+    if (h.main) { const F = Forts.byId(h.main), T = Forts.st[h.main] || {}; return `${F ? F.name : 'Fort'}'s land · ${T.owner ? (Forts.mine(h.main) ? 'yours' : T.owner) : 'mercenaries'}`; }
+    const t = this.towerIn(h.key); if (!t || !t.built) return 'Unclaimed land · ruined watchtower'; return this.side(t.owner) ? (t.owner === Net.name ? 'Your land' : `${t.owner}'s land (your party)`) : `${t.owner}'s land`;
+  },
+  hud() { const c = me(), el = $('terr'); if (!c || c.pos.x > SH.DUN.x || World.seed == null) { el.classList.add('hidden'); return; } const now = performance.now(); if (now - this.hexT < 400) return; this.hexT = now;
+    const B = SH.BIOMES[SH.biomeAt(c.pos.x, c.pos.z)]; el.classList.remove('hidden'); el.textContent = `${B.name} · tier ${SH.tierAt(c.pos.x, c.pos.z)} · ${this.label(c.pos.x, c.pos.z)}`;
+    if (this.panelFor && !$('townPanel').classList.contains('hidden')) { const s = Structs.map.get(this.panelFor); if (!s || !s.built || Math.hypot(s.x - c.pos.x, s.z - c.pos.z) > 5) { $('townPanel').classList.add('hidden'); this.panelFor = null; } else this.panel(s.id, true); } },
+  panel(id, refresh) {
+    const s = Structs.map.get(id); if (!s || !s.tw) return; this.panelFor = id; Forts.panelFor = null; const tw = s.tw, P = $('townPanel'), mine = s.owner === Net.name, side = this.side(s.owner), nm = k => (ITEMS[k] || { name: k }).name;
+    const up = tw.up || {}, sh = tw.stash || {}, days = Math.min(...Object.entries(up).filter(([, n]) => n > 0).map(([k, n]) => Math.floor((sh[k] || 0) / n)));
+    const mm = Math.floor(tw.due / 60), ss = tw.due % 60, hp = s.hp != null ? s.hp : SH.TOWER_HP;
+    const html = `<h3>WATCHTOWER · ${mine ? 'YOURS' : s.owner.toUpperCase() + "'S"} <span style="cursor:pointer" id="townCl">✕</span></h3>
+      <div class="tl">Strength <b>${Math.round(hp)}</b> / ${SH.TOWER_HP}${hp < SH.TOWER_HP ? ' · damaged' : ''}</div>
+      <div class="tl">Upkeep each day: ${Object.entries(up).filter(([, n]) => n > 0).map(([k, n]) => `<b>${n}</b> ${nm(k).toLowerCase()}`).join(', ')}</div>
+      <div class="tl">In the stash: ${Object.keys(sh).length ? Object.entries(sh).map(([k, n]) => `${n} ${nm(k).toLowerCase()}`).join(', ') : 'nothing'} · covers <b style="color:${days > 0 ? '#9fd08a' : '#ff8070'}">${isFinite(days) ? days : 0} day${days === 1 ? '' : 's'}</b></div>
+      <div class="tl dim">Next payment in ${mm}:${String(ss).padStart(2, '0')}. Unpaid, the tower loses a third of its strength each day and falls into ruin, and the land is free to claim again.</div>
+      <button id="twStash">Put upkeep in the stash</button>${mine ? ' <button id="twTake">Take the stash</button>' : ''}
+      <div class="tl dim">${side ? 'You and your party can build anywhere in this hex. The more you build, the more upkeep it costs.' : 'Bring the tower down to free the land.'} Carried logs count too.</div>`;
+    if (refresh && P.innerHTML === html) return; P.innerHTML = html; P.classList.remove('hidden'); $('townCl').onclick = () => { P.classList.add('hidden'); this.panelFor = null; };
+    $('twStash').onclick = () => send({ t: 'tower', id, op: 'stash' }); if ($('twTake')) $('twTake').onclick = () => send({ t: 'tower', id, op: 'take' });
+  }
+};
 /* where you died: an arrow and distance at the top of the screen, a pale pillar of light over the bag, a mark on the map */
 const Grave = {
   pillar: null,
@@ -348,6 +383,7 @@ const UI = {
   /* F: open a fire, a loot list, or do the nearest thing */
   interactKey() {
     { const c = me(), F = c && Forts.standardNear(c.pos.x, c.pos.z, 2.4); if (F) return Forts.panel(F.id); }
+    { const c = me(), t = c && Structs.nearest(c.pos.x, c.pos.z, 2.2, s => s.built && s.type === 'claim_tower'); if (t) return Towers.panel(t.id); }
     if (this.promptFire) return this.openFire(this.promptFire);
     if (this.promptStore) return this.openStore(this.promptStore);
     if (this.lootOpen) return this.closeLoot();
@@ -551,6 +587,7 @@ function interactPrompt(c, y) {
     if (s.type === 'sawhorse' && !(s.orders && s.orders.length) && Net.you && Net.you.carry && Net.you.carry.type === 'log') { put(d - 0.15, `<kbd>F</kbd> Lay the ${(SH.WOODS[Net.you.carry.wood || 'oak'] || {}).name.toLowerCase()} log on the sawhorse and saw it`); continue; }
     if (s.orders && s.orders.length) { const o = s.orders[0], on = o[0] === 'plank' ? `${(SH.WOODS[o[3] || 'oak'] || {}).name} planks` : ((SH.RECIPES.find(r => r.id === o[0]) || {}).name || o[0]); const meWorking = c.working; put(d - 0.1, `${meWorking ? 'Working' : `<kbd>F</kbd> Work the ${nm}`}: ${on} <b>${Math.round(o[1] * 100)}%</b>${o[2] !== Net.name ? ` (for ${o[2]})` : ''}${s.orders.length > 1 ? ` · ${s.orders.length - 1} more waiting` : ''}${meWorking ? ' · move to stop' : ''}`); } }
   for (const s of Structs.map.values()) if (s.burn && Math.hypot(s.x - c.pos.x, s.z - c.pos.z) < 3) { put(0.05, `<kbd>F</kbd> Douse the fire${Net.you && Net.you.inv.some(q => q && q.id === 'bucket_water') ? '' : ' (you need a bucket of water)'}`); break; }
+  { const t = Structs.nearest(c.pos.x, c.pos.z, 2.2, s => s.built && s.type === 'claim_tower'); if (t) { const d = Math.max(0, Math.hypot(t.x - c.pos.x, t.z - c.pos.z) - t.r); put(d, `<kbd>F</kbd> ${t.owner === Net.name ? 'Your watchtower' : `${t.owner}'s watchtower`} · upkeep and stash`); } }
   { const F = Forts.standardNear(c.pos.x, c.pos.z, 2.4); if (F) { const d = Math.hypot(c.pos.x - F.standard.x, c.pos.z - F.standard.z), T = Forts.st[F.id] || {}; put(d - 1, `<kbd>F</kbd> Standard of ${F.name} · ${T.owner ? `held by ${T.owner} (level ${T.level})` : 'held by mercenaries'}`); } }
   const pl = Plants.nearest(c.pos.x, c.pos.z, 1.6); if (pl) put(Math.hypot(pl.x - c.pos.x, pl.z - c.pos.z), null);
   const site = Structs.nearest(c.pos.x, c.pos.z, 1.8, s => !s.built); if (site) put(Math.max(0, Math.hypot(site.x - c.pos.x, site.z - c.pos.z) - site.r) + 0.2, null);
@@ -642,7 +679,7 @@ function updateHUD(dt, h) {
   if (y.missing && y.missing.length) st.push('Missing: ' + y.missing.map(m => PIECE_NAME[m]).join(', '));
   $('status').textContent = st.join(' · ');
   const fb = $('flagbox'); if (y.flag > 0) { fb.style.display = 'block'; fb.textContent = `⚑ Flagged criminal — ${Math.floor(y.flag / 60)}:${String(y.flag % 60).padStart(2, '0')}`; } else fb.style.display = 'none';
-  Grave.hud(y); Forts.hud();
+  Grave.hud(y); Forts.hud(); Towers.hud();
   $('carry').textContent = y.carry ? (y.carry.n > 1 ? `Carrying ${y.carry.n} logs · G drops one` : 'Carrying a log · G to drop') : '';
   $('clock').textContent = fmtTime(h);
   let pl = 0; for (const e of Net.chars.values()) if (e.look.kind === 'player' && e.c.alive) pl++;
@@ -659,7 +696,7 @@ function updateHUD(dt, h) {
     const edge = s => Math.max(0, Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - s.r); const cands = [];
     if (site) cands.push({ k: 'site', d: edge(site) + 0.2 }); if (fire) cands.push({ k: 'fire', d: edge(fire) }); if (store) cands.push({ k: 'store', d: edge(store) });
     cands.sort((a, b) => a.d - b.d); const k = cands.length && (!P || cands[0].d < 0.8) ? cands[0].k : null;
-    if (k === 'site') uT = `<kbd>F</kbd> Add materials — ${SH.BUILDS[site.type].name} needs ${Structs.missing(site).join(', ')}`;
+    if (k === 'site') uT = site.type === 'claim_tower' ? `<kbd>F</kbd> Rebuild the ruined watchtower to claim this land — needs ${Structs.missing(site).join(', ')}` : `<kbd>F</kbd> Add materials — ${SH.BUILDS[site.type].name} needs ${Structs.missing(site).join(', ')}`;
     else if (k === 'fire') { uT = `<kbd>F</kbd> Open ${SH.FIRES[fire.type].name.toLowerCase()}${Structs.lit(fire) ? '' : ' (not lit — add fuel)'}`; UI.promptFire = fire.id; }
     else if (k === 'store') { const B = SH.BUILDS[store.type], n = store.inv ? Object.values(store.inv).reduce((a, q) => a + q, 0) : 0, pm0 = store.perm || (B.store.perm ? 'me' : 'all'), locked = store.owner && store.owner !== Net.name && (pm0 === 'me' || (pm0 === 'party' && !Social.inParty(store.owner)));
       uT = locked ? `${store.owner}'s ${B.name.toLowerCase()} (locked)` : `<kbd>F</kbd> Open ${B.name.toLowerCase()} (${n}/${B.store.cap})${store.owner && store.owner !== Net.name && !B.store.perm && pm0 === 'all' && !Social.inParty(store.owner) ? ' <span style="color:#ff8a70">(taking is theft)</span>' : ''}`; if (!locked) UI.promptStore = store.id; }

@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 35;
+  const PROTOCOL = 36;
   const INV_SIZE = 24;
   const HALF = 500;           // world is 1000 x 1000 m
   const TC = { x: -380, z: 380 };   // the starter town, in the south-west corner
@@ -376,6 +376,7 @@
     log_roof: { name: 'Thatch Roof', needs: { plank: 4, fiber: 6 }, r: 1.2, h: 0.3, piece: 'roof', shape: 'roof', desc: 'Sits on top of walls. Needs at least two walls around its square.' },
     log_fence: { name: 'Fence', needs: { branch: 4, log: 1 }, r: 1.2, h: 1.05, piece: 'edge', shape: 'fence', desc: 'Keeps animals in. People can climb over.' },
     log_gate: { name: 'Fence Gate', needs: { plank: 3, branch: 3 }, r: 1.2, h: 1.05, piece: 'edge', shape: 'gate', desc: 'A gate for your fence. F opens and closes it.' },
+    claim_tower: { name: 'Watchtower', needs: { log: 6, stone: 20, branch: 12, fiber: 16 }, r: 1.4, h: 6, piece: 'tower', hidden: true, desc: 'A ruined watchtower. Rebuild it to claim this stretch of land: only you and your party can build in its hex while it stands and its upkeep is paid.' },
     guard_post: { name: 'Guard Post', needs: { log: 4, plank: 10, iron_bar: 3 }, r: 1.3, h: 4.8, piece: 'tower', hidden: true, desc: 'A town watchtower. Guards come from it while it stands.' },
     town_banner: { name: 'Settlement Banner', needs: { plank: 2, branch: 4, fiber: 6 }, r: 0.35, h: 3.2, desc: 'Founds your settlement. Settlers move in when there are free beds within 30 m of it. One per player.' },
     smoke_rack: { name: 'Smoke Rack', needs: { branch: 6, fiber: 4 }, r: 0.6, h: 1.4, desc: 'Smokes meat and mushrooms slowly. Needs a lit campfire within 2.5 m.' },
@@ -506,6 +507,7 @@
       case 'floor': return [{ x0: x - H, x1: x + H, z0: z - H, z1: z + H, h: 0.22, kind: 'floor' }];
       case 'roof': return [{ x0: x - 1.31, x1: x + 1.31, z0: z - 1.31, z1: z + 1.31, h: 0.3, kind: 'roof', lift: WALL_H, high: true }];
       case 'guard_post': return [{ x0: x - 1.1, x1: x + 1.1, z0: z - 1.1, z1: z + 1.1, h: 4.8, kind: 'post' }];
+      case 'claim_tower': return [{ x0: x - 1.25, x1: x + 1.25, z0: z - 1.25, z1: z + 1.25, h: 6, kind: 'post' }];
       case 'bed': return [al ? { x0: x - 0.5, x1: x + 0.5, z0: z - 1.05, z1: z + 1.05, h: 0.5, kind: 'bed' } : { x0: x - 1.05, x1: x + 1.05, z0: z - 0.5, z1: z + 0.5, h: 0.5, kind: 'bed' }];
     }
     return [];
@@ -813,6 +815,41 @@
     return { trees, rocks, items, plants, nextId: id };
   }
 
+  /* ---------------- territory: the map is cut into ~80 m hexes; every hex without a town or fort has a watchtower to claim ---------------- */
+  const HEX = 46.2;                        // centre to corner; flat side to flat side is about 80 m
+  function hexRound(q, r) { const s = -q - r; let rq = Math.round(q), rr = Math.round(r); const rs = Math.round(s); const dq = Math.abs(rq - q), dr = Math.abs(rr - r), ds = Math.abs(rs - s); if (dq > dr && dq > ds) rq = -rr - rs; else if (dr > ds) rr = -rq - rs; return [rq, rr]; }
+  function hexOf(x, z) { return hexRound((Math.sqrt(3) / 3 * x - z / 3) / HEX, (2 / 3 * z) / HEX); }
+  const hexKey = (q, r) => q + ',' + r;
+  const hexKeyAt = (x, z) => { const [q, r] = hexOf(x, z); return q + ',' + r; };
+  function hexCenter(q, r) { return { x: HEX * Math.sqrt(3) * (q + r / 2), z: HEX * 1.5 * r }; }
+  function hexCorners(q, r) { const c = hexCenter(q, r), out = []; for (let i = 0; i < 6; i++) { const a = Math.PI / 180 * (60 * i - 30); out.push([c.x + HEX * Math.cos(a), c.z + HEX * Math.sin(a)]); } return out; }
+  /* every hex on the map: its centre, which town or fort sits in it (if any) and where its watchtower stands */
+  function genHexes() {
+    const out = [], places = [{ id: 'town', x: TC.x, z: TC.z }].concat(FORTS.map(f => ({ id: f.id, x: f.x, z: f.z })));
+    for (let r = -14; r <= 14; r++) for (let q = -16; q <= 16; q++) {
+      const c = hexCenter(q, r); if (Math.abs(c.x) > HALF - 8 || Math.abs(c.z) > HALF - 8) continue;
+      const key = hexKey(q, r), main = places.find(p => hexKeyAt(p.x, p.z) === key);
+      let tower = null;
+      if (!main) {
+        // stand the tower on dry, gentle ground near the middle of the hex, clear of the walls
+        for (let k = 0; k < 160 && !tower; k++) { const a = k * 2.399, d = Math.sqrt(k) * 2.2, x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d; if (Math.abs(x) > HALF - 14 || Math.abs(z) > HALF - 14 || hexKeyAt(x, z) !== key) continue;
+          if (terrainH(x, z) < WL + 0.5 || settlementAt(x, z, 30)) continue; let ok = true; for (const [ox, oz] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6], [0, 0]]) if (slopeAt(x + ox, z + oz) > 0.45 || terrainH(x + ox, z + oz) < WL + 0.4) ok = false; if (ok) tower = { x: +x.toFixed(2), z: +z.toFixed(2) }; }
+      }
+      out.push({ key, q, r, x: c.x, z: c.z, main: main ? main.id : null, tower, tier: tierAt(c.x, c.z), biome: biomeAt(c.x, c.z) });
+    }
+    return out;
+  }
+  /* upkeep for one game day: a little for the tower itself, more for each thing built in its hex */
+  const TOWER_HP = 1500, UPKEEP_ITEMS = ['gold_coin', 'log', 'stone', 'fiber'];
+  function upkeepFor(types) {
+    const u = { gold_coin: 4, log: 0, stone: 0, fiber: 2 };
+    for (const t of types) { const B = BUILDS[t]; if (!B || t === 'claim_tower' || t === 'guard_post') continue;
+      if (B.piece === 'plot') u.fiber += 0.25; else if (B.piece) { if (B.mat === 'brick' || B.mat === 'tile') { u.stone += 0.35; u.gold_coin += 0.15; } else { u.log += 0.2; u.gold_coin += 0.1; } }
+      else if (t === 'town_banner') u.gold_coin += 5; else if (t === 'campfire') { } else if (t === 'bed') u.gold_coin += 1; else u.gold_coin += 1; }
+    for (const k in u) u[k] = Math.ceil(u[k]); return u;
+  }
+  const BUILD_ANYWHERE = { campfire: 1 };
+
   /* what NPCs leave behind: coins, then a few rolls from a weighted pool [id, min, max, weight]; always = [id, min, max, chance] */
   const DROPS = {
     bandit: { coins: { silver_coin: [4, 14, 1], gold_coin: [1, 3, 0.4] }, rolls: [1, 3], pool: [['arrow_crude', 2, 5, 3], ['feather', 2, 5, 3], ['bandage', 1, 2, 3], ['bread', 1, 2, 2], ['cooked_rabbit', 1, 1, 2], ['jerky', 1, 2, 2], ['iron_ore', 1, 2, 2], ['iron_bar', 1, 1, 1], ['rabbit_stew', 1, 1, 0.5]] },
@@ -1018,7 +1055,7 @@
   const ABIL_KEYS = ['KeyZ', 'KeyX', 'KeyT'];
   /* the three ability slots: class (Z), then the race's one or two (X, T) */
   function abilSlots(p) { const r = RACES[(p && p.race) || 'human'] || RACES.human; return [p && p.cls ? CLASS_ABIL[p.cls] : null, r.abil[0] || null, r.abil[1] || null]; }
-  const SHARED = { workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

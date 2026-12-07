@@ -70,6 +70,10 @@ const Social = {
     x.imageSmoothingEnabled = true; x.drawImage(this.baseMap(), 0, 0, S, S);
     // fog of war: only the places you have been show up
     x.drawImage(Explore.fogCanvas(), 0, 0, S, S);
+    // territory: hex outlines where you have explored, claimed hexes tinted, watchtowers you have seen
+    { const hx = Towers.hexes(); x.lineWidth = 1; for (const h of hx.values()) { if (!seen(h.x, h.z)) continue; const t = Towers.towerIn(h.key), own = t && t.built ? t.owner : null; x.beginPath(); SH.hexCorners(h.q, h.r).forEach(([cx, cz], i) => { const [px, py] = P(cx, cz); i ? x.lineTo(px, py) : x.moveTo(px, py); }); x.closePath();
+      if (own) { x.fillStyle = Towers.side(own) ? 'rgba(90,200,90,.18)' : 'rgba(210,70,50,.16)'; x.fill(); } x.strokeStyle = 'rgba(240,225,190,.16)'; x.stroke();
+      if (t && seen(t.x, t.z)) { const [px, py] = P(t.x, t.z); x.fillStyle = !t.built ? '#8a8478' : Towers.side(own) ? '#7ae07a' : '#e06a50'; x.fillRect(px - 2.5, py - 6, 5, 9); x.beginPath(); x.moveTo(px - 4, py - 6); x.lineTo(px, py - 10); x.lineTo(px + 4, py - 6); x.closePath(); x.fill(); } } }
     x.font = '600 12px system-ui'; x.textAlign = 'center'; const label = (s, px, py, col) => { x.fillStyle = 'rgba(0,0,0,.65)'; x.fillText(s, px + 1, py + 1); x.fillStyle = col || '#f3e2b0'; x.fillText(s, px, py); };
     const wall = (cx, cz, r, fill) => { const [px, py] = P(cx, cz); x.strokeStyle = '#3a2a1a'; x.lineWidth = 2.5; x.fillStyle = fill; x.beginPath(); x.arc(px, py, Math.max(4, r * sc), 0, Math.PI * 2); x.fill(); x.stroke(); return [px, py, Math.max(4, r * sc)]; };
     { const [px, py, r] = wall(SH.TC.x, SH.TC.z, SH.TOWN_HALF, 'rgba(160,130,90,.75)'); label('Starter town', px, py - r - 5, '#f3e2b0'); }

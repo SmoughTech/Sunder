@@ -140,7 +140,7 @@ function pieceModel(type, ghost, frac, d) {
   return g;
 }
 function structModel(type, ghost, frac, d) {
-  if (SH.BUILDS[type] && ((SH.BUILDS[type].piece && type !== 'guard_post') || type === 'bed')) return pieceModel(type, ghost, frac, d);
+  if (SH.BUILDS[type] && ((SH.BUILDS[type].piece && type !== 'guard_post' && type !== 'claim_tower') || type === 'bed')) return pieceModel(type, ghost, frac, d);
   const g = new THREE.Group(); const m = c => ghost ? GHOST_MAT : mat(c);
   if (type === 'campfire') {
     for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; const s = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), m(0x7d7a74), Math.cos(a) * 0.48, 0.07, Math.sin(a) * 0.48); s.scale.set(0.13, 0.09, 0.11); s.rotation.y = a; g.add(s); }
@@ -175,6 +175,21 @@ function structModel(type, ghost, frac, d) {
     for (const y of [1.25, 0.95]) { const r = mk(cyl(0.022, 0.022, 1.2, 5), wd, 0, y, 0); r.rotation.z = Math.PI / 2; g.add(r); }
     if (!ghost) for (let i = 0; i < 4; i++) { const c = mk(box(0.1, 0.22, 0.04), mat(i % 2 ? 0x7a3020 : 0x8a4028, { rough: 0.8 }), -0.38 + i * 0.25, 1.06 - (i % 2) * 0.3, 0); g.add(c); }
     g.userData.smokeY = 1.3;
+  } else if (type === 'claim_tower' && ghost) { // a ruined watchtower: a broken stone footing, fallen timbers and rubble; it fills in as materials arrive
+    const st = mat(0x7d7870, { rough: 1 }), dk = mat(0x6a645c, { rough: 1 }), wd = mat(0x4a3424, { rough: 1 }), f = frac || 0;
+    for (let i = 0; i < 12; i++) { const a = i / 12 * 6.28, h = 0.25 + ((i * 37) % 7) / 10 + f * 0.9; const b = mk(box(0.62, h, 0.42), i % 3 ? st : dk, Math.cos(a) * 1.05, h / 2, Math.sin(a) * 1.05); b.rotation.y = -a; g.add(b); }
+    for (let i = 0; i < 5; i++) { const b = mk(box(rand(1.6, 2.8), 0.18, 0.2), wd, rand(-1.4, 1.4), 0.1 + i * 0.06, rand(-1.6, 1.6)); b.rotation.y = rand(0, 3.14); b.rotation.z = rand(-0.12, 0.12); g.add(b); }
+    for (let i = 0; i < 9; i++) { const r = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), st, rand(-2.2, 2.2), 0.08, rand(-2.2, 2.2)); r.scale.setScalar(rand(0.12, 0.28)); g.add(r); }
+    if (f > 0.5) for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.add(mk(box(0.24, 2 + f * 2, 0.24), wd, sx * 0.85, 1 + f, sz * 0.85));
+  } else if (type === 'claim_tower') { // a watchtower: stone footing, a timber frame, a railed platform and a pointed roof with its holder's flag
+    const st = m(0x8a847a), wd = m(0x5a4028), dk = m(0x3e2c1c), rf = m(0x4a3a30);
+    g.add(mk(cyl(1.25, 1.4, 1.5, 10), st, 0, 0.75, 0)); g.add(mk(cyl(1.32, 1.32, 0.12, 10), m(0x6a645c), 0, 1.5, 0));
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.add(mk(box(0.24, 4.2, 0.24), dk, sx * 0.85, 3.5, sz * 0.85));
+    for (const y of [3.0, 5.0]) { g.add(mk(box(2.4, 0.16, 2.4), wd, 0, y, 0)); for (const [x, z, w, dd] of [[0, 1.15, 2.4, 0.08], [0, -1.15, 2.4, 0.08], [1.15, 0, 0.08, 2.4], [-1.15, 0, 0.08, 2.4]]) g.add(mk(box(w, 0.55, dd), wd, x, y + 0.36, z)); }
+    for (const sd of [-1, 1]) { const br = mk(box(0.1, 2.0, 0.1), dk, 0, 4.0, sd * 0.86); br.rotation.x = 0.7 * sd; g.add(br); }
+    const roof = mk(new THREE.ConeGeometry(2.0, 1.5, 4), rf, 0, 6.6, 0); roof.rotation.y = Math.PI / 4; g.add(roof);
+    for (let i = 0; i < 8; i++) g.add(mk(box(0.5, 0.05, 0.05), wd, 0, 1.7 + i * 0.42, 1.3)); for (const sx of [-0.24, 0.24]) g.add(mk(box(0.05, 3.4, 0.05), wd, sx, 3.3, 1.3));
+    if (!ghost) { const fm = mat(0x8a8070, { rough: 0.85 }); fm.side = THREE.DoubleSide; g.add(mk(cyl(0.03, 0.03, 1.3, 5), dk, 0, 7.8, 0)); const fl = mk(box(0.8, 0.5, 0.02), fm, 0.4, 8.15, 0); g.add(fl); g.userData.flag = fl; g.userData.townFlag = fm; }
   } else if (type === 'guard_post' && ghost) { // a ruined post: charred stumps and fallen timbers
     const ch = mat(0x2a2220, { rough: 1 }), wd = mat(0x4a3424, { rough: 1 }); for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.add(mk(box(0.26, rand(0.4, 1.3), 0.26), ch, sx * 0.95, 0.4, sz * 0.95));
     for (let i = 0; i < 4; i++) { const b = mk(box(rand(1.4, 2.3), 0.16, 0.18), i % 2 ? ch : wd, rand(-0.6, 0.6), 0.1 + i * 0.07, rand(-0.7, 0.7)); b.rotation.y = rand(0, 3.14); b.rotation.z = rand(-0.15, 0.15); g.add(b); }
@@ -230,6 +245,7 @@ const Structs = {
     }
     if (piece && s.built && (s.open !== !!d.open || !s.cols.length)) { s.open = !!d.open; for (const o of s.cols) Col.removeBox(o); s.cols = []; for (const b of SH.pieceBoxes(d.type, d.x, d.z, d.rot, d.y || 0, d.fd || 0)) if (!(b.door && s.open)) s.cols.push(Col.addBox(b)); }
     Object.assign(s, { orders: d.orders, done: d.done, log: d.log, burn: d.burn, hp: d.hp, mhp: d.mhp, have: d.have || {}, fuel: d.fuel || 0, slots: d.slots || [], owner: d.owner, bh: d.bh || '', crop: d.crop || null, g: d.g || 0, wet: !!d.wet, inv: d.inv || null, pop: d.pop || 0, pot: !!d.pot, perm: d.perm || null, at: performance.now() / 1000 });
+    s.tw = d.tw || null; if (d.type === 'claim_tower' && s.obj && s.obj.userData.townFlag) s.obj.userData.townFlag.color.setHex(!d.owner ? 0x8a8070 : d.owner === Net.name || Social.inParty(d.owner) ? 0x2a8a3a : 0x9a2a22);
     if (s.obj.userData.embers) s.obj.userData.embers.visible = s.fuel > 0;
     if (UI.fireId === s.id) UI.renderFire(); if (UI.storeId === s.id) UI.renderStore();
   },
@@ -301,7 +317,7 @@ const Build = {
       if (!this.foundM) { this.foundM = new THREE.Mesh(box(1, 1, 1), GHOST_MAT); this.ghost.add(this.foundM); }
       const fdv = base !== null && lv.fd > 0.04 ? lv.fd : 0; this.foundM.visible = !!fdv && /floor|wall|window|doorway|fence|gate/.test(B.shape || ''); if (fdv) { this.foundM.scale.set(2.4, fdv, B.shape === 'floor' ? 2.4 : 0.34); this.foundM.position.set(0, -fdv / 2, 0); }
       if (B.piece === 'edge') { if (!this.edgeM) { this.edgeM = new THREE.Group(); const em = new THREE.MeshBasicMaterial({ color: 0xf3d998, transparent: true, opacity: 0.5, depthWrite: false }); for (const sd of [-1, 1]) { const a = new THREE.Mesh(cone(0.18, 0.4, 3), em); a.rotation.x = sd * Math.PI / 2; a.position.set(0, 0.05, sd * 0.45); this.edgeM.add(a); } const ln = new THREE.Mesh(box(2.4, 0.03, 0.06), em); ln.position.y = 0.04; this.edgeM.add(ln); this.ghost.add(this.edgeM); } }
-      let ok = base !== null && Math.abs(x) < ARENA - 2 && Math.abs(z) < ARENA - 2 && !SH.settlementAt(x, z, 2) && Math.hypot(x - c.pos.x, z - c.pos.z) < 6; this.why = ok ? '' : base === null ? SH.LEVEL_WHY[lv.why] || 'You can\'t build there.' : 'Too far, or inside the town.';
+      let ok = base !== null && Math.abs(x) < ARENA - 2 && Math.abs(z) < ARENA - 2 && !SH.settlementAt(x, z, 2) && Math.hypot(x - c.pos.x, z - c.pos.z) < 6; const cw = Towers.blocks(this.type, x, z); if (cw) ok = false; this.why = ok ? '' : cw ? 'Can\'t build here: ' + cw + '.' : base === null ? SH.LEVEL_WHY[lv.why] || 'You can\'t build there.' : 'Too far, or inside the walls.';
       if (ok && this.slot) for (const s of Structs.map.values()) if (s.slot === this.slot) { ok = false; this.why = 'Something is already built there.'; }
       if (ok && B.piece === 'roof') { const ed = SH.cellEdges(this.cell.i, this.cell.j); let n = 0; for (const s of Structs.map.values()) if (s.built && ed.includes(s.slot) && SH.BUILDS[s.type].h >= 2.5) n++; if (n < 2) { ok = false; this.why = 'A roof needs at least two finished walls around its square.'; } }
       if (ok && B.tool === 'hoe' && !(UI.have('hoe') > 0 || (Net.you && Net.you.equip.main === 'hoe'))) { ok = false; this.why = 'You need a hoe to till soil. Craft one from your inventory (I).'; }
@@ -312,7 +328,8 @@ const Build = {
     let ok = nb !== null && Math.abs(_gp.x) < ARENA - 1.5 && Math.abs(_gp.z) < ARENA - 1.5 && !SH.settlementAt(_gp.x, _gp.z, 1.5);
     Col.near(_gp.x, _gp.z, 3, o => { if (o.box) { if (o.high) return; if (Math.hypot(_gp.x - clamp(_gp.x, o.x0, o.x1), _gp.z - clamp(_gp.z, o.z0, o.z1)) < B.r + 0.1) ok = false; return; } if (Math.hypot(o.x - _gp.x, o.z - _gp.z) < o.r + B.r + 0.15) ok = false; });
     for (const s of Structs.map.values()) if (Math.hypot(s.x - _gp.x, s.z - _gp.z) < s.r + B.r + 0.1) ok = false;
-    this.valid = ok; this.why = ok ? '' : nb === null ? 'The ground there is too steep or too wet.' : ''; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a);
+    const cw = Towers.blocks(this.type, _gp.x, _gp.z); if (cw) ok = false;
+    this.valid = ok; this.why = ok ? '' : cw ? 'Can\'t build here: ' + cw + '.' : nb === null ? 'The ground there is too steep or too wet.' : ''; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a);
   },
   place() {
     if (this.remove) { if (this.hoverId) send({ t: 'unbuild', id: this.hoverId }); if (!(Input.keys.ShiftLeft || Input.keys.ShiftRight)) this.cancel(); return; }

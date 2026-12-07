@@ -114,6 +114,13 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
 {
   // Notes for builds already installed. New release notes come from the GitHub release text.
   const LOCAL_NOTES = [
+    { v: '0.22.0', items: [
+      'Flintlocks blow a long plume of grey smoke out in front when they fire. The rifle jet is about 6 m long and the pistol about 3 m.',
+      'Reload wheel: a ring around your crosshair counts down crossbow and flintlock reloads, bow nocking and wand cooldowns, with the seconds left shown underneath.',
+      'Hunger: a food bar sits under your mana. It drains about 1 point a minute, faster while sprinting, and eating refills it. Hungry (below 50): stamina recovers 25% slower. Starving (below 25): stamina 50% slower, 15% less damage, 6% slower movement. Famished (below 10): stamina 70% slower, 30% less damage, 15% slower movement, and your health slowly drains down to 20%. You can eat at full health when you are hungry.',
+      'Swimming: staying still to tread water now restores stamina instead of using it. Swimming still drains it. You can swing melee weapons and block while swimming, at 75% damage. Bows, crossbows, guns and wands still do not work in water.',
+      'Debug console: "bag" brings your most recent death bag to you, and "feed 0-100" sets how full you are.',
+    ] },
     { v: '0.21.0', items: [
       'Zombies at night: between 20:30 and 5:30 they claw out of the ground 18–28 m from players in the wild, up to 4 around each player. They never rise within 14 m of a lit campfire, kiln or furnace, near someone carrying a torch, in or close to town, inside a settlement, or at a boss camp. They are slow but hit hard, and anyone can kill them without it being a crime. At dawn they burn away.',
       'Zombies drop a little silver (rarely gold), often Undead Essence (a black, powdery residue), and sometimes a feather, iron ore or a bandage.',

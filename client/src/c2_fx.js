@@ -101,6 +101,29 @@ class FXPoints {
   }
 }
 const FXB = new FXPoints(2500, 0.55), FXS = new FXPoints(3000, 0.12);
+/* gun smoke: soft grey puffs that drift, swell and fade (normal blending so it reads as smoke in daylight) */
+const Smoke = {
+  list: [], pool: [],
+  puff(p, vx, vy, vz, size, life, shade) {
+    let s = this.pool.pop(); if (!s) { if (this.list.length > 260) return; s = new THREE.Sprite(new THREE.SpriteMaterial({ map: DOT_TEX, transparent: true, depthWrite: false })); s.renderOrder = 3; }
+    { const g = Math.round(shade * 255); s.material.color.set((g << 16) | (g << 8) | Math.round(g * 0.97)); } s.material.opacity = 0; s.position.copy(p); s.scale.setScalar(size * 0.4); scene.add(s);
+    this.list.push({ s, vx, vy, vz, size, t: 0, life, rot: rand(-0.5, 0.5) });
+  },
+  /* a jet of smoke along dir from p, length len metres */
+  plume(p, dir, len, n) {
+    const q = new V3();
+    for (let i = 0; i < n; i++) { const u = i / (n - 1), sp = len * (0.6 + 0.9 * (1 - u)); q.copy(p).addScaledVector(dir, len * u * 0.25);
+      this.puff(q, dir.x * sp * rand(0.8, 1.2) + rand(-0.3, 0.3), dir.y * sp * 0.5 + rand(0, 0.35), dir.z * sp * rand(0.8, 1.2) + rand(-0.3, 0.3), 0.55 + u * 1.3 + rand(0, 0.4), rand(2.6, 4.2), rand(0.72, 0.9)); }
+  },
+  update(dt) {
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const o = this.list[i]; o.t += dt; const k = o.t / o.life; if (k >= 1) { scene.remove(o.s); this.pool.push(o.s); this.list.splice(i, 1); continue; }
+      const drag = Math.exp(-dt * 2.6); o.vx *= drag; o.vz *= drag; o.vy = o.vy * drag + 0.25 * dt;
+      o.s.position.x += o.vx * dt; o.s.position.y += o.vy * dt; o.s.position.z += o.vz * dt;
+      o.s.scale.setScalar(o.size * (0.4 + 1.6 * Math.sqrt(k))); o.s.material.opacity = Math.min(1, o.t / 0.08) * 0.62 * (1 - k) * (1 - k); o.s.material.rotation += o.rot * dt;
+    }
+  }
+};
 function sparks(p, n = 10) { for (let k = 0; k < n; k++) FXS.spawn(p, rand(-3, 3), rand(0, 4), rand(-3, 3), pick([0xffd27a, 0xffb040, 0xffffff]), rand(0.15, 0.4), 12); }
 function fireBurst(p, n, spd = 2) { for (let k = 0; k < n; k++) FXB.spawn(p, rand(-1, 1) * spd, rand(0.5, 2) * spd * 0.7, rand(-1, 1) * spd, pick([0xff7a1a, 0xffa030, 0xff4a10, 0xffd060]), rand(0.3, 0.8), -1.5); }
 

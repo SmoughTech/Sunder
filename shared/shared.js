@@ -671,7 +671,14 @@
     for (let i = 0; i < n && tot > 0; i++) { let r = R() * tot; for (const p of pool) { r -= p[3]; if (r <= 0) { add(p[0], ri(p[1], p[2])); break; } } }
     return [...out].map(([id, n]) => ({ id, n }));
   }
-  const SHARED = { DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  /* hunger: 100 = full; drops ~1 point a minute standing still, faster when you sprint */
+  const HUNGER = { start: 85, drain: 100 / 2400, perFood: 1.5, stages: [
+    { at: 50, name: 'Fed', sta: 0, dmg: 0, speed: 0 },
+    { at: 25, name: 'Hungry', sta: -0.25, dmg: 0, speed: 0, msg: 'You are getting hungry. Stamina recovers more slowly.' },
+    { at: 10, name: 'Starving', sta: -0.5, dmg: -0.15, speed: -0.06, msg: 'You are starving: weaker, slower, and short of breath. Eat something.' },
+    { at: 0, name: 'Famished', sta: -0.7, dmg: -0.3, speed: -0.15, hurt: 0.5, floor: 0.2, msg: 'You are famished and wasting away. Eat now!' }] };
+  const SWIM = { tread: 6, dmg: 0.75 };
+  const SHARED = { HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

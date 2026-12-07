@@ -10,7 +10,7 @@ const S = require('../shared/shared.js');
 const { WEAPONS, ITEMS, CARRY, RECIPES, DIRS, MIRROR, HALF, TREE_TYPES, BUILDS, STATIONS, FUEL, PLANTS, STA, INV_SIZE, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, SPECIES, HORSE } = S;
 const TOWN = S.genTown();
 
-const VERSION = '0.21.0';
+const VERSION = '0.22.0';
 const TICK = 1 / 30, SNAP_EVERY = 2, VIEW = 70, MAX_PLAYERS = 64;
 const rand = (a, b) => a + Math.random() * (b - a);
 const randi = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
@@ -295,12 +295,12 @@ function start(opts = {}) {
     if (c.band) sp = Math.min(sp, 1.3);
     if (c.c.st === 'block') sp = 1.7; if (c.c.st === 'strike') sp *= 0.6;
     if (c.carry) sp *= c.carry.type === 'log' ? (c.carry.n > 1 ? 0.45 : 0.55) : (c.carry.n > 6 ? 0.82 : 0.92);
-    if (c.missing.size) sp *= 0.85; return sp;
+    if (c.missing.size) sp *= 0.85; if (c.hunger) sp *= 1 + c.hunger.speed; return sp;
   }
 
   /* ---------------- combat ---------------- */
   function startAttack(c, dir) {
-    if (c.state !== 'active' || c.carry || c.climb || c.roll || c.swim) return false; const cc = c.c;
+    if (c.state !== 'active' || c.carry || c.climb || c.roll || (c.swim && c.w.ranged)) return false; const cc = c.c;
     if (c.client && !c.armed) { setArmed(c, true); return false; }
     if (!(cc.st === 'idle' || cc.st === 'block')) return false;
     if (!c.wid && !c.hasHand('R')) return false;
@@ -315,7 +315,7 @@ function start(opts = {}) {
   }
   function setBlock(c, on, dir) {
     const cc = c.c; if (c.state !== 'active') return;
-    if (on && !c.carry && c.armed && !c.band && !c.roll && !c.climb && !c.swim) { if (cc.st === 'idle') { cc.st = 'block'; cc.bt = 0; cc.t = 0; } if (cc.st === 'block') cc.bdir = DIRS.includes(dir) ? dir : cc.bdir; }
+    if (on && !c.carry && c.armed && !c.band && !c.roll && !c.climb) { if (cc.st === 'idle') { cc.st = 'block'; cc.bt = 0; cc.t = 0; } if (cc.st === 'block') cc.bdir = DIRS.includes(dir) ? dir : cc.bdir; }
     else if (cc.st === 'block') { cc.st = 'idle'; cc.t = 0; }
   }
   function updateCombat(c, dt) {
@@ -356,7 +356,7 @@ function start(opts = {}) {
         if (parry) { a.msg('Parried!', 'info'); t.msg('Parry!', 'good'); }
         return;
       }
-      hurt(t, a, { dmg: w.dmg * cc.power * (a.dmgMul || 1), kind: w.kind, dism: w.dism * cc.power, knock: w.knock * cc.power, dx: fx, dz: fz, attackDir: cc.dir });
+      hurt(t, a, { dmg: w.dmg * cc.power * (a.dmgMul || 1) * (a.swim ? S.SWIM.dmg : 1) * (a.hunger ? 1 + a.hunger.dmg : 1), kind: w.kind, dism: w.dism * cc.power, knock: w.knock * cc.power, dx: fx, dz: fz, attackDir: cc.dir });
       if (++hits >= maxHits) break;
     }
     if (!hits) worldHit(a);
@@ -480,8 +480,8 @@ function start(opts = {}) {
   function rangedPress(c) {
     const w = c.w; if (c.carry || c.frozenT > 0 || c.state !== 'active' || c.swim) return false;
     if (w.ranged === 'bow') { if (!c.hasHand('L')) return false; if ((c.nockT || 0) > 0) return false; if (!bestAmmo(c, 'bow')) { c.msg('You have no arrows. Craft some: a branch and a stone make a crude arrow.', 'info', 'ammo'); return false; } if (!c.drawing) { c.drawing = true; c.drawT = 0; } return true; }
-    if (w.ranged === 'xbow') { if (!c.loaded || !c.hasHand('L')) return false; const am = bestAmmo(c, 'xbow'); if (!am) { c.msg('You have no bolts. Craft some: a branch and a stone make a crude bolt.', 'info', 'ammo'); return false; } if (am.id) { invTake(c, am.id, 1); c.youDirty = true; } fireProj(c, 'bolt', w.vel, w.dmg * am.A.dmg, am.A.spread).ammo = am.id; c.loaded = false; c.reloadT = w.reload; ev({ k: 'shoot', id: c.id, x: 1 }); return true; }
-    if (w.ranged === 'gun') { if (!c.loaded) return false; const am = bestAmmo(c, 'gun'); if (!am) { c.msg('You have no iron balls. Forge them at an anvil (1 iron bar makes 8).', 'info', 'ammo'); return false; } if (am.id) { invTake(c, am.id, 1); c.youDirty = true; } fireProj(c, 'ball', w.vel, w.dmg, w.spread); c.loaded = false; c.reloadT = w.reload; ev({ k: 'shoot', id: c.id, gun: 1 }); W.fear.push({ x: c.x, z: c.z, r: 30, t: W.clock }); return true; }
+    if (w.ranged === 'xbow') { if (!c.loaded || !c.hasHand('L')) return false; const am = bestAmmo(c, 'xbow'); if (!am) { c.msg('You have no bolts. Craft some: a branch and a stone make a crude bolt.', 'info', 'ammo'); return false; } if (am.id) { invTake(c, am.id, 1); c.youDirty = true; } fireProj(c, 'bolt', w.vel, w.dmg * am.A.dmg, am.A.spread).ammo = am.id; c.loaded = false; c.reloadT = w.reload; c.youDirty = true; ev({ k: 'shoot', id: c.id, x: 1 }); return true; }
+    if (w.ranged === 'gun') { if (!c.loaded) return false; const am = bestAmmo(c, 'gun'); if (!am) { c.msg('You have no iron balls. Forge them at an anvil (1 iron bar makes 8).', 'info', 'ammo'); return false; } if (am.id) { invTake(c, am.id, 1); c.youDirty = true; } fireProj(c, 'ball', w.vel, w.dmg, w.spread); c.loaded = false; c.reloadT = w.reload; c.youDirty = true; ev({ k: 'shoot', id: c.id, gun: 1 }); W.fear.push({ x: c.x, z: c.z, r: 30, t: W.clock }); return true; }
     if (w.ranged === 'wand') { c.wantCast = true; tryCast(c); return true; }
     return false;
   }
@@ -489,12 +489,12 @@ function start(opts = {}) {
     const w = c.w; c.drawing = false; if (w.ranged !== 'bow') return;
     const f = Math.min(1, c.drawT / (w.draw / (1 + ((ringOf(c) || {}).draw || 0)))); c.drawT = 0; if (f < S.BOW.minDraw || c.state !== 'active') return;
     const am = bestAmmo(c, 'bow'); if (!am) return; if (am.id) { invTake(c, am.id, 1); c.youDirty = true; }
-    c.nockT = w.nock || 1; const pw = 0.35 + 0.65 * f; fireProj(c, 'arrow', w.vel * pw, w.dmg * am.A.dmg * Math.pow(f, S.BOW.curve), am.A.spread * (1 + (1 - f) * 1.5)).ammo = am.id; c.spend(4); ev({ k: 'shoot', id: c.id });
+    c.nockT = w.nock || 1; c.youDirty = true; const pw = 0.35 + 0.65 * f; fireProj(c, 'arrow', w.vel * pw, w.dmg * am.A.dmg * Math.pow(f, S.BOW.curve), am.A.spread * (1 + (1 - f) * 1.5)).ammo = am.id; c.spend(4); ev({ k: 'shoot', id: c.id });
   }
   function tryCast(c) {
     const w = c.w; if (!w.ranged || w.ranged !== 'wand' || c.cd > 0 || c.state !== 'active' || c.frozenT > 0 || c.sta < 3 || c.climb || c.roll || (c.client && !c.armed)) return;
     const cost = w.mana || 0; if (c.client && c.mana < cost) { c.wantCast = false; c.msg('Not enough mana.', 'info', 'mana'); return; }
-    c.cd = w.cd; if (c.client) { c.mana -= cost; c.manaDelay = MANA.delay; } c.spend(3); ev({ k: 'cast', id: c.id, sp: w.spell });
+    c.cd = w.cd; c.youDirty = true; if (c.client) { c.mana -= cost; c.manaDelay = MANA.delay; } c.spend(3); ev({ k: 'cast', id: c.id, sp: w.spell });
     if (w.spell === 'heal') healSpell(c); else if (w.spell === 'fire') fireProj(c, 'fire', 20, 26); else if (w.spell === 'frost') fireProj(c, 'ice', 28, 14); else if (w.spell === 'storm') lightning(c); else forcePush(c);
   }
   function stepRanged(c, dt) {
@@ -1045,9 +1045,16 @@ function start(opts = {}) {
   function stepPlants() { for (const p of W.plants.values()) if (!p.ripe && W.clock >= p.regrowAt) { p.ripe = true; ev({ k: 'plant', p: plantOut(p) }); } }
   function eat(c, idx) {
     const s = c.inv[idx]; if (!s || !c.alive) return; const d = ITEMS[s.id]; if (!d || d.kind !== 'food') return;
-    if (c.hp >= c.maxHp && !d.buff) return c.msg('You are not hungry right now.', 'info', 'eat');
+    if (c.hp >= c.maxHp && !d.buff && (c.fed == null || c.fed > 92)) return c.msg('You are full.', 'info', 'eat');
     if (d.buff) setBuff(c, s.id, d.buff);
-    c.hp = Math.min(c.maxHp, c.hp + d.food); s.n--; if (!s.n) c.inv[idx] = null; c.youDirty = true; ev({ k: 'eat', id: c.id }); c.msg(`Ate ${d.name} (+${d.food} health${d.buff ? '; ' + S.describeBuff(d.buff) : ''})`, 'good');
+    c.hp = Math.min(c.maxHp, c.hp + d.food); if (c.fed != null) { c.fed = Math.min(100, c.fed + d.food * S.HUNGER.perFood); hungerStage(c); } s.n--; if (!s.n) c.inv[idx] = null; c.youDirty = true; ev({ k: 'eat', id: c.id }); c.msg(`Ate ${d.name} (+${d.food} health${d.buff ? '; ' + S.describeBuff(d.buff) : ''})`, 'good');
+  }
+  /* hunger: you get hungrier over time, and each stage of hunger weakens you more */
+  function hungerStage(c) { const H = S.HUNGER, st = H.stages.findIndex(s => c.fed >= s.at); const i = st < 0 ? H.stages.length - 1 : st; if (i !== c.hungerI) { const was = c.hungerI; c.hungerI = i; c.hunger = H.stages[i]; c.youDirty = true; if (was != null && i > was && H.stages[i].msg) c.msg(H.stages[i].msg, 'bad', 'hunger'); } }
+  function stepHunger(c, dt) {
+    if (c.fed == null || !c.alive || c.sleep) return; const H = S.HUNGER; const moving = Math.hypot(c.vx, c.vz) > 3.4;
+    c.fed = Math.max(0, c.fed - H.drain * (moving ? 1.6 : 1) * dt); hungerStage(c); if ((c.hungT = (c.hungT || 0) + dt) > 10) { c.hungT = 0; c.youDirty = true; }
+    const h = c.hunger; if (h && h.hurt && c.state === 'active' && c.hp > c.maxHp * h.floor) { c.hp = Math.max(c.maxHp * h.floor, c.hp - h.hurt * dt); if ((c.hungHurtT = (c.hungHurtT || 0) + dt) > 2) { c.hungHurtT = 0; c.youDirty = true; } }
   }
   /* one food buff at a time: eating something with a buff replaces the old one */
   function setBuff(c, id, b) {
@@ -1880,13 +1887,16 @@ function start(opts = {}) {
   function send(cl, obj) { if (cl.ws.readyState === 1) cl.ws.send(JSON.stringify(obj)); }
   function broadcastMsg(text, cls) { for (const cl of clients) send(cl, { t: 'msg', text, cls }); }
   function nearbyMsg(x, z, r, text, cls) { for (const cl of clients) { const c = W.chars.get(cl.charId); if (c && Math.hypot(c.x - x, c.z - z) < r) send(cl, { t: 'msg', text, cls }); } }
-  function youOut(c) { return { t: 'you', id: c.id, hp: Math.max(0, Math.round(c.hp)), maxHp: c.maxHp, inv: c.inv, equip: c.equip, carry: c.carry, flag: Math.ceil(c.flagT), dead: !c.alive, st: c.state, missing: [...c.missing], bleed: c.bleed > 0 ? 1 : 0, admin: c.admin, buff: c.buff ? { id: c.buff.id, left: Math.ceil(c.buff.until - W.clock), t: c.buff.t } : null }; }
+  function youOut(c) { return { t: 'you', id: c.id, hp: Math.max(0, Math.round(c.hp)), maxHp: c.maxHp, inv: c.inv, equip: c.equip, carry: c.carry, flag: Math.ceil(c.flagT), dead: !c.alive, st: c.state, missing: [...c.missing], bleed: c.bleed > 0 ? 1 : 0, admin: c.admin, buff: c.buff ? { id: c.buff.id, left: Math.ceil(c.buff.until - W.clock), t: c.buff.t } : null, rl: timerOut(c), fed: Math.round(c.fed == null ? 100 : c.fed) }; }
+  /* what the reload wheel shows: [seconds left, full time] for a reload, a bow nock or a spell cooldown */
+  function timerOut(c) { const w = c.w; if (!c.loaded && c.reloadT > 0) return [r2(c.reloadT), w.reload || c.reloadT]; if (c.nockT > 0) return [r2(c.nockT), w.nock || c.nockT]; if (c.cd > 0 && w.ranged === 'wand') return [r2(c.cd), w.cd || c.cd]; return null; }
   function spawnPlayer(cl) {
     const prof = W.profiles[cl.name];
     let p = prof ? { x: prof.x, z: prof.z } : spawnPoint(0, 0, 2.5, 6.5);
     if (!prof && W.beds[cl.name]) { const b = W.structs.get(W.beds[cl.name]); if (b && b.built && b.type === 'bed') { const fx = -Math.cos(b.rot), fz = Math.sin(b.rot); for (const sd of [1, -1]) { const x = b.x + fx * 0.95 * sd, z = b.z + fz * 0.95 * sd; if (freeAt(x, z) !== null) { p = { x, z }; break; } } } else delete W.beds[cl.name]; }
     const c = new Char({ kind: 'player', name: cl.name, team: 'player', x: p.x, z: p.z, hp: 130, app: cl.app });
-    if (prof) { c.inv = prof.inv.slice(0, INV_SIZE); while (c.inv.length < INV_SIZE) c.inv.push(null); Object.assign(c.equip, prof.equip); c.carry = prof.carry && prof.carry.type === 'log' ? prof.carry : null; if (prof.carry && prof.carry.type === 'branch') invAdd(c, 'branch', prof.carry.n); c.hp = Math.max(30, prof.hp || 130); }
+    if (prof) { c.inv = prof.inv.slice(0, INV_SIZE); while (c.inv.length < INV_SIZE) c.inv.push(null); Object.assign(c.equip, prof.equip); c.carry = prof.carry && prof.carry.type === 'log' ? prof.carry : null; if (prof.carry && prof.carry.type === 'branch') invAdd(c, 'branch', prof.carry.n); c.hp = Math.max(30, prof.hp || 130); if (prof.fed != null) c.fed = prof.fed; }
+    if (c.fed == null) c.fed = S.HUNGER.start; hungerStage(c);
     c.client = cl; c.admin = !!cl.admin; cl.charId = c.id; addChar(c); applyRingHp(c); send(cl, youOut(c)); if (prof && prof.companions) for (const cm of prof.companions) spawnCompanion(c, cm); return c;
   }
   function welcome(cl) {
@@ -1972,6 +1982,8 @@ function start(opts = {}) {
       case 'heal': if (c && c.alive) { c.hp = c.maxHp; c.missing.clear(); c.bleed = 0; if (c.state === 'down' || c.state === 'kd') { c.state = 'active'; c.youDirty = true; ev({ k: 'up', t: c.id }); } lookChanged(c); ev({ k: 'heal', id: c.id }); return out('Healed.'); } return out('You need to be alive.');
       case 'time': { const h = parseFloat(a0); if (!(h >= 0 && h < 24)) return out('Usage: time <0-24>'); W.time = h; sendTime(); return out(`Time set to ${h}:00.`); }
       case 'daylen': { const m = parseFloat(a0); if (!(m >= 1 && m <= 240)) return out('Usage: daylen <minutes 1-240>'); W.dayLen = m * 60; sendTime(); return out(`A full day now lasts ${m} minutes.`); }
+      case 'bag': { if (!c) return out('No character.'); const L = [...W.items.values()].filter(i => i.type === 'bag' && i.ownerName === c.name && !i.chest).sort((p, q) => (q.born || 0) - (p.born || 0)); if (!L.length) return out('You have no loot bag lying around.'); const b = L[0], f = frontPos(c, 0.9); b.x = f.x; b.z = f.z; b.y = S.terrainH(f.x, f.z) + 0.07; b.vx = b.vy = b.vz = 0; b.rest = true; b.born = W.clock; ev({ k: 'item', i: itemOut(b) }); return out(`Brought your bag (${b.inv.length} stacks) to you${L.length > 1 ? `; ${L.length - 1} older bag${L.length > 2 ? 's' : ''} still out there` : ''}.`); }
+      case 'feed': { if (!c) return out('No character.'); const v = parseFloat(a0); if (!(v >= 0 && v <= 100)) return out('Usage: feed <0-100>'); c.fed = v; hungerStage(c); c.youDirty = true; return out(`Hunger set to ${v}.`); }
       case 'tp': { const x = parseFloat(args[0]), z = parseFloat(args[1]); if (!c || !Number.isFinite(x) || !Number.isFinite(z)) return out('Usage: tp <x> <z>'); c.x = clamp(x, -HALF + 1, HALF - 1); c.z = clamp(z, -HALF + 1, HALF - 1); ev({ k: 'tp', id: c.id }); return out(`Teleported to ${x}, ${z}.`); }
       case 'kill': {
         let k = 0; for (const t of W.chars.values()) { if (!t.alive) continue; if (a0 === 'npcs' ? t.kind !== 'player' : a0 && t.name.toLowerCase() === args.join(' ').toLowerCase()) { die(t, null, 0, 0, 2); k++; } }
@@ -2025,6 +2037,8 @@ function start(opts = {}) {
     '  heal                                      full health and limbs back',
     '  time <0-24> / daylen <minutes>            set time of day / day length',
     '  tp <x> <z> / pos                          teleport / show position',
+    '  bag                                       bring your latest death bag to you',
+    '  feed <0-100>                              set how full you are',
     '  kill npcs | kill <name>                   kill characters',
     '  clear                                     remove dead bodies',
     '  regrow                                    regrow all trees and rocks',
@@ -2074,8 +2088,8 @@ function start(opts = {}) {
       const moving = Math.hypot(c.vx, c.vz) > 3.4;
       if (c.client && c.inp.run && moving && !c.crouch && c.sta > 0 && c.state === 'active') { c.sta = Math.max(0, c.sta - STA.sprint * dt); c.staDelay = 0.5; }
       else if (c.staDelay > 0) c.staDelay -= dt;
-      else if (c.sta < STA.max) c.sta = Math.min(STA.max, c.sta + (c.c.st === 'block' ? STA.regenBlock : STA.regen) * (c.buff ? 1 + c.buff.sta : 1) * (1 + ((ringOf(c) || {}).sta || 0)) * dt);
-      if (c.buff) stepBuff(c, dt);
+      else if (c.sta < STA.max && !c.swim) c.sta = Math.min(STA.max, c.sta + (c.c.st === 'block' ? STA.regenBlock : STA.regen) * (c.buff ? 1 + c.buff.sta : 1) * (1 + ((ringOf(c) || {}).sta || 0)) * (c.hunger ? 1 + c.hunger.sta : 1) * dt);
+      if (c.buff) stepBuff(c, dt); if (c.kind === 'player') stepHunger(c, dt);
       if (!c.climb && !c.mount) {
         const depth = S.waterDepth(c.x, c.z), wasSwim = c.swim; c.swim = depth > S.SWIM_DEPTH && c.alive;
         if (c.swim) { c.gy = S.swimY(c.sp); c.y = c.gy; c.vy = 0; c.onGround = false; if (!wasSwim) { ev({ k: 'splash', x: r2(c.x), z: r2(c.z), big: 1 }); c.c.st = 'idle'; c.drawing = false; c.band = null; c.roll = null; } }
@@ -2086,7 +2100,7 @@ function start(opts = {}) {
           if (c.state !== 'active') { c.y = c.gy; c.vy = 0; }
           c.onGround = c.y <= c.gy + 0.001;
         }
-        if (c.swim && c.alive && !c.sp) { const mv = Math.hypot(c.vx, c.vz) > 0.3; c.sta = Math.max(0, c.sta - (mv ? 3.5 : 1) * dt); c.staDelay = 1; if (c.sta <= 0) { c.drownT = (c.drownT || 0) + dt; if (c.drownT > 1) { c.drownT = 0; hurt(c, null, { dmg: 7, kind: 'blunt', dism: 0, knock: 0, dx: 0, dz: 0, seg: 'head', drown: 1 }); } } }
+        if (c.swim && c.alive && !c.sp) { const mv = Math.hypot(c.vx, c.vz) > 0.3, busy = c.c.st !== 'idle'; if (mv || busy) { c.sta = Math.max(0, c.sta - (mv ? 3.5 : 1.5) * dt); c.staDelay = 1; } else if (c.staDelay > 0) c.staDelay -= dt; else c.sta = Math.min(STA.max, c.sta + S.SWIM.tread * (c.hunger ? 1 + c.hunger.sta : 1) * dt); if (c.sta <= 0) { c.drownT = (c.drownT || 0) + dt; if (c.drownT > 1) { c.drownT = 0; hurt(c, null, { dmg: 7, kind: 'blunt', dism: 0, knock: 0, dx: 0, dz: 0, seg: 'head', drown: 1 }); } } }
       }
       if (c.state === 'kd') { c.stateT -= dt; if (c.stateT <= 0) { c.state = 'active'; c.c.st = 'idle'; c.youDirty = true; ev({ k: 'up', t: c.id }); } }
       if (c.alive && c.bleed > 0) { c.hp -= c.bleed * dt; c.youDirty = true; if (c.hp <= 0) die(c, c.lastHit, 0, 0, 1); }
@@ -2155,7 +2169,7 @@ function start(opts = {}) {
     ws.on('close', () => {
       clients.delete(cl); if (!cl.joined) return;
       const c = W.chars.get(cl.charId);
-      if (c && c.alive) { W.profiles[cl.name] = { inv: c.inv, equip: c.equip, carry: c.carry, x: c.x, z: c.z, hp: Math.min(c.hp, c.maxHp - (c.ringHp || 0)) }; saveCompanions(cl.name); removeChar(c); }
+      if (c && c.alive) { W.profiles[cl.name] = { inv: c.inv, equip: c.equip, carry: c.carry, x: c.x, z: c.z, hp: Math.min(c.hp, c.maxHp - (c.ringHp || 0)), fed: c.fed }; saveCompanions(cl.name); removeChar(c); }
       else if (c) c.client = null;
       broadcastMsg(`${cl.name} left`, 'info'); log(`${cl.name} left`); socialLeft(cl.name);
     });

@@ -43,6 +43,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 #reticle.blk .ar.on.up{border-bottom-color:#7fc0ff}#reticle.blk .ar.on.down{border-top-color:#7fc0ff}#reticle.blk .ar.on.left{border-right-color:#7fc0ff}#reticle.blk .ar.on.right{border-left-color:#7fc0ff}
 #reticle.blk .core{background:#7fc0ff;width:10px;height:10px;left:27px;top:27px}
 #reticle.ranged .ar{display:none}
+#rlw{position:absolute;left:-6px;top:-6px;width:76px;height:76px;pointer-events:none;display:none;transform:rotate(-90deg)}#rlw circle{fill:none;stroke-width:4}#rlw .bg{stroke:rgba(0,0,0,.55)}#rlw .fg{stroke:#f3d998;stroke-linecap:round;filter:drop-shadow(0 0 2px #000)}#rlw.cd .fg{stroke:#8fb8ff}#rlt{position:absolute;left:0;right:0;top:70px;text-align:center;font:600 11px system-ui;color:#f3d998;text-shadow:0 1px 2px #000;display:none}
+#foodwrap{margin-top:4px;display:flex;align-items:center;gap:6px}#foodbar{flex:1;height:5px;background:rgba(0,0,0,.55);border:1px solid var(--line);border-radius:2px;overflow:hidden}#foodfill{height:100%;width:100%;background:linear-gradient(90deg,#8a5a1a,#d8a050);transition:width .3s}#foodwrap span{font:600 10px system-ui;letter-spacing:.06em;color:var(--dim);min-width:58px}#foodwrap.h1 span{color:#e0b060}#foodwrap.h2 span{color:#ff9a50}#foodwrap.h3 span{color:#ff5a4a}#foodwrap.h3 #foodfill{background:#a02a1a}
 #reticle .ring{position:absolute;inset:14px;border-radius:50%;display:none}
 #reticle.ranged .ring{display:block}
 #flash{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 45%,rgba(160,0,0,.55));opacity:0;transition:opacity .25s}
@@ -211,7 +213,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 <div id="flash"></div>
 <div id="hud">
   <div id="topleft">
-    <div id="hpwrap" style="position:static;width:auto"><div class="lbl">HEALTH</div><div id="hpbar"><div id="hpfill"></div></div><div id="stawrap"><div id="stabar"><div id="stafill"></div></div></div><div id="manawrap"><div id="manabar"><div id="manafill"></div></div></div><div id="status"></div><div id="buffBox" class="hidden"><img alt=""><div class="bfw"><div class="bf"></div></div><span class="bt"></span></div><div id="duelBox" class="hidden"></div><div id="partyBox" class="hidden"></div></div>
+    <div id="hpwrap" style="position:static;width:auto"><div class="lbl">HEALTH</div><div id="hpbar"><div id="hpfill"></div></div><div id="stawrap"><div id="stabar"><div id="stafill"></div></div></div><div id="manawrap"><div id="manabar"><div id="manafill"></div></div></div><div id="foodwrap" title="Hunger: eat to stay strong"><div id="foodbar"><div id="foodfill"></div></div><span>FED</span></div><div id="status"></div><div id="buffBox" class="hidden"><img alt=""><div class="bfw"><div class="bf"></div></div><span class="bt"></span></div><div id="duelBox" class="hidden"></div><div id="partyBox" class="hidden"></div></div>
     <div id="flagbox"></div>
     <div id="carry"></div>
   </div>
@@ -223,7 +225,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
   <div id="bottomhint"><kbd>WASD</kbd>move <kbd>Space</kbd>jump/climb <kbd>Ctrl</kbd>×2 roll <kbd>R</kbd>hold: draw/sheathe <kbd>LMB</kbd>attack <kbd>RMB</kbd>block <kbd>E</kbd>gather <kbd>F</kbd>use <kbd>C</kbd>kick <kbd>1</kbd>-<kbd>8</kbd>hotbar <kbd>I</kbd>inventory &amp; crafting <kbd>M</kbd>map <kbd>Esc</kbd>menu <kbd>H</kbd>help</div>
   <div id="actbar" class="hidden"><span id="actlbl"></span><div class="b"><i id="actfill"></i></div></div>
   <div id="netinfo"></div>
-  <div id="reticle"><div class="ar up"></div><div class="ar down"></div><div class="ar left"></div><div class="ar right"></div><div class="ring"></div><div class="core"></div></div>
+  <div id="reticle"><div class="ar up"></div><div class="ar down"></div><div class="ar left"></div><div class="ar right"></div><div class="ring"></div><div class="core"></div><svg id="rlw" viewBox="0 0 76 76"><circle class="bg" cx="38" cy="38" r="33"/><circle class="fg" cx="38" cy="38" r="33" stroke-dasharray="207.3" stroke-dashoffset="0"/></svg><div id="rlt"></div></div>
   <div id="helpPanel" class="hidden"><div class="card"><div class="help">
     <span class="k"><kbd>WASD</kbd></span><span>Move · <kbd>Shift</kbd> sprint (not backwards) · <kbd>Space</kbd> jump · <kbd>Ctrl</kbd> crouch, double-tap to roll (the start of a roll dodges hits)</span>
     <span class="k">Climb</span><span>Press <kbd>Space</kbd> facing a crate, rock, stall or wall to climb onto it or over it</span>

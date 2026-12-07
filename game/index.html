@@ -43,6 +43,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 #reticle.blk .ar.on.up{border-bottom-color:#7fc0ff}#reticle.blk .ar.on.down{border-top-color:#7fc0ff}#reticle.blk .ar.on.left{border-right-color:#7fc0ff}#reticle.blk .ar.on.right{border-left-color:#7fc0ff}
 #reticle.blk .core{background:#7fc0ff;width:10px;height:10px;left:27px;top:27px}
 #reticle.ranged .ar{display:none}
+#rlw{position:absolute;left:-6px;top:-6px;width:76px;height:76px;pointer-events:none;display:none;transform:rotate(-90deg)}#rlw circle{fill:none;stroke-width:4}#rlw .bg{stroke:rgba(0,0,0,.55)}#rlw .fg{stroke:#f3d998;stroke-linecap:round;filter:drop-shadow(0 0 2px #000)}#rlw.cd .fg{stroke:#8fb8ff}#rlt{position:absolute;left:0;right:0;top:70px;text-align:center;font:600 11px system-ui;color:#f3d998;text-shadow:0 1px 2px #000;display:none}
+#foodwrap{margin-top:4px;display:flex;align-items:center;gap:6px}#foodbar{flex:1;height:5px;background:rgba(0,0,0,.55);border:1px solid var(--line);border-radius:2px;overflow:hidden}#foodfill{height:100%;width:100%;background:linear-gradient(90deg,#8a5a1a,#d8a050);transition:width .3s}#foodwrap span{font:600 10px system-ui;letter-spacing:.06em;color:var(--dim);min-width:58px}#foodwrap.h1 span{color:#e0b060}#foodwrap.h2 span{color:#ff9a50}#foodwrap.h3 span{color:#ff5a4a}#foodwrap.h3 #foodfill{background:#a02a1a}
 #reticle .ring{position:absolute;inset:14px;border-radius:50%;display:none}
 #reticle.ranged .ring{display:block}
 #flash{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 45%,rgba(160,0,0,.55));opacity:0;transition:opacity .25s}
@@ -211,7 +213,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 <div id="flash"></div>
 <div id="hud">
   <div id="topleft">
-    <div id="hpwrap" style="position:static;width:auto"><div class="lbl">HEALTH</div><div id="hpbar"><div id="hpfill"></div></div><div id="stawrap"><div id="stabar"><div id="stafill"></div></div></div><div id="manawrap"><div id="manabar"><div id="manafill"></div></div></div><div id="status"></div><div id="buffBox" class="hidden"><img alt=""><div class="bfw"><div class="bf"></div></div><span class="bt"></span></div><div id="duelBox" class="hidden"></div><div id="partyBox" class="hidden"></div></div>
+    <div id="hpwrap" style="position:static;width:auto"><div class="lbl">HEALTH</div><div id="hpbar"><div id="hpfill"></div></div><div id="stawrap"><div id="stabar"><div id="stafill"></div></div></div><div id="manawrap"><div id="manabar"><div id="manafill"></div></div></div><div id="foodwrap" title="Hunger: eat to stay strong"><div id="foodbar"><div id="foodfill"></div></div><span>FED</span></div><div id="status"></div><div id="buffBox" class="hidden"><img alt=""><div class="bfw"><div class="bf"></div></div><span class="bt"></span></div><div id="duelBox" class="hidden"></div><div id="partyBox" class="hidden"></div></div>
     <div id="flagbox"></div>
     <div id="carry"></div>
   </div>
@@ -223,7 +225,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
   <div id="bottomhint"><kbd>WASD</kbd>move <kbd>Space</kbd>jump/climb <kbd>Ctrl</kbd>×2 roll <kbd>R</kbd>hold: draw/sheathe <kbd>LMB</kbd>attack <kbd>RMB</kbd>block <kbd>E</kbd>gather <kbd>F</kbd>use <kbd>C</kbd>kick <kbd>1</kbd>-<kbd>8</kbd>hotbar <kbd>I</kbd>inventory &amp; crafting <kbd>M</kbd>map <kbd>Esc</kbd>menu <kbd>H</kbd>help</div>
   <div id="actbar" class="hidden"><span id="actlbl"></span><div class="b"><i id="actfill"></i></div></div>
   <div id="netinfo"></div>
-  <div id="reticle"><div class="ar up"></div><div class="ar down"></div><div class="ar left"></div><div class="ar right"></div><div class="ring"></div><div class="core"></div></div>
+  <div id="reticle"><div class="ar up"></div><div class="ar down"></div><div class="ar left"></div><div class="ar right"></div><div class="ring"></div><div class="core"></div><svg id="rlw" viewBox="0 0 76 76"><circle class="bg" cx="38" cy="38" r="33"/><circle class="fg" cx="38" cy="38" r="33" stroke-dasharray="207.3" stroke-dashoffset="0"/></svg><div id="rlt"></div></div>
   <div id="helpPanel" class="hidden"><div class="card"><div class="help">
     <span class="k"><kbd>WASD</kbd></span><span>Move · <kbd>Shift</kbd> sprint (not backwards) · <kbd>Space</kbd> jump · <kbd>Ctrl</kbd> crouch, double-tap to roll (the start of a roll dodges hits)</span>
     <span class="k">Climb</span><span>Press <kbd>Space</kbd> facing a crate, rock, stall or wall to climb onto it or over it</span>
@@ -1077,6 +1079,29 @@ class FXPoints {
   }
 }
 const FXB = new FXPoints(2500, 0.55), FXS = new FXPoints(3000, 0.12);
+/* gun smoke: soft grey puffs that drift, swell and fade (normal blending so it reads as smoke in daylight) */
+const Smoke = {
+  list: [], pool: [],
+  puff(p, vx, vy, vz, size, life, shade) {
+    let s = this.pool.pop(); if (!s) { if (this.list.length > 260) return; s = new THREE.Sprite(new THREE.SpriteMaterial({ map: DOT_TEX, transparent: true, depthWrite: false })); s.renderOrder = 3; }
+    { const g = Math.round(shade * 255); s.material.color.set((g << 16) | (g << 8) | Math.round(g * 0.97)); } s.material.opacity = 0; s.position.copy(p); s.scale.setScalar(size * 0.4); scene.add(s);
+    this.list.push({ s, vx, vy, vz, size, t: 0, life, rot: rand(-0.5, 0.5) });
+  },
+  /* a jet of smoke along dir from p, length len metres */
+  plume(p, dir, len, n) {
+    const q = new V3();
+    for (let i = 0; i < n; i++) { const u = i / (n - 1), sp = len * (0.6 + 0.9 * (1 - u)); q.copy(p).addScaledVector(dir, len * u * 0.25);
+      this.puff(q, dir.x * sp * rand(0.8, 1.2) + rand(-0.3, 0.3), dir.y * sp * 0.5 + rand(0, 0.35), dir.z * sp * rand(0.8, 1.2) + rand(-0.3, 0.3), 0.55 + u * 1.3 + rand(0, 0.4), rand(2.6, 4.2), rand(0.72, 0.9)); }
+  },
+  update(dt) {
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const o = this.list[i]; o.t += dt; const k = o.t / o.life; if (k >= 1) { scene.remove(o.s); this.pool.push(o.s); this.list.splice(i, 1); continue; }
+      const drag = Math.exp(-dt * 2.6); o.vx *= drag; o.vz *= drag; o.vy = o.vy * drag + 0.25 * dt;
+      o.s.position.x += o.vx * dt; o.s.position.y += o.vy * dt; o.s.position.z += o.vz * dt;
+      o.s.scale.setScalar(o.size * (0.4 + 1.6 * Math.sqrt(k))); o.s.material.opacity = Math.min(1, o.t / 0.08) * 0.62 * (1 - k) * (1 - k); o.s.material.rotation += o.rot * dt;
+    }
+  }
+};
 function sparks(p, n = 10) { for (let k = 0; k < n; k++) FXS.spawn(p, rand(-3, 3), rand(0, 4), rand(-3, 3), pick([0xffd27a, 0xffb040, 0xffffff]), rand(0.15, 0.4), 12); }
 function fireBurst(p, n, spd = 2) { for (let k = 0; k < n; k++) FXB.spawn(p, rand(-1, 1) * spd, rand(0.5, 2) * spd * 0.7, rand(-1, 1) * spd, pick([0xff7a1a, 0xffa030, 0xff4a10, 0xffd060]), rand(0.3, 0.8), -1.5); }
 
@@ -1557,7 +1582,8 @@ class Character {
     o.tu.copy(f).multiplyScalar(mv ? 0.9 : 0.35).addScaledVector(UP, mv ? 0.5 : 0.95).normalize();
     for (const [q, sd] of [[o.ftL, -1], [o.ftR, 1]]) { q.copy(o.pel).addScaledVector(f, mv ? -0.78 : -0.25).addScaledVector(r, sd * 0.13); q.y = wl - (mv ? 0.5 : 1.0) + Math.sin(t * 1.6 + (sd > 0 ? 0 : Math.PI)) * 0.12; }
     for (const [q, sd] of [[o.haL, -1], [o.haR, 1]]) { const a = t + (sd > 0 ? 0 : Math.PI); q.copy(o.pel).addScaledVector(f, (mv ? 0.6 : 0.3) + 0.22 * Math.cos(a)).addScaledVector(r, sd * (mv ? 0.26 : 0.38)); q.y = wl - 0.04 + 0.14 * Math.sin(a); }
-    o.hw = 1; o.knee.copy(f).multiplyScalar(-0.3).addScaledVector(UP, -0.6); return o;
+    const fight = this.combat && this.combat.st !== 'idle'; if (fight) o.tu.copy(f).multiplyScalar(0.2).addScaledVector(UP, 1).normalize();
+    o.hw = fight ? 0 : 1; o.knee.copy(f).multiplyScalar(-0.3).addScaledVector(UP, -0.6); return o;
   }
   sleepPose(f, r) {
     const o = this._slp || (this._slp = { pel: new V3(), tu: new V3(), ftL: new V3(), ftR: new V3(), haL: new V3(), haR: new V3(), knee: new V3(), hw: 1 });
@@ -2864,7 +2890,7 @@ function onMsg(m) {
       for (const L of m.chars) onLook(L);
       UI.connected(); break;
     case 'you': {
-      const first = !Net.you || Net.myId !== m.id; Net.you = m; Net.admin = m.admin;
+      const first = !Net.you || Net.myId !== m.id; Net.you = m; Net.admin = m.admin; Net.rl = m.rl ? { left: m.rl[0], total: m.rl[1], at: performance.now() / 1000 } : null;
       if (first) { Net.myId = m.id; const e = Net.chars.get(m.id); if (e) { G.player = e.c; e.c.isPlayer = true; if (e.c.ring) { e.c.scene.remove(e.c.ring); } addRing(e.c, 0xf3d998); refreshTag(e); } }
       UI.refresh(); if (!m.dead) UI.hideDeath(); break;
     }
@@ -3382,7 +3408,7 @@ function onMagicEvent(e) {
     case 'phit': Shots.hit(e); return true;
     case 'shoot': { const t = Net.chars.get(e.id); if (!t) return true; const hp = t.c.joints.haR;
       if (e.gun) { const p = hp.clone().addScaledVector(t.c.bladeDir || new V3(Math.sin(t.c.yaw), 0, Math.cos(t.c.yaw)), 0.4); SFX.noise({ dur: 0.5, f: 2400, f2: 200, q: 0.5, v: 0.7, type: 'lowpass', pos: p, a: 0.001 }); SFX.noise({ dur: 1.2, f: 300, f2: 80, q: 1, v: 0.35, type: 'lowpass', pos: p, a: 0.01 }); G.shake = Math.max(G.shake, t.id === Net.myId ? 0.25 : 0.08);
-        for (let i = 0; i < 14; i++) FXB.spawn(p, rand(-0.6, 0.6), rand(-0.2, 0.6), rand(-0.6, 0.6), pick([0xffd080, 0xffa040]), rand(0.15, 0.3), -1); for (let i = 0; i < 18; i++) FXS.spawn(p, rand(-0.5, 0.5), rand(0.2, 1.2), rand(-0.5, 0.5), pick([0xd8d4cc, 0xc0bcb4, 0xe8e4dc]), rand(0.8, 1.6), 1); flashLight.position.copy(p); flashLight.intensity = 3; flashLight.color.set(0xffc080); return true; }
+        for (let i = 0; i < 14; i++) FXB.spawn(p, rand(-0.6, 0.6), rand(-0.2, 0.6), rand(-0.6, 0.6), pick([0xffd080, 0xffa040]), rand(0.15, 0.3), -1); for (let i = 0; i < 18; i++) FXS.spawn(p, rand(-0.5, 0.5), rand(0.2, 1.2), rand(-0.5, 0.5), pick([0xd8d4cc, 0xc0bcb4, 0xe8e4dc]), rand(0.8, 1.6), 1); { const W0 = SH.WEAPONS[t.c.equip.main] || {}, rifle = !!W0.twoH, d = new V3(Math.sin(t.c.yaw), 0, Math.cos(t.c.yaw)); const bd = t.c.bladeDir; if (bd) { d.copy(bd); d.y = clamp(d.y, -0.15, 0.25); d.normalize(); } Smoke.plume(p, d, rifle ? 6.5 : 3, rifle ? 26 : 12); } flashLight.position.copy(p); flashLight.intensity = 3; flashLight.color.set(0xffc080); return true; }
       SFX.twang(hp); if (e.x) SFX.thunk(hp); return true; }
     case 'reloaded': { const t = Net.chars.get(e.id); if (t) SFX.click(t.c.joints.haR); return true; }
     case 'cast': { const t = Net.chars.get(e.id); if (!t) return true; t.c.castT = 0.3; const col = { fire: 0xff6a1a, frost: 0x8fe3ff, storm: 0xc8b8ff, force: 0xf2f2ff }[e.sp] || 0xffffff; const p = t.c.joints.haR.clone().addScaledVector(t.c.bladeDir, 0.34); for (let i = 0; i < 10; i++) FXS.spawn(p, rand(-1, 1), rand(-1, 1), rand(-1, 1), col, 0.35); if (e.sp === 'fire') SFX.fire(p); else if (e.sp === 'frost') SFX.frost(p); return true; }
@@ -3884,6 +3910,9 @@ function updateHUD(dt, h) {
   { let boss = null, bd = 28; for (const e of Net.chars.values()) { const isB = e.c.monster || e.look.name === 'The Black Knight'; if (!isB || !e.c.alive) continue; const d = Math.hypot(e.c.pos.x - c.pos.x, e.c.pos.z - c.pos.z); if (d < bd) { bd = d; boss = e; } }
     const bb = $('bossBar'); if (boss) { bb.classList.remove('hidden'); bb.querySelector('.nm').textContent = boss.look.name; bb.querySelector('i').style.width = clamp(boss.hp, 0, 100) + '%'; } else bb.classList.add('hidden'); }
   { const b = y.buff, el = $('buffBox'); if (b && b.id) { if (y.buffAt == null || y._buffRef !== b) { y._buffRef = b; y.buffAt = performance.now() / 1000; } const left = Math.max(0, b.left - (performance.now() / 1000 - y.buffAt)); el.classList.remove('hidden'); const key = b.id; if (el.dataset.id !== key) { el.dataset.id = key; el.querySelector('img').src = icon(b.id); el.title = (ITEMS[b.id] || {}).name + ': ' + SH.describeBuff(SH.ITEMS[b.id].buff); } el.querySelector('.bt').textContent = left >= 60 ? Math.ceil(left / 60) + 'm' : Math.ceil(left) + 's'; el.querySelector('.bf').style.height = clamp(left / b.t * 100, 0, 100) + '%'; } else el.classList.add('hidden'); }
+  { const R = Net.rl, w = $('rlw'), tx = $('rlt'); const left = R ? R.left - (performance.now() / 1000 - R.at) : 0;
+    if (left > 0.05 && R.total > 0) { w.style.display = tx.style.display = 'block'; w.classList.toggle('cd', (SH.WEAPONS[y.equip.main] || {}).ranged === 'wand'); w.querySelector('.fg').style.strokeDashoffset = (207.3 * clamp(left / R.total, 0, 1)).toFixed(1); tx.textContent = left.toFixed(1) + 's'; } else w.style.display = tx.style.display = 'none'; }
+  { const f = y.fed == null ? 100 : y.fed, H = SH.HUNGER.stages, i = Math.max(0, H.findIndex(s => f >= s.at)), fw = $('foodwrap'); $('foodfill').style.width = f + '%'; fw.className = 'h' + (H.findIndex(s => f >= s.at) < 0 ? 3 : i); fw.querySelector('span').textContent = (H.findIndex(s => f >= s.at) < 0 ? H[3] : H[i]).name.toUpperCase(); }
   $('hpfill').style.width = Math.max(0, y.hp / y.maxHp * 100) + '%'; $('stafill').style.width = clamp(Net.sta, 0, 100) + '%'; $('stawrap').classList.toggle('low', Net.sta < 25); $('manafill').style.width = clamp(Net.mana == null ? 100 : Net.mana, 0, 100) + '%';
   { const ab = $('actbar'); if (Net.band > 0) { ab.classList.remove('hidden'); $('actlbl').textContent = 'Bandaging…'; $('actfill').style.width = Net.band * 100 + '%'; } else if (Net.rHold > 0.12) { ab.classList.remove('hidden'); $('actlbl').textContent = Net.armed ? 'Sheathing weapons…' : 'Drawing weapons…'; $('actfill').style.width = Math.min(1, Net.rHold) * 100 + '%'; } else ab.classList.add('hidden'); }
   Hotbar.render();
@@ -3990,7 +4019,7 @@ function frame(now) {
     if (n >= 4) acc = 0;
     for (const e of Net.chars.values()) { e.c.syncJoints(); if (e.c.cape) e.c.cape.update(dt); }
     for (const g of G.gibs) g.update(dt); while (G.gibs.length > 70) G.gibs.shift().dispose();
-    Blood.update(dt); FXB.update(dt); FXS.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Tele.step(dt); Build.update(); UI.tickFire(dt); Town.update(dt); Shots.step(dt); fxStep(dt); { const mc = me(); if (mc) Trees.updateFade(mc.pos.x, mc.pos.z, dt); }
+    Blood.update(dt); FXB.update(dt); FXS.update(dt); Smoke.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Tele.step(dt); Build.update(); UI.tickFire(dt); Town.update(dt); Shots.step(dt); fxStep(dt); { const mc = me(); if (mc) Trees.updateFade(mc.pos.x, mc.pos.z, dt); }
     // keep the number of corpses bounded on the client
     const dead = [...Net.chars.values()].filter(e => !e.c.alive && e.id !== Net.myId); if (dead.length > 45) removeChar(dead.sort((a, b) => b.c.deadT - a.c.deadT)[0].id);
     for (const e of Net.chars.values()) {

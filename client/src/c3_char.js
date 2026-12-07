@@ -273,7 +273,8 @@ class Character {
     o.tu.copy(f).multiplyScalar(mv ? 0.9 : 0.35).addScaledVector(UP, mv ? 0.5 : 0.95).normalize();
     for (const [q, sd] of [[o.ftL, -1], [o.ftR, 1]]) { q.copy(o.pel).addScaledVector(f, mv ? -0.78 : -0.25).addScaledVector(r, sd * 0.13); q.y = wl - (mv ? 0.5 : 1.0) + Math.sin(t * 1.6 + (sd > 0 ? 0 : Math.PI)) * 0.12; }
     for (const [q, sd] of [[o.haL, -1], [o.haR, 1]]) { const a = t + (sd > 0 ? 0 : Math.PI); q.copy(o.pel).addScaledVector(f, (mv ? 0.6 : 0.3) + 0.22 * Math.cos(a)).addScaledVector(r, sd * (mv ? 0.26 : 0.38)); q.y = wl - 0.04 + 0.14 * Math.sin(a); }
-    o.hw = 1; o.knee.copy(f).multiplyScalar(-0.3).addScaledVector(UP, -0.6); return o;
+    const fight = this.combat && this.combat.st !== 'idle'; if (fight) o.tu.copy(f).multiplyScalar(0.2).addScaledVector(UP, 1).normalize();
+    o.hw = fight ? 0 : 1; o.knee.copy(f).multiplyScalar(-0.3).addScaledVector(UP, -0.6); return o;
   }
   sleepPose(f, r) {
     const o = this._slp || (this._slp = { pel: new V3(), tu: new V3(), ftL: new V3(), ftR: new V3(), haL: new V3(), haR: new V3(), knee: new V3(), hw: 1 });

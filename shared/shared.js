@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 20;
+  const PROTOCOL = 21;
   const INV_SIZE = 24;
   const HALF = 150;           // world is 300 x 300 m
   const SPAWN_R = 12;         // clear area around the origin
@@ -763,6 +763,26 @@
     vampire: { name: 'Vampire', attrs: { str: 6, con: 5, dex: 6, int: 5, wis: 4, chr: 4 }, mods: { leech: 0.04, speed: 0.03 }, townBan: 1, scale: 1.02, skins: [0xece4e4, 0xe0d8dc, 0xd4ccd4, 0xc8bcc4], abil: ['bite', 'consume'], desc: 'Drinks from the living and the dead. Banned from town: the guards attack vampires there.' },
     werewolf: { name: 'Werewolf', attrs: { str: 7, con: 6, dex: 6, int: 3, wis: 5, chr: 3 }, mods: {}, night: { melee: 0.1, speed: 0.08 }, scale: 1.04, abil: ['wolf', 'howl'], desc: 'Stronger at night. Abilities only work at night.' }
   };
+  /* body plans: bone length factors (leg, torso, arm, head, foot), shoulder/hip width, limb bulk, and overall size */
+  const BODY = {
+    human: { sc: 1 },
+    elf: { sc: 1.04, leg: 1.08, arm: 1.05, head: 0.94, wide: 0.88, girth: 0.82 },
+    dwarf: { sc: 0.98, leg: 0.58, torso: 0.92, arm: 0.82, head: 1.15, foot: 1.2, wide: 1.45, girth: 1.4 },
+    halfling: { sc: 0.8, leg: 0.74, torso: 0.82, arm: 0.84, head: 1.22, foot: 1.5, wide: 0.95, girth: 0.95 },
+    goblin: { sc: 0.82, leg: 0.78, torso: 0.82, arm: 1.18, head: 1.32, foot: 1.25, wide: 0.78, girth: 0.72, hunch: 0.25 },
+    orc: { sc: 1.08, torso: 1.12, arm: 1.1, wide: 1.3, girth: 1.3 },
+    giant: { sc: 1.3, leg: 1.05, torso: 1.1, arm: 1.1, head: 0.88, wide: 1.32, girth: 1.42 },
+    troglodyte: { sc: 0.98, leg: 0.84, arm: 1.22, head: 1.08, wide: 1.25, girth: 1.25, hunch: 0.3 },
+    reptilian: { sc: 1, torso: 1.05, head: 1.05, wide: 0.95, girth: 0.95, tail: 1 },
+    frogfolk: { sc: 0.9, leg: 0.84, torso: 0.9, arm: 0.95, head: 1.25, foot: 1.5, wide: 1.15, girth: 1.08 },
+    undead: { sc: 1, arm: 1.05, head: 0.95, wide: 0.85, girth: 0.7, hunch: 0.12 },
+    vampire: { sc: 1.02, leg: 1.05, head: 0.95, wide: 0.95, girth: 0.85 },
+    werewolf: { sc: 1 }, wolf: { sc: 1.15, torso: 1.15, arm: 1.15, head: 1.05, wide: 1.25, girth: 1.25, hunch: 0.25, tail: 1 },
+    centaur: { sc: 1, torso: 1.05, arm: 1.05, wide: 1.1, girth: 1.05, horse: 1 }
+  };
+  const bodyOf = (race, wolf) => { const b = BODY[wolf ? 'wolf' : race] || BODY.human; return { sc: b.sc || 1, leg: b.leg || 1, torso: b.torso || 1, arm: b.arm || 1, head: b.head || 1, foot: b.foot || 1, wide: b.wide || 1, girth: b.girth || 1, hunch: b.hunch || 0, tail: b.tail || 0, horse: b.horse || 0 }; };
+  /* how high a race's shoulders are (where arrows leave the bow), and how tall it stands, relative to a human */
+  const raceH = (race, wolf) => { const b = bodyOf(race, wolf); return b.horse ? 1.55 : b.sc * (0.85 * b.leg + 0.5 * b.torso) / 1.35; };
   const ABIL = {
     // class abilities (Z)
     second_wind: { name: 'Second Wind', cd: 90, desc: 'Heal 30% of your health, refill stamina and stop bleeding.' },
@@ -791,7 +811,7 @@
   const ABIL_KEYS = ['KeyZ', 'KeyX', 'KeyT'];
   /* the three ability slots: class (Z), then the race's one or two (X, T) */
   function abilSlots(p) { const r = RACES[(p && p.race) || 'human'] || RACES.human; return [p && p.cls ? CLASS_ABIL[p.cls] : null, r.abil[0] || null, r.abil[1] || null]; }
-  const SHARED = { RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

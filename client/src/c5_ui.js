@@ -395,7 +395,30 @@ const UI = {
 
 /* ================= CAMERA & HUD ================= */
 const raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2(), aimPlane = new THREE.Plane(new V3(0, 1, 0), -1.05), _aimP = new V3();
-function mouseWorld() { ndc.set(Input.mx / innerWidth * 2 - 1, -(Input.my / innerHeight) * 2 + 1); raycaster.setFromCamera(ndc, camera); return raycaster.ray.intersectPlane(aimPlane, _aimP) || _aimP; }
+/* what the cursor points at: the body of a character under it (and how high on it), otherwise the ground */
+const _ab = new V3(), _ac = new V3(), _aw = new V3(), _ap = new V3(), _aq = new V3();
+function rayToSeg(ro, rd, a, b, out) { // closest approach of the ray to segment ab; returns [distance, ray t], point on ab in out
+  _ab.subVectors(b, a); _aw.subVectors(ro, a); const A = rd.dot(rd), B = rd.dot(_ab), C = _ab.dot(_ab), D = rd.dot(_aw), E = _ab.dot(_aw); const den = A * C - B * B;
+  let t = den > 1e-9 ? (B * E - C * D) / den : 0, u = den > 1e-9 ? (A * E - B * D) / den : 0; u = clamp(u, 0, 1); t = Math.max(0, (_ab.dot(rd) * u - rd.dot(_aw)) / A);
+  out.copy(a).addScaledVector(_ab, u); _ap.copy(ro).addScaledVector(rd, t); return [_ap.distanceTo(out), t];
+}
+function mouseWorld() {
+  ndc.set(Input.mx / innerWidth * 2 - 1, -(Input.my / innerHeight) * 2 + 1); raycaster.setFromCamera(ndc, camera); Aim.hover = null;
+  const ro = raycaster.ray.origin, rd = raycaster.ray.direction;
+  if (!rd || !Number.isFinite(rd.x + rd.y + rd.z) || rd.lengthSq() < 0.5 || !ro || !Number.isFinite(ro.x + ro.y + ro.z)) return raycaster.ray.intersectPlane(aimPlane, _aimP) || _aimP;
+  let best = Infinity; const mine = me();
+  for (const e of Net.chars.values()) {
+    const c = e.c; if (c === mine || !c.alive || c.gone || c.hiddenFx || !c.pos) continue; let h, rad, gy;
+    if (c.beast || c.monster) { const SP = SH.SPECIES[e.look.sp] || {}; h = SP.h || 1; rad = Math.max(0.35, (SP.r || 0.4) * 1.15); gy = c.gy != null ? c.gy : GH(c.pos.x, c.pos.z); }
+    else { const B = c.body || SH.bodyOf(null); h = 1.8 * SH.raceH(c.race, c.wolf); rad = 0.36 * B.sc * Math.sqrt(B.wide) * (B.horse ? 1.5 : 1); gy = c.gyS != null ? c.gyS : GH(c.pos.x, c.pos.z); }
+    _ac.set(c.pos.x, gy + Math.min(0.25, h * 0.2), c.pos.z); const top = _aq.set(c.pos.x, gy + h, c.pos.z);
+    const [d, t] = rayToSeg(ro, rd, _ac, top, Aim.tmp); if (d < rad && t < best) { best = t; Aim.hover = e; Aim.pt.copy(Aim.tmp); }
+  }
+  if (Aim.hover) return Aim.pt;
+  // the ground: march along the ray, then narrow down where it crosses the terrain
+  let prev = 0; for (let t = 1; t < 260; t += 0.8) { const x = ro.x + rd.x * t, y = ro.y + rd.y * t, z = ro.z + rd.z * t; if (y <= GH(x, z)) { let lo = prev, hi = t; for (let i = 0; i < 10; i++) { const m = (lo + hi) / 2; if (ro.y + rd.y * m <= GH(ro.x + rd.x * m, ro.z + rd.z * m)) hi = m; else lo = m; } _aimP.set(ro.x + rd.x * hi, 0, ro.z + rd.z * hi); _aimP.y = GH(_aimP.x, _aimP.z); return _aimP; } prev = t; }
+  return raycaster.ray.intersectPlane(aimPlane, _aimP) || _aimP;
+}
 const CAM_OFF = new V3(0, 13.5, 8.6), _cam = new V3();
 function updateCamera(dt) {
   const c = me(); const t = _cam.set(0, 0, 0);
@@ -602,7 +625,7 @@ function frame(now) {
     if (n >= 4) acc = 0;
     for (const e of Net.chars.values()) { e.c.syncJoints(); if (e.c.cape) e.c.cape.update(dt); }
     for (const g of G.gibs) g.update(dt); while (G.gibs.length > 70) G.gibs.shift().dispose();
-    Blood.update(dt); FXB.update(dt); FXS.update(dt); Smoke.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Tele.step(dt); Build.update(); UI.tickFire(dt); Town.update(dt); Shots.step(dt); fxStep(dt); { const mc = me(); if (mc) Trees.updateFade(mc.pos.x, mc.pos.z, dt); }
+    Aim.update(dt); Blood.update(dt); FXB.update(dt); FXS.update(dt); Smoke.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Tele.step(dt); Build.update(); UI.tickFire(dt); Town.update(dt); Shots.step(dt); fxStep(dt); { const mc = me(); if (mc) Trees.updateFade(mc.pos.x, mc.pos.z, dt); }
     // keep the number of corpses bounded on the client
     const dead = [...Net.chars.values()].filter(e => !e.c.alive && e.id !== Net.myId); if (dead.length > 45) removeChar(dead.sort((a, b) => b.c.deadT - a.c.deadT)[0].id);
     for (const e of Net.chars.values()) {

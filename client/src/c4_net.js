@@ -389,7 +389,7 @@ function predict(dt) {
   { const cy = G.camYaw || 0, cs = Math.cos(cy), sn = Math.sin(cy); const rx = mx * cs + mz * sn, rz = -mx * sn + mz * cs; mx = rx; mz = rz; }
   const aim = mouseWorld(); c.aim.copy(aim);
   const yaw = Math.atan2(aim.x - c.pos.x, aim.z - c.pos.z);
-  Net.inp = { mx, mz, ax: +aim.x.toFixed(2), ay: +aim.y.toFixed(2), az: +aim.z.toFixed(2), run: !!(K.ShiftLeft || K.ShiftRight), yaw, blk: !G.uiFocus && !G.invOpen && Input.rDown && !Build.type, bdir: Input.dir, crouch: !G.uiFocus && !!(K.ControlLeft || K.ControlRight) };
+  Net.inp = { mx, mz, ax: +aim.x.toFixed(2), ay: +aim.y.toFixed(2), az: +aim.z.toFixed(2), aid: Aim.hover ? Aim.hover.id : 0, run: !!(K.ShiftLeft || K.ShiftRight), yaw, blk: !G.uiFocus && !G.invOpen && Input.rDown && !Build.type, bdir: Input.dir, crouch: !G.uiFocus && !!(K.ControlLeft || K.ControlRight) };
   if (Net.climb && (c.state !== 'active' || Net.you.st !== 'active')) { Net.climb = null; c.climbU = -1; }
   const mountE = Net.mountId ? Net.chars.get(Net.mountId) : null;
   if (mountE && Net.ride && c.state === 'active' && Net.you.st === 'active') {

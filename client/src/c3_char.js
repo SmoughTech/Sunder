@@ -29,6 +29,9 @@ function bladeFor(out, h, A) { if (A && A.thrust) return out.copy(A.b).normalize
 const toW = (out, C, r, u, f, l) => out.copy(C).addScaledVector(r, l.x).addScaledVector(u, l.y).addScaledVector(f, l.z);
 
 let CHAR_ID = 0;
+/* [child, parent, which body-plan length applies] */
+const BONE_PLAN = [['neck', 'pelvis', 'torso'], ['sternum', 'pelvis', 'torso'], ['headTop', 'neck', 'head'], ['face', 'neck', 'head'], ['shL', 'neck', 'wide'], ['shR', 'neck', 'wide'], ['elL', 'shL', 'arm'], ['elR', 'shR', 'arm'], ['haL', 'elL', 'arm'], ['haR', 'elR', 'arm'], ['hipL', 'pelvis', 'wide'], ['hipR', 'pelvis', 'wide'], ['knL', 'hipL', 'leg'], ['knR', 'hipR', 'leg'], ['ftL', 'knL', 'leg'], ['ftR', 'knR', 'leg'], ['toL', 'ftL', 'foot'], ['toR', 'ftR', 'foot']];
+const HUNCH_J = ['neck', 'sternum', 'headTop', 'face', 'shL', 'shR', 'elL', 'elR', 'haL', 'haR']; const _bv = new V3();
 class Character {
   constructor(o = {}) {
     this.id = ++CHAR_ID; this.scene = o.scene || scene; this.preview = !!o.preview; this.isPlayer = !!o.isPlayer;
@@ -63,11 +66,34 @@ class Character {
   hasLeftHand() { return !this.missing.has('foreL') && !this.missing.has('armL'); }
   hasShield() { return !!(this.offDef && this.offDef.shield && this.offObj); }
   get reach() { const d = this.mainDef; return this.wtype() === 'melee' ? d.reach : 0.12; }
-  applyRace() { const R = this.race && SHARED.RACES[this.race]; this.sc = (R ? R.scale : 1) * (this.wolf ? 1.15 : 1); this.wide = R && R.wide || 1; }
+  applyRace() {
+    this.body = SHARED.bodyOf(this.race, this.wolf); this.sc = this.body.sc; this.wide = this.body.wide; this.shaped = !Object.entries(this.body).every(([k, v]) => k === 'tail' || k === 'horse' || k === 'hunch' ? !v : v === 1);
+    const wantHorse = !!this.body.horse && !this.preview; if (wantHorse && !this.horse) this.makeHorse(); else if (!wantHorse && this.horse) { this.scene.remove(this.horse.root); this.horse = null; }
+  }
+  /* a centaur's lower body is a real horse body that walks under the human torso */
+  makeHorse() {
+    const h = this.horse = new Beast({ sp: 'horse', seed: this.id * 7919 + 3, pos: this.pos.clone(), yaw: this.yaw, scene: this.scene });
+    for (const m of [h.neckM, h.headM, h.maneM, h.muzzle, ...(h.ears || [])]) if (m) m.visible = false;
+  }
+  stepHorse(dt) {
+    const h = this.horse; if (!h || h.gone) return; const f = Math.sin(this.yaw), g = Math.cos(this.yaw);
+    h.pos.set(this.pos.x - f * 0.55, 0, this.pos.z - g * 0.55); h.yaw = h.faceYaw = this.yaw; h.gy = (this.gyS || 0) + (this.airY || 0);
+    if ((this.state === 'dead' || this.state === 'ragdoll') && h.state !== 'dead') h.state = 'dead';
+    h.root.visible = !(this.hiddenFx && !this.isPlayer); h.netUpdate(dt);
+  }
+  centaurPose(f) {
+    const o = this._cep || (this._cep = { pel: new V3(), tu: new V3(), ftL: new V3(), ftR: new V3(), haL: new V3(), haR: new V3(), knee: new V3(), hw: 0 });
+    const h = this.horse, D = h.D; h.root.updateMatrixWorld(); h.root.localToWorld(o.pel.set(0, D.back + D.bh * 0.45 + (h.y || 0), D.len * 0.36));
+    o.tu.copy(UP).addScaledVector(f, 0.06 + 0.1 * clamp((h.speed || 0) / 8, 0, 1)).normalize();
+    o.ftL.copy(o.pel); o.ftR.copy(o.pel); o.haL.copy(o.pel); o.haR.copy(o.pel); o.knee.copy(f); o.hw = 0; return o;
+  }
   setRace(race, wolf) { if (race === this.race && !!wolf === this.wolf) return; this.race = race; this.wolf = !!wolf; this.applyRace(); this.rebuild(); }
   /* race features stuck on the head: elf and goblin ears, orc tusks, wolf ears and snout */
   raceBits() {
     const h = this.segs.head; if (!h) return; const R = this.race && SHARED.RACES[this.race]; const skinM = mat(this.wolf ? 0x3a3028 : this.app.skin, { rough: 0.8 });
+    const B = this.body || {}; const tor = this.segs.torso;
+    if (B.tail && tor) { const tm = mat(this.wolf ? 0x3a3028 : this.app.skin, { rough: 0.85 }); const t = mk(new THREE.ConeGeometry(0.07, 0.75, 6), tm, 0, 0.02, -0.38); t.rotation.x = -1.95; tor.add(t); }
+    if (this.race === 'frogfolk' && !this.wolf) for (const s of [-1, 1]) { const e = mk(sph(0.045, 8), mat(0xe8e4a0), s * 0.07, 0.2, 0.06); h.add(e); const pu = mk(sph(0.02, 6), mat(0x111111), s * 0.075, 0.21, 0.1); h.add(pu); }
     if (this.wolf) { for (const s of [-1, 1]) { const e = mk(new THREE.ConeGeometry(0.035, 0.11, 4), skinM, s * 0.06, 0.26, -0.01); e.rotation.z = -s * 0.25; h.add(e); } const sn = mk(box(0.07, 0.06, 0.12), skinM, 0, 0.08, 0.13); h.add(sn); const no = mk(sph(0.018, 6), mat(0x111111), 0, 0.1, 0.19); h.add(no); return; }
     if (R && R.ears) { const L = R.ears === 'long' ? 0.13 : 0.1; for (const s of [-1, 1]) { const e = mk(new THREE.ConeGeometry(0.022, L, 4), skinM, s * 0.12, 0.14, -0.01); e.rotation.z = -s * (R.ears === 'long' ? 1.05 : 1.4); h.add(e); } }
     if (R && R.tusks) for (const s of [-1, 1]) { const t = mk(new THREE.ConeGeometry(0.011, 0.045, 5), mat(0xf0e8d0), s * 0.04, 0.035, 0.1); h.add(t); }
@@ -91,7 +117,9 @@ class Character {
     if (this.weaponObj) { this.scene.remove(this.weaponObj); this.weaponObj = null; }
     if (this.offObj) { this.scene.remove(this.offObj); this.offObj = null; }
     this.recalcMissing(); const L = this.computeLook();
-    for (const s in SEG_DEFS) { if (this.missingS.has(s)) continue; const g = buildSegment(s, L, false); this.scene.add(g); this.segs[s] = g; if (this.sc !== 1 || this.wide !== 1) g.scale.set(this.sc * (s === 'torso' ? this.wide : 1), this.sc, this.sc * (s === 'torso' ? this.wide : 1)); }
+    const B = this.body || SHARED.bodyOf(null), k = this.sc;
+    for (const s in SEG_DEFS) { if (this.missingS.has(s)) continue; const b = segBase(s); if (this.horse && (b === 'thigh' || b === 'shin' || b === 'foot')) continue; const g = buildSegment(s, L, false); this.scene.add(g); this.segs[s] = g;
+      if (this.shaped) { const len = b === 'torso' ? B.torso : b === 'head' ? B.head : b === 'uArm' || b === 'fArm' ? B.arm : b === 'foot' ? B.foot : B.leg, th = b === 'head' ? B.head : b === 'foot' ? Math.sqrt(B.foot) * B.girth : B.girth; g.scale.set(k * th * (b === 'torso' ? B.wide / B.girth * Math.sqrt(B.girth) : 1), k * len, k * th); } }
     this.raceBits();
     const md = this.mainDef;
     if (md && this.hasRightHand() && !((md.wtype === 'bow' || md.wtype === 'xbow') && !this.hasLeftHand())) { this.weaponObj = buildItemModel(this.equip.main); this.scene.add(this.weaponObj); if (this.sc !== 1) this.weaponObj.scale.setScalar(this.sc); }
@@ -110,7 +138,7 @@ class Character {
   dispose() {
     for (const k in this.segs) this.scene.remove(this.segs[k]); this.segs = {};
     if (this.weaponObj) this.scene.remove(this.weaponObj); if (this.offObj) this.scene.remove(this.offObj);
-    if (this.cape) this.cape.dispose(); if (this.ring) this.scene.remove(this.ring); if (this.tele) this.scene.remove(this.tele); if (this.carryObj) this.scene.remove(this.carryObj); if (this.tag) this.scene.remove(this.tag);
+    if (this.horse) { this.scene.remove(this.horse.root); this.horse.gone = true; } if (this.cape) this.cape.dispose(); if (this.ring) this.scene.remove(this.ring); if (this.tele) this.scene.remove(this.tele); if (this.carryObj) this.scene.remove(this.carryObj); if (this.tag) this.scene.remove(this.tag);
     this.gone = true;
   }
   /* ---------- per-frame ---------- */
@@ -200,15 +228,17 @@ class Character {
     const speed = Math.hypot(this.vel.x, this.vel.z);
     this.phase += dt * (2 + speed * 2.2);
     const gk = dt > 0 ? 1 - Math.exp(-dt * 14) : 1, gT = this.groundY || 0; this.gyS += (gT - this.gyS) * gk; if (Math.abs(gT - this.gyS) > 1.6) this.gyS = gT; const G0 = this.gyS;
-    const CL = this.climbU >= 0 && this.climbData ? this.climbPose(this.climbU) : null;
-    const RO = !CL && this.rollU >= 0 ? this.rollPose(this.rollU, f, r, G0) : null;
+    if (this.horse) this.stepHorse(dt);
+    const CE = this.horse && (this.state === 'active' || this.state === 'getup' || this.state === 'kd' || this.state === 'down') ? this.centaurPose(f) : null;
+    const CL = !CE && this.climbU >= 0 && this.climbData ? this.climbPose(this.climbU) : null;
+    const RO = !CE && !CL && this.rollU >= 0 ? this.rollPose(this.rollU, f, r, G0) : null;
     const RI = !CL && !RO && this.mountC && !this.mountC.gone ? this.ridePose() : null, SL = !CL && !RO && !RI && this.sleeping ? this.sleepPose(f, r) : null, SW = !CL && !RO && !RI && !SL && this.swimming ? this.swimPose(f, r) : null;
     const cs = this.crouch;
     const hipH = 0.85 - cs * 0.38 - Math.min(speed, 6) * 0.022 - 0.03 * Math.min(speed / 5, 1) * (0.5 + 0.5 * Math.cos(this.phase * 2));
     const extra = cs * 0.6 + this.atkLean;
     const tu = _pu.set(this.lean.x + f.x * extra, 1, this.lean.z + f.z * extra).normalize();
     J.pelvis.set(this.pos.x + this.pOff.x, hipH + this.pOff.y + (this.airY || 0) + G0, this.pos.z + this.pOff.z);
-    const SP = CL || RO || RI || SL || SW; if (SP) { tu.copy(SP.tu); J.pelvis.copy(SP.pel); }
+    const SP = CE || CL || RO || RI || SL || SW; if (SP) { tu.copy(SP.tu); J.pelvis.copy(SP.pel); }
     const tw = this.twist;
     const rT = _prT.copy(r).multiplyScalar(Math.cos(tw)).addScaledVector(f, -Math.sin(tw)); rT.addScaledVector(tu, -rT.dot(tu)).normalize();
     const fT = _pfT.crossVectors(tu, rT);
@@ -397,6 +427,7 @@ class Character {
     toW(this.hR, C, r, tu, f, this.hRL); toW(this.hL, C, r, tu, f, this.hLL);
     this.bladeDir.set(0, 0, 0).addScaledVector(r, this.bladeL.x).addScaledVector(tu, this.bladeL.y).addScaledVector(f, this.bladeL.z).normalize();
     this.aimDirW.subVectors(this.aim, C); this.aimDirW.y = clamp(this.aimDirW.y, -0.3, 0.3); if (this.aimDirW.lengthSq() < 1e-4) this.aimDirW.copy(f); this.aimDirW.normalize();
+    if (this.launchDir) { this.aimDirW.copy(this.launchDir); if (wt === 'xbow' || wt === 'gun') this.bladeDir.copy(this.launchDir); }
     this.bowUp.copy(tu).multiplyScalar(0.95).addScaledVector(rT, -0.28).normalize();
   }
   /* ---------- combat ---------- */
@@ -645,9 +676,15 @@ class Character {
   syncJoints() { if (this.rag && (this.state === 'ragdoll' || this.state === 'dead')) for (const n in this.rag.pts) this.joints[n].copy(this.rag.pts[n].p); }
   /* bigger and smaller races: draw from joints scaled around the feet (or the pelvis when ragdolled) */
   scaledJoints() {
-    const J = this.joints, S = this._js || (this._js = {}), k = this.sc, rag = !(this.state === 'active' || this.state === 'getup' || this.state === 'kd' || this.state === 'down');
-    const ox = rag ? J.pelvis.x : this.pos.x, oz = rag ? J.pelvis.z : this.pos.z, oy = rag ? J.pelvis.y : (this.gyS || 0);
-    for (const n in J) { const v = S[n] || (S[n] = new V3()); v.set(ox + (J[n].x - ox) * k, oy + (J[n].y - oy) * k, oz + (J[n].z - oz) * k); } return S;
+    const J = this.joints, S = this._js || (this._js = {}), B = this.body, k = this.sc, rag = !(this.state === 'active' || this.state === 'getup' || this.state === 'kd' || this.state === 'down');
+    for (const n in J) (S[n] || (S[n] = new V3())).copy(J[n]);
+    // each bone keeps its direction but takes its race's length, working out from the pelvis
+    for (const [c, p, f] of BONE_PLAN) { const fk = B[f]; if (!J[c] || !J[p]) continue; S[c].copy(S[p]).addScaledVector(_bv.subVectors(J[c], J[p]), fk); }
+    if (B.hunch && !rag) { const pv = S.pelvis, fw = this._f; for (const n of HUNCH_J) if (S[n]) { const up = S[n].y - pv.y; S[n].addScaledVector(fw, up * B.hunch * 0.35); S[n].y -= up * B.hunch * 0.12; } }
+    if (!rag && !this.horse) { const lo = Math.min(S.ftL.y, S.ftR.y) - Math.min(J.ftL.y, J.ftR.y); for (const n in S) S[n].y -= lo; }
+    const ox = rag ? S.pelvis.x : this.pos.x, oz = rag ? S.pelvis.z : this.pos.z, oy = rag ? S.pelvis.y : this.horse ? S.pelvis.y : (this.gyS || 0);
+    if (k !== 1) for (const n in S) S[n].set(ox + (S[n].x - ox) * k, oy + (S[n].y - oy) * k, oz + (S[n].z - oz) * k);
+    return S;
   }
   setHidden(on) {
     if (this.hiddenFx === on) return; this.hiddenFx = on; const vis = !on || this.isPlayer;
@@ -655,7 +692,7 @@ class Character {
     if (this.isPlayer) for (const k in this.segs) this.segs[k].traverse(o => { if (o.material && !o.material._hidClone) { o.material = o.material.clone(); o.material._hidClone = true; o.material.transparent = true; } if (o.material) o.material.opacity = on ? 0.3 : 1; });
   }
   orient() {
-    if (this.gone) return; const J = this.sc !== 1 ? this.scaledJoints() : this.joints; torsoFwd(J, _tf);
+    if (this.gone) return; const J = this.shaped ? this.scaledJoints() : this.joints; torsoFwd(J, _tf);
     for (const s in this.segs) { const d = SEG_DEFS[s]; segRef(s, J, _tf, _sr); orientTo(this.segs[s], J[d[0]], J[d[1]], _sr); }
     const active = this.state === 'active' || this.state === 'getup';
     const sheath = active && (this.armed === false || this.banding) && !this.preview;

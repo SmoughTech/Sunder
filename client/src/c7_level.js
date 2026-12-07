@@ -80,3 +80,36 @@ const Abil = {
   }
 };
 setInterval(() => { if (Net.you) Abil.render(false); }, 200);
+
+/* ================= AIM: right mouse with a drawn bow or loaded crossbow/gun shows where the shot will go ================= */
+const Aim = {
+  hover: null, pt: new V3(), tmp: new V3(), on: false, line: null, mark: null, dir: new V3(),
+  init() {
+    const n = 360; this.buf = new Float32Array(n * 3); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.buf, 3));
+    this.line = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xd0d0d0, transparent: true, opacity: 0.75, depthWrite: false })); this.line.frustumCulled = false; this.line.renderOrder = 6; this.line.visible = false; scene.add(this.line);
+    this.mark = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), new THREE.MeshBasicMaterial({ color: 0xf3d998, transparent: true, opacity: 0.85, depthWrite: false })); this.mark.visible = false; this.mark.renderOrder = 6; scene.add(this.mark);
+  },
+  update() {
+    if (!this.line) this.init(); const c = me(), y = Net.you; this.on = false; if (c) c.launchDir = null;
+    const w = y && SH.WEAPONS[y.equip.main]; const kind = w && w.ranged;
+    const ready = c && y && !y.dead && c.state === 'active' && Net.armed !== false && (kind === 'bow' ? c.drawing : (kind === 'xbow' || kind === 'gun') && c.loaded);
+    if (!ready || !Input.rDown || G.invOpen || G.uiFocus || Build.type || Net.swim) { this.line.visible = this.mark.visible = false; return; }
+    this.on = true; const type = kind === 'bow' ? 'arrow' : kind === 'xbow' ? 'bolt' : 'ball', g = kind === 'gun' ? 2.5 : 9.8;
+    const T = c.aim, yaw = Math.atan2(T.x - c.pos.x, T.z - c.pos.z), fx = Math.sin(yaw), fz = Math.cos(yaw);
+    const o = new V3(c.pos.x + fx * 0.45, (Net.localY || 0) + (type === 'ball' ? 1.3 : 1.35) * SH.raceH(c.race, c.wolf), c.pos.z + fz * 0.45);
+    const tgt = T.clone(); if (this.hover) { const hc = this.hover.c; tgt.x = hc.pos.x; tgt.z = hc.pos.z; }
+    const v = kind === 'bow' ? w.vel * (0.35 + 0.65 * clamp(c.drawAmt || 0, 0, 1)) : w.vel;
+    // same aiming maths as the server
+    const dx = tgt.x - o.x, dz = tgt.z - o.z, dy = tgt.y - o.y, d = Math.hypot(dx, dz) || 0.01, v2 = v * v, disc = v2 * v2 - g * (g * d * d + 2 * dy * v2), far = disc < 0;
+    const th = far ? Math.PI / 4 : Math.atan((v2 - Math.sqrt(disc)) / (g * d)); this.dir.set(dx / d * Math.cos(th), Math.sin(th), dz / d * Math.cos(th)); c.launchDir = this.dir;
+    const p = o.clone(), vel = this.dir.clone().multiplyScalar(v); let n = 0, hit = false; const B = this.buf;
+    for (let i = 0; i < 359; i++) {
+      B[n * 3] = p.x; B[n * 3 + 1] = p.y; B[n * 3 + 2] = p.z; n++; const st = 1 / 90; vel.y -= g * st; p.addScaledVector(vel, st);
+      if (!far && Math.hypot(p.x - o.x, p.z - o.z) >= d) { B[n * 3] = tgt.x; B[n * 3 + 1] = tgt.y; B[n * 3 + 2] = tgt.z; n++; hit = true; break; }
+      if (p.y < GH(p.x, p.z)) { B[n * 3] = p.x; B[n * 3 + 1] = GH(p.x, p.z); B[n * 3 + 2] = p.z; n++; break; }
+    }
+    this.n = n; this.line.geometry.setDrawRange(0, n); this.line.geometry.attributes.position.needsUpdate = true; this.line.visible = true;
+    this.line.material.color.set(far ? 0xc08070 : this.hover ? 0xf3d998 : 0xd0d0d0);
+    this.mark.visible = hit || n > 1; this.mark.position.set(B[(n - 1) * 3], B[(n - 1) * 3 + 1], B[(n - 1) * 3 + 2]); this.mark.material.color.set(this.hover ? 0xffd060 : 0xd0d0d0);
+  }
+};

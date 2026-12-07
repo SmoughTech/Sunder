@@ -10,7 +10,7 @@ const S = require('../shared/shared.js');
 const { WEAPONS, ITEMS, CARRY, RECIPES, DIRS, MIRROR, HALF, TREE_TYPES, BUILDS, STATIONS, FUEL, PLANTS, STA, INV_SIZE, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, SPECIES, HORSE } = S;
 const TOWN = S.genTown();
 
-const VERSION = '0.24.0';
+const VERSION = '0.25.0';
 const TICK = 1 / 30, SNAP_EVERY = 2, VIEW = 70, MAX_PLAYERS = 64;
 const rand = (a, b) => a + Math.random() * (b - a);
 const randi = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
@@ -516,9 +516,11 @@ function start(opts = {}) {
     if (c.wantCast) { if (w.ranged === 'wand') tryCast(c); else c.wantCast = false; }
   }
   function fireProj(c, type, speed, dmg, spread) {
-    const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw); const o = { x: c.x + fx * 0.45, y: (type === 'arrow' || type === 'bolt' ? 1.35 : 1.3) + c.y + (c.mount ? HORSE.saddle - 0.35 : 0), z: c.z + fz * 0.45 };
+    const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw); const o = { x: c.x + fx * 0.45, y: (type === 'arrow' || type === 'bolt' ? 1.35 : 1.3) * (c.race ? S.raceH(c.race, c.wolf) : 1) + c.y + (c.mount ? HORSE.saddle - 0.35 : 0), z: c.z + fz * 0.45 };
     let tx = c.aimX, tz = c.aimZ, ty = c.aimY; if ((tx - c.x) * fx + (tz - c.z) * fz < 0.5) { tx = c.x + fx * 10; tz = c.z + fz * 10; }
-    if (type === 'arrow' || type === 'bolt' || type === 'ball') { // aim assist: snap to the body of whatever is under the cursor, animals especially
+    const at = c.aimId && W.chars.get(c.aimId); // the player had this character under the cursor: aim at it, at the height they pointed to
+    if (at && at.alive && at !== c && Math.hypot(at.x - c.x, at.z - c.z) < 90 && (type === 'arrow' || type === 'bolt' || type === 'ball')) { const H = at.sp ? SPECIES[at.sp].h || 1 : 1.8 * (at.race ? S.raceH(at.race, at.wolf) : 1); tx = at.x; tz = at.z; ty = clamp(c.aimY, at.y + 0.15, at.y + H * 0.97); }
+    else if (type === 'arrow' || type === 'bolt' || type === 'ball') { // aim assist: snap to the body of whatever is under the cursor, animals especially
       let best = null, bd = 1e9; for (const t of W.chars.values()) { if (t === c || !t.alive || t.id === c.mount) continue; const d = Math.hypot(t.x - tx, t.z - tz), lim = t.sp ? 1.6 + (SPECIES[t.sp].r || 0) : 0.9; if (d < lim && d < bd) { bd = d; best = t; } }
       if (best) { tx = best.x; tz = best.z; ty = best.y + (best.sp ? Math.max(0.25, SPECIES[best.sp].h * 0.55) : 1.25); } }
     const g = (type === 'arrow' || type === 'bolt') ? 9.8 : type === 'ball' ? 2.5 : 0; const dir = ballistic(o, { x: tx, y: ty, z: tz }, speed, g);
@@ -569,7 +571,7 @@ function start(opts = {}) {
     }
   }
   function segFromHeight(c, q) {
-    const y = q.y - c.y; const lx = q.x - c.x, lz = q.z - c.z; const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw); const side = lx * fz - lz * fx; const sd = side > 0 ? 'L' : 'R';
+    const y = (q.y - c.y) / (c.race ? S.raceH(c.race, c.wolf) : 1); const lx = q.x - c.x, lz = q.z - c.z; const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw); const side = lx * fz - lz * fx; const sd = side > 0 ? 'L' : 'R';
     if (y > 1.38) return 'head'; if (y > 0.85) return Math.abs(side) > 0.16 ? (y > 1.1 ? 'uArm' : 'fArm') + sd : 'torso'; if (y > 0.45) return 'thigh' + sd; return 'shin' + sd;
   }
   function projHitChar(p, c, q) {
@@ -860,6 +862,7 @@ function start(opts = {}) {
     } else c.msg(`The ${nm} eats the ${ITEMS[food].name.toLowerCase()} (${n}/${SP.tame.n}).`, 'info', 'tame');
   }
   function mountHorse(c, h) {
+    if (c.race === 'centaur') return c.msg('Centaurs don\'t ride horses.', 'info');
     if (h.rider || c.carry || c.state !== 'active' || h.state !== 'active') return c.msg(c.carry ? 'Put down what you are carrying first.' : 'You can\'t get on right now.', 'info');
     c.mount = h.id; h.rider = c.id; h.ride = { yaw: h.yaw, spd: 0 }; c.x = h.x; c.z = h.z; c.vx = c.vz = 0; c.c.st = 'idle'; c.crouch = false; c.band = null; c.roll = null; c.climb = null;
     ev({ k: 'mount', id: c.id, h: h.id, yaw: r2(h.yaw) }); c.msg('Riding. WASD to steer, Shift to gallop, F to get off.', 'info', 'ride');
@@ -2052,7 +2055,7 @@ function start(opts = {}) {
       if (c.sleep && (Math.abs(I.mx) + Math.abs(I.mz) > 0.2 || m.atk || m.jump || m.roll)) { wake(c); m.jump = 0; m.roll = 0; }
       if (c.state === 'active' && c.frozenT <= 0) {
         c.faceYaw = I.yaw;
-        if (Number.isFinite(m.ax) && Number.isFinite(m.az)) { c.aimX = m.ax; c.aimY = Number.isFinite(m.ay) ? m.ay : 1.1; c.aimZ = m.az; }
+        if (Number.isFinite(m.ax) && Number.isFinite(m.az)) { c.aimX = m.ax; c.aimY = Number.isFinite(m.ay) ? m.ay : 1.1; c.aimZ = m.az; c.aimId = Number.isInteger(m.aid) ? m.aid : 0; }
         if (m.atk && DIRS.includes(m.atk)) startAttack(c, m.atk);
         if (m.rel) { c.c.held = false; if (c.drawing) rangedRelease(c); c.wantCast = false; }
         if (m.feint) feint(c);
@@ -2250,7 +2253,7 @@ function start(opts = {}) {
     const cc = c.c; const carry = c.carry ? (c.carry.type === 'log' ? 19 + c.carry.n : c.carry.n) : 0;
     const flags = (hidden(c) ? 1024 : 0) | (c.casting > 0 ? 512 : 0) | (c.flagT > 0 ? 1 : 0) | (c.cower ? 2 : 0) | (c.panic ? 4 : 0) | (c.crouch ? 8 : 0) | (c.armed ? 16 : 0) | (c.band ? 32 : 0) | (c.sleep ? 64 : 0) | (c.owner ? 128 : 0) | (c.swim ? 256 : 0);
     return [c.id, r2(c.x), r2(c.z), r2(c.yaw), r2(c.vx), r2(c.vz), ST[c.state], CST[cc.st] || 0, DIRS.indexOf(cc.st === 'block' ? cc.bdir : cc.dir), r2(cc.dur ? (cc.t + (cc.st === 'windup' ? cc.charge : 0)) / cc.dur : 0), r2(cc.dur), DIRS.indexOf(cc.bdir), Math.max(0, Math.round(c.hp / c.maxHp * 100)), carry, flags, c.kickT >= 0 ? r2(c.kickT) : -1, r2(c.y),
-      c.drawing ? r2(Math.min(1, c.drawT / ((WEAPONS[c.equip.main] || {}).draw || 1))) : -1, (c.loaded ? 1 : 0) | (c.frozenT > 0 ? 2 : 0) | (c.burnT > 0 ? 4 : 0), r2(c.gy), c.climb ? r2(Math.min(1, c.climb.t / c.climb.dur)) : -1, c.roll ? r2(c.roll.t / ROLL.dur) : -1, c.mount || c.rider || 0];
+      c.drawing ? r2(Math.min(1, c.drawT / (((WEAPONS[c.equip.main] || {}).draw || 1) / (1 + ((ringOf(c) || {}).draw || 0) + ((c.mods && c.mods.draw) || 0))))) : -1, (c.loaded ? 1 : 0) | (c.frozenT > 0 ? 2 : 0) | (c.burnT > 0 ? 4 : 0), r2(c.gy), c.climb ? r2(Math.min(1, c.climb.t / c.climb.dur)) : -1, c.roll ? r2(c.roll.t / ROLL.dur) : -1, c.mount || c.rider || 0];
   }
   function snapshot() {
     const events = W.events; W.events = [];

@@ -1346,6 +1346,9 @@ function bladeFor(out, h, A) { if (A && A.thrust) return out.copy(A.b).normalize
 const toW = (out, C, r, u, f, l) => out.copy(C).addScaledVector(r, l.x).addScaledVector(u, l.y).addScaledVector(f, l.z);
 
 let CHAR_ID = 0;
+/* [child, parent, which body-plan length applies] */
+const BONE_PLAN = [['neck', 'pelvis', 'torso'], ['sternum', 'pelvis', 'torso'], ['headTop', 'neck', 'head'], ['face', 'neck', 'head'], ['shL', 'neck', 'wide'], ['shR', 'neck', 'wide'], ['elL', 'shL', 'arm'], ['elR', 'shR', 'arm'], ['haL', 'elL', 'arm'], ['haR', 'elR', 'arm'], ['hipL', 'pelvis', 'wide'], ['hipR', 'pelvis', 'wide'], ['knL', 'hipL', 'leg'], ['knR', 'hipR', 'leg'], ['ftL', 'knL', 'leg'], ['ftR', 'knR', 'leg'], ['toL', 'ftL', 'foot'], ['toR', 'ftR', 'foot']];
+const HUNCH_J = ['neck', 'sternum', 'headTop', 'face', 'shL', 'shR', 'elL', 'elR', 'haL', 'haR']; const _bv = new V3();
 class Character {
   constructor(o = {}) {
     this.id = ++CHAR_ID; this.scene = o.scene || scene; this.preview = !!o.preview; this.isPlayer = !!o.isPlayer;
@@ -1380,11 +1383,34 @@ class Character {
   hasLeftHand() { return !this.missing.has('foreL') && !this.missing.has('armL'); }
   hasShield() { return !!(this.offDef && this.offDef.shield && this.offObj); }
   get reach() { const d = this.mainDef; return this.wtype() === 'melee' ? d.reach : 0.12; }
-  applyRace() { const R = this.race && SHARED.RACES[this.race]; this.sc = (R ? R.scale : 1) * (this.wolf ? 1.15 : 1); this.wide = R && R.wide || 1; }
+  applyRace() {
+    this.body = SHARED.bodyOf(this.race, this.wolf); this.sc = this.body.sc; this.wide = this.body.wide; this.shaped = !Object.entries(this.body).every(([k, v]) => k === 'tail' || k === 'horse' || k === 'hunch' ? !v : v === 1);
+    const wantHorse = !!this.body.horse && !this.preview; if (wantHorse && !this.horse) this.makeHorse(); else if (!wantHorse && this.horse) { this.scene.remove(this.horse.root); this.horse = null; }
+  }
+  /* a centaur's lower body is a real horse body that walks under the human torso */
+  makeHorse() {
+    const h = this.horse = new Beast({ sp: 'horse', seed: this.id * 7919 + 3, pos: this.pos.clone(), yaw: this.yaw, scene: this.scene });
+    for (const m of [h.neckM, h.headM, h.maneM, h.muzzle, ...(h.ears || [])]) if (m) m.visible = false;
+  }
+  stepHorse(dt) {
+    const h = this.horse; if (!h || h.gone) return; const f = Math.sin(this.yaw), g = Math.cos(this.yaw);
+    h.pos.set(this.pos.x - f * 0.55, 0, this.pos.z - g * 0.55); h.yaw = h.faceYaw = this.yaw; h.gy = (this.gyS || 0) + (this.airY || 0);
+    if ((this.state === 'dead' || this.state === 'ragdoll') && h.state !== 'dead') h.state = 'dead';
+    h.root.visible = !(this.hiddenFx && !this.isPlayer); h.netUpdate(dt);
+  }
+  centaurPose(f) {
+    const o = this._cep || (this._cep = { pel: new V3(), tu: new V3(), ftL: new V3(), ftR: new V3(), haL: new V3(), haR: new V3(), knee: new V3(), hw: 0 });
+    const h = this.horse, D = h.D; h.root.updateMatrixWorld(); h.root.localToWorld(o.pel.set(0, D.back + D.bh * 0.45 + (h.y || 0), D.len * 0.36));
+    o.tu.copy(UP).addScaledVector(f, 0.06 + 0.1 * clamp((h.speed || 0) / 8, 0, 1)).normalize();
+    o.ftL.copy(o.pel); o.ftR.copy(o.pel); o.haL.copy(o.pel); o.haR.copy(o.pel); o.knee.copy(f); o.hw = 0; return o;
+  }
   setRace(race, wolf) { if (race === this.race && !!wolf === this.wolf) return; this.race = race; this.wolf = !!wolf; this.applyRace(); this.rebuild(); }
   /* race features stuck on the head: elf and goblin ears, orc tusks, wolf ears and snout */
   raceBits() {
     const h = this.segs.head; if (!h) return; const R = this.race && SHARED.RACES[this.race]; const skinM = mat(this.wolf ? 0x3a3028 : this.app.skin, { rough: 0.8 });
+    const B = this.body || {}; const tor = this.segs.torso;
+    if (B.tail && tor) { const tm = mat(this.wolf ? 0x3a3028 : this.app.skin, { rough: 0.85 }); const t = mk(new THREE.ConeGeometry(0.07, 0.75, 6), tm, 0, 0.02, -0.38); t.rotation.x = -1.95; tor.add(t); }
+    if (this.race === 'frogfolk' && !this.wolf) for (const s of [-1, 1]) { const e = mk(sph(0.045, 8), mat(0xe8e4a0), s * 0.07, 0.2, 0.06); h.add(e); const pu = mk(sph(0.02, 6), mat(0x111111), s * 0.075, 0.21, 0.1); h.add(pu); }
     if (this.wolf) { for (const s of [-1, 1]) { const e = mk(new THREE.ConeGeometry(0.035, 0.11, 4), skinM, s * 0.06, 0.26, -0.01); e.rotation.z = -s * 0.25; h.add(e); } const sn = mk(box(0.07, 0.06, 0.12), skinM, 0, 0.08, 0.13); h.add(sn); const no = mk(sph(0.018, 6), mat(0x111111), 0, 0.1, 0.19); h.add(no); return; }
     if (R && R.ears) { const L = R.ears === 'long' ? 0.13 : 0.1; for (const s of [-1, 1]) { const e = mk(new THREE.ConeGeometry(0.022, L, 4), skinM, s * 0.12, 0.14, -0.01); e.rotation.z = -s * (R.ears === 'long' ? 1.05 : 1.4); h.add(e); } }
     if (R && R.tusks) for (const s of [-1, 1]) { const t = mk(new THREE.ConeGeometry(0.011, 0.045, 5), mat(0xf0e8d0), s * 0.04, 0.035, 0.1); h.add(t); }
@@ -1408,7 +1434,9 @@ class Character {
     if (this.weaponObj) { this.scene.remove(this.weaponObj); this.weaponObj = null; }
     if (this.offObj) { this.scene.remove(this.offObj); this.offObj = null; }
     this.recalcMissing(); const L = this.computeLook();
-    for (const s in SEG_DEFS) { if (this.missingS.has(s)) continue; const g = buildSegment(s, L, false); this.scene.add(g); this.segs[s] = g; if (this.sc !== 1 || this.wide !== 1) g.scale.set(this.sc * (s === 'torso' ? this.wide : 1), this.sc, this.sc * (s === 'torso' ? this.wide : 1)); }
+    const B = this.body || SHARED.bodyOf(null), k = this.sc;
+    for (const s in SEG_DEFS) { if (this.missingS.has(s)) continue; const b = segBase(s); if (this.horse && (b === 'thigh' || b === 'shin' || b === 'foot')) continue; const g = buildSegment(s, L, false); this.scene.add(g); this.segs[s] = g;
+      if (this.shaped) { const len = b === 'torso' ? B.torso : b === 'head' ? B.head : b === 'uArm' || b === 'fArm' ? B.arm : b === 'foot' ? B.foot : B.leg, th = b === 'head' ? B.head : b === 'foot' ? Math.sqrt(B.foot) * B.girth : B.girth; g.scale.set(k * th * (b === 'torso' ? B.wide / B.girth * Math.sqrt(B.girth) : 1), k * len, k * th); } }
     this.raceBits();
     const md = this.mainDef;
     if (md && this.hasRightHand() && !((md.wtype === 'bow' || md.wtype === 'xbow') && !this.hasLeftHand())) { this.weaponObj = buildItemModel(this.equip.main); this.scene.add(this.weaponObj); if (this.sc !== 1) this.weaponObj.scale.setScalar(this.sc); }
@@ -1427,7 +1455,7 @@ class Character {
   dispose() {
     for (const k in this.segs) this.scene.remove(this.segs[k]); this.segs = {};
     if (this.weaponObj) this.scene.remove(this.weaponObj); if (this.offObj) this.scene.remove(this.offObj);
-    if (this.cape) this.cape.dispose(); if (this.ring) this.scene.remove(this.ring); if (this.tele) this.scene.remove(this.tele); if (this.carryObj) this.scene.remove(this.carryObj); if (this.tag) this.scene.remove(this.tag);
+    if (this.horse) { this.scene.remove(this.horse.root); this.horse.gone = true; } if (this.cape) this.cape.dispose(); if (this.ring) this.scene.remove(this.ring); if (this.tele) this.scene.remove(this.tele); if (this.carryObj) this.scene.remove(this.carryObj); if (this.tag) this.scene.remove(this.tag);
     this.gone = true;
   }
   /* ---------- per-frame ---------- */
@@ -1517,15 +1545,17 @@ class Character {
     const speed = Math.hypot(this.vel.x, this.vel.z);
     this.phase += dt * (2 + speed * 2.2);
     const gk = dt > 0 ? 1 - Math.exp(-dt * 14) : 1, gT = this.groundY || 0; this.gyS += (gT - this.gyS) * gk; if (Math.abs(gT - this.gyS) > 1.6) this.gyS = gT; const G0 = this.gyS;
-    const CL = this.climbU >= 0 && this.climbData ? this.climbPose(this.climbU) : null;
-    const RO = !CL && this.rollU >= 0 ? this.rollPose(this.rollU, f, r, G0) : null;
+    if (this.horse) this.stepHorse(dt);
+    const CE = this.horse && (this.state === 'active' || this.state === 'getup' || this.state === 'kd' || this.state === 'down') ? this.centaurPose(f) : null;
+    const CL = !CE && this.climbU >= 0 && this.climbData ? this.climbPose(this.climbU) : null;
+    const RO = !CE && !CL && this.rollU >= 0 ? this.rollPose(this.rollU, f, r, G0) : null;
     const RI = !CL && !RO && this.mountC && !this.mountC.gone ? this.ridePose() : null, SL = !CL && !RO && !RI && this.sleeping ? this.sleepPose(f, r) : null, SW = !CL && !RO && !RI && !SL && this.swimming ? this.swimPose(f, r) : null;
     const cs = this.crouch;
     const hipH = 0.85 - cs * 0.38 - Math.min(speed, 6) * 0.022 - 0.03 * Math.min(speed / 5, 1) * (0.5 + 0.5 * Math.cos(this.phase * 2));
     const extra = cs * 0.6 + this.atkLean;
     const tu = _pu.set(this.lean.x + f.x * extra, 1, this.lean.z + f.z * extra).normalize();
     J.pelvis.set(this.pos.x + this.pOff.x, hipH + this.pOff.y + (this.airY || 0) + G0, this.pos.z + this.pOff.z);
-    const SP = CL || RO || RI || SL || SW; if (SP) { tu.copy(SP.tu); J.pelvis.copy(SP.pel); }
+    const SP = CE || CL || RO || RI || SL || SW; if (SP) { tu.copy(SP.tu); J.pelvis.copy(SP.pel); }
     const tw = this.twist;
     const rT = _prT.copy(r).multiplyScalar(Math.cos(tw)).addScaledVector(f, -Math.sin(tw)); rT.addScaledVector(tu, -rT.dot(tu)).normalize();
     const fT = _pfT.crossVectors(tu, rT);
@@ -1714,6 +1744,7 @@ class Character {
     toW(this.hR, C, r, tu, f, this.hRL); toW(this.hL, C, r, tu, f, this.hLL);
     this.bladeDir.set(0, 0, 0).addScaledVector(r, this.bladeL.x).addScaledVector(tu, this.bladeL.y).addScaledVector(f, this.bladeL.z).normalize();
     this.aimDirW.subVectors(this.aim, C); this.aimDirW.y = clamp(this.aimDirW.y, -0.3, 0.3); if (this.aimDirW.lengthSq() < 1e-4) this.aimDirW.copy(f); this.aimDirW.normalize();
+    if (this.launchDir) { this.aimDirW.copy(this.launchDir); if (wt === 'xbow' || wt === 'gun') this.bladeDir.copy(this.launchDir); }
     this.bowUp.copy(tu).multiplyScalar(0.95).addScaledVector(rT, -0.28).normalize();
   }
   /* ---------- combat ---------- */
@@ -1962,9 +1993,15 @@ class Character {
   syncJoints() { if (this.rag && (this.state === 'ragdoll' || this.state === 'dead')) for (const n in this.rag.pts) this.joints[n].copy(this.rag.pts[n].p); }
   /* bigger and smaller races: draw from joints scaled around the feet (or the pelvis when ragdolled) */
   scaledJoints() {
-    const J = this.joints, S = this._js || (this._js = {}), k = this.sc, rag = !(this.state === 'active' || this.state === 'getup' || this.state === 'kd' || this.state === 'down');
-    const ox = rag ? J.pelvis.x : this.pos.x, oz = rag ? J.pelvis.z : this.pos.z, oy = rag ? J.pelvis.y : (this.gyS || 0);
-    for (const n in J) { const v = S[n] || (S[n] = new V3()); v.set(ox + (J[n].x - ox) * k, oy + (J[n].y - oy) * k, oz + (J[n].z - oz) * k); } return S;
+    const J = this.joints, S = this._js || (this._js = {}), B = this.body, k = this.sc, rag = !(this.state === 'active' || this.state === 'getup' || this.state === 'kd' || this.state === 'down');
+    for (const n in J) (S[n] || (S[n] = new V3())).copy(J[n]);
+    // each bone keeps its direction but takes its race's length, working out from the pelvis
+    for (const [c, p, f] of BONE_PLAN) { const fk = B[f]; if (!J[c] || !J[p]) continue; S[c].copy(S[p]).addScaledVector(_bv.subVectors(J[c], J[p]), fk); }
+    if (B.hunch && !rag) { const pv = S.pelvis, fw = this._f; for (const n of HUNCH_J) if (S[n]) { const up = S[n].y - pv.y; S[n].addScaledVector(fw, up * B.hunch * 0.35); S[n].y -= up * B.hunch * 0.12; } }
+    if (!rag && !this.horse) { const lo = Math.min(S.ftL.y, S.ftR.y) - Math.min(J.ftL.y, J.ftR.y); for (const n in S) S[n].y -= lo; }
+    const ox = rag ? S.pelvis.x : this.pos.x, oz = rag ? S.pelvis.z : this.pos.z, oy = rag ? S.pelvis.y : this.horse ? S.pelvis.y : (this.gyS || 0);
+    if (k !== 1) for (const n in S) S[n].set(ox + (S[n].x - ox) * k, oy + (S[n].y - oy) * k, oz + (S[n].z - oz) * k);
+    return S;
   }
   setHidden(on) {
     if (this.hiddenFx === on) return; this.hiddenFx = on; const vis = !on || this.isPlayer;
@@ -1972,7 +2009,7 @@ class Character {
     if (this.isPlayer) for (const k in this.segs) this.segs[k].traverse(o => { if (o.material && !o.material._hidClone) { o.material = o.material.clone(); o.material._hidClone = true; o.material.transparent = true; } if (o.material) o.material.opacity = on ? 0.3 : 1; });
   }
   orient() {
-    if (this.gone) return; const J = this.sc !== 1 ? this.scaledJoints() : this.joints; torsoFwd(J, _tf);
+    if (this.gone) return; const J = this.shaped ? this.scaledJoints() : this.joints; torsoFwd(J, _tf);
     for (const s in this.segs) { const d = SEG_DEFS[s]; segRef(s, J, _tf, _sr); orientTo(this.segs[s], J[d[0]], J[d[1]], _sr); }
     const active = this.state === 'active' || this.state === 'getup';
     const sheath = active && (this.armed === false || this.banding) && !this.preview;
@@ -2765,7 +2802,7 @@ function predict(dt) {
   { const cy = G.camYaw || 0, cs = Math.cos(cy), sn = Math.sin(cy); const rx = mx * cs + mz * sn, rz = -mx * sn + mz * cs; mx = rx; mz = rz; }
   const aim = mouseWorld(); c.aim.copy(aim);
   const yaw = Math.atan2(aim.x - c.pos.x, aim.z - c.pos.z);
-  Net.inp = { mx, mz, ax: +aim.x.toFixed(2), ay: +aim.y.toFixed(2), az: +aim.z.toFixed(2), run: !!(K.ShiftLeft || K.ShiftRight), yaw, blk: !G.uiFocus && !G.invOpen && Input.rDown && !Build.type, bdir: Input.dir, crouch: !G.uiFocus && !!(K.ControlLeft || K.ControlRight) };
+  Net.inp = { mx, mz, ax: +aim.x.toFixed(2), ay: +aim.y.toFixed(2), az: +aim.z.toFixed(2), aid: Aim.hover ? Aim.hover.id : 0, run: !!(K.ShiftLeft || K.ShiftRight), yaw, blk: !G.uiFocus && !G.invOpen && Input.rDown && !Build.type, bdir: Input.dir, crouch: !G.uiFocus && !!(K.ControlLeft || K.ControlRight) };
   if (Net.climb && (c.state !== 'active' || Net.you.st !== 'active')) { Net.climb = null; c.climbU = -1; }
   const mountE = Net.mountId ? Net.chars.get(Net.mountId) : null;
   if (mountE && Net.ride && c.state === 'active' && Net.you.st === 'active') {
@@ -3857,7 +3894,30 @@ const UI = {
 
 /* ================= CAMERA & HUD ================= */
 const raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2(), aimPlane = new THREE.Plane(new V3(0, 1, 0), -1.05), _aimP = new V3();
-function mouseWorld() { ndc.set(Input.mx / innerWidth * 2 - 1, -(Input.my / innerHeight) * 2 + 1); raycaster.setFromCamera(ndc, camera); return raycaster.ray.intersectPlane(aimPlane, _aimP) || _aimP; }
+/* what the cursor points at: the body of a character under it (and how high on it), otherwise the ground */
+const _ab = new V3(), _ac = new V3(), _aw = new V3(), _ap = new V3(), _aq = new V3();
+function rayToSeg(ro, rd, a, b, out) { // closest approach of the ray to segment ab; returns [distance, ray t], point on ab in out
+  _ab.subVectors(b, a); _aw.subVectors(ro, a); const A = rd.dot(rd), B = rd.dot(_ab), C = _ab.dot(_ab), D = rd.dot(_aw), E = _ab.dot(_aw); const den = A * C - B * B;
+  let t = den > 1e-9 ? (B * E - C * D) / den : 0, u = den > 1e-9 ? (A * E - B * D) / den : 0; u = clamp(u, 0, 1); t = Math.max(0, (_ab.dot(rd) * u - rd.dot(_aw)) / A);
+  out.copy(a).addScaledVector(_ab, u); _ap.copy(ro).addScaledVector(rd, t); return [_ap.distanceTo(out), t];
+}
+function mouseWorld() {
+  ndc.set(Input.mx / innerWidth * 2 - 1, -(Input.my / innerHeight) * 2 + 1); raycaster.setFromCamera(ndc, camera); Aim.hover = null;
+  const ro = raycaster.ray.origin, rd = raycaster.ray.direction;
+  if (!rd || !Number.isFinite(rd.x + rd.y + rd.z) || rd.lengthSq() < 0.5 || !ro || !Number.isFinite(ro.x + ro.y + ro.z)) return raycaster.ray.intersectPlane(aimPlane, _aimP) || _aimP;
+  let best = Infinity; const mine = me();
+  for (const e of Net.chars.values()) {
+    const c = e.c; if (c === mine || !c.alive || c.gone || c.hiddenFx || !c.pos) continue; let h, rad, gy;
+    if (c.beast || c.monster) { const SP = SH.SPECIES[e.look.sp] || {}; h = SP.h || 1; rad = Math.max(0.35, (SP.r || 0.4) * 1.15); gy = c.gy != null ? c.gy : GH(c.pos.x, c.pos.z); }
+    else { const B = c.body || SH.bodyOf(null); h = 1.8 * SH.raceH(c.race, c.wolf); rad = 0.36 * B.sc * Math.sqrt(B.wide) * (B.horse ? 1.5 : 1); gy = c.gyS != null ? c.gyS : GH(c.pos.x, c.pos.z); }
+    _ac.set(c.pos.x, gy + Math.min(0.25, h * 0.2), c.pos.z); const top = _aq.set(c.pos.x, gy + h, c.pos.z);
+    const [d, t] = rayToSeg(ro, rd, _ac, top, Aim.tmp); if (d < rad && t < best) { best = t; Aim.hover = e; Aim.pt.copy(Aim.tmp); }
+  }
+  if (Aim.hover) return Aim.pt;
+  // the ground: march along the ray, then narrow down where it crosses the terrain
+  let prev = 0; for (let t = 1; t < 260; t += 0.8) { const x = ro.x + rd.x * t, y = ro.y + rd.y * t, z = ro.z + rd.z * t; if (y <= GH(x, z)) { let lo = prev, hi = t; for (let i = 0; i < 10; i++) { const m = (lo + hi) / 2; if (ro.y + rd.y * m <= GH(ro.x + rd.x * m, ro.z + rd.z * m)) hi = m; else lo = m; } _aimP.set(ro.x + rd.x * hi, 0, ro.z + rd.z * hi); _aimP.y = GH(_aimP.x, _aimP.z); return _aimP; } prev = t; }
+  return raycaster.ray.intersectPlane(aimPlane, _aimP) || _aimP;
+}
 const CAM_OFF = new V3(0, 13.5, 8.6), _cam = new V3();
 function updateCamera(dt) {
   const c = me(); const t = _cam.set(0, 0, 0);
@@ -4064,7 +4124,7 @@ function frame(now) {
     if (n >= 4) acc = 0;
     for (const e of Net.chars.values()) { e.c.syncJoints(); if (e.c.cape) e.c.cape.update(dt); }
     for (const g of G.gibs) g.update(dt); while (G.gibs.length > 70) G.gibs.shift().dispose();
-    Blood.update(dt); FXB.update(dt); FXS.update(dt); Smoke.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Tele.step(dt); Build.update(); UI.tickFire(dt); Town.update(dt); Shots.step(dt); fxStep(dt); { const mc = me(); if (mc) Trees.updateFade(mc.pos.x, mc.pos.z, dt); }
+    Aim.update(dt); Blood.update(dt); FXB.update(dt); FXS.update(dt); Smoke.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Tele.step(dt); Build.update(); UI.tickFire(dt); Town.update(dt); Shots.step(dt); fxStep(dt); { const mc = me(); if (mc) Trees.updateFade(mc.pos.x, mc.pos.z, dt); }
     // keep the number of corpses bounded on the client
     const dead = [...Net.chars.values()].filter(e => !e.c.alive && e.id !== Net.myId); if (dead.length > 45) removeChar(dead.sort((a, b) => b.c.deadT - a.c.deadT)[0].id);
     for (const e of Net.chars.values()) {
@@ -4258,6 +4318,39 @@ const Abil = {
   }
 };
 setInterval(() => { if (Net.you) Abil.render(false); }, 200);
+
+/* ================= AIM: right mouse with a drawn bow or loaded crossbow/gun shows where the shot will go ================= */
+const Aim = {
+  hover: null, pt: new V3(), tmp: new V3(), on: false, line: null, mark: null, dir: new V3(),
+  init() {
+    const n = 360; this.buf = new Float32Array(n * 3); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.buf, 3));
+    this.line = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xd0d0d0, transparent: true, opacity: 0.75, depthWrite: false })); this.line.frustumCulled = false; this.line.renderOrder = 6; this.line.visible = false; scene.add(this.line);
+    this.mark = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), new THREE.MeshBasicMaterial({ color: 0xf3d998, transparent: true, opacity: 0.85, depthWrite: false })); this.mark.visible = false; this.mark.renderOrder = 6; scene.add(this.mark);
+  },
+  update() {
+    if (!this.line) this.init(); const c = me(), y = Net.you; this.on = false; if (c) c.launchDir = null;
+    const w = y && SH.WEAPONS[y.equip.main]; const kind = w && w.ranged;
+    const ready = c && y && !y.dead && c.state === 'active' && Net.armed !== false && (kind === 'bow' ? c.drawing : (kind === 'xbow' || kind === 'gun') && c.loaded);
+    if (!ready || !Input.rDown || G.invOpen || G.uiFocus || Build.type || Net.swim) { this.line.visible = this.mark.visible = false; return; }
+    this.on = true; const type = kind === 'bow' ? 'arrow' : kind === 'xbow' ? 'bolt' : 'ball', g = kind === 'gun' ? 2.5 : 9.8;
+    const T = c.aim, yaw = Math.atan2(T.x - c.pos.x, T.z - c.pos.z), fx = Math.sin(yaw), fz = Math.cos(yaw);
+    const o = new V3(c.pos.x + fx * 0.45, (Net.localY || 0) + (type === 'ball' ? 1.3 : 1.35) * SH.raceH(c.race, c.wolf), c.pos.z + fz * 0.45);
+    const tgt = T.clone(); if (this.hover) { const hc = this.hover.c; tgt.x = hc.pos.x; tgt.z = hc.pos.z; }
+    const v = kind === 'bow' ? w.vel * (0.35 + 0.65 * clamp(c.drawAmt || 0, 0, 1)) : w.vel;
+    // same aiming maths as the server
+    const dx = tgt.x - o.x, dz = tgt.z - o.z, dy = tgt.y - o.y, d = Math.hypot(dx, dz) || 0.01, v2 = v * v, disc = v2 * v2 - g * (g * d * d + 2 * dy * v2), far = disc < 0;
+    const th = far ? Math.PI / 4 : Math.atan((v2 - Math.sqrt(disc)) / (g * d)); this.dir.set(dx / d * Math.cos(th), Math.sin(th), dz / d * Math.cos(th)); c.launchDir = this.dir;
+    const p = o.clone(), vel = this.dir.clone().multiplyScalar(v); let n = 0, hit = false; const B = this.buf;
+    for (let i = 0; i < 359; i++) {
+      B[n * 3] = p.x; B[n * 3 + 1] = p.y; B[n * 3 + 2] = p.z; n++; const st = 1 / 90; vel.y -= g * st; p.addScaledVector(vel, st);
+      if (!far && Math.hypot(p.x - o.x, p.z - o.z) >= d) { B[n * 3] = tgt.x; B[n * 3 + 1] = tgt.y; B[n * 3 + 2] = tgt.z; n++; hit = true; break; }
+      if (p.y < GH(p.x, p.z)) { B[n * 3] = p.x; B[n * 3 + 1] = GH(p.x, p.z); B[n * 3 + 2] = p.z; n++; break; }
+    }
+    this.n = n; this.line.geometry.setDrawRange(0, n); this.line.geometry.attributes.position.needsUpdate = true; this.line.visible = true;
+    this.line.material.color.set(far ? 0xc08070 : this.hover ? 0xf3d998 : 0xd0d0d0);
+    this.mark.visible = hit || n > 1; this.mark.position.set(B[(n - 1) * 3], B[(n - 1) * 3 + 1], B[(n - 1) * 3 + 2]); this.mark.material.color.set(this.hover ? 0xffd060 : 0xd0d0d0);
+  }
+};
 
 </script>
 </body>

@@ -114,6 +114,12 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
 {
   // Notes for builds already installed. New release notes come from the GitHub release text.
   const LOCAL_NOTES = [
+    { v: '0.25.0', items: [
+      'Centaurs now have a real four-legged horse body under the human torso, and its legs walk, trot and gallop with you. Centaurs cannot ride horses.',
+      'Every race has its own body shape. Dwarves are short and squat with broad shoulders. Halflings are small and slight with big heads and feet. Goblins have long arms, big heads and a hunch. Orcs and giants are broad and heavy. Elves are tall and slender. Troglodytes are hunched with long arms. Frogmen have bulging eyes and big feet. Reptilians have tails. Undead are gaunt. Wolf Form makes you bigger and hunched, with a tail.',
+      'Aiming line: hold right mouse while a bow is drawn, or a crossbow or flintlock is loaded, to see a grey line showing where the shot will go. It turns gold when it is on someone, and reddish when the target is out of range.',
+      'Accurate aiming: the cursor now picks out the person or animal under it, at the height you point to (head, chest, legs). Otherwise it uses the exact spot on the ground. Shots go where you point, minus the spread of crude ammo. Arrows leave from your own shoulder height, so small and tall races aim correctly too.',
+    ] },
     { v: '0.24.0', items: [
       'Races: pick one of 14 on the start screen. Each race has its own starting attributes, passive bonuses, skin colors and size, and one or two innate abilities. A name keeps the race it first plays as. Characters from 0.23 choose a race the next time they join.',
       'Human (+10% XP; Resolve). Elf (faster bow draw and movement; Elven Focus). Dwarf (short, tough, hard to knock down; Stoneskin). Orc (tusks, +5% melee; Orc Strength gives +4 STR for 15 s and Orc Toughness gives +4 CON for 15 s). Goblin (small and fast; Scurry). Halfling (tiny, cheaper recruiting, recovers more arrows; Lucky makes half of all hits miss). Giant (huge, +40 health, slower; Ground Slam knocks down everyone nearby).',

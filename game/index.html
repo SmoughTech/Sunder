@@ -702,6 +702,7 @@ defItem('dough', { name: 'Dough', slot: null, cat: 'Food', food: 2, desc: 'Bake 
 defItem('bread', { name: 'Bread', slot: null, cat: 'Food', food: 40, desc: 'Warm and filling.' });
 defItem('egg', { name: 'Egg', slot: null, cat: 'Food', food: 4, desc: 'Laid by tame chickens. Boil it on a campfire.' });
 defItem('boiled_egg', { name: 'Boiled Egg', slot: null, cat: 'Food', food: 16, desc: 'Simple and good.' });
+for (const id in SHARED.POTIONS) { const P = SHARED.POTIONS[id]; defItem(id, { name: P.name, slot: null, cat: 'Potion', food: 0, desc: `${P.desc || SHARED.describeMods(P.mods)} Lasts ${Math.round(P.t / 60)} minutes. Drink it with right-click. Brewed in a cauldron.` }); }
 defItem('potion_regrowth', { name: 'Potion of Regrowth', slot: null, cat: 'Potion', food: 10, desc: 'Drink it (right-click) and every limb you have lost grows back. Brewed in a cauldron from undead essence, mushrooms, berries and water.' });
 defItem('vegetable_soup', { name: 'Vegetable Soup', slot: null, cat: 'Meal', food: 35, desc: 'Carrots, onion and mushroom simmered in a cauldron.' });
 defItem('rabbit_stew', { name: 'Rabbit Stew', slot: null, cat: 'Meal', food: 50, desc: 'Rabbit, carrot and onion stewed in a cauldron. The best meal there is.' });
@@ -978,7 +979,7 @@ function resourceModel(id) {
   else if (id === 'wheat') { const m = mat(0xd8b850); for (let i = 0; i < 6; i++) { const s = mk(cyl(0.005, 0.006, 0.5, 4), m, 0, 0.02 + (i % 2) * 0.01, (i - 2.5) * 0.012); s.rotation.z = Math.PI / 2 + rand(-0.1, 0.1); g.add(s); const h = mk(cyl(0.016, 0.01, 0.09, 5), m, 0.27, 0.02, (i - 2.5) * 0.012); h.rotation.z = Math.PI / 2; g.add(h); } }
   else if (id === 'dough' || id === 'bread') { const b = mk(sph(0.08, 10), mat(id === 'bread' ? 0xb07838 : 0xe8dcc0, { rough: 0.9 }), 0, 0.04, 0); b.scale.set(1.4, 0.6, 1); g.add(b); if (id === 'bread') for (const x of [-0.05, 0, 0.05]) g.add(mk(box(0.012, 0.01, 0.1), mat(0xd8a860), x, 0.085, 0)); }
   else if (id === 'egg' || id === 'boiled_egg') { const e = mk(sph(0.035, 8), mat(id === 'egg' ? 0xf0e4cc : 0xf8f4ec, { rough: 0.6 }), 0, 0.035, 0); e.scale.set(1, 1.3, 1); g.add(e); }
-  else if (id === 'potion_regrowth') { const gl = mat(0x7adf6a, { rough: 0.15 }); gl.transparent = true; gl.opacity = 0.8; g.add(mk(sph(0.07, 10), gl, 0, 0.07, 0)); g.add(mk(cyl(0.025, 0.03, 0.08, 8), gl, 0, 0.16, 0)); g.add(mk(cyl(0.03, 0.03, 0.03, 8), mat(0x6a4a2a), 0, 0.21, 0)); }
+  else if (id === 'potion_regrowth' || SHARED.POTIONS[id]) { const gl = mat(id === 'potion_regrowth' ? 0x7adf6a : SHARED.POTIONS[id].col, { rough: 0.15 }); gl.transparent = true; gl.opacity = 0.8; g.add(mk(sph(0.07, 10), gl, 0, 0.07, 0)); g.add(mk(cyl(0.025, 0.03, 0.08, 8), gl, 0, 0.16, 0)); g.add(mk(cyl(0.03, 0.03, 0.03, 8), mat(0x6a4a2a), 0, 0.21, 0)); }
   else if (id === 'vegetable_soup' || id === 'rabbit_stew') { g.add(mk(GEOS.bowl || (GEOS.bowl = new THREE.SphereGeometry(0.08, 10, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2)), mat(0x8a6440, { rough: 1 }), 0, 0.08, 0)); const f = mk(cyl(0.075, 0.075, 0.01, 10), mat(id === 'rabbit_stew' ? 0x7a4a24 : 0xb08a3a, { rough: 0.4 }), 0, 0.075, 0); g.add(f); for (let i = 0; i < 4; i++) g.add(mk(sph(0.014, 5), mat(i % 2 ? 0xe07a20 : (id === 'rabbit_stew' ? 0x9a5a3a : 0x4f8a2e)), rand(-0.04, 0.04), 0.082, rand(-0.04, 0.04))); }
   else if (id === 'smoked_venison' || id === 'jerky') { for (let i = 0; i < (id === 'jerky' ? 3 : 1); i++) { const b = mk(box(id === 'jerky' ? 0.16 : 0.18, 0.02, id === 'jerky' ? 0.035 : 0.1), mat(id === 'jerky' ? 0x5a2a18 : 0x6a3020, { rough: 0.8 }), 0, 0.012 + i * 0.02, (i - 1) * 0.03); b.rotation.y = i * 0.3; g.add(b); } }
   else if (id === 'dried_mushroom') { for (let i = 0; i < 3; i++) { const c = mk(sph(0.03, 6), mat(0x6a4a2a), (i - 1) * 0.05, 0.02, 0); c.scale.y = 0.4; g.add(c); } }
@@ -3033,6 +3034,7 @@ function onEvent(e) {
     case 'struct': Structs.set(e.s); break;
     case 'sgone': Structs.remove(e.id); break;
     case 'built': { const s = Structs.map.get(e.id); const p = s ? new V3(s.x, (s.y || 0) + 0.5, s.z) : null; if (p) { SFX.tone({ f: 300, f2: 600, dur: 0.3, v: 0.25, type: 'triangle', pos: p }); for (let i = 0; i < 24; i++) FXS.spawn(p, rand(-1.5, 1.5), rand(0.5, 2.5), rand(-1.5, 1.5), 0xf3d998, rand(0.4, 0.8), 4); } break; }
+    case 'drink': { const t = Net.chars.get(e.id); if (t) { const p = t.c.joints.headTop.clone(); FXB.burst(p, e.big ? 30 : 12, e.big ? 3 : 1.6, e.col, 0.1, 2.5); } break; }
     case 'eat': { const t = Net.chars.get(e.id); if (t) SFX.noise({ dur: 0.25, f: 700, f2: 300, q: 2, v: 0.25, pos: t.c.joints.headTop }); break; }
     case 'clear': { for (const g of G.gibs) g.dispose(); G.gibs = []; Debris.clear(); Blood.clear(); Decals.clear(); break; }
   }
@@ -3066,7 +3068,7 @@ function onMsg(m) {
       for (const L of m.chars) onLook(L);
       Net.name = m.me; Net.you = null; Net.myId = 0; $('charsel').classList.add('hidden'); UI.hideDeath(); UI.connected(); break;
     case 'you': {
-      const first = !Net.you || Net.myId !== m.id; Net.you = m; Net.admin = m.admin; Abil.onYou(m); Net.rl = m.rl ? { left: m.rl[0], total: m.rl[1], at: performance.now() / 1000 } : null;
+      const first = !Net.you || Net.myId !== m.id; Net.you = m; Net.youAt = performance.now() / 1000; Net.admin = m.admin; Abil.onYou(m); Net.rl = m.rl ? { left: m.rl[0], total: m.rl[1], at: performance.now() / 1000 } : null;
       if (first) { Net.myId = m.id; const e = Net.chars.get(m.id); if (e) { G.player = e.c; e.c.isPlayer = true; if (e.c.ring) { e.c.scene.remove(e.c.ring); } addRing(e.c, 0xf3d998); refreshTag(e); } }
       UI.refresh(); if (!m.dead) UI.hideDeath(); break;
     }
@@ -3108,6 +3110,7 @@ function applyDayNight() {
   sun.target.position.set(T.x, T.y, T.z);
   hemi.intensity = 0.15 + 0.6 * day; hemi.color.setHex(day > 0.3 ? 0xdfe8ff : 0x6a7aa8); hemi.groundColor.setHex(day > 0.3 ? 0x3a3020 : 0x151520);
   { const c = me(); if (c && c.pos.x > SH.DUN.x) { scene.background.setHex(0x050405); scene.fog.color.setHex(0x050405); sun.intensity = 0.12; sun.color.setHex(0x8a90b0); hemi.intensity = 0.22; hemi.color.setHex(0x6a6a80); hemi.groundColor.setHex(0x1a1410); G.night = 1; } }
+  if (Net.you && Net.you.fxs && Net.you.fxs.some(f => f[2] === 'nv')) { const dk = hemi.intensity < 0.6; hemi.intensity = Math.max(hemi.intensity, 0.85); if (dk) { hemi.color.setHex(0xa8d8b8); hemi.groundColor.setHex(0x2a3a30); } }
   return h;
 }
 /* ================= PLANTS, STRUCTURES, LIGHTS, PLACEMENT (client) ================= */
@@ -4162,6 +4165,7 @@ function updateHUD(dt, h) {
   { const ab = $('actbar'); if (Net.band > 0) { ab.classList.remove('hidden'); $('actlbl').textContent = 'Bandaging…'; $('actfill').style.width = Net.band * 100 + '%'; } else if (Net.rHold > 0.12) { ab.classList.remove('hidden'); $('actlbl').textContent = Net.armed ? 'Sheathing weapons…' : 'Drawing weapons…'; $('actfill').style.width = Math.min(1, Net.rHold) * 100 + '%'; } else ab.classList.add('hidden'); }
   Hotbar.render();
   const st = []; if (y.bleed) st.push('Bleeding'); if (y.st === 'kd') st.push('Knocked down'); if (y.st === 'down') st.push('Downed — bleeding out');
+  if (y.fxs && y.fxs.length) { const el = performance.now() / 1000 - (Net.youAt || 0); for (const f of y.fxs) { const l = Math.max(0, f[1] - el); if (l > 0) st.push(`${f[0]} ${Math.floor(l / 60)}:${String(Math.floor(l % 60)).padStart(2, '0')}`); } }
   if (y.missing && y.missing.length) st.push('Missing: ' + y.missing.map(m => PIECE_NAME[m]).join(', '));
   $('status').textContent = st.join(' · ');
   const fb = $('flagbox'); if (y.flag > 0) { fb.style.display = 'block'; fb.textContent = `⚑ Flagged criminal — ${Math.floor(y.flag / 60)}:${String(y.flag % 60).padStart(2, '0')}`; } else fb.style.display = 'none';

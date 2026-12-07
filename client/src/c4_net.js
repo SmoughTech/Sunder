@@ -532,6 +532,7 @@ function onEvent(e) {
     case 'struct': Structs.set(e.s); break;
     case 'sgone': Structs.remove(e.id); break;
     case 'built': { const s = Structs.map.get(e.id); const p = s ? new V3(s.x, (s.y || 0) + 0.5, s.z) : null; if (p) { SFX.tone({ f: 300, f2: 600, dur: 0.3, v: 0.25, type: 'triangle', pos: p }); for (let i = 0; i < 24; i++) FXS.spawn(p, rand(-1.5, 1.5), rand(0.5, 2.5), rand(-1.5, 1.5), 0xf3d998, rand(0.4, 0.8), 4); } break; }
+    case 'drink': { const t = Net.chars.get(e.id); if (t) { const p = t.c.joints.headTop.clone(); FXB.burst(p, e.big ? 30 : 12, e.big ? 3 : 1.6, e.col, 0.1, 2.5); } break; }
     case 'eat': { const t = Net.chars.get(e.id); if (t) SFX.noise({ dur: 0.25, f: 700, f2: 300, q: 2, v: 0.25, pos: t.c.joints.headTop }); break; }
     case 'clear': { for (const g of G.gibs) g.dispose(); G.gibs = []; Debris.clear(); Blood.clear(); Decals.clear(); break; }
   }
@@ -565,7 +566,7 @@ function onMsg(m) {
       for (const L of m.chars) onLook(L);
       Net.name = m.me; Net.you = null; Net.myId = 0; $('charsel').classList.add('hidden'); UI.hideDeath(); UI.connected(); break;
     case 'you': {
-      const first = !Net.you || Net.myId !== m.id; Net.you = m; Net.admin = m.admin; Abil.onYou(m); Net.rl = m.rl ? { left: m.rl[0], total: m.rl[1], at: performance.now() / 1000 } : null;
+      const first = !Net.you || Net.myId !== m.id; Net.you = m; Net.youAt = performance.now() / 1000; Net.admin = m.admin; Abil.onYou(m); Net.rl = m.rl ? { left: m.rl[0], total: m.rl[1], at: performance.now() / 1000 } : null;
       if (first) { Net.myId = m.id; const e = Net.chars.get(m.id); if (e) { G.player = e.c; e.c.isPlayer = true; if (e.c.ring) { e.c.scene.remove(e.c.ring); } addRing(e.c, 0xf3d998); refreshTag(e); } }
       UI.refresh(); if (!m.dead) UI.hideDeath(); break;
     }
@@ -607,5 +608,6 @@ function applyDayNight() {
   sun.target.position.set(T.x, T.y, T.z);
   hemi.intensity = 0.15 + 0.6 * day; hemi.color.setHex(day > 0.3 ? 0xdfe8ff : 0x6a7aa8); hemi.groundColor.setHex(day > 0.3 ? 0x3a3020 : 0x151520);
   { const c = me(); if (c && c.pos.x > SH.DUN.x) { scene.background.setHex(0x050405); scene.fog.color.setHex(0x050405); sun.intensity = 0.12; sun.color.setHex(0x8a90b0); hemi.intensity = 0.22; hemi.color.setHex(0x6a6a80); hemi.groundColor.setHex(0x1a1410); G.night = 1; } }
+  if (Net.you && Net.you.fxs && Net.you.fxs.some(f => f[2] === 'nv')) { const dk = hemi.intensity < 0.6; hemi.intensity = Math.max(hemi.intensity, 0.85); if (dk) { hemi.color.setHex(0xa8d8b8); hemi.groundColor.setHex(0x2a3a30); } }
   return h;
 }

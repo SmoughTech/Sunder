@@ -397,7 +397,7 @@ function start(opts = {}) {
         if (parry) { a.msg('Parried!', 'info'); t.msg('Parry!', 'good'); }
         return;
       }
-      const eff = hurt(t, a, { src: 'melee', dmg: w.dmg * cc.power * (a.dmgMul || 1) * (a.swim ? S.SWIM.dmg : 1) * (a.hunger ? 1 + a.hunger.dmg : 1), kind: w.kind, dism: w.dism * cc.power, knock: w.knock * cc.power, dx: fx, dz: fz, attackDir: cc.dir });
+      const eff = hurt(t, a, { src: 'melee', dmg: w.dmg * cc.power * (a.dmgMul || 1) * (a.swim && !fxFlag(a, 'tide') ? S.SWIM.dmg : 1) * (a.hunger ? 1 + a.hunger.dmg : 1), kind: w.kind, dism: w.dism * cc.power, knock: w.knock * cc.power, dx: fx, dz: fz, attackDir: cc.dir });
       if (a.night === 'wraith' && eff > 0 && a.alive) a.hp = Math.min(a.maxHp, a.hp + eff * 0.5);
       if (a.mods && a.mods.leech && eff > 0 && a.alive) { a.hp = Math.min(a.maxHp, a.hp + eff * a.mods.leech * healMul(a)); a.youDirty = true; }
       if (++hits >= maxHits) break;
@@ -429,7 +429,8 @@ function start(opts = {}) {
       if (src === 'melee') { k += m.melee || 0; if (m.rage && a.hp < a.maxHp * 0.4) k += m.rage; } else if (src === 'ranged') k += (m.ranged || 0) + (far ? m.far || 0 : 0); else if (src === 'gun') k += (m.gun || 0) + (far ? m.far || 0 : 0); else if (src === 'magic') k += (m.magic || 0) + ((o.spell && m[o.spell]) || 0);
       if (m.exec && t.hp < t.maxHp * 0.3) k += m.exec; if (m.beast && (t.sp || t.zombie)) k += m.beast;
       o = Object.assign({}, o, { dmg: o.dmg * Math.max(0.1, k), knock: (o.knock || 0) * (src === 'melee' ? 1 + (m.knock || 0) : 1) }); }
-    if (t.ghostly && o.dmg > 0 && o.src !== 'magic') o = Object.assign({}, o, { dmg: o.dmg * 0.5 });
+    if (t.ghostly && o.dmg > 0 && o.src !== 'magic' && !(a && fxFlag(a, 'ward'))) o = Object.assign({}, o, { dmg: o.dmg * 0.5 });
+    if (a && a.ghostly && o.dmg > 0 && fxFlag(t, 'ward')) o = Object.assign({}, o, { dmg: o.dmg * 0.5 });
     if (t.mods && t.mods.evade && o.dmg > 0 && t.state === 'active' && Math.random() < t.mods.evade) { ev({ k: 'dodge', id: t.id }); return 0; }
     if (a && a.weakUntil > W.clock && o.dmg) o = Object.assign({}, o, { dmg: o.dmg * (1 - (a.weakK || 0.22)) });
     if (t.mods && o.dmg > 0) { const m = t.mods; let d = o.dmg * (1 - (m.res || 0)); if (m.shield && t.client && t.mana > 0) { const ab = Math.min(t.mana, d * m.shield); t.mana -= ab; d -= ab; } o = Object.assign({}, o, { dmg: d }); }
@@ -502,6 +503,7 @@ function start(opts = {}) {
     ev({ k: 'down', t: t.id, dx: r2(dx), dz: r2(dz), f: r2(f) });
   }
   function die(t, killer, dx, dz, f) {
+    if (t.alive && fxFlag(t, 'undeath')) { t.fx = t.fx.filter(q => q.flag !== 'undeath'); recalc(t); t.hp = Math.max(1, t.maxHp / 3); t.bleed = 0; if (t.state === 'down' && !['legL', 'legR', 'shinL', 'shinR'].some(q => t.missing.has(q))) t.state = 'active'; t.youDirty = true; ev({ k: 'heal', id: t.id }); ev({ k: 'drink', id: t.id, col: 0x7a2a9a, big: 1 }); t.msg('Death refuses you! The Draught of Undeath is spent.', 'good'); return; }
     if (!t.alive) return; t.state = 'dead'; t.hp = 0; t.c.st = 'idle'; t.deadT = 0; t.bleed = 0; t.youDirty = true;
     // the body flies about as far as the client's ragdoll does, so the corpse, its loot and its name tag end up where you see it land
     { const L = Math.hypot(dx || 0, dz || 0); if (L > 0.01 && !t.sp && !t.mount && (t.x > S.DUN.x || NAV.blocked)) { const ux = dx / L, uz = dz / L, D = Math.min(4.5, 0.45 * (f || 2) * Math.min(1, L)); let k = 0; for (let q = 0.25; q <= D + 1e-6; q += 0.25) { const nx = t.x + ux * q, nz = t.z + uz * q; if (blockedAt(nx, nz) || (nx <= S.DUN.x && S.waterDepth(nx, nz) > 0.6)) break; k = q; } if (k > 0) { t.x += ux * k; t.z += uz * k; t.y = t.gy = S.supportAt(t.x, t.z, t.y + 0.4, standCands(t.x, t.z)); t.vx = t.vz = 0; } } }
@@ -1143,6 +1145,7 @@ function start(opts = {}) {
   }
   function eat(c, idx) {
     const s = c.inv[idx]; if (!s || !c.alive) return; const d = ITEMS[s.id]; if (!d || d.kind !== 'food') return;
+    if (d.potion) { const Pn = S.POTIONS[s.id]; if (!Pn) return; s.n--; if (!s.n) c.inv[idx] = null; addFx(c, s.id, Pn.t, Pn.mods); const f = c.fx.find(q => q.id === s.id); f.flag = Pn.flag; f.show = Pn.name.replace(/^(Potion of (the )?|Draught of |Elixir of )/, ''); c.youDirty = true; ev({ k: 'eat', id: c.id }); ev({ k: 'drink', id: c.id, col: Pn.col }); return c.msg(`You drink the ${Pn.name}: ${Pn.desc || S.describeMods(Pn.mods)} (${Math.round(Pn.t / 60)} min).`, 'good'); }
     if (d.regrow) { if (!c.missing.size) return c.msg('You have nothing to regrow.', 'info', 'eat'); s.n--; if (!s.n) c.inv[idx] = null; regrow(c, true); c.hp = Math.min(c.maxHp, c.hp + d.food * healMul(c)); c.youDirty = true; ev({ k: 'eat', id: c.id }); return; }
     if (c.hp >= c.maxHp && !d.buff && (c.fed == null || c.fed > 92)) return c.msg('You are full.', 'info', 'eat');
     if (d.buff) setBuff(c, s.id, d.buff);
@@ -2077,10 +2080,11 @@ function start(opts = {}) {
   /* ---------------- abilities: Z = class, X / T = race ---------------- */
   const hidden = c => c.hideUntil > W.clock;
   function unhide(c) { if (hidden(c)) { c.hideUntil = 0; ev({ k: 'abil', id: c.id, a: 'unhide' }); } }
+  const fxFlag = (c, f) => !!(c.fx && c.fx.some(q => q.flag === f && q.until > W.clock));
   function addFx(c, id, dur, mods) { c.fx = (c.fx || []).filter(f => f.id !== id); c.fx.push({ id, until: W.clock + dur, mods }); recalc(c); }
   function stepFx(c) {
     if (!c.fx || !c.fx.length) return; const n = c.fx.length; c.fx = c.fx.filter(f => f.until > W.clock);
-    if (c.fx.length !== n) { if (c.wolf && !c.fx.some(f => f.id === 'wolf')) setWolf(c, false); recalc(c); }
+    if (c.fx.length !== n) { c.youDirty = true; if (c.wolf && !c.fx.some(f => f.id === 'wolf')) setWolf(c, false); recalc(c); }
     if (c.mods && c.mods.regen && c.alive && c.hp < c.maxHp && c.state !== 'dead') { c.hp = Math.min(c.maxHp, c.hp + c.mods.regen * healMul(c) / 30); if (tickN % 15 === 0) c.youDirty = true; }
   }
   function setWolf(c, on) { c.wolf = on; c.app = Object.assign({}, c.app, { wolf: on ? 1 : undefined }); lookChanged(c); if (!on) c.msg('You turn back.', 'info'); }
@@ -2313,7 +2317,7 @@ function start(opts = {}) {
       else { p.cards.push(id); c.msg(`${S.CARDS[id].name}: ${S.CARDS[id].desc}.`, 'good'); }
       p.draws--; p.hand = null; recalc(c); if (h.cls) { const A = S.ABIL[S.CLASS_ABIL[id]]; c.msg(`New ability on Z: ${A.name}. ${A.desc}`, 'good'); } return sendProg(c); }
   }
-  function youOut(c) { return { t: 'you', id: c.id, hp: Math.max(0, Math.round(c.hp)), maxHp: c.maxHp, inv: c.inv, equip: c.equip, carry: c.carry, flag: Math.ceil(c.flagT), dead: !c.alive, st: c.state, missing: [...c.missing], bleed: c.bleed > 0 ? 1 : 0, arrows: c.arrows ? c.arrows.length : 0, grave: graveOut(c), admin: c.admin, buff: c.buff ? { id: c.buff.id, left: Math.ceil(c.buff.until - W.clock), t: c.buff.t } : null, rl: timerOut(c), fed: Math.round(c.fed == null ? 100 : c.fed), ab: abilOut(c), night: isNight() ? 1 : 0, blood: c.blood || 0, grab: c.grab ? 1 : 0, held: c.heldBy ? 1 : 0 }; }
+  function youOut(c) { return { t: 'you', id: c.id, hp: Math.max(0, Math.round(c.hp)), maxHp: c.maxHp, inv: c.inv, equip: c.equip, carry: c.carry, flag: Math.ceil(c.flagT), dead: !c.alive, st: c.state, fxs: (c.fx || []).filter(f => f.show && f.until > W.clock).map(f => [f.show, Math.ceil(f.until - W.clock), f.flag || '']), missing: [...c.missing], bleed: c.bleed > 0 ? 1 : 0, arrows: c.arrows ? c.arrows.length : 0, grave: graveOut(c), admin: c.admin, buff: c.buff ? { id: c.buff.id, left: Math.ceil(c.buff.until - W.clock), t: c.buff.t } : null, rl: timerOut(c), fed: Math.round(c.fed == null ? 100 : c.fed), ab: abilOut(c), night: isNight() ? 1 : 0, blood: c.blood || 0, grab: c.grab ? 1 : 0, held: c.heldBy ? 1 : 0 }; }
   /* what the reload wheel shows: [seconds left, full time] for a reload, a bow nock or a spell cooldown */
   function timerOut(c) { const w = c.w; if (!c.loaded && c.reloadT > 0) return [r2(c.reloadT), c.reloadTot || w.reload || c.reloadT]; if (c.nockT > 0) return [r2(c.nockT), c.nockTot || w.nock || c.nockT]; if (c.cd > 0 && w.ranged === 'wand') return [r2(c.cd), c.cdTot || w.cd || c.cd]; return null; }
   function spawnPlayer(cl) {
@@ -2535,7 +2539,7 @@ function start(opts = {}) {
           if (c.state !== 'active') { c.y = c.gy; c.vy = 0; }
           c.onGround = c.y <= c.gy + 0.001;
         }
-        if (c.swim && c.alive && !c.sp) { const mv = Math.hypot(c.vx, c.vz) > 0.3, busy = c.c.st !== 'idle', fish = S.RACES[c.race] && S.RACES[c.race].swim; if ((mv && !fish) || busy) { c.sta = Math.max(0, c.sta - (mv ? 3.5 : 1.5) * dt); c.staDelay = 1; } else if (c.staDelay > 0) c.staDelay -= dt; else c.sta = Math.min(STA.max, c.sta + S.SWIM.tread * (c.hunger ? 1 + c.hunger.sta : 1) * dt); if (c.sta <= 0) { c.drownT = (c.drownT || 0) + dt; if (c.drownT > 1) { c.drownT = 0; hurt(c, null, { dmg: 7, kind: 'blunt', dism: 0, knock: 0, dx: 0, dz: 0, seg: 'head', drown: 1 }); } } }
+        if (c.swim && c.alive && !c.sp) { const mv = Math.hypot(c.vx, c.vz) > 0.3, busy = c.c.st !== 'idle', fish = (S.RACES[c.race] && S.RACES[c.race].swim) || fxFlag(c, 'tide'); if ((mv && !fish) || busy) { c.sta = Math.max(0, c.sta - (mv ? 3.5 : 1.5) * dt); c.staDelay = 1; } else if (c.staDelay > 0) c.staDelay -= dt; else c.sta = Math.min(STA.max, c.sta + S.SWIM.tread * (c.hunger ? 1 + c.hunger.sta : 1) * dt); if (c.sta <= 0) { c.drownT = (c.drownT || 0) + dt; if (c.drownT > 1) { c.drownT = 0; hurt(c, null, { dmg: 7, kind: 'blunt', dism: 0, knock: 0, dx: 0, dz: 0, seg: 'head', drown: 1 }); } } }
       }
       if (c.state === 'kd') { c.stateT -= dt; if (c.stateT <= 0) { c.state = 'active'; c.c.st = 'idle'; c.youDirty = true; ev({ k: 'up', t: c.id }); } }
       if (c.alive && c.bleed > 0) { c.hp -= c.bleed * (1 - Math.min(0.8, (c.mods && c.mods.bleed) || 0)) * dt; c.youDirty = true; if (c.hp <= 0) die(c, c.lastHit, 0, 0, 1); }

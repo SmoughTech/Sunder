@@ -340,6 +340,18 @@
     rabbit_stew: { name: 'Rabbit Stew', needs: { skinned_rabbit: 1, carrot: 1, onion: 1, bucket_water: 1 }, t: 50, n: 2 },
     potion_regrowth: { name: 'Potion of Regrowth', needs: { undead_essence: 3, mushroom: 2, berries: 4, bucket_water: 1 }, t: 60, n: 1 }
   };
+  /* potions brewed from essences: each tier of essence makes a stronger one */
+  const POTIONS = {
+    potion_night: { name: 'Potion of Night Eyes', t: 480, mods: {}, flag: 'nv', col: 0x3a5ab0, desc: 'You see in the dark.', needs: { essence_i1: 1, mushroom: 1, bucket_water: 1 } },
+    potion_tide: { name: 'Potion of the Tide', t: 360, mods: {}, flag: 'tide', col: 0x2aa8b8, desc: 'Swimming costs no stamina, and you fight at full strength in water.', needs: { essence_c1: 1, berries: 2, bucket_water: 1 } },
+    potion_swift: { name: 'Potion of Swiftness', t: 150, mods: { speed: 0.2, sta: 0.35, sprint: 0.3 }, col: 0xe8d040, needs: { essence_i2: 1, berries: 3, bucket_water: 1 } },
+    potion_iron: { name: 'Potion of Iron Skin', t: 180, mods: { res: 0.25, kdres: 0.3 }, col: 0x8a8a96, needs: { essence_c2: 1, iron_ore: 2, bucket_water: 1 } },
+    potion_ward: { name: 'Potion of Spirit Ward', t: 300, mods: {}, flag: 'ward', col: 0xd8ecff, desc: 'Ghosts, spectres and wraiths hit you for half damage, and your blows land on them in full.', needs: { essence_i3: 1, dried_mushroom: 2, bucket_water: 1 } },
+    potion_might: { name: 'Draught of Might', t: 180, mods: { melee: 0.25, knock: 0.3 }, col: 0xc03a2a, needs: { essence_c3: 1, venison: 1, bucket_water: 1 } },
+    potion_vigor: { name: 'Elixir of Vigor', t: 600, mods: { hp: 30, heal: 0.5, sta: 0.2 }, col: 0x3ad060, needs: { essence_c4: 1, essence_i4: 1, mushroom: 2, berries: 2, bucket_water: 1 } },
+    potion_undeath: { name: 'Draught of Undeath', t: 900, mods: {}, flag: 'undeath', col: 0x7a2a9a, desc: 'Once, a blow that would kill you leaves you standing at a third of your health.', needs: { essence_c5: 1, essence_i5: 1, bucket_water: 1 } }
+  };
+  for (const id in POTIONS) { const P = POTIONS[id]; ITEMS[id] = { name: P.name, stack: 5, kind: 'food', food: 0, potion: 1 }; POT[id] = { name: P.name, needs: P.needs, t: 45, n: 1 }; }
   const describeBuff = b => !b ? '' : [b.hp ? `+${b.hp} health/s` : '', b.sta ? `+${Math.round(b.sta * 100)}% stamina regen` : '', b.max ? `+${b.max} max health` : ''].filter(Boolean).join(', ') + ` for ${b.t >= 120 ? Math.round(b.t / 60) + ' min' : b.t + ' s'}`;
   function fireMake(type, id) {
     const F = FIRES[type]; if (!F) return null;
@@ -872,7 +884,7 @@
   const ABIL_KEYS = ['KeyZ', 'KeyX', 'KeyT'];
   /* the three ability slots: class (Z), then the race's one or two (X, T) */
   function abilSlots(p) { const r = RACES[(p && p.race) || 'human'] || RACES.human; return [p && p.cls ? CLASS_ABIL[p.cls] : null, r.abil[0] || null, r.abil[1] || null]; }
-  const SHARED = { HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

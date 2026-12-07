@@ -10,7 +10,7 @@ const S = require('../shared/shared.js');
 const { WEAPONS, ITEMS, CARRY, RECIPES, DIRS, MIRROR, HALF, TREE_TYPES, BUILDS, STATIONS, FUEL, PLANTS, STA, INV_SIZE, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, SPECIES, HORSE } = S;
 const TOWN = S.genTown();
 
-const VERSION = '0.22.0';
+const VERSION = '0.23.0';
 const TICK = 1 / 30, SNAP_EVERY = 2, VIEW = 70, MAX_PLAYERS = 64;
 const rand = (a, b) => a + Math.random() * (b - a);
 const randi = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
@@ -123,7 +123,7 @@ function start(opts = {}) {
     if (!savePath) return;
     try {
       const data = {
-        v: 1, tv: 1, seed: W.seed, time: W.time, dayLen: W.dayLen, nextId: W.nextId, rockGoal: W.rockGoal || 0,
+        v: 1, tv: 1, seed: W.seed, time: W.time, dayLen: W.dayLen, nextId: W.nextId, rockGoal: W.rockGoal || 0, progress: W.progress || {},
         trees: [...W.trees.values()].map(t => ({ id: t.id, x: t.x, z: t.z, type: t.type, h: t.h, r: t.r, st: t.st, hp: t.hp, fallDir: t.fallDir, br: t.br, logs: t.logs, logHits: t.logHits })),
         rocks: [...W.rocks.values()].map(r => ({ id: r.id, x: r.x, z: r.z, s: r.s, rot: r.rot, hp: r.hp })),
         items: [...W.items.values()].map(i => ({ id: i.id, type: i.type, x: i.x, y: i.y, z: i.z, ry: i.ry, inv: i.inv, owner: i.owner, ownerName: i.ownerName, ownerFlagged: i.ownerFlagged, ttl: i.exp ? Math.max(1, i.exp - W.clock) : undefined, left: i.type === 'bag' ? Math.max(1, (i.life || BAG_LIFE) - (W.clock - (i.born || 0))) : undefined })),
@@ -142,7 +142,7 @@ function start(opts = {}) {
       const d = JSON.parse(fs.readFileSync(savePath, 'utf8'));
       if (!d.tv) { log('save is from before terrain (v0.8); starting a fresh world'); return false; }
       S.setTerrain(S.genTerrain(d.seed)); terrainNav = null;
-      W.seed = d.seed; W.time = d.time; W.dayLen = d.dayLen || 1200; W.nextId = d.nextId; W.rockGoal = d.rockGoal || 0; W.profiles = d.profiles || {};
+      W.seed = d.seed; W.time = d.time; W.dayLen = d.dayLen || 1200; W.nextId = d.nextId; W.rockGoal = d.rockGoal || 0; W.profiles = d.profiles || {}; W.progress = d.progress || {};
       for (const t of d.trees) addTree(t); for (const r of d.rocks) addRock(r);
       for (const i of d.items) { const it = spawnItem(i.type, i.x, i.y, i.z, 0, 0, 0, i.id, true, true); it.ry = i.ry || 0; if (i.ttl) it.exp = W.clock + i.ttl; if (i.inv) { it.inv = i.inv; it.owner = i.owner; it.ownerName = i.ownerName; it.ownerFlagged = i.ownerFlagged; } if (i.type === 'bag') { it.life = BAG_LIFE; it.born = W.clock - (BAG_LIFE - Math.min(BAG_LIFE, i.left || BAG_LIFE)); } }
       if (d.plants) loadPlants(d.plants, true); else loadPlants(S.genWorld(W.seed).plants);
@@ -243,7 +243,7 @@ function start(opts = {}) {
     if (!Array.isArray(d) || c.state !== 'active' || c.roll || c.climb || c.swim || S.waterDepth(c.x, c.z) > 0.5 || c.frozenT > 0 || c.y > c.gy + 0.05 || c.sta < STA.roll) return;
     if ((c.carry && c.carry.type === 'log') || c.c.st === 'strike' || c.missing.has('legL') || c.missing.has('legR') || c.missing.has('shinL') || c.missing.has('shinR')) return;
     let dx = +d[0], dz = +d[1]; const l = Math.hypot(dx, dz); if (!(l > 0.1)) { dx = Math.sin(c.yaw); dz = Math.cos(c.yaw); } else { dx /= l; dz /= l; }
-    c.roll = { t: 0, dx, dz }; c.spend(STA.roll); c.c.st = 'idle'; c.c.held = false; c.drawing = false; c.band = null; c.yaw = c.faceYaw = Math.atan2(dx, dz);
+    c.roll = { t: 0, dx, dz }; c.spend(STA.roll * (1 - Math.min(0.7, (c.mods && c.mods.sprint) || 0))); c.c.st = 'idle'; c.c.held = false; c.drawing = false; c.band = null; c.yaw = c.faceYaw = Math.atan2(dx, dz);
   }
   function setArmed(c, on) {
     if (c.armed === on || c.state !== 'active') return; c.armed = on;
@@ -259,7 +259,7 @@ function start(opts = {}) {
   function healSpell(c) {
     let best = null, bd = 1.8;
     for (const t of W.chars.values()) { if (t === c || !t.alive) continue; if (Math.hypot(t.x - c.x, t.z - c.z) > 12) continue; const d = Math.hypot(t.x - c.aimX, t.z - c.aimZ); if (d < bd) { bd = d; best = t; } }
-    const t = best || c; t.hp = Math.min(t.maxHp, t.hp + 30); t.bleed = 0; t.youDirty = true;
+    const t = best || c; t.hp = Math.min(t.maxHp, t.hp + 30 * (1 + ((c.mods && c.mods.magic) || 0)) * healMul(t)); t.bleed = 0; t.youDirty = true;
     ev({ k: 'heal', id: t.id, from: c.id }); if (t !== c) t.msg(`${c.name} healed you.`, 'good', 'healed');
   }
   function moveChar(c, dt) {
@@ -295,7 +295,7 @@ function start(opts = {}) {
     if (c.band) sp = Math.min(sp, 1.3);
     if (c.c.st === 'block') sp = 1.7; if (c.c.st === 'strike') sp *= 0.6;
     if (c.carry) sp *= c.carry.type === 'log' ? (c.carry.n > 1 ? 0.45 : 0.55) : (c.carry.n > 6 ? 0.82 : 0.92);
-    if (c.missing.size) sp *= 0.85; if (c.hunger) sp *= 1 + c.hunger.speed; return sp;
+    if (c.missing.size) sp *= 0.85; if (c.hunger) sp *= 1 + c.hunger.speed; if (c.mods && c.mods.speed) sp *= 1 + c.mods.speed; return sp;
   }
 
   /* ---------------- combat ---------------- */
@@ -307,7 +307,7 @@ function start(opts = {}) {
     if (c.sta < 4) { c.msg('Too exhausted to swing.', 'info', 'tired'); return false; }
     const w = c.w; if (w.ranged) return rangedPress(c);
     c.spend(STA.attack(w)); cc.st = 'windup'; cc.dir = DIRS.includes(dir) ? dir : 'right'; cc.t = 0; cc.held = true; cc.charge = 0; cc.power = 1;
-    cc.dur = (c.kind === 'player' ? 0.3 : (c.ai && c.ai.windup) || 0.55) / w.speed / (1 + ((ringOf(c) || {}).atk || 0)); cc.resolved = false; return true;
+    cc.dur = (c.kind === 'player' ? 0.3 : (c.ai && c.ai.windup) || 0.55) / w.speed / (1 + ((ringOf(c) || {}).atk || 0) + ((c.mods && c.mods.atk) || 0)); cc.resolved = false; return true;
   }
   function feint(c) {
     const cc = c.c; if (c.state !== 'active' || cc.st !== 'windup') return false;
@@ -351,12 +351,13 @@ function start(opts = {}) {
     for (const { t } of cands) {
       if (t.alive && blocksAgainst(t, a)) {
         const parry = t.c.bt < 0.22; cc.st = 'stagger'; cc.t = 0; cc.dur = parry ? 0.85 : 0.45;
-        if (!parry) { t.spend(STA.blocked(w.dmg * cc.power) * (t.hasShield() ? 0.7 : 1)); if (t.sta <= 0) { t.c.st = 'stagger'; t.c.t = 0; t.c.dur = 0.8; t.msg('Your guard broke — out of stamina!', 'bad'); } }
+        if (!parry) { t.spend(STA.blocked(w.dmg * cc.power) * (t.hasShield() ? 0.7 : 1) * (1 - Math.min(0.7, (t.mods && t.mods.block) || 0))); if (t.sta <= 0) { t.c.st = 'stagger'; t.c.t = 0; t.c.dur = 0.8; t.msg('Your guard broke — out of stamina!', 'bad'); } }
         ev({ k: 'block', a: a.id, t: t.id, p: parry ? 1 : 0 });
         if (parry) { a.msg('Parried!', 'info'); t.msg('Parry!', 'good'); }
         return;
       }
-      hurt(t, a, { dmg: w.dmg * cc.power * (a.dmgMul || 1) * (a.swim ? S.SWIM.dmg : 1) * (a.hunger ? 1 + a.hunger.dmg : 1), kind: w.kind, dism: w.dism * cc.power, knock: w.knock * cc.power, dx: fx, dz: fz, attackDir: cc.dir });
+      const eff = hurt(t, a, { src: 'melee', dmg: w.dmg * cc.power * (a.dmgMul || 1) * (a.swim ? S.SWIM.dmg : 1) * (a.hunger ? 1 + a.hunger.dmg : 1), kind: w.kind, dism: w.dism * cc.power, knock: w.knock * cc.power, dx: fx, dz: fz, attackDir: cc.dir });
+      if (a.mods && a.mods.leech && eff > 0 && a.alive) { a.hp = Math.min(a.maxHp, a.hp + eff * a.mods.leech * healMul(a)); a.youDirty = true; }
       if (++hits >= maxHits) break;
     }
     if (!hits) worldHit(a);
@@ -366,7 +367,7 @@ function start(opts = {}) {
     for (const t of W.chars.values()) {
       if (t === a) continue; const dx = t.x - a.x, dz = t.z - a.z, d = Math.hypot(dx, dz); if (d > 1.15 || d < 0.01 || (dx * fx + dz * fz) / d < 0.6) continue;
       if (t.alive && t.hasShield() && t.c.st === 'block' && blocksAgainst(t, a)) { t.c.st = 'stagger'; t.c.t = 0; t.c.dur = 0.9; ev({ k: 'block', a: a.id, t: t.id, p: 0, kick: 1 }); a.msg('Guard broken!', 'good'); continue; }
-      hurt(t, a, { dmg: 6, kind: 'blunt', dism: 0, knock: 7, dx: fx, dz: fz, attackDir: 'kick', forceDown: true });
+      hurt(t, a, { src: 'melee', dmg: 6, kind: 'blunt', dism: 0, knock: 7, dx: fx, dz: fz, attackDir: 'kick', forceDown: true });
     }
   }
   function pickSeg(attackDir) {
@@ -378,8 +379,13 @@ function start(opts = {}) {
   const ringOf = c => (c && c.equip && c.equip.ring && ITEMS[c.equip.ring] && ITEMS[c.equip.ring].ring) ? ITEMS[c.equip.ring].ring.stats : null;
   function applyRingHp(c) { const r = ringOf(c), hp = r && r.hp ? r.hp : 0; if ((c.ringHp || 0) === hp) return; c.maxHp += hp - (c.ringHp || 0); c.hp = Math.min(c.maxHp, c.hp + Math.max(0, hp - (c.ringHp || 0))); c.ringHp = hp; c.youDirty = true; }
   function innocent(t, a) { if (!a || a === t) return false; if (a.kind === 'player' && t.kind === 'player' && duelOn(a.name, t.name)) { duelTouch(a.name, t.name); return false; } if (t.sp) return !!(t.owner && a.kind === 'player' && a.name !== t.owner); if (t.team === 'bandit' || t.team === 'undead' || t.flagT > 0) return false; if (a.team === 'law' || a.team === 'bandit' || a.team === 'undead') return false; return true; }
-  function flag(c, why) { if (c.team === 'law' || c.team === 'bandit' || c.team === 'undead') return; const was = c.flagT > 0; c.flagT = 180; c.youDirty = true; if (!was) { c.msg(`You are flagged as a criminal (${why}). Guards will attack you.`, 'bad'); ev({ k: 'flag', id: c.id, on: 1 }); } }
+  function flag(c, why) { if (c.team === 'law' || c.team === 'bandit' || c.team === 'undead') return; const was = c.flagT > 0; c.flagT = 180 * (1 - Math.min(0.6, (c.mods && c.mods.flag) || 0)); c.youDirty = true; if (!was) { c.msg(`You are flagged as a criminal (${why}). Guards will attack you.`, 'bad'); ev({ k: 'flag', id: c.id, on: 1 }); } }
   function hurt(t, a, o) {
+    if (a && a.mods && o.dmg) { const m = a.mods, src = o.src; let k = 1 + (m.dmg || 0); const far = Math.hypot(t.x - a.x, t.z - a.z) > 15;
+      if (src === 'melee') { k += m.melee || 0; if (m.rage && a.hp < a.maxHp * 0.4) k += m.rage; } else if (src === 'ranged') k += (m.ranged || 0) + (far ? m.far || 0 : 0); else if (src === 'gun') k += (m.gun || 0) + (far ? m.far || 0 : 0); else if (src === 'magic') k += (m.magic || 0) + ((o.spell && m[o.spell]) || 0);
+      if (m.exec && t.hp < t.maxHp * 0.3) k += m.exec; if (m.beast && (t.sp || t.zombie)) k += m.beast;
+      o = Object.assign({}, o, { dmg: o.dmg * Math.max(0.1, k), knock: (o.knock || 0) * (src === 'melee' ? 1 + (m.knock || 0) : 1) }); }
+    if (t.mods && o.dmg > 0) { const m = t.mods; let d = o.dmg * (1 - (m.res || 0)); if (m.shield && t.client && t.mana > 0) { const ab = Math.min(t.mana, d * m.shield); t.mana -= ab; d -= ab; } o = Object.assign({}, o, { dmg: d }); }
     { const ra = ringOf(a), rt = ringOf(t); if ((ra && ra.dmg) || (rt && rt.def)) o = Object.assign({}, o, { dmg: o.dmg * (1 + (ra && ra.dmg || 0)) * (1 - (rt && rt.def || 0)) }); }
     if (a && t !== a) companionsAssist(t, a);
     if (t.roll && t.roll.t > ROLL.i0 && t.roll.t < ROLL.i1) { ev({ k: 'dodge', id: t.id }); return 0; }
@@ -444,7 +450,7 @@ function start(opts = {}) {
     if (t.kind === 'player') t.msg(`You lost your ${piece.replace(/L$/, ' (left)').replace(/R$/, ' (right)')}!`, 'bad');
   }
   function knockDown(t, dx, dz, f) {
-    if (t.state !== 'active' || t.sp) return; if (t.mount) dismount(t, true); if (t.sleep) wake(t); t.state = 'kd'; t.stateT = rand(1.4, 2.4); t.c.st = 'idle'; t.kickT = -1; t.cower = false;
+    if (t.state !== 'active' || t.sp) return; if (t.mods && t.mods.kdres && Math.random() < t.mods.kdres) { t.msg('You keep your feet!', 'good', 'kdres'); return; } if (t.mount) dismount(t, true); if (t.sleep) wake(t); t.state = 'kd'; t.stateT = rand(1.4, 2.4); t.c.st = 'idle'; t.kickT = -1; t.cower = false;
     t.vx = dx * f * 0.5; t.vz = dz * f * 0.5; dropCarry(t);
     ev({ k: 'down', t: t.id, dx: r2(dx), dz: r2(dz), f: r2(f) });
   }
@@ -452,6 +458,7 @@ function start(opts = {}) {
     if (!t.alive) return; t.state = 'dead'; t.hp = 0; t.c.st = 'idle'; t.deadT = 0; t.bleed = 0; t.youDirty = true;
     if (t.mount) dismount(t, true); if (t.rider) { const r = W.chars.get(t.rider); if (r) dismount(r, true); } t.sleep = null;
     ev({ k: 'die', t: t.id, dx: r2(dx || 0), dz: r2(dz || 0), f: r2(f || 2) });
+    killXp(t, killer); if (t.kind === 'player' && t.prog && t.prog.xp > 0) { t.prog.xp = 0; sendProg(t); }
     if (t.companion) companionDied(t);
     if ((t.sp && SPECIES[t.sp].boss) || (t.poi && t.ai instanceof BossAI)) { broadcastMsg(`${t.name} has been slain${killer && killer.name ? ' by ' + killer.name : ''}!`, 'good'); if (t.ai && t.ai.onDeath) t.ai.onDeath(killer); if (!t.sp) { W.fear.push({ x: t.x, z: t.z, r: 20, t: W.clock }); for (const s in t.equip) t.equip[s] = null; t.inv.fill(null); } return; }
     if (t.sp) { if (t.owner) broadcastMsg(`${t.owner}'s ${SPECIES[t.sp].name.toLowerCase()} was killed${killer ? ' by ' + killer.name : ''}`, 'info'); return; }
@@ -480,26 +487,27 @@ function start(opts = {}) {
   function rangedPress(c) {
     const w = c.w; if (c.carry || c.frozenT > 0 || c.state !== 'active' || c.swim) return false;
     if (w.ranged === 'bow') { if (!c.hasHand('L')) return false; if ((c.nockT || 0) > 0) return false; if (!bestAmmo(c, 'bow')) { c.msg('You have no arrows. Craft some: a branch and a stone make a crude arrow.', 'info', 'ammo'); return false; } if (!c.drawing) { c.drawing = true; c.drawT = 0; } return true; }
-    if (w.ranged === 'xbow') { if (!c.loaded || !c.hasHand('L')) return false; const am = bestAmmo(c, 'xbow'); if (!am) { c.msg('You have no bolts. Craft some: a branch and a stone make a crude bolt.', 'info', 'ammo'); return false; } if (am.id) { invTake(c, am.id, 1); c.youDirty = true; } fireProj(c, 'bolt', w.vel, w.dmg * am.A.dmg, am.A.spread).ammo = am.id; c.loaded = false; c.reloadT = w.reload; c.youDirty = true; ev({ k: 'shoot', id: c.id, x: 1 }); return true; }
-    if (w.ranged === 'gun') { if (!c.loaded) return false; const am = bestAmmo(c, 'gun'); if (!am) { c.msg('You have no iron balls. Forge them at an anvil (1 iron bar makes 8).', 'info', 'ammo'); return false; } if (am.id) { invTake(c, am.id, 1); c.youDirty = true; } fireProj(c, 'ball', w.vel, w.dmg, w.spread); c.loaded = false; c.reloadT = w.reload; c.youDirty = true; ev({ k: 'shoot', id: c.id, gun: 1 }); W.fear.push({ x: c.x, z: c.z, r: 30, t: W.clock }); return true; }
+    if (w.ranged === 'xbow') { if (!c.loaded || !c.hasHand('L')) return false; const am = bestAmmo(c, 'xbow'); if (!am) { c.msg('You have no bolts. Craft some: a branch and a stone make a crude bolt.', 'info', 'ammo'); return false; } if (am.id && !saveAmmo(c)) { invTake(c, am.id, 1); c.youDirty = true; } fireProj(c, 'bolt', w.vel, w.dmg * am.A.dmg, am.A.spread).ammo = am.id; c.loaded = false; c.reloadT = c.reloadTot = w.reload / (1 + ((c.mods && c.mods.reload) || 0)); c.youDirty = true; ev({ k: 'shoot', id: c.id, x: 1 }); return true; }
+    if (w.ranged === 'gun') { if (!c.loaded) return false; const am = bestAmmo(c, 'gun'); if (!am) { c.msg('You have no iron balls. Forge them at an anvil (1 iron bar makes 8).', 'info', 'ammo'); return false; } if (am.id && !saveAmmo(c)) { invTake(c, am.id, 1); c.youDirty = true; } fireProj(c, 'ball', w.vel, w.dmg, w.spread); c.loaded = false; c.reloadT = c.reloadTot = w.reload / (1 + ((c.mods && c.mods.reload) || 0)); c.youDirty = true; ev({ k: 'shoot', id: c.id, gun: 1 }); W.fear.push({ x: c.x, z: c.z, r: 30, t: W.clock }); return true; }
     if (w.ranged === 'wand') { c.wantCast = true; tryCast(c); return true; }
     return false;
   }
+  const saveAmmo = c => !!(c.mods && c.mods.save && Math.random() < c.mods.save);
   function rangedRelease(c) {
     const w = c.w; c.drawing = false; if (w.ranged !== 'bow') return;
-    const f = Math.min(1, c.drawT / (w.draw / (1 + ((ringOf(c) || {}).draw || 0)))); c.drawT = 0; if (f < S.BOW.minDraw || c.state !== 'active') return;
-    const am = bestAmmo(c, 'bow'); if (!am) return; if (am.id) { invTake(c, am.id, 1); c.youDirty = true; }
-    c.nockT = w.nock || 1; c.youDirty = true; const pw = 0.35 + 0.65 * f; fireProj(c, 'arrow', w.vel * pw, w.dmg * am.A.dmg * Math.pow(f, S.BOW.curve), am.A.spread * (1 + (1 - f) * 1.5)).ammo = am.id; c.spend(4); ev({ k: 'shoot', id: c.id });
+    const f = Math.min(1, c.drawT / (w.draw / (1 + ((ringOf(c) || {}).draw || 0) + ((c.mods && c.mods.draw) || 0)))); c.drawT = 0; if (f < S.BOW.minDraw || c.state !== 'active') return;
+    const am = bestAmmo(c, 'bow'); if (!am) return; if (am.id && !saveAmmo(c)) { invTake(c, am.id, 1); c.youDirty = true; }
+    c.nockT = c.nockTot = (w.nock || 1) / (1 + ((c.mods && c.mods.draw) || 0)); c.youDirty = true; const pw = 0.35 + 0.65 * f; fireProj(c, 'arrow', w.vel * pw, w.dmg * am.A.dmg * Math.pow(f, S.BOW.curve), am.A.spread * (1 + (1 - f) * 1.5)).ammo = am.id; c.spend(4); ev({ k: 'shoot', id: c.id });
   }
   function tryCast(c) {
     const w = c.w; if (!w.ranged || w.ranged !== 'wand' || c.cd > 0 || c.state !== 'active' || c.frozenT > 0 || c.sta < 3 || c.climb || c.roll || (c.client && !c.armed)) return;
-    const cost = w.mana || 0; if (c.client && c.mana < cost) { c.wantCast = false; c.msg('Not enough mana.', 'info', 'mana'); return; }
-    c.cd = w.cd; c.youDirty = true; if (c.client) { c.mana -= cost; c.manaDelay = MANA.delay; } c.spend(3); ev({ k: 'cast', id: c.id, sp: w.spell });
+    const cost = (w.mana || 0) * (1 - ((c.mods && c.mods.cost) || 0)); if (c.client && c.mana < cost) { c.wantCast = false; c.msg('Not enough mana.', 'info', 'mana'); return; }
+    c.cd = c.cdTot = w.cd * (1 - ((c.mods && c.mods.cdr) || 0)); c.youDirty = true; if (c.client) { c.mana -= cost; c.manaDelay = MANA.delay; } c.spend(3); ev({ k: 'cast', id: c.id, sp: w.spell });
     if (w.spell === 'heal') healSpell(c); else if (w.spell === 'fire') fireProj(c, 'fire', 20, 26); else if (w.spell === 'frost') fireProj(c, 'ice', 28, 14); else if (w.spell === 'storm') lightning(c); else forcePush(c);
   }
   function stepRanged(c, dt) {
     const w = c.w;
-    if (c.drawing) { if (w.ranged !== 'bow' || c.state !== 'active' || c.carry) c.drawing = false; else { c.drawT += dt; if (c.client && c.drawT > w.draw / (1 + ((ringOf(c) || {}).draw || 0))) { c.spend(S.BOW.holdDrain * dt); c.staDelay = Math.max(c.staDelay || 0, 0.4); if (c.sta <= 0.5) { c.msg('Your arm gives out!', 'info', 'arm'); rangedRelease(c); } } } }
+    if (c.drawing) { if (w.ranged !== 'bow' || c.state !== 'active' || c.carry) c.drawing = false; else { c.drawT += dt; if (c.client && c.drawT > w.draw / (1 + ((ringOf(c) || {}).draw || 0) + ((c.mods && c.mods.draw) || 0))) { c.spend(S.BOW.holdDrain * (1 - Math.min(0.8, (c.mods && c.mods.hold) || 0)) * dt); c.staDelay = Math.max(c.staDelay || 0, 0.4); if (c.sta <= 0.5) { c.msg('Your arm gives out!', 'info', 'arm'); rangedRelease(c); } } } }
     if (!c.loaded) { c.reloadT -= dt; if (c.reloadT <= 0) { c.loaded = true; ev({ k: 'reloaded', id: c.id }); } }
     if (c.cd > 0) c.cd -= dt; if (c.nockT > 0) c.nockT -= dt;
     if (c.wantCast) { if (w.ranged === 'wand') tryCast(c); else c.wantCast = false; }
@@ -566,14 +574,14 @@ function start(opts = {}) {
     if (p.type === 'arrow' || p.type === 'bolt' || p.type === 'ball') {
       if (c.state === 'active' && c.hasShield() && p.type !== 'ball') { const dot = -(dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw)); if (dot > 0.3 && (c.c.st === 'block' || Math.random() < 0.45)) { ev({ k: 'phit', id: p.id, t: c.id, shield: 1 }); return; } }
       const seg = segFromHeight(c, q); ev({ k: 'phit', id: p.id, t: c.id, seg, x: r2(q.x), y: r2(q.y), z: r2(q.z) });
-      hurt(c, p.owner, { dmg: p.dmg, kind: 'pierce', dism: p.type === 'ball' ? 0.6 : p.type === 'bolt' ? 0.35 : 0.2, knock: p.type === 'ball' ? 7 : p.type === 'bolt' ? 5 : 3, dx, dz, seg });
+      hurt(c, p.owner, { src: p.type === 'ball' ? 'gun' : 'ranged', dmg: p.dmg, kind: 'pierce', dism: p.type === 'ball' ? 0.6 : p.type === 'bolt' ? 0.35 : 0.2, knock: p.type === 'ball' ? 7 : p.type === 'bolt' ? 5 : 3, dx, dz, seg });
       if (p.ammo && S.AMMO[p.ammo].keep && Math.random() < S.AMMO[p.ammo].keep * 0.6) spawnItem(p.ammo, c.x + rand(-0.4, 0.4), 0.3, c.z + rand(-0.4, 0.4), rand(-0.5, 0.5), 1, rand(-0.5, 0.5));
     } else if (p.type === 'fire') { ev({ k: 'phit', id: p.id, gone: 1 }); explosion(q.x, q.y, q.z, 1.8, 26, p.owner, true); }
     else if (p.type === 'boulder') { ev({ k: 'phit', id: p.id, gone: 1 }); ev({ k: 'thud', x: r2(q.x), z: r2(q.z), big: 1 }); if (c.roll && c.roll.t > ROLL.i0 && c.roll.t < ROLL.i1) return; hurt(c, p.owner, { dmg: p.dmg, kind: 'blunt', dism: 0, knock: 9, dx, dz, seg: 'torso' }); if (c.alive) knockDown(c, dx, dz, 6); }
     else if (p.type === 'spark') { ev({ k: 'phit', id: p.id, gone: 1 }); ev({ k: 'zap', pts: [[r2(q.x), r2(q.y + 0.6), r2(q.z)], [r2(q.x), r2(q.y), r2(q.z)]] }); hurt(c, p.owner, { dmg: p.dmg, kind: 'blunt', dism: 0, knock: 2, dx, dz, seg: 'torso' }); }
     else {
       ev({ k: 'phit', id: p.id, gone: 1, ice: 1, x: r2(q.x), y: r2(q.y), z: r2(q.z) });
-      const wasF = c.frozenT > 0; hurt(c, p.owner, { dmg: 12, kind: 'pierce', dism: 0, knock: 0, dx, dz, seg: 'torso' }); if (c.alive && !wasF) freeze(c, 0.6);
+      const wasF = c.frozenT > 0; hurt(c, p.owner, { src: p.owner && p.owner.kind === 'player' ? 'magic' : null, spell: 'frost', dmg: 12, kind: 'pierce', dism: 0, knock: 0, dx, dz, seg: 'torso' }); if (c.alive && !wasF) freeze(c, 0.6 * (1 + ((p.owner && p.owner.mods && p.owner.mods.frost) || 0)));
     }
   }
   function projHitWorld(p) {
@@ -582,7 +590,7 @@ function start(opts = {}) {
     if (p.type === 'arrow' || p.type === 'bolt') {
       if (p.life <= 0) return ev({ k: 'phit', id: p.id, gone: 1 });
       const A = p.ammo && S.AMMO[p.ammo];
-      if (A && Math.random() < A.keep) { // it survived: leave it where it landed so it can be picked up (E)
+      if (A && Math.random() < A.keep + (1 - A.keep) * ((p.owner && p.owner.mods && p.owner.mods.keep) || 0)) { // it survived: leave it where it landed so it can be picked up (E)
         const gy = S.terrainH(p.x, p.z), sp = Math.hypot(p.vx, p.vz) || 1; ev({ k: 'phit', id: p.id, gone: 1 });
         if (p.y - gy < 0.5) { const it = spawnItem(p.ammo, p.x, 0, p.z, 0, 0, 0, null, true); it.st = [r2(p.vx / sp), r2(p.vz / sp)]; it.y = gy + 0.02; W.events = W.events.filter(e => !(e.k === 'item' && e.i.id === it.id)); ev({ k: 'item', i: itemOut(it) }); }
         else spawnItem(p.ammo, p.x - p.vx / sp * 0.3, p.y - gy, p.z - p.vz / sp * 0.3, 0, -0.5, 0);
@@ -611,7 +619,7 @@ function start(opts = {}) {
       const d = Math.hypot(c.x - x, (0.9 - y) * 0.5, c.z - z); if (d > R) continue; const fall = 1 - d / R;
       let dx = c.x - x, dz = c.z - z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
       if (c.alive) {
-        const e = dmg * fall * (1 - c.armor().torso * 0.3) * (c.frozenT > 0 ? 1.5 : 1); thaw(c); c.hp -= e; c.youDirty = true; if (owner) c.lastHit = owner; c.burnT = Math.max(c.burnT, 2 + fall * 3);
+        const om = (owner && owner.mods) || {}, e = dmg * fall * (1 - c.armor().torso * 0.3) * (c.frozenT > 0 ? 1.5 : 1) * (1 + (om.dmg || 0) + (om.magic || 0) + (om.fire || 0)) * (1 - ((c.mods && c.mods.res) || 0)); thaw(c); c.hp -= e; c.youDirty = true; if (owner) c.lastHit = owner; c.burnT = Math.max(c.burnT, 2 + fall * 3);
         if (owner && innocent(c, owner)) flag(owner, 'attacked an innocent');
         ev({ k: 'hit', t: c.id, a: owner ? owner.id : 0, seg: 'torso', dx: r2(dx), dz: r2(dz), e: Math.round(e), m: 0 });
         if (fall > 0.55) ev({ k: 'char', t: c.id });
@@ -628,7 +636,7 @@ function start(opts = {}) {
     const hit = new Set(); let cur = best, n = 0;
     while (cur && n < 5) {
       hit.add(cur); pts.push([r2(cur.x), r2(1.15 + cur.y), r2(cur.z)]);
-      { hurt(cur, c, { dmg: 10 * Math.pow(0.8, n) * (1 + cur.armor().torso * 0.4), kind: 'blunt', dism: 0, knock: 0, dx: 0, dz: 0, seg: 'torso' }); if (!cur.alive) ev({ k: 'char', t: cur.id }); }
+      { hurt(cur, c, { src: 'magic', spell: 'storm', dmg: 10 * Math.pow(0.8, n) * (1 + cur.armor().torso * 0.4), kind: 'blunt', dism: 0, knock: 0, dx: 0, dz: 0, seg: 'torso' }); if (!cur.alive) ev({ k: 'char', t: cur.id }); }
       let nb = null, nd = 6; for (const t of W.chars.values()) { if (hit.has(t) || t === c || !t.alive) continue; const d = Math.hypot(t.x - cur.x, t.z - cur.z); if (d < nd) { nd = d; nb = t; } } cur = nb; n++;
     }
     ev({ k: 'zap', pts });
@@ -637,8 +645,8 @@ function start(opts = {}) {
     const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw); ev({ k: 'force', id: c.id, x: r2(c.x), z: r2(c.z), yaw: r2(c.yaw) });
     for (const t of [...W.chars.values()]) {
       if (t === c) continue; let dx = t.x - c.x, dz = t.z - c.z; const d = Math.hypot(dx, dz); if (d > 7 || d < 0.01) continue; dx /= d; dz /= d; if (dx * fx + dz * fz < Math.cos(0.6)) continue;
-      const fall = 1 - d / 7, f = 8 + 12 * fall;
-      if (t.alive) { hurt(t, c, { dmg: 6 * fall, kind: 'blunt', dism: 0, knock: 0, dx, dz, seg: 'torso' }); if (t.alive) { if (t.state === 'active') knockDown(t, dx, dz, f); else ev({ k: 'push', t: t.id, dx: r2(dx), dz: r2(dz), f: r2(f) }); } }
+      const fall = 1 - d / 7, f = (8 + 12 * fall) * (1 + ((c.mods && c.mods.force) || 0));
+      if (t.alive) { hurt(t, c, { src: 'magic', spell: 'force', dmg: 6 * fall, kind: 'blunt', dism: 0, knock: 0, dx, dz, seg: 'torso' }); if (t.alive) { if (t.state === 'active') knockDown(t, dx, dz, f); else ev({ k: 'push', t: t.id, dx: r2(dx), dz: r2(dz), f: r2(f) }); } }
       else ev({ k: 'push', t: t.id, dx: r2(dx), dz: r2(dz), f: r2(f) });
     }
     for (const it of W.items.values()) { let dx = it.x - c.x, dz = it.z - c.z; const d = Math.hypot(dx, dz); if (d < 7 && d > 0.01 && (dx * fx + dz * fz) / d > 0.7) { it.rest = false; it.vx += dx / d * 9 * (1 - d / 7); it.vz += dz / d * 9 * (1 - d / 7); it.vy += 4; } }
@@ -658,7 +666,7 @@ function start(opts = {}) {
     if (best) {
       if (chop <= 0) { a.msg('You need an axe to chop trees.', 'info', 'axe'); ev({ k: 'thud', x: r2(best.x), z: r2(best.z) }); return; }
       best.hp -= chop; ev({ k: 'chop', tr: best.id, x: r2(best.x - fx * best.r), z: r2(best.z - fz * best.r) });
-      if (best.hp <= 0) { best.st = 'fall'; best.fallDir = Math.atan2(best.x - a.x, best.z - a.z) + rand(-0.25, 0.25); best.ang = 0.04; best.vel = 0.15; ev({ k: 'tree', tr: treeOut(best) }); nearbyMsg(best.x, best.z, 25, 'Timber!', 'info'); }
+      if (best.hp <= 0) { gainXp(a, XPL.act.tree, 'tree'); best.st = 'fall'; best.fallDir = Math.atan2(best.x - a.x, best.z - a.z) + rand(-0.25, 0.25); best.ang = 0.04; best.vel = 0.15; ev({ k: 'tree', tr: treeOut(best) }); nearbyMsg(best.x, best.z, 25, 'Timber!', 'info'); }
       return;
     }
     // fallen trees: branches first, then logs
@@ -703,7 +711,7 @@ function start(opts = {}) {
       const drop = rk.ore && Math.random() < (mine >= 2 ? 0.85 : 0.55) ? 'iron_ore' : 'stone';
       spawnItem(drop, hx, 0.6, hz, -fx * 1.5 + rand(-1, 1), rand(1.5, 3), -fz * 1.5 + rand(-1, 1));
       ev({ k: 'mine', x: r2(hx), z: r2(hz), ore: rk.ore ? 1 : 0 });
-      if (rk.hp <= 0) { W.rocks.delete(rk.id); NAV.dirty = true; for (let i = 0; i < 2; i++) spawnItem(rk.ore && i === 0 ? 'iron_ore' : 'stone', rk.x, 0.6, rk.z, rand(-2, 2), rand(2, 3), rand(-2, 2)); ev({ k: 'rock', id: rk.id, gone: 1 }); }
+      if (drop === 'iron_ore') gainXp(a, XPL.act.ore, 'ore'); if (rk.hp <= 0) { gainXp(a, XPL.act.rock, 'rock'); W.rocks.delete(rk.id); NAV.dirty = true; for (let i = 0; i < 2; i++) spawnItem(rk.ore && i === 0 ? 'iron_ore' : 'stone', rk.x, 0.6, rk.z, rand(-2, 2), rand(2, 3), rand(-2, 2)); ev({ k: 'rock', id: rk.id, gone: 1 }); }
     }
   }
   function stepTrees(dt) {
@@ -845,7 +853,7 @@ function start(opts = {}) {
     a.tame = a.tame || {}; const n = a.tame[c.name] = (a.tame[c.name] || 0) + 1; ev({ k: 'feed', id: a.id, by: c.id });
     if (n >= SP.tame.n) {
       a.owner = c.name; a.team = 'pet'; a.ai.mode = 'idle'; a.ai.follow = true; a.ai.target = null; lookChanged(a);
-      c.msg(`You tamed the ${nm}!${SP.ride ? ' Press F next to it to ride.' : ' Press F next to it to make it stay or follow.'}`, 'good'); ev({ k: 'tamed', id: a.id, by: c.id });
+      gainXp(c, XPL.act.tame, 'tame'); c.msg(`You tamed the ${nm}!${SP.ride ? ' Press F next to it to ride.' : ' Press F next to it to make it stay or follow.'}`, 'good'); ev({ k: 'tamed', id: a.id, by: c.id });
     } else c.msg(`The ${nm} eats the ${ITEMS[food].name.toLowerCase()} (${n}/${SP.tame.n}).`, 'info', 'tame');
   }
   function mountHorse(c, h) {
@@ -899,7 +907,7 @@ function start(opts = {}) {
   }
   function harvest(c, best) {
     const P = PLANTS[best.type]; const n = P.n[0] + Math.floor(Math.random() * (P.n[1] - P.n[0] + 1));
-    const left = invAdd(c, P.give, n); if (left === n) { c.msg('Inventory full.', 'info', 'full'); return true; }
+    const left = invAdd(c, P.give, n); if (left === n) { c.msg('Inventory full.', 'info', 'full'); return true; } gainXp(c, XPL.act.harvest, 'harvest');
     if (P.seed && Math.random() < P.seed[1] && invAdd(c, P.seed[0], 1) === 0) c.msg(`Found ${ITEMS[P.seed[0]].name.toLowerCase()}!`, 'good');
     best.ripe = false; best.regrowAt = W.clock + P.regrow * rand(0.8, 1.2);
     ev({ k: 'plant', p: plantOut(best) }); ev({ k: 'harvest', id: c.id, type: best.type, x: r2(best.x), z: r2(best.z) });
@@ -917,7 +925,7 @@ function start(opts = {}) {
     }
     if (!gave) { const miss = Object.keys(B.needs).filter(k => (st.have[k] || 0) < B.needs[k]).map(k => `${B.needs[k] - (st.have[k] || 0)} ${k}`).join(', '); c.msg(`${B.name} still needs ${miss}.`, 'info', 'site'); return true; }
     c.youDirty = true;
-    if (Object.keys(B.needs).every(k => (st.have[k] || 0) >= B.needs[k])) { st.built = true; NAV.dirty = true; if (isPiece(st)) addPieceBoxes(st); c.msg(`${B.name} built!`, 'good'); ev({ k: 'built', id: st.id }); }
+    if (Object.keys(B.needs).every(k => (st.have[k] || 0) >= B.needs[k])) { st.built = true; gainXp(c, XPL.act.build, 'build'); NAV.dirty = true; if (isPiece(st)) addPieceBoxes(st); c.msg(`${B.name} built!`, 'good'); ev({ k: 'built', id: st.id }); }
     ev({ k: 'struct', s: structOut(st) }); return true;
   }
   function placeBuild(c, m) {
@@ -1047,13 +1055,13 @@ function start(opts = {}) {
     const s = c.inv[idx]; if (!s || !c.alive) return; const d = ITEMS[s.id]; if (!d || d.kind !== 'food') return;
     if (c.hp >= c.maxHp && !d.buff && (c.fed == null || c.fed > 92)) return c.msg('You are full.', 'info', 'eat');
     if (d.buff) setBuff(c, s.id, d.buff);
-    c.hp = Math.min(c.maxHp, c.hp + d.food); if (c.fed != null) { c.fed = Math.min(100, c.fed + d.food * S.HUNGER.perFood); hungerStage(c); } s.n--; if (!s.n) c.inv[idx] = null; c.youDirty = true; ev({ k: 'eat', id: c.id }); c.msg(`Ate ${d.name} (+${d.food} health${d.buff ? '; ' + S.describeBuff(d.buff) : ''})`, 'good');
+    c.hp = Math.min(c.maxHp, c.hp + d.food * healMul(c)); if (c.fed != null) { c.fed = Math.min(100, c.fed + d.food * S.HUNGER.perFood); hungerStage(c); } s.n--; if (!s.n) c.inv[idx] = null; c.youDirty = true; ev({ k: 'eat', id: c.id }); c.msg(`Ate ${d.name} (+${d.food} health${d.buff ? '; ' + S.describeBuff(d.buff) : ''})`, 'good');
   }
   /* hunger: you get hungrier over time, and each stage of hunger weakens you more */
   function hungerStage(c) { const H = S.HUNGER, st = H.stages.findIndex(s => c.fed >= s.at); const i = st < 0 ? H.stages.length - 1 : st; if (i !== c.hungerI) { const was = c.hungerI; c.hungerI = i; c.hunger = H.stages[i]; c.youDirty = true; if (was != null && i > was && H.stages[i].msg) c.msg(H.stages[i].msg, 'bad', 'hunger'); } }
   function stepHunger(c, dt) {
     if (c.fed == null || !c.alive || c.sleep) return; const H = S.HUNGER; const moving = Math.hypot(c.vx, c.vz) > 3.4;
-    c.fed = Math.max(0, c.fed - H.drain * (moving ? 1.6 : 1) * dt); hungerStage(c); if ((c.hungT = (c.hungT || 0) + dt) > 10) { c.hungT = 0; c.youDirty = true; }
+    c.fed = Math.max(0, c.fed - H.drain * (moving ? 1.6 : 1) * (1 - Math.min(0.8, (c.mods && c.mods.hunger) || 0)) * dt); hungerStage(c); if ((c.hungT = (c.hungT || 0) + dt) > 10) { c.hungT = 0; c.youDirty = true; }
     const h = c.hunger; if (h && h.hurt && c.state === 'active' && c.hp > c.maxHp * h.floor) { c.hp = Math.max(c.maxHp * h.floor, c.hp - h.hurt * dt); if ((c.hungHurtT = (c.hungHurtT || 0) + dt) > 2) { c.hungHurtT = 0; c.youDirty = true; } }
   }
   /* one food buff at a time: eating something with a buff replaces the old one */
@@ -1064,7 +1072,7 @@ function start(opts = {}) {
   function stepBuff(c, dt) {
     const b = c.buff; if (!b) return;
     if (W.clock >= b.until || !c.alive) { if (b.max) { c.maxHp -= b.max; c.hp = Math.min(c.hp, c.maxHp); } c.buff = null; c.youDirty = true; c.msg(`The ${ITEMS[b.id] ? ITEMS[b.id].name.toLowerCase() : 'meal'} has worn off.`, 'info'); return; }
-    if (b.hp && c.hp < c.maxHp && c.state === 'active') { c.hp = Math.min(c.maxHp, c.hp + b.hp * dt); c.hudT = (c.hudT || 0) + dt; if (c.hudT > 1) { c.hudT = 0; c.youDirty = true; } }
+    if (b.hp && c.hp < c.maxHp && c.state === 'active') { c.hp = Math.min(c.maxHp, c.hp + b.hp * healMul(c) * dt); c.hudT = (c.hudT || 0) + dt; if (c.hudT > 1) { c.hudT = 0; c.youDirty = true; } }
   }
   function dropAction(c, all) {
     if (!c.carry || c.state !== 'active') return; const p = frontPos(c, 0.6);
@@ -1111,6 +1119,7 @@ function start(opts = {}) {
     const outs = r.outs || [[rid, r.out || 1]]; const sim = { inv: c.inv.map(s => s && { ...s }), youDirty: false };
     if (outs.some(([id, n]) => invAdd(sim, id, n) > 0) && (r.outs || r.out || c.equip.main)) return c.msg('Inventory full.', 'info');
     for (const k in r.needs) { if (k === 'log') { c.carry.n -= r.needs[k]; if (c.carry.n <= 0) c.carry = null; } else invTake(c, k, r.needs[k]); }
+    gainXp(c, XPL.act.craft + Object.values(r.needs).reduce((q, v) => q + v, 0) * 0.5, 'craft');
     if (r.outs || r.out) { for (const [id, n] of outs) invAdd(c, id, n); c.msg(`Crafted ${r.name}`, 'good'); ev({ k: 'craft', id: c.id }); c.youDirty = true; return; }
     const sl = ITEMS[rid] && ITEMS[rid].slot; const mainTwoH = c.equip.main && WEAPONS[c.equip.main] && WEAPONS[c.equip.main].twoH;
     if (sl && !c.equip[sl] && !(sl === 'off' && mainTwoH)) { c.equip[sl] = rid; lookChanged(c); } else if (invAdd(c, rid, 1) > 0) { const p = frontPos(c); spawnItem(rid, p.x, 1, p.z, 0, 1, 0); }
@@ -1552,12 +1561,12 @@ function start(opts = {}) {
   }
   function spawnCompanion(owner, cm) {
     const p = spawnPoint(owner.x, owner.z, 1.5, 3); const c = new Char({ kind: 'civ', name: cm.name, team: 'civ', x: p.x, z: p.z, hp: 110, app: cm.app, equip: { main: 'spear', chest: 'jerkin', head: 'cap_leather', legs: 'pants_leather', feet: 'boots' } });
-    c.companion = owner.name; c.armed = true; c.ai = new CompanionAI(c, owner.name); addChar(c); return c;
+    c.companion = owner.name; c.armed = true; c.ai = new CompanionAI(c, owner.name); { const k = (owner.mods && owner.mods.comp) || 0; if (k) { c.maxHp = c.hp = Math.round(c.maxHp * (1 + k)); c.dmgMul = 1 + k; } } addChar(c); return c;
   }
   function recruit(c, npc) {
     if (!npc || !npc.alive || !(npc.ai instanceof TownCivAI)) return c.msg('Only townsfolk can be recruited.', 'info');
     if (companionsOf(c.name).length >= COMPANION_MAX) return c.msg(`You can lead at most ${COMPANION_MAX} companions.`, 'info');
-    if (!payGold(c, RECRUIT_GOLD)) return c.msg(`Recruiting costs ${RECRUIT_GOLD} gold (10 silver count as 1 gold). You have ${Math.floor(coinValue(c))}.`, 'info');
+    const price = Math.round(RECRUIT_GOLD * (1 - Math.min(0.5, (c.mods && c.mods.price) || 0))); if (!payGold(c, price)) return c.msg(`Recruiting costs ${price} gold (10 silver count as 1 gold). You have ${Math.floor(coinValue(c))}.`, 'info');
     const role = (W.roles || []).find(r => r.id === npc.id); if (role) { role.id = 0; role.respawnAt = W.clock + 120; }
     const cm = { name: npc.name, app: npc.app }; removeChar(npc); spawnCompanion(c, cm); c.msg(`${cm.name} joins you as a companion. F on them: stay or follow.`, 'good');
   }
@@ -1887,17 +1896,55 @@ function start(opts = {}) {
   function send(cl, obj) { if (cl.ws.readyState === 1) cl.ws.send(JSON.stringify(obj)); }
   function broadcastMsg(text, cls) { for (const cl of clients) send(cl, { t: 'msg', text, cls }); }
   function nearbyMsg(x, z, r, text, cls) { for (const cl of clients) { const c = W.chars.get(cl.charId); if (c && Math.hypot(c.x - x, c.z - z) < r) send(cl, { t: 'msg', text, cls }); } }
+  /* ---------------- levels: XP, attribute points, class and card drafts ---------------- */
+  const XPL = S.XPL;
+  function progOf(name) { W.progress = W.progress || {}; const p = W.progress[name] || (W.progress[name] = { lvl: 1, xp: 0, pts: 0, attrs: {}, cls: null, cards: [], draws: 0, hand: null }); for (const a in S.ATTRS) if (p.attrs[a] == null) p.attrs[a] = S.BASE_ATTR; return p; }
+  function recalc(c) {
+    if (!c.prog) return; const m = S.calcMods(c.prog, c.extraMods || []); c.mods = m; const hp = Math.round(m.hp || 0), was = c.modHp || 0;
+    if (hp !== was) { c.maxHp = Math.max(20, c.maxHp + hp - was); c.hp = clamp(c.hp + Math.max(0, hp - was), 1, c.maxHp); c.modHp = hp; } c.youDirty = true;
+  }
+  const healMul = c => 1 + ((c.mods && c.mods.heal) || 0);
+  function progOut(c) { const p = c.prog, h = p.hand; return { t: 'prog', lvl: p.lvl, xp: Math.floor(p.xp), need: XPL.need(p.lvl), max: p.lvl >= XPL.max, pts: p.pts, attrs: p.attrs, cls: p.cls, cards: p.cards, draws: p.draws, mods: c.mods || {}, hand: h ? { cls: !!h.cls, n: h.cards.length, up: h.up.map(i => [i, h.cards[i]]) } : null }; }
+  function sendProg(c) { if (c.client) send(c.client, progOut(c)); }
+  function gainXp(c, n, why, share) {
+    if (c && c.companion) c = [...W.chars.values()].find(o => o.kind === 'player' && o.name === c.companion && o.alive) || null;
+    if (!c || c.kind !== 'player' || !c.prog || !(n > 0)) return; const p = c.prog;
+    if (!share) { const pt = partyOf(c.name); if (pt) for (const nm of pt.members) { if (nm === c.name) continue; const o = [...W.chars.values()].find(q => q.kind === 'player' && q.name === nm && q.alive); if (o && Math.hypot(o.x - c.x, o.z - c.z) < 40) gainXp(o, n * (0.4 + ((c.mods && c.mods.party) || 0)), why, true); } }
+    if (p.lvl >= XPL.max) return; p.xp += n * (1 + ((c.mods && c.mods.xp) || 0)); let up = 0;
+    while (p.lvl < XPL.max && p.xp >= XPL.need(p.lvl)) { p.xp -= XPL.need(p.lvl); p.lvl++; p.pts++; p.draws++; up++; }
+    if (up) { c.msg(`Level ${p.lvl}! You have ${p.pts} attribute point${p.pts === 1 ? '' : 's'} and ${p.draws} card draw${p.draws === 1 ? '' : 's'} to spend (K).`, 'good', 'lvl'); ev({ k: 'lvlup', id: c.id, lvl: p.lvl }); c.hp = c.maxHp; c.youDirty = true; }
+    sendProg(c);
+  }
+  function killXp(t, killer) {
+    if (!killer || typeof killer !== 'object' || killer === t) return; const K = XPL.kill; let n;
+    if (t.sp) n = SPECIES[t.sp].boss ? K.boss : (K[t.sp] || 5); else if (t.poi && t.ai instanceof BossAI) n = K.boss; else if (t.zombie) n = K.zombie; else if (t.kind === 'player') n = K.player; else n = K[t.kind] || 10;
+    gainXp(killer, n, 'kill');
+  }
+  function lvlOp(c, m) {
+    const p = c.prog; if (!p) return;
+    if (m.op === 'attr') { if (p.pts <= 0 || !S.ATTRS[m.a]) return; p.attrs[m.a]++; p.pts--; recalc(c); return sendProg(c); }
+    if (m.op === 'draw') { if (p.draws <= 0 || p.hand) return sendProg(c);
+      if (!p.cls) p.hand = { cls: 1, cards: Object.keys(S.CLASSES), up: [0, 1, 2] };
+      else { const deck = Object.keys(S.CARDS).filter(id => S.CARDS[id].deck === p.cls); const hand = []; while (hand.length < Math.min(XPL.handSize, deck.length)) { const id = pick(deck); if (!hand.includes(id)) hand.push(id); } p.hand = { cards: hand, up: [] }; }
+      return sendProg(c); }
+    const h = p.hand; if (!h) return; const i = m.i | 0; if (i < 0 || i >= h.cards.length) return;
+    if (m.op === 'flip') { if (h.cls || h.up.includes(i) || h.up.length >= XPL.flips) return; h.up.push(i); return sendProg(c); }
+    if (m.op === 'pick') { if (!h.up.includes(i)) return; const id = h.cards[i];
+      if (h.cls) { p.cls = id; c.msg(`You are now a ${S.CLASSES[id].name}. Your future card draws come from the ${S.CLASSES[id].name.toLowerCase()} deck.`, 'good'); }
+      else { p.cards.push(id); c.msg(`${S.CARDS[id].name}: ${S.CARDS[id].desc}.`, 'good'); }
+      p.draws--; p.hand = null; recalc(c); return sendProg(c); }
+  }
   function youOut(c) { return { t: 'you', id: c.id, hp: Math.max(0, Math.round(c.hp)), maxHp: c.maxHp, inv: c.inv, equip: c.equip, carry: c.carry, flag: Math.ceil(c.flagT), dead: !c.alive, st: c.state, missing: [...c.missing], bleed: c.bleed > 0 ? 1 : 0, admin: c.admin, buff: c.buff ? { id: c.buff.id, left: Math.ceil(c.buff.until - W.clock), t: c.buff.t } : null, rl: timerOut(c), fed: Math.round(c.fed == null ? 100 : c.fed) }; }
   /* what the reload wheel shows: [seconds left, full time] for a reload, a bow nock or a spell cooldown */
-  function timerOut(c) { const w = c.w; if (!c.loaded && c.reloadT > 0) return [r2(c.reloadT), w.reload || c.reloadT]; if (c.nockT > 0) return [r2(c.nockT), w.nock || c.nockT]; if (c.cd > 0 && w.ranged === 'wand') return [r2(c.cd), w.cd || c.cd]; return null; }
+  function timerOut(c) { const w = c.w; if (!c.loaded && c.reloadT > 0) return [r2(c.reloadT), c.reloadTot || w.reload || c.reloadT]; if (c.nockT > 0) return [r2(c.nockT), c.nockTot || w.nock || c.nockT]; if (c.cd > 0 && w.ranged === 'wand') return [r2(c.cd), c.cdTot || w.cd || c.cd]; return null; }
   function spawnPlayer(cl) {
     const prof = W.profiles[cl.name];
     let p = prof ? { x: prof.x, z: prof.z } : spawnPoint(0, 0, 2.5, 6.5);
     if (!prof && W.beds[cl.name]) { const b = W.structs.get(W.beds[cl.name]); if (b && b.built && b.type === 'bed') { const fx = -Math.cos(b.rot), fz = Math.sin(b.rot); for (const sd of [1, -1]) { const x = b.x + fx * 0.95 * sd, z = b.z + fz * 0.95 * sd; if (freeAt(x, z) !== null) { p = { x, z }; break; } } } else delete W.beds[cl.name]; }
     const c = new Char({ kind: 'player', name: cl.name, team: 'player', x: p.x, z: p.z, hp: 130, app: cl.app });
     if (prof) { c.inv = prof.inv.slice(0, INV_SIZE); while (c.inv.length < INV_SIZE) c.inv.push(null); Object.assign(c.equip, prof.equip); c.carry = prof.carry && prof.carry.type === 'log' ? prof.carry : null; if (prof.carry && prof.carry.type === 'branch') invAdd(c, 'branch', prof.carry.n); c.hp = Math.max(30, prof.hp || 130); if (prof.fed != null) c.fed = prof.fed; }
-    if (c.fed == null) c.fed = S.HUNGER.start; hungerStage(c);
-    c.client = cl; c.admin = !!cl.admin; cl.charId = c.id; addChar(c); applyRingHp(c); send(cl, youOut(c)); if (prof && prof.companions) for (const cm of prof.companions) spawnCompanion(c, cm); return c;
+    if (c.fed == null) c.fed = S.HUNGER.start; hungerStage(c); c.prog = progOf(cl.name); recalc(c);
+    c.client = cl; c.admin = !!cl.admin; cl.charId = c.id; addChar(c); applyRingHp(c); send(cl, youOut(c)); sendProg(c); if (prof && prof.companions) for (const cm of prof.companions) spawnCompanion(c, cm); return c;
   }
   function welcome(cl) {
     const chars = [...W.chars.values()].map(c => c.lookOut());
@@ -1928,6 +1975,7 @@ function start(opts = {}) {
     if (m.t === 'social') { socialOp(c, m); return; }
     if (m.t === 'trade') { tradeOp(c, m); return; }
     if (m.t === 'store') { storeOp(c, m); return; }
+    if (m.t === 'lvl') { const c = W.chars.get(cl.charId); if (c && c.alive) lvlOp(c, m); return; }
     if (m.t === 'in') {
       const I = c.inp; I.mx = clamp(+m.mx || 0, -1, 1); I.mz = clamp(+m.mz || 0, -1, 1); I.run = !!m.run; if (Number.isFinite(m.yaw)) I.yaw = m.yaw;
       I.blk = !!m.blk; I.bdir = DIRS.includes(m.bdir) ? m.bdir : I.bdir; if (Number.isFinite(m.seq)) I.seq = m.seq;
@@ -1983,6 +2031,7 @@ function start(opts = {}) {
       case 'time': { const h = parseFloat(a0); if (!(h >= 0 && h < 24)) return out('Usage: time <0-24>'); W.time = h; sendTime(); return out(`Time set to ${h}:00.`); }
       case 'daylen': { const m = parseFloat(a0); if (!(m >= 1 && m <= 240)) return out('Usage: daylen <minutes 1-240>'); W.dayLen = m * 60; sendTime(); return out(`A full day now lasts ${m} minutes.`); }
       case 'bag': { if (!c) return out('No character.'); const L = [...W.items.values()].filter(i => i.type === 'bag' && i.ownerName === c.name && !i.chest).sort((p, q) => (q.born || 0) - (p.born || 0)); if (!L.length) return out('You have no loot bag lying around.'); const b = L[0], f = frontPos(c, 0.9); b.x = f.x; b.z = f.z; b.y = S.terrainH(f.x, f.z) + 0.07; b.vx = b.vy = b.vz = 0; b.rest = true; b.born = W.clock; ev({ k: 'item', i: itemOut(b) }); return out(`Brought your bag (${b.inv.length} stacks) to you${L.length > 1 ? `; ${L.length - 1} older bag${L.length > 2 ? 's' : ''} still out there` : ''}.`); }
+      case 'xp': { if (!c) return out('No character.'); const v = parseInt(a0); if (!(v > 0)) return out('Usage: xp <amount>'); gainXp(c, v / (1 + ((c.mods && c.mods.xp) || 0)), 'admin', true); return out(`Gave ${v} XP.`); }
       case 'feed': { if (!c) return out('No character.'); const v = parseFloat(a0); if (!(v >= 0 && v <= 100)) return out('Usage: feed <0-100>'); c.fed = v; hungerStage(c); c.youDirty = true; return out(`Hunger set to ${v}.`); }
       case 'tp': { const x = parseFloat(args[0]), z = parseFloat(args[1]); if (!c || !Number.isFinite(x) || !Number.isFinite(z)) return out('Usage: tp <x> <z>'); c.x = clamp(x, -HALF + 1, HALF - 1); c.z = clamp(z, -HALF + 1, HALF - 1); ev({ k: 'tp', id: c.id }); return out(`Teleported to ${x}, ${z}.`); }
       case 'kill': {
@@ -2039,6 +2088,7 @@ function start(opts = {}) {
     '  tp <x> <z> / pos                          teleport / show position',
     '  bag                                       bring your latest death bag to you',
     '  feed <0-100>                              set how full you are',
+    '  xp <amount>                               give yourself experience',
     '  kill npcs | kill <name>                   kill characters',
     '  clear                                     remove dead bodies',
     '  regrow                                    regrow all trees and rocks',
@@ -2049,7 +2099,7 @@ function start(opts = {}) {
     '  who / save                                list players / save the world'
   ];
   function resetWorld() {
-    W.chars.clear(); projs.length = 0; W.structs.clear(); W.plants.clear(); W.profiles = {}; W.events = []; W.fear = [];
+    W.chars.clear(); projs.length = 0; W.structs.clear(); W.plants.clear(); W.profiles = {}; W.progress = {}; W.events = []; W.fear = [];
     W.beds = {}; freshWorld((Math.random() * 1e9) | 0); NAV.dirty = true; navBuild(); wildlifePopulate(true);
     for (const cl of clients) if (cl.joined) { welcome(cl); spawnPlayer(cl); send(cl, { t: 'msg', text: 'The world has been reset.', cls: 'info' }); }
     save();
@@ -2078,17 +2128,17 @@ function start(opts = {}) {
       moveChar(c, dt);
       if (c.roll) { c.roll.t += dt; if (c.roll.t >= ROLL.dur || c.state !== 'active') c.roll = null; }
       if (c.state === 'active' && c.frozenT <= 0 && !c.sp) updateCombat(c, dt);
-      if (c.manaDelay > 0) c.manaDelay -= dt; else if (c.mana < MANA.max) c.mana = Math.min(MANA.max, c.mana + MANA.regen * (1 + ((ringOf(c) || {}).mana || 0)) * dt);
+      if (c.manaDelay > 0) c.manaDelay -= dt; else if (c.mana < MANA.max) c.mana = Math.min(MANA.max, c.mana + MANA.regen * (1 + ((ringOf(c) || {}).mana || 0) + ((c.mods && c.mods.mana) || 0)) * dt);
       if (c.band) {
         c.band.t += dt;
         if (c.state !== 'active' || c.roll || c.climb || c.c.st === 'windup' || c.c.st === 'strike') c.band = null;
-        else if (c.band.t >= BANDAGE.dur) { c.band = null; if (invCount(c, 'bandage')) { invTake(c, 'bandage', 1); c.hp = Math.min(c.maxHp, c.hp + BANDAGE.heal); c.bleed = 0; c.youDirty = true; c.msg(`Bandaged (+${BANDAGE.heal} health, bleeding stopped).`, 'good'); ev({ k: 'heal', id: c.id, band: 1 }); } }
+        else if (c.band.t >= BANDAGE.dur / (1 + ((c.mods && c.mods.band) || 0))) { c.band = null; if (invCount(c, 'bandage')) { invTake(c, 'bandage', 1); c.hp = Math.min(c.maxHp, c.hp + BANDAGE.heal * healMul(c)); c.bleed = 0; c.youDirty = true; c.msg(`Bandaged (+${BANDAGE.heal} health, bleeding stopped).`, 'good'); ev({ k: 'heal', id: c.id, band: 1 }); } }
       }
       // stamina & vertical motion
       const moving = Math.hypot(c.vx, c.vz) > 3.4;
-      if (c.client && c.inp.run && moving && !c.crouch && c.sta > 0 && c.state === 'active') { c.sta = Math.max(0, c.sta - STA.sprint * dt); c.staDelay = 0.5; }
+      if (c.client && c.inp.run && moving && !c.crouch && c.sta > 0 && c.state === 'active') { c.sta = Math.max(0, c.sta - STA.sprint * (1 - Math.min(0.7, (c.mods && c.mods.sprint) || 0)) * dt); c.staDelay = 0.5; }
       else if (c.staDelay > 0) c.staDelay -= dt;
-      else if (c.sta < STA.max && !c.swim) c.sta = Math.min(STA.max, c.sta + (c.c.st === 'block' ? STA.regenBlock : STA.regen) * (c.buff ? 1 + c.buff.sta : 1) * (1 + ((ringOf(c) || {}).sta || 0)) * (c.hunger ? 1 + c.hunger.sta : 1) * dt);
+      else if (c.sta < STA.max && !c.swim) c.sta = Math.min(STA.max, c.sta + (c.c.st === 'block' ? STA.regenBlock : STA.regen) * (c.buff ? 1 + c.buff.sta : 1) * (1 + ((ringOf(c) || {}).sta || 0)) * (c.hunger ? 1 + c.hunger.sta : 1) * (1 + ((c.mods && c.mods.sta) || 0)) * dt);
       if (c.buff) stepBuff(c, dt); if (c.kind === 'player') stepHunger(c, dt);
       if (!c.climb && !c.mount) {
         const depth = S.waterDepth(c.x, c.z), wasSwim = c.swim; c.swim = depth > S.SWIM_DEPTH && c.alive;
@@ -2103,7 +2153,7 @@ function start(opts = {}) {
         if (c.swim && c.alive && !c.sp) { const mv = Math.hypot(c.vx, c.vz) > 0.3, busy = c.c.st !== 'idle'; if (mv || busy) { c.sta = Math.max(0, c.sta - (mv ? 3.5 : 1.5) * dt); c.staDelay = 1; } else if (c.staDelay > 0) c.staDelay -= dt; else c.sta = Math.min(STA.max, c.sta + S.SWIM.tread * (c.hunger ? 1 + c.hunger.sta : 1) * dt); if (c.sta <= 0) { c.drownT = (c.drownT || 0) + dt; if (c.drownT > 1) { c.drownT = 0; hurt(c, null, { dmg: 7, kind: 'blunt', dism: 0, knock: 0, dx: 0, dz: 0, seg: 'head', drown: 1 }); } } }
       }
       if (c.state === 'kd') { c.stateT -= dt; if (c.stateT <= 0) { c.state = 'active'; c.c.st = 'idle'; c.youDirty = true; ev({ k: 'up', t: c.id }); } }
-      if (c.alive && c.bleed > 0) { c.hp -= c.bleed * dt; c.youDirty = true; if (c.hp <= 0) die(c, c.lastHit, 0, 0, 1); }
+      if (c.alive && c.bleed > 0) { c.hp -= c.bleed * (1 - Math.min(0.8, (c.mods && c.mods.bleed) || 0)) * dt; c.youDirty = true; if (c.hp <= 0) die(c, c.lastHit, 0, 0, 1); }
       if (c.flagT > 0) { c.flagT -= dt; if (c.flagT <= 0) { c.flagT = 0; c.youDirty = true; ev({ k: 'flag', id: c.id, on: 0 }); c.msg('You are no longer flagged.', 'good'); } }
       if (!c.alive && c.sp && SPECIES[c.sp].boss) { c.deadT += dt; if (c.deadT > 20) removeChar(c); continue; }
       if (!c.alive && c.sp) { c.deadT += dt; if (c.deadT > 1.3) { const it = spawnItem(SPECIES[c.sp].carcass, c.x, 0.05, c.z, 0, 0, 0, undefined, true); it.ry = c.yaw; ev({ k: 'item', i: itemOut(it) }); removeChar(c); } continue; }
@@ -2141,7 +2191,7 @@ function start(opts = {}) {
       if (!cl.joined) continue; const me = W.chars.get(cl.charId); const vx = me ? me.x : 0, vz = me ? me.z : 0;
       const rows = []; for (const c of W.chars.values()) if (Math.abs(c.x - vx) < VIEW && Math.abs(c.z - vz) < VIEW) rows.push(charRow(c));
       const its = moving.filter(i => Math.abs(i.x - vx) < VIEW && Math.abs(i.z - vz) < VIEW).map(i => [i.id, r2(i.x), r2(i.y), r2(i.z)]);
-      const msg = { t: 's', tm: r2(W.clock), c: rows, ack: me ? me.inp.seq : 0, sta: me ? Math.round(me.sta) : 0, mana: me ? Math.round(me.mana) : 0, band: me && me.band ? r2(me.band.t / BANDAGE.dur) : 0 }; if (its.length) msg.i = its; if (events.length) msg.ev = events;
+      const msg = { t: 's', tm: r2(W.clock), c: rows, ack: me ? me.inp.seq : 0, sta: me ? Math.round(me.sta) : 0, mana: me ? Math.round(me.mana) : 0, band: me && me.band ? r2(me.band.t * (1 + ((me.mods && me.mods.band) || 0)) / BANDAGE.dur) : 0 }; if (its.length) msg.i = its; if (events.length) msg.ev = events;
       send(cl, msg);
       if (me && me.youDirty) { send(cl, youOut(me)); }
     }
@@ -2179,7 +2229,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); clearInterval(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { clearInterval(loop); save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
+  return { stop, port, world: W, save, _debug: { gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 
 module.exports = { start, VERSION };

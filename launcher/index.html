@@ -114,6 +114,15 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
 {
   // Notes for builds already installed. New release notes come from the GitHub release text.
   const LOCAL_NOTES = [
+    { v: '0.23.0', items: [
+      'Experience and levels: an XP bar sits above the hotbar. You earn XP from kills (bandits 30, zombies 18, mages 40, bosses 400, animals by size), felling trees, mining, harvesting, crafting, finishing builds and taming. Party members within 40 m get 40% of your kill and activity XP.',
+      'Each level gives 1 attribute point and 1 card draw. Press K to open your character sheet and spend them.',
+      'Attributes (all start at 5): STR adds melee damage, knockback, cheaper blocking and a little health. CON adds health and damage resistance and slows bleeding and hunger. DEX adds ranged damage, draw and reload speed, attack speed and a little move speed. INT adds spell damage, cheaper and faster spells and a little XP. WIS adds mana regen, healing received and stamina regen and slows hunger. CHR makes recruiting cheaper, companions stronger and your criminal flag shorter, and shares more XP with your party.',
+      'Class: your first card draw (at level 2) offers Fighter, Ranger or Mage. Each class has a starting bonus and its own deck of 14 cards. Fighter cards boost melee, armor and stamina. Ranger cards boost ranged combat, speed and survival. Mage cards boost spells, mana and healing.',
+      'Card draws: each later draw deals 5 face-down cards from your class deck. Turn over 3 and keep 1. Cards stack, so a second Bulwark is another +25 health.',
+      'Your level, attributes, class and cards stay with your name between sessions and after death. Dying only loses the XP you had built toward your next level.',
+      'Debug console: "xp <amount>".',
+    ] },
     { v: '0.22.0', items: [
       'Flintlocks blow a long plume of grey smoke out in front when they fire. The rifle jet is about 6 m long and the pistol about 3 m.',
       'Reload wheel: a ring around your crosshair counts down crossbow and flintlock reloads, bow nocking and wand cooldowns, with the seconds left shown underneath.',

@@ -187,6 +187,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 #connErr{color:#ff8a70;min-height:18px;margin-top:6px;font-size:13px}
 #manawrap{margin-top:4px}#manabar{height:6px;background:rgba(0,0,0,.55);border:1px solid var(--line);border-radius:2px;overflow:hidden}
 #manafill{height:100%;width:100%;background:linear-gradient(90deg,#1e3f8a,#5aa0ff);transition:width .1s}
+#xpwrap{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);width:440px;display:flex;align-items:center;gap:7px;z-index:5;pointer-events:auto}#xplv{font:700 11px Georgia,serif;letter-spacing:.1em;color:var(--gold2);text-shadow:0 1px 2px #000;min-width:38px}#xpbar{flex:1;height:5px;background:rgba(0,0,0,.6);border:1px solid var(--line);border-radius:2px;overflow:hidden}#xpfill{height:100%;width:0;background:linear-gradient(90deg,#7a5a1a,#f3d998);transition:width .4s}#xpbadge{white-space:nowrap;font:600 11px system-ui;color:#f3d998;background:rgba(40,30,10,.85);border:1px solid var(--gold2);border-radius:3px;padding:2px 7px;animation:xpglow 1.4s ease-in-out infinite}@keyframes xpglow{50%{box-shadow:0 0 12px rgba(243,217,152,.6)}}
+#charPanel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:900px;max-width:96vw;max-height:88vh;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.7);pointer-events:auto;z-index:8;font:13px system-ui;color:#e8e0cc}#charPanel h3{margin:0;padding:10px 14px;font:normal 15px Georgia,serif;letter-spacing:.1em;color:var(--gold2);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}#charPanel .dim{color:var(--dim);font-weight:400}#chBody{display:flex;gap:16px;padding:10px 14px 14px;overflow-y:auto}#chLeft{width:330px;flex:none}#chRight{flex:1;min-width:0}
+.chsec{font:600 11px system-ui;letter-spacing:.08em;color:var(--gold2);margin:10px 0 5px;display:flex;justify-content:space-between}.chsec .pts{color:#8ae07a;letter-spacing:0}.attr{display:grid;grid-template-columns:36px 26px 26px 1fr;align-items:center;gap:4px;padding:3px 0;border-bottom:1px solid rgba(255,255,255,.05)}.attr .an{font-weight:700;color:#f3d998}.attr .av{font:700 15px Georgia,serif;text-align:center}.attr .ad{font-size:11px;color:var(--dim)}.attr .plus{padding:0 6px}.bon{font-size:12px;line-height:1.5;color:#cfe8c0}.owned{display:flex;flex-wrap:wrap;gap:4px}.oc{font-size:11px;padding:2px 6px;border:1px solid var(--line);border-radius:3px;background:rgba(0,0,0,.3);cursor:help}
+.hand{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;padding-top:6px}.card{width:150px;height:210px;border-radius:8px;border:1px solid var(--gold2);display:flex;flex-direction:column;padding:10px;box-sizing:border-box;position:relative;transition:transform .15s}.card.back{background:repeating-linear-gradient(45deg,#2a1e12 0 8px,#33251a 8px 16px);align-items:center;justify-content:center;color:var(--gold2)}.card.back .sig{font-size:40px;opacity:.7}.card.back .cb{font:600 11px system-ui;margin-top:8px;letter-spacing:.08em}.card.back.can{cursor:pointer}.card.back.can:hover{transform:translateY(-6px);box-shadow:0 0 16px rgba(243,217,152,.5)}.card.back.flipping{opacity:.5}
+.card.face{background:linear-gradient(180deg,#2e2416,#1a140c)}.card.face .ct{font:700 15px Georgia,serif;color:#f3d998;margin-bottom:8px}.card.face .cd{font-size:12px;line-height:1.45;flex:1}.card.face .have{font-size:10px;color:var(--dim);margin-bottom:4px}.card.face button{align-self:stretch}.card.deck-fighter,.card.cls-fighter{border-color:#d07a50}.card.deck-ranger,.card.cls-ranger{border-color:#7ac060}.card.deck-mage,.card.cls-mage{border-color:#7a9aff}.card.cls{width:200px;height:230px}.drawrow{display:flex;gap:10px;align-items:center;padding:6px 0}
 #hotbar{position:fixed;left:50%;bottom:44px;transform:translateX(-50%);display:flex;gap:5px;z-index:5;pointer-events:auto}
 #hotbar .hb{width:50px;height:50px;background:rgba(0,0,0,.5);border:1px solid var(--line);border-radius:3px;position:relative;cursor:pointer}
 #hotbar .hb img{width:100%;height:100%;display:block}#hotbar .hb.eq{border-color:var(--gold2);box-shadow:0 0 0 1px var(--gold2) inset}
@@ -222,7 +227,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
   <div id="feed"></div>
   <div id="chatLog"></div>
   <div id="prompt"></div>
-  <div id="bottomhint"><kbd>WASD</kbd>move <kbd>Space</kbd>jump/climb <kbd>Ctrl</kbd>×2 roll <kbd>R</kbd>hold: draw/sheathe <kbd>LMB</kbd>attack <kbd>RMB</kbd>block <kbd>E</kbd>gather <kbd>F</kbd>use <kbd>C</kbd>kick <kbd>1</kbd>-<kbd>8</kbd>hotbar <kbd>I</kbd>inventory &amp; crafting <kbd>M</kbd>map <kbd>Esc</kbd>menu <kbd>H</kbd>help</div>
+  <div id="bottomhint"><kbd>WASD</kbd>move <kbd>Space</kbd>jump/climb <kbd>Ctrl</kbd>×2 roll <kbd>R</kbd>hold: draw/sheathe <kbd>LMB</kbd>attack <kbd>RMB</kbd>block <kbd>E</kbd>gather <kbd>F</kbd>use <kbd>C</kbd>kick <kbd>1</kbd>-<kbd>8</kbd>hotbar <kbd>I</kbd>inventory &amp; crafting <kbd>K</kbd>character <kbd>M</kbd>map <kbd>Esc</kbd>menu <kbd>H</kbd>help</div>
   <div id="actbar" class="hidden"><span id="actlbl"></span><div class="b"><i id="actfill"></i></div></div>
   <div id="netinfo"></div>
   <div id="reticle"><div class="ar up"></div><div class="ar down"></div><div class="ar left"></div><div class="ar right"></div><div class="ring"></div><div class="core"></div><svg id="rlw" viewBox="0 0 76 76"><circle class="bg" cx="38" cy="38" r="33"/><circle class="fg" cx="38" cy="38" r="33" stroke-dasharray="207.3" stroke-dashoffset="0"/></svg><div id="rlt"></div></div>
@@ -254,7 +259,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 <div id="console" class="hidden"><div id="conMain"><div id="conLeft"><div id="conLog"></div><input id="conInput" autocomplete="off" spellcheck="false" placeholder="Enter access code or command"></div>
   <div id="dbg" class="hidden"><div class="tabs"><span data-tab="spawn" class="on">Spawn &amp; world</span><span data-tab="items">Items</span></div>
     <div id="dbgSpawn"></div><div id="dbgItems" class="hidden"></div><div class="hint">Click to use. Items: click gives 1, Shift+click gives 5. Hold Alt and move the mouse to turn the camera (V resets it).</div></div></div></div>
-<div id="hotbar" class="hidden"></div>
+<div id="hotbar" class="hidden"></div><div id="xpwrap" class="hidden"><span id="xplv">LV 1</span><div id="xpbar"><div id="xpfill"></div></div><span id="xpbadge" class="hidden"></span></div><div id="charPanel" class="hidden"><h3><span id="chHead">CHARACTER</span><span style="cursor:pointer" id="chClose">✕</span></h3><div id="chBody"><div id="chLeft"></div><div id="chRight"></div></div></div>
 <div id="menu" class="overlay hidden"><div class="card">
   <h2>SUNDER</h2>
   <h4>Display</h4>
@@ -2820,6 +2825,7 @@ function onEvent(e) {
     case 'heal': { const t = Net.chars.get(e.id); if (!t) break; const c = t.c; if (e.from || e.band) { SFX.heal(c.joints.pelvis); for (let i = 0; i < (e.band ? 10 : 22); i++) FXS.spawn(c.joints.pelvis, rand(-0.6, 0.6), rand(0.6, 2.4), rand(-0.6, 0.6), e.band ? 0xf0e8d0 : 0x80ffb0, rand(0.35, 0.7), -1); const a = e.from && Net.chars.get(e.from); if (a && a !== t) { const A = a.c.joints.haR, B = c.joints.sternum; for (let i = 0; i < 16; i++) { const q = new V3().lerpVectors(A, B, i / 16); FXS.spawn(q, rand(-0.3, 0.3), rand(0.2, 1), rand(-0.3, 0.3), 0x80ffb0, rand(0.25, 0.45), -1); } } break; } c.missing.clear(); c.stumps = []; c.downed = false; c.rebuild(); if (c.state === 'ragdoll') c.getUp(); for (let i = 0; i < 24; i++) FXS.spawn(c.joints.pelvis, rand(-1, 1), rand(0.5, 3), rand(-1, 1), 0x80ffc0, rand(0.4, 0.9)); break; }
     case 'tp': { if (e.id === Net.myId) { Net.hist = []; Net.climb = null; Net.roll = null; } break; }
     case 'splash': { splashAt(e.x, e.z, !!e.big); break; }
+    case 'lvlup': { const t = Net.chars.get(e.id); if (!t) break; const p = t.c.pos.clone(); p.y = GH(p.x, p.z) + 0.2; for (let i = 0; i < 60; i++) { const a = i / 60 * 6.28; FXS.spawn(p, Math.cos(a) * 2.2, rand(1.5, 4), Math.sin(a) * 2.2, pick([0xf3d998, 0xffe8a0, 0xffffff]), rand(0.8, 1.4), 1.5); } SFX.tone({ f: 523, f2: 1046, dur: 0.6, v: 0.25, type: 'triangle', pos: p }); SFX.tone({ f: 659, f2: 1318, dur: 0.7, v: 0.18, type: 'sine', pos: p, a: 0.08 }); if (e.id === Net.myId) feed(`Level ${e.lvl}! Press K to spend your point and draw a card.`, 'good'); break; }
     case 'zdust': { const p = new V3(e.x, GH(e.x, e.z) + (e.burn ? 1.0 : 0.15), e.z); if (e.burn) { fireBurst(p, 6, 1.2); for (let i = 0; i < 4; i++) FXS.spawn(p, rand(-0.6, 0.6), rand(1, 2.5), rand(-0.6, 0.6), 0x3a3632, rand(0.8, 1.4), -0.5); break; }
       for (let i = 0; i < (e.rise ? 26 : 16); i++) FXS.spawn(p, rand(-1.6, 1.6), rand(0.6, 2.8), rand(-1.6, 1.6), pick([0x4a3a28, 0x5a4a34, 0x2a2622]), rand(0.5, 1.1), 7);
       if (e.rise) { SFX.noise({ dur: 0.9, f: 220, f2: 90, q: 1.2, v: 0.5, pos: p, a: 0.08 }); SFX.tone({ f: 95, f2: 70, dur: 1.1, v: 0.22, type: 'sawtooth', pos: p, a: 0.2 }); } else SFX.noise({ dur: 0.5, f: 300, f2: 120, q: 1, v: 0.35, pos: p }); break; }
@@ -2882,6 +2888,7 @@ function onMsg(m) {
   switch (m.t) {
     case 'req': Social.request(m); break;
     case 'party': Social.onParty(m); break;
+    case 'prog': Level.onProg(m); break;
     case 'duel': Social.onDuel(m); break;
     case 'trade': Social.onTrade(m); break;
     case 'welcome':
@@ -3974,11 +3981,12 @@ addEventListener('keydown', e => {
   const y = Net.you;
   switch (e.code) {
     case 'KeyI': case 'Tab': UI.toggleInv(); break;
-    case 'Escape': if (UI.storeId) UI.closeStore(); else if (Social.mapOpen) Social.toggleMap(false); else if (Social.menuFor) Social.closeMenu(); else if (UI.lootOpen) UI.closeLoot(); else if (Build.type) Build.cancel(); else if (UI.fireId) UI.closeFire(); else if (G.invOpen) UI.toggleInv(false); else if (UI.craftOpen) UI.toggleCraft(false); else if (!$('helpPanel').classList.contains('hidden')) $('helpPanel').classList.add('hidden'); else Menu.toggle(true); break;
+    case 'Escape': if (Level.open) Level.toggle(false); else if (UI.storeId) UI.closeStore(); else if (Social.mapOpen) Social.toggleMap(false); else if (Social.menuFor) Social.closeMenu(); else if (UI.lootOpen) UI.closeLoot(); else if (Build.type) Build.cancel(); else if (UI.fireId) UI.closeFire(); else if (G.invOpen) UI.toggleInv(false); else if (UI.craftOpen) UI.toggleCraft(false); else if (!$('helpPanel').classList.contains('hidden')) $('helpPanel').classList.add('hidden'); else Menu.toggle(true); break;
     case 'KeyC': if (!G.invOpen) queueAction('kick', 1); break;
     case 'KeyH': $('helpPanel').classList.toggle('hidden'); break;
     case 'KeyV': G.camYaw = 0; break;
     case 'KeyM': Social.toggleMap(); break;
+    case 'KeyK': Level.toggle(); break;
     case 'KeyR': if (y && y.dead) send({ t: 'respawn' }); else if (Build.type) Build.turn(); else Net.rHold = 0.0001; break;
     case 'ControlLeft': case 'ControlRight': { const t = performance.now(); if (t - (Net.ctrlT || 0) < 300) { tryRoll(); Net.ctrlT = 0; } else Net.ctrlT = t; break; }
     case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': case 'Digit5': case 'Digit6': case 'Digit7': case 'Digit8': Hotbar.use(+e.code.slice(5) - 1); break;
@@ -4131,6 +4139,55 @@ $('tAccept').onclick = () => send({ t: 'trade', op: 'accept' }); $('tCancel').on
 $('mapClose').onclick = () => Social.toggleMap(false);
 addEventListener('keyup', e => { if (e.code === 'KeyF') Social.fUp(); });
 setInterval(() => Social.step(), 50);
+
+/* ================= LEVELS: XP bar, character sheet, attribute points and card drafts ================= */
+const Level = {
+  p: null, open: false,
+  onProg(m) {
+    const was = this.p; this.p = m; this.bar();
+    if (this.open) this.render();
+  },
+  bar() {
+    const p = this.p, el = $('xpwrap'); if (!p) return; el.classList.remove('hidden');
+    $('xplv').textContent = 'LV ' + p.lvl; $('xpfill').style.width = (p.max ? 100 : Math.min(100, p.xp / p.need * 100)) + '%';
+    el.title = p.max ? 'Max level' : `${p.xp} / ${p.need} XP to level ${p.lvl + 1}`;
+    const todo = (p.pts || 0) + (p.draws || 0); const b = $('xpbadge'); b.classList.toggle('hidden', !todo); b.innerHTML = `<kbd>K</kbd> ${p.pts ? p.pts + ' point' + (p.pts > 1 ? 's' : '') : ''}${p.pts && p.draws ? ' · ' : ''}${p.draws ? p.draws + ' card' + (p.draws > 1 ? 's' : '') : ''}`;
+  },
+  toggle(on) { this.open = on === undefined ? !this.open : on; $('charPanel').classList.toggle('hidden', !this.open); if (this.open) { Input.lDown = Input.rDown = false; this.render(); } },
+  render() {
+    const p = this.p; if (!p) return; const A = SH.ATTRS, cls = p.cls && SH.CLASSES[p.cls];
+    $('chHead').innerHTML = `<b>Level ${p.lvl}</b>${cls ? ' ' + cls.name : ''} <span class="dim">${p.max ? 'max level' : `${p.xp} / ${p.need} XP`}</span>`;
+    let h = `<div class="chsec">ATTRIBUTES ${p.pts ? `<span class="pts">${p.pts} point${p.pts > 1 ? 's' : ''} to spend</span>` : ''}</div>`;
+    for (const k in A) { const v = p.attrs[k], d = v - SH.BASE_ATTR; h += `<div class="attr" title="${escH(A[k].desc)}"><span class="an">${A[k].short}</span><span class="av">${v}</span>${p.pts ? `<button class="mini plus" data-attr="${k}">+</button>` : '<span class="plus"></span>'}<span class="ad">${escH(SH.describeMods(Object.fromEntries(Object.entries(A[k].per).map(([q, x]) => [q, x]))))} per point</span></div>`; }
+    h += `<div class="chsec">YOUR BONUSES</div><div class="bon">${escH(SH.describeMods(p.mods)) || '<span class="dim">None yet</span>'}</div>`;
+    const owned = {}; for (const id of p.cards) owned[id] = (owned[id] || 0) + 1;
+    h += `<div class="chsec">CARDS</div><div class="owned">${Object.keys(owned).length ? Object.entries(owned).map(([id, n]) => `<span class="oc" title="${escH(SH.CARDS[id].desc)}">${escH(SH.CARDS[id].name)}${n > 1 ? ' ×' + n : ''}</span>`).join('') : '<span class="dim">No cards yet. You draw one each level.</span>'}</div>`;
+    $('chLeft').innerHTML = h;
+    // the draft
+    let d = ''; const hand = p.hand;
+    if (hand) {
+      const up = new Map(hand.up); const flipsLeft = hand.cls ? 0 : SH.XPL.flips - hand.up.length;
+      d += `<div class="chsec">${hand.cls ? 'CHOOSE YOUR CLASS' : flipsLeft ? `TURN OVER ${flipsLeft} MORE CARD${flipsLeft > 1 ? 'S' : ''}` : 'CHOOSE ONE CARD'}</div><div class="hand">`;
+      for (let i = 0; i < hand.n; i++) { const id = up.get(i);
+        if (!id) { d += `<div class="card back ${flipsLeft ? 'can' : ''}" data-flip="${i}"><div class="sig">✦</div><div class="cb">${flipsLeft ? 'Turn over' : ''}</div></div>`; continue; }
+        const C = hand.cls ? SH.CLASSES[id] : SH.CARDS[id]; const n = hand.cls ? 0 : p.cards.filter(x => x === id).length;
+        d += `<div class="card face ${hand.cls ? 'cls cls-' + id : 'deck-' + C.deck}"><div class="ct">${escH(C.name)}</div><div class="cd">${escH(hand.cls ? C.desc + ' Class bonus: ' + SH.describeMods(C.mods) + '.' : C.desc)}</div>${n ? `<div class="have">You have ${n}</div>` : ''}<button class="mini" data-pick="${i}" ${!hand.cls && flipsLeft ? 'disabled' : ''}>Choose</button></div>`; }
+      d += '</div>';
+    } else if (p.draws > 0) d += `<div class="chsec">CARD DRAW</div><div class="drawrow"><button id="chDraw">${p.cls ? `Draw ${SH.XPL.handSize} cards` : 'Choose a class'}</button><span class="dim">${p.draws} draw${p.draws > 1 ? 's' : ''} waiting${p.cls ? ` · turn over ${SH.XPL.flips}, keep 1` : ''}</span></div>`;
+    else d += `<div class="chsec">CARD DRAW</div><div class="dim" style="padding:6px 0">${p.cls ? `You draw from the ${SH.CLASSES[p.cls].name.toLowerCase()} deck each time you level up.` : 'At level 2 you choose a class: Fighter, Ranger or Mage.'}</div>`;
+    $('chRight').innerHTML = d;
+  },
+  init() {
+    $('charPanel').addEventListener('click', e => {
+      const t = e.target; if (t.id === 'chClose') return this.toggle(false);
+      if (t.dataset.attr) return send({ t: 'lvl', op: 'attr', a: t.dataset.attr });
+      if (t.id === 'chDraw') return send({ t: 'lvl', op: 'draw' });
+      if (t.dataset.pick != null) return send({ t: 'lvl', op: 'pick', i: +t.dataset.pick });
+      const f = t.closest('[data-flip]'); if (f && f.classList.contains('can')) { f.classList.add('flipping'); send({ t: 'lvl', op: 'flip', i: +f.dataset.flip }); }
+    });
+  }
+};
+Level.init();
 
 </script>
 </body>

@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 18;
+  const PROTOCOL = 19;
   const INV_SIZE = 24;
   const HALF = 150;           // world is 300 x 300 m
   const SPAWN_R = 12;         // clear area around the origin
@@ -678,7 +678,73 @@
     { at: 10, name: 'Starving', sta: -0.5, dmg: -0.15, speed: -0.06, msg: 'You are starving: weaker, slower, and short of breath. Eat something.' },
     { at: 0, name: 'Famished', sta: -0.7, dmg: -0.3, speed: -0.15, hurt: 0.5, floor: 0.2, msg: 'You are famished and wasting away. Eat now!' }] };
   const SWIM = { tread: 6, dmg: 0.75 };
-  const SHARED = { HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  /* ---------------- levels, attributes and cards ---------------- */
+  // every effect is a "mod": fractions unless noted (hp is flat health)
+  const MOD_TEXT = {
+    dmg: ['all damage', '%'], melee: ['melee damage', '%'], ranged: ['bow and crossbow damage', '%'], gun: ['flintlock damage', '%'], magic: ['spell damage', '%'],
+    res: ['less damage taken', '%'], hp: ['max health', ''], sta: ['stamina regen', '%'], mana: ['mana regen', '%'], speed: ['move speed', '%'],
+    draw: ['bow draw speed', '%'], reload: ['reload speed', '%'], atk: ['attack speed', '%'], cdr: ['shorter spell cooldowns', '%'], cost: ['cheaper spells', '%'],
+    block: ['cheaper blocking', '%'], knock: ['knockback', '%'], bleed: ['slower bleeding', '%'], leech: ['of melee damage heals you', '%'], hunger: ['slower hunger', '%'],
+    sprint: ['cheaper sprinting and rolling', '%'], keep: ['more arrows recovered', '%'], save: ['chance to not use ammo', '%'], xp: ['experience', '%'], heal: ['healing received', '%'],
+    fire: ['fire spell damage', '%'], storm: ['lightning damage', '%'], frost: ['longer freezes', '%'], force: ['force push strength', '%'], kdres: ['chance to shrug off knockdowns', '%'],
+    hold: ['less stamina to hold a drawn bow', '%'], price: ['cheaper recruiting', '%'], comp: ['companion health and damage', '%'], flag: ['shorter criminal flag', '%'],
+    shield: ['of damage taken drains mana instead', '%'], rage: ['melee damage below 40% health', '%'], exec: ['damage to foes below 30% health', '%'], beast: ['damage to animals and monsters', '%'],
+    far: ['ranged damage beyond 15 m', '%'], party: ['XP shared with your party', '%'], band: ['faster bandaging', '%']
+  };
+  const BASE_ATTR = 5;
+  const ATTRS = {
+    str: { name: 'Strength', short: 'STR', per: { melee: 0.03, knock: 0.04, block: 0.02, hp: 2 }, desc: 'Melee damage, knockback, cheaper blocking, a little health.' },
+    con: { name: 'Constitution', short: 'CON', per: { hp: 6, res: 0.01, bleed: 0.04, hunger: 0.03 }, desc: 'Health, toughness, slower bleeding and hunger.' },
+    dex: { name: 'Dexterity', short: 'DEX', per: { ranged: 0.03, draw: 0.03, reload: 0.03, atk: 0.02, speed: 0.006 }, desc: 'Ranged damage, draw and reload speed, attack speed, a little move speed.' },
+    int: { name: 'Intelligence', short: 'INT', per: { magic: 0.04, cost: 0.02, cdr: 0.02, xp: 0.01 }, desc: 'Spell damage, cheaper and faster spells, a little experience.' },
+    wis: { name: 'Wisdom', short: 'WIS', per: { mana: 0.05, heal: 0.03, sta: 0.02, hunger: 0.02 }, desc: 'Mana regen, healing received, stamina regen, slower hunger.' },
+    chr: { name: 'Charisma', short: 'CHR', per: { price: 0.03, comp: 0.04, flag: 0.04, party: 0.05 }, desc: 'Cheaper recruiting, stronger companions, shorter criminal flag, more XP for your party.' }
+  };
+  const CLASSES = {
+    fighter: { name: 'Fighter', desc: 'Steel and grit. Fighter cards make melee, armor and stamina stronger.', mods: { melee: 0.1, hp: 10, block: 0.1 } },
+    ranger: { name: 'Ranger', desc: 'Bows, crossbows and powder. Ranger cards make ranged combat, speed and survival stronger.', mods: { ranged: 0.1, gun: 0.05, draw: 0.05, speed: 0.03 } },
+    mage: { name: 'Mage', desc: 'Wands and will. Mage cards make spells, mana and healing stronger.', mods: { magic: 0.1, mana: 0.15, cost: 0.05 } }
+  };
+  const CARDS = {
+    // fighter
+    brawler: { deck: 'fighter', name: "Brawler's Grip", mods: { melee: 0.12 } }, ironhide: { deck: 'fighter', name: 'Iron Hide', mods: { res: 0.08 } },
+    secondbreath: { deck: 'fighter', name: 'Deep Lungs', mods: { sta: 0.2 } }, shieldwall: { deck: 'fighter', name: 'Shieldwall', mods: { block: 0.25 } },
+    heavyhands: { deck: 'fighter', name: 'Heavy Hands', mods: { knock: 0.25, melee: 0.04 } }, thickblood: { deck: 'fighter', name: 'Thick Blood', mods: { bleed: 0.3, hp: 10 } },
+    berserker: { deck: 'fighter', name: 'Berserker', mods: { rage: 0.25 } }, quickstrikes: { deck: 'fighter', name: 'Quick Strikes', mods: { atk: 0.1 } },
+    bulwark: { deck: 'fighter', name: 'Bulwark', mods: { hp: 25 } }, executioner: { deck: 'fighter', name: 'Executioner', mods: { exec: 0.25 } },
+    bloodthirst: { deck: 'fighter', name: 'Bloodthirst', mods: { leech: 0.06 } }, surefoot: { deck: 'fighter', name: 'Sure-footed', mods: { kdres: 0.4 } },
+    marathon: { deck: 'fighter', name: 'Marathon', mods: { sprint: 0.25 } }, veteran: { deck: 'fighter', name: 'Veteran', mods: { dmg: 0.05, res: 0.04 } },
+    // ranger
+    steadyaim: { deck: 'ranger', name: 'Steady Aim', mods: { ranged: 0.15 } }, quickdraw: { deck: 'ranger', name: 'Quick Draw', mods: { draw: 0.15 } },
+    nimble: { deck: 'ranger', name: 'Nimble Fingers', mods: { reload: 0.15 } }, fletcher: { deck: 'ranger', name: "Fletcher's Luck", mods: { keep: 0.25 } },
+    fleet: { deck: 'ranger', name: 'Fleet-footed', mods: { speed: 0.06 } }, deadeye: { deck: 'ranger', name: 'Deadeye', mods: { far: 0.2 } },
+    lightstep: { deck: 'ranger', name: 'Light Step', mods: { sprint: 0.2, speed: 0.02 } }, hunter: { deck: 'ranger', name: 'Hunter', mods: { beast: 0.25 } },
+    survivor: { deck: 'ranger', name: 'Survivor', mods: { hunger: 0.25, heal: 0.05 } }, strongarms: { deck: 'ranger', name: 'Strong Arms', mods: { hold: 0.4 } },
+    evasion: { deck: 'ranger', name: 'Evasion', mods: { res: 0.06, sprint: 0.1 } }, medic: { deck: 'ranger', name: 'Field Medic', mods: { heal: 0.3, band: 0.3 } },
+    pouch: { deck: 'ranger', name: 'Ammo Pouch', mods: { save: 0.3 } }, powder: { deck: 'ranger', name: 'Powder Monkey', mods: { gun: 0.15, reload: 0.1 } },
+    // mage
+    focus: { deck: 'mage', name: 'Arcane Focus', mods: { magic: 0.15 } }, deepwell: { deck: 'mage', name: 'Deep Well', mods: { mana: 0.25 } },
+    quickcast: { deck: 'mage', name: 'Quick Casting', mods: { cdr: 0.15 } }, frugal: { deck: 'mage', name: 'Frugal Magic', mods: { cost: 0.15 } },
+    pyro: { deck: 'mage', name: 'Pyromancer', mods: { fire: 0.25 } }, stormcall: { deck: 'mage', name: 'Stormcaller', mods: { storm: 0.25 } },
+    frostbind: { deck: 'mage', name: 'Frostbinder', mods: { frost: 0.4 } }, forcemaster: { deck: 'mage', name: 'Forcemaster', mods: { force: 0.3 } },
+    healgift: { deck: 'mage', name: "Healer's Gift", mods: { heal: 0.25 } }, manashield: { deck: 'mage', name: 'Mana Shield', mods: { shield: 0.15 } },
+    scholar: { deck: 'mage', name: 'Scholar', mods: { xp: 0.15 } }, ward: { deck: 'mage', name: 'Arcane Ward', mods: { res: 0.06, mana: 0.1 } },
+    battlemage: { deck: 'mage', name: 'Battle Mage', mods: { melee: 0.1, magic: 0.08 } }, ley: { deck: 'mage', name: 'Leyline', mods: { mana: 0.12, cdr: 0.06 } }
+  };
+  const describeMods = m => Object.entries(m || {}).filter(([k, v]) => v && MOD_TEXT[k]).map(([k, v]) => { const [t, u] = MOD_TEXT[k]; return (v > 0 ? '+' : '') + (u === '%' ? Math.round(v * 100) + '%' : Math.round(v)) + ' ' + t; }).join(', ');
+  for (const id in CARDS) CARDS[id].desc = describeMods(CARDS[id].mods);
+  const XPL = { max: 40, need: L => Math.round(80 * Math.pow(L, 1.6)), handSize: 5, flips: 3,
+    kill: { bandit: 30, archer: 30, mage: 40, guard: 35, knight: 400, zombie: 18, civ: 5, player: 60, rabbit: 4, chicken: 3, deer: 10, horse: 12, lion: 40, boss: 400 },
+    act: { tree: 8, rock: 6, ore: 2, harvest: 1, craft: 3, build: 4, tame: 25, cook: 2 } };
+  /* sum every source of mods: attributes (relative to 5), class, cards, and anything extra (race, abilities) */
+  function calcMods(p, extra) {
+    const m = {}; const add = (o, k = 1) => { for (const x in o || {}) m[x] = (m[x] || 0) + o[x] * k; };
+    if (p) { for (const a in ATTRS) add(ATTRS[a].per, ((p.attrs && p.attrs[a]) != null ? p.attrs[a] : BASE_ATTR) - BASE_ATTR); if (p.cls && CLASSES[p.cls]) add(CLASSES[p.cls].mods); for (const id of p.cards || []) if (CARDS[id]) add(CARDS[id].mods); }
+    for (const e of extra || []) add(e);
+    if (m.res) m.res = Math.min(0.6, m.res); if (m.cdr) m.cdr = Math.min(0.6, m.cdr); if (m.cost) m.cost = Math.min(0.7, m.cost); if (m.shield) m.shield = Math.min(0.5, m.shield);
+    return m;
+  }
+  const SHARED = { MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

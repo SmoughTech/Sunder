@@ -347,6 +347,13 @@ defItem('giant_tooth', { name: "Giant's Tooth", slot: null, cat: 'Trophy', desc:
 defItem('eye_lens', { name: 'Giant Eye Lens', slot: null, cat: 'Trophy', desc: 'It still seems to follow you.' });
 defItem('centaur_hoof', { name: 'Centaur Hoof', slot: null, cat: 'Trophy', desc: 'Shod in iron, scarred from battle.' });
 defItem('knight_sigil', { name: "Black Knight's Sigil", slot: null, cat: 'Trophy', desc: 'Cut from the Black Knight\'s surcoat.' });
+defItem('iron_rod', { name: 'Iron Rod', slot: null, cat: 'Metal', desc: 'Shafts for iron arrows and bolts.' });
+defItem('arrow_crude', { name: 'Crude Arrow', slot: null, cat: 'Ammo', desc: 'For bows. Flies wild and hits soft.' });
+defItem('arrow_feather', { name: 'Fletched Arrow', slot: null, cat: 'Ammo', desc: 'For bows. Accurate.' });
+defItem('arrow_iron', { name: 'Iron Arrow', slot: null, cat: 'Ammo', desc: 'For bows. Accurate and hits 30% harder.' });
+defItem('bolt_crude', { name: 'Crude Bolt', slot: null, cat: 'Ammo', desc: 'For crossbows. Flies wild.' });
+defItem('bolt_feather', { name: 'Fletched Bolt', slot: null, cat: 'Ammo', desc: 'For crossbows. Accurate.' });
+defItem('bolt_iron', { name: 'Iron Bolt', slot: null, cat: 'Ammo', desc: 'For crossbows. Accurate and hits 30% harder.' });
 defItem('cauldron', { name: 'Cauldron', slot: null, cat: 'Cooking', desc: 'Open a campfire (F) and hang this over it to cook soups and stews.' });
 defItem('clay', { name: 'Clay', slot: null, cat: 'Resource', desc: 'Dug from reddish clay banks along rivers and lakes (F). Mold it into bricks and roof tiles.' });
 defItem('raw_brick', { name: 'Unfired Brick', slot: null, cat: 'Resource', desc: 'Soft clay brick. Fire it in a brick kiln.' });
@@ -605,6 +612,8 @@ function resourceModel(id) {
   else if (id === 'eye_lens') { const l = mk(sph(0.07, 12), mat(0xb8a0e8, { rough: 0.1, emissive: 0x4a2a8a }), 0, 0.04, 0); l.scale.y = 0.45; g.add(l); }
   else if (id === 'centaur_hoof') { g.add(mk(cyl(0.06, 0.075, 0.08, 8), mat(0x2a2420), 0, 0.04, 0)); g.add(mk(cyl(0.077, 0.077, 0.015, 8), mat(0x6a6c72, { metal: 0.6 }), 0, 0.01, 0)); }
   else if (id === 'knight_sigil') { g.add(mk(box(0.16, 0.01, 0.2), mat(0x1a1a1e), 0, 0.005, 0)); g.add(mk(box(0.07, 0.012, 0.07), mat(0xa02a22), 0, 0.012, 0)); }
+  else if (/^(arrow|bolt)_/.test(id) || id === 'iron_rod') { const bolt = id.startsWith('bolt'), iron = /iron/.test(id), L = id === 'iron_rod' ? 0.4 : bolt ? 0.36 : 0.6;
+    for (let i = 0; i < 3; i++) { const sh = mk(cyl(0.008, 0.008, L, 4), mat(iron ? 0x6a6c72 : 0x8a6a44, iron ? { metal: 0.6 } : {}), 0, 0.012 + i * 0.012, (i - 1) * 0.025); sh.rotation.z = Math.PI / 2; g.add(sh); if (id === 'iron_rod') continue; const hd = mk(cone(0.016, 0.05, 4), mat(iron ? 0x55575c : 0x7d7a74), L / 2 + 0.02, 0.012 + i * 0.012, (i - 1) * 0.025); hd.rotation.z = -Math.PI / 2; g.add(hd); if (!/crude/.test(id)) { const f = mk(box(0.07, 0.002, 0.03), mat(0xe8e0d0), -L / 2 + 0.04, 0.02 + i * 0.012, (i - 1) * 0.025); g.add(f); } } }
   else if (id === 'cauldron') { g.add(mk(GEOS.potG || (GEOS.potG = new THREE.SphereGeometry(0.26, 12, 8, 0, Math.PI * 2, Math.PI * 0.35, Math.PI * 0.65)), mat(0x2a2a2e, { metal: 0.5, rough: 0.6 }), 0, 0.26, 0)); }
   else if (id === 'clay') { const c = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x9a6448, { rough: 1 })); c.scale.set(0.08, 0.05, 0.07); c.position.y = 0.03; g.add(c); const c2 = mk(GEOS.ico, mat(0x8a5a40, { rough: 1 })); c2.scale.set(0.05, 0.04, 0.05); c2.position.set(0.06, 0.03, 0.03); g.add(c2); }
   else if (id === 'raw_brick' || id === 'brick') { const m = mat(id === 'brick' ? 0xa4573c : 0x9a7058, { rough: 1 }); for (let i = 0; i < 2; i++) { const b = mk(box(0.22, 0.065, 0.1), m, 0, 0.033 + i * 0.066, 0); b.rotation.y = i * 0.15; g.add(b); } }

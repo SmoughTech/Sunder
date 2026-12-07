@@ -119,7 +119,7 @@ const Shots = {
     if (e.type === 'arrow' || e.type === 'bolt') mesh = arrowMesh(e.type === 'bolt');
     else if (e.type === 'boulder') { mesh = new THREE.Group(); const b = mk(new THREE.DodecahedronGeometry(0.55, 0), mat(0x7d7a74, { rough: 1 })); b.castShadow = true; mesh.add(b); }
     else if (e.type === 'spark') { mesh = new THREE.Group(); mesh.add(mk(sph(0.16, 10), mat(0xd0c0ff, { emissive: 0x8a6aff }))); mesh.add(glowSprite(0x9a7aff, 1.3)); }
-    else if (e.type === 'fire') { mesh = new THREE.Group(); mesh.add(mk(sph(0.12, 10), mat(0xffa040, { emissive: 0xff6a1a }))); mesh.add(glowSprite(0xff7a2a, 1.0)); }
+    else if (e.type === 'fire') { mesh = new THREE.Group(); mesh.add(mk(sph(0.07, 8), mat(0xffa040, { emissive: 0xff6a1a }))); mesh.add(glowSprite(0xff7a2a, 0.55)); }
     else { mesh = new THREE.Group(); const c = mk(cone(0.05, 0.32, 6), MAT_ICE); c.position.y = -0.16; mesh.add(c); mesh.add(glowSprite(0x8fe3ff, 0.5)); }
     const s = { id: e.id, type: e.type, mesh, pos: new V3(e.x, e.y, e.z), vel: new V3(e.vx, e.vy, e.vz), g: e.g, age: 0 };
     scene.add(mesh); this.orient(s); this.map.set(e.id, s);

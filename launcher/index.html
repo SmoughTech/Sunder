@@ -114,6 +114,14 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
 {
   // Notes for builds already installed. New release notes come from the GitHub release text.
   const LOCAL_NOTES = [
+    { v: '0.17.0', items: [
+      'Bows need arrows and crossbows need bolts in your bags. Crude (branch and stone) flies wild and hits soft. Fletched (plus a feather) is accurate. Iron (iron rod and feather; forge rods at an anvil) is accurate and hits 30% harder. The best you carry is used first.',
+      'Bow damage now builds the longer you draw, up to a full draw. Quick shots barely scratch. Holding a full draw drains stamina, and your arm gives out when it runs dry.',
+      'Aiming is more forgiving: arrows and bolts lock onto the animal or person under your cursor.',
+      'Fireball: much smaller, weaker, rarely knocks down, and costs 40 mana.',
+      'Lightning: much weaker and no longer knocks people down.',
+      'Frost: freezes for just over half a second. The next hit does 50% more damage and breaks the ice. No more shattering.',
+    ] },
     { v: '0.16.0', items: [
       'E now gathers: pick up items, loot, pick plants, dig clay, fill buckets, farm. F now uses: doors, beds, fires and kilns, storage, building sites, animals, settlers, banners.',
       'Double-tap E on a bag or pile to take everything at once. A single tap opens the loot list.',

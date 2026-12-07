@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 14;
+  const PROTOCOL = 15;
   const INV_SIZE = 24;
   const HALF = 150;           // world is 300 x 300 m
   const SPAWN_R = 12;         // clear area around the origin
@@ -108,7 +108,7 @@
     crossbow: { ranged: 'xbow', dmg: 58, reload: 1.2, vel: 52, twoH: true, speed: 1, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
     arbalest: { ranged: 'xbow', dmg: 90, reload: 2.3, vel: 64, twoH: true, speed: 1, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
     wand_heal: { ranged: 'wand', spell: 'heal', cd: 1.3, mana: 28, speed: 1, dmg: 6, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
-    wand_fire: { ranged: 'wand', spell: 'fire', cd: 1.0, mana: 18, speed: 1, dmg: 6, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
+    wand_fire: { ranged: 'wand', spell: 'fire', cd: 1.2, mana: 40, speed: 1, dmg: 6, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
     wand_frost: { ranged: 'wand', spell: 'frost', cd: 0.45, mana: 9, speed: 1, dmg: 6, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
     wand_storm: { ranged: 'wand', spell: 'storm', cd: 0.9, mana: 22, speed: 1, dmg: 6, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
     wand_force: { ranged: 'wand', spell: 'force', cd: 1.1, mana: 15, speed: 1, dmg: 6, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 }
@@ -158,6 +158,9 @@
     jerky: { name: 'Jerky', stack: 10, kind: 'food', food: 20, buff: { sta: 0.2, t: 600 } },
     dried_mushroom: { name: 'Dried Mushrooms', stack: 10, kind: 'food', food: 10, buff: { hp: 0.2, t: 420 } },
     cauldron: { name: 'Cauldron', stack: 1, kind: 'res' },
+    iron_rod: { name: 'Iron Rod', stack: 40, kind: 'res' },
+    arrow_crude: { name: 'Crude Arrow', stack: 50, kind: 'ammo' }, arrow_feather: { name: 'Fletched Arrow', stack: 50, kind: 'ammo' }, arrow_iron: { name: 'Iron Arrow', stack: 50, kind: 'ammo' },
+    bolt_crude: { name: 'Crude Bolt', stack: 50, kind: 'ammo' }, bolt_feather: { name: 'Fletched Bolt', stack: 50, kind: 'ammo' }, bolt_iron: { name: 'Iron Bolt', stack: 50, kind: 'ammo' },
     minotaur_horn: { name: 'Minotaur Horn', stack: 5, kind: 'res', trophy: true }, giant_tooth: { name: "Giant's Tooth", stack: 5, kind: 'res', trophy: true },
     eye_lens: { name: 'Giant Eye Lens', stack: 5, kind: 'res', trophy: true }, centaur_hoof: { name: 'Centaur Hoof', stack: 5, kind: 'res', trophy: true }, knight_sigil: { name: "Black Knight's Sigil", stack: 5, kind: 'res', trophy: true },
     iron_axe: { name: 'Iron Axe', slot: 'main', stack: 1, kind: 'tool' }, iron_pick: { name: 'Iron Pickaxe', slot: 'main', stack: 1, kind: 'tool' },
@@ -232,6 +235,13 @@
     { id: 'jerkin', name: 'Leather Jerkin', needs: { deer_hide: 3, fiber: 4 }, station: 'table', desc: 'Stitched from deer hide.' },
     { id: 'hood', name: 'Fur Hood', needs: { rabbit_pelt: 3 }, station: 'table', desc: 'Sewn from rabbit pelts.' },
     { id: 'cape_lion', name: 'Lion Pelt Cape', needs: { lion_pelt: 1, fiber: 2 }, station: 'table', desc: 'Proof you won.' },
+    { id: 'arrow_crude', name: 'Crude Arrow', needs: { branch: 1, stone: 1 }, desc: 'A sharpened stick. Flies wild and hits soft.' },
+    { id: 'arrow_feather', name: 'Fletched Arrow', needs: { branch: 1, stone: 1, feather: 1 }, desc: 'Feathers keep it straight. Accurate.' },
+    { id: 'arrow_iron', name: 'Iron Arrow', needs: { iron_rod: 1, feather: 1 }, desc: 'Iron shaft and head. Accurate and hits hard.' },
+    { id: 'bolt_crude', name: 'Crude Bolt', needs: { branch: 1, stone: 1 }, desc: 'Crossbow ammo. Flies wild.' },
+    { id: 'bolt_feather', name: 'Fletched Bolt', needs: { branch: 1, stone: 1, feather: 1 }, desc: 'Crossbow ammo. Accurate.' },
+    { id: 'bolt_iron', name: 'Iron Bolt', needs: { iron_rod: 1, feather: 1 }, desc: 'Crossbow ammo. Accurate and hits hard.' },
+    { id: 'iron_rod', name: 'Iron Rods ×4', needs: { iron_bar: 1 }, out: 4, station: 'anvil', desc: 'Drawn iron for arrow and bolt shafts.' },
     { id: 'hoe', name: 'Hoe', needs: { branch: 2, stone: 1 }, desc: 'Tills soil into farm plots (Build tab).' },
     { id: 'bucket', name: 'Bucket', needs: { plank: 3, fiber: 2 }, station: 'table', desc: 'Fill it at any water (F), then water your crops (F).' },
     { id: 'dough', name: 'Dough', needs: { wheat: 3 }, station: 'table', desc: 'Bake it on a campfire into bread.' },
@@ -328,6 +338,12 @@
   const SETTLE = { r: 30, maxPer: 10, maxAll: 40, arrive: 0.1, gap: 70, jobs: ['farmer', 'gatherer', 'guard'], stock: 400 };
   const FARM = { dry: 0.3, wetDays: 0.75, cell: 1.2, waterR: 2.0 };
   const STA = { max: 100, regen: 20, regenBlock: 7, delay: 0.9, sprint: 14, jump: 12, kick: 12, roll: 16, jumpVel: 5.7, grav: 16, attack: w => 5 + w.dmg * 0.22, blocked: dmg => 6 + dmg * 0.35 };
+  /* ammunition: bows shoot arrows, crossbows shoot bolts; the best you carry is used first */
+  const AMMO = {
+    arrow_iron: { for: 'bow', dmg: 1.3, spread: 0.008, rank: 3 }, arrow_feather: { for: 'bow', dmg: 1.0, spread: 0.015, rank: 2 }, arrow_crude: { for: 'bow', dmg: 0.7, spread: 0.075, rank: 1 },
+    bolt_iron: { for: 'xbow', dmg: 1.3, spread: 0.006, rank: 3 }, bolt_feather: { for: 'xbow', dmg: 1.0, spread: 0.012, rank: 2 }, bolt_crude: { for: 'xbow', dmg: 0.7, spread: 0.06, rank: 1 }
+  };
+  const BOW = { holdDrain: 14, minDraw: 0.2, curve: 1.6 };
   const MANA = { max: 100, regen: 6, delay: 1.2 };
   const ROLL = { dur: 0.55, dist: 3.4, i0: 0.04, i1: 0.38 };
   const BANDAGE = { dur: 3.0, heal: 40 };
@@ -617,7 +633,7 @@
     return { trees, rocks, items, plants, nextId: id };
   }
 
-  const SHARED = { PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, CROPS, FARM, footprint, SETTLE, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, CROPS, FARM, footprint, SETTLE, AMMO, BOW, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 38;
+  const PROTOCOL = 39;
   const INV_SIZE = 24;
   const HALF = 500;           // world is 1000 x 1000 m
   const TC = { x: -380, z: 380 };   // the starter town, in the south-west corner
@@ -253,6 +253,7 @@
     rabbit_pelt: { name: 'Rabbit Pelt', stack: 10, kind: 'res' }, feather: { name: 'Feather', stack: 30, kind: 'res' }, deer_hide: { name: 'Deer Hide', stack: 10, kind: 'res' },
     lion_pelt: { name: 'Lion Pelt', stack: 5, kind: 'res' }, horse_hide: { name: 'Horse Hide', stack: 10, kind: 'res' },
     cape_lion: { name: 'Lion Pelt Cape', slot: 'back', stack: 1, kind: 'wear', armor: { torso: 0.04 } },
+    cape_wolf: { name: 'Wolf Pelt Cloak', slot: 'back', stack: 1, kind: 'wear', armor: { torso: 0.05 } }, cape_bear: { name: 'Bearskin Cloak', slot: 'back', stack: 1, kind: 'wear', armor: { torso: 0.08 } }, cape_lurker: { name: 'Lurker-Hide Mantle', slot: 'back', stack: 1, kind: 'wear', armor: { torso: 0.07 } },
     charcoal: { name: 'Charcoal', stack: 20, kind: 'res' },
     berries: { name: 'Berries', stack: 20, kind: 'food', food: 6 },
     potion_regrowth: { name: 'Potion of Regrowth', stack: 5, kind: 'food', food: 10, regrow: 1 },
@@ -369,6 +370,9 @@
     { id: 'jerkin', name: 'Leather Jerkin', needs: { deer_hide: 3, fiber: 4 }, station: 'table', desc: 'Stitched from deer hide.' },
     { id: 'hood', name: 'Fur Hood', needs: { rabbit_pelt: 3 }, station: 'table', desc: 'Sewn from rabbit pelts.' },
     { id: 'cape_lion', name: 'Lion Pelt Cape', needs: { lion_pelt: 1, fiber: 2 }, station: 'table', desc: 'Proof you won.' },
+    { id: 'cape_wolf', name: 'Wolf Pelt Cloak', needs: { wolf_pelt: 2, fiber: 2 }, station: 'table', desc: 'Warm and grey.' },
+    { id: 'cape_bear', name: 'Bearskin Cloak', needs: { bear_pelt: 1, fiber: 3 }, station: 'table', desc: 'Heavy, and it turns a blade.' },
+    { id: 'cape_lurker', name: 'Lurker-Hide Mantle', needs: { lurker_hide: 1, fiber: 2 }, station: 'table', desc: 'Scaly and tough.' },
     { id: 'arrow_fire', name: 'Fire Arrows ×10', needs: { arrow_crude: 10, fiber: 4, charcoal: 1 }, out: 10, station: 'fire', desc: 'Pitch-soaked rags on crude arrows, lit as you loose them. They set people, beasts and wooden buildings alight. Pick them with B.' },
     { id: 'bolt_fire', name: 'Fire Bolts ×10', needs: { bolt_crude: 10, fiber: 4, charcoal: 1 }, out: 10, station: 'fire', desc: 'Pitch-soaked rags on crude bolts. They set people, beasts and wooden buildings alight. Pick them with B.' },
     { id: 'arrow_crude', name: 'Crude Arrows ×10', needs: { branch: 4, stone: 2 }, out: 10, desc: 'A sharpened stick. Flies wild and hits soft.' },
@@ -458,7 +462,7 @@
     campfire: { name: 'Campfire', slots: 3, verb: 'Cook' },
     brick_kiln: { name: 'Brick Kiln', slots: 4, batch: 6, verb: 'Fire', make: { raw_brick: ['brick', 30], raw_tile: ['roof_tile', 30], clay: ['brick', 45] } },
     furnace: { name: 'Furnace', slots: 3, batch: 4, verb: 'Smelt', make: Object.fromEntries(Object.values(ORES).filter(o => o.bar).map(o => [o.item, [o.bar, o.t]])) },
-    smoke_rack: { name: 'Smoke Rack', slots: 4, batch: 4, verb: 'Smoke', needFire: 2.6, make: { venison: ['smoked_venison', 90], lion_meat: ['jerky', 90], horse_meat: ['jerky', 90], mushroom: ['dried_mushroom', 60] } }
+    smoke_rack: { name: 'Smoke Rack', slots: 4, batch: 4, verb: 'Smoke', needFire: 2.6, make: { venison: ['smoked_venison', 90], game_meat: ['jerky', 90], lion_meat: ['jerky', 90], horse_meat: ['jerky', 90], mushroom: ['dried_mushroom', 60] } }
   };
   /* one-pot meals for a campfire with a cauldron hung over it; water comes from a bucket */
   const POT = {
@@ -578,6 +582,23 @@
     lion: { name: 'Mountain Lion', hp: 90, r: 0.42, h: 1.0, walk: 1.6, run: 7.2, flee: 0, predator: true, dmg: [7, 12], tame: { food: ['venison', 'skinned_rabbit', 'plucked_chicken', 'horse_meat', 'lion_meat'], n: 2 }, carcass: 'carcass_lion', butcher: [['lion_meat', 2], ['lion_pelt', 1]], wild: 30, herd: 1 },
     horse: { name: 'Horse', hp: 140, r: 0.5, h: 1.75, walk: 1.5, run: 7.5, flee: 10, ride: true, tame: { food: ['carrot', 'onion'], n: 3 }, carcass: 'carcass_horse', butcher: [['horse_meat', 5], ['horse_hide', 2]], wild: 50, herd: 3 }
   };
+  /* wild beasts by biome: where they live (biomes), how far from town they start (minTier), and how they treat you */
+  Object.assign(SPECIES, {
+    fox: { name: 'Fox', hp: 22, r: 0.2, h: 0.45, walk: 1.2, run: 7.2, flee: 10, carcass: 'carcass_fox', butcher: [['game_meat', 1], ['rabbit_pelt', 2]], wild: 50, herd: 1, biomes: ['meadow', 'plains', 'forest'] },
+    goat: { name: 'Mountain Goat', hp: 45, r: 0.3, h: 0.9, walk: 1.2, run: 6.8, flee: 11, carcass: 'carcass_goat', butcher: [['game_meat', 2], ['deer_hide', 1]], wild: 60, herd: 3, biomes: ['snow', 'taiga', 'badlands'] },
+    elk: { name: 'Elk', hp: 120, r: 0.55, h: 2.0, walk: 1.5, run: 7.6, flee: 15, carcass: 'carcass_elk', butcher: [['game_meat', 5], ['deer_hide', 3]], wild: 45, herd: 3, biomes: ['taiga', 'snow', 'forest'] },
+    boar: { name: 'Wild Boar', hp: 80, r: 0.38, h: 0.85, walk: 1.3, run: 6.6, flee: 0, predator: true, aggroR: 2.5, dmg: [8, 14], carcass: 'carcass_boar', butcher: [['game_meat', 3], ['deer_hide', 1]], wild: 60, herd: 2, biomes: ['forest', 'swamp', 'plains', 'meadow'] },
+    wolf: { name: 'Grey Wolf', tame: { food: ['game_meat', 'venison', 'lion_meat'], n: 3 }, hp: 70, r: 0.35, h: 0.85, walk: 1.6, run: 7.8, flee: 0, predator: true, aggroR: 8, dmg: [7, 11], carcass: 'carcass_wolf', butcher: [['game_meat', 2], ['wolf_pelt', 1]], wild: 50, herd: 3, biomes: ['forest', 'taiga', 'plains'], minTier: 2 },
+    snow_wolf: { name: 'Rime Wolf', hp: 110, r: 0.4, h: 0.95, walk: 1.7, run: 8.2, flee: 0, predator: true, aggroR: 10, dmg: [11, 16], carcass: 'carcass_snow_wolf', butcher: [['game_meat', 2], ['wolf_pelt', 2]], wild: 30, herd: 3, biomes: ['snow'], minTier: 3 },
+    bear: { name: 'Brown Bear', hp: 260, r: 0.62, h: 1.4, walk: 1.4, run: 6.8, flee: 0, predator: true, aggroR: 7, dmg: [16, 26], carcass: 'carcass_bear', butcher: [['game_meat', 6], ['bear_pelt', 1]], wild: 25, herd: 1, biomes: ['forest', 'taiga'], minTier: 2 },
+    lurker: { name: 'Bog Lurker', hp: 160, r: 0.5, h: 0.6, walk: 1.0, run: 6.0, flee: 0, predator: true, aggroR: 6, dmg: [14, 22], carcass: 'carcass_lurker', butcher: [['game_meat', 3], ['lurker_hide', 1]], wild: 30, herd: 1, biomes: ['swamp'], minTier: 2 },
+    ash_hound: { name: 'Ash Hound', hp: 150, r: 0.4, h: 0.95, walk: 1.8, run: 8.6, flee: 0, predator: true, aggroR: 14, dmg: [14, 20], burn: 3, carcass: 'carcass_ash_hound', butcher: [['game_meat', 2], ['wolf_pelt', 1], ['charcoal', 2]], wild: 30, herd: 3, biomes: ['ash'], minTier: 4 }
+  });
+  SPECIES.lion.biomes = ['badlands', 'taiga', 'plains']; SPECIES.lion.minTier = 2; SPECIES.lion.aggroR = 7;
+  SPECIES.deer.biomes = ['meadow', 'plains', 'forest']; SPECIES.horse.biomes = ['meadow', 'plains']; SPECIES.chicken.biomes = ['meadow', 'plains']; SPECIES.rabbit.biomes = ['meadow', 'plains', 'forest', 'taiga'];
+  for (const k of ['fox', 'goat', 'elk', 'boar', 'wolf', 'snow_wolf', 'bear', 'lurker', 'ash_hound']) ITEMS0['carcass_' + k] = { name: SPECIES[k].name + ' Carcass', stack: 1, kind: 'res', heavy: true };
+  Object.assign(ITEMS0, { game_meat: { name: 'Raw Game Meat', stack: 10, kind: 'food', food: 4, cook: 'game_steak', cookT: 16 }, game_steak: { name: 'Game Steak', stack: 10, kind: 'food', food: 24 },
+    wolf_pelt: { name: 'Wolf Pelt', stack: 5, kind: 'res' }, bear_pelt: { name: 'Bear Pelt', stack: 5, kind: 'res' }, lurker_hide: { name: 'Lurker Hide', stack: 5, kind: 'res' } });
   /* bosses guard camps around the map */
   Object.assign(SPECIES, {
     minotaur: { name: 'Minotaur', boss: true, hp: 650, r: 0.75, h: 2.7, walk: 1.6, run: 5.6, dmg: [22, 32], reach: 2.2, drop: 'minotaur_horn' },

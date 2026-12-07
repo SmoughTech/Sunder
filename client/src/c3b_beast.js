@@ -5,6 +5,16 @@ const BEAST_DEF = {
   deer: { len: 1.05, bw: 0.18, bh: 0.23, back: 1.0, hipH: 0.88, legT: 0.055, legB: 0.03, uLeg: 0.47, lLeg: 0.5, neckL: 0.52, neckA: 1.0, neckR: 0.075, headL: 0.3, headR: 0.07, ear: [0.035, 0.12], tail: 'short', tailL: 0.12, cols: [0x9a6a3e, 0x8a5c34, 0xa87848], belly: 0xe8dcc4, hoof: 0x2a2420, antlers: true, stride: 1.5, lift: 0.12 },
   lion: { len: 1.2, bw: 0.2, bh: 0.22, back: 0.74, hipH: 0.64, legT: 0.08, legB: 0.055, uLeg: 0.36, lLeg: 0.37, neckL: 0.3, neckA: 0.35, neckR: 0.11, headL: 0.26, headR: 0.15, ear: [0.04, 0.05], tail: 'thin', tailL: 0.85, cols: [0xc8955a, 0xb88550, 0xd0a066], belly: 0xead8bc, hoof: 0x9a7a56, paw: true, stride: 1.3, lift: 0.1 },
   rabbit: { len: 0.3, bw: 0.095, bh: 0.1, back: 0.17, hipH: 0.12, legT: 0.028, legB: 0.02, uLeg: 0.08, lLeg: 0.09, neckL: 0.05, neckA: 0.9, neckR: 0.045, headL: 0.1, headR: 0.055, ear: [0.022, 0.13], tail: 'puff', tailL: 0.05, cols: [0x8a7a68, 0x6a5a4a, 0xa89880, 0xd8d0c4], belly: 0xd8ccb8, hoof: 0x6a5a4a, hop: true, stride: 0.55, lift: 0.05 },
+  // the wilds of the big map
+  wolf: { pred: 1, len: 1.0, bw: 0.15, bh: 0.19, back: 0.72, hipH: 0.64, legT: 0.06, legB: 0.04, uLeg: 0.34, lLeg: 0.36, neckL: 0.26, neckA: 0.55, neckR: 0.09, headL: 0.3, headR: 0.1, ear: [0.035, 0.09], tail: 'hair', tailL: 0.45, cols: [0x7a7670, 0x6a655e, 0x8a847a, 0x5a5650], belly: 0xc8c0b0, hoof: 0x3a3430, paw: true, stride: 1.4, lift: 0.1 },
+  snow_wolf: { pred: 1, len: 1.12, bw: 0.17, bh: 0.21, back: 0.8, hipH: 0.72, legT: 0.065, legB: 0.045, uLeg: 0.38, lLeg: 0.4, neckL: 0.28, neckA: 0.55, neckR: 0.1, headL: 0.32, headR: 0.11, ear: [0.035, 0.09], tail: 'hair', tailL: 0.5, cols: [0xe8ecf0, 0xd8dce4, 0xf0f2f4], belly: 0xffffff, hoof: 0x6a6a70, paw: true, stride: 1.5, lift: 0.1 },
+  ash_hound: { pred: 1, len: 1.08, bw: 0.16, bh: 0.2, back: 0.78, hipH: 0.7, legT: 0.06, legB: 0.04, uLeg: 0.37, lLeg: 0.39, neckL: 0.27, neckA: 0.5, neckR: 0.1, headL: 0.32, headR: 0.1, ear: [0.04, 0.11], tail: 'thin', tailL: 0.6, cols: [0x2a2224, 0x3a2422, 0x241c1c], belly: 0x8a2a10, hoof: 0xff5a10, paw: true, stride: 1.5, lift: 0.1 },
+  fox: { pred: 0, len: 0.55, bw: 0.085, bh: 0.1, back: 0.4, hipH: 0.36, legT: 0.03, legB: 0.02, uLeg: 0.18, lLeg: 0.19, neckL: 0.14, neckA: 0.55, neckR: 0.05, headL: 0.17, headR: 0.06, ear: [0.03, 0.07], tail: 'hair', tailL: 0.42, cols: [0xc8602a, 0xb85a28, 0xd06a30], belly: 0xf0e8dc, hoof: 0x2a2020, paw: true, stride: 0.9, lift: 0.06 },
+  bear: { pred: 1, len: 1.5, bw: 0.34, bh: 0.4, back: 1.06, hipH: 0.9, legT: 0.14, legB: 0.1, uLeg: 0.42, lLeg: 0.44, neckL: 0.3, neckA: 0.3, neckR: 0.18, headL: 0.36, headR: 0.17, ear: [0.05, 0.06], tail: 'short', tailL: 0.08, cols: [0x5a3a22, 0x4a2e1c, 0x6a4628, 0x3a2a20], belly: 0x5a4030, hoof: 0x2a2020, paw: true, stride: 1.4, lift: 0.08 },
+  boar: { pred: 1, len: 0.95, bw: 0.22, bh: 0.29, back: 0.74, hipH: 0.6, legT: 0.07, legB: 0.045, uLeg: 0.28, lLeg: 0.3, neckL: 0.14, neckA: 0.2, neckR: 0.16, headL: 0.36, headR: 0.12, ear: [0.04, 0.07], tail: 'thin', tailL: 0.22, cols: [0x4a3a30, 0x3a2e26, 0x5a4a3e], belly: 0x5a4a40, hoof: 0x1a1614, stride: 1.0, lift: 0.07 },
+  elk: { len: 1.55, bw: 0.26, bh: 0.33, back: 1.45, hipH: 1.28, legT: 0.08, legB: 0.045, uLeg: 0.66, lLeg: 0.7, neckL: 0.72, neckA: 1.0, neckR: 0.11, headL: 0.44, headR: 0.1, ear: [0.045, 0.15], tail: 'short', tailL: 0.12, cols: [0x6a4a30, 0x5a3e28, 0x7a5636], belly: 0xc8b090, hoof: 0x2a2420, antlers: true, stride: 1.9, lift: 0.14 },
+  goat: { len: 0.72, bw: 0.14, bh: 0.18, back: 0.72, hipH: 0.64, legT: 0.045, legB: 0.026, uLeg: 0.32, lLeg: 0.34, neckL: 0.3, neckA: 1.0, neckR: 0.06, headL: 0.2, headR: 0.06, ear: [0.03, 0.07], tail: 'short', tailL: 0.08, cols: [0xe8e4dc, 0xc8c0b4, 0x9a8a78, 0x6a5a4a], belly: 0xf0ece4, hoof: 0x2a2420, stride: 1.1, lift: 0.1 },
+  lurker: { pred: 1, len: 1.7, bw: 0.25, bh: 0.15, back: 0.42, hipH: 0.4, legT: 0.07, legB: 0.05, uLeg: 0.16, lLeg: 0.18, neckL: 0.15, neckA: 0.05, neckR: 0.13, headL: 0.6, headR: 0.1, ear: [0.001, 0.001], tail: 'thin', tailL: 1.3, cols: [0x4a5a32, 0x3a4a2a, 0x5a6a3a], belly: 0x8a8a5a, hoof: 0x2a3020, paw: true, stride: 0.9, lift: 0.05 },
   chicken: { bird: true, cols: [0xf0ece4, 0x9a5a2a, 0x6a4a2a, 0xd8c8a8], comb: 0xd02a1a, leg: 0xd8a830, stride: 0.3 }
 };
 const UNIT_CYL = {}; function unitCyl(rt, rb, n = 6) { const k = rt + '|' + rb + '|' + n; return UNIT_CYL[k] || (UNIT_CYL[k] = new THREE.CylinderGeometry(rt, rb, 1, n).translate(0, 0.5, 0)); }
@@ -36,7 +46,7 @@ class Beast {
     this.body = add(new THREE.SphereGeometry(1, 12, 9), m); this.body.scale.set(D.bw, D.bh, D.len / 2);
     if (D.belly) { this.bellyM = add(new THREE.SphereGeometry(1, 10, 7), this.M(D.belly)); this.bellyM.scale.set(D.bw * 0.85, D.bh * 0.7, D.len * 0.4); }
     this.neckM = add(unitCyl(D.neckR * 0.8, D.neckR, 7), m);
-    this.headM = add(D.sp === 'lion' || D.paw ? new THREE.SphereGeometry(1, 10, 8) : unitCyl(D.headR * 0.65, D.headR, 7), m);
+    this.headM = add(D.sp === 'lion' || (D.paw && this.sp === 'lion') ? new THREE.SphereGeometry(1, 10, 8) : unitCyl(D.headR * 0.65, D.headR, 7), m);
     if (D.paw) { this.headM.scale.setScalar(D.headR); this.muzzle = add(new THREE.SphereGeometry(1, 8, 6), this.M(D.belly)); this.muzzle.scale.set(D.headR * 0.55, D.headR * 0.45, D.headR * 0.55); }
     this.ears = [-1, 1].map(() => add(new THREE.ConeGeometry(D.ear[0], D.ear[1], 5), m));
     if (D.mane) { this.maneM = add(new THREE.BoxGeometry(0.05, 1, 0.13).translate(0, 0.5, 0), this.M(D.mane)); }
@@ -64,7 +74,7 @@ class Beast {
     else {
       this.phase += dt * sp / (this.D.stride * (1 + this.gal * 1.3)) * Math.PI * 2 * (this.D.hop ? 0.8 : 1);
       if (sp < 0.15) { this.grazeT -= dt; if (this.grazeT < 0) { this.grazeT = this.graze > 0.5 ? rand(3, 8) : rand(2, 5); this.grazeTo = this.graze > 0.5 ? 0 : 1; } } else { this.grazeTo = 0; this.grazeT = rand(1, 4); }
-      if (this.sp === 'lion') this.grazeTo = 0;
+      if (this.sp === 'lion' || this.D.pred) this.grazeTo = 0;
       this.graze += ((this.grazeTo || 0) - this.graze) * Math.min(1, dt * 2.5);
       if (this.bite >= 0) { this.bite += dt; if (this.bite > 0.45) this.bite = -1; }
       this.flinchV.addScaledVector(this.flinch, -120 * dt).multiplyScalar(Math.pow(0.002, dt)); this.flinch.addScaledVector(this.flinchV, dt);
@@ -153,6 +163,13 @@ function beastCry(b) {
     case 'horse': SFX.tone({ f: 620, f2: 380, dur: 0.5, v: 0.12, type: 'sawtooth', pos: p }); SFX.tone({ f: 540, f2: 300, dur: 0.6, v: 0.08, type: 'square', pos: p }); break;
     case 'lion': SFX.noise({ dur: 0.7, f: 260, f2: 140, q: 2, v: 0.35, type: 'lowpass', pos: p, a: 0.06 }); SFX.tone({ f: 120, f2: 80, dur: 0.6, v: 0.16, type: 'sawtooth', pos: p }); break;
     case 'deer': SFX.tone({ f: 900, f2: 500, dur: 0.25, v: 0.08, type: 'triangle', pos: p }); break;
+    case 'elk': SFX.tone({ f: 700, f2: 1300, dur: 0.6, v: 0.08, type: 'triangle', pos: p }); break;
+    case 'goat': SFX.tone({ f: 700, f2: 620, dur: 0.4, v: 0.07, type: 'square', pos: p }); break;
+    case 'fox': SFX.tone({ f: 1400, f2: 900, dur: 0.18, v: 0.06, type: 'sawtooth', pos: p }); break;
+    case 'wolf': case 'snow_wolf': SFX.tone({ f: 420, f2: 680, dur: 0.9, v: 0.1, type: 'triangle', pos: p }); SFX.tone({ f: 680, f2: 380, dur: 0.6, v: 0.06, type: 'sine', pos: p }); break;
+    case 'ash_hound': SFX.noise({ dur: 0.5, f: 400, f2: 160, q: 2, v: 0.3, type: 'lowpass', pos: p, a: 0.04 }); SFX.tone({ f: 160, f2: 90, dur: 0.5, v: 0.14, type: 'sawtooth', pos: p }); break;
+    case 'bear': case 'lurker': SFX.noise({ dur: 0.9, f: 180, f2: 80, q: 2, v: 0.45, type: 'lowpass', pos: p, a: 0.08 }); SFX.tone({ f: 90, f2: 60, dur: 0.8, v: 0.2, type: 'sawtooth', pos: p }); break;
+    case 'boar': SFX.noise({ dur: 0.35, f: 500, f2: 250, q: 3, v: 0.25, type: 'bandpass', pos: p, a: 0.02 }); break;
     case 'chicken': for (let i = 0; i < 3; i++) setTimeout(() => SFX.tone({ f: 1100 + Math.random() * 300, f2: 800, dur: 0.07, v: 0.07, type: 'square', pos: p }), i * 90); break;
     case 'rabbit': SFX.tone({ f: 1800, f2: 1400, dur: 0.08, v: 0.05, type: 'triangle', pos: p }); break;
     case 'minotaur': case 'centaur': SFX.noise({ dur: 1.0, f: 200, f2: 90, q: 2.2, v: 0.5, type: 'lowpass', pos: p, a: 0.08 }); SFX.tone({ f: 95, f2: 60, dur: 0.9, v: 0.22, type: 'sawtooth', pos: p }); break;

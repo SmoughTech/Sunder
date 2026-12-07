@@ -623,7 +623,7 @@ function interactPrompt(c, y) {
     const a = e.c; if (!a.beast || !a.alive || a.monster) continue; const d = Math.hypot(a.pos.x - c.pos.x, a.pos.z - c.pos.z) - SH.SPECIES[a.sp].r; if (d >= 1.7) continue;
     const SP = SH.SPECIES[a.sp], nm = SP.name.toLowerCase(), o = e.look.owner; let t;
     if (o) t = o !== Net.name ? `${o}'s ${nm}` : SP.ride ? (a.rider ? 'Someone is riding it' : `<kbd>F</kbd> Ride your ${nm}`) : `<kbd>F</kbd> Tell your ${nm} to stay or follow`;
-    else { const f = SP.tame.food.find(k => UI.have(k) > 0); t = f ? `<kbd>F</kbd> Feed the ${nm} ${ITEMS[f].name.toLowerCase()} (${SP.tame.n} to tame it)` : `${SP.name}: tame it with ${SP.tame.food.map(k => ITEMS[k].name.toLowerCase()).join(' or ')}`; }
+    else if (!SP.tame) t = SP.predator ? `${SP.name}: dangerous!` : `${SP.name}`; else { const f = SP.tame.food.find(k => UI.have(k) > 0); t = f ? `<kbd>F</kbd> Feed the ${nm} ${ITEMS[f].name.toLowerCase()} (${SP.tame.n} to tame it)` : `${SP.name}: tame it with ${SP.tame.food.map(k => ITEMS[k].name.toLowerCase()).join(' or ')}`; }
     put(d + 0.15, t);
   }
   return best;

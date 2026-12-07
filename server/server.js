@@ -11,7 +11,7 @@ const { WEAPONS, ITEMS, CARRY, RECIPES, DIRS, MIRROR, HALF, TREE_TYPES, BUILDS, 
 const TOWN = S.genTown();
 const FORTS = S.genForts(), FORT = Object.fromEntries(FORTS.map(f => [f.id, f]));
 
-const VERSION = '0.51.0';
+const VERSION = '0.52.0';
 const TICK = 1 / 30, SNAP_EVERY = 2, VIEW = 70, MAX_PLAYERS = 64;
 const rand = (a, b) => a + Math.random() * (b - a);
 const randi = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
@@ -49,6 +49,18 @@ const PRESETS = {
   wraith: () => ({ hp: 170, team: 'undead', equip: { main: 'greatsword' }, skill: 0.55, windup: 0.6, aggr: 1.4 }),
   abomination: () => ({ hp: 420, team: 'undead', equip: { legs: 'trousers_dark' }, skill: 0.1, windup: 0.95, aggr: 1.1 }),
   merc: () => ({ hp: 200, team: 'merc', equip: pick([{ main: 'greatsword', chest: 'plate', head: 'helm_iron', legs: 'greaves', feet: 'sabatons', hands: 'gauntlets', back: 'cape_red' }, { main: 'longbow', chest: 'chainmail', head: 'helm_kettle', legs: 'trousers_dark', feet: 'boots', back: 'quiver' }, { main: 'spear', chest: 'chainmail', head: 'helm_iron', legs: 'greaves', feet: 'boots', back: 'cape_red' }, { main: 'axe', off: null, chest: 'plate', head: 'helm_kettle', legs: 'greaves', feet: 'sabatons' }]), skill: 0.85, windup: 0.5, aggr: 1.2 }),
+  // the wilds' own folk, by biome (see BIOME_FOES)
+  goblin_cutter: () => ({ hp: 42, team: 'bandit', race: 'goblin', name: 'Goblin Cutter', equip: { main: pick(['stone_knife', 'club', 'dagger']), chest: pick(['jerkin', null]), legs: 'fiber_pants' }, skill: 0.25, windup: 0.72, aggr: 1.6 }),
+  poacher: () => ({ hp: 55, team: 'bandit', name: 'Poacher', equip: { main: 'shortbow', chest: 'jerkin', head: 'hood', legs: 'trousers_dark', back: 'quiver' }, skill: 0.35 }),
+  brigand: () => ({ hp: 85, team: 'bandit', name: 'Brigand', equip: { main: pick(['dagger', 'sword', 'axe']), chest: 'jerkin', head: 'hood', legs: 'pants_leather', feet: 'boots', back: 'cape_red' }, skill: 0.5, windup: 0.62, aggr: 1.4 }),
+  mire_spear: () => ({ hp: 90, team: 'bandit', race: 'frogfolk', name: 'Mire Spearman', equip: { main: pick(['wood_spear', 'spear']), legs: 'fiber_pants' }, skill: 0.5, windup: 0.6, aggr: 1.3 }),
+  bog_shaman: () => ({ hp: 70, team: 'bandit', race: 'frogfolk', name: 'Bog Shaman', equip: { main: pick(['wand_frost', 'wand_storm']), chest: 'robe' }, skill: 0.5 }),
+  lizard_skirmisher: () => ({ hp: 95, team: 'bandit', race: 'reptilian', name: 'Lizardfolk Skirmisher', equip: { main: pick(['shortbow', 'crossbow', 'spear']), chest: 'jerkin', back: 'quiver' }, skill: 0.55 }),
+  trog_brute: () => ({ hp: 170, team: 'bandit', race: 'troglodyte', name: 'Troglodyte Brute', equip: { main: pick(['club', 'warhammer', 'mace']), legs: 'pants_leather' }, skill: 0.4, windup: 0.75, aggr: 1.2 }),
+  rime_raider: () => ({ hp: 140, team: 'bandit', race: 'dwarf', name: 'Rime Raider', equip: { main: pick(['axe', 'iron_axe', 'warhammer']), chest: 'chainmail', head: 'helm_kettle', legs: 'greaves', feet: 'boots', back: 'cape_wolf' }, skill: 0.65, windup: 0.58 }),
+  orc_marauder: () => ({ hp: 150, team: 'bandit', race: 'orc', name: 'Orc Marauder', equip: { main: pick(['axe', 'spear', 'execaxe', 'mace']), chest: pick(['jerkin', 'chainmail']), legs: 'pants_leather', feet: 'boots' }, skill: 0.55, windup: 0.6, aggr: 1.5 }),
+  ash_cultist: () => ({ hp: 120, team: 'bandit', race: 'undead', name: 'Ash Cultist', equip: { main: 'wand_fire', chest: 'robe', head: 'hood', feet: 'sandals' }, skill: 0.65 }),
+  ash_knight: () => ({ hp: 230, team: 'bandit', race: 'undead', name: 'Cinder Knight', equip: { main: pick(['greatsword', 'execaxe', 'warhammer']), chest: 'plate', head: 'helm_iron', legs: 'greaves', feet: 'sabatons', hands: 'gauntlets', back: 'cape_red' }, skill: 0.8, windup: 0.55 }),
   knight: () => ({ hp: 160, team: 'bandit', equip: { main: 'greatsword', chest: 'plate', head: 'helm_iron', legs: 'greaves', feet: 'sabatons', hands: 'gauntlets', back: 'cape_red' }, skill: 0.75, windup: 0.58 })
 };
 
@@ -836,7 +848,7 @@ function start(opts = {}) {
     lookChanged(c);
   }
   const hasHoe = c => c.equip.main === 'hoe' || invCount(c, 'hoe') > 0;
-  const hasKnife = c => ['stone_knife', 'dagger'].some(k => c.equip.main === k || invCount(c, k) > 0);
+  const hasKnife = c => ['stone_knife', 'dagger', 'flint_knife', 'obsidian_dagger'].some(k => c.equip.main === k || invCount(c, k) > 0);
   function doorOf(st) { return st.boxes && st.boxes.find(b => b.door); }
   function useTargets(c) {
     const L = [];
@@ -960,6 +972,7 @@ function start(opts = {}) {
       if (SP.ride) return mountHorse(c, a);
       a.ai.follow = !a.ai.follow; c.msg(a.ai.follow ? `Your ${nm} will follow you.` : `Your ${nm} will stay here.`, 'info', 'pet'); ev({ k: 'acry', id: a.id }); return;
     }
+    if (!SP.tame) return c.msg(`You can't tame a ${nm}.`, 'info', 'tame');
     const food = SP.tame.food.find(f => invCount(c, f) > 0);
     if (!food) return c.msg(`${SP.name}s can be tamed with ${SP.tame.food.map(f => ITEMS[f].name.toLowerCase()).join(' or ')}. Approach crouched so it doesn't run.`, 'info', 'tame');
     invTake(c, food, 1); c.youDirty = true; a.ai.calmT = 20; a.ai.calmBy = c.name; if (a.ai.target === c) { a.ai.target = null; a.ai.mode = 'idle'; }
@@ -1313,11 +1326,12 @@ function start(opts = {}) {
   function spawnAnimal(sp, x, z, owner) {
     const SP = SPECIES[sp]; if (!SP) return null;
     const c = new Char({ kind: 'animal', name: SP.name, team: owner ? 'pet' : 'beast', x, z, hp: SP.hp, yaw: rand(-3, 3) });
-    c.sp = sp; c.rad = SP.r; c.owner = owner || null; c.armed = false; c.ai = new AnimalAI(c); return addChar(c);
+    c.sp = sp; c.rad = SP.r; c.owner = owner || null; c.armed = false; c.ai = new AnimalAI(c); addChar(c); if (!owner && SP.predator) scaleMob(c); return c;
   }
-  function wildSpot(minD, farFromPlayers) {
-    for (let k = 0; k < 40; k++) {
+  function wildSpot(minD, farFromPlayers, SP) {
+    for (let k = 0; k < (SP && SP.biomes ? 120 : 40); k++) {
       const x = rand(-HALF + 5, HALF - 5), z = rand(-HALF + 5, HALF - 5); if (Math.hypot(x - S.TC.x, z - S.TC.z) < minD || S.settlementAt(x, z, 10)) continue;
+      if (SP && SP.biomes && !SP.biomes.includes(S.BIOMES[S.biomeAt(x, z)].id)) continue; if (SP && SP.minTier && S.tierAt(x, z) < SP.minTier) continue;
       if (farFromPlayers && [...W.chars.values()].some(c => c.kind === 'player' && Math.hypot(c.x - x, c.z - z) < 28)) continue;
       if (freeAt(x, z) === null) continue; let near2 = false; for (const st of W.structs.values()) if (Math.hypot(st.x - x, st.z - z) < 12) { near2 = true; break; } if (near2) continue;
       return { x, z };
@@ -1328,8 +1342,8 @@ function start(opts = {}) {
     const cnt = {}; for (const c of W.chars.values()) if (c.sp && !c.owner && c.alive) cnt[c.sp] = (cnt[c.sp] || 0) + 1;
     for (const sp in SPECIES) {
       const SP = SPECIES[sp]; let guard = 0;
-      while ((cnt[sp] || 0) < SP.wild && guard++ < 20) {
-        const p = wildSpot(sp === 'lion' ? 200 : 34, !initial); if (!p) break;
+      while ((cnt[sp] || 0) < SP.wild && guard++ < (initial ? SP.wild + 10 : 20)) {
+        const p = wildSpot(sp === 'lion' ? 200 : 34, !initial, SP); if (!p) break;
         const n = Math.min(SP.herd, SP.wild - (cnt[sp] || 0)); for (let i = 0; i < n; i++) { const q = { x: p.x + rand(-2.5, 2.5), z: p.z + rand(-2.5, 2.5) }; if (freeAt(q.x, q.z) === null) continue; spawnAnimal(sp, q.x, q.z); cnt[sp] = (cnt[sp] || 0) + 1; }
         if (!initial) break;
       }
@@ -1339,7 +1353,7 @@ function start(opts = {}) {
   class AnimalAI {
     constructor(c) { this.c = c; this.mode = 'idle'; this.t = rand(1, 5); this.tx = c.x; this.tz = c.z; this.calmT = 0; this.cd = 0; this.target = null; this.follow = true; this.scanT = rand(0, 0.3); this.home = { x: c.x, z: c.z }; this.biteT = 0; this.scaredAt = -1e9; this.fearSeen = 0; }
     get SP() { return SPECIES[this.c.sp]; }
-    onHit(a) { this.scaredAt = W.clock; if (!a || !a.alive || a === this.c) return; if (this.c.owner && a.name === this.c.owner) { this.flee(a, 2); return; } if (this.SP.predator || (this.c.owner && this.c.sp === 'lion')) { if (this.c.hp > this.c.maxHp * 0.3) { this.target = a; this.mode = 'hunt'; this.t = 25; return; } } this.flee(a, rand(5, 8)); }
+    onHit(a) { this.scaredAt = W.clock; if (!a || !a.alive || a === this.c) return; if (this.c.owner && a.name === this.c.owner) { this.flee(a, 2); return; } if (this.SP.predator) { if (this.c.hp > this.c.maxHp * 0.3) { this.target = a; this.mode = 'hunt'; this.t = 25; return; } } this.flee(a, rand(5, 8)); }
     flee(a, t) { if (this.c.rider) return; this.fleeRot = 0; this.mode = 'flee'; this.fx = a.x; this.fz = a.z; this.t = t; this.pathT = undefined; this.path = null; }
     /* wild horses settle down when nothing violent has happened near them for a while, and then let people walk up */
     calm() { return this.SP.ride && !this.c.owner && W.clock - this.scaredAt > HORSE_CALM; }
@@ -1351,7 +1365,7 @@ function start(opts = {}) {
       for (const t of W.chars.values()) {
         if (t === c || !t.alive || t.state === 'dead' || t.id === c.rider) continue; let R;
         if (calm && !t.sp && Math.hypot(t.vx, t.vz) < 4) continue;
-        if (t.sp) { if (t.sp === 'lion' && !t.owner && c.sp !== 'lion' && !c.owner) R = SP.flee * 1.1; else continue; }
+        if (t.sp) { const TS = SPECIES[t.sp]; if (TS.predator && !t.owner && !SP.predator && !c.owner) R = SP.flee * 1.1; else continue; }
         else { if (c.owner && t.name === c.owner) continue; if (this.calmT > 0 && t.name === this.calmBy) continue; R = SP.flee; const v = Math.hypot(t.vx, t.vz); if (t.crouch && v < 2.2) R *= 0.28; else if (v < 0.4) R *= 0.6; if (t.mount) R *= 0.6; if (c.owner) R *= 0.3; }
         const d = Math.hypot(t.x - c.x, t.z - c.z); if (d < R && d < bd) { bd = d; best = t; }
       }
@@ -1392,7 +1406,7 @@ function start(opts = {}) {
     }
     stepPet(dt) {
       const c = this.c, SP = this.SP, o = [...W.chars.values()].find(t => t.kind === 'player' && t.name === c.owner && t.alive);
-      if (c.sp === 'lion' && o) {
+      if (SP.predator && o) {
         if (this.mode === 'hunt' && this.target && this.target.alive && Math.hypot(this.target.x - c.x, this.target.z - c.z) < 20 && this.t > 0) return this.attack(this.target);
         const foe = o.lastHit; if (foe && foe !== c && foe.alive && W.clock - (o.lastHitT || 0) < 8 && Math.hypot(foe.x - c.x, foe.z - c.z) < 16) { this.target = foe; this.mode = 'hunt'; this.t = 20; return; }
         this.mode = 'idle'; this.target = null;
@@ -1405,8 +1419,8 @@ function start(opts = {}) {
       const c = this.c, night = isNight();
       if (this.scanT <= 0) { this.scanT = 0.5;
         if (!this.target || !this.target.alive || this.t <= 0 || Math.hypot(this.target.x - c.x, this.target.z - c.z) > 24) { this.target = null; let bd = 1e9;
-          for (const t of W.chars.values()) { if (t === c || !t.alive || t.state === 'dead' || t.sp === 'lion' || (t.sp === 'horse' && !t.rider && Math.random() < 0.5)) continue; if (this.calmT > 0 && t.name === this.calmBy) continue; if (S.inTown(t.x, t.z, -4)) continue;
-            let R = t.sp ? 12 : (night ? 13 : 6.5); if (!t.sp && t.crouch) R *= 0.5; const d = Math.hypot(t.x - c.x, t.z - c.z); if (d < R && d < bd) { bd = d; this.target = t; } }
+          for (const t of W.chars.values()) { if (t === c || !t.alive || t.state === 'dead' || (t.sp && (SPECIES[t.sp].predator || SPECIES[t.sp].boss)) || (t.sp === 'horse' && !t.rider && Math.random() < 0.5)) continue; if (this.calmT > 0 && t.name === this.calmBy) continue; if (S.settlementAt(t.x, t.z, 4)) continue;
+            const AR = this.SP.aggroR || 6.5; let R = t.sp ? (this.SP.aggroR && this.SP.aggroR < 4 ? 0 : 12) : (night ? AR * 2 : AR); if (!t.sp && t.crouch) R *= 0.5; const d = Math.hypot(t.x - c.x, t.z - c.z); if (d < R && d < bd) { bd = d; this.target = t; } }
           if (this.target) { this.mode = 'hunt'; this.t = 25; ev({ k: 'acry', id: c.id }); W.fear.push({ x: c.x, z: c.z, r: 14, t: W.clock }); } else if (this.mode === 'hunt') { this.mode = 'idle'; this.t = 2; } } }
       if (this.mode === 'hunt' && this.target) return this.attack(this.target);
       this.wander(dt, this.SP.walk);
@@ -1418,7 +1432,7 @@ function start(opts = {}) {
     bite() {
       const c = this.c, b = this.biteTarget, SP = this.SP; if (!b || !b.alive || c.state !== 'active') return; const dx = b.x - c.x, dz = b.z - c.z, d = Math.hypot(dx, dz) || 0.01; if (d > 1.4 + c.rad + b.rad) return;
       if (b.c && b.c.st === 'block' && b.state === 'active' && (-(dx * Math.sin(b.yaw) + dz * Math.cos(b.yaw)) / d) > 0.3) { ev({ k: 'block', a: c.id, t: b.id, p: 0 }); b.spend(14); this.cd = 1.9; return; }
-      hurt(b, c, { dmg: rand(SP.dmg[0], SP.dmg[1]), kind: 'cut', dism: 0, knock: 3, dx: dx / d, dz: dz / d, seg: pick(['torso', 'torso', 'thighL', 'thighR', 'fArmL', 'fArmR', 'shinL', 'shinR']) });
+      hurt(b, c, { dmg: rand(SP.dmg[0], SP.dmg[1]) * (c.dmgMul || 1), kind: 'cut', dism: 0, knock: 3, dx: dx / d, dz: dz / d, seg: pick(['torso', 'torso', 'thighL', 'thighR', 'fArmL', 'fArmR', 'shinL', 'shinR']) }); if (SP.burn && b.alive) b.burnT = Math.max(b.burnT || 0, SP.burn);
     }
   }
 
@@ -1427,7 +1441,7 @@ function start(opts = {}) {
     if (!t.alive || t === ai.c || hidden(t)) return false;
     if (ai.c.team === 'law' && (t.race === 'vampire' || t.wolf) && S.inTown(t.x, t.z, 8)) return true;
     if (ai.c.team === 'undead') return t.team !== 'undead' && t.race !== 'undead' && !t.sp && t.state !== 'dead' && !(t.ai instanceof TownCivAI && t.ai.inside);
-    if (ai.c.team === 'law') return t.team === 'bandit' || t.team === 'undead' || t.flagT > 0 || (t.sp === 'lion' && !t.owner && Math.hypot(t.x - ai.c.x, t.z - ai.c.z) < 14);
+    if (ai.c.team === 'law') return t.team === 'bandit' || t.team === 'undead' || t.flagT > 0 || (t.sp && SPECIES[t.sp].predator && !t.owner && Math.hypot(t.x - ai.c.x, t.z - ai.c.z) < 14);
     if (ai.c.team === 'bandit') return t.team !== 'bandit' && !t.sp;
     if (ai.c.team === 'merc') {
       // a fort's mercenaries: anyone not on the lord's side who comes near the walls (and anyone who hurt them), plus raiders and the dead
@@ -1664,7 +1678,8 @@ function start(opts = {}) {
   function spawnNpc(kind, x, z, role) {
     const pr = kind === 'townsfolk' ? PRESETS.townsfolk(role.job) : PRESETS[kind]();
     const name = kind === 'civ' || kind === 'townsfolk' ? pick(NPC_NAMES) : kind === 'guard' ? 'Guard ' + pick(NPC_NAMES) : kind === 'merc' ? 'Mercenary ' + pick(NPC_NAMES) : kind === 'knight' ? 'Black Knight' : kind === 'archer' ? 'Bandit Archer' : kind === 'mage' ? 'Rogue Mage' : kind === 'zombie' ? 'Zombie' : kind === 'ghost' ? 'Ghost' : kind === 'spectre' ? 'Spectre' : kind === 'wraith' ? 'Wraith' : kind === 'abomination' ? 'Abomination' : 'Bandit';
-    const c = new Char({ kind: kind === 'townsfolk' ? 'civ' : kind, name, team: pr.team, x, z, hp: pr.hp, equip: pr.equip, yaw: role && role.post ? role.post[2] : rand(-3, 3) });
+    const c = new Char({ kind: kind === 'townsfolk' ? 'civ' : kind, name: pr.name || name, team: pr.team, x, z, hp: pr.hp, equip: pr.equip, yaw: role && role.post ? role.post[2] : rand(-3, 3) });
+    if (pr.race && S.RACES[pr.race]) { const R = S.RACES[pr.race]; c.race = pr.race; c.app = { race: pr.race, skin: pick(R.skins || SKINS), hair: pick(HAIRS), hairStyle: randi(0, 2), beard: pr.race === 'dwarf' || Math.random() < 0.2 }; }
     c.armed = pr.team !== 'civ'; if (NIGHT[kind]) { const N = NIGHT[kind]; c.zombie = true; c.night = kind; c.spd = N.spd; c.dmgMul = N.dmg; c.ghostly = !!N.ghost; c.rad = N.rad || c.rad; c.app = { race: kind, skin: pick(N.skins), hair: N.hair, hairStyle: kind === 'zombie' ? randi(0, 2) : 2, beard: false }; c.abT = rand(2, 5); }
     if (kind === 'townsfolk') c.ai = new TownCivAI(c, role);
     else if (kind === 'civ') c.ai = new CivAI(c);
@@ -1823,7 +1838,7 @@ function start(opts = {}) {
   function companionDied(t) { const own = playerNamed(t.companion); if (own) own.msg(`${t.name}, your companion, has died.`, 'bad'); }
   function saveCompanions(name) { const L = companionsOf(name); if (W.profiles[name]) W.profiles[name].companions = L.map(m => ({ name: m.name, app: m.app })); for (const m of L) removeChar(m); }
   // bandit groups roam the wilds and come back elsewhere after they are wiped out
-  const BANDS = 10; const bands = [];
+  const BANDS = 16; const bands = [];
   /* night zombies: they claw out of the ground near people in the dark, never in firelight or by town, and burn away at dawn */
   const Z = { perPlayer: 4, max: 48, near: [18, 28], lightR: 14, townR: 55, chance: 0.35 };
   function lightNear(x, z, r) {
@@ -1929,10 +1944,10 @@ function start(opts = {}) {
     for (let i = 0; i < BANDS; i++) {
       const b = bands[i] || (bands[i] = { ids: [], respawnAt: W.clock + i * 30 }); const alive = b.ids.filter(id => { const m = W.chars.get(id); return m && m.alive; });
       if (alive.length) continue; if (b.ids.length) { b.ids = []; b.respawnAt = W.clock + 300; } if (W.clock < b.respawnAt) continue;
-      let spot = null; for (let k = 0; k < 40 && !spot; k++) { const x = rand(-HALF + 15, HALF - 15), z = rand(-HALF + 15, HALF - 15); if (S.danger(x, z) < 0.22 || S.settlementAt(x, z, 30) || freeAt(x, z) === null) continue; let ok = true; for (const c of W.chars.values()) if (c.kind === 'player' && Math.hypot(c.x - x, c.z - z) < 45) ok = false; for (const p of W.pois || []) if (Math.hypot(p.x - x, p.z - z) < 30) ok = false; for (const st of W.structs.values()) if (st.type === 'town_banner' && Math.hypot(st.x - x, st.z - z) < 40) ok = false; if (ok) spot = { x, z }; }
+      let spot = null; for (let k = 0; k < 40 && !spot; k++) { const x = rand(-HALF + 15, HALF - 15), z = rand(-HALF + 15, HALF - 15); if (S.danger(x, z) < 0.1 || S.settlementAt(x, z, 30) || freeAt(x, z) === null) continue; let ok = true; for (const c of W.chars.values()) if (c.kind === 'player' && Math.hypot(c.x - x, c.z - z) < 45) ok = false; for (const p of W.pois || []) if (Math.hypot(p.x - x, p.z - z) < 30) ok = false; for (const st of W.structs.values()) if (st.type === 'town_banner' && Math.hypot(st.x - x, st.z - z) < 40) ok = false; if (ok) spot = { x, z }; }
       if (!spot) { b.respawnAt = W.clock + 20; continue; }
       const route = []; for (let k = 0; k < 4; k++) { const p = spawnPoint(spot.x + rand(-22, 22), spot.z + rand(-22, 22), 0, 3); route.push([p.x, p.z]); }
-      for (const kind of ['bandit', 'bandit', 'archer', Math.random() < 0.5 ? 'bandit' : 'mage']) { const p = spawnPoint(spot.x, spot.z, 1, 4); const m = scaleMob(spawnNpc(kind, p.x, p.z, { post: [spot.x, spot.z, 0], route })); m.ai.range = 15; m.ai.leash = 45; b.ids.push(m.id); }
+      const F = foesAt(spot.x, spot.z), nb = 3 + Math.min(3, S.tierAt(spot.x, spot.z) - 1 + randi(0, 1)); for (let q = 0; q < nb; q++) { const kind = pick(F); const p = spawnPoint(spot.x, spot.z, 1, 4); const m = scaleMob(spawnNpc(kind, p.x, p.z, { post: [spot.x, spot.z, 0], route })); m.ai.range = 15; m.ai.leash = 45; b.ids.push(m.id); }
     }
   }
 
@@ -2018,13 +2033,20 @@ function start(opts = {}) {
   /* camps fight in waves: walk up and they come at you, wave after wave by the camp's tier, then the boss with its guard;
      kill the boss and the chest opens, then the camp lies quiet for a while (a timer ring shows how long) */
   const CAMP_WAVES = { 1: 2, 2: 3, 3: 3, 4: 4, 5: 4 };
+  /* who roams each biome: wandering bands and camp waves draw from these */
+  const BIOME_FOES = {
+    meadow: ['goblin_cutter', 'goblin_cutter', 'poacher'], plains: ['goblin_cutter', 'poacher', 'bandit', 'archer'], forest: ['brigand', 'bandit', 'archer', 'poacher'],
+    swamp: ['mire_spear', 'mire_spear', 'bog_shaman', 'lizard_skirmisher'], taiga: ['rime_raider', 'trog_brute', 'brigand'], snow: ['rime_raider', 'rime_raider', 'trog_brute'],
+    badlands: ['orc_marauder', 'orc_marauder', 'lizard_skirmisher'], ash: ['ash_cultist', 'ash_knight', 'ash_cultist']
+  };
+  const foesAt = (x, z) => BIOME_FOES[S.BIOMES[S.biomeAt(x, z)].id] || BIOME_FOES.plains;
   const TIER_POOL = { 1: ['bandit', 'bandit', 'archer'], 2: ['bandit', 'archer', 'mage'], 3: ['bandit', 'archer', 'mage', 'knight'], 4: ['archer', 'mage', 'knight', 'knight'], 5: ['knight', 'knight', 'mage', 'archer'] };
   const campWaves = p => CAMP_WAVES[p.tier || 1] || 3, campCool = p => 480 + 120 * (p.tier || 1);
   const playersNear = (x, z, r) => [...W.chars.values()].filter(c => c.kind === 'player' && c.alive && c.state !== 'dead' && Math.hypot(c.x - x, c.z - z) < r);
   function campSpawn(poi, kind, a) { const x = poi.x + Math.cos(a) * rand(9, 13), z = poi.z + Math.sin(a) * rand(9, 13); const p = freeAt(x, z) !== null ? { x, z } : spawnPoint(poi.x, poi.z, 5, 12);
     const m = scaleMob(spawnNpc(kind, p.x, p.z, { post: [poi.x, poi.z, a + Math.PI], route: null })); m.ai.leash = 45; m.ai.range = 32; m.poi = poi.id; poi.mobs.push(m.id); ev({ k: 'zdust', x: r2(p.x), z: r2(p.z), rise: 1 }); return m; }
   function spawnWave(poi) {
-    poi.wave++; const C = S.CAMPS[poi.type], t = poi.tier || 1, n = Math.min(10, 2 + t + poi.wave), pool = TIER_POOL[t].concat(C.mobs); const a0 = rand(0, 6.28);
+    poi.wave++; const C = S.CAMPS[poi.type], t = poi.tier || 1, n = Math.min(10, 2 + t + poi.wave), pool = TIER_POOL[t].concat(C.mobs, foesAt(poi.x, poi.z), foesAt(poi.x, poi.z)); const a0 = rand(0, 6.28);
     for (let i = 0; i < n; i++) campSpawn(poi, pick(pool), a0 + i / n * Math.PI * 2);
     for (const p of playersNear(poi.x, poi.z, 50)) p.msg(`${C.name}: wave ${poi.wave} of ${campWaves(poi)} (${n})`, 'bad', 'wave');
     ev({ k: 'poi', p: poiOut(poi) });
@@ -2683,7 +2705,7 @@ function start(opts = {}) {
   }
   function killXp(t, killer) {
     if (!killer || typeof killer !== 'object' || killer === t) return; const K = XPL.kill; let n;
-    if (t.sp) n = SPECIES[t.sp].boss ? K.boss : (K[t.sp] || 5); else if (t.poi && t.ai instanceof BossAI) n = K.boss; else if (t.night) n = (K[t.night] || K.zombie) * (t.dunK || 1) * (t.dunBoss ? 4 : 1); else if (t.kind === 'player') n = K.player; else n = K[t.kind] || 10;
+    if (t.sp) n = SPECIES[t.sp].boss ? K.boss : (K[t.sp] || Math.max(5, Math.round(SPECIES[t.sp].hp / 4))); else if (t.poi && t.ai instanceof BossAI) n = K.boss; else if (t.night) n = (K[t.night] || K.zombie) * (t.dunK || 1) * (t.dunBoss ? 4 : 1); else if (t.kind === 'player') n = K.player; else n = K[t.kind] || Math.round(10 + (t.maxHp || 50) / 4);
     gainXp(killer, n, 'kill');
   }
   function lvlOp(c, m) {

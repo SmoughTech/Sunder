@@ -583,6 +583,8 @@ function onMsg(m) {
     case 'chat': UI.chatLine(m.from, m.text, m.flagged); break;
     case 'con': UI.conLines(m.lines); break;
     case 'dead': UI.showDeath(m.by); break;
+    case 'bedopts': { const esc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), P = $('bedPanel'); P.innerHTML = `<h3>ASSIGN BED <span style="cursor:pointer" id="bedCl">✕</span></h3><div style="font-size:11px;color:var(--dim);margin:2px 0 6px">Now: ${esc(m.cur || 'nobody')}</div>` + m.opts.map((o, i) => `<button class="bopt" data-i="${i}">${esc(o.lbl)}</button>`).join(''); P.classList.remove('hidden');
+      P.querySelectorAll('.bopt').forEach(b => b.onclick = () => { const o = m.opts[+b.dataset.i]; send({ t: 'bed', id: m.id, op: 'set', k: o.k, n: o.n }); P.classList.add('hidden'); }); $('bedCl').onclick = () => P.classList.add('hidden'); break; }
     case 'chars': CharSel.show(m); break;
     case 'kick': UI.disconnected(m.reason); break;
     case 'time': Net.time = m.time; Net.dayLen = m.dayLen; Net.timeAt = performance.now() / 1000; break;

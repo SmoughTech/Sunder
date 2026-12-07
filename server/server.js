@@ -111,7 +111,7 @@ function start(opts = {}) {
   function addPieceBoxes(st) { st.boxes = S.pieceBoxes(st.type, st.x, st.z, st.rot, st.y || 0, st.fd || 0).map(b => Object.assign({ ob: 'box', sid: st.id }, b)); for (const b of st.boxes) gridAdd(b); }
   function boxLive(o) { if (!o.sid) return true; const st = W.structs.get(o.sid); return !!(st && st.built && st.boxes && st.boxes.includes(o) && !(o.door && st.open)); }
   const isPiece = st => !!(BUILDS[st.type] && (BUILDS[st.type].piece || st.type === 'bed'));
-  function structOut(st) { return { id: st.id, type: st.type, x: r2(st.x), y: r2(st.y || 0), z: r2(st.z), rot: r2(st.rot), built: st.built ? 1 : 0, have: st.have, fuel: Math.round(st.fuel), slots: st.slots.map(sl => ({ id: sl.id, n: sl.n || 1, t: r2(sl.t), out: sl.out || null })), owner: st.owner, open: st.open ? 1 : 0, slot: st.slot, fd: st.fd || 0, pot: st.pot ? 1 : 0, crop: st.crop || null, g: r2(st.g || 0), wet: st.wetT > 0 ? 1 : 0, inv: st.inv || undefined, perm: st.perm || undefined, pop: st.settlers ? st.settlers.length : undefined }; }
+  function structOut(st) { return { bh: st.type === 'bed' ? bedHolder(st) : undefined, id: st.id, type: st.type, x: r2(st.x), y: r2(st.y || 0), z: r2(st.z), rot: r2(st.rot), built: st.built ? 1 : 0, have: st.have, fuel: Math.round(st.fuel), slots: st.slots.map(sl => ({ id: sl.id, n: sl.n || 1, t: r2(sl.t), out: sl.out || null })), owner: st.owner, open: st.open ? 1 : 0, slot: st.slot, fd: st.fd || 0, pot: st.pot ? 1 : 0, crop: st.crop || null, g: r2(st.g || 0), wet: st.wetT > 0 ? 1 : 0, inv: st.inv || undefined, perm: st.perm || undefined, pop: st.settlers ? st.settlers.length : undefined }; }
   function plantOut(p) { return [p.id, p.type, p.x, p.z, p.ripe ? 1 : 0]; }
   function addTree(t) {
     const n = TREE_TYPES[t.type].branches;
@@ -133,7 +133,7 @@ function start(opts = {}) {
         rocks: [...W.rocks.values()].map(r => ({ id: r.id, x: r.x, z: r.z, s: r.s, rot: r.rot, hp: r.hp })),
         items: [...W.items.values()].map(i => ({ id: i.id, type: i.type, x: i.x, y: i.y, z: i.z, ry: i.ry, inv: i.inv, owner: i.owner, ownerName: i.ownerName, ownerFlagged: i.ownerFlagged, ttl: i.exp ? Math.max(1, i.exp - W.clock) : undefined, left: i.type === 'bag' ? Math.max(1, (i.life || BAG_LIFE) - (W.clock - (i.born || 0))) : undefined })),
         plants: [...W.plants.values()].map(p => ({ id: p.id, type: p.type, x: p.x, z: p.z, ripe: p.ripe, regrowLeft: p.ripe ? 0 : Math.max(1, p.regrowAt - W.clock) })),
-        structs: [...W.structs.values()].map(st => ({ id: st.id, type: st.type, x: st.x, z: st.z, rot: st.rot, built: st.built, have: st.have, fuel: st.fuel, slots: st.slots, owner: st.owner, town: !!st.town, eternal: !!st.eternal, slot: st.slot, open: !!st.open, y: st.y, fd: st.fd || undefined, pot: st.pot || undefined, crop: st.crop || undefined, g: st.g || undefined, wetT: st.wetT || undefined, settlers: st.settlers ? st.settlers.map(r => ({ name: r.name, job: r.job, bed: r.bed, app: r.app })) : undefined, inv: st.inv || undefined, perm: st.perm || undefined, arriveAt: st.arriveAt ? st.arriveAt - W.clock : undefined })),
+        structs: [...W.structs.values()].map(st => ({ id: st.id, type: st.type, x: st.x, z: st.z, rot: st.rot, built: st.built, have: st.have, fuel: st.fuel, slots: st.slots, owner: st.owner, assigned: st.assigned, town: !!st.town, eternal: !!st.eternal, slot: st.slot, open: !!st.open, y: st.y, fd: st.fd || undefined, pot: st.pot || undefined, crop: st.crop || undefined, g: st.g || undefined, wetT: st.wetT || undefined, settlers: st.settlers ? st.settlers.map(r => ({ name: r.name, job: r.job, bed: r.bed, app: r.app })) : undefined, inv: st.inv || undefined, perm: st.perm || undefined, arriveAt: st.arriveAt ? st.arriveAt - W.clock : undefined })),
         profiles: W.profiles, beds: W.beds,
         pets: [...W.chars.values()].filter(c => c.sp && c.owner && c.alive).map(c => ({ sp: c.sp, x: c.x, z: c.z, owner: c.owner, hp: c.hp, follow: c.ai ? c.ai.follow : true, name: c.petName || null }))
       };
@@ -255,6 +255,15 @@ function start(opts = {}) {
     if (c.armed === on || c.state !== 'active') return; c.armed = on;
     if (!on) { if (c.c.st === 'block' || c.c.st === 'windup') { c.c.st = 'idle'; c.c.t = 0; } c.drawing = false; c.wantCast = false; }
   }
+  /* pull an arrow or bolt out of yourself: it hurts a little, and the shaft comes back if it did not snap */
+  function pullArrow(c) {
+    if (!c.alive || !c.arrows || !c.arrows.length) return c.msg('There is nothing stuck in you.', 'info', 'pull');
+    if ((c.pullAt || 0) > W.clock) return; if (c.state !== 'active' && c.state !== 'down') return;
+    c.pullAt = W.clock + 0.6; const a = c.arrows.pop(); c.hp = Math.max(1, c.hp - 3); c.bleed = Math.max(c.bleed || 0, 0.4);
+    const A = a.ammo && S.AMMO[a.ammo]; let back = false; if (A && A.keep > 0 && Math.random() < Math.max(0.5, A.keep)) back = invAdd(c, a.ammo, 1) === 0;
+    ev({ k: 'pull', t: c.id, pid: a.pid }); c.youDirty = true;
+    c.msg(`You pull out ${a.ammo && /bolt/.test(a.ammo) ? 'a bolt' : 'an arrow'}${back ? ' and keep it' : A ? '. It snapped' : ''}.${c.arrows.length ? ` ${c.arrows.length} still in you.` : ''}`, back ? 'good' : 'info', 'pull');
+  }
   function startBandage(c) {
     if (c.state !== 'active' || c.band || c.roll || c.climb) return;
     if (invCount(c, 'bandage') < 1) return c.msg('You have no bandages.', 'info', 'band');
@@ -302,7 +311,7 @@ function start(opts = {}) {
     if (c.band) sp = Math.min(sp, 1.3);
     if (c.c.st === 'block') sp = 1.7; if (c.c.st === 'strike') sp *= 0.6;
     if (c.carry) sp *= c.carry.type === 'log' ? (c.carry.n > 1 ? 0.45 : 0.55) : (c.carry.n > 6 ? 0.82 : 0.92);
-    if (c.missing.size) sp *= 0.85; if (c.slowUntil > W.clock) sp *= 1 - (c.slowK || 0.4); if (c.hunger) sp *= 1 + c.hunger.speed; if (c.mods && c.mods.speed) sp *= 1 + c.mods.speed; return sp;
+    if (c.missing.size) sp *= 0.85; if (c.arrows && c.arrows.length) sp *= 1 - Math.min(0.3, c.arrows.length * 0.04); if (c.slowUntil > W.clock) sp *= 1 - (c.slowK || 0.4); if (c.hunger) sp *= 1 + c.hunger.speed; if (c.mods && c.mods.speed) sp *= 1 + c.mods.speed; return sp;
   }
 
   /* ---------------- combat ---------------- */
@@ -499,8 +508,8 @@ function start(opts = {}) {
   function bestAmmo(c, kind) { if (!c.client) return { id: null, A: { dmg: 1, spread: 0.02 } }; let best = null; for (const s of c.inv) { const A = s && S.AMMO[s.id]; if (A && A.for === kind && (!best || A.rank > best.A.rank)) best = { id: s.id, A }; } return best; }
   function rangedPress(c) {
     const w = c.w; if (c.carry || c.frozenT > 0 || c.state !== 'active' || c.swim) return false;
-    if (w.ranged === 'bow') { if (!c.hasHand('L')) return false; if ((c.nockT || 0) > 0) return false; if (!bestAmmo(c, 'bow')) { c.msg('You have no arrows. Craft some: a branch and a stone make a crude arrow.', 'info', 'ammo'); return false; } if (!c.drawing) { c.drawing = true; c.drawT = 0; } return true; }
-    if (w.ranged === 'xbow') { if (!c.loaded || !c.hasHand('L')) return false; const am = bestAmmo(c, 'xbow'); if (!am) { c.msg('You have no bolts. Craft some: a branch and a stone make a crude bolt.', 'info', 'ammo'); return false; } if (am.id && !saveAmmo(c)) { invTake(c, am.id, 1); c.youDirty = true; } fireProj(c, 'bolt', w.vel, w.dmg * am.A.dmg, am.A.spread).ammo = am.id; c.loaded = false; c.reloadT = c.reloadTot = w.reload / (1 + ((c.mods && c.mods.reload) || 0)); c.youDirty = true; ev({ k: 'shoot', id: c.id, x: 1 }); return true; }
+    if (w.ranged === 'bow') { if (!c.hasHand('L')) return false; if ((c.nockT || 0) > 0) return false; if (!bestAmmo(c, 'bow')) { c.msg('You have no arrows. Craft some: 4 branches and 2 stones make 10 crude arrows.', 'info', 'ammo'); return false; } if (!c.drawing) { c.drawing = true; c.drawT = 0; } return true; }
+    if (w.ranged === 'xbow') { if (!c.loaded || !c.hasHand('L')) return false; const am = bestAmmo(c, 'xbow'); if (!am) { c.msg('You have no bolts. Craft some: 4 branches and 2 stones make 10 crude bolts.', 'info', 'ammo'); return false; } if (am.id && !saveAmmo(c)) { invTake(c, am.id, 1); c.youDirty = true; } fireProj(c, 'bolt', w.vel, w.dmg * am.A.dmg, am.A.spread).ammo = am.id; c.loaded = false; c.reloadT = c.reloadTot = w.reload / (1 + ((c.mods && c.mods.reload) || 0)); c.youDirty = true; ev({ k: 'shoot', id: c.id, x: 1 }); return true; }
     if (w.ranged === 'gun') { if (!c.loaded) return false; const am = bestAmmo(c, 'gun'); if (!am) { c.msg('You have no iron balls. Forge them at an anvil (1 iron bar makes 8).', 'info', 'ammo'); return false; } if (am.id && !saveAmmo(c)) { invTake(c, am.id, 1); c.youDirty = true; } fireProj(c, 'ball', w.vel, w.dmg, w.spread); c.loaded = false; c.reloadT = c.reloadTot = w.reload / (1 + ((c.mods && c.mods.reload) || 0)); c.youDirty = true; ev({ k: 'shoot', id: c.id, gun: 1 }); W.fear.push({ x: c.x, z: c.z, r: 30, t: W.clock }); return true; }
     if (w.ranged === 'wand') { c.wantCast = true; tryCast(c); return true; }
     return false;
@@ -590,7 +599,8 @@ function start(opts = {}) {
       if (c.state === 'active' && c.hasShield() && p.type !== 'ball') { const dot = -(dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw)); if (dot > 0.3 && (c.c.st === 'block' || Math.random() < 0.45)) { ev({ k: 'phit', id: p.id, t: c.id, shield: 1 }); return; } }
       const seg = segFromHeight(c, q); ev({ k: 'phit', id: p.id, t: c.id, seg, x: r2(q.x), y: r2(q.y), z: r2(q.z) });
       hurt(c, p.owner, { src: p.type === 'ball' ? 'gun' : 'ranged', dmg: p.dmg, kind: 'pierce', dism: p.type === 'ball' ? 0.6 : p.type === 'bolt' ? 0.35 : 0.2, knock: p.type === 'ball' ? 7 : p.type === 'bolt' ? 5 : 3, dx, dz, seg });
-      if (p.ammo && S.AMMO[p.ammo].keep && Math.random() < S.AMMO[p.ammo].keep * 0.6) spawnItem(p.ammo, c.x + rand(-0.4, 0.4), 0.3, c.z + rand(-0.4, 0.4), rand(-0.5, 0.5), 1, rand(-0.5, 0.5));
+      if (p.type !== 'ball' && c.kind === 'player' && c.alive) { (c.arrows = c.arrows || []).push({ pid: p.id, ammo: p.ammo || null, seg }); if (c.arrows.length > 12) c.arrows.shift(); c.youDirty = true; c.msg(`${p.type === 'bolt' ? 'A bolt' : 'An arrow'} is stuck in you. Press P to pull it out.`, 'bad', 'arrowin'); }
+      else if (p.ammo && S.AMMO[p.ammo].keep && Math.random() < S.AMMO[p.ammo].keep * 0.6) spawnItem(p.ammo, c.x + rand(-0.4, 0.4), 0.3, c.z + rand(-0.4, 0.4), rand(-0.5, 0.5), 1, rand(-0.5, 0.5));
     } else if (p.type === 'fire') { ev({ k: 'phit', id: p.id, gone: 1 }); explosion(q.x, q.y, q.z, 1.8, 26, p.owner, true); }
     else if (p.type === 'boulder') { ev({ k: 'phit', id: p.id, gone: 1 }); ev({ k: 'thud', x: r2(q.x), z: r2(q.z), big: 1 }); if (c.roll && c.roll.t > ROLL.i0 && c.roll.t < ROLL.i1) return; hurt(c, p.owner, { dmg: p.dmg, kind: 'blunt', dism: 0, knock: 9, dx, dz, seg: 'torso' }); if (c.alive) knockDown(c, dx, dz, 6); }
     else if (p.type === 'spark') { ev({ k: 'phit', id: p.id, gone: 1 }); ev({ k: 'zap', pts: [[r2(q.x), r2(q.y + 0.6), r2(q.z)], [r2(q.x), r2(q.y), r2(q.z)]] }); hurt(c, p.owner, { dmg: p.dmg, kind: 'blunt', dism: 0, knock: 2, dx, dz, seg: 'torso' }); }
@@ -844,12 +854,35 @@ function start(opts = {}) {
       else if (it.type !== 'stone') c.msg('Picked up ' + ITEMS[it.type].name, 'good');
     }
   }
+  /* who a bed belongs to now: a player who sleeps there, or a settler */
+  function bedHolder(st) { for (const [n, id] of Object.entries(W.beds)) if (id === st.id) return n; for (const b of banners()) for (const r of b.settlers || []) if (r.bed === st.id) return r.name; return st.assigned || ''; }
+  /* the builder of a bed can hand it to themselves, a player nearby or in their party, one of their settlers, or nobody */
+  function bedOp(c, m) {
+    const st = W.structs.get(m.id); if (!c || !st || st.type !== 'bed' || !st.built) return; if (st.owner && st.owner !== c.name) return c.msg('Only the person who built this bed can reassign it.', 'info');
+    if (Math.hypot(st.x - c.x, st.z - c.z) > 4) return c.msg('Stand next to the bed.', 'info');
+    const mine = banners().filter(b => b.owner === c.name && inSettle(b, st.x, st.z));
+    if (m.op === 'list') {
+      const opts = [{ k: 'p', n: c.name, lbl: 'Me' }], seen = new Set([c.name]); const pt = partyOf(c.name);
+      for (const o of W.chars.values()) if (o.kind === 'player' && o.client && !seen.has(o.name) && (Math.hypot(o.x - c.x, o.z - c.z) < 30 || (pt && pt.members.has(o.name)))) { seen.add(o.name); opts.push({ k: 'p', n: o.name, lbl: o.name }); }
+      for (const b of mine) for (const r of b.settlers || []) opts.push({ k: 's', n: r.name, lbl: `${r.name} (settler, ${r.job})` });
+      opts.push({ k: 'x', n: '', lbl: 'Nobody (free for a new settler)' });
+      return send(c.client, { t: 'bedopts', id: st.id, cur: bedHolder(st), opts });
+    }
+    if (m.op !== 'set') return; const was = bedHolder(st);
+    const unclaimPlayers = keep => { for (const [n, id] of Object.entries(W.beds)) if (id === st.id && n !== keep) { delete W.beds[n]; const o = settlerOnline(n); if (o) o.msg(`${c.name} gave your bed to someone else. You will wake up elsewhere after dying.`, 'bad'); } };
+    const moveSettlers = keepName => { for (const b of banners()) for (const r of b.settlers || []) if (r.bed === st.id && r.name !== keepName) { const cl = claimedBeds(); cl.delete(st.id); const nb = [...W.structs.values()].find(s => s.type === 'bed' && s.built && s.id !== st.id && inSettle(b, s.x, s.z) && !cl.has(s.id)); if (nb) { r.bed = nb.id; c.msg(`${r.name} moved to another bed.`, 'info'); } else { r.bed = 0; c.msg(`${r.name} has no bed now and will leave.`, 'bad'); } } };
+    if (m.k === 'p') { const n = String(m.n || ''); if (n !== c.name && ![...W.chars.values()].some(o => o.kind === 'player' && o.name === n)) return; unclaimPlayers(n); moveSettlers(null); st.assigned = n === c.name ? null : n; W.beds[n] = st.id; const o = settlerOnline(n); if (o && o !== c) o.msg(`${c.name} gave you a bed. You will wake up there after dying.`, 'good'); c.msg(n === c.name ? 'The bed is yours again.' : `The bed now belongs to ${n}.`, 'good'); }
+    else if (m.k === 's') { const b = mine.find(q => (q.settlers || []).some(r => r.name === m.n)); if (!b) return; const r = b.settlers.find(q => q.name === m.n); unclaimPlayers(null); moveSettlers(r.name); st.assigned = null; r.bed = st.id; c.msg(`${r.name} now sleeps in this bed.`, 'good'); }
+    else if (m.k === 'x') { unclaimPlayers(null); moveSettlers(null); st.assigned = null; c.msg(was ? `${was} no longer has this bed.` : 'The bed is free.', 'info'); }
+    else return;
+    ev({ k: 'struct', s: structOut(st) });
+  }
   function sleepIn(c, st) {
     if (c.carry) return c.msg('Put down what you are carrying first.', 'info');
     for (const o of W.chars.values()) if (o.sleep && o.sleep.bed === st.id) return c.msg('Someone is already sleeping there.', 'info');
     c.sleep = { bed: st.id }; c.x = st.x; c.z = st.z; c.y = c.gy = (st.y || 0) + 0.5; c.vx = c.vz = 0; c.yaw = c.faceYaw = st.rot; c.c.st = 'idle'; c.armed = false; c.band = null;
-    if (!st.owner || st.owner === c.name) { W.beds[c.name] = st.id; c.msg('You lie down. This bed is now where you wake up after dying. Press F or move to get up.', 'good', 'bed'); }
-    else c.msg(`You lie down in ${st.owner}'s bed. Press F or move to get up.`, 'info', 'bed');
+    if (st.assigned ? st.assigned === c.name : (!st.owner || st.owner === c.name)) { W.beds[c.name] = st.id; ev({ k: 'struct', s: structOut(st) }); c.msg('You lie down. This bed is now where you wake up after dying. Press F or move to get up.', 'good', 'bed'); }
+    else c.msg(`You lie down in ${bedHolder(st) || st.owner}'s bed. Press F or move to get up.`, 'info', 'bed');
     ev({ k: 'sleep', id: c.id, on: 1 });
   }
   function wake(c) {
@@ -1125,6 +1158,7 @@ function start(opts = {}) {
     if (m.op === 'eat' && Number.isInteger(m.idx)) eat(c, m.idx);
     else if (m.op === 'usekey' && Number.isInteger(m.idx)) useKey(c, m.idx);
     else if (m.op === 'bandage') startBandage(c);
+    else if (m.op === 'pull') pullArrow(c);
     else if (m.op === 'equip' && Number.isInteger(m.idx)) { equipFrom(c, m.idx, typeof m.slot === 'string' ? m.slot : null); applyRingHp(c); }
     else if (m.op === 'unequip' && Object.prototype.hasOwnProperty.call(c.equip, m.slot) && c.equip[m.slot]) { setTimeout(() => applyRingHp(c), 0);
       const id = c.equip[m.slot]; let ok = false;
@@ -1141,7 +1175,14 @@ function start(opts = {}) {
       else if (Number.isInteger(m.idx) && c.inv[m.idx]) { const s = c.inv[m.idx]; const n = m.all ? s.n : 1; for (let i = 0; i < n; i++) spawnItem(s.id, p.x + rand(-0.2, 0.2), 1.1, p.z + rand(-0.2, 0.2), Math.sin(c.yaw) * 1.5 + rand(-0.4, 0.4), 1.5, Math.cos(c.yaw) * 1.5 + rand(-0.4, 0.4)); s.n -= n; if (s.n <= 0) c.inv[m.idx] = null; c.youDirty = true; }
     }
   }
-  function craft(c, rid) {
+  /* craft n at once (1 to 50): stops quietly at the first one that can't be made */
+  function craft(c, rid, n) {
+    n = Math.max(1, Math.min(50, (n | 0) || 1)); if (n === 1) return craft1(c, rid); const r = RECIPES.find(x => x.id === rid); if (!r) return;
+    const own = Object.prototype.hasOwnProperty.call(c, 'msg'), m0 = c.msg; let k = 0;
+    for (; k < n; k++) { if (k) c.msg = () => {}; let ok; try { ok = craft1(c, rid, true); } finally { if (own) c.msg = m0; else delete c.msg; } if (!ok) break; }
+    if (k) c.msg(`Crafted ${r.name}${k > 1 ? ` (${k} times)` : ''}`, 'good');
+  }
+  function craft1(c, rid, quiet) {
     const r = RECIPES.find(x => x.id === rid); if (!r || !c.alive) return;
     if (r.station && !stationNear(c, r.station)) return c.msg(`You need to be next to ${/^[AEIOU]/i.test(STATIONS[r.station].name) ? 'an' : 'a'} ${STATIONS[r.station].name} to craft that.`, 'info');
     if (r.tool === 'knife' && !hasKnife(c)) return c.msg('You need a knife (stone knife or dagger) for that.', 'info');
@@ -1153,10 +1194,10 @@ function start(opts = {}) {
     if (outs.some(([id, n]) => invAdd(sim, id, n) > 0) && (r.outs || r.out || c.equip.main)) return c.msg('Inventory full.', 'info');
     for (const k in r.needs) { if (k === 'log') { c.carry.n -= r.needs[k]; if (c.carry.n <= 0) c.carry = null; } else invTake(c, k, r.needs[k]); }
     gainXp(c, XPL.act.craft + Object.values(r.needs).reduce((q, v) => q + v, 0) * 0.5, 'craft');
-    if (r.outs || r.out) { for (const [id, n] of outs) invAdd(c, id, n); c.msg(`Crafted ${r.name}`, 'good'); ev({ k: 'craft', id: c.id }); c.youDirty = true; return; }
+    if (r.outs || r.out) { for (const [id, n] of outs) invAdd(c, id, n); if (!quiet) c.msg(`Crafted ${r.name}`, 'good'); ev({ k: 'craft', id: c.id }); c.youDirty = true; return true; }
     const sl = ITEMS[rid] && ITEMS[rid].slot; const mainTwoH = c.equip.main && WEAPONS[c.equip.main] && WEAPONS[c.equip.main].twoH;
     if (sl && !c.equip[sl] && !(sl === 'off' && mainTwoH)) { c.equip[sl] = rid; lookChanged(c); } else if (invAdd(c, rid, 1) > 0) { const p = frontPos(c); spawnItem(rid, p.x, 1, p.z, 0, 1, 0); }
-    c.msg(`Crafted ${r.name}`, 'good'); ev({ k: 'craft', id: c.id }); c.youDirty = true;
+    if (!quiet) c.msg(`Crafted ${r.name}`, 'good'); ev({ k: 'craft', id: c.id }); c.youDirty = true; return true;
   }
 
   /* ---------------- wildlife ---------------- */
@@ -1769,7 +1810,7 @@ function start(opts = {}) {
   /* ---------------- settlements ---------------- */
   const SETTLE = S.SETTLE;
   const banners = () => { const L = []; for (const s of W.structs.values()) if (s.type === 'town_banner' && s.built) L.push(s); return L; };
-  function claimedBeds() { const set = new Set(Object.values(W.beds)); for (const b of banners()) for (const r of b.settlers || []) set.add(r.bed); return set; }
+  function claimedBeds() { const set = new Set(Object.values(W.beds)); for (const s of W.structs.values()) if (s.type === 'bed' && s.assigned) set.add(s.id); for (const b of banners()) for (const r of b.settlers || []) set.add(r.bed); return set; }
   function inSettle(b, x, z, pad) { return Math.hypot(x - b.x, z - b.z) < SETTLE.r + (pad || 0); }
   function stockpileOf(b) { let best = null, bd = SETTLE.r; for (const s of W.structs.values()) if (s.type === 'stockpile' && s.built) { const d = Math.hypot(s.x - b.x, s.z - b.z); if (d < bd) { bd = d; best = s; } } return best; }
   const stockCount = sp => Object.values(sp.inv || {}).reduce((a, n) => a + n, 0);
@@ -2238,7 +2279,7 @@ function start(opts = {}) {
       else { p.cards.push(id); c.msg(`${S.CARDS[id].name}: ${S.CARDS[id].desc}.`, 'good'); }
       p.draws--; p.hand = null; recalc(c); if (h.cls) { const A = S.ABIL[S.CLASS_ABIL[id]]; c.msg(`New ability on Z: ${A.name}. ${A.desc}`, 'good'); } return sendProg(c); }
   }
-  function youOut(c) { return { t: 'you', id: c.id, hp: Math.max(0, Math.round(c.hp)), maxHp: c.maxHp, inv: c.inv, equip: c.equip, carry: c.carry, flag: Math.ceil(c.flagT), dead: !c.alive, st: c.state, missing: [...c.missing], bleed: c.bleed > 0 ? 1 : 0, admin: c.admin, buff: c.buff ? { id: c.buff.id, left: Math.ceil(c.buff.until - W.clock), t: c.buff.t } : null, rl: timerOut(c), fed: Math.round(c.fed == null ? 100 : c.fed), ab: abilOut(c), night: isNight() ? 1 : 0, blood: c.blood || 0, grab: c.grab ? 1 : 0, held: c.heldBy ? 1 : 0 }; }
+  function youOut(c) { return { t: 'you', id: c.id, hp: Math.max(0, Math.round(c.hp)), maxHp: c.maxHp, inv: c.inv, equip: c.equip, carry: c.carry, flag: Math.ceil(c.flagT), dead: !c.alive, st: c.state, missing: [...c.missing], bleed: c.bleed > 0 ? 1 : 0, arrows: c.arrows ? c.arrows.length : 0, admin: c.admin, buff: c.buff ? { id: c.buff.id, left: Math.ceil(c.buff.until - W.clock), t: c.buff.t } : null, rl: timerOut(c), fed: Math.round(c.fed == null ? 100 : c.fed), ab: abilOut(c), night: isNight() ? 1 : 0, blood: c.blood || 0, grab: c.grab ? 1 : 0, held: c.heldBy ? 1 : 0 }; }
   /* what the reload wheel shows: [seconds left, full time] for a reload, a bow nock or a spell cooldown */
   function timerOut(c) { const w = c.w; if (!c.loaded && c.reloadT > 0) return [r2(c.reloadT), c.reloadTot || w.reload || c.reloadT]; if (c.nockT > 0) return [r2(c.nockT), c.nockTot || w.nock || c.nockT]; if (c.cd > 0 && w.ranged === 'wand') return [r2(c.cd), c.cdTot || w.cd || c.cd]; return null; }
   function spawnPlayer(cl) {
@@ -2281,6 +2322,7 @@ function start(opts = {}) {
     if (m.t === 'social') { socialOp(c, m); return; }
     if (m.t === 'trade') { tradeOp(c, m); return; }
     if (m.t === 'store') { storeOp(c, m); return; }
+    if (m.t === 'bed') { bedOp(c, m); return; }
     if (m.t === 'lvl') { const c = W.chars.get(cl.charId); if (c && c.alive) lvlOp(c, m); return; }
     if (m.t === 'abil') { const c = W.chars.get(cl.charId); if (c && c.prog && [0, 1, 2].includes(m.slot)) useAbility(c, m.slot); return; }
     if (m.t === 'in') {
@@ -2304,7 +2346,7 @@ function start(opts = {}) {
       return;
     }
     if (m.t === 'inv') { invOp(c, m); return; }
-    if (m.t === 'craft') { craft(c, m.id); return; }
+    if (m.t === 'craft') { craft(c, m.id, m.n); return; }
     if (m.t === 'place') { placeBuild(c, m); return; }
     if (m.t === 'fire') { fireOp(c, m); return; }
     if (m.t === 'take') { const it = W.items.get(m.id); if (!it || !c.alive || c.state !== 'active' || Math.hypot(it.x - c.x, it.z - c.z) > 2.6 || Math.abs(it.y - c.y) > 1.6) return; if (it.type.startsWith('carcass_') && ITEMS[it.type] && ITEMS[it.type].heavy) return useAction(c); return takeItem(c, it, m.idx == null ? 'all' : m.idx); }
@@ -2540,7 +2582,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); clearInterval(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { clearInterval(loop); save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
+  return { stop, port, world: W, save, _debug: { fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 
 module.exports = { start, VERSION };

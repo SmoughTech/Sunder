@@ -156,6 +156,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 #tInv{display:flex;flex-wrap:wrap;gap:4px;padding:4px 12px}#tInv .tslot{position:relative;width:40px;height:40px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.3);cursor:pointer}#tInv .tslot img{width:36px;height:36px;margin:2px}#tInv .tslot b{position:absolute;right:2px;bottom:0;font:600 10px system-ui;color:#fff}#tInv .tslot.on{border-color:var(--gold2);background:rgba(217,178,95,.25)}
 #tradePanel .tbtn{padding:10px 12px;text-align:right;border-top:1px solid rgba(255,255,255,.06)}
 #bossBar{position:fixed;left:50%;top:58px;transform:translateX(-50%);width:min(520px,60vw);text-align:center;pointer-events:none}#bossBar .nm{font:15px Georgia,serif;letter-spacing:.14em;color:#ffb8a0;text-shadow:0 2px 6px #000;margin-bottom:4px;text-transform:uppercase}#bossBar .bar{height:10px;background:rgba(0,0,0,.6);border:1px solid rgba(255,140,110,.5)}#bossBar .bar i{display:block;height:100%;background:linear-gradient(#d0402a,#8a2014);transition:width .2s}
+#bedPanel{position:fixed;left:50%;top:22%;transform:translateX(-50%);width:280px;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.6);pointer-events:auto;z-index:7;padding:8px 12px 10px}#bedPanel h3{margin:0;font-size:12px;letter-spacing:.08em;display:flex;justify-content:space-between;color:var(--gold2)}#bedPanel .bopt{display:block;width:100%;margin:3px 0;text-align:left}
 #storePanel{position:fixed;left:calc(50% + 70px);top:14%;width:316px;max-height:80vh;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.6);pointer-events:auto;z-index:6}#storePanel h3{margin:0;padding:8px 12px;font:normal 14px Georgia,serif;letter-spacing:.1em;color:var(--gold2);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}#storePanel select{font:11px system-ui;background:#1a1612;color:#e8e0cc;border:1px solid var(--line)}
 #storePanel .lhead{padding:6px 12px 3px;font:600 11px system-ui;letter-spacing:.08em;color:var(--gold2);text-transform:uppercase;display:flex;justify-content:space-between;align-items:center}#storePanel .slist{overflow-y:auto;max-height:24vh}#storePanel .lrow{display:flex;align-items:center;gap:8px;padding:4px 12px;cursor:pointer;font:13px system-ui;color:#e8e0cc}#storePanel .lrow:hover{background:rgba(217,178,95,.16)}#storePanel .lrow img{width:28px;height:28px}#storePanel .lrow .n{margin-left:auto;color:var(--dim);font-size:12px}#storePanel .lhint{padding:6px 12px;font:11px system-ui;color:var(--dim);border-top:1px solid rgba(255,255,255,.06)}
 #lootPanel{position:fixed;left:calc(50% + 70px);top:14%;width:316px;max-height:80vh;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.6);pointer-events:auto;z-index:6}
@@ -245,6 +246,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
     <span class="k"><kbd>E</kbd> / <kbd>F</kbd> / <kbd>G</kbd></span><span>E gathers: pick up, loot (double-tap takes all), pick plants, dig clay, farm. F uses: doors, beds, fires, storage, building sites, animals, settlers. G drops a carried log</span>
     <span class="k"><kbd>I</kbd> / <kbd>Tab</kbd></span><span>Inventory with crafting and building beside it (double-click food to eat)</span>
     <span class="k">Build</span><span>Place a site from the Build tab, then bring materials and press <kbd>F</kbd> next to it. <kbd>R</kbd> turns walls; the Remove tool takes your pieces down</span>
+    <span class="k"><kbd>P</kbd></span><span>Pull an arrow or bolt out of yourself. It hurts a little; arrows left in you slow you down</span>
+    <span class="k"><kbd>N</kbd></span><span>Next to a bed you built: give it to yourself, a player, one of your settlers, or nobody</span>
     <span class="k"><kbd>C</kbd> / <kbd>Q</kbd></span><span>Kick / feint (cancel your windup to bait a block)</span>
     <span class="k">Charge</span><span>Hold <kbd>LMB</kbd> past the windup for a heavier hit (uses stamina while held)</span>
     <span class="k"><kbd>Alt</kbd>+mouse</span><span>Turn the camera · <kbd>V</kbd> resets it</span>
@@ -318,6 +321,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 <div id="reqBox"></div>
 <div id="tradePanel" class="hidden"><h3><span>TRADE WITH <span class="with"></span></span></h3><div class="tcols"><div><div class="tl">YOUR OFFER</div><div id="tMine" class="tlist"></div><div id="tOkMine" class="tok"></div></div><div><div class="tl">THEIR OFFER</div><div id="tTheirs" class="tlist"></div><div id="tOkTheirs" class="tok"></div></div></div><div class="tl" style="padding:0 12px">YOUR BAGS (click to offer)</div><div id="tInv"></div><div class="tbtn"><button class="mini" id="tAccept">Accept</button> <button class="mini" id="tCancel">Cancel</button></div></div>
 <div id="bossBar" class="hidden"><div class="nm"></div><div class="bar"><i></i></div></div>
+<div id="bedPanel" class="hidden"></div>
 <div id="storePanel" class="hidden"><h3><span id="storeTitle">STORAGE</span><span><select id="storePerm" class="hidden"><option value="me">Only me</option><option value="party">My party</option><option value="all">Anyone</option></select> <span style="cursor:pointer" id="storeClose">✕</span></span></h3><div class="lhead"><span>Inside</span><button class="mini" id="storeTakeAll">Take all</button></div><div id="storeIn" class="slist"></div><div class="phead"><span>Your inventory <span class="fr" id="storeFree"></span></span><button class="mini" id="storePutAll">Put all</button></div><div id="storeMine" class="pgrid"></div><div class="lhint">Click takes or puts a stack · Shift+click moves one · <kbd>F</kbd> or <kbd>Esc</kbd> closes</div></div>
 <div id="lootPanel" class="hidden"><h3><span>LOOT</span><span><button class="mini" id="lootAll">Take all</button> <span style="cursor:pointer" id="lootClose">✕</span></span></h3><div id="lootList"></div><div class="phead"><span>Your inventory <span class="fr" id="lootFree"></span></span></div><div id="lootInv" class="pgrid"></div><div class="lhint">Click an item to take it · double-tap <kbd>E</kbd> takes all · <kbd>F</kbd> or <kbd>Esc</kbd> closes</div></div>
 <div id="inv" class="hidden"><div id="invPanel">
@@ -3073,6 +3077,8 @@ function onMsg(m) {
     case 'chat': UI.chatLine(m.from, m.text, m.flagged); break;
     case 'con': UI.conLines(m.lines); break;
     case 'dead': UI.showDeath(m.by); break;
+    case 'bedopts': { const esc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), P = $('bedPanel'); P.innerHTML = `<h3>ASSIGN BED <span style="cursor:pointer" id="bedCl">✕</span></h3><div style="font-size:11px;color:var(--dim);margin:2px 0 6px">Now: ${esc(m.cur || 'nobody')}</div>` + m.opts.map((o, i) => `<button class="bopt" data-i="${i}">${esc(o.lbl)}</button>`).join(''); P.classList.remove('hidden');
+      P.querySelectorAll('.bopt').forEach(b => b.onclick = () => { const o = m.opts[+b.dataset.i]; send({ t: 'bed', id: m.id, op: 'set', k: o.k, n: o.n }); P.classList.add('hidden'); }); $('bedCl').onclick = () => P.classList.add('hidden'); break; }
     case 'chars': CharSel.show(m); break;
     case 'kick': UI.disconnected(m.reason); break;
     case 'time': Net.time = m.time; Net.dayLen = m.dayLen; Net.timeAt = performance.now() / 1000; break;
@@ -3309,7 +3315,7 @@ const Structs = {
       this.map.set(d.id, s);
     }
     if (piece && s.built && (s.open !== !!d.open || !s.cols.length)) { s.open = !!d.open; for (const o of s.cols) Col.removeBox(o); s.cols = []; for (const b of SH.pieceBoxes(d.type, d.x, d.z, d.rot, d.y || 0, d.fd || 0)) if (!(b.door && s.open)) s.cols.push(Col.addBox(b)); }
-    Object.assign(s, { have: d.have || {}, fuel: d.fuel || 0, slots: d.slots || [], owner: d.owner, crop: d.crop || null, g: d.g || 0, wet: !!d.wet, inv: d.inv || null, pop: d.pop || 0, pot: !!d.pot, perm: d.perm || null, at: performance.now() / 1000 });
+    Object.assign(s, { have: d.have || {}, fuel: d.fuel || 0, slots: d.slots || [], owner: d.owner, bh: d.bh || '', crop: d.crop || null, g: d.g || 0, wet: !!d.wet, inv: d.inv || null, pop: d.pop || 0, pot: !!d.pot, perm: d.perm || null, at: performance.now() / 1000 });
     if (s.obj.userData.embers) s.obj.userData.embers.visible = s.fuel > 0;
     if (UI.fireId === s.id) UI.renderFire(); if (UI.storeId === s.id) UI.renderStore();
   },
@@ -3534,6 +3540,8 @@ const Shots = {
       else if (s.type === 'ice') FXS.spawn(s.pos, rand(-0.2, 0.2), rand(-0.2, 0.2), rand(-0.2, 0.2), 0xbff0ff, 0.3);
       if (s.age > 5) this.drop(s.id);
     }
+    // arrows in the ground and walls go away after a minute, ones in shields and creatures after three; ones in players stay until pulled out
+    this.sweep = (this.sweep || 0) + dt; if (this.sweep > 1) { this.sweep = 0; for (let i = G.stuck.length - 1; i >= 0; i--) { const m = G.stuck[i], u = m.userData, age = G.time - (u.born != null ? u.born : (u.born = G.time)); const pl = u.cid && Net.chars.get(u.cid), keep = pl && pl.look && !pl.look.sp && pl.c.alive && u.pid; if ((!m.parent || m.parent === scene) ? age > 60 : (!keep && age > 180)) { if (m.parent) m.parent.remove(m); G.stuck.splice(i, 1); } } }
   },
   drop(id) { const s = this.map.get(id); if (!s) return; scene.remove(s.mesh); this.map.delete(id); },
   hit(e) {
@@ -3541,14 +3549,14 @@ const Shots = {
     const dir = s.vel.clone().normalize();
     if (e.ice) { scene.remove(s.mesh); const p = new V3(e.x != null ? e.x : s.pos.x, e.y != null ? e.y : s.pos.y, e.z != null ? e.z : s.pos.z); SFX.frost(p); FXS.burst(p, 30, 3, 0xbff0ff, 0.5, 6); return; }
     if (e.gone) { scene.remove(s.mesh); return; }
-    if (e.shield) { const t = Net.chars.get(e.t); if (t && t.c.offObj) { SFX.thunk(s.pos); t.c.offObj.updateMatrixWorld(true); t.c.offObj.attach(s.mesh); G.stuck.push(s.mesh); } else scene.remove(s.mesh); return trimStuck(); }
+    if (e.shield) { const t = Net.chars.get(e.t); if (t && t.c.offObj) { SFX.thunk(s.pos); t.c.offObj.updateMatrixWorld(true); t.c.offObj.attach(s.mesh); s.mesh.userData.born = G.time; G.stuck.push(s.mesh); } else scene.remove(s.mesh); return trimStuck(); }
     if (e.t) {
       const t = Net.chars.get(e.t); const g = t && t.c.segs[e.seg];
-      if (g) { s.pos.set(e.x, e.y, e.z); if (t.c.joints) { const sp = segPoint(t.c, e.seg); s.pos.lerp(sp, 0.6); } s.pos.addScaledVector(dir, 0.07); s.mesh.position.copy(s.pos); g.updateMatrixWorld(true); g.attach(s.mesh); G.stuck.push(s.mesh); }
+      if (g) { s.pos.set(e.x, e.y, e.z); if (t.c.joints) { const sp = segPoint(t.c, e.seg); s.pos.lerp(sp, 0.6); } s.pos.addScaledVector(dir, 0.07); s.mesh.position.copy(s.pos); g.updateMatrixWorld(true); g.attach(s.mesh); s.mesh.userData.pid = e.id; s.mesh.userData.cid = e.t; s.mesh.userData.born = G.time; G.stuck.push(s.mesh); }
       else scene.remove(s.mesh);
       return trimStuck();
     }
-    s.pos.set(e.x, e.y, e.z); this.orient(s); SFX.thunk(s.pos); G.stuck.push(s.mesh); trimStuck();
+    s.pos.set(e.x, e.y, e.z); this.orient(s); SFX.thunk(s.pos); s.mesh.userData.born = G.time; G.stuck.push(s.mesh); trimStuck();
   },
   clear() { for (const s of this.map.values()) scene.remove(s.mesh); this.map.clear(); }
 };
@@ -3573,6 +3581,7 @@ function onMagicEvent(e) {
   switch (e.k) {
     case 'proj': Shots.spawn(e); return true;
     case 'phit': Shots.hit(e); return true;
+    case 'pull': { for (let i = G.stuck.length - 1; i >= 0; i--) { const m = G.stuck[i]; if (m.userData.pid === e.pid) { const par = m.parent; G.stuck.splice(i, 1); try { const p = new V3(); m.getWorldPosition(p); FXB.burst(p, 8, 1.5, 0x8a1010, 0.12, 3); } catch (er) { } if (par) par.remove(m); } } return true; }
     case 'shoot': { const t = Net.chars.get(e.id); if (!t) return true; const hp = t.c.joints.haR;
       if (e.gun) { const p = hp.clone().addScaledVector(t.c.bladeDir || new V3(Math.sin(t.c.yaw), 0, Math.cos(t.c.yaw)), 0.4); SFX.noise({ dur: 0.5, f: 2400, f2: 200, q: 0.5, v: 0.7, type: 'lowpass', pos: p, a: 0.001 }); SFX.noise({ dur: 1.2, f: 300, f2: 80, q: 1, v: 0.35, type: 'lowpass', pos: p, a: 0.01 }); G.shake = Math.max(G.shake, t.id === Net.myId ? 0.25 : 0.08);
         for (let i = 0; i < 14; i++) FXB.spawn(p, rand(-0.6, 0.6), rand(-0.2, 0.6), rand(-0.6, 0.6), pick([0xffd080, 0xffa040]), rand(0.15, 0.3), -1); for (let i = 0; i < 18; i++) FXS.spawn(p, rand(-0.5, 0.5), rand(0.2, 1.2), rand(-0.5, 0.5), pick([0xd8d4cc, 0xc0bcb4, 0xe8e4dc]), rand(0.8, 1.6), 1); { const W0 = SH.WEAPONS[t.c.equip.main] || {}, rifle = !!W0.twoH, d = new V3(Math.sin(t.c.yaw), 0, Math.cos(t.c.yaw)); const bd = t.c.bladeDir; if (bd) { d.copy(bd); d.y = clamp(d.y, -0.15, 0.25); d.normalize(); } Smoke.plume(p, d, rifle ? 6.5 : 3, rifle ? 26 : 12); } flashLight.position.copy(p); flashLight.intensity = 3; flashLight.color.set(0xffc080); return true; }
@@ -3765,7 +3774,7 @@ const UI = {
     $('storePerm').onchange = e => this.storeId && send({ t: 'store', id: this.storeId, op: 'perm', perm: e.target.value }); $('lootAll').onclick = () => this.lootAll();
     $('lootList').addEventListener('click', e => { const r = e.target.closest('.lrow[data-id]'); if (!r) return; send(r.dataset.idx != null ? { t: 'take', id: +r.dataset.id, idx: +r.dataset.idx } : { t: 'take', id: +r.dataset.id }); });
     $('fireOut').onclick = () => { if (this.fireId) send({ t: 'fire', id: this.fireId, op: 'out' }); };
-    $('recipes').addEventListener('click', e => { const b = e.target.closest('button[data-r]'); if (b) send({ t: 'craft', id: b.dataset.r }); const p = e.target.closest('button[data-b]'); if (p) Build.start(p.dataset.b); if (e.target.closest('button[data-rm]')) Build.startRemove(); });
+    $('recipes').addEventListener('click', e => { const b = e.target.closest('button[data-r]'); if (b) send({ t: 'craft', id: b.dataset.r, n: +(b.dataset.n || (e.shiftKey ? 5 : 1)) }); const p = e.target.closest('button[data-b]'); if (p) Build.start(p.dataset.b); if (e.target.closest('button[data-rm]')) Build.startRemove(); });
     $('craftTabs').addEventListener('click', e => { const t = e.target.closest('[data-ct]'); if (t) { this.craftTab = t.dataset.ct; this.renderCraft(); } });
     $('craftOnly').addEventListener('change', e => { this.craftOnly = e.target.checked; this.renderCraft(); });
     $('fireClose').onclick = () => this.closeFire();
@@ -3944,7 +3953,7 @@ const UI = {
       if (r.tool === 'knife') need += ` · <span class="${this.hasKnife() ? 'ok' : 'no'}">knife</span>`;
       if (r.station) need += ` · <span class="st ${atSt(r.station) ? '' : 'no'}">at ${r.station === 'anvil' ? 'an' : 'a'} ${stName(r.station)}</span>`;
       const ic = build ? '' : icon(r.icon || r.id);
-      return `<div class="rec" title="${(r.desc || '').replace(/"/g, '&quot;')}"><img src="${ic}" alt="" ${build ? 'style="visibility:hidden;width:0"' : ''}><div class="info"><div class="nm">${r.name}</div><div class="need">${need}</div></div><button ${build ? `data-b="${r.id}"` : `data-r="${r.id}"`} ${ok ? '' : 'disabled'}>${build ? 'Place' : 'Craft'}</button></div>`;
+      return `<div class="rec" title="${(r.desc || '').replace(/"/g, '&quot;')}"><img src="${ic}" alt="" ${build ? 'style="visibility:hidden;width:0"' : ''}><div class="info"><div class="nm">${r.name}</div><div class="need">${need}</div></div>${(() => { const b1 = `<button ${build ? `data-b="${r.id}"` : `data-r="${r.id}"`} ${ok ? '' : 'disabled'}>${build ? 'Place' : 'Craft'}</button>`; if (build || !ok) return b1; const mx = Math.min(50, ...Object.entries(needs).map(([k, n]) => Math.floor(this.have(k) / n))); if (mx < 2) return b1; const sm = 'style="font-size:10px;padding:1px 5px;margin-top:2px"'; return `<div style="display:flex;flex-direction:column;align-items:stretch">${b1}${mx > 5 ? `<button ${sm} data-r="${r.id}" data-n="5">×5</button>` : ''}<button ${sm} data-r="${r.id}" data-n="${mx}" title="Craft as many as you can">All ×${mx}</button></div>`; })()}</div>`;
     };
     const tabs = { tools: [], clothing: [], supplies: [], smithing: [], build: [] };
     for (const r of SH.RECIPES) tabs[this.craftCat(r)].push(r);
@@ -4039,6 +4048,7 @@ let hudT = 0;
 function fmtTime(h) { const hh = Math.floor(h), mm = Math.floor((h - hh) * 60); const part = h < 5 ? 'Night' : h < 7 ? 'Dawn' : h < 12 ? 'Morning' : h < 17 ? 'Afternoon' : h < 19.5 ? 'Dusk' : 'Night'; return `${part} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`; }
 /* prompts for doors, beds, animals and riding (null = fall through to the usual item/plant/site prompts) */
 function interactPrompt(c, y) {
+  UI.bedNear = null;
   { const p = Portals.nearest(c.pos.x, c.pos.z, 1.8); if (p && !Net.mountId && c.state === 'active') return p.kind === 'exit' ? '<kbd>F</kbd> Step through the portal back to the world' : `<kbd>F</kbd> Enter the portal (tier ${p.tier} arena)`; }
   if (Net.mountId) return '<kbd>F</kbd> Get off · <kbd>Shift</kbd> gallop';
   if (c.sleeping) return 'Sleeping (healing) · <kbd>F</kbd> or move to get up';
@@ -4071,7 +4081,7 @@ function interactPrompt(c, y) {
       else if (!CR) t = seed ? `<kbd>F</kbd> Plant ${ITEMS[seed.id].name.toLowerCase()}` : 'Farm plot: you need seeds (wild carrots, onions and fiber grass drop them)';
       else t = `${CR.name}: ${Math.floor(g * 100)}% grown · ${s.wet ? 'wet soil' : 'dry soil (water it to grow faster)'}`;
       put(d + 0.3, t); continue; }
-    for (const b of SH.pieceBoxes(s.type, s.x, s.z, s.rot)) { const d = Math.hypot(c.pos.x - clamp(c.pos.x, b.x0, b.x1), c.pos.z - clamp(c.pos.z, b.z0, b.z1)); if (b.door && d < 1.5) put(d - 0.1, `<kbd>F</kbd> ${s.open ? 'Close' : 'Open'} the ${SH.BUILDS[s.type].shape === 'gate' ? 'gate' : 'door'}`); if (s.type === 'bed' && d < 1.1) put(d, `<kbd>F</kbd> Sleep${s.owner && s.owner !== Net.name ? ` in ${s.owner}'s bed` : ' (heals you, and you wake up here after dying)'}`); }
+    for (const b of SH.pieceBoxes(s.type, s.x, s.z, s.rot)) { const d = Math.hypot(c.pos.x - clamp(c.pos.x, b.x0, b.x1), c.pos.z - clamp(c.pos.z, b.z0, b.z1)); if (b.door && d < 1.5) put(d - 0.1, `<kbd>F</kbd> ${s.open ? 'Close' : 'Open'} the ${SH.BUILDS[s.type].shape === 'gate' ? 'gate' : 'door'}`); if (s.type === 'bed' && d < 1.1) { const who = s.bh && s.bh !== Net.name ? s.bh : (!s.bh && s.owner && s.owner !== Net.name ? s.owner : ''); put(d, `<kbd>F</kbd> Sleep${who ? ` in ${who}'s bed` : ' (heals you, and you wake up here after dying)'}${(!s.owner || s.owner === Net.name) ? ' · <kbd>N</kbd> Assign bed' : ''}`); UI.bedNear = s.id; } }
   }
   for (const e of Net.chars.values()) {
     const a = e.c; if (!a.beast || !a.alive || a.monster) continue; const d = Math.hypot(a.pos.x - c.pos.x, a.pos.z - c.pos.z) - SH.SPECIES[a.sp].r; if (d >= 1.7) continue;
@@ -4189,6 +4199,8 @@ addEventListener('keydown', e => {
     case 'Escape': if (Level.open) Level.toggle(false); else if (UI.storeId) UI.closeStore(); else if (Social.mapOpen) Social.toggleMap(false); else if (Social.menuFor) Social.closeMenu(); else if (UI.lootOpen) UI.closeLoot(); else if (Build.type) Build.cancel(); else if (UI.fireId) UI.closeFire(); else if (G.invOpen) UI.toggleInv(false); else if (UI.craftOpen) UI.toggleCraft(false); else if (!$('helpPanel').classList.contains('hidden')) $('helpPanel').classList.add('hidden'); else Menu.toggle(true); break;
     case 'KeyC': if (!G.invOpen) queueAction('kick', 1); break;
     case 'KeyH': $('helpPanel').classList.toggle('hidden'); break;
+    case 'KeyP': if (Net.you && Net.you.arrows) send({ t: 'inv', op: 'pull' }); else feed('There is nothing stuck in you.', 'info'); break;
+    case 'KeyN': { const s = UI.bedNear && Structs.map.get(UI.bedNear); if (s && s.type === 'bed' && Net.chars.get(Net.myId) && Math.hypot(s.x - Net.chars.get(Net.myId).c.pos.x, s.z - Net.chars.get(Net.myId).c.pos.z) < 2.5) send({ t: 'bed', id: s.id, op: 'list' }); break; }
     case 'KeyV': G.camYaw = 0; break;
     case 'KeyM': Social.toggleMap(); break;
     case 'KeyK': Level.toggle(); break;

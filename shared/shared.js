@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 27;
+  const PROTOCOL = 28;
   const INV_SIZE = 24;
   const HALF = 150;           // world is 300 x 300 m
   const SPAWN_R = 12;         // clear area around the origin
@@ -259,12 +259,12 @@
     { id: 'jerkin', name: 'Leather Jerkin', needs: { deer_hide: 3, fiber: 4 }, station: 'table', desc: 'Stitched from deer hide.' },
     { id: 'hood', name: 'Fur Hood', needs: { rabbit_pelt: 3 }, station: 'table', desc: 'Sewn from rabbit pelts.' },
     { id: 'cape_lion', name: 'Lion Pelt Cape', needs: { lion_pelt: 1, fiber: 2 }, station: 'table', desc: 'Proof you won.' },
-    { id: 'arrow_crude', name: 'Crude Arrow', needs: { branch: 1, stone: 1 }, desc: 'A sharpened stick. Flies wild and hits soft.' },
-    { id: 'arrow_feather', name: 'Fletched Arrow', needs: { branch: 1, stone: 1, feather: 1 }, desc: 'Feathers keep it straight. Accurate.' },
-    { id: 'arrow_iron', name: 'Iron Arrow', needs: { iron_rod: 1, feather: 1 }, desc: 'Iron shaft and head. Accurate and hits hard.' },
-    { id: 'bolt_crude', name: 'Crude Bolt', needs: { branch: 1, stone: 1 }, desc: 'Crossbow ammo. Flies wild.' },
-    { id: 'bolt_feather', name: 'Fletched Bolt', needs: { branch: 1, stone: 1, feather: 1 }, desc: 'Crossbow ammo. Accurate.' },
-    { id: 'bolt_iron', name: 'Iron Bolt', needs: { iron_rod: 1, feather: 1 }, desc: 'Crossbow ammo. Accurate and hits hard.' },
+    { id: 'arrow_crude', name: 'Crude Arrows ×10', needs: { branch: 4, stone: 2 }, out: 10, desc: 'A sharpened stick. Flies wild and hits soft.' },
+    { id: 'arrow_feather', name: 'Fletched Arrows ×10', needs: { branch: 4, stone: 2, feather: 5 }, out: 10, desc: 'Feathers keep it straight. Accurate.' },
+    { id: 'arrow_iron', name: 'Iron Arrows ×10', needs: { iron_rod: 3, feather: 5 }, out: 10, desc: 'Iron shaft and head. Accurate and hits hard.' },
+    { id: 'bolt_crude', name: 'Crude Bolts ×10', needs: { branch: 4, stone: 2 }, out: 10, desc: 'Crossbow ammo. Flies wild.' },
+    { id: 'bolt_feather', name: 'Fletched Bolts ×10', needs: { branch: 4, stone: 2, feather: 5 }, out: 10, desc: 'Crossbow ammo. Accurate.' },
+    { id: 'bolt_iron', name: 'Iron Bolts ×10', needs: { iron_rod: 3, feather: 5 }, out: 10, desc: 'Crossbow ammo. Accurate and hits hard.' },
     { id: 'iron_ball', name: 'Iron Balls ×8', needs: { iron_bar: 1 }, out: 8, station: 'anvil', desc: 'Shot for flintlock pistols and rifles.' },
     { id: 'flintlock_pistol', name: 'Flintlock Pistol', needs: { iron_bar: 3, plank: 1 }, station: 'anvil', desc: 'One loud, heavy shot, then a long reload.' },
     { id: 'flintlock_rifle', name: 'Flintlock Rifle', needs: { iron_bar: 5, plank: 2 }, station: 'anvil', desc: 'Very accurate and deadly at range. A very long reload.' },

@@ -134,6 +134,8 @@ const Shots = {
       else if (s.type === 'ice') FXS.spawn(s.pos, rand(-0.2, 0.2), rand(-0.2, 0.2), rand(-0.2, 0.2), 0xbff0ff, 0.3);
       if (s.age > 5) this.drop(s.id);
     }
+    // arrows in the ground and walls go away after a minute, ones in shields and creatures after three; ones in players stay until pulled out
+    this.sweep = (this.sweep || 0) + dt; if (this.sweep > 1) { this.sweep = 0; for (let i = G.stuck.length - 1; i >= 0; i--) { const m = G.stuck[i], u = m.userData, age = G.time - (u.born != null ? u.born : (u.born = G.time)); const pl = u.cid && Net.chars.get(u.cid), keep = pl && pl.look && !pl.look.sp && pl.c.alive && u.pid; if ((!m.parent || m.parent === scene) ? age > 60 : (!keep && age > 180)) { if (m.parent) m.parent.remove(m); G.stuck.splice(i, 1); } } }
   },
   drop(id) { const s = this.map.get(id); if (!s) return; scene.remove(s.mesh); this.map.delete(id); },
   hit(e) {
@@ -141,14 +143,14 @@ const Shots = {
     const dir = s.vel.clone().normalize();
     if (e.ice) { scene.remove(s.mesh); const p = new V3(e.x != null ? e.x : s.pos.x, e.y != null ? e.y : s.pos.y, e.z != null ? e.z : s.pos.z); SFX.frost(p); FXS.burst(p, 30, 3, 0xbff0ff, 0.5, 6); return; }
     if (e.gone) { scene.remove(s.mesh); return; }
-    if (e.shield) { const t = Net.chars.get(e.t); if (t && t.c.offObj) { SFX.thunk(s.pos); t.c.offObj.updateMatrixWorld(true); t.c.offObj.attach(s.mesh); G.stuck.push(s.mesh); } else scene.remove(s.mesh); return trimStuck(); }
+    if (e.shield) { const t = Net.chars.get(e.t); if (t && t.c.offObj) { SFX.thunk(s.pos); t.c.offObj.updateMatrixWorld(true); t.c.offObj.attach(s.mesh); s.mesh.userData.born = G.time; G.stuck.push(s.mesh); } else scene.remove(s.mesh); return trimStuck(); }
     if (e.t) {
       const t = Net.chars.get(e.t); const g = t && t.c.segs[e.seg];
-      if (g) { s.pos.set(e.x, e.y, e.z); if (t.c.joints) { const sp = segPoint(t.c, e.seg); s.pos.lerp(sp, 0.6); } s.pos.addScaledVector(dir, 0.07); s.mesh.position.copy(s.pos); g.updateMatrixWorld(true); g.attach(s.mesh); G.stuck.push(s.mesh); }
+      if (g) { s.pos.set(e.x, e.y, e.z); if (t.c.joints) { const sp = segPoint(t.c, e.seg); s.pos.lerp(sp, 0.6); } s.pos.addScaledVector(dir, 0.07); s.mesh.position.copy(s.pos); g.updateMatrixWorld(true); g.attach(s.mesh); s.mesh.userData.pid = e.id; s.mesh.userData.cid = e.t; s.mesh.userData.born = G.time; G.stuck.push(s.mesh); }
       else scene.remove(s.mesh);
       return trimStuck();
     }
-    s.pos.set(e.x, e.y, e.z); this.orient(s); SFX.thunk(s.pos); G.stuck.push(s.mesh); trimStuck();
+    s.pos.set(e.x, e.y, e.z); this.orient(s); SFX.thunk(s.pos); s.mesh.userData.born = G.time; G.stuck.push(s.mesh); trimStuck();
   },
   clear() { for (const s of this.map.values()) scene.remove(s.mesh); this.map.clear(); }
 };
@@ -173,6 +175,7 @@ function onMagicEvent(e) {
   switch (e.k) {
     case 'proj': Shots.spawn(e); return true;
     case 'phit': Shots.hit(e); return true;
+    case 'pull': { for (let i = G.stuck.length - 1; i >= 0; i--) { const m = G.stuck[i]; if (m.userData.pid === e.pid) { const par = m.parent; G.stuck.splice(i, 1); try { const p = new V3(); m.getWorldPosition(p); FXB.burst(p, 8, 1.5, 0x8a1010, 0.12, 3); } catch (er) { } if (par) par.remove(m); } } return true; }
     case 'shoot': { const t = Net.chars.get(e.id); if (!t) return true; const hp = t.c.joints.haR;
       if (e.gun) { const p = hp.clone().addScaledVector(t.c.bladeDir || new V3(Math.sin(t.c.yaw), 0, Math.cos(t.c.yaw)), 0.4); SFX.noise({ dur: 0.5, f: 2400, f2: 200, q: 0.5, v: 0.7, type: 'lowpass', pos: p, a: 0.001 }); SFX.noise({ dur: 1.2, f: 300, f2: 80, q: 1, v: 0.35, type: 'lowpass', pos: p, a: 0.01 }); G.shake = Math.max(G.shake, t.id === Net.myId ? 0.25 : 0.08);
         for (let i = 0; i < 14; i++) FXB.spawn(p, rand(-0.6, 0.6), rand(-0.2, 0.6), rand(-0.6, 0.6), pick([0xffd080, 0xffa040]), rand(0.15, 0.3), -1); for (let i = 0; i < 18; i++) FXS.spawn(p, rand(-0.5, 0.5), rand(0.2, 1.2), rand(-0.5, 0.5), pick([0xd8d4cc, 0xc0bcb4, 0xe8e4dc]), rand(0.8, 1.6), 1); { const W0 = SH.WEAPONS[t.c.equip.main] || {}, rifle = !!W0.twoH, d = new V3(Math.sin(t.c.yaw), 0, Math.cos(t.c.yaw)); const bd = t.c.bladeDir; if (bd) { d.copy(bd); d.y = clamp(d.y, -0.15, 0.25); d.normalize(); } Smoke.plume(p, d, rifle ? 6.5 : 3, rifle ? 26 : 12); } flashLight.position.copy(p); flashLight.intensity = 3; flashLight.color.set(0xffc080); return true; }

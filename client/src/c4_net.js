@@ -483,6 +483,8 @@ function onEvent(e) {
     case 'heal': { const t = Net.chars.get(e.id); if (!t) break; const c = t.c; if (e.from || e.band) { SFX.heal(c.joints.pelvis); for (let i = 0; i < (e.band ? 10 : 22); i++) FXS.spawn(c.joints.pelvis, rand(-0.6, 0.6), rand(0.6, 2.4), rand(-0.6, 0.6), e.band ? 0xf0e8d0 : 0x80ffb0, rand(0.35, 0.7), -1); const a = e.from && Net.chars.get(e.from); if (a && a !== t) { const A = a.c.joints.haR, B = c.joints.sternum; for (let i = 0; i < 16; i++) { const q = new V3().lerpVectors(A, B, i / 16); FXS.spawn(q, rand(-0.3, 0.3), rand(0.2, 1), rand(-0.3, 0.3), 0x80ffb0, rand(0.25, 0.45), -1); } } break; } c.missing.clear(); c.stumps = []; c.downed = false; c.rebuild(); if (c.state === 'ragdoll') c.getUp(); for (let i = 0; i < 24; i++) FXS.spawn(c.joints.pelvis, rand(-1, 1), rand(0.5, 3), rand(-1, 1), 0x80ffc0, rand(0.4, 0.9)); break; }
     case 'tp': { if (e.id === Net.myId) { Net.hist = []; Net.climb = null; Net.roll = null; } break; }
     case 'splash': { splashAt(e.x, e.z, !!e.big); break; }
+    case 'dun': if (e.gone) Dungeons.remove(e.id); else Dungeons.set(e.d); break;
+    case 'portal': if (e.gone) Portals.remove(e.id); else Portals.set(e.p); break;
     case 'abil': if (e.id === Net.myId && e.sp) { Net.dash = { vx: e.dx * e.sp, vz: e.dz * e.sp, until: performance.now() / 1000 + e.dur }; if (e.vy) { Net.localVy = e.vy; Net.localY += 0.05; } } Abil.fx(e); break;
     case 'grab': { const g = Net.chars.get(e.id), t = Net.chars.get(e.t);
       if (e.end) { if (g) g.c.grab = null; if (t) t.c.heldT = 0; if (e.id === Net.myId || e.t === Net.myId) Net.lockUntil = 0; break; }
@@ -558,7 +560,7 @@ function onMsg(m) {
     case 'trade': Social.onTrade(m); break;
     case 'welcome':
       World.build(); if (m.seed != null) World.setTerrain(m.seed); resetWorld(); Net.connected = true; Net.serverName = m.name; Net.time = m.time; Net.dayLen = m.dayLen; Net.timeAt = performance.now() / 1000;
-      Trees.load(m.trees); Rocks.load(m.rocks); for (const it of m.items) Items.set(it); Plants.load(m.plants || []); Structs.load(m.structs || []); Camps.load(m.pois || []);
+      Dungeons.load(m.dungeons); Portals.load(m.portals); Trees.load(m.trees); Rocks.load(m.rocks); for (const it of m.items) Items.set(it); Plants.load(m.plants || []); Structs.load(m.structs || []); Camps.load(m.pois || []);
       for (const L of m.chars) onLook(L);
       Net.name = m.me; Net.you = null; Net.myId = 0; $('charsel').classList.add('hidden'); UI.hideDeath(); UI.connected(); break;
     case 'you': {
@@ -601,5 +603,6 @@ function applyDayNight() {
   else { sun.color.copy(DAY.moon); sun.intensity = 0.24; sun.position.set(T.x - 8, T.y + 16, T.z - 4); }
   sun.target.position.set(T.x, T.y, T.z);
   hemi.intensity = 0.15 + 0.6 * day; hemi.color.setHex(day > 0.3 ? 0xdfe8ff : 0x6a7aa8); hemi.groundColor.setHex(day > 0.3 ? 0x3a3020 : 0x151520);
+  { const c = me(); if (c && c.pos.x > SH.DUN.x) { scene.background.setHex(0x050405); scene.fog.color.setHex(0x050405); sun.intensity = 0.12; sun.color.setHex(0x8a90b0); hemi.intensity = 0.22; hemi.color.setHex(0x6a6a80); hemi.groundColor.setHex(0x1a1410); G.night = 1; } }
   return h;
 }

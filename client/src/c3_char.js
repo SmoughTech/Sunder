@@ -67,7 +67,7 @@ class Character {
   hasShield() { return !!(this.offDef && this.offDef.shield && this.offObj); }
   get reach() { const d = this.mainDef; return this.wtype() === 'melee' ? d.reach : 0.12; }
   applyRace() {
-    this.body = SHARED.bodyOf(this.race, this.wolf); this.sc = this.body.sc; this.wide = this.body.wide; this.shaped = !Object.entries(this.body).every(([k, v]) => k === 'tail' || k === 'horse' || k === 'hunch' ? !v : v === 1);
+    this.body = SHARED.bodyOf(this.race, this.wolf); this.sc = this.body.sc; this.wide = this.body.wide; const B = this.body; this.shaped = ['sc', 'leg', 'torso', 'arm', 'head', 'foot', 'wide', 'girth'].some(k => B[k] !== 1) || !!(B.hunch || B.horse || B.float);
     const wantHorse = !!this.body.horse && !this.preview; if (wantHorse && !this.horse) this.makeHorse(); else if (!wantHorse && this.horse) { this.scene.remove(this.horse.root); this.horse = null; }
   }
   /* a centaur's lower body is a real horse body that walks under the human torso */
@@ -99,6 +99,11 @@ class Character {
   raceBits() {
     const h = this.segs.head; if (!h) return; const R = this.race && SHARED.RACES[this.race]; const skinM = mat(this.wolf ? 0x3a3028 : this.app.skin, { rough: 0.8 });
     const B = this.body || {}; const tor = this.segs.torso;
+    if (B.ghost) for (const k in this.segs) this.segs[k].traverse(o => { if (o.isMesh) { o.material = new THREE.MeshStandardMaterial({ color: B.ghost, transparent: true, opacity: B.alpha, roughness: 0.6, emissive: B.ghost, emissiveIntensity: 0.25, depthWrite: false }); o.castShadow = false; } });
+    if ((B.ghost || B.robe) && tor) { const sk = mk(new THREE.ConeGeometry(0.26 * B.girth, 0.95, 10, 1, true), B.robe ? mat(B.robe, { rough: 1 }) : new THREE.MeshStandardMaterial({ color: B.ghost, transparent: true, opacity: B.alpha * 0.8, depthWrite: false, side: THREE.DoubleSide }), 0, -0.25, 0); tor.add(sk); }
+    if (B.robe && h) { const hood = mk(new THREE.ConeGeometry(0.17, 0.34, 8), mat(B.robe, { rough: 1 }), 0, 0.22, -0.03); h.add(hood); }
+    if (B.eyes && h) for (const sd of [-1, 1]) h.add(mk(sph(0.022, 6), new THREE.MeshBasicMaterial({ color: B.eyes }), sd * 0.045, 0.14, 0.1));
+    if (this.race === 'abomination' && tor) for (let i = 0; i < 4; i++) { const l = mk(sph(1, 7, 5), mat(0x9a6a62, { rough: 0.9 }), rand(-0.15, 0.15), rand(0.1, 0.4), rand(-0.12, 0.1)); l.scale.set(rand(0.05, 0.09), rand(0.05, 0.08), rand(0.05, 0.08)); tor.add(l); }
     if (B.tail && tor) { const tm = mat(this.wolf ? 0x3a3028 : this.app.skin, { rough: 0.85 }); const t = mk(new THREE.ConeGeometry(0.07, 0.75, 6), tm, 0, 0.02, -0.38); t.rotation.x = -1.95; tor.add(t); }
     if (this.race === 'frogfolk' && !this.wolf) for (const s of [-1, 1]) { const e = mk(sph(0.045, 8), mat(0xe8e4a0), s * 0.07, 0.2, 0.06); h.add(e); const pu = mk(sph(0.02, 6), mat(0x111111), s * 0.075, 0.21, 0.1); h.add(pu); }
     if (this.wolf) { // a wolf's head, ruff, claws
@@ -137,7 +142,7 @@ class Character {
     if (this.offObj) { this.scene.remove(this.offObj); this.offObj = null; }
     this.recalcMissing(); const L = this.computeLook();
     const B = this.body || SHARED.bodyOf(null), k = this.sc;
-    for (const s in SEG_DEFS) { if (this.missingS.has(s)) continue; const b = segBase(s); if (this.horse && (b === 'thigh' || b === 'shin' || b === 'foot')) continue; const g = buildSegment(s, L, false); this.scene.add(g); this.segs[s] = g;
+    for (const s in SEG_DEFS) { if (this.missingS.has(s)) continue; const b = segBase(s); if ((this.horse || B.noLegs) && (b === 'thigh' || b === 'shin' || b === 'foot')) continue; const g = buildSegment(s, L, false); this.scene.add(g); this.segs[s] = g;
       if (this.shaped) { const len = b === 'torso' ? B.torso : b === 'head' ? B.head : b === 'uArm' || b === 'fArm' ? B.arm : b === 'foot' ? B.foot : B.leg, th = b === 'head' ? B.head : b === 'foot' ? Math.sqrt(B.foot) * B.girth : B.girth; g.scale.set(k * th * (b === 'torso' ? B.wide / B.girth * Math.sqrt(B.girth) : 1), k * len, k * th); } }
     this.raceBits(); this.dressHorse();
     const md = this.mainDef;
@@ -719,7 +724,7 @@ class Character {
     // each bone keeps its direction but takes its race's length, working out from the pelvis
     for (const [c, p, f] of BONE_PLAN) { const fk = B[f]; if (!J[c] || !J[p]) continue; S[c].copy(S[p]).addScaledVector(_bv.subVectors(J[c], J[p]), fk); }
     if (B.hunch && !rag) { const pv = S.pelvis, fw = this._f; for (const n of HUNCH_J) if (S[n]) { const up = S[n].y - pv.y; S[n].addScaledVector(fw, up * B.hunch * 0.35); S[n].y -= up * B.hunch * 0.12; } }
-    if (!rag && !this.horse) { const lo = Math.min(S.ftL.y, S.ftR.y) - Math.min(J.ftL.y, J.ftR.y); for (const n in S) S[n].y -= lo; }
+    if (!rag && !this.horse) { const lo = Math.min(S.ftL.y, S.ftR.y) - Math.min(J.ftL.y, J.ftR.y) - (B.float ? B.float + Math.sin(G.time * 2 + this.id) * 0.06 : 0); for (const n in S) S[n].y -= lo; }
     const ox = rag ? S.pelvis.x : this.pos.x, oz = rag ? S.pelvis.z : this.pos.z, oy = rag ? S.pelvis.y : this.horse ? S.pelvis.y : (this.gyS || 0);
     if (k !== 1) for (const n in S) S[n].set(ox + (S[n].x - ox) * k, oy + (S[n].y - oy) * k, oz + (S[n].z - oz) * k);
     return S;

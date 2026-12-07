@@ -113,6 +113,16 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
 {
   // Notes for builds already installed. New release notes come from the GitHub release text.
   const LOCAL_NOTES = [
+    { v: '0.29.0', items: [
+      'Night creatures: besides zombies, the night now brings Ghosts (see-through, legless and floating; physical hits do half damage; Wail slows and weakens everyone near), Spectres (dark wraith-shapes that throw spectral bolts and blink away when you close in), Wraiths (hooded, red-eyed, drain life with every hit and vanish to reappear behind you), and Abominations (huge stitched brutes whose slam knocks everyone down). Tougher kinds show up more the further you are from town. All burn away at dawn.',
+      'Essences: anything you kill can drop a Corporeal Essence, graded I to V by how tough it was (bosses always drop one). Only the dead that walk at night drop Incorporeal Essence, from I (zombies) to V (abominations).',
+      'Portal Keys: craft one from a Corporeal and an Incorporeal Essence of the same grade. Double-click it out in the wild to tear open a portal. It stays open for 3 minutes so friends can follow you through.',
+      'Arenas: each portal leads to its own freshly generated arena, a walled oval with pillars and rubble for cover. Waves of enemies pour in through the gates (more waves and tougher foes at higher grades, more enemies for bigger groups), then the Warden of the Deep comes for you. Kill it for a hoard (gold, essences including one of the next grade up, iron, food, gear, sometimes a ring or necklace) and a portal home. The portal you came in by always leads back out. An empty arena collapses after a while.',
+      'Jewelry: two ring slots and a necklace slot. Necklaces roll random stats like rings, and every ring and necklace you wear adds up. Jewelers now make necklaces too.',
+      'Every storage piece (log pallets, barrels, boxes, stockpiles, chests) can be set to Only me, My party or Anyone.',
+      'Werewolves in Wolf Form are banned from town. The guards attack a wolf on sight.',
+      'Debug console: "dungeon 1-5" gives a portal key.',
+    ] },
     { v: '0.28.0', items: [
       'Classes are now chosen when you make a character, right after the race. There are six, each with its own Z ability and card deck: Fighter (Second Wind), Rogue (Vanish), Ranger (Triple Shot: three full-strength arrows in a fan), Mage (Teleport), Paladin (Smite: a heavy holy blow with knockdown, double damage against undead, vampires and wolves), Cleric (Healing Circle: heals you and your allies standing in it for 6 s). Characters made before this pick their class at their first card draw as before.',
       'Every race now has two abilities (X and T). New: Human Rally, Elf Fey Step, Dwarf Stubborn, Goblin Dirty Trick, Halfling Second Breakfast, Giant Boulder Toss, Centaur Rear Up, Reptilian Tail Whip, Frogman Tongue Lash (yanks someone up to 7 m away to you), Troglodyte Cave Rage, Undead Bone Chill (slows and weakens nearby enemies).',

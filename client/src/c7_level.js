@@ -86,6 +86,8 @@ const Abil = {
       case 'tongue': { const v = Net.chars.get(e.t), q = new V3(e.x, GH(e.x, e.z) + 1.2, e.z), from = p.clone().setY(p.y + 1.3); const g = new THREE.BufferGeometry().setFromPoints([from, q]); const ln = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xd05a6a })); scene.add(ln); setTimeout(() => scene.remove(ln), 220); SFX.squish(q); break; }
       case 'bone_chill': { const q = new V3(e.x, GH(e.x, e.z) + 0.3, e.z); SFX.frost(q); for (let i = 0; i < 70; i++) { const a = rand(0, 6.28); FXS.spawn(q, Math.cos(a) * rand(2, e.r * 2), rand(0, 1.5), Math.sin(a) * rand(2, e.r * 2), pick([0xc8f0ff, 0x9ad8ff, 0xffffff]), rand(0.5, 1), 1); } break; }
       case 'rally': SFX.tone({ f: 392, f2: 587, dur: 0.5, v: 0.25, type: 'square', pos: p }); for (let i = 0; i < 30; i++) FXS.spawn(p.clone().setY(p.y + 1.5), rand(-2, 2), rand(1, 3), rand(-2, 2), 0xf3d998, rand(0.5, 1)); break;
+      case 'wail': { const q = new V3(e.x, GH(e.x, e.z) + 1.4, e.z); SFX.tone({ f: 620, f2: 380, dur: 1.4, v: 0.25, type: 'sine', pos: q, a: 0.3 }); SFX.tone({ f: 640, f2: 410, dur: 1.3, v: 0.15, type: 'triangle', pos: q, a: 0.25 }); for (let i = 0; i < 40; i++) { const a = rand(0, 6.28); FXS.spawn(q, Math.cos(a) * 6, rand(-0.5, 0.5), Math.sin(a) * 6, 0xc8dcff, 0.6); } break; }
+      case 'portal': { SFX.zap(p); for (let i = 0; i < 40; i++) FXS.spawn(p.clone().setY(p.y + 1), rand(-1.5, 1.5), rand(-1, 2), rand(-1.5, 1.5), 0xb08aff, rand(0.4, 0.8)); break; }
       case 'snack': case 'stubborn': case 'cave_rage': case 'triple': case 'fey_step':
       default: for (let i = 0; i < 16; i++) FXS.spawn(p.clone().setY(p.y + 1), rand(-1, 1), rand(0, 1.5), rand(-1, 1), 0xf3d998, rand(0.4, 0.8));
     }

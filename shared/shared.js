@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 24;
+  const PROTOCOL = 25;
   const INV_SIZE = 24;
   const HALF = 150;           // world is 300 x 300 m
   const SPAWN_R = 12;         // clear area around the origin
@@ -52,7 +52,10 @@
     return { seed, H, N, E, res, WL, riverZ, streamX, lakes, rSide, sSide };
   }
   function setTerrain(T) { TERR = T; }
+  /* dungeons live far east of the map, on a flat stone floor */
+  const DUN = { x: HALF + 300, y: 2, tile: 3, n: 26, slotW: 160, slots: 8 };
   function terrainH(x, z) {
+    if (x > DUN.x) return DUN.y;
     const T = TERR; if (!T) return 0; const fx = (x + T.E) / T.res, fz = (z + T.E) / T.res; let i = Math.floor(fx), j = Math.floor(fz);
     if (i < 0) i = 0; if (j < 0) j = 0; if (i > T.N - 2) i = T.N - 2; if (j > T.N - 2) j = T.N - 2; const u = Math.min(1, Math.max(0, fx - i)), v = Math.min(1, Math.max(0, fz - j)); const H = T.H, N = T.N, k = j * N + i;
     const a = H[k], b = H[k + 1], c = H[k + N], d = H[k + N + 1];   // same two triangles (diagonal b-c) as the drawn ground
@@ -164,6 +167,9 @@
     iron_rod: { name: 'Iron Rod', stack: 40, kind: 'res' },
     flintlock_pistol: { name: 'Flintlock Pistol', slot: 'main', stack: 1, kind: 'tool' }, flintlock_rifle: { name: 'Flintlock Rifle', slot: 'main', stack: 1, kind: 'tool' }, iron_ball: { name: 'Iron Ball', stack: 60, kind: 'ammo' },
     undead_essence: { name: 'Undead Essence', stack: 50, kind: 'res' },
+    essence_c1: { name: 'Corporeal Essence I', stack: 20, kind: 'res', tier: 1 }, essence_c2: { name: 'Corporeal Essence II', stack: 20, kind: 'res', tier: 2 }, essence_c3: { name: 'Corporeal Essence III', stack: 20, kind: 'res', tier: 3 }, essence_c4: { name: 'Corporeal Essence IV', stack: 20, kind: 'res', tier: 4 }, essence_c5: { name: 'Corporeal Essence V', stack: 20, kind: 'res', tier: 5 },
+    essence_i1: { name: 'Incorporeal Essence I', stack: 20, kind: 'res', tier: 1 }, essence_i2: { name: 'Incorporeal Essence II', stack: 20, kind: 'res', tier: 2 }, essence_i3: { name: 'Incorporeal Essence III', stack: 20, kind: 'res', tier: 3 }, essence_i4: { name: 'Incorporeal Essence IV', stack: 20, kind: 'res', tier: 4 }, essence_i5: { name: 'Incorporeal Essence V', stack: 20, kind: 'res', tier: 5 },
+    portal_key_1: { name: 'Portal Key I', stack: 5, kind: 'key', tier: 1 }, portal_key_2: { name: 'Portal Key II', stack: 5, kind: 'key', tier: 2 }, portal_key_3: { name: 'Portal Key III', stack: 5, kind: 'key', tier: 3 }, portal_key_4: { name: 'Portal Key IV', stack: 5, kind: 'key', tier: 4 }, portal_key_5: { name: 'Portal Key V', stack: 5, kind: 'key', tier: 5 },
     gold_coin: { name: 'Gold Coin', stack: 999, kind: 'res' }, silver_coin: { name: 'Silver Coin', stack: 999, kind: 'res' },
     arrow_crude: { name: 'Crude Arrow', stack: 50, kind: 'ammo' }, arrow_feather: { name: 'Fletched Arrow', stack: 50, kind: 'ammo' }, arrow_iron: { name: 'Iron Arrow', stack: 50, kind: 'ammo' },
     bolt_crude: { name: 'Crude Bolt', stack: 50, kind: 'ammo' }, bolt_feather: { name: 'Fletched Bolt', stack: 50, kind: 'ammo' }, bolt_iron: { name: 'Iron Bolt', stack: 50, kind: 'ammo' },
@@ -217,12 +223,12 @@
   const RING_TIERS = [{ name: 'Common', n: 1, k: 1, col: 0xb8b8b8 }, { name: 'Uncommon', n: 2, k: 1.15, col: 0x6ac46a }, { name: 'Rare', n: 3, k: 1.35, col: 0x5a8ae8 }, { name: 'Epic', n: 3, k: 1.75, col: 0xa85ae0 }, { name: 'Legendary', n: 4, k: 2.3, col: 0xf0a030 }];
   const RING_STATS = { dmg: { name: 'damage', base: 0.05, noun: 'Fury' }, atk: { name: 'attack speed', base: 0.05, noun: 'Haste' }, draw: { name: 'draw speed', base: 0.08, noun: 'the Archer' }, sta: { name: 'stamina regen', base: 0.1, noun: 'Endurance' }, hp: { name: 'max health', base: 8, flat: true, noun: 'Vigor' }, mana: { name: 'mana regen', base: 0.12, noun: 'the Mage' }, def: { name: 'less damage taken', base: 0.04, noun: 'Warding' } };
   function ringDef(id) {
-    const m = /^ring_(\d)_(\d+)$/.exec(id); if (!m) return undefined; const T = RING_TIERS[+m[1]] || RING_TIERS[0], R = rng(+m[2]); const keys = Object.keys(RING_STATS), stats = {};
+    const m = /^(ring|neck)_(\d)_(\d+)$/.exec(id); if (!m) return undefined; const neck = m[1] === 'neck'; m.splice(1, 1); const T = RING_TIERS[+m[1]] || RING_TIERS[0], R = rng(+m[2]); const keys = Object.keys(RING_STATS), stats = {};
     for (let i = 0; i < T.n; i++) { let k; do k = keys[Math.floor(R() * keys.length)]; while (stats[k] !== undefined); const S = RING_STATS[k]; const v = S.base * T.k * (0.7 + R() * 0.6); stats[k] = S.flat ? Math.round(v) : Math.round(v * 100) / 100; }
-    const first = Object.keys(stats)[0]; return { name: `${T.name} ${['Band', 'Ring', 'Signet', 'Loop'][Math.floor(R() * 4)]} of ${RING_STATS[first].noun}`, slot: 'ring', stack: 1, kind: 'wear', armor: {}, ring: { tier: +m[1], stats } };
+    const first = Object.keys(stats)[0]; return { name: `${T.name} ${(neck ? ['Amulet', 'Pendant', 'Torc', 'Locket'] : ['Band', 'Ring', 'Signet', 'Loop'])[Math.floor(R() * 4)]} of ${RING_STATS[first].noun}`, slot: neck ? 'neck' : 'ring', stack: 1, kind: 'wear', armor: {}, ring: { tier: +m[1], stats, neck } };
   }
   const describeRing = r => Object.entries(r.stats).map(([k, v]) => RING_STATS[k].flat ? `+${v} ${RING_STATS[k].name}` : `+${Math.round(v * 100)}% ${RING_STATS[k].name}`).join(', ');
-  const ITEMS = new Proxy(ITEMS0, { get(t, k) { if (k in t) return t[k]; if (typeof k === 'string' && k.startsWith('ring_')) { const d = ringDef(k); if (d) t[k] = d; return d; } return undefined; }, has(t, k) { return k in t || (typeof k === 'string' && !!ringDef(k)); } });
+  const ITEMS = new Proxy(ITEMS0, { get(t, k) { if (k in t) return t[k]; if (typeof k === 'string' && (k.startsWith('ring_') || k.startsWith('neck_'))) { const d = ringDef(k); if (d) t[k] = d; return d; } return undefined; }, has(t, k) { return k in t || (typeof k === 'string' && !!ringDef(k)); } });
   const KITS = {
     weapons: ['sword', 'dagger', 'axe', 'mace', 'club', 'greatsword', 'warhammer', 'execaxe', 'spear', 'shortbow', 'longbow', 'crossbow', 'arbalest', 'wand_fire', 'wand_frost', 'wand_storm', 'wand_force', 'wand_heal', 'shield_round', 'shield_kite'],
     supplies: [['bandage', 10], ['berries', 10], ['carrot_cooked', 5]],
@@ -231,6 +237,7 @@
   };
   const CARRY = { log: { name: 'Log', max: 1 } };
   const RECIPES = [
+    ...[1, 2, 3, 4, 5].map(t => ({ id: 'portal_key_' + t, name: 'Portal Key ' + ['I', 'II', 'III', 'IV', 'V'][t - 1], needs: { ['essence_c' + t]: 1, ['essence_i' + t]: 1 }, desc: `Opens a portal to a tier ${t} dungeon. Use it from your bags out in the wild.` })),
     { id: 'stone_axe', name: 'Stone Axe', needs: { branch: 1, stone: 2 }, desc: 'Chops trees, branches and logs.' },
     { id: 'stone_pick', name: 'Stone Pickaxe', needs: { branch: 1, stone: 3 }, desc: 'Breaks boulders into stones.' },
     { id: 'stone_knife', name: 'Stone Knife', needs: { stone: 2 }, desc: 'Fast and short. Skinning comes later.' },
@@ -534,7 +541,8 @@
   const rollSpeed = u => ROLL.dist * 2 * (1 - u) / ROLL.dur;
   const SLOTS = ['head', 'chest', 'legs', 'feet', 'hands', 'back', 'main', 'off', 'ring'];
   /* centaurs wear two body pieces (torso + horse body) and two leg pieces (front + hind legs); each counts half */
-  const DOUBLE_SLOTS = { chest2: 'chest', legs2: 'legs' };
+  const DOUBLE_SLOTS = { chest2: 'chest', legs2: 'legs', ring2: 'ring' };
+  const slotOpen = (race, slot) => slot === 'ring2' || race === 'centaur';
   const armorK = (race, slot) => race === 'centaur' && (slot === 'chest' || slot === 'chest2' || slot === 'legs' || slot === 'legs2') ? 0.5 : 1;
 
   /* Trees */
@@ -662,7 +670,11 @@
     mage: { coins: { silver_coin: [6, 16, 1], gold_coin: [1, 3, 0.7] }, rolls: [1, 3], pool: [['vegetable_soup', 1, 1, 3], ['rabbit_stew', 1, 1, 2], ['smoked_venison', 1, 2, 2], ['dried_mushroom', 1, 3, 2], ['bandage', 1, 2, 2], ['iron_bar', 1, 2, 1], ['feather', 2, 4, 1]] },
     guard: { coins: { silver_coin: [5, 15, 1], gold_coin: [1, 2, 0.4] }, rolls: [1, 2], pool: [['bolt_iron', 2, 5, 4], ['bolt_feather', 2, 6, 2], ['bandage', 1, 2, 3], ['bread', 1, 2, 2], ['venison_steak', 1, 1, 1], ['iron_bar', 1, 2, 2]] },
     townsfolk: { coins: { silver_coin: [1, 8, 0.8] }, rolls: [0, 2], pool: [['bread', 1, 2, 3], ['boiled_egg', 1, 2, 2], ['berries', 2, 5, 2], ['carrot', 1, 3, 2], ['onion', 1, 2, 1], ['bandage', 1, 1, 1]] },
-    zombie: { coins: { silver_coin: [1, 4, 0.6], gold_coin: [1, 1, 0.08] }, always: [['undead_essence', 1, 2, 0.75]], rolls: [0, 1], pool: [['feather', 1, 3, 1], ['iron_ore', 1, 1, 1], ['bandage', 1, 1, 1]] }
+    zombie: { coins: { silver_coin: [1, 4, 0.6], gold_coin: [1, 1, 0.08] }, always: [['undead_essence', 1, 2, 0.75], ['essence_i1', 1, 1, 0.45]], rolls: [0, 1], pool: [['feather', 1, 3, 1], ['iron_ore', 1, 1, 1], ['bandage', 1, 1, 1]] },
+    ghost: { coins: { silver_coin: [3, 9, 0.8], gold_coin: [1, 2, 0.2] }, always: [['essence_i2', 1, 1, 0.55], ['undead_essence', 1, 2, 0.4]], rolls: [0, 1], pool: [['bandage', 1, 2, 1], ['dried_mushroom', 1, 2, 1], ['candle_wax', 1, 1, 0]] },
+    spectre: { coins: { silver_coin: [6, 14, 1], gold_coin: [1, 3, 0.4] }, always: [['essence_i3', 1, 1, 0.6], ['undead_essence', 1, 3, 0.5]], rolls: [1, 2], pool: [['vegetable_soup', 1, 1, 1], ['iron_bar', 1, 2, 1], ['bandage', 1, 2, 1]] },
+    wraith: { coins: { silver_coin: [8, 18, 1], gold_coin: [2, 5, 0.7] }, always: [['essence_i4', 1, 1, 0.65], ['undead_essence', 2, 3, 0.6]], rolls: [1, 2], pool: [['iron_bar', 1, 3, 2], ['rabbit_stew', 1, 1, 1], ['arrow_iron', 3, 8, 1], ['smoked_venison', 1, 2, 1]] },
+    abomination: { coins: { gold_coin: [4, 10, 1] }, always: [['essence_i5', 1, 1, 0.75], ['undead_essence', 3, 5, 1]], rolls: [2, 3], pool: [['iron_bar', 2, 4, 2], ['rabbit_stew', 1, 2, 1], ['vegetable_soup', 1, 2, 1], ['bandage', 2, 3, 1]] }
   };
   /* bosses: their trophy plus supplies, in a bag at the body */
   const BOSS_BAG = { coins: { gold_coin: [10, 20, 1] }, rolls: [3, 4], pool: [['rabbit_stew', 1, 2, 2], ['vegetable_soup', 1, 2, 2], ['smoked_venison', 2, 3, 2], ['bandage', 2, 4, 3], ['iron_bar', 2, 4, 3], ['arrow_iron', 6, 10, 2], ['bolt_iron', 4, 8, 1], ['iron_ball', 6, 12, 1]] };
@@ -756,7 +768,7 @@
   const describeMods = m => Object.entries(m || {}).filter(([k, v]) => Math.abs(v) > 1e-9 && MOD_TEXT[k]).map(([k, v]) => { const [t, u] = MOD_TEXT[k], neg = v < 0 && MOD_NEG[k]; const n = u === '%' ? Math.round(Math.abs(v) * 100) + '%' : Math.round(Math.abs(v)); return (neg ? '+' : v > 0 ? '+' : '-') + n + ' ' + (neg || t); }).join(', ');
   for (const id in CARDS) CARDS[id].desc = describeMods(CARDS[id].mods);
   const XPL = { max: 40, need: L => Math.round(80 * Math.pow(L, 1.6)), handSize: 5, flips: 3,
-    kill: { bandit: 30, archer: 30, mage: 40, guard: 35, knight: 400, zombie: 18, civ: 5, player: 60, rabbit: 4, chicken: 3, deer: 10, horse: 12, lion: 40, boss: 400 },
+    kill: { bandit: 30, archer: 30, mage: 40, guard: 35, knight: 400, zombie: 18, ghost: 30, spectre: 45, wraith: 70, abomination: 150, civ: 5, player: 60, rabbit: 4, chicken: 3, deer: 10, horse: 12, lion: 40, boss: 400 },
     act: { tree: 8, rock: 6, ore: 2, harvest: 1, craft: 3, build: 4, tame: 25, cook: 2 } };
   /* sum every source of mods: attributes (relative to 5), class, cards, and anything extra (race, abilities) */
   function calcMods(p, extra) {
@@ -782,7 +794,7 @@
     troglodyte: { name: 'Troglodyte', attrs: { str: 7, con: 7, dex: 5, int: 3, wis: 5, chr: 3 }, mods: { res: 0.05 }, scale: 0.96, wide: 1.1, skins: [0x7a7a70, 0x6a6a64, 0x8a8478, 0x5a5a54], abil: ['stench', 'cave_rage'], desc: 'Cave-dwelling brutes with an awful stink.' },
     undead: { name: 'Undead', attrs: { str: 5, con: 6, dex: 4, int: 6, wis: 6, chr: 3 }, mods: { bleed: 0.8, heal: -0.3 }, nohunger: 1, scale: 1, skins: [0x8a9a88, 0x9a9a8a, 0x7a8a7a, 0xa0a49a], abil: ['deathsdoor', 'bone_chill'], desc: 'Never hungry and barely bleeds, but heals poorly. Zombies leave you alone.' },
     vampire: { name: 'Vampire', attrs: { str: 6, con: 5, dex: 6, int: 5, wis: 4, chr: 4 }, mods: { leech: 0.04, speed: 0.03 }, townBan: 1, scale: 1.02, skins: [0xece4e4, 0xe0d8dc, 0xd4ccd4, 0xc8bcc4], abil: ['bite', 'consume'], desc: 'Drinks from the living and the dead. Banned from town: the guards attack vampires there.' },
-    werewolf: { name: 'Werewolf', attrs: { str: 7, con: 6, dex: 6, int: 3, wis: 5, chr: 3 }, mods: {}, night: { melee: 0.1, speed: 0.08 }, scale: 1.04, abil: ['wolf', 'howl'], desc: 'Stronger at night. Abilities only work at night.' }
+    werewolf: { name: 'Werewolf', attrs: { str: 7, con: 6, dex: 6, int: 3, wis: 5, chr: 3 }, mods: {}, night: { melee: 0.1, speed: 0.08 }, scale: 1.04, abil: ['wolf', 'howl'], desc: 'Stronger at night. Abilities only work at night. In Wolf Form the town guards attack you on sight.' }
   };
   /* body plans: bone length factors (leg, torso, arm, head, foot), shoulder/hip width, limb bulk, and overall size */
   const BODY = {
@@ -799,9 +811,14 @@
     undead: { sc: 1, arm: 1.05, head: 0.95, wide: 0.85, girth: 0.7, hunch: 0.12 },
     vampire: { sc: 1.02, leg: 1.05, head: 0.95, wide: 0.95, girth: 0.85 },
     werewolf: { sc: 1 }, wolf: { sc: 1.18, torso: 1.15, arm: 1.18, head: 1.12, foot: 1.45, wide: 1.3, girth: 1.3, hunch: 0.3, tail: 1 },
-    centaur: { sc: 1, torso: 1.05, arm: 1.05, wide: 1.1, girth: 1.05, horse: 1 }
+    centaur: { sc: 1, torso: 1.05, arm: 1.05, wide: 1.1, girth: 1.05, horse: 1 },
+    zombie: { sc: 1, arm: 1.06, girth: 0.9, hunch: 0.22 },
+    ghost: { sc: 1.04, girth: 0.85, arm: 1.05, ghost: 0xbfd8ff, alpha: 0.42, noLegs: 1, float: 0.45 },
+    spectre: { sc: 1.2, girth: 0.78, arm: 1.22, head: 1.05, ghost: 0x2c2f44, alpha: 0.62, noLegs: 1, float: 0.55, eyes: 0x60e8ff },
+    wraith: { sc: 1.12, girth: 0.9, arm: 1.1, hunch: 0.15, noLegs: 1, float: 0.2, robe: 0x141218, eyes: 0xff3020 },
+    abomination: { sc: 1.55, leg: 0.88, torso: 1.1, arm: 1.3, head: 0.72, wide: 1.6, girth: 1.75, hunch: 0.35 }
   };
-  const bodyOf = (race, wolf) => { const b = BODY[wolf ? 'wolf' : race] || BODY.human; return { sc: b.sc || 1, leg: b.leg || 1, torso: b.torso || 1, arm: b.arm || 1, head: b.head || 1, foot: b.foot || 1, wide: b.wide || 1, girth: b.girth || 1, hunch: b.hunch || 0, tail: b.tail || 0, horse: b.horse || 0 }; };
+  const bodyOf = (race, wolf) => { const b = BODY[wolf ? 'wolf' : race] || BODY.human; return { sc: b.sc || 1, leg: b.leg || 1, torso: b.torso || 1, arm: b.arm || 1, head: b.head || 1, foot: b.foot || 1, wide: b.wide || 1, girth: b.girth || 1, hunch: b.hunch || 0, tail: b.tail || 0, horse: b.horse || 0, ghost: b.ghost || 0, alpha: b.alpha || 1, noLegs: b.noLegs || 0, float: b.float || 0, eyes: b.eyes || 0, robe: b.robe || 0 }; };
   /* how high a race's shoulders are (where arrows leave the bow), and how tall it stands, relative to a human */
   const raceH = (race, wolf) => { const b = bodyOf(race, wolf); return b.horse ? 1.55 : b.sc * (0.85 * b.leg + 0.5 * b.torso) / 1.35; };
   const ABIL = {
@@ -846,7 +863,7 @@
   const ABIL_KEYS = ['KeyZ', 'KeyX', 'KeyT'];
   /* the three ability slots: class (Z), then the race's one or two (X, T) */
   function abilSlots(p) { const r = RACES[(p && p.race) || 'human'] || RACES.human; return [p && p.cls ? CLASS_ABIL[p.cls] : null, r.abil[0] || null, r.abil[1] || null]; }
-  const SHARED = { DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

@@ -224,7 +224,7 @@ const HAIRS = [0x2b1d14, 0x4a3020, 0x8a6a3a, 0xd9c27a, 0x111111, 0x8b3a1a, 0x9a9
 const CLOTH = [0x3b5d8f, 0x4f7a3a, 0x8a3b2b, 0x7a6a3a, 0x5a3a6a, 0x2f5f6f, 0x9a7a4a, 0x6a2a2a, 0x444a55, 0xa08060, 0xb08a3a, 0x305040];
 const STEEL = 0xbcc2ca, DSTEEL = 0x8a9199, CHAIN = { c: 0x858c94, m: 1, r: 0.6 }, LEATHER = 0x6b4a2b, DLEATHER = 0x3e2a1a, WOOD = 0x7a5230, GOLD = 0xd4a92a;
 const MET = c => ({ c, m: 1 });
-const ITEMS = new Proxy({}, { get(t, k) { if (k in t) return t[k]; if (typeof k === 'string' && k.startsWith('ring_') && window.SHARED) { const d = SHARED.ringDef(k); if (!d) return undefined; const T = SHARED.RING_TIERS[d.ring.tier]; return (t[k] = { id: k, name: d.name, slot: 'ring', cat: T.name + ' ring', armor: {}, ring: d.ring, desc: SHARED.describeRing(d.ring) }); } return undefined; } });
+const ITEMS = new Proxy({}, { get(t, k) { if (k in t) return t[k]; if (typeof k === 'string' && (k.startsWith('ring_') || k.startsWith('neck_')) && window.SHARED) { const d = SHARED.ringDef(k); if (!d) return undefined; const T = SHARED.RING_TIERS[d.ring.tier]; return (t[k] = { id: k, name: d.name, slot: d.slot, cat: T.name + (d.ring.neck ? ' necklace' : ' ring'), armor: {}, ring: d.ring, desc: SHARED.describeRing(d.ring) }); } return undefined; } });
 function defItem(id, d) { d.id = id; ITEMS[id] = d; return d; }
 const BELT = { seg: 'torso', s: 'box', d: [0.285, 0.035, 0.185], p: [0, 0.13, 0], c: 0x2e2015 };
 
@@ -246,6 +246,10 @@ defItem('arbalest', { name: 'Arbalest', slot: 'main', cat: 'Heavy crossbow', wty
 defItem('flintlock_pistol', { name: 'Flintlock Pistol', slot: 'main', cat: 'Firearm', wtype: 'gun', dmg: 70, reload: 7.5, vel: 95, desc: 'Click to fire one heavy iron ball. Reloading with the ramrod takes 7.5 s. Needs iron balls.' });
 defItem('flintlock_rifle', { name: 'Flintlock Rifle', slot: 'main', cat: 'Firearm', wtype: 'gun', twoH: true, dmg: 125, reload: 11, vel: 130, desc: 'Very accurate, very deadly. Reloading takes 11 s. Needs iron balls.' });
 defItem('undead_essence', { name: 'Undead Essence', slot: null, cat: 'Resource', desc: 'Black, gritty powder that clings to the risen dead. It smells of sulfur and grave dirt.' });
+for (let t = 1; t <= 5; t++) { const R = ['I', 'II', 'III', 'IV', 'V'][t - 1];
+  defItem('essence_c' + t, { name: 'Corporeal Essence ' + R, slot: null, cat: 'Essence', desc: `A warm, heavy drop of life force, tier ${R}. Creatures leave these when they die; tougher ones leave higher tiers. Combine with an Incorporeal Essence ${R} to make a Portal Key ${R}.` });
+  defItem('essence_i' + t, { name: 'Incorporeal Essence ' + R, slot: null, cat: 'Essence', desc: `A cold wisp that slips between your fingers, tier ${R}. Only the dead that walk at night leave these. Combine with a Corporeal Essence ${R} to make a Portal Key ${R}.` });
+  defItem('portal_key_' + t, { name: 'Portal Key ' + R, slot: null, cat: 'Key', desc: `Double-click it out in the wild to tear open a portal to a tier ${R} dungeon. The portal stays open for 3 minutes so friends can follow.` }); }
 defItem('iron_ball', { name: 'Iron Ball', slot: null, cat: 'Ammo', desc: 'Shot for flintlocks. Forge 8 from an iron bar at an anvil.' });
 // wands
 defItem('wand_fire', { name: 'Wand of Fire', slot: 'main', cat: 'Wand', wtype: 'wand', spell: 'fire', cd: 1.0, color: 0xff6a1a, desc: 'Fireballs that explode and burn.' });
@@ -627,7 +631,12 @@ function resourceModel(id) {
   else if (id === 'knight_sigil') { g.add(mk(box(0.16, 0.01, 0.2), mat(0x1a1a1e), 0, 0.005, 0)); g.add(mk(box(0.07, 0.012, 0.07), mat(0xa02a22), 0, 0.012, 0)); }
   else if (id === 'gold_coin' || id === 'silver_coin') { const m = mat(id === 'gold_coin' ? 0xe0b040 : 0xc8ccd4, { metal: 0.9, rough: 0.3 }); for (let i = 0; i < 4; i++) g.add(mk(cyl(0.035, 0.035, 0.01, 12), m, (i % 2) * 0.02, 0.006 + i * 0.011, 0)); }
   else if (id === 'purse') { const b = mk(sph(0.11, 9), mat(0x7a5232, { rough: 1 }), 0, 0.09, 0); b.scale.set(1, 0.85, 1); g.add(b); g.add(mk(cyl(0.04, 0.06, 0.06, 8), mat(0x6a4428), 0, 0.18, 0)); g.add(mk(cyl(0.035, 0.035, 0.008, 10), mat(0xe0b040, { metal: 0.9 }), 0.09, 0.02, 0.05)); }
+  else if (id.startsWith('neck_')) { const d = ITEMS[id], col = SHARED.RING_TIERS[d ? d.ring.tier : 0].col; const ch = mk(new THREE.TorusGeometry(0.07, 0.006, 5, 20), mat(0xd8b860, { metal: 0.9, rough: 0.3 })); ch.rotation.x = Math.PI / 2; ch.position.y = 0.01; g.add(ch); const gem = mk(sph(0.022, 8), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.5, metalness: 0.3, roughness: 0.2 }), 0, 0.022, 0.075); g.add(gem); }
   else if (id.startsWith('ring_')) { const d = ITEMS[id], col = SHARED.RING_TIERS[d ? d.ring.tier : 0].col; const r = mk(new THREE.TorusGeometry(0.05, 0.012, 6, 16), mat(0xd8b860, { metal: 0.9, rough: 0.25 }), 0, 0.05, 0); r.rotation.x = Math.PI / 2.4; g.add(r); g.add(mk(sph(0.022, 8), mat(col, { emissive: col, rough: 0.2 }), 0, 0.1, 0.02)); }
+  else if (/^essence_[ci]\d$/.test(id)) { const inc = id[8] === 'i', t = +id.slice(-1), col = inc ? [0, 0xbfe8ff, 0x8ad8ff, 0x6ab0ff, 0x9a7aff, 0xe0a0ff][t] : [0, 0xffb070, 0xff8a40, 0xff5a3a, 0xe03a5a, 0xffd040][t];
+    const o = mk(sph(0.055, 10), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.8, transparent: inc, opacity: inc ? 0.7 : 1, roughness: 0.3 }), 0, 0.06, 0); g.add(o); if (inc) for (let i = 0; i < 3; i++) g.add(mk(sph(0.02, 6), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.5 }), Math.cos(i * 2.1) * 0.07, 0.08 + i * 0.02, Math.sin(i * 2.1) * 0.07)); }
+  else if (id.startsWith('portal_key_')) { const t = +id.slice(-1), col = [0, 0x9a7aff, 0xa86aff, 0xc05ae8, 0xe04ab8, 0xff3a6a][t]; const m = mat(0x8a7a5a, { metal: 0.8, rough: 0.35 }); const b = mk(cyl(0.012, 0.012, 0.18, 6), m, 0, 0.02, 0); b.rotation.z = Math.PI / 2; g.add(b); const r = mk(new THREE.TorusGeometry(0.04, 0.01, 6, 14), m, -0.11, 0.02, 0); r.rotation.x = Math.PI / 2; g.add(r);
+    g.add(mk(box(0.03, 0.01, 0.04), m, 0.07, 0.02, 0.02)); g.add(mk(sph(0.025, 8), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.9 }), -0.11, 0.03, 0)); }
   else if (id === 'undead_essence') { const b = mk(sph(0.06, 8), mat(0x6a5a40, { rough: 1 })); b.scale.set(1, 1.1, 1); b.position.y = 0.06; g.add(b); const top = mk(cyl(0.03, 0.045, 0.04, 8), mat(0x6a5a40, { rough: 1 })); top.position.y = 0.13; g.add(top); const pw = mk(sph(0.055, 8), mat(0x16141a, { rough: 1 })); pw.scale.set(1.2, 0.3, 1.2); pw.position.set(0.09, 0.01, 0.03); g.add(pw); }
   else if (id === 'iron_ball') { for (let i = 0; i < 4; i++) g.add(mk(sph(0.018, 8), mat(0x3a3a3e, { metal: 0.7, rough: 0.35 }), (i % 2) * 0.04 - 0.02, 0.018 + Math.floor(i / 3) * 0.03, (i < 2 ? -1 : 1) * 0.02)); }
   else if (/^(arrow|bolt)_/.test(id) || id === 'iron_rod') { const bolt = id.startsWith('bolt'), iron = /iron/.test(id), L = id === 'iron_rod' ? 0.4 : bolt ? 0.36 : 0.6;
@@ -648,7 +657,7 @@ function resourceModel(id) {
   return g;
 }
 function buildItemModel(id) {
-  if (id === 'chest' || id === 'purse' || id.startsWith('ring_') || (ITEMS[id] && !ITEMS[id].slot && id !== 'bag')) return resourceModel(id);
+  if (id === 'chest' || id === 'purse' || id.startsWith('ring_') || id.startsWith('neck_') || (ITEMS[id] && !ITEMS[id].slot && id !== 'bag')) return resourceModel(id);
   if (['stone', 'branch', 'log', 'bag', 'fiber', 'bandage', 'plank', 'carcass_rabbit', 'carcass_chicken', 'carcass_deer', 'carcass_lion', 'carcass_horse', 'skinned_rabbit', 'plucked_chicken', 'venison', 'lion_meat', 'horse_meat', 'cooked_rabbit', 'roast_chicken', 'venison_steak', 'lion_steak', 'horse_steak', 'rabbit_pelt', 'deer_hide', 'lion_pelt', 'horse_hide', 'feather', 'charcoal', 'berries', 'mushroom', 'mushroom_cooked', 'carrot', 'carrot_cooked', 'onion', 'onion_cooked'].includes(id)) return resourceModel(id);
   const d = ITEMS[id]; if (!d) return new THREE.Group();
   if (d.slot === 'main' || d.slot === 'off') return weaponModel(id);

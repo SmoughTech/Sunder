@@ -10,7 +10,7 @@ const S = require('../shared/shared.js');
 const { WEAPONS, ITEMS, CARRY, RECIPES, DIRS, MIRROR, HALF, TREE_TYPES, BUILDS, STATIONS, FUEL, PLANTS, STA, INV_SIZE, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, SPECIES, HORSE } = S;
 const TOWN = S.genTown();
 
-const VERSION = '0.28.0';
+const VERSION = '0.29.0';
 const TICK = 1 / 30, SNAP_EVERY = 2, VIEW = 70, MAX_PLAYERS = 64;
 const rand = (a, b) => a + Math.random() * (b - a);
 const randi = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
@@ -43,6 +43,10 @@ const PRESETS = {
   mage: () => ({ hp: 70, team: 'bandit', equip: { main: pick(['wand_fire', 'wand_frost', 'wand_storm', 'wand_force']), chest: 'robe', head: 'hat_wizard', feet: 'sandals' }, skill: 0.55 }),
   townsfolk: job => ({ hp: 60, team: 'civ', equip: job === 'smith' ? { chest: 'jerkin', legs: 'pants_leather', feet: 'boots' } : job === 'trader' ? { chest: Math.random() < 0.5 ? 'doublet' : pick(TUNICS), legs: pick(['trousers', 'trousers_dark']), feet: 'boots', head: Math.random() < 0.3 ? 'straw_hat' : null } : { chest: pick(TUNICS), legs: pick(['trousers', 'trousers_dark', 'fiber_pants', 'kilt']), feet: pick(['boots', 'sandals', 'fiber_wraps']), head: Math.random() < 0.25 ? pick(['straw_hat', 'hood']) : null } }),
   zombie: () => ({ hp: 70, team: 'undead', equip: { chest: Math.random() < 0.6 ? pick(TUNICS) : null, legs: pick(['trousers', 'trousers_dark', 'fiber_pants']), feet: Math.random() < 0.3 ? 'fiber_wraps' : null }, skill: 0.1, windup: 0.85, aggr: 1.3 }),
+  ghost: () => ({ hp: 85, team: 'undead', equip: {}, skill: 0.25, windup: 0.7, aggr: 1.2 }),
+  spectre: () => ({ hp: 110, team: 'undead', equip: {}, skill: 0.35, windup: 0.75, aggr: 0.9 }),
+  wraith: () => ({ hp: 170, team: 'undead', equip: { main: 'greatsword' }, skill: 0.55, windup: 0.6, aggr: 1.4 }),
+  abomination: () => ({ hp: 420, team: 'undead', equip: { legs: 'trousers_dark' }, skill: 0.1, windup: 0.95, aggr: 1.1 }),
   knight: () => ({ hp: 160, team: 'bandit', equip: { main: 'greatsword', chest: 'plate', head: 'helm_iron', legs: 'greaves', feet: 'sabatons', hands: 'gauntlets', back: 'cape_red' }, skill: 0.75, windup: 0.58 })
 };
 
@@ -61,6 +65,7 @@ function start(opts = {}) {
     if (o.ob === 'box') { for (let gx = Math.floor(o.x0 / GC); gx <= Math.floor(o.x1 / GC); gx++) for (let gz = Math.floor(o.z0 / GC); gz <= Math.floor(o.z1 / GC); gz++) { const k = (gx + 1000) * 4096 + (gz + 1000); let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(o); } return; }
     const k = gkey(o.x, o.z); let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(o);
   }
+  function gridRemove(o) { for (let gx = Math.floor(o.x0 / GC); gx <= Math.floor(o.x1 / GC); gx++) for (let gz = Math.floor(o.z0 / GC); gz <= Math.floor(o.z1 / GC); gz++) { const a = grid.get((gx + 1000) * 4096 + (gz + 1000)); if (a) { const i = a.indexOf(o); if (i >= 0) a.splice(i, 1); } } }
   function addTownColliders() { for (const b of TOWN.boxes) gridAdd(Object.assign({ ob: 'box' }, b)); }
   function boxPush(o, px, pz, R) { const cx = clamp(px, o.x0, o.x1), cz = clamp(pz, o.z0, o.z1); const dx = px - cx, dz = pz - cz, d2 = dx * dx + dz * dz; if (d2 >= R * R) return null; if (d2 > 1e-8) { const d = Math.sqrt(d2); return [cx + dx / d * R, cz + dz / d * R]; } const l = px - o.x0, r = o.x1 - px, f = pz - o.z0, b = o.z1 - pz, m = Math.min(l, r, f, b); return m === l ? [o.x0 - R, pz] : m === r ? [o.x1 + R, pz] : m === f ? [px, o.z0 - R] : [px, o.z1 + R]; }
   function near(x, z, r, fn) { const x0 = Math.floor((x - r) / GC), x1 = Math.floor((x + r) / GC), z0 = Math.floor((z - r) / GC), z1 = Math.floor((z + r) / GC); for (let gx = x0; gx <= x1; gx++) for (let gz = z0; gz <= z1; gz++) { const a = grid.get((gx + 1000) * 4096 + (gz + 1000)); if (a) for (const o of a) fn(o); } }
@@ -170,7 +175,7 @@ function start(opts = {}) {
       if (it.exp && W.clock > it.exp) { removeItem(it); continue; }
       if (it.rest) continue;
       it.vy -= 16 * dt; it.x += it.vx * dt; it.y += it.vy * dt; it.z += it.vz * dt;
-      it.x = clamp(it.x, -HALF + 0.5, HALF - 0.5); it.z = clamp(it.z, -HALF + 0.5, HALF - 0.5);
+      if (it.x <= S.DUN.x) { it.x = clamp(it.x, -HALF + 0.5, HALF - 0.5); it.z = clamp(it.z, -HALF + 0.5, HALF - 0.5); }
       const gy = S.terrainH(it.x, it.z) + (ITEM_Y[it.type] != null ? ITEM_Y[it.type] : 0.07);
       if (it.y <= gy) { it.y = gy; it.vy *= -0.3; it.vx *= 0.65; it.vz *= 0.65; if (Math.abs(it.vy) < 0.8 && Math.hypot(it.vx, it.vz) < 0.5) { it.rest = true; it.vx = it.vy = it.vz = 0; ev({ k: 'item', i: itemOut(it) }); } }
     }
@@ -182,7 +187,7 @@ function start(opts = {}) {
       this.id = newId(); this.kind = o.kind; this.name = o.name; this.team = o.team || 'player';
       this.x = o.x; this.z = o.z; this.vx = 0; this.vz = 0; this.dx = 0; this.dz = 0; this.yaw = o.yaw || 0; this.faceYaw = this.yaw;
       this.maxHp = o.hp || 100; this.hp = this.maxHp; this.state = 'active'; this.stateT = 0; this.missing = new Set(); this.bleed = 0; this.burnT = 0;
-      this.inv = new Array(INV_SIZE).fill(null); this.equip = { head: null, chest: null, legs: null, feet: null, hands: null, back: null, main: null, off: null, chest2: null, legs2: null };
+      this.inv = new Array(INV_SIZE).fill(null); this.equip = { head: null, chest: null, legs: null, feet: null, hands: null, back: null, main: null, off: null, chest2: null, legs2: null, ring2: null, neck: null };
       Object.assign(this.equip, o.equip || {});
       this.carry = null; this.app = o.app || { skin: pick(SKINS), hair: pick(HAIRS), hairStyle: Math.floor(Math.random() * 3), beard: Math.random() < 0.3 };
       this.flagT = 0; this.c = { st: 'idle', t: 0, dur: 0, dir: 'right', bdir: 'left', bt: 0, resolved: false, held: false, charge: 0, power: 1 };
@@ -200,7 +205,7 @@ function start(opts = {}) {
     hasShield() { return !!(this.equip.off && /^shield/.test(this.equip.off) && this.hasHand('L') && !(this.wid && this.w.twoH)); }
     spend(n) { this.sta = Math.max(0, this.sta - n); this.staDelay = STA.delay; }
     armor() { const a = { head: 0, torso: 0, arms: 0, legs: 0 }; for (const s in this.equip) { const id = this.equip[s]; const d = id && ITEMS[id]; if (d && d.armor) { const kk = S.armorK(this.race, s); for (const k in d.armor) a[k] += d.armor[k] * kk; } } for (const k in a) a[k] = Math.min(0.85, a[k]); return a; }
-    lookOut() { return { k: 'look', id: this.id, x: Math.round(this.x * 100) / 100, z: Math.round(this.z * 100) / 100, name: this.name, kind: this.kind, team: this.team, app: this.app, equip: this.equip, missing: [...this.missing], st: this.state, sp: this.sp || undefined, owner: this.owner || undefined, job: this.settle ? this.settle.rec.job : undefined, comp: this.companion || undefined, recruit: this.ai instanceof TownCivAI ? 1 : undefined, jeweler: this.ai instanceof TownCivAI && this.ai.role.job === 'trader' ? 1 : undefined, home: this.settle ? this.settle.owner : undefined }; }
+    lookOut() { return { k: 'look', id: this.id, x: Math.round(this.x * 100) / 100, z: Math.round(this.z * 100) / 100, name: this.name, kind: this.kind, team: this.team, app: this.app, equip: this.equip, missing: [...this.missing], st: this.state, sp: this.sp || undefined, owner: this.owner || undefined, job: this.settle ? this.settle.rec.job : undefined, comp: this.companion || undefined, recruit: this.ai instanceof TownCivAI ? 1 : undefined, jeweler: this.ai instanceof TownCivAI && this.ai.role.job === 'trader' ? 1 : undefined, home: this.settle ? this.settle.owner : undefined, boss: this.dunBoss ? 1 : undefined }; }
     msg(text, cls, key) { if (!this.client) return; if (key) { const t = W.clock; if (this.lastMsg[key] && t - this.lastMsg[key] < 2) return; this.lastMsg[key] = t; } send(this.client, { t: 'msg', text, cls: cls || 'info' }); }
   }
   function lookChanged(c) { ev(c.lookOut()); c.youDirty = true; }
@@ -209,7 +214,7 @@ function start(opts = {}) {
 
   function spawnPoint(cx = 0, cz = 0, r0 = 0, r1 = 8) {
     for (let i = 0; i < 40; i++) {
-      const a = Math.random() * 6.28, d = rand(r0, r1); const x = clamp(cx + Math.cos(a) * d, -HALF + 2, HALF - 2), z = clamp(cz + Math.sin(a) * d, -HALF + 2, HALF - 2);
+      const a = Math.random() * 6.28, d = rand(r0, r1); const dz0 = cx > S.DUN.x, x = dz0 ? cx + Math.cos(a) * d : clamp(cx + Math.cos(a) * d, -HALF + 2, HALF - 2), z = dz0 ? cz + Math.sin(a) * d : clamp(cz + Math.sin(a) * d, -HALF + 2, HALF - 2); if (dz0 && !dunFree(x, z)) continue;
       let ok = true; near(x, z, 2, o => { if (o.ob === 'box' && boxPush(o, x, z, 0.5)) ok = false; if (o.ob === 'rock' && W.rocks.has(o.id) && Math.hypot(o.x - x, o.z - z) < o.s + 0.8) ok = false; if (o.ob === 'tree' && o.st !== 'down' && Math.hypot(o.x - x, o.z - z) < 0.9) ok = false; });
       if (ok) return { x, z };
     }
@@ -225,6 +230,7 @@ function start(opts = {}) {
     return out;
   }
   function freeAt(x, z) {
+    if (x > S.DUN.x) return dunFree(x, z) ? S.DUN.y : null;
     if (Math.abs(x) > HALF - 1 || Math.abs(z) > HALF - 1 || S.waterDepth(x, z) > 0.3 || S.slopeAt(x, z) > S.MAX_SLOPE) return null; let ok = true;
     near(x, z, 2, o => {
       if (o.ob === 'tree' && W.trees.has(o.id) && Math.hypot(o.x - x, o.z - z) < o.r + 0.3) ok = false;
@@ -287,7 +293,7 @@ function start(opts = {}) {
       const ox = c.x - o.x, oz = c.z - o.z; const d = Math.hypot(ox, oz);
       if (d < R && d > 1e-4) { c.x = o.x + ox / d * R; c.z = o.z + oz / d * R; }
     });
-    c.x = clamp(c.x, -HALF + 0.5, HALF - 0.5); c.z = clamp(c.z, -HALF + 0.5, HALF - 0.5);
+    if (c.x <= S.DUN.x) { c.x = clamp(c.x, -HALF + 0.5, HALF - 0.5); c.z = clamp(c.z, -HALF + 0.5, HALF - 0.5); }
   }
   function speedFor(c) {
     const I = c.inp, il = Math.hypot(I.mx, I.mz); const back = il > 0.1 && (I.mx * Math.sin(c.faceYaw) + I.mz * Math.cos(c.faceYaw)) / il < -0.3;
@@ -358,6 +364,7 @@ function start(opts = {}) {
         return;
       }
       const eff = hurt(t, a, { src: 'melee', dmg: w.dmg * cc.power * (a.dmgMul || 1) * (a.swim ? S.SWIM.dmg : 1) * (a.hunger ? 1 + a.hunger.dmg : 1), kind: w.kind, dism: w.dism * cc.power, knock: w.knock * cc.power, dx: fx, dz: fz, attackDir: cc.dir });
+      if (a.night === 'wraith' && eff > 0 && a.alive) a.hp = Math.min(a.maxHp, a.hp + eff * 0.5);
       if (a.mods && a.mods.leech && eff > 0 && a.alive) { a.hp = Math.min(a.maxHp, a.hp + eff * a.mods.leech * healMul(a)); a.youDirty = true; }
       if (++hits >= maxHits) break;
     }
@@ -377,7 +384,9 @@ function start(opts = {}) {
     for (const [s, w] of tbl) { r -= w; if (r <= 0) return (s === 'torso' || s === 'head') ? s : s + (Math.random() < 0.5 ? 'L' : 'R'); }
     return 'torso';
   }
-  const ringOf = c => (c && c.equip && c.equip.ring && ITEMS[c.equip.ring] && ITEMS[c.equip.ring].ring) ? ITEMS[c.equip.ring].ring.stats : null;
+  /* rings (two) and a necklace: their rolled stats add up */
+  function ringOf(c) { if (!c || !c.equip) return null; let out = null; for (const sl of ['ring', 'ring2', 'neck']) { const id = c.equip[sl], d = id && ITEMS[id]; if (!d || !d.ring) continue; out = out || {}; for (const k in d.ring.stats) out[k] = (out[k] || 0) + d.ring.stats[k]; } return out; }
+  const jewel = (kind, tier) => `${kind}_${clamp(tier, 0, 4)}_${randi(1, 2e9)}`;
   function applyRingHp(c) { const r = ringOf(c), hp = r && r.hp ? r.hp : 0; if ((c.ringHp || 0) === hp) return; c.maxHp += hp - (c.ringHp || 0); c.hp = Math.min(c.maxHp, c.hp + Math.max(0, hp - (c.ringHp || 0))); c.ringHp = hp; c.youDirty = true; }
   function innocent(t, a) { if (!a || a === t) return false; if (a.kind === 'player' && t.kind === 'player' && duelOn(a.name, t.name)) { duelTouch(a.name, t.name); return false; } if (t.sp) return !!(t.owner && a.kind === 'player' && a.name !== t.owner); if (t.team === 'bandit' || t.team === 'undead' || t.flagT > 0) return false; if (a.team === 'law' || a.team === 'bandit' || a.team === 'undead') return false; return true; }
   function flag(c, why) { if (c.team === 'law' || c.team === 'bandit' || c.team === 'undead') return; const was = c.flagT > 0; c.flagT = 180 * (1 - Math.min(0.6, (c.mods && c.mods.flag) || 0)); c.youDirty = true; if (!was) { c.msg(`You are flagged as a criminal (${why}). Guards will attack you.`, 'bad'); ev({ k: 'flag', id: c.id, on: 1 }); } }
@@ -386,6 +395,7 @@ function start(opts = {}) {
       if (src === 'melee') { k += m.melee || 0; if (m.rage && a.hp < a.maxHp * 0.4) k += m.rage; } else if (src === 'ranged') k += (m.ranged || 0) + (far ? m.far || 0 : 0); else if (src === 'gun') k += (m.gun || 0) + (far ? m.far || 0 : 0); else if (src === 'magic') k += (m.magic || 0) + ((o.spell && m[o.spell]) || 0);
       if (m.exec && t.hp < t.maxHp * 0.3) k += m.exec; if (m.beast && (t.sp || t.zombie)) k += m.beast;
       o = Object.assign({}, o, { dmg: o.dmg * Math.max(0.1, k), knock: (o.knock || 0) * (src === 'melee' ? 1 + (m.knock || 0) : 1) }); }
+    if (t.ghostly && o.dmg > 0 && o.src !== 'magic') o = Object.assign({}, o, { dmg: o.dmg * 0.5 });
     if (t.mods && t.mods.evade && o.dmg > 0 && t.state === 'active' && Math.random() < t.mods.evade) { ev({ k: 'dodge', id: t.id }); return 0; }
     if (a && a.weakUntil > W.clock && o.dmg) o = Object.assign({}, o, { dmg: o.dmg * (1 - (a.weakK || 0.22)) });
     if (t.mods && o.dmg > 0) { const m = t.mods; let d = o.dmg * (1 - (m.res || 0)); if (m.shield && t.client && t.mana > 0) { const ab = Math.min(t.mana, d * m.shield); t.mana -= ab; d -= ab; } o = Object.assign({}, o, { dmg: d }); }
@@ -461,14 +471,14 @@ function start(opts = {}) {
     if (!t.alive) return; t.state = 'dead'; t.hp = 0; t.c.st = 'idle'; t.deadT = 0; t.bleed = 0; t.youDirty = true;
     if (t.mount) dismount(t, true); if (t.rider) { const r = W.chars.get(t.rider); if (r) dismount(r, true); } t.sleep = null;
     ev({ k: 'die', t: t.id, dx: r2(dx || 0), dz: r2(dz || 0), f: r2(f || 2) }); if (t.grab) endGrab(t);
-    killXp(t, killer); if (t.kind === 'player' && t.prog && t.prog.xp > 0) { t.prog.xp = 0; sendProg(t); }
+    killXp(t, killer); dropEssence(t, killer); if (t.dunBoss) dunBossDied(t); if (t.kind === 'player' && t.prog && t.prog.xp > 0) { t.prog.xp = 0; sendProg(t); }
     if (t.companion) companionDied(t);
     if ((t.sp && SPECIES[t.sp].boss) || (t.poi && t.ai instanceof BossAI)) { broadcastMsg(`${t.name} has been slain${killer && killer.name ? ' by ' + killer.name : ''}!`, 'good'); if (t.ai && t.ai.onDeath) t.ai.onDeath(killer); if (!t.sp) { W.fear.push({ x: t.x, z: t.z, r: 20, t: W.clock }); for (const s in t.equip) t.equip[s] = null; t.inv.fill(null); } return; }
     if (t.sp) { if (t.owner) broadcastMsg(`${t.owner}'s ${SPECIES[t.sp].name.toLowerCase()} was killed${killer ? ' by ' + killer.name : ''}`, 'info'); return; }
     W.fear.push({ x: t.x, z: t.z, r: 20, t: W.clock });
     dropCarry(t);
     // NPCs leave a few useful things, not their gear; players and companions drop everything they carried
-    if (t.kind !== 'player' && !t.companion) { for (const s in t.equip) t.equip[s] = null; t.inv.fill(null); if (killer !== 'sun') lootBag(t.x, t.z, S.rollDrops(S.DROPS[t.zombie ? 'zombie' : t.kind === 'civ' ? 'townsfolk' : t.kind] || S.DROPS.bandit), t.zombie ? 'Zombie remains' : `${t.name}'s loot`); if (t.zombie) { ev({ k: 'zdust', x: r2(t.x), z: r2(t.z) }); return; } const kn = killer ? killer.name : null; broadcastMsg(kn ? `${t.name} was killed by ${kn}` : `${t.name} died`, 'info'); return; }
+    if (t.kind !== 'player' && !t.companion) { for (const s in t.equip) t.equip[s] = null; t.inv.fill(null); if (killer !== 'sun') lootBag(t.x, t.z, S.rollDrops(S.DROPS[t.night || (t.kind === 'civ' ? 'townsfolk' : t.kind)] || S.DROPS.bandit), t.zombie ? `${t.name} remains` : `${t.name}'s loot`); if (t.zombie) { ev({ k: 'zdust', x: r2(t.x), z: r2(t.z) }); return; } const kn = killer ? killer.name : null; broadcastMsg(kn ? `${t.name} was killed by ${kn}` : `${t.name} died`, 'info'); return; }
     const inv = t.inv.filter(Boolean); for (const s in t.equip) if (t.equip[s]) { inv.push({ id: t.equip[s], n: 1 }); t.equip[s] = null; }
     t.inv.fill(null);
     if (inv.length) { const b = spawnItem('bag', t.x, 0.8, t.z, 0, 1, 0); b.inv = inv; b.owner = t.kind === 'player' ? t.name : null; b.ownerName = t.name; b.ownerFlagged = t.flagT > 0 || t.team === 'bandit'; ev({ k: 'item', i: itemOut(b) }); }
@@ -764,6 +774,7 @@ function start(opts = {}) {
     const L = [];
     for (const it of W.items.values()) { const d = Math.hypot(it.x - c.x, it.z - c.z); if (d < 1.9 && it.y - c.y < 1.3) L.push({ k: 'item', o: it, d }); }
     const pl = nearestPlant(c, 1.6); if (pl) L.push({ k: 'plant', o: pl, d: Math.hypot(pl.x - c.x, pl.z - c.z) });
+    for (const p of portals.values()) { const d = Math.hypot(p.x - c.x, p.z - c.z); if (d < 1.8) L.push({ k: 'portal', o: p, d: d - 0.3 }); }
     const site = nearStruct(c, 1.8, s => !s.built); if (site) L.push({ k: 'site', o: site, d: Math.max(0, Math.hypot(site.x - c.x, site.z - c.z) - site.r) + 0.2 });
     for (const st of W.structs.values()) {
       if (!st.built || Math.abs(st.x - c.x) > 3 || Math.abs(st.z - c.z) > 3) continue;
@@ -795,6 +806,7 @@ function start(opts = {}) {
     if (T.k === 'fill') { const i = c.inv.findIndex(s => s && s.id === 'bucket'); if (i < 0) return; c.inv[i] = { id: 'bucket_water', n: 1 }; c.youDirty = true; ev({ k: 'splash', x: r2(c.x + Math.sin(c.yaw) * 0.7), z: r2(c.z + Math.cos(c.yaw) * 0.7) }); return c.msg('Filled the bucket.', 'good'); }
     if (T.k === 'plot') return plotUse(c, T.o);
     if (T.k === 'town_banner') return bannerInfo(c, T.o);
+    if (T.k === 'portal') return usePortal(c, T.o);
     if (T.k === 'pallet') return storeOp(c, { id: T.o.id, op: 'put', item: 'log' });
     if (T.k === 'settler') return settlerUse(c, T.o);
     if (T.k === 'jeweler') return jeweler(c, T.o);
@@ -1088,7 +1100,7 @@ function start(opts = {}) {
   }
   function equipFrom(c, idx, want) {
     const s = c.inv[idx]; if (!s) return; const d = ITEMS[s.id]; if (!d || !d.slot) return;
-    let slot = d.slot; if (c.race === 'centaur' && S.DOUBLE_SLOTS[want] === d.slot) slot = want; else if (c.race === 'centaur' && !want && c.equip[d.slot]) { const two = Object.keys(S.DOUBLE_SLOTS).find(k => S.DOUBLE_SLOTS[k] === d.slot); if (two && !c.equip[two]) slot = two; }
+    let slot = d.slot; if (S.DOUBLE_SLOTS[want] === d.slot && S.slotOpen(c.race, want)) slot = want; else if (!want && c.equip[d.slot]) { const two = Object.keys(S.DOUBLE_SLOTS).find(k => S.DOUBLE_SLOTS[k] === d.slot && S.slotOpen(c.race, k)); if (two && !c.equip[two]) slot = two; }
     const prev = c.equip[slot]; c.equip[slot] = s.id; s.n--; if (!s.n) c.inv[idx] = null;
     if (prev) { if (!c.inv[idx]) c.inv[idx] = { id: prev, n: 1 }; else if (invAdd(c, prev, 1)) { const p = frontPos(c); spawnItem(prev, p.x, 1, p.z, 0, 1, 0); } }
     if (d.slot === 'main' && WEAPONS[s.id] && WEAPONS[s.id].twoH && c.equip.off) { const o = c.equip.off; c.equip.off = null; if (invAdd(c, o, 1)) { const p = frontPos(c); spawnItem(o, p.x, 1, p.z, 0, 1, 0); } }
@@ -1098,6 +1110,7 @@ function start(opts = {}) {
   function invOp(c, m) {
     if (!c.alive) return;
     if (m.op === 'eat' && Number.isInteger(m.idx)) eat(c, m.idx);
+    else if (m.op === 'usekey' && Number.isInteger(m.idx)) useKey(c, m.idx);
     else if (m.op === 'bandage') startBandage(c);
     else if (m.op === 'equip' && Number.isInteger(m.idx)) { equipFrom(c, m.idx, typeof m.slot === 'string' ? m.slot : null); applyRingHp(c); }
     else if (m.op === 'unequip' && Object.prototype.hasOwnProperty.call(c.equip, m.slot) && c.equip[m.slot]) { setTimeout(() => applyRingHp(c), 0);
@@ -1249,7 +1262,7 @@ function start(opts = {}) {
   /* ---------------- AI ---------------- */
   function hostileTo(ai, t) {
     if (!t.alive || t === ai.c || hidden(t)) return false;
-    if (ai.c.team === 'law' && t.race === 'vampire' && S.inTown(t.x, t.z, 8)) return true;
+    if (ai.c.team === 'law' && (t.race === 'vampire' || t.wolf) && S.inTown(t.x, t.z, 8)) return true;
     if (ai.c.team === 'undead') return t.team !== 'undead' && t.race !== 'undead' && !t.sp && t.state !== 'dead' && !(t.ai instanceof TownCivAI && t.ai.inside);
     if (ai.c.team === 'law') return t.team === 'bandit' || t.team === 'undead' || t.flagT > 0 || (t.sp === 'lion' && !t.owner && Math.hypot(t.x - ai.c.x, t.z - ai.c.z) < 14);
     if (ai.c.team === 'bandit') return t.team !== 'bandit' && !t.sp;
@@ -1320,7 +1333,7 @@ function start(opts = {}) {
     onHit(a) { if (a && a.alive && a !== this.c && (this.c.team === 'law' ? true : a.team !== this.c.team)) this.target = a; }
     onMaimed() { if (!this.c.hasHand('R')) this.fleeing = true; }
     update(dt) {
-      const c = this.c; if (c.state !== 'active') return; c.panic = false;
+      const c = this.c; if (c.state !== 'active') return; c.panic = false; if (c.night) nightTricks(c, this, TICK);
       if (this.leash && this.post) { const hd = Math.hypot(c.x - this.post[0], c.z - this.post[1]); if (hd > this.leash) this.returning = true; if (this.returning) { if (hd < 3) { this.returning = false; c.hp = c.maxHp; } else { this.target = null; setBlock(c, false); pathSteer(c, this, this.post[0], this.post[1], 3.4); c.faceYaw = Math.atan2(c.dx, c.dz); return; } } }
       if (this.fleeing) { const t = this.target; let dx = rand(-1, 1), dz = rand(-1, 1); if (t) { dx = c.x - t.x; dz = c.z - t.z; } const d = Math.hypot(dx, dz) || 1; steer(c, dx / d, dz / d, 4.2); c.faceYaw = Math.atan2(c.dx, c.dz); c.panic = true; setBlock(c, false); return; }
       this.re -= dt;
@@ -1404,7 +1417,7 @@ function start(opts = {}) {
     NAV.dirty = false; NAV.lastBuild = W.clock;
   }
   function navMaybeRebuild() { if (NAV.dirty && W.clock - NAV.lastBuild > 2) navBuild(); }
-  function blockedAt(x, z) { const i = navIdx(x, z); return i < 0 || NAV.blocked[i] === 1; }
+  function blockedAt(x, z) { if (x > S.DUN.x) return !dunFree(x, z); const i = navIdx(x, z); return i < 0 || NAV.blocked[i] === 1; }
   function losClear(ax, az, bx, bz) {
     const dx = bx - ax, dz = bz - az, d = Math.hypot(dx, dz); if (d < 0.5) return true;
     const n = Math.ceil(d / 0.25); for (let k = 1; k < n; k++) { const t = k / n; if (t * d < 0.35 || (1 - t) * d < 0.35) continue; if (blockedAt(ax + dx * t, az + dz * t)) return false; }
@@ -1413,6 +1426,7 @@ function start(opts = {}) {
   function nearestFree(idx) { const n = NAV.n, ci = idx % n, cj = Math.floor(idx / n); for (let r = 1; r < 8; r++) for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) { if (i < 0 || j < 0 || i >= n || j >= n) continue; const k = j * n + i; if (!NAV.blocked[k]) return k; } return -1; }
   const heap = { a: [], push(i) { const a = this.a; a.push(i); let k = a.length - 1; while (k > 0) { const p = (k - 1) >> 1; if (navF[a[p]] <= navF[a[k]]) break; [a[p], a[k]] = [a[k], a[p]]; k = p; } }, pop() { const a = this.a; const top = a[0], last = a.pop(); if (a.length) { a[0] = last; let k = 0; for (;;) { const l = 2 * k + 1, r = l + 1; let m = k; if (l < a.length && navF[a[l]] < navF[a[m]]) m = l; if (r < a.length && navF[a[r]] < navF[a[m]]) m = r; if (m === k) break; [a[m], a[k]] = [a[k], a[m]]; k = m; } } return top; } };
   function findPath(ax, az, bx, bz) {
+    if (ax > S.DUN.x || bx > S.DUN.x) return dunPath(ax, az, bx, bz);
     if (!NAV.blocked) navBuild();
     let s = navIdx(ax, az), g = navIdx(bx, bz); if (s < 0 || g < 0) return null;
     if (NAV.blocked[s]) s = nearestFree(s); if (NAV.blocked[g]) g = nearestFree(g); if (s < 0 || g < 0) return null;
@@ -1452,14 +1466,31 @@ function start(opts = {}) {
       if (dx * nx + dz * nz < 0.2) { let px = -nz, pz = nx; if (px * dx + pz * dz < 0) { px = -px; pz = -pz; } ax += px * w * 2; az += pz * w * 2; } ax += nx * w; az += nz * w;
     });
     for (const o of W.chars.values()) { if (o === c || o.state !== 'active') continue; const ox = c.x - o.x, oz = c.z - o.z, d2 = ox * ox + oz * oz; if (d2 < 0.81 && d2 > 1e-4) { const d = Math.sqrt(d2); ax += ox / d * (0.9 - d) * 1.4; az += oz / d * (0.9 - d) * 1.4; } }
-    const m = HALF - 3; if (c.x > m) ax -= c.x - m; if (c.x < -m) ax += -m - c.x; if (c.z > m) az -= c.z - m; if (c.z < -m) az += -m - c.z;
+    const m = HALF - 3; if (c.x > S.DUN.x) { /* dungeon walls hold them in */ } else if (c.x > m) ax -= c.x - m; if (c.x < -m) ax += -m - c.x; if (c.z > m) az -= c.z - m; if (c.z < -m) az += -m - c.z;
     const l = Math.hypot(ax, az) || 1; speed *= (c.spd || 1) * (c.slowUntil > W.clock ? 1 - (c.slowK || 0.4) : 1); c.dx = ax / l * speed; c.dz = az / l * speed;
+  }
+  /* the dead that walk at night: each kind has its own body, speed, hitting power and tricks */
+  const NIGHT = {
+    zombie: { tier: 1, spd: 0.68, dmg: 2.3, skins: [0x8a9a78, 0x7d8c6e, 0x9a9a84], hair: 0x4a4a42, w: 60 },
+    ghost: { tier: 2, spd: 0.85, dmg: 2.0, ghost: 1, skins: [0xc8dcff], hair: 0xc8dcff, w: 22 },
+    spectre: { tier: 3, spd: 0.8, dmg: 2.2, ghost: 1, skins: [0x34384c], hair: 0x202230, w: 11 },
+    wraith: { tier: 4, spd: 1.0, dmg: 1.25, skins: [0x2a2630], hair: 0x141218, w: 5 },
+    abomination: { tier: 5, spd: 0.6, dmg: 4.2, rad: 0.55, skins: [0xb08a84, 0x9a7a72], hair: 0x3a2a28, w: 2 }
+  };
+  /* special moves, on a timer, while a night creature has someone to chase */
+  function nightTricks(c, ai, dt) {
+    const t = ai.target; c.abT -= dt; if (!t || !t.alive || c.abT > 0 || c.state !== 'active' || c.c.st !== 'idle') return; const d = Math.hypot(t.x - c.x, t.z - c.z);
+    if (c.night === 'ghost' && d < 6) { c.abT = rand(8, 11); ev({ k: 'abil', id: c.id, a: 'wail', x: r2(c.x), z: r2(c.z) }); for (const o of W.chars.values()) if (o.alive && o.team !== 'undead' && Math.hypot(o.x - c.x, o.z - c.z) < 6) debuff(o, c, 3, 0.2, 0.3); }
+    else if (c.night === 'spectre') { if (d < 3.5) { c.abT = rand(1.5, 3); const a = Math.atan2(c.x - t.x, c.z - t.z) + rand(-0.6, 0.6); for (let k = 6; k > 2; k--) { const x = c.x + Math.sin(a) * k, z = c.z + Math.cos(a) * k; if (freeAt(x, z) !== null) { ev({ k: 'abil', id: c.id, a: 'blinkout', x: r2(c.x), z: r2(c.z) }); c.x = x; c.z = z; ev({ k: 'tp', id: c.id }); break; } } }
+      else if (d < 15 && losClear(c.x, c.z, t.x, t.z)) { c.abT = rand(2.2, 3.4); c.aimX = t.x; c.aimZ = t.z; c.aimY = t.y + 1.2; c.yaw = c.faceYaw = Math.atan2(t.x - c.x, t.z - c.z); fireProj(c, 'ice', 24, 12); ev({ k: 'cast', id: c.id, sp: 'frost' }); } }
+    else if (c.night === 'wraith' && d < 9 && d > 2.5) { c.abT = rand(9, 13); ev({ k: 'abil', id: c.id, a: 'vanish' }); const a = t.yaw + Math.PI; const x = t.x + Math.sin(a) * 1.3, z = t.z + Math.cos(a) * 1.3; if (freeAt(x, z) !== null) { c.x = x; c.z = z; ev({ k: 'tp', id: c.id }); } c.hideUntil = W.clock + 1.2; }
+    else if (c.night === 'abomination' && d < 3.4) { c.abT = rand(6, 8); ev({ k: 'abil', id: c.id, a: 'slam', x: r2(c.x), z: r2(c.z), r: 3.4 }); for (const o of [...W.chars.values()]) { if (!o.alive || o === c || o.team === 'undead' || o.race === 'undead') continue; const dx = o.x - c.x, dz = o.z - c.z, dd = Math.hypot(dx, dz); if (dd > 3.4 || dd < 0.01) continue; hurt(o, c, { dmg: 22 * (c.dunK || 1), kind: 'blunt', dism: 0, knock: 6, dx: dx / dd, dz: dz / dd, seg: 'torso' }); if (o.alive) knockDown(o, dx / dd, dz / dd, 7); } }
   }
   function spawnNpc(kind, x, z, role) {
     const pr = kind === 'townsfolk' ? PRESETS.townsfolk(role.job) : PRESETS[kind]();
-    const name = kind === 'civ' || kind === 'townsfolk' ? pick(NPC_NAMES) : kind === 'guard' ? 'Guard ' + pick(NPC_NAMES) : kind === 'knight' ? 'Black Knight' : kind === 'archer' ? 'Bandit Archer' : kind === 'mage' ? 'Rogue Mage' : kind === 'zombie' ? 'Zombie' : 'Bandit';
+    const name = kind === 'civ' || kind === 'townsfolk' ? pick(NPC_NAMES) : kind === 'guard' ? 'Guard ' + pick(NPC_NAMES) : kind === 'knight' ? 'Black Knight' : kind === 'archer' ? 'Bandit Archer' : kind === 'mage' ? 'Rogue Mage' : kind === 'zombie' ? 'Zombie' : kind === 'ghost' ? 'Ghost' : kind === 'spectre' ? 'Spectre' : kind === 'wraith' ? 'Wraith' : kind === 'abomination' ? 'Abomination' : 'Bandit';
     const c = new Char({ kind: kind === 'townsfolk' ? 'civ' : kind, name, team: pr.team, x, z, hp: pr.hp, equip: pr.equip, yaw: role && role.post ? role.post[2] : rand(-3, 3) });
-    c.armed = pr.team !== 'civ'; if (kind === 'zombie') { c.zombie = true; c.spd = 0.68; c.dmgMul = 2.3; c.app = { skin: pick([0x8a9a78, 0x7d8c6e, 0x9a9a84]), hair: 0x4a4a42, hairStyle: randi(0, 2), beard: false }; }
+    c.armed = pr.team !== 'civ'; if (NIGHT[kind]) { const N = NIGHT[kind]; c.zombie = true; c.night = kind; c.spd = N.spd; c.dmgMul = N.dmg; c.ghostly = !!N.ghost; c.rad = N.rad || c.rad; c.app = { race: kind, skin: pick(N.skins), hair: N.hair, hairStyle: kind === 'zombie' ? randi(0, 2) : 2, beard: false }; c.abT = rand(2, 5); }
     if (kind === 'townsfolk') c.ai = new TownCivAI(c, role);
     else if (kind === 'civ') c.ai = new CivAI(c);
     else c.ai = new FighterAI(c, Object.assign({}, pr, role ? { post: role.post, route: role.route, range: role.post ? 16 : 22 } : {}));
@@ -1548,7 +1579,7 @@ function start(opts = {}) {
   function jeweler(c, npc) {
     const tr = TROPHIES.find(t => invCount(c, t) > 0); if (!tr) return c.msg(`${npc.name}: "Bring me a trophy from one of the boss camps and I'll make you a ring worth having."`, 'info', 'jew');
     invTake(c, tr, 1); const w = tr === 'knight_sigil' ? [55, 30, 12, 3, 0] : [30, 32, 22, 12, 4]; let r = Math.random() * 100, tier = 0; for (; tier < 4 && r >= w[tier]; tier++) r -= w[tier];
-    const id = `ring_${tier}_${randi(1, 2e9)}`; const d = ITEMS[id]; if (invAdd(c, id, 1)) { const p = frontPos(c); spawnItem(id, p.x, 1, p.z, 0, 1, 0); }
+    const id = jewel(Math.random() < 0.4 ? 'neck' : 'ring', tier); const d = ITEMS[id]; if (invAdd(c, id, 1)) { const p = frontPos(c); spawnItem(id, p.x, 1, p.z, 0, 1, 0); }
     c.youDirty = true; c.msg(`${npc.name} trades your ${ITEMS[tr].name.toLowerCase()} for a ${d.name}: ${S.describeRing(d.ring)}.`, 'good'); if (tier >= 3) broadcastMsg(`${c.name} got a ${d.name}!`, 'good');
   }
   const COMPANION_MAX = 2, RECRUIT_GOLD = 100;
@@ -1596,17 +1627,18 @@ function start(opts = {}) {
     return false;
   }
   function stepZombies() {
-    const zs = [...W.chars.values()].filter(c => c.zombie && c.alive);
-    if (!isNight()) { for (const z of zs) { if (![...W.chars.values()].some(p => p.kind === 'player' && p.alive && Math.hypot(p.x - z.x, p.z - z.z) < 35)) { removeChar(z); continue; } z.hp -= 25; z.youDirty = true; ev({ k: 'zdust', x: r2(z.x), z: r2(z.z), burn: 1 }); if (z.hp <= 0) die(z, 'sun', 0, 0, 1); } return; }
+    const zs = [...W.chars.values()].filter(c => c.zombie && c.alive && !c.dun);
+    if (!isNight()) { for (const z of zs) { if (z.dun) continue; if (![...W.chars.values()].some(p => p.kind === 'player' && p.alive && Math.hypot(p.x - z.x, p.z - z.z) < 35)) { removeChar(z); continue; } z.hp -= 25; z.youDirty = true; ev({ k: 'zdust', x: r2(z.x), z: r2(z.z), burn: 1 }); if (z.hp <= 0) die(z, 'sun', 0, 0, 1); } return; }
     if (zs.length >= Z.max) return;
     for (const p of W.chars.values()) {
-      if (p.kind !== 'player' || !p.alive || p.state === 'dead' || Math.hypot(p.x, p.z) < Z.townR || Math.random() > Z.chance) continue;
+      if (p.kind !== 'player' || !p.alive || p.state === 'dead' || p.x > S.DUN.x || Math.hypot(p.x, p.z) < Z.townR || Math.random() > Z.chance) continue;
       if (zs.filter(z => Math.hypot(z.x - p.x, z.z - p.z) < 40).length >= Z.perPlayer) continue;
       let spot = null; for (let k = 0; k < 12 && !spot; k++) { const a = rand(0, 6.28), d = rand(Z.near[0], Z.near[1]); const x = clamp(p.x + Math.cos(a) * d, -HALF + 6, HALF - 6), z = clamp(p.z + Math.sin(a) * d, -HALF + 6, HALF - 6);
         if (Math.hypot(x, z) < Z.townR || freeAt(x, z) === null || S.waterDepth(x, z) > 0.2 || lightNear(x, z, Z.lightR)) continue; let ok = true;
         for (const st of W.structs.values()) if (st.type === 'town_banner' && Math.hypot(st.x - x, st.z - z) < S.SETTLE.r + 6) ok = false; for (const q of W.pois || []) if (Math.hypot(q.x - x, q.z - z) < 20) ok = false; if (ok) spot = { x, z }; }
       if (!spot) continue;
-      const m = spawnNpc('zombie', spot.x, spot.z, null); m.ai.range = 18; m.ai.target = p; ev({ k: 'zdust', x: r2(spot.x), z: r2(spot.z), rise: 1 }); zs.push(m); if (zs.length >= Z.max) return;
+      const far = Math.hypot(spot.x, spot.z) / HALF, pool = Object.keys(NIGHT).map(k => [k, NIGHT[k].w * (NIGHT[k].tier <= 1 ? 1 : Math.min(2, 0.3 + far * 1.2))]), tot = pool.reduce((a, q) => a + q[1], 0); let rr = Math.random() * tot, kind = 'zombie'; for (const [k, w] of pool) { rr -= w; if (rr <= 0) { kind = k; break; } }
+      const m = spawnNpc(kind, spot.x, spot.z, null); m.ai.range = 18; m.ai.target = p; ev({ k: 'zdust', x: r2(spot.x), z: r2(spot.z), rise: 1 }); zs.push(m); if (zs.length >= Z.max) return;
     }
   }
   function stepBands() {
@@ -1790,15 +1822,15 @@ function start(opts = {}) {
   /* storage: barrels, pallets, boxes, chests and stockpiles hold counts of items */
   const storeCount = st => Object.values(st.inv || {}).reduce((a, n) => a + n, 0);
   function storeAccess(c, st) {
-    const B = BUILDS[st.type]; if (!B.store.perm || !st.owner || st.owner === c.name) return true;
-    const p = st.perm || 'me'; if (p === 'all') return true; if (p === 'party') { const P = partyOf(st.owner); return !!(P && P.members.has(c.name)); } return false;
+    const B = BUILDS[st.type]; if (!st.owner || st.owner === c.name) return true;
+    const p = st.perm || (B.store.perm ? 'me' : 'all'); if (p === 'all') return true; if (p === 'party') { const P = partyOf(st.owner); return !!(P && P.members.has(c.name)); } return false;
   }
   function storeOp(c, m) {
     const st = W.structs.get(m.id); if (!st || !st.built || !c.alive) return; const B = BUILDS[st.type]; if (!B.store) return; if (Math.hypot(st.x - c.x, st.z - c.z) > st.r + 2.2) return c.msg('Get closer.', 'info');
-    if (m.op === 'perm') { if (st.owner !== c.name || !B.store.perm) return; st.perm = ['me', 'party', 'all'].includes(m.perm) ? m.perm : 'me'; ev({ k: 'struct', s: structOut(st) }); return c.msg(st.perm === 'me' ? 'Only you can open this chest now.' : st.perm === 'party' ? 'Your party can open this chest now.' : 'Anyone can open this chest now.', 'info'); }
+    if (m.op === 'perm') { if (st.owner !== c.name) return; st.perm = ['me', 'party', 'all'].includes(m.perm) ? m.perm : 'me'; ev({ k: 'struct', s: structOut(st) }); return c.msg(st.perm === 'me' ? `Only you can use this ${B.name.toLowerCase()} now.` : st.perm === 'party' ? `Your party can use this ${B.name.toLowerCase()} now.` : `Anyone can use this ${B.name.toLowerCase()} now${B.store.perm ? '' : ' (taking from it is still theft for people outside your party)'}.`, 'info'); }
     if (!storeAccess(c, st)) return c.msg(`${st.owner}'s chest is locked.`, 'bad', 'lock');
     st.inv = st.inv || {}; const allow = id => !B.store.only || B.store.only.includes(id);
-    const theft = () => { if (st.owner && st.owner !== c.name && !B.store.perm && c.flagT <= 0) flag(c, `took from ${st.owner}'s ${B.name.toLowerCase()}`); };
+    const theft = () => { const P = st.owner && partyOf(st.owner); if (st.owner && st.owner !== c.name && !B.store.perm && (st.perm || 'all') === 'all' && !(P && P.members.has(c.name)) && c.flagT <= 0) flag(c, `took from ${st.owner}'s ${B.name.toLowerCase()}`); };
     if (m.op === 'put' || m.op === 'putall') {
       const ids = m.op === 'putall' ? [...new Set(c.inv.filter(Boolean).map(q => q.id).concat(c.carry && c.carry.type === 'log' ? ['log'] : []))].filter(allow) : [m.item]; let moved = 0;
       for (const id of ids) {
@@ -1988,7 +2020,7 @@ function start(opts = {}) {
       case 'second_wind': c.hp = Math.min(c.maxHp, c.hp + c.maxHp * 0.3 * healMul(c)); c.sta = STA.max; c.bleed = 0; break;
       case 'vanish': c.hideUntil = W.clock + A.dur; c.c.st = 'idle'; c.drawing = false; for (const o of W.chars.values()) if (o.ai && o.ai.target === c) o.ai.target = null; break;
       case 'blink': { let tx = c.aimX - c.x, tz = c.aimZ - c.z; let d = Math.hypot(tx, tz); if (d < 0.5) { tx = fx; tz = fz; d = 1; } tx /= d; tz /= d; d = Math.min(A.range, Math.max(d, 2));
-        let best = null; for (let k = d; k >= 1; k -= 0.5) { const x = c.x + tx * k, z = c.z + tz * k; if (Math.abs(x) > HALF - 2 || Math.abs(z) > HALF - 2 || freeAt(x, z) === null || S.waterDepth(x, z) > S.SWIM_DEPTH) continue; best = { x, z }; break; }
+        let best = null; for (let k = d; k >= 1; k -= 0.5) { const x = c.x + tx * k, z = c.z + tz * k; if ((x <= S.DUN.x && (Math.abs(x) > HALF - 2 || Math.abs(z) > HALF - 2)) || freeAt(x, z) === null || S.waterDepth(x, z) > S.SWIM_DEPTH) continue; best = { x, z }; break; }
         if (!best) { ok = false; c.msg('Nowhere to teleport there.', 'info', 'abil'); break; } ev({ k: 'abil', id: c.id, a: 'blinkout', x: r2(c.x), z: r2(c.z) }); c.x = best.x; c.z = best.z; c.vx = c.vz = 0; c.y = c.gy = S.terrainH(c.x, c.z); ev({ k: 'tp', id: c.id }); c.mana -= A.mana; c.manaDelay = MANA.delay; break; }
       case 'resolve': if (c.state === 'kd') { c.state = 'active'; c.stateT = 0; ev({ k: 'up', t: c.id }); } else if (c.state !== 'active') { ok = false; break; } c.bleed = 0; addFx(c, id, A.dur, A.mods); break;
       case 'orc_str': case 'orc_tough': addFx(c, id, A.dur, attrMods(A.attrs)); break;
@@ -2013,7 +2045,7 @@ function start(opts = {}) {
       case 'heal_circle': circles.push({ x: c.x, z: c.z, r: A.r, until: W.clock + A.dur, owner: c }); c.mana -= A.mana; c.manaDelay = MANA.delay; ev({ k: 'abil', id: c.id, a: 'heal_circle', x: r2(c.x), z: r2(c.z), r: A.r, dur: A.dur }); break;
       case 'rally': for (const t of W.chars.values()) if (t.prog && t.alive && ally(c, t) && Math.hypot(t.x - c.x, t.z - c.z) < A.r) addFx(t, 'rally', A.dur, { dmg: 0.1, sta: 0.3 }); break;
       case 'fey_step': { let tx = c.aimX - c.x, tz = c.aimZ - c.z; let d = Math.hypot(tx, tz); if (d < 0.5) { tx = fx; tz = fz; d = 1; } tx /= d; tz /= d; d = Math.min(A.range, Math.max(d, 1.5)); let best = null;
-        for (let k = d; k >= 1; k -= 0.5) { const x = c.x + tx * k, z = c.z + tz * k; if (Math.abs(x) > HALF - 2 || Math.abs(z) > HALF - 2 || freeAt(x, z) === null || S.waterDepth(x, z) > S.SWIM_DEPTH) continue; best = { x, z }; break; }
+        for (let k = d; k >= 1; k -= 0.5) { const x = c.x + tx * k, z = c.z + tz * k; if ((x <= S.DUN.x && (Math.abs(x) > HALF - 2 || Math.abs(z) > HALF - 2)) || freeAt(x, z) === null || S.waterDepth(x, z) > S.SWIM_DEPTH) continue; best = { x, z }; break; }
         if (!best) { ok = false; break; } ev({ k: 'abil', id: c.id, a: 'blinkout', x: r2(c.x), z: r2(c.z) }); c.x = best.x; c.z = best.z; c.vx = c.vz = 0; c.y = c.gy = S.terrainH(c.x, c.z); ev({ k: 'tp', id: c.id }); break; }
       case 'dirty_trick': ev({ k: 'abil', id: c.id, a: 'dirty_trick', x: r2(c.x), z: r2(c.z), yaw: r2(c.yaw) }); for (const t of W.chars.values()) { if (!foe(c, t)) continue; const dx = t.x - c.x, dz = t.z - c.z, d = Math.hypot(dx, dz); if (d > A.r || d < 0.01 || (dx * fx + dz * fz) / d < 0.45) continue; debuff(t, c, A.dur, 0.25, 0); } break;
       case 'snack': c.hp = Math.min(c.maxHp, c.hp + c.maxHp * 0.2 * healMul(c)); if (c.fed != null) { c.fed = Math.min(100, c.fed + 25); hungerStage(c); } ev({ k: 'eat', id: c.id }); break;
@@ -2035,7 +2067,7 @@ function start(opts = {}) {
     for (const c of W.chars.values()) {
       if (c.kind !== 'player' || !c.alive || !c.race) continue; const R = S.RACES[c.race];
       if (R.night && c.wasNight !== night) { c.wasNight = night; recalc(c); c.msg(night ? 'Night falls. You feel the wolf in you.' : 'Dawn. The wolf sleeps.', 'info'); if (!night && c.wolf) { c.fx = c.fx.filter(f => f.id !== 'wolf'); setWolf(c, false); recalc(c); } }
-      if (R.townBan) { const inT = S.inTown(c.x, c.z, 8); if (inT && !c.inTownWarn) c.msg('The town guards attack vampires on sight. Get out!', 'bad'); c.inTownWarn = inT; }
+      if (R.townBan || c.wolf) { const inT = S.inTown(c.x, c.z, 8); if (inT && !c.inTownWarn) c.msg(c.wolf ? 'The town guards attack a wolf on sight. Change back or get out!' : 'The town guards attack vampires on sight. Get out!', 'bad'); c.inTownWarn = inT; } else c.inTownWarn = false;
     }
   }
   /* vampires: grab someone and bite them (1 s), or lift a body and drink from it (3 s) */
@@ -2073,9 +2105,107 @@ function start(opts = {}) {
     if (up) { c.msg(`Level ${p.lvl}! You have ${p.pts} attribute point${p.pts === 1 ? '' : 's'} and ${p.draws} card draw${p.draws === 1 ? '' : 's'} to spend (K).`, 'good', 'lvl'); ev({ k: 'lvlup', id: c.id, lvl: p.lvl }); c.hp = c.maxHp; c.youDirty = true; }
     sendProg(c);
   }
+  /* ---------------- arenas: a portal key opens a way into a generated arena with waves of enemies and a Warden ---------------- */
+  const DUN = S.DUN, dungeons = new Map(), portals = new Map();
+  const DUN_POOL = { 1: ['zombie', 'zombie', 'bandit'], 2: ['zombie', 'ghost', 'bandit', 'archer'], 3: ['ghost', 'spectre', 'archer'], 4: ['spectre', 'wraith', 'mage'], 5: ['wraith', 'abomination', 'spectre'] };
+  const DUN_BOSS = { 1: 'zombie', 2: 'ghost', 3: 'spectre', 4: 'wraith', 5: 'abomination' };
+  const dunAt = x => { if (x <= DUN.x) return null; for (const d of dungeons.values()) if (x >= d.x0 && x < d.x0 + DUN.n * DUN.tile) return d; return null; };
+  function dunFree(x, z) { const d = dunAt(x); if (!d) return false; const i = Math.floor((x - d.x0) / DUN.tile), j = Math.floor((z - d.z0) / DUN.tile); if (i < 0 || j < 0 || i >= DUN.n || j >= DUN.n) return false; if (!d.g[j * DUN.n + i]) return false;
+    // keep a little clearance from the walls
+    const fx = (x - d.x0) / DUN.tile - i, fz = (z - d.z0) / DUN.tile - j, m = 0.12; if (fx < m && !d.g[j * DUN.n + i - 1]) return false; if (fx > 1 - m && !d.g[j * DUN.n + i + 1]) return false; if (fz < m && !d.g[(j - 1) * DUN.n + i]) return false; if (fz > 1 - m && !d.g[(j + 1) * DUN.n + i]) return false; return true; }
+  const tileC = (d, i, j) => ({ x: d.x0 + (i + 0.5) * DUN.tile, z: d.z0 + (j + 0.5) * DUN.tile });
+  function dunPath(ax, az, bx, bz) {
+    const d = dunAt(ax); if (!d || d !== dunAt(bx)) return null; const n = DUN.n, T = DUN.tile, ti = x => Math.floor((x - d.x0) / T), tj = z => Math.floor((z - d.z0) / T);
+    const s0 = tj(az) * n + ti(ax), g0 = tj(bz) * n + ti(bx); if (!d.g[s0] || !d.g[g0]) return null; const prev = new Int32Array(n * n).fill(-1); prev[s0] = s0; const q = [s0];
+    for (let h = 0; h < q.length; h++) { const k = q[h]; if (k === g0) break; const i = k % n, j = (k / n) | 0; for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const ni = i + di, nj = j + dj; if (ni < 0 || nj < 0 || ni >= n || nj >= n) continue; const kk = nj * n + ni; if (!d.g[kk] || prev[kk] >= 0) continue; prev[kk] = k; q.push(kk); } }
+    if (prev[g0] < 0) return null; const pts = []; let k = g0; while (k !== s0) { const c = tileC(d, k % n, (k / n) | 0); pts.push([c.x, c.z]); k = prev[k]; } pts.reverse(); if (pts.length) pts[pts.length - 1] = [bx, bz]; return pts;
+  }
+  /* every portal leads to its own arena: an oval of stone, random pillars and rubble for cover, gates the enemies pour through */
+  function genArena(tier) {
+    const n = DUN.n, g = new Uint8Array(n * n), c = (n - 1) / 2, rx = rand(9.5, 11.8), rz = rand(9, 11.8), wob = rand(0, 6.28), lobes = randi(3, 6);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const dx = (i - c) / rx, dz = (j - c) / rz, a = Math.atan2(dz, dx), r = 1 + 0.07 * Math.sin(a * lobes + wob); if (dx * dx + dz * dz < r * r) g[j * n + i] = 1; }
+    // pillars and rubble, never on the centre or the entrance
+    const cover = randi(4, 7 + tier); for (let k = 0, tries = 0; k < cover && tries < 200; tries++) { const i = randi(3, n - 5), j = randi(3, n - 5), w = randi(1, 2), h = randi(1, 2); if (Math.hypot(i - c, j - c) < 3.2 || Math.hypot(i - c, j - (n - 3)) < 4) continue; let ok = true; for (let b = j - 1; b <= j + h; b++) for (let a = i - 1; a <= i + w; a++) if (!g[b * n + a]) ok = false; if (!ok) continue; for (let b = j; b < j + h; b++) for (let a = i; a < i + w; a++) g[b * n + a] = 0; k++; }
+    // gates: floor tiles on the rim (north, east, west), entrance at the south
+    const gates = []; for (const ang of [Math.PI * 1.5, 0, Math.PI, Math.PI * 1.25, Math.PI * 1.75]) { for (let r = 12; r > 2; r -= 0.5) { const i = Math.round(c + Math.cos(ang) * r), j = Math.round(c + Math.sin(ang) * r); if (i >= 0 && j >= 0 && i < n && j < n && g[j * n + i]) { gates.push([i, j]); break; } } }
+    let ent = null; for (let j = n - 1; j > 0 && !ent; j--) if (g[j * n + Math.round(c)]) ent = [Math.round(c), j - 1];
+    const lights = []; for (let k = 0; k < 8; k++) { const a = k / 8 * 6.28; for (let r = 12; r > 2; r -= 0.5) { const i = Math.round(c + Math.cos(a) * r), j = Math.round(c + Math.sin(a) * r); if (g[j * n + i]) { lights.push([i, j]); break; } } }
+    return { g, gates, ent, mid: [Math.round(c), Math.round(c)], lights };
+  }
+  function makeDungeon(tier, owner, back) {
+    let slot = -1; for (let i = 0; i < DUN.slots; i++) if (![...dungeons.values()].some(d => d.slot === i)) { slot = i; break; } if (slot < 0) return null;
+    const A = genArena(tier), g = A.g; const d = { id: newId(), slot, tier, g, arena: A, x0: DUN.x + 40 + slot * DUN.slotW, z0: -DUN.n * DUN.tile / 2, boxes: [], mobs: [], made: W.clock, lastOcc: W.clock, owner: owner.name, back, done: false, wave: 0, waves: 3 + Math.ceil(tier / 2), next: 0 };
+    const n = DUN.n, T = DUN.tile, wall = (i, j) => !g[j * n + i] && [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].some(([a, b]) => { const ii = i + a, jj = j + b; return ii >= 0 && jj >= 0 && ii < n && jj < n && g[jj * n + ii]; });
+    for (let j = 0; j < n; j++) { let i = 0; while (i < n) { if (!wall(i, j)) { i++; continue; } let e = i; while (e + 1 < n && wall(e + 1, j)) e++; const b = { ob: 'box', kind: 'dwall', x0: d.x0 + i * T, x1: d.x0 + (e + 1) * T, z0: d.z0 + j * T, z1: d.z0 + (j + 1) * T, y0: DUN.y, h: 4.5, dun: d.id }; d.boxes.push(b); gridAdd(b); i = e + 1; } }
+    dungeons.set(d.id, d);
+    const e = tileC(d, A.ent[0], A.ent[1]); d.entry = e; ev({ k: 'dun', d: dunOut(d) });
+    openPortal(e.x, e.z, back.x, back.z, d.id, 'exit', 1e9); return d;
+  }
+  const dunOut = d => ({ id: d.id, tier: d.tier, x0: d.x0, z0: d.z0, n: DUN.n, tile: DUN.tile, g: Array.from(d.g).join(''), boxes: d.boxes.map(b => [r2(b.x0), r2(b.z0), r2(b.x1), r2(b.z1)]), lights: d.arena.lights, gates: d.arena.gates });
+  function openPortal(x, z, tx, tz, dun, kind, life) { const p = { id: newId(), x, z, tx, tz, dun, kind, until: W.clock + life }; portals.set(p.id, p); ev({ k: 'portal', p: portalOut(p) }); return p; }
+  const portalOut = p => ({ id: p.id, x: r2(p.x), z: r2(p.z), kind: p.kind, tier: (dungeons.get(p.dun) || {}).tier || 1 });
+  function closePortal(p) { portals.delete(p.id); ev({ k: 'portal', id: p.id, gone: 1 }); }
+  function usePortal(c, p) {
+    if (c.mount) dismount(c); if (c.grab) endGrab(c); c.climb = null; c.roll = null; const q = spawnPoint(p.tx, p.tz, 0.6, 2.2); c.x = q.x; c.z = q.z; c.y = c.gy = S.terrainH(c.x, c.z); c.vx = c.vz = c.vy = 0;
+    c.dun = p.kind === 'enter' ? p.dun : 0; ev({ k: 'tp', id: c.id }); ev({ k: 'abil', id: c.id, a: 'portal' }); c.youDirty = true;
+    for (const m of W.chars.values()) if (m.companion === c.name && m.alive) { const r = spawnPoint(c.x, c.z, 1, 2.5); m.x = r.x; m.z = r.z; m.y = S.terrainH(m.x, m.z); ev({ k: 'tp', id: m.id }); }
+    if (p.kind === 'enter') { const d = dungeons.get(p.dun); c.msg(`You step into a tier ${d ? d.tier : '?'} arena. Survive ${d ? d.waves : 'the'} waves and the Warden of the Deep comes for you. The portal behind you leads back.`, 'info'); }
+  }
+  function useKey(c, idx) {
+    const s = c.inv[idx]; const it = s && ITEMS[s.id]; if (!it || it.kind !== 'key') return;
+    if (c.x > DUN.x) return c.msg('You are already in a dungeon.', 'info'); if (S.inTown(c.x, c.z, 10)) return c.msg('The town wards stop portals from opening here. Head out into the wild.', 'info');
+    const f = frontPos(c, 1.8); if (freeAt(f.x, f.z) === null) return c.msg('No room to open a portal here.', 'info');
+    const d = makeDungeon(it.tier, c, { x: f.x, z: f.z }); if (!d) return c.msg('Too many dungeons are open right now. Try again later.', 'info');
+    s.n--; if (!s.n) c.inv[idx] = null; c.youDirty = true; d.enter = openPortal(f.x, f.z, d.entry.x, d.entry.z, d.id, 'enter', 180);
+    c.msg(`The key crumbles and a portal tears open (tier ${it.tier}). It stays open for 3 minutes, so bring friends.`, 'good');
+  }
+  function arenaSpawn(d, kind, boss) {
+    const [gi, gj] = pick(d.arena.gates), p = tileC(d, gi, gj), K = 1 + 0.3 * (d.tier - 1), mid = tileC(d, d.arena.mid[0], d.arena.mid[1]);
+    const m = spawnNpc(kind, p.x + rand(-0.8, 0.8), p.z + rand(-0.8, 0.8), { post: [mid.x, mid.z, 0], route: null }); m.dun = d.id; m.team = 'undead'; m.dunTier = d.tier; m.dunK = K * (boss ? 1.2 : 1);
+    m.maxHp = m.hp = Math.round(m.maxHp * K * (boss ? 3.2 : 1)); m.dmgMul = (m.dmgMul || 1) * (boss ? 1.3 + 0.15 * (d.tier - 1) : 1 + 0.15 * (d.tier - 1)); m.ai.range = 45; m.ai.leash = 80;
+    const pl = [...W.chars.values()].filter(c => c.kind === 'player' && c.alive && dunAt(c.x) === d); if (pl.length) m.ai.target = pick(pl);
+    if (boss) { m.dunBoss = true; m.name = 'Warden of the Deep'; lookChanged(m); d.bossId = m.id; } ev({ k: 'zdust', x: r2(m.x), z: r2(m.z), rise: 1 }); d.mobs.push(m.id); return m;
+  }
+  function stepArena(d) {
+    if (d.done) return; const inside = [...W.chars.values()].filter(c => c.kind === 'player' && c.alive && dunAt(c.x) === d); if (!inside.length) return;
+    const alive = d.mobs.filter(id => { const m = W.chars.get(id); return m && m.alive; }); d.mobs = alive;
+    if (alive.length) { for (const id of alive) { const m = W.chars.get(id); if (!m.ai.target || !m.ai.target.alive) m.ai.target = pick(inside); } return; }
+    if (!d.next) { d.next = W.clock + (d.wave ? 6 : 8); const say = d.wave >= d.waves ? 'The Warden of the Deep is coming…' : d.wave ? `Wave ${d.wave} cleared. Wave ${d.wave + 1} of ${d.waves} in a few seconds…` : `The arena wakes. Wave 1 of ${d.waves} is coming…`; for (const c of inside) c.msg(say, d.wave ? 'good' : 'info'); return; }
+    if (W.clock < d.next) return; d.next = 0;
+    if (d.wave >= d.waves) { arenaSpawn(d, DUN_BOSS[d.tier], true); d.wave++; return; }
+    d.wave++; const cnt = 2 + d.wave + Math.ceil(d.tier / 2) + Math.max(0, inside.length - 1) * 2; for (let k = 0; k < cnt; k++) arenaSpawn(d, pick(DUN_POOL[d.tier]), false);
+    for (const c of inside) c.msg(`Wave ${d.wave} of ${d.waves}!`, 'bad', 'wave');
+  }
+  function dunBossDied(b) {
+    const d = dungeons.get(b.dun); if (!d || d.done) return; d.done = true; const t = d.tier;
+    const loot = [{ id: 'gold_coin', n: randi(15, 25) * t }, { id: 'essence_c' + Math.min(5, t), n: randi(1, 2) }, { id: 'essence_i' + Math.min(5, t), n: randi(1, 2) }, { id: 'iron_bar', n: randi(2, 4) + t }, { id: pick(['rabbit_stew', 'vegetable_soup', 'smoked_venison']), n: 2 }];
+    if (t >= 2) loot.push({ id: pick(S.KITS.weapons.concat(S.KITS.armor)), n: 1 }); if (t >= 4) loot.push({ id: pick(S.KITS.weapons.concat(S.KITS.armor)), n: 1 }); if (t < 5) loot.push({ id: 'essence_c' + (t + 1), n: 1 });
+    if (Math.random() < 0.25 + 0.12 * t) loot.push({ id: jewel(Math.random() < 0.5 ? 'ring' : 'neck', Math.min(4, t - 1 + randi(0, 1))), n: 1 });
+    const ch = lootBag(b.x, b.z, loot, 'Dungeon hoard'); if (ch) { ch.chest = true; ch.life = 900; ev({ k: 'item', i: itemOut(ch) }); }
+    { const q = spawnPoint(b.x, b.z, 3, 4.5); openPortal(q.x, q.z, d.back.x, d.back.z, d.id, 'exit', 1e9); }
+    for (const o of W.chars.values()) if (o.kind === 'player' && dunAt(o.x) === d) o.msg('The Warden falls! Its hoard lies where it died, and a way home has opened beside it.', 'good'); for (const id of d.mobs) { const m = W.chars.get(id); if (m && m.alive && !m.dunBoss) m.hp = Math.min(m.hp, 1); }
+  }
+  function dunClose(d) {
+    for (const b of d.boxes) gridRemove(b); for (const c of [...W.chars.values()]) if (dunAt(c.x) === d) { if (c.kind === 'player' && c.alive) { const q = spawnPoint(d.back.x, d.back.z, 0.6, 2.5); c.x = q.x; c.z = q.z; c.y = S.terrainH(q.x, q.z); c.dun = 0; ev({ k: 'tp', id: c.id }); c.msg('The dungeon collapses and throws you back out.', 'info'); } else if (c.kind !== 'player' || !c.client) removeChar(c); }
+    for (const it of [...W.items.values()]) if (it.x >= d.x0 && it.x < d.x0 + DUN.n * DUN.tile) removeItem(it); for (const p of [...portals.values()]) if (p.dun === d.id) closePortal(p);
+    dungeons.delete(d.id); ev({ k: 'dun', id: d.id, gone: 1 });
+  }
+  function stepDungeons() {
+    for (const p of [...portals.values()]) if (W.clock > p.until) closePortal(p);
+    for (const d of [...dungeons.values()]) { const occ = [...W.chars.values()].some(c => c.kind === 'player' && c.alive && c.client && dunAt(c.x) === d); if (occ) d.lastOcc = W.clock;
+      stepArena(d); const enterOpen = d.enter && portals.has(d.enter.id); if ((!occ && !enterOpen && W.clock - d.lastOcc > 90) || W.clock - d.made > 2400) dunClose(d); }
+  }
+  /* corporeal essence: anything a player kills may leave one, graded by how tough it was */
+  function mobTier(t) { if (t.dunTier) return Math.min(5, t.dunTier + (t.dunBoss ? 1 : 0)); if (t.sp && SPECIES[t.sp].boss) return 5; if (t.poi && t.ai instanceof BossAI) return 5; if (t.night) return NIGHT[t.night].tier;
+    const hp = t.maxHp || 50; return hp >= 300 ? 5 : hp >= 150 ? 4 : hp >= 100 ? 3 : hp >= 60 ? 2 : 1; }
+  function dropEssence(t, killer) {
+    if (!killer || typeof killer !== 'object' || t.kind === 'player' || t.companion || (t.sp && t.owner)) return; const pk = killer.kind === 'player' || killer.companion; if (!pk) return;
+    const tier = mobTier(t), boss = (t.sp && SPECIES[t.sp].boss) || (t.poi && t.ai instanceof BossAI) || t.dunBoss; if (!boss && Math.random() > 0.3) return;
+    spawnItem('essence_c' + tier, t.x, 0.8, t.z, rand(-0.6, 0.6), 2, rand(-0.6, 0.6));
+  }
   function killXp(t, killer) {
     if (!killer || typeof killer !== 'object' || killer === t) return; const K = XPL.kill; let n;
-    if (t.sp) n = SPECIES[t.sp].boss ? K.boss : (K[t.sp] || 5); else if (t.poi && t.ai instanceof BossAI) n = K.boss; else if (t.zombie) n = K.zombie; else if (t.kind === 'player') n = K.player; else n = K[t.kind] || 10;
+    if (t.sp) n = SPECIES[t.sp].boss ? K.boss : (K[t.sp] || 5); else if (t.poi && t.ai instanceof BossAI) n = K.boss; else if (t.night) n = (K[t.night] || K.zombie) * (t.dunK || 1) * (t.dunBoss ? 4 : 1); else if (t.kind === 'player') n = K.player; else n = K[t.kind] || 10;
     gainXp(killer, n, 'kill');
   }
   function lvlOp(c, m) {
@@ -2098,7 +2228,7 @@ function start(opts = {}) {
   function spawnPlayer(cl) {
     const prof = W.profiles[cl.name];
     const pg = progOf(cl.name); if (!pg.race) { pg.race = cl.race || 'human'; const R = S.RACES[pg.race]; for (const a in S.ATTRS) pg.attrs[a] += R.attrs[a] - S.BASE_ATTR; }
-    let p = prof ? { x: prof.x, z: prof.z } : S.RACES[pg.race].townBan ? (() => { const a = rand(0, 6.28); return spawnPoint(Math.cos(a) * 48, Math.sin(a) * 48, 0, 6); })() : spawnPoint(0, 0, 2.5, 6.5);
+    let p = prof && !(prof.x > S.DUN.x && !dunAt(prof.x)) ? { x: prof.x, z: prof.z } : S.RACES[pg.race].townBan ? (() => { const a = rand(0, 6.28); return spawnPoint(Math.cos(a) * 48, Math.sin(a) * 48, 0, 6); })() : spawnPoint(0, 0, 2.5, 6.5);
     if (!prof && W.beds[cl.name]) { const b = W.structs.get(W.beds[cl.name]); if (b && b.built && b.type === 'bed') { const fx = -Math.cos(b.rot), fz = Math.sin(b.rot); for (const sd of [1, -1]) { const x = b.x + fx * 0.95 * sd, z = b.z + fz * 0.95 * sd; if (freeAt(x, z) !== null) { p = { x, z }; break; } } } else delete W.beds[cl.name]; }
     const c = new Char({ kind: 'player', name: cl.name, team: 'player', x: p.x, z: p.z, hp: 130, app: cl.app });
     if (prof) { c.inv = prof.inv.slice(0, INV_SIZE); while (c.inv.length < INV_SIZE) c.inv.push(null); Object.assign(c.equip, prof.equip); c.carry = prof.carry && prof.carry.type === 'log' ? prof.carry : null; if (prof.carry && prof.carry.type === 'branch') invAdd(c, 'branch', prof.carry.n); c.hp = Math.max(30, prof.hp || 130); if (prof.fed != null) c.fed = prof.fed; }
@@ -2112,7 +2242,7 @@ function start(opts = {}) {
     send(cl, {
       t: 'welcome', v: VERSION, protocol: S.PROTOCOL, name: serverName, me: cl.name, seed: W.seed, pois: W.pois.map(poiOut), time: W.time, dayLen: W.dayLen, tm: W.clock,
       trees: [...W.trees.values()].map(treeOut), rocks: [...W.rocks.values()].map(rockOut), items: [...W.items.values()].map(itemOut), chars,
-      plants: [...W.plants.values()].map(plantOut), structs: [...W.structs.values()].map(structOut)
+      plants: [...W.plants.values()].map(plantOut), structs: [...W.structs.values()].map(structOut), dungeons: [...dungeons.values()].map(dunOut), portals: [...portals.values()].map(portalOut)
     });
   }
   function onMessage(cl, m) {
@@ -2192,6 +2322,7 @@ function start(opts = {}) {
       case 'time': { const h = parseFloat(a0); if (!(h >= 0 && h < 24)) return out('Usage: time <0-24>'); W.time = h; sendTime(); return out(`Time set to ${h}:00.`); }
       case 'daylen': { const m = parseFloat(a0); if (!(m >= 1 && m <= 240)) return out('Usage: daylen <minutes 1-240>'); W.dayLen = m * 60; sendTime(); return out(`A full day now lasts ${m} minutes.`); }
       case 'bag': { if (!c) return out('No character.'); const L = [...W.items.values()].filter(i => i.type === 'bag' && i.ownerName === c.name && !i.chest).sort((p, q) => (q.born || 0) - (p.born || 0)); if (!L.length) return out('You have no loot bag lying around.'); const b = L[0], f = frontPos(c, 0.9); b.x = f.x; b.z = f.z; b.y = S.terrainH(f.x, f.z) + 0.07; b.vx = b.vy = b.vz = 0; b.rest = true; b.born = W.clock; ev({ k: 'item', i: itemOut(b) }); return out(`Brought your bag (${b.inv.length} stacks) to you${L.length > 1 ? `; ${L.length - 1} older bag${L.length > 2 ? 's' : ''} still out there` : ''}.`); }
+      case 'dungeon': { if (!c) return out('No character.'); const t = clamp(parseInt(a0) || 1, 1, 5); invAdd(c, 'portal_key_' + t, 1); c.youDirty = true; return out(`Gave a tier ${t} portal key. Use it from your bags.`); }
       case 'xp': { if (!c) return out('No character.'); const v = parseInt(a0); if (!(v > 0)) return out('Usage: xp <amount>'); gainXp(c, v / (1 + ((c.mods && c.mods.xp) || 0)), 'admin', true); return out(`Gave ${v} XP.`); }
       case 'feed': { if (!c) return out('No character.'); const v = parseFloat(a0); if (!(v >= 0 && v <= 100)) return out('Usage: feed <0-100>'); c.fed = v; hungerStage(c); c.youDirty = true; return out(`Hunger set to ${v}.`); }
       case 'tp': { const x = parseFloat(args[0]), z = parseFloat(args[1]); if (!c || !Number.isFinite(x) || !Number.isFinite(z)) return out('Usage: tp <x> <z>'); c.x = clamp(x, -HALF + 1, HALF - 1); c.z = clamp(z, -HALF + 1, HALF - 1); ev({ k: 'tp', id: c.id }); return out(`Teleported to ${x}, ${z}.`); }
@@ -2250,6 +2381,7 @@ function start(opts = {}) {
     '  bag                                       bring your latest death bag to you',
     '  feed <0-100>                              set how full you are',
     '  xp <amount>                               give yourself experience',
+    '  dungeon <1-5>                             give yourself a portal key',
     '  kill npcs | kill <name>                   kill characters',
     '  clear                                     remove dead bodies',
     '  regrow                                    regrow all trees and rocks',
@@ -2331,7 +2463,7 @@ function start(opts = {}) {
     }
     stepTrees(dt); stepItems(dt); stepStructs(dt); stepProjectiles(dt);
     if (tickN % 30 === 0) { stepPlants(); stepRocks(); stepFarms(1); }
-    if (tickN % 60 === 1) { townPopulate(); stepSettlements(); stepPOIs(); stepBands(); stepZombies(); stepRaces(); }
+    if (tickN % 60 === 1) { townPopulate(); stepSettlements(); stepPOIs(); stepBands(); stepZombies(); stepRaces(); stepDungeons(); }
     if (tickN % 30 === 7) partySync();
     stepRings();
     if (tickN % 600 === 7) wildlifePopulate(false);
@@ -2392,7 +2524,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); clearInterval(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { clearInterval(loop); save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
+  return { stop, port, world: W, save, _debug: { makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 
 module.exports = { start, VERSION };

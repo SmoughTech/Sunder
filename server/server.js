@@ -10,7 +10,7 @@ const S = require('../shared/shared.js');
 const { WEAPONS, ITEMS, CARRY, RECIPES, DIRS, MIRROR, HALF, TREE_TYPES, BUILDS, STATIONS, FUEL, PLANTS, STA, INV_SIZE, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, SPECIES, HORSE } = S;
 const TOWN = S.genTown();
 
-const VERSION = '0.15.1';
+const VERSION = '0.16.0';
 const TICK = 1 / 30, SNAP_EVERY = 2, VIEW = 70, MAX_PLAYERS = 64;
 const rand = (a, b) => a + Math.random() * (b - a);
 const randi = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
@@ -105,7 +105,7 @@ function start(opts = {}) {
   function addPieceBoxes(st) { st.boxes = S.pieceBoxes(st.type, st.x, st.z, st.rot, st.y || 0, st.fd || 0).map(b => Object.assign({ ob: 'box', sid: st.id }, b)); for (const b of st.boxes) gridAdd(b); }
   function boxLive(o) { if (!o.sid) return true; const st = W.structs.get(o.sid); return !!(st && st.built && st.boxes && st.boxes.includes(o) && !(o.door && st.open)); }
   const isPiece = st => !!(BUILDS[st.type] && (BUILDS[st.type].piece || st.type === 'bed'));
-  function structOut(st) { return { id: st.id, type: st.type, x: r2(st.x), y: r2(st.y || 0), z: r2(st.z), rot: r2(st.rot), built: st.built ? 1 : 0, have: st.have, fuel: Math.round(st.fuel), slots: st.slots.map(sl => ({ id: sl.id, n: sl.n || 1, t: r2(sl.t), out: sl.out || null })), owner: st.owner, open: st.open ? 1 : 0, slot: st.slot, fd: st.fd || 0, pot: st.pot ? 1 : 0, crop: st.crop || null, g: r2(st.g || 0), wet: st.wetT > 0 ? 1 : 0, inv: st.inv || undefined, pop: st.settlers ? st.settlers.length : undefined }; }
+  function structOut(st) { return { id: st.id, type: st.type, x: r2(st.x), y: r2(st.y || 0), z: r2(st.z), rot: r2(st.rot), built: st.built ? 1 : 0, have: st.have, fuel: Math.round(st.fuel), slots: st.slots.map(sl => ({ id: sl.id, n: sl.n || 1, t: r2(sl.t), out: sl.out || null })), owner: st.owner, open: st.open ? 1 : 0, slot: st.slot, fd: st.fd || 0, pot: st.pot ? 1 : 0, crop: st.crop || null, g: r2(st.g || 0), wet: st.wetT > 0 ? 1 : 0, inv: st.inv || undefined, perm: st.perm || undefined, pop: st.settlers ? st.settlers.length : undefined }; }
   function plantOut(p) { return [p.id, p.type, p.x, p.z, p.ripe ? 1 : 0]; }
   function addTree(t) {
     const n = TREE_TYPES[t.type].branches;
@@ -127,7 +127,7 @@ function start(opts = {}) {
         rocks: [...W.rocks.values()].map(r => ({ id: r.id, x: r.x, z: r.z, s: r.s, rot: r.rot, hp: r.hp })),
         items: [...W.items.values()].map(i => ({ id: i.id, type: i.type, x: i.x, y: i.y, z: i.z, ry: i.ry, inv: i.inv, owner: i.owner, ownerName: i.ownerName, ownerFlagged: i.ownerFlagged, ttl: i.exp ? Math.max(1, i.exp - W.clock) : undefined, left: i.type === 'bag' ? Math.max(1, (i.life || BAG_LIFE) - (W.clock - (i.born || 0))) : undefined })),
         plants: [...W.plants.values()].map(p => ({ id: p.id, type: p.type, x: p.x, z: p.z, ripe: p.ripe, regrowLeft: p.ripe ? 0 : Math.max(1, p.regrowAt - W.clock) })),
-        structs: [...W.structs.values()].map(st => ({ id: st.id, type: st.type, x: st.x, z: st.z, rot: st.rot, built: st.built, have: st.have, fuel: st.fuel, slots: st.slots, owner: st.owner, town: !!st.town, eternal: !!st.eternal, slot: st.slot, open: !!st.open, y: st.y, fd: st.fd || undefined, pot: st.pot || undefined, crop: st.crop || undefined, g: st.g || undefined, wetT: st.wetT || undefined, settlers: st.settlers ? st.settlers.map(r => ({ name: r.name, job: r.job, bed: r.bed, app: r.app })) : undefined, inv: st.inv || undefined, arriveAt: st.arriveAt ? st.arriveAt - W.clock : undefined })),
+        structs: [...W.structs.values()].map(st => ({ id: st.id, type: st.type, x: st.x, z: st.z, rot: st.rot, built: st.built, have: st.have, fuel: st.fuel, slots: st.slots, owner: st.owner, town: !!st.town, eternal: !!st.eternal, slot: st.slot, open: !!st.open, y: st.y, fd: st.fd || undefined, pot: st.pot || undefined, crop: st.crop || undefined, g: st.g || undefined, wetT: st.wetT || undefined, settlers: st.settlers ? st.settlers.map(r => ({ name: r.name, job: r.job, bed: r.bed, app: r.app })) : undefined, inv: st.inv || undefined, perm: st.perm || undefined, arriveAt: st.arriveAt ? st.arriveAt - W.clock : undefined })),
         profiles: W.profiles, beds: W.beds,
         pets: [...W.chars.values()].filter(c => c.sp && c.owner && c.alive).map(c => ({ sp: c.sp, x: c.x, z: c.z, owner: c.owner, hp: c.hp, follow: c.ai ? c.ai.follow : true, name: c.petName || null }))
       };
@@ -731,7 +731,8 @@ function start(opts = {}) {
     for (const st of W.structs.values()) {
       if (!st.built || Math.abs(st.x - c.x) > 3 || Math.abs(st.z - c.z) > 3) continue;
       const dr = doorOf(st); if (dr) { const d = Math.hypot(c.x - clamp(c.x, dr.x0, dr.x1), c.z - clamp(c.z, dr.z0, dr.z1)); if (d < 1.5) L.push({ k: 'door', o: st, d: d - 0.1 }); }
-      if ((st.type === 'town_banner' || st.type === 'stockpile') && Math.hypot(st.x - c.x, st.z - c.z) - st.r < 1.3) L.push({ k: st.type, o: st, d: Math.hypot(st.x - c.x, st.z - c.z) - st.r + 0.1 });
+      if (st.type === 'log_pallet' && c.carry && c.carry.type === 'log' && Math.hypot(st.x - c.x, st.z - c.z) - st.r < 1.3) L.push({ k: 'pallet', o: st, d: Math.hypot(st.x - c.x, st.z - c.z) - st.r });
+      if (st.type === 'town_banner' && Math.hypot(st.x - c.x, st.z - c.z) - st.r < 1.3) L.push({ k: st.type, o: st, d: Math.hypot(st.x - c.x, st.z - c.z) - st.r + 0.1 });
       if (st.type === 'farm_plot') { const d = Math.hypot(c.x - clamp(c.x, st.x - 0.6, st.x + 0.6), c.z - clamp(c.z, st.z - 0.6, st.z + 0.6)) + Math.hypot(st.x - c.x, st.z - c.z) * 0.05; if (d < 0.9) L.push({ k: 'plot', o: st, d: d + 0.3 }); }
       if (st.type === 'bed') { const b = st.boxes[0]; const d = Math.hypot(c.x - clamp(c.x, b.x0, b.x1), c.z - clamp(c.z, b.z0, b.z1)); if (d < 1.1) L.push({ k: 'bed', o: st, d }); }
     }
@@ -741,11 +742,12 @@ function start(opts = {}) {
     if (!c.swim && !c.mount && (S.clayAt(c.x, c.z) || S.clayAt(c.x + Math.sin(c.yaw) * 0.7, c.z + Math.cos(c.yaw) * 0.7))) L.push({ k: 'clay', o: null, d: 1.75 });
     L.sort((p, q) => p.d - q.d); return L;
   }
-  function useAction(c) {
-    if (c.mount) { dismount(c); return; }
+  const GATHER_K = new Set(['item', 'plant', 'clay', 'fill', 'plot']);
+  function useAction(c, cls) {
+    if (c.mount) { if (cls !== 'gather') dismount(c); return; }
     if (c.sleep) { wake(c); return; }
     if (c.state !== 'active') return;
-    const L = useTargets(c); const T = L[0]; if (!T) return;
+    const L = useTargets(c).filter(T => cls === 'gather' ? GATHER_K.has(T.k) : !GATHER_K.has(T.k)); const T = L[0]; if (!T) return;
     if (T.k === 'plant') return harvest(c, T.o);
     if (T.k === 'site') return deposit(c, T.o);
     if (T.k === 'door') { const st = T.o; st.open = !st.open; ev({ k: 'struct', s: structOut(st) }); ev({ k: 'door', id: st.id, open: st.open ? 1 : 0 }); return; }
@@ -755,18 +757,13 @@ function start(opts = {}) {
     if (T.k === 'fill') { const i = c.inv.findIndex(s => s && s.id === 'bucket'); if (i < 0) return; c.inv[i] = { id: 'bucket_water', n: 1 }; c.youDirty = true; ev({ k: 'splash', x: r2(c.x + Math.sin(c.yaw) * 0.7), z: r2(c.z + Math.cos(c.yaw) * 0.7) }); return c.msg('Filled the bucket.', 'good'); }
     if (T.k === 'plot') return plotUse(c, T.o);
     if (T.k === 'town_banner') return bannerInfo(c, T.o);
-    if (T.k === 'stockpile') return stockTake(c, T.o);
+    if (T.k === 'pallet') return storeOp(c, { id: T.o.id, op: 'put', item: 'log' });
     if (T.k === 'settler') return settlerUse(c, T.o);
     const it = T.o;
     if (it.type.startsWith('carcass_')) {
       const sp = it.type.slice(8), SP = SPECIES[sp];
       if (SP && hasKnife(c)) { const L2 = []; for (const [id, n] of SP.butcher) { const r = invAdd(c, id, n); if (r) { const p = frontPos(c); for (let i = 0; i < r; i++) spawnItem(id, p.x, 0.6, p.z, rand(-1, 1), 2, rand(-1, 1)); } L2.push(`${n} ${ITEMS[id].name}`); } removeItem(it); ev({ k: 'butcher', id: c.id, x: r2(it.x), z: r2(it.z) }); c.msg('Butchered: ' + L2.join(', ') + '.', 'good'); return; }
       if (ITEMS[it.type].heavy) return c.msg(`You need a knife (stone knife or dagger) to butcher the ${SP.name.toLowerCase()}.`, 'info', 'knife');
-    }
-    if (it.type === 'branch') {
-      if (c.carry && c.carry.type === 'log') return c.msg('Your arms are full. Drop the log first (G).', 'info', 'full');
-      if (c.carry && c.carry.n >= CARRY.branch.max) return c.msg('You can only carry 12 branches.', 'info', 'full');
-      if (!c.carry) { c.carry = { type: 'branch', n: 0 }; c.c.st = 'idle'; } c.carry.n++; removeItem(it); c.youDirty = true; return;
     }
     if (it.type === 'log') {
       if (c.carry) return c.msg('Drop what you are carrying first (G).', 'info', 'full');
@@ -775,11 +772,7 @@ function start(opts = {}) {
     return takeItem(c, it, 'all');
   }
   function takeItem(c, it, idx) {
-    if (it.type === 'branch') {
-      if (c.carry && c.carry.type === 'log') return c.msg('Your arms are full. Drop the log first (G).', 'info', 'full');
-      if (c.carry && c.carry.n >= CARRY.branch.max) return c.msg('You can only carry 12 branches.', 'info', 'full');
-      if (!c.carry) { c.carry = { type: 'branch', n: 0 }; c.c.st = 'idle'; } c.carry.n++; removeItem(it); c.youDirty = true; return;
-    }
+    if (it.type === 'branch') { if (invAdd(c, 'branch', 1)) return c.msg('Inventory full.', 'info', 'full'); removeItem(it); c.youDirty = true; return; }
     if (it.type === 'log') {
       if (c.carry) return c.msg('Drop what you are carrying first (G).', 'info', 'full');
       c.carry = { type: 'log', n: 1 }; c.c.st = 'idle'; removeItem(it); c.youDirty = true; return;
@@ -895,7 +888,7 @@ function start(opts = {}) {
     const B = BUILDS[st.type]; let gave = false;
     for (const k in B.needs) {
       const need = B.needs[k] - (st.have[k] || 0); if (need <= 0) continue;
-      if (k === 'branch' || k === 'log') {
+      if (k === 'log') {
         if (c.carry && c.carry.type === k) { const n = Math.min(need, c.carry.n); c.carry.n -= n; if (c.carry.n <= 0) c.carry = null; st.have[k] = (st.have[k] || 0) + n; gave = true; }
       } else { const n = Math.min(need, invCount(c, k)); if (n > 0) { invTake(c, k, n); st.have[k] = (st.have[k] || 0) + n; gave = true; } }
     }
@@ -964,7 +957,7 @@ function start(opts = {}) {
     ev({ k: 'sgone', id: st.id }); ev({ k: 'thud', x: r2(st.x), z: r2(st.z), big: B.h > 2 ? 1 : 0 });
     const got = [];
     for (const [k, n] of Object.entries(back)) {
-      if (k === 'log' || k === 'branch') { for (let i = 0; i < Math.min(n, 8); i++) spawnItem(k, st.x + rand(-0.6, 0.6), 0.5, st.z + rand(-0.6, 0.6), rand(-1, 1), 1.5, rand(-1, 1)); got.push(`${n} ${k}${n > 1 ? (k === 'branch' ? 'es' : 's') : ''}`); continue; }
+      if (k === 'log') { for (let i = 0; i < Math.min(n, 8); i++) spawnItem(k, st.x + rand(-0.6, 0.6), 0.5, st.z + rand(-0.6, 0.6), rand(-1, 1), 1.5, rand(-1, 1)); got.push(`${n} ${k}${n > 1 ? (k === 'branch' ? 'es' : 's') : ''}`); continue; }
       if (!ITEMS[k]) continue; const left = invAdd(c, k, n); for (let i = 0; i < Math.min(left, 8); i++) spawnItem(k, c.x, 0.5, c.z, rand(-1, 1), 1.5, rand(-1, 1)); got.push(`${n} ${ITEMS[k].name.toLowerCase()}`);
     }
     c.youDirty = true; c.msg(`Took down the ${B.name.toLowerCase()}${got.length ? ' and got back ' + got.join(', ') : ''}.`, 'good');
@@ -983,9 +976,9 @@ function start(opts = {}) {
     if (m.op === 'fuel' && F.needFire) return c.msg('A smoke rack burns no fuel. Keep a lit campfire within 2.5 m of it.', 'info');
     if (m.op === 'out') { if (st.fuel <= 0) return; st.fuel = 0; ev({ k: 'struct', s: structOut(st) }); ev({ k: 'splash', x: r2(st.x), z: r2(st.z) }); return c.msg(`You put out the ${F.name.toLowerCase()}.`, 'info'); }
     if (m.op === 'fuel') {
-      if (!c.carry) return c.msg('Carry branches or a log to fuel the fire.', 'info', 'fuel');
       if (st.fuel > 600) return c.msg('The fire is roaring already.', 'info', 'fuel');
-      const k = c.carry.type; st.fuel += FUEL[k]; c.carry.n--; if (c.carry.n <= 0) c.carry = null; c.youDirty = true;
+      if (c.carry && c.carry.type === 'log') { st.fuel += FUEL.log; c.carry = null; c.youDirty = true; }
+      else { const n = Math.min(invCount(c, 'branch'), 5); if (!n) return c.msg('Bring branches (in your bags) or carry a log to fuel it.', 'info', 'fuel'); invTake(c, 'branch', n); st.fuel += FUEL.branch * n; c.youDirty = true; }
     } else if (m.op === 'cook') {
       const s = c.inv[m.idx]; const mk = s && S.fireMake(st.type, s.id); if (!mk) return c.msg(`That can't go in the ${F.name.toLowerCase()}.`, 'info');
       if (st.slots.length >= F.slots) return c.msg(`The ${F.name.toLowerCase()} is full.`, 'info');
@@ -1082,12 +1075,12 @@ function start(opts = {}) {
     if (r.station && !stationNear(c, r.station)) return c.msg(`You need to be next to ${/^[AEIOU]/i.test(STATIONS[r.station].name) ? 'an' : 'a'} ${STATIONS[r.station].name} to craft that.`, 'info');
     if (r.tool === 'knife' && !hasKnife(c)) return c.msg('You need a knife (stone knife or dagger) for that.', 'info');
     for (const k in r.needs) {
-      const have = k === 'branch' || k === 'log' ? (c.carry && c.carry.type === k ? c.carry.n : 0) : invCount(c, k);
+      const have = k === 'log' ? (c.carry && c.carry.type === k ? c.carry.n : 0) : invCount(c, k);
       if (have < r.needs[k]) return c.msg(`Need ${r.needs[k]} ${k}${r.needs[k] > 1 ? (k === 'branch' ? 'es' : 's') : ''} (have ${have}).`, 'info');
     }
     const outs = r.outs || [[rid, r.out || 1]]; const sim = { inv: c.inv.map(s => s && { ...s }), youDirty: false };
     if (outs.some(([id, n]) => invAdd(sim, id, n) > 0) && (r.outs || r.out || c.equip.main)) return c.msg('Inventory full.', 'info');
-    for (const k in r.needs) { if (k === 'branch' || k === 'log') { c.carry.n -= r.needs[k]; if (c.carry.n <= 0) c.carry = null; } else invTake(c, k, r.needs[k]); }
+    for (const k in r.needs) { if (k === 'log') { c.carry.n -= r.needs[k]; if (c.carry.n <= 0) c.carry = null; } else invTake(c, k, r.needs[k]); }
     if (r.outs || r.out) { for (const [id, n] of outs) invAdd(c, id, n); c.msg(`Crafted ${r.name}`, 'good'); ev({ k: 'craft', id: c.id }); c.youDirty = true; return; }
     const sl = ITEMS[rid] && ITEMS[rid].slot; const mainTwoH = c.equip.main && WEAPONS[c.equip.main] && WEAPONS[c.equip.main].twoH;
     if (sl && !c.equip[sl] && !(sl === 'off' && mainTwoH)) { c.equip[sl] = rid; lookChanged(c); } else if (invAdd(c, rid, 1) > 0) { const p = frontPos(c); spawnItem(rid, p.x, 1, p.z, 0, 1, 0); }
@@ -1648,6 +1641,38 @@ function start(opts = {}) {
     const jobs = {}; for (const r of b.settlers || []) jobs[r.job] = (jobs[r.job] || 0) + 1;
     c.msg(`${b.owner}'s ${settleTitle(n)}: ${n} settler${n === 1 ? '' : 's'}${n ? ' (' + Object.entries(jobs).map(([j, k]) => k + ' ' + j + (k > 1 ? 's' : '')).join(', ') + ')' : ''}. ${free ? `${free} free bed${free > 1 ? 's' : ''} — a settler should arrive soon.` : beds ? 'Build more beds within 30 m to attract settlers.' : 'Build beds within 30 m to attract settlers.'}${stockpileOf(b) ? '' : ' A stockpile lets settlers store what they gather.'}`, 'info');
   }
+  /* storage: barrels, pallets, boxes, chests and stockpiles hold counts of items */
+  const storeCount = st => Object.values(st.inv || {}).reduce((a, n) => a + n, 0);
+  function storeAccess(c, st) {
+    const B = BUILDS[st.type]; if (!B.store.perm || !st.owner || st.owner === c.name) return true;
+    const p = st.perm || 'me'; if (p === 'all') return true; if (p === 'party') { const P = partyOf(st.owner); return !!(P && P.members.has(c.name)); } return false;
+  }
+  function storeOp(c, m) {
+    const st = W.structs.get(m.id); if (!st || !st.built || !c.alive) return; const B = BUILDS[st.type]; if (!B.store) return; if (Math.hypot(st.x - c.x, st.z - c.z) > st.r + 2.2) return c.msg('Get closer.', 'info');
+    if (m.op === 'perm') { if (st.owner !== c.name || !B.store.perm) return; st.perm = ['me', 'party', 'all'].includes(m.perm) ? m.perm : 'me'; ev({ k: 'struct', s: structOut(st) }); return c.msg(st.perm === 'me' ? 'Only you can open this chest now.' : st.perm === 'party' ? 'Your party can open this chest now.' : 'Anyone can open this chest now.', 'info'); }
+    if (!storeAccess(c, st)) return c.msg(`${st.owner}'s chest is locked.`, 'bad', 'lock');
+    st.inv = st.inv || {}; const allow = id => !B.store.only || B.store.only.includes(id);
+    const theft = () => { if (st.owner && st.owner !== c.name && !B.store.perm && c.flagT <= 0) flag(c, `took from ${st.owner}'s ${B.name.toLowerCase()}`); };
+    if (m.op === 'put' || m.op === 'putall') {
+      const ids = m.op === 'putall' ? [...new Set(c.inv.filter(Boolean).map(q => q.id))].filter(allow) : [m.item]; let moved = 0;
+      for (const id of ids) {
+        if (!allow(id)) continue; const room = B.store.cap - storeCount(st); if (room <= 0) { c.msg(`The ${B.name.toLowerCase()} is full.`, 'info'); break; }
+        if (id === 'log') { if (!(c.carry && c.carry.type === 'log')) { c.msg('Carry a log to put it here.', 'info'); continue; } c.carry = null; st.inv.log = (st.inv.log || 0) + 1; moved++; continue; }
+        const n = Math.min(room, m.op === 'putall' ? invCount(c, id) : Math.min(invCount(c, id), m.n || (ITEMS[id] ? ITEMS[id].stack : 1))); if (n <= 0) continue; invTake(c, id, n); st.inv[id] = (st.inv[id] || 0) + n; moved += n;
+      }
+      if (moved) { c.youDirty = true; ev({ k: 'struct', s: structOut(st) }); } return;
+    }
+    if (m.op === 'take' || m.op === 'takeall') {
+      const ids = m.op === 'takeall' ? Object.keys(st.inv) : [m.item]; let got = 0;
+      for (const id of ids) {
+        const have = st.inv[id] || 0; if (!have) continue;
+        if (id === 'log') { if (c.carry) { c.msg('Your arms are full.', 'info'); continue; } c.carry = { type: 'log', n: 1 }; c.c.st = 'idle'; st.inv.log--; got++; if (!st.inv.log) delete st.inv.log; continue; }
+        const want = m.op === 'takeall' ? have : Math.min(have, m.n || (ITEMS[id] ? ITEMS[id].stack : 1)); const left = invAdd(c, id, want); const n = want - left; if (!n) { c.msg('Your bags are full.', 'info', 'full'); break; }
+        st.inv[id] = have - n; if (!st.inv[id]) delete st.inv[id]; got += n;
+      }
+      if (got) { theft(); c.youDirty = true; ev({ k: 'struct', s: structOut(st) }); }
+    }
+  }
   function stockTake(c, sp) {
     const inv = sp.inv || {}; if (!Object.keys(inv).length) return c.msg('The stockpile is empty.', 'info');
     if (sp.owner && sp.owner !== c.name && c.flagT <= 0) flag(c, `took from ${sp.owner}'s stockpile`);
@@ -1745,7 +1770,7 @@ function start(opts = {}) {
     let p = prof ? { x: prof.x, z: prof.z } : spawnPoint(0, 0, 2.5, 6.5);
     if (!prof && W.beds[cl.name]) { const b = W.structs.get(W.beds[cl.name]); if (b && b.built && b.type === 'bed') { const fx = -Math.cos(b.rot), fz = Math.sin(b.rot); for (const sd of [1, -1]) { const x = b.x + fx * 0.95 * sd, z = b.z + fz * 0.95 * sd; if (freeAt(x, z) !== null) { p = { x, z }; break; } } } else delete W.beds[cl.name]; }
     const c = new Char({ kind: 'player', name: cl.name, team: 'player', x: p.x, z: p.z, hp: 130, app: cl.app });
-    if (prof) { c.inv = prof.inv.slice(0, INV_SIZE); while (c.inv.length < INV_SIZE) c.inv.push(null); Object.assign(c.equip, prof.equip); c.carry = prof.carry || null; c.hp = Math.max(30, prof.hp || 130); }
+    if (prof) { c.inv = prof.inv.slice(0, INV_SIZE); while (c.inv.length < INV_SIZE) c.inv.push(null); Object.assign(c.equip, prof.equip); c.carry = prof.carry && prof.carry.type === 'log' ? prof.carry : null; if (prof.carry && prof.carry.type === 'branch') invAdd(c, 'branch', prof.carry.n); c.hp = Math.max(30, prof.hp || 130); }
     c.client = cl; c.admin = !!cl.admin; cl.charId = c.id; addChar(c); send(cl, youOut(c)); return c;
   }
   function welcome(cl) {
@@ -1776,6 +1801,7 @@ function start(opts = {}) {
     if (!c) return;
     if (m.t === 'social') { socialOp(c, m); return; }
     if (m.t === 'trade') { tradeOp(c, m); return; }
+    if (m.t === 'store') { storeOp(c, m); return; }
     if (m.t === 'in') {
       const I = c.inp; I.mx = clamp(+m.mx || 0, -1, 1); I.mz = clamp(+m.mz || 0, -1, 1); I.run = !!m.run; if (Number.isFinite(m.yaw)) I.yaw = m.yaw;
       I.blk = !!m.blk; I.bdir = DIRS.includes(m.bdir) ? m.bdir : I.bdir; if (Number.isFinite(m.seq)) I.seq = m.seq;
@@ -1792,7 +1818,7 @@ function start(opts = {}) {
         if (m.roll) startRoll(c, m.roll);
         if (m.kick && !c.climb && !c.roll && c.kickT < 0 && !c.missing.has('legR') && !c.missing.has('shinR') && !c.carry && c.sta >= 6) { c.kickT = 0; c.kicked = false; c.spend(STA.kick); }
         if (m.jump && !c.roll && !c.climb && !c.swim && c.y <= c.gy + 0.02 && c.sta >= 6 && !tryClimb(c, +m.fx || 0, +m.fz || 0) && !c.missing.has('legL') && !c.missing.has('legR') && !c.missing.has('shinL') && !c.missing.has('shinR')) { c.vy = STA.jumpVel * (c.carry && c.carry.type === 'log' ? 0.6 : 1); c.spend(STA.jump); c.band = null; }
-        if (m.use) useAction(c); if (m.drop) dropAction(c, m.drop === 'all');
+        if (m.use) useAction(c, 'use'); if (m.gather) useAction(c, 'gather'); if (m.drop) dropAction(c, m.drop === 'all');
       }
       return;
     }
@@ -1823,7 +1849,7 @@ function start(opts = {}) {
       }
       case 'give': {
         if (!c || !c.alive) return out('You need to be alive.');
-        if (a0 === 'branch' || a0 === 'log') { dropCarry(c); c.carry = a0 === 'log' ? { type: 'log', n: 1 } : { type: 'branch', n: Math.min(12, parseInt(args[1]) || 12) }; c.youDirty = true; return out(`Now carrying ${a0}.`); }
+        if (a0 === 'log') { dropCarry(c); c.carry = { type: 'log', n: 1 }; c.youDirty = true; return out(`Now carrying ${a0}.`); }
         if (!ITEMS[a0]) return out('Unknown item. Items: ' + Object.keys(ITEMS).join(', ') + ', branch, log');
         const left = invAdd(c, a0, Math.min(99, parseInt(args[1]) || 1)); return out(left ? `Inventory full (${left} not given).` : `Gave ${a0}.`);
       }

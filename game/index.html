@@ -153,6 +153,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 #tInv{display:flex;flex-wrap:wrap;gap:4px;padding:4px 12px}#tInv .tslot{position:relative;width:40px;height:40px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.3);cursor:pointer}#tInv .tslot img{width:36px;height:36px;margin:2px}#tInv .tslot b{position:absolute;right:2px;bottom:0;font:600 10px system-ui;color:#fff}#tInv .tslot.on{border-color:var(--gold2);background:rgba(217,178,95,.25)}
 #tradePanel .tbtn{padding:10px 12px;text-align:right;border-top:1px solid rgba(255,255,255,.06)}
 #bossBar{position:fixed;left:50%;top:58px;transform:translateX(-50%);width:min(520px,60vw);text-align:center;pointer-events:none}#bossBar .nm{font:15px Georgia,serif;letter-spacing:.14em;color:#ffb8a0;text-shadow:0 2px 6px #000;margin-bottom:4px;text-transform:uppercase}#bossBar .bar{height:10px;background:rgba(0,0,0,.6);border:1px solid rgba(255,140,110,.5)}#bossBar .bar i{display:block;height:100%;background:linear-gradient(#d0402a,#8a2014);transition:width .2s}
+#storePanel{position:fixed;left:calc(50% + 70px);top:18%;width:320px;max-height:66vh;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.6);pointer-events:auto;z-index:6}#storePanel h3{margin:0;padding:8px 12px;font:normal 14px Georgia,serif;letter-spacing:.1em;color:var(--gold2);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}#storePanel select{font:11px system-ui;background:#1a1612;color:#e8e0cc;border:1px solid var(--line)}
+#storePanel .lhead{padding:6px 12px 3px;font:600 11px system-ui;letter-spacing:.08em;color:var(--gold2);text-transform:uppercase;display:flex;justify-content:space-between;align-items:center}#storePanel .slist{overflow-y:auto;max-height:24vh}#storePanel .lrow{display:flex;align-items:center;gap:8px;padding:4px 12px;cursor:pointer;font:13px system-ui;color:#e8e0cc}#storePanel .lrow:hover{background:rgba(217,178,95,.16)}#storePanel .lrow img{width:28px;height:28px}#storePanel .lrow .n{margin-left:auto;color:var(--dim);font-size:12px}#storePanel .lhint{padding:6px 12px;font:11px system-ui;color:var(--dim);border-top:1px solid rgba(255,255,255,.06)}
 #lootPanel{position:fixed;left:calc(50% + 70px);top:22%;width:300px;max-height:56vh;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.6);pointer-events:auto;z-index:6}
 #lootPanel h3{margin:0;padding:8px 12px;font:normal 14px Georgia,serif;letter-spacing:.12em;color:var(--gold2);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
 #lootList{overflow-y:auto;padding:4px 0}#lootList .lrow{display:flex;align-items:center;gap:8px;padding:4px 12px;cursor:pointer;font:13px system-ui;color:#e8e0cc}
@@ -217,7 +219,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
   <div id="feed"></div>
   <div id="chatLog"></div>
   <div id="prompt"></div>
-  <div id="bottomhint"><kbd>WASD</kbd>move <kbd>Space</kbd>jump/climb <kbd>Ctrl</kbd>×2 roll <kbd>R</kbd>hold: draw/sheathe <kbd>LMB</kbd>attack <kbd>RMB</kbd>block <kbd>F</kbd>use <kbd>C</kbd>kick <kbd>1</kbd>-<kbd>8</kbd>hotbar <kbd>I</kbd>inventory &amp; crafting <kbd>M</kbd>map <kbd>Esc</kbd>menu <kbd>H</kbd>help</div>
+  <div id="bottomhint"><kbd>WASD</kbd>move <kbd>Space</kbd>jump/climb <kbd>Ctrl</kbd>×2 roll <kbd>R</kbd>hold: draw/sheathe <kbd>LMB</kbd>attack <kbd>RMB</kbd>block <kbd>E</kbd>gather <kbd>F</kbd>use <kbd>C</kbd>kick <kbd>1</kbd>-<kbd>8</kbd>hotbar <kbd>I</kbd>inventory &amp; crafting <kbd>M</kbd>map <kbd>Esc</kbd>menu <kbd>H</kbd>help</div>
   <div id="actbar" class="hidden"><span id="actlbl"></span><div class="b"><i id="actfill"></i></div></div>
   <div id="netinfo"></div>
   <div id="reticle"><div class="ar up"></div><div class="ar down"></div><div class="ar left"></div><div class="ar right"></div><div class="ring"></div><div class="core"></div></div>
@@ -229,7 +231,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
     <span class="k">Mouse</span><span>Aim. Flick ← → ↑ ↓ (or arrow keys) to pick a swing direction. Esc → Settings switches this to WASD</span>
     <span class="k"><kbd>LMB</kbd></span><span>Attack, chop trees and branches (axe), break rocks (pickaxe)</span>
     <span class="k"><kbd>RMB</kbd></span><span>Block. Match the direction of the incoming swing</span>
-    <span class="k"><kbd>F</kbd> / <kbd>G</kbd></span><span>Use, pick up, loot / drop one carried branch or the log (<kbd>Shift</kbd>+<kbd>G</kbd> drops all). Standing on several items or a bag opens a loot list</span>
+    <span class="k"><kbd>E</kbd> / <kbd>F</kbd> / <kbd>G</kbd></span><span>E gathers: pick up, loot (double-tap takes all), pick plants, dig clay, farm. F uses: doors, beds, fires, storage, building sites, animals, settlers. G drops a carried log</span>
     <span class="k"><kbd>I</kbd> / <kbd>Tab</kbd></span><span>Inventory with crafting and building beside it (double-click food to eat)</span>
     <span class="k">Build</span><span>Place a site from the Build tab, then bring materials and press <kbd>F</kbd> next to it. <kbd>R</kbd> turns walls; the Remove tool takes your pieces down</span>
     <span class="k"><kbd>C</kbd> / <kbd>Q</kbd></span><span>Kick / feint (cancel your windup to bait a block)</span>
@@ -289,6 +291,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 <div id="reqBox"></div>
 <div id="tradePanel" class="hidden"><h3><span>TRADE WITH <span class="with"></span></span></h3><div class="tcols"><div><div class="tl">YOUR OFFER</div><div id="tMine" class="tlist"></div><div id="tOkMine" class="tok"></div></div><div><div class="tl">THEIR OFFER</div><div id="tTheirs" class="tlist"></div><div id="tOkTheirs" class="tok"></div></div></div><div class="tl" style="padding:0 12px">YOUR BAGS (click to offer)</div><div id="tInv"></div><div class="tbtn"><button class="mini" id="tAccept">Accept</button> <button class="mini" id="tCancel">Cancel</button></div></div>
 <div id="bossBar" class="hidden"><div class="nm"></div><div class="bar"><i></i></div></div>
+<div id="storePanel" class="hidden"><h3><span id="storeTitle">STORAGE</span><span><select id="storePerm" class="hidden"><option value="me">Only me</option><option value="party">My party</option><option value="all">Anyone</option></select> <span style="cursor:pointer" id="storeClose">✕</span></span></h3><div class="lhead"><span>Inside</span><button class="mini" id="storeTakeAll">Take all</button></div><div id="storeIn" class="slist"></div><div class="lhead"><span>Yours</span><button class="mini" id="storePutAll">Put all</button></div><div id="storeMine" class="slist"></div><div class="lhint">Click takes or puts a stack · Shift+click moves one · <kbd>F</kbd> or <kbd>Esc</kbd> closes</div></div>
 <div id="lootPanel" class="hidden"><h3><span>LOOT</span><span><button class="mini" id="lootAll">Take all</button> <span style="cursor:pointer" id="lootClose">✕</span></span></h3><div id="lootList"></div><div class="lhint">Click an item to take it · <kbd>F</kbd> or <kbd>Esc</kbd> closes</div></div>
 <div id="inv" class="hidden"><div id="invPanel">
   <div id="invHead"><span class="t">INVENTORY</span><span class="sub">Drag onto a slot or the figure to equip · drag outside to drop · double-click to equip/unequip</span><button id="invClose">✕</button></div>
@@ -671,7 +674,7 @@ defItem('roof_tile', { name: 'Roof Tile', slot: null, cat: 'Building', desc: 'Fi
 defItem('iron_ore', { name: 'Iron Ore', slot: null, cat: 'Resource', desc: 'Mined from rusty boulders on cliffs and slopes. Smelt it in a furnace.' });
 defItem('iron_bar', { name: 'Iron Bar', slot: null, cat: 'Metal', desc: 'Smelted iron. Forge it into tools, weapons and armor at an anvil.' });
 defItem('stone', { name: 'Stone', slot: null, cat: 'Resource', desc: 'Found on the ground or broken off boulders with a pickaxe.' });
-defItem('branch', { name: 'Branch', slot: null, cat: 'Carried', desc: 'Carried in your arms, up to 12.' });
+defItem('branch', { name: 'Branch', slot: null, cat: 'Resource', desc: 'Sticks for tools, fires and building. Stack 20 per slot; store them in a barrel of sticks.' });
 defItem('log', { name: 'Log', slot: null, cat: 'Carried', desc: 'Carried in both arms, one at a time.' });
 defItem('bag', { name: 'Bag', slot: null, cat: 'Container', desc: 'Dropped on death.' });
 defItem('fiber', { name: 'Plant Fiber', slot: null, cat: 'Resource', desc: 'Gathered from tall fiber grass. Woven into clothes and torches.' });
@@ -3028,6 +3031,12 @@ function structModel(type, ghost, frac, d) {
     g.add(mk(cyl(0.05, 0.06, 3.2, 6), m(0x5a3f28), 0, 1.6, 0)); { const arm = mk(cyl(0.025, 0.025, 1.1, 5), m(0x5a3f28), 0.5, 3.0, 0); arm.rotation.z = Math.PI / 2; g.add(arm); }
     const fl = mk(box(0.9, 1.3, 0.02), m(0x8a2a22), 0.5, 2.3, 0); g.add(fl); if (!ghost) { g.add(mk(box(0.5, 0.5, 0.025), mat(0xd8b850), 0.5, 2.45, 0)); g.userData.flag = fl; }
     for (let i = 0; i < 5; i++) { const a = i / 5 * 6.28; const st = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), m(0x7d7a74), Math.cos(a) * 0.3, 0.06, Math.sin(a) * 0.3); st.scale.set(0.1, 0.08, 0.1); g.add(st); }
+  } else if (type === 'stick_barrel' || type === 'rock_box' || type === 'log_pallet' || type === 'chest') {
+    const B = SH.BUILDS[type], n = d && d.inv ? Object.values(d.inv).reduce((a, k) => a + k, 0) : 0, f = ghost ? 0 : n / B.store.cap;
+    if (type === 'stick_barrel') { g.add(mk(cyl(0.36, 0.32, 0.95, 12), m(0x7a5a38), 0, 0.475, 0)); for (const y of [0.18, 0.78]) g.add(mk(cyl(0.37, 0.37, 0.05, 12, true), m(0x3a3a3e), 0, y, 0)); for (let i = 0; i < Math.ceil(f * 14); i++) { const a = i * 2.4, r = 0.08 + (i % 3) * 0.08, st = mk(cyl(0.02, 0.025, 0.9, 5), mat(0x6a4a30), Math.cos(a) * r, 0.9, Math.sin(a) * r); st.rotation.set(Math.sin(a) * 0.2, 0, Math.cos(a) * 0.2); g.add(st); } }
+    else if (type === 'rock_box') { g.add(mk(box(0.9, 0.1, 0.9), m(0x8a6a44), 0, 0.05, 0)); for (const [x, z, w, dd] of [[0, 0.42, 0.9, 0.06], [0, -0.42, 0.9, 0.06], [0.42, 0, 0.06, 0.9], [-0.42, 0, 0.06, 0.9]]) g.add(mk(box(w, 0.5, dd), m(0x7a5a38), x, 0.3, z)); for (let i = 0; i < Math.ceil(f * 12); i++) { const s2 = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x8a8780, { rough: 0.95 }), -0.25 + (i % 3) * 0.25, 0.18 + Math.floor(i / 9) * 0.14, -0.25 + (Math.floor(i / 3) % 3) * 0.25); s2.scale.set(0.13, 0.1, 0.12); g.add(s2); } }
+    else if (type === 'log_pallet') { g.add(mk(box(1.8, 0.12, 1.2), m(0x8a6a44), 0, 0.06, 0)); for (const x of [-0.85, 0.85]) g.add(mk(box(0.1, 0.5, 1.2), m(0x6a4a2a), x, 0.3, 0)); const nl = ghost ? 0 : n; for (let i = 0; i < nl; i++) { const row = Math.floor(i / 4), col = i % 4; const lg = mk(cyl(0.16, 0.17, 1.6, 9), mat(0x5a3f28, { rough: 1 }), 0, 0.28 + row * 0.3, -0.45 + col * 0.3 + (row % 2) * 0.15); lg.rotation.z = Math.PI / 2; g.add(lg); } }
+    else { const ch = resourceModel('chest'); if (ghost) ch.traverse(o => { if (o.isMesh) o.material = GHOST_MAT; }); g.add(ch); }
   } else if (type === 'stockpile') {
     g.add(mk(box(1.3, 0.12, 1.0), m(0x8a6a44), 0, 0.06, 0)); for (const x of [-0.6, 0.6]) g.add(mk(box(0.08, 0.7, 1.0), m(0x6a4a2a), x, 0.4, 0));
     if (!ghost && d && d.inv) { const n = Object.values(d.inv).reduce((a, k) => a + k, 0), ids = Object.keys(d.inv).filter(k => !/seed/.test(k)).slice(0, 6);
@@ -3050,7 +3059,7 @@ const Structs = {
     let s = this.map.get(d.id); const B = SH.BUILDS[d.type]; if (!B) return;
     const piece = !!(B.piece || d.type === 'bed');
     const frac = d.built ? 1 : Object.keys(B.needs).reduce((a, k) => a + Math.min(B.needs[k], (d.have || {})[k] || 0), 0) / Object.values(B.needs).reduce((a, n) => a + n, 0);
-    const mkey = d.type === 'farm_plot' ? (d.crop || '') + ':' + Math.floor((d.g || 0) * 4) + ':' + (d.wet ? 1 : 0) : d.type === 'campfire' ? (d.pot ? 'pot' : '') : d.type === 'stockpile' && d.inv ? Object.keys(d.inv).join(',') + ':' + Math.ceil(Object.values(d.inv).reduce((a, k) => a + k, 0) / 6) : '';
+    const mkey = d.type === 'farm_plot' ? (d.crop || '') + ':' + Math.floor((d.g || 0) * 4) + ':' + (d.wet ? 1 : 0) : d.type === 'campfire' ? (d.pot ? 'pot' : '') : SH.BUILDS[d.type] && SH.BUILDS[d.type].store && d.type !== 'stockpile' ? 'n' + Math.ceil((d.inv ? Object.values(d.inv).reduce((a, k) => a + k, 0) : 0) / (SH.BUILDS[d.type].store.cap / 6)) : d.type === 'stockpile' && d.inv ? Object.keys(d.inv).join(',') + ':' + Math.ceil(Object.values(d.inv).reduce((a, k) => a + k, 0) / 6) : '';
     if (s && (s.built !== !!d.built || s.mkey !== mkey || (piece && !d.built && Math.abs(frac - s.frac) > 1e-3))) { this.drop(s); s = null; }
     if (!s) {
       const obj = structModel(d.type, !d.built, frac, d); obj.position.set(d.x, d.y || 0, d.z); obj.rotation.y = d.rot || 0; scene.add(obj);
@@ -3060,9 +3069,9 @@ const Structs = {
       this.map.set(d.id, s);
     }
     if (piece && s.built && (s.open !== !!d.open || !s.cols.length)) { s.open = !!d.open; for (const o of s.cols) Col.removeBox(o); s.cols = []; for (const b of SH.pieceBoxes(d.type, d.x, d.z, d.rot, d.y || 0, d.fd || 0)) if (!(b.door && s.open)) s.cols.push(Col.addBox(b)); }
-    Object.assign(s, { have: d.have || {}, fuel: d.fuel || 0, slots: d.slots || [], owner: d.owner, crop: d.crop || null, g: d.g || 0, wet: !!d.wet, inv: d.inv || null, pop: d.pop || 0, pot: !!d.pot, at: performance.now() / 1000 });
+    Object.assign(s, { have: d.have || {}, fuel: d.fuel || 0, slots: d.slots || [], owner: d.owner, crop: d.crop || null, g: d.g || 0, wet: !!d.wet, inv: d.inv || null, pop: d.pop || 0, pot: !!d.pot, perm: d.perm || null, at: performance.now() / 1000 });
     if (s.obj.userData.embers) s.obj.userData.embers.visible = s.fuel > 0;
-    if (UI.fireId === s.id) UI.renderFire();
+    if (UI.fireId === s.id) UI.renderFire(); if (UI.storeId === s.id) UI.renderStore();
   },
   drop(s) { scene.remove(s.obj); if (s.col) Col.remove(s.col); for (const o of s.cols || []) Col.removeBox(o); Town.faders = Town.faders.filter(f => f.sid !== s.id); this.map.delete(s.id); },
   remove(id) { const s = this.map.get(id); if (!s) return; this.drop(s); if (UI.fireId === id) UI.closeFire(); },
@@ -3503,7 +3512,12 @@ const UI = {
     $('inv').addEventListener('pointerdown', e => { if (e.target.id === 'inv' && !this.drag) this.toggleInv(false); });
     $('inv').addEventListener('contextmenu', e => e.preventDefault());
     $('craftClose').onclick = () => this.toggleCraft(false);
-    $('lootClose').onclick = () => this.closeLoot(); $('lootAll').onclick = () => this.lootAll();
+    $('lootClose').onclick = () => this.closeLoot();
+    $('storeClose').onclick = () => this.closeStore();
+    $('storeIn').addEventListener('click', e => { const r = e.target.closest('[data-take]'); if (r && this.storeId) send({ t: 'store', id: this.storeId, op: 'take', item: r.dataset.take, n: e.shiftKey ? 1 : 0 }); });
+    $('storeMine').addEventListener('click', e => { const r = e.target.closest('[data-put]'); if (r && this.storeId) send({ t: 'store', id: this.storeId, op: 'put', item: r.dataset.put, n: e.shiftKey ? 1 : 0 }); });
+    $('storeTakeAll').onclick = () => this.storeId && send({ t: 'store', id: this.storeId, op: 'takeall' }); $('storePutAll').onclick = () => this.storeId && send({ t: 'store', id: this.storeId, op: 'putall' });
+    $('storePerm').onchange = e => this.storeId && send({ t: 'store', id: this.storeId, op: 'perm', perm: e.target.value }); $('lootAll').onclick = () => this.lootAll();
     $('lootList').addEventListener('click', e => { const r = e.target.closest('.lrow[data-id]'); if (!r) return; send(r.dataset.idx != null ? { t: 'take', id: +r.dataset.id, idx: +r.dataset.idx } : { t: 'take', id: +r.dataset.id }); });
     $('fireOut').onclick = () => { if (this.fireId) send({ t: 'fire', id: this.fireId, op: 'out' }); };
     $('recipes').addEventListener('click', e => { const b = e.target.closest('button[data-r]'); if (b) send({ t: 'craft', id: b.dataset.r }); const p = e.target.closest('button[data-b]'); if (p) Build.start(p.dataset.b); if (e.target.closest('button[data-rm]')) Build.startRemove(); });
@@ -3571,10 +3585,30 @@ const UI = {
   toggleCraft(on) { this.toggleInv(on === undefined ? !G.invOpen : on); },
   /* F: open a fire, a loot list, or do the nearest thing */
   interactKey() {
-    if (this.lootOpen) return this.closeLoot();
     if (this.promptFire) return this.openFire(this.promptFire);
-    if (this.promptLoot) return this.openLoot();
+    if (this.promptStore) return this.openStore(this.promptStore);
     queueAction('use', 1);
+  },
+  lastE: 0,
+  gatherKey() {
+    const now = performance.now(), dbl = now - this.lastE < 330; this.lastE = now;
+    if (dbl && (this.lootOpen || this.promptLoot)) { this.lootAll(); this.closeLoot(); return; }
+    if (this.lootOpen) return this.closeLoot();
+    if (this.promptLoot) return this.openLoot();
+    queueAction('gather', 1);
+  },
+  /* storage window: what's inside on top, what you can put in below */
+  storeId: null,
+  openStore(id) { this.storeId = id; $('storePanel').classList.remove('hidden'); this.renderStore(); },
+  closeStore() { this.storeId = null; $('storePanel').classList.add('hidden'); },
+  renderStore() {
+    const s = Structs.map.get(this.storeId), c = me(), y = Net.you; if (!s || !c || !y || Math.hypot(s.x - c.pos.x, s.z - c.pos.z) > s.r + 2.6) return this.closeStore();
+    const B = SH.BUILDS[s.type], inv = s.inv || {}, n = Object.values(inv).reduce((a, q) => a + q, 0), nm = id => (ITEMS[id] || { name: id }).name;
+    $('storeTitle').textContent = B.name.toUpperCase() + `  ${n}/${B.store.cap}`;
+    $('storeIn').innerHTML = Object.keys(inv).length ? Object.entries(inv).map(([id, q]) => `<div class="lrow" data-take="${id}"><img src="${icon(id)}" alt=""><span>${nm(id)}</span><span class="n">×${q}</span></div>`).join('') : '<div class="lhint" style="border:0">Empty</div>';
+    const allow = id => !B.store.only || B.store.only.includes(id); const mine = {}; for (const q of y.inv) if (q && allow(q.id)) mine[q.id] = (mine[q.id] || 0) + q.n; if (y.carry && y.carry.type === 'log' && allow('log')) mine.log = 1;
+    $('storeMine').innerHTML = Object.keys(mine).length ? Object.entries(mine).map(([id, q]) => `<div class="lrow" data-put="${id}"><img src="${icon(id)}" alt=""><span>${nm(id)}</span><span class="n">×${q}</span></div>`).join('') : `<div class="lhint" style="border:0">${B.store.only ? 'This only holds ' + B.store.only.map(nm).join(', ').toLowerCase() + '.' : 'Nothing to put in.'}</div>`;
+    const pm = $('storePerm'); pm.classList.toggle('hidden', !(B.store.perm && s.owner === Net.name)); if (B.store.perm) pm.value = s.perm || 'me';
   },
   lootOpen: false, promptLoot: false, lootAt: null,
   lootItems() { const c = me(); if (!c) return []; const L = []; for (const it of Items.map.values()) { const d = Math.hypot(it.obj.position.x - c.pos.x, it.obj.position.z - c.pos.z); if (d < 2.2 && it.obj.position.y - GH(it.obj.position.x, it.obj.position.z) < 1.3) L.push({ it, d }); } L.sort((a, b) => (a.it.type === 'bag') - (b.it.type === 'bag') || a.d - b.d); return L.map(o => o.it); },
@@ -3606,7 +3640,7 @@ const UI = {
     $('fireState').innerHTML = rack ? (s.fuel > 0 ? '<b style="color:#ffb060">Smoking</b> — a lit campfire is close enough' : '<b style="color:#9a927f">Cold</b> — needs a lit campfire within 2.5 m') : lit ? `<b style="color:#ffb060">Burning</b> — ${Math.ceil(fuel)}s of fuel left` : `<b style="color:#9a927f">Out</b> — add branches or a log to light the ${what}`;
     $('fuelBtn').style.display = $('fuelHint').style.display = $('fuelbar').style.display = $('fireOut').style.display = rack ? 'none' : '';
     $('fuelfill').style.width = clamp(fuel / 300 * 100, 0, 100) + '%';
-    const cv = y && y.carry; $('fuelBtn').disabled = !cv; $('fuelHint').textContent = cv ? (cv.type === 'log' ? `Log: +${SH.FUEL.log}s` : `Branch: +${SH.FUEL.branch}s`) : 'Carry branches or a log';
+    const cv = y && y.carry, nb = this.have('branch'); $('fuelBtn').disabled = !cv && !nb; $('fuelHint').textContent = cv ? `Log: +${SH.FUEL.log}s` : nb ? `${Math.min(5, nb)} branches: +${SH.FUEL.branch * Math.min(5, nb)}s` : 'Bring branches or carry a log';
     let sl = ''; for (let i = 0; i < F.slots; i++) {
       const it = s.slots[i]; if (!it) { sl += '<div class="fslot">empty</div>'; continue; }
       const mk = SH.fireMake(s.type, it.id); if (!mk) continue; const n = it.n || 1; const t = it.t + (lit ? el : 0); const out = it.out || (t >= mk.t ? mk.out : null); const burnt = out === 'charcoal' || (mk.burn && t >= mk.t + SH.BURN_AFTER);
@@ -3622,7 +3656,7 @@ const UI = {
     $('cookList').innerHTML = pot + (ok.length ? ok.map(o => { const m = SH.fireMake(s.type, o.it.id); const take = Math.min(o.it.n, F.batch || 1); return `<div class="cookrow"><img src="${icon(o.it.id)}" alt=""><span>${ITEMS[o.it.id].name} ×${o.it.n}${camp ? '' : ` → ${ITEMS[m.out].name}`}</span><button class="mini" data-idx="${o.i}" ${s.slots.length >= F.slots ? 'disabled' : ''}>${F.verb}${take > 1 ? ' ' + take : ''}</button></div>`; }).join('') : `<div style="font-size:12px;color:var(--dim)">${hint}</div>`);
   },
   hasKnife() { const y = Net.you; return !!y && (['stone_knife', 'dagger'].includes(y.equip.main) || y.inv.some(s => s && (s.id === 'stone_knife' || s.id === 'dagger'))); },
-  have(k) { const y = Net.you; if (!y) return 0; if (k === 'branch' || k === 'log') return y.carry && y.carry.type === k ? y.carry.n : 0; let n = 0; for (const s of y.inv) if (s && s.id === k) n += s.n; return n; },
+  have(k) { const y = Net.you; if (!y) return 0; if (k === 'log') return y.carry && y.carry.type === k ? y.carry.n : 0; let n = 0; for (const s of y.inv) if (s && s.id === k) n += s.n; return n; },
   craftTab: 'tools', craftOnly: false,
   craftCat(r) { if (r.station === 'anvil') return 'smithing'; if (r.station === 'fire' && r.id !== 'torch') return 'supplies'; const it = SH.ITEMS[r.id]; if (!it || it.kind === 'med' || it.kind === 'res' || it.kind === 'food') return 'supplies'; if (it.kind === 'wear' && it.slot !== 'off') return 'clothing'; return 'tools'; },
   renderCraft() {
@@ -3710,15 +3744,14 @@ function interactPrompt(c, y) {
   if (Net.mountId) return '<kbd>F</kbd> Get off · <kbd>Shift</kbd> gallop';
   if (c.sleeping) return 'Sleeping (healing) · <kbd>F</kbd> or move to get up';
   if (c.state !== 'active' || G.invOpen) return null;
-  if (Items.nearest(c.pos.x, c.pos.z, 1.9)) return null;
   let best = null, bd = 1e9; const put = (d, t) => { if (d < bd) { bd = d; best = t; } };
   const pl = Plants.nearest(c.pos.x, c.pos.z, 1.6); if (pl) put(Math.hypot(pl.x - c.pos.x, pl.z - c.pos.z), null);
   const site = Structs.nearest(c.pos.x, c.pos.z, 1.8, s => !s.built); if (site) put(Math.max(0, Math.hypot(site.x - c.pos.x, site.z - c.pos.z) - site.r) + 0.2, null);
   const seed = y.inv.find(q => q && SH.ITEMS[q.id] && SH.ITEMS[q.id].seed), water = UI.have('bucket_water') > 0;
   for (const s of Structs.map.values()) {
-    if (!s.built || (s.type !== 'town_banner' && s.type !== 'stockpile')) continue; const d = Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - s.r; if (d >= 1.3) continue;
+    if (!s.built || (s.type !== 'town_banner')) continue; const d = Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - s.r; if (d >= 1.3) continue;
     if (s.type === 'town_banner') put(d + 0.1, `<kbd>F</kbd> ${s.owner === Net.name ? 'Your' : s.owner + "'s"} settlement · ${s.pop || 0} settler${s.pop === 1 ? '' : 's'}`);
-    else { const n = s.inv ? Object.values(s.inv).reduce((a, k) => a + k, 0) : 0; put(d + 0.1, n ? `<kbd>F</kbd> Take everything from the stockpile (${n} items)${s.owner && s.owner !== Net.name ? ' <span style="color:#ff8a70">(theft)</span>' : ''}` : 'Stockpile: empty'); }
+    else if (0) { const n = s.inv ? Object.values(s.inv).reduce((a, k) => a + k, 0) : 0; put(d + 0.1, n ? `<kbd>F</kbd> Take everything from the stockpile (${n} items)${s.owner && s.owner !== Net.name ? ' <span style="color:#ff8a70">(theft)</span>' : ''}` : 'Stockpile: empty'); }
   }
   for (const e of Net.chars.values()) {
     const a = e.c; if (!e.look.job || !a.alive || a.sleeping) continue; const d = Math.hypot(a.pos.x - c.pos.x, a.pos.z - c.pos.z) - 0.3; if (d >= 1.4) continue;
@@ -3726,7 +3759,8 @@ function interactPrompt(c, y) {
   }
   for (const s of Structs.map.values()) {
     if (!s.built || !s.piece || Math.abs(s.x - c.pos.x) > 3 || Math.abs(s.z - c.pos.z) > 3) continue;
-    if (s.type === 'farm_plot') { const d = Math.hypot(c.pos.x - clamp(c.pos.x, s.x - 0.6, s.x + 0.6), c.pos.z - clamp(c.pos.z, s.z - 0.6, s.z + 0.6)) + Math.hypot(s.x - c.pos.x, s.z - c.pos.z) * 0.05; if (d >= 0.9) continue;
+    if (s.type === 'farm_plot') continue;
+    if (0) { const d = Math.hypot(c.pos.x - clamp(c.pos.x, s.x - 0.6, s.x + 0.6), c.pos.z - clamp(c.pos.z, s.z - 0.6, s.z + 0.6)) + Math.hypot(s.x - c.pos.x, s.z - c.pos.z) * 0.05; if (d >= 0.9) continue;
       const CR = s.crop && SH.CROPS[s.crop], g = s.g || 0; let t;
       if (CR && g >= 1) t = `<kbd>F</kbd> Harvest ${CR.name.toLowerCase()}`;
       else if (water && !s.wet) t = `<kbd>F</kbd> Water the plots around you`;
@@ -3743,6 +3777,30 @@ function interactPrompt(c, y) {
     put(d + 0.15, t);
   }
   return best;
+}
+function gatherPrompt(c, y) {
+  const it = Items.nearest(c.pos.x, c.pos.z, 1.9); const pile = it ? UI.lootItems() : [];
+  if (it && (pile.length > 1 || it.type === 'bag')) { UI.promptLoot = true; const n = pile.reduce((a, i) => a + (i.type === 'bag' ? (i.inv || []).length : 1), 0); return `<kbd>E</kbd> Loot (${n} item${n === 1 ? '' : 's'}) · double-tap <kbd>E</kbd> takes all${pile.some(i => i.type === 'bag' && i.owner && i.owner !== Net.name) ? ' · <span style="color:#ff8a70">someone else\'s bag: crime unless they were flagged</span>' : ''}`; }
+  if (it) {
+    if (it.type === 'log') return y.carry ? 'Drop what you carry first (G)' : '<kbd>E</kbd> Pick up log';
+    if (it.type.startsWith('carcass_')) { const nm = ITEMS[it.type].name.replace(' Carcass', '').toLowerCase(); return UI.hasKnife() ? `<kbd>E</kbd> Butcher the ${nm}` : SH.ITEMS[it.type].heavy ? `Dead ${nm}: you need a knife to butcher it` : `<kbd>E</kbd> Pick up the ${nm} (a knife lets you butcher it here)`; }
+    return `<kbd>E</kbd> Pick up ${(ITEMS[it.type] || { name: it.type }).name}`;
+  }
+  const cands = [];
+  const pl = Plants.nearest(c.pos.x, c.pos.z, 1.6); if (pl) cands.push({ d: Math.hypot(pl.x - c.pos.x, pl.z - c.pos.z), t: `<kbd>E</kbd> ${SH.PLANTS[pl.type].verb}` });
+  const seed = y.inv.find(q => q && SH.ITEMS[q.id] && SH.ITEMS[q.id].seed), water = UI.have('bucket_water') > 0;
+  for (const s of Structs.map.values()) {
+    if (s.type !== 'farm_plot' || !s.built || Math.abs(s.x - c.pos.x) > 2 || Math.abs(s.z - c.pos.z) > 2) continue;
+    const d = Math.hypot(c.pos.x - clamp(c.pos.x, s.x - 0.6, s.x + 0.6), c.pos.z - clamp(c.pos.z, s.z - 0.6, s.z + 0.6)) + Math.hypot(s.x - c.pos.x, s.z - c.pos.z) * 0.05; if (d >= 0.9) continue;
+    const CR = s.crop && SH.CROPS[s.crop], g = s.g || 0; let t;
+    if (CR && g >= 1) t = `<kbd>E</kbd> Harvest ${CR.name.toLowerCase()}`; else if (water && !s.wet) t = '<kbd>E</kbd> Water the plots around you';
+    else if (!CR) t = seed ? `<kbd>E</kbd> Plant ${ITEMS[seed.id].name.toLowerCase()}` : 'Farm plot: you need seeds (wild carrots, onions and fiber grass drop them)';
+    else t = `${CR.name}: ${Math.floor(g * 100)}% grown · ${s.wet ? 'wet soil' : 'dry soil (water it to grow faster)'}`;
+    cands.push({ d: d + 0.3, t });
+  }
+  if (!Net.swim && UI.have('bucket') > 0 && (SH.waterDepth(c.pos.x, c.pos.z) > 0.05 || SH.waterDepth(c.pos.x + Math.sin(c.yaw) * 0.8, c.pos.z + Math.cos(c.yaw) * 0.8) > 0.1)) cands.push({ d: 1.7, t: '<kbd>E</kbd> Fill the bucket with water' });
+  if (!Net.swim && (SH.clayAt(c.pos.x, c.pos.z) || SH.clayAt(c.pos.x + Math.sin(c.yaw) * 0.7, c.pos.z + Math.cos(c.yaw) * 0.7))) cands.push({ d: 1.75, t: '<kbd>E</kbd> Dig clay' });
+  cands.sort((a, b) => a.d - b.d); return cands.length ? cands[0].t : '';
 }
 let _inSettle = null;
 function settlementNotice(c) {
@@ -3767,45 +3825,30 @@ function updateHUD(dt, h) {
   if (y.missing && y.missing.length) st.push('Missing: ' + y.missing.map(m => PIECE_NAME[m]).join(', '));
   $('status').textContent = st.join(' · ');
   const fb = $('flagbox'); if (y.flag > 0) { fb.style.display = 'block'; fb.textContent = `⚑ Flagged criminal — ${Math.floor(y.flag / 60)}:${String(y.flag % 60).padStart(2, '0')}`; } else fb.style.display = 'none';
-  $('carry').textContent = y.carry ? (y.carry.type === 'log' ? 'Carrying a log · G to drop' : `Carrying ${y.carry.n}/12 branches · G drop one, Shift+G drop all`) : '';
+  $('carry').textContent = y.carry ? 'Carrying a log · G to drop' : '';
   $('clock').textContent = fmtTime(h);
   let pl = 0; for (const e of Net.chars.values()) if (e.look.kind === 'player' && e.c.alive) pl++;
   $('netinfo').textContent = `${Net.serverName} · ${pl} online${Net.admin ? ' · admin' : ''}`;
-  // context prompt
-  const pr = $('prompt'); let txt = ''; UI.promptFire = null; UI.promptLoot = false; if (UI.lootOpen && hudLootT++ % 3 === 0) UI.renderLoot();
-  const P = interactPrompt(c, y);
-  if (P !== null) txt = P;
-  else if (c.state === 'active' && !G.invOpen) {
-    const it = Items.nearest(c.pos.x, c.pos.z, 1.9); const pile = it ? UI.lootItems() : [];
-    if (it && (pile.length > 1 || it.type === 'bag')) { UI.promptLoot = true; const n = pile.reduce((a, i) => a + (i.type === 'bag' ? (i.inv || []).length : 1), 0); txt = `<kbd>F</kbd> Loot (${n} item${n === 1 ? '' : 's'}${pile.some(i => i.type === 'bag' && i.owner && i.owner !== Net.name) ? ' · <span style="color:#ff8a70">someone else\'s bag: crime unless they were flagged</span>' : ''})`; }
-    else if (it) {
-      if (it.type === 'bag') txt = `<kbd>F</kbd> Loot ${it.owner ? it.owner + "'s " : ''}bag${it.owner && it.owner !== Net.name ? ' <span style="color:#ff8a70">(crime unless they were flagged)</span>' : ''}`;
-      else if (it.type === 'branch') txt = y.carry && y.carry.type === 'log' ? 'Hands full (G to drop the log)' : `<kbd>F</kbd> Pick up branch (${y.carry ? y.carry.n : 0}/12)`;
-      else if (it.type === 'log') txt = y.carry ? 'Drop what you carry first (G)' : '<kbd>F</kbd> Pick up log';
-      else if (it.type.startsWith('carcass_')) { const nm = ITEMS[it.type].name.replace(' Carcass', '').toLowerCase(); txt = UI.hasKnife() ? `<kbd>F</kbd> Butcher the ${nm}` : SH.ITEMS[it.type].heavy ? `Dead ${nm}: you need a knife to butcher it` : `<kbd>F</kbd> Pick up the ${nm} (a knife lets you butcher it here)`; }
-      else txt = `<kbd>F</kbd> Pick up ${(ITEMS[it.type] || { name: it.type }).name}`;
-    } else {
-      const pl = Plants.nearest(c.pos.x, c.pos.z, 1.6);
-      const site = Structs.nearest(c.pos.x, c.pos.z, 1.8, s => !s.built);
-      const fire = Structs.nearest(c.pos.x, c.pos.z, 2.2, s => s.built && !!SH.FIRES[s.type]);
-      const anvil = Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === 'anvil');
-      const fill = !Net.swim && !Net.mountId && UI.have('bucket') > 0 && (SH.waterDepth(c.pos.x, c.pos.z) > 0.05 || SH.waterDepth(c.pos.x + Math.sin(c.yaw) * 0.8, c.pos.z + Math.cos(c.yaw) * 0.8) > 0.1);
-      const clay = !Net.swim && !Net.mountId && (SH.clayAt(c.pos.x, c.pos.z) || SH.clayAt(c.pos.x + Math.sin(c.yaw) * 0.7, c.pos.z + Math.cos(c.yaw) * 0.7));
-      const table = Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === 'crafting_table');
-      const edge = s => Math.max(0, Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - s.r);
-      const cands = []; if (pl) cands.push({ k: 'plant', d: Math.hypot(pl.x - c.pos.x, pl.z - c.pos.z) }); if (site) cands.push({ k: 'site', d: edge(site) }); if (fire) cands.push({ k: 'fire', d: edge(fire) }); if (clay) cands.push({ k: 'clay', d: 1.75 }); if (fill) cands.push({ k: 'fill', d: 1.7 }); if (anvil) cands.push({ k: 'anvil', d: edge(anvil) });
-      cands.sort((a, b) => a.d - b.d); const pickK = cands.length ? cands[0].k : null;
-      if (pickK === 'plant') txt = `<kbd>F</kbd> ${SH.PLANTS[pl.type].verb}`;
-      else if (pickK === 'site') txt = `<kbd>F</kbd> Add materials — ${SH.BUILDS[site.type].name} needs ${Structs.missing(site).join(', ')}`;
-      else if (pickK === 'fire') txt = `<kbd>F</kbd> Open ${SH.FIRES[fire.type].name.toLowerCase()}${Structs.lit(fire) ? '' : ' (not lit — add fuel)'}`;
-      else if (pickK === 'clay') txt = `<kbd>F</kbd> Dig clay`;
-      else if (pickK === 'fill') txt = `<kbd>F</kbd> Fill the bucket with water`;
-      else if (pickK === 'anvil') txt = 'Anvil — smithing recipes unlocked (<kbd>I</kbd>)';
-      else if (table) txt = 'Crafting table — table recipes unlocked (<kbd>I</kbd>)';
-      else if (y.carry && y.carry.type === 'branch' && !y.equip.main) txt = '<kbd>I</kbd> Craft a stone axe (1 branch + 2 stones)';
-      UI.promptFire = pickK === 'fire' ? fire.id : null;
-    }
+  // context prompt: E gathers and picks things up, F uses things
+  const pr = $('prompt'); let txt = ''; UI.promptFire = null; UI.promptLoot = false; UI.promptStore = null; if (UI.lootOpen && hudLootT++ % 3 === 0) UI.renderLoot();
+  const gT = c.state === 'active' && !G.invOpen && !Net.mountId && !c.sleeping ? gatherPrompt(c, y) : '';
+  const P = interactPrompt(c, y); let uT = P || '';
+  if (!Net.mountId && !c.sleeping && c.state === 'active' && !G.invOpen) {
+    const site = Structs.nearest(c.pos.x, c.pos.z, 1.8, s => !s.built);
+    const fire = Structs.nearest(c.pos.x, c.pos.z, 2.2, s => s.built && !!SH.FIRES[s.type]);
+    const store = Structs.nearest(c.pos.x, c.pos.z, 1.6, s => s.built && !!(SH.BUILDS[s.type] || {}).store);
+    const anvil = Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === 'anvil'), table = Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === 'crafting_table');
+    const edge = s => Math.max(0, Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - s.r); const cands = [];
+    if (site) cands.push({ k: 'site', d: edge(site) + 0.2 }); if (fire) cands.push({ k: 'fire', d: edge(fire) }); if (store) cands.push({ k: 'store', d: edge(store) });
+    cands.sort((a, b) => a.d - b.d); const k = cands.length && (!P || cands[0].d < 0.8) ? cands[0].k : null;
+    if (k === 'site') uT = `<kbd>F</kbd> Add materials — ${SH.BUILDS[site.type].name} needs ${Structs.missing(site).join(', ')}`;
+    else if (k === 'fire') { uT = `<kbd>F</kbd> Open ${SH.FIRES[fire.type].name.toLowerCase()}${Structs.lit(fire) ? '' : ' (not lit — add fuel)'}`; UI.promptFire = fire.id; }
+    else if (k === 'store') { const B = SH.BUILDS[store.type], n = store.inv ? Object.values(store.inv).reduce((a, q) => a + q, 0) : 0, locked = B.store.perm && store.owner && store.owner !== Net.name && (store.perm || 'me') === 'me';
+      uT = locked ? `${store.owner}'s chest (locked)` : `<kbd>F</kbd> Open ${B.name.toLowerCase()} (${n}/${B.store.cap})${store.owner && store.owner !== Net.name && !B.store.perm ? ' <span style="color:#ff8a70">(taking is theft)</span>' : ''}`; if (!locked) UI.promptStore = store.id; }
+    else if (!uT && anvil) uT = 'Anvil — smithing recipes unlocked (<kbd>I</kbd>)';
+    else if (!uT && table) uT = 'Crafting table — table recipes unlocked (<kbd>I</kbd>)';
   }
+  txt = [gT, uT].filter(Boolean).join(' &nbsp;&nbsp;·&nbsp;&nbsp; ');
   if (txt) { pr.style.display = 'block'; pr.innerHTML = txt; } else pr.style.display = 'none';
 }
 
@@ -3836,7 +3879,7 @@ addEventListener('keydown', e => {
   const y = Net.you;
   switch (e.code) {
     case 'KeyI': case 'Tab': UI.toggleInv(); break;
-    case 'Escape': if (Social.mapOpen) Social.toggleMap(false); else if (Social.menuFor) Social.closeMenu(); else if (UI.lootOpen) UI.closeLoot(); else if (Build.type) Build.cancel(); else if (UI.fireId) UI.closeFire(); else if (G.invOpen) UI.toggleInv(false); else if (UI.craftOpen) UI.toggleCraft(false); else if (!$('helpPanel').classList.contains('hidden')) $('helpPanel').classList.add('hidden'); else Menu.toggle(true); break;
+    case 'Escape': if (UI.storeId) UI.closeStore(); else if (Social.mapOpen) Social.toggleMap(false); else if (Social.menuFor) Social.closeMenu(); else if (UI.lootOpen) UI.closeLoot(); else if (Build.type) Build.cancel(); else if (UI.fireId) UI.closeFire(); else if (G.invOpen) UI.toggleInv(false); else if (UI.craftOpen) UI.toggleCraft(false); else if (!$('helpPanel').classList.contains('hidden')) $('helpPanel').classList.add('hidden'); else Menu.toggle(true); break;
     case 'KeyC': if (!G.invOpen) queueAction('kick', 1); break;
     case 'KeyH': $('helpPanel').classList.toggle('hidden'); break;
     case 'KeyV': G.camYaw = 0; break;
@@ -3844,7 +3887,8 @@ addEventListener('keydown', e => {
     case 'KeyR': if (y && y.dead) send({ t: 'respawn' }); else if (Build.type) Build.turn(); else Net.rHold = 0.0001; break;
     case 'ControlLeft': case 'ControlRight': { const t = performance.now(); if (t - (Net.ctrlT || 0) < 300) { tryRoll(); Net.ctrlT = 0; } else Net.ctrlT = t; break; }
     case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': case 'Digit5': case 'Digit6': case 'Digit7': case 'Digit8': Hotbar.use(+e.code.slice(5) - 1); break;
-    case 'KeyF': if (!G.invOpen && !e.repeat) { if (Social.menuFor) Social.closeMenu(); else if (UI.lootOpen || !Social.fDown()) UI.interactKey(); } break;
+    case 'KeyF': if (!G.invOpen && !e.repeat) { if (Social.menuFor) Social.closeMenu(); else if (UI.storeId) UI.closeStore(); else if (!Social.fDown()) UI.interactKey(); } break;
+    case 'KeyE': if (!G.invOpen && !e.repeat) UI.gatherKey(); break;
     case 'Space': e.preventDefault(); if (!G.invOpen) tryJump(); break;
     case 'KeyG': if (!G.invOpen) queueAction('drop', e.shiftKey ? 'all' : 1); break;
     case 'KeyQ': if (!G.invOpen) { queueAction('feint', 1); const c = me(); if (c && c.combat.st === 'windup') { c.combat.st = 'recover'; c.combat.t = 0; c.combat.dur = 0.16; Net.localAtk = 0; } } break;

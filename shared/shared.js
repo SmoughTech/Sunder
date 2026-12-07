@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 13;
+  const PROTOCOL = 14;
   const INV_SIZE = 24;
   const HALF = 150;           // world is 300 x 300 m
   const SPAWN_R = 12;         // clear area around the origin
@@ -144,7 +144,7 @@
     cape_red: { name: 'Red Cape', slot: 'back', stack: 1, kind: 'wear', armor: {} },
     cape_blue: { name: 'Blue Cape', slot: 'back', stack: 1, kind: 'wear', armor: {} },
     fiber: { name: 'Plant Fiber', stack: 30, kind: 'res' },
-    plank: { name: 'Plank', stack: 20, kind: 'res' },
+    plank: { name: 'Plank', stack: 20, kind: 'res' }, branch: { name: 'Branch', stack: 20, kind: 'res' },
     clay: { name: 'Clay', stack: 30, kind: 'res' }, raw_brick: { name: 'Unfired Brick', stack: 30, kind: 'res' }, brick: { name: 'Brick', stack: 40, kind: 'res' },
     raw_tile: { name: 'Unfired Roof Tile', stack: 30, kind: 'res' }, roof_tile: { name: 'Roof Tile', stack: 40, kind: 'res' },
     iron_ore: { name: 'Iron Ore', stack: 20, kind: 'res' }, iron_bar: { name: 'Iron Bar', stack: 20, kind: 'res' },
@@ -210,7 +210,7 @@
     smith: [['iron_bar', 20], ['brick', 40], ['clay', 30], ['roof_tile', 20], ['plank', 20], ['iron_ore', 10], ['raw_brick', 12], 'iron_pick'],
     armor: ['cap_leather', 'helm_iron', 'helm_kettle', 'hat_wizard', 'hood', 'crown', 'jerkin', 'chainmail', 'plate', 'robe', 'doublet', 'pants_leather', 'greaves', 'kilt', 'boots', 'sabatons', 'sandals', 'gloves', 'gauntlets', 'cape_red', 'cloak_dark', 'cape_royal', 'quiver']
   };
-  const CARRY = { branch: { name: 'Branch', max: 12 }, log: { name: 'Log', max: 1 } };
+  const CARRY = { log: { name: 'Log', max: 1 } };
   const RECIPES = [
     { id: 'stone_axe', name: 'Stone Axe', needs: { branch: 1, stone: 2 }, desc: 'Chops trees, branches and logs.' },
     { id: 'stone_pick', name: 'Stone Pickaxe', needs: { branch: 1, stone: 3 }, desc: 'Breaks boulders into stones.' },
@@ -275,7 +275,11 @@
     log_gate: { name: 'Fence Gate', needs: { plank: 3, branch: 3 }, r: 1.2, h: 1.05, piece: 'edge', shape: 'gate', desc: 'A gate for your fence. F opens and closes it.' },
     town_banner: { name: 'Settlement Banner', needs: { plank: 2, branch: 4, fiber: 6 }, r: 0.35, h: 3.2, desc: 'Founds your settlement. Settlers move in when there are free beds within 30 m of it. One per player.' },
     smoke_rack: { name: 'Smoke Rack', needs: { branch: 6, fiber: 4 }, r: 0.6, h: 1.4, desc: 'Smokes meat and mushrooms slowly. Needs a lit campfire within 2.5 m.' },
-    stockpile: { name: 'Stockpile', needs: { plank: 4, log: 1 }, r: 0.7, h: 0.7, desc: 'Settlers bring what they gather and harvest here. F takes everything that fits in your bags.' },
+    stick_barrel: { name: 'Barrel of Sticks', needs: { plank: 4, fiber: 2 }, r: 0.4, h: 1.0, store: { only: ['branch'], cap: 80 }, desc: 'Holds up to 80 branches.' },
+    log_pallet: { name: 'Log Pallet', needs: { plank: 4, branch: 4 }, r: 0.95, h: 0.4, store: { only: ['log'], cap: 12 }, desc: 'Stack up to 12 logs. F with a log in your arms puts it down here.' },
+    rock_box: { name: 'Box of Rocks', needs: { plank: 5 }, r: 0.5, h: 0.6, store: { only: ['stone', 'clay', 'iron_ore'], cap: 100 }, desc: 'Holds stone, clay and iron ore.' },
+    chest: { name: 'Chest', needs: { plank: 6, iron_bar: 1 }, r: 0.5, h: 0.6, store: { cap: 240, perm: true }, desc: 'Holds anything. You choose who may open it: only you, your party, or anyone.' },
+    stockpile: { name: 'Stockpile', store: { cap: 400 }, needs: { plank: 4, log: 1 }, r: 0.7, h: 0.7, desc: 'Settlers bring what they gather and harvest here. F takes everything that fits in your bags.' },
     farm_plot: { name: 'Farm Plot', needs: {}, r: 0.6, h: 0.05, piece: 'plot', shape: 'plot', instant: true, tool: 'hoe', desc: 'Till a 1.2 m square of soil with a hoe. Then plant seeds in it with F.' },
     brick_kiln: { name: 'Brick Kiln', needs: { clay: 10, stone: 8 }, r: 0.85, h: 1.5, desc: 'Fires bricks and roof tiles. Burns branches and logs.' },
     furnace: { name: 'Furnace', needs: { brick: 12, clay: 4, stone: 4 }, r: 0.8, h: 1.7, desc: 'Smelts iron ore into iron bars. Burns branches and logs.' },

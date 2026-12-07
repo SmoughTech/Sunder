@@ -356,7 +356,7 @@ defItem('roof_tile', { name: 'Roof Tile', slot: null, cat: 'Building', desc: 'Fi
 defItem('iron_ore', { name: 'Iron Ore', slot: null, cat: 'Resource', desc: 'Mined from rusty boulders on cliffs and slopes. Smelt it in a furnace.' });
 defItem('iron_bar', { name: 'Iron Bar', slot: null, cat: 'Metal', desc: 'Smelted iron. Forge it into tools, weapons and armor at an anvil.' });
 defItem('stone', { name: 'Stone', slot: null, cat: 'Resource', desc: 'Found on the ground or broken off boulders with a pickaxe.' });
-defItem('branch', { name: 'Branch', slot: null, cat: 'Carried', desc: 'Carried in your arms, up to 12.' });
+defItem('branch', { name: 'Branch', slot: null, cat: 'Resource', desc: 'Sticks for tools, fires and building. Stack 20 per slot; store them in a barrel of sticks.' });
 defItem('log', { name: 'Log', slot: null, cat: 'Carried', desc: 'Carried in both arms, one at a time.' });
 defItem('bag', { name: 'Bag', slot: null, cat: 'Container', desc: 'Dropped on death.' });
 defItem('fiber', { name: 'Plant Fiber', slot: null, cat: 'Resource', desc: 'Gathered from tall fiber grass. Woven into clothes and torches.' });

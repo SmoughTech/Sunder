@@ -172,6 +172,12 @@ function structModel(type, ghost, frac, d) {
     g.add(mk(cyl(0.05, 0.06, 3.2, 6), m(0x5a3f28), 0, 1.6, 0)); { const arm = mk(cyl(0.025, 0.025, 1.1, 5), m(0x5a3f28), 0.5, 3.0, 0); arm.rotation.z = Math.PI / 2; g.add(arm); }
     const fl = mk(box(0.9, 1.3, 0.02), m(0x8a2a22), 0.5, 2.3, 0); g.add(fl); if (!ghost) { g.add(mk(box(0.5, 0.5, 0.025), mat(0xd8b850), 0.5, 2.45, 0)); g.userData.flag = fl; }
     for (let i = 0; i < 5; i++) { const a = i / 5 * 6.28; const st = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), m(0x7d7a74), Math.cos(a) * 0.3, 0.06, Math.sin(a) * 0.3); st.scale.set(0.1, 0.08, 0.1); g.add(st); }
+  } else if (type === 'stick_barrel' || type === 'rock_box' || type === 'log_pallet' || type === 'chest') {
+    const B = SH.BUILDS[type], n = d && d.inv ? Object.values(d.inv).reduce((a, k) => a + k, 0) : 0, f = ghost ? 0 : n / B.store.cap;
+    if (type === 'stick_barrel') { g.add(mk(cyl(0.36, 0.32, 0.95, 12), m(0x7a5a38), 0, 0.475, 0)); for (const y of [0.18, 0.78]) g.add(mk(cyl(0.37, 0.37, 0.05, 12, true), m(0x3a3a3e), 0, y, 0)); for (let i = 0; i < Math.ceil(f * 14); i++) { const a = i * 2.4, r = 0.08 + (i % 3) * 0.08, st = mk(cyl(0.02, 0.025, 0.9, 5), mat(0x6a4a30), Math.cos(a) * r, 0.9, Math.sin(a) * r); st.rotation.set(Math.sin(a) * 0.2, 0, Math.cos(a) * 0.2); g.add(st); } }
+    else if (type === 'rock_box') { g.add(mk(box(0.9, 0.1, 0.9), m(0x8a6a44), 0, 0.05, 0)); for (const [x, z, w, dd] of [[0, 0.42, 0.9, 0.06], [0, -0.42, 0.9, 0.06], [0.42, 0, 0.06, 0.9], [-0.42, 0, 0.06, 0.9]]) g.add(mk(box(w, 0.5, dd), m(0x7a5a38), x, 0.3, z)); for (let i = 0; i < Math.ceil(f * 12); i++) { const s2 = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x8a8780, { rough: 0.95 }), -0.25 + (i % 3) * 0.25, 0.18 + Math.floor(i / 9) * 0.14, -0.25 + (Math.floor(i / 3) % 3) * 0.25); s2.scale.set(0.13, 0.1, 0.12); g.add(s2); } }
+    else if (type === 'log_pallet') { g.add(mk(box(1.8, 0.12, 1.2), m(0x8a6a44), 0, 0.06, 0)); for (const x of [-0.85, 0.85]) g.add(mk(box(0.1, 0.5, 1.2), m(0x6a4a2a), x, 0.3, 0)); const nl = ghost ? 0 : n; for (let i = 0; i < nl; i++) { const row = Math.floor(i / 4), col = i % 4; const lg = mk(cyl(0.16, 0.17, 1.6, 9), mat(0x5a3f28, { rough: 1 }), 0, 0.28 + row * 0.3, -0.45 + col * 0.3 + (row % 2) * 0.15); lg.rotation.z = Math.PI / 2; g.add(lg); } }
+    else { const ch = resourceModel('chest'); if (ghost) ch.traverse(o => { if (o.isMesh) o.material = GHOST_MAT; }); g.add(ch); }
   } else if (type === 'stockpile') {
     g.add(mk(box(1.3, 0.12, 1.0), m(0x8a6a44), 0, 0.06, 0)); for (const x of [-0.6, 0.6]) g.add(mk(box(0.08, 0.7, 1.0), m(0x6a4a2a), x, 0.4, 0));
     if (!ghost && d && d.inv) { const n = Object.values(d.inv).reduce((a, k) => a + k, 0), ids = Object.keys(d.inv).filter(k => !/seed/.test(k)).slice(0, 6);
@@ -194,7 +200,7 @@ const Structs = {
     let s = this.map.get(d.id); const B = SH.BUILDS[d.type]; if (!B) return;
     const piece = !!(B.piece || d.type === 'bed');
     const frac = d.built ? 1 : Object.keys(B.needs).reduce((a, k) => a + Math.min(B.needs[k], (d.have || {})[k] || 0), 0) / Object.values(B.needs).reduce((a, n) => a + n, 0);
-    const mkey = d.type === 'farm_plot' ? (d.crop || '') + ':' + Math.floor((d.g || 0) * 4) + ':' + (d.wet ? 1 : 0) : d.type === 'campfire' ? (d.pot ? 'pot' : '') : d.type === 'stockpile' && d.inv ? Object.keys(d.inv).join(',') + ':' + Math.ceil(Object.values(d.inv).reduce((a, k) => a + k, 0) / 6) : '';
+    const mkey = d.type === 'farm_plot' ? (d.crop || '') + ':' + Math.floor((d.g || 0) * 4) + ':' + (d.wet ? 1 : 0) : d.type === 'campfire' ? (d.pot ? 'pot' : '') : SH.BUILDS[d.type] && SH.BUILDS[d.type].store && d.type !== 'stockpile' ? 'n' + Math.ceil((d.inv ? Object.values(d.inv).reduce((a, k) => a + k, 0) : 0) / (SH.BUILDS[d.type].store.cap / 6)) : d.type === 'stockpile' && d.inv ? Object.keys(d.inv).join(',') + ':' + Math.ceil(Object.values(d.inv).reduce((a, k) => a + k, 0) / 6) : '';
     if (s && (s.built !== !!d.built || s.mkey !== mkey || (piece && !d.built && Math.abs(frac - s.frac) > 1e-3))) { this.drop(s); s = null; }
     if (!s) {
       const obj = structModel(d.type, !d.built, frac, d); obj.position.set(d.x, d.y || 0, d.z); obj.rotation.y = d.rot || 0; scene.add(obj);
@@ -204,9 +210,9 @@ const Structs = {
       this.map.set(d.id, s);
     }
     if (piece && s.built && (s.open !== !!d.open || !s.cols.length)) { s.open = !!d.open; for (const o of s.cols) Col.removeBox(o); s.cols = []; for (const b of SH.pieceBoxes(d.type, d.x, d.z, d.rot, d.y || 0, d.fd || 0)) if (!(b.door && s.open)) s.cols.push(Col.addBox(b)); }
-    Object.assign(s, { have: d.have || {}, fuel: d.fuel || 0, slots: d.slots || [], owner: d.owner, crop: d.crop || null, g: d.g || 0, wet: !!d.wet, inv: d.inv || null, pop: d.pop || 0, pot: !!d.pot, at: performance.now() / 1000 });
+    Object.assign(s, { have: d.have || {}, fuel: d.fuel || 0, slots: d.slots || [], owner: d.owner, crop: d.crop || null, g: d.g || 0, wet: !!d.wet, inv: d.inv || null, pop: d.pop || 0, pot: !!d.pot, perm: d.perm || null, at: performance.now() / 1000 });
     if (s.obj.userData.embers) s.obj.userData.embers.visible = s.fuel > 0;
-    if (UI.fireId === s.id) UI.renderFire();
+    if (UI.fireId === s.id) UI.renderFire(); if (UI.storeId === s.id) UI.renderStore();
   },
   drop(s) { scene.remove(s.obj); if (s.col) Col.remove(s.col); for (const o of s.cols || []) Col.removeBox(o); Town.faders = Town.faders.filter(f => f.sid !== s.id); this.map.delete(s.id); },
   remove(id) { const s = this.map.get(id); if (!s) return; this.drop(s); if (UI.fireId === id) UI.closeFire(); },

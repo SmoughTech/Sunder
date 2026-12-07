@@ -495,6 +495,7 @@ function interactPrompt(c, y) {
       else if (!CR) t = seed ? `<kbd>F</kbd> Plant ${ITEMS[seed.id].name.toLowerCase()}` : 'Farm plot: you need seeds (wild carrots, onions and fiber grass drop them)';
       else t = `${CR.name}: ${Math.floor(g * 100)}% grown · ${s.wet ? 'wet soil' : 'dry soil (water it to grow faster)'}`;
       put(d + 0.3, t); continue; }
+    if (s.hp != null && s.mhp) { const b0 = SH.pieceBoxes(s.type, s.x, s.z, s.rot)[0]; if (b0) { const d = Math.hypot(c.pos.x - clamp(c.pos.x, b0.x0, b0.x1), c.pos.z - clamp(c.pos.z, b0.z0, b0.z1)); if (d < 2.2) put(d + 0.6, `${SH.BUILDS[s.type].name}: <b style="color:${s.hp < s.mhp * 0.35 ? '#ff8070' : '#f3d998'}">${s.hp} / ${s.mhp}</b> (it mends at dawn)`); } }
     for (const b of SH.pieceBoxes(s.type, s.x, s.z, s.rot)) { const d = Math.hypot(c.pos.x - clamp(c.pos.x, b.x0, b.x1), c.pos.z - clamp(c.pos.z, b.z0, b.z1)); if (b.door && d < 1.5) put(d - 0.1, `<kbd>F</kbd> ${s.open ? 'Close' : 'Open'} the ${SH.BUILDS[s.type].shape === 'gate' ? 'gate' : 'door'}`); if (s.type === 'bed' && d < 1.1) { const who = s.bh && s.bh !== Net.name ? s.bh : (!s.bh && s.owner && s.owner !== Net.name ? s.owner : ''); put(d, `<kbd>F</kbd> Sleep${who ? ` in ${who}'s bed` : ' (heals you, and you wake up here after dying)'}${(!s.owner || s.owner === Net.name) ? ' · <kbd>N</kbd> Assign bed' : ''}`); UI.bedNear = s.id; } }
   }
   for (const e of Net.chars.values()) {

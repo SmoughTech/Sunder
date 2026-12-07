@@ -50,6 +50,7 @@ const Dungeons = {
     if (inD) for (const o of this.list.values()) for (const t of o.torches) ts.push(t); ts.sort((a, b) => a.distanceToSquared(c.pos) - b.distanceToSquared(c.pos));
     this.lights.forEach((l, i) => { const t = ts[i]; if (t && t.distanceTo(c.pos) < 30) { l.position.copy(t); l.intensity = 1.6 + Math.sin(G.time * 9 + i) * 0.15; } else l.intensity = 0; });
     for (const C of this.crowd || []) { if (!inD) break; const hype = C.cheerUntil > G.time ? 1 : 0.15; for (const p of C.people) { const yy = p.y + Math.max(0, Math.sin(G.time * (hype > 0.5 ? 9 : 3) + p.ph)) * 0.25 * hype; C.m4.makeTranslation(p.x, yy, p.z); C.im.setMatrixAt(p.i, C.m4); C.m4.makeTranslation(p.x, yy + 0.6, p.z); C.ih.setMatrixAt(p.i, C.m4); } C.im.instanceMatrix.needsUpdate = true; C.ih.instanceMatrix.needsUpdate = true; }
+    if (Structs.shaking) for (const s of Structs.shaking) { s.shakeT -= dt; if (s.shakeT <= 0 || !s.obj) { if (s.obj) s.obj.position.set(s.x, s.y, s.z); Structs.shaking.delete(s); } else s.obj.position.set(s.x + rand(-0.05, 0.05), s.y, s.z + rand(-0.05, 0.05)); }
     Portals.update(dt);
   }
 };

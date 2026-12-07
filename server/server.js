@@ -111,7 +111,7 @@ function start(opts = {}) {
   function addPieceBoxes(st) { st.boxes = S.pieceBoxes(st.type, st.x, st.z, st.rot, st.y || 0, st.fd || 0).map(b => Object.assign({ ob: 'box', sid: st.id }, b)); for (const b of st.boxes) gridAdd(b); }
   function boxLive(o) { if (!o.sid) return true; const st = W.structs.get(o.sid); return !!(st && st.built && st.boxes && st.boxes.includes(o) && !(o.door && st.open)); }
   const isPiece = st => !!(BUILDS[st.type] && (BUILDS[st.type].piece || st.type === 'bed'));
-  function structOut(st) { return { bh: st.type === 'bed' ? bedHolder(st) : undefined, id: st.id, type: st.type, x: r2(st.x), y: r2(st.y || 0), z: r2(st.z), rot: r2(st.rot), built: st.built ? 1 : 0, have: st.have, fuel: Math.round(st.fuel), slots: st.slots.map(sl => ({ id: sl.id, n: sl.n || 1, t: r2(sl.t), out: sl.out || null })), owner: st.owner, open: st.open ? 1 : 0, slot: st.slot, fd: st.fd || 0, pot: st.pot ? 1 : 0, crop: st.crop || null, g: r2(st.g || 0), wet: st.wetT > 0 ? 1 : 0, inv: st.inv || undefined, perm: st.perm || undefined, pop: st.settlers ? st.settlers.length : undefined }; }
+  function structOut(st) { return { hp: st.hp != null ? Math.max(0, Math.round(st.hp)) : undefined, mhp: st.hp != null ? structMaxHp(st) : undefined, bh: st.type === 'bed' ? bedHolder(st) : undefined, id: st.id, type: st.type, x: r2(st.x), y: r2(st.y || 0), z: r2(st.z), rot: r2(st.rot), built: st.built ? 1 : 0, have: st.have, fuel: Math.round(st.fuel), slots: st.slots.map(sl => ({ id: sl.id, n: sl.n || 1, t: r2(sl.t), out: sl.out || null })), owner: st.owner, open: st.open ? 1 : 0, slot: st.slot, fd: st.fd || 0, pot: st.pot ? 1 : 0, crop: st.crop || null, g: r2(st.g || 0), wet: st.wetT > 0 ? 1 : 0, inv: st.inv || undefined, perm: st.perm || undefined, pop: st.settlers ? st.settlers.length : undefined }; }
   function plantOut(p) { return [p.id, p.type, p.x, p.z, p.ripe ? 1 : 0]; }
   function addTree(t) {
     const n = TREE_TYPES[t.type].branches;
@@ -128,7 +128,7 @@ function start(opts = {}) {
     if (!savePath) return;
     try {
       const data = {
-        v: 1, tv: 1, seed: W.seed, time: W.time, dayLen: W.dayLen, nextId: W.nextId, rockGoal: W.rockGoal || 0, progress: W.progress || {}, accounts: W.accounts || {},
+        v: 1, tv: 1, nightN: W.nightN || 0, seed: W.seed, time: W.time, dayLen: W.dayLen, nextId: W.nextId, rockGoal: W.rockGoal || 0, progress: W.progress || {}, accounts: W.accounts || {},
         trees: [...W.trees.values()].map(t => ({ id: t.id, x: t.x, z: t.z, type: t.type, h: t.h, r: t.r, st: t.st, hp: t.hp, fallDir: t.fallDir, br: t.br, logs: t.logs, logHits: t.logHits })),
         rocks: [...W.rocks.values()].map(r => ({ id: r.id, x: r.x, z: r.z, s: r.s, rot: r.rot, hp: r.hp })),
         items: [...W.items.values()].map(i => ({ id: i.id, type: i.type, x: i.x, y: i.y, z: i.z, ry: i.ry, inv: i.inv, owner: i.owner, ownerName: i.ownerName, ownerFlagged: i.ownerFlagged, ttl: i.exp ? Math.max(1, i.exp - W.clock) : undefined, left: i.type === 'bag' ? Math.max(1, (i.life || BAG_LIFE) - (W.clock - (i.born || 0))) : undefined })),
@@ -147,7 +147,7 @@ function start(opts = {}) {
       const d = JSON.parse(fs.readFileSync(savePath, 'utf8'));
       if (!d.tv) { log('save is from before terrain (v0.8); starting a fresh world'); return false; }
       S.setTerrain(S.genTerrain(d.seed)); terrainNav = null;
-      W.seed = d.seed; W.time = d.time; W.dayLen = d.dayLen || 1200; W.nextId = d.nextId; W.rockGoal = d.rockGoal || 0; W.profiles = d.profiles || {}; W.progress = d.progress || {}; W.accounts = d.accounts || {};
+      W.seed = d.seed; W.nightN = d.nightN || 0; W.time = d.time; W.dayLen = d.dayLen || 1200; W.nextId = d.nextId; W.rockGoal = d.rockGoal || 0; W.profiles = d.profiles || {}; W.progress = d.progress || {}; W.accounts = d.accounts || {};
       for (const t of d.trees) addTree(t); for (const r of d.rocks) addRock(r);
       for (const i of d.items) { const it = spawnItem(i.type, i.x, i.y, i.z, 0, 0, 0, i.id, true, true); it.ry = i.ry || 0; if (i.ttl) it.exp = W.clock + i.ttl; if (i.inv) { it.inv = i.inv; it.owner = i.owner; it.ownerName = i.ownerName; it.ownerFlagged = i.ownerFlagged; } if (i.type === 'bag') { it.life = BAG_LIFE; it.born = W.clock - (BAG_LIFE - Math.min(BAG_LIFE, i.left || BAG_LIFE)); } }
       if (d.plants) loadPlants(d.plants, true); else loadPlants(S.genWorld(W.seed).plants);
@@ -1712,13 +1712,72 @@ function start(opts = {}) {
     for (const c of W.chars.values()) if (c.alive && c.equip.off === 'torch' && Math.hypot(c.x - x, c.z - z) < r - 4) return true;
     return false;
   }
+  /* ---------------- blood moon: every few nights the dead march on settlements ---------------- */
+  const BM = { every: 5, waves: 3, gap: 75 };
+  const structMaxHp = st => { const B = BUILDS[st.type]; if (!B || B.piece !== 'edge') return 0; return Math.round((B.h > 2 ? 400 : 120) * (B.mat === 'brick' ? 2.2 : 1)); };
+  function startBlood() {
+    W.blood = { raids: [] }; W.forceBlood = false;
+    broadcastMsg('The moon rises red. Tonight the dead march on the settlements: light fires, close your gates and stand together.', 'bad'); ev({ k: 'blood', on: 1 });
+    for (const c of W.chars.values()) if (c.kind === 'player') c.youDirty = true;
+    for (const b of banners()) { const P = partyOf(b.owner); if (!settlerOnline(b.owner) && !(P && [...P.members].some(n => settlerOnline(n)))) continue; W.blood.raids.push({ b, wave: 0, next: W.clock + 25, mobs: [], done: false, killed: 0 }); const o = settlerOnline(b.owner); if (o) o.msg('Your settlement will be attacked tonight. Three waves are coming.', 'bad'); }
+  }
+  function endBlood() {
+    if (!W.blood) return; W.blood = null; ev({ k: 'blood', on: 0 }); broadcastMsg('The blood moon sets.', 'info');
+    for (const c of W.chars.values()) if (c.kind === 'player') c.youDirty = true;
+    for (const st of W.structs.values()) if (st.hp != null) { st.hp = null; ev({ k: 'struct', s: structOut(st) }); }
+  }
+  const defendersOf = b => [...W.chars.values()].filter(p => p.kind === 'player' && p.alive && Math.hypot(p.x - b.x, p.z - b.z) < S.SETTLE.r + 25);
+  function spawnRaidWave(R) {
+    const b = R.b, def = defendersOf(b).length, n = Math.min(16, 4 + 2 * def + R.wave * 2), groups = 2 + (R.wave > 0 ? 1 : 0);
+    const pool = Object.keys(NIGHT).map(k => [k, NIGHT[k].w * (NIGHT[k].tier <= 1 ? 1 : 0.5 + R.wave * 1.2)]), tot = pool.reduce((a, q) => a + q[1], 0);
+    let made = 0;
+    for (let g = 0; g < groups; g++) { const a0 = rand(0, 6.28);
+      for (let i = 0; i < Math.ceil(n / groups) && made < n; i++) { let spot = null;
+        for (let k = 0; k < 14 && !spot; k++) { const a = a0 + rand(-0.35, 0.35), d = S.SETTLE.r + rand(6, 14), x = b.x + Math.cos(a) * d, z = b.z + Math.sin(a) * d; if (Math.abs(x) > HALF - 6 || Math.abs(z) > HALF - 6 || Math.hypot(x, z) < Z.townR || freeAt(x, z) === null || S.waterDepth(x, z) > 0.2) continue; spot = { x, z }; }
+        if (!spot) continue; let rr = Math.random() * tot, kind = 'zombie'; for (const [k, w] of pool) { rr -= w; if (rr <= 0) { kind = k; break; } }
+        const m = spawnNpc(kind, spot.x, spot.z, null); m.raid = R; m.ai.post = [b.x, b.z, 0]; m.ai.range = 30; m.ai.leash = 300; m.rpos = { x: m.x, z: m.z, t: W.clock }; R.mobs.push(m.id); made++; ev({ k: 'zdust', x: r2(spot.x), z: r2(spot.z), rise: 1 }); } }
+    if (!made) { R.next = W.clock + 5; return; } R.wave++; R.next = W.clock + BM.gap;
+    for (const p of defendersOf(b)) p.msg(R.wave < BM.waves ? `Blood moon: wave ${R.wave} of ${BM.waves} is at the gates (${made}).` : `Blood moon: the last wave is here (${made}).`, 'bad', 'raid');
+  }
+  /* raiders that are stuck at a wall, fence or closed door break it down */
+  function raidBash(m) {
+    const R = m.raid, b = R.b; const p = m.rpos; if (W.clock - p.t < 1.4) return; const moved = Math.hypot(m.x - p.x, m.z - p.z); m.rpos = { x: m.x, z: m.z, t: W.clock };
+    const t = m.ai.target; const goal = t && t.alive ? t : b; if (moved > 0.5 || Math.hypot(goal.x - m.x, goal.z - m.z) < 2.2) { m.bashing = null; return; }
+    let best = null, bd = 2.4; for (const st of W.structs.values()) { if (!st.built || !structMaxHp(st) || Math.abs(st.x - m.x) > 4 || Math.abs(st.z - m.z) > 4) continue; for (const o of st.boxes || []) { const qx = clamp(m.x, o.x0, o.x1), qz = clamp(m.z, o.z0, o.z1), d = Math.hypot(m.x - qx, m.z - qz); if (d < bd) { bd = d; best = st; } } }
+    m.bashing = best; if (best) m.rpos.t = W.clock - 1.0;
+  }
+  function stepRaidBash(dt) {
+    if (!W.blood) return;
+    for (const R of W.blood.raids) for (const id of R.mobs) { const m = W.chars.get(id); if (!m || !m.alive || m.state !== 'active') continue; raidBash(m); const st = m.bashing; if (!st || !W.structs.has(st.id)) { m.bashing = null; continue; }
+      if ((m.bashAt || 0) > W.clock) continue; m.bashAt = W.clock + rand(1.1, 1.5); m.faceYaw = m.yaw = Math.atan2(st.x - m.x, st.z - m.z); m.dx = m.dz = 0;
+      const mx = structMaxHp(st); st.hp = (st.hp == null ? mx : st.hp) - 10 * (m.dmgMul || 1) * (m.night === 'abomination' ? 3 : 1); ev({ k: 'bash', id: st.id, a: m.id, x: r2(st.x), z: r2(st.z) });
+      if (st.hp <= 0) breakStruct(st); else if (Math.random() < 0.35) ev({ k: 'struct', s: structOut(st) }); }
+  }
+  function breakStruct(st) {
+    const B = BUILDS[st.type]; W.structs.delete(st.id); NAV.dirty = true; ev({ k: 'sgone', id: st.id }); ev({ k: 'thud', x: r2(st.x), z: r2(st.z), big: 1 });
+    for (const [k, n] of Object.entries(B.needs)) { const r = Math.floor(n / 3); for (let i = 0; i < Math.min(r, 4); i++) spawnItem(k, st.x + rand(-0.8, 0.8), 0.5, st.z + rand(-0.8, 0.8), rand(-1, 1), 1.5, rand(-1, 1)); }
+    const o = st.owner && settlerOnline(st.owner); if (o) o.msg(`The dead broke through your ${B.name.toLowerCase()}!`, 'bad', 'broke');
+  }
+  function stepBlood() {
+    const night = isNight(); if (W.wasNightBM === undefined) W.wasNightBM = night;
+    if (night && !W.wasNightBM) { W.wasNightBM = true; W.nightN = (W.nightN || 0) + 1; if (W.forceBlood || W.nightN % BM.every === 0) startBlood(); }
+    else if (!night && W.wasNightBM) { W.wasNightBM = false; endBlood(); }
+    if (!W.blood) return;
+    for (const R of W.blood.raids) { if (R.done) continue; R.mobs = R.mobs.filter(id => { const m = W.chars.get(id); return m && m.alive; });
+      if (!W.structs.has(R.b.id)) { R.done = true; continue; }
+      const near = defendersOf(R.b).length;
+      if (R.wave < BM.waves) { if (!R.mobs.length && R.wave > 0 && R.next - W.clock > 15) R.next = W.clock + 15; if (W.clock >= R.next) { if (near) spawnRaidWave(R); else R.next = W.clock + 10; } continue; }
+      if (!R.mobs.length) { R.done = true; const b = R.b; const loot = [{ id: 'gold_coin', n: randi(20, 40) + 10 * near }]; const pots = ['potion_night', 'potion_tide', 'potion_swift', 'potion_iron']; loot.push({ id: pick(pots), n: 1 }); if (Math.random() < 0.3) loot.push({ id: pick(['essence_c1', 'essence_i1', 'essence_c2', 'essence_i2']), n: 1 });
+        lootBag(b.x + 1.5, b.z + 1.5, loot, 'Blood moon spoils'); broadcastMsg(`${b.owner}'s settlement held against the blood moon!`, 'good'); for (const p of defendersOf(b)) { gainXp(p, 150, 'raid'); p.msg('You held the settlement! The spoils are by the banner.', 'good'); } }
+    }
+  }
   function stepZombies() {
     const zs = [...W.chars.values()].filter(c => c.zombie && c.alive && !c.dun);
     if (!isNight()) { for (const z of zs) { if (z.dun) continue; if (![...W.chars.values()].some(p => p.kind === 'player' && p.alive && Math.hypot(p.x - z.x, p.z - z.z) < 35)) { removeChar(z); continue; } z.hp -= 25; z.youDirty = true; ev({ k: 'zdust', x: r2(z.x), z: r2(z.z), burn: 1 }); if (z.hp <= 0) die(z, 'sun', 0, 0, 1); } return; }
-    if (zs.length >= Z.max) return;
+    const bm = W.blood ? 1 : 0; if (zs.filter(z => !z.raid).length >= Z.max) return;
     for (const p of W.chars.values()) {
-      if (p.kind !== 'player' || !p.alive || p.state === 'dead' || p.x > S.DUN.x || Math.hypot(p.x, p.z) < Z.townR || Math.random() > Z.chance) continue;
-      if (zs.filter(z => Math.hypot(z.x - p.x, z.z - p.z) < 40).length >= Z.perPlayer) continue;
+      if (p.kind !== 'player' || !p.alive || p.state === 'dead' || p.x > S.DUN.x || Math.hypot(p.x, p.z) < Z.townR || Math.random() > Z.chance * (1 + bm)) continue;
+      if (zs.filter(z => !z.raid && Math.hypot(z.x - p.x, z.z - p.z) < 40).length >= Z.perPlayer + 3 * bm) continue;
       let spot = null; for (let k = 0; k < 12 && !spot; k++) { const a = rand(0, 6.28), d = rand(Z.near[0], Z.near[1]); const x = clamp(p.x + Math.cos(a) * d, -HALF + 6, HALF - 6), z = clamp(p.z + Math.sin(a) * d, -HALF + 6, HALF - 6);
         if (Math.hypot(x, z) < Z.townR || freeAt(x, z) === null || S.waterDepth(x, z) > 0.2 || lightNear(x, z, Z.lightR)) continue; let ok = true;
         for (const st of W.structs.values()) if (st.type === 'town_banner' && Math.hypot(st.x - x, st.z - z) < S.SETTLE.r + 6) ok = false; for (const q of W.pois || []) if (Math.hypot(q.x - x, q.z - z) < 20) ok = false; if (ok) spot = { x, z }; }
@@ -2317,7 +2376,7 @@ function start(opts = {}) {
       else { p.cards.push(id); c.msg(`${S.CARDS[id].name}: ${S.CARDS[id].desc}.`, 'good'); }
       p.draws--; p.hand = null; recalc(c); if (h.cls) { const A = S.ABIL[S.CLASS_ABIL[id]]; c.msg(`New ability on Z: ${A.name}. ${A.desc}`, 'good'); } return sendProg(c); }
   }
-  function youOut(c) { return { t: 'you', id: c.id, hp: Math.max(0, Math.round(c.hp)), maxHp: c.maxHp, inv: c.inv, equip: c.equip, carry: c.carry, flag: Math.ceil(c.flagT), dead: !c.alive, st: c.state, fxs: (c.fx || []).filter(f => f.show && f.until > W.clock).map(f => [f.show, Math.ceil(f.until - W.clock), f.flag || '']), missing: [...c.missing], bleed: c.bleed > 0 ? 1 : 0, arrows: c.arrows ? c.arrows.length : 0, grave: graveOut(c), admin: c.admin, buff: c.buff ? { id: c.buff.id, left: Math.ceil(c.buff.until - W.clock), t: c.buff.t } : null, rl: timerOut(c), fed: Math.round(c.fed == null ? 100 : c.fed), ab: abilOut(c), night: isNight() ? 1 : 0, blood: c.blood || 0, grab: c.grab ? 1 : 0, held: c.heldBy ? 1 : 0 }; }
+  function youOut(c) { return { t: 'you', id: c.id, hp: Math.max(0, Math.round(c.hp)), maxHp: c.maxHp, inv: c.inv, equip: c.equip, carry: c.carry, flag: Math.ceil(c.flagT), dead: !c.alive, st: c.state, bm: W.blood ? 1 : 0, fxs: (c.fx || []).filter(f => f.show && f.until > W.clock).map(f => [f.show, Math.ceil(f.until - W.clock), f.flag || '']), missing: [...c.missing], bleed: c.bleed > 0 ? 1 : 0, arrows: c.arrows ? c.arrows.length : 0, grave: graveOut(c), admin: c.admin, buff: c.buff ? { id: c.buff.id, left: Math.ceil(c.buff.until - W.clock), t: c.buff.t } : null, rl: timerOut(c), fed: Math.round(c.fed == null ? 100 : c.fed), ab: abilOut(c), night: isNight() ? 1 : 0, blood: c.blood || 0, grab: c.grab ? 1 : 0, held: c.heldBy ? 1 : 0 }; }
   /* what the reload wheel shows: [seconds left, full time] for a reload, a bow nock or a spell cooldown */
   function timerOut(c) { const w = c.w; if (!c.loaded && c.reloadT > 0) return [r2(c.reloadT), c.reloadTot || w.reload || c.reloadT]; if (c.nockT > 0) return [r2(c.nockT), c.nockTot || w.nock || c.nockT]; if (c.cd > 0 && w.ranged === 'wand') return [r2(c.cd), c.cdTot || w.cd || c.cd]; return null; }
   function spawnPlayer(cl) {
@@ -2415,6 +2474,7 @@ function start(opts = {}) {
         const left = invAdd(c, a0, Math.min(99, parseInt(args[1]) || 1)); return out(left ? `Inventory full (${left} not given).` : `Gave ${a0}.`);
       }
       case 'heal': if (c && c.alive) { c.hp = c.maxHp; c.missing.clear(); c.bleed = 0; if (c.state === 'down' || c.state === 'kd') { c.state = 'active'; c.youDirty = true; ev({ k: 'up', t: c.id }); } lookChanged(c); ev({ k: 'heal', id: c.id }); return out('Healed.'); } return out('You need to be alive.');
+      case 'bloodmoon': { if (W.blood) { endBlood(); return out('Blood moon ended.'); } W.forceBlood = true; if (isNight()) W.wasNightBM = false; else { W.time = 20.6; sendTime(); } return out('The blood moon rises.'); }
       case 'time': { const h = parseFloat(a0); if (!(h >= 0 && h < 24)) return out('Usage: time <0-24>'); W.time = h; sendTime(); return out(`Time set to ${h}:00.`); }
       case 'daylen': { const m = parseFloat(a0); if (!(m >= 1 && m <= 240)) return out('Usage: daylen <minutes 1-240>'); W.dayLen = m * 60; sendTime(); return out(`A full day now lasts ${m} minutes.`); }
       case 'bag': { if (!c) return out('No character.'); const L = [...W.items.values()].filter(i => i.type === 'bag' && i.ownerName === c.name && !i.chest).sort((p, q) => (q.born || 0) - (p.born || 0)); if (!L.length) return out('You have no loot bag lying around.'); const b = L[0], f = frontPos(c, 0.9); b.x = f.x; b.z = f.z; b.y = S.terrainH(f.x, f.z) + 0.07; b.vx = b.vy = b.vz = 0; b.rest = true; b.born = W.clock; ev({ k: 'item', i: itemOut(b) }); return out(`Brought your bag (${b.inv.length} stacks) to you${L.length > 1 ? `; ${L.length - 1} older bag${L.length > 2 ? 's' : ''} still out there` : ''}.`); }
@@ -2559,7 +2619,8 @@ function start(opts = {}) {
     }
     stepTrees(dt); stepItems(dt); stepStructs(dt); stepProjectiles(dt);
     if (tickN % 30 === 0) { stepPlants(); stepRocks(); stepFarms(1); }
-    if (tickN % 60 === 1) { townPopulate(); stepSettlements(); stepPOIs(); stepBands(); stepZombies(); stepRaces(); stepDungeons(); }
+    if (tickN % 60 === 1) { townPopulate(); stepSettlements(); stepPOIs(); stepBands(); stepZombies(); stepBlood(); stepRaces(); stepDungeons(); }
+    if (tickN % 8 === 3) stepRaidBash();
     if (tickN % 30 === 7) partySync();
     stepRings();
     if (tickN % 600 === 7) wildlifePopulate(false);
@@ -2620,7 +2681,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); clearInterval(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { clearInterval(loop); save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
+  return { stop, port, world: W, save, _debug: { freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 
 module.exports = { start, VERSION };

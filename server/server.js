@@ -57,7 +57,7 @@ function start(opts = {}) {
   const serverName = opts.name || process.env.SERVER_NAME || 'Sunder server';
   const log = opts.log || ((...a) => console.log('[sunder]', ...a));
 
-  const W = { seed: 0, time: 8, dayLen: 1200, trees: new Map(), rocks: new Map(), items: new Map(), chars: new Map(), plants: new Map(), structs: new Map(), nextId: 1, events: [], fear: [], clock: 0, profiles: {}, beds: {} };
+  const W = { graves: {}, seed: 0, time: 8, dayLen: 1200, trees: new Map(), rocks: new Map(), items: new Map(), chars: new Map(), plants: new Map(), structs: new Map(), nextId: 1, events: [], fear: [], clock: 0, profiles: {}, beds: {} };
   const clients = new Set();
   const grid = new Map(); const GC = 4;
   const gkey = (x, z) => (Math.floor(x / GC) + 1000) * 4096 + (Math.floor(z / GC) + 1000);
@@ -152,7 +152,7 @@ function start(opts = {}) {
       for (const i of d.items) { const it = spawnItem(i.type, i.x, i.y, i.z, 0, 0, 0, i.id, true, true); it.ry = i.ry || 0; if (i.ttl) it.exp = W.clock + i.ttl; if (i.inv) { it.inv = i.inv; it.owner = i.owner; it.ownerName = i.ownerName; it.ownerFlagged = i.ownerFlagged; } if (i.type === 'bag') { it.life = BAG_LIFE; it.born = W.clock - (BAG_LIFE - Math.min(BAG_LIFE, i.left || BAG_LIFE)); } }
       if (d.plants) loadPlants(d.plants, true); else loadPlants(S.genWorld(W.seed).plants);
       if (d.structs) for (const st of d.structs) { if (st.arriveAt) st.arriveAt += W.clock; if (st.settlers) for (const r of st.settlers) r.id = 0; addStruct(st); }
-      W.beds = d.beds || {};
+      W.beds = d.beds || {}; W.graves = {}; { const best = {}; for (const it of W.items.values()) if (it.type === 'bag' && it.owner && !it.chest && (!best[it.owner] || (it.born || 0) > (best[it.owner].born || 0))) best[it.owner] = it; for (const n in best) W.graves[n] = best[n].id; }
       setupTown();
       for (const pt of d.pets || []) { const a = spawnAnimal(pt.sp, pt.x, pt.z, pt.owner); if (a) { a.hp = Math.min(a.maxHp, pt.hp || a.maxHp); a.ai.follow = pt.follow !== false; } }
       log(`loaded world from ${savePath}: ${W.trees.size} trees, ${W.rocks.size} rocks, ${W.items.size} items`); return true;
@@ -169,7 +169,9 @@ function start(opts = {}) {
     W.items.set(it.id, it); if (!rest || W.clock > 0) ev({ k: 'item', i: itemOut(it) }); return it;
   }
   function lootBag(x, z, inv, label) { if (!inv.length) return null; const b = spawnItem('bag', x, 0.6, z, rand(-0.5, 0.5), 1.5, rand(-0.5, 0.5)); b.inv = inv; b.label = label; b.owner = ''; b.ownerName = ''; W.events = W.events.filter(e => !(e.k === 'item' && e.i.id === b.id)); ev({ k: 'item', i: itemOut(b) }); return b; }
-  function removeItem(it) { W.items.delete(it.id); ev({ k: 'igone', id: it.id }); }
+  function removeItem(it) { W.items.delete(it.id); ev({ k: 'igone', id: it.id }); if (it.type === 'bag' && it.ownerName && W.graves[it.ownerName] === it.id) { delete W.graves[it.ownerName]; const o = settlerOnline(it.ownerName); if (o) o.youDirty = true; } }
+  /* where your belongings lie after you died: the newest bag of yours that is still there */
+  function graveOut(c) { const id = W.graves[c.name], b = id && W.items.get(id); if (!b) return null; return { x: r2(b.x), z: r2(b.z), dl: Math.round(Math.max(0, (b.life || BAG_LIFE) - (W.clock - (b.born || W.clock)))), dun: b.x > S.DUN.x ? 1 : 0 }; }
   function stepItems(dt) {
     for (const it of W.items.values()) {
       if (it.exp && W.clock > it.exp) { removeItem(it); continue; }
@@ -263,6 +265,29 @@ function start(opts = {}) {
     const A = a.ammo && S.AMMO[a.ammo]; let back = false; if (A && A.keep > 0 && Math.random() < Math.max(0.5, A.keep)) back = invAdd(c, a.ammo, 1) === 0;
     ev({ k: 'pull', t: c.id, pid: a.pid }); c.youDirty = true;
     c.msg(`You pull out ${a.ammo && /bolt/.test(a.ammo) ? 'a bolt' : 'an arrow'}${back ? ' and keep it' : A ? '. It snapped' : ''}.${c.arrows.length ? ` ${c.arrows.length} still in you.` : ''}`, back ? 'good' : 'info', 'pull');
+  }
+  /* merge partial stacks and order the bag: weapons and tools, gear, ammo, food and medicine, keys, then materials */
+  const SORT_K = { blunt: 0, cut: 0, pierce: 0, tool: 1, wear: 2, ammo: 3, food: 4, med: 4, key: 5, res: 7 };
+  function sortInv(c) {
+    const plain = s => s && Object.keys(s).every(k => k === 'id' || k === 'n'), byId = new Map(), rest = [];
+    for (const s of c.inv) { if (!s) continue; if (plain(s)) byId.set(s.id, (byId.get(s.id) || 0) + s.n); else rest.push(s); }
+    const out = [...rest]; for (const [id, n0] of byId) { const max = (ITEMS[id] && ITEMS[id].stack) || 1; for (let n = n0; n > 0; n -= max) out.push({ id, n: Math.min(max, n) }); }
+    const key = s => { const d = ITEMS[s.id] || {}; return [SORT_K[d.kind] != null ? SORT_K[d.kind] : 6, d.name || s.id]; };
+    out.sort((a, b) => { const A = key(a), B = key(b); return A[0] - B[0] || (A[1] < B[1] ? -1 : A[1] > B[1] ? 1 : (b.n || 0) - (a.n || 0)); });
+    if (out.length > c.inv.length) return c.msg('Your bags are too full to sort.', 'info');
+    c.inv = out.concat(Array(c.inv.length - out.length).fill(null)); c.youDirty = true; c.msg('Inventory sorted.', 'info', 'sort');
+  }
+  /* put what you carry into nearby containers that already hold some of it, or that are made for it (sticks into the stick barrel), never what is on your hotbar */
+  function quickStack(c, keep) {
+    const keepS = new Set(keep); let moved = 0, boxes = 0;
+    for (const st of W.structs.values()) {
+      const B = BUILDS[st.type]; if (!st.built || !B || !B.store || !st.inv || Math.hypot(st.x - c.x, st.z - c.z) > 6 || Math.abs((st.y || 0) - c.y) > 3 || !storeAccess(c, st)) continue;
+      let here = 0;
+      for (const id of new Set([...Object.keys(st.inv), ...(B.store.only || [])])) { if (id === 'log' || (!(st.inv[id] > 0) && !B.store.only) || keepS.has(id) || (B.store.only && !B.store.only.includes(id))) continue; const have = invCount(c, id); if (!have) continue; const room = B.store.cap - storeCount(st); if (room <= 0) break; const n = Math.min(room, have); invTake(c, id, n); st.inv[id] = (st.inv[id] || 0) + n; here += n; }
+      if (here) { moved += here; boxes++; ev({ k: 'struct', s: structOut(st) }); }
+    }
+    if (!moved) return c.msg('Nothing to stack: no chest nearby already holds what you carry.', 'info', 'qstack');
+    c.youDirty = true; c.msg(`Stacked ${moved} item${moved > 1 ? 's' : ''} into ${boxes} container${boxes > 1 ? 's' : ''}.`, 'good', 'qstack');
   }
   function startBandage(c) {
     if (c.state !== 'active' || c.band || c.roll || c.climb) return;
@@ -492,7 +517,7 @@ function start(opts = {}) {
     if (t.kind !== 'player' && !t.companion) { for (const s in t.equip) t.equip[s] = null; t.inv.fill(null); if (killer !== 'sun') lootBag(t.x, t.z, S.rollDrops(S.DROPS[t.night || (t.kind === 'civ' ? 'townsfolk' : t.kind)] || S.DROPS.bandit).filter(q => !(t.dun && /^essence_/.test(q.id))), t.zombie ? `${t.name} remains` : `${t.name}'s loot`); if (t.zombie) { ev({ k: 'zdust', x: r2(t.x), z: r2(t.z) }); return; } const kn = killer ? killer.name : null; broadcastMsg(kn ? `${t.name} was killed by ${kn}` : `${t.name} died`, 'info'); return; }
     const inv = t.inv.filter(Boolean); for (const s in t.equip) if (t.equip[s]) { inv.push({ id: t.equip[s], n: 1 }); t.equip[s] = null; }
     t.inv.fill(null);
-    if (inv.length) { const b = spawnItem('bag', t.x, 0.8, t.z, 0, 1, 0); b.inv = inv; b.owner = t.kind === 'player' ? t.name : null; b.ownerName = t.name; b.ownerFlagged = t.flagT > 0 || t.team === 'bandit'; ev({ k: 'item', i: itemOut(b) }); }
+    if (inv.length) { const b = spawnItem('bag', t.x, 0.8, t.z, 0, 1, 0); b.inv = inv; if (t.kind === 'player') W.graves[t.name] = b.id; b.owner = t.kind === 'player' ? t.name : null; b.ownerName = t.name; b.ownerFlagged = t.flagT > 0 || t.team === 'bandit'; ev({ k: 'item', i: itemOut(b) }); }
     const kn = killer ? killer.name : null;
     broadcastMsg(kn ? `${t.name} was killed by ${kn}` : `${t.name} died`, t.kind === 'player' ? 'bad' : 'info');
     if (t.kind === 'player' && t.client) { delete W.profiles[t.name]; send(t.client, { t: 'dead', by: kn || '' }); }
@@ -1157,6 +1182,8 @@ function start(opts = {}) {
   }
   function invOp(c, m) {
     if (!c.alive) return;
+    if (m.op === 'sort') return sortInv(c);
+    if (m.op === 'qstack') return quickStack(c, Array.isArray(m.keep) ? m.keep.slice(0, 16).map(String) : []);
     if (m.op === 'eat' && Number.isInteger(m.idx)) eat(c, m.idx);
     else if (m.op === 'usekey' && Number.isInteger(m.idx)) useKey(c, m.idx);
     else if (m.op === 'bandage') startBandage(c);
@@ -2286,7 +2313,7 @@ function start(opts = {}) {
       else { p.cards.push(id); c.msg(`${S.CARDS[id].name}: ${S.CARDS[id].desc}.`, 'good'); }
       p.draws--; p.hand = null; recalc(c); if (h.cls) { const A = S.ABIL[S.CLASS_ABIL[id]]; c.msg(`New ability on Z: ${A.name}. ${A.desc}`, 'good'); } return sendProg(c); }
   }
-  function youOut(c) { return { t: 'you', id: c.id, hp: Math.max(0, Math.round(c.hp)), maxHp: c.maxHp, inv: c.inv, equip: c.equip, carry: c.carry, flag: Math.ceil(c.flagT), dead: !c.alive, st: c.state, missing: [...c.missing], bleed: c.bleed > 0 ? 1 : 0, arrows: c.arrows ? c.arrows.length : 0, admin: c.admin, buff: c.buff ? { id: c.buff.id, left: Math.ceil(c.buff.until - W.clock), t: c.buff.t } : null, rl: timerOut(c), fed: Math.round(c.fed == null ? 100 : c.fed), ab: abilOut(c), night: isNight() ? 1 : 0, blood: c.blood || 0, grab: c.grab ? 1 : 0, held: c.heldBy ? 1 : 0 }; }
+  function youOut(c) { return { t: 'you', id: c.id, hp: Math.max(0, Math.round(c.hp)), maxHp: c.maxHp, inv: c.inv, equip: c.equip, carry: c.carry, flag: Math.ceil(c.flagT), dead: !c.alive, st: c.state, missing: [...c.missing], bleed: c.bleed > 0 ? 1 : 0, arrows: c.arrows ? c.arrows.length : 0, grave: graveOut(c), admin: c.admin, buff: c.buff ? { id: c.buff.id, left: Math.ceil(c.buff.until - W.clock), t: c.buff.t } : null, rl: timerOut(c), fed: Math.round(c.fed == null ? 100 : c.fed), ab: abilOut(c), night: isNight() ? 1 : 0, blood: c.blood || 0, grab: c.grab ? 1 : 0, held: c.heldBy ? 1 : 0 }; }
   /* what the reload wheel shows: [seconds left, full time] for a reload, a bow nock or a spell cooldown */
   function timerOut(c) { const w = c.w; if (!c.loaded && c.reloadT > 0) return [r2(c.reloadT), c.reloadTot || w.reload || c.reloadT]; if (c.nockT > 0) return [r2(c.nockT), c.nockTot || w.nock || c.nockT]; if (c.cd > 0 && w.ranged === 'wand') return [r2(c.cd), c.cdTot || w.cd || c.cd]; return null; }
   function spawnPlayer(cl) {
@@ -2458,7 +2485,7 @@ function start(opts = {}) {
   ];
   function resetWorld() {
     W.chars.clear(); projs.length = 0; W.structs.clear(); W.plants.clear(); W.profiles = {}; W.progress = {}; W.events = []; W.fear = [];
-    W.beds = {}; freshWorld((Math.random() * 1e9) | 0); NAV.dirty = true; navBuild(); wildlifePopulate(true);
+    W.beds = {}; W.graves = {}; freshWorld((Math.random() * 1e9) | 0); NAV.dirty = true; navBuild(); wildlifePopulate(true);
     W.accounts = {}; for (const cl of clients) { if (cl.joined) { cl.joined = false; cl.charId = 0; cl.name = null; } if (cl.acct) { send(cl, { t: 'msg', text: 'The world has been reset. Make a new character.', cls: 'info' }); sendChars(cl); } }
     save();
   }

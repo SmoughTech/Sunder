@@ -67,6 +67,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 #invHead{display:flex;align-items:baseline;gap:14px;padding:12px 16px;border-bottom:1px solid var(--line)}
 #invHead .t{font-family:Georgia,serif;font-size:18px;letter-spacing:.12em;color:var(--gold2)}
 #invHead .sub{color:var(--dim);font-size:12px;flex:1}
+#invSort,#invStack{background:none;border:1px solid var(--line);color:var(--ink);height:28px;padding:0 10px;cursor:pointer;border-radius:3px;font-size:12px}#invSort:hover,#invStack:hover{border-color:var(--gold2)}
 #invClose{background:none;border:1px solid var(--line);color:var(--ink);width:28px;height:28px;cursor:pointer;border-radius:3px}
 #invBody{display:flex;gap:16px;padding:16px}
 #doll{position:relative;width:440px;height:430px;flex:none;background:radial-gradient(ellipse at 50% 60%,rgba(217,178,95,.08),transparent 65%);border:1px solid rgba(255,255,255,.05);border-radius:3px}
@@ -155,6 +156,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 #tradePanel .trow{display:flex;align-items:center;gap:6px;font:12px system-ui;color:#e8e0cc}#tradePanel .trow img{width:26px;height:26px}#tradePanel .trow b{margin-left:auto;color:var(--dim)}#tradePanel .tempty{font:11px system-ui;color:var(--dim);padding:6px}#tradePanel .tok{font:600 11px system-ui;color:#9fd08a;height:16px;margin-top:4px}
 #tInv{display:flex;flex-wrap:wrap;gap:4px;padding:4px 12px}#tInv .tslot{position:relative;width:40px;height:40px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.3);cursor:pointer}#tInv .tslot img{width:36px;height:36px;margin:2px}#tInv .tslot b{position:absolute;right:2px;bottom:0;font:600 10px system-ui;color:#fff}#tInv .tslot.on{border-color:var(--gold2);background:rgba(217,178,95,.25)}
 #tradePanel .tbtn{padding:10px 12px;text-align:right;border-top:1px solid rgba(255,255,255,.06)}
+#grave{position:fixed;left:50%;top:14px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:rgba(10,8,12,.62);border:1px solid #6a7a8a;border-radius:3px;padding:4px 11px 4px 8px;font-size:12px;color:#cfe0f0;text-shadow:0 1px 2px #000;pointer-events:none;z-index:5}#grave .ga{display:inline-block;color:#9fd0ff;font-size:13px;transition:transform .1s}
 #bossBar{position:fixed;left:50%;top:58px;transform:translateX(-50%);width:min(520px,60vw);text-align:center;pointer-events:none}#bossBar .nm{font:15px Georgia,serif;letter-spacing:.14em;color:#ffb8a0;text-shadow:0 2px 6px #000;margin-bottom:4px;text-transform:uppercase}#bossBar .bar{height:10px;background:rgba(0,0,0,.6);border:1px solid rgba(255,140,110,.5)}#bossBar .bar i{display:block;height:100%;background:linear-gradient(#d0402a,#8a2014);transition:width .2s}
 #bedPanel{position:fixed;left:50%;top:22%;transform:translateX(-50%);width:280px;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.6);pointer-events:auto;z-index:7;padding:8px 12px 10px}#bedPanel h3{margin:0;font-size:12px;letter-spacing:.08em;display:flex;justify-content:space-between;color:var(--gold2)}#bedPanel .bopt{display:block;width:100%;margin:3px 0;text-align:left}
 #storePanel{position:fixed;left:calc(50% + 70px);top:14%;width:316px;max-height:80vh;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.6);pointer-events:auto;z-index:6}#storePanel h3{margin:0;padding:8px 12px;font:normal 14px Georgia,serif;letter-spacing:.1em;color:var(--gold2);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}#storePanel select{font:11px system-ui;background:#1a1612;color:#e8e0cc;border:1px solid var(--line)}
@@ -315,17 +317,18 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
   <div style="margin-top:10px;color:var(--dim);font-size:12px">You'll respawn naked near the clearing, with your level, class and cards. Your bag stays where you fell.</div>
 </div></div>
 <div id="disc" class="overlay hidden"><div class="card" style="text-align:center"><h1 style="color:#e08a70">DISCONNECTED</h1><div class="tag" id="discMsg"></div><div class="btn" id="reconnectBtn">RECONNECT</div></div></div>
-<div id="mapPanel" class="hidden"><div class="mh"><span>MAP</span><span style="cursor:pointer" id="mapClose">✕</span></div><canvas id="mapCanvas" width="640" height="640"></canvas><div class="mlg"><span style="color:#f3d998">▲ you</span> <span style="color:#6ae06a">● party</span> <span style="color:#d0402a">● boss camp</span> <span style="color:#9fd08a">● chest open</span> <span>⚑ settlement</span> · <kbd>M</kbd> closes</div></div>
+<div id="mapPanel" class="hidden"><div class="mh"><span>MAP</span><span style="cursor:pointer" id="mapClose">✕</span></div><canvas id="mapCanvas" width="640" height="640"></canvas><div class="mlg"><span style="color:#f3d998">▲ you</span> <span style="color:#cfe0f0">✝ your belongings</span> <span style="color:#6ae06a">● party</span> <span style="color:#d0402a">● boss camp</span> <span style="color:#9fd08a">● chest open</span> <span>⚑ settlement</span> · <kbd>M</kbd> closes</div></div>
 <div id="imenu" class="hidden"><div class="ih"><span class="who"></span><span id="imClose">✕</span></div><button data-k="trade">Trade</button><button data-k="party">Invite to party</button><button data-k="duel">Duel</button><button data-k="ride">Offer a ride</button><button data-n="recruit">Recruit as companion (100 gold)</button><button data-n="dismiss">Dismiss companion</button></div>
 <div id="holdRing" class="hidden"></div>
 <div id="reqBox"></div>
 <div id="tradePanel" class="hidden"><h3><span>TRADE WITH <span class="with"></span></span></h3><div class="tcols"><div><div class="tl">YOUR OFFER</div><div id="tMine" class="tlist"></div><div id="tOkMine" class="tok"></div></div><div><div class="tl">THEIR OFFER</div><div id="tTheirs" class="tlist"></div><div id="tOkTheirs" class="tok"></div></div></div><div class="tl" style="padding:0 12px">YOUR BAGS (click to offer)</div><div id="tInv"></div><div class="tbtn"><button class="mini" id="tAccept">Accept</button> <button class="mini" id="tCancel">Cancel</button></div></div>
+<div id="grave" class="hidden"><span class="ga">▲</span><span class="gt"></span></div>
 <div id="bossBar" class="hidden"><div class="nm"></div><div class="bar"><i></i></div></div>
 <div id="bedPanel" class="hidden"></div>
 <div id="storePanel" class="hidden"><h3><span id="storeTitle">STORAGE</span><span><select id="storePerm" class="hidden"><option value="me">Only me</option><option value="party">My party</option><option value="all">Anyone</option></select> <span style="cursor:pointer" id="storeClose">✕</span></span></h3><div class="lhead"><span>Inside</span><button class="mini" id="storeTakeAll">Take all</button></div><div id="storeIn" class="slist"></div><div class="phead"><span>Your inventory <span class="fr" id="storeFree"></span></span><button class="mini" id="storePutAll">Put all</button></div><div id="storeMine" class="pgrid"></div><div class="lhint">Click takes or puts a stack · Shift+click moves one · <kbd>F</kbd> or <kbd>Esc</kbd> closes</div></div>
 <div id="lootPanel" class="hidden"><h3><span>LOOT</span><span><button class="mini" id="lootAll">Take all</button> <span style="cursor:pointer" id="lootClose">✕</span></span></h3><div id="lootList"></div><div class="phead"><span>Your inventory <span class="fr" id="lootFree"></span></span></div><div id="lootInv" class="pgrid"></div><div class="lhint">Click an item to take it · double-tap <kbd>E</kbd> takes all · <kbd>F</kbd> or <kbd>Esc</kbd> closes</div></div>
 <div id="inv" class="hidden"><div id="invPanel">
-  <div id="invHead"><span class="t">INVENTORY</span><span class="sub">Drag onto a slot or the figure to equip · drag outside to drop · double-click to equip/unequip</span><button id="invClose">✕</button></div>
+  <div id="invHead"><span class="t">INVENTORY</span><span class="sub">Drag onto a slot or the figure to equip · drag outside to drop · double-click to equip/unequip</span><button id="invSort" title="Merge stacks and order your bag">Sort</button><button id="invStack" title="Put items into nearby chests that already hold them (not what is on your hotbar)">Stack to chests</button><button id="invClose">✕</button></div>
   <div id="invBody">
     <div id="doll">
       <div id="dollWrap"></div>
@@ -3638,6 +3641,22 @@ const Menu = {
   },
   toggle(on) { this.open = on === undefined ? !this.open : on; $('menu').classList.toggle('hidden', !this.open); UI.focus(); }
 };
+/* where you died: an arrow and distance at the top of the screen, a pale pillar of light over the bag, a mark on the map */
+const Grave = {
+  pillar: null,
+  hud(y) {
+    const g = y && y.grave, el = $('grave'), me0 = Net.chars.get(Net.myId), c = me0 && me0.c; if (y && y.grave !== this.last) { this.last = y.grave; this.at = performance.now() / 1000; }
+    if (!g || !c) { el.classList.add('hidden'); if (this.pillar) this.pillar.visible = false; return; }
+    const left = Math.max(0, g.dl - (performance.now() / 1000 - this.at)), tm = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
+    const here = (c.pos.x > SH.DUN.x) === !!g.dun; el.classList.remove('hidden');
+    if (!here) { el.querySelector('.ga').style.transform = 'none'; el.querySelector('.ga').textContent = '✝'; el.querySelector('.gt').textContent = `Your belongings are ${g.dun ? 'in the arena' : 'back in the world'} · ${tm} left`; if (this.pillar) this.pillar.visible = false; return; }
+    const dx = g.x - c.pos.x, dz = g.z - c.pos.z, d = Math.hypot(dx, dz), cy = G.camYaw || 0, sn = Math.sin(cy), cs = Math.cos(cy), f = -(dx * sn + dz * cs), r = dx * cs - dz * sn;
+    const ga = el.querySelector('.ga'); ga.textContent = d < 3 ? '✝' : '▲'; ga.style.transform = d < 3 ? 'none' : `rotate(${Math.atan2(r, f)}rad)`;
+    el.querySelector('.gt').textContent = d < 3 ? `Your belongings are here · ${tm} left` : `Your belongings · ${Math.round(d)} m · ${tm} left`;
+    if (!this.pillar) { this.pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.4, 40, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0x9fd0ff, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide })); this.pillar.renderOrder = 3; scene.add(this.pillar); }
+    this.pillar.visible = d > 4; this.pillar.position.set(g.x, GH(g.x, g.z) + 20, g.z); this.pillar.material.opacity = 0.1 + 0.06 * Math.sin(performance.now() / 400);
+  }
+};
 const Hotbar = {
   slots: new Array(8).fill(null), known: new Set(), key: '',
   load() { try { const a = JSON.parse(localStorage.getItem('sunder.hotbar') || 'null'); if (Array.isArray(a)) for (let i = 0; i < 8; i++) this.slots[i] = a[i] && ITEMS[a[i]] ? a[i] : null; const k = JSON.parse(localStorage.getItem('sunder.hbknown') || '[]'); for (const id of k) this.known.add(id); } catch (e) { } },
@@ -4146,6 +4165,7 @@ function updateHUD(dt, h) {
   if (y.missing && y.missing.length) st.push('Missing: ' + y.missing.map(m => PIECE_NAME[m]).join(', '));
   $('status').textContent = st.join(' · ');
   const fb = $('flagbox'); if (y.flag > 0) { fb.style.display = 'block'; fb.textContent = `⚑ Flagged criminal — ${Math.floor(y.flag / 60)}:${String(y.flag % 60).padStart(2, '0')}`; } else fb.style.display = 'none';
+  Grave.hud(y);
   $('carry').textContent = y.carry ? (y.carry.n > 1 ? `Carrying ${y.carry.n} logs · G drops one` : 'Carrying a log · G to drop') : '';
   $('clock').textContent = fmtTime(h);
   let pl = 0; for (const e of Net.chars.values()) if (e.look.kind === 'player' && e.c.alive) pl++;
@@ -4278,6 +4298,9 @@ UI.init();
 Settings.load(); Menu.init(); Hotbar.load(); Hotbar.build();
 camera.position.set(0, 14, 9); camera.lookAt(0, 0, 0);
 requestAnimationFrame(frame);
+
+$('invSort').onclick = () => send({ t: 'inv', op: 'sort' });
+$('invStack').onclick = () => send({ t: 'inv', op: 'qstack', keep: Hotbar.slots.filter(Boolean) });
 /* ================= SOCIAL: map, hold-F menu, parties, duels, trades ================= */
 const Social = {
   party: [], duel: null, trade: null, hold: null, menuFor: null, mapOpen: false, mapImg: null, mapSeed: null,
@@ -4349,6 +4372,7 @@ const Social = {
     label('Town', (tx0 + tx1) / 2, tz0 - 6);
     for (const c of Camps.list.values()) { const p = c.poi, [px, py] = P(p.x, p.z); x.fillStyle = p.state === 'open' ? '#9fd08a' : '#d0402a'; x.beginPath(); x.arc(px, py, 7, 0, 7); x.fill(); x.strokeStyle = '#000'; x.lineWidth = 2; x.stroke(); x.fillStyle = '#fff'; x.fillText('☠', px, py + 4); label(p.name + (p.state === 'open' ? ' (chest open)' : ''), px, py - 11, '#ffb8a0'); }
     for (const s of Structs.map.values()) if (s.type === 'town_banner' && s.built) { const [px, py] = P(s.x, s.z); x.fillStyle = s.owner === Net.name ? '#9fd08a' : '#d8d0b8'; x.fillRect(px - 2, py - 10, 2, 12); x.fillRect(px, py - 10, 7, 5); label(`${s.owner}'s settlement`, px, py - 13, s.owner === Net.name ? '#b8f0a0' : '#e8e0cc'); }
+    { const g = Net.you && Net.you.grave; if (g && !g.dun) { const [px, py] = P(g.x, g.z); x.fillStyle = '#cfe0f0'; x.strokeStyle = '#000'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(px - 5, py + 6); x.lineTo(px - 5, py - 3); x.arc(px, py - 3, 5, Math.PI, 0); x.lineTo(px + 5, py + 6); x.closePath(); x.fill(); x.stroke(); x.fillStyle = '#4a5a6a'; x.fillRect(px - 0.75, py - 5, 1.5, 7); x.fillRect(px - 2.5, py - 3, 5, 1.5); label('Your belongings', px, py - 10, '#cfe0f0'); } }
     for (const p of this.party) { if (p.off || p.x == null) continue; const [px, py] = P(p.x, p.z); x.fillStyle = p.dead ? '#888' : '#6ae06a'; x.beginPath(); x.arc(px, py, 5, 0, 7); x.fill(); x.strokeStyle = '#000'; x.stroke(); label(p.name, px, py - 9, '#b8f0a0'); }
     const c = me(); if (c) { const [px, py] = P(c.pos.x, c.pos.z); x.save(); x.translate(px, py); x.rotate(-c.yaw + Math.PI); x.fillStyle = '#f3d998'; x.beginPath(); x.moveTo(0, -9); x.lineTo(6, 7); x.lineTo(0, 3); x.lineTo(-6, 7); x.closePath(); x.fill(); x.strokeStyle = '#000'; x.lineWidth = 1.5; x.stroke(); x.restore(); }
   }

@@ -162,7 +162,7 @@ function makeIcon(id) {
   const d = ITEMS[id] || {}; const model = buildItemModel(id);
   if (d.slot === 'main') model.rotation.z = -Math.PI / 4;
   if (d.slot === 'off') model.rotation.set(0, -0.4, 0);
-  if (id === 'branch' || id === 'log') model.rotation.set(0.4, 0.5, 0.3);
+  if (id === 'branch' || id === 'log' || id.startsWith('log_')) model.rotation.set(0.4, 0.5, 0.3);
   iconScene.add(model); model.updateMatrixWorld(true);
   const b = new THREE.Box3().setFromObject(model); const c = b.getCenter(new V3()); const s = b.getSize(new V3()); const r = Math.max(s.x, s.y, s.z) * 0.5 + 0.01;
   const dist = r / Math.tan(THREE.MathUtils.degToRad(15)) * 1.05;
@@ -394,7 +394,7 @@ const UI = {
     $('cookList').innerHTML = pot + (ok.length ? ok.map(o => { const m = SH.fireMake(s.type, o.it.id); const take = Math.min(o.it.n, F.batch || 1); return `<div class="cookrow"><img src="${icon(o.it.id)}" alt=""><span>${ITEMS[o.it.id].name} ×${o.it.n}${camp ? '' : ` → ${ITEMS[m.out].name}`}</span><button class="mini" data-idx="${o.i}" ${s.slots.length >= F.slots ? 'disabled' : ''}>${F.verb}${take > 1 ? ' ' + take : ''}</button></div>`; }).join('') : `<div style="font-size:12px;color:var(--dim)">${hint}</div>`);
   },
   hasKnife() { const y = Net.you; return !!y && (['stone_knife', 'dagger'].includes(y.equip.main) || y.inv.some(s => s && (s.id === 'stone_knife' || s.id === 'dagger'))); },
-  have(k) { const y = Net.you; if (!y) return 0; if (k === 'log') return y.carry && y.carry.type === k ? y.carry.n : 0; let n = 0; for (const s of y.inv) if (s && s.id === k) n += s.n; return n; },
+  have(k) { const y = Net.you; if (!y) return 0; if (k === 'log') return y.carry && y.carry.type === k ? y.carry.n : 0; const L = SH.CATS[k]; let n = 0; for (const s of y.inv) if (s && (s.id === k || (L && L.includes(s.id)))) n += s.n; return n; },
   craftTab: 'tools', craftOnly: false,
   craftCat(r) { if (r.station === 'anvil') return 'smithing'; if (r.station === 'fire' && r.id !== 'torch') return 'supplies'; const it = SH.ITEMS[r.id]; if (!it || it.kind === 'med' || it.kind === 'res' || it.kind === 'food') return 'supplies'; if (it.kind === 'wear' && it.slot !== 'off') return 'clothing'; return 'tools'; },
   renderCraft() {

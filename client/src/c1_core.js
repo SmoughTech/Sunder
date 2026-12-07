@@ -381,7 +381,8 @@ defItem('branch', { name: 'Branch', slot: null, cat: 'Resource', desc: 'Sticks f
 defItem('log', { name: 'Log', slot: null, cat: 'Carried', desc: 'Carried in both arms, one at a time.' });
 defItem('bag', { name: 'Bag', slot: null, cat: 'Container', desc: 'Dropped on death.' });
 defItem('fiber', { name: 'Plant Fiber', slot: null, cat: 'Resource', desc: 'Gathered from tall fiber grass. Woven into clothes and torches.' });
-defItem('plank', { name: 'Plank', slot: null, cat: 'Building', desc: 'Sawn from a log at a crafting table. Used for floors, doors, beds and roofs.' });
+defItem('plank', { name: 'Plank', slot: null, cat: 'Building', desc: 'Sawn from a log. Used for floors, doors, beds and roofs. Any kind of plank will do.' });
+for (const [w, W0] of Object.entries(SHARED.WOODS)) { defItem('plank_' + w, { name: W0.name + ' Plank', slot: null, cat: 'Building', desc: `Sawn from a ${W0.name.toLowerCase()} log. Anything that asks for planks takes any kind.` }); defItem('log_' + w, { name: W0.name + ' Log', slot: null, cat: 'Wood', desc: `A ${W0.name.toLowerCase()} log. Carried in your arms.` }); }
 defItem('carcass_rabbit', { name: 'Rabbit Carcass', slot: null, cat: 'Game', desc: 'Skin it with a knife (crafting panel) for meat and a pelt.' });
 defItem('carcass_chicken', { name: 'Chicken Carcass', slot: null, cat: 'Game', desc: 'Pluck it with a knife (crafting panel) for meat and feathers.' });
 defItem('carcass_deer', { name: 'Deer Carcass', slot: null, cat: 'Game', desc: 'Too heavy to carry. Press F with a knife to butcher it.' });
@@ -608,9 +609,9 @@ function resourceModel(id) {
   const g = new THREE.Group();
   if (id === 'stone') { const s = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x8a8780, { rough: 0.95 })); s.scale.set(0.075, 0.055, 0.065); s.rotation.set(Math.random() * 3, Math.random() * 3, 0); g.add(s); }
   else if (id === 'branch') { const st = mk(cyl(0.018, 0.024, 1.0, 5), mat(0x6a4a30)); st.rotation.z = Math.PI / 2; g.add(st); for (const [x, a] of [[0.2, 0.6], [-0.15, -0.7], [0.38, -0.5]]) { const t = mk(cyl(0.008, 0.012, 0.25, 4), mat(0x6a4a30), x, 0.04, 0); t.rotation.set(0, 0, Math.PI / 2 + a); t.position.z = a * 0.05; g.add(t); } { const lf = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x3f5f2a), 0.48, 0.03, 0.02); lf.scale.set(0.07, 0.05, 0.06); g.add(lf); } }
-  else if (id === 'log') { const l = mk(cyl(0.16, 0.17, 1.4, 10), mat(0x5a3f28, { rough: 1 })); l.rotation.z = Math.PI / 2; g.add(l); for (const sx of [-0.701, 0.701]) { const e = mk(cyl(0.15, 0.15, 0.004, 10), mat(0xc8a070)); e.rotation.z = Math.PI / 2; e.position.x = sx; g.add(e); } }
+  else if (id === 'log' || id.startsWith('log_')) { const W0 = SHARED.WOODS[id.slice(4)] || SHARED.WOODS.oak; const l = mk(cyl(0.16, 0.17, 1.4, 10), mat(W0.bark, { rough: 1 })); l.rotation.z = Math.PI / 2; g.add(l); if (W0 === SHARED.WOODS.birch) for (let i = 0; i < 6; i++) { const m0 = mk(box(rand(0.06, 0.16), 0.02, 0.05), mat(0x2a2620), rand(-0.6, 0.6), 0, 0); const a = rand(0, 6.28); m0.position.y = Math.cos(a) * 0.165; m0.position.z = Math.sin(a) * 0.165; m0.rotation.x = a; g.add(m0); } for (const sx of [-0.701, 0.701]) { const e = mk(cyl(0.15, 0.15, 0.004, 10), mat(W0.end)); e.rotation.z = Math.PI / 2; e.position.x = sx; g.add(e); } }
   else if (id === 'fiber') { for (let i = 0; i < 7; i++) { const b = mk(cyl(0.006, 0.008, 0.45, 4), mat(0xb8a868)); b.rotation.z = Math.PI / 2 + rand(-0.15, 0.15); b.position.set(0, (i % 3) * 0.012, (i - 3) * 0.008); g.add(b); } { const tie = mk(cyl(0.03, 0.03, 0.03, 6), mat(0x6a5a3a)); tie.rotation.z = Math.PI / 2; g.add(tie); } }
-  else if (id === 'plank') { const p = mk(box(0.9, 0.04, 0.16), mat(0xb08a5a, { rough: 1 })); p.position.y = 0.02; g.add(p); const p2 = mk(box(0.9, 0.04, 0.16), mat(0xa07a4a, { rough: 1 })); p2.position.set(0.04, 0.06, 0.03); p2.rotation.y = 0.08; g.add(p2); }
+  else if (id === 'plank' || id.startsWith('plank_')) { const W0 = SHARED.WOODS[id.slice(6)] || SHARED.WOODS.oak; const p = mk(box(0.9, 0.04, 0.16), mat(W0.wood, { rough: 1 })); p.position.y = 0.02; g.add(p); const p2 = mk(box(0.9, 0.04, 0.16), mat(new THREE.Color(W0.wood).multiplyScalar(0.9).getHex(), { rough: 1 })); p2.position.set(0.04, 0.06, 0.03); p2.rotation.y = 0.08; g.add(p2); }
   else if (id.startsWith('carcass_')) { g.add(carcassModel(id.slice(8))); }
   else if (['skinned_rabbit', 'plucked_chicken', 'venison', 'lion_meat', 'horse_meat', 'cooked_rabbit', 'roast_chicken', 'venison_steak', 'lion_steak', 'horse_steak'].includes(id)) {
     const ck = /cooked|roast|steak/.test(id), poultry = /rabbit|chicken/.test(id); const m = mat(ck ? 0x8a4a20 : id === 'plucked_chicken' ? 0xf0d0b0 : 0xb0383a, { rough: 0.7 });
@@ -663,6 +664,7 @@ function resourceModel(id) {
 }
 function buildItemModel(id) {
   if (id === 'chest' || id === 'purse' || id.startsWith('ring_') || id.startsWith('neck_') || (ITEMS[id] && !ITEMS[id].slot && id !== 'bag')) return resourceModel(id);
+  if (id.startsWith('log_') || id.startsWith('plank_')) return resourceModel(id);
   if (['stone', 'branch', 'log', 'bag', 'fiber', 'bandage', 'plank', 'carcass_rabbit', 'carcass_chicken', 'carcass_deer', 'carcass_lion', 'carcass_horse', 'skinned_rabbit', 'plucked_chicken', 'venison', 'lion_meat', 'horse_meat', 'cooked_rabbit', 'roast_chicken', 'venison_steak', 'lion_steak', 'horse_steak', 'rabbit_pelt', 'deer_hide', 'lion_pelt', 'horse_hide', 'feather', 'charcoal', 'berries', 'mushroom', 'mushroom_cooked', 'carrot', 'carrot_cooked', 'onion', 'onion_cooked'].includes(id)) return resourceModel(id);
   const d = ITEMS[id]; if (!d) return new THREE.Group();
   if (d.slot === 'main' || d.slot === 'off') return weaponModel(id);

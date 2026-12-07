@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 31;
+  const PROTOCOL = 32;
   const INV_SIZE = 24;
   const HALF = 150;           // world is 300 x 300 m
   const SPAWN_R = 12;         // clear area around the origin
@@ -150,7 +150,8 @@
     cape_red: { name: 'Red Cape', slot: 'back', stack: 1, kind: 'wear', armor: {} },
     cape_blue: { name: 'Blue Cape', slot: 'back', stack: 1, kind: 'wear', armor: {} },
     fiber: { name: 'Plant Fiber', stack: 30, kind: 'res' },
-    plank: { name: 'Plank', stack: 20, kind: 'res' }, branch: { name: 'Branch', stack: 20, kind: 'res' },
+    plank: { name: 'Plank', stack: 20, kind: 'res' }, plank_oak: { name: 'Oak Plank', stack: 20, kind: 'res' }, plank_birch: { name: 'Birch Plank', stack: 20, kind: 'res' }, plank_pine: { name: 'Pine Plank', stack: 20, kind: 'res' },
+    log_oak: { name: 'Oak Log', stack: 1, kind: 'res' }, log_birch: { name: 'Birch Log', stack: 1, kind: 'res' }, log_pine: { name: 'Pine Log', stack: 1, kind: 'res' }, branch: { name: 'Branch', stack: 20, kind: 'res' },
     clay: { name: 'Clay', stack: 30, kind: 'res' }, raw_brick: { name: 'Unfired Brick', stack: 30, kind: 'res' }, brick: { name: 'Brick', stack: 40, kind: 'res' },
     raw_tile: { name: 'Unfired Roof Tile', stack: 30, kind: 'res' }, roof_tile: { name: 'Roof Tile', stack: 40, kind: 'res' },
     iron_ore: { name: 'Iron Ore', stack: 20, kind: 'res' }, iron_bar: { name: 'Iron Bar', stack: 20, kind: 'res' },
@@ -603,6 +604,9 @@
   /* the town can be captured and upgraded: guards per guard post, guard toughness, post strength and taxes by level */
   const TOWN_LV = { 1: { guards: 2, ghp: 1, php: 500, tax: 6 }, 2: { guards: 3, ghp: 1.4, php: 750, tax: 12, cost: { gold_coin: 200, plank: 40, iron_bar: 10 } }, 3: { guards: 4, ghp: 1.8, php: 1000, tax: 20, heal: 1.5, cost: { gold_coin: 500, iron_bar: 25, stone: 60 } } };
   const TOWN_HOLD = 300, TOWN_ZONE = 6;
+  /* wood: each kind of tree gives its own logs and planks; recipes that ask for planks take any kind */
+  const WOODS = { oak: { name: 'Oak', bark: 0x5a3f28, wood: 0xb08a5a, end: 0xc8a070 }, birch: { name: 'Birch', bark: 0xe6e2d6, wood: 0xe4d2a8, end: 0xeadcb8 }, pine: { name: 'Pine', bark: 0x6a4030, wood: 0xd8b072, end: 0xe0bc80 } };
+  const CATS = { plank: ['plank', 'plank_oak', 'plank_birch', 'plank_pine'] };
   /* every portal key rolls a twist on its arena: the rarer the twist, the richer the hoard */
   const TWISTS = {
     none: { w: 40, name: '', desc: '' },
@@ -914,7 +918,7 @@
   const ABIL_KEYS = ['KeyZ', 'KeyX', 'KeyT'];
   /* the three ability slots: class (Z), then the race's one or two (X, T) */
   function abilSlots(p) { const r = RACES[(p && p.race) || 'human'] || RACES.human; return [p && p.cls ? CLASS_ABIL[p.cls] : null, r.abil[0] || null, r.abil[1] || null]; }
-  const SHARED = { TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

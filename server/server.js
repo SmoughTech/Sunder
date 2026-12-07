@@ -124,7 +124,7 @@ function start(opts = {}) {
   function addRock(r) { r.y = S.terrainH(r.x, r.z); r.ore = S.oreRock(r); r.ob = 'rock'; r.hp = r.hp != null ? r.hp : Math.round(r.s * 6) + 2; W.rocks.set(r.id, r); gridAdd(r); }
   function treeOut(t) { return { id: t.id, x: t.x, z: t.z, type: t.type, h: t.h, r: t.r, st: t.st, fd: r2(t.fallDir), ang: r2(t.ang), br: t.br, logs: t.logs }; }
   function rockOut(r) { return { id: r.id, x: r.x, z: r.z, s: r.s, rot: r.rot, hp: r.hp, ore: r.ore || 0 }; }
-  function itemOut(i) { const o = { id: i.id, type: i.type, x: r2(i.x), y: r2(i.y), z: r2(i.z), ry: r2(i.ry), rest: i.rest ? 1 : 0 }; if (i.st) o.st = i.st; if (i.type === 'bag') { o.owner = i.ownerName || ''; o.dl = r2(Math.max(0, (i.life || BAG_LIFE) - (W.clock - (i.born || 0)))); o.dt = i.life || BAG_LIFE; o.inv = i.inv || []; if (i.owner && !i.ownerFlagged) o.crime = 1; if (i.chest) { o.chest = 1; o.label = i.label; } if (i.purse) o.purse = 1; if (i.label) o.label = i.label; } return o; }
+  function itemOut(i) { const o = { wood: i.wood, id: i.id, type: i.type, x: r2(i.x), y: r2(i.y), z: r2(i.z), ry: r2(i.ry), rest: i.rest ? 1 : 0 }; if (i.st) o.st = i.st; if (i.type === 'bag') { o.owner = i.ownerName || ''; o.dl = r2(Math.max(0, (i.life || BAG_LIFE) - (W.clock - (i.born || 0)))); o.dt = i.life || BAG_LIFE; o.inv = i.inv || []; if (i.owner && !i.ownerFlagged) o.crime = 1; if (i.chest) { o.chest = 1; o.label = i.label; } if (i.purse) o.purse = 1; if (i.label) o.label = i.label; } return o; }
   function save() {
     if (!savePath) return;
     try {
@@ -132,7 +132,7 @@ function start(opts = {}) {
         v: 1, tv: 1, nightN: W.nightN || 0, seed: W.seed, time: W.time, dayLen: W.dayLen, nextId: W.nextId, rockGoal: W.rockGoal || 0, progress: W.progress || {}, accounts: W.accounts || {},
         trees: [...W.trees.values()].map(t => ({ id: t.id, x: t.x, z: t.z, type: t.type, h: t.h, r: t.r, st: t.st, hp: t.hp, fallDir: t.fallDir, br: t.br, logs: t.logs, logHits: t.logHits })),
         rocks: [...W.rocks.values()].map(r => ({ id: r.id, x: r.x, z: r.z, s: r.s, rot: r.rot, hp: r.hp })),
-        items: [...W.items.values()].map(i => ({ id: i.id, type: i.type, x: i.x, y: i.y, z: i.z, ry: i.ry, inv: i.inv, owner: i.owner, ownerName: i.ownerName, ownerFlagged: i.ownerFlagged, ttl: i.exp ? Math.max(1, i.exp - W.clock) : undefined, left: i.type === 'bag' ? Math.max(1, (i.life || BAG_LIFE) - (W.clock - (i.born || 0))) : undefined })),
+        items: [...W.items.values()].map(i => ({ wood: i.wood, id: i.id, type: i.type, x: i.x, y: i.y, z: i.z, ry: i.ry, inv: i.inv, owner: i.owner, ownerName: i.ownerName, ownerFlagged: i.ownerFlagged, ttl: i.exp ? Math.max(1, i.exp - W.clock) : undefined, left: i.type === 'bag' ? Math.max(1, (i.life || BAG_LIFE) - (W.clock - (i.born || 0))) : undefined })),
         plants: [...W.plants.values()].map(p => ({ id: p.id, type: p.type, x: p.x, z: p.z, ripe: p.ripe, regrowLeft: p.ripe ? 0 : Math.max(1, p.regrowAt - W.clock) })),
         structs: [...W.structs.values()].map(st => ({ id: st.id, type: st.type, x: st.x, z: st.z, rot: st.rot, built: st.built, have: st.have, fuel: st.fuel, slots: st.slots, owner: st.owner, assigned: st.assigned, town: !!st.town, eternal: !!st.eternal, slot: st.slot, open: !!st.open, y: st.y, fd: st.fd || undefined, pot: st.pot || undefined, crop: st.crop || undefined, g: st.g || undefined, wetT: st.wetT || undefined, settlers: st.settlers ? st.settlers.map(r => ({ name: r.name, job: r.job, bed: r.bed, app: r.app })) : undefined, inv: st.inv || undefined, perm: st.perm || undefined, arriveAt: st.arriveAt ? st.arriveAt - W.clock : undefined })),
         profiles: W.profiles, beds: W.beds, town: { owner: W.town.owner, level: W.town.level, coffer: W.town.coffer, posts: [...W.structs.values()].filter(s => s.type === 'guard_post').map(s => ({ i: s.post, built: s.built, have: s.have, hp: s.hp })) },
@@ -150,7 +150,7 @@ function start(opts = {}) {
       S.setTerrain(S.genTerrain(d.seed)); terrainNav = null;
       W.seed = d.seed; W.nightN = d.nightN || 0; W.time = d.time; W.dayLen = d.dayLen || 1200; W.nextId = d.nextId; W.rockGoal = d.rockGoal || 0; W.profiles = d.profiles || {}; W.progress = d.progress || {}; W.accounts = d.accounts || {};
       for (const t of d.trees) addTree(t); for (const r of d.rocks) addRock(r);
-      for (const i of d.items) { const it = spawnItem(i.type, i.x, i.y, i.z, 0, 0, 0, i.id, true, true); it.ry = i.ry || 0; if (i.ttl) it.exp = W.clock + i.ttl; if (i.inv) { it.inv = i.inv; it.owner = i.owner; it.ownerName = i.ownerName; it.ownerFlagged = i.ownerFlagged; } if (i.type === 'bag') { it.life = BAG_LIFE; it.born = W.clock - (BAG_LIFE - Math.min(BAG_LIFE, i.left || BAG_LIFE)); } }
+      for (const i of d.items) { const it = spawnItem(i.type, i.x, i.y, i.z, 0, 0, 0, i.id, true, true); it.ry = i.ry || 0; if (i.wood) it.wood = i.wood; if (i.ttl) it.exp = W.clock + i.ttl; if (i.inv) { it.inv = i.inv; it.owner = i.owner; it.ownerName = i.ownerName; it.ownerFlagged = i.ownerFlagged; } if (i.type === 'bag') { it.life = BAG_LIFE; it.born = W.clock - (BAG_LIFE - Math.min(BAG_LIFE, i.left || BAG_LIFE)); } }
       if (d.plants) loadPlants(d.plants, true); else loadPlants(S.genWorld(W.seed).plants);
       if (d.structs) for (const st of d.structs) { if (st.arriveAt) st.arriveAt += W.clock; if (st.settlers) for (const r of st.settlers) r.id = 0; addStruct(st); }
       W.town = Object.assign(freshTown(), d.town || {}); W.beds = d.beds || {}; W.graves = {}; { const best = {}; for (const it of W.items.values()) if (it.type === 'bag' && it.owner && !it.chest && (!best[it.owner] || (it.born || 0) > (best[it.owner].born || 0))) best[it.owner] = it; for (const n in best) W.graves[n] = best[n].id; }
@@ -163,8 +163,8 @@ function start(opts = {}) {
   /* ---------------- items ---------------- */
   const ITEM_Y = { branch: 0.06, log: 0.16, stone: 0.07, bag: 0.16 };
   const ITEM_LIFE = 120;
-  function spawnItem(type, x, y, z, vx, vy, vz, id, rest, natural) {
-    const it = { id: id || newId(), type, x, y, z, vx, vy, vz, ry: Math.random() * 6.28, rest: !!rest };
+  function spawnItem(type, x, y, z, vx, vy, vz, id, rest, natural, wood) {
+    const it = { id: id || newId(), type, x, y, z, vx, vy, vz, ry: Math.random() * 6.28, rest: !!rest }; if (wood) it.wood = wood;
     it.y += S.terrainH(x, z); if (rest) it.y = S.terrainH(x, z) + (ITEM_Y[type] != null ? ITEM_Y[type] : 0.07);
     if (type === 'bag') { it.born = W.clock; it.life = BAG_LIFE; } else if (!natural && type !== 'log') it.exp = W.clock + ITEM_LIFE;
     W.items.set(it.id, it); if (!rest || W.clock > 0) ev({ k: 'item', i: itemOut(it) }); return it;
@@ -756,7 +756,7 @@ function start(opts = {}) {
       ev({ k: 'chop', tr: lt.id, x: r2(lt.x + ux * (0.4 + L - S.LOG_LEN)), z: r2(lt.z + uz * (0.4 + L - S.LOG_LEN)) });
       if (lt.logHits >= 2) {
         lt.logHits = 0; const mid = 0.4 + L - S.LOG_LEN / 2; lt.logs--;
-        const it = spawnItem('log', lt.x + ux * mid, 0.4, lt.z + uz * mid, rand(-0.3, 0.3), 1, rand(-0.3, 0.3)); it.ry = lt.fallDir;
+        const it = spawnItem('log', lt.x + ux * mid, 0.4, lt.z + uz * mid, rand(-0.3, 0.3), 1, rand(-0.3, 0.3), undefined, false, false, lt.type); it.ry = lt.fallDir;
         if (lt.logs <= 0) lt.st = 'stump'; ev({ k: 'tree', tr: treeOut(lt) });
       }
       return;
@@ -789,7 +789,7 @@ function start(opts = {}) {
           if (c.alive) c.msg('A falling tree hit you!', 'bad');
         }
       }
-      if (done) { t.st = 'down'; t.ang = Math.PI / 2; ev({ k: 'tree', tr: treeOut(t) }); ev({ k: 'thud', x: r2(t.x + Math.sin(t.fallDir) * t.h * 0.6), z: r2(t.z + Math.cos(t.fallDir) * t.h * 0.6), big: 1 }); }
+      if (done) { t.st = 'down'; t.ang = Math.PI / 2; { const nb = TREE_TYPES[t.type].branches; for (let k = 0; k < nb; k++) { if (!(t.br & (1 << k))) continue; S.branchPos(t, k, _p); const n = Math.random() < 0.4 ? 2 : 1; for (let i = 0; i < n; i++) spawnItem('branch', _p.x, 0.8, _p.z, rand(-1.5, 1.5), rand(1.5, 3.5), rand(-1.5, 1.5)); } t.br = 0; } ev({ k: 'tree', tr: treeOut(t) }); ev({ k: 'thud', x: r2(t.x + Math.sin(t.fallDir) * t.h * 0.6), z: r2(t.z + Math.cos(t.fallDir) * t.h * 0.6), big: 1 }); }
     }
   }
 
@@ -800,12 +800,12 @@ function start(opts = {}) {
     for (let i = 0; i < c.inv.length && n > 0; i++) if (!c.inv[i]) { const k = Math.min(n, max); c.inv[i] = { id, n: k }; n -= k; }
     c.youDirty = true; return n;
   }
-  function invCount(c, id) { let n = 0; for (const s of c.inv) if (s && s.id === id) n += s.n; return n; }
-  function invTake(c, id, n) { for (let i = c.inv.length - 1; i >= 0 && n > 0; i--) { const s = c.inv[i]; if (s && s.id === id) { const k = Math.min(n, s.n); s.n -= k; n -= k; if (!s.n) c.inv[i] = null; } } c.youDirty = true; }
+  function invCount(c, id) { const L = S.CATS[id]; let n = 0; for (const s of c.inv) if (s && (s.id === id || (L && L.includes(s.id)))) n += s.n; return n; }
+  function invTake(c, id, n) { const L = S.CATS[id]; for (let i = c.inv.length - 1; i >= 0 && n > 0; i--) { const s = c.inv[i]; if (s && (s.id === id || (L && L.includes(s.id)))) { const k = Math.min(n, s.n); s.n -= k; n -= k; if (!s.n) c.inv[i] = null; } } c.youDirty = true; }
   function frontPos(c, d = 0.7) { return { x: c.x + Math.sin(c.yaw) * d, z: c.z + Math.cos(c.yaw) * d }; }
   function dropCarry(c) {
     if (!c.carry) return; const p = frontPos(c, 0.5);
-    if (c.carry.type === 'log') for (let i = 0; i < c.carry.n; i++) { const it = spawnItem('log', p.x + (i ? rand(-0.3, 0.3) : 0), 1.0 + i * 0.35, p.z + (i ? rand(-0.3, 0.3) : 0), Math.sin(c.yaw), 0.5, Math.cos(c.yaw)); it.ry = c.yaw + Math.PI / 2; }
+    if (c.carry.type === 'log') for (let i = 0; i < c.carry.n; i++) { const it = spawnItem('log', p.x + (i ? rand(-0.3, 0.3) : 0), 1.0 + i * 0.35, p.z + (i ? rand(-0.3, 0.3) : 0), Math.sin(c.yaw), 0.5, Math.cos(c.yaw), undefined, false, false, c.carry.wood); it.ry = c.yaw + Math.PI / 2; }
     else for (let i = 0; i < c.carry.n; i++) spawnItem('branch', p.x + rand(-0.3, 0.3), 1.0 + i * 0.05, p.z + rand(-0.3, 0.3), rand(-1, 1), rand(0, 1), rand(-1, 1));
     c.carry = null; c.youDirty = true;
   }
@@ -865,14 +865,14 @@ function start(opts = {}) {
       if (SP && hasKnife(c)) { const L2 = []; for (const [id, n] of SP.butcher) { const r = invAdd(c, id, n); if (r) { const p = frontPos(c); for (let i = 0; i < r; i++) spawnItem(id, p.x, 0.6, p.z, rand(-1, 1), 2, rand(-1, 1)); } L2.push(`${n} ${ITEMS[id].name}`); } removeItem(it); ev({ k: 'butcher', id: c.id, x: r2(it.x), z: r2(it.z) }); c.msg('Butchered: ' + L2.join(', ') + '.', 'good'); return; }
       if (ITEMS[it.type].heavy) return c.msg(`You need a knife (stone knife or dagger) to butcher the ${SP.name.toLowerCase()}.`, 'info', 'knife');
     }
-    if (it.type === 'log') { if (grabLog(c)) removeItem(it); return; }
+    if (it.type === 'log') { if (grabLog(c, it.wood)) removeItem(it); return; }
     return takeItem(c, it, 'all');
   }
   const LOG_MAX = 2;
-  function grabLog(c) { if (c.carry && !(c.carry.type === 'log' && c.carry.n < LOG_MAX)) { c.msg(c.carry.type === 'log' ? `You can carry ${LOG_MAX} logs at most.` : 'Drop what you are carrying first (G).', 'info', 'full'); return false; } c.carry = { type: 'log', n: c.carry ? c.carry.n + 1 : 1 }; c.c.st = 'idle'; c.youDirty = true; return true; }
+  function grabLog(c, wood) { wood = wood || 'oak'; if (c.carry && !(c.carry.type === 'log' && c.carry.n < LOG_MAX)) { c.msg(c.carry.type === 'log' ? `You can carry ${LOG_MAX} logs at most.` : 'Drop what you are carrying first (G).', 'info', 'full'); return false; } if (c.carry && (c.carry.wood || 'oak') !== wood) { c.msg(`You can only carry one kind of wood at a time (you have ${S.WOODS[c.carry.wood || 'oak'].name.toLowerCase()}).`, 'info', 'full'); return false; } c.carry = { type: 'log', n: c.carry ? c.carry.n + 1 : 1, wood }; c.c.st = 'idle'; c.youDirty = true; return true; }
   function takeItem(c, it, idx) {
     if (it.type === 'branch') { if (invAdd(c, 'branch', 1)) return c.msg('Inventory full.', 'info', 'full'); removeItem(it); c.youDirty = true; return; }
-    if (it.type === 'log') { if (grabLog(c)) removeItem(it); return; }
+    if (it.type === 'log') { if (grabLog(c, it.wood)) removeItem(it); return; }
     if (it.type === 'bag' && idx !== 'all') {
       const s = it.inv[idx]; if (!s) return; if (it.owner && it.owner !== c.name && !it.ownerFlagged) flag(c, 'looted someone else\'s bag');
       const r = invAdd(c, s.id, s.n); if (r === s.n) return c.msg('Inventory full.', 'info', 'full'); if (r) s.n = r; else it.inv.splice(idx, 1);
@@ -1180,7 +1180,7 @@ function start(opts = {}) {
   }
   function dropAction(c, all) {
     if (!c.carry || c.state !== 'active') return; const p = frontPos(c, 0.6);
-    if (c.carry.type === 'log') { const n = all ? c.carry.n : 1; for (let i = 0; i < n; i++) { const it = spawnItem('log', p.x, 1.0 + i * 0.35, p.z, Math.sin(c.yaw) * 1.2, 0.5, Math.cos(c.yaw) * 1.2); it.ry = c.yaw + Math.PI / 2; } c.carry.n -= n; if (c.carry.n <= 0) c.carry = null; }
+    if (c.carry.type === 'log') { const n = all ? c.carry.n : 1; for (let i = 0; i < n; i++) { const it = spawnItem('log', p.x, 1.0 + i * 0.35, p.z, Math.sin(c.yaw) * 1.2, 0.5, Math.cos(c.yaw) * 1.2, undefined, false, false, c.carry.wood); it.ry = c.yaw + Math.PI / 2; } c.carry.n -= n; if (c.carry.n <= 0) c.carry = null; }
     else { const n = all ? c.carry.n : 1; for (let i = 0; i < n; i++) spawnItem('branch', p.x + rand(-0.2, 0.2), 1.0 + i * 0.04, p.z + rand(-0.2, 0.2), Math.sin(c.yaw) * 1 + rand(-0.4, 0.4), 0.5, Math.cos(c.yaw) * 1 + rand(-0.4, 0.4)); c.carry.n -= n; if (c.carry.n <= 0) c.carry = null; }
     c.youDirty = true;
   }
@@ -1233,7 +1233,7 @@ function start(opts = {}) {
       const have = k === 'log' ? (c.carry && c.carry.type === k ? c.carry.n : 0) : invCount(c, k);
       if (have < r.needs[k]) return c.msg(`Need ${r.needs[k]} ${k}${r.needs[k] > 1 ? (k === 'branch' ? 'es' : 's') : ''} (have ${have}).`, 'info');
     }
-    const outs = r.outs || [[rid, r.out || 1]]; const sim = { inv: c.inv.map(s => s && { ...s }), youDirty: false };
+    const outs = r.outs || [[rid === 'plank' ? 'plank_' + ((c.carry && c.carry.wood) || 'oak') : rid, r.out || 1]]; const sim = { inv: c.inv.map(s => s && { ...s }), youDirty: false };
     if (outs.some(([id, n]) => invAdd(sim, id, n) > 0) && (r.outs || r.out || c.equip.main)) return c.msg('Inventory full.', 'info');
     for (const k in r.needs) { if (k === 'log') { c.carry.n -= r.needs[k]; if (c.carry.n <= 0) c.carry = null; } else invTake(c, k, r.needs[k]); }
     gainXp(c, XPL.act.craft + Object.values(r.needs).reduce((q, v) => q + v, 0) * 0.5, 'craft');
@@ -2015,7 +2015,7 @@ function start(opts = {}) {
       const ids = m.op === 'putall' ? [...new Set(c.inv.filter(Boolean).map(q => q.id).concat(c.carry && c.carry.type === 'log' ? ['log'] : []))].filter(allow) : [m.item]; let moved = 0;
       for (const id of ids) {
         if (!allow(id)) continue; const room = B.store.cap - storeCount(st); if (room <= 0) { c.msg(`The ${B.name.toLowerCase()} is full.`, 'info'); break; }
-        if (id === 'log') { if (!(c.carry && c.carry.type === 'log')) { if (m.op !== 'putall') c.msg('Carry a log to put it here.', 'info'); continue; } const k = Math.min(room, m.n === 1 ? 1 : c.carry.n); c.carry.n -= k; if (c.carry.n <= 0) c.carry = null; st.inv.log = (st.inv.log || 0) + k; moved += k; continue; }
+        if (id === 'log') { if (!(c.carry && c.carry.type === 'log')) { if (m.op !== 'putall') c.msg('Carry a log to put it here.', 'info'); continue; } const k = Math.min(room, m.n === 1 ? 1 : c.carry.n); const key = 'log_' + (c.carry.wood || 'oak'); c.carry.n -= k; if (c.carry.n <= 0) c.carry = null; st.inv[key] = (st.inv[key] || 0) + k; moved += k; continue; }
         const n = Math.min(room, m.op === 'putall' ? invCount(c, id) : Math.min(invCount(c, id), m.n || (ITEMS[id] ? ITEMS[id].stack : 1))); if (n <= 0) continue; invTake(c, id, n); st.inv[id] = (st.inv[id] || 0) + n; moved += n;
       }
       if (moved) { c.youDirty = true; ev({ k: 'struct', s: structOut(st) }); } return;
@@ -2024,7 +2024,7 @@ function start(opts = {}) {
       const ids = m.op === 'takeall' ? Object.keys(st.inv) : [m.item]; let got = 0;
       for (const id of ids) {
         const have = st.inv[id] || 0; if (!have) continue;
-        if (id === 'log') { let k = 0; while (st.inv.log > 0 && (k < 1 || (m.n !== 1 && c.carry && c.carry.n < LOG_MAX)) && (!c.carry || (c.carry.type === 'log' && c.carry.n < LOG_MAX))) { c.carry = { type: 'log', n: c.carry ? c.carry.n + 1 : 1 }; st.inv.log--; k++; } if (!k) { c.msg(`Your arms are full (${LOG_MAX} logs at most).`, 'info'); continue; } c.c.st = 'idle'; got += k; if (!st.inv.log) delete st.inv.log; continue; }
+        if (id === 'log' || id.startsWith('log_')) { const wd = id === 'log' ? 'oak' : id.slice(4); if (c.carry && c.carry.type === 'log' && (c.carry.wood || 'oak') !== wd) { c.msg('You can only carry one kind of wood at a time.', 'info'); continue; } let k = 0; while (st.inv[id] > 0 && (k < 1 || (m.n !== 1 && c.carry && c.carry.n < LOG_MAX)) && (!c.carry || (c.carry.type === 'log' && c.carry.n < LOG_MAX))) { c.carry = { type: 'log', n: c.carry ? c.carry.n + 1 : 1, wood: wd }; st.inv[id]--; k++; } if (!k) { c.msg(`Your arms are full (${LOG_MAX} logs at most).`, 'info'); continue; } c.c.st = 'idle'; got += k; if (!st.inv[id]) delete st.inv[id]; continue; }
         const want = m.op === 'takeall' ? have : Math.min(have, m.n || (ITEMS[id] ? ITEMS[id].stack : 1)); const left = invAdd(c, id, want); const n = want - left; if (!n) { c.msg('Your bags are full.', 'info', 'full'); break; }
         st.inv[id] = have - n; if (!st.inv[id]) delete st.inv[id]; got += n;
       }
@@ -2578,7 +2578,7 @@ function start(opts = {}) {
       }
       case 'give': {
         if (!c || !c.alive) return out('You need to be alive.');
-        if (a0 === 'log') { dropCarry(c); c.carry = { type: 'log', n: 1 }; c.youDirty = true; return out(`Now carrying ${a0}.`); }
+        if (a0 === 'log') { const wd = S.WOODS[args[1]] ? args[1] : 'oak'; dropCarry(c); c.carry = { type: 'log', n: 1, wood: wd }; c.youDirty = true; return out(`Now carrying a ${wd} log.`); }
         if (!ITEMS[a0]) return out('Unknown item. Items: ' + Object.keys(ITEMS).join(', ') + ', branch, log');
         const left = invAdd(c, a0, Math.min(99, parseInt(args[1]) || 1)); return out(left ? `Inventory full (${left} not given).` : `Gave ${a0}.`);
       }

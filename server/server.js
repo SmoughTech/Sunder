@@ -2513,6 +2513,7 @@ function start(opts = {}) {
     if (!cl.joined) return;
     const c = W.chars.get(cl.charId);
     if (m.t === 'respawn') { if (!c || !c.alive) { if (c) { c.client = null; c.kind = 'corpse'; } spawnPlayer(cl); } return; }
+    if (m.t === 'ping') { if (!c || (c.pingAt || 0) > W.clock) return; c.pingAt = W.clock + 0.6; const x = +m.x, z = +m.z; if (!Number.isFinite(x) || !Number.isFinite(z)) return; const o = { t: 'ping', from: cl.name, x: r2(x), z: r2(z) }; const P = partyOf(cl.name); if (P) { for (const n of P.members) sendTo(n, o); } else send(cl, o); return; }
     if (m.t === 'chat') { const text = String(m.text || '').slice(0, 160).trim(); if (text) for (const o of clients) send(o, { t: 'chat', from: cl.name, text, flagged: c && c.flagT > 0 }); return; }
     if (m.t === 'cmd') { command(cl, c, String(m.text || '').trim()); return; }
     if (!c) return;

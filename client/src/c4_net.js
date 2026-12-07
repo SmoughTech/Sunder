@@ -472,7 +472,7 @@ function onEvent(e) {
       if (e.m) { sparks(p, 10); SFX.clang(p); } else SFX.hit(p, e.e > 25);
       if (e.e > 2) { Blood.burst(p, dir, Math.min(70, e.e * 1.6) * (e.m ? 0.45 : 1), 2.5); if (e.e > 18) SFX.squish(p); }
       if (c.state === 'active') c.applyImpulse(new V3(e.dx, 0, e.dz), 3 + e.e * 0.05); else if (c.rag) c.rag.impulse(SEG_DEFS[e.seg] || SEG_DEFS.torso, new V3(e.dx * 3, 1, e.dz * 3));
-      c.pain(e.e); if (e.t === Net.myId) { painFlash(clamp(e.e / 30, 0.25, 1)); G.shake = Math.max(G.shake, 0.18); }
+      Nums.hit(e, p); c.pain(e.e); if (e.t === Net.myId) { painFlash(clamp(e.e / 30, 0.25, 1)); G.shake = Math.max(G.shake, 0.18); }
       break;
     }
     case 'block': { const t = Net.chars.get(e.t), a = Net.chars.get(e.a); if (!t) break; const p = t.c.joints.sternum.clone(); if (a) p.lerp(a.c.joints.sternum, 0.4); if (e.kick) SFX.thunk(p); else { SFX.clang(p); sparks(p, 16); } break; }
@@ -587,6 +587,7 @@ function onMsg(m) {
     case 'chat': UI.chatLine(m.from, m.text, m.flagged); break;
     case 'con': UI.conLines(m.lines); break;
     case 'dead': UI.showDeath(m.by); break;
+    case 'ping': Pings.add(m); break;
     case 'bedopts': { const esc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), P = $('bedPanel'); P.innerHTML = `<h3>ASSIGN BED <span style="cursor:pointer" id="bedCl">✕</span></h3><div style="font-size:11px;color:var(--dim);margin:2px 0 6px">Now: ${esc(m.cur || 'nobody')}</div>` + m.opts.map((o, i) => `<button class="bopt" data-i="${i}">${esc(o.lbl)}</button>`).join(''); P.classList.remove('hidden');
       P.querySelectorAll('.bopt').forEach(b => b.onclick = () => { const o = m.opts[+b.dataset.i]; send({ t: 'bed', id: m.id, op: 'set', k: o.k, n: o.n }); P.classList.add('hidden'); }); $('bedCl').onclick = () => P.classList.add('hidden'); break; }
     case 'chars': CharSel.show(m); break;

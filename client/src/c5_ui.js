@@ -4,7 +4,7 @@ function spawnPickup() { } function onPlayerDeath() { } function fireProjectile(
 
 /* ================= SETTINGS, MENU, HOTBAR ================= */
 const Settings = {
-  d: { master: 80, fx: 70, steps: 60, scale: 100, res: '1600x900', dir: 'mouse' },
+  d: { master: 80, fx: 70, steps: 60, scale: 100, res: '1600x900', dir: 'mouse', nums: 'mine' },
   load() { try { Object.assign(this.d, JSON.parse(localStorage.getItem('sunder.settings') || '{}')); } catch (e) { } this.apply(); this.applyRes(); },
   save() { try { localStorage.setItem('sunder.settings', JSON.stringify(this.d)); } catch (e) { } },
   apply() {
@@ -26,11 +26,27 @@ const Menu = {
     else $('resNote').textContent = 'F11 also toggles fullscreen.';
     const dn = () => { $('dirNote').textContent = D.dir === 'keys' ? 'The movement key you hold when you click picks the swing: W overhead, S thrust, A left, D right. Arrow keys still work.' : 'Flick the mouse left, right, up or down before you click. Arrow keys also work.'; };
     $('sDir').value = D.dir; dn(); $('sDir').onchange = () => { D.dir = $('sDir').value; Settings.save(); dn(); };
+    $('sNums').value = D.nums; $('sNums').onchange = () => { D.nums = $('sNums').value; Settings.save(); };
     $('mResume').onclick = () => this.toggle(false);
     $('mLeave').onclick = () => { if (window.sunderShell && window.sunderShell.leave) window.sunderShell.leave(); else { try { Net.ws.close(); } catch (e) { } location.reload(); } };
     $('menu').addEventListener('pointerdown', e => { if (e.target.id === 'menu') this.toggle(false); });
   },
   toggle(on) { this.open = on === undefined ? !this.open : on; $('menu').classList.toggle('hidden', !this.open); UI.focus(); }
+};
+/* floating damage numbers (Settings: off, only yours, everyone's) */
+const Nums = {
+  list: [], _v: new V3(),
+  add(p, n, col, big) { const el = document.createElement('div'); el.className = 'dnum' + (big ? ' big' : ''); el.textContent = n; el.style.display = 'none'; el.style.color = col; $('nums').appendChild(el); this.list.push({ el, p: p.clone(), t: 0, vx: rand(-0.4, 0.4) }); if (this.list.length > 40) { const o = this.list.shift(); o.el.remove(); } },
+  update(dt) { for (let i = this.list.length - 1; i >= 0; i--) { const o = this.list[i]; o.t += dt; if (o.t > 1.1) { o.el.remove(); this.list.splice(i, 1); continue; } o.p.y += dt * 1.4; o.p.x += o.vx * dt; this._v.copy(o.p); if (!this._v.project) continue; this._v.project(camera); if (this._v.z > 1) { o.el.style.display = 'none'; continue; } o.el.style.display = ''; o.el.style.transform = `translate(${((this._v.x + 1) / 2 * innerWidth).toFixed(0)}px, ${((1 - this._v.y) / 2 * innerHeight).toFixed(0)}px) translate(-50%, -50%)`; o.el.style.opacity = o.t < 0.7 ? 1 : 1 - (o.t - 0.7) / 0.4; } },
+  hit(e, p) { const m = Settings.d.nums; if (m === 'off' || !(e.e > 0)) return; const mine = e.a === Net.myId, me0 = e.t === Net.myId; if (m === 'mine' && !mine && !me0) return; this.add(p, e.e, me0 ? '#ff6a5a' : mine ? '#ffd860' : '#e8e4da', e.e >= 40); }
+};
+/* party pings: middle-click in the world or click the map; your party sees a marker for 12 seconds */
+const Pings = {
+  list: [],
+  send(x, z) { if ((this.at || 0) > performance.now()) return; this.at = performance.now() + 700; send({ t: 'ping', x: +x.toFixed(1), z: +z.toFixed(1) }); },
+  add(m) { const g = new THREE.Group(); const col = m.from === Net.name ? 0xffd860 : 0x7ad0ff; const ring = mk(new THREE.RingGeometry(0.6, 0.85, 32), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; g.add(ring); const pil = mk(new THREE.CylinderGeometry(0.07, 0.07, 8, 6, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55, depthWrite: false })); pil.position.y = 4; g.add(pil);
+    g.position.set(m.x, GH(m.x, m.z) + 0.05, m.z); scene.add(g); this.list.push({ g, ring, m, t: 0 }); SFX.tone({ f: 880, f2: 1320, dur: 0.18, v: 0.18, type: 'sine' }); const c = me(); if (m.from !== Net.name) feed(`${m.from} pinged a spot${c ? ` ${Math.round(Math.hypot(m.x - c.pos.x, m.z - c.pos.z))} m away` : ''}.`, 'info'); },
+  update(dt) { for (let i = this.list.length - 1; i >= 0; i--) { const p = this.list[i]; p.t += dt; const k = (p.t % 1); p.ring.scale.setScalar(1 + k * 0.8); p.ring.material.opacity = 0.9 * (1 - k); if (p.t > 12) { scene.remove(p.g); this.list.splice(i, 1); } } }
 };
 /* the town in the middle: who holds it, a capture bar while someone is taking the plaza, the standard's panel */
 const TownCap = {
@@ -691,7 +707,7 @@ function frame(now) {
     if (n >= 4) acc = 0;
     for (const e of Net.chars.values()) { e.c.syncJoints(); if (e.c.cape) e.c.cape.update(dt); }
     for (const g of G.gibs) g.update(dt); while (G.gibs.length > 70) G.gibs.shift().dispose();
-    Aim.update(dt); Dungeons.update(dt); Blood.update(dt); FXB.update(dt); FXS.update(dt); Smoke.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Tele.step(dt); Build.update(); UI.tickFire(dt); Town.update(dt); Shots.step(dt); fxStep(dt); { const mc = me(); if (mc) Trees.updateFade(mc.pos.x, mc.pos.z, dt); }
+    Aim.update(dt); Nums.update(dt); Pings.update(dt); Dungeons.update(dt); Blood.update(dt); FXB.update(dt); FXS.update(dt); Smoke.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Tele.step(dt); Build.update(); UI.tickFire(dt); Town.update(dt); Shots.step(dt); fxStep(dt); { const mc = me(); if (mc) Trees.updateFade(mc.pos.x, mc.pos.z, dt); }
     // keep the number of corpses bounded on the client
     const dead = [...Net.chars.values()].filter(e => !e.c.alive && e.id !== Net.myId); if (dead.length > 45) removeChar(dead.sort((a, b) => b.c.deadT - a.c.deadT)[0].id);
     for (const e of Net.chars.values()) {
@@ -723,3 +739,5 @@ requestAnimationFrame(frame);
 
 $('invSort').onclick = () => send({ t: 'inv', op: 'sort' });
 $('invStack').onclick = () => send({ t: 'inv', op: 'qstack', keep: Hotbar.slots.filter(Boolean) });
+cvs.addEventListener('mousedown', e => { if (e.button === 1 && Net.connected) { e.preventDefault(); const w = mouseWorld(); if (w) Pings.send(w.x, w.z); } });
+$('mapCanvas').addEventListener('click', e => { const cv = $('mapCanvas'), r = cv.getBoundingClientRect(), H = SH.HALF; const px = (e.clientX - r.left) / r.width, pz = (e.clientY - r.top) / r.height; Pings.send(px * 2 * H - H, pz * 2 * H - H); });

@@ -429,6 +429,7 @@ function start(opts = {}) {
       if (src === 'melee') { k += m.melee || 0; if (m.rage && a.hp < a.maxHp * 0.4) k += m.rage; } else if (src === 'ranged') k += (m.ranged || 0) + (far ? m.far || 0 : 0); else if (src === 'gun') k += (m.gun || 0) + (far ? m.far || 0 : 0); else if (src === 'magic') k += (m.magic || 0) + ((o.spell && m[o.spell]) || 0);
       if (m.exec && t.hp < t.maxHp * 0.3) k += m.exec; if (m.beast && (t.sp || t.zombie)) k += m.beast;
       o = Object.assign({}, o, { dmg: o.dmg * Math.max(0.1, k), knock: (o.knock || 0) * (src === 'melee' ? 1 + (m.knock || 0) : 1) }); }
+    if (t.phaseUntil > W.clock && o.dmg > 0 && o.src !== 'magic') { ev({ k: 'dodge', id: t.id }); return 0; }
     if (t.ghostly && o.dmg > 0 && o.src !== 'magic' && !(a && fxFlag(a, 'ward'))) o = Object.assign({}, o, { dmg: o.dmg * 0.5 });
     if (a && a.ghostly && o.dmg > 0 && fxFlag(t, 'ward')) o = Object.assign({}, o, { dmg: o.dmg * 0.5 });
     if (t.mods && t.mods.evade && o.dmg > 0 && t.state === 'active' && Math.random() < t.mods.evade) { ev({ k: 'dodge', id: t.id }); return 0; }
@@ -1825,6 +1826,7 @@ function start(opts = {}) {
     pickTarget() { let best = null, bd = this.L > 30 ? 60 : 20; for (const t of W.chars.values()) { if (!t.alive || t.sp || t.team === 'bandit' || t === this.c || (t.kind !== 'player' && !t.settle)) continue; const d = Math.hypot(t.x - this.c.x, t.z - this.c.z); if (d < bd && Math.hypot(t.x - this.home.x, t.z - this.home.z) < this.L + 2) { bd = d; best = t; } } return best; }
     update(dt) {
       const c = this.c; if (c.state !== 'active' || !c.alive) return; const SP = SPECIES[c.sp] || {};
+      if (c.wsplit && c.wsplit.length && c.hp < c.maxHp * c.wsplit[0]) { c.wsplit.shift(); ev({ k: 'thud', x: r2(c.x), z: r2(c.z), big: 1 }); ev({ k: 'abil', id: c.id, a: 'split' }); for (let i = 0; i < 2; i++) { const a = rand(0, 6.28), x = c.x + Math.cos(a) * 2.5, z = c.z + Math.sin(a) * 2.5; if (freeAt(x, z) === null) continue; const s0 = spawnNpc('abomination', x, z, null); s0.name = 'Bloated Spawn'; s0.maxHp = s0.hp = Math.round(s0.maxHp * 0.45); s0.dun = c.dun; s0.ai.range = 60; s0.ai.leash = 200; s0.ai.target = this.target; lookChanged(s0); } }
       if (c.kickT >= 0) { c.kickT += dt; if (c.kickT > 0.45) c.kickT = -1; }
       if (this.biteT > 0) { this.biteT -= dt; if (this.biteT <= 0) this.swing(); }
       this.scanT -= dt; if (this.scanT <= 0) { this.scanT = 0.5; const t = this.target; if (!t || !t.alive || !W.chars.has(t.id) || Math.hypot(t.x - this.home.x, t.z - this.home.z) > this.L + 4) this.target = this.pickTarget(); }
@@ -1839,6 +1841,7 @@ function start(opts = {}) {
           for (const o of W.chars.values()) { if (!o.alive || o === c || o.sp || o.team === 'bandit' || m.hit.has(o.id)) continue; if (Math.hypot(o.x - c.x, o.z - c.z) < c.rad + 0.7) { m.hit.add(o.id); if (o.roll && o.roll.t > ROLL.i0 && o.roll.t < ROLL.i1) { ev({ k: 'dodge', id: o.id }); continue; } hurt(o, c, { dmg: m.dmg, kind: 'blunt', dism: 0, knock: 10, dx: m.dx, dz: m.dz, seg: 'torso' }); if (o.alive) knockDown(o, m.dx, m.dz, 8); } }
           if (m.t <= 0) { this.cast = null; c.casting = 0; c.dx = c.dz = 0; } return; }
         c.dx = c.dz = 0; c.faceYaw = Math.atan2(dx, dz);
+        if (m.k === 'drain' && m.t <= 0.15 && !m.fired) { m.fired = true; let got = 0; ev({ k: 'abil', id: c.id, a: 'drain', x: r2(c.x), z: r2(c.z), r: m.r }); for (const o of W.chars.values()) { if (!o.alive || o === c || o.team === c.team || o.sp || Math.hypot(o.x - c.x, o.z - c.z) > m.r) continue; got += hurt(o, c, { src: 'magic', dmg: m.dmg, kind: 'blunt', dism: 0, knock: 0, dx: 0, dz: 0 }) || 0; } if (got) { c.hp = Math.min(c.maxHp, c.hp + got * 0.8); ev({ k: 'heal', id: c.id }); } }
         if (m.t <= 0) { if (m.k === 'charge') { m.run = true; m.t = m.dur; m.hit = new Set(); } else { this.cast = null; c.casting = 0; } }
         return;
       }
@@ -1866,6 +1869,11 @@ function start(opts = {}) {
       if (m.k === 'rings') { const L = W.chars.values(); let n = 0; for (const o of L) { if (n >= m.n || !o.alive || o.sp || o.team === 'bandit' || Math.hypot(o.x - c.x, o.z - c.z) > 22) continue; addRing(c, o.x + rand(-0.6, 0.6), o.z + rand(-0.6, 0.6), m.r, m.t, m.dmg, m.zap); n++; }
         for (; n < m.n; n++) addRing(c, t.x + rand(-4, 4), t.z + rand(-4, 4), m.r, m.t + rand(0, 0.5), m.dmg, m.zap); this.cast = { k: 'rings', t: Math.min(1, m.t) }; return; }
       if (m.k === 'volley') { this.cast = { k: 'volley', t: 0.55 + m.n * 0.12 }; for (let i = 0; i < m.n; i++) setTimeout(() => { if (!c.alive || !t.alive) return; const a = Math.atan2(t.x - c.x, t.z - c.z) + (i - (m.n - 1) / 2) * m.spread, dd = Math.hypot(t.x - c.x, t.z - c.z); c.yaw = Math.atan2(t.x - c.x, t.z - c.z); bossProj(c, m.proj, c.x + Math.sin(a) * dd, t.y + 1.0, c.z + Math.cos(a) * dd, m.speed, m.dmg); }, 450 + i * 120); return; }
+      if (m.k === 'blink') { const bx = t.x - Math.sin(t.yaw || 0) * 2.2, bz = t.z - Math.cos(t.yaw || 0) * 2.2; if (freeAt(bx, bz) !== null) { ev({ k: 'abil', id: c.id, a: 'blinkout', x: r2(c.x), z: r2(c.z) }); c.x = bx; c.z = bz; c.vx = c.vz = 0; c.y = c.gy = S.terrainH(bx, bz); ev({ k: 'tp', id: c.id }); ev({ k: 'abil', id: c.id, a: 'blink' }); c.faceYaw = c.yaw = Math.atan2(t.x - c.x, t.z - c.z); } this.cast = { k: 'blink', t: m.t }; return; }
+      if (m.k === 'phase') { c.phaseUntil = W.clock + m.dur; ev({ k: 'abil', id: c.id, a: 'phase', t: m.dur }); this.cast = { k: 'phase', t: m.t }; return; }
+      if (m.k === 'wail') { ev({ k: 'abil', id: c.id, a: 'wail', x: r2(c.x), z: r2(c.z) }); for (const o of W.chars.values()) if (o.alive && o !== c && o.team !== c.team && Math.hypot(o.x - c.x, o.z - c.z) < m.r) debuff(o, c, 4, 0.25, 0.35); this.cast = { k: 'wail', t: m.t }; return; }
+      if (m.k === 'drain') { this.cast = { k: 'drain', t: m.t, r: m.r, dmg: m.dmg, fired: false }; ev({ k: 'abil', id: c.id, a: 'drainup', x: r2(c.x), z: r2(c.z), r: m.r }); return; }
+      if (m.k === 'summon') { this.cast = { k: 'summon', t: m.t }; ev({ k: 'abil', id: c.id, a: 'wail', x: r2(c.x), z: r2(c.z) }); for (let i = 0; i < m.n; i++) { const a = rand(0, 6.28), x = c.x + Math.cos(a) * 3, z = c.z + Math.sin(a) * 3; if (freeAt(x, z) === null) continue; const z0 = spawnNpc(m.kind, x, z, null); z0.dun = c.dun; z0.ai.range = 60; z0.ai.leash = 200; z0.ai.target = t; ev({ k: 'zdust', x: r2(x), z: r2(z), rise: 1 }); } return; }
       if (m.k === 'charge') { const L = Math.min(18, d + 4); this.cast = { k: 'charge', t: m.t, dx: ux, dz: uz, speed: m.speed, dur: m.dur, dmg: m.dmg }; ev({ k: 'tele', x: r2(c.x), z: r2(c.z), dx: r2(ux), dz: r2(uz), len: r2(Math.min(L, m.speed * m.dur)), w: r2(c.rad * 2 + 0.6), t: m.t }); }
     }
   }
@@ -2255,6 +2263,13 @@ function start(opts = {}) {
   /* ---------------- arenas: a portal key opens a way into a generated arena with waves of enemies and a Warden ---------------- */
   const DUN = S.DUN, dungeons = new Map(), portals = new Map();
   const DUN_POOL = { 1: ['zombie', 'zombie', 'bandit'], 2: ['zombie', 'ghost', 'bandit', 'archer'], 3: ['ghost', 'spectre', 'archer'], 4: ['spectre', 'wraith', 'mage'], 5: ['wraith', 'abomination', 'spectre'] };
+  const WARDENS = {
+    1: { name: 'Warden of the Deep', race: 'warden', skin: 0x6f7c80, moves: 'warden1', eq: { main: 'warhammer', chest: 'chainmail', legs: 'pants_leather', hands: 'gauntlets', feet: 'sabatons', back: 'cape_red' } },
+    2: { name: 'The Pale Warden', race: 'warden_pale', skin: 0xcfe4ff, moves: 'warden2', ghostly: true, spd: 1.15, eq: { main: 'sword' } },
+    3: { name: 'The Hollow Warden', race: 'warden_hollow', skin: 0x4a4658, moves: 'warden3', eq: { main: 'mace', hands: 'gauntlets' } },
+    4: { name: 'The Hungering Warden', race: 'warden_hunger', skin: 0x5a4a4a, moves: 'warden4', leech: 0.5, spd: 1.2, eq: { main: 'execaxe', chest: 'plate', legs: 'greaves', hands: 'gauntlets', feet: 'sabatons' } },
+    5: { name: 'The Bloated Warden', race: 'warden_bloat', skin: 0x8a6a62, moves: 'warden5', split: true, rad: 0.75, spd: 0.95, eq: { main: 'warhammer' } }
+  };
   const DUN_BOSS = { 1: 'zombie', 2: 'ghost', 3: 'spectre', 4: 'wraith', 5: 'abomination' };
   const dunAt = x => { if (x <= DUN.x) return null; for (const d of dungeons.values()) if (x >= d.x0 && x < d.x0 + DUN.n * DUN.tile) return d; return null; };
   function dunFree(x, z) { const d = dunAt(x); if (!d) return false; const i = Math.floor((x - d.x0) / DUN.tile), j = Math.floor((z - d.z0) / DUN.tile); if (i < 0 || j < 0 || i >= DUN.n || j >= DUN.n) return false; if (!d.g[j * DUN.n + i]) return false;
@@ -2311,11 +2326,11 @@ function start(opts = {}) {
     const m = spawnNpc(kind, p.x + rand(-0.8, 0.8), p.z + rand(-0.8, 0.8), { post: [mid.x, mid.z, 0], route: null }); m.dun = d.id; m.team = 'undead'; m.dunTier = d.tier; m.dunK = K * (boss ? 1.2 : 1);
     m.maxHp = m.hp = Math.round(m.maxHp * K * (boss ? 3.2 : 1)); m.dmgMul = (m.dmgMul || 1) * (boss ? 1.3 + 0.15 * (d.tier - 1) : 1 + 0.15 * (d.tier - 1)); m.ai.range = 45; m.ai.leash = 80;
     const pl = [...W.chars.values()].filter(c => c.kind === 'player' && c.alive && dunAt(c.x) === d); if (pl.length) m.ai.target = pick(pl);
-    if (boss) { // a huge armored revenant with a crown of iron, its own moves, and a leash as wide as the arena
-      m.dunBoss = true; m.name = 'Warden of the Deep'; m.ghostly = false; m.rad = 0.55; m.spd = Math.max(m.spd || 1, 1.05);
-      m.app = Object.assign({}, m.app, { race: 'warden', skin: [0x6f7c80, 0x5a6a74, 0x7a6a70, 0x4a5a6a, 0x6a5a52][d.tier - 1] || 0x6f7c80 });
-      m.equip = { main: d.tier >= 3 ? 'greatsword' : 'warhammer', off: null, chest: d.tier >= 3 ? 'plate' : 'chainmail', legs: d.tier >= 3 ? 'greaves' : 'pants_leather', hands: 'gauntlets', feet: 'sabatons', head: null, back: 'cape_red' };
-      m.ai = new BossAI(m, { x: mid.x, z: mid.z }, 'warden'); m.ai.L = 60; if (m.ai.fighter) { m.ai.fighter.range = 60; m.ai.fighter.leash = 90; m.ai.fighter.post = [mid.x, mid.z, 0]; } for (const mv of m.ai.moves) mv.dmg = Math.round(mv.dmg * (1 + 0.2 * (d.tier - 1)));
+    if (boss) { // each tier has its own Warden: a crowned revenant with its own body, gear and moves, and a leash as wide as the arena
+      const V = WARDENS[d.tier] || WARDENS[1]; m.dunBoss = true; m.name = V.name; m.ghostly = !!V.ghostly; m.rad = V.rad || 0.55; m.spd = Math.max(m.spd || 1, V.spd || 1.05); m.wsplit = V.split ? [0.66, 0.33] : null; m.wleech = V.leech || 0;
+      m.app = Object.assign({}, m.app, { race: V.race, skin: V.skin });
+      m.equip = Object.assign({ main: null, off: null, chest: null, legs: null, hands: null, feet: null, head: null, back: null }, V.eq);
+      m.ai = new BossAI(m, { x: mid.x, z: mid.z }, V.moves); m.ai.L = 60; if (m.ai.fighter) { m.ai.fighter.range = 60; m.ai.fighter.leash = 90; m.ai.fighter.post = [mid.x, mid.z, 0]; } for (const mv of m.ai.moves) if (mv.dmg) mv.dmg = Math.round(mv.dmg * (1 + 0.2 * (d.tier - 1)));
       lookChanged(m); d.bossId = m.id; } ev({ k: 'zdust', x: r2(m.x), z: r2(m.z), rise: 1 }); d.mobs.push(m.id); return m;
   }
   function stepArena(d) {

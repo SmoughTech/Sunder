@@ -466,6 +466,11 @@
   const BOSS_MOVES = {
     black_knight: [{ k: 'slam', r: 3.4, t: 1.4, dmg: 26, cd: 9 }],
     warden: [{ k: 'slam', r: 3.8, t: 1.3, dmg: 24, cd: 8 }, { k: 'charge', t: 0.65, speed: 13, dur: 1.0, dmg: 24, cd: 11 }, { k: 'rings', n: 4, r: 2.4, t: 1.6, dmg: 26, cd: 13 }],
+    warden1: [{ k: 'slam', r: 3.8, t: 1.3, dmg: 22, cd: 8 }, { k: 'charge', t: 0.65, speed: 13, dur: 1.0, dmg: 22, cd: 11 }, { k: 'summon', kind: 'zombie', n: 3, t: 1.2, cd: 22 }],
+    warden2: [{ k: 'phase', t: 0.4, dur: 2.6, cd: 12 }, { k: 'blink', t: 0.35, cd: 8 }, { k: 'wail', r: 7, t: 0.8, cd: 14 }, { k: 'slam', r: 3.4, t: 1.2, dmg: 22, cd: 9 }],
+    warden3: [{ k: 'volley', proj: 'spark', n: 5, speed: 17, dmg: 16, spread: 0.16, cd: 5 }, { k: 'blink', t: 0.35, cd: 7 }, { k: 'rings', n: 4, r: 2.2, t: 1.5, dmg: 26, cd: 10, zap: 1 }, { k: 'slam', r: 3.4, t: 1.2, dmg: 24, cd: 10 }],
+    warden4: [{ k: 'drain', r: 6.5, t: 1.1, dmg: 14, cd: 9 }, { k: 'charge', t: 0.6, speed: 14, dur: 1.0, dmg: 26, cd: 10 }, { k: 'slam', r: 3.6, t: 1.2, dmg: 26, cd: 9 }],
+    warden5: [{ k: 'slam', r: 4.8, t: 1.5, dmg: 32, cd: 8, kd: 1 }, { k: 'charge', t: 0.7, speed: 12, dur: 1.1, dmg: 30, cd: 12 }, { k: 'rings', n: 5, r: 2.6, t: 1.7, dmg: 30, cd: 12 }],
     minotaur: [{ k: 'slam', r: 4.2, t: 1.3, dmg: 34, cd: 8 }, { k: 'charge', t: 0.7, speed: 12, dur: 1.1, dmg: 30, cd: 11 }],
     giant: [{ k: 'rings', n: 4, r: 2.6, t: 1.7, dmg: 38, cd: 9 }, { k: 'volley', proj: 'boulder', n: 3, speed: 15, dmg: 30, spread: 0.22, cd: 7 }, { k: 'slam', r: 5.0, t: 1.5, dmg: 30, cd: 12 }],
     eye: [{ k: 'volley', proj: 'spark', n: 5, speed: 17, dmg: 18, spread: 0.18, cd: 3.2 }, { k: 'rings', n: 5, r: 2.2, t: 1.5, dmg: 30, cd: 7.5, zap: 1 }],
@@ -837,6 +842,10 @@
     spectre: { sc: 1.2, girth: 0.78, arm: 1.22, head: 1.05, ghost: 0x2c2f44, alpha: 0.62, noLegs: 1, float: 0.55, eyes: 0x60e8ff },
     wraith: { sc: 1.12, girth: 0.9, arm: 1.1, hunch: 0.15, noLegs: 1, float: 0.2, robe: 0x141218, eyes: 0xff3020 },
     warden: { sc: 1.55, leg: 1.02, torso: 1.1, arm: 1.12, head: 0.95, wide: 1.3, girth: 1.25, hunch: 0.1, eyes: 0x8af0ff },
+    warden_pale: { sc: 1.6, torso: 1.1, arm: 1.2, head: 0.95, wide: 1.2, girth: 1.0, ghost: 0xcfe4ff, alpha: 0.5, noLegs: 1, float: 0.5, eyes: 0xe8f6ff },
+    warden_hollow: { sc: 1.6, leg: 1.05, torso: 1.1, arm: 1.25, head: 1.0, wide: 1.15, girth: 0.95, hunch: 0.12, robe: 0x1c1826, eyes: 0xb08aff },
+    warden_hunger: { sc: 1.7, leg: 1.12, torso: 1.12, arm: 1.3, head: 0.9, wide: 1.1, girth: 0.82, hunch: 0.3, eyes: 0xff3020 },
+    warden_bloat: { sc: 1.7, leg: 0.85, torso: 1.05, arm: 1.1, head: 0.9, wide: 1.8, girth: 1.95, hunch: 0.08, eyes: 0xc8ff60 },
     abomination: { sc: 1.55, leg: 0.88, torso: 1.1, arm: 1.3, head: 0.72, wide: 1.6, girth: 1.75, hunch: 0.35 }
   };
   const bodyOf = (race, wolf) => { const b = BODY[wolf ? 'wolf' : race] || BODY.human; return { sc: b.sc || 1, leg: b.leg || 1, torso: b.torso || 1, arm: b.arm || 1, head: b.head || 1, foot: b.foot || 1, wide: b.wide || 1, girth: b.girth || 1, hunch: b.hunch || 0, tail: b.tail || 0, horse: b.horse || 0, ghost: b.ghost || 0, alpha: b.alpha || 1, noLegs: b.noLegs || 0, float: b.float || 0, eyes: b.eyes || 0, robe: b.robe || 0 }; };

@@ -103,11 +103,11 @@ class Character {
     if ((B.ghost || B.robe) && tor) { const sk = mk(new THREE.ConeGeometry(0.26 * B.girth, 0.95, 10, 1, true), B.robe ? mat(B.robe, { rough: 1 }) : new THREE.MeshStandardMaterial({ color: B.ghost, transparent: true, opacity: B.alpha * 0.8, depthWrite: false, side: THREE.DoubleSide }), 0, -0.25, 0); tor.add(sk); }
     if (B.robe && h) { const hood = mk(new THREE.ConeGeometry(0.17, 0.34, 8), mat(B.robe, { rough: 1 }), 0, 0.22, -0.03); h.add(hood); }
     if (B.eyes && h) for (const sd of [-1, 1]) h.add(mk(sph(0.022, 6), new THREE.MeshBasicMaterial({ color: B.eyes }), sd * 0.045, 0.14, 0.1));
-    if (this.race === 'warden' && h) { // an iron crown of spikes and bone pauldrons
+    if (this.race && this.race.startsWith('warden') && h) { // an iron crown of spikes and bone pauldrons
       const iron = mat(0x3a3836, { metal: 0.7, rough: 0.45 }), bone = mat(0xd8d0bc, { rough: 0.6 }); const band = mk(new THREE.TorusGeometry(0.115, 0.018, 6, 16), iron, 0, 0.21, 0); band.rotation.x = Math.PI / 2; h.add(band);
       for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2, sp = mk(new THREE.ConeGeometry(0.022, i % 2 ? 0.09 : 0.14, 5), iron, Math.sin(a) * 0.112, 0.27 + (i % 2 ? 0 : 0.025), Math.cos(a) * 0.112); h.add(sp); }
       if (tor) for (const sd of [-1, 1]) { const pa = mk(sph(0.1, 8, 6), bone, sd * 0.2, 0.26, 0); pa.scale.set(1.1, 0.6, 1); tor.add(pa); for (let k = 0; k < 2; k++) { const sp = mk(new THREE.ConeGeometry(0.025, 0.12, 5), bone, sd * (0.2 + k * 0.05), 0.33, -0.02 + k * 0.04); sp.rotation.z = -sd * 0.5; tor.add(sp); } } }
-    if (this.race === 'abomination' && tor) for (let i = 0; i < 4; i++) { const l = mk(sph(1, 7, 5), mat(0x9a6a62, { rough: 0.9 }), rand(-0.15, 0.15), rand(0.1, 0.4), rand(-0.12, 0.1)); l.scale.set(rand(0.05, 0.09), rand(0.05, 0.08), rand(0.05, 0.08)); tor.add(l); }
+    if ((this.race === 'abomination' || this.race === 'warden_bloat') && tor) for (let i = 0; i < 4; i++) { const l = mk(sph(1, 7, 5), mat(0x9a6a62, { rough: 0.9 }), rand(-0.15, 0.15), rand(0.1, 0.4), rand(-0.12, 0.1)); l.scale.set(rand(0.05, 0.09), rand(0.05, 0.08), rand(0.05, 0.08)); tor.add(l); }
     if (B.tail && tor) { const tm = mat(this.wolf ? 0x3a3028 : this.app.skin, { rough: 0.85 }); const t = mk(new THREE.ConeGeometry(0.07, 0.75, 6), tm, 0, 0.02, -0.38); t.rotation.x = -1.95; tor.add(t); }
     if (this.race === 'frogfolk' && !this.wolf) for (const s of [-1, 1]) { const e = mk(sph(0.045, 8), mat(0xe8e4a0), s * 0.07, 0.2, 0.06); h.add(e); const pu = mk(sph(0.02, 6), mat(0x111111), s * 0.075, 0.21, 0.1); h.add(pu); }
     if (this.wolf) { // a wolf's head, ruff, claws

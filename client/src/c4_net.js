@@ -234,14 +234,14 @@ function makeTag(text, color) {
   x.font = '600 30px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
   x.lineWidth = 6; x.strokeStyle = 'rgba(0,0,0,.85)'; x.strokeText(text, 128, 30); x.fillStyle = color; x.fillText(text, 128, 30);
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
-  s.scale.set(1.5, 0.33, 1); s.renderOrder = 4; return s;
+  s.scale.set(1.5, 0.33, 1); s.renderOrder = 4; s.userData.text = text; s.userData.color = color; return s;
 }
 function tagColor(e) { if (e.flagged) return '#ff5a4a'; if (e.look.team === 'bandit') return '#ff8a6a'; if (e.look.team === 'law') return '#8fc0ff'; if (e.look.kind === 'player') return e.id === Net.myId ? '#f3d998' : Social.inParty(e.look.name) ? '#8ae07a' : '#ffffff'; return '#d8d0bc'; }
 function refreshTag(e) {
   const c = e.c; if (c.tag) { c.scene.remove(c.tag); c.tag = null; }
   if (c.monster) { c.tag = makeTag(e.look.name, '#ff8a6a'); c.tag.scale.multiplyScalar(1.3); c.scene.add(c.tag); return; }
   if (c.beast) { if (!e.look.owner) return; c.tag = makeTag(`${e.look.owner}'s ${e.look.name.toLowerCase()}`, e.look.owner === Net.name ? '#b8f0a0' : '#d8d0b8'); c.tag.scale.multiplyScalar(0.8); c.scene.add(c.tag); return; }
-  if (e.look.comp) { c.tag = makeTag(`${e.look.name} · ${e.look.comp === Net.name ? 'your' : e.look.comp + "'s"} companion`, e.look.comp === Net.name ? '#b8f0a0' : '#d8d0b8'); c.tag.scale.multiplyScalar(0.85); c.scene.add(c.tag); return; }
+  if (e.look.comp) { const mine = e.look.comp === Net.name, pal = mine || Social.inParty(e.look.comp); c.tag = makeTag((mine ? '★ ' : '') + e.look.name + (e.flagged ? ' ⚑' : ''), e.flagged ? '#ff5a4a' : pal ? '#8ae07a' : '#ffffff'); c.scene.add(c.tag); return; }
   if (e.look.jeweler && !e.flagged) { c.tag = makeTag(`${e.look.name} · jeweler`, '#f0d890'); c.tag.scale.multiplyScalar(0.8); c.scene.add(c.tag); return; }
   if (e.look.job) { c.tag = makeTag(`${e.look.name} · ${e.look.job}` + (e.flagged ? ' ⚑' : ''), e.flagged ? '#ff5a4a' : e.look.home === Net.name ? '#b8f0a0' : '#d8d0b8'); c.tag.scale.multiplyScalar(0.85); c.scene.add(c.tag); return; }
   if (e.look.kind === 'civ' && !e.flagged) return;
@@ -309,7 +309,7 @@ function applyRow(e, r, isMe) {
   if (f2 & 4) c.burning = Math.max(c.burning, 0.25);
   const flagged = !!(fl & 1); if (flagged !== e.flagged) { e.flagged = flagged; refreshTag(e); }
   e.hp = r[12];
-  if (c.state === 'active' || c.state === 'getup') c.setCarry(r[13] ? (r[13] === 20 ? { type: 'log', n: 1 } : { type: 'branch', n: r[13] }) : null);
+  if (c.state === 'active' || c.state === 'getup') c.setCarry(r[13] ? (r[13] >= 20 ? { type: 'log', n: r[13] - 19 } : { type: 'branch', n: r[13] }) : null);
   // recover from missed events
   if (st === 'active' && c.state === 'ragdoll' && c.alive) c.getUp();
   else if (st === 'dead' && c.alive) c.die(null, null, null);
@@ -356,7 +356,7 @@ function tryJump() {
     const L = SH.findLedge(c.pos.x, c.pos.z, Net.localY, fx, fz, standCandsC(c.pos.x, c.pos.z), freeAtC);
     if (L) { Net.climb = { cl: L, t: 0 }; Net.sta -= 10; c.combat.st = 'idle'; Net.localAtk = 0; SFX.climb(c.pos); return; }
   }
-  Net.localVy = SH.STA.jumpVel * (Net.you.carry && Net.you.carry.type === 'log' ? 0.6 : 1); Net.sta -= SH.STA.jump;
+  Net.localVy = SH.STA.jumpVel * (Net.you.carry && Net.you.carry.type === 'log' ? (Net.you.carry.n > 1 ? 0.45 : 0.6) : 1); Net.sta -= SH.STA.jump;
 }
 function tryRoll() {
   const c = me(); if (!c || c.state !== 'active' || !Net.you || Net.climb || Net.roll || legGone(c) || c.frozen > 0) return;
@@ -378,7 +378,7 @@ function localSpeed(c, mx, mz) {
   let sp = (Input.keys.ShiftLeft || Input.keys.ShiftRight) && !crouch && Net.sta > 1 && !back ? 5.8 : crouch ? 1.6 : back ? 2.5 : 3.0;
   if (Net.band > 0) sp = Math.min(sp, 1.3); sp *= SH.waterSpeed(c.pos.x, c.pos.z);
   if (c.combat.st === 'block') sp = 1.7; if (c.combat.st === 'strike') sp *= 0.6;
-  const cv = you && you.carry; if (cv) sp *= cv.type === 'log' ? 0.55 : (cv.n > 6 ? 0.82 : 0.92);
+  const cv = you && you.carry; if (cv) sp *= cv.type === 'log' ? (cv.n > 1 ? 0.45 : 0.55) : (cv.n > 6 ? 0.82 : 0.92);
   if (c.missing.size) sp *= 0.85; return sp;
 }
 function predict(dt) {

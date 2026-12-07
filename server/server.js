@@ -10,7 +10,7 @@ const S = require('../shared/shared.js');
 const { WEAPONS, ITEMS, CARRY, RECIPES, DIRS, MIRROR, HALF, TREE_TYPES, BUILDS, STATIONS, FUEL, PLANTS, STA, INV_SIZE, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, SPECIES, HORSE } = S;
 const TOWN = S.genTown();
 
-const VERSION = '0.19.0';
+const VERSION = '0.20.0';
 const TICK = 1 / 30, SNAP_EVERY = 2, VIEW = 70, MAX_PLAYERS = 64;
 const rand = (a, b) => a + Math.random() * (b - a);
 const randi = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
@@ -292,7 +292,7 @@ function start(opts = {}) {
     let sp = sprint ? 5.8 : c.crouch ? 1.6 : back ? 2.5 : 3.0;
     if (c.band) sp = Math.min(sp, 1.3);
     if (c.c.st === 'block') sp = 1.7; if (c.c.st === 'strike') sp *= 0.6;
-    if (c.carry) sp *= c.carry.type === 'log' ? 0.55 : (c.carry.n > 6 ? 0.82 : 0.92);
+    if (c.carry) sp *= c.carry.type === 'log' ? (c.carry.n > 1 ? 0.45 : 0.55) : (c.carry.n > 6 ? 0.82 : 0.92);
     if (c.missing.size) sp *= 0.85; return sp;
   }
 
@@ -452,7 +452,7 @@ function start(opts = {}) {
     ev({ k: 'die', t: t.id, dx: r2(dx || 0), dz: r2(dz || 0), f: r2(f || 2) });
     if (t.team === 'bandit' && !t.sp && !t.client) { const inv = [{ id: 'gold_coin', n: randi(2, 6) + (t.kind === 'knight' ? 25 : 0) }, { id: 'silver_coin', n: randi(5, 20) }]; const b = spawnItem('bag', t.x, 0.4, t.z, rand(-0.5, 0.5), 1.5, rand(-0.5, 0.5)); b.inv = inv; b.purse = true; b.label = `${t.name}'s purse`; b.owner = ''; b.ownerName = ''; W.events = W.events.filter(e => !(e.k === 'item' && e.i.id === b.id)); ev({ k: 'item', i: itemOut(b) }); }
     if (t.companion) companionDied(t);
-    if (t.sp && SPECIES[t.sp].boss) { broadcastMsg(`${SPECIES[t.sp].name} has been slain${killer && killer.name ? ' by ' + killer.name : ''}!`, 'good'); if (t.ai && t.ai.onDeath) t.ai.onDeath(killer); return; }
+    if ((t.sp && SPECIES[t.sp].boss) || (t.poi && t.ai instanceof BossAI)) { broadcastMsg(`${t.name} has been slain${killer && killer.name ? ' by ' + killer.name : ''}!`, 'good'); if (t.ai && t.ai.onDeath) t.ai.onDeath(killer); if (t.sp) return; }
     if (t.sp) { if (t.owner) broadcastMsg(`${t.owner}'s ${SPECIES[t.sp].name.toLowerCase()} was killed${killer ? ' by ' + killer.name : ''}`, 'info'); return; }
     W.fear.push({ x: t.x, z: t.z, r: 20, t: W.clock });
     dropCarry(t);
@@ -733,7 +733,7 @@ function start(opts = {}) {
   function frontPos(c, d = 0.7) { return { x: c.x + Math.sin(c.yaw) * d, z: c.z + Math.cos(c.yaw) * d }; }
   function dropCarry(c) {
     if (!c.carry) return; const p = frontPos(c, 0.5);
-    if (c.carry.type === 'log') { const it = spawnItem('log', p.x, 1.0, p.z, Math.sin(c.yaw), 0.5, Math.cos(c.yaw)); it.ry = c.yaw + Math.PI / 2; }
+    if (c.carry.type === 'log') for (let i = 0; i < c.carry.n; i++) { const it = spawnItem('log', p.x + (i ? rand(-0.3, 0.3) : 0), 1.0 + i * 0.35, p.z + (i ? rand(-0.3, 0.3) : 0), Math.sin(c.yaw), 0.5, Math.cos(c.yaw)); it.ry = c.yaw + Math.PI / 2; }
     else for (let i = 0; i < c.carry.n; i++) spawnItem('branch', p.x + rand(-0.3, 0.3), 1.0 + i * 0.05, p.z + rand(-0.3, 0.3), rand(-1, 1), rand(0, 1), rand(-1, 1));
     c.carry = null; c.youDirty = true;
   }
@@ -790,18 +790,14 @@ function start(opts = {}) {
       if (SP && hasKnife(c)) { const L2 = []; for (const [id, n] of SP.butcher) { const r = invAdd(c, id, n); if (r) { const p = frontPos(c); for (let i = 0; i < r; i++) spawnItem(id, p.x, 0.6, p.z, rand(-1, 1), 2, rand(-1, 1)); } L2.push(`${n} ${ITEMS[id].name}`); } removeItem(it); ev({ k: 'butcher', id: c.id, x: r2(it.x), z: r2(it.z) }); c.msg('Butchered: ' + L2.join(', ') + '.', 'good'); return; }
       if (ITEMS[it.type].heavy) return c.msg(`You need a knife (stone knife or dagger) to butcher the ${SP.name.toLowerCase()}.`, 'info', 'knife');
     }
-    if (it.type === 'log') {
-      if (c.carry) return c.msg('Drop what you are carrying first (G).', 'info', 'full');
-      c.carry = { type: 'log', n: 1 }; c.c.st = 'idle'; removeItem(it); c.youDirty = true; return;
-    }
+    if (it.type === 'log') { if (grabLog(c)) removeItem(it); return; }
     return takeItem(c, it, 'all');
   }
+  const LOG_MAX = 2;
+  function grabLog(c) { if (c.carry && !(c.carry.type === 'log' && c.carry.n < LOG_MAX)) { c.msg(c.carry.type === 'log' ? `You can carry ${LOG_MAX} logs at most.` : 'Drop what you are carrying first (G).', 'info', 'full'); return false; } c.carry = { type: 'log', n: c.carry ? c.carry.n + 1 : 1 }; c.c.st = 'idle'; c.youDirty = true; return true; }
   function takeItem(c, it, idx) {
     if (it.type === 'branch') { if (invAdd(c, 'branch', 1)) return c.msg('Inventory full.', 'info', 'full'); removeItem(it); c.youDirty = true; return; }
-    if (it.type === 'log') {
-      if (c.carry) return c.msg('Drop what you are carrying first (G).', 'info', 'full');
-      c.carry = { type: 'log', n: 1 }; c.c.st = 'idle'; removeItem(it); c.youDirty = true; return;
-    }
+    if (it.type === 'log') { if (grabLog(c)) removeItem(it); return; }
     if (it.type === 'bag' && idx !== 'all') {
       const s = it.inv[idx]; if (!s) return; if (it.owner && it.owner !== c.name && !it.ownerFlagged) flag(c, 'looted someone else\'s bag');
       const r = invAdd(c, s.id, s.n); if (r === s.n) return c.msg('Inventory full.', 'info', 'full'); if (r) s.n = r; else it.inv.splice(idx, 1);
@@ -1002,7 +998,7 @@ function start(opts = {}) {
     if (m.op === 'out') { if (st.fuel <= 0) return; st.fuel = 0; ev({ k: 'struct', s: structOut(st) }); ev({ k: 'splash', x: r2(st.x), z: r2(st.z) }); return c.msg(`You put out the ${F.name.toLowerCase()}.`, 'info'); }
     if (m.op === 'fuel') {
       if (st.fuel > 600) return c.msg('The fire is roaring already.', 'info', 'fuel');
-      if (c.carry && c.carry.type === 'log') { st.fuel += FUEL.log; c.carry = null; c.youDirty = true; }
+      if (c.carry && c.carry.type === 'log') { st.fuel += FUEL.log; if (--c.carry.n <= 0) c.carry = null; c.youDirty = true; }
       else { const n = Math.min(invCount(c, 'branch'), 5); if (!n) return c.msg('Bring branches (in your bags) or carry a log to fuel it.', 'info', 'fuel'); invTake(c, 'branch', n); st.fuel += FUEL.branch * n; c.youDirty = true; }
     } else if (m.op === 'cook') {
       const s = c.inv[m.idx]; const mk = s && S.fireMake(st.type, s.id); if (!mk) return c.msg(`That can't go in the ${F.name.toLowerCase()}.`, 'info');
@@ -1063,7 +1059,7 @@ function start(opts = {}) {
   }
   function dropAction(c, all) {
     if (!c.carry || c.state !== 'active') return; const p = frontPos(c, 0.6);
-    if (c.carry.type === 'log') { const it = spawnItem('log', p.x, 1.0, p.z, Math.sin(c.yaw) * 1.2, 0.5, Math.cos(c.yaw) * 1.2); it.ry = c.yaw + Math.PI / 2; c.carry = null; }
+    if (c.carry.type === 'log') { const n = all ? c.carry.n : 1; for (let i = 0; i < n; i++) { const it = spawnItem('log', p.x, 1.0 + i * 0.35, p.z, Math.sin(c.yaw) * 1.2, 0.5, Math.cos(c.yaw) * 1.2); it.ry = c.yaw + Math.PI / 2; } c.carry.n -= n; if (c.carry.n <= 0) c.carry = null; }
     else { const n = all ? c.carry.n : 1; for (let i = 0; i < n; i++) spawnItem('branch', p.x + rand(-0.2, 0.2), 1.0 + i * 0.04, p.z + rand(-0.2, 0.2), Math.sin(c.yaw) * 1 + rand(-0.4, 0.4), 0.5, Math.cos(c.yaw) * 1 + rand(-0.4, 0.4)); c.carry.n -= n; if (c.carry.n <= 0) c.carry = null; }
     c.youDirty = true;
   }
@@ -1138,15 +1134,22 @@ function start(opts = {}) {
       }
     }
   }
+  const HORSE_CALM = 40;
   class AnimalAI {
-    constructor(c) { this.c = c; this.mode = 'idle'; this.t = rand(1, 5); this.tx = c.x; this.tz = c.z; this.calmT = 0; this.cd = 0; this.target = null; this.follow = true; this.scanT = rand(0, 0.3); this.home = { x: c.x, z: c.z }; this.biteT = 0; }
+    constructor(c) { this.c = c; this.mode = 'idle'; this.t = rand(1, 5); this.tx = c.x; this.tz = c.z; this.calmT = 0; this.cd = 0; this.target = null; this.follow = true; this.scanT = rand(0, 0.3); this.home = { x: c.x, z: c.z }; this.biteT = 0; this.scaredAt = -1e9; this.fearSeen = 0; }
     get SP() { return SPECIES[this.c.sp]; }
-    onHit(a) { if (!a || !a.alive || a === this.c) return; if (this.c.owner && a.name === this.c.owner) { this.flee(a, 2); return; } if (this.SP.predator || (this.c.owner && this.c.sp === 'lion')) { if (this.c.hp > this.c.maxHp * 0.3) { this.target = a; this.mode = 'hunt'; this.t = 25; return; } } this.flee(a, rand(5, 8)); }
+    onHit(a) { this.scaredAt = W.clock; if (!a || !a.alive || a === this.c) return; if (this.c.owner && a.name === this.c.owner) { this.flee(a, 2); return; } if (this.SP.predator || (this.c.owner && this.c.sp === 'lion')) { if (this.c.hp > this.c.maxHp * 0.3) { this.target = a; this.mode = 'hunt'; this.t = 25; return; } } this.flee(a, rand(5, 8)); }
     flee(a, t) { if (this.c.rider) return; this.fleeRot = 0; this.mode = 'flee'; this.fx = a.x; this.fz = a.z; this.t = t; this.pathT = undefined; this.path = null; }
+    /* wild horses settle down when nothing violent has happened near them for a while, and then let people walk up */
+    calm() { return this.SP.ride && !this.c.owner && W.clock - this.scaredAt > HORSE_CALM; }
     threat() {
       const c = this.c, SP = this.SP; let best = null, bd = 1e9;
+      if (SP.ride && !c.owner) { for (const f of W.fear) if (f.t > this.fearSeen && Math.hypot(f.x - c.x, f.z - c.z) < f.r + 6) this.scaredAt = W.clock; this.fearSeen = W.clock;
+        for (const t of W.chars.values()) if (t !== c && t.alive && !t.sp && (t.c.st === 'windup' || t.c.st === 'strike' || t.drawing || t.kickT >= 0) && Math.hypot(t.x - c.x, t.z - c.z) < 16) this.scaredAt = W.clock; }
+      const calm = this.calm();
       for (const t of W.chars.values()) {
         if (t === c || !t.alive || t.state === 'dead' || t.id === c.rider) continue; let R;
+        if (calm && !t.sp && Math.hypot(t.vx, t.vz) < 4) continue;
         if (t.sp) { if (t.sp === 'lion' && !t.owner && c.sp !== 'lion' && !c.owner) R = SP.flee * 1.1; else continue; }
         else { if (c.owner && t.name === c.owner) continue; if (this.calmT > 0 && t.name === this.calmBy) continue; R = SP.flee; const v = Math.hypot(t.vx, t.vz); if (t.crouch && v < 2.2) R *= 0.28; else if (v < 0.4) R *= 0.6; if (t.mount) R *= 0.6; if (c.owner) R *= 0.3; }
         const d = Math.hypot(t.x - c.x, t.z - c.z); if (d < R && d < bd) { bd = d; best = t; }
@@ -1742,10 +1745,10 @@ function start(opts = {}) {
     st.inv = st.inv || {}; const allow = id => !B.store.only || B.store.only.includes(id);
     const theft = () => { if (st.owner && st.owner !== c.name && !B.store.perm && c.flagT <= 0) flag(c, `took from ${st.owner}'s ${B.name.toLowerCase()}`); };
     if (m.op === 'put' || m.op === 'putall') {
-      const ids = m.op === 'putall' ? [...new Set(c.inv.filter(Boolean).map(q => q.id))].filter(allow) : [m.item]; let moved = 0;
+      const ids = m.op === 'putall' ? [...new Set(c.inv.filter(Boolean).map(q => q.id).concat(c.carry && c.carry.type === 'log' ? ['log'] : []))].filter(allow) : [m.item]; let moved = 0;
       for (const id of ids) {
         if (!allow(id)) continue; const room = B.store.cap - storeCount(st); if (room <= 0) { c.msg(`The ${B.name.toLowerCase()} is full.`, 'info'); break; }
-        if (id === 'log') { if (!(c.carry && c.carry.type === 'log')) { c.msg('Carry a log to put it here.', 'info'); continue; } c.carry = null; st.inv.log = (st.inv.log || 0) + 1; moved++; continue; }
+        if (id === 'log') { if (!(c.carry && c.carry.type === 'log')) { if (m.op !== 'putall') c.msg('Carry a log to put it here.', 'info'); continue; } const k = Math.min(room, m.n === 1 ? 1 : c.carry.n); c.carry.n -= k; if (c.carry.n <= 0) c.carry = null; st.inv.log = (st.inv.log || 0) + k; moved += k; continue; }
         const n = Math.min(room, m.op === 'putall' ? invCount(c, id) : Math.min(invCount(c, id), m.n || (ITEMS[id] ? ITEMS[id].stack : 1))); if (n <= 0) continue; invTake(c, id, n); st.inv[id] = (st.inv[id] || 0) + n; moved += n;
       }
       if (moved) { c.youDirty = true; ev({ k: 'struct', s: structOut(st) }); } return;
@@ -1754,7 +1757,7 @@ function start(opts = {}) {
       const ids = m.op === 'takeall' ? Object.keys(st.inv) : [m.item]; let got = 0;
       for (const id of ids) {
         const have = st.inv[id] || 0; if (!have) continue;
-        if (id === 'log') { if (c.carry) { c.msg('Your arms are full.', 'info'); continue; } c.carry = { type: 'log', n: 1 }; c.c.st = 'idle'; st.inv.log--; got++; if (!st.inv.log) delete st.inv.log; continue; }
+        if (id === 'log') { let k = 0; while (st.inv.log > 0 && (k < 1 || (m.n !== 1 && c.carry && c.carry.n < LOG_MAX)) && (!c.carry || (c.carry.type === 'log' && c.carry.n < LOG_MAX))) { c.carry = { type: 'log', n: c.carry ? c.carry.n + 1 : 1 }; st.inv.log--; k++; } if (!k) { c.msg(`Your arms are full (${LOG_MAX} logs at most).`, 'info'); continue; } c.c.st = 'idle'; got += k; if (!st.inv.log) delete st.inv.log; continue; }
         const want = m.op === 'takeall' ? have : Math.min(have, m.n || (ITEMS[id] ? ITEMS[id].stack : 1)); const left = invAdd(c, id, want); const n = want - left; if (!n) { c.msg('Your bags are full.', 'info', 'full'); break; }
         st.inv[id] = have - n; if (!st.inv[id]) delete st.inv[id]; got += n;
       }
@@ -1905,7 +1908,7 @@ function start(opts = {}) {
         if (m.arm !== undefined) setArmed(c, !!m.arm);
         if (m.roll) startRoll(c, m.roll);
         if (m.kick && !c.climb && !c.roll && c.kickT < 0 && !c.missing.has('legR') && !c.missing.has('shinR') && !c.carry && c.sta >= 6) { c.kickT = 0; c.kicked = false; c.spend(STA.kick); }
-        if (m.jump && !c.roll && !c.climb && !c.swim && c.y <= c.gy + 0.02 && c.sta >= 6 && !tryClimb(c, +m.fx || 0, +m.fz || 0) && !c.missing.has('legL') && !c.missing.has('legR') && !c.missing.has('shinL') && !c.missing.has('shinR')) { c.vy = STA.jumpVel * (c.carry && c.carry.type === 'log' ? 0.6 : 1); c.spend(STA.jump); c.band = null; }
+        if (m.jump && !c.roll && !c.climb && !c.swim && c.y <= c.gy + 0.02 && c.sta >= 6 && !tryClimb(c, +m.fx || 0, +m.fz || 0) && !c.missing.has('legL') && !c.missing.has('legR') && !c.missing.has('shinL') && !c.missing.has('shinR')) { c.vy = STA.jumpVel * (c.carry && c.carry.type === 'log' ? (c.carry.n > 1 ? 0.45 : 0.6) : 1); c.spend(STA.jump); c.band = null; }
         if (m.use) useAction(c, 'use'); if (m.gather) useAction(c, 'gather'); if (m.drop) dropAction(c, m.drop === 'all');
       }
       return;
@@ -2087,7 +2090,7 @@ function start(opts = {}) {
     timeT += dt; if (timeT > 15) { timeT = 0; sendTime(); }
   }
   function charRow(c) {
-    const cc = c.c; const carry = c.carry ? (c.carry.type === 'log' ? 20 : c.carry.n) : 0;
+    const cc = c.c; const carry = c.carry ? (c.carry.type === 'log' ? 19 + c.carry.n : c.carry.n) : 0;
     const flags = (c.casting > 0 ? 512 : 0) | (c.flagT > 0 ? 1 : 0) | (c.cower ? 2 : 0) | (c.panic ? 4 : 0) | (c.crouch ? 8 : 0) | (c.armed ? 16 : 0) | (c.band ? 32 : 0) | (c.sleep ? 64 : 0) | (c.owner ? 128 : 0) | (c.swim ? 256 : 0);
     return [c.id, r2(c.x), r2(c.z), r2(c.yaw), r2(c.vx), r2(c.vz), ST[c.state], CST[cc.st] || 0, DIRS.indexOf(cc.st === 'block' ? cc.bdir : cc.dir), r2(cc.dur ? (cc.t + (cc.st === 'windup' ? cc.charge : 0)) / cc.dur : 0), r2(cc.dur), DIRS.indexOf(cc.bdir), Math.max(0, Math.round(c.hp / c.maxHp * 100)), carry, flags, c.kickT >= 0 ? r2(c.kickT) : -1, r2(c.y),
       c.drawing ? r2(Math.min(1, c.drawT / ((WEAPONS[c.equip.main] || {}).draw || 1))) : -1, (c.loaded ? 1 : 0) | (c.frozenT > 0 ? 2 : 0) | (c.burnT > 0 ? 4 : 0), r2(c.gy), c.climb ? r2(Math.min(1, c.climb.t / c.climb.dur)) : -1, c.roll ? r2(c.roll.t / ROLL.dur) : -1, c.mount || c.rider || 0];
@@ -2137,7 +2140,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); clearInterval(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { clearInterval(loop); save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { spawnNpc, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
+  return { stop, port, world: W, save, _debug: { spawnNpc, hurt, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 
 module.exports = { start, VERSION };

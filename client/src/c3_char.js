@@ -164,12 +164,12 @@ class Character {
     this.effects(dt);
   }
   setCarry(cv) {
-    const key = cv ? cv.type + (cv.type === 'branch' ? cv.n : '') : '';
+    const key = cv ? cv.type + cv.n : '';
     if (key === this.carryKey) return; this.carryKey = key; this.carry = cv;
     if (this.carryObj) { this.scene.remove(this.carryObj); this.carryObj = null; }
     if (!cv) return;
     const g = new THREE.Group();
-    if (cv.type === 'log') { const l = resourceModel('log'); g.add(l); }
+    if (cv.type === 'log') for (let i = 0; i < cv.n; i++) { const l = resourceModel('log'); if (i) { l.position.y += 0.2; l.position.z -= 0.04; l.rotation.y += 0.08; } g.add(l); }
     else for (let i = 0; i < cv.n; i++) { const b = mk(cyl(0.018, 0.024, 0.95, 5), mat(0x6a4a30)); b.rotation.z = Math.PI / 2 + rand(-0.12, 0.12); b.rotation.y = rand(-0.15, 0.15); b.position.set(rand(-0.06, 0.06), 0.03 + Math.floor(i / 4) * 0.04, (i % 4) * 0.04 - 0.06); g.add(b); }
     this.scene.add(g); this.carryObj = g;
   }

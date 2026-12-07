@@ -238,6 +238,8 @@ const UI = {
   interactKey() {
     if (this.promptFire) return this.openFire(this.promptFire);
     if (this.promptStore) return this.openStore(this.promptStore);
+    if (this.lootOpen) return this.closeLoot();
+    if (this.promptLoot && this.lootItems().some(i => i.type === 'bag')) return this.openLoot();
     queueAction('use', 1);
   },
   lastE: 0,
@@ -257,9 +259,16 @@ const UI = {
     const B = SH.BUILDS[s.type], inv = s.inv || {}, n = Object.values(inv).reduce((a, q) => a + q, 0), nm = id => (ITEMS[id] || { name: id }).name;
     $('storeTitle').textContent = B.name.toUpperCase() + `  ${n}/${B.store.cap}`;
     $('storeIn').innerHTML = Object.keys(inv).length ? Object.entries(inv).map(([id, q]) => `<div class="lrow" data-take="${id}"><img src="${icon(id)}" alt=""><span>${nm(id)}</span><span class="n">×${q}</span></div>`).join('') : '<div class="lhint" style="border:0">Empty</div>';
-    const allow = id => !B.store.only || B.store.only.includes(id); const mine = {}; for (const q of y.inv) if (q && allow(q.id)) mine[q.id] = (mine[q.id] || 0) + q.n; if (y.carry && y.carry.type === 'log' && allow('log')) mine.log = 1;
-    $('storeMine').innerHTML = Object.keys(mine).length ? Object.entries(mine).map(([id, q]) => `<div class="lrow" data-put="${id}"><img src="${icon(id)}" alt=""><span>${nm(id)}</span><span class="n">×${q}</span></div>`).join('') : `<div class="lhint" style="border:0">${B.store.only ? 'This only holds ' + B.store.only.map(nm).join(', ').toLowerCase() + '.' : 'Nothing to put in.'}</div>`;
+    const allow = id => !B.store.only || B.store.only.includes(id); const g = this.invGrid(allow); $('storeMine').innerHTML = g.h; $('storeFree').textContent = (B.store.only ? '· holds ' + B.store.only.map(nm).join(', ').toLowerCase() : '· ' + g.free);
     const pm = $('storePerm'); pm.classList.toggle('hidden', !(B.store.perm && s.owner === Net.name)); if (B.store.perm) pm.value = s.perm || 'me';
+  },
+  /* your 24 slots as a small grid under a container; put(id) says whether a slot can go in */
+  invGrid(put) {
+    const y = Net.you; if (!y) return { h: '', free: '' }; const nm = id => (ITEMS[id] || { name: id }).name; let h = '', used = 0;
+    for (let i = 0; i < y.inv.length; i++) { const q = y.inv[i]; if (!q) { h += '<div class="pc"></div>'; continue; } used++; const ok = put && put(q.id);
+      h += `<div class="pc ${put ? (ok ? 'put' : 'no') : ''}" ${ok ? `data-put="${q.id}"` : ''} title="${escH(nm(q.id))}${q.n > 1 ? ' ×' + q.n : ''}"><img src="${icon(q.id)}" alt="">${q.n > 1 ? `<i>${q.n}</i>` : ''}</div>`; }
+    if (y.carry && y.carry.type === 'log') { const ok = put && put('log'); h += `<div class="pc ${put ? (ok ? 'put' : 'no') : ''}" ${ok ? 'data-put="log"' : ''} title="Log (carried)"><img src="${icon('log')}" alt="">${y.carry.n > 1 ? `<i>${y.carry.n}</i>` : ''}</div>`; }
+    return { h, free: `${y.inv.length - used} free` };
   },
   lootOpen: false, promptLoot: false, lootAt: null,
   lootItems() { const c = me(); if (!c) return []; const L = []; for (const it of Items.map.values()) { const d = Math.hypot(it.obj.position.x - c.pos.x, it.obj.position.z - c.pos.z); if (d < 2.2 && it.obj.position.y - GH(it.obj.position.x, it.obj.position.z) < 1.3) L.push({ it, d }); } L.sort((a, b) => (a.it.type === 'bag') - (b.it.type === 'bag') || a.d - b.d); return L.map(o => o.it); },
@@ -271,7 +280,7 @@ const UI = {
     if (loose.length) { h += `<div class="lhead"><span>On the ground</span></div>`; const groups = new Map(); for (const it of loose) { const g = groups.get(it.type) || []; g.push(it); groups.set(it.type, g); }
       for (const [type, g] of groups) h += `<div class="lrow" data-id="${g[0].id}"><img src="${icon(type)}" alt=""><span>${nm(type)}${SH.ITEMS[type] && SH.ITEMS[type].heavy ? ' <span style="color:var(--dim)">(butcher with a knife)</span>' : ''}</span><span class="n">${g.length > 1 ? '×' + g.length : ''}</span></div>`; }
     for (const b of L.filter(i => i.type === 'bag')) { h += `<div class="lhead"><span>${b.purse ? escH(b.label || 'Purse') : b.chest ? escH(b.label || 'Chest') + ' chest' : b.owner ? escH(b.owner) + "'s bag" : 'Bag'}${b.crime && b.owner !== Net.name ? ' <span style="color:#ff8a70">· crime</span>' : ''}</span></div>`; (b.inv || []).forEach((s, i) => { h += `<div class="lrow sub" data-id="${b.id}" data-idx="${i}"><img src="${icon(s.id)}" alt=""><span>${nm(s.id)}</span><span class="n">${s.n > 1 ? '×' + s.n : ''}</span></div>`; }); }
-    $('lootList').innerHTML = h;
+    $('lootList').innerHTML = h; const g = this.invGrid(null); $('lootInv').innerHTML = g.h; $('lootFree').textContent = '· ' + g.free;
   },
   lootAll() { for (const it of this.lootItems()) if (it.type === 'bag') send({ t: 'take', id: it.id, idx: null }); else if (!(SH.ITEMS[it.type] && SH.ITEMS[it.type].heavy) && it.type !== 'log') send({ t: 'take', id: it.id }); },
   toggleInv(on) {
@@ -439,7 +448,7 @@ function gatherPrompt(c, y) {
   const it = Items.nearest(c.pos.x, c.pos.z, 1.9); const pile = it ? UI.lootItems() : [];
   if (it && (pile.length > 1 || it.type === 'bag')) { UI.promptLoot = true; const n = pile.reduce((a, i) => a + (i.type === 'bag' ? (i.inv || []).length : 1), 0); return `<kbd>E</kbd> Loot (${n} item${n === 1 ? '' : 's'}) · double-tap <kbd>E</kbd> takes all${pile.some(i => i.type === 'bag' && i.crime && i.owner !== Net.name) ? ' · <span style="color:#ff8a70">someone else\'s bag: crime unless they were flagged</span>' : ''}`; }
   if (it) {
-    if (it.type === 'log') return y.carry ? 'Drop what you carry first (G)' : '<kbd>E</kbd> Pick up log';
+    if (it.type === 'log') return y.carry && !(y.carry.type === 'log' && y.carry.n < 2) ? (y.carry.type === 'log' ? 'You can carry 2 logs at most' : 'Drop what you carry first (G)') : `<kbd>E</kbd> Pick up ${y.carry ? 'a second log' : 'log'}`;
     if (it.type.startsWith('carcass_')) { const nm = ITEMS[it.type].name.replace(' Carcass', '').toLowerCase(); return UI.hasKnife() ? `<kbd>E</kbd> Butcher the ${nm}` : SH.ITEMS[it.type].heavy ? `Dead ${nm}: you need a knife to butcher it` : `<kbd>E</kbd> Pick up the ${nm} (a knife lets you butcher it here)`; }
     return `<kbd>E</kbd> Pick up ${(ITEMS[it.type] || { name: it.type }).name}`;
   }
@@ -482,7 +491,7 @@ function updateHUD(dt, h) {
   if (y.missing && y.missing.length) st.push('Missing: ' + y.missing.map(m => PIECE_NAME[m]).join(', '));
   $('status').textContent = st.join(' · ');
   const fb = $('flagbox'); if (y.flag > 0) { fb.style.display = 'block'; fb.textContent = `⚑ Flagged criminal — ${Math.floor(y.flag / 60)}:${String(y.flag % 60).padStart(2, '0')}`; } else fb.style.display = 'none';
-  $('carry').textContent = y.carry ? 'Carrying a log · G to drop' : '';
+  $('carry').textContent = y.carry ? (y.carry.n > 1 ? `Carrying ${y.carry.n} logs · G drops one` : 'Carrying a log · G to drop') : '';
   $('clock').textContent = fmtTime(h);
   let pl = 0; for (const e of Net.chars.values()) if (e.look.kind === 'player' && e.c.alive) pl++;
   $('netinfo').textContent = `${Net.serverName} · ${pl} online${Net.admin ? ' · admin' : ''}`;

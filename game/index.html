@@ -153,13 +153,14 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 #tInv{display:flex;flex-wrap:wrap;gap:4px;padding:4px 12px}#tInv .tslot{position:relative;width:40px;height:40px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.3);cursor:pointer}#tInv .tslot img{width:36px;height:36px;margin:2px}#tInv .tslot b{position:absolute;right:2px;bottom:0;font:600 10px system-ui;color:#fff}#tInv .tslot.on{border-color:var(--gold2);background:rgba(217,178,95,.25)}
 #tradePanel .tbtn{padding:10px 12px;text-align:right;border-top:1px solid rgba(255,255,255,.06)}
 #bossBar{position:fixed;left:50%;top:58px;transform:translateX(-50%);width:min(520px,60vw);text-align:center;pointer-events:none}#bossBar .nm{font:15px Georgia,serif;letter-spacing:.14em;color:#ffb8a0;text-shadow:0 2px 6px #000;margin-bottom:4px;text-transform:uppercase}#bossBar .bar{height:10px;background:rgba(0,0,0,.6);border:1px solid rgba(255,140,110,.5)}#bossBar .bar i{display:block;height:100%;background:linear-gradient(#d0402a,#8a2014);transition:width .2s}
-#storePanel{position:fixed;left:calc(50% + 70px);top:18%;width:320px;max-height:66vh;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.6);pointer-events:auto;z-index:6}#storePanel h3{margin:0;padding:8px 12px;font:normal 14px Georgia,serif;letter-spacing:.1em;color:var(--gold2);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}#storePanel select{font:11px system-ui;background:#1a1612;color:#e8e0cc;border:1px solid var(--line)}
+#storePanel{position:fixed;left:calc(50% + 70px);top:14%;width:316px;max-height:80vh;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.6);pointer-events:auto;z-index:6}#storePanel h3{margin:0;padding:8px 12px;font:normal 14px Georgia,serif;letter-spacing:.1em;color:var(--gold2);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}#storePanel select{font:11px system-ui;background:#1a1612;color:#e8e0cc;border:1px solid var(--line)}
 #storePanel .lhead{padding:6px 12px 3px;font:600 11px system-ui;letter-spacing:.08em;color:var(--gold2);text-transform:uppercase;display:flex;justify-content:space-between;align-items:center}#storePanel .slist{overflow-y:auto;max-height:24vh}#storePanel .lrow{display:flex;align-items:center;gap:8px;padding:4px 12px;cursor:pointer;font:13px system-ui;color:#e8e0cc}#storePanel .lrow:hover{background:rgba(217,178,95,.16)}#storePanel .lrow img{width:28px;height:28px}#storePanel .lrow .n{margin-left:auto;color:var(--dim);font-size:12px}#storePanel .lhint{padding:6px 12px;font:11px system-ui;color:var(--dim);border-top:1px solid rgba(255,255,255,.06)}
-#lootPanel{position:fixed;left:calc(50% + 70px);top:22%;width:300px;max-height:56vh;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.6);pointer-events:auto;z-index:6}
+#lootPanel{position:fixed;left:calc(50% + 70px);top:14%;width:316px;max-height:80vh;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.6);pointer-events:auto;z-index:6}
 #lootPanel h3{margin:0;padding:8px 12px;font:normal 14px Georgia,serif;letter-spacing:.12em;color:var(--gold2);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
-#lootList{overflow-y:auto;padding:4px 0}#lootList .lrow{display:flex;align-items:center;gap:8px;padding:4px 12px;cursor:pointer;font:13px system-ui;color:#e8e0cc}
+#lootList{overflow-y:auto;padding:4px 0;max-height:34vh;flex:none}#lootList .lrow{display:flex;align-items:center;gap:8px;padding:4px 12px;cursor:pointer;font:13px system-ui;color:#e8e0cc}
 #lootList .lrow:hover,#lootList .lrow.sel{background:rgba(217,178,95,.16)}#lootList .lrow img{width:30px;height:30px;flex:none}#lootList .lrow .n{margin-left:auto;color:var(--dim);font-size:12px}
 #lootList .lhead{padding:6px 12px 3px;font:600 11px system-ui;letter-spacing:.08em;color:var(--gold2);text-transform:uppercase;display:flex;justify-content:space-between}#lootList .lrow.sub{padding-left:22px}
+.pgrid{display:grid;grid-template-columns:repeat(6,46px);gap:4px;padding:4px 12px 8px}.pgrid .pc{position:relative;width:46px;height:46px;border:1px solid var(--line);background:rgba(0,0,0,.45);border-radius:3px;display:flex;align-items:center;justify-content:center}.pgrid .pc img{width:38px;height:38px;pointer-events:none}.pgrid .pc i{position:absolute;right:2px;bottom:0;font:600 10px system-ui;font-style:normal;color:#e8e0cc;text-shadow:0 1px 2px #000;pointer-events:none}.pgrid .pc.put{cursor:pointer}.pgrid .pc.put:hover{border-color:var(--gold);background:rgba(217,178,95,.2)}.pgrid .pc.no{opacity:.35}.phead{padding:6px 12px 3px;font:600 11px system-ui;letter-spacing:.08em;color:var(--gold2);text-transform:uppercase;display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line)}.phead .fr{color:var(--dim);font-weight:400;letter-spacing:0;text-transform:none}
 #lootPanel .lhint{padding:6px 12px;font:11px system-ui;color:var(--dim);border-top:1px solid rgba(255,255,255,.06)}
 #invBody #craft{position:static;width:350px;max-height:none;height:430px;box-shadow:none;flex:none}#invBody #craft h3 #craftClose{display:none}
 #firePanel{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);width:360px;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.6);pointer-events:auto}
@@ -291,8 +292,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 <div id="reqBox"></div>
 <div id="tradePanel" class="hidden"><h3><span>TRADE WITH <span class="with"></span></span></h3><div class="tcols"><div><div class="tl">YOUR OFFER</div><div id="tMine" class="tlist"></div><div id="tOkMine" class="tok"></div></div><div><div class="tl">THEIR OFFER</div><div id="tTheirs" class="tlist"></div><div id="tOkTheirs" class="tok"></div></div></div><div class="tl" style="padding:0 12px">YOUR BAGS (click to offer)</div><div id="tInv"></div><div class="tbtn"><button class="mini" id="tAccept">Accept</button> <button class="mini" id="tCancel">Cancel</button></div></div>
 <div id="bossBar" class="hidden"><div class="nm"></div><div class="bar"><i></i></div></div>
-<div id="storePanel" class="hidden"><h3><span id="storeTitle">STORAGE</span><span><select id="storePerm" class="hidden"><option value="me">Only me</option><option value="party">My party</option><option value="all">Anyone</option></select> <span style="cursor:pointer" id="storeClose">✕</span></span></h3><div class="lhead"><span>Inside</span><button class="mini" id="storeTakeAll">Take all</button></div><div id="storeIn" class="slist"></div><div class="lhead"><span>Yours</span><button class="mini" id="storePutAll">Put all</button></div><div id="storeMine" class="slist"></div><div class="lhint">Click takes or puts a stack · Shift+click moves one · <kbd>F</kbd> or <kbd>Esc</kbd> closes</div></div>
-<div id="lootPanel" class="hidden"><h3><span>LOOT</span><span><button class="mini" id="lootAll">Take all</button> <span style="cursor:pointer" id="lootClose">✕</span></span></h3><div id="lootList"></div><div class="lhint">Click an item to take it · <kbd>F</kbd> or <kbd>Esc</kbd> closes</div></div>
+<div id="storePanel" class="hidden"><h3><span id="storeTitle">STORAGE</span><span><select id="storePerm" class="hidden"><option value="me">Only me</option><option value="party">My party</option><option value="all">Anyone</option></select> <span style="cursor:pointer" id="storeClose">✕</span></span></h3><div class="lhead"><span>Inside</span><button class="mini" id="storeTakeAll">Take all</button></div><div id="storeIn" class="slist"></div><div class="phead"><span>Your inventory <span class="fr" id="storeFree"></span></span><button class="mini" id="storePutAll">Put all</button></div><div id="storeMine" class="pgrid"></div><div class="lhint">Click takes or puts a stack · Shift+click moves one · <kbd>F</kbd> or <kbd>Esc</kbd> closes</div></div>
+<div id="lootPanel" class="hidden"><h3><span>LOOT</span><span><button class="mini" id="lootAll">Take all</button> <span style="cursor:pointer" id="lootClose">✕</span></span></h3><div id="lootList"></div><div class="phead"><span>Your inventory <span class="fr" id="lootFree"></span></span></div><div id="lootInv" class="pgrid"></div><div class="lhint">Click an item to take it · double-tap <kbd>E</kbd> takes all · <kbd>F</kbd> or <kbd>Esc</kbd> closes</div></div>
 <div id="inv" class="hidden"><div id="invPanel">
   <div id="invHead"><span class="t">INVENTORY</span><span class="sub">Drag onto a slot or the figure to equip · drag outside to drop · double-click to equip/unequip</span><button id="invClose">✕</button></div>
   <div id="invBody">
@@ -1445,12 +1446,12 @@ class Character {
     this.effects(dt);
   }
   setCarry(cv) {
-    const key = cv ? cv.type + (cv.type === 'branch' ? cv.n : '') : '';
+    const key = cv ? cv.type + cv.n : '';
     if (key === this.carryKey) return; this.carryKey = key; this.carry = cv;
     if (this.carryObj) { this.scene.remove(this.carryObj); this.carryObj = null; }
     if (!cv) return;
     const g = new THREE.Group();
-    if (cv.type === 'log') { const l = resourceModel('log'); g.add(l); }
+    if (cv.type === 'log') for (let i = 0; i < cv.n; i++) { const l = resourceModel('log'); if (i) { l.position.y += 0.2; l.position.z -= 0.04; l.rotation.y += 0.08; } g.add(l); }
     else for (let i = 0; i < cv.n; i++) { const b = mk(cyl(0.018, 0.024, 0.95, 5), mat(0x6a4a30)); b.rotation.z = Math.PI / 2 + rand(-0.12, 0.12); b.rotation.y = rand(-0.15, 0.15); b.position.set(rand(-0.06, 0.06), 0.03 + Math.floor(i / 4) * 0.04, (i % 4) * 0.04 - 0.06); g.add(b); }
     this.scene.add(g); this.carryObj = g;
   }
@@ -2547,14 +2548,14 @@ function makeTag(text, color) {
   x.font = '600 30px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
   x.lineWidth = 6; x.strokeStyle = 'rgba(0,0,0,.85)'; x.strokeText(text, 128, 30); x.fillStyle = color; x.fillText(text, 128, 30);
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
-  s.scale.set(1.5, 0.33, 1); s.renderOrder = 4; return s;
+  s.scale.set(1.5, 0.33, 1); s.renderOrder = 4; s.userData.text = text; s.userData.color = color; return s;
 }
 function tagColor(e) { if (e.flagged) return '#ff5a4a'; if (e.look.team === 'bandit') return '#ff8a6a'; if (e.look.team === 'law') return '#8fc0ff'; if (e.look.kind === 'player') return e.id === Net.myId ? '#f3d998' : Social.inParty(e.look.name) ? '#8ae07a' : '#ffffff'; return '#d8d0bc'; }
 function refreshTag(e) {
   const c = e.c; if (c.tag) { c.scene.remove(c.tag); c.tag = null; }
   if (c.monster) { c.tag = makeTag(e.look.name, '#ff8a6a'); c.tag.scale.multiplyScalar(1.3); c.scene.add(c.tag); return; }
   if (c.beast) { if (!e.look.owner) return; c.tag = makeTag(`${e.look.owner}'s ${e.look.name.toLowerCase()}`, e.look.owner === Net.name ? '#b8f0a0' : '#d8d0b8'); c.tag.scale.multiplyScalar(0.8); c.scene.add(c.tag); return; }
-  if (e.look.comp) { c.tag = makeTag(`${e.look.name} · ${e.look.comp === Net.name ? 'your' : e.look.comp + "'s"} companion`, e.look.comp === Net.name ? '#b8f0a0' : '#d8d0b8'); c.tag.scale.multiplyScalar(0.85); c.scene.add(c.tag); return; }
+  if (e.look.comp) { const mine = e.look.comp === Net.name, pal = mine || Social.inParty(e.look.comp); c.tag = makeTag((mine ? '★ ' : '') + e.look.name + (e.flagged ? ' ⚑' : ''), e.flagged ? '#ff5a4a' : pal ? '#8ae07a' : '#ffffff'); c.scene.add(c.tag); return; }
   if (e.look.jeweler && !e.flagged) { c.tag = makeTag(`${e.look.name} · jeweler`, '#f0d890'); c.tag.scale.multiplyScalar(0.8); c.scene.add(c.tag); return; }
   if (e.look.job) { c.tag = makeTag(`${e.look.name} · ${e.look.job}` + (e.flagged ? ' ⚑' : ''), e.flagged ? '#ff5a4a' : e.look.home === Net.name ? '#b8f0a0' : '#d8d0b8'); c.tag.scale.multiplyScalar(0.85); c.scene.add(c.tag); return; }
   if (e.look.kind === 'civ' && !e.flagged) return;
@@ -2622,7 +2623,7 @@ function applyRow(e, r, isMe) {
   if (f2 & 4) c.burning = Math.max(c.burning, 0.25);
   const flagged = !!(fl & 1); if (flagged !== e.flagged) { e.flagged = flagged; refreshTag(e); }
   e.hp = r[12];
-  if (c.state === 'active' || c.state === 'getup') c.setCarry(r[13] ? (r[13] === 20 ? { type: 'log', n: 1 } : { type: 'branch', n: r[13] }) : null);
+  if (c.state === 'active' || c.state === 'getup') c.setCarry(r[13] ? (r[13] >= 20 ? { type: 'log', n: r[13] - 19 } : { type: 'branch', n: r[13] }) : null);
   // recover from missed events
   if (st === 'active' && c.state === 'ragdoll' && c.alive) c.getUp();
   else if (st === 'dead' && c.alive) c.die(null, null, null);
@@ -2669,7 +2670,7 @@ function tryJump() {
     const L = SH.findLedge(c.pos.x, c.pos.z, Net.localY, fx, fz, standCandsC(c.pos.x, c.pos.z), freeAtC);
     if (L) { Net.climb = { cl: L, t: 0 }; Net.sta -= 10; c.combat.st = 'idle'; Net.localAtk = 0; SFX.climb(c.pos); return; }
   }
-  Net.localVy = SH.STA.jumpVel * (Net.you.carry && Net.you.carry.type === 'log' ? 0.6 : 1); Net.sta -= SH.STA.jump;
+  Net.localVy = SH.STA.jumpVel * (Net.you.carry && Net.you.carry.type === 'log' ? (Net.you.carry.n > 1 ? 0.45 : 0.6) : 1); Net.sta -= SH.STA.jump;
 }
 function tryRoll() {
   const c = me(); if (!c || c.state !== 'active' || !Net.you || Net.climb || Net.roll || legGone(c) || c.frozen > 0) return;
@@ -2691,7 +2692,7 @@ function localSpeed(c, mx, mz) {
   let sp = (Input.keys.ShiftLeft || Input.keys.ShiftRight) && !crouch && Net.sta > 1 && !back ? 5.8 : crouch ? 1.6 : back ? 2.5 : 3.0;
   if (Net.band > 0) sp = Math.min(sp, 1.3); sp *= SH.waterSpeed(c.pos.x, c.pos.z);
   if (c.combat.st === 'block') sp = 1.7; if (c.combat.st === 'strike') sp *= 0.6;
-  const cv = you && you.carry; if (cv) sp *= cv.type === 'log' ? 0.55 : (cv.n > 6 ? 0.82 : 0.92);
+  const cv = you && you.carry; if (cv) sp *= cv.type === 'log' ? (cv.n > 1 ? 0.45 : 0.55) : (cv.n > 6 ? 0.82 : 0.92);
   if (c.missing.size) sp *= 0.85; return sp;
 }
 function predict(dt) {
@@ -3631,6 +3632,8 @@ const UI = {
   interactKey() {
     if (this.promptFire) return this.openFire(this.promptFire);
     if (this.promptStore) return this.openStore(this.promptStore);
+    if (this.lootOpen) return this.closeLoot();
+    if (this.promptLoot && this.lootItems().some(i => i.type === 'bag')) return this.openLoot();
     queueAction('use', 1);
   },
   lastE: 0,
@@ -3650,9 +3653,16 @@ const UI = {
     const B = SH.BUILDS[s.type], inv = s.inv || {}, n = Object.values(inv).reduce((a, q) => a + q, 0), nm = id => (ITEMS[id] || { name: id }).name;
     $('storeTitle').textContent = B.name.toUpperCase() + `  ${n}/${B.store.cap}`;
     $('storeIn').innerHTML = Object.keys(inv).length ? Object.entries(inv).map(([id, q]) => `<div class="lrow" data-take="${id}"><img src="${icon(id)}" alt=""><span>${nm(id)}</span><span class="n">×${q}</span></div>`).join('') : '<div class="lhint" style="border:0">Empty</div>';
-    const allow = id => !B.store.only || B.store.only.includes(id); const mine = {}; for (const q of y.inv) if (q && allow(q.id)) mine[q.id] = (mine[q.id] || 0) + q.n; if (y.carry && y.carry.type === 'log' && allow('log')) mine.log = 1;
-    $('storeMine').innerHTML = Object.keys(mine).length ? Object.entries(mine).map(([id, q]) => `<div class="lrow" data-put="${id}"><img src="${icon(id)}" alt=""><span>${nm(id)}</span><span class="n">×${q}</span></div>`).join('') : `<div class="lhint" style="border:0">${B.store.only ? 'This only holds ' + B.store.only.map(nm).join(', ').toLowerCase() + '.' : 'Nothing to put in.'}</div>`;
+    const allow = id => !B.store.only || B.store.only.includes(id); const g = this.invGrid(allow); $('storeMine').innerHTML = g.h; $('storeFree').textContent = (B.store.only ? '· holds ' + B.store.only.map(nm).join(', ').toLowerCase() : '· ' + g.free);
     const pm = $('storePerm'); pm.classList.toggle('hidden', !(B.store.perm && s.owner === Net.name)); if (B.store.perm) pm.value = s.perm || 'me';
+  },
+  /* your 24 slots as a small grid under a container; put(id) says whether a slot can go in */
+  invGrid(put) {
+    const y = Net.you; if (!y) return { h: '', free: '' }; const nm = id => (ITEMS[id] || { name: id }).name; let h = '', used = 0;
+    for (let i = 0; i < y.inv.length; i++) { const q = y.inv[i]; if (!q) { h += '<div class="pc"></div>'; continue; } used++; const ok = put && put(q.id);
+      h += `<div class="pc ${put ? (ok ? 'put' : 'no') : ''}" ${ok ? `data-put="${q.id}"` : ''} title="${escH(nm(q.id))}${q.n > 1 ? ' ×' + q.n : ''}"><img src="${icon(q.id)}" alt="">${q.n > 1 ? `<i>${q.n}</i>` : ''}</div>`; }
+    if (y.carry && y.carry.type === 'log') { const ok = put && put('log'); h += `<div class="pc ${put ? (ok ? 'put' : 'no') : ''}" ${ok ? 'data-put="log"' : ''} title="Log (carried)"><img src="${icon('log')}" alt="">${y.carry.n > 1 ? `<i>${y.carry.n}</i>` : ''}</div>`; }
+    return { h, free: `${y.inv.length - used} free` };
   },
   lootOpen: false, promptLoot: false, lootAt: null,
   lootItems() { const c = me(); if (!c) return []; const L = []; for (const it of Items.map.values()) { const d = Math.hypot(it.obj.position.x - c.pos.x, it.obj.position.z - c.pos.z); if (d < 2.2 && it.obj.position.y - GH(it.obj.position.x, it.obj.position.z) < 1.3) L.push({ it, d }); } L.sort((a, b) => (a.it.type === 'bag') - (b.it.type === 'bag') || a.d - b.d); return L.map(o => o.it); },
@@ -3664,7 +3674,7 @@ const UI = {
     if (loose.length) { h += `<div class="lhead"><span>On the ground</span></div>`; const groups = new Map(); for (const it of loose) { const g = groups.get(it.type) || []; g.push(it); groups.set(it.type, g); }
       for (const [type, g] of groups) h += `<div class="lrow" data-id="${g[0].id}"><img src="${icon(type)}" alt=""><span>${nm(type)}${SH.ITEMS[type] && SH.ITEMS[type].heavy ? ' <span style="color:var(--dim)">(butcher with a knife)</span>' : ''}</span><span class="n">${g.length > 1 ? '×' + g.length : ''}</span></div>`; }
     for (const b of L.filter(i => i.type === 'bag')) { h += `<div class="lhead"><span>${b.purse ? escH(b.label || 'Purse') : b.chest ? escH(b.label || 'Chest') + ' chest' : b.owner ? escH(b.owner) + "'s bag" : 'Bag'}${b.crime && b.owner !== Net.name ? ' <span style="color:#ff8a70">· crime</span>' : ''}</span></div>`; (b.inv || []).forEach((s, i) => { h += `<div class="lrow sub" data-id="${b.id}" data-idx="${i}"><img src="${icon(s.id)}" alt=""><span>${nm(s.id)}</span><span class="n">${s.n > 1 ? '×' + s.n : ''}</span></div>`; }); }
-    $('lootList').innerHTML = h;
+    $('lootList').innerHTML = h; const g = this.invGrid(null); $('lootInv').innerHTML = g.h; $('lootFree').textContent = '· ' + g.free;
   },
   lootAll() { for (const it of this.lootItems()) if (it.type === 'bag') send({ t: 'take', id: it.id, idx: null }); else if (!(SH.ITEMS[it.type] && SH.ITEMS[it.type].heavy) && it.type !== 'log') send({ t: 'take', id: it.id }); },
   toggleInv(on) {
@@ -3832,7 +3842,7 @@ function gatherPrompt(c, y) {
   const it = Items.nearest(c.pos.x, c.pos.z, 1.9); const pile = it ? UI.lootItems() : [];
   if (it && (pile.length > 1 || it.type === 'bag')) { UI.promptLoot = true; const n = pile.reduce((a, i) => a + (i.type === 'bag' ? (i.inv || []).length : 1), 0); return `<kbd>E</kbd> Loot (${n} item${n === 1 ? '' : 's'}) · double-tap <kbd>E</kbd> takes all${pile.some(i => i.type === 'bag' && i.crime && i.owner !== Net.name) ? ' · <span style="color:#ff8a70">someone else\'s bag: crime unless they were flagged</span>' : ''}`; }
   if (it) {
-    if (it.type === 'log') return y.carry ? 'Drop what you carry first (G)' : '<kbd>E</kbd> Pick up log';
+    if (it.type === 'log') return y.carry && !(y.carry.type === 'log' && y.carry.n < 2) ? (y.carry.type === 'log' ? 'You can carry 2 logs at most' : 'Drop what you carry first (G)') : `<kbd>E</kbd> Pick up ${y.carry ? 'a second log' : 'log'}`;
     if (it.type.startsWith('carcass_')) { const nm = ITEMS[it.type].name.replace(' Carcass', '').toLowerCase(); return UI.hasKnife() ? `<kbd>E</kbd> Butcher the ${nm}` : SH.ITEMS[it.type].heavy ? `Dead ${nm}: you need a knife to butcher it` : `<kbd>E</kbd> Pick up the ${nm} (a knife lets you butcher it here)`; }
     return `<kbd>E</kbd> Pick up ${(ITEMS[it.type] || { name: it.type }).name}`;
   }
@@ -3875,7 +3885,7 @@ function updateHUD(dt, h) {
   if (y.missing && y.missing.length) st.push('Missing: ' + y.missing.map(m => PIECE_NAME[m]).join(', '));
   $('status').textContent = st.join(' · ');
   const fb = $('flagbox'); if (y.flag > 0) { fb.style.display = 'block'; fb.textContent = `⚑ Flagged criminal — ${Math.floor(y.flag / 60)}:${String(y.flag % 60).padStart(2, '0')}`; } else fb.style.display = 'none';
-  $('carry').textContent = y.carry ? 'Carrying a log · G to drop' : '';
+  $('carry').textContent = y.carry ? (y.carry.n > 1 ? `Carrying ${y.carry.n} logs · G drops one` : 'Carrying a log · G to drop') : '';
   $('clock').textContent = fmtTime(h);
   let pl = 0; for (const e of Net.chars.values()) if (e.look.kind === 'player' && e.c.alive) pl++;
   $('netinfo').textContent = `${Net.serverName} · ${pl} online${Net.admin ? ' · admin' : ''}`;
@@ -4038,7 +4048,7 @@ const Social = {
   },
   onParty(m) {
     const before = new Set(this.party.map(p => p.name)); this.party = m.members.filter(p => p.name !== Net.name); const after = new Set(this.party.map(p => p.name));
-    for (const e of Net.chars.values()) if (e.look.kind === 'player' && before.has(e.look.name) !== after.has(e.look.name)) refreshTag(e);
+    for (const e of Net.chars.values()) { const nm = e.look.kind === 'player' ? e.look.name : e.look.comp; if (nm && before.has(nm) !== after.has(nm)) refreshTag(e); }
     const pb = $('partyBox'); if (!this.party.length) { pb.classList.add('hidden'); return; } pb.classList.remove('hidden');
     pb.innerHTML = '<div class="ph">PARTY <span id="pLeave">leave</span></div>' + this.party.map(p => `<div class="pm ${p.off ? 'off' : ''}"><span>${escH(p.name)}${p.dead ? ' ☠' : ''}</span><div class="pb"><i style="width:${p.off ? 0 : p.hp}%"></i></div></div>`).join('');
     $('pLeave').onclick = () => send({ t: 'social', op: 'leave' });

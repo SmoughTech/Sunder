@@ -33,7 +33,7 @@ const Social = {
   },
   onParty(m) {
     const before = new Set(this.party.map(p => p.name)); this.party = m.members.filter(p => p.name !== Net.name); const after = new Set(this.party.map(p => p.name));
-    for (const e of Net.chars.values()) if (e.look.kind === 'player' && before.has(e.look.name) !== after.has(e.look.name)) refreshTag(e);
+    for (const e of Net.chars.values()) { const nm = e.look.kind === 'player' ? e.look.name : e.look.comp; if (nm && before.has(nm) !== after.has(nm)) refreshTag(e); }
     const pb = $('partyBox'); if (!this.party.length) { pb.classList.add('hidden'); return; } pb.classList.remove('hidden');
     pb.innerHTML = '<div class="ph">PARTY <span id="pLeave">leave</span></div>' + this.party.map(p => `<div class="pm ${p.off ? 'off' : ''}"><span>${escH(p.name)}${p.dead ? ' ☠' : ''}</span><div class="pb"><i style="width:${p.off ? 0 : p.hp}%"></i></div></div>`).join('');
     $('pLeave').onclick = () => send({ t: 'social', op: 'leave' });

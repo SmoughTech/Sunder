@@ -1730,6 +1730,7 @@ function start(opts = {}) {
     W.blood = { raids: [] }; W.forceBlood = false;
     broadcastMsg('The moon rises red. Tonight the dead march on the settlements: light fires, close your gates and stand together.', 'bad'); ev({ k: 'blood', on: 1 });
     for (const c of W.chars.values()) if (c.kind === 'player') c.youDirty = true;
+    if (W.town.owner) { const P = partyOf(W.town.owner); if (settlerOnline(W.town.owner) || (P && [...P.members].some(n => settlerOnline(n)))) { W.blood.raids.push({ b: { id: 'town', x: 0, z: 0, owner: W.town.owner, town: true }, wave: 0, next: W.clock + 30, mobs: [], done: false, killed: 0 }); broadcastMsg(`The dead will march on ${W.town.owner}'s town tonight.`, 'bad'); } }
     for (const b of banners()) { const P = partyOf(b.owner); if (!settlerOnline(b.owner) && !(P && [...P.members].some(n => settlerOnline(n)))) continue; W.blood.raids.push({ b, wave: 0, next: W.clock + 25, mobs: [], done: false, killed: 0 }); const o = settlerOnline(b.owner); if (o) o.msg('Your settlement will be attacked tonight. Three waves are coming.', 'bad'); }
   }
   function endBlood() {
@@ -1737,14 +1738,14 @@ function start(opts = {}) {
     for (const c of W.chars.values()) if (c.kind === 'player') c.youDirty = true;
     for (const st of W.structs.values()) if (st.hp != null) { st.hp = null; ev({ k: 'struct', s: structOut(st) }); }
   }
-  const defendersOf = b => [...W.chars.values()].filter(p => p.kind === 'player' && p.alive && Math.hypot(p.x - b.x, p.z - b.z) < S.SETTLE.r + 25);
+  const defendersOf = b => [...W.chars.values()].filter(p => p.kind === 'player' && p.alive && Math.hypot(p.x - b.x, p.z - b.z) < (b.town ? S.TOWN_HALF : S.SETTLE.r) + 25);
   function spawnRaidWave(R) {
-    const b = R.b, def = defendersOf(b).length, n = Math.min(16, 4 + 2 * def + R.wave * 2), groups = 2 + (R.wave > 0 ? 1 : 0);
+    const b = R.b, def = defendersOf(b).length, n = b.town ? Math.min(22, 6 + 2 * def + R.wave * 3) : Math.min(16, 4 + 2 * def + R.wave * 2), groups = (b.town ? 3 : 2) + (R.wave > 0 ? 1 : 0);
     const pool = Object.keys(NIGHT).map(k => [k, NIGHT[k].w * (NIGHT[k].tier <= 1 ? 1 : 0.5 + R.wave * 1.2)]), tot = pool.reduce((a, q) => a + q[1], 0);
     let made = 0;
     for (let g = 0; g < groups; g++) { const a0 = rand(0, 6.28);
       for (let i = 0; i < Math.ceil(n / groups) && made < n; i++) { let spot = null;
-        for (let k = 0; k < 14 && !spot; k++) { const a = a0 + rand(-0.35, 0.35), d = S.SETTLE.r + rand(6, 14), x = b.x + Math.cos(a) * d, z = b.z + Math.sin(a) * d; if (Math.abs(x) > HALF - 6 || Math.abs(z) > HALF - 6 || Math.hypot(x, z) < Z.townR || freeAt(x, z) === null || S.waterDepth(x, z) > 0.2) continue; spot = { x, z }; }
+        for (let k = 0; k < 14 && !spot; k++) { const a = a0 + rand(-0.35, 0.35), d = (b.town ? S.TOWN_HALF + 8 : S.SETTLE.r + 6) + rand(0, 8), x = b.x + Math.cos(a) * d, z = b.z + Math.sin(a) * d; if (Math.abs(x) > HALF - 6 || Math.abs(z) > HALF - 6 || (!b.town && Math.hypot(x, z) < Z.townR) || freeAt(x, z) === null || S.waterDepth(x, z) > 0.2) continue; spot = { x, z }; }
         if (!spot) continue; let rr = Math.random() * tot, kind = 'zombie'; for (const [k, w] of pool) { rr -= w; if (rr <= 0) { kind = k; break; } }
         const m = spawnNpc(kind, spot.x, spot.z, null); m.raid = R; m.ai.post = [b.x, b.z, 0]; m.ai.range = 30; m.ai.leash = 300; m.rpos = { x: m.x, z: m.z, t: W.clock }; R.mobs.push(m.id); made++; ev({ k: 'zdust', x: r2(spot.x), z: r2(spot.z), rise: 1 }); } }
     if (!made) { R.next = W.clock + 5; return; } R.wave++; R.next = W.clock + BM.gap;
@@ -1761,6 +1762,7 @@ function start(opts = {}) {
     if (!W.blood) return;
     for (const R of W.blood.raids) for (const id of R.mobs) { const m = W.chars.get(id); if (!m || !m.alive || m.state !== 'active') continue; raidBash(m); const st = m.bashing; if (!st || !W.structs.has(st.id)) { m.bashing = null; continue; }
       if ((m.bashAt || 0) > W.clock) continue; m.bashAt = W.clock + rand(1.1, 1.5); m.faceYaw = m.yaw = Math.atan2(st.x - m.x, st.z - m.z); m.dx = m.dz = 0;
+      if (st.type === 'guard_post') { damagePost(st, m, 10 * (m.dmgMul || 1) * (m.night === 'abomination' ? 3 : 1)); continue; }
       const mx = structMaxHp(st); st.hp = (st.hp == null ? mx : st.hp) - 10 * (m.dmgMul || 1) * (m.night === 'abomination' ? 3 : 1); ev({ k: 'bash', id: st.id, a: m.id, x: r2(st.x), z: r2(st.z) });
       if (st.hp <= 0) breakStruct(st); else if (Math.random() < 0.35) ev({ k: 'struct', s: structOut(st) }); }
   }
@@ -1790,11 +1792,11 @@ function start(opts = {}) {
     else if (!night && W.wasNightBM) { W.wasNightBM = false; endBlood(); }
     if (!W.blood) return;
     for (const R of W.blood.raids) { if (R.done) continue; R.mobs = R.mobs.filter(id => { const m = W.chars.get(id); return m && m.alive; });
-      if (!W.structs.has(R.b.id)) { R.done = true; continue; }
+      if (!R.b.town && !W.structs.has(R.b.id)) { R.done = true; continue; } if (R.b.town && W.town.owner !== R.b.owner) { R.done = true; continue; }
       const near = defendersOf(R.b).length;
       if (R.wave < BM.waves) { if (!R.mobs.length && R.wave > 0 && R.next - W.clock > 15) R.next = W.clock + 15; if (W.clock >= R.next) { if (near) spawnRaidWave(R); else R.next = W.clock + 10; } continue; }
       if (!R.mobs.length) { R.done = true; const b = R.b; const loot = [{ id: 'gold_coin', n: randi(20, 40) + 10 * near }]; const pots = ['potion_night', 'potion_tide', 'potion_swift', 'potion_iron']; loot.push({ id: pick(pots), n: 1 }); if (Math.random() < 0.3) loot.push({ id: pick(['essence_c1', 'essence_i1', 'essence_c2', 'essence_i2']), n: 1 });
-        lootBag(b.x + 1.5, b.z + 1.5, loot, 'Blood moon spoils'); broadcastMsg(`${b.owner}'s settlement held against the blood moon!`, 'good'); for (const p of defendersOf(b)) { gainXp(p, 150, 'raid'); p.msg('You held the settlement! The spoils are by the banner.', 'good'); } }
+        lootBag(b.x + 1.5, b.z + (b.town ? -5 : 1.5), loot, 'Blood moon spoils'); if (b.town) { W.town.coffer += 50 * W.town.level; townSync(); } broadcastMsg(b.town ? `${b.owner}'s town held against the blood moon!` : `${b.owner}'s settlement held against the blood moon!`, 'good'); for (const p of defendersOf(b)) { gainXp(p, 150, 'raid'); p.msg('You held the settlement! The spoils are by the banner.', 'good'); } }
     }
   }
   function stepZombies() {

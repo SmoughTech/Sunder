@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 22;
+  const PROTOCOL = 23;
   const INV_SIZE = 24;
   const HALF = 150;           // world is 300 x 300 m
   const SPAWN_R = 12;         // clear area around the origin
@@ -805,9 +805,9 @@
     leap: { name: 'Leap', cd: 10, desc: 'A huge jump forward.' },
     stench: { name: 'Stench', cd: 40, r: 5, dur: 6, desc: 'Enemies within 5 m stagger and deal 25% less damage for 6 s.' },
     deathsdoor: { name: "Death's Door", cd: 90, dur: 8, mods: { undying: 1 }, desc: 'You cannot drop below 1 health for 8 s.' },
-    bite: { name: 'Bite', cd: 8, dmg: 18, desc: 'Bite whoever is in front of you, healing for all the damage dealt.' },
-    consume: { name: 'Consume', cd: 6, desc: 'Drink from a fresh body nearby: heal 35% of your health and sate your hunger.' },
-    wolf: { name: 'Wolf Form', cd: 90, dur: 30, night: 1, mods: { melee: 0.3, speed: 0.2, res: 0.1, regen: 2 }, desc: 'Night only. Turn into a wolf for 30 s: +30% melee damage, +20% speed, 10% less damage taken, regenerate.' },
+    bite: { name: 'Bite', cd: 8, dmg: 18, desc: 'Grab whoever is in front of you and sink your teeth into their neck (1 s). Heals you for all the damage dealt.' },
+    consume: { name: 'Consume', cd: 6, desc: 'Lift a fresh body and drink from it (3 s): heal 35%, sate your hunger, and gain a Blood stack (+4% melee damage, +5 max health, +1% lifesteal each, up to 10) that lasts until you die.' },
+    wolf: { name: 'Wolf Form', cd: 90, dur: 30, night: 1, mods: { melee: 0.3, speed: 0.2, res: 0.1, regen: 2 }, desc: 'Night only. Turn into a wolf until dawn (press again to change back): +30% melee damage, +20% speed, 10% less damage taken, regenerate.' },
     howl: { name: 'Howl', cd: 40, r: 12, dur: 8, night: 1, desc: 'Night only. Enemies within 12 m deal 20% less damage and allies 10% more, for 8 s.' }
   };
   const CLASS_ABIL = { fighter: 'second_wind', ranger: 'vanish', mage: 'blink' };

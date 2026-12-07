@@ -10,7 +10,7 @@ const S = require('../shared/shared.js');
 const { WEAPONS, ITEMS, CARRY, RECIPES, DIRS, MIRROR, HALF, TREE_TYPES, BUILDS, STATIONS, FUEL, PLANTS, STA, INV_SIZE, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, SPECIES, HORSE } = S;
 const TOWN = S.genTown();
 
-const VERSION = '0.26.0';
+const VERSION = '0.27.0';
 const TICK = 1 / 30, SNAP_EVERY = 2, VIEW = 70, MAX_PLAYERS = 64;
 const rand = (a, b) => a + Math.random() * (b - a);
 const randi = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
@@ -304,7 +304,7 @@ function start(opts = {}) {
     if (c.state !== 'active' || c.carry || c.climb || c.roll || (c.swim && c.w.ranged)) return false; const cc = c.c;
     if (c.client && !c.armed) { setArmed(c, true); return false; }
     if (!(cc.st === 'idle' || cc.st === 'block')) return false;
-    if (!c.wid && !c.hasHand('R')) return false; unhide(c);
+    if (!c.wid && !c.hasHand('R')) return false; if (c.grab || c.heldBy) return false; unhide(c);
     if (c.sta < 4) { c.msg('Too exhausted to swing.', 'info', 'tired'); return false; }
     const w = c.w; if (w.ranged) return rangedPress(c);
     c.spend(STA.attack(w)); cc.st = 'windup'; cc.dir = DIRS.includes(dir) ? dir : 'right'; cc.t = 0; cc.held = true; cc.charge = 0; cc.power = 1;
@@ -460,7 +460,7 @@ function start(opts = {}) {
   function die(t, killer, dx, dz, f) {
     if (!t.alive) return; t.state = 'dead'; t.hp = 0; t.c.st = 'idle'; t.deadT = 0; t.bleed = 0; t.youDirty = true;
     if (t.mount) dismount(t, true); if (t.rider) { const r = W.chars.get(t.rider); if (r) dismount(r, true); } t.sleep = null;
-    ev({ k: 'die', t: t.id, dx: r2(dx || 0), dz: r2(dz || 0), f: r2(f || 2) });
+    ev({ k: 'die', t: t.id, dx: r2(dx || 0), dz: r2(dz || 0), f: r2(f || 2) }); if (t.grab) endGrab(t);
     killXp(t, killer); if (t.kind === 'player' && t.prog && t.prog.xp > 0) { t.prog.xp = 0; sendProg(t); }
     if (t.companion) companionDied(t);
     if ((t.sp && SPECIES[t.sp].boss) || (t.poi && t.ai instanceof BossAI)) { broadcastMsg(`${t.name} has been slain${killer && killer.name ? ' by ' + killer.name : ''}!`, 'good'); if (t.ai && t.ai.onDeath) t.ai.onDeath(killer); if (!t.sp) { W.fear.push({ x: t.x, z: t.z, r: 20, t: W.clock }); for (const s in t.equip) t.equip[s] = null; t.inv.fill(null); } return; }
@@ -1958,7 +1958,7 @@ function start(opts = {}) {
   }
   const healMul = c => Math.max(0.2, 1 + ((c.mods && c.mods.heal) || 0));
   const attrMods = A => { const o = {}; for (const a in A) for (const k in S.ATTRS[a].per) o[k] = (o[k] || 0) + S.ATTRS[a].per[k] * A[a]; return o; };
-  function extraMods(c) { const R = S.RACES[c.race], L = []; if (R) { L.push(R.mods); if (R.night && isNight()) L.push(R.night); } for (const f of c.fx || []) L.push(f.mods); return L; }
+  function extraMods(c) { const R = S.RACES[c.race], L = []; if (R) { L.push(R.mods); if (R.night && isNight()) L.push(R.night); } for (const f of c.fx || []) L.push(f.mods); if (c.blood) L.push(Object.fromEntries(Object.entries(BLOOD_PER).map(([k, v]) => [k, v * c.blood]))); return L; }
   /* ---------------- abilities: Z = class, X / T = race ---------------- */
   const hidden = c => c.hideUntil > W.clock;
   function unhide(c) { if (hidden(c)) { c.hideUntil = 0; ev({ k: 'abil', id: c.id, a: 'unhide' }); } }
@@ -1974,6 +1974,7 @@ function start(opts = {}) {
   const foe = (c, t) => t !== c && t.alive && t.state !== 'dead' && !(t.kind === 'player' && c.kind === 'player' && partyOf(c.name) && partyOf(c.name) === partyOf(t.name)) && t.companion !== c.name && !(t.sp && t.owner === c.name);
   function useAbility(c, slot) {
     const id = S.abilSlots(c.prog)[slot]; const A = id && S.ABIL[id]; if (!A || !c.alive) return;
+    if (id === 'wolf' && c.wolf) { c.fx = (c.fx || []).filter(f => f.id !== 'wolf'); setWolf(c, false); recalc(c); return; } // press again to change back
     const left = ((c.acd || {})[id] || 0) - W.clock; if (left > 0) return c.msg(`${A.name} is ready in ${Math.ceil(left)} s.`, 'info', 'abil');
     if (A.night && !isNight()) return c.msg(`${A.name} only works at night.`, 'info', 'abil');
     const free = id === 'resolve'; if (!free && (c.state !== 'active' || c.frozenT > 0 || c.climb)) return;
@@ -1993,10 +1994,11 @@ function start(opts = {}) {
       case 'leap': if (c.y > c.gy + 0.05 || c.swim) { ok = false; break; } c.vy = STA.jumpVel * 1.7; c.dash = { t: 0, dur: 0.55, dx: fx, dz: fz, sp: 8.5 }; ev({ k: 'abil', id: c.id, a: 'leap' }); break;
       case 'shed': c.bleed = 0; addFx(c, id, A.dur, A.mods); break;
       case 'stench': { ev({ k: 'abil', id: c.id, a: 'stench', x: r2(c.x), z: r2(c.z) }); for (const t of W.chars.values()) { if (!foe(c, t) || Math.hypot(t.x - c.x, t.z - c.z) > A.r) continue; t.fx = (t.fx || []).filter(f => f.id !== 'stench'); t.fx.push({ id: 'stench', until: W.clock + A.dur, mods: { weak: 0.25 } }); t.weakUntil = W.clock + A.dur; if (t.c.st === 'windup' || t.c.st === 'idle') { t.c.st = 'stagger'; t.c.t = 0; t.c.dur = 0.6; } if (t.prog) recalc(t); if (t.ai && t.ai.onHit) t.ai.onHit(c); } break; }
-      case 'bite': { const ad = Math.atan2(c.aimX - c.x, c.aimZ - c.z); if (Number.isFinite(ad) && Math.hypot(c.aimX - c.x, c.aimZ - c.z) > 0.3) c.yaw = c.faceYaw = ad; const t = frontChar(c, 1.5, 0.2); if (!t) { ok = false; c.msg('Nobody close enough to bite.', 'info', 'abil'); break; } const e = hurt(t, c, { src: 'melee', dmg: A.dmg, kind: 'pierce', dism: 0, knock: 1, dx: fx, dz: fz, seg: Math.random() < 0.5 ? 'head' : 'torso' }); if (e > 0) { c.hp = Math.min(c.maxHp, c.hp + e * healMul(c)); } ev({ k: 'abil', id: c.id, a: 'bite', t: t.id }); break; }
-      case 'consume': { let body = null, bd = 2.2; for (const t of W.chars.values()) { if (t.alive || t.drained || t.sp) continue; const d = Math.hypot(t.x - c.x, t.z - c.z); if (d < bd) { bd = d; body = t; } }
-        if (!body) { ok = false; c.msg('No fresh body close enough to drink from.', 'info', 'abil'); break; } body.drained = true; c.hp = Math.min(c.maxHp, c.hp + c.maxHp * 0.35 * healMul(c)); if (c.fed != null) { c.fed = Math.min(100, c.fed + 40); hungerStage(c); } ev({ k: 'abil', id: c.id, a: 'consume', t: body.id, x: r2(body.x), z: r2(body.z) }); break; }
-      case 'wolf': addFx(c, id, A.dur, A.mods); setWolf(c, true); ev({ k: 'abil', id: c.id, a: 'howl' }); break;
+      case 'bite': { const ad = Math.atan2(c.aimX - c.x, c.aimZ - c.z); if (Number.isFinite(ad) && Math.hypot(c.aimX - c.x, c.aimZ - c.z) > 0.3) c.yaw = c.faceYaw = ad; const t = frontChar(c, 1.6, 0.2);
+        if (!t || (t.sp && SPECIES[t.sp].boss) || t.heldBy || t.mount) { ok = false; c.msg('Nobody close enough to grab.', 'info', 'abil'); break; } startGrab(c, t, 'bite', 1.0); break; }
+      case 'consume': { let body = null, bd = 2.2; for (const t of W.chars.values()) { if (t.alive || t.drained || t.sp || t.heldBy) continue; const d = Math.hypot(t.x - c.x, t.z - c.z); if (d < bd) { bd = d; body = t; } }
+        if (!body) { ok = false; c.msg('No fresh body close enough to pick up.', 'info', 'abil'); break; } startGrab(c, body, 'consume', 3.0); break; }
+      case 'wolf': addFx(c, id, 1e9, A.mods); setWolf(c, true); ev({ k: 'abil', id: c.id, a: 'howl' }); break;
       case 'howl': { ev({ k: 'abil', id: c.id, a: 'howl' }); W.fear.push({ x: c.x, z: c.z, r: A.r + 6, t: W.clock }); for (const t of W.chars.values()) { if (t === c || !t.alive || Math.hypot(t.x - c.x, t.z - c.z) > A.r) continue; if (foe(c, t)) { t.fx = (t.fx || []).filter(f => f.id !== 'howlw'); t.fx.push({ id: 'howlw', until: W.clock + A.dur, mods: { weak: 0.2 } }); t.weakUntil = W.clock + A.dur; if (t.prog) recalc(t); if (t.sp && t.ai && t.ai.flee && !SPECIES[t.sp].boss) t.ai.flee(c, 6); } else if (t.prog) addFx(t, 'howl', A.dur, { melee: 0.1 }); } addFx(c, 'howl', A.dur, { melee: 0.1 }); break; }
       default: if (A.mods) addFx(c, id, A.dur, A.mods); else ok = false;
     }
@@ -2010,6 +2012,25 @@ function start(opts = {}) {
       if (c.kind !== 'player' || !c.alive || !c.race) continue; const R = S.RACES[c.race];
       if (R.night && c.wasNight !== night) { c.wasNight = night; recalc(c); c.msg(night ? 'Night falls. You feel the wolf in you.' : 'Dawn. The wolf sleeps.', 'info'); if (!night && c.wolf) { c.fx = c.fx.filter(f => f.id !== 'wolf'); setWolf(c, false); recalc(c); } }
       if (R.townBan) { const inT = S.inTown(c.x, c.z, 8); if (inT && !c.inTownWarn) c.msg('The town guards attack vampires on sight. Get out!', 'bad'); c.inTownWarn = inT; }
+    }
+  }
+  /* vampires: grab someone and bite them (1 s), or lift a body and drink from it (3 s) */
+  const BLOOD_MAX = 10, BLOOD_PER = { melee: 0.04, hp: 5, leech: 0.01 };
+  function startGrab(c, t, kind, dur) {
+    c.grab = { t: t.id, kind, T: 0, dur, bit: false }; t.heldBy = c.id; c.c.st = 'idle'; c.drawing = false; c.band = null; c.vx = c.vz = 0;
+    if (t.alive && t.state === 'active') { t.c.st = 'idle'; t.drawing = false; t.band = null; t.vx = t.vz = 0; if (t.mount) dismount(t, true); }
+    c.youDirty = t.youDirty = true; ev({ k: 'grab', id: c.id, t: t.id, kind, dur }); if (t.alive && t.ai && t.ai.onHit) t.ai.onHit(c); if (t.alive && innocent(t, c)) flag(c, 'attacked an innocent');
+  }
+  function endGrab(c, why) { const g = c.grab; if (!g) return; const t = W.chars.get(g.t); if (t && t.heldBy === c.id) { t.heldBy = 0; t.youDirty = true; } c.grab = null; c.youDirty = true; ev({ k: 'grab', id: c.id, t: g.t, end: 1 }); }
+  function stepGrab(c, dt) {
+    const g = c.grab; if (!g) return; g.T += dt; const t = W.chars.get(g.t);
+    if (!t || c.state !== 'active' || !c.alive || Math.hypot(t.x - c.x, t.z - c.z) > 3 || (g.kind === 'bite' && (!t.alive || t.state === 'dead') && !g.bit)) return endGrab(c);
+    c.vx = c.vz = 0; c.dx = c.dz = 0; c.yaw = c.faceYaw = Math.atan2(t.x - c.x, t.z - c.z);
+    if (g.kind === 'bite' && !g.bit && g.T >= 0.6) { g.bit = true; const A = S.ABIL.bite; const e = hurt(t, c, { src: 'melee', dmg: A.dmg, kind: 'pierce', dism: 0, knock: 0, dx: Math.sin(c.yaw), dz: Math.cos(c.yaw), seg: 'head' }); if (e > 0 && c.alive) { c.hp = Math.min(c.maxHp, c.hp + e * healMul(c)); c.youDirty = true; } ev({ k: 'abil', id: c.id, a: 'bite', t: t.id }); }
+    if (g.T >= g.dur) {
+      if (g.kind === 'consume') { t.drained = true; c.hp = Math.min(c.maxHp, c.hp + c.maxHp * 0.35 * healMul(c)); if (c.fed != null) { c.fed = Math.min(100, c.fed + 40); hungerStage(c); }
+        if ((c.blood || 0) < BLOOD_MAX) { c.blood = (c.blood || 0) + 1; recalc(c); } c.msg(`You drink deep. Blood ×${c.blood}: ${S.describeMods(Object.fromEntries(Object.entries(BLOOD_PER).map(([k, v]) => [k, v * c.blood])))} until you die.`, 'good', 'blood'); ev({ k: 'abil', id: c.id, a: 'consume', t: t.id, x: r2(t.x), z: r2(t.z) }); c.youDirty = true; }
+      endGrab(c);
     }
   }
   /* trample and leap move the body; trample knocks down whoever it runs through */
@@ -2047,7 +2068,7 @@ function start(opts = {}) {
       else { p.cards.push(id); c.msg(`${S.CARDS[id].name}: ${S.CARDS[id].desc}.`, 'good'); }
       p.draws--; p.hand = null; recalc(c); if (h.cls) { const A = S.ABIL[S.CLASS_ABIL[id]]; c.msg(`New ability on Z: ${A.name}. ${A.desc}`, 'good'); } return sendProg(c); }
   }
-  function youOut(c) { return { t: 'you', id: c.id, hp: Math.max(0, Math.round(c.hp)), maxHp: c.maxHp, inv: c.inv, equip: c.equip, carry: c.carry, flag: Math.ceil(c.flagT), dead: !c.alive, st: c.state, missing: [...c.missing], bleed: c.bleed > 0 ? 1 : 0, admin: c.admin, buff: c.buff ? { id: c.buff.id, left: Math.ceil(c.buff.until - W.clock), t: c.buff.t } : null, rl: timerOut(c), fed: Math.round(c.fed == null ? 100 : c.fed), ab: abilOut(c), night: isNight() ? 1 : 0 }; }
+  function youOut(c) { return { t: 'you', id: c.id, hp: Math.max(0, Math.round(c.hp)), maxHp: c.maxHp, inv: c.inv, equip: c.equip, carry: c.carry, flag: Math.ceil(c.flagT), dead: !c.alive, st: c.state, missing: [...c.missing], bleed: c.bleed > 0 ? 1 : 0, admin: c.admin, buff: c.buff ? { id: c.buff.id, left: Math.ceil(c.buff.until - W.clock), t: c.buff.t } : null, rl: timerOut(c), fed: Math.round(c.fed == null ? 100 : c.fed), ab: abilOut(c), night: isNight() ? 1 : 0, blood: c.blood || 0, grab: c.grab ? 1 : 0, held: c.heldBy ? 1 : 0 }; }
   /* what the reload wheel shows: [seconds left, full time] for a reload, a bow nock or a spell cooldown */
   function timerOut(c) { const w = c.w; if (!c.loaded && c.reloadT > 0) return [r2(c.reloadT), c.reloadTot || w.reload || c.reloadT]; if (c.nockT > 0) return [r2(c.nockT), c.nockTot || w.nock || c.nockT]; if (c.cd > 0 && w.ranged === 'wand') return [r2(c.cd), c.cdTot || w.cd || c.cd]; return null; }
   function spawnPlayer(cl) {
@@ -2255,7 +2276,7 @@ function start(opts = {}) {
       if (c.client && c.inp.run && moving && !c.crouch && c.sta > 0 && c.state === 'active') { c.sta = Math.max(0, c.sta - STA.sprint * (1 - Math.min(0.7, (c.mods && c.mods.sprint) || 0)) * dt); c.staDelay = 0.5; }
       else if (c.staDelay > 0) c.staDelay -= dt;
       else if (c.sta < STA.max && !c.swim) c.sta = Math.min(STA.max, c.sta + (c.c.st === 'block' ? STA.regenBlock : STA.regen) * (c.buff ? 1 + c.buff.sta : 1) * (1 + ((ringOf(c) || {}).sta || 0)) * (c.hunger ? 1 + c.hunger.sta : 1) * (1 + ((c.mods && c.mods.sta) || 0)) * dt);
-      if (c.buff) stepBuff(c, dt); if (c.kind === 'player') stepHunger(c, dt); stepFx(c); if (c.dash) stepDash(c, dt); if (c.hideUntil && !hidden(c) && c.hideUntil > 0) { c.hideUntil = 0; ev({ k: 'abil', id: c.id, a: 'unhide' }); }
+      if (c.buff) stepBuff(c, dt); if (c.kind === 'player') stepHunger(c, dt); stepFx(c); if (c.dash) stepDash(c, dt); if (c.grab) stepGrab(c, dt); if (c.hideUntil && !hidden(c) && c.hideUntil > 0) { c.hideUntil = 0; ev({ k: 'abil', id: c.id, a: 'unhide' }); }
       if (!c.climb && !c.mount) {
         const depth = S.waterDepth(c.x, c.z), wasSwim = c.swim; c.swim = depth > S.SWIM_DEPTH && c.alive;
         if (c.swim) { c.gy = S.swimY(c.sp); c.y = c.gy; c.vy = 0; c.onGround = false; if (!wasSwim) { ev({ k: 'splash', x: r2(c.x), z: r2(c.z), big: 1 }); c.c.st = 'idle'; c.drawing = false; c.band = null; c.roll = null; } }
@@ -2275,6 +2296,7 @@ function start(opts = {}) {
       if (!c.alive && c.sp) { c.deadT += dt; if (c.deadT > 1.3) { const it = spawnItem(SPECIES[c.sp].carcass, c.x, 0.05, c.z, 0, 0, 0, undefined, true); it.ry = c.yaw; ev({ k: 'item', i: itemOut(it) }); removeChar(c); } continue; }
       if (!c.alive) { c.deadT += dt; if (c.deadT > 120 && !(c.client && W.chars.get(c.client.charId) === c)) removeChar(c); }
     }
+    for (const c of W.chars.values()) if (c.heldBy) { const g = W.chars.get(c.heldBy); if (!g || !g.grab || g.grab.t !== c.id) { c.heldBy = 0; continue; } if (c.alive && c.state === 'active') { const fx = Math.sin(g.yaw), fz = Math.cos(g.yaw); c.x = g.x + fx * 0.62; c.z = g.z + fz * 0.62; c.vx = c.vz = 0; c.faceYaw = c.yaw = Math.atan2(g.x - c.x, g.z - c.z); c.c.st = c.c.st === 'block' ? 'idle' : c.c.st; } }
     for (const c of W.chars.values()) if (c.mount) { const h = W.chars.get(c.mount); if (!h || !h.alive || h.state !== 'active' || c.state !== 'active') { dismount(c, true); continue; } c.x = h.x; c.z = h.z; c.y = h.y; c.gy = h.gy; c.vx = h.vx; c.vz = h.vz; }
     // separation between living characters
     const live = [...W.chars.values()].filter(c => c.state === 'active');

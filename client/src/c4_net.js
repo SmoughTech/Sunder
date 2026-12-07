@@ -385,6 +385,7 @@ function predict(dt) {
   const c = me(); if (!c || !Net.you) return;
   const K = Input.keys; let mx = 0, mz = 0;
   if (!G.uiFocus && !G.invOpen) { if (K.KeyW) mz -= 1; if (K.KeyS) mz += 1; if (K.KeyA) mx -= 1; if (K.KeyD) mx += 1; }
+  if (Net.lockUntil > performance.now() / 1000) { mx = 0; mz = 0; }
   const l = Math.hypot(mx, mz); if (l) { mx /= l; mz /= l; }
   { const cy = G.camYaw || 0, cs = Math.cos(cy), sn = Math.sin(cy); const rx = mx * cs + mz * sn, rz = -mx * sn + mz * cs; mx = rx; mz = rz; }
   const aim = mouseWorld(); c.aim.copy(aim);
@@ -482,6 +483,12 @@ function onEvent(e) {
     case 'tp': { if (e.id === Net.myId) { Net.hist = []; Net.climb = null; Net.roll = null; } break; }
     case 'splash': { splashAt(e.x, e.z, !!e.big); break; }
     case 'abil': Abil.fx(e); break;
+    case 'grab': { const g = Net.chars.get(e.id), t = Net.chars.get(e.t);
+      if (e.end) { if (g) g.c.grab = null; if (t) t.c.heldT = 0; if (e.id === Net.myId || e.t === Net.myId) Net.lockUntil = 0; break; }
+      if (g) g.c.grab = { kind: e.kind, t0: G.time, dur: e.dur, c: t ? t.c : null }; if (t && e.kind === 'bite') t.c.heldT = G.time + e.dur;
+      if (e.id === Net.myId || e.t === Net.myId) Net.lockUntil = performance.now() / 1000 + e.dur + 0.3;
+      if (g) { const p = g.c.pos.clone(); p.y = GH(p.x, p.z) + 1.2; if (e.kind === 'bite') { SFX.noise({ dur: 0.3, f: 300, f2: 700, q: 1, v: 0.3, pos: p }); } else SFX.noise({ dur: 0.6, f: 200, f2: 120, q: 0.8, v: 0.25, pos: p, a: 0.2 }); }
+      break; }
     case 'lvlup': { const t = Net.chars.get(e.id); if (!t) break; const p = t.c.pos.clone(); p.y = GH(p.x, p.z) + 0.2; for (let i = 0; i < 60; i++) { const a = i / 60 * 6.28; FXS.spawn(p, Math.cos(a) * 2.2, rand(1.5, 4), Math.sin(a) * 2.2, pick([0xf3d998, 0xffe8a0, 0xffffff]), rand(0.8, 1.4), 1.5); } SFX.tone({ f: 523, f2: 1046, dur: 0.6, v: 0.25, type: 'triangle', pos: p }); SFX.tone({ f: 659, f2: 1318, dur: 0.7, v: 0.18, type: 'sine', pos: p, a: 0.08 }); if (e.id === Net.myId) feed(`Level ${e.lvl}! Press K to spend your point and draw a card.`, 'good'); break; }
     case 'zdust': { const p = new V3(e.x, GH(e.x, e.z) + (e.burn ? 1.0 : 0.15), e.z); if (e.burn) { fireBurst(p, 6, 1.2); for (let i = 0; i < 4; i++) FXS.spawn(p, rand(-0.6, 0.6), rand(1, 2.5), rand(-0.6, 0.6), 0x3a3632, rand(0.8, 1.4), -0.5); break; }
       for (let i = 0; i < (e.rise ? 26 : 16); i++) FXS.spawn(p, rand(-1.6, 1.6), rand(0.6, 2.8), rand(-1.6, 1.6), pick([0x4a3a28, 0x5a4a34, 0x2a2622]), rand(0.5, 1.1), 7);

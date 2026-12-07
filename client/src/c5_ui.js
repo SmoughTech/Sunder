@@ -211,6 +211,7 @@ const UI = {
     document.querySelectorAll('[data-hs]').forEach(c => c.onclick = () => { prof.hairStyle = +c.dataset.hs; chips(); }); $('cBeard').onclick = () => { prof.beard = !prof.beard; chips(); };
     const save = () => { try { localStorage.setItem('sunder.profile', JSON.stringify(prof)); } catch (e) { } };
     const go = () => { prof.server = $('cServer').value.trim() || 'ws://localhost:7777'; if (!/^wss?:\/\//.test(prof.server)) prof.server = 'ws://' + prof.server; save(); SFX.init(); connect(prof.server, acct); };
+    if (q.get('launch') && q.get('server')) setTimeout(go, 50); // the launcher already picked the server: go straight to the character list
     $('cGo').onclick = go; $('cServer').addEventListener('keydown', e => { if (e.key === 'Enter') go(); e.stopPropagation(); });
     $('cName').addEventListener('keydown', e => { if (e.key === 'Enter') $('csCreate').click(); e.stopPropagation(); });
     $('csCreate').onclick = () => { prof.name = $('cName').value.trim(); save(); send({ t: 'create', name: prof.name, race: prof.race, app: { skin: prof.skin, hair: prof.hair, hairStyle: prof.hairStyle, beard: prof.beard } }); CharSel.pendingPlay = prof.name; };

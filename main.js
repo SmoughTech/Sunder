@@ -74,7 +74,7 @@ function setupUpdater() {
 }
 
 ipcMain.handle('get-info', () => ({ version: app.getVersion(), status: lastStatus, packaged: app.isPackaged }));
-ipcMain.on('play', (e, q) => createGame({ server: String((q && q.server) || ''), name: String((q && q.name) || '') }));
+ipcMain.on('play', (e, q) => createGame({ server: String((q && q.server) || ''), launch: '1' }));
 function lanAddresses() {
   const out = []; for (const list of Object.values(os.networkInterfaces())) for (const a of list || []) if (a.family === 'IPv4' && !a.internal) out.push(a.address);
   return out;
@@ -85,7 +85,7 @@ ipcMain.handle('host', (e, opts) => new Promise(resolve => {
   try {
     const { start } = require('./server/server.js');
     const srv = start({
-      port, save: path.join(app.getPath('userData'), 'world.json'), name: `${(opts && opts.name) || 'Player'}'s world`,
+      port, save: path.join(app.getPath('userData'), 'world.json'), name: (opts && opts.name) || 'Hosted world',
       onListening: () => { hosted = srv; resolve({ ok: true, url: `ws://127.0.0.1:${port}`, lan: lanAddresses().map(a => `ws://${a}:${port}`) }); },
       onError: err => resolve({ ok: false, error: err.code === 'EADDRINUSE' ? `Port ${port} is already in use (is another Sunder server running?).` : err.message })
     });

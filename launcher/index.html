@@ -85,7 +85,6 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
     </div>
     <div class="playbar">
       <div class="fields">
-        <label>Your name<input id="pname" maxlength="16" placeholder="Wanderer"></label>
         <label>Server to join<input id="paddr" placeholder="ws://192.168.1.20:7777"></label>
       </div>
       <div class="btns">
@@ -114,6 +113,12 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
 {
   // Notes for builds already installed. New release notes come from the GitHub release text.
   const LOCAL_NOTES = [
+    { v: '0.27.0', items: [
+      'Vampire Bite: you grab whoever is in front of you and hold them in place while you lunge into their neck (1 s). The bite lands partway through and heals you for all the damage it deals.',
+      'Vampire Consume: you lift a fresh body in your arms and drink from it (3 s). It heals 35% and sates hunger, and gives a Blood stack (+4% melee damage, +5 max health, +1% lifesteal) that lasts until you die. Up to 10 stacks, shown on the ability button.',
+      'Werewolf Wolf Form now lasts until dawn. Press X again to change back early. Your armor now shows on the wolf body.',
+      'Names are now chosen only in the game. The launcher no longer asks for one. Host or Join takes you straight to your character list, where you make or pick a character.',
+    ] },
     { v: '0.26.0', items: [
       'Characters: after connecting you get a character list with 5 slots. Make a character (name, race, skin, hair) or pick one to play. Each keeps its own race, level, class, cards, gear and position. Delete frees the slot and the name right away. Character select is also in the Esc menu and on the death screen. Names are unique per server. If you played a name before this update, making a character with that name picks up its old level and race.',
       'Dying works as before: wake up again (R) naked near the clearing, keeping your level, class and cards.',
@@ -385,26 +390,24 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
   window.launcher.getInfo().then(info => { $('ver').textContent = info.version; setStatus(info.status); });
   window.launcher.onStatus(setStatus);
   let prof = {}; try { prof = JSON.parse(localStorage.getItem('sunder.launcher') || '{}'); } catch (e) { }
-  $('pname').value = prof.name || ''; $('paddr').value = prof.addr || '';
-  const saveProf = () => { try { localStorage.setItem('sunder.launcher', JSON.stringify({ name: $('pname').value.trim(), addr: $('paddr').value.trim() })); } catch (e) { } };
-  const nameVal = () => $('pname').value.trim() || 'Wanderer';
+  $('paddr').value = prof.addr || '';
+  const saveProf = () => { try { localStorage.setItem('sunder.launcher', JSON.stringify({ addr: $('paddr').value.trim() })); } catch (e) { } };
   $('host').onclick = async () => {
     saveProf(); $('host').disabled = true; $('hostinfo').textContent = 'Starting your world…';
-    const r = await window.launcher.host({ name: nameVal() });
+    const r = await window.launcher.host({});
     $('host').disabled = false;
     if (!r.ok) { $('hostinfo').textContent = r.error; return; }
     $('hostinfo').innerHTML = r.lan && r.lan.length ? `Your world is running. Friends on your network join with <b>${esc(r.lan[0])}</b>` : 'Your world is running.';
-    window.launcher.play({ server: r.url, name: nameVal() });
+    window.launcher.play({ server: r.url });
   };
   $('join').onclick = () => {
     let a = $('paddr').value.trim(); if (!a) { $('paddr').focus(); $('hostinfo').textContent = 'Enter the server address to join, e.g. ws://192.168.1.20:7777'; return; }
     if (!/^wss?:\/\//.test(a)) a = 'ws://' + a; if (!/:\d+$/.test(a.replace(/\/$/, ''))) a = a.replace(/\/$/, '') + ':7777';
-    $('paddr').value = a; saveProf(); window.launcher.play({ server: a, name: nameVal() });
+    $('paddr').value = a; saveProf(); window.launcher.play({ server: a });
   };
   $('restart').onclick = () => window.launcher.installUpdate();
   $('check').onclick = () => window.launcher.checkUpdates();
   $('releases').onclick = () => window.launcher.openExternal('https://github.com/SmoughTech/Sunder/releases');
-  $('pname').focus();
 }
 </script>
 </body>

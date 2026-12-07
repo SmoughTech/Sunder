@@ -120,7 +120,6 @@ class Character {
   computeLook() {
     const R = this.race && SHARED.RACES[this.race];
     const L = { skin: this.wolf ? 0x4a3c32 : this.app.skin, hair: this.wolf ? 0x2a2420 : this.app.hair, hairStyle: this.wolf ? 1 : this.app.hairStyle, beard: this.wolf ? false : this.app.beard, paint: { hips: this.wolf ? 0x3e3229 : 0x4a3a2a }, adds: {}, hideHair: !!this.wolf, hideFace: !!this.wolf };
-    if (this.wolf) return L; // the clothes don't survive the change
 
     for (const s of SLOT_ORDER) { if (this.horse && s === 'legs') continue; const id = this.equip[s]; if (id && ITEMS[id]) applyItemLook(L, ITEMS[id]); }
     if (R && R.legs) { L.paint.thigh = L.paint.shin = L.paint.hips = R.legs; L.paint.foot = 0x2a2018; }
@@ -249,7 +248,8 @@ class Character {
     this.phase += dt * (2 + speed * 2.2);
     const gk = dt > 0 ? 1 - Math.exp(-dt * 14) : 1, gT = this.groundY || 0; this.gyS += (gT - this.gyS) * gk; if (Math.abs(gT - this.gyS) > 1.6) this.gyS = gT; const G0 = this.gyS;
     if (this.horse) this.stepHorse(dt);
-    const CE = this.horse && (this.state === 'active' || this.state === 'getup' || this.state === 'kd' || this.state === 'down') ? this.centaurPose(f) : null;
+    const GR = this.grab && this.alive && this.state === 'active' ? this.grabPose(f, r, G0) : null;
+    const CE = !GR && this.horse && (this.state === 'active' || this.state === 'getup' || this.state === 'kd' || this.state === 'down') ? this.centaurPose(f) : null;
     const CL = !CE && this.climbU >= 0 && this.climbData ? this.climbPose(this.climbU) : null;
     const RO = !CE && !CL && this.rollU >= 0 ? this.rollPose(this.rollU, f, r, G0) : null;
     const RI = !CL && !RO && this.mountC && !this.mountC.gone ? this.ridePose() : null, SL = !CL && !RO && !RI && this.sleeping ? this.sleepPose(f, r) : null, SW = !CL && !RO && !RI && !SL && this.swimming ? this.swimPose(f, r) : null;
@@ -258,7 +258,7 @@ class Character {
     const extra = cs * 0.6 + this.atkLean;
     const tu = _pu.set(this.lean.x + f.x * extra, 1, this.lean.z + f.z * extra).normalize();
     J.pelvis.set(this.pos.x + this.pOff.x, hipH + this.pOff.y + (this.airY || 0) + G0, this.pos.z + this.pOff.z);
-    const SP = CE || CL || RO || RI || SL || SW; if (SP) { tu.copy(SP.tu); J.pelvis.copy(SP.pel); }
+    const SP = GR || CE || CL || RO || RI || SL || SW; if (SP) { tu.copy(SP.tu); J.pelvis.copy(SP.pel); }
     const tw = this.twist;
     const rT = _prT.copy(r).multiplyScalar(Math.cos(tw)).addScaledVector(f, -Math.sin(tw)); rT.addScaledVector(tu, -rT.dot(tu)).normalize();
     const fT = _pfT.crossVectors(tu, rT);
@@ -340,6 +340,24 @@ class Character {
     const fight = this.combat && this.combat.st !== 'idle'; if (fight) o.tu.copy(f).multiplyScalar(0.2).addScaledVector(UP, 1).normalize();
     o.hw = fight ? 0 : 1; o.knee.copy(f).multiplyScalar(-0.3).addScaledVector(UP, -0.6); return o;
   }
+  /* vampire grab: hands on the victim's shoulders and a lunge to the neck, or a body held up to drink from */
+  grabPose(f, r, G0) {
+    const g = this.grab, o = this._grp || (this._grp = { pel: new V3(), tu: new V3(), ftL: new V3(), ftR: new V3(), haL: new V3(), haR: new V3(), knee: new V3(), hw: 1 });
+    if (G.time > g.t0 + g.dur + 1) { this.grab = null; return null; }
+    const u = clamp((G.time - g.t0) / g.dur, 0, 1), tc = g.c, bite = g.kind === 'bite';
+    const lean = bite ? 0.25 + 0.45 * Math.sin(Math.min(1, u / 0.75) * Math.PI * 0.5) * (u > 0.85 ? (1 - u) / 0.15 : 1) : 0.32 + 0.06 * Math.sin(G.time * 7);
+    o.pel.set(this.pos.x - f.x * 0.04, G0 + 0.8, this.pos.z - f.z * 0.04); o.tu.copy(UP).addScaledVector(f, lean).normalize();
+    for (const [q, sd] of [[o.ftL, -1], [o.ftR, 1]]) q.set(this.pos.x + r.x * sd * 0.14 - f.x * (sd > 0 ? 0.12 : -0.05), G0 + 0.075, this.pos.z + r.z * sd * 0.14 - f.z * (sd > 0 ? 0.12 : -0.05));
+    if (bite && tc && tc.joints && tc.joints.shL && !tc.beast) { o.haL.copy(tc.joints.shL); o.haR.copy(tc.joints.shR); }
+    else { const fx = this.pos.x + f.x * 0.42, fz = this.pos.z + f.z * 0.42; o.haL.set(fx - r.x * 0.17, G0 + 1.08, fz - r.z * 0.17); o.haR.set(fx + r.x * 0.17, G0 + 1.02, fz + r.z * 0.17); }
+    o.hw = 1; o.knee.copy(f).addScaledVector(UP, 0.3); return o;
+  }
+  /* a body being drunk from hangs in the vampire's arms */
+  holdCorpse() {
+    const g = this.grab; if (!g || g.kind !== 'consume' || !g.c || !g.c.rag) return; const R = g.c.rag, f = this._f, gy = this.gyS || 0;
+    const pin = (n, x, y, z) => { const P = R.pts[n]; if (!P) return; P.p.set(x, y, z); P.o.copy(P.p); };
+    const rx = -f.z, rz = f.x; pin('neck', this.pos.x + f.x * 0.42 + rx * 0.05, gy + 1.42, this.pos.z + f.z * 0.42 + rz * 0.05); pin('pelvis', this.pos.x + f.x * 0.5 + rx * 0.42, gy + 0.98, this.pos.z + f.z * 0.5 + rz * 0.42); R.wake(); if (Math.random() < 0.12) Blood.burst(R.pts.neck ? R.pts.neck.p : this.pos, UP, 3, 0.6);
+  }
   sleepPose(f, r) {
     const o = this._slp || (this._slp = { pel: new V3(), tu: new V3(), ftL: new V3(), ftR: new V3(), haL: new V3(), haR: new V3(), knee: new V3(), hw: 1 });
     const br = Math.sin(G.time * 1.3 + this.id) * 0.012; o.pel.set(this.pos.x, 0.64 + br, this.pos.z).addScaledVector(f, -0.22);
@@ -400,7 +418,7 @@ class Character {
     this.drawingPose = false;
     if (this.carry) { const lg = this.carry.type === 'log'; hR.set(lg ? 0.2 : 0.15, lg ? -0.1 : -0.06, lg ? 0.26 : 0.3); hL.set(lg ? -0.2 : -0.15, lg ? -0.1 : -0.06, lg ? 0.26 : 0.3); }
     else if (this.zombie && (this.combat.st === 'idle' || this.combat.st === 'block') && this.alive) { const s = Math.sin(G.time * 2.2 + this.id) * 0.04; hR.set(0.17, -0.05 + s, 0.47); hL.set(-0.16, -0.05 - s, 0.46); }
-    else if (this.cower) { hR.set(0.09, 0.38, 0.16); hL.set(-0.09, 0.38, 0.16); }
+    else if (this.cower || this.heldT > G.time) { hR.set(0.09, 0.38, 0.16); hL.set(-0.09, 0.38, 0.16); }
     else if (this.banding) { const a = G.time * 7.5; hL.set(-0.04, 0.0, 0.32); hR.set(-0.03 + Math.cos(a) * 0.075, 0.02 + Math.sin(a) * 0.075, 0.31 + Math.sin(a) * 0.035); tw = 0.15; }
     else if (this.armed === false && !(this.panicArms > 0)) {
       const br = Math.sin(G.time * 1.7 + this.id) * 0.008, sw = Math.min(1, speed / 3) * 0.2;
@@ -712,7 +730,7 @@ class Character {
     if (this.isPlayer) for (const k in this.segs) this.segs[k].traverse(o => { if (o.material && !o.material._hidClone) { o.material = o.material.clone(); o.material._hidClone = true; o.material.transparent = true; } if (o.material) o.material.opacity = on ? 0.3 : 1; });
   }
   orient() {
-    if (this.gone) return; const J = this.shaped ? this.scaledJoints() : this.joints; torsoFwd(J, _tf);
+    if (this.gone) return; if (this.grab) this.holdCorpse(); const J = this.shaped ? this.scaledJoints() : this.joints; torsoFwd(J, _tf);
     for (const s in this.segs) { const d = SEG_DEFS[s]; segRef(s, J, _tf, _sr); orientTo(this.segs[s], J[d[0]], J[d[1]], _sr); }
     const active = this.state === 'active' || this.state === 'getup';
     const sheath = active && (this.armed === false || this.banding) && !this.preview;

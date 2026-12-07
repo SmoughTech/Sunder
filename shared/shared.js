@@ -841,10 +841,10 @@
     halfling: { name: 'Halfling', attrs: { str: 3, con: 5, dex: 6, int: 5, wis: 5, chr: 6 }, mods: { price: 0.1, keep: 0.1, hp: -15 }, scale: 0.72, abil: ['lucky', 'snack'], desc: 'Tiny, charming and very lucky.' },
     giant: { name: 'Giant', attrs: { str: 9, con: 9, dex: 3, int: 3, wis: 4, chr: 2 }, mods: { hp: 40, speed: -0.08 }, scale: 1.38, wide: 1.1, abil: ['slam', 'boulder'], desc: 'Huge and slow. Shakes the ground.' },
     centaur: { name: 'Centaur', attrs: { str: 7, con: 6, dex: 6, int: 4, wis: 5, chr: 2 }, mods: { speed: 0.14, sprint: 0.15, hp: 35, res: 0.05 }, scale: 1.18, legs: 0x6a4a30, abil: ['charge', 'rear'], desc: 'Born to run. Tramples anything in the way. Wears two body pieces and two leg pieces, and can offer other players a ride (hold F on them).' },
-    reptilian: { name: 'Reptilian', attrs: { str: 6, con: 6, dex: 6, int: 4, wis: 5, chr: 3 }, mods: { res: 0.04, bleed: 0.2 }, scale: 1.02, swim: 1, skins: [0x4a7a4a, 0x3a6a5a, 0x6a7a3a, 0x5a8a6a], abil: ['shed', 'tail_whip'], desc: 'Scaled hide and cold patience. Swims without tiring.' },
-    frogfolk: { name: 'Frogman', attrs: { str: 4, con: 5, dex: 7, int: 5, wis: 6, chr: 3 }, mods: { jump: 0.45 }, scale: 0.92, swim: 1, skins: [0x5a9a4a, 0x3a8a6a, 0x7aa05a, 0x4a7a3a], abil: ['leap', 'tongue'], desc: 'Huge jumps. Swims without tiring. Lost limbs grow back on their own.' },
+    reptilian: { bald: 1, name: 'Reptilian', attrs: { str: 6, con: 6, dex: 6, int: 4, wis: 5, chr: 3 }, mods: { res: 0.04, bleed: 0.2 }, scale: 1.02, swim: 1, skins: [0x4a7a4a, 0x3a6a5a, 0x6a7a3a, 0x5a8a6a], abil: ['shed', 'tail_whip'], desc: 'Scaled hide and cold patience. Swims without tiring.' },
+    frogfolk: { bald: 1, name: 'Frogman', attrs: { str: 4, con: 5, dex: 7, int: 5, wis: 6, chr: 3 }, mods: { jump: 0.45 }, scale: 0.92, swim: 1, skins: [0x5a9a4a, 0x3a8a6a, 0x7aa05a, 0x4a7a3a], abil: ['leap', 'tongue'], desc: 'Huge jumps. Swims without tiring. Lost limbs grow back on their own.' },
     troglodyte: { name: 'Troglodyte', attrs: { str: 7, con: 7, dex: 5, int: 3, wis: 5, chr: 3 }, mods: { res: 0.05 }, scale: 0.96, wide: 1.1, skins: [0x7a7a70, 0x6a6a64, 0x8a8478, 0x5a5a54], abil: ['stench', 'cave_rage'], desc: 'Cave-dwelling brutes with an awful stink.' },
-    undead: { name: 'Undead', attrs: { str: 5, con: 6, dex: 4, int: 6, wis: 6, chr: 3 }, mods: { bleed: 0.8, heal: -0.3 }, nohunger: 1, scale: 1, skins: [0x8a9a88, 0x9a9a8a, 0x7a8a7a, 0xa0a49a], abil: ['deathsdoor', 'bone_chill'], desc: 'Never hungry and barely bleeds, but heals poorly. Zombies leave you alone.' },
+    undead: { bald: 1, name: 'Undead', attrs: { str: 5, con: 6, dex: 4, int: 6, wis: 6, chr: 3 }, mods: { bleed: 0.8, heal: -0.3 }, nohunger: 1, scale: 1, skins: [0xb8b4a0, 0xa8a48e, 0x9a9e8a, 0xc4bca6], abil: ['deathsdoor', 'bone_chill'], desc: 'Never hungry and barely bleeds, but heals poorly. Zombies leave you alone.' },
     vampire: { name: 'Vampire', attrs: { str: 6, con: 5, dex: 6, int: 5, wis: 4, chr: 4 }, mods: { leech: 0.04, speed: 0.03 }, townBan: 1, scale: 1.02, skins: [0xece4e4, 0xe0d8dc, 0xd4ccd4, 0xc8bcc4], abil: ['bite', 'consume'], desc: 'Drinks from the living and the dead. Banned from town: the guards attack vampires there.' },
     werewolf: { name: 'Werewolf', attrs: { str: 7, con: 6, dex: 6, int: 3, wis: 5, chr: 3 }, mods: {}, night: { melee: 0.1, speed: 0.08 }, scale: 1.04, abil: ['wolf', 'howl'], desc: 'Stronger at night. Abilities only work at night. In Wolf Form the town guards attack you on sight.' }
   };
@@ -860,7 +860,7 @@
     troglodyte: { sc: 0.98, leg: 0.84, arm: 1.22, head: 1.08, wide: 1.25, girth: 1.25, hunch: 0.3 },
     reptilian: { sc: 1, torso: 1.05, head: 1.05, wide: 0.95, girth: 0.95, tail: 1 },
     frogfolk: { sc: 0.9, leg: 0.84, torso: 0.9, arm: 0.95, head: 1.25, foot: 1.5, wide: 1.15, girth: 1.08 },
-    undead: { sc: 1, arm: 1.05, head: 0.95, wide: 0.85, girth: 0.7, hunch: 0.12 },
+    undead: { sc: 1, arm: 1.05, head: 0.92, wide: 0.8, girth: 0.6, hunch: 0.14, skel: 1 },
     vampire: { sc: 1.02, leg: 1.05, head: 0.95, wide: 0.95, girth: 0.85 },
     werewolf: { sc: 1 }, wolf: { sc: 1.18, torso: 1.15, arm: 1.18, head: 1.12, foot: 1.45, wide: 1.3, girth: 1.3, hunch: 0.3, tail: 1 },
     centaur: { sc: 1, torso: 1.05, arm: 1.05, wide: 1.1, girth: 1.05, horse: 1 },

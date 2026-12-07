@@ -108,6 +108,13 @@ class Character {
       for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2, sp = mk(new THREE.ConeGeometry(0.022, i % 2 ? 0.09 : 0.14, 5), iron, Math.sin(a) * 0.112, 0.27 + (i % 2 ? 0 : 0.025), Math.cos(a) * 0.112); h.add(sp); }
       if (tor) for (const sd of [-1, 1]) { const pa = mk(sph(0.1, 8, 6), bone, sd * 0.2, 0.26, 0); pa.scale.set(1.1, 0.6, 1); tor.add(pa); for (let k = 0; k < 2; k++) { const sp = mk(new THREE.ConeGeometry(0.025, 0.12, 5), bone, sd * (0.2 + k * 0.05), 0.33, -0.02 + k * 0.04); sp.rotation.z = -sd * 0.5; tor.add(sp); } } }
     if ((this.race === 'abomination' || this.race === 'warden_bloat') && tor) for (let i = 0; i < 4; i++) { const l = mk(sph(1, 7, 5), mat(0x9a6a62, { rough: 0.9 }), rand(-0.15, 0.15), rand(0.1, 0.4), rand(-0.12, 0.1)); l.scale.set(rand(0.05, 0.09), rand(0.05, 0.08), rand(0.05, 0.08)); tor.add(l); }
+    if (B.skel && !this.wolf) { // undead: a skull face, a ribcage showing through a sunken chest, a ridge of spine
+      const bone = mat(0xe0d8c4, { rough: 0.55 }), hole = new THREE.MeshBasicMaterial({ color: 0x120c0a });
+      if (h) { for (const sd of [-1, 1]) { const so = mk(sph(0.032, 7, 5), hole, sd * 0.046, 0.14, 0.088); so.scale.set(1, 1.15, 0.6); h.add(so); } const ns = mk(new THREE.ConeGeometry(0.014, 0.03, 3), hole, 0, 0.1, 0.1); ns.rotation.x = Math.PI; h.add(ns); h.add(mk(box(0.085, 0.024, 0.012), bone, 0, 0.055, 0.1)); for (let i = -2; i <= 2; i++) h.add(mk(box(0.003, 0.026, 0.004), hole, i * 0.016, 0.055, 0.107)); }
+      if (tor && !this.equip.chest) { tor.add(mk(box(0.27, 0.27, 0.01), mat(new THREE.Color(this.app.skin).multiplyScalar(0.45).getHex(), { rough: 1 }), 0, 0.31, 0.104)); tor.add(mk(box(0.024, 0.22, 0.016), bone, 0, 0.32, 0.112));
+        for (let i = 0; i < 5; i++) { const y = 0.42 - i * 0.052, w = 0.12 - i * 0.008; for (const sd of [-1, 1]) { const r = mk(box(w, 0.017, 0.016), bone, sd * (0.018 + w / 2), y, 0.113); r.rotation.z = -sd * 0.32; tor.add(r); const wr = mk(box(0.017, 0.05, 0.08), bone, sd * (0.02 + w), y - 0.03, 0.07); wr.rotation.y = sd * 0.4; tor.add(wr); } }
+        for (let i = 0; i < 6; i++) tor.add(mk(box(0.03, 0.03, 0.02), bone, 0, 0.12 + i * 0.065, -0.11)); }
+    }
     if (B.tail && tor) { const tm = mat(this.wolf ? 0x3a3028 : this.app.skin, { rough: 0.85 }); const t = mk(new THREE.ConeGeometry(0.07, 0.75, 6), tm, 0, 0.02, -0.38); t.rotation.x = -1.95; tor.add(t); }
     if (this.race === 'frogfolk' && !this.wolf) for (const s of [-1, 1]) { const e = mk(sph(0.045, 8), mat(0xe8e4a0), s * 0.07, 0.2, 0.06); h.add(e); const pu = mk(sph(0.02, 6), mat(0x111111), s * 0.075, 0.21, 0.1); h.add(pu); }
     if (this.wolf) { // a wolf's head, ruff, claws
@@ -128,7 +135,7 @@ class Character {
   }
   computeLook() {
     const R = this.race && SHARED.RACES[this.race];
-    const L = { skin: this.wolf ? 0x4a3c32 : this.app.skin, hair: this.wolf ? 0x2a2420 : this.app.hair, hairStyle: this.wolf ? 1 : this.app.hairStyle, beard: this.wolf ? false : this.app.beard, paint: { hips: this.wolf ? 0x3e3229 : 0x4a3a2a }, adds: {}, hideHair: !!this.wolf, hideFace: !!this.wolf };
+    const L = { skin: this.wolf ? 0x4a3c32 : this.app.skin, hair: this.wolf ? 0x2a2420 : this.app.hair, hairStyle: this.wolf ? 1 : this.app.hairStyle, beard: this.wolf ? false : this.app.beard, paint: { hips: this.wolf ? 0x3e3229 : 0x4a3a2a }, adds: {}, hideHair: !!this.wolf || !!(R && R.bald && !this.wolf), hideFace: !!this.wolf }; if (R && R.bald && !this.wolf) L.beard = false;
 
     for (const s of SLOT_ORDER) { if (this.horse && s === 'legs') continue; const id = this.equip[s]; if (id && ITEMS[id]) applyItemLook(L, ITEMS[id]); }
     if (R && R.legs) { L.paint.thigh = L.paint.shin = L.paint.hips = R.legs; L.paint.foot = 0x2a2018; }

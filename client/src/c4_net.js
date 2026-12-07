@@ -356,7 +356,7 @@ function applyRow(e, r, isMe) {
   else if ((st === 'kd' || st === 'down') && c.state === 'active') { c.knockdown(new V3(0, 1, 0)); if (st === 'down') c.downed = true; }
 }
 function interpolate() {
-  const rt = serverNow() - 0.12;
+  const rt = serverNow() - 0.15;
   for (const e of Net.chars.values()) {
     if (e.id === Net.myId || !e.buf.length) continue;
     const b = e.buf; while (b.length > 2 && b[1].tm <= rt) b.shift();
@@ -365,7 +365,7 @@ function interpolate() {
       const A = b[0].r, B = b[1].r, t = (rt - b[0].tm) / (b[1].tm - b[0].tm);
       r = B.slice(); r[1] = A[1] + (B[1] - A[1]) * t; r[2] = A[2] + (B[2] - A[2]) * t; r[3] = A[3] + angWrap(B[3] - A[3]) * t; r[16] = (A[16] || 0) + ((B[16] || 0) - (A[16] || 0)) * t; r[19] = (A[19] || 0) + ((B[19] || 0) - (A[19] || 0)) * t; if (A[20] >= 0 && B[20] >= 0) r[20] = A[20] + (B[20] - A[20]) * t; if (A[21] >= 0 && B[21] >= 0) r[21] = A[21] + (B[21] - A[21]) * t;
       if (A[7] === B[7]) r[9] = A[9] + (B[9] - A[9]) * t;
-    } else r = b[b.length - 1].r;
+    } else { const L = b[b.length - 1]; r = L.r; const ahead = rt - L.tm; if (ahead > 0 && ahead < 0.3 && L.r[6] === 0) { r = L.r.slice(); r[1] = L.r[1] + (L.r[4] || 0) * ahead; r[2] = L.r[2] + (L.r[5] || 0) * ahead; } }
     applyRow(e, r, false);
   }
 }
@@ -636,11 +636,11 @@ function onMsg(m) {
     }
     case 's': {
       const now = performance.now() / 1000; const target = m.tm - now;
-      if (Net.offset == null || Math.abs(target - Net.offset) > 0.5) Net.offset = target; else Net.offset += (target - Net.offset) * 0.05;
+      if (Net.offset == null || Math.abs(target - Net.offset) > 1.0) Net.offset = target; else if (target > Net.offset) Net.offset += (target - Net.offset) * 0.3; else Net.offset += (target - Net.offset) * 0.01;
       Net.lastSnap = now; if (m.sta != null) { Net.sta = m.sta; if (Net.you) Net.you.sta = m.sta; } if (m.mana != null) Net.mana = m.mana; Net.band = m.band || 0;
       if (m.ev) for (const e of m.ev) onEvent(e);
       Net.rowsById = new Map(); for (const r of m.c) Net.rowsById.set(r[0], r);
-      for (const r of m.c) { const e = Net.chars.get(r[0]); if (!e) continue; e.seen = now; if (r[0] === Net.myId) { applyRow(e, r, true); reconcile(r, m.ack); } else { e.buf.push({ tm: m.tm, r }); if (e.buf.length > 30) e.buf.shift(); } }
+      for (const r of m.c) { const e = Net.chars.get(r[0]); if (!e) continue; e.seen = now; if (r[0] === Net.myId) { applyRow(e, r, true); reconcile(r, m.ack); } else { const lb = e.buf[e.buf.length - 1]; if (lb && m.tm - lb.tm > 0.6) e.buf.length = 0; e.buf.push({ tm: m.tm, r }); if (e.buf.length > 30) e.buf.shift(); } }
       if (m.i) for (const r of m.i) Items.moveRow(r);
       break;
     }

@@ -4,8 +4,8 @@ function spawnPickup() { } function onPlayerDeath() { } function fireProjectile(
 
 /* ================= SETTINGS, MENU, HOTBAR ================= */
 const Settings = {
-  d: { master: 80, fx: 70, steps: 60, music: 55, amb: 60, scale: 100, res: '1600x900', dir: 'mouse', nums: 'mine' },
-  load() { try { Object.assign(this.d, JSON.parse(localStorage.getItem('sunder.settings') || '{}')); } catch (e) { } this.apply(); this.applyRes(); },
+  d: { av: 2, master: 80, fx: 70, steps: 35, music: 20, amb: 25, scale: 100, res: '1600x900', dir: 'mouse', nums: 'mine' },
+  load() { try { const sv = JSON.parse(localStorage.getItem('sunder.settings') || '{}'); if (!(sv.av >= 2)) { delete sv.music; delete sv.amb; delete sv.steps; sv.av = 2; } Object.assign(this.d, sv); } catch (e) { } this.apply(); this.applyRes(); this.save(); },
   save() { try { localStorage.setItem('sunder.settings', JSON.stringify(this.d)); } catch (e) { } },
   apply() {
     SFX.vols.master = this.d.master / 100; SFX.vols.fx = this.d.fx / 100; SFX.vols.steps = this.d.steps / 100; SFX.vols.music = this.d.music / 100; SFX.vols.amb = this.d.amb / 100; SFX.applyVolumes();

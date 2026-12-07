@@ -22,7 +22,6 @@ def rng(fmt, a, b): return [fmt % i for i in range(a, b + 1)]
 # bank name -> list of source files (each becomes one variant); optional (start, maxdur) trims
 BANKS = {
   'swing': find(RPG + 'battle/swing*.wav'),
-  'swing_heavy': find(SW + 'sword.*.ogg'),
   'hit': find(K_IMP + 'impactPunch_medium_00*.ogg'),
   'hit_big': find(K_IMP + 'impactPunch_heavy_00*.ogg'),
   'squish': find(K_IMP + 'impactSoft_heavy_00*.ogg') + find(K_RPG + 'knifeSlice*.ogg'),
@@ -81,21 +80,21 @@ def build_sfx():
 N = SRC + '/nature/Nature Ambient Pack Vol 1 - mp3/'
 AMB = lambda cat, nm: N + cat + '/AMB_Nature Pack Vol 1_' + nm + '.mp3'
 STREAMS = [
-  ['amb_forest_day', AMB('Forest Enviroments', 'Forest Enviroments_Forest Day'), -24, 0, 2.5, 60],
-  ['amb_forest_night', AMB('Forest Enviroments', 'Forest Enviroments_Forest Night'), -24, 0, 2.5, 60],
-  ['amb_clearing', AMB('Forest Enviroments', 'Forest Enviroments_Forest Clearing'), -24, 0, 2.5, 60],
-  ['amb_evening', AMB('Weather', 'Weather_Summer Evening'), -24, 0, 2.5, 60],
-  ['amb_pine', AMB('Forest Enviroments', 'Forest Enviroments_Pine Forest '), -24, 0, 2.5, 60],
-  ['amb_swamp', AMB('Water Enviroments', 'Water Enviroments_Swamp'), -24, 0, 2.5, 60],
-  ['amb_winter', AMB('Weather', 'Weather_Winter Wind'), -24, 0, 2.5, 60],
-  ['amb_peak', AMB('Weather', 'Weather_Mountain Peak'), -24, 0, 2.5, 60],
-  ['amb_desert', AMB('Weather', 'Weather_Desert Wind'), -24, 0, 2.5, 60],
-  ['amb_embers', AMB('Fire & Elemental', ' Fire & Elemental_Dying Embers'), -24, 0, 2.5, 60],
-  ['amb_bonfire', AMB('Fire & Elemental', ' Fire & Elemental_Large Bonfire'), -24, 0, 2.5, 50],
-  ['amb_campfire', AMB('Fire & Elemental', ' Fire & Elemental_Campfire Crackling'), -24, 0, 2.5, 40],
-  ['amb_stream', AMB('Water Enviroments', 'Water Enviroments_Mountain Stream'), -24, 0, 2.5, 50],
-  ['amb_spooky', AMB('Forest Enviroments', 'Forest Enviroments_Spooky Forest'), -24, 0, 2.5, 60],
-  ['amb_cave', AMB('Water Enviroments', 'Water Enviroments_ Underground River '), -26, 0, 2.5, 50],
+  ['amb_forest_day', AMB('Forest Enviroments', 'Forest Enviroments_Forest Day'), -30, 0, 2.5, 60],
+  ['amb_forest_night', AMB('Forest Enviroments', 'Forest Enviroments_Forest Night'), -30, 0, 2.5, 60],
+  ['amb_clearing', AMB('Forest Enviroments', 'Forest Enviroments_Forest Clearing'), -30, 0, 2.5, 60],
+  ['amb_evening', AMB('Weather', 'Weather_Summer Evening'), -30, 0, 2.5, 60],
+  ['amb_pine', AMB('Forest Enviroments', 'Forest Enviroments_Pine Forest '), -30, 0, 2.5, 60],
+  ['amb_swamp', AMB('Water Enviroments', 'Water Enviroments_Swamp'), -30, 0, 2.5, 60],
+  ['amb_winter', AMB('Weather', 'Weather_Winter Wind'), -30, 0, 2.5, 60],
+  ['amb_peak', AMB('Weather', 'Weather_Mountain Peak'), -30, 0, 2.5, 60],
+  ['amb_desert', AMB('Weather', 'Weather_Desert Wind'), -30, 0, 2.5, 60],
+  ['amb_embers', AMB('Fire & Elemental', ' Fire & Elemental_Dying Embers'), -30, 0, 2.5, 60],
+  ['amb_bonfire', AMB('Fire & Elemental', ' Fire & Elemental_Large Bonfire'), -30, 0, 2.5, 50],
+  ['amb_campfire', AMB('Fire & Elemental', ' Fire & Elemental_Campfire Crackling'), -30, 0, 2.5, 40],
+  ['amb_stream', AMB('Water Enviroments', 'Water Enviroments_Mountain Stream'), -30, 0, 2.5, 50],
+  ['amb_spooky', AMB('Forest Enviroments', 'Forest Enviroments_Spooky Forest'), -30, 0, 2.5, 60],
+  ['amb_cave', AMB('Water Enviroments', 'Water Enviroments_ Underground River '), -32, 0, 2.5, 50],
   ['mus_town1', SRC + '/music/The_Old_Tower_Inn.mp3', -20, 1, 0, 0], ['mus_town2', SRC + '/music/Loop_Market_Day.mp3', -21, 1, 0, 0],
   ['mus_town3', SRC + '/music/Kings_Feast.mp3', -20, 1, 0, 0], ['mus_town4', SRC + '/music/Minstrel_Dance.mp3', -20, 1, 0, 0],
   ['mus_explore1', SRC + '/music/Exploration.mp3', -20, 1, 0, 0], ['mus_explore2', SRC + '/music/harvestseason.mp3', -20, 1, 0, 0],
@@ -103,9 +102,15 @@ STREAMS = [
   ['mus_night1', SRC + '/music/Lament_for_a_Warriors_Soul_REUPLOAD.mp3', -21, 1, 0, 0],
   ['mus_battle', SRC + '/music/battle.mp3', -19, 1, 3, 0], ['mus_defeat', SRC + '/music/defeat.mp3', -19, 1, 0, 0]
 ]
+# whistles and insect drones found by tools/tonal analysis: notched out; every loop also gets its highs (insects) shelved down
+NOTCH = { 'amb_forest_night': [1270, 2540, 3810], 'amb_evening': [2160, 3590, 4320], 'amb_pine': [6550, 3275], 'amb_swamp': [5527, 4264, 5570], 'amb_clearing': [2856, 2546, 2150], 'amb_peak': [3327, 3214], 'amb_forest_day': [4358, 4450] }
+def amb_filter(name):
+    f = ['equalizer=f=%d:t=q:w=4:g=-26' % hz for hz in NOTCH.get(name, [])]
+    if name.startswith('amb_') and name not in ('amb_campfire', 'amb_bonfire', 'amb_embers'): f.append('highshelf=f=2800:g=-9')
+    return ','.join(f)
 def build_streams():
     for name, src, lufs, q, xf, clip in STREAMS:
-        dst = os.path.join(OUT, name + '.ogg'); norm = 'loudnorm=I=%d:TP=-1.5:LRA=11' % lufs
+        dst = os.path.join(OUT, name + '.ogg'); extra = amb_filter(name); norm = (extra + ',' if extra else '') + 'loudnorm=I=%d:TP=-1.5:LRA=11' % lufs
         if xf:
             L = clip or float(run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', src]).stdout) - xf - 0.2
             # seamless loop: the last xf seconds cross-fade into the first xf seconds, so the end runs straight into the start

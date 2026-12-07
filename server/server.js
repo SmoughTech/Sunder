@@ -11,7 +11,7 @@ const { WEAPONS, ITEMS, CARRY, RECIPES, DIRS, MIRROR, HALF, TREE_TYPES, BUILDS, 
 const TOWN = S.genTown();
 const FORTS = S.genForts(), FORT = Object.fromEntries(FORTS.map(f => [f.id, f]));
 
-const VERSION = '0.53.1';
+const VERSION = '0.53.2';
 const TICK = 1 / 30, SNAP_EVERY = 2, VIEW = 70, MAX_PLAYERS = 64;
 const rand = (a, b) => a + Math.random() * (b - a);
 const randi = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
@@ -3092,10 +3092,13 @@ function start(opts = {}) {
     });
     ws.on('error', () => { });
   });
-  const loop = setInterval(() => { try { tick(); } catch (e) { log('tick error:', e.stack || e); } }, TICK * 1000);
-  httpServer.on('error', e => { log('server error:', e.message); clearInterval(loop); if (opts.onError) opts.onError(e); });
+  /* fixed-step loop on the wall clock: the world's clock never drifts from real time, so clients' smoothing stays in step; a late tick is caught up (at most 3 at once) */
+  let nextTick = now_(), loop = null, running = true;
+  const runLoop = () => { if (!running) return; const t = now_(); let n = 0; while (t >= nextTick && n < 3) { try { tick(); } catch (e) { log('tick error:', e.stack || e); } nextTick += TICK * 1000; n++; } if (t - nextTick > 250) nextTick = t; loop = setTimeout(runLoop, Math.max(0, Math.min(TICK * 1000, nextTick - now_()))); };
+  runLoop();
+  httpServer.on('error', e => { log('server error:', e.message); running = false; clearTimeout(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
-  function stop() { clearInterval(loop); save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
+  function stop() { running = false; clearTimeout(loop); save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
   return { stop, port, world: W, save, _debug: { prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 

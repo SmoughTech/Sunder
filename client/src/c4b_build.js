@@ -168,6 +168,14 @@ function structModel(type, ghost, frac, d) {
     for (const y of [1.25, 0.95]) { const r = mk(cyl(0.022, 0.022, 1.2, 5), wd, 0, y, 0); r.rotation.z = Math.PI / 2; g.add(r); }
     if (!ghost) for (let i = 0; i < 4; i++) { const c = mk(box(0.1, 0.22, 0.04), mat(i % 2 ? 0x7a3020 : 0x8a4028, { rough: 0.8 }), -0.38 + i * 0.25, 1.06 - (i % 2) * 0.3, 0); g.add(c); }
     g.userData.smokeY = 1.3;
+  } else if (type === 'guard_post') { // a two-storey watchtower with a roofed platform and a ladder
+    const wd = m(0x5a4028), dk = m(0x3e2c1c), rf = m(0x6a3a2a);
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.add(mk(box(0.24, 4.4, 0.24), dk, sx * 0.95, 2.2, sz * 0.95));
+    for (const y of [1.4, 3.1]) { g.add(mk(box(2.3, 0.16, 2.3), wd, 0, y, 0)); for (const [x, z, w, dd] of [[0, 1.1, 2.3, 0.08], [0, -1.1, 2.3, 0.08], [1.1, 0, 0.08, 2.3], [-1.1, 0, 0.08, 2.3]]) g.add(mk(box(w, 0.55, dd), wd, x, y + 0.36, z)); }
+    for (const sd of [-1, 1]) { const br = mk(box(0.1, 2.3, 0.1), dk, 0, 2.2, sd * 1.0); br.rotation.x = 0.68 * sd; g.add(br); }
+    const roof = mk(new THREE.ConeGeometry(1.95, 1.3, 4), rf, 0, 4.95, 0); roof.rotation.y = Math.PI / 4; g.add(roof);
+    for (let i = 0; i < 7; i++) g.add(mk(box(0.5, 0.05, 0.05), wd, 0, 0.3 + i * 0.42, 1.25)); for (const sx of [-0.24, 0.24]) g.add(mk(box(0.05, 3.0, 0.05), wd, sx, 1.5, 1.25));
+    if (!ghost) { const fm = mat(0x3a5a8a, { rough: 0.85 }); fm.side = THREE.DoubleSide; g.add(mk(cyl(0.03, 0.03, 1.2, 5), dk, 0, 6.0, 0)); const fl = mk(box(0.7, 0.45, 0.02), fm, 0.36, 6.35, 0); g.add(fl); g.userData.flag = fl; g.userData.townFlag = fm; }
   } else if (type === 'town_banner') {
     g.add(mk(cyl(0.05, 0.06, 3.2, 6), m(0x5a3f28), 0, 1.6, 0)); { const arm = mk(cyl(0.025, 0.025, 1.1, 5), m(0x5a3f28), 0.5, 3.0, 0); arm.rotation.z = Math.PI / 2; g.add(arm); }
     const fl = mk(box(0.9, 1.3, 0.02), m(0x8a2a22), 0.5, 2.3, 0); g.add(fl); if (!ghost) { g.add(mk(box(0.5, 0.5, 0.025), mat(0xd8b850), 0.5, 2.45, 0)); g.userData.flag = fl; }

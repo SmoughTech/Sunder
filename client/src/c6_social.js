@@ -64,9 +64,10 @@ const Social = {
   drawMap() {
     const cv = $('mapCanvas'), x = cv.getContext('2d'), S = cv.width, H = SH.HALF, P = (wx, wz) => [(wx + H) / (2 * H) * S, (wz + H) / (2 * H) * S];
     x.imageSmoothingEnabled = true; x.drawImage(this.baseMap(), 0, 0, S, S);
-    const t = SH.TOWN_HALF, [tx0, tz0] = P(-t, -t), [tx1] = P(t, t); x.strokeStyle = '#3a2a1a'; x.lineWidth = 3; x.fillStyle = 'rgba(160,130,90,.55)'; x.fillRect(tx0, tz0, tx1 - tx0, tx1 - tx0); x.strokeRect(tx0, tz0, tx1 - tx0, tx1 - tx0);
+    const t = SH.TOWN_HALF, [tcx, tcz] = P(0, 0), [tex] = P(t, 0); x.strokeStyle = '#3a2a1a'; x.lineWidth = 3; x.fillStyle = 'rgba(160,130,90,.55)'; x.beginPath(); x.arc(tcx, tcz, Math.abs(tex - tcx), 0, Math.PI * 2); x.fill(); x.stroke();
     x.font = '600 12px system-ui'; x.textAlign = 'center'; const label = (s, px, py, col) => { x.fillStyle = 'rgba(0,0,0,.65)'; x.fillText(s, px + 1, py + 1); x.fillStyle = col || '#f3e2b0'; x.fillText(s, px, py); };
-    label('Town', (tx0 + tx1) / 2, tz0 - 6);
+    { const T = TownCap.st; if (T) label(T.owner ? `${T.owner}'s town (lv ${T.level})${T.cap ? ' · under attack' : ''}` : `Old Town${T.cap ? ' · under attack' : ''}`, tcx, tcz + Math.abs(tex - tcx) + 14, T.cap ? '#ff9070' : TownCap.mine() ? '#9fd08a' : '#f3e2b0'); }
+    label('Town', tcx, tcz - Math.abs(tex - tcx) - 6);
     for (const c of Camps.list.values()) { const p = c.poi, [px, py] = P(p.x, p.z); x.fillStyle = p.state === 'open' ? '#9fd08a' : '#d0402a'; x.beginPath(); x.arc(px, py, 7, 0, 7); x.fill(); x.strokeStyle = '#000'; x.lineWidth = 2; x.stroke(); x.fillStyle = '#fff'; x.fillText('☠', px, py + 4); label(p.name + (p.state === 'open' ? ' (chest open)' : ''), px, py - 11, '#ffb8a0'); }
     for (const s of Structs.map.values()) if (s.type === 'town_banner' && s.built) { const [px, py] = P(s.x, s.z); x.fillStyle = s.owner === Net.name ? '#9fd08a' : '#d8d0b8'; x.fillRect(px - 2, py - 10, 2, 12); x.fillRect(px, py - 10, 7, 5); label(`${s.owner}'s settlement`, px, py - 13, s.owner === Net.name ? '#b8f0a0' : '#e8e0cc'); }
     { const g = Net.you && Net.you.grave; if (g && !g.dun) { const [px, py] = P(g.x, g.z); x.fillStyle = '#cfe0f0'; x.strokeStyle = '#000'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(px - 5, py + 6); x.lineTo(px - 5, py - 3); x.arc(px, py - 3, 5, Math.PI, 0); x.lineTo(px + 5, py + 6); x.closePath(); x.fill(); x.stroke(); x.fillStyle = '#4a5a6a'; x.fillRect(px - 0.75, py - 5, 1.5, 7); x.fillRect(px - 2.5, py - 3, 5, 1.5); label('Your belongings', px, py - 10, '#cfe0f0'); } }

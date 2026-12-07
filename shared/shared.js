@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 30;
+  const PROTOCOL = 31;
   const INV_SIZE = 24;
   const HALF = 150;           // world is 300 x 300 m
   const SPAWN_R = 12;         // clear area around the origin
@@ -310,6 +310,7 @@
     log_roof: { name: 'Thatch Roof', needs: { plank: 4, fiber: 6 }, r: 1.2, h: 0.3, piece: 'roof', shape: 'roof', desc: 'Sits on top of walls. Needs at least two walls around its square.' },
     log_fence: { name: 'Fence', needs: { branch: 4, log: 1 }, r: 1.2, h: 1.05, piece: 'edge', shape: 'fence', desc: 'Keeps animals in. People can climb over.' },
     log_gate: { name: 'Fence Gate', needs: { plank: 3, branch: 3 }, r: 1.2, h: 1.05, piece: 'edge', shape: 'gate', desc: 'A gate for your fence. F opens and closes it.' },
+    guard_post: { name: 'Guard Post', needs: { log: 4, plank: 10, iron_bar: 3 }, r: 1.3, h: 4.8, piece: 'tower', hidden: true, desc: 'A town watchtower. Guards come from it while it stands.' },
     town_banner: { name: 'Settlement Banner', needs: { plank: 2, branch: 4, fiber: 6 }, r: 0.35, h: 3.2, desc: 'Founds your settlement. Settlers move in when there are free beds within 30 m of it. One per player.' },
     smoke_rack: { name: 'Smoke Rack', needs: { branch: 6, fiber: 4 }, r: 0.6, h: 1.4, desc: 'Smokes meat and mushrooms slowly. Needs a lit campfire within 2.5 m.' },
     stick_barrel: { name: 'Barrel of Sticks', needs: { plank: 4, fiber: 2 }, r: 0.4, h: 1.0, store: { only: ['branch'], cap: 80 }, desc: 'Holds up to 80 branches.' },
@@ -435,6 +436,7 @@
       case 'plot': return [];
       case 'floor': return [{ x0: x - H, x1: x + H, z0: z - H, z1: z + H, h: 0.22, kind: 'floor' }];
       case 'roof': return [{ x0: x - 1.31, x1: x + 1.31, z0: z - 1.31, z1: z + 1.31, h: 0.3, kind: 'roof', lift: WALL_H, high: true }];
+      case 'guard_post': return [{ x0: x - 1.1, x1: x + 1.1, z0: z - 1.1, z1: z + 1.1, h: 4.8, kind: 'post' }];
       case 'bed': return [al ? { x0: x - 0.5, x1: x + 0.5, z0: z - 1.05, z1: z + 1.05, h: 0.5, kind: 'bed' } : { x0: x - 1.05, x1: x + 1.05, z0: z - 0.5, z1: z + 0.5, h: 0.5, kind: 'bed' }];
     }
     return [];
@@ -593,17 +595,19 @@
   }
 
   /* ---------- the starter town (fixed layout, shared by server and client) ---------- */
-  const TOWN_HALF = 14, TOWN_FLAT = 24;   // the walls; the flattened ground around the town stays as it was
-  function inTown(x, z, pad) { const h = TOWN_HALF + (pad || 0); return Math.abs(x) < h && Math.abs(z) < h; }
+  const TOWN_HALF = 18, TOWN_FLAT = 24;   // the radius of the round palisade; the flattened ground around the town stays as it was
+  function inTown(x, z, pad) { return Math.hypot(x, z) < TOWN_HALF + (pad || 0); }
+  /* the town can be captured and upgraded: guards per guard post, guard toughness, post strength and taxes by level */
+  const TOWN_LV = { 1: { guards: 2, ghp: 1, php: 500, tax: 6 }, 2: { guards: 3, ghp: 1.4, php: 750, tax: 12, cost: { gold_coin: 200, plank: 40, iron_bar: 10 } }, 3: { guards: 4, ghp: 1.8, php: 1000, tax: 20, heal: 1.5, cost: { gold_coin: 500, iron_bar: 25, stone: 60 } } };
+  const TOWN_HOLD = 300, TOWN_ZONE = 6;
   function genTown() {
     const T = TOWN_HALF, gate = 2.2, boxes = [], houses = [], props = [];
     const B = (x0, z0, x1, z1, h, kind) => { const b = { x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1), h, kind }; boxes.push(b); return b; };
-    for (const s of [-1, 1]) {
-      B(-T, s * T - 0.35, -gate, s * T + 0.35, 2.6, 'palisade'); B(gate, s * T - 0.35, T, s * T + 0.35, 2.6, 'palisade');
-      B(s * T - 0.35, -T, s * T + 0.35, -gate, 2.6, 'palisade'); B(s * T - 0.35, gate, s * T + 0.35, T, 2.6, 'palisade');
-    }
-    for (const [x, z] of [[-gate - 0.7, -T], [gate + 0.7, -T], [-gate - 0.7, T], [gate + 0.7, T], [-T, -gate - 0.7], [-T, gate + 0.7], [T, -gate - 0.7], [T, gate + 0.7]]) B(x - 0.7, z - 0.7, x + 0.7, z + 0.7, 4.2, 'tower');
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) B(sx * T - 1, sz * T - 1, sx * T + 1, sz * T + 1, 4.6, 'tower');
+    // a round palisade with four gates (east, south, west, north); its colliders are short steps around the circle
+    const gateA = [0, Math.PI / 2, Math.PI, -Math.PI / 2], gHalf = (gate + 0.15) / T, angGap = a => Math.min(...gateA.map(g => Math.abs(Math.atan2(Math.sin(a - g), Math.cos(a - g)))));
+    const arcs = []; for (let k = 0; k < 4; k++) { const a0 = gateA[k] + gHalf + 0.06, a1 = gateA[k] + Math.PI / 2 - gHalf - 0.06; arcs.push([a0, a1]); }
+    for (const [a0, a1] of arcs) { const n = Math.ceil((a1 - a0) * T / 0.8); for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n, x = Math.cos(a) * T, z = Math.sin(a) * T; const b = B(x - 0.42, z - 0.42, x + 0.42, z + 0.42, 2.6, 'palisade'); b.a = a; } }
+    for (const g of gateA) for (const sd of [-1, 1]) { const a = g + sd * (gHalf + 0.04), x = Math.cos(a) * (T + 0.1), z = Math.sin(a) * (T + 0.1); const b = B(x - 0.75, z - 0.75, x + 0.75, z + 0.75, 4.4, 'tower'); b.a = a; }
     const house = (name, cx, cz, w, d, door, kind) => {
       const t = 0.22, hw = w / 2, hd = d / 2, g = 0.68, H = 2.5; const h = { name, cx, cz, w, d, door, kind, walls: [] };
       const wall = (x0, z0, x1, z1) => h.walls.push(B(x0, z0, x1, z1, H, 'wall'));
@@ -629,13 +633,17 @@
     props.push({ kind: 'anvil', x: -9.1, z: 0.8 }); B(-9.4, 0.55, -8.8, 1.05, 0.7, 'prop');
     props.push({ kind: 'forge', x: -10.9, z: -1.1 }); B(-11.7, -1.9, -10.1, -0.3, 1.1, 'prop');
     for (const [x, z] of [[-2.6, -2.6], [2.6, -2.6], [-2.6, 2.6], [2.6, 2.6], [-2.9, -12.2], [2.9, -12.2], [-2.9, 12.2], [2.9, 12.2], [-12.2, -2.9], [-12.2, 2.9], [12.2, -2.9], [12.2, 2.9]]) { props.push({ kind: 'brazier', x, z }); B(x - 0.3, z - 0.3, x + 0.3, z + 0.3, 1.0, 'prop'); }
-    for (const [x, z, k] of [[-12, -12, 'barrels'], [12, -12, 'crates'], [-12, 12, 'hay'], [12, 12, 'barrels']]) { props.push({ kind: k, x, z }); B(x - 0.6, z - 0.6, x + 0.6, z + 0.6, 1.0, 'prop'); }
+    for (const [x, z, k] of [[-13, -5.5, 'barrels'], [13, -5.5, 'crates'], [-13, 5.5, 'hay'], [13, 5.5, 'barrels']]) { props.push({ kind: k, x, z }); B(x - 0.6, z - 0.6, x + 0.6, z + 0.6, 1.0, 'prop'); }
+    props.push({ kind: 'standard', x: 0, z: -3.6 }); B(-0.3, -3.9, 0.3, -3.3, 3, 'prop');
     for (const [x, z, r] of [[-3.8, 0, Math.PI / 2], [3.8, 0, Math.PI / 2]]) props.push({ kind: 'bench', x, z, rot: r });
     const pois = [[0, -2.2], [2.2, 0], [0, 2.2], [-2.2, 0], [-4.6, 3.7], [4.6, 3.7], [5.8, 0.6], [-6.2, 1], [0, -6], [0, 6]];
-    const posts = [[-1.9, -12.6, Math.PI], [1.9, -12.6, Math.PI], [-1.9, 12.6, 0], [1.9, 12.6, 0], [-12.6, -1.9, -Math.PI / 2], [-12.6, 1.9, -Math.PI / 2], [12.6, -1.9, Math.PI / 2], [12.6, 1.9, Math.PI / 2]];
-    const patrols = [[[-4.5, -4], [4.5, -4], [4.5, 3.4], [-4.5, 3.4]], [[-12, -12], [12, -12], [12, 12], [-12, 12]]];
+    // guards stand inside each gate, walk the ring, or keep watch at the four guard posts (towers the town can lose and rebuild)
+    const posts = []; for (const g of gateA) for (const sd of [-1, 1]) { const a = g + sd * 0.11, r = T - 1.6; posts.push([Math.cos(a) * r, Math.sin(a) * r, Math.atan2(-Math.cos(a), -Math.sin(a)) + Math.PI]); }
+    const ring = []; for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; ring.push([Math.cos(a) * 15, Math.sin(a) * 15]); }
+    const patrols = [[[-4.5, -4], [4.5, -4], [4.5, 3.4], [-4.5, 3.4]], ring];
+    const guardPosts = [Math.PI / 4, 3 * Math.PI / 4, -3 * Math.PI / 4, -Math.PI / 4].map((a, i) => ({ i, x: Math.round(Math.cos(a) * 16 * 100) / 100, z: Math.round(Math.sin(a) * 16 * 100) / 100, gate: i }));
     const publicStructs = [{ type: 'campfire', x: 3, z: -4.6, eternal: true }, { type: 'crafting_table', x: -3, z: -4.6 }];
-    return { half: T, gate, boxes, houses, props, pois, posts, patrols, publicStructs };
+    return { half: T, gate, gateA, arcs, boxes, houses, props, pois, posts, patrols, publicStructs, guardPosts, center: { x: 0, z: 0, r: TOWN_ZONE } };
   }
 
   function genWorld(seed) {
@@ -893,7 +901,7 @@
   const ABIL_KEYS = ['KeyZ', 'KeyX', 'KeyT'];
   /* the three ability slots: class (Z), then the race's one or two (X, T) */
   function abilSlots(p) { const r = RACES[(p && p.race) || 'human'] || RACES.human; return [p && p.cls ? CLASS_ABIL[p.cls] : null, r.abil[0] || null, r.abil[1] || null]; }
-  const SHARED = { POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

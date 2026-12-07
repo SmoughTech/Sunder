@@ -57,7 +57,8 @@ function start(opts = {}) {
   const serverName = opts.name || process.env.SERVER_NAME || 'Sunder server';
   const log = opts.log || ((...a) => console.log('[sunder]', ...a));
 
-  const W = { graves: {}, seed: 0, time: 8, dayLen: 1200, trees: new Map(), rocks: new Map(), items: new Map(), chars: new Map(), plants: new Map(), structs: new Map(), nextId: 1, events: [], fear: [], clock: 0, profiles: {}, beds: {} };
+  const freshTown = () => ({ owner: '', level: 1, coffer: 0, posts: [], cap: null, taxAt: 0 });
+  const W = { town: freshTown(), graves: {}, seed: 0, time: 8, dayLen: 1200, trees: new Map(), rocks: new Map(), items: new Map(), chars: new Map(), plants: new Map(), structs: new Map(), nextId: 1, events: [], fear: [], clock: 0, profiles: {}, beds: {} };
   const clients = new Set();
   const grid = new Map(); const GC = 4;
   const gkey = (x, z) => (Math.floor(x / GC) + 1000) * 4096 + (Math.floor(z / GC) + 1000);
@@ -96,11 +97,11 @@ function start(opts = {}) {
       if (!st) st = addStruct({ type: ps.type, x: ps.x, z: ps.z, built: true, owner: 'Town', town: true, eternal: !!ps.eternal, have: Object.assign({}, BUILDS[ps.type].needs) });
       if (ps.eternal) st.fuel = 9999;
     }
+    for (const gp of TOWN.guardPosts) { const sv = (W.town.posts || []).find(q => q.i === gp.i); const st = addStruct({ type: 'guard_post', x: gp.x, z: gp.z, y: 0, rot: Math.atan2(gp.x, gp.z), built: sv ? sv.built !== false : true, owner: 'Town', town: true, post: gp.i, have: sv && sv.built === false ? (sv.have || {}) : Object.assign({}, BUILDS.guard_post.needs) }); if (sv && sv.hp != null && st.built) st.hp = sv.hp; if (!st.built) st.ruinAt = W.clock; }
     W.roles = [];
     let hi = 0; const homes = TOWN.houses.filter(h => h.kind === 'house');
     for (let i = 0; i < 5; i++) W.roles.push({ role: 'civ', home: homes[i % homes.length], job: i < 1 ? 'smith' : i < 3 ? 'trader' : 'folk', id: 0, respawnAt: 0 });
-    for (const p of TOWN.posts) W.roles.push({ role: 'guard', post: p, id: 0, respawnAt: 0 });
-    for (const route of TOWN.patrols) W.roles.push({ role: 'guard', route, id: 0, respawnAt: 0 });
+    guardRoles();
   }
   function loadPlants(list, keepIds) { W.plants.clear(); for (const p of list) { const q = { id: keepIds ? p.id : newId(), type: p.type, x: p.x, z: p.z, ripe: p.ripe !== false, regrowAt: p.regrowLeft ? W.clock + p.regrowLeft : 0 }; W.plants.set(q.id, q); } }
   function addStruct(o) {
@@ -134,7 +135,7 @@ function start(opts = {}) {
         items: [...W.items.values()].map(i => ({ id: i.id, type: i.type, x: i.x, y: i.y, z: i.z, ry: i.ry, inv: i.inv, owner: i.owner, ownerName: i.ownerName, ownerFlagged: i.ownerFlagged, ttl: i.exp ? Math.max(1, i.exp - W.clock) : undefined, left: i.type === 'bag' ? Math.max(1, (i.life || BAG_LIFE) - (W.clock - (i.born || 0))) : undefined })),
         plants: [...W.plants.values()].map(p => ({ id: p.id, type: p.type, x: p.x, z: p.z, ripe: p.ripe, regrowLeft: p.ripe ? 0 : Math.max(1, p.regrowAt - W.clock) })),
         structs: [...W.structs.values()].map(st => ({ id: st.id, type: st.type, x: st.x, z: st.z, rot: st.rot, built: st.built, have: st.have, fuel: st.fuel, slots: st.slots, owner: st.owner, assigned: st.assigned, town: !!st.town, eternal: !!st.eternal, slot: st.slot, open: !!st.open, y: st.y, fd: st.fd || undefined, pot: st.pot || undefined, crop: st.crop || undefined, g: st.g || undefined, wetT: st.wetT || undefined, settlers: st.settlers ? st.settlers.map(r => ({ name: r.name, job: r.job, bed: r.bed, app: r.app })) : undefined, inv: st.inv || undefined, perm: st.perm || undefined, arriveAt: st.arriveAt ? st.arriveAt - W.clock : undefined })),
-        profiles: W.profiles, beds: W.beds,
+        profiles: W.profiles, beds: W.beds, town: { owner: W.town.owner, level: W.town.level, coffer: W.town.coffer, posts: [...W.structs.values()].filter(s => s.type === 'guard_post').map(s => ({ i: s.post, built: s.built, have: s.have, hp: s.hp })) },
         pets: [...W.chars.values()].filter(c => c.sp && c.owner && c.alive).map(c => ({ sp: c.sp, x: c.x, z: c.z, owner: c.owner, hp: c.hp, follow: c.ai ? c.ai.follow : true, name: c.petName || null }))
       };
       fs.mkdirSync(path.dirname(savePath), { recursive: true });
@@ -152,7 +153,7 @@ function start(opts = {}) {
       for (const i of d.items) { const it = spawnItem(i.type, i.x, i.y, i.z, 0, 0, 0, i.id, true, true); it.ry = i.ry || 0; if (i.ttl) it.exp = W.clock + i.ttl; if (i.inv) { it.inv = i.inv; it.owner = i.owner; it.ownerName = i.ownerName; it.ownerFlagged = i.ownerFlagged; } if (i.type === 'bag') { it.life = BAG_LIFE; it.born = W.clock - (BAG_LIFE - Math.min(BAG_LIFE, i.left || BAG_LIFE)); } }
       if (d.plants) loadPlants(d.plants, true); else loadPlants(S.genWorld(W.seed).plants);
       if (d.structs) for (const st of d.structs) { if (st.arriveAt) st.arriveAt += W.clock; if (st.settlers) for (const r of st.settlers) r.id = 0; addStruct(st); }
-      W.beds = d.beds || {}; W.graves = {}; { const best = {}; for (const it of W.items.values()) if (it.type === 'bag' && it.owner && !it.chest && (!best[it.owner] || (it.born || 0) > (best[it.owner].born || 0))) best[it.owner] = it; for (const n in best) W.graves[n] = best[n].id; }
+      W.town = Object.assign(freshTown(), d.town || {}); W.beds = d.beds || {}; W.graves = {}; { const best = {}; for (const it of W.items.values()) if (it.type === 'bag' && it.owner && !it.chest && (!best[it.owner] || (it.born || 0) > (best[it.owner].born || 0))) best[it.owner] = it; for (const n in best) W.graves[n] = best[n].id; }
       setupTown();
       for (const pt of d.pets || []) { const a = spawnAnimal(pt.sp, pt.x, pt.z, pt.owner); if (a) { a.hp = Math.min(a.maxHp, pt.hp || a.maxHp); a.ai.follow = pt.follow !== false; } }
       log(`loaded world from ${savePath}: ${W.trees.size} trees, ${W.rocks.size} rocks, ${W.items.size} items`); return true;
@@ -609,14 +610,14 @@ function start(opts = {}) {
       const sdx = p1.x - p0.x, sdz = p1.z - p0.z, L = Math.hypot(sdx, sdz); const pg = S.terrainH(p.x, p.z); let tw = (p.y <= Math.max(pg + 0.02, S.WL) || p.life <= 0 || (p.x <= S.DUN.x && (Math.abs(p.x) > HALF || Math.abs(p.z) > HALF))) ? 1 : 2; if (p.y <= S.WL && pg < S.WL) p.wet = true;
       near((p0.x + p1.x) / 2, (p0.z + p1.z) / 2, L / 2 + 1.6, o => {
         let t = null;
-        if (o.ob === 'box') { if (boxLive(o)) t = segBox(p0, p1, o); }
+        if (o.ob === 'box') { if (boxLive(o)) { t = segBox(p0, p1, o); if (t !== null && t < tw) p.hitSid = o.sid || 0; } }
         else if (o.ob === 'tree') { if (W.trees.has(o.id)) t = segCircle(p0, p1, o.x, o.z, o.r, o.st === 'stand' || o.st === 'fall' ? 8 : 0.4); }
         else if (o.ob === 'rock') { if (W.rocks.has(o.id)) t = segCircle(p0, p1, o.x, o.z, o.s * 0.85, o.s * 0.9); }
         else if (o.ob === 'struct') { if (W.structs.has(o.id) && o.built && !isPiece(o)) t = segCircle(p0, p1, o.x, o.z, o.r, BUILDS[o.type].h); }
         if (t !== null && t < tw) tw = t;
       });
       if (hit && (tw > 1 || Math.sqrt(hd) / (L || 1) < tw)) { projs.splice(i, 1); projHitChar(p, hit.c, hit.q); continue; }
-      if (tw <= 1) { const back = L > 1e-6 ? 0.04 / L : 0; const tt = Math.max(0, tw - back); p.x = p0.x + sdx * tt; p.z = p0.z + sdz * tt; p.y = p0.y + (p1.y - p0.y) * tt; projs.splice(i, 1); projHitWorld(p); }
+      if (tw <= 1) { const back = L > 1e-6 ? 0.04 / L : 0; const tt = Math.max(0, tw - back); p.x = p0.x + sdx * tt; p.z = p0.z + sdz * tt; p.y = p0.y + (p1.y - p0.y) * tt; projs.splice(i, 1); if (p.hitSid) { const st = W.structs.get(p.hitSid); if (st && st.type === 'guard_post' && p.owner) damagePost(st, p.owner, p.dmg * (p.type === 'ball' ? 0.8 : 0.25)); } projHitWorld(p); }
     }
   }
   function segFromHeight(c, q) {
@@ -711,6 +712,7 @@ function start(opts = {}) {
   const _p = { x: 0, y: 0, z: 0 };
   function worldHit(a) {
     const w = a.w, fx = Math.sin(a.yaw), fz = Math.cos(a.yaw); const cx = a.x + fx * (w.reach * 0.6 + 0.5), cz = a.z + fz * (w.reach * 0.6 + 0.5);
+    for (const st of W.structs.values()) { if (st.type !== 'guard_post' || !st.built || Math.abs(st.x - cx) > 2.4 || Math.abs(st.z - cz) > 2.4) continue; const qx = clamp(cx, st.x - 1.1, st.x + 1.1), qz = clamp(cz, st.z - 1.1, st.z + 1.1); if (Math.hypot(cx - qx, cz - qz) < 0.9) { damagePost(st, a, w.dmg * (a.c.power || 1) * (w.kind === 'blunt' ? 1 : 0.6)); return; } }
     const chop = w.chop || 0, mine = w.mine || 0;
     // standing trees
     let best = null, bd = 1e9;
@@ -998,6 +1000,7 @@ function start(opts = {}) {
   function nearStruct(c, r, fn) { let best = null, bd = r; for (const st of W.structs.values()) { if (fn && !fn(st)) continue; const d = Math.hypot(st.x - c.x, st.z - c.z) - st.r; if (d < bd) { bd = d; best = st; } } return best; }
   function deposit(c, st) {
     const B = BUILDS[st.type]; let gave = false;
+    if (st.type === 'guard_post' && !sideOf(c.name)) { c.msg(W.town.owner ? `Only ${W.town.owner} and their party can rebuild the town's guard posts.` : 'The town rebuilds its own guard posts. Capture it first.', 'info', 'site'); return true; }
     for (const k in B.needs) {
       const need = B.needs[k] - (st.have[k] || 0); if (need <= 0) continue;
       if (k === 'log') {
@@ -1006,11 +1009,11 @@ function start(opts = {}) {
     }
     if (!gave) { const miss = Object.keys(B.needs).filter(k => (st.have[k] || 0) < B.needs[k]).map(k => `${B.needs[k] - (st.have[k] || 0)} ${k}`).join(', '); c.msg(`${B.name} still needs ${miss}.`, 'info', 'site'); return true; }
     c.youDirty = true;
-    if (Object.keys(B.needs).every(k => (st.have[k] || 0) >= B.needs[k])) { st.built = true; gainXp(c, XPL.act.build, 'build'); NAV.dirty = true; if (isPiece(st)) addPieceBoxes(st); c.msg(`${B.name} built!`, 'good'); ev({ k: 'built', id: st.id }); }
+    if (Object.keys(B.needs).every(k => (st.have[k] || 0) >= B.needs[k])) { st.built = true; gainXp(c, XPL.act.build, 'build'); NAV.dirty = true; if (isPiece(st)) addPieceBoxes(st); c.msg(`${B.name} built!`, 'good'); ev({ k: 'built', id: st.id }); if (st.type === 'guard_post') { st.hp = null; broadcastMsg(`${c.name} rebuilt one of the town's guard posts.`, 'info'); setTimeout(townSync, 0); } }
     ev({ k: 'struct', s: structOut(st) }); return true;
   }
   function placeBuild(c, m) {
-    const B = BUILDS[m.type]; if (!B || !c.alive || c.state !== 'active') return;
+    const B = BUILDS[m.type]; if (!B || B.hidden || !c.alive || c.state !== 'active') return;
     let x = +m.x, z = +m.z, rot = +m.rot || 0, slot; if (!Number.isFinite(x) || !Number.isFinite(z)) return;
     if (B.piece || m.type === 'bed') {
       if (B.piece) { const sn = S.snapPiece(m.type, x, z); x = sn.x; z = sn.z; rot = sn.rot; slot = sn.slot;
@@ -1715,7 +1718,7 @@ function start(opts = {}) {
   }
   /* ---------------- blood moon: every few nights the dead march on settlements ---------------- */
   const BM = { every: 5, waves: 3, gap: 75 };
-  const structMaxHp = st => { const B = BUILDS[st.type]; if (!B || B.piece !== 'edge') return 0; return Math.round((B.h > 2 ? 400 : 120) * (B.mat === 'brick' ? 2.2 : 1)); };
+  const structMaxHp = st => { if (st.type === 'guard_post') return townLv().php; const B = BUILDS[st.type]; if (!B || B.piece !== 'edge') return 0; return Math.round((B.h > 2 ? 400 : 120) * (B.mat === 'brick' ? 2.2 : 1)); };
   function startBlood() {
     W.blood = { raids: [] }; W.forceBlood = false;
     broadcastMsg('The moon rises red. Tonight the dead march on the settlements: light fires, close your gates and stand together.', 'bad'); ev({ k: 'blood', on: 1 });
@@ -2077,17 +2080,78 @@ function start(opts = {}) {
       super.update(dt);
     }
   }
+  /* ---------------- the town: guard posts, guards, capture, upgrades ---------------- */
+  const townLv = () => S.TOWN_LV[W.town.level] || S.TOWN_LV[1];
+  const postOf = i => [...W.structs.values()].find(s => s.type === 'guard_post' && s.post === i);
+  const sideOf = name => { const o = W.town.owner; if (!o || !name) return false; if (name === o) return true; const P = partyOf(o); return !!(P && P.members.has(name)); };
+  /* each guard post sends out guards: one to each side of its gate, one walking the ring or the plaza, one at the post itself */
+  function guardRoles() {
+    const keep = (W.roles || []).filter(r => r.role === 'guard'); W.roles = (W.roles || []).filter(r => r.role !== 'guard');
+    for (const gp of TOWN.guardPosts) for (let s = 0; s < townLv().guards; s++) {
+      const old = keep.find(r => r.pidx === gp.i && r.slot === s); const r = old || { role: 'guard', pidx: gp.i, slot: s, id: 0, respawnAt: 0 };
+      if (s === 0) r.post = TOWN.posts[gp.gate * 2]; else if (s === 2) r.post = TOWN.posts[gp.gate * 2 + 1]; else if (s === 1) r.route = TOWN.patrols[gp.i % 2 ? 0 : 1]; else r.post = [gp.x - Math.sign(gp.x) * 1.8, gp.z - Math.sign(gp.z) * 1.8, Math.atan2(-gp.x, -gp.z)];
+      W.roles.push(r);
+    }
+    for (const r of keep) if (!W.roles.includes(r) && r.id) { const c = W.chars.get(r.id); if (c) { removeChar(c); } }
+  }
+  const guardsAlive = () => (W.roles || []).filter(r => r.role === 'guard' && r.id).map(r => W.chars.get(r.id)).filter(c => c && c.alive && Math.hypot(c.x, c.z) < S.TOWN_HALF + 10);
+  function townOut() { const T = W.town; return { owner: T.owner, level: T.level, coffer: T.coffer, guards: guardsAlive().length, posts: [...W.structs.values()].filter(s => s.type === 'guard_post').sort((a, b) => a.post - b.post).map(s => s.built ? 1 : 0), cap: T.cap ? { by: T.cap.by, t: Math.round(T.cap.t), st: T.cap.st } : null }; }
+  function townSync() { ev(Object.assign({ k: 'town' }, townOut())); }
+  function damagePost(st, a, dmg) {
+    if (!st.built || !(dmg > 0)) return; if (a && a.kind === 'player' && sideOf(a.name)) return a.msg('That is your own guard post.', 'info', 'post');
+    const mx = townLv().php; st.hp = (st.hp == null ? mx : st.hp) - dmg; ev({ k: 'bash', id: st.id, a: a ? a.id : 0, x: r2(st.x), z: r2(st.z) }); if (a && a.kind === 'player') flag(a, 'attacking the town');
+    if (st.hp > 0) { if (Math.random() < 0.4) ev({ k: 'struct', s: structOut(st) }); return; }
+    st.built = false; st.have = {}; st.hp = null; st.ruinAt = W.clock; NAV.dirty = true; ev({ k: 'struct', s: structOut(st) }); ev({ k: 'thud', x: r2(st.x), z: r2(st.z), big: 1 });
+    const left = [...W.structs.values()].filter(s => s.type === 'guard_post' && s.built).length; broadcastMsg(`${a && a.name ? a.name : 'Someone'} brought down one of the town's guard posts. ${left ? left + ' still stand' : 'None stand now'}.`, 'bad'); townSync();
+  }
+  function townCapture(by, leader) {
+    const T = W.town, was = T.owner; T.owner = leader; T.cap = null;
+    for (const s of W.structs.values()) if (s.type === 'guard_post') s.owner = 'Town';
+    broadcastMsg(`${leader}${by !== leader ? ' and their party' : ''} captured the town${was ? ` from ${was}` : ''}! Its guards serve them now.`, 'good');
+    for (const c of W.chars.values()) if (c.kind === 'player' && sideOf(c.name) && Math.hypot(c.x, c.z) < S.TOWN_HALF + 10) { gainXp(c, 400, 'capture'); c.flagT = 0; c.youDirty = true; }
+    townSync();
+  }
+  /* hold the plaza for five minutes with every guard dead and nobody defending it */
+  function stepTown(dt) {
+    const T = W.town, cz = TOWN.center; let changed = false;
+    if (T.owner && W.clock >= (T.taxAt || 0)) { T.taxAt = W.clock + 300; if (T.taxAt > 0 && T.coffer < 300 * T.level) { T.coffer = Math.min(300 * T.level, T.coffer + townLv().tax); changed = true; } }
+    if (!T.owner) for (const s of W.structs.values()) if (s.type === 'guard_post' && !s.built && W.clock - (s.ruinAt || 0) > 600) { s.built = true; s.have = Object.assign({}, BUILDS.guard_post.needs); s.hp = null; addPieceBoxes(s); NAV.dirty = true; ev({ k: 'struct', s: structOut(s) }); changed = true; }
+    if (townLv().heal) for (const c of W.chars.values()) if (c.kind === 'player' && c.alive && sideOf(c.name) && S.inTown(c.x, c.z)) c.hp = Math.min(c.maxHp, c.hp + townLv().heal * dt);
+    const inZone = [...W.chars.values()].filter(c => c.kind === 'player' && c.alive && c.state !== 'dead' && c.x <= S.DUN.x && Math.hypot(c.x - cz.x, c.z - cz.z) < cz.r);
+    const att = inZone.filter(c => !sideOf(c.name)), def = inZone.filter(c => sideOf(c.name)), guards = guardsAlive().length;
+    const groups = new Map(); for (const c of att) { const P = partyOf(c.name), k = P ? 'p' + P.id : c.name; if (!groups.has(k)) groups.set(k, c.name); }
+    const prev = T.cap ? T.cap.st : null;
+    if (att.length) {
+      const [key, leader] = [...groups.entries()][0];
+      if (!T.cap && guards) { /* nobody can start taking the town while a guard still stands */ }
+      else if (!T.cap || T.cap.key !== key) { if (!T.cap || T.cap.t < 5) { T.cap = { key, by: leader, leader, t: 0, st: 'capturing', idle: 0 }; broadcastMsg(`${leader} is trying to capture the town!`, 'bad'); const o = T.owner && settlerOnline(T.owner); if (o) o.msg('Your town is under attack! Get back to the plaza.', 'bad', 'townatk'); } }
+      if (T.cap && T.cap.key === key) { T.cap.idle = 0; if (groups.size > 1 || def.length || guards) T.cap.st = guards ? 'guards' : 'contested'; else { T.cap.st = 'capturing'; const half = T.cap.t < S.TOWN_HOLD / 2; T.cap.t += dt; if (half && T.cap.t >= S.TOWN_HOLD / 2) broadcastMsg(`${T.cap.by} has held the town plaza for half the time needed!`, 'bad'); if (T.cap.t >= S.TOWN_HOLD) { townCapture(T.cap.key, T.cap.leader); return; } } }
+      else if (T.cap) T.cap.st = 'contested';
+      changed = !!T.cap;
+    } else if (T.cap) { T.cap.idle += dt; T.cap.st = 'away'; T.cap.t = Math.max(0, T.cap.t - dt * 2); if (T.cap.t <= 0 && T.cap.idle > 10) { T.cap = null; } changed = true; }
+    if (changed || prev !== (T.cap && T.cap.st)) townSync();
+  }
+  function townOp(c, m) {
+    const T = W.town; if (!c || !c.alive || Math.hypot(c.x - 0, c.z + 3.6) > 4) return c && c.msg('Stand by the town standard in the plaza.', 'info');
+    if (m.op === 'collect') { if (c.name !== T.owner) return c.msg('Only the lord of the town can take from its coffer.', 'info'); if (!T.coffer) return c.msg('The coffer is empty.', 'info'); const n = T.coffer; T.coffer = 0; invAdd(c, 'gold_coin', n); c.youDirty = true; c.msg(`You take ${n} gold from the town coffer.`, 'good'); return townSync(); }
+    if (m.op === 'upgrade') { if (!sideOf(c.name)) return c.msg('Only the lord of the town and their party can improve it.', 'info'); const nx = S.TOWN_LV[T.level + 1]; if (!nx) return c.msg('The town is as strong as it gets.', 'info');
+      const miss = Object.entries(nx.cost).filter(([k, n]) => invCount(c, k) < n).map(([k, n]) => `${n - invCount(c, k)} ${ITEMS[k] ? ITEMS[k].name : k}`); if (miss.length) return c.msg('You still need ' + miss.join(', ') + '.', 'info');
+      for (const [k, n] of Object.entries(nx.cost)) invTake(c, k, n); T.level++; guardRoles(); for (const s of W.structs.values()) if (s.type === 'guard_post') s.hp = null; c.youDirty = true; broadcastMsg(`${T.owner}'s town grows stronger (level ${T.level}): more guards, tougher posts, more taxes.`, 'good'); return townSync(); }
+  }
   function townPopulate() {
     if (!W.roles) return;
     for (const r of W.roles) {
       const cur = r.id && W.chars.get(r.id);
       if (cur && cur.alive) continue;
+      if (r.role === 'guard') { const ps = postOf(r.pidx); if (!ps || !ps.built) continue; }
       if (r.id && !r.respawnAt) r.respawnAt = W.clock + 60;
       if (r.respawnAt && W.clock < r.respawnAt) continue;
       let p;
       if (r.role === 'civ') p = r.id ? { x: r.home.doorPt[0], z: r.home.doorPt[1] } : spawnPoint(0, 0, 2, 9);
       else p = r.post ? { x: r.post[0], z: r.post[1] } : { x: r.route[0][0], z: r.route[0][1] };
+      if (r.role === 'guard') { const ps = postOf(r.pidx); p = { x: ps.x - Math.sign(ps.x) * 1.7, z: ps.z - Math.sign(ps.z) * 1.7 }; }
       const c = spawnNpc(r.role === 'civ' ? 'townsfolk' : 'guard', p.x, p.z, r); r.id = c.id; r.respawnAt = 0;
+      if (r.role === 'guard') { c.maxHp = c.hp = Math.round(c.maxHp * townLv().ghp); if (W.town.level >= 3) c.dmgMul = (c.dmgMul || 1) * 1.25; }
     }
   }
 
@@ -2409,7 +2473,7 @@ function start(opts = {}) {
   function welcome(cl) {
     const chars = [...W.chars.values()].map(c => c.lookOut());
     send(cl, {
-      t: 'welcome', v: VERSION, protocol: S.PROTOCOL, name: serverName, me: cl.name, seed: W.seed, pois: W.pois.map(poiOut), time: W.time, dayLen: W.dayLen, tm: W.clock,
+      t: 'welcome', v: VERSION, protocol: S.PROTOCOL, name: serverName, me: cl.name, town: townOut(), seed: W.seed, pois: W.pois.map(poiOut), time: W.time, dayLen: W.dayLen, tm: W.clock,
       trees: [...W.trees.values()].map(treeOut), rocks: [...W.rocks.values()].map(rockOut), items: [...W.items.values()].map(itemOut), chars,
       plants: [...W.plants.values()].map(plantOut), structs: [...W.structs.values()].map(structOut), dungeons: [...dungeons.values()].map(dunOut), portals: [...portals.values()].map(portalOut)
     });
@@ -2435,6 +2499,7 @@ function start(opts = {}) {
     if (m.t === 'trade') { tradeOp(c, m); return; }
     if (m.t === 'store') { storeOp(c, m); return; }
     if (m.t === 'bed') { bedOp(c, m); return; }
+    if (m.t === 'town') { townOp(c, m); return; }
     if (m.t === 'lvl') { const c = W.chars.get(cl.charId); if (c && c.alive) lvlOp(c, m); return; }
     if (m.t === 'abil') { const c = W.chars.get(cl.charId); if (c && c.prog && [0, 1, 2].includes(m.slot)) useAbility(c, m.slot); return; }
     if (m.t === 'in') {
@@ -2564,7 +2629,7 @@ function start(opts = {}) {
   ];
   function resetWorld() {
     W.chars.clear(); projs.length = 0; W.structs.clear(); W.plants.clear(); W.profiles = {}; W.progress = {}; W.events = []; W.fear = [];
-    W.beds = {}; W.graves = {}; freshWorld((Math.random() * 1e9) | 0); NAV.dirty = true; navBuild(); wildlifePopulate(true);
+    W.beds = {}; W.graves = {}; W.town = freshTown(); freshWorld((Math.random() * 1e9) | 0); NAV.dirty = true; navBuild(); wildlifePopulate(true);
     W.accounts = {}; for (const cl of clients) { if (cl.joined) { cl.joined = false; cl.charId = 0; cl.name = null; } if (cl.acct) { send(cl, { t: 'msg', text: 'The world has been reset. Make a new character.', cls: 'info' }); sendChars(cl); } }
     save();
   }
@@ -2635,6 +2700,7 @@ function start(opts = {}) {
     stepTrees(dt); stepItems(dt); stepStructs(dt); stepProjectiles(dt);
     if (tickN % 30 === 0) { stepPlants(); stepRocks(); stepFarms(1); }
     if (tickN % 60 === 1) { townPopulate(); stepSettlements(); stepPOIs(); stepBands(); stepZombies(); stepBlood(); stepRaces(); stepDungeons(); }
+    if (tickN % 30 === 7) stepTown(1);
     if (tickN % 8 === 3) stepRaidBash();
     if (tickN % 30 === 7) partySync();
     stepRings();
@@ -2696,7 +2762,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); clearInterval(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { clearInterval(loop); save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
+  return { stop, port, world: W, save, _debug: { W_town: () => W.town, townOp, damagePost, stepTown, guardsAlive, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 
 module.exports = { start, VERSION };

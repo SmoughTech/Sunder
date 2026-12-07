@@ -158,6 +158,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 #tradePanel .tbtn{padding:10px 12px;text-align:right;border-top:1px solid rgba(255,255,255,.06)}
 #grave{position:fixed;left:50%;top:14px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:rgba(10,8,12,.62);border:1px solid #6a7a8a;border-radius:3px;padding:4px 11px 4px 8px;font-size:12px;color:#cfe0f0;text-shadow:0 1px 2px #000;pointer-events:none;z-index:5}#grave .ga{display:inline-block;color:#9fd0ff;font-size:13px;transition:transform .1s}
 #bossBar{position:fixed;left:50%;top:58px;transform:translateX(-50%);width:min(520px,60vw);text-align:center;pointer-events:none}#bossBar .nm{font:15px Georgia,serif;letter-spacing:.14em;color:#ffb8a0;text-shadow:0 2px 6px #000;margin-bottom:4px;text-transform:uppercase}#bossBar .bar{height:10px;background:rgba(0,0,0,.6);border:1px solid rgba(255,140,110,.5)}#bossBar .bar i{display:block;height:100%;background:linear-gradient(#d0402a,#8a2014);transition:width .2s}
+#townPanel{position:fixed;left:50%;top:18%;transform:translateX(-50%);width:400px;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.6);pointer-events:auto;z-index:7;padding:9px 14px 12px}#townPanel h3{margin:0 0 6px;font-size:12px;letter-spacing:.08em;display:flex;justify-content:space-between;color:var(--gold2)}#townPanel .tl{font-size:12px;margin:4px 0;line-height:1.45}#townPanel .dim{color:var(--dim)}#townPanel button{margin:6px 6px 2px 0}
+#capBar{position:fixed;left:50%;top:92px;transform:translateX(-50%);width:440px;pointer-events:none;z-index:5;text-align:center}#capBar .ct{font-size:12px;color:#f3d998;text-shadow:0 1px 3px #000;margin-bottom:3px}#capBar .cb{height:8px;background:rgba(0,0,0,.55);border:1px solid #8a6a3a;border-radius:2px;overflow:hidden}#capBar .cf{height:100%;background:linear-gradient(90deg,#c8902a,#f3d998);transition:width .4s}#capBar.stall .cf{background:#6a6a6a}
 #bedPanel{position:fixed;left:50%;top:22%;transform:translateX(-50%);width:280px;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.6);pointer-events:auto;z-index:7;padding:8px 12px 10px}#bedPanel h3{margin:0;font-size:12px;letter-spacing:.08em;display:flex;justify-content:space-between;color:var(--gold2)}#bedPanel .bopt{display:block;width:100%;margin:3px 0;text-align:left}
 #storePanel{position:fixed;left:calc(50% + 70px);top:14%;width:316px;max-height:80vh;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.6);pointer-events:auto;z-index:6}#storePanel h3{margin:0;padding:8px 12px;font:normal 14px Georgia,serif;letter-spacing:.1em;color:var(--gold2);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}#storePanel select{font:11px system-ui;background:#1a1612;color:#e8e0cc;border:1px solid var(--line)}
 #storePanel .lhead{padding:6px 12px 3px;font:600 11px system-ui;letter-spacing:.08em;color:var(--gold2);text-transform:uppercase;display:flex;justify-content:space-between;align-items:center}#storePanel .slist{overflow-y:auto;max-height:24vh}#storePanel .lrow{display:flex;align-items:center;gap:8px;padding:4px 12px;cursor:pointer;font:13px system-ui;color:#e8e0cc}#storePanel .lrow:hover{background:rgba(217,178,95,.16)}#storePanel .lrow img{width:28px;height:28px}#storePanel .lrow .n{margin-left:auto;color:var(--dim);font-size:12px}#storePanel .lhint{padding:6px 12px;font:11px system-ui;color:var(--dim);border-top:1px solid rgba(255,255,255,.06)}
@@ -325,6 +327,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 <div id="grave" class="hidden"><span class="ga">▲</span><span class="gt"></span></div>
 <div id="bossBar" class="hidden"><div class="nm"></div><div class="bar"><i></i></div></div>
 <div id="bedPanel" class="hidden"></div>
+<div id="townPanel" class="hidden"></div>
+<div id="capBar" class="hidden"><div class="ct"></div><div class="cb"><div class="cf"></div></div></div>
 <div id="storePanel" class="hidden"><h3><span id="storeTitle">STORAGE</span><span><select id="storePerm" class="hidden"><option value="me">Only me</option><option value="party">My party</option><option value="all">Anyone</option></select> <span style="cursor:pointer" id="storeClose">✕</span></span></h3><div class="lhead"><span>Inside</span><button class="mini" id="storeTakeAll">Take all</button></div><div id="storeIn" class="slist"></div><div class="phead"><span>Your inventory <span class="fr" id="storeFree"></span></span><button class="mini" id="storePutAll">Put all</button></div><div id="storeMine" class="pgrid"></div><div class="lhint">Click takes or puts a stack · Shift+click moves one · <kbd>F</kbd> or <kbd>Esc</kbd> closes</div></div>
 <div id="lootPanel" class="hidden"><h3><span>LOOT</span><span><button class="mini" id="lootAll">Take all</button> <span style="cursor:pointer" id="lootClose">✕</span></span></h3><div id="lootList"></div><div class="phead"><span>Your inventory <span class="fr" id="lootFree"></span></span></div><div id="lootInv" class="pgrid"></div><div class="lhint">Click an item to take it · double-tap <kbd>E</kbd> takes all · <kbd>F</kbd> or <kbd>Esc</kbd> closes</div></div>
 <div id="inv" class="hidden"><div id="invPanel">
@@ -2986,6 +2990,7 @@ function onEvent(e) {
     case 'tp': { if (e.id === Net.myId) { Net.hist = []; Net.climb = null; Net.roll = null; } break; }
     case 'splash': { splashAt(e.x, e.z, !!e.big); break; }
     case 'cheer': Dungeons.cheer(e); break;
+    case 'town': TownCap.set(e); break;
     case 'dun': if (e.gone) Dungeons.remove(e.id); else Dungeons.set(e.d); break;
     case 'portal': if (e.gone) Portals.remove(e.id); else Portals.set(e.p); break;
     case 'abil': if (e.id === Net.myId && e.sp) { Net.dash = { vx: e.dx * e.sp, vz: e.dz * e.sp, until: performance.now() / 1000 + e.dur }; if (e.vy) { Net.localVy = e.vy; Net.localY += 0.05; } } Abil.fx(e); break;
@@ -3033,7 +3038,7 @@ function onEvent(e) {
     case 'craft': { const t = Net.chars.get(e.id); if (t) { SFX.pickup(); for (let i = 0; i < 10; i++) FXS.spawn(t.c.joints.haR, rand(-1, 1), rand(0, 2), rand(-1, 1), 0xf3d998, 0.4); } break; }
     case 'plant': Plants.set(e.p); break;
     case 'harvest': { const p = new V3(e.x, GH(e.x, e.z) + 0.3, e.z); SFX.noise({ dur: 0.18, f: 1400, f2: 600, q: 1.2, v: 0.25, pos: p }); for (let i = 0; i < 8; i++) FXS.spawn(p, rand(-1, 1), rand(0.5, 2), rand(-1, 1), e.type === 'berry' ? 0xc0182a : 0x8aa04a, rand(0.3, 0.6), 6); break; }
-    case 'struct': Structs.set(e.s); break;
+    case 'struct': Structs.set(e.s); if (e.s.type === 'guard_post' && TownCap.st) TownCap.set(TownCap.st); break;
     case 'sgone': Structs.remove(e.id); break;
     case 'built': { const s = Structs.map.get(e.id); const p = s ? new V3(s.x, (s.y || 0) + 0.5, s.z) : null; if (p) { SFX.tone({ f: 300, f2: 600, dur: 0.3, v: 0.25, type: 'triangle', pos: p }); for (let i = 0; i < 24; i++) FXS.spawn(p, rand(-1.5, 1.5), rand(0.5, 2.5), rand(-1.5, 1.5), 0xf3d998, rand(0.4, 0.8), 4); } break; }
     case 'drink': { const t = Net.chars.get(e.id); if (t) { const p = t.c.joints.headTop.clone(); FXB.burst(p, e.big ? 30 : 12, e.big ? 3 : 1.6, e.col, 0.1, 2.5); } break; }
@@ -3066,7 +3071,7 @@ function onMsg(m) {
     case 'trade': Social.onTrade(m); break;
     case 'welcome':
       World.build(); if (m.seed != null) World.setTerrain(m.seed); resetWorld(); Net.connected = true; Net.serverName = m.name; Net.time = m.time; Net.dayLen = m.dayLen; Net.timeAt = performance.now() / 1000;
-      Dungeons.load(m.dungeons); Portals.load(m.portals); Trees.load(m.trees); Rocks.load(m.rocks); for (const it of m.items) Items.set(it); Plants.load(m.plants || []); Structs.load(m.structs || []); Camps.load(m.pois || []);
+      TownCap.set(m.town); Dungeons.load(m.dungeons); Portals.load(m.portals); Trees.load(m.trees); Rocks.load(m.rocks); for (const it of m.items) Items.set(it); Plants.load(m.plants || []); Structs.load(m.structs || []); Camps.load(m.pois || []);
       for (const L of m.chars) onLook(L);
       Net.name = m.me; Net.you = null; Net.myId = 0; $('charsel').classList.add('hidden'); UI.hideDeath(); UI.connected(); break;
     case 'you': {
@@ -3286,6 +3291,14 @@ function structModel(type, ghost, frac, d) {
     for (const y of [1.25, 0.95]) { const r = mk(cyl(0.022, 0.022, 1.2, 5), wd, 0, y, 0); r.rotation.z = Math.PI / 2; g.add(r); }
     if (!ghost) for (let i = 0; i < 4; i++) { const c = mk(box(0.1, 0.22, 0.04), mat(i % 2 ? 0x7a3020 : 0x8a4028, { rough: 0.8 }), -0.38 + i * 0.25, 1.06 - (i % 2) * 0.3, 0); g.add(c); }
     g.userData.smokeY = 1.3;
+  } else if (type === 'guard_post') { // a two-storey watchtower with a roofed platform and a ladder
+    const wd = m(0x5a4028), dk = m(0x3e2c1c), rf = m(0x6a3a2a);
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.add(mk(box(0.24, 4.4, 0.24), dk, sx * 0.95, 2.2, sz * 0.95));
+    for (const y of [1.4, 3.1]) { g.add(mk(box(2.3, 0.16, 2.3), wd, 0, y, 0)); for (const [x, z, w, dd] of [[0, 1.1, 2.3, 0.08], [0, -1.1, 2.3, 0.08], [1.1, 0, 0.08, 2.3], [-1.1, 0, 0.08, 2.3]]) g.add(mk(box(w, 0.55, dd), wd, x, y + 0.36, z)); }
+    for (const sd of [-1, 1]) { const br = mk(box(0.1, 2.3, 0.1), dk, 0, 2.2, sd * 1.0); br.rotation.x = 0.68 * sd; g.add(br); }
+    const roof = mk(new THREE.ConeGeometry(1.95, 1.3, 4), rf, 0, 4.95, 0); roof.rotation.y = Math.PI / 4; g.add(roof);
+    for (let i = 0; i < 7; i++) g.add(mk(box(0.5, 0.05, 0.05), wd, 0, 0.3 + i * 0.42, 1.25)); for (const sx of [-0.24, 0.24]) g.add(mk(box(0.05, 3.0, 0.05), wd, sx, 1.5, 1.25));
+    if (!ghost) { const fm = mat(0x3a5a8a, { rough: 0.85 }); fm.side = THREE.DoubleSide; g.add(mk(cyl(0.03, 0.03, 1.2, 5), dk, 0, 6.0, 0)); const fl = mk(box(0.7, 0.45, 0.02), fm, 0.36, 6.35, 0); g.add(fl); g.userData.flag = fl; g.userData.townFlag = fm; }
   } else if (type === 'town_banner') {
     g.add(mk(cyl(0.05, 0.06, 3.2, 6), m(0x5a3f28), 0, 1.6, 0)); { const arm = mk(cyl(0.025, 0.025, 1.1, 5), m(0x5a3f28), 0.5, 3.0, 0); arm.rotation.z = Math.PI / 2; g.add(arm); }
     const fl = mk(box(0.9, 1.3, 0.02), m(0x8a2a22), 0.5, 2.3, 0); g.add(fl); if (!ghost) { g.add(mk(box(0.5, 0.5, 0.025), mat(0xd8b850), 0.5, 2.45, 0)); g.userData.flag = fl; }
@@ -3444,21 +3457,18 @@ const Town = {
     for (const b of TOWN.boxes) Col.addBox(b);
     // ground inside the walls and roads
     const flat = (w, d, mtl, x, z, y) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mtl); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true; scene.add(m); return m; };
-    flat(T * 2, T * 2, new THREE.MeshStandardMaterial({ map: dirtTexture('#6a6244', [10, 10]), roughness: 1 }), 0, 0, 0.003);
+    { const gnd = new THREE.Mesh(new THREE.CircleGeometry(T + 0.6, 64), new THREE.MeshStandardMaterial({ map: dirtTexture('#6a6244', [10, 10]), roughness: 1 })); gnd.rotation.x = -Math.PI / 2; gnd.position.y = 0.003; gnd.receiveShadow = true; scene.add(gnd); }
     const road = new THREE.MeshStandardMaterial({ map: dirtTexture('#7a6a4a', [1, 14]), roughness: 1 });
     flat(4.6, T * 2 + 14, road, 0, 0, 0.006); const road2 = flat(4.6, T * 2 + 14, road, 0, 0, 0.0065); road2.rotation.z = Math.PI / 2;
     const plaza = new THREE.Mesh(new THREE.CircleGeometry(5.6, 40), new THREE.MeshStandardMaterial({ map: cobbleTexture(), roughness: 0.95 })); plaza.rotation.x = -Math.PI / 2; plaza.position.y = 0.009; plaza.receiveShadow = true; scene.add(plaza);
-    // palisade: instanced logs with pointed tops
+    // palisade: a ring of pointed logs, in short arcs so the stretch between you and the camera can fade
     const spacing = 0.36, logG = new THREE.CylinderGeometry(0.17, 0.19, 2.6, 6).translate(0, 1.3, 0), tipG = new THREE.ConeGeometry(0.17, 0.4, 6).translate(0, 2.8, 0);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sv = new V3(); let li = 0;
-    for (const b of TOWN.boxes) if (b.kind === 'palisade') {
-      const alongX = b.x1 - b.x0 > b.z1 - b.z0; const L = alongX ? b.x1 - b.x0 : b.z1 - b.z0; const n = Math.max(1, Math.round(L / spacing));
-      const lm = this.fmat(0x5a4028), tm = this.fmat(0x4a3420);
-      const logM = new THREE.InstancedMesh(logG, lm, n), tipM = new THREE.InstancedMesh(tipG, tm, n);
-      for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; const x = alongX ? b.x0 + t * L : (b.x0 + b.x1) / 2, z = alongX ? (b.z0 + b.z1) / 2 : b.z0 + t * L; const h = 0.92 + ((li * 37) % 17) / 100; q.setFromAxisAngle(UP, li++); m4.compose(new V3(x, 0, z), q, sv.set(1, h, 1)); logM.setMatrixAt(i, m4); tipM.setMatrixAt(i, m4); }
-      logM.castShadow = tipM.castShadow = true; logM.receiveShadow = true; scene.add(logM); scene.add(tipM);
-      this.faders.push({ mats: [lm, tm], box: b, h: 3.0, fade: 1 });
-    }
+    for (const [a0, a1] of TOWN.arcs) { const total = Math.round((a1 - a0) * T / spacing), per = 9;
+      for (let s0 = 0; s0 < total; s0 += per) { const n = Math.min(per, total - s0); const lm = this.fmat(0x5a4028), tm = this.fmat(0x4a3420); const logM = new THREE.InstancedMesh(logG, lm, n), tipM = new THREE.InstancedMesh(tipG, tm, n); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+        for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * (s0 + i + 0.5) / total, x = Math.cos(a) * T, z = Math.sin(a) * T; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); const h = 0.92 + ((li * 37) % 17) / 100; q.setFromAxisAngle(UP, li++); m4.compose(new V3(x, 0, z), q, sv.set(1, h, 1)); logM.setMatrixAt(i, m4); tipM.setMatrixAt(i, m4); }
+        logM.castShadow = tipM.castShadow = true; logM.receiveShadow = true; scene.add(logM); scene.add(tipM);
+        this.faders.push({ mats: [lm, tm], box: { x0: x0 - 0.3, z0: z0 - 0.3, x1: x1 + 0.3, z1: z1 + 0.3 }, h: 3.0, fade: 1 }); } }
     // towers
     const wood = mat(0x5a4028), dark = mat(0x3e2c1c), roofC = mat(0x6a3a2a);
     for (const b of TOWN.boxes) if (b.kind === 'tower') {
@@ -3499,6 +3509,7 @@ const Town = {
       else if (p.kind === 'brazier') { g.add(mk(cyl(0.06, 0.08, 1.0, 6), mat(0x2e2a26, { metal: 1 }), 0, 0.5, 0)); g.add(mk(cyl(0.3, 0.18, 0.22, 8), mat(0x2e2a26, { metal: 1 }), 0, 1.1, 0)); g.add(mk(sph(0.18, 8), mat(0xff6a10, { emissive: 0xff5a00 }), 0, 1.18, 0)); this.lights.push({ x: p.x, y: 1.6, z: p.z, i: 1.6, fire: true }); }
       else if (p.kind === 'barrels') { for (const [x, z] of [[-0.25, -0.2], [0.3, 0.1], [-0.1, 0.35]]) g.add(mk(cyl(0.28, 0.28, 0.8, 10), mat(0x7a5a38), x, 0.4, z)); }
       else if (p.kind === 'crates') { g.add(mk(box(0.7, 0.7, 0.7), mat(0x8a6a40), -0.15, 0.35, 0)); g.add(mk(box(0.5, 0.5, 0.5), mat(0x9a7a48), 0.3, 0.25, 0.25)); g.add(mk(box(0.5, 0.5, 0.5), mat(0x8a6a40), -0.1, 0.95, 0.05)); }
+      else if (p.kind === 'standard') { g.add(mk(cyl(0.08, 0.1, 5.2, 8), mat(0x4a3424), 0, 2.6, 0)); g.add(mk(sph(0.14, 8), mat(0xd8b850, { metal: 0.8 }), 0, 5.25, 0)); { const arm = mk(cyl(0.04, 0.04, 1.6, 6), mat(0x4a3424), 0.75, 4.9, 0); arm.rotation.z = Math.PI / 2; g.add(arm); } const fm = mat(0x3a5a8a, { rough: 0.85 }); fm.side = THREE.DoubleSide; const fl = mk(box(1.4, 2.0, 0.03), fm, 0.75, 3.85, 0); g.add(fl); g.add(mk(box(0.6, 0.6, 0.04), mat(0xd8b850), 0.75, 4.05, 0)); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28; g.add(mk(box(0.3, 0.25, 0.3), mat(0x7d7a74), Math.cos(a) * 0.35, 0.12, Math.sin(a) * 0.35)); } this.standard = { flag: fl, mat: fm }; }
       else if (p.kind === 'hay') { const hh = mk(cyl(0.55, 0.55, 1.0, 12), mat(0xc8a858), 0, 0.55, 0); hh.rotation.z = Math.PI / 2; g.add(hh); }
       else if (p.kind === 'bench') { g.add(mk(box(1.6, 0.08, 0.4), mat(0x7a5a38), 0, 0.45, 0)); g.add(mk(box(0.1, 0.45, 0.35), timber, -0.7, 0.22, 0)); g.add(mk(box(0.1, 0.45, 0.35), timber, 0.7, 0.22, 0)); }
       g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); scene.add(g);
@@ -3507,7 +3518,7 @@ const Town = {
     const wl = new THREE.Group(); wl.add(mk(cyl(0.85, 0.9, 0.9, 14, true), mat(0x7d7a74), 0, 0.45, 0)); wl.add(mk(cyl(0.7, 0.7, 0.02, 14), mat(0x1a2a3a, { rough: 0.2 }), 0, 0.6, 0)); for (const s of [-1, 1]) wl.add(mk(box(0.12, 1.8, 0.12), timber, s * 0.8, 0.9, 0)); { const ax = mk(cyl(0.06, 0.06, 1.7, 6), timber, 0, 1.6, 0); ax.rotation.z = Math.PI / 2; wl.add(ax); } const wr = mk(new THREE.ConeGeometry(1.25, 0.7, 4), roofC, 0, 2.1, 0); wr.rotation.y = Math.PI / 4; wl.add(wr);
     wl.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(wl);
     // gate arches
-    for (const [x, z, r] of [[0, -T, 0], [0, T, 0], [-T, 0, Math.PI / 2], [T, 0, Math.PI / 2]]) { const a = mk(box(5.2, 0.35, 0.4), wood, x, 3.3, z); a.rotation.y = r; scene.add(a); }
+    for (const [x, z, r] of [[0, -T, 0], [0, T, 0], [-T, 0, Math.PI / 2], [T, 0, Math.PI / 2]]) { const a = mk(box(5.4, 0.35, 0.4), wood, x, 3.3, z); a.rotation.y = r; scene.add(a); }
   },
   update(dt) {
     const c = me(); const px = c ? c.pos.x : 1e9, pz = c ? c.pos.z : 1e9;
@@ -3646,6 +3657,31 @@ const Menu = {
     $('menu').addEventListener('pointerdown', e => { if (e.target.id === 'menu') this.toggle(false); });
   },
   toggle(on) { this.open = on === undefined ? !this.open : on; $('menu').classList.toggle('hidden', !this.open); UI.focus(); }
+};
+/* the town in the middle: who holds it, a capture bar while someone is taking the plaza, the standard's panel */
+const TownCap = {
+  st: null,
+  mine() { const T = this.st; if (!T || !T.owner) return false; return T.owner === Net.name || (Social.party || []).some(p => p.name === T.owner); },
+  set(t) { if (!t) return; const was = this.st && this.st.owner; this.st = t; const col = !t.owner ? 0x3a5a8a : this.mine() ? 0x2a7a3a : 0x8a2a22;
+    if (Town.standard) Town.standard.mat.color.setHex(col); for (const s of Structs.map.values()) if (s.type === 'guard_post' && s.obj) s.obj.traverse(o => { if (o.material && o.material === (s.obj.userData.townFlag)) o.material.color.setHex(col); });
+    if (!$('townPanel').classList.contains('hidden')) this.panel(true); },
+  hud() {
+    const T = this.st, el = $('capBar'), c = me(); if (!T || !T.cap || !c || (Math.hypot(c.pos.x, c.pos.z) > SH.TOWN_HALF + 60 && !this.mine())) { el.classList.add('hidden'); return; }
+    const k = Math.min(1, T.cap.t / SH.TOWN_HOLD), tm = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+    const txt = T.cap.st === 'capturing' ? `${T.cap.by} is capturing the town` : T.cap.st === 'guards' ? `${T.cap.by} is in the plaza, but ${T.guards} guard${T.guards === 1 ? '' : 's'} still stand` : T.cap.st === 'contested' ? 'The plaza is contested' : 'The capture is fading';
+    el.classList.remove('hidden'); el.querySelector('.ct').textContent = `${txt} · ${tm(T.cap.t)} / ${tm(SH.TOWN_HOLD)}`; el.querySelector('.cf').style.width = (k * 100).toFixed(1) + '%'; el.classList.toggle('stall', T.cap.st !== 'capturing');
+  },
+  panel(refresh) {
+    const T = this.st || {}, P = $('townPanel'), L = SH.TOWN_LV[T.level] || SH.TOWN_LV[1], nx = SH.TOWN_LV[(T.level || 1) + 1], mine = this.mine(), lord = T.owner === Net.name;
+    const posts = (T.posts || []).map((b, i) => `<span style="color:${b ? '#9fd08a' : '#ff8070'}">${['SE', 'SW', 'NW', 'NE'][i]} ${b ? 'standing' : 'ruined'}</span>`).join(' · ');
+    const cost = nx ? Object.entries(nx.cost).map(([k, n]) => `${n} ${ITEMS[k] ? ITEMS[k].name : k}`).join(', ') : '';
+    P.innerHTML = `<h3>${T.owner ? (lord ? 'YOUR TOWN' : T.owner.toUpperCase() + "'S TOWN") : 'THE OLD TOWN'} <span style="cursor:pointer" id="townCl">✕</span></h3>
+      <div class="tl">Level <b>${T.level || 1}</b> · ${L.guards} guards per post · ${T.guards || 0} guards on watch</div><div class="tl">Guard posts: ${posts}</div>
+      ${T.owner ? `<div class="tl">Taxes: ${L.tax} gold every 5 minutes · coffer <b>${T.coffer || 0}</b> gold</div>` : ''}
+      ${mine ? `${lord ? `<button id="townCollect" ${T.coffer ? '' : 'disabled'}>Collect ${T.coffer || 0} gold</button>` : ''}${nx ? `<button id="townUp">Upgrade to level ${T.level + 1}</button><div class="tl dim">Costs ${cost}. ${nx.guards} guards per post, tougher guards and posts, ${nx.tax} gold taxes${nx.heal ? ', and you and your party heal faster inside the walls' : ''}.</div>` : '<div class="tl dim">The town is at its strongest.</div>'}<div class="tl dim">Ruined posts can be rebuilt: bring logs, planks and iron bars and press F at the ruin.</div>`
+        : `<div class="tl dim">To take the town: kill every guard (bring down the guard posts so no more come), then hold the plaza around the standard for 5 minutes with no defenders in it. Attacking the town marks you a criminal.</div>`}`;
+    P.classList.remove('hidden'); $('townCl').onclick = () => P.classList.add('hidden'); if ($('townCollect')) $('townCollect').onclick = () => send({ t: 'town', op: 'collect' }); if ($('townUp')) $('townUp').onclick = () => send({ t: 'town', op: 'upgrade' });
+  }
 };
 /* where you died: an arrow and distance at the top of the screen, a pale pillar of light over the bag, a mark on the map */
 const Grave = {
@@ -3886,6 +3922,7 @@ const UI = {
   toggleCraft(on) { this.toggleInv(on === undefined ? !G.invOpen : on); },
   /* F: open a fire, a loot list, or do the nearest thing */
   interactKey() {
+    { const c = me(); if (c && Math.hypot(c.pos.x - 0, c.pos.z + 3.6) < 2.4) return TownCap.panel(); }
     if (this.promptFire) return this.openFire(this.promptFire);
     if (this.promptStore) return this.openStore(this.promptStore);
     if (this.lootOpen) return this.closeLoot();
@@ -3986,7 +4023,7 @@ const UI = {
     };
     const tabs = { tools: [], clothing: [], supplies: [], smithing: [], build: [] };
     for (const r of SH.RECIPES) tabs[this.craftCat(r)].push(r);
-    const groups = { camp: [], settle: [], farm: [], craft: [], log: [], brick: [] }; for (const [id, b] of Object.entries(SH.BUILDS)) groups[id === 'town_banner' || id === 'stockpile' || id === 'bed' ? 'settle' : b.piece === 'plot' ? 'farm' : b.piece ? (b.mat ? 'brick' : 'log') : (SH.FIRES[id] && id !== 'campfire') || id === 'anvil' ? 'craft' : 'camp'].push({ id, name: b.name, needs: b.needs, desc: b.desc });
+    const groups = { camp: [], settle: [], farm: [], craft: [], log: [], brick: [] }; for (const [id, b] of Object.entries(SH.BUILDS)) if (!b.hidden) groups[id === 'town_banner' || id === 'stockpile' || id === 'bed' ? 'settle' : b.piece === 'plot' ? 'farm' : b.piece ? (b.mat ? 'brick' : 'log') : (SH.FIRES[id] && id !== 'campfire') || id === 'anvil' ? 'craft' : 'camp'].push({ id, name: b.name, needs: b.needs, desc: b.desc });
     const counts = {}; for (const k of Object.keys(tabs)) counts[k] = k === 'build' ? 0 : tabs[k].filter(r => can(r, r.needs)).length;
     const label = { tools: 'Tools', clothing: 'Clothing', supplies: 'Supplies', smithing: 'Smithing', build: 'Build' };
     $('craftTabs').innerHTML = Object.keys(label).map(k => `<span data-ct="${k}" class="${k === this.craftTab ? 'on' : ''}">${label[k]}${counts[k] ? `<b>${counts[k]}</b>` : ''}</span>`).join('');
@@ -4083,6 +4120,7 @@ function interactPrompt(c, y) {
   if (c.sleeping) return 'Sleeping (healing) · <kbd>F</kbd> or move to get up';
   if (c.state !== 'active' || G.invOpen) return null;
   let best = null, bd = 1e9; const put = (d, t) => { if (d < bd) { bd = d; best = t; } };
+  { const d = Math.hypot(c.pos.x - 0, c.pos.z + 3.6); if (d < 2.4) { const T = TownCap.st || {}; put(d - 1, `<kbd>F</kbd> Town standard · ${T.owner ? `held by ${T.owner} (level ${T.level})` : 'Old Town, held by no one'}`); } }
   const pl = Plants.nearest(c.pos.x, c.pos.z, 1.6); if (pl) put(Math.hypot(pl.x - c.pos.x, pl.z - c.pos.z), null);
   const site = Structs.nearest(c.pos.x, c.pos.z, 1.8, s => !s.built); if (site) put(Math.max(0, Math.hypot(site.x - c.pos.x, site.z - c.pos.z) - site.r) + 0.2, null);
   const seed = y.inv.find(q => q && SH.ITEMS[q.id] && SH.ITEMS[q.id].seed), water = UI.have('bucket_water') > 0;
@@ -4173,7 +4211,7 @@ function updateHUD(dt, h) {
   if (y.missing && y.missing.length) st.push('Missing: ' + y.missing.map(m => PIECE_NAME[m]).join(', '));
   $('status').textContent = st.join(' · ');
   const fb = $('flagbox'); if (y.flag > 0) { fb.style.display = 'block'; fb.textContent = `⚑ Flagged criminal — ${Math.floor(y.flag / 60)}:${String(y.flag % 60).padStart(2, '0')}`; } else fb.style.display = 'none';
-  Grave.hud(y);
+  Grave.hud(y); TownCap.hud();
   $('carry').textContent = y.carry ? (y.carry.n > 1 ? `Carrying ${y.carry.n} logs · G drops one` : 'Carrying a log · G to drop') : '';
   $('clock').textContent = fmtTime(h);
   let pl = 0; for (const e of Net.chars.values()) if (e.look.kind === 'player' && e.c.alive) pl++;
@@ -4375,9 +4413,10 @@ const Social = {
   drawMap() {
     const cv = $('mapCanvas'), x = cv.getContext('2d'), S = cv.width, H = SH.HALF, P = (wx, wz) => [(wx + H) / (2 * H) * S, (wz + H) / (2 * H) * S];
     x.imageSmoothingEnabled = true; x.drawImage(this.baseMap(), 0, 0, S, S);
-    const t = SH.TOWN_HALF, [tx0, tz0] = P(-t, -t), [tx1] = P(t, t); x.strokeStyle = '#3a2a1a'; x.lineWidth = 3; x.fillStyle = 'rgba(160,130,90,.55)'; x.fillRect(tx0, tz0, tx1 - tx0, tx1 - tx0); x.strokeRect(tx0, tz0, tx1 - tx0, tx1 - tx0);
+    const t = SH.TOWN_HALF, [tcx, tcz] = P(0, 0), [tex] = P(t, 0); x.strokeStyle = '#3a2a1a'; x.lineWidth = 3; x.fillStyle = 'rgba(160,130,90,.55)'; x.beginPath(); x.arc(tcx, tcz, Math.abs(tex - tcx), 0, Math.PI * 2); x.fill(); x.stroke();
     x.font = '600 12px system-ui'; x.textAlign = 'center'; const label = (s, px, py, col) => { x.fillStyle = 'rgba(0,0,0,.65)'; x.fillText(s, px + 1, py + 1); x.fillStyle = col || '#f3e2b0'; x.fillText(s, px, py); };
-    label('Town', (tx0 + tx1) / 2, tz0 - 6);
+    { const T = TownCap.st; if (T) label(T.owner ? `${T.owner}'s town (lv ${T.level})${T.cap ? ' · under attack' : ''}` : `Old Town${T.cap ? ' · under attack' : ''}`, tcx, tcz + Math.abs(tex - tcx) + 14, T.cap ? '#ff9070' : TownCap.mine() ? '#9fd08a' : '#f3e2b0'); }
+    label('Town', tcx, tcz - Math.abs(tex - tcx) - 6);
     for (const c of Camps.list.values()) { const p = c.poi, [px, py] = P(p.x, p.z); x.fillStyle = p.state === 'open' ? '#9fd08a' : '#d0402a'; x.beginPath(); x.arc(px, py, 7, 0, 7); x.fill(); x.strokeStyle = '#000'; x.lineWidth = 2; x.stroke(); x.fillStyle = '#fff'; x.fillText('☠', px, py + 4); label(p.name + (p.state === 'open' ? ' (chest open)' : ''), px, py - 11, '#ffb8a0'); }
     for (const s of Structs.map.values()) if (s.type === 'town_banner' && s.built) { const [px, py] = P(s.x, s.z); x.fillStyle = s.owner === Net.name ? '#9fd08a' : '#d8d0b8'; x.fillRect(px - 2, py - 10, 2, 12); x.fillRect(px, py - 10, 7, 5); label(`${s.owner}'s settlement`, px, py - 13, s.owner === Net.name ? '#b8f0a0' : '#e8e0cc'); }
     { const g = Net.you && Net.you.grave; if (g && !g.dun) { const [px, py] = P(g.x, g.z); x.fillStyle = '#cfe0f0'; x.strokeStyle = '#000'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(px - 5, py + 6); x.lineTo(px - 5, py - 3); x.arc(px, py - 3, 5, Math.PI, 0); x.lineTo(px + 5, py + 6); x.closePath(); x.fill(); x.stroke(); x.fillStyle = '#4a5a6a'; x.fillRect(px - 0.75, py - 5, 1.5, 7); x.fillRect(px - 2.5, py - 3, 5, 1.5); label('Your belongings', px, py - 10, '#cfe0f0'); } }

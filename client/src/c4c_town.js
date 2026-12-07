@@ -25,21 +25,18 @@ const Town = {
     for (const b of TOWN.boxes) Col.addBox(b);
     // ground inside the walls and roads
     const flat = (w, d, mtl, x, z, y) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mtl); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true; scene.add(m); return m; };
-    flat(T * 2, T * 2, new THREE.MeshStandardMaterial({ map: dirtTexture('#6a6244', [10, 10]), roughness: 1 }), 0, 0, 0.003);
+    { const gnd = new THREE.Mesh(new THREE.CircleGeometry(T + 0.6, 64), new THREE.MeshStandardMaterial({ map: dirtTexture('#6a6244', [10, 10]), roughness: 1 })); gnd.rotation.x = -Math.PI / 2; gnd.position.y = 0.003; gnd.receiveShadow = true; scene.add(gnd); }
     const road = new THREE.MeshStandardMaterial({ map: dirtTexture('#7a6a4a', [1, 14]), roughness: 1 });
     flat(4.6, T * 2 + 14, road, 0, 0, 0.006); const road2 = flat(4.6, T * 2 + 14, road, 0, 0, 0.0065); road2.rotation.z = Math.PI / 2;
     const plaza = new THREE.Mesh(new THREE.CircleGeometry(5.6, 40), new THREE.MeshStandardMaterial({ map: cobbleTexture(), roughness: 0.95 })); plaza.rotation.x = -Math.PI / 2; plaza.position.y = 0.009; plaza.receiveShadow = true; scene.add(plaza);
-    // palisade: instanced logs with pointed tops
+    // palisade: a ring of pointed logs, in short arcs so the stretch between you and the camera can fade
     const spacing = 0.36, logG = new THREE.CylinderGeometry(0.17, 0.19, 2.6, 6).translate(0, 1.3, 0), tipG = new THREE.ConeGeometry(0.17, 0.4, 6).translate(0, 2.8, 0);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sv = new V3(); let li = 0;
-    for (const b of TOWN.boxes) if (b.kind === 'palisade') {
-      const alongX = b.x1 - b.x0 > b.z1 - b.z0; const L = alongX ? b.x1 - b.x0 : b.z1 - b.z0; const n = Math.max(1, Math.round(L / spacing));
-      const lm = this.fmat(0x5a4028), tm = this.fmat(0x4a3420);
-      const logM = new THREE.InstancedMesh(logG, lm, n), tipM = new THREE.InstancedMesh(tipG, tm, n);
-      for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; const x = alongX ? b.x0 + t * L : (b.x0 + b.x1) / 2, z = alongX ? (b.z0 + b.z1) / 2 : b.z0 + t * L; const h = 0.92 + ((li * 37) % 17) / 100; q.setFromAxisAngle(UP, li++); m4.compose(new V3(x, 0, z), q, sv.set(1, h, 1)); logM.setMatrixAt(i, m4); tipM.setMatrixAt(i, m4); }
-      logM.castShadow = tipM.castShadow = true; logM.receiveShadow = true; scene.add(logM); scene.add(tipM);
-      this.faders.push({ mats: [lm, tm], box: b, h: 3.0, fade: 1 });
-    }
+    for (const [a0, a1] of TOWN.arcs) { const total = Math.round((a1 - a0) * T / spacing), per = 9;
+      for (let s0 = 0; s0 < total; s0 += per) { const n = Math.min(per, total - s0); const lm = this.fmat(0x5a4028), tm = this.fmat(0x4a3420); const logM = new THREE.InstancedMesh(logG, lm, n), tipM = new THREE.InstancedMesh(tipG, tm, n); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+        for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * (s0 + i + 0.5) / total, x = Math.cos(a) * T, z = Math.sin(a) * T; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); const h = 0.92 + ((li * 37) % 17) / 100; q.setFromAxisAngle(UP, li++); m4.compose(new V3(x, 0, z), q, sv.set(1, h, 1)); logM.setMatrixAt(i, m4); tipM.setMatrixAt(i, m4); }
+        logM.castShadow = tipM.castShadow = true; logM.receiveShadow = true; scene.add(logM); scene.add(tipM);
+        this.faders.push({ mats: [lm, tm], box: { x0: x0 - 0.3, z0: z0 - 0.3, x1: x1 + 0.3, z1: z1 + 0.3 }, h: 3.0, fade: 1 }); } }
     // towers
     const wood = mat(0x5a4028), dark = mat(0x3e2c1c), roofC = mat(0x6a3a2a);
     for (const b of TOWN.boxes) if (b.kind === 'tower') {
@@ -80,6 +77,7 @@ const Town = {
       else if (p.kind === 'brazier') { g.add(mk(cyl(0.06, 0.08, 1.0, 6), mat(0x2e2a26, { metal: 1 }), 0, 0.5, 0)); g.add(mk(cyl(0.3, 0.18, 0.22, 8), mat(0x2e2a26, { metal: 1 }), 0, 1.1, 0)); g.add(mk(sph(0.18, 8), mat(0xff6a10, { emissive: 0xff5a00 }), 0, 1.18, 0)); this.lights.push({ x: p.x, y: 1.6, z: p.z, i: 1.6, fire: true }); }
       else if (p.kind === 'barrels') { for (const [x, z] of [[-0.25, -0.2], [0.3, 0.1], [-0.1, 0.35]]) g.add(mk(cyl(0.28, 0.28, 0.8, 10), mat(0x7a5a38), x, 0.4, z)); }
       else if (p.kind === 'crates') { g.add(mk(box(0.7, 0.7, 0.7), mat(0x8a6a40), -0.15, 0.35, 0)); g.add(mk(box(0.5, 0.5, 0.5), mat(0x9a7a48), 0.3, 0.25, 0.25)); g.add(mk(box(0.5, 0.5, 0.5), mat(0x8a6a40), -0.1, 0.95, 0.05)); }
+      else if (p.kind === 'standard') { g.add(mk(cyl(0.08, 0.1, 5.2, 8), mat(0x4a3424), 0, 2.6, 0)); g.add(mk(sph(0.14, 8), mat(0xd8b850, { metal: 0.8 }), 0, 5.25, 0)); { const arm = mk(cyl(0.04, 0.04, 1.6, 6), mat(0x4a3424), 0.75, 4.9, 0); arm.rotation.z = Math.PI / 2; g.add(arm); } const fm = mat(0x3a5a8a, { rough: 0.85 }); fm.side = THREE.DoubleSide; const fl = mk(box(1.4, 2.0, 0.03), fm, 0.75, 3.85, 0); g.add(fl); g.add(mk(box(0.6, 0.6, 0.04), mat(0xd8b850), 0.75, 4.05, 0)); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28; g.add(mk(box(0.3, 0.25, 0.3), mat(0x7d7a74), Math.cos(a) * 0.35, 0.12, Math.sin(a) * 0.35)); } this.standard = { flag: fl, mat: fm }; }
       else if (p.kind === 'hay') { const hh = mk(cyl(0.55, 0.55, 1.0, 12), mat(0xc8a858), 0, 0.55, 0); hh.rotation.z = Math.PI / 2; g.add(hh); }
       else if (p.kind === 'bench') { g.add(mk(box(1.6, 0.08, 0.4), mat(0x7a5a38), 0, 0.45, 0)); g.add(mk(box(0.1, 0.45, 0.35), timber, -0.7, 0.22, 0)); g.add(mk(box(0.1, 0.45, 0.35), timber, 0.7, 0.22, 0)); }
       g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); scene.add(g);
@@ -88,7 +86,7 @@ const Town = {
     const wl = new THREE.Group(); wl.add(mk(cyl(0.85, 0.9, 0.9, 14, true), mat(0x7d7a74), 0, 0.45, 0)); wl.add(mk(cyl(0.7, 0.7, 0.02, 14), mat(0x1a2a3a, { rough: 0.2 }), 0, 0.6, 0)); for (const s of [-1, 1]) wl.add(mk(box(0.12, 1.8, 0.12), timber, s * 0.8, 0.9, 0)); { const ax = mk(cyl(0.06, 0.06, 1.7, 6), timber, 0, 1.6, 0); ax.rotation.z = Math.PI / 2; wl.add(ax); } const wr = mk(new THREE.ConeGeometry(1.25, 0.7, 4), roofC, 0, 2.1, 0); wr.rotation.y = Math.PI / 4; wl.add(wr);
     wl.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(wl);
     // gate arches
-    for (const [x, z, r] of [[0, -T, 0], [0, T, 0], [-T, 0, Math.PI / 2], [T, 0, Math.PI / 2]]) { const a = mk(box(5.2, 0.35, 0.4), wood, x, 3.3, z); a.rotation.y = r; scene.add(a); }
+    for (const [x, z, r] of [[0, -T, 0], [0, T, 0], [-T, 0, Math.PI / 2], [T, 0, Math.PI / 2]]) { const a = mk(box(5.4, 0.35, 0.4), wood, x, 3.3, z); a.rotation.y = r; scene.add(a); }
   },
   update(dt) {
     const c = me(); const px = c ? c.pos.x : 1e9, pz = c ? c.pos.z : 1e9;

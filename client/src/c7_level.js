@@ -15,9 +15,11 @@ const Level = {
   toggle(on) { this.open = on === undefined ? !this.open : on; $('charPanel').classList.toggle('hidden', !this.open); if (this.open) { Input.lDown = Input.rDown = false; this.render(); } },
   render() {
     const p = this.p; if (!p) return; const A = SH.ATTRS, cls = p.cls && SH.CLASSES[p.cls];
-    $('chHead').innerHTML = `<b>Level ${p.lvl}</b>${cls ? ' ' + cls.name : ''} <span class="dim">${p.max ? 'max level' : `${p.xp} / ${p.need} XP`}</span>`;
+    const RC = SH.RACES[p.race] || SH.RACES.human;
+    $('chHead').innerHTML = `<b>Level ${p.lvl}</b> ${RC.name}${cls ? ' ' + cls.name : ''} <span class="dim">${p.max ? 'max level' : `${p.xp} / ${p.need} XP`}</span>`;
     let h = `<div class="chsec">ATTRIBUTES ${p.pts ? `<span class="pts">${p.pts} point${p.pts > 1 ? 's' : ''} to spend</span>` : ''}</div>`;
     for (const k in A) { const v = p.attrs[k], d = v - SH.BASE_ATTR; h += `<div class="attr" title="${escH(A[k].desc)}"><span class="an">${A[k].short}</span><span class="av">${v}</span>${p.pts ? `<button class="mini plus" data-attr="${k}">+</button>` : '<span class="plus"></span>'}<span class="ad">${escH(SH.describeMods(Object.fromEntries(Object.entries(A[k].per).map(([q, x]) => [q, x]))))} per point</span></div>`; }
+    h += `<div class="chsec">ABILITIES</div><div class="bon" style="color:#e8e0cc">${SH.abilSlots(p).map((a, i) => a ? `<kbd>${'ZXT'[i]}</kbd> <b>${escH(SH.ABIL[a].name)}</b> <span class="dim">${escH(SH.ABIL[a].desc)} (${SH.ABIL[a].cd} s)</span>` : (i === 0 ? '<kbd>Z</kbd> <span class="dim">Choose a class to unlock: Second Wind, Vanish or Teleport.</span>' : '')).filter(Boolean).join('<br>')}</div>`;
     h += `<div class="chsec">YOUR BONUSES</div><div class="bon">${escH(SH.describeMods(p.mods)) || '<span class="dim">None yet</span>'}</div>`;
     const owned = {}; for (const id of p.cards) owned[id] = (owned[id] || 0) + 1;
     h += `<div class="chsec">CARDS</div><div class="owned">${Object.keys(owned).length ? Object.entries(owned).map(([id, n]) => `<span class="oc" title="${escH(SH.CARDS[id].desc)}">${escH(SH.CARDS[id].name)}${n > 1 ? ' ×' + n : ''}</span>`).join('') : '<span class="dim">No cards yet. You draw one each level.</span>'}</div>`;
@@ -28,9 +30,9 @@ const Level = {
       const up = new Map(hand.up); const flipsLeft = hand.cls ? 0 : SH.XPL.flips - hand.up.length;
       d += `<div class="chsec">${hand.cls ? 'CHOOSE YOUR CLASS' : flipsLeft ? `TURN OVER ${flipsLeft} MORE CARD${flipsLeft > 1 ? 'S' : ''}` : 'CHOOSE ONE CARD'}</div><div class="hand">`;
       for (let i = 0; i < hand.n; i++) { const id = up.get(i);
-        if (!id) { d += `<div class="card back ${flipsLeft ? 'can' : ''}" data-flip="${i}"><div class="sig">✦</div><div class="cb">${flipsLeft ? 'Turn over' : ''}</div></div>`; continue; }
+        if (!id) { d += `<div class="dcard back ${flipsLeft ? 'can' : ''}" data-flip="${i}"><div class="sig">✦</div><div class="cb">${flipsLeft ? 'Turn over' : ''}</div></div>`; continue; }
         const C = hand.cls ? SH.CLASSES[id] : SH.CARDS[id]; const n = hand.cls ? 0 : p.cards.filter(x => x === id).length;
-        d += `<div class="card face ${hand.cls ? 'cls cls-' + id : 'deck-' + C.deck}"><div class="ct">${escH(C.name)}</div><div class="cd">${escH(hand.cls ? C.desc + ' Class bonus: ' + SH.describeMods(C.mods) + '.' : C.desc)}</div>${n ? `<div class="have">You have ${n}</div>` : ''}<button class="mini" data-pick="${i}" ${!hand.cls && flipsLeft ? 'disabled' : ''}>Choose</button></div>`; }
+        d += `<div class="dcard face ${hand.cls ? 'cls cls-' + id : 'deck-' + C.deck}"><div class="ct">${escH(C.name)}</div><div class="cd">${escH(hand.cls ? C.desc + ' Class bonus: ' + SH.describeMods(C.mods) + '.' : C.desc)}</div>${n ? `<div class="have">You have ${n}</div>` : ''}<button class="mini" data-pick="${i}" ${!hand.cls && flipsLeft ? 'disabled' : ''}>Choose</button></div>`; }
       d += '</div>';
     } else if (p.draws > 0) d += `<div class="chsec">CARD DRAW</div><div class="drawrow"><button id="chDraw">${p.cls ? `Draw ${SH.XPL.handSize} cards` : 'Choose a class'}</button><span class="dim">${p.draws} draw${p.draws > 1 ? 's' : ''} waiting${p.cls ? ` · turn over ${SH.XPL.flips}, keep 1` : ''}</span></div>`;
     else d += `<div class="chsec">CARD DRAW</div><div class="dim" style="padding:6px 0">${p.cls ? `You draw from the ${SH.CLASSES[p.cls].name.toLowerCase()} deck each time you level up.` : 'At level 2 you choose a class: Fighter, Ranger or Mage.'}</div>`;
@@ -47,3 +49,34 @@ const Level = {
   }
 };
 Level.init();
+
+/* ================= ABILITIES: Z = class, X / T = race ================= */
+const ABIL_ICON = { second_wind: '❤', vanish: '◌', blink: '✧', resolve: '⛨', elf_focus: '➶', stoneskin: '⬢', orc_str: '✊', orc_tough: '⛊', scurry: '»', lucky: '☘', slam: '✺', charge: '⇶', shed: '♲', leap: '⤴', stench: '☁', deathsdoor: '☠', bite: '⩔', consume: '♨', wolf: '☾', howl: '◖' };
+const Abil = {
+  slots: [null, null, null], at: 0, night: false,
+  onYou(m) { this.slots = m.ab || [null, null, null]; this.at = performance.now() / 1000; this.night = !!m.night; this.render(true); },
+  use(i) { if (!Net.you || Net.you.dead || G.invOpen) return; send({ t: 'abil', slot: i }); },
+  render(full) {
+    const bar = $('abilbar'); if (!Net.you) return; bar.classList.remove('hidden'); const keys = ['Z', 'X', 'T'], el = performance.now() / 1000 - this.at;
+    if (full || bar.children.length !== 3) bar.innerHTML = this.slots.map((s, i) => { if (!s) return `<div class="ab empty" title="${i === 0 ? 'Choose a class (K) to unlock a class ability' : 'No ability'}"><kbd>${keys[i]}</kbd></div>`; const A = SH.ABIL[s[0]]; return `<div class="ab" data-i="${i}" title="${escH(A.name + ': ' + A.desc + ' Cooldown ' + A.cd + ' s.')}"><kbd>${keys[i]}</kbd><span><span style="font-size:17px">${ABIL_ICON[s[0]] || '•'}</span><br>${escH(A.name)}</span><div class="cdv"></div><span class="cdt"></span></div>`; }).join('');
+    this.slots.forEach((s, i) => { if (!s) return; const d = bar.children[i]; const A = SH.ABIL[s[0]], left = Math.max(0, s[1] - el); d.classList.toggle('night', !!A.night && !this.night); const cv = d.querySelector('.cdv'); cv.style.height = (left > 0 ? left / A.cd * 100 : 0) + '%'; cv.style.top = 'auto'; d.querySelector('.cdt').textContent = left > 0 ? Math.ceil(left) : ''; });
+  },
+  fx(e) {
+    const t = Net.chars.get(e.id); const p = t ? t.c.pos.clone() : new V3(e.x || 0, 0, e.z || 0); p.y = GH(p.x, p.z) + 0.1; const me = e.id === Net.myId;
+    switch (e.a) {
+      case 'second_wind': case 'shed': case 'resolve': for (let i = 0; i < 30; i++) FXS.spawn(p.clone().add(new V3(rand(-0.4, 0.4), rand(0.2, 1.6), rand(-0.4, 0.4))), 0, rand(0.6, 1.6), 0, e.a === 'resolve' ? 0xf3d998 : 0x8ae07a, rand(0.6, 1.1)); SFX.tone({ f: 330, f2: 660, dur: 0.5, v: 0.2, type: 'triangle', pos: p }); break;
+      case 'vanish': Smoke.plume(p.clone().setY(p.y + 0.8), new V3(0, 0.3, 0), 0.6, 10); SFX.whoosh(p); break;
+      case 'unhide': for (let i = 0; i < 14; i++) FXS.spawn(p.clone().setY(p.y + 1), rand(-1, 1), rand(0, 1), rand(-1, 1), 0xd8d4cc, 0.5); break;
+      case 'blinkout': { const q = new V3(e.x, GH(e.x, e.z) + 1, e.z); for (let i = 0; i < 30; i++) FXS.spawn(q, rand(-1.5, 1.5), rand(-1, 2), rand(-1.5, 1.5), 0x9ab8ff, rand(0.3, 0.7)); SFX.zap(q); break; }
+      case 'blink': for (let i = 0; i < 30; i++) FXS.spawn(p.clone().setY(p.y + 1), rand(-1.5, 1.5), rand(-1, 2), rand(-1.5, 1.5), 0x9ab8ff, rand(0.3, 0.7)); break;
+      case 'slam': { const q = new V3(e.x, GH(e.x, e.z) + 0.1, e.z); SFX.boom(q); G.shake = Math.max(G.shake, me ? 0.4 : 0.2); for (let i = 0; i < 60; i++) { const a = i / 60 * 6.28; FXS.spawn(q, Math.cos(a) * e.r * 2.2, rand(0.5, 1.5), Math.sin(a) * e.r * 2.2, pick([0x6a5a40, 0x8a7a5a, 0x4a3a28]), rand(0.5, 0.9), 4); } Decals.add && Decals.add(e.x, e.z, e.r * 0.5, 0x2a2218, 0.006); break; }
+      case 'stench': { const q = new V3(e.x, GH(e.x, e.z) + 0.6, e.z); for (let i = 0; i < 26; i++) { const pq = q.clone().add(new V3(rand(-2.5, 2.5), rand(0, 1.2), rand(-2.5, 2.5))); Smoke.puff(pq, rand(-0.3, 0.3), rand(0.1, 0.4), rand(-0.3, 0.3), rand(1.2, 2.2), rand(2.5, 4), 0.55); } SFX.noise({ dur: 1.2, f: 180, f2: 90, q: 0.8, v: 0.4, pos: q, a: 0.2 }); break; }
+      case 'howl': case 'wolf': SFX.tone({ f: 260, f2: 520, dur: 0.6, v: 0.3, type: 'sawtooth', pos: p, a: 0.15 }); setTimeout(() => SFX.tone({ f: 520, f2: 300, dur: 1.4, v: 0.25, type: 'sawtooth', pos: p, a: 0.05 }), 550); if (me) G.shake = Math.max(G.shake, 0.15); break;
+      case 'bite': { const v = Net.chars.get(e.t); if (v) { const q = v.c.joints.neck.clone(); SFX.squish(q); Blood.burst(q, new V3(0, 1, 0), 26, 1.6); } break; }
+      case 'consume': { const q = new V3(e.x, GH(e.x, e.z) + 0.3, e.z); SFX.squish(q); Blood.burst(q, new V3(0, 1, 0), 30, 1.2); for (let i = 0; i < 20; i++) FXS.spawn(q, (p.x - q.x) * 2 + rand(-0.3, 0.3), rand(0.5, 1.5), (p.z - q.z) * 2 + rand(-0.3, 0.3), 0xb01818, rand(0.4, 0.7)); break; }
+      case 'charge': case 'leap': for (let i = 0; i < 20; i++) FXS.spawn(p, rand(-1.5, 1.5), rand(0.3, 1.5), rand(-1.5, 1.5), pick([0x6a5a40, 0x8a7a5a]), rand(0.4, 0.8), 4); SFX.whoosh(p); break;
+      default: for (let i = 0; i < 16; i++) FXS.spawn(p.clone().setY(p.y + 1), rand(-1, 1), rand(0, 1.5), rand(-1, 1), 0xf3d998, rand(0.4, 0.8));
+    }
+  }
+};
+setInterval(() => { if (Net.you) Abil.render(false); }, 200);

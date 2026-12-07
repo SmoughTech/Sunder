@@ -187,10 +187,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 #connErr{color:#ff8a70;min-height:18px;margin-top:6px;font-size:13px}
 #manawrap{margin-top:4px}#manabar{height:6px;background:rgba(0,0,0,.55);border:1px solid var(--line);border-radius:2px;overflow:hidden}
 #manafill{height:100%;width:100%;background:linear-gradient(90deg,#1e3f8a,#5aa0ff);transition:width .1s}
+#connect .card{max-height:94vh;overflow-y:auto}.racechips{display:flex;flex-wrap:wrap;gap:4px}.racechips .chip{font-size:11px;padding:3px 7px}#cRaceInfo{margin:-2px 0 8px 0;padding:7px 10px;background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:3px;font:12px/1.45 system-ui;color:#d8d0bc}#cRaceInfo b{color:var(--gold2)}#cRaceInfo .ra{color:#cfe8c0}
+#abilbar{position:fixed;left:50%;bottom:44px;transform:translateX(calc(-50% - 290px));display:flex;gap:5px;z-index:5;pointer-events:auto}.ab{position:relative;width:50px;height:50px;border:1px solid var(--line);background:rgba(0,0,0,.5);border-radius:3px;display:flex;align-items:center;justify-content:center;text-align:center;font:600 9px/1.1 system-ui;color:#e8e0cc;cursor:pointer;overflow:hidden;padding:2px;box-sizing:border-box}.ab kbd{position:absolute;left:2px;top:1px;font-size:9px;padding:0 3px}.ab .cdv{position:absolute;inset:0;background:rgba(0,0,0,.65);pointer-events:none}.ab .cdt{position:absolute;bottom:2px;right:3px;font:700 11px system-ui;color:#f3d998}.ab.night{opacity:.45}.ab.empty{opacity:.35;cursor:default}.ab:hover{border-color:var(--gold)}
 #xpwrap{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);width:440px;display:flex;align-items:center;gap:7px;z-index:5;pointer-events:auto}#xplv{font:700 11px Georgia,serif;letter-spacing:.1em;color:var(--gold2);text-shadow:0 1px 2px #000;min-width:38px}#xpbar{flex:1;height:5px;background:rgba(0,0,0,.6);border:1px solid var(--line);border-radius:2px;overflow:hidden}#xpfill{height:100%;width:0;background:linear-gradient(90deg,#7a5a1a,#f3d998);transition:width .4s}#xpbadge{white-space:nowrap;font:600 11px system-ui;color:#f3d998;background:rgba(40,30,10,.85);border:1px solid var(--gold2);border-radius:3px;padding:2px 7px;animation:xpglow 1.4s ease-in-out infinite}@keyframes xpglow{50%{box-shadow:0 0 12px rgba(243,217,152,.6)}}
 #charPanel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:900px;max-width:96vw;max-height:88vh;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.7);pointer-events:auto;z-index:8;font:13px system-ui;color:#e8e0cc}#charPanel h3{margin:0;padding:10px 14px;font:normal 15px Georgia,serif;letter-spacing:.1em;color:var(--gold2);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}#charPanel .dim{color:var(--dim);font-weight:400}#chBody{display:flex;gap:16px;padding:10px 14px 14px;overflow-y:auto}#chLeft{width:330px;flex:none}#chRight{flex:1;min-width:0}
 .chsec{font:600 11px system-ui;letter-spacing:.08em;color:var(--gold2);margin:10px 0 5px;display:flex;justify-content:space-between}.chsec .pts{color:#8ae07a;letter-spacing:0}.attr{display:grid;grid-template-columns:36px 26px 26px 1fr;align-items:center;gap:4px;padding:3px 0;border-bottom:1px solid rgba(255,255,255,.05)}.attr .an{font-weight:700;color:#f3d998}.attr .av{font:700 15px Georgia,serif;text-align:center}.attr .ad{font-size:11px;color:var(--dim)}.attr .plus{padding:0 6px}.bon{font-size:12px;line-height:1.5;color:#cfe8c0}.owned{display:flex;flex-wrap:wrap;gap:4px}.oc{font-size:11px;padding:2px 6px;border:1px solid var(--line);border-radius:3px;background:rgba(0,0,0,.3);cursor:help}
-.hand{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;padding-top:6px}.card{width:150px;height:210px;border-radius:8px;border:1px solid var(--gold2);display:flex;flex-direction:column;padding:10px;box-sizing:border-box;position:relative;transition:transform .15s}.card.back{background:repeating-linear-gradient(45deg,#2a1e12 0 8px,#33251a 8px 16px);align-items:center;justify-content:center;color:var(--gold2)}.card.back .sig{font-size:40px;opacity:.7}.card.back .cb{font:600 11px system-ui;margin-top:8px;letter-spacing:.08em}.card.back.can{cursor:pointer}.card.back.can:hover{transform:translateY(-6px);box-shadow:0 0 16px rgba(243,217,152,.5)}.card.back.flipping{opacity:.5}
+.hand{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;padding-top:6px}.dcard{width:150px;height:210px;border-radius:8px;border:1px solid var(--gold2);display:flex;flex-direction:column;padding:10px;box-sizing:border-box;position:relative;transition:transform .15s}.dcard.back{background:repeating-linear-gradient(45deg,#2a1e12 0 8px,#33251a 8px 16px);align-items:center;justify-content:center;color:var(--gold2)}.dcard.back .sig{font-size:40px;opacity:.7}.dcard.back .cb{font:600 11px system-ui;margin-top:8px;letter-spacing:.08em}.dcard.back.can{cursor:pointer}.dcard.back.can:hover{transform:translateY(-6px);box-shadow:0 0 16px rgba(243,217,152,.5)}.dcard.back.flipping{opacity:.5}
 .card.face{background:linear-gradient(180deg,#2e2416,#1a140c)}.card.face .ct{font:700 15px Georgia,serif;color:#f3d998;margin-bottom:8px}.card.face .cd{font-size:12px;line-height:1.45;flex:1}.card.face .have{font-size:10px;color:var(--dim);margin-bottom:4px}.card.face button{align-self:stretch}.card.deck-fighter,.card.cls-fighter{border-color:#d07a50}.card.deck-ranger,.card.cls-ranger{border-color:#7ac060}.card.deck-mage,.card.cls-mage{border-color:#7a9aff}.card.cls{width:200px;height:230px}.drawrow{display:flex;gap:10px;align-items:center;padding:6px 0}
 #hotbar{position:fixed;left:50%;bottom:44px;transform:translateX(-50%);display:flex;gap:5px;z-index:5;pointer-events:auto}
 #hotbar .hb{width:50px;height:50px;background:rgba(0,0,0,.5);border:1px solid var(--line);border-radius:3px;position:relative;cursor:pointer}
@@ -227,7 +229,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
   <div id="feed"></div>
   <div id="chatLog"></div>
   <div id="prompt"></div>
-  <div id="bottomhint"><kbd>WASD</kbd>move <kbd>Space</kbd>jump/climb <kbd>Ctrl</kbd>×2 roll <kbd>R</kbd>hold: draw/sheathe <kbd>LMB</kbd>attack <kbd>RMB</kbd>block <kbd>E</kbd>gather <kbd>F</kbd>use <kbd>C</kbd>kick <kbd>1</kbd>-<kbd>8</kbd>hotbar <kbd>I</kbd>inventory &amp; crafting <kbd>K</kbd>character <kbd>M</kbd>map <kbd>Esc</kbd>menu <kbd>H</kbd>help</div>
+  <div id="bottomhint"><kbd>WASD</kbd>move <kbd>Space</kbd>jump/climb <kbd>Ctrl</kbd>×2 roll <kbd>R</kbd>hold: draw/sheathe <kbd>LMB</kbd>attack <kbd>RMB</kbd>block <kbd>E</kbd>gather <kbd>F</kbd>use <kbd>C</kbd>kick <kbd>1</kbd>-<kbd>8</kbd>hotbar <kbd>I</kbd>inventory &amp; crafting <kbd>K</kbd>character <kbd>Z</kbd><kbd>X</kbd><kbd>T</kbd>abilities <kbd>M</kbd>map <kbd>Esc</kbd>menu <kbd>H</kbd>help</div>
   <div id="actbar" class="hidden"><span id="actlbl"></span><div class="b"><i id="actfill"></i></div></div>
   <div id="netinfo"></div>
   <div id="reticle"><div class="ar up"></div><div class="ar down"></div><div class="ar left"></div><div class="ar right"></div><div class="ring"></div><div class="core"></div><svg id="rlw" viewBox="0 0 76 76"><circle class="bg" cx="38" cy="38" r="33"/><circle class="fg" cx="38" cy="38" r="33" stroke-dasharray="207.3" stroke-dashoffset="0"/></svg><div id="rlt"></div></div>
@@ -259,7 +261,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 <div id="console" class="hidden"><div id="conMain"><div id="conLeft"><div id="conLog"></div><input id="conInput" autocomplete="off" spellcheck="false" placeholder="Enter access code or command"></div>
   <div id="dbg" class="hidden"><div class="tabs"><span data-tab="spawn" class="on">Spawn &amp; world</span><span data-tab="items">Items</span></div>
     <div id="dbgSpawn"></div><div id="dbgItems" class="hidden"></div><div class="hint">Click to use. Items: click gives 1, Shift+click gives 5. Hold Alt and move the mouse to turn the camera (V resets it).</div></div></div></div>
-<div id="hotbar" class="hidden"></div><div id="xpwrap" class="hidden"><span id="xplv">LV 1</span><div id="xpbar"><div id="xpfill"></div></div><span id="xpbadge" class="hidden"></span></div><div id="charPanel" class="hidden"><h3><span id="chHead">CHARACTER</span><span style="cursor:pointer" id="chClose">✕</span></h3><div id="chBody"><div id="chLeft"></div><div id="chRight"></div></div></div>
+<div id="hotbar" class="hidden"></div><div id="abilbar" class="hidden"></div><div id="xpwrap" class="hidden"><span id="xplv">LV 1</span><div id="xpbar"><div id="xpfill"></div></div><span id="xpbadge" class="hidden"></span></div><div id="charPanel" class="hidden"><h3><span id="chHead">CHARACTER</span><span style="cursor:pointer" id="chClose">✕</span></h3><div id="chBody"><div id="chLeft"></div><div id="chRight"></div></div></div>
 <div id="menu" class="overlay hidden"><div class="card">
   <h2>SUNDER</h2>
   <h4>Display</h4>
@@ -281,6 +283,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
   <div class="tag">You wake up in the forest with nothing. Not even clothes.</div>
   <div class="row"><label>Name</label><input id="cName" maxlength="16" placeholder="Your name"></div>
   <div class="row"><label>Server</label><input id="cServer" placeholder="ws://localhost:7777"></div>
+  <div class="row"><label>Race</label><div id="cRace" class="racechips"></div></div><div id="cRaceInfo"></div>
   <div class="row"><label>Skin</label><div class="swatches" id="cSkin"></div></div>
   <div class="row"><label>Hair</label><div class="swatches" id="cHair"></div></div>
   <div class="row"><label>Style</label><div style="display:flex;gap:6px"><span class="chip" data-hs="0">Short</span><span class="chip" data-hs="1">Long</span><span class="chip" data-hs="2">Bald</span><span class="chip" id="cBeard">Beard</span></div></div>
@@ -1367,6 +1370,7 @@ class Character {
     this.ai = null; this.lastHitBy = null; this.deadT = 0; this.pooled = false; this.bladePrev = { b: new V3(), t: new V3(), ok: false }; this.writheT = 0;
     this.ring = null; this.tele = null;
     this.armed = true; this.groundY = 0; this.gyS = 0; this.climbU = -1; this.climbData = null; this.rollU = -1; this.banding = false; this._rT = new V3(-1, 0, 0); this._fT = new V3(0, 0, 1);
+    this.race = o.race || null; this.wolf = !!o.wolf; this.sc = 1; this.wide = 1; this.applyRace(); this.hiddenFx = false;
     this.rebuild(); this.snap();
   }
   get mainDef() { return this.equip.main ? ITEMS[this.equip.main] : null; }
@@ -1376,9 +1380,21 @@ class Character {
   hasLeftHand() { return !this.missing.has('foreL') && !this.missing.has('armL'); }
   hasShield() { return !!(this.offDef && this.offDef.shield && this.offObj); }
   get reach() { const d = this.mainDef; return this.wtype() === 'melee' ? d.reach : 0.12; }
+  applyRace() { const R = this.race && SHARED.RACES[this.race]; this.sc = (R ? R.scale : 1) * (this.wolf ? 1.15 : 1); this.wide = R && R.wide || 1; }
+  setRace(race, wolf) { if (race === this.race && !!wolf === this.wolf) return; this.race = race; this.wolf = !!wolf; this.applyRace(); this.rebuild(); }
+  /* race features stuck on the head: elf and goblin ears, orc tusks, wolf ears and snout */
+  raceBits() {
+    const h = this.segs.head; if (!h) return; const R = this.race && SHARED.RACES[this.race]; const skinM = mat(this.wolf ? 0x3a3028 : this.app.skin, { rough: 0.8 });
+    if (this.wolf) { for (const s of [-1, 1]) { const e = mk(new THREE.ConeGeometry(0.035, 0.11, 4), skinM, s * 0.06, 0.26, -0.01); e.rotation.z = -s * 0.25; h.add(e); } const sn = mk(box(0.07, 0.06, 0.12), skinM, 0, 0.08, 0.13); h.add(sn); const no = mk(sph(0.018, 6), mat(0x111111), 0, 0.1, 0.19); h.add(no); return; }
+    if (R && R.ears) { const L = R.ears === 'long' ? 0.13 : 0.1; for (const s of [-1, 1]) { const e = mk(new THREE.ConeGeometry(0.022, L, 4), skinM, s * 0.12, 0.14, -0.01); e.rotation.z = -s * (R.ears === 'long' ? 1.05 : 1.4); h.add(e); } }
+    if (R && R.tusks) for (const s of [-1, 1]) { const t = mk(new THREE.ConeGeometry(0.011, 0.045, 5), mat(0xf0e8d0), s * 0.04, 0.035, 0.1); h.add(t); }
+  }
   computeLook() {
-    const L = { skin: this.app.skin, hair: this.app.hair, hairStyle: this.app.hairStyle, beard: this.app.beard, paint: { hips: 0x4a3a2a }, adds: {}, hideHair: false, hideFace: false };
+    const R = this.race && SHARED.RACES[this.race];
+    const L = { skin: this.wolf ? 0x4a3c32 : this.app.skin, hair: this.wolf ? 0x2a2420 : this.app.hair, hairStyle: this.wolf ? 1 : this.app.hairStyle, beard: this.wolf ? true : this.app.beard, paint: { hips: 0x4a3a2a }, adds: {}, hideHair: false, hideFace: false };
+
     for (const s of SLOT_ORDER) { const id = this.equip[s]; if (id && ITEMS[id]) applyItemLook(L, ITEMS[id]); }
+    if (R && R.legs) { L.paint.thigh = L.paint.shin = L.paint.hips = R.legs; L.paint.foot = 0x2a2018; }
     return L;
   }
   calcArmor() {
@@ -1392,10 +1408,11 @@ class Character {
     if (this.weaponObj) { this.scene.remove(this.weaponObj); this.weaponObj = null; }
     if (this.offObj) { this.scene.remove(this.offObj); this.offObj = null; }
     this.recalcMissing(); const L = this.computeLook();
-    for (const s in SEG_DEFS) { if (this.missingS.has(s)) continue; const g = buildSegment(s, L, false); this.scene.add(g); this.segs[s] = g; }
+    for (const s in SEG_DEFS) { if (this.missingS.has(s)) continue; const g = buildSegment(s, L, false); this.scene.add(g); this.segs[s] = g; if (this.sc !== 1 || this.wide !== 1) g.scale.set(this.sc * (s === 'torso' ? this.wide : 1), this.sc, this.sc * (s === 'torso' ? this.wide : 1)); }
+    this.raceBits();
     const md = this.mainDef;
-    if (md && this.hasRightHand() && !((md.wtype === 'bow' || md.wtype === 'xbow') && !this.hasLeftHand())) { this.weaponObj = buildItemModel(this.equip.main); this.scene.add(this.weaponObj); }
-    if (this.offDef && this.hasLeftHand() && !(md && md.twoH)) { this.offObj = buildItemModel(this.equip.off); this.scene.add(this.offObj); }
+    if (md && this.hasRightHand() && !((md.wtype === 'bow' || md.wtype === 'xbow') && !this.hasLeftHand())) { this.weaponObj = buildItemModel(this.equip.main); this.scene.add(this.weaponObj); if (this.sc !== 1) this.weaponObj.scale.setScalar(this.sc); }
+    if (this.offDef && this.hasLeftHand() && !(md && md.twoH)) { this.offObj = buildItemModel(this.equip.off); this.scene.add(this.offObj); if (this.sc !== 1) this.offObj.scale.setScalar(this.sc); }
     const back = this.equip.back && ITEMS[this.equip.back];
     if (back && back.cape) { if (!this.cape || this.cape.def !== back) { if (this.cape) this.cape.dispose(); this.cape = new Cape(this, back); } }
     else if (this.cape) { this.cape.dispose(); this.cape = null; }
@@ -1943,8 +1960,19 @@ class Character {
   applyCharred() { this.charred = true; this.eachMesh(m => { if (m.material !== MAT_ICE && !(m.material.metalness > 0.5)) m.material = MAT_CHAR; }); }
   /* ---------- render sync ---------- */
   syncJoints() { if (this.rag && (this.state === 'ragdoll' || this.state === 'dead')) for (const n in this.rag.pts) this.joints[n].copy(this.rag.pts[n].p); }
+  /* bigger and smaller races: draw from joints scaled around the feet (or the pelvis when ragdolled) */
+  scaledJoints() {
+    const J = this.joints, S = this._js || (this._js = {}), k = this.sc, rag = !(this.state === 'active' || this.state === 'getup' || this.state === 'kd' || this.state === 'down');
+    const ox = rag ? J.pelvis.x : this.pos.x, oz = rag ? J.pelvis.z : this.pos.z, oy = rag ? J.pelvis.y : (this.gyS || 0);
+    for (const n in J) { const v = S[n] || (S[n] = new V3()); v.set(ox + (J[n].x - ox) * k, oy + (J[n].y - oy) * k, oz + (J[n].z - oz) * k); } return S;
+  }
+  setHidden(on) {
+    if (this.hiddenFx === on) return; this.hiddenFx = on; const vis = !on || this.isPlayer;
+    for (const k in this.segs) this.segs[k].visible = vis; if (this.weaponObj) this.weaponObj.visible = vis; if (this.offObj) this.offObj.visible = vis; if (this.tag) this.tag.visible = vis; if (this.ring) this.ring.visible = vis; if (this.carryObj) this.carryObj.visible = vis; if (this.cape && this.cape.mesh) this.cape.mesh.visible = vis;
+    if (this.isPlayer) for (const k in this.segs) this.segs[k].traverse(o => { if (o.material && !o.material._hidClone) { o.material = o.material.clone(); o.material._hidClone = true; o.material.transparent = true; } if (o.material) o.material.opacity = on ? 0.3 : 1; });
+  }
   orient() {
-    if (this.gone) return; const J = this.joints; torsoFwd(J, _tf);
+    if (this.gone) return; const J = this.sc !== 1 ? this.scaledJoints() : this.joints; torsoFwd(J, _tf);
     for (const s in this.segs) { const d = SEG_DEFS[s]; segRef(s, J, _tf, _sr); orientTo(this.segs[s], J[d[0]], J[d[1]], _sr); }
     const active = this.state === 'active' || this.state === 'getup';
     const sheath = active && (this.armed === false || this.banding) && !this.preview;
@@ -1973,10 +2001,10 @@ class Character {
       if (active) orientTo(this.offObj, J.haL, _ta.copy(J.haL).add(this._tu), _tf);
       else if (J.haL && J.elL) orientTo(this.offObj, J.haL, _ta.copy(J.haL).add(_tb.subVectors(J.haL, J.elL)), UP);
     }
-    if (this.weaponObj) this.weaponObj.visible = sheath || !this.carry;
-    if (this.offObj) this.offObj.visible = sheath || !(this.carry && this.carry.type === 'log');
+    if (this.weaponObj) this.weaponObj.visible = (sheath || !this.carry) && !(this.hiddenFx && !this.isPlayer);
+    if (this.offObj) this.offObj.visible = (sheath || !(this.carry && this.carry.type === 'log')) && !(this.hiddenFx && !this.isPlayer);
     if (this.carryObj) { _ta.addVectors(J.haL, J.haR).multiplyScalar(0.5).addScaledVector(this._f, 0.06).addScaledVector(this._tu, 0.03); orientTo(this.carryObj, _ta, _tb.copy(_ta).add(this._tu), this._f); }
-    if (this.ring) { this.ring.position.set(this.pos.x, 0.02, this.pos.z); this.ring.visible = this.state !== 'ragdoll' && this.state !== 'dead'; }
+    if (this.ring) { this.ring.position.set(this.pos.x, 0.02, this.pos.z); this.ring.visible = this.state !== 'ragdoll' && this.state !== 'dead' && !(this.hiddenFx && !this.isPlayer); }
     if (this.tag) { this.tag.position.set(J.headTop.x, J.headTop.y + 0.42, J.headTop.z); }
   }
 }
@@ -2607,7 +2635,7 @@ function onLook(L) {
   }
   if (!e) {
     const isMe = L.id === Net.myId;
-    const c = new Character({ team: L.team, name: L.name, isPlayer: isMe, pos: new V3(L.x || 0, 0, L.z || 0), equip: Object.assign({}, L.equip), hp: 100, skin: L.app.skin, hair: L.app.hair, hairStyle: L.app.hairStyle, beard: L.app.beard, voice: L.kind === 'civ' ? rand(420, 680) : L.kind === 'zombie' ? rand(110, 170) : rand(260, 420) });
+    const c = new Character({ team: L.team, name: L.name, isPlayer: isMe, pos: new V3(L.x || 0, 0, L.z || 0), equip: Object.assign({}, L.equip), hp: 100, skin: L.app.skin, hair: L.app.hair, hairStyle: L.app.hairStyle, beard: L.app.beard, race: L.app.race, wolf: L.app.wolf, voice: L.kind === 'civ' ? rand(420, 680) : L.kind === 'zombie' ? rand(110, 170) : rand(260, 420) });
     c.net = true; c.alive = true; c.zombie = L.kind === 'zombie';
     e = { id: L.id, c, look: L, buf: [], flagged: false, seen: 0, hp: 100 };
     Net.chars.set(L.id, e);
@@ -2620,7 +2648,7 @@ function onLook(L) {
     return e;
   }
   const c = e.c; const eqChanged = JSON.stringify(c.equip) !== JSON.stringify(L.equip); const missChanged = JSON.stringify([...c.missing].sort()) !== JSON.stringify([...L.missing].sort());
-  e.look = L;
+  e.look = L; if ((L.app.race || null) !== c.race || !!L.app.wolf !== c.wolf) c.setRace(L.app.race || null, L.app.wolf);
   if (eqChanged || (missChanged && L.missing.length < c.missing.size)) { c.equip = Object.assign({}, L.equip); if (missChanged) { c.missing = new Set(L.missing); c.stumps = []; } c.rebuild(); }
   if (e.id === Net.myId) UI.refresh();
 }
@@ -2638,7 +2666,7 @@ function applyRow(e, r, isMe) {
     if (st === 'dead' && c.alive) c.die(); if (r[15] >= 0 && r[15] < 0.2 && c.bite < 0) c.bite = r[15];
     return;
   }
-  c.sleeping = !!(r[14] & 64); if (!isMe) c.swimming = !!(r[14] & 256); { const me2 = r[22] ? Net.chars.get(r[22]) : null; c.mountC = me2 && me2.c.beast ? me2.c : null; }
+  c.setHidden(!!(r[14] & 1024)); c.sleeping = !!(r[14] & 64); if (!isMe) c.swimming = !!(r[14] & 256); { const me2 = r[22] ? Net.chars.get(r[22]) : null; c.mountC = me2 && me2.c.beast ? me2.c : null; }
   c.vel.set(r[4], 0, r[5]);
   if (!isMe || st !== 'active' || c.state !== 'active') { c.pos.set(r[1], 0, r[2]); }
   if (!isMe) { c.yaw = r[3]; c.faceYaw = r[3]; c.aim.set(r[1] + Math.sin(r[3]) * 6, 1.25 + (r[16] || 0), r[2] + Math.cos(r[3]) * 6); }
@@ -2704,7 +2732,7 @@ function tryJump() {
     const L = SH.findLedge(c.pos.x, c.pos.z, Net.localY, fx, fz, standCandsC(c.pos.x, c.pos.z), freeAtC);
     if (L) { Net.climb = { cl: L, t: 0 }; Net.sta -= 10; c.combat.st = 'idle'; Net.localAtk = 0; SFX.climb(c.pos); return; }
   }
-  Net.localVy = SH.STA.jumpVel * (Net.you.carry && Net.you.carry.type === 'log' ? (Net.you.carry.n > 1 ? 0.45 : 0.6) : 1); Net.sta -= SH.STA.jump;
+  Net.localVy = SH.STA.jumpVel * (Net.you.carry && Net.you.carry.type === 'log' ? (Net.you.carry.n > 1 ? 0.45 : 0.6) : 1) * (1 + ((Level.p && Level.p.mods && Level.p.mods.jump) || 0)); Net.sta -= SH.STA.jump;
 }
 function tryRoll() {
   const c = me(); if (!c || c.state !== 'active' || !Net.you || Net.climb || Net.roll || legGone(c) || c.frozen > 0) return;
@@ -2825,6 +2853,7 @@ function onEvent(e) {
     case 'heal': { const t = Net.chars.get(e.id); if (!t) break; const c = t.c; if (e.from || e.band) { SFX.heal(c.joints.pelvis); for (let i = 0; i < (e.band ? 10 : 22); i++) FXS.spawn(c.joints.pelvis, rand(-0.6, 0.6), rand(0.6, 2.4), rand(-0.6, 0.6), e.band ? 0xf0e8d0 : 0x80ffb0, rand(0.35, 0.7), -1); const a = e.from && Net.chars.get(e.from); if (a && a !== t) { const A = a.c.joints.haR, B = c.joints.sternum; for (let i = 0; i < 16; i++) { const q = new V3().lerpVectors(A, B, i / 16); FXS.spawn(q, rand(-0.3, 0.3), rand(0.2, 1), rand(-0.3, 0.3), 0x80ffb0, rand(0.25, 0.45), -1); } } break; } c.missing.clear(); c.stumps = []; c.downed = false; c.rebuild(); if (c.state === 'ragdoll') c.getUp(); for (let i = 0; i < 24; i++) FXS.spawn(c.joints.pelvis, rand(-1, 1), rand(0.5, 3), rand(-1, 1), 0x80ffc0, rand(0.4, 0.9)); break; }
     case 'tp': { if (e.id === Net.myId) { Net.hist = []; Net.climb = null; Net.roll = null; } break; }
     case 'splash': { splashAt(e.x, e.z, !!e.big); break; }
+    case 'abil': Abil.fx(e); break;
     case 'lvlup': { const t = Net.chars.get(e.id); if (!t) break; const p = t.c.pos.clone(); p.y = GH(p.x, p.z) + 0.2; for (let i = 0; i < 60; i++) { const a = i / 60 * 6.28; FXS.spawn(p, Math.cos(a) * 2.2, rand(1.5, 4), Math.sin(a) * 2.2, pick([0xf3d998, 0xffe8a0, 0xffffff]), rand(0.8, 1.4), 1.5); } SFX.tone({ f: 523, f2: 1046, dur: 0.6, v: 0.25, type: 'triangle', pos: p }); SFX.tone({ f: 659, f2: 1318, dur: 0.7, v: 0.18, type: 'sine', pos: p, a: 0.08 }); if (e.id === Net.myId) feed(`Level ${e.lvl}! Press K to spend your point and draw a card.`, 'good'); break; }
     case 'zdust': { const p = new V3(e.x, GH(e.x, e.z) + (e.burn ? 1.0 : 0.15), e.z); if (e.burn) { fireBurst(p, 6, 1.2); for (let i = 0; i < 4; i++) FXS.spawn(p, rand(-0.6, 0.6), rand(1, 2.5), rand(-0.6, 0.6), 0x3a3632, rand(0.8, 1.4), -0.5); break; }
       for (let i = 0; i < (e.rise ? 26 : 16); i++) FXS.spawn(p, rand(-1.6, 1.6), rand(0.6, 2.8), rand(-1.6, 1.6), pick([0x4a3a28, 0x5a4a34, 0x2a2622]), rand(0.5, 1.1), 7);
@@ -2875,7 +2904,7 @@ function connect(url, name, app) {
   Net.url = url; Net.name = name; Net.app = app; UI.status('Connecting to ' + url + '…');
   let ws; try { ws = new WebSocket(url); } catch (err) { UI.status('Bad server address: ' + err.message, true); return; }
   Net.ws = ws;
-  ws.onopen = () => { send({ t: 'hello', name, protocol: SH.PROTOCOL, app }); };
+  ws.onopen = () => { send({ t: 'hello', name, protocol: SH.PROTOCOL, app, race: app.race }); };
   ws.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } try { onMsg(m); } catch (e) { console.error(e); } };
   ws.onclose = () => { const was = Net.connected; Net.connected = false; UI.disconnected(was ? 'Disconnected from the server.' : 'Could not reach the server at ' + url + '.'); };
   ws.onerror = () => { };
@@ -2897,7 +2926,7 @@ function onMsg(m) {
       for (const L of m.chars) onLook(L);
       UI.connected(); break;
     case 'you': {
-      const first = !Net.you || Net.myId !== m.id; Net.you = m; Net.admin = m.admin; Net.rl = m.rl ? { left: m.rl[0], total: m.rl[1], at: performance.now() / 1000 } : null;
+      const first = !Net.you || Net.myId !== m.id; Net.you = m; Net.admin = m.admin; Abil.onYou(m); Net.rl = m.rl ? { left: m.rl[0], total: m.rl[1], at: performance.now() / 1000 } : null;
       if (first) { Net.myId = m.id; const e = Net.chars.get(m.id); if (e) { G.player = e.c; e.c.isPlayer = true; if (e.c.ring) { e.c.scene.remove(e.c.ring); } addRing(e.c, 0xf3d998); refreshTag(e); } }
       UI.refresh(); if (!m.dead) UI.hideDeath(); break;
     }
@@ -3631,14 +3660,21 @@ const UI = {
     if (q.get('name')) prof.name = q.get('name'); if (q.get('server')) prof.server = q.get('server');
     $('cName').value = prof.name; $('cServer').value = prof.server;
     const sw = (el, list, key) => { el.innerHTML = list.map(c => `<span class="sw" data-c="${c}" style="background:#${c.toString(16).padStart(6, '0')}"></span>`).join(''); const mark = () => el.querySelectorAll('.sw').forEach(s => s.classList.toggle('on', +s.dataset.c === prof[key])); mark(); el.onclick = e => { const s = e.target.closest('.sw'); if (s) { prof[key] = +s.dataset.c; mark(); } }; };
-    sw($('cSkin'), SKINS, 'skin'); sw($('cHair'), HAIRS, 'hair');
+    if (!SH.RACES[prof.race]) prof.race = 'human';
+    const raceUI = () => { const R = SH.RACES[prof.race]; $('cRace').querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.race === prof.race));
+      const ab = R.abil.map(a => `<b>${SH.ABIL[a].name}</b>: ${SH.ABIL[a].desc}`).join('<br>'); const at = Object.keys(SH.ATTRS).map(k => `${SH.ATTRS[k].short} ${R.attrs[k]}`).join(' · ');
+      $('cRaceInfo').innerHTML = `<b>${R.name}</b>: ${R.desc}<br><span class="ra">${at}${SH.describeMods(R.mods) ? ' · ' + SH.describeMods(R.mods) : ''}</span><br>${ab}<br><span style="color:var(--dim)">A name keeps the race it first plays as.</span>`;
+      const skins = R.skins || SKINS; if (!skins.includes(prof.skin)) prof.skin = skins[0]; sw($('cSkin'), skins, 'skin'); };
+    $('cRace').innerHTML = Object.keys(SH.RACES).map(k => `<span class="chip" data-race="${k}">${SH.RACES[k].name}</span>`).join('');
+    $('cRace').querySelectorAll('.chip').forEach(c => c.onclick = () => { prof.race = c.dataset.race; raceUI(); });
+    sw($('cSkin'), SKINS, 'skin'); sw($('cHair'), HAIRS, 'hair'); raceUI();
     const chips = () => { document.querySelectorAll('[data-hs]').forEach(c => c.classList.toggle('on', +c.dataset.hs === prof.hairStyle)); $('cBeard').classList.toggle('on', !!prof.beard); }; chips();
     document.querySelectorAll('[data-hs]').forEach(c => c.onclick = () => { prof.hairStyle = +c.dataset.hs; chips(); }); $('cBeard').onclick = () => { prof.beard = !prof.beard; chips(); };
     const go = () => {
       prof.name = $('cName').value.trim() || 'Wanderer'; prof.server = $('cServer').value.trim() || 'ws://localhost:7777';
       if (!/^wss?:\/\//.test(prof.server)) prof.server = 'ws://' + prof.server;
       try { localStorage.setItem('sunder.profile', JSON.stringify(prof)); } catch (e) { }
-      SFX.init(); connect(prof.server, prof.name, { skin: prof.skin, hair: prof.hair, hairStyle: prof.hairStyle, beard: prof.beard });
+      SFX.init(); connect(prof.server, prof.name, { skin: prof.skin, hair: prof.hair, hairStyle: prof.hairStyle, beard: prof.beard, race: prof.race });
     };
     $('cGo').onclick = go; [$('cName'), $('cServer')].forEach(el => el.addEventListener('keydown', e => { if (e.key === 'Enter') go(); e.stopPropagation(); }));
   },
@@ -3987,6 +4023,7 @@ addEventListener('keydown', e => {
     case 'KeyV': G.camYaw = 0; break;
     case 'KeyM': Social.toggleMap(); break;
     case 'KeyK': Level.toggle(); break;
+    case 'KeyZ': Abil.use(0); break; case 'KeyX': Abil.use(1); break; case 'KeyT': Abil.use(2); break;
     case 'KeyR': if (y && y.dead) send({ t: 'respawn' }); else if (Build.type) Build.turn(); else Net.rHold = 0.0001; break;
     case 'ControlLeft': case 'ControlRight': { const t = performance.now(); if (t - (Net.ctrlT || 0) < 300) { tryRoll(); Net.ctrlT = 0; } else Net.ctrlT = t; break; }
     case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': case 'Digit5': case 'Digit6': case 'Digit7': case 'Digit8': Hotbar.use(+e.code.slice(5) - 1); break;
@@ -4156,9 +4193,11 @@ const Level = {
   toggle(on) { this.open = on === undefined ? !this.open : on; $('charPanel').classList.toggle('hidden', !this.open); if (this.open) { Input.lDown = Input.rDown = false; this.render(); } },
   render() {
     const p = this.p; if (!p) return; const A = SH.ATTRS, cls = p.cls && SH.CLASSES[p.cls];
-    $('chHead').innerHTML = `<b>Level ${p.lvl}</b>${cls ? ' ' + cls.name : ''} <span class="dim">${p.max ? 'max level' : `${p.xp} / ${p.need} XP`}</span>`;
+    const RC = SH.RACES[p.race] || SH.RACES.human;
+    $('chHead').innerHTML = `<b>Level ${p.lvl}</b> ${RC.name}${cls ? ' ' + cls.name : ''} <span class="dim">${p.max ? 'max level' : `${p.xp} / ${p.need} XP`}</span>`;
     let h = `<div class="chsec">ATTRIBUTES ${p.pts ? `<span class="pts">${p.pts} point${p.pts > 1 ? 's' : ''} to spend</span>` : ''}</div>`;
     for (const k in A) { const v = p.attrs[k], d = v - SH.BASE_ATTR; h += `<div class="attr" title="${escH(A[k].desc)}"><span class="an">${A[k].short}</span><span class="av">${v}</span>${p.pts ? `<button class="mini plus" data-attr="${k}">+</button>` : '<span class="plus"></span>'}<span class="ad">${escH(SH.describeMods(Object.fromEntries(Object.entries(A[k].per).map(([q, x]) => [q, x]))))} per point</span></div>`; }
+    h += `<div class="chsec">ABILITIES</div><div class="bon" style="color:#e8e0cc">${SH.abilSlots(p).map((a, i) => a ? `<kbd>${'ZXT'[i]}</kbd> <b>${escH(SH.ABIL[a].name)}</b> <span class="dim">${escH(SH.ABIL[a].desc)} (${SH.ABIL[a].cd} s)</span>` : (i === 0 ? '<kbd>Z</kbd> <span class="dim">Choose a class to unlock: Second Wind, Vanish or Teleport.</span>' : '')).filter(Boolean).join('<br>')}</div>`;
     h += `<div class="chsec">YOUR BONUSES</div><div class="bon">${escH(SH.describeMods(p.mods)) || '<span class="dim">None yet</span>'}</div>`;
     const owned = {}; for (const id of p.cards) owned[id] = (owned[id] || 0) + 1;
     h += `<div class="chsec">CARDS</div><div class="owned">${Object.keys(owned).length ? Object.entries(owned).map(([id, n]) => `<span class="oc" title="${escH(SH.CARDS[id].desc)}">${escH(SH.CARDS[id].name)}${n > 1 ? ' ×' + n : ''}</span>`).join('') : '<span class="dim">No cards yet. You draw one each level.</span>'}</div>`;
@@ -4169,9 +4208,9 @@ const Level = {
       const up = new Map(hand.up); const flipsLeft = hand.cls ? 0 : SH.XPL.flips - hand.up.length;
       d += `<div class="chsec">${hand.cls ? 'CHOOSE YOUR CLASS' : flipsLeft ? `TURN OVER ${flipsLeft} MORE CARD${flipsLeft > 1 ? 'S' : ''}` : 'CHOOSE ONE CARD'}</div><div class="hand">`;
       for (let i = 0; i < hand.n; i++) { const id = up.get(i);
-        if (!id) { d += `<div class="card back ${flipsLeft ? 'can' : ''}" data-flip="${i}"><div class="sig">✦</div><div class="cb">${flipsLeft ? 'Turn over' : ''}</div></div>`; continue; }
+        if (!id) { d += `<div class="dcard back ${flipsLeft ? 'can' : ''}" data-flip="${i}"><div class="sig">✦</div><div class="cb">${flipsLeft ? 'Turn over' : ''}</div></div>`; continue; }
         const C = hand.cls ? SH.CLASSES[id] : SH.CARDS[id]; const n = hand.cls ? 0 : p.cards.filter(x => x === id).length;
-        d += `<div class="card face ${hand.cls ? 'cls cls-' + id : 'deck-' + C.deck}"><div class="ct">${escH(C.name)}</div><div class="cd">${escH(hand.cls ? C.desc + ' Class bonus: ' + SH.describeMods(C.mods) + '.' : C.desc)}</div>${n ? `<div class="have">You have ${n}</div>` : ''}<button class="mini" data-pick="${i}" ${!hand.cls && flipsLeft ? 'disabled' : ''}>Choose</button></div>`; }
+        d += `<div class="dcard face ${hand.cls ? 'cls cls-' + id : 'deck-' + C.deck}"><div class="ct">${escH(C.name)}</div><div class="cd">${escH(hand.cls ? C.desc + ' Class bonus: ' + SH.describeMods(C.mods) + '.' : C.desc)}</div>${n ? `<div class="have">You have ${n}</div>` : ''}<button class="mini" data-pick="${i}" ${!hand.cls && flipsLeft ? 'disabled' : ''}>Choose</button></div>`; }
       d += '</div>';
     } else if (p.draws > 0) d += `<div class="chsec">CARD DRAW</div><div class="drawrow"><button id="chDraw">${p.cls ? `Draw ${SH.XPL.handSize} cards` : 'Choose a class'}</button><span class="dim">${p.draws} draw${p.draws > 1 ? 's' : ''} waiting${p.cls ? ` · turn over ${SH.XPL.flips}, keep 1` : ''}</span></div>`;
     else d += `<div class="chsec">CARD DRAW</div><div class="dim" style="padding:6px 0">${p.cls ? `You draw from the ${SH.CLASSES[p.cls].name.toLowerCase()} deck each time you level up.` : 'At level 2 you choose a class: Fighter, Ranger or Mage.'}</div>`;
@@ -4188,6 +4227,37 @@ const Level = {
   }
 };
 Level.init();
+
+/* ================= ABILITIES: Z = class, X / T = race ================= */
+const ABIL_ICON = { second_wind: '❤', vanish: '◌', blink: '✧', resolve: '⛨', elf_focus: '➶', stoneskin: '⬢', orc_str: '✊', orc_tough: '⛊', scurry: '»', lucky: '☘', slam: '✺', charge: '⇶', shed: '♲', leap: '⤴', stench: '☁', deathsdoor: '☠', bite: '⩔', consume: '♨', wolf: '☾', howl: '◖' };
+const Abil = {
+  slots: [null, null, null], at: 0, night: false,
+  onYou(m) { this.slots = m.ab || [null, null, null]; this.at = performance.now() / 1000; this.night = !!m.night; this.render(true); },
+  use(i) { if (!Net.you || Net.you.dead || G.invOpen) return; send({ t: 'abil', slot: i }); },
+  render(full) {
+    const bar = $('abilbar'); if (!Net.you) return; bar.classList.remove('hidden'); const keys = ['Z', 'X', 'T'], el = performance.now() / 1000 - this.at;
+    if (full || bar.children.length !== 3) bar.innerHTML = this.slots.map((s, i) => { if (!s) return `<div class="ab empty" title="${i === 0 ? 'Choose a class (K) to unlock a class ability' : 'No ability'}"><kbd>${keys[i]}</kbd></div>`; const A = SH.ABIL[s[0]]; return `<div class="ab" data-i="${i}" title="${escH(A.name + ': ' + A.desc + ' Cooldown ' + A.cd + ' s.')}"><kbd>${keys[i]}</kbd><span><span style="font-size:17px">${ABIL_ICON[s[0]] || '•'}</span><br>${escH(A.name)}</span><div class="cdv"></div><span class="cdt"></span></div>`; }).join('');
+    this.slots.forEach((s, i) => { if (!s) return; const d = bar.children[i]; const A = SH.ABIL[s[0]], left = Math.max(0, s[1] - el); d.classList.toggle('night', !!A.night && !this.night); const cv = d.querySelector('.cdv'); cv.style.height = (left > 0 ? left / A.cd * 100 : 0) + '%'; cv.style.top = 'auto'; d.querySelector('.cdt').textContent = left > 0 ? Math.ceil(left) : ''; });
+  },
+  fx(e) {
+    const t = Net.chars.get(e.id); const p = t ? t.c.pos.clone() : new V3(e.x || 0, 0, e.z || 0); p.y = GH(p.x, p.z) + 0.1; const me = e.id === Net.myId;
+    switch (e.a) {
+      case 'second_wind': case 'shed': case 'resolve': for (let i = 0; i < 30; i++) FXS.spawn(p.clone().add(new V3(rand(-0.4, 0.4), rand(0.2, 1.6), rand(-0.4, 0.4))), 0, rand(0.6, 1.6), 0, e.a === 'resolve' ? 0xf3d998 : 0x8ae07a, rand(0.6, 1.1)); SFX.tone({ f: 330, f2: 660, dur: 0.5, v: 0.2, type: 'triangle', pos: p }); break;
+      case 'vanish': Smoke.plume(p.clone().setY(p.y + 0.8), new V3(0, 0.3, 0), 0.6, 10); SFX.whoosh(p); break;
+      case 'unhide': for (let i = 0; i < 14; i++) FXS.spawn(p.clone().setY(p.y + 1), rand(-1, 1), rand(0, 1), rand(-1, 1), 0xd8d4cc, 0.5); break;
+      case 'blinkout': { const q = new V3(e.x, GH(e.x, e.z) + 1, e.z); for (let i = 0; i < 30; i++) FXS.spawn(q, rand(-1.5, 1.5), rand(-1, 2), rand(-1.5, 1.5), 0x9ab8ff, rand(0.3, 0.7)); SFX.zap(q); break; }
+      case 'blink': for (let i = 0; i < 30; i++) FXS.spawn(p.clone().setY(p.y + 1), rand(-1.5, 1.5), rand(-1, 2), rand(-1.5, 1.5), 0x9ab8ff, rand(0.3, 0.7)); break;
+      case 'slam': { const q = new V3(e.x, GH(e.x, e.z) + 0.1, e.z); SFX.boom(q); G.shake = Math.max(G.shake, me ? 0.4 : 0.2); for (let i = 0; i < 60; i++) { const a = i / 60 * 6.28; FXS.spawn(q, Math.cos(a) * e.r * 2.2, rand(0.5, 1.5), Math.sin(a) * e.r * 2.2, pick([0x6a5a40, 0x8a7a5a, 0x4a3a28]), rand(0.5, 0.9), 4); } Decals.add && Decals.add(e.x, e.z, e.r * 0.5, 0x2a2218, 0.006); break; }
+      case 'stench': { const q = new V3(e.x, GH(e.x, e.z) + 0.6, e.z); for (let i = 0; i < 26; i++) { const pq = q.clone().add(new V3(rand(-2.5, 2.5), rand(0, 1.2), rand(-2.5, 2.5))); Smoke.puff(pq, rand(-0.3, 0.3), rand(0.1, 0.4), rand(-0.3, 0.3), rand(1.2, 2.2), rand(2.5, 4), 0.55); } SFX.noise({ dur: 1.2, f: 180, f2: 90, q: 0.8, v: 0.4, pos: q, a: 0.2 }); break; }
+      case 'howl': case 'wolf': SFX.tone({ f: 260, f2: 520, dur: 0.6, v: 0.3, type: 'sawtooth', pos: p, a: 0.15 }); setTimeout(() => SFX.tone({ f: 520, f2: 300, dur: 1.4, v: 0.25, type: 'sawtooth', pos: p, a: 0.05 }), 550); if (me) G.shake = Math.max(G.shake, 0.15); break;
+      case 'bite': { const v = Net.chars.get(e.t); if (v) { const q = v.c.joints.neck.clone(); SFX.squish(q); Blood.burst(q, new V3(0, 1, 0), 26, 1.6); } break; }
+      case 'consume': { const q = new V3(e.x, GH(e.x, e.z) + 0.3, e.z); SFX.squish(q); Blood.burst(q, new V3(0, 1, 0), 30, 1.2); for (let i = 0; i < 20; i++) FXS.spawn(q, (p.x - q.x) * 2 + rand(-0.3, 0.3), rand(0.5, 1.5), (p.z - q.z) * 2 + rand(-0.3, 0.3), 0xb01818, rand(0.4, 0.7)); break; }
+      case 'charge': case 'leap': for (let i = 0; i < 20; i++) FXS.spawn(p, rand(-1.5, 1.5), rand(0.3, 1.5), rand(-1.5, 1.5), pick([0x6a5a40, 0x8a7a5a]), rand(0.4, 0.8), 4); SFX.whoosh(p); break;
+      default: for (let i = 0; i < 16; i++) FXS.spawn(p.clone().setY(p.y + 1), rand(-1, 1), rand(0, 1.5), rand(-1, 1), 0xf3d998, rand(0.4, 0.8));
+    }
+  }
+};
+setInterval(() => { if (Net.you) Abil.render(false); }, 200);
 
 </script>
 </body>

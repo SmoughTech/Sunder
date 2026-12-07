@@ -259,7 +259,7 @@ function onLook(L) {
   }
   if (!e) {
     const isMe = L.id === Net.myId;
-    const c = new Character({ team: L.team, name: L.name, isPlayer: isMe, pos: new V3(L.x || 0, 0, L.z || 0), equip: Object.assign({}, L.equip), hp: 100, skin: L.app.skin, hair: L.app.hair, hairStyle: L.app.hairStyle, beard: L.app.beard, voice: L.kind === 'civ' ? rand(420, 680) : L.kind === 'zombie' ? rand(110, 170) : rand(260, 420) });
+    const c = new Character({ team: L.team, name: L.name, isPlayer: isMe, pos: new V3(L.x || 0, 0, L.z || 0), equip: Object.assign({}, L.equip), hp: 100, skin: L.app.skin, hair: L.app.hair, hairStyle: L.app.hairStyle, beard: L.app.beard, race: L.app.race, wolf: L.app.wolf, voice: L.kind === 'civ' ? rand(420, 680) : L.kind === 'zombie' ? rand(110, 170) : rand(260, 420) });
     c.net = true; c.alive = true; c.zombie = L.kind === 'zombie';
     e = { id: L.id, c, look: L, buf: [], flagged: false, seen: 0, hp: 100 };
     Net.chars.set(L.id, e);
@@ -272,7 +272,7 @@ function onLook(L) {
     return e;
   }
   const c = e.c; const eqChanged = JSON.stringify(c.equip) !== JSON.stringify(L.equip); const missChanged = JSON.stringify([...c.missing].sort()) !== JSON.stringify([...L.missing].sort());
-  e.look = L;
+  e.look = L; if ((L.app.race || null) !== c.race || !!L.app.wolf !== c.wolf) c.setRace(L.app.race || null, L.app.wolf);
   if (eqChanged || (missChanged && L.missing.length < c.missing.size)) { c.equip = Object.assign({}, L.equip); if (missChanged) { c.missing = new Set(L.missing); c.stumps = []; } c.rebuild(); }
   if (e.id === Net.myId) UI.refresh();
 }
@@ -290,7 +290,7 @@ function applyRow(e, r, isMe) {
     if (st === 'dead' && c.alive) c.die(); if (r[15] >= 0 && r[15] < 0.2 && c.bite < 0) c.bite = r[15];
     return;
   }
-  c.sleeping = !!(r[14] & 64); if (!isMe) c.swimming = !!(r[14] & 256); { const me2 = r[22] ? Net.chars.get(r[22]) : null; c.mountC = me2 && me2.c.beast ? me2.c : null; }
+  c.setHidden(!!(r[14] & 1024)); c.sleeping = !!(r[14] & 64); if (!isMe) c.swimming = !!(r[14] & 256); { const me2 = r[22] ? Net.chars.get(r[22]) : null; c.mountC = me2 && me2.c.beast ? me2.c : null; }
   c.vel.set(r[4], 0, r[5]);
   if (!isMe || st !== 'active' || c.state !== 'active') { c.pos.set(r[1], 0, r[2]); }
   if (!isMe) { c.yaw = r[3]; c.faceYaw = r[3]; c.aim.set(r[1] + Math.sin(r[3]) * 6, 1.25 + (r[16] || 0), r[2] + Math.cos(r[3]) * 6); }
@@ -356,7 +356,7 @@ function tryJump() {
     const L = SH.findLedge(c.pos.x, c.pos.z, Net.localY, fx, fz, standCandsC(c.pos.x, c.pos.z), freeAtC);
     if (L) { Net.climb = { cl: L, t: 0 }; Net.sta -= 10; c.combat.st = 'idle'; Net.localAtk = 0; SFX.climb(c.pos); return; }
   }
-  Net.localVy = SH.STA.jumpVel * (Net.you.carry && Net.you.carry.type === 'log' ? (Net.you.carry.n > 1 ? 0.45 : 0.6) : 1); Net.sta -= SH.STA.jump;
+  Net.localVy = SH.STA.jumpVel * (Net.you.carry && Net.you.carry.type === 'log' ? (Net.you.carry.n > 1 ? 0.45 : 0.6) : 1) * (1 + ((Level.p && Level.p.mods && Level.p.mods.jump) || 0)); Net.sta -= SH.STA.jump;
 }
 function tryRoll() {
   const c = me(); if (!c || c.state !== 'active' || !Net.you || Net.climb || Net.roll || legGone(c) || c.frozen > 0) return;
@@ -477,6 +477,7 @@ function onEvent(e) {
     case 'heal': { const t = Net.chars.get(e.id); if (!t) break; const c = t.c; if (e.from || e.band) { SFX.heal(c.joints.pelvis); for (let i = 0; i < (e.band ? 10 : 22); i++) FXS.spawn(c.joints.pelvis, rand(-0.6, 0.6), rand(0.6, 2.4), rand(-0.6, 0.6), e.band ? 0xf0e8d0 : 0x80ffb0, rand(0.35, 0.7), -1); const a = e.from && Net.chars.get(e.from); if (a && a !== t) { const A = a.c.joints.haR, B = c.joints.sternum; for (let i = 0; i < 16; i++) { const q = new V3().lerpVectors(A, B, i / 16); FXS.spawn(q, rand(-0.3, 0.3), rand(0.2, 1), rand(-0.3, 0.3), 0x80ffb0, rand(0.25, 0.45), -1); } } break; } c.missing.clear(); c.stumps = []; c.downed = false; c.rebuild(); if (c.state === 'ragdoll') c.getUp(); for (let i = 0; i < 24; i++) FXS.spawn(c.joints.pelvis, rand(-1, 1), rand(0.5, 3), rand(-1, 1), 0x80ffc0, rand(0.4, 0.9)); break; }
     case 'tp': { if (e.id === Net.myId) { Net.hist = []; Net.climb = null; Net.roll = null; } break; }
     case 'splash': { splashAt(e.x, e.z, !!e.big); break; }
+    case 'abil': Abil.fx(e); break;
     case 'lvlup': { const t = Net.chars.get(e.id); if (!t) break; const p = t.c.pos.clone(); p.y = GH(p.x, p.z) + 0.2; for (let i = 0; i < 60; i++) { const a = i / 60 * 6.28; FXS.spawn(p, Math.cos(a) * 2.2, rand(1.5, 4), Math.sin(a) * 2.2, pick([0xf3d998, 0xffe8a0, 0xffffff]), rand(0.8, 1.4), 1.5); } SFX.tone({ f: 523, f2: 1046, dur: 0.6, v: 0.25, type: 'triangle', pos: p }); SFX.tone({ f: 659, f2: 1318, dur: 0.7, v: 0.18, type: 'sine', pos: p, a: 0.08 }); if (e.id === Net.myId) feed(`Level ${e.lvl}! Press K to spend your point and draw a card.`, 'good'); break; }
     case 'zdust': { const p = new V3(e.x, GH(e.x, e.z) + (e.burn ? 1.0 : 0.15), e.z); if (e.burn) { fireBurst(p, 6, 1.2); for (let i = 0; i < 4; i++) FXS.spawn(p, rand(-0.6, 0.6), rand(1, 2.5), rand(-0.6, 0.6), 0x3a3632, rand(0.8, 1.4), -0.5); break; }
       for (let i = 0; i < (e.rise ? 26 : 16); i++) FXS.spawn(p, rand(-1.6, 1.6), rand(0.6, 2.8), rand(-1.6, 1.6), pick([0x4a3a28, 0x5a4a34, 0x2a2622]), rand(0.5, 1.1), 7);
@@ -527,7 +528,7 @@ function connect(url, name, app) {
   Net.url = url; Net.name = name; Net.app = app; UI.status('Connecting to ' + url + '…');
   let ws; try { ws = new WebSocket(url); } catch (err) { UI.status('Bad server address: ' + err.message, true); return; }
   Net.ws = ws;
-  ws.onopen = () => { send({ t: 'hello', name, protocol: SH.PROTOCOL, app }); };
+  ws.onopen = () => { send({ t: 'hello', name, protocol: SH.PROTOCOL, app, race: app.race }); };
   ws.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } try { onMsg(m); } catch (e) { console.error(e); } };
   ws.onclose = () => { const was = Net.connected; Net.connected = false; UI.disconnected(was ? 'Disconnected from the server.' : 'Could not reach the server at ' + url + '.'); };
   ws.onerror = () => { };
@@ -549,7 +550,7 @@ function onMsg(m) {
       for (const L of m.chars) onLook(L);
       UI.connected(); break;
     case 'you': {
-      const first = !Net.you || Net.myId !== m.id; Net.you = m; Net.admin = m.admin; Net.rl = m.rl ? { left: m.rl[0], total: m.rl[1], at: performance.now() / 1000 } : null;
+      const first = !Net.you || Net.myId !== m.id; Net.you = m; Net.admin = m.admin; Abil.onYou(m); Net.rl = m.rl ? { left: m.rl[0], total: m.rl[1], at: performance.now() / 1000 } : null;
       if (first) { Net.myId = m.id; const e = Net.chars.get(m.id); if (e) { G.player = e.c; e.c.isPlayer = true; if (e.c.ring) { e.c.scene.remove(e.c.ring); } addRing(e.c, 0xf3d998); refreshTag(e); } }
       UI.refresh(); if (!m.dead) UI.hideDeath(); break;
     }

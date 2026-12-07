@@ -198,14 +198,21 @@ const UI = {
     if (q.get('name')) prof.name = q.get('name'); if (q.get('server')) prof.server = q.get('server');
     $('cName').value = prof.name; $('cServer').value = prof.server;
     const sw = (el, list, key) => { el.innerHTML = list.map(c => `<span class="sw" data-c="${c}" style="background:#${c.toString(16).padStart(6, '0')}"></span>`).join(''); const mark = () => el.querySelectorAll('.sw').forEach(s => s.classList.toggle('on', +s.dataset.c === prof[key])); mark(); el.onclick = e => { const s = e.target.closest('.sw'); if (s) { prof[key] = +s.dataset.c; mark(); } }; };
-    sw($('cSkin'), SKINS, 'skin'); sw($('cHair'), HAIRS, 'hair');
+    if (!SH.RACES[prof.race]) prof.race = 'human';
+    const raceUI = () => { const R = SH.RACES[prof.race]; $('cRace').querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.race === prof.race));
+      const ab = R.abil.map(a => `<b>${SH.ABIL[a].name}</b>: ${SH.ABIL[a].desc}`).join('<br>'); const at = Object.keys(SH.ATTRS).map(k => `${SH.ATTRS[k].short} ${R.attrs[k]}`).join(' · ');
+      $('cRaceInfo').innerHTML = `<b>${R.name}</b>: ${R.desc}<br><span class="ra">${at}${SH.describeMods(R.mods) ? ' · ' + SH.describeMods(R.mods) : ''}</span><br>${ab}<br><span style="color:var(--dim)">A name keeps the race it first plays as.</span>`;
+      const skins = R.skins || SKINS; if (!skins.includes(prof.skin)) prof.skin = skins[0]; sw($('cSkin'), skins, 'skin'); };
+    $('cRace').innerHTML = Object.keys(SH.RACES).map(k => `<span class="chip" data-race="${k}">${SH.RACES[k].name}</span>`).join('');
+    $('cRace').querySelectorAll('.chip').forEach(c => c.onclick = () => { prof.race = c.dataset.race; raceUI(); });
+    sw($('cSkin'), SKINS, 'skin'); sw($('cHair'), HAIRS, 'hair'); raceUI();
     const chips = () => { document.querySelectorAll('[data-hs]').forEach(c => c.classList.toggle('on', +c.dataset.hs === prof.hairStyle)); $('cBeard').classList.toggle('on', !!prof.beard); }; chips();
     document.querySelectorAll('[data-hs]').forEach(c => c.onclick = () => { prof.hairStyle = +c.dataset.hs; chips(); }); $('cBeard').onclick = () => { prof.beard = !prof.beard; chips(); };
     const go = () => {
       prof.name = $('cName').value.trim() || 'Wanderer'; prof.server = $('cServer').value.trim() || 'ws://localhost:7777';
       if (!/^wss?:\/\//.test(prof.server)) prof.server = 'ws://' + prof.server;
       try { localStorage.setItem('sunder.profile', JSON.stringify(prof)); } catch (e) { }
-      SFX.init(); connect(prof.server, prof.name, { skin: prof.skin, hair: prof.hair, hairStyle: prof.hairStyle, beard: prof.beard });
+      SFX.init(); connect(prof.server, prof.name, { skin: prof.skin, hair: prof.hair, hairStyle: prof.hairStyle, beard: prof.beard, race: prof.race });
     };
     $('cGo').onclick = go; [$('cName'), $('cServer')].forEach(el => el.addEventListener('keydown', e => { if (e.key === 'Enter') go(); e.stopPropagation(); }));
   },
@@ -554,6 +561,7 @@ addEventListener('keydown', e => {
     case 'KeyV': G.camYaw = 0; break;
     case 'KeyM': Social.toggleMap(); break;
     case 'KeyK': Level.toggle(); break;
+    case 'KeyZ': Abil.use(0); break; case 'KeyX': Abil.use(1); break; case 'KeyT': Abil.use(2); break;
     case 'KeyR': if (y && y.dead) send({ t: 'respawn' }); else if (Build.type) Build.turn(); else Net.rHold = 0.0001; break;
     case 'ControlLeft': case 'ControlRight': { const t = performance.now(); if (t - (Net.ctrlT || 0) < 300) { tryRoll(); Net.ctrlT = 0; } else Net.ctrlT = t; break; }
     case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': case 'Digit5': case 'Digit6': case 'Digit7': case 'Digit8': Hotbar.use(+e.code.slice(5) - 1); break;

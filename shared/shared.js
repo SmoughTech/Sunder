@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 19;
+  const PROTOCOL = 20;
   const INV_SIZE = 24;
   const HALF = 150;           // world is 300 x 300 m
   const SPAWN_R = 12;         // clear area around the origin
@@ -731,7 +731,8 @@
     scholar: { deck: 'mage', name: 'Scholar', mods: { xp: 0.15 } }, ward: { deck: 'mage', name: 'Arcane Ward', mods: { res: 0.06, mana: 0.1 } },
     battlemage: { deck: 'mage', name: 'Battle Mage', mods: { melee: 0.1, magic: 0.08 } }, ley: { deck: 'mage', name: 'Leyline', mods: { mana: 0.12, cdr: 0.06 } }
   };
-  const describeMods = m => Object.entries(m || {}).filter(([k, v]) => v && MOD_TEXT[k]).map(([k, v]) => { const [t, u] = MOD_TEXT[k]; return (v > 0 ? '+' : '') + (u === '%' ? Math.round(v * 100) + '%' : Math.round(v)) + ' ' + t; }).join(', ');
+  const MOD_NEG = { res: 'more damage taken', bleed: 'faster bleeding', hunger: 'faster hunger', block: 'costlier blocking', cost: 'costlier spells', cdr: 'longer spell cooldowns', sprint: 'costlier sprinting and rolling', price: 'pricier recruiting', flag: 'longer criminal flag', hold: 'more stamina to hold a drawn bow', keep: 'fewer arrows recovered', frost: 'shorter freezes', evade: 'chance to evade hits' };
+  const describeMods = m => Object.entries(m || {}).filter(([k, v]) => Math.abs(v) > 1e-9 && MOD_TEXT[k]).map(([k, v]) => { const [t, u] = MOD_TEXT[k], neg = v < 0 && MOD_NEG[k]; const n = u === '%' ? Math.round(Math.abs(v) * 100) + '%' : Math.round(Math.abs(v)); return (neg ? '+' : v > 0 ? '+' : '-') + n + ' ' + (neg || t); }).join(', ');
   for (const id in CARDS) CARDS[id].desc = describeMods(CARDS[id].mods);
   const XPL = { max: 40, need: L => Math.round(80 * Math.pow(L, 1.6)), handSize: 5, flips: 3,
     kill: { bandit: 30, archer: 30, mage: 40, guard: 35, knight: 400, zombie: 18, civ: 5, player: 60, rabbit: 4, chicken: 3, deer: 10, horse: 12, lion: 40, boss: 400 },
@@ -744,7 +745,53 @@
     if (m.res) m.res = Math.min(0.6, m.res); if (m.cdr) m.cdr = Math.min(0.6, m.cdr); if (m.cost) m.cost = Math.min(0.7, m.cost); if (m.shield) m.shield = Math.min(0.5, m.shield);
     return m;
   }
-  const SHARED = { MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  /* ---------------- races and abilities ---------------- */
+  Object.assign(MOD_TEXT, { evade: ['chance to evade hits', '%'], regen: ['health per second', ''], jump: ['jump height', '%'], weak: ['less damage dealt', '%'] });
+  const RACES = {
+    human: { name: 'Human', attrs: { str: 5, con: 5, dex: 5, int: 5, wis: 5, chr: 5 }, mods: { xp: 0.1 }, scale: 1, abil: ['resolve'], desc: 'Adaptable and quick to learn. +10% XP.' },
+    elf: { name: 'Elf', attrs: { str: 4, con: 4, dex: 7, int: 5, wis: 5, chr: 5 }, mods: { draw: 0.1, speed: 0.03 }, scale: 1.06, ears: 'long', skins: [0xf3dcc8, 0xe8d0b4, 0xd9bc98, 0xc8b49c], abil: ['elf_focus'], desc: 'Graceful archers with sharp eyes.' },
+    dwarf: { name: 'Dwarf', attrs: { str: 6, con: 7, dex: 4, int: 5, wis: 5, chr: 3 }, mods: { res: 0.06, kdres: 0.25, speed: -0.04 }, scale: 0.82, wide: 1.18, skins: [0xe8b8a0, 0xd8a088, 0xc08870, 0x9a6a50], abil: ['stoneskin'], desc: 'Short, broad and hard to knock over.' },
+    orc: { name: 'Orc', attrs: { str: 8, con: 7, dex: 4, int: 3, wis: 4, chr: 4 }, mods: { melee: 0.05 }, scale: 1.1, wide: 1.1, tusks: 1, skins: [0x6a8a4a, 0x5a7a3a, 0x7a8a50, 0x4f6a3a], abil: ['orc_str', 'orc_tough'], desc: 'Brutal strength and a thick hide.' },
+    goblin: { name: 'Goblin', attrs: { str: 3, con: 4, dex: 8, int: 6, wis: 4, chr: 5 }, mods: { speed: 0.06, sprint: 0.15, hp: -15 }, scale: 0.75, ears: 'wide', skins: [0x8a9a3a, 0x9aa050, 0x7a8a30, 0xa0a860], abil: ['scurry'], desc: 'Small, fast and sneaky.' },
+    halfling: { name: 'Halfling', attrs: { str: 3, con: 5, dex: 6, int: 5, wis: 5, chr: 6 }, mods: { price: 0.1, keep: 0.1, hp: -15 }, scale: 0.72, abil: ['lucky'], desc: 'Tiny, charming and very lucky.' },
+    giant: { name: 'Giant', attrs: { str: 9, con: 9, dex: 3, int: 3, wis: 4, chr: 2 }, mods: { hp: 40, speed: -0.08 }, scale: 1.38, wide: 1.1, abil: ['slam'], desc: 'Huge and slow. Shakes the ground.' },
+    centaur: { name: 'Centaur', attrs: { str: 7, con: 6, dex: 6, int: 4, wis: 5, chr: 2 }, mods: { speed: 0.14, sprint: 0.15 }, scale: 1.18, legs: 0x6a4a30, abil: ['charge'], desc: 'Born to run. Tramples anything in the way.' },
+    reptilian: { name: 'Reptilian', attrs: { str: 6, con: 6, dex: 6, int: 4, wis: 5, chr: 3 }, mods: { res: 0.04, bleed: 0.2 }, scale: 1.02, swim: 1, skins: [0x4a7a4a, 0x3a6a5a, 0x6a7a3a, 0x5a8a6a], abil: ['shed'], desc: 'Scaled hide and cold patience. Swims without tiring.' },
+    frogfolk: { name: 'Frogman', attrs: { str: 4, con: 5, dex: 7, int: 5, wis: 6, chr: 3 }, mods: { jump: 0.45 }, scale: 0.92, swim: 1, skins: [0x5a9a4a, 0x3a8a6a, 0x7aa05a, 0x4a7a3a], abil: ['leap'], desc: 'Huge jumps. Swims without tiring.' },
+    troglodyte: { name: 'Troglodyte', attrs: { str: 7, con: 7, dex: 5, int: 3, wis: 5, chr: 3 }, mods: { res: 0.05 }, scale: 0.96, wide: 1.1, skins: [0x7a7a70, 0x6a6a64, 0x8a8478, 0x5a5a54], abil: ['stench'], desc: 'Cave-dwelling brutes with an awful stink.' },
+    undead: { name: 'Undead', attrs: { str: 5, con: 6, dex: 4, int: 6, wis: 6, chr: 3 }, mods: { bleed: 0.8, heal: -0.3 }, nohunger: 1, scale: 1, skins: [0x8a9a88, 0x9a9a8a, 0x7a8a7a, 0xa0a49a], abil: ['deathsdoor'], desc: 'Never hungry and barely bleeds, but heals poorly. Zombies leave you alone.' },
+    vampire: { name: 'Vampire', attrs: { str: 6, con: 5, dex: 6, int: 5, wis: 4, chr: 4 }, mods: { leech: 0.04, speed: 0.03 }, townBan: 1, scale: 1.02, skins: [0xece4e4, 0xe0d8dc, 0xd4ccd4, 0xc8bcc4], abil: ['bite', 'consume'], desc: 'Drinks from the living and the dead. Banned from town: the guards attack vampires there.' },
+    werewolf: { name: 'Werewolf', attrs: { str: 7, con: 6, dex: 6, int: 3, wis: 5, chr: 3 }, mods: {}, night: { melee: 0.1, speed: 0.08 }, scale: 1.04, abil: ['wolf', 'howl'], desc: 'Stronger at night. Abilities only work at night.' }
+  };
+  const ABIL = {
+    // class abilities (Z)
+    second_wind: { name: 'Second Wind', cd: 90, desc: 'Heal 30% of your health, refill stamina and stop bleeding.' },
+    vanish: { name: 'Vanish', cd: 60, dur: 6, desc: 'Turn invisible for 6 s. Enemies lose track of you. Attacking breaks it.' },
+    blink: { name: 'Teleport', cd: 25, mana: 25, range: 10, desc: 'Teleport up to 10 m toward your cursor.' },
+    // racial abilities (X and T)
+    resolve: { name: 'Resolve', cd: 60, dur: 6, mods: { res: 0.25 }, desc: 'Get up from a knockdown, stop bleeding, and take 25% less damage for 6 s.' },
+    elf_focus: { name: 'Elven Focus', cd: 60, dur: 10, mods: { draw: 0.5, ranged: 0.15 }, desc: 'Draw bows 50% faster and do 15% more ranged damage for 10 s.' },
+    stoneskin: { name: 'Stoneskin', cd: 60, dur: 6, mods: { res: 0.5, speed: -0.2 }, desc: 'Take 50% less damage but move 20% slower for 6 s.' },
+    orc_str: { name: 'Orc Strength', cd: 60, dur: 15, attrs: { str: 4 }, desc: '+4 STR for 15 s.' },
+    orc_tough: { name: 'Orc Toughness', cd: 60, dur: 15, attrs: { con: 4 }, desc: '+4 CON for 15 s.' },
+    scurry: { name: 'Scurry', cd: 30, dur: 5, mods: { speed: 0.4, sprint: 0.5 }, desc: 'Move 40% faster for 5 s.' },
+    lucky: { name: 'Lucky', cd: 45, dur: 5, mods: { evade: 0.5 }, desc: 'Half of all hits miss you for 5 s.' },
+    slam: { name: 'Ground Slam', cd: 30, r: 3.4, dmg: 15, desc: 'Knock down everyone within 3.4 m.' },
+    charge: { name: 'Trample', cd: 25, desc: 'Charge forward, knocking down and hurting anyone in your path.' },
+    shed: { name: 'Shed Skin', cd: 60, dur: 5, mods: { regen: 5 }, desc: 'Stop bleeding and regenerate 25 health over 5 s.' },
+    leap: { name: 'Leap', cd: 10, desc: 'A huge jump forward.' },
+    stench: { name: 'Stench', cd: 40, r: 5, dur: 6, desc: 'Enemies within 5 m stagger and deal 25% less damage for 6 s.' },
+    deathsdoor: { name: "Death's Door", cd: 90, dur: 8, mods: { undying: 1 }, desc: 'You cannot drop below 1 health for 8 s.' },
+    bite: { name: 'Bite', cd: 8, dmg: 18, desc: 'Bite whoever is in front of you, healing for all the damage dealt.' },
+    consume: { name: 'Consume', cd: 6, desc: 'Drink from a fresh body nearby: heal 35% of your health and sate your hunger.' },
+    wolf: { name: 'Wolf Form', cd: 90, dur: 30, night: 1, mods: { melee: 0.3, speed: 0.2, res: 0.1, regen: 2 }, desc: 'Night only. Turn into a wolf for 30 s: +30% melee damage, +20% speed, 10% less damage taken, regenerate.' },
+    howl: { name: 'Howl', cd: 40, r: 12, dur: 8, night: 1, desc: 'Night only. Enemies within 12 m deal 20% less damage and allies 10% more, for 8 s.' }
+  };
+  const CLASS_ABIL = { fighter: 'second_wind', ranger: 'vanish', mage: 'blink' };
+  const ABIL_KEYS = ['KeyZ', 'KeyX', 'KeyT'];
+  /* the three ability slots: class (Z), then the race's one or two (X, T) */
+  function abilSlots(p) { const r = RACES[(p && p.race) || 'human'] || RACES.human; return [p && p.cls ? CLASS_ABIL[p.cls] : null, r.abil[0] || null, r.abil[1] || null]; }
+  const SHARED = { RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

@@ -114,6 +114,15 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
 {
   // Notes for builds already installed. New release notes come from the GitHub release text.
   const LOCAL_NOTES = [
+    { v: '0.24.0', items: [
+      'Races: pick one of 14 on the start screen. Each race has its own starting attributes, passive bonuses, skin colors and size, and one or two innate abilities. A name keeps the race it first plays as. Characters from 0.23 choose a race the next time they join.',
+      'Human (+10% XP; Resolve). Elf (faster bow draw and movement; Elven Focus). Dwarf (short, tough, hard to knock down; Stoneskin). Orc (tusks, +5% melee; Orc Strength gives +4 STR for 15 s and Orc Toughness gives +4 CON for 15 s). Goblin (small and fast; Scurry). Halfling (tiny, cheaper recruiting, recovers more arrows; Lucky makes half of all hits miss). Giant (huge, +40 health, slower; Ground Slam knocks down everyone nearby).',
+      'Centaur (+14% speed; Trample charges through and knocks down enemies). Reptilian (scaled, bleeds less, swims without tiring; Shed Skin). Frogman (huge jumps, swims without tiring; Leap). Troglodyte (Stench weakens and staggers nearby enemies). Undead (never hungry, barely bleeds, heals poorly, ignored by zombies; Death\'s Door keeps you at 1 health for 8 s).',
+      'Vampire: banned from town (guards attack you inside, and you start outside). Bite heals you for all the damage it deals. Consume drinks from a fresh body to heal 35% and sate hunger.',
+      'Werewolf: stronger and faster at night, and its abilities only work at night. Wolf Form gives +30% melee damage, +20% speed, damage resistance and regeneration for 30 s, and changes your look. Howl weakens nearby enemies and strengthens allies.',
+      'Abilities: an ability bar sits left of the hotbar. Z is your class ability: Fighter gets Second Wind (heal 30%, refill stamina), Ranger gets Vanish (6 s invisible, enemies lose track of you, attacking breaks it), Mage gets Teleport (up to 10 m toward your cursor). X and T are your race abilities. Each slot shows its cooldown.',
+      'Fix: dialogs such as the start screen, death screen and menu were squashed in 0.23 by the new card styles.',
+    ] },
     { v: '0.23.0', items: [
       'Experience and levels: an XP bar sits above the hotbar. You earn XP from kills (bandits 30, zombies 18, mages 40, bosses 400, animals by size), felling trees, mining, harvesting, crafting, finishing builds and taming. Party members within 40 m get 40% of your kill and activity XP.',
       'Each level gives 1 attribute point and 1 card draw. Press K to open your character sheet and spend them.',

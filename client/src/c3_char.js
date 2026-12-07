@@ -53,6 +53,7 @@ class Character {
     this.ai = null; this.lastHitBy = null; this.deadT = 0; this.pooled = false; this.bladePrev = { b: new V3(), t: new V3(), ok: false }; this.writheT = 0;
     this.ring = null; this.tele = null;
     this.armed = true; this.groundY = 0; this.gyS = 0; this.climbU = -1; this.climbData = null; this.rollU = -1; this.banding = false; this._rT = new V3(-1, 0, 0); this._fT = new V3(0, 0, 1);
+    this.race = o.race || null; this.wolf = !!o.wolf; this.sc = 1; this.wide = 1; this.applyRace(); this.hiddenFx = false;
     this.rebuild(); this.snap();
   }
   get mainDef() { return this.equip.main ? ITEMS[this.equip.main] : null; }
@@ -62,9 +63,21 @@ class Character {
   hasLeftHand() { return !this.missing.has('foreL') && !this.missing.has('armL'); }
   hasShield() { return !!(this.offDef && this.offDef.shield && this.offObj); }
   get reach() { const d = this.mainDef; return this.wtype() === 'melee' ? d.reach : 0.12; }
+  applyRace() { const R = this.race && SHARED.RACES[this.race]; this.sc = (R ? R.scale : 1) * (this.wolf ? 1.15 : 1); this.wide = R && R.wide || 1; }
+  setRace(race, wolf) { if (race === this.race && !!wolf === this.wolf) return; this.race = race; this.wolf = !!wolf; this.applyRace(); this.rebuild(); }
+  /* race features stuck on the head: elf and goblin ears, orc tusks, wolf ears and snout */
+  raceBits() {
+    const h = this.segs.head; if (!h) return; const R = this.race && SHARED.RACES[this.race]; const skinM = mat(this.wolf ? 0x3a3028 : this.app.skin, { rough: 0.8 });
+    if (this.wolf) { for (const s of [-1, 1]) { const e = mk(new THREE.ConeGeometry(0.035, 0.11, 4), skinM, s * 0.06, 0.26, -0.01); e.rotation.z = -s * 0.25; h.add(e); } const sn = mk(box(0.07, 0.06, 0.12), skinM, 0, 0.08, 0.13); h.add(sn); const no = mk(sph(0.018, 6), mat(0x111111), 0, 0.1, 0.19); h.add(no); return; }
+    if (R && R.ears) { const L = R.ears === 'long' ? 0.13 : 0.1; for (const s of [-1, 1]) { const e = mk(new THREE.ConeGeometry(0.022, L, 4), skinM, s * 0.12, 0.14, -0.01); e.rotation.z = -s * (R.ears === 'long' ? 1.05 : 1.4); h.add(e); } }
+    if (R && R.tusks) for (const s of [-1, 1]) { const t = mk(new THREE.ConeGeometry(0.011, 0.045, 5), mat(0xf0e8d0), s * 0.04, 0.035, 0.1); h.add(t); }
+  }
   computeLook() {
-    const L = { skin: this.app.skin, hair: this.app.hair, hairStyle: this.app.hairStyle, beard: this.app.beard, paint: { hips: 0x4a3a2a }, adds: {}, hideHair: false, hideFace: false };
+    const R = this.race && SHARED.RACES[this.race];
+    const L = { skin: this.wolf ? 0x4a3c32 : this.app.skin, hair: this.wolf ? 0x2a2420 : this.app.hair, hairStyle: this.wolf ? 1 : this.app.hairStyle, beard: this.wolf ? true : this.app.beard, paint: { hips: 0x4a3a2a }, adds: {}, hideHair: false, hideFace: false };
+
     for (const s of SLOT_ORDER) { const id = this.equip[s]; if (id && ITEMS[id]) applyItemLook(L, ITEMS[id]); }
+    if (R && R.legs) { L.paint.thigh = L.paint.shin = L.paint.hips = R.legs; L.paint.foot = 0x2a2018; }
     return L;
   }
   calcArmor() {
@@ -78,10 +91,11 @@ class Character {
     if (this.weaponObj) { this.scene.remove(this.weaponObj); this.weaponObj = null; }
     if (this.offObj) { this.scene.remove(this.offObj); this.offObj = null; }
     this.recalcMissing(); const L = this.computeLook();
-    for (const s in SEG_DEFS) { if (this.missingS.has(s)) continue; const g = buildSegment(s, L, false); this.scene.add(g); this.segs[s] = g; }
+    for (const s in SEG_DEFS) { if (this.missingS.has(s)) continue; const g = buildSegment(s, L, false); this.scene.add(g); this.segs[s] = g; if (this.sc !== 1 || this.wide !== 1) g.scale.set(this.sc * (s === 'torso' ? this.wide : 1), this.sc, this.sc * (s === 'torso' ? this.wide : 1)); }
+    this.raceBits();
     const md = this.mainDef;
-    if (md && this.hasRightHand() && !((md.wtype === 'bow' || md.wtype === 'xbow') && !this.hasLeftHand())) { this.weaponObj = buildItemModel(this.equip.main); this.scene.add(this.weaponObj); }
-    if (this.offDef && this.hasLeftHand() && !(md && md.twoH)) { this.offObj = buildItemModel(this.equip.off); this.scene.add(this.offObj); }
+    if (md && this.hasRightHand() && !((md.wtype === 'bow' || md.wtype === 'xbow') && !this.hasLeftHand())) { this.weaponObj = buildItemModel(this.equip.main); this.scene.add(this.weaponObj); if (this.sc !== 1) this.weaponObj.scale.setScalar(this.sc); }
+    if (this.offDef && this.hasLeftHand() && !(md && md.twoH)) { this.offObj = buildItemModel(this.equip.off); this.scene.add(this.offObj); if (this.sc !== 1) this.offObj.scale.setScalar(this.sc); }
     const back = this.equip.back && ITEMS[this.equip.back];
     if (back && back.cape) { if (!this.cape || this.cape.def !== back) { if (this.cape) this.cape.dispose(); this.cape = new Cape(this, back); } }
     else if (this.cape) { this.cape.dispose(); this.cape = null; }
@@ -629,8 +643,19 @@ class Character {
   applyCharred() { this.charred = true; this.eachMesh(m => { if (m.material !== MAT_ICE && !(m.material.metalness > 0.5)) m.material = MAT_CHAR; }); }
   /* ---------- render sync ---------- */
   syncJoints() { if (this.rag && (this.state === 'ragdoll' || this.state === 'dead')) for (const n in this.rag.pts) this.joints[n].copy(this.rag.pts[n].p); }
+  /* bigger and smaller races: draw from joints scaled around the feet (or the pelvis when ragdolled) */
+  scaledJoints() {
+    const J = this.joints, S = this._js || (this._js = {}), k = this.sc, rag = !(this.state === 'active' || this.state === 'getup' || this.state === 'kd' || this.state === 'down');
+    const ox = rag ? J.pelvis.x : this.pos.x, oz = rag ? J.pelvis.z : this.pos.z, oy = rag ? J.pelvis.y : (this.gyS || 0);
+    for (const n in J) { const v = S[n] || (S[n] = new V3()); v.set(ox + (J[n].x - ox) * k, oy + (J[n].y - oy) * k, oz + (J[n].z - oz) * k); } return S;
+  }
+  setHidden(on) {
+    if (this.hiddenFx === on) return; this.hiddenFx = on; const vis = !on || this.isPlayer;
+    for (const k in this.segs) this.segs[k].visible = vis; if (this.weaponObj) this.weaponObj.visible = vis; if (this.offObj) this.offObj.visible = vis; if (this.tag) this.tag.visible = vis; if (this.ring) this.ring.visible = vis; if (this.carryObj) this.carryObj.visible = vis; if (this.cape && this.cape.mesh) this.cape.mesh.visible = vis;
+    if (this.isPlayer) for (const k in this.segs) this.segs[k].traverse(o => { if (o.material && !o.material._hidClone) { o.material = o.material.clone(); o.material._hidClone = true; o.material.transparent = true; } if (o.material) o.material.opacity = on ? 0.3 : 1; });
+  }
   orient() {
-    if (this.gone) return; const J = this.joints; torsoFwd(J, _tf);
+    if (this.gone) return; const J = this.sc !== 1 ? this.scaledJoints() : this.joints; torsoFwd(J, _tf);
     for (const s in this.segs) { const d = SEG_DEFS[s]; segRef(s, J, _tf, _sr); orientTo(this.segs[s], J[d[0]], J[d[1]], _sr); }
     const active = this.state === 'active' || this.state === 'getup';
     const sheath = active && (this.armed === false || this.banding) && !this.preview;
@@ -659,10 +684,10 @@ class Character {
       if (active) orientTo(this.offObj, J.haL, _ta.copy(J.haL).add(this._tu), _tf);
       else if (J.haL && J.elL) orientTo(this.offObj, J.haL, _ta.copy(J.haL).add(_tb.subVectors(J.haL, J.elL)), UP);
     }
-    if (this.weaponObj) this.weaponObj.visible = sheath || !this.carry;
-    if (this.offObj) this.offObj.visible = sheath || !(this.carry && this.carry.type === 'log');
+    if (this.weaponObj) this.weaponObj.visible = (sheath || !this.carry) && !(this.hiddenFx && !this.isPlayer);
+    if (this.offObj) this.offObj.visible = (sheath || !(this.carry && this.carry.type === 'log')) && !(this.hiddenFx && !this.isPlayer);
     if (this.carryObj) { _ta.addVectors(J.haL, J.haR).multiplyScalar(0.5).addScaledVector(this._f, 0.06).addScaledVector(this._tu, 0.03); orientTo(this.carryObj, _ta, _tb.copy(_ta).add(this._tu), this._f); }
-    if (this.ring) { this.ring.position.set(this.pos.x, 0.02, this.pos.z); this.ring.visible = this.state !== 'ragdoll' && this.state !== 'dead'; }
+    if (this.ring) { this.ring.position.set(this.pos.x, 0.02, this.pos.z); this.ring.visible = this.state !== 'ragdoll' && this.state !== 'dead' && !(this.hiddenFx && !this.isPlayer); }
     if (this.tag) { this.tag.position.set(J.headTop.x, J.headTop.y + 0.42, J.headTop.z); }
   }
 }

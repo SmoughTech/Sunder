@@ -87,7 +87,12 @@ class Beast {
     const D = this.D, g = this.root; g.position.set(this.pos.x + this.flinch.x, this.scene ? (this.gy ?? GH(this.pos.x, this.pos.z)) : 0, this.pos.z + this.flinch.z); g.rotation.set(0, this.rYaw, 0);
     const sp = this.speed || 0, gal = this.gal || 0;
     const ph = this.phase, mv = clamp(sp / 1.2, 0, 1);
-    if (this.fall > 0) { g.rotation.z = (this.seed % 2 ? 1 : -1) * ease(this.fall) * Math.PI / 2; g.position.y += (D.bird ? 0.12 : D.bw * 0.9) * ease(this.fall); }
+    if (this.fall > 0) {
+      // topple away from the killing blow, skid a little, then settle with a small bounce
+      const sgn = this.fallSign || (this.seed % 2 ? 1 : -1), k = ease(this.fall), dt0 = this.deadT || 0, bounce = this.fall >= 1 ? Math.sin(dt0 * 14) * Math.exp(-dt0 * 5) * 0.12 : 0;
+      g.rotation.z = sgn * (k + bounce) * Math.PI / 2; g.position.y += (D.bird ? 0.12 : D.bw * 0.9) * k;
+      if (this.slide) { const t = Math.min(dt0, 0.7), d = (1 - Math.pow(1 - t / 0.7, 2)) * 0.7; g.position.x += this.slide.x * d; g.position.z += this.slide.z * d; }
+    }
     if (D.bird) return this.poseBird(sp, ph, mv);
     let bob = (D.hop ? Math.abs(Math.sin(ph)) * 0.09 * mv : Math.abs(Math.sin(ph * 2)) * 0.025 * mv * (1 + gal)) + (this.sleeping ? -D.hipH * 0.5 : 0);
     const pitch = gal * Math.sin(ph * 2 + 0.6) * 0.09 + (D.hop ? Math.sin(ph) * 0.2 * mv : 0);
@@ -102,7 +107,9 @@ class Beast {
       const off = gaitOff ? gaitOff[i] : L.off; const a = (ph / (Math.PI * 2) + off) * Math.PI * 2;
       const sw = Math.sin(a) * Math.min(D.stride * 0.32 * (1 + gal * 0.5), (D.uLeg + D.lLeg) * 0.42) * mv, lift = Math.max(0, Math.cos(a)) * D.lift * mv * (1 + gal);
       _bE.set(L.side * D.bw * 0.55, Math.max(0, lift) + (D.legB * 1.2), zf + sw);
-      if (this.fall > 0) { _bE.set(L.side * D.bw * 0.55 + L.side * this.fall * 0.25, hy - (D.uLeg + D.lLeg) * 0.95, zf + (L.front ? 0.15 : -0.15) * this.fall); }
+      if (this.fall > 0) { // limp legs: they flop over toward the ground and bend
+        const sgn = this.fallSign || (this.seed % 2 ? 1 : -1), Lg = D.uLeg + D.lLeg, f = this.fall, low = L.side === -sgn ? 0.35 : 0.75, wob = ((this.seed * 7 + i * 13) % 10) / 10 - 0.5;
+        _bE.set(L.side * D.bw * 0.55 - sgn * Lg * low * f, hy - Lg * (0.95 - 0.4 * f), zf + ((L.front ? 0.22 : -0.22) + wob * 0.2) * f * Lg); }
       if (this.sleeping) _bE.set(L.side * D.bw * 0.8, D.legB, zf + (L.front ? 0.25 : -0.1));
       _bP.set(0, 0.2, L.front ? 1 : -1);
       ik2(_bA, _bE, D.uLeg, D.lLeg, _bP, _bM, _bB);
@@ -151,9 +158,12 @@ class Beast {
     for (const n of ['shL', 'shR', 'elL', 'elR']) W(this._sh, J[n]); W(this._fl, J.haL); W(this._fl, J.haR);
     for (const n of ['hipL', 'hipR', 'knL', 'knR']) W(this._hp, J[n]); for (const n of ['ftL', 'ftR', 'toL', 'toR']) W(this._hl, J[n]);
   }
-  applyImpulse(d, f) { this.flinchV.x += d.x * f * 0.15; this.flinchV.z += d.z * f * 0.15; }
+  applyImpulse(d, f) { this.flinchV.x += d.x * f * 0.15; this.flinchV.z += d.z * f * 0.15;
+    // remember which side the blow came from, so a killing blow knocks it over away from you
+    const cy = Math.cos(this.rYaw || 0), sy = Math.sin(this.rYaw || 0), lx = d.x * cy - d.z * sy; this.lastHit = { sgn: lx > 0 ? -1 : 1, x: d.x, z: d.z, f, t: performance.now() }; }
   pain() { if (Math.random() < 0.6) beastCry(this); }
-  die() { if (!this.alive) return; this.alive = false; this.state = 'dead'; this.fall = 0.001; this.deadT = 0; this.bite = -1; if (this.ring) this.ring.visible = false; }
+  die() { if (!this.alive) return; this.alive = false; this.state = 'dead'; this.fall = 0.001; this.deadT = 0; this.bite = -1; if (this.ring) this.ring.visible = false;
+    const h = this.lastHit; if (h && performance.now() - h.t < 900) { this.fallSign = h.sgn; const k = Math.min(1.2, 0.25 + (h.f || 5) * 0.06); this.slide = { x: h.x * k, z: h.z * k }; } }
   knockdown() { } getUp() { } freeze() { } unfreeze() { } setCarry() { } rebuild() { } syncJoints() { } orient() { const gy = this.gy ?? GH(this.pos.x, this.pos.z); if (this.tag) this.tag.position.set(this.pos.x, gy + (this.D.bird ? 0.95 : (this.D.back || 0.5) + 0.95), this.pos.z); if (this.ring) { this.ring.position.set(this.pos.x, gy + 0.02, this.pos.z); } }
   dispose() { this.gone = true; if (this.scene) this.scene.remove(this.root); if (this.tag) this.scene.remove(this.tag); if (this.ring) this.scene.remove(this.ring); }
 }

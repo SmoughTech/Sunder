@@ -98,7 +98,6 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
         </g>
         <line x1="-4" y1="94" x2="524" y2="20" stroke="#fff6dc" stroke-width="1.6" opacity=".85" class="slash"/>
       </svg>
-      <p>Wake up with nothing. Chop, carry, craft and fight in a shared medieval world.</p>
     </div>
     <div class="playbar">
       <div class="fields">
@@ -129,6 +128,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
 {
   // Notes for builds already installed. New release notes come from the GitHub release text.
   const LOCAL_NOTES = [
+    { v: '0.53.1', items: ['Server runs far lighter on the big map: creatures far from everyone sleep, those at a distance think less often, and nearby-creature checks no longer scan the whole world. Ticks went from about 22 ms to about 3 ms with several players out.', 'No more hitches when trees fall, rocks break or things get built: only the area around the change is re-mapped for pathing.', 'The world streams in more smoothly, a few chunks at a time.', 'Animals topple away from the killing blow with limp legs, and carcasses lie on the ground instead of standing on end.', 'Ground builds faster as you travel.'] },
     { v: '0.53.0', items: ['Real sounds: recorded sword swings, clashes, hits, chopping, mining, footsteps that change with the ground (grass, snow, boards, stone), doors, coins, menus, and voices for beasts, the dead and ghosts.', 'Music: town tunes inside the walls, roaming tunes in the wilds, a sad one at night, a battle theme in fights and a defeat theme when you fall.', 'Surroundings: birds by day and crickets by night, the fens, mountain wind, desert wind, the embers of the Cinderwaste, running water near rivers and crackling near fires.', 'New Music and Surroundings sliders in Settings (Esc).', 'A new launcher picture.', 'Audio credits: music by RandomMind (CC0). Background sound from "Nature Ambient Pack Vol 1" by JC Sounds (CC BY 4.0). Sound effects (CC0) by Kenney, artisticdude, rubberduck, Ogrebane and StarNinjas.'] },
     { v: '0.52.1', items: ['The launcher only joins servers now: Host & Play is gone for the time being.'] },
     { v: '0.52.0', items: ['New beasts by biome: foxes, mountain goats, elk, wild boars, grey and Rime wolves, brown bears, bog lurkers and ash hounds. Wolves can be tamed with meat.', 'Each biome has its own folk: goblins and poachers near town, brigands in the woods, frogfolk and lizardfolk in the fens, troglodytes and dwarf raiders in the north, orcs in Redscar, ash cultists and cinder knights in the Cinderwaste.', 'Game meat, wolf and bear pelts, lurker hide, and three new cloaks.'] },
@@ -571,10 +571,11 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
   // the fort: a hill, a ring of pointed stakes, two gate towers, a watchtower with a flag, braziers
   const fort = el('fort'), fx = 545, fy = 418;
   mk('path', { d: `M${fx - 170} 470 Q${fx - 90} ${fy - 6} ${fx} ${fy - 10} Q${fx + 90} ${fy - 6} ${fx + 170} 470 Z`, fill: '#140c10' }, fort);
-  let stakes = ''; for (let sx = fx - 112; sx <= fx + 112; sx += 7) { const top = fy - 30 - (Math.abs(sx - fx) < 18 ? -12 : 0) - R() * 3, base = fy - 4 + Math.pow((sx - fx) / 112, 2) * 14; if (Math.abs(sx - fx) < 14) continue; stakes += `M${sx} ${base} L${sx} ${top + 6} L${sx + 3} ${top} L${sx + 6} ${top + 6} L${sx + 6} ${base} Z `; }
+  const hillY = x => { const L = x < fx, x0 = L ? fx - 170 : fx, cxp = L ? fx - 90 : fx + 90, x2 = L ? fx : fx + 170, y0 = L ? 470 : fy - 10, cyp = fy - 6, y2 = L ? fy - 10 : 470; let lo = 0, hi = 1; for (let it = 0; it < 30; it++) { const t = (lo + hi) / 2, bx = (1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * cxp + t * t * x2; if (bx < x) lo = t; else hi = t; } const t = (lo + hi) / 2; return (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * cyp + t * t * y2; };
+  let stakes = ''; for (let sx = fx - 112; sx <= fx + 112; sx += 7) { const g = hillY(sx + 3), base = g + 5, top = g - 26 - (Math.abs(sx - fx) < 18 ? -12 : 0) - R() * 3; if (Math.abs(sx - fx) < 14) continue; stakes += `M${sx} ${base} L${sx} ${top + 6} L${sx + 3} ${top} L${sx + 6} ${top + 6} L${sx + 6} ${base} Z `; }
   mk('path', { d: stakes, fill: '#0e080b' }, fort);
-  for (const gx of [fx - 24, fx + 18]) { mk('rect', { x: gx, y: fy - 56, width: 10, height: 52, fill: '#0e080b' }, fort); mk('polygon', { points: `${gx - 4},${fy - 56} ${gx + 5},${fy - 70} ${gx + 14},${fy - 56}`, fill: '#0e080b' }, fort); }
-  const tx = fx + 70; mk('rect', { x: tx, y: fy - 92, width: 14, height: 80, fill: '#0e080b' }, fort); mk('rect', { x: tx - 5, y: fy - 98, width: 24, height: 8, fill: '#0e080b' }, fort); mk('polygon', { points: `${tx - 7},${fy - 98} ${tx + 7},${fy - 118} ${tx + 21},${fy - 98}`, fill: '#0e080b' }, fort);
+  for (const gx of [fx - 24, fx + 18]) { mk('rect', { x: gx, y: fy - 56, width: 10, height: hillY(gx + 5) + 5 - (fy - 56), fill: '#0e080b' }, fort); mk('polygon', { points: `${gx - 4},${fy - 56} ${gx + 5},${fy - 70} ${gx + 14},${fy - 56}`, fill: '#0e080b' }, fort); }
+  const tx = fx + 70; mk('rect', { x: tx, y: fy - 92, width: 14, height: hillY(tx + 7) + 5 - (fy - 92), fill: '#0e080b' }, fort); mk('rect', { x: tx - 5, y: fy - 98, width: 24, height: 8, fill: '#0e080b' }, fort); mk('polygon', { points: `${tx - 7},${fy - 98} ${tx + 7},${fy - 118} ${tx + 21},${fy - 98}`, fill: '#0e080b' }, fort);
   mk('rect', { x: tx + 6.5, y: fy - 140, width: 1.6, height: 24, fill: '#0e080b' }, fort); const fl = mk('g', { transform: `translate(${tx + 8} ${fy - 139})` }, fort); mk('path', { id: 'flag', d: 'M0 0 L20 3 L17 7 L20 11 L0 12 Z', fill: '#8a1e16' }, fl);
   for (const [bx, by] of [[fx - 40, fy - 20], [fx + 34, fy - 18], [tx + 7, fy - 104]]) { mk('circle', { cx: bx, cy: by, r: 16, fill: 'url(#fire)', class: 'flame' }, fort); mk('circle', { cx: bx, cy: by, r: 1.8, fill: '#ffd28a' }, fort); }
   el('near').setAttribute('d', ridge(520, 26, 16, 0.6));

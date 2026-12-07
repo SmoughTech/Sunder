@@ -50,13 +50,19 @@ const World = {
     const T = SH.terrainH, C = this.CH, n = C + 1, x0 = ci * C, z0 = cj * C, seed = this.seed; const pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), nor = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2);
     const cc = new THREE.Color(), tmp = new THREE.Color(); const K = { dirt: new THREE.Color(0x8a7650), rock: new THREE.Color(0x85807a), sand: new THREE.Color(0xbcae80), mud: new THREE.Color(0x5e5444), clay: new THREE.Color(0x9a5e40), dark: new THREE.Color(0x4f6a38), snowrock: new THREE.Color(0x9aa0a8), ash: new THREE.Color(0x2a2624) };
     const BI = SH.BIOME_ID;
+    // biome colours blended on a coarse 5 m grid (they change slowly), then filled in between
+    const G5 = 5, gn = C / G5 + 1, gcol = new Float32Array(gn * gn * 3), gb = new Uint8Array(gn * gn);
+    for (let gj = 0; gj < gn; gj++) for (let gi = 0; gi < gn; gi++) { const x = x0 + gi * G5, z = z0 + gj * G5, n1 = SH.fbm(x / 18, z / 18, seed + 41, 2); let r = 0, g = 0, bb = 0;
+      for (let q = 0; q < 5; q++) { const ox = q === 1 ? 7 : q === 2 ? -7 : 0, oz = q === 3 ? 7 : q === 4 ? -7 : 0; const b = SH.biomeAt(x + ox + (SH.noise(x / 5, z / 5, 3) - 0.5) * 6, z + oz); if (q === 0) gb[gj * gn + gi] = b; const bc = this.biomeCols[b]; tmp.copy(bc[0]).lerp(bc[1], n1); r += tmp.r / 5; g += tmp.g / 5; bb += tmp.b / 5; }
+      const k3 = (gj * gn + gi) * 3; gcol[k3] = r; gcol[k3 + 1] = g; gcol[k3 + 2] = bb; }
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const k = j * n + i, x = x0 + i, z = z0 + j; let h = T(x, z); if (SH.settlementAt(x, z, 0.5)) h -= 0.03;
       pos[k * 3] = x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = z; uv[k * 2] = x / 7; uv[k * 2 + 1] = z / 7;
       const hx = T(x + 0.5, z) - T(x - 0.5, z), hz = T(x, z + 0.5) - T(x, z - 0.5), L = Math.hypot(hx, 1, hz); nor[k * 3] = -hx / L; nor[k * 3 + 1] = 1 / L; nor[k * 3 + 2] = -hz / L;
       // soft biome borders: average the biome colours a few metres around
-      cc.r = cc.g = cc.b = 0; const n1 = SH.fbm(x / 18, z / 18, seed + 41, 2); let bmain = 0;
-      for (let q = 0; q < 5; q++) { const ox = q === 0 ? 0 : (q === 1 ? 7 : q === 2 ? -7 : 0), oz = q === 3 ? 7 : q === 4 ? -7 : 0; const b = SH.biomeAt(x + ox + (SH.noise(x / 5, z / 5, 3) - 0.5) * 6, z + oz); if (q === 0) bmain = b; const bc = this.biomeCols[b]; tmp.copy(bc[0]).lerp(bc[1], n1); cc.r += tmp.r / 5; cc.g += tmp.g / 5; cc.b += tmp.b / 5; }
+      { const fi = i / G5, fj = j / G5, gi = Math.min(gn - 2, Math.floor(fi)), gj = Math.min(gn - 2, Math.floor(fj)), u = fi - gi, v = fj - gj, a = (gj * gn + gi) * 3, b = a + 3, c2 = a + gn * 3, d = c2 + 3;
+        cc.r = (gcol[a] * (1 - u) + gcol[b] * u) * (1 - v) + (gcol[c2] * (1 - u) + gcol[d] * u) * v; cc.g = (gcol[a + 1] * (1 - u) + gcol[b + 1] * u) * (1 - v) + (gcol[c2 + 1] * (1 - u) + gcol[d + 1] * u) * v; cc.b = (gcol[a + 2] * (1 - u) + gcol[b + 2] * u) * (1 - v) + (gcol[c2 + 2] * (1 - u) + gcol[d + 2] * u) * v; }
+      const bmain = gb[Math.round(j / G5) * gn + Math.round(i / G5)];
       if (bmain !== BI.snow && bmain !== BI.ash) cc.lerp(K.dark, SH.fbm(x / 7, z / 7, seed + 43, 1) * 0.3);
       const sl = Math.hypot(hx, hz);
       if (sl > 0.55) cc.lerp(bmain === BI.snow ? K.snowrock : bmain === BI.ash ? K.ash : K.dirt, Math.min(1, (sl - 0.55) * 2)); if (sl > 0.95) cc.lerp(bmain === BI.badlands ? tmp.setHex(0xa0583a) : K.rock, Math.min(1, (sl - 0.95) * 2.5));
@@ -81,7 +87,7 @@ const World = {
   stepChunks(px, pz) {
     if (this.seed == null || px > SH.DUN.x) return; const C = this.CH, ci = Math.floor(px / C), cj = Math.floor(pz / C), R = 4, H = SH.HALF + 34; let built = 0;
     const want = []; for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) { if ((i + 1) * C < -H || i * C > H || (j + 1) * C < -H || j * C > H) continue; const d = Math.hypot((i + 0.5) * C - px, (j + 0.5) * C - pz); if (d < 175 && !this.chunks.has(i + ',' + j)) want.push([d, i, j]); }
-    want.sort((a, b) => a[0] - b[0]); for (const [, i, j] of want) { if (built >= (this.chunks.size < 8 ? 40 : 2)) break; this.chunks.set(i + ',' + j, this.buildChunk(i, j)); built++; }
+    want.sort((a, b) => a[0] - b[0]); for (const [, i, j] of want) { if (built >= (this.chunks.size < 8 ? 40 : 1)) break; this.chunks.set(i + ',' + j, this.buildChunk(i, j)); built++; }
     for (const [k, ch] of this.chunks) if (Math.hypot((ch.ci + 0.5) * C - px, (ch.cj + 0.5) * C - pz) > 250) { this.dropChunk(ch); this.chunks.delete(k); }
   },
   add(o) { scene.add(o); this.objs.push(o); }
@@ -235,7 +241,8 @@ const Items = {
       if (!it.ring) { it.ringCv = document.createElement('canvas'); it.ringCv.width = it.ringCv.height = 64; it.ring = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(it.ringCv), transparent: true, depthWrite: false })); it.ring.scale.set(0.42, 0.42, 0.42); it.ring.renderOrder = 4; scene.add(it.ring); it.ringQ = -1; }
     }
     const o = it.obj; if (o.userData.stuck) { o.position.set(d.x, d.y, d.z); return; } o.rotation.order = 'YXZ';
-    const res = d.type === 'branch' || d.type === 'log' || d.type === 'stone' || d.type === 'bag';
+    // only tools and gear are laid flat; resources, food and carcasses rest the way they are modelled
+    const res = d.type === 'branch' || d.type === 'log' || d.type === 'stone' || d.type === 'bag' || !ITEMS[d.type] || !ITEMS[d.type].slot;
     if (it.rest) {
       o.position.set(d.x, d.y, d.z);
       if (res) o.rotation.set(0, it.ry, 0);
@@ -512,7 +519,7 @@ function onEvent(e) {
     case 'sever': { const t = Net.chars.get(e.t); if (t) t.c.sever(e.p, new V3(e.dx, 0, e.dz), null); break; }
     case 'down': { const t = Net.chars.get(e.t); if (!t) break; const c = t.c; if (c.state === 'active' || c.state === 'getup') { if (c.state === 'getup') { c.state = 'active'; c.gu = null; } c.knockdown(new V3(e.dx * e.f, 2, e.dz * e.f)); } if (e.perm) c.downed = true; break; }
     case 'up': { const t = Net.chars.get(e.t); if (t && t.c.state === 'ragdoll') { t.c.downed = false; t.c.getUp(); } break; }
-    case 'die': { const t = Net.chars.get(e.t); if (!t) break; const c = t.c; if (c.beast) { c.die(); beastCry(c); Blood.burst(c.joints.pelvis, new V3(e.dx, 0.5, e.dz), 40, 2); break; } if (c.state === 'getup') { c.state = 'active'; c.gu = null; } c.die(null, new V3(e.dx * e.f, 1.5, e.dz * e.f), 'torso'); break; }
+    case 'die': { const t = Net.chars.get(e.t); if (!t) break; const c = t.c; if (c.beast) { if (e.dx || e.dz) c.applyImpulse(new V3(e.dx || 0, 0, e.dz || 0), 6); c.die(); beastCry(c); Blood.burst(c.joints.pelvis, new V3(e.dx, 0.5, e.dz), 40, 2); break; } if (c.state === 'getup') { c.state = 'active'; c.gu = null; } c.die(null, new V3(e.dx * e.f, 1.5, e.dz * e.f), 'torso'); break; }
     case 'heal': { const t = Net.chars.get(e.id); if (!t) break; const c = t.c; if (e.from || e.band) { SFX.heal(c.joints.pelvis); for (let i = 0; i < (e.band ? 10 : 22); i++) FXS.spawn(c.joints.pelvis, rand(-0.6, 0.6), rand(0.6, 2.4), rand(-0.6, 0.6), e.band ? 0xf0e8d0 : 0x80ffb0, rand(0.35, 0.7), -1); const a = e.from && Net.chars.get(e.from); if (a && a !== t) { const A = a.c.joints.haR, B = c.joints.sternum; for (let i = 0; i < 16; i++) { const q = new V3().lerpVectors(A, B, i / 16); FXS.spawn(q, rand(-0.3, 0.3), rand(0.2, 1), rand(-0.3, 0.3), 0x80ffb0, rand(0.25, 0.45), -1); } } break; } c.missing.clear(); c.stumps = []; c.downed = false; c.rebuild(); if (c.state === 'ragdoll') c.getUp(); for (let i = 0; i < 24; i++) FXS.spawn(c.joints.pelvis, rand(-1, 1), rand(0.5, 3), rand(-1, 1), 0x80ffc0, rand(0.4, 0.9)); break; }
     case 'tp': { if (e.id === Net.myId) { Net.hist = []; Net.climb = null; Net.roll = null; } break; }
     case 'splash': { splashAt(e.x, e.z, !!e.big); break; }

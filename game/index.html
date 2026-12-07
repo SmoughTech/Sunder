@@ -558,10 +558,13 @@ defItem('warhammer', { name: 'War Hammer', slot: 'main', cat: 'Two-handed hammer
 defItem('execaxe', { name: "Executioner's Axe", slot: 'main', cat: 'Two-handed axe', wtype: 'melee', twoH: true, dmg: 50, speed: 0.66, reach: 0.95, kind: 'cut', dism: 2.2, knock: 7, offGrip: -0.32, desc: 'Slow. Dismembers almost every hit.' });
 defItem('spear', { name: 'Spear', slot: 'main', cat: 'Polearm', wtype: 'melee', twoH: true, spear: true, dmg: 30, speed: 1.05, reach: 1.45, kind: 'pierce', dism: 0.2, knock: 4, offGrip: 0.45, desc: 'Every attack is a long thrust.' });
 // ranged
-defItem('shortbow', { name: 'Short Bow', slot: 'main', cat: 'Bow', wtype: 'bow', twoH: true, dmg: 30, draw: 0.55, vel: 34, L: 0.42, desc: 'Hold to draw, release to loose.' });
-defItem('longbow', { name: 'Longbow', slot: 'main', cat: 'Bow', wtype: 'bow', twoH: true, dmg: 50, draw: 1.0, vel: 46, L: 0.72, desc: 'Slow draw, punches through.' });
-defItem('crossbow', { name: 'Crossbow', slot: 'main', cat: 'Crossbow', wtype: 'xbow', twoH: true, dmg: 58, reload: 1.2, vel: 52, desc: 'Click to fire. Reloads automatically.' });
-defItem('arbalest', { name: 'Arbalest', slot: 'main', cat: 'Heavy crossbow', wtype: 'xbow', twoH: true, dmg: 90, reload: 2.3, vel: 64, big: true, desc: 'Brutal bolts, long reload.' });
+defItem('shortbow', { name: 'Short Bow', slot: 'main', cat: 'Bow', wtype: 'bow', twoH: true, dmg: 30, draw: 0.7, vel: 34, L: 0.42, desc: 'Hold to draw, release to loose. Needs arrows. About a second to nock the next one.' });
+defItem('longbow', { name: 'Longbow', slot: 'main', cat: 'Bow', wtype: 'bow', twoH: true, dmg: 50, draw: 1.2, vel: 46, L: 0.72, desc: 'Slow draw, punches through. Needs arrows. A second and a half to nock the next one.' });
+defItem('crossbow', { name: 'Crossbow', slot: 'main', cat: 'Crossbow', wtype: 'xbow', twoH: true, dmg: 58, reload: 4.5, vel: 52, desc: 'Click to fire. Needs bolts. Slow to reload (4.5 s).' });
+defItem('arbalest', { name: 'Arbalest', slot: 'main', cat: 'Heavy crossbow', wtype: 'xbow', twoH: true, dmg: 90, reload: 7.0, vel: 64, big: true, desc: 'Brutal bolts, very long reload (7 s). Needs bolts.' });
+defItem('flintlock_pistol', { name: 'Flintlock Pistol', slot: 'main', cat: 'Firearm', wtype: 'gun', dmg: 70, reload: 7.5, vel: 95, desc: 'Click to fire one heavy iron ball. Reloading with the ramrod takes 7.5 s. Needs iron balls.' });
+defItem('flintlock_rifle', { name: 'Flintlock Rifle', slot: 'main', cat: 'Firearm', wtype: 'gun', twoH: true, dmg: 125, reload: 11, vel: 130, desc: 'Very accurate, very deadly. Reloading takes 11 s. Needs iron balls.' });
+defItem('iron_ball', { name: 'Iron Ball', slot: null, cat: 'Ammo', desc: 'Shot for flintlocks. Forge 8 from an iron bar at an anvil.' });
 // wands
 defItem('wand_fire', { name: 'Wand of Fire', slot: 'main', cat: 'Wand', wtype: 'wand', spell: 'fire', cd: 1.0, color: 0xff6a1a, desc: 'Fireballs that explode and burn.' });
 defItem('wand_frost', { name: 'Frost Wand', slot: 'main', cat: 'Wand', wtype: 'wand', spell: 'frost', cd: 0.45, color: 0x8fe3ff, desc: 'Ice shards freeze targets. Hit frozen people to shatter them.' });
@@ -844,6 +847,13 @@ function weaponModel(id) {
     case 'spear': add(cyl(0.016, 0.018, 1.75, 6), wd, 0, 0.35, 0); add(cyl(0.022, 0.02, 0.07, 6), ds, 0, 1.23, 0); add(cone(0.036, 0.26, 4), st, 0, 1.39, 0).scale.z = 0.35; break;
     case 'shortbow': return bowMesh(d.L, 0x7a5230);
     case 'longbow': return bowMesh(d.L, 0x9a7240);
+    case 'flintlock_pistol': case 'flintlock_rifle': {
+      const rifle = id === 'flintlock_rifle', wd2 = mat(0x5a3a22, { rough: 0.7 }), ir = mat(0x3a3a3e, { metal: 0.7, rough: 0.35 }), br = mat(0xa8853a, { metal: 0.8, rough: 0.3 });
+      if (rifle) { add(box(0.05, 0.08, 0.5), wd2, 0, -0.02, -0.14); add(box(0.045, 0.14, 0.16), wd2, 0, -0.08, -0.38); add(box(0.04, 0.04, 0.52), wd2, 0, 0.01, 0.38); const b = add(cyl(0.013, 0.015, 1.0, 8), ir, 0, 0.04, 0.42); b.rotation.x = Math.PI / 2; }
+      else { const gp = add(box(0.04, 0.12, 0.05), wd2, 0, -0.05, -0.03); gp.rotation.x = -0.35; add(box(0.04, 0.05, 0.22), wd2, 0, 0.02, 0.08); const b = add(cyl(0.011, 0.013, 0.3, 8), ir, 0, 0.04, 0.2); b.rotation.x = Math.PI / 2; add(box(0.05, 0.03, 0.03), br, 0, -0.1, -0.05); }
+      add(box(0.012, 0.04, 0.05), ir, 0.03, 0.05, rifle ? 0.02 : 0.02); add(box(0.01, 0.03, 0.01), ir, 0.03, 0.08, rifle ? 0.0 : 0.0);
+      break;
+    }
     case 'crossbow': case 'arbalest': {
       const s = d.big ? 1.25 : 1;
       add(box(0.05 * s, 0.06 * s, 0.62 * s), wd, 0, 0.02, 0.12 * s); add(box(0.04, 0.12, 0.05), lt, 0, -0.05, -0.02);
@@ -936,6 +946,7 @@ function resourceModel(id) {
   else if (id === 'gold_coin' || id === 'silver_coin') { const m = mat(id === 'gold_coin' ? 0xe0b040 : 0xc8ccd4, { metal: 0.9, rough: 0.3 }); for (let i = 0; i < 4; i++) g.add(mk(cyl(0.035, 0.035, 0.01, 12), m, (i % 2) * 0.02, 0.006 + i * 0.011, 0)); }
   else if (id === 'purse') { const b = mk(sph(0.11, 9), mat(0x7a5232, { rough: 1 }), 0, 0.09, 0); b.scale.set(1, 0.85, 1); g.add(b); g.add(mk(cyl(0.04, 0.06, 0.06, 8), mat(0x6a4428), 0, 0.18, 0)); g.add(mk(cyl(0.035, 0.035, 0.008, 10), mat(0xe0b040, { metal: 0.9 }), 0.09, 0.02, 0.05)); }
   else if (id.startsWith('ring_')) { const d = ITEMS[id], col = SHARED.RING_TIERS[d ? d.ring.tier : 0].col; const r = mk(new THREE.TorusGeometry(0.05, 0.012, 6, 16), mat(0xd8b860, { metal: 0.9, rough: 0.25 }), 0, 0.05, 0); r.rotation.x = Math.PI / 2.4; g.add(r); g.add(mk(sph(0.022, 8), mat(col, { emissive: col, rough: 0.2 }), 0, 0.1, 0.02)); }
+  else if (id === 'iron_ball') { for (let i = 0; i < 4; i++) g.add(mk(sph(0.018, 8), mat(0x3a3a3e, { metal: 0.7, rough: 0.35 }), (i % 2) * 0.04 - 0.02, 0.018 + Math.floor(i / 3) * 0.03, (i < 2 ? -1 : 1) * 0.02)); }
   else if (/^(arrow|bolt)_/.test(id) || id === 'iron_rod') { const bolt = id.startsWith('bolt'), iron = /iron/.test(id), L = id === 'iron_rod' ? 0.4 : bolt ? 0.36 : 0.6;
     for (let i = 0; i < 3; i++) { const sh = mk(cyl(0.008, 0.008, L, 4), mat(iron ? 0x6a6c72 : 0x8a6a44, iron ? { metal: 0.6 } : {}), 0, 0.012 + i * 0.012, (i - 1) * 0.025); sh.rotation.z = Math.PI / 2; g.add(sh); if (id === 'iron_rod') continue; const hd = mk(cone(0.016, 0.05, 4), mat(iron ? 0x55575c : 0x7d7a74), L / 2 + 0.02, 0.012 + i * 0.012, (i - 1) * 0.025); hd.rotation.z = -Math.PI / 2; g.add(hd); if (!/crude/.test(id)) { const f = mk(box(0.07, 0.002, 0.03), mat(0xe8e0d0), -L / 2 + 0.04, 0.02 + i * 0.012, (i - 1) * 0.025); g.add(f); } } }
   else if (id === 'cauldron') { g.add(mk(GEOS.potG || (GEOS.potG = new THREE.SphereGeometry(0.26, 12, 8, 0, Math.PI * 2, Math.PI * 0.35, Math.PI * 0.65)), mat(0x2a2a2e, { metal: 0.5, rough: 0.6 }), 0, 0.26, 0)); }
@@ -1635,6 +1646,11 @@ class Character {
     } else if (wt === 'xbow') {
       if (this.loaded) { hR.set(0.04, 0.0, 0.3); hL.set(0.0, 0.02, 0.52); bl.set(0, 0.02, 1); }
       else { const k = Math.sin(G.time * 10); hR.set(0.06, -0.16, 0.26); hL.set(0.02, -0.22 + k * 0.08, 0.46); bl.set(0, -0.5, 0.85); }
+    } else if (wt === 'gun') {
+      const rifle = def && def.twoH, k = Math.abs(Math.sin(G.time * (rifle ? 5 : 6)));
+      if (this.loaded) { if (rifle) { hR.set(0.06, 0.1, 0.22); hL.set(-0.02, 0.1, 0.56); } else hR.set(0.12, 0.1, 0.55); bl.set(0, 0.03, 1); }
+      else if (rifle) { hR.set(0.1, -0.24, 0.28); hL.set(0.06, 0.12 + k * 0.2, 0.34); bl.set(0, 1, 0.3); }
+      else { hR.set(0.08, -0.12, 0.32); hL.set(0.03, 0.02 + k * 0.12, 0.34); bl.set(0, 0.9, 0.45); }
     } else if (wt === 'wand') {
       if (this.castT > 0) { hR.set(0.08, 0.14, 0.56); bl.set(0, 0.3, 1); } else if (this.combatT > 0 || this.isPlayer) { hR.set(0.14, 0.02, 0.46); bl.set(0, 0.1, 1); } else { hR.set(0.25, -0.12, 0.3); bl.set(0, 0.6, 0.8); }
     } else if (this.panicArms > 0) { const s = Math.sin(G.time * 13 + this.id); hR.set(0.24, 0.24 + s * 0.12, 0.14); hL.set(-0.24, 0.24 - s * 0.12, 0.14); }
@@ -1914,7 +1930,7 @@ class Character {
       const w = this.weaponObj, wt = this.mainDef.wtype;
       if (active) {
         if (wt === 'bow') { orientTo(w, J.haL, _ta.copy(J.haL).add(this.bowUp), this.aimDirW); if (w.userData.setDraw) w.userData.setDraw(this.drawing ? this.drawAmt : 0); }
-        else if (wt === 'xbow') { orientTo(w, J.haR, _ta.copy(J.haR).add(this._tu), this.bladeDir); if (w.userData.setLoaded) w.userData.setLoaded(this.loaded); }
+        else if (wt === 'xbow' || wt === 'gun') { orientTo(w, J.haR, _ta.copy(J.haR).add(this._tu), this.bladeDir); if (w.userData.setLoaded) w.userData.setLoaded(this.loaded); }
         else orientTo(w, J.haR, _ta.copy(J.haR).add(this.bladeDir), _tf);
       } else { const h = wt === 'bow' ? J.haL : J.haR, e = wt === 'bow' ? J.elL : J.elR; if (h && e) orientTo(w, h, _ta.copy(h).add(_tb.subVectors(h, e)), UP); }
     }
@@ -2492,13 +2508,13 @@ const Items = {
   },
   set(d) {
     let it = this.map.get(d.id);
-    if (!it) { const obj = buildItemModel(d.chest ? 'chest' : d.purse ? 'purse' : d.type); obj.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(obj); it = { id: d.id, type: d.type, obj, tx: d.x, ty: d.y, tz: d.z }; this.map.set(d.id, it); obj.position.set(d.x, d.y, d.z); }
+    if (!it) { const obj = d.st ? stuckAmmoModel(d.type, d.st) : buildItemModel(d.chest ? 'chest' : d.purse ? 'purse' : d.type); obj.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(obj); it = { id: d.id, type: d.type, obj, tx: d.x, ty: d.y, tz: d.z }; this.map.set(d.id, it); obj.position.set(d.x, d.y, d.z); }
     it.tx = d.x; it.ty = d.y; it.tz = d.z; it.rest = !!d.rest; it.owner = d.owner; it.ry = d.ry || 0; if (d.inv) it.inv = d.inv; it.chest = !!d.chest; it.label = d.label; it.crime = !!d.crime; it.purse = !!d.purse; if (UI.lootOpen) UI.renderLoot();
     if (d.type === 'bag' && d.dl !== undefined) {
       it.expire = performance.now() / 1000 + d.dl; it.life = d.dt || 300;
       if (!it.ring) { it.ringCv = document.createElement('canvas'); it.ringCv.width = it.ringCv.height = 64; it.ring = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(it.ringCv), transparent: true, depthWrite: false })); it.ring.scale.set(0.42, 0.42, 0.42); it.ring.renderOrder = 4; scene.add(it.ring); it.ringQ = -1; }
     }
-    const o = it.obj; o.rotation.order = 'YXZ';
+    const o = it.obj; if (o.userData.stuck) { o.position.set(d.x, d.y, d.z); return; } o.rotation.order = 'YXZ';
     const res = d.type === 'branch' || d.type === 'log' || d.type === 'stone' || d.type === 'bag';
     if (it.rest) {
       o.position.set(d.x, d.y, d.z);
@@ -2519,6 +2535,13 @@ const Items = {
 const _box3n = new THREE.Box3();
 
 /* ---------- name tags ---------- */
+/* a single spent arrow or bolt stuck in the ground, tilted the way it flew */
+function stuckAmmoModel(id, st) {
+  const g = new THREE.Group(), bolt = id.startsWith('bolt'), iron = /iron/.test(id), L = bolt ? 0.36 : 0.6, inner = new THREE.Group();
+  const sh = mk(cyl(0.009, 0.009, L, 4), mat(iron ? 0x6a6c72 : 0x8a6a44, iron ? { metal: 0.6 } : {}), 0, L * 0.35, 0); inner.add(sh);
+  if (!/crude/.test(id)) for (const a of [0, 2.1, 4.2]) { const f = mk(box(0.002, 0.07, 0.03), mat(0xe8e0d0), Math.cos(a) * 0.012, L * 0.35 + L / 2 - 0.05, Math.sin(a) * 0.012); f.rotation.y = a; inner.add(f); }
+  inner.rotation.x = -0.55; g.add(inner); g.rotation.y = Math.atan2(-st[0], -st[1]) + Math.PI; g.userData.stuck = true; return g;
+}
 function makeTag(text, color) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 56; const x = c.getContext('2d');
   x.font = '600 30px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
@@ -3294,6 +3317,7 @@ const Shots = {
   spawn(e) {
     let mesh;
     if (e.type === 'arrow' || e.type === 'bolt') mesh = arrowMesh(e.type === 'bolt');
+    else if (e.type === 'ball') { mesh = new THREE.Group(); mesh.add(mk(sph(0.03, 6), mat(0x2a2a2e))); const tr = mk(cyl(0.01, 0.01, 1.2, 4), new THREE.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: 0.35 })); tr.rotation.x = Math.PI / 2; tr.position.z = -0.6; mesh.add(tr); }
     else if (e.type === 'boulder') { mesh = new THREE.Group(); const b = mk(new THREE.DodecahedronGeometry(0.55, 0), mat(0x7d7a74, { rough: 1 })); b.castShadow = true; mesh.add(b); }
     else if (e.type === 'spark') { mesh = new THREE.Group(); mesh.add(mk(sph(0.16, 10), mat(0xd0c0ff, { emissive: 0x8a6aff }))); mesh.add(glowSprite(0x9a7aff, 1.3)); }
     else if (e.type === 'fire') { mesh = new THREE.Group(); mesh.add(mk(sph(0.07, 8), mat(0xffa040, { emissive: 0xff6a1a }))); mesh.add(glowSprite(0xff7a2a, 0.55)); }
@@ -3349,7 +3373,10 @@ function onMagicEvent(e) {
   switch (e.k) {
     case 'proj': Shots.spawn(e); return true;
     case 'phit': Shots.hit(e); return true;
-    case 'shoot': { const t = Net.chars.get(e.id); if (t) { SFX.twang(t.c.joints.haR); if (e.x) SFX.thunk(t.c.joints.haR); } return true; }
+    case 'shoot': { const t = Net.chars.get(e.id); if (!t) return true; const hp = t.c.joints.haR;
+      if (e.gun) { const p = hp.clone().addScaledVector(t.c.bladeDir || new V3(Math.sin(t.c.yaw), 0, Math.cos(t.c.yaw)), 0.4); SFX.noise({ dur: 0.5, f: 2400, f2: 200, q: 0.5, v: 0.7, type: 'lowpass', pos: p, a: 0.001 }); SFX.noise({ dur: 1.2, f: 300, f2: 80, q: 1, v: 0.35, type: 'lowpass', pos: p, a: 0.01 }); G.shake = Math.max(G.shake, t.id === Net.myId ? 0.25 : 0.08);
+        for (let i = 0; i < 14; i++) FXB.spawn(p, rand(-0.6, 0.6), rand(-0.2, 0.6), rand(-0.6, 0.6), pick([0xffd080, 0xffa040]), rand(0.15, 0.3), -1); for (let i = 0; i < 18; i++) FXS.spawn(p, rand(-0.5, 0.5), rand(0.2, 1.2), rand(-0.5, 0.5), pick([0xd8d4cc, 0xc0bcb4, 0xe8e4dc]), rand(0.8, 1.6), 1); flashLight.position.copy(p); flashLight.intensity = 3; flashLight.color.set(0xffc080); return true; }
+      SFX.twang(hp); if (e.x) SFX.thunk(hp); return true; }
     case 'reloaded': { const t = Net.chars.get(e.id); if (t) SFX.click(t.c.joints.haR); return true; }
     case 'cast': { const t = Net.chars.get(e.id); if (!t) return true; t.c.castT = 0.3; const col = { fire: 0xff6a1a, frost: 0x8fe3ff, storm: 0xc8b8ff, force: 0xf2f2ff }[e.sp] || 0xffffff; const p = t.c.joints.haR.clone().addScaledVector(t.c.bladeDir, 0.34); for (let i = 0; i < 10; i++) FXS.spawn(p, rand(-1, 1), rand(-1, 1), rand(-1, 1), col, 0.35); if (e.sp === 'fire') SFX.fire(p); else if (e.sp === 'frost') SFX.frost(p); return true; }
     case 'boom': { const p = new V3(e.x, e.y, e.z); SFX.boom(p); G.shake = Math.max(G.shake, 0.5); flashLight.position.copy(p).setY(1.5); flashLight.intensity = 7; flashLight.color.set(0xff8a3a); fireBurst(p, 110, 4); FXS.burst(p, 50, 7, 0xffd060, 0.6, 8); Decals.add(p.x, p.z, e.r * 0.45, 0x161211, 0.009); for (const g of G.gibs) for (const n in g.rag.pts) { const q = g.rag.pts[n]; const d = q.p.distanceTo(p); if (d < e.r * 1.3) g.rag.impulse([n], new V3().subVectors(q.p, p).setY(0).normalize().multiplyScalar(8 * (1 - d / (e.r * 1.3))).add(new V3(0, 5 * (1 - d / (e.r * 1.3)), 0))); } return true; }
@@ -3611,7 +3638,7 @@ const UI = {
     const now = performance.now(), dbl = now - this.lastE < 330; this.lastE = now;
     if (dbl && (this.lootOpen || this.promptLoot)) { this.lootAll(); this.closeLoot(); return; }
     if (this.lootOpen) return this.closeLoot();
-    if (this.promptLoot) return this.openLoot();
+    if (this.promptLoot) { const L = this.lootItems(), ammo = L.filter(i => SH.AMMO[i.type]); if (ammo.length && !L.some(i => i.type === 'bag')) { for (const i of ammo) send({ t: 'take', id: i.id }); return; } return this.openLoot(); }
     queueAction('gather', 1);
   },
   /* storage window: what's inside on top, what you can put in below */
@@ -3737,7 +3764,7 @@ const UI = {
     const d = y.equip.main ? ITEMS[y.equip.main] : null; $('wicon').src = d ? icon(d.id) : ''; $('wicon').style.visibility = d ? 'visible' : 'hidden';
     $('wname').textContent = d ? d.name : 'Bare hands';
     $('whint').textContent = !d ? 'Punch, kick, carry. Craft in your inventory (I).' : y.equip.main === 'stone_axe' ? 'LMB chop trees, branches and logs' : y.equip.main === 'stone_pick' ? 'LMB break boulders into stones' : d.wtype === 'bow' ? 'Hold LMB to draw, release to shoot' : d.wtype === 'xbow' ? 'LMB to fire · reloads automatically' : d.wtype === 'wand' ? (d.desc || 'LMB to cast') : 'LMB attack (hold to charge) · RMB block · Q feint';
-    { const wd = y.equip.main && SH.WEAPONS[y.equip.main]; if (wd && (wd.ranged === 'bow' || wd.ranged === 'xbow')) { const kind = wd.ranged; let n = 0; for (const q of y.inv) if (q && SH.AMMO[q.id] && SH.AMMO[q.id].for === kind) n += q.n; $('whint').textContent += ` · ${kind === 'bow' ? 'arrows' : 'bolts'}: ${n}${n ? '' : ' (craft some!)'}${kind === 'bow' ? ' · hold to draw fully, holding drains stamina' : ''}`; } }
+    { const wd = y.equip.main && SH.WEAPONS[y.equip.main]; if (wd && (wd.ranged === 'bow' || wd.ranged === 'xbow' || wd.ranged === 'gun')) { const kind = wd.ranged; let n = 0; for (const q of y.inv) if (q && SH.AMMO[q.id] && SH.AMMO[q.id].for === kind) n += q.n; $('whint').textContent += ` · ${kind === 'bow' ? 'arrows' : kind === 'gun' ? 'iron balls' : 'bolts'}: ${n}${n ? '' : ' (craft some!)'}${kind === 'bow' ? ' · hold to draw fully, holding drains stamina' : ''}`; } }
     if (this.craftOpen) this.renderCraft();
     if (G.invOpen) refreshDoll();
   }

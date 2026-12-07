@@ -117,6 +117,7 @@ const Shots = {
   spawn(e) {
     let mesh;
     if (e.type === 'arrow' || e.type === 'bolt') mesh = arrowMesh(e.type === 'bolt');
+    else if (e.type === 'ball') { mesh = new THREE.Group(); mesh.add(mk(sph(0.03, 6), mat(0x2a2a2e))); const tr = mk(cyl(0.01, 0.01, 1.2, 4), new THREE.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: 0.35 })); tr.rotation.x = Math.PI / 2; tr.position.z = -0.6; mesh.add(tr); }
     else if (e.type === 'boulder') { mesh = new THREE.Group(); const b = mk(new THREE.DodecahedronGeometry(0.55, 0), mat(0x7d7a74, { rough: 1 })); b.castShadow = true; mesh.add(b); }
     else if (e.type === 'spark') { mesh = new THREE.Group(); mesh.add(mk(sph(0.16, 10), mat(0xd0c0ff, { emissive: 0x8a6aff }))); mesh.add(glowSprite(0x9a7aff, 1.3)); }
     else if (e.type === 'fire') { mesh = new THREE.Group(); mesh.add(mk(sph(0.07, 8), mat(0xffa040, { emissive: 0xff6a1a }))); mesh.add(glowSprite(0xff7a2a, 0.55)); }
@@ -172,7 +173,10 @@ function onMagicEvent(e) {
   switch (e.k) {
     case 'proj': Shots.spawn(e); return true;
     case 'phit': Shots.hit(e); return true;
-    case 'shoot': { const t = Net.chars.get(e.id); if (t) { SFX.twang(t.c.joints.haR); if (e.x) SFX.thunk(t.c.joints.haR); } return true; }
+    case 'shoot': { const t = Net.chars.get(e.id); if (!t) return true; const hp = t.c.joints.haR;
+      if (e.gun) { const p = hp.clone().addScaledVector(t.c.bladeDir || new V3(Math.sin(t.c.yaw), 0, Math.cos(t.c.yaw)), 0.4); SFX.noise({ dur: 0.5, f: 2400, f2: 200, q: 0.5, v: 0.7, type: 'lowpass', pos: p, a: 0.001 }); SFX.noise({ dur: 1.2, f: 300, f2: 80, q: 1, v: 0.35, type: 'lowpass', pos: p, a: 0.01 }); G.shake = Math.max(G.shake, t.id === Net.myId ? 0.25 : 0.08);
+        for (let i = 0; i < 14; i++) FXB.spawn(p, rand(-0.6, 0.6), rand(-0.2, 0.6), rand(-0.6, 0.6), pick([0xffd080, 0xffa040]), rand(0.15, 0.3), -1); for (let i = 0; i < 18; i++) FXS.spawn(p, rand(-0.5, 0.5), rand(0.2, 1.2), rand(-0.5, 0.5), pick([0xd8d4cc, 0xc0bcb4, 0xe8e4dc]), rand(0.8, 1.6), 1); flashLight.position.copy(p); flashLight.intensity = 3; flashLight.color.set(0xffc080); return true; }
+      SFX.twang(hp); if (e.x) SFX.thunk(hp); return true; }
     case 'reloaded': { const t = Net.chars.get(e.id); if (t) SFX.click(t.c.joints.haR); return true; }
     case 'cast': { const t = Net.chars.get(e.id); if (!t) return true; t.c.castT = 0.3; const col = { fire: 0xff6a1a, frost: 0x8fe3ff, storm: 0xc8b8ff, force: 0xf2f2ff }[e.sp] || 0xffffff; const p = t.c.joints.haR.clone().addScaledVector(t.c.bladeDir, 0.34); for (let i = 0; i < 10; i++) FXS.spawn(p, rand(-1, 1), rand(-1, 1), rand(-1, 1), col, 0.35); if (e.sp === 'fire') SFX.fire(p); else if (e.sp === 'frost') SFX.frost(p); return true; }
     case 'boom': { const p = new V3(e.x, e.y, e.z); SFX.boom(p); G.shake = Math.max(G.shake, 0.5); flashLight.position.copy(p).setY(1.5); flashLight.intensity = 7; flashLight.color.set(0xff8a3a); fireBurst(p, 110, 4); FXS.burst(p, 50, 7, 0xffd060, 0.6, 8); Decals.add(p.x, p.z, e.r * 0.45, 0x161211, 0.009); for (const g of G.gibs) for (const n in g.rag.pts) { const q = g.rag.pts[n]; const d = q.p.distanceTo(p); if (d < e.r * 1.3) g.rag.impulse([n], new V3().subVectors(q.p, p).setY(0).normalize().multiplyScalar(8 * (1 - d / (e.r * 1.3))).add(new V3(0, 5 * (1 - d / (e.r * 1.3)), 0))); } return true; }

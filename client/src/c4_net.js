@@ -195,13 +195,13 @@ const Items = {
   },
   set(d) {
     let it = this.map.get(d.id);
-    if (!it) { const obj = buildItemModel(d.chest ? 'chest' : d.purse ? 'purse' : d.type); obj.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(obj); it = { id: d.id, type: d.type, obj, tx: d.x, ty: d.y, tz: d.z }; this.map.set(d.id, it); obj.position.set(d.x, d.y, d.z); }
+    if (!it) { const obj = d.st ? stuckAmmoModel(d.type, d.st) : buildItemModel(d.chest ? 'chest' : d.purse ? 'purse' : d.type); obj.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(obj); it = { id: d.id, type: d.type, obj, tx: d.x, ty: d.y, tz: d.z }; this.map.set(d.id, it); obj.position.set(d.x, d.y, d.z); }
     it.tx = d.x; it.ty = d.y; it.tz = d.z; it.rest = !!d.rest; it.owner = d.owner; it.ry = d.ry || 0; if (d.inv) it.inv = d.inv; it.chest = !!d.chest; it.label = d.label; it.crime = !!d.crime; it.purse = !!d.purse; if (UI.lootOpen) UI.renderLoot();
     if (d.type === 'bag' && d.dl !== undefined) {
       it.expire = performance.now() / 1000 + d.dl; it.life = d.dt || 300;
       if (!it.ring) { it.ringCv = document.createElement('canvas'); it.ringCv.width = it.ringCv.height = 64; it.ring = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(it.ringCv), transparent: true, depthWrite: false })); it.ring.scale.set(0.42, 0.42, 0.42); it.ring.renderOrder = 4; scene.add(it.ring); it.ringQ = -1; }
     }
-    const o = it.obj; o.rotation.order = 'YXZ';
+    const o = it.obj; if (o.userData.stuck) { o.position.set(d.x, d.y, d.z); return; } o.rotation.order = 'YXZ';
     const res = d.type === 'branch' || d.type === 'log' || d.type === 'stone' || d.type === 'bag';
     if (it.rest) {
       o.position.set(d.x, d.y, d.z);
@@ -222,6 +222,13 @@ const Items = {
 const _box3n = new THREE.Box3();
 
 /* ---------- name tags ---------- */
+/* a single spent arrow or bolt stuck in the ground, tilted the way it flew */
+function stuckAmmoModel(id, st) {
+  const g = new THREE.Group(), bolt = id.startsWith('bolt'), iron = /iron/.test(id), L = bolt ? 0.36 : 0.6, inner = new THREE.Group();
+  const sh = mk(cyl(0.009, 0.009, L, 4), mat(iron ? 0x6a6c72 : 0x8a6a44, iron ? { metal: 0.6 } : {}), 0, L * 0.35, 0); inner.add(sh);
+  if (!/crude/.test(id)) for (const a of [0, 2.1, 4.2]) { const f = mk(box(0.002, 0.07, 0.03), mat(0xe8e0d0), Math.cos(a) * 0.012, L * 0.35 + L / 2 - 0.05, Math.sin(a) * 0.012); f.rotation.y = a; inner.add(f); }
+  inner.rotation.x = -0.55; g.add(inner); g.rotation.y = Math.atan2(-st[0], -st[1]) + Math.PI; g.userData.stuck = true; return g;
+}
 function makeTag(text, color) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 56; const x = c.getContext('2d');
   x.font = '600 30px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle';

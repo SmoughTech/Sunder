@@ -10,7 +10,7 @@ const S = require('../shared/shared.js');
 const { WEAPONS, ITEMS, CARRY, RECIPES, DIRS, MIRROR, HALF, TREE_TYPES, BUILDS, STATIONS, FUEL, PLANTS, STA, INV_SIZE, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, SPECIES, HORSE } = S;
 const TOWN = S.genTown();
 
-const VERSION = '0.18.0';
+const VERSION = '0.19.0';
 const TICK = 1 / 30, SNAP_EVERY = 2, VIEW = 70, MAX_PLAYERS = 64;
 const rand = (a, b) => a + Math.random() * (b - a);
 const randi = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
@@ -117,7 +117,7 @@ function start(opts = {}) {
   function addRock(r) { r.y = S.terrainH(r.x, r.z); r.ore = S.oreRock(r); r.ob = 'rock'; r.hp = r.hp != null ? r.hp : Math.round(r.s * 6) + 2; W.rocks.set(r.id, r); gridAdd(r); }
   function treeOut(t) { return { id: t.id, x: t.x, z: t.z, type: t.type, h: t.h, r: t.r, st: t.st, fd: r2(t.fallDir), ang: r2(t.ang), br: t.br, logs: t.logs }; }
   function rockOut(r) { return { id: r.id, x: r.x, z: r.z, s: r.s, rot: r.rot, hp: r.hp, ore: r.ore || 0 }; }
-  function itemOut(i) { const o = { id: i.id, type: i.type, x: r2(i.x), y: r2(i.y), z: r2(i.z), ry: r2(i.ry), rest: i.rest ? 1 : 0 }; if (i.type === 'bag') { o.owner = i.ownerName || ''; o.dl = r2(Math.max(0, (i.life || BAG_LIFE) - (W.clock - (i.born || 0)))); o.dt = i.life || BAG_LIFE; o.inv = i.inv || []; if (i.owner && !i.ownerFlagged) o.crime = 1; if (i.chest) { o.chest = 1; o.label = i.label; } if (i.purse) { o.purse = 1; o.label = i.label; } } return o; }
+  function itemOut(i) { const o = { id: i.id, type: i.type, x: r2(i.x), y: r2(i.y), z: r2(i.z), ry: r2(i.ry), rest: i.rest ? 1 : 0 }; if (i.st) o.st = i.st; if (i.type === 'bag') { o.owner = i.ownerName || ''; o.dl = r2(Math.max(0, (i.life || BAG_LIFE) - (W.clock - (i.born || 0)))); o.dt = i.life || BAG_LIFE; o.inv = i.inv || []; if (i.owner && !i.ownerFlagged) o.crime = 1; if (i.chest) { o.chest = 1; o.label = i.label; } if (i.purse) { o.purse = 1; o.label = i.label; } } return o; }
   function save() {
     if (!savePath) return;
     try {
@@ -154,11 +154,11 @@ function start(opts = {}) {
   }
 
   /* ---------------- items ---------------- */
-  const ITEM_Y = { branch: 0.05, log: 0.16, stone: 0.06, bag: 0.16 };
+  const ITEM_Y = { branch: 0.06, log: 0.16, stone: 0.07, bag: 0.16 };
   const ITEM_LIFE = 120;
   function spawnItem(type, x, y, z, vx, vy, vz, id, rest, natural) {
     const it = { id: id || newId(), type, x, y, z, vx, vy, vz, ry: Math.random() * 6.28, rest: !!rest };
-    it.y += S.terrainH(x, z); if (rest) it.y = S.terrainH(x, z) + (ITEM_Y[type] != null ? ITEM_Y[type] : 0.05);
+    it.y += S.terrainH(x, z); if (rest) it.y = S.terrainH(x, z) + (ITEM_Y[type] != null ? ITEM_Y[type] : 0.07);
     if (type === 'bag') { it.born = W.clock; it.life = BAG_LIFE; } else if (!natural && type !== 'log') it.exp = W.clock + ITEM_LIFE;
     W.items.set(it.id, it); if (!rest || W.clock > 0) ev({ k: 'item', i: itemOut(it) }); return it;
   }
@@ -169,7 +169,7 @@ function start(opts = {}) {
       if (it.rest) continue;
       it.vy -= 16 * dt; it.x += it.vx * dt; it.y += it.vy * dt; it.z += it.vz * dt;
       it.x = clamp(it.x, -HALF + 0.5, HALF - 0.5); it.z = clamp(it.z, -HALF + 0.5, HALF - 0.5);
-      const gy = S.terrainH(it.x, it.z) + (ITEM_Y[it.type] != null ? ITEM_Y[it.type] : 0.05);
+      const gy = S.terrainH(it.x, it.z) + (ITEM_Y[it.type] != null ? ITEM_Y[it.type] : 0.07);
       if (it.y <= gy) { it.y = gy; it.vy *= -0.3; it.vx *= 0.65; it.vz *= 0.65; if (Math.abs(it.vy) < 0.8 && Math.hypot(it.vx, it.vz) < 0.5) { it.rest = true; it.vx = it.vy = it.vz = 0; ev({ k: 'item', i: itemOut(it) }); } }
     }
   }
@@ -477,8 +477,9 @@ function start(opts = {}) {
   function bestAmmo(c, kind) { if (!c.client) return { id: null, A: { dmg: 1, spread: 0.02 } }; let best = null; for (const s of c.inv) { const A = s && S.AMMO[s.id]; if (A && A.for === kind && (!best || A.rank > best.A.rank)) best = { id: s.id, A }; } return best; }
   function rangedPress(c) {
     const w = c.w; if (c.carry || c.frozenT > 0 || c.state !== 'active' || c.swim) return false;
-    if (w.ranged === 'bow') { if (!c.hasHand('L')) return false; if (!bestAmmo(c, 'bow')) { c.msg('You have no arrows. Craft some: a branch and a stone make a crude arrow.', 'info', 'ammo'); return false; } if (!c.drawing) { c.drawing = true; c.drawT = 0; } return true; }
-    if (w.ranged === 'xbow') { if (!c.loaded || !c.hasHand('L')) return false; const am = bestAmmo(c, 'xbow'); if (!am) { c.msg('You have no bolts. Craft some: a branch and a stone make a crude bolt.', 'info', 'ammo'); return false; } if (am.id) { invTake(c, am.id, 1); c.youDirty = true; } fireProj(c, 'bolt', w.vel, w.dmg * am.A.dmg, am.A.spread); c.loaded = false; c.reloadT = w.reload; ev({ k: 'shoot', id: c.id, x: 1 }); return true; }
+    if (w.ranged === 'bow') { if (!c.hasHand('L')) return false; if ((c.nockT || 0) > 0) return false; if (!bestAmmo(c, 'bow')) { c.msg('You have no arrows. Craft some: a branch and a stone make a crude arrow.', 'info', 'ammo'); return false; } if (!c.drawing) { c.drawing = true; c.drawT = 0; } return true; }
+    if (w.ranged === 'xbow') { if (!c.loaded || !c.hasHand('L')) return false; const am = bestAmmo(c, 'xbow'); if (!am) { c.msg('You have no bolts. Craft some: a branch and a stone make a crude bolt.', 'info', 'ammo'); return false; } if (am.id) { invTake(c, am.id, 1); c.youDirty = true; } fireProj(c, 'bolt', w.vel, w.dmg * am.A.dmg, am.A.spread).ammo = am.id; c.loaded = false; c.reloadT = w.reload; ev({ k: 'shoot', id: c.id, x: 1 }); return true; }
+    if (w.ranged === 'gun') { if (!c.loaded) return false; const am = bestAmmo(c, 'gun'); if (!am) { c.msg('You have no iron balls. Forge them at an anvil (1 iron bar makes 8).', 'info', 'ammo'); return false; } if (am.id) { invTake(c, am.id, 1); c.youDirty = true; } fireProj(c, 'ball', w.vel, w.dmg, w.spread); c.loaded = false; c.reloadT = w.reload; ev({ k: 'shoot', id: c.id, gun: 1 }); W.fear.push({ x: c.x, z: c.z, r: 30, t: W.clock }); return true; }
     if (w.ranged === 'wand') { c.wantCast = true; tryCast(c); return true; }
     return false;
   }
@@ -486,7 +487,7 @@ function start(opts = {}) {
     const w = c.w; c.drawing = false; if (w.ranged !== 'bow') return;
     const f = Math.min(1, c.drawT / (w.draw / (1 + ((ringOf(c) || {}).draw || 0)))); c.drawT = 0; if (f < S.BOW.minDraw || c.state !== 'active') return;
     const am = bestAmmo(c, 'bow'); if (!am) return; if (am.id) { invTake(c, am.id, 1); c.youDirty = true; }
-    const pw = 0.35 + 0.65 * f; fireProj(c, 'arrow', w.vel * pw, w.dmg * am.A.dmg * Math.pow(f, S.BOW.curve), am.A.spread * (1 + (1 - f) * 1.5)); c.spend(4); ev({ k: 'shoot', id: c.id });
+    c.nockT = w.nock || 1; const pw = 0.35 + 0.65 * f; fireProj(c, 'arrow', w.vel * pw, w.dmg * am.A.dmg * Math.pow(f, S.BOW.curve), am.A.spread * (1 + (1 - f) * 1.5)).ammo = am.id; c.spend(4); ev({ k: 'shoot', id: c.id });
   }
   function tryCast(c) {
     const w = c.w; if (!w.ranged || w.ranged !== 'wand' || c.cd > 0 || c.state !== 'active' || c.frozenT > 0 || c.sta < 3 || c.climb || c.roll || (c.client && !c.armed)) return;
@@ -498,19 +499,19 @@ function start(opts = {}) {
     const w = c.w;
     if (c.drawing) { if (w.ranged !== 'bow' || c.state !== 'active' || c.carry) c.drawing = false; else { c.drawT += dt; if (c.client && c.drawT > w.draw / (1 + ((ringOf(c) || {}).draw || 0))) { c.spend(S.BOW.holdDrain * dt); c.staDelay = Math.max(c.staDelay || 0, 0.4); if (c.sta <= 0.5) { c.msg('Your arm gives out!', 'info', 'arm'); rangedRelease(c); } } } }
     if (!c.loaded) { c.reloadT -= dt; if (c.reloadT <= 0) { c.loaded = true; ev({ k: 'reloaded', id: c.id }); } }
-    if (c.cd > 0) c.cd -= dt;
+    if (c.cd > 0) c.cd -= dt; if (c.nockT > 0) c.nockT -= dt;
     if (c.wantCast) { if (w.ranged === 'wand') tryCast(c); else c.wantCast = false; }
   }
   function fireProj(c, type, speed, dmg, spread) {
     const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw); const o = { x: c.x + fx * 0.45, y: (type === 'arrow' || type === 'bolt' ? 1.35 : 1.3) + c.y + (c.mount ? HORSE.saddle - 0.35 : 0), z: c.z + fz * 0.45 };
     let tx = c.aimX, tz = c.aimZ, ty = c.aimY; if ((tx - c.x) * fx + (tz - c.z) * fz < 0.5) { tx = c.x + fx * 10; tz = c.z + fz * 10; }
-    if (type === 'arrow' || type === 'bolt') { // aim assist: snap to the body of whatever is under the cursor, animals especially
+    if (type === 'arrow' || type === 'bolt' || type === 'ball') { // aim assist: snap to the body of whatever is under the cursor, animals especially
       let best = null, bd = 1e9; for (const t of W.chars.values()) { if (t === c || !t.alive || t.id === c.mount) continue; const d = Math.hypot(t.x - tx, t.z - tz), lim = t.sp ? 1.6 + (SPECIES[t.sp].r || 0) : 0.9; if (d < lim && d < bd) { bd = d; best = t; } }
       if (best) { tx = best.x; tz = best.z; ty = best.y + (best.sp ? Math.max(0.25, SPECIES[best.sp].h * 0.55) : 1.25); } }
-    const g = (type === 'arrow' || type === 'bolt') ? 9.8 : 0; const dir = ballistic(o, { x: tx, y: ty, z: tz }, speed, g);
+    const g = (type === 'arrow' || type === 'bolt') ? 9.8 : type === 'ball' ? 2.5 : 0; const dir = ballistic(o, { x: tx, y: ty, z: tz }, speed, g);
     if (spread) { const a = (Math.random() * 2 - 1) * spread, e = (Math.random() * 2 - 1) * spread * 0.6, ca = Math.cos(a), sa = Math.sin(a); const nx = dir.x * ca + dir.z * sa, nz = -dir.x * sa + dir.z * ca; dir.x = nx; dir.z = nz; dir.y += e; const l = Math.hypot(dir.x, dir.y, dir.z); dir.x /= l; dir.y /= l; dir.z /= l; }
     const p = { id: newId(), type, owner: c, x: o.x, y: o.y, z: o.z, vx: dir.x * speed, vy: dir.y * speed, vz: dir.z * speed, g, dmg, life: 4 };
-    projs.push(p); ev({ k: 'proj', id: p.id, type, o: c.id, x: r2(p.x), y: r2(p.y), z: r2(p.z), vx: r2(p.vx), vy: r2(p.vy), vz: r2(p.vz), g });
+    projs.push(p); ev({ k: 'proj', id: p.id, type, o: c.id, x: r2(p.x), y: r2(p.y), z: r2(p.z), vx: r2(p.vx), vy: r2(p.vy), vz: r2(p.vz), g }); return p;
   }
   function segBox(p0, p1, b) {
     let t0 = 0, t1 = 1;
@@ -534,7 +535,7 @@ function start(opts = {}) {
     for (let i = projs.length - 1; i >= 0; i--) {
       const p = projs[i]; const p0 = { x: p.x, y: p.y, z: p.z };
       p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.life -= dt; const p1 = { x: p.x, y: p.y, z: p.z };
-      const R = p.type === 'fire' ? 0.42 : p.type === 'ice' ? 0.36 : p.type === 'boulder' ? 0.7 : p.type === 'spark' ? 0.45 : 0.3; let hit = null, hd = 1e9;
+      const R = p.type === 'ball' ? 0.32 : p.type === 'fire' ? 0.42 : p.type === 'ice' ? 0.36 : p.type === 'boulder' ? 0.7 : p.type === 'spark' ? 0.45 : 0.3; let hit = null, hd = 1e9;
       for (const c of W.chars.values()) {
         if (c === p.owner || !c.alive || c.state === 'kd' || c.state === 'down' || (p.owner && (c.id === p.owner.mount || c.id === p.owner.rider))) continue; if (Math.abs(c.x - p.x) > 4 || Math.abs(c.z - p.z) > 4) continue;
         const cy = c.y + (c.mount ? HORSE.saddle - 0.35 : 0), top = c.sp ? SPECIES[c.sp].h + 0.15 : 1.75;
@@ -560,10 +561,11 @@ function start(opts = {}) {
   }
   function projHitChar(p, c, q) {
     const sp = Math.hypot(p.vx, p.vy, p.vz) || 1; const dx = p.vx / sp, dz = p.vz / sp;
-    if (p.type === 'arrow' || p.type === 'bolt') {
-      if (c.state === 'active' && c.hasShield()) { const dot = -(dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw)); if (dot > 0.3 && (c.c.st === 'block' || Math.random() < 0.45)) { ev({ k: 'phit', id: p.id, t: c.id, shield: 1 }); return; } }
+    if (p.type === 'arrow' || p.type === 'bolt' || p.type === 'ball') {
+      if (c.state === 'active' && c.hasShield() && p.type !== 'ball') { const dot = -(dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw)); if (dot > 0.3 && (c.c.st === 'block' || Math.random() < 0.45)) { ev({ k: 'phit', id: p.id, t: c.id, shield: 1 }); return; } }
       const seg = segFromHeight(c, q); ev({ k: 'phit', id: p.id, t: c.id, seg, x: r2(q.x), y: r2(q.y), z: r2(q.z) });
-      hurt(c, p.owner, { dmg: p.dmg, kind: 'pierce', dism: p.type === 'bolt' ? 0.35 : 0.2, knock: p.type === 'bolt' ? 5 : 3, dx, dz, seg });
+      hurt(c, p.owner, { dmg: p.dmg, kind: 'pierce', dism: p.type === 'ball' ? 0.6 : p.type === 'bolt' ? 0.35 : 0.2, knock: p.type === 'ball' ? 7 : p.type === 'bolt' ? 5 : 3, dx, dz, seg });
+      if (p.ammo && S.AMMO[p.ammo].keep && Math.random() < S.AMMO[p.ammo].keep * 0.6) spawnItem(p.ammo, c.x + rand(-0.4, 0.4), 0.3, c.z + rand(-0.4, 0.4), rand(-0.5, 0.5), 1, rand(-0.5, 0.5));
     } else if (p.type === 'fire') { ev({ k: 'phit', id: p.id, gone: 1 }); explosion(q.x, q.y, q.z, 1.8, 26, p.owner, true); }
     else if (p.type === 'boulder') { ev({ k: 'phit', id: p.id, gone: 1 }); ev({ k: 'thud', x: r2(q.x), z: r2(q.z), big: 1 }); if (c.roll && c.roll.t > ROLL.i0 && c.roll.t < ROLL.i1) return; hurt(c, p.owner, { dmg: p.dmg, kind: 'blunt', dism: 0, knock: 9, dx, dz, seg: 'torso' }); if (c.alive) knockDown(c, dx, dz, 6); }
     else if (p.type === 'spark') { ev({ k: 'phit', id: p.id, gone: 1 }); ev({ k: 'zap', pts: [[r2(q.x), r2(q.y + 0.6), r2(q.z)], [r2(q.x), r2(q.y), r2(q.z)]] }); hurt(c, p.owner, { dmg: p.dmg, kind: 'blunt', dism: 0, knock: 2, dx, dz, seg: 'torso' }); }
@@ -574,7 +576,18 @@ function start(opts = {}) {
   }
   function projHitWorld(p) {
     if (p.wet || (p.y <= S.WL + 0.05 && S.terrainH(p.x, p.z) < S.WL)) { ev({ k: 'phit', id: p.id, gone: 1 }); ev({ k: 'splash', x: r2(p.x), z: r2(p.z) }); if (p.type === 'fire') explosion(p.x, S.WL + 0.3, p.z, 1.4, 12, p.owner, true); return; }
-    if (p.type === 'arrow' || p.type === 'bolt') { if (p.life <= 0) return ev({ k: 'phit', id: p.id, gone: 1 }); ev({ k: 'phit', id: p.id, x: r2(p.x), y: r2(Math.max(-0.05, p.y)), z: r2(p.z), stick: 1 }); }
+    if (p.type === 'ball') { ev({ k: 'phit', id: p.id, gone: 1 }); ev({ k: 'mine', x: r2(p.x), z: r2(p.z) }); return; }
+    if (p.type === 'arrow' || p.type === 'bolt') {
+      if (p.life <= 0) return ev({ k: 'phit', id: p.id, gone: 1 });
+      const A = p.ammo && S.AMMO[p.ammo];
+      if (A && Math.random() < A.keep) { // it survived: leave it where it landed so it can be picked up (E)
+        const gy = S.terrainH(p.x, p.z), sp = Math.hypot(p.vx, p.vz) || 1; ev({ k: 'phit', id: p.id, gone: 1 });
+        if (p.y - gy < 0.5) { const it = spawnItem(p.ammo, p.x, 0, p.z, 0, 0, 0, null, true); it.st = [r2(p.vx / sp), r2(p.vz / sp)]; it.y = gy + 0.02; W.events = W.events.filter(e => !(e.k === 'item' && e.i.id === it.id)); ev({ k: 'item', i: itemOut(it) }); }
+        else spawnItem(p.ammo, p.x - p.vx / sp * 0.3, p.y - gy, p.z - p.vz / sp * 0.3, 0, -0.5, 0);
+        return;
+      }
+      ev({ k: 'phit', id: p.id, x: r2(p.x), y: r2(Math.max(-0.05, p.y)), z: r2(p.z), stick: 1 });
+    }
     else if (p.type === 'fire') { ev({ k: 'phit', id: p.id, gone: 1 }); explosion(p.x, Math.max(0.3, p.y), p.z, 1.8, 26, p.owner, true); }
     else if (p.type === 'boulder' || p.type === 'spark') { ev({ k: 'phit', id: p.id, gone: 1 }); if (p.type === 'boulder') ev({ k: 'thud', x: r2(p.x), z: r2(p.z), big: 1 }); }
     else ev({ k: 'phit', id: p.id, gone: 1, ice: 1, x: r2(p.x), y: r2(Math.max(0.1, p.y)), z: r2(p.z) });

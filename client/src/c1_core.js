@@ -239,10 +239,13 @@ defItem('warhammer', { name: 'War Hammer', slot: 'main', cat: 'Two-handed hammer
 defItem('execaxe', { name: "Executioner's Axe", slot: 'main', cat: 'Two-handed axe', wtype: 'melee', twoH: true, dmg: 50, speed: 0.66, reach: 0.95, kind: 'cut', dism: 2.2, knock: 7, offGrip: -0.32, desc: 'Slow. Dismembers almost every hit.' });
 defItem('spear', { name: 'Spear', slot: 'main', cat: 'Polearm', wtype: 'melee', twoH: true, spear: true, dmg: 30, speed: 1.05, reach: 1.45, kind: 'pierce', dism: 0.2, knock: 4, offGrip: 0.45, desc: 'Every attack is a long thrust.' });
 // ranged
-defItem('shortbow', { name: 'Short Bow', slot: 'main', cat: 'Bow', wtype: 'bow', twoH: true, dmg: 30, draw: 0.55, vel: 34, L: 0.42, desc: 'Hold to draw, release to loose.' });
-defItem('longbow', { name: 'Longbow', slot: 'main', cat: 'Bow', wtype: 'bow', twoH: true, dmg: 50, draw: 1.0, vel: 46, L: 0.72, desc: 'Slow draw, punches through.' });
-defItem('crossbow', { name: 'Crossbow', slot: 'main', cat: 'Crossbow', wtype: 'xbow', twoH: true, dmg: 58, reload: 1.2, vel: 52, desc: 'Click to fire. Reloads automatically.' });
-defItem('arbalest', { name: 'Arbalest', slot: 'main', cat: 'Heavy crossbow', wtype: 'xbow', twoH: true, dmg: 90, reload: 2.3, vel: 64, big: true, desc: 'Brutal bolts, long reload.' });
+defItem('shortbow', { name: 'Short Bow', slot: 'main', cat: 'Bow', wtype: 'bow', twoH: true, dmg: 30, draw: 0.7, vel: 34, L: 0.42, desc: 'Hold to draw, release to loose. Needs arrows. About a second to nock the next one.' });
+defItem('longbow', { name: 'Longbow', slot: 'main', cat: 'Bow', wtype: 'bow', twoH: true, dmg: 50, draw: 1.2, vel: 46, L: 0.72, desc: 'Slow draw, punches through. Needs arrows. A second and a half to nock the next one.' });
+defItem('crossbow', { name: 'Crossbow', slot: 'main', cat: 'Crossbow', wtype: 'xbow', twoH: true, dmg: 58, reload: 4.5, vel: 52, desc: 'Click to fire. Needs bolts. Slow to reload (4.5 s).' });
+defItem('arbalest', { name: 'Arbalest', slot: 'main', cat: 'Heavy crossbow', wtype: 'xbow', twoH: true, dmg: 90, reload: 7.0, vel: 64, big: true, desc: 'Brutal bolts, very long reload (7 s). Needs bolts.' });
+defItem('flintlock_pistol', { name: 'Flintlock Pistol', slot: 'main', cat: 'Firearm', wtype: 'gun', dmg: 70, reload: 7.5, vel: 95, desc: 'Click to fire one heavy iron ball. Reloading with the ramrod takes 7.5 s. Needs iron balls.' });
+defItem('flintlock_rifle', { name: 'Flintlock Rifle', slot: 'main', cat: 'Firearm', wtype: 'gun', twoH: true, dmg: 125, reload: 11, vel: 130, desc: 'Very accurate, very deadly. Reloading takes 11 s. Needs iron balls.' });
+defItem('iron_ball', { name: 'Iron Ball', slot: null, cat: 'Ammo', desc: 'Shot for flintlocks. Forge 8 from an iron bar at an anvil.' });
 // wands
 defItem('wand_fire', { name: 'Wand of Fire', slot: 'main', cat: 'Wand', wtype: 'wand', spell: 'fire', cd: 1.0, color: 0xff6a1a, desc: 'Fireballs that explode and burn.' });
 defItem('wand_frost', { name: 'Frost Wand', slot: 'main', cat: 'Wand', wtype: 'wand', spell: 'frost', cd: 0.45, color: 0x8fe3ff, desc: 'Ice shards freeze targets. Hit frozen people to shatter them.' });
@@ -525,6 +528,13 @@ function weaponModel(id) {
     case 'spear': add(cyl(0.016, 0.018, 1.75, 6), wd, 0, 0.35, 0); add(cyl(0.022, 0.02, 0.07, 6), ds, 0, 1.23, 0); add(cone(0.036, 0.26, 4), st, 0, 1.39, 0).scale.z = 0.35; break;
     case 'shortbow': return bowMesh(d.L, 0x7a5230);
     case 'longbow': return bowMesh(d.L, 0x9a7240);
+    case 'flintlock_pistol': case 'flintlock_rifle': {
+      const rifle = id === 'flintlock_rifle', wd2 = mat(0x5a3a22, { rough: 0.7 }), ir = mat(0x3a3a3e, { metal: 0.7, rough: 0.35 }), br = mat(0xa8853a, { metal: 0.8, rough: 0.3 });
+      if (rifle) { add(box(0.05, 0.08, 0.5), wd2, 0, -0.02, -0.14); add(box(0.045, 0.14, 0.16), wd2, 0, -0.08, -0.38); add(box(0.04, 0.04, 0.52), wd2, 0, 0.01, 0.38); const b = add(cyl(0.013, 0.015, 1.0, 8), ir, 0, 0.04, 0.42); b.rotation.x = Math.PI / 2; }
+      else { const gp = add(box(0.04, 0.12, 0.05), wd2, 0, -0.05, -0.03); gp.rotation.x = -0.35; add(box(0.04, 0.05, 0.22), wd2, 0, 0.02, 0.08); const b = add(cyl(0.011, 0.013, 0.3, 8), ir, 0, 0.04, 0.2); b.rotation.x = Math.PI / 2; add(box(0.05, 0.03, 0.03), br, 0, -0.1, -0.05); }
+      add(box(0.012, 0.04, 0.05), ir, 0.03, 0.05, rifle ? 0.02 : 0.02); add(box(0.01, 0.03, 0.01), ir, 0.03, 0.08, rifle ? 0.0 : 0.0);
+      break;
+    }
     case 'crossbow': case 'arbalest': {
       const s = d.big ? 1.25 : 1;
       add(box(0.05 * s, 0.06 * s, 0.62 * s), wd, 0, 0.02, 0.12 * s); add(box(0.04, 0.12, 0.05), lt, 0, -0.05, -0.02);
@@ -617,6 +627,7 @@ function resourceModel(id) {
   else if (id === 'gold_coin' || id === 'silver_coin') { const m = mat(id === 'gold_coin' ? 0xe0b040 : 0xc8ccd4, { metal: 0.9, rough: 0.3 }); for (let i = 0; i < 4; i++) g.add(mk(cyl(0.035, 0.035, 0.01, 12), m, (i % 2) * 0.02, 0.006 + i * 0.011, 0)); }
   else if (id === 'purse') { const b = mk(sph(0.11, 9), mat(0x7a5232, { rough: 1 }), 0, 0.09, 0); b.scale.set(1, 0.85, 1); g.add(b); g.add(mk(cyl(0.04, 0.06, 0.06, 8), mat(0x6a4428), 0, 0.18, 0)); g.add(mk(cyl(0.035, 0.035, 0.008, 10), mat(0xe0b040, { metal: 0.9 }), 0.09, 0.02, 0.05)); }
   else if (id.startsWith('ring_')) { const d = ITEMS[id], col = SHARED.RING_TIERS[d ? d.ring.tier : 0].col; const r = mk(new THREE.TorusGeometry(0.05, 0.012, 6, 16), mat(0xd8b860, { metal: 0.9, rough: 0.25 }), 0, 0.05, 0); r.rotation.x = Math.PI / 2.4; g.add(r); g.add(mk(sph(0.022, 8), mat(col, { emissive: col, rough: 0.2 }), 0, 0.1, 0.02)); }
+  else if (id === 'iron_ball') { for (let i = 0; i < 4; i++) g.add(mk(sph(0.018, 8), mat(0x3a3a3e, { metal: 0.7, rough: 0.35 }), (i % 2) * 0.04 - 0.02, 0.018 + Math.floor(i / 3) * 0.03, (i < 2 ? -1 : 1) * 0.02)); }
   else if (/^(arrow|bolt)_/.test(id) || id === 'iron_rod') { const bolt = id.startsWith('bolt'), iron = /iron/.test(id), L = id === 'iron_rod' ? 0.4 : bolt ? 0.36 : 0.6;
     for (let i = 0; i < 3; i++) { const sh = mk(cyl(0.008, 0.008, L, 4), mat(iron ? 0x6a6c72 : 0x8a6a44, iron ? { metal: 0.6 } : {}), 0, 0.012 + i * 0.012, (i - 1) * 0.025); sh.rotation.z = Math.PI / 2; g.add(sh); if (id === 'iron_rod') continue; const hd = mk(cone(0.016, 0.05, 4), mat(iron ? 0x55575c : 0x7d7a74), L / 2 + 0.02, 0.012 + i * 0.012, (i - 1) * 0.025); hd.rotation.z = -Math.PI / 2; g.add(hd); if (!/crude/.test(id)) { const f = mk(box(0.07, 0.002, 0.03), mat(0xe8e0d0), -L / 2 + 0.04, 0.02 + i * 0.012, (i - 1) * 0.025); g.add(f); } } }
   else if (id === 'cauldron') { g.add(mk(GEOS.potG || (GEOS.potG = new THREE.SphereGeometry(0.26, 12, 8, 0, Math.PI * 2, Math.PI * 0.35, Math.PI * 0.65)), mat(0x2a2a2e, { metal: 0.5, rough: 0.6 }), 0, 0.26, 0)); }

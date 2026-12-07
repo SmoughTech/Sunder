@@ -114,6 +114,12 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
 {
   // Notes for builds already installed. New release notes come from the GitHub release text.
   const LOCAL_NOTES = [
+    { v: '0.19.0', items: [
+      'Arrows and bolts can be picked up after firing. Shots that miss stick in the ground or drop where they hit, and some break: crude 45%, fletched 30%, iron 15%. Ammo that hits someone sometimes lands at their feet. Walk over it and press E. One E grabs every arrow and bolt in the pile.',
+      'Bows and crossbows are much slower. Bows need to nock the next arrow after each shot: shortbow 1.1 s, longbow 1.6 s. Crossbows take 4.5 s to reload and arbalests 7 s.',
+      'Flintlock pistol (3 iron bars, 1 plank) and flintlock rifle (5 iron bars, 2 planks), crafted at the anvil. They fire iron balls: 8 from one iron bar at the anvil. Huge damage, armor and shields do not stop them, and they are loud. The pistol takes 7.5 s to reload and the rifle 11 s, with a full ramrod animation.',
+      'Fix: dropped items no longer sink into the ground or under the grass.',
+    ] },
     { v: '0.18.0', items: [
       'Gold and silver coins: bandits drop a purse when they die, and boss chests hold 20–40 gold. 10 silver counts as 1 gold.',
       'Bandit groups: up to three gangs of four roam the wilds. When one is wiped out, a new one turns up somewhere else a few minutes later.',

@@ -365,6 +365,11 @@ class Character {
     } else if (wt === 'xbow') {
       if (this.loaded) { hR.set(0.04, 0.0, 0.3); hL.set(0.0, 0.02, 0.52); bl.set(0, 0.02, 1); }
       else { const k = Math.sin(G.time * 10); hR.set(0.06, -0.16, 0.26); hL.set(0.02, -0.22 + k * 0.08, 0.46); bl.set(0, -0.5, 0.85); }
+    } else if (wt === 'gun') {
+      const rifle = def && def.twoH, k = Math.abs(Math.sin(G.time * (rifle ? 5 : 6)));
+      if (this.loaded) { if (rifle) { hR.set(0.06, 0.1, 0.22); hL.set(-0.02, 0.1, 0.56); } else hR.set(0.12, 0.1, 0.55); bl.set(0, 0.03, 1); }
+      else if (rifle) { hR.set(0.1, -0.24, 0.28); hL.set(0.06, 0.12 + k * 0.2, 0.34); bl.set(0, 1, 0.3); }
+      else { hR.set(0.08, -0.12, 0.32); hL.set(0.03, 0.02 + k * 0.12, 0.34); bl.set(0, 0.9, 0.45); }
     } else if (wt === 'wand') {
       if (this.castT > 0) { hR.set(0.08, 0.14, 0.56); bl.set(0, 0.3, 1); } else if (this.combatT > 0 || this.isPlayer) { hR.set(0.14, 0.02, 0.46); bl.set(0, 0.1, 1); } else { hR.set(0.25, -0.12, 0.3); bl.set(0, 0.6, 0.8); }
     } else if (this.panicArms > 0) { const s = Math.sin(G.time * 13 + this.id); hR.set(0.24, 0.24 + s * 0.12, 0.14); hL.set(-0.24, 0.24 - s * 0.12, 0.14); }
@@ -644,7 +649,7 @@ class Character {
       const w = this.weaponObj, wt = this.mainDef.wtype;
       if (active) {
         if (wt === 'bow') { orientTo(w, J.haL, _ta.copy(J.haL).add(this.bowUp), this.aimDirW); if (w.userData.setDraw) w.userData.setDraw(this.drawing ? this.drawAmt : 0); }
-        else if (wt === 'xbow') { orientTo(w, J.haR, _ta.copy(J.haR).add(this._tu), this.bladeDir); if (w.userData.setLoaded) w.userData.setLoaded(this.loaded); }
+        else if (wt === 'xbow' || wt === 'gun') { orientTo(w, J.haR, _ta.copy(J.haR).add(this._tu), this.bladeDir); if (w.userData.setLoaded) w.userData.setLoaded(this.loaded); }
         else orientTo(w, J.haR, _ta.copy(J.haR).add(this.bladeDir), _tf);
       } else { const h = wt === 'bow' ? J.haL : J.haR, e = wt === 'bow' ? J.elL : J.elR; if (h && e) orientTo(w, h, _ta.copy(h).add(_tb.subVectors(h, e)), UP); }
     }

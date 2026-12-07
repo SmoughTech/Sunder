@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 16;
+  const PROTOCOL = 17;
   const INV_SIZE = 24;
   const HALF = 150;           // world is 300 x 300 m
   const SPAWN_R = 12;         // clear area around the origin
@@ -55,7 +55,8 @@
   function terrainH(x, z) {
     const T = TERR; if (!T) return 0; const fx = (x + T.E) / T.res, fz = (z + T.E) / T.res; let i = Math.floor(fx), j = Math.floor(fz);
     if (i < 0) i = 0; if (j < 0) j = 0; if (i > T.N - 2) i = T.N - 2; if (j > T.N - 2) j = T.N - 2; const u = Math.min(1, Math.max(0, fx - i)), v = Math.min(1, Math.max(0, fz - j)); const H = T.H, N = T.N, k = j * N + i;
-    return H[k] * (1 - u) * (1 - v) + H[k + 1] * u * (1 - v) + H[k + N] * (1 - u) * v + H[k + N + 1] * u * v;
+    const a = H[k], b = H[k + 1], c = H[k + N], d = H[k + N + 1];   // same two triangles (diagonal b-c) as the drawn ground
+    return u + v <= 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
   }
   const waterDepth = (x, z) => WL - terrainH(x, z);
   function slopeAt(x, z) { const e = 0.35; return Math.hypot(terrainH(x + e, z) - terrainH(x - e, z), terrainH(x, z + e) - terrainH(x, z - e)) / (2 * e); }
@@ -103,10 +104,12 @@
     warhammer: { dmg: 46, speed: 0.7, reach: 0.9, kind: 'blunt', dism: 0.3, knock: 13, twoH: true, mine: 1 },
     execaxe: { dmg: 50, speed: 0.66, reach: 0.95, kind: 'cut', dism: 2.2, knock: 7, twoH: true, chop: 2 },
     spear: { dmg: 30, speed: 1.05, reach: 1.45, kind: 'pierce', dism: 0.2, knock: 4, twoH: true, spear: true },
-    shortbow: { ranged: 'bow', dmg: 30, draw: 0.55, vel: 34, twoH: true, speed: 1, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
-    longbow: { ranged: 'bow', dmg: 50, draw: 1.0, vel: 46, twoH: true, speed: 1, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
-    crossbow: { ranged: 'xbow', dmg: 58, reload: 1.2, vel: 52, twoH: true, speed: 1, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
-    arbalest: { ranged: 'xbow', dmg: 90, reload: 2.3, vel: 64, twoH: true, speed: 1, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
+    shortbow: { ranged: 'bow', dmg: 30, draw: 0.7, nock: 1.1, vel: 34, twoH: true, speed: 1, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
+    longbow: { ranged: 'bow', dmg: 50, draw: 1.2, nock: 1.6, vel: 46, twoH: true, speed: 1, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
+    crossbow: { ranged: 'xbow', dmg: 58, reload: 4.5, vel: 52, twoH: true, speed: 1, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
+    arbalest: { ranged: 'xbow', dmg: 90, reload: 7.0, vel: 64, twoH: true, speed: 1, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
+    flintlock_pistol: { ranged: 'gun', dmg: 70, reload: 7.5, vel: 95, spread: 0.02, speed: 1, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
+    flintlock_rifle: { ranged: 'gun', dmg: 125, reload: 11, vel: 130, spread: 0.006, twoH: true, speed: 1, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
     wand_heal: { ranged: 'wand', spell: 'heal', cd: 1.3, mana: 28, speed: 1, dmg: 6, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
     wand_fire: { ranged: 'wand', spell: 'fire', cd: 1.2, mana: 40, speed: 1, dmg: 6, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
     wand_frost: { ranged: 'wand', spell: 'frost', cd: 0.45, mana: 9, speed: 1, dmg: 6, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
@@ -159,6 +162,7 @@
     dried_mushroom: { name: 'Dried Mushrooms', stack: 10, kind: 'food', food: 10, buff: { hp: 0.2, t: 420 } },
     cauldron: { name: 'Cauldron', stack: 1, kind: 'res' },
     iron_rod: { name: 'Iron Rod', stack: 40, kind: 'res' },
+    flintlock_pistol: { name: 'Flintlock Pistol', slot: 'main', stack: 1, kind: 'tool' }, flintlock_rifle: { name: 'Flintlock Rifle', slot: 'main', stack: 1, kind: 'tool' }, iron_ball: { name: 'Iron Ball', stack: 60, kind: 'ammo' },
     gold_coin: { name: 'Gold Coin', stack: 999, kind: 'res' }, silver_coin: { name: 'Silver Coin', stack: 999, kind: 'res' },
     arrow_crude: { name: 'Crude Arrow', stack: 50, kind: 'ammo' }, arrow_feather: { name: 'Fletched Arrow', stack: 50, kind: 'ammo' }, arrow_iron: { name: 'Iron Arrow', stack: 50, kind: 'ammo' },
     bolt_crude: { name: 'Crude Bolt', stack: 50, kind: 'ammo' }, bolt_feather: { name: 'Fletched Bolt', stack: 50, kind: 'ammo' }, bolt_iron: { name: 'Iron Bolt', stack: 50, kind: 'ammo' },
@@ -252,6 +256,9 @@
     { id: 'bolt_crude', name: 'Crude Bolt', needs: { branch: 1, stone: 1 }, desc: 'Crossbow ammo. Flies wild.' },
     { id: 'bolt_feather', name: 'Fletched Bolt', needs: { branch: 1, stone: 1, feather: 1 }, desc: 'Crossbow ammo. Accurate.' },
     { id: 'bolt_iron', name: 'Iron Bolt', needs: { iron_rod: 1, feather: 1 }, desc: 'Crossbow ammo. Accurate and hits hard.' },
+    { id: 'iron_ball', name: 'Iron Balls ×8', needs: { iron_bar: 1 }, out: 8, station: 'anvil', desc: 'Shot for flintlock pistols and rifles.' },
+    { id: 'flintlock_pistol', name: 'Flintlock Pistol', needs: { iron_bar: 3, plank: 1 }, station: 'anvil', desc: 'One loud, heavy shot, then a long reload.' },
+    { id: 'flintlock_rifle', name: 'Flintlock Rifle', needs: { iron_bar: 5, plank: 2 }, station: 'anvil', desc: 'Very accurate and deadly at range. A very long reload.' },
     { id: 'iron_rod', name: 'Iron Rods ×4', needs: { iron_bar: 1 }, out: 4, station: 'anvil', desc: 'Drawn iron for arrow and bolt shafts.' },
     { id: 'hoe', name: 'Hoe', needs: { branch: 2, stone: 1 }, desc: 'Tills soil into farm plots (Build tab).' },
     { id: 'bucket', name: 'Bucket', needs: { plank: 3, fiber: 2 }, station: 'table', desc: 'Fill it at any water (F), then water your crops (F).' },
@@ -351,8 +358,8 @@
   const STA = { max: 100, regen: 20, regenBlock: 7, delay: 0.9, sprint: 14, jump: 12, kick: 12, roll: 16, jumpVel: 5.7, grav: 16, attack: w => 5 + w.dmg * 0.22, blocked: dmg => 6 + dmg * 0.35 };
   /* ammunition: bows shoot arrows, crossbows shoot bolts; the best you carry is used first */
   const AMMO = {
-    arrow_iron: { for: 'bow', dmg: 1.3, spread: 0.008, rank: 3 }, arrow_feather: { for: 'bow', dmg: 1.0, spread: 0.015, rank: 2 }, arrow_crude: { for: 'bow', dmg: 0.7, spread: 0.075, rank: 1 },
-    bolt_iron: { for: 'xbow', dmg: 1.3, spread: 0.006, rank: 3 }, bolt_feather: { for: 'xbow', dmg: 1.0, spread: 0.012, rank: 2 }, bolt_crude: { for: 'xbow', dmg: 0.7, spread: 0.06, rank: 1 }
+    arrow_iron: { for: 'bow', dmg: 1.3, spread: 0.008, rank: 3, keep: 0.85 }, arrow_feather: { for: 'bow', dmg: 1.0, spread: 0.015, rank: 2, keep: 0.7 }, arrow_crude: { for: 'bow', dmg: 0.7, spread: 0.075, rank: 1, keep: 0.55 },
+    bolt_iron: { for: 'xbow', dmg: 1.3, spread: 0.006, rank: 3, keep: 0.85 }, iron_ball: { for: 'gun', dmg: 1, spread: 0, rank: 1 }, bolt_feather: { for: 'xbow', dmg: 1.0, spread: 0.012, rank: 2, keep: 0.7 }, bolt_crude: { for: 'xbow', dmg: 0.7, spread: 0.06, rank: 1, keep: 0.55 }
   };
   const BOW = { holdDrain: 14, minDraw: 0.2, curve: 1.6 };
   const MANA = { max: 100, regen: 6, delay: 1.2 };

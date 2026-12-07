@@ -749,6 +749,17 @@ defItem('raw_tile', { name: 'Unfired Roof Tile', slot: null, cat: 'Resource', de
 defItem('roof_tile', { name: 'Roof Tile', slot: null, cat: 'Building', desc: 'Fired clay tile for tile roofs.' });
 defItem('iron_ore', { name: 'Iron Ore', slot: null, cat: 'Resource', desc: 'Mined from rusty boulders on cliffs and slopes. Smelt it in a furnace.' });
 defItem('iron_bar', { name: 'Iron Bar', slot: null, cat: 'Metal', desc: 'Smelted iron. Forge it into tools, weapons and armor at an anvil.' });
+/* ores, metals and the tools forged from each metal */
+{ const SHM = window.SHARED; const where = { flint: 'meadows, plains and the badlands', copper: 'meadows, plains, forest and badlands', tin: 'meadows, plains, swamps', coal: 'forests, swamps, taiga and badlands', iron: 'forests, swamps, taiga, the Rime and badlands', titanium: 'taiga, the Rime and badlands', obsidian: 'the Cinderwaste', mythril: 'the Rime', magmite: 'the Cinderwaste', star: 'fallen stars in the far, dangerous lands' };
+  for (const k in SHM.ORES) { const O = SHM.ORES[k]; if (k === 'iron') continue; const bar = O.bar ? ` Smelt it in a furnace into ${SHM.ITEMS[O.bar].name.toLowerCase()}s.` : k === 'coal' ? ' Good fuel, and folded into iron at an anvil it makes steel.' : k === 'flint' ? ' Knap it into a flint knife.' : ' Knap it into an obsidian dagger, or hammer it into darksteel.';
+    defItem(O.item, { name: SHM.ITEMS[O.item].name, slot: null, cat: 'Resource', desc: `Mined from boulders in ${where[k]}. Needs a pick of hardness ${O.hard} or more.${bar}` }); }
+  defItem('tin_bar', { name: 'Tin Bar', slot: null, cat: 'Metal', desc: 'Soft and pale. Three copper bars and one tin make four bronze at an anvil.' });
+  for (const m in SHM.METALS) { const M = SHM.METALS[m]; if (m !== 'iron') defItem(M.bar, { name: SHM.ITEMS[M.bar].name, slot: null, cat: 'Metal', desc: `${M.name}: forge it into tools and swords at an anvil.` });
+    for (const t of ['pick', 'axe', 'sword']) { const id = SHM.metalTool(m, t); const W0 = SHM.WEAPONS[id]; if (m === 'iron') { if (ITEMS[id]) Object.assign(ITEMS[id], { dmg: W0.dmg }); continue; }
+      defItem(id, { name: SHM.ITEMS[id].name, slot: 'main', cat: t === 'sword' ? 'One-handed sword' : 'Tool', wtype: 'melee', dmg: W0.dmg, speed: W0.speed, reach: W0.reach, kind: W0.kind, dism: W0.dism, knock: W0.knock, metal: m,
+        desc: t === 'pick' ? `Breaks ore up to hardness ${M.mine}.` : t === 'axe' ? `Chops ${M.chop}× as fast as stone.` : `A ${M.name.toLowerCase()} arming sword.` }); } }
+  defItem('flint_knife', { name: 'Flint Knife', slot: 'main', cat: 'Tool', wtype: 'melee', dmg: 13, speed: 1.5, reach: 0.28, kind: 'cut', dism: 0.55, knock: 2, desc: 'Knapped flint: sharper than a stone knife.' });
+  defItem('obsidian_dagger', { name: 'Obsidian Dagger', slot: 'main', cat: 'Dagger', wtype: 'melee', dmg: 21, speed: 1.65, reach: 0.3, kind: 'cut', dism: 0.9, knock: 2, desc: 'Volcanic glass: the sharpest edge there is.' }); }
 defItem('stone', { name: 'Stone', slot: null, cat: 'Resource', desc: 'Found on the ground or broken off boulders with a pickaxe.' });
 defItem('branch', { name: 'Branch', slot: null, cat: 'Resource', desc: 'Sticks for tools, fires and building. Stack 20 per slot; store them in a barrel of sticks.' });
 defItem('log', { name: 'Log', slot: null, cat: 'Carried', desc: 'Carried in both arms, one at a time.' });
@@ -896,6 +907,9 @@ const DOT_TEX = (() => {
 })();
 
 function weaponModel(id) {
+  { const d0 = ITEMS[id]; if (d0 && d0.metal && d0.metal !== 'iron') { const t = id.slice(d0.metal.length + 1), g0 = weaponModel(t === 'pick' ? 'iron_pick' : t === 'axe' ? 'iron_axe' : 'sword'), col = SHARED.METALS[d0.metal].col; const tm = mat(col, { metal: 0.8, rough: 0.35 });
+    g0.traverse(o => { if (o.isMesh && o.material && o.material.metalness > 0.3 && o.material.color && (o.material.color.getHex ? o.material.color.getHex() : 0) !== GOLD) o.material = tm; }); return g0; } }
+  if (id === 'flint_knife' || id === 'obsidian_dagger') { const g0 = new THREE.Group(); const hd = mk(cyl(0.016, 0.016, 0.1, 6), mat(0x5a4630), 0, -0.03, 0); g0.add(hd); const b = mk(cone(0.032, id === 'flint_knife' ? 0.2 : 0.26, 4), mat(id === 'flint_knife' ? 0x4a4a52 : 0x1a1024, { rough: 0.25, metal: 0.1 }), 0, id === 'flint_knife' ? 0.12 : 0.15, 0); b.scale.z = 0.3; g0.add(b); return g0; }
   const g = new THREE.Group(); const d = ITEMS[id];
   const st = mat(STEEL, { metal: 1 }), ds = mat(DSTEEL, { metal: 1 }), wd = mat(WOOD), lt = mat(DLEATHER), gd = mat(GOLD, { metal: 1 });
   const add = (geo, m, x, y, z, rx, ry, rz) => { const o = mk(geo, m, x, y, z); o.rotation.set(rx || 0, ry || 0, rz || 0); g.add(o); return o; };
@@ -1025,6 +1039,8 @@ function resourceModel(id) {
   else if (id === 'raw_brick' || id === 'brick') { const m = mat(id === 'brick' ? 0xa4573c : 0x9a7058, { rough: 1 }); for (let i = 0; i < 2; i++) { const b = mk(box(0.22, 0.065, 0.1), m, 0, 0.033 + i * 0.066, 0); b.rotation.y = i * 0.15; g.add(b); } }
   else if (id === 'raw_tile' || id === 'roof_tile') { const m = mat(id === 'roof_tile' ? 0xa2462c : 0x9a7058, { rough: 1 }); for (let i = 0; i < 2; i++) { const t = mk(cyl(0.07, 0.07, 0.22, 8, true), m, 0, 0.04 + i * 0.03, 0); t.rotation.z = Math.PI / 2; t.scale.set(1, 1, 0.55); g.add(t); } }
   else if (id === 'iron_ore') { const s = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x7a5040, { rough: 0.9 })); s.scale.set(0.075, 0.06, 0.065); s.rotation.set(1, 2, 0); g.add(s); for (let i = 0; i < 3; i++) g.add(mk(sph(0.018, 5), mat(0xb0602a, { rough: 0.6 }), rand(-0.05, 0.05), 0.05, rand(-0.04, 0.04))); }
+  else if (SHARED.ORE_OF_ITEM[id] && id !== 'iron_ore') { const O = SHARED.ORES[SHARED.ORE_OF_ITEM[id]], glassy = id === 'obsidian' || id === 'flint'; const s = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(glassy ? O.col : 0x6a6660, { rough: glassy ? 0.25 : 0.9 })); s.scale.set(0.075, 0.06, 0.065); s.rotation.set(1, 2, 0); g.add(s); if (!glassy) for (let i = 0; i < 3; i++) g.add(mk(sph(0.02, 5), mat(O.col, { rough: 0.5, metal: id === 'coal' ? 0 : 0.4, emissive: id === 'magmite_ore' ? 0xff4000 : id === 'star_ore' ? 0x5a40c0 : undefined }), rand(-0.05, 0.05), 0.05, rand(-0.04, 0.04))); }
+  else if (id.endsWith('_bar') && id !== 'iron_bar' && Object.values(SHARED.METALS).some(M => M.bar === id)) { const M = Object.values(SHARED.METALS).find(M => M.bar === id); const m = mat(M.col, { metal: 0.75, rough: 0.35 }); g.add(mk(box(0.26, 0.06, 0.08), m, 0, 0.03, 0)); g.add(mk(box(0.22, 0.04, 0.06), m, 0, 0.08, 0)); }
   else if (id === 'iron_bar') { const m = mat(0x6a6c72, { metal: 0.7, rough: 0.4 }); const b = mk(box(0.26, 0.06, 0.08), m, 0, 0.03, 0); g.add(b); const b2 = mk(box(0.22, 0.04, 0.06), m, 0, 0.08, 0); g.add(b2); }
   else if (id === 'charcoal') { const s = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x1a1714, { rough: 1 })); s.scale.set(0.06, 0.045, 0.05); g.add(s); }
   else if (id === 'bandage') { const m = mat(0xe8e0cc, { rough: 1 }); const r = mk(cyl(0.05, 0.05, 0.07, 12), m); r.rotation.z = Math.PI / 2; g.add(r); const tail = mk(box(0.12, 0.004, 0.06), m, 0.07, -0.045, 0); g.add(tail); const core = mk(cyl(0.018, 0.018, 0.072, 8), mat(0xc8b89a)); core.rotation.z = Math.PI / 2; g.add(core); }
@@ -2724,7 +2740,9 @@ const Trees = {
 };
 
 /* ---------- rocks ---------- */
-const ROCK_CAP = 3000, ROCK_GREY = new THREE.Color(1, 1, 1), ROCK_ORE = new THREE.Color(1.3, 0.76, 0.52);
+const ROCK_CAP = 3000, ROCK_GREY = new THREE.Color(1, 1, 1), ROCK_ORE = new THREE.Color(1.3, 0.76, 0.52), _oreT = {};
+/* boulders with ore are tinted toward the ore's colour */
+function oreTint(k) { if (_oreT[k]) return _oreT[k]; const O = SH.ORES[k]; if (!O) return ROCK_ORE; const r = (O.col >> 16 & 255) / 255, g = (O.col >> 8 & 255) / 255, b = (O.col & 255) / 255; return _oreT[k] = new THREE.Color(0.45 + r * 1.0, 0.45 + g * 1.0, 0.45 + b * 1.0); }
 const Rocks = {
   mesh: null, map: new Map(), n: 0, free: [],
   init() {
@@ -2738,7 +2756,7 @@ const Rocks = {
     if (this.map.has(d.id)) return; const idx = this.free.length ? this.free.pop() : this.n < ROCK_CAP ? this.n++ : -1; if (idx < 0) return;
     const q = new THREE.Quaternion(), e = new THREE.Euler(); const r = Object.assign({}, d, { idx }); e.set(r.rot * 0.3, r.rot, r.rot * 0.2); q.setFromEuler(e);
     r.y = GH(r.x, r.z); r.M = new THREE.Matrix4().compose(new V3(r.x, r.y + r.s * 0.32, r.z), q, new V3(r.s, r.s * 0.72, r.s * 0.95));
-    this.mesh.setMatrixAt(idx, r.M); this.mesh.setColorAt(idx, r.ore ? ROCK_ORE : ROCK_GREY); r.col = Col.add({ x: r.x, z: r.z, r: r.s * 0.85, h: r.y + r.s * 0.9, top: r.y + r.s * 0.95, standR: r.s * 0.6 }); this.map.set(r.id, r);
+    this.mesh.setMatrixAt(idx, r.M); this.mesh.setColorAt(idx, r.ore ? oreTint(r.ore) : ROCK_GREY); r.col = Col.add({ x: r.x, z: r.z, r: r.s * 0.85, h: r.y + r.s * 0.9, top: r.y + r.s * 0.95, standR: r.s * 0.6 }); this.map.set(r.id, r);
     this.mesh.count = this.n; this.mesh.instanceMatrix.needsUpdate = true; if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
   },
   load(list) { this.clear(); for (const d of list) this.add(d); },

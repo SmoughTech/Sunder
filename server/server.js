@@ -11,7 +11,7 @@ const { WEAPONS, ITEMS, CARRY, RECIPES, DIRS, MIRROR, HALF, TREE_TYPES, BUILDS, 
 const TOWN = S.genTown();
 const FORTS = S.genForts(), FORT = Object.fromEntries(FORTS.map(f => [f.id, f]));
 
-const VERSION = '0.49.0';
+const VERSION = '0.50.0';
 const TICK = 1 / 30, SNAP_EVERY = 2, VIEW = 70, MAX_PLAYERS = 64;
 const rand = (a, b) => a + Math.random() * (b - a);
 const randi = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
@@ -135,7 +135,7 @@ function start(opts = {}) {
   }
   function addRock(r) { r.y = S.terrainH(r.x, r.z); r.ore = S.oreRock(r); r.ob = 'rock'; r.hp = r.hp != null ? r.hp : Math.round(r.s * 6) + 2; W.rocks.set(r.id, r); gridAdd(r); }
   function treeOut(t) { return { id: t.id, x: t.x, z: t.z, type: t.type, h: t.h, r: t.r, st: t.st, fd: r2(t.fallDir), ang: r2(t.ang), br: t.br, logs: t.logs }; }
-  function rockOut(r) { return { id: r.id, x: r.x, z: r.z, s: r.s, rot: r.rot, hp: r.hp, ore: r.ore || 0 }; }
+  function rockOut(r) { return { id: r.id, x: r.x, z: r.z, s: r.s, rot: r.rot, hp: r.hp, ore: r.ore || '' }; }
   function itemOut(i) { const o = { wood: i.wood, id: i.id, type: i.type, x: r2(i.x), y: r2(i.y), z: r2(i.z), ry: r2(i.ry), rest: i.rest ? 1 : 0 }; if (i.st) o.st = i.st; if (i.type === 'bag') { o.owner = i.ownerName || ''; o.dl = r2(Math.max(0, (i.life || BAG_LIFE) - (W.clock - (i.born || 0)))); o.dt = i.life || BAG_LIFE; o.inv = i.inv || []; if (i.owner && !i.ownerFlagged) o.crime = 1; if (i.chest) { o.chest = 1; o.label = i.label; } if (i.purse) o.purse = 1; if (i.label) o.label = i.label; } return o; }
   function save() {
     if (!savePath) return;
@@ -789,10 +789,12 @@ function start(opts = {}) {
     if (rk) {
       if (mine <= 0) { a.msg('You need a pickaxe to break rocks.', 'info', 'pick'); ev({ k: 'thud', x: r2(rk.x), z: r2(rk.z), rock: 1 }); return; }
       rk.hp -= mine; const hx = rk.x - fx * rk.s * 0.7, hz = rk.z - fz * rk.s * 0.7;
-      const drop = rk.ore && Math.random() < (mine >= 2 ? 0.85 : 0.55) ? 'iron_ore' : 'stone';
+      // ore needs a pick at least as hard as it is; a softer pick only chips stone off it
+      const O = rk.ore && S.ORES[rk.ore], can = O && mine >= O.hard; if (O && !can) a.msg(`This is ${O.name.toLowerCase()}: your pick is too soft for it. You need a ${Object.values(S.METALS).find(M => M.mine >= O.hard).name.toLowerCase()} pickaxe or better.`, 'info', 'soft');
+      const drop = can && Math.random() < (mine >= O.hard + 0.5 ? 0.85 : 0.55) ? O.item : 'stone';
       spawnItem(drop, hx, 0.6, hz, -fx * 1.5 + rand(-1, 1), rand(1.5, 3), -fz * 1.5 + rand(-1, 1));
-      ev({ k: 'mine', x: r2(hx), z: r2(hz), ore: rk.ore ? 1 : 0 });
-      if (drop === 'iron_ore') gainXp(a, XPL.act.ore, 'ore'); if (rk.hp <= 0) { gainXp(a, XPL.act.rock, 'rock'); W.rocks.delete(rk.id); NAV.dirty = true; for (let i = 0; i < 2; i++) spawnItem(rk.ore && i === 0 ? 'iron_ore' : 'stone', rk.x, 0.6, rk.z, rand(-2, 2), rand(2, 3), rand(-2, 2)); ev({ k: 'rock', id: rk.id, gone: 1 }); }
+      ev({ k: 'mine', x: r2(hx), z: r2(hz), ore: O ? 1 : 0 });
+      if (drop !== 'stone') gainXp(a, XPL.act.ore * (O.hard >= 3 ? 2 : 1), 'ore'); if (rk.hp <= 0) { gainXp(a, XPL.act.rock, 'rock'); W.rocks.delete(rk.id); NAV.dirty = true; for (let i = 0; i < 2; i++) spawnItem(can && i === 0 ? O.item : 'stone', rk.x, 0.6, rk.z, rand(-2, 2), rand(2, 3), rand(-2, 2)); ev({ k: 'rock', id: rk.id, gone: 1 }); }
     }
   }
   function stepTrees(dt) {
@@ -1158,7 +1160,7 @@ function start(opts = {}) {
   }
   /* boulders slowly reappear so stone and ore never run out */
   function stepRocks() {
-    if (!W.rockGoal) W.rockGoal = Math.max(W.rocks.size, 300); if (W.rocks.size >= W.rockGoal || W.clock < (W.rockAt || 0)) return; W.rockAt = W.clock + 40;
+    if (!W.rockGoal || W.rockGoal < W.rocks.size) W.rockGoal = Math.max(W.rocks.size, 300); if (W.rocks.size >= W.rockGoal || W.clock < (W.rockAt || 0)) return; W.rockAt = W.clock + 8;
     for (let k = 0; k < 30; k++) {
       const x = rand(-S.HALF + 8, S.HALF - 8), z = rand(-S.HALF + 8, S.HALF - 8), sl = S.slopeAt(x, z);
       if (S.settlementAt(x, z, 5) || S.waterDepth(x, z) > -0.2 || (sl < 0.3 && Math.random() < 0.6) || sl > 1.6) continue;
@@ -3007,7 +3009,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); clearInterval(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { clearInterval(loop); save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
+  return { stop, port, world: W, save, _debug: { worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 
 module.exports = { start, VERSION };

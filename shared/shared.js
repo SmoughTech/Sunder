@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 36;
+  const PROTOCOL = 37;
   const INV_SIZE = 24;
   const HALF = 500;           // world is 1000 x 1000 m
   const TC = { x: -380, z: 380 };   // the starter town, in the south-west corner
@@ -131,7 +131,11 @@
     return fbm(x / 9, z / 9, T.seed + 77, 2) > 0.47;
   }
   /* rusty boulders that give iron ore: most rocks on cliffs and slopes, a few elsewhere */
-  function oreRock(r) { const hsh = ((r.id * 2654435761) >>> 0) / 4294967296; return (slopeAt(r.x, r.z) > 0.3 ? hsh < 0.7 : hsh < 0.12) ? 1 : 0; }
+  function oreRock(r) {
+    const hsh = ((r.id * 2654435761) >>> 0) / 4294967296; if (!(slopeAt(r.x, r.z) > 0.3 ? hsh < 0.7 : hsh < 0.25)) return '';
+    const h2 = ((r.id * 40503 + 977) >>> 0) % 10007 / 10007; if (tierAt(r.x, r.z) >= 4 && h2 < 0.03) return 'star';
+    const W = BIOME_ORES[BIOMES[biomeAt(r.x, r.z)].id]; let t = 0; for (const k in W) t += W[k]; let a = ((r.id * 2246822519 + 3266489917) >>> 0) / 4294967296 * t; for (const k in W) { a -= W[k]; if (a <= 0) return k; } return Object.keys(W)[0];
+  }
   /* moving to (x1,z1) with feet at y: blocked when the ground there is above you and too steep to walk up */
   const MAX_SLOPE = 1.15, SWIM_DEPTH = 1.25;
   function steepAt(x0, z0, x1, z1, y) {
@@ -292,6 +296,49 @@
     const first = Object.keys(stats)[0]; return { name: `${T.name} ${(neck ? ['Amulet', 'Pendant', 'Torc', 'Locket'] : ['Band', 'Ring', 'Signet', 'Loop'])[Math.floor(R() * 4)]} of ${RING_STATS[first].noun}`, slot: neck ? 'neck' : 'ring', stack: 1, kind: 'wear', armor: {}, ring: { tier: +m[1], stats, neck } };
   }
   const describeRing = r => Object.entries(r.stats).map(([k, v]) => RING_STATS[k].flat ? `+${v} ${RING_STATS[k].name}` : `+${Math.round(v * 100)}% ${RING_STATS[k].name}`).join(', ');
+  /* ---------------- ores and metals ---------------- */
+  /* ore in boulders: how hard a pick has to be to get it out, its colour on the rock, and what a furnace makes of it */
+  const ORES = {
+    flint: { name: 'Flint', item: 'flint', hard: 1, col: 0x4a4a52 },
+    copper: { name: 'Copper', item: 'copper_ore', hard: 1, col: 0xc0703a, bar: 'copper_bar', t: 30 },
+    tin: { name: 'Tin', item: 'tin_ore', hard: 1, col: 0xc8ccd0, bar: 'tin_bar', t: 30 },
+    coal: { name: 'Coal', item: 'coal', hard: 1, col: 0x26262a },
+    iron: { name: 'Iron', item: 'iron_ore', hard: 2, col: 0xb06a40, bar: 'iron_bar', t: 35 },
+    titanium: { name: 'Titanium', item: 'titanium_ore', hard: 3, col: 0xe0e6f0, bar: 'titanium_bar', t: 60 },
+    obsidian: { name: 'Obsidian', item: 'obsidian', hard: 3, col: 0x2a1c3a },
+    mythril: { name: 'Mythril', item: 'mythril_ore', hard: 3.5, col: 0x6ac0f0, bar: 'mythril_bar', t: 70 },
+    magmite: { name: 'Magmite', item: 'magmite_ore', hard: 4.5, col: 0xff6020, bar: 'magmite_bar', t: 80 },
+    star: { name: 'Star Metal', item: 'star_ore', hard: 5, col: 0xb8a8ff, bar: 'star_bar', t: 100 }
+  };
+  const ORE_OF_ITEM = {}; for (const k in ORES) ORE_OF_ITEM[ORES[k].item] = k;
+  /* which ores each biome's boulders carry (weights) */
+  const BIOME_ORES = {
+    meadow: { copper: 6, tin: 3, flint: 4, coal: 2 }, plains: { copper: 5, tin: 3, flint: 5, coal: 2, iron: 1 }, forest: { copper: 3, tin: 2, coal: 4, iron: 3 },
+    swamp: { iron: 5, tin: 3, coal: 3 }, taiga: { iron: 5, coal: 3, titanium: 1.5, copper: 1 }, snow: { iron: 3, mythril: 2.5, titanium: 2.5 },
+    badlands: { copper: 4, iron: 4, flint: 3, titanium: 2, coal: 2 }, ash: { magmite: 3, obsidian: 4, iron: 1 }
+  };
+  /* metal tiers for tools and swords: k scales damage against iron, mine is how hard an ore the pick can break, chop how fast the axe cuts */
+  const METALS = {
+    copper: { name: 'Copper', bar: 'copper_bar', col: 0xc07040, k: 1.0, mine: 1.5, chop: 1.5 },
+    bronze: { name: 'Bronze', bar: 'bronze_bar', col: 0xb08a3a, k: 1.12, mine: 2, chop: 1.75 },
+    iron: { name: 'Iron', bar: 'iron_bar', col: 0x6a6c72, k: 1.25, mine: 2.5, chop: 2 },
+    steel: { name: 'Steel', bar: 'steel_bar', col: 0x9aa0a8, k: 1.4, mine: 3, chop: 2.3 },
+    titanium: { name: 'Titanium', bar: 'titanium_bar', col: 0xd0d6de, k: 1.55, mine: 3.5, chop: 2.6 },
+    mythril: { name: 'Mythril', bar: 'mythril_bar', col: 0x7ac0e8, k: 1.7, mine: 4, chop: 2.9 },
+    dwarven: { name: 'Dwarven Steel', bar: 'dwarven_bar', col: 0x8a7a5a, k: 1.85, mine: 4.5, chop: 3.2 },
+    darksteel: { name: 'Darksteel', bar: 'darksteel_bar', col: 0x3a3448, k: 2.0, mine: 5, chop: 3.4 },
+    magmite: { name: 'Magmite', bar: 'magmite_bar', col: 0xd8602a, k: 2.1, mine: 5, chop: 3.5 },
+    star: { name: 'Star Metal', bar: 'star_bar', col: 0xc8b8ff, k: 2.3, mine: 6, chop: 3.8 }
+  };
+  /* tool ids per metal; iron keeps its old ids */
+  const metalTool = (m, t) => m === 'iron' ? (t === 'sword' ? 'sword' : 'iron_' + t) : m + '_' + t;
+  for (const k in ORES) { const O = ORES[k]; if (!ITEMS0[O.item]) ITEMS0[O.item] = { name: O.item.endsWith('_ore') ? O.name + ' Ore' : O.name, stack: 20, kind: 'res' }; if (O.bar && !ITEMS0[O.bar]) ITEMS0[O.bar] = { name: O.name + ' Bar', stack: 20, kind: 'res' }; }
+  for (const m in METALS) { const M = METALS[m]; if (!ITEMS0[M.bar]) ITEMS0[M.bar] = { name: M.name + ' Bar', stack: 20, kind: 'res' };
+    for (const t of ['pick', 'axe', 'sword']) { const id = metalTool(m, t), base = WEAPONS[t === 'pick' ? 'iron_pick' : t === 'axe' ? 'iron_axe' : 'sword'];
+      WEAPONS[id] = Object.assign({}, base, { dmg: Math.round(base.dmg * M.k / (m === 'iron' ? M.k : 1.25)) }, t === 'pick' ? { mine: M.mine } : t === 'axe' ? { chop: M.chop } : {});
+      if (!ITEMS0[id]) ITEMS0[id] = { name: `${M.name} ${t === 'pick' ? 'Pickaxe' : t === 'axe' ? 'Axe' : 'Sword'}`, slot: 'main', stack: 1, kind: 'tool' }; } }
+  WEAPONS.flint_knife = { dmg: 13, speed: 1.5, reach: 0.28, kind: 'cut', dism: 0.55, knock: 2 }; ITEMS0.flint_knife = { name: 'Flint Knife', slot: 'main', stack: 1, kind: 'tool' };
+  WEAPONS.obsidian_dagger = { dmg: 21, speed: 1.65, reach: 0.3, kind: 'cut', dism: 0.9, knock: 2 }; ITEMS0.obsidian_dagger = { name: 'Obsidian Dagger', slot: 'main', stack: 1, kind: 'tool' };
   const ITEMS = new Proxy(ITEMS0, { get(t, k) { if (k in t) return t[k]; if (typeof k === 'string' && (k.startsWith('ring_') || k.startsWith('neck_'))) { const d = ringDef(k); if (d) t[k] = d; return d; } return undefined; }, has(t, k) { return k in t || (typeof k === 'string' && !!ringDef(k)); } });
   const KITS = {
     weapons: ['sword', 'dagger', 'axe', 'mace', 'club', 'greatsword', 'warhammer', 'execaxe', 'spear', 'shortbow', 'longbow', 'crossbow', 'arbalest', 'wand_fire', 'wand_frost', 'wand_storm', 'wand_force', 'wand_heal', 'shield_round', 'shield_kite'],
@@ -363,6 +410,17 @@
     { id: 'chainmail', name: 'Chainmail', needs: { iron_bar: 8 }, station: 'anvil', desc: 'Thousands of riveted rings.' },
     { id: 'plate', name: 'Plate Cuirass', needs: { iron_bar: 10, deer_hide: 1 }, station: 'anvil', desc: 'The best protection there is.' }
   ];
+  for (const m in METALS) { if (m === 'iron') continue; const b = METALS[m].bar;
+    RECIPES.push({ id: metalTool(m, 'pick'), name: `${METALS[m].name} Pickaxe`, needs: { [b]: 2, branch: 1 }, station: 'anvil', desc: `Breaks ore up to ${Object.values(ORES).filter(o => o.hard <= METALS[m].mine).map(o => o.name.toLowerCase()).slice(-2).join(' and ')}.` },
+      { id: metalTool(m, 'axe'), name: `${METALS[m].name} Axe`, needs: { [b]: 2, branch: 1 }, station: 'anvil', desc: 'Chops faster the better the metal.' },
+      { id: metalTool(m, 'sword'), name: `${METALS[m].name} Sword`, needs: { [b]: 3, plank: 1 }, station: 'anvil', desc: 'An arming sword in a finer metal.' }); }
+  RECIPES.push(
+    { id: 'bronze_bar', name: 'Bronze Bars ×4', needs: { copper_bar: 3, tin_bar: 1 }, out: 4, station: 'anvil', work: 8, desc: 'Melt copper with a little tin.' },
+    { id: 'steel_bar', name: 'Steel Bars ×2', needs: { iron_bar: 2, coal: 2 }, out: 2, station: 'anvil', work: 10, desc: 'Fold coal into hot iron.' },
+    { id: 'dwarven_bar', name: 'Dwarven Steel ×2', needs: { steel_bar: 2, mythril_bar: 1 }, out: 2, station: 'anvil', work: 14, desc: 'Steel quenched with mythril, the old way.' },
+    { id: 'darksteel_bar', name: 'Darksteel ×2', needs: { steel_bar: 2, magmite_bar: 1, obsidian: 2 }, out: 2, station: 'anvil', work: 16, desc: 'Steel, magmite and black glass hammered together.' },
+    { id: 'flint_knife', name: 'Flint Knife', needs: { flint: 2, branch: 1, fiber: 1 }, desc: 'A knapped flint blade: sharper than stone.' },
+    { id: 'obsidian_dagger', name: 'Obsidian Dagger', needs: { obsidian: 3, branch: 1, fiber: 2 }, desc: 'Volcanic glass: the sharpest edge there is.' });
   const STATIONS = { saw: { name: 'Sawhorse', build: 'sawhorse' }, table: { name: 'Crafting Table', build: 'crafting_table' }, fire: { name: 'lit Campfire', build: 'campfire' }, anvil: { name: 'Anvil', build: 'anvil' } };
   const BUILDS = {
     campfire: { name: 'Campfire', needs: { branch: 6, stone: 4 }, r: 0.6, h: 0.35, desc: 'Burns branches and logs. Cooks food and lights the night.' },
@@ -382,13 +440,13 @@
     smoke_rack: { name: 'Smoke Rack', needs: { branch: 6, fiber: 4 }, r: 0.6, h: 1.4, desc: 'Smokes meat and mushrooms slowly. Needs a lit campfire within 2.5 m.' },
     stick_barrel: { name: 'Barrel of Sticks', needs: { plank: 4, fiber: 2 }, r: 0.4, h: 1.0, store: { only: ['branch'], cap: 80 }, desc: 'Holds up to 80 branches.' },
     log_pallet: { name: 'Log Pallet', needs: { plank: 4, branch: 4 }, r: 0.95, h: 0.4, store: { only: ['log'], cap: 12 }, desc: 'Stack up to 12 logs. F with a log in your arms puts it down here.' },
-    rock_box: { name: 'Box of Rocks', needs: { plank: 5 }, r: 0.5, h: 0.6, store: { only: ['stone', 'clay', 'iron_ore'], cap: 100 }, desc: 'Holds stone, clay and iron ore.' },
+    rock_box: { name: 'Box of Rocks', needs: { plank: 5 }, r: 0.5, h: 0.6, store: { only: ['stone', 'clay', 'flint', 'coal', 'obsidian'].concat(Object.values(ORES).filter(o => o.bar).map(o => o.item)), cap: 100 }, desc: 'Holds stone, clay, ore, coal, flint and obsidian.' },
     chest: { name: 'Chest', needs: { plank: 6, iron_bar: 1 }, r: 0.5, h: 0.6, store: { cap: 240, perm: true }, desc: 'Holds anything. You choose who may open it: only you, your party, or anyone.' },
     stockpile: { name: 'Stockpile', store: { cap: 400 }, needs: { plank: 4, log: 1 }, r: 0.7, h: 0.7, desc: 'Settlers bring what they gather and harvest here. F takes everything that fits in your bags.' },
     farm_plot: { name: 'Farm Plot', needs: {}, r: 0.6, h: 0.05, piece: 'plot', shape: 'plot', instant: true, tool: 'hoe', desc: 'Till a 1.2 m square of soil with a hoe. Then plant seeds in it with F.' },
     brick_kiln: { name: 'Brick Kiln', needs: { clay: 10, stone: 8 }, r: 0.85, h: 1.5, desc: 'Fires bricks and roof tiles. Burns branches and logs.' },
     furnace: { name: 'Furnace', needs: { brick: 12, clay: 4, stone: 4 }, r: 0.8, h: 1.7, desc: 'Smelts iron ore into iron bars. Burns branches and logs.' },
-    anvil: { name: 'Anvil', needs: { iron_bar: 3, log: 1 }, r: 0.55, h: 0.8, desc: 'Forge iron tools, weapons and armor here.' },
+    anvil: { name: 'Anvil', needs: { copper_bar: 3, log: 1 }, r: 0.55, h: 0.8, desc: 'Forge iron tools, weapons and armor here.' },
     brick_floor: { name: 'Brick Floor', needs: { brick: 8 }, r: 1.2, h: 0.22, piece: 'cell', shape: 'floor', mat: 'brick', desc: 'Laid brick paving. 2.4 m square, snaps to the grid.' },
     brick_wall: { name: 'Brick Wall', needs: { brick: 14 }, r: 1.2, h: 2.6, piece: 'edge', shape: 'wall', mat: 'brick', desc: 'A solid brick wall.' },
     brick_window: { name: 'Brick Wall, Window', needs: { brick: 10, plank: 2 }, r: 1.2, h: 2.6, piece: 'edge', shape: 'window', mat: 'brick', desc: 'A brick wall with a shuttered window.' },
@@ -399,7 +457,7 @@
   const FIRES = {
     campfire: { name: 'Campfire', slots: 3, verb: 'Cook' },
     brick_kiln: { name: 'Brick Kiln', slots: 4, batch: 6, verb: 'Fire', make: { raw_brick: ['brick', 30], raw_tile: ['roof_tile', 30], clay: ['brick', 45] } },
-    furnace: { name: 'Furnace', slots: 3, batch: 4, verb: 'Smelt', make: { iron_ore: ['iron_bar', 35] } },
+    furnace: { name: 'Furnace', slots: 3, batch: 4, verb: 'Smelt', make: Object.fromEntries(Object.values(ORES).filter(o => o.bar).map(o => [o.item, [o.bar, o.t]])) },
     smoke_rack: { name: 'Smoke Rack', slots: 4, batch: 4, verb: 'Smoke', needFire: 2.6, make: { venison: ['smoked_venison', 90], lion_meat: ['jerky', 90], horse_meat: ['jerky', 90], mushroom: ['dried_mushroom', 60] } }
   };
   /* one-pot meals for a campfire with a cauldron hung over it; water comes from a bucket */
@@ -427,7 +485,7 @@
     if (!F.make) { const d = ITEMS[id]; return d && d.cook ? { out: d.cook, t: d.cookT, burn: true } : null; }
     const m = F.make[id]; return m ? { out: m[0], t: m[1], burn: false } : null;
   }
-  const FUEL = { log: 150, branch: 30 };
+  const FUEL = { log: 150, branch: 30, coal: 120, charcoal: 90 };
   const COOK_SLOTS = 3, BURN_AFTER = 45;
   const PLANTS = {
     berry: { name: 'Berry bush', verb: 'Pick berries', give: 'berries', n: [2, 4], regrow: 240 },
@@ -453,7 +511,7 @@
     bolt_iron: { for: 'xbow', dmg: 1.3, spread: 0.003, rank: 3, keep: 0.85 }, iron_ball: { for: 'gun', dmg: 1, spread: 0, rank: 1 }, bolt_feather: { for: 'xbow', dmg: 1.0, spread: 0.006, rank: 2, keep: 0.7 }, bolt_crude: { for: 'xbow', dmg: 0.7, spread: 0.06, rank: 1, keep: 0.55 }
   };
   /* labor: how long a recipe takes to work at its station (seconds of one worker); anvil work grows with the iron in it */
-  const workOf = r => r.work != null ? r.work : r.station === 'anvil' ? 5 + 3 * ((r.needs && r.needs.iron_bar) || 0) : r.station === 'table' && ITEMS[r.id] && (ITEMS[r.id].slot === 'main' || ITEMS[r.id].slot === 'off') ? 6 : 0;
+  const workOf = r => r.work != null ? r.work : r.station === 'anvil' ? 5 + 3 * Object.entries(r.needs || {}).filter(([k]) => k.endsWith('_bar')).reduce((a, [, n]) => a + n, 0) : r.station === 'table' && ITEMS[r.id] && (ITEMS[r.id].slot === 'main' || ITEMS[r.id].slot === 'off') ? 6 : 0;
   const BOW = { holdDrain: 14, minDraw: 0.2, curve: 1.6 };
   const MANA = { max: 100, regen: 6, delay: 1.2 };
   const ROLL = { dur: 0.55, dist: 3.4, i0: 0.04, i1: 0.38 };
@@ -852,16 +910,16 @@
 
   /* what NPCs leave behind: coins, then a few rolls from a weighted pool [id, min, max, weight]; always = [id, min, max, chance] */
   const DROPS = {
-    bandit: { coins: { silver_coin: [4, 14, 1], gold_coin: [1, 3, 0.4] }, rolls: [1, 3], pool: [['arrow_crude', 2, 5, 3], ['feather', 2, 5, 3], ['bandage', 1, 2, 3], ['bread', 1, 2, 2], ['cooked_rabbit', 1, 1, 2], ['jerky', 1, 2, 2], ['iron_ore', 1, 2, 2], ['iron_bar', 1, 1, 1], ['rabbit_stew', 1, 1, 0.5]] },
+    bandit: { coins: { silver_coin: [4, 14, 1], gold_coin: [1, 3, 0.4] }, rolls: [1, 3], pool: [['arrow_crude', 2, 5, 3], ['feather', 2, 5, 3], ['bandage', 1, 2, 3], ['bread', 1, 2, 2], ['cooked_rabbit', 1, 1, 2], ['jerky', 1, 2, 2], ['rabbit_stew', 1, 1, 0.5]] },
     archer: { coins: { silver_coin: [3, 10, 1], gold_coin: [1, 2, 0.3] }, rolls: [2, 3], pool: [['arrow_feather', 3, 8, 4], ['arrow_crude', 3, 6, 2], ['bolt_feather', 2, 5, 2], ['feather', 3, 7, 4], ['bandage', 1, 1, 1], ['roast_chicken', 1, 1, 2], ['jerky', 1, 2, 1], ['arrow_iron', 2, 4, 0.6]] },
-    mage: { coins: { silver_coin: [6, 16, 1], gold_coin: [1, 3, 0.7] }, rolls: [1, 3], pool: [['vegetable_soup', 1, 1, 3], ['rabbit_stew', 1, 1, 2], ['smoked_venison', 1, 2, 2], ['dried_mushroom', 1, 3, 2], ['bandage', 1, 2, 2], ['iron_bar', 1, 2, 1], ['feather', 2, 4, 1]] },
-    guard: { coins: { silver_coin: [5, 15, 1], gold_coin: [1, 2, 0.4] }, rolls: [1, 2], pool: [['bolt_iron', 2, 5, 4], ['bolt_feather', 2, 6, 2], ['bandage', 1, 2, 3], ['bread', 1, 2, 2], ['venison_steak', 1, 1, 1], ['iron_bar', 1, 2, 2]] },
+    mage: { coins: { silver_coin: [6, 16, 1], gold_coin: [1, 3, 0.7] }, rolls: [1, 3], pool: [['vegetable_soup', 1, 1, 3], ['rabbit_stew', 1, 1, 2], ['smoked_venison', 1, 2, 2], ['dried_mushroom', 1, 3, 2], ['bandage', 1, 2, 2], ['feather', 2, 4, 1]] },
+    guard: { coins: { silver_coin: [5, 15, 1], gold_coin: [1, 2, 0.4] }, rolls: [1, 2], pool: [['bolt_iron', 2, 5, 4], ['bolt_feather', 2, 6, 2], ['bandage', 1, 2, 3], ['bread', 1, 2, 2], ['venison_steak', 1, 1, 1]] },
     townsfolk: { coins: { silver_coin: [1, 8, 0.8] }, rolls: [0, 2], pool: [['bread', 1, 2, 3], ['boiled_egg', 1, 2, 2], ['berries', 2, 5, 2], ['carrot', 1, 3, 2], ['onion', 1, 2, 1], ['bandage', 1, 1, 1]] },
-    zombie: { coins: { silver_coin: [1, 4, 0.6], gold_coin: [1, 1, 0.08] }, always: [['undead_essence', 1, 2, 0.75], ['essence_i1', 1, 1, 0.07]], rolls: [0, 1], pool: [['feather', 1, 3, 1], ['iron_ore', 1, 1, 1], ['bandage', 1, 1, 1]] },
+    zombie: { coins: { silver_coin: [1, 4, 0.6], gold_coin: [1, 1, 0.08] }, always: [['undead_essence', 1, 2, 0.75], ['essence_i1', 1, 1, 0.07]], rolls: [0, 1], pool: [['feather', 1, 3, 1], ['bandage', 1, 1, 1]] },
     ghost: { coins: { silver_coin: [3, 9, 0.8], gold_coin: [1, 2, 0.2] }, always: [['essence_i2', 1, 1, 0.1], ['undead_essence', 1, 2, 0.4]], rolls: [0, 1], pool: [['bandage', 1, 2, 1], ['dried_mushroom', 1, 2, 1], ['candle_wax', 1, 1, 0]] },
-    spectre: { coins: { silver_coin: [6, 14, 1], gold_coin: [1, 3, 0.4] }, always: [['essence_i3', 1, 1, 0.13], ['undead_essence', 1, 3, 0.5]], rolls: [1, 2], pool: [['vegetable_soup', 1, 1, 1], ['iron_bar', 1, 2, 1], ['bandage', 1, 2, 1]] },
-    wraith: { coins: { silver_coin: [8, 18, 1], gold_coin: [2, 5, 0.7] }, always: [['essence_i4', 1, 1, 0.16], ['undead_essence', 2, 3, 0.6]], rolls: [1, 2], pool: [['iron_bar', 1, 3, 2], ['rabbit_stew', 1, 1, 1], ['arrow_iron', 3, 8, 1], ['smoked_venison', 1, 2, 1]] },
-    abomination: { coins: { gold_coin: [4, 10, 1] }, always: [['essence_i5', 1, 1, 0.22], ['undead_essence', 3, 5, 1]], rolls: [2, 3], pool: [['iron_bar', 2, 4, 2], ['rabbit_stew', 1, 2, 1], ['vegetable_soup', 1, 2, 1], ['bandage', 2, 3, 1]] }
+    spectre: { coins: { silver_coin: [6, 14, 1], gold_coin: [1, 3, 0.4] }, always: [['essence_i3', 1, 1, 0.13], ['undead_essence', 1, 3, 0.5]], rolls: [1, 2], pool: [['vegetable_soup', 1, 1, 1], ['bandage', 1, 2, 1]] },
+    wraith: { coins: { silver_coin: [8, 18, 1], gold_coin: [2, 5, 0.7] }, always: [['essence_i4', 1, 1, 0.16], ['undead_essence', 2, 3, 0.6]], rolls: [1, 2], pool: [['rabbit_stew', 1, 1, 1], ['arrow_iron', 3, 8, 1], ['smoked_venison', 1, 2, 1]] },
+    abomination: { coins: { gold_coin: [4, 10, 1] }, always: [['essence_i5', 1, 1, 0.22], ['undead_essence', 3, 5, 1]], rolls: [2, 3], pool: [['rabbit_stew', 1, 2, 1], ['vegetable_soup', 1, 2, 1], ['bandage', 2, 3, 1]] }
   };
   /* bosses: their trophy plus supplies, in a bag at the body */
   const BOSS_BAG = { coins: { gold_coin: [10, 20, 1] }, rolls: [3, 4], pool: [['rabbit_stew', 1, 2, 2], ['vegetable_soup', 1, 2, 2], ['smoked_venison', 2, 3, 2], ['bandage', 2, 4, 3], ['iron_bar', 2, 4, 3], ['arrow_iron', 6, 10, 2], ['bolt_iron', 4, 8, 1], ['iron_ball', 6, 12, 1]] };
@@ -1055,7 +1113,7 @@
   const ABIL_KEYS = ['KeyZ', 'KeyX', 'KeyT'];
   /* the three ability slots: class (Z), then the race's one or two (X, T) */
   function abilSlots(p) { const r = RACES[(p && p.race) || 'human'] || RACES.human; return [p && p.cls ? CLASS_ABIL[p.cls] : null, r.abil[0] || null, r.abil[1] || null]; }
-  const SHARED = { workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

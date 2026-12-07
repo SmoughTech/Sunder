@@ -428,6 +428,8 @@ class Character {
     if (this.carry) { const lg = this.carry.type === 'log'; hR.set(lg ? 0.2 : 0.15, lg ? -0.1 : -0.06, lg ? 0.26 : 0.3); hL.set(lg ? -0.2 : -0.15, lg ? -0.1 : -0.06, lg ? 0.26 : 0.3); }
     else if (this.zombie && (this.combat.st === 'idle' || this.combat.st === 'block') && this.alive) { const s = Math.sin(G.time * 2.2 + this.id) * 0.04; hR.set(0.17, -0.05 + s, 0.47); hL.set(-0.16, -0.05 - s, 0.46); }
     else if (this.cower || this.heldT > G.time) { hR.set(0.09, 0.38, 0.16); hL.set(-0.09, 0.38, 0.16); }
+    else if (this.working === 1) { const a = G.time * 5.2, up = Math.max(0, Math.sin(a)); hR.set(0.12, 0.05 + up * 0.32, 0.36 - up * 0.08); hL.set(-0.12, -0.08, 0.34); tw = 0.1; }
+    else if (this.working === 2) { const a = G.time * 7, s = Math.sin(a) * 0.17; hR.set(0.1, -0.06, 0.32 + s); hL.set(-0.1, -0.12, 0.36 + s * 0.6); tw = 0.18; }
     else if (this.banding) { const a = G.time * 7.5; hL.set(-0.04, 0.0, 0.32); hR.set(-0.03 + Math.cos(a) * 0.075, 0.02 + Math.sin(a) * 0.075, 0.31 + Math.sin(a) * 0.035); tw = 0.15; }
     else if (this.armed === false && !(this.panicArms > 0)) {
       const br = Math.sin(G.time * 1.7 + this.id) * 0.008, sw = Math.min(1, speed / 3) * 0.2;
@@ -742,7 +744,7 @@ class Character {
     if (this.gone) return; if (this.grab) this.holdCorpse(); const J = this.shaped ? this.scaledJoints() : this.joints; this.drawJ = J; torsoFwd(J, _tf);
     for (const s in this.segs) { const d = SEG_DEFS[s]; segRef(s, J, _tf, _sr); orientTo(this.segs[s], J[d[0]], J[d[1]], _sr); }
     const active = this.state === 'active' || this.state === 'getup';
-    const sheath = active && (this.armed === false || this.banding) && !this.preview;
+    const sheath = active && (this.armed === false || this.banding || this.working) && !this.preview;
     if (sheath && (this.weaponObj || this.offObj)) {
       const rT = this._rT, tu = this._tu, fT = this._fT; const back = _ta.addVectors(J.shL, J.shR).multiplyScalar(0.5);
       const shieldBack = this.offObj && this.offDef && this.offDef.shield;

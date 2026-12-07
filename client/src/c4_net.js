@@ -302,7 +302,7 @@ function applyRow(e, r, isMe) {
   const fl = r[14]; c.cower = !!(fl & 2); c.crouchT = c.cower ? 0.95 : (fl & 8 ? 0.62 : 0); c.panicArms = fl & 4 ? 1 : 0; c.kickT = r[15];
   if (!isMe) { const py = c.airY || 0; c.groundY = r[19] || 0; c.airY = Math.max(0, (r[16] || 0) - c.groundY); if (py > 0.08 && c.airY < 0.01) c.pOffV.y -= 1.2; c.climbU = r[20] == null ? -1 : r[20]; c.rollU = r[21] == null ? -1 : r[21]; c.armed = !!(fl & 16); }
   else { if (Net.you) Net.you.st = st; if (performance.now() - (Net.armT || 0) > 700) Net.armed = !!(fl & 16); c.armed = Net.armed; if (!Net.climb && r[20] >= 0 && st === 'active') { c.pos.set(r[1], 0, r[2]); Net.localY = r[16] || 0; c.climbU = r[20]; c._srvClimbT = performance.now(); } }
-  c.banding = !!(fl & 32);
+  c.banding = !!(fl & 32); c.working = (fl & 4096) ? 2 : (fl & 2048) ? 1 : 0;
   if (st === 'active' && c.state === 'ragdoll' && c.alive && c.rag && !c.downed) { const now = performance.now(); if (!c._upWait) c._upWait = now; else if (now - c._upWait > 700) { c._upWait = 0; c.getUp(); } } else c._upWait = 0;
   const dr = r[17] == null ? -1 : r[17], f2 = r[18] || 0; c.drawing = dr >= 0; c.drawAmt = Math.max(0, dr); c.loaded = !!(f2 & 1);
   if ((f2 & 2) && c.frozen <= 0 && c.alive && c.state === 'active') c.freeze(999); else if (!(f2 & 2) && c.frozen > 0) c.unfreeze();
@@ -484,6 +484,8 @@ function onEvent(e) {
     case 'tp': { if (e.id === Net.myId) { Net.hist = []; Net.climb = null; Net.roll = null; } break; }
     case 'splash': { splashAt(e.x, e.z, !!e.big); break; }
     case 'cheer': Dungeons.cheer(e); break;
+    case 'work': { const p = new V3(e.x, GH(e.x, e.z) + 0.9, e.z); if (e.kind === 2) SFX.noise({ dur: 0.35, f: 2600, f2: 1800, q: 1.2, v: 0.22, pos: p }); else { SFX.clang(p); for (let i = 0; i < 5; i++) FXS.spawn(p.clone(), rand(-1.5, 1.5), rand(0.5, 2), rand(-1.5, 1.5), 0xffb040, rand(0.15, 0.3)); } break; }
+    case 'craftdone': { const p = new V3(e.x, GH(e.x, e.z) + 1, e.z); SFX.tone({ f: 660, f2: 990, dur: 0.25, v: 0.18, type: 'triangle', pos: p }); break; }
     case 'town': TownCap.set(e); break;
     case 'dun': if (e.gone) Dungeons.remove(e.id); else Dungeons.set(e.d); break;
     case 'portal': if (e.gone) Portals.remove(e.id); else Portals.set(e.p); break;

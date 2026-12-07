@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 32;
+  const PROTOCOL = 33;
   const INV_SIZE = 24;
   const HALF = 150;           // world is 300 x 300 m
   const SPAWN_R = 12;         // clear area around the origin
@@ -251,7 +251,7 @@
     { id: 'fiber_shirt', name: 'Fiber Shirt', needs: { fiber: 8 }, station: 'table', desc: 'Woven from plant fiber.' },
     { id: 'fiber_pants', name: 'Fiber Trousers', needs: { fiber: 6 }, station: 'table', desc: 'Woven from plant fiber.' },
     { id: 'straw_hat', name: 'Straw Hat', needs: { fiber: 4 }, station: 'table', desc: 'Keeps the sun off.' },
-    { id: 'plank', name: 'Planks ×4', needs: { log: 1 }, out: 4, station: 'table', desc: 'Saw a carried log into four planks.' },
+    { id: 'plank', name: 'Planks ×4', needs: { log: 1 }, out: 4, station: 'saw', work: 8, desc: 'Lay a carried log on a sawhorse and saw it into four planks of its wood.' },
     { id: 'skin_rabbit', name: 'Skin a Rabbit', icon: 'skinned_rabbit', needs: { carcass_rabbit: 1 }, outs: [['skinned_rabbit', 1], ['rabbit_pelt', 1]], tool: 'knife', desc: 'Needs a knife. Gives meat and a pelt.' },
     { id: 'pluck_chicken', name: 'Pluck a Chicken', icon: 'plucked_chicken', needs: { carcass_chicken: 1 }, outs: [['plucked_chicken', 1], ['feather', 4]], tool: 'knife', desc: 'Needs a knife. Gives meat and feathers.' },
     { id: 'cap_leather', name: 'Leather Cap', needs: { deer_hide: 1, fiber: 2 }, station: 'table', desc: 'Stitched from deer hide.' },
@@ -301,9 +301,10 @@
     { id: 'chainmail', name: 'Chainmail', needs: { iron_bar: 8 }, station: 'anvil', desc: 'Thousands of riveted rings.' },
     { id: 'plate', name: 'Plate Cuirass', needs: { iron_bar: 10, deer_hide: 1 }, station: 'anvil', desc: 'The best protection there is.' }
   ];
-  const STATIONS = { table: { name: 'Crafting Table', build: 'crafting_table' }, fire: { name: 'lit Campfire', build: 'campfire' }, anvil: { name: 'Anvil', build: 'anvil' } };
+  const STATIONS = { saw: { name: 'Sawhorse', build: 'sawhorse' }, table: { name: 'Crafting Table', build: 'crafting_table' }, fire: { name: 'lit Campfire', build: 'campfire' }, anvil: { name: 'Anvil', build: 'anvil' } };
   const BUILDS = {
     campfire: { name: 'Campfire', needs: { branch: 6, stone: 4 }, r: 0.6, h: 0.35, desc: 'Burns branches and logs. Cooks food and lights the night.' },
+    sawhorse: { name: 'Sawhorse', needs: { log: 1, branch: 4, fiber: 2 }, r: 0.7, h: 0.9, desc: 'Lay a carried log on it (F), then stand at it and saw (F) to cut it into four planks. Settlers who craft will saw for you.' },
     crafting_table: { name: 'Crafting Table', needs: { log: 2, branch: 4, fiber: 2 }, r: 0.75, h: 0.85, desc: 'Unlocks clothing and other table recipes.' },
     bed: { name: 'Bed', needs: { plank: 4, fiber: 8, log: 1 }, r: 0.7, h: 0.5, desc: 'F to sleep: heals you and sets where you wake up after dying.' },
     log_floor: { name: 'Log Floor', needs: { plank: 6 }, r: 1.2, h: 0.22, piece: 'cell', shape: 'floor', desc: 'Plank floor on log joists. 2.4 m square, snaps to the grid.' },
@@ -379,7 +380,7 @@
     wheat: { name: 'Wheat', seed: 'wheat_seed', give: 'wheat', n: [3, 5], days: 1.5 }
   };
   /* settlements: a banner, beds and the settlers who move in */
-  const SETTLE = { r: 30, maxPer: 10, maxAll: 40, arrive: 0.1, gap: 70, jobs: ['farmer', 'gatherer', 'guard'], stock: 400 };
+  const SETTLE = { r: 30, maxPer: 10, maxAll: 40, arrive: 0.1, gap: 70, jobs: ['farmer', 'gatherer', 'crafter', 'guard'], stock: 400 };
   const FARM = { dry: 0.3, wetDays: 0.75, cell: 1.2, waterR: 2.0 };
   const STA = { max: 100, regen: 20, regenBlock: 7, delay: 0.9, sprint: 14, jump: 12, kick: 12, roll: 16, jumpVel: 5.7, grav: 16, attack: w => 5 + w.dmg * 0.22, blocked: dmg => 6 + dmg * 0.35 };
   /* ammunition: bows shoot arrows, crossbows shoot bolts; the best you carry is used first */
@@ -388,6 +389,8 @@
     arrow_iron: { for: 'bow', dmg: 1.3, spread: 0.004, rank: 3, keep: 0.85 }, arrow_feather: { for: 'bow', dmg: 1.0, spread: 0.007, rank: 2, keep: 0.7 }, arrow_crude: { for: 'bow', dmg: 0.7, spread: 0.075, rank: 1, keep: 0.55 },
     bolt_iron: { for: 'xbow', dmg: 1.3, spread: 0.003, rank: 3, keep: 0.85 }, iron_ball: { for: 'gun', dmg: 1, spread: 0, rank: 1 }, bolt_feather: { for: 'xbow', dmg: 1.0, spread: 0.006, rank: 2, keep: 0.7 }, bolt_crude: { for: 'xbow', dmg: 0.7, spread: 0.06, rank: 1, keep: 0.55 }
   };
+  /* labor: how long a recipe takes to work at its station (seconds of one worker); anvil work grows with the iron in it */
+  const workOf = r => r.work != null ? r.work : r.station === 'anvil' ? 5 + 3 * ((r.needs && r.needs.iron_bar) || 0) : r.station === 'table' && ITEMS[r.id] && (ITEMS[r.id].slot === 'main' || ITEMS[r.id].slot === 'off') ? 6 : 0;
   const BOW = { holdDrain: 14, minDraw: 0.2, curve: 1.6 };
   const MANA = { max: 100, regen: 6, delay: 1.2 };
   const ROLL = { dur: 0.55, dist: 3.4, i0: 0.04, i1: 0.38 };
@@ -647,7 +650,6 @@
     B(-0.85, -0.85, 0.85, 0.85, 0.95, 'well');
     const stalls = [[-4.6, 4.8, Math.PI], [4.6, 4.8, Math.PI]];
     for (const [x, z, r] of stalls) { B(x - 1.1, z - 0.4, x + 1.1, z + 0.4, 1.0, 'stall'); props.push({ kind: 'stall', x, z, rot: r }); }
-    props.push({ kind: 'anvil', x: -9.1, z: 0.8 }); B(-9.4, 0.55, -8.8, 1.05, 0.7, 'prop');
     props.push({ kind: 'forge', x: -10.9, z: -1.1 }); B(-11.7, -1.9, -10.1, -0.3, 1.1, 'prop');
     for (const [x, z] of [[-2.6, -2.6], [2.6, -2.6], [-2.6, 2.6], [2.6, 2.6], [-2.9, -12.2], [2.9, -12.2], [-2.9, 12.2], [2.9, 12.2], [-12.2, -2.9], [-12.2, 2.9], [12.2, -2.9], [12.2, 2.9]]) { props.push({ kind: 'brazier', x, z }); B(x - 0.3, z - 0.3, x + 0.3, z + 0.3, 1.0, 'prop'); }
     for (const [x, z, k] of [[-13, -5.5, 'barrels'], [13, -5.5, 'crates'], [-13, 5.5, 'hay'], [13, 5.5, 'barrels']]) { props.push({ kind: k, x, z }); B(x - 0.6, z - 0.6, x + 0.6, z + 0.6, 1.0, 'prop'); }
@@ -659,7 +661,7 @@
     const ring = []; for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; ring.push([Math.cos(a) * 15, Math.sin(a) * 15]); }
     const patrols = [[[-4.5, -4], [4.5, -4], [4.5, 3.4], [-4.5, 3.4]], ring];
     const guardPosts = [Math.PI / 4, 3 * Math.PI / 4, -3 * Math.PI / 4, -Math.PI / 4].map((a, i) => ({ i, x: Math.round(Math.cos(a) * 16 * 100) / 100, z: Math.round(Math.sin(a) * 16 * 100) / 100, gate: i }));
-    const publicStructs = [{ type: 'campfire', x: 3, z: -4.6, eternal: true }, { type: 'crafting_table', x: -3, z: -4.6 }];
+    const publicStructs = [{ type: 'campfire', x: 3, z: -4.6, eternal: true }, { type: 'crafting_table', x: -3, z: -4.6 }, { type: 'sawhorse', x: -1.4, z: -7.4 }, { type: 'anvil', x: -9.1, z: 0.8 }];
     return { half: T, gate, gateA, arcs, boxes, houses, props, pois, posts, patrols, publicStructs, guardPosts, center: { x: 0, z: 0, r: TOWN_ZONE } };
   }
 
@@ -918,7 +920,7 @@
   const ABIL_KEYS = ['KeyZ', 'KeyX', 'KeyT'];
   /* the three ability slots: class (Z), then the race's one or two (X, T) */
   function abilSlots(p) { const r = RACES[(p && p.race) || 'human'] || RACES.human; return [p && p.cls ? CLASS_ABIL[p.cls] : null, r.abil[0] || null, r.abil[1] || null]; }
-  const SHARED = { WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

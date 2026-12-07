@@ -1802,6 +1802,8 @@ class Character {
     if (this.carry) { const lg = this.carry.type === 'log'; hR.set(lg ? 0.2 : 0.15, lg ? -0.1 : -0.06, lg ? 0.26 : 0.3); hL.set(lg ? -0.2 : -0.15, lg ? -0.1 : -0.06, lg ? 0.26 : 0.3); }
     else if (this.zombie && (this.combat.st === 'idle' || this.combat.st === 'block') && this.alive) { const s = Math.sin(G.time * 2.2 + this.id) * 0.04; hR.set(0.17, -0.05 + s, 0.47); hL.set(-0.16, -0.05 - s, 0.46); }
     else if (this.cower || this.heldT > G.time) { hR.set(0.09, 0.38, 0.16); hL.set(-0.09, 0.38, 0.16); }
+    else if (this.working === 1) { const a = G.time * 5.2, up = Math.max(0, Math.sin(a)); hR.set(0.12, 0.05 + up * 0.32, 0.36 - up * 0.08); hL.set(-0.12, -0.08, 0.34); tw = 0.1; }
+    else if (this.working === 2) { const a = G.time * 7, s = Math.sin(a) * 0.17; hR.set(0.1, -0.06, 0.32 + s); hL.set(-0.1, -0.12, 0.36 + s * 0.6); tw = 0.18; }
     else if (this.banding) { const a = G.time * 7.5; hL.set(-0.04, 0.0, 0.32); hR.set(-0.03 + Math.cos(a) * 0.075, 0.02 + Math.sin(a) * 0.075, 0.31 + Math.sin(a) * 0.035); tw = 0.15; }
     else if (this.armed === false && !(this.panicArms > 0)) {
       const br = Math.sin(G.time * 1.7 + this.id) * 0.008, sw = Math.min(1, speed / 3) * 0.2;
@@ -2116,7 +2118,7 @@ class Character {
     if (this.gone) return; if (this.grab) this.holdCorpse(); const J = this.shaped ? this.scaledJoints() : this.joints; this.drawJ = J; torsoFwd(J, _tf);
     for (const s in this.segs) { const d = SEG_DEFS[s]; segRef(s, J, _tf, _sr); orientTo(this.segs[s], J[d[0]], J[d[1]], _sr); }
     const active = this.state === 'active' || this.state === 'getup';
-    const sheath = active && (this.armed === false || this.banding) && !this.preview;
+    const sheath = active && (this.armed === false || this.banding || this.working) && !this.preview;
     if (sheath && (this.weaponObj || this.offObj)) {
       const rT = this._rT, tu = this._tu, fT = this._fT; const back = _ta.addVectors(J.shL, J.shR).multiplyScalar(0.5);
       const shieldBack = this.offObj && this.offDef && this.offDef.shield;
@@ -2819,7 +2821,7 @@ function applyRow(e, r, isMe) {
   const fl = r[14]; c.cower = !!(fl & 2); c.crouchT = c.cower ? 0.95 : (fl & 8 ? 0.62 : 0); c.panicArms = fl & 4 ? 1 : 0; c.kickT = r[15];
   if (!isMe) { const py = c.airY || 0; c.groundY = r[19] || 0; c.airY = Math.max(0, (r[16] || 0) - c.groundY); if (py > 0.08 && c.airY < 0.01) c.pOffV.y -= 1.2; c.climbU = r[20] == null ? -1 : r[20]; c.rollU = r[21] == null ? -1 : r[21]; c.armed = !!(fl & 16); }
   else { if (Net.you) Net.you.st = st; if (performance.now() - (Net.armT || 0) > 700) Net.armed = !!(fl & 16); c.armed = Net.armed; if (!Net.climb && r[20] >= 0 && st === 'active') { c.pos.set(r[1], 0, r[2]); Net.localY = r[16] || 0; c.climbU = r[20]; c._srvClimbT = performance.now(); } }
-  c.banding = !!(fl & 32);
+  c.banding = !!(fl & 32); c.working = (fl & 4096) ? 2 : (fl & 2048) ? 1 : 0;
   if (st === 'active' && c.state === 'ragdoll' && c.alive && c.rag && !c.downed) { const now = performance.now(); if (!c._upWait) c._upWait = now; else if (now - c._upWait > 700) { c._upWait = 0; c.getUp(); } } else c._upWait = 0;
   const dr = r[17] == null ? -1 : r[17], f2 = r[18] || 0; c.drawing = dr >= 0; c.drawAmt = Math.max(0, dr); c.loaded = !!(f2 & 1);
   if ((f2 & 2) && c.frozen <= 0 && c.alive && c.state === 'active') c.freeze(999); else if (!(f2 & 2) && c.frozen > 0) c.unfreeze();
@@ -3001,6 +3003,8 @@ function onEvent(e) {
     case 'tp': { if (e.id === Net.myId) { Net.hist = []; Net.climb = null; Net.roll = null; } break; }
     case 'splash': { splashAt(e.x, e.z, !!e.big); break; }
     case 'cheer': Dungeons.cheer(e); break;
+    case 'work': { const p = new V3(e.x, GH(e.x, e.z) + 0.9, e.z); if (e.kind === 2) SFX.noise({ dur: 0.35, f: 2600, f2: 1800, q: 1.2, v: 0.22, pos: p }); else { SFX.clang(p); for (let i = 0; i < 5; i++) FXS.spawn(p.clone(), rand(-1.5, 1.5), rand(0.5, 2), rand(-1.5, 1.5), 0xffb040, rand(0.15, 0.3)); } break; }
+    case 'craftdone': { const p = new V3(e.x, GH(e.x, e.z) + 1, e.z); SFX.tone({ f: 660, f2: 990, dur: 0.25, v: 0.18, type: 'triangle', pos: p }); break; }
     case 'town': TownCap.set(e); break;
     case 'dun': if (e.gone) Dungeons.remove(e.id); else Dungeons.set(e.d); break;
     case 'portal': if (e.gone) Portals.remove(e.id); else Portals.set(e.p); break;
@@ -3293,6 +3297,10 @@ function structModel(type, ghost, frac, d) {
     g.add(mk(box(0.5, 0.45, 0.1), mat(ghost ? 0x9fd0ff : 0x140e0c), 0, 0.32, 0.6)); g.add(mk(box(0.8, 0.08, 0.3), dk, 0, 0.06, 0.75));
     if (!ghost) { const emb = mk(box(0.42, 0.36, 0.04), mat(0xff7a1a, { emissive: 0xff6a00 }), 0, 0.32, 0.66); emb.visible = false; g.add(emb); g.userData.embers = emb; }
     g.userData.smokeY = 2.4;
+  } else if (type === 'sawhorse') { // two A-frames and a beam; a log lies on it while there is sawing to do
+    const wd = m(0x6a4a30); for (const sx of [-0.55, 0.55]) for (const sz of [-1, 1]) { const lg = mk(box(0.07, 0.95, 0.07), wd, sx, 0.44, sz * 0.18); lg.rotation.x = sz * 0.38; g.add(lg); }
+    g.add(mk(box(1.4, 0.1, 0.12), wd, 0, 0.86, 0)); for (const sx of [-0.55, 0.55]) g.add(mk(box(0.06, 0.06, 0.45), wd, sx, 0.3, 0));
+    if (!ghost && d && d.log) { const l = resourceModel('log_' + d.log); l.position.y = 1.07; l.scale.setScalar(1.05); g.add(l); g.add(mk(box(0.03, 0.18, 0.5), mat(0xa8acb0, { metal: 0.7 }), 0.25, 1.2, 0.05)); }
   } else if (type === 'anvil') {
     const ir = ghost ? GHOST_MAT : mat(0x4a4c52, { metal: 0.6, rough: 0.45 });
     g.add(mk(cyl(0.3, 0.34, 0.55, 10), m(0x5a3f28), 0, 0.27, 0)); g.add(mk(box(0.22, 0.16, 0.2), ir, 0, 0.62, 0)); g.add(mk(box(0.62, 0.12, 0.24), ir, 0, 0.75, 0));
@@ -3343,7 +3351,7 @@ const Structs = {
     let s = this.map.get(d.id); const B = SH.BUILDS[d.type]; if (!B) return;
     const piece = !!(B.piece || d.type === 'bed');
     const frac = d.built ? 1 : Object.keys(B.needs).reduce((a, k) => a + Math.min(B.needs[k], (d.have || {})[k] || 0), 0) / Object.values(B.needs).reduce((a, n) => a + n, 0);
-    const mkey = d.type === 'farm_plot' ? (d.crop || '') + ':' + Math.floor((d.g || 0) * 4) + ':' + (d.wet ? 1 : 0) : d.type === 'campfire' ? (d.pot ? 'pot' : '') : SH.BUILDS[d.type] && SH.BUILDS[d.type].store && d.type !== 'stockpile' ? 'n' + Math.ceil((d.inv ? Object.values(d.inv).reduce((a, k) => a + k, 0) : 0) / (SH.BUILDS[d.type].store.cap / 6)) : d.type === 'stockpile' && d.inv ? Object.keys(d.inv).join(',') + ':' + Math.ceil(Object.values(d.inv).reduce((a, k) => a + k, 0) / 6) : '';
+    const mkey = d.type === 'sawhorse' ? (d.log || '') : d.type === 'farm_plot' ? (d.crop || '') + ':' + Math.floor((d.g || 0) * 4) + ':' + (d.wet ? 1 : 0) : d.type === 'campfire' ? (d.pot ? 'pot' : '') : SH.BUILDS[d.type] && SH.BUILDS[d.type].store && d.type !== 'stockpile' ? 'n' + Math.ceil((d.inv ? Object.values(d.inv).reduce((a, k) => a + k, 0) : 0) / (SH.BUILDS[d.type].store.cap / 6)) : d.type === 'stockpile' && d.inv ? Object.keys(d.inv).join(',') + ':' + Math.ceil(Object.values(d.inv).reduce((a, k) => a + k, 0) / 6) : '';
     if (s && (s.built !== !!d.built || s.mkey !== mkey || (piece && !d.built && Math.abs(frac - s.frac) > 1e-3))) { this.drop(s); s = null; }
     if (!s) {
       const obj = structModel(d.type, !d.built, frac, d); obj.position.set(d.x, d.y || 0, d.z); obj.rotation.y = d.rot || 0; scene.add(obj);
@@ -3353,7 +3361,7 @@ const Structs = {
       this.map.set(d.id, s);
     }
     if (piece && s.built && (s.open !== !!d.open || !s.cols.length)) { s.open = !!d.open; for (const o of s.cols) Col.removeBox(o); s.cols = []; for (const b of SH.pieceBoxes(d.type, d.x, d.z, d.rot, d.y || 0, d.fd || 0)) if (!(b.door && s.open)) s.cols.push(Col.addBox(b)); }
-    Object.assign(s, { burn: d.burn, hp: d.hp, mhp: d.mhp, have: d.have || {}, fuel: d.fuel || 0, slots: d.slots || [], owner: d.owner, bh: d.bh || '', crop: d.crop || null, g: d.g || 0, wet: !!d.wet, inv: d.inv || null, pop: d.pop || 0, pot: !!d.pot, perm: d.perm || null, at: performance.now() / 1000 });
+    Object.assign(s, { orders: d.orders, done: d.done, log: d.log, burn: d.burn, hp: d.hp, mhp: d.mhp, have: d.have || {}, fuel: d.fuel || 0, slots: d.slots || [], owner: d.owner, bh: d.bh || '', crop: d.crop || null, g: d.g || 0, wet: !!d.wet, inv: d.inv || null, pop: d.pop || 0, pot: !!d.pot, perm: d.perm || null, at: performance.now() / 1000 });
     if (s.obj.userData.embers) s.obj.userData.embers.visible = s.fuel > 0;
     if (UI.fireId === s.id) UI.renderFire(); if (UI.storeId === s.id) UI.renderStore();
   },
@@ -4047,8 +4055,9 @@ const UI = {
       if (build && SH.BUILDS[r.id] && SH.BUILDS[r.id].tool === 'hoe') need = `<span class="${this.have('hoe') || (Net.you && Net.you.equip.main === 'hoe') ? 'ok' : 'no'}">needs a hoe</span>`;
       if (r.tool === 'knife') need += ` · <span class="${this.hasKnife() ? 'ok' : 'no'}">knife</span>`;
       if (r.station) need += ` · <span class="st ${atSt(r.station) ? '' : 'no'}">at ${r.station === 'anvil' ? 'an' : 'a'} ${stName(r.station)}</span>`;
+      const wk = build ? 0 : SH.workOf(r); if (wk) need += ` · <span class="st">${wk} s of work</span>`;
       const ic = build ? '' : icon(r.icon || r.id);
-      return `<div class="rec" title="${(r.desc || '').replace(/"/g, '&quot;')}"><img src="${ic}" alt="" ${build ? 'style="visibility:hidden;width:0"' : ''}><div class="info"><div class="nm">${r.name}</div><div class="need">${need}</div></div>${(() => { const b1 = `<button ${build ? `data-b="${r.id}"` : `data-r="${r.id}"`} ${ok ? '' : 'disabled'}>${build ? 'Place' : 'Craft'}</button>`; if (build || !ok) return b1; const mx = Math.min(50, ...Object.entries(needs).map(([k, n]) => Math.floor(this.have(k) / n))); if (mx < 2) return b1; const sm = 'style="font-size:10px;padding:1px 5px;margin-top:2px"'; return `<div style="display:flex;flex-direction:column;align-items:stretch">${b1}${mx > 5 ? `<button ${sm} data-r="${r.id}" data-n="5">×5</button>` : ''}<button ${sm} data-r="${r.id}" data-n="${mx}" title="Craft as many as you can">All ×${mx}</button></div>`; })()}</div>`;
+      return `<div class="rec" title="${(r.desc || '').replace(/"/g, '&quot;')}"><img src="${ic}" alt="" ${build ? 'style="visibility:hidden;width:0"' : ''}><div class="info"><div class="nm">${r.name}</div><div class="need">${need}</div></div>${(() => { const b1 = `<button ${build ? `data-b="${r.id}"` : `data-r="${r.id}"`} ${ok ? '' : 'disabled'} ${wk ? 'title="Puts the job on the station; then stand at it and press F to work it (or let a crafter settler do it)"' : ''}>${build ? 'Place' : wk ? 'Order' : 'Craft'}</button>`; if (build || !ok) return b1; const mx = Math.min(50, ...Object.entries(needs).map(([k, n]) => Math.floor(this.have(k) / n))); if (mx < 2) return b1; const sm = 'style="font-size:10px;padding:1px 5px;margin-top:2px"'; return `<div style="display:flex;flex-direction:column;align-items:stretch">${b1}${mx > 5 ? `<button ${sm} data-r="${r.id}" data-n="5">×5</button>` : ''}<button ${sm} data-r="${r.id}" data-n="${mx}" title="Craft as many as you can">All ×${mx}</button></div>`; })()}</div>`;
     };
     const tabs = { tools: [], clothing: [], supplies: [], smithing: [], build: [] };
     for (const r of SH.RECIPES) tabs[this.craftCat(r)].push(r);
@@ -4149,6 +4158,10 @@ function interactPrompt(c, y) {
   if (c.sleeping) return 'Sleeping (healing) · <kbd>F</kbd> or move to get up';
   if (c.state !== 'active' || G.invOpen) return null;
   let best = null, bd = 1e9; const put = (d, t) => { if (d < bd) { bd = d; best = t; } };
+  for (const s of Structs.map.values()) { if (!s.built || Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - (s.r || 0.6) > 1.4) continue; const d = Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - (s.r || 0.6); const nm = SH.BUILDS[s.type].name.toLowerCase();
+    const mine = (s.done || []).filter(q => q[0] === Net.name); if (mine.length) { put(d - 0.2, `<kbd>F</kbd> Take your ${mine.map(q => `${q[2] > 1 ? q[2] + ' ' : ''}${ITEMS[q[1]] ? ITEMS[q[1]].name : q[1]}`).join(', ')}`); continue; }
+    if (s.type === 'sawhorse' && !(s.orders && s.orders.length) && Net.you && Net.you.carry && Net.you.carry.type === 'log') { put(d - 0.15, `<kbd>F</kbd> Lay the ${(SH.WOODS[Net.you.carry.wood || 'oak'] || {}).name.toLowerCase()} log on the sawhorse and saw it`); continue; }
+    if (s.orders && s.orders.length) { const o = s.orders[0], on = o[0] === 'plank' ? `${(SH.WOODS[o[3] || 'oak'] || {}).name} planks` : ((SH.RECIPES.find(r => r.id === o[0]) || {}).name || o[0]); const meWorking = c.working; put(d - 0.1, `${meWorking ? 'Working' : `<kbd>F</kbd> Work the ${nm}`}: ${on} <b>${Math.round(o[1] * 100)}%</b>${o[2] !== Net.name ? ` (for ${o[2]})` : ''}${s.orders.length > 1 ? ` · ${s.orders.length - 1} more waiting` : ''}${meWorking ? ' · move to stop' : ''}`); } }
   for (const s of Structs.map.values()) if (s.burn && Math.hypot(s.x - c.pos.x, s.z - c.pos.z) < 3) { put(0.05, `<kbd>F</kbd> Douse the fire${Net.you && Net.you.inv.some(q => q && q.id === 'bucket_water') ? '' : ' (you need a bucket of water)'}`); break; }
   { const d = Math.hypot(c.pos.x - 0, c.pos.z + 3.6); if (d < 2.4) { const T = TownCap.st || {}; put(d - 1, `<kbd>F</kbd> Town standard · ${T.owner ? `held by ${T.owner} (level ${T.level})` : 'Old Town, held by no one'}`); } }
   const pl = Plants.nearest(c.pos.x, c.pos.z, 1.6); if (pl) put(Math.hypot(pl.x - c.pos.x, pl.z - c.pos.z), null);

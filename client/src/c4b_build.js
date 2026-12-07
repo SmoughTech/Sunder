@@ -158,6 +158,10 @@ function structModel(type, ghost, frac, d) {
     g.add(mk(box(0.5, 0.45, 0.1), mat(ghost ? 0x9fd0ff : 0x140e0c), 0, 0.32, 0.6)); g.add(mk(box(0.8, 0.08, 0.3), dk, 0, 0.06, 0.75));
     if (!ghost) { const emb = mk(box(0.42, 0.36, 0.04), mat(0xff7a1a, { emissive: 0xff6a00 }), 0, 0.32, 0.66); emb.visible = false; g.add(emb); g.userData.embers = emb; }
     g.userData.smokeY = 2.4;
+  } else if (type === 'sawhorse') { // two A-frames and a beam; a log lies on it while there is sawing to do
+    const wd = m(0x6a4a30); for (const sx of [-0.55, 0.55]) for (const sz of [-1, 1]) { const lg = mk(box(0.07, 0.95, 0.07), wd, sx, 0.44, sz * 0.18); lg.rotation.x = sz * 0.38; g.add(lg); }
+    g.add(mk(box(1.4, 0.1, 0.12), wd, 0, 0.86, 0)); for (const sx of [-0.55, 0.55]) g.add(mk(box(0.06, 0.06, 0.45), wd, sx, 0.3, 0));
+    if (!ghost && d && d.log) { const l = resourceModel('log_' + d.log); l.position.y = 1.07; l.scale.setScalar(1.05); g.add(l); g.add(mk(box(0.03, 0.18, 0.5), mat(0xa8acb0, { metal: 0.7 }), 0.25, 1.2, 0.05)); }
   } else if (type === 'anvil') {
     const ir = ghost ? GHOST_MAT : mat(0x4a4c52, { metal: 0.6, rough: 0.45 });
     g.add(mk(cyl(0.3, 0.34, 0.55, 10), m(0x5a3f28), 0, 0.27, 0)); g.add(mk(box(0.22, 0.16, 0.2), ir, 0, 0.62, 0)); g.add(mk(box(0.62, 0.12, 0.24), ir, 0, 0.75, 0));
@@ -208,7 +212,7 @@ const Structs = {
     let s = this.map.get(d.id); const B = SH.BUILDS[d.type]; if (!B) return;
     const piece = !!(B.piece || d.type === 'bed');
     const frac = d.built ? 1 : Object.keys(B.needs).reduce((a, k) => a + Math.min(B.needs[k], (d.have || {})[k] || 0), 0) / Object.values(B.needs).reduce((a, n) => a + n, 0);
-    const mkey = d.type === 'farm_plot' ? (d.crop || '') + ':' + Math.floor((d.g || 0) * 4) + ':' + (d.wet ? 1 : 0) : d.type === 'campfire' ? (d.pot ? 'pot' : '') : SH.BUILDS[d.type] && SH.BUILDS[d.type].store && d.type !== 'stockpile' ? 'n' + Math.ceil((d.inv ? Object.values(d.inv).reduce((a, k) => a + k, 0) : 0) / (SH.BUILDS[d.type].store.cap / 6)) : d.type === 'stockpile' && d.inv ? Object.keys(d.inv).join(',') + ':' + Math.ceil(Object.values(d.inv).reduce((a, k) => a + k, 0) / 6) : '';
+    const mkey = d.type === 'sawhorse' ? (d.log || '') : d.type === 'farm_plot' ? (d.crop || '') + ':' + Math.floor((d.g || 0) * 4) + ':' + (d.wet ? 1 : 0) : d.type === 'campfire' ? (d.pot ? 'pot' : '') : SH.BUILDS[d.type] && SH.BUILDS[d.type].store && d.type !== 'stockpile' ? 'n' + Math.ceil((d.inv ? Object.values(d.inv).reduce((a, k) => a + k, 0) : 0) / (SH.BUILDS[d.type].store.cap / 6)) : d.type === 'stockpile' && d.inv ? Object.keys(d.inv).join(',') + ':' + Math.ceil(Object.values(d.inv).reduce((a, k) => a + k, 0) / 6) : '';
     if (s && (s.built !== !!d.built || s.mkey !== mkey || (piece && !d.built && Math.abs(frac - s.frac) > 1e-3))) { this.drop(s); s = null; }
     if (!s) {
       const obj = structModel(d.type, !d.built, frac, d); obj.position.set(d.x, d.y || 0, d.z); obj.rotation.y = d.rot || 0; scene.add(obj);
@@ -218,7 +222,7 @@ const Structs = {
       this.map.set(d.id, s);
     }
     if (piece && s.built && (s.open !== !!d.open || !s.cols.length)) { s.open = !!d.open; for (const o of s.cols) Col.removeBox(o); s.cols = []; for (const b of SH.pieceBoxes(d.type, d.x, d.z, d.rot, d.y || 0, d.fd || 0)) if (!(b.door && s.open)) s.cols.push(Col.addBox(b)); }
-    Object.assign(s, { burn: d.burn, hp: d.hp, mhp: d.mhp, have: d.have || {}, fuel: d.fuel || 0, slots: d.slots || [], owner: d.owner, bh: d.bh || '', crop: d.crop || null, g: d.g || 0, wet: !!d.wet, inv: d.inv || null, pop: d.pop || 0, pot: !!d.pot, perm: d.perm || null, at: performance.now() / 1000 });
+    Object.assign(s, { orders: d.orders, done: d.done, log: d.log, burn: d.burn, hp: d.hp, mhp: d.mhp, have: d.have || {}, fuel: d.fuel || 0, slots: d.slots || [], owner: d.owner, bh: d.bh || '', crop: d.crop || null, g: d.g || 0, wet: !!d.wet, inv: d.inv || null, pop: d.pop || 0, pot: !!d.pot, perm: d.perm || null, at: performance.now() / 1000 });
     if (s.obj.userData.embers) s.obj.userData.embers.visible = s.fuel > 0;
     if (UI.fireId === s.id) UI.renderFire(); if (UI.storeId === s.id) UI.renderStore();
   },

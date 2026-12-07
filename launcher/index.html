@@ -113,6 +113,13 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
 {
   // Notes for builds already installed. New release notes come from the GitHub release text.
   const LOCAL_NOTES = [
+    { v: '0.45.0', items: [
+      'Labor: planks, metalwork and weapons now take real work at a station instead of a click. Crafting one of them places a job on the station (the button says Order and shows how many seconds of work it takes). Stand at the station and press F to work it; moving stops you. Working costs a little stamina.',
+      'Sawhorse (new build: a log, 4 branches, 2 fiber): carry a log to it and press F to lay it on and start sawing. About 8 seconds of sawing gives 4 planks of that wood.',
+      'Anvil work takes 5 seconds plus 3 per iron bar (a sword about 14 s, plate armor about 35 s). Weapons made at the crafting table take 6 seconds.',
+      'Anyone allowed to use a station can work its jobs. Finished goods go straight to whoever ordered them if they are close by; otherwise they wait at the station (F to take them).',
+      'New settler job: crafter. Crafters walk to stations in their settlement that have jobs waiting and work them for you. In town, the smith works the public anvil, and there is a public sawhorse by the crafting table.',
+    ] },
     { v: '0.44.0', items: [
       'Wood types: oak, birch and pine trees give oak, birch and pine logs (birch logs are white with dark marks), and sawing a log gives planks of the same wood. Anything that asks for planks takes any kind.',
       'You can only carry one kind of wood at a time. Log pallets keep each kind separate.',

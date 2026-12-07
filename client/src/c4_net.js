@@ -236,7 +236,7 @@ function makeTag(text, color) {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
   s.scale.set(1.5, 0.33, 1); s.renderOrder = 4; s.userData.text = text; s.userData.color = color; return s;
 }
-function tagColor(e) { if (e.flagged) return '#ff5a4a'; if (e.look.team === 'bandit') return '#ff8a6a'; if (e.look.team === 'law') return '#8fc0ff'; if (e.look.kind === 'player') return e.id === Net.myId ? '#f3d998' : Social.inParty(e.look.name) ? '#8ae07a' : '#ffffff'; return '#d8d0bc'; }
+function tagColor(e) { if (e.flagged) return '#ff5a4a'; if (e.look.team === 'bandit' || e.look.team === 'undead') return '#ff8a6a'; if (e.look.team === 'law') return '#8fc0ff'; if (e.look.kind === 'player') return e.id === Net.myId ? '#f3d998' : Social.inParty(e.look.name) ? '#8ae07a' : '#ffffff'; return '#d8d0bc'; }
 function refreshTag(e) {
   const c = e.c; if (c.tag) { c.scene.remove(c.tag); c.tag = null; }
   if (c.monster) { c.tag = makeTag(e.look.name, '#ff8a6a'); c.tag.scale.multiplyScalar(1.3); c.scene.add(c.tag); return; }
@@ -249,7 +249,7 @@ function refreshTag(e) {
 }
 
 /* ---------- characters from the server ---------- */
-const TEAM_RING = { bandit: 0xd04030, law: 0x4a8fe0 };
+const TEAM_RING = { bandit: 0xd04030, law: 0x4a8fe0, undead: 0x7a9a40 };
 function onLook(L) {
   let e = Net.chars.get(L.id);
   if (L.sp) {
@@ -259,8 +259,8 @@ function onLook(L) {
   }
   if (!e) {
     const isMe = L.id === Net.myId;
-    const c = new Character({ team: L.team, name: L.name, isPlayer: isMe, pos: new V3(L.x || 0, 0, L.z || 0), equip: Object.assign({}, L.equip), hp: 100, skin: L.app.skin, hair: L.app.hair, hairStyle: L.app.hairStyle, beard: L.app.beard, voice: L.kind === 'civ' ? rand(420, 680) : rand(260, 420) });
-    c.net = true; c.alive = true;
+    const c = new Character({ team: L.team, name: L.name, isPlayer: isMe, pos: new V3(L.x || 0, 0, L.z || 0), equip: Object.assign({}, L.equip), hp: 100, skin: L.app.skin, hair: L.app.hair, hairStyle: L.app.hairStyle, beard: L.app.beard, voice: L.kind === 'civ' ? rand(420, 680) : L.kind === 'zombie' ? rand(110, 170) : rand(260, 420) });
+    c.net = true; c.alive = true; c.zombie = L.kind === 'zombie';
     e = { id: L.id, c, look: L, buf: [], flagged: false, seen: 0, hp: 100 };
     Net.chars.set(L.id, e);
     const rc = isMe ? 0xf3d998 : TEAM_RING[L.team] || (L.kind === 'player' ? 0xdddddd : 0);
@@ -477,6 +477,9 @@ function onEvent(e) {
     case 'heal': { const t = Net.chars.get(e.id); if (!t) break; const c = t.c; if (e.from || e.band) { SFX.heal(c.joints.pelvis); for (let i = 0; i < (e.band ? 10 : 22); i++) FXS.spawn(c.joints.pelvis, rand(-0.6, 0.6), rand(0.6, 2.4), rand(-0.6, 0.6), e.band ? 0xf0e8d0 : 0x80ffb0, rand(0.35, 0.7), -1); const a = e.from && Net.chars.get(e.from); if (a && a !== t) { const A = a.c.joints.haR, B = c.joints.sternum; for (let i = 0; i < 16; i++) { const q = new V3().lerpVectors(A, B, i / 16); FXS.spawn(q, rand(-0.3, 0.3), rand(0.2, 1), rand(-0.3, 0.3), 0x80ffb0, rand(0.25, 0.45), -1); } } break; } c.missing.clear(); c.stumps = []; c.downed = false; c.rebuild(); if (c.state === 'ragdoll') c.getUp(); for (let i = 0; i < 24; i++) FXS.spawn(c.joints.pelvis, rand(-1, 1), rand(0.5, 3), rand(-1, 1), 0x80ffc0, rand(0.4, 0.9)); break; }
     case 'tp': { if (e.id === Net.myId) { Net.hist = []; Net.climb = null; Net.roll = null; } break; }
     case 'splash': { splashAt(e.x, e.z, !!e.big); break; }
+    case 'zdust': { const p = new V3(e.x, GH(e.x, e.z) + (e.burn ? 1.0 : 0.15), e.z); if (e.burn) { fireBurst(p, 6, 1.2); for (let i = 0; i < 4; i++) FXS.spawn(p, rand(-0.6, 0.6), rand(1, 2.5), rand(-0.6, 0.6), 0x3a3632, rand(0.8, 1.4), -0.5); break; }
+      for (let i = 0; i < (e.rise ? 26 : 16); i++) FXS.spawn(p, rand(-1.6, 1.6), rand(0.6, 2.8), rand(-1.6, 1.6), pick([0x4a3a28, 0x5a4a34, 0x2a2622]), rand(0.5, 1.1), 7);
+      if (e.rise) { SFX.noise({ dur: 0.9, f: 220, f2: 90, q: 1.2, v: 0.5, pos: p, a: 0.08 }); SFX.tone({ f: 95, f2: 70, dur: 1.1, v: 0.22, type: 'sawtooth', pos: p, a: 0.2 }); } else SFX.noise({ dur: 0.5, f: 300, f2: 120, q: 1, v: 0.35, pos: p }); break; }
     case 'mount': {
       const t = Net.chars.get(e.id), h = e.h ? Net.chars.get(e.h) : null;
       if (e.id === Net.myId) { if (e.h) { Net.mountId = e.h; Net.ride = { yaw: e.yaw || 0, spd: 0 }; Net.climb = null; Net.roll = null; Net.hist = []; } else { Net.mountId = 0; Net.ride = null; Net.snapNext = true; } }

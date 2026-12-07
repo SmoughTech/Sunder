@@ -239,7 +239,7 @@ const UI = {
     if (this.promptFire) return this.openFire(this.promptFire);
     if (this.promptStore) return this.openStore(this.promptStore);
     if (this.lootOpen) return this.closeLoot();
-    if (this.promptLoot && this.lootItems().some(i => i.type === 'bag')) return this.openLoot();
+    { const c = me(); if (c && c.state === 'active' && !Net.mountId && this.lootItems().some(i => i.type === 'bag' && Math.hypot(i.obj.position.x - c.pos.x, i.obj.position.z - c.pos.z) < 1.9)) return this.openLoot(); }
     queueAction('use', 1);
   },
   lastE: 0,
@@ -279,7 +279,7 @@ const UI = {
     const nm = id => (ITEMS[id] || { name: id }).name; let h = ''; const loose = L.filter(i => i.type !== 'bag');
     if (loose.length) { h += `<div class="lhead"><span>On the ground</span></div>`; const groups = new Map(); for (const it of loose) { const g = groups.get(it.type) || []; g.push(it); groups.set(it.type, g); }
       for (const [type, g] of groups) h += `<div class="lrow" data-id="${g[0].id}"><img src="${icon(type)}" alt=""><span>${nm(type)}${SH.ITEMS[type] && SH.ITEMS[type].heavy ? ' <span style="color:var(--dim)">(butcher with a knife)</span>' : ''}</span><span class="n">${g.length > 1 ? '×' + g.length : ''}</span></div>`; }
-    for (const b of L.filter(i => i.type === 'bag')) { h += `<div class="lhead"><span>${b.purse ? escH(b.label || 'Purse') : b.chest ? escH(b.label || 'Chest') + ' chest' : b.owner ? escH(b.owner) + "'s bag" : 'Bag'}${b.crime && b.owner !== Net.name ? ' <span style="color:#ff8a70">· crime</span>' : ''}</span></div>`; (b.inv || []).forEach((s, i) => { h += `<div class="lrow sub" data-id="${b.id}" data-idx="${i}"><img src="${icon(s.id)}" alt=""><span>${nm(s.id)}</span><span class="n">${s.n > 1 ? '×' + s.n : ''}</span></div>`; }); }
+    for (const b of L.filter(i => i.type === 'bag')) { h += `<div class="lhead"><span>${b.chest ? escH(b.label || 'Chest') + ' chest' : b.label ? escH(b.label) : b.purse ? 'Purse' : b.owner ? escH(b.owner) + "'s bag" : 'Bag'}${b.crime && b.owner !== Net.name ? ' <span style="color:#ff8a70">· crime</span>' : ''}</span></div>`; (b.inv || []).forEach((s, i) => { h += `<div class="lrow sub" data-id="${b.id}" data-idx="${i}"><img src="${icon(s.id)}" alt=""><span>${nm(s.id)}</span><span class="n">${s.n > 1 ? '×' + s.n : ''}</span></div>`; }); }
     $('lootList').innerHTML = h; const g = this.invGrid(null); $('lootInv').innerHTML = g.h; $('lootFree').textContent = '· ' + g.free;
   },
   lootAll() { for (const it of this.lootItems()) if (it.type === 'bag') send({ t: 'take', id: it.id, idx: null }); else if (!(SH.ITEMS[it.type] && SH.ITEMS[it.type].heavy) && it.type !== 'log') send({ t: 'take', id: it.id }); },

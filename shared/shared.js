@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 17;
+  const PROTOCOL = 18;
   const INV_SIZE = 24;
   const HALF = 150;           // world is 300 x 300 m
   const SPAWN_R = 12;         // clear area around the origin
@@ -163,6 +163,7 @@
     cauldron: { name: 'Cauldron', stack: 1, kind: 'res' },
     iron_rod: { name: 'Iron Rod', stack: 40, kind: 'res' },
     flintlock_pistol: { name: 'Flintlock Pistol', slot: 'main', stack: 1, kind: 'tool' }, flintlock_rifle: { name: 'Flintlock Rifle', slot: 'main', stack: 1, kind: 'tool' }, iron_ball: { name: 'Iron Ball', stack: 60, kind: 'ammo' },
+    undead_essence: { name: 'Undead Essence', stack: 50, kind: 'res' },
     gold_coin: { name: 'Gold Coin', stack: 999, kind: 'res' }, silver_coin: { name: 'Silver Coin', stack: 999, kind: 'res' },
     arrow_crude: { name: 'Crude Arrow', stack: 50, kind: 'ammo' }, arrow_feather: { name: 'Fletched Arrow', stack: 50, kind: 'ammo' }, arrow_iron: { name: 'Iron Arrow', stack: 50, kind: 'ammo' },
     bolt_crude: { name: 'Crude Bolt', stack: 50, kind: 'ammo' }, bolt_feather: { name: 'Fletched Bolt', stack: 50, kind: 'ammo' }, bolt_iron: { name: 'Iron Bolt', stack: 50, kind: 'ammo' },
@@ -651,7 +652,26 @@
     return { trees, rocks, items, plants, nextId: id };
   }
 
-  const SHARED = { PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  /* what NPCs leave behind: coins, then a few rolls from a weighted pool [id, min, max, weight]; always = [id, min, max, chance] */
+  const DROPS = {
+    bandit: { coins: { silver_coin: [4, 14, 1], gold_coin: [1, 3, 0.4] }, rolls: [1, 3], pool: [['arrow_crude', 2, 5, 3], ['feather', 2, 5, 3], ['bandage', 1, 2, 3], ['bread', 1, 2, 2], ['cooked_rabbit', 1, 1, 2], ['jerky', 1, 2, 2], ['iron_ore', 1, 2, 2], ['iron_bar', 1, 1, 1], ['rabbit_stew', 1, 1, 0.5]] },
+    archer: { coins: { silver_coin: [3, 10, 1], gold_coin: [1, 2, 0.3] }, rolls: [2, 3], pool: [['arrow_feather', 3, 8, 4], ['arrow_crude', 3, 6, 2], ['bolt_feather', 2, 5, 2], ['feather', 3, 7, 4], ['bandage', 1, 1, 1], ['roast_chicken', 1, 1, 2], ['jerky', 1, 2, 1], ['arrow_iron', 2, 4, 0.6]] },
+    mage: { coins: { silver_coin: [6, 16, 1], gold_coin: [1, 3, 0.7] }, rolls: [1, 3], pool: [['vegetable_soup', 1, 1, 3], ['rabbit_stew', 1, 1, 2], ['smoked_venison', 1, 2, 2], ['dried_mushroom', 1, 3, 2], ['bandage', 1, 2, 2], ['iron_bar', 1, 2, 1], ['feather', 2, 4, 1]] },
+    guard: { coins: { silver_coin: [5, 15, 1], gold_coin: [1, 2, 0.4] }, rolls: [1, 2], pool: [['bolt_iron', 2, 5, 4], ['bolt_feather', 2, 6, 2], ['bandage', 1, 2, 3], ['bread', 1, 2, 2], ['venison_steak', 1, 1, 1], ['iron_bar', 1, 2, 2]] },
+    townsfolk: { coins: { silver_coin: [1, 8, 0.8] }, rolls: [0, 2], pool: [['bread', 1, 2, 3], ['boiled_egg', 1, 2, 2], ['berries', 2, 5, 2], ['carrot', 1, 3, 2], ['onion', 1, 2, 1], ['bandage', 1, 1, 1]] },
+    zombie: { coins: { silver_coin: [1, 4, 0.6], gold_coin: [1, 1, 0.08] }, always: [['undead_essence', 1, 2, 0.75]], rolls: [0, 1], pool: [['feather', 1, 3, 1], ['iron_ore', 1, 1, 1], ['bandage', 1, 1, 1]] }
+  };
+  /* bosses: their trophy plus supplies, in a bag at the body */
+  const BOSS_BAG = { coins: { gold_coin: [10, 20, 1] }, rolls: [3, 4], pool: [['rabbit_stew', 1, 2, 2], ['vegetable_soup', 1, 2, 2], ['smoked_venison', 2, 3, 2], ['bandage', 2, 4, 3], ['iron_bar', 2, 4, 3], ['arrow_iron', 6, 10, 2], ['bolt_iron', 4, 8, 1], ['iron_ball', 6, 12, 1]] };
+  function rollDrops(D, R) {
+    R = R || Math.random; const out = new Map(), add = (id, n) => { if (n > 0 && ITEMS[id]) out.set(id, (out.get(id) || 0) + n); }, ri = (a, b) => a + Math.floor(R() * (b - a + 1));
+    for (const id in D.coins || {}) { const [a, b, ch] = D.coins[id]; if (R() < ch) add(id, ri(a, b)); }
+    for (const [id, a, b, ch] of D.always || []) if (R() < ch) add(id, ri(a, b));
+    const pool = (D.pool || []).filter(p => ITEMS[p[0]]), tot = pool.reduce((s, p) => s + p[3], 0); const n = D.rolls ? ri(D.rolls[0], D.rolls[1]) : 0;
+    for (let i = 0; i < n && tot > 0; i++) { let r = R() * tot; for (const p of pool) { r -= p[3]; if (r <= 0) { add(p[0], ri(p[1], p[2])); break; } } }
+    return [...out].map(([id, n]) => ({ id, n }));
+  }
+  const SHARED = { DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

@@ -10,7 +10,7 @@ const S = require('../shared/shared.js');
 const { WEAPONS, ITEMS, CARRY, RECIPES, DIRS, MIRROR, HALF, TREE_TYPES, BUILDS, STATIONS, FUEL, PLANTS, STA, INV_SIZE, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, SPECIES, HORSE } = S;
 const TOWN = S.genTown();
 
-const VERSION = '0.20.0';
+const VERSION = '0.21.0';
 const TICK = 1 / 30, SNAP_EVERY = 2, VIEW = 70, MAX_PLAYERS = 64;
 const rand = (a, b) => a + Math.random() * (b - a);
 const randi = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
@@ -42,6 +42,7 @@ const PRESETS = {
   archer: () => ({ hp: 80, team: 'bandit', equip: { main: pick(['shortbow', 'shortbow', 'longbow', 'crossbow']), chest: 'jerkin', head: 'cap_leather', legs: 'trousers_dark', feet: 'boots', back: 'quiver' }, skill: 0.6 }),
   mage: () => ({ hp: 70, team: 'bandit', equip: { main: pick(['wand_fire', 'wand_frost', 'wand_storm', 'wand_force']), chest: 'robe', head: 'hat_wizard', feet: 'sandals' }, skill: 0.55 }),
   townsfolk: job => ({ hp: 60, team: 'civ', equip: job === 'smith' ? { chest: 'jerkin', legs: 'pants_leather', feet: 'boots' } : job === 'trader' ? { chest: Math.random() < 0.5 ? 'doublet' : pick(TUNICS), legs: pick(['trousers', 'trousers_dark']), feet: 'boots', head: Math.random() < 0.3 ? 'straw_hat' : null } : { chest: pick(TUNICS), legs: pick(['trousers', 'trousers_dark', 'fiber_pants', 'kilt']), feet: pick(['boots', 'sandals', 'fiber_wraps']), head: Math.random() < 0.25 ? pick(['straw_hat', 'hood']) : null } }),
+  zombie: () => ({ hp: 70, team: 'undead', equip: { chest: Math.random() < 0.6 ? pick(TUNICS) : null, legs: pick(['trousers', 'trousers_dark', 'fiber_pants']), feet: Math.random() < 0.3 ? 'fiber_wraps' : null }, skill: 0.1, windup: 0.85, aggr: 1.3 }),
   knight: () => ({ hp: 160, team: 'bandit', equip: { main: 'greatsword', chest: 'plate', head: 'helm_iron', legs: 'greaves', feet: 'sabatons', hands: 'gauntlets', back: 'cape_red' }, skill: 0.75, windup: 0.58 })
 };
 
@@ -117,7 +118,7 @@ function start(opts = {}) {
   function addRock(r) { r.y = S.terrainH(r.x, r.z); r.ore = S.oreRock(r); r.ob = 'rock'; r.hp = r.hp != null ? r.hp : Math.round(r.s * 6) + 2; W.rocks.set(r.id, r); gridAdd(r); }
   function treeOut(t) { return { id: t.id, x: t.x, z: t.z, type: t.type, h: t.h, r: t.r, st: t.st, fd: r2(t.fallDir), ang: r2(t.ang), br: t.br, logs: t.logs }; }
   function rockOut(r) { return { id: r.id, x: r.x, z: r.z, s: r.s, rot: r.rot, hp: r.hp, ore: r.ore || 0 }; }
-  function itemOut(i) { const o = { id: i.id, type: i.type, x: r2(i.x), y: r2(i.y), z: r2(i.z), ry: r2(i.ry), rest: i.rest ? 1 : 0 }; if (i.st) o.st = i.st; if (i.type === 'bag') { o.owner = i.ownerName || ''; o.dl = r2(Math.max(0, (i.life || BAG_LIFE) - (W.clock - (i.born || 0)))); o.dt = i.life || BAG_LIFE; o.inv = i.inv || []; if (i.owner && !i.ownerFlagged) o.crime = 1; if (i.chest) { o.chest = 1; o.label = i.label; } if (i.purse) { o.purse = 1; o.label = i.label; } } return o; }
+  function itemOut(i) { const o = { id: i.id, type: i.type, x: r2(i.x), y: r2(i.y), z: r2(i.z), ry: r2(i.ry), rest: i.rest ? 1 : 0 }; if (i.st) o.st = i.st; if (i.type === 'bag') { o.owner = i.ownerName || ''; o.dl = r2(Math.max(0, (i.life || BAG_LIFE) - (W.clock - (i.born || 0)))); o.dt = i.life || BAG_LIFE; o.inv = i.inv || []; if (i.owner && !i.ownerFlagged) o.crime = 1; if (i.chest) { o.chest = 1; o.label = i.label; } if (i.purse) o.purse = 1; if (i.label) o.label = i.label; } return o; }
   function save() {
     if (!savePath) return;
     try {
@@ -162,6 +163,7 @@ function start(opts = {}) {
     if (type === 'bag') { it.born = W.clock; it.life = BAG_LIFE; } else if (!natural && type !== 'log') it.exp = W.clock + ITEM_LIFE;
     W.items.set(it.id, it); if (!rest || W.clock > 0) ev({ k: 'item', i: itemOut(it) }); return it;
   }
+  function lootBag(x, z, inv, label) { if (!inv.length) return null; const b = spawnItem('bag', x, 0.6, z, rand(-0.5, 0.5), 1.5, rand(-0.5, 0.5)); b.inv = inv; b.label = label; b.owner = ''; b.ownerName = ''; W.events = W.events.filter(e => !(e.k === 'item' && e.i.id === b.id)); ev({ k: 'item', i: itemOut(b) }); return b; }
   function removeItem(it) { W.items.delete(it.id); ev({ k: 'igone', id: it.id }); }
   function stepItems(dt) {
     for (const it of W.items.values()) {
@@ -354,7 +356,7 @@ function start(opts = {}) {
         if (parry) { a.msg('Parried!', 'info'); t.msg('Parry!', 'good'); }
         return;
       }
-      hurt(t, a, { dmg: w.dmg * cc.power, kind: w.kind, dism: w.dism * cc.power, knock: w.knock * cc.power, dx: fx, dz: fz, attackDir: cc.dir });
+      hurt(t, a, { dmg: w.dmg * cc.power * (a.dmgMul || 1), kind: w.kind, dism: w.dism * cc.power, knock: w.knock * cc.power, dx: fx, dz: fz, attackDir: cc.dir });
       if (++hits >= maxHits) break;
     }
     if (!hits) worldHit(a);
@@ -375,8 +377,8 @@ function start(opts = {}) {
   }
   const ringOf = c => (c && c.equip && c.equip.ring && ITEMS[c.equip.ring] && ITEMS[c.equip.ring].ring) ? ITEMS[c.equip.ring].ring.stats : null;
   function applyRingHp(c) { const r = ringOf(c), hp = r && r.hp ? r.hp : 0; if ((c.ringHp || 0) === hp) return; c.maxHp += hp - (c.ringHp || 0); c.hp = Math.min(c.maxHp, c.hp + Math.max(0, hp - (c.ringHp || 0))); c.ringHp = hp; c.youDirty = true; }
-  function innocent(t, a) { if (!a || a === t) return false; if (a.kind === 'player' && t.kind === 'player' && duelOn(a.name, t.name)) { duelTouch(a.name, t.name); return false; } if (t.sp) return !!(t.owner && a.kind === 'player' && a.name !== t.owner); if (t.team === 'bandit' || t.flagT > 0) return false; if (a.team === 'law' || a.team === 'bandit') return false; return true; }
-  function flag(c, why) { if (c.team === 'law' || c.team === 'bandit') return; const was = c.flagT > 0; c.flagT = 180; c.youDirty = true; if (!was) { c.msg(`You are flagged as a criminal (${why}). Guards will attack you.`, 'bad'); ev({ k: 'flag', id: c.id, on: 1 }); } }
+  function innocent(t, a) { if (!a || a === t) return false; if (a.kind === 'player' && t.kind === 'player' && duelOn(a.name, t.name)) { duelTouch(a.name, t.name); return false; } if (t.sp) return !!(t.owner && a.kind === 'player' && a.name !== t.owner); if (t.team === 'bandit' || t.team === 'undead' || t.flagT > 0) return false; if (a.team === 'law' || a.team === 'bandit' || a.team === 'undead') return false; return true; }
+  function flag(c, why) { if (c.team === 'law' || c.team === 'bandit' || c.team === 'undead') return; const was = c.flagT > 0; c.flagT = 180; c.youDirty = true; if (!was) { c.msg(`You are flagged as a criminal (${why}). Guards will attack you.`, 'bad'); ev({ k: 'flag', id: c.id, on: 1 }); } }
   function hurt(t, a, o) {
     { const ra = ringOf(a), rt = ringOf(t); if ((ra && ra.dmg) || (rt && rt.def)) o = Object.assign({}, o, { dmg: o.dmg * (1 + (ra && ra.dmg || 0)) * (1 - (rt && rt.def || 0)) }); }
     if (a && t !== a) companionsAssist(t, a);
@@ -450,13 +452,13 @@ function start(opts = {}) {
     if (!t.alive) return; t.state = 'dead'; t.hp = 0; t.c.st = 'idle'; t.deadT = 0; t.bleed = 0; t.youDirty = true;
     if (t.mount) dismount(t, true); if (t.rider) { const r = W.chars.get(t.rider); if (r) dismount(r, true); } t.sleep = null;
     ev({ k: 'die', t: t.id, dx: r2(dx || 0), dz: r2(dz || 0), f: r2(f || 2) });
-    if (t.team === 'bandit' && !t.sp && !t.client) { const inv = [{ id: 'gold_coin', n: randi(2, 6) + (t.kind === 'knight' ? 25 : 0) }, { id: 'silver_coin', n: randi(5, 20) }]; const b = spawnItem('bag', t.x, 0.4, t.z, rand(-0.5, 0.5), 1.5, rand(-0.5, 0.5)); b.inv = inv; b.purse = true; b.label = `${t.name}'s purse`; b.owner = ''; b.ownerName = ''; W.events = W.events.filter(e => !(e.k === 'item' && e.i.id === b.id)); ev({ k: 'item', i: itemOut(b) }); }
     if (t.companion) companionDied(t);
-    if ((t.sp && SPECIES[t.sp].boss) || (t.poi && t.ai instanceof BossAI)) { broadcastMsg(`${t.name} has been slain${killer && killer.name ? ' by ' + killer.name : ''}!`, 'good'); if (t.ai && t.ai.onDeath) t.ai.onDeath(killer); if (t.sp) return; }
+    if ((t.sp && SPECIES[t.sp].boss) || (t.poi && t.ai instanceof BossAI)) { broadcastMsg(`${t.name} has been slain${killer && killer.name ? ' by ' + killer.name : ''}!`, 'good'); if (t.ai && t.ai.onDeath) t.ai.onDeath(killer); if (!t.sp) { W.fear.push({ x: t.x, z: t.z, r: 20, t: W.clock }); for (const s in t.equip) t.equip[s] = null; t.inv.fill(null); } return; }
     if (t.sp) { if (t.owner) broadcastMsg(`${t.owner}'s ${SPECIES[t.sp].name.toLowerCase()} was killed${killer ? ' by ' + killer.name : ''}`, 'info'); return; }
     W.fear.push({ x: t.x, z: t.z, r: 20, t: W.clock });
     dropCarry(t);
-    // death bag with everything they owned
+    // NPCs leave a few useful things, not their gear; players and companions drop everything they carried
+    if (t.kind !== 'player' && !t.companion) { for (const s in t.equip) t.equip[s] = null; t.inv.fill(null); if (killer !== 'sun') lootBag(t.x, t.z, S.rollDrops(S.DROPS[t.zombie ? 'zombie' : t.kind === 'civ' ? 'townsfolk' : t.kind] || S.DROPS.bandit), t.zombie ? 'Zombie remains' : `${t.name}'s loot`); if (t.zombie) { ev({ k: 'zdust', x: r2(t.x), z: r2(t.z) }); return; } const kn = killer ? killer.name : null; broadcastMsg(kn ? `${t.name} was killed by ${kn}` : `${t.name} died`, 'info'); return; }
     const inv = t.inv.filter(Boolean); for (const s in t.equip) if (t.equip[s]) { inv.push({ id: t.equip[s], n: 1 }); t.equip[s] = null; }
     t.inv.fill(null);
     if (inv.length) { const b = spawnItem('bag', t.x, 0.8, t.z, 0, 1, 0); b.inv = inv; b.owner = t.kind === 'player' ? t.name : null; b.ownerName = t.name; b.ownerFlagged = t.flagT > 0 || t.team === 'bandit'; ev({ k: 'item', i: itemOut(b) }); }
@@ -1224,7 +1226,8 @@ function start(opts = {}) {
   /* ---------------- AI ---------------- */
   function hostileTo(ai, t) {
     if (!t.alive || t === ai.c) return false;
-    if (ai.c.team === 'law') return t.team === 'bandit' || t.flagT > 0 || (t.sp === 'lion' && !t.owner && Math.hypot(t.x - ai.c.x, t.z - ai.c.z) < 14);
+    if (ai.c.team === 'undead') return t.team !== 'undead' && !t.sp && t.state !== 'dead' && !(t.ai instanceof TownCivAI && t.ai.inside);
+    if (ai.c.team === 'law') return t.team === 'bandit' || t.team === 'undead' || t.flagT > 0 || (t.sp === 'lion' && !t.owner && Math.hypot(t.x - ai.c.x, t.z - ai.c.z) < 14);
     if (ai.c.team === 'bandit') return t.team !== 'bandit' && !t.sp;
     return false;
   }
@@ -1426,13 +1429,13 @@ function start(opts = {}) {
     });
     for (const o of W.chars.values()) { if (o === c || o.state !== 'active') continue; const ox = c.x - o.x, oz = c.z - o.z, d2 = ox * ox + oz * oz; if (d2 < 0.81 && d2 > 1e-4) { const d = Math.sqrt(d2); ax += ox / d * (0.9 - d) * 1.4; az += oz / d * (0.9 - d) * 1.4; } }
     const m = HALF - 3; if (c.x > m) ax -= c.x - m; if (c.x < -m) ax += -m - c.x; if (c.z > m) az -= c.z - m; if (c.z < -m) az += -m - c.z;
-    const l = Math.hypot(ax, az) || 1; c.dx = ax / l * speed; c.dz = az / l * speed;
+    const l = Math.hypot(ax, az) || 1; speed *= c.spd || 1; c.dx = ax / l * speed; c.dz = az / l * speed;
   }
   function spawnNpc(kind, x, z, role) {
     const pr = kind === 'townsfolk' ? PRESETS.townsfolk(role.job) : PRESETS[kind]();
-    const name = kind === 'civ' || kind === 'townsfolk' ? pick(NPC_NAMES) : kind === 'guard' ? 'Guard ' + pick(NPC_NAMES) : kind === 'knight' ? 'Black Knight' : kind === 'archer' ? 'Bandit Archer' : kind === 'mage' ? 'Rogue Mage' : 'Bandit';
+    const name = kind === 'civ' || kind === 'townsfolk' ? pick(NPC_NAMES) : kind === 'guard' ? 'Guard ' + pick(NPC_NAMES) : kind === 'knight' ? 'Black Knight' : kind === 'archer' ? 'Bandit Archer' : kind === 'mage' ? 'Rogue Mage' : kind === 'zombie' ? 'Zombie' : 'Bandit';
     const c = new Char({ kind: kind === 'townsfolk' ? 'civ' : kind, name, team: pr.team, x, z, hp: pr.hp, equip: pr.equip, yaw: role && role.post ? role.post[2] : rand(-3, 3) });
-    c.armed = pr.team !== 'civ';
+    c.armed = pr.team !== 'civ'; if (kind === 'zombie') { c.zombie = true; c.spd = 0.68; c.dmgMul = 2.3; c.app = { skin: pick([0x8a9a78, 0x7d8c6e, 0x9a9a84]), hair: 0x4a4a42, hairStyle: randi(0, 2), beard: false }; }
     if (kind === 'townsfolk') c.ai = new TownCivAI(c, role);
     else if (kind === 'civ') c.ai = new CivAI(c);
     else c.ai = new FighterAI(c, Object.assign({}, pr, role ? { post: role.post, route: role.route, range: role.post ? 16 : 22 } : {}));
@@ -1555,6 +1558,27 @@ function start(opts = {}) {
   function saveCompanions(name) { const L = companionsOf(name); if (W.profiles[name]) W.profiles[name].companions = L.map(m => ({ name: m.name, app: m.app })); for (const m of L) removeChar(m); }
   // bandit groups roam the wilds and come back elsewhere after they are wiped out
   const BANDS = 3; const bands = [];
+  /* night zombies: they claw out of the ground near people in the dark, never in firelight or by town, and burn away at dawn */
+  const Z = { perPlayer: 4, max: 24, near: [18, 28], lightR: 14, townR: 55, chance: 0.35 };
+  function lightNear(x, z, r) {
+    for (const st of W.structs.values()) if (st.built && st.fuel > 0 && S.FIRES[st.type] && !S.FIRES[st.type].needFire && Math.hypot(st.x - x, st.z - z) < r) return true;
+    for (const c of W.chars.values()) if (c.alive && c.equip.off === 'torch' && Math.hypot(c.x - x, c.z - z) < r - 4) return true;
+    return false;
+  }
+  function stepZombies() {
+    const zs = [...W.chars.values()].filter(c => c.zombie && c.alive);
+    if (!isNight()) { for (const z of zs) { if (![...W.chars.values()].some(p => p.kind === 'player' && p.alive && Math.hypot(p.x - z.x, p.z - z.z) < 35)) { removeChar(z); continue; } z.hp -= 25; z.youDirty = true; ev({ k: 'zdust', x: r2(z.x), z: r2(z.z), burn: 1 }); if (z.hp <= 0) die(z, 'sun', 0, 0, 1); } return; }
+    if (zs.length >= Z.max) return;
+    for (const p of W.chars.values()) {
+      if (p.kind !== 'player' || !p.alive || p.state === 'dead' || Math.hypot(p.x, p.z) < Z.townR || Math.random() > Z.chance) continue;
+      if (zs.filter(z => Math.hypot(z.x - p.x, z.z - p.z) < 40).length >= Z.perPlayer) continue;
+      let spot = null; for (let k = 0; k < 12 && !spot; k++) { const a = rand(0, 6.28), d = rand(Z.near[0], Z.near[1]); const x = clamp(p.x + Math.cos(a) * d, -HALF + 6, HALF - 6), z = clamp(p.z + Math.sin(a) * d, -HALF + 6, HALF - 6);
+        if (Math.hypot(x, z) < Z.townR || freeAt(x, z) === null || S.waterDepth(x, z) > 0.2 || lightNear(x, z, Z.lightR)) continue; let ok = true;
+        for (const st of W.structs.values()) if (st.type === 'town_banner' && Math.hypot(st.x - x, st.z - z) < S.SETTLE.r + 6) ok = false; for (const q of W.pois || []) if (Math.hypot(q.x - x, q.z - z) < 20) ok = false; if (ok) spot = { x, z }; }
+      if (!spot) continue;
+      const m = spawnNpc('zombie', spot.x, spot.z, null); m.ai.range = 18; m.ai.target = p; ev({ k: 'zdust', x: r2(spot.x), z: r2(spot.z), rise: 1 }); zs.push(m); if (zs.length >= Z.max) return;
+    }
+  }
   function stepBands() {
     for (let i = 0; i < BANDS; i++) {
       const b = bands[i] || (bands[i] = { ids: [], respawnAt: W.clock + i * 30 }); const alive = b.ids.filter(id => { const m = W.chars.get(id); return m && m.alive; });
@@ -1648,8 +1672,9 @@ function start(opts = {}) {
   }
   function poiBossDied(poi, killer) {
     poi.state = 'open'; poi.respawnAt = W.clock + BOSS_RESPAWN; ev({ k: 'poi', p: poiOut(poi) });
-    const C = S.CAMPS[poi.type], drop = C.drop || SPECIES[C.boss].drop; const loot = [{ id: drop, n: 1 }];
-    const pool = S.KITS.weapons.concat(S.KITS.armor); for (let i = 0; i < 3; i++) loot.push({ id: pick(pool), n: 1 }); loot.push({ id: 'iron_bar', n: randi(3, 7) }); loot.push({ id: 'gold_coin', n: randi(20, 40) }); if (poi.type !== 'knight') loot.push({ id: pick(['rabbit_stew', 'vegetable_soup', 'bandage']), n: 2 });
+    const C = S.CAMPS[poi.type], drop = C.drop || SPECIES[C.boss].drop; const loot = [];
+    const boss = W.chars.get(poi.bossId); if (boss) lootBag(boss.x, boss.z, [{ id: drop, n: 1 }].concat(S.rollDrops(S.BOSS_BAG)), `${boss.name}'s loot`);
+    const pool = S.KITS.weapons.concat(S.KITS.armor); if (Math.random() < 0.5) loot.push({ id: pick(pool), n: 1 }); loot.push({ id: 'iron_bar', n: randi(3, 7) }); loot.push({ id: 'gold_coin', n: randi(20, 40) }); if (poi.type !== 'knight') loot.push({ id: pick(['rabbit_stew', 'vegetable_soup', 'bandage']), n: 2 });
     const ch = spawnItem('bag', poi.x, 0.3, poi.z, 0, 0, 0, null, true); ch.inv = loot; ch.chest = true; ch.label = C.name; ch.life = CHEST_LIFE; ch.ownerName = ''; ch.owner = ''; ch.ry = 0; W.events = W.events.filter(e => !(e.k === 'item' && e.i.id === ch.id)); ev({ k: 'item', i: itemOut(ch) });
     nearbyMsg(poi.x, poi.z, 40, `The chest at the ${C.name.toLowerCase()} is unlocked!`, 'good');
   }
@@ -2079,7 +2104,7 @@ function start(opts = {}) {
     }
     stepTrees(dt); stepItems(dt); stepStructs(dt); stepProjectiles(dt);
     if (tickN % 30 === 0) { stepPlants(); stepRocks(); stepFarms(1); }
-    if (tickN % 60 === 1) { townPopulate(); stepSettlements(); stepPOIs(); stepBands(); }
+    if (tickN % 60 === 1) { townPopulate(); stepSettlements(); stepPOIs(); stepBands(); stepZombies(); }
     if (tickN % 30 === 7) partySync();
     stepRings();
     if (tickN % 600 === 7) wildlifePopulate(false);
@@ -2140,7 +2165,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); clearInterval(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { clearInterval(loop); save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { spawnNpc, hurt, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
+  return { stop, port, world: W, save, _debug: { spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 
 module.exports = { start, VERSION };

@@ -695,6 +695,7 @@ defItem('dough', { name: 'Dough', slot: null, cat: 'Food', food: 2, desc: 'Bake 
 defItem('bread', { name: 'Bread', slot: null, cat: 'Food', food: 40, desc: 'Warm and filling.' });
 defItem('egg', { name: 'Egg', slot: null, cat: 'Food', food: 4, desc: 'Laid by tame chickens. Boil it on a campfire.' });
 defItem('boiled_egg', { name: 'Boiled Egg', slot: null, cat: 'Food', food: 16, desc: 'Simple and good.' });
+defItem('potion_regrowth', { name: 'Potion of Regrowth', slot: null, cat: 'Potion', food: 10, desc: 'Drink it (right-click) and every limb you have lost grows back. Brewed in a cauldron from undead essence, mushrooms, berries and water.' });
 defItem('vegetable_soup', { name: 'Vegetable Soup', slot: null, cat: 'Meal', food: 35, desc: 'Carrots, onion and mushroom simmered in a cauldron.' });
 defItem('rabbit_stew', { name: 'Rabbit Stew', slot: null, cat: 'Meal', food: 50, desc: 'Rabbit, carrot and onion stewed in a cauldron. The best meal there is.' });
 defItem('smoked_venison', { name: 'Smoked Venison', slot: null, cat: 'Food', food: 28, desc: 'Smoked on a rack. Long-lasting energy.' });
@@ -970,6 +971,7 @@ function resourceModel(id) {
   else if (id === 'wheat') { const m = mat(0xd8b850); for (let i = 0; i < 6; i++) { const s = mk(cyl(0.005, 0.006, 0.5, 4), m, 0, 0.02 + (i % 2) * 0.01, (i - 2.5) * 0.012); s.rotation.z = Math.PI / 2 + rand(-0.1, 0.1); g.add(s); const h = mk(cyl(0.016, 0.01, 0.09, 5), m, 0.27, 0.02, (i - 2.5) * 0.012); h.rotation.z = Math.PI / 2; g.add(h); } }
   else if (id === 'dough' || id === 'bread') { const b = mk(sph(0.08, 10), mat(id === 'bread' ? 0xb07838 : 0xe8dcc0, { rough: 0.9 }), 0, 0.04, 0); b.scale.set(1.4, 0.6, 1); g.add(b); if (id === 'bread') for (const x of [-0.05, 0, 0.05]) g.add(mk(box(0.012, 0.01, 0.1), mat(0xd8a860), x, 0.085, 0)); }
   else if (id === 'egg' || id === 'boiled_egg') { const e = mk(sph(0.035, 8), mat(id === 'egg' ? 0xf0e4cc : 0xf8f4ec, { rough: 0.6 }), 0, 0.035, 0); e.scale.set(1, 1.3, 1); g.add(e); }
+  else if (id === 'potion_regrowth') { const gl = mat(0x7adf6a, { rough: 0.15 }); gl.transparent = true; gl.opacity = 0.8; g.add(mk(sph(0.07, 10), gl, 0, 0.07, 0)); g.add(mk(cyl(0.025, 0.03, 0.08, 8), gl, 0, 0.16, 0)); g.add(mk(cyl(0.03, 0.03, 0.03, 8), mat(0x6a4a2a), 0, 0.21, 0)); }
   else if (id === 'vegetable_soup' || id === 'rabbit_stew') { g.add(mk(GEOS.bowl || (GEOS.bowl = new THREE.SphereGeometry(0.08, 10, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2)), mat(0x8a6440, { rough: 1 }), 0, 0.08, 0)); const f = mk(cyl(0.075, 0.075, 0.01, 10), mat(id === 'rabbit_stew' ? 0x7a4a24 : 0xb08a3a, { rough: 0.4 }), 0, 0.075, 0); g.add(f); for (let i = 0; i < 4; i++) g.add(mk(sph(0.014, 5), mat(i % 2 ? 0xe07a20 : (id === 'rabbit_stew' ? 0x9a5a3a : 0x4f8a2e)), rand(-0.04, 0.04), 0.082, rand(-0.04, 0.04))); }
   else if (id === 'smoked_venison' || id === 'jerky') { for (let i = 0; i < (id === 'jerky' ? 3 : 1); i++) { const b = mk(box(id === 'jerky' ? 0.16 : 0.18, 0.02, id === 'jerky' ? 0.035 : 0.1), mat(id === 'jerky' ? 0x5a2a18 : 0x6a3020, { rough: 0.8 }), 0, 0.012 + i * 0.02, (i - 1) * 0.03); b.rotation.y = i * 0.3; g.add(b); } }
   else if (id === 'dried_mushroom') { for (let i = 0; i < 3; i++) { const c = mk(sph(0.03, 6), mat(0x6a4a2a), (i - 1) * 0.05, 0.02, 0); c.scale.y = 0.4; g.add(c); } }
@@ -1332,6 +1334,7 @@ function pushOutObstacles(p, r, o) {
 }
 function circleObstacles(p, r) {
   Col.near(p.x, p.z, 2.5, b => {
+    if (b.high) return;
     if (b.box) { const cx = clamp(p.x, b.x0, b.x1), cz = clamp(p.z, b.z0, b.z1); const dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz; if (d2 >= r * r) return; if (d2 > 1e-8) { const d = Math.sqrt(d2); p.x = cx + dx / d * r; p.z = cz + dz / d * r; } else { const l = p.x - b.x0, rr = b.x1 - p.x, f = p.z - b.z0, bk = b.z1 - p.z, m = Math.min(l, rr, f, bk); if (m === l) p.x = b.x0 - r; else if (m === rr) p.x = b.x1 + r; else if (m === f) p.z = b.z0 - r; else p.z = b.z1 + r; } return; }
     if (b.h < 0.3) return; const R = b.r + r; const dx = p.x - b.x, dz = p.z - b.z; const d = Math.hypot(dx, dz); if (d < R && d > 1e-4) { p.x = b.x + dx / d * R; p.z = b.z + dz / d * R; } });
   if (p.x > SH.DUN.x) return;
@@ -2822,7 +2825,7 @@ Net.localAtk = 0; Net.localY = 0; Net.localVy = 0; Net.sta = 100;
 function standCandsC(x, z) { const out = []; Col.near(x, z, 2.5, o => { if (o.box || o.standR) out.push(o); }); return out; }
 function freeAtC(x, z) {
   if ((x <= SH.DUN.x && (Math.abs(x) > ARENA - 1 || Math.abs(z) > ARENA - 1)) || SH.waterDepth(x, z) > 0.3 || SH.slopeAt(x, z) > SH.MAX_SLOPE) return null; let ok = true;
-  Col.near(x, z, 2, o => { if (o.tree && Math.hypot(o.x - x, o.z - z) < o.r + 0.3) ok = false; if (o.box && SH.climbMode(o) !== 'top' && x > o.x0 - 0.3 && x < o.x1 + 0.3 && z > o.z0 - 0.3 && z < o.z1 + 0.3) ok = false; });
+  Col.near(x, z, 2, o => { if (o.tree && Math.hypot(o.x - x, o.z - z) < o.r + 0.3) ok = false; if (o.box && !o.high && SH.climbMode(o) !== 'top' && x > o.x0 - 0.3 && x < o.x1 + 0.3 && z > o.z0 - 0.3 && z < o.z1 + 0.3) ok = false; });
   return ok ? SH.supportAt(x, z, GH(x, z) + 2.4, standCandsC(x, z)) : null;
 }
 function circleObstaclesY(p, r, y) {
@@ -2900,9 +2903,9 @@ function predict(dt) {
     const swim = SH.waterDepth(c.pos.x, c.pos.z) > SH.SWIM_DEPTH && c.alive; let g;
     if (swim) { g = SH.swimY(); if (!Net.swim) splashAt(c.pos.x, c.pos.z, true); Net.localY = g; Net.localVy = 0; Net.onGround = false; }
     else {
-      g = SH.supportAt(c.pos.x, c.pos.z, Net.localY, standCandsC(c.pos.x, c.pos.z));
+      const scC = standCandsC(c.pos.x, c.pos.z), y0v = Net.localY; g = SH.supportAt(c.pos.x, c.pos.z, Net.localY, scC);
       if (Net.onGround && Net.localVy <= 0 && Net.localY > g && Net.localY - g < 0.5) Net.localY = g;
-      if (Net.localY > g + 0.001 || Net.localVy > 0) { Net.localVy -= SH.STA.grav * dt; Net.localY += Net.localVy * dt; if (Net.localY <= g) { if (Net.localVy < -2.5) { c.pOffV.y -= 1.3; SFX.step(c.pos); } if (Net.localVy < -10.5) G.shake = Math.max(G.shake, 0.5); Net.localY = g; Net.localVy = 0; } }
+      if (Net.localY > g + 0.001 || Net.localVy > 0) { Net.localVy -= SH.STA.grav * dt; Net.localY += Net.localVy * dt; if (Net.localVy > 0) { const cl = SH.ceilingAt(c.pos.x, c.pos.z, y0v, scC); if (Net.localY + SH.HEAD > cl) { Net.localY = Math.max(g, cl - SH.HEAD); Net.localVy = 0; } } if (Net.localY <= g) { if (Net.localVy < -2.5) { c.pOffV.y -= 1.3; SFX.step(c.pos); } if (Net.localVy < -10.5) G.shake = Math.max(G.shake, 0.5); Net.localY = g; Net.localVy = 0; } }
       else { Net.localY = g; Net.localVy = 0; }
       if (c.state !== 'active') { Net.localY = g; Net.localVy = 0; }
       Net.onGround = Net.localY <= g + 0.001;
@@ -3387,7 +3390,7 @@ const Build = {
     }
     const nb = SH.siteBase(this.type, _gp.x, _gp.z, this.rot); this.pos.set(_gp.x, nb ?? GH(_gp.x, _gp.z), _gp.z); this.ghost.position.copy(this.pos); this.ghost.rotation.y = this.rot; this.placeRot = this.rot;
     let ok = nb !== null && Math.abs(_gp.x) < ARENA - 1.5 && Math.abs(_gp.z) < ARENA - 1.5 && !SH.inTown(_gp.x, _gp.z, 1.5);
-    Col.near(_gp.x, _gp.z, 3, o => { if (o.box) { if (Math.hypot(_gp.x - clamp(_gp.x, o.x0, o.x1), _gp.z - clamp(_gp.z, o.z0, o.z1)) < B.r + 0.1) ok = false; return; } if (Math.hypot(o.x - _gp.x, o.z - _gp.z) < o.r + B.r + 0.15) ok = false; });
+    Col.near(_gp.x, _gp.z, 3, o => { if (o.box) { if (o.high) return; if (Math.hypot(_gp.x - clamp(_gp.x, o.x0, o.x1), _gp.z - clamp(_gp.z, o.z0, o.z1)) < B.r + 0.1) ok = false; return; } if (Math.hypot(o.x - _gp.x, o.z - _gp.z) < o.r + B.r + 0.15) ok = false; });
     for (const s of Structs.map.values()) if (Math.hypot(s.x - _gp.x, s.z - _gp.z) < s.r + B.r + 0.1) ok = false;
     this.valid = ok; this.why = ok ? '' : nb === null ? 'The ground there is too steep or too wet.' : ''; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a);
   },

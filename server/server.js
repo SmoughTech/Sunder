@@ -215,7 +215,7 @@ function start(opts = {}) {
   function spawnPoint(cx = 0, cz = 0, r0 = 0, r1 = 8) {
     for (let i = 0; i < 40; i++) {
       const a = Math.random() * 6.28, d = rand(r0, r1); const dz0 = cx > S.DUN.x, x = dz0 ? cx + Math.cos(a) * d : clamp(cx + Math.cos(a) * d, -HALF + 2, HALF - 2), z = dz0 ? cz + Math.sin(a) * d : clamp(cz + Math.sin(a) * d, -HALF + 2, HALF - 2); if (dz0 && !dunFree(x, z)) continue;
-      let ok = true; near(x, z, 2, o => { if (o.ob === 'box' && boxPush(o, x, z, 0.5)) ok = false; if (o.ob === 'rock' && W.rocks.has(o.id) && Math.hypot(o.x - x, o.z - z) < o.s + 0.8) ok = false; if (o.ob === 'tree' && o.st !== 'down' && Math.hypot(o.x - x, o.z - z) < 0.9) ok = false; });
+      let ok = true; near(x, z, 2, o => { if (o.ob === 'box' && !o.high && boxPush(o, x, z, 0.5)) ok = false; if (o.ob === 'rock' && W.rocks.has(o.id) && Math.hypot(o.x - x, o.z - z) < o.s + 0.8) ok = false; if (o.ob === 'tree' && o.st !== 'down' && Math.hypot(o.x - x, o.z - z) < 0.9) ok = false; });
       if (ok) return { x, z };
     }
     return { x: cx, z: cz };
@@ -234,7 +234,7 @@ function start(opts = {}) {
     if (Math.abs(x) > HALF - 1 || Math.abs(z) > HALF - 1 || S.waterDepth(x, z) > 0.3 || S.slopeAt(x, z) > S.MAX_SLOPE) return null; let ok = true;
     near(x, z, 2, o => {
       if (o.ob === 'tree' && W.trees.has(o.id) && Math.hypot(o.x - x, o.z - z) < o.r + 0.3) ok = false;
-      if (o.ob === 'box' && boxLive(o) && S.climbMode(o) !== 'top' && x > o.x0 - 0.3 && x < o.x1 + 0.3 && z > o.z0 - 0.3 && z < o.z1 + 0.3) ok = false;
+      if (o.ob === 'box' && !o.high && boxLive(o) && S.climbMode(o) !== 'top' && x > o.x0 - 0.3 && x < o.x1 + 0.3 && z > o.z0 - 0.3 && z < o.z1 + 0.3) ok = false;
     });
     return ok ? S.supportAt(x, z, S.terrainH(x, z) + 2.4, standCands(x, z)) : null;
   }
@@ -544,7 +544,7 @@ function start(opts = {}) {
       if (Math.abs(d) < 1e-9) { if (p < lo || p > hi) return null; }
       else { let a = (lo - p) / d, c = (hi - p) / d; if (a > c) { const q = a; a = c; c = q; } t0 = Math.max(t0, a); t1 = Math.min(t1, c); if (t0 > t1) return null; }
     }
-    return p0.y + (p1.y - p0.y) * t0 < b.h ? t0 : null;
+    const y = p0.y + (p1.y - p0.y) * t0; return b.y0 !== undefined ? (y >= b.y0 - 0.05 && y < b.y0 + b.h ? t0 : null) : (y < b.h ? t0 : null);
   }
   function segCircle(p0, p1, cx, cz, r, h) {
     const dx = p1.x - p0.x, dz = p1.z - p0.z, L2 = dx * dx + dz * dz; const fx = p0.x - cx, fz = p0.z - cz;
@@ -1069,8 +1069,21 @@ function start(opts = {}) {
     }
   }
   function stepPlants() { for (const p of W.plants.values()) if (!p.ripe && W.clock >= p.regrowAt) { p.ripe = true; ev({ k: 'plant', p: plantOut(p) }); } }
+  /* limbs grow back: all of them (the potion), or one at a time, upper pieces first (frogmen) */
+  function regrow(c, all) {
+    if (!c.missing.size) return; let back = [];
+    if (all) { back = [...c.missing]; c.missing.clear(); }
+    else { const p = [...c.missing].find(q => !(PIECE_PARENT[q] && c.missing.has(PIECE_PARENT[q]))) || [...c.missing][0]; c.missing.delete(p); back = [p]; }
+    const legs = ['legL', 'legR', 'shinL', 'shinR'].some(q => c.missing.has(q));
+    if (!legs && c.state === 'down' && c.alive) { c.state = 'active'; c.stateT = 0; ev({ k: 'up', t: c.id }); }
+    if (!c.missing.size) c.bleed = 0;
+    lookChanged(c); ev({ k: 'heal', id: c.id });
+    const nm = q => q.replace(/^fore/, 'forearm').replace(/^shin/, 'shin').replace(/L$/, ' (left)').replace(/R$/, ' (right)');
+    if (c.kind === 'player') c.msg(all ? 'Your lost limbs grow back!' : `Your ${nm(back[0])} grows back.`, 'good');
+  }
   function eat(c, idx) {
     const s = c.inv[idx]; if (!s || !c.alive) return; const d = ITEMS[s.id]; if (!d || d.kind !== 'food') return;
+    if (d.regrow) { if (!c.missing.size) return c.msg('You have nothing to regrow.', 'info', 'eat'); s.n--; if (!s.n) c.inv[idx] = null; regrow(c, true); c.hp = Math.min(c.maxHp, c.hp + d.food * healMul(c)); c.youDirty = true; ev({ k: 'eat', id: c.id }); return; }
     if (c.hp >= c.maxHp && !d.buff && (c.fed == null || c.fed > 92)) return c.msg('You are full.', 'info', 'eat');
     if (d.buff) setBuff(c, s.id, d.buff);
     c.hp = Math.min(c.maxHp, c.hp + d.food * healMul(c)); if (c.fed != null) { c.fed = Math.min(100, c.fed + d.food * S.HUNGER.perFood); hungerStage(c); } s.n--; if (!s.n) c.inv[idx] = null; c.youDirty = true; ev({ k: 'eat', id: c.id }); c.msg(`Ate ${d.name} (+${d.food} health${d.buff ? '; ' + S.describeBuff(d.buff) : ''})`, 'good');
@@ -1409,10 +1422,10 @@ function start(opts = {}) {
   function navBuild() {
     if (!terrainNav) terrainNav = navTerrain();
     NAV.blocked = new Uint8Array(terrainNav);
-    for (const b of TOWN.boxes) navMarkBox(b, 0.3);
+    for (const b of TOWN.boxes) if (!b.high) navMarkBox(b, 0.3);
     for (const t of W.trees.values()) navMarkCircle(t.x, t.z, t.r + 0.32);
     for (const r of W.rocks.values()) navMarkCircle(r.x, r.z, r.s * 0.85 + 0.32);
-    for (const st of W.structs.values()) if (st.built) { if (st.boxes) { for (const b of st.boxes) if (!b.door && b.kind !== 'floor' && b.kind !== 'bed') navMarkBox(b, 0.3); } else navMarkCircle(st.x, st.z, st.r + 0.3); }
+    for (const st of W.structs.values()) if (st.built) { if (st.boxes) { for (const b of st.boxes) if (!b.door && !b.high && b.kind !== 'floor' && b.kind !== 'bed') navMarkBox(b, 0.3); } else navMarkCircle(st.x, st.z, st.r + 0.3); }
     for (let i = 0; i < NAV.n; i++) { NAV.blocked[i] = NAV.blocked[(NAV.n - 1) * NAV.n + i] = NAV.blocked[i * NAV.n] = NAV.blocked[i * NAV.n + NAV.n - 1] = 1; }
     NAV.dirty = false; NAV.lastBuild = W.clock;
   }
@@ -1460,7 +1473,7 @@ function start(opts = {}) {
     let ax = dx, az = dz;
     near(c.x, c.z, 2, o => {
       let R, ox, oz;
-      if (o.ob === 'box') { if (!boxLive(o)) return; const qx = clamp(c.x, o.x0, o.x1), qz = clamp(c.z, o.z0, o.z1); ox = c.x - qx; oz = c.z - qz; R = c.rad; }
+      if (o.ob === 'box') { if (!boxLive(o) || o.high) return; const qx = clamp(c.x, o.x0, o.x1), qz = clamp(c.z, o.z0, o.z1); ox = c.x - qx; oz = c.z - qz; R = c.rad; }
       else { if (o.ob === 'tree') { if (o.st === 'down' || !W.trees.has(o.id)) return; R = o.r + c.rad; } else if (o.ob === 'struct') { if (!W.structs.has(o.id) || isPiece(o)) return; R = o.r + c.rad; } else { if (!W.rocks.has(o.id)) return; R = o.s * 0.85 + 0.3; } ox = c.x - o.x; oz = c.z - o.z; }
       const d = Math.hypot(ox, oz) - R; if (d > 1.2) return; const l = Math.hypot(ox, oz) || 1; const nx = ox / l, nz = oz / l; const w = (1.2 - d) / 1.2;
       if (dx * nx + dz * nz < 0.2) { let px = -nz, pz = nx; if (px * dx + pz * dz < 0) { px = -px; pz = -pz; } ax += px * w * 2; az += pz * w * 2; } ax += nx * w; az += nz * w;
@@ -2066,6 +2079,7 @@ function start(opts = {}) {
     const night = isNight();
     for (const c of W.chars.values()) {
       if (c.kind !== 'player' || !c.alive || !c.race) continue; const R = S.RACES[c.race];
+      if (c.race === 'frogfolk' && c.missing.size) { c.regrowT = (c.regrowT || 0) + 2; if (c.regrowT >= 20) { c.regrowT = 0; regrow(c, false); } } else c.regrowT = 0;
       if (R.night && c.wasNight !== night) { c.wasNight = night; recalc(c); c.msg(night ? 'Night falls. You feel the wolf in you.' : 'Dawn. The wolf sleeps.', 'info'); if (!night && c.wolf) { c.fx = c.fx.filter(f => f.id !== 'wolf'); setWolf(c, false); recalc(c); } }
       if (R.townBan || c.wolf) { const inT = S.inTown(c.x, c.z, 8); if (inT && !c.inTownWarn) c.msg(c.wolf ? 'The town guards attack a wolf on sight. Change back or get out!' : 'The town guards attack vampires on sight. Get out!', 'bad'); c.inTownWarn = inT; } else c.inTownWarn = false;
     }
@@ -2439,9 +2453,9 @@ function start(opts = {}) {
         const depth = S.waterDepth(c.x, c.z), wasSwim = c.swim; c.swim = depth > S.SWIM_DEPTH && c.alive;
         if (c.swim) { c.gy = S.swimY(c.sp); c.y = c.gy; c.vy = 0; c.onGround = false; if (!wasSwim) { ev({ k: 'splash', x: r2(c.x), z: r2(c.z), big: 1 }); c.c.st = 'idle'; c.drawing = false; c.band = null; c.roll = null; } }
         else {
-          c.gy = S.supportAt(c.x, c.z, c.y, standCands(c.x, c.z));
+          const sc = standCands(c.x, c.z); c.gy = S.supportAt(c.x, c.z, c.y, sc); const y0v = c.y;
           if (c.onGround && c.vy <= 0 && c.y > c.gy && c.y - c.gy < 0.5) c.y = c.gy;   // follow the ground down slopes instead of hopping
-          if (c.y > c.gy + 0.001 || c.vy > 0) { c.vy -= STA.grav * dt; c.y += c.vy * dt; if (c.y <= c.gy) { const v = c.vy; c.y = c.gy; c.vy = 0; if (v < -10.5 && !c.sp && c.alive && !(c.noFallUntil > W.clock)) fallHurt(c, -v); } } else { c.y = c.gy; c.vy = 0; }
+          if (c.y > c.gy + 0.001 || c.vy > 0) { c.vy -= STA.grav * dt; c.y += c.vy * dt; if (c.vy > 0) { const cl = S.ceilingAt(c.x, c.z, y0v, sc); if (c.y + S.HEAD > cl) { c.y = Math.max(c.gy, cl - S.HEAD); c.vy = 0; } } if (c.y <= c.gy) { const v = c.vy; c.y = c.gy; c.vy = 0; if (v < -10.5 && !c.sp && c.alive && !(c.noFallUntil > W.clock)) fallHurt(c, -v); } } else { c.y = c.gy; c.vy = 0; }
           if (c.state !== 'active') { c.y = c.gy; c.vy = 0; }
           c.onGround = c.y <= c.gy + 0.001;
         }

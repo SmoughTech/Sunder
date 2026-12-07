@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 26;
+  const PROTOCOL = 27;
   const INV_SIZE = 24;
   const HALF = 150;           // world is 300 x 300 m
   const SPAWN_R = 12;         // clear area around the origin
@@ -188,6 +188,7 @@
     cape_lion: { name: 'Lion Pelt Cape', slot: 'back', stack: 1, kind: 'wear', armor: { torso: 0.04 } },
     charcoal: { name: 'Charcoal', stack: 20, kind: 'res' },
     berries: { name: 'Berries', stack: 20, kind: 'food', food: 6 },
+    potion_regrowth: { name: 'Potion of Regrowth', stack: 5, kind: 'food', food: 10, regrow: 1 },
     mushroom: { name: 'Mushroom', stack: 10, kind: 'food', food: 3, cook: 'mushroom_cooked', cookT: 10 },
     mushroom_cooked: { name: 'Roasted Mushroom', stack: 10, kind: 'food', food: 14, buff: { hp: 0.25, t: 90 } },
     carrot: { name: 'Wild Carrot', stack: 10, kind: 'food', food: 6, cook: 'carrot_cooked', cookT: 14 },
@@ -336,7 +337,8 @@
   /* one-pot meals for a campfire with a cauldron hung over it; water comes from a bucket */
   const POT = {
     vegetable_soup: { name: 'Vegetable Soup', needs: { carrot: 2, onion: 1, mushroom: 1, bucket_water: 1 }, t: 40, n: 2 },
-    rabbit_stew: { name: 'Rabbit Stew', needs: { skinned_rabbit: 1, carrot: 1, onion: 1, bucket_water: 1 }, t: 50, n: 2 }
+    rabbit_stew: { name: 'Rabbit Stew', needs: { skinned_rabbit: 1, carrot: 1, onion: 1, bucket_water: 1 }, t: 50, n: 2 },
+    potion_regrowth: { name: 'Potion of Regrowth', needs: { undead_essence: 3, mushroom: 2, berries: 4, bucket_water: 1 }, t: 60, n: 1 }
   };
   const describeBuff = b => !b ? '' : [b.hp ? `+${b.hp} health/s` : '', b.sta ? `+${Math.round(b.sta * 100)}% stamina regen` : '', b.max ? `+${b.max} max health` : ''].filter(Boolean).join(', ') + ` for ${b.t >= 120 ? Math.round(b.t / 60) + ' min' : b.t + ' s'}`;
   function fireMake(type, id) {
@@ -377,7 +379,7 @@
   /* climbing and standing on things. Boxes: {x0,z0,x1,z1,h,kind}; circles: {x,z,r,top,standR} */
   const CLIMB = { minH: 0.45, maxH: 2.7, reach: 0.62, step: 0.32 };
   const cl01 = (v, a, b) => v < a ? a : v > b ? b : v;
-  function climbMode(b) { return (b.kind === 'palisade' || b.kind === 'fence') ? 'over' : (b.kind === 'prop' || b.kind === 'stall' || b.kind === 'well' || b.kind === 'floor' || b.kind === 'bed') ? 'top' : null; }
+  function climbMode(b) { return (b.kind === 'palisade' || b.kind === 'fence') ? 'over' : (b.kind === 'prop' || b.kind === 'roof' || b.kind === 'stall' || b.kind === 'well' || b.kind === 'floor' || b.kind === 'bed') ? 'top' : null; }
   /* building pieces on a 2.4 m grid */
   const GRID = 2.4, WALL_H = 2.6, WALL_T = 0.3;
   function snapPiece(type, px, pz, lock) {
@@ -391,7 +393,7 @@
   /* edges around grid cell i,j */
   const cellEdges = (i, j) => ['e:' + i + ':' + j + ':h', 'e:' + i + ':' + (j + 1) + ':h', 'e:' + i + ':' + j + ':v', 'e:' + (i + 1) + ':' + j + ':v'];
   /* fd: how far the foundation reaches down below y0, so raised floors and walls are solid to the ground */
-  function pieceBoxes(type, x, z, rot, y0, fd) { const L = pieceBoxes0(type, x, z, rot); fd = fd > 0 ? fd : 0; if (y0 || fd) for (const b of L) { if (fd && b.kind !== 'bed' && !b.door) { b.y0 = (y0 || 0) - fd; b.h += fd; } else b.y0 = y0 || 0; } return L; }
+  function pieceBoxes(type, x, z, rot, y0, fd) { const L = pieceBoxes0(type, x, z, rot); fd = fd > 0 ? fd : 0; for (const b of L) { if (b.lift) { b.y0 = (y0 || 0) + b.lift; continue; } if (!(y0 || fd)) continue; if (fd && b.kind !== 'bed' && !b.door) { b.y0 = (y0 || 0) - fd; b.h += fd; } else b.y0 = y0 || 0; } return L; }
   /* building level: pieces join the level of the building next to them; the foundation fills the gap down to the ground */
   const LEVEL = { up: 0.45, down: 2.2, join: 3.5 };
   function pieceLevel(type, x, z, rot, list) {
@@ -420,6 +422,7 @@
       case 'gate': return [seg(-H, -0.7, 0.1, 1.05, 'fence'), seg(0.7, H, 0.1, 1.05, 'fence'), seg(-0.7, 0.7, 0.08, 1.05, 'fence', true)];
       case 'plot': return [];
       case 'floor': return [{ x0: x - H, x1: x + H, z0: z - H, z1: z + H, h: 0.22, kind: 'floor' }];
+      case 'roof': return [{ x0: x - 1.31, x1: x + 1.31, z0: z - 1.31, z1: z + 1.31, h: 0.3, kind: 'roof', lift: WALL_H, high: true }];
       case 'bed': return [al ? { x0: x - 0.5, x1: x + 0.5, z0: z - 1.05, z1: z + 1.05, h: 0.5, kind: 'bed' } : { x0: x - 1.05, x1: x + 1.05, z0: z - 0.5, z1: z + 0.5, h: 0.5, kind: 'bed' }];
     }
     return [];
@@ -482,6 +485,9 @@
   }
   const boxTop = o => (o.y0 || 0) + o.h;
   function blocksAt(o, y) { if (o.x0 !== undefined) return boxTop(o) > y + CLIMB.step && (o.y0 || 0) < y + 1.6; return o.top === undefined || o.top > y + CLIMB.step; }
+  /* the lowest overhead box (a roof, the eaves of a house) above someone standing at y: a jump stops there */
+  const HEAD = 1.85;
+  function ceilingAt(x, z, y, cands, r = 0.2) { let c = Infinity; for (const o of cands) if (o.x0 !== undefined && o.y0 !== undefined && o.y0 > y + 1.0 && x > o.x0 - r && x < o.x1 + r && z > o.z0 - r && z < o.z1 + r) c = Math.min(c, o.y0); return c; }
   function supportAt(x, z, y, cands, g0) {
     let g = g0 === undefined ? terrainH(x, z) : g0;
     for (const o of cands) {
@@ -504,7 +510,7 @@
         if (!o.standR) continue; mode = 'top'; top = o.top; const cx = o.x - x, cz = o.z - z, cd = Math.hypot(cx, cz) || 1e-4;
         d = cd - o.r; if (d > CLIMB.reach) continue; dx = cx / cd; dz = cz / cd; ex = o.x - dx * o.r; ez = o.z - dz * o.r; depth = o.r * 2;
       }
-      const dh = top - y; if (dh < CLIMB.minH || dh > CLIMB.maxH) continue;
+      const dh = top - y; if (dh < CLIMB.minH || dh > CLIMB.maxH + (o.kind === 'roof' ? 0.45 : 0)) continue;
       if (dx * fx + dz * fz < 0.5) continue;
       let x1, z1, y1;
       if (mode === 'over') { x1 = ex + dx * (depth + 0.5); z1 = ez + dz * (depth + 0.5); y1 = freeAt ? freeAt(x1, z1) : 0; if (y1 === null) continue; }
@@ -592,6 +598,7 @@
       side('w', cx - hw - t, cz - hd, cx - hw + t, cz + hd, false); side('e', cx + hw - t, cz - hd, cx + hw + t, cz + hd, false);
       const dd = door.toLowerCase(); h.doorPt = { n: [cx, cz - hd - 1.3], s: [cx, cz + hd + 1.3], w: [cx - hw - 1.3, cz], e: [cx + hw + 1.3, cz] }[dd];
       h.inPt = { n: [cx, cz - hd + 0.9], s: [cx, cz + hd - 0.9], w: [cx - hw + 0.9, cz], e: [cx + hw - 0.9, cz] }[dd];
+      { const e = B(cx - hw - t, cz - hd - t, cx + hw + t, cz + hd + t, 0.6, 'eave'); e.y0 = H; e.high = true; }
       houses.push(h); return h;
     };
     let hn = 1;
@@ -790,7 +797,7 @@
     giant: { name: 'Giant', attrs: { str: 9, con: 9, dex: 3, int: 3, wis: 4, chr: 2 }, mods: { hp: 40, speed: -0.08 }, scale: 1.38, wide: 1.1, abil: ['slam', 'boulder'], desc: 'Huge and slow. Shakes the ground.' },
     centaur: { name: 'Centaur', attrs: { str: 7, con: 6, dex: 6, int: 4, wis: 5, chr: 2 }, mods: { speed: 0.14, sprint: 0.15, hp: 35, res: 0.05 }, scale: 1.18, legs: 0x6a4a30, abil: ['charge', 'rear'], desc: 'Born to run. Tramples anything in the way. Wears two body pieces and two leg pieces, and can offer other players a ride (hold F on them).' },
     reptilian: { name: 'Reptilian', attrs: { str: 6, con: 6, dex: 6, int: 4, wis: 5, chr: 3 }, mods: { res: 0.04, bleed: 0.2 }, scale: 1.02, swim: 1, skins: [0x4a7a4a, 0x3a6a5a, 0x6a7a3a, 0x5a8a6a], abil: ['shed', 'tail_whip'], desc: 'Scaled hide and cold patience. Swims without tiring.' },
-    frogfolk: { name: 'Frogman', attrs: { str: 4, con: 5, dex: 7, int: 5, wis: 6, chr: 3 }, mods: { jump: 0.45 }, scale: 0.92, swim: 1, skins: [0x5a9a4a, 0x3a8a6a, 0x7aa05a, 0x4a7a3a], abil: ['leap', 'tongue'], desc: 'Huge jumps. Swims without tiring.' },
+    frogfolk: { name: 'Frogman', attrs: { str: 4, con: 5, dex: 7, int: 5, wis: 6, chr: 3 }, mods: { jump: 0.45 }, scale: 0.92, swim: 1, skins: [0x5a9a4a, 0x3a8a6a, 0x7aa05a, 0x4a7a3a], abil: ['leap', 'tongue'], desc: 'Huge jumps. Swims without tiring. Lost limbs grow back on their own.' },
     troglodyte: { name: 'Troglodyte', attrs: { str: 7, con: 7, dex: 5, int: 3, wis: 5, chr: 3 }, mods: { res: 0.05 }, scale: 0.96, wide: 1.1, skins: [0x7a7a70, 0x6a6a64, 0x8a8478, 0x5a5a54], abil: ['stench', 'cave_rage'], desc: 'Cave-dwelling brutes with an awful stink.' },
     undead: { name: 'Undead', attrs: { str: 5, con: 6, dex: 4, int: 6, wis: 6, chr: 3 }, mods: { bleed: 0.8, heal: -0.3 }, nohunger: 1, scale: 1, skins: [0x8a9a88, 0x9a9a8a, 0x7a8a7a, 0xa0a49a], abil: ['deathsdoor', 'bone_chill'], desc: 'Never hungry and barely bleeds, but heals poorly. Zombies leave you alone.' },
     vampire: { name: 'Vampire', attrs: { str: 6, con: 5, dex: 6, int: 5, wis: 4, chr: 4 }, mods: { leech: 0.04, speed: 0.03 }, townBan: 1, scale: 1.02, skins: [0xece4e4, 0xe0d8dc, 0xd4ccd4, 0xc8bcc4], abil: ['bite', 'consume'], desc: 'Drinks from the living and the dead. Banned from town: the guards attack vampires there.' },
@@ -863,7 +870,7 @@
   const ABIL_KEYS = ['KeyZ', 'KeyX', 'KeyT'];
   /* the three ability slots: class (Z), then the race's one or two (X, T) */
   function abilSlots(p) { const r = RACES[(p && p.race) || 'human'] || RACES.human; return [p && p.cls ? CLASS_ABIL[p.cls] : null, r.abil[0] || null, r.abil[1] || null]; }
-  const SHARED = { DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

@@ -312,15 +312,17 @@ function pushOutObstacles(p, r, o) {
     if (bt - (p.y - r) < pen && o) { p.y = bt + r; o.x = p.x - (p.x - o.x) * 0.86; o.z = p.z - (p.z - o.z) * 0.86; return; }
     p.x = b.x + dx / d * R; p.z = b.z + dz / d * R;
   });
+  if (p.x > SH.DUN.x) return; // arenas are walled; the world edge doesn't apply there
   const lim = ARENA - r; if (p.x < -lim) p.x = -lim; if (p.x > lim) p.x = lim; if (p.z < -lim) p.z = -lim; if (p.z > lim) p.z = lim;
 }
 function circleObstacles(p, r) {
   Col.near(p.x, p.z, 2.5, b => {
     if (b.box) { const cx = clamp(p.x, b.x0, b.x1), cz = clamp(p.z, b.z0, b.z1); const dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz; if (d2 >= r * r) return; if (d2 > 1e-8) { const d = Math.sqrt(d2); p.x = cx + dx / d * r; p.z = cz + dz / d * r; } else { const l = p.x - b.x0, rr = b.x1 - p.x, f = p.z - b.z0, bk = b.z1 - p.z, m = Math.min(l, rr, f, bk); if (m === l) p.x = b.x0 - r; else if (m === rr) p.x = b.x1 + r; else if (m === f) p.z = b.z0 - r; else p.z = b.z1 + r; } return; }
     if (b.h < 0.3) return; const R = b.r + r; const dx = p.x - b.x, dz = p.z - b.z; const d = Math.hypot(dx, dz); if (d < R && d > 1e-4) { p.x = b.x + dx / d * R; p.z = b.z + dz / d * R; } });
+  if (p.x > SH.DUN.x) return;
   const lim = ARENA - r; p.x = clamp(p.x, -lim, lim); p.z = clamp(p.z, -lim, lim);
 }
-function insideObstacle(p) { let hit = false; Col.near(p.x, p.z, 2, b => { if (b.box) { if (p.y < (b.y0 || 0) + b.h && p.y > (b.y0 || 0) && p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1) hit = true; return; } if (p.y < b.h && Math.hypot(p.x - b.x, p.z - b.z) < b.r) hit = true; }); return hit || Math.abs(p.x) > ARENA || Math.abs(p.z) > ARENA; }
+function insideObstacle(p) { let hit = false; Col.near(p.x, p.z, 2, b => { if (b.box) { if (p.y < (b.y0 || 0) + b.h && p.y > (b.y0 || 0) && p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1) hit = true; return; } if (p.y < b.h && Math.hypot(p.x - b.x, p.z - b.z) < b.r) hit = true; }); return hit || (p.x <= SH.DUN.x && (Math.abs(p.x) > ARENA || Math.abs(p.z) > ARENA)); }
 
 /* feed / flash */
 function feed(text, cls) {

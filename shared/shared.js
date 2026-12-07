@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 25;
+  const PROTOCOL = 26;
   const INV_SIZE = 24;
   const HALF = 150;           // world is 300 x 300 m
   const SPAWN_R = 12;         // clear area around the origin
@@ -53,7 +53,7 @@
   }
   function setTerrain(T) { TERR = T; }
   /* dungeons live far east of the map, on a flat stone floor */
-  const DUN = { x: HALF + 300, y: 2, tile: 3, n: 26, slotW: 160, slots: 8 };
+  const DUN = { x: HALF + 300, y: 2, tile: 1.5, n: 52, slotW: 160, slots: 8 };
   function terrainH(x, z) {
     if (x > DUN.x) return DUN.y;
     const T = TERR; if (!T) return 0; const fx = (x + T.E) / T.res, fz = (z + T.E) / T.res; let i = Math.floor(fx), j = Math.floor(fz);
@@ -670,11 +670,11 @@
     mage: { coins: { silver_coin: [6, 16, 1], gold_coin: [1, 3, 0.7] }, rolls: [1, 3], pool: [['vegetable_soup', 1, 1, 3], ['rabbit_stew', 1, 1, 2], ['smoked_venison', 1, 2, 2], ['dried_mushroom', 1, 3, 2], ['bandage', 1, 2, 2], ['iron_bar', 1, 2, 1], ['feather', 2, 4, 1]] },
     guard: { coins: { silver_coin: [5, 15, 1], gold_coin: [1, 2, 0.4] }, rolls: [1, 2], pool: [['bolt_iron', 2, 5, 4], ['bolt_feather', 2, 6, 2], ['bandage', 1, 2, 3], ['bread', 1, 2, 2], ['venison_steak', 1, 1, 1], ['iron_bar', 1, 2, 2]] },
     townsfolk: { coins: { silver_coin: [1, 8, 0.8] }, rolls: [0, 2], pool: [['bread', 1, 2, 3], ['boiled_egg', 1, 2, 2], ['berries', 2, 5, 2], ['carrot', 1, 3, 2], ['onion', 1, 2, 1], ['bandage', 1, 1, 1]] },
-    zombie: { coins: { silver_coin: [1, 4, 0.6], gold_coin: [1, 1, 0.08] }, always: [['undead_essence', 1, 2, 0.75], ['essence_i1', 1, 1, 0.45]], rolls: [0, 1], pool: [['feather', 1, 3, 1], ['iron_ore', 1, 1, 1], ['bandage', 1, 1, 1]] },
-    ghost: { coins: { silver_coin: [3, 9, 0.8], gold_coin: [1, 2, 0.2] }, always: [['essence_i2', 1, 1, 0.55], ['undead_essence', 1, 2, 0.4]], rolls: [0, 1], pool: [['bandage', 1, 2, 1], ['dried_mushroom', 1, 2, 1], ['candle_wax', 1, 1, 0]] },
-    spectre: { coins: { silver_coin: [6, 14, 1], gold_coin: [1, 3, 0.4] }, always: [['essence_i3', 1, 1, 0.6], ['undead_essence', 1, 3, 0.5]], rolls: [1, 2], pool: [['vegetable_soup', 1, 1, 1], ['iron_bar', 1, 2, 1], ['bandage', 1, 2, 1]] },
-    wraith: { coins: { silver_coin: [8, 18, 1], gold_coin: [2, 5, 0.7] }, always: [['essence_i4', 1, 1, 0.65], ['undead_essence', 2, 3, 0.6]], rolls: [1, 2], pool: [['iron_bar', 1, 3, 2], ['rabbit_stew', 1, 1, 1], ['arrow_iron', 3, 8, 1], ['smoked_venison', 1, 2, 1]] },
-    abomination: { coins: { gold_coin: [4, 10, 1] }, always: [['essence_i5', 1, 1, 0.75], ['undead_essence', 3, 5, 1]], rolls: [2, 3], pool: [['iron_bar', 2, 4, 2], ['rabbit_stew', 1, 2, 1], ['vegetable_soup', 1, 2, 1], ['bandage', 2, 3, 1]] }
+    zombie: { coins: { silver_coin: [1, 4, 0.6], gold_coin: [1, 1, 0.08] }, always: [['undead_essence', 1, 2, 0.75], ['essence_i1', 1, 1, 0.07]], rolls: [0, 1], pool: [['feather', 1, 3, 1], ['iron_ore', 1, 1, 1], ['bandage', 1, 1, 1]] },
+    ghost: { coins: { silver_coin: [3, 9, 0.8], gold_coin: [1, 2, 0.2] }, always: [['essence_i2', 1, 1, 0.1], ['undead_essence', 1, 2, 0.4]], rolls: [0, 1], pool: [['bandage', 1, 2, 1], ['dried_mushroom', 1, 2, 1], ['candle_wax', 1, 1, 0]] },
+    spectre: { coins: { silver_coin: [6, 14, 1], gold_coin: [1, 3, 0.4] }, always: [['essence_i3', 1, 1, 0.13], ['undead_essence', 1, 3, 0.5]], rolls: [1, 2], pool: [['vegetable_soup', 1, 1, 1], ['iron_bar', 1, 2, 1], ['bandage', 1, 2, 1]] },
+    wraith: { coins: { silver_coin: [8, 18, 1], gold_coin: [2, 5, 0.7] }, always: [['essence_i4', 1, 1, 0.16], ['undead_essence', 2, 3, 0.6]], rolls: [1, 2], pool: [['iron_bar', 1, 3, 2], ['rabbit_stew', 1, 1, 1], ['arrow_iron', 3, 8, 1], ['smoked_venison', 1, 2, 1]] },
+    abomination: { coins: { gold_coin: [4, 10, 1] }, always: [['essence_i5', 1, 1, 0.22], ['undead_essence', 3, 5, 1]], rolls: [2, 3], pool: [['iron_bar', 2, 4, 2], ['rabbit_stew', 1, 2, 1], ['vegetable_soup', 1, 2, 1], ['bandage', 2, 3, 1]] }
   };
   /* bosses: their trophy plus supplies, in a bag at the body */
   const BOSS_BAG = { coins: { gold_coin: [10, 20, 1] }, rolls: [3, 4], pool: [['rabbit_stew', 1, 2, 2], ['vegetable_soup', 1, 2, 2], ['smoked_venison', 2, 3, 2], ['bandage', 2, 4, 3], ['iron_bar', 2, 4, 3], ['arrow_iron', 6, 10, 2], ['bolt_iron', 4, 8, 1], ['iron_ball', 6, 12, 1]] };

@@ -1327,15 +1327,17 @@ function pushOutObstacles(p, r, o) {
     if (bt - (p.y - r) < pen && o) { p.y = bt + r; o.x = p.x - (p.x - o.x) * 0.86; o.z = p.z - (p.z - o.z) * 0.86; return; }
     p.x = b.x + dx / d * R; p.z = b.z + dz / d * R;
   });
+  if (p.x > SH.DUN.x) return; // arenas are walled; the world edge doesn't apply there
   const lim = ARENA - r; if (p.x < -lim) p.x = -lim; if (p.x > lim) p.x = lim; if (p.z < -lim) p.z = -lim; if (p.z > lim) p.z = lim;
 }
 function circleObstacles(p, r) {
   Col.near(p.x, p.z, 2.5, b => {
     if (b.box) { const cx = clamp(p.x, b.x0, b.x1), cz = clamp(p.z, b.z0, b.z1); const dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz; if (d2 >= r * r) return; if (d2 > 1e-8) { const d = Math.sqrt(d2); p.x = cx + dx / d * r; p.z = cz + dz / d * r; } else { const l = p.x - b.x0, rr = b.x1 - p.x, f = p.z - b.z0, bk = b.z1 - p.z, m = Math.min(l, rr, f, bk); if (m === l) p.x = b.x0 - r; else if (m === rr) p.x = b.x1 + r; else if (m === f) p.z = b.z0 - r; else p.z = b.z1 + r; } return; }
     if (b.h < 0.3) return; const R = b.r + r; const dx = p.x - b.x, dz = p.z - b.z; const d = Math.hypot(dx, dz); if (d < R && d > 1e-4) { p.x = b.x + dx / d * R; p.z = b.z + dz / d * R; } });
+  if (p.x > SH.DUN.x) return;
   const lim = ARENA - r; p.x = clamp(p.x, -lim, lim); p.z = clamp(p.z, -lim, lim);
 }
-function insideObstacle(p) { let hit = false; Col.near(p.x, p.z, 2, b => { if (b.box) { if (p.y < (b.y0 || 0) + b.h && p.y > (b.y0 || 0) && p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1) hit = true; return; } if (p.y < b.h && Math.hypot(p.x - b.x, p.z - b.z) < b.r) hit = true; }); return hit || Math.abs(p.x) > ARENA || Math.abs(p.z) > ARENA; }
+function insideObstacle(p) { let hit = false; Col.near(p.x, p.z, 2, b => { if (b.box) { if (p.y < (b.y0 || 0) + b.h && p.y > (b.y0 || 0) && p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1) hit = true; return; } if (p.y < b.h && Math.hypot(p.x - b.x, p.z - b.z) < b.r) hit = true; }); return hit || (p.x <= SH.DUN.x && (Math.abs(p.x) > ARENA || Math.abs(p.z) > ARENA)); }
 
 /* feed / flash */
 function feed(text, cls) {
@@ -2819,7 +2821,7 @@ function interpolate() {
 Net.localAtk = 0; Net.localY = 0; Net.localVy = 0; Net.sta = 100;
 function standCandsC(x, z) { const out = []; Col.near(x, z, 2.5, o => { if (o.box || o.standR) out.push(o); }); return out; }
 function freeAtC(x, z) {
-  if (Math.abs(x) > ARENA - 1 || Math.abs(z) > ARENA - 1 || SH.waterDepth(x, z) > 0.3 || SH.slopeAt(x, z) > SH.MAX_SLOPE) return null; let ok = true;
+  if ((x <= SH.DUN.x && (Math.abs(x) > ARENA - 1 || Math.abs(z) > ARENA - 1)) || SH.waterDepth(x, z) > 0.3 || SH.slopeAt(x, z) > SH.MAX_SLOPE) return null; let ok = true;
   Col.near(x, z, 2, o => { if (o.tree && Math.hypot(o.x - x, o.z - z) < o.r + 0.3) ok = false; if (o.box && SH.climbMode(o) !== 'top' && x > o.x0 - 0.3 && x < o.x1 + 0.3 && z > o.z0 - 0.3 && z < o.z1 + 0.3) ok = false; });
   return ok ? SH.supportAt(x, z, GH(x, z) + 2.4, standCandsC(x, z)) : null;
 }
@@ -2968,6 +2970,7 @@ function onEvent(e) {
     case 'heal': { const t = Net.chars.get(e.id); if (!t) break; const c = t.c; if (e.from || e.band) { SFX.heal(c.joints.pelvis); for (let i = 0; i < (e.band ? 10 : 22); i++) FXS.spawn(c.joints.pelvis, rand(-0.6, 0.6), rand(0.6, 2.4), rand(-0.6, 0.6), e.band ? 0xf0e8d0 : 0x80ffb0, rand(0.35, 0.7), -1); const a = e.from && Net.chars.get(e.from); if (a && a !== t) { const A = a.c.joints.haR, B = c.joints.sternum; for (let i = 0; i < 16; i++) { const q = new V3().lerpVectors(A, B, i / 16); FXS.spawn(q, rand(-0.3, 0.3), rand(0.2, 1), rand(-0.3, 0.3), 0x80ffb0, rand(0.25, 0.45), -1); } } break; } c.missing.clear(); c.stumps = []; c.downed = false; c.rebuild(); if (c.state === 'ragdoll') c.getUp(); for (let i = 0; i < 24; i++) FXS.spawn(c.joints.pelvis, rand(-1, 1), rand(0.5, 3), rand(-1, 1), 0x80ffc0, rand(0.4, 0.9)); break; }
     case 'tp': { if (e.id === Net.myId) { Net.hist = []; Net.climb = null; Net.roll = null; } break; }
     case 'splash': { splashAt(e.x, e.z, !!e.big); break; }
+    case 'cheer': Dungeons.cheer(e); break;
     case 'dun': if (e.gone) Dungeons.remove(e.id); else Dungeons.set(e.d); break;
     case 'portal': if (e.gone) Portals.remove(e.id); else Portals.set(e.p); break;
     case 'abil': if (e.id === Net.myId && e.sp) { Net.dash = { vx: e.dx * e.sp, vz: e.dz * e.sp, until: performance.now() / 1000 + e.dur }; if (e.vy) { Net.localVy = e.vy; Net.localY += 0.05; } } Abil.fx(e); break;
@@ -4497,20 +4500,46 @@ const CharSel = {
 /* ================= ARENAS (dungeon instances) AND PORTALS ================= */
 const Dungeons = {
   list: new Map(), lights: [], dark: null,
+  /* a colosseum: sand floor, a curved stone wall, tiered stands full of spectators, columns and arches, iron gates, braziers */
   set(d) {
-    if (this.list.has(d.id)) return; const g = new THREE.Group(), T = d.tile, n = d.n, y = SH.DUN.y;
+    if (this.list.has(d.id)) return; const g = new THREE.Group(), T = d.tile, n = d.n, y = SH.DUN.y, S = d.shape;
     if (!this.dark) { this.dark = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshBasicMaterial({ color: 0x050405 })); this.dark.rotation.x = -Math.PI / 2; this.dark.position.set(SH.DUN.x + 1800, y - 0.06, 0); scene.add(this.dark); }
-    // floor tiles: one plane per floor tile, slightly varied stone
-    const fg = new THREE.PlaneGeometry(T * 0.98, T * 0.98); fg.rotateX(-Math.PI / 2); const fm = [0x4a4540, 0x433e3a, 0x504a44].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95 }));
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (d.g[j * n + i] === '1') { const m = new THREE.Mesh(fg, fm[(i * 7 + j * 13) % 3]); m.position.set(d.x0 + (i + 0.5) * T, y + 0.005, d.z0 + (j + 0.5) * T); m.receiveShadow = true; g.add(m); }
-    const wm = new THREE.MeshStandardMaterial({ color: 0x5a544c, roughness: 0.92 }), cols = [], torches = [];
-    for (const [x0, z0, x1, z1] of d.boxes) { const w = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 4.5, z1 - z0), wm); w.position.set((x0 + x1) / 2, y + 2.25, (z0 + z1) / 2); w.castShadow = w.receiveShadow = true; g.add(w); cols.push(Col.addBox({ x0, z0, x1, z1, y0: y, h: 4.5 })); }
-    // a torch in every room, and lights that follow you to the nearest ones
-    for (const [gi, gj] of d.gates || []) { const gx = d.x0 + (gi + 0.5) * T, gz = d.z0 + (gj + 0.5) * T; const gate = mk(new THREE.CircleGeometry(1.2, 20), new THREE.MeshBasicMaterial({ color: 0x1a0c14 }), 0, 0, 0); gate.rotation.x = -Math.PI / 2; gate.position.set(gx, y + 0.02, gz); g.add(gate); }
-    for (const [li, lj] of d.lights || []) { const x = d.x0 + (li + 0.5) * T, z = d.z0 + (lj + 0.5) * T; const t = new THREE.Group(); t.add(mk(cyl(0.04, 0.05, 0.5, 6), mat(0x3a2a1a), 0, 0, 0)); t.add(mk(sph(0.09, 7), new THREE.MeshBasicMaterial({ color: 0xffb050 }), 0, 0.3, 0)); t.position.set(x, y + 2.3, z); g.add(t); torches.push(new V3(x, y + 2.6, z)); }
+    const cx = d.x0 + (S.c + 0.5) * T, cz = d.z0 + (S.c + 0.5) * T, RX = S.rx * T, RZ = S.rz * T, rim = a => 1 + 0.07 * Math.sin(a * S.lobes + S.wob);
+    const at = (a, k, out) => out.set(cx + Math.cos(a) * RX * rim(a) * k, 0, cz + Math.sin(a) * RZ * rim(a) * k);
+    // ring geometry following the arena outline: from k0 to k1 (multiples of the rim) at heights h0..h1
+    const ring = (k0, k1, h0, h1, col, seg = 96) => { const pos = [], idx = [], q = new V3(), p2 = new V3(); for (let i = 0; i <= seg; i++) { const a = i / seg * Math.PI * 2; at(a, k0, q); at(a, k1, p2); pos.push(q.x, y + h0, q.z, p2.x, y + h1, p2.z); if (i < seg) { const b = i * 2; idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); } }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals(); const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: col, roughness: 0.95, side: THREE.DoubleSide })); m.receiveShadow = true; g.add(m); return m; };
+    // sand
+    { const pos = [], idx = [], seg = 96, q = new V3(); pos.push(cx, y + 0.01, cz); for (let i = 0; i <= seg; i++) { at(i / seg * Math.PI * 2, 1.02, q); pos.push(q.x, y + 0.01, q.z); if (i < seg) idx.push(0, i + 2, i + 1); } const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals(); const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xb89a6c, roughness: 1 })); m.receiveShadow = true; g.add(m);
+      for (let k = 0; k < 14; k++) { const a = rand(0, 6.28), r = rand(0, 0.8); at(a, r, q); const st = mk(new THREE.CircleGeometry(rand(0.4, 1.4), 10), new THREE.MeshBasicMaterial({ color: pick([0x7a2a1e, 0x9a8460, 0x6a5a40]), transparent: true, opacity: 0.35, depthWrite: false })); st.rotation.x = -Math.PI / 2; st.position.set(q.x, y + 0.02, q.z); g.add(st); } }
+    // the arena wall (podium) and the tiers of the stands behind it
+    ring(1.0, 1.0, 0, 3.6, 0xa89880); ring(1.0, 1.05, 3.6, 3.6, 0x8a7a64);
+    const tiers = 5, rows = []; for (let t = 0; t < tiers; t++) { const k0 = 1.05 + t * 0.07, k1 = k0 + 0.07, h = 3.6 + t * 1.25; ring(k0, k0, h, h + 1.25, t % 2 ? 0x9a8a74 : 0x8e7e68); ring(k0, k1, h + 1.25, h + 1.25, t % 2 ? 0x7a6a56 : 0x84745e); rows.push({ k: k0 + 0.035, h: h + 1.25 }); }
+    ring(1.05 + tiers * 0.07, 1.05 + tiers * 0.07, 3.6 + tiers * 1.25, 3.6 + tiers * 1.25 + 3, 0xa09078);
+    // columns and arches along the top
+    const top = 3.6 + tiers * 1.25, kTop = 1.05 + tiers * 0.07, colM = mat(0xc8bca4, { rough: 0.8 }), q = new V3(), q2 = new V3();
+    for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; at(a, kTop - 0.01, q); const c1 = mk(cyl(0.35, 0.4, 3.2, 8), colM, q.x, y + top + 1.6, q.z); g.add(c1); at(a + Math.PI / 40, kTop - 0.01, q2); const arch = mk(box(0.5, 0.45, 0.5), colM, q2.x, y + top + 3.35, q2.z); arch.scale.x = q.distanceTo(q2) * 2.1; arch.rotation.y = -a - Math.PI / 2; g.add(arch); }
+    // the crowd
+    this.crowd = this.crowd || []; const people = [];
+    try { const N = 260, geo = new THREE.CylinderGeometry(0.22, 0.28, 0.9, 6), im = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ roughness: 0.9 }), N), headG = new THREE.SphereGeometry(0.16, 6, 5), ih = new THREE.InstancedMesh(headG, new THREE.MeshStandardMaterial({ color: 0xd8b08a, roughness: 0.8 }), N), m4 = new THREE.Matrix4(), cl = new THREE.Color();
+      for (let i = 0; i < N; i++) { const row = pick(rows), a = rand(0, 6.28); if (Math.abs(angWrap(a - Math.PI / 2)) < 0.22) continue; at(a, row.k + rand(-0.015, 0.015), q); const p = { x: q.x, y: y + row.h + 0.45, z: q.z, ph: rand(0, 6.28), i }; people.push(p); m4.makeTranslation(p.x, p.y, p.z); im.setMatrixAt(i, m4); m4.makeTranslation(p.x, p.y + 0.6, p.z); ih.setMatrixAt(i, m4); if (im.setColorAt) im.setColorAt(i, cl.setHex(pick([0x8a2a2a, 0x2a4a8a, 0x6a6a2a, 0x4a2a6a, 0x8a6a3a, 0x3a6a4a, 0x9a9080]))); }
+      if (im.instanceColor) im.instanceColor.needsUpdate = true; g.add(im); g.add(ih); this.crowd.push({ did: d.id, im, ih, people, m4 }); } catch (e) { }
+    // gates: an arch of stone with a dark opening and iron bars, on the rim facing in
+    const ironM = mat(0x2a2a2e, { metal: 0.7, rough: 0.5 }), stoneM = mat(0xb0a28a, { rough: 0.85 });
+    for (const [gi, gj] of d.gates || []) { const gx = d.x0 + (gi + 0.5) * T, gz = d.z0 + (gj + 0.5) * T, a = Math.atan2((gz - cz) / RZ, (gx - cx) / RX); at(a, 1.0, q); const G2 = new THREE.Group(); G2.position.set(q.x, y, q.z); G2.rotation.y = -a + Math.PI / 2;
+      G2.add(mk(box(4.2, 4.6, 1.2), stoneM, 0, 2.3, 0.3)); const hole = mk(box(2.6, 3.4, 1.3), new THREE.MeshBasicMaterial({ color: 0x050304 }), 0, 1.7, 0.25); G2.add(hole); for (let k = -2; k <= 2; k++) G2.add(mk(box(0.08, 3.3, 0.08), ironM, k * 0.55, 1.7, -0.45)); for (const yy of [1.1, 2.4]) G2.add(mk(box(2.6, 0.08, 0.08), ironM, 0, yy, -0.45)); g.add(G2); }
+    // braziers around the rim, and lights that follow you to the nearest ones
+    const torches = [], bowlM = mat(0x3a3430, { metal: 0.6, rough: 0.5 });
+    for (const [li, lj] of d.lights || []) { const lx = d.x0 + (li + 0.5) * T, lz = d.z0 + (lj + 0.5) * T, a = Math.atan2((lz - cz) / RZ, (lx - cx) / RX); at(a, 0.95, q); const B = new THREE.Group(); B.position.set(q.x, y, q.z); B.add(mk(cyl(0.08, 0.12, 1.3, 6), bowlM, 0, 0.65, 0)); B.add(mk(cyl(0.45, 0.25, 0.3, 10), bowlM, 0, 1.4, 0)); B.add(mk(sph(0.3, 8), new THREE.MeshBasicMaterial({ color: 0xffa040 }), 0, 1.6, 0)); g.add(B); torches.push(new V3(q.x, y + 2.2, q.z)); }
+    // cover: weathered column stumps and fallen blocks where the pillars are
+    for (const [ci, cj, cw, ch] of d.cover || []) { const x = d.x0 + (ci + cw / 2) * T, z = d.z0 + (cj + ch / 2) * T, w = cw * T, h = ch * T; const r = Math.min(w, h) * 0.45; const hh = rand(1.6, 3.6); g.add(mk(cyl(r * 0.85, r, hh, 10), stoneM, x, y + hh / 2, z)); g.add(mk(cyl(r * 1.1, r * 1.15, 0.3, 10), stoneM, x, y + 0.15, z)); if (Math.random() < 0.6) { const blk = mk(cyl(r * 0.8, r * 0.85, rand(1, 1.6), 10), stoneM, x + rand(-1, 1) * w * 0.6, y + r * 0.8, z + rand(-1, 1) * h * 0.6); blk.rotation.z = Math.PI / 2; blk.rotation.y = rand(0, 3); g.add(blk); } }
+    // banners hanging over the wall
+    for (let i = 0; i < 12; i++) { const a = (i + 0.25) / 12 * Math.PI * 2; at(a, 1.004, q); const bn = mk(box(1.1, 2.2, 0.04), mat(pick([0x8a1a1a, 0x1a3a7a, 0x7a6a1a]), { rough: 0.9 }), q.x, y + 2.5, q.z); bn.rotation.y = -a + Math.PI / 2; g.add(bn); }
+    const cols = []; for (const [x0, z0, x1, z1] of d.boxes) cols.push(Col.addBox({ x0, z0, x1, z1, y0: y, h: 4.5 }));
     scene.add(g); this.list.set(d.id, { d, g, cols, torches });
   },
-  remove(id) { const o = this.list.get(id); if (!o) return; scene.remove(o.g); for (const c of o.cols) Col.removeBox(c); this.list.delete(id); },
+  cheer(e) { const big = !!e.big; SFX.noise({ dur: big ? 3.5 : 2.2, f: 900, f2: 600, q: 0.4, v: big ? 0.55 : 0.35, a: 0.3 }); SFX.noise({ dur: big ? 3 : 1.8, f: 1800, f2: 1200, q: 0.6, v: 0.2, a: 0.4 }); for (const C of this.crowd || []) C.cheerUntil = G.time + (big ? 5 : 3); },
+  remove(id) { const o = this.list.get(id); if (!o) return; scene.remove(o.g); for (const c of o.cols) Col.removeBox(c); this.list.delete(id); this.crowd = (this.crowd || []).filter(C => C.did !== id); },
   load(L) { for (const id of [...this.list.keys()]) this.remove(id); for (const d of L || []) this.set(d); },
   inside(x) { return x > SH.DUN.x; },
   update(dt) {
@@ -4518,6 +4547,7 @@ const Dungeons = {
     const c = me(); const inD = c && this.inside(c.pos.x); let ts = [];
     if (inD) for (const o of this.list.values()) for (const t of o.torches) ts.push(t); ts.sort((a, b) => a.distanceToSquared(c.pos) - b.distanceToSquared(c.pos));
     this.lights.forEach((l, i) => { const t = ts[i]; if (t && t.distanceTo(c.pos) < 30) { l.position.copy(t); l.intensity = 1.6 + Math.sin(G.time * 9 + i) * 0.15; } else l.intensity = 0; });
+    for (const C of this.crowd || []) { if (!inD) break; const hype = C.cheerUntil > G.time ? 1 : 0.15; for (const p of C.people) { const yy = p.y + Math.max(0, Math.sin(G.time * (hype > 0.5 ? 9 : 3) + p.ph)) * 0.25 * hype; C.m4.makeTranslation(p.x, yy, p.z); C.im.setMatrixAt(p.i, C.m4); C.m4.makeTranslation(p.x, yy + 0.6, p.z); C.ih.setMatrixAt(p.i, C.m4); } C.im.instanceMatrix.needsUpdate = true; C.ih.instanceMatrix.needsUpdate = true; }
     Portals.update(dt);
   }
 };

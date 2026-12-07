@@ -113,6 +113,13 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
 {
   // Notes for builds already installed. New release notes come from the GitHub release text.
   const LOCAL_NOTES = [
+    { v: '0.30.0', items: [
+      'Arenas are now colosseums: a sand floor, a curved stone wall, tiered stands with a crowd that cheers each wave, iron gates, braziers and broken columns for cover.',
+      'Bodies no longer vanish in arenas. They were being pushed to the edge of the world.',
+      'Essences are much rarer. Corporeal: about 5% from normal mobs, 35% from bosses. Incorporeal: 7% to 22% depending on the night mob.',
+      'Arena mobs drop no essences. The Warden hoard has a 40% chance of a single essence of one kind, and never one from the next tier, so arenas cannot feed themselves.',
+      'Ghosts, spectres, wraiths and abominations are rarer at night.',
+    ] },
     { v: '0.29.0', items: [
       'Night creatures: besides zombies, the night now brings Ghosts (see-through, legless and floating; physical hits do half damage; Wail slows and weakens everyone near), Spectres (dark wraith-shapes that throw spectral bolts and blink away when you close in), Wraiths (hooded, red-eyed, drain life with every hit and vanish to reappear behind you), and Abominations (huge stitched brutes whose slam knocks everyone down). Tougher kinds show up more the further you are from town. All burn away at dawn.',
       'Essences: anything you kill can drop a Corporeal Essence, graded I to V by how tough it was (bosses always drop one). Only the dead that walk at night drop Incorporeal Essence, from I (zombies) to V (abominations).',

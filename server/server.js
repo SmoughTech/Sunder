@@ -478,7 +478,7 @@ function start(opts = {}) {
     W.fear.push({ x: t.x, z: t.z, r: 20, t: W.clock });
     dropCarry(t);
     // NPCs leave a few useful things, not their gear; players and companions drop everything they carried
-    if (t.kind !== 'player' && !t.companion) { for (const s in t.equip) t.equip[s] = null; t.inv.fill(null); if (killer !== 'sun') lootBag(t.x, t.z, S.rollDrops(S.DROPS[t.night || (t.kind === 'civ' ? 'townsfolk' : t.kind)] || S.DROPS.bandit), t.zombie ? `${t.name} remains` : `${t.name}'s loot`); if (t.zombie) { ev({ k: 'zdust', x: r2(t.x), z: r2(t.z) }); return; } const kn = killer ? killer.name : null; broadcastMsg(kn ? `${t.name} was killed by ${kn}` : `${t.name} died`, 'info'); return; }
+    if (t.kind !== 'player' && !t.companion) { for (const s in t.equip) t.equip[s] = null; t.inv.fill(null); if (killer !== 'sun') lootBag(t.x, t.z, S.rollDrops(S.DROPS[t.night || (t.kind === 'civ' ? 'townsfolk' : t.kind)] || S.DROPS.bandit).filter(q => !(t.dun && /^essence_/.test(q.id))), t.zombie ? `${t.name} remains` : `${t.name}'s loot`); if (t.zombie) { ev({ k: 'zdust', x: r2(t.x), z: r2(t.z) }); return; } const kn = killer ? killer.name : null; broadcastMsg(kn ? `${t.name} was killed by ${kn}` : `${t.name} died`, 'info'); return; }
     const inv = t.inv.filter(Boolean); for (const s in t.equip) if (t.equip[s]) { inv.push({ id: t.equip[s], n: 1 }); t.equip[s] = null; }
     t.inv.fill(null);
     if (inv.length) { const b = spawnItem('bag', t.x, 0.8, t.z, 0, 1, 0); b.inv = inv; b.owner = t.kind === 'player' ? t.name : null; b.ownerName = t.name; b.ownerFlagged = t.flagT > 0 || t.team === 'bandit'; ev({ k: 'item', i: itemOut(b) }); }
@@ -1472,10 +1472,10 @@ function start(opts = {}) {
   /* the dead that walk at night: each kind has its own body, speed, hitting power and tricks */
   const NIGHT = {
     zombie: { tier: 1, spd: 0.68, dmg: 2.3, skins: [0x8a9a78, 0x7d8c6e, 0x9a9a84], hair: 0x4a4a42, w: 60 },
-    ghost: { tier: 2, spd: 0.85, dmg: 2.0, ghost: 1, skins: [0xc8dcff], hair: 0xc8dcff, w: 22 },
-    spectre: { tier: 3, spd: 0.8, dmg: 2.2, ghost: 1, skins: [0x34384c], hair: 0x202230, w: 11 },
-    wraith: { tier: 4, spd: 1.0, dmg: 1.25, skins: [0x2a2630], hair: 0x141218, w: 5 },
-    abomination: { tier: 5, spd: 0.6, dmg: 4.2, rad: 0.55, skins: [0xb08a84, 0x9a7a72], hair: 0x3a2a28, w: 2 }
+    ghost: { tier: 2, spd: 0.85, dmg: 2.0, ghost: 1, skins: [0xc8dcff], hair: 0xc8dcff, w: 9 },
+    spectre: { tier: 3, spd: 0.8, dmg: 2.2, ghost: 1, skins: [0x34384c], hair: 0x202230, w: 3.5 },
+    wraith: { tier: 4, spd: 1.0, dmg: 1.25, skins: [0x2a2630], hair: 0x141218, w: 1.2 },
+    abomination: { tier: 5, spd: 0.6, dmg: 4.2, rad: 0.55, skins: [0xb08a84, 0x9a7a72], hair: 0x3a2a28, w: 0.35 }
   };
   /* special moves, on a timer, while a night creature has someone to chase */
   function nightTricks(c, ai, dt) {
@@ -2122,15 +2122,15 @@ function start(opts = {}) {
   }
   /* every portal leads to its own arena: an oval of stone, random pillars and rubble for cover, gates the enemies pour through */
   function genArena(tier) {
-    const n = DUN.n, g = new Uint8Array(n * n), c = (n - 1) / 2, rx = rand(9.5, 11.8), rz = rand(9, 11.8), wob = rand(0, 6.28), lobes = randi(3, 6);
+    const n = DUN.n, g = new Uint8Array(n * n), c = (n - 1) / 2, rx = rand(19, 23.5), rz = rand(18, 23.5), wob = rand(0, 6.28), lobes = randi(3, 6);
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const dx = (i - c) / rx, dz = (j - c) / rz, a = Math.atan2(dz, dx), r = 1 + 0.07 * Math.sin(a * lobes + wob); if (dx * dx + dz * dz < r * r) g[j * n + i] = 1; }
     // pillars and rubble, never on the centre or the entrance
-    const cover = randi(4, 7 + tier); for (let k = 0, tries = 0; k < cover && tries < 200; tries++) { const i = randi(3, n - 5), j = randi(3, n - 5), w = randi(1, 2), h = randi(1, 2); if (Math.hypot(i - c, j - c) < 3.2 || Math.hypot(i - c, j - (n - 3)) < 4) continue; let ok = true; for (let b = j - 1; b <= j + h; b++) for (let a = i - 1; a <= i + w; a++) if (!g[b * n + a]) ok = false; if (!ok) continue; for (let b = j; b < j + h; b++) for (let a = i; a < i + w; a++) g[b * n + a] = 0; k++; }
+    const cover = [], want = randi(4, 6 + tier); for (let tries = 0; cover.length < want && tries < 300; tries++) { const w = randi(2, 3), h = randi(2, 3), i = randi(6, n - 9), j = randi(6, n - 9); if (Math.hypot(i - c, j - c) < 7 || Math.hypot(i - c, j - (n - 5)) < 9 || cover.some(q => Math.hypot(q[0] - i, q[1] - j) < 6)) continue; let ok = true; for (let b = j - 2; b <= j + h + 1; b++) for (let a = i - 2; a <= i + w + 1; a++) if (!g[b * n + a]) ok = false; if (!ok) continue; for (let b = j; b < j + h; b++) for (let a = i; a < i + w; a++) g[b * n + a] = 0; cover.push([i, j, w, h]); }
     // gates: floor tiles on the rim (north, east, west), entrance at the south
-    const gates = []; for (const ang of [Math.PI * 1.5, 0, Math.PI, Math.PI * 1.25, Math.PI * 1.75]) { for (let r = 12; r > 2; r -= 0.5) { const i = Math.round(c + Math.cos(ang) * r), j = Math.round(c + Math.sin(ang) * r); if (i >= 0 && j >= 0 && i < n && j < n && g[j * n + i]) { gates.push([i, j]); break; } } }
-    let ent = null; for (let j = n - 1; j > 0 && !ent; j--) if (g[j * n + Math.round(c)]) ent = [Math.round(c), j - 1];
-    const lights = []; for (let k = 0; k < 8; k++) { const a = k / 8 * 6.28; for (let r = 12; r > 2; r -= 0.5) { const i = Math.round(c + Math.cos(a) * r), j = Math.round(c + Math.sin(a) * r); if (g[j * n + i]) { lights.push([i, j]); break; } } }
-    return { g, gates, ent, mid: [Math.round(c), Math.round(c)], lights };
+    const gates = []; for (const ang of [Math.PI * 1.5, 0, Math.PI, Math.PI * 1.25, Math.PI * 1.75]) { for (let r = 26; r > 4; r -= 0.5) { const i = Math.round(c + Math.cos(ang) * r), j = Math.round(c + Math.sin(ang) * r); if (i >= 0 && j >= 0 && i < n && j < n && g[j * n + i]) { gates.push([i, j]); break; } } }
+    let ent = null; for (let j = n - 1; j > 0 && !ent; j--) if (g[j * n + Math.round(c)]) ent = [Math.round(c), j - 3];
+    const lights = []; for (let k = 0; k < 10; k++) { const a = (k + 0.5) / 10 * 6.28; for (let r = 26; r > 4; r -= 0.5) { const i = Math.round(c + Math.cos(a) * r), j = Math.round(c + Math.sin(a) * r); if (g[j * n + i]) { lights.push([i, j]); break; } } }
+    return { g, gates, ent, mid: [Math.round(c), Math.round(c)], lights, cover, shape: { c, rx, rz, lobes, wob } };
   }
   function makeDungeon(tier, owner, back) {
     let slot = -1; for (let i = 0; i < DUN.slots; i++) if (![...dungeons.values()].some(d => d.slot === i)) { slot = i; break; } if (slot < 0) return null;
@@ -2141,7 +2141,7 @@ function start(opts = {}) {
     const e = tileC(d, A.ent[0], A.ent[1]); d.entry = e; ev({ k: 'dun', d: dunOut(d) });
     openPortal(e.x, e.z, back.x, back.z, d.id, 'exit', 1e9); return d;
   }
-  const dunOut = d => ({ id: d.id, tier: d.tier, x0: d.x0, z0: d.z0, n: DUN.n, tile: DUN.tile, g: Array.from(d.g).join(''), boxes: d.boxes.map(b => [r2(b.x0), r2(b.z0), r2(b.x1), r2(b.z1)]), lights: d.arena.lights, gates: d.arena.gates });
+  const dunOut = d => ({ id: d.id, tier: d.tier, x0: d.x0, z0: d.z0, n: DUN.n, tile: DUN.tile, g: Array.from(d.g).join(''), boxes: d.boxes.map(b => [r2(b.x0), r2(b.z0), r2(b.x1), r2(b.z1)]), lights: d.arena.lights, gates: d.arena.gates, cover: d.arena.cover, shape: d.arena.shape });
   function openPortal(x, z, tx, tz, dun, kind, life) { const p = { id: newId(), x, z, tx, tz, dun, kind, until: W.clock + life }; portals.set(p.id, p); ev({ k: 'portal', p: portalOut(p) }); return p; }
   const portalOut = p => ({ id: p.id, x: r2(p.x), z: r2(p.z), kind: p.kind, tier: (dungeons.get(p.dun) || {}).tier || 1 });
   function closePortal(p) { portals.delete(p.id); ev({ k: 'portal', id: p.id, gone: 1 }); }
@@ -2170,7 +2170,7 @@ function start(opts = {}) {
     if (d.done) return; const inside = [...W.chars.values()].filter(c => c.kind === 'player' && c.alive && dunAt(c.x) === d); if (!inside.length) return;
     const alive = d.mobs.filter(id => { const m = W.chars.get(id); return m && m.alive; }); d.mobs = alive;
     if (alive.length) { for (const id of alive) { const m = W.chars.get(id); if (!m.ai.target || !m.ai.target.alive) m.ai.target = pick(inside); } return; }
-    if (!d.next) { d.next = W.clock + (d.wave ? 6 : 8); const say = d.wave >= d.waves ? 'The Warden of the Deep is coming…' : d.wave ? `Wave ${d.wave} cleared. Wave ${d.wave + 1} of ${d.waves} in a few seconds…` : `The arena wakes. Wave 1 of ${d.waves} is coming…`; for (const c of inside) c.msg(say, d.wave ? 'good' : 'info'); return; }
+    if (!d.next) { d.next = W.clock + (d.wave ? 6 : 8); if (d.wave) ev({ k: 'cheer', x: r2(d.x0 + DUN.n * DUN.tile / 2), z: 0, big: 0 }); const say = d.wave >= d.waves ? 'The Warden of the Deep is coming…' : d.wave ? `Wave ${d.wave} cleared. Wave ${d.wave + 1} of ${d.waves} in a few seconds…` : `The arena wakes. Wave 1 of ${d.waves} is coming…`; for (const c of inside) c.msg(say, d.wave ? 'good' : 'info'); return; }
     if (W.clock < d.next) return; d.next = 0;
     if (d.wave >= d.waves) { arenaSpawn(d, DUN_BOSS[d.tier], true); d.wave++; return; }
     d.wave++; const cnt = 2 + d.wave + Math.ceil(d.tier / 2) + Math.max(0, inside.length - 1) * 2; for (let k = 0; k < cnt; k++) arenaSpawn(d, pick(DUN_POOL[d.tier]), false);
@@ -2178,11 +2178,12 @@ function start(opts = {}) {
   }
   function dunBossDied(b) {
     const d = dungeons.get(b.dun); if (!d || d.done) return; d.done = true; const t = d.tier;
-    const loot = [{ id: 'gold_coin', n: randi(15, 25) * t }, { id: 'essence_c' + Math.min(5, t), n: randi(1, 2) }, { id: 'essence_i' + Math.min(5, t), n: randi(1, 2) }, { id: 'iron_bar', n: randi(2, 4) + t }, { id: pick(['rabbit_stew', 'vegetable_soup', 'smoked_venison']), n: 2 }];
-    if (t >= 2) loot.push({ id: pick(S.KITS.weapons.concat(S.KITS.armor)), n: 1 }); if (t >= 4) loot.push({ id: pick(S.KITS.weapons.concat(S.KITS.armor)), n: 1 }); if (t < 5) loot.push({ id: 'essence_c' + (t + 1), n: 1 });
+    const loot = [{ id: 'gold_coin', n: randi(15, 25) * t }, { id: 'iron_bar', n: randi(2, 4) + t }, { id: pick(['rabbit_stew', 'vegetable_soup', 'smoked_venison']), n: 2 }];
+    if (Math.random() < 0.4) loot.push({ id: (Math.random() < 0.5 ? 'essence_c' : 'essence_i') + t, n: 1 }); // at most one essence, of one kind: no endless key loop
+    if (t >= 2) loot.push({ id: pick(S.KITS.weapons.concat(S.KITS.armor)), n: 1 }); if (t >= 4) loot.push({ id: pick(S.KITS.weapons.concat(S.KITS.armor)), n: 1 });
     if (Math.random() < 0.25 + 0.12 * t) loot.push({ id: jewel(Math.random() < 0.5 ? 'ring' : 'neck', Math.min(4, t - 1 + randi(0, 1))), n: 1 });
     const ch = lootBag(b.x, b.z, loot, 'Dungeon hoard'); if (ch) { ch.chest = true; ch.life = 900; ev({ k: 'item', i: itemOut(ch) }); }
-    { const q = spawnPoint(b.x, b.z, 3, 4.5); openPortal(q.x, q.z, d.back.x, d.back.z, d.id, 'exit', 1e9); }
+    ev({ k: 'cheer', x: r2(b.x), z: r2(b.z), big: 1 }); { const q = spawnPoint(b.x, b.z, 3, 4.5); openPortal(q.x, q.z, d.back.x, d.back.z, d.id, 'exit', 1e9); }
     for (const o of W.chars.values()) if (o.kind === 'player' && dunAt(o.x) === d) o.msg('The Warden falls! Its hoard lies where it died, and a way home has opened beside it.', 'good'); for (const id of d.mobs) { const m = W.chars.get(id); if (m && m.alive && !m.dunBoss) m.hp = Math.min(m.hp, 1); }
   }
   function dunClose(d) {
@@ -2200,7 +2201,8 @@ function start(opts = {}) {
     const hp = t.maxHp || 50; return hp >= 300 ? 5 : hp >= 150 ? 4 : hp >= 100 ? 3 : hp >= 60 ? 2 : 1; }
   function dropEssence(t, killer) {
     if (!killer || typeof killer !== 'object' || t.kind === 'player' || t.companion || (t.sp && t.owner)) return; const pk = killer.kind === 'player' || killer.companion; if (!pk) return;
-    const tier = mobTier(t), boss = (t.sp && SPECIES[t.sp].boss) || (t.poi && t.ai instanceof BossAI) || t.dunBoss; if (!boss && Math.random() > 0.3) return;
+    if (t.dun) return; // the arena pays out through the Warden's hoard only
+    const tier = mobTier(t), boss = (t.sp && SPECIES[t.sp].boss) || (t.poi && t.ai instanceof BossAI); if (Math.random() > (boss ? 0.35 : 0.05)) return;
     spawnItem('essence_c' + tier, t.x, 0.8, t.z, rand(-0.6, 0.6), 2, rand(-0.6, 0.6));
   }
   function killXp(t, killer) {

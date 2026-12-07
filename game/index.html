@@ -290,6 +290,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
   <div class="row"><span>Master</span><input type="range" id="sMaster" min="0" max="100"><output id="oMaster"></output></div>
   <div class="row"><span>Combat &amp; effects</span><input type="range" id="sFx" min="0" max="100"><output id="oFx"></output></div>
   <div class="row"><span>Footsteps</span><input type="range" id="sSteps" min="0" max="100"><output id="oSteps"></output></div>
+  <div class="row"><span>Music</span><input type="range" id="sMusic" min="0" max="100"><output id="oMusic"></output></div>
+  <div class="row"><span>Surroundings</span><input type="range" id="sAmb" min="0" max="100"><output id="oAmb"></output></div>
   <h4>Combat</h4>
   <div class="row"><span>Attack direction</span><select id="sDir"><option value="mouse">Mouse flick</option><option value="keys">Movement keys (WASD)</option></select></div>
   <div class="note" id="dirNote"></div>
@@ -372,6 +374,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 <img id="ghost" class="hidden" alt="">
 <script src="../node_modules/three/build/three.min.js"></script>
 <script src="../shared/shared.js"></script>
+<script src="sfx.js"></script>
 <script>
 'use strict';
 /* ================= CORE ================= */
@@ -514,9 +517,32 @@ const SFX = {
     this.ctx = new C(); this.out = this.ctx.createGain(); this.master = this.ctx.createGain(); this.stepBus = this.ctx.createGain(); this.master.connect(this.out); this.stepBus.connect(this.out);
     const comp = this.ctx.createDynamicsCompressor(); this.out.connect(comp); comp.connect(this.ctx.destination); this.applyVolumes();
     const len = this.ctx.sampleRate; const b = this.ctx.createBuffer(1, len, this.ctx.sampleRate); const d = b.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1; this.nb = b;
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1; this.nb = b; this.loadBanks();
   },
-  vols: { master: 0.8, fx: 0.7, steps: 0.6 },
+  /* recorded sounds: banks of variants decoded from sfx.js; every effect below tries them first and falls back to synthesis */
+  banks: {}, lastIdx: {}, loading: false,
+  loadBanks() {
+    if (this.loading || !window.SUNDER_SFX || !this.ctx) return; this.loading = true;
+    for (const [k, list] of Object.entries(window.SUNDER_SFX)) { const B = this.banks[k] = [];
+      for (const b64 of list) { try { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); const pr = this.ctx.decodeAudioData(u.buffer, buf => B.push(buf), () => { }); if (pr && pr.catch) pr.catch(() => { }); } catch (e) { } } }
+  },
+  /* left/right placement from where the sound is relative to the camera */
+  panOf(pos) { if (!pos || !G.camTarget) return 0; const cy = G.camYaw || 0, dx = pos.x - G.camTarget.x, dz = pos.z - G.camTarget.z; return clamp((dx * Math.cos(cy) - dz * Math.sin(cy)) / 14, -0.85, 0.85); },
+  play(k, pos, o) {
+    const c = this.ctx; if (!c || this.muted) return false; const B = this.banks[k]; if (!B || !B.length) return false; o = o || {};
+    const d = pos && G.camTarget ? pos.distanceTo(G.camTarget) : 0, v = (o.v != null ? o.v : 0.6) * (pos ? clamp(1.15 - d / (o.range || 30), 0, 1) : 1); if (v < 0.01) return true;
+    let i = Math.floor(Math.random() * B.length); if (B.length > 1 && i === this.lastIdx[k]) i = (i + 1) % B.length; this.lastIdx[k] = i;
+    const s = c.createBufferSource(); s.buffer = B[i]; s.playbackRate.value = (o.rate || 1) * (1 + (Math.random() * 2 - 1) * (o.jit != null ? o.jit : 0.07));
+    const g = c.createGain(); g.gain.value = v; s.connect(g); const bus = o.bus === 'step' ? this.stepBus : this.master; const pn = this.panOf(pos);
+    if (pn && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pn; g.connect(p); p.connect(bus); } else g.connect(bus);
+    s.start(); return true;
+  },
+  /* what's underfoot: snow in the Rime, boards on floors, cobbles in walled places, grass or dirt elsewhere */
+  surface(p) {
+    if (!p) return 'step_dirt'; const gh = GH(p.x, p.z); if (p.y > gh + 0.12) return 'step_wood'; if (p.x > SHARED.DUN.x) return 'step_stone'; if (SHARED.settlementAt && SHARED.settlementAt(p.x, p.z, 0)) return 'step_dirt';
+    const b = SHARED.BIOMES && SHARED.BIOMES[SHARED.biomeAt(p.x, p.z)]; if (b && (b.id === 'snow')) return 'step_snow'; if (b && (b.id === 'badlands' || b.id === 'ash')) return 'step_dirt'; return 'step_grass';
+  },
+  vols: { master: 0.8, fx: 0.7, steps: 0.6, music: 0.55, amb: 0.6 },
   applyVolumes() { if (!this.ctx) return; this.out.gain.value = this.vols.master; this.master.gain.value = this.vols.fx * 0.7; this.stepBus.gain.value = this.vols.steps * 0.9; },
   vol(pos) { if (!pos) return 1; const d = pos.distanceTo(G.camTarget); return clamp(1.15 - d / 30, 0, 1); },
   ok(name, gap) { const t = performance.now(); if (this.last[name] && t - this.last[name] < gap) return false; this.last[name] = t; return true; },
@@ -535,31 +561,32 @@ const SFX = {
     const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + (o.a || 0.005)); g.gain.exponentialRampToValueAtTime(0.0001, t + o.dur);
     os.connect(g); g.connect(this.master); os.start(t); os.stop(t + o.dur + 0.05);
   },
-  swing(p, heavy) { if (!this.ok('sw', 30)) return; this.noise({ dur: heavy ? 0.32 : 0.2, f: heavy ? 450 : 900, f2: heavy ? 1300 : 2600, q: 1.2, v: 0.22, pos: p }); },
-  hit(p, big) { this.noise({ dur: 0.12, f: 220, q: 0.8, v: big ? 0.7 : 0.5, type: 'lowpass', pos: p }); this.tone({ f: big ? 90 : 130, f2: 40, dur: 0.15, v: 0.4, pos: p }); },
-  squish(p) { if (!this.ok('sq', 40)) return; this.noise({ dur: 0.28, f: 650, f2: 160, q: 2, v: 0.55, pos: p }); this.noise({ dur: 0.2, f: 1500, f2: 400, q: 3, v: 0.25, pos: p, a: 0.03 }); },
-  clang(p) { if (!this.ok('clang', 40)) return; const b = rand(900, 1400); [1, 2.76, 5.4].forEach((m, i) => this.tone({ f: b * m, dur: 0.5 / (i + 1), v: 0.16 / (i + 1), type: 'triangle', pos: p })); this.noise({ dur: 0.08, f: 4000, q: 1, v: 0.3, pos: p }); },
+  swing(p, heavy) { if (!this.ok('sw', 30)) return; if (this.play(heavy ? 'swing_heavy' : 'swing', p, { v: heavy ? 0.42 : 0.38 })) return; this.noise({ dur: heavy ? 0.32 : 0.2, f: heavy ? 450 : 900, f2: heavy ? 1300 : 2600, q: 1.2, v: 0.22, pos: p }); },
+  hit(p, big) { if (this.play(big ? 'hit_big' : 'hit', p, { v: big ? 0.8 : 0.65 })) return; this.noise({ dur: 0.12, f: 220, q: 0.8, v: big ? 0.7 : 0.5, type: 'lowpass', pos: p }); this.tone({ f: big ? 90 : 130, f2: 40, dur: 0.15, v: 0.4, pos: p }); },
+  squish(p) { if (!this.ok('sq', 40)) return; if (this.play('squish', p, { v: 0.55 })) return; this.noise({ dur: 0.28, f: 650, f2: 160, q: 2, v: 0.55, pos: p }); this.noise({ dur: 0.2, f: 1500, f2: 400, q: 3, v: 0.25, pos: p, a: 0.03 }); },
+  clang(p) { if (!this.ok('clang', 40)) return; if (this.play('clang', p, { v: 0.5 })) return; const b = rand(900, 1400); [1, 2.76, 5.4].forEach((m, i) => this.tone({ f: b * m, dur: 0.5 / (i + 1), v: 0.16 / (i + 1), type: 'triangle', pos: p })); this.noise({ dur: 0.08, f: 4000, q: 1, v: 0.3, pos: p }); },
   twang(p) { this.tone({ f: 190, f2: 120, dur: 0.25, v: 0.25, type: 'triangle', pos: p }); this.noise({ dur: 0.15, f: 2500, f2: 800, q: 2, v: 0.15, pos: p }); },
-  thunk(p) { if (!this.ok('th', 30)) return; this.noise({ dur: 0.07, f: 400, q: 1, v: 0.35, pos: p }); this.tone({ f: 220, f2: 110, dur: 0.08, v: 0.2, pos: p }); },
+  thunk(p) { if (!this.ok('th', 30)) return; if (this.play('thunk', p, { v: 0.5 })) return; this.noise({ dur: 0.07, f: 400, q: 1, v: 0.35, pos: p }); this.tone({ f: 220, f2: 110, dur: 0.08, v: 0.2, pos: p }); },
   boom(p) { this.noise({ dur: 1.3, f: 500, f2: 50, q: 0.7, v: 1.0, type: 'lowpass', pos: p, a: 0.01 }); this.tone({ f: 70, f2: 28, dur: 0.9, v: 0.6, pos: p }); },
   zap(p) { for (let i = 0; i < 3; i++) this.noise({ dur: 0.25, f: 3000 + i * 1500, f2: 600, q: 4, v: 0.22, pos: p }); this.tone({ f: 120, f2: 60, dur: 0.3, v: 0.2, type: 'sawtooth', pos: p }); },
   fire(p) { this.noise({ dur: 0.5, f: 300, f2: 900, q: 0.6, v: 0.3, pos: p, a: 0.05 }); },
   frost(p) { this.noise({ dur: 0.3, f: 5000, f2: 2000, q: 5, v: 0.2, pos: p }); this.tone({ f: 1800, f2: 2600, dur: 0.2, v: 0.08, pos: p }); },
   shatter(p) { for (let i = 0; i < 4; i++) this.tone({ f: rand(2000, 5000), dur: 0.3, v: 0.08, type: 'triangle', pos: p }); this.noise({ dur: 0.4, f: 5000, q: 1, v: 0.4, pos: p }); },
-  whoosh(p) { this.noise({ dur: 0.5, f: 200, f2: 1300, q: 0.8, v: 0.5, pos: p, a: 0.05 }); },
-  chop(p) { if (!this.ok('chop', 40)) return; this.noise({ dur: 0.09, f: 900, q: 1.5, v: 0.45, pos: p }); this.tone({ f: 260, f2: 140, dur: 0.07, v: 0.25, type: 'triangle', pos: p }); },
-  clink(p) { if (!this.ok('clink', 40)) return; this.tone({ f: rand(1800, 2600), dur: 0.12, v: 0.15, type: 'triangle', pos: p }); this.noise({ dur: 0.05, f: 3500, q: 2, v: 0.25, pos: p }); },
-  thud(p, big) { this.noise({ dur: big ? 0.7 : 0.15, f: big ? 180 : 300, f2: big ? 60 : 120, q: 0.8, v: big ? 0.9 : 0.4, type: 'lowpass', pos: p }); if (big) this.tone({ f: 60, f2: 30, dur: 0.6, v: 0.5, pos: p }); },
-  click(p) { this.tone({ f: 600, f2: 300, dur: 0.06, v: 0.25, type: 'square', pos: p }); },
-  step(p) { if (!this.ok('step', 70)) return; this.noise({ dur: 0.05, f: 260, q: 1, v: 0.07, type: 'lowpass', pos: p, bus: 'step' }); },
-  roll(p) { this.noise({ dur: 0.35, f: 300, f2: 120, q: 0.7, v: 0.3, type: 'lowpass', pos: p, a: 0.04, bus: 'step' }); this.noise({ dur: 0.25, f: 900, f2: 400, q: 1, v: 0.12, pos: p, a: 0.03 }); },
-  climb(p) { this.noise({ dur: 0.18, f: 500, f2: 250, q: 1, v: 0.18, pos: p, bus: 'step' }); this.tone({ f: 150, f2: 110, dur: 0.12, v: 0.08, pos: p }); },
+  whoosh(p) { if (this.play('swing_heavy', p, { v: 0.5, rate: 0.7 })) return; this.noise({ dur: 0.5, f: 200, f2: 1300, q: 0.8, v: 0.5, pos: p, a: 0.05 }); },
+  chop(p) { if (!this.ok('chop', 40)) return; if (this.play('chop', p, { v: 0.6 })) return; this.noise({ dur: 0.09, f: 900, q: 1.5, v: 0.45, pos: p }); this.tone({ f: 260, f2: 140, dur: 0.07, v: 0.25, type: 'triangle', pos: p }); },
+  clink(p) { if (!this.ok('clink', 40)) return; if (this.play('mine', p, { v: 0.6 })) return; this.tone({ f: rand(1800, 2600), dur: 0.12, v: 0.15, type: 'triangle', pos: p }); this.noise({ dur: 0.05, f: 3500, q: 2, v: 0.25, pos: p }); },
+  thud(p, big) { if (this.play(big ? 'thud_big' : 'thud', p, { v: big ? 0.85 : 0.5, rate: big ? 0.75 : 1 })) { if (big) this.tone({ f: 60, f2: 30, dur: 0.6, v: 0.35, pos: p }); return; } this.noise({ dur: big ? 0.7 : 0.15, f: big ? 180 : 300, f2: big ? 60 : 120, q: 0.8, v: big ? 0.9 : 0.4, type: 'lowpass', pos: p }); if (big) this.tone({ f: 60, f2: 30, dur: 0.6, v: 0.5, pos: p }); },
+  click(p) { if (this.play('ui_click', p, { v: 0.35, jit: 0.02 })) return; this.tone({ f: 600, f2: 300, dur: 0.06, v: 0.25, type: 'square', pos: p }); },
+  step(p) { if (!this.ok('step', 70)) return; if (this.play(this.surface(p), p, { v: 0.22, bus: 'step', jit: 0.12, range: 22 })) return; this.noise({ dur: 0.05, f: 260, q: 1, v: 0.07, type: 'lowpass', pos: p, bus: 'step' }); },
+  roll(p) { if (this.play('cloth', p, { v: 0.5, bus: 'step' })) return; this.noise({ dur: 0.35, f: 300, f2: 120, q: 0.7, v: 0.3, type: 'lowpass', pos: p, a: 0.04, bus: 'step' }); this.noise({ dur: 0.25, f: 900, f2: 400, q: 1, v: 0.12, pos: p, a: 0.03 }); },
+  climb(p) { if (this.play('cloth', p, { v: 0.35, bus: 'step', rate: 0.9 })) return; this.noise({ dur: 0.18, f: 500, f2: 250, q: 1, v: 0.18, pos: p, bus: 'step' }); this.tone({ f: 150, f2: 110, dur: 0.12, v: 0.08, pos: p }); },
   dodge(p) { this.noise({ dur: 0.22, f: 1600, f2: 3200, q: 2, v: 0.18, pos: p }); },
-  heal(p) { [523, 659, 784].forEach((f, i) => setTimeout(() => this.tone({ f, dur: 0.35, v: 0.09, type: 'sine', pos: p }), i * 70)); this.noise({ dur: 0.5, f: 4000, f2: 7000, q: 6, v: 0.06, pos: p, a: 0.1 }); },
-  wrap(p) { this.noise({ dur: 0.4, f: 2200, f2: 1400, q: 1.5, v: 0.1, pos: p, a: 0.1 }); },
-  pickup() { this.tone({ f: 500, f2: 900, dur: 0.12, v: 0.2, type: 'triangle' }); },
-  scream(p, pitch) {
-    const c = this.ctx; if (!c || this.muted || !this.ok('scream', 260)) return; const v = 0.2 * this.vol(p); if (v < 0.01) return;
+  heal(p) { if (this.play('magic', p, { v: 0.4, jit: 0.03 })) return; [523, 659, 784].forEach((f, i) => setTimeout(() => this.tone({ f, dur: 0.35, v: 0.09, type: 'sine', pos: p }), i * 70)); this.noise({ dur: 0.5, f: 4000, f2: 7000, q: 6, v: 0.06, pos: p, a: 0.1 }); },
+  wrap(p) { if (this.play('cloth', p, { v: 0.3, rate: 1.2 })) return; this.noise({ dur: 0.4, f: 2200, f2: 1400, q: 1.5, v: 0.1, pos: p, a: 0.1 }); },
+  pickup() { if (this.play('pickup', null, { v: 0.45 })) return; this.tone({ f: 500, f2: 900, dur: 0.12, v: 0.2, type: 'triangle' }); },
+  scream(p, pitch, race) {
+    if (!this.ok('scream', 260)) return; { const vb = this.voiceBank(race, true); if (this.play(vb, p, { v: 0.45, rate: vb === 'hurt' || vb === 'scream' ? (pitch || 500) / 520 : 1 })) return; }
+    const c = this.ctx; if (!c || this.muted) return; const v = 0.2 * this.vol(p); if (v < 0.01) return;
     const t = c.currentTime, dur = rand(0.5, 1.0), base = pitch * rand(0.9, 1.15);
     const os = c.createOscillator(); os.type = 'sawtooth';
     os.frequency.setValueAtTime(base * 0.8, t); os.frequency.linearRampToValueAtTime(base * 1.5, t + dur * 0.25); os.frequency.linearRampToValueAtTime(base * 0.9, t + dur);
@@ -570,7 +597,8 @@ const SFX = {
     os.connect(f1); os.connect(f2); f1.connect(g); f2.connect(g); g.connect(this.master);
     os.start(t); lfo.start(t); os.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05);
   },
-  grunt(p, pitch) { if (!this.ok('grunt', 120)) return; this.tone({ f: pitch * 0.5, f2: pitch * 0.32, dur: 0.18, v: 0.16, type: 'sawtooth', pos: p }); }
+  voiceBank(race, hurt) { return race === 'zombie' || race === 'undead' ? 'zombie' : race === 'ghost' || race === 'spectre' || race === 'wraith' ? 'shade' : race === 'abomination' || race === 'giant' || race === 'troglodyte' ? 'ogre' : race === 'orc' ? 'troll' : hurt ? 'hurt' : 'grunt'; },
+  grunt(p, pitch, race) { if (!this.ok('grunt', 120)) return; { const vb = this.voiceBank(race, false); if (this.play(vb, p, { v: 0.3, rate: vb === 'grunt' ? (pitch || 500) / 520 : 1 })) return; } this.tone({ f: pitch * 0.5, f2: pitch * 0.32, dur: 0.18, v: 0.16, type: 'sawtooth', pos: p }); }
 };
 
 /* ================= INPUT ================= */
@@ -1594,7 +1622,7 @@ class Character {
       if (this.gu.t >= 1) { this.state = 'active'; this.gu = null; }
     } else if (this.state === 'ragdoll') {
       this.ragT -= dt;
-      if (this.downed && this.alive) { this.writheT -= dt; if (this.writheT < 0) { this.writheT = rand(0.3, 0.9); this.rag.impulse([pick(['haL', 'haR', 'headTop', 'ftL', 'ftR'])], new V3(rand(-2, 2), rand(1, 3), rand(-2, 2))); if (Math.random() < 0.4) SFX.scream(this.joints.neck, this.voice * 0.9); } }
+      if (this.downed && this.alive) { this.writheT -= dt; if (this.writheT < 0) { this.writheT = rand(0.3, 0.9); this.rag.impulse([pick(['haL', 'haR', 'headTop', 'ftL', 'ftR'])], new V3(rand(-2, 2), rand(1, 3), rand(-2, 2))); if (Math.random() < 0.4) SFX.scream(this.joints.neck, this.voice * 0.9, this.race); } }
       if (!this.downed && this.alive && this.ragT <= 0 && (this.rag.asleep || this.ragT < -1.2)) this.getUp();
     } else if (this.state === 'dead') { this.deadT += dt; }
     this.effects(dt);
@@ -1909,7 +1937,7 @@ class Character {
   }
   updateCombat(dt) {
     const c = this.combat; c.t += dt; const wt = this.wtype(); const sp = wt === 'melee' ? this.mainDef.speed : 1.7;
-    if (c.st === 'windup' && c.t >= c.dur) { c.st = 'strike'; c.t = 0; c.dur = (wt === 'fists' ? 0.12 : 0.17) / sp; c.hit.clear(); this.bladePrev.ok = false; SFX.swing(this.pos, sp < 0.9); if (!this.isPlayer && this.team !== 'civ') SFX.grunt(this.pos, this.voice); }
+    if (c.st === 'windup' && c.t >= c.dur) { c.st = 'strike'; c.t = 0; c.dur = (wt === 'fists' ? 0.12 : 0.17) / sp; c.hit.clear(); this.bladePrev.ok = false; SFX.swing(this.pos, sp < 0.9); if (!this.isPlayer && this.team !== 'civ') SFX.grunt(this.pos, this.voice, this.race); }
     else if (c.st === 'strike' && c.t >= c.dur) { c.st = 'recover'; c.t = 0; c.dur = 0.3 / sp; }
     else if (c.st === 'recover' && c.t >= c.dur) { c.st = 'idle'; c.t = 0; }
     else if (c.st === 'stagger' && c.t >= c.dur) { c.st = 'idle'; c.t = 0; }
@@ -2005,8 +2033,8 @@ class Character {
   /* ---------- damage states ---------- */
   pain(eff) {
     if (!this.alive) return;
-    if (this.team === 'civ') { if (Math.random() < 0.8) SFX.scream(this.joints.neck, this.voice); }
-    else SFX.grunt(this.joints.neck, this.voice);
+    if (this.team === 'civ') { if (Math.random() < 0.8) SFX.scream(this.joints.neck, this.voice, this.race); }
+    else SFX.grunt(this.joints.neck, this.voice, this.race);
     if (this.isPlayer) { painFlash(clamp(eff / 30, 0.25, 1)); G.shake = Math.max(G.shake, 0.15); }
   }
   makeRagdoll() {
@@ -2020,7 +2048,7 @@ class Character {
     if (this.frozen > 0) this.unfreeze();
     this.makeRagdoll(); if (imp) this.rag.impulseAll(imp, n => /^(kn|ft|to)/.test(n) ? 0.25 : 1);
     this.state = 'ragdoll'; this.ragT = rand(1.4, 2.4); this.combat.st = 'idle'; this.drawing = false; this.cower = false; this.kickT = -1; this.setCarry(null);
-    SFX.grunt(this.joints.neck, this.voice);
+    SFX.grunt(this.joints.neck, this.voice, this.race);
   }
   getUp() {
     const R = this.rag; const pel = R.pts.pelvis.p, nk = R.pts.neck.p;
@@ -2041,7 +2069,7 @@ class Character {
     if (this.net) { this.setCarry(null); if (this.weaponObj) { this.scene.remove(this.weaponObj); this.weaponObj = null; } if (this.offObj) { this.scene.remove(this.offObj); this.offObj = null; } }
     else this.dropMain(); if (!this.net) this.dropOff();
     if (killer && killer.isPlayer && !this.isPlayer) G.kills++;
-    if (this.team === 'civ') SFX.scream(this.joints.neck, this.voice * 1.1); else SFX.grunt(this.joints.neck, this.voice * 0.8);
+    if (this.team === 'civ') SFX.scream(this.joints.neck, this.voice * 1.1, this.race); else SFX.grunt(this.joints.neck, this.voice * 0.8, this.race);
     if (this.ring) { this.scene.remove(this.ring); this.ring = null; } if (this.tele) this.tele.visible = false;
     G.events.push({ pos: this.joints.pelvis.clone(), r: 18, t: G.time, type: 'violence' });
     if (!this.net) { if (!this.isPlayer && (killer && killer.isPlayer)) feed(`${this.name} killed`); if (this.isPlayer) onPlayerDeath(); }
@@ -2079,7 +2107,7 @@ class Character {
       if (piece === 'head') this.die(attacker, null, null);
       else if (piece.startsWith('leg') || piece.startsWith('shin')) {
         if (this.state === 'active') this.knockdown(imp.clone().multiplyScalar(0.4));
-        this.downed = true; this.bleed = Math.max(this.bleed, this.hp / rand(3.5, 6)); SFX.scream(cp, this.voice);
+        this.downed = true; this.bleed = Math.max(this.bleed, this.hp / rand(3.5, 6)); SFX.scream(cp, this.voice, this.race);
       } else { this.bleed += 2.5; this.pain(40); if (this.ai && this.ai.onMaimed) this.ai.onMaimed(); }
     }
     if (this.isPlayer) UI.refresh();
@@ -2390,8 +2418,11 @@ class Beast {
   knockdown() { } getUp() { } freeze() { } unfreeze() { } setCarry() { } rebuild() { } syncJoints() { } orient() { const gy = this.gy ?? GH(this.pos.x, this.pos.z); if (this.tag) this.tag.position.set(this.pos.x, gy + (this.D.bird ? 0.95 : (this.D.back || 0.5) + 0.95), this.pos.z); if (this.ring) { this.ring.position.set(this.pos.x, gy + 0.02, this.pos.z); } }
   dispose() { this.gone = true; if (this.scene) this.scene.remove(this.root); if (this.tag) this.scene.remove(this.tag); if (this.ring) this.scene.remove(this.ring); }
 }
+const BEAST_VOICE = { wolf: ['bark', 1.0, 0.45], snow_wolf: ['bark', 0.85, 0.5], ash_hound: ['beast', 1.15, 0.5], lion: ['beast', 0.9, 0.5], bear: ['ogre', 0.8, 0.6], lurker: ['troll', 0.7, 0.55], boar: ['grunt', 0.6, 0.45],
+  giant: ['giant', 1, 0.8], minotaur: ['ogre', 0.75, 0.8], centaur: ['roar', 1.0, 0.7], eye: ['weird', 0.7, 0.6] };
 function beastCry(b) {
   const p = b.joints.headTop;
+  { const V = BEAST_VOICE[b.sp]; if (V) { const howl = (b.sp === 'wolf' || b.sp === 'snow_wolf') && Math.random() < 0.3; if (SFX.play(howl ? 'howl' : V[0], p, { v: V[2], rate: V[1], range: 45 })) return; } }
   switch (b.sp) {
     case 'horse': SFX.tone({ f: 620, f2: 380, dur: 0.5, v: 0.12, type: 'sawtooth', pos: p }); SFX.tone({ f: 540, f2: 300, dur: 0.6, v: 0.08, type: 'square', pos: p }); break;
     case 'lion': SFX.noise({ dur: 0.7, f: 260, f2: 140, q: 2, v: 0.35, type: 'lowpass', pos: p, a: 0.06 }); SFX.tone({ f: 120, f2: 80, dur: 0.6, v: 0.16, type: 'sawtooth', pos: p }); break;
@@ -3120,8 +3151,8 @@ function onEvent(e) {
     case 'tp': { if (e.id === Net.myId) { Net.hist = []; Net.climb = null; Net.roll = null; } break; }
     case 'splash': { splashAt(e.x, e.z, !!e.big); break; }
     case 'cheer': Dungeons.cheer(e); break;
-    case 'work': { const p = new V3(e.x, GH(e.x, e.z) + 0.9, e.z); if (e.kind === 2) SFX.noise({ dur: 0.35, f: 2600, f2: 1800, q: 1.2, v: 0.22, pos: p }); else { SFX.clang(p); for (let i = 0; i < 5; i++) FXS.spawn(p.clone(), rand(-1.5, 1.5), rand(0.5, 2), rand(-1.5, 1.5), 0xffb040, rand(0.15, 0.3)); } break; }
-    case 'craftdone': { const p = new V3(e.x, GH(e.x, e.z) + 1, e.z); SFX.tone({ f: 660, f2: 990, dur: 0.25, v: 0.18, type: 'triangle', pos: p }); break; }
+    case 'work': { const p = new V3(e.x, GH(e.x, e.z) + 0.9, e.z); if (e.kind !== 2 && SFX.play('metal', p, { v: 0.5 })) { } else if (e.kind === 2) SFX.noise({ dur: 0.35, f: 2600, f2: 1800, q: 1.2, v: 0.22, pos: p }); else { SFX.clang(p); for (let i = 0; i < 5; i++) FXS.spawn(p.clone(), rand(-1.5, 1.5), rand(0.5, 2), rand(-1.5, 1.5), 0xffb040, rand(0.15, 0.3)); } break; }
+    case 'craftdone': { const p = new V3(e.x, GH(e.x, e.z) + 1, e.z); if (!SFX.play('ui_ok', p, { v: 0.45, jit: 0 })) SFX.tone({ f: 660, f2: 990, dur: 0.25, v: 0.18, type: 'triangle', pos: p }); break; }
     case 'fort': Forts.set(e); break;
     case 'dun': if (e.gone) Dungeons.remove(e.id); else Dungeons.set(e.d); break;
     case 'portal': if (e.gone) Portals.remove(e.id); else Portals.set(e.p); break;
@@ -3130,12 +3161,12 @@ function onEvent(e) {
       if (e.end) { if (g) g.c.grab = null; if (t) t.c.heldT = 0; if (e.id === Net.myId || e.t === Net.myId) Net.lockUntil = 0; break; }
       if (g) g.c.grab = { kind: e.kind, t0: G.time, dur: e.dur, c: t ? t.c : null }; if (t && e.kind === 'bite') t.c.heldT = G.time + e.dur;
       if (e.id === Net.myId || e.t === Net.myId) Net.lockUntil = performance.now() / 1000 + e.dur + 0.3;
-      if (g) { const p = g.c.pos.clone(); p.y = GH(p.x, p.z) + 1.2; if (e.kind === 'bite') { SFX.noise({ dur: 0.3, f: 300, f2: 700, q: 1, v: 0.3, pos: p }); } else SFX.noise({ dur: 0.6, f: 200, f2: 120, q: 0.8, v: 0.25, pos: p, a: 0.2 }); }
+      if (g) { const p = g.c.pos.clone(); p.y = GH(p.x, p.z) + 1.2; if (e.kind === 'bite') { if (!SFX.play('bite', p, { v: 0.5 })) SFX.noise({ dur: 0.3, f: 300, f2: 700, q: 1, v: 0.3, pos: p }); } else SFX.noise({ dur: 0.6, f: 200, f2: 120, q: 0.8, v: 0.25, pos: p, a: 0.2 }); }
       break; }
     case 'lvlup': { const t = Net.chars.get(e.id); if (!t) break; const p = t.c.pos.clone(); p.y = GH(p.x, p.z) + 0.2; for (let i = 0; i < 60; i++) { const a = i / 60 * 6.28; FXS.spawn(p, Math.cos(a) * 2.2, rand(1.5, 4), Math.sin(a) * 2.2, pick([0xf3d998, 0xffe8a0, 0xffffff]), rand(0.8, 1.4), 1.5); } SFX.tone({ f: 523, f2: 1046, dur: 0.6, v: 0.25, type: 'triangle', pos: p }); SFX.tone({ f: 659, f2: 1318, dur: 0.7, v: 0.18, type: 'sine', pos: p, a: 0.08 }); if (e.id === Net.myId) feed(`Level ${e.lvl}! Press K to spend your point and draw a card.`, 'good'); break; }
     case 'zdust': { const p = new V3(e.x, GH(e.x, e.z) + (e.burn ? 1.0 : 0.15), e.z); if (e.burn) { fireBurst(p, 6, 1.2); for (let i = 0; i < 4; i++) FXS.spawn(p, rand(-0.6, 0.6), rand(1, 2.5), rand(-0.6, 0.6), 0x3a3632, rand(0.8, 1.4), -0.5); break; }
       for (let i = 0; i < (e.rise ? 26 : 16); i++) FXS.spawn(p, rand(-1.6, 1.6), rand(0.6, 2.8), rand(-1.6, 1.6), pick([0x4a3a28, 0x5a4a34, 0x2a2622]), rand(0.5, 1.1), 7);
-      if (e.rise) { SFX.noise({ dur: 0.9, f: 220, f2: 90, q: 1.2, v: 0.5, pos: p, a: 0.08 }); SFX.tone({ f: 95, f2: 70, dur: 1.1, v: 0.22, type: 'sawtooth', pos: p, a: 0.2 }); } else SFX.noise({ dur: 0.5, f: 300, f2: 120, q: 1, v: 0.35, pos: p }); break; }
+      if (e.rise && SFX.play('zombie', p, { v: 0.5, rate: 0.85 })) { } else if (e.rise) { SFX.noise({ dur: 0.9, f: 220, f2: 90, q: 1.2, v: 0.5, pos: p, a: 0.08 }); SFX.tone({ f: 95, f2: 70, dur: 1.1, v: 0.22, type: 'sawtooth', pos: p, a: 0.2 }); } else SFX.noise({ dur: 0.5, f: 300, f2: 120, q: 1, v: 0.35, pos: p }); break; }
     case 'mount': {
       const t = Net.chars.get(e.id), h = e.h ? Net.chars.get(e.h) : null;
       if (e.id === Net.myId) { if (e.h) { Net.mountId = e.h; Net.ride = e.cen ? null : { yaw: e.yaw || 0, spd: 0 }; Net.climb = null; Net.roll = null; Net.hist = []; } else { Net.mountId = 0; Net.ride = null; Net.snapNext = true; } }
@@ -3146,13 +3177,13 @@ function onEvent(e) {
     case 'acry': { const t = Net.chars.get(e.id); if (t && t.c.beast) beastCry(t.c); break; }
     case 'feed': { const t = Net.chars.get(e.id); if (!t) break; const p = t.c.joints.headTop; SFX.noise({ dur: 0.3, f: 900, f2: 500, q: 2, v: 0.12, pos: p }); for (let i = 0; i < 5; i++) FXS.spawn(p, rand(-0.3, 0.3), rand(0.5, 1.2), rand(-0.3, 0.3), 0xffb0c0, rand(0.4, 0.7), -0.5); break; }
     case 'tamed': { const t = Net.chars.get(e.id); if (!t) break; SFX.heal(t.c.joints.pelvis); beastCry(t.c); for (let i = 0; i < 24; i++) FXS.spawn(t.c.joints.pelvis, rand(-0.8, 0.8), rand(1, 2.5), rand(-0.8, 0.8), 0xffe080, rand(0.4, 0.8), -1); break; }
-    case 'door': { const s = Structs.map.get(e.id); if (s) SFX.noise({ dur: 0.45, f: 380, f2: e.open ? 260 : 520, q: 6, v: 0.16, pos: new V3(s.x, 1, s.z), a: 0.05 }); break; }
+    case 'door': { const s = Structs.map.get(e.id); if (s && !SFX.play(e.open ? 'door_open' : 'door_close', new V3(s.x, 1, s.z), { v: 0.5 })) SFX.noise({ dur: 0.45, f: 380, f2: e.open ? 260 : 520, q: 6, v: 0.16, pos: new V3(s.x, 1, s.z), a: 0.05 }); break; }
     case 'butcher': { const p = new V3(e.x, GH(e.x, e.z) + 0.2, e.z); SFX.squish(p); Blood.burst(p, new V3(0, 1, 0), 30, 1.5); Decals.pool(e.x, e.z, 0.5); break; }
     case 'climb': { const t = Net.chars.get(e.id); if (!t) break; t.c.climbData = e.cl; if (e.id === Net.myId) { if (Net.climb) Net.climb.cl = e.cl; } else SFX.climb(t.c.pos); break; }
     case 'dodge': { const t = Net.chars.get(e.id); if (!t) break; SFX.dodge(t.c.pos); for (let i = 0; i < 8; i++) FXS.spawn(t.c.joints.pelvis, rand(-1, 1), rand(0, 1), rand(-1, 1), 0xe8e8f0, rand(0.25, 0.45), 4); break; }
     case 'bandage': { const t = Net.chars.get(e.id); if (t) SFX.wrap(t.c.joints.haL); break; }
     case 'flag': { const t = Net.chars.get(e.id); if (t) { t.flagged = !!e.on; refreshTag(t); } break; }
-    case 'scream': { const t = Net.chars.get(e.id); if (t) SFX.scream(t.c.joints.neck, t.c.voice); break; }
+    case 'scream': { const t = Net.chars.get(e.id); if (t) SFX.scream(t.c.joints.neck, t.c.voice, t.c.race); break; }
     case 'chop': { const p = new V3(e.x, 1.0, e.z); SFX.chop(p); for (let i = 0; i < 10; i++) FXS.spawn(p, rand(-2, 2), rand(0.5, 3), rand(-2, 2), pick([0xc8a070, 0x8a6a40, 0xe0c090]), rand(0.3, 0.7), 9); break; }
     case 'mine': { const p = new V3(e.x, GH(e.x, e.z) + 0.6, e.z); SFX.clink(p); sparks(p, e.ore ? 12 : 6); for (let i = 0; i < 8; i++) FXS.spawn(p, rand(-2, 2), rand(0.5, 3), rand(-2, 2), 0xb0aca4, rand(0.3, 0.6), 9); break; }
     case 'bash': { const s = Structs.map.get(e.id); const p = new V3(e.x, GH(e.x, e.z) + 1, e.z); SFX.thud(p, false); for (let i = 0; i < 8; i++) FXB.spawn(p, rand(-1.2, 1.2), rand(0.2, 1.2), rand(-1.2, 1.2), 0x6a5a40, rand(0.3, 0.6), 1); if (s) { s.shakeT = 0.25; (Structs.shaking = Structs.shaking || new Set()).add(s); } const a = Net.chars.get(e.a); if (a && a.c.attackPose) a.c.attackPose(); break; }
@@ -3160,7 +3191,7 @@ function onEvent(e) {
     case 'thud': { const p = new V3(e.x, GH(e.x, e.z) + 0.5, e.z); SFX.thud(p, !!e.big); if (e.big) { G.shake = Math.max(G.shake, 0.3); for (let i = 0; i < 30; i++) FXB.spawn(p, rand(-2, 2), rand(0, 1), rand(-2, 2), 0x6a5a40, rand(0.5, 1), 1); } else if (e.rock) SFX.clink(p); break; }
     case 'tree': Trees.update(e.tr); break;
     case 'rock': if (e.gone) Rocks.remove(e.id); else if (e.r && Chunks.has(e.r.x, e.r.z)) Rocks.add(e.r); break;
-    case 'dig': { const p = new V3(e.x, GH(e.x, e.z) + 0.1, e.z); SFX.noise({ dur: 0.22, f: 500, f2: 200, q: 0.9, v: 0.3, type: 'lowpass', pos: p }); for (let i = 0; i < 10; i++) FXS.spawn(p, rand(-1, 1), rand(1, 2.5), rand(-1, 1), pick([0x8f6048, 0x7a5038, 0x9a6a50]), rand(0.3, 0.6), 9); break; }
+    case 'dig': { const p = new V3(e.x, GH(e.x, e.z) + 0.1, e.z); if (!SFX.play('step_dirt', p, { v: 0.5, rate: 0.8 })) SFX.noise({ dur: 0.22, f: 500, f2: 200, q: 0.9, v: 0.3, type: 'lowpass', pos: p }); for (let i = 0; i < 10; i++) FXS.spawn(p, rand(-1, 1), rand(1, 2.5), rand(-1, 1), pick([0x8f6048, 0x7a5038, 0x9a6a50]), rand(0.3, 0.6), 9); break; }
     case 'item': if (Items.map.has(e.i.id) || Chunks.has(e.i.x, e.i.z)) Items.set(e.i); break;
     case 'ring': Tele.ring(e); break;
     case 'tele': Tele.lane(e); break;
@@ -3169,12 +3200,12 @@ function onEvent(e) {
     case 'igone': Items.remove(e.id); break;
     case 'craft': { const t = Net.chars.get(e.id); if (t) { SFX.pickup(); for (let i = 0; i < 10; i++) FXS.spawn(t.c.joints.haR, rand(-1, 1), rand(0, 2), rand(-1, 1), 0xf3d998, 0.4); } break; }
     case 'plant': Plants.set(e.p); break;
-    case 'harvest': { const p = new V3(e.x, GH(e.x, e.z) + 0.3, e.z); SFX.noise({ dur: 0.18, f: 1400, f2: 600, q: 1.2, v: 0.25, pos: p }); for (let i = 0; i < 8; i++) FXS.spawn(p, rand(-1, 1), rand(0.5, 2), rand(-1, 1), e.type === 'berry' ? 0xc0182a : 0x8aa04a, rand(0.3, 0.6), 6); break; }
+    case 'harvest': { const p = new V3(e.x, GH(e.x, e.z) + 0.3, e.z); if (!SFX.play('step_grass', p, { v: 0.45, rate: 1.3 })) SFX.noise({ dur: 0.18, f: 1400, f2: 600, q: 1.2, v: 0.25, pos: p }); for (let i = 0; i < 8; i++) FXS.spawn(p, rand(-1, 1), rand(0.5, 2), rand(-1, 1), e.type === 'berry' ? 0xc0182a : 0x8aa04a, rand(0.3, 0.6), 6); break; }
     case 'struct': Structs.set(e.s); if (e.s.type === 'guard_post') Forts.refresh(); break;
     case 'sgone': Structs.remove(e.id); break;
-    case 'built': { const s = Structs.map.get(e.id); const p = s ? new V3(s.x, (s.y || 0) + 0.5, s.z) : null; if (p) { SFX.tone({ f: 300, f2: 600, dur: 0.3, v: 0.25, type: 'triangle', pos: p }); for (let i = 0; i < 24; i++) FXS.spawn(p, rand(-1.5, 1.5), rand(0.5, 2.5), rand(-1.5, 1.5), 0xf3d998, rand(0.4, 0.8), 4); } break; }
+    case 'built': { const s = Structs.map.get(e.id); const p = s ? new V3(s.x, (s.y || 0) + 0.5, s.z) : null; if (p) { if (!SFX.play('plank', p, { v: 0.6 })) SFX.tone({ f: 300, f2: 600, dur: 0.3, v: 0.25, type: 'triangle', pos: p }); for (let i = 0; i < 24; i++) FXS.spawn(p, rand(-1.5, 1.5), rand(0.5, 2.5), rand(-1.5, 1.5), 0xf3d998, rand(0.4, 0.8), 4); } break; }
     case 'drink': { const t = Net.chars.get(e.id); if (t) { const p = t.c.joints.headTop.clone(); FXB.burst(p, e.big ? 30 : 12, e.big ? 3 : 1.6, e.col, 0.1, 2.5); } break; }
-    case 'eat': { const t = Net.chars.get(e.id); if (t) SFX.noise({ dur: 0.25, f: 700, f2: 300, q: 2, v: 0.25, pos: t.c.joints.headTop }); break; }
+    case 'eat': { const t = Net.chars.get(e.id); if (t && !SFX.play('eat', t.c.joints.headTop, { v: 0.35 })) SFX.noise({ dur: 0.25, f: 700, f2: 300, q: 2, v: 0.25, pos: t.c.joints.headTop }); break; }
     case 'clear': { for (const g of G.gibs) g.dispose(); G.gibs = []; Debris.clear(); Blood.clear(); Decals.clear(); break; }
   }
 }
@@ -3807,7 +3838,7 @@ function onMagicEvent(e) {
     case 'freeze': { const t = Net.chars.get(e.t); if (!t) return true; if (e.on) { if (t.c.frozen <= 0) t.c.freeze(999); SFX.frost(t.c.joints.pelvis); if (e.t === Net.myId) painFlash(0.4); } else t.c.unfreeze(); return true; }
     case 'shatter': { const t = Net.chars.get(e.t); if (t && !t.c.gone) { t.c.lastHitBy = null; t.c.shatter(new V3(e.dx, 0, e.dz)); } return true; }
     case 'char': { const t = Net.chars.get(e.t); if (t) t.c.applyCharred(); return true; }
-    case 'heavy': { const t = Net.chars.get(e.id); if (t) { SFX.swing(t.c.pos, true); SFX.grunt(t.c.joints.neck, t.c.voice); } return true; }
+    case 'heavy': { const t = Net.chars.get(e.id); if (t) { SFX.swing(t.c.pos, true); SFX.grunt(t.c.joints.neck, t.c.voice, t.c.race); } return true; }
     case 'feint': { const t = Net.chars.get(e.id); if (t) SFX.noise({ dur: 0.12, f: 1200, f2: 500, q: 1, v: 0.15, pos: t.c.pos }); return true; }
   }
   return false;
@@ -3818,11 +3849,11 @@ function spawnPickup() { } function onPlayerDeath() { } function fireProjectile(
 
 /* ================= SETTINGS, MENU, HOTBAR ================= */
 const Settings = {
-  d: { master: 80, fx: 70, steps: 60, scale: 100, res: '1600x900', dir: 'mouse', nums: 'mine' },
+  d: { master: 80, fx: 70, steps: 60, music: 55, amb: 60, scale: 100, res: '1600x900', dir: 'mouse', nums: 'mine' },
   load() { try { Object.assign(this.d, JSON.parse(localStorage.getItem('sunder.settings') || '{}')); } catch (e) { } this.apply(); this.applyRes(); },
   save() { try { localStorage.setItem('sunder.settings', JSON.stringify(this.d)); } catch (e) { } },
   apply() {
-    SFX.vols.master = this.d.master / 100; SFX.vols.fx = this.d.fx / 100; SFX.vols.steps = this.d.steps / 100; SFX.applyVolumes();
+    SFX.vols.master = this.d.master / 100; SFX.vols.fx = this.d.fx / 100; SFX.vols.steps = this.d.steps / 100; SFX.vols.music = this.d.music / 100; SFX.vols.amb = this.d.amb / 100; SFX.applyVolumes();
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75) * this.d.scale / 100); renderer.setSize(innerWidth, innerHeight);
   },
   applyRes() { const sh = window.sunderShell; if (!sh || !sh.setResolution) return; if (this.d.res === 'full') sh.setResolution(0, 0, true); else { const [w, h] = this.d.res.split('x').map(Number); sh.setResolution(w, h, false); } }
@@ -3831,7 +3862,7 @@ const Menu = {
   open: false,
   init() {
     const D = Settings.d;
-    for (const [id, key, out] of [['sMaster', 'master', 'oMaster'], ['sFx', 'fx', 'oFx'], ['sSteps', 'steps', 'oSteps'], ['sScale', 'scale', 'oScale']]) {
+    for (const [id, key, out] of [['sMaster', 'master', 'oMaster'], ['sFx', 'fx', 'oFx'], ['sSteps', 'steps', 'oSteps'], ['sMusic', 'music', 'oMusic'], ['sAmb', 'amb', 'oAmb'], ['sScale', 'scale', 'oScale']]) {
       const el = $(id); el.value = D[key]; $(out).textContent = D[key] + (key === 'scale' ? '%' : '');
       el.oninput = () => { D[key] = +el.value; $(out).textContent = el.value + (key === 'scale' ? '%' : ''); Settings.apply(); Settings.save(); if (key === 'fx') SFX.click(); };
     }
@@ -3859,7 +3890,7 @@ const Pings = {
   list: [],
   send(x, z) { if ((this.at || 0) > performance.now()) return; this.at = performance.now() + 700; send({ t: 'ping', x: +x.toFixed(1), z: +z.toFixed(1) }); },
   add(m) { const g = new THREE.Group(); const col = m.from === Net.name ? 0xffd860 : 0x7ad0ff; const ring = mk(new THREE.RingGeometry(0.6, 0.85, 32), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; g.add(ring); const pil = mk(new THREE.CylinderGeometry(0.07, 0.07, 8, 6, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55, depthWrite: false })); pil.position.y = 4; g.add(pil);
-    g.position.set(m.x, GH(m.x, m.z) + 0.05, m.z); scene.add(g); this.list.push({ g, ring, m, t: 0 }); SFX.tone({ f: 880, f2: 1320, dur: 0.18, v: 0.18, type: 'sine' }); const c = me(); if (m.from !== Net.name) feed(`${m.from} pinged a spot${c ? ` ${Math.round(Math.hypot(m.x - c.pos.x, m.z - c.pos.z))} m away` : ''}.`, 'info'); },
+    g.position.set(m.x, GH(m.x, m.z) + 0.05, m.z); scene.add(g); this.list.push({ g, ring, m, t: 0 }); if (!SFX.play('ui_ping', null, { v: 0.45, jit: 0 })) SFX.tone({ f: 880, f2: 1320, dur: 0.18, v: 0.18, type: 'sine' }); const c = me(); if (m.from !== Net.name) feed(`${m.from} pinged a spot${c ? ` ${Math.round(Math.hypot(m.x - c.pos.x, m.z - c.pos.z))} m away` : ''}.`, 'info'); },
   update(dt) { for (let i = this.list.length - 1; i >= 0; i--) { const p = this.list[i]; p.t += dt; const k = (p.t % 1); p.ring.scale.setScalar(1 + k * 0.8); p.ring.material.opacity = 0.9 * (1 - k); if (p.t > 12) { scene.remove(p.g); this.list.splice(i, 1); } } }
 };
 /* a jeweler's trade window: their wares, your trophies, and your jewelry they will buy */
@@ -4248,7 +4279,7 @@ const UI = {
   lootAll() { for (const it of this.lootItems()) if (it.type === 'bag') send({ t: 'take', id: it.id, idx: null }); else if (!(SH.ITEMS[it.type] && SH.ITEMS[it.type].heavy) && it.type !== 'log') send({ t: 'take', id: it.id }); },
   toggleInv(on) {
     if (on === undefined) on = !G.invOpen; if (on && (!Net.you || Net.you.dead)) return;
-    G.invOpen = on; $('inv').classList.toggle('hidden', !on);
+    if (on !== G.invOpen) SFX.play(on ? 'ui_open' : 'ui_close', null, { v: 0.3, jit: 0.02 }); G.invOpen = on; $('inv').classList.toggle('hidden', !on);
     const cr = $('craft'); if (cr.parentElement !== $('invBody')) $('invBody').appendChild(cr); this.craftOpen = on; cr.classList.toggle('hidden', !on);
     if (on) { Input.lDown = Input.rDown = false; this.refresh(); refreshDoll(); this.renderCraft(); this.closeLoot(); } else this.tip(null);
   },
@@ -4598,7 +4629,7 @@ function frame(now) {
     if (n >= 4) acc = 0;
     for (const e of Net.chars.values()) { e.c.syncJoints(); if (e.c.cape) e.c.cape.update(dt); }
     for (const g of G.gibs) g.update(dt); while (G.gibs.length > 70) G.gibs.shift().dispose();
-    Aim.update(dt); Nums.update(dt); Pings.update(dt); PostTags.update(); Shop.update(); Dungeons.update(dt); Blood.update(dt); FXB.update(dt); FXS.update(dt); Smoke.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Tele.step(dt); Build.update(); UI.tickFire(dt); Town.update(dt); Camps.update(dt); Shots.step(dt); fxStep(dt); { const mc = me(); if (mc) { Trees.updateFade(mc.pos.x, mc.pos.z, dt); World.stepChunks(mc.pos.x, mc.pos.z); Explore.step(mc.pos.x, mc.pos.z); } }
+    Aim.update(dt); Nums.update(dt); Pings.update(dt); PostTags.update(); Shop.update(); Dungeons.update(dt); Blood.update(dt); FXB.update(dt); FXS.update(dt); Smoke.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Tele.step(dt); Build.update(); UI.tickFire(dt); Town.update(dt); Camps.update(dt); Shots.step(dt); fxStep(dt); { const mc = me(); if (mc) { Trees.updateFade(mc.pos.x, mc.pos.z, dt); World.stepChunks(mc.pos.x, mc.pos.z); Explore.step(mc.pos.x, mc.pos.z); } } Music.step(dt); Amb.step(dt);
     // keep the number of corpses bounded on the client
     const dead = [...Net.chars.values()].filter(e => !e.c.alive && e.id !== Net.myId); if (dead.length > 45) removeChar(dead.sort((a, b) => b.c.deadT - a.c.deadT)[0].id);
     for (const e of Net.chars.values()) {
@@ -4984,6 +5015,85 @@ const Portals = {
   load(L) { for (const id of [...this.list.keys()]) this.remove(id); for (const p of L || []) this.set(p); },
   nearest(x, z, r) { let best = null, bd = r; for (const o of this.list.values()) { const d = Math.hypot(o.p.x - x, o.p.z - z); if (d < bd) { bd = d; best = o.p; } } return best; },
   update(dt) { const cam = camera.position; for (const o of this.list.values()) { o.g.rotation.y = Math.atan2(cam.x - o.p.x, cam.z - o.p.z); o.disc.material.opacity = 0.35 + 0.15 * Math.sin(G.time * 3); o.ring.rotation.z += dt * 0.8; if (Math.random() < 0.5) { const a = rand(0, 6.28); FXS.spawn(new V3(o.p.x + Math.cos(a) * 0.9, o.g.position.y + 1.15 + Math.sin(a) * 0.9, o.p.z), -Math.cos(a) * 0.8, -Math.sin(a) * 0.8, 0, o.col, 0.8); } } }
+};
+/* ================= MUSIC AND SURROUNDINGS (client) ================= */
+/* Streams from game/audio through <audio> elements; every element's volume is master x music (or surroundings) x its own fade. */
+const AudioLoop = {
+  make(name, loop) { try { const a = new Audio('audio/' + name + '.ogg'); a.loop = !!loop; a.preload = 'auto'; a.volume = 0; return a; } catch (e) { return null; } },
+  play(a) { if (!a) return; try { const p = a.play(); if (p && p.catch) p.catch(() => { }); } catch (e) { } },
+  /* move an entry's fade toward its target and write the element's volume */
+  fade(e, dt, base) { if (!e || !e.el) return; const k = e.speed || 0.5; e.f += Math.sign(e.target - e.f) * Math.min(Math.abs(e.target - e.f), k * dt); try { e.el.volume = clamp(e.f * e.gain * base, 0, 1); } catch (x) { } }
+};
+/* music by situation: town tunes inside walls, roaming tunes out in the wilds, a sad one at night, the battle theme in fights, the defeat theme when you fall */
+const Music = {
+  cur: null, fading: [], ctx: '', gapUntil: 0, last: '', hp0: null, combatUntil: 0, wasDead: false,
+  pools: { town: ['mus_town1', 'mus_town2', 'mus_town3', 'mus_town4'], explore: ['mus_explore1', 'mus_explore2', 'mus_explore3', 'mus_explore4'], night: ['mus_night1', 'mus_explore2', 'mus_explore1'], combat: ['mus_battle'] },
+  start(name, loop, speed) { const el = AudioLoop.make(name, loop); if (!el) return; this.cur = { el, name, f: 0, target: 1, gain: name === 'mus_battle' ? 0.9 : 1, speed: speed || 0.35 }; this.last = name; AudioLoop.play(el); },
+  stop(sec) { if (!this.cur) return; this.cur.target = 0; this.cur.speed = 1 / Math.max(0.2, sec); this.fading.push(this.cur); this.cur = null; },
+  context(c) {
+    const y = Net.you; if (!y || !c) return ''; if (y.dead) return 'dead'; const now = performance.now() / 1000;
+    if (this.hp0 != null && y.hp < this.hp0 - 2) this.combatUntil = now + 14; this.hp0 = y.hp;
+    if (c.pos.x > SH.DUN.x || now < this.combatUntil || !$('waveTag').classList.contains('hidden') || (y.bm && G.night > 0.2) || !$('capBar').classList.contains('hidden')) return 'combat';
+    const st = SH.settlementAt(c.pos.x, c.pos.z, 6); if (st === 'town' || (st && Forts.mine(st))) return 'town';
+    for (const s of Structs.map.values()) if (s.type === 'town_banner' && s.built && s.owner === Net.name && Math.hypot(s.x - c.pos.x, s.z - c.pos.z) < 32) return 'town';
+    return G.night > 0.55 ? 'night' : 'explore';
+  },
+  step(dt) {
+    const base = SFX.vols.master * SFX.vols.music, c = me(), now = performance.now() / 1000;
+    if (SFX.ctx) {
+      const ctx = this.context(c);
+      if (ctx !== this.ctx) {
+        const prev = this.ctx; this.ctx = ctx;
+        if (ctx === 'dead') { this.stop(1.5); this.start('mus_defeat', false, 1); this.gapUntil = 1e12; }
+        else if (ctx === 'combat') { if (!this.cur || this.cur.name !== 'mus_battle') { this.stop(2); this.start('mus_battle', true, 0.8); } }
+        else if (prev === 'combat' || prev === 'dead') { this.stop(prev === 'dead' ? 3 : 5); this.gapUntil = now + rand(4, 10); }
+        else if (!prev) this.gapUntil = now + 3;
+        else if (this.cur && !this.pools[ctx].includes(this.cur.name)) { this.stop(5); this.gapUntil = now + 3; }
+      }
+      if (this.cur && this.cur.el.ended) { this.cur = null; this.gapUntil = now + (this.ctx === 'dead' ? 1e12 : rand(40, 110)); }
+      if (!this.cur && now >= this.gapUntil && this.pools[this.ctx]) { const P = this.pools[this.ctx].filter(n => n !== this.last); this.start(pick(P.length ? P : this.pools[this.ctx]), this.ctx === 'combat'); }
+    }
+    AudioLoop.fade(this.cur, dt, base);
+    for (let i = this.fading.length - 1; i >= 0; i--) { const e = this.fading[i]; AudioLoop.fade(e, dt, base); if (e.f <= 0.001) { try { e.el.pause(); e.el.src = ''; } catch (x) { } this.fading.splice(i, 1); } }
+  }
+};
+/* surroundings: one background loop for the biome and time of day, plus running water near rivers and lakes and crackling near fires */
+const Amb = {
+  base: null, old: [], water: null, fire: null, scanT: 0, waterD: 99, fireD: 99,
+  pickBase(c) {
+    if (c.pos.x > SH.DUN.x) return 'amb_cave'; const night = G.night > 0.55, y = Net.you;
+    if (y && y.bm && G.night > 0.2) return 'amb_spooky';
+    const b = SH.BIOMES[SH.biomeAt(c.pos.x, c.pos.z)].id;
+    switch (b) {
+      case 'meadow': return night ? 'amb_forest_night' : 'amb_clearing';
+      case 'plains': return night ? 'amb_forest_night' : G.night > 0.25 ? 'amb_evening' : 'amb_clearing';
+      case 'forest': return night ? 'amb_forest_night' : 'amb_forest_day';
+      case 'swamp': return 'amb_swamp';
+      case 'taiga': return night ? 'amb_winter' : 'amb_pine';
+      case 'snow': return GH(c.pos.x, c.pos.z) > 9 ? 'amb_peak' : 'amb_winter';
+      case 'badlands': return 'amb_desert';
+      case 'ash': return 'amb_embers';
+    }
+    return 'amb_clearing';
+  },
+  layer(name) { const el = AudioLoop.make(name, true); AudioLoop.play(el); return { el, name, f: 0, target: 0, gain: 1, speed: 0.4 }; },
+  scan(c) {
+    // nearest water: sample rings around you
+    let wd = 99; for (const r of [3, 7, 12, 18]) { for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2, x = c.pos.x + Math.cos(a) * r, z = c.pos.z + Math.sin(a) * r; if (SH.waterDepth(x, z) > 0.15) { wd = r; break; } } if (wd < 99) break; }
+    this.waterD = c.pos.x > SH.DUN.x ? 99 : wd;
+    let fd = 99; for (const s of Structs.map.values()) if (Math.abs(s.x - c.pos.x) < 12 && Math.abs(s.z - c.pos.z) < 12 && Structs.lit && Structs.lit(s)) fd = Math.min(fd, Math.hypot(s.x - c.pos.x, s.z - c.pos.z));
+    for (const l of Town.lights) if (l.fire && Math.abs(l.x - c.pos.x) < 10 && Math.abs(l.z - c.pos.z) < 10) fd = Math.min(fd, Math.hypot(l.x - c.pos.x, l.z - c.pos.z) + 1.5);
+    this.fireD = fd;
+  },
+  step(dt) {
+    const c = me(), base = SFX.vols.master * SFX.vols.amb; if (!SFX.ctx || !c) { for (const e of [this.base, this.water, this.fire]) if (e) { e.target = 0; AudioLoop.fade(e, dt, base); } return; }
+    this.scanT -= dt; if (this.scanT <= 0) { this.scanT = 0.5; this.scan(c);
+      const want = this.pickBase(c); if (!this.base || this.base.name !== want) { if (this.base) { this.base.target = 0; this.base.speed = 0.3; this.old.push(this.base); } this.base = this.layer(want); this.base.target = 1; this.base.speed = 0.3; } }
+    if (!this.water) this.water = this.layer('amb_stream'); if (!this.fire) this.fire = this.layer('amb_campfire');
+    this.water.target = clamp(1 - this.waterD / 20, 0, 1) * 0.9; this.fire.target = clamp(1 - this.fireD / 9, 0, 1);
+    AudioLoop.fade(this.base, dt, base); AudioLoop.fade(this.water, dt, base); AudioLoop.fade(this.fire, dt, base);
+    for (let i = this.old.length - 1; i >= 0; i--) { const e = this.old[i]; AudioLoop.fade(e, dt, base); if (e.f <= 0.001) { try { e.el.pause(); e.el.src = ''; } catch (x) { } this.old.splice(i, 1); } }
+  }
 };
 
 </script>

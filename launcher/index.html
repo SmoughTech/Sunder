@@ -10,7 +10,7 @@
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;user-select:none;overflow:hidden}
 .wrap{display:grid;grid-template-columns:minmax(0,1fr) 340px;height:100%}
 .hero{position:relative;overflow:hidden;background:radial-gradient(ellipse at 30% 70%,#3a2a18 0%,#1a150f 55%,#0f0c09 100%)}
-.hero svg{position:absolute;inset:0;width:100%;height:100%}
+.hero #scene{position:absolute;inset:0;width:100%;height:100%}
 .title{position:absolute;left:44px;bottom:250px}
 .title h1{margin:0;font:normal 54px/1 Georgia,"Palatino Linotype",serif;letter-spacing:.08em;color:var(--gold2);text-shadow:0 3px 18px rgba(0,0,0,.7)}
 .title p{margin:10px 0 0;color:var(--dim);max-width:440px}
@@ -47,41 +47,58 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
 .foot{padding:12px 20px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--dim)}
 .foot a{color:var(--gold);text-decoration:none;cursor:pointer}
 .ver{font-variant-numeric:tabular-nums}
+.hero canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.title .logo{width:420px;height:89px;display:block;filter:drop-shadow(0 4px 14px rgba(0,0,0,.7))}
+.title .slash{stroke-dasharray:560;stroke-dashoffset:560;animation:slash 1.1s .4s ease-out forwards}
+@keyframes slash{to{stroke-dashoffset:0}}
+.fog{animation:drift 38s ease-in-out infinite alternate}.fog.f2{animation-duration:52s;animation-direction:alternate-reverse}
+@keyframes drift{from{transform:translateX(-40px)}to{transform:translateX(40px)}}
+#flag{transform-origin:0 0;animation:wave 2.6s ease-in-out infinite alternate}
+@keyframes wave{from{transform:skewY(-6deg) scaleX(1)}to{transform:skewY(5deg) scaleX(.92)}}
+.flame{animation:flick .35s steps(2) infinite alternate}@keyframes flick{from{opacity:.75}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="hero">
-    <svg viewBox="0 0 800 620" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <svg id="scene" viewBox="0 0 800 620" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <defs>
-        <radialGradient id="glow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ff9a3a" stop-opacity=".55"/><stop offset="1" stop-color="#ff9a3a" stop-opacity="0"/></radialGradient>
-        <linearGradient id="blade" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#eef1f4"/><stop offset="1" stop-color="#8a9199"/></linearGradient>
+        <linearGradient id="sky" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#07060c"/><stop offset=".45" stop-color="#1b1220"/><stop offset=".72" stop-color="#4a1e18"/><stop offset=".86" stop-color="#7a3416"/><stop offset="1" stop-color="#2a140c"/></linearGradient>
+        <radialGradient id="moonGlow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ff6a3a" stop-opacity=".45"/><stop offset=".5" stop-color="#c8381e" stop-opacity=".14"/><stop offset="1" stop-color="#c8381e" stop-opacity="0"/></radialGradient>
+        <radialGradient id="moon" cx="40%" cy="38%" r="65%"><stop offset="0" stop-color="#f4b08a"/><stop offset=".6" stop-color="#d8643c"/><stop offset="1" stop-color="#9a2e1c"/></radialGradient>
+        <radialGradient id="fire" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffb04a" stop-opacity=".9"/><stop offset=".35" stop-color="#ff7a1a" stop-opacity=".35"/><stop offset="1" stop-color="#ff5a10" stop-opacity="0"/></radialGradient>
+        <filter id="soft" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
       </defs>
-      <ellipse cx="600" cy="230" rx="300" ry="220" fill="url(#glow)"/>
-      <g opacity=".22" fill="#000">
-        <ellipse cx="520" cy="470" rx="230" ry="38"/>
-      </g>
-      <!-- blood pools -->
-      <g fill="#5e0303" opacity=".85"><ellipse cx="430" cy="468" rx="70" ry="14"/><ellipse cx="640" cy="482" rx="40" ry="9"/><circle cx="700" cy="470" r="6"/><circle cx="372" cy="476" r="4"/></g>
-      <!-- crossed swords -->
-      <g transform="translate(600 210) scale(.8) rotate(-38)">
-        <rect x="-9" y="-190" width="18" height="300" rx="2" fill="url(#blade)"/><polygon points="-9,-190 9,-190 0,-222" fill="#eef1f4"/>
-        <rect x="-46" y="108" width="92" height="12" rx="3" fill="#d4a92a"/><rect x="-7" y="120" width="14" height="60" fill="#3e2a1a"/><circle cx="0" cy="190" r="12" fill="#d4a92a"/>
-      </g>
-      <g transform="translate(600 210) scale(.8) rotate(38)">
-        <rect x="-9" y="-190" width="18" height="300" rx="2" fill="url(#blade)"/><polygon points="-9,-190 9,-190 0,-222" fill="#eef1f4"/>
-        <rect x="-46" y="108" width="92" height="12" rx="3" fill="#d4a92a"/><rect x="-7" y="120" width="14" height="60" fill="#3e2a1a"/><circle cx="0" cy="190" r="12" fill="#d4a92a"/>
-      </g>
-      <!-- blocky figure silhouettes -->
-      <g fill="#0c0a08">
-        <g transform="translate(250 330)"><rect x="-22" y="-120" width="44" height="64"/><rect x="-18" y="-160" width="36" height="36"/><rect x="-20" y="-56" width="16" height="70" transform="rotate(8)"/><rect x="4" y="-56" width="16" height="70" transform="rotate(-10)"/><rect x="18" y="-116" width="12" height="60" transform="rotate(-50 24 -116)"/></g>
-        <g transform="translate(720 360) rotate(78)"><rect x="-22" y="-120" width="44" height="64"/><rect x="-18" y="-160" width="36" height="36"/><rect x="-20" y="-56" width="16" height="70"/><rect x="4" y="-56" width="16" height="60" transform="rotate(14)"/></g>
-      </g>
+      <rect width="800" height="620" fill="url(#sky)"/>
+      <g id="stars" fill="#f3e6d0"></g>
+      <circle cx="585" cy="190" r="190" fill="url(#moonGlow)"/>
+      <g id="moonG" transform="translate(-15 20)"><circle cx="600" cy="170" r="64" fill="url(#moon)"/><g fill="#a8402a" opacity=".35"><circle cx="578" cy="152" r="11"/><circle cx="622" cy="190" r="15"/><circle cx="612" cy="140" r="6"/><circle cx="582" cy="196" r="7"/></g></g>
+      <path id="far" fill="#2a1824"/>
+      <path id="farSnow" fill="#4a3440" opacity=".55"/>
+      <g class="fog f1"><ellipse cx="300" cy="420" rx="420" ry="26" fill="#6a3a30" opacity=".22" filter="url(#soft)"/></g>
+      <path id="mid" fill="#1a1016"/>
+      <g id="fort"></g>
+      <g class="fog f2"><ellipse cx="520" cy="500" rx="460" ry="30" fill="#3a2422" opacity=".35" filter="url(#soft)"/></g>
+      <path id="near" fill="#0d090b"/>
+      <g id="pines" fill="#080607"></g>
     </svg>
+    <canvas id="embers"></canvas>
     <div class="title">
-      <h1>SUNDER</h1>
-      <p>Wake up with nothing. Chop, carry, craft and fight in a shared medieval world. Prototype build.</p>
+      <svg class="logo" viewBox="0 0 520 110" aria-label="Sunder" role="img">
+        <defs>
+          <linearGradient id="gold" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff1c4"/><stop offset=".45" stop-color="#e8c06a"/><stop offset=".55" stop-color="#b0822e"/><stop offset="1" stop-color="#f0cf84"/></linearGradient>
+          <clipPath id="cutTop"><polygon points="0,0 520,0 520,22 0,92"/></clipPath>
+          <clipPath id="cutBot"><polygon points="0,92 520,22 520,110 0,110"/></clipPath>
+        </defs>
+        <g font-family="Georgia,'Palatino Linotype',serif" font-size="96" letter-spacing="10" text-anchor="middle">
+          <text x="263" y="91" fill="#000" opacity=".55">SUNDER</text>
+          <g clip-path="url(#cutTop)" transform="translate(-4 -3)"><text x="260" y="88" fill="url(#gold)" stroke="#5a3a12" stroke-width="1.2">SUNDER</text></g>
+          <g clip-path="url(#cutBot)" transform="translate(4 3)"><text x="260" y="88" fill="url(#gold)" stroke="#5a3a12" stroke-width="1.2">SUNDER</text></g>
+        </g>
+        <line x1="-4" y1="94" x2="524" y2="20" stroke="#fff6dc" stroke-width="1.6" opacity=".85" class="slash"/>
+      </svg>
+      <p>Wake up with nothing. Chop, carry, craft and fight in a shared medieval world.</p>
     </div>
     <div class="playbar">
       <div class="fields">
@@ -112,6 +129,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
 {
   // Notes for builds already installed. New release notes come from the GitHub release text.
   const LOCAL_NOTES = [
+    { v: '0.53.0', items: ['Real sounds: recorded sword swings, clashes, hits, chopping, mining, footsteps that change with the ground (grass, snow, boards, stone), doors, coins, menus, and voices for beasts, the dead and ghosts.', 'Music: town tunes inside the walls, roaming tunes in the wilds, a sad one at night, a battle theme in fights and a defeat theme when you fall.', 'Surroundings: birds by day and crickets by night, the fens, mountain wind, desert wind, the embers of the Cinderwaste, running water near rivers and crackling near fires.', 'New Music and Surroundings sliders in Settings (Esc).', 'A new launcher picture.', 'Audio credits: music by RandomMind (CC0). Background sound from "Nature Ambient Pack Vol 1" by JC Sounds (CC BY 4.0). Sound effects (CC0) by Kenney, artisticdude, rubberduck, Ogrebane and StarNinjas.'] },
     { v: '0.52.1', items: ['The launcher only joins servers now: Host & Play is gone for the time being.'] },
     { v: '0.52.0', items: ['New beasts by biome: foxes, mountain goats, elk, wild boars, grey and Rime wolves, brown bears, bog lurkers and ash hounds. Wolves can be tamed with meat.', 'Each biome has its own folk: goblins and poachers near town, brigands in the woods, frogfolk and lizardfolk in the fens, troglodytes and dwarf raiders in the north, orcs in Redscar, ash cultists and cinder knights in the Cinderwaste.', 'Game meat, wolf and bear pelts, lurker hide, and three new cloaks.'] },
     { v: '0.51.0', items: ['Camps fight in waves (2 to 4 by tier), then the boss comes out. Kill it to open the chest; then the camp goes quiet for a while, with a timer ring on the ground.', 'Your map remembers a camp\'s quiet time only if you saw it.'] },
@@ -537,6 +555,44 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
   $('restart').onclick = () => window.launcher.installUpdate();
   $('check').onclick = () => window.launcher.checkUpdates();
 }
+</script>
+<script>
+/* the launcher's key art, drawn in code: a dusk sky under a blood moon, mountain ridges, a palisade fort on its hill, pines and drifting embers */
+(function scene() {
+  let sd = 1337; const R = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; };
+  const ridge = (y0, amp, step, rough) => { let d = 'M0 620 L0 ' + y0; let y = y0; for (let x = 0; x <= 800; x += step) { y = y0 + Math.sin(x / 90 + y0) * amp * 0.5 + (R() - 0.5) * amp * rough; d += ` L${x} ${y.toFixed(1)}`; } return d + ' L800 620 Z'; };
+  const el = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg', mk = (tag, a, parent) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); (parent || null) && parent.appendChild(e); return e; };
+  // stars in the upper sky, fainter toward the horizon
+  for (let i = 0; i < 140; i++) { const y = Math.pow(R(), 1.6) * 330; mk('circle', { cx: (R() * 800).toFixed(1), cy: y.toFixed(1), r: (R() * 1.1 + 0.25).toFixed(2), opacity: (0.85 - y / 420 * R()).toFixed(2) }, el('stars')); }
+  // jagged far mountains with pale snow on the peaks
+  let d = 'M0 620 L0 360', pk = []; let x = 0; while (x < 800) { const w = 40 + R() * 70, h = 250 + R() * 110; pk.push([x + w / 2, h]); d += ` L${(x + w / 2).toFixed(0)} ${h.toFixed(0)} L${(x + w).toFixed(0)} ${(330 + R() * 50).toFixed(0)}`; x += w; } el('far').setAttribute('d', d + ' L800 620 Z');
+  el('farSnow').setAttribute('d', pk.filter(p => p[1] < 320).map(([px, py]) => `M${px - 14} ${py + 22} L${px} ${py} L${px + 14} ${py + 22} L${px + 5} ${py + 17} L${px} ${py + 24} L${px - 6} ${py + 16} Z`).join(' '));
+  el('mid').setAttribute('d', ridge(430, 34, 20, 0.5));
+  // the fort: a hill, a ring of pointed stakes, two gate towers, a watchtower with a flag, braziers
+  const fort = el('fort'), fx = 545, fy = 418;
+  mk('path', { d: `M${fx - 170} 470 Q${fx - 90} ${fy - 6} ${fx} ${fy - 10} Q${fx + 90} ${fy - 6} ${fx + 170} 470 Z`, fill: '#140c10' }, fort);
+  let stakes = ''; for (let sx = fx - 112; sx <= fx + 112; sx += 7) { const top = fy - 30 - (Math.abs(sx - fx) < 18 ? -12 : 0) - R() * 3, base = fy - 4 + Math.pow((sx - fx) / 112, 2) * 14; if (Math.abs(sx - fx) < 14) continue; stakes += `M${sx} ${base} L${sx} ${top + 6} L${sx + 3} ${top} L${sx + 6} ${top + 6} L${sx + 6} ${base} Z `; }
+  mk('path', { d: stakes, fill: '#0e080b' }, fort);
+  for (const gx of [fx - 24, fx + 18]) { mk('rect', { x: gx, y: fy - 56, width: 10, height: 52, fill: '#0e080b' }, fort); mk('polygon', { points: `${gx - 4},${fy - 56} ${gx + 5},${fy - 70} ${gx + 14},${fy - 56}`, fill: '#0e080b' }, fort); }
+  const tx = fx + 70; mk('rect', { x: tx, y: fy - 92, width: 14, height: 80, fill: '#0e080b' }, fort); mk('rect', { x: tx - 5, y: fy - 98, width: 24, height: 8, fill: '#0e080b' }, fort); mk('polygon', { points: `${tx - 7},${fy - 98} ${tx + 7},${fy - 118} ${tx + 21},${fy - 98}`, fill: '#0e080b' }, fort);
+  mk('rect', { x: tx + 6.5, y: fy - 140, width: 1.6, height: 24, fill: '#0e080b' }, fort); const fl = mk('g', { transform: `translate(${tx + 8} ${fy - 139})` }, fort); mk('path', { id: 'flag', d: 'M0 0 L20 3 L17 7 L20 11 L0 12 Z', fill: '#8a1e16' }, fl);
+  for (const [bx, by] of [[fx - 40, fy - 20], [fx + 34, fy - 18], [tx + 7, fy - 104]]) { mk('circle', { cx: bx, cy: by, r: 16, fill: 'url(#fire)', class: 'flame' }, fort); mk('circle', { cx: bx, cy: by, r: 1.8, fill: '#ffd28a' }, fort); }
+  el('near').setAttribute('d', ridge(520, 26, 16, 0.6));
+  // pines: dark spires along the foreground, bigger toward the edges
+  const pines = el('pines'); const pine = (px, py, h) => { let p = ''; const w = h * 0.36; for (let k = 0; k < 4; k++) { const ty = py - h + k * h * 0.2, bw = w * (0.45 + k * 0.2); p += `M${px} ${ty} L${px - bw} ${ty + h * 0.32} L${px + bw} ${ty + h * 0.32} Z `; } p += `M${px - h * 0.03} ${py} L${px - h * 0.03} ${py - h * 0.12} L${px + h * 0.03} ${py - h * 0.12} L${px + h * 0.03} ${py} Z`; mk('path', { d: p }, pines); };
+  for (let i = 0; i < 46; i++) { const px = R() * 800, edge = Math.min(px, 800 - px) / 400, h = 50 + (1 - edge) * 130 * (0.6 + R() * 0.6); if (px > 420 && px < 680 && h < 130) continue; pine(px, 600 - edge * 70 + R() * 20, h); }
+  // embers rising from the fires below
+  const cv = el('embers'), cx = cv.getContext('2d'), E = []; let W = 0, H = 0; const fit = () => { W = cv.width = cv.clientWidth; H = cv.height = cv.clientHeight; }; fit(); addEventListener('resize', fit);
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const spawn = () => ({ x: Math.random() * W, y: H + 10, vx: (Math.random() - 0.5) * 12, vy: -(18 + Math.random() * 40), life: 0, max: 5 + Math.random() * 7, r: 0.8 + Math.random() * 1.8 });
+  for (let i = 0; i < 60; i++) { const e = spawn(); e.y = Math.random() * H; e.life = Math.random() * e.max; E.push(e); }
+  let last = performance.now();
+  const frame = now => { const dt = Math.min(0.05, (now - last) / 1000); last = now; cx.clearRect(0, 0, W, H);
+    for (const e of E) { e.life += dt; e.vx += (Math.random() - 0.5) * 30 * dt; e.x += e.vx * dt; e.y += e.vy * dt; if (e.life > e.max || e.y < -10) Object.assign(e, spawn());
+      const a = Math.sin(Math.PI * e.life / e.max); cx.fillStyle = `rgba(255,${140 + (e.r * 30) | 0},60,${(a * 0.8).toFixed(2)})`; cx.beginPath(); cx.arc(e.x, e.y, e.r, 0, Math.PI * 2); cx.fill(); }
+    if (!still) requestAnimationFrame(frame); };
+  requestAnimationFrame(frame);
+})();
 </script>
 </body>
 </html>

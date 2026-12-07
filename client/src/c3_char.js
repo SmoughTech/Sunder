@@ -188,7 +188,7 @@ class Character {
       if (this.gu.t >= 1) { this.state = 'active'; this.gu = null; }
     } else if (this.state === 'ragdoll') {
       this.ragT -= dt;
-      if (this.downed && this.alive) { this.writheT -= dt; if (this.writheT < 0) { this.writheT = rand(0.3, 0.9); this.rag.impulse([pick(['haL', 'haR', 'headTop', 'ftL', 'ftR'])], new V3(rand(-2, 2), rand(1, 3), rand(-2, 2))); if (Math.random() < 0.4) SFX.scream(this.joints.neck, this.voice * 0.9); } }
+      if (this.downed && this.alive) { this.writheT -= dt; if (this.writheT < 0) { this.writheT = rand(0.3, 0.9); this.rag.impulse([pick(['haL', 'haR', 'headTop', 'ftL', 'ftR'])], new V3(rand(-2, 2), rand(1, 3), rand(-2, 2))); if (Math.random() < 0.4) SFX.scream(this.joints.neck, this.voice * 0.9, this.race); } }
       if (!this.downed && this.alive && this.ragT <= 0 && (this.rag.asleep || this.ragT < -1.2)) this.getUp();
     } else if (this.state === 'dead') { this.deadT += dt; }
     this.effects(dt);
@@ -503,7 +503,7 @@ class Character {
   }
   updateCombat(dt) {
     const c = this.combat; c.t += dt; const wt = this.wtype(); const sp = wt === 'melee' ? this.mainDef.speed : 1.7;
-    if (c.st === 'windup' && c.t >= c.dur) { c.st = 'strike'; c.t = 0; c.dur = (wt === 'fists' ? 0.12 : 0.17) / sp; c.hit.clear(); this.bladePrev.ok = false; SFX.swing(this.pos, sp < 0.9); if (!this.isPlayer && this.team !== 'civ') SFX.grunt(this.pos, this.voice); }
+    if (c.st === 'windup' && c.t >= c.dur) { c.st = 'strike'; c.t = 0; c.dur = (wt === 'fists' ? 0.12 : 0.17) / sp; c.hit.clear(); this.bladePrev.ok = false; SFX.swing(this.pos, sp < 0.9); if (!this.isPlayer && this.team !== 'civ') SFX.grunt(this.pos, this.voice, this.race); }
     else if (c.st === 'strike' && c.t >= c.dur) { c.st = 'recover'; c.t = 0; c.dur = 0.3 / sp; }
     else if (c.st === 'recover' && c.t >= c.dur) { c.st = 'idle'; c.t = 0; }
     else if (c.st === 'stagger' && c.t >= c.dur) { c.st = 'idle'; c.t = 0; }
@@ -599,8 +599,8 @@ class Character {
   /* ---------- damage states ---------- */
   pain(eff) {
     if (!this.alive) return;
-    if (this.team === 'civ') { if (Math.random() < 0.8) SFX.scream(this.joints.neck, this.voice); }
-    else SFX.grunt(this.joints.neck, this.voice);
+    if (this.team === 'civ') { if (Math.random() < 0.8) SFX.scream(this.joints.neck, this.voice, this.race); }
+    else SFX.grunt(this.joints.neck, this.voice, this.race);
     if (this.isPlayer) { painFlash(clamp(eff / 30, 0.25, 1)); G.shake = Math.max(G.shake, 0.15); }
   }
   makeRagdoll() {
@@ -614,7 +614,7 @@ class Character {
     if (this.frozen > 0) this.unfreeze();
     this.makeRagdoll(); if (imp) this.rag.impulseAll(imp, n => /^(kn|ft|to)/.test(n) ? 0.25 : 1);
     this.state = 'ragdoll'; this.ragT = rand(1.4, 2.4); this.combat.st = 'idle'; this.drawing = false; this.cower = false; this.kickT = -1; this.setCarry(null);
-    SFX.grunt(this.joints.neck, this.voice);
+    SFX.grunt(this.joints.neck, this.voice, this.race);
   }
   getUp() {
     const R = this.rag; const pel = R.pts.pelvis.p, nk = R.pts.neck.p;
@@ -635,7 +635,7 @@ class Character {
     if (this.net) { this.setCarry(null); if (this.weaponObj) { this.scene.remove(this.weaponObj); this.weaponObj = null; } if (this.offObj) { this.scene.remove(this.offObj); this.offObj = null; } }
     else this.dropMain(); if (!this.net) this.dropOff();
     if (killer && killer.isPlayer && !this.isPlayer) G.kills++;
-    if (this.team === 'civ') SFX.scream(this.joints.neck, this.voice * 1.1); else SFX.grunt(this.joints.neck, this.voice * 0.8);
+    if (this.team === 'civ') SFX.scream(this.joints.neck, this.voice * 1.1, this.race); else SFX.grunt(this.joints.neck, this.voice * 0.8, this.race);
     if (this.ring) { this.scene.remove(this.ring); this.ring = null; } if (this.tele) this.tele.visible = false;
     G.events.push({ pos: this.joints.pelvis.clone(), r: 18, t: G.time, type: 'violence' });
     if (!this.net) { if (!this.isPlayer && (killer && killer.isPlayer)) feed(`${this.name} killed`); if (this.isPlayer) onPlayerDeath(); }
@@ -673,7 +673,7 @@ class Character {
       if (piece === 'head') this.die(attacker, null, null);
       else if (piece.startsWith('leg') || piece.startsWith('shin')) {
         if (this.state === 'active') this.knockdown(imp.clone().multiplyScalar(0.4));
-        this.downed = true; this.bleed = Math.max(this.bleed, this.hp / rand(3.5, 6)); SFX.scream(cp, this.voice);
+        this.downed = true; this.bleed = Math.max(this.bleed, this.hp / rand(3.5, 6)); SFX.scream(cp, this.voice, this.race);
       } else { this.bleed += 2.5; this.pain(40); if (this.ai && this.ai.onMaimed) this.ai.onMaimed(); }
     }
     if (this.isPlayer) UI.refresh();

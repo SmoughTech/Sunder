@@ -139,9 +139,32 @@ const SFX = {
     this.ctx = new C(); this.out = this.ctx.createGain(); this.master = this.ctx.createGain(); this.stepBus = this.ctx.createGain(); this.master.connect(this.out); this.stepBus.connect(this.out);
     const comp = this.ctx.createDynamicsCompressor(); this.out.connect(comp); comp.connect(this.ctx.destination); this.applyVolumes();
     const len = this.ctx.sampleRate; const b = this.ctx.createBuffer(1, len, this.ctx.sampleRate); const d = b.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1; this.nb = b;
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1; this.nb = b; this.loadBanks();
   },
-  vols: { master: 0.8, fx: 0.7, steps: 0.6 },
+  /* recorded sounds: banks of variants decoded from sfx.js; every effect below tries them first and falls back to synthesis */
+  banks: {}, lastIdx: {}, loading: false,
+  loadBanks() {
+    if (this.loading || !window.SUNDER_SFX || !this.ctx) return; this.loading = true;
+    for (const [k, list] of Object.entries(window.SUNDER_SFX)) { const B = this.banks[k] = [];
+      for (const b64 of list) { try { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); const pr = this.ctx.decodeAudioData(u.buffer, buf => B.push(buf), () => { }); if (pr && pr.catch) pr.catch(() => { }); } catch (e) { } } }
+  },
+  /* left/right placement from where the sound is relative to the camera */
+  panOf(pos) { if (!pos || !G.camTarget) return 0; const cy = G.camYaw || 0, dx = pos.x - G.camTarget.x, dz = pos.z - G.camTarget.z; return clamp((dx * Math.cos(cy) - dz * Math.sin(cy)) / 14, -0.85, 0.85); },
+  play(k, pos, o) {
+    const c = this.ctx; if (!c || this.muted) return false; const B = this.banks[k]; if (!B || !B.length) return false; o = o || {};
+    const d = pos && G.camTarget ? pos.distanceTo(G.camTarget) : 0, v = (o.v != null ? o.v : 0.6) * (pos ? clamp(1.15 - d / (o.range || 30), 0, 1) : 1); if (v < 0.01) return true;
+    let i = Math.floor(Math.random() * B.length); if (B.length > 1 && i === this.lastIdx[k]) i = (i + 1) % B.length; this.lastIdx[k] = i;
+    const s = c.createBufferSource(); s.buffer = B[i]; s.playbackRate.value = (o.rate || 1) * (1 + (Math.random() * 2 - 1) * (o.jit != null ? o.jit : 0.07));
+    const g = c.createGain(); g.gain.value = v; s.connect(g); const bus = o.bus === 'step' ? this.stepBus : this.master; const pn = this.panOf(pos);
+    if (pn && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pn; g.connect(p); p.connect(bus); } else g.connect(bus);
+    s.start(); return true;
+  },
+  /* what's underfoot: snow in the Rime, boards on floors, cobbles in walled places, grass or dirt elsewhere */
+  surface(p) {
+    if (!p) return 'step_dirt'; const gh = GH(p.x, p.z); if (p.y > gh + 0.12) return 'step_wood'; if (p.x > SHARED.DUN.x) return 'step_stone'; if (SHARED.settlementAt && SHARED.settlementAt(p.x, p.z, 0)) return 'step_dirt';
+    const b = SHARED.BIOMES && SHARED.BIOMES[SHARED.biomeAt(p.x, p.z)]; if (b && (b.id === 'snow')) return 'step_snow'; if (b && (b.id === 'badlands' || b.id === 'ash')) return 'step_dirt'; return 'step_grass';
+  },
+  vols: { master: 0.8, fx: 0.7, steps: 0.6, music: 0.55, amb: 0.6 },
   applyVolumes() { if (!this.ctx) return; this.out.gain.value = this.vols.master; this.master.gain.value = this.vols.fx * 0.7; this.stepBus.gain.value = this.vols.steps * 0.9; },
   vol(pos) { if (!pos) return 1; const d = pos.distanceTo(G.camTarget); return clamp(1.15 - d / 30, 0, 1); },
   ok(name, gap) { const t = performance.now(); if (this.last[name] && t - this.last[name] < gap) return false; this.last[name] = t; return true; },
@@ -160,31 +183,32 @@ const SFX = {
     const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + (o.a || 0.005)); g.gain.exponentialRampToValueAtTime(0.0001, t + o.dur);
     os.connect(g); g.connect(this.master); os.start(t); os.stop(t + o.dur + 0.05);
   },
-  swing(p, heavy) { if (!this.ok('sw', 30)) return; this.noise({ dur: heavy ? 0.32 : 0.2, f: heavy ? 450 : 900, f2: heavy ? 1300 : 2600, q: 1.2, v: 0.22, pos: p }); },
-  hit(p, big) { this.noise({ dur: 0.12, f: 220, q: 0.8, v: big ? 0.7 : 0.5, type: 'lowpass', pos: p }); this.tone({ f: big ? 90 : 130, f2: 40, dur: 0.15, v: 0.4, pos: p }); },
-  squish(p) { if (!this.ok('sq', 40)) return; this.noise({ dur: 0.28, f: 650, f2: 160, q: 2, v: 0.55, pos: p }); this.noise({ dur: 0.2, f: 1500, f2: 400, q: 3, v: 0.25, pos: p, a: 0.03 }); },
-  clang(p) { if (!this.ok('clang', 40)) return; const b = rand(900, 1400); [1, 2.76, 5.4].forEach((m, i) => this.tone({ f: b * m, dur: 0.5 / (i + 1), v: 0.16 / (i + 1), type: 'triangle', pos: p })); this.noise({ dur: 0.08, f: 4000, q: 1, v: 0.3, pos: p }); },
+  swing(p, heavy) { if (!this.ok('sw', 30)) return; if (this.play(heavy ? 'swing_heavy' : 'swing', p, { v: heavy ? 0.42 : 0.38 })) return; this.noise({ dur: heavy ? 0.32 : 0.2, f: heavy ? 450 : 900, f2: heavy ? 1300 : 2600, q: 1.2, v: 0.22, pos: p }); },
+  hit(p, big) { if (this.play(big ? 'hit_big' : 'hit', p, { v: big ? 0.8 : 0.65 })) return; this.noise({ dur: 0.12, f: 220, q: 0.8, v: big ? 0.7 : 0.5, type: 'lowpass', pos: p }); this.tone({ f: big ? 90 : 130, f2: 40, dur: 0.15, v: 0.4, pos: p }); },
+  squish(p) { if (!this.ok('sq', 40)) return; if (this.play('squish', p, { v: 0.55 })) return; this.noise({ dur: 0.28, f: 650, f2: 160, q: 2, v: 0.55, pos: p }); this.noise({ dur: 0.2, f: 1500, f2: 400, q: 3, v: 0.25, pos: p, a: 0.03 }); },
+  clang(p) { if (!this.ok('clang', 40)) return; if (this.play('clang', p, { v: 0.5 })) return; const b = rand(900, 1400); [1, 2.76, 5.4].forEach((m, i) => this.tone({ f: b * m, dur: 0.5 / (i + 1), v: 0.16 / (i + 1), type: 'triangle', pos: p })); this.noise({ dur: 0.08, f: 4000, q: 1, v: 0.3, pos: p }); },
   twang(p) { this.tone({ f: 190, f2: 120, dur: 0.25, v: 0.25, type: 'triangle', pos: p }); this.noise({ dur: 0.15, f: 2500, f2: 800, q: 2, v: 0.15, pos: p }); },
-  thunk(p) { if (!this.ok('th', 30)) return; this.noise({ dur: 0.07, f: 400, q: 1, v: 0.35, pos: p }); this.tone({ f: 220, f2: 110, dur: 0.08, v: 0.2, pos: p }); },
+  thunk(p) { if (!this.ok('th', 30)) return; if (this.play('thunk', p, { v: 0.5 })) return; this.noise({ dur: 0.07, f: 400, q: 1, v: 0.35, pos: p }); this.tone({ f: 220, f2: 110, dur: 0.08, v: 0.2, pos: p }); },
   boom(p) { this.noise({ dur: 1.3, f: 500, f2: 50, q: 0.7, v: 1.0, type: 'lowpass', pos: p, a: 0.01 }); this.tone({ f: 70, f2: 28, dur: 0.9, v: 0.6, pos: p }); },
   zap(p) { for (let i = 0; i < 3; i++) this.noise({ dur: 0.25, f: 3000 + i * 1500, f2: 600, q: 4, v: 0.22, pos: p }); this.tone({ f: 120, f2: 60, dur: 0.3, v: 0.2, type: 'sawtooth', pos: p }); },
   fire(p) { this.noise({ dur: 0.5, f: 300, f2: 900, q: 0.6, v: 0.3, pos: p, a: 0.05 }); },
   frost(p) { this.noise({ dur: 0.3, f: 5000, f2: 2000, q: 5, v: 0.2, pos: p }); this.tone({ f: 1800, f2: 2600, dur: 0.2, v: 0.08, pos: p }); },
   shatter(p) { for (let i = 0; i < 4; i++) this.tone({ f: rand(2000, 5000), dur: 0.3, v: 0.08, type: 'triangle', pos: p }); this.noise({ dur: 0.4, f: 5000, q: 1, v: 0.4, pos: p }); },
-  whoosh(p) { this.noise({ dur: 0.5, f: 200, f2: 1300, q: 0.8, v: 0.5, pos: p, a: 0.05 }); },
-  chop(p) { if (!this.ok('chop', 40)) return; this.noise({ dur: 0.09, f: 900, q: 1.5, v: 0.45, pos: p }); this.tone({ f: 260, f2: 140, dur: 0.07, v: 0.25, type: 'triangle', pos: p }); },
-  clink(p) { if (!this.ok('clink', 40)) return; this.tone({ f: rand(1800, 2600), dur: 0.12, v: 0.15, type: 'triangle', pos: p }); this.noise({ dur: 0.05, f: 3500, q: 2, v: 0.25, pos: p }); },
-  thud(p, big) { this.noise({ dur: big ? 0.7 : 0.15, f: big ? 180 : 300, f2: big ? 60 : 120, q: 0.8, v: big ? 0.9 : 0.4, type: 'lowpass', pos: p }); if (big) this.tone({ f: 60, f2: 30, dur: 0.6, v: 0.5, pos: p }); },
-  click(p) { this.tone({ f: 600, f2: 300, dur: 0.06, v: 0.25, type: 'square', pos: p }); },
-  step(p) { if (!this.ok('step', 70)) return; this.noise({ dur: 0.05, f: 260, q: 1, v: 0.07, type: 'lowpass', pos: p, bus: 'step' }); },
-  roll(p) { this.noise({ dur: 0.35, f: 300, f2: 120, q: 0.7, v: 0.3, type: 'lowpass', pos: p, a: 0.04, bus: 'step' }); this.noise({ dur: 0.25, f: 900, f2: 400, q: 1, v: 0.12, pos: p, a: 0.03 }); },
-  climb(p) { this.noise({ dur: 0.18, f: 500, f2: 250, q: 1, v: 0.18, pos: p, bus: 'step' }); this.tone({ f: 150, f2: 110, dur: 0.12, v: 0.08, pos: p }); },
+  whoosh(p) { if (this.play('swing_heavy', p, { v: 0.5, rate: 0.7 })) return; this.noise({ dur: 0.5, f: 200, f2: 1300, q: 0.8, v: 0.5, pos: p, a: 0.05 }); },
+  chop(p) { if (!this.ok('chop', 40)) return; if (this.play('chop', p, { v: 0.6 })) return; this.noise({ dur: 0.09, f: 900, q: 1.5, v: 0.45, pos: p }); this.tone({ f: 260, f2: 140, dur: 0.07, v: 0.25, type: 'triangle', pos: p }); },
+  clink(p) { if (!this.ok('clink', 40)) return; if (this.play('mine', p, { v: 0.6 })) return; this.tone({ f: rand(1800, 2600), dur: 0.12, v: 0.15, type: 'triangle', pos: p }); this.noise({ dur: 0.05, f: 3500, q: 2, v: 0.25, pos: p }); },
+  thud(p, big) { if (this.play(big ? 'thud_big' : 'thud', p, { v: big ? 0.85 : 0.5, rate: big ? 0.75 : 1 })) { if (big) this.tone({ f: 60, f2: 30, dur: 0.6, v: 0.35, pos: p }); return; } this.noise({ dur: big ? 0.7 : 0.15, f: big ? 180 : 300, f2: big ? 60 : 120, q: 0.8, v: big ? 0.9 : 0.4, type: 'lowpass', pos: p }); if (big) this.tone({ f: 60, f2: 30, dur: 0.6, v: 0.5, pos: p }); },
+  click(p) { if (this.play('ui_click', p, { v: 0.35, jit: 0.02 })) return; this.tone({ f: 600, f2: 300, dur: 0.06, v: 0.25, type: 'square', pos: p }); },
+  step(p) { if (!this.ok('step', 70)) return; if (this.play(this.surface(p), p, { v: 0.22, bus: 'step', jit: 0.12, range: 22 })) return; this.noise({ dur: 0.05, f: 260, q: 1, v: 0.07, type: 'lowpass', pos: p, bus: 'step' }); },
+  roll(p) { if (this.play('cloth', p, { v: 0.5, bus: 'step' })) return; this.noise({ dur: 0.35, f: 300, f2: 120, q: 0.7, v: 0.3, type: 'lowpass', pos: p, a: 0.04, bus: 'step' }); this.noise({ dur: 0.25, f: 900, f2: 400, q: 1, v: 0.12, pos: p, a: 0.03 }); },
+  climb(p) { if (this.play('cloth', p, { v: 0.35, bus: 'step', rate: 0.9 })) return; this.noise({ dur: 0.18, f: 500, f2: 250, q: 1, v: 0.18, pos: p, bus: 'step' }); this.tone({ f: 150, f2: 110, dur: 0.12, v: 0.08, pos: p }); },
   dodge(p) { this.noise({ dur: 0.22, f: 1600, f2: 3200, q: 2, v: 0.18, pos: p }); },
-  heal(p) { [523, 659, 784].forEach((f, i) => setTimeout(() => this.tone({ f, dur: 0.35, v: 0.09, type: 'sine', pos: p }), i * 70)); this.noise({ dur: 0.5, f: 4000, f2: 7000, q: 6, v: 0.06, pos: p, a: 0.1 }); },
-  wrap(p) { this.noise({ dur: 0.4, f: 2200, f2: 1400, q: 1.5, v: 0.1, pos: p, a: 0.1 }); },
-  pickup() { this.tone({ f: 500, f2: 900, dur: 0.12, v: 0.2, type: 'triangle' }); },
-  scream(p, pitch) {
-    const c = this.ctx; if (!c || this.muted || !this.ok('scream', 260)) return; const v = 0.2 * this.vol(p); if (v < 0.01) return;
+  heal(p) { if (this.play('magic', p, { v: 0.4, jit: 0.03 })) return; [523, 659, 784].forEach((f, i) => setTimeout(() => this.tone({ f, dur: 0.35, v: 0.09, type: 'sine', pos: p }), i * 70)); this.noise({ dur: 0.5, f: 4000, f2: 7000, q: 6, v: 0.06, pos: p, a: 0.1 }); },
+  wrap(p) { if (this.play('cloth', p, { v: 0.3, rate: 1.2 })) return; this.noise({ dur: 0.4, f: 2200, f2: 1400, q: 1.5, v: 0.1, pos: p, a: 0.1 }); },
+  pickup() { if (this.play('pickup', null, { v: 0.45 })) return; this.tone({ f: 500, f2: 900, dur: 0.12, v: 0.2, type: 'triangle' }); },
+  scream(p, pitch, race) {
+    if (!this.ok('scream', 260)) return; { const vb = this.voiceBank(race, true); if (this.play(vb, p, { v: 0.45, rate: vb === 'hurt' || vb === 'scream' ? (pitch || 500) / 520 : 1 })) return; }
+    const c = this.ctx; if (!c || this.muted) return; const v = 0.2 * this.vol(p); if (v < 0.01) return;
     const t = c.currentTime, dur = rand(0.5, 1.0), base = pitch * rand(0.9, 1.15);
     const os = c.createOscillator(); os.type = 'sawtooth';
     os.frequency.setValueAtTime(base * 0.8, t); os.frequency.linearRampToValueAtTime(base * 1.5, t + dur * 0.25); os.frequency.linearRampToValueAtTime(base * 0.9, t + dur);
@@ -195,7 +219,8 @@ const SFX = {
     os.connect(f1); os.connect(f2); f1.connect(g); f2.connect(g); g.connect(this.master);
     os.start(t); lfo.start(t); os.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05);
   },
-  grunt(p, pitch) { if (!this.ok('grunt', 120)) return; this.tone({ f: pitch * 0.5, f2: pitch * 0.32, dur: 0.18, v: 0.16, type: 'sawtooth', pos: p }); }
+  voiceBank(race, hurt) { return race === 'zombie' || race === 'undead' ? 'zombie' : race === 'ghost' || race === 'spectre' || race === 'wraith' ? 'shade' : race === 'abomination' || race === 'giant' || race === 'troglodyte' ? 'ogre' : race === 'orc' ? 'troll' : hurt ? 'hurt' : 'grunt'; },
+  grunt(p, pitch, race) { if (!this.ok('grunt', 120)) return; { const vb = this.voiceBank(race, false); if (this.play(vb, p, { v: 0.3, rate: vb === 'grunt' ? (pitch || 500) / 520 : 1 })) return; } this.tone({ f: pitch * 0.5, f2: pitch * 0.32, dur: 0.18, v: 0.16, type: 'sawtooth', pos: p }); }
 };
 
 /* ================= INPUT ================= */

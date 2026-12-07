@@ -194,7 +194,7 @@ function onMagicEvent(e) {
     case 'freeze': { const t = Net.chars.get(e.t); if (!t) return true; if (e.on) { if (t.c.frozen <= 0) t.c.freeze(999); SFX.frost(t.c.joints.pelvis); if (e.t === Net.myId) painFlash(0.4); } else t.c.unfreeze(); return true; }
     case 'shatter': { const t = Net.chars.get(e.t); if (t && !t.c.gone) { t.c.lastHitBy = null; t.c.shatter(new V3(e.dx, 0, e.dz)); } return true; }
     case 'char': { const t = Net.chars.get(e.t); if (t) t.c.applyCharred(); return true; }
-    case 'heavy': { const t = Net.chars.get(e.id); if (t) { SFX.swing(t.c.pos, true); SFX.grunt(t.c.joints.neck, t.c.voice); } return true; }
+    case 'heavy': { const t = Net.chars.get(e.id); if (t) { SFX.swing(t.c.pos, true); SFX.grunt(t.c.joints.neck, t.c.voice, t.c.race); } return true; }
     case 'feint': { const t = Net.chars.get(e.id); if (t) SFX.noise({ dur: 0.12, f: 1200, f2: 500, q: 1, v: 0.15, pos: t.c.pos }); return true; }
   }
   return false;

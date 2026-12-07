@@ -1542,8 +1542,10 @@ function start(opts = {}) {
   let terrainNav = null;
   function navTerrain() {
     const T = new Uint8Array(NN), n = NAV.n, c = NAV.cell;
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = (i + 0.5) * c - HALF, z = (j + 0.5) * c - HALF; if (S.waterDepth(x, z) > 0.95 || S.slopeAt(x, z) > S.MAX_SLOPE * 0.9) T[j * n + i] = 1; }
-    return T;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = (i + 0.5) * c - HALF, z = (j + 0.5) * c - HALF; if (S.waterDepth(x, z) > 0.95 || S.slopeAt(x, z) > S.MAX_SLOPE * 0.85) T[j * n + i] = 1; }
+    // grow cliffs by a cell so paths keep a body's width away from their edges
+    const G = new Uint8Array(T); for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) { const k = j * n + i; if (T[k] || S.waterDepth((i + 0.5) * c - HALF, (j + 0.5) * c - HALF) > 0.95) continue; if (T[k - 1] || T[k + 1] || T[k - n] || T[k + n]) { const x = (i + 0.5) * c - HALF, z = (j + 0.5) * c - HALF; if (S.slopeAt(x, z) > 0.45) G[k] = 1; } }
+    return G;
   }
   function navBuild() {
     if (!terrainNav) terrainNav = navTerrain();
@@ -1739,8 +1741,17 @@ function start(opts = {}) {
       this.scanT -= dt; if (!this.target && this.scanT <= 0) { this.scanT = 0.6; let best = null, bd = 9; for (const e of W.chars.values()) { if (!e.alive || e === c) continue; const hostile = (e.team === 'bandit' && !e.companion) || (e.sp === 'lion' && !e.owner && e.ai && e.ai.target && (e.ai.target === o || e.ai.target === c)); if (!hostile) continue; const d = Math.hypot(e.x - c.x, e.z - c.z); if (d < bd) { bd = d; best = e; } } this.target = best; }
       if (this.target) { const f = this.fighter; f.target = this.target; f.re = 1; f.update(dt); return; }
       setBlock(c, false); const d = Math.hypot(o.x - c.x, o.z - c.z);
-      if (d > 40) { const p = spawnPoint(o.x, o.z, 1.5, 3); c.x = p.x; c.z = p.z; ev({ k: 'tp', id: c.id }); return; }
-      if (!this.stay && d > 3) { pathSteer(c, this, o.x, o.z, d > 8 ? 4.3 : 2.2); c.faceYaw = Math.atan2(c.dx, c.dz); } else { c.dx = c.dz = 0; }
+      const catchUp = () => { const p = spawnPoint(o.x, o.z, 1.5, 3); ev({ k: 'zdust', x: r2(c.x), z: r2(c.z) }); c.x = p.x; c.z = p.z; c.y = c.gy = S.terrainH(p.x, p.z); c.vx = c.vz = 0; ev({ k: 'tp', id: c.id }); this.stuckT = 0; this.path = null; this.pathT = undefined; };
+      if (d > 40 || (o.x > S.DUN.x) !== (c.x > S.DUN.x)) return catchUp();
+      if (!this.stay && d > 3) {
+        // stuck on a cliff, a wall or a rock: try to go round, then slip back to the owner's side
+        this.chkT = (this.chkT || 0) + dt; if (this.chkT >= 0.8) { this.chkT = 0; if (this.chkD != null && this.chkD - d < 0.35) this.stuckT = (this.stuckT || 0) + 0.8; else this.stuckT = 0; this.chkD = d; }
+        if (this.sideT > 0) { this.sideT -= dt; steer(c, this.sdx, this.sdz, 2.6); c.faceYaw = Math.atan2(c.dx, c.dz); return; }
+        if (this.stuckT > 1.2 && !this.sided) { this.sided = true; const a = Math.atan2(o.x - c.x, o.z - c.z) + (Math.random() < 0.5 ? 1.6 : -1.6); this.sdx = Math.sin(a); this.sdz = Math.cos(a); this.sideT = 0.9; this.path = null; this.pathT = undefined; return; }
+        if (this.stuckT > 3.5 || (this.stuckT > 2 && !this.path && !losClear(c.x, c.z, o.x, o.z))) { this.sided = false; return catchUp(); }
+        if (this.stuckT < 0.2) this.sided = false;
+        pathSteer(c, this, o.x, o.z, d > 8 ? 4.3 : 2.2); c.faceYaw = Math.atan2(c.dx, c.dz);
+      } else { c.dx = c.dz = 0; this.stuckT = 0; }
     }
   }
   function spawnCompanion(owner, cm) {
@@ -2841,7 +2852,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); clearInterval(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { clearInterval(loop); save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { W_town: () => W.town, townOp, damagePost, stepTown, guardsAlive, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
+  return { stop, port, world: W, save, _debug: { CompanionAI, W_town: () => W.town, townOp, damagePost, stepTown, guardsAlive, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 
 module.exports = { start, VERSION };

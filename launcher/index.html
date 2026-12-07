@@ -113,6 +113,10 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
 {
   // Notes for builds already installed. New release notes come from the GitHub release text.
   const LOCAL_NOTES = [
+    { v: '0.46.0', items: [
+      'Recruited companions no longer get stuck on cliffs, walls and rocks. Paths keep a body\'s width away from cliff edges, a stuck companion first tries to step around the obstacle, and if it still can\'t get to you after a few seconds it slips back to your side.',
+      'Companions also follow you through portals into arenas and back out.',
+    ] },
     { v: '0.45.0', items: [
       'Labor: planks, metalwork and weapons now take real work at a station instead of a click. Crafting one of them places a job on the station (the button says Order and shows how many seconds of work it takes). Stand at the station and press F to work it; moving stops you. Working costs a little stamina.',
       'Sawhorse (new build: a log, 4 branches, 2 fiber): carry a log to it and press F to lay it on and start sawing. About 8 seconds of sawing gives 4 planks of that wood.',

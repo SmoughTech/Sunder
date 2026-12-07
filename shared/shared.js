@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 37;
+  const PROTOCOL = 38;
   const INV_SIZE = 24;
   const HALF = 500;           // world is 1000 x 1000 m
   const TC = { x: -380, z: 380 };   // the starter town, in the south-west corner
@@ -608,7 +608,7 @@
     centaur: [{ k: 'charge', t: 0.6, speed: 15, dur: 1.0, dmg: 32, cd: 8 }, { k: 'slam', r: 3.6, t: 1.1, dmg: 28, cd: 7 }, { k: 'volley', proj: 'arrow', n: 5, speed: 34, dmg: 22, spread: 0.12, cd: 9 }]
   };
   /* boss camps all over the map: the weaker kinds near the starter town, the worst ones far away */
-  const CAMP_BAND = { knight: [0.1, 0.4, 4], centaur: [0.28, 0.62, 3], minotaur: [0.4, 0.78, 3], giant: [0.5, 0.9, 3], eye: [0.6, 1, 3] };
+  const CAMP_BAND = { knight: [0.07, 0.2, 4], centaur: [0.22, 0.6, 3], minotaur: [0.4, 0.78, 3], giant: [0.5, 0.9, 3], eye: [0.6, 1, 3] };
   function genPOIs(seed) {
     const R = rng(seed + 991), out = []; const types = ['knight', 'minotaur', 'giant', 'eye', 'centaur'];
     for (const type of types) {

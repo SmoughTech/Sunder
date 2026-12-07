@@ -11,7 +11,7 @@ const { WEAPONS, ITEMS, CARRY, RECIPES, DIRS, MIRROR, HALF, TREE_TYPES, BUILDS, 
 const TOWN = S.genTown();
 const FORTS = S.genForts(), FORT = Object.fromEntries(FORTS.map(f => [f.id, f]));
 
-const VERSION = '0.50.0';
+const VERSION = '0.51.0';
 const TICK = 1 / 30, SNAP_EVERY = 2, VIEW = 70, MAX_PLAYERS = 64;
 const rand = (a, b) => a + Math.random() * (b - a);
 const randi = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
@@ -1938,7 +1938,7 @@ function start(opts = {}) {
 
   /* ---------------- boss camps ---------------- */
   const BOSS_RESPAWN = 900, CHEST_LIFE = 600;
-  const poiOut = p => ({ id: p.id, type: p.type, x: p.x, z: p.z, state: p.state, name: S.CAMPS[p.type].name });
+  const poiOut = p => ({ id: p.id, type: p.type, x: p.x, z: p.z, state: p.state, name: S.CAMPS[p.type].name, tier: p.tier || 1, wave: p.wave || 0, waves: campWaves(p), left: p.state === 'cool' || p.state === 'open' ? Math.max(0, Math.round(p.respawnAt - W.clock)) : 0, cd: campCool(p) });
   const rings = [];   // telegraphed area attacks waiting to land
   function addRing(owner, x, z, r, t, dmg, zap, fire) { rings.push({ owner, x, z, r, at: W.clock + t, dmg, zap, fire }); ev({ k: 'ring', x: r2(x), z: r2(z), r, t, zap: zap ? 1 : 0, fire: fire ? 1 : undefined }); }
   function stepRings() {
@@ -2015,32 +2015,59 @@ function start(opts = {}) {
       if (m.k === 'charge') { const L = Math.min(18, d + 4); this.cast = { k: 'charge', t: m.t, dx: ux, dz: uz, speed: m.speed, dur: m.dur, dmg: m.dmg }; ev({ k: 'tele', x: r2(c.x), z: r2(c.z), dx: r2(ux), dz: r2(uz), len: r2(Math.min(L, m.speed * m.dur)), w: r2(c.rad * 2 + 0.6), t: m.t }); }
     }
   }
+  /* camps fight in waves: walk up and they come at you, wave after wave by the camp's tier, then the boss with its guard;
+     kill the boss and the chest opens, then the camp lies quiet for a while (a timer ring shows how long) */
+  const CAMP_WAVES = { 1: 2, 2: 3, 3: 3, 4: 4, 5: 4 };
+  const TIER_POOL = { 1: ['bandit', 'bandit', 'archer'], 2: ['bandit', 'archer', 'mage'], 3: ['bandit', 'archer', 'mage', 'knight'], 4: ['archer', 'mage', 'knight', 'knight'], 5: ['knight', 'knight', 'mage', 'archer'] };
+  const campWaves = p => CAMP_WAVES[p.tier || 1] || 3, campCool = p => 480 + 120 * (p.tier || 1);
+  const playersNear = (x, z, r) => [...W.chars.values()].filter(c => c.kind === 'player' && c.alive && c.state !== 'dead' && Math.hypot(c.x - x, c.z - z) < r);
+  function campSpawn(poi, kind, a) { const x = poi.x + Math.cos(a) * rand(9, 13), z = poi.z + Math.sin(a) * rand(9, 13); const p = freeAt(x, z) !== null ? { x, z } : spawnPoint(poi.x, poi.z, 5, 12);
+    const m = scaleMob(spawnNpc(kind, p.x, p.z, { post: [poi.x, poi.z, a + Math.PI], route: null })); m.ai.leash = 45; m.ai.range = 32; m.poi = poi.id; poi.mobs.push(m.id); ev({ k: 'zdust', x: r2(p.x), z: r2(p.z), rise: 1 }); return m; }
+  function spawnWave(poi) {
+    poi.wave++; const C = S.CAMPS[poi.type], t = poi.tier || 1, n = Math.min(10, 2 + t + poi.wave), pool = TIER_POOL[t].concat(C.mobs); const a0 = rand(0, 6.28);
+    for (let i = 0; i < n; i++) campSpawn(poi, pick(pool), a0 + i / n * Math.PI * 2);
+    for (const p of playersNear(poi.x, poi.z, 50)) p.msg(`${C.name}: wave ${poi.wave} of ${campWaves(poi)} (${n})`, 'bad', 'wave');
+    ev({ k: 'poi', p: poiOut(poi) });
+  }
   function spawnBossAt(poi) {
     const C = S.CAMPS[poi.type], key = C.boss; let b;
     if (key === 'black_knight') { b = spawnNpc('knight', poi.x + 2, poi.z, null); b.name = 'The Black Knight'; b.maxHp = b.hp = 320; lookChanged(b); b.ai = new BossAI(b, poi, key); }
     else { const SP = SPECIES[key]; b = new Char({ kind: 'animal', name: SP.name, team: 'bandit', x: poi.x + 2, z: poi.z, hp: SP.hp, yaw: rand(-3, 3) }); b.sp = key; b.rad = SP.r; b.armed = false; b.y = S.terrainH(b.x, b.z); b.ai = new BossAI(b, poi, key); addChar(b); }
-    scaleMob(b); b.poi = poi.id; poi.bossId = b.id; poi.mobs = [];
-    C.mobs.forEach((kind, i) => { const a = i / C.mobs.length * Math.PI * 2, x = poi.x + Math.cos(a) * 6, z = poi.z + Math.sin(a) * 6; const p = freeAt(x, z) !== null ? { x, z } : spawnPoint(poi.x, poi.z, 4, 8); const m = scaleMob(spawnNpc(kind, p.x, p.z, { post: [p.x, p.z, a + Math.PI], route: null })); m.ai.leash = 24; m.ai.range = 14; m.poi = poi.id; poi.mobs.push(m.id); });
-    poi.state = 'locked'; ev({ k: 'poi', p: poiOut(poi) });
+    scaleMob(b); b.poi = poi.id; poi.bossId = b.id; ev({ k: 'zdust', x: r2(b.x), z: r2(b.z), rise: 1 });
+    const a0 = rand(0, 6.28); for (let i = 0; i < 2; i++) campSpawn(poi, pick(TIER_POOL[poi.tier || 1]), a0 + i * Math.PI);
+    poi.state = 'boss'; for (const p of playersNear(poi.x, poi.z, 50)) p.msg(`${b.name} comes out to fight!`, 'bad', 'wave'); ev({ k: 'poi', p: poiOut(poi) });
   }
   function poiBossDied(poi, killer) {
-    poi.state = 'open'; poi.respawnAt = W.clock + BOSS_RESPAWN; ev({ k: 'poi', p: poiOut(poi) });
-    const C = S.CAMPS[poi.type], drop = C.drop || SPECIES[C.boss].drop; const loot = [];
+    poi.state = 'open'; poi.respawnAt = W.clock + campCool(poi); ev({ k: 'poi', p: poiOut(poi) });
+    const C = S.CAMPS[poi.type], drop = C.drop || SPECIES[C.boss].drop; const loot = []; const t = poi.tier || 1;
     const boss = W.chars.get(poi.bossId); if (boss) lootBag(boss.x, boss.z, [{ id: drop, n: 1 }].concat(S.rollDrops(S.BOSS_BAG)), `${boss.name}'s loot`);
-    const pool = S.KITS.weapons.concat(S.KITS.armor); if (Math.random() < 0.5) loot.push({ id: pick(pool), n: 1 }); loot.push({ id: 'iron_bar', n: randi(3, 7) }); loot.push({ id: 'gold_coin', n: randi(20, 40) }); if (poi.type !== 'knight') loot.push({ id: pick(['rabbit_stew', 'vegetable_soup', 'bandage']), n: 2 });
+    const pool = S.KITS.weapons.concat(S.KITS.armor); if (Math.random() < 0.4 + 0.1 * t) loot.push({ id: pick(pool), n: 1 });
+    // the chest's metal gets better with the camp's tier
+    const bars = [['copper_bar', 'iron_bar'], ['iron_bar', 'bronze_bar'], ['steel_bar', 'iron_bar'], ['steel_bar', 'titanium_bar', 'mythril_bar'], ['mythril_bar', 'darksteel_bar', 'star_bar']][t - 1];
+    loot.push({ id: pick(bars), n: randi(2, 4) + t }); loot.push({ id: 'gold_coin', n: randi(20, 40) * t }); if (poi.type !== 'knight') loot.push({ id: pick(['rabbit_stew', 'vegetable_soup', 'bandage']), n: 2 });
     const ch = spawnItem('bag', poi.x, 0.3, poi.z, 0, 0, 0, null, true); ch.inv = loot; ch.chest = true; ch.label = C.name; ch.life = CHEST_LIFE; ch.ownerName = ''; ch.owner = ''; ch.ry = 0; W.events = W.events.filter(e => !(e.k === 'item' && e.i.id === ch.id)); ev({ k: 'item', i: itemOut(ch) });
-    nearbyMsg(poi.x, poi.z, 40, `The chest at the ${C.name.toLowerCase()} is unlocked!`, 'good');
+    nearbyMsg(poi.x, poi.z, 40, `The chest at the ${C.name.toLowerCase()} is unlocked! The camp will be quiet for ${Math.round(campCool(poi) / 60)} minutes.`, 'good');
   }
+  function campClear(poi) { for (const id of poi.mobs) { const m = W.chars.get(id); if (m) removeChar(m); } const b = poi.bossId && W.chars.get(poi.bossId); if (b) removeChar(b); poi.mobs = []; poi.bossId = 0; poi.wave = 0; }
   function stepPOIs() {
     for (const poi of W.pois || []) {
-      const b = poi.bossId && W.chars.get(poi.bossId);
-      if (poi.state === 'empty' || (poi.state === 'open' && W.clock >= poi.respawnAt)) {
-        let near = false; for (const c of W.chars.values()) if (c.kind === 'player' && Math.hypot(c.x - poi.x, c.z - poi.z) < 40) near = true;
-        if (!near) { for (const id of poi.mobs) { const m = W.chars.get(id); if (m) removeChar(m); } if (b) removeChar(b); spawnBossAt(poi); }
+      if (!poi.tier) poi.tier = S.tierAt(poi.x, poi.z); if (!poi.mobs) poi.mobs = [];
+      if (poi.state === 'empty' || poi.state === 'locked') poi.state = 'idle';
+      const alive = poi.mobs.map(id => W.chars.get(id)).filter(m => m && m.alive); poi.mobs = alive.map(m => m.id);
+      const near = playersNear(poi.x, poi.z, 30).length, around = playersNear(poi.x, poi.z, 70).length;
+      if (poi.state === 'open' || poi.state === 'cool') {
+        if (poi.state === 'open' && W.clock >= poi.respawnAt - campCool(poi) + CHEST_LIFE) { poi.state = 'cool'; ev({ k: 'poi', p: poiOut(poi) }); }
+        if (W.clock >= poi.respawnAt) { campClear(poi); poi.state = 'idle'; ev({ k: 'poi', p: poiOut(poi) }); }
         continue;
       }
-      if (poi.state === 'locked' && (!b || !b.alive) && !b) { poi.state = 'empty'; }
-      for (const id of poi.mobs) { const m = W.chars.get(id); if (m && m.alive && m.ai && m.ai.post && !m.ai.target && Math.hypot(m.x - m.ai.post[0], m.z - m.ai.post[1]) < 2) m.hp = Math.min(m.maxHp, m.hp + 2); }
+      if (poi.state === 'idle') { if (near) { campClear(poi); poi.state = 'fight'; poi.nextAt = W.clock + 2; poi.awayT = 0; ev({ k: 'poi', p: poiOut(poi) }); } continue; }
+      // a fight in progress: everyone left for a minute and the camp resets
+      if (!around) { poi.awayT = (poi.awayT || 0) + 2; if (poi.awayT > 60) { campClear(poi); poi.state = 'idle'; ev({ k: 'poi', p: poiOut(poi) }); } continue; } poi.awayT = 0;
+      if (poi.state === 'fight' && !alive.length) {
+        if (!poi.nextAt) poi.nextAt = W.clock + 5;
+        if (W.clock >= poi.nextAt) { poi.nextAt = 0; if (poi.wave < campWaves(poi)) spawnWave(poi); else spawnBossAt(poi); }
+      }
+      for (const m of alive) if (m.ai && m.ai.post && !m.ai.target && Math.hypot(m.x - m.ai.post[0], m.z - m.ai.post[1]) < 3) m.hp = Math.min(m.maxHp, m.hp + 2);
     }
   }
 

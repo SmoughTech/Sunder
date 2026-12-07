@@ -156,6 +156,34 @@ const Camps = {
       const chest = resourceModel('chest'); chest.scale.setScalar(1.3); const lock = new THREE.Group(); for (const x of [-0.25, 0.25]) lock.add(mk(box(0.05, 0.05, 0.9), mat(0x3a3a3e, { metal: 0.7 }), x, 0.5, 0)); lock.add(mk(box(0.16, 0.18, 0.08), mat(0x8a8a90, { metal: 0.8 }), 0, 0.42, 0.42)); chest.add(lock); g.add(chest);
       scene.add(g); c = { g, chest, poi: p }; this.list.set(p.id, c);
     }
-    c.poi = p; c.chest.visible = p.state !== 'open';
+    c.poi = p; c.at = performance.now() / 1000; c.chest.visible = p.state === 'idle' || p.state === 'fight' || p.state === 'boss' || p.state === 'empty' || p.state === 'locked';
+    if (p.state === 'open' || p.state === 'cool') this.ring(c); else if (c.ring) c.ring.visible = false;
+  },
+  /* the cooldown ring: a circle on the ground around the camp that empties as the camp's quiet time runs out, with the time in the middle */
+  ring(c) {
+    if (!c.ring) { c.cv = document.createElement('canvas'); c.cv.width = c.cv.height = 256; const tex = new THREE.CanvasTexture(c.cv); c.ring = new THREE.Mesh(new THREE.PlaneGeometry(26, 26), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })); c.ring.rotation.x = -Math.PI / 2; c.ring.position.set(c.poi.x, GH(c.poi.x, c.poi.z) + 0.25, c.poi.z); c.ring.renderOrder = 3; scene.add(c.ring); }
+    c.ring.visible = true; c.drawnSec = -1; this.drawRing(c);
+  },
+  leftOf(c) { return Math.max(0, (c.poi.left || 0) - (performance.now() / 1000 - (c.at || 0))); },
+  drawRing(c) {
+    const left = this.leftOf(c), sec = Math.ceil(left); if (sec === c.drawnSec) return; c.drawnSec = sec; const f = Math.min(1, left / (c.poi.cd || 600)); const x = c.cv.getContext('2d'); x.clearRect(0, 0, 256, 256);
+    x.lineWidth = 9; x.strokeStyle = 'rgba(10,8,6,0.5)'; x.beginPath(); x.arc(128, 128, 118, 0, Math.PI * 2); x.stroke();
+    x.lineWidth = 6; x.strokeStyle = 'rgba(243,217,152,0.85)'; x.beginPath(); x.arc(128, 128, 118, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f); x.stroke();
+    x.font = '600 26px Georgia, serif'; x.textAlign = 'center'; x.fillStyle = 'rgba(0,0,0,0.6)'; const t = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; x.fillText(t, 129, 51); x.fillStyle = '#f3d998'; x.fillText(t, 128, 50);
+    if (c.ring.material.map) c.ring.material.map.needsUpdate = true;
+  },
+  seen: null, seenKey: '',
+  /* the map only shows a camp's quiet time if you were there while it was quiet */
+  seenCool() { const key = (Explore.key || '') + '.camps'; if (this.seenKey !== key) { this.seenKey = key; try { this.seen = JSON.parse(localStorage.getItem(key) || '{}'); } catch (e) { this.seen = {}; } } return this.seen; },
+  update(dt) {
+    const me0 = me(); const S0 = this.seenCool(); let dirty = false, near = null;
+    for (const c of this.list.values()) {
+      if (c.ring && c.ring.visible) { this.drawRing(c); if (this.leftOf(c) <= 0) c.ring.visible = false; }
+      if (!me0) continue; const d = Math.hypot(c.poi.x - me0.pos.x, c.poi.z - me0.pos.z);
+      if (d < 45 && (c.poi.state === 'open' || c.poi.state === 'cool')) { const until = Date.now() + this.leftOf(c) * 1000; if (!S0[c.poi.id] || Math.abs(S0[c.poi.id] - until) > 3000) { S0[c.poi.id] = until; dirty = true; } }
+      if (d < 60 && (c.poi.state === 'fight' || c.poi.state === 'boss')) near = c;
+    }
+    if (dirty) try { localStorage.setItem(this.seenKey, JSON.stringify(S0)); } catch (e) { }
+    const el = $('waveTag'); if (near) { el.classList.remove('hidden'); el.textContent = `${near.poi.name} · tier ${near.poi.tier} · ${near.poi.state === 'boss' ? 'the boss is out!' : `wave ${near.poi.wave} of ${near.poi.waves}`}`; } else el.classList.add('hidden');
   }
 };

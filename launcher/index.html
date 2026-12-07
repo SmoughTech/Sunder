@@ -113,6 +113,15 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
 {
   // Notes for builds already installed. New release notes come from the GitHub release text.
   const LOCAL_NOTES = [
+    { v: '0.28.0', items: [
+      'Classes are now chosen when you make a character, right after the race. There are six, each with its own Z ability and card deck: Fighter (Second Wind), Rogue (Vanish), Ranger (Triple Shot: three full-strength arrows in a fan), Mage (Teleport), Paladin (Smite: a heavy holy blow with knockdown, double damage against undead, vampires and wolves), Cleric (Healing Circle: heals you and your allies standing in it for 6 s). Characters made before this pick their class at their first card draw as before.',
+      'Every race now has two abilities (X and T). New: Human Rally, Elf Fey Step, Dwarf Stubborn, Goblin Dirty Trick, Halfling Second Breakfast, Giant Boulder Toss, Centaur Rear Up, Reptilian Tail Whip, Frogman Tongue Lash (yanks someone up to 7 m away to you), Troglodyte Cave Rage, Undead Bone Chill (slows and weakens nearby enemies).',
+      'Frogman Leap now launches you about 7 m up and 12 m forward in a great arc, with no fall damage.',
+      'Centaurs are sturdier: +35 health and 5% less damage taken. Hits to the horse body count as body hits and can no longer cut a centaur in half.',
+      'Goblin and halfling capes (and every other race\'s) now sit on the shoulders and are sized to the body.',
+      'The character screen fits on screen without scroll bars, with race on the left and class and looks on the right.',
+      'Fix: name boxes could stop taking typing after deleting a character. Delete now asks you to click a second time instead of opening a pop-up.',
+    ] },
     { v: '0.27.0', items: [
       'Vampire Bite: you grab whoever is in front of you and hold them in place while you lunge into their neck (1 s). The bite lands partway through and heals you for all the damage it deals.',
       'Vampire Consume: you lift a fresh body in your arms and drink from it (3 s). It heals 35% and sates hunger, and gives a Blood stack (+4% melee damage, +5 max health, +1% lifesteal) that lasts until you die. Up to 10 stacks, shown on the ability button.',

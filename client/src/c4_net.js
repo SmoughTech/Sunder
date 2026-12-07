@@ -423,7 +423,8 @@ function predict(dt) {
     Net.swim = swim; c.swimming = swim; Net.ground = g;
     c.groundY = g; c.airY = Math.max(0, Net.localY - g);
     if (c.state === 'active' && Net.you.st === 'active') {
-      if (Net.roll) {
+      if (Net.dash && performance.now() / 1000 < Net.dash.until) { c.vel.set(Net.dash.vx, 0, Net.dash.vz); c.rollU = -1; }
+      else if (Net.roll) {
         Net.roll.t += dt; const u = Math.min(1, Net.roll.t / SH.ROLL.dur), sp = SH.rollSpeed(u);
         c.vel.set(Net.roll.dx * sp, 0, Net.roll.dz * sp); c.rollU = u; c.yaw = c.faceYaw = Math.atan2(Net.roll.dx, Net.roll.dz);
         if (u >= 1) { Net.roll = null; c.rollU = -1; }
@@ -482,7 +483,7 @@ function onEvent(e) {
     case 'heal': { const t = Net.chars.get(e.id); if (!t) break; const c = t.c; if (e.from || e.band) { SFX.heal(c.joints.pelvis); for (let i = 0; i < (e.band ? 10 : 22); i++) FXS.spawn(c.joints.pelvis, rand(-0.6, 0.6), rand(0.6, 2.4), rand(-0.6, 0.6), e.band ? 0xf0e8d0 : 0x80ffb0, rand(0.35, 0.7), -1); const a = e.from && Net.chars.get(e.from); if (a && a !== t) { const A = a.c.joints.haR, B = c.joints.sternum; for (let i = 0; i < 16; i++) { const q = new V3().lerpVectors(A, B, i / 16); FXS.spawn(q, rand(-0.3, 0.3), rand(0.2, 1), rand(-0.3, 0.3), 0x80ffb0, rand(0.25, 0.45), -1); } } break; } c.missing.clear(); c.stumps = []; c.downed = false; c.rebuild(); if (c.state === 'ragdoll') c.getUp(); for (let i = 0; i < 24; i++) FXS.spawn(c.joints.pelvis, rand(-1, 1), rand(0.5, 3), rand(-1, 1), 0x80ffc0, rand(0.4, 0.9)); break; }
     case 'tp': { if (e.id === Net.myId) { Net.hist = []; Net.climb = null; Net.roll = null; } break; }
     case 'splash': { splashAt(e.x, e.z, !!e.big); break; }
-    case 'abil': Abil.fx(e); break;
+    case 'abil': if (e.id === Net.myId && e.sp) { Net.dash = { vx: e.dx * e.sp, vz: e.dz * e.sp, until: performance.now() / 1000 + e.dur }; if (e.vy) { Net.localVy = e.vy; Net.localY += 0.05; } } Abil.fx(e); break;
     case 'grab': { const g = Net.chars.get(e.id), t = Net.chars.get(e.t);
       if (e.end) { if (g) g.c.grab = null; if (t) t.c.heldT = 0; if (e.id === Net.myId || e.t === Net.myId) Net.lockUntil = 0; break; }
       if (g) g.c.grab = { kind: e.kind, t0: G.time, dur: e.dur, c: t ? t.c : null }; if (t && e.kind === 'bite') t.c.heldT = G.time + e.dur;

@@ -730,7 +730,7 @@ class Character {
     if (this.isPlayer) for (const k in this.segs) this.segs[k].traverse(o => { if (o.material && !o.material._hidClone) { o.material = o.material.clone(); o.material._hidClone = true; o.material.transparent = true; } if (o.material) o.material.opacity = on ? 0.3 : 1; });
   }
   orient() {
-    if (this.gone) return; if (this.grab) this.holdCorpse(); const J = this.shaped ? this.scaledJoints() : this.joints; torsoFwd(J, _tf);
+    if (this.gone) return; if (this.grab) this.holdCorpse(); const J = this.shaped ? this.scaledJoints() : this.joints; this.drawJ = J; torsoFwd(J, _tf);
     for (const s in this.segs) { const d = SEG_DEFS[s]; segRef(s, J, _tf, _sr); orientTo(this.segs[s], J[d[0]], J[d[1]], _sr); }
     const active = this.state === 'active' || this.state === 'getup';
     const sheath = active && (this.armed === false || this.banding) && !this.preview;

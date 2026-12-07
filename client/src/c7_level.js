@@ -51,7 +51,7 @@ const Level = {
 Level.init();
 
 /* ================= ABILITIES: Z = class, X / T = race ================= */
-const ABIL_ICON = { second_wind: '❤', vanish: '◌', blink: '✧', resolve: '⛨', elf_focus: '➶', stoneskin: '⬢', orc_str: '✊', orc_tough: '⛊', scurry: '»', lucky: '☘', slam: '✺', charge: '⇶', shed: '♲', leap: '⤴', stench: '☁', deathsdoor: '☠', bite: '⩔', consume: '♨', wolf: '☾', howl: '◖' };
+const ABIL_ICON = { triple: '⫸', smite: '✠', heal_circle: '✚', rally: '⚑', fey_step: '✦', stubborn: '⛰', dirty_trick: '✲', snack: '🍞', boulder: '●', rear: '♞', tail_whip: '↺', tongue: '〰', cave_rage: '☄', bone_chill: '❄', second_wind: '❤', vanish: '◌', blink: '✧', resolve: '⛨', elf_focus: '➶', stoneskin: '⬢', orc_str: '✊', orc_tough: '⛊', scurry: '»', lucky: '☘', slam: '✺', charge: '⇶', shed: '♲', leap: '⤴', stench: '☁', deathsdoor: '☠', bite: '⩔', consume: '♨', wolf: '☾', howl: '◖' };
 const Abil = {
   slots: [null, null, null], at: 0, night: false,
   onYou(m) { this.blood = m.blood || 0; this.slots = m.ab || [null, null, null]; this.at = performance.now() / 1000; this.night = !!m.night; this.render(true); },
@@ -75,6 +75,18 @@ const Abil = {
       case 'bite': { const v = Net.chars.get(e.t); if (v) { const q = v.c.joints.neck.clone(); SFX.squish(q); Blood.burst(q, new V3(0, 1, 0), 26, 1.6); } break; }
       case 'consume': { if (me) Abil.blood = (Abil.blood || 0); const q = new V3(e.x, GH(e.x, e.z) + 0.3, e.z); SFX.squish(q); Blood.burst(q, new V3(0, 1, 0), 30, 1.2); for (let i = 0; i < 20; i++) FXS.spawn(q, (p.x - q.x) * 2 + rand(-0.3, 0.3), rand(0.5, 1.5), (p.z - q.z) * 2 + rand(-0.3, 0.3), 0xb01818, rand(0.4, 0.7)); break; }
       case 'charge': case 'leap': for (let i = 0; i < 20; i++) FXS.spawn(p, rand(-1.5, 1.5), rand(0.3, 1.5), rand(-1.5, 1.5), pick([0x6a5a40, 0x8a7a5a]), rand(0.4, 0.8), 4); SFX.whoosh(p); break;
+      case 'smite': { const q = new V3(e.x, GH(e.x, e.z), e.z); SFX.boom(q); for (let i = 0; i < 50; i++) FXS.spawn(q.clone().add(new V3(rand(-0.3, 0.3), rand(0, 3), rand(-0.3, 0.3))), 0, rand(1, 4), 0, pick([0xfff2c0, 0xffe080, 0xffffff]), rand(0.4, 0.9)); flashLight.position.copy(q).setY(q.y + 2); flashLight.intensity = 5; flashLight.color.set(0xfff0b0); break; }
+      case 'heal_circle': { const q = new V3(e.x, GH(e.x, e.z) + 0.05, e.z); const ring = new THREE.Mesh(new THREE.RingGeometry(e.r - 0.18, e.r, 48), new THREE.MeshBasicMaterial({ color: 0xffe9a0, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.copy(q); scene.add(ring);
+        const fill = new THREE.Mesh(new THREE.CircleGeometry(e.r, 40), new THREE.MeshBasicMaterial({ color: 0xa8ff90, transparent: true, opacity: 0.16, depthWrite: false })); fill.rotation.x = -Math.PI / 2; fill.position.copy(q); scene.add(fill); SFX.tone({ f: 523, f2: 784, dur: 0.8, v: 0.2, type: 'sine', pos: q });
+        const t0 = performance.now(), iv = setInterval(() => { const k = (performance.now() - t0) / 1000; for (let i = 0; i < 3; i++) { const a = rand(0, 6.28), rr = rand(0, e.r); FXS.spawn(new V3(e.x + Math.cos(a) * rr, GH(e.x, e.z) + 0.1, e.z + Math.sin(a) * rr), 0, rand(0.8, 1.6), 0, pick([0xb8ff9a, 0xffef9a]), 0.9); } if (k > e.dur) { clearInterval(iv); scene.remove(ring); scene.remove(fill); } }, 100); break; }
+      case 'dirty_trick': { const q = new V3(e.x, GH(e.x, e.z) + 1.2, e.z), fx = Math.sin(e.yaw), fz = Math.cos(e.yaw); for (let i = 0; i < 40; i++) FXS.spawn(q, fx * rand(3, 8) + rand(-2, 2), rand(-0.5, 1), fz * rand(3, 8) + rand(-2, 2), pick([0x8a7a5a, 0xb8a888, 0x6a5a40]), rand(0.4, 0.8), 6); SFX.whoosh(q); break; }
+      case 'boulder': SFX.whoosh(p); G.shake = Math.max(G.shake, me ? 0.15 : 0.05); break;
+      case 'rear': { SFX.boom(p); G.shake = Math.max(G.shake, me ? 0.25 : 0.1); for (let i = 0; i < 30; i++) FXS.spawn(p, rand(-2, 2), rand(0.5, 2), rand(-2, 2), pick([0x6a5a40, 0x8a7a5a]), rand(0.4, 0.9), 5); break; }
+      case 'tail_whip': { const q = new V3(e.x, GH(e.x, e.z) + 0.3, e.z); SFX.whoosh(q); for (let i = 0; i < 40; i++) { const a = i / 40 * 6.28; FXS.spawn(q, Math.cos(a) * 5, rand(0.2, 1), Math.sin(a) * 5, pick([0x6a5a40, 0x8a7a5a]), 0.5, 4); } break; }
+      case 'tongue': { const v = Net.chars.get(e.t), q = new V3(e.x, GH(e.x, e.z) + 1.2, e.z), from = p.clone().setY(p.y + 1.3); const g = new THREE.BufferGeometry().setFromPoints([from, q]); const ln = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xd05a6a })); scene.add(ln); setTimeout(() => scene.remove(ln), 220); SFX.squish(q); break; }
+      case 'bone_chill': { const q = new V3(e.x, GH(e.x, e.z) + 0.3, e.z); SFX.frost(q); for (let i = 0; i < 70; i++) { const a = rand(0, 6.28); FXS.spawn(q, Math.cos(a) * rand(2, e.r * 2), rand(0, 1.5), Math.sin(a) * rand(2, e.r * 2), pick([0xc8f0ff, 0x9ad8ff, 0xffffff]), rand(0.5, 1), 1); } break; }
+      case 'rally': SFX.tone({ f: 392, f2: 587, dur: 0.5, v: 0.25, type: 'square', pos: p }); for (let i = 0; i < 30; i++) FXS.spawn(p.clone().setY(p.y + 1.5), rand(-2, 2), rand(1, 3), rand(-2, 2), 0xf3d998, rand(0.5, 1)); break;
+      case 'snack': case 'stubborn': case 'cave_rage': case 'triple': case 'fey_step':
       default: for (let i = 0; i < 16; i++) FXS.spawn(p.clone().setY(p.y + 1), rand(-1, 1), rand(0, 1.5), rand(-1, 1), 0xf3d998, rand(0.4, 0.8));
     }
   }

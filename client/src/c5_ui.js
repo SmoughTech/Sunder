@@ -202,10 +202,15 @@ const UI = {
     if (!SH.RACES[prof.race]) prof.race = 'human';
     const raceUI = () => { const R = SH.RACES[prof.race]; $('cRace').querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.race === prof.race));
       const ab = R.abil.map(a => `<b>${SH.ABIL[a].name}</b>: ${SH.ABIL[a].desc}`).join('<br>'); const at = Object.keys(SH.ATTRS).map(k => `${SH.ATTRS[k].short} ${R.attrs[k]}`).join(' · ');
-      $('cRaceInfo').innerHTML = `<b>${R.name}</b>: ${R.desc}<br><span class="ra">${at}${SH.describeMods(R.mods) ? ' · ' + SH.describeMods(R.mods) : ''}</span><br>${ab}`;
+      $('cRaceInfo').innerHTML = `<b>${R.name}</b>: ${R.desc}<br><span class="ra">${at}${SH.describeMods(R.mods) ? ' · ' + SH.describeMods(R.mods) : ''}</span><br>${R.abil.map((a, i) => `<b>${SH.ABIL[a].name}</b> (${'XT'[i]}): ${SH.ABIL[a].desc}`).join('<br>')}`;
       const skins = R.skins || SKINS; if (!skins.includes(prof.skin)) prof.skin = skins[0]; sw($('cSkin'), skins, 'skin'); };
     $('cRace').innerHTML = Object.keys(SH.RACES).map(k => `<span class="chip" data-race="${k}">${SH.RACES[k].name}</span>`).join('');
     $('cRace').querySelectorAll('.chip').forEach(c => c.onclick = () => { prof.race = c.dataset.race; raceUI(); });
+    if (!SH.CLASSES[prof.cls]) prof.cls = 'fighter';
+    const clsUI = () => { $('cClass').querySelectorAll('.cc').forEach(c => c.classList.toggle('on', c.dataset.cls === prof.cls)); const C = SH.CLASSES[prof.cls], A = SH.ABIL[SH.CLASS_ABIL[prof.cls]];
+      $('cClassInfo').innerHTML = `<b style="color:var(--gold2)">${C.name}</b>: ${C.desc}<br><span class="ra" style="color:#cfe8c0">${SH.describeMods(C.mods)}</span><br><b>${A.name}</b> (Z): ${A.desc}`; };
+    $('cClass').innerHTML = Object.keys(SH.CLASSES).map(k => `<div class="cc" data-cls="${k}"><b>${SH.CLASSES[k].name}</b><span>${SH.ABIL[SH.CLASS_ABIL[k]].name}</span></div>`).join('');
+    $('cClass').querySelectorAll('.cc').forEach(c => c.onclick = () => { prof.cls = c.dataset.cls; clsUI(); }); clsUI();
     sw($('cSkin'), SKINS, 'skin'); sw($('cHair'), HAIRS, 'hair'); raceUI();
     const chips = () => { document.querySelectorAll('[data-hs]').forEach(c => c.classList.toggle('on', +c.dataset.hs === prof.hairStyle)); $('cBeard').classList.toggle('on', !!prof.beard); }; chips();
     document.querySelectorAll('[data-hs]').forEach(c => c.onclick = () => { prof.hairStyle = +c.dataset.hs; chips(); }); $('cBeard').onclick = () => { prof.beard = !prof.beard; chips(); };
@@ -214,11 +219,11 @@ const UI = {
     if (q.get('launch') && q.get('server')) setTimeout(go, 50); // the launcher already picked the server: go straight to the character list
     $('cGo').onclick = go; $('cServer').addEventListener('keydown', e => { if (e.key === 'Enter') go(); e.stopPropagation(); });
     $('cName').addEventListener('keydown', e => { if (e.key === 'Enter') $('csCreate').click(); e.stopPropagation(); });
-    $('csCreate').onclick = () => { prof.name = $('cName').value.trim(); save(); send({ t: 'create', name: prof.name, race: prof.race, app: { skin: prof.skin, hair: prof.hair, hairStyle: prof.hairStyle, beard: prof.beard } }); CharSel.pendingPlay = prof.name; };
+    $('csCreate').onclick = () => { prof.name = $('cName').value.trim(); save(); send({ t: 'create', name: prof.name, race: prof.race, cls: prof.cls, app: { skin: prof.skin, hair: prof.hair, hairStyle: prof.hairStyle, beard: prof.beard } }); CharSel.pendingPlay = prof.name; };
     $('csBack').onclick = () => CharSel.showNew(false); $('csLeave').onclick = () => { try { Net.ws.close(); } catch (e) { } location.reload(); };
     $('csSlots').onclick = e => { const t = e.target.closest('[data-act]'); if (!t) return; const { act, name } = t.dataset;
       if (act === 'new') return CharSel.showNew(true);
-      if (act === 'delchar' && !confirm(`Delete ${name} for good? This cannot be undone.`)) return;
+      if (act === 'delchar' && !t.classList.contains('sure')) { t.classList.add('sure'); t.textContent = `Click again to delete ${name} for good`; setTimeout(() => { if (t.isConnected) { t.classList.remove('sure'); t.textContent = 'Delete'; } }, 4000); return; } // no browser confirm(): in Electron it leaves text boxes unable to take typing
       send({ t: act, name }); };
     this.autoName = q.get('auto') ? prof.name : null;
   },

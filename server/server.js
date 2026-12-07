@@ -10,7 +10,7 @@ const S = require('../shared/shared.js');
 const { WEAPONS, ITEMS, CARRY, RECIPES, DIRS, MIRROR, HALF, TREE_TYPES, BUILDS, STATIONS, FUEL, PLANTS, STA, INV_SIZE, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, SPECIES, HORSE } = S;
 const TOWN = S.genTown();
 
-const VERSION = '0.27.0';
+const VERSION = '0.28.0';
 const TICK = 1 / 30, SNAP_EVERY = 2, VIEW = 70, MAX_PLAYERS = 64;
 const rand = (a, b) => a + Math.random() * (b - a);
 const randi = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
@@ -296,7 +296,7 @@ function start(opts = {}) {
     if (c.band) sp = Math.min(sp, 1.3);
     if (c.c.st === 'block') sp = 1.7; if (c.c.st === 'strike') sp *= 0.6;
     if (c.carry) sp *= c.carry.type === 'log' ? (c.carry.n > 1 ? 0.45 : 0.55) : (c.carry.n > 6 ? 0.82 : 0.92);
-    if (c.missing.size) sp *= 0.85; if (c.hunger) sp *= 1 + c.hunger.speed; if (c.mods && c.mods.speed) sp *= 1 + c.mods.speed; return sp;
+    if (c.missing.size) sp *= 0.85; if (c.slowUntil > W.clock) sp *= 1 - (c.slowK || 0.4); if (c.hunger) sp *= 1 + c.hunger.speed; if (c.mods && c.mods.speed) sp *= 1 + c.mods.speed; return sp;
   }
 
   /* ---------------- combat ---------------- */
@@ -387,7 +387,7 @@ function start(opts = {}) {
       if (m.exec && t.hp < t.maxHp * 0.3) k += m.exec; if (m.beast && (t.sp || t.zombie)) k += m.beast;
       o = Object.assign({}, o, { dmg: o.dmg * Math.max(0.1, k), knock: (o.knock || 0) * (src === 'melee' ? 1 + (m.knock || 0) : 1) }); }
     if (t.mods && t.mods.evade && o.dmg > 0 && t.state === 'active' && Math.random() < t.mods.evade) { ev({ k: 'dodge', id: t.id }); return 0; }
-    if (a && a.weakUntil > W.clock && o.dmg) o = Object.assign({}, o, { dmg: o.dmg * 0.78 });
+    if (a && a.weakUntil > W.clock && o.dmg) o = Object.assign({}, o, { dmg: o.dmg * (1 - (a.weakK || 0.22)) });
     if (t.mods && o.dmg > 0) { const m = t.mods; let d = o.dmg * (1 - (m.res || 0)); if (m.shield && t.client && t.mana > 0) { const ab = Math.min(t.mana, d * m.shield); t.mana -= ab; d -= ab; } o = Object.assign({}, o, { dmg: d }); }
     { const ra = ringOf(a), rt = ringOf(t); if ((ra && ra.dmg) || (rt && rt.def)) o = Object.assign({}, o, { dmg: o.dmg * (1 + (ra && ra.dmg || 0)) * (1 - (rt && rt.def || 0)) }); }
     if (a && t !== a) companionsAssist(t, a);
@@ -396,7 +396,7 @@ function start(opts = {}) {
     if (t.sleep) wake(t);
     if (t.sp) return hurtAnimal(t, a, o);
     if (t.alive && t.frozenT > 0) { o = Object.assign({}, o, { dmg: o.dmg * 1.5 }); thaw(t); }
-    const seg = o.seg || pickSeg(o.attackDir); const base = seg.replace(/[LR]$/, '');
+    let seg = o.seg || pickSeg(o.attackDir); if (t.race === 'centaur' && /^(thigh|shin|foot)/.test(seg)) seg = 'torso'; const base = seg.replace(/[LR]$/, '');
     const armor = t.armor()[SEG_REGION[base]] || 0;
     let kind = o.kind, dism = o.dism, dmg = o.dmg;
     if (o.attackDir === 'down' && kind === 'cut') { kind = 'pierce'; dism *= 0.15; }
@@ -523,7 +523,7 @@ function start(opts = {}) {
     else if (type === 'arrow' || type === 'bolt' || type === 'ball') { // aim assist: snap to the body of whatever is under the cursor, animals especially
       let best = null, bd = 1e9; for (const t of W.chars.values()) { if (t === c || !t.alive || t.id === c.mount) continue; const d = Math.hypot(t.x - tx, t.z - tz), lim = t.sp ? 1.6 + (SPECIES[t.sp].r || 0) : 0.9; if (d < lim && d < bd) { bd = d; best = t; } }
       if (best) { tx = best.x; tz = best.z; ty = best.y + (best.sp ? Math.max(0.25, SPECIES[best.sp].h * 0.55) : 1.25); } }
-    const g = (type === 'arrow' || type === 'bolt') ? 9.8 : type === 'ball' ? 2.5 : 0; const dir = ballistic(o, { x: tx, y: ty, z: tz }, speed, g);
+    const g = (type === 'arrow' || type === 'bolt' || (type === 'boulder' && c.kind === 'player')) ? 9.8 : type === 'ball' ? 2.5 : 0; const dir = ballistic(o, { x: tx, y: ty, z: tz }, speed, g);
     if (spread) { const a = (Math.random() * 2 - 1) * spread, e = (Math.random() * 2 - 1) * spread * 0.6, ca = Math.cos(a), sa = Math.sin(a); const nx = dir.x * ca + dir.z * sa, nz = -dir.x * sa + dir.z * ca; dir.x = nx; dir.z = nz; dir.y += e; const l = Math.hypot(dir.x, dir.y, dir.z); dir.x /= l; dir.y /= l; dir.z /= l; }
     const p = { id: newId(), type, owner: c, x: o.x, y: o.y, z: o.z, vx: dir.x * speed, vy: dir.y * speed, vz: dir.z * speed, g, dmg, life: 4 };
     projs.push(p); ev({ k: 'proj', id: p.id, type, o: c.id, x: r2(p.x), y: r2(p.y), z: r2(p.z), vx: r2(p.vx), vy: r2(p.vy), vz: r2(p.vz), g }); return p;
@@ -1453,7 +1453,7 @@ function start(opts = {}) {
     });
     for (const o of W.chars.values()) { if (o === c || o.state !== 'active') continue; const ox = c.x - o.x, oz = c.z - o.z, d2 = ox * ox + oz * oz; if (d2 < 0.81 && d2 > 1e-4) { const d = Math.sqrt(d2); ax += ox / d * (0.9 - d) * 1.4; az += oz / d * (0.9 - d) * 1.4; } }
     const m = HALF - 3; if (c.x > m) ax -= c.x - m; if (c.x < -m) ax += -m - c.x; if (c.z > m) az -= c.z - m; if (c.z < -m) az += -m - c.z;
-    const l = Math.hypot(ax, az) || 1; speed *= c.spd || 1; c.dx = ax / l * speed; c.dz = az / l * speed;
+    const l = Math.hypot(ax, az) || 1; speed *= (c.spd || 1) * (c.slowUntil > W.clock ? 1 - (c.slowK || 0.4) : 1); c.dx = ax / l * speed; c.dz = az / l * speed;
   }
   function spawnNpc(kind, x, z, role) {
     const pr = kind === 'townsfolk' ? PRESETS.townsfolk(role.job) : PRESETS[kind]();
@@ -1929,7 +1929,7 @@ function start(opts = {}) {
       if (mine.some(n => n.toLowerCase() === nm.toLowerCase())) return sendChars(cl, `You already have ${nm}.`);
       const legacy = W.progress && W.progress[nm]; const p = progOf(nm);
       if (!legacy || !p.race) { p.race = S.RACES[m.race] ? m.race : 'human'; const R = S.RACES[p.race]; for (const a in S.ATTRS) p.attrs[a] = S.BASE_ATTR + (p.attrs[a] - S.BASE_ATTR) + R.attrs[a] - S.BASE_ATTR; }
-      p.app = Object.assign(sanitizeApp(m.app), { race: p.race }); p.born = p.born || Date.now();
+      p.app = Object.assign(sanitizeApp(m.app), { race: p.race }); p.born = p.born || Date.now(); if (!p.cls && S.CLASSES[m.cls]) p.cls = m.cls;
       W.accounts[cl.acct] = mine.concat(nm); log(`${nm} (${p.race}) created`); return sendChars(cl);
     }
     if (!own) return sendChars(cl, 'That character is not yours.');
@@ -1972,6 +1972,10 @@ function start(opts = {}) {
   function abilOut(c) { if (!c.prog) return null; return S.abilSlots(c.prog).map(id => id ? [id, r2(Math.max(0, ((c.acd || {})[id] || 0) - W.clock))] : null); }
   function frontChar(c, r, cos) { let best = null, bd = 1e9; const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw); for (const t of W.chars.values()) { if (t === c || !t.alive || t.state === 'dead' || t.id === c.mount) continue; const dx = t.x - c.x, dz = t.z - c.z, d = Math.hypot(dx, dz); if (d > r + (t.rad || 0.3) || d < 0.01 || (dx * fx + dz * fz) / d < cos) continue; if (d < bd) { bd = d; best = t; } } return best; }
   const foe = (c, t) => t !== c && t.alive && t.state !== 'dead' && !(t.kind === 'player' && c.kind === 'player' && partyOf(c.name) && partyOf(c.name) === partyOf(t.name)) && t.companion !== c.name && !(t.sp && t.owner === c.name);
+  const ally = (c, t) => t === c || (t.kind === 'player' && c.kind === 'player' && partyOf(c.name) && partyOf(c.name) === partyOf(t.name)) || t.companion === c.name || (t.sp && t.owner === c.name) || (t.companion && partyOf(c.name) && partyOf(c.name).members.has(t.companion));
+  function debuff(t, c, dur, weak, slow) { if (weak) { t.weakUntil = W.clock + dur; t.weakK = weak; } if (slow) { t.slowUntil = W.clock + dur; t.slowK = slow; } if (t.alive && t.state === 'active' && (t.c.st === 'windup' || t.c.st === 'idle')) { t.c.st = 'stagger'; t.c.t = 0; t.c.dur = 0.5; } if (t.ai && t.ai.onHit) t.ai.onHit(c); if (t.kind === 'player') t.msg(slow ? 'You are chilled to the bone!' : 'You are blinded and reeling!', 'bad', 'debuff'); }
+  const circles = [];
+  function stepCircles(dt) { for (let i = circles.length - 1; i >= 0; i--) { const C = circles[i]; if (W.clock > C.until) { circles.splice(i, 1); continue; } for (const t of W.chars.values()) { if (!t.alive || t.state === 'dead' || !ally(C.owner, t) || Math.hypot(t.x - C.x, t.z - C.z) > C.r) continue; if (t.hp < t.maxHp) { t.hp = Math.min(t.maxHp, t.hp + 6 * healMul(t) * (1 + ((C.owner.mods && C.owner.mods.magic) || 0)) * dt); if (tickN % 15 === 0) t.youDirty = true; } } } }
   function useAbility(c, slot) {
     const id = S.abilSlots(c.prog)[slot]; const A = id && S.ABIL[id]; if (!A || !c.alive) return;
     if (id === 'wolf' && c.wolf) { c.fx = (c.fx || []).filter(f => f.id !== 'wolf'); setWolf(c, false); recalc(c); return; } // press again to change back
@@ -1990,20 +1994,40 @@ function start(opts = {}) {
       case 'orc_str': case 'orc_tough': addFx(c, id, A.dur, attrMods(A.attrs)); break;
       case 'slam': { ev({ k: 'abil', id: c.id, a: 'slam', x: r2(c.x), z: r2(c.z), r: A.r }); W.fear.push({ x: c.x, z: c.z, r: 14, t: W.clock });
         for (const t of [...W.chars.values()]) { if (!foe(c, t) || t.sp && SPECIES[t.sp].boss) continue; const dx = t.x - c.x, dz = t.z - c.z, dd = Math.hypot(dx, dz); if (dd > A.r || dd < 0.01) continue; hurt(t, c, { src: 'melee', dmg: A.dmg, kind: 'blunt', dism: 0, knock: 4, dx: dx / dd, dz: dz / dd, seg: 'shinL' }); if (t.alive) knockDown(t, dx / dd, dz / dd, 6); } break; }
-      case 'charge': c.dash = { t: 0, dur: 0.5, dx: fx, dz: fz, sp: 15, hit: new Set(), dmg: 14 }; c.c.st = 'idle'; ev({ k: 'abil', id: c.id, a: 'charge' }); break;
-      case 'leap': if (c.y > c.gy + 0.05 || c.swim) { ok = false; break; } c.vy = STA.jumpVel * 1.7; c.dash = { t: 0, dur: 0.55, dx: fx, dz: fz, sp: 8.5 }; ev({ k: 'abil', id: c.id, a: 'leap' }); break;
+      case 'charge': c.dash = { t: 0, dur: 0.5, dx: fx, dz: fz, sp: 15, hit: new Set(), dmg: 14 }; c.c.st = 'idle'; ev({ k: 'abil', id: c.id, a: 'charge', dx: r2(fx), dz: r2(fz), sp: 15, dur: 0.5 }); break;
+      case 'leap': { if (c.y > c.gy + 0.05 || c.swim) { ok = false; break; } const vy = 15, air = 2 * vy / STA.grav; c.vy = vy; c.dash = { t: 0, dur: air, dx: fx, dz: fz, sp: 6.5 }; c.noFallUntil = W.clock + air + 1; ev({ k: 'abil', id: c.id, a: 'leap', dx: r2(fx), dz: r2(fz), sp: 6.5, dur: r2(air), vy }); break; }
       case 'shed': c.bleed = 0; addFx(c, id, A.dur, A.mods); break;
-      case 'stench': { ev({ k: 'abil', id: c.id, a: 'stench', x: r2(c.x), z: r2(c.z) }); for (const t of W.chars.values()) { if (!foe(c, t) || Math.hypot(t.x - c.x, t.z - c.z) > A.r) continue; t.fx = (t.fx || []).filter(f => f.id !== 'stench'); t.fx.push({ id: 'stench', until: W.clock + A.dur, mods: { weak: 0.25 } }); t.weakUntil = W.clock + A.dur; if (t.c.st === 'windup' || t.c.st === 'idle') { t.c.st = 'stagger'; t.c.t = 0; t.c.dur = 0.6; } if (t.prog) recalc(t); if (t.ai && t.ai.onHit) t.ai.onHit(c); } break; }
+      case 'stench': { ev({ k: 'abil', id: c.id, a: 'stench', x: r2(c.x), z: r2(c.z) }); for (const t of W.chars.values()) { if (!foe(c, t) || Math.hypot(t.x - c.x, t.z - c.z) > A.r) continue; t.fx = (t.fx || []).filter(f => f.id !== 'stench'); t.fx.push({ id: 'stench', until: W.clock + A.dur, mods: { weak: 0.25 } }); t.weakUntil = W.clock + A.dur; t.weakK = 0.25; if (t.c.st === 'windup' || t.c.st === 'idle') { t.c.st = 'stagger'; t.c.t = 0; t.c.dur = 0.6; } if (t.prog) recalc(t); if (t.ai && t.ai.onHit) t.ai.onHit(c); } break; }
       case 'bite': { const ad = Math.atan2(c.aimX - c.x, c.aimZ - c.z); if (Number.isFinite(ad) && Math.hypot(c.aimX - c.x, c.aimZ - c.z) > 0.3) c.yaw = c.faceYaw = ad; const t = frontChar(c, 1.6, 0.2);
         if (!t || (t.sp && SPECIES[t.sp].boss) || t.heldBy || t.mount) { ok = false; c.msg('Nobody close enough to grab.', 'info', 'abil'); break; } startGrab(c, t, 'bite', 1.0); break; }
       case 'consume': { let body = null, bd = 2.2; for (const t of W.chars.values()) { if (t.alive || t.drained || t.sp || t.heldBy) continue; const d = Math.hypot(t.x - c.x, t.z - c.z); if (d < bd) { bd = d; body = t; } }
         if (!body) { ok = false; c.msg('No fresh body close enough to pick up.', 'info', 'abil'); break; } startGrab(c, body, 'consume', 3.0); break; }
       case 'wolf': addFx(c, id, 1e9, A.mods); setWolf(c, true); ev({ k: 'abil', id: c.id, a: 'howl' }); break;
-      case 'howl': { ev({ k: 'abil', id: c.id, a: 'howl' }); W.fear.push({ x: c.x, z: c.z, r: A.r + 6, t: W.clock }); for (const t of W.chars.values()) { if (t === c || !t.alive || Math.hypot(t.x - c.x, t.z - c.z) > A.r) continue; if (foe(c, t)) { t.fx = (t.fx || []).filter(f => f.id !== 'howlw'); t.fx.push({ id: 'howlw', until: W.clock + A.dur, mods: { weak: 0.2 } }); t.weakUntil = W.clock + A.dur; if (t.prog) recalc(t); if (t.sp && t.ai && t.ai.flee && !SPECIES[t.sp].boss) t.ai.flee(c, 6); } else if (t.prog) addFx(t, 'howl', A.dur, { melee: 0.1 }); } addFx(c, 'howl', A.dur, { melee: 0.1 }); break; }
+      case 'howl': { ev({ k: 'abil', id: c.id, a: 'howl' }); W.fear.push({ x: c.x, z: c.z, r: A.r + 6, t: W.clock }); for (const t of W.chars.values()) { if (t === c || !t.alive || Math.hypot(t.x - c.x, t.z - c.z) > A.r) continue; if (foe(c, t)) { t.fx = (t.fx || []).filter(f => f.id !== 'howlw'); t.fx.push({ id: 'howlw', until: W.clock + A.dur, mods: { weak: 0.2 } }); t.weakUntil = W.clock + A.dur; t.weakK = 0.2; if (t.prog) recalc(t); if (t.sp && t.ai && t.ai.flee && !SPECIES[t.sp].boss) t.ai.flee(c, 6); } else if (t.prog) addFx(t, 'howl', A.dur, { melee: 0.1 }); } addFx(c, 'howl', A.dur, { melee: 0.1 }); break; }
+      case 'triple': { const w = c.w; if (w.ranged !== 'bow') { ok = false; c.msg('Triple Shot needs a bow in your hands.', 'info', 'abil'); break; } if (!c.armed) setArmed(c, true);
+        const ax = c.aimX, az = c.aimZ, ay = c.aimY, aid = c.aimId, base = Math.atan2(ax - c.x, az - c.z), d = Math.max(4, Math.hypot(ax - c.x, az - c.z)); let n = 0; c.yaw = c.faceYaw = base;
+        for (const off of [0, -0.13, 0.13]) { const am = bestAmmo(c, 'bow'); if (!am) break; if (am.id && !saveAmmo(c)) invTake(c, am.id, 1); c.aimX = c.x + Math.sin(base + off) * d; c.aimZ = c.z + Math.cos(base + off) * d; c.aimId = off ? 0 : aid; fireProj(c, 'arrow', w.vel, w.dmg * am.A.dmg, am.A.spread).ammo = am.id; n++; }
+        c.aimX = ax; c.aimZ = az; c.aimY = ay; c.aimId = aid; c.youDirty = true; if (!n) { ok = false; c.msg('You have no arrows.', 'info', 'ammo'); break; } ev({ k: 'shoot', id: c.id }); c.nockT = c.nockTot = (w.nock || 1); break; }
+      case 'smite': { const t = frontChar(c, 2.3, 0.3); if (!t) { ok = false; c.msg('Nobody in front of you to smite.', 'info', 'abil'); break; } const evil = t.zombie || t.race === 'undead' || t.race === 'vampire' || t.wolf || t.team === 'undead';
+        hurt(t, c, { src: 'melee', dmg: A.dmg * (evil ? 2 : 1), kind: 'blunt', dism: 0, knock: 6, dx: fx, dz: fz, seg: 'torso' }); if (t.alive) knockDown(t, fx, fz, 6); ev({ k: 'abil', id: c.id, a: 'smite', x: r2(t.x), z: r2(t.z) }); break; }
+      case 'heal_circle': circles.push({ x: c.x, z: c.z, r: A.r, until: W.clock + A.dur, owner: c }); c.mana -= A.mana; c.manaDelay = MANA.delay; ev({ k: 'abil', id: c.id, a: 'heal_circle', x: r2(c.x), z: r2(c.z), r: A.r, dur: A.dur }); break;
+      case 'rally': for (const t of W.chars.values()) if (t.prog && t.alive && ally(c, t) && Math.hypot(t.x - c.x, t.z - c.z) < A.r) addFx(t, 'rally', A.dur, { dmg: 0.1, sta: 0.3 }); break;
+      case 'fey_step': { let tx = c.aimX - c.x, tz = c.aimZ - c.z; let d = Math.hypot(tx, tz); if (d < 0.5) { tx = fx; tz = fz; d = 1; } tx /= d; tz /= d; d = Math.min(A.range, Math.max(d, 1.5)); let best = null;
+        for (let k = d; k >= 1; k -= 0.5) { const x = c.x + tx * k, z = c.z + tz * k; if (Math.abs(x) > HALF - 2 || Math.abs(z) > HALF - 2 || freeAt(x, z) === null || S.waterDepth(x, z) > S.SWIM_DEPTH) continue; best = { x, z }; break; }
+        if (!best) { ok = false; break; } ev({ k: 'abil', id: c.id, a: 'blinkout', x: r2(c.x), z: r2(c.z) }); c.x = best.x; c.z = best.z; c.vx = c.vz = 0; c.y = c.gy = S.terrainH(c.x, c.z); ev({ k: 'tp', id: c.id }); break; }
+      case 'dirty_trick': ev({ k: 'abil', id: c.id, a: 'dirty_trick', x: r2(c.x), z: r2(c.z), yaw: r2(c.yaw) }); for (const t of W.chars.values()) { if (!foe(c, t)) continue; const dx = t.x - c.x, dz = t.z - c.z, d = Math.hypot(dx, dz); if (d > A.r || d < 0.01 || (dx * fx + dz * fz) / d < 0.45) continue; debuff(t, c, A.dur, 0.25, 0); } break;
+      case 'snack': c.hp = Math.min(c.maxHp, c.hp + c.maxHp * 0.2 * healMul(c)); if (c.fed != null) { c.fed = Math.min(100, c.fed + 25); hungerStage(c); } ev({ k: 'eat', id: c.id }); break;
+      case 'boulder': fireProj(c, 'boulder', 19, A.dmg); ev({ k: 'abil', id: c.id, a: 'boulder' }); break;
+      case 'rear': ev({ k: 'abil', id: c.id, a: 'rear' }); for (const t of [...W.chars.values()]) { if (!foe(c, t) || (t.sp && SPECIES[t.sp].boss)) continue; const dx = t.x - c.x, dz = t.z - c.z, d = Math.hypot(dx, dz); if (d > A.r + (t.rad || 0.3) || d < 0.01 || (dx * fx + dz * fz) / d < 0.3) continue; hurt(t, c, { src: 'melee', dmg: A.dmg, kind: 'blunt', dism: 0, knock: 8, dx: dx / d, dz: dz / d, seg: 'torso' }); if (t.alive) knockDown(t, dx / d, dz / d, 7); } break;
+      case 'tail_whip': ev({ k: 'abil', id: c.id, a: 'tail_whip', x: r2(c.x), z: r2(c.z) }); for (const t of [...W.chars.values()]) { if (!foe(c, t) || (t.sp && SPECIES[t.sp].boss)) continue; const dx = t.x - c.x, dz = t.z - c.z, d = Math.hypot(dx, dz); if (d > A.r + (t.rad || 0.3) || d < 0.01) continue; hurt(t, c, { src: 'melee', dmg: A.dmg, kind: 'blunt', dism: 0, knock: 10, dx: dx / d, dz: dz / d, seg: Math.random() < 0.5 ? 'shinL' : 'shinR' }); if (t.alive && t.state === 'active') { t.c.st = 'stagger'; t.c.t = 0; t.c.dur = 0.6; } } break;
+      case 'tongue': { let best = null, bd = 1.6; for (const t of W.chars.values()) { if (!foe(c, t) || (t.sp && SPECIES[t.sp].boss) || t.mount) continue; const d0 = Math.hypot(t.x - c.x, t.z - c.z); if (d0 > A.range) continue; const d = Math.hypot(t.x - c.aimX, t.z - c.aimZ); if (d < bd) { bd = d; best = t; } }
+        if (!best) { ok = false; c.msg('Aim at someone within 7 m.', 'info', 'abil'); break; } const ox = best.x, oz = best.z; const ux = (best.x - c.x), uz = (best.z - c.z), ul = Math.hypot(ux, uz) || 1; best.x = c.x + ux / ul * 1.1; best.z = c.z + uz / ul * 1.1; best.vx = best.vz = 0; ev({ k: 'tp', id: best.id });
+        if (best.alive && best.state === 'active') { best.c.st = 'stagger'; best.c.t = 0; best.c.dur = 0.9; } c.yaw = c.faceYaw = Math.atan2(ux, uz); ev({ k: 'abil', id: c.id, a: 'tongue', t: best.id, x: r2(ox), z: r2(oz) }); if (best.ai && best.ai.onHit) best.ai.onHit(c); if (innocent(best, c)) flag(c, 'attacked an innocent'); break; }
+      case 'bone_chill': ev({ k: 'abil', id: c.id, a: 'bone_chill', x: r2(c.x), z: r2(c.z), r: A.r }); for (const t of W.chars.values()) { if (!foe(c, t) || Math.hypot(t.x - c.x, t.z - c.z) > A.r) continue; debuff(t, c, A.dur, 0.15, 0.4); } break;
       default: if (A.mods) addFx(c, id, A.dur, A.mods); else ok = false;
     }
     if (!ok) return; if (id !== 'vanish') unhide(c);
-    c.acd[id] = W.clock + A.cd; c.youDirty = true; if (!['slam', 'stench', 'bite', 'consume', 'charge', 'leap', 'howl', 'wolf'].includes(id)) ev({ k: 'abil', id: c.id, a: id }); c.msg(`${A.name}!`, 'good', 'abilok');
+    c.acd[id] = W.clock + A.cd; c.youDirty = true; if (!['slam', 'stench', 'bite', 'consume', 'charge', 'leap', 'howl', 'wolf', 'smite', 'heal_circle', 'dirty_trick', 'boulder', 'rear', 'tail_whip', 'tongue', 'bone_chill'].includes(id)) ev({ k: 'abil', id: c.id, a: id }); c.msg(`${A.name}!`, 'good', 'abilok');
   }
   /* werewolves change with the night; vampires get chased out of town */
   function stepRaces() {
@@ -2283,7 +2307,7 @@ function start(opts = {}) {
         else {
           c.gy = S.supportAt(c.x, c.z, c.y, standCands(c.x, c.z));
           if (c.onGround && c.vy <= 0 && c.y > c.gy && c.y - c.gy < 0.5) c.y = c.gy;   // follow the ground down slopes instead of hopping
-          if (c.y > c.gy + 0.001 || c.vy > 0) { c.vy -= STA.grav * dt; c.y += c.vy * dt; if (c.y <= c.gy) { const v = c.vy; c.y = c.gy; c.vy = 0; if (v < -10.5 && !c.sp && c.alive) fallHurt(c, -v); } } else { c.y = c.gy; c.vy = 0; }
+          if (c.y > c.gy + 0.001 || c.vy > 0) { c.vy -= STA.grav * dt; c.y += c.vy * dt; if (c.y <= c.gy) { const v = c.vy; c.y = c.gy; c.vy = 0; if (v < -10.5 && !c.sp && c.alive && !(c.noFallUntil > W.clock)) fallHurt(c, -v); } } else { c.y = c.gy; c.vy = 0; }
           if (c.state !== 'active') { c.y = c.gy; c.vy = 0; }
           c.onGround = c.y <= c.gy + 0.001;
         }
@@ -2296,6 +2320,7 @@ function start(opts = {}) {
       if (!c.alive && c.sp) { c.deadT += dt; if (c.deadT > 1.3) { const it = spawnItem(SPECIES[c.sp].carcass, c.x, 0.05, c.z, 0, 0, 0, undefined, true); it.ry = c.yaw; ev({ k: 'item', i: itemOut(it) }); removeChar(c); } continue; }
       if (!c.alive) { c.deadT += dt; if (c.deadT > 120 && !(c.client && W.chars.get(c.client.charId) === c)) removeChar(c); }
     }
+    stepCircles(TICK);
     for (const c of W.chars.values()) if (c.heldBy) { const g = W.chars.get(c.heldBy); if (!g || !g.grab || g.grab.t !== c.id) { c.heldBy = 0; continue; } if (c.alive && c.state === 'active') { const fx = Math.sin(g.yaw), fz = Math.cos(g.yaw); c.x = g.x + fx * 0.62; c.z = g.z + fz * 0.62; c.vx = c.vz = 0; c.faceYaw = c.yaw = Math.atan2(g.x - c.x, g.z - c.z); c.c.st = c.c.st === 'block' ? 'idle' : c.c.st; } }
     for (const c of W.chars.values()) if (c.mount) { const h = W.chars.get(c.mount); if (!h || !h.alive || h.state !== 'active' || c.state !== 'active') { dismount(c, true); continue; } c.x = h.x; c.z = h.z; c.y = h.y; c.gy = h.gy; c.vx = h.vx; c.vz = h.vz; }
     // separation between living characters

@@ -258,12 +258,12 @@ class Cape {
     this.up = new V3(); this.rt = new V3(); this.fw = new V3(); this.a = new V3(); this.C = new V3();
   }
   frame() {
-    const J = this.ch.joints; this.up.subVectors(J.neck, J.pelvis).normalize(); this.rt.subVectors(J.shR, J.shL).normalize(); this.fw.crossVectors(this.up, this.rt).normalize();
+    const J = this.ch.drawJ || this.ch.joints; this.up.subVectors(J.neck, J.pelvis).normalize(); this.rt.subVectors(J.shR, J.shL).normalize(); this.fw.crossVectors(this.up, this.rt).normalize();
     this.C.addVectors(J.neck, J.pelvis).multiplyScalar(0.5);
   }
-  anchor(i, out) { const J = this.ch.joints; const t = 0.08 + 0.84 * i / (this.W - 1); return out.lerpVectors(J.shL, J.shR, t).addScaledVector(this.fw, -0.125).addScaledVector(this.up, 0.01); }
+  anchor(i, out) { const J = this.ch.drawJ || this.ch.joints, B = this.ch.body; const t = 0.08 + 0.84 * i / (this.W - 1); return out.lerpVectors(J.shL, J.shR, t).addScaledVector(this.fw, -0.125 * (B ? B.sc * B.girth : 1)).addScaledVector(this.up, 0.01); }
   update(dt) {
-    const W = this.W, H = this.H, sv = this.len / (H - 1);
+    const B = this.ch.body, W = this.W, H = this.H, sv = this.len * (B ? B.sc * B.torso * (0.55 + 0.45 * B.leg) : 1) / (H - 1);
     this.frame();
     if (!this.init) { for (let i = 0; i < W; i++) { this.anchor(i, this.a); for (let j = 0; j < H; j++) { const k = j * W + i; this.p[k].copy(this.a).addScaledVector(this.up, -j * sv).addScaledVector(this.fw, -0.02 * j); this.o[k].copy(this.p[k]); } } this.init = true; }
     const h = Math.min(dt, 1 / 30); if (h <= 0) { this.write(); return; }

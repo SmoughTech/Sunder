@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 23;
+  const PROTOCOL = 24;
   const INV_SIZE = 24;
   const HALF = 150;           // world is 300 x 300 m
   const SPAWN_R = 12;         // clear area around the origin
@@ -706,7 +706,10 @@
   const CLASSES = {
     fighter: { name: 'Fighter', desc: 'Steel and grit. Fighter cards make melee, armor and stamina stronger.', mods: { melee: 0.1, hp: 10, block: 0.1 } },
     ranger: { name: 'Ranger', desc: 'Bows, crossbows and powder. Ranger cards make ranged combat, speed and survival stronger.', mods: { ranged: 0.1, gun: 0.05, draw: 0.05, speed: 0.03 } },
-    mage: { name: 'Mage', desc: 'Wands and will. Mage cards make spells, mana and healing stronger.', mods: { magic: 0.1, mana: 0.15, cost: 0.05 } }
+    mage: { name: 'Mage', desc: 'Wands and will. Mage cards make spells, mana and healing stronger.', mods: { magic: 0.1, mana: 0.15, cost: 0.05 } },
+    rogue: { name: 'Rogue', desc: 'Quick blades and dirty tricks. Rogue cards make you faster, deadlier against wounded foes and harder to pin down.', mods: { atk: 0.08, speed: 0.04, exec: 0.1 } },
+    paladin: { name: 'Paladin', desc: 'Holy steel. Paladin cards make you tougher, hit harder and heal better.', mods: { melee: 0.06, res: 0.05, heal: 0.1 } },
+    cleric: { name: 'Cleric', desc: 'Faith and mending. Cleric cards make healing, mana and protection stronger.', mods: { heal: 0.2, mana: 0.15, magic: 0.05 } }
   };
   const CARDS = {
     // fighter
@@ -732,6 +735,21 @@
     frostbind: { deck: 'mage', name: 'Frostbinder', mods: { frost: 0.4 } }, forcemaster: { deck: 'mage', name: 'Forcemaster', mods: { force: 0.3 } },
     healgift: { deck: 'mage', name: "Healer's Gift", mods: { heal: 0.25 } }, manashield: { deck: 'mage', name: 'Mana Shield', mods: { shield: 0.15 } },
     scholar: { deck: 'mage', name: 'Scholar', mods: { xp: 0.15 } }, ward: { deck: 'mage', name: 'Arcane Ward', mods: { res: 0.06, mana: 0.1 } },
+    // rogue
+    backstab: { deck: 'rogue', name: 'Backstab', mods: { exec: 0.25 } }, swift: { deck: 'rogue', name: 'Swift Blades', mods: { atk: 0.12 } }, shadowstep: { deck: 'rogue', name: 'Shadowstep', mods: { speed: 0.06, sprint: 0.15 } },
+    slippery: { deck: 'rogue', name: 'Slippery', mods: { evade: 0.06 } }, cutthroat: { deck: 'rogue', name: 'Cutthroat', mods: { melee: 0.12 } }, bleeder: { deck: 'rogue', name: 'Opportunist', mods: { rage: 0.2, melee: 0.04 } },
+    pickpocket: { deck: 'rogue', name: 'Silver Tongue', mods: { price: 0.15, flag: 0.25 } }, tumble: { deck: 'rogue', name: 'Tumbler', mods: { sprint: 0.25 } }, poisoner: { deck: 'rogue', name: 'Poisoner', mods: { dmg: 0.06 } },
+    thrower: { deck: 'rogue', name: 'Light Fingers', mods: { save: 0.25, keep: 0.2 } }, hardtokill: { deck: 'rogue', name: 'Hard to Kill', mods: { hp: 15, bleed: 0.25 } }, nightblade: { deck: 'rogue', name: 'Nightblade', mods: { melee: 0.06, atk: 0.06 } },
+    // paladin
+    zeal: { deck: 'paladin', name: 'Zeal', mods: { melee: 0.12 } }, aegis: { deck: 'paladin', name: 'Aegis', mods: { res: 0.08 } }, devotion: { deck: 'paladin', name: 'Devotion', mods: { heal: 0.2, hp: 10 } },
+    bastion: { deck: 'paladin', name: 'Bastion', mods: { block: 0.3 } }, crusader: { deck: 'paladin', name: 'Crusader', mods: { hp: 25 } }, judgement: { deck: 'paladin', name: 'Judgement', mods: { exec: 0.2, knock: 0.15 } },
+    steadfast: { deck: 'paladin', name: 'Steadfast', mods: { kdres: 0.4 } }, oath: { deck: 'paladin', name: 'Oath of Mercy', mods: { leech: 0.04 } }, vigil: { deck: 'paladin', name: 'Vigil', mods: { sta: 0.2 } },
+    holyfire: { deck: 'paladin', name: 'Holy Fire', mods: { magic: 0.15, melee: 0.04 } }, purity: { deck: 'paladin', name: 'Purity', mods: { bleed: 0.4, hunger: 0.2 } }, champion: { deck: 'paladin', name: 'Champion', mods: { dmg: 0.05, res: 0.04 } },
+    // cleric
+    mending: { deck: 'cleric', name: 'Mending', mods: { heal: 0.25 } }, prayer: { deck: 'cleric', name: 'Prayer', mods: { mana: 0.25 } }, sanctuary: { deck: 'cleric', name: 'Sanctuary', mods: { res: 0.07 } },
+    grace: { deck: 'cleric', name: 'Grace', mods: { cdr: 0.12 } }, temperance: { deck: 'cleric', name: 'Temperance', mods: { cost: 0.15 } }, smiter: { deck: 'cleric', name: 'Wrath', mods: { magic: 0.15 } },
+    shepherd: { deck: 'cleric', name: 'Shepherd', mods: { comp: 0.2, party: 0.15 } }, fasting: { deck: 'cleric', name: 'Fasting', mods: { hunger: 0.3 } }, halo: { deck: 'cleric', name: 'Halo', mods: { hp: 20 } },
+    blessing: { deck: 'cleric', name: 'Blessing', mods: { sta: 0.15, mana: 0.1 } }, martyr: { deck: 'cleric', name: 'Martyr', mods: { heal: 0.1, res: 0.04 } }, pilgrim: { deck: 'cleric', name: 'Pilgrim', mods: { speed: 0.04, hunger: 0.1 } },
     battlemage: { deck: 'mage', name: 'Battle Mage', mods: { melee: 0.1, magic: 0.08 } }, ley: { deck: 'mage', name: 'Leyline', mods: { mana: 0.12, cdr: 0.06 } }
   };
   const MOD_NEG = { res: 'more damage taken', bleed: 'faster bleeding', hunger: 'faster hunger', block: 'costlier blocking', cost: 'costlier spells', cdr: 'longer spell cooldowns', sprint: 'costlier sprinting and rolling', price: 'pricier recruiting', flag: 'longer criminal flag', hold: 'more stamina to hold a drawn bow', keep: 'fewer arrows recovered', frost: 'shorter freezes', evade: 'chance to evade hits' };
@@ -751,18 +769,18 @@
   /* ---------------- races and abilities ---------------- */
   Object.assign(MOD_TEXT, { evade: ['chance to evade hits', '%'], regen: ['health per second', ''], jump: ['jump height', '%'], weak: ['less damage dealt', '%'] });
   const RACES = {
-    human: { name: 'Human', attrs: { str: 5, con: 5, dex: 5, int: 5, wis: 5, chr: 5 }, mods: { xp: 0.1 }, scale: 1, abil: ['resolve'], desc: 'Adaptable and quick to learn. +10% XP.' },
-    elf: { name: 'Elf', attrs: { str: 4, con: 4, dex: 7, int: 5, wis: 5, chr: 5 }, mods: { draw: 0.1, speed: 0.03 }, scale: 1.06, ears: 'long', skins: [0xf3dcc8, 0xe8d0b4, 0xd9bc98, 0xc8b49c], abil: ['elf_focus'], desc: 'Graceful archers with sharp eyes.' },
-    dwarf: { name: 'Dwarf', attrs: { str: 6, con: 7, dex: 4, int: 5, wis: 5, chr: 3 }, mods: { res: 0.06, kdres: 0.25, speed: -0.04 }, scale: 0.82, wide: 1.18, skins: [0xe8b8a0, 0xd8a088, 0xc08870, 0x9a6a50], abil: ['stoneskin'], desc: 'Short, broad and hard to knock over.' },
+    human: { name: 'Human', attrs: { str: 5, con: 5, dex: 5, int: 5, wis: 5, chr: 5 }, mods: { xp: 0.1 }, scale: 1, abil: ['resolve', 'rally'], desc: 'Adaptable and quick to learn. +10% XP.' },
+    elf: { name: 'Elf', attrs: { str: 4, con: 4, dex: 7, int: 5, wis: 5, chr: 5 }, mods: { draw: 0.1, speed: 0.03 }, scale: 1.06, ears: 'long', skins: [0xf3dcc8, 0xe8d0b4, 0xd9bc98, 0xc8b49c], abil: ['elf_focus', 'fey_step'], desc: 'Graceful archers with sharp eyes.' },
+    dwarf: { name: 'Dwarf', attrs: { str: 6, con: 7, dex: 4, int: 5, wis: 5, chr: 3 }, mods: { res: 0.06, kdres: 0.25, speed: -0.04 }, scale: 0.82, wide: 1.18, skins: [0xe8b8a0, 0xd8a088, 0xc08870, 0x9a6a50], abil: ['stoneskin', 'stubborn'], desc: 'Short, broad and hard to knock over.' },
     orc: { name: 'Orc', attrs: { str: 8, con: 7, dex: 4, int: 3, wis: 4, chr: 4 }, mods: { melee: 0.05 }, scale: 1.1, wide: 1.1, tusks: 1, skins: [0x6a8a4a, 0x5a7a3a, 0x7a8a50, 0x4f6a3a], abil: ['orc_str', 'orc_tough'], desc: 'Brutal strength and a thick hide.' },
-    goblin: { name: 'Goblin', attrs: { str: 3, con: 4, dex: 8, int: 6, wis: 4, chr: 5 }, mods: { speed: 0.06, sprint: 0.15, hp: -15 }, scale: 0.75, ears: 'wide', skins: [0x8a9a3a, 0x9aa050, 0x7a8a30, 0xa0a860], abil: ['scurry'], desc: 'Small, fast and sneaky.' },
-    halfling: { name: 'Halfling', attrs: { str: 3, con: 5, dex: 6, int: 5, wis: 5, chr: 6 }, mods: { price: 0.1, keep: 0.1, hp: -15 }, scale: 0.72, abil: ['lucky'], desc: 'Tiny, charming and very lucky.' },
-    giant: { name: 'Giant', attrs: { str: 9, con: 9, dex: 3, int: 3, wis: 4, chr: 2 }, mods: { hp: 40, speed: -0.08 }, scale: 1.38, wide: 1.1, abil: ['slam'], desc: 'Huge and slow. Shakes the ground.' },
-    centaur: { name: 'Centaur', attrs: { str: 7, con: 6, dex: 6, int: 4, wis: 5, chr: 2 }, mods: { speed: 0.14, sprint: 0.15 }, scale: 1.18, legs: 0x6a4a30, abil: ['charge'], desc: 'Born to run. Tramples anything in the way. Wears two body pieces and two leg pieces, and can offer other players a ride (hold F on them).' },
-    reptilian: { name: 'Reptilian', attrs: { str: 6, con: 6, dex: 6, int: 4, wis: 5, chr: 3 }, mods: { res: 0.04, bleed: 0.2 }, scale: 1.02, swim: 1, skins: [0x4a7a4a, 0x3a6a5a, 0x6a7a3a, 0x5a8a6a], abil: ['shed'], desc: 'Scaled hide and cold patience. Swims without tiring.' },
-    frogfolk: { name: 'Frogman', attrs: { str: 4, con: 5, dex: 7, int: 5, wis: 6, chr: 3 }, mods: { jump: 0.45 }, scale: 0.92, swim: 1, skins: [0x5a9a4a, 0x3a8a6a, 0x7aa05a, 0x4a7a3a], abil: ['leap'], desc: 'Huge jumps. Swims without tiring.' },
-    troglodyte: { name: 'Troglodyte', attrs: { str: 7, con: 7, dex: 5, int: 3, wis: 5, chr: 3 }, mods: { res: 0.05 }, scale: 0.96, wide: 1.1, skins: [0x7a7a70, 0x6a6a64, 0x8a8478, 0x5a5a54], abil: ['stench'], desc: 'Cave-dwelling brutes with an awful stink.' },
-    undead: { name: 'Undead', attrs: { str: 5, con: 6, dex: 4, int: 6, wis: 6, chr: 3 }, mods: { bleed: 0.8, heal: -0.3 }, nohunger: 1, scale: 1, skins: [0x8a9a88, 0x9a9a8a, 0x7a8a7a, 0xa0a49a], abil: ['deathsdoor'], desc: 'Never hungry and barely bleeds, but heals poorly. Zombies leave you alone.' },
+    goblin: { name: 'Goblin', attrs: { str: 3, con: 4, dex: 8, int: 6, wis: 4, chr: 5 }, mods: { speed: 0.06, sprint: 0.15, hp: -15 }, scale: 0.75, ears: 'wide', skins: [0x8a9a3a, 0x9aa050, 0x7a8a30, 0xa0a860], abil: ['scurry', 'dirty_trick'], desc: 'Small, fast and sneaky.' },
+    halfling: { name: 'Halfling', attrs: { str: 3, con: 5, dex: 6, int: 5, wis: 5, chr: 6 }, mods: { price: 0.1, keep: 0.1, hp: -15 }, scale: 0.72, abil: ['lucky', 'snack'], desc: 'Tiny, charming and very lucky.' },
+    giant: { name: 'Giant', attrs: { str: 9, con: 9, dex: 3, int: 3, wis: 4, chr: 2 }, mods: { hp: 40, speed: -0.08 }, scale: 1.38, wide: 1.1, abil: ['slam', 'boulder'], desc: 'Huge and slow. Shakes the ground.' },
+    centaur: { name: 'Centaur', attrs: { str: 7, con: 6, dex: 6, int: 4, wis: 5, chr: 2 }, mods: { speed: 0.14, sprint: 0.15, hp: 35, res: 0.05 }, scale: 1.18, legs: 0x6a4a30, abil: ['charge', 'rear'], desc: 'Born to run. Tramples anything in the way. Wears two body pieces and two leg pieces, and can offer other players a ride (hold F on them).' },
+    reptilian: { name: 'Reptilian', attrs: { str: 6, con: 6, dex: 6, int: 4, wis: 5, chr: 3 }, mods: { res: 0.04, bleed: 0.2 }, scale: 1.02, swim: 1, skins: [0x4a7a4a, 0x3a6a5a, 0x6a7a3a, 0x5a8a6a], abil: ['shed', 'tail_whip'], desc: 'Scaled hide and cold patience. Swims without tiring.' },
+    frogfolk: { name: 'Frogman', attrs: { str: 4, con: 5, dex: 7, int: 5, wis: 6, chr: 3 }, mods: { jump: 0.45 }, scale: 0.92, swim: 1, skins: [0x5a9a4a, 0x3a8a6a, 0x7aa05a, 0x4a7a3a], abil: ['leap', 'tongue'], desc: 'Huge jumps. Swims without tiring.' },
+    troglodyte: { name: 'Troglodyte', attrs: { str: 7, con: 7, dex: 5, int: 3, wis: 5, chr: 3 }, mods: { res: 0.05 }, scale: 0.96, wide: 1.1, skins: [0x7a7a70, 0x6a6a64, 0x8a8478, 0x5a5a54], abil: ['stench', 'cave_rage'], desc: 'Cave-dwelling brutes with an awful stink.' },
+    undead: { name: 'Undead', attrs: { str: 5, con: 6, dex: 4, int: 6, wis: 6, chr: 3 }, mods: { bleed: 0.8, heal: -0.3 }, nohunger: 1, scale: 1, skins: [0x8a9a88, 0x9a9a8a, 0x7a8a7a, 0xa0a49a], abil: ['deathsdoor', 'bone_chill'], desc: 'Never hungry and barely bleeds, but heals poorly. Zombies leave you alone.' },
     vampire: { name: 'Vampire', attrs: { str: 6, con: 5, dex: 6, int: 5, wis: 4, chr: 4 }, mods: { leech: 0.04, speed: 0.03 }, townBan: 1, scale: 1.02, skins: [0xece4e4, 0xe0d8dc, 0xd4ccd4, 0xc8bcc4], abil: ['bite', 'consume'], desc: 'Drinks from the living and the dead. Banned from town: the guards attack vampires there.' },
     werewolf: { name: 'Werewolf', attrs: { str: 7, con: 6, dex: 6, int: 3, wis: 5, chr: 3 }, mods: {}, night: { melee: 0.1, speed: 0.08 }, scale: 1.04, abil: ['wolf', 'howl'], desc: 'Stronger at night. Abilities only work at night.' }
   };
@@ -791,7 +809,21 @@
     second_wind: { name: 'Second Wind', cd: 90, desc: 'Heal 30% of your health, refill stamina and stop bleeding.' },
     vanish: { name: 'Vanish', cd: 60, dur: 6, desc: 'Turn invisible for 6 s. Enemies lose track of you. Attacking breaks it.' },
     blink: { name: 'Teleport', cd: 25, mana: 25, range: 10, desc: 'Teleport up to 10 m toward your cursor.' },
+    triple: { name: 'Triple Shot', cd: 15, desc: 'With a bow: loose three full-strength arrows in a fan toward your cursor (uses up to 3 arrows).' },
+    smite: { name: 'Smite', cd: 12, dmg: 28, desc: 'A holy blow on whoever is in front of you: heavy damage (double against undead, vampires and wolves) and a knockdown.' },
+    heal_circle: { name: 'Healing Circle', cd: 40, mana: 30, r: 4, dur: 6, desc: 'A circle of light at your feet for 6 s that heals you and your allies inside it (6 health a second).' },
     // racial abilities (X and T)
+    rally: { name: 'Rally', cd: 60, r: 12, dur: 10, desc: 'You and allies within 12 m deal 10% more damage and recover stamina 30% faster for 10 s.' },
+    fey_step: { name: 'Fey Step', cd: 15, range: 6, desc: 'Step through the air up to 6 m toward your cursor.' },
+    stubborn: { name: 'Stubborn', cd: 45, dur: 10, mods: { kdres: 1, block: 0.5 }, desc: 'Cannot be knocked down, and blocking costs half the stamina, for 10 s.' },
+    dirty_trick: { name: 'Dirty Trick', cd: 25, r: 4, dur: 4, desc: 'Throw grit in the faces of enemies in front of you (4 m): they stagger and deal 25% less damage for 4 s.' },
+    snack: { name: 'Second Breakfast', cd: 60, desc: 'Pull a snack from a pocket: heal 20% and sate 25 hunger.' },
+    boulder: { name: 'Boulder Toss', cd: 20, dmg: 30, desc: 'Hurl a boulder at your cursor. Knocks down whoever it hits.' },
+    rear: { name: 'Rear Up', cd: 15, r: 2.4, dmg: 20, desc: 'Rear and lash out with your hooves: knocks down and hurts everyone in front of you.' },
+    tail_whip: { name: 'Tail Whip', cd: 12, r: 2.3, dmg: 12, desc: 'Spin and sweep your tail: knocks back and hurts everyone around you.' },
+    tongue: { name: 'Tongue Lash', cd: 15, range: 7, desc: 'Lash out with your tongue and yank someone up to 7 m away to you, staggered.' },
+    cave_rage: { name: 'Cave Rage', cd: 50, dur: 10, mods: { melee: 0.25, res: 0.15 }, desc: '+25% melee damage and 15% less damage taken for 10 s.' },
+    bone_chill: { name: 'Bone Chill', cd: 35, r: 5, dur: 6, desc: 'Enemies within 5 m are chilled: 40% slower and deal 15% less damage for 6 s.' },
     resolve: { name: 'Resolve', cd: 60, dur: 6, mods: { res: 0.25 }, desc: 'Get up from a knockdown, stop bleeding, and take 25% less damage for 6 s.' },
     elf_focus: { name: 'Elven Focus', cd: 60, dur: 10, mods: { draw: 0.5, ranged: 0.15 }, desc: 'Draw bows 50% faster and do 15% more ranged damage for 10 s.' },
     stoneskin: { name: 'Stoneskin', cd: 60, dur: 6, mods: { res: 0.5, speed: -0.2 }, desc: 'Take 50% less damage but move 20% slower for 6 s.' },
@@ -802,7 +834,7 @@
     slam: { name: 'Ground Slam', cd: 30, r: 3.4, dmg: 15, desc: 'Knock down everyone within 3.4 m.' },
     charge: { name: 'Trample', cd: 25, desc: 'Charge forward, knocking down and hurting anyone in your path.' },
     shed: { name: 'Shed Skin', cd: 60, dur: 5, mods: { regen: 5 }, desc: 'Stop bleeding and regenerate 25 health over 5 s.' },
-    leap: { name: 'Leap', cd: 10, desc: 'A huge jump forward.' },
+    leap: { name: 'Leap', cd: 10, desc: 'A huge leap: high into the air and far forward in a great arc. No fall damage.' },
     stench: { name: 'Stench', cd: 40, r: 5, dur: 6, desc: 'Enemies within 5 m stagger and deal 25% less damage for 6 s.' },
     deathsdoor: { name: "Death's Door", cd: 90, dur: 8, mods: { undying: 1 }, desc: 'You cannot drop below 1 health for 8 s.' },
     bite: { name: 'Bite', cd: 8, dmg: 18, desc: 'Grab whoever is in front of you and sink your teeth into their neck (1 s). Heals you for all the damage dealt.' },
@@ -810,7 +842,7 @@
     wolf: { name: 'Wolf Form', cd: 90, dur: 30, night: 1, mods: { melee: 0.3, speed: 0.2, res: 0.1, regen: 2 }, desc: 'Night only. Turn into a wolf until dawn (press again to change back): +30% melee damage, +20% speed, 10% less damage taken, regenerate.' },
     howl: { name: 'Howl', cd: 40, r: 12, dur: 8, night: 1, desc: 'Night only. Enemies within 12 m deal 20% less damage and allies 10% more, for 8 s.' }
   };
-  const CLASS_ABIL = { fighter: 'second_wind', ranger: 'vanish', mage: 'blink' };
+  const CLASS_ABIL = { fighter: 'second_wind', rogue: 'vanish', mage: 'blink', ranger: 'triple', paladin: 'smite', cleric: 'heal_circle' };
   const ABIL_KEYS = ['KeyZ', 'KeyX', 'KeyT'];
   /* the three ability slots: class (Z), then the race's one or two (X, T) */
   function abilSlots(p) { const r = RACES[(p && p.race) || 'human'] || RACES.human; return [p && p.cls ? CLASS_ABIL[p.cls] : null, r.abil[0] || null, r.abil[1] || null]; }

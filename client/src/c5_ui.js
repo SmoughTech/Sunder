@@ -48,6 +48,32 @@ const Pings = {
     g.position.set(m.x, GH(m.x, m.z) + 0.05, m.z); scene.add(g); this.list.push({ g, ring, m, t: 0 }); SFX.tone({ f: 880, f2: 1320, dur: 0.18, v: 0.18, type: 'sine' }); const c = me(); if (m.from !== Net.name) feed(`${m.from} pinged a spot${c ? ` ${Math.round(Math.hypot(m.x - c.pos.x, m.z - c.pos.z))} m away` : ''}.`, 'info'); },
   update(dt) { for (let i = this.list.length - 1; i >= 0; i--) { const p = this.list[i]; p.t += dt; const k = (p.t % 1); p.ring.scale.setScalar(1 + k * 0.8); p.ring.material.opacity = 0.9 * (1 - k); if (p.t > 12) { scene.remove(p.g); this.list.splice(i, 1); } } }
 };
+/* a jeweler's trade window: their wares, your trophies, and your jewelry they will buy */
+const Shop = {
+  open(m) {
+    const P = $('shopPanel'); if (m.close) { P.classList.add('hidden'); return; } this.m = m;
+    const T = id => { const d = ITEMS[id] || {}; const tc = d.ring ? '#' + SH.RING_TIERS[d.ring.tier].col.toString(16).padStart(6, '0') : '#e8e0c8'; return `<img src="${icon(id)}" alt=""><div class="info"><div class="nm" style="color:${tc}">${d.name || id}</div><div class="need">${d.cat || ''}${d.desc ? ' · ' + d.desc : ''}</div></div>`; };
+    P.innerHTML = `<h3>${m.name.toUpperCase()}, JEWELER <span style="cursor:pointer" id="shopCl">✕</span></h3><div class="sg">Your purse: <b>${m.gold}</b> gold</div>
+      <div class="sh">For sale <span class="dim">(new pieces every day)</span></div>${m.stock.length ? m.stock.map(o => `<div class="rec">${T(o.id)}<button data-buy="${o.id}" ${m.gold >= o.price ? '' : 'disabled'}>Buy · ${o.price}g</button></div>`).join('') : '<div class="dim sg">Sold out until tomorrow.</div>'}
+      <div class="sh">Commission a piece <span class="dim">(trade a boss trophy for a random ring or necklace, often a fine one)</span></div>${m.trophies.length ? m.trophies.map(o => `<div class="rec">${T(o.id)}<button data-trophy="${o.id}">Trade 1 of ${o.n}</button></div>`).join('') : '<div class="dim sg">Bring a trophy from a boss camp: a knight\'s sigil, a minotaur horn, a giant\'s tooth, an eye lens or a centaur hoof.</div>'}
+      <div class="sh">Sell your jewelry <span class="dim">(for about a third of its worth)</span></div>${m.sell.length ? m.sell.map(o => `<div class="rec">${T(o.id)}<button data-sell="${o.idx}">Sell · ${o.price}g</button></div>`).join('') : '<div class="dim sg">You carry no rings or necklaces to sell (unequip one first).</div>'}`;
+    P.classList.remove('hidden'); $('shopCl').onclick = () => P.classList.add('hidden');
+    P.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => send({ t: 'shop', id: m.id, op: 'buy', item: b.dataset.buy }));
+    P.querySelectorAll('[data-trophy]').forEach(b => b.onclick = () => send({ t: 'shop', id: m.id, op: 'trophy', item: b.dataset.trophy }));
+    P.querySelectorAll('[data-sell]').forEach(b => b.onclick = () => send({ t: 'shop', id: m.id, op: 'sell', idx: +b.dataset.sell }));
+  },
+  update() { const P = $('shopPanel'); if (P.classList.contains('hidden') || !this.m) return; const e = Net.chars.get(this.m.id), c = me(); if (!e || !c || Math.hypot(e.c.pos.x - c.pos.x, e.c.pos.z - c.pos.z) > 4) P.classList.add('hidden'); }
+};
+/* the town's guard posts: a name and health over each, so it is clear what can be brought down */
+const PostTags = {
+  els: new Map(), _v: new V3(),
+  update() { const c = me(); const seen = new Set();
+    for (const s of Structs.map.values()) { if (s.type !== 'guard_post' || !c || Math.hypot(s.x - c.pos.x, s.z - c.pos.z) > 30) continue; seen.add(s.id); let el = this.els.get(s.id); if (!el) { el = document.createElement('div'); el.className = 'ptag'; $('nums').appendChild(el); this.els.set(s.id, el); }
+      const T = TownCap.st || {}, mine = TownCap.mine(), mx = (SH.TOWN_LV[T.level] || SH.TOWN_LV[1]).php, hp = s.built ? (s.hp != null ? s.hp : mx) : 0;
+      el.innerHTML = s.built ? `<div class="pn">${mine ? 'Your guard post' : 'Town guard post'}${s.burn ? ' 🔥' : ''}</div><div class="pb"><div style="width:${(hp / mx * 100).toFixed(0)}%"></div></div><div class="ph">${mine ? 'sends out your guards' : 'smash or burn it to stop guards coming'}</div>` : `<div class="pn">Ruined guard post</div><div class="ph">${mine ? 'F with logs, planks and iron bars to rebuild' : T.owner ? '' : 'the town rebuilds it in 10 minutes'}</div>`;
+      this._v.set(s.x, 5.6, s.z); if (!this._v.project) continue; this._v.project(camera); if (this._v.z > 1) { el.style.display = 'none'; continue; } el.style.display = ''; el.style.transform = `translate(${((this._v.x + 1) / 2 * innerWidth).toFixed(0)}px, ${((1 - this._v.y) / 2 * innerHeight).toFixed(0)}px) translate(-50%, -100%)`; }
+    for (const [id, el] of this.els) if (!seen.has(id)) { el.remove(); this.els.delete(id); } }
+};
 /* the town in the middle: who holds it, a capture bar while someone is taking the plaza, the standard's panel */
 const TownCap = {
   st: null,
@@ -528,7 +554,7 @@ function interactPrompt(c, y) {
   for (const e of Net.chars.values()) {
     const a = e.c; if (!a.alive || a.beast || !(e.look.jeweler || e.look.comp === Net.name)) continue; const d = Math.hypot(a.pos.x - c.pos.x, a.pos.z - c.pos.z) - 0.3; if (d >= 1.4) continue;
     if (e.look.comp) put(d + 0.2, `<kbd>F</kbd> Tell ${e.look.name} to stay or follow · hold <kbd>F</kbd> to dismiss`);
-    else { const tr = ['knight_sigil', 'minotaur_horn', 'giant_tooth', 'eye_lens', 'centaur_hoof'].find(t => UI.have(t) > 0); put(d + 0.2, tr ? `<kbd>F</kbd> Trade your ${ITEMS[tr].name.toLowerCase()} to ${e.look.name} for a ring` : `${e.look.name}, jeweler: bring a boss trophy for a ring · hold <kbd>F</kbd> to recruit`); }
+    else put(d + 0.2, `<kbd>F</kbd> Trade with ${e.look.name}, jeweler`);
   }
   for (const e of Net.chars.values()) {
     const a = e.c; if (!e.look.job || !a.alive || a.sleeping) continue; const d = Math.hypot(a.pos.x - c.pos.x, a.pos.z - c.pos.z) - 0.3; if (d >= 1.4) continue;
@@ -712,7 +738,7 @@ function frame(now) {
     if (n >= 4) acc = 0;
     for (const e of Net.chars.values()) { e.c.syncJoints(); if (e.c.cape) e.c.cape.update(dt); }
     for (const g of G.gibs) g.update(dt); while (G.gibs.length > 70) G.gibs.shift().dispose();
-    Aim.update(dt); Nums.update(dt); Pings.update(dt); Dungeons.update(dt); Blood.update(dt); FXB.update(dt); FXS.update(dt); Smoke.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Tele.step(dt); Build.update(); UI.tickFire(dt); Town.update(dt); Shots.step(dt); fxStep(dt); { const mc = me(); if (mc) Trees.updateFade(mc.pos.x, mc.pos.z, dt); }
+    Aim.update(dt); Nums.update(dt); Pings.update(dt); PostTags.update(); Shop.update(); Dungeons.update(dt); Blood.update(dt); FXB.update(dt); FXS.update(dt); Smoke.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Tele.step(dt); Build.update(); UI.tickFire(dt); Town.update(dt); Shots.step(dt); fxStep(dt); { const mc = me(); if (mc) Trees.updateFade(mc.pos.x, mc.pos.z, dt); }
     // keep the number of corpses bounded on the client
     const dead = [...Net.chars.values()].filter(e => !e.c.alive && e.id !== Net.myId); if (dead.length > 45) removeChar(dead.sort((a, b) => b.c.deadT - a.c.deadT)[0].id);
     for (const e of Net.chars.values()) {

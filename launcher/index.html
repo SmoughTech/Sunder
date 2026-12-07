@@ -113,6 +113,12 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
 {
   // Notes for builds already installed. New release notes come from the GitHub release text.
   const LOCAL_NOTES = [
+    { v: '0.47.0', items: [
+      'Fixed the invisible walls inside the town: the four guard posts were solid but were never drawn. They now show as wooden watchtowers flying the town\'s colors, and a destroyed one shows as charred stumps and fallen timbers.',
+      'Each guard post has a label and a health bar over it (within 30 m): whose it is, and what to do with it (smash or burn it to stop guards coming, or rebuild it if the town is yours).',
+      'The palisade\'s collision now hugs the logs, so you can walk right up to the wall.',
+      'Jewelers have a trade window (F on a jeweler): four pieces for sale with their stats and prices (new stock every day), trade a boss trophy to commission a random ring or necklace, and sell your rings and necklaces back for about a third of their worth.',
+    ] },
     { v: '0.46.1', items: [
       'Fixed the flickering cream-and-brown stripes along the tops of town house walls, where the wooden beam meets the roof.',
       'Frogmen, reptilians and the undead have no hair or beards.',

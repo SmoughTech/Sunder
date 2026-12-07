@@ -137,7 +137,7 @@ function pieceModel(type, ghost, frac, d) {
   return g;
 }
 function structModel(type, ghost, frac, d) {
-  if (SH.BUILDS[type] && (SH.BUILDS[type].piece || type === 'bed')) return pieceModel(type, ghost, frac, d);
+  if (SH.BUILDS[type] && ((SH.BUILDS[type].piece && type !== 'guard_post') || type === 'bed')) return pieceModel(type, ghost, frac, d);
   const g = new THREE.Group(); const m = c => ghost ? GHOST_MAT : mat(c);
   if (type === 'campfire') {
     for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; const s = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), m(0x7d7a74), Math.cos(a) * 0.48, 0.07, Math.sin(a) * 0.48); s.scale.set(0.13, 0.09, 0.11); s.rotation.y = a; g.add(s); }
@@ -172,6 +172,10 @@ function structModel(type, ghost, frac, d) {
     for (const y of [1.25, 0.95]) { const r = mk(cyl(0.022, 0.022, 1.2, 5), wd, 0, y, 0); r.rotation.z = Math.PI / 2; g.add(r); }
     if (!ghost) for (let i = 0; i < 4; i++) { const c = mk(box(0.1, 0.22, 0.04), mat(i % 2 ? 0x7a3020 : 0x8a4028, { rough: 0.8 }), -0.38 + i * 0.25, 1.06 - (i % 2) * 0.3, 0); g.add(c); }
     g.userData.smokeY = 1.3;
+  } else if (type === 'guard_post' && ghost) { // a ruined post: charred stumps and fallen timbers
+    const ch = mat(0x2a2220, { rough: 1 }), wd = mat(0x4a3424, { rough: 1 }); for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.add(mk(box(0.26, rand(0.4, 1.3), 0.26), ch, sx * 0.95, 0.4, sz * 0.95));
+    for (let i = 0; i < 4; i++) { const b = mk(box(rand(1.4, 2.3), 0.16, 0.18), i % 2 ? ch : wd, rand(-0.6, 0.6), 0.1 + i * 0.07, rand(-0.7, 0.7)); b.rotation.y = rand(0, 3.14); b.rotation.z = rand(-0.15, 0.15); g.add(b); }
+    const rf = mk(new THREE.ConeGeometry(1.5, 0.7, 4), mat(0x3a2420, { rough: 1 }), 0.4, 0.3, -0.2); rf.rotation.set(0.9, Math.PI / 4, 0.3); g.add(rf);
   } else if (type === 'guard_post') { // a two-storey watchtower with a roofed platform and a ladder
     const wd = m(0x5a4028), dk = m(0x3e2c1c), rf = m(0x6a3a2a);
     for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.add(mk(box(0.24, 4.4, 0.24), dk, sx * 0.95, 2.2, sz * 0.95));

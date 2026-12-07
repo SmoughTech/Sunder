@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 33;
+  const PROTOCOL = 34;
   const INV_SIZE = 24;
   const HALF = 150;           // world is 300 x 300 m
   const SPAWN_R = 12;         // clear area around the origin
@@ -626,7 +626,7 @@
     // a round palisade with four gates (east, south, west, north); its colliders are short steps around the circle
     const gateA = [0, Math.PI / 2, Math.PI, -Math.PI / 2], gHalf = (gate + 0.15) / T, angGap = a => Math.min(...gateA.map(g => Math.abs(Math.atan2(Math.sin(a - g), Math.cos(a - g)))));
     const arcs = []; for (let k = 0; k < 4; k++) { const a0 = gateA[k] + gHalf + 0.06, a1 = gateA[k] + Math.PI / 2 - gHalf - 0.06; arcs.push([a0, a1]); }
-    for (const [a0, a1] of arcs) { const n = Math.ceil((a1 - a0) * T / 0.8); for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n, x = Math.cos(a) * T, z = Math.sin(a) * T; const b = B(x - 0.42, z - 0.42, x + 0.42, z + 0.42, 2.6, 'palisade'); b.a = a; } }
+    for (const [a0, a1] of arcs) { const n = Math.ceil((a1 - a0) * T / 0.34); for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n, x = Math.cos(a) * T, z = Math.sin(a) * T; const b = B(x - 0.2, z - 0.2, x + 0.2, z + 0.2, 2.6, 'palisade'); b.a = a; } }
     for (const g of gateA) for (const sd of [-1, 1]) { const a = g + sd * (gHalf + 0.04), x = Math.cos(a) * (T + 0.1), z = Math.sin(a) * (T + 0.1); const b = B(x - 0.75, z - 0.75, x + 0.75, z + 0.75, 4.4, 'tower'); b.a = a; }
     const house = (name, cx, cz, w, d, door, kind) => {
       const t = 0.22, hw = w / 2, hd = d / 2, g = 0.68, H = 2.5; const h = { name, cx, cz, w, d, door, kind, walls: [] };

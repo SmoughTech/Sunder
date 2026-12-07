@@ -861,7 +861,7 @@ function start(opts = {}) {
     if (T.k === 'work') return startWork(c, T.o);
     if (T.k === 'saw_load') { if (!mayUse(c, T.o)) return c.msg('That is not yours to use.', 'info'); const r = RECIPES.find(x => x.id === 'plank'); T.o.log = c.carry.wood || 'oak'; placeOrder(c, r, S.workOf(r)); return startWork(c, T.o); }
     if (T.k === 'settler') return settlerUse(c, T.o);
-    if (T.k === 'jeweler') return jeweler(c, T.o);
+    if (T.k === 'jeweler') return shopOpen(c, T.o);
     if (T.k === 'companion') { const ai = T.o.ai; ai.stay = !ai.stay; return c.msg(ai.stay ? `${T.o.name} will wait here.` : `${T.o.name} follows you.`, 'info'); }
     const it = T.o;
     if (it.type.startsWith('carcass_')) {
@@ -1717,8 +1717,29 @@ function start(opts = {}) {
     if (rest > 0) { const sv = Math.ceil(rest * 10); invTake(c, 'silver_coin', sv); } c.youDirty = true; return true;
   }
   const TROPHIES = ['knight_sigil', 'minotaur_horn', 'giant_tooth', 'eye_lens', 'centaur_hoof'];
-  function jeweler(c, npc) {
-    const tr = TROPHIES.find(t => invCount(c, t) > 0); if (!tr) return c.msg(`${npc.name}: "Bring me a trophy from one of the boss camps and I'll make you a ring worth having."`, 'info', 'jew');
+  /* the jewelers' trade window: a few pieces for sale (new stock each day), trophies traded for a made-to-order piece, your jewelry bought back */
+  const JEWEL_PRICE = [40, 90, 180, 360, 700];
+  const jewelTier = id => { const m = /^(ring|neck)_(\d)_/.exec(id); return m ? +m[2] : -1; };
+  function shopStock(npc) {
+    const day = W.nightN || 0; if (npc.stock && npc.stockDay === day) return npc.stock;
+    npc.stockDay = day; npc.stock = []; for (let i = 0; i < 4; i++) { const w = [42, 32, 18, 7, 1]; let r = Math.random() * 100, t = 0; for (; t < 4 && r >= w[t]; t++) r -= w[t]; npc.stock.push(jewel(Math.random() < 0.4 ? 'neck' : 'ring', t)); } return npc.stock;
+  }
+  function shopOut(c, npc) {
+    const stock = shopStock(npc).map(id => ({ id, price: JEWEL_PRICE[jewelTier(id)] })), trophies = TROPHIES.filter(t => invCount(c, t) > 0).map(t => ({ id: t, n: invCount(c, t) }));
+    const sell = c.inv.map((s, i) => s && jewelTier(s.id) >= 0 ? { idx: i, id: s.id, price: Math.round(JEWEL_PRICE[jewelTier(s.id)] * 0.35) } : null).filter(Boolean);
+    return { t: 'shop', id: npc.id, name: npc.name, stock, trophies, sell, gold: Math.floor(coinValue(c)) };
+  }
+  function shopOpen(c, npc) { c.shopId = npc.id; send(c.client, shopOut(c, npc)); }
+  function shopOp(c, m) {
+    const npc = W.chars.get(m.id); if (!npc || !npc.alive || c.shopId !== npc.id || Math.hypot(npc.x - c.x, npc.z - c.z) > 4) return send(c.client, { t: 'shop', close: 1 });
+    if (m.op === 'buy') { const st = shopStock(npc), i = st.indexOf(m.item); if (i < 0) return; const pr = JEWEL_PRICE[jewelTier(m.item)]; if (!payGold(c, pr)) return c.msg(`That costs ${pr} gold; you have ${Math.floor(coinValue(c))}.`, 'info', 'shop'); if (invAdd(c, m.item, 1)) { const p = frontPos(c); spawnItem(m.item, p.x, 1, p.z, 0, 1, 0); } st.splice(i, 1); c.msg(`You buy the ${ITEMS[m.item].name} for ${pr} gold.`, 'good', 'shop'); }
+    else if (m.op === 'sell') { const s = c.inv[m.idx]; if (!s || jewelTier(s.id) < 0) return; const pr = Math.round(JEWEL_PRICE[jewelTier(s.id)] * 0.35); c.inv[m.idx] = null; invAdd(c, 'gold_coin', pr); c.msg(`${npc.name} buys your ${ITEMS[s.id].name} for ${pr} gold.`, 'good', 'shop'); }
+    else if (m.op === 'trophy') { if (!TROPHIES.includes(m.item) || !invCount(c, m.item)) return; jeweler(c, npc, m.item); }
+    else return;
+    c.youDirty = true; send(c.client, shopOut(c, npc));
+  }
+  function jeweler(c, npc, want) {
+    const tr = want || TROPHIES.find(t => invCount(c, t) > 0); if (!tr) return c.msg(`${npc.name}: "Bring me a trophy from one of the boss camps and I'll make you a ring worth having."`, 'info', 'jew');
     invTake(c, tr, 1); const w = tr === 'knight_sigil' ? [55, 30, 12, 3, 0] : [30, 32, 22, 12, 4]; let r = Math.random() * 100, tier = 0; for (; tier < 4 && r >= w[tier]; tier++) r -= w[tier];
     const id = jewel(Math.random() < 0.4 ? 'neck' : 'ring', tier); const d = ITEMS[id]; if (invAdd(c, id, 1)) { const p = frontPos(c); spawnItem(id, p.x, 1, p.z, 0, 1, 0); }
     c.youDirty = true; c.msg(`${npc.name} trades your ${ITEMS[tr].name.toLowerCase()} for a ${d.name}: ${S.describeRing(d.ring)}.`, 'good'); if (tier >= 3) broadcastMsg(`${c.name} got a ${d.name}!`, 'good');
@@ -2588,6 +2609,7 @@ function start(opts = {}) {
     if (m.t === 'store') { storeOp(c, m); return; }
     if (m.t === 'bed') { bedOp(c, m); return; }
     if (m.t === 'town') { townOp(c, m); return; }
+    if (m.t === 'shop') { shopOp(c, m); return; }
     if (m.t === 'lvl') { const c = W.chars.get(cl.charId); if (c && c.alive) lvlOp(c, m); return; }
     if (m.t === 'abil') { const c = W.chars.get(cl.charId); if (c && c.prog && [0, 1, 2].includes(m.slot)) useAbility(c, m.slot); return; }
     if (m.t === 'in') {

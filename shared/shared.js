@@ -1,9 +1,15 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 34;
+  const PROTOCOL = 35;
   const INV_SIZE = 24;
-  const HALF = 150;           // world is 300 x 300 m
+  const HALF = 500;           // world is 1000 x 1000 m
+  const TC = { x: -380, z: 380 };   // the starter town, in the south-west corner
+  const FORT_R = 21;
+  const FORTS = [{ id: 'nw', name: 'Ravenhold', x: -385, z: -385, tier: 3 }, { id: 'se', name: 'Dunmere', x: 385, z: 385, tier: 3 }, { id: 'c', name: 'Kingsreach', x: 0, z: 0, tier: 4 }, { id: 'ne', name: 'Ashkeep', x: 385, z: -385, tier: 5 }];
+  /* how dangerous a spot is: 0 at the starter town, 1 in the far north-east corner; tiers 1-5 */
+  const danger = (x, z) => Math.min(1, Math.hypot(x - TC.x, z - TC.z) / 1050);
+  const tierAt = (x, z) => 1 + Math.min(4, Math.floor(danger(x, z) * 5));
   const SPAWN_R = 12;         // clear area around the origin
   const DIRS = ['left', 'right', 'up', 'down'];
   const MIRROR = { left: 'right', right: 'left', up: 'up', down: 'down' };
@@ -18,39 +24,95 @@
   function fbm(x, z, s, oct) { let a = 0, f = 1, amp = 0.5, n = 0; for (let i = 0; i < oct; i++) { a += noise(x * f, z * f, s + i * 31) * amp; n += amp; f *= 2.03; amp *= 0.5; } return a / n; }
   const sstep = (a, b, x) => { const t = x <= a ? 0 : x >= b ? 1 : (x - a) / (b - a); return t * t * (3 - 2 * t); };
 
-  /* ---------------- terrain: seeded heightmap with hills, plateau cliffs, a river, a stream and lakes ---------------- */
+  /* ---------------- terrain: seeded heightmap with biomes, rivers and lakes ---------------- */
   const WL = -0.45;                       // water level
   let TERR = null;                        // current terrain (one world per process)
+  /* biomes: the meadows round the starter town are gentle; it gets colder to the north, drier to the east, and the north-east corner is ash and fire */
+  const BIOMES = [
+    { id: 'meadow', name: 'Greenmeadow', ground: 0x6f9447, ground2: 0x86a04c, trees: { oak: 0.5, birch: 0.42, pine: 0.08 }, dens: 0.8, rocks: 0.6, grass: 1 },
+    { id: 'plains', name: 'The Wold', ground: 0x7e9449, ground2: 0x9aa055, trees: { oak: 0.7, birch: 0.3 }, dens: 0.35, rocks: 0.8, grass: 1 },
+    { id: 'forest', name: 'Deepwood', ground: 0x56783a, ground2: 0x4a6a34, trees: { oak: 0.45, birch: 0.3, pine: 0.25 }, dens: 1.3, rocks: 0.7, grass: 0.8 },
+    { id: 'swamp', name: 'Mirefen', ground: 0x4c5a32, ground2: 0x5c5a3a, trees: { oak: 0.75, birch: 0.25 }, dens: 0.85, rocks: 0.3, grass: 0.9 },
+    { id: 'taiga', name: 'Pinehollow', ground: 0x5b7048, ground2: 0x6d7a58, trees: { pine: 0.85, birch: 0.15 }, dens: 1.2, rocks: 1.1, grass: 0.6 },
+    { id: 'snow', name: 'The Rime', ground: 0xdfe4e8, ground2: 0xc6ced6, trees: { pine: 1 }, dens: 0.45, rocks: 1.4, grass: 0 },
+    { id: 'badlands', name: 'Redscar', ground: 0xb07a4a, ground2: 0xc28e58, trees: { oak: 0.6, pine: 0.4 }, dens: 0.1, rocks: 1.6, grass: 0.15 },
+    { id: 'ash', name: 'Cinderwaste', ground: 0x3e3a38, ground2: 0x524440, trees: { pine: 1 }, dens: 0.05, rocks: 1.5, grass: 0 }
+  ];
+  const BIOME_ID = {}; BIOMES.forEach((b, i) => BIOME_ID[b.id] = i);
+  const ASH_C = { x: 440, z: -440 };
+  /* low-frequency climate: cold (north), wet, dry (east), ash (north-east corner), start (near the starter town) */
+  function climateRaw(x, z, seed) {
+    const cold = sstep(0.25, 0.85, (-z / HALF) * 0.7 + 0.15 + (fbm(x / 170, z / 170, seed + 41, 2) - 0.5) * 0.55);
+    const wet = fbm(x / 120, z / 120, seed + 43, 3);
+    const dry = sstep(0.45, 0.85, (x / HALF) * 0.6 + 0.3 + (fbm(x / 150, z / 150, seed + 47, 2) - 0.5) * 0.55) * (1 - cold);
+    const ash = sstep(0.0, 0.25, 1 - Math.hypot(x - ASH_C.x, z - ASH_C.z) / (260 + (fbm(x / 60, z / 60, seed + 45, 2) - 0.5) * 120));
+    const start = 1 - sstep(0.13, 0.25, danger(x, z));
+    return [cold, wet, dry, ash, start];
+  }
+  function biomeOf(c) {
+    const [cold, wet, dry, ash, start] = c;
+    if (ash > 0.5) return 7;                // ash
+    if (start > 0.5) return 0;              // meadow
+    if (cold > 0.72) return 5;              // snow
+    if (cold > 0.42) return 4;              // taiga
+    if (dry > 0.5) return 6;                // badlands
+    if (wet > 0.63) return 3;                // swamp
+    if (wet > 0.5) return 2;               // forest
+    return 1;                               // plains
+  }
+  const SETTLE_FLAT = 34;
   function genTerrain(seed) {
     const E = HALF + 34, res = 1, N = Math.round(E * 2 / res) + 1, H = new Float32Array(N * N);
+    // climate on a coarse 4 m grid (it changes slowly), looked up with bilinear filtering
+    const cres = 4, CN = Math.round(E * 2 / cres) + 1, C = [0, 1, 2, 3, 4].map(() => new Float32Array(CN * CN));
+    for (let j = 0; j < CN; j++) for (let i = 0; i < CN; i++) { const c = climateRaw(-E + i * cres, -E + j * cres, seed); for (let f = 0; f < 5; f++) C[f][j * CN + i] = c[f]; }
     const R = rng((seed ^ 0x5eed) >>> 0);
-    const rSide = R() < 0.5 ? -1 : 1, rOff = 64 + R() * 16, rP1 = R() * 6.28, rP2 = R() * 6.28;
-    const riverZ = x => rSide * (rOff + Math.sin(x / 38 + rP1) * 13 + Math.sin(x / 15 + rP2) * 4.5);
-    const sSide = R() < 0.5 ? -1 : 1, sOff = 58 + R() * 30, sP = R() * 6.28;
-    const streamX = z => sSide * (sOff + Math.sin(z / 26 + sP) * 9 + Math.sin(z / 9 + sP * 2) * 2.5);
+    // rivers: two long ones running west-east, a western link between them and a southern branch; each meanders about its line
+    const mk = (axis, base, from, to, w, depth) => { const p1 = R() * 6.28, p2 = R() * 6.28, p3 = R() * 6.28, A = 22 + R() * 10; return { axis, base, from, to, w, depth, f: t => base + Math.sin(t / 95 + p1) * A + Math.sin(t / 38 + p2) * 9 + Math.sin(t / 14 + p3) * 2.5, reach: A + 12 + w + 10 }; };
+    const rivers = [mk('x', 188 + R() * 16, -E, E, 5.5, 1.3), mk('x', -200 + R() * 16, -E, E, 5, 1.2), mk('z', -190 + R() * 12, -200, 195, 3.4, 0.8), mk('z', 200 + R() * 14, 185, E, 3.2, 0.75), mk('z', 108 + R() * 12, -200, 195, 1.8, 0.55)];
+    const settle = [{ x: TC.x, z: TC.z, r: TOWN_HALF }].concat(FORTS.map(f => ({ x: f.x, z: f.z, r: FORT_R })));
+    const riverD = (x, z) => { let best = 1e9; for (const rv of rivers) { const t = rv.axis === 'x' ? x : z, c = rv.axis === 'x' ? z : x; if (t < rv.from || t > rv.to) continue; const fc = rv.f(t); if (Math.abs(c - fc) > rv.reach + 40) continue; const sl = rv.f(t + 0.5) - rv.f(t - 0.5); best = Math.min(best, Math.abs(c - fc) / Math.sqrt(1 + sl * sl) - rv.w); } return best; };
     const lakes = [];
-    for (let i = 0; i < 3; i++) for (let k = 0; k < 40; k++) {
-      const a = R() * 6.28, d = 72 + R() * 50, x = Math.cos(a) * d, z = Math.sin(a) * d;
-      if (Math.abs(z - riverZ(x)) < 32 || Math.abs(x - streamX(z)) < 22 || lakes.some(l => Math.hypot(l.x - x, l.z - z) < 55)) continue;
-      lakes.push({ x, z, r: 11 + R() * 9, e: 0.65 + R() * 0.7, a: R() * 3 }); break;
+    for (let k = 0; k < 600 && lakes.length < 16; k++) {
+      const x = (R() * 2 - 1) * (HALF - 40), z = (R() * 2 - 1) * (HALF - 40), r = 12 + R() * 16;
+      if (settle.some(s => Math.hypot(s.x - x, s.z - z) < s.r + SETTLE_FLAT + r * 1.6 + 8) || riverD(x, z) < r * 1.6 + 10 || lakes.some(l => Math.hypot(l.x - x, l.z - z) < (l.r + r) * 1.6 + 20)) continue;
+      lakes.push({ x, z, r, e: 0.6 + R() * 0.7, a: R() * 3 });
     }
     const carve = (h, d, w, depth) => { if (d < w) return Math.min(h, WL - depth * (1 - (d / w) * (d / w))); if (d < w + 8) return Math.min(h, WL + 0.2 + (d - w) * 0.32); return h; };
+    const T = { seed, H, N, E, res, WL, C, CN, cres, rivers, lakes };
+    const cl = [0, 0, 0, 0, 0];
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-      const x = -E + i * res, z = -E + j * res;
+      const x = -E + i * res, z = -E + j * res; climateAt(T, x, z, cl); const [cold, wet, dry, ash] = cl;
       let h = 1.3 + (fbm(x / 48, z / 48, seed + 1, 3) - 0.5) * 4.2 + (noise(x / 13, z / 13, seed + 2) - 0.5) * 0.7;
       const p = fbm(x / 72, z / 72, seed + 11, 2); h += 3.0 * sstep(0.585, 0.6, p) + 2.6 * sstep(0.69, 0.703, p);
+      // mountains in the cold north, mesas in the dry east, broken ground in the ashlands, sunken pools in the fens
+      const mt = sstep(0.55, 0.95, cold); if (mt > 0) { const rg = 1 - Math.abs(fbm(x / 80, z / 80, seed + 13, 3) * 2 - 1); h += mt * rg * rg * 16; }
+      if (dry > 0.2) { const p2 = fbm(x / 55, z / 55, seed + 17, 2); h += sstep(0.2, 0.6, dry) * (4.5 * sstep(0.53, 0.545, p2) + 4 * sstep(0.63, 0.645, p2)); }
+      if (ash > 0.1) h += ash * (fbm(x / 26, z / 26, seed + 19, 2) - 0.35) * 7;
+      const sw = sstep(0.6, 0.7, wet) * (1 - dry) * (1 - cold) * (1 - ash); if (sw > 0) h = h * (1 - sw) + sw * (WL + 0.25 + (noise(x / 8, z / 8, seed + 23) - 0.56) * 1.7);
+      // the town and the forts sit on flat ground
+      for (const st of settle) { const dx = x - st.x, dz = z - st.z; if (Math.abs(dx) > st.r + SETTLE_FLAT + 40 || Math.abs(dz) > st.r + SETTLE_FLAT + 40) continue; const d = Math.hypot(dx, dz) - (st.r + 8); h *= sstep(0, SETTLE_FLAT, d); }
+      // rivers (distance measured across their local direction)
+      for (const rv of rivers) {
+        const t = rv.axis === 'x' ? x : z, c = rv.axis === 'x' ? z : x; if (t < rv.from - 8 || t > rv.to + 8) continue; const fc = rv.f(t); if (Math.abs(c - fc) > rv.reach) continue;
+        const sl = rv.f(t + 0.5) - rv.f(t - 0.5); let d = Math.abs(c - fc) / Math.sqrt(1 + sl * sl); const over = Math.max(rv.from - t, t - rv.to, 0); d = Math.hypot(d, over);
+        h = carve(h, d, rv.w + noise(t / 30, 3, seed + 5) * 1.6, rv.depth + noise(t / 22, 7, seed + 6) * 1.2);
+      }
+      for (const L of lakes) { const cx = x - L.x, cz = z - L.z; if (Math.abs(cx) > L.r * 1.8 || Math.abs(cz) > L.r * 1.8) continue; const ca = Math.cos(L.a), sa = Math.sin(L.a); const u = (cx * ca + cz * sa) / L.r, v = (-cx * sa + cz * ca) / (L.r * L.e); const de = Math.sqrt(u * u + v * v) * (1 + (noise(x / 9, z / 9, seed + 9) - 0.5) * 0.25); if (de < 1) h = Math.min(h, WL - 2.6 * (1 - de * de) - 0.05); else if (de < 1.6) h = Math.min(h, WL + 0.2 + (de - 1) * L.r * 0.3); }
       const ed = Math.max(Math.abs(x), Math.abs(z)) - (HALF - 12); if (ed > 0) h += ed * 0.5 + sstep(0, 8, ed) * 5;
-      const td = Math.max(Math.abs(x), Math.abs(z)) - (TOWN_FLAT + 5); h *= sstep(0, 18, td);
-      // river (distance measured across its local direction)
-      const rz = riverZ(x), sl = (riverZ(x + 0.5) - riverZ(x - 0.5)); const dr = Math.abs(z - rz) / Math.sqrt(1 + sl * sl);
-      h = carve(h, dr, 4.2 + noise(x / 30, 3, seed + 5) * 1.8, 0.45 + noise(x / 22, 7, seed + 6) * 1.5);
-      // stream, from the far edge up to the river
-      if (Math.sign(z - rz) === -rSide || Math.abs(z - rz) < 6) { const sx = streamX(z), ss = streamX(z + 0.5) - streamX(z - 0.5); const ds = Math.abs(x - sx) / Math.sqrt(1 + ss * ss); h = carve(h, ds, 1.7, 0.55); }
-      for (const L of lakes) { const cx = x - L.x, cz = z - L.z, ca = Math.cos(L.a), sa = Math.sin(L.a); const u = (cx * ca + cz * sa) / L.r, v = (-cx * sa + cz * ca) / (L.r * L.e); const de = Math.sqrt(u * u + v * v) * (1 + (noise(x / 9, z / 9, seed + 9) - 0.5) * 0.25); if (de < 1) h = Math.min(h, WL - 2.6 * (1 - de * de) - 0.05); else if (de < 1.6) h = Math.min(h, WL + 0.2 + (de - 1) * L.r * 0.3); }
       H[j * N + i] = h;
     }
-    return { seed, H, N, E, res, WL, riverZ, streamX, lakes, rSide, sSide };
+    return T;
   }
+  function climateAt(T, x, z, out) {
+    const fx = Math.min(T.CN - 1.001, Math.max(0, (x + T.E) / T.cres)), fz = Math.min(T.CN - 1.001, Math.max(0, (z + T.E) / T.cres)); const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = j * T.CN + i, N = T.CN;
+    for (let f = 0; f < 5; f++) { const A = T.C[f]; out[f] = (A[k] * (1 - u) + A[k + 1] * u) * (1 - v) + (A[k + N] * (1 - u) + A[k + N + 1] * u) * v; }
+    return out;
+  }
+  const _cl = [0, 0, 0, 0, 0];
+  /* which biome a point is in (index into BIOMES); climate() gives the smooth fields behind it */
+  function biomeAt(x, z) { if (!TERR) return 0; return biomeOf(climateAt(TERR, x, z, _cl)); }
+  function climate(x, z, out) { return TERR ? climateAt(TERR, x, z, out || [0, 0, 0, 0, 0]) : [0, 0, 0, 0, 1]; }
   function setTerrain(T) { TERR = T; }
   /* dungeons live far east of the map, on a flat stone floor */
   const DUN = { x: HALF + 300, y: 2, tile: 1.5, n: 52, slotW: 160, slots: 8 };
@@ -450,11 +512,11 @@
   }
   /* wildlife */
   const SPECIES = {
-    chicken: { name: 'Chicken', hp: 12, r: 0.2, h: 0.5, walk: 0.9, run: 4.2, flee: 6, tame: { food: ['berries'], n: 2 }, carcass: 'carcass_chicken', butcher: [['plucked_chicken', 1], ['feather', 4]], wild: 16, herd: 3 },
-    rabbit: { name: 'Rabbit', hp: 8, r: 0.18, h: 0.35, walk: 1.1, run: 6.5, flee: 9, tame: { food: ['carrot'], n: 2 }, carcass: 'carcass_rabbit', butcher: [['skinned_rabbit', 1], ['rabbit_pelt', 1]], wild: 28, herd: 1 },
-    deer: { name: 'Deer', hp: 55, r: 0.42, h: 1.45, walk: 1.4, run: 7.8, flee: 14, tame: { food: ['berries', 'carrot'], n: 4 }, carcass: 'carcass_deer', butcher: [['venison', 4], ['deer_hide', 2]], wild: 22, herd: 3 },
-    lion: { name: 'Mountain Lion', hp: 90, r: 0.42, h: 1.0, walk: 1.6, run: 7.2, flee: 0, predator: true, dmg: [7, 12], tame: { food: ['venison', 'skinned_rabbit', 'plucked_chicken', 'horse_meat', 'lion_meat'], n: 2 }, carcass: 'carcass_lion', butcher: [['lion_meat', 2], ['lion_pelt', 1]], wild: 6, herd: 1 },
-    horse: { name: 'Horse', hp: 140, r: 0.5, h: 1.75, walk: 1.5, run: 7.5, flee: 10, ride: true, tame: { food: ['carrot', 'onion'], n: 3 }, carcass: 'carcass_horse', butcher: [['horse_meat', 5], ['horse_hide', 2]], wild: 12, herd: 3 }
+    chicken: { name: 'Chicken', hp: 12, r: 0.2, h: 0.5, walk: 0.9, run: 4.2, flee: 6, tame: { food: ['berries'], n: 2 }, carcass: 'carcass_chicken', butcher: [['plucked_chicken', 1], ['feather', 4]], wild: 60, herd: 3 },
+    rabbit: { name: 'Rabbit', hp: 8, r: 0.18, h: 0.35, walk: 1.1, run: 6.5, flee: 9, tame: { food: ['carrot'], n: 2 }, carcass: 'carcass_rabbit', butcher: [['skinned_rabbit', 1], ['rabbit_pelt', 1]], wild: 150, herd: 1 },
+    deer: { name: 'Deer', hp: 55, r: 0.42, h: 1.45, walk: 1.4, run: 7.8, flee: 14, tame: { food: ['berries', 'carrot'], n: 4 }, carcass: 'carcass_deer', butcher: [['venison', 4], ['deer_hide', 2]], wild: 110, herd: 3 },
+    lion: { name: 'Mountain Lion', hp: 90, r: 0.42, h: 1.0, walk: 1.6, run: 7.2, flee: 0, predator: true, dmg: [7, 12], tame: { food: ['venison', 'skinned_rabbit', 'plucked_chicken', 'horse_meat', 'lion_meat'], n: 2 }, carcass: 'carcass_lion', butcher: [['lion_meat', 2], ['lion_pelt', 1]], wild: 30, herd: 1 },
+    horse: { name: 'Horse', hp: 140, r: 0.5, h: 1.75, walk: 1.5, run: 7.5, flee: 10, ride: true, tame: { food: ['carrot', 'onion'], n: 3 }, carcass: 'carcass_horse', butcher: [['horse_meat', 5], ['horse_hide', 2]], wild: 50, herd: 3 }
   };
   /* bosses guard camps around the map */
   Object.assign(SPECIES, {
@@ -485,14 +547,17 @@
     eye: [{ k: 'volley', proj: 'spark', n: 5, speed: 17, dmg: 18, spread: 0.18, cd: 3.2 }, { k: 'rings', n: 5, r: 2.2, t: 1.5, dmg: 30, cd: 7.5, zap: 1 }],
     centaur: [{ k: 'charge', t: 0.6, speed: 15, dur: 1.0, dmg: 32, cd: 8 }, { k: 'slam', r: 3.6, t: 1.1, dmg: 28, cd: 7 }, { k: 'volley', proj: 'arrow', n: 5, speed: 34, dmg: 22, spread: 0.12, cd: 9 }]
   };
+  /* boss camps all over the map: the weaker kinds near the starter town, the worst ones far away */
+  const CAMP_BAND = { knight: [0.1, 0.4, 4], centaur: [0.28, 0.62, 3], minotaur: [0.4, 0.78, 3], giant: [0.5, 0.9, 3], eye: [0.6, 1, 3] };
   function genPOIs(seed) {
     const R = rng(seed + 991), out = []; const types = ['knight', 'minotaur', 'giant', 'eye', 'centaur'];
     for (const type of types) {
-      for (let k = 0; k < 400; k++) {
-        const near = CAMPS[type].near, a = R() * Math.PI * 2, d = near ? 55 + R() * 25 : 85 + R() * 50; const x = Math.cos(a) * d, z = Math.sin(a) * d;
-        if (Math.abs(x) > HALF - 12 || Math.abs(z) > HALF - 12 || out.some(p => Math.hypot(p.x - x, p.z - z) < 55)) continue;
+      const [d0, d1, n] = CAMP_BAND[type];
+      for (let made = 0, k = 0; k < 3000 && made < n; k++) {
+        const x = (R() * 2 - 1) * (HALF - 20), z = (R() * 2 - 1) * (HALF - 20), dg = danger(x, z);
+        if (dg < d0 || dg > d1 || settlementAt(x, z, 60) || out.some(p => Math.hypot(p.x - x, p.z - z) < 90)) continue;
         let ok = true; for (let dx = -8; dx <= 8 && ok; dx += 2) for (let dz = -8; dz <= 8; dz += 2) if (slopeAt(x + dx, z + dz) > 0.55 || waterDepth(x + dx, z + dz) > -0.3) { ok = false; break; }
-        if (ok) { out.push({ id: out.length + 1, type, x: +x.toFixed(1), z: +z.toFixed(1) }); break; }
+        if (ok) { out.push({ id: out.length + 1, type, x: +x.toFixed(1), z: +z.toFixed(1), tier: tierAt(x, z) }); made++; }
       }
     }
     return out;
@@ -603,7 +668,8 @@
 
   /* ---------- the starter town (fixed layout, shared by server and client) ---------- */
   const TOWN_HALF = 18, TOWN_FLAT = 24;   // the radius of the round palisade; the flattened ground around the town stays as it was
-  function inTown(x, z, pad) { return Math.hypot(x, z) < TOWN_HALF + (pad || 0); }
+  function inTown(x, z, pad) { return Math.hypot(x - TC.x, z - TC.z) < TOWN_HALF + (pad || 0); }
+  const inFort = (x, z, pad) => FORTS.find(f => Math.hypot(x - f.x, z - f.z) < FORT_R + (pad || 0)) || null;
   /* the town can be captured and upgraded: guards per guard post, guard toughness, post strength and taxes by level */
   const TOWN_LV = { 1: { guards: 2, ghp: 1, php: 500, tax: 6 }, 2: { guards: 3, ghp: 1.4, php: 750, tax: 12, cost: { gold_coin: 200, plank: 40, iron_bar: 10 } }, 3: { guards: 4, ghp: 1.8, php: 1000, tax: 20, heal: 1.5, cost: { gold_coin: 500, iron_bar: 25, stone: 60 } } };
   const TOWN_HOLD = 300, TOWN_ZONE = 6;
@@ -620,98 +686,130 @@
     twins: { w: 6, name: 'Twin Wardens', desc: 'Two Wardens come at the end, each a little weaker.', gold: 1.8, gear: 1, jewel: 0.25 },
     glass: { w: 4, name: 'Glass Bones', desc: 'Everyone, you and the dead alike, deals double damage.', gold: 2, jewel: 1 }
   };
-  function genTown() {
-    const T = TOWN_HALF, gate = 2.2, boxes = [], houses = [], props = [];
+  /* walled settlements: the neutral starter town in the south-west corner, and four forts (three corners and the middle) held by mercenaries until someone takes them */
+  function genSettlement(kind, cx, cz, id) {
+    const fort = kind === 'fort', T = fort ? FORT_R : TOWN_HALF, gate = 2.2, boxes = [], houses = [], props = [];
     const B = (x0, z0, x1, z1, h, kind) => { const b = { x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1), h, kind }; boxes.push(b); return b; };
     // a round palisade with four gates (east, south, west, north); its colliders are short steps around the circle
-    const gateA = [0, Math.PI / 2, Math.PI, -Math.PI / 2], gHalf = (gate + 0.15) / T, angGap = a => Math.min(...gateA.map(g => Math.abs(Math.atan2(Math.sin(a - g), Math.cos(a - g)))));
+    const gateA = [0, Math.PI / 2, Math.PI, -Math.PI / 2], gHalf = (gate + 0.15) / T;
     const arcs = []; for (let k = 0; k < 4; k++) { const a0 = gateA[k] + gHalf + 0.06, a1 = gateA[k] + Math.PI / 2 - gHalf - 0.06; arcs.push([a0, a1]); }
-    for (const [a0, a1] of arcs) { const n = Math.ceil((a1 - a0) * T / 0.34); for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n, x = Math.cos(a) * T, z = Math.sin(a) * T; const b = B(x - 0.2, z - 0.2, x + 0.2, z + 0.2, 2.6, 'palisade'); b.a = a; } }
-    for (const g of gateA) for (const sd of [-1, 1]) { const a = g + sd * (gHalf + 0.04), x = Math.cos(a) * (T + 0.1), z = Math.sin(a) * (T + 0.1); const b = B(x - 0.75, z - 0.75, x + 0.75, z + 0.75, 4.4, 'tower'); b.a = a; }
-    const house = (name, cx, cz, w, d, door, kind) => {
-      const t = 0.22, hw = w / 2, hd = d / 2, g = 0.68, H = 2.5; const h = { name, cx, cz, w, d, door, kind, walls: [] };
+    for (const [a0, a1] of arcs) { const n = Math.ceil((a1 - a0) * T / 0.34); for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n, x = Math.cos(a) * T, z = Math.sin(a) * T; const b = B(x - 0.2, z - 0.2, x + 0.2, z + 0.2, fort ? 3.2 : 2.6, 'palisade'); b.a = a; } }
+    for (const g of gateA) for (const sd of [-1, 1]) { const a = g + sd * (gHalf + 0.04), x = Math.cos(a) * (T + 0.1), z = Math.sin(a) * (T + 0.1); const b = B(x - 0.75, z - 0.75, x + 0.75, z + 0.75, fort ? 5.2 : 4.4, 'tower'); b.a = a; }
+    const house = (name, hx, hz, w, d, door, kind) => {
+      const t = 0.22, hw = w / 2, hd = d / 2, g = 0.68, H = 2.5; const h = { name, cx: hx, cz: hz, w, d, door, kind, walls: [] };
       const wall = (x0, z0, x1, z1) => h.walls.push(B(x0, z0, x1, z1, H, 'wall'));
       const side = (nm, x0, z0, x1, z1, horiz) => {
         if (door === nm.toUpperCase()) return; // fully open side
         if (door === nm) { if (horiz) { const m = (x0 + x1) / 2; wall(x0, z0, m - g, z1); wall(m + g, z0, x1, z1); } else { const m = (z0 + z1) / 2; wall(x0, z0, x1, m - g); wall(x0, m + g, x1, z1); } }
         else wall(x0, z0, x1, z1);
       };
-      side('n', cx - hw - t, cz - hd - t, cx + hw + t, cz - hd + t, true); side('s', cx - hw - t, cz + hd - t, cx + hw + t, cz + hd + t, true);
-      side('w', cx - hw - t, cz - hd, cx - hw + t, cz + hd, false); side('e', cx + hw - t, cz - hd, cx + hw + t, cz + hd, false);
-      const dd = door.toLowerCase(); h.doorPt = { n: [cx, cz - hd - 1.3], s: [cx, cz + hd + 1.3], w: [cx - hw - 1.3, cz], e: [cx + hw + 1.3, cz] }[dd];
-      h.inPt = { n: [cx, cz - hd + 0.9], s: [cx, cz + hd - 0.9], w: [cx - hw + 0.9, cz], e: [cx + hw - 0.9, cz] }[dd];
-      { const e = B(cx - hw - t, cz - hd - t, cx + hw + t, cz + hd + t, 0.6, 'eave'); e.y0 = H; e.high = true; }
+      side('n', hx - hw - t, hz - hd - t, hx + hw + t, hz - hd + t, true); side('s', hx - hw - t, hz + hd - t, hx + hw + t, hz + hd + t, true);
+      side('w', hx - hw - t, hz - hd, hx - hw + t, hz + hd, false); side('e', hx + hw - t, hz - hd, hx + hw + t, hz + hd, false);
+      const dd = door.toLowerCase(); h.doorPt = { n: [hx, hz - hd - 1.3], s: [hx, hz + hd + 1.3], w: [hx - hw - 1.3, hz], e: [hx + hw + 1.3, hz] }[dd];
+      h.inPt = { n: [hx, hz - hd + 0.9], s: [hx, hz + hd - 0.9], w: [hx - hw + 0.9, hz], e: [hx + hw - 0.9, hz] }[dd];
+      { const e = B(hx - hw - t, hz - hd - t, hx + hw + t, hz + hd + t, 0.6, 'eave'); e.y0 = H; e.high = true; }
       houses.push(h); return h;
     };
-    let hn = 1;
-    for (const x of [-7.6, 7.6]) { house('House ' + hn++, x, -8.6, 5, 4, 's', 'house'); house('House ' + hn++, x, 8.6, 5, 4, 'n', 'house'); }
-    house('The Split Log Tavern', 9.2, 0, 5, 5.2, 'w', 'tavern');
-    house('Smithy', -9.4, 0, 5, 4.6, 'E', 'smithy');
-    B(-0.85, -0.85, 0.85, 0.85, 0.95, 'well');
-    const stalls = [[-4.6, 4.8, Math.PI], [4.6, 4.8, Math.PI]];
-    for (const [x, z, r] of stalls) { B(x - 1.1, z - 0.4, x + 1.1, z + 0.4, 1.0, 'stall'); props.push({ kind: 'stall', x, z, rot: r }); }
-    props.push({ kind: 'forge', x: -10.9, z: -1.1 }); B(-11.7, -1.9, -10.1, -0.3, 1.1, 'prop');
-    for (const [x, z] of [[-2.6, -2.6], [2.6, -2.6], [-2.6, 2.6], [2.6, 2.6], [-2.9, -12.2], [2.9, -12.2], [-2.9, 12.2], [2.9, 12.2], [-12.2, -2.9], [-12.2, 2.9], [12.2, -2.9], [12.2, 2.9]]) { props.push({ kind: 'brazier', x, z }); B(x - 0.3, z - 0.3, x + 0.3, z + 0.3, 1.0, 'prop'); }
-    for (const [x, z, k] of [[-13, -5.5, 'barrels'], [13, -5.5, 'crates'], [-13, 5.5, 'hay'], [13, 5.5, 'barrels']]) { props.push({ kind: k, x, z }); B(x - 0.6, z - 0.6, x + 0.6, z + 0.6, 1.0, 'prop'); }
-    props.push({ kind: 'standard', x: 0, z: -3.6 }); B(-0.3, -3.9, 0.3, -3.3, 3, 'prop');
-    for (const [x, z, r] of [[-3.8, 0, Math.PI / 2], [3.8, 0, Math.PI / 2]]) props.push({ kind: 'bench', x, z, rot: r });
-    const pois = [[0, -2.2], [2.2, 0], [0, 2.2], [-2.2, 0], [-4.6, 3.7], [4.6, 3.7], [5.8, 0.6], [-6.2, 1], [0, -6], [0, 6]];
-    // guards stand inside each gate, walk the ring, or keep watch at the four guard posts (towers the town can lose and rebuild)
+    const brazier = (x, z) => { props.push({ kind: 'brazier', x, z }); B(x - 0.3, z - 0.3, x + 0.3, z + 0.3, 1.0, 'prop'); };
+    let pois, publicStructs, guardPosts = [], patrols;
+    if (!fort) {
+      let hn = 1;
+      for (const x of [-7.6, 7.6]) { house('House ' + hn++, x, -8.6, 5, 4, 's', 'house'); house('House ' + hn++, x, 8.6, 5, 4, 'n', 'house'); }
+      house('The Split Log Tavern', 9.2, 0, 5, 5.2, 'w', 'tavern');
+      house('Smithy', -9.4, 0, 5, 4.6, 'E', 'smithy');
+      B(-0.85, -0.85, 0.85, 0.85, 0.95, 'well');
+      for (const [x, z, r] of [[-4.6, 4.8, Math.PI], [4.6, 4.8, Math.PI]]) { B(x - 1.1, z - 0.4, x + 1.1, z + 0.4, 1.0, 'stall'); props.push({ kind: 'stall', x, z, rot: r }); }
+      props.push({ kind: 'forge', x: -10.9, z: -1.1 }); B(-11.7, -1.9, -10.1, -0.3, 1.1, 'prop');
+      for (const [x, z] of [[-2.6, -2.6], [2.6, -2.6], [-2.6, 2.6], [2.6, 2.6], [-2.9, -12.2], [2.9, -12.2], [-2.9, 12.2], [2.9, 12.2], [-12.2, -2.9], [-12.2, 2.9], [12.2, -2.9], [12.2, 2.9]]) brazier(x, z);
+      for (const [x, z, k] of [[-13, -5.5, 'barrels'], [13, -5.5, 'crates'], [-13, 5.5, 'hay'], [13, 5.5, 'barrels']]) { props.push({ kind: k, x, z }); B(x - 0.6, z - 0.6, x + 0.6, z + 0.6, 1.0, 'prop'); }
+      for (const [x, z, r] of [[-3.8, 0, Math.PI / 2], [3.8, 0, Math.PI / 2]]) props.push({ kind: 'bench', x, z, rot: r });
+      pois = [[0, -2.2], [2.2, 0], [0, 2.2], [-2.2, 0], [-4.6, 3.7], [4.6, 3.7], [5.8, 0.6], [-6.2, 1], [0, -6], [0, 6]];
+      publicStructs = [{ type: 'campfire', x: 3, z: -4.6, eternal: true }, { type: 'crafting_table', x: -3, z: -4.6 }, { type: 'sawhorse', x: -1.4, z: -7.4 }, { type: 'anvil', x: -9.1, z: 0.8 }];
+    } else {
+      // a fort: two barracks, an armory, braziers around the yard, the standard in the middle and four guard posts that send out mercenaries
+      house('Barracks', -8, -10, 7, 4, 's', 'barracks'); house('Barracks', 8, -10, 7, 4, 's', 'barracks'); house('Armory', 0, 11, 6, 4, 'n', 'smithy');
+      for (const [x, z] of [[-4, -4], [4, -4], [-4, 4], [4, 4], [-14, 0], [14, 0], [-2.9, 15.5], [2.9, 15.5], [-2.9, -15.5], [2.9, -15.5]]) brazier(x, z);
+      for (const [x, z, k] of [[-11, 6, 'crates'], [11, 6, 'barrels'], [-12, 9, 'barrels'], [12, 9, 'crates']]) { props.push({ kind: k, x, z }); B(x - 0.6, z - 0.6, x + 0.6, z + 0.6, 1.0, 'prop'); }
+      props.push({ kind: 'standard', x: 0, z: -3.6 }); B(-0.3, -3.9, 0.3, -3.3, 3, 'prop');
+      pois = [[0, 2], [3, 0], [-3, 0], [0, -6], [6, 4], [-6, 4]];
+      publicStructs = [{ type: 'campfire', x: 3, z: -6.5, eternal: true }];
+      guardPosts = [Math.PI / 4, 3 * Math.PI / 4, -3 * Math.PI / 4, -Math.PI / 4].map((a, i) => ({ i, x: Math.cos(a) * (T - 2.4), z: Math.sin(a) * (T - 2.4), gate: i }));
+    }
+    // guards stand inside each gate and walk a ring inside the wall (and the plaza in town)
     const posts = []; for (const g of gateA) for (const sd of [-1, 1]) { const a = g + sd * 0.11, r = T - 1.6; posts.push([Math.cos(a) * r, Math.sin(a) * r, Math.atan2(-Math.cos(a), -Math.sin(a)) + Math.PI]); }
-    const ring = []; for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; ring.push([Math.cos(a) * 15, Math.sin(a) * 15]); }
-    const patrols = [[[-4.5, -4], [4.5, -4], [4.5, 3.4], [-4.5, 3.4]], ring];
-    const guardPosts = [Math.PI / 4, 3 * Math.PI / 4, -3 * Math.PI / 4, -Math.PI / 4].map((a, i) => ({ i, x: Math.round(Math.cos(a) * 16 * 100) / 100, z: Math.round(Math.sin(a) * 16 * 100) / 100, gate: i }));
-    const publicStructs = [{ type: 'campfire', x: 3, z: -4.6, eternal: true }, { type: 'crafting_table', x: -3, z: -4.6 }, { type: 'sawhorse', x: -1.4, z: -7.4 }, { type: 'anvil', x: -9.1, z: 0.8 }];
-    return { half: T, gate, gateA, arcs, boxes, houses, props, pois, posts, patrols, publicStructs, guardPosts, center: { x: 0, z: 0, r: TOWN_ZONE } };
+    const ring = []; for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; ring.push([Math.cos(a) * (T - 3), Math.sin(a) * (T - 3)]); }
+    patrols = [[[-4.5, -4], [4.5, -4], [4.5, 3.4], [-4.5, 3.4]], ring];
+    // everything above was laid out around (0,0): move it to its place in the world
+    const X = x => Math.round((x + cx) * 100) / 100, Z = z => Math.round((z + cz) * 100) / 100;
+    for (const b of boxes) { b.x0 = X(b.x0); b.x1 = X(b.x1); b.z0 = Z(b.z0); b.z1 = Z(b.z1); }
+    for (const h of houses) { h.cx = X(h.cx); h.cz = Z(h.cz); h.doorPt = [X(h.doorPt[0]), Z(h.doorPt[1])]; h.inPt = [X(h.inPt[0]), Z(h.inPt[1])]; }
+    for (const p of props) { p.x = X(p.x); p.z = Z(p.z); }
+    for (const p of publicStructs) { p.x = X(p.x); p.z = Z(p.z); } for (const g of guardPosts) { g.x = X(g.x); g.z = Z(g.z); }
+    pois = pois.map(p => [X(p[0]), Z(p[1])]); const posts2 = posts.map(p => [X(p[0]), Z(p[1]), p[2]]); patrols = patrols.map(r => r.map(p => [X(p[0]), Z(p[1])]));
+    const std = props.find(p => p.kind === 'standard');
+    return { kind, id: id || 'town', cx, cz, half: T, gate, gateA, arcs, boxes, houses, props, pois, posts: posts2, patrols, publicStructs, guardPosts, center: { x: cx, z: cz, r: TOWN_ZONE }, standard: std ? { x: std.x, z: std.z } : null };
   }
+  const genTown = () => genSettlement('town', TC.x, TC.z, 'town');
+  const genForts = () => FORTS.map(f => Object.assign(genSettlement('fort', f.x, f.z, f.id), { name: f.name, tier: f.tier }));
+  /* which walled place (town or fort) a point is in */
+  function settlementAt(x, z, pad) { if (Math.hypot(x - TC.x, z - TC.z) < TOWN_HALF + (pad || 0)) return 'town'; for (const f of FORTS) if (Math.hypot(x - f.x, z - f.z) < FORT_R + (pad || 0)) return f.id; return null; }
 
   function genWorld(seed) {
     if (!TERR || TERR.seed !== seed) setTerrain(genTerrain(seed));
     const dry = (x, z, sl) => terrainH(x, z) > WL + 0.35 && slopeAt(x, z) < (sl || 0.8) && Math.max(Math.abs(x), Math.abs(z)) < HALF - 6;
+    const walled = (x, z, pad) => settlementAt(x, z, pad) !== null;
     const R = rng(seed); const trees = [], rocks = [], items = [];
     let id = 1;
-    for (let gx = -HALF + 2; gx < HALF - 2; gx += 3.4) for (let gz = -HALF + 2; gz < HALF - 2; gz += 3.4) {
-      const x = gx + (R() - 0.5) * 2.8, z = gz + (R() - 0.5) * 2.8; const d = Math.hypot(x, z);
-      if (d < SPAWN_R || inTown(x, z, 5) || !dry(x, z)) continue;
+    const pickW = (w, r) => { let t = 0; for (const k in w) t += w[k]; let a = r * t; for (const k in w) { a -= w[k]; if (a <= 0) return k; } return Object.keys(w)[0]; };
+    for (let gx = -HALF + 2; gx < HALF - 2; gx += 3.6) for (let gz = -HALF + 2; gz < HALF - 2; gz += 3.6) {
+      const x = gx + (R() - 0.5) * 3, z = gz + (R() - 0.5) * 3; const r1 = R(), r2 = R(), r3 = R(), r4 = R();
+      if (walled(x, z, 7) || Math.hypot(x - TC.x, z - TC.z) < TOWN_HALF + 12 || !dry(x, z)) continue;
+      const B = BIOMES[biomeAt(x, z)];
       const dens = noise(x / 22, z / 22, seed) * 0.8 + noise(x / 7, z / 7, seed + 7) * 0.35;
-      if (R() > (dens - 0.35) * 1.25 + (d < SPAWN_R + 10 ? -0.15 : 0)) continue;
-      const tn = noise(x / 30, z / 30, seed + 3); const type = tn < 0.38 ? 'birch' : tn < 0.62 ? 'oak' : 'pine';
-      const h = type === 'pine' ? 6 + R() * 4 : type === 'oak' ? 5 + R() * 3 : 5 + R() * 3.5;
-      const r = (type === 'oak' ? 0.24 : type === 'pine' ? 0.2 : 0.15) + R() * 0.1;
+      if (r1 > ((dens - 0.35) * 1.25) * B.dens) continue;
+      const type = pickW(B.trees, (r2 + noise(x / 30, z / 30, seed + 3)) / 2);
+      const h = type === 'pine' ? 6 + r3 * 4 : type === 'oak' ? 5 + r3 * 3 : 5 + r3 * 3.5;
+      const r = (type === 'oak' ? 0.24 : type === 'pine' ? 0.2 : 0.15) + r4 * 0.1;
       trees.push({ id: id++, x: +x.toFixed(2), z: +z.toFixed(2), type, h: +h.toFixed(2), r: +r.toFixed(3) });
     }
-    for (let i = 0; i < 600; i++) {
-      let x, z; if (i < 440) { const a = R() * Math.PI * 2, d = 8 + Math.sqrt(R()) * (HALF - 10); x = Math.cos(a) * d; z = Math.sin(a) * d; if (!dry(x, z, 1.0)) continue; }
-      else { x = (R() * 2 - 1) * (HALF - 8); z = (R() * 2 - 1) * (HALF - 8); const sl = slopeAt(x, z); if (sl < 0.5 || sl > 1.6 || terrainH(x, z) < WL + 0.3) continue; }
-      if (inTown(x, z, 5)) continue;
-      rocks.push({ id: id++, x: +x.toFixed(2), z: +z.toFixed(2), s: +(0.55 + R() * 1.0).toFixed(2), rot: +(R() * 6.28).toFixed(2) });
+    for (let i = 0; i < 9000 && rocks.length < 5200; i++) {
+      const x = (R() * 2 - 1) * (HALF - 8), z = (R() * 2 - 1) * (HALF - 8), r1 = R(), s = 0.55 + R() * 1.0, rot = R() * 6.28;
+      const sl = slopeAt(x, z), B = BIOMES[biomeAt(x, z)];
+      if (i % 3 === 2) { if (sl < 0.5 || sl > 1.6 || terrainH(x, z) < WL + 0.3) continue; } else if (!dry(x, z, 1.0) || r1 > B.rocks * 0.55) continue;
+      if (walled(x, z, 6)) continue;
+      rocks.push({ id: id++, x: +x.toFixed(2), z: +z.toFixed(2), s: +s.toFixed(2), rot: +rot.toFixed(2) });
     }
-    for (let i = 0; i < 900; i++) {
-      const a = R() * Math.PI * 2, d = 30 + Math.pow(R(), 1.4) * (HALF - 36);
-      const ix = Math.cos(a) * d, iz = Math.sin(a) * d; if (inTown(ix, iz, 2) || !dry(ix, iz, 1)) continue;
-      items.push({ type: i % 2 ? 'branch' : 'stone', x: +ix.toFixed(2), z: +iz.toFixed(2) });
+    for (let i = 0; i < 7000; i++) {
+      const ix = (R() * 2 - 1) * (HALF - 10), iz = (R() * 2 - 1) * (HALF - 10), r1 = R(); if (walled(ix, iz, 3) || !dry(ix, iz, 1)) continue;
+      const B = BIOMES[biomeAt(ix, iz)]; const br = i % 2 && r1 < 0.3 + B.dens * 0.6;
+      items.push({ type: br ? 'branch' : 'stone', x: +ix.toFixed(2), z: +iz.toFixed(2) });
     }
     const plants = [];
-    const tooClose = (x, z, r) => { for (const t of trees) if (Math.abs(t.x - x) < r && Math.abs(t.z - z) < r && Math.hypot(t.x - x, t.z - z) < r) return true; for (const k of rocks) if (Math.abs(k.x - x) < k.s + r && Math.hypot(k.x - x, k.z - z) < k.s + r) return true; return false; };
+    // trees and rocks on a coarse grid so the spacing checks stay quick on the big map
+    const G = new Map(), gk = (x, z) => Math.floor(x / 8) * 4096 + Math.floor(z / 8);
+    for (const t of trees) { const k = gk(t.x, t.z); (G.get(k) || G.set(k, []).get(k)).push([t.x, t.z, 0]); }
+    for (const k of rocks) { const q = gk(k.x, k.z); (G.get(q) || G.set(q, []).get(q)).push([k.x, k.z, k.s]); }
+    const tooClose = (x, z, r) => { const cx = Math.floor(x / 8), cz = Math.floor(z / 8); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const L = G.get((cx + a) * 4096 + cz + b); if (L) for (const [px, pz, ps] of L) if (Math.hypot(px - x, pz - z) < ps + r) return true; } return false; };
     const place = (type, count, accept) => {
       let made = 0;
       for (let tries = 0; tries < count * 30 && made < count; tries++) {
-        const a = R() * Math.PI * 2, d = 4 + Math.sqrt(R()) * (HALF - 6); const cx = Math.cos(a) * d, cz = Math.sin(a) * d;
-        const dens = noise(cx / 22, cz / 22, seed) * 0.8 + noise(cx / 7, cz / 7, seed + 7) * 0.35;
-        if (!accept(dens, d)) continue;
+        const cx = (R() * 2 - 1) * (HALF - 6), cz = (R() * 2 - 1) * (HALF - 6), r1 = R();
+        const dens = noise(cx / 22, cz / 22, seed) * 0.8 + noise(cx / 7, cz / 7, seed + 7) * 0.35, b = BIOMES[biomeAt(cx, cz)].id;
+        if (!accept(dens, b, r1)) continue;
         const cluster = type === 'fiber' ? 3 + Math.floor(R() * 4) : type === 'berry' ? 1 + Math.floor(R() * 2) : 1 + Math.floor(R() * 3);
         for (let k = 0; k < cluster && made < count; k++) {
           const x = cx + (R() - 0.5) * 3, z = cz + (R() - 0.5) * 3;
-          if (inTown(x, z, 3) || !dry(x, z) || tooClose(x, z, type === 'berry' ? 0.9 : 0.5)) continue;
+          if (walled(x, z, 3) || !dry(x, z) || tooClose(x, z, type === 'berry' ? 0.9 : 0.5)) continue;
           plants.push({ id: id++, type, x: +x.toFixed(2), z: +z.toFixed(2) }); made++;
         }
       }
     };
-    place('fiber', 850, dn => dn < 0.6);
-    place('berry', 320, dn => dn > 0.35 && dn < 0.75);
-    place('mushroom', 330, dn => dn > 0.6);
-    place('carrot', 170, dn => dn < 0.5);
-    place('onion', 170, dn => dn < 0.5);
+    const cold = b => b === 'snow' || b === 'ash';
+    place('fiber', 6500, (dn, b, r) => dn < 0.6 && !cold(b) && (b !== 'badlands' || r < 0.3));
+    place('berry', 2400, (dn, b) => dn > 0.35 && dn < 0.75 && !cold(b) && b !== 'badlands');
+    place('mushroom', 2600, (dn, b, r) => (dn > 0.6 || b === 'swamp') && !cold(b) && (b !== 'badlands' || r < 0.2));
+    place('carrot', 1300, (dn, b) => dn < 0.5 && (b === 'meadow' || b === 'plains' || b === 'forest'));
+    place('onion', 1300, (dn, b) => dn < 0.5 && (b === 'meadow' || b === 'plains' || b === 'forest'));
     return { trees, rocks, items, plants, nextId: id };
   }
 
@@ -920,7 +1018,7 @@
   const ABIL_KEYS = ['KeyZ', 'KeyX', 'KeyT'];
   /* the three ability slots: class (Z), then the race's one or two (X, T) */
   function abilSlots(p) { const r = RACES[(p && p.race) || 'human'] || RACES.human; return [p && p.cls ? CLASS_ABIL[p.cls] : null, r.abil[0] || null, r.abil[1] || null]; }
-  const SHARED = { workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

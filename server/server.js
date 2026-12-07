@@ -9,8 +9,9 @@ const { WebSocketServer } = require('ws');
 const S = require('../shared/shared.js');
 const { WEAPONS, ITEMS, CARRY, RECIPES, DIRS, MIRROR, HALF, TREE_TYPES, BUILDS, STATIONS, FUEL, PLANTS, STA, INV_SIZE, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, SPECIES, HORSE } = S;
 const TOWN = S.genTown();
+const FORTS = S.genForts(), FORT = Object.fromEntries(FORTS.map(f => [f.id, f]));
 
-const VERSION = '0.29.0';
+const VERSION = '0.48.0';
 const TICK = 1 / 30, SNAP_EVERY = 2, VIEW = 70, MAX_PLAYERS = 64;
 const rand = (a, b) => a + Math.random() * (b - a);
 const randi = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
@@ -47,6 +48,7 @@ const PRESETS = {
   spectre: () => ({ hp: 110, team: 'undead', equip: {}, skill: 0.35, windup: 0.75, aggr: 0.9 }),
   wraith: () => ({ hp: 170, team: 'undead', equip: { main: 'greatsword' }, skill: 0.55, windup: 0.6, aggr: 1.4 }),
   abomination: () => ({ hp: 420, team: 'undead', equip: { legs: 'trousers_dark' }, skill: 0.1, windup: 0.95, aggr: 1.1 }),
+  merc: () => ({ hp: 200, team: 'merc', equip: pick([{ main: 'greatsword', chest: 'plate', head: 'helm_iron', legs: 'greaves', feet: 'sabatons', hands: 'gauntlets', back: 'cape_red' }, { main: 'longbow', chest: 'chainmail', head: 'helm_kettle', legs: 'trousers_dark', feet: 'boots', back: 'quiver' }, { main: 'spear', chest: 'chainmail', head: 'helm_iron', legs: 'greaves', feet: 'boots', back: 'cape_red' }, { main: 'axe', off: null, chest: 'plate', head: 'helm_kettle', legs: 'greaves', feet: 'sabatons' }]), skill: 0.85, windup: 0.5, aggr: 1.2 }),
   knight: () => ({ hp: 160, team: 'bandit', equip: { main: 'greatsword', chest: 'plate', head: 'helm_iron', legs: 'greaves', feet: 'sabatons', hands: 'gauntlets', back: 'cape_red' }, skill: 0.75, windup: 0.58 })
 };
 
@@ -57,8 +59,9 @@ function start(opts = {}) {
   const serverName = opts.name || process.env.SERVER_NAME || 'Sunder server';
   const log = opts.log || ((...a) => console.log('[sunder]', ...a));
 
-  const freshTown = () => ({ owner: '', level: 1, coffer: 0, posts: [], cap: null, taxAt: 0 });
-  const W = { town: freshTown(), graves: {}, seed: 0, time: 8, dayLen: 1200, trees: new Map(), rocks: new Map(), items: new Map(), chars: new Map(), plants: new Map(), structs: new Map(), nextId: 1, events: [], fear: [], clock: 0, profiles: {}, beds: {} };
+  const freshFort = () => ({ owner: '', level: 1, coffer: 0, posts: [], cap: null, taxAt: 0 });
+  const freshForts = () => Object.fromEntries(FORTS.map(f => [f.id, freshFort()]));
+  const W = { forts: freshForts(), graves: {}, seed: 0, time: 8, dayLen: 1200, trees: new Map(), rocks: new Map(), items: new Map(), chars: new Map(), plants: new Map(), structs: new Map(), nextId: 1, events: [], fear: [], clock: 0, profiles: {}, beds: {} };
   const clients = new Set();
   const grid = new Map(); const GC = 4;
   const gkey = (x, z) => (Math.floor(x / GC) + 1000) * 4096 + (Math.floor(z / GC) + 1000);
@@ -67,7 +70,7 @@ function start(opts = {}) {
     const k = gkey(o.x, o.z); let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(o);
   }
   function gridRemove(o) { for (let gx = Math.floor(o.x0 / GC); gx <= Math.floor(o.x1 / GC); gx++) for (let gz = Math.floor(o.z0 / GC); gz <= Math.floor(o.z1 / GC); gz++) { const a = grid.get((gx + 1000) * 4096 + (gz + 1000)); if (a) { const i = a.indexOf(o); if (i >= 0) a.splice(i, 1); } } }
-  function addTownColliders() { for (const b of TOWN.boxes) gridAdd(Object.assign({ ob: 'box' }, b)); }
+  function addTownColliders() { for (const T of [TOWN].concat(FORTS)) for (const b of T.boxes) gridAdd(Object.assign({ ob: 'box' }, b)); }
   function boxPush(o, px, pz, R) { const cx = clamp(px, o.x0, o.x1), cz = clamp(pz, o.z0, o.z1); const dx = px - cx, dz = pz - cz, d2 = dx * dx + dz * dz; if (d2 >= R * R) return null; if (d2 > 1e-8) { const d = Math.sqrt(d2); return [cx + dx / d * R, cz + dz / d * R]; } const l = px - o.x0, r = o.x1 - px, f = pz - o.z0, b = o.z1 - pz, m = Math.min(l, r, f, b); return m === l ? [o.x0 - R, pz] : m === r ? [o.x1 + R, pz] : m === f ? [px, o.z0 - R] : [px, o.z1 + R]; }
   function near(x, z, r, fn) { const x0 = Math.floor((x - r) / GC), x1 = Math.floor((x + r) / GC), z0 = Math.floor((z - r) / GC), z1 = Math.floor((z + r) / GC); for (let gx = x0; gx <= x1; gx++) for (let gz = z0; gz <= z1; gz++) { const a = grid.get((gx + 1000) * 4096 + (gz + 1000)); if (a) for (const o of a) fn(o); } }
   const ev = e => { W.events.push(e); };
@@ -87,21 +90,25 @@ function start(opts = {}) {
     addTownColliders(); W.pois = S.genPOIs(W.seed).map(p => Object.assign(p, { state: 'empty', bossId: 0, mobs: [], respawnAt: 0 }));
     for (const p of W.pois) { for (const t of [...W.trees.values()]) if (Math.hypot(t.x - p.x, t.z - p.z) < 9) W.trees.delete(t.id); for (const r of [...W.rocks.values()]) if (Math.hypot(r.x - p.x, r.z - p.z) < 6) W.rocks.delete(r.id); }
     // clear anything left inside the walls by older worlds
-    for (const t of [...W.trees.values()]) if (S.inTown(t.x, t.z, 4)) W.trees.delete(t.id);
-    for (const r of [...W.rocks.values()]) if (S.inTown(r.x, r.z, 4)) W.rocks.delete(r.id);
-    for (const p of [...W.plants.values()]) if (S.inTown(p.x, p.z, 2)) W.plants.delete(p.id);
-    for (const st of [...W.structs.values()]) if (!st.town && S.inTown(st.x, st.z, 1)) W.structs.delete(st.id);
+    const walled = (x, z, pad) => S.settlementAt(x, z, pad) !== null;
+    for (const t of [...W.trees.values()]) if (walled(t.x, t.z, 4)) W.trees.delete(t.id);
+    for (const r of [...W.rocks.values()]) if (walled(r.x, r.z, 4)) W.rocks.delete(r.id);
+    for (const p of [...W.plants.values()]) if (walled(p.x, p.z, 2)) W.plants.delete(p.id);
+    for (const st of [...W.structs.values()]) if (!st.town && walled(st.x, st.z, 1)) W.structs.delete(st.id);
     for (const st of [...W.structs.values()]) if (st.town) W.structs.delete(st.id);
-    for (const ps of TOWN.publicStructs) {
+    for (const ps of [].concat(...[TOWN].concat(FORTS).map(T => T.publicStructs))) {
       let st = null;
       if (!st) st = addStruct({ type: ps.type, x: ps.x, z: ps.z, built: true, owner: 'Town', town: true, eternal: !!ps.eternal, have: Object.assign({}, BUILDS[ps.type].needs) });
       if (ps.eternal) st.fuel = 9999;
     }
-    for (const gp of TOWN.guardPosts) { const sv = (W.town.posts || []).find(q => q.i === gp.i); const st = addStruct({ type: 'guard_post', x: gp.x, z: gp.z, y: 0, rot: Math.atan2(gp.x, gp.z), built: sv ? sv.built !== false : true, owner: 'Town', town: true, post: gp.i, have: sv && sv.built === false ? (sv.have || {}) : Object.assign({}, BUILDS.guard_post.needs) }); if (sv && sv.hp != null && st.built) st.hp = sv.hp; if (!st.built) st.ruinAt = W.clock; }
+    for (const F of FORTS) for (const gp of F.guardPosts) { const sv = (W.forts[F.id].posts || []).find(q => q.i === gp.i); const st = addStruct({ type: 'guard_post', x: gp.x, z: gp.z, y: 0, rot: Math.atan2(gp.x - F.cx, gp.z - F.cz), built: sv ? sv.built !== false : true, owner: F.name, town: true, fort: F.id, post: gp.i, have: sv && sv.built === false ? (sv.have || {}) : Object.assign({}, BUILDS.guard_post.needs) }); if (sv && sv.hp != null && st.built) st.hp = sv.hp; if (!st.built) st.ruinAt = W.clock; }
     W.roles = [];
     let hi = 0; const homes = TOWN.houses.filter(h => h.kind === 'house');
     for (let i = 0; i < 5; i++) W.roles.push({ role: 'civ', home: homes[i % homes.length], job: i < 1 ? 'smith' : i < 3 ? 'trader' : 'folk', id: 0, respawnAt: 0 });
-    guardRoles();
+    // the starter town keeps its own watch: a guard inside each gate and two walking the plaza and the ring; they come back whatever happens
+    for (let g = 0; g < 4; g++) W.roles.push({ role: 'guard', post: TOWN.posts[g * 2 + (g % 2)], id: 0, respawnAt: 0 });
+    W.roles.push({ role: 'guard', route: TOWN.patrols[0], id: 0, respawnAt: 0 }, { role: 'guard', route: TOWN.patrols[1], id: 0, respawnAt: 0 });
+    for (const F of FORTS) guardRoles(F.id);
   }
   function loadPlants(list, keepIds) { W.plants.clear(); for (const p of list) { const q = { id: keepIds ? p.id : newId(), type: p.type, x: p.x, z: p.z, ripe: p.ripe !== false, regrowAt: p.regrowLeft ? W.clock + p.regrowLeft : 0 }; W.plants.set(q.id, q); } }
   function addStruct(o) {
@@ -129,13 +136,13 @@ function start(opts = {}) {
     if (!savePath) return;
     try {
       const data = {
-        v: 1, tv: 1, nightN: W.nightN || 0, seed: W.seed, time: W.time, dayLen: W.dayLen, nextId: W.nextId, rockGoal: W.rockGoal || 0, progress: W.progress || {}, accounts: W.accounts || {},
+        v: 1, tv: 2, nightN: W.nightN || 0, seed: W.seed, time: W.time, dayLen: W.dayLen, nextId: W.nextId, rockGoal: W.rockGoal || 0, progress: W.progress || {}, accounts: W.accounts || {},
         trees: [...W.trees.values()].map(t => ({ id: t.id, x: t.x, z: t.z, type: t.type, h: t.h, r: t.r, st: t.st, hp: t.hp, fallDir: t.fallDir, br: t.br, logs: t.logs, logHits: t.logHits })),
         rocks: [...W.rocks.values()].map(r => ({ id: r.id, x: r.x, z: r.z, s: r.s, rot: r.rot, hp: r.hp })),
         items: [...W.items.values()].map(i => ({ wood: i.wood, id: i.id, type: i.type, x: i.x, y: i.y, z: i.z, ry: i.ry, inv: i.inv, owner: i.owner, ownerName: i.ownerName, ownerFlagged: i.ownerFlagged, ttl: i.exp ? Math.max(1, i.exp - W.clock) : undefined, left: i.type === 'bag' ? Math.max(1, (i.life || BAG_LIFE) - (W.clock - (i.born || 0))) : undefined })),
         plants: [...W.plants.values()].map(p => ({ id: p.id, type: p.type, x: p.x, z: p.z, ripe: p.ripe, regrowLeft: p.ripe ? 0 : Math.max(1, p.regrowAt - W.clock) })),
         structs: [...W.structs.values()].map(st => ({ id: st.id, type: st.type, x: st.x, z: st.z, rot: st.rot, built: st.built, have: st.have, fuel: st.fuel, slots: st.slots, owner: st.owner, assigned: st.assigned, orders: st.orders && st.orders.length ? st.orders : undefined, done: st.done && st.done.length ? st.done : undefined, log: st.log || undefined, town: !!st.town, eternal: !!st.eternal, slot: st.slot, open: !!st.open, y: st.y, fd: st.fd || undefined, pot: st.pot || undefined, crop: st.crop || undefined, g: st.g || undefined, wetT: st.wetT || undefined, settlers: st.settlers ? st.settlers.map(r => ({ name: r.name, job: r.job, bed: r.bed, app: r.app })) : undefined, inv: st.inv || undefined, perm: st.perm || undefined, arriveAt: st.arriveAt ? st.arriveAt - W.clock : undefined })),
-        profiles: W.profiles, beds: W.beds, town: { owner: W.town.owner, level: W.town.level, coffer: W.town.coffer, posts: [...W.structs.values()].filter(s => s.type === 'guard_post').map(s => ({ i: s.post, built: s.built, have: s.have, hp: s.hp })) },
+        profiles: W.profiles, beds: W.beds, forts: Object.fromEntries(FORTS.map(F => { const T = W.forts[F.id]; return [F.id, { owner: T.owner, level: T.level, coffer: T.coffer, posts: [...W.structs.values()].filter(s => s.type === 'guard_post' && s.fort === F.id).map(s => ({ i: s.post, built: s.built, have: s.have, hp: s.hp })) }]; })),
         pets: [...W.chars.values()].filter(c => c.sp && c.owner && c.alive).map(c => ({ sp: c.sp, x: c.x, z: c.z, owner: c.owner, hp: c.hp, follow: c.ai ? c.ai.follow : true, name: c.petName || null }))
       };
       fs.mkdirSync(path.dirname(savePath), { recursive: true });
@@ -147,13 +154,20 @@ function start(opts = {}) {
     try {
       const d = JSON.parse(fs.readFileSync(savePath, 'utf8'));
       if (!d.tv) { log('save is from before terrain (v0.8); starting a fresh world'); return false; }
+      if (d.tv < 2) {
+        // the world grew to 1000 m: keep every character, their gear and progress, and start them in the new starter town
+        log('save is from the small map; generating the big world and keeping characters');
+        W.nightN = d.nightN || 0; W.time = d.time; W.dayLen = d.dayLen || 1200; W.nextId = Math.max(W.nextId, d.nextId || 1); W.progress = d.progress || {}; W.accounts = d.accounts || {};
+        W.profiles = d.profiles || {}; for (const n in W.profiles) { delete W.profiles[n].x; delete W.profiles[n].z; } W.beds = {};
+        freshWorld((Math.random() * 1e9) | 0); return true;
+      }
       S.setTerrain(S.genTerrain(d.seed)); terrainNav = null;
       W.seed = d.seed; W.nightN = d.nightN || 0; W.time = d.time; W.dayLen = d.dayLen || 1200; W.nextId = d.nextId; W.rockGoal = d.rockGoal || 0; W.profiles = d.profiles || {}; W.progress = d.progress || {}; W.accounts = d.accounts || {};
       for (const t of d.trees) addTree(t); for (const r of d.rocks) addRock(r);
       for (const i of d.items) { const it = spawnItem(i.type, i.x, i.y, i.z, 0, 0, 0, i.id, true, true); it.ry = i.ry || 0; if (i.wood) it.wood = i.wood; if (i.ttl) it.exp = W.clock + i.ttl; if (i.inv) { it.inv = i.inv; it.owner = i.owner; it.ownerName = i.ownerName; it.ownerFlagged = i.ownerFlagged; } if (i.type === 'bag') { it.life = BAG_LIFE; it.born = W.clock - (BAG_LIFE - Math.min(BAG_LIFE, i.left || BAG_LIFE)); } }
       if (d.plants) loadPlants(d.plants, true); else loadPlants(S.genWorld(W.seed).plants);
       if (d.structs) for (const st of d.structs) { if (st.arriveAt) st.arriveAt += W.clock; if (st.settlers) for (const r of st.settlers) r.id = 0; addStruct(st); }
-      W.town = Object.assign(freshTown(), d.town || {}); W.beds = d.beds || {}; W.graves = {}; { const best = {}; for (const it of W.items.values()) if (it.type === 'bag' && it.owner && !it.chest && (!best[it.owner] || (it.born || 0) > (best[it.owner].born || 0))) best[it.owner] = it; for (const n in best) W.graves[n] = best[n].id; }
+      W.forts = freshForts(); for (const id in d.forts || {}) if (W.forts[id]) Object.assign(W.forts[id], d.forts[id]); W.beds = d.beds || {}; W.graves = {}; { const best = {}; for (const it of W.items.values()) if (it.type === 'bag' && it.owner && !it.chest && (!best[it.owner] || (it.born || 0) > (best[it.owner].born || 0))) best[it.owner] = it; for (const n in best) W.graves[n] = best[n].id; }
       setupTown();
       for (const pt of d.pets || []) { const a = spawnAnimal(pt.sp, pt.x, pt.z, pt.owner); if (a) { a.hp = Math.min(a.maxHp, pt.hp || a.maxHp); a.ai.follow = pt.follow !== false; } }
       log(`loaded world from ${savePath}: ${W.trees.size} trees, ${W.rocks.size} rocks, ${W.items.size} items`); return true;
@@ -1010,7 +1024,7 @@ function start(opts = {}) {
   function nearStruct(c, r, fn) { let best = null, bd = r; for (const st of W.structs.values()) { if (fn && !fn(st)) continue; const d = Math.hypot(st.x - c.x, st.z - c.z) - st.r; if (d < bd) { bd = d; best = st; } } return best; }
   function deposit(c, st) {
     const B = BUILDS[st.type]; let gave = false;
-    if (st.type === 'guard_post' && !sideOf(c.name)) { c.msg(W.town.owner ? `Only ${W.town.owner} and their party can rebuild the town's guard posts.` : 'The town rebuilds its own guard posts. Capture it first.', 'info', 'site'); return true; }
+    if (st.type === 'guard_post' && !fortSide(st.fort, c.name)) { const T = W.forts[st.fort] || {}; c.msg(T.owner ? `Only ${T.owner} and their party can rebuild these guard posts.` : 'The mercenaries rebuild their own guard posts. Capture the fort first.', 'info', 'site'); return true; }
     for (const k in B.needs) {
       const need = B.needs[k] - (st.have[k] || 0); if (need <= 0) continue;
       if (k === 'log') {
@@ -1019,7 +1033,7 @@ function start(opts = {}) {
     }
     if (!gave) { const miss = Object.keys(B.needs).filter(k => (st.have[k] || 0) < B.needs[k]).map(k => `${B.needs[k] - (st.have[k] || 0)} ${k}`).join(', '); c.msg(`${B.name} still needs ${miss}.`, 'info', 'site'); return true; }
     c.youDirty = true;
-    if (Object.keys(B.needs).every(k => (st.have[k] || 0) >= B.needs[k])) { st.built = true; gainXp(c, XPL.act.build, 'build'); NAV.dirty = true; if (isPiece(st)) addPieceBoxes(st); c.msg(`${B.name} built!`, 'good'); ev({ k: 'built', id: st.id }); if (st.type === 'guard_post') { st.hp = null; broadcastMsg(`${c.name} rebuilt one of the town's guard posts.`, 'info'); setTimeout(townSync, 0); } }
+    if (Object.keys(B.needs).every(k => (st.have[k] || 0) >= B.needs[k])) { st.built = true; gainXp(c, XPL.act.build, 'build'); NAV.dirty = true; if (isPiece(st)) addPieceBoxes(st); c.msg(`${B.name} built!`, 'good'); ev({ k: 'built', id: st.id }); if (st.type === 'guard_post') { st.hp = null; broadcastMsg(`${c.name} rebuilt one of ${FORT[st.fort].name}'s guard posts.`, 'info'); setTimeout(() => fortSync(st.fort), 0); } }
     ev({ k: 'struct', s: structOut(st) }); return true;
   }
   function placeBuild(c, m) {
@@ -1032,7 +1046,7 @@ function start(opts = {}) {
       } else rot = Math.round(rot / (Math.PI / 2)) * (Math.PI / 2);
       if (Math.hypot(x - c.x, z - c.z) > 6) return c.msg('Too far away to place that.', 'info');
       if (Math.abs(x) > HALF - 2 || Math.abs(z) > HALF - 2) return c.msg('Too close to the edge of the world.', 'info');
-      if (S.inTown(x, z, 2)) return c.msg('You can\'t build inside the town walls. Find a spot outside.', 'info');
+      if (S.settlementAt(x, z, 2)) return c.msg('You can\'t build inside these walls. Find a spot outside.', 'info');
       let blocked = false;
       if (B.tool === 'hoe' && !hasHoe(c)) return c.msg('You need a hoe to till soil. Craft one from your inventory (I).', 'info', 'hoe');
       for (const b of S.footprint(m.type, x, z, rot)) near((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, 3, o => {
@@ -1051,7 +1065,7 @@ function start(opts = {}) {
     }
     if (Math.hypot(x - c.x, z - c.z) > 5.5) return c.msg('Too far away to place that.', 'info');
     if (Math.abs(x) > HALF - 1.5 || Math.abs(z) > HALF - 1.5) return c.msg('Too close to the edge of the world.', 'info');
-    if (S.inTown(x, z, 1.5)) return c.msg('You can\'t build inside the town walls. Find a spot outside.', 'info');
+    if (S.settlementAt(x, z, 1.5)) return c.msg('You can\'t build inside these walls. Find a spot outside.', 'info');
     let blocked = false;
     near(x, z, 3, o => {
       if (o.ob === 'tree' && W.trees.has(o.id) && Math.hypot(o.x - x, o.z - z) < o.r + B.r + 0.2) blocked = true;
@@ -1064,7 +1078,8 @@ function start(opts = {}) {
     if (m.type === 'town_banner') {
       if ([...W.structs.values()].some(st => st.type === 'town_banner' && st.owner === c.name)) return c.msg('You already have a settlement banner. Each player can found one settlement.', 'info');
       for (const st of W.structs.values()) if (st.type === 'town_banner' && Math.hypot(st.x - x, st.z - z) < S.SETTLE.gap) return c.msg(`Too close to ${st.owner}'s settlement. Settlements must be ${S.SETTLE.gap} m apart.`, 'info');
-      if (Math.hypot(x, z) < S.TOWN_HALF + 40) return c.msg('Too close to the old town. Found your settlement further out.', 'info');
+      if (Math.hypot(x - S.TC.x, z - S.TC.z) < S.TOWN_HALF + 40) return c.msg('Too close to the starter town. Found your settlement further out.', 'info');
+      { const F = FORTS.find(F => Math.hypot(x - F.cx, z - F.cz) < F.half + 40); if (F) return c.msg(`Too close to ${F.name}. Found your settlement further out.`, 'info'); }
     }
     const st = addStruct({ type: m.type, x, z, rot: +m.rot || 0, owner: c.name });
     ev({ k: 'struct', s: structOut(st) }); c.msg(`${B.name} site placed. Bring the materials and press F next to it.`, 'good');
@@ -1138,7 +1153,7 @@ function start(opts = {}) {
     if (!W.rockGoal) W.rockGoal = Math.max(W.rocks.size, 300); if (W.rocks.size >= W.rockGoal || W.clock < (W.rockAt || 0)) return; W.rockAt = W.clock + 40;
     for (let k = 0; k < 30; k++) {
       const x = rand(-S.HALF + 8, S.HALF - 8), z = rand(-S.HALF + 8, S.HALF - 8), sl = S.slopeAt(x, z);
-      if (S.inTown(x, z, 5) || S.waterDepth(x, z) > -0.2 || (sl < 0.3 && Math.random() < 0.6) || sl > 1.6) continue;
+      if (S.settlementAt(x, z, 5) || S.waterDepth(x, z) > -0.2 || (sl < 0.3 && Math.random() < 0.6) || sl > 1.6) continue;
       let busy = false; near(x, z, 3, o => { if (Math.hypot(o.x - x, o.z - z) < 2.5) busy = true; }); if (busy) continue;
       for (const c of W.chars.values()) if (Math.hypot(c.x - x, c.z - z) < 12) busy = true; if (busy) continue;
       const r = { id: newId(), x: +x.toFixed(2), z: +z.toFixed(2), s: +rand(0.55, 1.5).toFixed(2), rot: +rand(0, 6.28).toFixed(2) }; addRock(r); NAV.dirty = true; ev({ k: 'rock', r: rockOut(r) }); return;
@@ -1292,7 +1307,7 @@ function start(opts = {}) {
   }
   function wildSpot(minD, farFromPlayers) {
     for (let k = 0; k < 40; k++) {
-      const x = rand(-HALF + 5, HALF - 5), z = rand(-HALF + 5, HALF - 5); if (Math.hypot(x, z) < minD) continue;
+      const x = rand(-HALF + 5, HALF - 5), z = rand(-HALF + 5, HALF - 5); if (Math.hypot(x - S.TC.x, z - S.TC.z) < minD || S.settlementAt(x, z, 10)) continue;
       if (farFromPlayers && [...W.chars.values()].some(c => c.kind === 'player' && Math.hypot(c.x - x, c.z - z) < 28)) continue;
       if (freeAt(x, z) === null) continue; let near2 = false; for (const st of W.structs.values()) if (Math.hypot(st.x - x, st.z - z) < 12) { near2 = true; break; } if (near2) continue;
       return { x, z };
@@ -1304,7 +1319,7 @@ function start(opts = {}) {
     for (const sp in SPECIES) {
       const SP = SPECIES[sp]; let guard = 0;
       while ((cnt[sp] || 0) < SP.wild && guard++ < 20) {
-        const p = wildSpot(sp === 'lion' ? 50 : 34, !initial); if (!p) break;
+        const p = wildSpot(sp === 'lion' ? 200 : 34, !initial); if (!p) break;
         const n = Math.min(SP.herd, SP.wild - (cnt[sp] || 0)); for (let i = 0; i < n; i++) { const q = { x: p.x + rand(-2.5, 2.5), z: p.z + rand(-2.5, 2.5) }; if (freeAt(q.x, q.z) === null) continue; spawnAnimal(sp, q.x, q.z); cnt[sp] = (cnt[sp] || 0) + 1; }
         if (!initial) break;
       }
@@ -1337,7 +1352,7 @@ function start(opts = {}) {
       if (this.mode === 'idle') { c.dx = c.dz = 0; if (this.t <= 0) {
         let cx = this.home.x, cz = this.home.z, n = 1; if (this.SP.herd > 1) for (const o of W.chars.values()) if (o !== c && o.sp === c.sp && !o.owner && Math.hypot(o.x - c.x, o.z - c.z) < 15) { cx += o.x; cz += o.z; n++; }
         cx /= n; cz /= n; if (n > 1) { cx = (cx + c.x) / 2; cz = (cz + c.z) / 2; } const a = rand(0, 6.28), r = rand(2, 7);
-        this.tx = clamp(cx + Math.cos(a) * r, -HALF + 4, HALF - 4); this.tz = clamp(cz + Math.sin(a) * r, -HALF + 4, HALF - 4); if (S.inTown(this.tx, this.tz, 3) && !c.owner) { this.tx = c.x; this.tz = c.z; }
+        this.tx = clamp(cx + Math.cos(a) * r, -HALF + 4, HALF - 4); this.tz = clamp(cz + Math.sin(a) * r, -HALF + 4, HALF - 4); if (S.settlementAt(this.tx, this.tz, 3) && !c.owner) { this.tx = c.x; this.tz = c.z; }
         this.mode = 'walk'; this.t = 14; this.pathT = undefined; this.path = null; } }
       else if (this.mode === 'walk') { const d = Math.hypot(this.tx - c.x, this.tz - c.z); if (d < 0.6 || this.t <= 0) { this.mode = 'idle'; this.t = rand(2, 8); c.dx = c.dz = 0; } else pathSteer(c, this, this.tx, this.tz, sp); }
     }
@@ -1404,6 +1419,15 @@ function start(opts = {}) {
     if (ai.c.team === 'undead') return t.team !== 'undead' && t.race !== 'undead' && !t.sp && t.state !== 'dead' && !(t.ai instanceof TownCivAI && t.ai.inside);
     if (ai.c.team === 'law') return t.team === 'bandit' || t.team === 'undead' || t.flagT > 0 || (t.sp === 'lion' && !t.owner && Math.hypot(t.x - ai.c.x, t.z - ai.c.z) < 14);
     if (ai.c.team === 'bandit') return t.team !== 'bandit' && !t.sp;
+    if (ai.c.team === 'merc') {
+      // a fort's mercenaries: anyone not on the lord's side who comes near the walls (and anyone who hurt them), plus raiders and the dead
+      if (t.team === 'merc' || t.state === 'dead') return false; if (ai.grudge && ai.grudge[t.id] > W.clock) return true;
+      const F = FORT[ai.c.fort]; if (!F) return false; const near = Math.hypot(t.x - F.cx, t.z - F.cz) < F.half + 14;
+      if (t.team === 'bandit' || t.team === 'undead') return near;
+      if (t.sp) return near && !!t.owner && !fortSide(F.id, t.owner) && t.ai && t.ai.target && t.ai.target.team === 'merc';
+      const nm = t.kind === 'player' ? t.name : t.companion || t.ownerName || '';
+      return near && (t.kind === 'player' || !!t.companion) && !fortSide(F.id, nm);
+    }
     return false;
   }
   class CivAI {
@@ -1469,7 +1493,7 @@ function start(opts = {}) {
   }
   class FighterAI {
     constructor(c, o) { this.c = c; this.skill = o.skill || 0.5; this.windup = o.windup || 0.6; this.aggr = o.aggr || 1; this.target = null; this.holdT = 0; this.feinted = false; this.shootT = rand(0.6, 1.5); this.post = o.post || null; this.route = o.route || null; this.wp = 0; this.range = o.range || null; this.re = 0; this.atkCd = rand(0.6, 1.5); this.strafe = 1; this.strafeT = 1; this.reacting = false; this.reactT = 0; this.decided = false; this.blocking = false; this.linger = 0; this.homeX = c.x; this.homeZ = c.z; this.wx = c.x; this.wz = c.z; this.wT = 0; this.fleeing = false; }
-    onHit(a) { if (a && a.alive && a !== this.c && (this.c.team === 'law' ? true : a.team !== this.c.team)) this.target = a; }
+    onHit(a) { if (a && a.alive && a !== this.c && (this.c.team === 'law' ? true : a.team !== this.c.team)) { this.target = a; if (this.c.team === 'merc') { this.grudge = this.grudge || {}; this.grudge[a.id] = W.clock + 30; } } }
     onMaimed() { if (!this.c.hasHand('R')) this.fleeing = true; }
     update(dt) {
       const c = this.c; if (c.state !== 'active') return; c.panic = false; if (c.night) nightTricks(c, this, TICK);
@@ -1629,7 +1653,7 @@ function start(opts = {}) {
   }
   function spawnNpc(kind, x, z, role) {
     const pr = kind === 'townsfolk' ? PRESETS.townsfolk(role.job) : PRESETS[kind]();
-    const name = kind === 'civ' || kind === 'townsfolk' ? pick(NPC_NAMES) : kind === 'guard' ? 'Guard ' + pick(NPC_NAMES) : kind === 'knight' ? 'Black Knight' : kind === 'archer' ? 'Bandit Archer' : kind === 'mage' ? 'Rogue Mage' : kind === 'zombie' ? 'Zombie' : kind === 'ghost' ? 'Ghost' : kind === 'spectre' ? 'Spectre' : kind === 'wraith' ? 'Wraith' : kind === 'abomination' ? 'Abomination' : 'Bandit';
+    const name = kind === 'civ' || kind === 'townsfolk' ? pick(NPC_NAMES) : kind === 'guard' ? 'Guard ' + pick(NPC_NAMES) : kind === 'merc' ? 'Mercenary ' + pick(NPC_NAMES) : kind === 'knight' ? 'Black Knight' : kind === 'archer' ? 'Bandit Archer' : kind === 'mage' ? 'Rogue Mage' : kind === 'zombie' ? 'Zombie' : kind === 'ghost' ? 'Ghost' : kind === 'spectre' ? 'Spectre' : kind === 'wraith' ? 'Wraith' : kind === 'abomination' ? 'Abomination' : 'Bandit';
     const c = new Char({ kind: kind === 'townsfolk' ? 'civ' : kind, name, team: pr.team, x, z, hp: pr.hp, equip: pr.equip, yaw: role && role.post ? role.post[2] : rand(-3, 3) });
     c.armed = pr.team !== 'civ'; if (NIGHT[kind]) { const N = NIGHT[kind]; c.zombie = true; c.night = kind; c.spd = N.spd; c.dmgMul = N.dmg; c.ghostly = !!N.ghost; c.rad = N.rad || c.rad; c.app = { race: kind, skin: pick(N.skins), hair: N.hair, hairStyle: kind === 'zombie' ? randi(0, 2) : 2, beard: false }; c.abT = rand(2, 5); }
     if (kind === 'townsfolk') c.ai = new TownCivAI(c, role);
@@ -1789,9 +1813,9 @@ function start(opts = {}) {
   function companionDied(t) { const own = playerNamed(t.companion); if (own) own.msg(`${t.name}, your companion, has died.`, 'bad'); }
   function saveCompanions(name) { const L = companionsOf(name); if (W.profiles[name]) W.profiles[name].companions = L.map(m => ({ name: m.name, app: m.app })); for (const m of L) removeChar(m); }
   // bandit groups roam the wilds and come back elsewhere after they are wiped out
-  const BANDS = 3; const bands = [];
+  const BANDS = 10; const bands = [];
   /* night zombies: they claw out of the ground near people in the dark, never in firelight or by town, and burn away at dawn */
-  const Z = { perPlayer: 4, max: 24, near: [18, 28], lightR: 14, townR: 55, chance: 0.35 };
+  const Z = { perPlayer: 4, max: 48, near: [18, 28], lightR: 14, townR: 55, chance: 0.35 };
   function lightNear(x, z, r) {
     for (const st of W.structs.values()) if (st.built && st.fuel > 0 && S.FIRES[st.type] && !S.FIRES[st.type].needFire && Math.hypot(st.x - x, st.z - z) < r) return true;
     for (const c of W.chars.values()) if (c.alive && c.equip.off === 'torch' && Math.hypot(c.x - x, c.z - z) < r - 4) return true;
@@ -1799,12 +1823,12 @@ function start(opts = {}) {
   }
   /* ---------------- blood moon: every few nights the dead march on settlements ---------------- */
   const BM = { every: 5, waves: 3, gap: 75 };
-  const structMaxHp = st => { if (st.type === 'guard_post') return townLv().php; const B = BUILDS[st.type]; if (!B || B.piece !== 'edge') return 0; return Math.round((B.h > 2 ? 400 : 120) * (B.mat === 'brick' ? 2.2 : 1)); };
+  const structMaxHp = st => { if (st.type === 'guard_post') return fortLv(st.fort).php; const B = BUILDS[st.type]; if (!B || B.piece !== 'edge') return 0; return Math.round((B.h > 2 ? 400 : 120) * (B.mat === 'brick' ? 2.2 : 1)); };
   function startBlood() {
     W.blood = { raids: [] }; W.forceBlood = false;
     broadcastMsg('The moon rises red. Tonight the dead march on the settlements: light fires, close your gates and stand together.', 'bad'); ev({ k: 'blood', on: 1 });
     for (const c of W.chars.values()) if (c.kind === 'player') c.youDirty = true;
-    if (W.town.owner) { const P = partyOf(W.town.owner); if (settlerOnline(W.town.owner) || (P && [...P.members].some(n => settlerOnline(n)))) { W.blood.raids.push({ b: { id: 'town', x: 0, z: 0, owner: W.town.owner, town: true }, wave: 0, next: W.clock + 30, mobs: [], done: false, killed: 0 }); broadcastMsg(`The dead will march on ${W.town.owner}'s town tonight.`, 'bad'); } }
+    for (const F of FORTS) { const T = W.forts[F.id]; if (!T.owner) continue; const P = partyOf(T.owner); if (settlerOnline(T.owner) || (P && [...P.members].some(n => settlerOnline(n)))) { W.blood.raids.push({ b: { id: 'fort:' + F.id, fort: F.id, x: F.cx, z: F.cz, owner: T.owner, town: true }, wave: 0, next: W.clock + 30, mobs: [], done: false, killed: 0 }); broadcastMsg(`The dead will march on ${T.owner}'s ${F.name} tonight.`, 'bad'); } }
     for (const b of banners()) { const P = partyOf(b.owner); if (!settlerOnline(b.owner) && !(P && [...P.members].some(n => settlerOnline(n)))) continue; W.blood.raids.push({ b, wave: 0, next: W.clock + 25, mobs: [], done: false, killed: 0 }); const o = settlerOnline(b.owner); if (o) o.msg('Your settlement will be attacked tonight. Three waves are coming.', 'bad'); }
   }
   function endBlood() {
@@ -1812,14 +1836,14 @@ function start(opts = {}) {
     for (const c of W.chars.values()) if (c.kind === 'player') c.youDirty = true;
     for (const st of W.structs.values()) if (st.hp != null) { st.hp = null; ev({ k: 'struct', s: structOut(st) }); }
   }
-  const defendersOf = b => [...W.chars.values()].filter(p => p.kind === 'player' && p.alive && Math.hypot(p.x - b.x, p.z - b.z) < (b.town ? S.TOWN_HALF : S.SETTLE.r) + 25);
+  const defendersOf = b => [...W.chars.values()].filter(p => p.kind === 'player' && p.alive && Math.hypot(p.x - b.x, p.z - b.z) < (b.town ? S.FORT_R : S.SETTLE.r) + 25);
   function spawnRaidWave(R) {
     const b = R.b, def = defendersOf(b).length, n = b.town ? Math.min(22, 6 + 2 * def + R.wave * 3) : Math.min(16, 4 + 2 * def + R.wave * 2), groups = (b.town ? 3 : 2) + (R.wave > 0 ? 1 : 0);
     const pool = Object.keys(NIGHT).map(k => [k, NIGHT[k].w * (NIGHT[k].tier <= 1 ? 1 : 0.5 + R.wave * 1.2)]), tot = pool.reduce((a, q) => a + q[1], 0);
     let made = 0;
     for (let g = 0; g < groups; g++) { const a0 = rand(0, 6.28);
       for (let i = 0; i < Math.ceil(n / groups) && made < n; i++) { let spot = null;
-        for (let k = 0; k < 14 && !spot; k++) { const a = a0 + rand(-0.35, 0.35), d = (b.town ? S.TOWN_HALF + 8 : S.SETTLE.r + 6) + rand(0, 8), x = b.x + Math.cos(a) * d, z = b.z + Math.sin(a) * d; if (Math.abs(x) > HALF - 6 || Math.abs(z) > HALF - 6 || (!b.town && Math.hypot(x, z) < Z.townR) || freeAt(x, z) === null || S.waterDepth(x, z) > 0.2) continue; spot = { x, z }; }
+        for (let k = 0; k < 14 && !spot; k++) { const a = a0 + rand(-0.35, 0.35), d = (b.town ? S.FORT_R + 8 : S.SETTLE.r + 6) + rand(0, 8), x = b.x + Math.cos(a) * d, z = b.z + Math.sin(a) * d; if (Math.abs(x) > HALF - 6 || Math.abs(z) > HALF - 6 || (!b.town && Math.hypot(x, z) < Z.townR) || freeAt(x, z) === null || S.waterDepth(x, z) > 0.2) continue; spot = { x, z }; }
         if (!spot) continue; let rr = Math.random() * tot, kind = 'zombie'; for (const [k, w] of pool) { rr -= w; if (rr <= 0) { kind = k; break; } }
         const m = spawnNpc(kind, spot.x, spot.z, null); m.raid = R; m.ai.post = [b.x, b.z, 0]; m.ai.range = 30; m.ai.leash = 300; m.rpos = { x: m.x, z: m.z, t: W.clock }; R.mobs.push(m.id); made++; ev({ k: 'zdust', x: r2(spot.x), z: r2(spot.z), rise: 1 }); } }
     if (!made) { R.next = W.clock + 5; return; } R.wave++; R.next = W.clock + BM.gap;
@@ -1866,11 +1890,11 @@ function start(opts = {}) {
     else if (!night && W.wasNightBM) { W.wasNightBM = false; endBlood(); }
     if (!W.blood) return;
     for (const R of W.blood.raids) { if (R.done) continue; R.mobs = R.mobs.filter(id => { const m = W.chars.get(id); return m && m.alive; });
-      if (!R.b.town && !W.structs.has(R.b.id)) { R.done = true; continue; } if (R.b.town && W.town.owner !== R.b.owner) { R.done = true; continue; }
+      if (!R.b.town && !W.structs.has(R.b.id)) { R.done = true; continue; } if (R.b.town && W.forts[R.b.fort].owner !== R.b.owner) { R.done = true; continue; }
       const near = defendersOf(R.b).length;
       if (R.wave < BM.waves) { if (!R.mobs.length && R.wave > 0 && R.next - W.clock > 15) R.next = W.clock + 15; if (W.clock >= R.next) { if (near) spawnRaidWave(R); else R.next = W.clock + 10; } continue; }
       if (!R.mobs.length) { R.done = true; const b = R.b; const loot = [{ id: 'gold_coin', n: randi(20, 40) + 10 * near }]; const pots = ['potion_night', 'potion_tide', 'potion_swift', 'potion_iron']; loot.push({ id: pick(pots), n: 1 }); if (Math.random() < 0.3) loot.push({ id: pick(['essence_c1', 'essence_i1', 'essence_c2', 'essence_i2']), n: 1 });
-        lootBag(b.x + 1.5, b.z + (b.town ? -5 : 1.5), loot, 'Blood moon spoils'); if (b.town) { W.town.coffer += 50 * W.town.level; townSync(); } broadcastMsg(b.town ? `${b.owner}'s town held against the blood moon!` : `${b.owner}'s settlement held against the blood moon!`, 'good'); for (const p of defendersOf(b)) { gainXp(p, 150, 'raid'); p.msg('You held the settlement! The spoils are by the banner.', 'good'); } }
+        lootBag(b.x + 1.5, b.z + (b.town ? -5 : 1.5), loot, 'Blood moon spoils'); if (b.town) { W.forts[b.fort].coffer += 50 * W.forts[b.fort].level; fortSync(b.fort); } broadcastMsg(b.town ? `${b.owner}'s ${FORT[b.fort].name} held against the blood moon!` : `${b.owner}'s settlement held against the blood moon!`, 'good'); for (const p of defendersOf(b)) { gainXp(p, 150, 'raid'); p.msg('You held the settlement! The spoils are by the banner.', 'good'); } }
     }
   }
   function stepZombies() {
@@ -1878,24 +1902,27 @@ function start(opts = {}) {
     if (!isNight()) { for (const z of zs) { if (z.dun) continue; if (![...W.chars.values()].some(p => p.kind === 'player' && p.alive && Math.hypot(p.x - z.x, p.z - z.z) < 35)) { removeChar(z); continue; } z.hp -= 25; z.youDirty = true; ev({ k: 'zdust', x: r2(z.x), z: r2(z.z), burn: 1 }); if (z.hp <= 0) die(z, 'sun', 0, 0, 1); } return; }
     const bm = W.blood ? 1 : 0; if (zs.filter(z => !z.raid).length >= Z.max) return;
     for (const p of W.chars.values()) {
-      if (p.kind !== 'player' || !p.alive || p.state === 'dead' || p.x > S.DUN.x || Math.hypot(p.x, p.z) < Z.townR || Math.random() > Z.chance * (1 + bm)) continue;
+      if (p.kind !== 'player' || !p.alive || p.state === 'dead' || p.x > S.DUN.x || Math.hypot(p.x - S.TC.x, p.z - S.TC.z) < Z.townR || S.settlementAt(p.x, p.z, 10) || Math.random() > Z.chance * (1 + bm)) continue;
       if (zs.filter(z => !z.raid && Math.hypot(z.x - p.x, z.z - p.z) < 40).length >= Z.perPlayer + 3 * bm) continue;
       let spot = null; for (let k = 0; k < 12 && !spot; k++) { const a = rand(0, 6.28), d = rand(Z.near[0], Z.near[1]); const x = clamp(p.x + Math.cos(a) * d, -HALF + 6, HALF - 6), z = clamp(p.z + Math.sin(a) * d, -HALF + 6, HALF - 6);
-        if (Math.hypot(x, z) < Z.townR || freeAt(x, z) === null || S.waterDepth(x, z) > 0.2 || lightNear(x, z, Z.lightR)) continue; let ok = true;
+        if (Math.hypot(x - S.TC.x, z - S.TC.z) < Z.townR || S.settlementAt(x, z, 8) || freeAt(x, z) === null || S.waterDepth(x, z) > 0.2 || lightNear(x, z, Z.lightR)) continue; let ok = true;
         for (const st of W.structs.values()) if (st.type === 'town_banner' && Math.hypot(st.x - x, st.z - z) < S.SETTLE.r + 6) ok = false; for (const q of W.pois || []) if (Math.hypot(q.x - x, q.z - z) < 20) ok = false; if (ok) spot = { x, z }; }
       if (!spot) continue;
-      const far = Math.hypot(spot.x, spot.z) / HALF, pool = Object.keys(NIGHT).map(k => [k, NIGHT[k].w * (NIGHT[k].tier <= 1 ? 1 : Math.min(2, 0.3 + far * 1.2))]), tot = pool.reduce((a, q) => a + q[1], 0); let rr = Math.random() * tot, kind = 'zombie'; for (const [k, w] of pool) { rr -= w; if (rr <= 0) { kind = k; break; } }
-      const m = spawnNpc(kind, spot.x, spot.z, null); m.ai.range = 18; m.ai.target = p; ev({ k: 'zdust', x: r2(spot.x), z: r2(spot.z), rise: 1 }); zs.push(m); if (zs.length >= Z.max) return;
+      const far = S.danger(spot.x, spot.z) * 1.4, pool = Object.keys(NIGHT).map(k => [k, NIGHT[k].w * (NIGHT[k].tier <= 1 ? 1 : Math.min(2, 0.3 + far * 1.2))]), tot = pool.reduce((a, q) => a + q[1], 0); let rr = Math.random() * tot, kind = 'zombie'; for (const [k, w] of pool) { rr -= w; if (rr <= 0) { kind = k; break; } }
+      const m = scaleMob(spawnNpc(kind, spot.x, spot.z, null)); m.ai.range = 18; m.ai.target = p; ev({ k: 'zdust', x: r2(spot.x), z: r2(spot.z), rise: 1 }); zs.push(m); if (zs.length >= Z.max) return;
     }
   }
+  /* the wilds get meaner the further you go from the starter town: tier 1 is softer than before, tier 5 far tougher */
+  const TIER_K = { 1: 0.75, 2: 1, 3: 1.3, 4: 1.65, 5: 2.1 };
+  function scaleMob(m) { if (!m || m.x > S.DUN.x) return m; const t = S.tierAt(m.x, m.z), k = TIER_K[t] || 1; m.tier = t; m.maxHp = m.hp = Math.round(m.maxHp * k); m.dmgMul = (m.dmgMul || 1) * (0.6 + 0.4 * k); return m; }
   function stepBands() {
     for (let i = 0; i < BANDS; i++) {
       const b = bands[i] || (bands[i] = { ids: [], respawnAt: W.clock + i * 30 }); const alive = b.ids.filter(id => { const m = W.chars.get(id); return m && m.alive; });
       if (alive.length) continue; if (b.ids.length) { b.ids = []; b.respawnAt = W.clock + 300; } if (W.clock < b.respawnAt) continue;
-      let spot = null; for (let k = 0; k < 40 && !spot; k++) { const a = rand(0, 6.28), d = rand(55, HALF - 15); const x = Math.cos(a) * d, z = Math.sin(a) * d; if (freeAt(x, z) === null) continue; let ok = true; for (const c of W.chars.values()) if (c.kind === 'player' && Math.hypot(c.x - x, c.z - z) < 45) ok = false; for (const p of W.pois || []) if (Math.hypot(p.x - x, p.z - z) < 30) ok = false; for (const st of W.structs.values()) if (st.type === 'town_banner' && Math.hypot(st.x - x, st.z - z) < 40) ok = false; if (ok) spot = { x, z }; }
+      let spot = null; for (let k = 0; k < 40 && !spot; k++) { const x = rand(-HALF + 15, HALF - 15), z = rand(-HALF + 15, HALF - 15); if (S.danger(x, z) < 0.22 || S.settlementAt(x, z, 30) || freeAt(x, z) === null) continue; let ok = true; for (const c of W.chars.values()) if (c.kind === 'player' && Math.hypot(c.x - x, c.z - z) < 45) ok = false; for (const p of W.pois || []) if (Math.hypot(p.x - x, p.z - z) < 30) ok = false; for (const st of W.structs.values()) if (st.type === 'town_banner' && Math.hypot(st.x - x, st.z - z) < 40) ok = false; if (ok) spot = { x, z }; }
       if (!spot) { b.respawnAt = W.clock + 20; continue; }
       const route = []; for (let k = 0; k < 4; k++) { const p = spawnPoint(spot.x + rand(-22, 22), spot.z + rand(-22, 22), 0, 3); route.push([p.x, p.z]); }
-      for (const kind of ['bandit', 'bandit', 'archer', Math.random() < 0.5 ? 'bandit' : 'mage']) { const p = spawnPoint(spot.x, spot.z, 1, 4); const m = spawnNpc(kind, p.x, p.z, { post: [spot.x, spot.z, 0], route }); m.ai.range = 15; m.ai.leash = 45; b.ids.push(m.id); }
+      for (const kind of ['bandit', 'bandit', 'archer', Math.random() < 0.5 ? 'bandit' : 'mage']) { const p = spawnPoint(spot.x, spot.z, 1, 4); const m = scaleMob(spawnNpc(kind, p.x, p.z, { post: [spot.x, spot.z, 0], route })); m.ai.range = 15; m.ai.leash = 45; b.ids.push(m.id); }
     }
   }
 
@@ -1982,8 +2009,8 @@ function start(opts = {}) {
     const C = S.CAMPS[poi.type], key = C.boss; let b;
     if (key === 'black_knight') { b = spawnNpc('knight', poi.x + 2, poi.z, null); b.name = 'The Black Knight'; b.maxHp = b.hp = 320; lookChanged(b); b.ai = new BossAI(b, poi, key); }
     else { const SP = SPECIES[key]; b = new Char({ kind: 'animal', name: SP.name, team: 'bandit', x: poi.x + 2, z: poi.z, hp: SP.hp, yaw: rand(-3, 3) }); b.sp = key; b.rad = SP.r; b.armed = false; b.y = S.terrainH(b.x, b.z); b.ai = new BossAI(b, poi, key); addChar(b); }
-    b.poi = poi.id; poi.bossId = b.id; poi.mobs = [];
-    C.mobs.forEach((kind, i) => { const a = i / C.mobs.length * Math.PI * 2, x = poi.x + Math.cos(a) * 6, z = poi.z + Math.sin(a) * 6; const p = freeAt(x, z) !== null ? { x, z } : spawnPoint(poi.x, poi.z, 4, 8); const m = spawnNpc(kind, p.x, p.z, { post: [p.x, p.z, a + Math.PI], route: null }); m.ai.leash = 24; m.ai.range = 14; m.poi = poi.id; poi.mobs.push(m.id); });
+    scaleMob(b); b.poi = poi.id; poi.bossId = b.id; poi.mobs = [];
+    C.mobs.forEach((kind, i) => { const a = i / C.mobs.length * Math.PI * 2, x = poi.x + Math.cos(a) * 6, z = poi.z + Math.sin(a) * 6; const p = freeAt(x, z) !== null ? { x, z } : spawnPoint(poi.x, poi.z, 4, 8); const m = scaleMob(spawnNpc(kind, p.x, p.z, { post: [p.x, p.z, a + Math.PI], route: null })); m.ai.leash = 24; m.ai.range = 14; m.poi = poi.id; poi.mobs.push(m.id); });
     poi.state = 'locked'; ev({ k: 'poi', p: poiOut(poi) });
   }
   function poiBossDied(poi, killer) {
@@ -2184,78 +2211,89 @@ function start(opts = {}) {
       super.update(dt);
     }
   }
-  /* ---------------- the town: guard posts, guards, capture, upgrades ---------------- */
-  const townLv = () => S.TOWN_LV[W.town.level] || S.TOWN_LV[1];
-  const postOf = i => [...W.structs.values()].find(s => s.type === 'guard_post' && s.post === i);
-  const sideOf = name => { const o = W.town.owner; if (!o || !name) return false; if (name === o) return true; const P = partyOf(o); return !!(P && P.members.has(name)); };
-  /* each guard post sends out guards: one to each side of its gate, one walking the ring or the plaza, one at the post itself */
-  function guardRoles() {
-    const keep = (W.roles || []).filter(r => r.role === 'guard'); W.roles = (W.roles || []).filter(r => r.role !== 'guard');
-    for (const gp of TOWN.guardPosts) for (let s = 0; s < townLv().guards; s++) {
-      const old = keep.find(r => r.pidx === gp.i && r.slot === s); const r = old || { role: 'guard', pidx: gp.i, slot: s, id: 0, respawnAt: 0 };
-      if (s === 0) r.post = TOWN.posts[gp.gate * 2]; else if (s === 2) r.post = TOWN.posts[gp.gate * 2 + 1]; else if (s === 1) r.route = TOWN.patrols[gp.i % 2 ? 0 : 1]; else r.post = [gp.x - Math.sign(gp.x) * 1.8, gp.z - Math.sign(gp.z) * 1.8, Math.atan2(-gp.x, -gp.z)];
+  /* ---------------- the forts: mercenary guard posts, capture, upgrades (the starter town is neutral) ---------------- */
+  const fortLv = id => S.TOWN_LV[(W.forts[id] || {}).level] || S.TOWN_LV[1];
+  const postOf = (fid, i) => [...W.structs.values()].find(s => s.type === 'guard_post' && s.fort === fid && s.post === i);
+  const fortSide = (fid, name) => { const T = W.forts[fid]; const o = T && T.owner; if (!o || !name) return false; if (name === o) return true; const P = partyOf(o); return !!(P && P.members.has(name)); };
+  const sideOf = name => FORTS.some(F => fortSide(F.id, name));
+  const fortAt = (x, z, pad) => FORTS.find(F => Math.hypot(x - F.cx, z - F.cz) < F.half + (pad || 0)) || null;
+  /* each guard post sends out mercenaries: one to each side of its gate, one walking the ring or the yard, one at the post itself */
+  function guardRoles(fid) {
+    const F = FORT[fid], keep = (W.roles || []).filter(r => r.role === 'merc' && r.fort === fid); W.roles = (W.roles || []).filter(r => !(r.role === 'merc' && r.fort === fid));
+    for (const gp of F.guardPosts) for (let s = 0; s < fortLv(fid).guards; s++) {
+      const old = keep.find(r => r.pidx === gp.i && r.slot === s); const r = old || { role: 'merc', fort: fid, pidx: gp.i, slot: s, id: 0, respawnAt: 0 };
+      const ix = gp.x - F.cx, iz = gp.z - F.cz;
+      if (s === 0) r.post = F.posts[gp.gate * 2]; else if (s === 2) r.post = F.posts[gp.gate * 2 + 1]; else if (s === 1) r.route = F.patrols[gp.i % 2 ? 0 : 1]; else r.post = [gp.x - Math.sign(ix) * 1.8, gp.z - Math.sign(iz) * 1.8, Math.atan2(-ix, -iz)];
       W.roles.push(r);
     }
     for (const r of keep) if (!W.roles.includes(r) && r.id) { const c = W.chars.get(r.id); if (c) { removeChar(c); } }
   }
-  const guardsAlive = () => (W.roles || []).filter(r => r.role === 'guard' && r.id).map(r => W.chars.get(r.id)).filter(c => c && c.alive && Math.hypot(c.x, c.z) < S.TOWN_HALF + 10);
-  function townOut() { const T = W.town; return { owner: T.owner, level: T.level, coffer: T.coffer, guards: guardsAlive().length, posts: [...W.structs.values()].filter(s => s.type === 'guard_post').sort((a, b) => a.post - b.post).map(s => s.built ? 1 : 0), cap: T.cap ? { by: T.cap.by, t: Math.round(T.cap.t), st: T.cap.st } : null }; }
-  function townSync() { ev(Object.assign({ k: 'town' }, townOut())); }
+  const guardsAlive = fid => (W.roles || []).filter(r => r.role === 'merc' && r.fort === fid && r.id).map(r => W.chars.get(r.id)).filter(c => c && c.alive && Math.hypot(c.x - FORT[fid].cx, c.z - FORT[fid].cz) < FORT[fid].half + 12);
+  function fortOut(fid) { const T = W.forts[fid], F = FORT[fid]; return { id: fid, name: F.name, tier: F.tier, owner: T.owner, level: T.level, coffer: T.coffer, guards: guardsAlive(fid).length, posts: [...W.structs.values()].filter(s => s.type === 'guard_post' && s.fort === fid).sort((a, b) => a.post - b.post).map(s => s.built ? 1 : 0), cap: T.cap ? { by: T.cap.by, t: Math.round(T.cap.t), st: T.cap.st } : null }; }
+  const fortsOut = () => FORTS.map(F => fortOut(F.id));
+  function fortSync(fid) { ev(Object.assign({ k: 'fort' }, fortOut(fid))); }
   function damagePost(st, a, dmg) {
-    if (!st.built || !(dmg > 0)) return; if (a && a.kind === 'player' && sideOf(a.name)) return a.msg('That is your own guard post.', 'info', 'post');
-    const mx = townLv().php; st.hp = (st.hp == null ? mx : st.hp) - dmg; ev({ k: 'bash', id: st.id, a: a ? a.id : 0, x: r2(st.x), z: r2(st.z) }); if (a && a.kind === 'player') flag(a, 'attacking the town');
+    if (!st.built || !(dmg > 0) || !st.fort) return; const fid = st.fort, F = FORT[fid]; if (a && a.kind === 'player' && fortSide(fid, a.name)) return a.msg('That is your own guard post.', 'info', 'post');
+    const mx = fortLv(fid).php; st.hp = (st.hp == null ? mx : st.hp) - dmg; ev({ k: 'bash', id: st.id, a: a ? a.id : 0, x: r2(st.x), z: r2(st.z) });
+    if (a && a.kind === 'player' && W.forts[fid].owner) flag(a, `attacking ${F.name}`);
+    if (a && a.alive) for (const r of W.roles || []) if (r.role === 'merc' && r.fort === fid && r.id) { const g = W.chars.get(r.id); if (g && g.alive && g.ai && g.ai.onHit && Math.hypot(g.x - st.x, g.z - st.z) < 30) g.ai.onHit(a); }
     if (st.hp > 0) { if (Math.random() < 0.4) ev({ k: 'struct', s: structOut(st) }); return; }
     st.built = false; st.have = {}; st.hp = null; st.ruinAt = W.clock; NAV.dirty = true; ev({ k: 'struct', s: structOut(st) }); ev({ k: 'thud', x: r2(st.x), z: r2(st.z), big: 1 });
-    const left = [...W.structs.values()].filter(s => s.type === 'guard_post' && s.built).length; broadcastMsg(`${a && a.name ? a.name : 'Someone'} brought down one of the town's guard posts. ${left ? left + ' still stand' : 'None stand now'}.`, 'bad'); townSync();
+    const left = [...W.structs.values()].filter(s => s.type === 'guard_post' && s.fort === fid && s.built).length; broadcastMsg(`${a && a.name ? a.name : 'Someone'} brought down one of ${F.name}'s guard posts. ${left ? left + ' still stand' : 'None stand now'}.`, 'bad'); fortSync(fid);
   }
-  function townCapture(by, leader) {
-    const T = W.town, was = T.owner; T.owner = leader; T.cap = null;
-    for (const s of W.structs.values()) if (s.type === 'guard_post') s.owner = 'Town';
-    broadcastMsg(`${leader}${by !== leader ? ' and their party' : ''} captured the town${was ? ` from ${was}` : ''}! Its guards serve them now.`, 'good');
-    for (const c of W.chars.values()) if (c.kind === 'player' && sideOf(c.name) && Math.hypot(c.x, c.z) < S.TOWN_HALF + 10) { gainXp(c, 400, 'capture'); c.flagT = 0; c.youDirty = true; }
-    townSync();
+  function fortCapture(fid, by, leader) {
+    const T = W.forts[fid], F = FORT[fid], was = T.owner; T.owner = leader; T.cap = null; T.taxAt = W.clock + 300;
+    // the mercenaries take the new lord's coin: the ones still standing go home, fresh ones come from the posts
+    for (const r of W.roles || []) if (r.role === 'merc' && r.fort === fid && r.id) { const g = W.chars.get(r.id); if (g) removeChar(g); r.id = 0; r.respawnAt = W.clock + 20; }
+    broadcastMsg(`${leader}${by !== leader ? ' and their party' : ''} captured ${F.name}${was ? ` from ${was}` : ''}! Its mercenaries serve them now.`, 'good');
+    for (const c of W.chars.values()) if (c.kind === 'player' && fortSide(fid, c.name) && Math.hypot(c.x - F.cx, c.z - F.cz) < F.half + 10) { gainXp(c, 400 + 150 * F.tier, 'capture'); c.flagT = 0; c.youDirty = true; }
+    fortSync(fid);
   }
-  /* hold the plaza for five minutes with every guard dead and nobody defending it */
-  function stepTown(dt) {
-    const T = W.town, cz = TOWN.center; let changed = false;
-    if (T.owner && W.clock >= (T.taxAt || 0)) { T.taxAt = W.clock + 300; if (T.taxAt > 0 && T.coffer < 300 * T.level) { T.coffer = Math.min(300 * T.level, T.coffer + townLv().tax); changed = true; } }
-    if (!T.owner) for (const s of W.structs.values()) if (s.type === 'guard_post' && !s.built && W.clock - (s.ruinAt || 0) > 600) { s.built = true; s.have = Object.assign({}, BUILDS.guard_post.needs); s.hp = null; addPieceBoxes(s); NAV.dirty = true; ev({ k: 'struct', s: structOut(s) }); changed = true; }
-    if (townLv().heal) for (const c of W.chars.values()) if (c.kind === 'player' && c.alive && sideOf(c.name) && S.inTown(c.x, c.z)) c.hp = Math.min(c.maxHp, c.hp + townLv().heal * dt);
+  /* hold a fort's yard for five minutes with every mercenary dead and nobody defending it */
+  function stepFort(F, dt) {
+    const fid = F.id, T = W.forts[fid], cz = F.center; let changed = false;
+    if (T.owner && W.clock >= (T.taxAt || 0)) { T.taxAt = W.clock + 300; if (T.coffer < 300 * T.level) { T.coffer = Math.min(300 * T.level, T.coffer + fortLv(fid).tax * (1 + 0.25 * (F.tier - 3))); T.coffer = Math.round(T.coffer); changed = true; } }
+    if (!T.owner) for (const s of W.structs.values()) if (s.type === 'guard_post' && s.fort === fid && !s.built && W.clock - (s.ruinAt || 0) > 600) { s.built = true; s.have = Object.assign({}, BUILDS.guard_post.needs); s.hp = null; addPieceBoxes(s); NAV.dirty = true; ev({ k: 'struct', s: structOut(s) }); changed = true; }
+    if (fortLv(fid).heal) for (const c of W.chars.values()) if (c.kind === 'player' && c.alive && fortSide(fid, c.name) && Math.hypot(c.x - F.cx, c.z - F.cz) < F.half) c.hp = Math.min(c.maxHp, c.hp + fortLv(fid).heal * dt);
     const inZone = [...W.chars.values()].filter(c => c.kind === 'player' && c.alive && c.state !== 'dead' && c.x <= S.DUN.x && Math.hypot(c.x - cz.x, c.z - cz.z) < cz.r);
-    const att = inZone.filter(c => !sideOf(c.name)), def = inZone.filter(c => sideOf(c.name)), guards = guardsAlive().length;
+    const att = inZone.filter(c => !fortSide(fid, c.name)), def = inZone.filter(c => fortSide(fid, c.name)), guards = guardsAlive(fid).length;
     const groups = new Map(); for (const c of att) { const P = partyOf(c.name), k = P ? 'p' + P.id : c.name; if (!groups.has(k)) groups.set(k, c.name); }
     const prev = T.cap ? T.cap.st : null;
     if (att.length) {
       const [key, leader] = [...groups.entries()][0];
-      if (!T.cap && guards) { /* nobody can start taking the town while a guard still stands */ }
-      else if (!T.cap || T.cap.key !== key) { if (!T.cap || T.cap.t < 5) { T.cap = { key, by: leader, leader, t: 0, st: 'capturing', idle: 0 }; broadcastMsg(`${leader} is trying to capture the town!`, 'bad'); const o = T.owner && settlerOnline(T.owner); if (o) o.msg('Your town is under attack! Get back to the plaza.', 'bad', 'townatk'); } }
-      if (T.cap && T.cap.key === key) { T.cap.idle = 0; if (groups.size > 1 || def.length || guards) T.cap.st = guards ? 'guards' : 'contested'; else { T.cap.st = 'capturing'; const half = T.cap.t < S.TOWN_HOLD / 2; T.cap.t += dt; if (half && T.cap.t >= S.TOWN_HOLD / 2) broadcastMsg(`${T.cap.by} has held the town plaza for half the time needed!`, 'bad'); if (T.cap.t >= S.TOWN_HOLD) { townCapture(T.cap.key, T.cap.leader); return; } } }
+      if (!T.cap && guards) { /* nobody can start taking the fort while a mercenary still stands */ }
+      else if (!T.cap || T.cap.key !== key) { if (!T.cap || T.cap.t < 5) { T.cap = { key, by: leader, leader, t: 0, st: 'capturing', idle: 0 }; broadcastMsg(`${leader} is trying to capture ${F.name}!`, 'bad'); const o = T.owner && settlerOnline(T.owner); if (o) o.msg(`${F.name} is under attack! Get back to its yard.`, 'bad', 'townatk'); } }
+      if (T.cap && T.cap.key === key) { T.cap.idle = 0; if (groups.size > 1 || def.length || guards) T.cap.st = guards ? 'guards' : 'contested'; else { T.cap.st = 'capturing'; const half = T.cap.t < S.TOWN_HOLD / 2; T.cap.t += dt; if (half && T.cap.t >= S.TOWN_HOLD / 2) broadcastMsg(`${T.cap.by} has held ${F.name} for half the time needed!`, 'bad'); if (T.cap.t >= S.TOWN_HOLD) { fortCapture(fid, T.cap.key, T.cap.leader); return; } } }
       else if (T.cap) T.cap.st = 'contested';
       changed = !!T.cap;
     } else if (T.cap) { T.cap.idle += dt; T.cap.st = 'away'; T.cap.t = Math.max(0, T.cap.t - dt * 2); if (T.cap.t <= 0 && T.cap.idle > 10) { T.cap = null; } changed = true; }
-    if (changed || prev !== (T.cap && T.cap.st)) townSync();
+    if (changed || prev !== (T.cap && T.cap.st)) fortSync(fid);
   }
-  function townOp(c, m) {
-    const T = W.town; if (!c || !c.alive || Math.hypot(c.x - 0, c.z + 3.6) > 4) return c && c.msg('Stand by the town standard in the plaza.', 'info');
-    if (m.op === 'collect') { if (c.name !== T.owner) return c.msg('Only the lord of the town can take from its coffer.', 'info'); if (!T.coffer) return c.msg('The coffer is empty.', 'info'); const n = T.coffer; T.coffer = 0; invAdd(c, 'gold_coin', n); c.youDirty = true; c.msg(`You take ${n} gold from the town coffer.`, 'good'); return townSync(); }
-    if (m.op === 'upgrade') { if (!sideOf(c.name)) return c.msg('Only the lord of the town and their party can improve it.', 'info'); const nx = S.TOWN_LV[T.level + 1]; if (!nx) return c.msg('The town is as strong as it gets.', 'info');
+  function stepForts(dt) { for (const F of FORTS) stepFort(F, dt); }
+  function fortOp(c, m) {
+    const F = c && FORTS.find(F => F.standard && Math.hypot(c.x - F.standard.x, c.z - F.standard.z) < 4); if (!c || !c.alive || !F) return c && c.msg("Stand by a fort's standard in its yard.", 'info');
+    const fid = F.id, T = W.forts[fid];
+    if (m.op === 'collect') { if (c.name !== T.owner) return c.msg(`Only the lord of ${F.name} can take from its coffer.`, 'info'); if (!T.coffer) return c.msg('The coffer is empty.', 'info'); const n = T.coffer; T.coffer = 0; invAdd(c, 'gold_coin', n); c.youDirty = true; c.msg(`You take ${n} gold from the coffer of ${F.name}.`, 'good'); return fortSync(fid); }
+    if (m.op === 'upgrade') { if (!fortSide(fid, c.name)) return c.msg(`Only the lord of ${F.name} and their party can improve it.`, 'info'); const nx = S.TOWN_LV[T.level + 1]; if (!nx) return c.msg(`${F.name} is as strong as it gets.`, 'info');
       const miss = Object.entries(nx.cost).filter(([k, n]) => invCount(c, k) < n).map(([k, n]) => `${n - invCount(c, k)} ${ITEMS[k] ? ITEMS[k].name : k}`); if (miss.length) return c.msg('You still need ' + miss.join(', ') + '.', 'info');
-      for (const [k, n] of Object.entries(nx.cost)) invTake(c, k, n); T.level++; guardRoles(); for (const s of W.structs.values()) if (s.type === 'guard_post') s.hp = null; c.youDirty = true; broadcastMsg(`${T.owner}'s town grows stronger (level ${T.level}): more guards, tougher posts, more taxes.`, 'good'); return townSync(); }
+      for (const [k, n] of Object.entries(nx.cost)) invTake(c, k, n); T.level++; guardRoles(fid); for (const s of W.structs.values()) if (s.type === 'guard_post' && s.fort === fid) s.hp = null; c.youDirty = true; broadcastMsg(`${T.owner}'s ${F.name} grows stronger (level ${T.level}): more mercenaries, tougher posts, more taxes.`, 'good'); return fortSync(fid); }
   }
+  /* mercenaries: deadly, and the deadlier the further the fort is from the starter town */
+  const MERC_K = { 3: 1, 4: 1.25, 5: 1.6 };
   function townPopulate() {
     if (!W.roles) return;
     for (const r of W.roles) {
       const cur = r.id && W.chars.get(r.id);
       if (cur && cur.alive) continue;
-      if (r.role === 'guard') { const ps = postOf(r.pidx); if (!ps || !ps.built) continue; }
-      if (r.id && !r.respawnAt) r.respawnAt = W.clock + 60;
+      if (r.role === 'merc') { const ps = postOf(r.fort, r.pidx); if (!ps || !ps.built) continue; }
+      if (r.id && !r.respawnAt) r.respawnAt = W.clock + (r.role === 'merc' ? 90 : 60);
       if (r.respawnAt && W.clock < r.respawnAt) continue;
       let p;
-      if (r.role === 'civ') p = r.id ? { x: r.home.doorPt[0], z: r.home.doorPt[1] } : spawnPoint(0, 0, 2, 9);
+      if (r.role === 'civ') p = r.id ? { x: r.home.doorPt[0], z: r.home.doorPt[1] } : spawnPoint(S.TC.x, S.TC.z, 2, 9);
       else p = r.post ? { x: r.post[0], z: r.post[1] } : { x: r.route[0][0], z: r.route[0][1] };
-      if (r.role === 'guard') { const ps = postOf(r.pidx); p = { x: ps.x - Math.sign(ps.x) * 1.7, z: ps.z - Math.sign(ps.z) * 1.7 }; }
-      const c = spawnNpc(r.role === 'civ' ? 'townsfolk' : 'guard', p.x, p.z, r); r.id = c.id; r.respawnAt = 0;
-      if (r.role === 'guard') { c.maxHp = c.hp = Math.round(c.maxHp * townLv().ghp); if (W.town.level >= 3) c.dmgMul = (c.dmgMul || 1) * 1.25; }
+      if (r.role === 'merc') { const ps = postOf(r.fort, r.pidx), F = FORT[r.fort]; p = { x: ps.x - Math.sign(ps.x - F.cx) * 1.7, z: ps.z - Math.sign(ps.z - F.cz) * 1.7 }; }
+      const c = spawnNpc(r.role === 'civ' ? 'townsfolk' : r.role === 'merc' ? 'merc' : 'guard', p.x, p.z, r); r.id = c.id; r.respawnAt = 0;
+      if (r.role === 'merc') { const F = FORT[r.fort], k = MERC_K[F.tier] || 1; c.fort = r.fort; c.maxHp = c.hp = Math.round(c.maxHp * fortLv(r.fort).ghp * k); c.dmgMul = (c.dmgMul || 1) * k * (W.forts[r.fort].level >= 3 ? 1.25 : 1); c.ai.leash = 34; if (!c.ai.post) c.ai.post = [F.cx, F.cz, 0]; }
     }
   }
 
@@ -2291,7 +2329,7 @@ function start(opts = {}) {
     if (m.t === 'play') {
       if (onlineAs(own)) return sendChars(cl, `${own} is already in the world.`);
       if ([...clients].filter(o => o.joined).length >= MAX_PLAYERS) return sendChars(cl, 'Server is full.');
-      cl.name = own; cl.app = Object.assign(sanitizeApp(p.app), { race: p.race }); cl.race = p.race; cl.joined = true; welcome(cl); spawnPlayer(cl);
+      cl.name = own; cl.app = Object.assign(sanitizeApp(p.app), { race: p.race }); cl.race = p.race; cl.joined = true; cl.chunks = null; welcome(cl); spawnPlayer(cl); chunkSync(cl, true);
       broadcastMsg(`${own} joined`, 'info'); log(`${own} joined (${clients.size} connected)`);
     }
   }
@@ -2484,7 +2522,7 @@ function start(opts = {}) {
   }
   function useKey(c, idx) {
     const s = c.inv[idx]; const it = s && ITEMS[s.id]; if (!it || it.kind !== 'key') return;
-    if (c.x > DUN.x) return c.msg('You are already in a dungeon.', 'info'); if (S.inTown(c.x, c.z, 10)) return c.msg('The town wards stop portals from opening here. Head out into the wild.', 'info');
+    if (c.x > DUN.x) return c.msg('You are already in a dungeon.', 'info'); if (S.settlementAt(c.x, c.z, 10)) return c.msg('The town wards stop portals from opening here. Head out into the wild.', 'info');
     const f = frontPos(c, 1.8); if (freeAt(f.x, f.z) === null) return c.msg('No room to open a portal here.', 'info');
     const d = makeDungeon(it.tier, c, { x: f.x, z: f.z }); if (!d) return c.msg('Too many dungeons are open right now. Try again later.', 'info');
     s.n--; if (!s.n) c.inv[idx] = null; c.youDirty = true; d.enter = openPortal(f.x, f.z, d.entry.x, d.entry.z, d.id, 'enter', 180);
@@ -2569,7 +2607,7 @@ function start(opts = {}) {
   function spawnPlayer(cl) {
     const prof = W.profiles[cl.name];
     const pg = progOf(cl.name); if (!pg.race) { pg.race = cl.race || 'human'; const R = S.RACES[pg.race]; for (const a in S.ATTRS) pg.attrs[a] += R.attrs[a] - S.BASE_ATTR; }
-    let p = prof && !(prof.x > S.DUN.x && !dunAt(prof.x)) ? { x: prof.x, z: prof.z } : S.RACES[pg.race].townBan ? (() => { const a = rand(0, 6.28); return spawnPoint(Math.cos(a) * 48, Math.sin(a) * 48, 0, 6); })() : spawnPoint(0, 0, 2.5, 6.5);
+    let p = prof && prof.x != null && !(prof.x > S.DUN.x && !dunAt(prof.x)) ? { x: prof.x, z: prof.z } : S.RACES[pg.race].townBan ? (() => { const a = rand(-1.4, 0.2); return spawnPoint(S.TC.x + Math.cos(a) * 48, S.TC.z + Math.sin(a) * 48, 0, 6); })() : spawnPoint(S.TC.x, S.TC.z, 2.5, 6.5);
     if (!prof && W.beds[cl.name]) { const b = W.structs.get(W.beds[cl.name]); if (b && b.built && b.type === 'bed') { const fx = -Math.cos(b.rot), fz = Math.sin(b.rot); for (const sd of [1, -1]) { const x = b.x + fx * 0.95 * sd, z = b.z + fz * 0.95 * sd; if (freeAt(x, z) !== null) { p = { x, z }; break; } } } else delete W.beds[cl.name]; }
     const c = new Char({ kind: 'player', name: cl.name, team: 'player', x: p.x, z: p.z, hp: 130, app: cl.app });
     if (prof) { c.inv = prof.inv.slice(0, INV_SIZE); while (c.inv.length < INV_SIZE) c.inv.push(null); Object.assign(c.equip, prof.equip); c.carry = prof.carry && prof.carry.type === 'log' ? prof.carry : null; if (prof.carry && prof.carry.type === 'branch') invAdd(c, 'branch', prof.carry.n); c.hp = Math.max(30, prof.hp || 130); if (prof.fed != null) c.fed = prof.fed; }
@@ -2578,12 +2616,33 @@ function start(opts = {}) {
     if (cl.race && cl.race !== pg.race) setTimeout(() => c.msg(`${cl.name} is a ${S.RACES[pg.race].name}. A name keeps the race it first played as.`, 'info'), 500);
     c.client = cl; c.admin = !!cl.admin; cl.charId = c.id; addChar(c); applyRingHp(c); send(cl, youOut(c)); sendProg(c); if (prof && prof.companions) for (const cm of prof.companions) spawnCompanion(c, cm); return c;
   }
+  /* the world streams in by 50 m chunks around each player: trees, rocks, plants and ground items */
+  const CH = 50, CH_LOAD = 190, CH_DROP = 260;
+  const chKey = (x, z) => Math.floor(x / CH) + ',' + Math.floor(z / CH);
+  function chunkSync(cl, force) {
+    const c = W.chars.get(cl.charId); if (!c) return; if (!cl.chunks || force) cl.chunks = new Set();
+    const want = new Set(), ci = Math.floor(c.x / CH), cj = Math.floor(c.z / CH), R = Math.ceil(CH_LOAD / CH);
+    for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) { const mx = (i + 0.5) * CH, mz = (j + 0.5) * CH; if (Math.hypot(mx - c.x, mz - c.z) < CH_LOAD + CH * 0.71) want.add(i + ',' + j); }
+    const add = [...want].filter(k => !cl.chunks.has(k)), drop = [...cl.chunks].filter(k => { if (want.has(k)) return false; const [i, j] = k.split(',').map(Number); return Math.hypot((i + 0.5) * CH - c.x, (j + 0.5) * CH - c.z) > CH_DROP + CH * 0.71; });
+    if (!add.length && !drop.length) return;
+    for (const k of add) cl.chunks.add(k); for (const k of drop) cl.chunks.delete(k);
+    const A = new Set(add), inA = o => A.has(chKey(o.x, o.z));
+    const msg = { t: 'chunk', add, drop, size: CH };
+    if (add.length) { msg.trees = []; for (const t of W.trees.values()) if (inA(t)) msg.trees.push(treeOut(t)); msg.rocks = []; for (const r of W.rocks.values()) if (inA(r)) msg.rocks.push(rockOut(r)); msg.plants = []; for (const p of W.plants.values()) if (inA(p)) msg.plants.push(plantOut(p)); msg.items = []; for (const it of W.items.values()) if (inA(it)) msg.items.push(itemOut(it)); }
+    send(cl, msg);
+  }
+  /* creatures far from every player sleep: they keep their place and cost nothing until someone comes near */
+  const WAKE_R = 160;
+  function stepDormancy() {
+    const ps = [...W.chars.values()].filter(c => c.kind === 'player' && c.client);
+    for (const c of W.chars.values()) { if (c.client || c.companion || c.raid || c.heldBy || c.mount || c.rider) { c.dorm = false; continue; } c.dorm = c.alive && c.state === 'active' && !(c.burnT > 0) && !ps.some(p => Math.abs(p.x - c.x) < WAKE_R && Math.abs(p.z - c.z) < WAKE_R); if (c.dorm) { c.vx = c.vz = c.dx = c.dz = 0; } }
+  }
   function welcome(cl) {
     const chars = [...W.chars.values()].map(c => c.lookOut());
     send(cl, {
-      t: 'welcome', v: VERSION, protocol: S.PROTOCOL, name: serverName, me: cl.name, town: townOut(), seed: W.seed, pois: W.pois.map(poiOut), time: W.time, dayLen: W.dayLen, tm: W.clock,
-      trees: [...W.trees.values()].map(treeOut), rocks: [...W.rocks.values()].map(rockOut), items: [...W.items.values()].map(itemOut), chars,
-      plants: [...W.plants.values()].map(plantOut), structs: [...W.structs.values()].map(structOut), dungeons: [...dungeons.values()].map(dunOut), portals: [...portals.values()].map(portalOut)
+      t: 'welcome', v: VERSION, protocol: S.PROTOCOL, name: serverName, me: cl.name, forts: fortsOut(), seed: W.seed, pois: W.pois.map(poiOut), time: W.time, dayLen: W.dayLen, tm: W.clock,
+      trees: [], rocks: [], items: [], chars, chunk: CH,
+      plants: [], structs: [...W.structs.values()].map(structOut), dungeons: [...dungeons.values()].map(dunOut), portals: [...portals.values()].map(portalOut)
     });
   }
   function onMessage(cl, m) {
@@ -2608,7 +2667,7 @@ function start(opts = {}) {
     if (m.t === 'trade') { tradeOp(c, m); return; }
     if (m.t === 'store') { storeOp(c, m); return; }
     if (m.t === 'bed') { bedOp(c, m); return; }
-    if (m.t === 'town') { townOp(c, m); return; }
+    if (m.t === 'town') { fortOp(c, m); return; }
     if (m.t === 'shop') { shopOp(c, m); return; }
     if (m.t === 'lvl') { const c = W.chars.get(cl.charId); if (c && c.alive) lvlOp(c, m); return; }
     if (m.t === 'abil') { const c = W.chars.get(cl.charId); if (c && c.prog && [0, 1, 2].includes(m.slot)) useAbility(c, m.slot); return; }
@@ -2739,7 +2798,7 @@ function start(opts = {}) {
   ];
   function resetWorld() {
     W.chars.clear(); projs.length = 0; W.structs.clear(); W.plants.clear(); W.profiles = {}; W.progress = {}; W.events = []; W.fear = [];
-    W.beds = {}; W.graves = {}; W.town = freshTown(); freshWorld((Math.random() * 1e9) | 0); NAV.dirty = true; navBuild(); wildlifePopulate(true);
+    W.beds = {}; W.graves = {}; W.forts = freshForts(); freshWorld((Math.random() * 1e9) | 0); NAV.dirty = true; navBuild(); wildlifePopulate(true);
     W.accounts = {}; for (const cl of clients) { if (cl.joined) { cl.joined = false; cl.charId = 0; cl.name = null; } if (cl.acct) { send(cl, { t: 'msg', text: 'The world has been reset. Make a new character.', cls: 'info' }); sendChars(cl); } }
     save();
   }
@@ -2750,7 +2809,9 @@ function start(opts = {}) {
   function tick() {
     const dt = TICK; W.clock += dt; tickN++; NAV.budget = 10; navMaybeRebuild();
     W.time = (W.time + 24 * dt / W.dayLen) % 24;
+    if (tickN % 15 === 4) { stepDormancy(); for (const cl of clients) if (cl.joined) chunkSync(cl); }
     for (const c of W.chars.values()) {
+      if (c.dorm) continue;
       if (c.client && c.state === 'active') {
         const I = c.inp; const l = Math.hypot(I.mx, I.mz); const sp = speedFor(c);
         c.dx = l > 0.01 ? I.mx / Math.max(1, l) * sp : 0; c.dz = l > 0.01 ? I.mz / Math.max(1, l) * sp : 0;
@@ -2803,7 +2864,7 @@ function start(opts = {}) {
     for (const c of W.chars.values()) if (c.heldBy) { const g = W.chars.get(c.heldBy); if (!g || !g.grab || g.grab.t !== c.id) { c.heldBy = 0; continue; } if (c.alive && c.state === 'active') { const fx = Math.sin(g.yaw), fz = Math.cos(g.yaw); c.x = g.x + fx * 0.62; c.z = g.z + fz * 0.62; c.vx = c.vz = 0; c.faceYaw = c.yaw = Math.atan2(g.x - c.x, g.z - c.z); c.c.st = c.c.st === 'block' ? 'idle' : c.c.st; } }
     for (const c of W.chars.values()) if (c.mount) { const h = W.chars.get(c.mount); if (!h || !h.alive || h.state !== 'active' || c.state !== 'active') { dismount(c, true); continue; } c.x = h.x; c.z = h.z; c.y = h.y; c.gy = h.gy; c.vx = h.vx; c.vz = h.vz; }
     // separation between living characters
-    const live = [...W.chars.values()].filter(c => c.state === 'active');
+    const live = [...W.chars.values()].filter(c => c.state === 'active' && !c.dorm);
     for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
       const a = live[i], b = live[j]; if (a.mount || b.mount || a.sleep || b.sleep) continue; const R = a.rad + b.rad; const dx = b.x - a.x, dz = b.z - a.z, d2 = dx * dx + dz * dz; if (d2 > R * R || d2 < 1e-8) continue;
       const d = Math.sqrt(d2), p = (R - d) * 0.5; a.x -= dx / d * p; a.z -= dz / d * p; b.x += dx / d * p; b.z += dz / d * p;
@@ -2811,7 +2872,7 @@ function start(opts = {}) {
     stepTrees(dt); stepItems(dt); stepStructs(dt); stepProjectiles(dt);
     if (tickN % 30 === 0) { stepPlants(); stepRocks(); stepFarms(1); }
     if (tickN % 60 === 1) { townPopulate(); stepSettlements(); stepPOIs(); stepBands(); stepZombies(); stepBlood(); stepRaces(); stepDungeons(); }
-    if (tickN % 30 === 7) stepTown(1);
+    if (tickN % 30 === 7) stepForts(1);
     if (tickN % 30 === 17) stepBurning();
     if (tickN % 8 === 3) stepRaidBash();
     if (tickN % 30 === 7) partySync();
@@ -2874,7 +2935,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); clearInterval(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { clearInterval(loop); save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { CompanionAI, W_town: () => W.town, townOp, damagePost, stepTown, guardsAlive, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
+  return { stop, port, world: W, save, _debug: { CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 
 module.exports = { start, VERSION };

@@ -1,6 +1,6 @@
 /* ================= PLANTS, STRUCTURES, LIGHTS, PLACEMENT (client) ================= */
 const Plants = {
-  map: new Map(), parts: {}, inst: {}, counts: {}, CAP: 700,
+  map: new Map(), parts: {}, inst: {}, counts: {}, CAP: 3000,
   init() {
     const ico = r => new THREE.IcosahedronGeometry(r, 0);
     const P = (geo, color, x, y, z, sx, sy, sz, ripeOnly, rz) => { const g = geo.clone(); if (rz) g.rotateZ(rz); g.scale(sx || 1, sy || 1, sz || 1); g.translate(x, y, z); return { geo: g, mat: mat(color, { rough: 0.9 }), ripe: !!ripeOnly }; };
@@ -14,16 +14,19 @@ const Plants = {
     };
     for (const t in this.parts) { this.counts[t] = 0; this.inst[t] = this.parts[t].map(pp => { const m = new THREE.InstancedMesh(pp.geo, pp.mat, this.CAP); m.count = 0; m.castShadow = t === 'berry'; m.receiveShadow = true; m.frustumCulled = false; scene.add(m); return m; }); }
   },
+  free: {},
   load(list) {
-    this.map.clear(); for (const t in this.counts) { this.counts[t] = 0; for (const m of this.inst[t]) m.count = 0; }
-    for (const r of list) {
-      const [id, type, x, z, ripe] = r; if (!this.parts[type]) continue; const idx = this.counts[type]++; if (idx >= this.CAP) continue;
-      const k = 0.8 + ((id * 7919) % 100) / 250; const q = new THREE.Quaternion().setFromAxisAngle(UP, (id * 2.399) % 6.28);
-      const p = { id, type, x, z, ripe: !!ripe, idx, M: new THREE.Matrix4().compose(new V3(x, GH(x, z) - 0.02, z), q, new V3(k, k, k)) };
-      this.map.set(id, p); this.apply(p);
-    }
-    for (const t in this.inst) for (const m of this.inst[t]) { m.count = this.counts[t]; m.instanceMatrix.needsUpdate = true; }
+    this.map.clear(); for (const t in this.counts) { this.counts[t] = 0; this.free[t] = []; for (const m of this.inst[t]) m.count = 0; }
+    for (const r of list) this.add(r);
   },
+  add(r) {
+    const [id, type, x, z, ripe] = r; if (!this.parts[type] || this.map.has(id)) return; const F = this.free[type] || (this.free[type] = []);
+    const idx = F.length ? F.pop() : this.counts[type] < this.CAP ? this.counts[type]++ : -1; if (idx < 0) return;
+    const k = 0.8 + ((id * 7919) % 100) / 250; const q = new THREE.Quaternion().setFromAxisAngle(UP, (id * 2.399) % 6.28);
+    const p = { id, type, x, z, ripe: !!ripe, idx, M: new THREE.Matrix4().compose(new V3(x, GH(x, z) - 0.02, z), q, new V3(k, k, k)) };
+    this.map.set(id, p); this.apply(p); for (const m of this.inst[type]) m.count = this.counts[type];
+  },
+  remove(id) { const p = this.map.get(id); if (!p) return; for (const m of this.inst[p.type]) { m.setMatrixAt(p.idx, ZERO_M); m.instanceMatrix.needsUpdate = true; } (this.free[p.type] || (this.free[p.type] = [])).push(p.idx); this.map.delete(id); },
   apply(p) { const parts = this.parts[p.type], inst = this.inst[p.type]; for (let i = 0; i < parts.length; i++) { inst[i].setMatrixAt(p.idx, (!parts[i].ripe || p.ripe) ? p.M : ZERO_M); inst[i].instanceMatrix.needsUpdate = true; } },
   set(r) { const p = this.map.get(r[0]); if (!p) return; p.ripe = !!r[4]; this.apply(p); },
   nearest(x, z, rad) { let best = null, bd = rad; for (const p of this.map.values()) { if (!p.ripe) continue; const d = Math.abs(p.x - x) + Math.abs(p.z - z); if (d > rad * 1.5) continue; const dd = Math.hypot(p.x - x, p.z - z); if (dd < bd) { bd = dd; best = p; } } return best; }
@@ -298,7 +301,7 @@ const Build = {
       if (!this.foundM) { this.foundM = new THREE.Mesh(box(1, 1, 1), GHOST_MAT); this.ghost.add(this.foundM); }
       const fdv = base !== null && lv.fd > 0.04 ? lv.fd : 0; this.foundM.visible = !!fdv && /floor|wall|window|doorway|fence|gate/.test(B.shape || ''); if (fdv) { this.foundM.scale.set(2.4, fdv, B.shape === 'floor' ? 2.4 : 0.34); this.foundM.position.set(0, -fdv / 2, 0); }
       if (B.piece === 'edge') { if (!this.edgeM) { this.edgeM = new THREE.Group(); const em = new THREE.MeshBasicMaterial({ color: 0xf3d998, transparent: true, opacity: 0.5, depthWrite: false }); for (const sd of [-1, 1]) { const a = new THREE.Mesh(cone(0.18, 0.4, 3), em); a.rotation.x = sd * Math.PI / 2; a.position.set(0, 0.05, sd * 0.45); this.edgeM.add(a); } const ln = new THREE.Mesh(box(2.4, 0.03, 0.06), em); ln.position.y = 0.04; this.edgeM.add(ln); this.ghost.add(this.edgeM); } }
-      let ok = base !== null && Math.abs(x) < ARENA - 2 && Math.abs(z) < ARENA - 2 && !SH.inTown(x, z, 2) && Math.hypot(x - c.pos.x, z - c.pos.z) < 6; this.why = ok ? '' : base === null ? SH.LEVEL_WHY[lv.why] || 'You can\'t build there.' : 'Too far, or inside the town.';
+      let ok = base !== null && Math.abs(x) < ARENA - 2 && Math.abs(z) < ARENA - 2 && !SH.settlementAt(x, z, 2) && Math.hypot(x - c.pos.x, z - c.pos.z) < 6; this.why = ok ? '' : base === null ? SH.LEVEL_WHY[lv.why] || 'You can\'t build there.' : 'Too far, or inside the town.';
       if (ok && this.slot) for (const s of Structs.map.values()) if (s.slot === this.slot) { ok = false; this.why = 'Something is already built there.'; }
       if (ok && B.piece === 'roof') { const ed = SH.cellEdges(this.cell.i, this.cell.j); let n = 0; for (const s of Structs.map.values()) if (s.built && ed.includes(s.slot) && SH.BUILDS[s.type].h >= 2.5) n++; if (n < 2) { ok = false; this.why = 'A roof needs at least two finished walls around its square.'; } }
       if (ok && B.tool === 'hoe' && !(UI.have('hoe') > 0 || (Net.you && Net.you.equip.main === 'hoe'))) { ok = false; this.why = 'You need a hoe to till soil. Craft one from your inventory (I).'; }
@@ -306,7 +309,7 @@ const Build = {
       this.valid = ok; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a); return;
     }
     const nb = SH.siteBase(this.type, _gp.x, _gp.z, this.rot); this.pos.set(_gp.x, nb ?? GH(_gp.x, _gp.z), _gp.z); this.ghost.position.copy(this.pos); this.ghost.rotation.y = this.rot; this.placeRot = this.rot;
-    let ok = nb !== null && Math.abs(_gp.x) < ARENA - 1.5 && Math.abs(_gp.z) < ARENA - 1.5 && !SH.inTown(_gp.x, _gp.z, 1.5);
+    let ok = nb !== null && Math.abs(_gp.x) < ARENA - 1.5 && Math.abs(_gp.z) < ARENA - 1.5 && !SH.settlementAt(_gp.x, _gp.z, 1.5);
     Col.near(_gp.x, _gp.z, 3, o => { if (o.box) { if (o.high) return; if (Math.hypot(_gp.x - clamp(_gp.x, o.x0, o.x1), _gp.z - clamp(_gp.z, o.z0, o.z1)) < B.r + 0.1) ok = false; return; } if (Math.hypot(o.x - _gp.x, o.z - _gp.z) < o.r + B.r + 0.15) ok = false; });
     for (const s of Structs.map.values()) if (Math.hypot(s.x - _gp.x, s.z - _gp.z) < s.r + B.r + 0.1) ok = false;
     this.valid = ok; this.why = ok ? '' : nb === null ? 'The ground there is too steep or too wet.' : ''; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a);

@@ -69,33 +69,42 @@ const PostTags = {
   els: new Map(), _v: new V3(),
   update() { const c = me(); const seen = new Set();
     for (const s of Structs.map.values()) { if (s.type !== 'guard_post' || !c || Math.hypot(s.x - c.pos.x, s.z - c.pos.z) > 30) continue; seen.add(s.id); let el = this.els.get(s.id); if (!el) { el = document.createElement('div'); el.className = 'ptag'; $('nums').appendChild(el); this.els.set(s.id, el); }
-      const T = TownCap.st || {}, mine = TownCap.mine(), mx = (SH.TOWN_LV[T.level] || SH.TOWN_LV[1]).php, hp = s.built ? (s.hp != null ? s.hp : mx) : 0;
-      el.innerHTML = s.built ? `<div class="pn">${mine ? 'Your guard post' : 'Town guard post'}${s.burn ? ' 🔥' : ''}</div><div class="pb"><div style="width:${(hp / mx * 100).toFixed(0)}%"></div></div><div class="ph">${mine ? 'sends out your guards' : 'smash or burn it to stop guards coming'}</div>` : `<div class="pn">Ruined guard post</div><div class="ph">${mine ? 'F with logs, planks and iron bars to rebuild' : T.owner ? '' : 'the town rebuilds it in 10 minutes'}</div>`;
+      const F = Forts.near(s.x, s.z, 6), T = (F && Forts.st[F.id]) || {}, mine = F ? Forts.mine(F.id) : false, mx = s.mhp || (SH.TOWN_LV[T.level] || SH.TOWN_LV[1]).php, hp = s.built ? (s.hp != null ? s.hp : mx) : 0;
+      el.innerHTML = s.built ? `<div class="pn">${mine ? 'Your guard post' : `${F ? F.name : 'Fort'} guard post`}${s.burn ? ' 🔥' : ''}</div><div class="pb"><div style="width:${(hp / mx * 100).toFixed(0)}%"></div></div><div class="ph">${mine ? 'sends out your mercenaries' : 'smash or burn it to stop mercenaries coming'}</div>` : `<div class="pn">Ruined guard post</div><div class="ph">${mine ? 'F with logs, planks and iron bars to rebuild' : T.owner ? '' : 'the mercenaries rebuild it in 10 minutes'}</div>`;
       this._v.set(s.x, 5.6, s.z); if (!this._v.project) continue; this._v.project(camera); if (this._v.z > 1) { el.style.display = 'none'; continue; } el.style.display = ''; el.style.transform = `translate(${((this._v.x + 1) / 2 * innerWidth).toFixed(0)}px, ${((1 - this._v.y) / 2 * innerHeight).toFixed(0)}px) translate(-50%, -100%)`; }
     for (const [id, el] of this.els) if (!seen.has(id)) { el.remove(); this.els.delete(id); } }
 };
-/* the town in the middle: who holds it, a capture bar while someone is taking the plaza, the standard's panel */
-const TownCap = {
-  st: null,
-  mine() { const T = this.st; if (!T || !T.owner) return false; return T.owner === Net.name || (Social.party || []).some(p => p.name === T.owner); },
-  set(t) { if (!t) return; const was = this.st && this.st.owner; this.st = t; const col = !t.owner ? 0x3a5a8a : this.mine() ? 0x2a7a3a : 0x8a2a22;
-    if (Town.standard) Town.standard.mat.color.setHex(col); for (const s of Structs.map.values()) if (s.type === 'guard_post' && s.obj) s.obj.traverse(o => { if (o.material && o.material === (s.obj.userData.townFlag)) o.material.color.setHex(col); });
-    if (!$('townPanel').classList.contains('hidden')) this.panel(true); },
+/* the four forts (three corners and the middle): who holds each, a capture bar while someone is taking a yard, the standard's panel */
+const Forts = {
+  st: {}, panelFor: null,
+  list() { return SH.FORTS; },
+  byId(id) { return Town.forts.find(F => F.id === id); },
+  near(x, z, pad) { return Town.forts.find(F => Math.hypot(x - F.cx, z - F.cz) < F.half + (pad || 0)) || null; },
+  standardNear(x, z, r) { return Town.forts.find(F => F.standard && Math.hypot(x - F.standard.x, z - F.standard.z) < r) || null; },
+  mine(id) { const T = this.st[id]; if (!T || !T.owner) return false; return T.owner === Net.name || (Social.party || []).some(p => p.name === T.owner); },
+  load(list) { this.st = {}; for (const f of list) this.set(f); },
+  set(t) { if (!t || !t.id) return; this.st[t.id] = t; const col = !t.owner ? 0x5a2222 : this.mine(t.id) ? 0x2a7a3a : 0x8a2a22;
+    const F = this.byId(t.id); if (F && F.standardObj) F.standardObj.mat.color.setHex(col);
+    for (const s of Structs.map.values()) if (s.type === 'guard_post' && s.obj && F && Math.hypot(s.x - F.cx, s.z - F.cz) < F.half + 4) s.obj.traverse(o => { if (o.material && o.material === (s.obj.userData.townFlag)) o.material.color.setHex(col); });
+    if (!$('townPanel').classList.contains('hidden') && this.panelFor === t.id) this.panel(t.id, true); },
+  refresh() { for (const id in this.st) this.set(this.st[id]); },
   hud() {
-    const T = this.st, el = $('capBar'), c = me(); if (!T || !T.cap || !c || (Math.hypot(c.pos.x, c.pos.z) > SH.TOWN_HALF + 60 && !this.mine())) { el.classList.add('hidden'); return; }
+    const c = me(), el = $('capBar'); let F = null, T = null;
+    if (c) for (const f of Town.forts) { const t = this.st[f.id]; if (!t || !t.cap) continue; if (Math.hypot(c.pos.x - f.cx, c.pos.z - f.cz) < f.half + 60 || this.mine(f.id)) { F = f; T = t; break; } }
+    if (!T) { el.classList.add('hidden'); return; }
     const k = Math.min(1, T.cap.t / SH.TOWN_HOLD), tm = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-    const txt = T.cap.st === 'capturing' ? `${T.cap.by} is capturing the town` : T.cap.st === 'guards' ? `${T.cap.by} is in the plaza, but ${T.guards} guard${T.guards === 1 ? '' : 's'} still stand` : T.cap.st === 'contested' ? 'The plaza is contested' : 'The capture is fading';
+    const txt = T.cap.st === 'capturing' ? `${T.cap.by} is capturing ${F.name}` : T.cap.st === 'guards' ? `${T.cap.by} is in ${F.name}'s yard, but ${T.guards} mercenar${T.guards === 1 ? 'y' : 'ies'} still stand` : T.cap.st === 'contested' ? `${F.name}'s yard is contested` : `The capture of ${F.name} is fading`;
     el.classList.remove('hidden'); el.querySelector('.ct').textContent = `${txt} · ${tm(T.cap.t)} / ${tm(SH.TOWN_HOLD)}`; el.querySelector('.cf').style.width = (k * 100).toFixed(1) + '%'; el.classList.toggle('stall', T.cap.st !== 'capturing');
   },
-  panel(refresh) {
-    const T = this.st || {}, P = $('townPanel'), L = SH.TOWN_LV[T.level] || SH.TOWN_LV[1], nx = SH.TOWN_LV[(T.level || 1) + 1], mine = this.mine(), lord = T.owner === Net.name;
+  panel(id, refresh) {
+    const F = this.byId(id); if (!F) return; this.panelFor = id; const T = this.st[id] || {}, P = $('townPanel'), L = SH.TOWN_LV[T.level] || SH.TOWN_LV[1], nx = SH.TOWN_LV[(T.level || 1) + 1], mine = this.mine(id), lord = T.owner === Net.name;
     const posts = (T.posts || []).map((b, i) => `<span style="color:${b ? '#9fd08a' : '#ff8070'}">${['SE', 'SW', 'NW', 'NE'][i]} ${b ? 'standing' : 'ruined'}</span>`).join(' · ');
     const cost = nx ? Object.entries(nx.cost).map(([k, n]) => `${n} ${ITEMS[k] ? ITEMS[k].name : k}`).join(', ') : '';
-    P.innerHTML = `<h3>${T.owner ? (lord ? 'YOUR TOWN' : T.owner.toUpperCase() + "'S TOWN") : 'THE OLD TOWN'} <span style="cursor:pointer" id="townCl">✕</span></h3>
-      <div class="tl">Level <b>${T.level || 1}</b> · ${L.guards} guards per post · ${T.guards || 0} guards on watch</div><div class="tl">Guard posts: ${posts}</div>
-      ${T.owner ? `<div class="tl">Taxes: ${L.tax} gold every 5 minutes · coffer <b>${T.coffer || 0}</b> gold</div>` : ''}
-      ${mine ? `${lord ? `<button id="townCollect" ${T.coffer ? '' : 'disabled'}>Collect ${T.coffer || 0} gold</button>` : ''}${nx ? `<button id="townUp">Upgrade to level ${T.level + 1}</button><div class="tl dim">Costs ${cost}. ${nx.guards} guards per post, tougher guards and posts, ${nx.tax} gold taxes${nx.heal ? ', and you and your party heal faster inside the walls' : ''}.</div>` : '<div class="tl dim">The town is at its strongest.</div>'}<div class="tl dim">Ruined posts can be rebuilt: bring logs, planks and iron bars and press F at the ruin.</div>`
-        : `<div class="tl dim">To take the town: kill every guard (bring down the guard posts so no more come), then hold the plaza around the standard for 5 minutes with no defenders in it. Attacking the town marks you a criminal.</div>`}`;
+    P.innerHTML = `<h3>${F.name.toUpperCase()} · ${T.owner ? (lord ? 'YOURS' : T.owner.toUpperCase() + "'S") : 'HELD BY MERCENARIES'} <span style="cursor:pointer" id="townCl">✕</span></h3>
+      <div class="tl">Danger tier <b>${F.tier}</b> · level <b>${T.level || 1}</b> · ${L.guards} mercenaries per post · ${T.guards || 0} on watch</div><div class="tl">Guard posts: ${posts}</div>
+      ${T.owner ? `<div class="tl">Taxes every 5 minutes · coffer <b>${T.coffer || 0}</b> gold</div>` : ''}
+      ${mine ? `${lord ? `<button id="townCollect" ${T.coffer ? '' : 'disabled'}>Collect ${T.coffer || 0} gold</button>` : ''}${nx ? `<button id="townUp">Upgrade to level ${T.level + 1}</button><div class="tl dim">Costs ${cost}. ${nx.guards} mercenaries per post, tougher mercenaries and posts, more taxes${nx.heal ? ', and you and your party heal faster inside the walls' : ''}.</div>` : '<div class="tl dim">The fort is at its strongest.</div>'}<div class="tl dim">Ruined posts can be rebuilt: bring logs, planks and iron bars and press F at the ruin.</div>`
+        : `<div class="tl dim">To take ${F.name}: kill every mercenary (bring down the guard posts so no more come), then hold the yard around the standard for 5 minutes with no defenders in it. The mercenaries attack anyone who comes near the walls.</div>`}`;
     P.classList.remove('hidden'); $('townCl').onclick = () => P.classList.add('hidden'); if ($('townCollect')) $('townCollect').onclick = () => send({ t: 'town', op: 'collect' }); if ($('townUp')) $('townUp').onclick = () => send({ t: 'town', op: 'upgrade' });
   }
 };
@@ -338,7 +347,7 @@ const UI = {
   toggleCraft(on) { this.toggleInv(on === undefined ? !G.invOpen : on); },
   /* F: open a fire, a loot list, or do the nearest thing */
   interactKey() {
-    { const c = me(); if (c && Math.hypot(c.pos.x - 0, c.pos.z + 3.6) < 2.4) return TownCap.panel(); }
+    { const c = me(), F = c && Forts.standardNear(c.pos.x, c.pos.z, 2.4); if (F) return Forts.panel(F.id); }
     if (this.promptFire) return this.openFire(this.promptFire);
     if (this.promptStore) return this.openStore(this.promptStore);
     if (this.lootOpen) return this.closeLoot();
@@ -542,7 +551,7 @@ function interactPrompt(c, y) {
     if (s.type === 'sawhorse' && !(s.orders && s.orders.length) && Net.you && Net.you.carry && Net.you.carry.type === 'log') { put(d - 0.15, `<kbd>F</kbd> Lay the ${(SH.WOODS[Net.you.carry.wood || 'oak'] || {}).name.toLowerCase()} log on the sawhorse and saw it`); continue; }
     if (s.orders && s.orders.length) { const o = s.orders[0], on = o[0] === 'plank' ? `${(SH.WOODS[o[3] || 'oak'] || {}).name} planks` : ((SH.RECIPES.find(r => r.id === o[0]) || {}).name || o[0]); const meWorking = c.working; put(d - 0.1, `${meWorking ? 'Working' : `<kbd>F</kbd> Work the ${nm}`}: ${on} <b>${Math.round(o[1] * 100)}%</b>${o[2] !== Net.name ? ` (for ${o[2]})` : ''}${s.orders.length > 1 ? ` · ${s.orders.length - 1} more waiting` : ''}${meWorking ? ' · move to stop' : ''}`); } }
   for (const s of Structs.map.values()) if (s.burn && Math.hypot(s.x - c.pos.x, s.z - c.pos.z) < 3) { put(0.05, `<kbd>F</kbd> Douse the fire${Net.you && Net.you.inv.some(q => q && q.id === 'bucket_water') ? '' : ' (you need a bucket of water)'}`); break; }
-  { const d = Math.hypot(c.pos.x - 0, c.pos.z + 3.6); if (d < 2.4) { const T = TownCap.st || {}; put(d - 1, `<kbd>F</kbd> Town standard · ${T.owner ? `held by ${T.owner} (level ${T.level})` : 'Old Town, held by no one'}`); } }
+  { const F = Forts.standardNear(c.pos.x, c.pos.z, 2.4); if (F) { const d = Math.hypot(c.pos.x - F.standard.x, c.pos.z - F.standard.z), T = Forts.st[F.id] || {}; put(d - 1, `<kbd>F</kbd> Standard of ${F.name} · ${T.owner ? `held by ${T.owner} (level ${T.level})` : 'held by mercenaries'}`); } }
   const pl = Plants.nearest(c.pos.x, c.pos.z, 1.6); if (pl) put(Math.hypot(pl.x - c.pos.x, pl.z - c.pos.z), null);
   const site = Structs.nearest(c.pos.x, c.pos.z, 1.8, s => !s.built); if (site) put(Math.max(0, Math.hypot(site.x - c.pos.x, site.z - c.pos.z) - site.r) + 0.2, null);
   const seed = y.inv.find(q => q && SH.ITEMS[q.id] && SH.ITEMS[q.id].seed), water = UI.have('bucket_water') > 0;
@@ -633,7 +642,7 @@ function updateHUD(dt, h) {
   if (y.missing && y.missing.length) st.push('Missing: ' + y.missing.map(m => PIECE_NAME[m]).join(', '));
   $('status').textContent = st.join(' · ');
   const fb = $('flagbox'); if (y.flag > 0) { fb.style.display = 'block'; fb.textContent = `⚑ Flagged criminal — ${Math.floor(y.flag / 60)}:${String(y.flag % 60).padStart(2, '0')}`; } else fb.style.display = 'none';
-  Grave.hud(y); TownCap.hud();
+  Grave.hud(y); Forts.hud();
   $('carry').textContent = y.carry ? (y.carry.n > 1 ? `Carrying ${y.carry.n} logs · G drops one` : 'Carrying a log · G to drop') : '';
   $('clock').textContent = fmtTime(h);
   let pl = 0; for (const e of Net.chars.values()) if (e.look.kind === 'player' && e.c.alive) pl++;
@@ -738,7 +747,7 @@ function frame(now) {
     if (n >= 4) acc = 0;
     for (const e of Net.chars.values()) { e.c.syncJoints(); if (e.c.cape) e.c.cape.update(dt); }
     for (const g of G.gibs) g.update(dt); while (G.gibs.length > 70) G.gibs.shift().dispose();
-    Aim.update(dt); Nums.update(dt); Pings.update(dt); PostTags.update(); Shop.update(); Dungeons.update(dt); Blood.update(dt); FXB.update(dt); FXS.update(dt); Smoke.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Tele.step(dt); Build.update(); UI.tickFire(dt); Town.update(dt); Shots.step(dt); fxStep(dt); { const mc = me(); if (mc) Trees.updateFade(mc.pos.x, mc.pos.z, dt); }
+    Aim.update(dt); Nums.update(dt); Pings.update(dt); PostTags.update(); Shop.update(); Dungeons.update(dt); Blood.update(dt); FXB.update(dt); FXS.update(dt); Smoke.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Tele.step(dt); Build.update(); UI.tickFire(dt); Town.update(dt); Shots.step(dt); fxStep(dt); { const mc = me(); if (mc) { Trees.updateFade(mc.pos.x, mc.pos.z, dt); World.stepChunks(mc.pos.x, mc.pos.z); Explore.step(mc.pos.x, mc.pos.z); } }
     // keep the number of corpses bounded on the client
     const dead = [...Net.chars.values()].filter(e => !e.c.alive && e.id !== Net.myId); if (dead.length > 45) removeChar(dead.sort((a, b) => b.c.deadT - a.c.deadT)[0].id);
     for (const e of Net.chars.values()) {

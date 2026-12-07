@@ -27,36 +27,62 @@ function detailTexture() {
 const World = {
   built: false, seed: null, objs: [],
   build() { if (this.built) return; this.built = true; Trees.init(); Rocks.init(); Plants.init(); Lights.init(); Town.build(); },
-  /* terrain, water, grass and the forest rim for this world's seed */
+  /* terrain, water and the forest rim for this world's seed; the ground itself is built in 50 m chunks around you as you go */
+  CH: 50, chunks: new Map(), groundMat: null, tuftGeo: null, tuftMats: {},
   setTerrain(seed) {
     if (this.seed === seed) return; this.seed = seed;
     for (const o of this.objs) { scene.remove(o); if (o.geometry) o.geometry.dispose(); } this.objs = [];
-    const T = SH.genTerrain(seed); SH.setTerrain(T); const N = T.N, E = T.E, H = T.H;
-    const pos = new Float32Array(N * N * 3), col = new Float32Array(N * N * 3), uv = new Float32Array(N * N * 2); const cc = new THREE.Color();
-    const C = { grass: new THREE.Color(0x6b8c46), grass2: new THREE.Color(0x7d9448), dirt: new THREE.Color(0x8a7650), rock: new THREE.Color(0x85807a), sand: new THREE.Color(0xbcae80), mud: new THREE.Color(0x5e5444), clay: new THREE.Color(0x9a5e40), dark: new THREE.Color(0x4f6a38) };
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-      const k = j * N + i, x = -E + i * T.res, z = -E + j * T.res; let h = H[k]; if (SH.inTown(x, z, 0.5)) h -= 0.03;
-      pos[k * 3] = x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = z; uv[k * 2] = x / 7; uv[k * 2 + 1] = z / 7;
-      const sl = SH.slopeAt(x, z), n1 = SH.fbm(x / 18, z / 18, seed + 41, 2);
-      cc.copy(C.grass).lerp(C.grass2, n1).lerp(C.dark, SH.fbm(x / 7, z / 7, seed + 43, 1) * 0.35);
-      if (sl > 0.55) cc.lerp(C.dirt, Math.min(1, (sl - 0.55) * 2)); if (sl > 0.95) cc.lerp(C.rock, Math.min(1, (sl - 0.95) * 2.5));
-      if (h < SH.WL + 0.45) cc.lerp(C.sand, Math.min(1, (SH.WL + 0.45 - h) * 2.2)); if (SH.clayAt(x, z)) cc.lerp(C.clay, 0.8); if (h < SH.WL - 0.05) cc.lerp(C.mud, Math.min(1, (SH.WL - 0.05 - h) * 1.5));
-      col[k * 3] = cc.r; col[k * 3 + 1] = cc.g; col[k * 3 + 2] = cc.b;
-    }
-    const idx = new Uint32Array((N - 1) * (N - 1) * 6); let q = 0;
-    for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) { const a = j * N + i, b = a + 1, c = a + N, d = c + 1; idx[q++] = a; idx[q++] = c; idx[q++] = b; idx[q++] = b; idx[q++] = c; idx[q++] = d; }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals();
-    const ground = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: detailTexture(), vertexColors: true, roughness: 1 })); ground.receiveShadow = true; this.add(ground);
+    for (const ch of this.chunks.values()) this.dropChunk(ch); this.chunks.clear();
+    const T = SH.genTerrain(seed); SH.setTerrain(T); const E = T.E;
+    if (!this.groundMat) { this.groundMat = new THREE.MeshStandardMaterial({ map: detailTexture(), vertexColors: true, roughness: 1 }); const tg = new THREE.ConeGeometry(0.05, 0.28, 3); tg.translate(0, 0.14, 0); this.tuftGeo = tg; }
+    this.biomeCols = SH.BIOMES.map(b => [new THREE.Color(b.ground), new THREE.Color(b.ground2)]);
     const water = new THREE.Mesh(new THREE.PlaneGeometry(E * 2, E * 2), new THREE.MeshStandardMaterial({ color: 0x2d5f7c, transparent: true, opacity: 0.74, roughness: 0.15, metalness: 0.05, depthWrite: false }));
     water.rotation.x = -Math.PI / 2; water.position.y = SH.WL; water.renderOrder = 2; this.add(water); this.water = water;
-    // grass tufts on dry, gentle ground
-    const tg = new THREE.ConeGeometry(0.05, 0.28, 3); tg.translate(0, 0.14, 0); const NT = 16000;
-    const tufts = new THREE.InstancedMesh(tg, new THREE.MeshLambertMaterial({ color: 0x5f7a3a }), NT); const m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), p = new V3(), sc = new V3(); const R = SH.rng(99); let n = 0;
-    for (let i = 0; i < NT * 3 && n < NT; i++) { const x = (R() * 2 - 1) * ARENA, z = (R() * 2 - 1) * ARENA, h = GH(x, z); if (h < SH.WL + 0.3 || SH.slopeAt(x, z) > 0.6 || SH.inTown(x, z, 1)) continue; p.set(x, h, z); qq.setFromAxisAngle(UP, R() * 6.28); const k = 0.6 + R() * 0.9; sc.set(k, k * (0.7 + R() * 0.8), k); m4.compose(p, qq, sc); tufts.setMatrixAt(n++, m4); }
-    tufts.count = n; this.add(tufts);
-    // a dark forest on the mountains around the edge
-    const trunk = mat(0x3a2a1c), leaf = mat(0x223a22);
-    for (let i = 0; i < 260; i++) { const a = i / 260 * 6.28 + rand(-0.01, 0.01), r = ARENA + rand(2, 16); const x = Math.cos(a) * r, z = Math.sin(a) * r, k = rand(1, 1.6), y = GH(x, z); this.add(mk(cyl(0.2 * k, 0.28 * k, 2 * k, 6), trunk, x, y + k, z)); this.add(mk(cone(1.5 * k, 4.2 * k, 7), leaf, x, y + 3.6 * k, z)); }
+    // a dark forest on the mountains around the edge of the world
+    { const tr = new THREE.CylinderGeometry(0.2, 0.28, 2, 6); tr.translate(0, 1, 0); const lf = new THREE.ConeGeometry(1.5, 4.2, 7); lf.translate(0, 3.6, 0);
+      const pts = []; const H = SH.HALF; for (let a = -H; a < H; a += 4.5) for (const off of [2, 9, 16]) { const o = off + rand(-1.5, 1.5); pts.push([a + rand(-1, 1), -H - o + 12], [a + rand(-1, 1), H + o - 12], [-H - o + 12, a + rand(-1, 1)], [H + o - 12, a + rand(-1, 1)]); }
+      const m1 = new THREE.InstancedMesh(tr, mat(0x3a2a1c), pts.length), m2 = new THREE.InstancedMesh(lf, mat(0x223a22), pts.length); const M = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new V3();
+      pts.forEach(([x, z], k) => { const s = rand(1, 1.6); sc.set(s, s, s); M.compose(new V3(x, GH(x, z), z), q, sc); m1.setMatrixAt(k, M); m2.setMatrixAt(k, M); });
+      m1.frustumCulled = m2.frustumCulled = false; this.add(m1); this.add(m2); }
+  },
+  /* ground for one 50 m chunk: biome colours blended at the borders, slopes go to dirt and rock, shores to sand */
+  buildChunk(ci, cj) {
+    const T = SH.terrainH, C = this.CH, n = C + 1, x0 = ci * C, z0 = cj * C, seed = this.seed; const pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), nor = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2);
+    const cc = new THREE.Color(), tmp = new THREE.Color(); const K = { dirt: new THREE.Color(0x8a7650), rock: new THREE.Color(0x85807a), sand: new THREE.Color(0xbcae80), mud: new THREE.Color(0x5e5444), clay: new THREE.Color(0x9a5e40), dark: new THREE.Color(0x4f6a38), snowrock: new THREE.Color(0x9aa0a8), ash: new THREE.Color(0x2a2624) };
+    const BI = SH.BIOME_ID;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const k = j * n + i, x = x0 + i, z = z0 + j; let h = T(x, z); if (SH.settlementAt(x, z, 0.5)) h -= 0.03;
+      pos[k * 3] = x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = z; uv[k * 2] = x / 7; uv[k * 2 + 1] = z / 7;
+      const hx = T(x + 0.5, z) - T(x - 0.5, z), hz = T(x, z + 0.5) - T(x, z - 0.5), L = Math.hypot(hx, 1, hz); nor[k * 3] = -hx / L; nor[k * 3 + 1] = 1 / L; nor[k * 3 + 2] = -hz / L;
+      // soft biome borders: average the biome colours a few metres around
+      cc.r = cc.g = cc.b = 0; const n1 = SH.fbm(x / 18, z / 18, seed + 41, 2); let bmain = 0;
+      for (let q = 0; q < 5; q++) { const ox = q === 0 ? 0 : (q === 1 ? 7 : q === 2 ? -7 : 0), oz = q === 3 ? 7 : q === 4 ? -7 : 0; const b = SH.biomeAt(x + ox + (SH.noise(x / 5, z / 5, 3) - 0.5) * 6, z + oz); if (q === 0) bmain = b; const bc = this.biomeCols[b]; tmp.copy(bc[0]).lerp(bc[1], n1); cc.r += tmp.r / 5; cc.g += tmp.g / 5; cc.b += tmp.b / 5; }
+      if (bmain !== BI.snow && bmain !== BI.ash) cc.lerp(K.dark, SH.fbm(x / 7, z / 7, seed + 43, 1) * 0.3);
+      const sl = Math.hypot(hx, hz);
+      if (sl > 0.55) cc.lerp(bmain === BI.snow ? K.snowrock : bmain === BI.ash ? K.ash : K.dirt, Math.min(1, (sl - 0.55) * 2)); if (sl > 0.95) cc.lerp(bmain === BI.badlands ? tmp.setHex(0xa0583a) : K.rock, Math.min(1, (sl - 0.95) * 2.5));
+      if (h < SH.WL + 0.45) cc.lerp(bmain === BI.snow ? K.snowrock : K.sand, Math.min(1, (SH.WL + 0.45 - h) * 2.2)); if (SH.clayAt(x, z)) cc.lerp(K.clay, 0.8); if (h < SH.WL - 0.05) cc.lerp(K.mud, Math.min(1, (SH.WL - 0.05 - h) * 1.5));
+      col[k * 3] = cc.r; col[k * 3 + 1] = cc.g; col[k * 3 + 2] = cc.b;
+    }
+    if (!this.idx) { const idx = new Uint16Array(C * C * 6); let q = 0; for (let j = 0; j < C; j++) for (let i = 0; i < C; i++) { const a = j * n + i, b = a + 1, c = a + n, d = c + 1; idx[q++] = a; idx[q++] = c; idx[q++] = b; idx[q++] = b; idx[q++] = c; idx[q++] = d; } this.idx = new THREE.BufferAttribute(idx, 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(this.idx); g.computeBoundingSphere && g.computeBoundingSphere();
+    const ground = new THREE.Mesh(g, this.groundMat); ground.receiveShadow = true; scene.add(ground);
+    // grass tufts on dry, gentle ground, as thick as the biome allows
+    const B = SH.BIOMES[SH.biomeAt(x0 + C / 2, z0 + C / 2)], NT = Math.round(260 * B.grass); let tufts = null;
+    if (NT > 0) {
+      const tm = this.tuftMats[B.id] || (this.tuftMats[B.id] = new THREE.MeshLambertMaterial({ color: (((B.ground >> 16 & 255) * 0.82) << 16) | (((B.ground >> 8 & 255) * 0.82) << 8) | ((B.ground & 255) * 0.82) }));
+      tufts = new THREE.InstancedMesh(this.tuftGeo, tm, NT); const m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), p = new V3(), sc = new V3(); const R = SH.rng((ci * 7919 + cj * 104729) >>> 0); let c = 0;
+      for (let t = 0; t < NT * 3 && c < NT; t++) { const x = x0 + R() * C, z = z0 + R() * C, h = T(x, z); if (h < SH.WL + 0.3 || SH.slopeAt(x, z) > 0.6 || SH.settlementAt(x, z, 1)) continue; p.set(x, h, z); qq.setFromAxisAngle(UP, R() * 6.28); const k = 0.6 + R() * 0.9; sc.set(k, k * (0.7 + R() * 0.8), k); m4.compose(p, qq, sc); tufts.setMatrixAt(c++, m4); }
+      tufts.count = c; scene.add(tufts);
+    }
+    return { ci, cj, ground, tufts };
+  },
+  dropChunk(ch) { scene.remove(ch.ground); ch.ground.geometry.dispose(); if (ch.tufts) { scene.remove(ch.tufts); ch.tufts.dispose && ch.tufts.dispose(); } },
+  /* keep the ground built within ~170 m of the camera, a couple of chunks a frame */
+  stepChunks(px, pz) {
+    if (this.seed == null || px > SH.DUN.x) return; const C = this.CH, ci = Math.floor(px / C), cj = Math.floor(pz / C), R = 4, H = SH.HALF + 34; let built = 0;
+    const want = []; for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) { if ((i + 1) * C < -H || i * C > H || (j + 1) * C < -H || j * C > H) continue; const d = Math.hypot((i + 0.5) * C - px, (j + 0.5) * C - pz); if (d < 175 && !this.chunks.has(i + ',' + j)) want.push([d, i, j]); }
+    want.sort((a, b) => a[0] - b[0]); for (const [, i, j] of want) { if (built >= (this.chunks.size < 8 ? 40 : 2)) break; this.chunks.set(i + ',' + j, this.buildChunk(i, j)); built++; }
+    for (const [k, ch] of this.chunks) if (Math.hypot((ch.ci + 0.5) * C - px, (ch.cj + 0.5) * C - pz) > 250) { this.dropChunk(ch); this.chunks.delete(k); }
   },
   add(o) { scene.add(o); this.objs.push(o); }
 };
@@ -64,7 +90,7 @@ const World = {
 /* ---------- trees ---------- */
 const ZERO_M = new THREE.Matrix4().makeScale(0, 0, 0);
 const Trees = {
-  map: new Map(), parts: {}, inst: {}, counts: { pine: 0, oak: 0, birch: 0 }, cap: { pine: 900, oak: 900, birch: 900 },
+  map: new Map(), parts: {}, inst: {}, counts: { pine: 0, oak: 0, birch: 0 }, cap: { pine: 3000, oak: 3000, birch: 3000 }, free: { pine: [], oak: [], birch: [] },
   init() {
     const P = (geo, color, x, y, z, rot) => { const g = geo.clone(); if (rot) g.rotateY(rot); g.translate(x, y, z); return { geo: g, mat: mat(color, { rough: 0.95 }) }; };
     const ico = (r) => new THREE.IcosahedronGeometry(r, 0);
@@ -81,16 +107,21 @@ const Trees = {
   clear() {
     for (const f of this.faded.values()) scene.remove(f.g); this.faded.clear();
     for (const t of this.map.values()) { this.dropGroup(t); if (t.col) Col.remove(t.col); }
-    this.map.clear(); for (const k in this.counts) this.counts[k] = 0; for (const k in this.inst) for (const m of this.inst[k]) m.count = 0;
+    this.map.clear(); for (const k in this.counts) { this.counts[k] = 0; this.free[k] = []; } for (const k in this.inst) for (const m of this.inst[k]) m.count = 0;
   },
   load(list) { this.clear(); for (const d of list) this.add(d); },
   add(d) {
-    const t = Object.assign({}, d, { fallDir: d.fd, vel: 0 }); t.idx = this.counts[t.type]++;
-    if (t.idx >= this.cap[t.type]) return;
+    if (this.map.has(d.id)) return this.update(d);
+    const t = Object.assign({}, d, { fallDir: d.fd, vel: 0 }); const F = this.free[t.type]; t.idx = F.length ? F.pop() : this.counts[t.type] < this.cap[t.type] ? this.counts[t.type]++ : -1;
+    if (t.idx < 0) return;
     const M = this.matFor(t); t.M = M;
     for (const m of this.inst[t.type]) { m.setMatrixAt(t.idx, M); m.count = this.counts[t.type]; m.instanceMatrix.needsUpdate = true; }
     t.col = Col.add({ x: t.x, z: t.z, r: t.r, h: GH(t.x, t.z) + 8, tree: t });
     this.map.set(t.id, t); this.apply(t);
+  },
+  remove(id) {
+    const t = this.map.get(id); if (!t) return; if (this.faded.has(id)) { scene.remove(this.faded.get(id).g); this.faded.delete(id); }
+    this.dropGroup(t); if (t.col) Col.remove(t.col); for (const m of this.inst[t.type]) { m.setMatrixAt(t.idx, ZERO_M); m.instanceMatrix.needsUpdate = true; } this.free[t.type].push(t.idx); this.map.delete(id);
   },
   fadeMats: {}, faded: new Map(),
   updateFade(px, pz, dt) {
@@ -162,7 +193,7 @@ const Trees = {
 };
 
 /* ---------- rocks ---------- */
-const ROCK_CAP = 1000, ROCK_GREY = new THREE.Color(1, 1, 1), ROCK_ORE = new THREE.Color(1.3, 0.76, 0.52);
+const ROCK_CAP = 3000, ROCK_GREY = new THREE.Color(1, 1, 1), ROCK_ORE = new THREE.Color(1.3, 0.76, 0.52);
 const Rocks = {
   mesh: null, map: new Map(), n: 0, free: [],
   init() {
@@ -486,7 +517,7 @@ function onEvent(e) {
     case 'cheer': Dungeons.cheer(e); break;
     case 'work': { const p = new V3(e.x, GH(e.x, e.z) + 0.9, e.z); if (e.kind === 2) SFX.noise({ dur: 0.35, f: 2600, f2: 1800, q: 1.2, v: 0.22, pos: p }); else { SFX.clang(p); for (let i = 0; i < 5; i++) FXS.spawn(p.clone(), rand(-1.5, 1.5), rand(0.5, 2), rand(-1.5, 1.5), 0xffb040, rand(0.15, 0.3)); } break; }
     case 'craftdone': { const p = new V3(e.x, GH(e.x, e.z) + 1, e.z); SFX.tone({ f: 660, f2: 990, dur: 0.25, v: 0.18, type: 'triangle', pos: p }); break; }
-    case 'town': TownCap.set(e); break;
+    case 'fort': Forts.set(e); break;
     case 'dun': if (e.gone) Dungeons.remove(e.id); else Dungeons.set(e.d); break;
     case 'portal': if (e.gone) Portals.remove(e.id); else Portals.set(e.p); break;
     case 'abil': if (e.id === Net.myId && e.sp) { Net.dash = { vx: e.dx * e.sp, vz: e.dz * e.sp, until: performance.now() / 1000 + e.dur }; if (e.vy) { Net.localVy = e.vy; Net.localY += 0.05; } } Abil.fx(e); break;
@@ -523,9 +554,9 @@ function onEvent(e) {
     case 'blood': { if (e.on) { SFX.noise({ dur: 4, f: 120, f2: 60, q: 0.6, v: 0.5, a: 0.8 }); G.shake = Math.max(G.shake, 0.25); } break; }
     case 'thud': { const p = new V3(e.x, GH(e.x, e.z) + 0.5, e.z); SFX.thud(p, !!e.big); if (e.big) { G.shake = Math.max(G.shake, 0.3); for (let i = 0; i < 30; i++) FXB.spawn(p, rand(-2, 2), rand(0, 1), rand(-2, 2), 0x6a5a40, rand(0.5, 1), 1); } else if (e.rock) SFX.clink(p); break; }
     case 'tree': Trees.update(e.tr); break;
-    case 'rock': if (e.gone) Rocks.remove(e.id); else if (e.r) Rocks.add(e.r); break;
+    case 'rock': if (e.gone) Rocks.remove(e.id); else if (e.r && Chunks.has(e.r.x, e.r.z)) Rocks.add(e.r); break;
     case 'dig': { const p = new V3(e.x, GH(e.x, e.z) + 0.1, e.z); SFX.noise({ dur: 0.22, f: 500, f2: 200, q: 0.9, v: 0.3, type: 'lowpass', pos: p }); for (let i = 0; i < 10; i++) FXS.spawn(p, rand(-1, 1), rand(1, 2.5), rand(-1, 1), pick([0x8f6048, 0x7a5038, 0x9a6a50]), rand(0.3, 0.6), 9); break; }
-    case 'item': Items.set(e.i); break;
+    case 'item': if (Items.map.has(e.i.id) || Chunks.has(e.i.x, e.i.z)) Items.set(e.i); break;
     case 'ring': Tele.ring(e); break;
     case 'tele': Tele.lane(e); break;
     case 'poi': Camps.set(e.p); break;
@@ -534,7 +565,7 @@ function onEvent(e) {
     case 'craft': { const t = Net.chars.get(e.id); if (t) { SFX.pickup(); for (let i = 0; i < 10; i++) FXS.spawn(t.c.joints.haR, rand(-1, 1), rand(0, 2), rand(-1, 1), 0xf3d998, 0.4); } break; }
     case 'plant': Plants.set(e.p); break;
     case 'harvest': { const p = new V3(e.x, GH(e.x, e.z) + 0.3, e.z); SFX.noise({ dur: 0.18, f: 1400, f2: 600, q: 1.2, v: 0.25, pos: p }); for (let i = 0; i < 8; i++) FXS.spawn(p, rand(-1, 1), rand(0.5, 2), rand(-1, 1), e.type === 'berry' ? 0xc0182a : 0x8aa04a, rand(0.3, 0.6), 6); break; }
-    case 'struct': Structs.set(e.s); if (e.s.type === 'guard_post' && TownCap.st) TownCap.set(TownCap.st); break;
+    case 'struct': Structs.set(e.s); if (e.s.type === 'guard_post') Forts.refresh(); break;
     case 'sgone': Structs.remove(e.id); break;
     case 'built': { const s = Structs.map.get(e.id); const p = s ? new V3(s.x, (s.y || 0) + 0.5, s.z) : null; if (p) { SFX.tone({ f: 300, f2: 600, dur: 0.3, v: 0.25, type: 'triangle', pos: p }); for (let i = 0; i < 24; i++) FXS.spawn(p, rand(-1.5, 1.5), rand(0.5, 2.5), rand(-1.5, 1.5), 0xf3d998, rand(0.4, 0.8), 4); } break; }
     case 'drink': { const t = Net.chars.get(e.id); if (t) { const p = t.c.joints.headTop.clone(); FXB.burst(p, e.big ? 30 : 12, e.big ? 3 : 1.6, e.col, 0.1, 2.5); } break; }
@@ -558,8 +589,27 @@ function resetWorld() {
   for (const id of [...Net.chars.keys()]) removeChar(id);
   Items.clear(); Shots.clear(); for (const g of G.gibs) g.dispose(); G.gibs = []; Debris.clear(); Blood.clear(); Decals.clear(); Net.hist = []; Net.offset = null; Net.mountId = 0; Net.ride = null;
 }
+/* which 50 m chunks of trees, rocks, plants and items the server has sent us */
+const Chunks = {
+  size: 50, set: new Set(),
+  key(x, z) { return Math.floor(x / this.size) + ',' + Math.floor(z / this.size); },
+  has(x, z) { return this.set.has(this.key(x, z)); },
+  reset(size) { this.size = size; this.set.clear(); },
+  onMsg(m) {
+    for (const k of m.drop || []) {
+      this.set.delete(k); const [i, j] = k.split(',').map(Number), S = this.size, x0 = i * S, z0 = j * S, inK = (x, z) => x >= x0 && x < x0 + S && z >= z0 && z < z0 + S;
+      for (const t of [...Trees.map.values()]) if (inK(t.x, t.z)) Trees.remove(t.id);
+      for (const r of [...Rocks.map.values()]) if (inK(r.x, r.z)) Rocks.remove(r.id);
+      for (const p of [...Plants.map.values()]) if (inK(p.x, p.z)) Plants.remove(p.id);
+      for (const it of [...Items.map.values()]) { const o = it.obj.position; if (inK(o.x, o.z)) Items.remove(it.id); }
+    }
+    for (const k of m.add || []) this.set.add(k);
+    for (const t of m.trees || []) Trees.add(t); for (const r of m.rocks || []) Rocks.add(r); for (const p of m.plants || []) Plants.add(p); for (const it of m.items || []) Items.set(it);
+  }
+};
 function onMsg(m) {
   switch (m.t) {
+    case 'chunk': Chunks.onMsg(m); break;
     case 'req': Social.request(m); break;
     case 'party': Social.onParty(m); break;
     case 'prog': Level.onProg(m); break;
@@ -567,7 +617,7 @@ function onMsg(m) {
     case 'trade': Social.onTrade(m); break;
     case 'welcome':
       World.build(); if (m.seed != null) World.setTerrain(m.seed); resetWorld(); Net.connected = true; Net.serverName = m.name; Net.time = m.time; Net.dayLen = m.dayLen; Net.timeAt = performance.now() / 1000;
-      TownCap.set(m.town); Dungeons.load(m.dungeons); Portals.load(m.portals); Trees.load(m.trees); Rocks.load(m.rocks); for (const it of m.items) Items.set(it); Plants.load(m.plants || []); Structs.load(m.structs || []); Camps.load(m.pois || []);
+      Chunks.reset(m.chunk || 50); Forts.load(m.forts || []); Dungeons.load(m.dungeons); Portals.load(m.portals); Trees.load(m.trees); Rocks.load(m.rocks); for (const it of m.items) Items.set(it); Plants.load(m.plants || []); Structs.load(m.structs || []); Camps.load(m.pois || []);
       for (const L of m.chars) onLook(L);
       Net.name = m.me; Net.you = null; Net.myId = 0; $('charsel').classList.add('hidden'); UI.hideDeath(); UI.connected(); break;
     case 'you': {

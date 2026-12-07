@@ -52,28 +52,61 @@ const Social = {
     this.mapOpen = on === undefined ? !this.mapOpen : on; $('mapPanel').classList.toggle('hidden', !this.mapOpen); if (this.mapOpen) this.drawMap();
   },
   baseMap() {
-    if (this.mapImg && this.mapSeed === World.seed) return this.mapImg; const T = SH.setTerrain && World.seed != null ? true : false; const S = 300, cv = document.createElement('canvas'); cv.width = cv.height = S; const x = cv.getContext('2d'), img = x.createImageData(S, S), H = SH.HALF;
+    if (this.mapImg && this.mapSeed === World.seed) return this.mapImg; const S = 500, cv = document.createElement('canvas'); cv.width = cv.height = S; const x = cv.getContext('2d'), img = x.createImageData(S, S), H = SH.HALF;
+    const bc = SH.BIOMES.map(b => [(b.ground >> 16) & 255, (b.ground >> 8) & 255, b.ground & 255]);
     for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
       const wx = -H + (i + 0.5) / S * 2 * H, wz = -H + (j + 0.5) / S * 2 * H, h = SH.terrainH(wx, wz), k = (j * S + i) * 4; let r, g, b;
       if (h < SH.WL) { const d = Math.min(1, (SH.WL - h) / 2); r = 40 - d * 15; g = 80 - d * 25; b = 110 - d * 20; }
-      else { const sl = SH.slopeAt(wx, wz), t = clamp((h + 1) / 8, 0, 1); r = 70 + t * 60; g = 95 + t * 45; b = 55 + t * 40; if (sl > 0.9) { r = g = b = 120 + t * 40; } else if (sl > 0.55) { r += 18; g += 6; } if (h < SH.WL + 0.4) { r = 170; g = 160; b = 120; } }
+      else {
+        const sl = SH.slopeAt(wx, wz), [br, bg, bb] = bc[SH.biomeAt(wx, wz)], shade = clamp(1 + (SH.terrainH(wx - 1.5, wz - 1.5) - h) * 0.35, 0.6, 1.3), t = clamp(h / 14, 0, 0.4);
+        r = br * shade + t * 60; g = bg * shade + t * 60; b = bb * shade + t * 60; if (sl > 0.9) { r = r * 0.6 + 50; g = g * 0.6 + 48; b = b * 0.6 + 46; } if (h < SH.WL + 0.4) { r = 170; g = 160; b = 120; }
+      }
       img.data[k] = r; img.data[k + 1] = g; img.data[k + 2] = b; img.data[k + 3] = 255;
     }
     x.putImageData(img, 0, 0); this.mapImg = cv; this.mapSeed = World.seed; return cv;
   },
   drawMap() {
-    const cv = $('mapCanvas'), x = cv.getContext('2d'), S = cv.width, H = SH.HALF, P = (wx, wz) => [(wx + H) / (2 * H) * S, (wz + H) / (2 * H) * S];
+    const cv = $('mapCanvas'), x = cv.getContext('2d'), S = cv.width, H = SH.HALF, P = (wx, wz) => [(wx + H) / (2 * H) * S, (wz + H) / (2 * H) * S], sc = S / (2 * H), seen = (wx, wz) => Explore.seen(wx, wz);
     x.imageSmoothingEnabled = true; x.drawImage(this.baseMap(), 0, 0, S, S);
-    const t = SH.TOWN_HALF, [tcx, tcz] = P(0, 0), [tex] = P(t, 0); x.strokeStyle = '#3a2a1a'; x.lineWidth = 3; x.fillStyle = 'rgba(160,130,90,.55)'; x.beginPath(); x.arc(tcx, tcz, Math.abs(tex - tcx), 0, Math.PI * 2); x.fill(); x.stroke();
+    // fog of war: only the places you have been show up
+    x.drawImage(Explore.fogCanvas(), 0, 0, S, S);
     x.font = '600 12px system-ui'; x.textAlign = 'center'; const label = (s, px, py, col) => { x.fillStyle = 'rgba(0,0,0,.65)'; x.fillText(s, px + 1, py + 1); x.fillStyle = col || '#f3e2b0'; x.fillText(s, px, py); };
-    { const T = TownCap.st; if (T) label(T.owner ? `${T.owner}'s town (lv ${T.level})${T.cap ? ' · under attack' : ''}` : `Old Town${T.cap ? ' · under attack' : ''}`, tcx, tcz + Math.abs(tex - tcx) + 14, T.cap ? '#ff9070' : TownCap.mine() ? '#9fd08a' : '#f3e2b0'); }
-    label('Town', tcx, tcz - Math.abs(tex - tcx) - 6);
-    for (const c of Camps.list.values()) { const p = c.poi, [px, py] = P(p.x, p.z); x.fillStyle = p.state === 'open' ? '#9fd08a' : '#d0402a'; x.beginPath(); x.arc(px, py, 7, 0, 7); x.fill(); x.strokeStyle = '#000'; x.lineWidth = 2; x.stroke(); x.fillStyle = '#fff'; x.fillText('☠', px, py + 4); label(p.name + (p.state === 'open' ? ' (chest open)' : ''), px, py - 11, '#ffb8a0'); }
-    for (const s of Structs.map.values()) if (s.type === 'town_banner' && s.built) { const [px, py] = P(s.x, s.z); x.fillStyle = s.owner === Net.name ? '#9fd08a' : '#d8d0b8'; x.fillRect(px - 2, py - 10, 2, 12); x.fillRect(px, py - 10, 7, 5); label(`${s.owner}'s settlement`, px, py - 13, s.owner === Net.name ? '#b8f0a0' : '#e8e0cc'); }
+    const wall = (cx, cz, r, fill) => { const [px, py] = P(cx, cz); x.strokeStyle = '#3a2a1a'; x.lineWidth = 2.5; x.fillStyle = fill; x.beginPath(); x.arc(px, py, Math.max(4, r * sc), 0, Math.PI * 2); x.fill(); x.stroke(); return [px, py, Math.max(4, r * sc)]; };
+    { const [px, py, r] = wall(SH.TC.x, SH.TC.z, SH.TOWN_HALF, 'rgba(160,130,90,.75)'); label('Starter town', px, py - r - 5, '#f3e2b0'); }
+    for (const F of Town.forts) { if (!seen(F.cx, F.cz)) continue; const T = Forts.st[F.id] || {}, mine = Forts.mine(F.id); const [px, py, r] = wall(F.cx, F.cz, F.half, T.owner ? (mine ? 'rgba(90,170,90,.75)' : 'rgba(170,90,70,.75)') : 'rgba(110,60,60,.75)');
+      label(F.name, px, py - r - 5, '#f3e2b0'); label(T.owner ? `${T.owner} (lv ${T.level})${T.cap ? ' · under attack' : ''}` : `mercenaries · tier ${F.tier}${T.cap ? ' · under attack' : ''}`, px, py + r + 13, T.cap ? '#ff9070' : mine ? '#9fd08a' : '#e8c8b8'); }
+    for (const c of Camps.list.values()) { const p = c.poi; if (!seen(p.x, p.z)) continue; const [px, py] = P(p.x, p.z); x.fillStyle = p.state === 'open' ? '#9fd08a' : '#d0402a'; x.beginPath(); x.arc(px, py, 7, 0, 7); x.fill(); x.strokeStyle = '#000'; x.lineWidth = 2; x.stroke(); x.fillStyle = '#fff'; x.fillText('☠', px, py + 4); label(p.name + (p.state === 'open' ? ' (chest open)' : ''), px, py - 11, '#ffb8a0'); }
+    for (const s of Structs.map.values()) if (s.type === 'town_banner' && s.built && (s.owner === Net.name || seen(s.x, s.z))) { const [px, py] = P(s.x, s.z); x.fillStyle = s.owner === Net.name ? '#9fd08a' : '#d8d0b8'; x.fillRect(px - 2, py - 10, 2, 12); x.fillRect(px, py - 10, 7, 5); label(`${s.owner}'s settlement`, px, py - 13, s.owner === Net.name ? '#b8f0a0' : '#e8e0cc'); }
     { const g = Net.you && Net.you.grave; if (g && !g.dun) { const [px, py] = P(g.x, g.z); x.fillStyle = '#cfe0f0'; x.strokeStyle = '#000'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(px - 5, py + 6); x.lineTo(px - 5, py - 3); x.arc(px, py - 3, 5, Math.PI, 0); x.lineTo(px + 5, py + 6); x.closePath(); x.fill(); x.stroke(); x.fillStyle = '#4a5a6a'; x.fillRect(px - 0.75, py - 5, 1.5, 7); x.fillRect(px - 2.5, py - 3, 5, 1.5); label('Your belongings', px, py - 10, '#cfe0f0'); } }
     for (const pg of Pings.list) { const [px, py] = P(pg.m.x, pg.m.z), k = (pg.t % 1); x.strokeStyle = pg.m.from === Net.name ? '#ffd860' : '#7ad0ff'; x.lineWidth = 2; x.beginPath(); x.arc(px, py, 5 + k * 10, 0, Math.PI * 2); x.stroke(); x.fillStyle = x.strokeStyle; x.beginPath(); x.arc(px, py, 3, 0, Math.PI * 2); x.fill(); }
     for (const p of this.party) { if (p.off || p.x == null) continue; const [px, py] = P(p.x, p.z); x.fillStyle = p.dead ? '#888' : '#6ae06a'; x.beginPath(); x.arc(px, py, 5, 0, 7); x.fill(); x.strokeStyle = '#000'; x.stroke(); label(p.name, px, py - 9, '#b8f0a0'); }
-    const c = me(); if (c) { const [px, py] = P(c.pos.x, c.pos.z); x.save(); x.translate(px, py); x.rotate(-c.yaw + Math.PI); x.fillStyle = '#f3d998'; x.beginPath(); x.moveTo(0, -9); x.lineTo(6, 7); x.lineTo(0, 3); x.lineTo(-6, 7); x.closePath(); x.fill(); x.strokeStyle = '#000'; x.lineWidth = 1.5; x.stroke(); x.restore(); }
+    const c = me(); if (c && c.pos.x <= SH.DUN.x) { const [px, py] = P(c.pos.x, c.pos.z); x.save(); x.translate(px, py); x.rotate(-c.yaw + Math.PI); x.fillStyle = '#f3d998'; x.beginPath(); x.moveTo(0, -9); x.lineTo(6, 7); x.lineTo(0, 3); x.lineTo(-6, 7); x.closePath(); x.fill(); x.strokeStyle = '#000'; x.lineWidth = 1.5; x.stroke(); x.restore();
+      const B = SH.BIOMES[SH.biomeAt(c.pos.x, c.pos.z)]; x.textAlign = 'left'; label(`${B.name} · danger tier ${SH.tierAt(c.pos.x, c.pos.z)}`, 10, S - 10, '#f3e2b0'); x.textAlign = 'center'; }
+  }
+};
+/* fog of war: the map starts dark; every 4 m cell within 45 m of you is remembered (per server, character and world) */
+const Explore = {
+  N: 250, cell: 4, R: 45, grid: null, key: '', dirty: false, saveT: 0, lastX: 1e9, lastZ: 1e9, fog: null, fogDirty: true,
+  ensure() {
+    const key = `sunder.explore.${Net.url || ''}.${Net.name || ''}.${World.seed}`; if (this.grid && this.key === key) return; this.key = key; this.grid = new Uint8Array(this.N * this.N); this.fogDirty = true;
+    try { const b = localStorage.getItem(key); if (b) { const raw = atob(b); for (let i = 0; i < this.grid.length; i++) this.grid[i] = (raw.charCodeAt(i >> 3) >> (i & 7)) & 1; } } catch (e) { }
+    // the starter town is always known
+    this.reveal(SH.TC.x, SH.TC.z, 60);
+  },
+  idx(x, z) { const i = Math.floor((x + SH.HALF) / this.cell), j = Math.floor((z + SH.HALF) / this.cell); return i < 0 || j < 0 || i >= this.N || j >= this.N ? -1 : j * this.N + i; },
+  seen(x, z) { this.ensure(); const k = this.idx(x, z); return k >= 0 && this.grid[k] === 1; },
+  reveal(x, z, R) { const c = this.cell, r = Math.ceil(R / c); const ci = Math.floor((x + SH.HALF) / c), cj = Math.floor((z + SH.HALF) / c);
+    for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) { if (i < 0 || j < 0 || i >= this.N || j >= this.N) continue; if ((i - ci) ** 2 + (j - cj) ** 2 > r * r) continue; const k = j * this.N + i; if (!this.grid[k]) { this.grid[k] = 1; this.dirty = true; this.fogDirty = true; } } },
+  step(x, z) {
+    if (World.seed == null || x > SH.DUN.x) return; this.ensure();
+    if (Math.abs(x - this.lastX) + Math.abs(z - this.lastZ) > 3) { this.lastX = x; this.lastZ = z; this.reveal(x, z, this.R); }
+    const now = performance.now(); if (this.dirty && now - this.saveT > 5000) { this.saveT = now; this.dirty = false; this.save(); }
+  },
+  save() { try { let out = ''; for (let b = 0; b < this.grid.length; b += 8) { let v = 0; for (let k = 0; k < 8; k++) if (this.grid[b + k]) v |= 1 << k; out += String.fromCharCode(v); } localStorage.setItem(this.key, btoa(out)); } catch (e) { } },
+  fogCanvas() {
+    this.ensure(); if (this.fog && !this.fogDirty) return this.fog; const N = this.N; if (!this.fog) { this.fog = document.createElement('canvas'); this.fog.width = this.fog.height = N; }
+    const x = this.fog.getContext('2d'), img = x.createImageData(N, N); for (let k = 0; k < N * N; k++) { img.data[k * 4] = 22; img.data[k * 4 + 1] = 20; img.data[k * 4 + 2] = 18; img.data[k * 4 + 3] = this.grid[k] ? 0 : 250; }
+    x.putImageData(img, 0, 0); this.fogDirty = false; return this.fog;
   }
 };
 // wiring

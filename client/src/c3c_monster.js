@@ -117,7 +117,7 @@ const _mT = new V3();
 const Tele = {
   list: [],
   ring(e) {
-    const g = new THREE.Group(), col = e.zap ? 0x9a8aff : 0xff5a2a; const y = GH(e.x, e.z) + 0.06;
+    const g = new THREE.Group(), col = e.zap ? 0x9a8aff : e.fire ? 0xffa020 : 0xff5a2a; const y = GH(e.x, e.z) + 0.06; if (e.fire) setTimeout(() => { for (let i = 0; i < 26; i++) { const a = rand(0, 6.28), r = rand(0, e.r); FXS.spawn(new V3(e.x + Math.cos(a) * r, y + 0.1, e.z + Math.sin(a) * r), rand(-0.3, 0.3), rand(1.5, 3), rand(-0.3, 0.3), pick([0xff7a20, 0xffb040, 0xff5010]), rand(0.5, 0.9)); } }, (e.t || 1) * 1000);
     const out = new THREE.Mesh(new THREE.RingGeometry(e.r * 0.96, e.r, 48), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
     const fill = new THREE.Mesh(new THREE.CircleGeometry(e.r, 48), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide }));
     for (const m of [out, fill]) { m.rotation.x = -Math.PI / 2; g.add(m); } g.position.set(e.x, y, e.z); scene.add(g);

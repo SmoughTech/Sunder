@@ -611,7 +611,7 @@ function applyDayNight() {
   else { sun.color.copy(DAY.moon); sun.intensity = 0.24; sun.position.set(T.x - 8, T.y + 16, T.z - 4); }
   sun.target.position.set(T.x, T.y, T.z);
   hemi.intensity = 0.15 + 0.6 * day; hemi.color.setHex(day > 0.3 ? 0xdfe8ff : 0x6a7aa8); hemi.groundColor.setHex(day > 0.3 ? 0x3a3020 : 0x151520);
-  { const c = me(); if (c && c.pos.x > SH.DUN.x) { scene.background.setHex(0x050405); scene.fog.color.setHex(0x050405); sun.intensity = 0.12; sun.color.setHex(0x8a90b0); hemi.intensity = 0.22; hemi.color.setHex(0x6a6a80); hemi.groundColor.setHex(0x1a1410); G.night = 1; } }
+  { const c = me(); if (c && c.pos.x > SH.DUN.x) { const dk = Dungeons.twistAt && Dungeons.twistAt(c.pos.x) === 'dark'; scene.background.setHex(0x050405); scene.fog.color.setHex(0x050405); sun.intensity = dk ? 0.02 : 0.12; sun.color.setHex(0x8a90b0); hemi.intensity = dk ? 0.05 : 0.22; hemi.color.setHex(0x6a6a80); hemi.groundColor.setHex(0x1a1410); G.night = 1; } }
   if (Net.you && Net.you.bm && G.night > 0.2) { const k = Math.min(1, (G.night - 0.2) * 1.6); scene.background.lerp(DAY.tmp.setHex(0x3a0a08), k * 0.75); scene.fog.color.copy(scene.background); sun.color.lerp(DAY.tmp.setHex(0xff3a28), k); sun.intensity = Math.max(sun.intensity, 0.32 * k); hemi.color.lerp(DAY.tmp.setHex(0x8a2a22), k * 0.7); }
   if (Net.you && Net.you.fxs && Net.you.fxs.some(f => f[2] === 'nv')) { const dk = hemi.intensity < 0.6; hemi.intensity = Math.max(hemi.intensity, 0.85); if (dk) { hemi.color.setHex(0xa8d8b8); hemi.groundColor.setHex(0x2a3a30); } }
   return h;

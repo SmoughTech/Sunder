@@ -270,7 +270,7 @@ const UI = {
     const nm = id => (ITEMS[id] || { name: id }).name; let h = ''; const loose = L.filter(i => i.type !== 'bag');
     if (loose.length) { h += `<div class="lhead"><span>On the ground</span></div>`; const groups = new Map(); for (const it of loose) { const g = groups.get(it.type) || []; g.push(it); groups.set(it.type, g); }
       for (const [type, g] of groups) h += `<div class="lrow" data-id="${g[0].id}"><img src="${icon(type)}" alt=""><span>${nm(type)}${SH.ITEMS[type] && SH.ITEMS[type].heavy ? ' <span style="color:var(--dim)">(butcher with a knife)</span>' : ''}</span><span class="n">${g.length > 1 ? '×' + g.length : ''}</span></div>`; }
-    for (const b of L.filter(i => i.type === 'bag')) { h += `<div class="lhead"><span>${b.chest ? escH(b.label || 'Chest') + ' chest' : b.owner ? escH(b.owner) + "'s bag" : 'Bag'}${b.owner && b.owner !== Net.name ? ' <span style="color:#ff8a70">· crime</span>' : ''}</span></div>`; (b.inv || []).forEach((s, i) => { h += `<div class="lrow sub" data-id="${b.id}" data-idx="${i}"><img src="${icon(s.id)}" alt=""><span>${nm(s.id)}</span><span class="n">${s.n > 1 ? '×' + s.n : ''}</span></div>`; }); }
+    for (const b of L.filter(i => i.type === 'bag')) { h += `<div class="lhead"><span>${b.purse ? escH(b.label || 'Purse') : b.chest ? escH(b.label || 'Chest') + ' chest' : b.owner ? escH(b.owner) + "'s bag" : 'Bag'}${b.crime && b.owner !== Net.name ? ' <span style="color:#ff8a70">· crime</span>' : ''}</span></div>`; (b.inv || []).forEach((s, i) => { h += `<div class="lrow sub" data-id="${b.id}" data-idx="${i}"><img src="${icon(s.id)}" alt=""><span>${nm(s.id)}</span><span class="n">${s.n > 1 ? '×' + s.n : ''}</span></div>`; }); }
     $('lootList').innerHTML = h;
   },
   lootAll() { for (const it of this.lootItems()) if (it.type === 'bag') send({ t: 'take', id: it.id, idx: null }); else if (!(SH.ITEMS[it.type] && SH.ITEMS[it.type].heavy) && it.type !== 'log') send({ t: 'take', id: it.id }); },
@@ -358,7 +358,7 @@ const UI = {
     const t = $('tip'); if (!id) { t.innerHTML = 'Hover an item to see its stats.'; return; }
     const d = ITEMS[id] || { name: id }; let s = [];
     if (d.wtype === 'melee') s = [`Damage <b>${d.dmg}</b>`, `Speed <b>${d.speed}</b>`, `Reach <b>${d.reach}m</b>`, `Type <b>${d.kind}</b>`, d.twoH ? '<b>Two-handed</b>' : 'One-handed'];
-    if (d.food) s.push(`Restores <b>${d.food}</b> health`, 'Double-click to eat'); if (SH.ITEMS[id] && SH.ITEMS[id].cook) s.push('Cook on a campfire'); if (SH.ITEMS[id] && SH.ITEMS[id].buff) s.push(`Buff: <b>${SH.describeBuff(SH.ITEMS[id].buff)}</b>`);
+    if (d.food) s.push(`Restores <b>${d.food}</b> health`, 'Double-click to eat'); if (SH.ITEMS[id] && SH.ITEMS[id].cook) s.push('Cook on a campfire'); if (d.ring) s.push(`<b>${SH.describeRing(d.ring)}</b>`, 'Wear it in the ring slot'); if (SH.ITEMS[id] && SH.ITEMS[id].buff) s.push(`Buff: <b>${SH.describeBuff(SH.ITEMS[id].buff)}</b>`);
     if (d.armor) for (const k in d.armor) s.push(`${k[0].toUpperCase() + k.slice(1)} armor <b>+${Math.round(d.armor[k] * 100)}%</b>`);
     const esc = v => String(v).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
     t.innerHTML = `<div class="n">${esc(d.name)}</div><div class="c">${esc(d.cat || '')}</div><div class="s">${s.map(x => `<span>${x}</span>`).join('')}</div>${d.desc ? `<div style="margin-top:6px">${esc(d.desc)}</div>` : ''}`;
@@ -406,6 +406,11 @@ function interactPrompt(c, y) {
     else if (0) { const n = s.inv ? Object.values(s.inv).reduce((a, k) => a + k, 0) : 0; put(d + 0.1, n ? `<kbd>F</kbd> Take everything from the stockpile (${n} items)${s.owner && s.owner !== Net.name ? ' <span style="color:#ff8a70">(theft)</span>' : ''}` : 'Stockpile: empty'); }
   }
   for (const e of Net.chars.values()) {
+    const a = e.c; if (!a.alive || a.beast || !(e.look.jeweler || e.look.comp === Net.name)) continue; const d = Math.hypot(a.pos.x - c.pos.x, a.pos.z - c.pos.z) - 0.3; if (d >= 1.4) continue;
+    if (e.look.comp) put(d + 0.2, `<kbd>F</kbd> Tell ${e.look.name} to stay or follow · hold <kbd>F</kbd> to dismiss`);
+    else { const tr = ['knight_sigil', 'minotaur_horn', 'giant_tooth', 'eye_lens', 'centaur_hoof'].find(t => UI.have(t) > 0); put(d + 0.2, tr ? `<kbd>F</kbd> Trade your ${ITEMS[tr].name.toLowerCase()} to ${e.look.name} for a ring` : `${e.look.name}, jeweler: bring a boss trophy for a ring · hold <kbd>F</kbd> to recruit`); }
+  }
+  for (const e of Net.chars.values()) {
     const a = e.c; if (!e.look.job || !a.alive || a.sleeping) continue; const d = Math.hypot(a.pos.x - c.pos.x, a.pos.z - c.pos.z) - 0.3; if (d >= 1.4) continue;
     const J = SH.SETTLE.jobs, nx = J[(J.indexOf(e.look.job) + 1) % J.length]; put(d + 0.2, e.look.home === Net.name ? `<kbd>F</kbd> Ask ${e.look.name} to work as a ${nx} (now: ${e.look.job})` : `${e.look.name}, ${e.look.job} of ${e.look.home}'s settlement`);
   }
@@ -432,7 +437,7 @@ function interactPrompt(c, y) {
 }
 function gatherPrompt(c, y) {
   const it = Items.nearest(c.pos.x, c.pos.z, 1.9); const pile = it ? UI.lootItems() : [];
-  if (it && (pile.length > 1 || it.type === 'bag')) { UI.promptLoot = true; const n = pile.reduce((a, i) => a + (i.type === 'bag' ? (i.inv || []).length : 1), 0); return `<kbd>E</kbd> Loot (${n} item${n === 1 ? '' : 's'}) · double-tap <kbd>E</kbd> takes all${pile.some(i => i.type === 'bag' && i.owner && i.owner !== Net.name) ? ' · <span style="color:#ff8a70">someone else\'s bag: crime unless they were flagged</span>' : ''}`; }
+  if (it && (pile.length > 1 || it.type === 'bag')) { UI.promptLoot = true; const n = pile.reduce((a, i) => a + (i.type === 'bag' ? (i.inv || []).length : 1), 0); return `<kbd>E</kbd> Loot (${n} item${n === 1 ? '' : 's'}) · double-tap <kbd>E</kbd> takes all${pile.some(i => i.type === 'bag' && i.crime && i.owner !== Net.name) ? ' · <span style="color:#ff8a70">someone else\'s bag: crime unless they were flagged</span>' : ''}`; }
   if (it) {
     if (it.type === 'log') return y.carry ? 'Drop what you carry first (G)' : '<kbd>E</kbd> Pick up log';
     if (it.type.startsWith('carcass_')) { const nm = ITEMS[it.type].name.replace(' Carcass', '').toLowerCase(); return UI.hasKnife() ? `<kbd>E</kbd> Butcher the ${nm}` : SH.ITEMS[it.type].heavy ? `Dead ${nm}: you need a knife to butcher it` : `<kbd>E</kbd> Pick up the ${nm} (a knife lets you butcher it here)`; }

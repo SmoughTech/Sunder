@@ -286,7 +286,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 </div></div>
 <div id="disc" class="overlay hidden"><div class="card" style="text-align:center"><h1 style="color:#e08a70">DISCONNECTED</h1><div class="tag" id="discMsg"></div><div class="btn" id="reconnectBtn">RECONNECT</div></div></div>
 <div id="mapPanel" class="hidden"><div class="mh"><span>MAP</span><span style="cursor:pointer" id="mapClose">✕</span></div><canvas id="mapCanvas" width="640" height="640"></canvas><div class="mlg"><span style="color:#f3d998">▲ you</span> <span style="color:#6ae06a">● party</span> <span style="color:#d0402a">● boss camp</span> <span style="color:#9fd08a">● chest open</span> <span>⚑ settlement</span> · <kbd>M</kbd> closes</div></div>
-<div id="imenu" class="hidden"><div class="ih"><span class="who"></span><span id="imClose">✕</span></div><button data-k="trade">Trade</button><button data-k="party">Invite to party</button><button data-k="duel">Duel</button></div>
+<div id="imenu" class="hidden"><div class="ih"><span class="who"></span><span id="imClose">✕</span></div><button data-k="trade">Trade</button><button data-k="party">Invite to party</button><button data-k="duel">Duel</button><button data-n="recruit">Recruit as companion (100 gold)</button><button data-n="dismiss">Dismiss companion</button></div>
 <div id="holdRing" class="hidden"></div>
 <div id="reqBox"></div>
 <div id="tradePanel" class="hidden"><h3><span>TRADE WITH <span class="with"></span></span></h3><div class="tcols"><div><div class="tl">YOUR OFFER</div><div id="tMine" class="tlist"></div><div id="tOkMine" class="tok"></div></div><div><div class="tl">THEIR OFFER</div><div id="tTheirs" class="tlist"></div><div id="tOkTheirs" class="tok"></div></div></div><div class="tl" style="padding:0 12px">YOUR BAGS (click to offer)</div><div id="tInv"></div><div class="tbtn"><button class="mini" id="tAccept">Accept</button> <button class="mini" id="tCancel">Cancel</button></div></div>
@@ -306,6 +306,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
       <div class="slot" data-slot="hands" style="right:14px;top:110px"><span>Hands</span></div>
       <div class="slot" data-slot="main" style="right:14px;top:206px"><span>Main hand</span></div>
       <div class="slot" data-slot="off" style="right:14px;top:302px"><span>Off hand</span></div>
+      <div class="slot" data-slot="ring" style="right:14px;top:14px;transform:translate(-80px,0)"><span>Ring</span></div>
       <div id="armorSum"></div>
     </div>
     <div id="rightCol"><div id="grid"></div><div id="tip">Hover an item to see its stats.</div></div>
@@ -542,7 +543,7 @@ const HAIRS = [0x2b1d14, 0x4a3020, 0x8a6a3a, 0xd9c27a, 0x111111, 0x8b3a1a, 0x9a9
 const CLOTH = [0x3b5d8f, 0x4f7a3a, 0x8a3b2b, 0x7a6a3a, 0x5a3a6a, 0x2f5f6f, 0x9a7a4a, 0x6a2a2a, 0x444a55, 0xa08060, 0xb08a3a, 0x305040];
 const STEEL = 0xbcc2ca, DSTEEL = 0x8a9199, CHAIN = { c: 0x858c94, m: 1, r: 0.6 }, LEATHER = 0x6b4a2b, DLEATHER = 0x3e2a1a, WOOD = 0x7a5230, GOLD = 0xd4a92a;
 const MET = c => ({ c, m: 1 });
-const ITEMS = {};
+const ITEMS = new Proxy({}, { get(t, k) { if (k in t) return t[k]; if (typeof k === 'string' && k.startsWith('ring_') && window.SHARED) { const d = SHARED.ringDef(k); if (!d) return undefined; const T = SHARED.RING_TIERS[d.ring.tier]; return (t[k] = { id: k, name: d.name, slot: 'ring', cat: T.name + ' ring', armor: {}, ring: d.ring, desc: SHARED.describeRing(d.ring) }); } return undefined; } });
 function defItem(id, d) { d.id = id; ITEMS[id] = d; return d; }
 const BELT = { seg: 'torso', s: 'box', d: [0.285, 0.035, 0.185], p: [0, 0.13, 0], c: 0x2e2015 };
 
@@ -665,6 +666,8 @@ defItem('giant_tooth', { name: "Giant's Tooth", slot: null, cat: 'Trophy', desc:
 defItem('eye_lens', { name: 'Giant Eye Lens', slot: null, cat: 'Trophy', desc: 'It still seems to follow you.' });
 defItem('centaur_hoof', { name: 'Centaur Hoof', slot: null, cat: 'Trophy', desc: 'Shod in iron, scarred from battle.' });
 defItem('knight_sigil', { name: "Black Knight's Sigil", slot: null, cat: 'Trophy', desc: 'Cut from the Black Knight\'s surcoat.' });
+defItem('gold_coin', { name: 'Gold Coin', slot: null, cat: 'Money', desc: 'Dropped by bandits and found in boss chests. 100 gold recruits a companion from town.' });
+defItem('silver_coin', { name: 'Silver Coin', slot: null, cat: 'Money', desc: 'Worth a tenth of a gold coin.' });
 defItem('iron_rod', { name: 'Iron Rod', slot: null, cat: 'Metal', desc: 'Shafts for iron arrows and bolts.' });
 defItem('arrow_crude', { name: 'Crude Arrow', slot: null, cat: 'Ammo', desc: 'For bows. Flies wild and hits soft.' });
 defItem('arrow_feather', { name: 'Fletched Arrow', slot: null, cat: 'Ammo', desc: 'For bows. Accurate.' });
@@ -930,6 +933,9 @@ function resourceModel(id) {
   else if (id === 'eye_lens') { const l = mk(sph(0.07, 12), mat(0xb8a0e8, { rough: 0.1, emissive: 0x4a2a8a }), 0, 0.04, 0); l.scale.y = 0.45; g.add(l); }
   else if (id === 'centaur_hoof') { g.add(mk(cyl(0.06, 0.075, 0.08, 8), mat(0x2a2420), 0, 0.04, 0)); g.add(mk(cyl(0.077, 0.077, 0.015, 8), mat(0x6a6c72, { metal: 0.6 }), 0, 0.01, 0)); }
   else if (id === 'knight_sigil') { g.add(mk(box(0.16, 0.01, 0.2), mat(0x1a1a1e), 0, 0.005, 0)); g.add(mk(box(0.07, 0.012, 0.07), mat(0xa02a22), 0, 0.012, 0)); }
+  else if (id === 'gold_coin' || id === 'silver_coin') { const m = mat(id === 'gold_coin' ? 0xe0b040 : 0xc8ccd4, { metal: 0.9, rough: 0.3 }); for (let i = 0; i < 4; i++) g.add(mk(cyl(0.035, 0.035, 0.01, 12), m, (i % 2) * 0.02, 0.006 + i * 0.011, 0)); }
+  else if (id === 'purse') { const b = mk(sph(0.11, 9), mat(0x7a5232, { rough: 1 }), 0, 0.09, 0); b.scale.set(1, 0.85, 1); g.add(b); g.add(mk(cyl(0.04, 0.06, 0.06, 8), mat(0x6a4428), 0, 0.18, 0)); g.add(mk(cyl(0.035, 0.035, 0.008, 10), mat(0xe0b040, { metal: 0.9 }), 0.09, 0.02, 0.05)); }
+  else if (id.startsWith('ring_')) { const d = ITEMS[id], col = SHARED.RING_TIERS[d ? d.ring.tier : 0].col; const r = mk(new THREE.TorusGeometry(0.05, 0.012, 6, 16), mat(0xd8b860, { metal: 0.9, rough: 0.25 }), 0, 0.05, 0); r.rotation.x = Math.PI / 2.4; g.add(r); g.add(mk(sph(0.022, 8), mat(col, { emissive: col, rough: 0.2 }), 0, 0.1, 0.02)); }
   else if (/^(arrow|bolt)_/.test(id) || id === 'iron_rod') { const bolt = id.startsWith('bolt'), iron = /iron/.test(id), L = id === 'iron_rod' ? 0.4 : bolt ? 0.36 : 0.6;
     for (let i = 0; i < 3; i++) { const sh = mk(cyl(0.008, 0.008, L, 4), mat(iron ? 0x6a6c72 : 0x8a6a44, iron ? { metal: 0.6 } : {}), 0, 0.012 + i * 0.012, (i - 1) * 0.025); sh.rotation.z = Math.PI / 2; g.add(sh); if (id === 'iron_rod') continue; const hd = mk(cone(0.016, 0.05, 4), mat(iron ? 0x55575c : 0x7d7a74), L / 2 + 0.02, 0.012 + i * 0.012, (i - 1) * 0.025); hd.rotation.z = -Math.PI / 2; g.add(hd); if (!/crude/.test(id)) { const f = mk(box(0.07, 0.002, 0.03), mat(0xe8e0d0), -L / 2 + 0.04, 0.02 + i * 0.012, (i - 1) * 0.025); g.add(f); } } }
   else if (id === 'cauldron') { g.add(mk(GEOS.potG || (GEOS.potG = new THREE.SphereGeometry(0.26, 12, 8, 0, Math.PI * 2, Math.PI * 0.35, Math.PI * 0.65)), mat(0x2a2a2e, { metal: 0.5, rough: 0.6 }), 0, 0.26, 0)); }
@@ -948,7 +954,7 @@ function resourceModel(id) {
   return g;
 }
 function buildItemModel(id) {
-  if (id === 'chest' || (ITEMS[id] && !ITEMS[id].slot && id !== 'bag')) return resourceModel(id);
+  if (id === 'chest' || id === 'purse' || id.startsWith('ring_') || (ITEMS[id] && !ITEMS[id].slot && id !== 'bag')) return resourceModel(id);
   if (['stone', 'branch', 'log', 'bag', 'fiber', 'bandage', 'plank', 'carcass_rabbit', 'carcass_chicken', 'carcass_deer', 'carcass_lion', 'carcass_horse', 'skinned_rabbit', 'plucked_chicken', 'venison', 'lion_meat', 'horse_meat', 'cooked_rabbit', 'roast_chicken', 'venison_steak', 'lion_steak', 'horse_steak', 'rabbit_pelt', 'deer_hide', 'lion_pelt', 'horse_hide', 'feather', 'charcoal', 'berries', 'mushroom', 'mushroom_cooked', 'carrot', 'carrot_cooked', 'onion', 'onion_cooked'].includes(id)) return resourceModel(id);
   const d = ITEMS[id]; if (!d) return new THREE.Group();
   if (d.slot === 'main' || d.slot === 'off') return weaponModel(id);
@@ -2486,8 +2492,8 @@ const Items = {
   },
   set(d) {
     let it = this.map.get(d.id);
-    if (!it) { const obj = buildItemModel(d.chest ? 'chest' : d.type); obj.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(obj); it = { id: d.id, type: d.type, obj, tx: d.x, ty: d.y, tz: d.z }; this.map.set(d.id, it); obj.position.set(d.x, d.y, d.z); }
-    it.tx = d.x; it.ty = d.y; it.tz = d.z; it.rest = !!d.rest; it.owner = d.owner; it.ry = d.ry || 0; if (d.inv) it.inv = d.inv; it.chest = !!d.chest; it.label = d.label; if (UI.lootOpen) UI.renderLoot();
+    if (!it) { const obj = buildItemModel(d.chest ? 'chest' : d.purse ? 'purse' : d.type); obj.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(obj); it = { id: d.id, type: d.type, obj, tx: d.x, ty: d.y, tz: d.z }; this.map.set(d.id, it); obj.position.set(d.x, d.y, d.z); }
+    it.tx = d.x; it.ty = d.y; it.tz = d.z; it.rest = !!d.rest; it.owner = d.owner; it.ry = d.ry || 0; if (d.inv) it.inv = d.inv; it.chest = !!d.chest; it.label = d.label; it.crime = !!d.crime; it.purse = !!d.purse; if (UI.lootOpen) UI.renderLoot();
     if (d.type === 'bag' && d.dl !== undefined) {
       it.expire = performance.now() / 1000 + d.dl; it.life = d.dt || 300;
       if (!it.ring) { it.ringCv = document.createElement('canvas'); it.ringCv.width = it.ringCv.height = 64; it.ring = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(it.ringCv), transparent: true, depthWrite: false })); it.ring.scale.set(0.42, 0.42, 0.42); it.ring.renderOrder = 4; scene.add(it.ring); it.ringQ = -1; }
@@ -2525,6 +2531,8 @@ function refreshTag(e) {
   const c = e.c; if (c.tag) { c.scene.remove(c.tag); c.tag = null; }
   if (c.monster) { c.tag = makeTag(e.look.name, '#ff8a6a'); c.tag.scale.multiplyScalar(1.3); c.scene.add(c.tag); return; }
   if (c.beast) { if (!e.look.owner) return; c.tag = makeTag(`${e.look.owner}'s ${e.look.name.toLowerCase()}`, e.look.owner === Net.name ? '#b8f0a0' : '#d8d0b8'); c.tag.scale.multiplyScalar(0.8); c.scene.add(c.tag); return; }
+  if (e.look.comp) { c.tag = makeTag(`${e.look.name} · ${e.look.comp === Net.name ? 'your' : e.look.comp + "'s"} companion`, e.look.comp === Net.name ? '#b8f0a0' : '#d8d0b8'); c.tag.scale.multiplyScalar(0.85); c.scene.add(c.tag); return; }
+  if (e.look.jeweler && !e.flagged) { c.tag = makeTag(`${e.look.name} · jeweler`, '#f0d890'); c.tag.scale.multiplyScalar(0.8); c.scene.add(c.tag); return; }
   if (e.look.job) { c.tag = makeTag(`${e.look.name} · ${e.look.job}` + (e.flagged ? ' ⚑' : ''), e.flagged ? '#ff5a4a' : e.look.home === Net.name ? '#b8f0a0' : '#d8d0b8'); c.tag.scale.multiplyScalar(0.85); c.scene.add(c.tag); return; }
   if (e.look.kind === 'civ' && !e.flagged) return;
   c.tag = makeTag(e.look.name + (e.flagged ? ' ⚑' : ''), tagColor(e)); c.scene.add(c.tag);
@@ -3628,7 +3636,7 @@ const UI = {
     const nm = id => (ITEMS[id] || { name: id }).name; let h = ''; const loose = L.filter(i => i.type !== 'bag');
     if (loose.length) { h += `<div class="lhead"><span>On the ground</span></div>`; const groups = new Map(); for (const it of loose) { const g = groups.get(it.type) || []; g.push(it); groups.set(it.type, g); }
       for (const [type, g] of groups) h += `<div class="lrow" data-id="${g[0].id}"><img src="${icon(type)}" alt=""><span>${nm(type)}${SH.ITEMS[type] && SH.ITEMS[type].heavy ? ' <span style="color:var(--dim)">(butcher with a knife)</span>' : ''}</span><span class="n">${g.length > 1 ? '×' + g.length : ''}</span></div>`; }
-    for (const b of L.filter(i => i.type === 'bag')) { h += `<div class="lhead"><span>${b.chest ? escH(b.label || 'Chest') + ' chest' : b.owner ? escH(b.owner) + "'s bag" : 'Bag'}${b.owner && b.owner !== Net.name ? ' <span style="color:#ff8a70">· crime</span>' : ''}</span></div>`; (b.inv || []).forEach((s, i) => { h += `<div class="lrow sub" data-id="${b.id}" data-idx="${i}"><img src="${icon(s.id)}" alt=""><span>${nm(s.id)}</span><span class="n">${s.n > 1 ? '×' + s.n : ''}</span></div>`; }); }
+    for (const b of L.filter(i => i.type === 'bag')) { h += `<div class="lhead"><span>${b.purse ? escH(b.label || 'Purse') : b.chest ? escH(b.label || 'Chest') + ' chest' : b.owner ? escH(b.owner) + "'s bag" : 'Bag'}${b.crime && b.owner !== Net.name ? ' <span style="color:#ff8a70">· crime</span>' : ''}</span></div>`; (b.inv || []).forEach((s, i) => { h += `<div class="lrow sub" data-id="${b.id}" data-idx="${i}"><img src="${icon(s.id)}" alt=""><span>${nm(s.id)}</span><span class="n">${s.n > 1 ? '×' + s.n : ''}</span></div>`; }); }
     $('lootList').innerHTML = h;
   },
   lootAll() { for (const it of this.lootItems()) if (it.type === 'bag') send({ t: 'take', id: it.id, idx: null }); else if (!(SH.ITEMS[it.type] && SH.ITEMS[it.type].heavy) && it.type !== 'log') send({ t: 'take', id: it.id }); },
@@ -3716,7 +3724,7 @@ const UI = {
     const t = $('tip'); if (!id) { t.innerHTML = 'Hover an item to see its stats.'; return; }
     const d = ITEMS[id] || { name: id }; let s = [];
     if (d.wtype === 'melee') s = [`Damage <b>${d.dmg}</b>`, `Speed <b>${d.speed}</b>`, `Reach <b>${d.reach}m</b>`, `Type <b>${d.kind}</b>`, d.twoH ? '<b>Two-handed</b>' : 'One-handed'];
-    if (d.food) s.push(`Restores <b>${d.food}</b> health`, 'Double-click to eat'); if (SH.ITEMS[id] && SH.ITEMS[id].cook) s.push('Cook on a campfire'); if (SH.ITEMS[id] && SH.ITEMS[id].buff) s.push(`Buff: <b>${SH.describeBuff(SH.ITEMS[id].buff)}</b>`);
+    if (d.food) s.push(`Restores <b>${d.food}</b> health`, 'Double-click to eat'); if (SH.ITEMS[id] && SH.ITEMS[id].cook) s.push('Cook on a campfire'); if (d.ring) s.push(`<b>${SH.describeRing(d.ring)}</b>`, 'Wear it in the ring slot'); if (SH.ITEMS[id] && SH.ITEMS[id].buff) s.push(`Buff: <b>${SH.describeBuff(SH.ITEMS[id].buff)}</b>`);
     if (d.armor) for (const k in d.armor) s.push(`${k[0].toUpperCase() + k.slice(1)} armor <b>+${Math.round(d.armor[k] * 100)}%</b>`);
     const esc = v => String(v).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
     t.innerHTML = `<div class="n">${esc(d.name)}</div><div class="c">${esc(d.cat || '')}</div><div class="s">${s.map(x => `<span>${x}</span>`).join('')}</div>${d.desc ? `<div style="margin-top:6px">${esc(d.desc)}</div>` : ''}`;
@@ -3764,6 +3772,11 @@ function interactPrompt(c, y) {
     else if (0) { const n = s.inv ? Object.values(s.inv).reduce((a, k) => a + k, 0) : 0; put(d + 0.1, n ? `<kbd>F</kbd> Take everything from the stockpile (${n} items)${s.owner && s.owner !== Net.name ? ' <span style="color:#ff8a70">(theft)</span>' : ''}` : 'Stockpile: empty'); }
   }
   for (const e of Net.chars.values()) {
+    const a = e.c; if (!a.alive || a.beast || !(e.look.jeweler || e.look.comp === Net.name)) continue; const d = Math.hypot(a.pos.x - c.pos.x, a.pos.z - c.pos.z) - 0.3; if (d >= 1.4) continue;
+    if (e.look.comp) put(d + 0.2, `<kbd>F</kbd> Tell ${e.look.name} to stay or follow · hold <kbd>F</kbd> to dismiss`);
+    else { const tr = ['knight_sigil', 'minotaur_horn', 'giant_tooth', 'eye_lens', 'centaur_hoof'].find(t => UI.have(t) > 0); put(d + 0.2, tr ? `<kbd>F</kbd> Trade your ${ITEMS[tr].name.toLowerCase()} to ${e.look.name} for a ring` : `${e.look.name}, jeweler: bring a boss trophy for a ring · hold <kbd>F</kbd> to recruit`); }
+  }
+  for (const e of Net.chars.values()) {
     const a = e.c; if (!e.look.job || !a.alive || a.sleeping) continue; const d = Math.hypot(a.pos.x - c.pos.x, a.pos.z - c.pos.z) - 0.3; if (d >= 1.4) continue;
     const J = SH.SETTLE.jobs, nx = J[(J.indexOf(e.look.job) + 1) % J.length]; put(d + 0.2, e.look.home === Net.name ? `<kbd>F</kbd> Ask ${e.look.name} to work as a ${nx} (now: ${e.look.job})` : `${e.look.name}, ${e.look.job} of ${e.look.home}'s settlement`);
   }
@@ -3790,7 +3803,7 @@ function interactPrompt(c, y) {
 }
 function gatherPrompt(c, y) {
   const it = Items.nearest(c.pos.x, c.pos.z, 1.9); const pile = it ? UI.lootItems() : [];
-  if (it && (pile.length > 1 || it.type === 'bag')) { UI.promptLoot = true; const n = pile.reduce((a, i) => a + (i.type === 'bag' ? (i.inv || []).length : 1), 0); return `<kbd>E</kbd> Loot (${n} item${n === 1 ? '' : 's'}) · double-tap <kbd>E</kbd> takes all${pile.some(i => i.type === 'bag' && i.owner && i.owner !== Net.name) ? ' · <span style="color:#ff8a70">someone else\'s bag: crime unless they were flagged</span>' : ''}`; }
+  if (it && (pile.length > 1 || it.type === 'bag')) { UI.promptLoot = true; const n = pile.reduce((a, i) => a + (i.type === 'bag' ? (i.inv || []).length : 1), 0); return `<kbd>E</kbd> Loot (${n} item${n === 1 ? '' : 's'}) · double-tap <kbd>E</kbd> takes all${pile.some(i => i.type === 'bag' && i.crime && i.owner !== Net.name) ? ' · <span style="color:#ff8a70">someone else\'s bag: crime unless they were flagged</span>' : ''}`; }
   if (it) {
     if (it.type === 'log') return y.carry ? 'Drop what you carry first (G)' : '<kbd>E</kbd> Pick up log';
     if (it.type.startsWith('carcass_')) { const nm = ITEMS[it.type].name.replace(' Carcass', '').toLowerCase(); return UI.hasKnife() ? `<kbd>E</kbd> Butcher the ${nm}` : SH.ITEMS[it.type].heavy ? `Dead ${nm}: you need a knife to butcher it` : `<kbd>E</kbd> Pick up the ${nm} (a knife lets you butcher it here)`; }
@@ -3970,8 +3983,8 @@ const Social = {
   /* the player the cursor is on (or the one right in front of you) */
   lookTarget() {
     const c = me(); if (!c) return null; const mw = mouseWorld(); let best = null, bd = 1.4;
-    for (const e of Net.chars.values()) { if (e.id === Net.myId || e.look.kind !== 'player' || !e.c.alive) continue; const d0 = Math.hypot(e.c.pos.x - c.pos.x, e.c.pos.z - c.pos.z); if (d0 > 6) continue; const d = Math.hypot(e.c.pos.x - mw.x, e.c.pos.z - mw.z); if (d < bd) { bd = d; best = e; } }
-    if (!best) { bd = 2.2; for (const e of Net.chars.values()) { if (e.id === Net.myId || e.look.kind !== 'player' || !e.c.alive) continue; const dx = e.c.pos.x - c.pos.x, dz = e.c.pos.z - c.pos.z, d = Math.hypot(dx, dz); if (d < bd && (dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw)) / (d || 1) > 0.3) { bd = d; best = e; } } }
+    for (const e of Net.chars.values()) { if (e.id === Net.myId || !(e.look.kind === 'player' || e.look.recruit || e.look.comp === Net.name) || !e.c.alive) continue; const d0 = Math.hypot(e.c.pos.x - c.pos.x, e.c.pos.z - c.pos.z); if (d0 > 6) continue; const d = Math.hypot(e.c.pos.x - mw.x, e.c.pos.z - mw.z); if (d < bd) { bd = d; best = e; } }
+    if (!best) { bd = 2.2; for (const e of Net.chars.values()) { if (e.id === Net.myId || !(e.look.kind === 'player' || e.look.recruit || e.look.comp === Net.name) || !e.c.alive) continue; const dx = e.c.pos.x - c.pos.x, dz = e.c.pos.z - c.pos.z, d = Math.hypot(dx, dz); if (d < bd && (dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw)) / (d || 1) > 0.3) { bd = d; best = e; } } }
     return best;
   },
   fDown() { const t = this.lookTarget(); if (!t) return false; this.hold = { t0: performance.now(), id: t.id }; $('holdRing').classList.remove('hidden'); return true; },
@@ -3984,7 +3997,9 @@ const Social = {
   },
   openMenu(id) {
     const e = Net.chars.get(id); if (!e) return; this.menuFor = id; const m = $('imenu'); m.querySelector('.who').textContent = e.look.name;
-    m.querySelector('[data-k="party"]').textContent = this.inParty(e.look.name) ? 'In your party' : 'Invite to party'; m.querySelector('[data-k="party"]').disabled = this.inParty(e.look.name);
+    const npc = e.look.kind !== 'player'; for (const b of m.querySelectorAll('button[data-k]')) b.style.display = npc ? 'none' : ''; for (const b of m.querySelectorAll('button[data-n]')) b.style.display = 'none';
+    if (npc) { const b = m.querySelector(e.look.comp === Net.name ? '[data-n="dismiss"]' : '[data-n="recruit"]'); b.style.display = ''; }
+    else { m.querySelector('[data-k="party"]').textContent = this.inParty(e.look.name) ? 'In your party' : 'Invite to party'; m.querySelector('[data-k="party"]').disabled = this.inParty(e.look.name); }
     m.style.left = Math.min(innerWidth - 200, Input.mx + 12) + 'px'; m.style.top = Math.min(innerHeight - 170, Input.my - 20) + 'px'; m.classList.remove('hidden');
   },
   closeMenu() { this.menuFor = null; $('imenu').classList.add('hidden'); },
@@ -4037,7 +4052,7 @@ const Social = {
   }
 };
 // wiring
-$('imenu').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (!b || !Social.menuFor) return; send({ t: 'social', op: 'invite', kind: b.dataset.k, to: Social.menuFor }); Social.closeMenu(); });
+$('imenu').addEventListener('click', e => { const nb = e.target.closest('button[data-n]'); if (nb && Social.menuFor) { send({ t: 'social', op: nb.dataset.n, to: Social.menuFor }); Social.closeMenu(); return; } const b = e.target.closest('button[data-k]'); if (!b || !Social.menuFor) return; send({ t: 'social', op: 'invite', kind: b.dataset.k, to: Social.menuFor }); Social.closeMenu(); });
 $('imClose').onclick = () => Social.closeMenu();
 $('tInv').addEventListener('click', e => { const s = e.target.closest('.tslot[data-i]'); if (s) send({ t: 'trade', op: 'offer', idx: +s.dataset.i }); });
 $('tAccept').onclick = () => send({ t: 'trade', op: 'accept' }); $('tCancel').onclick = () => send({ t: 'trade', op: 'cancel' });

@@ -224,7 +224,7 @@ const HAIRS = [0x2b1d14, 0x4a3020, 0x8a6a3a, 0xd9c27a, 0x111111, 0x8b3a1a, 0x9a9
 const CLOTH = [0x3b5d8f, 0x4f7a3a, 0x8a3b2b, 0x7a6a3a, 0x5a3a6a, 0x2f5f6f, 0x9a7a4a, 0x6a2a2a, 0x444a55, 0xa08060, 0xb08a3a, 0x305040];
 const STEEL = 0xbcc2ca, DSTEEL = 0x8a9199, CHAIN = { c: 0x858c94, m: 1, r: 0.6 }, LEATHER = 0x6b4a2b, DLEATHER = 0x3e2a1a, WOOD = 0x7a5230, GOLD = 0xd4a92a;
 const MET = c => ({ c, m: 1 });
-const ITEMS = {};
+const ITEMS = new Proxy({}, { get(t, k) { if (k in t) return t[k]; if (typeof k === 'string' && k.startsWith('ring_') && window.SHARED) { const d = SHARED.ringDef(k); if (!d) return undefined; const T = SHARED.RING_TIERS[d.ring.tier]; return (t[k] = { id: k, name: d.name, slot: 'ring', cat: T.name + ' ring', armor: {}, ring: d.ring, desc: SHARED.describeRing(d.ring) }); } return undefined; } });
 function defItem(id, d) { d.id = id; ITEMS[id] = d; return d; }
 const BELT = { seg: 'torso', s: 'box', d: [0.285, 0.035, 0.185], p: [0, 0.13, 0], c: 0x2e2015 };
 
@@ -347,6 +347,8 @@ defItem('giant_tooth', { name: "Giant's Tooth", slot: null, cat: 'Trophy', desc:
 defItem('eye_lens', { name: 'Giant Eye Lens', slot: null, cat: 'Trophy', desc: 'It still seems to follow you.' });
 defItem('centaur_hoof', { name: 'Centaur Hoof', slot: null, cat: 'Trophy', desc: 'Shod in iron, scarred from battle.' });
 defItem('knight_sigil', { name: "Black Knight's Sigil", slot: null, cat: 'Trophy', desc: 'Cut from the Black Knight\'s surcoat.' });
+defItem('gold_coin', { name: 'Gold Coin', slot: null, cat: 'Money', desc: 'Dropped by bandits and found in boss chests. 100 gold recruits a companion from town.' });
+defItem('silver_coin', { name: 'Silver Coin', slot: null, cat: 'Money', desc: 'Worth a tenth of a gold coin.' });
 defItem('iron_rod', { name: 'Iron Rod', slot: null, cat: 'Metal', desc: 'Shafts for iron arrows and bolts.' });
 defItem('arrow_crude', { name: 'Crude Arrow', slot: null, cat: 'Ammo', desc: 'For bows. Flies wild and hits soft.' });
 defItem('arrow_feather', { name: 'Fletched Arrow', slot: null, cat: 'Ammo', desc: 'For bows. Accurate.' });
@@ -612,6 +614,9 @@ function resourceModel(id) {
   else if (id === 'eye_lens') { const l = mk(sph(0.07, 12), mat(0xb8a0e8, { rough: 0.1, emissive: 0x4a2a8a }), 0, 0.04, 0); l.scale.y = 0.45; g.add(l); }
   else if (id === 'centaur_hoof') { g.add(mk(cyl(0.06, 0.075, 0.08, 8), mat(0x2a2420), 0, 0.04, 0)); g.add(mk(cyl(0.077, 0.077, 0.015, 8), mat(0x6a6c72, { metal: 0.6 }), 0, 0.01, 0)); }
   else if (id === 'knight_sigil') { g.add(mk(box(0.16, 0.01, 0.2), mat(0x1a1a1e), 0, 0.005, 0)); g.add(mk(box(0.07, 0.012, 0.07), mat(0xa02a22), 0, 0.012, 0)); }
+  else if (id === 'gold_coin' || id === 'silver_coin') { const m = mat(id === 'gold_coin' ? 0xe0b040 : 0xc8ccd4, { metal: 0.9, rough: 0.3 }); for (let i = 0; i < 4; i++) g.add(mk(cyl(0.035, 0.035, 0.01, 12), m, (i % 2) * 0.02, 0.006 + i * 0.011, 0)); }
+  else if (id === 'purse') { const b = mk(sph(0.11, 9), mat(0x7a5232, { rough: 1 }), 0, 0.09, 0); b.scale.set(1, 0.85, 1); g.add(b); g.add(mk(cyl(0.04, 0.06, 0.06, 8), mat(0x6a4428), 0, 0.18, 0)); g.add(mk(cyl(0.035, 0.035, 0.008, 10), mat(0xe0b040, { metal: 0.9 }), 0.09, 0.02, 0.05)); }
+  else if (id.startsWith('ring_')) { const d = ITEMS[id], col = SHARED.RING_TIERS[d ? d.ring.tier : 0].col; const r = mk(new THREE.TorusGeometry(0.05, 0.012, 6, 16), mat(0xd8b860, { metal: 0.9, rough: 0.25 }), 0, 0.05, 0); r.rotation.x = Math.PI / 2.4; g.add(r); g.add(mk(sph(0.022, 8), mat(col, { emissive: col, rough: 0.2 }), 0, 0.1, 0.02)); }
   else if (/^(arrow|bolt)_/.test(id) || id === 'iron_rod') { const bolt = id.startsWith('bolt'), iron = /iron/.test(id), L = id === 'iron_rod' ? 0.4 : bolt ? 0.36 : 0.6;
     for (let i = 0; i < 3; i++) { const sh = mk(cyl(0.008, 0.008, L, 4), mat(iron ? 0x6a6c72 : 0x8a6a44, iron ? { metal: 0.6 } : {}), 0, 0.012 + i * 0.012, (i - 1) * 0.025); sh.rotation.z = Math.PI / 2; g.add(sh); if (id === 'iron_rod') continue; const hd = mk(cone(0.016, 0.05, 4), mat(iron ? 0x55575c : 0x7d7a74), L / 2 + 0.02, 0.012 + i * 0.012, (i - 1) * 0.025); hd.rotation.z = -Math.PI / 2; g.add(hd); if (!/crude/.test(id)) { const f = mk(box(0.07, 0.002, 0.03), mat(0xe8e0d0), -L / 2 + 0.04, 0.02 + i * 0.012, (i - 1) * 0.025); g.add(f); } } }
   else if (id === 'cauldron') { g.add(mk(GEOS.potG || (GEOS.potG = new THREE.SphereGeometry(0.26, 12, 8, 0, Math.PI * 2, Math.PI * 0.35, Math.PI * 0.65)), mat(0x2a2a2e, { metal: 0.5, rough: 0.6 }), 0, 0.26, 0)); }
@@ -630,7 +635,7 @@ function resourceModel(id) {
   return g;
 }
 function buildItemModel(id) {
-  if (id === 'chest' || (ITEMS[id] && !ITEMS[id].slot && id !== 'bag')) return resourceModel(id);
+  if (id === 'chest' || id === 'purse' || id.startsWith('ring_') || (ITEMS[id] && !ITEMS[id].slot && id !== 'bag')) return resourceModel(id);
   if (['stone', 'branch', 'log', 'bag', 'fiber', 'bandage', 'plank', 'carcass_rabbit', 'carcass_chicken', 'carcass_deer', 'carcass_lion', 'carcass_horse', 'skinned_rabbit', 'plucked_chicken', 'venison', 'lion_meat', 'horse_meat', 'cooked_rabbit', 'roast_chicken', 'venison_steak', 'lion_steak', 'horse_steak', 'rabbit_pelt', 'deer_hide', 'lion_pelt', 'horse_hide', 'feather', 'charcoal', 'berries', 'mushroom', 'mushroom_cooked', 'carrot', 'carrot_cooked', 'onion', 'onion_cooked'].includes(id)) return resourceModel(id);
   const d = ITEMS[id]; if (!d) return new THREE.Group();
   if (d.slot === 'main' || d.slot === 'off') return weaponModel(id);

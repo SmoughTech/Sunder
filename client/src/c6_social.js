@@ -5,8 +5,8 @@ const Social = {
   /* the player the cursor is on (or the one right in front of you) */
   lookTarget() {
     const c = me(); if (!c) return null; const mw = mouseWorld(); let best = null, bd = 1.4;
-    for (const e of Net.chars.values()) { if (e.id === Net.myId || e.look.kind !== 'player' || !e.c.alive) continue; const d0 = Math.hypot(e.c.pos.x - c.pos.x, e.c.pos.z - c.pos.z); if (d0 > 6) continue; const d = Math.hypot(e.c.pos.x - mw.x, e.c.pos.z - mw.z); if (d < bd) { bd = d; best = e; } }
-    if (!best) { bd = 2.2; for (const e of Net.chars.values()) { if (e.id === Net.myId || e.look.kind !== 'player' || !e.c.alive) continue; const dx = e.c.pos.x - c.pos.x, dz = e.c.pos.z - c.pos.z, d = Math.hypot(dx, dz); if (d < bd && (dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw)) / (d || 1) > 0.3) { bd = d; best = e; } } }
+    for (const e of Net.chars.values()) { if (e.id === Net.myId || !(e.look.kind === 'player' || e.look.recruit || e.look.comp === Net.name) || !e.c.alive) continue; const d0 = Math.hypot(e.c.pos.x - c.pos.x, e.c.pos.z - c.pos.z); if (d0 > 6) continue; const d = Math.hypot(e.c.pos.x - mw.x, e.c.pos.z - mw.z); if (d < bd) { bd = d; best = e; } }
+    if (!best) { bd = 2.2; for (const e of Net.chars.values()) { if (e.id === Net.myId || !(e.look.kind === 'player' || e.look.recruit || e.look.comp === Net.name) || !e.c.alive) continue; const dx = e.c.pos.x - c.pos.x, dz = e.c.pos.z - c.pos.z, d = Math.hypot(dx, dz); if (d < bd && (dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw)) / (d || 1) > 0.3) { bd = d; best = e; } } }
     return best;
   },
   fDown() { const t = this.lookTarget(); if (!t) return false; this.hold = { t0: performance.now(), id: t.id }; $('holdRing').classList.remove('hidden'); return true; },
@@ -19,7 +19,9 @@ const Social = {
   },
   openMenu(id) {
     const e = Net.chars.get(id); if (!e) return; this.menuFor = id; const m = $('imenu'); m.querySelector('.who').textContent = e.look.name;
-    m.querySelector('[data-k="party"]').textContent = this.inParty(e.look.name) ? 'In your party' : 'Invite to party'; m.querySelector('[data-k="party"]').disabled = this.inParty(e.look.name);
+    const npc = e.look.kind !== 'player'; for (const b of m.querySelectorAll('button[data-k]')) b.style.display = npc ? 'none' : ''; for (const b of m.querySelectorAll('button[data-n]')) b.style.display = 'none';
+    if (npc) { const b = m.querySelector(e.look.comp === Net.name ? '[data-n="dismiss"]' : '[data-n="recruit"]'); b.style.display = ''; }
+    else { m.querySelector('[data-k="party"]').textContent = this.inParty(e.look.name) ? 'In your party' : 'Invite to party'; m.querySelector('[data-k="party"]').disabled = this.inParty(e.look.name); }
     m.style.left = Math.min(innerWidth - 200, Input.mx + 12) + 'px'; m.style.top = Math.min(innerHeight - 170, Input.my - 20) + 'px'; m.classList.remove('hidden');
   },
   closeMenu() { this.menuFor = null; $('imenu').classList.add('hidden'); },
@@ -72,7 +74,7 @@ const Social = {
   }
 };
 // wiring
-$('imenu').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (!b || !Social.menuFor) return; send({ t: 'social', op: 'invite', kind: b.dataset.k, to: Social.menuFor }); Social.closeMenu(); });
+$('imenu').addEventListener('click', e => { const nb = e.target.closest('button[data-n]'); if (nb && Social.menuFor) { send({ t: 'social', op: nb.dataset.n, to: Social.menuFor }); Social.closeMenu(); return; } const b = e.target.closest('button[data-k]'); if (!b || !Social.menuFor) return; send({ t: 'social', op: 'invite', kind: b.dataset.k, to: Social.menuFor }); Social.closeMenu(); });
 $('imClose').onclick = () => Social.closeMenu();
 $('tInv').addEventListener('click', e => { const s = e.target.closest('.tslot[data-i]'); if (s) send({ t: 'trade', op: 'offer', idx: +s.dataset.i }); });
 $('tAccept').onclick = () => send({ t: 'trade', op: 'accept' }); $('tCancel').onclick = () => send({ t: 'trade', op: 'cancel' });

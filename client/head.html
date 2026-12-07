@@ -286,7 +286,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 </div></div>
 <div id="disc" class="overlay hidden"><div class="card" style="text-align:center"><h1 style="color:#e08a70">DISCONNECTED</h1><div class="tag" id="discMsg"></div><div class="btn" id="reconnectBtn">RECONNECT</div></div></div>
 <div id="mapPanel" class="hidden"><div class="mh"><span>MAP</span><span style="cursor:pointer" id="mapClose">✕</span></div><canvas id="mapCanvas" width="640" height="640"></canvas><div class="mlg"><span style="color:#f3d998">▲ you</span> <span style="color:#6ae06a">● party</span> <span style="color:#d0402a">● boss camp</span> <span style="color:#9fd08a">● chest open</span> <span>⚑ settlement</span> · <kbd>M</kbd> closes</div></div>
-<div id="imenu" class="hidden"><div class="ih"><span class="who"></span><span id="imClose">✕</span></div><button data-k="trade">Trade</button><button data-k="party">Invite to party</button><button data-k="duel">Duel</button></div>
+<div id="imenu" class="hidden"><div class="ih"><span class="who"></span><span id="imClose">✕</span></div><button data-k="trade">Trade</button><button data-k="party">Invite to party</button><button data-k="duel">Duel</button><button data-n="recruit">Recruit as companion (100 gold)</button><button data-n="dismiss">Dismiss companion</button></div>
 <div id="holdRing" class="hidden"></div>
 <div id="reqBox"></div>
 <div id="tradePanel" class="hidden"><h3><span>TRADE WITH <span class="with"></span></span></h3><div class="tcols"><div><div class="tl">YOUR OFFER</div><div id="tMine" class="tlist"></div><div id="tOkMine" class="tok"></div></div><div><div class="tl">THEIR OFFER</div><div id="tTheirs" class="tlist"></div><div id="tOkTheirs" class="tok"></div></div></div><div class="tl" style="padding:0 12px">YOUR BAGS (click to offer)</div><div id="tInv"></div><div class="tbtn"><button class="mini" id="tAccept">Accept</button> <button class="mini" id="tCancel">Cancel</button></div></div>
@@ -306,6 +306,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
       <div class="slot" data-slot="hands" style="right:14px;top:110px"><span>Hands</span></div>
       <div class="slot" data-slot="main" style="right:14px;top:206px"><span>Main hand</span></div>
       <div class="slot" data-slot="off" style="right:14px;top:302px"><span>Off hand</span></div>
+      <div class="slot" data-slot="ring" style="right:14px;top:14px;transform:translate(-80px,0)"><span>Ring</span></div>
       <div id="armorSum"></div>
     </div>
     <div id="rightCol"><div id="grid"></div><div id="tip">Hover an item to see its stats.</div></div>

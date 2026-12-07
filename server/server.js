@@ -10,7 +10,7 @@ const S = require('../shared/shared.js');
 const { WEAPONS, ITEMS, CARRY, RECIPES, DIRS, MIRROR, HALF, TREE_TYPES, BUILDS, STATIONS, FUEL, PLANTS, STA, INV_SIZE, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, SPECIES, HORSE } = S;
 const TOWN = S.genTown();
 
-const VERSION = '0.17.0';
+const VERSION = '0.18.0';
 const TICK = 1 / 30, SNAP_EVERY = 2, VIEW = 70, MAX_PLAYERS = 64;
 const rand = (a, b) => a + Math.random() * (b - a);
 const randi = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
@@ -117,7 +117,7 @@ function start(opts = {}) {
   function addRock(r) { r.y = S.terrainH(r.x, r.z); r.ore = S.oreRock(r); r.ob = 'rock'; r.hp = r.hp != null ? r.hp : Math.round(r.s * 6) + 2; W.rocks.set(r.id, r); gridAdd(r); }
   function treeOut(t) { return { id: t.id, x: t.x, z: t.z, type: t.type, h: t.h, r: t.r, st: t.st, fd: r2(t.fallDir), ang: r2(t.ang), br: t.br, logs: t.logs }; }
   function rockOut(r) { return { id: r.id, x: r.x, z: r.z, s: r.s, rot: r.rot, hp: r.hp, ore: r.ore || 0 }; }
-  function itemOut(i) { const o = { id: i.id, type: i.type, x: r2(i.x), y: r2(i.y), z: r2(i.z), ry: r2(i.ry), rest: i.rest ? 1 : 0 }; if (i.type === 'bag') { o.owner = i.ownerName || ''; o.dl = r2(Math.max(0, (i.life || BAG_LIFE) - (W.clock - (i.born || 0)))); o.dt = i.life || BAG_LIFE; o.inv = i.inv || []; if (i.chest) { o.chest = 1; o.label = i.label; } } return o; }
+  function itemOut(i) { const o = { id: i.id, type: i.type, x: r2(i.x), y: r2(i.y), z: r2(i.z), ry: r2(i.ry), rest: i.rest ? 1 : 0 }; if (i.type === 'bag') { o.owner = i.ownerName || ''; o.dl = r2(Math.max(0, (i.life || BAG_LIFE) - (W.clock - (i.born || 0)))); o.dt = i.life || BAG_LIFE; o.inv = i.inv || []; if (i.owner && !i.ownerFlagged) o.crime = 1; if (i.chest) { o.chest = 1; o.label = i.label; } if (i.purse) { o.purse = 1; o.label = i.label; } } return o; }
   function save() {
     if (!savePath) return;
     try {
@@ -198,7 +198,7 @@ function start(opts = {}) {
     hasShield() { return !!(this.equip.off && /^shield/.test(this.equip.off) && this.hasHand('L') && !(this.wid && this.w.twoH)); }
     spend(n) { this.sta = Math.max(0, this.sta - n); this.staDelay = STA.delay; }
     armor() { const a = { head: 0, torso: 0, arms: 0, legs: 0 }; for (const s in this.equip) { const id = this.equip[s]; const d = id && ITEMS[id]; if (d && d.armor) for (const k in d.armor) a[k] += d.armor[k]; } for (const k in a) a[k] = Math.min(0.85, a[k]); return a; }
-    lookOut() { return { k: 'look', id: this.id, x: Math.round(this.x * 100) / 100, z: Math.round(this.z * 100) / 100, name: this.name, kind: this.kind, team: this.team, app: this.app, equip: this.equip, missing: [...this.missing], st: this.state, sp: this.sp || undefined, owner: this.owner || undefined, job: this.settle ? this.settle.rec.job : undefined, home: this.settle ? this.settle.owner : undefined }; }
+    lookOut() { return { k: 'look', id: this.id, x: Math.round(this.x * 100) / 100, z: Math.round(this.z * 100) / 100, name: this.name, kind: this.kind, team: this.team, app: this.app, equip: this.equip, missing: [...this.missing], st: this.state, sp: this.sp || undefined, owner: this.owner || undefined, job: this.settle ? this.settle.rec.job : undefined, comp: this.companion || undefined, recruit: this.ai instanceof TownCivAI ? 1 : undefined, jeweler: this.ai instanceof TownCivAI && this.ai.role.job === 'trader' ? 1 : undefined, home: this.settle ? this.settle.owner : undefined }; }
     msg(text, cls, key) { if (!this.client) return; if (key) { const t = W.clock; if (this.lastMsg[key] && t - this.lastMsg[key] < 2) return; this.lastMsg[key] = t; } send(this.client, { t: 'msg', text, cls: cls || 'info' }); }
   }
   function lookChanged(c) { ev(c.lookOut()); c.youDirty = true; }
@@ -305,7 +305,7 @@ function start(opts = {}) {
     if (c.sta < 4) { c.msg('Too exhausted to swing.', 'info', 'tired'); return false; }
     const w = c.w; if (w.ranged) return rangedPress(c);
     c.spend(STA.attack(w)); cc.st = 'windup'; cc.dir = DIRS.includes(dir) ? dir : 'right'; cc.t = 0; cc.held = true; cc.charge = 0; cc.power = 1;
-    cc.dur = (c.kind === 'player' ? 0.3 : (c.ai && c.ai.windup) || 0.55) / w.speed; cc.resolved = false; return true;
+    cc.dur = (c.kind === 'player' ? 0.3 : (c.ai && c.ai.windup) || 0.55) / w.speed / (1 + ((ringOf(c) || {}).atk || 0)); cc.resolved = false; return true;
   }
   function feint(c) {
     const cc = c.c; if (c.state !== 'active' || cc.st !== 'windup') return false;
@@ -373,9 +373,13 @@ function start(opts = {}) {
     for (const [s, w] of tbl) { r -= w; if (r <= 0) return (s === 'torso' || s === 'head') ? s : s + (Math.random() < 0.5 ? 'L' : 'R'); }
     return 'torso';
   }
+  const ringOf = c => (c && c.equip && c.equip.ring && ITEMS[c.equip.ring] && ITEMS[c.equip.ring].ring) ? ITEMS[c.equip.ring].ring.stats : null;
+  function applyRingHp(c) { const r = ringOf(c), hp = r && r.hp ? r.hp : 0; if ((c.ringHp || 0) === hp) return; c.maxHp += hp - (c.ringHp || 0); c.hp = Math.min(c.maxHp, c.hp + Math.max(0, hp - (c.ringHp || 0))); c.ringHp = hp; c.youDirty = true; }
   function innocent(t, a) { if (!a || a === t) return false; if (a.kind === 'player' && t.kind === 'player' && duelOn(a.name, t.name)) { duelTouch(a.name, t.name); return false; } if (t.sp) return !!(t.owner && a.kind === 'player' && a.name !== t.owner); if (t.team === 'bandit' || t.flagT > 0) return false; if (a.team === 'law' || a.team === 'bandit') return false; return true; }
   function flag(c, why) { if (c.team === 'law' || c.team === 'bandit') return; const was = c.flagT > 0; c.flagT = 180; c.youDirty = true; if (!was) { c.msg(`You are flagged as a criminal (${why}). Guards will attack you.`, 'bad'); ev({ k: 'flag', id: c.id, on: 1 }); } }
   function hurt(t, a, o) {
+    { const ra = ringOf(a), rt = ringOf(t); if ((ra && ra.dmg) || (rt && rt.def)) o = Object.assign({}, o, { dmg: o.dmg * (1 + (ra && ra.dmg || 0)) * (1 - (rt && rt.def || 0)) }); }
+    if (a && t !== a) companionsAssist(t, a);
     if (t.roll && t.roll.t > ROLL.i0 && t.roll.t < ROLL.i1) { ev({ k: 'dodge', id: t.id }); return 0; }
     if (t.band) { t.band = null; t.msg('Bandaging interrupted.', 'info', 'band'); }
     if (t.sleep) wake(t);
@@ -446,6 +450,8 @@ function start(opts = {}) {
     if (!t.alive) return; t.state = 'dead'; t.hp = 0; t.c.st = 'idle'; t.deadT = 0; t.bleed = 0; t.youDirty = true;
     if (t.mount) dismount(t, true); if (t.rider) { const r = W.chars.get(t.rider); if (r) dismount(r, true); } t.sleep = null;
     ev({ k: 'die', t: t.id, dx: r2(dx || 0), dz: r2(dz || 0), f: r2(f || 2) });
+    if (t.team === 'bandit' && !t.sp && !t.client) { const inv = [{ id: 'gold_coin', n: randi(2, 6) + (t.kind === 'knight' ? 25 : 0) }, { id: 'silver_coin', n: randi(5, 20) }]; const b = spawnItem('bag', t.x, 0.4, t.z, rand(-0.5, 0.5), 1.5, rand(-0.5, 0.5)); b.inv = inv; b.purse = true; b.label = `${t.name}'s purse`; b.owner = ''; b.ownerName = ''; W.events = W.events.filter(e => !(e.k === 'item' && e.i.id === b.id)); ev({ k: 'item', i: itemOut(b) }); }
+    if (t.companion) companionDied(t);
     if (t.sp && SPECIES[t.sp].boss) { broadcastMsg(`${SPECIES[t.sp].name} has been slain${killer && killer.name ? ' by ' + killer.name : ''}!`, 'good'); if (t.ai && t.ai.onDeath) t.ai.onDeath(killer); return; }
     if (t.sp) { if (t.owner) broadcastMsg(`${t.owner}'s ${SPECIES[t.sp].name.toLowerCase()} was killed${killer ? ' by ' + killer.name : ''}`, 'info'); return; }
     W.fear.push({ x: t.x, z: t.z, r: 20, t: W.clock });
@@ -478,7 +484,7 @@ function start(opts = {}) {
   }
   function rangedRelease(c) {
     const w = c.w; c.drawing = false; if (w.ranged !== 'bow') return;
-    const f = Math.min(1, c.drawT / w.draw); c.drawT = 0; if (f < S.BOW.minDraw || c.state !== 'active') return;
+    const f = Math.min(1, c.drawT / (w.draw / (1 + ((ringOf(c) || {}).draw || 0)))); c.drawT = 0; if (f < S.BOW.minDraw || c.state !== 'active') return;
     const am = bestAmmo(c, 'bow'); if (!am) return; if (am.id) { invTake(c, am.id, 1); c.youDirty = true; }
     const pw = 0.35 + 0.65 * f; fireProj(c, 'arrow', w.vel * pw, w.dmg * am.A.dmg * Math.pow(f, S.BOW.curve), am.A.spread * (1 + (1 - f) * 1.5)); c.spend(4); ev({ k: 'shoot', id: c.id });
   }
@@ -490,7 +496,7 @@ function start(opts = {}) {
   }
   function stepRanged(c, dt) {
     const w = c.w;
-    if (c.drawing) { if (w.ranged !== 'bow' || c.state !== 'active' || c.carry) c.drawing = false; else { c.drawT += dt; if (c.client && c.drawT > w.draw) { c.spend(S.BOW.holdDrain * dt); c.staDelay = Math.max(c.staDelay || 0, 0.4); if (c.sta <= 0.5) { c.msg('Your arm gives out!', 'info', 'arm'); rangedRelease(c); } } } }
+    if (c.drawing) { if (w.ranged !== 'bow' || c.state !== 'active' || c.carry) c.drawing = false; else { c.drawT += dt; if (c.client && c.drawT > w.draw / (1 + ((ringOf(c) || {}).draw || 0))) { c.spend(S.BOW.holdDrain * dt); c.staDelay = Math.max(c.staDelay || 0, 0.4); if (c.sta <= 0.5) { c.msg('Your arm gives out!', 'info', 'arm'); rangedRelease(c); } } } }
     if (!c.loaded) { c.reloadT -= dt; if (c.reloadT <= 0) { c.loaded = true; ev({ k: 'reloaded', id: c.id }); } }
     if (c.cd > 0) c.cd -= dt;
     if (c.wantCast) { if (w.ranged === 'wand') tryCast(c); else c.wantCast = false; }
@@ -739,6 +745,7 @@ function start(opts = {}) {
       if (st.type === 'farm_plot') { const d = Math.hypot(c.x - clamp(c.x, st.x - 0.6, st.x + 0.6), c.z - clamp(c.z, st.z - 0.6, st.z + 0.6)) + Math.hypot(st.x - c.x, st.z - c.z) * 0.05; if (d < 0.9) L.push({ k: 'plot', o: st, d: d + 0.3 }); }
       if (st.type === 'bed') { const b = st.boxes[0]; const d = Math.hypot(c.x - clamp(c.x, b.x0, b.x1), c.z - clamp(c.z, b.z0, b.z1)); if (d < 1.1) L.push({ k: 'bed', o: st, d }); }
     }
+    for (const a of W.chars.values()) { if (!a.alive || a.state !== 'active' || a === c) continue; const d = Math.hypot(a.x - c.x, a.z - c.z) - 0.3; if (d >= 1.4) continue; if (a.companion === c.name) L.push({ k: 'companion', o: a, d: d + 0.2 }); else if (a.ai instanceof TownCivAI && a.ai.role.job === 'trader' && !a.ai.inside) L.push({ k: 'jeweler', o: a, d: d + 0.2 }); }
     for (const a of W.chars.values()) { if (!a.settle || !a.alive || a.state !== 'active' || a.sleep) continue; const d = Math.hypot(a.x - c.x, a.z - c.z) - 0.3; if (d < 1.4) L.push({ k: 'settler', o: a, d: d + 0.2 }); }
     for (const a of W.chars.values()) { if (!a.sp || !a.alive || a.state !== 'active') continue; const d = Math.hypot(a.x - c.x, a.z - c.z) - a.rad; if (d < 1.7) L.push({ k: 'animal', o: a, d: d + 0.15 }); }
     if (!c.swim && !c.mount && invCount(c, 'bucket') > 0 && (S.waterDepth(c.x, c.z) > 0.05 || S.waterDepth(c.x + Math.sin(c.yaw) * 0.8, c.z + Math.cos(c.yaw) * 0.8) > 0.1)) L.push({ k: 'fill', o: null, d: 1.7 });
@@ -762,6 +769,8 @@ function start(opts = {}) {
     if (T.k === 'town_banner') return bannerInfo(c, T.o);
     if (T.k === 'pallet') return storeOp(c, { id: T.o.id, op: 'put', item: 'log' });
     if (T.k === 'settler') return settlerUse(c, T.o);
+    if (T.k === 'jeweler') return jeweler(c, T.o);
+    if (T.k === 'companion') { const ai = T.o.ai; ai.stay = !ai.stay; return c.msg(ai.stay ? `${T.o.name} will wait here.` : `${T.o.name} follows you.`, 'info'); }
     const it = T.o;
     if (it.type.startsWith('carcass_')) {
       const sp = it.type.slice(8), SP = SPECIES[sp];
@@ -1057,8 +1066,8 @@ function start(opts = {}) {
     if (!c.alive) return;
     if (m.op === 'eat' && Number.isInteger(m.idx)) eat(c, m.idx);
     else if (m.op === 'bandage') startBandage(c);
-    else if (m.op === 'equip' && Number.isInteger(m.idx)) equipFrom(c, m.idx);
-    else if (m.op === 'unequip' && c.equip[m.slot]) {
+    else if (m.op === 'equip' && Number.isInteger(m.idx)) { equipFrom(c, m.idx); applyRingHp(c); }
+    else if (m.op === 'unequip' && c.equip[m.slot]) { setTimeout(() => applyRingHp(c), 0);
       const id = c.equip[m.slot]; let ok = false;
       if (Number.isInteger(m.idx) && m.idx >= 0 && m.idx < c.inv.length && !c.inv[m.idx]) { c.inv[m.idx] = { id, n: 1 }; ok = true; } else ok = invAdd(c, id, 1) === 0;
       if (ok) { c.equip[m.slot] = null; c.c.st = 'idle'; lookChanged(c); } else c.msg('Inventory full.', 'info');
@@ -1432,6 +1441,8 @@ function start(opts = {}) {
   function socialOp(c, m) {
     const kind = KIND_NAME[m.kind];
     if (m.op === 'leave') return partyLeave(c.name);
+    if (m.op === 'recruit') { const n = W.chars.get(m.to); if (!n || Math.hypot(n.x - c.x, n.z - c.z) > 6) return; return recruit(c, n); }
+    if (m.op === 'dismiss') { const n = W.chars.get(m.to); if (!n || n.companion !== c.name) return; removeChar(n); return c.msg(`${n.name} heads back to town.`, 'info'); }
     if (!kind) return;
     if (m.op === 'invite') {
       const t = W.chars.get(m.to); if (!t || t.kind !== 'player' || !t.client || t === c || !t.alive) return; if (Math.hypot(t.x - c.x, t.z - c.z) > 8) return c.msg('Get closer first.', 'info');
@@ -1476,6 +1487,67 @@ function start(opts = {}) {
     for (const p of parties.values()) { const L = []; for (const n of p.members) { const c = playerNamed(n); L.push(c ? { name: n, id: c.id, x: r2(c.x), z: r2(c.z), hp: Math.round(c.hp / c.maxHp * 100), dead: !c.alive } : { name: n, off: 1 }); } for (const n of p.members) sendTo(n, { t: 'party', members: L }); }
     for (const t of new Set(trades.values())) { const A = playerNamed(t.a), B = playerNamed(t.b); if (!A || !B || !A.alive || !B.alive || Math.hypot(A.x - B.x, A.z - B.z) > 10) tradeClose(t, 'The trade was cancelled (too far apart).'); }
     for (const [k, d] of duels) if (d.until <= W.clock) { duels.delete(k); for (const n of k.split('|')) sendTo(n, { t: 'duel', with: k.split('|').find(x => x !== n), left: 0 }); }
+  }
+
+  /* ---------------- coins, rings, companions, bandit groups ---------------- */
+  const coinValue = c => invCount(c, 'gold_coin') + invCount(c, 'silver_coin') / 10;
+  function payGold(c, gold) {
+    if (coinValue(c) < gold) return false; let g = Math.min(gold, invCount(c, 'gold_coin')); invTake(c, 'gold_coin', g); let rest = gold - g;
+    if (rest > 0) { const sv = Math.ceil(rest * 10); invTake(c, 'silver_coin', sv); } c.youDirty = true; return true;
+  }
+  const TROPHIES = ['knight_sigil', 'minotaur_horn', 'giant_tooth', 'eye_lens', 'centaur_hoof'];
+  function jeweler(c, npc) {
+    const tr = TROPHIES.find(t => invCount(c, t) > 0); if (!tr) return c.msg(`${npc.name}: "Bring me a trophy from one of the boss camps and I'll make you a ring worth having."`, 'info', 'jew');
+    invTake(c, tr, 1); const w = tr === 'knight_sigil' ? [55, 30, 12, 3, 0] : [30, 32, 22, 12, 4]; let r = Math.random() * 100, tier = 0; for (; tier < 4 && r >= w[tier]; tier++) r -= w[tier];
+    const id = `ring_${tier}_${randi(1, 2e9)}`; const d = ITEMS[id]; if (invAdd(c, id, 1)) { const p = frontPos(c); spawnItem(id, p.x, 1, p.z, 0, 1, 0); }
+    c.youDirty = true; c.msg(`${npc.name} trades your ${ITEMS[tr].name.toLowerCase()} for a ${d.name}: ${S.describeRing(d.ring)}.`, 'good'); if (tier >= 3) broadcastMsg(`${c.name} got a ${d.name}!`, 'good');
+  }
+  const COMPANION_MAX = 2, RECRUIT_GOLD = 100;
+  const companionsOf = name => [...W.chars.values()].filter(m => m.companion === name && m.alive);
+  function companionsAssist(t, a) {
+    // when you are hit, your companions go after the attacker; when you hit something, they help
+    if (t.kind === 'player') for (const m of companionsOf(t.name)) if (a !== m && a.companion !== t.name) m.ai.target = a;
+    if (a.kind === 'player' && t.companion !== a.name) for (const m of companionsOf(a.name)) if (t !== m) m.ai.target = t;
+    if (t.companion && a.companion !== t.companion && a.name !== t.companion) t.ai.target = a;
+  }
+  class CompanionAI {
+    constructor(c, owner) { this.c = c; this.owner = owner; this.target = null; this.stay = false; this.scanT = 0; this.fighter = new FighterAI(c, { skill: 0.55, windup: 0.6, aggr: 1.1 }); }
+    onHit(a) { if (a && a.alive && a !== this.c && a.name !== this.owner && a.companion !== this.owner) this.target = a; }
+    onMaimed() { this.fighter.onMaimed(); }
+    update(dt) {
+      const c = this.c, o = playerNamed(this.owner); if (!o) { c.dx = c.dz = 0; return; }
+      const t = this.target; if (t && (!t.alive || !W.chars.has(t.id) || Math.hypot(t.x - o.x, t.z - o.z) > 22)) this.target = null;
+      this.scanT -= dt; if (!this.target && this.scanT <= 0) { this.scanT = 0.6; let best = null, bd = 9; for (const e of W.chars.values()) { if (!e.alive || e === c) continue; const hostile = (e.team === 'bandit' && !e.companion) || (e.sp === 'lion' && !e.owner && e.ai && e.ai.target && (e.ai.target === o || e.ai.target === c)); if (!hostile) continue; const d = Math.hypot(e.x - c.x, e.z - c.z); if (d < bd) { bd = d; best = e; } } this.target = best; }
+      if (this.target) { const f = this.fighter; f.target = this.target; f.re = 1; f.update(dt); return; }
+      setBlock(c, false); const d = Math.hypot(o.x - c.x, o.z - c.z);
+      if (d > 40) { const p = spawnPoint(o.x, o.z, 1.5, 3); c.x = p.x; c.z = p.z; ev({ k: 'tp', id: c.id }); return; }
+      if (!this.stay && d > 3) { pathSteer(c, this, o.x, o.z, d > 8 ? 4.3 : 2.2); c.faceYaw = Math.atan2(c.dx, c.dz); } else { c.dx = c.dz = 0; }
+    }
+  }
+  function spawnCompanion(owner, cm) {
+    const p = spawnPoint(owner.x, owner.z, 1.5, 3); const c = new Char({ kind: 'civ', name: cm.name, team: 'civ', x: p.x, z: p.z, hp: 110, app: cm.app, equip: { main: 'spear', chest: 'jerkin', head: 'cap_leather', legs: 'pants_leather', feet: 'boots' } });
+    c.companion = owner.name; c.armed = true; c.ai = new CompanionAI(c, owner.name); addChar(c); return c;
+  }
+  function recruit(c, npc) {
+    if (!npc || !npc.alive || !(npc.ai instanceof TownCivAI)) return c.msg('Only townsfolk can be recruited.', 'info');
+    if (companionsOf(c.name).length >= COMPANION_MAX) return c.msg(`You can lead at most ${COMPANION_MAX} companions.`, 'info');
+    if (!payGold(c, RECRUIT_GOLD)) return c.msg(`Recruiting costs ${RECRUIT_GOLD} gold (10 silver count as 1 gold). You have ${Math.floor(coinValue(c))}.`, 'info');
+    const role = (W.roles || []).find(r => r.id === npc.id); if (role) { role.id = 0; role.respawnAt = W.clock + 120; }
+    const cm = { name: npc.name, app: npc.app }; removeChar(npc); spawnCompanion(c, cm); c.msg(`${cm.name} joins you as a companion. F on them: stay or follow.`, 'good');
+  }
+  function companionDied(t) { const own = playerNamed(t.companion); if (own) own.msg(`${t.name}, your companion, has died.`, 'bad'); }
+  function saveCompanions(name) { const L = companionsOf(name); if (W.profiles[name]) W.profiles[name].companions = L.map(m => ({ name: m.name, app: m.app })); for (const m of L) removeChar(m); }
+  // bandit groups roam the wilds and come back elsewhere after they are wiped out
+  const BANDS = 3; const bands = [];
+  function stepBands() {
+    for (let i = 0; i < BANDS; i++) {
+      const b = bands[i] || (bands[i] = { ids: [], respawnAt: W.clock + i * 30 }); const alive = b.ids.filter(id => { const m = W.chars.get(id); return m && m.alive; });
+      if (alive.length) continue; if (b.ids.length) { b.ids = []; b.respawnAt = W.clock + 300; } if (W.clock < b.respawnAt) continue;
+      let spot = null; for (let k = 0; k < 40 && !spot; k++) { const a = rand(0, 6.28), d = rand(55, HALF - 15); const x = Math.cos(a) * d, z = Math.sin(a) * d; if (freeAt(x, z) === null) continue; let ok = true; for (const c of W.chars.values()) if (c.kind === 'player' && Math.hypot(c.x - x, c.z - z) < 45) ok = false; for (const p of W.pois || []) if (Math.hypot(p.x - x, p.z - z) < 30) ok = false; for (const st of W.structs.values()) if (st.type === 'town_banner' && Math.hypot(st.x - x, st.z - z) < 40) ok = false; if (ok) spot = { x, z }; }
+      if (!spot) { b.respawnAt = W.clock + 20; continue; }
+      const route = []; for (let k = 0; k < 4; k++) { const p = spawnPoint(spot.x + rand(-22, 22), spot.z + rand(-22, 22), 0, 3); route.push([p.x, p.z]); }
+      for (const kind of ['bandit', 'bandit', 'archer', Math.random() < 0.5 ? 'bandit' : 'mage']) { const p = spawnPoint(spot.x, spot.z, 1, 4); const m = spawnNpc(kind, p.x, p.z, { post: [spot.x, spot.z, 0], route }); m.ai.range = 15; m.ai.leash = 45; b.ids.push(m.id); }
+    }
   }
 
   /* ---------------- boss camps ---------------- */
@@ -1561,7 +1633,7 @@ function start(opts = {}) {
   function poiBossDied(poi, killer) {
     poi.state = 'open'; poi.respawnAt = W.clock + BOSS_RESPAWN; ev({ k: 'poi', p: poiOut(poi) });
     const C = S.CAMPS[poi.type], drop = C.drop || SPECIES[C.boss].drop; const loot = [{ id: drop, n: 1 }];
-    const pool = S.KITS.weapons.concat(S.KITS.armor); for (let i = 0; i < 3; i++) loot.push({ id: pick(pool), n: 1 }); loot.push({ id: 'iron_bar', n: randi(3, 7) }); if (poi.type !== 'knight') loot.push({ id: pick(['rabbit_stew', 'vegetable_soup', 'bandage']), n: 2 });
+    const pool = S.KITS.weapons.concat(S.KITS.armor); for (let i = 0; i < 3; i++) loot.push({ id: pick(pool), n: 1 }); loot.push({ id: 'iron_bar', n: randi(3, 7) }); loot.push({ id: 'gold_coin', n: randi(20, 40) }); if (poi.type !== 'knight') loot.push({ id: pick(['rabbit_stew', 'vegetable_soup', 'bandage']), n: 2 });
     const ch = spawnItem('bag', poi.x, 0.3, poi.z, 0, 0, 0, null, true); ch.inv = loot; ch.chest = true; ch.label = C.name; ch.life = CHEST_LIFE; ch.ownerName = ''; ch.owner = ''; ch.ry = 0; W.events = W.events.filter(e => !(e.k === 'item' && e.i.id === ch.id)); ev({ k: 'item', i: itemOut(ch) });
     nearbyMsg(poi.x, poi.z, 40, `The chest at the ${C.name.toLowerCase()} is unlocked!`, 'good');
   }
@@ -1774,7 +1846,7 @@ function start(opts = {}) {
     if (!prof && W.beds[cl.name]) { const b = W.structs.get(W.beds[cl.name]); if (b && b.built && b.type === 'bed') { const fx = -Math.cos(b.rot), fz = Math.sin(b.rot); for (const sd of [1, -1]) { const x = b.x + fx * 0.95 * sd, z = b.z + fz * 0.95 * sd; if (freeAt(x, z) !== null) { p = { x, z }; break; } } } else delete W.beds[cl.name]; }
     const c = new Char({ kind: 'player', name: cl.name, team: 'player', x: p.x, z: p.z, hp: 130, app: cl.app });
     if (prof) { c.inv = prof.inv.slice(0, INV_SIZE); while (c.inv.length < INV_SIZE) c.inv.push(null); Object.assign(c.equip, prof.equip); c.carry = prof.carry && prof.carry.type === 'log' ? prof.carry : null; if (prof.carry && prof.carry.type === 'branch') invAdd(c, 'branch', prof.carry.n); c.hp = Math.max(30, prof.hp || 130); }
-    c.client = cl; c.admin = !!cl.admin; cl.charId = c.id; addChar(c); send(cl, youOut(c)); return c;
+    c.client = cl; c.admin = !!cl.admin; cl.charId = c.id; addChar(c); applyRingHp(c); send(cl, youOut(c)); if (prof && prof.companions) for (const cm of prof.companions) spawnCompanion(c, cm); return c;
   }
   function welcome(cl) {
     const chars = [...W.chars.values()].map(c => c.lookOut());
@@ -1951,7 +2023,7 @@ function start(opts = {}) {
       moveChar(c, dt);
       if (c.roll) { c.roll.t += dt; if (c.roll.t >= ROLL.dur || c.state !== 'active') c.roll = null; }
       if (c.state === 'active' && c.frozenT <= 0 && !c.sp) updateCombat(c, dt);
-      if (c.manaDelay > 0) c.manaDelay -= dt; else if (c.mana < MANA.max) c.mana = Math.min(MANA.max, c.mana + MANA.regen * dt);
+      if (c.manaDelay > 0) c.manaDelay -= dt; else if (c.mana < MANA.max) c.mana = Math.min(MANA.max, c.mana + MANA.regen * (1 + ((ringOf(c) || {}).mana || 0)) * dt);
       if (c.band) {
         c.band.t += dt;
         if (c.state !== 'active' || c.roll || c.climb || c.c.st === 'windup' || c.c.st === 'strike') c.band = null;
@@ -1961,7 +2033,7 @@ function start(opts = {}) {
       const moving = Math.hypot(c.vx, c.vz) > 3.4;
       if (c.client && c.inp.run && moving && !c.crouch && c.sta > 0 && c.state === 'active') { c.sta = Math.max(0, c.sta - STA.sprint * dt); c.staDelay = 0.5; }
       else if (c.staDelay > 0) c.staDelay -= dt;
-      else if (c.sta < STA.max) c.sta = Math.min(STA.max, c.sta + (c.c.st === 'block' ? STA.regenBlock : STA.regen) * (c.buff ? 1 + c.buff.sta : 1) * dt);
+      else if (c.sta < STA.max) c.sta = Math.min(STA.max, c.sta + (c.c.st === 'block' ? STA.regenBlock : STA.regen) * (c.buff ? 1 + c.buff.sta : 1) * (1 + ((ringOf(c) || {}).sta || 0)) * dt);
       if (c.buff) stepBuff(c, dt);
       if (!c.climb && !c.mount) {
         const depth = S.waterDepth(c.x, c.z), wasSwim = c.swim; c.swim = depth > S.SWIM_DEPTH && c.alive;
@@ -1991,7 +2063,7 @@ function start(opts = {}) {
     }
     stepTrees(dt); stepItems(dt); stepStructs(dt); stepProjectiles(dt);
     if (tickN % 30 === 0) { stepPlants(); stepRocks(); stepFarms(1); }
-    if (tickN % 60 === 1) { townPopulate(); stepSettlements(); stepPOIs(); }
+    if (tickN % 60 === 1) { townPopulate(); stepSettlements(); stepPOIs(); stepBands(); }
     if (tickN % 30 === 7) partySync();
     stepRings();
     if (tickN % 600 === 7) wildlifePopulate(false);
@@ -2042,7 +2114,7 @@ function start(opts = {}) {
     ws.on('close', () => {
       clients.delete(cl); if (!cl.joined) return;
       const c = W.chars.get(cl.charId);
-      if (c && c.alive) { W.profiles[cl.name] = { inv: c.inv, equip: c.equip, carry: c.carry, x: c.x, z: c.z, hp: c.hp }; removeChar(c); }
+      if (c && c.alive) { W.profiles[cl.name] = { inv: c.inv, equip: c.equip, carry: c.carry, x: c.x, z: c.z, hp: Math.min(c.hp, c.maxHp - (c.ringHp || 0)) }; saveCompanions(cl.name); removeChar(c); }
       else if (c) c.client = null;
       broadcastMsg(`${cl.name} left`, 'info'); log(`${cl.name} left`); socialLeft(cl.name);
     });

@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 15;
+  const PROTOCOL = 16;
   const INV_SIZE = 24;
   const HALF = 150;           // world is 300 x 300 m
   const SPAWN_R = 12;         // clear area around the origin
@@ -114,7 +114,7 @@
     wand_force: { ranged: 'wand', spell: 'force', cd: 1.1, mana: 15, speed: 1, dmg: 6, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 }
   };
   /* Everything that can sit in an inventory slot */
-  const ITEMS = {
+  const ITEMS0 = {
     stone: { name: 'Stone', stack: 20, kind: 'res' },
     stone_axe: { name: 'Stone Axe', slot: 'main', stack: 1, kind: 'tool' },
     stone_pick: { name: 'Stone Pickaxe', slot: 'main', stack: 1, kind: 'tool' },
@@ -159,6 +159,7 @@
     dried_mushroom: { name: 'Dried Mushrooms', stack: 10, kind: 'food', food: 10, buff: { hp: 0.2, t: 420 } },
     cauldron: { name: 'Cauldron', stack: 1, kind: 'res' },
     iron_rod: { name: 'Iron Rod', stack: 40, kind: 'res' },
+    gold_coin: { name: 'Gold Coin', stack: 999, kind: 'res' }, silver_coin: { name: 'Silver Coin', stack: 999, kind: 'res' },
     arrow_crude: { name: 'Crude Arrow', stack: 50, kind: 'ammo' }, arrow_feather: { name: 'Fletched Arrow', stack: 50, kind: 'ammo' }, arrow_iron: { name: 'Iron Arrow', stack: 50, kind: 'ammo' },
     bolt_crude: { name: 'Crude Bolt', stack: 50, kind: 'ammo' }, bolt_feather: { name: 'Fletched Bolt', stack: 50, kind: 'ammo' }, bolt_iron: { name: 'Iron Bolt', stack: 50, kind: 'ammo' },
     minotaur_horn: { name: 'Minotaur Horn', stack: 5, kind: 'res', trophy: true }, giant_tooth: { name: "Giant's Tooth", stack: 5, kind: 'res', trophy: true },
@@ -207,6 +208,16 @@
     tunic_teal: { name: 'Tunic', slot: 'chest', stack: 1, kind: 'wear', armor: { torso: 0.02 }, color: 0x2f5f6f },
     tunic_grey: { name: 'Tunic', slot: 'chest', stack: 1, kind: 'wear', armor: { torso: 0.02 }, color: 0x666a72 }
   };
+  /* rings: the id carries the tier and a seed, so every ring rolls the same stats on server and client */
+  const RING_TIERS = [{ name: 'Common', n: 1, k: 1, col: 0xb8b8b8 }, { name: 'Uncommon', n: 2, k: 1.15, col: 0x6ac46a }, { name: 'Rare', n: 3, k: 1.35, col: 0x5a8ae8 }, { name: 'Epic', n: 3, k: 1.75, col: 0xa85ae0 }, { name: 'Legendary', n: 4, k: 2.3, col: 0xf0a030 }];
+  const RING_STATS = { dmg: { name: 'damage', base: 0.05, noun: 'Fury' }, atk: { name: 'attack speed', base: 0.05, noun: 'Haste' }, draw: { name: 'draw speed', base: 0.08, noun: 'the Archer' }, sta: { name: 'stamina regen', base: 0.1, noun: 'Endurance' }, hp: { name: 'max health', base: 8, flat: true, noun: 'Vigor' }, mana: { name: 'mana regen', base: 0.12, noun: 'the Mage' }, def: { name: 'less damage taken', base: 0.04, noun: 'Warding' } };
+  function ringDef(id) {
+    const m = /^ring_(\d)_(\d+)$/.exec(id); if (!m) return undefined; const T = RING_TIERS[+m[1]] || RING_TIERS[0], R = rng(+m[2]); const keys = Object.keys(RING_STATS), stats = {};
+    for (let i = 0; i < T.n; i++) { let k; do k = keys[Math.floor(R() * keys.length)]; while (stats[k] !== undefined); const S = RING_STATS[k]; const v = S.base * T.k * (0.7 + R() * 0.6); stats[k] = S.flat ? Math.round(v) : Math.round(v * 100) / 100; }
+    const first = Object.keys(stats)[0]; return { name: `${T.name} ${['Band', 'Ring', 'Signet', 'Loop'][Math.floor(R() * 4)]} of ${RING_STATS[first].noun}`, slot: 'ring', stack: 1, kind: 'wear', armor: {}, ring: { tier: +m[1], stats } };
+  }
+  const describeRing = r => Object.entries(r.stats).map(([k, v]) => RING_STATS[k].flat ? `+${v} ${RING_STATS[k].name}` : `+${Math.round(v * 100)}% ${RING_STATS[k].name}`).join(', ');
+  const ITEMS = new Proxy(ITEMS0, { get(t, k) { if (k in t) return t[k]; if (typeof k === 'string' && k.startsWith('ring_')) { const d = ringDef(k); if (d) t[k] = d; return d; } return undefined; }, has(t, k) { return k in t || (typeof k === 'string' && !!ringDef(k)); } });
   const KITS = {
     weapons: ['sword', 'dagger', 'axe', 'mace', 'club', 'greatsword', 'warhammer', 'execaxe', 'spear', 'shortbow', 'longbow', 'crossbow', 'arbalest', 'wand_fire', 'wand_frost', 'wand_storm', 'wand_force', 'wand_heal', 'shield_round', 'shield_kite'],
     supplies: [['bandage', 10], ['berries', 10], ['carrot_cooked', 5]],
@@ -513,7 +524,7 @@
   }
   /* roll distance travelled at progress u (ease-out) */
   const rollSpeed = u => ROLL.dist * 2 * (1 - u) / ROLL.dur;
-  const SLOTS = ['head', 'chest', 'legs', 'feet', 'hands', 'back', 'main', 'off'];
+  const SLOTS = ['head', 'chest', 'legs', 'feet', 'hands', 'back', 'main', 'off', 'ring'];
 
   /* Trees */
   const TREE_TYPES = {
@@ -633,7 +644,7 @@
     return { trees, rocks, items, plants, nextId: id };
   }
 
-  const SHARED = { PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, CROPS, FARM, footprint, SETTLE, AMMO, BOW, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

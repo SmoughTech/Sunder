@@ -282,7 +282,7 @@ class Character {
     J.shL.copy(J.neck).addScaledVector(tu, -0.065).addScaledVector(rT, -0.19);
     J.shR.copy(J.neck).addScaledVector(tu, -0.065).addScaledVector(rT, 0.19);
     J.sternum.copy(J.pelvis).addScaledVector(tu, 0.3).addScaledVector(fT, 0.12);
-    J.hipL.copy(J.pelvis).addScaledVector(r, -0.1); J.hipR.copy(J.pelvis).addScaledVector(r, 0.1);
+    { const hr2 = (SP && SP.kR) || r; J.hipL.copy(J.pelvis).addScaledVector(hr2, -0.1); J.hipR.copy(J.pelvis).addScaledVector(hr2, 0.1); }
     const hu = _ph.copy(tu).addScaledVector(fT, this.cower ? 0.5 : 0).normalize();
     const hf = _phf.copy(f).multiplyScalar(0.6).addScaledVector(fT, 0.4); hf.addScaledVector(hu, -hf.dot(hu)).normalize();
     J.headTop.copy(J.neck).addScaledVector(hu, 0.27); J.face.copy(J.neck).addScaledVector(hu, 0.15).addScaledVector(hf, 0.12);
@@ -295,7 +295,7 @@ class Character {
       if (!L && this.kickT >= 0) { kick = Math.sin(Math.PI * clamp(this.kickT / 0.42, 0, 1)); tx = lerp(tx, this.pos.x + f.x * 0.74, kick); tz = lerp(tz, this.pos.z + f.z * 0.74, kick); ty = lerp(ty, 0.62, kick); }
       if ((this.airY || 0) > 0.03 && !SP) { tx = this.pos.x + r.x * ft.side * 0.12 + f.x * (L ? 0.08 : -0.04); tz = this.pos.z + r.z * ft.side * 0.12 + f.z * (L ? 0.08 : -0.04); ty = 0.075 + this.airY * 0.9 + 0.13 + G0; ft.cur.set(tx, 0, tz); ft.t = 1; ft.lift = 0; }
       if (SP) { const q = L ? SP.ftL : SP.ftR; tx = q.x; ty = q.y; tz = q.z; ft.cur.set(tx, 0, tz); ft.t = 1; ft.lift = 0; }
-      _pt.set(tx, ty, tz); if (SP) _pp.copy(SP.knee).addScaledVector(r, ft.side * 0.15); else _pp.copy(f).addScaledVector(r, ft.side * 0.15).addScaledVector(UP, 0.1);
+      _pt.set(tx, ty, tz); if (SP) _pp.copy(SP.knee).addScaledVector(SP.kR || r, ft.side * (SP.kOut || 0.15)); else _pp.copy(f).addScaledVector(r, ft.side * 0.15).addScaledVector(UP, 0.1);
       ik2(hip, _pt, 0.41, 0.41, _pp, kn, an);
       const ff = _pff.copy(f).addScaledVector(r, ft.side * 0.18).normalize();
       to.copy(an).addScaledVector(ff, 0.17).addScaledVector(UP, -0.045 - ft.lift * 0.25 + kick * 0.12);
@@ -340,11 +340,11 @@ class Character {
   }
   ridePose() {
     const o = this._rip || (this._rip = { pel: new V3(), tu: new V3(), ftL: new V3(), ftR: new V3(), haL: new V3(), haR: new V3(), knee: new V3(), hw: 1 });
-    const h = this.mountC; h.saddle(o.pel); o.pel.y += 0.03; const hf = _cD.set(Math.sin(h.rYaw), 0, Math.cos(h.rYaw)), hr = _cR.set(-hf.z, 0, hf.x);
+    const h = this.mountC; h.saddle(o.pel); const hf = _cD.set(Math.sin(h.rYaw), 0, Math.cos(h.rYaw)), hr = _cR.set(-hf.z, 0, hf.x);
     o.tu.copy(UP).addScaledVector(hf, 0.05 + 0.14 * clamp((h.speed || 0) / 8, 0, 1)).normalize();
-    for (const [q, sd] of [[o.ftL, -1], [o.ftR, 1]]) q.copy(o.pel).addScaledVector(hr, sd * 0.31).addScaledVector(UP, -0.6).addScaledVector(hf, 0.12);
+    const bw = (h.D && h.D.bw || 0.3) + 0.13; for (const [q, sd] of [[o.ftL, -1], [o.ftR, 1]]) q.copy(o.pel).addScaledVector(hr, sd * bw).addScaledVector(UP, -0.66).addScaledVector(hf, 0.1);
     o.haL.copy(o.pel).addScaledVector(hf, 0.42).addScaledVector(UP, 0.3).addScaledVector(hr, -0.1); o.haR.copy(o.pel).addScaledVector(hf, 0.42).addScaledVector(UP, 0.3).addScaledVector(hr, 0.1);
-    o.hw = this.armed === false ? 1 : 0; o.knee.copy(hf).addScaledVector(UP, 0.3); return o;
+    o.hw = this.armed === false ? 1 : 0; o.knee.copy(hf).addScaledVector(UP, 0.3); o.kOut = 1.0; (o.kR || (o.kR = new V3())).copy(hr); return o;
   }
   swimPose(f, r) {
     const o = this._swp || (this._swp = { pel: new V3(), tu: new V3(), ftL: new V3(), ftR: new V3(), haL: new V3(), haR: new V3(), knee: new V3(), hw: 1 });

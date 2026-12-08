@@ -26,7 +26,7 @@ const Plants = {
     const p = { id, type, x, z, ripe: !!ripe, idx, M: new THREE.Matrix4().compose(new V3(x, GH(x, z) - 0.02, z), q, new V3(k, k, k)) };
     this.map.set(id, p); this.apply(p); for (const m of this.inst[type]) m.count = this.counts[type];
   },
-  remove(id) { const p = this.map.get(id); if (!p) return; for (const m of this.inst[p.type]) { m.setMatrixAt(p.idx, ZERO_M); m.instanceMatrix.needsUpdate = true; } (this.free[p.type] || (this.free[p.type] = [])).push(p.idx); this.map.delete(id); },
+  remove(id) { Chunks.kill(2, id); const p = this.map.get(id); if (!p) return; for (const m of this.inst[p.type]) { m.setMatrixAt(p.idx, ZERO_M); m.instanceMatrix.needsUpdate = true; } (this.free[p.type] || (this.free[p.type] = [])).push(p.idx); this.map.delete(id); },
   apply(p) { const parts = this.parts[p.type], inst = this.inst[p.type]; for (let i = 0; i < parts.length; i++) { inst[i].setMatrixAt(p.idx, (!parts[i].ripe || p.ripe) ? p.M : ZERO_M); inst[i].instanceMatrix.needsUpdate = true; } },
   set(r) { const p = this.map.get(r[0]); if (!p) return; p.ripe = !!r[4]; this.apply(p); },
   nearest(x, z, rad) { let best = null, bd = rad; for (const p of this.map.values()) { if (!p.ripe) continue; const d = Math.abs(p.x - x) + Math.abs(p.z - z); if (d > rad * 1.5) continue; const dd = Math.hypot(p.x - x, p.z - z); if (dd < bd) { bd = dd; best = p; } } return best; }

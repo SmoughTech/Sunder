@@ -1722,7 +1722,7 @@ class Character {
     J.shL.copy(J.neck).addScaledVector(tu, -0.065).addScaledVector(rT, -0.19);
     J.shR.copy(J.neck).addScaledVector(tu, -0.065).addScaledVector(rT, 0.19);
     J.sternum.copy(J.pelvis).addScaledVector(tu, 0.3).addScaledVector(fT, 0.12);
-    J.hipL.copy(J.pelvis).addScaledVector(r, -0.1); J.hipR.copy(J.pelvis).addScaledVector(r, 0.1);
+    { const hr2 = (SP && SP.kR) || r; J.hipL.copy(J.pelvis).addScaledVector(hr2, -0.1); J.hipR.copy(J.pelvis).addScaledVector(hr2, 0.1); }
     const hu = _ph.copy(tu).addScaledVector(fT, this.cower ? 0.5 : 0).normalize();
     const hf = _phf.copy(f).multiplyScalar(0.6).addScaledVector(fT, 0.4); hf.addScaledVector(hu, -hf.dot(hu)).normalize();
     J.headTop.copy(J.neck).addScaledVector(hu, 0.27); J.face.copy(J.neck).addScaledVector(hu, 0.15).addScaledVector(hf, 0.12);
@@ -1735,7 +1735,7 @@ class Character {
       if (!L && this.kickT >= 0) { kick = Math.sin(Math.PI * clamp(this.kickT / 0.42, 0, 1)); tx = lerp(tx, this.pos.x + f.x * 0.74, kick); tz = lerp(tz, this.pos.z + f.z * 0.74, kick); ty = lerp(ty, 0.62, kick); }
       if ((this.airY || 0) > 0.03 && !SP) { tx = this.pos.x + r.x * ft.side * 0.12 + f.x * (L ? 0.08 : -0.04); tz = this.pos.z + r.z * ft.side * 0.12 + f.z * (L ? 0.08 : -0.04); ty = 0.075 + this.airY * 0.9 + 0.13 + G0; ft.cur.set(tx, 0, tz); ft.t = 1; ft.lift = 0; }
       if (SP) { const q = L ? SP.ftL : SP.ftR; tx = q.x; ty = q.y; tz = q.z; ft.cur.set(tx, 0, tz); ft.t = 1; ft.lift = 0; }
-      _pt.set(tx, ty, tz); if (SP) _pp.copy(SP.knee).addScaledVector(r, ft.side * 0.15); else _pp.copy(f).addScaledVector(r, ft.side * 0.15).addScaledVector(UP, 0.1);
+      _pt.set(tx, ty, tz); if (SP) _pp.copy(SP.knee).addScaledVector(SP.kR || r, ft.side * (SP.kOut || 0.15)); else _pp.copy(f).addScaledVector(r, ft.side * 0.15).addScaledVector(UP, 0.1);
       ik2(hip, _pt, 0.41, 0.41, _pp, kn, an);
       const ff = _pff.copy(f).addScaledVector(r, ft.side * 0.18).normalize();
       to.copy(an).addScaledVector(ff, 0.17).addScaledVector(UP, -0.045 - ft.lift * 0.25 + kick * 0.12);
@@ -1780,11 +1780,11 @@ class Character {
   }
   ridePose() {
     const o = this._rip || (this._rip = { pel: new V3(), tu: new V3(), ftL: new V3(), ftR: new V3(), haL: new V3(), haR: new V3(), knee: new V3(), hw: 1 });
-    const h = this.mountC; h.saddle(o.pel); o.pel.y += 0.03; const hf = _cD.set(Math.sin(h.rYaw), 0, Math.cos(h.rYaw)), hr = _cR.set(-hf.z, 0, hf.x);
+    const h = this.mountC; h.saddle(o.pel); const hf = _cD.set(Math.sin(h.rYaw), 0, Math.cos(h.rYaw)), hr = _cR.set(-hf.z, 0, hf.x);
     o.tu.copy(UP).addScaledVector(hf, 0.05 + 0.14 * clamp((h.speed || 0) / 8, 0, 1)).normalize();
-    for (const [q, sd] of [[o.ftL, -1], [o.ftR, 1]]) q.copy(o.pel).addScaledVector(hr, sd * 0.31).addScaledVector(UP, -0.6).addScaledVector(hf, 0.12);
+    const bw = (h.D && h.D.bw || 0.3) + 0.13; for (const [q, sd] of [[o.ftL, -1], [o.ftR, 1]]) q.copy(o.pel).addScaledVector(hr, sd * bw).addScaledVector(UP, -0.66).addScaledVector(hf, 0.1);
     o.haL.copy(o.pel).addScaledVector(hf, 0.42).addScaledVector(UP, 0.3).addScaledVector(hr, -0.1); o.haR.copy(o.pel).addScaledVector(hf, 0.42).addScaledVector(UP, 0.3).addScaledVector(hr, 0.1);
-    o.hw = this.armed === false ? 1 : 0; o.knee.copy(hf).addScaledVector(UP, 0.3); return o;
+    o.hw = this.armed === false ? 1 : 0; o.knee.copy(hf).addScaledVector(UP, 0.3); o.kOut = 1.0; (o.kR || (o.kR = new V3())).copy(hr); return o;
   }
   swimPose(f, r) {
     const o = this._swp || (this._swp = { pel: new V3(), tu: new V3(), ftL: new V3(), ftR: new V3(), haL: new V3(), haR: new V3(), knee: new V3(), hw: 1 });
@@ -2328,7 +2328,7 @@ class Beast {
     }
   }
   /* world-space saddle point and forward for riders */
-  saddle(out) { const D = this.D; return this.root.localToWorld(out.set(0, D.back + D.bh * 0.85 + this.y, -0.08)); }
+  saddle(out) { const D = this.D; this.root.updateMatrixWorld(); return this.root.localToWorld(out.set(0, D.back + D.bh + 0.13 + this.y, -0.06)); }
   get fwd() { return _bQ.set(Math.sin(this.rYaw), 0, Math.cos(this.rYaw)); }
   netUpdate(dt) {
     if (this.gone) return;
@@ -2775,8 +2775,7 @@ const Trees = {
     t.col = Col.add({ x: t.x, z: t.z, r: t.r, h: GH(t.x, t.z) + 8, tree: t });
     this.map.set(t.id, t); this.apply(t);
   },
-  remove(id) {
-    const t = this.map.get(id); if (!t) return; if (this.faded.has(id)) { scene.remove(this.faded.get(id).g); this.faded.delete(id); }
+  remove(id) { Chunks.kill(0, id);     const t = this.map.get(id); if (!t) return; if (this.faded.has(id)) { scene.remove(this.faded.get(id).g); this.faded.delete(id); }
     this.dropGroup(t); if (t.col) Col.remove(t.col); for (const m of this.inst[t.type]) { m.setMatrixAt(t.idx, ZERO_M); m.instanceMatrix.needsUpdate = true; } this.free[t.type].push(t.idx); this.map.delete(id);
   },
   fadeMats: {}, faded: new Map(),
@@ -2869,13 +2868,31 @@ const Rocks = {
     this.mesh.count = this.n; this.mesh.instanceMatrix.needsUpdate = true; if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
   },
   load(list) { this.clear(); for (const d of list) this.add(d); },
-  remove(id) { const r = this.map.get(id); if (!r) return; this.mesh.setMatrixAt(r.idx, ZERO_M); this.mesh.instanceMatrix.needsUpdate = true; Col.remove(r.col); this.map.delete(id); this.free.push(r.idx); }
+  remove(id) { Chunks.kill(1, id); const r = this.map.get(id); if (!r) return; this.mesh.setMatrixAt(r.idx, ZERO_M); this.mesh.instanceMatrix.needsUpdate = true; Col.remove(r.col); this.map.delete(id); this.free.push(r.idx); }
 };
 
 /* ---------- ground items ---------- */
+/* ---------- loose stones and branches lying on the ground: drawn instanced, a couple of draw calls for thousands ---------- */
+const Litter = {
+  types: new Set(['stone', 'branch']), kinds: {}, _m: new THREE.Matrix4(),
+  kind(id) {
+    let k = this.kinds[id]; if (k) return k; const cap = id === 'stone' ? 4000 : 2500;
+    const proto = buildItemModel(id); proto.updateMatrixWorld(true); const parts = [];
+    proto.traverse(o => { if (!o.isMesh) return; const m = new THREE.InstancedMesh(o.geometry, o.material, cap); m.count = 0; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; scene.add(m); parts.push({ mesh: m, local: new THREE.Matrix4().copy(o.matrixWorld) }); });
+    return (this.kinds[id] = { parts, n: 0, cap, free: [] });
+  },
+  add(id) { const k = this.kind(id); const idx = k.free.length ? k.free.pop() : k.n < k.cap ? k.n++ : -1; if (idx >= 0) for (const p of k.parts) p.mesh.count = k.n; return idx; },
+  set(id, idx, M) { const k = this.kinds[id]; for (const p of k.parts) { p.mesh.setMatrixAt(idx, this._m.multiplyMatrices(M, p.local)); p.mesh.instanceMatrix.needsUpdate = true; } },
+  free(id, idx) { const k = this.kinds[id]; if (!k) return; for (const p of k.parts) { p.mesh.setMatrixAt(idx, ZERO_M); p.mesh.instanceMatrix.needsUpdate = true; } k.free.push(idx); },
+  clear() { for (const id in this.kinds) { const k = this.kinds[id]; k.n = 0; k.free.length = 0; for (const p of k.parts) p.mesh.count = 0; } }
+};
 const Items = {
-  map: new Map(),
-  clear() { for (const it of this.map.values()) { scene.remove(it.obj); if (it.ring) scene.remove(it.ring); } this.map.clear(); },
+  map: new Map(), protos: new Map(),
+  /* one built model per item type, cloned after that (clones share geometry and materials) */
+  model(id) { let p = this.protos.get(id); if (!p) { p = buildItemModel(id); p.traverse(o => { if (o.isMesh) o.castShadow = true; }); this.protos.set(id, p); } if (typeof p.clone !== 'function') { const o = buildItemModel(id); o.traverse(m => { if (m.isMesh) m.castShadow = true; }); return o; } const o = p.clone(); o.userData = { ...p.userData }; return o; },
+  clear() { for (const it of this.map.values()) { if (it.lit == null) scene.remove(it.obj); if (it.ring) scene.remove(it.ring); } this.map.clear(); Litter.clear(); },
+  /* a lying stone or branch that starts moving gets a real model again */
+  unlit(it) { if (it.lit == null) return; Litter.free(it.type, it.lit); it.lit = null; const o = this.model(it.type), q = it.obj; o.position.copy(q.position); o.rotation.copy(q.rotation); scene.add(o); it.obj = o; },
   drawRing(it, f) {
     const x = it.ringCv.getContext('2d'); x.clearRect(0, 0, 64, 64);
     x.lineWidth = 8; x.strokeStyle = 'rgba(10,8,6,0.6)'; x.beginPath(); x.arc(32, 32, 23, 0, Math.PI * 2); x.stroke();
@@ -2884,12 +2901,14 @@ const Items = {
   },
   set(d) {
     let it = this.map.get(d.id);
-    if (!it) { const obj = d.st ? stuckAmmoModel(d.type, d.st) : buildItemModel(d.chest ? 'chest' : d.purse ? 'purse' : d.type === 'log' && d.wood ? 'log_' + d.wood : d.type); obj.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(obj); it = { id: d.id, type: d.type, obj, tx: d.x, ty: d.y, tz: d.z }; this.map.set(d.id, it); obj.position.set(d.x, d.y, d.z); }
+    if (!it && d.rest && !d.st && !d.chest && !d.purse && !d.wood && d.dl === undefined && Litter.types.has(d.type)) { const idx = Litter.add(d.type); if (idx >= 0) { it = { id: d.id, type: d.type, obj: new THREE.Object3D(), tx: d.x, ty: d.y, tz: d.z, lit: idx }; this.map.set(d.id, it); } }
+    if (!it) { const obj = d.st ? stuckAmmoModel(d.type, d.st) : this.model(d.chest ? 'chest' : d.purse ? 'purse' : d.type === 'log' && d.wood ? 'log_' + d.wood : d.type); if (d.st) obj.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(obj); it = { id: d.id, type: d.type, obj, tx: d.x, ty: d.y, tz: d.z }; this.map.set(d.id, it); obj.position.set(d.x, d.y, d.z); }
     it.tx = d.x; it.ty = d.y; it.tz = d.z; it.rest = !!d.rest; it.owner = d.owner; it.ry = d.ry || 0; if (d.inv) it.inv = d.inv; it.chest = !!d.chest; it.label = d.label; it.crime = !!d.crime; it.purse = !!d.purse; if (UI.lootOpen) UI.renderLoot();
     if (d.type === 'bag' && d.dl !== undefined) {
       it.expire = performance.now() / 1000 + d.dl; it.life = d.dt || 300;
       if (!it.ring) { it.ringCv = document.createElement('canvas'); it.ringCv.width = it.ringCv.height = 64; it.ring = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(it.ringCv), transparent: true, depthWrite: false })); it.ring.scale.set(0.42, 0.42, 0.42); it.ring.renderOrder = 4; scene.add(it.ring); it.ringQ = -1; }
     }
+    if (it.lit != null && !it.rest) this.unlit(it);
     const o = it.obj; if (o.userData.stuck) { o.position.set(d.x, d.y, d.z); return; } o.rotation.order = 'YXZ';
     // only tools and gear are laid flat; resources, food and carcasses rest the way they are modelled
     const res = d.type === 'branch' || d.type === 'log' || d.type === 'stone' || d.type === 'bag' || !ITEMS[d.type] || !ITEMS[d.type].slot;
@@ -2898,9 +2917,10 @@ const Items = {
       if (res) o.rotation.set(0, it.ry, 0);
       else { const sd = ITEMS[d.type]; o.rotation.set(sd && sd.slot === 'off' ? -Math.PI / 2 : Math.PI / 2, it.ry, 0); o.updateMatrixWorld(true); _box3n.setFromObject(o); o.position.y += 0.01 - _box3n.min.y; }
     } else if (!res) { o.rotation.set(it.ry * 3, it.ry, 0); }
+    if (it.lit != null) { o.updateMatrix(); Litter.set(it.type, it.lit, o.matrix); }
   },
-  moveRow(r) { const it = this.map.get(r[0]); if (!it) return; it.tx = r[1]; it.ty = r[2]; it.tz = r[3]; it.rest = false; },
-  remove(id) { const it = this.map.get(id); if (!it) return; scene.remove(it.obj); if (it.ring) scene.remove(it.ring); this.map.delete(id); },
+  moveRow(r) { const it = this.map.get(r[0]); if (!it) return; it.tx = r[1]; it.ty = r[2]; it.tz = r[3]; it.rest = false; this.unlit(it); },
+  remove(id) { const it = this.map.get(id); if (!it) return; if (it.lit != null) { Litter.free(it.type, it.lit); it.lit = null; } else scene.remove(it.obj); if (it.ring) scene.remove(it.ring); this.map.delete(id); },
   step(dt) {
     const k = 1 - Math.exp(-dt * 18);
     const now = performance.now() / 1000;
@@ -3005,8 +3025,20 @@ function applyRow(e, r, isMe) {
   else if (st === 'dead' && c.alive) c.die(null, null, null);
   else if ((st === 'kd' || st === 'down') && c.state === 'active') { c.knockdown(new V3(0, 1, 0)); if (st === 'down') c.downed = true; }
 }
+/* clock sync: follow the best (least delayed) arrival over the last 1.5 s, so a server hitch that drops time is
+   picked up within a second instead of drifting for many; the playback delay grows with measured jitter */
+Net.tq = []; Net.delay = 0.15; Net.delayT = 0.15; Net.ipT = 0;
+Net.syncSnap = function (now, target) {
+  const q = Net.tq; q.push(now, target); while (q.length > 2 && now - q[0] > 1.5) q.splice(0, 2);
+  let win = -1e9, late = 0; for (let i = 1; i < q.length; i += 2) if (q[i] > win) win = q[i];
+  for (let i = 1; i < q.length; i += 2) late = Math.max(late, win - q[i]);
+  if (Net.offset == null || Math.abs(win - Net.offset) > 1.0) Net.offset = win; else Net.offset += (win - Net.offset) * 0.12;
+  Net.delayT = clamp(0.1 + late * 0.85, 0.13, 0.36);
+};
 function interpolate() {
-  const rt = serverNow() - 0.15;
+  const tnow = performance.now() / 1000, fdt = Net.ipT ? Math.min(0.1, tnow - Net.ipT) : 0.016; Net.ipT = tnow;
+  Net.delay += (Net.delayT - Net.delay) * Math.min(1, fdt * (Net.delayT > Net.delay ? 4 : 0.5));
+  const rt = serverNow() - Net.delay, decay = Math.exp(-fdt * 7);
   for (const e of Net.chars.values()) {
     if (e.id === Net.myId || !e.buf.length) continue;
     const b = e.buf; while (b.length > 2 && b[1].tm <= rt) b.shift();
@@ -3015,7 +3047,14 @@ function interpolate() {
       const A = b[0].r, B = b[1].r, t = (rt - b[0].tm) / (b[1].tm - b[0].tm);
       r = B.slice(); r[1] = A[1] + (B[1] - A[1]) * t; r[2] = A[2] + (B[2] - A[2]) * t; r[3] = A[3] + angWrap(B[3] - A[3]) * t; r[16] = (A[16] || 0) + ((B[16] || 0) - (A[16] || 0)) * t; r[19] = (A[19] || 0) + ((B[19] || 0) - (A[19] || 0)) * t; if (A[20] >= 0 && B[20] >= 0) r[20] = A[20] + (B[20] - A[20]) * t; if (A[21] >= 0 && B[21] >= 0) r[21] = A[21] + (B[21] - A[21]) * t;
       if (A[7] === B[7]) r[9] = A[9] + (B[9] - A[9]) * t;
-    } else { const L = b[b.length - 1]; r = L.r; const ahead = rt - L.tm; if (ahead > 0 && ahead < 0.3 && L.r[6] === 0) { r = L.r.slice(); r[1] = L.r[1] + (L.r[4] || 0) * ahead; r[2] = L.r[2] + (L.r[5] || 0) * ahead; } }
+    } else { const L = b[b.length - 1]; r = L.r; const ahead = rt - L.tm; if (ahead > 0 && L.r[6] === 0) { const k = Math.min(ahead, 0.35); r = L.r.slice(); r[1] = L.r[1] + (L.r[4] || 0) * k; r[2] = L.r[2] + (L.r[5] || 0) * k; } }
+    // soak up any jump bigger than the thing could have moved this frame and ease it out, so late data never pops
+    if (e.tx != null) {
+      const jx = r[1] - e.tx, jz = r[2] - e.tz, j = Math.hypot(jx, jz), vmax = (Math.hypot(r[4] || 0, r[5] || 0) * 1.6 + 1.5) * fdt + 0.03;
+      if (j > 8) { e.ex = e.ez = 0; } else if (j > vmax) { const k = (j - vmax) / j; e.ex -= jx * k; e.ez -= jz * k; }
+    }
+    e.tx = r[1]; e.tz = r[2]; e.ex = (e.ex || 0) * decay; e.ez = (e.ez || 0) * decay;
+    if (Math.abs(e.ex) > 0.002 || Math.abs(e.ez) > 0.002) { if (r === (b[0] && b[0].r) || r === (b[b.length - 1] && b[b.length - 1].r)) r = r.slice(); r[1] += e.ex; r[2] += e.ez; }
     applyRow(e, r, false);
   }
 }
@@ -3250,20 +3289,38 @@ function resetWorld() {
 }
 /* which 50 m chunks of trees, rocks, plants and items the server has sent us */
 const Chunks = {
-  size: 50, set: new Set(),
+  size: 50, set: new Set(), q: [], qi: 0, pend: new Map(),
+  /* something removed (chopped, mined, picked) before its queued add ran must not pop back in */
+  kill(kind, id) { const e = this.pend.get(kind + ':' + id); if (e) { e[0] = -1; this.pend.delete(kind + ':' + id); } },
   key(x, z) { return Math.floor(x / this.size) + ',' + Math.floor(z / this.size); },
   has(x, z) { return this.set.has(this.key(x, z)); },
-  reset(size) { this.size = size; this.set.clear(); },
+  reset(size) { this.size = size; this.set.clear(); this.q.length = 0; this.qi = 0; this.pend.clear(); },
   onMsg(m) {
-    for (const k of m.drop || []) {
-      this.set.delete(k); const [i, j] = k.split(',').map(Number), S = this.size, x0 = i * S, z0 = j * S, inK = (x, z) => x >= x0 && x < x0 + S && z >= z0 && z < z0 + S;
-      for (const t of [...Trees.map.values()]) if (inK(t.x, t.z)) Trees.remove(t.id);
-      for (const r of [...Rocks.map.values()]) if (inK(r.x, r.z)) Rocks.remove(r.id);
-      for (const p of [...Plants.map.values()]) if (inK(p.x, p.z)) Plants.remove(p.id);
-      for (const it of [...Items.map.values()]) { const o = it.obj.position; if (inK(o.x, o.z)) Items.remove(it.id); }
+    if (m.drop && m.drop.length) {
+      // one pass over everything for all dropped chunks together, not one pass per chunk
+      const dk = new Set(m.drop); for (const k of dk) this.set.delete(k);
+      const S = this.size, dn = new Set([...dk].map(k => { const [i, j] = k.split(',').map(Number); return (i + 512) * 1024 + j + 512; })), gone = (x, z) => dn.has((Math.floor(x / S) + 512) * 1024 + Math.floor(z / S) + 512);
+      const rm = []; for (const t of Trees.map.values()) if (gone(t.x, t.z)) rm.push(t.id); for (const id of rm) Trees.remove(id); rm.length = 0;
+      for (const r of Rocks.map.values()) if (gone(r.x, r.z)) rm.push(r.id); for (const id of rm) Rocks.remove(id); rm.length = 0;
+      for (const p of Plants.map.values()) if (gone(p.x, p.z)) rm.push(p.id); for (const id of rm) Plants.remove(id); rm.length = 0;
+      for (const it of Items.map.values()) { const o = it.obj.position; if (gone(o.x, o.z)) rm.push(it.id); } for (const id of rm) Items.remove(id);
+      // anything still waiting to be built in a dropped chunk is skipped
+      for (let n = this.qi; n < this.q.length; n++) { const e = this.q[n]; if (e && e[0] >= 0 && gone(e[3], e[4])) { this.pend.delete(e[0] + ':' + e[2]); this.q[n] = null; } }
     }
     for (const k of m.add || []) this.set.add(k);
-    for (const t of m.trees || []) Trees.add(t); for (const r of m.rocks || []) Rocks.add(r); for (const p of m.plants || []) Plants.add(p); for (const it of m.items || []) Items.set(it);
+    // queue the contents and build them a few milliseconds a frame so running into new ground never hitches
+    const Q = (k, d) => { const e = k === 2 ? [k, d, d[0], d[2], d[3]] : [k, d, d.id, d.x, d.z]; this.q.push(e); this.pend.set(k + ':' + e[2], e); };
+    for (const t of m.trees || []) Q(0, t); for (const r of m.rocks || []) Q(1, r); for (const p of m.plants || []) Q(2, p);
+    for (const it of m.items || []) Items.set(it);
+  },
+  pump(ms) {
+    if (this.qi >= this.q.length) return; const t0 = performance.now();
+    while (this.qi < this.q.length) {
+      const e = this.q[this.qi++]; if (!e || e[0] < 0) continue; const d = e[1]; this.pend.delete(e[0] + ':' + e[2]);
+      if (e[0] === 0) { if (!Trees.map.has(e[2])) Trees.add(d); } else if (e[0] === 1) Rocks.add(d); else Plants.add(d);
+      if ((this.qi & 7) === 0 && performance.now() - t0 > ms) break;
+    }
+    if (this.qi >= this.q.length) { this.q.length = 0; this.qi = 0; } else if (this.qi > 4096) { this.q = this.q.slice(this.qi); this.qi = 0; }
   }
 };
 function onMsg(m) {
@@ -3285,8 +3342,7 @@ function onMsg(m) {
       UI.refresh(); if (!m.dead) UI.hideDeath(); break;
     }
     case 's': {
-      const now = performance.now() / 1000; const target = m.tm - now;
-      if (Net.offset == null || Math.abs(target - Net.offset) > 1.0) Net.offset = target; else if (target > Net.offset) Net.offset += (target - Net.offset) * 0.3; else Net.offset += (target - Net.offset) * 0.01;
+      const now = performance.now() / 1000; const target = m.tm - now; Net.syncSnap(now, target);
       Net.lastSnap = now; if (m.sta != null) { Net.sta = m.sta; if (Net.you) Net.you.sta = m.sta; } if (m.mana != null) Net.mana = m.mana; Net.band = m.band || 0;
       if (m.ev) for (const e of m.ev) onEvent(e);
       Net.rowsById = new Map(); for (const r of m.c) Net.rowsById.set(r[0], r);
@@ -3356,7 +3412,7 @@ const Plants = {
     const p = { id, type, x, z, ripe: !!ripe, idx, M: new THREE.Matrix4().compose(new V3(x, GH(x, z) - 0.02, z), q, new V3(k, k, k)) };
     this.map.set(id, p); this.apply(p); for (const m of this.inst[type]) m.count = this.counts[type];
   },
-  remove(id) { const p = this.map.get(id); if (!p) return; for (const m of this.inst[p.type]) { m.setMatrixAt(p.idx, ZERO_M); m.instanceMatrix.needsUpdate = true; } (this.free[p.type] || (this.free[p.type] = [])).push(p.idx); this.map.delete(id); },
+  remove(id) { Chunks.kill(2, id); const p = this.map.get(id); if (!p) return; for (const m of this.inst[p.type]) { m.setMatrixAt(p.idx, ZERO_M); m.instanceMatrix.needsUpdate = true; } (this.free[p.type] || (this.free[p.type] = [])).push(p.idx); this.map.delete(id); },
   apply(p) { const parts = this.parts[p.type], inst = this.inst[p.type]; for (let i = 0; i < parts.length; i++) { inst[i].setMatrixAt(p.idx, (!parts[i].ripe || p.ripe) ? p.M : ZERO_M); inst[i].instanceMatrix.needsUpdate = true; } },
   set(r) { const p = this.map.get(r[0]); if (!p) return; p.ripe = !!r[4]; this.apply(p); },
   nearest(x, z, rad) { let best = null, bd = rad; for (const p of this.map.values()) { if (!p.ripe) continue; const d = Math.abs(p.x - x) + Math.abs(p.z - z); if (d > rad * 1.5) continue; const dd = Math.hypot(p.x - x, p.z - z); if (dd < bd) { bd = dd; best = p; } } return best; }
@@ -3872,8 +3928,8 @@ function spawnPickup() { } function onPlayerDeath() { } function fireProjectile(
 
 /* ================= SETTINGS, MENU, HOTBAR ================= */
 const Settings = {
-  d: { av: 2, master: 80, fx: 70, steps: 35, music: 20, amb: 25, scale: 100, res: '1600x900', dir: 'mouse', nums: 'mine' },
-  load() { try { const sv = JSON.parse(localStorage.getItem('sunder.settings') || '{}'); if (!(sv.av >= 2)) { delete sv.music; delete sv.amb; delete sv.steps; sv.av = 2; } Object.assign(this.d, sv); } catch (e) { } this.apply(); this.applyRes(); this.save(); },
+  d: { av: 3, master: 80, fx: 50, steps: 35, music: 2, amb: 8, scale: 100, res: '1600x900', dir: 'mouse', nums: 'mine' },
+  load() { try { const sv = JSON.parse(localStorage.getItem('sunder.settings') || '{}'); if (!(sv.av >= 3)) { delete sv.master; delete sv.fx; delete sv.music; delete sv.amb; delete sv.steps; sv.av = 3; } Object.assign(this.d, sv); } catch (e) { } this.apply(); this.applyRes(); this.save(); },
   save() { try { localStorage.setItem('sunder.settings', JSON.stringify(this.d)); } catch (e) { } },
   apply() {
     SFX.vols.master = this.d.master / 100; SFX.vols.fx = this.d.fx / 100; SFX.vols.steps = this.d.steps / 100; SFX.vols.music = this.d.music / 100; SFX.vols.amb = this.d.amb / 100; SFX.applyVolumes();
@@ -4302,7 +4358,7 @@ const UI = {
   lootAll() { for (const it of this.lootItems()) if (it.type === 'bag') send({ t: 'take', id: it.id, idx: null }); else if (!(SH.ITEMS[it.type] && SH.ITEMS[it.type].heavy) && it.type !== 'log') send({ t: 'take', id: it.id }); },
   toggleInv(on) {
     if (on === undefined) on = !G.invOpen; if (on && (!Net.you || Net.you.dead)) return;
-    if (on !== G.invOpen) SFX.play(on ? 'ui_open' : 'ui_close', null, { v: 0.3, jit: 0.02 }); G.invOpen = on; $('inv').classList.toggle('hidden', !on);
+    if (on !== G.invOpen) SFX.play(on ? 'book_open' : 'book_close', null, { v: 0.45, jit: 0.04 }); G.invOpen = on; $('inv').classList.toggle('hidden', !on);
     const cr = $('craft'); if (cr.parentElement !== $('invBody')) $('invBody').appendChild(cr); this.craftOpen = on; cr.classList.toggle('hidden', !on);
     if (on) { Input.lDown = Input.rDown = false; this.refresh(); refreshDoll(); this.renderCraft(); this.closeLoot(); } else this.tip(null);
   },
@@ -4652,7 +4708,7 @@ function frame(now) {
     if (n >= 4) acc = 0;
     for (const e of Net.chars.values()) { e.c.syncJoints(); if (e.c.cape) e.c.cape.update(dt); }
     for (const g of G.gibs) g.update(dt); while (G.gibs.length > 70) G.gibs.shift().dispose();
-    Aim.update(dt); Nums.update(dt); Pings.update(dt); PostTags.update(); Shop.update(); Dungeons.update(dt); Blood.update(dt); FXB.update(dt); FXS.update(dt); Smoke.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Tele.step(dt); Build.update(); UI.tickFire(dt); Town.update(dt); Camps.update(dt); Shots.step(dt); fxStep(dt); { const mc = me(); if (mc) { Trees.updateFade(mc.pos.x, mc.pos.z, dt); World.stepChunks(mc.pos.x, mc.pos.z); Explore.step(mc.pos.x, mc.pos.z); } } Music.step(dt); Amb.step(dt);
+    Chunks.pump(2.5); Aim.update(dt); Nums.update(dt); Pings.update(dt); PostTags.update(); Shop.update(); Dungeons.update(dt); Blood.update(dt); FXB.update(dt); FXS.update(dt); Smoke.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Tele.step(dt); Build.update(); UI.tickFire(dt); Town.update(dt); Camps.update(dt); Shots.step(dt); fxStep(dt); { const mc = me(); if (mc) { Trees.updateFade(mc.pos.x, mc.pos.z, dt); World.stepChunks(mc.pos.x, mc.pos.z); Explore.step(mc.pos.x, mc.pos.z); } } Music.step(dt); Amb.step(dt);
     // keep the number of corpses bounded on the client
     const dead = [...Net.chars.values()].filter(e => !e.c.alive && e.id !== Net.myId); if (dead.length > 45) removeChar(dead.sort((a, b) => b.c.deadT - a.c.deadT)[0].id);
     for (const e of Net.chars.values()) {

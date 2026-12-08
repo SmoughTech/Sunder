@@ -47,7 +47,7 @@ BANKS = {
   'step_stone': find(K_IMP + 'footstep_concrete_00*.ogg'), 'step_dirt': find(K_RPG + 'footstep0*.ogg'),
   'ui_click': find(K_UI + 'click_00*.ogg'), 'ui_open': find(K_UI + 'open_00*.ogg'), 'ui_close': find(K_UI + 'close_00*.ogg'), 'ui_error': find(K_UI + 'error_00[1-4].ogg'),
   'ui_ok': find(K_UI + 'confirmation_00*.ogg'), 'ui_select': find(K_UI + 'select_00[1-4].ogg'), 'ui_ping': find(K_UI + 'pluck_00*.ogg'), 'ui_up': find(K_UI + 'maximize_00[5-8].ogg'),
-  'ui_drop': find(K_UI + 'drop_00*.ogg'), 'ui_book': find(K_RPG + 'bookFlip*.ogg'),
+  'ui_drop': find(K_UI + 'drop_00*.ogg'), 'ui_book': find(K_RPG + 'bookFlip*.ogg'), 'book_open': find(K_RPG + 'bookOpen.ogg'), 'book_close': find(K_RPG + 'bookClose.ogg'),
   'beast': find(RPG + 'NPC/gutteral beast/mnstr*.wav'), 'ogre': find(RPG + 'NPC/ogre/ogre*.wav'), 'giant': find(RPG + 'NPC/giant/giant*.wav'), 'shade': find(RPG + 'NPC/shade/shade*.wav'),
   'bite': find(RPG + 'NPC/beetle/bite-small*.wav'), 'zombie': find(MON + '**/monster-*.wav'), 'wolfman': find(RPG + 'NPC/misc/wolfman.wav')
 }

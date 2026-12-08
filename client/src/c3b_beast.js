@@ -61,7 +61,7 @@ class Beast {
     }
   }
   /* world-space saddle point and forward for riders */
-  saddle(out) { const D = this.D; return this.root.localToWorld(out.set(0, D.back + D.bh * 0.85 + this.y, -0.08)); }
+  saddle(out) { const D = this.D; this.root.updateMatrixWorld(); return this.root.localToWorld(out.set(0, D.back + D.bh + 0.13 + this.y, -0.06)); }
   get fwd() { return _bQ.set(Math.sin(this.rYaw), 0, Math.cos(this.rYaw)); }
   netUpdate(dt) {
     if (this.gone) return;

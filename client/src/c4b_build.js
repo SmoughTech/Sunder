@@ -6,29 +6,33 @@ const Plants = {
     const P = (geo, color, x, y, z, sx, sy, sz, ripeOnly, rz) => { const g = geo.clone(); if (rz) g.rotateZ(rz); g.scale(sx || 1, sy || 1, sz || 1); g.translate(x, y, z); return { geo: g, mat: mat(color, { rough: 0.9 }), ripe: !!ripeOnly }; };
     const blade = new THREE.ConeGeometry(0.035, 1, 3);
     this.parts = {
-      berry: [P(ico(0.5), 0x2f4f24, 0, 0.32, 0, 1, 0.75, 1), P(ico(0.32), 0x355a2a, 0.25, 0.42, 0.1)].concat([[0.3, 0.45, 0.25], [-0.25, 0.5, 0.2], [0.1, 0.62, -0.25], [-0.3, 0.35, -0.2], [0.38, 0.3, -0.1], [0, 0.55, 0.38]].map(([x, y, z]) => P(new THREE.SphereGeometry(0.045, 6, 4), 0xc0182a, x, y, z, 1, 1, 1, true))),
+      berry: [P(ico(0.5), 0x2f4f24, 0, 0.32, 0, 1, 0.75, 1), P(ico(0.32), 0x355a2a, 0.25, 0.42, 0.1)].concat([[0.3, 0.45, 0.25], [-0.25, 0.5, 0.2], [0.1, 0.62, -0.25], [-0.3, 0.35, -0.2], [0.38, 0.3, -0.1], [0, 0.55, 0.38]].map(([x, y, z]) => P(new THREE.IcosahedronGeometry(0.05, 0), 0xc0182a, x, y, z, 1, 1, 1, true))),
       fiber: [P(blade, 0x7a7a3a, 0, 0.08, 0, 1.2, 0.16, 1.2)].concat([[0, 0, 0, 0], [0.08, 0, 0.05, 0.2], [-0.07, 0, 0.04, -0.25], [0.02, 0, -0.08, 0.15], [-0.05, 0, -0.05, -0.1]].map(([x, , z, rz]) => P(blade, 0xa0a050, x, 0.5, z, 1, 1, 1, true, rz))),
       mushroom: [P(new THREE.CylinderGeometry(0.03, 0.035, 0.12, 6), 0xe8dcc0, 0, 0.06, 0, 1, 1, 1, true), P(new THREE.SphereGeometry(0.08, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), 0xa8402a, 0, 0.11, 0, 1, 0.9, 1, true)],
       carrot: [P(new THREE.CylinderGeometry(0.08, 0.1, 0.04, 6), 0x5a4630, 0, 0.02, 0)].concat([-0.35, 0, 0.35].map(a => P(blade, 0x4a8a2a, Math.sin(a) * 0.06, 0.16, 0, 0.6, 0.3, 0.6, true, a))),
       onion: [P(new THREE.CylinderGeometry(0.08, 0.1, 0.04, 6), 0x5a4630, 0, 0.02, 0)].concat([-0.15, 0.15].map(a => P(blade, 0x3a6a3a, Math.sin(a) * 0.04, 0.22, 0, 0.5, 0.42, 0.5, true, a)))
     };
-    for (const t in this.parts) { this.counts[t] = 0; this.inst[t] = this.parts[t].map(pp => { const m = new THREE.InstancedMesh(pp.geo, pp.mat, this.CAP); m.count = 0; m.castShadow = t === 'berry'; m.receiveShadow = true; m.frustumCulled = false; scene.add(m); return m; }); }
+    for (const t in this.parts) { this.counts[t] = 0; this.inst[t] = this.parts[t].map(pp => { const m = new THREE.InstancedMesh(pp.geo, pp.mat, this.CAP); m.count = 0; m.castShadow = t === 'berry' && !pp.ripe; m.receiveShadow = true; m.frustumCulled = false; scene.add(m); return m; }); }
   },
   free: {},
   load(list) {
-    this.map.clear(); for (const t in this.counts) { this.counts[t] = 0; this.free[t] = []; for (const m of this.inst[t]) m.count = 0; }
+    this.map.clear(); for (const t in this.counts) { this.counts[t] = 0; this.free[t] = []; for (const m of this.inst[t]) m.count = 0; } this.dirty = true;
     for (const r of list) this.add(r);
   },
   add(r) {
-    const [id, type, x, z, ripe] = r; if (!this.parts[type] || this.map.has(id)) return; const F = this.free[type] || (this.free[type] = []);
-    const idx = F.length ? F.pop() : this.counts[type] < this.CAP ? this.counts[type]++ : -1; if (idx < 0) return;
+    const [id, type, x, z, ripe] = r; if (!this.parts[type] || this.map.has(id)) return;
     const k = 0.8 + ((id * 7919) % 100) / 250; const q = new THREE.Quaternion().setFromAxisAngle(UP, (id * 2.399) % 6.28);
-    const p = { id, type, x, z, ripe: !!ripe, idx, M: new THREE.Matrix4().compose(new V3(x, GH(x, z) - 0.02, z), q, new V3(k, k, k)) };
-    this.map.set(id, p); this.apply(p); for (const m of this.inst[type]) m.count = this.counts[type];
+    this.map.set(id, { id, type, x, z, ripe: !!ripe, M: new THREE.Matrix4().compose(new V3(x, GH(x, z) - 0.02, z), q, new V3(k, k, k)) }); this.dirty = true;
   },
-  remove(id) { Chunks.kill(2, id); const p = this.map.get(id); if (!p) return; for (const m of this.inst[p.type]) { m.setMatrixAt(p.idx, ZERO_M); m.instanceMatrix.needsUpdate = true; } (this.free[p.type] || (this.free[p.type] = [])).push(p.idx); this.map.delete(id); },
-  apply(p) { const parts = this.parts[p.type], inst = this.inst[p.type]; for (let i = 0; i < parts.length; i++) { inst[i].setMatrixAt(p.idx, (!parts[i].ripe || p.ripe) ? p.M : ZERO_M); inst[i].instanceMatrix.needsUpdate = true; } },
-  set(r) { const p = this.map.get(r[0]); if (!p) return; p.ripe = !!r[4]; this.apply(p); },
+  remove(id) { Chunks.kill(2, id); if (this.map.delete(id)) this.dirty = true; },
+  set(r) { const p = this.map.get(r[0]); if (!p) return; const rp = !!r[4]; if (p.ripe !== rp) { p.ripe = rp; this.dirty = true; } },
+  /* only plants near you are drawn; ripe-only parts (berries) only on ripe plants */
+  packT: 0, px: 1e9, pz: 1e9,
+  pack(px, pz, dt) {
+    this.packT -= dt; if (!this.dirty && this.packT > 0 && Math.abs(px - this.px) + Math.abs(pz - this.pz) < 5) return; this.packT = 0.5; this.dirty = false; this.px = px; this.pz = pz;
+    const by = {}; for (const t in this.parts) by[t] = []; for (const p of this.map.values()) if (by[p.type]) by[p.type].push(p);
+    for (const t in this.parts) { const parts = this.parts[t], inst = this.inst[t]; for (let i = 0; i < parts.length; i++) packNear(by[t], [inst[i]], this.CAP, px, pz, parts[i].ripe ? (p => p.ripe) : null); }
+  },
   nearest(x, z, rad) { let best = null, bd = rad; for (const p of this.map.values()) { if (!p.ripe) continue; const d = Math.abs(p.x - x) + Math.abs(p.z - z); if (d > rad * 1.5) continue; const dd = Math.hypot(p.x - x, p.z - z); if (dd < bd) { bd = dd; best = p; } } return best; }
 };
 

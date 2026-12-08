@@ -13,7 +13,7 @@ const { WEAPONS, ITEMS, CARRY, RECIPES, DIRS, MIRROR, HALF, TREE_TYPES, BUILDS, 
 const TOWN = S.genTown();
 const FORTS = S.genForts(), FORT = Object.fromEntries(FORTS.map(f => [f.id, f]));
 
-const VERSION = '0.53.6';
+const VERSION = '0.53.7';
 const TICK = 1 / 30, SNAP_EVERY = 2, VIEW = 70, MAX_PLAYERS = 64;
 const rand = (a, b) => a + Math.random() * (b - a);
 const randi = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
@@ -1920,7 +1920,7 @@ function start(opts = {}) {
   }
   function stepRaidBash(dt) {
     if (!W.blood) return;
-    for (const R of W.blood.raids) for (const id of R.mobs) { const m = W.chars.get(id); if (!m || !m.alive || m.state !== 'active') continue; raidBash(m); const st = m.bashing; if (!st || !W.structs.has(st.id)) { m.bashing = null; continue; }
+    for (const R of W.blood.raids) for (const id of R.mobs) { const m = W.chars.get(id); if (!m || !m.alive || m.dorm || m.state !== 'active') continue; raidBash(m); const st = m.bashing; if (!st || !W.structs.has(st.id)) { m.bashing = null; continue; }
       if ((m.bashAt || 0) > W.clock) continue; m.bashAt = W.clock + rand(1.1, 1.5); m.faceYaw = m.yaw = Math.atan2(st.x - m.x, st.z - m.z); m.dx = m.dz = 0;
       if (st.type === 'guard_post') { damagePost(st, m, 10 * (m.dmgMul || 1) * (m.night === 'abomination' ? 3 : 1)); continue; }
       const mx = structMaxHp(st); st.hp = (st.hp == null ? mx : st.hp) - 10 * (m.dmgMul || 1) * (m.night === 'abomination' ? 3 : 1); ev({ k: 'bash', id: st.id, a: m.id, x: r2(st.x), z: r2(st.z) });
@@ -1954,6 +1954,8 @@ function start(opts = {}) {
     for (const R of W.blood.raids) { if (R.done) continue; R.mobs = R.mobs.filter(id => { const m = W.chars.get(id); return m && m.alive; });
       if (!R.b.town && !W.structs.has(R.b.id)) { R.done = true; continue; } if (R.b.town && W.forts[R.b.fort].owner !== R.b.owner) { R.done = true; continue; }
       const near = defendersOf(R.b).length;
+      // nobody there to defend it: after 30 s the dead wander off, and the next wave waits for someone to come back
+      if (near) R.awaySince = 0; else if (!R.awaySince) R.awaySince = W.clock; else if (W.clock - R.awaySince > 30 && R.mobs.length) { for (const id of R.mobs) { const m = W.chars.get(id); if (m) { ev({ k: 'zdust', x: r2(m.x), z: r2(m.z) }); removeChar(m); } } R.mobs = []; R.next = Math.max(R.next, W.clock + 20); }
       if (R.wave < BM.waves) { if (!R.mobs.length && R.wave > 0 && R.next - W.clock > 15) R.next = W.clock + 15; if (W.clock >= R.next) { if (near) spawnRaidWave(R); else R.next = W.clock + 10; } continue; }
       if (!R.mobs.length) { R.done = true; const b = R.b; const loot = [{ id: 'gold_coin', n: randi(20, 40) + 10 * near }]; const pots = ['potion_night', 'potion_tide', 'potion_swift', 'potion_iron']; loot.push({ id: pick(pots), n: 1 }); if (Math.random() < 0.3) loot.push({ id: pick(['essence_c1', 'essence_i1', 'essence_c2', 'essence_i2']), n: 1 });
         lootBag(b.x + 1.5, b.z + (b.town ? -5 : 1.5), loot, 'Blood moon spoils'); if (b.town) { W.forts[b.fort].coffer += 50 * W.forts[b.fort].level; fortSync(b.fort); } broadcastMsg(b.town ? `${b.owner}'s ${FORT[b.fort].name} held against the blood moon!` : `${b.owner}'s settlement held against the blood moon!`, 'good'); for (const p of defendersOf(b)) { gainXp(p, 150, 'raid'); p.msg('You held the settlement! The spoils are by the banner.', 'good'); } }
@@ -2456,6 +2458,8 @@ function start(opts = {}) {
   }
 
   /* ---------------- networking ---------------- */
+  /* a connected player's place, bag and health go into their profile (on leaving, and before every shutdown save) */
+  function stashProfile(cl) { const c = cl.joined && W.chars.get(cl.charId); if (c && c.alive && c.client) W.profiles[cl.name] = { inv: c.inv, equip: c.equip, carry: c.carry, x: c.x, z: c.z, hp: Math.min(c.hp, c.maxHp - (c.ringHp || 0)), fed: c.fed }; }
   function send(cl, obj) { if (cl.ws.readyState === 1) cl.ws.send(JSON.stringify(obj)); }
   function broadcastMsg(text, cls) { for (const cl of clients) send(cl, { t: 'msg', text, cls }); }
   function nearbyMsg(x, z, r, text, cls) { for (const cl of clients) { const c = W.chars.get(cl.charId); if (c && Math.hypot(c.x - x, c.z - z) < r) send(cl, { t: 'msg', text, cls }); } }
@@ -2775,7 +2779,7 @@ function start(opts = {}) {
     c.client = cl; c.admin = !!cl.admin; cl.charId = c.id; addChar(c); applyRingHp(c); send(cl, youOut(c)); sendProg(c); if (prof && prof.companions) for (const cm of prof.companions) spawnCompanion(c, cm); return c;
   }
   /* the world streams in by 50 m chunks around each player: trees, rocks, plants and ground items */
-  const CH = 50, CH_LOAD = 190, CH_DROP = 260;
+  const CH = 50, CH_LOAD = 110, CH_DROP = 170;   // the camera sees ~40 m and fog ends at 95 m
   const chKey = (x, z) => Math.floor(x / CH) + ',' + Math.floor(z / CH);
   /* which trees, rocks and plants sit in each chunk (built once; regrown rocks are added as they appear) */
   let CHI = null;
@@ -2798,7 +2802,7 @@ function start(opts = {}) {
   const WAKE_R = 90, LOD_R = 45;
   function stepDormancy() {
     const ps = [...W.chars.values()].filter(c => c.kind === 'player' && c.client);
-    for (const c of W.chars.values()) { if (c.client || c.companion || c.raid || c.heldBy || c.mount || c.rider) { c.dorm = false; continue; } let nd = 1e9; for (const p of ps) { const d = Math.max(Math.abs(p.x - c.x), Math.abs(p.z - c.z)); if (d < nd) nd = d; } c.dorm = c.alive && c.state === 'active' && !(c.burnT > 0) && nd > WAKE_R; c.lod = !c.dorm && nd > LOD_R && !(c.ai && c.ai.target) && !c.poi && !c.fort; if (c.dorm) { c.vx = c.vz = c.dx = c.dz = 0; } }
+    for (const c of W.chars.values()) { if (c.client || c.companion || c.heldBy || c.mount || c.rider) { c.dorm = false; continue; } let nd = 1e9; for (const p of ps) { const d = Math.max(Math.abs(p.x - c.x), Math.abs(p.z - c.z)); if (d < nd) nd = d; } c.dorm = c.alive && c.state === 'active' && !(c.burnT > 0) && nd > WAKE_R; c.lod = !c.dorm && nd > LOD_R && !(c.ai && c.ai.target) && !c.poi && !c.fort; if (c.dorm) { c.vx = c.vz = c.dx = c.dz = 0; } }
   }
   function welcome(cl) {
     const chars = [...W.chars.values()].map(c => c.lookOut());
@@ -3118,7 +3122,7 @@ function start(opts = {}) {
   runLoop();
   httpServer.on('error', e => { log('server error:', e.message); running = false; clearTimeout(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
-  function stop() { try { gcObs && gcObs.disconnect(); loopMon && loopMon.disable(); } catch (e) { } running = false; clearTimeout(loop); save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
+  function stop() { try { gcObs && gcObs.disconnect(); loopMon && loopMon.disable(); } catch (e) { } running = false; clearTimeout(loop); for (const cl of clients) { try { stashProfile(cl); if (cl.joined) saveCompanions(cl.name); } catch (e) { } } save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
   return { stop, port, world: W, save, _debug: { spawnAnimal, mountHorse, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 

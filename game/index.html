@@ -2784,16 +2784,25 @@ const World = {
     return { ci, cj, ground, tufts };
   },
   dropChunk(ch) { scene.remove(ch.ground); ch.ground.geometry.dispose(); if (ch.tufts) { scene.remove(ch.tufts); ch.tufts.dispose && ch.tufts.dispose(); } },
-  /* keep the ground built within ~170 m of the camera, a couple of chunks a frame */
+  /* keep the ground built within ~130 m of you (fog hides the rest), a chunk a frame */
   stepChunks(px, pz) {
     if (this.seed == null || px > SH.DUN.x) return; const C = this.CH, ci = Math.floor(px / C), cj = Math.floor(pz / C), R = 4, H = SH.HALF + 34; let built = 0;
-    const want = []; for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) { if ((i + 1) * C < -H || i * C > H || (j + 1) * C < -H || j * C > H) continue; const d = Math.hypot((i + 0.5) * C - px, (j + 0.5) * C - pz); if (d < 175 && !this.chunks.has(i + ',' + j)) want.push([d, i, j]); }
+    const want = []; for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) { if ((i + 1) * C < -H || i * C > H || (j + 1) * C < -H || j * C > H) continue; const d = Math.hypot((i + 0.5) * C - px, (j + 0.5) * C - pz); if (d < 130 && !this.chunks.has(i + ',' + j)) want.push([d, i, j]); }
     want.sort((a, b) => a[0] - b[0]); for (const [, i, j] of want) { if (built >= (this.chunks.size < 8 ? 40 : 1)) break; this.chunks.set(i + ',' + j, this.buildChunk(i, j)); built++; }
-    for (const [k, ch] of this.chunks) if (Math.hypot((ch.ci + 0.5) * C - px, (ch.cj + 0.5) * C - pz) > 250) { this.dropChunk(ch); this.chunks.delete(k); }
+    for (const [k, ch] of this.chunks) if (Math.hypot((ch.ci + 0.5) * C - px, (ch.cj + 0.5) * C - pz) > 180) { this.dropChunk(ch); this.chunks.delete(k); }
   },
   add(o) { scene.add(o); this.objs.push(o); }
 };
 
+/* ---------- near-only instancing ----------
+   Instanced meshes can't be culled per instance, so everything loaded (out to ~190 m) used to be drawn twice a frame
+   (once for shadows). Each kind now repacks a few times a second with only what is within NEAR_R of you. */
+const NEAR_R = 55, _pkM = new THREE.Matrix4();
+function packNear(items, meshes, cap, px, pz, show) {
+  let k = 0;
+  for (const it of items) { if (k >= cap) break; if (Math.abs(it.x - px) > NEAR_R || Math.abs(it.z - pz) > NEAR_R || (show && !show(it))) continue; for (const m of meshes) m.setMatrixAt(k, it.M); k++; }
+  for (const m of meshes) { m.count = k; m.instanceMatrix.needsUpdate = true; }
+}
 /* ---------- trees ---------- */
 const ZERO_M = new THREE.Matrix4().makeScale(0, 0, 0);
 const Trees = {
@@ -2814,20 +2823,17 @@ const Trees = {
   clear() {
     for (const f of this.faded.values()) scene.remove(f.g); this.faded.clear();
     for (const t of this.map.values()) { this.dropGroup(t); if (t.col) Col.remove(t.col); }
-    this.map.clear(); for (const k in this.counts) { this.counts[k] = 0; this.free[k] = []; } for (const k in this.inst) for (const m of this.inst[k]) m.count = 0;
+    this.map.clear(); for (const k in this.counts) { this.counts[k] = 0; this.free[k] = []; } for (const k in this.inst) for (const m of this.inst[k]) m.count = 0; this.dirty = true;
   },
   load(list) { this.clear(); for (const d of list) this.add(d); },
   add(d) {
     if (this.map.has(d.id)) return this.update(d);
-    const t = Object.assign({}, d, { fallDir: d.fd, vel: 0 }); const F = this.free[t.type]; t.idx = F.length ? F.pop() : this.counts[t.type] < this.cap[t.type] ? this.counts[t.type]++ : -1;
-    if (t.idx < 0) return;
-    const M = this.matFor(t); t.M = M;
-    for (const m of this.inst[t.type]) { m.setMatrixAt(t.idx, M); m.count = this.counts[t.type]; m.instanceMatrix.needsUpdate = true; }
+    const t = Object.assign({}, d, { fallDir: d.fd, vel: 0 }); t.on = true; t.M = this.matFor(t); this.dirty = true;
     t.col = Col.add({ x: t.x, z: t.z, r: t.r, h: GH(t.x, t.z) + 8, tree: t });
     this.map.set(t.id, t); this.apply(t);
   },
   remove(id) { Chunks.kill(0, id);     const t = this.map.get(id); if (!t) return; if (this.faded.has(id)) { scene.remove(this.faded.get(id).g); this.faded.delete(id); }
-    this.dropGroup(t); if (t.col) Col.remove(t.col); for (const m of this.inst[t.type]) { m.setMatrixAt(t.idx, ZERO_M); m.instanceMatrix.needsUpdate = true; } this.free[t.type].push(t.idx); this.map.delete(id);
+    this.dropGroup(t); if (t.col) Col.remove(t.col); this.map.delete(id); this.dirty = true;
   },
   fadeMats: {}, faded: new Map(),
   updateFade(px, pz, dt) {
@@ -2848,7 +2854,13 @@ const Trees = {
       scene.remove(f.g); this.faded.delete(id); if (f.t.st === 'stand') this.setInst(f.t, true);
     }
   },
-  setInst(t, on) { for (const m of this.inst[t.type]) { m.setMatrixAt(t.idx, on ? t.M : ZERO_M); m.instanceMatrix.needsUpdate = true; } },
+  setInst(t, on) { if (t.on !== on) { t.on = on; this.dirty = true; } },
+  packT: 0, px: 1e9, pz: 1e9,
+  pack(px, pz, dt) {
+    this.packT -= dt; if (!this.dirty && this.packT > 0 && Math.abs(px - this.px) + Math.abs(pz - this.pz) < 6) return; this.packT = 0.5; this.dirty = false; this.px = px; this.pz = pz;
+    const by = { pine: [], oak: [], birch: [] }; for (const t of this.map.values()) if (t.on && by[t.type]) by[t.type].push(t);
+    for (const k in by) packNear(by[k], this.inst[k], this.cap[k], px, pz);
+  },
   dropGroup(t) { if (t.grp) { scene.remove(t.grp); t.grp = null; } if (t.brM) { for (const b of t.brM) if (b) scene.remove(b); t.brM = null; } t.inner = null; t.trunkM = null; },
   update(d) { const t = this.map.get(d.id); if (!t) return; const prev = t.st; Object.assign(t, d); t.fallDir = d.fd; if (d.st === 'fall' && prev !== 'fall') { t.ang = 0.04; t.vel = 0.15; } if (d.st !== 'fall' && d.st !== 'stand') t.ang = Math.PI / 2; this.apply(t, prev); },
   apply(t, prev) {
@@ -2925,17 +2937,24 @@ const Rocks = {
 /* ---------- ground items ---------- */
 /* ---------- loose stones and branches lying on the ground: drawn instanced, a couple of draw calls for thousands ---------- */
 const Litter = {
-  types: new Set(['stone', 'branch']), kinds: {}, _m: new THREE.Matrix4(),
+  types: new Set(['stone', 'branch']), kinds: {}, _m: new THREE.Matrix4(), dirty: false, packT: 0, px: 1e9, pz: 1e9,
   kind(id) {
     let k = this.kinds[id]; if (k) return k; const cap = id === 'stone' ? 4000 : 2500;
     const proto = buildItemModel(id); proto.updateMatrixWorld(true); const parts = [];
     proto.traverse(o => { if (!o.isMesh) return; const m = new THREE.InstancedMesh(o.geometry, o.material, cap); m.count = 0; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; scene.add(m); parts.push({ mesh: m, local: new THREE.Matrix4().copy(o.matrixWorld) }); });
-    return (this.kinds[id] = { parts, n: 0, cap, free: [] });
+    return (this.kinds[id] = { parts, cap, items: new Map(), seq: 0 });
   },
-  add(id) { const k = this.kind(id); const idx = k.free.length ? k.free.pop() : k.n < k.cap ? k.n++ : -1; if (idx >= 0) for (const p of k.parts) p.mesh.count = k.n; return idx; },
-  set(id, idx, M) { const k = this.kinds[id]; for (const p of k.parts) { p.mesh.setMatrixAt(idx, this._m.multiplyMatrices(M, p.local)); p.mesh.instanceMatrix.needsUpdate = true; } },
-  free(id, idx) { const k = this.kinds[id]; if (!k) return; for (const p of k.parts) { p.mesh.setMatrixAt(idx, ZERO_M); p.mesh.instanceMatrix.needsUpdate = true; } k.free.push(idx); },
-  clear() { for (const id in this.kinds) { const k = this.kinds[id]; k.n = 0; k.free.length = 0; for (const p of k.parts) p.mesh.count = 0; } }
+  /* entries are tokens; only the ones near you get drawn (see pack) */
+  add(id) { const k = this.kind(id); const tok = ++k.seq; k.items.set(tok, { x: 0, z: 0, M: new THREE.Matrix4() }); this.dirty = true; return tok; },
+  set(id, tok, M) { const e = this.kinds[id] && this.kinds[id].items.get(tok); if (!e) return; e.M.copy(M); e.x = M.elements[12]; e.z = M.elements[14]; this.dirty = true; },
+  free(id, tok) { const k = this.kinds[id]; if (k && k.items.delete(tok)) this.dirty = true; },
+  clear() { for (const id in this.kinds) { const k = this.kinds[id]; k.items.clear(); for (const p of k.parts) p.mesh.count = 0; } },
+  pack(px, pz, dt) {
+    this.packT -= dt; if (!this.dirty && this.packT > 0 && Math.abs(px - this.px) + Math.abs(pz - this.pz) < 5) return; this.packT = 0.5; this.dirty = false; this.px = px; this.pz = pz;
+    for (const id in this.kinds) { const k = this.kinds[id]; let n = 0;
+      for (const e of k.items.values()) { if (n >= k.cap) break; if (Math.abs(e.x - px) > NEAR_R || Math.abs(e.z - pz) > NEAR_R) continue; for (const p of k.parts) p.mesh.setMatrixAt(n, this._m.multiplyMatrices(e.M, p.local)); n++; }
+      for (const p of k.parts) { p.mesh.count = n; p.mesh.instanceMatrix.needsUpdate = true; } }
+  }
 };
 const Items = {
   map: new Map(), protos: new Map(),
@@ -2952,7 +2971,7 @@ const Items = {
   },
   set(d) {
     let it = this.map.get(d.id);
-    if (!it && d.rest && !d.st && !d.chest && !d.purse && !d.wood && d.dl === undefined && Litter.types.has(d.type)) { const idx = Litter.add(d.type); if (idx >= 0) { it = { id: d.id, type: d.type, obj: new THREE.Object3D(), tx: d.x, ty: d.y, tz: d.z, lit: idx }; this.map.set(d.id, it); } }
+    if (!it && d.rest && !d.st && !d.chest && !d.purse && !d.wood && d.dl === undefined && Litter.types.has(d.type)) { const idx = Litter.add(d.type); if (idx > 0) { it = { id: d.id, type: d.type, obj: new THREE.Object3D(), tx: d.x, ty: d.y, tz: d.z, lit: idx }; this.map.set(d.id, it); } }
     if (!it) { const obj = d.st ? stuckAmmoModel(d.type, d.st) : this.model(d.chest ? 'chest' : d.purse ? 'purse' : d.type === 'log' && d.wood ? 'log_' + d.wood : d.type); if (d.st) obj.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(obj); it = { id: d.id, type: d.type, obj, tx: d.x, ty: d.y, tz: d.z }; this.map.set(d.id, it); obj.position.set(d.x, d.y, d.z); }
     it.tx = d.x; it.ty = d.y; it.tz = d.z; it.rest = !!d.rest; it.owner = d.owner; it.ry = d.ry || 0; if (d.inv) it.inv = d.inv; it.chest = !!d.chest; it.label = d.label; it.crime = !!d.crime; it.purse = !!d.purse; if (UI.lootOpen) UI.renderLoot();
     if (d.type === 'bag' && d.dl !== undefined) {
@@ -3055,8 +3074,8 @@ function stepSleep(dt) {
   const m = Net.chars.get(Net.myId); if (!m) return; const px = m.c.pos.x, pz = m.c.pos.z, now = performance.now() / 1000;
   for (const e of Net.chars.values()) {
     const c = e.c; if (e.id === Net.myId || c.gone) { if (e.asleep) setAsleep(e, false); continue; }
-    const far = Math.abs(c.pos.x - px) > SLEEP_R || Math.abs(c.pos.z - pz) > SLEEP_R, stale = !e.seen || now - e.seen > 2;
-    const sleep = (far || stale) && !(c.rag && !c.rag.asleep) && !(e.id === Net.mountId) && !(c.rider && c.rider === Net.myId);
+    const far = Math.abs(c.pos.x - px) > SLEEP_R || Math.abs(c.pos.z - pz) > SLEEP_R;
+    const sleep = far && !(c.rag && !c.rag.asleep) && !(e.id === Net.mountId) && !(c.rider && c.rider === Net.myId);
     if (sleep) setAsleep(e, true); else if (e.asleep) setAsleep(e, false);   // re-run while asleep so anything rebuilt meanwhile is taken out too
   }
 }
@@ -3349,7 +3368,7 @@ function connect(url, acct) {
   let ws; try { ws = new WebSocket(url); } catch (err) { UI.status('Bad server address: ' + err.message, true); return; }
   Net.ws = ws;
   ws.onopen = () => { Net.linked = true; send({ t: 'hello', acct, protocol: SH.PROTOCOL }); };
-  ws.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } const t0 = performance.now(); try { onMsg(m); } catch (e) { console.error(e); } Lag.msg += performance.now() - t0; };
+  ws.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } const t0 = performance.now(); try { onMsg(m); } catch (e) { console.error(e); } const d = performance.now() - t0; Lag.msg += d; Lag.busy += d; };
   ws.onclose = () => { const was = Net.connected || Net.linked; Net.linked = false; $('charsel').classList.add('hidden'); Net.connected = false; UI.disconnected(was ? 'Disconnected from the server.' : 'Could not reach the server at ' + url + '.'); };
   ws.onerror = () => { };
 }
@@ -3462,29 +3481,33 @@ const Plants = {
     const P = (geo, color, x, y, z, sx, sy, sz, ripeOnly, rz) => { const g = geo.clone(); if (rz) g.rotateZ(rz); g.scale(sx || 1, sy || 1, sz || 1); g.translate(x, y, z); return { geo: g, mat: mat(color, { rough: 0.9 }), ripe: !!ripeOnly }; };
     const blade = new THREE.ConeGeometry(0.035, 1, 3);
     this.parts = {
-      berry: [P(ico(0.5), 0x2f4f24, 0, 0.32, 0, 1, 0.75, 1), P(ico(0.32), 0x355a2a, 0.25, 0.42, 0.1)].concat([[0.3, 0.45, 0.25], [-0.25, 0.5, 0.2], [0.1, 0.62, -0.25], [-0.3, 0.35, -0.2], [0.38, 0.3, -0.1], [0, 0.55, 0.38]].map(([x, y, z]) => P(new THREE.SphereGeometry(0.045, 6, 4), 0xc0182a, x, y, z, 1, 1, 1, true))),
+      berry: [P(ico(0.5), 0x2f4f24, 0, 0.32, 0, 1, 0.75, 1), P(ico(0.32), 0x355a2a, 0.25, 0.42, 0.1)].concat([[0.3, 0.45, 0.25], [-0.25, 0.5, 0.2], [0.1, 0.62, -0.25], [-0.3, 0.35, -0.2], [0.38, 0.3, -0.1], [0, 0.55, 0.38]].map(([x, y, z]) => P(new THREE.IcosahedronGeometry(0.05, 0), 0xc0182a, x, y, z, 1, 1, 1, true))),
       fiber: [P(blade, 0x7a7a3a, 0, 0.08, 0, 1.2, 0.16, 1.2)].concat([[0, 0, 0, 0], [0.08, 0, 0.05, 0.2], [-0.07, 0, 0.04, -0.25], [0.02, 0, -0.08, 0.15], [-0.05, 0, -0.05, -0.1]].map(([x, , z, rz]) => P(blade, 0xa0a050, x, 0.5, z, 1, 1, 1, true, rz))),
       mushroom: [P(new THREE.CylinderGeometry(0.03, 0.035, 0.12, 6), 0xe8dcc0, 0, 0.06, 0, 1, 1, 1, true), P(new THREE.SphereGeometry(0.08, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), 0xa8402a, 0, 0.11, 0, 1, 0.9, 1, true)],
       carrot: [P(new THREE.CylinderGeometry(0.08, 0.1, 0.04, 6), 0x5a4630, 0, 0.02, 0)].concat([-0.35, 0, 0.35].map(a => P(blade, 0x4a8a2a, Math.sin(a) * 0.06, 0.16, 0, 0.6, 0.3, 0.6, true, a))),
       onion: [P(new THREE.CylinderGeometry(0.08, 0.1, 0.04, 6), 0x5a4630, 0, 0.02, 0)].concat([-0.15, 0.15].map(a => P(blade, 0x3a6a3a, Math.sin(a) * 0.04, 0.22, 0, 0.5, 0.42, 0.5, true, a)))
     };
-    for (const t in this.parts) { this.counts[t] = 0; this.inst[t] = this.parts[t].map(pp => { const m = new THREE.InstancedMesh(pp.geo, pp.mat, this.CAP); m.count = 0; m.castShadow = t === 'berry'; m.receiveShadow = true; m.frustumCulled = false; scene.add(m); return m; }); }
+    for (const t in this.parts) { this.counts[t] = 0; this.inst[t] = this.parts[t].map(pp => { const m = new THREE.InstancedMesh(pp.geo, pp.mat, this.CAP); m.count = 0; m.castShadow = t === 'berry' && !pp.ripe; m.receiveShadow = true; m.frustumCulled = false; scene.add(m); return m; }); }
   },
   free: {},
   load(list) {
-    this.map.clear(); for (const t in this.counts) { this.counts[t] = 0; this.free[t] = []; for (const m of this.inst[t]) m.count = 0; }
+    this.map.clear(); for (const t in this.counts) { this.counts[t] = 0; this.free[t] = []; for (const m of this.inst[t]) m.count = 0; } this.dirty = true;
     for (const r of list) this.add(r);
   },
   add(r) {
-    const [id, type, x, z, ripe] = r; if (!this.parts[type] || this.map.has(id)) return; const F = this.free[type] || (this.free[type] = []);
-    const idx = F.length ? F.pop() : this.counts[type] < this.CAP ? this.counts[type]++ : -1; if (idx < 0) return;
+    const [id, type, x, z, ripe] = r; if (!this.parts[type] || this.map.has(id)) return;
     const k = 0.8 + ((id * 7919) % 100) / 250; const q = new THREE.Quaternion().setFromAxisAngle(UP, (id * 2.399) % 6.28);
-    const p = { id, type, x, z, ripe: !!ripe, idx, M: new THREE.Matrix4().compose(new V3(x, GH(x, z) - 0.02, z), q, new V3(k, k, k)) };
-    this.map.set(id, p); this.apply(p); for (const m of this.inst[type]) m.count = this.counts[type];
+    this.map.set(id, { id, type, x, z, ripe: !!ripe, M: new THREE.Matrix4().compose(new V3(x, GH(x, z) - 0.02, z), q, new V3(k, k, k)) }); this.dirty = true;
   },
-  remove(id) { Chunks.kill(2, id); const p = this.map.get(id); if (!p) return; for (const m of this.inst[p.type]) { m.setMatrixAt(p.idx, ZERO_M); m.instanceMatrix.needsUpdate = true; } (this.free[p.type] || (this.free[p.type] = [])).push(p.idx); this.map.delete(id); },
-  apply(p) { const parts = this.parts[p.type], inst = this.inst[p.type]; for (let i = 0; i < parts.length; i++) { inst[i].setMatrixAt(p.idx, (!parts[i].ripe || p.ripe) ? p.M : ZERO_M); inst[i].instanceMatrix.needsUpdate = true; } },
-  set(r) { const p = this.map.get(r[0]); if (!p) return; p.ripe = !!r[4]; this.apply(p); },
+  remove(id) { Chunks.kill(2, id); if (this.map.delete(id)) this.dirty = true; },
+  set(r) { const p = this.map.get(r[0]); if (!p) return; const rp = !!r[4]; if (p.ripe !== rp) { p.ripe = rp; this.dirty = true; } },
+  /* only plants near you are drawn; ripe-only parts (berries) only on ripe plants */
+  packT: 0, px: 1e9, pz: 1e9,
+  pack(px, pz, dt) {
+    this.packT -= dt; if (!this.dirty && this.packT > 0 && Math.abs(px - this.px) + Math.abs(pz - this.pz) < 5) return; this.packT = 0.5; this.dirty = false; this.px = px; this.pz = pz;
+    const by = {}; for (const t in this.parts) by[t] = []; for (const p of this.map.values()) if (by[p.type]) by[p.type].push(p);
+    for (const t in this.parts) { const parts = this.parts[t], inst = this.inst[t]; for (let i = 0; i < parts.length; i++) packNear(by[t], [inst[i]], this.CAP, px, pz, parts[i].ripe ? (p => p.ripe) : null); }
+  },
   nearest(x, z, rad) { let best = null, bd = rad; for (const p of this.map.values()) { if (!p.ripe) continue; const d = Math.abs(p.x - x) + Math.abs(p.z - z); if (d > rad * 1.5) continue; const dd = Math.hypot(p.x - x, p.z - z); if (dd < bd) { bd = dd; best = p; } } return best; }
 };
 
@@ -4780,16 +4803,16 @@ let last = performance.now(), acc = 0;
 /* hitch recorder: what each frame spent its time on; the console's 'perf' prints the slow ones */
 const Lag = {
   t: 0, s: {}, prev: null, rec: [], msg: 0, last: 0, n: 0, sum: 0, worst: 0,
-  gaps: [], snapGap(ms, srv) { if (ms > 250) { this.gaps.push({ at: (performance.now() / 1000).toFixed(0), ms: Math.round(ms), srv: Math.round(srv) }); if (this.gaps.length > 10) this.gaps.shift(); } },
+  gaps: [], busy: 0, busy0: 0, snapGap(ms, srv) { const b = this.busy - this.busy0; this.busy0 = this.busy; if (ms > 250) { this.gaps.push({ at: (performance.now() / 1000).toFixed(0), ms: Math.round(ms), srv: Math.round(srv), busy: Math.round(b) }); if (this.gaps.length > 10) this.gaps.shift(); } },
   begin(now) { const gap = this.last ? now - this.last : 0; this.last = now; if (gap) { this.n++; this.sum += gap; this.worst = Math.max(this.worst, gap); }
     if (gap > 60 && this.prev) { this.rec.push({ at: (now / 1000).toFixed(0), gap: Math.round(gap), parts: this.prev, msg: Math.round(this.msg), calls: renderer.info && renderer.info.render ? renderer.info.render.calls : 0, heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : 0 }); if (this.rec.length > 12) this.rec.shift(); }
     this.prev = this.s; this.s = {}; this.msg = 0; this.t = performance.now(); },
-  mark(k) { const t = performance.now(); this.s[k] = (this.s[k] || 0) + t - this.t; this.t = t; },
+  mark(k) { const t = performance.now(), d = t - this.t; this.s[k] = (this.s[k] || 0) + d; this.busy += d; this.t = t; },
   report() {
     const L = [`client: ${this.n} frames, avg ${(this.sum / Math.max(1, this.n)).toFixed(1)} ms, worst ${this.worst.toFixed(0)} ms, ${renderer.info && renderer.info.render ? renderer.info.render.calls : '?'} draw calls, ${renderer.info && renderer.info.render ? renderer.info.render.triangles : '?'} triangles` + (performance.memory ? `, js heap ${Math.round(performance.memory.usedJSHeapSize / 1048576)} MB` : '')];
     for (const r of this.rec.slice(-8)) { const parts = Object.entries(r.parts).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + v.toFixed(0)).join(', '); const known = Object.values(r.parts).reduce((a, b) => a + b, 0) + r.msg; L.push(`  hitch ${r.gap} ms: ${parts || 'nothing measured'}${r.msg ? ', network ' + r.msg : ''}, unaccounted ${Math.max(0, r.gap - known).toFixed(0)} (graphics card or garbage collection) · ${r.calls} draws, heap ${r.heap} MB`); }
     if (!this.rec.length) L.push('  no frames over 60 ms since the last check');
-    if (this.gaps.length) { L.push(`server updates arrived late ${this.gaps.length} times:`); for (const g of this.gaps.slice(-6)) L.push(`  ${g.ms} ms with no update (server's own clock moved ${g.srv} ms${g.srv > g.ms * 0.7 ? ', so the server itself paused' : ', so the connection held them back'})`); } else L.push('  no late server updates since the last check');
+    if (this.gaps.length) { L.push(`server updates arrived late ${this.gaps.length} times:`); for (const g of this.gaps.slice(-6)) L.push(`  ${g.ms} ms with no update (server's own clock moved ${g.srv} ms, this PC was busy ${g.busy} ms` + (g.srv > g.ms * 0.7 ? ': the server itself paused)' : g.busy > g.ms * 0.6 ? ': this PC was too busy to read them, e.g. loading)' : ': the connection held them back)')); } else L.push('  no late server updates since the last check');
     this.gaps = [];
     this.rec = []; this.n = 0; this.sum = 0; this.worst = 0; return L;
   }
@@ -4809,7 +4832,7 @@ function frame(now) {
     if (n >= 4) acc = 0;
     for (const e of Net.chars.values()) { if (e.asleep) continue; e.c.syncJoints(); if (e.c.cape) e.c.cape.update(dt); }
     for (const g of G.gibs) g.update(dt); while (G.gibs.length > 70) G.gibs.shift().dispose(); Lag.mark('animation');
-    Chunks.pump(2.5); Lag.mark('loading'); Aim.update(dt); Nums.update(dt); Pings.update(dt); PostTags.update(); Shop.update(); Dungeons.update(dt); Blood.update(dt); FXB.update(dt); FXS.update(dt); Smoke.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Tele.step(dt); Build.update(); UI.tickFire(dt); Town.update(dt); Camps.update(dt); Shots.step(dt); fxStep(dt); { const mc = me(); if (mc) { Trees.updateFade(mc.pos.x, mc.pos.z, dt); World.stepChunks(mc.pos.x, mc.pos.z); Explore.step(mc.pos.x, mc.pos.z); } } Music.step(dt); Amb.step(dt); Lag.mark('world');
+    Chunks.pump(2.5); Lag.mark('loading'); Aim.update(dt); Nums.update(dt); Pings.update(dt); PostTags.update(); Shop.update(); Dungeons.update(dt); Blood.update(dt); FXB.update(dt); FXS.update(dt); Smoke.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Tele.step(dt); Build.update(); UI.tickFire(dt); Town.update(dt); Camps.update(dt); Shots.step(dt); fxStep(dt); { const mc = me(); if (mc) { Trees.updateFade(mc.pos.x, mc.pos.z, dt); World.stepChunks(mc.pos.x, mc.pos.z); Explore.step(mc.pos.x, mc.pos.z); Trees.pack(mc.pos.x, mc.pos.z, dt); Plants.pack(mc.pos.x, mc.pos.z, dt); Litter.pack(mc.pos.x, mc.pos.z, dt); } } Music.step(dt); Amb.step(dt); Lag.mark('world');
     // keep the number of corpses bounded on the client
     const dead = [...Net.chars.values()].filter(e => !e.c.alive && e.id !== Net.myId); if (dead.length > 45) removeChar(dead.sort((a, b) => b.c.deadT - a.c.deadT)[0].id);
     for (const e of Net.chars.values()) {

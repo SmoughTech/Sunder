@@ -83,16 +83,25 @@ const World = {
     return { ci, cj, ground, tufts };
   },
   dropChunk(ch) { scene.remove(ch.ground); ch.ground.geometry.dispose(); if (ch.tufts) { scene.remove(ch.tufts); ch.tufts.dispose && ch.tufts.dispose(); } },
-  /* keep the ground built within ~170 m of the camera, a couple of chunks a frame */
+  /* keep the ground built within ~130 m of you (fog hides the rest), a chunk a frame */
   stepChunks(px, pz) {
     if (this.seed == null || px > SH.DUN.x) return; const C = this.CH, ci = Math.floor(px / C), cj = Math.floor(pz / C), R = 4, H = SH.HALF + 34; let built = 0;
-    const want = []; for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) { if ((i + 1) * C < -H || i * C > H || (j + 1) * C < -H || j * C > H) continue; const d = Math.hypot((i + 0.5) * C - px, (j + 0.5) * C - pz); if (d < 175 && !this.chunks.has(i + ',' + j)) want.push([d, i, j]); }
+    const want = []; for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) { if ((i + 1) * C < -H || i * C > H || (j + 1) * C < -H || j * C > H) continue; const d = Math.hypot((i + 0.5) * C - px, (j + 0.5) * C - pz); if (d < 130 && !this.chunks.has(i + ',' + j)) want.push([d, i, j]); }
     want.sort((a, b) => a[0] - b[0]); for (const [, i, j] of want) { if (built >= (this.chunks.size < 8 ? 40 : 1)) break; this.chunks.set(i + ',' + j, this.buildChunk(i, j)); built++; }
-    for (const [k, ch] of this.chunks) if (Math.hypot((ch.ci + 0.5) * C - px, (ch.cj + 0.5) * C - pz) > 250) { this.dropChunk(ch); this.chunks.delete(k); }
+    for (const [k, ch] of this.chunks) if (Math.hypot((ch.ci + 0.5) * C - px, (ch.cj + 0.5) * C - pz) > 180) { this.dropChunk(ch); this.chunks.delete(k); }
   },
   add(o) { scene.add(o); this.objs.push(o); }
 };
 
+/* ---------- near-only instancing ----------
+   Instanced meshes can't be culled per instance, so everything loaded (out to ~190 m) used to be drawn twice a frame
+   (once for shadows). Each kind now repacks a few times a second with only what is within NEAR_R of you. */
+const NEAR_R = 55, _pkM = new THREE.Matrix4();
+function packNear(items, meshes, cap, px, pz, show) {
+  let k = 0;
+  for (const it of items) { if (k >= cap) break; if (Math.abs(it.x - px) > NEAR_R || Math.abs(it.z - pz) > NEAR_R || (show && !show(it))) continue; for (const m of meshes) m.setMatrixAt(k, it.M); k++; }
+  for (const m of meshes) { m.count = k; m.instanceMatrix.needsUpdate = true; }
+}
 /* ---------- trees ---------- */
 const ZERO_M = new THREE.Matrix4().makeScale(0, 0, 0);
 const Trees = {
@@ -113,20 +122,17 @@ const Trees = {
   clear() {
     for (const f of this.faded.values()) scene.remove(f.g); this.faded.clear();
     for (const t of this.map.values()) { this.dropGroup(t); if (t.col) Col.remove(t.col); }
-    this.map.clear(); for (const k in this.counts) { this.counts[k] = 0; this.free[k] = []; } for (const k in this.inst) for (const m of this.inst[k]) m.count = 0;
+    this.map.clear(); for (const k in this.counts) { this.counts[k] = 0; this.free[k] = []; } for (const k in this.inst) for (const m of this.inst[k]) m.count = 0; this.dirty = true;
   },
   load(list) { this.clear(); for (const d of list) this.add(d); },
   add(d) {
     if (this.map.has(d.id)) return this.update(d);
-    const t = Object.assign({}, d, { fallDir: d.fd, vel: 0 }); const F = this.free[t.type]; t.idx = F.length ? F.pop() : this.counts[t.type] < this.cap[t.type] ? this.counts[t.type]++ : -1;
-    if (t.idx < 0) return;
-    const M = this.matFor(t); t.M = M;
-    for (const m of this.inst[t.type]) { m.setMatrixAt(t.idx, M); m.count = this.counts[t.type]; m.instanceMatrix.needsUpdate = true; }
+    const t = Object.assign({}, d, { fallDir: d.fd, vel: 0 }); t.on = true; t.M = this.matFor(t); this.dirty = true;
     t.col = Col.add({ x: t.x, z: t.z, r: t.r, h: GH(t.x, t.z) + 8, tree: t });
     this.map.set(t.id, t); this.apply(t);
   },
   remove(id) { Chunks.kill(0, id);     const t = this.map.get(id); if (!t) return; if (this.faded.has(id)) { scene.remove(this.faded.get(id).g); this.faded.delete(id); }
-    this.dropGroup(t); if (t.col) Col.remove(t.col); for (const m of this.inst[t.type]) { m.setMatrixAt(t.idx, ZERO_M); m.instanceMatrix.needsUpdate = true; } this.free[t.type].push(t.idx); this.map.delete(id);
+    this.dropGroup(t); if (t.col) Col.remove(t.col); this.map.delete(id); this.dirty = true;
   },
   fadeMats: {}, faded: new Map(),
   updateFade(px, pz, dt) {
@@ -147,7 +153,13 @@ const Trees = {
       scene.remove(f.g); this.faded.delete(id); if (f.t.st === 'stand') this.setInst(f.t, true);
     }
   },
-  setInst(t, on) { for (const m of this.inst[t.type]) { m.setMatrixAt(t.idx, on ? t.M : ZERO_M); m.instanceMatrix.needsUpdate = true; } },
+  setInst(t, on) { if (t.on !== on) { t.on = on; this.dirty = true; } },
+  packT: 0, px: 1e9, pz: 1e9,
+  pack(px, pz, dt) {
+    this.packT -= dt; if (!this.dirty && this.packT > 0 && Math.abs(px - this.px) + Math.abs(pz - this.pz) < 6) return; this.packT = 0.5; this.dirty = false; this.px = px; this.pz = pz;
+    const by = { pine: [], oak: [], birch: [] }; for (const t of this.map.values()) if (t.on && by[t.type]) by[t.type].push(t);
+    for (const k in by) packNear(by[k], this.inst[k], this.cap[k], px, pz);
+  },
   dropGroup(t) { if (t.grp) { scene.remove(t.grp); t.grp = null; } if (t.brM) { for (const b of t.brM) if (b) scene.remove(b); t.brM = null; } t.inner = null; t.trunkM = null; },
   update(d) { const t = this.map.get(d.id); if (!t) return; const prev = t.st; Object.assign(t, d); t.fallDir = d.fd; if (d.st === 'fall' && prev !== 'fall') { t.ang = 0.04; t.vel = 0.15; } if (d.st !== 'fall' && d.st !== 'stand') t.ang = Math.PI / 2; this.apply(t, prev); },
   apply(t, prev) {
@@ -224,17 +236,24 @@ const Rocks = {
 /* ---------- ground items ---------- */
 /* ---------- loose stones and branches lying on the ground: drawn instanced, a couple of draw calls for thousands ---------- */
 const Litter = {
-  types: new Set(['stone', 'branch']), kinds: {}, _m: new THREE.Matrix4(),
+  types: new Set(['stone', 'branch']), kinds: {}, _m: new THREE.Matrix4(), dirty: false, packT: 0, px: 1e9, pz: 1e9,
   kind(id) {
     let k = this.kinds[id]; if (k) return k; const cap = id === 'stone' ? 4000 : 2500;
     const proto = buildItemModel(id); proto.updateMatrixWorld(true); const parts = [];
     proto.traverse(o => { if (!o.isMesh) return; const m = new THREE.InstancedMesh(o.geometry, o.material, cap); m.count = 0; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; scene.add(m); parts.push({ mesh: m, local: new THREE.Matrix4().copy(o.matrixWorld) }); });
-    return (this.kinds[id] = { parts, n: 0, cap, free: [] });
+    return (this.kinds[id] = { parts, cap, items: new Map(), seq: 0 });
   },
-  add(id) { const k = this.kind(id); const idx = k.free.length ? k.free.pop() : k.n < k.cap ? k.n++ : -1; if (idx >= 0) for (const p of k.parts) p.mesh.count = k.n; return idx; },
-  set(id, idx, M) { const k = this.kinds[id]; for (const p of k.parts) { p.mesh.setMatrixAt(idx, this._m.multiplyMatrices(M, p.local)); p.mesh.instanceMatrix.needsUpdate = true; } },
-  free(id, idx) { const k = this.kinds[id]; if (!k) return; for (const p of k.parts) { p.mesh.setMatrixAt(idx, ZERO_M); p.mesh.instanceMatrix.needsUpdate = true; } k.free.push(idx); },
-  clear() { for (const id in this.kinds) { const k = this.kinds[id]; k.n = 0; k.free.length = 0; for (const p of k.parts) p.mesh.count = 0; } }
+  /* entries are tokens; only the ones near you get drawn (see pack) */
+  add(id) { const k = this.kind(id); const tok = ++k.seq; k.items.set(tok, { x: 0, z: 0, M: new THREE.Matrix4() }); this.dirty = true; return tok; },
+  set(id, tok, M) { const e = this.kinds[id] && this.kinds[id].items.get(tok); if (!e) return; e.M.copy(M); e.x = M.elements[12]; e.z = M.elements[14]; this.dirty = true; },
+  free(id, tok) { const k = this.kinds[id]; if (k && k.items.delete(tok)) this.dirty = true; },
+  clear() { for (const id in this.kinds) { const k = this.kinds[id]; k.items.clear(); for (const p of k.parts) p.mesh.count = 0; } },
+  pack(px, pz, dt) {
+    this.packT -= dt; if (!this.dirty && this.packT > 0 && Math.abs(px - this.px) + Math.abs(pz - this.pz) < 5) return; this.packT = 0.5; this.dirty = false; this.px = px; this.pz = pz;
+    for (const id in this.kinds) { const k = this.kinds[id]; let n = 0;
+      for (const e of k.items.values()) { if (n >= k.cap) break; if (Math.abs(e.x - px) > NEAR_R || Math.abs(e.z - pz) > NEAR_R) continue; for (const p of k.parts) p.mesh.setMatrixAt(n, this._m.multiplyMatrices(e.M, p.local)); n++; }
+      for (const p of k.parts) { p.mesh.count = n; p.mesh.instanceMatrix.needsUpdate = true; } }
+  }
 };
 const Items = {
   map: new Map(), protos: new Map(),
@@ -251,7 +270,7 @@ const Items = {
   },
   set(d) {
     let it = this.map.get(d.id);
-    if (!it && d.rest && !d.st && !d.chest && !d.purse && !d.wood && d.dl === undefined && Litter.types.has(d.type)) { const idx = Litter.add(d.type); if (idx >= 0) { it = { id: d.id, type: d.type, obj: new THREE.Object3D(), tx: d.x, ty: d.y, tz: d.z, lit: idx }; this.map.set(d.id, it); } }
+    if (!it && d.rest && !d.st && !d.chest && !d.purse && !d.wood && d.dl === undefined && Litter.types.has(d.type)) { const idx = Litter.add(d.type); if (idx > 0) { it = { id: d.id, type: d.type, obj: new THREE.Object3D(), tx: d.x, ty: d.y, tz: d.z, lit: idx }; this.map.set(d.id, it); } }
     if (!it) { const obj = d.st ? stuckAmmoModel(d.type, d.st) : this.model(d.chest ? 'chest' : d.purse ? 'purse' : d.type === 'log' && d.wood ? 'log_' + d.wood : d.type); if (d.st) obj.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(obj); it = { id: d.id, type: d.type, obj, tx: d.x, ty: d.y, tz: d.z }; this.map.set(d.id, it); obj.position.set(d.x, d.y, d.z); }
     it.tx = d.x; it.ty = d.y; it.tz = d.z; it.rest = !!d.rest; it.owner = d.owner; it.ry = d.ry || 0; if (d.inv) it.inv = d.inv; it.chest = !!d.chest; it.label = d.label; it.crime = !!d.crime; it.purse = !!d.purse; if (UI.lootOpen) UI.renderLoot();
     if (d.type === 'bag' && d.dl !== undefined) {
@@ -354,8 +373,8 @@ function stepSleep(dt) {
   const m = Net.chars.get(Net.myId); if (!m) return; const px = m.c.pos.x, pz = m.c.pos.z, now = performance.now() / 1000;
   for (const e of Net.chars.values()) {
     const c = e.c; if (e.id === Net.myId || c.gone) { if (e.asleep) setAsleep(e, false); continue; }
-    const far = Math.abs(c.pos.x - px) > SLEEP_R || Math.abs(c.pos.z - pz) > SLEEP_R, stale = !e.seen || now - e.seen > 2;
-    const sleep = (far || stale) && !(c.rag && !c.rag.asleep) && !(e.id === Net.mountId) && !(c.rider && c.rider === Net.myId);
+    const far = Math.abs(c.pos.x - px) > SLEEP_R || Math.abs(c.pos.z - pz) > SLEEP_R;
+    const sleep = far && !(c.rag && !c.rag.asleep) && !(e.id === Net.mountId) && !(c.rider && c.rider === Net.myId);
     if (sleep) setAsleep(e, true); else if (e.asleep) setAsleep(e, false);   // re-run while asleep so anything rebuilt meanwhile is taken out too
   }
 }
@@ -648,7 +667,7 @@ function connect(url, acct) {
   let ws; try { ws = new WebSocket(url); } catch (err) { UI.status('Bad server address: ' + err.message, true); return; }
   Net.ws = ws;
   ws.onopen = () => { Net.linked = true; send({ t: 'hello', acct, protocol: SH.PROTOCOL }); };
-  ws.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } const t0 = performance.now(); try { onMsg(m); } catch (e) { console.error(e); } Lag.msg += performance.now() - t0; };
+  ws.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } const t0 = performance.now(); try { onMsg(m); } catch (e) { console.error(e); } const d = performance.now() - t0; Lag.msg += d; Lag.busy += d; };
   ws.onclose = () => { const was = Net.connected || Net.linked; Net.linked = false; $('charsel').classList.add('hidden'); Net.connected = false; UI.disconnected(was ? 'Disconnected from the server.' : 'Could not reach the server at ' + url + '.'); };
   ws.onerror = () => { };
 }

@@ -380,8 +380,10 @@ const TEAM_RING = { bandit: 0xd04030, law: 0x4a8fe0, undead: 0x7a9a40 };
 function onLook(L) {
   let e = Net.chars.get(L.id);
   if (L.sp) {
-    if (e && e.c.beast) { e.look = L; refreshTag(e); return e; }
-    const P0 = new V3(L.x || 0, 0, L.z || 0), c = isMonster(L.sp) ? new Monster({ sp: L.sp, pos: P0 }) : new Beast({ sp: L.sp, seed: L.id * 7919, pos: P0 }); e = { id: L.id, c, look: L, buf: [], flagged: false, seen: 0, hp: 100 }; Net.chars.set(L.id, e); refreshTag(e);
+    if (e && e.c.beast) { const o = e.c;   // an animal that grew a stage rebuilds in place
+      if ((L.sex || null) === (o.sex || null) && (L.ag == null ? 1 : L.ag) === (o.ag == null ? 1 : o.ag)) { e.look = L; refreshTag(e); return e; }
+      const c = new Beast({ sp: L.sp, seed: L.id * 7919, pos: o.pos.clone(), yaw: o.yaw, sex: L.sex, ag: L.ag }); c.rYaw = o.rYaw; c.faceYaw = o.faceYaw; c.gy = o.gy; c.hp = o.hp; o.dispose(); e.c = c; e.look = L; refreshTag(e); return e; }
+    const P0 = new V3(L.x || 0, 0, L.z || 0), c = isMonster(L.sp) ? new Monster({ sp: L.sp, pos: P0 }) : new Beast({ sp: L.sp, seed: L.id * 7919, pos: P0, sex: L.sex, ag: L.ag }); e = { id: L.id, c, look: L, buf: [], flagged: false, seen: 0, hp: 100 }; Net.chars.set(L.id, e); refreshTag(e);
     if (L.st === 'dead') c.die(); return e;
   }
   if (!e) {

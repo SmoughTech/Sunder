@@ -19,6 +19,7 @@ const BEAST_DEF = {
 };
 const UNIT_CYL = {}; function unitCyl(rt, rb, n = 6) { const k = rt + '|' + rb + '|' + n; return UNIT_CYL[k] || (UNIT_CYL[k] = new THREE.CylinderGeometry(rt, rb, 1, n).translate(0, 0.5, 0)); }
 const _bA = new V3(), _bB = new V3(), _bM = new V3(), _bE = new V3(), _bP = new V3(), _bQ = new V3(), _hd = new V3(), _hu = new V3(), _hp2 = new V3();
+const BEAST_SEX = { chicken: [1.15, 1], horse: [1.04, 0.97], deer: [1.06, 0.94], lion: [1.08, 0.9], wolf: [1.06, 0.95], rabbit: [1.04, 0.98] };   // male, female size
 const BEAST_HEAD = { wolf: 'canine', snow_wolf: 'canine', ash_hound: 'canine', fox: 'canine', bear: 'bear', lion: 'lion', boar: 'boar', horse: 'horse', deer: 'deer', elk: 'deer', goat: 'goat', rabbit: 'rabbit', lurker: 'croc' };
 function limb(mesh, a, b, ref) { orientTo(mesh, a, b, ref); mesh.scale.set(1, Math.max(0.001, a.distanceTo(b)), 1); }
 
@@ -30,10 +31,21 @@ class Beast {
     this.joints = {}; this.prevJ = {}; for (const n of JOINTS) { this.joints[n] = new V3(); this.prevJ[n] = new V3(); }
     this.phase = Math.random() * 6; this.grazeT = rand(2, 6); this.graze = 0; this.bite = -1; this.fall = 0; this.flinch = new V3(); this.flinchV = new V3(); this.y = 0; this.ear = 0;
     this.rag = null; this.cape = null; this.weaponObj = null; this.offObj = null; this.ring = null; this.tag = null; this.charging = 0; this.sleeping = false; this.rider = 0;
-    this.seed = o.seed || Math.floor(Math.random() * 1e6); this.stag = this.D.antlers && (this.seed % 2 === 0);
+    this.seed = o.seed || Math.floor(Math.random() * 1e6); this.sex = o.sex || null; this.ag = o.ag == null ? 1 : o.ag; this.sizeUp();
+    this.stag = this.D.antlers && (this.sex ? this.sex === 'm' && this.ag >= 0.6 : this.seed % 2 === 0);
     this.build(); if (this.scene) this.scene.add(this.root); this.pose(0);
   }
   M(c) { return new THREE.MeshStandardMaterial({ color: c, roughness: 0.92 }); }
+  /* males, females and young: young ones are smaller with long legs, big heads and short muzzles and tails; males are a little bigger */
+  sizeUp() {
+    const young = this.ag < 1, j = young ? 1 - this.ag : 0, SK = BEAST_SEX[this.sp];
+    this.chick = this.D.bird && this.ag < 0.5; this.ks = SH.youngScale(this.ag) * (SK && this.sex && !young ? SK[this.sex === 'm' ? 0 : 1] : 1);
+    if (this.D.bird || !(young || this.sex)) return; const D = this.D = Object.assign({}, this.D);
+    if (young) { const lk = 1 + 0.22 * j, dl = (D.uLeg + D.lLeg) * (lk - 1); D.uLeg *= lk; D.lLeg *= lk; D.back += dl; D.hipH += dl; D.len *= 1 - 0.16 * j; D.bh *= 1 - 0.1 * j; D.bw *= 1 - 0.08 * j;
+      D.headR *= 1 + 0.28 * j; D.headL *= 1 - 0.18 * j; D.neckL *= 1 - 0.2 * j; D.tailL *= 1 - 0.45 * j; D.ear = [D.ear[0] * (1 + 0.2 * j), D.ear[1] * (1 + 0.18 * j)]; D.stride *= 1 - 0.2 * j; }
+    else if (this.sex === 'm') { D.neckR *= this.sp === 'horse' ? 1.22 : 1.08; D.bw *= 1.04; }
+    else { D.neckR *= 0.95; }
+  }
   build() {
     const D = this.D, g = this.root = new THREE.Group(); const col = D.cols[this.seed % D.cols.length]; const m = this.M(col); this.mat = m;
     const add = (geo, mt) => { const x = new THREE.Mesh(geo, mt); x.castShadow = true; g.add(x); return x; };
@@ -43,6 +55,17 @@ class Beast {
       { const ey = this.M(0x101010), wt = new THREE.Mesh(new THREE.SphereGeometry(1, 6, 5), this.M(D.comb)); wt.scale.set(0.012, 0.022, 0.012); wt.position.set(0, -0.045, 0.045); this.headM.add(wt); for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.009, 5, 4), ey); e.position.set(s * 0.045, 0.012, 0.028); this.headM.add(e); } }
       this.tailM = add(new THREE.ConeGeometry(0.07, 0.14, 5), m); this.wings = [-1, 1].map(() => { const w = add(new THREE.SphereGeometry(1, 6, 5), m); w.scale.set(0.025, 0.07, 0.11); return w; });
       this.legs = [-1, 1].map(side => ({ side, front: false, up: add(unitCyl(0.012, 0.012, 4), this.M(D.leg)), lo: add(unitCyl(0.009, 0.009, 4), this.M(D.leg)), off: side < 0 ? 0 : 0.5 }));
+      const wat = this.headM.children[0];
+      if (this.chick) {   // a round ball of yellow down with a big head, no comb, a stub of a tail
+        const dn = this.M([0xf2d65a, 0xe8c860, 0x9a7a4a][this.seed % 3]); for (const x of [this.body, this.headM, this.tailM, ...this.wings]) x.material = dn; this.comb.visible = false; wat.visible = false;
+        this.body.scale.set(0.12, 0.118, 0.125); this.headM.scale.setScalar(1.45); this.tailM.scale.setScalar(0.35); this.wings.forEach(w => w.scale.set(0.022, 0.05, 0.07));
+      } else if (this.sex === 'm') {   // a rooster: tall comb and wattles, a golden hackle cape, long arching sickle feathers
+        const C = [[0x8a3a1a, 0xd8842a, 0x1a2e26], [0xf0ece4, 0xf6efd8, 0xf0ece4], [0x2a2420, 0x3a4a3a, 0x10241c]][this.seed % 3], bm = this.M(C[0]), hk = this.M(C[1]), tl = this.M(C[2]);
+        for (const x of [this.body, this.headM, ...this.wings]) x.material = bm; this.comb.scale.set(1.25, 1.9, 1.5); wat.scale.set(0.016, 0.036, 0.016); wat.position.y = -0.055;
+        const hac = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), hk); hac.scale.set(0.075, 0.07, 0.065); hac.position.set(0, -0.05, -0.03); this.headM.add(hac);
+        this.tailM.material = tl; this.tailM.scale.set(0.8, 1.2, 0.6); for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(new THREE.SphereGeometry(1, 6, 5), tl); f.scale.set(0.012, 0.13 - i * 0.015, 0.035); f.position.set((i % 2 ? 1 : -1) * 0.012, 0.09 + i * 0.01, -0.02 - i * 0.022); f.rotation.x = -0.35 - i * 0.28; this.tailM.add(f); }
+        this.rooster = true;
+      }
       return;
     }
     this.body = add(new THREE.SphereGeometry(1, 12, 9), m); this.body.scale.set(D.bw, D.bh, D.len / 2);
@@ -62,6 +85,9 @@ class Beast {
       L.off = front ? (side < 0 ? 0 : 0.5) : (side < 0 ? 0.25 : 0.75); L.ham = add(new THREE.SphereGeometry(0.5, 8, 6).translate(0, 0.2, 0), m); this.legs.push(L);   // the muscled top of each leg
     }
     this.buildHead(col);
+    if (this.ag < 0.75 && (this.sp === 'deer' || this.sp === 'elk' || this.sp === 'lion')) {   // fawns and cubs are dappled
+      const sm = this.M(this.sp === 'lion' ? 0x8a6a46 : 0xf4ecdc); for (let i = 0; i < 14; i++) { const a = (i * 2.399) % 6.283, z = -0.75 + (i / 13) * 1.4, y = 0.35 + 0.45 * Math.abs(Math.sin(a)), x = Math.cos(a) * 0.9; const v = new V3(x, y, z).normalize(); const sp = new THREE.Mesh(new THREE.SphereGeometry(1, 5, 4), sm); sp.position.copy(v); sp.scale.set(0.09, 0.09, 0.07); this.body.add(sp); } }
+    this.maneW = this.sp === 'horse' ? (this.ag < 1 ? 0.6 : this.sex === 'm' ? 1.5 : 1) : 1;
   }
   /* a proper head for each kind of animal, built in head space (origin where the neck meets the skull, +z along the head, +y up) and posed each frame */
   buildHead(col) {
@@ -75,14 +101,14 @@ class Beast {
       S(m, 0, 0.02, R * 0.55, R * 1.0, R * 0.92, R * 1.05); S(m, 0, -R * 0.18, R + L * 0.32, R * 0.48, R * 0.42, L * 0.42); S(bel, 0, -R * 0.42, R + L * 0.25, R * 0.42, R * 0.2, L * 0.36);
       S(dark, 0, -R * 0.08, R + L * 0.72, R * 0.17, R * 0.14, R * 0.14, 6); eyes(R * 0.48, R * 0.3, R * 1.08, R * 0.13, sp === 'ash_hound' ? new THREE.MeshBasicMaterial({ color: 0xff6a1a }) : dark);
       for (const s of [-1, 1]) C(m, D.ear[0] * 1.3, D.ear[1] * (sp === 'fox' ? 1.5 : 1.2), s * R * 0.55, R * 0.95, R * 0.25, -0.25, 0, -s * 0.3, 4);
-      if (sp !== 'fox') S(m, 0, -R * 0.3, -R * 0.1, R * 1.3, R * 1.15, R * 0.9);   // ruff
+      if (sp !== 'fox' && this.ag >= 0.5) S(m, 0, -R * 0.3, -R * 0.1, R * (this.sex === 'm' ? 1.45 : 1.3), R * (this.sex === 'm' ? 1.28 : 1.15), R * 0.9);   // ruff, fuller on males
     } else if (kind === 'bear') {   // a big round head, a short pale snout, round ears
       S(m, 0, 0.02, R * 0.6, R * 1.12, R * 1.0, R * 1.05); S(bel, 0, -R * 0.2, R * 1.45, R * 0.55, R * 0.45, R * 0.6); S(dark, 0, -R * 0.05, R * 2.0, R * 0.2, R * 0.15, R * 0.12, 6);
       eyes(R * 0.48, R * 0.28, R * 1.35, R * 0.1); for (const s of [-1, 1]) S(m, s * R * 0.72, R * 0.88, R * 0.3, R * 0.26, R * 0.26, R * 0.14, 7);
     } else if (kind === 'lion') {   // a cat's face; males wear a great mane
       S(m, 0, 0, R * 0.6, R * 1.2, R * 1.1, R * 1.1); S(bel, 0, -R * 0.3, R * 1.45, R * 0.62, R * 0.48, R * 0.52); S(this.M(0x6a3a2a), 0, -R * 0.05, R * 1.92, R * 0.2, R * 0.15, R * 0.12, 6);
       eyes(R * 0.5, R * 0.3, R * 1.5, R * 0.12, this.M(0xc8a030)); for (const s of [-1, 1]) S(m, s * R * 0.62, R * 0.82, R * 0.25, R * 0.22, R * 0.24, R * 0.1, 7);
-      if (this.seed % 2 === 0) S(this.M(0x6a4020), 0, -R * 0.1, R * 0.05, R * 1.75, R * 1.75, R * 1.0, 10);
+      if (this.sex ? this.sex === 'm' && this.ag >= 0.6 : this.seed % 2 === 0) S(this.M(0x6a4020), 0, -R * 0.1, R * 0.05, R * 1.75 * (this.ag < 1 ? 0.75 : 1), R * 1.75 * (this.ag < 1 ? 0.75 : 1), R * 1.0, 10);
     } else if (kind === 'boar') {   // a long wedge head ending in a flat pink snout, curling tusks, small eyes
       S(m, 0, 0, L * 0.42, R * 0.95, R * 1.05, L * 0.55); const sn = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.5, R * 0.55, R * 0.25, 10), pink); sn.rotation.x = Math.PI / 2; sn.position.set(0, -R * 0.15, L * 0.95); h.add(sn);
       for (const s of [-1, 1]) { S(dark, s * R * 0.17, -R * 0.15, L * 1.08, R * 0.08, R * 0.1, R * 0.03, 5); C(horn, R * 0.11, R * 0.55, s * R * 0.42, -R * 0.15, L * 0.78, -0.4, 0, s * 0.9, 5); C(m, D.ear[0] * 1.2, D.ear[1] * 1.2, s * R * 0.55, R * 0.85, L * 0.08, -0.6, 0, -s * 0.4, 4); }
@@ -94,7 +120,8 @@ class Beast {
       if (big && D.mane) S(this.M(D.mane), 0, R * 0.95, L * 0.18, R * 0.35, R * 0.3, R * 0.6, 6);   // forelock
       if (kind === 'goat') { for (const s of [-1, 1]) { C(horn, R * 0.22, R * 1.4, s * R * 0.35, R * 1.25, -R * 0.15, -1.2, 0, -s * 0.2, 6); C(horn, R * 0.12, R * 1.0, s * R * 0.42, R * 1.45, -R * 1.0, -2.3, 0, -s * 0.25, 5); } C(this.M(0x8a7a6a), R * 0.2, R * 0.9, 0, -R * 0.95, L * 0.65, Math.PI + 0.3, 0, 0, 5); }
       if (sp === 'elk') S(this.M(0x3a2a1a), 0, -R * 0.9, L * 0.15, R * 0.5, R * 0.7, R * 0.6, 7);   // dewlap
-    } else if (kind === 'rabbit') {   // a round head, long upright ears, big dark eyes, a pink nose
+    } else if (kind === 'rabbit') {   // a round head, long upright ears, big dark eyes, a pink nose; does carry a fold of fur under the chin
+      if (this.sex === 'f' && this.ag >= 1) S(m, 0, -R * 0.78, R * 0.3, R * 0.6, R * 0.38, R * 0.55);
       S(m, 0, 0, R * 0.6, R * 1.0, R * 0.95, R * 1.1); S(bel, 0, -R * 0.3, R * 1.35, R * 0.45, R * 0.35, R * 0.4); S(pink, 0, -R * 0.1, R * 1.62, R * 0.14, R * 0.1, R * 0.08, 5);
       eyes(R * 0.62, R * 0.28, R * 1.05, R * 0.2); for (const s of [-1, 1]) { const e = S(m, s * R * 0.35, R * 0.8 + D.ear[1] * 0.45, R * 0.25, D.ear[0] * 1.1, D.ear[1] * 0.55, D.ear[0] * 0.5, 7); e.rotation.z = -s * 0.15; S(pink, s * R * 0.35, R * 0.8 + D.ear[1] * 0.45, R * 0.25 + D.ear[0] * 0.35, D.ear[0] * 0.6, D.ear[1] * 0.42, D.ear[0] * 0.2, 6).rotation.z = -s * 0.15; }
     } else if (kind === 'croc') {   // a long flat jaw lined with teeth, eyes and nostrils riding on top
@@ -136,7 +163,7 @@ class Beast {
     this.speed = sp; this.pose(dt);
   }
   pose(dt) {
-    const D = this.D, g = this.root; g.position.set(this.pos.x + this.flinch.x, this.scene ? (this.gy ?? GH(this.pos.x, this.pos.z)) : 0, this.pos.z + this.flinch.z); g.rotation.set(0, this.rYaw, 0);
+    const D = this.D, g = this.root; g.position.set(this.pos.x + this.flinch.x, this.scene ? (this.gy ?? GH(this.pos.x, this.pos.z)) : 0, this.pos.z + this.flinch.z); g.rotation.set(0, this.rYaw, 0); g.scale.setScalar(this.ks || 1);
     const sp = this.speed || 0, gal = this.gal || 0;
     const ph = this.phase, mv = clamp(sp / 1.2, 0, 1);
     if (this.fall > 0) {
@@ -175,7 +202,7 @@ class Beast {
     if (this.sleeping) na = 0.05;
     _bA.set(0, cy + D.bh * 0.45, D.len * 0.4 + reach * 0.3); _bB.set(0, _bA.y + Math.sin(na) * D.neckL, _bA.z + Math.cos(na) * D.neckL + reach);
     limb(this.neckM, _bA, _bB, _bP.set(0, 0, 1)); this._neck = (this._neck || new V3()).copy(_bA);
-    if (this.maneM) { limb(this.maneM, _bA, _bB, _bP.set(0, 1, 0)); this.maneM.position.y += D.neckR * 0.85; this.maneM.position.z -= D.neckR * 0.3; }
+    if (this.maneM) { limb(this.maneM, _bA, _bB, _bP.set(0, 1, 0)); this.maneM.scale.x = this.maneW || 1; this.maneM.position.y += D.neckR * 0.85; this.maneM.position.z -= D.neckR * 0.3; }
     const ha = na - (D.paw ? 0.25 : 1.75) + (this.sp === 'rabbit' ? 1.2 : 0);
     _bE.set(0, _bB.y + Math.sin(ha) * D.headL, _bB.z + Math.cos(ha) * D.headL);
     if (D.paw) { this.headM.position.lerpVectors(_bB, _bE, 0.4); this.muzzle.position.lerpVectors(_bB, _bE, 0.95); this.muzzle.position.y -= D.headR * 0.25; }
@@ -194,7 +221,7 @@ class Beast {
   }
   poseBird(sp, ph, mv) {
     const D = this.D; const bob = Math.abs(Math.sin(ph)) * 0.025 * mv; const cy = 0.3 + bob - (this.sleeping ? 0.12 : 0); this.y = bob;
-    this.body.position.set(0, cy, 0); this.body.rotation.set(-0.2 + mv * 0.15, 0, 0);
+    this.body.position.set(0, cy, 0); this.body.rotation.set((this.rooster ? -0.38 : -0.2) + mv * 0.15, 0, 0);
     const peck = this.graze > 0.3 ? Math.max(0, Math.sin(G.time * 9 + this.seed)) * 0.12 * this.graze : 0;
     const hx = 0, hy = cy + 0.15 - this.graze * 0.2 - peck, hz = 0.13 + this.graze * 0.06 + peck * 0.4;
     this.headM.position.set(hx, hy, hz); this.beak.position.set(hx, hy - 0.01, hz + 0.06); this.beak.rotation.set(Math.PI / 2 + 0.2, 0, 0); this.comb.position.set(hx, hy + 0.05, hz - 0.005);
@@ -217,7 +244,7 @@ class Beast {
   pain() { if (Math.random() < 0.6) beastCry(this); }
   die() { if (!this.alive) return; this.alive = false; this.state = 'dead'; this.fall = 0.001; this.deadT = 0; this.bite = -1; if (this.ring) this.ring.visible = false;
     const h = this.lastHit; if (h && performance.now() - h.t < 900) { this.fallSign = h.sgn; const k = Math.min(1.2, 0.25 + (h.f || 5) * 0.06); this.slide = { x: h.x * k, z: h.z * k }; } }
-  knockdown() { } getUp() { } freeze() { } unfreeze() { } setCarry() { } rebuild() { } syncJoints() { } orient() { const gy = this.gy ?? GH(this.pos.x, this.pos.z); if (this.tag) this.tag.position.set(this.pos.x, gy + (this.D.bird ? 0.95 : (this.D.back || 0.5) + 0.95), this.pos.z); if (this.ring) { this.ring.position.set(this.pos.x, gy + 0.02, this.pos.z); } }
+  knockdown() { } getUp() { } freeze() { } unfreeze() { } setCarry() { } rebuild() { } syncJoints() { } orient() { const gy = this.gy ?? GH(this.pos.x, this.pos.z); if (this.tag) this.tag.position.set(this.pos.x, gy + (this.D.bird ? 0.95 : (this.D.back || 0.5) * (this.ks || 1) + 0.95), this.pos.z); if (this.ring) { this.ring.position.set(this.pos.x, gy + 0.02, this.pos.z); } }
   dispose() { this.gone = true; if (this.scene) this.scene.remove(this.root); if (this.tag) this.scene.remove(this.tag); if (this.ring) this.scene.remove(this.ring); }
 }
 const BEAST_VOICE = { wolf: ['beast', 1.35, 0.4], snow_wolf: ['beast', 1.2, 0.45], ash_hound: ['beast', 1.1, 0.5], lion: ['beast', 0.9, 0.5], bear: ['ogre', 0.8, 0.6], lurker: ['beast', 0.7, 0.55], boar: ['beast', 1.5, 0.35],

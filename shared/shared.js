@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 51;
+  const PROTOCOL = 52;
   const INV_SIZE = 24;
   const HALF = 500;           // world is 1000 x 1000 m
   const TC = { x: -380, z: 380 };   // the starter town, in the south-west corner
@@ -154,6 +154,7 @@
     let lo = 1e9, hi = -1e9;
     for (const b of boxes) for (const [px, pz] of [[b.x0, b.z0], [b.x1, b.z0], [b.x0, b.z1], [b.x1, b.z1], [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2]]) { const h = terrainH(px, pz); lo = Math.min(lo, h); hi = Math.max(hi, h); }
     if (lo < WL + 0.05) return null; if (B.piece === 'tower') return hi - lo > 1.2 ? null : +lo.toFixed(2);   // a tower's posts go into the slope
+    if (B.piece === 'pen') return hi - lo > 0.9 ? null : +((lo + hi) / 2).toFixed(2);   // a pen's posts and stilts go down into the slope
     if (hi - lo > (B.piece === 'roof' ? 99 : 0.55)) return null; return +hi.toFixed(2);
   }
 
@@ -486,6 +487,12 @@
     log_gate: { name: 'Fence Gate', needs: { plank: 3, branch: 3 }, r: 1.2, h: 1.05, piece: 'edge', shape: 'gate', desc: 'A gate for your fence. F opens and closes it.' },
     claim_tower: { name: 'Watchtower', needs: { log: 6, stone: 20, branch: 12, fiber: 16 }, r: 1.4, h: 6, piece: 'tower', hidden: true, desc: 'A ruined watchtower. Rebuild it to claim this stretch of land: only you and your party can build in its hex while it stands and its upkeep is paid.' },
     lookout: { name: 'Lookout Tower', needs: { log: 6, plank: 12, branch: 8, fiber: 6 }, r: 1.1, h: 5.4, piece: 'tower', desc: 'A timber tower with a railed platform at 4.2 m, high enough to shoot down over palisade walls. Climb its ladder (jump at the ladder side) and press F at the top to climb back down.' },
+    chicken_coop: { name: 'Chicken Coop', needs: { plank: 10, branch: 8, fiber: 6 }, r: 1.9, h: 1.8, piece: 'pen', desc: 'A raised hen house with nest boxes and a fenced run. Put your tamed chickens in and keep grain or berries in its feed box: hens lay eggs, and with a rooster the eggs hatch into chicks.' },
+    rabbit_hutch: { name: 'Rabbit Hutch', needs: { plank: 8, branch: 6, fiber: 4 }, r: 1.6, h: 1.3, piece: 'pen', desc: 'A hutch on legs with a small run. A buck and a doe with carrots, wheat or berries in the feed box will raise litters of kits.' },
+    kennel: { name: 'Wolf Kennel', needs: { log: 2, plank: 12, branch: 6 }, r: 2.4, h: 1.4, piece: 'pen', desc: 'A plank-fenced yard with a den box for tamed wolves. Keep raw meat in its feed box; a male and a female will raise pups.' },
+    deer_paddock: { name: 'Deer Paddock', needs: { log: 6, branch: 16, fiber: 8 }, r: 3.2, h: 2.3, piece: 'pen', desc: 'A tall rail fence round a grazing yard, with a hay rack under a lean-to. A buck and a doe with berries, carrots or wheat in the rack will raise fawns.' },
+    stable: { name: 'Stable', needs: { log: 8, plank: 20, branch: 10, fiber: 8 }, r: 3.6, h: 3.2, piece: 'pen', desc: 'A timber stable with stalls, a feed trough and a fenced paddock. A stallion and a mare with carrots, onions or wheat in the trough will raise foals.' },
+    lion_den: { name: 'Lion Den', needs: { stone: 30, log: 4, plank: 8 }, r: 3.0, h: 2.0, piece: 'pen', desc: 'A dry-stone enclosure with a rock shelter for tamed mountain lions. Keep raw meat in its feed box; a lion and a lioness will raise cubs.' },
     guard_post: { name: 'Guard Post', needs: { log: 4, plank: 10, iron_bar: 3 }, r: 1.3, h: 4.8, piece: 'tower', hidden: true, desc: 'A town watchtower. Guards come from it while it stands.' },
     guildstone: { name: 'Guildstone', needs: { stone: 30, plank: 4, fiber: 8 }, r: 0.6, h: 2.4, desc: 'Founds and keeps a guild: a lasting party that stays together while members are offline. Build it on land you hold (your watchtower\'s hex or a fort you lead), then press F at it to found the guild. Others apply here, and the guild is managed here. One per player.' },
     town_banner: { name: 'Settlement Banner', needs: { plank: 2, branch: 4, fiber: 6 }, r: 0.35, h: 3.2, desc: 'Founds your settlement. Settlers move in when there are free bedrooms within 30 m of it (each a small house of its own: at least 2×2 floor squares, four walls with a door, a roof over every square, one bed and a piece of furniture). One per player.' },
@@ -682,6 +689,7 @@
     if (shp === 'pal') { const P = palPath(type, ext && ext.bend), c = Math.cos(rot), s = Math.sin(rot), ins = (ext && ext.ins) || 1, h = PAL.half;
       return P.logs.map(l => { const wx = x + l.x * c + l.z * s, wz = z - l.x * s + l.z * c, nx = l.nx * c + l.nz * s, nz = -l.nx * s + l.nz * c, o = { x0: wx - h, x1: wx + h, z0: wz - h, z1: wz + h, y0: terrainH(wx, wz) - PAL.sink, h: (l.door ? PAL.gateH : PAL.h) + PAL.sink, kind: 'bigpal', inN: [+(nx * ins).toFixed(3), +(nz * ins).toFixed(3)] }; if (l.door) o.door = true; return o; }); }
     if (TOWERS[type]) return towerBoxes(type, x, z, rot);   // towers turn in quarter steps and lay out their own boxes
+    if (PENS[type]) return penBoxes(type, x, z, rot);
     if (Math.abs(Math.sin(2 * rot)) > 0.02) { const L = pieceBoxes0(type, 0, 0, 0, ext); const R = rotBoxes(L, x, z, rot); if (ext && ext.ins && (shp === 'bigpal' || shp === 'bgate')) for (const b of R) b.inN = [+(ext.ins * Math.sin(rot)).toFixed(3), +(ext.ins * Math.cos(rot)).toFixed(3)]; return R; }
     const al = Math.abs(Math.sin(rot || 0)) < 0.5, H = GRID / 2;
     const seg = (a0, a1, t, h, kind, door) => { const o = al ? { x0: x + a0, x1: x + a1, z0: z - t, z1: z + t } : { x0: x - t, x1: x + t, z0: z + a0, z1: z + a1 }; o.h = h; o.kind = kind; if (door) o.door = true; return o; };
@@ -1075,12 +1083,47 @@
   function towerLadder(type, x, z, rot) { const T = TOWERS[type]; if (!T) return null; const r = towerRot(rot), nx = Math.round(Math.sin(r)), nz = Math.round(Math.cos(r)); return { nx, nz, ex: x + nx * T.half, ez: z + nz * T.half, deck: T.deck, half: T.half }; }
   function towerBoxes(type, x, z, rot) {
     const T = TOWERS[type], L = towerLadder(type, x, z, rot), H = T.half, t = 0.12, rh = 1.05, out = [{ x0: x - H, x1: x + H, z0: z - H, z1: z + H, h: T.deck, kind: 'deck', climbH: T.deck + 0.4, ladN: [L.nx, L.nz] }];
-    const rail = (x0, x1, z0, z1) => out.push({ x0, x1, z0, z1, y0: T.deck, h: rh, kind: 'rail' });
+    const rail = (x0, x1, z0, z1) => out.push({ x0, x1, z0, z1, y0: T.deck, lift: T.deck, h: rh, kind: 'rail' });   // lift keeps the railing up on the deck once the tower's base height is added
     for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const lad = nx === L.nx && nz === L.nz;
-      if (nx) { const xe = x + nx * (H - t / 2); if (lad) { rail(xe - t / 2, xe + t / 2, z - H, z - 0.6); rail(xe - t / 2, xe + t / 2, z + 0.6, z + H); } else rail(xe - t / 2, xe + t / 2, z - H, z + H); }
-      else { const ze = z + nz * (H - t / 2); if (lad) { rail(x - H, x - 0.6, ze - t / 2, ze + t / 2); rail(x + 0.6, x + H, ze - t / 2, ze + t / 2); } else rail(x - H, x + H, ze - t / 2, ze + t / 2); } }
+      if (nx) { const xe = x + nx * (H - t / 2); rail(xe - t / 2, xe + t / 2, z - H, z + H); }
+      else { const ze = z + nz * (H - t / 2); rail(x - H, x + H, ze - t / 2, ze + t / 2); } void lad; }   // a bar closes the ladder opening too: the ladder is climbed with Space and F, never walked off
     return out;
   }
+  /* animal pens and breeding. Every tamable animal is male or female and starts life young (age 0 to 1, grown at 1).
+     A pen keeps its animals as records, feeds them from its feed box, and breeds them: hens lay eggs (fertile only with a rooster),
+     mammals need a grown male and female. Times are in game days (W.dayLen seconds). */
+  const PEN_MEAT = ['game_meat', 'venison', 'lion_meat', 'horse_meat', 'skinned_rabbit', 'plucked_chicken'];
+  const BREED = {
+    chicken: { pen: 'chicken_coop', m: 'Rooster', f: 'Hen', y: 'Chick', mP: 0.35, grow: 1.5, eat: 1, food: ['wheat', 'wheat_seed', 'berries'], lay: 0.5, hatch: 1 },
+    rabbit: { pen: 'rabbit_hutch', m: 'Buck', f: 'Doe', y: 'Kit', mP: 0.5, grow: 1, eat: 1, food: ['carrot', 'wheat', 'berries'], mate: 0.25, gest: 0.75, litter: [2, 4] },
+    deer: { pen: 'deer_paddock', m: 'Buck', f: 'Doe', y: 'Fawn', mP: 0.45, grow: 2.5, eat: 2, food: ['berries', 'carrot', 'wheat'], mate: 0.4, gest: 2, litter: [1, 1] },
+    horse: { pen: 'stable', m: 'Stallion', f: 'Mare', y: 'Foal', mP: 0.45, grow: 3, eat: 3, food: ['carrot', 'onion', 'wheat'], mate: 0.5, gest: 3, litter: [1, 1] },
+    lion: { pen: 'lion_den', m: 'Lion', f: 'Lioness', y: 'Cub', mP: 0.4, grow: 2.5, eat: 2, food: PEN_MEAT, mate: 0.5, gest: 2, litter: [1, 3] },
+    wolf: { pen: 'kennel', m: 'Wolf', f: 'She-wolf', y: 'Pup', mP: 0.5, grow: 2, eat: 2, food: PEN_MEAT, mate: 0.4, gest: 1.5, litter: [1, 3] }
+  };
+  // layout in the pen's own space (the gate side faces +z): the house [x0, z0, x1, z1, height], the yard the animals roam in [x0, z0, x1, z1], the fence height
+  const PENS = {
+    chicken_coop: { sp: 'chicken', cap: 10, hx: 1.9, hz: 1.7, fence: 0.95, house: [-1.9, -1.7, 0.2, -0.6, 1.8], yard: [-1.65, -0.35, 1.65, 1.45] },
+    rabbit_hutch: { sp: 'rabbit', cap: 10, hx: 1.6, hz: 1.5, fence: 0.7, house: [-1.6, -1.5, 1.6, -0.8, 1.3], yard: [-1.4, -0.55, 1.4, 1.3] },
+    kennel: { sp: 'wolf', cap: 6, hx: 2.4, hz: 2.2, fence: 1.4, house: [-2.4, -2.2, -0.8, -0.9, 1.4], yard: [-2.1, -0.6, 2.1, 1.95] },
+    deer_paddock: { sp: 'deer', cap: 6, hx: 3.2, hz: 3.2, fence: 1.8, house: [-3.2, -3.2, 0.2, -2.1, 2.3], yard: [-2.85, -1.75, 2.85, 2.85] },
+    stable: { sp: 'horse', cap: 4, hx: 3.6, hz: 3.4, fence: 1.4, house: [-3.6, -3.4, 3.6, -1.4, 3.2], yard: [-3.15, -0.95, 3.15, 3.05] },
+    lion_den: { sp: 'lion', cap: 4, hx: 3.0, hz: 3.0, fence: 2.0, house: [-3.0, -3.0, -0.4, -1.5, 2.0], yard: [-2.6, -1.2, 2.6, 2.6] }
+  };
+  const quarterTurn = type => !!(TOWERS[type] || PENS[type]);
+  function penBoxes(type, x, z, rot) {
+    const P = PENS[type], r = towerRot(rot), t = 0.06, [a0, b0, a1, b1, hh] = P.house, L = [{ x0: a0, z0: b0, x1: a1, z1: b1, h: hh, kind: 'pen' }];
+    L.push({ x0: -P.hx, x1: P.hx, z0: P.hz - t, z1: P.hz + t, h: P.fence, kind: 'fence' }, { x0: -P.hx, x1: P.hx, z0: -P.hz - t, z1: -P.hz + t, h: P.fence, kind: 'fence' });
+    L.push({ x0: -P.hx - t, x1: -P.hx + t, z0: -P.hz, z1: P.hz, h: P.fence, kind: 'fence' }, { x0: P.hx - t, x1: P.hx + t, z0: -P.hz, z1: P.hz, h: P.fence, kind: 'fence' });
+    const c = Math.round(Math.cos(r)), sn = Math.round(Math.sin(r));   // quarter turns keep boxes square to the world, so no need to cut them up
+    return L.map(b => { const xa = x + b.x0 * c + b.z0 * sn, za = z - b.x0 * sn + b.z0 * c, xb = x + b.x1 * c + b.z1 * sn, zb = z - b.x1 * sn + b.z1 * c; return Object.assign({}, b, { x0: Math.min(xa, xb), x1: Math.max(xa, xb), z0: Math.min(za, zb), z1: Math.max(za, zb) }); });
+  }
+  // a point in the pen's yard (u, v from 0 to 1) in world space
+  function penYardPt(type, x, z, rot, u, v) { const P = PENS[type], r = towerRot(rot), c = Math.cos(r), s = Math.sin(r), [a0, b0, a1, b1] = P.yard, lx = a0 + (a1 - a0) * u, lz = b0 + (b1 - b0) * v; return { x: x + lx * c + lz * s, z: z - lx * s + lz * c }; }
+  // what an animal is called: Hen, Rooster, Chick; Mare, Stallion, Foal
+  function animalTitle(sp, sex, ag) { const B = BREED[sp]; if (!B) return (SPECIES[sp] || { name: sp }).name; return ag != null && ag < 1 ? B.y : sex === 'm' ? B.m : B.f; }
+  // how big a young animal is drawn and how tough it is
+  const youngScale = ag => ag == null || ag >= 1 ? 1 : 0.42 + 0.58 * Math.max(0, ag);
   function upkeepHours(stash, up, max = 999) { const s = Object.assign({}, stash); let n = 0; for (; n < max; n++) { const p = upkeepPay(s, up); if (!p.ok) break; for (const k in p.take) s[k] -= p.take[k]; } return n; }
   function upkeepFor(types) {
     const u = { gold_coin: 4, log: 0, stone: 0, fiber: 2 };
@@ -1467,7 +1510,7 @@
   const ABIL_KEYS = ['KeyZ', 'KeyX', 'KeyT', 'KeyY', 'KeyU'];
   /* ability slots: Z, then the race's two (X, T), then Y and U once Discipline stars open them; Z, Y and U hold skills from your stars */
   function abilSlots(p) { const r = RACES[(p && p.race) || 'human'] || RACES.human, sl = (p && p.slots) || []; const n = p ? starState(p).slots : 1; return [sl[0] || null, r.abil[0] || null, r.abil[1] || null, n > 1 ? sl[1] || null : null, n > 2 ? sl[2] || null : null]; }
-  const SHARED = { GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, starAttrs, VENDOR_GOODS, PEDDLE, metalText, METAL_ARMOR, metalArmor, METAL_ARMS, metalArm, isKnife, UPKEEP_GOLD, UPKEEP_DECAY, upkeepPay, upkeepHours, UPKEEP_SEC, UPKEEP_STASH, STASH_ITEMS, stashCap, TOWERS, towerRot, towerLadder, towerBoxes, floorTopAt, PAL, palPath, palEnds, palAttach, edgeFloors, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { BREED, PENS, PEN_MEAT, quarterTurn, penBoxes, penYardPt, animalTitle, youngScale, GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, starAttrs, VENDOR_GOODS, PEDDLE, metalText, METAL_ARMOR, metalArmor, METAL_ARMS, metalArm, isKnife, UPKEEP_GOLD, UPKEEP_DECAY, upkeepPay, upkeepHours, UPKEEP_SEC, UPKEEP_STASH, STASH_ITEMS, stashCap, TOWERS, towerRot, towerLadder, towerBoxes, floorTopAt, PAL, palPath, palEnds, palAttach, edgeFloors, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

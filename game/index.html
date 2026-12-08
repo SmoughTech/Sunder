@@ -172,6 +172,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 #storePanel .lhead{padding:6px 12px 3px;font:600 11px system-ui;letter-spacing:.08em;color:var(--gold2);text-transform:uppercase;display:flex;justify-content:space-between;align-items:center}#storePanel .slist{overflow-y:auto;max-height:24vh}#storePanel .lrow{display:flex;align-items:center;gap:8px;padding:4px 12px;cursor:pointer;font:13px system-ui;color:#e8e0cc}#storePanel .lrow:hover{background:rgba(217,178,95,.16)}#storePanel .lrow img{width:28px;height:28px}#storePanel .lrow .n{margin-left:auto;color:var(--dim);font-size:12px}#storePanel .lhint{padding:6px 12px;font:11px system-ui;color:var(--dim);border-top:1px solid rgba(255,255,255,.06)}
 #lootPanel{position:fixed;left:calc(50% + 70px);top:14%;width:316px;max-height:80vh;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.6);pointer-events:auto;z-index:6}
 #lootPanel h3{margin:0;padding:8px 12px;font:normal 14px Georgia,serif;letter-spacing:.12em;color:var(--gold2);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+#storeInfo{padding:6px 12px 8px;font:12px/1.4 system-ui;color:#d8d0bc;max-height:34vh;overflow-y:auto;overflow-wrap:anywhere;border-bottom:1px solid rgba(255,255,255,.06)}#storeInfo>div{margin:2px 0}#storeInfo .dim{color:var(--dim);font-size:11px}#storeInfo details{margin-top:4px}#storeInfo summary{cursor:pointer;color:var(--gold2);font-size:11px}
+.pens{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:6px 0}.pa{border:1px solid var(--line);background:rgba(0,0,0,.35);border-radius:3px;padding:4px 3px;text-align:center;font-size:11px;line-height:1.25;cursor:pointer}.pa:hover{background:rgba(217,178,95,.16)}.pa.egg{cursor:default}.pa .ic{font-size:18px;display:block}.pa i{display:block;color:var(--dim);font-style:normal;font-size:10px}.pa .sx.m{color:#8ab8ff}.pa .sx.f{color:#ff9ac8}.pbtn{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0}
 #lootList{overflow-y:auto;padding:4px 0;max-height:34vh;flex:none}#lootList .lrow{display:flex;align-items:center;gap:8px;padding:4px 12px;cursor:pointer;font:13px system-ui;color:#e8e0cc}
 #lootList .lrow:hover,#lootList .lrow.sel{background:rgba(217,178,95,.16)}#lootList .lrow img{width:30px;height:30px;flex:none}#lootList .lrow .n{margin-left:auto;color:var(--dim);font-size:12px}
 #lootList .lhead{padding:6px 12px 3px;font:600 11px system-ui;letter-spacing:.08em;color:var(--gold2);text-transform:uppercase;display:flex;justify-content:space-between}#lootList .lrow.sub{padding-left:22px}
@@ -352,7 +354,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 <div id="bedPanel" class="hidden"></div>
 <div id="townPanel" class="hidden"></div>
 <div id="capBar" class="hidden"><div class="ct"></div><div class="cb"><div class="cf"></div></div></div>
-<div id="storePanel" class="hidden"><h3><span id="storeTitle">STORAGE</span><span><select id="storePerm" class="hidden"><option value="me">Only me</option><option value="party">My party</option><option value="guild">My guild</option><option value="all">Anyone</option></select> <span style="cursor:pointer" id="storeClose">✕</span></span></h3><div class="lhead"><span>Inside</span><button class="mini" id="storeTakeAll">Take all</button></div><div id="storeIn" class="slist"></div><div class="phead"><span>Your inventory <span class="fr" id="storeFree"></span></span><button class="mini" id="storePutAll">Put all</button></div><div id="storeMine" class="pgrid"></div><div class="lhint">Click takes or puts a stack · Shift+click moves one · <kbd>F</kbd> or <kbd>Esc</kbd> closes</div></div>
+<div id="storePanel" class="hidden"><h3><span id="storeTitle">STORAGE</span><span><select id="storePerm" class="hidden"><option value="me">Only me</option><option value="party">My party</option><option value="guild">My guild</option><option value="all">Anyone</option></select> <span style="cursor:pointer" id="storeClose">✕</span></span></h3><div id="storeInfo" class="hidden"></div><div class="lhead"><span id="storeInL">Inside</span><button class="mini" id="storeTakeAll">Take all</button></div><div id="storeIn" class="slist"></div><div class="phead"><span>Your inventory <span class="fr" id="storeFree"></span></span><button class="mini" id="storePutAll">Put all</button></div><div id="storeMine" class="pgrid"></div><div class="lhint">Click takes or puts a stack · Shift+click moves one · <kbd>F</kbd> or <kbd>Esc</kbd> closes</div></div>
 <div id="lootPanel" class="hidden"><h3><span>LOOT</span><span><button class="mini" id="lootAll">Take all</button> <span style="cursor:pointer" id="lootClose">✕</span></span></h3><div id="lootList"></div><div class="phead"><span>Your inventory <span class="fr" id="lootFree"></span></span></div><div id="lootInv" class="pgrid"></div><div class="lhint">Click an item to take it · double-tap <kbd>E</kbd> takes all · <kbd>F</kbd> or <kbd>Esc</kbd> closes</div></div>
 <div id="inv" class="hidden"><div id="invPanel">
   <div id="invHead"><span class="t">INVENTORY</span><span class="sub">Drag onto a slot or the figure to equip · drag outside to drop · double-click to equip/unequip</span><button id="invSort" title="Merge stacks and order your bag">Sort</button><button id="invStack" title="Put items into nearby chests that already hold them (not what is on your hotbar)">Stack to chests</button><button id="invClose">✕</button></div>
@@ -2448,6 +2450,7 @@ const BEAST_DEF = {
 };
 const UNIT_CYL = {}; function unitCyl(rt, rb, n = 6) { const k = rt + '|' + rb + '|' + n; return UNIT_CYL[k] || (UNIT_CYL[k] = new THREE.CylinderGeometry(rt, rb, 1, n).translate(0, 0.5, 0)); }
 const _bA = new V3(), _bB = new V3(), _bM = new V3(), _bE = new V3(), _bP = new V3(), _bQ = new V3(), _hd = new V3(), _hu = new V3(), _hp2 = new V3();
+const BEAST_SEX = { chicken: [1.15, 1], horse: [1.04, 0.97], deer: [1.06, 0.94], lion: [1.08, 0.9], wolf: [1.06, 0.95], rabbit: [1.04, 0.98] };   // male, female size
 const BEAST_HEAD = { wolf: 'canine', snow_wolf: 'canine', ash_hound: 'canine', fox: 'canine', bear: 'bear', lion: 'lion', boar: 'boar', horse: 'horse', deer: 'deer', elk: 'deer', goat: 'goat', rabbit: 'rabbit', lurker: 'croc' };
 function limb(mesh, a, b, ref) { orientTo(mesh, a, b, ref); mesh.scale.set(1, Math.max(0.001, a.distanceTo(b)), 1); }
 
@@ -2459,10 +2462,21 @@ class Beast {
     this.joints = {}; this.prevJ = {}; for (const n of JOINTS) { this.joints[n] = new V3(); this.prevJ[n] = new V3(); }
     this.phase = Math.random() * 6; this.grazeT = rand(2, 6); this.graze = 0; this.bite = -1; this.fall = 0; this.flinch = new V3(); this.flinchV = new V3(); this.y = 0; this.ear = 0;
     this.rag = null; this.cape = null; this.weaponObj = null; this.offObj = null; this.ring = null; this.tag = null; this.charging = 0; this.sleeping = false; this.rider = 0;
-    this.seed = o.seed || Math.floor(Math.random() * 1e6); this.stag = this.D.antlers && (this.seed % 2 === 0);
+    this.seed = o.seed || Math.floor(Math.random() * 1e6); this.sex = o.sex || null; this.ag = o.ag == null ? 1 : o.ag; this.sizeUp();
+    this.stag = this.D.antlers && (this.sex ? this.sex === 'm' && this.ag >= 0.6 : this.seed % 2 === 0);
     this.build(); if (this.scene) this.scene.add(this.root); this.pose(0);
   }
   M(c) { return new THREE.MeshStandardMaterial({ color: c, roughness: 0.92 }); }
+  /* males, females and young: young ones are smaller with long legs, big heads and short muzzles and tails; males are a little bigger */
+  sizeUp() {
+    const young = this.ag < 1, j = young ? 1 - this.ag : 0, SK = BEAST_SEX[this.sp];
+    this.chick = this.D.bird && this.ag < 0.5; this.ks = SH.youngScale(this.ag) * (SK && this.sex && !young ? SK[this.sex === 'm' ? 0 : 1] : 1);
+    if (this.D.bird || !(young || this.sex)) return; const D = this.D = Object.assign({}, this.D);
+    if (young) { const lk = 1 + 0.22 * j, dl = (D.uLeg + D.lLeg) * (lk - 1); D.uLeg *= lk; D.lLeg *= lk; D.back += dl; D.hipH += dl; D.len *= 1 - 0.16 * j; D.bh *= 1 - 0.1 * j; D.bw *= 1 - 0.08 * j;
+      D.headR *= 1 + 0.28 * j; D.headL *= 1 - 0.18 * j; D.neckL *= 1 - 0.2 * j; D.tailL *= 1 - 0.45 * j; D.ear = [D.ear[0] * (1 + 0.2 * j), D.ear[1] * (1 + 0.18 * j)]; D.stride *= 1 - 0.2 * j; }
+    else if (this.sex === 'm') { D.neckR *= this.sp === 'horse' ? 1.22 : 1.08; D.bw *= 1.04; }
+    else { D.neckR *= 0.95; }
+  }
   build() {
     const D = this.D, g = this.root = new THREE.Group(); const col = D.cols[this.seed % D.cols.length]; const m = this.M(col); this.mat = m;
     const add = (geo, mt) => { const x = new THREE.Mesh(geo, mt); x.castShadow = true; g.add(x); return x; };
@@ -2472,6 +2486,17 @@ class Beast {
       { const ey = this.M(0x101010), wt = new THREE.Mesh(new THREE.SphereGeometry(1, 6, 5), this.M(D.comb)); wt.scale.set(0.012, 0.022, 0.012); wt.position.set(0, -0.045, 0.045); this.headM.add(wt); for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.009, 5, 4), ey); e.position.set(s * 0.045, 0.012, 0.028); this.headM.add(e); } }
       this.tailM = add(new THREE.ConeGeometry(0.07, 0.14, 5), m); this.wings = [-1, 1].map(() => { const w = add(new THREE.SphereGeometry(1, 6, 5), m); w.scale.set(0.025, 0.07, 0.11); return w; });
       this.legs = [-1, 1].map(side => ({ side, front: false, up: add(unitCyl(0.012, 0.012, 4), this.M(D.leg)), lo: add(unitCyl(0.009, 0.009, 4), this.M(D.leg)), off: side < 0 ? 0 : 0.5 }));
+      const wat = this.headM.children[0];
+      if (this.chick) {   // a round ball of yellow down with a big head, no comb, a stub of a tail
+        const dn = this.M([0xf2d65a, 0xe8c860, 0x9a7a4a][this.seed % 3]); for (const x of [this.body, this.headM, this.tailM, ...this.wings]) x.material = dn; this.comb.visible = false; wat.visible = false;
+        this.body.scale.set(0.12, 0.118, 0.125); this.headM.scale.setScalar(1.45); this.tailM.scale.setScalar(0.35); this.wings.forEach(w => w.scale.set(0.022, 0.05, 0.07));
+      } else if (this.sex === 'm') {   // a rooster: tall comb and wattles, a golden hackle cape, long arching sickle feathers
+        const C = [[0x8a3a1a, 0xd8842a, 0x1a2e26], [0xf0ece4, 0xf6efd8, 0xf0ece4], [0x2a2420, 0x3a4a3a, 0x10241c]][this.seed % 3], bm = this.M(C[0]), hk = this.M(C[1]), tl = this.M(C[2]);
+        for (const x of [this.body, this.headM, ...this.wings]) x.material = bm; this.comb.scale.set(1.25, 1.9, 1.5); wat.scale.set(0.016, 0.036, 0.016); wat.position.y = -0.055;
+        const hac = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), hk); hac.scale.set(0.075, 0.07, 0.065); hac.position.set(0, -0.05, -0.03); this.headM.add(hac);
+        this.tailM.material = tl; this.tailM.scale.set(0.8, 1.2, 0.6); for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(new THREE.SphereGeometry(1, 6, 5), tl); f.scale.set(0.012, 0.13 - i * 0.015, 0.035); f.position.set((i % 2 ? 1 : -1) * 0.012, 0.09 + i * 0.01, -0.02 - i * 0.022); f.rotation.x = -0.35 - i * 0.28; this.tailM.add(f); }
+        this.rooster = true;
+      }
       return;
     }
     this.body = add(new THREE.SphereGeometry(1, 12, 9), m); this.body.scale.set(D.bw, D.bh, D.len / 2);
@@ -2491,6 +2516,9 @@ class Beast {
       L.off = front ? (side < 0 ? 0 : 0.5) : (side < 0 ? 0.25 : 0.75); L.ham = add(new THREE.SphereGeometry(0.5, 8, 6).translate(0, 0.2, 0), m); this.legs.push(L);   // the muscled top of each leg
     }
     this.buildHead(col);
+    if (this.ag < 0.75 && (this.sp === 'deer' || this.sp === 'elk' || this.sp === 'lion')) {   // fawns and cubs are dappled
+      const sm = this.M(this.sp === 'lion' ? 0x8a6a46 : 0xf4ecdc); for (let i = 0; i < 14; i++) { const a = (i * 2.399) % 6.283, z = -0.75 + (i / 13) * 1.4, y = 0.35 + 0.45 * Math.abs(Math.sin(a)), x = Math.cos(a) * 0.9; const v = new V3(x, y, z).normalize(); const sp = new THREE.Mesh(new THREE.SphereGeometry(1, 5, 4), sm); sp.position.copy(v); sp.scale.set(0.09, 0.09, 0.07); this.body.add(sp); } }
+    this.maneW = this.sp === 'horse' ? (this.ag < 1 ? 0.6 : this.sex === 'm' ? 1.5 : 1) : 1;
   }
   /* a proper head for each kind of animal, built in head space (origin where the neck meets the skull, +z along the head, +y up) and posed each frame */
   buildHead(col) {
@@ -2504,14 +2532,14 @@ class Beast {
       S(m, 0, 0.02, R * 0.55, R * 1.0, R * 0.92, R * 1.05); S(m, 0, -R * 0.18, R + L * 0.32, R * 0.48, R * 0.42, L * 0.42); S(bel, 0, -R * 0.42, R + L * 0.25, R * 0.42, R * 0.2, L * 0.36);
       S(dark, 0, -R * 0.08, R + L * 0.72, R * 0.17, R * 0.14, R * 0.14, 6); eyes(R * 0.48, R * 0.3, R * 1.08, R * 0.13, sp === 'ash_hound' ? new THREE.MeshBasicMaterial({ color: 0xff6a1a }) : dark);
       for (const s of [-1, 1]) C(m, D.ear[0] * 1.3, D.ear[1] * (sp === 'fox' ? 1.5 : 1.2), s * R * 0.55, R * 0.95, R * 0.25, -0.25, 0, -s * 0.3, 4);
-      if (sp !== 'fox') S(m, 0, -R * 0.3, -R * 0.1, R * 1.3, R * 1.15, R * 0.9);   // ruff
+      if (sp !== 'fox' && this.ag >= 0.5) S(m, 0, -R * 0.3, -R * 0.1, R * (this.sex === 'm' ? 1.45 : 1.3), R * (this.sex === 'm' ? 1.28 : 1.15), R * 0.9);   // ruff, fuller on males
     } else if (kind === 'bear') {   // a big round head, a short pale snout, round ears
       S(m, 0, 0.02, R * 0.6, R * 1.12, R * 1.0, R * 1.05); S(bel, 0, -R * 0.2, R * 1.45, R * 0.55, R * 0.45, R * 0.6); S(dark, 0, -R * 0.05, R * 2.0, R * 0.2, R * 0.15, R * 0.12, 6);
       eyes(R * 0.48, R * 0.28, R * 1.35, R * 0.1); for (const s of [-1, 1]) S(m, s * R * 0.72, R * 0.88, R * 0.3, R * 0.26, R * 0.26, R * 0.14, 7);
     } else if (kind === 'lion') {   // a cat's face; males wear a great mane
       S(m, 0, 0, R * 0.6, R * 1.2, R * 1.1, R * 1.1); S(bel, 0, -R * 0.3, R * 1.45, R * 0.62, R * 0.48, R * 0.52); S(this.M(0x6a3a2a), 0, -R * 0.05, R * 1.92, R * 0.2, R * 0.15, R * 0.12, 6);
       eyes(R * 0.5, R * 0.3, R * 1.5, R * 0.12, this.M(0xc8a030)); for (const s of [-1, 1]) S(m, s * R * 0.62, R * 0.82, R * 0.25, R * 0.22, R * 0.24, R * 0.1, 7);
-      if (this.seed % 2 === 0) S(this.M(0x6a4020), 0, -R * 0.1, R * 0.05, R * 1.75, R * 1.75, R * 1.0, 10);
+      if (this.sex ? this.sex === 'm' && this.ag >= 0.6 : this.seed % 2 === 0) S(this.M(0x6a4020), 0, -R * 0.1, R * 0.05, R * 1.75 * (this.ag < 1 ? 0.75 : 1), R * 1.75 * (this.ag < 1 ? 0.75 : 1), R * 1.0, 10);
     } else if (kind === 'boar') {   // a long wedge head ending in a flat pink snout, curling tusks, small eyes
       S(m, 0, 0, L * 0.42, R * 0.95, R * 1.05, L * 0.55); const sn = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.5, R * 0.55, R * 0.25, 10), pink); sn.rotation.x = Math.PI / 2; sn.position.set(0, -R * 0.15, L * 0.95); h.add(sn);
       for (const s of [-1, 1]) { S(dark, s * R * 0.17, -R * 0.15, L * 1.08, R * 0.08, R * 0.1, R * 0.03, 5); C(horn, R * 0.11, R * 0.55, s * R * 0.42, -R * 0.15, L * 0.78, -0.4, 0, s * 0.9, 5); C(m, D.ear[0] * 1.2, D.ear[1] * 1.2, s * R * 0.55, R * 0.85, L * 0.08, -0.6, 0, -s * 0.4, 4); }
@@ -2523,7 +2551,8 @@ class Beast {
       if (big && D.mane) S(this.M(D.mane), 0, R * 0.95, L * 0.18, R * 0.35, R * 0.3, R * 0.6, 6);   // forelock
       if (kind === 'goat') { for (const s of [-1, 1]) { C(horn, R * 0.22, R * 1.4, s * R * 0.35, R * 1.25, -R * 0.15, -1.2, 0, -s * 0.2, 6); C(horn, R * 0.12, R * 1.0, s * R * 0.42, R * 1.45, -R * 1.0, -2.3, 0, -s * 0.25, 5); } C(this.M(0x8a7a6a), R * 0.2, R * 0.9, 0, -R * 0.95, L * 0.65, Math.PI + 0.3, 0, 0, 5); }
       if (sp === 'elk') S(this.M(0x3a2a1a), 0, -R * 0.9, L * 0.15, R * 0.5, R * 0.7, R * 0.6, 7);   // dewlap
-    } else if (kind === 'rabbit') {   // a round head, long upright ears, big dark eyes, a pink nose
+    } else if (kind === 'rabbit') {   // a round head, long upright ears, big dark eyes, a pink nose; does carry a fold of fur under the chin
+      if (this.sex === 'f' && this.ag >= 1) S(m, 0, -R * 0.78, R * 0.3, R * 0.6, R * 0.38, R * 0.55);
       S(m, 0, 0, R * 0.6, R * 1.0, R * 0.95, R * 1.1); S(bel, 0, -R * 0.3, R * 1.35, R * 0.45, R * 0.35, R * 0.4); S(pink, 0, -R * 0.1, R * 1.62, R * 0.14, R * 0.1, R * 0.08, 5);
       eyes(R * 0.62, R * 0.28, R * 1.05, R * 0.2); for (const s of [-1, 1]) { const e = S(m, s * R * 0.35, R * 0.8 + D.ear[1] * 0.45, R * 0.25, D.ear[0] * 1.1, D.ear[1] * 0.55, D.ear[0] * 0.5, 7); e.rotation.z = -s * 0.15; S(pink, s * R * 0.35, R * 0.8 + D.ear[1] * 0.45, R * 0.25 + D.ear[0] * 0.35, D.ear[0] * 0.6, D.ear[1] * 0.42, D.ear[0] * 0.2, 6).rotation.z = -s * 0.15; }
     } else if (kind === 'croc') {   // a long flat jaw lined with teeth, eyes and nostrils riding on top
@@ -2565,7 +2594,7 @@ class Beast {
     this.speed = sp; this.pose(dt);
   }
   pose(dt) {
-    const D = this.D, g = this.root; g.position.set(this.pos.x + this.flinch.x, this.scene ? (this.gy ?? GH(this.pos.x, this.pos.z)) : 0, this.pos.z + this.flinch.z); g.rotation.set(0, this.rYaw, 0);
+    const D = this.D, g = this.root; g.position.set(this.pos.x + this.flinch.x, this.scene ? (this.gy ?? GH(this.pos.x, this.pos.z)) : 0, this.pos.z + this.flinch.z); g.rotation.set(0, this.rYaw, 0); g.scale.setScalar(this.ks || 1);
     const sp = this.speed || 0, gal = this.gal || 0;
     const ph = this.phase, mv = clamp(sp / 1.2, 0, 1);
     if (this.fall > 0) {
@@ -2604,7 +2633,7 @@ class Beast {
     if (this.sleeping) na = 0.05;
     _bA.set(0, cy + D.bh * 0.45, D.len * 0.4 + reach * 0.3); _bB.set(0, _bA.y + Math.sin(na) * D.neckL, _bA.z + Math.cos(na) * D.neckL + reach);
     limb(this.neckM, _bA, _bB, _bP.set(0, 0, 1)); this._neck = (this._neck || new V3()).copy(_bA);
-    if (this.maneM) { limb(this.maneM, _bA, _bB, _bP.set(0, 1, 0)); this.maneM.position.y += D.neckR * 0.85; this.maneM.position.z -= D.neckR * 0.3; }
+    if (this.maneM) { limb(this.maneM, _bA, _bB, _bP.set(0, 1, 0)); this.maneM.scale.x = this.maneW || 1; this.maneM.position.y += D.neckR * 0.85; this.maneM.position.z -= D.neckR * 0.3; }
     const ha = na - (D.paw ? 0.25 : 1.75) + (this.sp === 'rabbit' ? 1.2 : 0);
     _bE.set(0, _bB.y + Math.sin(ha) * D.headL, _bB.z + Math.cos(ha) * D.headL);
     if (D.paw) { this.headM.position.lerpVectors(_bB, _bE, 0.4); this.muzzle.position.lerpVectors(_bB, _bE, 0.95); this.muzzle.position.y -= D.headR * 0.25; }
@@ -2623,7 +2652,7 @@ class Beast {
   }
   poseBird(sp, ph, mv) {
     const D = this.D; const bob = Math.abs(Math.sin(ph)) * 0.025 * mv; const cy = 0.3 + bob - (this.sleeping ? 0.12 : 0); this.y = bob;
-    this.body.position.set(0, cy, 0); this.body.rotation.set(-0.2 + mv * 0.15, 0, 0);
+    this.body.position.set(0, cy, 0); this.body.rotation.set((this.rooster ? -0.38 : -0.2) + mv * 0.15, 0, 0);
     const peck = this.graze > 0.3 ? Math.max(0, Math.sin(G.time * 9 + this.seed)) * 0.12 * this.graze : 0;
     const hx = 0, hy = cy + 0.15 - this.graze * 0.2 - peck, hz = 0.13 + this.graze * 0.06 + peck * 0.4;
     this.headM.position.set(hx, hy, hz); this.beak.position.set(hx, hy - 0.01, hz + 0.06); this.beak.rotation.set(Math.PI / 2 + 0.2, 0, 0); this.comb.position.set(hx, hy + 0.05, hz - 0.005);
@@ -2646,7 +2675,7 @@ class Beast {
   pain() { if (Math.random() < 0.6) beastCry(this); }
   die() { if (!this.alive) return; this.alive = false; this.state = 'dead'; this.fall = 0.001; this.deadT = 0; this.bite = -1; if (this.ring) this.ring.visible = false;
     const h = this.lastHit; if (h && performance.now() - h.t < 900) { this.fallSign = h.sgn; const k = Math.min(1.2, 0.25 + (h.f || 5) * 0.06); this.slide = { x: h.x * k, z: h.z * k }; } }
-  knockdown() { } getUp() { } freeze() { } unfreeze() { } setCarry() { } rebuild() { } syncJoints() { } orient() { const gy = this.gy ?? GH(this.pos.x, this.pos.z); if (this.tag) this.tag.position.set(this.pos.x, gy + (this.D.bird ? 0.95 : (this.D.back || 0.5) + 0.95), this.pos.z); if (this.ring) { this.ring.position.set(this.pos.x, gy + 0.02, this.pos.z); } }
+  knockdown() { } getUp() { } freeze() { } unfreeze() { } setCarry() { } rebuild() { } syncJoints() { } orient() { const gy = this.gy ?? GH(this.pos.x, this.pos.z); if (this.tag) this.tag.position.set(this.pos.x, gy + (this.D.bird ? 0.95 : (this.D.back || 0.5) * (this.ks || 1) + 0.95), this.pos.z); if (this.ring) { this.ring.position.set(this.pos.x, gy + 0.02, this.pos.z); } }
   dispose() { this.gone = true; if (this.scene) this.scene.remove(this.root); if (this.tag) this.scene.remove(this.tag); if (this.ring) this.scene.remove(this.ring); }
 }
 const BEAST_VOICE = { wolf: ['beast', 1.35, 0.4], snow_wolf: ['beast', 1.2, 0.45], ash_hound: ['beast', 1.1, 0.5], lion: ['beast', 0.9, 0.5], bear: ['ogre', 0.8, 0.6], lurker: ['beast', 0.7, 0.55], boar: ['beast', 1.5, 0.35],
@@ -3245,8 +3274,10 @@ const TEAM_RING = { bandit: 0xd04030, law: 0x4a8fe0, undead: 0x7a9a40 };
 function onLook(L) {
   let e = Net.chars.get(L.id);
   if (L.sp) {
-    if (e && e.c.beast) { e.look = L; refreshTag(e); return e; }
-    const P0 = new V3(L.x || 0, 0, L.z || 0), c = isMonster(L.sp) ? new Monster({ sp: L.sp, pos: P0 }) : new Beast({ sp: L.sp, seed: L.id * 7919, pos: P0 }); e = { id: L.id, c, look: L, buf: [], flagged: false, seen: 0, hp: 100 }; Net.chars.set(L.id, e); refreshTag(e);
+    if (e && e.c.beast) { const o = e.c;   // an animal that grew a stage rebuilds in place
+      if ((L.sex || null) === (o.sex || null) && (L.ag == null ? 1 : L.ag) === (o.ag == null ? 1 : o.ag)) { e.look = L; refreshTag(e); return e; }
+      const c = new Beast({ sp: L.sp, seed: L.id * 7919, pos: o.pos.clone(), yaw: o.yaw, sex: L.sex, ag: L.ag }); c.rYaw = o.rYaw; c.faceYaw = o.faceYaw; c.gy = o.gy; c.hp = o.hp; o.dispose(); e.c = c; e.look = L; refreshTag(e); return e; }
+    const P0 = new V3(L.x || 0, 0, L.z || 0), c = isMonster(L.sp) ? new Monster({ sp: L.sp, pos: P0 }) : new Beast({ sp: L.sp, seed: L.id * 7919, pos: P0, sex: L.sex, ag: L.ag }); e = { id: L.id, c, look: L, buf: [], flagged: false, seen: 0, hp: 100 }; Net.chars.set(L.id, e); refreshTag(e);
     if (L.st === 'dead') c.die(); return e;
   }
   if (!e) {
@@ -3895,15 +3926,77 @@ function towerFrame(g, type, m, ghost) {
   // parapets of upright boards on three sides; on the ladder side two short sections either side of the opening
   const rail = (x0, x1, z0, z1) => { const w = Math.max(x1 - x0, z1 - z0), along = x1 - x0 > z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, n = Math.max(2, Math.round(w / 0.16));
     g.add(mk(box(along ? w : 0.1, 0.1, along ? 0.1 : w), beam, cx, D + 1.0, cz)); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n - 0.5; g.add(mk(box(along ? w / n - 0.025 : 0.05, 0.9, along ? 0.05 : w / n - 0.025), board, along ? cx + t * w : cx, D + 0.48, along ? cz : cz + t * w)); } };
-  const E = H - 0.06; rail(-H, H, -E - 0.03, -E + 0.03); rail(-E - 0.03, -E + 0.03, -H, H); rail(E - 0.03, E + 0.03, -H, H); rail(-H, -0.6, E - 0.03, E + 0.03); rail(0.6, H, E - 0.03, E + 0.03);
+  const E = H - 0.06; rail(-H, H, -E - 0.03, -E + 0.03); rail(-E - 0.03, -E + 0.03, -H, H); rail(E - 0.03, E + 0.03, -H, H); rail(-H, -0.6, E - 0.03, E + 0.03); rail(0.6, H, E - 0.03, E + 0.03); for (const y of [D + 0.55, D + 1.0]) g.add(mk(box(1.25, 0.07, 0.07), beam, 0, y, E));   // bars across the ladder opening
   // the roof (claim tower): posts carry a shingled pyramid; the lookout has only tall corner posts with a top rail
   if (claim) { const rf = mk(new THREE.ConeGeometry((H + 0.55) * 1.414, 1.6, 4), shing, 0, topY + 0.8, 0); rf.rotation.y = Math.PI / 4; g.add(rf); g.add(mk(box(2 * H + 0.3, 0.14, 2 * H + 0.3), beam, 0, topY, 0)); g.add(mk(new THREE.ConeGeometry(0.08, 0.4, 6), dark, 0, topY + 1.75, 0)); }
   // the ladder up the +z face, from the ground to just above the deck
   const lz = H + 0.24, lt = D + 0.9; for (const sx of [-0.27, 0.27]) { const r = mk(box(0.07, lt, 0.07), beam, sx, lt / 2, lz); g.add(r); } for (let y = 0.3; y < lt - 0.1; y += 0.32) g.add(mk(box(0.54, 0.05, 0.06), board, 0, y, lz));
 }
+/* animal pens: a fenced yard (gate on local +z) with a house at the back. The animals inside are drawn by Pens */
+function penModel(g, type, m, ghost, d) {
+  const P = SH.PENS[type], hx = P.hx, hz = P.hz, F = P.fence, [a0, b0, a1, b1, hh] = P.house, R = (geo, mt, x, y, z, ry) => { const o = mk(geo, mt, x, y, z); if (ry) o.rotation.y = ry; g.add(o); return o; };
+  const post = m(0x4a3424), rail = m(0x6a4a2c), board = m(0x7a5838), dark = m(0x2a2018), roof = m(0x5a3e30), straw = m(0xc8a85a), stone = m(0x8a847a), stone2 = m(0x6e6a62), wire = m(0x9a9a90);
+  const pn = d && d.pen, food = pn ? Object.values(pn.food || {}).reduce((a, n) => a + n, 0) : 0, eggs = pn ? pn.eggs || 0 : 0;
+  // the fence: posts every metre or so with rails, planks, wire or dry stone between, and a braced gate in the middle of the front
+  const run = (x0, z0, x1, z1, gate) => { const L = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / L, uz = (z1 - z0) / L, ang = Math.atan2(ux, uz), n = Math.max(1, Math.round(L / 1.15));
+    if (type === 'lion_den') { for (let i = 0; i < Math.round(L / 0.5); i++) for (let k = 0; k < 4; k++) { const t = (i + (k % 2) * 0.5 + 0.25) / Math.round(L / 0.5); if (t > 1) continue; const cx = x0 + (x1 - x0) * t, cz = z0 + (z1 - z0) * t; if (gate && Math.abs(cx * (uz ? 0 : 1) + cz * 0) < -1) continue;
+        if (gate && Math.hypot(cx, cz - hz) < 0.7) continue; R(box(0.5, 0.48, 0.5), (i + k) % 3 ? stone : stone2, cx, 0.25 + k * 0.48, cz, ang + ((i * 7 + k) % 5 - 2) * 0.05); }
+      if (gate) { for (const sx of [-0.72, 0.72]) R(box(0.2, F + 0.3, 0.2), post, sx, (F + 0.3) / 2, hz); for (let i = 0; i < 6; i++) R(box(0.07, F - 0.1, 0.07), m(0x3a3a3a), -0.55 + i * 0.22, F / 2, hz); R(box(1.4, 0.08, 0.08), m(0x3a3a3a), 0, F - 0.1, hz); R(box(1.4, 0.08, 0.08), m(0x3a3a3a), 0, 0.2, hz); }
+      return; }
+    for (let i = 0; i <= n; i++) { const t = i / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t; R(box(0.12, F + 0.55, 0.12), post, x, (F + 0.55) / 2 - 0.45, z); }
+    const seg = (s0, s1) => { const sx = x0 + ux * s0, sz = z0 + uz * s0, ex = x0 + ux * s1, ez = z0 + uz * s1, cx = (sx + ex) / 2, cz = (sz + ez) / 2, w = s1 - s0; if (w < 0.05) return;
+      if (type === 'kennel') { const k = Math.round(w / 0.16); for (let j = 0; j < k; j++) { const tt = s0 + (j + 0.5) * w / k; R(box(0.14, F - 0.05, 0.035), board, x0 + ux * tt, (F - 0.05) / 2, z0 + uz * tt, ang + Math.PI / 2); } R(box(0.05, 0.09, w), rail, cx, F - 0.25, cz, ang); }
+      else if (type === 'chicken_coop' || type === 'rabbit_hutch') { for (const y of [0.08, F - 0.05]) R(box(0.05, 0.07, w), rail, cx, y, cz, ang); const k = Math.round(w / 0.12); for (let j = 1; j < k; j++) { const tt = s0 + j * w / k; R(box(0.012, F - 0.1, 0.012), wire, x0 + ux * tt, F / 2, z0 + uz * tt); } R(box(0.012, 0.012, w), wire, cx, F * 0.5, cz, ang); }
+      else { const ys = type === 'deer_paddock' ? [0.45, 0.95, 1.4, F - 0.1] : [0.4, 0.85, F - 0.1]; for (const y of ys) R(box(0.07, 0.11, w), rail, cx, y, cz, ang); } };
+    if (!gate) seg(0, L); else { const gw = type === 'stable' || type === 'deer_paddock' ? 0.85 : 0.6; seg(0, L / 2 - gw); seg(L / 2 + gw, L);
+      for (const sd of [-1, 1]) R(box(0.16, F + 0.7, 0.16), post, x0 + ux * (L / 2 + sd * gw), (F + 0.7) / 2 - 0.45, z0 + uz * (L / 2 + sd * gw));
+      const gx = x0 + ux * L / 2, gz = z0 + uz * L / 2, gh = F - 0.1; for (const y of [0.25, gh / 2 + 0.1, gh]) R(box(0.06, 0.1, gw * 2 - 0.1), board, gx, y, gz, ang);
+      for (const sx of [-1, 1]) R(box(0.06, gh, 0.08), board, gx + ux * sx * (gw - 0.1), gh / 2 + 0.1, gz + uz * sx * (gw - 0.1), ang);
+      const br = R(box(0.05, 0.08, Math.hypot(gw * 2 - 0.2, gh - 0.3)), board, gx, gh / 2 + 0.12, gz, ang); br.rotation.order = 'YXZ'; br.rotation.x = Math.atan2(gh - 0.3, gw * 2 - 0.2); }
+  };
+  run(-hx, hz, hx, hz, true); run(-hx, -hz, hx, -hz); run(-hx, -hz, -hx, hz); run(hx, -hz, hx, hz);
+  // the yard floor: worn earth, straw for birds and rabbits
+  R(box(2 * hx - 0.15, 0.03, 2 * hz - 0.15), type === 'chicken_coop' || type === 'rabbit_hutch' ? straw : m(0x6a5a3e), 0, 0.015, 0);
+  const W = a1 - a0, D = b1 - b0, cx = (a0 + a1) / 2, cz = (b0 + b1) / 2;
+  const gable = (w, d, y, h, mt, along) => { const half = (along ? d : w) / 2 + 0.15, sl = Math.hypot(half, h), ang = Math.atan2(h, half); for (const sd of [-1, 1]) { const r = R(box(along ? 0.08 : sl, 0.07, along ? sl : (d + 0.3)), mt, cx, y + h / 2, cz); if (along) { r.scale.set((w + 0.3) / 0.08, 1, 1); r.position.z = cz + sd * half / 2; r.rotation.x = sd * ang; } else { r.position.x = cx + sd * half / 2; r.rotation.z = -sd * ang; } } };
+  if (type === 'chicken_coop') {   // a hen house on stilts: planked walls, a pitched roof, a little door with a ramp, a nest box on the side
+    const fl = 0.55, top = 1.3; for (const [sx, sz] of [[a0 + 0.1, b0 + 0.1], [a1 - 0.1, b0 + 0.1], [a0 + 0.1, b1 - 0.1], [a1 - 0.1, b1 - 0.1]]) R(box(0.1, fl + 0.5, 0.1), post, sx, (fl + 0.5) / 2 - 0.5, sz);
+    R(box(W, top - fl, D), board, cx, (fl + top) / 2, cz); for (let i = 0; i < 5; i++) R(box(W + 0.01, 0.025, D + 0.01), dark, cx, fl + 0.12 + i * 0.15, cz);
+    gable(W, D, top, hh - top, roof, false); R(box(W + 0.1, 0.4, 0.04), board, cx, top + 0.15, b1 + 0.0).scale.set(1, 1, 1);
+    R(box(0.3, 0.34, 0.03), dark, cx + 0.5, fl + 0.2, b1 + 0.01); const rp = R(box(0.3, 0.04, 0.9), board, cx + 0.5, fl / 2, b1 + 0.4); rp.rotation.x = Math.atan2(fl, 0.85); for (let i = 0; i < 4; i++) R(box(0.3, 0.03, 0.03), dark, cx + 0.5, fl * (0.8 - i * 0.22), b1 + 0.12 + i * 0.2);
+    R(box(0.45, 0.35, D - 0.2), board, a0 - 0.2, fl + 0.25, cz); const lid = R(box(0.5, 0.04, D - 0.1), roof, a0 - 0.22, fl + 0.47, cz); lid.rotation.z = 0.25;
+    if (eggs) for (let i = 0; i < Math.min(eggs, 5); i++) { const e = R(new THREE.SphereGeometry(0.035, 6, 5), m(0xf0e6d0), cx + 0.6 - i * 0.09, 0.06, b1 + 0.9); e.scale.y = 1.25; }
+  } else if (type === 'rabbit_hutch') {   // a long hutch on legs: a wire front on one side, a closed sleeping box on the other, a sloping roof
+    const fl = 0.45, top = 1.05; for (const sx of [a0 + 0.08, a1 - 0.08]) for (const sz of [b0 + 0.08, b1 - 0.08]) R(box(0.08, fl + 0.45, 0.08), post, sx, (fl + 0.45) / 2 - 0.45, sz);
+    R(box(W, 0.05, D), board, cx, fl, cz); R(box(W, top - fl, 0.04), board, cx, (fl + top) / 2, b0 + 0.02); for (const sx of [a0, a1]) R(box(0.04, top - fl, D), board, sx, (fl + top) / 2, cz); R(box(W / 2, top - fl, 0.04), board, a0 + W / 4, (fl + top) / 2, b1);
+    for (let i = 0; i < 12; i++) R(box(0.012, top - fl, 0.012), wire, cx + 0.05 + i * (W / 2 - 0.1) / 11, (fl + top) / 2, b1); R(box(W / 2, 0.04, 0.04), rail, cx + W / 4, top - 0.02, b1);
+    const rf = R(box(W + 0.2, 0.05, D + 0.35), roof, cx, (top + hh) / 2 + 0.02, cz + 0.05); rf.rotation.x = Math.atan2(hh - top, D + 0.3);
+  } else if (type === 'kennel') {   // a dog house with a gable roof and a round-topped door, a water bowl
+    R(box(W, 0.9, D), board, cx, 0.45, cz); for (let i = 0; i < 6; i++) R(box(W + 0.01, 0.02, D + 0.01), dark, cx, 0.1 + i * 0.15, cz); gable(W, D, 0.9, hh - 0.9, roof, true);
+    R(box(0.42, 0.5, 0.03), dark, cx, 0.25, b1 + 0.01); R(new THREE.CylinderGeometry(0.21, 0.21, 0.03, 10, 1, false, 0, Math.PI), dark, cx, 0.5, b1 + 0.01).rotation.set(Math.PI / 2, 0, Math.PI / 2);
+    R(cyl(0.18, 0.14, 0.08, 10), m(0x6a6a72), cx + 1.3, 0.04, cz + 0.6);
+  } else if (type === 'deer_paddock') {   // a lean-to on four posts sheltering a hay rack
+    for (const sx of [a0 + 0.12, a1 - 0.12]) for (const [sz, h] of [[b0 + 0.12, hh], [b1 - 0.12, hh - 0.45]]) R(box(0.16, h, 0.16), post, sx, h / 2, sz);
+    const rf = R(box(W + 0.3, 0.07, D + 0.4), roof, cx, hh - 0.2, cz); rf.rotation.x = Math.atan2(0.45, D); for (let i = 0; i < 6; i++) { const r2 = R(box(0.05, 0.03, D + 0.42), dark, a0 + 0.2 + i * (W - 0.4) / 5, hh - 0.16, cz); r2.rotation.x = rf.rotation.x; }
+    const rk = R(box(W * 0.6, 0.65, 0.45), straw, cx, 1.05, cz); rk.scale.y = food ? 1 : 0.15; for (let i = 0; i < 8; i++) { const sl = R(box(0.04, 0.8, 0.04), rail, cx - W * 0.28 + i * W * 0.08, 1.05, cz + 0.25); sl.rotation.x = -0.3; }
+  } else if (type === 'stable') {   // a stable: board walls, three stalls with half doors, a gable roof with an overhang over the yard
+    R(box(W, hh - 0.4, 0.12), board, cx, (hh - 0.4) / 2, b0 + 0.06); for (const sx of [a0 + 0.06, a1 - 0.06]) R(box(0.12, hh - 0.4, D), board, sx, (hh - 0.4) / 2, cz);
+    for (let i = 0; i < 4; i++) { const x = a0 + i * W / 3; R(box(0.18, hh - 0.4, 0.18), post, Math.min(a1 - 0.09, Math.max(a0 + 0.09, x)), (hh - 0.4) / 2, b1 - 0.09); if (i && i < 3) R(box(0.08, 1.3, D - 0.2), board, x, 0.65, cz); }
+    for (let i = 0; i < 3; i++) { const x = a0 + (i + 0.5) * W / 3; R(box(W / 3 - 0.5, 0.95, 0.06), board, x, 0.55, b1 - 0.05); const br = R(box(0.05, 0.06, Math.hypot(W / 3 - 0.6, 0.8)), dark, x, 0.55, b1 - 0.01); br.rotation.order = 'YXZ'; br.rotation.y = Math.PI / 2; br.rotation.x = Math.atan2(0.8, W / 3 - 0.6); }
+    R(box(W, 0.14, 0.16), post, cx, hh - 0.45, b1 - 0.09); gable(W, D + 1.0, hh - 0.4, 1.0, roof, true);
+    const tr = R(box(1.4, 0.35, 0.4), board, cx, 0.2, b1 + 0.45); if (food) R(box(1.3, 0.05, 0.3), straw, cx, 0.34, b1 + 0.45); void tr;
+  } else if (type === 'lion_den') {   // a cave of heaped boulders with a dark mouth, bones by the entrance
+    const ico = GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)); for (let i = 0; i < 11; i++) { const t = i / 10, x = a0 + 0.3 + t * (W - 0.6), y = 0.45 + Math.sin(t * Math.PI) * 0.9, r = 0.55 + ((i * 7) % 4) * 0.12; const o = R(ico, i % 2 ? stone : stone2, x, y, cz - 0.1 + ((i * 3) % 3 - 1) * 0.12); o.scale.set(r, r * 0.85, r); o.rotation.set(i, i * 2, 0); }
+    R(new THREE.SphereGeometry(0.55, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), dark, cx, 0, b1 - 0.15).scale.set(1.2, 1.3, 0.5); for (let i = 0; i < 3; i++) { const bn = R(cyl(0.03, 0.03, 0.4, 5), m(0xe8e0c8), cx + 0.6 + i * 0.25, 0.04, b1 + 0.6 + i * 0.1); bn.rotation.set(Math.PI / 2, 0, i); }
+  }
+  // the feed box inside the fence by the gate (birds and rabbits), a trough for the others; it shows food when there is some
+  if (type !== 'stable' && type !== 'deer_paddock') { const fx = hx - 0.55, fz = hz - 0.45; R(box(0.7, 0.28, 0.34), board, fx, 0.14, fz); if (food) R(box(0.6, 0.04, 0.26), PEN_FOOD_COL[type] ? m(PEN_FOOD_COL[type]) : straw, fx, 0.27, fz); }
+}
+const PEN_FOOD_COL = { kennel: 0x8a2a24, lion_den: 0x8a2a24, rabbit_hutch: 0xe07a2a, chicken_coop: 0xd8b85a };
 function structModel(type, ghost, frac, d) {
-  if (SH.BUILDS[type] && ((SH.BUILDS[type].piece && type !== 'guard_post' && type !== 'claim_tower' && type !== 'lookout') || type === 'bed')) return pieceModel(type, ghost, frac, d);
+  if (SH.BUILDS[type] && ((SH.BUILDS[type].piece && type !== 'guard_post' && type !== 'claim_tower' && type !== 'lookout' && !SH.PENS[type]) || type === 'bed')) return pieceModel(type, ghost, frac, d);
   const g = new THREE.Group(); const m = c => ghost ? GHOST_MAT : mat(c);
+  if (SH.PENS[type]) { penModel(g, type, m, ghost, d); if (!ghost) mergeGroup(g); return g; }
   if (type === 'campfire') {
     for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; const s = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), m(0x7d7a74), Math.cos(a) * 0.48, 0.07, Math.sin(a) * 0.48); s.scale.set(0.13, 0.09, 0.11); s.rotation.y = a; g.add(s); }
     for (let i = 0; i < 4; i++) { const l = mk(cyl(0.05, 0.06, 0.75, 6), m(0x4a3424), 0, 0.2, 0); l.rotation.set(0.95, i * Math.PI / 2 + 0.4, 0); g.add(l); }
@@ -4006,6 +4099,30 @@ function structModel(type, ghost, frac, d) {
   g.traverse(o => { if (o.isMesh) { o.castShadow = !ghost; o.receiveShadow = !ghost; } });
   return g;
 }
+/* towers fade like trees when they stand between the camera and you; climb onto the deck and the roof turns see-through */
+const TowerFade = {
+  list: new Map(),
+  add(s, obj) {
+    const T = SH.TOWERS[s.type], topY = T.deck + (s.type === 'claim_tower' ? 2.0 : 1.1), clones = new Map(), body = [], roof = [];
+    obj.traverse(o => { if (!o.isMesh || !o.material || Array.isArray(o.material)) return; let c = clones.get(o.material); if (!c) { c = o.material.clone(); clones.set(o.material, c); } o.material = c; });
+    obj.traverse(o => { if (!o.isMesh) return; (o.position.y >= topY - 0.1 ? roof : body).push(o.material); });
+    if (obj.userData.townFlag && clones.has(obj.userData.townFlag)) obj.userData.townFlag = clones.get(obj.userData.townFlag);
+    this.list.set(s.id, { s, obj, h: topY + 1.6, half: T.half, body: [...new Set(body)], roof: [...new Set(roof.filter(m => !body.includes(m)))], fb: 1, fr: 1 });
+  },
+  set(mats, f) { for (const m of mats) { m.opacity = f; m.transparent = f < 0.999; m.depthWrite = f > 0.95; } },
+  update(dt) {
+    const c = me(); if (!c) return; const px = c.pos.x, pz = c.pos.z, cy = G.camYaw || 0, dx = Math.sin(cy), dz = Math.cos(cy), k = Math.min(1, dt * 7), py = Net.localY || 0;
+    for (const [id, e] of this.list) {
+      const s = Structs.map.get(id); if (!s || s.obj !== e.obj) { this.list.delete(id); continue; }
+      const rx = s.x - px, rz = s.z - pz; if (Math.abs(rx) > 30 || Math.abs(rz) > 30) { if (e.fb === 1 && e.fr === 1) continue; }
+      const along = rx * dx + rz * dz, lat = Math.abs(rx * dz - rz * dx), onDeck = Math.abs(rx) < e.half + 0.3 && Math.abs(rz) < e.half + 0.3 && py > (s.y || 0) + SH.TOWERS[s.type].deck - 0.5;
+      const hides = !onDeck && along > -0.8 && along < (e.h - 1.2) / 1.57 + 1.0 && lat < e.half * 1.414 + 0.6;   // the same test trees use
+      const tb = hides ? 0.25 : 1, tr = onDeck ? 0.08 : hides ? 0.25 : 1;
+      if (e.fb !== tb) { e.fb += (tb - e.fb) * k; if (Math.abs(tb - e.fb) < 0.01) e.fb = tb; this.set(e.body, e.fb); }
+      if (e.fr !== tr) { e.fr += (tr - e.fr) * k; if (Math.abs(tr - e.fr) < 0.01) e.fr = tr; this.set(e.roof, e.fr); }
+    }
+  }
+};
 const GHOST_MAT = new THREE.MeshBasicMaterial({ color: 0x9fd0ff, transparent: true, opacity: 0.35, depthWrite: false });
 const Structs = {
   map: new Map(),
@@ -4015,11 +4132,12 @@ const Structs = {
     let s = this.map.get(d.id); const B = SH.BUILDS[d.type]; if (!B) return;
     const piece = !!(B.piece || d.type === 'bed');
     const frac = d.built ? 1 : Object.keys(B.needs).reduce((a, k) => a + Math.min(B.needs[k], (d.have || {})[k] || 0), 0) / Object.values(B.needs).reduce((a, n) => a + n, 0);
-    const mkey = d.type === 'sawhorse' ? (d.log || '') : d.type === 'farm_plot' ? (d.crop || '') + ':' + Math.floor((d.g || 0) * 4) + ':' + (d.wet ? 1 : 0) : d.type === 'campfire' ? (d.pot ? 'pot' : '') : SH.BUILDS[d.type] && SH.BUILDS[d.type].store && d.type !== 'stockpile' ? 'n' + Math.ceil((d.inv ? Object.values(d.inv).reduce((a, k) => a + k, 0) : 0) / (SH.BUILDS[d.type].store.cap / 6)) : d.type === 'stockpile' && d.inv ? Object.keys(d.inv).join(',') + ':' + Math.ceil(Object.values(d.inv).reduce((a, k) => a + k, 0) / 6) : '';
+    const mkey = SH.PENS[d.type] ? 'pen' + (d.pen && Object.keys(d.pen.food || {}).length ? 1 : 0) + Math.min(5, (d.pen && d.pen.eggs) || 0) : d.type === 'sawhorse' ? (d.log || '') : d.type === 'farm_plot' ? (d.crop || '') + ':' + Math.floor((d.g || 0) * 4) + ':' + (d.wet ? 1 : 0) : d.type === 'campfire' ? (d.pot ? 'pot' : '') : SH.BUILDS[d.type] && SH.BUILDS[d.type].store && d.type !== 'stockpile' ? 'n' + Math.ceil((d.inv ? Object.values(d.inv).reduce((a, k) => a + k, 0) : 0) / (SH.BUILDS[d.type].store.cap / 6)) : d.type === 'stockpile' && d.inv ? Object.keys(d.inv).join(',') + ':' + Math.ceil(Object.values(d.inv).reduce((a, k) => a + k, 0) / 6) : '';
     if (s && (s.built !== !!d.built || s.mkey !== mkey || (piece && !d.built && Math.abs(frac - s.frac) > 1e-3))) { this.drop(s); s = null; }
     if (!s) {
-      const obj = structModel(d.type, !d.built, frac, d); obj.position.set(d.x, d.y || 0, d.z); obj.rotation.y = SH.TOWERS[d.type] ? SH.towerRot(d.rot) : d.rot || 0; scene.add(obj);
+      const obj = structModel(d.type, !d.built, frac, d); obj.position.set(d.x, d.y || 0, d.z); obj.rotation.y = SH.quarterTurn(d.type) ? SH.towerRot(d.rot) : d.rot || 0; scene.add(obj);
       s = { id: d.id, type: d.type, mkey, x: d.x, y: d.y || 0, z: d.z, r: B.r, obj, built: !!d.built, piece, frac, slot: d.slot, rot: d.rot || 0, cols: [], doorAng: d.open ? -1.6 : 0 };
+      if (SH.TOWERS[d.type] && d.built) TowerFade.add(s, obj);
       if (s.built && !piece && !d.haul) s.col = Col.add({ x: d.x, z: d.z, r: B.r, h: (d.y || 0) + B.h, top: (d.y || 0) + B.h, standR: d.type === 'crafting_table' ? B.r * 0.8 : undefined });
       const shp = B.shape; if (s.built && piece && obj.userData.mats && /wall|window|doorway|roof/.test(shp || '')) { const bxL = SH.pieceBoxes(shp === 'roof' ? 'log_floor' : d.type, d.x, d.z, d.rot), bx = { x0: Math.min(...bxL.map(b => b.x0)), x1: Math.max(...bxL.map(b => b.x1)), z0: Math.min(...bxL.map(b => b.z0)), z1: Math.max(...bxL.map(b => b.z1)) }; const fb = 0 ? { x0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x0)), x1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x1)), z0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z0)), z1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z1)) } : bx; Town.faders.push({ mats: obj.userData.mats, box: fb, h: shp === 'roof' ? 3.0 : 2.6, fade: 1, roof: shp === 'roof', sid: d.id }); }
       this.map.set(d.id, s);
@@ -4027,7 +4145,7 @@ const Structs = {
     if (piece && s.built && (s.open !== !!d.open || !s.cols.length)) { s.open = !!d.open; for (const o of s.cols) Col.removeBox(o); s.cols = []; for (const b of SH.pieceBoxes(d.type, d.x, d.z, d.rot, d.y || 0, d.fd || 0, d)) if (!(b.door && s.open)) s.cols.push(Col.addBox(b)); }
     Object.assign(s, { og: d.og || null, frame: d.frame || null, steps: d.steps, ins: d.ins, bend: d.bend, orders: d.orders, done: d.done, log: d.log, burn: d.burn, hp: d.hp, mhp: d.mhp, have: d.have || {}, fuel: d.fuel || 0, slots: d.slots || [], owner: d.owner, bh: d.bh || '', crop: d.crop || null, g: d.g || 0, wet: !!d.wet, inv: d.inv || null, pop: d.pop || 0, pot: !!d.pot, perm: d.perm || null, at: performance.now() / 1000 });
     if (d.type === 'wagon') { this.wmove({ id: d.id, x: d.x, z: d.z, y: d.y || 0, rot: d.rot || 0 }); s.haul = d.haul || 0; if (s.haul && s.col) { Col.remove(s.col); s.col = null; } else if (!s.haul && !s.col && s.built) s.col = Col.add({ x: s.x, z: s.z, r: B.r, h: s.y + B.h, top: s.y + B.h }); }
-    s.tw = d.tw || null; if (d.type === 'claim_tower' && s.obj && s.obj.userData.townFlag) s.obj.userData.townFlag.color.setHex(!d.owner ? 0x8a8070 : d.owner === Net.name || Social.inParty(d.owner) ? 0x2a8a3a : 0x9a2a22);
+    s.tw = d.tw || null; s.pen = d.pen || null; if (s.pen) s.pen.rx = performance.now() / 1000; if (SH.PENS[d.type]) Pens.sync(s); if (d.type === 'claim_tower' && s.obj && s.obj.userData.townFlag) s.obj.userData.townFlag.color.setHex(!d.owner ? 0x8a8070 : d.owner === Net.name || Social.inParty(d.owner) ? 0x2a8a3a : 0x9a2a22);
     if (s.obj.userData.embers) s.obj.userData.embers.visible = s.fuel > 0;
     if (UI.fireId === s.id) UI.renderFire(); if (UI.storeId === s.id) UI.renderStore();
   },
@@ -4083,7 +4201,7 @@ const Build = {
   type: null, rot: 0, ghost: null, valid: false, pos: new V3(),
   lock: '', remove: false, hoverId: null,
   startRemove() { this.cancel(); this.type = '__remove'; this.remove = true; this.ghost = new THREE.Group(); this.hl = new THREE.Mesh(box(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xff5a4a, transparent: true, opacity: 0.35, depthWrite: false })); this.ghost.add(this.hl); scene.add(this.ghost); UI.toggleInv(false); feed('Remove tool: click one of your own pieces to take it down (you get half the materials back, or everything from an unfinished site). Hold Shift to keep going, right-click to stop.', 'info'); },
-  turn() { if (this.remove) return; const B = SH.BUILDS[this.type]; if (B && B.piece === 'edge') { this.lock = this.lock === '' ? 'x' : this.lock === 'x' ? 'z' : ''; feed(this.lock === '' ? 'Walls: snap to the nearest edge' : this.lock === 'x' ? 'Walls: running east–west' : 'Walls: running north–south', 'info'); } else this.rot += SH.BUILDS[this.type] && SH.BUILDS[this.type].piece === 'tower' ? Math.PI / 2 : SH.BUILDS[this.type] && (SH.BUILDS[this.type].piece === 'cell' || SH.BUILDS[this.type].piece === 'pal') ? Math.PI / 12 : Math.PI / 4; },
+  turn() { if (this.remove) return; const B = SH.BUILDS[this.type]; if (B && B.piece === 'edge') { this.lock = this.lock === '' ? 'x' : this.lock === 'x' ? 'z' : ''; feed(this.lock === '' ? 'Walls: snap to the nearest edge' : this.lock === 'x' ? 'Walls: running east–west' : 'Walls: running north–south', 'info'); } else this.rot += SH.BUILDS[this.type] && (SH.BUILDS[this.type].piece === 'tower' || SH.BUILDS[this.type].piece === 'pen') ? Math.PI / 2 : SH.BUILDS[this.type] && (SH.BUILDS[this.type].piece === 'cell' || SH.BUILDS[this.type].piece === 'pal') ? Math.PI / 12 : Math.PI / 4; },
   start(type) { this.cancel(); this.type = type; this.rot = 0; this.ghostKey = null; this.flip = 1; this.hint = ''; this.ghost = ghostModel(type); scene.add(this.ghost); UI.toggleCraft(false); feed(SH.BUILDS[type].piece === 'plot' ? 'Tilling farm plots: left-click to till, hold Shift to keep tilling, right-click to stop' : SH.BUILDS[type].piece ? `Placing ${SH.BUILDS[type].name}: it snaps to the building grid. Left-click to place, right-click to cancel` : `Placing ${SH.BUILDS[type].name}: left-click to place, R to rotate, right-click to cancel`, 'info'); },
   cancel() { if (this.ghost) scene.remove(this.ghost); this.ghost = null; this.type = null; this.hint = ''; this.remove = false; this.hoverId = null; this.foundM = null; this.edgeM = null; this.edgeArr = null; this.edgeOut = null; },
   update() {
@@ -4102,7 +4220,7 @@ const Build = {
     }
     const B = SH.BUILDS[this.type]; this.hint = '';
     if (B.piece === 'pal') return this.updatePal(c, B);
-    if (B.piece === 'tower') return this.updateTower(c, B);
+    if (B.piece === 'tower' || B.piece === 'pen') return this.updateTower(c, B);
     if (B.piece || this.type === 'bed') {
       let x = _gp.x, z = _gp.z, rot = Math.round(this.rot / (Math.PI / 2)) * (Math.PI / 2); this.slot = null; this.free = false; this.ext = {};
       if (B.piece === 'plot') { const sn = SH.snapPiece(this.type, x, z); x = sn.x; z = sn.z; rot = sn.rot; this.slot = sn.slot; this.cell = sn; }
@@ -4160,7 +4278,7 @@ const Build = {
   },
   updateTower(c, B) {   // a lookout goes anywhere on your land; the wheel or R turns its ladder a quarter at a time
     if (Input.wheel) { this.rot += Math.sign(Input.wheel) * Math.PI / 2; Input.wheel = 0; }
-    const x = _gp.x, z = _gp.z, rot = SH.towerRot(this.rot), H = SH.TOWERS[this.type].half, y = SH.siteBase(this.type, x, z, rot);
+    const x = _gp.x, z = _gp.z, rot = SH.towerRot(this.rot), PN = SH.PENS[this.type], H = PN ? Math.max(PN.hx, PN.hz) : SH.TOWERS[this.type].half, y = SH.siteBase(this.type, x, z, rot);
     this.pos.set(x, y ?? GH(x, z), z); this.placeRot = rot; this.slot = null; this.free = false; this.ext = null; this.ghost.position.copy(this.pos); this.ghost.rotation.y = rot;
     let ok = y !== null, why = ok ? '' : 'The ground is too steep or too wet.';
     if (ok && Math.hypot(x - c.pos.x, z - c.pos.z) > 6) { ok = false; why = 'Too far away: move closer.'; }
@@ -4168,7 +4286,7 @@ const Build = {
     if (ok) { const cw = Towers.blocks(this.type, x, z); if (cw) { ok = false; why = 'Can\'t build here: ' + cw + '.'; } }
     if (ok) Col.near(x, z, H + 2, o => { if (!ok) return; if (o.box) { if (o.high || o.kind === 'floor' || o.kind === 'roof') return; if (o.x1 > x - H && o.x0 < x + H && o.z1 > z - H && o.z0 < z + H) { ok = false; why = 'Something is in the way.'; } } else if ((o.tree || o.standR || o.r) && Math.hypot(o.x - x, o.z - z) < (o.r || 0.5) + H) { ok = false; why = 'Something is in the way (a tree, rock or building).'; } });
     this.valid = ok; this.why = why; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a);
-    this.hint = `<b>${B.name}</b> · the ladder is on the side facing you when it is turned toward you · wheel or <kbd>R</kbd> turns it` + (ok ? '' : ` · <span style="color:#ff8a70">${why}</span>`);
+    this.hint = PN ? `<b>${B.name}</b> · holds up to ${PN.cap} ${SH.SPECIES[PN.sp].name.toLowerCase()}s · the gate is on the side facing you when it is turned toward you · wheel or <kbd>R</kbd> turns it` : `<b>${B.name}</b> · the ladder is on the side facing you when it is turned toward you · wheel or <kbd>R</kbd> turns it` + (ok ? '' : ` · <span style="color:#ff8a70">${why}</span>`);
   },
   flipSide() { const B = SH.BUILDS[this.type]; if (!B || !B.pal || B.pal.ring) return false; this.flip = -(this.flip || 1); this.ghostKey = null; return true; },
   place() {
@@ -4532,7 +4650,8 @@ const Towers = {
   hud() { const c = me(), el = $('terr'); if (!c || c.pos.x > SH.DUN.x || World.seed == null) { el.classList.add('hidden'); return; } const now = performance.now(); if (now - this.hexT < 400) return; this.hexT = now;
     const B = SH.BIOMES[SH.biomeAt(c.pos.x, c.pos.z)]; el.classList.remove('hidden'); el.textContent = `${B.name} · tier ${SH.tierAt(c.pos.x, c.pos.z)} · ${this.label(c.pos.x, c.pos.z)}`;
     if (this.panelFor && !$('townPanel').classList.contains('hidden')) { const s = Structs.map.get(this.panelFor); if (!s || !s.built || Math.hypot(s.x - c.pos.x, s.z - c.pos.z) > 5) { $('townPanel').classList.add('hidden'); this.panelFor = null; } else this.panel(s.id, true); } },
-  panel(id, refresh) {
+  panel(id, refresh) { if (!refresh) return UI.openStore(id); },
+  panelOld(id, refresh) {
     const s = Structs.map.get(id); if (!s || !s.tw) return; this.panelFor = id; Forts.panelFor = null; const tw = s.tw, P = $('townPanel'), mine = s.owner === Net.name, side = this.side(s.owner), nm = k => (ITEMS[k] || { name: k }).name;
     const up = tw.up || {}, sh = tw.stash || {}, days = SH.upkeepHours(sh, up), ago = t => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
     const hh = Math.floor(tw.due / 3600), mm = Math.floor(tw.due % 3600 / 60), ss = tw.due % 60, hp = s.hp != null ? s.hp : SH.TOWER_HP;
@@ -4550,6 +4669,37 @@ const Towers = {
       <div class="tl dim">${side ? 'You and your party can build anywhere in this hex. The more you build, the more upkeep it costs.' : 'Bring the tower down to free the land.'} Carried logs count too.</div>`;
     if (refresh && P.innerHTML === html) return; P.innerHTML = html; P.classList.remove('hidden'); $('townCl').onclick = () => { P.classList.add('hidden'); this.panelFor = null; };
     $('twStash').onclick = () => send({ t: 'tower', id, op: 'stash' }); P.querySelectorAll('[data-tw]').forEach(b => b.onclick = () => send({ t: 'tower', id, op: b.dataset.tw, item: b.dataset.k, n: +b.dataset.n }));
+  }
+};
+/* animals kept in pens: drawn wandering the yard, pecking and grazing; rebuilt when one grows or is let out */
+// set an element's HTML only when it changed, so a panel that refreshes every second doesn't eat clicks
+Object.defineProperty(HTMLElement.prototype, 'hset', { set(h) { if (this._hs !== h || this.innerHTML === '' && h) { this._hs = h; this.innerHTML = h; } } });
+const PEN_ICON = { chicken: '🐔', rabbit: '🐇', deer: '🦌', horse: '🐎', lion: '🦁', wolf: '🐺' };
+const Pens = {
+  list: new Map(),
+  sync(s) { const e = this.list.get(s.id) || { beasts: [] }; e.dirty = true; this.list.set(s.id, e); },
+  // the pen whose fence you are standing at (within pad metres of it)
+  at(x, z, pad) { let best = null, bd = 1e9; for (const s of Structs.map.values()) { const P = SH.PENS[s.type]; if (!P || !s.built) continue; const r = SH.towerRot(s.rot), c = Math.cos(r), sn = Math.sin(r), dx = x - s.x, dz = z - s.z, lx = dx * c - dz * sn, lz = dx * sn + dz * c;
+      const d = Math.hypot(Math.max(0, Math.abs(lx) - P.hx), Math.max(0, Math.abs(lz) - P.hz)); if (d < pad && d < bd) { bd = d; best = s; } } return best; },
+  clear(e) { for (const a of e.beasts) a.b.dispose(); e.beasts = []; },
+  update(dt) {
+    const c = me();
+    for (const [id, e] of this.list) {
+      const s = Structs.map.get(id); if (!s || !SH.PENS[s.type]) { this.clear(e); this.list.delete(id); continue; }
+      const P = SH.PENS[s.type], an = (s.built && s.pen && s.pen.an) || [], near = c && Math.hypot(s.x - c.pos.x, s.z - c.pos.z) < 80;
+      if (!near || !an.length) { if (e.beasts.length) this.clear(e); continue; }
+      if (e.dirty || e.beasts.length !== an.length) { e.dirty = false;
+        for (let i = 0; i < an.length; i++) { const q = an[i], key = q[0] + '|' + Math.round(q[1] * 20); let a = e.beasts[i]; if (a && a.key === key) continue;
+          const p = a ? a.b.pos.clone() : (() => { const w = SH.penYardPt(s.type, s.x, s.z, s.rot, Math.random(), Math.random()); return new V3(w.x, 0, w.z); })(); if (a) a.b.dispose();
+          const b = new Beast({ sp: P.sp, seed: id * 31 + i * 7 + 3, pos: p, yaw: Math.random() * 6.28, sex: q[0], ag: q[1] }); e.beasts[i] = { b, key, t: Math.random() * 3, tx: p.x, tz: p.z }; }
+        for (const a of e.beasts.splice(an.length)) a.b.dispose(); }
+      const sp = SH.SPECIES[P.sp], walk = Math.min(1.1, sp.walk * 0.55);
+      for (const a of e.beasts) { const b = a.b; a.t -= dt;
+        if (a.t <= 0) { const w = SH.penYardPt(s.type, s.x, s.z, s.rot, Math.random(), Math.random()); a.tx = w.x; a.tz = w.z; a.t = rand(3, 9); }
+        const dx = a.tx - b.pos.x, dz = a.tz - b.pos.z, d = Math.hypot(dx, dz), step = walk * (b.ks || 1) * dt;
+        if (d > 0.08 && a.t < 7) { b.pos.x += dx / d * Math.min(step, d); b.pos.z += dz / d * Math.min(step, d); b.yaw = Math.atan2(dx, dz); }
+        b.gy = Math.max(GH(b.pos.x, b.pos.z), (s.y || 0) + 0.03); b.netUpdate(dt); }
+    }
   }
 };
 /* where you died: an arrow and distance at the top of the screen, a pale pillar of light over the bag, a mark on the map */
@@ -4703,9 +4853,14 @@ const UI = {
     $('craftClose').onclick = () => this.toggleCraft(false);
     $('lootClose').onclick = () => this.closeLoot();
     $('storeClose').onclick = () => this.closeStore();
-    $('storeIn').addEventListener('click', e => { const r = e.target.closest('[data-take]'); if (r && this.storeId) send({ t: 'store', id: this.storeId, op: 'take', item: r.dataset.take, n: e.shiftKey ? 1 : 0 }); });
-    $('storeMine').addEventListener('click', e => { const r = e.target.closest('[data-put]'); if (r && this.storeId) send({ t: 'store', id: this.storeId, op: 'put', item: r.dataset.put, n: e.shiftKey ? 1 : 0 }); });
-    $('storeTakeAll').onclick = () => this.storeId && send({ t: 'store', id: this.storeId, op: 'takeall' }); $('storePutAll').onclick = () => this.storeId && send({ t: 'store', id: this.storeId, op: 'putall' });
+    const kindOf = () => { const s = Structs.map.get(this.storeId); return !s ? '' : s.type === 'claim_tower' ? 'tower' : SH.PENS[s.type] ? 'pen' : 'store'; };
+    const move = (op, item, one) => { const k = kindOf(); if (!k) return; if (k === 'store') send({ t: 'store', id: this.storeId, op, item, n: one ? 1 : 0 }); else send({ t: k, id: this.storeId, op: op === 'take' ? 'get' : 'put', item, n: one ? 1 : 9999 }); };
+    $('storeIn').addEventListener('click', e => { const r = e.target.closest('[data-take]'); if (r && this.storeId) move('take', r.dataset.take, e.shiftKey); });
+    $('storeMine').addEventListener('click', e => { const r = e.target.closest('[data-put]'); if (r && this.storeId) move('put', r.dataset.put, e.shiftKey); });
+    $('storeInfo').addEventListener('click', e => { if (!this.storeId) return; const o = e.target.closest('[data-out]'), b = e.target.closest('[data-pen]');
+      if (o) send({ t: 'pen', id: this.storeId, op: 'out', i: +o.dataset.out }); else if (b) send({ t: kindOf(), id: this.storeId, op: b.dataset.pen }); });
+    $('storeTakeAll').onclick = () => { if (!this.storeId) return; const k = kindOf(); if (k === 'store') return send({ t: 'store', id: this.storeId, op: 'takeall' }); document.querySelectorAll('#storeIn [data-take]').forEach(r => send({ t: k, id: this.storeId, op: 'get', item: r.dataset.take, n: 9999 })); };
+    $('storePutAll').onclick = () => { if (!this.storeId) return; const k = kindOf(); if (k === 'store') return send({ t: 'store', id: this.storeId, op: 'putall' }); if (k === 'tower') return send({ t: 'tower', id: this.storeId, op: 'stash' }); const seen = new Set(); document.querySelectorAll('#storeMine [data-put]').forEach(r => { if (seen.has(r.dataset.put)) return; seen.add(r.dataset.put); send({ t: k, id: this.storeId, op: 'put', item: r.dataset.put, n: 9999 }); }); };
     $('storePerm').onchange = e => this.storeId && send({ t: 'store', id: this.storeId, op: 'perm', perm: e.target.value }); $('lootAll').onclick = () => this.lootAll();
     $('lootList').addEventListener('click', e => { const r = e.target.closest('.lrow[data-id]'); if (!r) return; send(r.dataset.idx != null ? { t: 'take', id: +r.dataset.id, idx: +r.dataset.idx } : { t: 'take', id: +r.dataset.id }); });
     $('fireOut').onclick = () => { if (this.fireId) send({ t: 'fire', id: this.fireId, op: 'out' }); };
@@ -4793,7 +4948,9 @@ const UI = {
   /* F: open a fire, a loot list, or do the nearest thing */
   interactKey() {
     { const c = me(), F = c && Forts.standardNear(c.pos.x, c.pos.z, 2.4); if (F) return Forts.panel(F.id); }
-    { const c = me(), t = c && Structs.nearest(c.pos.x, c.pos.z, 2.2, s => s.built && s.type === 'claim_tower' && (Net.localY || 0) < (s.y || 0) + 2); if (t) return Towers.panel(t.id); }
+    if (this.storeId) return this.closeStore();
+    { const c = me(), t = c && Structs.nearest(c.pos.x, c.pos.z, 2.2, s => s.built && s.type === 'claim_tower' && (Net.localY || 0) < (s.y || 0) + 2); if (t) return this.openStore(t.id); }
+    { const c = me(), p = c && (Net.localY || 0) < GH(c.pos.x, c.pos.z) + 1.5 && Pens.at(c.pos.x, c.pos.z, 1.4); if (p) return this.openStore(p.id); }
     if (this.promptFire) return this.openFire(this.promptFire);
     if (this.promptStore) return this.openStore(this.promptStore);
     if (this.lootOpen) return this.closeLoot();
@@ -4811,14 +4968,54 @@ const UI = {
   },
   /* storage window: what's inside on top, what you can put in below */
   storeId: null,
-  openStore(id) { this.storeId = id; $('storePanel').classList.remove('hidden'); this.renderStore(); },
+  openStore(id) { this.storeId = id; $('storePanel').classList.remove('hidden'); $('townPanel').classList.add('hidden'); Towers.panelFor = null; this.renderStore(); },
   closeStore() { this.storeId = null; $('storePanel').classList.add('hidden'); },
+  /* the watchtower's stash works like a chest that only takes upkeep materials, gold and silver */
+  renderTowerStore(s) {
+    const tw = s.tw || {}, up = tw.up || {}, sh = tw.stash || {}, hrs = SH.upkeepHours(sh, up), side = Towers.side(s.owner), nm = k => (ITEMS[k] || { name: k }).name, hp = s.hp != null ? s.hp : SH.TOWER_HP;
+    const due = tw.due || 0, ago = t => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
+    $('storeTitle').textContent = `WATCHTOWER STASH`; $('storePerm').classList.add('hidden'); $('storeInL').textContent = `Stash · covers ${isFinite(hrs) ? hrs : 0} h`; $('storePutAll').textContent = 'Put in what it needs'; $('storeTakeAll').classList.toggle('hidden', !side);
+    const info = $('storeInfo'); info.classList.remove('hidden');
+    info.hset = `<div>${s.owner === Net.name ? 'Your tower' : escH(s.owner) + "'s tower"} · strength <b>${Math.round(hp)}</b>/${SH.TOWER_HP}</div>
+      <div>Upkeep each hour: ${Object.entries(up).filter(([, n]) => n > 0).map(([k, n]) => `<b>${n}</b> ${nm(k).toLowerCase()}`).join(', ') || 'nothing'}</div>
+      <div>Next payment in <b>${due >= 3600 ? Math.floor(due / 3600) + ' h ' + Math.floor(due % 3600 / 60) + ' min' : Math.floor(due / 60) + ':' + String(Math.floor(due % 60)).padStart(2, '0')}</b> · the stash holds up to ${SH.UPKEEP_STASH} hours</div>
+      <div class="dim">Gold buys missing materials; 10 silver count as 1 gold. Unpaid, the tower weakens each hour and falls into ruin at zero.</div>
+      <details${this.ledgerOpen ? ' open' : ''} id="twLedger"><summary>Ledger (${(tw.ledger || []).length})</summary>${(tw.ledger || []).slice().reverse().map(([t, x]) => `<div class="dim">${ago(t)} · ${escH(x)}</div>`).join('') || '<div class="dim">Nothing yet.</div>'}</details>`;
+    $('twLedger').ontoggle = e => { this.ledgerOpen = e.target.open; };
+    const rows = SH.STASH_ITEMS.filter(k => sh[k] > 0);
+    $('storeIn').hset = rows.length ? rows.map(k => `<div class="lrow" ${side ? `data-take="${k}"` : ''}><img src="${icon(k)}" alt=""><span>${nm(k)}</span><span class="n">×${sh[k]} <span class="dim">/ ${SH.stashCap(k, up)}</span></span></div>`).join('') : '<div class="lhint" style="border:0">Empty</div>';
+    const g = this.invGrid(id => SH.STASH_ITEMS.includes(id)); $('storeMine').hset = g.h; $('storeFree').textContent = '· takes gold, silver, logs, stone, plant fiber';
+  },
+  /* a pen: the animals (click one to let it out), eggs, and a feed box that works like a chest */
+  renderPenStore(s) {
+    const P = SH.PENS[s.type], BR = SH.BREED[P.sp], pn = s.pen || { an: [], food: {}, eggs: 0, nest: [], log: [] }, nm = k => (ITEMS[k] || { name: k }).name, side = Towers.side(s.owner), B = SH.BUILDS[s.type];
+    const day = Net.dayLen || 1200, el = performance.now() / 1000 - (pn.rx || performance.now() / 1000), mins = t => { const m = Math.max(0, Math.round((t - el) / 60)); return m < 1 ? 'under a minute' : m + ' min'; };
+    const an = pn.an || [], adult = an.filter(q => q[1] >= 1), males = adult.filter(q => q[0] === 'm').length, fem = adult.filter(q => q[0] === 'f').length, food = Object.values(pn.food || {}).reduce((a, n) => a + n, 0);
+    const per = an.reduce((a, q) => a + (q[1] >= 1 ? 1 : 0.5), 0) * BR.eat, lasts = per ? food / per * day / 3600 : 0, title = (sx, ag) => SH.animalTitle(P.sp, sx, ag);
+    $('storeTitle').textContent = `${B.name.toUpperCase()} · ${an.length + (pn.nest || []).length}/${P.cap}`; $('storePerm').classList.add('hidden'); $('storeInL').textContent = `Feed box · ${food}`; $('storePutAll').textContent = 'Put all feed'; $('storeTakeAll').classList.toggle('hidden', !side);
+    const ico = PEN_ICON[P.sp] || '🐾', near = [...Net.chars.values()].filter(e => e.look && e.look.sp === P.sp && e.look.owner === Net.name && e.c && Math.hypot(e.c.pos.x - s.x, e.c.pos.z - s.z) < 14).length;
+    let breed;
+    if (BR.lay) breed = fem ? (males ? `${fem} ${fem === 1 ? 'hen lays' : 'hens lay'} eggs; with a rooster they are fertile and hatch into chicks here (about ${Math.round(BR.hatch * day / 60)} min)` : `${fem} ${fem === 1 ? 'hen lays' : 'hens lay'} eggs to collect. Add a rooster and the eggs hatch into chicks instead`) : 'No hens: nothing lays. Put a hen in.';
+    else breed = males && fem ? `A ${BR.m.toLowerCase()} and ${fem === 1 ? 'a ' + BR.f.toLowerCase() : fem + ' ' + BR.f.toLowerCase() + 's'}: they will raise young (${BR.litter[0] === BR.litter[1] ? BR.litter[0] : BR.litter[0] + '–' + BR.litter[1]} at a time)` : `To breed, put in a grown ${BR.m.toLowerCase()} and a grown ${BR.f.toLowerCase()}.`;
+    const info = $('storeInfo'); info.classList.remove('hidden');
+    info.hset = `<div>${s.owner === Net.name ? 'Yours' : escH(s.owner) + "'s"} · ${pn.hungry ? '<b style="color:#ff8a70">Hungry: the feed box is empty</b>' : food ? `<b style="color:#9fd08a">Fed</b> · the feed lasts about ${lasts < 1 ? Math.max(1, Math.round(lasts * 60)) + ' min' : Math.round(lasts * 10) / 10 + ' h'}` : an.length ? 'Fed for now · add feed' : 'Empty'}</div>
+      <div class="dim">${breed}. Eats ${BR.food.map(k => nm(k).toLowerCase()).join(', ')}.</div>
+      <div class="pens">${an.map((q, i) => `<div class="pa" ${side ? `data-out="${i}"` : ''} title="${side ? 'Click to let it out: it follows you' : ''}"><span class="ic">${q[1] < 1 && P.sp === 'chicken' && q[1] < 0.5 ? '🐣' : ico}</span><b>${q[3] ? escH(q[3]) : title(q[0], q[1])}</b> <span class="sx ${q[0]}">${q[0] === 'm' ? '♂' : '♀'}</span><i>${q[1] < 1 ? 'growing ' + Math.round(q[1] * 100) + '%' : q[2] > 0 ? 'expecting · ' + mins(q[2]) : 'grown'}</i></div>`).join('')}${(pn.nest || []).map(t => `<div class="pa egg"><span class="ic">🥚</span><b>Fertile egg</b><i>hatches in ${mins(t)}</i></div>`).join('')}${an.length || (pn.nest || []).length ? '' : `<div class="dim" style="grid-column:1/-1">No animals yet.</div>`}</div>
+      ${side ? `<div class="pbtn"><button class="mini" data-pen="in" ${near && an.length + (pn.nest || []).length < P.cap ? '' : 'disabled'}>Bring in your ${SH.SPECIES[P.sp].name.toLowerCase()}s nearby (${near})</button>${BR.lay ? `<button class="mini" data-pen="eggs" ${pn.eggs ? '' : 'disabled'}>Take ${pn.eggs || 0} egg${pn.eggs === 1 ? '' : 's'}</button>` : ''}</div>` : ''}
+      ${(pn.log || []).length ? `<details${this.penLogOpen ? ' open' : ''} id="penLog"><summary>Recent</summary>${pn.log.slice().reverse().map(([t, x]) => `<div class="dim">${escH(x)}</div>`).join('')}</details>` : ''}`;
+    if ($('penLog')) $('penLog').ontoggle = e => { this.penLogOpen = e.target.open; };
+    const rows = Object.entries(pn.food || {}).filter(([, n]) => n > 0);
+    $('storeIn').hset = rows.length ? rows.map(([k, n]) => `<div class="lrow" ${side ? `data-take="${k}"` : ''}><img src="${icon(k)}" alt=""><span>${nm(k)}</span><span class="n">×${n}</span></div>`).join('') : '<div class="lhint" style="border:0">Empty: put feed in from your bag below</div>';
+    const g = this.invGrid(side ? id => BR.food.includes(id) : null); $('storeMine').hset = g.h; $('storeFree').textContent = '· feed: ' + BR.food.map(k => nm(k).toLowerCase()).join(', ');
+  },
+  closeStoreX() { $('storeInfo').innerHTML = ''; $('storeInfo').classList.add('hidden'); $('storeTakeAll').classList.remove('hidden'); $('storeInL').textContent = 'Inside'; $('storePutAll').textContent = 'Put all'; },
   renderStore() {
     const s = Structs.map.get(this.storeId), c = me(), y = Net.you; if (!s || !c || !y || Math.hypot(s.x - c.pos.x, s.z - c.pos.z) > s.r + 2.6) return this.closeStore();
+    if (s.type === 'claim_tower') return this.renderTowerStore(s); if (SH.PENS[s.type]) return this.renderPenStore(s); this.closeStoreX();
     const B = SH.BUILDS[s.type], inv = s.inv || {}, n = Object.values(inv).reduce((a, q) => a + q, 0), nm = id => (ITEMS[id] || { name: id }).name;
     $('storeTitle').textContent = B.name.toUpperCase() + `  ${SH.storeUsed(B, s.inv || {})}/${SH.storeCap(B)}${B.store.stacks ? ' stacks' : ''}`;
-    $('storeIn').innerHTML = Object.keys(inv).length ? Object.entries(inv).map(([id, q]) => `<div class="lrow" data-take="${id}"><img src="${icon(id)}" alt=""><span>${nm(id)}</span><span class="n">×${q}</span></div>`).join('') : '<div class="lhint" style="border:0">Empty</div>';
-    const allow = id => !B.store.only || B.store.only.includes(id); const g = this.invGrid(allow); $('storeMine').innerHTML = g.h; $('storeFree').textContent = (B.store.only ? '· holds ' + B.store.only.map(nm).join(', ').toLowerCase() : '· ' + g.free);
+    $('storeIn').hset = Object.keys(inv).length ? Object.entries(inv).map(([id, q]) => `<div class="lrow" data-take="${id}"><img src="${icon(id)}" alt=""><span>${nm(id)}</span><span class="n">×${q}</span></div>`).join('') : '<div class="lhint" style="border:0">Empty</div>';
+    const allow = id => !B.store.only || B.store.only.includes(id); const g = this.invGrid(allow); $('storeMine').hset = g.h; $('storeFree').textContent = (B.store.only ? '· holds ' + B.store.only.map(nm).join(', ').toLowerCase() : '· ' + g.free);
     const pm = $('storePerm'); pm.classList.toggle('hidden', s.owner !== Net.name); pm.value = s.perm || (B.store.perm ? 'me' : 'all');
   },
   /* your 24 slots as a small grid under a container; put(id) says whether a slot can go in */
@@ -4935,7 +5132,7 @@ const UI = {
     t.innerHTML = `<div class="n">${esc(d.name)}</div><div class="c">${esc(d.cat || '')}</div><div class="s">${s.map(x => `<span>${x}</span>`).join('')}</div>${d.desc ? `<div style="margin-top:6px">${esc(d.desc)}</div>` : ''}`;
   },
   refresh() {
-    const y = Net.you; if (!y) return;
+    const y = Net.you; if (!y) return; if (this.storeId) setTimeout(() => this.storeId && this.renderStore(), 0);
     document.querySelectorAll('.cell').forEach(el => { const s = y.inv[+el.dataset.idx]; el.innerHTML = s ? `<img src="${icon(s.id)}" alt="">${s.n > 1 ? `<span class="cnt">${s.n}</span>` : ''}` : ''; el.classList.toggle('filled', !!s); });
     { const cen = !!(me() && me().race === 'centaur'); $('doll').classList.toggle('centaur', cen); document.querySelector('.slot[data-slot="chest"] span').textContent = cen ? 'Torso' : 'Body'; document.querySelector('.slot[data-slot="legs"] span').textContent = cen ? 'Front legs' : 'Legs'; }
     document.querySelectorAll('.slot').forEach(el => { const id = y.equip[el.dataset.slot]; const lbl = el.querySelector('span').outerHTML; el.innerHTML = (id ? `<img src="${icon(id)}" alt="">` : '') + lbl; el.classList.toggle('filled', !!id); });
@@ -5010,6 +5207,8 @@ function interactPrompt(c, y) {
     if (s.orders && s.orders.length) { const o = s.orders[0], on = o[0] === 'plank' ? `${(SH.WOODS[o[3] || 'oak'] || {}).name} planks` : ((SH.RECIPES.find(r => r.id === o[0]) || {}).name || o[0]); const meWorking = c.working; put(d - 0.1, `${meWorking ? 'Working' : `<kbd>F</kbd> Work the ${nm}`}: ${on} <b>${Math.round(o[1] * 100)}%</b>${o[2] !== Net.name ? ` (for ${o[2]})` : ''}${s.orders.length > 1 ? ` · ${s.orders.length - 1} more waiting` : ''}${meWorking ? ' · move to stop' : ''}`); } }
   for (const s of Structs.map.values()) if (s.burn && Math.hypot(s.x - c.pos.x, s.z - c.pos.z) < 3) { put(0.05, `<kbd>F</kbd> Douse the fire${Net.you && Net.you.inv.some(q => q && q.id === 'bucket_water') ? '' : ' (you need a bucket of water)'}`); break; }
   { const t = Structs.nearest(c.pos.x, c.pos.z, 2.2, s => s.built && s.type === 'claim_tower' && (Net.localY || 0) < (s.y || 0) + 2); if (t) { const d = Math.max(0, Math.hypot(t.x - c.pos.x, t.z - c.pos.z) - t.r); put(d, `<kbd>F</kbd> ${t.owner === Net.name ? 'Your watchtower' : `${t.owner}'s watchtower`} · upkeep and stash`); } }
+  { const p = (Net.localY || 0) < GH(c.pos.x, c.pos.z) + 1.5 && Pens.at(c.pos.x, c.pos.z, 1.4); if (p) { const P = SH.PENS[p.type], an = (p.pen && p.pen.an) || [], cnt = {}; for (const q of an) { const w = SH.animalTitle(P.sp, q[0], q[1]); cnt[w] = (cnt[w] || 0) + 1; } const food = p.pen ? Object.values(p.pen.food || {}).reduce((a, n) => a + n, 0) : 0;
+    put(0.3, `<kbd>F</kbd> ${SH.BUILDS[p.type].name}${Towers.side(p.owner) ? '' : ` (${escH(p.owner)}'s)`} · ${an.length ? Object.entries(cnt).map(([w, n]) => n + ' ' + w.toLowerCase() + (n > 1 && !/s$/.test(w) ? 's' : '')).join(', ') : 'empty'} · feed ${food}${p.pen && p.pen.eggs ? ' · ' + p.pen.eggs + ' eggs' : ''}${p.pen && p.pen.hungry ? ' · <span style="color:#ff8a70">hungry</span>' : ''}`); } }
   { const F = Forts.standardNear(c.pos.x, c.pos.z, 2.4); if (F) { const d = Math.hypot(c.pos.x - F.standard.x, c.pos.z - F.standard.z), T = Forts.st[F.id] || {}; put(d - 1, `<kbd>F</kbd> Standard of ${F.name} · ${T.owner ? `held by ${T.owner} (level ${T.level})` : 'held by mercenaries'}`); } }
   const pl = Plants.nearest(c.pos.x, c.pos.z, 1.6); if (pl) put(Math.hypot(pl.x - c.pos.x, pl.z - c.pos.z), null);
   const site = Structs.nearest(c.pos.x, c.pos.z, 1.8, s => !s.built); if (site) put(Math.max(0, Math.hypot(site.x - c.pos.x, site.z - c.pos.z) - site.r) + 0.2, null);
@@ -5230,7 +5429,7 @@ function frame(now) {
     for (const e of Net.chars.values()) { if (e.asleep) continue; e.c.syncJoints(); if (e.c.cape) e.c.cape.update(dt); }
     for (const g of G.gibs) g.update(dt); while (G.gibs.length > 70) G.gibs.shift().dispose();
     if (G.gibs.some(g => g.age > GIB_LIFE)) G.gibs = G.gibs.filter(g => { if (g.age <= GIB_LIFE) return true; g.dispose(); return false; }); Lag.mark('animation');
-    Chunks.pump(2.5); Lag.mark('loading'); Aim.update(dt); Nums.update(dt); Pings.update(dt); PostTags.update(); Shop.update(); Dungeons.update(dt); Blood.update(dt); FXB.update(dt); FXS.update(dt); Smoke.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Tele.step(dt); Build.update(); UI.tickFire(dt); Town.update(dt); Camps.update(dt); Shots.step(dt); fxStep(dt); { const mc = me(); if (mc) { Trees.updateFade(mc.pos.x, mc.pos.z, dt); World.stepChunks(mc.pos.x, mc.pos.z); Explore.step(mc.pos.x, mc.pos.z); Trees.pack(mc.pos.x, mc.pos.z, dt); Guild.tick(); Plants.pack(mc.pos.x, mc.pos.z, dt); Litter.pack(mc.pos.x, mc.pos.z, dt); } } Music.step(dt); Amb.step(dt); Lag.mark('world');
+    Chunks.pump(2.5); Lag.mark('loading'); Pens.update(dt); TowerFade.update(dt); if (UI.storeId && (UI._stT = (UI._stT || 0) + dt) > 1) { UI._stT = 0; UI.renderStore(); } Aim.update(dt); Nums.update(dt); Pings.update(dt); PostTags.update(); Shop.update(); Dungeons.update(dt); Blood.update(dt); FXB.update(dt); FXS.update(dt); Smoke.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Tele.step(dt); Build.update(); UI.tickFire(dt); Town.update(dt); Camps.update(dt); Shots.step(dt); fxStep(dt); { const mc = me(); if (mc) { Trees.updateFade(mc.pos.x, mc.pos.z, dt); World.stepChunks(mc.pos.x, mc.pos.z); Explore.step(mc.pos.x, mc.pos.z); Trees.pack(mc.pos.x, mc.pos.z, dt); Guild.tick(); Plants.pack(mc.pos.x, mc.pos.z, dt); Litter.pack(mc.pos.x, mc.pos.z, dt); } } Music.step(dt); Amb.step(dt); Lag.mark('world');
     // keep the number of corpses bounded on the client
     const dead = [...Net.chars.values()].filter(e => !e.c.alive && e.id !== Net.myId); if (dead.length > 45) removeChar(dead.sort((a, b) => b.c.deadT - a.c.deadT)[0].id);
     for (const e of Net.chars.values()) {

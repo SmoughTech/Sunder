@@ -140,7 +140,8 @@ const Towers = {
   hud() { const c = me(), el = $('terr'); if (!c || c.pos.x > SH.DUN.x || World.seed == null) { el.classList.add('hidden'); return; } const now = performance.now(); if (now - this.hexT < 400) return; this.hexT = now;
     const B = SH.BIOMES[SH.biomeAt(c.pos.x, c.pos.z)]; el.classList.remove('hidden'); el.textContent = `${B.name} · tier ${SH.tierAt(c.pos.x, c.pos.z)} · ${this.label(c.pos.x, c.pos.z)}`;
     if (this.panelFor && !$('townPanel').classList.contains('hidden')) { const s = Structs.map.get(this.panelFor); if (!s || !s.built || Math.hypot(s.x - c.pos.x, s.z - c.pos.z) > 5) { $('townPanel').classList.add('hidden'); this.panelFor = null; } else this.panel(s.id, true); } },
-  panel(id, refresh) {
+  panel(id, refresh) { if (!refresh) return UI.openStore(id); },
+  panelOld(id, refresh) {
     const s = Structs.map.get(id); if (!s || !s.tw) return; this.panelFor = id; Forts.panelFor = null; const tw = s.tw, P = $('townPanel'), mine = s.owner === Net.name, side = this.side(s.owner), nm = k => (ITEMS[k] || { name: k }).name;
     const up = tw.up || {}, sh = tw.stash || {}, days = SH.upkeepHours(sh, up), ago = t => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
     const hh = Math.floor(tw.due / 3600), mm = Math.floor(tw.due % 3600 / 60), ss = tw.due % 60, hp = s.hp != null ? s.hp : SH.TOWER_HP;
@@ -158,6 +159,37 @@ const Towers = {
       <div class="tl dim">${side ? 'You and your party can build anywhere in this hex. The more you build, the more upkeep it costs.' : 'Bring the tower down to free the land.'} Carried logs count too.</div>`;
     if (refresh && P.innerHTML === html) return; P.innerHTML = html; P.classList.remove('hidden'); $('townCl').onclick = () => { P.classList.add('hidden'); this.panelFor = null; };
     $('twStash').onclick = () => send({ t: 'tower', id, op: 'stash' }); P.querySelectorAll('[data-tw]').forEach(b => b.onclick = () => send({ t: 'tower', id, op: b.dataset.tw, item: b.dataset.k, n: +b.dataset.n }));
+  }
+};
+/* animals kept in pens: drawn wandering the yard, pecking and grazing; rebuilt when one grows or is let out */
+// set an element's HTML only when it changed, so a panel that refreshes every second doesn't eat clicks
+Object.defineProperty(HTMLElement.prototype, 'hset', { set(h) { if (this._hs !== h || this.innerHTML === '' && h) { this._hs = h; this.innerHTML = h; } } });
+const PEN_ICON = { chicken: '🐔', rabbit: '🐇', deer: '🦌', horse: '🐎', lion: '🦁', wolf: '🐺' };
+const Pens = {
+  list: new Map(),
+  sync(s) { const e = this.list.get(s.id) || { beasts: [] }; e.dirty = true; this.list.set(s.id, e); },
+  // the pen whose fence you are standing at (within pad metres of it)
+  at(x, z, pad) { let best = null, bd = 1e9; for (const s of Structs.map.values()) { const P = SH.PENS[s.type]; if (!P || !s.built) continue; const r = SH.towerRot(s.rot), c = Math.cos(r), sn = Math.sin(r), dx = x - s.x, dz = z - s.z, lx = dx * c - dz * sn, lz = dx * sn + dz * c;
+      const d = Math.hypot(Math.max(0, Math.abs(lx) - P.hx), Math.max(0, Math.abs(lz) - P.hz)); if (d < pad && d < bd) { bd = d; best = s; } } return best; },
+  clear(e) { for (const a of e.beasts) a.b.dispose(); e.beasts = []; },
+  update(dt) {
+    const c = me();
+    for (const [id, e] of this.list) {
+      const s = Structs.map.get(id); if (!s || !SH.PENS[s.type]) { this.clear(e); this.list.delete(id); continue; }
+      const P = SH.PENS[s.type], an = (s.built && s.pen && s.pen.an) || [], near = c && Math.hypot(s.x - c.pos.x, s.z - c.pos.z) < 80;
+      if (!near || !an.length) { if (e.beasts.length) this.clear(e); continue; }
+      if (e.dirty || e.beasts.length !== an.length) { e.dirty = false;
+        for (let i = 0; i < an.length; i++) { const q = an[i], key = q[0] + '|' + Math.round(q[1] * 20); let a = e.beasts[i]; if (a && a.key === key) continue;
+          const p = a ? a.b.pos.clone() : (() => { const w = SH.penYardPt(s.type, s.x, s.z, s.rot, Math.random(), Math.random()); return new V3(w.x, 0, w.z); })(); if (a) a.b.dispose();
+          const b = new Beast({ sp: P.sp, seed: id * 31 + i * 7 + 3, pos: p, yaw: Math.random() * 6.28, sex: q[0], ag: q[1] }); e.beasts[i] = { b, key, t: Math.random() * 3, tx: p.x, tz: p.z }; }
+        for (const a of e.beasts.splice(an.length)) a.b.dispose(); }
+      const sp = SH.SPECIES[P.sp], walk = Math.min(1.1, sp.walk * 0.55);
+      for (const a of e.beasts) { const b = a.b; a.t -= dt;
+        if (a.t <= 0) { const w = SH.penYardPt(s.type, s.x, s.z, s.rot, Math.random(), Math.random()); a.tx = w.x; a.tz = w.z; a.t = rand(3, 9); }
+        const dx = a.tx - b.pos.x, dz = a.tz - b.pos.z, d = Math.hypot(dx, dz), step = walk * (b.ks || 1) * dt;
+        if (d > 0.08 && a.t < 7) { b.pos.x += dx / d * Math.min(step, d); b.pos.z += dz / d * Math.min(step, d); b.yaw = Math.atan2(dx, dz); }
+        b.gy = Math.max(GH(b.pos.x, b.pos.z), (s.y || 0) + 0.03); b.netUpdate(dt); }
+    }
   }
 };
 /* where you died: an arrow and distance at the top of the screen, a pale pillar of light over the bag, a mark on the map */
@@ -311,9 +343,14 @@ const UI = {
     $('craftClose').onclick = () => this.toggleCraft(false);
     $('lootClose').onclick = () => this.closeLoot();
     $('storeClose').onclick = () => this.closeStore();
-    $('storeIn').addEventListener('click', e => { const r = e.target.closest('[data-take]'); if (r && this.storeId) send({ t: 'store', id: this.storeId, op: 'take', item: r.dataset.take, n: e.shiftKey ? 1 : 0 }); });
-    $('storeMine').addEventListener('click', e => { const r = e.target.closest('[data-put]'); if (r && this.storeId) send({ t: 'store', id: this.storeId, op: 'put', item: r.dataset.put, n: e.shiftKey ? 1 : 0 }); });
-    $('storeTakeAll').onclick = () => this.storeId && send({ t: 'store', id: this.storeId, op: 'takeall' }); $('storePutAll').onclick = () => this.storeId && send({ t: 'store', id: this.storeId, op: 'putall' });
+    const kindOf = () => { const s = Structs.map.get(this.storeId); return !s ? '' : s.type === 'claim_tower' ? 'tower' : SH.PENS[s.type] ? 'pen' : 'store'; };
+    const move = (op, item, one) => { const k = kindOf(); if (!k) return; if (k === 'store') send({ t: 'store', id: this.storeId, op, item, n: one ? 1 : 0 }); else send({ t: k, id: this.storeId, op: op === 'take' ? 'get' : 'put', item, n: one ? 1 : 9999 }); };
+    $('storeIn').addEventListener('click', e => { const r = e.target.closest('[data-take]'); if (r && this.storeId) move('take', r.dataset.take, e.shiftKey); });
+    $('storeMine').addEventListener('click', e => { const r = e.target.closest('[data-put]'); if (r && this.storeId) move('put', r.dataset.put, e.shiftKey); });
+    $('storeInfo').addEventListener('click', e => { if (!this.storeId) return; const o = e.target.closest('[data-out]'), b = e.target.closest('[data-pen]');
+      if (o) send({ t: 'pen', id: this.storeId, op: 'out', i: +o.dataset.out }); else if (b) send({ t: kindOf(), id: this.storeId, op: b.dataset.pen }); });
+    $('storeTakeAll').onclick = () => { if (!this.storeId) return; const k = kindOf(); if (k === 'store') return send({ t: 'store', id: this.storeId, op: 'takeall' }); document.querySelectorAll('#storeIn [data-take]').forEach(r => send({ t: k, id: this.storeId, op: 'get', item: r.dataset.take, n: 9999 })); };
+    $('storePutAll').onclick = () => { if (!this.storeId) return; const k = kindOf(); if (k === 'store') return send({ t: 'store', id: this.storeId, op: 'putall' }); if (k === 'tower') return send({ t: 'tower', id: this.storeId, op: 'stash' }); const seen = new Set(); document.querySelectorAll('#storeMine [data-put]').forEach(r => { if (seen.has(r.dataset.put)) return; seen.add(r.dataset.put); send({ t: k, id: this.storeId, op: 'put', item: r.dataset.put, n: 9999 }); }); };
     $('storePerm').onchange = e => this.storeId && send({ t: 'store', id: this.storeId, op: 'perm', perm: e.target.value }); $('lootAll').onclick = () => this.lootAll();
     $('lootList').addEventListener('click', e => { const r = e.target.closest('.lrow[data-id]'); if (!r) return; send(r.dataset.idx != null ? { t: 'take', id: +r.dataset.id, idx: +r.dataset.idx } : { t: 'take', id: +r.dataset.id }); });
     $('fireOut').onclick = () => { if (this.fireId) send({ t: 'fire', id: this.fireId, op: 'out' }); };
@@ -401,7 +438,9 @@ const UI = {
   /* F: open a fire, a loot list, or do the nearest thing */
   interactKey() {
     { const c = me(), F = c && Forts.standardNear(c.pos.x, c.pos.z, 2.4); if (F) return Forts.panel(F.id); }
-    { const c = me(), t = c && Structs.nearest(c.pos.x, c.pos.z, 2.2, s => s.built && s.type === 'claim_tower' && (Net.localY || 0) < (s.y || 0) + 2); if (t) return Towers.panel(t.id); }
+    if (this.storeId) return this.closeStore();
+    { const c = me(), t = c && Structs.nearest(c.pos.x, c.pos.z, 2.2, s => s.built && s.type === 'claim_tower' && (Net.localY || 0) < (s.y || 0) + 2); if (t) return this.openStore(t.id); }
+    { const c = me(), p = c && (Net.localY || 0) < GH(c.pos.x, c.pos.z) + 1.5 && Pens.at(c.pos.x, c.pos.z, 1.4); if (p) return this.openStore(p.id); }
     if (this.promptFire) return this.openFire(this.promptFire);
     if (this.promptStore) return this.openStore(this.promptStore);
     if (this.lootOpen) return this.closeLoot();
@@ -419,14 +458,54 @@ const UI = {
   },
   /* storage window: what's inside on top, what you can put in below */
   storeId: null,
-  openStore(id) { this.storeId = id; $('storePanel').classList.remove('hidden'); this.renderStore(); },
+  openStore(id) { this.storeId = id; $('storePanel').classList.remove('hidden'); $('townPanel').classList.add('hidden'); Towers.panelFor = null; this.renderStore(); },
   closeStore() { this.storeId = null; $('storePanel').classList.add('hidden'); },
+  /* the watchtower's stash works like a chest that only takes upkeep materials, gold and silver */
+  renderTowerStore(s) {
+    const tw = s.tw || {}, up = tw.up || {}, sh = tw.stash || {}, hrs = SH.upkeepHours(sh, up), side = Towers.side(s.owner), nm = k => (ITEMS[k] || { name: k }).name, hp = s.hp != null ? s.hp : SH.TOWER_HP;
+    const due = tw.due || 0, ago = t => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
+    $('storeTitle').textContent = `WATCHTOWER STASH`; $('storePerm').classList.add('hidden'); $('storeInL').textContent = `Stash · covers ${isFinite(hrs) ? hrs : 0} h`; $('storePutAll').textContent = 'Put in what it needs'; $('storeTakeAll').classList.toggle('hidden', !side);
+    const info = $('storeInfo'); info.classList.remove('hidden');
+    info.hset = `<div>${s.owner === Net.name ? 'Your tower' : escH(s.owner) + "'s tower"} · strength <b>${Math.round(hp)}</b>/${SH.TOWER_HP}</div>
+      <div>Upkeep each hour: ${Object.entries(up).filter(([, n]) => n > 0).map(([k, n]) => `<b>${n}</b> ${nm(k).toLowerCase()}`).join(', ') || 'nothing'}</div>
+      <div>Next payment in <b>${due >= 3600 ? Math.floor(due / 3600) + ' h ' + Math.floor(due % 3600 / 60) + ' min' : Math.floor(due / 60) + ':' + String(Math.floor(due % 60)).padStart(2, '0')}</b> · the stash holds up to ${SH.UPKEEP_STASH} hours</div>
+      <div class="dim">Gold buys missing materials; 10 silver count as 1 gold. Unpaid, the tower weakens each hour and falls into ruin at zero.</div>
+      <details${this.ledgerOpen ? ' open' : ''} id="twLedger"><summary>Ledger (${(tw.ledger || []).length})</summary>${(tw.ledger || []).slice().reverse().map(([t, x]) => `<div class="dim">${ago(t)} · ${escH(x)}</div>`).join('') || '<div class="dim">Nothing yet.</div>'}</details>`;
+    $('twLedger').ontoggle = e => { this.ledgerOpen = e.target.open; };
+    const rows = SH.STASH_ITEMS.filter(k => sh[k] > 0);
+    $('storeIn').hset = rows.length ? rows.map(k => `<div class="lrow" ${side ? `data-take="${k}"` : ''}><img src="${icon(k)}" alt=""><span>${nm(k)}</span><span class="n">×${sh[k]} <span class="dim">/ ${SH.stashCap(k, up)}</span></span></div>`).join('') : '<div class="lhint" style="border:0">Empty</div>';
+    const g = this.invGrid(id => SH.STASH_ITEMS.includes(id)); $('storeMine').hset = g.h; $('storeFree').textContent = '· takes gold, silver, logs, stone, plant fiber';
+  },
+  /* a pen: the animals (click one to let it out), eggs, and a feed box that works like a chest */
+  renderPenStore(s) {
+    const P = SH.PENS[s.type], BR = SH.BREED[P.sp], pn = s.pen || { an: [], food: {}, eggs: 0, nest: [], log: [] }, nm = k => (ITEMS[k] || { name: k }).name, side = Towers.side(s.owner), B = SH.BUILDS[s.type];
+    const day = Net.dayLen || 1200, el = performance.now() / 1000 - (pn.rx || performance.now() / 1000), mins = t => { const m = Math.max(0, Math.round((t - el) / 60)); return m < 1 ? 'under a minute' : m + ' min'; };
+    const an = pn.an || [], adult = an.filter(q => q[1] >= 1), males = adult.filter(q => q[0] === 'm').length, fem = adult.filter(q => q[0] === 'f').length, food = Object.values(pn.food || {}).reduce((a, n) => a + n, 0);
+    const per = an.reduce((a, q) => a + (q[1] >= 1 ? 1 : 0.5), 0) * BR.eat, lasts = per ? food / per * day / 3600 : 0, title = (sx, ag) => SH.animalTitle(P.sp, sx, ag);
+    $('storeTitle').textContent = `${B.name.toUpperCase()} · ${an.length + (pn.nest || []).length}/${P.cap}`; $('storePerm').classList.add('hidden'); $('storeInL').textContent = `Feed box · ${food}`; $('storePutAll').textContent = 'Put all feed'; $('storeTakeAll').classList.toggle('hidden', !side);
+    const ico = PEN_ICON[P.sp] || '🐾', near = [...Net.chars.values()].filter(e => e.look && e.look.sp === P.sp && e.look.owner === Net.name && e.c && Math.hypot(e.c.pos.x - s.x, e.c.pos.z - s.z) < 14).length;
+    let breed;
+    if (BR.lay) breed = fem ? (males ? `${fem} ${fem === 1 ? 'hen lays' : 'hens lay'} eggs; with a rooster they are fertile and hatch into chicks here (about ${Math.round(BR.hatch * day / 60)} min)` : `${fem} ${fem === 1 ? 'hen lays' : 'hens lay'} eggs to collect. Add a rooster and the eggs hatch into chicks instead`) : 'No hens: nothing lays. Put a hen in.';
+    else breed = males && fem ? `A ${BR.m.toLowerCase()} and ${fem === 1 ? 'a ' + BR.f.toLowerCase() : fem + ' ' + BR.f.toLowerCase() + 's'}: they will raise young (${BR.litter[0] === BR.litter[1] ? BR.litter[0] : BR.litter[0] + '–' + BR.litter[1]} at a time)` : `To breed, put in a grown ${BR.m.toLowerCase()} and a grown ${BR.f.toLowerCase()}.`;
+    const info = $('storeInfo'); info.classList.remove('hidden');
+    info.hset = `<div>${s.owner === Net.name ? 'Yours' : escH(s.owner) + "'s"} · ${pn.hungry ? '<b style="color:#ff8a70">Hungry: the feed box is empty</b>' : food ? `<b style="color:#9fd08a">Fed</b> · the feed lasts about ${lasts < 1 ? Math.max(1, Math.round(lasts * 60)) + ' min' : Math.round(lasts * 10) / 10 + ' h'}` : an.length ? 'Fed for now · add feed' : 'Empty'}</div>
+      <div class="dim">${breed}. Eats ${BR.food.map(k => nm(k).toLowerCase()).join(', ')}.</div>
+      <div class="pens">${an.map((q, i) => `<div class="pa" ${side ? `data-out="${i}"` : ''} title="${side ? 'Click to let it out: it follows you' : ''}"><span class="ic">${q[1] < 1 && P.sp === 'chicken' && q[1] < 0.5 ? '🐣' : ico}</span><b>${q[3] ? escH(q[3]) : title(q[0], q[1])}</b> <span class="sx ${q[0]}">${q[0] === 'm' ? '♂' : '♀'}</span><i>${q[1] < 1 ? 'growing ' + Math.round(q[1] * 100) + '%' : q[2] > 0 ? 'expecting · ' + mins(q[2]) : 'grown'}</i></div>`).join('')}${(pn.nest || []).map(t => `<div class="pa egg"><span class="ic">🥚</span><b>Fertile egg</b><i>hatches in ${mins(t)}</i></div>`).join('')}${an.length || (pn.nest || []).length ? '' : `<div class="dim" style="grid-column:1/-1">No animals yet.</div>`}</div>
+      ${side ? `<div class="pbtn"><button class="mini" data-pen="in" ${near && an.length + (pn.nest || []).length < P.cap ? '' : 'disabled'}>Bring in your ${SH.SPECIES[P.sp].name.toLowerCase()}s nearby (${near})</button>${BR.lay ? `<button class="mini" data-pen="eggs" ${pn.eggs ? '' : 'disabled'}>Take ${pn.eggs || 0} egg${pn.eggs === 1 ? '' : 's'}</button>` : ''}</div>` : ''}
+      ${(pn.log || []).length ? `<details${this.penLogOpen ? ' open' : ''} id="penLog"><summary>Recent</summary>${pn.log.slice().reverse().map(([t, x]) => `<div class="dim">${escH(x)}</div>`).join('')}</details>` : ''}`;
+    if ($('penLog')) $('penLog').ontoggle = e => { this.penLogOpen = e.target.open; };
+    const rows = Object.entries(pn.food || {}).filter(([, n]) => n > 0);
+    $('storeIn').hset = rows.length ? rows.map(([k, n]) => `<div class="lrow" ${side ? `data-take="${k}"` : ''}><img src="${icon(k)}" alt=""><span>${nm(k)}</span><span class="n">×${n}</span></div>`).join('') : '<div class="lhint" style="border:0">Empty: put feed in from your bag below</div>';
+    const g = this.invGrid(side ? id => BR.food.includes(id) : null); $('storeMine').hset = g.h; $('storeFree').textContent = '· feed: ' + BR.food.map(k => nm(k).toLowerCase()).join(', ');
+  },
+  closeStoreX() { $('storeInfo').innerHTML = ''; $('storeInfo').classList.add('hidden'); $('storeTakeAll').classList.remove('hidden'); $('storeInL').textContent = 'Inside'; $('storePutAll').textContent = 'Put all'; },
   renderStore() {
     const s = Structs.map.get(this.storeId), c = me(), y = Net.you; if (!s || !c || !y || Math.hypot(s.x - c.pos.x, s.z - c.pos.z) > s.r + 2.6) return this.closeStore();
+    if (s.type === 'claim_tower') return this.renderTowerStore(s); if (SH.PENS[s.type]) return this.renderPenStore(s); this.closeStoreX();
     const B = SH.BUILDS[s.type], inv = s.inv || {}, n = Object.values(inv).reduce((a, q) => a + q, 0), nm = id => (ITEMS[id] || { name: id }).name;
     $('storeTitle').textContent = B.name.toUpperCase() + `  ${SH.storeUsed(B, s.inv || {})}/${SH.storeCap(B)}${B.store.stacks ? ' stacks' : ''}`;
-    $('storeIn').innerHTML = Object.keys(inv).length ? Object.entries(inv).map(([id, q]) => `<div class="lrow" data-take="${id}"><img src="${icon(id)}" alt=""><span>${nm(id)}</span><span class="n">×${q}</span></div>`).join('') : '<div class="lhint" style="border:0">Empty</div>';
-    const allow = id => !B.store.only || B.store.only.includes(id); const g = this.invGrid(allow); $('storeMine').innerHTML = g.h; $('storeFree').textContent = (B.store.only ? '· holds ' + B.store.only.map(nm).join(', ').toLowerCase() : '· ' + g.free);
+    $('storeIn').hset = Object.keys(inv).length ? Object.entries(inv).map(([id, q]) => `<div class="lrow" data-take="${id}"><img src="${icon(id)}" alt=""><span>${nm(id)}</span><span class="n">×${q}</span></div>`).join('') : '<div class="lhint" style="border:0">Empty</div>';
+    const allow = id => !B.store.only || B.store.only.includes(id); const g = this.invGrid(allow); $('storeMine').hset = g.h; $('storeFree').textContent = (B.store.only ? '· holds ' + B.store.only.map(nm).join(', ').toLowerCase() : '· ' + g.free);
     const pm = $('storePerm'); pm.classList.toggle('hidden', s.owner !== Net.name); pm.value = s.perm || (B.store.perm ? 'me' : 'all');
   },
   /* your 24 slots as a small grid under a container; put(id) says whether a slot can go in */
@@ -543,7 +622,7 @@ const UI = {
     t.innerHTML = `<div class="n">${esc(d.name)}</div><div class="c">${esc(d.cat || '')}</div><div class="s">${s.map(x => `<span>${x}</span>`).join('')}</div>${d.desc ? `<div style="margin-top:6px">${esc(d.desc)}</div>` : ''}`;
   },
   refresh() {
-    const y = Net.you; if (!y) return;
+    const y = Net.you; if (!y) return; if (this.storeId) setTimeout(() => this.storeId && this.renderStore(), 0);
     document.querySelectorAll('.cell').forEach(el => { const s = y.inv[+el.dataset.idx]; el.innerHTML = s ? `<img src="${icon(s.id)}" alt="">${s.n > 1 ? `<span class="cnt">${s.n}</span>` : ''}` : ''; el.classList.toggle('filled', !!s); });
     { const cen = !!(me() && me().race === 'centaur'); $('doll').classList.toggle('centaur', cen); document.querySelector('.slot[data-slot="chest"] span').textContent = cen ? 'Torso' : 'Body'; document.querySelector('.slot[data-slot="legs"] span').textContent = cen ? 'Front legs' : 'Legs'; }
     document.querySelectorAll('.slot').forEach(el => { const id = y.equip[el.dataset.slot]; const lbl = el.querySelector('span').outerHTML; el.innerHTML = (id ? `<img src="${icon(id)}" alt="">` : '') + lbl; el.classList.toggle('filled', !!id); });
@@ -618,6 +697,8 @@ function interactPrompt(c, y) {
     if (s.orders && s.orders.length) { const o = s.orders[0], on = o[0] === 'plank' ? `${(SH.WOODS[o[3] || 'oak'] || {}).name} planks` : ((SH.RECIPES.find(r => r.id === o[0]) || {}).name || o[0]); const meWorking = c.working; put(d - 0.1, `${meWorking ? 'Working' : `<kbd>F</kbd> Work the ${nm}`}: ${on} <b>${Math.round(o[1] * 100)}%</b>${o[2] !== Net.name ? ` (for ${o[2]})` : ''}${s.orders.length > 1 ? ` · ${s.orders.length - 1} more waiting` : ''}${meWorking ? ' · move to stop' : ''}`); } }
   for (const s of Structs.map.values()) if (s.burn && Math.hypot(s.x - c.pos.x, s.z - c.pos.z) < 3) { put(0.05, `<kbd>F</kbd> Douse the fire${Net.you && Net.you.inv.some(q => q && q.id === 'bucket_water') ? '' : ' (you need a bucket of water)'}`); break; }
   { const t = Structs.nearest(c.pos.x, c.pos.z, 2.2, s => s.built && s.type === 'claim_tower' && (Net.localY || 0) < (s.y || 0) + 2); if (t) { const d = Math.max(0, Math.hypot(t.x - c.pos.x, t.z - c.pos.z) - t.r); put(d, `<kbd>F</kbd> ${t.owner === Net.name ? 'Your watchtower' : `${t.owner}'s watchtower`} · upkeep and stash`); } }
+  { const p = (Net.localY || 0) < GH(c.pos.x, c.pos.z) + 1.5 && Pens.at(c.pos.x, c.pos.z, 1.4); if (p) { const P = SH.PENS[p.type], an = (p.pen && p.pen.an) || [], cnt = {}; for (const q of an) { const w = SH.animalTitle(P.sp, q[0], q[1]); cnt[w] = (cnt[w] || 0) + 1; } const food = p.pen ? Object.values(p.pen.food || {}).reduce((a, n) => a + n, 0) : 0;
+    put(0.3, `<kbd>F</kbd> ${SH.BUILDS[p.type].name}${Towers.side(p.owner) ? '' : ` (${escH(p.owner)}'s)`} · ${an.length ? Object.entries(cnt).map(([w, n]) => n + ' ' + w.toLowerCase() + (n > 1 && !/s$/.test(w) ? 's' : '')).join(', ') : 'empty'} · feed ${food}${p.pen && p.pen.eggs ? ' · ' + p.pen.eggs + ' eggs' : ''}${p.pen && p.pen.hungry ? ' · <span style="color:#ff8a70">hungry</span>' : ''}`); } }
   { const F = Forts.standardNear(c.pos.x, c.pos.z, 2.4); if (F) { const d = Math.hypot(c.pos.x - F.standard.x, c.pos.z - F.standard.z), T = Forts.st[F.id] || {}; put(d - 1, `<kbd>F</kbd> Standard of ${F.name} · ${T.owner ? `held by ${T.owner} (level ${T.level})` : 'held by mercenaries'}`); } }
   const pl = Plants.nearest(c.pos.x, c.pos.z, 1.6); if (pl) put(Math.hypot(pl.x - c.pos.x, pl.z - c.pos.z), null);
   const site = Structs.nearest(c.pos.x, c.pos.z, 1.8, s => !s.built); if (site) put(Math.max(0, Math.hypot(site.x - c.pos.x, site.z - c.pos.z) - site.r) + 0.2, null);
@@ -838,7 +919,7 @@ function frame(now) {
     for (const e of Net.chars.values()) { if (e.asleep) continue; e.c.syncJoints(); if (e.c.cape) e.c.cape.update(dt); }
     for (const g of G.gibs) g.update(dt); while (G.gibs.length > 70) G.gibs.shift().dispose();
     if (G.gibs.some(g => g.age > GIB_LIFE)) G.gibs = G.gibs.filter(g => { if (g.age <= GIB_LIFE) return true; g.dispose(); return false; }); Lag.mark('animation');
-    Chunks.pump(2.5); Lag.mark('loading'); Aim.update(dt); Nums.update(dt); Pings.update(dt); PostTags.update(); Shop.update(); Dungeons.update(dt); Blood.update(dt); FXB.update(dt); FXS.update(dt); Smoke.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Tele.step(dt); Build.update(); UI.tickFire(dt); Town.update(dt); Camps.update(dt); Shots.step(dt); fxStep(dt); { const mc = me(); if (mc) { Trees.updateFade(mc.pos.x, mc.pos.z, dt); World.stepChunks(mc.pos.x, mc.pos.z); Explore.step(mc.pos.x, mc.pos.z); Trees.pack(mc.pos.x, mc.pos.z, dt); Guild.tick(); Plants.pack(mc.pos.x, mc.pos.z, dt); Litter.pack(mc.pos.x, mc.pos.z, dt); } } Music.step(dt); Amb.step(dt); Lag.mark('world');
+    Chunks.pump(2.5); Lag.mark('loading'); Pens.update(dt); TowerFade.update(dt); if (UI.storeId && (UI._stT = (UI._stT || 0) + dt) > 1) { UI._stT = 0; UI.renderStore(); } Aim.update(dt); Nums.update(dt); Pings.update(dt); PostTags.update(); Shop.update(); Dungeons.update(dt); Blood.update(dt); FXB.update(dt); FXS.update(dt); Smoke.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Tele.step(dt); Build.update(); UI.tickFire(dt); Town.update(dt); Camps.update(dt); Shots.step(dt); fxStep(dt); { const mc = me(); if (mc) { Trees.updateFade(mc.pos.x, mc.pos.z, dt); World.stepChunks(mc.pos.x, mc.pos.z); Explore.step(mc.pos.x, mc.pos.z); Trees.pack(mc.pos.x, mc.pos.z, dt); Guild.tick(); Plants.pack(mc.pos.x, mc.pos.z, dt); Litter.pack(mc.pos.x, mc.pos.z, dt); } } Music.step(dt); Amb.step(dt); Lag.mark('world');
     // keep the number of corpses bounded on the client
     const dead = [...Net.chars.values()].filter(e => !e.c.alive && e.id !== Net.myId); if (dead.length > 45) removeChar(dead.sort((a, b) => b.c.deadT - a.c.deadT)[0].id);
     for (const e of Net.chars.values()) {

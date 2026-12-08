@@ -202,15 +202,77 @@ function towerFrame(g, type, m, ghost) {
   // parapets of upright boards on three sides; on the ladder side two short sections either side of the opening
   const rail = (x0, x1, z0, z1) => { const w = Math.max(x1 - x0, z1 - z0), along = x1 - x0 > z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, n = Math.max(2, Math.round(w / 0.16));
     g.add(mk(box(along ? w : 0.1, 0.1, along ? 0.1 : w), beam, cx, D + 1.0, cz)); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n - 0.5; g.add(mk(box(along ? w / n - 0.025 : 0.05, 0.9, along ? 0.05 : w / n - 0.025), board, along ? cx + t * w : cx, D + 0.48, along ? cz : cz + t * w)); } };
-  const E = H - 0.06; rail(-H, H, -E - 0.03, -E + 0.03); rail(-E - 0.03, -E + 0.03, -H, H); rail(E - 0.03, E + 0.03, -H, H); rail(-H, -0.6, E - 0.03, E + 0.03); rail(0.6, H, E - 0.03, E + 0.03);
+  const E = H - 0.06; rail(-H, H, -E - 0.03, -E + 0.03); rail(-E - 0.03, -E + 0.03, -H, H); rail(E - 0.03, E + 0.03, -H, H); rail(-H, -0.6, E - 0.03, E + 0.03); rail(0.6, H, E - 0.03, E + 0.03); for (const y of [D + 0.55, D + 1.0]) g.add(mk(box(1.25, 0.07, 0.07), beam, 0, y, E));   // bars across the ladder opening
   // the roof (claim tower): posts carry a shingled pyramid; the lookout has only tall corner posts with a top rail
   if (claim) { const rf = mk(new THREE.ConeGeometry((H + 0.55) * 1.414, 1.6, 4), shing, 0, topY + 0.8, 0); rf.rotation.y = Math.PI / 4; g.add(rf); g.add(mk(box(2 * H + 0.3, 0.14, 2 * H + 0.3), beam, 0, topY, 0)); g.add(mk(new THREE.ConeGeometry(0.08, 0.4, 6), dark, 0, topY + 1.75, 0)); }
   // the ladder up the +z face, from the ground to just above the deck
   const lz = H + 0.24, lt = D + 0.9; for (const sx of [-0.27, 0.27]) { const r = mk(box(0.07, lt, 0.07), beam, sx, lt / 2, lz); g.add(r); } for (let y = 0.3; y < lt - 0.1; y += 0.32) g.add(mk(box(0.54, 0.05, 0.06), board, 0, y, lz));
 }
+/* animal pens: a fenced yard (gate on local +z) with a house at the back. The animals inside are drawn by Pens */
+function penModel(g, type, m, ghost, d) {
+  const P = SH.PENS[type], hx = P.hx, hz = P.hz, F = P.fence, [a0, b0, a1, b1, hh] = P.house, R = (geo, mt, x, y, z, ry) => { const o = mk(geo, mt, x, y, z); if (ry) o.rotation.y = ry; g.add(o); return o; };
+  const post = m(0x4a3424), rail = m(0x6a4a2c), board = m(0x7a5838), dark = m(0x2a2018), roof = m(0x5a3e30), straw = m(0xc8a85a), stone = m(0x8a847a), stone2 = m(0x6e6a62), wire = m(0x9a9a90);
+  const pn = d && d.pen, food = pn ? Object.values(pn.food || {}).reduce((a, n) => a + n, 0) : 0, eggs = pn ? pn.eggs || 0 : 0;
+  // the fence: posts every metre or so with rails, planks, wire or dry stone between, and a braced gate in the middle of the front
+  const run = (x0, z0, x1, z1, gate) => { const L = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / L, uz = (z1 - z0) / L, ang = Math.atan2(ux, uz), n = Math.max(1, Math.round(L / 1.15));
+    if (type === 'lion_den') { for (let i = 0; i < Math.round(L / 0.5); i++) for (let k = 0; k < 4; k++) { const t = (i + (k % 2) * 0.5 + 0.25) / Math.round(L / 0.5); if (t > 1) continue; const cx = x0 + (x1 - x0) * t, cz = z0 + (z1 - z0) * t; if (gate && Math.abs(cx * (uz ? 0 : 1) + cz * 0) < -1) continue;
+        if (gate && Math.hypot(cx, cz - hz) < 0.7) continue; R(box(0.5, 0.48, 0.5), (i + k) % 3 ? stone : stone2, cx, 0.25 + k * 0.48, cz, ang + ((i * 7 + k) % 5 - 2) * 0.05); }
+      if (gate) { for (const sx of [-0.72, 0.72]) R(box(0.2, F + 0.3, 0.2), post, sx, (F + 0.3) / 2, hz); for (let i = 0; i < 6; i++) R(box(0.07, F - 0.1, 0.07), m(0x3a3a3a), -0.55 + i * 0.22, F / 2, hz); R(box(1.4, 0.08, 0.08), m(0x3a3a3a), 0, F - 0.1, hz); R(box(1.4, 0.08, 0.08), m(0x3a3a3a), 0, 0.2, hz); }
+      return; }
+    for (let i = 0; i <= n; i++) { const t = i / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t; R(box(0.12, F + 0.55, 0.12), post, x, (F + 0.55) / 2 - 0.45, z); }
+    const seg = (s0, s1) => { const sx = x0 + ux * s0, sz = z0 + uz * s0, ex = x0 + ux * s1, ez = z0 + uz * s1, cx = (sx + ex) / 2, cz = (sz + ez) / 2, w = s1 - s0; if (w < 0.05) return;
+      if (type === 'kennel') { const k = Math.round(w / 0.16); for (let j = 0; j < k; j++) { const tt = s0 + (j + 0.5) * w / k; R(box(0.14, F - 0.05, 0.035), board, x0 + ux * tt, (F - 0.05) / 2, z0 + uz * tt, ang + Math.PI / 2); } R(box(0.05, 0.09, w), rail, cx, F - 0.25, cz, ang); }
+      else if (type === 'chicken_coop' || type === 'rabbit_hutch') { for (const y of [0.08, F - 0.05]) R(box(0.05, 0.07, w), rail, cx, y, cz, ang); const k = Math.round(w / 0.12); for (let j = 1; j < k; j++) { const tt = s0 + j * w / k; R(box(0.012, F - 0.1, 0.012), wire, x0 + ux * tt, F / 2, z0 + uz * tt); } R(box(0.012, 0.012, w), wire, cx, F * 0.5, cz, ang); }
+      else { const ys = type === 'deer_paddock' ? [0.45, 0.95, 1.4, F - 0.1] : [0.4, 0.85, F - 0.1]; for (const y of ys) R(box(0.07, 0.11, w), rail, cx, y, cz, ang); } };
+    if (!gate) seg(0, L); else { const gw = type === 'stable' || type === 'deer_paddock' ? 0.85 : 0.6; seg(0, L / 2 - gw); seg(L / 2 + gw, L);
+      for (const sd of [-1, 1]) R(box(0.16, F + 0.7, 0.16), post, x0 + ux * (L / 2 + sd * gw), (F + 0.7) / 2 - 0.45, z0 + uz * (L / 2 + sd * gw));
+      const gx = x0 + ux * L / 2, gz = z0 + uz * L / 2, gh = F - 0.1; for (const y of [0.25, gh / 2 + 0.1, gh]) R(box(0.06, 0.1, gw * 2 - 0.1), board, gx, y, gz, ang);
+      for (const sx of [-1, 1]) R(box(0.06, gh, 0.08), board, gx + ux * sx * (gw - 0.1), gh / 2 + 0.1, gz + uz * sx * (gw - 0.1), ang);
+      const br = R(box(0.05, 0.08, Math.hypot(gw * 2 - 0.2, gh - 0.3)), board, gx, gh / 2 + 0.12, gz, ang); br.rotation.order = 'YXZ'; br.rotation.x = Math.atan2(gh - 0.3, gw * 2 - 0.2); }
+  };
+  run(-hx, hz, hx, hz, true); run(-hx, -hz, hx, -hz); run(-hx, -hz, -hx, hz); run(hx, -hz, hx, hz);
+  // the yard floor: worn earth, straw for birds and rabbits
+  R(box(2 * hx - 0.15, 0.03, 2 * hz - 0.15), type === 'chicken_coop' || type === 'rabbit_hutch' ? straw : m(0x6a5a3e), 0, 0.015, 0);
+  const W = a1 - a0, D = b1 - b0, cx = (a0 + a1) / 2, cz = (b0 + b1) / 2;
+  const gable = (w, d, y, h, mt, along) => { const half = (along ? d : w) / 2 + 0.15, sl = Math.hypot(half, h), ang = Math.atan2(h, half); for (const sd of [-1, 1]) { const r = R(box(along ? 0.08 : sl, 0.07, along ? sl : (d + 0.3)), mt, cx, y + h / 2, cz); if (along) { r.scale.set((w + 0.3) / 0.08, 1, 1); r.position.z = cz + sd * half / 2; r.rotation.x = sd * ang; } else { r.position.x = cx + sd * half / 2; r.rotation.z = -sd * ang; } } };
+  if (type === 'chicken_coop') {   // a hen house on stilts: planked walls, a pitched roof, a little door with a ramp, a nest box on the side
+    const fl = 0.55, top = 1.3; for (const [sx, sz] of [[a0 + 0.1, b0 + 0.1], [a1 - 0.1, b0 + 0.1], [a0 + 0.1, b1 - 0.1], [a1 - 0.1, b1 - 0.1]]) R(box(0.1, fl + 0.5, 0.1), post, sx, (fl + 0.5) / 2 - 0.5, sz);
+    R(box(W, top - fl, D), board, cx, (fl + top) / 2, cz); for (let i = 0; i < 5; i++) R(box(W + 0.01, 0.025, D + 0.01), dark, cx, fl + 0.12 + i * 0.15, cz);
+    gable(W, D, top, hh - top, roof, false); R(box(W + 0.1, 0.4, 0.04), board, cx, top + 0.15, b1 + 0.0).scale.set(1, 1, 1);
+    R(box(0.3, 0.34, 0.03), dark, cx + 0.5, fl + 0.2, b1 + 0.01); const rp = R(box(0.3, 0.04, 0.9), board, cx + 0.5, fl / 2, b1 + 0.4); rp.rotation.x = Math.atan2(fl, 0.85); for (let i = 0; i < 4; i++) R(box(0.3, 0.03, 0.03), dark, cx + 0.5, fl * (0.8 - i * 0.22), b1 + 0.12 + i * 0.2);
+    R(box(0.45, 0.35, D - 0.2), board, a0 - 0.2, fl + 0.25, cz); const lid = R(box(0.5, 0.04, D - 0.1), roof, a0 - 0.22, fl + 0.47, cz); lid.rotation.z = 0.25;
+    if (eggs) for (let i = 0; i < Math.min(eggs, 5); i++) { const e = R(new THREE.SphereGeometry(0.035, 6, 5), m(0xf0e6d0), cx + 0.6 - i * 0.09, 0.06, b1 + 0.9); e.scale.y = 1.25; }
+  } else if (type === 'rabbit_hutch') {   // a long hutch on legs: a wire front on one side, a closed sleeping box on the other, a sloping roof
+    const fl = 0.45, top = 1.05; for (const sx of [a0 + 0.08, a1 - 0.08]) for (const sz of [b0 + 0.08, b1 - 0.08]) R(box(0.08, fl + 0.45, 0.08), post, sx, (fl + 0.45) / 2 - 0.45, sz);
+    R(box(W, 0.05, D), board, cx, fl, cz); R(box(W, top - fl, 0.04), board, cx, (fl + top) / 2, b0 + 0.02); for (const sx of [a0, a1]) R(box(0.04, top - fl, D), board, sx, (fl + top) / 2, cz); R(box(W / 2, top - fl, 0.04), board, a0 + W / 4, (fl + top) / 2, b1);
+    for (let i = 0; i < 12; i++) R(box(0.012, top - fl, 0.012), wire, cx + 0.05 + i * (W / 2 - 0.1) / 11, (fl + top) / 2, b1); R(box(W / 2, 0.04, 0.04), rail, cx + W / 4, top - 0.02, b1);
+    const rf = R(box(W + 0.2, 0.05, D + 0.35), roof, cx, (top + hh) / 2 + 0.02, cz + 0.05); rf.rotation.x = Math.atan2(hh - top, D + 0.3);
+  } else if (type === 'kennel') {   // a dog house with a gable roof and a round-topped door, a water bowl
+    R(box(W, 0.9, D), board, cx, 0.45, cz); for (let i = 0; i < 6; i++) R(box(W + 0.01, 0.02, D + 0.01), dark, cx, 0.1 + i * 0.15, cz); gable(W, D, 0.9, hh - 0.9, roof, true);
+    R(box(0.42, 0.5, 0.03), dark, cx, 0.25, b1 + 0.01); R(new THREE.CylinderGeometry(0.21, 0.21, 0.03, 10, 1, false, 0, Math.PI), dark, cx, 0.5, b1 + 0.01).rotation.set(Math.PI / 2, 0, Math.PI / 2);
+    R(cyl(0.18, 0.14, 0.08, 10), m(0x6a6a72), cx + 1.3, 0.04, cz + 0.6);
+  } else if (type === 'deer_paddock') {   // a lean-to on four posts sheltering a hay rack
+    for (const sx of [a0 + 0.12, a1 - 0.12]) for (const [sz, h] of [[b0 + 0.12, hh], [b1 - 0.12, hh - 0.45]]) R(box(0.16, h, 0.16), post, sx, h / 2, sz);
+    const rf = R(box(W + 0.3, 0.07, D + 0.4), roof, cx, hh - 0.2, cz); rf.rotation.x = Math.atan2(0.45, D); for (let i = 0; i < 6; i++) { const r2 = R(box(0.05, 0.03, D + 0.42), dark, a0 + 0.2 + i * (W - 0.4) / 5, hh - 0.16, cz); r2.rotation.x = rf.rotation.x; }
+    const rk = R(box(W * 0.6, 0.65, 0.45), straw, cx, 1.05, cz); rk.scale.y = food ? 1 : 0.15; for (let i = 0; i < 8; i++) { const sl = R(box(0.04, 0.8, 0.04), rail, cx - W * 0.28 + i * W * 0.08, 1.05, cz + 0.25); sl.rotation.x = -0.3; }
+  } else if (type === 'stable') {   // a stable: board walls, three stalls with half doors, a gable roof with an overhang over the yard
+    R(box(W, hh - 0.4, 0.12), board, cx, (hh - 0.4) / 2, b0 + 0.06); for (const sx of [a0 + 0.06, a1 - 0.06]) R(box(0.12, hh - 0.4, D), board, sx, (hh - 0.4) / 2, cz);
+    for (let i = 0; i < 4; i++) { const x = a0 + i * W / 3; R(box(0.18, hh - 0.4, 0.18), post, Math.min(a1 - 0.09, Math.max(a0 + 0.09, x)), (hh - 0.4) / 2, b1 - 0.09); if (i && i < 3) R(box(0.08, 1.3, D - 0.2), board, x, 0.65, cz); }
+    for (let i = 0; i < 3; i++) { const x = a0 + (i + 0.5) * W / 3; R(box(W / 3 - 0.5, 0.95, 0.06), board, x, 0.55, b1 - 0.05); const br = R(box(0.05, 0.06, Math.hypot(W / 3 - 0.6, 0.8)), dark, x, 0.55, b1 - 0.01); br.rotation.order = 'YXZ'; br.rotation.y = Math.PI / 2; br.rotation.x = Math.atan2(0.8, W / 3 - 0.6); }
+    R(box(W, 0.14, 0.16), post, cx, hh - 0.45, b1 - 0.09); gable(W, D + 1.0, hh - 0.4, 1.0, roof, true);
+    const tr = R(box(1.4, 0.35, 0.4), board, cx, 0.2, b1 + 0.45); if (food) R(box(1.3, 0.05, 0.3), straw, cx, 0.34, b1 + 0.45); void tr;
+  } else if (type === 'lion_den') {   // a cave of heaped boulders with a dark mouth, bones by the entrance
+    const ico = GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)); for (let i = 0; i < 11; i++) { const t = i / 10, x = a0 + 0.3 + t * (W - 0.6), y = 0.45 + Math.sin(t * Math.PI) * 0.9, r = 0.55 + ((i * 7) % 4) * 0.12; const o = R(ico, i % 2 ? stone : stone2, x, y, cz - 0.1 + ((i * 3) % 3 - 1) * 0.12); o.scale.set(r, r * 0.85, r); o.rotation.set(i, i * 2, 0); }
+    R(new THREE.SphereGeometry(0.55, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), dark, cx, 0, b1 - 0.15).scale.set(1.2, 1.3, 0.5); for (let i = 0; i < 3; i++) { const bn = R(cyl(0.03, 0.03, 0.4, 5), m(0xe8e0c8), cx + 0.6 + i * 0.25, 0.04, b1 + 0.6 + i * 0.1); bn.rotation.set(Math.PI / 2, 0, i); }
+  }
+  // the feed box inside the fence by the gate (birds and rabbits), a trough for the others; it shows food when there is some
+  if (type !== 'stable' && type !== 'deer_paddock') { const fx = hx - 0.55, fz = hz - 0.45; R(box(0.7, 0.28, 0.34), board, fx, 0.14, fz); if (food) R(box(0.6, 0.04, 0.26), PEN_FOOD_COL[type] ? m(PEN_FOOD_COL[type]) : straw, fx, 0.27, fz); }
+}
+const PEN_FOOD_COL = { kennel: 0x8a2a24, lion_den: 0x8a2a24, rabbit_hutch: 0xe07a2a, chicken_coop: 0xd8b85a };
 function structModel(type, ghost, frac, d) {
-  if (SH.BUILDS[type] && ((SH.BUILDS[type].piece && type !== 'guard_post' && type !== 'claim_tower' && type !== 'lookout') || type === 'bed')) return pieceModel(type, ghost, frac, d);
+  if (SH.BUILDS[type] && ((SH.BUILDS[type].piece && type !== 'guard_post' && type !== 'claim_tower' && type !== 'lookout' && !SH.PENS[type]) || type === 'bed')) return pieceModel(type, ghost, frac, d);
   const g = new THREE.Group(); const m = c => ghost ? GHOST_MAT : mat(c);
+  if (SH.PENS[type]) { penModel(g, type, m, ghost, d); if (!ghost) mergeGroup(g); return g; }
   if (type === 'campfire') {
     for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; const s = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), m(0x7d7a74), Math.cos(a) * 0.48, 0.07, Math.sin(a) * 0.48); s.scale.set(0.13, 0.09, 0.11); s.rotation.y = a; g.add(s); }
     for (let i = 0; i < 4; i++) { const l = mk(cyl(0.05, 0.06, 0.75, 6), m(0x4a3424), 0, 0.2, 0); l.rotation.set(0.95, i * Math.PI / 2 + 0.4, 0); g.add(l); }
@@ -313,6 +375,30 @@ function structModel(type, ghost, frac, d) {
   g.traverse(o => { if (o.isMesh) { o.castShadow = !ghost; o.receiveShadow = !ghost; } });
   return g;
 }
+/* towers fade like trees when they stand between the camera and you; climb onto the deck and the roof turns see-through */
+const TowerFade = {
+  list: new Map(),
+  add(s, obj) {
+    const T = SH.TOWERS[s.type], topY = T.deck + (s.type === 'claim_tower' ? 2.0 : 1.1), clones = new Map(), body = [], roof = [];
+    obj.traverse(o => { if (!o.isMesh || !o.material || Array.isArray(o.material)) return; let c = clones.get(o.material); if (!c) { c = o.material.clone(); clones.set(o.material, c); } o.material = c; });
+    obj.traverse(o => { if (!o.isMesh) return; (o.position.y >= topY - 0.1 ? roof : body).push(o.material); });
+    if (obj.userData.townFlag && clones.has(obj.userData.townFlag)) obj.userData.townFlag = clones.get(obj.userData.townFlag);
+    this.list.set(s.id, { s, obj, h: topY + 1.6, half: T.half, body: [...new Set(body)], roof: [...new Set(roof.filter(m => !body.includes(m)))], fb: 1, fr: 1 });
+  },
+  set(mats, f) { for (const m of mats) { m.opacity = f; m.transparent = f < 0.999; m.depthWrite = f > 0.95; } },
+  update(dt) {
+    const c = me(); if (!c) return; const px = c.pos.x, pz = c.pos.z, cy = G.camYaw || 0, dx = Math.sin(cy), dz = Math.cos(cy), k = Math.min(1, dt * 7), py = Net.localY || 0;
+    for (const [id, e] of this.list) {
+      const s = Structs.map.get(id); if (!s || s.obj !== e.obj) { this.list.delete(id); continue; }
+      const rx = s.x - px, rz = s.z - pz; if (Math.abs(rx) > 30 || Math.abs(rz) > 30) { if (e.fb === 1 && e.fr === 1) continue; }
+      const along = rx * dx + rz * dz, lat = Math.abs(rx * dz - rz * dx), onDeck = Math.abs(rx) < e.half + 0.3 && Math.abs(rz) < e.half + 0.3 && py > (s.y || 0) + SH.TOWERS[s.type].deck - 0.5;
+      const hides = !onDeck && along > -0.8 && along < (e.h - 1.2) / 1.57 + 1.0 && lat < e.half * 1.414 + 0.6;   // the same test trees use
+      const tb = hides ? 0.25 : 1, tr = onDeck ? 0.08 : hides ? 0.25 : 1;
+      if (e.fb !== tb) { e.fb += (tb - e.fb) * k; if (Math.abs(tb - e.fb) < 0.01) e.fb = tb; this.set(e.body, e.fb); }
+      if (e.fr !== tr) { e.fr += (tr - e.fr) * k; if (Math.abs(tr - e.fr) < 0.01) e.fr = tr; this.set(e.roof, e.fr); }
+    }
+  }
+};
 const GHOST_MAT = new THREE.MeshBasicMaterial({ color: 0x9fd0ff, transparent: true, opacity: 0.35, depthWrite: false });
 const Structs = {
   map: new Map(),
@@ -322,11 +408,12 @@ const Structs = {
     let s = this.map.get(d.id); const B = SH.BUILDS[d.type]; if (!B) return;
     const piece = !!(B.piece || d.type === 'bed');
     const frac = d.built ? 1 : Object.keys(B.needs).reduce((a, k) => a + Math.min(B.needs[k], (d.have || {})[k] || 0), 0) / Object.values(B.needs).reduce((a, n) => a + n, 0);
-    const mkey = d.type === 'sawhorse' ? (d.log || '') : d.type === 'farm_plot' ? (d.crop || '') + ':' + Math.floor((d.g || 0) * 4) + ':' + (d.wet ? 1 : 0) : d.type === 'campfire' ? (d.pot ? 'pot' : '') : SH.BUILDS[d.type] && SH.BUILDS[d.type].store && d.type !== 'stockpile' ? 'n' + Math.ceil((d.inv ? Object.values(d.inv).reduce((a, k) => a + k, 0) : 0) / (SH.BUILDS[d.type].store.cap / 6)) : d.type === 'stockpile' && d.inv ? Object.keys(d.inv).join(',') + ':' + Math.ceil(Object.values(d.inv).reduce((a, k) => a + k, 0) / 6) : '';
+    const mkey = SH.PENS[d.type] ? 'pen' + (d.pen && Object.keys(d.pen.food || {}).length ? 1 : 0) + Math.min(5, (d.pen && d.pen.eggs) || 0) : d.type === 'sawhorse' ? (d.log || '') : d.type === 'farm_plot' ? (d.crop || '') + ':' + Math.floor((d.g || 0) * 4) + ':' + (d.wet ? 1 : 0) : d.type === 'campfire' ? (d.pot ? 'pot' : '') : SH.BUILDS[d.type] && SH.BUILDS[d.type].store && d.type !== 'stockpile' ? 'n' + Math.ceil((d.inv ? Object.values(d.inv).reduce((a, k) => a + k, 0) : 0) / (SH.BUILDS[d.type].store.cap / 6)) : d.type === 'stockpile' && d.inv ? Object.keys(d.inv).join(',') + ':' + Math.ceil(Object.values(d.inv).reduce((a, k) => a + k, 0) / 6) : '';
     if (s && (s.built !== !!d.built || s.mkey !== mkey || (piece && !d.built && Math.abs(frac - s.frac) > 1e-3))) { this.drop(s); s = null; }
     if (!s) {
-      const obj = structModel(d.type, !d.built, frac, d); obj.position.set(d.x, d.y || 0, d.z); obj.rotation.y = SH.TOWERS[d.type] ? SH.towerRot(d.rot) : d.rot || 0; scene.add(obj);
+      const obj = structModel(d.type, !d.built, frac, d); obj.position.set(d.x, d.y || 0, d.z); obj.rotation.y = SH.quarterTurn(d.type) ? SH.towerRot(d.rot) : d.rot || 0; scene.add(obj);
       s = { id: d.id, type: d.type, mkey, x: d.x, y: d.y || 0, z: d.z, r: B.r, obj, built: !!d.built, piece, frac, slot: d.slot, rot: d.rot || 0, cols: [], doorAng: d.open ? -1.6 : 0 };
+      if (SH.TOWERS[d.type] && d.built) TowerFade.add(s, obj);
       if (s.built && !piece && !d.haul) s.col = Col.add({ x: d.x, z: d.z, r: B.r, h: (d.y || 0) + B.h, top: (d.y || 0) + B.h, standR: d.type === 'crafting_table' ? B.r * 0.8 : undefined });
       const shp = B.shape; if (s.built && piece && obj.userData.mats && /wall|window|doorway|roof/.test(shp || '')) { const bxL = SH.pieceBoxes(shp === 'roof' ? 'log_floor' : d.type, d.x, d.z, d.rot), bx = { x0: Math.min(...bxL.map(b => b.x0)), x1: Math.max(...bxL.map(b => b.x1)), z0: Math.min(...bxL.map(b => b.z0)), z1: Math.max(...bxL.map(b => b.z1)) }; const fb = 0 ? { x0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x0)), x1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x1)), z0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z0)), z1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z1)) } : bx; Town.faders.push({ mats: obj.userData.mats, box: fb, h: shp === 'roof' ? 3.0 : 2.6, fade: 1, roof: shp === 'roof', sid: d.id }); }
       this.map.set(d.id, s);
@@ -334,7 +421,7 @@ const Structs = {
     if (piece && s.built && (s.open !== !!d.open || !s.cols.length)) { s.open = !!d.open; for (const o of s.cols) Col.removeBox(o); s.cols = []; for (const b of SH.pieceBoxes(d.type, d.x, d.z, d.rot, d.y || 0, d.fd || 0, d)) if (!(b.door && s.open)) s.cols.push(Col.addBox(b)); }
     Object.assign(s, { og: d.og || null, frame: d.frame || null, steps: d.steps, ins: d.ins, bend: d.bend, orders: d.orders, done: d.done, log: d.log, burn: d.burn, hp: d.hp, mhp: d.mhp, have: d.have || {}, fuel: d.fuel || 0, slots: d.slots || [], owner: d.owner, bh: d.bh || '', crop: d.crop || null, g: d.g || 0, wet: !!d.wet, inv: d.inv || null, pop: d.pop || 0, pot: !!d.pot, perm: d.perm || null, at: performance.now() / 1000 });
     if (d.type === 'wagon') { this.wmove({ id: d.id, x: d.x, z: d.z, y: d.y || 0, rot: d.rot || 0 }); s.haul = d.haul || 0; if (s.haul && s.col) { Col.remove(s.col); s.col = null; } else if (!s.haul && !s.col && s.built) s.col = Col.add({ x: s.x, z: s.z, r: B.r, h: s.y + B.h, top: s.y + B.h }); }
-    s.tw = d.tw || null; if (d.type === 'claim_tower' && s.obj && s.obj.userData.townFlag) s.obj.userData.townFlag.color.setHex(!d.owner ? 0x8a8070 : d.owner === Net.name || Social.inParty(d.owner) ? 0x2a8a3a : 0x9a2a22);
+    s.tw = d.tw || null; s.pen = d.pen || null; if (s.pen) s.pen.rx = performance.now() / 1000; if (SH.PENS[d.type]) Pens.sync(s); if (d.type === 'claim_tower' && s.obj && s.obj.userData.townFlag) s.obj.userData.townFlag.color.setHex(!d.owner ? 0x8a8070 : d.owner === Net.name || Social.inParty(d.owner) ? 0x2a8a3a : 0x9a2a22);
     if (s.obj.userData.embers) s.obj.userData.embers.visible = s.fuel > 0;
     if (UI.fireId === s.id) UI.renderFire(); if (UI.storeId === s.id) UI.renderStore();
   },
@@ -390,7 +477,7 @@ const Build = {
   type: null, rot: 0, ghost: null, valid: false, pos: new V3(),
   lock: '', remove: false, hoverId: null,
   startRemove() { this.cancel(); this.type = '__remove'; this.remove = true; this.ghost = new THREE.Group(); this.hl = new THREE.Mesh(box(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xff5a4a, transparent: true, opacity: 0.35, depthWrite: false })); this.ghost.add(this.hl); scene.add(this.ghost); UI.toggleInv(false); feed('Remove tool: click one of your own pieces to take it down (you get half the materials back, or everything from an unfinished site). Hold Shift to keep going, right-click to stop.', 'info'); },
-  turn() { if (this.remove) return; const B = SH.BUILDS[this.type]; if (B && B.piece === 'edge') { this.lock = this.lock === '' ? 'x' : this.lock === 'x' ? 'z' : ''; feed(this.lock === '' ? 'Walls: snap to the nearest edge' : this.lock === 'x' ? 'Walls: running east–west' : 'Walls: running north–south', 'info'); } else this.rot += SH.BUILDS[this.type] && SH.BUILDS[this.type].piece === 'tower' ? Math.PI / 2 : SH.BUILDS[this.type] && (SH.BUILDS[this.type].piece === 'cell' || SH.BUILDS[this.type].piece === 'pal') ? Math.PI / 12 : Math.PI / 4; },
+  turn() { if (this.remove) return; const B = SH.BUILDS[this.type]; if (B && B.piece === 'edge') { this.lock = this.lock === '' ? 'x' : this.lock === 'x' ? 'z' : ''; feed(this.lock === '' ? 'Walls: snap to the nearest edge' : this.lock === 'x' ? 'Walls: running east–west' : 'Walls: running north–south', 'info'); } else this.rot += SH.BUILDS[this.type] && (SH.BUILDS[this.type].piece === 'tower' || SH.BUILDS[this.type].piece === 'pen') ? Math.PI / 2 : SH.BUILDS[this.type] && (SH.BUILDS[this.type].piece === 'cell' || SH.BUILDS[this.type].piece === 'pal') ? Math.PI / 12 : Math.PI / 4; },
   start(type) { this.cancel(); this.type = type; this.rot = 0; this.ghostKey = null; this.flip = 1; this.hint = ''; this.ghost = ghostModel(type); scene.add(this.ghost); UI.toggleCraft(false); feed(SH.BUILDS[type].piece === 'plot' ? 'Tilling farm plots: left-click to till, hold Shift to keep tilling, right-click to stop' : SH.BUILDS[type].piece ? `Placing ${SH.BUILDS[type].name}: it snaps to the building grid. Left-click to place, right-click to cancel` : `Placing ${SH.BUILDS[type].name}: left-click to place, R to rotate, right-click to cancel`, 'info'); },
   cancel() { if (this.ghost) scene.remove(this.ghost); this.ghost = null; this.type = null; this.hint = ''; this.remove = false; this.hoverId = null; this.foundM = null; this.edgeM = null; this.edgeArr = null; this.edgeOut = null; },
   update() {
@@ -409,7 +496,7 @@ const Build = {
     }
     const B = SH.BUILDS[this.type]; this.hint = '';
     if (B.piece === 'pal') return this.updatePal(c, B);
-    if (B.piece === 'tower') return this.updateTower(c, B);
+    if (B.piece === 'tower' || B.piece === 'pen') return this.updateTower(c, B);
     if (B.piece || this.type === 'bed') {
       let x = _gp.x, z = _gp.z, rot = Math.round(this.rot / (Math.PI / 2)) * (Math.PI / 2); this.slot = null; this.free = false; this.ext = {};
       if (B.piece === 'plot') { const sn = SH.snapPiece(this.type, x, z); x = sn.x; z = sn.z; rot = sn.rot; this.slot = sn.slot; this.cell = sn; }
@@ -467,7 +554,7 @@ const Build = {
   },
   updateTower(c, B) {   // a lookout goes anywhere on your land; the wheel or R turns its ladder a quarter at a time
     if (Input.wheel) { this.rot += Math.sign(Input.wheel) * Math.PI / 2; Input.wheel = 0; }
-    const x = _gp.x, z = _gp.z, rot = SH.towerRot(this.rot), H = SH.TOWERS[this.type].half, y = SH.siteBase(this.type, x, z, rot);
+    const x = _gp.x, z = _gp.z, rot = SH.towerRot(this.rot), PN = SH.PENS[this.type], H = PN ? Math.max(PN.hx, PN.hz) : SH.TOWERS[this.type].half, y = SH.siteBase(this.type, x, z, rot);
     this.pos.set(x, y ?? GH(x, z), z); this.placeRot = rot; this.slot = null; this.free = false; this.ext = null; this.ghost.position.copy(this.pos); this.ghost.rotation.y = rot;
     let ok = y !== null, why = ok ? '' : 'The ground is too steep or too wet.';
     if (ok && Math.hypot(x - c.pos.x, z - c.pos.z) > 6) { ok = false; why = 'Too far away: move closer.'; }
@@ -475,7 +562,7 @@ const Build = {
     if (ok) { const cw = Towers.blocks(this.type, x, z); if (cw) { ok = false; why = 'Can\'t build here: ' + cw + '.'; } }
     if (ok) Col.near(x, z, H + 2, o => { if (!ok) return; if (o.box) { if (o.high || o.kind === 'floor' || o.kind === 'roof') return; if (o.x1 > x - H && o.x0 < x + H && o.z1 > z - H && o.z0 < z + H) { ok = false; why = 'Something is in the way.'; } } else if ((o.tree || o.standR || o.r) && Math.hypot(o.x - x, o.z - z) < (o.r || 0.5) + H) { ok = false; why = 'Something is in the way (a tree, rock or building).'; } });
     this.valid = ok; this.why = why; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a);
-    this.hint = `<b>${B.name}</b> · the ladder is on the side facing you when it is turned toward you · wheel or <kbd>R</kbd> turns it` + (ok ? '' : ` · <span style="color:#ff8a70">${why}</span>`);
+    this.hint = PN ? `<b>${B.name}</b> · holds up to ${PN.cap} ${SH.SPECIES[PN.sp].name.toLowerCase()}s · the gate is on the side facing you when it is turned toward you · wheel or <kbd>R</kbd> turns it` : `<b>${B.name}</b> · the ladder is on the side facing you when it is turned toward you · wheel or <kbd>R</kbd> turns it` + (ok ? '' : ` · <span style="color:#ff8a70">${why}</span>`);
   },
   flipSide() { const B = SH.BUILDS[this.type]; if (!B || !B.pal || B.pal.ring) return false; this.flip = -(this.flip || 1); this.ghostKey = null; return true; },
   place() {

@@ -763,6 +763,10 @@ class Character {
         const id = this.equip.main, wt = this.mainDef.wtype;
         if (wt === 'wand' || SHARED.isKnife(id) || id === 'torch') { _tb.copy(J.hipR).addScaledVector(rT, 0.07).addScaledVector(tu, 0.06).addScaledVector(fT, -0.02); _tc.copy(tu).multiplyScalar(-0.95).addScaledVector(fT, 0.25); orientTo(this.weaponObj, _tb, _tc.add(_tb), rT); }
         else if (wt === 'bow') { _tb.copy(back).addScaledVector(fT, shieldBack ? -0.26 : -0.17).addScaledVector(tu, -0.16); _tc.copy(tu).multiplyScalar(0.75).addScaledVector(rT, 0.66); orientTo(this.weaponObj, _tb, _tc.add(_tb), _v9b.copy(fT).negate()); if (this.weaponObj.userData.setDraw) this.weaponObj.userData.setDraw(0); }
+        else if (id === 'flintlock_pistol') { _tb.copy(J.hipR).addScaledVector(rT, 0.1).addScaledVector(fT, 0.02); _tc.copy(rT).add(_tb); orientTo(this.weaponObj, _tb, _tc, _v9b.copy(tu).negate()); }   // holstered at the right hip, muzzle down
+        else if (wt === 'xbow' || wt === 'gun') {   // slung across the back: stock low on the right, muzzle up over the left shoulder, the bow lying flat against the back
+          _v9b.copy(tu).multiplyScalar(0.8).addScaledVector(rT, -0.6).normalize(); _tb.copy(back).addScaledVector(fT, shieldBack ? -0.3 : -0.2).addScaledVector(tu, -0.12).addScaledVector(_v9b, -0.12);
+          _tc.copy(fT).negate().add(_tb); orientTo(this.weaponObj, _tb, _tc, _v9b); if (this.weaponObj.userData.setLoaded) this.weaponObj.userData.setLoaded(false); }
         else { _tb.copy(back).addScaledVector(fT, shieldBack ? -0.27 : -0.17).addScaledVector(rT, 0.13).addScaledVector(tu, 0.06); _tc.copy(tu).multiplyScalar(-0.8).addScaledVector(rT, -0.6); orientTo(this.weaponObj, _tb, _tc.add(_tb), _v9b.copy(fT).negate()); }
         this.weaponObj.visible = true;
       }

@@ -215,6 +215,47 @@ const Trees = {
 const ROCK_CAP = 3000, ROCK_GREY = new THREE.Color(1, 1, 1), ROCK_ORE = new THREE.Color(1.3, 0.76, 0.52), _oreT = {};
 /* boulders with ore are tinted toward the ore's colour */
 function oreTint(k) { if (_oreT[k]) return _oreT[k]; const O = SH.ORES[k]; if (!O) return ROCK_ORE; const r = (O.col >> 16 & 255) / 255, g = (O.col >> 8 & 255) / 255, b = (O.col & 255) / 255; return _oreT[k] = new THREE.Color(0.45 + r * 1.0, 0.45 + g * 1.0, 0.45 + b * 1.0); }
+/* ---------- what makes each ore boulder recognisable: veins, nodules, crystals and shards on the rock, built in the unit boulder's space ---------- */
+function oreDecor(ore) {
+  const g = new THREE.Group(); let seed = 0; for (const ch of ore) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0; const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const dirs = n => { const out = []; for (let i = 0; out.length < n && i < 200; i++) { const y = 0.15 + rnd() * 0.85, a = rnd() * Math.PI * 2, r = Math.sqrt(1 - y * y), d = [Math.cos(a) * r, y, Math.sin(a) * r]; if (out.every(o => o[0] * d[0] + o[1] * d[1] + o[2] * d[2] < 0.82)) out.push(d); } return out; };
+  const place = (geo, m, d, dist, sx, sy, sz, roll, tilt) => { const o = new THREE.Mesh(geo, m); const y = new V3(d[0], d[1], d[2]).normalize(), up = Math.abs(y.y) < 0.9 ? new V3(0, 1, 0) : new V3(1, 0, 0), x = new V3().crossVectors(up, y).normalize(), z = new V3().crossVectors(x, y);
+    const c = Math.cos(roll || 0), sn = Math.sin(roll || 0), x2 = x.clone().multiplyScalar(c).addScaledVector(z, sn), z2 = z.clone().multiplyScalar(c).addScaledVector(x, -sn); if (tilt) { y.addScaledVector(x2, tilt).normalize(); x2.addScaledVector(y, -x2.dot(y)).normalize(); z2.crossVectors(x2, y); }
+    // the basis (x2, y, z2) as an XYZ Euler rotation, then plain position and scale
+    const m13 = z2.x, ry = Math.asin(Math.max(-1, Math.min(1, m13))); if (Math.abs(m13) < 0.9999) o.rotation.set(Math.atan2(-z2.y, z2.z), ry, Math.atan2(-y.x, x2.x)); else o.rotation.set(Math.atan2(y.z, y.y), ry, 0);
+    o.position.set(d[0] * dist, d[1] * dist, d[2] * dist); o.scale.set(sx, sy, sz); g.add(o); return o; };
+  const sph = new THREE.SphereGeometry(1, 7, 5), cube = new THREE.BoxGeometry(1, 1, 1), cone = new THREE.ConeGeometry(1, 1, 5).translate(0, 0.5, 0), prism = new THREE.CylinderGeometry(0.3, 1, 1, 6).translate(0, 0.5, 0), tip = new THREE.ConeGeometry(1, 1, 6).translate(0, 0.5, 0);
+  const glow = c => new THREE.MeshBasicMaterial({ color: c });
+  // how far the boulder's surface is along a direction (it is a dodecahedron: 12 flat faces)
+  const PHI = (1 + Math.sqrt(5)) / 2, FN = []; for (const a of [-1, 1]) for (const b of [-PHI, PHI]) for (const v of [[0, b, a], [b, a, 0], [a, 0, b]]) { const l = Math.hypot(...v); FN.push(v.map(q => q / l)); }
+  const surf = d => { const l = Math.hypot(d[0], d[1], d[2]); let mx = 0; for (const n of FN) mx = Math.max(mx, (d[0] * n[0] + d[1] * n[1] + d[2] * n[2]) / l); return 0.7947 / mx; };
+  const crystals = (m, n, r, len, tm) => { for (const d of dirs(n)) { const L = len * (0.7 + rnd() * 0.6), t = (rnd() - 0.5) * 0.7; place(prism, m, d, surf(d) - 0.05, r, L, r, rnd() * 3, t); if (tm) place(tip, tm, d, surf(d) - 0.05, r * 0.55, L * 1.12, r * 0.55, rnd() * 3, t); } };
+  const veins = (m, n, len, w) => { for (const d of dirs(n)) place(cube, m, d, surf(d) + 0.005, len * (0.7 + rnd() * 0.6), 0.04, w, rnd() * Math.PI); };
+  const nubs = (m, n, r) => { for (const d of dirs(n)) { const k = r * (0.7 + rnd() * 0.6); place(sph, m, d, surf(d), k, k * 0.6, k * 0.9, rnd() * 3); } };
+  switch (ore) {
+    case 'copper': nubs(mat(0x3aa58a, { rough: 0.7 }), 6, 0.2); nubs(mat(0xd8823e, { metal: 1, rough: 0.35 }), 5, 0.11); break;            // green patina patches and bright copper nuggets
+    case 'tin': veins(mat(0xf4f8fa, { metal: 1, rough: 0.25 }), 10, 0.75, 0.1); break;                                                          // thin bright white veins
+    case 'iron': veins(mat(0xa8401c, { rough: 0.8 }), 9, 0.7, 0.14); nubs(mat(0x5a2414, { rough: 0.7 }), 5, 0.14); break;                       // rust-red streaks and dark red lumps
+    case 'coal': nubs(mat(0x0e0e10, { rough: 0.35 }), 9, 0.2); break;                                                                           // shiny black seams bulging from a dark heap
+    case 'flint': nubs(mat(0x3e4456, { rough: 0.25 }), 8, 0.22); break;                                                                         // knobbly blue-grey nodules
+    case 'titanium': crystals(mat(0xeef2f8, { metal: 1, rough: 0.15 }), 9, 0.065, 0.36); break;                                                   // little silvery needles
+    case 'obsidian': for (const d of dirs(7)) place(cone, mat(0x120a1a, { rough: 0.1 }), d, 0.7, 0.13, 0.5 + rnd() * 0.35, 0.09, rnd() * 3, (rnd() - 0.5) * 0.8); break;   // glassy black shards
+    case 'mythril': crystals(glow(0x8ad4ff), 6, 0.07, 0.4, glow(0xd8f2ff)); break;                                                              // pale blue crystal spires that shine
+    case 'magmite': veins(glow(0xff6a18), 10, 0.75, 0.09); nubs(glow(0xffc050), 5, 0.1); break;                                                  // glowing orange cracks and embers
+    case 'star': crystals(glow(0xc89cff), 5, 0.09, 0.45, glow(0xf4e8ff)); nubs(glow(0xffffff), 4, 0.04); break;                                 // violet crystals with white sparkles
+  }
+  return g;
+}
+const OreDecor = {
+  kinds: {}, cap: 900,
+  kind(ore) { let k = this.kinds[ore]; if (k !== undefined) return k; const proto = oreDecor(ore); if (!proto.children.length) return (this.kinds[ore] = null); mergeGroup(proto); proto.updateMatrixWorld(true); const parts = [];
+    proto.traverse(o => { if (!o.isMesh) return; const m = new THREE.InstancedMesh(o.geometry, o.material, this.cap); m.count = 0; m.castShadow = true; m.frustumCulled = false; scene.add(m); parts.push({ mesh: m, local: new THREE.Matrix4().copy(o.matrixWorld) }); });
+    return (this.kinds[ore] = { parts, n: 0, free: [] }); },
+  _m: new THREE.Matrix4(),
+  add(r) { const k = this.kind(r.ore); if (!k) return; const i = k.free.length ? k.free.pop() : k.n < this.cap ? k.n++ : -1; if (i < 0) return; r.dec = i; for (const p of k.parts) { p.mesh.setMatrixAt(i, this._m.multiplyMatrices(r.M, p.local)); p.mesh.count = k.n; p.mesh.instanceMatrix.needsUpdate = true; } },
+  remove(r) { const k = r.ore && this.kinds[r.ore]; if (!k || r.dec == null) return; for (const p of k.parts) { p.mesh.setMatrixAt(r.dec, ZERO_M); p.mesh.instanceMatrix.needsUpdate = true; } k.free.push(r.dec); r.dec = null; },
+  clear() { for (const k of Object.values(this.kinds)) if (k) { k.n = 0; k.free = []; for (const p of k.parts) p.mesh.count = 0; } }
+};
 const Rocks = {
   mesh: null, map: new Map(), n: 0, free: [],
   init() {
@@ -223,16 +264,16 @@ const Rocks = {
     for (let i = 0; i < ROCK_CAP; i++) this.mesh.setColorAt(i, ROCK_GREY);
     this.mesh.castShadow = true; this.mesh.receiveShadow = true; this.mesh.count = 0; this.mesh.frustumCulled = false; scene.add(this.mesh);
   },
-  clear() { for (const r of this.map.values()) Col.remove(r.col); this.map.clear(); this.n = 0; this.free = []; this.mesh.count = 0; },
+  clear() { for (const r of this.map.values()) Col.remove(r.col); this.map.clear(); this.n = 0; this.free = []; this.mesh.count = 0; OreDecor.clear(); },
   add(d) {
     if (this.map.has(d.id)) return; const idx = this.free.length ? this.free.pop() : this.n < ROCK_CAP ? this.n++ : -1; if (idx < 0) return;
     const q = new THREE.Quaternion(), e = new THREE.Euler(); const r = Object.assign({}, d, { idx }); e.set(r.rot * 0.3, r.rot, r.rot * 0.2); q.setFromEuler(e);
     r.y = GH(r.x, r.z); r.M = new THREE.Matrix4().compose(new V3(r.x, r.y + r.s * 0.32, r.z), q, new V3(r.s, r.s * 0.72, r.s * 0.95));
-    this.mesh.setMatrixAt(idx, r.M); this.mesh.setColorAt(idx, r.ore ? oreTint(r.ore) : ROCK_GREY); r.col = Col.add({ x: r.x, z: r.z, r: r.s * 0.85, h: r.y + r.s * 0.9, top: r.y + r.s * 0.95, standR: r.s * 0.6 }); this.map.set(r.id, r);
+    this.mesh.setMatrixAt(idx, r.M); this.mesh.setColorAt(idx, r.ore ? oreTint(r.ore) : ROCK_GREY); r.col = Col.add({ x: r.x, z: r.z, r: r.s * 0.85, h: r.y + r.s * 0.9, top: r.y + r.s * 0.95, standR: r.s * 0.6 }); this.map.set(r.id, r); if (r.ore) OreDecor.add(r);
     this.mesh.count = this.n; this.mesh.instanceMatrix.needsUpdate = true; if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
   },
   load(list) { this.clear(); for (const d of list) this.add(d); },
-  remove(id) { Chunks.kill(1, id); const r = this.map.get(id); if (!r) return; this.mesh.setMatrixAt(r.idx, ZERO_M); this.mesh.instanceMatrix.needsUpdate = true; Col.remove(r.col); this.map.delete(id); this.free.push(r.idx); }
+  remove(id) { Chunks.kill(1, id); const r = this.map.get(id); if (!r) return; this.mesh.setMatrixAt(r.idx, ZERO_M); this.mesh.instanceMatrix.needsUpdate = true; Col.remove(r.col); OreDecor.remove(r); this.map.delete(id); this.free.push(r.idx); }
 };
 
 /* ---------- ground items ---------- */

@@ -569,14 +569,14 @@ function buildSegment(name, look, itemOnly) {
       if (!itemOnly) {
         const skin = matFor(look.skin);
         if (!look.hideFace) {
-          const nose = mk(box(0.026, 0.05, 0.034), skin, 0, 0.158, 0.106); nose.rotation.x = -0.25; g.add(nose);
+          const nose = mk(box(0.026, 0.05, 0.034), skin, 0, 0.158, 0.106); nose.rotation.x = -0.25; nose.userData.part = 'nose'; g.add(nose);
           const em = mat(0x15100d);
           for (const sx of [-1, 1]) {
-            g.add(mk(sph(0.015, 8), em, sx * 0.04, 0.19, 0.094));
-            const br = mk(box(0.048, 0.012, 0.016), mat(look.hair), sx * 0.042, 0.214, 0.098); br.rotation.z = sx * -0.12; g.add(br);
+            const ey = mk(sph(0.015, 8), em, sx * 0.04, 0.19, 0.094); ey.userData.part = 'eye'; g.add(ey);
+            const br = mk(box(0.048, 0.012, 0.016), mat(look.hair), sx * 0.042, 0.214, 0.098); br.rotation.z = sx * -0.12; br.userData.part = 'brow'; g.add(br);
           }
         }
-        for (const sx of [-1, 1]) { const ear = mk(sph(0.026, 8), skin, sx * 0.099, 0.168, -0.004); ear.scale.set(0.45, 1, 0.75); g.add(ear); }
+        for (const sx of [-1, 1]) { const ear = mk(sph(0.026, 8), skin, sx * 0.099, 0.168, -0.004); ear.scale.set(0.45, 1, 0.75); ear.userData.part = 'ear'; g.add(ear); }
         if (!look.hideHair && look.hairStyle < 2) {
           if (!GEOS.hairCap) GEOS.hairCap = new THREE.SphereGeometry(0.113, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.52);
           const hm = mat(look.hair); const cap = mk(GEOS.hairCap, hm, 0, 0.186, -0.006); cap.scale.set(0.98, 1.12, 1.07); cap.rotation.x = -0.3; cap.userData.part = 'hair'; g.add(cap);

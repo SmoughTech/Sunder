@@ -13,7 +13,7 @@ const { WEAPONS, ITEMS, CARRY, RECIPES, DIRS, MIRROR, HALF, TREE_TYPES, BUILDS, 
 const TOWN = S.genTown();
 const FORTS = S.genForts(), FORT = Object.fromEntries(FORTS.map(f => [f.id, f]));
 
-const VERSION = '0.53.7';
+const VERSION = '0.54.0';
 const TICK = 1 / 30, SNAP_EVERY = 2, VIEW = 70, MAX_PLAYERS = 64;
 const rand = (a, b) => a + Math.random() * (b - a);
 const randi = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
@@ -84,6 +84,10 @@ function start(opts = {}) {
     const k = gkey(o.x, o.z); let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(o);
   }
   function gridRemove(o) { for (let gx = Math.floor(o.x0 / GC); gx <= Math.floor(o.x1 / GC); gx++) for (let gz = Math.floor(o.z0 / GC); gz <= Math.floor(o.z1 / GC); gz++) { const a = grid.get((gx + 1000) * 4096 + (gz + 1000)); if (a) { const i = a.indexOf(o); if (i >= 0) a.splice(i, 1); } } }
+  function gridRemovePt(o) { const a = grid.get(gkey(o.x, o.z)); if (a) { const i = a.indexOf(o); if (i >= 0) a.splice(i, 1); } }
+  /* tree seeds, saplings and stumps */
+  const SEED_OF = { oak: 'acorn', pine: 'pine_cone', birch: 'birch_seed' }, GROW = 1200, STUMP_HP = 14, GROWING = new Set();
+  const grownSize = type => type === 'pine' ? [6 + Math.random() * 4, 0.2 + Math.random() * 0.1] : type === 'oak' ? [5 + Math.random() * 3, 0.24 + Math.random() * 0.1] : [5 + Math.random() * 3.5, 0.15 + Math.random() * 0.1];
   function addTownColliders() { for (const T of [TOWN].concat(FORTS)) for (const b of T.boxes) gridAdd(Object.assign({ ob: 'box' }, b)); }
   function boxPush(o, px, pz, R) { const cx = clamp(px, o.x0, o.x1), cz = clamp(pz, o.z0, o.z1); const dx = px - cx, dz = pz - cz, d2 = dx * dx + dz * dz; if (d2 >= R * R) return null; if (d2 > 1e-8) { const d = Math.sqrt(d2); return [cx + dx / d * R, cz + dz / d * R]; } const l = px - o.x0, r = o.x1 - px, f = pz - o.z0, b = o.z1 - pz, m = Math.min(l, r, f, b); return m === l ? [o.x0 - R, pz] : m === r ? [o.x1 + R, pz] : m === f ? [px, o.z0 - R] : [px, o.z1 + R]; }
   function near(x, z, r, fn) { const x0 = Math.floor((x - r) / GC), x1 = Math.floor((x + r) / GC), z0 = Math.floor((z - r) / GC), z1 = Math.floor((z + r) / GC); for (let gx = x0; gx <= x1; gx++) for (let gz = z0; gz <= z1; gz++) { const a = grid.get((gx + 1000) * 4096 + (gz + 1000)); if (a) for (const o of a) fn(o); } }
@@ -157,7 +161,7 @@ function start(opts = {}) {
     try {
       const data = {
         v: 1, tv: 2, nightN: W.nightN || 0, seed: W.seed, time: W.time, dayLen: W.dayLen, nextId: W.nextId, rockGoal: W.rockGoal || 0, progress: W.progress || {}, accounts: W.accounts || {},
-        trees: [...W.trees.values()].map(t => ({ id: t.id, x: t.x, z: t.z, type: t.type, h: t.h, r: t.r, st: t.st, hp: t.hp, fallDir: t.fallDir, br: t.br, logs: t.logs, logHits: t.logHits })),
+        trees: [...W.trees.values()].map(t => ({ id: t.id, x: t.x, z: t.z, type: t.type, h: t.h, r: t.r, st: t.st, hp: t.hp, fallDir: t.fallDir, br: t.br, logs: t.logs, logHits: t.logHits, stumpHp: t.stumpHp, grow: t.grow ? { left: Math.max(0, t.grow.t0 + t.grow.dur - W.clock), dur: t.grow.dur, hMax: t.grow.hMax, rMax: t.grow.rMax, h0: t.grow.h0, r0: t.grow.r0 } : undefined })),
         rocks: [...W.rocks.values()].map(r => ({ id: r.id, x: r.x, z: r.z, s: r.s, rot: r.rot, hp: r.hp })),
         items: [...W.items.values()].map(i => ({ wood: i.wood, id: i.id, type: i.type, x: i.x, y: i.y, z: i.z, ry: i.ry, inv: i.inv, owner: i.owner, ownerName: i.ownerName, ownerFlagged: i.ownerFlagged, ttl: i.exp ? Math.max(1, i.exp - W.clock) : undefined, left: i.type === 'bag' ? Math.max(1, (i.life || BAG_LIFE) - (W.clock - (i.born || 0))) : undefined })),
         plants: [...W.plants.values()].map(p => ({ id: p.id, type: p.type, x: p.x, z: p.z, ripe: p.ripe, regrowLeft: p.ripe ? 0 : Math.max(1, p.regrowAt - W.clock) })),
@@ -186,7 +190,7 @@ function start(opts = {}) {
       }
       S.setTerrain(S.genTerrain(d.seed)); terrainNav = null;
       W.seed = d.seed; W.nightN = d.nightN || 0; W.time = d.time; W.dayLen = d.dayLen || 1200; W.nextId = d.nextId; W.rockGoal = d.rockGoal || 0; W.profiles = d.profiles || {}; W.progress = d.progress || {}; W.accounts = d.accounts || {};
-      for (const t of d.trees) addTree(t); for (const r of d.rocks) addRock(r);
+      for (const t of d.trees) { if (t.grow) { t.grow.t0 = W.clock - (t.grow.dur - t.grow.left); delete t.grow.left; } addTree(t); if (t.grow) GROWING.add(t); } for (const r of d.rocks) addRock(r);
       for (const i of d.items) { const it = spawnItem(i.type, i.x, i.y, i.z, 0, 0, 0, i.id, true, true); it.ry = i.ry || 0; if (i.wood) it.wood = i.wood; if (i.ttl) it.exp = W.clock + i.ttl; if (i.inv) { it.inv = i.inv; it.owner = i.owner; it.ownerName = i.ownerName; it.ownerFlagged = i.ownerFlagged; } if (i.type === 'bag') { it.life = BAG_LIFE; it.born = W.clock - (BAG_LIFE - Math.min(BAG_LIFE, i.left || BAG_LIFE)); } }
       if (d.plants) loadPlants(d.plants, true); else loadPlants(S.genWorld(W.seed).plants);
       if (d.structs) for (const st of d.structs) { if (st.arriveAt) st.arriveAt += W.clock; if (st.upLeft) { st.upAt = W.clock + st.upLeft; delete st.upLeft; } if (st.settlers) for (const r of st.settlers) r.id = 0; addStruct(st); }
@@ -766,6 +770,7 @@ function start(opts = {}) {
     });
     if (best) {
       if (chop <= 0) { a.msg('You need an axe to chop trees.', 'info', 'axe'); ev({ k: 'thud', x: r2(best.x), z: r2(best.z) }); return; }
+      if (best.grow) { removeTree(best); spawnItem(SEED_OF[best.type], best.x, 0.4, best.z, rand(-0.5, 0.5), 1.5, rand(-0.5, 0.5)); ev({ k: 'chop', tr: best.id, x: r2(best.x), z: r2(best.z) }); return a.msg('You uprooted the sapling.', 'info', 'tree'); }
       best.hp -= chop; ev({ k: 'chop', tr: best.id, x: r2(best.x - fx * best.r), z: r2(best.z - fz * best.r) });
       if (best.hp <= 0) { gainXp(a, XPL.act.tree, 'tree'); best.st = 'fall'; FALLING.add(best); best.fallDir = Math.atan2(best.x - a.x, best.z - a.z) + rand(-0.25, 0.25); best.ang = 0.04; best.vel = 0.15; ev({ k: 'tree', tr: treeOut(best) }); nearbyMsg(best.x, best.z, 25, 'Timber!', 'info'); }
       return;
@@ -798,6 +803,16 @@ function start(opts = {}) {
         const it = spawnItem('log', lt.x + ux * mid, 0.4, lt.z + uz * mid, rand(-0.3, 0.3), 1, rand(-0.3, 0.3), undefined, false, false, lt.type); it.ry = lt.fallDir;
         if (lt.logs <= 0) lt.st = 'stump'; ev({ k: 'tree', tr: treeOut(lt) });
       }
+      return;
+    }
+    // stumps: a lot of axe work clears one, so the ground can be built on or replanted
+    let sp = null, sd2 = 1e9;
+    near(a.x, a.z, 3, o => { if (o.ob !== 'tree' || o.st !== 'stump' || !W.trees.has(o.id)) return; const dx = o.x - a.x, dz = o.z - a.z, d = Math.hypot(dx, dz); if (d > w.reach + o.r + 0.7 || (dx * fx + dz * fz) / (d || 1) < 0.3) return; if (d < sd2) { sd2 = d; sp = o; } });
+    if (sp) {
+      if (chop <= 0) { a.msg('You need an axe to clear a stump.', 'info', 'axe'); ev({ k: 'thud', x: r2(sp.x), z: r2(sp.z) }); return; }
+      sp.stumpHp = (sp.stumpHp != null ? sp.stumpHp : STUMP_HP) - chop; ev({ k: 'chop', tr: sp.id, x: r2(sp.x - fx * sp.r), z: r2(sp.z - fz * sp.r) });
+      if (sp.stumpHp <= 0) { removeTree(sp); spawnItem('branch', sp.x, 0.5, sp.z, rand(-1, 1), 2, rand(-1, 1)); if (Math.random() < 0.35) spawnItem(SEED_OF[sp.type], sp.x, 0.5, sp.z, rand(-1, 1), 2, rand(-1, 1)); gainXp(a, Math.round(XPL.act.tree * 0.5), 'tree'); a.msg('The stump is cleared.', 'good', 'tree'); }
+      else if (sp.stumpHp <= STUMP_HP / 2 && sp.stumpHp + chop > STUMP_HP / 2) a.msg('The stump is loosening.', 'info', 'tree');
       return;
     }
     // boulders
@@ -833,7 +848,7 @@ function start(opts = {}) {
           if (c.alive) c.msg('A falling tree hit you!', 'bad');
         }
       }
-      if (done) { t.st = 'down'; t.ang = Math.PI / 2; { const nb = TREE_TYPES[t.type].branches; for (let k = 0; k < nb; k++) { if (!(t.br & (1 << k))) continue; S.branchPos(t, k, _p); const n = Math.random() < 0.4 ? 2 : 1; for (let i = 0; i < n; i++) spawnItem('branch', _p.x, 0.8, _p.z, rand(-1.5, 1.5), rand(1.5, 3.5), rand(-1.5, 1.5)); } t.br = 0; } ev({ k: 'tree', tr: treeOut(t) }); ev({ k: 'thud', x: r2(t.x + Math.sin(t.fallDir) * t.h * 0.6), z: r2(t.z + Math.cos(t.fallDir) * t.h * 0.6), big: 1 }); }
+      if (done) { t.st = 'down'; t.ang = Math.PI / 2; { const sd = SEED_OF[t.type], ux = Math.sin(t.fallDir), uz = Math.cos(t.fallDir), ns = 1 + (Math.random() < 0.5 ? 1 : 0); if (sd) for (let i = 0; i < ns; i++) { const k = t.h * rand(0.55, 0.9); spawnItem(sd, t.x + ux * k + rand(-0.8, 0.8), 0.5, t.z + uz * k + rand(-0.8, 0.8), rand(-1, 1), rand(1, 2), rand(-1, 1)); } } { const nb = TREE_TYPES[t.type].branches; for (let k = 0; k < nb; k++) { if (!(t.br & (1 << k))) continue; S.branchPos(t, k, _p); const n = Math.random() < 0.4 ? 2 : 1; for (let i = 0; i < n; i++) spawnItem('branch', _p.x, 0.8, _p.z, rand(-1.5, 1.5), rand(1.5, 3.5), rand(-1.5, 1.5)); } t.br = 0; } ev({ k: 'tree', tr: treeOut(t) }); ev({ k: 'thud', x: r2(t.x + Math.sin(t.fallDir) * t.h * 0.6), z: r2(t.z + Math.cos(t.fallDir) * t.h * 0.6), big: 1 }); }
     }
   }
 
@@ -1193,7 +1208,31 @@ function start(opts = {}) {
       const r = { id: newId(), x: +x.toFixed(2), z: +z.toFixed(2), s: +rand(0.55, 1.5).toFixed(2), rot: +rand(0, 6.28).toFixed(2) }; addRock(r); navDirty(r.x, r.z, 2.5); ev({ k: 'rock', r: rockOut(r) }); return;
     }
   }
-  function stepPlants() { for (const p of W.plants.values()) if (!p.ripe && W.clock >= p.regrowAt) { p.ripe = true; ev({ k: 'plant', p: plantOut(p) }); } }
+  function removeTree(t) { W.trees.delete(t.id); gridRemovePt(t); GROWING.delete(t); FALLING.delete(t); t.dead = true; navDirty(t.x, t.z, 2); ev({ k: 'tgone', id: t.id }); }
+  /* planting a seed from the hotbar: a sapling in front of you that grows into a full tree */
+  function plantTree(c, idx) {
+    const s = c.inv[idx], d = s && ITEMS[s.id]; if (!d || !d.tree) return;
+    if (c.state !== 'active' || c.swim || c.mount || c.climb || c.x > S.DUN.x) return c.msg("You can't plant that right now.", 'info', 'plant');
+    const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw), x = c.x + fx * 1.2, z = c.z + fz * 1.2;
+    if (Math.abs(x) > HALF - 4 || Math.abs(z) > HALF - 4 || S.waterDepth(x, z) > -0.1 || S.slopeAt(x, z) > 0.8 || S.settlementAt(x, z, 3)) return c.msg('Plant it in open ground, away from water and outside town and fort walls.', 'info', 'plant');
+    let why = ''; near(x, z, 3, o => { if (why) return; const dd = Math.hypot(o.x - x, o.z - z); if (o.ob === 'tree' && W.trees.has(o.id) && dd < 2.6) why = 'Too close to another tree.'; else if (o.ob === 'rock' && W.rocks.has(o.id) && dd < o.s + 0.8) why = 'A rock is in the way.'; });
+    if (!why) for (const st of W.structs.values()) if (Math.abs(st.x - x) < 4 && Math.abs(st.z - z) < 4 && Math.hypot(st.x - x, st.z - z) < (st.r || 1) + 0.8) { why = 'Something is built there.'; break; }
+    if (why) return c.msg(why, 'info', 'plant');
+    s.n--; if (!s.n) c.inv[idx] = null; c.youDirty = true;
+    const [hMax, rMax] = grownSize(d.tree), t = { id: newId(), x: +x.toFixed(2), z: +z.toFixed(2), type: d.tree, h: 0.7, r: 0.05, st: 'stand', br: 0, logs: 0, grow: { t0: W.clock, dur: GROW * rand(0.9, 1.1), hMax, rMax, h0: 0.7, r0: 0.05 } };
+    addTree(t); GROWING.add(t); t.hp = 1; navDirty(t.x, t.z, 1.5); ev({ k: 'tadd', tr: treeOut(t) }); ev({ k: 'thud', x: r2(x), z: r2(z) });
+    c.msg(`You planted the ${d.name.toLowerCase()}. It grows into a full ${d.tree} in about ${Math.round(GROW / 60)} minutes.`, 'good', 'plant');
+  }
+  /* saplings grow a little at a time; once full grown they are ordinary trees (branches, logs, seeds) */
+  function stepGrowth() {
+    for (const t of GROWING) {
+      if (!W.trees.has(t.id) || !t.grow) { GROWING.delete(t); continue; } const G = t.grow, k = Math.min(1, (W.clock - G.t0) / G.dur), e = k * k * (3 - 2 * k);
+      const h = G.h0 + (G.hMax - G.h0) * e, r = G.r0 + (G.rMax - G.r0) * e;
+      if (k >= 1) { t.h = +G.hMax.toFixed(2); t.r = +G.rMax.toFixed(3); delete t.grow; GROWING.delete(t); t.hp = S.treeHp(t); t.br = (1 << TREE_TYPES[t.type].branches) - 1; t.logs = S.logCount(t); navDirty(t.x, t.z, 2); ev({ k: 'tree', tr: treeOut(t) }); continue; }
+      if (h - t.h > 0.25) { t.h = +h.toFixed(2); t.r = +r.toFixed(3); ev({ k: 'tree', tr: treeOut(t) }); }
+    }
+  }
+  function stepPlants() { stepGrowth(); for (const p of W.plants.values()) if (!p.ripe && W.clock >= p.regrowAt) { p.ripe = true; ev({ k: 'plant', p: plantOut(p) }); } }
   /* limbs grow back: all of them (the potion), or one at a time, upper pieces first (frogmen) */
   function regrow(c, all) {
     if (!c.missing.size) return; let back = [];
@@ -1210,7 +1249,8 @@ function start(opts = {}) {
     const s = c.inv[idx]; if (!s || !c.alive) return; const d = ITEMS[s.id]; if (!d || d.kind !== 'food') return;
     if (d.potion) { const Pn = S.POTIONS[s.id]; if (!Pn) return; s.n--; if (!s.n) c.inv[idx] = null; addFx(c, s.id, Pn.t, Pn.mods); const f = c.fx.find(q => q.id === s.id); f.flag = Pn.flag; f.show = Pn.name.replace(/^(Potion of (the )?|Draught of |Elixir of )/, ''); c.youDirty = true; ev({ k: 'eat', id: c.id }); ev({ k: 'drink', id: c.id, col: Pn.col }); return c.msg(`You drink the ${Pn.name}: ${Pn.desc || S.describeMods(Pn.mods)} (${Math.round(Pn.t / 60)} min).`, 'good'); }
     if (d.regrow) { if (!c.missing.size) return c.msg('You have nothing to regrow.', 'info', 'eat'); s.n--; if (!s.n) c.inv[idx] = null; regrow(c, true); c.hp = Math.min(c.maxHp, c.hp + d.food * healMul(c)); c.youDirty = true; ev({ k: 'eat', id: c.id }); return; }
-    if (c.hp >= c.maxHp && !d.buff && (c.fed == null || c.fed > 92)) return c.msg('You are full.', 'info', 'eat');
+    // a full stomach takes no more food, however hurt you are: food can't be spammed as healing (potions still work)
+    if (c.fed != null ? c.fed > 92 : (c.hp >= c.maxHp && !d.buff)) return c.msg('You are full.', 'info', 'eat');
     if (d.buff) setBuff(c, s.id, d.buff);
     c.hp = Math.min(c.maxHp, c.hp + d.food * healMul(c)); if (c.fed != null) { c.fed = Math.min(100, c.fed + d.food * S.HUNGER.perFood); hungerStage(c); } s.n--; if (!s.n) c.inv[idx] = null; c.youDirty = true; ev({ k: 'eat', id: c.id }); c.msg(`Ate ${d.name} (+${d.food} health${d.buff ? '; ' + S.describeBuff(d.buff) : ''})`, 'good');
   }
@@ -1251,6 +1291,7 @@ function start(opts = {}) {
     if (m.op === 'sort') return sortInv(c);
     if (m.op === 'qstack') return quickStack(c, Array.isArray(m.keep) ? m.keep.slice(0, 16).map(String) : []);
     if (m.op === 'eat' && Number.isInteger(m.idx)) eat(c, m.idx);
+    if (m.op === 'plant' && Number.isInteger(m.idx)) plantTree(c, m.idx);
     else if (m.op === 'usekey' && Number.isInteger(m.idx)) useKey(c, m.idx);
     else if (m.op === 'bandage') startBandage(c);
     else if (m.op === 'pull') pullArrow(c);
@@ -1877,7 +1918,9 @@ function start(opts = {}) {
   // bandit groups roam the wilds and come back elsewhere after they are wiped out
   const BANDS = 16; const bands = [];
   /* night zombies: they claw out of the ground near people in the dark, never in firelight or by town, and burn away at dawn */
-  const Z = { perPlayer: 4, max: 48, near: [18, 28], lightR: 14, townR: 55, chance: 0.35 };
+  // night spawns: fewer and further out than before; a lit fire is a safe camp (nothing rises within fireR of it, and nobody standing near one gets hunted)
+  const Z = { perPlayer: 3, max: 36, near: [22, 32], lightR: 14, fireR: 32, fireSafe: 26, townR: 55, chance: 0.2 };
+  function fireNear(x, z, r) { for (const st of W.structs.values()) if (st.built && st.fuel > 0 && S.FIRES[st.type] && !S.FIRES[st.type].needFire && Math.abs(st.x - x) < r && Math.hypot(st.x - x, st.z - z) < r) return true; return false; }
   function lightNear(x, z, r) {
     for (const st of W.structs.values()) if (st.built && st.fuel > 0 && S.FIRES[st.type] && !S.FIRES[st.type].needFire && Math.hypot(st.x - x, st.z - z) < r) return true;
     for (const c of W.chars.values()) if (c.alive && c.equip.off === 'torch' && Math.hypot(c.x - x, c.z - z) < r - 4) return true;
@@ -1966,10 +2009,10 @@ function start(opts = {}) {
     if (!isNight()) { for (const z of zs) { if (z.dun) continue; if (![...W.chars.values()].some(p => p.kind === 'player' && p.alive && Math.hypot(p.x - z.x, p.z - z.z) < 35)) { removeChar(z); continue; } z.hp -= 25; z.youDirty = true; ev({ k: 'zdust', x: r2(z.x), z: r2(z.z), burn: 1 }); if (z.hp <= 0) die(z, 'sun', 0, 0, 1); } return; }
     const bm = W.blood ? 1 : 0; if (zs.filter(z => !z.raid).length >= Z.max) return;
     for (const p of W.chars.values()) {
-      if (p.kind !== 'player' || !p.alive || p.state === 'dead' || p.x > S.DUN.x || Math.hypot(p.x - S.TC.x, p.z - S.TC.z) < Z.townR || S.settlementAt(p.x, p.z, 10) || Math.random() > Z.chance * (1 + bm)) continue;
+      if (p.kind !== 'player' || !p.alive || p.state === 'dead' || p.x > S.DUN.x || Math.hypot(p.x - S.TC.x, p.z - S.TC.z) < Z.townR || S.settlementAt(p.x, p.z, 10) || Math.random() > Z.chance * (1 + bm) || fireNear(p.x, p.z, Z.fireSafe)) continue;
       if (zs.filter(z => !z.raid && Math.hypot(z.x - p.x, z.z - p.z) < 40).length >= Z.perPlayer + 3 * bm) continue;
       let spot = null; for (let k = 0; k < 12 && !spot; k++) { const a = rand(0, 6.28), d = rand(Z.near[0], Z.near[1]); const x = clamp(p.x + Math.cos(a) * d, -HALF + 6, HALF - 6), z = clamp(p.z + Math.sin(a) * d, -HALF + 6, HALF - 6);
-        if (Math.hypot(x - S.TC.x, z - S.TC.z) < Z.townR || S.settlementAt(x, z, 8) || freeAt(x, z) === null || S.waterDepth(x, z) > 0.2 || lightNear(x, z, Z.lightR)) continue; let ok = true;
+        if (Math.hypot(x - S.TC.x, z - S.TC.z) < Z.townR || S.settlementAt(x, z, 8) || freeAt(x, z) === null || S.waterDepth(x, z) > 0.2 || lightNear(x, z, Z.lightR) || fireNear(x, z, Z.fireR)) continue; let ok = true;
         for (const st of W.structs.values()) if (st.type === 'town_banner' && Math.hypot(st.x - x, st.z - z) < S.SETTLE.r + 6) ok = false; for (const q of W.pois || []) if (Math.hypot(q.x - x, q.z - z) < 20) ok = false; if (ok) spot = { x, z }; }
       if (!spot) continue;
       const far = S.danger(spot.x, spot.z) * 1.4, pool = Object.keys(NIGHT).map(k => [k, NIGHT[k].w * (NIGHT[k].tier <= 1 ? 1 : Math.min(2, 0.3 + far * 1.2))]), tot = pool.reduce((a, q) => a + q[1], 0); let rr = Math.random() * tot, kind = 'zombie'; for (const [k, w] of pool) { rr -= w; if (rr <= 0) { kind = k; break; } }
@@ -3027,12 +3070,13 @@ function start(opts = {}) {
       else if (c.sta < STA.max && !c.swim) c.sta = Math.min(STA.max, c.sta + (c.c.st === 'block' ? STA.regenBlock : STA.regen) * (c.buff ? 1 + c.buff.sta : 1) * (1 + ((ringOf(c) || NO_RING).sta || 0)) * (c.hunger ? 1 + c.hunger.sta : 1) * (1 + ((c.mods && c.mods.sta) || 0)) * dt);
       if (c.buff) stepBuff(c, dt); if (c.kind === 'player') stepHunger(c, dt); stepFx(c); if (c.dash) stepDash(c, dt); if (c.grab) stepGrab(c, dt); if (c.hideUntil && !hidden(c) && c.hideUntil > 0) { c.hideUntil = 0; ev({ k: 'abil', id: c.id, a: 'unhide' }); }
       if (!c.climb && !c.mount) {
-        const depth = S.waterDepth(c.x, c.z), wasSwim = c.swim; c.swim = depth > S.SWIM_DEPTH && c.alive;
+        // over deep water you only start swimming once you come down to the surface: a leap or jump carries across
+        const depth = S.waterDepth(c.x, c.z), wasSwim = c.swim, deep = depth > S.SWIM_DEPTH; c.swim = deep && c.alive && (wasSwim || c.state !== 'active' || c.y <= Math.max(S.terrainH(c.x, c.z), S.swimY(c.sp)) + 0.3);
         if (c.swim) { c.gy = S.swimY(c.sp); c.y = c.gy; c.vy = 0; c.onGround = false; if (!wasSwim) { ev({ k: 'splash', x: r2(c.x), z: r2(c.z), big: 1 }); c.c.st = 'idle'; c.drawing = false; c.band = null; c.roll = null; } }
         else {
-          const sc = standCands(c.x, c.z); c.gy = S.supportAt(c.x, c.z, c.y, sc); const y0v = c.y;
+          const sc = standCands(c.x, c.z); c.gy = S.supportAt(c.x, c.z, c.y, sc); if (deep) c.gy = Math.max(c.gy, S.swimY(c.sp)); const y0v = c.y;
           if (c.onGround && c.vy <= 0 && c.y > c.gy && c.y - c.gy < 0.5) c.y = c.gy;   // follow the ground down slopes instead of hopping
-          if (c.y > c.gy + 0.001 || c.vy > 0) { c.vy -= STA.grav * dt; c.y += c.vy * dt; if (c.vy > 0) { const cl = S.ceilingAt(c.x, c.z, y0v, sc); if (c.y + S.HEAD > cl) { c.y = Math.max(c.gy, cl - S.HEAD); c.vy = 0; } } if (c.y <= c.gy) { const v = c.vy; c.y = c.gy; c.vy = 0; if (v < -10.5 && !c.sp && c.alive && !(c.noFallUntil > W.clock)) fallHurt(c, -v); } } else { c.y = c.gy; c.vy = 0; }
+          if (c.y > c.gy + 0.001 || c.vy > 0) { c.vy -= STA.grav * dt; c.y += c.vy * dt; if (c.vy > 0) { const cl = S.ceilingAt(c.x, c.z, y0v, sc); if (c.y + S.HEAD > cl) { c.y = Math.max(c.gy, cl - S.HEAD); c.vy = 0; } } if (c.y <= c.gy) { const v = c.vy; c.y = c.gy; c.vy = 0; if (v < -10.5 && !c.sp && c.alive && !deep && !(c.noFallUntil > W.clock)) fallHurt(c, -v); } } else { c.y = c.gy; c.vy = 0; }
           if (c.state !== 'active') { c.y = c.gy; c.vy = 0; }
           c.onGround = c.y <= c.gy + 0.001;
         }
@@ -3123,7 +3167,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); running = false; clearTimeout(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { try { gcObs && gcObs.disconnect(); loopMon && loopMon.disable(); } catch (e) { } running = false; clearTimeout(loop); for (const cl of clients) { try { stashProfile(cl); if (cl.joined) saveCompanions(cl.name); } catch (e) { } } save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { spawnAnimal, mountHorse, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
+  return { stop, port, world: W, save, _debug: { spawnAnimal, mountHorse, spawnItem, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 
 module.exports = { start, VERSION };

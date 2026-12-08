@@ -161,7 +161,9 @@ const Trees = {
     for (const k in by) packNear(by[k], this.inst[k], this.cap[k], px, pz);
   },
   dropGroup(t) { if (t.grp) { scene.remove(t.grp); t.grp = null; } if (t.brM) { for (const b of t.brM) if (b) scene.remove(b); t.brM = null; } t.inner = null; t.trunkM = null; },
-  update(d) { const t = this.map.get(d.id); if (!t) return; const prev = t.st; Object.assign(t, d); t.fallDir = d.fd; if (d.st === 'fall' && prev !== 'fall') { t.ang = 0.04; t.vel = 0.15; } if (d.st !== 'fall' && d.st !== 'stand') t.ang = Math.PI / 2; this.apply(t, prev); },
+  update(d) { const t = this.map.get(d.id); if (!t) return; const prev = t.st, ph = t.h, pr = t.r; Object.assign(t, d);
+    if (t.h !== ph) { t.M = this.matFor(t); this.dirty = true; } if (t.r !== pr && t.col) { Col.remove(t.col); t.col = Col.add({ x: t.x, z: t.z, r: t.r, h: GH(t.x, t.z) + 8, tree: t }); }   // saplings growing
+    t.fallDir = d.fd; if (d.st === 'fall' && prev !== 'fall') { t.ang = 0.04; t.vel = 0.15; } if (d.st !== 'fall' && d.st !== 'stand') t.ang = Math.PI / 2; this.apply(t, prev); },
   apply(t, prev) {
     if (t.st !== 'stand' && this.faded.has(t.id)) { scene.remove(this.faded.get(t.id).g); this.faded.delete(t.id); }
     if (t.st === 'stand') { if (!this.faded.has(t.id)) this.setInst(t, true); this.dropGroup(t); t.col.h = 8; return; }
@@ -527,10 +529,10 @@ function predict(dt) {
     if (u >= 1) { Net.climb = null; c.climbU = -1; Net.hist = []; }
   } else {
     if (!(r20Climbing(c))) c.climbU = -1;
-    const swim = SH.waterDepth(c.pos.x, c.pos.z) > SH.SWIM_DEPTH && c.alive; let g;
+    const deep = SH.waterDepth(c.pos.x, c.pos.z) > SH.SWIM_DEPTH, swim = deep && c.alive && (Net.swim || Net.localY <= Math.max(GH(c.pos.x, c.pos.z), SH.swimY()) + 0.3); let g;
     if (swim) { g = SH.swimY(); if (!Net.swim) splashAt(c.pos.x, c.pos.z, true); Net.localY = g; Net.localVy = 0; Net.onGround = false; }
     else {
-      const scC = standCandsC(c.pos.x, c.pos.z), y0v = Net.localY; g = SH.supportAt(c.pos.x, c.pos.z, Net.localY, scC);
+      const scC = standCandsC(c.pos.x, c.pos.z), y0v = Net.localY; g = SH.supportAt(c.pos.x, c.pos.z, Net.localY, scC); if (deep) g = Math.max(g, SH.swimY());
       if (Net.onGround && Net.localVy <= 0 && Net.localY > g && Net.localY - g < 0.5) Net.localY = g;
       if (Net.localY > g + 0.001 || Net.localVy > 0) { Net.localVy -= SH.STA.grav * dt; Net.localY += Net.localVy * dt; if (Net.localVy > 0) { const cl = SH.ceilingAt(c.pos.x, c.pos.z, y0v, scC); if (Net.localY + SH.HEAD > cl) { Net.localY = Math.max(g, cl - SH.HEAD); Net.localVy = 0; } } if (Net.localY <= g) { if (Net.localVy < -2.5) { c.pOffV.y -= 1.3; SFX.step(c.pos); } if (Net.localVy < -10.5) G.shake = Math.max(G.shake, 0.5); Net.localY = g; Net.localVy = 0; } }
       else { Net.localY = g; Net.localVy = 0; }
@@ -597,7 +599,7 @@ function onEvent(e) {
     case 'down': { const t = Net.chars.get(e.t); if (!t) break; const c = t.c; if (c.state === 'active' || c.state === 'getup') { if (c.state === 'getup') { c.state = 'active'; c.gu = null; } c.knockdown(new V3(e.dx * e.f, 2, e.dz * e.f)); } if (e.perm) c.downed = true; break; }
     case 'up': { const t = Net.chars.get(e.t); if (t && t.c.state === 'ragdoll') { t.c.downed = false; t.c.getUp(); } break; }
     case 'die': { const t = Net.chars.get(e.t); if (!t) break; const c = t.c; if (c.beast) { if (e.dx || e.dz) c.applyImpulse(new V3(e.dx || 0, 0, e.dz || 0), 6); c.die(); beastCry(c); Blood.burst(c.joints.pelvis, new V3(e.dx, 0.5, e.dz), 40, 2); break; } if (c.state === 'getup') { c.state = 'active'; c.gu = null; } c.die(null, new V3(e.dx * e.f, 1.5, e.dz * e.f), 'torso'); break; }
-    case 'heal': { const t = Net.chars.get(e.id); if (!t) break; const c = t.c; if (e.from || e.band) { SFX.heal(c.joints.pelvis); for (let i = 0; i < (e.band ? 10 : 22); i++) FXS.spawn(c.joints.pelvis, rand(-0.6, 0.6), rand(0.6, 2.4), rand(-0.6, 0.6), e.band ? 0xf0e8d0 : 0x80ffb0, rand(0.35, 0.7), -1); const a = e.from && Net.chars.get(e.from); if (a && a !== t) { const A = a.c.joints.haR, B = c.joints.sternum; for (let i = 0; i < 16; i++) { const q = new V3().lerpVectors(A, B, i / 16); FXS.spawn(q, rand(-0.3, 0.3), rand(0.2, 1), rand(-0.3, 0.3), 0x80ffb0, rand(0.25, 0.45), -1); } } break; } c.missing.clear(); c.stumps = []; c.downed = false; c.rebuild(); if (c.state === 'ragdoll') c.getUp(); for (let i = 0; i < 24; i++) FXS.spawn(c.joints.pelvis, rand(-1, 1), rand(0.5, 3), rand(-1, 1), 0x80ffc0, rand(0.4, 0.9)); break; }
+    case 'heal': { const t = Net.chars.get(e.id); if (!t) break; const c = t.c; if (e.from || e.band) { if (!e.band) SFX.heal(c.joints.pelvis); for (let i = 0; i < (e.band ? 10 : 22); i++) FXS.spawn(c.joints.pelvis, rand(-0.6, 0.6), rand(0.6, 2.4), rand(-0.6, 0.6), e.band ? 0xf0e8d0 : 0x80ffb0, rand(0.35, 0.7), -1); const a = e.from && Net.chars.get(e.from); if (a && a !== t) { const A = a.c.joints.haR, B = c.joints.sternum; for (let i = 0; i < 16; i++) { const q = new V3().lerpVectors(A, B, i / 16); FXS.spawn(q, rand(-0.3, 0.3), rand(0.2, 1), rand(-0.3, 0.3), 0x80ffb0, rand(0.25, 0.45), -1); } } break; } c.missing.clear(); c.stumps = []; c.downed = false; c.rebuild(); if (c.state === 'ragdoll') c.getUp(); for (let i = 0; i < 24; i++) FXS.spawn(c.joints.pelvis, rand(-1, 1), rand(0.5, 3), rand(-1, 1), 0x80ffc0, rand(0.4, 0.9)); break; }
     case 'tp': { if (e.id === Net.myId) { Net.hist = []; Net.climb = null; Net.roll = null; } break; }
     case 'splash': { splashAt(e.x, e.z, !!e.big); break; }
     case 'cheer': Dungeons.cheer(e); break;
@@ -640,6 +642,8 @@ function onEvent(e) {
     case 'blood': { if (e.on) { SFX.noise({ dur: 4, f: 120, f2: 60, q: 0.6, v: 0.5, a: 0.8 }); G.shake = Math.max(G.shake, 0.25); } break; }
     case 'thud': { const p = new V3(e.x, GH(e.x, e.z) + 0.5, e.z); SFX.thud(p, !!e.big); if (e.big) { G.shake = Math.max(G.shake, 0.3); for (let i = 0; i < 30; i++) FXB.spawn(p, rand(-2, 2), rand(0, 1), rand(-2, 2), 0x6a5a40, rand(0.5, 1), 1); } else if (e.rock) SFX.clink(p); break; }
     case 'tree': Trees.update(e.tr); break;
+    case 'tadd': if (Chunks.has(e.tr.x, e.tr.z)) Trees.add(e.tr); break;
+    case 'tgone': Trees.remove(e.id); break;
     case 'rock': if (e.gone) Rocks.remove(e.id); else if (e.r && Chunks.has(e.r.x, e.r.z)) Rocks.add(e.r); break;
     case 'dig': { const p = new V3(e.x, GH(e.x, e.z) + 0.1, e.z); if (!SFX.play('step_dirt', p, { v: 0.5, rate: 0.8 })) SFX.noise({ dur: 0.22, f: 500, f2: 200, q: 0.9, v: 0.3, type: 'lowpass', pos: p }); for (let i = 0; i < 10; i++) FXS.spawn(p, rand(-1, 1), rand(1, 2.5), rand(-1, 1), pick([0x8f6048, 0x7a5038, 0x9a6a50]), rand(0.3, 0.6), 9); break; }
     case 'item': if (Items.map.has(e.i.id) || Chunks.has(e.i.x, e.i.z)) Items.set(e.i); break;

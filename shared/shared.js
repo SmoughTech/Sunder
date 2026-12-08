@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 39;
+  const PROTOCOL = 40;
   const INV_SIZE = 24;
   const HALF = 500;           // world is 1000 x 1000 m
   const TC = { x: -380, z: 380 };   // the starter town, in the south-west corner
@@ -222,6 +222,7 @@
     raw_tile: { name: 'Unfired Roof Tile', stack: 30, kind: 'res' }, roof_tile: { name: 'Roof Tile', stack: 40, kind: 'res' },
     iron_ore: { name: 'Iron Ore', stack: 20, kind: 'res' }, iron_bar: { name: 'Iron Bar', stack: 20, kind: 'res' },
     hoe: { name: 'Hoe', slot: 'main', stack: 1, kind: 'tool' }, bucket: { name: 'Bucket', stack: 1, kind: 'res' }, bucket_water: { name: 'Bucket of Water', stack: 1, kind: 'res' },
+    acorn: { name: 'Acorn', stack: 20, kind: 'res', tree: 'oak' }, pine_cone: { name: 'Pine Cone', stack: 20, kind: 'res', tree: 'pine' }, birch_seed: { name: 'Birch Seeds', stack: 20, kind: 'res', tree: 'birch' },
     carrot_seed: { name: 'Carrot Seeds', stack: 30, kind: 'res', seed: 'carrot' }, onion_seed: { name: 'Onion Sets', stack: 30, kind: 'res', seed: 'onion' }, wheat_seed: { name: 'Wheat Seeds', stack: 30, kind: 'res', seed: 'wheat' },
     wheat: { name: 'Wheat', stack: 30, kind: 'res' }, dough: { name: 'Dough', stack: 10, kind: 'food', food: 2, cook: 'bread', cookT: 25 }, bread: { name: 'Bread', stack: 10, kind: 'food', food: 40, buff: { sta: 0.25, t: 300 } },
     egg: { name: 'Egg', stack: 12, kind: 'food', food: 4, cook: 'boiled_egg', cookT: 12 }, boiled_egg: { name: 'Boiled Egg', stack: 12, kind: 'food', food: 16, buff: { hp: 0.3, sta: 0.1, t: 180 } },

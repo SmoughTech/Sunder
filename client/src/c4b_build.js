@@ -413,10 +413,10 @@ const Build = {
       if (ok) for (const b of SH.footprint(this.type, x, z, rot, this.ext)) Col.near((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, 3, o => { if (o.box || !(o.tree || o.standR)) return; const d = Math.hypot(o.x - clamp(o.x, b.x0, b.x1), o.z - clamp(o.z, b.z0, b.z1)); if (d < (o.tree ? o.r + 0.05 : o.r)) { ok = false; this.why = 'Something is in the way.'; } });
       this.valid = ok; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a); return;
     }
-    const nb = SH.siteBase(this.type, _gp.x, _gp.z, this.rot); this.pos.set(_gp.x, nb ?? GH(_gp.x, _gp.z), _gp.z); this.ghost.position.copy(this.pos); this.ghost.rotation.y = this.rot; this.placeRot = this.rot;
+    const ft = SH.floorTopAt(_gp.x, _gp.z, Structs.map.values()), nb = ft !== null ? ft : SH.siteBase(this.type, _gp.x, _gp.z, this.rot); this.pos.set(_gp.x, nb ?? GH(_gp.x, _gp.z), _gp.z); this.ghost.position.copy(this.pos); this.ghost.rotation.y = this.rot; this.placeRot = this.rot;
     let ok = nb !== null && Math.abs(_gp.x) < ARENA - 1.5 && Math.abs(_gp.z) < ARENA - 1.5 && !SH.settlementAt(_gp.x, _gp.z, 1.5);
-    Col.near(_gp.x, _gp.z, 3, o => { if (o.box) { if (o.high) return; if (Math.hypot(_gp.x - clamp(_gp.x, o.x0, o.x1), _gp.z - clamp(_gp.z, o.z0, o.z1)) < B.r + 0.1) ok = false; return; } if (Math.hypot(o.x - _gp.x, o.z - _gp.z) < o.r + B.r + 0.15) ok = false; });
-    for (const s of Structs.map.values()) if (Math.hypot(s.x - _gp.x, s.z - _gp.z) < s.r + B.r + 0.1) ok = false;
+    Col.near(_gp.x, _gp.z, 3, o => { if (o.box) { if (o.high || o.kind === 'floor' || o.kind === 'roof') return; if (Math.hypot(_gp.x - clamp(_gp.x, o.x0, o.x1), _gp.z - clamp(_gp.z, o.z0, o.z1)) < B.r + 0.1) ok = false; return; } if (Math.hypot(o.x - _gp.x, o.z - _gp.z) < o.r + B.r + 0.15) ok = false; });
+    for (const s of Structs.map.values()) if (!s.piece && Math.hypot(s.x - _gp.x, s.z - _gp.z) < s.r + B.r + 0.1) ok = false;
     const cw = Towers.blocks(this.type, _gp.x, _gp.z); if (cw) ok = false;
     this.valid = ok; this.why = ok ? '' : cw ? 'Can\'t build here: ' + cw + '.' : nb === null ? 'The ground there is too steep or too wet.' : ''; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a);
   },

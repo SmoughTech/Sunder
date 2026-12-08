@@ -1166,10 +1166,10 @@ function start(opts = {}) {
     near(x, z, 3, o => {
       if (o.ob === 'tree' && W.trees.has(o.id) && Math.hypot(o.x - x, o.z - z) < o.r + B.r + 0.2) blocked = true;
       if (o.ob === 'rock' && W.rocks.has(o.id) && Math.hypot(o.x - x, o.z - z) < o.s * 0.85 + B.r + 0.1) blocked = true;
-      if (o.ob === 'struct' && W.structs.has(o.id) && Math.hypot(o.x - x, o.z - z) < o.r + B.r + 0.1) blocked = true;
+      if (o.ob === 'struct' && W.structs.has(o.id)) { if (isPiece(o)) { for (const b of o.boxes || []) if (b.kind !== 'floor' && b.kind !== 'roof' && !b.high && Math.hypot(x - clamp(x, b.x0, b.x1), z - clamp(z, b.z0, b.z1)) < B.r + 0.05) blocked = true; } else if (Math.hypot(o.x - x, o.z - z) < o.r + B.r + 0.1) blocked = true; }   // floors and roofs don't block furniture; walls do
     });
     if (blocked) return c.msg('Something is in the way.', 'info');
-    if (S.siteBase(m.type, x, z, rot) === null) return c.msg('The ground there is too steep or too wet to build on.', 'info');
+    const onFloor = S.floorTopAt(x, z, W.structs.values()); if (onFloor === null && S.siteBase(m.type, x, z, rot) === null) return c.msg('The ground there is too steep or too wet to build on.', 'info');
     if ([...W.structs.values()].filter(st => !st.built && st.owner === c.name).length >= 5) return c.msg('Finish some of your construction sites first (max 5).', 'info');
     if (m.type === 'guildstone') {
       if ([...W.structs.values()].some(st => st.type === 'guildstone' && st.owner === c.name)) return c.msg('You already have a guildstone. Each player can raise one.', 'info');
@@ -1181,7 +1181,7 @@ function start(opts = {}) {
       if (Math.hypot(x - S.TC.x, z - S.TC.z) < S.TOWN_HALF + 40) return c.msg(`Too close to ${S.TOWN_NAME}. Found your settlement further out.`, 'info');
       { const F = FORTS.find(F => Math.hypot(x - F.cx, z - F.cz) < F.half + 40); if (F) return c.msg(`Too close to ${F.name}. Found your settlement further out.`, 'info'); }
     }
-    const st = addStruct({ type: m.type, x, z, rot: +m.rot || 0, owner: c.name });
+    const st = addStruct(Object.assign({ type: m.type, x, z, rot: +m.rot || 0, owner: c.name }, onFloor !== null ? { y: onFloor } : {}));
     ev({ k: 'struct', s: structOut(st) }); c.msg(`${B.name} site placed. Bring the materials and press F next to it.`, 'good');
   }
   function unbuild(c, st) {
@@ -2287,6 +2287,8 @@ function start(opts = {}) {
     const WS = (walls || wallSlots()).get(F.id || '') || new Set(), room = S.roomCells(bi, bj, WS, 40); if (!room) return { ok: false, why: 'open' };
     let door = false; for (const k of room) { const [a, b] = k.split(':').map(Number); for (const e of S.cellEdges(a, b)) if (WS.doors && WS.doors.has(e)) door = true; }
     if (room.size < 4) return { ok: false, why: 'small' }; let beds = 0, furn = 0;
+    { const pre = F.id ? F.id + '|' : '', have = new Set(); for (const st of W.structs.values()) if (st.built && st.slot && st.slot.startsWith(pre) && Math.abs(st.x - bed.x) < 40 && Math.abs(st.z - bed.z) < 40) have.add(st.slot.slice(pre.length));
+      for (const k of room) if (!have.has('f:' + k)) return { ok: false, why: 'nofloor' }; for (const k of room) if (!have.has('r:' + k)) return { ok: false, why: 'noroof' }; }
     for (const st of W.structs.values()) { if (!st.built || Math.abs(st.x - bed.x) > 30 || Math.abs(st.z - bed.z) > 30 || !room.has(cell(st.x, st.z))) continue; if (st.type === 'bed') beds++; else if (BUILDS[st.type] && BUILDS[st.type].furn) furn++; }
     if (beds > 1) return { ok: false, why: 'shared' }; if (!door) return { ok: false, why: 'nodoor' };
     return furn > 0 ? { ok: true } : { ok: false, why: 'bare' };
@@ -2351,7 +2353,7 @@ function start(opts = {}) {
   }
   function bannerInfo(c, b) {
     const n = (b.settlers || []).length, cl = claimedBeds(), walls = wallSlots(); let free = 0, beds = 0, why = ''; for (const s of W.structs.values()) if (s.type === 'bed' && s.built && inSettle(b, s.x, s.z)) { beds++; if (!cl.has(s.id)) { const R = bedroomOf(s, walls); if (R.ok) free++; else why = why || R.why; } }
-    const WHY = { open: "a free bed's room isn't enclosed: it needs walls, windows or doors on every side", small: "a free bed's room is smaller than 2×2 floor squares", bare: "a free bed's room needs a piece of furniture (chair, table, nightstand, rug...)", shared: "each settler needs a bedroom of their own: one bed to a room", nodoor: "a free bed's room needs a door" };
+    const WHY = { open: "a free bed's room isn't enclosed: it needs walls, windows or doors on every side", small: "a free bed's room is smaller than 2×2 floor squares", bare: "a free bed's room needs a piece of furniture (chair, table, nightstand, rug...)", shared: "each settler needs a bedroom of their own: one bed to a room", nodoor: "a free bed's room needs a door", nofloor: "a free bed's room needs a floor on every square (a 2×2 foundation or bigger)", noroof: "a free bed's room needs a roof over every square" };
     const jobs = {}; for (const r of b.settlers || []) jobs[r.job] = (jobs[r.job] || 0) + 1;
     c.msg(`${b.owner}'s ${settleTitle(n)}: ${n} settler${n === 1 ? '' : 's'}${n ? ' (' + Object.entries(jobs).map(([j, k]) => k + ' ' + j + (k > 1 ? 's' : '')).join(', ') + ')' : ''}. ${free ? `${free} free bedroom${free > 1 ? 's' : ''} — a settler should arrive soon.` : why ? `No settler will come yet: ${WHY[why]}.` : beds ? 'Build more bedrooms within 30 m to attract settlers.' : 'Build a bedroom within 30 m to attract settlers: a walled room of their own with a door, at least 2×2 floor squares, with a bed and a piece of furniture.'}${stockpileOf(b) ? '' : ' A stockpile lets settlers store what they gather.'}`, 'info');
   }

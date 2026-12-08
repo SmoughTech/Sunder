@@ -332,7 +332,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
   <div style="margin-top:10px;color:var(--dim);font-size:12px">You'll respawn naked near the clearing, with your level, class and cards. Your bag stays where you fell.</div>
 </div></div>
 <div id="disc" class="overlay hidden"><div class="card" style="text-align:center"><h1 style="color:#e08a70">DISCONNECTED</h1><div class="tag" id="discMsg"></div><div class="btn" id="reconnectBtn">RECONNECT</div></div></div>
-<div id="mapPanel" class="hidden"><div class="mh"><span>MAP</span><span style="cursor:pointer" id="mapClose">✕</span></div><canvas id="mapCanvas" width="640" height="640"></canvas><div class="mlg"><span style="color:#f3d998">▲ you</span> <span style="color:#cfe0f0">✝ your belongings</span> <span style="color:#6ae06a">● party</span> <span style="color:#d0402a">● boss camp</span> <span style="color:#8a8478">● camp quiet (if you saw it)</span> <span style="color:#7ae07a">▲ watchtower</span> <span>⚑ settlement</span> · click to ping your party · <kbd>M</kbd> closes</div></div>
+<div id="mapPanel" class="hidden"><div class="mh"><span>MAP</span><span><span id="mapZout" style="cursor:pointer;padding:0 6px" title="Zoom out (mouse wheel)">−</span><span id="mapZoomLbl" style="font-size:12px;opacity:.75">1×</span><span id="mapZin" style="cursor:pointer;padding:0 6px" title="Zoom in (mouse wheel)">+</span>&nbsp;&nbsp;<span style="cursor:pointer" id="mapClose">✕</span></span></div><canvas id="mapCanvas" width="640" height="640"></canvas><div class="mlg"><span style="color:#f3d998">▲ you</span> <span style="color:#cfe0f0">✝ your belongings</span> <span style="color:#6ae06a">● party</span> <span style="color:#d0402a">● boss camp</span> <span style="color:#8a8478">● camp quiet (if you saw it)</span> <span style="color:#7ae07a">▲ watchtower</span> <span>⚑ settlement</span> · click to ping your party · <kbd>M</kbd> closes</div></div>
 <div id="imenu" class="hidden"><div class="ih"><span class="who"></span><span id="imClose">✕</span></div><button data-k="trade">Trade</button><button data-k="party">Invite to party</button><button data-k="duel">Duel</button><button data-k="ride">Offer a ride</button><button data-n="recruit">Recruit as companion (100 gold)</button><button data-n="dismiss">Dismiss companion</button></div>
 <div id="holdRing" class="hidden"></div>
 <div id="reqBox"></div>
@@ -345,7 +345,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 <div id="bedPanel" class="hidden"></div>
 <div id="townPanel" class="hidden"></div>
 <div id="capBar" class="hidden"><div class="ct"></div><div class="cb"><div class="cf"></div></div></div>
-<div id="storePanel" class="hidden"><h3><span id="storeTitle">STORAGE</span><span><select id="storePerm" class="hidden"><option value="me">Only me</option><option value="party">My party</option><option value="all">Anyone</option></select> <span style="cursor:pointer" id="storeClose">✕</span></span></h3><div class="lhead"><span>Inside</span><button class="mini" id="storeTakeAll">Take all</button></div><div id="storeIn" class="slist"></div><div class="phead"><span>Your inventory <span class="fr" id="storeFree"></span></span><button class="mini" id="storePutAll">Put all</button></div><div id="storeMine" class="pgrid"></div><div class="lhint">Click takes or puts a stack · Shift+click moves one · <kbd>F</kbd> or <kbd>Esc</kbd> closes</div></div>
+<div id="storePanel" class="hidden"><h3><span id="storeTitle">STORAGE</span><span><select id="storePerm" class="hidden"><option value="me">Only me</option><option value="party">My party</option><option value="guild">My guild</option><option value="all">Anyone</option></select> <span style="cursor:pointer" id="storeClose">✕</span></span></h3><div class="lhead"><span>Inside</span><button class="mini" id="storeTakeAll">Take all</button></div><div id="storeIn" class="slist"></div><div class="phead"><span>Your inventory <span class="fr" id="storeFree"></span></span><button class="mini" id="storePutAll">Put all</button></div><div id="storeMine" class="pgrid"></div><div class="lhint">Click takes or puts a stack · Shift+click moves one · <kbd>F</kbd> or <kbd>Esc</kbd> closes</div></div>
 <div id="lootPanel" class="hidden"><h3><span>LOOT</span><span><button class="mini" id="lootAll">Take all</button> <span style="cursor:pointer" id="lootClose">✕</span></span></h3><div id="lootList"></div><div class="phead"><span>Your inventory <span class="fr" id="lootFree"></span></span></div><div id="lootInv" class="pgrid"></div><div class="lhint">Click an item to take it · double-tap <kbd>E</kbd> takes all · <kbd>F</kbd> or <kbd>Esc</kbd> closes</div></div>
 <div id="inv" class="hidden"><div id="invPanel">
   <div id="invHead"><span class="t">INVENTORY</span><span class="sub">Drag onto a slot or the figure to equip · drag outside to drop · double-click to equip/unequip</span><button id="invSort" title="Merge stacks and order your bag">Sort</button><button id="invStack" title="Put items into nearby chests that already hold them (not what is on your hotbar)">Stack to chests</button><button id="invClose">✕</button></div>
@@ -3016,12 +3016,17 @@ function stuckAmmoModel(id, st) {
   if (!/crude/.test(id)) for (const a of [0, 2.1, 4.2]) { const f = mk(box(0.002, 0.07, 0.03), mat(0xe8e0d0), Math.cos(a) * 0.012, L * 0.35 + L / 2 - 0.05, Math.sin(a) * 0.012); f.rotation.y = a; inner.add(f); }
   inner.rotation.x = -0.55; g.add(inner); g.rotation.y = Math.atan2(-st[0], -st[1]) + Math.PI; g.userData.stuck = true; return g;
 }
-function makeTag(text, color) {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 56; const x = c.getContext('2d');
-  x.font = '600 30px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.lineWidth = 6; x.strokeStyle = 'rgba(0,0,0,.85)'; x.strokeText(text, 128, 30); x.fillStyle = color; x.fillText(text, 128, 30);
+/* name tags size themselves to the text, so long names are never cut off; an optional second line (a guild) sits under the name */
+function makeTag(text, color, sub) {
+  const c = document.createElement('canvas'), x = c.getContext('2d'), F1 = '600 30px Georgia, serif', F2 = 'italic 600 22px Georgia, serif';
+  x.font = F1; let w = x.measureText(text).width; if (sub) { x.font = F2; w = Math.max(w, x.measureText(sub).width); }
+  const W = Math.max(256, Math.ceil(w + 28)), H = sub ? 90 : 56; c.width = W; c.height = H;
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 6; x.strokeStyle = 'rgba(0,0,0,.85)';
+  x.font = F1; x.strokeText(text, W / 2, 30); x.fillStyle = color; x.fillText(text, W / 2, 30);
+  if (sub) { x.font = F2; x.lineWidth = 5; x.strokeText(sub, W / 2, 68); x.fillStyle = '#c9b8ff'; x.fillText(sub, W / 2, 68); }
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
-  s.scale.set(1.5, 0.33, 1); s.renderOrder = 4; s.userData.text = text; s.userData.color = color; return s;
+  s.scale.set(1.5 * W / 256, 0.33 * H / 56, 1); if (sub && s.center) s.center.set(0.5, 1 - 30 / H);   // keep the name line where it always was
+  s.renderOrder = 4; s.userData.text = text; s.userData.color = color; return s;
 }
 function tagColor(e) { if (e.flagged) return '#ff5a4a'; if (e.look.team === 'bandit' || e.look.team === 'undead') return '#ff8a6a'; if (e.look.team === 'law') return '#8fc0ff'; if (e.look.kind === 'player') return e.id === Net.myId ? '#f3d998' : Social.inParty(e.look.name) ? '#8ae07a' : '#ffffff'; return '#d8d0bc'; }
 function refreshTag(e) {
@@ -3032,7 +3037,7 @@ function refreshTag(e) {
   if (e.look.jeweler && !e.flagged) { c.tag = makeTag(`${e.look.name} · jeweler`, '#f0d890'); c.tag.scale.multiplyScalar(0.8); c.scene.add(c.tag); return; }
   if (e.look.job) { c.tag = makeTag(`${e.look.name} · ${e.look.job}` + (e.flagged ? ' ⚑' : ''), e.flagged ? '#ff5a4a' : e.look.home === Net.name ? '#b8f0a0' : '#d8d0b8'); c.tag.scale.multiplyScalar(0.85); c.scene.add(c.tag); return; }
   if (e.look.kind === 'civ' && !e.flagged) return;
-  c.tag = makeTag(e.look.name + (e.flagged ? ' ⚑' : ''), tagColor(e)); c.scene.add(c.tag);
+  c.tag = makeTag(e.look.name + (e.flagged ? ' ⚑' : ''), tagColor(e), e.look.kind === 'player' && e.look.guild ? `‹ ${e.look.guild} ›` : ''); c.scene.add(c.tag);
 }
 
 /* ---------- characters from the server ---------- */
@@ -3058,9 +3063,10 @@ function onLook(L) {
     if (isMe) { G.player = c; UI.refresh(); }
     return e;
   }
-  const c = e.c; const eqChanged = JSON.stringify(c.equip) !== JSON.stringify(L.equip); const missChanged = JSON.stringify([...c.missing].sort()) !== JSON.stringify([...L.missing].sort());
+  const c = e.c; const guildChanged = (e.look && e.look.guild) !== L.guild; const eqChanged = JSON.stringify(c.equip) !== JSON.stringify(L.equip); const missChanged = JSON.stringify([...c.missing].sort()) !== JSON.stringify([...L.missing].sort());
   e.look = L; if ((L.app.race || null) !== c.race || !!L.app.wolf !== c.wolf) c.setRace(L.app.race || null, L.app.wolf);
   if (eqChanged || (missChanged && L.missing.length < c.missing.size)) { c.equip = Object.assign({}, L.equip); if (missChanged) { c.missing = new Set(L.missing); c.stumps = []; } c.rebuild(); }
+  if (guildChanged) refreshTag(e);
   if (e.id === Net.myId) UI.refresh();
 }
 function addRing(ch, color) {
@@ -3426,6 +3432,7 @@ function onMsg(m) {
     case 'chunk': Chunks.onMsg(m); break;
     case 'req': Social.request(m); break;
     case 'party': Social.onParty(m); break;
+    case 'guild': Guild.open(m); break;
     case 'prog': Level.onProg(m); break;
     case 'duel': Social.onDuel(m); break;
     case 'trade': Social.onTrade(m); break;
@@ -3690,6 +3697,10 @@ function structModel(type, ghost, frac, d) {
     const roof = mk(new THREE.ConeGeometry(1.95, 1.3, 4), rf, 0, 4.95, 0); roof.rotation.y = Math.PI / 4; g.add(roof);
     for (let i = 0; i < 7; i++) g.add(mk(box(0.5, 0.05, 0.05), wd, 0, 0.3 + i * 0.42, 1.25)); for (const sx of [-0.24, 0.24]) g.add(mk(box(0.05, 3.0, 0.05), wd, sx, 1.5, 1.25));
     if (!ghost) { const fm = mat(0x3a5a8a, { rough: 0.85 }); fm.side = THREE.DoubleSide; g.add(mk(cyl(0.03, 0.03, 1.2, 5), dk, 0, 6.0, 0)); const fl = mk(box(0.7, 0.45, 0.02), fm, 0.36, 6.35, 0); g.add(fl); g.userData.flag = fl; g.userData.townFlag = fm; }
+  } else if (type === 'guildstone') {
+    const st = m(0x8a8680), dk = m(0x5e5a56); g.add(mk(box(1.1, 0.22, 1.1), dk, 0, 0.11, 0)); g.add(mk(box(0.85, 0.16, 0.85), st, 0, 0.3, 0));
+    const pil = mk(new THREE.CylinderGeometry(0.2, 0.3, 1.9, 4), st, 0, 1.33, 0); pil.rotation.y = Math.PI / 4; g.add(pil); const cap = mk(new THREE.ConeGeometry(0.24, 0.35, 4), dk, 0, 2.45, 0); cap.rotation.y = Math.PI / 4; g.add(cap);
+    if (!ghost) { g.add(mk(box(0.44, 0.22, 0.44), mat(0x5a3a8a, { rough: 0.8 }), 0, 1.75, 0)); g.add(mk(box(0.12, 0.12, 0.45), mat(0xd8b850, { metal: 1, rough: 0.4 }), 0, 1.75, 0)); }
   } else if (type === 'town_banner') {
     g.add(mk(cyl(0.05, 0.06, 3.2, 6), m(0x5a3f28), 0, 1.6, 0)); { const arm = mk(cyl(0.025, 0.025, 1.1, 5), m(0x5a3f28), 0.5, 3.0, 0); arm.rotation.z = Math.PI / 2; g.add(arm); }
     const fl = mk(box(0.9, 1.3, 0.02), m(0x8a2a22), 0.5, 2.3, 0); g.add(fl); if (!ghost) { g.add(mk(box(0.5, 0.5, 0.025), mat(0xd8b850), 0.5, 2.45, 0)); g.userData.flag = fl; }
@@ -4526,7 +4537,7 @@ const UI = {
     };
     const tabs = { tools: [], clothing: [], supplies: [], smithing: [], build: [] };
     for (const r of SH.RECIPES) tabs[this.craftCat(r)].push(r);
-    const groups = { camp: [], settle: [], farm: [], craft: [], log: [], brick: [] }; for (const [id, b] of Object.entries(SH.BUILDS)) if (!b.hidden) groups[id === 'town_banner' || id === 'stockpile' || id === 'bed' ? 'settle' : b.piece === 'plot' ? 'farm' : b.piece ? (b.mat ? 'brick' : 'log') : (SH.FIRES[id] && id !== 'campfire') || id === 'anvil' ? 'craft' : 'camp'].push({ id, name: b.name, needs: b.needs, desc: b.desc });
+    const groups = { camp: [], settle: [], farm: [], craft: [], log: [], brick: [] }; for (const [id, b] of Object.entries(SH.BUILDS)) if (!b.hidden) groups[id === 'town_banner' || id === 'guildstone' || id === 'stockpile' || id === 'bed' ? 'settle' : b.piece === 'plot' ? 'farm' : b.piece ? (b.mat ? 'brick' : 'log') : (SH.FIRES[id] && id !== 'campfire') || id === 'anvil' ? 'craft' : 'camp'].push({ id, name: b.name, needs: b.needs, desc: b.desc });
     const counts = {}; for (const k of Object.keys(tabs)) counts[k] = k === 'build' ? 0 : tabs[k].filter(r => can(r, r.needs)).length;
     const label = { tools: 'Tools', clothing: 'Clothing', supplies: 'Supplies', smithing: 'Smithing', build: 'Build' };
     $('craftTabs').innerHTML = Object.keys(label).map(k => `<span data-ct="${k}" class="${k === this.craftTab ? 'on' : ''}">${label[k]}${counts[k] ? `<b>${counts[k]}</b>` : ''}</span>`).join('');
@@ -4634,7 +4645,8 @@ function interactPrompt(c, y) {
   const site = Structs.nearest(c.pos.x, c.pos.z, 1.8, s => !s.built); if (site) put(Math.max(0, Math.hypot(site.x - c.pos.x, site.z - c.pos.z) - site.r) + 0.2, null);
   const seed = y.inv.find(q => q && SH.ITEMS[q.id] && SH.ITEMS[q.id].seed), water = UI.have('bucket_water') > 0;
   for (const s of Structs.map.values()) {
-    if (!s.built || (s.type !== 'town_banner')) continue; const d = Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - s.r; if (d >= 1.3) continue;
+    if (!s.built || (s.type !== 'town_banner' && s.type !== 'guildstone')) continue; const d = Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - s.r; if (d >= 1.3) continue;
+    if (s.type === 'guildstone') { const gn = s.gname; put(d + 0.1, gn ? `<kbd>F</kbd> Guildstone of ${gn}` : `<kbd>F</kbd> ${s.owner === Net.name ? 'Your guildstone: found a guild' : s.owner + "'s guildstone"}`); continue; }
     if (s.type === 'town_banner') put(d + 0.1, `<kbd>F</kbd> ${s.owner === Net.name ? 'Your' : s.owner + "'s"} settlement · ${s.pop || 0} settler${s.pop === 1 ? '' : 's'}`);
     else if (0) { const n = s.inv ? Object.values(s.inv).reduce((a, k) => a + k, 0) : 0; put(d + 0.1, n ? `<kbd>F</kbd> Take everything from the stockpile (${n} items)${s.owner && s.owner !== Net.name ? ' <span style="color:#ff8a70">(theft)</span>' : ''}` : 'Stockpile: empty'); }
   }
@@ -4741,7 +4753,7 @@ function updateHUD(dt, h) {
     cands.sort((a, b) => a.d - b.d); const k = cands.length && (!P || cands[0].d < 0.8) ? cands[0].k : null;
     if (k === 'site') uT = site.type === 'claim_tower' ? `<kbd>F</kbd> Rebuild the ruined watchtower to claim this land — needs ${Structs.missing(site).join(', ')}` : `<kbd>F</kbd> Add materials — ${SH.BUILDS[site.type].name} needs ${Structs.missing(site).join(', ')}`;
     else if (k === 'fire') { uT = `<kbd>F</kbd> Open ${SH.FIRES[fire.type].name.toLowerCase()}${Structs.lit(fire) ? '' : ' (not lit — add fuel)'}`; UI.promptFire = fire.id; }
-    else if (k === 'store') { const B = SH.BUILDS[store.type], n = store.inv ? Object.values(store.inv).reduce((a, q) => a + q, 0) : 0, pm0 = store.perm || (B.store.perm ? 'me' : 'all'), locked = store.owner && store.owner !== Net.name && (pm0 === 'me' || (pm0 === 'party' && !Social.inParty(store.owner)));
+    else if (k === 'store') { const B = SH.BUILDS[store.type], n = store.inv ? Object.values(store.inv).reduce((a, q) => a + q, 0) : 0, pm0 = store.perm || (B.store.perm ? 'me' : 'all'), myG = (Net.chars.get(Net.myId) || { look: {} }).look.guild, locked = store.owner && store.owner !== Net.name && (pm0 === 'me' || (pm0 === 'party' && !Social.inParty(store.owner)) || (pm0 === 'guild' && !(myG && store.og === myG)));
       uT = locked ? `${store.owner}'s ${B.name.toLowerCase()} (locked)` : `<kbd>F</kbd> Open ${B.name.toLowerCase()} (${n}/${B.store.cap})${store.owner && store.owner !== Net.name && !B.store.perm && pm0 === 'all' && !Social.inParty(store.owner) ? ' <span style="color:#ff8a70">(taking is theft)</span>' : ''}`; if (!locked) UI.promptStore = store.id; }
     else if (!uT && anvil) uT = 'Anvil — smithing recipes unlocked (<kbd>I</kbd>)';
     else if (!uT && table) uT = 'Crafting table — table recipes unlocked (<kbd>I</kbd>)';
@@ -4844,7 +4856,7 @@ function frame(now) {
     if (n >= 4) acc = 0;
     for (const e of Net.chars.values()) { if (e.asleep) continue; e.c.syncJoints(); if (e.c.cape) e.c.cape.update(dt); }
     for (const g of G.gibs) g.update(dt); while (G.gibs.length > 70) G.gibs.shift().dispose(); Lag.mark('animation');
-    Chunks.pump(2.5); Lag.mark('loading'); Aim.update(dt); Nums.update(dt); Pings.update(dt); PostTags.update(); Shop.update(); Dungeons.update(dt); Blood.update(dt); FXB.update(dt); FXS.update(dt); Smoke.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Tele.step(dt); Build.update(); UI.tickFire(dt); Town.update(dt); Camps.update(dt); Shots.step(dt); fxStep(dt); { const mc = me(); if (mc) { Trees.updateFade(mc.pos.x, mc.pos.z, dt); World.stepChunks(mc.pos.x, mc.pos.z); Explore.step(mc.pos.x, mc.pos.z); Trees.pack(mc.pos.x, mc.pos.z, dt); Plants.pack(mc.pos.x, mc.pos.z, dt); Litter.pack(mc.pos.x, mc.pos.z, dt); } } Music.step(dt); Amb.step(dt); Lag.mark('world');
+    Chunks.pump(2.5); Lag.mark('loading'); Aim.update(dt); Nums.update(dt); Pings.update(dt); PostTags.update(); Shop.update(); Dungeons.update(dt); Blood.update(dt); FXB.update(dt); FXS.update(dt); Smoke.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Tele.step(dt); Build.update(); UI.tickFire(dt); Town.update(dt); Camps.update(dt); Shots.step(dt); fxStep(dt); { const mc = me(); if (mc) { Trees.updateFade(mc.pos.x, mc.pos.z, dt); World.stepChunks(mc.pos.x, mc.pos.z); Explore.step(mc.pos.x, mc.pos.z); Trees.pack(mc.pos.x, mc.pos.z, dt); Guild.tick(); Plants.pack(mc.pos.x, mc.pos.z, dt); Litter.pack(mc.pos.x, mc.pos.z, dt); } } Music.step(dt); Amb.step(dt); Lag.mark('world');
     // keep the number of corpses bounded on the client
     const dead = [...Net.chars.values()].filter(e => !e.c.alive && e.id !== Net.myId); if (dead.length > 45) removeChar(dead.sort((a, b) => b.c.deadT - a.c.deadT)[0].id);
     for (const e of Net.chars.values()) {
@@ -4877,10 +4889,18 @@ requestAnimationFrame(frame);
 $('invSort').onclick = () => send({ t: 'inv', op: 'sort' });
 $('invStack').onclick = () => send({ t: 'inv', op: 'qstack', keep: Hotbar.slots.filter(Boolean) });
 cvs.addEventListener('mousedown', e => { if (e.button === 1 && Net.connected) { e.preventDefault(); const w = mouseWorld(); if (w) Pings.send(w.x, w.z); } });
-$('mapCanvas').addEventListener('click', e => { const cv = $('mapCanvas'), r = cv.getBoundingClientRect(), H = SH.HALF; const px = (e.clientX - r.left) / r.width, pz = (e.clientY - r.top) / r.height; Pings.send(px * 2 * H - H, pz * 2 * H - H); });
+{ // map: wheel or +/- to zoom (kept for the session), drag to look around, click to ping
+  const cv = $('mapCanvas'); let drag = null;
+  cv.addEventListener('wheel', e => { e.preventDefault(); e.stopPropagation(); Social.zoomMap(e.deltaY < 0 ? 1 : -1); }, { passive: false });
+  cv.addEventListener('mousedown', e => { drag = { x: e.clientX, y: e.clientY, px: Social.mapPan.x, pz: Social.mapPan.z, moved: 0 }; });
+  addEventListener('mousemove', e => { if (!drag) return; const r = cv.getBoundingClientRect(), V = Social.mapView(), dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved = Math.max(drag.moved, Math.abs(dx) + Math.abs(dy)); if (Social.mapZoom > 1 && drag.moved > 4) { Social.mapPan.x = drag.px - dx / r.width * V.span; Social.mapPan.z = drag.pz - dy / r.height * V.span; Social.drawMap(); } });
+  addEventListener('mouseup', () => { setTimeout(() => { drag = null; }, 0); });
+  cv.addEventListener('click', e => { if (drag && drag.moved > 4) return; const r = cv.getBoundingClientRect(), V = Social.mapView(); const px = (e.clientX - r.left) / r.width, pz = (e.clientY - r.top) / r.height; Pings.send(V.x0 + px * V.span, V.z0 + pz * V.span); });
+  $('mapZin').onclick = () => Social.zoomMap(1); $('mapZout').onclick = () => Social.zoomMap(-1);
+}
 /* ================= SOCIAL: map, hold-F menu, parties, duels, trades ================= */
 const Social = {
-  party: [], duel: null, trade: null, hold: null, menuFor: null, mapOpen: false, mapImg: null, mapSeed: null,
+  party: [], duel: null, trade: null, hold: null, menuFor: null, mapOpen: false, mapImg: null, mapSeed: null, mapZoom: 1, mapPan: { x: 0, z: 0 },   // zoom is kept for the whole session; panning resets each time the map opens
   inParty(name) { return this.party.some(p => p.name === name); },
   /* the player the cursor is on (or the one right in front of you) */
   lookTarget() {
@@ -4929,7 +4949,7 @@ const Social = {
     $('tInv').innerHTML = inv.map((s, i) => s ? `<div class="tslot ${offered.has(i) ? 'on' : ''}" data-i="${i}" title="${escH((ITEMS[s.id] || { name: s.id }).name)}"><img src="${icon(s.id)}" alt="">${s.n > 1 ? `<b>${s.n}</b>` : ''}</div>` : '').join('');
   },
   toggleMap(on) {
-    this.mapOpen = on === undefined ? !this.mapOpen : on; $('mapPanel').classList.toggle('hidden', !this.mapOpen); if (this.mapOpen) this.drawMap();
+    this.mapOpen = on === undefined ? !this.mapOpen : on; $('mapPanel').classList.toggle('hidden', !this.mapOpen); if (this.mapOpen) { this.mapPan.x = this.mapPan.z = 0; this.drawMap(); }
   },
   baseMap() {
     if (this.mapImg && this.mapSeed === World.seed) return this.mapImg; const S = 500, cv = document.createElement('canvas'); cv.width = cv.height = S; const x = cv.getContext('2d'), img = x.createImageData(S, S), H = SH.HALF;
@@ -4945,11 +4965,20 @@ const Social = {
     }
     x.putImageData(img, 0, 0); this.mapImg = cv; this.mapSeed = World.seed; return cv;
   },
+  ZOOMS: [1, 1.5, 2, 3, 4],
+  /* the part of the world the map shows: all of it at zoom 1, otherwise a window centred on you (plus any drag) */
+  mapView() {
+    const H = SH.HALF, z = this.mapZoom, VH = H / z, c = me(); let cx = 0, cz = 0;
+    if (z > 1) { if (c && c.pos.x <= SH.DUN.x) { cx = c.pos.x; cz = c.pos.z; } cx = clamp(cx + this.mapPan.x, -H + VH, H - VH); cz = clamp(cz + this.mapPan.z, -H + VH, H - VH); }
+    return { x0: cx - VH, z0: cz - VH, span: 2 * VH };
+  },
+  zoomMap(dir) { const Z = this.ZOOMS, i = Z.indexOf(this.mapZoom); this.mapZoom = Z[clamp((i < 0 ? 0 : i) + dir, 0, Z.length - 1)]; if (this.mapZoom === 1) this.mapPan.x = this.mapPan.z = 0; const zl = $('mapZoomLbl'); if (zl) zl.textContent = this.mapZoom + '×'; this.drawMap(); },
   drawMap() {
-    const cv = $('mapCanvas'), x = cv.getContext('2d'), S = cv.width, H = SH.HALF, P = (wx, wz) => [(wx + H) / (2 * H) * S, (wz + H) / (2 * H) * S], sc = S / (2 * H), seen = (wx, wz) => Explore.seen(wx, wz);
-    x.imageSmoothingEnabled = true; x.drawImage(this.baseMap(), 0, 0, S, S);
+    const cv = $('mapCanvas'), x = cv.getContext('2d'), S = cv.width, H = SH.HALF, V = this.mapView(), P = (wx, wz) => [(wx - V.x0) / V.span * S, (wz - V.z0) / V.span * S], sc = S / V.span, seen = (wx, wz) => Explore.seen(wx, wz);
+    const src = (img) => { const k = img.width / (2 * H); x.drawImage(img, (V.x0 + H) * k, (V.z0 + H) * k, V.span * k, V.span * k, 0, 0, S, S); };
+    x.imageSmoothingEnabled = true; x.clearRect(0, 0, S, S); src(this.baseMap());
     // fog of war: only the places you have been show up
-    x.drawImage(Explore.fogCanvas(), 0, 0, S, S);
+    src(Explore.fogCanvas());
     // territory: hex outlines where you have explored, claimed hexes tinted, watchtowers you have seen
     { const hx = Towers.hexes(); x.lineWidth = 1; for (const h of hx.values()) { if (!seen(h.x, h.z)) continue; const t = Towers.towerIn(h.key), own = t && t.built ? t.owner : null; x.beginPath(); SH.hexCorners(h.q, h.r).forEach(([cx, cz], i) => { const [px, py] = P(cx, cz); i ? x.lineTo(px, py) : x.moveTo(px, py); }); x.closePath();
       if (own) { x.fillStyle = Towers.side(own) ? 'rgba(90,200,90,.18)' : 'rgba(210,70,50,.16)'; x.fill(); } x.strokeStyle = 'rgba(240,225,190,.16)'; x.stroke();
@@ -5003,6 +5032,55 @@ $('tAccept').onclick = () => send({ t: 'trade', op: 'accept' }); $('tCancel').on
 $('mapClose').onclick = () => Social.toggleMap(false);
 addEventListener('keyup', e => { if (e.code === 'KeyF') Social.fUp(); });
 setInterval(() => Social.step(), 50);
+
+/* ---------- guilds: the panel at a guildstone (shares the town panel's frame) ---------- */
+const Guild = {
+  stone: null, m: null, arm: null,
+  esc: s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])),
+  op(op, extra) { send(Object.assign({ t: 'guild', op, stone: this.stone }, extra || {})); },
+  close() { this.stone = null; this.arm = null; $('townPanel').classList.add('hidden'); },
+  open(m) { this.m = m; this.stone = m.stone; if (typeof Forts !== 'undefined') Forts.panelFor = null; if (typeof Towers !== 'undefined') Towers.panelFor = null; this.render(); },
+  tick() {
+    if (!this.stone) return; if ($('townPanel').classList.contains('hidden')) { this.stone = null; return; }
+    const s = Structs.map.get(this.stone), c = me(); if (!s || !c || Math.hypot(s.x - c.pos.x, s.z - c.pos.z) > 5) this.close();
+  },
+  render() {
+    const m = this.m, g = m.guild, E = this.esc, P = $('townPanel'), lead = m.me === 'leader', off = lead || m.me === 'officer', inG = off || m.me === 'member';
+    const btn = (op, label, name, cls) => `<button class="mini${cls ? ' ' + cls : ''}" data-gop="${op}"${name ? ` data-gname="${E(name)}"` : ''}>${label}</button>`;
+    let h = `<h3>${g ? 'GUILDSTONE · ' + E(g.name).toUpperCase() : 'UNBOUND GUILDSTONE'} <span style="cursor:pointer" id="townCl">✕</span></h3>`;
+    if (!g) {
+      if (m.owner === Net.name && !m.myGuild) h += `<div class="tl">Found a guild: a lasting party that stays together while members are offline. Its members can share chests set to <b>My guild</b>, count as allies, and wear its name under theirs.</div>
+        <div class="tl"><input id="gName" maxlength="20" placeholder="Guild name (3–20 letters)" style="width:210px"> ${btn('found', 'Found guild')}</div>`;
+      else if (m.owner === Net.name && m.myLead) h += `<div class="tl">${E(m.myGuild)} has lost its guildstone. Bind it to this one.</div><div class="tl">${btn('bind', 'Bind ' + E(m.myGuild) + ' here')}</div>`;
+      else if (m.owner === Net.name) h += `<div class="tl dim">You are already in ${E(m.myGuild)}. Leave it at its guildstone to found a new guild here.</div>`;
+      else h += `<div class="tl dim">${E(m.owner)}'s guildstone has no guild yet.</div>`;
+    } else {
+      const online = g.members.filter(q => q[1]).length;
+      h += `<div class="tl">Led by <b>${E(g.leader)}</b> · ${g.members.length}/${g.max} members · ${online} online${g.made ? ' · founded ' + new Date(g.made).toLocaleDateString() : ''}</div>`;
+      if (m.me === 'none') h += m.myGuild ? `<div class="tl dim">You are in ${E(m.myGuild)}.</div>` : `<div class="tl">${btn('apply', 'Apply to join')}</div>`;
+      if (m.me === 'applicant') h += `<div class="tl">Your application is waiting for an officer. ${btn('cancel', 'Withdraw')}</div>`;
+      if (off && g.apps.length) h += `<div class="tl"><b>Applications</b></div>` + g.apps.map(n => `<div class="tl">${E(n)} ${btn('accept', 'Accept', n)} ${btn('deny', 'Deny', n)}</div>`).join('');
+      if (inG) {
+        const rank = n => n === g.leader ? 'leader' : g.officers.includes(n) ? 'officer' : 'member';
+        h += `<div class="tl"><b>Members</b></div><div style="max-height:190px;overflow:auto">` + g.members.slice().sort((a, b) => (b[1] - a[1]) || a[0].localeCompare(b[0])).map(([n, on]) => {
+          const r = rank(n); let b = '';
+          if (n !== Net.name) { if (lead) b = (r === 'officer' ? btn('demote', 'Demote', n) : btn('promote', 'Make officer', n)) + ' ' + btn('lead', 'Make leader', n) + ' ' + btn('kick', 'Remove', n); else if (off && r === 'member') b = btn('kick', 'Remove', n); }
+          return `<div class="tl"><span style="color:${on ? '#9fd08a' : '#776'}">●</span> ${E(n)} <span class="dim">${r}</span> ${b}</div>`; }).join('') + '</div>';
+        h += `<div class="tl dim">Set a chest to <b>My guild</b> to share it with every member, even while you're away.</div>`;
+        h += `<div class="tl">${btn('leave', this.arm === 'leave' ? 'Click again to leave' : 'Leave guild')}${lead ? ' ' + btn('disband', this.arm === 'disband' ? 'Click again to disband' : 'Disband guild') : ''}</div>`;
+      }
+    }
+    P.innerHTML = h; P.classList.remove('hidden');
+    $('townCl').onclick = () => this.close();
+    const inp = $('gName'); if (inp) { inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') this.op('found', { gname: inp.value }); if (e.key === 'Escape') this.close(); }); inp.addEventListener('keyup', e => e.stopPropagation()); }
+    for (const b of P.querySelectorAll('[data-gop]')) b.onclick = () => {
+      const op = b.dataset.gop, name = b.dataset.gname;
+      if ((op === 'leave' || op === 'disband') && this.arm !== op) { this.arm = op; return this.render(); } this.arm = null;
+      if (op === 'found') return this.op('found', { gname: $('gName').value });
+      this.op(op, name ? { name } : null);
+    };
+  }
+};
 
 /* ================= LEVELS: XP bar, character sheet, attribute points and card drafts ================= */
 const Level = {

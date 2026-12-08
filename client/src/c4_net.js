@@ -310,12 +310,17 @@ function stuckAmmoModel(id, st) {
   if (!/crude/.test(id)) for (const a of [0, 2.1, 4.2]) { const f = mk(box(0.002, 0.07, 0.03), mat(0xe8e0d0), Math.cos(a) * 0.012, L * 0.35 + L / 2 - 0.05, Math.sin(a) * 0.012); f.rotation.y = a; inner.add(f); }
   inner.rotation.x = -0.55; g.add(inner); g.rotation.y = Math.atan2(-st[0], -st[1]) + Math.PI; g.userData.stuck = true; return g;
 }
-function makeTag(text, color) {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 56; const x = c.getContext('2d');
-  x.font = '600 30px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.lineWidth = 6; x.strokeStyle = 'rgba(0,0,0,.85)'; x.strokeText(text, 128, 30); x.fillStyle = color; x.fillText(text, 128, 30);
+/* name tags size themselves to the text, so long names are never cut off; an optional second line (a guild) sits under the name */
+function makeTag(text, color, sub) {
+  const c = document.createElement('canvas'), x = c.getContext('2d'), F1 = '600 30px Georgia, serif', F2 = 'italic 600 22px Georgia, serif';
+  x.font = F1; let w = x.measureText(text).width; if (sub) { x.font = F2; w = Math.max(w, x.measureText(sub).width); }
+  const W = Math.max(256, Math.ceil(w + 28)), H = sub ? 90 : 56; c.width = W; c.height = H;
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 6; x.strokeStyle = 'rgba(0,0,0,.85)';
+  x.font = F1; x.strokeText(text, W / 2, 30); x.fillStyle = color; x.fillText(text, W / 2, 30);
+  if (sub) { x.font = F2; x.lineWidth = 5; x.strokeText(sub, W / 2, 68); x.fillStyle = '#c9b8ff'; x.fillText(sub, W / 2, 68); }
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
-  s.scale.set(1.5, 0.33, 1); s.renderOrder = 4; s.userData.text = text; s.userData.color = color; return s;
+  s.scale.set(1.5 * W / 256, 0.33 * H / 56, 1); if (sub && s.center) s.center.set(0.5, 1 - 30 / H);   // keep the name line where it always was
+  s.renderOrder = 4; s.userData.text = text; s.userData.color = color; return s;
 }
 function tagColor(e) { if (e.flagged) return '#ff5a4a'; if (e.look.team === 'bandit' || e.look.team === 'undead') return '#ff8a6a'; if (e.look.team === 'law') return '#8fc0ff'; if (e.look.kind === 'player') return e.id === Net.myId ? '#f3d998' : Social.inParty(e.look.name) ? '#8ae07a' : '#ffffff'; return '#d8d0bc'; }
 function refreshTag(e) {
@@ -326,7 +331,7 @@ function refreshTag(e) {
   if (e.look.jeweler && !e.flagged) { c.tag = makeTag(`${e.look.name} · jeweler`, '#f0d890'); c.tag.scale.multiplyScalar(0.8); c.scene.add(c.tag); return; }
   if (e.look.job) { c.tag = makeTag(`${e.look.name} · ${e.look.job}` + (e.flagged ? ' ⚑' : ''), e.flagged ? '#ff5a4a' : e.look.home === Net.name ? '#b8f0a0' : '#d8d0b8'); c.tag.scale.multiplyScalar(0.85); c.scene.add(c.tag); return; }
   if (e.look.kind === 'civ' && !e.flagged) return;
-  c.tag = makeTag(e.look.name + (e.flagged ? ' ⚑' : ''), tagColor(e)); c.scene.add(c.tag);
+  c.tag = makeTag(e.look.name + (e.flagged ? ' ⚑' : ''), tagColor(e), e.look.kind === 'player' && e.look.guild ? `‹ ${e.look.guild} ›` : ''); c.scene.add(c.tag);
 }
 
 /* ---------- characters from the server ---------- */
@@ -352,9 +357,10 @@ function onLook(L) {
     if (isMe) { G.player = c; UI.refresh(); }
     return e;
   }
-  const c = e.c; const eqChanged = JSON.stringify(c.equip) !== JSON.stringify(L.equip); const missChanged = JSON.stringify([...c.missing].sort()) !== JSON.stringify([...L.missing].sort());
+  const c = e.c; const guildChanged = (e.look && e.look.guild) !== L.guild; const eqChanged = JSON.stringify(c.equip) !== JSON.stringify(L.equip); const missChanged = JSON.stringify([...c.missing].sort()) !== JSON.stringify([...L.missing].sort());
   e.look = L; if ((L.app.race || null) !== c.race || !!L.app.wolf !== c.wolf) c.setRace(L.app.race || null, L.app.wolf);
   if (eqChanged || (missChanged && L.missing.length < c.missing.size)) { c.equip = Object.assign({}, L.equip); if (missChanged) { c.missing = new Set(L.missing); c.stumps = []; } c.rebuild(); }
+  if (guildChanged) refreshTag(e);
   if (e.id === Net.myId) UI.refresh();
 }
 function addRing(ch, color) {
@@ -720,6 +726,7 @@ function onMsg(m) {
     case 'chunk': Chunks.onMsg(m); break;
     case 'req': Social.request(m); break;
     case 'party': Social.onParty(m); break;
+    case 'guild': Guild.open(m); break;
     case 'prog': Level.onProg(m); break;
     case 'duel': Social.onDuel(m); break;
     case 'trade': Social.onTrade(m); break;

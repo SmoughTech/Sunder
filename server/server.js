@@ -13,7 +13,7 @@ const { WEAPONS, ITEMS, CARRY, RECIPES, DIRS, MIRROR, HALF, TREE_TYPES, BUILDS, 
 const TOWN = S.genTown();
 const FORTS = S.genForts(), FORT = Object.fromEntries(FORTS.map(f => [f.id, f]));
 
-const VERSION = '0.54.0';
+const VERSION = '0.55.0';
 const TICK = 1 / 30, SNAP_EVERY = 2, VIEW = 70, MAX_PLAYERS = 64;
 const rand = (a, b) => a + Math.random() * (b - a);
 const randi = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
@@ -75,7 +75,7 @@ function start(opts = {}) {
 
   const freshFort = () => ({ owner: '', level: 1, coffer: 0, posts: [], cap: null, taxAt: 0 });
   const freshForts = () => Object.fromEntries(FORTS.map(f => [f.id, freshFort()]));
-  const W = { forts: freshForts(), graves: {}, seed: 0, time: 8, dayLen: 1200, trees: new Map(), rocks: new Map(), items: new Map(), chars: new Map(), plants: new Map(), structs: new Map(), nextId: 1, events: [], fear: [], clock: 0, profiles: {}, beds: {} };
+  const W = { guilds: {}, forts: freshForts(), graves: {}, seed: 0, time: 8, dayLen: 1200, trees: new Map(), rocks: new Map(), items: new Map(), chars: new Map(), plants: new Map(), structs: new Map(), nextId: 1, events: [], fear: [], clock: 0, profiles: {}, beds: {} };
   const clients = new Set();
   const grid = new Map(); const GC = 4;
   const gkey = (x, z) => (Math.floor(x / GC) + 1000) * 4096 + (Math.floor(z / GC) + 1000);
@@ -142,7 +142,7 @@ function start(opts = {}) {
   function addPieceBoxes(st) { st.boxes = S.pieceBoxes(st.type, st.x, st.z, st.rot, st.y || 0, st.fd || 0).map(b => Object.assign({ ob: 'box', sid: st.id }, b)); for (const b of st.boxes) gridAdd(b); }
   function boxLive(o) { if (!o.sid) return true; const st = W.structs.get(o.sid); return !!(st && st.built && st.boxes && st.boxes.includes(o) && !(o.door && st.open)); }
   const isPiece = st => !!(BUILDS[st.type] && (BUILDS[st.type].piece || st.type === 'bed'));
-  function structOut(st) { return { log: st.log || undefined, orders: st.orders && st.orders.length ? st.orders.map(o => [o.rid, r2(Math.min(1, o.prog / o.need)), o.owner, o.wood || '']) : undefined, done: st.done && st.done.length ? st.done.map(d => [d.owner, d.id, d.n]) : undefined, burn: st.burnUntil > W.clock ? 1 : undefined, hp: st.hp != null ? Math.max(0, Math.round(st.hp)) : undefined, mhp: st.hp != null ? structMaxHp(st) : undefined, bh: st.type === 'bed' ? bedHolder(st) : undefined, id: st.id, type: st.type, x: r2(st.x), y: r2(st.y || 0), z: r2(st.z), rot: r2(st.rot), built: st.built ? 1 : 0, have: st.have, fuel: Math.round(st.fuel), slots: st.slots.map(sl => ({ id: sl.id, n: sl.n || 1, t: r2(sl.t), out: sl.out || null })), owner: st.owner, open: st.open ? 1 : 0, slot: st.slot, fd: st.fd || 0, pot: st.pot ? 1 : 0, crop: st.crop || null, g: r2(st.g || 0), wet: st.wetT > 0 ? 1 : 0, inv: st.inv || undefined, perm: st.perm || undefined, pop: st.settlers ? st.settlers.length : undefined, tw: st.type === 'claim_tower' ? towerOut(st) : undefined }; }
+  function structOut(st) { return { gname: st.type === 'guildstone' && st.guild && W.guilds[st.guild] ? W.guilds[st.guild].name : undefined, og: st.owner && BUILDS[st.type] && BUILDS[st.type].store ? guildName(st.owner) : undefined, log: st.log || undefined, orders: st.orders && st.orders.length ? st.orders.map(o => [o.rid, r2(Math.min(1, o.prog / o.need)), o.owner, o.wood || '']) : undefined, done: st.done && st.done.length ? st.done.map(d => [d.owner, d.id, d.n]) : undefined, burn: st.burnUntil > W.clock ? 1 : undefined, hp: st.hp != null ? Math.max(0, Math.round(st.hp)) : undefined, mhp: st.hp != null ? structMaxHp(st) : undefined, bh: st.type === 'bed' ? bedHolder(st) : undefined, id: st.id, type: st.type, x: r2(st.x), y: r2(st.y || 0), z: r2(st.z), rot: r2(st.rot), built: st.built ? 1 : 0, have: st.have, fuel: Math.round(st.fuel), slots: st.slots.map(sl => ({ id: sl.id, n: sl.n || 1, t: r2(sl.t), out: sl.out || null })), owner: st.owner, open: st.open ? 1 : 0, slot: st.slot, fd: st.fd || 0, pot: st.pot ? 1 : 0, crop: st.crop || null, g: r2(st.g || 0), wet: st.wetT > 0 ? 1 : 0, inv: st.inv || undefined, perm: st.perm || undefined, pop: st.settlers ? st.settlers.length : undefined, tw: st.type === 'claim_tower' ? towerOut(st) : undefined }; }
   function plantOut(p) { return [p.id, p.type, p.x, p.z, p.ripe ? 1 : 0]; }
   function addTree(t) {
     const n = TREE_TYPES[t.type].branches;
@@ -165,8 +165,8 @@ function start(opts = {}) {
         rocks: [...W.rocks.values()].map(r => ({ id: r.id, x: r.x, z: r.z, s: r.s, rot: r.rot, hp: r.hp })),
         items: [...W.items.values()].map(i => ({ wood: i.wood, id: i.id, type: i.type, x: i.x, y: i.y, z: i.z, ry: i.ry, inv: i.inv, owner: i.owner, ownerName: i.ownerName, ownerFlagged: i.ownerFlagged, ttl: i.exp ? Math.max(1, i.exp - W.clock) : undefined, left: i.type === 'bag' ? Math.max(1, (i.life || BAG_LIFE) - (W.clock - (i.born || 0))) : undefined })),
         plants: [...W.plants.values()].map(p => ({ id: p.id, type: p.type, x: p.x, z: p.z, ripe: p.ripe, regrowLeft: p.ripe ? 0 : Math.max(1, p.regrowAt - W.clock) })),
-        structs: [...W.structs.values()].map(st => ({ id: st.id, type: st.type, x: st.x, z: st.z, rot: st.rot, built: st.built, have: st.have, fuel: st.fuel, slots: st.slots, owner: st.owner, assigned: st.assigned, orders: st.orders && st.orders.length ? st.orders : undefined, done: st.done && st.done.length ? st.done : undefined, log: st.log || undefined, town: !!st.town, eternal: !!st.eternal, slot: st.slot, open: !!st.open, y: st.y, fd: st.fd || undefined, pot: st.pot || undefined, crop: st.crop || undefined, g: st.g || undefined, wetT: st.wetT || undefined, settlers: st.settlers ? st.settlers.map(r => ({ name: r.name, job: r.job, bed: r.bed, app: r.app })) : undefined, inv: st.inv || undefined, perm: st.perm || undefined, arriveAt: st.arriveAt ? st.arriveAt - W.clock : undefined, hex: st.hex || undefined, builder: st.builder || undefined, stash: st.stash || undefined, upLeft: st.upAt ? Math.max(1, st.upAt - W.clock) : undefined, hp: st.hp != null ? Math.round(st.hp) : undefined })),
-        profiles: W.profiles, beds: W.beds, forts: Object.fromEntries(FORTS.map(F => { const T = W.forts[F.id]; return [F.id, { owner: T.owner, level: T.level, coffer: T.coffer, posts: [...W.structs.values()].filter(s => s.type === 'guard_post' && s.fort === F.id).map(s => ({ i: s.post, built: s.built, have: s.have, hp: s.hp })) }]; })),
+        structs: [...W.structs.values()].map(st => ({ guild: st.guild || undefined, id: st.id, type: st.type, x: st.x, z: st.z, rot: st.rot, built: st.built, have: st.have, fuel: st.fuel, slots: st.slots, owner: st.owner, assigned: st.assigned, orders: st.orders && st.orders.length ? st.orders : undefined, done: st.done && st.done.length ? st.done : undefined, log: st.log || undefined, town: !!st.town, eternal: !!st.eternal, slot: st.slot, open: !!st.open, y: st.y, fd: st.fd || undefined, pot: st.pot || undefined, crop: st.crop || undefined, g: st.g || undefined, wetT: st.wetT || undefined, settlers: st.settlers ? st.settlers.map(r => ({ name: r.name, job: r.job, bed: r.bed, app: r.app })) : undefined, inv: st.inv || undefined, perm: st.perm || undefined, arriveAt: st.arriveAt ? st.arriveAt - W.clock : undefined, hex: st.hex || undefined, builder: st.builder || undefined, stash: st.stash || undefined, upLeft: st.upAt ? Math.max(1, st.upAt - W.clock) : undefined, hp: st.hp != null ? Math.round(st.hp) : undefined })),
+        guilds: W.guilds, profiles: W.profiles, beds: W.beds, forts: Object.fromEntries(FORTS.map(F => { const T = W.forts[F.id]; return [F.id, { owner: T.owner, level: T.level, coffer: T.coffer, posts: [...W.structs.values()].filter(s => s.type === 'guard_post' && s.fort === F.id).map(s => ({ i: s.post, built: s.built, have: s.have, hp: s.hp })) }]; })),
         pets: [...W.chars.values()].filter(c => c.sp && c.owner && c.alive).map(c => ({ sp: c.sp, x: c.x, z: c.z, owner: c.owner, hp: c.hp, follow: c.ai ? c.ai.follow : true, name: c.petName || null }))
       };
       fs.mkdirSync(path.dirname(savePath), { recursive: true });
@@ -185,7 +185,7 @@ function start(opts = {}) {
         // the world grew to 1000 m: keep every character, their gear and progress, and start them in the new starter town
         log('save is from the small map; generating the big world and keeping characters');
         W.nightN = d.nightN || 0; W.time = d.time; W.dayLen = d.dayLen || 1200; W.nextId = Math.max(W.nextId, d.nextId || 1); W.progress = d.progress || {}; W.accounts = d.accounts || {};
-        W.profiles = d.profiles || {}; for (const n in W.profiles) { delete W.profiles[n].x; delete W.profiles[n].z; } W.beds = {};
+        W.profiles = d.profiles || {}; W.guilds = d.guilds || {}; GOF = null; for (const n in W.profiles) { delete W.profiles[n].x; delete W.profiles[n].z; } W.beds = {};
         freshWorld((Math.random() * 1e9) | 0); return true;
       }
       S.setTerrain(S.genTerrain(d.seed)); terrainNav = null;
@@ -250,7 +250,7 @@ function start(opts = {}) {
     hasShield() { return !!(this.equip.off && /^shield/.test(this.equip.off) && this.hasHand('L') && !(this.wid && this.w.twoH)); }
     spend(n) { this.sta = Math.max(0, this.sta - n); this.staDelay = STA.delay; }
     armor() { const a = { head: 0, torso: 0, arms: 0, legs: 0 }; for (const s in this.equip) { const id = this.equip[s]; const d = id && ITEMS[id]; if (d && d.armor) { const kk = S.armorK(this.race, s); for (const k in d.armor) a[k] += d.armor[k] * kk; } } for (const k in a) a[k] = Math.min(0.85, a[k]); return a; }
-    lookOut() { return { k: 'look', id: this.id, x: Math.round(this.x * 100) / 100, z: Math.round(this.z * 100) / 100, name: this.name, kind: this.kind, team: this.team, app: this.app, equip: this.equip, missing: [...this.missing], st: this.state, sp: this.sp || undefined, owner: this.owner || undefined, job: this.settle ? this.settle.rec.job : undefined, comp: this.companion || undefined, recruit: this.ai instanceof TownCivAI ? 1 : undefined, jeweler: this.ai instanceof TownCivAI && this.ai.role.job === 'trader' ? 1 : undefined, home: this.settle ? this.settle.owner : undefined, boss: this.dunBoss ? 1 : undefined }; }
+    lookOut() { return { k: 'look', id: this.id, x: Math.round(this.x * 100) / 100, z: Math.round(this.z * 100) / 100, name: this.name, kind: this.kind, team: this.team, app: this.app, equip: this.equip, missing: [...this.missing], st: this.state, sp: this.sp || undefined, owner: this.owner || undefined, job: this.settle ? this.settle.rec.job : undefined, comp: this.companion || undefined, recruit: this.ai instanceof TownCivAI ? 1 : undefined, jeweler: this.ai instanceof TownCivAI && this.ai.role.job === 'trader' ? 1 : undefined, home: this.settle ? this.settle.owner : undefined, boss: this.dunBoss ? 1 : undefined, guild: this.kind === 'player' ? guildName(this.name) : undefined }; }
     msg(text, cls, key) { if (!this.client) return; if (key) { const t = W.clock; if (this.lastMsg[key] && t - this.lastMsg[key] < 2) return; this.lastMsg[key] = t; } send(this.client, { t: 'msg', text, cls: cls || 'info' }); }
   }
   function lookChanged(c) { ev(c.lookOut()); c.youDirty = true; }
@@ -887,7 +887,7 @@ function start(opts = {}) {
       const dr = doorOf(st); if (dr) { const d = Math.hypot(c.x - clamp(c.x, dr.x0, dr.x1), c.z - clamp(c.z, dr.z0, dr.z1)); if (d < 1.5) L.push({ k: 'door', o: st, d: d - 0.1 }); }
       if (st.type === 'log_pallet' && c.carry && c.carry.type === 'log' && Math.hypot(st.x - c.x, st.z - c.z) - st.r < 1.3) L.push({ k: 'pallet', o: st, d: Math.hypot(st.x - c.x, st.z - c.z) - st.r });
       if (Math.hypot(st.x - c.x, st.z - c.z) - st.r < 1.4) { const dd = Math.hypot(st.x - c.x, st.z - c.z) - st.r; if ((st.done || []).some(q => q.owner === c.name)) L.push({ k: 'collect', o: st, d: dd - 0.2 }); else if (st.type === 'sawhorse' && !(st.orders && st.orders.length) && c.carry && c.carry.type === 'log') L.push({ k: 'saw_load', o: st, d: dd - 0.15 }); else if (st.orders && st.orders.length) L.push({ k: 'work', o: st, d: dd - 0.1 }); }
-      if (st.type === 'town_banner' && Math.hypot(st.x - c.x, st.z - c.z) - st.r < 1.3) L.push({ k: st.type, o: st, d: Math.hypot(st.x - c.x, st.z - c.z) - st.r + 0.1 });
+      if ((st.type === 'town_banner' || st.type === 'guildstone') && Math.hypot(st.x - c.x, st.z - c.z) - st.r < 1.3) L.push({ k: st.type, o: st, d: Math.hypot(st.x - c.x, st.z - c.z) - st.r + 0.1 });
       if (st.type === 'farm_plot') { const d = Math.hypot(c.x - clamp(c.x, st.x - 0.6, st.x + 0.6), c.z - clamp(c.z, st.z - 0.6, st.z + 0.6)) + Math.hypot(st.x - c.x, st.z - c.z) * 0.05; if (d < 0.9) L.push({ k: 'plot', o: st, d: d + 0.3 }); }
       if (st.type === 'bed') { const b = st.boxes[0]; const d = Math.hypot(c.x - clamp(c.x, b.x0, b.x1), c.z - clamp(c.z, b.z0, b.z1)); if (d < 1.1) L.push({ k: 'bed', o: st, d }); }
     }
@@ -914,6 +914,7 @@ function start(opts = {}) {
     if (T.k === 'fill') { const i = c.inv.findIndex(s => s && s.id === 'bucket'); if (i < 0) return; c.inv[i] = { id: 'bucket_water', n: 1 }; c.youDirty = true; ev({ k: 'splash', x: r2(c.x + Math.sin(c.yaw) * 0.7), z: r2(c.z + Math.cos(c.yaw) * 0.7) }); return c.msg('Filled the bucket.', 'good'); }
     if (T.k === 'plot') return plotUse(c, T.o);
     if (T.k === 'town_banner') return bannerInfo(c, T.o);
+    if (T.k === 'guildstone') return guildPanel(c, T.o);
     if (T.k === 'portal') return usePortal(c, T.o);
     if (T.k === 'pallet') return storeOp(c, { id: T.o.id, op: 'put', item: 'log' });
     if (T.k === 'collect') return takeDone(c, T.o);
@@ -1124,6 +1125,10 @@ function start(opts = {}) {
     if (blocked) return c.msg('Something is in the way.', 'info');
     if (S.siteBase(m.type, x, z, rot) === null) return c.msg('The ground there is too steep or too wet to build on.', 'info');
     if ([...W.structs.values()].filter(st => !st.built && st.owner === c.name).length >= 5) return c.msg('Finish some of your construction sites first (max 5).', 'info');
+    if (m.type === 'guildstone') {
+      if ([...W.structs.values()].some(st => st.type === 'guildstone' && st.owner === c.name)) return c.msg('You already have a guildstone. Each player can raise one.', 'info');
+      if (!ownsLand(c, x, z)) return c.msg('A guildstone must stand on land you hold: in the hex of your own watchtower, or a fort you lead.', 'info', 'claim');
+    }
     if (m.type === 'town_banner') {
       if ([...W.structs.values()].some(st => st.type === 'town_banner' && st.owner === c.name)) return c.msg('You already have a settlement banner. Each player can found one settlement.', 'info');
       for (const st of W.structs.values()) if (st.type === 'town_banner' && Math.hypot(st.x - x, st.z - z) < S.SETTLE.gap) return c.msg(`Too close to ${st.owner}'s settlement. Settlements must be ${S.SETTLE.gap} m apart.`, 'info');
@@ -1321,7 +1326,7 @@ function start(opts = {}) {
   }
   /* ---------------- labor: work orders at stations ---------------- */
   const stationOf = (c, station) => nearStruct(c, 2.6, st => st.built && st.type === STATIONS[station].build && (STATIONS[station].build !== 'campfire' || st.fuel > 0));
-  const mayUse = (c, st) => !st.owner || st.owner === 'Town' || st.owner === c.name || (partyOf(st.owner) && partyOf(st.owner).members.has(c.name)) || (st.perm || 'all') === 'all';
+  const mayUse = (c, st) => !st.owner || st.owner === 'Town' || st.owner === c.name || (partyOf(st.owner) && partyOf(st.owner).members.has(c.name)) || guildmates(st.owner, c.name) || (st.perm || 'all') === 'all';
   function placeOrder(c, r, work) {
     const st = stationOf(c, r.station); if (!st) return; if (!mayUse(c, st)) return c.msg('That is not yours to use.', 'info');
     st.orders = st.orders || []; if (st.orders.length >= 6) return c.msg(`The ${BUILDS[st.type].name.toLowerCase()} already has six jobs waiting.`, 'info');
@@ -2246,14 +2251,14 @@ function start(opts = {}) {
   const storeCount = st => Object.values(st.inv || {}).reduce((a, n) => a + n, 0);
   function storeAccess(c, st) {
     const B = BUILDS[st.type]; if (!st.owner || st.owner === c.name) return true;
-    const p = st.perm || (B.store.perm ? 'me' : 'all'); if (p === 'all') return true; if (p === 'party') { const P = partyOf(st.owner); return !!(P && P.members.has(c.name)); } return false;
+    const p = st.perm || (B.store.perm ? 'me' : 'all'); if (p === 'all') return true; if (p === 'party') { const P = partyOf(st.owner); return !!(P && P.members.has(c.name)); } if (p === 'guild') return guildmates(st.owner, c.name); return false;
   }
   function storeOp(c, m) {
     const st = W.structs.get(m.id); if (!st || !st.built || !c.alive) return; const B = BUILDS[st.type]; if (!B.store) return; if (Math.hypot(st.x - c.x, st.z - c.z) > st.r + 2.2) return c.msg('Get closer.', 'info');
-    if (m.op === 'perm') { if (st.owner !== c.name) return; st.perm = ['me', 'party', 'all'].includes(m.perm) ? m.perm : 'me'; ev({ k: 'struct', s: structOut(st) }); return c.msg(st.perm === 'me' ? `Only you can use this ${B.name.toLowerCase()} now.` : st.perm === 'party' ? `Your party can use this ${B.name.toLowerCase()} now.` : `Anyone can use this ${B.name.toLowerCase()} now${B.store.perm ? '' : ' (taking from it is still theft for people outside your party)'}.`, 'info'); }
+    if (m.op === 'perm') { if (st.owner !== c.name) return; if (m.perm === 'guild' && !guildOf(c.name)) return c.msg('You are not in a guild. Join or found one at a guildstone.', 'info'); st.perm = ['me', 'party', 'guild', 'all'].includes(m.perm) ? m.perm : 'me'; ev({ k: 'struct', s: structOut(st) }); return c.msg(st.perm === 'me' ? `Only you can use this ${B.name.toLowerCase()} now.` : st.perm === 'party' ? `Your party can use this ${B.name.toLowerCase()} now.` : st.perm === 'guild' ? `Your guild can use this ${B.name.toLowerCase()} now, even while you're away.` : `Anyone can use this ${B.name.toLowerCase()} now${B.store.perm ? '' : ' (taking from it is still theft for people outside your party)'}.`, 'info'); }
     if (!storeAccess(c, st)) return c.msg(`${st.owner}'s chest is locked.`, 'bad', 'lock');
     st.inv = st.inv || {}; const allow = id => !B.store.only || B.store.only.includes(id);
-    const theft = () => { const P = st.owner && partyOf(st.owner); if (st.owner && st.owner !== c.name && !B.store.perm && (st.perm || 'all') === 'all' && !(P && P.members.has(c.name)) && c.flagT <= 0) flag(c, `took from ${st.owner}'s ${B.name.toLowerCase()}`); };
+    const theft = () => { const P = st.owner && partyOf(st.owner); if (st.owner && st.owner !== c.name && !B.store.perm && (st.perm || 'all') === 'all' && !(P && P.members.has(c.name)) && !guildmates(st.owner, c.name) && c.flagT <= 0) flag(c, `took from ${st.owner}'s ${B.name.toLowerCase()}`); };
     if (m.op === 'put' || m.op === 'putall') {
       const ids = m.op === 'putall' ? [...new Set(c.inv.filter(Boolean).map(q => q.id).concat(c.carry && c.carry.type === 'log' ? ['log'] : []))].filter(allow) : [m.item]; let moved = 0;
       for (const id of ids) {
@@ -2352,9 +2357,83 @@ function start(opts = {}) {
       super.update(dt);
     }
   }
+  /* ---------------- guilds: a lasting party, kept at a guildstone ----------------
+     Members stay members while offline. A guild's chests can be shared with it, guildmates count as allies
+     (doors, building on each other's land, no theft), and the guild's name shows under each member's name.
+     Everything is managed at the guild's stone: founding, applying, accepting, ranks, leaving. */
+  const GUILD_MAX = 30;
+  let GOF = null;
+  function guildIndex() { if (!GOF) { GOF = new Map(); for (const g of Object.values(W.guilds)) for (const n of g.members) GOF.set(n, g); } return GOF; }
+  function guildOf(name) { return name ? guildIndex().get(name) || null : null; }
+  function guildName(name) { const g = guildOf(name); return g ? g.name : undefined; }
+  function guildmates(a, b) { if (!a || !b) return false; const g = guildOf(a); return !!g && g === guildOf(b); }
+  function guildRole(g, name) { return !g ? 'none' : g.leader === name ? 'leader' : g.officers.includes(name) ? 'officer' : g.members.includes(name) ? 'member' : g.apps.includes(name) ? 'applicant' : 'none'; }
+  /* land you hold: a standing watchtower of yours in this hex, or a fort you lead */
+  function ownsLand(c, x, z) { const h = HEXES.get(S.hexKeyAt(x, z)); if (!h) return false; if (h.main) return h.main !== 'town' && W.forts[h.main] && W.forts[h.main].owner === c.name; const t = towerOf(h.key); return !!(t && t.built && t.owner === c.name); }
+  function guildChanged(names, why) { GOF = null; for (const n of new Set(names)) { const o = settlerOnline(n); if (o) { lookChanged(o); if (why) o.msg(why, 'info', 'guild'); } } }
+  function tellOfficers(g, text) { for (const n of [g.leader, ...g.officers]) { const o = settlerOnline(n); if (o) o.msg(text, 'info', 'guildapp'); } }
+  function guildPanel(c, st) {
+    const g = st.guild ? W.guilds[st.guild] : null, mine = guildOf(c.name);
+    send(c.client, { t: 'guild', stone: st.id, owner: st.owner, me: guildRole(g, c.name), myGuild: mine ? mine.name : '', myLead: !!(mine && mine.leader === c.name && !(mine.stone && W.structs.get(mine.stone))),
+      guild: g ? { name: g.name, leader: g.leader, officers: g.officers, members: g.members.map(n => [n, settlerOnline(n) ? 1 : 0]), apps: g.apps, made: g.made, max: GUILD_MAX } : null });
+  }
+  const cleanGuildName = s => String(s || '').replace(/[^A-Za-z0-9 '\-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 20);
+  function guildOp(c, m) {
+    if (!c.alive) return; const st = W.structs.get(m.stone); if (!st || st.type !== 'guildstone' || !st.built) return; if (Math.hypot(st.x - c.x, st.z - c.z) > st.r + 3) return c.msg('Go to the guildstone to do that.', 'info', 'guild');
+    let g = st.guild ? W.guilds[st.guild] : null; const role = guildRole(g, c.name), who = String(m.name || '');
+    const done = (names, text) => { guildChanged(names, text); guildPanel(c, st); };
+    switch (m.op) {
+      case 'found': {
+        if (g || st.owner !== c.name) return c.msg('Only the owner of an unbound guildstone can found a guild here.', 'info', 'guild'); if (guildOf(c.name)) return c.msg('Leave your guild before founding another.', 'info', 'guild');
+        const name = cleanGuildName(m.gname); if (name.length < 3) return c.msg('A guild name needs at least 3 letters (up to 20).', 'info', 'guild');
+        if (Object.values(W.guilds).some(q => q.name.toLowerCase() === name.toLowerCase())) return c.msg(`There is already a guild called ${name}.`, 'info', 'guild');
+        for (const q of Object.values(W.guilds)) q.apps = q.apps.filter(n => n !== c.name);
+        const id = 'g' + newId(); g = W.guilds[id] = { id, name, leader: c.name, officers: [], members: [c.name], apps: [], stone: st.id, made: Date.now() }; st.guild = id;
+        broadcastMsg(`${c.name} founded the guild ${name}.`, 'info'); ev({ k: 'struct', s: structOut(st) }); return done([c.name]);
+      }
+      case 'bind': {   // a leader whose old stone is gone raises a new one
+        const mine = guildOf(c.name); if (g || st.owner !== c.name || !mine || mine.leader !== c.name) return; if (mine.stone && W.structs.get(mine.stone)) return c.msg('Your guild already has a guildstone.', 'info', 'guild');
+        mine.stone = st.id; st.guild = mine.id; ev({ k: 'struct', s: structOut(st) }); return done(mine.members, `${mine.name} has a new guildstone.`);
+      }
+      case 'apply': {
+        if (!g) return; if (guildOf(c.name)) return c.msg('You are already in a guild.', 'info', 'guild'); if (g.apps.includes(c.name)) return guildPanel(c, st);
+        if (g.apps.length >= 20) return c.msg('This guild has too many applications waiting. Try again later.', 'info', 'guild');
+        g.apps.push(c.name); tellOfficers(g, `${c.name} applied to join ${g.name}. Answer at your guildstone.`); c.msg(`You applied to ${g.name}. An officer will answer at the guildstone.`, 'good', 'guild'); return guildPanel(c, st);
+      }
+      case 'cancel': if (g) { g.apps = g.apps.filter(n => n !== c.name); } return guildPanel(c, st);
+      case 'accept': case 'deny': {
+        if (role !== 'leader' && role !== 'officer') return; if (!g.apps.includes(who)) return guildPanel(c, st); g.apps = g.apps.filter(n => n !== who);
+        if (m.op === 'deny') { const o = settlerOnline(who); if (o) o.msg(`${g.name} turned down your application.`, 'bad', 'guild'); return guildPanel(c, st); }
+        if (guildOf(who)) { c.msg(`${who} has joined another guild since.`, 'info', 'guild'); return guildPanel(c, st); } if (g.members.length >= GUILD_MAX) return c.msg(`The guild is full (${GUILD_MAX}).`, 'info', 'guild');
+        g.members.push(who); for (const q of Object.values(W.guilds)) q.apps = q.apps.filter(n => n !== who); tellOfficers(g, `${who} joined ${g.name}.`); return done([who], `You are now a member of ${g.name}.`);
+      }
+      case 'kick': {
+        if (!g || who === c.name || !g.members.includes(who)) return; const tr = guildRole(g, who);
+        if (!(role === 'leader' || (role === 'officer' && tr === 'member'))) return c.msg('Only the leader can remove officers.', 'info', 'guild');
+        g.members = g.members.filter(n => n !== who); g.officers = g.officers.filter(n => n !== who); return done([who], `You were removed from ${g.name}.`);
+      }
+      case 'promote': case 'demote': {
+        if (role !== 'leader' || !g.members.includes(who) || who === c.name) return;
+        if (m.op === 'promote') { if (!g.officers.includes(who)) g.officers.push(who); } else g.officers = g.officers.filter(n => n !== who);
+        return done([who], m.op === 'promote' ? `You are now an officer of ${g.name}.` : `You are no longer an officer of ${g.name}.`);
+      }
+      case 'lead': {
+        if (role !== 'leader' || !g.members.includes(who) || who === c.name) return; g.leader = who; g.officers = g.officers.filter(n => n !== who); if (!g.officers.includes(c.name)) g.officers.push(c.name);
+        return done(g.members, `${who} now leads ${g.name}.`);
+      }
+      case 'leave': {
+        if (!g || !g.members.includes(c.name)) return; g.members = g.members.filter(n => n !== c.name); g.officers = g.officers.filter(n => n !== c.name);
+        if (!g.members.length) { const stn = W.structs.get(g.stone); if (stn) { stn.guild = null; ev({ k: 'struct', s: structOut(stn) }); } delete W.guilds[g.id]; broadcastMsg(`The guild ${g.name} is no more.`, 'info'); return done([c.name], `You left ${g.name}.`); }
+        if (g.leader === c.name) g.leader = g.officers[0] || g.members[0]; return done([c.name, g.leader], `${c.name} left ${g.name}.`);
+      }
+      case 'disband': {
+        if (role !== 'leader') return; const names = g.members.slice(); delete W.guilds[g.id]; st.guild = null; ev({ k: 'struct', s: structOut(st) }); broadcastMsg(`${c.name} disbanded the guild ${g.name}.`, 'info'); return done(names, `${g.name} was disbanded.`);
+      }
+    }
+  }
   /* ---------------- territory: hex claims through watchtowers ---------------- */
   const HEXES = new Map();
-  const sameSide = (a, b) => { if (!a || !b) return false; if (a === b) return true; const P = partyOf(a); return !!(P && P.members.has(b)); };
+  const sameSide = (a, b) => { if (!a || !b) return false; if (a === b) return true; const P = partyOf(a); return !!(P && P.members.has(b)) || guildmates(a, b); };
   const towerOf = key => { const h = HEXES.get(key); const st = h && h.towerId && W.structs.get(h.towerId); return st || null; };
   /* who may build at x,z: the lord of a fort in its hex, the holder of a standing watchtower (and their party), nobody on the starter town's grounds */
   function claimBlocks(c, type, x, z) {
@@ -2879,6 +2958,7 @@ function start(opts = {}) {
     if (m.t === 'bed') { bedOp(c, m); return; }
     if (m.t === 'town') { fortOp(c, m); return; }
     if (m.t === 'tower') { towerOp(c, m); return; }
+    if (m.t === 'guild') { guildOp(c, m); return; }
     if (m.t === 'shop') { shopOp(c, m); return; }
     if (m.t === 'lvl') { const c = W.chars.get(cl.charId); if (c && c.alive) lvlOp(c, m); return; }
     if (m.t === 'abil') { const c = W.chars.get(cl.charId); if (c && c.prog && [0, 1, 2].includes(m.slot)) useAbility(c, m.slot); return; }

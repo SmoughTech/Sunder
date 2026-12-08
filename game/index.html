@@ -5122,9 +5122,8 @@ const UI = {
     { const c = me(), p = c && (Net.localY || 0) < GH(c.pos.x, c.pos.z) + 1.5 && Pens.at(c.pos.x, c.pos.z, 1.4); if (p) return this.openStore(p.id); }
     if (this.promptFire) return this.openFire(this.promptFire);
     if (this.promptStore) return this.openStore(this.promptStore);
-    if (this.lootOpen) return this.closeLoot();
     { const c = me(); if (c && Portals.nearest(c.pos.x, c.pos.z, 1.8)) return queueAction('use', 1); }
-    { const c = me(); if (c && c.state === 'active' && !Net.mountId && this.lootItems().some(i => i.type === 'bag' && Math.hypot(i.obj.position.x - c.pos.x, i.obj.position.z - c.pos.z) < 1.9)) return this.openLoot(); }
+    // bags are looted with E only, so F still works doors, gates and fires with bags lying around
     queueAction('use', 1);
   },
   lastE: 0,

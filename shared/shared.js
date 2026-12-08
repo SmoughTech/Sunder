@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 53;
+  const PROTOCOL = 54;
   const INV_SIZE = 24;
   const HALF = 500;           // world is 1000 x 1000 m
   const TC = { x: -380, z: 380 };   // the starter town, in the south-west corner
@@ -705,7 +705,7 @@
     if (TOWERS[type]) return towerBoxes(type, x, z, rot);   // towers turn in quarter steps and lay out their own boxes
     if (PENS[type]) return penBoxes(type, x, z, rot);
     if (BUILDS[type] && BUILDS[type].prefab) { const P = PREFABS[BUILDS[type].prefab], hw = P.w * GRID / 2, hd = P.d * GRID / 2; return rotBoxes([{ x0: -hw, x1: hw, z0: -hd, z1: hd, h: 0.22, kind: 'floor' }], x, z, rot); }
-    if (type === 'house_roof') { const w = (ext && ext.hw) || 1, d = (ext && ext.hd) || 1, hw = w * GRID / 2, hd = d * GRID / 2; return rotBoxes([{ x0: -hw - 0.11, x1: hw + 0.11, z0: -hd - 0.11, z1: hd + 0.11, h: 0.3, kind: 'roof', lift: WALL_H, high: true }], x, z, rot).map(b => Object.assign(b, { lift: WALL_H })); }
+    if (type === 'house_roof') { const w = (ext && ext.hw) || 1, d = (ext && ext.hd) || 1, hw = w * GRID / 2, hd = d * GRID / 2, under = [x, z, rot, hw + 0.3, hd + 0.3]; return rotBoxes([{ x0: -hw - 0.11, x1: hw + 0.11, z0: -hd - 0.11, z1: hd + 0.11, h: 0.3, kind: 'roof', lift: WALL_H, high: true }], x, z, rot).map(b => Object.assign(b, { lift: WALL_H, under })); }
     if (Math.abs(Math.sin(2 * rot)) > 0.02) { const L = pieceBoxes0(type, 0, 0, 0, ext); const R = rotBoxes(L, x, z, rot); if (ext && ext.ins && (shp === 'bigpal' || shp === 'bgate')) for (const b of R) b.inN = [+(ext.ins * Math.sin(rot)).toFixed(3), +(ext.ins * Math.cos(rot)).toFixed(3)]; return R; }
     const al = Math.abs(Math.sin(rot || 0)) < 0.5, H = GRID / 2;
     const seg = (a0, a1, t, h, kind, door) => { const o = al ? { x0: x + a0, x1: x + a1, z0: z - t, z1: z + t } : { x0: x - t, x1: x + t, z0: z + a0, z1: z + a1 }; o.h = h; o.kind = kind; if (door) o.door = true; return o; };
@@ -827,6 +827,7 @@
       if (o.x0 !== undefined) {
         mode = climbMode(o); if (!mode) continue; top = boxTop(o);
         const inX = x >= o.x0 && x <= o.x1, inZ = z >= o.z0 && z <= o.z1; if (o.kind === 'roof' && x > o.x0 - 0.05 && x < o.x1 + 0.05 && z > o.z0 - 0.05 && z < o.z1 + 0.05) continue;
+        if (o.under) { const [ux, uz, ur, uw, ud] = o.under, c = Math.cos(ur), sn = Math.sin(ur), lx = (x - ux) * c - (z - uz) * sn, lz = (x - ux) * sn + (z - uz) * c; if (Math.abs(lx) < uw && Math.abs(lz) < ud) continue; }   // from inside a house you can't climb up through its roof
         ex = cl01(x, o.x0, o.x1); ez = cl01(z, o.z0, o.z1); d = Math.hypot(ex - x, ez - z); if (d > CLIMB.reach) continue;
         let xf = !inX && (inZ || Math.abs(ex - x) >= Math.abs(ez - z));
         if (xf) { dx = x < o.x0 ? 1 : -1; dz = 0; depth = o.x1 - o.x0; latC = [o.z0, o.z1]; } else { dx = 0; dz = z < o.z0 ? 1 : -1; depth = o.z1 - o.z0; latC = [o.x0, o.x1]; }
@@ -1129,22 +1130,22 @@
   /* ready-made houses: one site builds the whole thing from ordinary pieces (so doors, windows, bedrooms and settlers all work as usual).
      Plans are in the house's own space: u across (w cells), v deep (d cells), the front with the door at v = d; furniture in metres from the centre */
   const PREFABS = {
-    cabin: { w: 2, d: 2, mat: 'log', roof: 'shed', door: 1, furn: [['bed', -1.6, -1.25, 0], ['nightstand', -0.85, -1.95, 0], ['rug', 0.15, 0.2, Math.PI / 2], ['table', -1.35, 1.25, 0], ['chair', -0.45, 1.3, -Math.PI / 2], ['lamp_stand', 1.85, -1.85, 0]] },
-    cottage: { w: 2, d: 3, mat: 'log', roof: 'gable', door: 1, furn: [['bed', -1.6, -2.45, 0], ['nightstand', -0.85, -3.15, 0], ['rug', 0.1, -0.6, 0], ['table', -1.3, 1.6, 0], ['chair', -0.4, 1.65, -Math.PI / 2], ['bench', -1.3, 2.55, 0], ['lamp_stand', 1.85, -3.05, 0], ['candle_stand', -1.95, 0.4, 0]] },
-    brick_house: { w: 3, d: 2, mat: 'brick', roof: 'gable', door: 1, furn: [['bed', -2.8, -1.25, 0], ['nightstand', -2.05, -1.95, 0], ['wardrobe', 3.25, -0.6, -Math.PI / 2], ['bookshelf', 0.3, -2.05, 0], ['rug', -0.2, 0.1, Math.PI / 2], ['table', -2.4, 1.25, 0], ['chair', -1.5, 1.3, -Math.PI / 2], ['lamp_stand', 3.15, -2.0, 0], ['candle_stand', 2.0, 1.95, 0]] }
+    cabin: { w: 2, d: 2, mat: 'log', roof: 'shed', door: 1, furn: [['bed', -1.6, -1.25, Math.PI], ['nightstand', -0.85, -1.95, 0], ['rug', 0.15, 0.2, Math.PI / 2], ['table', -1.35, 1.25, 0], ['chair', -0.45, 1.3, -Math.PI / 2], ['lamp_stand', 1.85, -1.85, 0]] },
+    cottage: { w: 2, d: 3, mat: 'log', roof: 'gable', door: 1, furn: [['bed', -1.6, -2.45, Math.PI], ['nightstand', -0.85, -3.15, 0], ['rug', 0.1, -0.6, 0], ['table', -1.3, 1.6, 0], ['chair', -0.4, 1.65, -Math.PI / 2], ['bench', -1.3, 2.55, 0], ['lamp_stand', 1.85, -3.05, 0], ['candle_stand', -1.95, 0.4, 0]] },
+    brick_house: { w: 3, d: 2, mat: 'brick', roof: 'gable', door: 1, furn: [['bed', -2.8, -1.25, Math.PI], ['nightstand', -2.05, -1.95, 0], ['wardrobe', 3.25, -0.6, -Math.PI / 2], ['bookshelf', 0.3, -2.05, 0], ['rug', -0.2, 0.1, Math.PI / 2], ['table', -2.4, 1.25, 0], ['chair', -1.5, 1.3, -Math.PI / 2], ['lamp_stand', 3.15, -2.0, 0], ['candle_stand', 2.0, 1.95, 0]] }
   };
   const PREFAB_K = 0.9;   // a kit costs 90% of building the pieces one by one
   function prefabPlan(key) {
     const P = PREFABS[key], M = P.mat === 'brick' ? 'brick' : 'log', edges = [];
     for (let u = 0; u < P.w; u++) { edges.push({ u, v: P.d, o: 'h', kind: u === P.door ? 'doorway' : 'window' }); edges.push({ u, v: 0, o: 'h', kind: P.w >= 3 && u === 1 ? 'window' : 'wall' }); }
     for (let v = 0; v < P.d; v++) for (const u of [0, P.w]) edges.push({ u, v, o: 'v', kind: v === Math.floor(P.d / 2) ? 'window' : 'wall' });
-    for (const e of edges) e.type = M + '_' + e.kind;
+    for (const e of edges) { e.type = M + '_' + e.kind; e.flip = (e.o === 'h' && e.v === 0) || (e.o === 'v' && e.u === 0); }
     const hw = P.w * GRID / 2, hd = P.d * GRID / 2, doorX = (P.door + 0.5) * GRID - hw;
     return { P, floor: M + '_floor', roofMat: M === 'brick' ? 'tile' : 'thatch', edges, hw, hd, doorX, sign: { lx: doorX + 0.95, lz: hd + 0.4, rot: 0 } };
   }
   for (const [k, B] of Object.entries(BUILDS)) if (B.prefab) {   // the kit's price: every piece and piece of furniture, less 10%
     const L = prefabPlan(B.prefab), n = {}, add = (t, m = 1) => { for (const [i, q] of Object.entries(BUILDS[t].needs)) n[i] = (n[i] || 0) + q * m; };
-    add(L.floor, L.P.w * L.P.d); for (const e of L.edges) add(e.type); add(L.roofMat === 'tile' ? 'tile_roof' : 'log_roof', L.P.w * L.P.d); for (const f of L.P.furn) add(f[0]); add('settle_sign');
+    add(L.floor, L.P.w * L.P.d); for (const e of L.edges) add(e.type); add(L.roofMat === 'tile' ? 'tile_roof' : 'log_roof', L.P.w * L.P.d); for (const f of L.P.furn) add(f[0]); add('settle_sign'); add('log_steps');
     for (const i in n) n[i] = Math.max(1, Math.round(n[i] * PREFAB_K)); B.needs = n; }
   // where a house goes: its frame puts floor square (0,0) in the right place for a house centred on x,z facing rot
   function prefabFrame(type, x, z, rot, id) { const L = prefabPlan(BUILDS[type].prefab), c = Math.cos(rot), s = Math.sin(rot), lx = GRID / 2 - L.hw, lz = GRID / 2 - L.hd; return newFrame(id || 'F0', x + lx * c + lz * s, z - lx * s + lz * c, rot); }

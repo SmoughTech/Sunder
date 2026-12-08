@@ -195,6 +195,10 @@ function start(opts = {}) {
       for (const i of d.items) { const it = spawnItem(i.type, i.x, i.y, i.z, 0, 0, 0, i.id, true, true); it.ry = i.ry || 0; if (i.wood) it.wood = i.wood; if (i.ttl) it.exp = W.clock + i.ttl; if (i.inv) { it.inv = i.inv; it.owner = i.owner; it.ownerName = i.ownerName; it.ownerFlagged = i.ownerFlagged; } if (i.type === 'bag') { it.life = BAG_LIFE; it.born = W.clock - (BAG_LIFE - Math.min(BAG_LIFE, i.left || BAG_LIFE)); } }
       if (d.plants) loadPlants(d.plants, true); else loadPlants(S.genWorld(W.seed).plants);
       if (d.structs) for (const st of d.structs) { if (st.arriveAt) st.arriveAt += W.clock; if (st.upLeft) { st.upAt = W.clock + st.upLeft; delete st.upLeft; } if (st.settlers) for (const r of st.settlers) r.id = 0; addStruct(st); }
+      // windows built before shutters faced outward: turn any whose shutters sit on the floor side
+      for (const st of W.structs.values()) { if (!BUILDS[st.type] || BUILDS[st.type].shape !== 'window' || !st.slot) continue; const k = st.slot.indexOf('|'), F = k < 0 ? S.FRAME0 : (st.frame || S.FRAME0), loc = k < 0 ? st.slot : st.slot.slice(k + 1), p = loc.split(':'); if (p[0] !== 'e') continue;
+        const sn = p[3] === 'h' ? { o: 'h', ci: +p[1], j: +p[2], frame: F } : { o: 'v', i: +p[1], cj: +p[2], frame: F }, ef = S.edgeFloors(sn, [...W.structs.values()]), base = (p[3] === 'h' ? 0 : Math.PI / 2) + F.a, flipped = Math.abs(Math.sin(((st.rot || 0) - base) / 2)) > 0.5;
+        const want = ef[1] && !ef[0]; if (want !== flipped) st.rot = +(base + (want ? Math.PI : 0)).toFixed(4); }
       W.forts = freshForts(); for (const id in d.forts || {}) if (W.forts[id]) Object.assign(W.forts[id], d.forts[id]); W.beds = d.beds || {}; W.graves = {}; { const best = {}; for (const it of W.items.values()) if (it.type === 'bag' && it.owner && !it.chest && (!best[it.owner] || (it.born || 0) > (best[it.owner].born || 0))) best[it.owner] = it; for (const n in best) W.graves[n] = best[n].id; }
       setupTown();
       for (const pt of d.pets || []) { const a = spawnAnimal(pt.sp, pt.x, pt.z, pt.owner, { sex: pt.sex, ag: pt.ag, name: pt.name }); if (a) { a.hp = Math.min(a.maxHp, pt.hp || a.maxHp); a.ai.follow = pt.follow !== false; } }
@@ -1249,6 +1253,7 @@ function start(opts = {}) {
         // the building next to it sets the grid; a building's first floor may sit at any angle (its own new grid)
         let F = S.frameNear(x, z, W.structs.values()); if (!F) F = B.piece === 'cell' && m.free ? S.newFrame('F' + newId(), x, z, rot) : S.FRAME0;
         const sn = S.snapPiece(m.type, x, z, m.lock === 'x' || m.lock === 'z' ? m.lock : '', F); x = sn.x; z = sn.z; rot = sn.rot; slot = sn.slot; frame = F.id ? F : null;
+        if (B.shape === 'window') { const ef = S.edgeFloors(sn, [...W.structs.values()]); if (ef[1] && !ef[0]) rot = +(rot + Math.PI).toFixed(4); }   // shutters go on the side away from the floor (outside)
         if (B.shape === 'steps') { const pl = S.stepsPlan(sn, W.structs.values()); if (!pl.ok) return c.msg(pl.why, 'info'); x = pl.x; z = pl.z; rot = pl.rot; slot = pl.slot; ext.steps = pl.steps; }
         if (B.shape === 'bigpal' || B.shape === 'bgate') ext.ins = (c.x - x) * Math.sin(rot) + (c.z - z) * Math.cos(rot) >= 0 ? 1 : -1;   // the side you build it from is the inside
         for (const st of W.structs.values()) if (st.slot === slot) return c.msg('Something is already built there.', 'info');
@@ -2484,7 +2489,9 @@ function start(opts = {}) {
     const mkP = (type, lx, lz, prot, slot, extra) => { const [wx, wz] = S.toWorld(F, lx, lz); const st = addStruct(Object.assign({ type, x: +wx.toFixed(3), z: +wz.toFixed(3), y, rot: +(prot + F.a).toFixed(4), owner, built: true, frame: F, slot: slot ? pre + slot : undefined }, extra || {})); made.push(st); return st; };
     for (let u = 0; u < P.w; u++) for (let v = 0; v < P.d; v++) { const [wx, wz] = S.toWorld(F, (u + 0.5) * G, (v + 0.5) * G); let lo = 1e9; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) lo = Math.min(lo, S.terrainH(wx + a * G * 0.45 * Math.cos(F.a) + b * G * 0.45 * Math.sin(F.a), wz - a * G * 0.45 * Math.sin(F.a) + b * G * 0.45 * Math.cos(F.a)));
       mkP(L.floor, (u + 0.5) * G, (v + 0.5) * G, 0, 'f:' + u + ':' + v, { fd: +Math.max(0, y - lo).toFixed(2) }); }
-    for (const e of L.edges) { if (e.o === 'h') mkP(e.type, (e.u + 0.5) * G, e.v * G, 0, 'e:' + e.u + ':' + e.v + ':h'); else mkP(e.type, e.u * G, (e.v + 0.5) * G, Math.PI / 2, 'e:' + e.u + ':' + e.v + ':v'); }
+    for (const e of L.edges) { const fl = e.flip ? Math.PI : 0; if (e.o === 'h') mkP(e.type, (e.u + 0.5) * G, e.v * G, fl, 'e:' + e.u + ':' + e.v + ':h'); else mkP(e.type, e.u * G, (e.v + 0.5) * G, Math.PI / 2 + fl, 'e:' + e.u + ':' + e.v + ':v'); }
+    { const de = L.edges.find(e => e.kind === 'doorway'), [px, pz] = S.toWorld(F, (de.u + 0.5) * G, de.v * G + 0.2), sn = S.snapPiece('log_steps', px, pz, 'x', F), pl = S.stepsPlan(sn, W.structs.values());   // steps down from the door
+      if (pl.ok) made.push(addStruct({ type: 'log_steps', x: pl.x, z: pl.z, rot: pl.rot, slot: pl.slot, steps: pl.steps, y: pl.steps.top, owner, built: true, frame: F })); }
     const ctr = [P.w * G / 2, P.d * G / 2]; mkP('house_roof', ctr[0], ctr[1], 0, 'R', { hw: P.w, hd: P.d, style: P.roof, rmat: L.roofMat });
     let bed = null; for (const [t, fx, fz, fr] of P.furn) { const st = mkP(t, ctr[0] + fx, ctr[1] + fz, fr, null, { y: +(y + 0.22).toFixed(2) }); if (t === 'bed') { bed = st; addPieceBoxes(st); } }
     const sg = mkP('settle_sign', ctr[0] + L.sign.lx, ctr[1] + L.sign.lz, L.sign.rot, null, { y: undefined }); sg.y = S.terrainH(sg.x, sg.z); if (bed) sg.bed = bed.id; sg.open = false;

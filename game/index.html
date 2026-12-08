@@ -4080,20 +4080,22 @@ const PEN_FOOD_COL = { kennel: 0x8a2a24, lion_den: 0x8a2a24, rabbit_hutch: 0xe07
    Gable ends are stacked boards; the eaves overhang the walls */
 function houseRoof(g, W, D, style, rm, M, y0) {
   const G = SH.GRID, hw = W * G / 2, hd = D * G / 2, top = (y0 || 0) + SH.WALL_H, tile = rm === 'tile', cov = M(tile ? 0xa04a30 : 0xc0a060), cov2 = M(tile ? 0x8a3a26 : 0xa88a4a), wood = M(0x5a3e26), board = M(0x7a5838), R = (geo, mt, x, y, z) => { const o = mk(geo, mt, x, y, z); o.receiveShadow = true; g.add(o); return o; };
-  const ov = 0.4, th = tile ? 0.1 : 0.24;
+  const ov = 0.25, th = tile ? 0.1 : 0.2, WT = 0.15;   // eaves overhang the outer face of the walls (walls are 0.3 thick)
   if (style === 'shed') {   // high at the back, low at the front
     const rise = 1.1, run = 2 * hd + 2 * ov, len = Math.hypot(run, rise), a = Math.atan2(rise, run), yAt = zz => top + rise * (hd + ov - zz) / run;
     const sl = R(box(2 * hw + 2 * ov, th, len), cov, 0, top + rise / 2 + th / 2, 0); sl.rotation.x = a;
     for (let k = 1; k < 5; k++) { const zz = -hd - ov + run * k / 5, r = R(box(2 * hw + 2 * ov + 0.02, 0.04, 0.08), cov2, 0, yAt(zz) + th + 0.01, zz); r.rotation.x = a; }
-    for (const sx of [-1, 1]) for (let k = 0; k < 8; k++) { const zc = -hd + 2 * hd * (k + 0.5) / 8, h = yAt(zc) - top + 0.35; R(box(0.14, h, 2 * hd / 8 + 0.01), board, sx * (hw - 0.04), top - 0.35 + h / 2, zc); }
-    const hb = yAt(-hd) - top + 0.35; R(box(2 * hw, hb, 0.14), board, 0, top - 0.35 + hb / 2, -hd + 0.04);   // the tall back wall under the high eave
+    for (const sx of [-1, 1]) for (let k = 0; k < 10; k++) { const zc = -hd - WT + (2 * hd + 2 * WT) * (k + 0.5) / 10, h = yAt(zc) - top + 0.3; R(box(0.14, h, (2 * hd + 2 * WT) / 10 + 0.01), board, sx * (hw + WT - 0.07), top - 0.3 + h / 2, zc); }
+    const hb = yAt(-hd - WT) - top + 0.3; R(box(2 * hw + 2 * WT, hb, 0.14), board, 0, top - 0.3 + hb / 2, -hd - WT + 0.07);   // the tall back wall under the high eave
     R(box(2 * hw + 2 * ov, 0.18, 0.12), wood, 0, yAt(hd + ov) + 0.02, hd + ov); R(box(2 * hw + 2 * ov, 0.18, 0.12), wood, 0, yAt(-hd - ov) + 0.02, -hd - ov); return; }
   const alongX = W >= D, half = (alongX ? hd : hw) + ov, L = (alongX ? hw : hd) * 2 + 2 * ov, rise = tile ? 1.35 : 1.7, sl = Math.hypot(half, rise), a = Math.atan2(rise, half);
   for (const sd of [-1, 1]) { const p = alongX ? R(box(L, th, sl), cov, 0, top + rise / 2 + th / 2, sd * half / 2) : R(box(sl, th, L), cov, sd * half / 2, top + rise / 2 + th / 2, 0); if (alongX) p.rotation.x = sd * a; else p.rotation.z = -sd * a;
     for (let k = 1; k < (tile ? 7 : 4); k++) { const t = k / (tile ? 7 : 4), off = half * t, yy = top + rise * (1 - t) + th + 0.012; const r = alongX ? R(box(L + 0.02, 0.035, 0.1), cov2, 0, yy, sd * off) : R(box(0.1, 0.035, L + 0.02), cov2, sd * off, yy, 0); if (alongX) r.rotation.x = sd * a; else r.rotation.z = -sd * a; } }
   R(alongX ? box(L + 0.1, 0.16, 0.22) : box(0.22, 0.16, L + 0.1), cov2, 0, top + rise + th * 0.6, 0);   // ridge cap
-  const n = 11, inner = alongX ? hd : hw; for (const e of [-1, 1]) for (let k = 0; k < n; k++) { const t = (k + 0.5) / n, w = 2 * inner * (1 - t), y = top + rise * (inner / half) * t; if (w < 0.1) continue; const pos = e * ((alongX ? hw : hd) - 0.06);
-    R(alongX ? box(0.12, rise * (inner / half) / n + 0.01, w) : box(w, rise * (inner / half) / n + 0.01, 0.12), board, alongX ? pos : 0, y, alongX ? 0 : pos); }
+  for (const e of [-1, 1]) { const pos = e * ((alongX ? hw : hd) + WT - 0.07), sz = rise / 1.5, t = new THREE.Mesh(cyl(1, 1, 1, 3), board); t.castShadow = t.receiveShadow = true; t.scale.set(half / 0.866, 0.14, sz); t.rotation.x = -Math.PI / 2;
+    const gg = new THREE.Group(); gg.add(t); t.position.set(0, 0, 0); gg.position.set(alongX ? pos : 0, top + 0.5 * sz - 0.02, alongX ? 0 : pos); if (alongX) gg.rotation.y = Math.PI / 2; g.add(gg);
+    if (alongX) R(box(0.16, 0.42, 2 * hd + 2 * WT), wood, pos, top - 0.13, 0); else R(box(2 * hw + 2 * WT, 0.42, 0.16), wood, 0, top - 0.13, pos); }   // a wall plate closing the gap between the top log and the gable
+  for (const sd of [-1, 1]) { const pos = sd * ((alongX ? hd : hw) + WT - 0.07); if (alongX) R(box(2 * hw + 2 * WT, 0.42, 0.16), wood, 0, top - 0.11, pos); else R(box(0.16, 0.42, 2 * hd + 2 * WT), wood, pos, top - 0.11, 0); }   // and under the eaves
   for (const e of [-1, 1]) { const pos = e * ((alongX ? hw : hd) + ov - 0.04); for (const sd of [-1, 1]) { const b = alongX ? R(box(0.08, 0.16, sl), wood, pos, top + rise / 2 + th, sd * half / 2) : R(box(sl, 0.16, 0.08), wood, sd * half / 2, top + rise / 2 + th, pos); if (alongX) b.rotation.x = sd * a; else b.rotation.z = -sd * a; } }
 }
 /* the ghost and construction site of a ready-made house: floor, walls with the door and windows cut out, the roof and the furniture as blocks */

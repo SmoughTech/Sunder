@@ -127,7 +127,7 @@ function start(opts = {}) {
       for (const t of [...W.trees.values()]) if (Math.abs(t.x - st.x) < 4 && Math.hypot(t.x - st.x, t.z - st.z) < 3.2) W.trees.delete(t.id); for (const r of [...W.rocks.values()]) if (Math.abs(r.x - st.x) < 5 && Math.hypot(r.x - st.x, r.z - st.z) < 3.5) W.rocks.delete(r.id); }
     W.roles = [];
     let hi = 0; const homes = TOWN.houses.filter(h => h.kind === 'house');
-    for (let i = 0; i < 5; i++) W.roles.push({ role: 'civ', home: homes[i % homes.length], job: i < 1 ? 'smith' : i < 3 ? 'trader' : 'folk', id: 0, respawnAt: 0 });
+    for (let i = 0; i < 6; i++) W.roles.push({ role: 'civ', home: homes[i % homes.length], job: i < 1 ? 'smith' : i < 3 ? 'trader' : i < 5 ? 'folk' : 'vendor', id: 0, respawnAt: 0 });
     // the starter town keeps its own watch: a guard inside each gate and two walking the plaza and the ring; they come back whatever happens
     for (let g = 0; g < 4; g++) W.roles.push({ role: 'guard', post: TOWN.posts[g * 2 + (g % 2)], id: 0, respawnAt: 0 });
     W.roles.push({ role: 'guard', route: TOWN.patrols[0], id: 0, respawnAt: 0 }, { role: 'guard', route: TOWN.patrols[1], id: 0, respawnAt: 0 });
@@ -250,7 +250,7 @@ function start(opts = {}) {
     hasShield() { return !!(this.equip.off && /^shield/.test(this.equip.off) && this.hasHand('L') && !(this.wid && this.w.twoH)); }
     spend(n) { this.sta = Math.max(0, this.sta - n); this.staDelay = STA.delay; }
     armor() { const a = { head: 0, torso: 0, arms: 0, legs: 0 }; for (const s in this.equip) { const id = this.equip[s]; const d = id && ITEMS[id]; if (d && d.armor) { const kk = S.armorK(this.race, s); for (const k in d.armor) a[k] += d.armor[k] * kk; } } for (const k in a) a[k] = Math.min(0.85, a[k]); return a; }
-    lookOut() { return { k: 'look', id: this.id, x: Math.round(this.x * 100) / 100, z: Math.round(this.z * 100) / 100, name: this.name, kind: this.kind, team: this.team, app: this.app, equip: this.equip, missing: [...this.missing], st: this.state, sp: this.sp || undefined, owner: this.owner || undefined, job: this.settle ? this.settle.rec.job : undefined, comp: this.companion || undefined, recruit: this.ai instanceof TownCivAI ? 1 : undefined, jeweler: this.ai instanceof TownCivAI && this.ai.role.job === 'trader' ? 1 : undefined, home: this.settle ? this.settle.owner : undefined, boss: this.dunBoss ? 1 : undefined, guild: this.kind === 'player' ? guildName(this.name) : undefined }; }
+    lookOut() { return { k: 'look', id: this.id, x: Math.round(this.x * 100) / 100, z: Math.round(this.z * 100) / 100, name: this.name, kind: this.kind, team: this.team, app: this.app, equip: this.equip, missing: [...this.missing], st: this.state, sp: this.sp || undefined, owner: this.owner || undefined, job: this.settle ? this.settle.rec.job : undefined, comp: this.companion || undefined, recruit: this.ai instanceof TownCivAI ? 1 : undefined, jeweler: this.ai instanceof TownCivAI && this.ai.role.job === 'trader' ? 1 : undefined, vendor: this.vendor || undefined, home: this.settle ? this.settle.owner : undefined, boss: this.dunBoss ? 1 : undefined, guild: this.kind === 'player' ? guildName(this.name) : undefined }; }
     msg(text, cls, key) { if (!this.client) return; if (key) { const t = W.clock; if (this.lastMsg[key] && t - this.lastMsg[key] < 2) return; this.lastMsg[key] = t; } send(this.client, { t: 'msg', text, cls: cls || 'info' }); }
   }
   function lookChanged(c) { ev(c.lookOut()); c.youDirty = true; }
@@ -892,7 +892,7 @@ function start(opts = {}) {
       if (st.type === 'farm_plot') { const d = Math.hypot(c.x - clamp(c.x, st.x - 0.6, st.x + 0.6), c.z - clamp(c.z, st.z - 0.6, st.z + 0.6)) + Math.hypot(st.x - c.x, st.z - c.z) * 0.05; if (d < 0.9) L.push({ k: 'plot', o: st, d: d + 0.3 }); }
       if (st.type === 'bed') { const b = st.boxes[0]; const d = Math.hypot(c.x - clamp(c.x, b.x0, b.x1), c.z - clamp(c.z, b.z0, b.z1)); if (d < 1.1) L.push({ k: 'bed', o: st, d }); }
     }
-    for (const a of W.chars.values()) { if (!a.alive || a.state !== 'active' || a === c) continue; const d = Math.hypot(a.x - c.x, a.z - c.z) - 0.3; if (d >= 1.4) continue; if (a.companion === c.name) L.push({ k: 'companion', o: a, d: d + 0.2 }); else if (a.ai instanceof TownCivAI && a.ai.role.job === 'trader' && !a.ai.inside) L.push({ k: 'jeweler', o: a, d: d + 0.2 }); }
+    for (const a of W.chars.values()) { if (!a.alive || a.state !== 'active' || a === c) continue; const d = Math.hypot(a.x - c.x, a.z - c.z) - 0.3; if (d >= 1.4) continue; if (a.companion === c.name) L.push({ k: 'companion', o: a, d: d + 0.2 }); else if (a.ai instanceof TownCivAI && a.ai.role.job === 'trader' && !a.ai.inside) L.push({ k: 'jeweler', o: a, d: d + 0.2 }); else if (a.vendor && !(a.ai && a.ai.inside)) L.push({ k: 'vendor', o: a, d: d + 0.2 }); }
     if (!c.wagon) { const w = wagonAt(c.x, c.z, 1.1); if (w) { const p = w.puller && W.chars.get(w.puller); if (!p || p.sp) { const [tx, tz] = tongueOf(w); L.push({ k: 'wagon', o: w, d: Math.hypot(tx - c.x, tz - c.z) - 0.3 }); } } }
     for (const a of W.chars.values()) { if (!a.settle || !a.alive || a.state !== 'active' || a.sleep) continue; const d = Math.hypot(a.x - c.x, a.z - c.z) - 0.3; if (d < 1.4) L.push({ k: 'settler', o: a, d: d + 0.2 }); }
     for (const a of W.chars.values()) { if (!a.sp || !a.alive || a.state !== 'active') continue; const d = Math.hypot(a.x - c.x, a.z - c.z) - a.rad; if (d < 1.7) L.push({ k: 'animal', o: a, d: d + 0.15 }); }
@@ -930,6 +930,7 @@ function start(opts = {}) {
     if (T.k === 'saw_load') { if (!mayUse(c, T.o)) return c.msg('That is not yours to use.', 'info'); const r = RECIPES.find(x => x.id === 'plank'); T.o.log = c.carry.wood || 'oak'; placeOrder(c, r, S.workOf(r)); return startWork(c, T.o); }
     if (T.k === 'settler') return settlerUse(c, T.o);
     if (T.k === 'jeweler') return shopOpen(c, T.o);
+    if (T.k === 'vendor') { c.shopId = T.o.id; return send(c.client, vendorOut(c, T.o)); }
     if (T.k === 'companion') { const ai = T.o.ai; ai.stay = !ai.stay; return c.msg(ai.stay ? `${T.o.name} will wait here.` : `${T.o.name} follows you.`, 'info'); }
     const it = T.o;
     if (it.type.startsWith('carcass_')) {
@@ -1596,7 +1597,7 @@ function start(opts = {}) {
     pickTarget() {
       const h = this.role.home; if (isNight()) return { x: h.doorPt[0], z: h.doorPt[1] };
       if (this.role.job === 'smith' && Math.random() < 0.7) { const an = TOWN.publicStructs.find(p => p.type === 'anvil'); return { x: an.x + 0.9 + rand(-0.3, 0.3), z: an.z + rand(-0.6, 0.6) }; }
-      if (this.role.job === 'trader' && Math.random() < 0.7) { const SL = TOWN.props.filter(p => p.kind === 'stall'), st = SL[this.c.id % SL.length]; return { x: st.x, z: st.z + (st.rot ? -1.1 : 1.1) }; }
+      if ((this.role.job === 'trader' || this.role.job === 'vendor') && Math.random() < 0.7) { const SL = TOWN.props.filter(p => p.kind === 'stall'), st = SL[this.role.job === 'vendor' ? SL.length - 1 : this.c.id % Math.max(1, SL.length - 1)]; return { x: st.x, z: st.z + (st.rot ? -1.1 : 1.1) }; }
       if (Math.random() < 0.15) return { x: h.doorPt[0], z: h.doorPt[1] };
       const p = pick(TOWN.pois); return { x: p[0] + rand(-0.6, 0.6), z: p[1] + rand(-0.6, 0.6) };
     }
@@ -1811,7 +1812,7 @@ function start(opts = {}) {
     const c = new Char({ kind: kind === 'townsfolk' ? 'civ' : kind, name: pr.name || name, team: pr.team, x, z, hp: pr.hp, equip: pr.equip, yaw: role && role.post ? role.post[2] : rand(-3, 3) });
     if (pr.race && S.RACES[pr.race]) { const R = S.RACES[pr.race]; c.race = pr.race; c.app = { race: pr.race, skin: pick(R.skins || SKINS), hair: pick(HAIRS), hairStyle: randi(0, 2), beard: pr.race === 'dwarf' || Math.random() < 0.2 }; }
     c.armed = pr.team !== 'civ'; if (NIGHT[kind]) { const N = NIGHT[kind]; c.zombie = true; c.night = kind; c.spd = N.spd; c.dmgMul = N.dmg; c.ghostly = !!N.ghost; c.rad = N.rad || c.rad; c.app = { race: kind, skin: pick(N.skins), hair: N.hair, hairStyle: kind === 'zombie' ? randi(0, 2) : 2, beard: false }; c.abT = rand(2, 5); }
-    if (kind === 'townsfolk') c.ai = new TownCivAI(c, role);
+    if (kind === 'townsfolk') { c.ai = new TownCivAI(c, role); if (role.job === 'vendor') { c.vendor = 'town'; c.name = 'Merchant ' + c.name; } }
     else if (kind === 'civ') c.ai = new CivAI(c);
     else c.ai = new FighterAI(c, Object.assign({}, pr, role ? { post: role.post, route: role.route, range: role.post ? 16 : 22 } : {}));
     return addChar(c);
@@ -1911,9 +1912,53 @@ function start(opts = {}) {
     const sell = c.inv.map((s, i) => s && jewelTier(s.id) >= 0 ? { idx: i, id: s.id, price: Math.round(JEWEL_PRICE[jewelTier(s.id)] * 0.35) } : null).filter(Boolean);
     return { t: 'shop', id: npc.id, name: npc.name, stock, trophies, sell, gold: Math.floor(coinValue(c)) };
   }
+  /* merchants and peddlers: basic goods for silver, and coin changed both ways (10 silver = 1 gold) */
+  function vendorOut(c, npc) { return { t: 'shop', kind: 'vendor', peddler: npc.vendor === 'peddler' ? 1 : 0, id: npc.id, name: npc.name, goods: S.VENDOR_GOODS, silver: invCount(c, 'silver_coin'), gold: invCount(c, 'gold_coin') }; }
+  function paySilver(c, s) {
+    const sv = invCount(c, 'silver_coin'), gd = invCount(c, 'gold_coin'); if (sv + gd * 10 < s) return false;
+    if (sv >= s) invTake(c, 'silver_coin', s); else { const need = s - sv, g = Math.ceil(need / 10); invTake(c, 'silver_coin', sv); invTake(c, 'gold_coin', g); const ch = g * 10 - need; if (ch) giveOrDrop(c, 'silver_coin', ch); }
+    c.youDirty = true; return true;
+  }
+  function giveOrDrop(c, id, n) { const left = invAdd(c, id, n); if (left > 0) { const p = frontPos(c); for (let k = 0; k < (ITEMS[id] && ITEMS[id].stack > 1 ? 1 : left); k++) { const it = spawnItem(id, p.x, 1, p.z, rand(-0.5, 0.5), 1, rand(-0.5, 0.5)); if (it && ITEMS[id] && ITEMS[id].stack > 1) it.n = left; } c.msg('Your bags are full: the rest is on the ground.', 'info'); } }
+  function vendorOp(c, npc, m) {
+    if (m.op === 'vbuy') { const G = S.VENDOR_GOODS[m.i | 0]; if (!G) return; const k = Math.max(1, Math.min(10, m.n | 0 || 1)), cost = G.s * k; if (!paySilver(c, cost)) return c.msg(`That costs ${cost} silver; you have ${invCount(c, 'silver_coin') + invCount(c, 'gold_coin') * 10} silver's worth.`, 'info', 'shop');
+      giveOrDrop(c, G.id, G.n * k); return c.msg(`You buy ${ITEMS[G.id].name}${G.n * k > 1 ? ' ×' + G.n * k : ''} for ${cost} silver.`, 'good', 'shop'); }
+    if (m.op === 'xchg') {
+      if (m.dir === 'g2s') { const g = Math.min(invCount(c, 'gold_coin'), m.all ? 99 : 1); if (!g) return c.msg('You have no gold to change.', 'info', 'shop'); invTake(c, 'gold_coin', g); giveOrDrop(c, 'silver_coin', g * 10); return c.msg(`${npc.name} changes ${g} gold into ${g * 10} silver.`, 'good', 'shop'); }
+      const g = Math.min(Math.floor(invCount(c, 'silver_coin') / 10), m.all ? 9999 : 1); if (!g) return c.msg('You need 10 silver for each gold coin.', 'info', 'shop'); invTake(c, 'silver_coin', g * 10); giveOrDrop(c, 'gold_coin', g); return c.msg(`${npc.name} changes ${g * 10} silver into ${g} gold.`, 'good', 'shop'); }
+  }
+  /* a traveling peddler now and then walks out to a player's camp, trades a while, and moves on */
+  class PeddlerAI extends CivAI {
+    constructor(c, camp, out) { super(c); this.camp = camp; this.out = out; this.phase = 'go'; this.until = 0; this.end = W.clock + S.PEDDLE.life; }
+    update(dt) {
+      const c = this.c; if (c.state !== 'active') return;
+      if (W.clock > this.end && this.phase !== 'leave') this.phase = 'leave';
+      for (const f of W.fear) if (f.t > this.lastFear && Math.hypot(f.x - c.x, f.z - c.z) < f.r) this.fear(f.x, f.z);
+      if (this.mode === 'flee' || this.mode === 'cower') return super.update(dt); this.lastFear = W.clock; c.panic = false; c.cower = false;
+      if (this.phase === 'go') { if (Math.hypot(this.camp.x - c.x, this.camp.z - c.z) < 1.6) { this.phase = 'trade'; this.until = W.clock + S.PEDDLE.stay; c.dx = c.dz = 0; const o = settlerOnline(this.camp.owner); if (o) o.msg(`${c.name} has set out his wares at your camp. Press F next to him to trade. He moves on in a few minutes.`, 'good', 'shop'); } else pathSteer(c, this, this.camp.x, this.camp.z, 1.5); }
+      else if (this.phase === 'trade') { c.dx = c.dz = 0; let nb = null, bd = 8; for (const p of charsNear(c.x, c.z, 8)) if (p.client && p.alive) { const d = Math.hypot(p.x - c.x, p.z - c.z); if (d < bd) { bd = d; nb = p; } } if (nb) c.faceYaw = Math.atan2(nb.x - c.x, nb.z - c.z); if (W.clock > this.until) this.phase = 'leave'; }
+      else { if (Math.hypot(this.out.x - c.x, this.out.z - c.z) < 2 || W.clock > this.end + 120) { removeChar(c); return; } pathSteer(c, this, this.out.x, this.out.z, 1.5); }
+      if (Math.hypot(c.dx, c.dz) > 0.3) c.faceYaw = Math.atan2(c.dx, c.dz);
+    }
+  }
+  const CAMP_TYPES = new Set(['campfire', 'town_banner', 'claim_tower', 'bed', 'chest', 'guildstone']);
+  function stepPeddler() {
+    const cur = W.peddler && W.chars.get(W.peddler); if (cur && cur.alive) return; W.peddler = 0;
+    if (!W.peddlerAt) W.peddlerAt = W.clock + S.PEDDLE.first; if (W.clock < W.peddlerAt) return; W.peddlerAt = W.clock + 60;
+    const cands = [];
+    for (const p of W.chars.values()) { if (!p.client || !p.alive || p.state !== 'active' || p.x > S.DUN.x || Math.hypot(p.x - S.TC.x, p.z - S.TC.z) < S.TOWN_HALF + 40 || S.settlementAt(p.x, p.z, 10)) continue;
+      let camp = null, bd = S.PEDDLE.near; for (const st of W.structs.values()) { if (!st.built || !CAMP_TYPES.has(st.type) || !st.owner || !sameSide(st.owner, p.name)) continue; const d = Math.hypot(st.x - p.x, st.z - p.z); if (d < bd) { bd = d; camp = st; } } if (camp) cands.push({ p, camp }); }
+    if (!cands.length) return; const { p, camp } = pick(cands);
+    let from = null; for (let k = 0; k < 30 && !from; k++) { const a = rand(0, 6.28), r = rand(36, 46), x = camp.x + Math.cos(a) * r, z = camp.z + Math.sin(a) * r; if (Math.abs(x) < HALF - 4 && Math.abs(z) < HALF - 4 && S.waterDepth(x, z) < -0.2 && freeAt(x, z) !== null) from = { x, z, a }; } if (!from) return;
+    const stand = { x: camp.x + Math.cos(from.a) * (camp.r + 1.6), z: camp.z + Math.sin(from.a) * (camp.r + 1.6), owner: p.name };
+    const c = spawnNpc('townsfolk', from.x, from.z, { job: 'trader', home: null }); c.name = 'Peddler ' + c.name.split(' ').pop(); c.vendor = 'peddler'; c.ai = new PeddlerAI(c, stand, { x: from.x, z: from.z });
+    W.peddler = c.id; W.peddlerAt = W.clock + rand(S.PEDDLE.gap[0], S.PEDDLE.gap[1]) + S.PEDDLE.stay; lookChanged(c);
+    p.msg(`A traveling peddler is on his way to your camp with bread, bandages and supplies.`, 'info', 'shop');
+  }
   function shopOpen(c, npc) { c.shopId = npc.id; send(c.client, shopOut(c, npc)); }
   function shopOp(c, m) {
     const npc = W.chars.get(m.id); if (!npc || !npc.alive || c.shopId !== npc.id || Math.hypot(npc.x - c.x, npc.z - c.z) > 4) return send(c.client, { t: 'shop', close: 1 });
+    if (npc.vendor) { vendorOp(c, npc, m); c.youDirty = true; return send(c.client, vendorOut(c, npc)); }
     if (m.op === 'buy') { const st = shopStock(npc), i = st.indexOf(m.item); if (i < 0) return; const pr = JEWEL_PRICE[jewelTier(m.item)]; if (!payGold(c, pr)) return c.msg(`That costs ${pr} gold; you have ${Math.floor(coinValue(c))}.`, 'info', 'shop'); if (invAdd(c, m.item, 1)) { const p = frontPos(c); spawnItem(m.item, p.x, 1, p.z, 0, 1, 0); } st.splice(i, 1); c.msg(`You buy the ${ITEMS[m.item].name} for ${pr} gold.`, 'good', 'shop'); }
     else if (m.op === 'sell') { const s = c.inv[m.idx]; if (!s || jewelTier(s.id) < 0) return; const pr = Math.round(JEWEL_PRICE[jewelTier(s.id)] * 0.35); c.inv[m.idx] = null; invAdd(c, 'gold_coin', pr); c.msg(`${npc.name} buys your ${ITEMS[s.id].name} for ${pr} gold.`, 'good', 'shop'); }
     else if (m.op === 'trophy') { if (!TROPHIES.includes(m.item) || !invCount(c, m.item)) return; jeweler(c, npc, m.item); }
@@ -3298,7 +3343,7 @@ function start(opts = {}) {
     } }
     pmark('sep'); stepTrees(dt); stepItems(dt); stepStructs(dt); stepWagons(); stepProjectiles(dt); pmark('world');
     if (tickN % 30 === 0) { stepPlants(); stepRocks(); stepFarms(1); }
-    pmark('p30'); if (tickN % 60 === 1) { townPopulate(); stepSettlements(); stepPOIs(); stepBands(); stepZombies(); stepBlood(); stepRaces(); stepDungeons(); }
+    pmark('p30'); if (tickN % 60 === 1) { townPopulate(); stepSettlements(); stepPOIs(); stepPeddler(); stepBands(); stepZombies(); stepBlood(); stepRaces(); stepDungeons(); }
     pmark('p60'); if (tickN % 30 === 7) stepForts(1);
     if (tickN % 150 === 11) stepTowers();
     if (tickN % 30 === 17) stepBurning();

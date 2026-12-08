@@ -4234,7 +4234,7 @@ const Pings = {
 /* a jeweler's trade window: their wares, your trophies, and your jewelry they will buy */
 const Shop = {
   open(m) {
-    const P = $('shopPanel'); if (m.close) { P.classList.add('hidden'); return; } this.m = m;
+    const P = $('shopPanel'); if (m.close) { P.classList.add('hidden'); return; } this.m = m; if (m.kind === 'vendor') return this.openVendor(m, P);
     const T = id => { const d = ITEMS[id] || {}; const tc = d.ring ? '#' + SH.RING_TIERS[d.ring.tier].col.toString(16).padStart(6, '0') : '#e8e0c8'; return `<img src="${icon(id)}" alt=""><div class="info"><div class="nm" style="color:${tc}">${d.name || id}</div><div class="need">${d.cat || ''}${d.desc ? ' · ' + d.desc : ''}</div></div>`; };
     P.innerHTML = `<h3>${m.name.toUpperCase()}, JEWELER <span style="cursor:pointer" id="shopCl">✕</span></h3><div class="sg">Your purse: <b>${m.gold}</b> gold</div>
       <div class="sh">For sale <span class="dim">(new pieces every day)</span></div>${m.stock.length ? m.stock.map(o => `<div class="rec">${T(o.id)}<button data-buy="${o.id}" ${m.gold >= o.price ? '' : 'disabled'}>Buy · ${o.price}g</button></div>`).join('') : '<div class="dim sg">Sold out until tomorrow.</div>'}
@@ -4244,6 +4244,17 @@ const Shop = {
     P.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => send({ t: 'shop', id: m.id, op: 'buy', item: b.dataset.buy }));
     P.querySelectorAll('[data-trophy]').forEach(b => b.onclick = () => send({ t: 'shop', id: m.id, op: 'trophy', item: b.dataset.trophy }));
     P.querySelectorAll('[data-sell]').forEach(b => b.onclick = () => send({ t: 'shop', id: m.id, op: 'sell', idx: +b.dataset.sell }));
+  },
+  openVendor(m, P) {
+    const worth = m.silver + m.gold * 10, nm = id => (ITEMS[id] || {}).name || id;
+    P.innerHTML = `<h3>${m.name.toUpperCase()} <span style="cursor:pointer" id="shopCl">✕</span></h3><div class="sg">Your purse: <b>${m.gold}</b> gold · <b>${m.silver}</b> silver <span class="dim">(10 silver = 1 gold)</span></div>
+      <div class="sh">Goods <span class="dim">(shift-click buys five)</span></div>${m.goods.map((g, i) => `<div class="rec"><img src="${icon(g.id)}" alt=""><div class="info"><div class="nm">${nm(g.id)}${g.n > 1 ? ` ×${g.n}` : ''}</div><div class="need">${(ITEMS[g.id] || {}).desc || ''}</div></div><button data-vb="${i}" ${worth >= g.s ? '' : 'disabled'}>Buy · ${g.s} silver</button></div>`).join('')}
+      <div class="sh">Change coin</div>
+      <div class="rec"><img src="${icon('gold_coin')}" alt=""><div class="info"><div class="nm">Silver into gold</div><div class="need">10 silver for 1 gold coin</div></div><button data-x="s2g" ${m.silver >= 10 ? '' : 'disabled'}>1 gold</button><button data-x="s2g" data-all="1" ${m.silver >= 20 ? '' : 'disabled'}>All (${Math.floor(m.silver / 10)})</button></div>
+      <div class="rec"><img src="${icon('silver_coin')}" alt=""><div class="info"><div class="nm">Gold into silver</div><div class="need">1 gold coin for 10 silver</div></div><button data-x="g2s" ${m.gold >= 1 ? '' : 'disabled'}>10 silver</button></div>`;
+    P.classList.remove('hidden'); $('shopCl').onclick = () => P.classList.add('hidden');
+    P.querySelectorAll('[data-vb]').forEach(b => b.onclick = e => send({ t: 'shop', id: m.id, op: 'vbuy', i: +b.dataset.vb, n: e.shiftKey ? 5 : 1 }));
+    P.querySelectorAll('[data-x]').forEach(b => b.onclick = () => send({ t: 'shop', id: m.id, op: 'xchg', dir: b.dataset.x, all: b.dataset.all ? 1 : 0 }));
   },
   update() { const P = $('shopPanel'); if (P.classList.contains('hidden') || !this.m) return; const e = Net.chars.get(this.m.id), c = me(); if (!e || !c || Math.hypot(e.c.pos.x - c.pos.x, e.c.pos.z - c.pos.z) > 4) P.classList.add('hidden'); }
 };
@@ -4792,8 +4803,9 @@ function interactPrompt(c, y) {
     else if (0) { const n = s.inv ? Object.values(s.inv).reduce((a, k) => a + k, 0) : 0; put(d + 0.1, n ? `<kbd>F</kbd> Take everything from the stockpile (${n} items)${s.owner && s.owner !== Net.name ? ' <span style="color:#ff8a70">(theft)</span>' : ''}` : 'Stockpile: empty'); }
   }
   for (const e of Net.chars.values()) {
-    const a = e.c; if (!a.alive || a.beast || !(e.look.jeweler || e.look.comp === Net.name)) continue; const d = Math.hypot(a.pos.x - c.pos.x, a.pos.z - c.pos.z) - 0.3; if (d >= 1.4) continue;
+    const a = e.c; if (!a.alive || a.beast || !(e.look.jeweler || e.look.vendor || e.look.comp === Net.name)) continue; const d = Math.hypot(a.pos.x - c.pos.x, a.pos.z - c.pos.z) - 0.3; if (d >= 1.4) continue;
     if (e.look.comp) put(d + 0.2, `<kbd>F</kbd> Tell ${e.look.name} to stay or follow · hold <kbd>F</kbd> to dismiss`);
+    else if (e.look.vendor) put(d + 0.2, `<kbd>F</kbd> Trade with ${e.look.name}: bread, bandages, supplies, and silver changed into gold`);
     else put(d + 0.2, `<kbd>F</kbd> Trade with ${e.look.name}, jeweler`);
   }
   for (const e of Net.chars.values()) {

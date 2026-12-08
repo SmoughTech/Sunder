@@ -104,6 +104,7 @@ class Beast {
     // body touches: a bear's shoulder hump, a boar's bristle ridge, scutes down a lurker's back, a fox's white tail tip and bushy brushes
     if (sp === 'bear') { this.hump = new THREE.Mesh(new THREE.SphereGeometry(1, 9, 7), m); this.hump.scale.set(D.bw * 0.75, D.bh * 0.6, D.len * 0.22); this.root.add(this.hump); }
     if (sp === 'boar' || kind === 'croc') { this.ridge = []; for (let i = 0; i < (kind === 'croc' ? 9 : 7); i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(kind === 'croc' ? 0.035 : 0.025, kind === 'croc' ? 0.07 : 0.1, 4), kind === 'croc' ? this.M(0x2a3a1a) : this.M(0x1a1412)); this.root.add(c); this.ridge.push(c); } }
+    mergeGroup(h);   // the head's pieces become one mesh per colour
     if (D.tail === 'hair' && kind === 'canine') { this.brush = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 6).translate(0, 0.5, 0), sp === 'ash_hound' ? m : this.M(D.mane || col)); this.root.add(this.brush); this.tailM.visible = false; if (sp === 'fox') { this.tip = new THREE.Mesh(new THREE.SphereGeometry(1, 7, 5), this.M(0xf4f0ea)); this.root.add(this.tip); } }
   }
   poseHead(B, E, cy, pitch) {

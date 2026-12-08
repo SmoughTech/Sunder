@@ -1649,7 +1649,7 @@ class Character {
       const tor = this.segs.torso; if (tor) { const ruff = mk(sph(1, 8, 6), dark, 0, 0.44, -0.02); ruff.scale.set(0.2, 0.13, 0.17); tor.add(ruff); const back = mk(sph(1, 7, 5), dark, 0, 0.3, -0.1); back.scale.set(0.13, 0.2, 0.06); tor.add(back); }
       for (const sd of ['L', 'R']) { const fa = this.segs['fArm' + sd]; if (fa) for (let i = -1; i <= 1; i++) { const cl = mk(new THREE.ConeGeometry(0.009, 0.055, 4), bone, i * 0.022, 0.3, 0.02); cl.rotation.x = 0.35; fa.add(cl); } const ft = this.segs['foot' + sd]; if (ft) for (let i = -1; i <= 1; i++) { const cl = mk(new THREE.ConeGeometry(0.008, 0.04, 4), bone, i * 0.025, 0.22, -0.01); ft.add(cl); } }
       return; }
-    if (R && R.ears) { const L = R.ears === 'long' ? 0.13 : 0.1; for (const s of [-1, 1]) { const e = mk(new THREE.ConeGeometry(0.022, L, 4), skinM, s * 0.12, 0.14, -0.01); e.rotation.z = -s * (R.ears === 'long' ? 1.05 : 1.4); h.add(e); } }
+    if (R && R.ears && !(this._look && this._look.hideFace)) { const L = R.ears === 'long' ? 0.13 : 0.1; for (const s of [-1, 1]) { const e = mk(new THREE.ConeGeometry(0.022, L, 4), skinM, s * 0.12, 0.14, -0.01); e.rotation.z = -s * (R.ears === 'long' ? 1.05 : 1.4); h.add(e); } }
     if (R && R.tusks) for (const s of [-1, 1]) { const t = mk(new THREE.ConeGeometry(0.01, 0.05, 5), mat(0xf0e8d0), s * 0.045, 0.122, 0.112); t.rotation.z = -s * 0.15; h.add(t); }
   }
   /* each race's own shape: heads reshaped from the human skull and jaw, and the bits that make them read at a glance */
@@ -1662,8 +1662,8 @@ class Character {
     const E = (seg, m, x, y, z, sx, sy, sz, det) => { const o = mk(sph(1, det || 10, det ? Math.max(4, det - 2) : 8), m, x, y, z); o.scale.set(sx, sy, sz); seg.add(o); return o; };
     const C = (seg, m, r, len, x, y, z, rx, ry, rz, n) => { const o = mk(new THREE.ConeGeometry(r, len, n || 5), m, x, y, z); o.rotation.set(rx || 0, ry || 0, rz || 0); seg.add(o); return o; };
     const Bx = (seg, m, w, hh, d, x, y, z) => { const o = mk(box(w, hh, d), m, x, y, z); seg.add(o); return o; };
-    const hide = L2 => { for (const o of L2) o.visible = false; };
-    const claws = (n, len, m) => { for (const sd of ['L', 'R']) { const fa = this.segs['fArm' + sd]; if (fa) for (let i = 0; i < n; i++) C(fa, m, 0.008, len, (i - (n - 1) / 2) * 0.024, 0.305, 0.02, 0.35, 0, 0, 4); } };
+    const hide = L2 => { for (const o of L2) o.visible = false; }; const hat = of(h, 'add').length > 0, shirt = !!(this.equip.chest || this.equip.chest2);
+    const claws = (n, len, m) => { if (this.equip.hands) return; for (const sd of ['L', 'R']) { const fa = this.segs['fArm' + sd]; if (fa) for (let i = 0; i < n; i++) C(fa, m, 0.008, len, (i - (n - 1) / 2) * 0.024, 0.305, 0.02, 0.35, 0, 0, 4); } };
     const eyeBall = (x, y, z, r, iris, scl, slit) => { for (const s of [-1, 1]) { E(h, M(scl || 0xf4f0e0, { rough: 0.3 }), s * x, y, z, r, r, r); E(h, M(iris, { rough: 0.25 }), s * x * 1.02, y, z + r * 0.55, r * 0.72, r * 0.72, r * 0.5); const p = slit ? Bx(h, M(0x0a0a0a), slit === 'h' ? r * 0.9 : r * 0.22, slit === 'h' ? r * 0.25 : r * 0.9, 0.006, s * x * 1.03, y, z + r * 0.92) : E(h, M(0x0a0a0a), s * x * 1.03, y, z + r * 0.85, r * 0.3, r * 0.3, r * 0.2); } };
     if (race === 'frogfolk') {   // a wide flat frog head straight on the shoulders, eyes bulging on top, a long mouth, a pale throat and belly, webbed feet
       if (neck) neck.visible = false; hide(of(h, 'ear')); hide(of(h, 'eye')); hide(of(h, 'brow')); hide(of(h, 'nose'));
@@ -1674,10 +1674,10 @@ class Character {
         for (const s of [-1, 1]) { E(h, skinM, s * 0.085, 0.19, 0.045, 0.058, 0.052, 0.058); E(h, darkM, s * 0.022, 0.152, 0.128, 0.006, 0.004, 0.004); E(h, darkM, s * 0.158, 0.135, -0.005, 0.006, 0.03, 0.03); }   // eye mounds, nostrils, ear drums
         eyeBall(0.088, 0.207, 0.06, 0.042, 0xd8a028, 0x8a6a1a, 'h');
       }
-      if (tor) { for (const o of of(tor, 'chest')) o.scale.set(0.8, 0.9, 0.95); for (const o of of(tor, 'waist')) o.scale.set(1.3, 1, 1.25); for (const o of of(tor, 'hips')) o.scale.set(1.22, 1, 1.18); }   // narrow shoulders, a round pot belly
+      if (tor && !this.equip.chest) { for (const o of of(tor, 'chest')) o.scale.set(0.8, 0.9, 0.95); for (const o of of(tor, 'waist')) o.scale.set(1.3, 1, 1.25); for (const o of of(tor, 'hips')) o.scale.set(1.22, 1, 1.18); }   // narrow shoulders, a round pot belly
       if (tor && !this.equip.chest) { hide(of(tor, 'chest')); hide(of(tor, 'waist')); E(tor, skinM, 0, 0.27, -0.005, 0.175, 0.29, 0.13, 14); E(tor, skinM, 0, 0.44, -0.01, 0.17, 0.09, 0.1); E(tor, paleM, 0, 0.22, 0.045, 0.15, 0.22, 0.1, 14); for (const [x, y] of [[-0.08, 0.42], [0.09, 0.33], [-0.03, 0.22], [0.06, 0.48]]) E(tor, darkM, x, y, -0.103, 0.035, 0.03, 0.008); }
-      for (const sd of ['L', 'R']) { const ft = this.segs['foot' + sd]; if (ft) { Bx(ft, skinM, 0.17, 0.16, 0.014, 0, 0.12, -0.064); for (const i of [-1, 0, 1]) E(ft, skinM, i * 0.075, 0.205, -0.064, 0.022, 0.022, 0.014); }
-        const fa = this.segs['fArm' + sd]; if (fa) for (const i of [-1, 0, 1]) E(fa, skinM, i * 0.028, 0.305, 0.012, 0.016, 0.016, 0.016);
+      for (const sd of ['L', 'R']) { const ft = this.segs['foot' + sd]; if (ft && !this.equip.feet) { Bx(ft, skinM, 0.17, 0.16, 0.014, 0, 0.12, -0.064); for (const i of [-1, 0, 1]) E(ft, skinM, i * 0.075, 0.205, -0.064, 0.022, 0.022, 0.014); }
+        const fa = this.segs['fArm' + sd]; if (fa && !this.equip.hands) for (const i of [-1, 0, 1]) E(fa, skinM, i * 0.028, 0.305, 0.012, 0.016, 0.016, 0.016);
         const th = this.segs['thigh' + sd]; if (th && !this.equip.legs) { E(th, skinM, 0, 0.2, 0.005, 0.085, 0.2, 0.085); E(th, darkM, 0.03, 0.25, -0.08, 0.03, 0.04, 0.008); } }
     } else if (race === 'reptilian') {   // a long lizard snout and jaw, slit eyes on the sides, a crest of spines down the head and back, scaled belly, claws
       hide(of(h, 'ear')); hide(of(h, 'nose')); hide(of(h, 'brow')); hide(of(h, 'eye'));
@@ -1685,17 +1685,17 @@ class Character {
       E(h, skinM, 0, 0.142, 0.14, 0.054, 0.042, 0.15); E(h, darkM, 0, 0.1, 0.12, 0.05, 0.022, 0.14);   // snout, lower jaw
       if (face) { for (const s of [-1, 1]) { E(h, darkM, s * 0.016, 0.158, 0.275, 0.007, 0.005, 0.005); Bx(h, darkM, 0.04, 0.014, 0.05, s * 0.05, 0.215, 0.07).rotation.z = s * 0.25; } eyeBall(0.07, 0.188, 0.068, 0.024, 0xe0c020, 0, 'v');
         for (let i = 0; i < 5; i++) for (const s of [-1, 1]) C(h, M(0xf0ead8), 0.005, 0.018, s * 0.03, 0.117, 0.24 - i * 0.032, Math.PI, 0, 0, 3); }
-      for (let i = 0; i < 6; i++) C(h, darkM, 0.016, 0.05 + (i < 3 ? 0.02 : 0), 0, 0.29 - i * 0.025, 0.06 - i * 0.04, -0.5 - i * 0.18, 0, 0, 4);
-      if (tor) { for (let i = 0; i < 7; i++) C(tor, darkM, 0.018, 0.06, 0, 0.5 - i * 0.065, -0.115, -1.0, 0, 0, 4); for (let i = 0; i < 5; i++) Bx(tor, paleM, 0.16 - Math.abs(i - 2) * 0.012, 0.035, 0.01, 0, 0.14 + i * 0.07, 0.1); }
+      if (!hat) for (let i = 0; i < 6; i++) C(h, darkM, 0.016, 0.05 + (i < 3 ? 0.02 : 0), 0, 0.29 - i * 0.025, 0.06 - i * 0.04, -0.5 - i * 0.18, 0, 0, 4);
+      if (tor && !shirt) { for (let i = 0; i < 7; i++) C(tor, darkM, 0.018, 0.06, 0, 0.5 - i * 0.065, -0.115, -1.0, 0, 0, 4); for (let i = 0; i < 5; i++) Bx(tor, paleM, 0.16 - Math.abs(i - 2) * 0.012, 0.035, 0.01, 0, 0.14 + i * 0.07, 0.1); }
       claws(3, 0.045, M(0x2a2420));
-      for (const sd of ['L', 'R']) { const ft = this.segs['foot' + sd]; if (ft) for (const i of [-1, 0, 1]) C(ft, M(0x2a2420), 0.01, 0.05, i * 0.028, 0.18, -0.03, 0, 0, 0, 4); }
+      for (const sd of ['L', 'R']) { const ft = this.segs['foot' + sd]; if (ft && !this.equip.feet) for (const i of [-1, 0, 1]) C(ft, M(0x2a2420), 0.01, 0.05, i * 0.028, 0.18, -0.03, 0, 0, 0, 4); }
     } else if (race === 'troglodyte') {   // a cave dweller: heavy bony brow and head ridges, big milky eyes, a flat pug nose, an underbite with fangs, warty hide, long claws
       hide(of(h, 'nose')); hide(of(h, 'eye')); hide(of(h, 'brow'));
       if (skull) skull.scale.set(1.08, 0.98, 1.0); if (jaw) { jaw.position.set(0, 0.098, 0.03); jaw.scale.set(1.12, 0.85, 1.05); }
-      E(h, darkM, 0, 0.212, 0.08, 0.1, 0.025, 0.04); for (let i = 0; i < 4; i++) E(h, darkM, 0, 0.29 - i * 0.012, 0.05 - i * 0.05, 0.024, 0.018, 0.03);   // brow, head ridge
+      E(h, darkM, 0, 0.212, 0.08, 0.1, 0.025, 0.04); if (!hat) for (let i = 0; i < 4; i++) E(h, darkM, 0, 0.29 - i * 0.012, 0.05 - i * 0.05, 0.024, 0.018, 0.03);   // brow, head ridge
       if (face) { eyeBall(0.045, 0.185, 0.088, 0.028, 0xc8d0d4, 0, null); E(h, darkM, 0, 0.148, 0.112, 0.035, 0.022, 0.02); for (const s of [-1, 1]) { E(h, M(0x1a1410), s * 0.013, 0.145, 0.128, 0.008, 0.008, 0.006); C(h, M(0xe8e0c8), 0.008, 0.035, s * 0.035, 0.13, 0.105, 0, 0, 0, 4); } }
-      for (const s of [-1, 1]) for (let i = 0; i < 3; i++) E(h, darkM, s * (0.06 + i * 0.02), 0.24 - i * 0.03, -0.02 - i * 0.02, 0.014, 0.012, 0.014);
-      if (tor) for (let i = 0; i < 6; i++) E(tor, darkM, 0, 0.48 - i * 0.07, -0.11, 0.03, 0.022, 0.025);
+      if (!hat) for (const s of [-1, 1]) for (let i = 0; i < 3; i++) E(h, darkM, s * (0.06 + i * 0.02), 0.24 - i * 0.03, -0.02 - i * 0.02, 0.014, 0.012, 0.014);
+      if (tor && !shirt) for (let i = 0; i < 6; i++) E(tor, darkM, 0, 0.48 - i * 0.07, -0.11, 0.03, 0.022, 0.025);
       claws(3, 0.07, M(0x2a2420));
     } else if (race === 'goblin') {   // a long crooked nose, big yellow eyes, a wide toothy grin
       hide(of(h, 'nose')); hide(of(h, 'eye'));
@@ -1704,7 +1704,7 @@ class Character {
     } else if (race === 'orc') {   // a heavy brow, a broad flat nose, a jutting underbite under the tusks, a hump of shoulder muscle
       if (jaw) { jaw.position.set(0, 0.1, 0.03); jaw.scale.set(1.05, 0.92, 1.05); } hide(of(h, 'nose'));
       if (face) { E(h, darkM, 0, 0.212, 0.082, 0.088, 0.02, 0.032); E(h, skinM, 0, 0.158, 0.11, 0.026, 0.022, 0.02); for (const s of [-1, 1]) E(h, darkM, s * 0.012, 0.15, 0.124, 0.006, 0.005, 0.004); }
-      if (tor) for (const s of [-1, 1]) E(tor, skinM, s * 0.1, 0.5, -0.03, 0.1, 0.07, 0.09);
+      if (tor && !shirt) for (const s of [-1, 1]) E(tor, skinM, s * 0.1, 0.5, -0.03, 0.1, 0.07, 0.09);
     } else if (race === 'dwarf') {   // always bearded: a long braided beard down the chest, a big nose, bushy brows
       if (face && !L.hideFace) { const hm = M(this.app.hair); E(h, hm, 0, 0.085, 0.04, 0.095, 0.075, 0.08); const bd = C(h, hm, 0.075, 0.2, 0, -0.04, 0.075, Math.PI, 0, 0, 7); bd.scale.set(1, 1, 0.55); for (let i = 0; i < 3; i++) E(h, M(0xb08a3a, { metal: 1, rough: 0.4 }), 0, 0.03 - i * 0.045, 0.1 - i * 0.008, 0.012, 0.01, 0.012); E(h, M(mix(sk, 0xd06050, 0.25)), 0, 0.15, 0.115, 0.024, 0.024, 0.022); for (const s of [-1, 1]) E(h, hm, s * 0.042, 0.22, 0.098, 0.032, 0.013, 0.014); }
     } else if (race === 'giant') {   // a jutting brow and a big square jaw
@@ -1722,6 +1722,10 @@ class Character {
     } else if (race === 'werewolf') {   // in human shape: thick sideburns and amber eyes
       if (face) { hide(of(h, 'eye')); for (const s of [-1, 1]) { E(h, M(this.app.hair), s * 0.088, 0.125, 0.035, 0.014, 0.04, 0.025); E(h, new THREE.MeshBasicMaterial({ color: 0xe0a020 }), s * 0.04, 0.19, 0.094, 0.016, 0.013, 0.012); E(h, M(0x100a04), s * 0.04, 0.19, 0.106, 0.006, 0.008, 0.004); } }
     }
+    // helmets, hats, hoods and hair follow the race's skull: stretched, squashed and moved with it
+    if (skull) { const H0 = [0.95, 1.1, 1.02], k = [skull.scale.x / H0[0], skull.scale.y / H0[1], skull.scale.z / H0[2]], c = skull.position;
+      if (Math.abs(k[0] - 1) + Math.abs(k[1] - 1) + Math.abs(k[2] - 1) + Math.abs(c.y - 0.18) + Math.abs(c.z) > 0.01) for (const o of of(h, 'add').concat(of(h, 'hair'))) { const fr = race === 'frogfolk' && face, kx = fr ? k[0] * 0.8 : k[0], kz = fr ? k[2] * 0.85 : k[2];   // a frog's hat sits on top between and behind its eyes
+        o.position.set(c.x + o.position.x * kx, c.y + (o.position.y - 0.18) * k[1] + (fr ? 0.07 : 0), c.z + o.position.z * kz + (fr ? -0.035 : 0)); o.scale.set(o.scale.x * kx, o.scale.y * k[1], o.scale.z * kz); } }
   }
   computeLook() {
     const R = this.race && SHARED.RACES[this.race];

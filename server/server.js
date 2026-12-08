@@ -2360,8 +2360,9 @@ function start(opts = {}) {
     const boss = W.chars.get(poi.bossId); if (boss) lootBag(boss.x, boss.z, [{ id: drop, n: 1 }].concat(S.rollDrops(S.BOSS_BAG)), `${boss.name}'s loot`);
     const pool = S.KITS.weapons.concat(S.KITS.armor); if (Math.random() < 0.4 + 0.1 * t) loot.push({ id: pick(pool), n: 1 });
     // the chest's metal gets better with the camp's tier
-    const bars = [['copper_bar', 'iron_bar'], ['iron_bar', 'bronze_bar'], ['steel_bar', 'iron_bar'], ['steel_bar', 'titanium_bar', 'mythril_bar'], ['mythril_bar', 'darksteel_bar', 'star_bar']][t - 1];
-    loot.push({ id: pick(bars), n: randi(2, 4) + t }); loot.push({ id: 'gold_coin', n: randi(20, 40) * t }); if (poi.type !== 'knight') loot.push({ id: pick(['rabbit_stew', 'vegetable_soup', 'bandage']), n: 2 });
+    // low camps give ore to smelt; only the deep camps hand over a couple of finished bars of rare metal
+    const metal = [['copper_ore', 'iron_ore'], ['iron_ore', 'tin_ore'], ['iron_ore', 'titanium_ore'], ['steel_bar', 'titanium_bar', 'mythril_ore'], ['mythril_bar', 'darksteel_bar', 'star_ore']][Math.min(5, t) - 1], mt = pick(metal);
+    loot.push({ id: mt, n: /_bar$/.test(mt) ? randi(1, 2) : randi(3, 5) + t }); loot.push({ id: 'gold_coin', n: randi(20, 40) * t }); if (poi.type !== 'knight') loot.push({ id: pick(['game_meat', 'venison', 'fiber']), n: randi(3, 5) });
     const ch = spawnItem('bag', poi.x, 0.3, poi.z, 0, 0, 0, null, true); ch.inv = loot; ch.chest = true; ch.label = C.name; ch.life = CHEST_LIFE; ch.ownerName = ''; ch.owner = ''; ch.ry = 0; W.events = W.events.filter(e => !(e.k === 'item' && e.i.id === ch.id)); ev({ k: 'item', i: itemOut(ch) });
     nearbyMsg(poi.x, poi.z, 40, `The chest at the ${C.name.toLowerCase()} is unlocked! The camp will be quiet for ${Math.round(campCool(poi) / 60)} minutes.`, 'good');
   }
@@ -3136,7 +3137,7 @@ function start(opts = {}) {
   function dunBossDied(b) {
     const d = dungeons.get(b.dun); if (!d || d.done) return; if (b.twin) { const o = W.chars.get(b.twin); if (o && o.alive) { for (const p of W.chars.values()) if (p.kind === 'player' && dunAt(p.x) === d) p.msg('One Warden falls. Its twin still stands!', 'good'); return; } }
     d.done = true; const t = d.tier, TW = S.TWISTS[d.twist] || {};
-    const loot = [{ id: 'gold_coin', n: Math.round(randi(15, 25) * t * (TW.gold || 1)) }, { id: 'iron_bar', n: randi(2, 4) + t }, { id: pick(['rabbit_stew', 'vegetable_soup', 'smoked_venison']), n: 2 }];
+    const loot = [{ id: 'gold_coin', n: Math.round(randi(15, 25) * t * (TW.gold || 1)) }, { id: 'iron_ore', n: randi(3, 5) + t }, { id: pick(['game_meat', 'venison', 'fiber', 'wheat']), n: randi(3, 5) }]; if (t >= 3) loot.push({ id: 'iron_bar', n: randi(1, 2) });
     if (Math.random() < 0.4 + (TW.essence || 0)) loot.push({ id: (Math.random() < 0.5 ? 'essence_c' : 'essence_i') + t, n: 1 }); // at most one essence, of one kind: no endless key loop
     if (TW.potion) loot.push({ id: pick(Object.keys(S.POTIONS).slice(0, Math.min(8, 2 + t * 2))), n: 1 }); if (TW.gear) loot.push({ id: pick(S.KITS.weapons.concat(S.KITS.armor)), n: 1 });
     if (t >= 2) loot.push({ id: pick(S.KITS.weapons.concat(S.KITS.armor)), n: 1 }); if (t >= 4) loot.push({ id: pick(S.KITS.weapons.concat(S.KITS.armor)), n: 1 });

@@ -380,10 +380,10 @@ const TowerFade = {
   list: new Map(),
   add(s, obj) {
     const T = SH.TOWERS[s.type], topY = T.deck + (s.type === 'claim_tower' ? 2.0 : 1.1), clones = new Map(), body = [], roof = [];
-    obj.traverse(o => { if (!o.isMesh || !o.material || Array.isArray(o.material)) return; let c = clones.get(o.material); if (!c) { c = o.material.clone(); clones.set(o.material, c); } o.material = c; });
-    obj.traverse(o => { if (!o.isMesh) return; (o.position.y >= topY - 0.1 ? roof : body).push(o.material); });
-    if (obj.userData.townFlag && clones.has(obj.userData.townFlag)) obj.userData.townFlag = clones.get(obj.userData.townFlag);
-    this.list.set(s.id, { s, obj, h: topY + 1.6, half: T.half, body: [...new Set(body)], roof: [...new Set(roof.filter(m => !body.includes(m)))], fb: 1, fr: 1 });
+    // the roof pieces (the beam frame under it, the shingles, the spire, the flag) get their own copies of the materials, so they fade apart from the posts and rails
+    obj.traverse(o => { if (!o.isMesh || !o.material || Array.isArray(o.material)) return; const up = o.position.y >= topY - 0.1, k = (up ? 'r' : 'b') + o.material.uuid; let c = clones.get(k);
+      if (!c) { c = o.material.clone(); clones.set(k, c); (up ? roof : body).push(c); if (o.material === obj.userData.townFlag) obj.userData.townFlag = c; } o.material = c; });
+    this.list.set(s.id, { s, obj, h: topY + 1.6, half: T.half, body, roof, fb: 1, fr: 1 });
   },
   set(mats, f) { for (const m of mats) { m.opacity = f; m.transparent = f < 0.999; m.depthWrite = f > 0.95; } },
   update(dt) {

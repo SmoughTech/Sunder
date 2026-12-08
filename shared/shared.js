@@ -1136,20 +1136,20 @@
   const WAGON = { tongue: 2.0, horseBack: 0.9, footMul: 0.72, horseMul: 0.8 };
 
   /* what NPCs leave behind: coins, then a few rolls from a weighted pool [id, min, max, weight]; always = [id, min, max, chance] */
-  const DROPS = {
-    bandit: { coins: { silver_coin: [4, 14, 1], gold_coin: [1, 3, 0.4] }, rolls: [1, 3], pool: [['arrow_crude', 2, 5, 3], ['feather', 2, 5, 3], ['bandage', 1, 2, 3], ['bread', 1, 2, 2], ['cooked_rabbit', 1, 1, 2], ['jerky', 1, 2, 2], ['rabbit_stew', 1, 1, 0.5]] },
-    archer: { coins: { silver_coin: [3, 10, 1], gold_coin: [1, 2, 0.3] }, rolls: [2, 3], pool: [['arrow_feather', 3, 8, 4], ['arrow_crude', 3, 6, 2], ['bolt_feather', 2, 5, 2], ['feather', 3, 7, 4], ['bandage', 1, 1, 1], ['roast_chicken', 1, 1, 2], ['jerky', 1, 2, 1], ['arrow_iron', 2, 4, 0.6]] },
-    mage: { coins: { silver_coin: [6, 16, 1], gold_coin: [1, 3, 0.7] }, rolls: [1, 3], pool: [['vegetable_soup', 1, 1, 3], ['rabbit_stew', 1, 1, 2], ['smoked_venison', 1, 2, 2], ['dried_mushroom', 1, 3, 2], ['bandage', 1, 2, 2], ['feather', 2, 4, 1]] },
-    guard: { coins: { silver_coin: [5, 15, 1], gold_coin: [1, 2, 0.4] }, rolls: [1, 2], pool: [['bolt_iron', 2, 5, 4], ['bolt_feather', 2, 6, 2], ['bandage', 1, 2, 3], ['bread', 1, 2, 2], ['venison_steak', 1, 1, 1]] },
-    townsfolk: { coins: { silver_coin: [1, 8, 0.8] }, rolls: [0, 2], pool: [['bread', 1, 2, 3], ['boiled_egg', 1, 2, 2], ['berries', 2, 5, 2], ['carrot', 1, 3, 2], ['onion', 1, 2, 1], ['bandage', 1, 1, 1]] },
-    zombie: { coins: { silver_coin: [1, 4, 0.6], gold_coin: [1, 1, 0.08] }, always: [['undead_essence', 1, 2, 0.75], ['essence_i1', 1, 1, 0.07]], rolls: [0, 1], pool: [['feather', 1, 3, 1], ['bandage', 1, 1, 1]] },
-    ghost: { coins: { silver_coin: [3, 9, 0.8], gold_coin: [1, 2, 0.2] }, always: [['essence_i2', 1, 1, 0.1], ['undead_essence', 1, 2, 0.4]], rolls: [0, 1], pool: [['bandage', 1, 2, 1], ['dried_mushroom', 1, 2, 1], ['candle_wax', 1, 1, 0]] },
-    spectre: { coins: { silver_coin: [6, 14, 1], gold_coin: [1, 3, 0.4] }, always: [['essence_i3', 1, 1, 0.13], ['undead_essence', 1, 3, 0.5]], rolls: [1, 2], pool: [['vegetable_soup', 1, 1, 1], ['bandage', 1, 2, 1]] },
-    wraith: { coins: { silver_coin: [8, 18, 1], gold_coin: [2, 5, 0.7] }, always: [['essence_i4', 1, 1, 0.16], ['undead_essence', 2, 3, 0.6]], rolls: [1, 2], pool: [['rabbit_stew', 1, 1, 1], ['arrow_iron', 3, 8, 1], ['smoked_venison', 1, 2, 1]] },
-    abomination: { coins: { gold_coin: [4, 10, 1] }, always: [['essence_i5', 1, 1, 0.22], ['undead_essence', 3, 5, 1]], rolls: [2, 3], pool: [['rabbit_stew', 1, 2, 1], ['vegetable_soup', 1, 2, 1], ['bandage', 2, 3, 1]] }
+  const DROPS = {   // mostly ingredients (fiber, raw meat, grain, ore); finished food, bandages and iron are rare, so crafting them still matters
+    bandit: { coins: { silver_coin: [4, 14, 1], gold_coin: [1, 3, 0.4] }, rolls: [1, 3], pool: [['arrow_crude', 2, 4, 3], ['feather', 2, 5, 3], ['fiber', 2, 4, 3], ['wheat', 1, 3, 1.5], ['game_meat', 1, 2, 1.5], ['skinned_rabbit', 1, 1, 1], ['bandage', 1, 1, 0.4], ['jerky', 1, 1, 0.3]] },
+    archer: { coins: { silver_coin: [3, 10, 1], gold_coin: [1, 2, 0.3] }, rolls: [2, 3], pool: [['arrow_feather', 2, 5, 4], ['arrow_crude', 2, 5, 2], ['bolt_feather', 2, 4, 2], ['feather', 3, 7, 4], ['fiber', 2, 3, 1.5], ['plucked_chicken', 1, 1, 1], ['egg', 1, 2, 1], ['arrow_iron', 1, 3, 0.4], ['bandage', 1, 1, 0.3]] },
+    mage: { coins: { silver_coin: [6, 16, 1], gold_coin: [1, 3, 0.7] }, rolls: [1, 3], pool: [['mushroom', 1, 3, 2], ['onion', 1, 2, 2], ['carrot', 1, 3, 2], ['berries', 2, 4, 2], ['fiber', 2, 3, 1.5], ['feather', 2, 4, 1], ['vegetable_soup', 1, 1, 0.3], ['bandage', 1, 1, 0.3]] },
+    guard: { coins: { silver_coin: [5, 15, 1], gold_coin: [1, 2, 0.4] }, rolls: [1, 2], pool: [['bolt_feather', 2, 5, 3], ['bolt_iron', 1, 3, 2], ['fiber', 2, 4, 2], ['iron_ore', 1, 2, 1], ['wheat', 1, 3, 1.5], ['venison', 1, 1, 1], ['bandage', 1, 1, 0.4], ['bread', 1, 1, 0.3]] },
+    townsfolk: { coins: { silver_coin: [1, 8, 0.8] }, rolls: [0, 2], pool: [['wheat', 1, 3, 3], ['egg', 1, 2, 2], ['berries', 2, 5, 2], ['carrot', 1, 3, 2], ['onion', 1, 2, 1], ['fiber', 1, 3, 1], ['bread', 1, 1, 0.4]] },
+    zombie: { coins: { silver_coin: [1, 4, 0.6], gold_coin: [1, 1, 0.08] }, always: [['undead_essence', 1, 2, 0.75], ['essence_i1', 1, 1, 0.07]], rolls: [0, 1], pool: [['feather', 1, 3, 1], ['fiber', 1, 2, 1]] },
+    ghost: { coins: { silver_coin: [3, 9, 0.8], gold_coin: [1, 2, 0.2] }, always: [['essence_i2', 1, 1, 0.1], ['undead_essence', 1, 2, 0.4]], rolls: [0, 1], pool: [['fiber', 1, 2, 1], ['mushroom', 1, 2, 1]] },
+    spectre: { coins: { silver_coin: [6, 14, 1], gold_coin: [1, 3, 0.4] }, always: [['essence_i3', 1, 1, 0.13], ['undead_essence', 1, 3, 0.5]], rolls: [1, 2], pool: [['onion', 1, 2, 1], ['carrot', 1, 2, 1], ['fiber', 2, 3, 1], ['bandage', 1, 1, 0.2]] },
+    wraith: { coins: { silver_coin: [8, 18, 1], gold_coin: [2, 5, 0.7] }, always: [['essence_i4', 1, 1, 0.16], ['undead_essence', 2, 3, 0.6]], rolls: [1, 2], pool: [['game_meat', 1, 2, 1], ['arrow_iron', 2, 5, 1], ['iron_ore', 1, 3, 1], ['smoked_venison', 1, 1, 0.2]] },
+    abomination: { coins: { gold_coin: [4, 10, 1] }, always: [['essence_i5', 1, 1, 0.22], ['undead_essence', 3, 5, 1]], rolls: [2, 3], pool: [['game_meat', 2, 3, 1], ['fiber', 3, 5, 1], ['iron_ore', 2, 4, 1], ['rabbit_stew', 1, 1, 0.2], ['bandage', 1, 2, 0.3]] }
   };
   /* bosses: their trophy plus supplies, in a bag at the body */
-  const BOSS_BAG = { coins: { gold_coin: [10, 20, 1] }, rolls: [3, 4], pool: [['rabbit_stew', 1, 2, 2], ['vegetable_soup', 1, 2, 2], ['smoked_venison', 2, 3, 2], ['bandage', 2, 4, 3], ['iron_bar', 2, 4, 3], ['arrow_iron', 6, 10, 2], ['bolt_iron', 4, 8, 1], ['iron_ball', 6, 12, 1]] };
+  const BOSS_BAG = { coins: { gold_coin: [10, 20, 1] }, rolls: [3, 4], pool: [['game_meat', 2, 4, 2], ['venison', 2, 3, 2], ['fiber', 4, 8, 3], ['iron_ore', 3, 6, 3], ['coal', 3, 6, 2], ['arrow_iron', 4, 8, 2], ['bolt_iron', 3, 6, 1], ['iron_ball', 4, 8, 1], ['bandage', 1, 2, 0.6], ['rabbit_stew', 1, 1, 0.4]] };
   function rollDrops(D, R) {
     R = R || Math.random; const out = new Map(), add = (id, n) => { if (n > 0 && ITEMS[id]) out.set(id, (out.get(id) || 0) + n); }, ri = (a, b) => a + Math.floor(R() * (b - a + 1));
     for (const id in D.coins || {}) { const [a, b, ch] = D.coins[id]; if (R() < ch) add(id, ri(a, b)); }

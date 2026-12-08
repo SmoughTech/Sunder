@@ -1231,24 +1231,32 @@ const Decals = (() => {
   const col = new THREE.Color(); mesh.setColorAt(0, col.set(0x000000));
   let head = 0, total = 0; const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), pv = new V3(), sv = new V3();
   const pools = [];
-  function set(i, x, z, sx, sz, rot, y) { q.setFromAxisAngle(UP, rot); pv.set(x, y, z); sv.set(sx, 1, sz); m4.compose(pv, q, sv); mesh.setMatrixAt(i, m4); }
+  // every mark remembers when it was made; blood soaks away after BLOOD_LIFE seconds, shrinking over its last BLOOD_FADE
+  const BLOOD_LIFE = 45, BLOOD_FADE = 15, born = new Float32Array(MAX).fill(-1), life = new Float32Array(MAX), D = new Float32Array(MAX * 6); let fading = 0;
+  const isBlood = c => { const r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255; return r > 30 && r > g * 2.5 && r > b * 2.5; };
+  function set(i, x, z, sx, sz, rot, y) { const j = i * 6; D[j] = x; D[j + 1] = z; D[j + 2] = sx; D[j + 3] = sz; D[j + 4] = rot; D[j + 5] = y; q.setFromAxisAngle(UP, rot); pv.set(x, y, z); sv.set(sx, 1, sz); m4.compose(pv, q, sv); mesh.setMatrixAt(i, m4); }
   return {
-    add(x, z, s, color, y) {
-      const i = head; head = (head + 1) % MAX; total++;
+    add(x, z, s, color, y, lf) {
+      const i = head; head = (head + 1) % MAX; total++; born[i] = G.time || 0; life[i] = lf != null ? lf : isBlood(color) ? BLOOD_LIFE * rand(0.85, 1.15) : 0;
       set(i, x, z, s * rand(0.8, 1.2), s * rand(0.7, 1.3), rand(0, 6.28), y != null ? y : GH(x, z) + 0.012 + Math.random() * 0.004);
       col.set(color); col.offsetHSL(0, 0, rand(-0.03, 0.03)); mesh.setColorAt(i, col);
       mesh.count = Math.min(total, MAX); mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true; return i;
     },
-    pool(x, z, target) { const i = this.add(x, z, 0.05, 0x4e0202, 0.011); pools.push({ i, x, z, s: 0.05, target, rot: rand(0, 6.28) }); },
+    pool(x, z, target) { const i = this.add(x, z, 0.05, 0x4e0202, 0.011, 60); pools.push({ i, x, z, s: 0.05, target, rot: rand(0, 6.28) }); },
     update(dt) {
       let dirty = false;
       for (let k = pools.length - 1; k >= 0; k--) {
-        const p = pools[k]; p.s += (p.target - p.s) * dt * 0.25; set(p.i, p.x, p.z, p.s, p.s * 0.85, p.rot, 0.011); dirty = true;
+        const p = pools[k]; if ((G.time || 0) - born[p.i] > life[p.i] - BLOOD_FADE) { pools.splice(k, 1); continue; } p.s += (p.target - p.s) * dt * 0.25; set(p.i, p.x, p.z, p.s, p.s * 0.85, p.rot, 0.011); dirty = true;
         if (p.target - p.s < 0.01) pools.splice(k, 1);
       }
+      // blood soaks into the ground: shrink to nothing at the end of its life (checked a slice at a time)
+      fading -= dt; if (fading <= 0) { fading = 0.25; const now = G.time || 0, n = Math.min(total, MAX);
+        for (let i = 0; i < n; i++) { const L = life[i]; if (!(L > 0)) continue; const age = now - born[i]; if (age < L - BLOOD_FADE) continue; const j = i * 6;
+          if (age >= L) { life[i] = 0; set(i, 0, 0, 0.0001, 0.0001, 0, -999); dirty = true; continue; }
+          const k = (L - age) / BLOOD_FADE; q.setFromAxisAngle(UP, D[j + 4]); pv.set(D[j], D[j + 5], D[j + 1]); sv.set(D[j + 2] * k, 1, D[j + 3] * k); m4.compose(pv, q, sv); mesh.setMatrixAt(i, m4); dirty = true; } }
       if (dirty) mesh.instanceMatrix.needsUpdate = true;
     },
-    clear() { total = 0; head = 0; mesh.count = 0; pools.length = 0; }
+    clear() { total = 0; head = 0; mesh.count = 0; pools.length = 0; life.fill(0); }, mesh
   };
 })();
 
@@ -4104,10 +4112,10 @@ const TowerFade = {
   list: new Map(),
   add(s, obj) {
     const T = SH.TOWERS[s.type], topY = T.deck + (s.type === 'claim_tower' ? 2.0 : 1.1), clones = new Map(), body = [], roof = [];
-    obj.traverse(o => { if (!o.isMesh || !o.material || Array.isArray(o.material)) return; let c = clones.get(o.material); if (!c) { c = o.material.clone(); clones.set(o.material, c); } o.material = c; });
-    obj.traverse(o => { if (!o.isMesh) return; (o.position.y >= topY - 0.1 ? roof : body).push(o.material); });
-    if (obj.userData.townFlag && clones.has(obj.userData.townFlag)) obj.userData.townFlag = clones.get(obj.userData.townFlag);
-    this.list.set(s.id, { s, obj, h: topY + 1.6, half: T.half, body: [...new Set(body)], roof: [...new Set(roof.filter(m => !body.includes(m)))], fb: 1, fr: 1 });
+    // the roof pieces (the beam frame under it, the shingles, the spire, the flag) get their own copies of the materials, so they fade apart from the posts and rails
+    obj.traverse(o => { if (!o.isMesh || !o.material || Array.isArray(o.material)) return; const up = o.position.y >= topY - 0.1, k = (up ? 'r' : 'b') + o.material.uuid; let c = clones.get(k);
+      if (!c) { c = o.material.clone(); clones.set(k, c); (up ? roof : body).push(c); if (o.material === obj.userData.townFlag) obj.userData.townFlag = c; } o.material = c; });
+    this.list.set(s.id, { s, obj, h: topY + 1.6, half: T.half, body, roof, fb: 1, fr: 1 });
   },
   set(mats, f) { for (const m of mats) { m.opacity = f; m.transparent = f < 0.999; m.depthWrite = f > 0.95; } },
   update(dt) {

@@ -276,6 +276,50 @@ const SFX = {
   grunt(p, pitch, race) { if (!this.ok('grunt', 120)) return; { const vb = this.voiceBank(race, false); if (vb !== 'grunt' && this.play(vb, p, { v: 0.3 })) return; } return; this.tone({ f: pitch * 0.5, f2: pitch * 0.32, dur: 0.18, v: 0.16, type: 'sawtooth', pos: p }); }
 };
 
+/* ================= KEY BINDINGS ================= */
+// every rebindable action and its default key. Keyboard events are translated to the default key's code before the rest of the game sees them,
+// so the game's own key checks never change; the Esc menu rebinds, and labels like <kbd>F</kbd> are rewritten to the player's keys
+const KEYBINDS = [
+  ['up', 'Move up', 'KeyW', 'Movement'], ['down', 'Move down', 'KeyS', 'Movement'], ['left', 'Move left', 'KeyA', 'Movement'], ['right', 'Move right', 'KeyD', 'Movement'],
+  ['jump', 'Jump / climb', 'Space', 'Movement'], ['sprint', 'Sprint (hold)', 'ShiftLeft', 'Movement'], ['crouch', 'Crouch (hold) · tap twice to roll', 'ControlLeft', 'Movement'],
+  ['draw', 'Draw / sheathe (hold) · turn while building · respawn', 'KeyR', 'Actions'], ['gather', 'Gather, pick up, loot', 'KeyE', 'Actions'], ['use', 'Use: doors, fires, storage, mounts', 'KeyF', 'Actions'],
+  ['drop', 'Drop (Shift: whole stack)', 'KeyG', 'Actions'], ['kick', 'Kick', 'KeyC', 'Actions'], ['feint', 'Feint (cancel a swing)', 'KeyQ', 'Actions'], ['ammo', 'Switch ammunition', 'KeyB', 'Actions'],
+  ['pull', 'Pull out stuck arrows', 'KeyP', 'Actions'], ['sleep', 'Sleep in a bed', 'KeyN', 'Actions'],
+  ['ab1', 'Ability 1', 'KeyZ', 'Abilities'], ['ab2', 'Ability 2', 'KeyX', 'Abilities'], ['ab3', 'Ability 3', 'KeyT', 'Abilities'], ['ab4', 'Ability 4', 'KeyY', 'Abilities'], ['ab5', 'Ability 5', 'KeyU', 'Abilities'],
+  ...[1, 2, 3, 4, 5, 6, 7, 8].map(n => ['hot' + n, 'Hotbar slot ' + n, 'Digit' + n, 'Hotbar']),
+  ['inv', 'Inventory & crafting', 'KeyI', 'Windows'], ['char', 'Character sheet', 'KeyK', 'Windows'], ['galaxy', 'Talent constellation', 'KeyJ', 'Windows'], ['map', 'Map', 'KeyM', 'Windows'],
+  ['help', 'Help', 'KeyH', 'Windows'], ['cam', 'Reset the camera', 'KeyV', 'Windows']
+];
+const KEYS_FIXED = [['Left mouse', 'Attack · place a building'], ['Right mouse', 'Block · cancel building'], ['Alt + mouse', 'Turn the camera'], ['Mouse wheel', 'Turn a building'], ['Tab', 'Inventory'], ['Enter', 'Chat'], ['Esc', 'Menu · close windows']];
+const Keys = {
+  bind: {}, trans: {}, lab: {}, capture: null, ver: 0,
+  def(id) { const k = KEYBINDS.find(b => b[0] === id); return k ? k[2] : ''; },
+  code(id) { return this.bind[id] || this.def(id); },
+  name(code) { if (!code) return '—'; if (code === 'Unbound') return '—'; const m = { Space: 'Space', ShiftLeft: 'Shift', ShiftRight: 'R-Shift', ControlLeft: 'Ctrl', ControlRight: 'R-Ctrl', AltLeft: 'Alt', AltRight: 'R-Alt', Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', CapsLock: 'Caps', Enter: 'Enter' };
+    return m[code] || code.replace(/^Key/, '').replace(/^Digit/, '').replace(/^Numpad/, 'Num ').replace(/^Arrow/, ''); },
+  label(id) { return this.name(this.code(id)); },
+  load() { try { this.bind = JSON.parse(localStorage.getItem('sunderKeys') || '{}') || {}; } catch (e) { this.bind = {}; } this.build(); },
+  save() { try { localStorage.setItem('sunderKeys', JSON.stringify(this.bind)); } catch (e) { } this.build(); },
+  set(id, code) {   // a key already used by another action swaps with it
+    const old = this.code(id); for (const [o] of KEYBINDS) if (o !== id && this.code(o) === code) this.bind[o] = old; this.bind[id] = code;
+    for (const [o, , d] of KEYBINDS) if (this.bind[o] === d) delete this.bind[o]; this.save(); },
+  reset() { this.bind = {}; this.save(); },
+  build() {
+    this.ver++; this.trans = {}; this.lab = {}; const used = new Set(KEYBINDS.map(([id]) => this.code(id)));
+    for (const [id, , d] of KEYBINDS) { const c = this.code(id); if (c !== d) { this.trans[c] = d; this.lab[this.name(d)] = this.name(c); } }
+    for (const [, , d] of KEYBINDS) if (!used.has(d) && !this.trans[d]) this.trans[d] = 'Unbound';
+    if (typeof document !== 'undefined') document.querySelectorAll('[data-keys]').forEach(el => { el.innerHTML = this.relabel(el.dataset.keys); });
+  },
+  // <kbd>F</kbd> in any prompt or help text becomes the key the player actually uses
+  relabel(html) { if (!html || !Object.keys(this.lab).length) return html; return html.replace(/<kbd>([^<]{1,8})<\/kbd>/g, (m, t) => this.lab[t] ? `<kbd>${this.lab[t]}</kbd>` : m); }
+};
+Keys.load();
+{ const typing = e => e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
+  const fix = e => { if (typing(e)) return;
+    if (Keys.capture && e.type === 'keydown') { e.preventDefault(); e.stopImmediatePropagation(); const cb = Keys.capture; Keys.capture = null; cb(e.code === 'Escape' ? null : e.code); return; }
+    if (Keys.capture) { e.stopImmediatePropagation(); return; }
+    const t = Keys.trans[e.code]; if (t) Object.defineProperty(e, 'code', { value: t, configurable: true }); };
+  addEventListener('keydown', fix, true); addEventListener('keyup', fix, true); }
 /* ================= INPUT ================= */
 const Input = { keys: {}, pressed: {}, mx: innerWidth / 2, my: innerHeight / 2, lDown: false, rDown: false, lPress: false, flick: new THREE.Vector2(), dir: 'right', wheel: 0 };
 addEventListener('keydown', e => {

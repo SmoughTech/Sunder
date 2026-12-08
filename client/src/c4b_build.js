@@ -97,6 +97,8 @@ function pieceModel(type, ghost, frac, d) {
   const logM = M(0x6a4a30), endM = M(0xc8a070), plankM = M(0xa8804e), darkM = M(0x4a3424), thatchM = M(0xc8a85a), clothM = M(0xd8ccb0), blanketM = M(0x8a3a2a);
   const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
   const B0 = SH.BUILDS[type] || {}, shape = B0.shape || type, brick = B0.mat === 'brick', tile = B0.mat === 'tile';
+  // window shutters: open, they lie back against the wall either side; shut (F), they close over the opening
+  const shutters = () => { const shut = !!(d && d.shut); for (const sx of [-1, 1]) { const sh = add(box(0.45, 0.66, 0.04), plankM, shut ? sx * 0.225 : sx * 0.7, 1.36, shut ? 0.17 : 0.19); sh.rotation.y = shut ? 0 : sx * 0.25; for (const y of [1.15, 1.57]) { const b = add(box(0.43, 0.06, 0.03), darkM, sh.position.x, y, sh.position.z + 0.03); b.rotation.y = sh.rotation.y; } } };
   let brickM = null; if (brick) { brickM = new THREE.MeshStandardMaterial({ map: brickTexture(), roughness: 0.95 }); mats.push(brickM); }
   const bbox = (x0, x1, y0, y1, t) => { const o = add(brickBoxGeo(x1 - x0, y1 - y0, t), brickM, (x0 + x1) / 2, (y0 + y1) / 2, 0); return o; };
   const brickRow = (y, x0, x1) => bbox(x0, x1, y - 0.17, y + 0.17, 0.3);
@@ -135,13 +137,13 @@ function pieceModel(type, ghost, frac, d) {
   if (brick && shape !== 'floor') {
     const top = rows * 0.34 + (rows === 7 ? 0.22 : 0); if (top > 0) {
       if (shape === 'wall') bbox(-H, H, 0, top, 0.3);
-      else if (shape === 'window') { bbox(-H, H, 0, Math.min(top, 1.02), 0.3); if (top > 1.02) { bbox(-H, -0.45, 1.02, Math.min(top, 1.7), 0.3); bbox(0.45, H, 1.02, Math.min(top, 1.7), 0.3); } if (top > 1.7) bbox(-H, H, 1.7, top, 0.3); if (!ghost) { add(box(0.95, 0.06, 0.4), plankM, 0, 1.03, 0); for (const sx of [-1, 1]) { const sh = add(box(0.45, 0.66, 0.04), plankM, sx * 0.24, 1.36, 0.2); sh.rotation.y = sx * 0.5; } } }
+      else if (shape === 'window') { bbox(-H, H, 0, Math.min(top, 1.02), 0.3); if (top > 1.02) { bbox(-H, -0.45, 1.02, Math.min(top, 1.7), 0.3); bbox(0.45, H, 1.02, Math.min(top, 1.7), 0.3); } if (top > 1.7) bbox(-H, H, 1.7, top, 0.3); if (!ghost) { add(box(0.95, 0.06, 0.4), plankM, 0, 1.03, 0); shutters(); } }
       else if (shape === 'doorway') { bbox(-H, -0.55, 0, Math.min(top, 2.1), 0.3); bbox(0.55, H, 0, Math.min(top, 2.1), 0.3); if (top > 2.1) bbox(-H, H, 2.1, top, 0.3); }
     }
     if (shape === 'doorway' && !ghost) { const piv = new THREE.Group(); piv.position.set(-0.55, 0, 0); g.add(piv); const d = new THREE.Mesh(box(1.08, 2.02, 0.07), plankM); d.position.set(0.54, 1.03, 0); d.castShadow = true; piv.add(d); for (const y of [0.4, 1.65]) { const b = new THREE.Mesh(box(1.0, 0.1, 0.03), darkM); b.position.set(0.54, y, 0.05); piv.add(b); } g.userData.door = piv; }
   }
   else if (shape === 'wall') for (let i = 0; i < rows; i++) logRow(0.17 + i * 0.34, -H, H, i);
-  else if (shape === 'window') for (let i = 0; i < rows; i++) { const y = 0.17 + i * 0.34; if (i === 3 || i === 4) { logRow(y, -H, -0.45, i); logRow(y, 0.45, H, i); } else logRow(y, -H, H, i); if (!ghost && i === 6) { add(box(0.95, 0.06, 0.4), plankM, 0, 1.03, 0); for (const sx of [-1, 1]) { const sh = add(box(0.45, 0.66, 0.04), plankM, sx * 0.7, 1.36, 0.2); sh.rotation.y = sx * 0.5; } } }
+  else if (shape === 'window') for (let i = 0; i < rows; i++) { const y = 0.17 + i * 0.34; if (i === 3 || i === 4) { logRow(y, -H, -0.45, i); logRow(y, 0.45, H, i); } else logRow(y, -H, H, i); if (!ghost && i === 6) { add(box(0.95, 0.06, 0.4), plankM, 0, 1.03, 0); shutters(); } }
   else if (shape === 'doorway') {
     for (let i = 0; i < rows; i++) { const y = 0.17 + i * 0.34; if (i < 6) { logRow(y, -H, -0.55, i); logRow(y, 0.55, H, i); } else logRow(y, -H, H, i); }
     if (!ghost) { const piv = new THREE.Group(); piv.position.set(-0.55, 0, 0); g.add(piv); const d = new THREE.Mesh(box(1.08, 2.02, 0.07), plankM); d.position.set(0.54, 1.03, 0); d.castShadow = true; piv.add(d); for (const y of [0.4, 1.65]) { const b = new THREE.Mesh(box(1.0, 0.1, 0.03), darkM); b.position.set(0.54, y, 0.05); piv.add(b); } const hd = new THREE.Mesh(sph(0.035, 6), darkM); hd.position.set(0.95, 1.05, 0.07); piv.add(hd); g.userData.door = piv; }
@@ -269,10 +271,68 @@ function penModel(g, type, m, ghost, d) {
   if (type !== 'stable' && type !== 'deer_paddock') { const fx = hx - 0.55, fz = hz - 0.45; R(box(0.7, 0.28, 0.34), board, fx, 0.14, fz); if (food) R(box(0.6, 0.04, 0.26), PEN_FOOD_COL[type] ? m(PEN_FOOD_COL[type]) : straw, fx, 0.27, fz); }
 }
 const PEN_FOOD_COL = { kennel: 0x8a2a24, lion_den: 0x8a2a24, rabbit_hutch: 0xe07a2a, chicken_coop: 0xd8b85a };
+/* a ready-made house's roof, sitting on walls 2.6 m tall: a steep thatched or tiled gable along the long side, or a lean-to sloping to the front.
+   Gable ends are stacked boards; the eaves overhang the walls */
+function houseRoof(g, W, D, style, rm, M, y0) {
+  const G = SH.GRID, hw = W * G / 2, hd = D * G / 2, top = (y0 || 0) + SH.WALL_H, tile = rm === 'tile', cov = M(tile ? 0xa04a30 : 0xc0a060), cov2 = M(tile ? 0x8a3a26 : 0xa88a4a), wood = M(0x5a3e26), board = M(0x7a5838), R = (geo, mt, x, y, z) => { const o = mk(geo, mt, x, y, z); o.receiveShadow = true; g.add(o); return o; };
+  const ov = 0.4, th = tile ? 0.1 : 0.24;
+  if (style === 'shed') {   // high at the back, low at the front
+    const rise = 1.1, run = 2 * hd + 2 * ov, len = Math.hypot(run, rise), a = Math.atan2(rise, run), yAt = zz => top + rise * (hd + ov - zz) / run;
+    const sl = R(box(2 * hw + 2 * ov, th, len), cov, 0, top + rise / 2 + th / 2, 0); sl.rotation.x = a;
+    for (let k = 1; k < 5; k++) { const zz = -hd - ov + run * k / 5, r = R(box(2 * hw + 2 * ov + 0.02, 0.04, 0.08), cov2, 0, yAt(zz) + th + 0.01, zz); r.rotation.x = a; }
+    for (const sx of [-1, 1]) for (let k = 0; k < 8; k++) { const zc = -hd + 2 * hd * (k + 0.5) / 8, h = yAt(zc) - top + 0.35; R(box(0.14, h, 2 * hd / 8 + 0.01), board, sx * (hw - 0.04), top - 0.35 + h / 2, zc); }
+    const hb = yAt(-hd) - top + 0.35; R(box(2 * hw, hb, 0.14), board, 0, top - 0.35 + hb / 2, -hd + 0.04);   // the tall back wall under the high eave
+    R(box(2 * hw + 2 * ov, 0.18, 0.12), wood, 0, yAt(hd + ov) + 0.02, hd + ov); R(box(2 * hw + 2 * ov, 0.18, 0.12), wood, 0, yAt(-hd - ov) + 0.02, -hd - ov); return; }
+  const alongX = W >= D, half = (alongX ? hd : hw) + ov, L = (alongX ? hw : hd) * 2 + 2 * ov, rise = tile ? 1.35 : 1.7, sl = Math.hypot(half, rise), a = Math.atan2(rise, half);
+  for (const sd of [-1, 1]) { const p = alongX ? R(box(L, th, sl), cov, 0, top + rise / 2 + th / 2, sd * half / 2) : R(box(sl, th, L), cov, sd * half / 2, top + rise / 2 + th / 2, 0); if (alongX) p.rotation.x = sd * a; else p.rotation.z = -sd * a;
+    for (let k = 1; k < (tile ? 7 : 4); k++) { const t = k / (tile ? 7 : 4), off = half * t, yy = top + rise * (1 - t) + th + 0.012; const r = alongX ? R(box(L + 0.02, 0.035, 0.1), cov2, 0, yy, sd * off) : R(box(0.1, 0.035, L + 0.02), cov2, sd * off, yy, 0); if (alongX) r.rotation.x = sd * a; else r.rotation.z = -sd * a; } }
+  R(alongX ? box(L + 0.1, 0.16, 0.22) : box(0.22, 0.16, L + 0.1), cov2, 0, top + rise + th * 0.6, 0);   // ridge cap
+  const n = 11, inner = alongX ? hd : hw; for (const e of [-1, 1]) for (let k = 0; k < n; k++) { const t = (k + 0.5) / n, w = 2 * inner * (1 - t), y = top + rise * (inner / half) * t; if (w < 0.1) continue; const pos = e * ((alongX ? hw : hd) - 0.06);
+    R(alongX ? box(0.12, rise * (inner / half) / n + 0.01, w) : box(w, rise * (inner / half) / n + 0.01, 0.12), board, alongX ? pos : 0, y, alongX ? 0 : pos); }
+  for (const e of [-1, 1]) { const pos = e * ((alongX ? hw : hd) + ov - 0.04); for (const sd of [-1, 1]) { const b = alongX ? R(box(0.08, 0.16, sl), wood, pos, top + rise / 2 + th, sd * half / 2) : R(box(sl, 0.16, 0.08), wood, sd * half / 2, top + rise / 2 + th, pos); if (alongX) b.rotation.x = sd * a; else b.rotation.z = -sd * a; } }
+}
+/* the ghost and construction site of a ready-made house: floor, walls with the door and windows cut out, the roof and the furniture as blocks */
+function prefabPreview(g, type, m) {
+  const L = SH.prefabPlan(SH.BUILDS[type].prefab), P = L.P, G = SH.GRID, hw = L.hw, hd = L.hd, wall = m(P.mat === 'brick' ? 0xa0604a : 0x6a4a30), fl = m(0xa8804e), H = SH.WALL_H;
+  g.add(mk(box(2 * hw, 0.22, 2 * hd), fl, 0, 0.11, 0));
+  for (const e of L.edges) { const h = e.o === 'h', cx = h ? (e.u + 0.5) * G - hw : e.u * G - hw, cz = h ? e.v * G - hd : (e.v + 0.5) * G - hd, seg = (a0, a1, y0, y1) => { const o = mk(box(h ? a1 - a0 : 0.3, y1 - y0, h ? 0.3 : a1 - a0), wall, h ? cx + (a0 + a1) / 2 : cx, (y0 + y1) / 2, h ? cz : cz + (a0 + a1) / 2); g.add(o); };
+    if (e.kind === 'wall') seg(-G / 2, G / 2, 0, H); else if (e.kind === 'window') { seg(-G / 2, G / 2, 0, 1.02); seg(-G / 2, G / 2, 1.7, H); seg(-G / 2, -0.45, 1.02, 1.7); seg(0.45, G / 2, 1.02, 1.7); } else { seg(-G / 2, -0.55, 0, H); seg(0.55, G / 2, 0, H); seg(-0.55, 0.55, 2.1, H); } }
+  houseRoof(g, P.w, P.d, P.roof, L.roofMat, m, 0);
+  for (const [t, x, z] of P.furn) { const B = SH.BUILDS[t]; g.add(mk(box(t === 'bed' ? 1.0 : B.r * 1.4, Math.max(0.05, B.h), t === 'bed' ? 2.1 : B.r * 1.4), m(0x9a7a50), x, 0.22 + Math.max(0.05, B.h) / 2, z)); }
+}
+/* torches, braziers and lamps: open flames are bright unlit cones over glowing coals; lamps have glowing glass. Off, the flames go and the glass goes dark */
+function lightModel(g, type, m, ghost, on) {
+  const wd = m(0x4a3424), wd2 = m(0x6a4a2c), ir = ghost ? GHOST_MAT : mat(0x2e2e32, { metal: 1, rough: 0.55 }), st = m(0x8a847a), st2 = m(0x6e6a62), R = (geo, mt, x, y, z) => { const o = mk(geo, mt, x, y, z); g.add(o); return o; };
+  const lit = on && !ghost, fo = mat(0xff7a1a, { basic: true }), fy = mat(0xffd860, { basic: true }), coal = lit ? mat(0xff5010, { basic: true }) : m(0x2a2220), glass = lit ? mat(0xffe0a0, { basic: true }) : m(0x5a5444);
+  const flame = (x, y, z, s) => { if (!lit) return; const a = R(new THREE.ConeGeometry(0.09 * s, 0.32 * s, 7), fo, x, y + 0.14 * s, z); a.userData.noMerge = true; const b = R(new THREE.ConeGeometry(0.05 * s, 0.2 * s, 6), fy, x, y + 0.1 * s, z); b.userData.noMerge = true; };
+  const torch = (x, y, z) => { R(cyl(0.035, 0.03, 0.45, 6), wd2, x, y - 0.2, z); R(cyl(0.07, 0.055, 0.16, 7), m(0x2a2018), x, y + 0.02, z); flame(x, y + 0.08, z, 1); };
+  if (type === 'torch_pole') { R(cyl(0.06, 0.075, 2.0, 7), wd, 0, 1.0, 0); R(box(0.16, 0.08, 0.16), ir, 0, 1.92, 0); torch(0, 2.12, 0); }
+  else if (type === 'twin_torch') { R(cyl(0.08, 0.1, 2.05, 7), wd, 0, 1.02, 0); R(box(1.3, 0.1, 0.1), wd, 0, 1.95, 0); for (const sx of [-1, 1]) { const br = R(box(0.06, 0.5, 0.06), wd2, sx * 0.3, 1.72, 0); br.rotation.z = sx * 0.8; R(box(0.12, 0.06, 0.12), ir, sx * 0.58, 2.02, 0); torch(sx * 0.58, 2.2, 0); } }
+  else if (type === 'iron_torch') { R(cyl(0.22, 0.26, 0.06, 10), ir, 0, 0.03, 0); for (let k = 0; k < 3; k++) { const b = R(box(0.03, 1.5, 0.03), ir, Math.cos(k * 2.09) * 0.025, 0.8, Math.sin(k * 2.09) * 0.025); b.rotation.y = k * 0.5; b.rotation.z = 0.03 * (k - 1); }
+    for (let k = 0; k < 5; k++) { const a = k / 5 * 6.28, b = R(box(0.02, 0.3, 0.02), ir, Math.cos(a) * 0.09, 1.66, Math.sin(a) * 0.09); b.rotation.set(Math.sin(a) * 0.3, 0, -Math.cos(a) * 0.3); } R(new THREE.TorusGeometry(0.13, 0.012, 4, 12), ir, 0, 1.8, 0).rotation.x = Math.PI / 2; torch(0, 1.72, 0); }
+  else if (type === 'stone_brazier') { for (let k = 0; k < 4; k++) R(box(0.6 - k * 0.04, 0.22, 0.6 - k * 0.04), k % 2 ? st : st2, 0, 0.11 + k * 0.22, 0).rotation.y = k * 0.2; R(cyl(0.5, 0.32, 0.3, 10), st, 0, 1.05, 0); R(cyl(0.44, 0.44, 0.04, 10), coal, 0, 1.19, 0); flame(0, 1.18, 0, 2.2); if (lit) { flame(0.16, 1.18, 0.08, 1.3); flame(-0.12, 1.18, -0.1, 1.4); } }
+  else if (type === 'iron_brazier') { for (let k = 0; k < 3; k++) { const a = k * 2.09, l = R(box(0.04, 0.95, 0.04), ir, Math.cos(a) * 0.24, 0.45, Math.sin(a) * 0.24); l.rotation.set(Math.sin(a) * 0.25, 0, -Math.cos(a) * 0.25); }
+    R(new THREE.TorusGeometry(0.34, 0.025, 5, 16), ir, 0, 1.12, 0).rotation.x = Math.PI / 2; R(new THREE.TorusGeometry(0.2, 0.02, 5, 14), ir, 0, 0.86, 0).rotation.x = Math.PI / 2; for (let k = 0; k < 10; k++) { const a = k / 10 * 6.28, b = R(box(0.025, 0.32, 0.025), ir, Math.cos(a) * 0.27, 0.99, Math.sin(a) * 0.27); b.rotation.set(Math.sin(a) * 0.38, 0, -Math.cos(a) * 0.38); }
+    R(cyl(0.28, 0.18, 0.12, 10), coal, 0, 1.0, 0); flame(0, 1.06, 0, 2.0); if (lit) flame(0.1, 1.06, -0.1, 1.2); }
+  else if (type === 'hanging_brazier') { R(box(0.16, 2.6, 0.16), wd, 0, 1.3, 0); R(box(1.1, 0.12, 0.12), wd, 0.5, 2.5, 0); const br = R(box(0.08, 0.6, 0.08), wd2, 0.2, 2.25, 0); br.rotation.z = 0.85;
+    for (const [cx, cz] of [[0.72, 0.12], [0.98, 0.12], [0.85, -0.14]]) R(cyl(0.008, 0.008, 0.6, 4), ir, cx, 2.17, cz); R(new THREE.TorusGeometry(0.17, 0.02, 5, 14), ir, 0.85, 1.87, 0).rotation.x = Math.PI / 2;
+    for (let k = 0; k < 8; k++) { const a = k / 8 * 6.28; const b = R(box(0.02, 0.2, 0.02), ir, 0.85 + Math.cos(a) * 0.13, 1.78, Math.sin(a) * 0.13); b.rotation.set(Math.sin(a) * 0.4, 0, -Math.cos(a) * 0.4); } R(cyl(0.12, 0.06, 0.08, 9), coal, 0.85, 1.76, 0); flame(0.85, 1.8, 0, 1.6); }
+  else if (type === 'lamp_post') { R(cyl(0.06, 0.08, 2.1, 7), wd, 0, 1.05, 0); R(box(0.1, 0.1, 0.5), ir, 0, 2.08, 0.18); R(cyl(0.01, 0.01, 0.12, 4), ir, 0, 2.0, 0.4);
+    R(box(0.2, 0.26, 0.2), glass, 0, 1.85, 0.4); for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) R(box(0.02, 0.28, 0.02), ir, sx * 0.1, 1.85, 0.4 + sz * 0.1); R(new THREE.ConeGeometry(0.17, 0.12, 4), ir, 0, 2.03, 0.4).rotation.y = Math.PI / 4; R(box(0.22, 0.03, 0.22), ir, 0, 1.71, 0.4); }
+  else if (type === 'lamp_stand') { for (let k = 0; k < 3; k++) { const a = k * 2.09, l = R(box(0.03, 0.3, 0.03), wd2, Math.cos(a) * 0.12, 0.12, Math.sin(a) * 0.12); l.rotation.set(Math.sin(a) * 0.6, 0, -Math.cos(a) * 0.6); }
+    R(cyl(0.025, 0.03, 1.2, 6), wd2, 0, 0.75, 0); R(cyl(0.12, 0.08, 0.06, 10), m(0xb8863a), 0, 1.36, 0); R(cyl(0.06, 0.08, 0.18, 10), glass, 0, 1.47, 0); }
+  else if (type === 'candle_stand') { R(cyl(0.16, 0.2, 0.04, 10), ir, 0, 0.02, 0); R(cyl(0.02, 0.025, 1.05, 6), ir, 0, 0.55, 0); R(box(0.5, 0.02, 0.02), ir, 0, 1.08, 0);
+    for (const x of [-0.24, 0, 0.24]) { const y = x ? 1.1 : 1.16; R(cyl(0.035, 0.03, 0.03, 8), ir, x, y, 0); R(cyl(0.02, 0.02, 0.13, 6), m(0xf0e8d0), x, y + 0.08, 0); flame(x, y + 0.15, 0, 0.35); } }
+}
 function structModel(type, ghost, frac, d) {
-  if (SH.BUILDS[type] && ((SH.BUILDS[type].piece && type !== 'guard_post' && type !== 'claim_tower' && type !== 'lookout' && !SH.PENS[type]) || type === 'bed')) return pieceModel(type, ghost, frac, d);
+  if (SH.BUILDS[type] && ((SH.BUILDS[type].piece && type !== 'guard_post' && type !== 'claim_tower' && type !== 'lookout' && !SH.PENS[type] && !SH.BUILDS[type].prefab && type !== 'house_roof') || type === 'bed')) return pieceModel(type, ghost, frac, d);
   const g = new THREE.Group(); const m = c => ghost ? GHOST_MAT : mat(c);
   if (SH.PENS[type]) { penModel(g, type, m, ghost, d); if (!ghost) mergeGroup(g); return g; }
+  if (SH.LIGHTS[type]) { lightModel(g, type, m, ghost, !(d && d.off)); return g; }
+  if (type === 'house_roof') { const mats = []; g.userData.mats = mats; houseRoof(g, (d && d.hw) || 2, (d && d.hd) || 2, (d && d.style) || 'gable', (d && d.rmat) || 'thatch', c => { if (ghost) return GHOST_MAT; const x = new THREE.MeshStandardMaterial({ color: c, roughness: 0.95 }); mats.push(x); return x; }, 0); return g; }
+  if (SH.BUILDS[type] && SH.BUILDS[type].prefab) { prefabPreview(g, type, m); return g; }
+  if (type === 'settle_sign') { const wd = m(0x5a3e26), bd = m(d && d.open ? 0x3a7a3a : 0x7a2a22), tx = m(0xe8dcb0); g.add(mk(box(0.1, 1.3, 0.1), wd, -0.32, 0.65, 0)); g.add(mk(box(0.7, 0.07, 0.07), wd, -0.02, 1.26, 0));
+    for (const sx of [-0.18, 0.18]) g.add(mk(cyl(0.006, 0.006, 0.14, 4), m(0x2a2a2a), sx, 1.16, 0)); g.add(mk(box(0.56, 0.3, 0.04), bd, 0, 0.95, 0)); g.add(mk(box(0.4, 0.05, 0.045), tx, 0, 1.0, 0)); g.add(mk(box(0.3, 0.04, 0.045), tx, 0, 0.9, 0)); return g; }
   if (type === 'campfire') {
     for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; const s = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), m(0x7d7a74), Math.cos(a) * 0.48, 0.07, Math.sin(a) * 0.48); s.scale.set(0.13, 0.09, 0.11); s.rotation.y = a; g.add(s); }
     for (let i = 0; i < 4; i++) { const l = mk(cyl(0.05, 0.06, 0.75, 6), m(0x4a3424), 0, 0.2, 0); l.rotation.set(0.95, i * Math.PI / 2 + 0.4, 0); g.add(l); }
@@ -326,7 +386,7 @@ function structModel(type, ghost, frac, d) {
     const roof = mk(new THREE.ConeGeometry(1.95, 1.3, 4), rf, 0, 4.95, 0); roof.rotation.y = Math.PI / 4; g.add(roof);
     for (let i = 0; i < 7; i++) g.add(mk(box(0.5, 0.05, 0.05), wd, 0, 0.3 + i * 0.42, 1.25)); for (const sx of [-0.24, 0.24]) g.add(mk(box(0.05, 3.0, 0.05), wd, sx, 1.5, 1.25));
     if (!ghost) { const fm = mat(0x3a5a8a, { rough: 0.85 }); fm.side = THREE.DoubleSide; g.add(mk(cyl(0.03, 0.03, 1.2, 5), dk, 0, 6.0, 0)); const fl = mk(box(0.7, 0.45, 0.02), fm, 0.36, 6.35, 0); g.add(fl); g.userData.flag = fl; g.userData.townFlag = fm; }
-  } else if (SH.BUILDS[type] && SH.BUILDS[type].furn && type !== 'chest') {
+  } else if (SH.BUILDS[type] && SH.BUILDS[type].furn && type !== 'chest' && !SH.LIGHTS[type]) {
     const wd = m(0x7a5432), dk = m(0x4e3420), leg = (x, z, h, r) => g.add(mk(cyl(r || 0.03, r || 0.03, h, 5), dk, x, h / 2, z));
     if (type === 'chair') { g.add(mk(box(0.46, 0.06, 0.46), wd, 0, 0.45, 0)); for (const [x, z] of [[-0.19, -0.19], [0.19, -0.19], [-0.19, 0.19], [0.19, 0.19]]) leg(x, z, 0.45); g.add(mk(box(0.46, 0.5, 0.05), wd, 0, 0.74, -0.2)); }
     else if (type === 'stool') { g.add(mk(cyl(0.2, 0.2, 0.05, 10), wd, 0, 0.47, 0)); for (let k = 0; k < 3; k++) { const a = k * 2.09; leg(Math.cos(a) * 0.14, Math.sin(a) * 0.14, 0.46); } }
@@ -408,18 +468,18 @@ const Structs = {
     let s = this.map.get(d.id); const B = SH.BUILDS[d.type]; if (!B) return;
     const piece = !!(B.piece || d.type === 'bed');
     const frac = d.built ? 1 : Object.keys(B.needs).reduce((a, k) => a + Math.min(B.needs[k], (d.have || {})[k] || 0), 0) / Object.values(B.needs).reduce((a, n) => a + n, 0);
-    const mkey = SH.PENS[d.type] ? 'pen' + (d.pen && Object.keys(d.pen.food || {}).length ? 1 : 0) + Math.min(5, (d.pen && d.pen.eggs) || 0) : d.type === 'sawhorse' ? (d.log || '') : d.type === 'farm_plot' ? (d.crop || '') + ':' + Math.floor((d.g || 0) * 4) + ':' + (d.wet ? 1 : 0) : d.type === 'campfire' ? (d.pot ? 'pot' : '') : SH.BUILDS[d.type] && SH.BUILDS[d.type].store && d.type !== 'stockpile' ? 'n' + Math.ceil((d.inv ? Object.values(d.inv).reduce((a, k) => a + k, 0) : 0) / (SH.BUILDS[d.type].store.cap / 6)) : d.type === 'stockpile' && d.inv ? Object.keys(d.inv).join(',') + ':' + Math.ceil(Object.values(d.inv).reduce((a, k) => a + k, 0) / 6) : '';
+    const mkey = d.type === 'settle_sign' ? 'S' + (d.open ? 1 : 0) : SH.BUILDS[d.type].shape === 'window' ? 'w' + (d.shut ? 1 : 0) : SH.LIGHTS[d.type] ? 'L' + (d.off ? 0 : 1) : SH.PENS[d.type] ? 'pen' + (d.pen && Object.keys(d.pen.food || {}).length ? 1 : 0) + Math.min(5, (d.pen && d.pen.eggs) || 0) : d.type === 'sawhorse' ? (d.log || '') : d.type === 'farm_plot' ? (d.crop || '') + ':' + Math.floor((d.g || 0) * 4) + ':' + (d.wet ? 1 : 0) : d.type === 'campfire' ? (d.pot ? 'pot' : '') : SH.BUILDS[d.type] && SH.BUILDS[d.type].store && d.type !== 'stockpile' ? 'n' + Math.ceil((d.inv ? Object.values(d.inv).reduce((a, k) => a + k, 0) : 0) / (SH.BUILDS[d.type].store.cap / 6)) : d.type === 'stockpile' && d.inv ? Object.keys(d.inv).join(',') + ':' + Math.ceil(Object.values(d.inv).reduce((a, k) => a + k, 0) / 6) : '';
     if (s && (s.built !== !!d.built || s.mkey !== mkey || (piece && !d.built && Math.abs(frac - s.frac) > 1e-3))) { this.drop(s); s = null; }
     if (!s) {
       const obj = structModel(d.type, !d.built, frac, d); obj.position.set(d.x, d.y || 0, d.z); obj.rotation.y = SH.quarterTurn(d.type) ? SH.towerRot(d.rot) : d.rot || 0; scene.add(obj);
       s = { id: d.id, type: d.type, mkey, x: d.x, y: d.y || 0, z: d.z, r: B.r, obj, built: !!d.built, piece, frac, slot: d.slot, rot: d.rot || 0, cols: [], doorAng: d.open ? -1.6 : 0 };
       if (SH.TOWERS[d.type] && d.built) TowerFade.add(s, obj);
       if (s.built && !piece && !d.haul) s.col = Col.add({ x: d.x, z: d.z, r: B.r, h: (d.y || 0) + B.h, top: (d.y || 0) + B.h, standR: d.type === 'crafting_table' ? B.r * 0.8 : undefined });
-      const shp = B.shape; if (s.built && piece && obj.userData.mats && /wall|window|doorway|roof/.test(shp || '')) { const bxL = SH.pieceBoxes(shp === 'roof' ? 'log_floor' : d.type, d.x, d.z, d.rot), bx = { x0: Math.min(...bxL.map(b => b.x0)), x1: Math.max(...bxL.map(b => b.x1)), z0: Math.min(...bxL.map(b => b.z0)), z1: Math.max(...bxL.map(b => b.z1)) }; const fb = 0 ? { x0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x0)), x1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x1)), z0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z0)), z1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z1)) } : bx; Town.faders.push({ mats: obj.userData.mats, box: fb, h: shp === 'roof' ? 3.0 : 2.6, fade: 1, roof: shp === 'roof', sid: d.id }); }
+      const shp = B.shape; if (s.built && piece && obj.userData.mats && /wall|window|doorway|roof/.test(shp || '')) { const bxL = SH.pieceBoxes(shp === 'roof' ? 'log_floor' : d.type, d.x, d.z, d.rot), bx = { x0: Math.min(...bxL.map(b => b.x0)), x1: Math.max(...bxL.map(b => b.x1)), z0: Math.min(...bxL.map(b => b.z0)), z1: Math.max(...bxL.map(b => b.z1)) }; const fb = 0 ? { x0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x0)), x1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x1)), z0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z0)), z1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z1)) } : bx; Town.faders.push({ mats: obj.userData.mats, box: fb, h: /roof/.test(shp) ? 3.0 : 2.6, fade: 1, roof: /roof/.test(shp), sid: d.id }); }
       this.map.set(d.id, s);
     }
     if (piece && s.built && (s.open !== !!d.open || !s.cols.length)) { s.open = !!d.open; for (const o of s.cols) Col.removeBox(o); s.cols = []; for (const b of SH.pieceBoxes(d.type, d.x, d.z, d.rot, d.y || 0, d.fd || 0, d)) if (!(b.door && s.open)) s.cols.push(Col.addBox(b)); }
-    Object.assign(s, { og: d.og || null, frame: d.frame || null, steps: d.steps, ins: d.ins, bend: d.bend, orders: d.orders, done: d.done, log: d.log, burn: d.burn, hp: d.hp, mhp: d.mhp, have: d.have || {}, fuel: d.fuel || 0, slots: d.slots || [], owner: d.owner, bh: d.bh || '', crop: d.crop || null, g: d.g || 0, wet: !!d.wet, inv: d.inv || null, pop: d.pop || 0, pot: !!d.pot, perm: d.perm || null, at: performance.now() / 1000 });
+    Object.assign(s, { sw: d.sw || '', sopen: !!d.open, shut: !!d.shut, off: !!d.off, og: d.og || null, frame: d.frame || null, steps: d.steps, ins: d.ins, bend: d.bend, orders: d.orders, done: d.done, log: d.log, burn: d.burn, hp: d.hp, mhp: d.mhp, have: d.have || {}, fuel: d.fuel || 0, slots: d.slots || [], owner: d.owner, bh: d.bh || '', crop: d.crop || null, g: d.g || 0, wet: !!d.wet, inv: d.inv || null, pop: d.pop || 0, pot: !!d.pot, perm: d.perm || null, at: performance.now() / 1000 });
     if (d.type === 'wagon') { this.wmove({ id: d.id, x: d.x, z: d.z, y: d.y || 0, rot: d.rot || 0 }); s.haul = d.haul || 0; if (s.haul && s.col) { Col.remove(s.col); s.col = null; } else if (!s.haul && !s.col && s.built) s.col = Col.add({ x: s.x, z: s.z, r: B.r, h: s.y + B.h, top: s.y + B.h }); }
     s.tw = d.tw || null; s.pen = d.pen || null; if (s.pen) s.pen.rx = performance.now() / 1000; if (SH.PENS[d.type]) Pens.sync(s); if (d.type === 'claim_tower' && s.obj && s.obj.userData.townFlag) s.obj.userData.townFlag.color.setHex(!d.owner ? 0x8a8070 : d.owner === Net.name || Social.inParty(d.owner) ? 0x2a8a3a : 0x9a2a22);
     if (s.obj.userData.embers) s.obj.userData.embers.visible = s.fuel > 0;
@@ -452,15 +512,17 @@ const _sfx = new V3();
 /* ---------- dynamic lights: nearest fires and torches ---------- */
 const Lights = {
   pool: [],
-  init() { for (let i = 0; i < 6; i++) { const l = new THREE.PointLight(0xff9a40, 0, 10, 2); scene.add(l); this.pool.push(l); } },
+  init() { for (let i = 0; i < 8; i++) { const l = new THREE.PointLight(0xff9a40, 0, 10, 2); scene.add(l); this.pool.push(l); } },
   update() {
     const src = []; const T = G.camTarget;
     for (const s of Structs.map.values()) if (Structs.lit(s)) src.push({ x: s.x, y: s.y + 0.7, z: s.z, i: 2.4, d: (s.x - T.x) ** 2 + (s.z - T.z) ** 2 });
+    for (const s of Structs.map.values()) { const L = SH.LIGHTS[s.type]; if (!L || !s.built || s.off) continue; const dd = (s.x - T.x) ** 2 + (s.z - T.z) ** 2; if (dd > 3600) continue; const r = s.rot || 0, ox = L.ox || 0, x = s.x + ox * Math.cos(r), z = s.z - ox * Math.sin(r);
+      src.push({ x, y: s.y + L.y + 0.15, z, i: L.i * (0.45 + 0.55 * (G.night || 0)), d: dd, torch: !!L.fire, col: L.col || 0xff9a40 }); }
     const nk = 0.35 + 0.65 * (G.night || 0); for (const l of Town.lights) src.push({ x: l.x, y: l.y, z: l.z, i: l.i * nk, d: (l.x - T.x) ** 2 + (l.z - T.z) ** 2 });
     for (const e of Net.chars.values()) { const c = e.c; if (c.offObj && c.offDef && c.offDef.id === 'torch' && c.offObj.visible) { const p = c.offObj.localToWorld(_sfx.set(0, 0.55, 0)); src.push({ x: p.x, y: p.y, z: p.z, i: 1.6, d: (p.x - T.x) ** 2 + (p.z - T.z) ** 2, torch: c }); } }
     src.sort((a, b) => a.d - b.d);
     const flick = 0.85 + Math.sin(performance.now() * 0.013) * 0.08 + Math.random() * 0.07;
-    for (let i = 0; i < this.pool.length; i++) { const l = this.pool[i], s = src[i]; if (s) { l.position.set(s.x, s.y, s.z); l.intensity = s.i * flick; } else l.intensity = 0; }
+    for (let i = 0; i < this.pool.length; i++) { const l = this.pool[i], s = src[i]; if (s) { l.position.set(s.x, s.y, s.z); l.intensity = s.i * (s.col && s.col !== 0xff9a40 && !s.torch ? 1 : flick); l.color.setHex(s.col || 0xff9a40); } else l.intensity = 0; }
     for (const s of src) if (s.torch && Math.random() < 0.6) FXB.spawn(_sfx.set(s.x, s.y, s.z), rand(-0.1, 0.1), rand(0.4, 1), rand(-0.1, 0.1), pick([0xff7a1a, 0xffa030]), rand(0.2, 0.4), -1);
   }
 };
@@ -497,6 +559,7 @@ const Build = {
     const B = SH.BUILDS[this.type]; this.hint = '';
     if (B.piece === 'pal') return this.updatePal(c, B);
     if (B.piece === 'tower' || B.piece === 'pen') return this.updateTower(c, B);
+    if (B.piece === 'prefab') return this.updatePrefab(c, B);
     if (B.piece || this.type === 'bed') {
       let x = _gp.x, z = _gp.z, rot = Math.round(this.rot / (Math.PI / 2)) * (Math.PI / 2); this.slot = null; this.free = false; this.ext = {};
       if (B.piece === 'plot') { const sn = SH.snapPiece(this.type, x, z); x = sn.x; z = sn.z; rot = sn.rot; this.slot = sn.slot; this.cell = sn; }
@@ -563,6 +626,21 @@ const Build = {
     if (ok) Col.near(x, z, H + 2, o => { if (!ok) return; if (o.box) { if (o.high || o.kind === 'floor' || o.kind === 'roof') return; if (o.x1 > x - H && o.x0 < x + H && o.z1 > z - H && o.z0 < z + H) { ok = false; why = 'Something is in the way.'; } } else if ((o.tree || o.standR || o.r) && Math.hypot(o.x - x, o.z - z) < (o.r || 0.5) + H) { ok = false; why = 'Something is in the way (a tree, rock or building).'; } });
     this.valid = ok; this.why = why; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a);
     this.hint = PN ? `<b>${B.name}</b> · holds up to ${PN.cap} ${SH.SPECIES[PN.sp].name.toLowerCase()}s · the gate is on the side facing you when it is turned toward you · wheel or <kbd>R</kbd> turns it` : `<b>${B.name}</b> · the ladder is on the side facing you when it is turned toward you · wheel or <kbd>R</kbd> turns it` + (ok ? '' : ` · <span style="color:#ff8a70">${why}</span>`);
+  },
+  updatePrefab(c, B) {   // a whole house: square to the building next to it, else turned freely with the wheel or R
+    if (Input.wheel) { this.rot += Math.sign(Input.wheel) * Math.PI / 8; Input.wheel = 0; }
+    const x = _gp.x, z = _gp.z, F0 = SH.frameNear(x, z, [...Structs.map.values()].map(s => ({ type: s.type, x: s.x, z: s.z, frame: s.frame }))); let rot = this.rot;
+    if (F0 && (F0.id || F0.a)) rot = F0.a + Math.round((rot - F0.a) / (Math.PI / 2)) * (Math.PI / 2);
+    const lv = SH.prefabLevel(this.type, x, z, rot), L = SH.prefabPlan(B.prefab), ca = Math.cos(rot), sa = Math.sin(rot);
+    this.pos.set(x, lv.y ?? GH(x, z), z); this.placeRot = rot; this.slot = null; this.free = false; this.ext = null; this.ghost.position.copy(this.pos); this.ghost.rotation.y = rot;
+    let ok = lv.y !== null, why = ok ? '' : SH.LEVEL_WHY[lv.why] || 'The ground is too steep or too wet.';
+    if (ok && Math.hypot(x - c.pos.x, z - c.pos.z) > 9) { ok = false; why = 'Too far away: move closer.'; }
+    if (ok && SH.settlementAt(x, z, 4)) { ok = false; why = 'You can\'t build inside these walls.'; }
+    if (ok) { const cw = Towers.blocks(this.type, x, z); if (cw) { ok = false; why = 'Can\'t build here: ' + cw + '.'; } }
+    const inside = (px, pz, pad) => { const dx = px - x, dz = pz - z, lx = dx * ca - dz * sa, lz = dx * sa + dz * ca; return Math.abs(lx) < L.hw + pad && Math.abs(lz) < L.hd + pad; };
+    if (ok) Col.near(x, z, Math.max(L.hw, L.hd) + 2, o => { if (!ok) return; if (o.box) { if (o.high) return; const cx = (o.x0 + o.x1) / 2, cz = (o.z0 + o.z1) / 2; if (inside(cx, cz, Math.min(o.x1 - o.x0, o.z1 - o.z0) / 2 - 0.15)) { ok = false; why = 'Another building is in the way.'; } } else if ((o.tree || o.r) && inside(o.x, o.z, (o.r || 0.4) * 0.7)) { ok = false; why = 'Something is in the way (a tree, rock or building).'; } });
+    this.valid = ok; this.why = why; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a);
+    this.hint = `<b>${B.name}</b> · one site builds the whole house · the door faces the bottom of the ghost · wheel or <kbd>R</kbd> turns it` + (ok ? '' : ` · <span style="color:#ff8a70">${why}</span>`);
   },
   flipSide() { const B = SH.BUILDS[this.type]; if (!B || !B.pal || B.pal.ring) return false; this.flip = -(this.flip || 1); this.ghostKey = null; return true; },
   place() {

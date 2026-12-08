@@ -183,6 +183,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 #firePanel{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);width:360px;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.6);pointer-events:auto}
 #firePanel h3{margin:0;padding:10px 14px;font:normal 15px Georgia,serif;letter-spacing:.12em;color:var(--gold2);border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
 #firePanel .sec{padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.05)}
+#firePanel{display:flex;flex-direction:column;max-height:calc(100vh - 150px)}#firePanel #cookList{overflow-y:auto;min-height:0;flex:1 1 auto;padding-top:6px}#firePanel .cookrow small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:220px;line-height:1.25}
+.ftabs{display:flex;gap:4px;margin:0 0 6px;position:sticky;top:-6px;background:var(--panel);padding:2px 0 4px;z-index:1}.ftabs span{flex:1;text-align:center;font:600 11px system-ui;padding:4px 0;border:1px solid var(--line);border-radius:3px;color:var(--dim);cursor:pointer}.ftabs span.on{color:var(--gold2);border-color:var(--gold);background:rgba(217,178,95,.12)}
 #fuelbar{height:8px;background:rgba(0,0,0,.5);border:1px solid var(--line);border-radius:2px;overflow:hidden;margin:6px 0}
 #fuelfill{height:100%;background:linear-gradient(90deg,#a03a10,#ffb040)}
 .fslots{display:flex;gap:8px}.fslot{width:72px;height:84px;border:1px solid var(--line);background:rgba(0,0,0,.35);border-radius:3px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px;color:var(--dim);cursor:pointer;position:relative}
@@ -227,6 +229,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 #prompt{bottom:108px}
 #menu{z-index:30}#menu .card{width:min(460px,94vw);max-height:90vh;overflow:auto}
 #menu h2{margin:0 0 6px;font:normal 26px Georgia,serif;letter-spacing:.2em;color:var(--gold2);text-align:center}
+#mKeys .kgrp{margin:10px 0 3px;font:600 10px system-ui;letter-spacing:.12em;color:var(--gold2);text-transform:uppercase}#mKeys .krow{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:3px 0;font-size:12.5px;color:var(--ink)}#mKeys .kb{min-width:64px;background:#1a1610;color:var(--gold2);border:1px solid var(--line);border-radius:3px;padding:3px 8px;font:600 12px system-ui;cursor:pointer}#mKeys .kb:hover{border-color:var(--gold)}#mKeys .kb.changed{border-color:var(--gold)}#mKeys .kb.wait{color:#9fd0ff;border-color:#9fd0ff}#mKeys .kfix{color:var(--dim);font:600 12px system-ui;padding:3px 8px}
 #menu h4{margin:16px 0 6px;font:600 10px system-ui;letter-spacing:.18em;color:var(--dim);text-transform:uppercase;border-bottom:1px solid var(--line);padding-bottom:4px}
 #menu .row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:7px 0;font-size:13px}
 #menu .row select,#menu .row input[type=range]{width:200px}#menu .row select{background:#1a1610;color:var(--ink);border:1px solid var(--line);padding:4px;border-radius:3px}
@@ -252,7 +255,6 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
   <div id="feed"></div>
   <div id="chatLog"></div>
   <div id="prompt"></div>
-  <div id="bottomhint"><kbd>WASD</kbd>move <kbd>Space</kbd>jump/climb <kbd>Ctrl</kbd>×2 roll <kbd>R</kbd>hold: draw/sheathe <kbd>LMB</kbd>attack <kbd>RMB</kbd>block <kbd>E</kbd>gather <kbd>F</kbd>use <kbd>C</kbd>kick <kbd>1</kbd>-<kbd>8</kbd>hotbar <kbd>I</kbd>inventory &amp; crafting <kbd>K</kbd>character <kbd>Z</kbd><kbd>X</kbd><kbd>T</kbd>abilities <kbd>M</kbd>map <kbd>Esc</kbd>menu <kbd>H</kbd>help</div>
   <div id="actbar" class="hidden"><span id="actlbl"></span><div class="b"><i id="actfill"></i></div></div>
   <div id="netinfo"></div>
   <div id="reticle"><div class="ar up"></div><div class="ar down"></div><div class="ar left"></div><div class="ar right"></div><div class="ring"></div><div class="core"></div><svg id="rlw" viewBox="0 0 76 76"><circle class="bg" cx="38" cy="38" r="33"/><circle class="fg" cx="38" cy="38" r="33" stroke-dasharray="207.3" stroke-dashoffset="0"/></svg><div id="rlt"></div></div>
@@ -305,6 +307,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
   <div class="row"><span>Attack direction</span><select id="sDir"><option value="mouse">Mouse flick</option><option value="keys">Movement keys (WASD)</option></select></div>
   <div class="note" id="dirNote"></div>
   <div class="row"><span>Damage numbers</span><select id="sNums"><option value="mine">Mine only</option><option value="all">Everyone's</option><option value="off">Off</option></select></div>
+  <h4>Controls</h4>
+  <div class="note">Click a key to change it, then press the new key. A key already in use swaps with it.</div>
+  <div id="mKeys"></div><div style="text-align:right;margin-top:6px"><button class="mini" id="mKeysReset">Reset to defaults</button></div>
   <div class="btns"><button class="mini" id="mResume">Resume</button><button class="mini" id="mChars">Character select</button><button class="mini" id="mLeave">Leave server</button></div>
 </div></div>
 <input id="chatInput" class="hidden" maxlength="160" autocomplete="off" placeholder="Say something… (Enter to send, Esc to cancel)">

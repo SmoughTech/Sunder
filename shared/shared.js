@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 52;
+  const PROTOCOL = 53;
   const INV_SIZE = 24;
   const HALF = 500;           // world is 1000 x 1000 m
   const TC = { x: -380, z: 380 };   // the starter town, in the south-west corner
@@ -463,6 +463,15 @@
     crafting_table: { name: 'Crafting Table', needs: { log: 2, branch: 4, fiber: 2 }, r: 0.75, h: 0.85, desc: 'Unlocks clothing and other table recipes.' },
     bed: { name: 'Bed', needs: { plank: 4, fiber: 8, log: 1 }, r: 0.7, h: 0.5, desc: 'F to sleep: heals you and sets where you wake up after dying. Settlers move in for a bed in a bedroom of their own: a small house of their own: at least 2×2 floor squares, four walls with a door, a roof over every square, one bed and a piece of furniture.' },
     // furniture: a settler's bedroom needs at least one piece
+    torch_pole: { name: 'Torch Pole', needs: { branch: 3, fiber: 2 }, r: 0.2, h: 2.3, desc: 'A pitch torch on a post. F lights or puts it out.' },
+    twin_torch: { name: 'Twin Torch Post', needs: { log: 1, branch: 2, fiber: 4 }, r: 0.3, h: 2.4, desc: 'A post with a crossbar and a torch at each end, for gates and paths. F lights or puts it out.' },
+    iron_torch: { name: 'Iron Torch Stand', needs: { iron_bar: 2, branch: 1, fiber: 2 }, r: 0.25, h: 1.9, desc: 'A twisted iron stand with a caged torch. F lights or puts it out.' },
+    stone_brazier: { name: 'Stone Brazier', needs: { stone: 10, coal: 2 }, r: 0.45, h: 1.2, desc: 'A wide stone fire bowl on a plinth. Throws a big warm light. F lights or puts it out.' },
+    iron_brazier: { name: 'Iron Brazier', needs: { iron_bar: 3, coal: 2 }, r: 0.4, h: 1.1, desc: 'An iron fire basket on three legs. F lights or puts it out.' },
+    hanging_brazier: { name: 'Hanging Brazier', needs: { log: 1, iron_bar: 2, coal: 2 }, r: 0.35, h: 2.6, desc: 'A fire basket hung on chains from a timber arm. F lights or puts it out.' },
+    lamp_post: { name: 'Lamp Post', needs: { plank: 2, iron_bar: 1, fiber: 2 }, r: 0.2, h: 2.6, desc: 'A glazed oil lantern on a post: a steady, smokeless light. F lights or puts it out.' },
+    lamp_stand: { name: 'Lamp Stand', needs: { plank: 2, iron_bar: 1, fiber: 2 }, r: 0.25, h: 1.5, furn: true, desc: 'A tall stand with an oil lamp for indoors. Counts as furniture. F lights or puts it out.' },
+    candle_stand: { name: 'Candle Stand', needs: { iron_bar: 1, fiber: 3 }, r: 0.22, h: 1.3, furn: true, desc: 'An iron candelabra with three candles. Counts as furniture. F lights or puts it out.' },
     chair: { name: 'Chair', needs: { plank: 3 }, r: 0.35, h: 0.95, furn: true, desc: 'A plank chair. Furniture for a bedroom or hall.' },
     stool: { name: 'Stool', needs: { plank: 2, branch: 2 }, r: 0.28, h: 0.5, furn: true, desc: 'A three-legged stool. Counts as furniture.' },
     table: { name: 'Table', needs: { plank: 5, log: 1 }, r: 0.65, h: 0.8, furn: true, desc: 'A sturdy plank table. Counts as furniture.' },
@@ -495,6 +504,11 @@
     lion_den: { name: 'Lion Den', needs: { stone: 30, log: 4, plank: 8 }, r: 3.0, h: 2.0, piece: 'pen', desc: 'A dry-stone enclosure with a rock shelter for tamed mountain lions. Keep raw meat in its feed box; a lion and a lioness will raise cubs.' },
     guard_post: { name: 'Guard Post', needs: { log: 4, plank: 10, iron_bar: 3 }, r: 1.3, h: 4.8, piece: 'tower', hidden: true, desc: 'A town watchtower. Guards come from it while it stands.' },
     guildstone: { name: 'Guildstone', needs: { stone: 30, plank: 4, fiber: 8 }, r: 0.6, h: 2.4, desc: 'Founds and keeps a guild: a lasting party that stays together while members are offline. Build it on land you hold (your watchtower\'s hex or a fort you lead), then press F at it to found the guild. Others apply here, and the guild is managed here. One per player.' },
+    cabin: { name: 'Log Cabin', needs: {}, r: 2.4, h: 4.0, piece: 'prefab', prefab: 'cabin', desc: 'A whole one-room log cabin from a single site: 2×2 floor, a door, shuttered windows, a lean-to roof, a bed, nightstand, table, chair, rug and a lamp, and a sign by the door. Ready for a settler.' },
+    cottage: { name: 'Cottage', needs: {}, r: 2.9, h: 4.2, piece: 'prefab', prefab: 'cottage', desc: 'A long log cottage with a steep thatched gable roof: 2×3 floor, a door, shuttered windows, a bed, nightstand, table, chair, bench, rug, lamp and candles, and a sign by the door.' },
+    brick_house: { name: 'Brick House', needs: {}, r: 3.0, h: 4.4, piece: 'prefab', prefab: 'brick_house', desc: 'A brick house with a tiled gable roof: 3×2 floor, a door, shuttered windows, a bed, nightstand, wardrobe, bookshelf, table, chair, rug and a lamp, and a sign by the door.' },
+    house_roof: { name: 'Roof', needs: {}, r: 2.4, h: 1.6, piece: 'hroof', shape: 'hroof', hidden: true, desc: 'The roof of a ready-made house.' },
+    settle_sign: { name: 'Settlement Sign', needs: { plank: 2, branch: 1 }, r: 0.2, h: 1.3, desc: 'A sign by a house door. F turns it between Open for settlement and Closed: a settler only moves into the bedroom next to an open sign. Shows what the house still needs.' },
     town_banner: { name: 'Settlement Banner', needs: { plank: 2, branch: 4, fiber: 6 }, r: 0.35, h: 3.2, desc: 'Founds your settlement. Settlers move in when there are free bedrooms within 30 m of it (each a small house of its own: at least 2×2 floor squares, four walls with a door, a roof over every square, one bed and a piece of furniture). One per player.' },
     smoke_rack: { name: 'Smoke Rack', needs: { branch: 6, fiber: 4 }, r: 0.6, h: 1.4, desc: 'Smokes meat and mushrooms slowly. Needs a lit campfire within 2.5 m.' },
     stick_barrel: { name: 'Barrel of Sticks', needs: { plank: 4, fiber: 2 }, r: 0.4, h: 1.0, store: { only: ['branch'], cap: 80 }, desc: 'Holds up to 80 branches.' },
@@ -690,6 +704,8 @@
       return P.logs.map(l => { const wx = x + l.x * c + l.z * s, wz = z - l.x * s + l.z * c, nx = l.nx * c + l.nz * s, nz = -l.nx * s + l.nz * c, o = { x0: wx - h, x1: wx + h, z0: wz - h, z1: wz + h, y0: terrainH(wx, wz) - PAL.sink, h: (l.door ? PAL.gateH : PAL.h) + PAL.sink, kind: 'bigpal', inN: [+(nx * ins).toFixed(3), +(nz * ins).toFixed(3)] }; if (l.door) o.door = true; return o; }); }
     if (TOWERS[type]) return towerBoxes(type, x, z, rot);   // towers turn in quarter steps and lay out their own boxes
     if (PENS[type]) return penBoxes(type, x, z, rot);
+    if (BUILDS[type] && BUILDS[type].prefab) { const P = PREFABS[BUILDS[type].prefab], hw = P.w * GRID / 2, hd = P.d * GRID / 2; return rotBoxes([{ x0: -hw, x1: hw, z0: -hd, z1: hd, h: 0.22, kind: 'floor' }], x, z, rot); }
+    if (type === 'house_roof') { const w = (ext && ext.hw) || 1, d = (ext && ext.hd) || 1, hw = w * GRID / 2, hd = d * GRID / 2; return rotBoxes([{ x0: -hw - 0.11, x1: hw + 0.11, z0: -hd - 0.11, z1: hd + 0.11, h: 0.3, kind: 'roof', lift: WALL_H, high: true }], x, z, rot).map(b => Object.assign(b, { lift: WALL_H })); }
     if (Math.abs(Math.sin(2 * rot)) > 0.02) { const L = pieceBoxes0(type, 0, 0, 0, ext); const R = rotBoxes(L, x, z, rot); if (ext && ext.ins && (shp === 'bigpal' || shp === 'bgate')) for (const b of R) b.inN = [+(ext.ins * Math.sin(rot)).toFixed(3), +(ext.ins * Math.cos(rot)).toFixed(3)]; return R; }
     const al = Math.abs(Math.sin(rot || 0)) < 0.5, H = GRID / 2;
     const seg = (a0, a1, t, h, kind, door) => { const o = al ? { x0: x + a0, x1: x + a1, z0: z - t, z1: z + t } : { x0: x - t, x1: x + t, z0: z + a0, z1: z + a1 }; o.h = h; o.kind = kind; if (door) o.door = true; return o; };
@@ -1110,6 +1126,38 @@
     stable: { sp: 'horse', cap: 4, hx: 3.6, hz: 3.4, fence: 1.4, house: [-3.6, -3.4, 3.6, -1.4, 3.2], yard: [-3.15, -0.95, 3.15, 3.05] },
     lion_den: { sp: 'lion', cap: 4, hx: 3.0, hz: 3.0, fence: 2.0, house: [-3.0, -3.0, -0.4, -1.5, 2.0], yard: [-2.6, -1.2, 2.6, 2.6] }
   };
+  /* ready-made houses: one site builds the whole thing from ordinary pieces (so doors, windows, bedrooms and settlers all work as usual).
+     Plans are in the house's own space: u across (w cells), v deep (d cells), the front with the door at v = d; furniture in metres from the centre */
+  const PREFABS = {
+    cabin: { w: 2, d: 2, mat: 'log', roof: 'shed', door: 1, furn: [['bed', -1.6, -1.25, 0], ['nightstand', -0.85, -1.95, 0], ['rug', 0.15, 0.2, Math.PI / 2], ['table', -1.35, 1.25, 0], ['chair', -0.45, 1.3, -Math.PI / 2], ['lamp_stand', 1.85, -1.85, 0]] },
+    cottage: { w: 2, d: 3, mat: 'log', roof: 'gable', door: 1, furn: [['bed', -1.6, -2.45, 0], ['nightstand', -0.85, -3.15, 0], ['rug', 0.1, -0.6, 0], ['table', -1.3, 1.6, 0], ['chair', -0.4, 1.65, -Math.PI / 2], ['bench', -1.3, 2.55, 0], ['lamp_stand', 1.85, -3.05, 0], ['candle_stand', -1.95, 0.4, 0]] },
+    brick_house: { w: 3, d: 2, mat: 'brick', roof: 'gable', door: 1, furn: [['bed', -2.8, -1.25, 0], ['nightstand', -2.05, -1.95, 0], ['wardrobe', 3.25, -0.6, -Math.PI / 2], ['bookshelf', 0.3, -2.05, 0], ['rug', -0.2, 0.1, Math.PI / 2], ['table', -2.4, 1.25, 0], ['chair', -1.5, 1.3, -Math.PI / 2], ['lamp_stand', 3.15, -2.0, 0], ['candle_stand', 2.0, 1.95, 0]] }
+  };
+  const PREFAB_K = 0.9;   // a kit costs 90% of building the pieces one by one
+  function prefabPlan(key) {
+    const P = PREFABS[key], M = P.mat === 'brick' ? 'brick' : 'log', edges = [];
+    for (let u = 0; u < P.w; u++) { edges.push({ u, v: P.d, o: 'h', kind: u === P.door ? 'doorway' : 'window' }); edges.push({ u, v: 0, o: 'h', kind: P.w >= 3 && u === 1 ? 'window' : 'wall' }); }
+    for (let v = 0; v < P.d; v++) for (const u of [0, P.w]) edges.push({ u, v, o: 'v', kind: v === Math.floor(P.d / 2) ? 'window' : 'wall' });
+    for (const e of edges) e.type = M + '_' + e.kind;
+    const hw = P.w * GRID / 2, hd = P.d * GRID / 2, doorX = (P.door + 0.5) * GRID - hw;
+    return { P, floor: M + '_floor', roofMat: M === 'brick' ? 'tile' : 'thatch', edges, hw, hd, doorX, sign: { lx: doorX + 0.95, lz: hd + 0.4, rot: 0 } };
+  }
+  for (const [k, B] of Object.entries(BUILDS)) if (B.prefab) {   // the kit's price: every piece and piece of furniture, less 10%
+    const L = prefabPlan(B.prefab), n = {}, add = (t, m = 1) => { for (const [i, q] of Object.entries(BUILDS[t].needs)) n[i] = (n[i] || 0) + q * m; };
+    add(L.floor, L.P.w * L.P.d); for (const e of L.edges) add(e.type); add(L.roofMat === 'tile' ? 'tile_roof' : 'log_roof', L.P.w * L.P.d); for (const f of L.P.furn) add(f[0]); add('settle_sign');
+    for (const i in n) n[i] = Math.max(1, Math.round(n[i] * PREFAB_K)); B.needs = n; }
+  // where a house goes: its frame puts floor square (0,0) in the right place for a house centred on x,z facing rot
+  function prefabFrame(type, x, z, rot, id) { const L = prefabPlan(BUILDS[type].prefab), c = Math.cos(rot), s = Math.sin(rot), lx = GRID / 2 - L.hw, lz = GRID / 2 - L.hd; return newFrame(id || 'F0', x + lx * c + lz * s, z - lx * s + lz * c, rot); }
+  // the floor level for a house here: the highest ground under it, with foundations down to the lowest
+  function prefabLevel(type, x, z, rot) { const L = prefabPlan(BUILDS[type].prefab), c = Math.cos(rot), s = Math.sin(rot); let lo = 1e9, hi = -1e9;
+    for (let a = -1; a <= 1; a += 0.25) for (let b = -1; b <= 1; b += 0.25) { const lx = a * L.hw, lz = b * L.hd, h = terrainH(x + lx * c + lz * s, z - lx * s + lz * c); lo = Math.min(lo, h); hi = Math.max(hi, h); }
+    if (lo < WL + 0.05) return { y: null, why: 'wet' }; if (hi - lo > LEVEL.down) return { y: null, why: 'low' }; return { y: +hi.toFixed(2), lo, why: '' }; }
+  /* lights you build: where the flame sits, how bright, whether it is an open fire (smoke and sparks), lamp colour */
+  const LIGHTS = {
+    torch_pole: { y: 2.15, i: 1.5, fire: 1 }, twin_torch: { y: 2.25, i: 2.0, fire: 1 }, iron_torch: { y: 1.75, i: 1.6, fire: 1 },
+    stone_brazier: { y: 1.3, i: 2.6, fire: 1 }, iron_brazier: { y: 1.2, i: 2.4, fire: 1 }, hanging_brazier: { y: 1.95, i: 2.4, fire: 1, ox: 0.85 },
+    lamp_post: { y: 2.3, i: 1.8, col: 0xffd08a }, lamp_stand: { y: 1.45, i: 1.3, col: 0xffc878 }, candle_stand: { y: 1.3, i: 1.0, col: 0xffc070 }
+  };
   const quarterTurn = type => !!(TOWERS[type] || PENS[type]);
   function penBoxes(type, x, z, rot) {
     const P = PENS[type], r = towerRot(rot), t = 0.06, [a0, b0, a1, b1, hh] = P.house, L = [{ x0: a0, z0: b0, x1: a1, z1: b1, h: hh, kind: 'pen' }];
@@ -1510,7 +1558,7 @@
   const ABIL_KEYS = ['KeyZ', 'KeyX', 'KeyT', 'KeyY', 'KeyU'];
   /* ability slots: Z, then the race's two (X, T), then Y and U once Discipline stars open them; Z, Y and U hold skills from your stars */
   function abilSlots(p) { const r = RACES[(p && p.race) || 'human'] || RACES.human, sl = (p && p.slots) || []; const n = p ? starState(p).slots : 1; return [sl[0] || null, r.abil[0] || null, r.abil[1] || null, n > 1 ? sl[1] || null : null, n > 2 ? sl[2] || null : null]; }
-  const SHARED = { BREED, PENS, PEN_MEAT, quarterTurn, penBoxes, penYardPt, animalTitle, youngScale, GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, starAttrs, VENDOR_GOODS, PEDDLE, metalText, METAL_ARMOR, metalArmor, METAL_ARMS, metalArm, isKnife, UPKEEP_GOLD, UPKEEP_DECAY, upkeepPay, upkeepHours, UPKEEP_SEC, UPKEEP_STASH, STASH_ITEMS, stashCap, TOWERS, towerRot, towerLadder, towerBoxes, floorTopAt, PAL, palPath, palEnds, palAttach, edgeFloors, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { PREFABS, prefabPlan, prefabFrame, prefabLevel, LIGHTS, BREED, PENS, PEN_MEAT, quarterTurn, penBoxes, penYardPt, animalTitle, youngScale, GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, starAttrs, VENDOR_GOODS, PEDDLE, metalText, METAL_ARMOR, metalArmor, METAL_ARMS, metalArm, isKnife, UPKEEP_GOLD, UPKEEP_DECAY, upkeepPay, upkeepHours, UPKEEP_SEC, UPKEEP_STASH, STASH_ITEMS, stashCap, TOWERS, towerRot, towerLadder, towerBoxes, floorTopAt, PAL, palPath, palEnds, palAttach, edgeFloors, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

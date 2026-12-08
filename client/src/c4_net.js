@@ -504,6 +504,7 @@ function localSpeed(c, mx, mz) {
   if (Net.band > 0) sp = Math.min(sp, 1.3); sp *= SH.waterSpeed(c.pos.x, c.pos.z);
   if (c.combat.st === 'block') sp = 1.7; if (c.combat.st === 'strike') sp *= 0.6;
   const cv = you && you.carry; if (cv) sp *= cv.type === 'log' ? (cv.n > 1 ? 0.45 : 0.55) : (cv.n > 6 ? 0.82 : 0.92);
+  if (you && you.pull) sp *= SH.WAGON.footMul;
   if (c.missing.size) sp *= 0.85; return sp;
 }
 function predict(dt) {
@@ -519,7 +520,7 @@ function predict(dt) {
   if (Net.climb && (c.state !== 'active' || Net.you.st !== 'active')) { Net.climb = null; c.climbU = -1; }
   const mountE = Net.mountId ? Net.chars.get(Net.mountId) : null;
   if (mountE && Net.ride && c.state === 'active' && Net.you.st === 'active') {
-    const v = SH.rideStep(Net.ride, mx, mz, !!(K.ShiftLeft || K.ShiftRight), dt), wm = SH.waterSpeed(c.pos.x, c.pos.z); c.vel.set(v[0] * wm, 0, v[1] * wm);
+    Net.ride.cap = Net.you && Net.you.haul ? SH.WAGON.horseMul : 1; const v = SH.rideStep(Net.ride, mx, mz, !!(K.ShiftLeft || K.ShiftRight), dt), wm = SH.waterSpeed(c.pos.x, c.pos.z); c.vel.set(v[0] * wm, 0, v[1] * wm);
     const ox = c.pos.x, oz = c.pos.z, hy = SH.waterDepth(ox, oz) > SH.SWIM_DEPTH ? SH.swimY('horse') : GH(ox, oz); c.pos.x += c.vel.x * dt; c.pos.z += c.vel.z * dt; slideSteep(c, ox, oz, hy); circleObstaclesY(c.pos, 0.5, hy);
     const ny = SH.waterDepth(c.pos.x, c.pos.z) > SH.SWIM_DEPTH ? SH.swimY('horse') : GH(c.pos.x, c.pos.z);
     c.faceYaw = yaw; c.yaw += clamp(angWrap(yaw - c.yaw), -8 * dt, 8 * dt); Net.localY = ny; Net.localVy = 0; c.airY = 0; c.groundY = ny; Net.ground = ny; Net.swim = false; c.swimming = false; c.climbU = -1; c.rollU = -1;
@@ -635,6 +636,7 @@ function onEvent(e) {
     case 'acry': { const t = Net.chars.get(e.id); if (t && t.c.beast) beastCry(t.c); break; }
     case 'feed': { const t = Net.chars.get(e.id); if (!t) break; const p = t.c.joints.headTop; SFX.noise({ dur: 0.3, f: 900, f2: 500, q: 2, v: 0.12, pos: p }); for (let i = 0; i < 5; i++) FXS.spawn(p, rand(-0.3, 0.3), rand(0.5, 1.2), rand(-0.3, 0.3), 0xffb0c0, rand(0.4, 0.7), -0.5); break; }
     case 'tamed': { const t = Net.chars.get(e.id); if (!t) break; SFX.heal(t.c.joints.pelvis); beastCry(t.c); for (let i = 0; i < 24; i++) FXS.spawn(t.c.joints.pelvis, rand(-0.8, 0.8), rand(1, 2.5), rand(-0.8, 0.8), 0xffe080, rand(0.4, 0.8), -1); break; }
+    case 'wmove': Structs.wmove(e); break;
     case 'door': { const s = Structs.map.get(e.id); if (s && !SFX.play(e.open ? 'door_open' : 'door_close', new V3(s.x, 1, s.z), { v: 0.5 })) SFX.noise({ dur: 0.45, f: 380, f2: e.open ? 260 : 520, q: 6, v: 0.16, pos: new V3(s.x, 1, s.z), a: 0.05 }); break; }
     case 'butcher': { const p = new V3(e.x, GH(e.x, e.z) + 0.2, e.z); SFX.squish(p); Blood.burst(p, new V3(0, 1, 0), 30, 1.5); Decals.pool(e.x, e.z, 0.5); break; }
     case 'climb': { const t = Net.chars.get(e.id); if (!t) break; t.c.climbData = e.cl; if (e.id === Net.myId) { if (Net.climb) Net.climb.cl = e.cl; } else SFX.climb(t.c.pos); break; }

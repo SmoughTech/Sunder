@@ -407,7 +407,7 @@ const UI = {
   renderStore() {
     const s = Structs.map.get(this.storeId), c = me(), y = Net.you; if (!s || !c || !y || Math.hypot(s.x - c.pos.x, s.z - c.pos.z) > s.r + 2.6) return this.closeStore();
     const B = SH.BUILDS[s.type], inv = s.inv || {}, n = Object.values(inv).reduce((a, q) => a + q, 0), nm = id => (ITEMS[id] || { name: id }).name;
-    $('storeTitle').textContent = B.name.toUpperCase() + `  ${n}/${B.store.cap}`;
+    $('storeTitle').textContent = B.name.toUpperCase() + `  ${SH.storeUsed(B, s.inv || {})}/${SH.storeCap(B)}${B.store.stacks ? ' stacks' : ''}`;
     $('storeIn').innerHTML = Object.keys(inv).length ? Object.entries(inv).map(([id, q]) => `<div class="lrow" data-take="${id}"><img src="${icon(id)}" alt=""><span>${nm(id)}</span><span class="n">×${q}</span></div>`).join('') : '<div class="lhint" style="border:0">Empty</div>';
     const allow = id => !B.store.only || B.store.only.includes(id); const g = this.invGrid(allow); $('storeMine').innerHTML = g.h; $('storeFree').textContent = (B.store.only ? '· holds ' + B.store.only.map(nm).join(', ').toLowerCase() : '· ' + g.free);
     const pm = $('storePerm'); pm.classList.toggle('hidden', s.owner !== Net.name); pm.value = s.perm || (B.store.perm ? 'me' : 'all');
@@ -486,14 +486,14 @@ const UI = {
     };
     const tabs = { tools: [], clothing: [], supplies: [], smithing: [], build: [] };
     for (const r of SH.RECIPES) tabs[this.craftCat(r)].push(r);
-    const groups = { camp: [], settle: [], furn: [], farm: [], craft: [], log: [], brick: [] }; for (const [id, b] of Object.entries(SH.BUILDS)) if (!b.hidden) groups[b.furn && id !== 'chest' ? 'furn' : id === 'town_banner' || id === 'guildstone' || id === 'stockpile' || id === 'bed' ? 'settle' : b.piece === 'plot' ? 'farm' : b.piece ? (b.mat ? 'brick' : 'log') : (SH.FIRES[id] && id !== 'campfire') || id === 'anvil' ? 'craft' : 'camp'].push({ id, name: b.name, needs: b.needs, desc: b.desc });
+    const groups = { camp: [], settle: [], furn: [], farm: [], craft: [], log: [], brick: [] }; for (const [id, b] of Object.entries(SH.BUILDS)) if (!b.hidden) groups[b.furn && id !== 'chest' ? 'furn' : id === 'town_banner' || id === 'guildstone' || id === 'stockpile' || id === 'bed' ? 'settle' : b.piece === 'plot' ? 'farm' : b.piece ? (b.mat ? 'brick' : 'log') : (SH.FIRES[id] && id !== 'campfire') || id === 'anvil' || id === 'sawmill' ? 'craft' : 'camp'].push({ id, name: b.name, needs: b.needs, desc: b.desc });
     const counts = {}; for (const k of Object.keys(tabs)) counts[k] = k === 'build' ? 0 : tabs[k].filter(r => can(r, r.needs)).length;
     const label = { tools: 'Tools', clothing: 'Clothing', supplies: 'Supplies', smithing: 'Smithing', build: 'Build' };
     $('craftTabs').innerHTML = Object.keys(label).map(k => `<span data-ct="${k}" class="${k === this.craftTab ? 'on' : ''}">${label[k]}${counts[k] ? `<b>${counts[k]}</b>` : ''}</span>`).join('');
     $('craftOnly').parentElement.style.visibility = this.craftTab === 'build' ? 'hidden' : ''; $('craftWhere').textContent = this.craftTab === 'build' ? 'Place a site, bring materials, press F' : (L => L.length ? 'At ' + L.join(', ') : 'Crafting by hand')([atTable && 'a crafting table', atFire && 'a campfire', atAnvil && 'an anvil'].filter(Boolean));
     const keepScroll = this._lastTab === this.craftTab ? $('recipes').scrollTop : 0; this._lastTab = this.craftTab;
     let html;
-    if (this.craftTab === 'build') html = `<div class="rec"><div class="info"><div class="nm">Remove tool</div><div class="need">Take down your own pieces: half the materials back, everything from unfinished sites</div></div><button data-rm="1">Remove</button></div>` + [['camp', 'Camp'], ['settle', 'Settlement (bedrooms attract settlers)'], ['furn', 'Furniture (a bedroom needs one per bed)'], ['farm', 'Farming (needs a hoe)'], ['craft', 'Kilns, furnace and anvil'], ['log', 'Log building (snaps to a grid)'], ['brick', 'Brick building (snaps to a grid)']].map(([k, t]) => `<div class="rgroup">${t}</div>` + groups[k].map(r => row(r, r.needs, true)).join('')).join('');
+    if (this.craftTab === 'build') html = `<div class="rec"><div class="info"><div class="nm">Remove tool</div><div class="need">Take down your own pieces: half the materials back, everything from unfinished sites</div></div><button data-rm="1">Remove</button></div>` + [['camp', 'Camp'], ['settle', 'Settlement (bedrooms attract settlers)'], ['furn', 'Furniture (a bedroom needs one per bed)'], ['farm', 'Farming (needs a hoe)'], ['craft', 'Kilns, furnace, anvil and sawmill'], ['log', 'Log building (snaps to a grid)'], ['brick', 'Brick building (snaps to a grid)']].map(([k, t]) => `<div class="rgroup">${t}</div>` + groups[k].map(r => row(r, r.needs, true)).join('')).join('');
     else { let L = tabs[this.craftTab]; L = [...L].sort((a, b) => can(b, b.needs) - can(a, a.needs)); if (this.craftOnly) L = L.filter(r => can(r, r.needs)); html = L.map(r => row(r, r.needs, false)).join('') || '<div class="craftEmpty">Nothing you can make right now. Untick "Can make now" to see everything.</div>'; }
     $('recipes').innerHTML = html; $('recipes').scrollTop = keepScroll;
   },
@@ -579,11 +579,18 @@ function fmtTime(h) { const hh = Math.floor(h), mm = Math.floor((h - hh) * 60); 
 function interactPrompt(c, y) {
   UI.bedNear = null;
   { const p = Portals.nearest(c.pos.x, c.pos.z, 1.8); if (p && !Net.mountId && c.state === 'active') return p.kind === 'exit' ? '<kbd>F</kbd> Step through the portal back to the world' : `<kbd>F</kbd> Enter the portal (tier ${p.tier} arena)`; }
-  if (Net.mountId) return '<kbd>F</kbd> Get off · <kbd>Shift</kbd> gallop';
+  if (Net.mountId) {
+    if (Net.you && Net.you.haul) return '<kbd>F</kbd> Get off (the wagon stays hitched) · <kbd>Shift</kbd> gallop';
+    const yw = Net.ride ? Net.ride.yaw : 0, rx = c.pos.x - Math.sin(yw) * SH.WAGON.horseBack, rz = c.pos.z - Math.cos(yw) * SH.WAGON.horseBack;
+    for (const s of Structs.map.values()) if (s.type === 'wagon' && s.built && !s.haul && Math.hypot(s.x + Math.sin(s.rot) * SH.WAGON.tongue - rx, s.z + Math.cos(s.rot) * SH.WAGON.tongue - rz) < 1.6) return '<kbd>F</kbd> Hitch the wagon · <kbd>Shift</kbd> gallop';
+    return '<kbd>F</kbd> Get off · <kbd>Shift</kbd> gallop';
+  }
   if (c.sleeping) return 'Sleeping (healing) · <kbd>F</kbd> or move to get up';
   if (c.state !== 'active' || G.invOpen) return null;
+  if (Net.you && Net.you.pull) return '<kbd>F</kbd> Let go of the wagon';
   let best = null, bd = 1e9; const put = (d, t) => { if (d < bd) { bd = d; best = t; } };
   for (const s of Structs.map.values()) { if (!s.built || Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - (s.r || 0.6) > 1.4) continue; const d = Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - (s.r || 0.6); const nm = SH.BUILDS[s.type].name.toLowerCase();
+    if (s.type === 'wagon') { const td = Math.hypot(s.x + Math.sin(s.rot) * SH.WAGON.tongue - c.pos.x, s.z + Math.cos(s.rot) * SH.WAGON.tongue - c.pos.z); const hc = s.haul && Net.chars.get(s.haul); if (td < 1.1 && (!s.haul || (hc && hc.look && hc.look.sp))) put(td - 0.3, s.haul ? '<kbd>F</kbd> Unhitch the wagon' : '<kbd>F</kbd> Pull the wagon'); }
     const mine = (s.done || []).filter(q => q[0] === Net.name); if (mine.length) { put(d - 0.2, `<kbd>F</kbd> Take your ${mine.map(q => `${q[2] > 1 ? q[2] + ' ' : ''}${ITEMS[q[1]] ? ITEMS[q[1]].name : q[1]}`).join(', ')}`); continue; }
     if (s.type === 'sawhorse' && !(s.orders && s.orders.length) && Net.you && Net.you.carry && Net.you.carry.type === 'log') { put(d - 0.15, `<kbd>F</kbd> Lay the ${(SH.WOODS[Net.you.carry.wood || 'oak'] || {}).name.toLowerCase()} log on the sawhorse and saw it`); continue; }
     if (s.orders && s.orders.length) { const o = s.orders[0], on = o[0] === 'plank' ? `${(SH.WOODS[o[3] || 'oak'] || {}).name} planks` : ((SH.RECIPES.find(r => r.id === o[0]) || {}).name || o[0]); const meWorking = c.working; put(d - 0.1, `${meWorking ? 'Working' : `<kbd>F</kbd> Work the ${nm}`}: ${on} <b>${Math.round(o[1] * 100)}%</b>${o[2] !== Net.name ? ` (for ${o[2]})` : ''}${s.orders.length > 1 ? ` · ${s.orders.length - 1} more waiting` : ''}${meWorking ? ' · move to stop' : ''}`); } }
@@ -698,12 +705,12 @@ function updateHUD(dt, h) {
     const store = Structs.nearest(c.pos.x, c.pos.z, 1.6, s => s.built && !!(SH.BUILDS[s.type] || {}).store);
     const anvil = Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === 'anvil'), table = Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === 'crafting_table');
     const edge = s => Math.max(0, Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - s.r); const cands = [];
-    if (site) cands.push({ k: 'site', d: edge(site) + 0.2 }); if (fire) cands.push({ k: 'fire', d: edge(fire) }); if (store) cands.push({ k: 'store', d: edge(store) });
+    if (site) cands.push({ k: 'site', d: edge(site) + 0.2 }); if (fire) cands.push({ k: 'fire', d: edge(fire) }); if (store && !(Net.you && Net.you.pull)) cands.push({ k: 'store', d: edge(store) });
     cands.sort((a, b) => a.d - b.d); const k = cands.length && (!P || cands[0].d < 0.8) ? cands[0].k : null;
     if (k === 'site') uT = site.type === 'claim_tower' ? `<kbd>F</kbd> Rebuild the ruined watchtower to claim this land — needs ${Structs.missing(site).join(', ')}` : `<kbd>F</kbd> Add materials — ${SH.BUILDS[site.type].name} needs ${Structs.missing(site).join(', ')}`;
     else if (k === 'fire') { uT = `<kbd>F</kbd> Open ${SH.FIRES[fire.type].name.toLowerCase()}${Structs.lit(fire) ? '' : ' (not lit — add fuel)'}`; UI.promptFire = fire.id; }
     else if (k === 'store') { const B = SH.BUILDS[store.type], n = store.inv ? Object.values(store.inv).reduce((a, q) => a + q, 0) : 0, pm0 = store.perm || (B.store.perm ? 'me' : 'all'), myG = (Net.chars.get(Net.myId) || { look: {} }).look.guild, locked = store.owner && store.owner !== Net.name && (pm0 === 'me' || (pm0 === 'party' && !Social.inParty(store.owner)) || (pm0 === 'guild' && !(myG && store.og === myG)));
-      uT = locked ? `${store.owner}'s ${B.name.toLowerCase()} (locked)` : `<kbd>F</kbd> Open ${B.name.toLowerCase()} (${n}/${B.store.cap})${store.owner && store.owner !== Net.name && !B.store.perm && pm0 === 'all' && !Social.inParty(store.owner) ? ' <span style="color:#ff8a70">(taking is theft)</span>' : ''}`; if (!locked) UI.promptStore = store.id; }
+      uT = locked ? `${store.owner}'s ${B.name.toLowerCase()} (locked)` : `<kbd>F</kbd> Open ${B.name.toLowerCase()} (${SH.storeUsed(B, store.inv || {})}/${SH.storeCap(B)}${B.store.stacks ? ' stacks' : ''})${store.owner && store.owner !== Net.name && !B.store.perm && pm0 === 'all' && !Social.inParty(store.owner) ? ' <span style="color:#ff8a70">(taking is theft)</span>' : ''}`; if (!locked) UI.promptStore = store.id; }
     else if (!uT && anvil) uT = 'Anvil — smithing recipes unlocked (<kbd>I</kbd>)';
     else if (!uT && table) uT = 'Crafting table — table recipes unlocked (<kbd>I</kbd>)';
   }

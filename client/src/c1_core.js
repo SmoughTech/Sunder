@@ -587,19 +587,27 @@ function buildSegment(name, look, itemOnly) {
 }
 
 function bowMesh(L, c) {
-  const g = new THREE.Group(); const m = mat(c);
-  const N = 8, pts = [];
-  for (let i = 0; i <= N; i++) { const y = -L + 2 * L * i / N; pts.push(new V3(0, y, -0.14 * (y / L) * (y / L))); }
-  for (let i = 0; i < N; i++) {
-    const a = pts[i], b = pts[i + 1]; const s = mk(box(0.026, a.distanceTo(b) + 0.01, 0.022), m);
-    s.position.addVectors(a, b).multiplyScalar(0.5); s.rotation.x = -Math.atan2(b.z - a.z, b.y - a.y); g.add(s);
+  /* a recurve bow: flat limbs that bend back toward the archer and flick forward at the tips, a wrapped grip and a string tip to tip */
+  const g = new THREE.Group(), wood = mat(c), dark = mat(0x3a2414), N = 12;
+  const zAt = t => -0.16 * Math.pow(t, 1.6) + 0.026 * Math.pow(Math.max(0, (t - 0.76) / 0.24), 2);
+  const tipZ = zAt(1);
+  for (const sd of [-1, 1]) {
+    for (let i = 0; i < N; i++) {
+      const t0 = 0.08 + 0.92 * i / N, t1 = 0.08 + 0.92 * (i + 1) / N, a = new V3(0, sd * t0 * L, zAt(t0)), b = new V3(0, sd * t1 * L, zAt(t1)), tm = (t0 + t1) / 2;
+      const seg = mk(box(0.036 - 0.02 * tm, a.distanceTo(b) + 0.006, 0.017 - 0.008 * tm), i >= N - 2 ? dark : wood);
+      seg.position.addVectors(a, b).multiplyScalar(0.5); seg.rotation.x = Math.atan2(b.z - a.z, b.y - a.y); g.add(seg);
+    }
+    g.add(mk(sph(0.011, 6), dark, 0, sd * L, tipZ));                                   // nocks
   }
-  g.add(mk(box(0.032, 0.1, 0.03), mat(DLEATHER), 0, 0, 0));
-  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute([0, L, -0.14, 0, 0, -0.14, 0, -L, -0.14], 3));
+  g.add(mk(box(0.04, 0.2, 0.034), wood, 0, 0, 0.004));                                // riser
+  const grip = mk(box(0.046, 0.12, 0.04), mat(DLEATHER), 0, -0.02, 0.006); g.add(grip);
+  for (let k = 0; k < 4; k++) g.add(mk(box(0.048, 0.006, 0.042), mat(0x2a1a10), 0, -0.07 + k * 0.034, 0.006));
+  g.add(mk(box(0.012, 0.012, 0.03), dark, 0.018, 0.05, -0.004));                      // arrow rest
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute([0, L, tipZ, 0, 0, tipZ, 0, -L, tipZ], 3));
   const str = new THREE.Line(sg, new THREE.LineBasicMaterial({ color: 0xe8e2d0 })); g.add(str);
   const arrow = arrowMesh(); arrow.rotation.x = Math.PI / 2; arrow.visible = false; g.add(arrow);
   g.userData.setDraw = (d) => {
-    const z = -0.14 - d * 0.5; const p = sg.attributes.position; p.setZ(1, z); p.needsUpdate = true;
+    const z = tipZ - d * 0.5; const p = sg.attributes.position; p.setZ(1, z); p.needsUpdate = true;
     arrow.visible = d > 0.02; arrow.position.set(0, 0, z + 0.7);
   };
   return g;

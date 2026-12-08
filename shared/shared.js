@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 42;
+  const PROTOCOL = 43;
   const INV_SIZE = 24;
   const HALF = 500;           // world is 1000 x 1000 m
   const TC = { x: -380, z: 380 };   // the starter town, in the south-west corner
@@ -146,7 +146,7 @@
   const swimY = sp => WL - (sp && SPECIES[sp] ? Math.max(0.2, SPECIES[sp].h * 0.6) : 1.2);
   /* footprint base for a structure: null if too steep or wet */
   /* the ground a structure covers */
-  function footprint(type, x, z, rot) { const B = BUILDS[type]; if (B.piece === 'plot') return [{ x0: x - 0.6, x1: x + 0.6, z0: z - 0.6, z1: z + 0.6 }]; return (B.piece || type === 'bed') ? pieceBoxes(type, x, z, rot, 0) : [{ x0: x - B.r, x1: x + B.r, z0: z - B.r, z1: z + B.r }]; }
+  function footprint(type, x, z, rot, ext) { const B = BUILDS[type]; if (B.piece === 'plot') return [{ x0: x - 0.6, x1: x + 0.6, z0: z - 0.6, z1: z + 0.6 }]; return (B.piece || type === 'bed') ? pieceBoxes(type, x, z, rot, 0, 0, ext) : [{ x0: x - B.r, x1: x + B.r, z0: z - B.r, z1: z + B.r }]; }
   function siteBase(type, x, z, rot) {
     const B = BUILDS[type]; if (!B) return null; const boxes = footprint(type, x, z, rot);
     let lo = 1e9, hi = -1e9;
@@ -362,6 +362,8 @@
     { id: 'fiber_shirt', name: 'Fiber Shirt', needs: { fiber: 8 }, station: 'table', desc: 'Woven from plant fiber.' },
     { id: 'fiber_pants', name: 'Fiber Trousers', needs: { fiber: 6 }, station: 'table', desc: 'Woven from plant fiber.' },
     { id: 'straw_hat', name: 'Straw Hat', needs: { fiber: 4 }, station: 'table', desc: 'Keeps the sun off.' },
+    { id: 'sticks_to_planks', name: 'Plank from Sticks', icon: 'plank', needs: { branch: 6 }, outs: [['plank', 1]], desc: 'Lash and trim six sticks into a rough plank.' },
+    { id: 'planks_to_sticks', name: 'Sticks ×4', icon: 'branch', needs: { plank: 1 }, outs: [['branch', 4]], station: 'mill', desc: 'Rip a plank down into four sticks at a sawmill.' },
     { id: 'plank', name: 'Planks ×4', needs: { log: 1 }, out: 4, station: 'saw', work: 8, desc: 'Lay a carried log on a sawhorse and saw it into four planks of its wood.' },
     { id: 'skin_rabbit', name: 'Skin a Rabbit', icon: 'skinned_rabbit', needs: { carcass_rabbit: 1 }, outs: [['skinned_rabbit', 1], ['rabbit_pelt', 1]], tool: 'knife', desc: 'Needs a knife. Gives meat and a pelt.' },
     { id: 'pluck_chicken', name: 'Pluck a Chicken', icon: 'plucked_chicken', needs: { carcass_chicken: 1 }, outs: [['plucked_chicken', 1], ['feather', 4]], tool: 'knife', desc: 'Needs a knife. Gives meat and feathers.' },
@@ -426,13 +428,14 @@
     { id: 'darksteel_bar', name: 'Darksteel ×2', needs: { steel_bar: 2, magmite_bar: 1, obsidian: 2 }, out: 2, station: 'anvil', work: 16, desc: 'Steel, magmite and black glass hammered together.' },
     { id: 'flint_knife', name: 'Flint Knife', needs: { flint: 2, branch: 1, fiber: 1 }, desc: 'A knapped flint blade: sharper than stone.' },
     { id: 'obsidian_dagger', name: 'Obsidian Dagger', needs: { obsidian: 3, branch: 1, fiber: 2 }, desc: 'Volcanic glass: the sharpest edge there is.' });
-  const STATIONS = { saw: { name: 'Sawhorse', build: 'sawhorse' }, table: { name: 'Crafting Table', build: 'crafting_table' }, fire: { name: 'lit Campfire', build: 'campfire' }, anvil: { name: 'Anvil', build: 'anvil' } };
+  const STATIONS = { mill: { name: 'Sawmill', build: 'sawmill' }, saw: { name: 'Sawhorse', build: 'sawhorse' }, table: { name: 'Crafting Table', build: 'crafting_table' }, fire: { name: 'lit Campfire', build: 'campfire' }, anvil: { name: 'Anvil', build: 'anvil' } };
   const BUILDS = {
     campfire: { name: 'Campfire', needs: { branch: 6, stone: 4 }, r: 0.6, h: 0.35, desc: 'Burns branches and logs. Cooks food and lights the night.' },
     sawhorse: { name: 'Sawhorse', needs: { log: 1, branch: 4, fiber: 2 }, r: 0.7, h: 0.9, desc: 'Lay a carried log on it (F), then stand at it and saw (F) to cut it into four planks. Settlers who craft will saw for you.' },
+    sawmill: { name: 'Sawmill', needs: { log: 4, plank: 6, iron_bar: 2 }, r: 1.0, h: 1.3, desc: 'A treadle saw with an iron blade. Cuts planks into sticks (Sticks ×4 in the crafting menu, standing next to it).' },
     crafting_table: { name: 'Crafting Table', needs: { log: 2, branch: 4, fiber: 2 }, r: 0.75, h: 0.85, desc: 'Unlocks clothing and other table recipes.' },
-    bed: { name: 'Bed', needs: { plank: 4, fiber: 8, log: 1 }, r: 0.7, h: 0.5, desc: 'F to sleep: heals you and sets where you wake up after dying. Settlers move in for a bed in a bedroom: an enclosed room at least 2×2 floor squares with a piece of furniture.' },
-    // furniture: a settler's bedroom needs at least one piece per bed
+    bed: { name: 'Bed', needs: { plank: 4, fiber: 8, log: 1 }, r: 0.7, h: 0.5, desc: 'F to sleep: heals you and sets where you wake up after dying. Settlers move in for a bed in a bedroom of their own: a walled room with a door, at least 2×2 floor squares, with one bed and a piece of furniture.' },
+    // furniture: a settler's bedroom needs at least one piece
     chair: { name: 'Chair', needs: { plank: 3 }, r: 0.35, h: 0.95, furn: true, desc: 'A plank chair. Furniture for a bedroom or hall.' },
     stool: { name: 'Stool', needs: { plank: 2, branch: 2 }, r: 0.28, h: 0.5, furn: true, desc: 'A three-legged stool. Counts as furniture.' },
     table: { name: 'Table', needs: { plank: 5, log: 1 }, r: 0.65, h: 0.8, furn: true, desc: 'A sturdy plank table. Counts as furniture.' },
@@ -447,17 +450,21 @@
     log_window: { name: 'Log Wall, Window', needs: { log: 2, plank: 2 }, r: 1.2, h: 2.6, piece: 'edge', shape: 'window', desc: 'A log wall with a shuttered window.' },
     log_doorway: { name: 'Log Wall, Door', needs: { log: 2, plank: 4 }, r: 1.2, h: 2.6, piece: 'edge', shape: 'doorway', desc: 'A log wall with a plank door. F opens and closes it.' },
     log_roof: { name: 'Thatch Roof', needs: { plank: 4, fiber: 6 }, r: 1.2, h: 0.3, piece: 'roof', shape: 'roof', desc: 'Sits on top of walls. Needs at least two walls around its square.' },
+    log_steps: { name: 'Steps', needs: { plank: 4, log: 1 }, r: 1.2, h: 0.6, piece: 'edge', shape: 'steps', desc: 'Steps down from the edge of a floor to the ground: as many as it takes. Place them along an outer edge of a floor.' },
+    palisade_wall: { name: 'Palisade Wall', needs: { log: 5, branch: 4 }, r: 1.2, h: 3.6, piece: 'edge', shape: 'bigpal', desc: 'A tall wall of sharpened logs. It can only be climbed from the side you build it from (the inside).' },
+    palisade_gate: { name: 'Palisade Gate', needs: { log: 4, plank: 6, iron_bar: 1 }, r: 1.2, h: 3.6, piece: 'edge', shape: 'bgate', desc: 'A heavy gate for a palisade. F opens and closes it.' },
     log_fence: { name: 'Fence', needs: { branch: 4, log: 1 }, r: 1.2, h: 1.05, piece: 'edge', shape: 'fence', desc: 'Keeps animals in. People can climb over.' },
     log_gate: { name: 'Fence Gate', needs: { plank: 3, branch: 3 }, r: 1.2, h: 1.05, piece: 'edge', shape: 'gate', desc: 'A gate for your fence. F opens and closes it.' },
     claim_tower: { name: 'Watchtower', needs: { log: 6, stone: 20, branch: 12, fiber: 16 }, r: 1.4, h: 6, piece: 'tower', hidden: true, desc: 'A ruined watchtower. Rebuild it to claim this stretch of land: only you and your party can build in its hex while it stands and its upkeep is paid.' },
     guard_post: { name: 'Guard Post', needs: { log: 4, plank: 10, iron_bar: 3 }, r: 1.3, h: 4.8, piece: 'tower', hidden: true, desc: 'A town watchtower. Guards come from it while it stands.' },
     guildstone: { name: 'Guildstone', needs: { stone: 30, plank: 4, fiber: 8 }, r: 0.6, h: 2.4, desc: 'Founds and keeps a guild: a lasting party that stays together while members are offline. Build it on land you hold (your watchtower\'s hex or a fort you lead), then press F at it to found the guild. Others apply here, and the guild is managed here. One per player.' },
-    town_banner: { name: 'Settlement Banner', needs: { plank: 2, branch: 4, fiber: 6 }, r: 0.35, h: 3.2, desc: 'Founds your settlement. Settlers move in when there are free bedrooms within 30 m of it (a bed in an enclosed room at least 2×2 floor squares, with a piece of furniture). One per player.' },
+    town_banner: { name: 'Settlement Banner', needs: { plank: 2, branch: 4, fiber: 6 }, r: 0.35, h: 3.2, desc: 'Founds your settlement. Settlers move in when there are free bedrooms within 30 m of it (each a walled room of its own with a door, at least 2×2 floor squares, one bed and a piece of furniture). One per player.' },
     smoke_rack: { name: 'Smoke Rack', needs: { branch: 6, fiber: 4 }, r: 0.6, h: 1.4, desc: 'Smokes meat and mushrooms slowly. Needs a lit campfire within 2.5 m.' },
     stick_barrel: { name: 'Barrel of Sticks', needs: { plank: 4, fiber: 2 }, r: 0.4, h: 1.0, store: { only: ['branch'], cap: 80 }, desc: 'Holds up to 80 branches.' },
     log_pallet: { name: 'Log Pallet', needs: { plank: 4, branch: 4 }, r: 0.95, h: 0.4, store: { only: ['log'], cap: 12 }, desc: 'Stack up to 12 logs. F with a log in your arms puts it down here.' },
     rock_box: { name: 'Box of Rocks', needs: { plank: 5 }, r: 0.5, h: 0.6, store: { only: ['stone', 'clay', 'flint', 'coal', 'obsidian'].concat(Object.values(ORES).filter(o => o.bar).map(o => o.item)), cap: 100 }, desc: 'Holds stone, clay, ore, coal, flint and obsidian.' },
-    chest: { name: 'Chest', needs: { plank: 6, iron_bar: 1 }, r: 0.5, h: 0.6, furn: true, store: { cap: 240, perm: true }, desc: 'Holds anything. You choose who may open it: only you, your party, or anyone.' },
+    wagon: { name: 'Wagon', needs: { plank: 14, log: 2, iron_bar: 2 }, r: 0.95, h: 1.1, store: { stacks: 16 }, wagon: true, desc: 'A four-wheeled cart that holds 16 stacks and opens like an unlocked chest. Press F at its tongue to pull it by hand (you walk slower), or ride a horse up to the tongue and press F to hitch it. F at the tongue on foot unhitches it. Can be built anywhere.' },
+    chest: { name: 'Chest', needs: { plank: 6, iron_bar: 1 }, r: 0.5, h: 0.6, furn: true, store: { stacks: 24, perm: true }, desc: 'Holds 24 stacks of anything. You choose who may open it: only you, your party, your guild, or anyone.' },
     stockpile: { name: 'Stockpile', store: { cap: 400 }, needs: { plank: 4, log: 1 }, r: 0.7, h: 0.7, desc: 'Settlers bring what they gather and harvest here. F takes everything that fits in your bags.' },
     farm_plot: { name: 'Farm Plot', needs: {}, r: 0.6, h: 0.05, piece: 'plot', shape: 'plot', instant: true, tool: 'hoe', desc: 'Till a 1.2 m square of soil with a hoe. Then plant seeds in it with F.' },
     brick_kiln: { name: 'Brick Kiln', needs: { clay: 10, stone: 8 }, r: 0.85, h: 1.5, desc: 'Fires bricks and roof tiles. Burns branches and logs.' },
@@ -536,16 +543,47 @@
   /* climbing and standing on things. Boxes: {x0,z0,x1,z1,h,kind}; circles: {x,z,r,top,standR} */
   const CLIMB = { minH: 0.45, maxH: 2.7, reach: 0.62, step: 0.32 };
   const cl01 = (v, a, b) => v < a ? a : v > b ? b : v;
-  function climbMode(b) { return (b.kind === 'palisade' || b.kind === 'fence') ? 'over' : (b.kind === 'prop' || b.kind === 'roof' || b.kind === 'stall' || b.kind === 'well' || b.kind === 'floor' || b.kind === 'bed') ? 'top' : null; }
+  function climbMode(b) { return (b.kind === 'palisade' || b.kind === 'fence' || b.kind === 'bigpal') ? 'over' : (b.kind === 'prop' || b.kind === 'roof' || b.kind === 'stall' || b.kind === 'well' || b.kind === 'floor' || b.kind === 'bed') ? 'top' : null; }
   /* building pieces on a 2.4 m grid */
   const GRID = 2.4, WALL_H = 2.6, WALL_T = 0.3;
-  function snapPiece(type, px, pz, lock) {
-    const k = BUILDS[type] && BUILDS[type].piece; if (!k) return null;
+  /* storage capacity: most stores count items, chests count stacks */
+  const stackOf = id => (ITEMS[id] && ITEMS[id].stack) || 1;
+  function storeUsed(B, inv) { let n = 0; for (const k in inv || {}) if (inv[k] > 0) n += B.store.stacks ? Math.ceil(inv[k] / stackOf(k)) : inv[k]; return n; }
+  function storeRoom(B, inv, id) { const cur = (inv && inv[id]) || 0; if (B.store.stacks) return Math.max(0, (B.store.stacks - (storeUsed(B, inv) - Math.ceil(cur / stackOf(id)))) * stackOf(id) - cur); return Math.max(0, B.store.cap - storeUsed(B, inv)); }
+  const storeCap = B => B.store.stacks || B.store.cap;
+  /* building frames: the first floor of a building can sit at any angle; every piece next to it snaps to that building's grid.
+     Pieces without a frame (built before frames existed) use the world grid. */
+  const FRAME0 = { id: '', x: 0, z: 0, a: 0 };
+  function toLocal(F, x, z) { const dx = x - F.x, dz = z - F.z, c = Math.cos(F.a), s = Math.sin(F.a); return [dx * c - dz * s, dx * s + dz * c]; }
+  function toWorld(F, lx, lz) { const c = Math.cos(F.a), s = Math.sin(F.a); return [F.x + lx * c + lz * s, F.z - lx * s + lz * c]; }
+  /* a new building's frame, so that its first floor square is centred on x,z at angle a */
+  function newFrame(id, x, z, a) { const F = { id, x: 0, z: 0, a }; const [ox, oz] = toWorld(F, GRID / 2, GRID / 2); F.x = +(x - ox).toFixed(3); F.z = +(z - oz).toFixed(3); F.a = +(+a).toFixed(4); return F; }
+  /* the building next to x,z: its frame (the world grid for old pieces), or null if there is none within reach */
+  function frameNear(x, z, list) { let best = null, bd = 4.2; for (const s of list || []) { const B = BUILDS[s.type]; if (!B || !B.piece || B.piece === 'plot') continue; const d = Math.hypot(s.x - x, s.z - z); if (d < bd) { bd = d; best = s; } } return best ? (best.frame || FRAME0) : null; }
+  const slotPre = F => F && F.id ? F.id + '|' : '';
+  function snapPiece(type, px, pz, lock, F) {
+    const k = BUILDS[type] && BUILDS[type].piece; if (!k) return null; F = F || FRAME0;
     if (k === 'plot') { const P = 1.2, i = Math.floor(px / P), j = Math.floor(pz / P); return { x: (i + 0.5) * P, z: (j + 0.5) * P, rot: 0, slot: 'p:' + i + ':' + j, i, j }; }
-    if (k === 'cell' || k === 'roof') { const i = Math.floor(px / GRID), j = Math.floor(pz / GRID); return { x: (i + 0.5) * GRID, z: (j + 0.5) * GRID, rot: 0, slot: (k === 'cell' ? 'f:' : 'r:') + i + ':' + j, i, j }; }
-    const i = Math.round(px / GRID), j = Math.round(pz / GRID), ci = Math.floor(px / GRID), cj = Math.floor(pz / GRID);
-    if (lock === 'x' || (lock !== 'z' && Math.abs(pz - j * GRID) <= Math.abs(px - i * GRID))) return { x: (ci + 0.5) * GRID, z: j * GRID, rot: 0, slot: 'e:' + ci + ':' + j + ':h' };
-    return { x: i * GRID, z: (cj + 0.5) * GRID, rot: Math.PI / 2, slot: 'e:' + i + ':' + cj + ':v' };
+    const [lx, lz] = toLocal(F, px, pz); let r;
+    if (k === 'cell' || k === 'roof') { const i = Math.floor(lx / GRID), j = Math.floor(lz / GRID); r = { x: (i + 0.5) * GRID, z: (j + 0.5) * GRID, rot: 0, slot: (k === 'cell' ? 'f:' : 'r:') + i + ':' + j, i, j }; }
+    else { const i = Math.round(lx / GRID), j = Math.round(lz / GRID), ci = Math.floor(lx / GRID), cj = Math.floor(lz / GRID);
+      if (lock === 'x' || (lock !== 'z' && Math.abs(lz - j * GRID) <= Math.abs(lx - i * GRID))) r = { x: (ci + 0.5) * GRID, z: j * GRID, rot: 0, slot: 'e:' + ci + ':' + j + ':h', ci, j, o: 'h' };
+      else r = { x: i * GRID, z: (cj + 0.5) * GRID, rot: Math.PI / 2, slot: 'e:' + i + ':' + cj + ':v', i, cj, o: 'v' }; }
+    const [wx, wz] = toWorld(F, r.x, r.z); r.lx = r.x; r.lz = r.z; r.x = +wx.toFixed(3); r.z = +wz.toFixed(3); r.rot = +(r.rot + F.a).toFixed(4); r.lslot = r.slot; r.slot = slotPre(F) + r.slot; r.frame = F; return r;
+  }
+  /* steps down from a floor edge: which side is open, and how many steps reach the ground */
+  const STEP = { rise: 0.2, run: 0.34, w: 1.6, max: 14 };
+  function stepsPlan(sn, list, groundH) {
+    if (!sn || !sn.o) return { ok: false, why: 'Point at the outer edge of a floor.' }; const F = sn.frame || FRAME0, pre = slotPre(F), floors = new Map();
+    for (const s of list || []) { const B = BUILDS[s.type]; if (B && B.shape === 'floor' && s.slot && s.slot.startsWith(pre) && s.slot.slice(pre.length).startsWith('f:')) floors.set(s.slot.slice(pre.length), s); }
+    const A = sn.o === 'h' ? floors.get('f:' + sn.ci + ':' + (sn.j - 1)) : floors.get('f:' + (sn.i - 1) + ':' + sn.cj), Bf = sn.o === 'h' ? floors.get('f:' + sn.ci + ':' + sn.j) : floors.get('f:' + sn.i + ':' + sn.cj);
+    if (!!A === !!Bf) return { ok: false, why: A ? 'Steps go on an outer edge, not between two floors.' : 'Steps go along the edge of a floor.' };
+    const fl = A || Bf, out = A ? 1 : -1, top = +((fl.y || 0) + 0.22).toFixed(2);   // out: +1 = toward +local z (or +x)
+    const lo = sn.o === 'h' ? [0, out] : [out, 0], G = groundH || terrainH; let n = 1;
+    for (; n <= STEP.max; n++) { const d = n * STEP.run, [ex, ez] = toWorld(F, sn.lx + lo[0] * d, sn.lz + lo[1] * d); if (top - n * STEP.rise <= G(ex, ez) + 0.06) break; }
+    if (n > STEP.max) return { ok: false, why: 'Too high above the ground for steps here.' }; if (top - G(...toWorld(F, sn.lx + lo[0] * 0.2, sn.lz + lo[1] * 0.2)) < 0.12) return { ok: false, why: 'This floor is already at ground level.' };
+    const run = n * STEP.run, [cx, cz] = toWorld(F, sn.lx + lo[0] * run / 2, sn.lz + lo[1] * run / 2), rot = +((sn.o === 'h' ? (out > 0 ? 0 : Math.PI) : (out > 0 ? Math.PI / 2 : -Math.PI / 2)) + F.a).toFixed(4);
+    return { ok: true, x: +cx.toFixed(3), z: +cz.toFixed(3), rot, steps: { n, top, run: +run.toFixed(3) }, slot: sn.slot + ':s' };
   }
   /* a room: the grid cells reachable from i,j without crossing a wall, window or door; null if it leaks (more than max cells) */
   function roomCells(i, j, walls, max) {
@@ -557,7 +595,7 @@
   /* edges around grid cell i,j */
   const cellEdges = (i, j) => ['e:' + i + ':' + j + ':h', 'e:' + i + ':' + (j + 1) + ':h', 'e:' + i + ':' + j + ':v', 'e:' + (i + 1) + ':' + j + ':v'];
   /* fd: how far the foundation reaches down below y0, so raised floors and walls are solid to the ground */
-  function pieceBoxes(type, x, z, rot, y0, fd) { const L = pieceBoxes0(type, x, z, rot); fd = fd > 0 ? fd : 0; for (const b of L) { if (b.lift) { b.y0 = (y0 || 0) + b.lift; continue; } if (!(y0 || fd)) continue; if (fd && b.kind !== 'bed' && !b.door) { b.y0 = (y0 || 0) - fd; b.h += fd; } else b.y0 = y0 || 0; } return L; }
+  function pieceBoxes(type, x, z, rot, y0, fd, ext) { const L = pieceBoxes0(type, x, z, rot, ext); if (BUILDS[type] && BUILDS[type].shape === 'steps') return L; fd = fd > 0 ? fd : 0; for (const b of L) { if (b.lift) { b.y0 = (y0 || 0) + b.lift; continue; } if (!(y0 || fd)) continue; if (fd && b.kind !== 'bed' && !b.door) { b.y0 = (y0 || 0) - fd; b.h += fd; } else b.y0 = y0 || 0; } return L; }
   /* building level: pieces join the level of the building next to them; the foundation fills the gap down to the ground */
   const LEVEL = { up: 0.45, down: 2.2, join: 3.5 };
   function pieceLevel(type, x, z, rot, list) {
@@ -576,13 +614,28 @@
     return { y: +y.toFixed(2), fd: +Math.max(0, y - lo).toFixed(2), why: '' };
   }
   const LEVEL_WHY = { wet: 'The ground there is too wet to build on.', high: 'The ground rises too much here for this building level.', low: 'Too far above the ground here; the foundation would be too tall.', steep: 'The ground there is too steep or too wet to build on.' };
-  function pieceBoxes0(type, x, z, rot) {
+  /* a piece at any angle: its boxes cut into small squares, each set axis-aligned where the piece really is */
+  function rotBoxes(L, x, z, rot) {
+    const out = [], c = Math.cos(rot), s = Math.sin(rot), ac = Math.abs(c), as = Math.abs(s);
+    for (const b of L) { const w = b.x1 - b.x0, d = b.z1 - b.z0, nx = Math.max(1, Math.ceil(w / 0.42)), nz = Math.max(1, Math.ceil(d / 0.42)), hx = w / nx / 2, hz = d / nz / 2;
+      for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const lx = b.x0 + (i + 0.5) * w / nx, lz = b.z0 + (j + 0.5) * d / nz, wx = x + lx * c + lz * s, wz = z - lx * s + lz * c, ex = ac * hx + as * hz, ez = as * hx + ac * hz;
+        const o = Object.assign({}, b, { x0: wx - ex, x1: wx + ex, z0: wz - ez, z1: wz + ez }); out.push(o); } }
+    return out;
+  }
+  function pieceBoxes0(type, x, z, rot, ext) {
+    rot = rot || 0; const shp = (BUILDS[type] && BUILDS[type].shape) || type;
+    if (shp === 'steps') { const S = (ext && ext.steps) || { n: 2, top: terrainH(x, z) + 0.4, run: 0.68 }, L = []; const base = Math.min(S.top - S.n * STEP.rise, terrainH(x, z)) - 0.4;
+      for (let k = 1; k <= S.n; k++) { const a0 = -S.run / 2 + (k - 1) * STEP.run, a1 = a0 + STEP.run; L.push({ x0: -STEP.w / 2, x1: STEP.w / 2, z0: a0, z1: a1, h: S.top - k * STEP.rise + STEP.rise * 0.5 - base, y0: base, kind: 'floor' }); }
+      // local z runs away from the floor; turn the steps to face out
+      return rotBoxes(L.map(b => Object.assign(b, { z0: b.z0, z1: b.z1 })), x, z, rot).map(b => { b.y0 = base; return b; }); }
+    if (Math.abs(Math.sin(2 * rot)) > 0.02) { const L = pieceBoxes0(type, 0, 0, 0, ext); const R = rotBoxes(L, x, z, rot); if (ext && ext.ins && (shp === 'bigpal' || shp === 'bgate')) for (const b of R) b.inN = [+(ext.ins * Math.sin(rot)).toFixed(3), +(ext.ins * Math.cos(rot)).toFixed(3)]; return R; }
     const al = Math.abs(Math.sin(rot || 0)) < 0.5, H = GRID / 2;
     const seg = (a0, a1, t, h, kind, door) => { const o = al ? { x0: x + a0, x1: x + a1, z0: z - t, z1: z + t } : { x0: x - t, x1: x + t, z0: z + a0, z1: z + a1 }; o.h = h; o.kind = kind; if (door) o.door = true; return o; };
     switch ((BUILDS[type] && BUILDS[type].shape) || type) {
       case 'wall': case 'window': return [seg(-H, H, WALL_T / 2, WALL_H, 'logwall')];
       case 'doorway': return [seg(-H, -0.55, WALL_T / 2, WALL_H, 'logwall'), seg(0.55, H, WALL_T / 2, WALL_H, 'logwall'), seg(-0.55, 0.55, 0.08, 2.1, 'logwall', true)];
       case 'fence': return [seg(-H, H, 0.1, 1.05, 'fence')];
+      case 'bigpal': case 'bgate': { const L = shp === 'bigpal' ? [seg(-H, H, 0.22, 3.6, 'bigpal')] : [seg(-H, -0.95, 0.22, 3.6, 'bigpal'), seg(0.95, H, 0.22, 3.6, 'bigpal'), seg(-0.95, 0.95, 0.12, 3.4, 'bigpal', true)]; if (ext && ext.ins) for (const b of L) b.inN = [+(ext.ins * Math.sin(rot)).toFixed(3), +(ext.ins * Math.cos(rot)).toFixed(3)]; return L; }
       case 'gate': return [seg(-H, -0.7, 0.1, 1.05, 'fence'), seg(0.7, H, 0.1, 1.05, 'fence'), seg(-0.7, 0.7, 0.08, 1.05, 'fence', true)];
       case 'plot': return [];
       case 'floor': return [{ x0: x - H, x1: x + H, z0: z - H, z1: z + H, h: 0.22, kind: 'floor' }];
@@ -671,6 +724,7 @@
       const da = angW(Math.atan2(mx, mz) - s.yaw);
       if (Math.abs(da) > 2.5) target = HORSE.back;
       else { const tr = HORSE.turn * (1 - 0.45 * Math.max(0, s.spd) / HORSE.gallop) * dt; s.yaw = angW(s.yaw + Math.max(-tr, Math.min(tr, da))); target = (run ? HORSE.gallop : HORSE.walk) * Math.max(0.3, Math.cos(Math.min(Math.abs(da), 1.25))); }
+      target *= s.cap || 1;
     }
     const a = (Math.abs(target) > Math.abs(s.spd) ? HORSE.acc : HORSE.dec) * dt; s.spd += Math.max(-a, Math.min(a, target - s.spd));
     return [Math.sin(s.yaw) * s.spd, Math.cos(s.yaw) * s.spd];
@@ -702,7 +756,8 @@
         if (!o.standR) continue; mode = 'top'; top = o.top; const cx = o.x - x, cz = o.z - z, cd = Math.hypot(cx, cz) || 1e-4;
         d = cd - o.r; if (d > CLIMB.reach) continue; dx = cx / cd; dz = cz / cd; ex = o.x - dx * o.r; ez = o.z - dz * o.r; depth = o.r * 2;
       }
-      const dh = top - y; if (dh < CLIMB.minH || dh > CLIMB.maxH + (o.kind === 'roof' ? 0.45 : 0)) continue;
+      if (o.inN && dx * o.inN[0] + dz * o.inN[1] > 0) continue;   // a tall palisade can only be climbed from its inside
+      const dh = top - y; if (dh < CLIMB.minH || dh > CLIMB.maxH + (o.kind === 'roof' ? 0.45 : 0) + (o.kind === 'bigpal' ? 2.2 : 0)) continue;
       if (dx * fx + dz * fz < 0.5) continue;
       let x1, z1, y1;
       if (mode === 'over') { x1 = ex + dx * (depth + 0.5); z1 = ez + dz * (depth + 0.5); y1 = freeAt ? freeAt(x1, z1) : 0; if (y1 === null) continue; }
@@ -949,7 +1004,8 @@
       else if (t === 'town_banner') u.gold_coin += 5; else if (t === 'campfire') { } else if (t === 'bed') u.gold_coin += 1; else u.gold_coin += 1; }
     for (const k in u) u[k] = Math.ceil(u[k]); return u;
   }
-  const BUILD_ANYWHERE = { campfire: 1 };
+  const BUILD_ANYWHERE = { campfire: 1, wagon: 1 };
+  const WAGON = { tongue: 2.0, horseBack: 0.9, footMul: 0.72, horseMul: 0.8 };
 
   /* what NPCs leave behind: coins, then a few rolls from a weighted pool [id, min, max, weight]; always = [id, min, max, chance] */
   const DROPS = {
@@ -1324,7 +1380,7 @@
   const ABIL_KEYS = ['KeyZ', 'KeyX', 'KeyT', 'KeyY', 'KeyU'];
   /* ability slots: Z, then the race's two (X, T), then Y and U once Discipline stars open them; Z, Y and U hold skills from your stars */
   function abilSlots(p) { const r = RACES[(p && p.race) || 'human'] || RACES.human, sl = (p && p.slots) || []; const n = p ? starState(p).slots : 1; return [sl[0] || null, r.abil[0] || null, r.abil[1] || null, n > 1 ? sl[1] || null : null, n > 2 ? sl[2] || null : null]; }
-  const SHARED = { GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, GRID, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

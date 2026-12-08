@@ -2433,7 +2433,8 @@ function start(opts = {}) {
   function guildRole(g, name) { return !g ? 'none' : g.leader === name ? 'leader' : g.officers.includes(name) ? 'officer' : g.members.includes(name) ? 'member' : g.apps.includes(name) ? 'applicant' : 'none'; }
   /* land you hold: a standing watchtower of yours in this hex, or a fort you lead */
   function ownsLand(c, x, z) { const h = HEXES.get(S.hexKeyAt(x, z)); if (!h) return false; if (h.main) return h.main !== 'town' && W.forts[h.main] && W.forts[h.main].owner === c.name; const t = towerOf(h.key); return !!(t && t.built && t.owner === c.name); }
-  function guildChanged(names, why) { GOF = null; for (const n of new Set(names)) { const o = settlerOnline(n); if (o) { lookChanged(o); if (why) o.msg(why, 'info', 'guild'); } } }
+  function guildChanged(names, why) { GOF = null; const ns = new Set(names); for (const st of W.structs.values()) if (st.owner && ns.has(st.owner) && BUILDS[st.type] && BUILDS[st.type].store) ev({ k: 'struct', s: structOut(st) });   // chests show their owner's guild
+    for (const n of ns) { const o = settlerOnline(n); if (o) { lookChanged(o); if (why) o.msg(why, 'info', 'guild'); } } }
   function tellOfficers(g, text) { for (const n of [g.leader, ...g.officers]) { const o = settlerOnline(n); if (o) o.msg(text, 'info', 'guildapp'); } }
   function guildPanel(c, st) {
     const g = st.guild ? W.guilds[st.guild] : null, mine = guildOf(c.name);

@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 44;
+  const PROTOCOL = 45;
   const INV_SIZE = 24;
   const HALF = 500;           // world is 1000 x 1000 m
   const TC = { x: -380, z: 380 };   // the starter town, in the south-west corner
@@ -334,11 +334,29 @@
   };
   /* tool ids per metal; iron keeps its old ids */
   const metalTool = (m, t) => m === 'iron' ? (t === 'sword' ? 'sword' : 'iron_' + t) : m + '_' + t;
+  /* every metal also makes every forged weapon; iron keeps the plain ids (dagger, axe, mace...) */
+  const METAL_ARMS = { dagger: { base: 'dagger', nm: 'Dagger', bars: 1, wood: { branch: 1 } }, spear: { base: 'spear', nm: 'Spear', bars: 1, wood: { branch: 2 } }, battleaxe: { base: 'axe', nm: 'Battle Axe', bars: 3, wood: { plank: 1 } }, mace: { base: 'mace', nm: 'Mace', bars: 4, wood: { plank: 1 } },
+    greatsword: { base: 'greatsword', nm: 'Greatsword', bars: 6, wood: { plank: 1 } }, warhammer: { base: 'warhammer', nm: 'War Hammer', bars: 6, wood: { plank: 2 } }, execaxe: { base: 'execaxe', nm: "Executioner's Axe", bars: 7, wood: { plank: 2 } } };
+  const metalArm = (m, t) => m === 'iron' ? METAL_ARMS[t].base : m + '_' + t;
   for (const k in ORES) { const O = ORES[k]; if (!ITEMS0[O.item]) ITEMS0[O.item] = { name: O.item.endsWith('_ore') ? O.name + ' Ore' : O.name, stack: 20, kind: 'res' }; if (O.bar && !ITEMS0[O.bar]) ITEMS0[O.bar] = { name: O.name + ' Bar', stack: 20, kind: 'res' }; }
   for (const m in METALS) { const M = METALS[m]; if (!ITEMS0[M.bar]) ITEMS0[M.bar] = { name: M.name + ' Bar', stack: 20, kind: 'res' };
     for (const t of ['pick', 'axe', 'sword']) { const id = metalTool(m, t), base = WEAPONS[t === 'pick' ? 'iron_pick' : t === 'axe' ? 'iron_axe' : 'sword'];
       WEAPONS[id] = Object.assign({}, base, { dmg: Math.round(base.dmg * M.k / (m === 'iron' ? M.k : 1.25)) }, t === 'pick' ? { mine: M.mine } : t === 'axe' ? { chop: M.chop } : {});
-      if (!ITEMS0[id]) ITEMS0[id] = { name: `${M.name} ${t === 'pick' ? 'Pickaxe' : t === 'axe' ? 'Axe' : 'Sword'}`, slot: 'main', stack: 1, kind: 'tool' }; } }
+      if (m !== 'iron') WEAPONS[id].base = t === 'pick' ? 'iron_pick' : t === 'axe' ? 'iron_axe' : 'sword';
+      if (!ITEMS0[id]) ITEMS0[id] = { name: `${M.name} ${t === 'pick' ? 'Pickaxe' : t === 'axe' ? 'Axe' : 'Sword'}`, slot: 'main', stack: 1, kind: 'tool' }; }
+    if (m !== 'iron') for (const t in METAL_ARMS) { const A = METAL_ARMS[t], base = WEAPONS[A.base], id = metalArm(m, t);
+      WEAPONS[id] = Object.assign({}, base, { dmg: Math.round(base.dmg * M.k / 1.25), base: A.base }, base.chop ? { chop: +(base.chop * M.chop / 2).toFixed(2) } : {});
+      ITEMS0[id] = { name: `${M.name} ${A.nm}`, slot: 'main', stack: 1, kind: 'tool' }; } }
+  /* and every metal armor piece and shield: better metal, less damage through (1 - (1 - a)^(k / iron k)) */
+  const METAL_ARMOR = ['helm_kettle', 'helm_iron', 'gauntlets', 'sabatons', 'greaves', 'chainmail', 'plate', 'shield_round', 'shield_kite'];
+  const metalArmor = (m, t) => m === 'iron' ? t : m + '_' + t;
+  for (const m in METALS) { if (m === 'iron') continue; const M = METALS[m], e = M.k / METALS.iron.k;
+    for (const t of METAL_ARMOR) { const B = ITEMS0[t], armor = {}; for (const k in B.armor) armor[k] = +(1 - Math.pow(1 - B.armor[k], e)).toFixed(3);
+      ITEMS0[metalArmor(m, t)] = Object.assign({}, B, { name: `${M.name} ${B.name.replace(/^Iron /, '')}`, armor, metal: m, base: t }); } }
+  /* an iron description reworded for another metal */
+  const metalText = (t, m) => { const n = METALS[m].name, l = n.toLowerCase(), an = /^[aeiou]/i.test(n) ? 'an ' : 'a '; const o = (t || '').replace(/\ban iron\b/g, an + l).replace(/\bAn iron\b/g, an[0].toUpperCase() + an.slice(1) + l).replace(/\biron\b/g, l).replace(/\bIron\b/g, n); return o === t ? `${t} Made of ${l}.`.trim() : o; };
+  const KNIVES = new Set(['stone_knife', 'dagger', 'flint_knife', 'obsidian_dagger', ...Object.keys(METALS).filter(m => m !== 'iron').map(m => m + '_dagger')]);
+  const isKnife = id => KNIVES.has(id);
   WEAPONS.flint_knife = { dmg: 13, speed: 1.5, reach: 0.28, kind: 'cut', dism: 0.55, knock: 2 }; ITEMS0.flint_knife = { name: 'Flint Knife', slot: 'main', stack: 1, kind: 'tool' };
   WEAPONS.obsidian_dagger = { dmg: 21, speed: 1.65, reach: 0.3, kind: 'cut', dism: 0.9, knock: 2 }; ITEMS0.obsidian_dagger = { name: 'Obsidian Dagger', slot: 'main', stack: 1, kind: 'tool' };
   const ITEMS = new Proxy(ITEMS0, { get(t, k) { if (k in t) return t[k]; if (typeof k === 'string' && (k.startsWith('ring_') || k.startsWith('neck_'))) { const d = ringDef(k); if (d) t[k] = d; return d; } return undefined; }, has(t, k) { return k in t || (typeof k === 'string' && !!ringDef(k)); } });
@@ -420,7 +438,9 @@
   for (const m in METALS) { if (m === 'iron') continue; const b = METALS[m].bar;
     RECIPES.push({ id: metalTool(m, 'pick'), name: `${METALS[m].name} Pickaxe`, needs: { [b]: 2, branch: 1 }, station: 'anvil', desc: `Breaks ore up to ${Object.values(ORES).filter(o => o.hard <= METALS[m].mine).map(o => o.name.toLowerCase()).slice(-2).join(' and ')}.` },
       { id: metalTool(m, 'axe'), name: `${METALS[m].name} Axe`, needs: { [b]: 2, branch: 1 }, station: 'anvil', desc: 'Chops faster the better the metal.' },
-      { id: metalTool(m, 'sword'), name: `${METALS[m].name} Sword`, needs: { [b]: 3, plank: 1 }, station: 'anvil', desc: 'An arming sword in a finer metal.' }); }
+      { id: metalTool(m, 'sword'), name: `${METALS[m].name} Sword`, needs: { [b]: 3, plank: 1 }, station: 'anvil', desc: 'An arming sword in a finer metal.' });
+    for (const t of METAL_ARMOR) { const r0 = RECIPES.find(r => r.id === t); if (!r0) continue; const needs = {}; for (const k in r0.needs) needs[k === 'iron_bar' ? b : k] = r0.needs[k]; RECIPES.push({ id: metalArmor(m, t), name: ITEMS0[metalArmor(m, t)].name, needs, station: 'anvil', desc: metalText(r0.desc, m) }); }
+    for (const t in METAL_ARMS) { const A = METAL_ARMS[t]; RECIPES.push({ id: metalArm(m, t), name: `${METALS[m].name} ${A.nm}`, needs: Object.assign({ [b]: A.bars }, A.wood), station: 'anvil', desc: `${A.nm === "Executioner's Axe" ? 'An executioner\'s axe' : (/^[AEIOU]/.test(A.nm) ? 'An ' : 'A ') + A.nm.toLowerCase()} forged from ${METALS[m].name.toLowerCase()}.` }); } }
   RECIPES.push(
     { id: 'bronze_bar', name: 'Bronze Bars ×4', needs: { copper_bar: 3, tin_bar: 1 }, out: 4, station: 'anvil', work: 8, desc: 'Melt copper with a little tin.' },
     { id: 'steel_bar', name: 'Steel Bars ×2', needs: { iron_bar: 2, coal: 2 }, out: 2, station: 'anvil', work: 10, desc: 'Fold coal into hot iron.' },
@@ -1406,7 +1426,7 @@
   const ABIL_KEYS = ['KeyZ', 'KeyX', 'KeyT', 'KeyY', 'KeyU'];
   /* ability slots: Z, then the race's two (X, T), then Y and U once Discipline stars open them; Z, Y and U hold skills from your stars */
   function abilSlots(p) { const r = RACES[(p && p.race) || 'human'] || RACES.human, sl = (p && p.slots) || []; const n = p ? starState(p).slots : 1; return [sl[0] || null, r.abil[0] || null, r.abil[1] || null, n > 1 ? sl[1] || null : null, n > 2 ? sl[2] || null : null]; }
-  const SHARED = { GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, UPKEEP_SEC, UPKEEP_STASH, PAL, palPath, palEnds, palAttach, edgeFloors, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, metalText, METAL_ARMOR, metalArmor, METAL_ARMS, metalArm, isKnife, UPKEEP_SEC, UPKEEP_STASH, PAL, palPath, palEnds, palAttach, edgeFloors, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

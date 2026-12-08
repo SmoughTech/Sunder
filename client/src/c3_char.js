@@ -761,7 +761,7 @@ class Character {
       const shieldBack = this.offObj && this.offDef && this.offDef.shield;
       if (this.weaponObj) {
         const id = this.equip.main, wt = this.mainDef.wtype;
-        if (wt === 'wand' || id === 'dagger' || id === 'stone_knife' || id === 'torch') { _tb.copy(J.hipR).addScaledVector(rT, 0.07).addScaledVector(tu, 0.06).addScaledVector(fT, -0.02); _tc.copy(tu).multiplyScalar(-0.95).addScaledVector(fT, 0.25); orientTo(this.weaponObj, _tb, _tc.add(_tb), rT); }
+        if (wt === 'wand' || SHARED.isKnife(id) || id === 'torch') { _tb.copy(J.hipR).addScaledVector(rT, 0.07).addScaledVector(tu, 0.06).addScaledVector(fT, -0.02); _tc.copy(tu).multiplyScalar(-0.95).addScaledVector(fT, 0.25); orientTo(this.weaponObj, _tb, _tc.add(_tb), rT); }
         else if (wt === 'bow') { _tb.copy(back).addScaledVector(fT, shieldBack ? -0.26 : -0.17).addScaledVector(tu, -0.16); _tc.copy(tu).multiplyScalar(0.75).addScaledVector(rT, 0.66); orientTo(this.weaponObj, _tb, _tc.add(_tb), _v9b.copy(fT).negate()); if (this.weaponObj.userData.setDraw) this.weaponObj.userData.setDraw(0); }
         else { _tb.copy(back).addScaledVector(fT, shieldBack ? -0.27 : -0.17).addScaledVector(rT, 0.13).addScaledVector(tu, 0.06); _tc.copy(tu).multiplyScalar(-0.8).addScaledVector(rT, -0.6); orientTo(this.weaponObj, _tb, _tc.add(_tb), _v9b.copy(fT).negate()); }
         this.weaponObj.visible = true;

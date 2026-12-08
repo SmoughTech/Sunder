@@ -20,6 +20,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 #weaponbox{position:absolute;left:18px;top:64px;display:flex;gap:10px;align-items:center;background:rgba(0,0,0,.6);border:1px solid var(--line);padding:6px 10px 6px 6px;border-radius:3px}
 #weaponbox img{width:40px;height:40px;background:rgba(255,255,255,.04);border-radius:2px}
 #wname{font-family:Georgia,serif;font-size:15px;color:var(--gold2)}
+.metalPick{display:flex;flex-wrap:wrap;gap:4px;padding:2px 2px 8px}.metalPick span{cursor:pointer;font-size:11px;padding:2px 7px;border:1px solid var(--line);border-bottom-width:3px;border-radius:3px;color:#d8d0bc;background:rgba(0,0,0,.3)}.metalPick span.on{background:rgba(232,200,120,.22);color:#fff}
 #whint{font-size:12px;color:#ece4d2;text-shadow:0 1px 2px #000,0 0 4px rgba(0,0,0,.9);margin-top:2px;max-width:300px;line-height:1.35}
 #stats{position:absolute;right:18px;top:16px;font-size:12px;color:var(--dim);text-align:right;text-shadow:0 1px 2px #000}
 #stats b{color:var(--ink)}
@@ -841,6 +842,12 @@ defItem('raw_tile', { name: 'Unfired Roof Tile', slot: null, cat: 'Resource', de
 defItem('roof_tile', { name: 'Roof Tile', slot: null, cat: 'Building', desc: 'Fired clay tile for tile roofs.' });
 defItem('iron_ore', { name: 'Iron Ore', slot: null, cat: 'Resource', desc: 'Mined from rusty boulders on cliffs and slopes. Smelt it in a furnace.' });
 defItem('iron_bar', { name: 'Iron Bar', slot: null, cat: 'Metal', desc: 'Smelted iron. Forge it into tools, weapons and armor at an anvil.' });
+/* armor looks recoloured for another metal: steel and chain parts take the metal's colour, gold trim and leather stay */
+function metalVis(vis, col) {
+  const dark = (((col >> 16 & 255) * 0.72) << 16) | (((col >> 8 & 255) * 0.72) << 8) | ((col & 255) * 0.72), isMet = v => v === STEEL || v === DSTEEL || v === CHAIN.c;
+  const re = c => c == null ? c : typeof c === 'number' ? (isMet(c) ? (c === CHAIN.c ? dark : col) : c) : (c.m ? Object.assign({}, c, { c: c.c === CHAIN.c || c.c === DSTEEL ? dark : col }) : c);
+  const out = Object.assign({}, vis); if (vis.paint) { out.paint = {}; for (const k in vis.paint) out.paint[k] = re(vis.paint[k]); } if (vis.adds) out.adds = vis.adds.map(a => a.c != null ? Object.assign({}, a, { c: re(a.c) }) : a); return out;
+}
 /* ores, metals and the tools forged from each metal */
 { const SHM = window.SHARED; const where = { flint: 'meadows, plains and the badlands', copper: 'meadows, plains, forest and badlands', tin: 'meadows, plains, swamps', coal: 'forests, swamps, taiga and badlands', iron: 'forests, swamps, taiga, the Rime and badlands', titanium: 'taiga, the Rime and badlands', obsidian: 'the Cinderwaste', mythril: 'the Rime', magmite: 'the Cinderwaste', star: 'fallen stars in the far, dangerous lands' };
   for (const k in SHM.ORES) { const O = SHM.ORES[k]; if (k === 'iron') continue; const bar = O.bar ? ` Smelt it in a furnace into ${SHM.ITEMS[O.bar].name.toLowerCase()}s.` : k === 'coal' ? ' Good fuel, and folded into iron at an anvil it makes steel.' : k === 'flint' ? ' Knap it into a flint knife.' : ' Knap it into an obsidian dagger, or hammer it into darksteel.';
@@ -849,7 +856,11 @@ defItem('iron_bar', { name: 'Iron Bar', slot: null, cat: 'Metal', desc: 'Smelted
   for (const m in SHM.METALS) { const M = SHM.METALS[m]; if (m !== 'iron') defItem(M.bar, { name: SHM.ITEMS[M.bar].name, slot: null, cat: 'Metal', desc: `${M.name}: forge it into tools and swords at an anvil.` });
     for (const t of ['pick', 'axe', 'sword']) { const id = SHM.metalTool(m, t); const W0 = SHM.WEAPONS[id]; if (m === 'iron') { if (ITEMS[id]) Object.assign(ITEMS[id], { dmg: W0.dmg }); continue; }
       defItem(id, { name: SHM.ITEMS[id].name, slot: 'main', cat: t === 'sword' ? 'One-handed sword' : 'Tool', wtype: 'melee', dmg: W0.dmg, speed: W0.speed, reach: W0.reach, kind: W0.kind, dism: W0.dism, knock: W0.knock, metal: m,
-        desc: t === 'pick' ? `Breaks ore up to hardness ${M.mine}.` : t === 'axe' ? `Chops ${M.chop}× as fast as stone.` : `A ${M.name.toLowerCase()} arming sword.` }); } }
+        desc: t === 'pick' ? `Breaks ore up to hardness ${M.mine}.` : t === 'axe' ? `Chops ${M.chop}× as fast as stone.` : `A ${M.name.toLowerCase()} arming sword.` }); }
+    if (m !== 'iron') for (const t of SHM.METAL_ARMOR) { const id = SHM.metalArmor(m, t), B0 = ITEMS[t]; if (!B0) continue; const S0 = SHM.ITEMS[id];
+      defItem(id, Object.assign({}, B0, { name: S0.name, armor: S0.armor, metal: m, base: t, vis: B0.vis ? metalVis(B0.vis, M.col) : undefined, desc: SHM.metalText(B0.desc || '', m) })); }
+    if (m !== 'iron') for (const t in SHM.METAL_ARMS) { const A = SHM.METAL_ARMS[t], id = SHM.metalArm(m, t), W0 = SHM.WEAPONS[id], B0 = ITEMS[A.base] || {};
+      defItem(id, Object.assign({}, B0, { name: SHM.ITEMS[id].name, dmg: W0.dmg, metal: m, base: A.base, desc: `${B0.desc || ''} Forged from ${M.name.toLowerCase()}: ${W0.dmg} damage (iron ${SHM.WEAPONS[A.base].dmg}).`.trim() })); } }
   defItem('flint_knife', { name: 'Flint Knife', slot: 'main', cat: 'Tool', wtype: 'melee', dmg: 13, speed: 1.5, reach: 0.28, kind: 'cut', dism: 0.55, knock: 2, desc: 'Knapped flint: sharper than a stone knife.' });
   defItem('obsidian_dagger', { name: 'Obsidian Dagger', slot: 'main', cat: 'Dagger', wtype: 'melee', dmg: 21, speed: 1.65, reach: 0.3, kind: 'cut', dism: 0.9, knock: 2, desc: 'Volcanic glass: the sharpest edge there is.' }); }
 defItem('stone', { name: 'Stone', slot: null, cat: 'Resource', desc: 'Found on the ground or broken off boulders with a pickaxe.' });
@@ -1016,7 +1027,7 @@ const DOT_TEX = (() => {
 })();
 
 function weaponModel(id) {
-  { const d0 = ITEMS[id]; if (d0 && d0.metal && d0.metal !== 'iron') { const t = id.slice(d0.metal.length + 1), g0 = weaponModel(t === 'pick' ? 'iron_pick' : t === 'axe' ? 'iron_axe' : 'sword'), col = SHARED.METALS[d0.metal].col; const tm = mat(col, { metal: 0.8, rough: 0.35 });
+  { const d0 = ITEMS[id]; if (d0 && d0.metal && d0.metal !== 'iron') { const t = id.slice(d0.metal.length + 1), g0 = weaponModel(d0.base || (t === 'pick' ? 'iron_pick' : t === 'axe' ? 'iron_axe' : 'sword')), col = SHARED.METALS[d0.metal].col; const tm = mat(col, { metal: 0.8, rough: 0.35 });
     g0.traverse(o => { if (o.isMesh && o.material && o.material.metalness > 0.3 && o.material.color && (o.material.color.getHex ? o.material.color.getHex() : 0) !== GOLD) o.material = tm; }); return g0; } }
   if (id === 'flint_knife' || id === 'obsidian_dagger') { const g0 = new THREE.Group(); const hd = mk(cyl(0.016, 0.016, 0.1, 6), mat(0x5a4630), 0, -0.03, 0); g0.add(hd); const b = mk(cone(0.032, id === 'flint_knife' ? 0.2 : 0.26, 4), mat(id === 'flint_knife' ? 0x4a4a52 : 0x1a1024, { rough: 0.25, metal: 0.1 }), 0, id === 'flint_knife' ? 0.12 : 0.15, 0); b.scale.z = 0.3; g0.add(b); return g0; }
   const g = new THREE.Group(); const d = ITEMS[id];
@@ -2269,7 +2280,7 @@ class Character {
       const shieldBack = this.offObj && this.offDef && this.offDef.shield;
       if (this.weaponObj) {
         const id = this.equip.main, wt = this.mainDef.wtype;
-        if (wt === 'wand' || id === 'dagger' || id === 'stone_knife' || id === 'torch') { _tb.copy(J.hipR).addScaledVector(rT, 0.07).addScaledVector(tu, 0.06).addScaledVector(fT, -0.02); _tc.copy(tu).multiplyScalar(-0.95).addScaledVector(fT, 0.25); orientTo(this.weaponObj, _tb, _tc.add(_tb), rT); }
+        if (wt === 'wand' || SHARED.isKnife(id) || id === 'torch') { _tb.copy(J.hipR).addScaledVector(rT, 0.07).addScaledVector(tu, 0.06).addScaledVector(fT, -0.02); _tc.copy(tu).multiplyScalar(-0.95).addScaledVector(fT, 0.25); orientTo(this.weaponObj, _tb, _tc.add(_tb), rT); }
         else if (wt === 'bow') { _tb.copy(back).addScaledVector(fT, shieldBack ? -0.26 : -0.17).addScaledVector(tu, -0.16); _tc.copy(tu).multiplyScalar(0.75).addScaledVector(rT, 0.66); orientTo(this.weaponObj, _tb, _tc.add(_tb), _v9b.copy(fT).negate()); if (this.weaponObj.userData.setDraw) this.weaponObj.userData.setDraw(0); }
         else { _tb.copy(back).addScaledVector(fT, shieldBack ? -0.27 : -0.17).addScaledVector(rT, 0.13).addScaledVector(tu, 0.06); _tc.copy(tu).multiplyScalar(-0.8).addScaledVector(rT, -0.6); orientTo(this.weaponObj, _tb, _tc.add(_tb), _v9b.copy(fT).negate()); }
         this.weaponObj.visible = true;
@@ -4472,7 +4483,7 @@ const UI = {
     $('storePerm').onchange = e => this.storeId && send({ t: 'store', id: this.storeId, op: 'perm', perm: e.target.value }); $('lootAll').onclick = () => this.lootAll();
     $('lootList').addEventListener('click', e => { const r = e.target.closest('.lrow[data-id]'); if (!r) return; send(r.dataset.idx != null ? { t: 'take', id: +r.dataset.id, idx: +r.dataset.idx } : { t: 'take', id: +r.dataset.id }); });
     $('fireOut').onclick = () => { if (this.fireId) send({ t: 'fire', id: this.fireId, op: 'out' }); };
-    $('recipes').addEventListener('click', e => { const b = e.target.closest('button[data-r]'); if (b) send({ t: 'craft', id: b.dataset.r, n: +(b.dataset.n || (e.shiftKey ? 5 : 1)) }); const p = e.target.closest('button[data-b]'); if (p) Build.start(p.dataset.b); if (e.target.closest('button[data-rm]')) Build.startRemove(); });
+    $('recipes').addEventListener('click', e => { { const mp = e.target.closest('span[data-metal]'); if (mp) { this.craftMetal = mp.dataset.metal; this.renderCraft(); return; } } const b = e.target.closest('button[data-r]'); if (b) send({ t: 'craft', id: b.dataset.r, n: +(b.dataset.n || (e.shiftKey ? 5 : 1)) }); const p = e.target.closest('button[data-b]'); if (p) Build.start(p.dataset.b); if (e.target.closest('button[data-rm]')) Build.startRemove(); });
     $('craftTabs').addEventListener('click', e => { const t = e.target.closest('[data-ct]'); if (t) { this.craftTab = t.dataset.ct; this.renderCraft(); } });
     $('craftOnly').addEventListener('change', e => { this.craftOnly = e.target.checked; this.renderCraft(); });
     $('fireClose').onclick = () => this.closeFire();
@@ -4637,13 +4648,15 @@ const UI = {
     const hint = rack ? 'Nothing to smoke. Raw venison, lion or horse meat and mushrooms keep for a long time once smoked.' : camp ? 'Nothing cookable in your inventory. Mushrooms, wild carrots, onions and raw meat roast here.' : s.type === 'furnace' ? 'No iron ore in your inventory. Mine the rusty boulders on cliffs and slopes with a pickaxe.' : 'Nothing to fire. Mold clay into unfired bricks or roof tiles (I, crafting), then fire them here.';
     $('cookList').innerHTML = pot + (ok.length ? ok.map(o => { const m = SH.fireMake(s.type, o.it.id); const take = Math.min(o.it.n, F.batch || 1); return `<div class="cookrow"><img src="${icon(o.it.id)}" alt=""><span>${ITEMS[o.it.id].name} ×${o.it.n}${camp ? '' : ` → ${ITEMS[m.out].name}`}</span><button class="mini" data-idx="${o.i}" ${s.slots.length >= F.slots ? 'disabled' : ''}>${F.verb}${take > 1 ? ' ' + take : ''}</button></div>`; }).join('') : `<div style="font-size:12px;color:var(--dim)">${hint}</div>`);
   },
-  hasKnife() { const y = Net.you; return !!y && (['stone_knife', 'dagger'].includes(y.equip.main) || y.inv.some(s => s && (s.id === 'stone_knife' || s.id === 'dagger'))); },
+  hasKnife() { const y = Net.you; return !!y && (SH.isKnife(y.equip.main) || y.inv.some(s => s && SH.isKnife(s.id))); },
   have(k) { const y = Net.you; if (!y) return 0; if (k === 'log') return y.carry && y.carry.type === k ? y.carry.n : 0; const L = SH.CATS[k]; let n = 0; for (const s of y.inv) if (s && (s.id === k || (L && L.includes(s.id)))) n += s.n; return n; },
-  craftTab: 'tools', craftOnly: false,
+  craftTab: 'tools', craftOnly: false, craftMetal: '',
+  recipeMetal(r) { for (const m in SH.METALS) if (r.needs[SH.METALS[m].bar]) return m; return ''; },
   craftCat(r) { if (r.station === 'anvil') return 'smithing'; if (r.station === 'fire' && r.id !== 'torch') return 'supplies'; const it = SH.ITEMS[r.id]; if (!it || it.kind === 'med' || it.kind === 'res' || it.kind === 'food') return 'supplies'; if (it.kind === 'wear' && it.slot !== 'off') return 'clothing'; return 'tools'; },
   renderCraft() {
     const c = me(); const atTable = !!(c && Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === 'crafting_table')), atFire = !!(c && Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.type === 'campfire' && Structs.lit(s))), atAnvil = !!(c && Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === 'anvil'));
-    const atSt = st => st === 'table' ? atTable : st === 'anvil' ? atAnvil : atFire, stName = st => st === 'table' ? 'crafting table' : st === 'anvil' ? 'anvil' : 'lit campfire';
+    const atSt = st => { if (st === 'table') return atTable; if (st === 'anvil') return atAnvil; if (st === 'fire') return atFire; const T = SH.STATIONS[st]; return !!(T && c && Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === T.build)); };
+    const stName = st => st === 'fire' ? 'lit campfire' : SH.STATIONS[st] ? SH.STATIONS[st].name.toLowerCase() : st;
     const nm = (k, n) => SH.ITEMS[k] && !['branch', 'log', 'stone', 'fiber', 'plank'].includes(k) ? SH.ITEMS[k].name.toLowerCase() : k + (n > 1 ? (k === 'branch' ? 'es' : 's') : '');
     const can = (r, needs, build) => Object.entries(needs).every(([k, n]) => build || this.have(k) >= n) && (build || ((!r.station || atSt(r.station)) && (r.tool !== 'knife' || this.hasKnife())));
     const row = (r, needs, build) => {
@@ -4666,7 +4679,7 @@ const UI = {
     const keepScroll = this._lastTab === this.craftTab ? $('recipes').scrollTop : 0; this._lastTab = this.craftTab;
     let html;
     if (this.craftTab === 'build') html = `<div class="rec"><div class="info"><div class="nm">Remove tool</div><div class="need">Take down your own pieces: half the materials back, everything from unfinished sites</div></div><button data-rm="1">Remove</button></div>` + [['camp', 'Camp'], ['settle', 'Settlement (bedrooms attract settlers)'], ['furn', 'Furniture (a bedroom needs one per bed)'], ['farm', 'Farming (needs a hoe)'], ['craft', 'Kilns, furnace, anvil and sawmill'], ['log', 'Log building (snaps to a grid)'], ['brick', 'Brick building (snaps to a grid)']].map(([k, t]) => `<div class="rgroup">${t}</div>` + groups[k].map(r => row(r, r.needs, true)).join('')).join('');
-    else { let L = tabs[this.craftTab]; L = [...L].sort((a, b) => can(b, b.needs) - can(a, a.needs)); if (this.craftOnly) L = L.filter(r => can(r, r.needs)); html = L.map(r => row(r, r.needs, false)).join('') || '<div class="craftEmpty">Nothing you can make right now. Untick "Can make now" to see everything.</div>'; }
+    else { let L = tabs[this.craftTab]; L = [...L].sort((a, b) => can(b, b.needs) - can(a, a.needs)); if (this.craftOnly) L = L.filter(r => can(r, r.needs)); let pick = ''; if (this.craftTab === 'smithing') { const ms = Object.keys(SH.METALS).filter(m => L.some(r => this.recipeMetal(r) === m)); if (this.craftMetal && !ms.includes(this.craftMetal)) this.craftMetal = ''; pick = `<div class="metalPick">${[['', 'All'], ...ms.map(m => [m, SH.METALS[m].name])].map(([m, n]) => `<span data-metal="${m}" class="${this.craftMetal === m ? 'on' : ''}"${m ? ` style="border-bottom-color:#${SH.METALS[m].col.toString(16).padStart(6, '0')}"` : ''}>${n}</span>`).join('')}</div>`; if (this.craftMetal) L = L.filter(r => this.recipeMetal(r) === this.craftMetal); } html = pick + (L.map(r => row(r, r.needs, false)).join('') || '<div class="craftEmpty">Nothing you can make right now. Untick "Can make now" to see everything.</div>'); }
     $('recipes').innerHTML = html; $('recipes').scrollTop = keepScroll;
   },
   handleDrop(dr, el) {

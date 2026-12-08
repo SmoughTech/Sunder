@@ -875,7 +875,7 @@ function start(opts = {}) {
     lookChanged(c);
   }
   const hasHoe = c => c.equip.main === 'hoe' || invCount(c, 'hoe') > 0;
-  const hasKnife = c => ['stone_knife', 'dagger', 'flint_knife', 'obsidian_dagger'].some(k => c.equip.main === k || invCount(c, k) > 0);
+  const hasKnife = c => S.isKnife(c.equip.main) || c.inv.some(s => s && S.isKnife(s.id));
   function doorOf(st) { const L = st.boxes && st.boxes.filter(b => b.door); if (!L || !L.length) return null; if (L.length === 1) return L[0]; return { x0: Math.min(...L.map(b => b.x0)), x1: Math.max(...L.map(b => b.x1)), z0: Math.min(...L.map(b => b.z0)), z1: Math.max(...L.map(b => b.z1)) }; }
   function useTargets(c) {
     const L = [];

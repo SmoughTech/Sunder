@@ -457,6 +457,12 @@ defItem('raw_tile', { name: 'Unfired Roof Tile', slot: null, cat: 'Resource', de
 defItem('roof_tile', { name: 'Roof Tile', slot: null, cat: 'Building', desc: 'Fired clay tile for tile roofs.' });
 defItem('iron_ore', { name: 'Iron Ore', slot: null, cat: 'Resource', desc: 'Mined from rusty boulders on cliffs and slopes. Smelt it in a furnace.' });
 defItem('iron_bar', { name: 'Iron Bar', slot: null, cat: 'Metal', desc: 'Smelted iron. Forge it into tools, weapons and armor at an anvil.' });
+/* armor looks recoloured for another metal: steel and chain parts take the metal's colour, gold trim and leather stay */
+function metalVis(vis, col) {
+  const dark = (((col >> 16 & 255) * 0.72) << 16) | (((col >> 8 & 255) * 0.72) << 8) | ((col & 255) * 0.72), isMet = v => v === STEEL || v === DSTEEL || v === CHAIN.c;
+  const re = c => c == null ? c : typeof c === 'number' ? (isMet(c) ? (c === CHAIN.c ? dark : col) : c) : (c.m ? Object.assign({}, c, { c: c.c === CHAIN.c || c.c === DSTEEL ? dark : col }) : c);
+  const out = Object.assign({}, vis); if (vis.paint) { out.paint = {}; for (const k in vis.paint) out.paint[k] = re(vis.paint[k]); } if (vis.adds) out.adds = vis.adds.map(a => a.c != null ? Object.assign({}, a, { c: re(a.c) }) : a); return out;
+}
 /* ores, metals and the tools forged from each metal */
 { const SHM = window.SHARED; const where = { flint: 'meadows, plains and the badlands', copper: 'meadows, plains, forest and badlands', tin: 'meadows, plains, swamps', coal: 'forests, swamps, taiga and badlands', iron: 'forests, swamps, taiga, the Rime and badlands', titanium: 'taiga, the Rime and badlands', obsidian: 'the Cinderwaste', mythril: 'the Rime', magmite: 'the Cinderwaste', star: 'fallen stars in the far, dangerous lands' };
   for (const k in SHM.ORES) { const O = SHM.ORES[k]; if (k === 'iron') continue; const bar = O.bar ? ` Smelt it in a furnace into ${SHM.ITEMS[O.bar].name.toLowerCase()}s.` : k === 'coal' ? ' Good fuel, and folded into iron at an anvil it makes steel.' : k === 'flint' ? ' Knap it into a flint knife.' : ' Knap it into an obsidian dagger, or hammer it into darksteel.';
@@ -465,7 +471,11 @@ defItem('iron_bar', { name: 'Iron Bar', slot: null, cat: 'Metal', desc: 'Smelted
   for (const m in SHM.METALS) { const M = SHM.METALS[m]; if (m !== 'iron') defItem(M.bar, { name: SHM.ITEMS[M.bar].name, slot: null, cat: 'Metal', desc: `${M.name}: forge it into tools and swords at an anvil.` });
     for (const t of ['pick', 'axe', 'sword']) { const id = SHM.metalTool(m, t); const W0 = SHM.WEAPONS[id]; if (m === 'iron') { if (ITEMS[id]) Object.assign(ITEMS[id], { dmg: W0.dmg }); continue; }
       defItem(id, { name: SHM.ITEMS[id].name, slot: 'main', cat: t === 'sword' ? 'One-handed sword' : 'Tool', wtype: 'melee', dmg: W0.dmg, speed: W0.speed, reach: W0.reach, kind: W0.kind, dism: W0.dism, knock: W0.knock, metal: m,
-        desc: t === 'pick' ? `Breaks ore up to hardness ${M.mine}.` : t === 'axe' ? `Chops ${M.chop}× as fast as stone.` : `A ${M.name.toLowerCase()} arming sword.` }); } }
+        desc: t === 'pick' ? `Breaks ore up to hardness ${M.mine}.` : t === 'axe' ? `Chops ${M.chop}× as fast as stone.` : `A ${M.name.toLowerCase()} arming sword.` }); }
+    if (m !== 'iron') for (const t of SHM.METAL_ARMOR) { const id = SHM.metalArmor(m, t), B0 = ITEMS[t]; if (!B0) continue; const S0 = SHM.ITEMS[id];
+      defItem(id, Object.assign({}, B0, { name: S0.name, armor: S0.armor, metal: m, base: t, vis: B0.vis ? metalVis(B0.vis, M.col) : undefined, desc: SHM.metalText(B0.desc || '', m) })); }
+    if (m !== 'iron') for (const t in SHM.METAL_ARMS) { const A = SHM.METAL_ARMS[t], id = SHM.metalArm(m, t), W0 = SHM.WEAPONS[id], B0 = ITEMS[A.base] || {};
+      defItem(id, Object.assign({}, B0, { name: SHM.ITEMS[id].name, dmg: W0.dmg, metal: m, base: A.base, desc: `${B0.desc || ''} Forged from ${M.name.toLowerCase()}: ${W0.dmg} damage (iron ${SHM.WEAPONS[A.base].dmg}).`.trim() })); } }
   defItem('flint_knife', { name: 'Flint Knife', slot: 'main', cat: 'Tool', wtype: 'melee', dmg: 13, speed: 1.5, reach: 0.28, kind: 'cut', dism: 0.55, knock: 2, desc: 'Knapped flint: sharper than a stone knife.' });
   defItem('obsidian_dagger', { name: 'Obsidian Dagger', slot: 'main', cat: 'Dagger', wtype: 'melee', dmg: 21, speed: 1.65, reach: 0.3, kind: 'cut', dism: 0.9, knock: 2, desc: 'Volcanic glass: the sharpest edge there is.' }); }
 defItem('stone', { name: 'Stone', slot: null, cat: 'Resource', desc: 'Found on the ground or broken off boulders with a pickaxe.' });
@@ -632,7 +642,7 @@ const DOT_TEX = (() => {
 })();
 
 function weaponModel(id) {
-  { const d0 = ITEMS[id]; if (d0 && d0.metal && d0.metal !== 'iron') { const t = id.slice(d0.metal.length + 1), g0 = weaponModel(t === 'pick' ? 'iron_pick' : t === 'axe' ? 'iron_axe' : 'sword'), col = SHARED.METALS[d0.metal].col; const tm = mat(col, { metal: 0.8, rough: 0.35 });
+  { const d0 = ITEMS[id]; if (d0 && d0.metal && d0.metal !== 'iron') { const t = id.slice(d0.metal.length + 1), g0 = weaponModel(d0.base || (t === 'pick' ? 'iron_pick' : t === 'axe' ? 'iron_axe' : 'sword')), col = SHARED.METALS[d0.metal].col; const tm = mat(col, { metal: 0.8, rough: 0.35 });
     g0.traverse(o => { if (o.isMesh && o.material && o.material.metalness > 0.3 && o.material.color && (o.material.color.getHex ? o.material.color.getHex() : 0) !== GOLD) o.material = tm; }); return g0; } }
   if (id === 'flint_knife' || id === 'obsidian_dagger') { const g0 = new THREE.Group(); const hd = mk(cyl(0.016, 0.016, 0.1, 6), mat(0x5a4630), 0, -0.03, 0); g0.add(hd); const b = mk(cone(0.032, id === 'flint_knife' ? 0.2 : 0.26, 4), mat(id === 'flint_knife' ? 0x4a4a52 : 0x1a1024, { rough: 0.25, metal: 0.1 }), 0, id === 'flint_knife' ? 0.12 : 0.15, 0); b.scale.z = 0.3; g0.add(b); return g0; }
   const g = new THREE.Group(); const d = ITEMS[id];

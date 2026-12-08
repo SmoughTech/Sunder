@@ -167,11 +167,11 @@ class Beast {
   knockdown() { } getUp() { } freeze() { } unfreeze() { } setCarry() { } rebuild() { } syncJoints() { } orient() { const gy = this.gy ?? GH(this.pos.x, this.pos.z); if (this.tag) this.tag.position.set(this.pos.x, gy + (this.D.bird ? 0.95 : (this.D.back || 0.5) + 0.95), this.pos.z); if (this.ring) { this.ring.position.set(this.pos.x, gy + 0.02, this.pos.z); } }
   dispose() { this.gone = true; if (this.scene) this.scene.remove(this.root); if (this.tag) this.scene.remove(this.tag); if (this.ring) this.scene.remove(this.ring); }
 }
-const BEAST_VOICE = { wolf: ['bark', 1.0, 0.45], snow_wolf: ['bark', 0.85, 0.5], ash_hound: ['beast', 1.15, 0.5], lion: ['beast', 0.9, 0.5], bear: ['ogre', 0.8, 0.6], lurker: ['troll', 0.7, 0.55], boar: ['grunt', 0.6, 0.45],
-  giant: ['giant', 1, 0.8], minotaur: ['ogre', 0.75, 0.8], centaur: ['roar', 1.0, 0.7], eye: ['weird', 0.7, 0.6] };
+const BEAST_VOICE = { wolf: ['beast', 1.35, 0.4], snow_wolf: ['beast', 1.2, 0.45], ash_hound: ['beast', 1.1, 0.5], lion: ['beast', 0.9, 0.5], bear: ['ogre', 0.8, 0.6], lurker: ['beast', 0.7, 0.55], boar: ['beast', 1.5, 0.35],
+  giant: ['giant', 1, 0.8], minotaur: ['ogre', 0.75, 0.8], centaur: ['ogre', 1.1, 0.7], eye: ['shade', 0.6, 0.6] };
 function beastCry(b) {
   const p = b.joints.headTop;
-  { const V = BEAST_VOICE[b.sp]; if (V) { const howl = (b.sp === 'wolf' || b.sp === 'snow_wolf') && Math.random() < 0.3; if (SFX.play(howl ? 'howl' : V[0], p, { v: V[2], rate: V[1], range: 45 })) return; } }
+  { const V = BEAST_VOICE[b.sp]; if (V && SFX.play(V[0], p, { v: V[2], rate: V[1], range: 45 })) return; }
   switch (b.sp) {
     case 'horse': SFX.tone({ f: 620, f2: 380, dur: 0.5, v: 0.12, type: 'sawtooth', pos: p }); SFX.tone({ f: 540, f2: 300, dur: 0.6, v: 0.08, type: 'square', pos: p }); break;
     case 'lion': SFX.noise({ dur: 0.7, f: 260, f2: 140, q: 2, v: 0.35, type: 'lowpass', pos: p, a: 0.06 }); SFX.tone({ f: 120, f2: 80, dur: 0.6, v: 0.16, type: 'sawtooth', pos: p }); break;

@@ -225,7 +225,7 @@ const SFX = {
     os.connect(f1); os.connect(f2); f1.connect(g); f2.connect(g); g.connect(this.master);
     os.start(t); lfo.start(t); os.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05);
   },
-  voiceBank(race, hurt) { return race === 'zombie' || race === 'undead' ? 'zombie' : race === 'ghost' || race === 'spectre' || race === 'wraith' ? 'shade' : race === 'abomination' || race === 'giant' || race === 'troglodyte' ? 'ogre' : race === 'orc' ? 'troll' : hurt ? 'hurt' : 'grunt'; },
+  voiceBank(race, hurt) { return race === 'zombie' || race === 'undead' ? 'zombie' : race === 'ghost' || race === 'spectre' || race === 'wraith' ? 'shade' : race === 'abomination' || race === 'giant' || race === 'troglodyte' ? 'ogre' : hurt ? 'hurt' : 'grunt'; },
   grunt(p, pitch, race) { if (!this.ok('grunt', 120)) return; { const vb = this.voiceBank(race, false); if (vb !== 'grunt' && this.play(vb, p, { v: 0.3 })) return; } return; this.tone({ f: pitch * 0.5, f2: pitch * 0.32, dur: 0.18, v: 0.16, type: 'sawtooth', pos: p }); }
 };
 

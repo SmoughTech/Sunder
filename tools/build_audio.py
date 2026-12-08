@@ -25,7 +25,7 @@ BANKS = {
   'hit': find(K_IMP + 'impactPunch_medium_00*.ogg'),
   'hit_big': find(K_IMP + 'impactPunch_heavy_00*.ogg'),
   'squish': find(K_IMP + 'impactSoft_heavy_00*.ogg') + find(K_RPG + 'knifeSlice*.ogg'),
-  'clang': find(SC + '**/sword_clash.*.ogg'),
+  'clang': find(K_IMP + 'impactMetal_light_00*.ogg') + find(K_IMP + 'impactPlate_light_00*.ogg'),
   'metal': find(K_IMP + 'impactMetal_medium_00*.ogg'),
   'plate': find(K_IMP + 'impactPlate_medium_00*.ogg'),
   'thunk': find(K_IMP + 'impactWood_light_00*.ogg'),
@@ -48,12 +48,10 @@ BANKS = {
   'ui_click': find(K_UI + 'click_00*.ogg'), 'ui_open': find(K_UI + 'open_00*.ogg'), 'ui_close': find(K_UI + 'close_00*.ogg'), 'ui_error': find(K_UI + 'error_00[1-4].ogg'),
   'ui_ok': find(K_UI + 'confirmation_00*.ogg'), 'ui_select': find(K_UI + 'select_00[1-4].ogg'), 'ui_ping': find(K_UI + 'pluck_00*.ogg'), 'ui_up': find(K_UI + 'maximize_00[5-8].ogg'),
   'ui_drop': find(K_UI + 'drop_00*.ogg'), 'ui_book': find(K_RPG + 'bookFlip*.ogg'),
-  'hurt': find(CR + '**/hurt_0*.ogg'), 'grunt': find(CR + '**/grunt_0*.ogg'), 'scream': find(CR + '**/scream_0*.ogg'), 'eat': find(CR + '**/eat_0*.ogg'),
-  'howl': find(CR + '**/howl.ogg'), 'bark': find(CR + '**/barking_0*.ogg'), 'roar': find(CR + '**/roar_0*.ogg'), 'troll': find(CR + '**/troll_0*.ogg'), 'weird': find(CR + '**/weird_0*.ogg'),
   'beast': find(RPG + 'NPC/gutteral beast/mnstr*.wav'), 'ogre': find(RPG + 'NPC/ogre/ogre*.wav'), 'giant': find(RPG + 'NPC/giant/giant*.wav'), 'shade': find(RPG + 'NPC/shade/shade*.wav'),
   'bite': find(RPG + 'NPC/beetle/bite-small*.wav'), 'zombie': find(MON + '**/monster-*.wav'), 'wolfman': find(RPG + 'NPC/misc/wolfman.wav')
 }
-MAXDUR = { 'spell': 1.6, 'zombie': 2.2, 'shade': 2.0, 'giant': 2.4, 'ogre': 2.0, 'clang': 1.1, 'howl': 3.0, 'roar': 2.2, 'beast': 1.8 }
+MAXDUR = { 'spell': 1.6, 'zombie': 2.2, 'shade': 2.0, 'giant': 2.4, 'ogre': 2.0, 'beast': 1.8 }
 
 def run(args): return subprocess.run(args, capture_output=True, text=True)
 def peak_db(f, filt):
@@ -73,7 +71,7 @@ def build_sfx():
     for bank, files in BANKS.items():
         vs = [v for v in (sfx(f, bank) for f in files) if v]; out[bank] = vs; total += sum(len(v) for v in vs)
         print('%-12s %2d clips' % (bank, len(vs)))
-    js = '/* Sunder sound effects: CC0 clips (Kenney, artisticdude, rubberduck, Ogrebane, StarNinjas), trimmed and levelled by tools/build_audio.py */\nwindow.SUNDER_SFX = ' + json.dumps(out, separators=(',', ':')) + ';\n'
+    js = '/* Sunder sound effects: CC0 clips (Kenney, artisticdude, Ogrebane), trimmed and levelled by tools/build_audio.py */\nwindow.SUNDER_SFX = ' + json.dumps(out, separators=(',', ':')) + ';\n'
     open(os.path.join(ROOT, 'game', 'sfx.js'), 'w').write(js); print('sfx.js %.1f MB' % (len(js) / 1e6))
 
 # streamed audio: [out name, source, loudness target, quality, loop crossfade seconds (0 = play through), clip length]
@@ -122,7 +120,7 @@ def build_streams():
     open(os.path.join(OUT, 'CREDITS.txt'), 'w').write("""Sunder - audio credits
 Music: RandomMind (CC0) - The Old Tower Inn, Market Day, King's Feast, Minstrel Dance, Exploration, Harvest Season, Vistula, Rejoicing, Lament for a Warrior's Soul, Battle, Defeat Theme.
 Background sound: "Nature Ambient Pack Vol 1" by JC Sounds, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), opengameart.org/node/180349. Trimmed, levelled and looped.
-Sound effects (CC0): Kenney (kenney.nl: Impact Sounds, RPG Audio, Interface Sounds), artisticdude (RPG Sound Pack), rubberduck (80 CC0 creature SFX), Ogrebane (Monster Sound Effects 2), StarNinjas (sword attacks and clashes).
+Sound effects (CC0): Kenney (kenney.nl: Impact Sounds, RPG Audio, Interface Sounds), artisticdude (RPG Sound Pack), Ogrebane (Monster Sound Effects 2).
 """)
 
 if __name__ == '__main__':

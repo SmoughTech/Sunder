@@ -5,13 +5,15 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
+const { PerformanceObserver, monitorEventLoopDelay } = require('perf_hooks');
 const { WebSocketServer } = require('ws');
 const S = require('../shared/shared.js');
 const { WEAPONS, ITEMS, CARRY, RECIPES, DIRS, MIRROR, HALF, TREE_TYPES, BUILDS, STATIONS, FUEL, PLANTS, STA, INV_SIZE, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, SPECIES, HORSE } = S;
 const TOWN = S.genTown();
 const FORTS = S.genForts(), FORT = Object.fromEntries(FORTS.map(f => [f.id, f]));
 
-const VERSION = '0.53.4';
+const VERSION = '0.53.5';
 const TICK = 1 / 30, SNAP_EVERY = 2, VIEW = 70, MAX_PLAYERS = 64;
 const rand = (a, b) => a + Math.random() * (b - a);
 const randi = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
@@ -385,7 +387,7 @@ function start(opts = {}) {
     if (c.sta < 4) { c.msg('Too exhausted to swing.', 'info', 'tired'); return false; }
     const w = c.w; if (w.ranged) return rangedPress(c);
     c.spend(STA.attack(w)); cc.st = 'windup'; cc.dir = DIRS.includes(dir) ? dir : 'right'; cc.t = 0; cc.held = true; cc.charge = 0; cc.power = 1;
-    cc.dur = (c.kind === 'player' ? 0.3 : (c.ai && c.ai.windup) || 0.55) / w.speed / (1 + ((ringOf(c) || {}).atk || 0) + ((c.mods && c.mods.atk) || 0)); cc.resolved = false; return true;
+    cc.dur = (c.kind === 'player' ? 0.3 : (c.ai && c.ai.windup) || 0.55) / w.speed / (1 + ((ringOf(c) || NO_RING).atk || 0) + ((c.mods && c.mods.atk) || 0)); cc.resolved = false; return true;
   }
   function feint(c) {
     const cc = c.c; if (c.state !== 'active' || cc.st !== 'windup') return false;
@@ -456,7 +458,8 @@ function start(opts = {}) {
     return 'torso';
   }
   /* rings (two) and a necklace: their rolled stats add up */
-  function ringOf(c) { if (!c || !c.equip) return null; let out = null; for (const sl of ['ring', 'ring2', 'neck']) { const id = c.equip[sl], d = id && ITEMS[id]; if (!d || !d.ring) continue; out = out || {}; for (const k in d.ring.stats) out[k] = (out[k] || 0) + d.ring.stats[k]; } return out; }
+  const RING_SLOTS = ['ring', 'ring2', 'neck'], NO_RING = Object.freeze({});
+  function ringOf(c) { if (!c || !c.equip) return null; let out = null; for (const sl of RING_SLOTS) { const id = c.equip[sl], d = id && ITEMS[id]; if (!d || !d.ring) continue; out = out || {}; for (const k in d.ring.stats) out[k] = (out[k] || 0) + d.ring.stats[k]; } return out; }
   const jewel = (kind, tier) => `${kind}_${clamp(tier, 0, 4)}_${randi(1, 2e9)}`;
   function applyRingHp(c) { const r = ringOf(c), hp = r && r.hp ? r.hp : 0; if ((c.ringHp || 0) === hp) return; c.maxHp += hp - (c.ringHp || 0); c.hp = Math.min(c.maxHp, c.hp + Math.max(0, hp - (c.ringHp || 0))); c.ringHp = hp; c.youDirty = true; }
   function innocent(t, a) { if (!a || a === t) return false; if (a.kind === 'player' && t.kind === 'player' && duelOn(a.name, t.name)) { duelTouch(a.name, t.name); return false; } if (t.sp) return !!(t.owner && a.kind === 'player' && a.name !== t.owner); if (t.team === 'bandit' || t.team === 'undead' || t.flagT > 0) return false; if (a.team === 'law' || a.team === 'bandit' || a.team === 'undead') return false; return true; }
@@ -587,7 +590,7 @@ function start(opts = {}) {
   const saveAmmo = c => !!(c.mods && c.mods.save && Math.random() < c.mods.save);
   function rangedRelease(c) {
     const w = c.w; c.drawing = false; if (w.ranged !== 'bow') return;
-    const f = Math.min(1, c.drawT / (w.draw / (1 + ((ringOf(c) || {}).draw || 0) + ((c.mods && c.mods.draw) || 0)))); c.drawT = 0; if (f < S.BOW.minDraw || c.state !== 'active') return;
+    const f = Math.min(1, c.drawT / (w.draw / (1 + ((ringOf(c) || NO_RING).draw || 0) + ((c.mods && c.mods.draw) || 0)))); c.drawT = 0; if (f < S.BOW.minDraw || c.state !== 'active') return;
     const am = bestAmmo(c, 'bow'); if (!am) return; if (am.id && !saveAmmo(c)) { invTake(c, am.id, 1); c.youDirty = true; }
     c.nockT = c.nockTot = (w.nock || 1) / (1 + ((c.mods && c.mods.draw) || 0)); c.youDirty = true; const pw = 0.35 + 0.65 * f; c._fireAmmo = am.A.fire; fireProj(c, 'arrow', w.vel * pw, w.dmg * am.A.dmg * Math.pow(f, S.BOW.curve), am.A.spread * (1 + (1 - f) * 1.5)).ammo = am.id; c.spend(4); ev({ k: 'shoot', id: c.id });
   }
@@ -599,7 +602,7 @@ function start(opts = {}) {
   }
   function stepRanged(c, dt) {
     const w = c.w;
-    if (c.drawing) { if (w.ranged !== 'bow' || c.state !== 'active' || c.carry) c.drawing = false; else { c.drawT += dt; if (c.client && c.drawT > w.draw / (1 + ((ringOf(c) || {}).draw || 0) + ((c.mods && c.mods.draw) || 0))) { c.spend(S.BOW.holdDrain * (1 - Math.min(0.8, (c.mods && c.mods.hold) || 0)) * dt); c.staDelay = Math.max(c.staDelay || 0, 0.4); if (c.sta <= 0.5) { c.msg('Your arm gives out!', 'info', 'arm'); rangedRelease(c); } } } }
+    if (c.drawing) { if (w.ranged !== 'bow' || c.state !== 'active' || c.carry) c.drawing = false; else { c.drawT += dt; if (c.client && c.drawT > w.draw / (1 + ((ringOf(c) || NO_RING).draw || 0) + ((c.mods && c.mods.draw) || 0))) { c.spend(S.BOW.holdDrain * (1 - Math.min(0.8, (c.mods && c.mods.hold) || 0)) * dt); c.staDelay = Math.max(c.staDelay || 0, 0.4); if (c.sta <= 0.5) { c.msg('Your arm gives out!', 'info', 'arm'); rangedRelease(c); } } } }
     if (!c.loaded) { c.reloadT -= dt; if (c.reloadT <= 0) { c.loaded = true; ev({ k: 'reloaded', id: c.id }); } }
     if (c.cd > 0) c.cd -= dt; if (c.nockT > 0) c.nockT -= dt;
     if (c.wantCast) { if (w.ranged === 'wand') tryCast(c); else c.wantCast = false; }
@@ -1109,7 +1112,7 @@ function start(opts = {}) {
     if (m.type === 'town_banner') {
       if ([...W.structs.values()].some(st => st.type === 'town_banner' && st.owner === c.name)) return c.msg('You already have a settlement banner. Each player can found one settlement.', 'info');
       for (const st of W.structs.values()) if (st.type === 'town_banner' && Math.hypot(st.x - x, st.z - z) < S.SETTLE.gap) return c.msg(`Too close to ${st.owner}'s settlement. Settlements must be ${S.SETTLE.gap} m apart.`, 'info');
-      if (Math.hypot(x - S.TC.x, z - S.TC.z) < S.TOWN_HALF + 40) return c.msg('Too close to the starter town. Found your settlement further out.', 'info');
+      if (Math.hypot(x - S.TC.x, z - S.TC.z) < S.TOWN_HALF + 40) return c.msg(`Too close to ${S.TOWN_NAME}. Found your settlement further out.`, 'info');
       { const F = FORTS.find(F => Math.hypot(x - F.cx, z - F.cz) < F.half + 40); if (F) return c.msg(`Too close to ${F.name}. Found your settlement further out.`, 'info'); }
     }
     const st = addStruct({ type: m.type, x, z, rot: +m.rot || 0, owner: c.name });
@@ -1334,10 +1337,11 @@ function start(opts = {}) {
   /* characters bucketed into 16 m cells once per tick, so AI and pushing only look at their neighbours */
   const CG = new Map(), CGS = 16; let cgTick = -1;
   const cgKey = (i, j) => i * 100003 + j;
-  function cgBuild() { CG.clear(); for (const c of W.chars.values()) { const k = cgKey(Math.floor(c.x / CGS), Math.floor(c.z / CGS)); let L = CG.get(k); if (!L) CG.set(k, L = []); L.push(c); } cgTick = tickN; }
+  // cell lists are kept and emptied in place, so the 30-a-second rebuild makes no garbage
+  function cgBuild() { for (const L of CG.values()) { for (let i = 0; i < L.n; i++) L.a[i] = null; L.n = 0; } if (CG.size > 6000) CG.clear(); for (const c of W.chars.values()) { const k = cgKey(Math.floor(c.x / CGS), Math.floor(c.z / CGS)); let L = CG.get(k); if (!L) CG.set(k, L = { a: [], n: 0 }); L.a[L.n++] = c; } cgTick = tickN; }
   function charsNear(x, z, r) {
     if (cgTick !== tickN) cgBuild(); const out = [], i0 = Math.floor((x - r) / CGS), i1 = Math.floor((x + r) / CGS), j0 = Math.floor((z - r) / CGS), j1 = Math.floor((z + r) / CGS);
-    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const L = CG.get(cgKey(i, j)); if (L) for (const c of L) out.push(c); }
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const L = CG.get(cgKey(i, j)); if (L) for (let n = 0; n < L.n; n++) out.push(L.a[n]); }
     return out;
   }
   function spawnAnimal(sp, x, z, owner) {
@@ -2890,7 +2894,15 @@ function start(opts = {}) {
       case 'dungeon': { if (!c) return out('No character.'); const t = clamp(parseInt(a0) || 1, 1, 5); invAdd(c, 'portal_key_' + t, 1); c.youDirty = true; return out(`Gave a tier ${t} portal key. Use it from your bags.`); }
       case 'xp': { if (!c) return out('No character.'); const v = parseInt(a0); if (!(v > 0)) return out('Usage: xp <amount>'); gainXp(c, v / (1 + ((c.mods && c.mods.xp) || 0)), 'admin', true); return out(`Gave ${v} XP.`); }
       case 'feed': { if (!c) return out('No character.'); const v = parseFloat(a0); if (!(v >= 0 && v <= 100)) return out('Usage: feed <0-100>'); c.fed = v; hungerStage(c); c.youDirty = true; return out(`Hunger set to ${v}.`); }
-      case 'perf': { const o = {}; for (const k in PROF.sum) o[k] = (PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2) + '/' + PROF.max[k].toFixed(1); out(`tick ms avg/max over ${PROF.n} ticks (${PROF.slow || 0} over 33 ms): ` + JSON.stringify(o) + ` · ${W.chars.size} chars, ${[...W.chars.values()].filter(c => !c.dorm).length} awake`); PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; return; }
+      case 'perf': {
+        const o = {}; for (const k in PROF.sum) o[k] = (PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2) + '/' + PROF.max[k].toFixed(1);
+        const mu = process.memoryUsage(), MB = v => (v / 1048576).toFixed(0);
+        out(`tick ms avg/max over ${PROF.n} ticks (${PROF.slow || 0} over 33 ms): ` + JSON.stringify(o) + ` · ${W.chars.size} chars, ${[...W.chars.values()].filter(c => !c.dorm).length} awake`);
+        out(`stalls: worst event-loop delay ${loopMon ? (loopMon.max / 1e6).toFixed(0) : '?'} ms (p99 ${loopMon ? (loopMon.percentile(99) / 1e6).toFixed(0) : '?'}) · GC ${GCS.n} runs, ${GCS.ms.toFixed(0)} ms total, worst ${GCS.max.toFixed(0)} ms` + (GCS.big.length ? ` · big pauses: ${GCS.big.join(', ')}` : ''));
+        out(`memory: heap ${MB(mu.heapUsed)}/${MB(mu.heapTotal)} MB, process ${MB(mu.rss)} MB · machine ${MB(os.freemem())} MB free of ${MB(os.totalmem())} MB, load ${os.loadavg().map(v => v.toFixed(2)).join(' ')}`);
+        if (PROF.spikes && PROF.spikes.length) out('slow ticks: ' + PROF.spikes.slice(-6).map(p => `${p.at}s ${p.ms}ms ` + Object.keys(p).filter(k => k !== 'at' && k !== 'ms').map(k => k + ' ' + p[k]).join(' ')).join(' | '));
+        PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; PROF.spikes = []; GCS.n = 0; GCS.ms = 0; GCS.max = 0; GCS.big = []; if (loopMon) loopMon.reset(); return;
+      }
       case 'tp': { const x = parseFloat(args[0]), z = parseFloat(args[1]); if (!c || !Number.isFinite(x) || !Number.isFinite(z)) return out('Usage: tp <x> <z>'); c.x = clamp(x, -HALF + 1, HALF - 1); c.z = clamp(z, -HALF + 1, HALF - 1); ev({ k: 'tp', id: c.id }); return out(`Teleported to ${x}, ${z}.`); }
       case 'kill': {
         let k = 0; for (const t of W.chars.values()) { if (!t.alive) continue; if (a0 === 'npcs' ? t.kind !== 'player' : a0 && t.name.toLowerCase() === args.join(' ').toLowerCase()) { die(t, null, 0, 0, 2); k++; } }
@@ -2968,8 +2980,12 @@ function start(opts = {}) {
   /* ---------------- main loop ---------------- */
   let tickN = 0, saveT = 0, timeT = 0;
   /* tick timing by section, for finding hitches: _debug.prof() */
-  const PROF = { sum: {}, max: {}, n: 0, worst: 0 }; let _pt = 0; const now_ = () => Number(process.hrtime.bigint()) / 1e6;
-  const pmark = name => { const t = now_(); if (name) { const d = t - _pt; PROF.sum[name] = (PROF.sum[name] || 0) + d; PROF.max[name] = Math.max(PROF.max[name] || 0, d); } _pt = t; };
+  const PROF = { sum: {}, max: {}, n: 0, worst: 0 };
+  // hitch recorder for the admin 'perf' command: garbage collection pauses and event-loop stalls, not just tick time
+  const GCS = { n: 0, ms: 0, max: 0, big: [] }; let gcObs = null, loopMon = null;
+  try { gcObs = new PerformanceObserver(l => { for (const e of l.getEntries()) { GCS.n++; GCS.ms += e.duration; GCS.max = Math.max(GCS.max, e.duration); if (e.duration > 15) { GCS.big.push(`${W.clock.toFixed(0)}s ${e.duration.toFixed(0)}ms${e.detail && e.detail.kind === 4 ? ' full' : ''}`); if (GCS.big.length > 8) GCS.big.shift(); } } }); gcObs.observe({ entryTypes: ['gc'] }); } catch (e) { }
+  try { loopMon = monitorEventLoopDelay({ resolution: 10 }); loopMon.enable(); } catch (e) { } let _pt = 0; const now_ = () => Number(process.hrtime.bigint()) / 1e6;
+  const pmark = name => { const t = now_(); if (name) { const d = t - _pt; PROF.sum[name] = (PROF.sum[name] || 0) + d; PROF.max[name] = Math.max(PROF.max[name] || 0, d); if (d > 2) (PROF.cur || (PROF.cur = {}))[name] = +d.toFixed(1); } _pt = t; };
   function tick() {
     const t0 = now_(); pmark();
     const dt = TICK; W.clock += dt; tickN++; NAV.budget = 4; navMaybeRebuild(); pmark('nav');
@@ -2994,7 +3010,7 @@ function start(opts = {}) {
       moveChar(c, dt);
       if (c.roll) { c.roll.t += dt; if (c.roll.t >= ROLL.dur || c.state !== 'active') c.roll = null; }
       if (c.state === 'active' && c.frozenT <= 0 && !c.sp) updateCombat(c, dt);
-      if (c.manaDelay > 0) c.manaDelay -= dt; else if (c.mana < MANA.max) c.mana = Math.min(MANA.max, c.mana + MANA.regen * (1 + ((ringOf(c) || {}).mana || 0) + ((c.mods && c.mods.mana) || 0)) * dt);
+      if (c.manaDelay > 0) c.manaDelay -= dt; else if (c.mana < MANA.max) c.mana = Math.min(MANA.max, c.mana + MANA.regen * (1 + ((ringOf(c) || NO_RING).mana || 0) + ((c.mods && c.mods.mana) || 0)) * dt);
       if (c.band) {
         c.band.t += dt;
         if (c.state !== 'active' || c.roll || c.climb || c.c.st === 'windup' || c.c.st === 'strike') c.band = null;
@@ -3004,7 +3020,7 @@ function start(opts = {}) {
       const moving = Math.hypot(c.vx, c.vz) > 3.4;
       if (c.client && c.inp.run && moving && !c.crouch && c.sta > 0 && c.state === 'active') { c.sta = Math.max(0, c.sta - STA.sprint * (1 - Math.min(0.7, (c.mods && c.mods.sprint) || 0)) * dt); c.staDelay = 0.5; }
       else if (c.staDelay > 0) c.staDelay -= dt;
-      else if (c.sta < STA.max && !c.swim) c.sta = Math.min(STA.max, c.sta + (c.c.st === 'block' ? STA.regenBlock : STA.regen) * (c.buff ? 1 + c.buff.sta : 1) * (1 + ((ringOf(c) || {}).sta || 0)) * (c.hunger ? 1 + c.hunger.sta : 1) * (1 + ((c.mods && c.mods.sta) || 0)) * dt);
+      else if (c.sta < STA.max && !c.swim) c.sta = Math.min(STA.max, c.sta + (c.c.st === 'block' ? STA.regenBlock : STA.regen) * (c.buff ? 1 + c.buff.sta : 1) * (1 + ((ringOf(c) || NO_RING).sta || 0)) * (c.hunger ? 1 + c.hunger.sta : 1) * (1 + ((c.mods && c.mods.sta) || 0)) * dt);
       if (c.buff) stepBuff(c, dt); if (c.kind === 'player') stepHunger(c, dt); stepFx(c); if (c.dash) stepDash(c, dt); if (c.grab) stepGrab(c, dt); if (c.hideUntil && !hidden(c) && c.hideUntil > 0) { c.hideUntil = 0; ev({ k: 'abil', id: c.id, a: 'unhide' }); }
       if (!c.climb && !c.mount) {
         const depth = S.waterDepth(c.x, c.z), wasSwim = c.swim; c.swim = depth > S.SWIM_DEPTH && c.alive;
@@ -3046,14 +3062,14 @@ function start(opts = {}) {
     if (tickN % 15 === 3) for (const it of [...W.items.values()]) if (it.type === 'bag' && W.clock - (it.born || 0) >= (it.life || BAG_LIFE)) removeItem(it);
     W.fear = W.fear.filter(f => W.clock - f.t < 1.5);
     pmark('misc2'); if (tickN % SNAP_EVERY === 0) snapshot(); pmark('snap');
-    saveT += dt; if (saveT > 60) { saveT = 0; save(true); } pmark('save'); const tt = now_() - t0; PROF.n++; PROF.sum.total = (PROF.sum.total || 0) + tt; PROF.max.total = Math.max(PROF.max.total || 0, tt); if (tt > 33) PROF.slow = (PROF.slow || 0) + 1;
+    saveT += dt; if (saveT > 60) { saveT = 0; save(true); } pmark('save'); const tt = now_() - t0; PROF.n++; PROF.sum.total = (PROF.sum.total || 0) + tt; PROF.max.total = Math.max(PROF.max.total || 0, tt); if (tt > 33) PROF.slow = (PROF.slow || 0) + 1; if (tt > 20) { (PROF.spikes || (PROF.spikes = [])).push({ at: +W.clock.toFixed(1), ms: +tt.toFixed(1), ...PROF.cur }); if (PROF.spikes.length > 30) PROF.spikes.shift(); } PROF.cur = null;
     timeT += dt; if (timeT > 15) { timeT = 0; sendTime(); }
   }
   function charRow(c) {
     const cc = c.c; const carry = c.carry ? (c.carry.type === 'log' ? 19 + c.carry.n : c.carry.n) : 0;
     const flags = (hidden(c) ? 1024 : 0) | (c.casting > 0 ? 512 : 0) | (c.flagT > 0 ? 1 : 0) | (c.cower ? 2 : 0) | (c.panic ? 4 : 0) | (c.crouch ? 8 : 0) | (c.armed ? 16 : 0) | (c.band ? 32 : 0) | (c.sleep ? 64 : 0) | (c.owner ? 128 : 0) | (c.swim ? 256 : 0) | (c.working ? (c.workKind === 2 ? 4096 : 2048) : 0);
     return [c.id, r2(c.x), r2(c.z), r2(c.yaw), r2(c.vx), r2(c.vz), ST[c.state], CST[cc.st] || 0, DIRS.indexOf(cc.st === 'block' ? cc.bdir : cc.dir), r2(cc.dur ? (cc.t + (cc.st === 'windup' ? cc.charge : 0)) / cc.dur : 0), r2(cc.dur), DIRS.indexOf(cc.bdir), Math.max(0, Math.round(c.hp / c.maxHp * 100)), carry, flags, c.kickT >= 0 ? r2(c.kickT) : -1, r2(c.y),
-      c.drawing ? r2(Math.min(1, c.drawT / (((WEAPONS[c.equip.main] || {}).draw || 1) / (1 + ((ringOf(c) || {}).draw || 0) + ((c.mods && c.mods.draw) || 0))))) : -1, (c.loaded ? 1 : 0) | (c.frozenT > 0 ? 2 : 0) | (c.burnT > 0 ? 4 : 0), r2(c.gy), c.climb ? r2(Math.min(1, c.climb.t / c.climb.dur)) : -1, c.roll ? r2(c.roll.t / ROLL.dur) : -1, c.mount || c.rider || 0];
+      c.drawing ? r2(Math.min(1, c.drawT / (((WEAPONS[c.equip.main] || {}).draw || 1) / (1 + ((ringOf(c) || NO_RING).draw || 0) + ((c.mods && c.mods.draw) || 0))))) : -1, (c.loaded ? 1 : 0) | (c.frozenT > 0 ? 2 : 0) | (c.burnT > 0 ? 4 : 0), r2(c.gy), c.climb ? r2(Math.min(1, c.climb.t / c.climb.dur)) : -1, c.roll ? r2(c.roll.t / ROLL.dur) : -1, c.mount || c.rider || 0];
   }
   function snapshot() {
     const events = W.events; W.events = [];
@@ -3102,8 +3118,8 @@ function start(opts = {}) {
   runLoop();
   httpServer.on('error', e => { log('server error:', e.message); running = false; clearTimeout(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
-  function stop() { running = false; clearTimeout(loop); save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { spawnAnimal, mountHorse, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
+  function stop() { try { gcObs && gcObs.disconnect(); loopMon && loopMon.disable(); } catch (e) { } running = false; clearTimeout(loop); save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
+  return { stop, port, world: W, save, _debug: { spawnAnimal, mountHorse, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 
 module.exports = { start, VERSION };

@@ -76,7 +76,7 @@ const Social = {
       if (t && seen(t.x, t.z)) { const [px, py] = P(t.x, t.z); x.fillStyle = !t.built ? '#8a8478' : Towers.side(own) ? '#7ae07a' : '#e06a50'; x.fillRect(px - 2.5, py - 6, 5, 9); x.beginPath(); x.moveTo(px - 4, py - 6); x.lineTo(px, py - 10); x.lineTo(px + 4, py - 6); x.closePath(); x.fill(); } } }
     x.font = '600 12px system-ui'; x.textAlign = 'center'; const label = (s, px, py, col) => { x.fillStyle = 'rgba(0,0,0,.65)'; x.fillText(s, px + 1, py + 1); x.fillStyle = col || '#f3e2b0'; x.fillText(s, px, py); };
     const wall = (cx, cz, r, fill) => { const [px, py] = P(cx, cz); x.strokeStyle = '#3a2a1a'; x.lineWidth = 2.5; x.fillStyle = fill; x.beginPath(); x.arc(px, py, Math.max(4, r * sc), 0, Math.PI * 2); x.fill(); x.stroke(); return [px, py, Math.max(4, r * sc)]; };
-    { const [px, py, r] = wall(SH.TC.x, SH.TC.z, SH.TOWN_HALF, 'rgba(160,130,90,.75)'); label('Starter town', px, py - r - 5, '#f3e2b0'); }
+    { const [px, py, r] = wall(SH.TC.x, SH.TC.z, SH.TOWN_HALF, 'rgba(160,130,90,.75)'); label(SH.TOWN_NAME, px, py - r - 5, '#f3e2b0'); }
     for (const F of Town.forts) { if (!seen(F.cx, F.cz)) continue; const T = Forts.st[F.id] || {}, mine = Forts.mine(F.id); const [px, py, r] = wall(F.cx, F.cz, F.half, T.owner ? (mine ? 'rgba(90,170,90,.75)' : 'rgba(170,90,70,.75)') : 'rgba(110,60,60,.75)');
       label(F.name, px, py - r - 5, '#f3e2b0'); label(T.owner ? `${T.owner} (lv ${T.level})${T.cap ? ' · under attack' : ''}` : `mercenaries · tier ${F.tier}${T.cap ? ' · under attack' : ''}`, px, py + r + 13, T.cap ? '#ff9070' : mine ? '#9fd08a' : '#e8c8b8'); }
     { const SC = Camps.seenCool(), now = Date.now();

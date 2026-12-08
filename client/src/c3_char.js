@@ -342,7 +342,7 @@ class Character {
     const o = this._rip || (this._rip = { pel: new V3(), tu: new V3(), ftL: new V3(), ftR: new V3(), haL: new V3(), haR: new V3(), knee: new V3(), hw: 1 });
     const h = this.mountC; h.saddle(o.pel); const hf = _cD.set(Math.sin(h.rYaw), 0, Math.cos(h.rYaw)), hr = _cR.set(-hf.z, 0, hf.x);
     o.tu.copy(UP).addScaledVector(hf, 0.05 + 0.14 * clamp((h.speed || 0) / 8, 0, 1)).normalize();
-    const bw = (h.D && h.D.bw || 0.3) + 0.13; for (const [q, sd] of [[o.ftL, -1], [o.ftR, 1]]) q.copy(o.pel).addScaledVector(hr, sd * bw).addScaledVector(UP, -0.66).addScaledVector(hf, 0.1);
+    const bw = (h.D && h.D.bw || 0.3) + 0.24; for (const [q, sd] of [[o.ftL, -1], [o.ftR, 1]]) q.copy(o.pel).addScaledVector(hr, sd * bw).addScaledVector(UP, -0.6).addScaledVector(hf, 0.1);
     o.haL.copy(o.pel).addScaledVector(hf, 0.42).addScaledVector(UP, 0.3).addScaledVector(hr, -0.1); o.haR.copy(o.pel).addScaledVector(hf, 0.42).addScaledVector(UP, 0.3).addScaledVector(hr, 0.1);
     o.hw = this.armed === false ? 1 : 0; o.knee.copy(hf).addScaledVector(UP, 0.3); o.kOut = 1.0; (o.kR || (o.kR = new V3())).copy(hr); return o;
   }
@@ -737,8 +737,10 @@ class Character {
     // each bone keeps its direction but takes its race's length, working out from the pelvis
     for (const [c, p, f] of BONE_PLAN) { const fk = B[f]; if (!J[c] || !J[p]) continue; S[c].copy(S[p]).addScaledVector(_bv.subVectors(J[c], J[p]), fk); }
     if (B.hunch && !rag) { const pv = S.pelvis, fw = this._f; for (const n of HUNCH_J) if (S[n]) { const up = S[n].y - pv.y; S[n].addScaledVector(fw, up * B.hunch * 0.35); S[n].y -= up * B.hunch * 0.12; } }
-    if (!rag && !this.horse) { const lo = Math.min(S.ftL.y, S.ftR.y) - Math.min(J.ftL.y, J.ftR.y) - (B.float ? B.float + Math.sin(G.time * 2 + this.id) * 0.06 : 0); for (const n in S) S[n].y -= lo; }
-    const ox = rag ? S.pelvis.x : this.pos.x, oz = rag ? S.pelvis.z : this.pos.z, oy = rag ? S.pelvis.y : this.horse ? S.pelvis.y : (this.gyS || 0);
+    const ride = !rag && !this.horse && !!this.mountC && this.state === 'active';
+    if (!rag && !this.horse && !ride) { const lo = Math.min(S.ftL.y, S.ftR.y) - Math.min(J.ftL.y, J.ftR.y) - (B.float ? B.float + Math.sin(G.time * 2 + this.id) * 0.06 : 0); for (const n in S) S[n].y -= lo; }
+    // riders scale around the seat so a small or large race still sits on the saddle
+    const ox = rag || ride ? S.pelvis.x : this.pos.x, oz = rag || ride ? S.pelvis.z : this.pos.z, oy = rag || ride || this.horse ? S.pelvis.y : (this.gyS || 0);
     if (k !== 1) for (const n in S) S[n].set(ox + (S[n].x - ox) * k, oy + (S[n].y - oy) * k, oz + (S[n].z - oz) * k);
     return S;
   }

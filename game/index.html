@@ -1782,7 +1782,7 @@ class Character {
     const o = this._rip || (this._rip = { pel: new V3(), tu: new V3(), ftL: new V3(), ftR: new V3(), haL: new V3(), haR: new V3(), knee: new V3(), hw: 1 });
     const h = this.mountC; h.saddle(o.pel); const hf = _cD.set(Math.sin(h.rYaw), 0, Math.cos(h.rYaw)), hr = _cR.set(-hf.z, 0, hf.x);
     o.tu.copy(UP).addScaledVector(hf, 0.05 + 0.14 * clamp((h.speed || 0) / 8, 0, 1)).normalize();
-    const bw = (h.D && h.D.bw || 0.3) + 0.13; for (const [q, sd] of [[o.ftL, -1], [o.ftR, 1]]) q.copy(o.pel).addScaledVector(hr, sd * bw).addScaledVector(UP, -0.66).addScaledVector(hf, 0.1);
+    const bw = (h.D && h.D.bw || 0.3) + 0.24; for (const [q, sd] of [[o.ftL, -1], [o.ftR, 1]]) q.copy(o.pel).addScaledVector(hr, sd * bw).addScaledVector(UP, -0.6).addScaledVector(hf, 0.1);
     o.haL.copy(o.pel).addScaledVector(hf, 0.42).addScaledVector(UP, 0.3).addScaledVector(hr, -0.1); o.haR.copy(o.pel).addScaledVector(hf, 0.42).addScaledVector(UP, 0.3).addScaledVector(hr, 0.1);
     o.hw = this.armed === false ? 1 : 0; o.knee.copy(hf).addScaledVector(UP, 0.3); o.kOut = 1.0; (o.kR || (o.kR = new V3())).copy(hr); return o;
   }
@@ -2177,8 +2177,10 @@ class Character {
     // each bone keeps its direction but takes its race's length, working out from the pelvis
     for (const [c, p, f] of BONE_PLAN) { const fk = B[f]; if (!J[c] || !J[p]) continue; S[c].copy(S[p]).addScaledVector(_bv.subVectors(J[c], J[p]), fk); }
     if (B.hunch && !rag) { const pv = S.pelvis, fw = this._f; for (const n of HUNCH_J) if (S[n]) { const up = S[n].y - pv.y; S[n].addScaledVector(fw, up * B.hunch * 0.35); S[n].y -= up * B.hunch * 0.12; } }
-    if (!rag && !this.horse) { const lo = Math.min(S.ftL.y, S.ftR.y) - Math.min(J.ftL.y, J.ftR.y) - (B.float ? B.float + Math.sin(G.time * 2 + this.id) * 0.06 : 0); for (const n in S) S[n].y -= lo; }
-    const ox = rag ? S.pelvis.x : this.pos.x, oz = rag ? S.pelvis.z : this.pos.z, oy = rag ? S.pelvis.y : this.horse ? S.pelvis.y : (this.gyS || 0);
+    const ride = !rag && !this.horse && !!this.mountC && this.state === 'active';
+    if (!rag && !this.horse && !ride) { const lo = Math.min(S.ftL.y, S.ftR.y) - Math.min(J.ftL.y, J.ftR.y) - (B.float ? B.float + Math.sin(G.time * 2 + this.id) * 0.06 : 0); for (const n in S) S[n].y -= lo; }
+    // riders scale around the seat so a small or large race still sits on the saddle
+    const ox = rag || ride ? S.pelvis.x : this.pos.x, oz = rag || ride ? S.pelvis.z : this.pos.z, oy = rag || ride || this.horse ? S.pelvis.y : (this.gyS || 0);
     if (k !== 1) for (const n in S) S[n].set(ox + (S[n].x - ox) * k, oy + (S[n].y - oy) * k, oz + (S[n].z - oz) * k);
     return S;
   }
@@ -3279,7 +3281,7 @@ function connect(url, acct) {
   let ws; try { ws = new WebSocket(url); } catch (err) { UI.status('Bad server address: ' + err.message, true); return; }
   Net.ws = ws;
   ws.onopen = () => { Net.linked = true; send({ t: 'hello', acct, protocol: SH.PROTOCOL }); };
-  ws.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } try { onMsg(m); } catch (e) { console.error(e); } };
+  ws.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } const t0 = performance.now(); try { onMsg(m); } catch (e) { console.error(e); } Lag.msg += performance.now() - t0; };
   ws.onclose = () => { const was = Net.connected || Net.linked; Net.linked = false; $('charsel').classList.add('hidden'); Net.connected = false; UI.disconnected(was ? 'Disconnected from the server.' : 'Could not reach the server at ' + url + '.'); };
   ws.onerror = () => { };
 }
@@ -4045,7 +4047,7 @@ const Towers = {
     const t = this.towerIn(h.key); if (!t) return ''; if (!t.built) return 'unclaimed land: rebuild its watchtower first'; return this.side(t.owner) ? '' : `claimed by ${t.owner}`;
   },
   label(x, z) {
-    const h = this.hexes().get(SH.hexKeyAt(x, z)); if (!h) return ''; if (h.main === 'town') return 'Starter town grounds · neutral';
+    const h = this.hexes().get(SH.hexKeyAt(x, z)); if (!h) return ''; if (h.main === 'town') return `${SH.TOWN_NAME} · neutral ground`;
     if (h.main) { const F = Forts.byId(h.main), T = Forts.st[h.main] || {}; return `${F ? F.name : 'Fort'}'s land · ${T.owner ? (Forts.mine(h.main) ? 'yours' : T.owner) : 'mercenaries'}`; }
     const t = this.towerIn(h.key); if (!t || !t.built) return 'Unclaimed land · ruined watchtower'; return this.side(t.owner) ? (t.owner === Net.name ? 'Your land' : `${t.owner}'s land (your party)`) : `${t.owner}'s land`;
   },
@@ -4233,7 +4235,7 @@ const UI = {
     $('respawnBtn').onclick = () => send({ t: 'respawn' }); $('deathSel').onclick = () => send({ t: 'tosel' }); $('mChars').onclick = () => { Menu.toggle(false); send({ t: 'tosel' }); };
     $('reconnectBtn').onclick = () => { $('disc').classList.add('hidden'); connect(Net.url, Net.acct); };
     $('conInput').addEventListener('keydown', e => {
-      if (e.key === 'Enter') { const v = e.target.value.trim(); if (v) { this.conLines(['> ' + (Net.admin || /^\d+$/.test(v) ? (Net.admin ? v : '••••') : v)], true); send({ t: 'cmd', text: v }); } e.target.value = ''; }
+      if (e.key === 'Enter') { const v = e.target.value.trim(); if (v && /^perf$/i.test(v)) this.conLines(Lag.report(), true); if (v) { this.conLines(['> ' + (Net.admin || /^\d+$/.test(v) ? (Net.admin ? v : '••••') : v)], true); send({ t: 'cmd', text: v }); } e.target.value = ''; }
       if (e.key === 'Escape' || e.key === '`' || e.key === '~') { e.preventDefault(); this.toggleConsole(false); }
       e.stopPropagation();
     });
@@ -4693,22 +4695,36 @@ function playerActions() {
 
 /* ================= MAIN LOOP ================= */
 let last = performance.now(), acc = 0;
+/* hitch recorder: what each frame spent its time on; the console's 'perf' prints the slow ones */
+const Lag = {
+  t: 0, s: {}, prev: null, rec: [], msg: 0, last: 0, n: 0, sum: 0, worst: 0,
+  begin(now) { const gap = this.last ? now - this.last : 0; this.last = now; if (gap) { this.n++; this.sum += gap; this.worst = Math.max(this.worst, gap); }
+    if (gap > 60 && this.prev) { this.rec.push({ at: (now / 1000).toFixed(0), gap: Math.round(gap), parts: this.prev, msg: Math.round(this.msg), calls: renderer.info && renderer.info.render ? renderer.info.render.calls : 0, heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : 0 }); if (this.rec.length > 12) this.rec.shift(); }
+    this.prev = this.s; this.s = {}; this.msg = 0; this.t = performance.now(); },
+  mark(k) { const t = performance.now(); this.s[k] = (this.s[k] || 0) + t - this.t; this.t = t; },
+  report() {
+    const L = [`client: ${this.n} frames, avg ${(this.sum / Math.max(1, this.n)).toFixed(1)} ms, worst ${this.worst.toFixed(0)} ms, ${renderer.info && renderer.info.render ? renderer.info.render.calls : '?'} draw calls, ${renderer.info && renderer.info.render ? renderer.info.render.triangles : '?'} triangles` + (performance.memory ? `, js heap ${Math.round(performance.memory.usedJSHeapSize / 1048576)} MB` : '')];
+    for (const r of this.rec.slice(-8)) { const parts = Object.entries(r.parts).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + v.toFixed(0)).join(', '); const known = Object.values(r.parts).reduce((a, b) => a + b, 0) + r.msg; L.push(`  hitch ${r.gap} ms: ${parts || 'nothing measured'}${r.msg ? ', network ' + r.msg : ''}, unaccounted ${Math.max(0, r.gap - known).toFixed(0)} (graphics card or garbage collection) · ${r.calls} draws, heap ${r.heap} MB`); }
+    if (!this.rec.length) L.push('  no frames over 60 ms since the last check');
+    this.rec = []; this.n = 0; this.sum = 0; this.worst = 0; return L;
+  }
+};
 function frame(now) {
-  requestAnimationFrame(frame);
+  requestAnimationFrame(frame); Lag.begin(performance.now());
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   let h = 12;
   if (Net.connected) {
     G.time += dt; if (!G.uiFocus) updateDir(dt);
     for (const e of Net.chars.values()) for (const n of JOINTS) e.c.prevJ[n].copy(e.c.joints[n]);
     if (Net.rHold > 0) { if (Input.keys.KeyR && !G.uiFocus && !Build.type) { Net.rHold += dt; if (Net.rHold >= 1) { setArmedLocal(!Net.armed); Net.rHold = 0; } } else Net.rHold = 0; }
-    playerActions(); predict(dt); interpolate();
+    playerActions(); predict(dt); interpolate(); Lag.mark('net');
     for (const e of Net.chars.values()) e.c.netUpdate(dt);
     acc += dt; let n = 0;
     while (acc >= RAG_H && n < 4) { for (const e of Net.chars.values()) if (e.c.rag && !e.c.gone) e.c.rag.step(); for (const g of G.gibs) g.rag.step(); acc -= RAG_H; n++; }
     if (n >= 4) acc = 0;
     for (const e of Net.chars.values()) { e.c.syncJoints(); if (e.c.cape) e.c.cape.update(dt); }
-    for (const g of G.gibs) g.update(dt); while (G.gibs.length > 70) G.gibs.shift().dispose();
-    Chunks.pump(2.5); Aim.update(dt); Nums.update(dt); Pings.update(dt); PostTags.update(); Shop.update(); Dungeons.update(dt); Blood.update(dt); FXB.update(dt); FXS.update(dt); Smoke.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Tele.step(dt); Build.update(); UI.tickFire(dt); Town.update(dt); Camps.update(dt); Shots.step(dt); fxStep(dt); { const mc = me(); if (mc) { Trees.updateFade(mc.pos.x, mc.pos.z, dt); World.stepChunks(mc.pos.x, mc.pos.z); Explore.step(mc.pos.x, mc.pos.z); } } Music.step(dt); Amb.step(dt);
+    for (const g of G.gibs) g.update(dt); while (G.gibs.length > 70) G.gibs.shift().dispose(); Lag.mark('animation');
+    Chunks.pump(2.5); Lag.mark('loading'); Aim.update(dt); Nums.update(dt); Pings.update(dt); PostTags.update(); Shop.update(); Dungeons.update(dt); Blood.update(dt); FXB.update(dt); FXS.update(dt); Smoke.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Tele.step(dt); Build.update(); UI.tickFire(dt); Town.update(dt); Camps.update(dt); Shots.step(dt); fxStep(dt); { const mc = me(); if (mc) { Trees.updateFade(mc.pos.x, mc.pos.z, dt); World.stepChunks(mc.pos.x, mc.pos.z); Explore.step(mc.pos.x, mc.pos.z); } } Music.step(dt); Amb.step(dt); Lag.mark('world');
     // keep the number of corpses bounded on the client
     const dead = [...Net.chars.values()].filter(e => !e.c.alive && e.id !== Net.myId); if (dead.length > 45) removeChar(dead.sort((a, b) => b.c.deadT - a.c.deadT)[0].id);
     for (const e of Net.chars.values()) {
@@ -4721,13 +4737,13 @@ function frame(now) {
       if (c.tag) c.tag.visible = c.alive;
       if (c.charging > 0.3 && c.weaponObj && Math.random() < 0.3) FXS.spawn(_sfx.copy(c.joints.haR).addScaledVector(c.bladeDir, c.reach * 0.9), rand(-0.3, 0.3), rand(0, 0.6), rand(-0.3, 0.3), 0xffe0a0, 0.25);
     }
-    for (const g of G.gibs) g.sync();
-    h = applyDayNight(); Lights.update();
+    for (const g of G.gibs) g.sync(); Lag.mark('bodies');
+    h = applyDayNight(); Lights.update(); Lag.mark('lights');
   }
   flashT = Math.max(0, flashT - dt * 1.5); $('flash').style.opacity = flashT;
-  updateCamera(dt); updateHUD(dt, h);
-  renderer.render(scene, camera);
-  if (G.invOpen) renderDoll(dt);
+  updateCamera(dt); updateHUD(dt, h); Lag.mark('hud');
+  renderer.render(scene, camera); Lag.mark('render');
+  if (G.invOpen) { renderDoll(dt); Lag.mark('bag'); }
   Input.lPress = false; Input.pressed = {}; Input.wheel = 0;
 }
 
@@ -4820,7 +4836,7 @@ const Social = {
       if (t && seen(t.x, t.z)) { const [px, py] = P(t.x, t.z); x.fillStyle = !t.built ? '#8a8478' : Towers.side(own) ? '#7ae07a' : '#e06a50'; x.fillRect(px - 2.5, py - 6, 5, 9); x.beginPath(); x.moveTo(px - 4, py - 6); x.lineTo(px, py - 10); x.lineTo(px + 4, py - 6); x.closePath(); x.fill(); } } }
     x.font = '600 12px system-ui'; x.textAlign = 'center'; const label = (s, px, py, col) => { x.fillStyle = 'rgba(0,0,0,.65)'; x.fillText(s, px + 1, py + 1); x.fillStyle = col || '#f3e2b0'; x.fillText(s, px, py); };
     const wall = (cx, cz, r, fill) => { const [px, py] = P(cx, cz); x.strokeStyle = '#3a2a1a'; x.lineWidth = 2.5; x.fillStyle = fill; x.beginPath(); x.arc(px, py, Math.max(4, r * sc), 0, Math.PI * 2); x.fill(); x.stroke(); return [px, py, Math.max(4, r * sc)]; };
-    { const [px, py, r] = wall(SH.TC.x, SH.TC.z, SH.TOWN_HALF, 'rgba(160,130,90,.75)'); label('Starter town', px, py - r - 5, '#f3e2b0'); }
+    { const [px, py, r] = wall(SH.TC.x, SH.TC.z, SH.TOWN_HALF, 'rgba(160,130,90,.75)'); label(SH.TOWN_NAME, px, py - r - 5, '#f3e2b0'); }
     for (const F of Town.forts) { if (!seen(F.cx, F.cz)) continue; const T = Forts.st[F.id] || {}, mine = Forts.mine(F.id); const [px, py, r] = wall(F.cx, F.cz, F.half, T.owner ? (mine ? 'rgba(90,170,90,.75)' : 'rgba(170,90,70,.75)') : 'rgba(110,60,60,.75)');
       label(F.name, px, py - r - 5, '#f3e2b0'); label(T.owner ? `${T.owner} (lv ${T.level})${T.cap ? ' · under attack' : ''}` : `mercenaries · tier ${F.tier}${T.cap ? ' · under attack' : ''}`, px, py + r + 13, T.cap ? '#ff9070' : mine ? '#9fd08a' : '#e8c8b8'); }
     { const SC = Camps.seenCool(), now = Date.now();

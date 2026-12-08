@@ -854,6 +854,9 @@ function start(opts = {}) {
   }
 
   /* ---------------- inventory, carrying, crafting ---------------- */
+  /* logs are carried, never kept in bags: any that got into an inventory (old debug spawns) are set down on the ground as real logs */
+  function stepBagLogs() { for (const c of W.chars.values()) { if (!c.client || !c.alive || !c.inv) continue; let moved = 0; for (let i = 0; i < c.inv.length; i++) { const s = c.inv[i]; if (!s || !(s.id === 'log' || /^log_/.test(s.id))) continue; const wd = s.id === 'log' ? 'oak' : s.id.slice(4); for (let k = 0; k < Math.min(s.n, 12); k++) { const p = frontPos(c, 0.9 + k * 0.15); spawnItem('log', p.x + rand(-0.3, 0.3), 0.4, p.z + rand(-0.3, 0.3), 0, 0, 0, undefined, true, false, S.WOODS[wd] ? wd : 'oak'); } moved += s.n; c.inv[i] = null; }
+    if (moved) { c.youDirty = true; c.msg(`Logs can't go in your bags, so ${moved > 1 ? 'they were' : 'it was'} set down on the ground. Pick logs up with E to carry them.`, 'info'); } } }
   function invAdd(c, id, n = 1) {
     const d = ITEMS[id]; if (!d) return n; const max = d.stack || 1;
     for (const s of c.inv) if (s && s.id === id && s.n < max && n > 0) { const k = Math.min(n, max - s.n); s.n += k; n -= k; }
@@ -3181,7 +3184,7 @@ function start(opts = {}) {
       }
       case 'give': {
         if (!c || !c.alive) return out('You need to be alive.');
-        if (a0 === 'log') { const wd = S.WOODS[args[1]] ? args[1] : 'oak'; dropCarry(c); c.carry = { type: 'log', n: 1, wood: wd }; c.youDirty = true; return out(`Now carrying a ${wd} log.`); }
+        if (a0 === 'log' || /^log_/.test(a0 || '')) { const w0 = a0 === 'log' ? args[1] : a0.slice(4), wd = S.WOODS[w0] ? w0 : 'oak'; dropCarry(c); c.carry = { type: 'log', n: 1, wood: wd }; c.youDirty = true; return out(`Now carrying a ${wd} log (logs are carried in your arms, not kept in your bags).`); }
         if (!ITEMS[a0]) return out('Unknown item. Items: ' + Object.keys(ITEMS).join(', ') + ', branch, log');
         const left = invAdd(c, a0, Math.min(99, parseInt(args[1]) || 1)); return out(left ? `Inventory full (${left} not given).` : `Gave ${a0}.`);
       }
@@ -3350,7 +3353,7 @@ function start(opts = {}) {
       const d = Math.sqrt(d2), p = (R - d) * 0.5; a.x -= dx / d * p; a.z -= dz / d * p; b.x += dx / d * p; b.z += dz / d * p;
     } }
     pmark('sep'); stepTrees(dt); stepItems(dt); stepStructs(dt); stepWagons(); stepProjectiles(dt); pmark('world');
-    if (tickN % 30 === 0) { stepPlants(); stepRocks(); stepFarms(1); }
+    if (tickN % 30 === 0) { stepPlants(); stepRocks(); stepFarms(1); stepBagLogs(); }
     pmark('p30'); if (tickN % 60 === 1) { townPopulate(); stepSettlements(); stepPOIs(); stepPeddler(); stepBands(); stepZombies(); stepBlood(); stepRaces(); stepDungeons(); }
     pmark('p60'); if (tickN % 30 === 7) stepForts(1);
     if (tickN % 150 === 11) stepTowers();

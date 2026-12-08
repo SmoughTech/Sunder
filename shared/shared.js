@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 49;
+  const PROTOCOL = 50;
   const INV_SIZE = 24;
   const HALF = 500;           // world is 1000 x 1000 m
   const TC = { x: -380, z: 380 };   // the starter town, in the south-west corner
@@ -752,18 +752,18 @@
     centaur: [{ k: 'charge', t: 0.6, speed: 15, dur: 1.0, dmg: 32, cd: 8 }, { k: 'slam', r: 3.6, t: 1.1, dmg: 28, cd: 7 }, { k: 'volley', proj: 'arrow', n: 5, speed: 34, dmg: 22, spread: 0.12, cd: 9 }]
   };
   /* boss camps all over the map: the weaker kinds near the starter town, the worst ones far away */
-  const CAMP_BAND = { knight: [0.07, 0.2, 4], centaur: [0.22, 0.6, 3], minotaur: [0.4, 0.78, 3], giant: [0.5, 0.9, 3], eye: [0.6, 1, 3] };
+  const CAMP_BAND = { knight: [0.06, 0.3, 3], centaur: [0.22, 0.6, 3], minotaur: [0.4, 0.78, 3], giant: [0.5, 0.9, 3], eye: [0.6, 1, 3] };
+  /* each camp sits in the middle of a hex of its own (that hex has no watchtower and can't be built on), on dry ground well back from any water, and camps keep their distance */
   function genPOIs(seed) {
-    const R = rng(seed + 991), out = []; const types = ['knight', 'minotaur', 'giant', 'eye', 'centaur'];
-    for (const type of types) {
-      const [d0, d1, n] = CAMP_BAND[type];
-      for (let made = 0, k = 0; k < 3000 && made < n; k++) {
-        const x = (R() * 2 - 1) * (HALF - 20), z = (R() * 2 - 1) * (HALF - 20), dg = danger(x, z);
-        if (dg < d0 || dg > d1 || settlementAt(x, z, 60) || out.some(p => Math.hypot(p.x - x, p.z - z) < 90)) continue;
-        let ok = true; for (let dx = -8; dx <= 8 && ok; dx += 2) for (let dz = -8; dz <= 8; dz += 2) if (slopeAt(x + dx, z + dz) > 0.55 || waterDepth(x + dx, z + dz) > -0.3) { ok = false; break; }
-        if (ok) { out.push({ id: out.length + 1, type, x: +x.toFixed(1), z: +z.toFixed(1), tier: tierAt(x, z) }); made++; }
-      }
-    }
+    const R = rng(seed + 991), out = [], cells = [], types = ['knight', 'minotaur', 'giant', 'eye', 'centaur'];
+    for (let r = -14; r <= 14; r++) for (let q = -16; q <= 16; q++) { const c = hexCenter(q, r), key = hexKey(q, r); if (Math.abs(c.x) > HALF - 30 || Math.abs(c.z) > HALF - 30 || hexKeyAt(TC.x, TC.z) === key || FORTS.some(f => hexKeyAt(f.x, f.z) === key)) continue; cells.push({ key, x: c.x, z: c.z }); }
+    for (let i = cells.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); const t = cells[i]; cells[i] = cells[j]; cells[j] = t; }
+    const dryAround = (x, z) => { for (let dx = -14; dx <= 14; dx += 3.5) for (let dz = -14; dz <= 14; dz += 3.5) { if (dx * dx + dz * dz > 196) continue; if (slopeAt(x + dx, z + dz) > 0.5 || waterDepth(x + dx, z + dz) > -0.3) return false; }
+      for (const rr of [20, 28]) for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; if (waterDepth(x + Math.cos(a) * rr, z + Math.sin(a) * rr) > -0.2) return false; } return true; };
+    for (const type of types) { const [d0, d1, n] = CAMP_BAND[type]; let made = 0;
+      for (const c of cells) { if (made >= n) break; const dg = danger(c.x, c.z); if (dg < d0 || dg > d1 || settlementAt(c.x, c.z, 60)) continue;
+        if (out.some(p => p.key === c.key || Math.hypot(p.x - c.x, p.z - c.z) < (p.type === type ? (type === 'knight' ? 200 : 160) : 110))) continue; if (!dryAround(c.x, c.z)) continue;
+        out.push({ id: out.length + 1, type, key: c.key, x: +c.x.toFixed(1), z: +c.z.toFixed(1), tier: tierAt(c.x, c.z) }); made++; } }
     return out;
   }
   const HORSE = { walk: 3.3, gallop: 8.6, back: -1.2, turn: 2.9, acc: 5, dec: 7, saddle: 1.12 };
@@ -1031,18 +1031,18 @@
   function hexCenter(q, r) { return { x: HEX * Math.sqrt(3) * (q + r / 2), z: HEX * 1.5 * r }; }
   function hexCorners(q, r) { const c = hexCenter(q, r), out = []; for (let i = 0; i < 6; i++) { const a = Math.PI / 180 * (60 * i - 30); out.push([c.x + HEX * Math.cos(a), c.z + HEX * Math.sin(a)]); } return out; }
   /* every hex on the map: its centre, which town or fort sits in it (if any) and where its watchtower stands */
-  function genHexes() {
-    const out = [], places = [{ id: 'town', x: TC.x, z: TC.z }].concat(FORTS.map(f => ({ id: f.id, x: f.x, z: f.z })));
+  function genHexes(seed) {
+    const camps = new Map(seed != null ? genPOIs(seed).map(p => [p.key, p.type]) : []), out = [], places = [{ id: 'town', x: TC.x, z: TC.z }].concat(FORTS.map(f => ({ id: f.id, x: f.x, z: f.z })));
     for (let r = -14; r <= 14; r++) for (let q = -16; q <= 16; q++) {
       const c = hexCenter(q, r); if (Math.abs(c.x) > HALF - 8 || Math.abs(c.z) > HALF - 8) continue;
       const key = hexKey(q, r), main = places.find(p => hexKeyAt(p.x, p.z) === key);
       let tower = null;
-      if (!main) {
+      if (!main && !camps.has(key)) {
         // stand the tower on dry, gentle ground near the middle of the hex, clear of the walls
         for (let k = 0; k < 160 && !tower; k++) { const a = k * 2.399, d = Math.sqrt(k) * 2.2, x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d; if (Math.abs(x) > HALF - 14 || Math.abs(z) > HALF - 14 || hexKeyAt(x, z) !== key) continue;
           if (terrainH(x, z) < WL + 0.5 || settlementAt(x, z, 30)) continue; let ok = true; for (const [ox, oz] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6], [0, 0]]) if (slopeAt(x + ox, z + oz) > 0.45 || terrainH(x + ox, z + oz) < WL + 0.4) ok = false; if (ok) tower = { x: +x.toFixed(2), z: +z.toFixed(2) }; }
       }
-      out.push({ key, q, r, x: c.x, z: c.z, main: main ? main.id : null, tower, tier: tierAt(c.x, c.z), biome: biomeAt(c.x, c.z) });
+      out.push({ key, q, r, x: c.x, z: c.z, main: main ? main.id : null, camp: camps.get(key) || null, tower, tier: tierAt(c.x, c.z), biome: biomeAt(c.x, c.z) });
     }
     return out;
   }

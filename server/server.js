@@ -121,9 +121,10 @@ function start(opts = {}) {
     }
     for (const F of FORTS) for (const gp of F.guardPosts) { const sv = (W.forts[F.id].posts || []).find(q => q.i === gp.i); const st = addStruct({ type: 'guard_post', x: gp.x, z: gp.z, y: 0, rot: Math.atan2(gp.x - F.cx, gp.z - F.cz), built: sv ? sv.built !== false : true, owner: F.name, town: true, fort: F.id, post: gp.i, have: sv && sv.built === false ? (sv.have || {}) : Object.assign({}, BUILDS.guard_post.needs) }); if (sv && sv.hp != null && st.built) st.hp = sv.hp; if (!st.built) st.ruinAt = W.clock; }
     // one watchtower per hex that has no town or fort in it: ruined until someone rebuilds it
-    W.hexes = S.genHexes(); HEXES.clear(); for (const h of W.hexes) HEXES.set(h.key, h);
+    W.hexes = S.genHexes(W.seed); HEXES.clear(); for (const h of W.hexes) HEXES.set(h.key, h);
     const have = new Map(); for (const st of W.structs.values()) if (st.type === 'claim_tower') { if (!HEXES.has(st.hex) || have.has(st.hex)) { W.structs.delete(st.id); continue; } have.set(st.hex, st); }
-    for (const h of W.hexes) { if (!h.tower) continue; let st = have.get(h.key); if (!st) st = addStruct({ type: 'claim_tower', x: h.tower.x, z: h.tower.z, rot: (h.q * 7 + h.r * 13) % 6, built: false, owner: '', hex: h.key, have: {} }); h.towerId = st.id;
+    for (const h of W.hexes) { if (h.camp && have.has(h.key)) { const st = have.get(h.key); if (st.built && st.owner) { try { towerRuin(st, 'camp'); } catch (e) {} } W.structs.delete(st.id); have.delete(h.key); }   // a camp's hex has no tower
+      if (!h.tower) continue; let st = have.get(h.key); if (!st) st = addStruct({ type: 'claim_tower', x: h.tower.x, z: h.tower.z, rot: (h.q * 7 + h.r * 13) % 6, built: false, owner: '', hex: h.key, have: {} }); h.towerId = st.id;
       for (const t of [...W.trees.values()]) if (Math.abs(t.x - st.x) < 4 && Math.hypot(t.x - st.x, t.z - st.z) < 3.2) W.trees.delete(t.id); for (const r of [...W.rocks.values()]) if (Math.abs(r.x - st.x) < 5 && Math.hypot(r.x - st.x, r.z - st.z) < 3.5) W.rocks.delete(r.id); }
     W.roles = [];
     let hi = 0; const homes = TOWN.houses.filter(h => h.kind === 'house');
@@ -505,7 +506,7 @@ function start(opts = {}) {
       const minEff = base === 'head' ? 18 : 10;
       if ((kind === 'cut' || kind === 'pierce' || (kind === 'blunt' && dism > 0.1)) && eff > minEff) {
         let ch = dism * eff / 32 * (metal ? 0.45 : 1); if (t.alive && t.hp <= 0) ch *= 1.9; if (!t.alive) ch *= 1.6; if (base === 'head') ch *= 0.6;
-        if (Math.random() < ch && !(t.mods && t.mods.undying)) sever(t, piece, o.dx, o.dz, a);
+        if (Math.random() < ch && !(t.mods && t.mods.undying) && !(isBoss(t) && t.hp > 0)) sever(t, piece, o.dx, o.dz, a);   // a boss can't lose a limb or its head until it is dead
       }
     }
     if (!t.alive) return eff;
@@ -533,6 +534,7 @@ function start(opts = {}) {
     t.vx += o.dx * (o.knock * 0.25 + eff * 0.04); t.vz += o.dz * (o.knock * 0.25 + eff * 0.04);
     if (t.ai) t.ai.onHit(a); return eff;
   }
+  const isBoss = t => !!(t.dunBoss || (t.sp && SPECIES[t.sp] && SPECIES[t.sp].boss) || (t.poi && t.ai instanceof BossAI));
   function sever(t, piece, dx, dz, a) {
     if (t.missing.has(piece)) return; t.missing.add(piece); for (const s of PIECE_SUB[piece] || []) t.missing.add(s);
     ev({ k: 'sever', t: t.id, p: piece, dx: r2(dx), dz: r2(dz) }); t.youDirty = true;
@@ -2554,6 +2556,7 @@ function start(opts = {}) {
     if (S.BUILD_ANYWHERE[type] || x > S.DUN.x) return null; const h = HEXES.get(S.hexKeyAt(x, z)); if (!h) return null;
     if (h.main === 'town') return `${S.TOWN_NAME}'s grounds belong to no one. Build out in the wilds.`;
     if (h.main) { const F = FORT[h.main]; return fortSide(h.main, c.name) ? null : `This is ${F.name}'s land. Capture the fort to build here.`; }
+    if (h.camp) return `This land belongs to the ${S.CAMPS[h.camp] ? S.CAMPS[h.camp].name : 'camp'}. No one can build here.`;
     const st = towerOf(h.key); if (!st) return null;
     if (!st.built) return 'This land is unclaimed. Rebuild its ruined watchtower (logs, stone, branches and fiber) to claim it, then you can build here.';
     return sameSide(st.owner, c.name) ? null : `This land is claimed by ${st.owner}. Bring down their watchtower to take it.`;

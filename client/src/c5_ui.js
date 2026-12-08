@@ -122,18 +122,19 @@ const Forts = {
 /* territory: whose hex you are standing in, and the watchtower's window (upkeep, stash) */
 const Towers = {
   panelFor: null, hexT: 0, lastKey: '',
-  hexes() { if (!this._hx || this._seed !== World.seed) { this._seed = World.seed; this._hx = new Map(SH.genHexes().map(h => [h.key, h])); } return this._hx; },
+  hexes() { if (!this._hx || this._seed !== World.seed) { this._seed = World.seed; this._hx = new Map(SH.genHexes(World.seed).map(h => [h.key, h])); } return this._hx; },
   towerIn(key) { for (const s of Structs.map.values()) if (s.type === 'claim_tower' && s.tw && s.tw.hex === key) return s; return null; },
   side(name) { return !!name && (name === Net.name || Social.inParty(name)); },
   /* the same rule the server uses, so the build ghost can turn red with a reason */
   blocks(type, x, z) {
     if (SH.BUILD_ANYWHERE[type] || x > SH.DUN.x) return ''; const h = this.hexes().get(SH.hexKeyAt(x, z)); if (!h) return '';
-    if (h.main === 'town') return `${SH.TOWN_NAME}'s grounds belong to no one`; if (h.main) return Forts.mine(h.main) ? '' : 'this is a fort\'s land';
+    if (h.main === 'town') return `${SH.TOWN_NAME}'s grounds belong to no one`; if (h.main) return Forts.mine(h.main) ? '' : 'this is a fort\'s land'; if (h.camp) return `this land belongs to the ${SH.CAMPS[h.camp] ? SH.CAMPS[h.camp].name : 'camp'}: no building`;
     const t = this.towerIn(h.key); if (!t) return ''; if (!t.built) return 'unclaimed land: rebuild its watchtower first'; return this.side(t.owner) ? '' : `claimed by ${t.owner}`;
   },
   label(x, z) {
     const h = this.hexes().get(SH.hexKeyAt(x, z)); if (!h) return ''; if (h.main === 'town') return `${SH.TOWN_NAME} · neutral ground`;
     if (h.main) { const F = Forts.byId(h.main), T = Forts.st[h.main] || {}; return `${F ? F.name : 'Fort'}'s land · ${T.owner ? (Forts.mine(h.main) ? 'yours' : T.owner) : 'mercenaries'}`; }
+    if (h.camp) return `${SH.CAMPS[h.camp] ? SH.CAMPS[h.camp].name : 'A camp'} · no one can build here`;
     const t = this.towerIn(h.key); if (!t || !t.built) return 'Unclaimed land · ruined watchtower'; return this.side(t.owner) ? (t.owner === Net.name ? 'Your land' : `${t.owner}'s land (your party)`) : `${t.owner}'s land`;
   },
   hud() { const c = me(), el = $('terr'); if (!c || c.pos.x > SH.DUN.x || World.seed == null) { el.classList.add('hidden'); return; } const now = performance.now(); if (now - this.hexT < 400) return; this.hexT = now;

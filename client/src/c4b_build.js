@@ -106,7 +106,7 @@ function pieceModel(type, ghost, frac, d) {
   if (shape === 'steps') {   // treads from the floor's edge down to the ground; local +z runs away from the floor
     const S0 = (d && d.steps) || { n: 2, top: 0.4, run: 0.68 }, R = SH.STEP, wx = d ? d.x : 0, wz = d ? d.z : 0, base = Math.min(S0.top - S0.n * R.rise, GH(wx, wz)) - 0.4 - S0.top, gm = ghost ? GHOST_MAT : plankM;
     for (let k = 1; k <= S0.n; k++) { const t = -k * R.rise + R.rise * 0.5, a0 = -S0.run / 2 + (k - 1) * R.run, hgt = t - base; if (ghost && frac < 1 && k > Math.ceil(S0.n * Math.max(frac || 0, 0.15))) break; add(box(R.w, hgt, R.run + 0.02), gm, 0, base + hgt / 2, a0 + R.run / 2); if (!ghost) add(box(R.w + 0.02, 0.03, 0.06), darkM, 0, t + 0.005, a0 + 0.04); }
-    if (!ghost) for (const sx of [-1, 1]) { const len = Math.hypot(S0.run, S0.n * R.rise), st = add(box(0.08, 0.2, len), darkM, sx * (R.w / 2 + 0.04), -S0.n * R.rise / 2 - 0.05, 0); st.rotation.x = -Math.atan2(S0.n * R.rise, S0.run); }
+    if (!ghost) for (const sx of [-1, 1]) { const len = Math.hypot(S0.run, S0.n * R.rise), st = add(box(0.08, 0.2, len), darkM, sx * (R.w / 2 + 0.04), -S0.n * R.rise / 2 - 0.05, 0); st.rotation.x = Math.atan2(S0.n * R.rise, S0.run); }   // slope down and away from the floor, like the treads
     return g;
   }
   if (shape === 'pal') {   // sharpened logs along the piece's path, each standing on the ground under it; braces inside, stakes angled out on the outside

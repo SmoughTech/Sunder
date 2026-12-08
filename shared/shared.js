@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 48;
+  const PROTOCOL = 49;
   const INV_SIZE = 24;
   const HALF = 500;           // world is 1000 x 1000 m
   const TC = { x: -380, z: 380 };   // the starter town, in the south-west corner
@@ -1047,9 +1047,9 @@
     return out;
   }
   /* upkeep for one payment (every real hour the server runs): a little for the tower itself, more for each thing built in its hex. The stash holds a day's worth */
-  const TOWER_HP = 1500, UPKEEP_ITEMS = ['gold_coin', 'log', 'stone', 'fiber'], UPKEEP_SEC = 3600, UPKEEP_STASH = 24;
+  const TOWER_HP = 1500, UPKEEP_ITEMS = ['gold_coin', 'log', 'stone', 'fiber'], UPKEEP_SEC = 3600, UPKEEP_STASH = 48, UPKEEP_K = 0.4;
   /* one upkeep payment from a stash: materials first; anything missing is bought with gold from the stash at these prices */
-  const UPKEEP_GOLD = { log: 2, stone: 1, fiber: 1 }, UPKEEP_DECAY = 1 / 8;
+  const UPKEEP_GOLD = { log: 1, stone: 1, fiber: 1 }, UPKEEP_DECAY = 1 / 8;
   function upkeepPay(stash, up) {
     const take = {}; let gold = up.gold_coin || 0; const short = {};
     for (const k in up) { if (k === 'gold_coin' || !(up[k] > 0)) continue; const have = stash[k] || 0, use = Math.min(have, up[k]); if (use) take[k] = use; if (use < up[k]) { short[k] = up[k] - use; gold += short[k] * (UPKEEP_GOLD[k] || 1); } }
@@ -1062,7 +1062,7 @@
     for (const t of types) { const B = BUILDS[t]; if (!B || t === 'claim_tower' || t === 'guard_post') continue;
       if (B.piece === 'plot') u.fiber += 0.25; else if (B.piece) { if (B.mat === 'brick' || B.mat === 'tile') { u.stone += 0.35; u.gold_coin += 0.15; } else { u.log += 0.2; u.gold_coin += 0.1; } }
       else if (t === 'town_banner') u.gold_coin += 5; else if (t === 'campfire') { } else if (t === 'bed') u.gold_coin += 1; else u.gold_coin += 1; }
-    for (const k in u) u[k] = Math.ceil(u[k]); return u;
+    for (const k in u) u[k] = Math.ceil(u[k] * UPKEEP_K - 1e-9); return u;   // everything costs 40% of the old rate
   }
   const BUILD_ANYWHERE = { campfire: 1, wagon: 1 };
   const WAGON = { tongue: 2.0, horseBack: 0.9, footMul: 0.72, horseMul: 0.8 };

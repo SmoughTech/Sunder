@@ -362,13 +362,19 @@ const Lights = {
 };
 
 /* ---------- placement mode ---------- */
+/* the placement preview: the real model in see-through ghost colours, so you can tell what you are placing (beds, doorways, windows, fences...) */
+function ghostModel(type) {
+  const B = SH.BUILDS[type] || {}, shp = B.shape || type, real = type === 'bed' || (B.piece && !['floor', 'roof', 'steps', 'pal', 'plot'].includes(shp) && type !== 'guard_post' && type !== 'claim_tower');
+  if (!real) return structModel(type, true, 0);
+  const g = structModel(type, false, 1); g.traverse(o => { if (o.isMesh) { o.material = GHOST_MAT; o.castShadow = o.receiveShadow = false; } }); g.userData.mats = []; g.userData.door = null; return g;
+}
 const groundPlane = new THREE.Plane(new V3(0, 1, 0), 0), _gp = new V3();
 const Build = {
   type: null, rot: 0, ghost: null, valid: false, pos: new V3(),
   lock: '', remove: false, hoverId: null,
   startRemove() { this.cancel(); this.type = '__remove'; this.remove = true; this.ghost = new THREE.Group(); this.hl = new THREE.Mesh(box(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xff5a4a, transparent: true, opacity: 0.35, depthWrite: false })); this.ghost.add(this.hl); scene.add(this.ghost); UI.toggleInv(false); feed('Remove tool: click one of your own pieces to take it down (you get half the materials back, or everything from an unfinished site). Hold Shift to keep going, right-click to stop.', 'info'); },
   turn() { if (this.remove) return; const B = SH.BUILDS[this.type]; if (B && B.piece === 'edge') { this.lock = this.lock === '' ? 'x' : this.lock === 'x' ? 'z' : ''; feed(this.lock === '' ? 'Walls: snap to the nearest edge' : this.lock === 'x' ? 'Walls: running east–west' : 'Walls: running north–south', 'info'); } else this.rot += SH.BUILDS[this.type] && (SH.BUILDS[this.type].piece === 'cell' || SH.BUILDS[this.type].piece === 'pal') ? Math.PI / 12 : Math.PI / 4; },
-  start(type) { this.cancel(); this.type = type; this.rot = 0; this.ghostKey = null; this.flip = 1; this.hint = ''; this.ghost = structModel(type, true, 0); scene.add(this.ghost); UI.toggleCraft(false); feed(SH.BUILDS[type].piece === 'plot' ? 'Tilling farm plots: left-click to till, hold Shift to keep tilling, right-click to stop' : SH.BUILDS[type].piece ? `Placing ${SH.BUILDS[type].name}: it snaps to the building grid. Left-click to place, right-click to cancel` : `Placing ${SH.BUILDS[type].name}: left-click to place, R to rotate, right-click to cancel`, 'info'); },
+  start(type) { this.cancel(); this.type = type; this.rot = 0; this.ghostKey = null; this.flip = 1; this.hint = ''; this.ghost = ghostModel(type); scene.add(this.ghost); UI.toggleCraft(false); feed(SH.BUILDS[type].piece === 'plot' ? 'Tilling farm plots: left-click to till, hold Shift to keep tilling, right-click to stop' : SH.BUILDS[type].piece ? `Placing ${SH.BUILDS[type].name}: it snaps to the building grid. Left-click to place, right-click to cancel` : `Placing ${SH.BUILDS[type].name}: left-click to place, R to rotate, right-click to cancel`, 'info'); },
   cancel() { if (this.ghost) scene.remove(this.ghost); this.ghost = null; this.type = null; this.hint = ''; this.remove = false; this.hoverId = null; this.foundM = null; this.edgeM = null; this.edgeArr = null; this.edgeOut = null; },
   update() {
     if (!this.type) return; const c = me(); if (!c || !c.alive) return this.cancel();

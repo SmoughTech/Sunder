@@ -3961,13 +3961,19 @@ const Lights = {
 };
 
 /* ---------- placement mode ---------- */
+/* the placement preview: the real model in see-through ghost colours, so you can tell what you are placing (beds, doorways, windows, fences...) */
+function ghostModel(type) {
+  const B = SH.BUILDS[type] || {}, shp = B.shape || type, real = type === 'bed' || (B.piece && !['floor', 'roof', 'steps', 'pal', 'plot'].includes(shp) && type !== 'guard_post' && type !== 'claim_tower');
+  if (!real) return structModel(type, true, 0);
+  const g = structModel(type, false, 1); g.traverse(o => { if (o.isMesh) { o.material = GHOST_MAT; o.castShadow = o.receiveShadow = false; } }); g.userData.mats = []; g.userData.door = null; return g;
+}
 const groundPlane = new THREE.Plane(new V3(0, 1, 0), 0), _gp = new V3();
 const Build = {
   type: null, rot: 0, ghost: null, valid: false, pos: new V3(),
   lock: '', remove: false, hoverId: null,
   startRemove() { this.cancel(); this.type = '__remove'; this.remove = true; this.ghost = new THREE.Group(); this.hl = new THREE.Mesh(box(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xff5a4a, transparent: true, opacity: 0.35, depthWrite: false })); this.ghost.add(this.hl); scene.add(this.ghost); UI.toggleInv(false); feed('Remove tool: click one of your own pieces to take it down (you get half the materials back, or everything from an unfinished site). Hold Shift to keep going, right-click to stop.', 'info'); },
   turn() { if (this.remove) return; const B = SH.BUILDS[this.type]; if (B && B.piece === 'edge') { this.lock = this.lock === '' ? 'x' : this.lock === 'x' ? 'z' : ''; feed(this.lock === '' ? 'Walls: snap to the nearest edge' : this.lock === 'x' ? 'Walls: running east–west' : 'Walls: running north–south', 'info'); } else this.rot += SH.BUILDS[this.type] && (SH.BUILDS[this.type].piece === 'cell' || SH.BUILDS[this.type].piece === 'pal') ? Math.PI / 12 : Math.PI / 4; },
-  start(type) { this.cancel(); this.type = type; this.rot = 0; this.ghostKey = null; this.flip = 1; this.hint = ''; this.ghost = structModel(type, true, 0); scene.add(this.ghost); UI.toggleCraft(false); feed(SH.BUILDS[type].piece === 'plot' ? 'Tilling farm plots: left-click to till, hold Shift to keep tilling, right-click to stop' : SH.BUILDS[type].piece ? `Placing ${SH.BUILDS[type].name}: it snaps to the building grid. Left-click to place, right-click to cancel` : `Placing ${SH.BUILDS[type].name}: left-click to place, R to rotate, right-click to cancel`, 'info'); },
+  start(type) { this.cancel(); this.type = type; this.rot = 0; this.ghostKey = null; this.flip = 1; this.hint = ''; this.ghost = ghostModel(type); scene.add(this.ghost); UI.toggleCraft(false); feed(SH.BUILDS[type].piece === 'plot' ? 'Tilling farm plots: left-click to till, hold Shift to keep tilling, right-click to stop' : SH.BUILDS[type].piece ? `Placing ${SH.BUILDS[type].name}: it snaps to the building grid. Left-click to place, right-click to cancel` : `Placing ${SH.BUILDS[type].name}: left-click to place, R to rotate, right-click to cancel`, 'info'); },
   cancel() { if (this.ghost) scene.remove(this.ghost); this.ghost = null; this.type = null; this.hint = ''; this.remove = false; this.hoverId = null; this.foundM = null; this.edgeM = null; this.edgeArr = null; this.edgeOut = null; },
   update() {
     if (!this.type) return; const c = me(); if (!c || !c.alive) return this.cancel();
@@ -4403,13 +4409,14 @@ const Towers = {
     if (this.panelFor && !$('townPanel').classList.contains('hidden')) { const s = Structs.map.get(this.panelFor); if (!s || !s.built || Math.hypot(s.x - c.pos.x, s.z - c.pos.z) > 5) { $('townPanel').classList.add('hidden'); this.panelFor = null; } else this.panel(s.id, true); } },
   panel(id, refresh) {
     const s = Structs.map.get(id); if (!s || !s.tw) return; this.panelFor = id; Forts.panelFor = null; const tw = s.tw, P = $('townPanel'), mine = s.owner === Net.name, side = this.side(s.owner), nm = k => (ITEMS[k] || { name: k }).name;
-    const up = tw.up || {}, sh = tw.stash || {}, days = Math.min(...Object.entries(up).filter(([, n]) => n > 0).map(([k, n]) => Math.floor((sh[k] || 0) / n)));
+    const up = tw.up || {}, sh = tw.stash || {}, days = SH.upkeepHours(sh, up), ago = t => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
     const hh = Math.floor(tw.due / 3600), mm = Math.floor(tw.due % 3600 / 60), ss = tw.due % 60, hp = s.hp != null ? s.hp : SH.TOWER_HP;
     const html = `<h3>WATCHTOWER · ${mine ? 'YOURS' : s.owner.toUpperCase() + "'S"} <span style="cursor:pointer" id="townCl">✕</span></h3>
       <div class="tl">Strength <b>${Math.round(hp)}</b> / ${SH.TOWER_HP}${hp < SH.TOWER_HP ? ' · damaged' : ''}</div>
       <div class="tl">Upkeep each hour: ${Object.entries(up).filter(([, n]) => n > 0).map(([k, n]) => `<b>${n}</b> ${nm(k).toLowerCase()}`).join(', ')}</div>
-      <div class="tl">In the stash: ${Object.keys(sh).length ? Object.entries(sh).map(([k, n]) => `${n} ${nm(k).toLowerCase()}`).join(', ') : 'nothing'} · covers <b style="color:${days > 0 ? '#9fd08a' : '#ff8070'}">${isFinite(days) ? days : 0} hour${days === 1 ? '' : 's'}</b> (it holds up to ${SH.UPKEEP_STASH})</div>
-      <div class="tl dim">Next payment in ${hh ? hh + ':' + String(mm).padStart(2, '0') : mm}:${String(ss).padStart(2, '0')}. Upkeep is paid once every real hour while the server runs. Unpaid, the tower loses a third of its strength each hour and falls into ruin, and the land is free to claim again.</div>
+      <div class="tl">In the stash: ${Object.keys(sh).length ? Object.entries(sh).map(([k, n]) => `${n} ${nm(k).toLowerCase()}`).join(', ') : 'nothing'} · covers <b style="color:${days > 0 ? '#9fd08a' : '#ff8070'}">${isFinite(days) ? days : 0} hour${days === 1 ? '' : 's'}</b> (it holds up to ${SH.UPKEEP_STASH} hours' worth)</div>
+      <div class="tl dim">Next payment in ${hh ? hh + ':' + String(mm).padStart(2, '0') : mm}:${String(ss).padStart(2, '0')}. Upkeep is paid once every real hour while the server runs. Gold in the stash buys any missing material (a log ${SH.UPKEEP_GOLD.log} gold, stone or fiber ${SH.UPKEEP_GOLD.stone} gold each). Unpaid, the tower loses an eighth of its strength each hour; at zero it falls into ruin, its stash spills out in a bag, and the land is free to claim again.</div>
+      <div class="tl" style="margin-top:6px"><b>Ledger</b></div>${(tw.ledger || []).length ? tw.ledger.slice().reverse().map(([t, x]) => `<div class="tl dim" style="font-size:11px">${ago(t)} · ${x.replace(/</g, '&lt;')}</div>`).join('') : '<div class="tl dim" style="font-size:11px">Nothing yet.</div>'}
       <button id="twStash">Put upkeep in the stash</button>${mine ? ' <button id="twTake">Take the stash</button>' : ''}
       <div class="tl dim">${side ? 'You and your party can build anywhere in this hex. The more you build, the more upkeep it costs.' : 'Bring the tower down to free the land.'} Carried logs count too.</div>`;
     if (refresh && P.innerHTML === html) return; P.innerHTML = html; P.classList.remove('hidden'); $('townCl').onclick = () => { P.classList.add('hidden'); this.panelFor = null; };

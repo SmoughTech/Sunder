@@ -165,7 +165,7 @@ function start(opts = {}) {
         rocks: [...W.rocks.values()].map(r => ({ id: r.id, x: r.x, z: r.z, s: r.s, rot: r.rot, hp: r.hp })),
         items: [...W.items.values()].map(i => ({ wood: i.wood, id: i.id, type: i.type, x: i.x, y: i.y, z: i.z, ry: i.ry, inv: i.inv, owner: i.owner, ownerName: i.ownerName, ownerFlagged: i.ownerFlagged, ttl: i.exp ? Math.max(1, i.exp - W.clock) : undefined, left: i.type === 'bag' ? Math.max(1, (i.life || BAG_LIFE) - (W.clock - (i.born || 0))) : undefined })),
         plants: [...W.plants.values()].map(p => ({ id: p.id, type: p.type, x: p.x, z: p.z, ripe: p.ripe, regrowLeft: p.ripe ? 0 : Math.max(1, p.regrowAt - W.clock) })),
-        structs: [...W.structs.values()].map(st => ({ bend: st.bend || undefined, frame: st.frame || undefined, steps: st.steps || undefined, ins: st.ins || undefined, guild: st.guild || undefined, id: st.id, type: st.type, x: st.x, z: st.z, rot: st.rot, built: st.built, have: st.have, fuel: st.fuel, slots: st.slots, owner: st.owner, assigned: st.assigned, orders: st.orders && st.orders.length ? st.orders : undefined, done: st.done && st.done.length ? st.done : undefined, log: st.log || undefined, town: !!st.town, eternal: !!st.eternal, slot: st.slot, open: !!st.open, y: st.y, fd: st.fd || undefined, pot: st.pot || undefined, crop: st.crop || undefined, g: st.g || undefined, wetT: st.wetT || undefined, settlers: st.settlers ? st.settlers.map(r => ({ name: r.name, job: r.job, bed: r.bed, app: r.app })) : undefined, inv: st.inv || undefined, perm: st.perm || undefined, arriveAt: st.arriveAt ? st.arriveAt - W.clock : undefined, hex: st.hex || undefined, builder: st.builder || undefined, stash: st.stash || undefined, upLeft: st.upAt ? Math.max(1, st.upAt - W.clock) : undefined, hp: st.hp != null ? Math.round(st.hp) : undefined })),
+        structs: [...W.structs.values()].map(st => ({ bend: st.bend || undefined, frame: st.frame || undefined, steps: st.steps || undefined, ins: st.ins || undefined, guild: st.guild || undefined, id: st.id, type: st.type, x: st.x, z: st.z, rot: st.rot, built: st.built, have: st.have, fuel: st.fuel, slots: st.slots, owner: st.owner, assigned: st.assigned, orders: st.orders && st.orders.length ? st.orders : undefined, done: st.done && st.done.length ? st.done : undefined, log: st.log || undefined, town: !!st.town, eternal: !!st.eternal, slot: st.slot, open: !!st.open, y: st.y, fd: st.fd || undefined, pot: st.pot || undefined, crop: st.crop || undefined, g: st.g || undefined, wetT: st.wetT || undefined, settlers: st.settlers ? st.settlers.map(r => ({ name: r.name, job: r.job, bed: r.bed, app: r.app })) : undefined, inv: st.inv || undefined, perm: st.perm || undefined, arriveAt: st.arriveAt ? st.arriveAt - W.clock : undefined, hex: st.hex || undefined, builder: st.builder || undefined, stash: st.stash || undefined, ledger: st.ledger && st.ledger.length ? st.ledger : undefined, upLeft: st.upAt ? Math.max(1, st.upAt - W.clock) : undefined, hp: st.hp != null ? Math.round(st.hp) : undefined })),
         guilds: W.guilds, profiles: W.profiles, beds: W.beds, forts: Object.fromEntries(FORTS.map(F => { const T = W.forts[F.id]; return [F.id, { owner: T.owner, level: T.level, coffer: T.coffer, posts: [...W.structs.values()].filter(s => s.type === 'guard_post' && s.fort === F.id).map(s => ({ i: s.post, built: s.built, have: s.have, hp: s.hp })) }]; })),
         pets: [...W.chars.values()].filter(c => c.sp && c.owner && c.alive).map(c => ({ sp: c.sp, x: c.x, z: c.z, owner: c.owner, hp: c.hp, follow: c.ai ? c.ai.follow : true, name: c.petName || null }))
       };
@@ -2556,13 +2556,13 @@ function start(opts = {}) {
     return sameSide(st.owner, c.name) ? null : `This land is claimed by ${st.owner}. Bring down their watchtower to take it.`;
   }
   function hexStructTypes(st) { const L = []; for (const o of W.structs.values()) if (o !== st && o.built && o.hex !== st.hex && (o.owner === st.owner || sameSide(st.owner, o.owner)) && S.hexKeyAt(o.x, o.z) === st.hex) L.push(o.type); return L; }
-  function towerOut(st) { const up = st.built ? S.upkeepFor(hexStructTypes(st)) : null; return { hex: st.hex, builder: st.builder || '', stash: st.stash || {}, up, due: st.built && st.upAt ? Math.max(0, Math.round(st.upAt - W.clock)) : 0, day: S.UPKEEP_SEC }; }
+  function towerOut(st) { const up = st.built ? S.upkeepFor(hexStructTypes(st)) : null; return { hex: st.hex, builder: st.builder || '', stash: st.stash || {}, ledger: st.ledger || [], up, due: st.built && st.upAt ? Math.max(0, Math.round(st.upAt - W.clock)) : 0, day: S.UPKEEP_SEC }; }
   function towerClaimed(st, c) {
-    st.owner = st.builder || c.name; st.hp = null; st.stash = st.stash || {}; st.upAt = W.clock + S.UPKEEP_SEC; st.builder = '';
+    st.owner = st.builder || c.name; st.hp = null; st.stash = st.stash || {}; st.upAt = W.clock + S.UPKEEP_SEC; st.builder = ''; st.ledger = []; towerLog(st, `Claimed by ${st.owner}.`);
     broadcastMsg(`${st.owner} rebuilt a watchtower and claimed the land around it.`, 'info'); const o = settlerOnline(st.owner); if (o) o.msg('This hex is yours: you and your party can build in it. Keep its upkeep in the tower (F) or it decays.', 'good', 'claim');
   }
   function towerRuin(st, why, by) {
-    const was = st.owner; if (st.stash && Object.keys(st.stash).length) { const loot = Object.entries(st.stash).filter(([k, n]) => n > 0 && k !== 'log').map(([id, n]) => ({ id, n })); if (loot.length) lootBag(st.x + 1.8, st.z, loot, 'Watchtower stash'); for (let i = 0; i < (st.stash.log || 0) && i < 12; i++) spawnItem('log', st.x + rand(-2, 2), 0.4, st.z + rand(-2, 2), 0, 0, 0, undefined, true); }
+    const was = st.owner; if (was) towerLog(st, why === 'decay' ? `Fell into ruin after its upkeep went unpaid. The stash (${tlist(st.stash || {}) || 'empty'}) spilled out in a bag beside it.` : `Brought down by ${by && by.name ? by.name : 'someone'}. The stash (${tlist(st.stash || {}) || 'empty'}) spilled out in a bag beside it.`); if (st.stash && Object.keys(st.stash).length) { const loot = Object.entries(st.stash).filter(([k, n]) => n > 0 && k !== 'log').map(([id, n]) => ({ id, n })); if (loot.length) lootBag(st.x + 1.8, st.z, loot, 'Watchtower stash'); for (let i = 0; i < (st.stash.log || 0) && i < 12; i++) spawnItem('log', st.x + rand(-2, 2), 0.4, st.z + rand(-2, 2), 0, 0, 0, undefined, true); }
     st.built = false; st.have = {}; st.hp = null; st.owner = ''; st.builder = ''; st.stash = {}; st.upAt = 0; st.burnUntil = 0; navDirty(st.x, st.z, 3); ev({ k: 'struct', s: structOut(st) }); ev({ k: 'thud', x: r2(st.x), z: r2(st.z), big: 1 });
     if (was) { broadcastMsg(why === 'decay' ? `${was}'s watchtower fell into ruin: its upkeep went unpaid.` : `${by && by.name ? by.name : 'Someone'} brought down ${was}'s watchtower. The land is unclaimed.`, 'bad'); }
   }
@@ -2573,7 +2573,10 @@ function start(opts = {}) {
     if (st.hp > 0) { if (Math.random() < 0.4) ev({ k: 'struct', s: structOut(st) }); return; }
     towerRuin(st, 'attack', a);
   }
-  /* once an hour each tower takes its upkeep from its stash; unpaid, it loses a third of its strength */
+  /* a tower's ledger: the last few things that happened to its stash, kept with the save */
+  const tlist = o => Object.entries(o).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${(ITEMS[k] ? ITEMS[k].name : k).toLowerCase()}`).join(', ');
+  function towerLog(st, text) { st.ledger = (st.ledger || []).concat([[Date.now(), text]]).slice(-14); }
+  /* once an hour each tower takes its upkeep from its stash (gold buys whatever material is missing); unpaid, it loses an eighth of its strength */
   function stepTowers() {
     for (const st of W.structs.values()) {
       if (st.type !== 'claim_tower') continue;
@@ -2582,8 +2585,11 @@ function start(opts = {}) {
       const out = towerOut(st), sig = JSON.stringify(out.up);
       if (W.clock >= st.upAt) {
         st.upAt = Math.max(st.upAt + S.UPKEEP_SEC, W.clock + 60); const u = out.up, sh = st.stash = st.stash || {};
-        if (Object.entries(u).every(([k, n]) => (sh[k] || 0) >= n)) { for (const [k, n] of Object.entries(u)) { if (!(n > 0)) continue; sh[k] -= n; if (sh[k] <= 0) delete sh[k]; } if (st.hp != null) { st.hp += S.TOWER_HP * 0.1; if (st.hp >= S.TOWER_HP) st.hp = null; } }
-        else { st.hp = (st.hp == null ? S.TOWER_HP : st.hp) - S.TOWER_HP * 0.34; const o = settlerOnline(st.owner); if (st.hp <= 0) { towerRuin(st, 'decay'); continue; } if (o) o.msg('Your watchtower could not pay its upkeep and is falling apart. Put gold and materials in it (F).', 'bad', 'upkeep'); }
+        const pay = S.upkeepPay(sh, u);
+        if (pay.ok) { for (const [k, n] of Object.entries(pay.take)) { sh[k] -= n; if (sh[k] <= 0) delete sh[k]; } if (st.hp != null) { st.hp += S.TOWER_HP * 0.1; if (st.hp >= S.TOWER_HP) st.hp = null; }
+          const sub = Object.keys(pay.short).length ? ` (gold bought the missing ${tlist(pay.short)})` : ''; towerLog(st, `Paid upkeep: ${tlist(pay.take)}${sub}.`);
+          const left = S.upkeepHours(sh, u, 4), o = settlerOnline(st.owner); if (left < 3 && o) o.msg(`Your watchtower's stash covers only ${left} more hour${left === 1 ? '' : 's'} of upkeep. Top it up (F at the tower).`, 'info', 'upkeep'); }
+        else { st.hp = (st.hp == null ? S.TOWER_HP : st.hp) - S.TOWER_HP * S.UPKEEP_DECAY; const o = settlerOnline(st.owner); towerLog(st, `Missed upkeep: needed ${pay.gold} gold (counting missing materials), had ${sh.gold_coin || 0}. Strength down to ${Math.max(0, Math.round(st.hp))}.`); if (st.hp <= 0) { towerRuin(st, 'decay'); continue; } if (o) o.msg(`Your watchtower could not pay its upkeep (it needs ${pay.gold} gold or the materials) and is falling apart. Put gold and materials in it (F).`, 'bad', 'upkeep'); }
         ev({ k: 'struct', s: structOut(st) }); st._sig = sig; continue;
       }
       if (st._sig !== sig) { st._sig = sig; ev({ k: 'struct', s: structOut(st) }); }
@@ -2598,10 +2604,10 @@ function start(opts = {}) {
         if (k === 'log') { if (c.carry && c.carry.type === 'log') { const n = Math.min(room, c.carry.n); c.carry.n -= n; if (c.carry.n <= 0) c.carry = null; sh.log = (sh.log || 0) + n; gave.push(`${n} log${n > 1 ? 's' : ''}`); } continue; }
         const n = Math.min(room, invCount(c, k)); if (n > 0) { invTake(c, k, n); sh[k] = (sh[k] || 0) + n; gave.push(`${n} ${ITEMS[k] ? ITEMS[k].name.toLowerCase() : k}`); } }
       if (!gave.length) return c.msg(`You have nothing the tower needs (gold, stone, fiber, or a carried log), or its stash is full (${S.UPKEEP_STASH} hours of upkeep).`, 'info', 'stash');
-      c.youDirty = true; c.msg(`Into the tower's stash: ${gave.join(', ')}.`, 'good'); ev({ k: 'struct', s: structOut(st) }); return;
+      c.youDirty = true; towerLog(st, `${c.name} put in ${gave.join(', ')}.`); c.msg(`Into the tower's stash: ${gave.join(', ')}.`, 'good'); ev({ k: 'struct', s: structOut(st) }); return;
     }
     if (m.op === 'take') { if (c.name !== st.owner) return c.msg('Only the holder of the tower can take from its stash.', 'info');
-      for (const k of Object.keys(sh)) { if (k === 'log') continue; const left = invAdd(c, k, sh[k]); sh[k] = left; if (!left) delete sh[k]; } c.youDirty = true; ev({ k: 'struct', s: structOut(st) }); return; }
+      const was = Object.assign({}, sh); for (const k of Object.keys(sh)) { if (k === 'log') continue; const left = invAdd(c, k, sh[k]); sh[k] = left; if (!left) delete sh[k]; } const got = {}; for (const k in was) if ((was[k] || 0) > (sh[k] || 0)) got[k] = was[k] - (sh[k] || 0); if (Object.keys(got).length) towerLog(st, `${c.name} took ${tlist(got)}.`); c.youDirty = true; ev({ k: 'struct', s: structOut(st) }); return; }
   }
 
   /* ---------------- the forts: mercenary guard posts, capture, upgrades (the starter town is neutral) ---------------- */

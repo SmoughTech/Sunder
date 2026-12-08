@@ -131,12 +131,12 @@ const Towers = {
   panel(id, refresh) {
     const s = Structs.map.get(id); if (!s || !s.tw) return; this.panelFor = id; Forts.panelFor = null; const tw = s.tw, P = $('townPanel'), mine = s.owner === Net.name, side = this.side(s.owner), nm = k => (ITEMS[k] || { name: k }).name;
     const up = tw.up || {}, sh = tw.stash || {}, days = Math.min(...Object.entries(up).filter(([, n]) => n > 0).map(([k, n]) => Math.floor((sh[k] || 0) / n)));
-    const mm = Math.floor(tw.due / 60), ss = tw.due % 60, hp = s.hp != null ? s.hp : SH.TOWER_HP;
+    const hh = Math.floor(tw.due / 3600), mm = Math.floor(tw.due % 3600 / 60), ss = tw.due % 60, hp = s.hp != null ? s.hp : SH.TOWER_HP;
     const html = `<h3>WATCHTOWER · ${mine ? 'YOURS' : s.owner.toUpperCase() + "'S"} <span style="cursor:pointer" id="townCl">✕</span></h3>
       <div class="tl">Strength <b>${Math.round(hp)}</b> / ${SH.TOWER_HP}${hp < SH.TOWER_HP ? ' · damaged' : ''}</div>
-      <div class="tl">Upkeep each day: ${Object.entries(up).filter(([, n]) => n > 0).map(([k, n]) => `<b>${n}</b> ${nm(k).toLowerCase()}`).join(', ')}</div>
-      <div class="tl">In the stash: ${Object.keys(sh).length ? Object.entries(sh).map(([k, n]) => `${n} ${nm(k).toLowerCase()}`).join(', ') : 'nothing'} · covers <b style="color:${days > 0 ? '#9fd08a' : '#ff8070'}">${isFinite(days) ? days : 0} day${days === 1 ? '' : 's'}</b></div>
-      <div class="tl dim">Next payment in ${mm}:${String(ss).padStart(2, '0')}. Unpaid, the tower loses a third of its strength each day and falls into ruin, and the land is free to claim again.</div>
+      <div class="tl">Upkeep each hour: ${Object.entries(up).filter(([, n]) => n > 0).map(([k, n]) => `<b>${n}</b> ${nm(k).toLowerCase()}`).join(', ')}</div>
+      <div class="tl">In the stash: ${Object.keys(sh).length ? Object.entries(sh).map(([k, n]) => `${n} ${nm(k).toLowerCase()}`).join(', ') : 'nothing'} · covers <b style="color:${days > 0 ? '#9fd08a' : '#ff8070'}">${isFinite(days) ? days : 0} hour${days === 1 ? '' : 's'}</b> (it holds up to ${SH.UPKEEP_STASH})</div>
+      <div class="tl dim">Next payment in ${hh ? hh + ':' + String(mm).padStart(2, '0') : mm}:${String(ss).padStart(2, '0')}. Upkeep is paid once every real hour while the server runs. Unpaid, the tower loses a third of its strength each hour and falls into ruin, and the land is free to claim again.</div>
       <button id="twStash">Put upkeep in the stash</button>${mine ? ' <button id="twTake">Take the stash</button>' : ''}
       <div class="tl dim">${side ? 'You and your party can build anywhere in this hex. The more you build, the more upkeep it costs.' : 'Bring the tower down to free the land.'} Carried logs count too.</div>`;
     if (refresh && P.innerHTML === html) return; P.innerHTML = html; P.classList.remove('hidden'); $('townCl').onclick = () => { P.classList.add('hidden'); this.panelFor = null; };
@@ -616,7 +616,7 @@ function interactPrompt(c, y) {
     const J = SH.SETTLE.jobs, nx = J[(J.indexOf(e.look.job) + 1) % J.length]; put(d + 0.2, e.look.home === Net.name ? `<kbd>F</kbd> Ask ${e.look.name} to work as a ${nx} (now: ${e.look.job})` : `${e.look.name}, ${e.look.job} of ${e.look.home}'s settlement`);
   }
   for (const s of Structs.map.values()) {
-    if (!s.built || !s.piece || Math.abs(s.x - c.pos.x) > 3 || Math.abs(s.z - c.pos.z) > 3) continue;
+    if (!s.built || !s.piece) continue; { const rr = 3 + (s.r > 2 ? s.r : 0); if (Math.abs(s.x - c.pos.x) > rr || Math.abs(s.z - c.pos.z) > rr) continue; }
     if (s.type === 'farm_plot') continue;
     if (0) { const d = Math.hypot(c.pos.x - clamp(c.pos.x, s.x - 0.6, s.x + 0.6), c.pos.z - clamp(c.pos.z, s.z - 0.6, s.z + 0.6)) + Math.hypot(s.x - c.pos.x, s.z - c.pos.z) * 0.05; if (d >= 0.9) continue;
       const CR = s.crop && SH.CROPS[s.crop], g = s.g || 0; let t;
@@ -626,7 +626,7 @@ function interactPrompt(c, y) {
       else t = `${CR.name}: ${Math.floor(g * 100)}% grown · ${s.wet ? 'wet soil' : 'dry soil (water it to grow faster)'}`;
       put(d + 0.3, t); continue; }
     if (s.hp != null && s.mhp) { const b0 = SH.pieceBoxes(s.type, s.x, s.z, s.rot)[0]; if (b0) { const d = Math.hypot(c.pos.x - clamp(c.pos.x, b0.x0, b0.x1), c.pos.z - clamp(c.pos.z, b0.z0, b0.z1)); if (d < 2.2) put(d + 0.6, `${SH.BUILDS[s.type].name}: <b style="color:${s.hp < s.mhp * 0.35 ? '#ff8070' : '#f3d998'}">${s.hp} / ${s.mhp}</b> (it mends at dawn)`); } }
-    for (const b of SH.pieceBoxes(s.type, s.x, s.z, s.rot)) { const d = Math.hypot(c.pos.x - clamp(c.pos.x, b.x0, b.x1), c.pos.z - clamp(c.pos.z, b.z0, b.z1)); if (b.door && d < 1.5) put(d - 0.1, `<kbd>F</kbd> ${s.open ? 'Close' : 'Open'} the ${SH.BUILDS[s.type].shape === 'gate' ? 'gate' : 'door'}`); if (s.type === 'bed' && d < 1.1) { const who = s.bh && s.bh !== Net.name ? s.bh : (!s.bh && s.owner && s.owner !== Net.name ? s.owner : ''); put(d, `<kbd>F</kbd> Sleep${who ? ` in ${who}'s bed` : ' (heals you, and you wake up here after dying)'}${(!s.owner || s.owner === Net.name) ? ' · <kbd>N</kbd> Assign bed' : ''}`); UI.bedNear = s.id; } }
+    for (const b of SH.pieceBoxes(s.type, s.x, s.z, s.rot, 0, 0, s)) { const d = Math.hypot(c.pos.x - clamp(c.pos.x, b.x0, b.x1), c.pos.z - clamp(c.pos.z, b.z0, b.z1)); if (b.door && d < 1.5) put(d - 0.1, `<kbd>F</kbd> ${s.open ? 'Close' : 'Open'} the ${SH.BUILDS[s.type].shape === 'gate' || SH.BUILDS[s.type].pal ? 'gate' : 'door'}`); if (s.type === 'bed' && d < 1.1) { const who = s.bh && s.bh !== Net.name ? s.bh : (!s.bh && s.owner && s.owner !== Net.name ? s.owner : ''); put(d, `<kbd>F</kbd> Sleep${who ? ` in ${who}'s bed` : ' (heals you, and you wake up here after dying)'}${(!s.owner || s.owner === Net.name) ? ' · <kbd>N</kbd> Assign bed' : ''}`); UI.bedNear = s.id; } }
   }
   for (const e of Net.chars.values()) {
     const a = e.c; if (!a.beast || !a.alive || a.monster) continue; const d = Math.hypot(a.pos.x - c.pos.x, a.pos.z - c.pos.z) - SH.SPECIES[a.sp].r; if (d >= 1.7) continue;
@@ -715,6 +715,7 @@ function updateHUD(dt, h) {
     else if (!uT && table) uT = 'Crafting table — table recipes unlocked (<kbd>I</kbd>)';
   }
   txt = [gT, uT].filter(Boolean).join(' &nbsp;&nbsp;·&nbsp;&nbsp; ');
+  if (Build.type && Build.hint) txt = Build.hint;
   if (txt) { pr.style.display = 'block'; pr.innerHTML = txt; } else pr.style.display = 'none';
 }
 
@@ -759,7 +760,7 @@ addEventListener('keydown', e => {
     case 'KeyR': if (y && y.dead) send({ t: 'respawn' }); else if (Build.type) Build.turn(); else Net.rHold = 0.0001; break;
     case 'ControlLeft': case 'ControlRight': { const t = performance.now(); if (t - (Net.ctrlT || 0) < 300) { tryRoll(); Net.ctrlT = 0; } else Net.ctrlT = t; break; }
     case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': case 'Digit5': case 'Digit6': case 'Digit7': case 'Digit8': Hotbar.use(+e.code.slice(5) - 1); break;
-    case 'KeyF': if (!G.invOpen && !e.repeat) { if (Social.menuFor) Social.closeMenu(); else if (UI.storeId) UI.closeStore(); else if (!Social.fDown()) UI.interactKey(); } break;
+    case 'KeyF': if (Build.type && Build.flipSide()) break; if (!G.invOpen && !e.repeat) { if (Social.menuFor) Social.closeMenu(); else if (UI.storeId) UI.closeStore(); else if (!Social.fDown()) UI.interactKey(); } break;
     case 'KeyE': if (!G.invOpen && !e.repeat) UI.gatherKey(); break;
     case 'Space': e.preventDefault(); if (!G.invOpen) tryJump(); break;
     case 'KeyG': if (!G.invOpen) queueAction('drop', e.shiftKey ? 'all' : 1); break;
@@ -812,7 +813,8 @@ function frame(now) {
     while (acc >= RAG_H && n < 4) { for (const e of Net.chars.values()) if (e.c.rag && !e.c.gone && !e.asleep) e.c.rag.step(); for (const g of G.gibs) g.rag.step(); acc -= RAG_H; n++; }
     if (n >= 4) acc = 0;
     for (const e of Net.chars.values()) { if (e.asleep) continue; e.c.syncJoints(); if (e.c.cape) e.c.cape.update(dt); }
-    for (const g of G.gibs) g.update(dt); while (G.gibs.length > 70) G.gibs.shift().dispose(); Lag.mark('animation');
+    for (const g of G.gibs) g.update(dt); while (G.gibs.length > 70) G.gibs.shift().dispose();
+    if (G.gibs.some(g => g.age > GIB_LIFE)) G.gibs = G.gibs.filter(g => { if (g.age <= GIB_LIFE) return true; g.dispose(); return false; }); Lag.mark('animation');
     Chunks.pump(2.5); Lag.mark('loading'); Aim.update(dt); Nums.update(dt); Pings.update(dt); PostTags.update(); Shop.update(); Dungeons.update(dt); Blood.update(dt); FXB.update(dt); FXS.update(dt); Smoke.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Tele.step(dt); Build.update(); UI.tickFire(dt); Town.update(dt); Camps.update(dt); Shots.step(dt); fxStep(dt); { const mc = me(); if (mc) { Trees.updateFade(mc.pos.x, mc.pos.z, dt); World.stepChunks(mc.pos.x, mc.pos.z); Explore.step(mc.pos.x, mc.pos.z); Trees.pack(mc.pos.x, mc.pos.z, dt); Guild.tick(); Plants.pack(mc.pos.x, mc.pos.z, dt); Litter.pack(mc.pos.x, mc.pos.z, dt); } } Music.step(dt); Amb.step(dt); Lag.mark('world');
     // keep the number of corpses bounded on the client
     const dead = [...Net.chars.values()].filter(e => !e.c.alive && e.id !== Net.myId); if (dead.length > 45) removeChar(dead.sort((a, b) => b.c.deadT - a.c.deadT)[0].id);

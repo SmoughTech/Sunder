@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 43;
+  const PROTOCOL = 44;
   const INV_SIZE = 24;
   const HALF = 500;           // world is 1000 x 1000 m
   const TC = { x: -380, z: 380 };   // the starter town, in the south-west corner
@@ -451,8 +451,11 @@
     log_doorway: { name: 'Log Wall, Door', needs: { log: 2, plank: 4 }, r: 1.2, h: 2.6, piece: 'edge', shape: 'doorway', desc: 'A log wall with a plank door. F opens and closes it.' },
     log_roof: { name: 'Thatch Roof', needs: { plank: 4, fiber: 6 }, r: 1.2, h: 0.3, piece: 'roof', shape: 'roof', desc: 'Sits on top of walls. Needs at least two walls around its square.' },
     log_steps: { name: 'Steps', needs: { plank: 4, log: 1 }, r: 1.2, h: 0.6, piece: 'edge', shape: 'steps', desc: 'Steps down from the edge of a floor to the ground: as many as it takes. Place them along an outer edge of a floor.' },
-    palisade_wall: { name: 'Palisade Wall', needs: { log: 5, branch: 4 }, r: 1.2, h: 3.6, piece: 'edge', shape: 'bigpal', desc: 'A tall wall of sharpened logs. It can only be climbed from the side you build it from (the inside).' },
-    palisade_gate: { name: 'Palisade Gate', needs: { log: 4, plank: 6, iron_bar: 1 }, r: 1.2, h: 3.6, piece: 'edge', shape: 'bgate', desc: 'A heavy gate for a palisade. F opens and closes it.' },
+    palisade_wall: { name: 'Palisade Wall', needs: { log: 3, branch: 2 }, r: 1.2, h: 3.6, piece: 'pal', shape: 'pal', pal: { len: 2.4 }, desc: 'A 2.4 m run of tall sharpened logs. Each log stands on the ground under it, so it follows slopes. It can be climbed over from the inside only. While placing: the green arrow is the inside and the red arrow is the outside; F flips them. Bring an end near another palisade end and it joins on.' },
+    palisade_short: { name: 'Palisade (Short)', needs: { log: 2, branch: 1 }, r: 0.6, h: 3.6, piece: 'pal', shape: 'pal', pal: { len: 1.2 }, desc: 'Half a palisade wall, for closing small gaps. Climbable from the inside only; F flips the sides while placing.' },
+    palisade_curve: { name: 'Palisade Curve', needs: { log: 4, branch: 3 }, r: 1.9, h: 3.6, piece: 'pal', shape: 'pal', pal: { arc: Math.PI / 4, R: 4.8 }, desc: 'An eighth of a circle of palisade (about 3.8 m). Joined to a palisade end, it bends toward whichever side your cursor is on. Eight make a ring.' },
+    palisade_gate: { name: 'Palisade Gate', needs: { log: 3, plank: 4, iron_bar: 1 }, r: 1.2, h: 3.6, piece: 'pal', shape: 'pal', pal: { len: 2.4, gate: 1.9 }, desc: 'A heavy palisade gate that swings toward the inside. F opens and closes it. Joins onto palisade ends like a wall.' },
+    palisade_ring: { name: 'Palisade Ring', needs: { log: 48, branch: 30, plank: 4, iron_bar: 1 }, r: 8.4, h: 3.6, piece: 'pal', shape: 'pal', pal: { ring: 8, gate: 2.2 }, desc: 'A prefab: a closed ring of palisade 16 m across with a gate, placed in one go. The inside is the middle of the ring. Wheel or R turns the gate to face where you want.' },
     log_fence: { name: 'Fence', needs: { branch: 4, log: 1 }, r: 1.2, h: 1.05, piece: 'edge', shape: 'fence', desc: 'Keeps animals in. People can climb over.' },
     log_gate: { name: 'Fence Gate', needs: { plank: 3, branch: 3 }, r: 1.2, h: 1.05, piece: 'edge', shape: 'gate', desc: 'A gate for your fence. F opens and closes it.' },
     claim_tower: { name: 'Watchtower', needs: { log: 6, stone: 20, branch: 12, fiber: 16 }, r: 1.4, h: 6, piece: 'tower', hidden: true, desc: 'A ruined watchtower. Rebuild it to claim this stretch of land: only you and your party can build in its hex while it stands and its upkeep is paid.' },
@@ -559,7 +562,7 @@
   /* a new building's frame, so that its first floor square is centred on x,z at angle a */
   function newFrame(id, x, z, a) { const F = { id, x: 0, z: 0, a }; const [ox, oz] = toWorld(F, GRID / 2, GRID / 2); F.x = +(x - ox).toFixed(3); F.z = +(z - oz).toFixed(3); F.a = +(+a).toFixed(4); return F; }
   /* the building next to x,z: its frame (the world grid for old pieces), or null if there is none within reach */
-  function frameNear(x, z, list) { let best = null, bd = 4.2; for (const s of list || []) { const B = BUILDS[s.type]; if (!B || !B.piece || B.piece === 'plot') continue; const d = Math.hypot(s.x - x, s.z - z); if (d < bd) { bd = d; best = s; } } return best ? (best.frame || FRAME0) : null; }
+  function frameNear(x, z, list) { let best = null, bd = 4.2; for (const s of list || []) { const B = BUILDS[s.type]; if (!B || !B.piece || B.piece === 'plot' || B.piece === 'pal') continue; const d = Math.hypot(s.x - x, s.z - z); if (d < bd) { bd = d; best = s; } } return best ? (best.frame || FRAME0) : null; }
   const slotPre = F => F && F.id ? F.id + '|' : '';
   function snapPiece(type, px, pz, lock, F) {
     const k = BUILDS[type] && BUILDS[type].piece; if (!k) return null; F = F || FRAME0;
@@ -570,6 +573,11 @@
       if (lock === 'x' || (lock !== 'z' && Math.abs(lz - j * GRID) <= Math.abs(lx - i * GRID))) r = { x: (ci + 0.5) * GRID, z: j * GRID, rot: 0, slot: 'e:' + ci + ':' + j + ':h', ci, j, o: 'h' };
       else r = { x: i * GRID, z: (cj + 0.5) * GRID, rot: Math.PI / 2, slot: 'e:' + i + ':' + cj + ':v', i, cj, o: 'v' }; }
     const [wx, wz] = toWorld(F, r.x, r.z); r.lx = r.x; r.lz = r.z; r.x = +wx.toFixed(3); r.z = +wz.toFixed(3); r.rot = +(r.rot + F.a).toFixed(4); r.lslot = r.slot; r.slot = slotPre(F) + r.slot; r.frame = F; return r;
+  }
+  /* house edges: which side has a floor (in the edge's own frame: [-z side, +z side]) */
+  function edgeFloors(sn, list) {
+    if (!sn || !sn.o) return [false, false]; const F = sn.frame || FRAME0, pre = slotPre(F), has = k => { for (const s of list || []) { const B = BUILDS[s.type]; if (B && B.shape === 'floor' && s.slot === pre + k) return true; } return false; };
+    return sn.o === 'h' ? [has('f:' + sn.ci + ':' + (sn.j - 1)), has('f:' + sn.ci + ':' + sn.j)] : [has('f:' + (sn.i - 1) + ':' + sn.cj), has('f:' + sn.i + ':' + sn.cj)];
   }
   /* steps down from a floor edge: which side is open, and how many steps reach the ground */
   const STEP = { rise: 0.2, run: 0.34, w: 1.6, max: 14 };
@@ -594,8 +602,24 @@
   }
   /* edges around grid cell i,j */
   const cellEdges = (i, j) => ['e:' + i + ':' + j + ':h', 'e:' + i + ':' + (j + 1) + ':h', 'e:' + i + ':' + j + ':v', 'e:' + (i + 1) + ':' + j + ':v'];
+  /* palisades: runs of sharpened logs along a path; every log stands on the ground under it */
+  const PAL = { gap: 0.3, h: 3.6, gateH: 3.4, sink: 0.45, half: 0.17 };
+  const _palC = {};
+  function palPath(type, bend) {
+    const P = BUILDS[type] && BUILDS[type].pal; if (!P) return null; bend = bend < 0 ? -1 : 1; const key = type + bend; if (_palC[key]) return _palC[key];
+    const logs = [], ends = []; let gate = null; const put = (x, z, tx, tz, door) => logs.push({ x, z, nx: -tz, nz: tx, door: !!door });
+    if (P.ring) { const R = P.ring, g = P.gate / 2 / R, n = Math.round(2 * Math.PI * R / PAL.gap); for (let k = 0; k < n; k++) { const a = (k + 0.5) / n * 2 * Math.PI - Math.PI; put(R * Math.cos(a), R * Math.sin(a), -Math.sin(a), Math.cos(a), Math.abs(a) < g); } gate = [R * Math.cos(-g), R * Math.sin(-g), R * Math.cos(g), R * Math.sin(g)]; }
+    else if (P.arc) { const R = P.R, A = P.arc, n = Math.max(2, Math.round(R * A / PAL.gap)); for (let k = 0; k < n; k++) { const t = (k + 0.5) / n * A; put(R * Math.sin(t), bend * R * (1 - Math.cos(t)), Math.cos(t), bend * Math.sin(t)); } ends.push({ x: 0, z: 0, ox: -1, oz: 0 }, { x: R * Math.sin(A), z: bend * R * (1 - Math.cos(A)), ox: Math.cos(A), oz: bend * Math.sin(A) }); }
+    else { const L = P.len, n = Math.max(2, Math.round(L / PAL.gap)); for (let k = 0; k < n; k++) { const x = -L / 2 + (k + 0.5) * L / n; put(x, 0, 1, 0, P.gate && Math.abs(x) < P.gate / 2); } ends.push({ x: -L / 2, z: 0, ox: -1, oz: 0 }, { x: L / 2, z: 0, ox: 1, oz: 0 }); if (P.gate) gate = [-P.gate / 2, 0, P.gate / 2, 0]; }
+    return (_palC[key] = { logs, ends, gate });
+  }
+  const palW = (x, z, rot, lx, lz) => { const c = Math.cos(rot), s = Math.sin(rot); return [x + lx * c + lz * s, z - lx * s + lz * c]; };
+  /* the open ends of a placed palisade piece in the world: position and the direction leading away from it */
+  function palEnds(type, x, z, rot, bend) { const P = palPath(type, bend); if (!P) return []; const c = Math.cos(rot || 0), s = Math.sin(rot || 0); return P.ends.map(e => ({ x: x + e.x * c + e.z * s, z: z - e.x * s + e.z * c, ox: e.ox * c + e.oz * s, oz: -e.ox * s + e.oz * c })); }
+  /* a new piece continuing from an open end: its pivot and angle so that its first end sits on that end */
+  function palAttach(type, e, bend) { const P = palPath(type, bend), st = P.ends[0], rot = Math.atan2(-e.oz, e.ox), [px, pz] = palW(0, 0, rot, st.x, st.z); return { x: e.x - px, z: e.z - pz, rot }; }
   /* fd: how far the foundation reaches down below y0, so raised floors and walls are solid to the ground */
-  function pieceBoxes(type, x, z, rot, y0, fd, ext) { const L = pieceBoxes0(type, x, z, rot, ext); if (BUILDS[type] && BUILDS[type].shape === 'steps') return L; fd = fd > 0 ? fd : 0; for (const b of L) { if (b.lift) { b.y0 = (y0 || 0) + b.lift; continue; } if (!(y0 || fd)) continue; if (fd && b.kind !== 'bed' && !b.door) { b.y0 = (y0 || 0) - fd; b.h += fd; } else b.y0 = y0 || 0; } return L; }
+  function pieceBoxes(type, x, z, rot, y0, fd, ext) { const L = pieceBoxes0(type, x, z, rot, ext); if (BUILDS[type] && (BUILDS[type].shape === 'steps' || BUILDS[type].shape === 'pal')) return L; fd = fd > 0 ? fd : 0; for (const b of L) { if (b.lift) { b.y0 = (y0 || 0) + b.lift; continue; } if (!(y0 || fd)) continue; if (fd && b.kind !== 'bed' && !b.door) { b.y0 = (y0 || 0) - fd; b.h += fd; } else b.y0 = y0 || 0; } return L; }
   /* building level: pieces join the level of the building next to them; the foundation fills the gap down to the ground */
   const LEVEL = { up: 0.45, down: 2.2, join: 3.5 };
   function pieceLevel(type, x, z, rot, list) {
@@ -605,7 +629,7 @@
     const fp = footprint(type, x, z, rot); let lo = 1e9, hi = -1e9;
     for (const b of fp) for (let u = 0; u <= 1; u += 0.5) for (let v = 0; v <= 1; v += 0.5) { const h = terrainH(b.x0 + (b.x1 - b.x0) * u, b.z0 + (b.z1 - b.z0) * v); lo = Math.min(lo, h); hi = Math.max(hi, h); }
     let ref = null, bd = LEVEL.join;
-    for (const s of list || []) { const SB = BUILDS[s.type]; if (!SB || !SB.piece || SB.piece === 'plot' || s.y == null) continue; const d = Math.hypot(s.x - x, s.z - z); if (d < bd) { bd = d; ref = s; } }
+    for (const s of list || []) { const SB = BUILDS[s.type]; if (!SB || !SB.piece || SB.piece === 'plot' || SB.piece === 'pal' || s.y == null) continue; const d = Math.hypot(s.x - x, s.z - z); if (d < bd) { bd = d; ref = s; } }
     if (B.piece === 'roof') return { y: ref ? ref.y : hi, fd: 0, why: '' };
     if (lo < WL + 0.05) return { y: null, why: 'wet' };
     const y = ref ? ref.y : hi;
@@ -628,6 +652,8 @@
       for (let k = 1; k <= S.n; k++) { const a0 = -S.run / 2 + (k - 1) * STEP.run, a1 = a0 + STEP.run; L.push({ x0: -STEP.w / 2, x1: STEP.w / 2, z0: a0, z1: a1, h: S.top - k * STEP.rise + STEP.rise * 0.5 - base, y0: base, kind: 'floor' }); }
       // local z runs away from the floor; turn the steps to face out
       return rotBoxes(L.map(b => Object.assign(b, { z0: b.z0, z1: b.z1 })), x, z, rot).map(b => { b.y0 = base; return b; }); }
+    if (shp === 'pal') { const P = palPath(type, ext && ext.bend), c = Math.cos(rot), s = Math.sin(rot), ins = (ext && ext.ins) || 1, h = PAL.half;
+      return P.logs.map(l => { const wx = x + l.x * c + l.z * s, wz = z - l.x * s + l.z * c, nx = l.nx * c + l.nz * s, nz = -l.nx * s + l.nz * c, o = { x0: wx - h, x1: wx + h, z0: wz - h, z1: wz + h, y0: terrainH(wx, wz) - PAL.sink, h: (l.door ? PAL.gateH : PAL.h) + PAL.sink, kind: 'bigpal', inN: [+(nx * ins).toFixed(3), +(nz * ins).toFixed(3)] }; if (l.door) o.door = true; return o; }); }
     if (Math.abs(Math.sin(2 * rot)) > 0.02) { const L = pieceBoxes0(type, 0, 0, 0, ext); const R = rotBoxes(L, x, z, rot); if (ext && ext.ins && (shp === 'bigpal' || shp === 'bgate')) for (const b of R) b.inN = [+(ext.ins * Math.sin(rot)).toFixed(3), +(ext.ins * Math.cos(rot)).toFixed(3)]; return R; }
     const al = Math.abs(Math.sin(rot || 0)) < 0.5, H = GRID / 2;
     const seg = (a0, a1, t, h, kind, door) => { const o = al ? { x0: x + a0, x1: x + a1, z0: z - t, z1: z + t } : { x0: x - t, x1: x + t, z0: z + a0, z1: z + a1 }; o.h = h; o.kind = kind; if (door) o.door = true; return o; };
@@ -995,8 +1021,8 @@
     }
     return out;
   }
-  /* upkeep for one game day: a little for the tower itself, more for each thing built in its hex */
-  const TOWER_HP = 1500, UPKEEP_ITEMS = ['gold_coin', 'log', 'stone', 'fiber'];
+  /* upkeep for one payment (every real hour the server runs): a little for the tower itself, more for each thing built in its hex. The stash holds a day's worth */
+  const TOWER_HP = 1500, UPKEEP_ITEMS = ['gold_coin', 'log', 'stone', 'fiber'], UPKEEP_SEC = 3600, UPKEEP_STASH = 24;
   function upkeepFor(types) {
     const u = { gold_coin: 4, log: 0, stone: 0, fiber: 2 };
     for (const t of types) { const B = BUILDS[t]; if (!B || t === 'claim_tower' || t === 'guard_post') continue;
@@ -1380,7 +1406,7 @@
   const ABIL_KEYS = ['KeyZ', 'KeyX', 'KeyT', 'KeyY', 'KeyU'];
   /* ability slots: Z, then the race's two (X, T), then Y and U once Discipline stars open them; Z, Y and U hold skills from your stars */
   function abilSlots(p) { const r = RACES[(p && p.race) || 'human'] || RACES.human, sl = (p && p.slots) || []; const n = p ? starState(p).slots : 1; return [sl[0] || null, r.abil[0] || null, r.abil[1] || null, n > 1 ? sl[1] || null : null, n > 2 ? sl[2] || null : null]; }
-  const SHARED = { GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, UPKEEP_SEC, UPKEEP_STASH, PAL, palPath, palEnds, palAttach, edgeFloors, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

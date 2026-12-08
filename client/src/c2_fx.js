@@ -227,6 +227,7 @@ class Ragdoll {
   }
 }
 
+const GIB_LIFE = 90;   // seconds a severed head or limb stays before it is gone
 class Gib {
   constructor(sc) { this.scene = sc; this.rag = new Ragdoll(); this.segs = {}; this.cut = null; this.other = null; this.bleed = rand(1.5, 3); this.age = 0; this.pooled = false; }
   update(dt) {
@@ -239,7 +240,8 @@ class Gib {
   }
   sync() {
     const J = {}; for (const n in this.rag.pts) J[n] = this.rag.pts[n].p;
-    for (const s in this.segs) { const d = SEG_DEFS[s]; if (!J[d[0]] || !J[d[1]]) continue; segRef(s, J, null, _sr); orientTo(this.segs[s], J[d[0]], J[d[1]], _sr); }
+    const sink = this.age > GIB_LIFE - 5 ? (this.age - GIB_LIFE + 5) * 0.1 : 0;   // the last few seconds: sink into the ground
+    for (const s in this.segs) { const d = SEG_DEFS[s]; if (!J[d[0]] || !J[d[1]]) continue; segRef(s, J, null, _sr); orientTo(this.segs[s], J[d[0]], J[d[1]], _sr); if (sink) this.segs[s].position.y -= sink; }
   }
   dispose() { for (const s in this.segs) { this.scene.remove(this.segs[s]); disposeMerged(this.segs[s]); } this.segs = {}; }
 }

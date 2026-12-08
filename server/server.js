@@ -189,7 +189,7 @@ function start(opts = {}) {
         freshWorld((Math.random() * 1e9) | 0); return true;
       }
       S.setTerrain(S.genTerrain(d.seed)); terrainNav = null;
-      W.seed = d.seed; W.nightN = d.nightN || 0; W.time = d.time; W.dayLen = d.dayLen || 1200; W.nextId = d.nextId; W.rockGoal = d.rockGoal || 0; W.profiles = d.profiles || {}; W.progress = d.progress || {}; W.accounts = d.accounts || {};
+      W.seed = d.seed; W.nightN = d.nightN || 0; W.time = d.time; W.dayLen = d.dayLen || 1200; W.nextId = d.nextId; W.rockGoal = d.rockGoal || 0; W.profiles = d.profiles || {}; W.progress = d.progress || {}; W.accounts = d.accounts || {}; W.guilds = d.guilds || {}; GOF = null;
       for (const t of d.trees) { if (t.grow) { t.grow.t0 = W.clock - (t.grow.dur - t.grow.left); delete t.grow.left; } addTree(t); if (t.grow) GROWING.add(t); } for (const r of d.rocks) addRock(r);
       for (const i of d.items) { const it = spawnItem(i.type, i.x, i.y, i.z, 0, 0, 0, i.id, true, true); it.ry = i.ry || 0; if (i.wood) it.wood = i.wood; if (i.ttl) it.exp = W.clock + i.ttl; if (i.inv) { it.inv = i.inv; it.owner = i.owner; it.ownerName = i.ownerName; it.ownerFlagged = i.ownerFlagged; } if (i.type === 'bag') { it.life = BAG_LIFE; it.born = W.clock - (BAG_LIFE - Math.min(BAG_LIFE, i.left || BAG_LIFE)); } }
       if (d.plants) loadPlants(d.plants, true); else loadPlants(S.genWorld(W.seed).plants);

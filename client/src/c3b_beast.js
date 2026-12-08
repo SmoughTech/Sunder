@@ -14,11 +14,12 @@ const BEAST_DEF = {
   boar: { pred: 1, len: 0.95, bw: 0.22, bh: 0.29, back: 0.74, hipH: 0.6, legT: 0.07, legB: 0.045, uLeg: 0.28, lLeg: 0.3, neckL: 0.14, neckA: 0.2, neckR: 0.16, headL: 0.36, headR: 0.12, ear: [0.04, 0.07], tail: 'thin', tailL: 0.22, cols: [0x4a3a30, 0x3a2e26, 0x5a4a3e], belly: 0x5a4a40, hoof: 0x1a1614, stride: 1.0, lift: 0.07 },
   elk: { len: 1.55, bw: 0.26, bh: 0.33, back: 1.45, hipH: 1.28, legT: 0.08, legB: 0.045, uLeg: 0.66, lLeg: 0.7, neckL: 0.72, neckA: 1.0, neckR: 0.11, headL: 0.44, headR: 0.1, ear: [0.045, 0.15], tail: 'short', tailL: 0.12, cols: [0x6a4a30, 0x5a3e28, 0x7a5636], belly: 0xc8b090, hoof: 0x2a2420, antlers: true, stride: 1.9, lift: 0.14 },
   goat: { len: 0.72, bw: 0.14, bh: 0.18, back: 0.72, hipH: 0.64, legT: 0.045, legB: 0.026, uLeg: 0.32, lLeg: 0.34, neckL: 0.3, neckA: 1.0, neckR: 0.06, headL: 0.2, headR: 0.06, ear: [0.03, 0.07], tail: 'short', tailL: 0.08, cols: [0xe8e4dc, 0xc8c0b4, 0x9a8a78, 0x6a5a4a], belly: 0xf0ece4, hoof: 0x2a2420, stride: 1.1, lift: 0.1 },
-  lurker: { pred: 1, len: 1.7, bw: 0.25, bh: 0.15, back: 0.42, hipH: 0.4, legT: 0.07, legB: 0.05, uLeg: 0.16, lLeg: 0.18, neckL: 0.15, neckA: 0.05, neckR: 0.13, headL: 0.6, headR: 0.1, ear: [0.001, 0.001], tail: 'thin', tailL: 1.3, cols: [0x4a5a32, 0x3a4a2a, 0x5a6a3a], belly: 0x8a8a5a, hoof: 0x2a3020, paw: true, stride: 0.9, lift: 0.05 },
+  lurker: { pred: 1, len: 1.7, bw: 0.25, bh: 0.15, back: 0.42, hipH: 0.4, legT: 0.07, legB: 0.05, uLeg: 0.16, lLeg: 0.18, neckL: 0.15, neckA: 0.05, neckR: 0.13, headL: 0.6, headR: 0.14, ear: [0.001, 0.001], tail: 'thin', tailL: 1.3, cols: [0x4a5a32, 0x3a4a2a, 0x5a6a3a], belly: 0x8a8a5a, hoof: 0x2a3020, paw: true, stride: 0.9, lift: 0.05 },
   chicken: { bird: true, cols: [0xf0ece4, 0x9a5a2a, 0x6a4a2a, 0xd8c8a8], comb: 0xd02a1a, leg: 0xd8a830, stride: 0.3 }
 };
 const UNIT_CYL = {}; function unitCyl(rt, rb, n = 6) { const k = rt + '|' + rb + '|' + n; return UNIT_CYL[k] || (UNIT_CYL[k] = new THREE.CylinderGeometry(rt, rb, 1, n).translate(0, 0.5, 0)); }
-const _bA = new V3(), _bB = new V3(), _bM = new V3(), _bE = new V3(), _bP = new V3(), _bQ = new V3();
+const _bA = new V3(), _bB = new V3(), _bM = new V3(), _bE = new V3(), _bP = new V3(), _bQ = new V3(), _hd = new V3(), _hu = new V3(), _hp2 = new V3();
+const BEAST_HEAD = { wolf: 'canine', snow_wolf: 'canine', ash_hound: 'canine', fox: 'canine', bear: 'bear', lion: 'lion', boar: 'boar', horse: 'horse', deer: 'deer', elk: 'deer', goat: 'goat', rabbit: 'rabbit', lurker: 'croc' };
 function limb(mesh, a, b, ref) { orientTo(mesh, a, b, ref); mesh.scale.set(1, Math.max(0.001, a.distanceTo(b)), 1); }
 
 class Beast {
@@ -39,6 +40,7 @@ class Beast {
     if (D.bird) {
       this.body = add(new THREE.SphereGeometry(1, 10, 8), m); this.body.scale.set(0.12, 0.12, 0.16);
       this.headM = add(new THREE.SphereGeometry(0.058, 8, 6), m); this.beak = add(new THREE.ConeGeometry(0.018, 0.05, 5), this.M(0xe0a030)); this.comb = add(new THREE.BoxGeometry(0.012, 0.045, 0.06), this.M(D.comb));
+      { const ey = this.M(0x101010), wt = new THREE.Mesh(new THREE.SphereGeometry(1, 6, 5), this.M(D.comb)); wt.scale.set(0.012, 0.022, 0.012); wt.position.set(0, -0.045, 0.045); this.headM.add(wt); for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.009, 5, 4), ey); e.position.set(s * 0.045, 0.012, 0.028); this.headM.add(e); } }
       this.tailM = add(new THREE.ConeGeometry(0.07, 0.14, 5), m); this.wings = [-1, 1].map(() => { const w = add(new THREE.SphereGeometry(1, 6, 5), m); w.scale.set(0.025, 0.07, 0.11); return w; });
       this.legs = [-1, 1].map(side => ({ side, front: false, up: add(unitCyl(0.012, 0.012, 4), this.M(D.leg)), lo: add(unitCyl(0.009, 0.009, 4), this.M(D.leg)), off: side < 0 ? 0 : 0.5 }));
       return;
@@ -57,8 +59,57 @@ class Beast {
     this.legs = [];
     for (const front of [true, false]) for (const side of [-1, 1]) {
       const L = { front, side, up: add(unitCyl(D.legT * 0.8, D.legT, 6), lm), lo: add(unitCyl(D.legB, D.legB * 1.15, 6), lm), hoof: add(D.paw ? new THREE.SphereGeometry(D.legB * 1.5, 6, 5) : unitCyl(D.legB * 1.15, D.legB * 1.3, 6), hm) };
-      L.off = front ? (side < 0 ? 0 : 0.5) : (side < 0 ? 0.25 : 0.75); this.legs.push(L);
+      L.off = front ? (side < 0 ? 0 : 0.5) : (side < 0 ? 0.25 : 0.75); L.ham = add(new THREE.SphereGeometry(0.5, 8, 6).translate(0, 0.2, 0), m); this.legs.push(L);   // the muscled top of each leg
     }
+    this.buildHead(col);
+  }
+  /* a proper head for each kind of animal, built in head space (origin where the neck meets the skull, +z along the head, +y up) and posed each frame */
+  buildHead(col) {
+    const D = this.D, sp = this.sp, kind = BEAST_HEAD[sp]; if (!kind) return; const R = D.headR, L = D.headL, h = this.headG = new THREE.Group(); this.root.add(h);
+    const m = this.mat, dark = this.M(0x141010), bel = this.M(D.belly || col), horn = this.M(0xd8ccb0), pink = this.M(0xc88078);
+    const S = (mt, x, y, z, sx, sy, sz, n) => { const o = new THREE.Mesh(new THREE.SphereGeometry(1, n || 9, n ? Math.max(5, n - 2) : 7), mt); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; h.add(o); return o; };
+    const C = (mt, r, len, x, y, z, rx, ry, rz, n) => { const o = new THREE.Mesh(new THREE.ConeGeometry(r, len, n || 5), mt); o.position.set(x, y, z); o.rotation.set(rx || 0, ry || 0, rz || 0); o.castShadow = true; h.add(o); return o; };
+    const eyes = (x, y, z, r, mt) => { for (const s of [-1, 1]) S(mt || dark, s * x, y, z, r, r, r * 0.8, 6); };
+    this.headM.visible = false; if (this.muzzle) this.muzzle.visible = false; for (const e of this.ears) e.visible = false;
+    if (kind === 'canine') {   // a wolf's or fox's long tapered muzzle, black nose, pointed ears, a ruff at the throat
+      S(m, 0, 0.02, R * 0.55, R * 1.0, R * 0.92, R * 1.05); S(m, 0, -R * 0.18, R + L * 0.32, R * 0.48, R * 0.42, L * 0.42); S(bel, 0, -R * 0.42, R + L * 0.25, R * 0.42, R * 0.2, L * 0.36);
+      S(dark, 0, -R * 0.08, R + L * 0.72, R * 0.17, R * 0.14, R * 0.14, 6); eyes(R * 0.48, R * 0.3, R * 1.08, R * 0.13, sp === 'ash_hound' ? new THREE.MeshBasicMaterial({ color: 0xff6a1a }) : dark);
+      for (const s of [-1, 1]) C(m, D.ear[0] * 1.3, D.ear[1] * (sp === 'fox' ? 1.5 : 1.2), s * R * 0.55, R * 0.95, R * 0.25, -0.25, 0, -s * 0.3, 4);
+      if (sp !== 'fox') S(m, 0, -R * 0.3, -R * 0.1, R * 1.3, R * 1.15, R * 0.9);   // ruff
+    } else if (kind === 'bear') {   // a big round head, a short pale snout, round ears
+      S(m, 0, 0.02, R * 0.6, R * 1.12, R * 1.0, R * 1.05); S(bel, 0, -R * 0.2, R * 1.45, R * 0.55, R * 0.45, R * 0.6); S(dark, 0, -R * 0.05, R * 2.0, R * 0.2, R * 0.15, R * 0.12, 6);
+      eyes(R * 0.48, R * 0.28, R * 1.35, R * 0.1); for (const s of [-1, 1]) S(m, s * R * 0.72, R * 0.88, R * 0.3, R * 0.26, R * 0.26, R * 0.14, 7);
+    } else if (kind === 'lion') {   // a cat's face; males wear a great mane
+      S(m, 0, 0, R * 0.6, R * 1.2, R * 1.1, R * 1.1); S(bel, 0, -R * 0.3, R * 1.45, R * 0.62, R * 0.48, R * 0.52); S(this.M(0x6a3a2a), 0, -R * 0.05, R * 1.92, R * 0.2, R * 0.15, R * 0.12, 6);
+      eyes(R * 0.5, R * 0.3, R * 1.5, R * 0.12, this.M(0xc8a030)); for (const s of [-1, 1]) S(m, s * R * 0.62, R * 0.82, R * 0.25, R * 0.22, R * 0.24, R * 0.1, 7);
+      if (this.seed % 2 === 0) S(this.M(0x6a4020), 0, -R * 0.1, R * 0.05, R * 1.75, R * 1.75, R * 1.0, 10);
+    } else if (kind === 'boar') {   // a long wedge head ending in a flat pink snout, curling tusks, small eyes
+      S(m, 0, 0, L * 0.42, R * 0.95, R * 1.05, L * 0.55); const sn = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.5, R * 0.55, R * 0.25, 10), pink); sn.rotation.x = Math.PI / 2; sn.position.set(0, -R * 0.15, L * 0.95); h.add(sn);
+      for (const s of [-1, 1]) { S(dark, s * R * 0.17, -R * 0.15, L * 1.08, R * 0.08, R * 0.1, R * 0.03, 5); C(horn, R * 0.11, R * 0.55, s * R * 0.42, -R * 0.15, L * 0.78, -0.4, 0, s * 0.9, 5); C(m, D.ear[0] * 1.2, D.ear[1] * 1.2, s * R * 0.55, R * 0.85, L * 0.08, -0.6, 0, -s * 0.4, 4); }
+      eyes(R * 0.62, R * 0.35, L * 0.48, R * 0.09);
+    } else if (kind === 'horse' || kind === 'deer' || kind === 'goat') {   // a long grazer's head: broad brow, tapering muzzle, nostrils, eyes on the sides, tall ears
+      const big = kind === 'horse'; S(m, 0, 0, L * 0.22, R * 1.0, R * 1.15, R * 1.25); S(m, 0, -R * 0.05, L * 0.62, R * 0.78, R * 0.85, L * 0.42); S(kind === 'horse' ? this.M(0x3a2e28) : dark, 0, -R * 0.15, L * 0.98, R * 0.62, R * 0.6, R * 0.4, 7);
+      for (const s of [-1, 1]) S(dark, s * R * 0.32, -R * 0.12, L * 1.08, R * 0.12, R * 0.14, R * 0.06, 5);
+      eyes(R * 0.85, R * 0.45, L * 0.25, R * 0.16); for (const s of [-1, 1]) C(m, D.ear[0] * 1.1, D.ear[1] * (kind === 'deer' ? 1.3 : 1.1), s * R * 0.5, R * 1.05, L * 0.02, -0.35, 0, -s * (kind === 'deer' ? 0.7 : 0.25), 4);
+      if (big && D.mane) S(this.M(D.mane), 0, R * 0.95, L * 0.18, R * 0.35, R * 0.3, R * 0.6, 6);   // forelock
+      if (kind === 'goat') { for (const s of [-1, 1]) { C(horn, R * 0.22, R * 1.4, s * R * 0.35, R * 1.25, -R * 0.15, -1.2, 0, -s * 0.2, 6); C(horn, R * 0.12, R * 1.0, s * R * 0.42, R * 1.45, -R * 1.0, -2.3, 0, -s * 0.25, 5); } C(this.M(0x8a7a6a), R * 0.2, R * 0.9, 0, -R * 0.95, L * 0.65, Math.PI + 0.3, 0, 0, 5); }
+      if (sp === 'elk') S(this.M(0x3a2a1a), 0, -R * 0.9, L * 0.15, R * 0.5, R * 0.7, R * 0.6, 7);   // dewlap
+    } else if (kind === 'rabbit') {   // a round head, long upright ears, big dark eyes, a pink nose
+      S(m, 0, 0, R * 0.6, R * 1.0, R * 0.95, R * 1.1); S(bel, 0, -R * 0.3, R * 1.35, R * 0.45, R * 0.35, R * 0.4); S(pink, 0, -R * 0.1, R * 1.62, R * 0.14, R * 0.1, R * 0.08, 5);
+      eyes(R * 0.62, R * 0.28, R * 1.05, R * 0.2); for (const s of [-1, 1]) { const e = S(m, s * R * 0.35, R * 0.8 + D.ear[1] * 0.45, R * 0.25, D.ear[0] * 1.1, D.ear[1] * 0.55, D.ear[0] * 0.5, 7); e.rotation.z = -s * 0.15; S(pink, s * R * 0.35, R * 0.8 + D.ear[1] * 0.45, R * 0.25 + D.ear[0] * 0.35, D.ear[0] * 0.6, D.ear[1] * 0.42, D.ear[0] * 0.2, 6).rotation.z = -s * 0.15; }
+    } else if (kind === 'croc') {   // a long flat jaw lined with teeth, eyes and nostrils riding on top
+      S(m, 0, 0, R * 0.6, R * 1.15, R * 0.8, R * 1.0); S(m, 0, -R * 0.1, R + L * 0.42, R * 0.75, R * 0.42, L * 0.55); S(bel, 0, -R * 0.42, R + L * 0.38, R * 0.68, R * 0.14, L * 0.5);
+      for (const s of [-1, 1]) { S(m, s * R * 0.55, R * 0.55, R * 0.8, R * 0.3, R * 0.3, R * 0.3, 6); S(this.M(0xd8c030), s * R * 0.62, R * 0.62, R * 0.95, R * 0.14, R * 0.14, R * 0.1, 5); for (let i = 0; i < 6; i++) C(horn, R * 0.06, R * 0.22, s * R * 0.62, -R * 0.32, R + L * (0.05 + i * 0.15), Math.PI, 0, 0, 3); S(dark, s * R * 0.2, R * 0.12, R + L * 0.95, R * 0.08, R * 0.06, R * 0.06, 5); }
+    }
+    // body touches: a bear's shoulder hump, a boar's bristle ridge, scutes down a lurker's back, a fox's white tail tip and bushy brushes
+    if (sp === 'bear') { this.hump = new THREE.Mesh(new THREE.SphereGeometry(1, 9, 7), m); this.hump.scale.set(D.bw * 0.75, D.bh * 0.6, D.len * 0.22); this.root.add(this.hump); }
+    if (sp === 'boar' || kind === 'croc') { this.ridge = []; for (let i = 0; i < (kind === 'croc' ? 9 : 7); i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(kind === 'croc' ? 0.035 : 0.025, kind === 'croc' ? 0.07 : 0.1, 4), kind === 'croc' ? this.M(0x2a3a1a) : this.M(0x1a1412)); this.root.add(c); this.ridge.push(c); } }
+    if (D.tail === 'hair' && kind === 'canine') { this.brush = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 6).translate(0, 0.5, 0), sp === 'ash_hound' ? m : this.M(D.mane || col)); this.root.add(this.brush); this.tailM.visible = false; if (sp === 'fox') { this.tip = new THREE.Mesh(new THREE.SphereGeometry(1, 7, 5), this.M(0xf4f0ea)); this.root.add(this.tip); } }
+  }
+  poseHead(B, E, cy, pitch) {
+    const h = this.headG; if (h) { _hd.subVectors(E, B).normalize(); _hu.set(0, 1, 0).addScaledVector(_hd, -_hd.y).normalize(); orientTo(h, B, _hp2.copy(B).add(_hu), _hd); }
+    const D = this.D; if (this.hump) { this.hump.position.set(0, cy + D.bh * 0.72, D.len * 0.22); this.hump.rotation.set(-pitch, 0, 0); }
+    if (this.ridge) this.ridge.forEach((c, i) => { const t = i / (this.ridge.length - 1), z = D.len * (0.32 - t * 0.7); c.position.set(0, cy + D.bh * Math.sqrt(Math.max(0, 1 - Math.pow(z / (D.len / 2), 2))) * 0.98, z); c.rotation.set(-0.3 - pitch, 0, 0); });
   }
   /* world-space saddle point and forward for riders */
   saddle(out) { const D = this.D; this.root.updateMatrixWorld(); return this.root.localToWorld(out.set(0, D.back + D.bh + 0.13 + this.y, -0.06)); }
@@ -113,7 +164,7 @@ class Beast {
       if (this.sleeping) _bE.set(L.side * D.bw * 0.8, D.legB, zf + (L.front ? 0.25 : -0.1));
       _bP.set(0, 0.2, L.front ? 1 : -1);
       ik2(_bA, _bE, D.uLeg, D.lLeg, _bP, _bM, _bB);
-      limb(L.up, _bA, _bM, _bP); limb(L.lo, _bM, _bB, _bP);
+      limb(L.up, _bA, _bM, _bP); limb(L.lo, _bM, _bB, _bP); if (L.ham) { limb(L.ham, _bA, _bM, _bP); L.ham.scale.x = D.legT * (L.front ? 2.6 : 3.2); L.ham.scale.z = D.legT * (L.front ? 3.0 : 3.8); L.ham.scale.y *= 0.72; }
       if (L.hoof) { if (D.paw) L.hoof.position.copy(_bB); else { _bE.copy(_bB); _bE.y -= D.legB * 1.2; limb(L.hoof, _bE, _bB, _bP); } }
       if (i === 0) { this._fl = (this._fl || new V3()).copy(_bB); this._sh = (this._sh || new V3()).copy(_bA); } if (i === 2) { this._hl = (this._hl || new V3()).copy(_bB); this._hp = (this._hp || new V3()).copy(_bA); }
     });
@@ -128,7 +179,7 @@ class Beast {
     _bE.set(0, _bB.y + Math.sin(ha) * D.headL, _bB.z + Math.cos(ha) * D.headL);
     if (D.paw) { this.headM.position.lerpVectors(_bB, _bE, 0.4); this.muzzle.position.lerpVectors(_bB, _bE, 0.95); this.muzzle.position.y -= D.headR * 0.25; }
     else limb(this.headM, _bB, _bE, _bP.set(0, 1, 0));
-    this._head = (this._head || new V3()).copy(_bE);
+    this._head = (this._head || new V3()).copy(_bE); this.poseHead(_bB, _bE, cy, pitch);
     const eb = D.paw ? this.headM.position : _bB;
     this.ears.forEach((e, i) => { const s = i ? 1 : -1; e.position.set(s * D.headR * 0.6, eb.y + D.headR * (D.paw ? 0.85 : 0.9) + D.ear[1] * 0.3, eb.z + (D.paw ? 0 : 0.02)); e.rotation.set(this.sp === 'rabbit' ? -0.25 - this.graze * 0.6 : -0.2, 0, s * (this.sp === 'rabbit' ? 0.12 : 0.35)); });
     if (this.antl) { const b = _bB, pts = [[0, 0, 0, 0.12, 0.2, -0.05], [0.12, 0.2, -0.05, 0.2, 0.36, -0.12], [0.12, 0.2, -0.05, 0.08, 0.32, 0.06]]; let i = 0; for (const s of [-1, 1]) for (const p of pts) { _bA.set(b.x + s * (0.04 + p[0]), b.y + 0.05 + p[1], b.z + p[2]); _bM.set(b.x + s * (0.04 + p[3]), b.y + 0.05 + p[4], b.z + p[5]); limb(this.antl[i++], _bA, _bM, _bP.set(0, 0, 1)); } }
@@ -136,7 +187,8 @@ class Beast {
     const sway = Math.sin(G.time * (this.sp === 'lion' ? 1.6 : 2.4) + this.seed) * 0.25;
     _bA.set(0, cy + D.bh * 0.45, -D.len * 0.48);
     if (D.tail === 'puff') this.tailM.position.copy(_bA).add(_bB.set(0, 0, -0.01));
-    else { const droop = D.tail === 'thin' ? 0.55 : D.tail === 'hair' ? 1.1 : 0.2; _bB.set(sway * D.tailL * 0.5, _bA.y - Math.sin(droop) * D.tailL + gal * 0.25, _bA.z - Math.cos(droop) * D.tailL * 0.9); limb(this.tailM, _bA, _bB, _bP.set(0, 0, 1)); if (this.tuft) this.tuft.position.copy(_bB); }
+    else { const droop = D.tail === 'thin' ? 0.55 : D.tail === 'hair' ? 1.1 : 0.2; _bB.set(sway * D.tailL * 0.5, _bA.y - Math.sin(droop) * D.tailL + gal * 0.25, _bA.z - Math.cos(droop) * D.tailL * 0.9); limb(this.tailM, _bA, _bB, _bP.set(0, 0, 1)); if (this.tuft) this.tuft.position.copy(_bB);
+      if (this.brush) { limb(this.brush, _bA, _bB, _bP.set(0, 0, 1)); const w = this.sp === 'fox' ? 0.13 : 0.11; this.brush.scale.x = this.brush.scale.z = w * (this.D.len / 1.0) * (this.sp === 'fox' ? 1.6 : 1); if (this.tip) { this.tip.position.copy(_bB); this.tip.scale.setScalar(0.05); } } }
     this.syncJ();
   }
   poseBird(sp, ph, mv) {

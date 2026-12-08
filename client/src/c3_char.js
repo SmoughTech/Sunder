@@ -73,7 +73,7 @@ class Character {
   /* a centaur's lower body is a real horse body that walks under the human torso */
   makeHorse() {
     const h = this.horse = new Beast({ sp: 'horse', seed: this.id * 7919 + 3, pos: this.pos.clone(), yaw: this.yaw, scene: this.scene });
-    for (const m of [h.neckM, h.headM, h.maneM, h.muzzle, ...(h.ears || [])]) if (m) m.visible = false;
+    for (const m of [h.neckM, h.headM, h.maneM, h.muzzle, h.headG, ...(h.ears || [])]) if (m) m.visible = false;
   }
   /* horse armor: the second body piece covers the horse's barrel, leg pieces wrap the front and hind legs */
   dressHorse() {

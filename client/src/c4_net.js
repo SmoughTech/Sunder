@@ -812,6 +812,29 @@ function onMsg(m) {
 /* ---------- day / night ---------- */
 const DAY = { sky: new THREE.Color(0x93a7b2), dusk: new THREE.Color(0x7a5848), night: new THREE.Color(0x0b111c), sunW: new THREE.Color(0xfff1dc), sunO: new THREE.Color(0xffa060), moon: new THREE.Color(0x8aa0d0), tmp: new THREE.Color() };
 function timeOfDay() { return (Net.time + (performance.now() / 1000 - Net.timeAt) * 24 / Net.dayLen) % 24; }
+/* the moon on the water: a pale glade of glittering streaks where the moonlight reflects toward the camera (the water's own highlight is softened at night) */
+const MoonGlint = {
+  mesh: null, frames: [], t: 0, f: 0,
+  frame(seed) { const c = document.createElement('canvas'); c.width = 128; c.height = 256; const g = c.getContext('2d'); let r = seed;
+    const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+    const core = g.createRadialGradient(64, 128, 2, 64, 128, 60); core.addColorStop(0, 'rgba(235,240,255,0.55)'); core.addColorStop(1, 'rgba(235,240,255,0)'); g.save(); g.translate(64, 128); g.scale(0.55, 2.0); g.translate(-64, -128); g.fillStyle = core; g.fillRect(0, 0, 128, 256); g.restore();
+    for (let i = 0; i < 70; i++) { const v = (rnd() + rnd() + rnd()) / 3, y = v * 256, fall = Math.exp(-Math.pow((y - 128) / 70, 2)), w = (6 + rnd() * 26) * (0.4 + fall), x = 64 + (rnd() - 0.5) * 60 * (0.3 + fall) - w / 2;
+      g.fillStyle = `rgba(240,244,255,${(0.25 + rnd() * 0.6) * fall})`; g.fillRect(x, y, w, 1 + rnd() * 1.6); }
+    const t = new THREE.CanvasTexture(c); return t; },
+  update(dt) {
+    const night = G.night || 0, me0 = me(); if (!this.mesh) { if (night < 0.05) return; for (let i = 0; i < 4; i++) this.frames.push(this.frame(1234 + i * 977));
+      this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: this.frames[0], transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 })); this.mesh.renderOrder = 3; scene.add(this.mesh); }
+    const indoors = me0 && me0.pos.x > SH.DUN.x, on = night > 0.05 && !indoors; this.mesh.visible = on; if (!on) return;
+    // the spot on the water where the moon's light bounces up into the camera
+    const L = _mg.copy(sun.position).sub(sun.target.position).normalize(); if (L.y <= 0.05) { this.mesh.visible = false; return; }
+    const C = camera.position;
+    const vx = -L.x, vz = -L.z, k = (C.y - SH.WL) / L.y, X = C.x - vx * k, Z = C.z - vz * k;   // camera minus the mirrored light direction, down to the water
+    const hx = C.x - X, hz = C.z - Z, hl = Math.hypot(hx, hz) || 1; this.mesh.position.set(X + hx / hl * 2.5, SH.WL + 0.02, Z + hz / hl * 2.5); this.mesh.rotation.y = Math.atan2(hx, hz); this.mesh.scale.set(2.6, 1, 9);
+    this.t += dt; if (this.t > 0.22) { this.t = 0; this.f = (this.f + 1) % this.frames.length; this.mesh.material.map = this.frames[this.f]; }
+    this.mesh.material.opacity = 0.75 * clamp((night - 0.05) * 2, 0, 1);
+  }
+};
+const _mg = new V3();
 function applyDayNight() {
   const h = timeOfDay(); const a = (h - 6) / 12 * Math.PI; const el = Math.sin(a);
   const day = clamp(el * 3 + 0.3, 0, 1); G.night = 1 - day;
@@ -821,6 +844,7 @@ function applyDayNight() {
   const T = G.camTarget;
   if (el > -0.05) { sun.color.copy(DAY.sunO).lerp(DAY.sunW, clamp(el * 2.5, 0, 1)); sun.intensity = clamp(el * 2.2, 0.05, 1.1); sun.position.set(T.x + Math.cos(a) * 14, T.y + Math.max(2, el * 20), T.z + 6); }
   else { sun.color.copy(DAY.moon); sun.intensity = 0.24; sun.position.set(T.x - 8, T.y + 16, T.z - 4); }
+  if (World.water) World.water.material.roughness = 0.15 + 0.5 * clamp((1 - day) * 1.5, 0, 1);   // no sun-like glare disc at night: the moon glade does the shining
   sun.target.position.set(T.x, T.y, T.z);
   hemi.intensity = 0.15 + 0.6 * day; hemi.color.setHex(day > 0.3 ? 0xdfe8ff : 0x6a7aa8); hemi.groundColor.setHex(day > 0.3 ? 0x3a3020 : 0x151520);
   { const c = me(); if (c && c.pos.x > SH.DUN.x) { const dk = Dungeons.twistAt && Dungeons.twistAt(c.pos.x) === 'dark'; scene.background.setHex(0x050405); scene.fog.color.setHex(0x050405); sun.intensity = dk ? 0.02 : 0.12; sun.color.setHex(0x8a90b0); hemi.intensity = dk ? 0.05 : 0.22; hemi.color.setHex(0x6a6a80); hemi.groundColor.setHex(0x1a1410); G.night = 1; } }

@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 50;
+  const PROTOCOL = 51;
   const INV_SIZE = 24;
   const HALF = 500;           // world is 1000 x 1000 m
   const TC = { x: -380, z: 380 };   // the starter town, in the south-west corner
@@ -153,7 +153,8 @@
     const B = BUILDS[type]; if (!B) return null; const boxes = footprint(type, x, z, rot);
     let lo = 1e9, hi = -1e9;
     for (const b of boxes) for (const [px, pz] of [[b.x0, b.z0], [b.x1, b.z0], [b.x0, b.z1], [b.x1, b.z1], [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2]]) { const h = terrainH(px, pz); lo = Math.min(lo, h); hi = Math.max(hi, h); }
-    if (lo < WL + 0.05) return null; if (hi - lo > (B.piece === 'roof' ? 99 : 0.55)) return null; return +hi.toFixed(2);
+    if (lo < WL + 0.05) return null; if (B.piece === 'tower') return hi - lo > 1.2 ? null : +lo.toFixed(2);   // a tower's posts go into the slope
+    if (hi - lo > (B.piece === 'roof' ? 99 : 0.55)) return null; return +hi.toFixed(2);
   }
 
   /* Main-hand weapons/tools: combat stats (server) — visuals live in the client */
@@ -484,6 +485,7 @@
     log_fence: { name: 'Fence', needs: { branch: 4, log: 1 }, r: 1.2, h: 1.05, piece: 'edge', shape: 'fence', desc: 'Keeps animals in. People can climb over.' },
     log_gate: { name: 'Fence Gate', needs: { plank: 3, branch: 3 }, r: 1.2, h: 1.05, piece: 'edge', shape: 'gate', desc: 'A gate for your fence. F opens and closes it.' },
     claim_tower: { name: 'Watchtower', needs: { log: 6, stone: 20, branch: 12, fiber: 16 }, r: 1.4, h: 6, piece: 'tower', hidden: true, desc: 'A ruined watchtower. Rebuild it to claim this stretch of land: only you and your party can build in its hex while it stands and its upkeep is paid.' },
+    lookout: { name: 'Lookout Tower', needs: { log: 6, plank: 12, branch: 8, fiber: 6 }, r: 1.1, h: 5.4, piece: 'tower', desc: 'A timber tower with a railed platform at 4.2 m, high enough to shoot down over palisade walls. Climb its ladder (jump at the ladder side) and press F at the top to climb back down.' },
     guard_post: { name: 'Guard Post', needs: { log: 4, plank: 10, iron_bar: 3 }, r: 1.3, h: 4.8, piece: 'tower', hidden: true, desc: 'A town watchtower. Guards come from it while it stands.' },
     guildstone: { name: 'Guildstone', needs: { stone: 30, plank: 4, fiber: 8 }, r: 0.6, h: 2.4, desc: 'Founds and keeps a guild: a lasting party that stays together while members are offline. Build it on land you hold (your watchtower\'s hex or a fort you lead), then press F at it to found the guild. Others apply here, and the guild is managed here. One per player.' },
     town_banner: { name: 'Settlement Banner', needs: { plank: 2, branch: 4, fiber: 6 }, r: 0.35, h: 3.2, desc: 'Founds your settlement. Settlers move in when there are free bedrooms within 30 m of it (each a small house of its own: at least 2×2 floor squares, four walls with a door, a roof over every square, one bed and a piece of furniture). One per player.' },
@@ -571,7 +573,7 @@
   /* climbing and standing on things. Boxes: {x0,z0,x1,z1,h,kind}; circles: {x,z,r,top,standR} */
   const CLIMB = { minH: 0.45, maxH: 2.7, reach: 0.62, step: 0.32 };
   const cl01 = (v, a, b) => v < a ? a : v > b ? b : v;
-  function climbMode(b) { return (b.kind === 'palisade' || b.kind === 'fence' || b.kind === 'bigpal') ? 'over' : (b.kind === 'prop' || b.kind === 'roof' || b.kind === 'stall' || b.kind === 'well' || b.kind === 'floor' || b.kind === 'bed') ? 'top' : null; }
+  function climbMode(b) { return (b.kind === 'palisade' || b.kind === 'fence' || b.kind === 'bigpal') ? 'over' : (b.kind === 'prop' || b.kind === 'roof' || b.kind === 'stall' || b.kind === 'well' || b.kind === 'floor' || b.kind === 'bed' || b.kind === 'deck') ? 'top' : null; }
   /* building pieces on a 2.4 m grid */
   const GRID = 2.4, WALL_H = 2.6, WALL_T = 0.3;
   /* storage capacity: most stores count items, chests count stacks */
@@ -679,6 +681,7 @@
       return rotBoxes(L.map(b => Object.assign(b, { z0: b.z0, z1: b.z1 })), x, z, rot).map(b => { b.y0 = base; return b; }); }
     if (shp === 'pal') { const P = palPath(type, ext && ext.bend), c = Math.cos(rot), s = Math.sin(rot), ins = (ext && ext.ins) || 1, h = PAL.half;
       return P.logs.map(l => { const wx = x + l.x * c + l.z * s, wz = z - l.x * s + l.z * c, nx = l.nx * c + l.nz * s, nz = -l.nx * s + l.nz * c, o = { x0: wx - h, x1: wx + h, z0: wz - h, z1: wz + h, y0: terrainH(wx, wz) - PAL.sink, h: (l.door ? PAL.gateH : PAL.h) + PAL.sink, kind: 'bigpal', inN: [+(nx * ins).toFixed(3), +(nz * ins).toFixed(3)] }; if (l.door) o.door = true; return o; }); }
+    if (TOWERS[type]) return towerBoxes(type, x, z, rot);   // towers turn in quarter steps and lay out their own boxes
     if (Math.abs(Math.sin(2 * rot)) > 0.02) { const L = pieceBoxes0(type, 0, 0, 0, ext); const R = rotBoxes(L, x, z, rot); if (ext && ext.ins && (shp === 'bigpal' || shp === 'bgate')) for (const b of R) b.inN = [+(ext.ins * Math.sin(rot)).toFixed(3), +(ext.ins * Math.cos(rot)).toFixed(3)]; return R; }
     const al = Math.abs(Math.sin(rot || 0)) < 0.5, H = GRID / 2;
     const seg = (a0, a1, t, h, kind, door) => { const o = al ? { x0: x + a0, x1: x + a1, z0: z - t, z1: z + t } : { x0: x - t, x1: x + t, z0: z + a0, z1: z + a1 }; o.h = h; o.kind = kind; if (door) o.door = true; return o; };
@@ -692,7 +695,7 @@
       case 'floor': return [{ x0: x - H, x1: x + H, z0: z - H, z1: z + H, h: 0.22, kind: 'floor' }];
       case 'roof': return [{ x0: x - 1.31, x1: x + 1.31, z0: z - 1.31, z1: z + 1.31, h: 0.3, kind: 'roof', lift: WALL_H, high: true }];
       case 'guard_post': return [{ x0: x - 1.1, x1: x + 1.1, z0: z - 1.1, z1: z + 1.1, h: 4.8, kind: 'post' }];
-      case 'claim_tower': return [{ x0: x - 1.25, x1: x + 1.25, z0: z - 1.25, z1: z + 1.25, h: 6, kind: 'post' }];
+      case 'claim_tower': case 'lookout': return towerBoxes(type, x, z, rot);
       case 'bed': return [al ? { x0: x - 0.5, x1: x + 0.5, z0: z - 1.05, z1: z + 1.05, h: 0.5, kind: 'bed' } : { x0: x - 1.05, x1: x + 1.05, z0: z - 0.5, z1: z + 0.5, h: 0.5, kind: 'bed' }];
     }
     return [];
@@ -808,13 +811,14 @@
         d = cd - o.r; if (d > CLIMB.reach) continue; dx = cx / cd; dz = cz / cd; ex = o.x - dx * o.r; ez = o.z - dz * o.r; depth = o.r * 2;
       }
       if (o.inN && dx * o.inN[0] + dz * o.inN[1] > 0) continue;   // a tall palisade can only be climbed from its inside
-      const dh = top - y; if (dh < CLIMB.minH || dh > CLIMB.maxH + (o.kind === 'roof' ? 0.45 : 0) + (o.kind === 'bigpal' ? 2.2 : 0)) continue;
+      if (o.ladN && (dx * o.ladN[0] + dz * o.ladN[1] > -0.7 || (dx ? Math.abs(z - (o.z0 + o.z1) / 2) : Math.abs(x - (o.x0 + o.x1) / 2)) > 0.75)) continue;   // a tower only by its ladder
+      const dh = top - y; if (dh < CLIMB.minH || dh > (o.climbH || CLIMB.maxH + (o.kind === 'roof' ? 0.45 : 0) + (o.kind === 'bigpal' ? 2.2 : 0))) continue;
       if (dx * fx + dz * fz < 0.5) continue;
       let x1, z1, y1;
       if (mode === 'over') { x1 = ex + dx * (depth + 0.5); z1 = ez + dz * (depth + 0.5); y1 = freeAt ? freeAt(x1, z1) : 0; if (y1 === null) continue; }
       else if (o.x0 !== undefined) {
         const inset = Math.min(0.45, depth / 2); x1 = ex + dx * inset; z1 = ez + dz * inset;
-        if (dx) { z1 = latC[1] - latC[0] < 0.4 ? (latC[0] + latC[1]) / 2 : cl01(z1, latC[0] + 0.2, latC[1] - 0.2); } else { x1 = latC[1] - latC[0] < 0.4 ? (latC[0] + latC[1]) / 2 : cl01(x1, latC[0] + 0.2, latC[1] - 0.2); }
+        if (dx) { z1 = latC[1] - latC[0] < 0.4 || o.ladN ? (latC[0] + latC[1]) / 2 : cl01(z1, latC[0] + 0.2, latC[1] - 0.2); } else { x1 = latC[1] - latC[0] < 0.4 || o.ladN ? (latC[0] + latC[1]) / 2 : cl01(x1, latC[0] + 0.2, latC[1] - 0.2); }
         y1 = top;
       } else { x1 = o.x - dx * Math.min(o.standR * 0.5, 0.3); z1 = o.z - dz * Math.min(o.standR * 0.5, 0.3); y1 = top; }
       if (mode === 'over' && y1 !== null && o.x0 !== undefined) { const gt = terrainH(x1, z1); if (gt > y1) y1 = gt; }
@@ -834,6 +838,12 @@
   const easeIO = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
   /* feet position along a climb, u in 0..1 */
   function climbPath(cl, u) {
+    if (cl.mode === 'down') {   // off the deck, down the ladder outside, and a step back from its foot
+      const ox = cl.ex + cl.dx * 0.32, oz = cl.ez + cl.dz * 0.32;
+      if (u < 0.2) { const k = easeIO(u / 0.2); return { x: cl.x0 + (ox - cl.x0) * k, z: cl.z0 + (oz - cl.z0) * k, y: cl.y0 - 0.25 * k }; }
+      if (u < 0.9) { const k = (u - 0.2) / 0.7; return { x: ox, z: oz, y: cl.y0 - 0.25 + (cl.y1 - cl.y0 + 0.25) * k }; }
+      const k = easeIO((u - 0.9) / 0.1); return { x: ox + (cl.x1 - ox) * k, z: oz + (cl.z1 - oz) * k, y: cl.y1 };
+    }
     const hx = cl.ex - cl.dx * 0.32, hz = cl.ez - cl.dz * 0.32, hy = Math.max(cl.y0, cl.top - 0.8);
     if (u < 0.5) { const k = easeIO(u / 0.5), kk = Math.min(1, u / 0.18); return { x: cl.x0 + (hx - cl.x0) * kk, z: cl.z0 + (hz - cl.z0) * kk, y: cl.y0 + (hy - cl.y0) * k }; }
     const mx = cl.ex + cl.dx * 0.15, mz = cl.ez + cl.dz * 0.15;
@@ -1053,8 +1063,23 @@
   function upkeepPay(stash, up) {
     const take = {}; let gold = up.gold_coin || 0; const short = {};
     for (const k in up) { if (k === 'gold_coin' || !(up[k] > 0)) continue; const have = stash[k] || 0, use = Math.min(have, up[k]); if (use) take[k] = use; if (use < up[k]) { short[k] = up[k] - use; gold += short[k] * (UPKEEP_GOLD[k] || 1); } }
-    if ((stash.gold_coin || 0) < gold) return { ok: false, short, gold };
-    if (gold) take.gold_coin = gold; return { ok: true, take, short, gold };
+    const g = stash.gold_coin || 0, sv = stash.silver_coin || 0; if (g + Math.floor(sv / 10) < gold) return { ok: false, short, gold };   // silver counts too: 10 silver for a gold
+    if (gold) { const tg = Math.min(g, gold); if (tg) take.gold_coin = tg; if (gold > tg) take.silver_coin = (gold - tg) * 10; } return { ok: true, take, short, gold };
+  }
+  /* what a tower's stash takes: the upkeep materials plus silver; each holds two days' worth */
+  const STASH_ITEMS = ['gold_coin', 'silver_coin', 'log', 'stone', 'fiber'];
+  const stashCap = (k, up) => k === 'silver_coin' ? Math.max(UPKEEP_STASH * 10, (up.gold_coin || 0) * UPKEEP_STASH * 10) : Math.max(UPKEEP_STASH, ((up && up[k]) || 0) * UPKEEP_STASH);
+  /* climbable towers: a solid body up to the deck (climbed only by its ladder side), rails round the deck with a gap where the ladder arrives */
+  const TOWERS = { claim_tower: { deck: 5.1, half: 1.3, ladder: 0 }, lookout: { deck: 4.2, half: 1.0, ladder: 0 } };
+  const towerRot = rot => Math.round((rot || 0) / (Math.PI / 2)) * (Math.PI / 2);
+  function towerLadder(type, x, z, rot) { const T = TOWERS[type]; if (!T) return null; const r = towerRot(rot), nx = Math.round(Math.sin(r)), nz = Math.round(Math.cos(r)); return { nx, nz, ex: x + nx * T.half, ez: z + nz * T.half, deck: T.deck, half: T.half }; }
+  function towerBoxes(type, x, z, rot) {
+    const T = TOWERS[type], L = towerLadder(type, x, z, rot), H = T.half, t = 0.12, rh = 1.05, out = [{ x0: x - H, x1: x + H, z0: z - H, z1: z + H, h: T.deck, kind: 'deck', climbH: T.deck + 0.4, ladN: [L.nx, L.nz] }];
+    const rail = (x0, x1, z0, z1) => out.push({ x0, x1, z0, z1, y0: T.deck, h: rh, kind: 'rail' });
+    for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const lad = nx === L.nx && nz === L.nz;
+      if (nx) { const xe = x + nx * (H - t / 2); if (lad) { rail(xe - t / 2, xe + t / 2, z - H, z - 0.6); rail(xe - t / 2, xe + t / 2, z + 0.6, z + H); } else rail(xe - t / 2, xe + t / 2, z - H, z + H); }
+      else { const ze = z + nz * (H - t / 2); if (lad) { rail(x - H, x - 0.6, ze - t / 2, ze + t / 2); rail(x + 0.6, x + H, ze - t / 2, ze + t / 2); } else rail(x - H, x + H, ze - t / 2, ze + t / 2); } }
+    return out;
   }
   function upkeepHours(stash, up, max = 999) { const s = Object.assign({}, stash); let n = 0; for (; n < max; n++) { const p = upkeepPay(s, up); if (!p.ok) break; for (const k in p.take) s[k] -= p.take[k]; } return n; }
   function upkeepFor(types) {
@@ -1442,7 +1467,7 @@
   const ABIL_KEYS = ['KeyZ', 'KeyX', 'KeyT', 'KeyY', 'KeyU'];
   /* ability slots: Z, then the race's two (X, T), then Y and U once Discipline stars open them; Z, Y and U hold skills from your stars */
   function abilSlots(p) { const r = RACES[(p && p.race) || 'human'] || RACES.human, sl = (p && p.slots) || []; const n = p ? starState(p).slots : 1; return [sl[0] || null, r.abil[0] || null, r.abil[1] || null, n > 1 ? sl[1] || null : null, n > 2 ? sl[2] || null : null]; }
-  const SHARED = { GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, starAttrs, VENDOR_GOODS, PEDDLE, metalText, METAL_ARMOR, metalArmor, METAL_ARMS, metalArm, isKnife, UPKEEP_GOLD, UPKEEP_DECAY, upkeepPay, upkeepHours, UPKEEP_SEC, UPKEEP_STASH, floorTopAt, PAL, palPath, palEnds, palAttach, edgeFloors, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, starAttrs, VENDOR_GOODS, PEDDLE, metalText, METAL_ARMOR, metalArmor, METAL_ARMS, metalArm, isKnife, UPKEEP_GOLD, UPKEEP_DECAY, upkeepPay, upkeepHours, UPKEEP_SEC, UPKEEP_STASH, STASH_ITEMS, stashCap, TOWERS, towerRot, towerLadder, towerBoxes, floorTopAt, PAL, palPath, palEnds, palAttach, edgeFloors, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

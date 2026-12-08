@@ -150,10 +150,14 @@ const Towers = {
       <div class="tl">In the stash: ${Object.keys(sh).length ? Object.entries(sh).map(([k, n]) => `${n} ${nm(k).toLowerCase()}`).join(', ') : 'nothing'} · covers <b style="color:${days > 0 ? '#9fd08a' : '#ff8070'}">${isFinite(days) ? days : 0} hour${days === 1 ? '' : 's'}</b> (it holds up to ${SH.UPKEEP_STASH} hours' worth)</div>
       <div class="tl dim">Next payment in ${hh ? hh + ':' + String(mm).padStart(2, '0') : mm}:${String(ss).padStart(2, '0')}. Upkeep is paid once every real hour while the server runs. Gold in the stash buys any missing material (a log ${SH.UPKEEP_GOLD.log} gold, stone or fiber ${SH.UPKEEP_GOLD.stone} gold each). Unpaid, the tower loses an eighth of its strength each hour; at zero it falls into ruin, its stash spills out in a bag, and the land is free to claim again.</div>
       <div class="tl" style="margin-top:6px"><b>Ledger</b></div>${(tw.ledger || []).length ? tw.ledger.slice().reverse().map(([t, x]) => `<div class="tl dim" style="font-size:11px">${ago(t)} · ${x.replace(/</g, '&lt;')}</div>`).join('') : '<div class="tl dim" style="font-size:11px">Nothing yet.</div>'}
-      <button id="twStash">Put upkeep in the stash</button>${mine ? ' <button id="twTake">Take the stash</button>' : ''}
+      <div class="tl" style="margin-top:6px"><b>Stash</b> <span class="dim">(only upkeep materials and silver; 10 silver pays for 1 gold)</span></div>
+      ${SH.STASH_ITEMS.map(k => { const have = k === 'log' ? (Net.you && Net.you.carry && Net.you.carry.type === 'log' ? Net.you.carry.n : 0) : (Net.you ? Net.you.inv.reduce((a, q) => a + (q && q.id === k ? q.n : 0), 0) : 0), inS = sh[k] || 0, cap = SH.stashCap(k, up);
+        return `<div class="rec"><img src="${icon(k)}" alt=""><div class="info"><div class="nm">${nm(k)}</div><div class="need">In the stash <b>${inS}</b> / ${cap} · ${k === 'log' ? 'carrying' : 'you have'} <b>${have}</b></div></div>
+          <button data-tw="put" data-k="${k}" data-n="1" ${have && inS < cap ? '' : 'disabled'}>Put 1</button><button data-tw="put" data-k="${k}" data-n="9999" ${have && inS < cap ? '' : 'disabled'}>Put all</button>${side ? `<button data-tw="get" data-k="${k}" data-n="1" ${inS ? '' : 'disabled'}>Take 1</button><button data-tw="get" data-k="${k}" data-n="9999" ${inS ? '' : 'disabled'}>Take all</button>` : ''}</div>`; }).join('')}
+      <button id="twStash">Put everything it needs in</button>
       <div class="tl dim">${side ? 'You and your party can build anywhere in this hex. The more you build, the more upkeep it costs.' : 'Bring the tower down to free the land.'} Carried logs count too.</div>`;
     if (refresh && P.innerHTML === html) return; P.innerHTML = html; P.classList.remove('hidden'); $('townCl').onclick = () => { P.classList.add('hidden'); this.panelFor = null; };
-    $('twStash').onclick = () => send({ t: 'tower', id, op: 'stash' }); if ($('twTake')) $('twTake').onclick = () => send({ t: 'tower', id, op: 'take' });
+    $('twStash').onclick = () => send({ t: 'tower', id, op: 'stash' }); P.querySelectorAll('[data-tw]').forEach(b => b.onclick = () => send({ t: 'tower', id, op: b.dataset.tw, item: b.dataset.k, n: +b.dataset.n }));
   }
 };
 /* where you died: an arrow and distance at the top of the screen, a pale pillar of light over the bag, a mark on the map */
@@ -397,7 +401,7 @@ const UI = {
   /* F: open a fire, a loot list, or do the nearest thing */
   interactKey() {
     { const c = me(), F = c && Forts.standardNear(c.pos.x, c.pos.z, 2.4); if (F) return Forts.panel(F.id); }
-    { const c = me(), t = c && Structs.nearest(c.pos.x, c.pos.z, 2.2, s => s.built && s.type === 'claim_tower'); if (t) return Towers.panel(t.id); }
+    { const c = me(), t = c && Structs.nearest(c.pos.x, c.pos.z, 2.2, s => s.built && s.type === 'claim_tower' && (Net.localY || 0) < (s.y || 0) + 2); if (t) return Towers.panel(t.id); }
     if (this.promptFire) return this.openFire(this.promptFire);
     if (this.promptStore) return this.openStore(this.promptStore);
     if (this.lootOpen) return this.closeLoot();
@@ -603,6 +607,9 @@ function interactPrompt(c, y) {
   if (c.sleeping) return 'Sleeping (healing) · <kbd>F</kbd> or move to get up';
   if (c.state !== 'active' || G.invOpen) return null;
   if (Net.you && Net.you.pull) return '<kbd>F</kbd> Let go of the wagon';
+  for (const s of Structs.map.values()) { if (!s.built || !SH.TOWERS[s.type] || Math.abs(s.x - c.pos.x) > 3 || Math.abs(s.z - c.pos.z) > 3) continue; const L = SH.towerLadder(s.type, s.x, s.z, s.rot), top = (s.y || 0) + L.deck;
+    if (Math.abs((Net.localY || 0) - top) < 0.4 && Math.hypot(c.pos.x - (L.ex - L.nx * 0.45), c.pos.z - (L.ez - L.nz * 0.45)) < 1.1) return '<kbd>F</kbd> Climb down the ladder';
+    if ((Net.localY || 0) < top - 1 && Math.hypot(c.pos.x - (L.ex + L.nx * 0.4), c.pos.z - (L.ez + L.nz * 0.4)) < 0.9) return '<kbd>Space</kbd> facing the ladder: climb up'; }
   let best = null, bd = 1e9; const put = (d, t) => { if (d < bd) { bd = d; best = t; } };
   for (const s of Structs.map.values()) { if (!s.built || Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - (s.r || 0.6) > 1.4) continue; const d = Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - (s.r || 0.6); const nm = SH.BUILDS[s.type].name.toLowerCase();
     if (s.type === 'wagon') { const td = Math.hypot(s.x + Math.sin(s.rot) * SH.WAGON.tongue - c.pos.x, s.z + Math.cos(s.rot) * SH.WAGON.tongue - c.pos.z); const hc = s.haul && Net.chars.get(s.haul); if (td < 1.1 && (!s.haul || (hc && hc.look && hc.look.sp))) put(td - 0.3, s.haul ? '<kbd>F</kbd> Unhitch the wagon' : '<kbd>F</kbd> Pull the wagon'); }
@@ -610,7 +617,7 @@ function interactPrompt(c, y) {
     if (s.type === 'sawhorse' && !(s.orders && s.orders.length) && Net.you && Net.you.carry && Net.you.carry.type === 'log') { put(d - 0.15, `<kbd>F</kbd> Lay the ${(SH.WOODS[Net.you.carry.wood || 'oak'] || {}).name.toLowerCase()} log on the sawhorse and saw it`); continue; }
     if (s.orders && s.orders.length) { const o = s.orders[0], on = o[0] === 'plank' ? `${(SH.WOODS[o[3] || 'oak'] || {}).name} planks` : ((SH.RECIPES.find(r => r.id === o[0]) || {}).name || o[0]); const meWorking = c.working; put(d - 0.1, `${meWorking ? 'Working' : `<kbd>F</kbd> Work the ${nm}`}: ${on} <b>${Math.round(o[1] * 100)}%</b>${o[2] !== Net.name ? ` (for ${o[2]})` : ''}${s.orders.length > 1 ? ` · ${s.orders.length - 1} more waiting` : ''}${meWorking ? ' · move to stop' : ''}`); } }
   for (const s of Structs.map.values()) if (s.burn && Math.hypot(s.x - c.pos.x, s.z - c.pos.z) < 3) { put(0.05, `<kbd>F</kbd> Douse the fire${Net.you && Net.you.inv.some(q => q && q.id === 'bucket_water') ? '' : ' (you need a bucket of water)'}`); break; }
-  { const t = Structs.nearest(c.pos.x, c.pos.z, 2.2, s => s.built && s.type === 'claim_tower'); if (t) { const d = Math.max(0, Math.hypot(t.x - c.pos.x, t.z - c.pos.z) - t.r); put(d, `<kbd>F</kbd> ${t.owner === Net.name ? 'Your watchtower' : `${t.owner}'s watchtower`} · upkeep and stash`); } }
+  { const t = Structs.nearest(c.pos.x, c.pos.z, 2.2, s => s.built && s.type === 'claim_tower' && (Net.localY || 0) < (s.y || 0) + 2); if (t) { const d = Math.max(0, Math.hypot(t.x - c.pos.x, t.z - c.pos.z) - t.r); put(d, `<kbd>F</kbd> ${t.owner === Net.name ? 'Your watchtower' : `${t.owner}'s watchtower`} · upkeep and stash`); } }
   { const F = Forts.standardNear(c.pos.x, c.pos.z, 2.4); if (F) { const d = Math.hypot(c.pos.x - F.standard.x, c.pos.z - F.standard.z), T = Forts.st[F.id] || {}; put(d - 1, `<kbd>F</kbd> Standard of ${F.name} · ${T.owner ? `held by ${T.owner} (level ${T.level})` : 'held by mercenaries'}`); } }
   const pl = Plants.nearest(c.pos.x, c.pos.z, 1.6); if (pl) put(Math.hypot(pl.x - c.pos.x, pl.z - c.pos.z), null);
   const site = Structs.nearest(c.pos.x, c.pos.z, 1.8, s => !s.built); if (site) put(Math.max(0, Math.hypot(site.x - c.pos.x, site.z - c.pos.z) - site.r) + 0.2, null);

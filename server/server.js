@@ -291,6 +291,17 @@ function start(opts = {}) {
     c.climb = Object.assign(L, { t: 0 }); c.spend(10); c.c.st = 'idle'; c.drawing = false; c.band = null; c.vy = 0; c.yaw = c.faceYaw = Math.atan2(L.dx, L.dz);
     ev({ k: 'climb', id: c.id, cl: L }); return L;
   }
+  /* standing on a tower's deck near the top of its ladder: F climbs back down */
+  function ladderTop(c) {
+    for (const st of W.structs.values()) { if (!st.built || !S.TOWERS[st.type] || Math.abs(st.x - c.x) > 3 || Math.abs(st.z - c.z) > 3) continue; const L = S.towerLadder(st.type, st.x, st.z, st.rot), top = (st.y || 0) + L.deck;
+      if (Math.abs(c.y - top) > 0.4) continue; const d = Math.hypot(c.x - (L.ex - L.nx * 0.45), c.z - (L.ez - L.nz * 0.45)); if (d < 1.1) return { st, L, top, d }; }
+    return null;
+  }
+  function climbDown(c, ld) {
+    if (c.climb || c.carry) return; const { L, top } = ld, fx = L.ex + L.nx * 0.95, fz = L.ez + L.nz * 0.95, y1 = S.supportAt(fx, fz, S.terrainH(fx, fz) + 0.5, standCands(fx, fz));
+    const cl = { mode: 'down', x0: +c.x.toFixed(2), z0: +c.z.toFixed(2), y0: +top.toFixed(2), ex: +L.ex.toFixed(2), ez: +L.ez.toFixed(2), dx: L.nx, dz: L.nz, top: +top.toFixed(2), x1: +fx.toFixed(2), z1: +fz.toFixed(2), y1: +y1.toFixed(2), dur: +(0.8 + 0.2 * (top - y1)).toFixed(2) };
+    c.climb = Object.assign(cl, { t: 0 }); c.c.st = 'idle'; c.drawing = false; c.band = null; c.vy = 0; c.yaw = c.faceYaw = Math.atan2(-L.nx, -L.nz); ev({ k: 'climb', id: c.id, cl });
+  }
   function startRoll(c, d) {
     if (!Array.isArray(d) || c.state !== 'active' || c.roll || c.climb || c.swim || S.waterDepth(c.x, c.z) > 0.5 || c.frozenT > 0 || c.y > c.gy + 0.05 || c.sta < STA.roll) return;
     if ((c.carry && c.carry.type === 'log') || c.c.st === 'strike' || c.missing.has('legL') || c.missing.has('legR') || c.missing.has('shinL') || c.missing.has('shinR')) return;
@@ -624,7 +635,7 @@ function start(opts = {}) {
       if (best) { tx = best.x; tz = best.z; ty = best.y + (best.sp ? Math.max(0.25, SPECIES[best.sp].h * 0.55) : 1.25); } }
     const g = (type === 'arrow' || type === 'bolt' || (type === 'boulder' && c.kind === 'player')) ? 9.8 : type === 'ball' ? 2.5 : 0; const dir = ballistic(o, { x: tx, y: ty, z: tz }, speed, g);
     if (spread) { const a = (Math.random() * 2 - 1) * spread, e = (Math.random() * 2 - 1) * spread * 0.6, ca = Math.cos(a), sa = Math.sin(a); const nx = dir.x * ca + dir.z * sa, nz = -dir.x * sa + dir.z * ca; dir.x = nx; dir.z = nz; dir.y += e; const l = Math.hypot(dir.x, dir.y, dir.z); dir.x /= l; dir.y /= l; dir.z /= l; }
-    const p = { id: newId(), type, owner: c, x: o.x, y: o.y, z: o.z, vx: dir.x * speed, vy: dir.y * speed, vz: dir.z * speed, g, dmg, life: 4 };
+    const p = { id: newId(), type, owner: c, x: o.x, y: o.y, z: o.z, vx: dir.x * speed, vy: dir.y * speed, vz: dir.z * speed, g, dmg, life: 4, ox: o.x, oz: o.z };
     if (c._fireAmmo) { p.fire = 1; c._fireAmmo = 0; }
     projs.push(p); ev({ k: 'proj', id: p.id, type, o: c.id, x: r2(p.x), y: r2(p.y), z: r2(p.z), vx: r2(p.vx), vy: r2(p.vy), vz: r2(p.vz), g, fire: p.fire ? 1 : undefined }); return p;
   }
@@ -660,7 +671,7 @@ function start(opts = {}) {
       const sdx = p1.x - p0.x, sdz = p1.z - p0.z, L = Math.hypot(sdx, sdz); const pg = S.terrainH(p.x, p.z); let tw = (p.y <= Math.max(pg + 0.02, S.WL) || p.life <= 0 || (p.x <= S.DUN.x && (Math.abs(p.x) > HALF || Math.abs(p.z) > HALF))) ? 1 : 2; if (p.y <= S.WL && pg < S.WL) p.wet = true;
       near((p0.x + p1.x) / 2, (p0.z + p1.z) / 2, L / 2 + 1.6, o => {
         let t = null;
-        if (o.ob === 'box') { if (boxLive(o)) { t = segBox(p0, p1, o); if (t !== null && t < tw) p.hitSid = o.sid || 0; } }
+        if (o.ob === 'box') { if (boxLive(o) && !(o.kind === 'rail' && p.ox !== undefined && Math.hypot(clamp(p.ox, o.x0, o.x1) - p.ox, clamp(p.oz, o.z0, o.z1) - p.oz) < 2.6)) { t = segBox(p0, p1, o); if (t !== null && t < tw) p.hitSid = o.sid || 0; } }
         else if (o.ob === 'tree') { if (W.trees.has(o.id)) t = segCircle(p0, p1, o.x, o.z, o.r, o.st === 'stand' || o.st === 'fall' ? 8 : 0.4); }
         else if (o.ob === 'rock') { if (W.rocks.has(o.id)) t = segCircle(p0, p1, o.x, o.z, o.s * 0.85, o.s * 0.9); }
         else if (o.ob === 'struct') { if (W.structs.has(o.id) && o.built && !isPiece(o)) t = segCircle(p0, p1, o.x, o.z, o.r, BUILDS[o.type].h); }
@@ -898,6 +909,7 @@ function start(opts = {}) {
       if (st.type === 'bed') { const b = st.boxes[0]; const d = Math.hypot(c.x - clamp(c.x, b.x0, b.x1), c.z - clamp(c.z, b.z0, b.z1)); if (d < 1.1) L.push({ k: 'bed', o: st, d }); }
     }
     for (const a of W.chars.values()) { if (!a.alive || a.state !== 'active' || a === c) continue; const d = Math.hypot(a.x - c.x, a.z - c.z) - 0.3; if (d >= 1.4) continue; if (a.companion === c.name) L.push({ k: 'companion', o: a, d: d + 0.2 }); else if (a.ai instanceof TownCivAI && a.ai.role.job === 'trader' && !a.ai.inside) L.push({ k: 'jeweler', o: a, d: d + 0.2 }); else if (a.vendor && !(a.ai && a.ai.inside)) L.push({ k: 'vendor', o: a, d: d + 0.2 }); }
+    { const ld = ladderTop(c); if (ld) L.push({ k: 'ladder', o: ld, d: ld.d }); }
     if (!c.wagon) { const w = wagonAt(c.x, c.z, 1.1); if (w) { const p = w.puller && W.chars.get(w.puller); if (!p || p.sp) { const [tx, tz] = tongueOf(w); L.push({ k: 'wagon', o: w, d: Math.hypot(tx - c.x, tz - c.z) - 0.3 }); } } }
     for (const a of W.chars.values()) { if (!a.settle || !a.alive || a.state !== 'active' || a.sleep) continue; const d = Math.hypot(a.x - c.x, a.z - c.z) - 0.3; if (d < 1.4) L.push({ k: 'settler', o: a, d: d + 0.2 }); }
     for (const a of W.chars.values()) { if (!a.sp || !a.alive || a.state !== 'active') continue; const d = Math.hypot(a.x - c.x, a.z - c.z) - a.rad; if (d < 1.7) L.push({ k: 'animal', o: a, d: d + 0.15 }); }
@@ -921,6 +933,7 @@ function start(opts = {}) {
     if (T.k === 'site') return deposit(c, T.o);
     if (T.k === 'door') { const st = T.o; st.open = !st.open; ev({ k: 'struct', s: structOut(st) }); ev({ k: 'door', id: st.id, open: st.open ? 1 : 0 }); return; }
     if (T.k === 'bed') return sleepIn(c, T.o);
+    if (T.k === 'ladder') return climbDown(c, T.o);
     if (T.k === 'wagon') { const w = T.o; if (w.owner && !sameSide(w.owner, c.name)) return c.msg(`That is ${w.owner}'s wagon.`, 'info'); if (w.puller) { unhitch(w); return c.msg('Wagon unhitched.', 'info'); } if (c.carry) return c.msg('Put down what you are carrying first.', 'info'); hitch(w, c); return c.msg('You take the wagon by its tongue. Press F to let go.', 'info'); }
     if (T.k === 'animal') return animalUse(c, T.o);
     if (T.k === 'clay') return digClay(c);
@@ -1127,6 +1140,10 @@ function start(opts = {}) {
     if (B.piece || m.type === 'bed') {
       let frame = null, ext = {};
       if (B.piece === 'plot') { const sn = S.snapPiece(m.type, x, z); x = sn.x; z = sn.z; rot = sn.rot; slot = sn.slot; }
+      else if (B.piece === 'tower') {   // a lookout stands anywhere on your land, its ladder facing one of four ways
+        rot = S.towerRot(rot); if (Math.hypot(x - c.x, z - c.z) > 6) return c.msg('Too far away to place that.', 'info'); if (S.settlementAt(x, z, 2)) return c.msg('You can\'t build inside these walls. Find a spot outside.', 'info');
+        { const why = claimBlocks(c, m.type, x, z); if (why) return c.msg(why, 'info', 'claim'); }
+      }
       else if (B.piece === 'pal') {
         // palisades sit anywhere at any angle; the client joins them end to end. Each log stands on the ground under it
         if (!Number.isFinite(rot)) return; ext.ins = B.pal.ring ? 1 : (m.ins < 0 ? -1 : 1); if (B.pal.arc) ext.bend = m.bend < 0 ? -1 : 1;
@@ -1158,7 +1175,7 @@ function start(opts = {}) {
       });
       if (blocked) return c.msg('Something is in the way.', 'info');
       if ([...W.structs.values()].filter(st => !st.built && st.owner === c.name).length >= 12) return c.msg('Finish some of your construction sites first (max 12).', 'info');
-      const lv = B.piece === 'pal' ? { y: +S.terrainH(x, z).toFixed(2), fd: 0 } : B.shape === 'steps' ? { y: ext.steps.top, fd: 0 } : S.pieceLevel(m.type, x, z, rot, W.structs.values()); if (lv.y === null) return c.msg(S.LEVEL_WHY[lv.why] || 'You can\'t build there.', 'info');
+      const lv = B.piece === 'pal' ? { y: +S.terrainH(x, z).toFixed(2), fd: 0 } : B.piece === 'tower' ? (() => { const y = S.siteBase(m.type, x, z, rot); return { y: y === null ? null : y, fd: 0, why: 'steep' }; })() : B.shape === 'steps' ? { y: ext.steps.top, fd: 0 } : S.pieceLevel(m.type, x, z, rot, W.structs.values()); if (lv.y === null) return c.msg(S.LEVEL_WHY[lv.why] || 'You can\'t build there.', 'info');
       const st = addStruct(Object.assign({ type: m.type, x, y: lv.y, fd: lv.fd || 0, z, rot, owner: c.name, slot, built: !!B.instant }, frame ? { frame } : {}, ext));
       if (B.instant) { ev({ k: 'struct', s: structOut(st) }); ev({ k: 'dig', id: c.id, x: r2(x), z: r2(z), till: 1 }); return; }
       ev({ k: 'struct', s: structOut(st) }); c.msg(`${B.name} site placed. Bring the materials and press F next to it.`, 'good'); return;
@@ -2605,8 +2622,20 @@ function start(opts = {}) {
   function towerOp(c, m) {
     const st = W.structs.get(+m.id); if (!st || st.type !== 'claim_tower' || !st.built || !c.alive || Math.hypot(st.x - c.x, st.z - c.z) > 4) return;
     const sh = st.stash = st.stash || {}, up = S.upkeepFor(hexStructTypes(st));
+    if (m.op === 'put' || m.op === 'get') {   // one material at a time, like a chest, but only upkeep materials and silver
+      const k = m.item; if (!S.STASH_ITEMS.includes(k)) return; const want = Math.max(1, Math.min(9999, m.n | 0 || 1));
+      if (m.op === 'put') { const room = S.stashCap(k, up) - (sh[k] || 0); if (room <= 0) return c.msg(`The stash already holds ${S.UPKEEP_STASH} hours' worth of ${(ITEMS[k] || {}).name || k}.`, 'info', 'stash');
+        let n; if (k === 'log') { if (!(c.carry && c.carry.type === 'log')) return c.msg('Carry logs to the tower to put them in.', 'info', 'stash'); n = Math.min(room, want, c.carry.n); c.carry.n -= n; if (c.carry.n <= 0) c.carry = null; }
+        else { n = Math.min(room, want, invCount(c, k)); if (n <= 0) return; invTake(c, k, n); }
+        sh[k] = (sh[k] || 0) + n; towerLog(st, `${c.name} put in ${tlist({ [k]: n })}.`); }
+      else { if (!sameSide(st.owner, c.name)) return c.msg('Only the holder of the tower and their party or guild can take from its stash.', 'info'); let n = Math.min(want, sh[k] || 0); if (n <= 0) return;
+        if (k === 'log') { if (c.carry && c.carry.type !== 'log') return c.msg('Your hands are full.', 'info'); const have = c.carry ? c.carry.n : 0; n = Math.min(n, LOG_MAX - have); if (n <= 0) return c.msg('You can\'t carry more logs.', 'info'); c.carry = { type: 'log', n: have + n, wood: (c.carry && c.carry.wood) || 'oak' }; }
+        else { const left = invAdd(c, k, n); n -= left; if (n <= 0) return c.msg('Your bags are full.', 'info'); }
+        sh[k] -= n; if (sh[k] <= 0) delete sh[k]; towerLog(st, `${c.name} took ${tlist({ [k]: n })}.`); }
+      c.youDirty = true; ev({ k: 'struct', s: structOut(st) }); return;
+    }
     if (m.op === 'stash') {
-      let gave = []; for (const k of S.UPKEEP_ITEMS) { const cap = Math.max(S.UPKEEP_STASH, (up[k] || 0) * S.UPKEEP_STASH), room = cap - (sh[k] || 0); if (room <= 0) continue;
+      let gave = []; for (const k of S.STASH_ITEMS) { const cap = S.stashCap(k, up), room = cap - (sh[k] || 0); if (room <= 0) continue;
         if (k === 'log') { if (c.carry && c.carry.type === 'log') { const n = Math.min(room, c.carry.n); c.carry.n -= n; if (c.carry.n <= 0) c.carry = null; sh.log = (sh.log || 0) + n; gave.push(`${n} log${n > 1 ? 's' : ''}`); } continue; }
         const n = Math.min(room, invCount(c, k)); if (n > 0) { invTake(c, k, n); sh[k] = (sh[k] || 0) + n; gave.push(`${n} ${ITEMS[k] ? ITEMS[k].name.toLowerCase() : k}`); } }
       if (!gave.length) return c.msg(`You have nothing the tower needs (gold, stone, fiber, or a carried log), or its stash is full (${S.UPKEEP_STASH} hours of upkeep).`, 'info', 'stash');

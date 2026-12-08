@@ -3545,7 +3545,7 @@ function onEvent(e) {
     case 'wmove': Structs.wmove(e); break;
     case 'door': { const s = Structs.map.get(e.id); if (s && !SFX.play(e.open ? 'door_open' : 'door_close', new V3(s.x, 1, s.z), { v: 0.5 })) SFX.noise({ dur: 0.45, f: 380, f2: e.open ? 260 : 520, q: 6, v: 0.16, pos: new V3(s.x, 1, s.z), a: 0.05 }); break; }
     case 'butcher': { const p = new V3(e.x, GH(e.x, e.z) + 0.2, e.z); SFX.squish(p); Blood.burst(p, new V3(0, 1, 0), 30, 1.5); Decals.pool(e.x, e.z, 0.5); break; }
-    case 'climb': { const t = Net.chars.get(e.id); if (!t) break; t.c.climbData = e.cl; if (e.id === Net.myId) { if (Net.climb) Net.climb.cl = e.cl; } else SFX.climb(t.c.pos); break; }
+    case 'climb': { const t = Net.chars.get(e.id); if (!t) break; t.c.climbData = e.cl; if (e.id === Net.myId) { if (Net.climb) Net.climb.cl = e.cl; else { Net.climb = { cl: e.cl, t: 0 }; SFX.climb(t.c.pos); } } else SFX.climb(t.c.pos); break; }
     case 'dodge': { const t = Net.chars.get(e.id); if (!t) break; SFX.dodge(t.c.pos); for (let i = 0; i < 8; i++) FXS.spawn(t.c.joints.pelvis, rand(-1, 1), rand(0, 1), rand(-1, 1), 0xe8e8f0, rand(0.25, 0.45), 4); break; }
     case 'bandage': { const t = Net.chars.get(e.id); if (t) SFX.wrap(t.c.joints.haL); break; }
     case 'flag': { const t = Net.chars.get(e.id); if (t) { t.flagged = !!e.on; refreshTag(t); } break; }
@@ -3877,8 +3877,32 @@ function pieceModel(type, ghost, frac, d) {
   }
   return g;
 }
+/* a climbable timber tower: (claim tower) a tapered stone plinth, four posts braced with X-frames, a plank deck with board parapets and a gap where the ladder comes up, a shingled pyramid roof; (lookout) the same frame open to the sky */
+const claimLadderGap = () => false;
+function towerFrame(g, type, m, ghost) {
+  const T = SH.TOWERS[type], H = T.half, D = T.deck, claim = type === 'claim_tower', stone = m(0x8a847a), cap = m(0x6a645c), post = m(0x4a3220), beam = m(0x5e4228), board = m(0x7a5838), dark = m(0x30241a), shing = m(0x4a3a32);
+  const P = H - 0.13, base = claim ? 1.2 : 0;
+  if (claim) { const pl = mk(new THREE.CylinderGeometry(H * 1.3, (H + 0.25) * 1.414, base, 4), stone, 0, base / 2, 0); pl.rotation.y = Math.PI / 4; g.add(pl); const cp = mk(box(2 * H + 0.12, 0.14, 2 * H + 0.12), cap, 0, base + 0.02, 0); g.add(cp);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, b = mk(box(0.4, 0.16, 0.08), cap, Math.cos(a) * (H + 0.12), 0.35 + (i % 2) * 0.4, Math.sin(a) * (H + 0.12)); b.rotation.y = -a + Math.PI / 2; g.add(b); } }
+  const topY = D + (claim ? 2.0 : 1.1);
+  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.add(mk(box(0.22, topY - base, 0.22), post, sx * P, (topY + base) / 2, sz * P));
+  // X braces on every face and a girt half way up
+  const lo = base + 0.25, hi = D - 0.3, span = 2 * P, ht = hi - lo, len = Math.hypot(span, ht), ang = Math.atan2(ht, span);
+  for (const [nx, nz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) for (const sd of [-1, 1]) { const b = nx ? mk(box(0.08, 0.12, len), beam, nx * P, (lo + hi) / 2, 0) : mk(box(len, 0.12, 0.08), beam, 0, (lo + hi) / 2, nz * P); if (nx) b.rotation.x = sd * ang; else b.rotation.z = sd * ang; if (!(nz > 0 && claimLadderGap(type))) g.add(b); }
+  for (const [nx, nz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const gt = mk(box(nx ? 0.1 : span, 0.14, nx ? span : 0.1), beam, nx * P, (lo + hi) / 2, nz * P); g.add(gt); }
+  // the deck: planks over joists, with the joist ends showing
+  g.add(mk(box(2 * H + 0.2, 0.16, 2 * H + 0.2), board, 0, D - 0.08, 0)); for (let i = -2; i <= 2; i++) g.add(mk(box(0.1, 0.14, 2 * H + 0.36), dark, i * H * 0.45, D - 0.22, 0));
+  // parapets of upright boards on three sides; on the ladder side two short sections either side of the opening
+  const rail = (x0, x1, z0, z1) => { const w = Math.max(x1 - x0, z1 - z0), along = x1 - x0 > z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, n = Math.max(2, Math.round(w / 0.16));
+    g.add(mk(box(along ? w : 0.1, 0.1, along ? 0.1 : w), beam, cx, D + 1.0, cz)); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n - 0.5; g.add(mk(box(along ? w / n - 0.025 : 0.05, 0.9, along ? 0.05 : w / n - 0.025), board, along ? cx + t * w : cx, D + 0.48, along ? cz : cz + t * w)); } };
+  const E = H - 0.06; rail(-H, H, -E - 0.03, -E + 0.03); rail(-E - 0.03, -E + 0.03, -H, H); rail(E - 0.03, E + 0.03, -H, H); rail(-H, -0.6, E - 0.03, E + 0.03); rail(0.6, H, E - 0.03, E + 0.03);
+  // the roof (claim tower): posts carry a shingled pyramid; the lookout has only tall corner posts with a top rail
+  if (claim) { const rf = mk(new THREE.ConeGeometry((H + 0.55) * 1.414, 1.6, 4), shing, 0, topY + 0.8, 0); rf.rotation.y = Math.PI / 4; g.add(rf); g.add(mk(box(2 * H + 0.3, 0.14, 2 * H + 0.3), beam, 0, topY, 0)); g.add(mk(new THREE.ConeGeometry(0.08, 0.4, 6), dark, 0, topY + 1.75, 0)); }
+  // the ladder up the +z face, from the ground to just above the deck
+  const lz = H + 0.24, lt = D + 0.9; for (const sx of [-0.27, 0.27]) { const r = mk(box(0.07, lt, 0.07), beam, sx, lt / 2, lz); g.add(r); } for (let y = 0.3; y < lt - 0.1; y += 0.32) g.add(mk(box(0.54, 0.05, 0.06), board, 0, y, lz));
+}
 function structModel(type, ghost, frac, d) {
-  if (SH.BUILDS[type] && ((SH.BUILDS[type].piece && type !== 'guard_post' && type !== 'claim_tower') || type === 'bed')) return pieceModel(type, ghost, frac, d);
+  if (SH.BUILDS[type] && ((SH.BUILDS[type].piece && type !== 'guard_post' && type !== 'claim_tower' && type !== 'lookout') || type === 'bed')) return pieceModel(type, ghost, frac, d);
   const g = new THREE.Group(); const m = c => ghost ? GHOST_MAT : mat(c);
   if (type === 'campfire') {
     for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; const s = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), m(0x7d7a74), Math.cos(a) * 0.48, 0.07, Math.sin(a) * 0.48); s.scale.set(0.13, 0.09, 0.11); s.rotation.y = a; g.add(s); }
@@ -3919,15 +3943,8 @@ function structModel(type, ghost, frac, d) {
     for (let i = 0; i < 5; i++) { const b = mk(box(rand(1.6, 2.8), 0.18, 0.2), wd, rand(-1.4, 1.4), 0.1 + i * 0.06, rand(-1.6, 1.6)); b.rotation.y = rand(0, 3.14); b.rotation.z = rand(-0.12, 0.12); g.add(b); }
     for (let i = 0; i < 9; i++) { const r = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), st, rand(-2.2, 2.2), 0.08, rand(-2.2, 2.2)); r.scale.setScalar(rand(0.12, 0.28)); g.add(r); }
     if (f > 0.5) for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.add(mk(box(0.24, 2 + f * 2, 0.24), wd, sx * 0.85, 1 + f, sz * 0.85));
-  } else if (type === 'claim_tower') { // a watchtower: stone footing, a timber frame, a railed platform and a pointed roof with its holder's flag
-    const st = m(0x8a847a), wd = m(0x5a4028), dk = m(0x3e2c1c), rf = m(0x4a3a30);
-    g.add(mk(cyl(1.25, 1.4, 1.5, 10), st, 0, 0.75, 0)); g.add(mk(cyl(1.32, 1.32, 0.12, 10), m(0x6a645c), 0, 1.5, 0));
-    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.add(mk(box(0.24, 4.2, 0.24), dk, sx * 0.85, 3.5, sz * 0.85));
-    for (const y of [3.0, 5.0]) { g.add(mk(box(2.4, 0.16, 2.4), wd, 0, y, 0)); for (const [x, z, w, dd] of [[0, 1.15, 2.4, 0.08], [0, -1.15, 2.4, 0.08], [1.15, 0, 0.08, 2.4], [-1.15, 0, 0.08, 2.4]]) g.add(mk(box(w, 0.55, dd), wd, x, y + 0.36, z)); }
-    for (const sd of [-1, 1]) { const br = mk(box(0.1, 2.0, 0.1), dk, 0, 4.0, sd * 0.86); br.rotation.x = 0.7 * sd; g.add(br); }
-    const roof = mk(new THREE.ConeGeometry(2.0, 1.5, 4), rf, 0, 6.6, 0); roof.rotation.y = Math.PI / 4; g.add(roof);
-    for (let i = 0; i < 8; i++) g.add(mk(box(0.5, 0.05, 0.05), wd, 0, 1.7 + i * 0.42, 1.3)); for (const sx of [-0.24, 0.24]) g.add(mk(box(0.05, 3.4, 0.05), wd, sx, 3.3, 1.3));
-    if (!ghost) { const fm = mat(0x8a8070, { rough: 0.85 }); fm.side = THREE.DoubleSide; g.add(mk(cyl(0.03, 0.03, 1.3, 5), dk, 0, 7.8, 0)); const fl = mk(box(0.8, 0.5, 0.02), fm, 0.4, 8.15, 0); g.add(fl); g.userData.flag = fl; g.userData.townFlag = fm; }
+  } else if (type === 'claim_tower' || type === 'lookout') { towerFrame(g, type, m, ghost);   // a timber tower you can climb: ladder on local +z, railed deck at the height the collision uses
+    if (type === 'claim_tower' && !ghost) { const dk = mat(0x3e2c1c), top = SH.TOWERS.claim_tower.deck + 2.0 + 1.6, fm = mat(0x8a8070, { rough: 0.85 }); fm.side = THREE.DoubleSide; g.add(mk(cyl(0.035, 0.035, 1.3, 5), dk, 0, top + 0.5, 0)); const fl = mk(box(0.8, 0.5, 0.02), fm, 0.4, top + 0.85, 0); g.add(fl); g.userData.flag = fl; g.userData.townFlag = fm; }
   } else if (type === 'guard_post' && ghost) { // a ruined post: charred stumps and fallen timbers
     const ch = mat(0x2a2220, { rough: 1 }), wd = mat(0x4a3424, { rough: 1 }); for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.add(mk(box(0.26, rand(0.4, 1.3), 0.26), ch, sx * 0.95, 0.4, sz * 0.95));
     for (let i = 0; i < 4; i++) { const b = mk(box(rand(1.4, 2.3), 0.16, 0.18), i % 2 ? ch : wd, rand(-0.6, 0.6), 0.1 + i * 0.07, rand(-0.7, 0.7)); b.rotation.y = rand(0, 3.14); b.rotation.z = rand(-0.15, 0.15); g.add(b); }
@@ -4001,7 +4018,7 @@ const Structs = {
     const mkey = d.type === 'sawhorse' ? (d.log || '') : d.type === 'farm_plot' ? (d.crop || '') + ':' + Math.floor((d.g || 0) * 4) + ':' + (d.wet ? 1 : 0) : d.type === 'campfire' ? (d.pot ? 'pot' : '') : SH.BUILDS[d.type] && SH.BUILDS[d.type].store && d.type !== 'stockpile' ? 'n' + Math.ceil((d.inv ? Object.values(d.inv).reduce((a, k) => a + k, 0) : 0) / (SH.BUILDS[d.type].store.cap / 6)) : d.type === 'stockpile' && d.inv ? Object.keys(d.inv).join(',') + ':' + Math.ceil(Object.values(d.inv).reduce((a, k) => a + k, 0) / 6) : '';
     if (s && (s.built !== !!d.built || s.mkey !== mkey || (piece && !d.built && Math.abs(frac - s.frac) > 1e-3))) { this.drop(s); s = null; }
     if (!s) {
-      const obj = structModel(d.type, !d.built, frac, d); obj.position.set(d.x, d.y || 0, d.z); obj.rotation.y = d.rot || 0; scene.add(obj);
+      const obj = structModel(d.type, !d.built, frac, d); obj.position.set(d.x, d.y || 0, d.z); obj.rotation.y = SH.TOWERS[d.type] ? SH.towerRot(d.rot) : d.rot || 0; scene.add(obj);
       s = { id: d.id, type: d.type, mkey, x: d.x, y: d.y || 0, z: d.z, r: B.r, obj, built: !!d.built, piece, frac, slot: d.slot, rot: d.rot || 0, cols: [], doorAng: d.open ? -1.6 : 0 };
       if (s.built && !piece && !d.haul) s.col = Col.add({ x: d.x, z: d.z, r: B.r, h: (d.y || 0) + B.h, top: (d.y || 0) + B.h, standR: d.type === 'crafting_table' ? B.r * 0.8 : undefined });
       const shp = B.shape; if (s.built && piece && obj.userData.mats && /wall|window|doorway|roof/.test(shp || '')) { const bxL = SH.pieceBoxes(shp === 'roof' ? 'log_floor' : d.type, d.x, d.z, d.rot), bx = { x0: Math.min(...bxL.map(b => b.x0)), x1: Math.max(...bxL.map(b => b.x1)), z0: Math.min(...bxL.map(b => b.z0)), z1: Math.max(...bxL.map(b => b.z1)) }; const fb = 0 ? { x0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x0)), x1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x1)), z0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z0)), z1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z1)) } : bx; Town.faders.push({ mats: obj.userData.mats, box: fb, h: shp === 'roof' ? 3.0 : 2.6, fade: 1, roof: shp === 'roof', sid: d.id }); }
@@ -4066,7 +4083,7 @@ const Build = {
   type: null, rot: 0, ghost: null, valid: false, pos: new V3(),
   lock: '', remove: false, hoverId: null,
   startRemove() { this.cancel(); this.type = '__remove'; this.remove = true; this.ghost = new THREE.Group(); this.hl = new THREE.Mesh(box(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xff5a4a, transparent: true, opacity: 0.35, depthWrite: false })); this.ghost.add(this.hl); scene.add(this.ghost); UI.toggleInv(false); feed('Remove tool: click one of your own pieces to take it down (you get half the materials back, or everything from an unfinished site). Hold Shift to keep going, right-click to stop.', 'info'); },
-  turn() { if (this.remove) return; const B = SH.BUILDS[this.type]; if (B && B.piece === 'edge') { this.lock = this.lock === '' ? 'x' : this.lock === 'x' ? 'z' : ''; feed(this.lock === '' ? 'Walls: snap to the nearest edge' : this.lock === 'x' ? 'Walls: running east–west' : 'Walls: running north–south', 'info'); } else this.rot += SH.BUILDS[this.type] && (SH.BUILDS[this.type].piece === 'cell' || SH.BUILDS[this.type].piece === 'pal') ? Math.PI / 12 : Math.PI / 4; },
+  turn() { if (this.remove) return; const B = SH.BUILDS[this.type]; if (B && B.piece === 'edge') { this.lock = this.lock === '' ? 'x' : this.lock === 'x' ? 'z' : ''; feed(this.lock === '' ? 'Walls: snap to the nearest edge' : this.lock === 'x' ? 'Walls: running east–west' : 'Walls: running north–south', 'info'); } else this.rot += SH.BUILDS[this.type] && SH.BUILDS[this.type].piece === 'tower' ? Math.PI / 2 : SH.BUILDS[this.type] && (SH.BUILDS[this.type].piece === 'cell' || SH.BUILDS[this.type].piece === 'pal') ? Math.PI / 12 : Math.PI / 4; },
   start(type) { this.cancel(); this.type = type; this.rot = 0; this.ghostKey = null; this.flip = 1; this.hint = ''; this.ghost = ghostModel(type); scene.add(this.ghost); UI.toggleCraft(false); feed(SH.BUILDS[type].piece === 'plot' ? 'Tilling farm plots: left-click to till, hold Shift to keep tilling, right-click to stop' : SH.BUILDS[type].piece ? `Placing ${SH.BUILDS[type].name}: it snaps to the building grid. Left-click to place, right-click to cancel` : `Placing ${SH.BUILDS[type].name}: left-click to place, R to rotate, right-click to cancel`, 'info'); },
   cancel() { if (this.ghost) scene.remove(this.ghost); this.ghost = null; this.type = null; this.hint = ''; this.remove = false; this.hoverId = null; this.foundM = null; this.edgeM = null; this.edgeArr = null; this.edgeOut = null; },
   update() {
@@ -4085,6 +4102,7 @@ const Build = {
     }
     const B = SH.BUILDS[this.type]; this.hint = '';
     if (B.piece === 'pal') return this.updatePal(c, B);
+    if (B.piece === 'tower') return this.updateTower(c, B);
     if (B.piece || this.type === 'bed') {
       let x = _gp.x, z = _gp.z, rot = Math.round(this.rot / (Math.PI / 2)) * (Math.PI / 2); this.slot = null; this.free = false; this.ext = {};
       if (B.piece === 'plot') { const sn = SH.snapPiece(this.type, x, z); x = sn.x; z = sn.z; rot = sn.rot; this.slot = sn.slot; this.cell = sn; }
@@ -4139,6 +4157,18 @@ const Build = {
     if (ok && near0 > 6.5) { ok = false; why = 'Too far away: move closer.'; }
     this.valid = ok; this.why = why; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a);
     this.hint = `<b>${B.name}</b> · climbable from the green <b style="color:#7af09a">INSIDE</b> only, never from the red <b style="color:#ff8a70">OUTSIDE</b>` + (ring ? ' · the middle is the inside · wheel or <kbd>R</kbd> turns the gate' : ' · <kbd>F</kbd> flips the sides' + (snap ? (B.pal.arc ? ' · joined to a palisade end: move the cursor left or right to bend it' : ' · joined to a palisade end') : ' · wheel or <kbd>R</kbd> turns it · bring it to a yellow end ring to join on')) + (ok ? '' : ` · <span style="color:#ff8a70">${why}</span>`);
+  },
+  updateTower(c, B) {   // a lookout goes anywhere on your land; the wheel or R turns its ladder a quarter at a time
+    if (Input.wheel) { this.rot += Math.sign(Input.wheel) * Math.PI / 2; Input.wheel = 0; }
+    const x = _gp.x, z = _gp.z, rot = SH.towerRot(this.rot), H = SH.TOWERS[this.type].half, y = SH.siteBase(this.type, x, z, rot);
+    this.pos.set(x, y ?? GH(x, z), z); this.placeRot = rot; this.slot = null; this.free = false; this.ext = null; this.ghost.position.copy(this.pos); this.ghost.rotation.y = rot;
+    let ok = y !== null, why = ok ? '' : 'The ground is too steep or too wet.';
+    if (ok && Math.hypot(x - c.pos.x, z - c.pos.z) > 6) { ok = false; why = 'Too far away: move closer.'; }
+    if (ok && SH.settlementAt(x, z, 2)) { ok = false; why = 'You can\'t build inside these walls.'; }
+    if (ok) { const cw = Towers.blocks(this.type, x, z); if (cw) { ok = false; why = 'Can\'t build here: ' + cw + '.'; } }
+    if (ok) Col.near(x, z, H + 2, o => { if (!ok) return; if (o.box) { if (o.high || o.kind === 'floor' || o.kind === 'roof') return; if (o.x1 > x - H && o.x0 < x + H && o.z1 > z - H && o.z0 < z + H) { ok = false; why = 'Something is in the way.'; } } else if ((o.tree || o.standR || o.r) && Math.hypot(o.x - x, o.z - z) < (o.r || 0.5) + H) { ok = false; why = 'Something is in the way (a tree, rock or building).'; } });
+    this.valid = ok; this.why = why; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a);
+    this.hint = `<b>${B.name}</b> · the ladder is on the side facing you when it is turned toward you · wheel or <kbd>R</kbd> turns it` + (ok ? '' : ` · <span style="color:#ff8a70">${why}</span>`);
   },
   flipSide() { const B = SH.BUILDS[this.type]; if (!B || !B.pal || B.pal.ring) return false; this.flip = -(this.flip || 1); this.ghostKey = null; return true; },
   place() {
@@ -4512,10 +4542,14 @@ const Towers = {
       <div class="tl">In the stash: ${Object.keys(sh).length ? Object.entries(sh).map(([k, n]) => `${n} ${nm(k).toLowerCase()}`).join(', ') : 'nothing'} · covers <b style="color:${days > 0 ? '#9fd08a' : '#ff8070'}">${isFinite(days) ? days : 0} hour${days === 1 ? '' : 's'}</b> (it holds up to ${SH.UPKEEP_STASH} hours' worth)</div>
       <div class="tl dim">Next payment in ${hh ? hh + ':' + String(mm).padStart(2, '0') : mm}:${String(ss).padStart(2, '0')}. Upkeep is paid once every real hour while the server runs. Gold in the stash buys any missing material (a log ${SH.UPKEEP_GOLD.log} gold, stone or fiber ${SH.UPKEEP_GOLD.stone} gold each). Unpaid, the tower loses an eighth of its strength each hour; at zero it falls into ruin, its stash spills out in a bag, and the land is free to claim again.</div>
       <div class="tl" style="margin-top:6px"><b>Ledger</b></div>${(tw.ledger || []).length ? tw.ledger.slice().reverse().map(([t, x]) => `<div class="tl dim" style="font-size:11px">${ago(t)} · ${x.replace(/</g, '&lt;')}</div>`).join('') : '<div class="tl dim" style="font-size:11px">Nothing yet.</div>'}
-      <button id="twStash">Put upkeep in the stash</button>${mine ? ' <button id="twTake">Take the stash</button>' : ''}
+      <div class="tl" style="margin-top:6px"><b>Stash</b> <span class="dim">(only upkeep materials and silver; 10 silver pays for 1 gold)</span></div>
+      ${SH.STASH_ITEMS.map(k => { const have = k === 'log' ? (Net.you && Net.you.carry && Net.you.carry.type === 'log' ? Net.you.carry.n : 0) : (Net.you ? Net.you.inv.reduce((a, q) => a + (q && q.id === k ? q.n : 0), 0) : 0), inS = sh[k] || 0, cap = SH.stashCap(k, up);
+        return `<div class="rec"><img src="${icon(k)}" alt=""><div class="info"><div class="nm">${nm(k)}</div><div class="need">In the stash <b>${inS}</b> / ${cap} · ${k === 'log' ? 'carrying' : 'you have'} <b>${have}</b></div></div>
+          <button data-tw="put" data-k="${k}" data-n="1" ${have && inS < cap ? '' : 'disabled'}>Put 1</button><button data-tw="put" data-k="${k}" data-n="9999" ${have && inS < cap ? '' : 'disabled'}>Put all</button>${side ? `<button data-tw="get" data-k="${k}" data-n="1" ${inS ? '' : 'disabled'}>Take 1</button><button data-tw="get" data-k="${k}" data-n="9999" ${inS ? '' : 'disabled'}>Take all</button>` : ''}</div>`; }).join('')}
+      <button id="twStash">Put everything it needs in</button>
       <div class="tl dim">${side ? 'You and your party can build anywhere in this hex. The more you build, the more upkeep it costs.' : 'Bring the tower down to free the land.'} Carried logs count too.</div>`;
     if (refresh && P.innerHTML === html) return; P.innerHTML = html; P.classList.remove('hidden'); $('townCl').onclick = () => { P.classList.add('hidden'); this.panelFor = null; };
-    $('twStash').onclick = () => send({ t: 'tower', id, op: 'stash' }); if ($('twTake')) $('twTake').onclick = () => send({ t: 'tower', id, op: 'take' });
+    $('twStash').onclick = () => send({ t: 'tower', id, op: 'stash' }); P.querySelectorAll('[data-tw]').forEach(b => b.onclick = () => send({ t: 'tower', id, op: b.dataset.tw, item: b.dataset.k, n: +b.dataset.n }));
   }
 };
 /* where you died: an arrow and distance at the top of the screen, a pale pillar of light over the bag, a mark on the map */
@@ -4759,7 +4793,7 @@ const UI = {
   /* F: open a fire, a loot list, or do the nearest thing */
   interactKey() {
     { const c = me(), F = c && Forts.standardNear(c.pos.x, c.pos.z, 2.4); if (F) return Forts.panel(F.id); }
-    { const c = me(), t = c && Structs.nearest(c.pos.x, c.pos.z, 2.2, s => s.built && s.type === 'claim_tower'); if (t) return Towers.panel(t.id); }
+    { const c = me(), t = c && Structs.nearest(c.pos.x, c.pos.z, 2.2, s => s.built && s.type === 'claim_tower' && (Net.localY || 0) < (s.y || 0) + 2); if (t) return Towers.panel(t.id); }
     if (this.promptFire) return this.openFire(this.promptFire);
     if (this.promptStore) return this.openStore(this.promptStore);
     if (this.lootOpen) return this.closeLoot();
@@ -4965,6 +4999,9 @@ function interactPrompt(c, y) {
   if (c.sleeping) return 'Sleeping (healing) · <kbd>F</kbd> or move to get up';
   if (c.state !== 'active' || G.invOpen) return null;
   if (Net.you && Net.you.pull) return '<kbd>F</kbd> Let go of the wagon';
+  for (const s of Structs.map.values()) { if (!s.built || !SH.TOWERS[s.type] || Math.abs(s.x - c.pos.x) > 3 || Math.abs(s.z - c.pos.z) > 3) continue; const L = SH.towerLadder(s.type, s.x, s.z, s.rot), top = (s.y || 0) + L.deck;
+    if (Math.abs((Net.localY || 0) - top) < 0.4 && Math.hypot(c.pos.x - (L.ex - L.nx * 0.45), c.pos.z - (L.ez - L.nz * 0.45)) < 1.1) return '<kbd>F</kbd> Climb down the ladder';
+    if ((Net.localY || 0) < top - 1 && Math.hypot(c.pos.x - (L.ex + L.nx * 0.4), c.pos.z - (L.ez + L.nz * 0.4)) < 0.9) return '<kbd>Space</kbd> facing the ladder: climb up'; }
   let best = null, bd = 1e9; const put = (d, t) => { if (d < bd) { bd = d; best = t; } };
   for (const s of Structs.map.values()) { if (!s.built || Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - (s.r || 0.6) > 1.4) continue; const d = Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - (s.r || 0.6); const nm = SH.BUILDS[s.type].name.toLowerCase();
     if (s.type === 'wagon') { const td = Math.hypot(s.x + Math.sin(s.rot) * SH.WAGON.tongue - c.pos.x, s.z + Math.cos(s.rot) * SH.WAGON.tongue - c.pos.z); const hc = s.haul && Net.chars.get(s.haul); if (td < 1.1 && (!s.haul || (hc && hc.look && hc.look.sp))) put(td - 0.3, s.haul ? '<kbd>F</kbd> Unhitch the wagon' : '<kbd>F</kbd> Pull the wagon'); }
@@ -4972,7 +5009,7 @@ function interactPrompt(c, y) {
     if (s.type === 'sawhorse' && !(s.orders && s.orders.length) && Net.you && Net.you.carry && Net.you.carry.type === 'log') { put(d - 0.15, `<kbd>F</kbd> Lay the ${(SH.WOODS[Net.you.carry.wood || 'oak'] || {}).name.toLowerCase()} log on the sawhorse and saw it`); continue; }
     if (s.orders && s.orders.length) { const o = s.orders[0], on = o[0] === 'plank' ? `${(SH.WOODS[o[3] || 'oak'] || {}).name} planks` : ((SH.RECIPES.find(r => r.id === o[0]) || {}).name || o[0]); const meWorking = c.working; put(d - 0.1, `${meWorking ? 'Working' : `<kbd>F</kbd> Work the ${nm}`}: ${on} <b>${Math.round(o[1] * 100)}%</b>${o[2] !== Net.name ? ` (for ${o[2]})` : ''}${s.orders.length > 1 ? ` · ${s.orders.length - 1} more waiting` : ''}${meWorking ? ' · move to stop' : ''}`); } }
   for (const s of Structs.map.values()) if (s.burn && Math.hypot(s.x - c.pos.x, s.z - c.pos.z) < 3) { put(0.05, `<kbd>F</kbd> Douse the fire${Net.you && Net.you.inv.some(q => q && q.id === 'bucket_water') ? '' : ' (you need a bucket of water)'}`); break; }
-  { const t = Structs.nearest(c.pos.x, c.pos.z, 2.2, s => s.built && s.type === 'claim_tower'); if (t) { const d = Math.max(0, Math.hypot(t.x - c.pos.x, t.z - c.pos.z) - t.r); put(d, `<kbd>F</kbd> ${t.owner === Net.name ? 'Your watchtower' : `${t.owner}'s watchtower`} · upkeep and stash`); } }
+  { const t = Structs.nearest(c.pos.x, c.pos.z, 2.2, s => s.built && s.type === 'claim_tower' && (Net.localY || 0) < (s.y || 0) + 2); if (t) { const d = Math.max(0, Math.hypot(t.x - c.pos.x, t.z - c.pos.z) - t.r); put(d, `<kbd>F</kbd> ${t.owner === Net.name ? 'Your watchtower' : `${t.owner}'s watchtower`} · upkeep and stash`); } }
   { const F = Forts.standardNear(c.pos.x, c.pos.z, 2.4); if (F) { const d = Math.hypot(c.pos.x - F.standard.x, c.pos.z - F.standard.z), T = Forts.st[F.id] || {}; put(d - 1, `<kbd>F</kbd> Standard of ${F.name} · ${T.owner ? `held by ${T.owner} (level ${T.level})` : 'held by mercenaries'}`); } }
   const pl = Plants.nearest(c.pos.x, c.pos.z, 1.6); if (pl) put(Math.hypot(pl.x - c.pos.x, pl.z - c.pos.z), null);
   const site = Structs.nearest(c.pos.x, c.pos.z, 1.8, s => !s.built); if (site) put(Math.max(0, Math.hypot(site.x - c.pos.x, site.z - c.pos.z) - site.r) + 0.2, null);

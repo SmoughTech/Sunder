@@ -438,6 +438,53 @@ scene.environment = makeEnv(renderer);
 
 /* materials & geometry caches */
 const MATS = {};
+/* ---------- merging small pieces: one draw call per look instead of one per piece ---------- */
+const MERGED_MATS = new Map();
+function mergeKey(m) {
+  if (!m || Array.isArray(m) || m.type !== 'MeshStandardMaterial' || m.polygonOffset || m.depthWrite === false || m.depthTest === false || m.opacity < 1 || m.visible === false || m.normalMap || m.roughnessMap || m.metalnessMap || m.map || m.alphaMap || m.emissiveMap || m.transparent || m.vertexColors || m.wireframe) return null;
+  return m.roughness + '|' + m.metalness + '|' + (m.flatShading ? 1 : 0) + '|' + m.side + '|' + (m.emissive ? m.emissive.getHex() : 0) + '|' + m.emissiveIntensity;
+}
+function mergedMat(m) {
+  const k = mergeKey(m); let x = MERGED_MATS.get(k);
+  if (!x) { x = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: m.roughness, metalness: m.metalness, flatShading: m.flatShading, side: m.side, emissiveIntensity: m.emissiveIntensity }); if (m.emissive) x.emissive.copy(m.emissive); MERGED_MATS.set(k, x); }
+  return x;
+}
+const canMerge = () => !!(THREE.BufferGeometry && THREE.BufferGeometry.prototype.toNonIndexed && THREE.Matrix4.prototype.invert);
+/* items: [{ geo, m: Matrix4 into the merged space, color }] -> one BufferGeometry (with per-vertex colour when asked) */
+function bakeGeos(items, withColor) {
+  const parts = []; let n = 0;
+  for (const it of items) {
+    const g = it.geo.index ? it.geo.toNonIndexed() : it.geo.clone();
+    for (const a of Object.keys(g.attributes)) if (a !== 'position' && a !== 'normal') g.deleteAttribute(a);
+    if (!g.attributes.normal) g.computeVertexNormals();
+    g.applyMatrix4(it.m);
+    if (it.m.determinant() < 0) for (const a of [g.attributes.position.array, g.attributes.normal.array]) for (let i = 0; i + 8 < a.length; i += 9) for (let k = 0; k < 3; k++) { const t = a[i + 3 + k]; a[i + 3 + k] = a[i + 6 + k]; a[i + 6 + k] = t; }
+    parts.push([g, it.color]); n += g.attributes.position.count;
+  }
+  const P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = withColor ? new Float32Array(n * 3) : null; let o = 0;
+  for (const [g, c] of parts) {
+    const cnt = g.attributes.position.count; P.set(g.attributes.position.array.subarray(0, cnt * 3), o * 3); N.set(g.attributes.normal.array.subarray(0, cnt * 3), o * 3);
+    if (C) for (let i = 0; i < cnt; i++) { C[(o + i) * 3] = c.r; C[(o + i) * 3 + 1] = c.g; C[(o + i) * 3 + 2] = c.b; }
+    o += cnt; g.dispose();
+  }
+  const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(P, 3)); out.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+  if (C) out.setAttribute('color', new THREE.BufferAttribute(C, 3)); out.computeBoundingSphere(); out.computeBoundingBox(); return out;
+}
+/* fold every plain piece inside a group into one mesh per look; the group keeps its own transform */
+const _mInv = new THREE.Matrix4();
+function mergeGroup(g) {
+  if (!canMerge()) return; g.updateMatrixWorld(true); _mInv.copy(g.matrixWorld).invert(); const by = new Map();
+  g.traverse(o => { if (o === g || !o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !o.visible || o.userData.noMerge || o.children.length) return; const k = mergeKey(o.material); if (k == null) return; let L = by.get(k); if (!L) by.set(k, L = []); L.push(o); });
+  for (const list of by.values()) {
+    if (list.length < 2) continue;
+    try {
+      const geo = bakeGeos(list.map(o => ({ geo: o.geometry, m: new THREE.Matrix4().multiplyMatrices(_mInv, o.matrixWorld), color: o.material.color })), true);
+      const mesh = new THREE.Mesh(geo, mergedMat(list[0].material)); mesh.castShadow = list.some(o => o.castShadow); mesh.receiveShadow = list.some(o => o.receiveShadow); mesh.userData.merged = true;
+      for (const o of list) o.parent.remove(o); g.add(mesh);
+    } catch (e) { console.warn('merge skipped', e); }
+  }
+}
+function disposeMerged(g) { g.traverse(o => { if (o.userData && o.userData.merged && o.geometry) o.geometry.dispose(); }); }
 function mat(color, o = {}) {
   const key = color + '|' + (o.metal ? 1 : 0) + '|' + (o.rough || '') + '|' + (o.emissive || '') + '|' + (o.basic ? 'b' : '');
   if (MATS[key]) return MATS[key];
@@ -1347,7 +1394,7 @@ class Gib {
     const J = {}; for (const n in this.rag.pts) J[n] = this.rag.pts[n].p;
     for (const s in this.segs) { const d = SEG_DEFS[s]; if (!J[d[0]] || !J[d[1]]) continue; segRef(s, J, null, _sr); orientTo(this.segs[s], J[d[0]], J[d[1]], _sr); }
   }
-  dispose() { for (const s in this.segs) this.scene.remove(this.segs[s]); this.segs = {}; }
+  dispose() { for (const s in this.segs) { this.scene.remove(this.segs[s]); disposeMerged(this.segs[s]); } this.segs = {}; }
 }
 const _v9 = new V3(), _sr = new V3(), _tf = new V3();
 
@@ -1588,7 +1635,7 @@ class Character {
   }
   recalcMissing() { this.missingJ.clear(); this.missingS.clear(); for (const p of this.missing) { for (const j of PIECES[p].j) this.missingJ.add(j); for (const s of PIECES[p].s) this.missingS.add(s); } }
   rebuild() {
-    for (const k in this.segs) this.scene.remove(this.segs[k]); this.segs = {};
+    for (const k in this.segs) { this.scene.remove(this.segs[k]); disposeMerged(this.segs[k]); } this.segs = {};
     if (this.weaponObj) { this.scene.remove(this.weaponObj); this.weaponObj = null; }
     if (this.offObj) { this.scene.remove(this.offObj); this.offObj = null; }
     this.recalcMissing(); const L = this.computeLook();
@@ -1596,6 +1643,8 @@ class Character {
     for (const s in SEG_DEFS) { if (this.missingS.has(s)) continue; const b = segBase(s); if ((this.horse || B.noLegs) && (b === 'thigh' || b === 'shin' || b === 'foot')) continue; const g = buildSegment(s, L, false); this.scene.add(g); this.segs[s] = g;
       if (this.shaped) { const len = b === 'torso' ? B.torso : b === 'head' ? B.head : b === 'uArm' || b === 'fArm' ? B.arm : b === 'foot' ? B.foot : B.leg, th = b === 'head' ? B.head : b === 'foot' ? Math.sqrt(B.foot) * B.girth : B.girth; g.scale.set(k * th * (b === 'torso' ? B.wide / B.girth * Math.sqrt(B.girth) : 1), k * len, k * th); } }
     this.raceBits(); this.dressHorse();
+    // each body part's small pieces (eyes, hair, trims...) become one mesh per look: a third of the draw calls
+    for (const sg in this.segs) mergeGroup(this.segs[sg]);
     const md = this.mainDef;
     if (md && this.hasRightHand() && !((md.wtype === 'bow' || md.wtype === 'xbow') && !this.hasLeftHand())) { this.weaponObj = buildItemModel(this.equip.main); this.scene.add(this.weaponObj); if (this.sc !== 1) this.weaponObj.scale.setScalar(this.sc); }
     if (this.offDef && this.hasLeftHand() && !(md && md.twoH)) { this.offObj = buildItemModel(this.equip.off); this.scene.add(this.offObj); if (this.sc !== 1) this.offObj.scale.setScalar(this.sc); }
@@ -1611,7 +1660,7 @@ class Character {
     this.pose(0); for (const n of JOINTS) { this.prevJ[n].copy(this.joints[n]); this.jVel[n].set(0, 0, 0); }
   }
   dispose() {
-    for (const k in this.segs) this.scene.remove(this.segs[k]); this.segs = {};
+    for (const k in this.segs) { this.scene.remove(this.segs[k]); disposeMerged(this.segs[k]); } this.segs = {};
     if (this.weaponObj) this.scene.remove(this.weaponObj); if (this.offObj) this.scene.remove(this.offObj);
     if (this.horse) { this.scene.remove(this.horse.root); this.horse.gone = true; } if (this.cape) this.cape.dispose(); if (this.ring) this.scene.remove(this.ring); if (this.tele) this.scene.remove(this.tele); if (this.carryObj) this.scene.remove(this.carryObj); if (this.tag) this.scene.remove(this.tag);
     this.gone = true;
@@ -2992,6 +3041,25 @@ function addRing(ch, color) {
   const r = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.42, 28), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.5, depthWrite: false }));
   r.rotation.x = -Math.PI / 2; r.renderOrder = 1; ch.scene.add(r); ch.ring = r;
 }
+/* characters far from you are put to sleep on this machine: not posed, not animated, taken out of the scene.
+   The client knows every NPC in the world but only the ones near you get updates, so posing the rest was wasted work. */
+const SLEEP_R = 85;
+function charObjs(c) { const L = []; for (const k in c.segs) L.push(c.segs[k]); for (const o of [c.weaponObj, c.offObj, c.carryObj, c.tag, c.ring, c.tele, c.cape && c.cape.mesh, c.horse && c.horse.root, c.root]) if (o) L.push(o); return L; }
+function setAsleep(e, on) {
+  const c = e.c; e.asleep = on;
+  for (const o of charObjs(c)) { if (on) { if (o.parent) { o.userData._sp = o.parent; o.parent.remove(o); } } else if (!o.parent) (o.userData._sp || c.scene || scene).add(o); }
+}
+Net.sleepT = 0;
+function stepSleep(dt) {
+  Net.sleepT -= dt; if (Net.sleepT > 0) return; Net.sleepT = 0.25;
+  const m = Net.chars.get(Net.myId); if (!m) return; const px = m.c.pos.x, pz = m.c.pos.z, now = performance.now() / 1000;
+  for (const e of Net.chars.values()) {
+    const c = e.c; if (e.id === Net.myId || c.gone) { if (e.asleep) setAsleep(e, false); continue; }
+    const far = Math.abs(c.pos.x - px) > SLEEP_R || Math.abs(c.pos.z - pz) > SLEEP_R, stale = !e.seen || now - e.seen > 2;
+    const sleep = (far || stale) && !(c.rag && !c.rag.asleep) && !(e.id === Net.mountId) && !(c.rider && c.rider === Net.myId);
+    if (sleep) setAsleep(e, true); else if (e.asleep) setAsleep(e, false);   // re-run while asleep so anything rebuilt meanwhile is taken out too
+  }
+}
 function removeChar(id) { const e = Net.chars.get(id); if (!e) return; e.c.dispose(); Net.chars.delete(id); }
 
 function applyRow(e, r, isMe) {
@@ -3344,7 +3412,7 @@ function onMsg(m) {
       UI.refresh(); if (!m.dead) UI.hideDeath(); break;
     }
     case 's': {
-      const now = performance.now() / 1000; const target = m.tm - now; Net.syncSnap(now, target);
+      const now = performance.now() / 1000; const target = m.tm - now; Net.syncSnap(now, target); if (Net.lastSnapAt) Lag.snapGap((now - Net.lastSnapAt) * 1000, (m.tm - Net.lastSnapTm) * 1000); Net.lastSnapAt = now; Net.lastSnapTm = m.tm;
       Net.lastSnap = now; if (m.sta != null) { Net.sta = m.sta; if (Net.you) Net.you.sta = m.sta; } if (m.mana != null) Net.mana = m.mana; Net.band = m.band || 0;
       if (m.ev) for (const e of m.ev) onEvent(e);
       Net.rowsById = new Map(); for (const r of m.c) Net.rowsById.set(r[0], r);
@@ -3751,6 +3819,20 @@ const Town = {
   },
   /* one walled place: the starter town, or a fort (taller palisade, barracks, no well) */
   buildOne(TOWN, fort) {
+    const n0 = scene.children.length; try { this.buildParts(TOWN, fort); } finally { this.mergeStatic(n0); }
+  },
+  /* the town is hundreds of small static pieces: fold them into one mesh per look per 20 m patch (fading pieces keep their own material) */
+  mergeStatic(n0) {
+    if (!canMerge()) return; const fade = new Set(); for (const f of this.faders) for (const m of f.mats) fade.add(m); const roofs = new Set(this.roofs.map(r => r.roof));
+    const by = new Map(); scene.updateMatrixWorld(true);
+    for (const top of scene.children.slice(n0)) { if (roofs.has(top) || top.instanceMatrix) continue;
+      top.traverse(o => { if (!o.isMesh || o.instanceMatrix || o.children.length || !o.visible || Array.isArray(o.material)) return; const id = fade.has(o.material) ? 'F' + o.material.uuid : mergeKey(o.material); if (id == null) return;
+        const e = o.matrixWorld.elements, key = id + '@' + Math.floor(e[12] / 20) + ',' + Math.floor(e[14] / 20); let L = by.get(key); if (!L) by.set(key, L = []); L.push(o); }); }
+    for (const list of by.values()) { if (list.length < 2) continue; const own = fade.has(list[0].material);
+      try { const geo = bakeGeos(list.map(o => ({ geo: o.geometry, m: o.matrixWorld.clone(), color: o.material.color })), !own); const mesh = new THREE.Mesh(geo, own ? list[0].material : mergedMat(list[0].material)); mesh.castShadow = list.some(o => o.castShadow); mesh.receiveShadow = list.some(o => o.receiveShadow); for (const o of list) o.parent.remove(o); scene.add(mesh); } catch (e) { console.warn('town merge skipped', e); } }
+    for (const top of scene.children.slice(n0)) if (top.isGroup && !roofs.has(top) && top.children.length === 0) scene.remove(top);
+  },
+  buildParts(TOWN, fort) {
     const T = TOWN.half, CX = TOWN.cx, CZ = TOWN.cz, PH = fort ? 3.2 : 2.6;
     for (const b of TOWN.boxes) Col.addBox(b);
     // ground inside the walls and roads
@@ -3762,7 +3844,7 @@ const Town = {
     // palisade: a ring of pointed logs, in short arcs so the stretch between you and the camera can fade
     const spacing = 0.36, logG = new THREE.CylinderGeometry(0.17, 0.19, PH, 6).translate(0, PH / 2, 0), tipG = new THREE.ConeGeometry(0.17, 0.4, 6).translate(0, PH + 0.2, 0);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sv = new V3(); let li = 0;
-    for (const [a0, a1] of TOWN.arcs) { const total = Math.round((a1 - a0) * T / spacing), per = 9;
+    for (const [a0, a1] of TOWN.arcs) { const total = Math.round((a1 - a0) * T / spacing), per = 27;
       for (let s0 = 0; s0 < total; s0 += per) { const n = Math.min(per, total - s0); const lm = this.fmat(fort ? 0x4a3828 : 0x5a4028), tm = this.fmat(0x4a3420); const logM = new THREE.InstancedMesh(logG, lm, n), tipM = new THREE.InstancedMesh(tipG, tm, n); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
         for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * (s0 + i + 0.5) / total, x = CX + Math.cos(a) * T, z = CZ + Math.sin(a) * T; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); const h = 0.92 + ((li * 37) % 17) / 100; q.setFromAxisAngle(UP, li++); m4.compose(new V3(x, 0, z), q, sv.set(1, h, 1)); logM.setMatrixAt(i, m4); tipM.setMatrixAt(i, m4); }
         logM.castShadow = tipM.castShadow = true; logM.receiveShadow = true; scene.add(logM); scene.add(tipM);
@@ -4043,7 +4125,7 @@ const Towers = {
   /* the same rule the server uses, so the build ghost can turn red with a reason */
   blocks(type, x, z) {
     if (SH.BUILD_ANYWHERE[type] || x > SH.DUN.x) return ''; const h = this.hexes().get(SH.hexKeyAt(x, z)); if (!h) return '';
-    if (h.main === 'town') return "the starter town's grounds belong to no one"; if (h.main) return Forts.mine(h.main) ? '' : 'this is a fort\'s land';
+    if (h.main === 'town') return `${SH.TOWN_NAME}'s grounds belong to no one`; if (h.main) return Forts.mine(h.main) ? '' : 'this is a fort\'s land';
     const t = this.towerIn(h.key); if (!t) return ''; if (!t.built) return 'unclaimed land: rebuild its watchtower first'; return this.side(t.owner) ? '' : `claimed by ${t.owner}`;
   },
   label(x, z) {
@@ -4360,7 +4442,7 @@ const UI = {
   lootAll() { for (const it of this.lootItems()) if (it.type === 'bag') send({ t: 'take', id: it.id, idx: null }); else if (!(SH.ITEMS[it.type] && SH.ITEMS[it.type].heavy) && it.type !== 'log') send({ t: 'take', id: it.id }); },
   toggleInv(on) {
     if (on === undefined) on = !G.invOpen; if (on && (!Net.you || Net.you.dead)) return;
-    if (on !== G.invOpen) SFX.play(on ? 'book_open' : 'book_close', null, { v: 0.45, jit: 0.04 }); G.invOpen = on; $('inv').classList.toggle('hidden', !on);
+    if (on && !G.invOpen) SFX.play('book_open', null, { v: 0.45, jit: 0.04 }); G.invOpen = on; $('inv').classList.toggle('hidden', !on);
     const cr = $('craft'); if (cr.parentElement !== $('invBody')) $('invBody').appendChild(cr); this.craftOpen = on; cr.classList.toggle('hidden', !on);
     if (on) { Input.lDown = Input.rDown = false; this.refresh(); refreshDoll(); this.renderCraft(); this.closeLoot(); } else this.tip(null);
   },
@@ -4698,6 +4780,7 @@ let last = performance.now(), acc = 0;
 /* hitch recorder: what each frame spent its time on; the console's 'perf' prints the slow ones */
 const Lag = {
   t: 0, s: {}, prev: null, rec: [], msg: 0, last: 0, n: 0, sum: 0, worst: 0,
+  gaps: [], snapGap(ms, srv) { if (ms > 250) { this.gaps.push({ at: (performance.now() / 1000).toFixed(0), ms: Math.round(ms), srv: Math.round(srv) }); if (this.gaps.length > 10) this.gaps.shift(); } },
   begin(now) { const gap = this.last ? now - this.last : 0; this.last = now; if (gap) { this.n++; this.sum += gap; this.worst = Math.max(this.worst, gap); }
     if (gap > 60 && this.prev) { this.rec.push({ at: (now / 1000).toFixed(0), gap: Math.round(gap), parts: this.prev, msg: Math.round(this.msg), calls: renderer.info && renderer.info.render ? renderer.info.render.calls : 0, heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : 0 }); if (this.rec.length > 12) this.rec.shift(); }
     this.prev = this.s; this.s = {}; this.msg = 0; this.t = performance.now(); },
@@ -4706,6 +4789,8 @@ const Lag = {
     const L = [`client: ${this.n} frames, avg ${(this.sum / Math.max(1, this.n)).toFixed(1)} ms, worst ${this.worst.toFixed(0)} ms, ${renderer.info && renderer.info.render ? renderer.info.render.calls : '?'} draw calls, ${renderer.info && renderer.info.render ? renderer.info.render.triangles : '?'} triangles` + (performance.memory ? `, js heap ${Math.round(performance.memory.usedJSHeapSize / 1048576)} MB` : '')];
     for (const r of this.rec.slice(-8)) { const parts = Object.entries(r.parts).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + v.toFixed(0)).join(', '); const known = Object.values(r.parts).reduce((a, b) => a + b, 0) + r.msg; L.push(`  hitch ${r.gap} ms: ${parts || 'nothing measured'}${r.msg ? ', network ' + r.msg : ''}, unaccounted ${Math.max(0, r.gap - known).toFixed(0)} (graphics card or garbage collection) · ${r.calls} draws, heap ${r.heap} MB`); }
     if (!this.rec.length) L.push('  no frames over 60 ms since the last check');
+    if (this.gaps.length) { L.push(`server updates arrived late ${this.gaps.length} times:`); for (const g of this.gaps.slice(-6)) L.push(`  ${g.ms} ms with no update (server's own clock moved ${g.srv} ms${g.srv > g.ms * 0.7 ? ', so the server itself paused' : ', so the connection held them back'})`); } else L.push('  no late server updates since the last check');
+    this.gaps = [];
     this.rec = []; this.n = 0; this.sum = 0; this.worst = 0; return L;
   }
 };
@@ -4715,20 +4800,20 @@ function frame(now) {
   let h = 12;
   if (Net.connected) {
     G.time += dt; if (!G.uiFocus) updateDir(dt);
-    for (const e of Net.chars.values()) for (const n of JOINTS) e.c.prevJ[n].copy(e.c.joints[n]);
+    stepSleep(dt); for (const e of Net.chars.values()) if (!e.asleep) for (const n of JOINTS) e.c.prevJ[n].copy(e.c.joints[n]);
     if (Net.rHold > 0) { if (Input.keys.KeyR && !G.uiFocus && !Build.type) { Net.rHold += dt; if (Net.rHold >= 1) { setArmedLocal(!Net.armed); Net.rHold = 0; } } else Net.rHold = 0; }
     playerActions(); predict(dt); interpolate(); Lag.mark('net');
-    for (const e of Net.chars.values()) e.c.netUpdate(dt);
+    for (const e of Net.chars.values()) if (!e.asleep) e.c.netUpdate(dt);
     acc += dt; let n = 0;
-    while (acc >= RAG_H && n < 4) { for (const e of Net.chars.values()) if (e.c.rag && !e.c.gone) e.c.rag.step(); for (const g of G.gibs) g.rag.step(); acc -= RAG_H; n++; }
+    while (acc >= RAG_H && n < 4) { for (const e of Net.chars.values()) if (e.c.rag && !e.c.gone && !e.asleep) e.c.rag.step(); for (const g of G.gibs) g.rag.step(); acc -= RAG_H; n++; }
     if (n >= 4) acc = 0;
-    for (const e of Net.chars.values()) { e.c.syncJoints(); if (e.c.cape) e.c.cape.update(dt); }
+    for (const e of Net.chars.values()) { if (e.asleep) continue; e.c.syncJoints(); if (e.c.cape) e.c.cape.update(dt); }
     for (const g of G.gibs) g.update(dt); while (G.gibs.length > 70) G.gibs.shift().dispose(); Lag.mark('animation');
     Chunks.pump(2.5); Lag.mark('loading'); Aim.update(dt); Nums.update(dt); Pings.update(dt); PostTags.update(); Shop.update(); Dungeons.update(dt); Blood.update(dt); FXB.update(dt); FXS.update(dt); Smoke.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Tele.step(dt); Build.update(); UI.tickFire(dt); Town.update(dt); Camps.update(dt); Shots.step(dt); fxStep(dt); { const mc = me(); if (mc) { Trees.updateFade(mc.pos.x, mc.pos.z, dt); World.stepChunks(mc.pos.x, mc.pos.z); Explore.step(mc.pos.x, mc.pos.z); } } Music.step(dt); Amb.step(dt); Lag.mark('world');
     // keep the number of corpses bounded on the client
     const dead = [...Net.chars.values()].filter(e => !e.c.alive && e.id !== Net.myId); if (dead.length > 45) removeChar(dead.sort((a, b) => b.c.deadT - a.c.deadT)[0].id);
     for (const e of Net.chars.values()) {
-      const c = e.c; c.orient();
+      if (e.asleep) continue; const c = e.c; c.orient();
       if (e.look.team === 'bandit' && c.weaponObj) {
         const mc = me(); const show = c.alive && c.state === 'active' && c.combat.st === 'windup' && mc && c.pos.distanceTo(mc.pos) < 14;
         if (show) { if (!c.tele) { c.tele = new THREE.Sprite(TELE.left); c.tele.scale.set(0.55, 0.55, 0.55); c.tele.renderOrder = 5; scene.add(c.tele); } c.tele.material = TELE[MIRROR[c.combat.dir]]; c.tele.visible = true; c.tele.position.copy(c.joints.headTop).y += 0.75; }

@@ -241,7 +241,7 @@ class Gib {
     const J = {}; for (const n in this.rag.pts) J[n] = this.rag.pts[n].p;
     for (const s in this.segs) { const d = SEG_DEFS[s]; if (!J[d[0]] || !J[d[1]]) continue; segRef(s, J, null, _sr); orientTo(this.segs[s], J[d[0]], J[d[1]], _sr); }
   }
-  dispose() { for (const s in this.segs) this.scene.remove(this.segs[s]); this.segs = {}; }
+  dispose() { for (const s in this.segs) { this.scene.remove(this.segs[s]); disposeMerged(this.segs[s]); } this.segs = {}; }
 }
 const _v9 = new V3(), _sr = new V3(), _tf = new V3();
 

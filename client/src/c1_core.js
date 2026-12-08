@@ -60,6 +60,53 @@ scene.environment = makeEnv(renderer);
 
 /* materials & geometry caches */
 const MATS = {};
+/* ---------- merging small pieces: one draw call per look instead of one per piece ---------- */
+const MERGED_MATS = new Map();
+function mergeKey(m) {
+  if (!m || Array.isArray(m) || m.type !== 'MeshStandardMaterial' || m.polygonOffset || m.depthWrite === false || m.depthTest === false || m.opacity < 1 || m.visible === false || m.normalMap || m.roughnessMap || m.metalnessMap || m.map || m.alphaMap || m.emissiveMap || m.transparent || m.vertexColors || m.wireframe) return null;
+  return m.roughness + '|' + m.metalness + '|' + (m.flatShading ? 1 : 0) + '|' + m.side + '|' + (m.emissive ? m.emissive.getHex() : 0) + '|' + m.emissiveIntensity;
+}
+function mergedMat(m) {
+  const k = mergeKey(m); let x = MERGED_MATS.get(k);
+  if (!x) { x = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: m.roughness, metalness: m.metalness, flatShading: m.flatShading, side: m.side, emissiveIntensity: m.emissiveIntensity }); if (m.emissive) x.emissive.copy(m.emissive); MERGED_MATS.set(k, x); }
+  return x;
+}
+const canMerge = () => !!(THREE.BufferGeometry && THREE.BufferGeometry.prototype.toNonIndexed && THREE.Matrix4.prototype.invert);
+/* items: [{ geo, m: Matrix4 into the merged space, color }] -> one BufferGeometry (with per-vertex colour when asked) */
+function bakeGeos(items, withColor) {
+  const parts = []; let n = 0;
+  for (const it of items) {
+    const g = it.geo.index ? it.geo.toNonIndexed() : it.geo.clone();
+    for (const a of Object.keys(g.attributes)) if (a !== 'position' && a !== 'normal') g.deleteAttribute(a);
+    if (!g.attributes.normal) g.computeVertexNormals();
+    g.applyMatrix4(it.m);
+    if (it.m.determinant() < 0) for (const a of [g.attributes.position.array, g.attributes.normal.array]) for (let i = 0; i + 8 < a.length; i += 9) for (let k = 0; k < 3; k++) { const t = a[i + 3 + k]; a[i + 3 + k] = a[i + 6 + k]; a[i + 6 + k] = t; }
+    parts.push([g, it.color]); n += g.attributes.position.count;
+  }
+  const P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = withColor ? new Float32Array(n * 3) : null; let o = 0;
+  for (const [g, c] of parts) {
+    const cnt = g.attributes.position.count; P.set(g.attributes.position.array.subarray(0, cnt * 3), o * 3); N.set(g.attributes.normal.array.subarray(0, cnt * 3), o * 3);
+    if (C) for (let i = 0; i < cnt; i++) { C[(o + i) * 3] = c.r; C[(o + i) * 3 + 1] = c.g; C[(o + i) * 3 + 2] = c.b; }
+    o += cnt; g.dispose();
+  }
+  const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(P, 3)); out.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+  if (C) out.setAttribute('color', new THREE.BufferAttribute(C, 3)); out.computeBoundingSphere(); out.computeBoundingBox(); return out;
+}
+/* fold every plain piece inside a group into one mesh per look; the group keeps its own transform */
+const _mInv = new THREE.Matrix4();
+function mergeGroup(g) {
+  if (!canMerge()) return; g.updateMatrixWorld(true); _mInv.copy(g.matrixWorld).invert(); const by = new Map();
+  g.traverse(o => { if (o === g || !o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !o.visible || o.userData.noMerge || o.children.length) return; const k = mergeKey(o.material); if (k == null) return; let L = by.get(k); if (!L) by.set(k, L = []); L.push(o); });
+  for (const list of by.values()) {
+    if (list.length < 2) continue;
+    try {
+      const geo = bakeGeos(list.map(o => ({ geo: o.geometry, m: new THREE.Matrix4().multiplyMatrices(_mInv, o.matrixWorld), color: o.material.color })), true);
+      const mesh = new THREE.Mesh(geo, mergedMat(list[0].material)); mesh.castShadow = list.some(o => o.castShadow); mesh.receiveShadow = list.some(o => o.receiveShadow); mesh.userData.merged = true;
+      for (const o of list) o.parent.remove(o); g.add(mesh);
+    } catch (e) { console.warn('merge skipped', e); }
+  }
+}
+function disposeMerged(g) { g.traverse(o => { if (o.userData && o.userData.merged && o.geometry) o.geometry.dispose(); }); }
 function mat(color, o = {}) {
   const key = color + '|' + (o.metal ? 1 : 0) + '|' + (o.rough || '') + '|' + (o.emissive || '') + '|' + (o.basic ? 'b' : '');
   if (MATS[key]) return MATS[key];

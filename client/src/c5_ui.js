@@ -117,7 +117,7 @@ const Towers = {
   /* the same rule the server uses, so the build ghost can turn red with a reason */
   blocks(type, x, z) {
     if (SH.BUILD_ANYWHERE[type] || x > SH.DUN.x) return ''; const h = this.hexes().get(SH.hexKeyAt(x, z)); if (!h) return '';
-    if (h.main === 'town') return "the starter town's grounds belong to no one"; if (h.main) return Forts.mine(h.main) ? '' : 'this is a fort\'s land';
+    if (h.main === 'town') return `${SH.TOWN_NAME}'s grounds belong to no one`; if (h.main) return Forts.mine(h.main) ? '' : 'this is a fort\'s land';
     const t = this.towerIn(h.key); if (!t) return ''; if (!t.built) return 'unclaimed land: rebuild its watchtower first'; return this.side(t.owner) ? '' : `claimed by ${t.owner}`;
   },
   label(x, z) {
@@ -434,7 +434,7 @@ const UI = {
   lootAll() { for (const it of this.lootItems()) if (it.type === 'bag') send({ t: 'take', id: it.id, idx: null }); else if (!(SH.ITEMS[it.type] && SH.ITEMS[it.type].heavy) && it.type !== 'log') send({ t: 'take', id: it.id }); },
   toggleInv(on) {
     if (on === undefined) on = !G.invOpen; if (on && (!Net.you || Net.you.dead)) return;
-    if (on !== G.invOpen) SFX.play(on ? 'book_open' : 'book_close', null, { v: 0.45, jit: 0.04 }); G.invOpen = on; $('inv').classList.toggle('hidden', !on);
+    if (on && !G.invOpen) SFX.play('book_open', null, { v: 0.45, jit: 0.04 }); G.invOpen = on; $('inv').classList.toggle('hidden', !on);
     const cr = $('craft'); if (cr.parentElement !== $('invBody')) $('invBody').appendChild(cr); this.craftOpen = on; cr.classList.toggle('hidden', !on);
     if (on) { Input.lDown = Input.rDown = false; this.refresh(); refreshDoll(); this.renderCraft(); this.closeLoot(); } else this.tip(null);
   },
@@ -772,6 +772,7 @@ let last = performance.now(), acc = 0;
 /* hitch recorder: what each frame spent its time on; the console's 'perf' prints the slow ones */
 const Lag = {
   t: 0, s: {}, prev: null, rec: [], msg: 0, last: 0, n: 0, sum: 0, worst: 0,
+  gaps: [], snapGap(ms, srv) { if (ms > 250) { this.gaps.push({ at: (performance.now() / 1000).toFixed(0), ms: Math.round(ms), srv: Math.round(srv) }); if (this.gaps.length > 10) this.gaps.shift(); } },
   begin(now) { const gap = this.last ? now - this.last : 0; this.last = now; if (gap) { this.n++; this.sum += gap; this.worst = Math.max(this.worst, gap); }
     if (gap > 60 && this.prev) { this.rec.push({ at: (now / 1000).toFixed(0), gap: Math.round(gap), parts: this.prev, msg: Math.round(this.msg), calls: renderer.info && renderer.info.render ? renderer.info.render.calls : 0, heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : 0 }); if (this.rec.length > 12) this.rec.shift(); }
     this.prev = this.s; this.s = {}; this.msg = 0; this.t = performance.now(); },
@@ -780,6 +781,8 @@ const Lag = {
     const L = [`client: ${this.n} frames, avg ${(this.sum / Math.max(1, this.n)).toFixed(1)} ms, worst ${this.worst.toFixed(0)} ms, ${renderer.info && renderer.info.render ? renderer.info.render.calls : '?'} draw calls, ${renderer.info && renderer.info.render ? renderer.info.render.triangles : '?'} triangles` + (performance.memory ? `, js heap ${Math.round(performance.memory.usedJSHeapSize / 1048576)} MB` : '')];
     for (const r of this.rec.slice(-8)) { const parts = Object.entries(r.parts).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + v.toFixed(0)).join(', '); const known = Object.values(r.parts).reduce((a, b) => a + b, 0) + r.msg; L.push(`  hitch ${r.gap} ms: ${parts || 'nothing measured'}${r.msg ? ', network ' + r.msg : ''}, unaccounted ${Math.max(0, r.gap - known).toFixed(0)} (graphics card or garbage collection) · ${r.calls} draws, heap ${r.heap} MB`); }
     if (!this.rec.length) L.push('  no frames over 60 ms since the last check');
+    if (this.gaps.length) { L.push(`server updates arrived late ${this.gaps.length} times:`); for (const g of this.gaps.slice(-6)) L.push(`  ${g.ms} ms with no update (server's own clock moved ${g.srv} ms${g.srv > g.ms * 0.7 ? ', so the server itself paused' : ', so the connection held them back'})`); } else L.push('  no late server updates since the last check');
+    this.gaps = [];
     this.rec = []; this.n = 0; this.sum = 0; this.worst = 0; return L;
   }
 };
@@ -789,20 +792,20 @@ function frame(now) {
   let h = 12;
   if (Net.connected) {
     G.time += dt; if (!G.uiFocus) updateDir(dt);
-    for (const e of Net.chars.values()) for (const n of JOINTS) e.c.prevJ[n].copy(e.c.joints[n]);
+    stepSleep(dt); for (const e of Net.chars.values()) if (!e.asleep) for (const n of JOINTS) e.c.prevJ[n].copy(e.c.joints[n]);
     if (Net.rHold > 0) { if (Input.keys.KeyR && !G.uiFocus && !Build.type) { Net.rHold += dt; if (Net.rHold >= 1) { setArmedLocal(!Net.armed); Net.rHold = 0; } } else Net.rHold = 0; }
     playerActions(); predict(dt); interpolate(); Lag.mark('net');
-    for (const e of Net.chars.values()) e.c.netUpdate(dt);
+    for (const e of Net.chars.values()) if (!e.asleep) e.c.netUpdate(dt);
     acc += dt; let n = 0;
-    while (acc >= RAG_H && n < 4) { for (const e of Net.chars.values()) if (e.c.rag && !e.c.gone) e.c.rag.step(); for (const g of G.gibs) g.rag.step(); acc -= RAG_H; n++; }
+    while (acc >= RAG_H && n < 4) { for (const e of Net.chars.values()) if (e.c.rag && !e.c.gone && !e.asleep) e.c.rag.step(); for (const g of G.gibs) g.rag.step(); acc -= RAG_H; n++; }
     if (n >= 4) acc = 0;
-    for (const e of Net.chars.values()) { e.c.syncJoints(); if (e.c.cape) e.c.cape.update(dt); }
+    for (const e of Net.chars.values()) { if (e.asleep) continue; e.c.syncJoints(); if (e.c.cape) e.c.cape.update(dt); }
     for (const g of G.gibs) g.update(dt); while (G.gibs.length > 70) G.gibs.shift().dispose(); Lag.mark('animation');
     Chunks.pump(2.5); Lag.mark('loading'); Aim.update(dt); Nums.update(dt); Pings.update(dt); PostTags.update(); Shop.update(); Dungeons.update(dt); Blood.update(dt); FXB.update(dt); FXS.update(dt); Smoke.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Tele.step(dt); Build.update(); UI.tickFire(dt); Town.update(dt); Camps.update(dt); Shots.step(dt); fxStep(dt); { const mc = me(); if (mc) { Trees.updateFade(mc.pos.x, mc.pos.z, dt); World.stepChunks(mc.pos.x, mc.pos.z); Explore.step(mc.pos.x, mc.pos.z); } } Music.step(dt); Amb.step(dt); Lag.mark('world');
     // keep the number of corpses bounded on the client
     const dead = [...Net.chars.values()].filter(e => !e.c.alive && e.id !== Net.myId); if (dead.length > 45) removeChar(dead.sort((a, b) => b.c.deadT - a.c.deadT)[0].id);
     for (const e of Net.chars.values()) {
-      const c = e.c; c.orient();
+      if (e.asleep) continue; const c = e.c; c.orient();
       if (e.look.team === 'bandit' && c.weaponObj) {
         const mc = me(); const show = c.alive && c.state === 'active' && c.combat.st === 'windup' && mc && c.pos.distanceTo(mc.pos) < 14;
         if (show) { if (!c.tele) { c.tele = new THREE.Sprite(TELE.left); c.tele.scale.set(0.55, 0.55, 0.55); c.tele.renderOrder = 5; scene.add(c.tele); } c.tele.material = TELE[MIRROR[c.combat.dir]]; c.tele.visible = true; c.tele.position.copy(c.joints.headTop).y += 0.75; }

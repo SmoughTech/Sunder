@@ -148,7 +148,7 @@ class Character {
   }
   recalcMissing() { this.missingJ.clear(); this.missingS.clear(); for (const p of this.missing) { for (const j of PIECES[p].j) this.missingJ.add(j); for (const s of PIECES[p].s) this.missingS.add(s); } }
   rebuild() {
-    for (const k in this.segs) this.scene.remove(this.segs[k]); this.segs = {};
+    for (const k in this.segs) { this.scene.remove(this.segs[k]); disposeMerged(this.segs[k]); } this.segs = {};
     if (this.weaponObj) { this.scene.remove(this.weaponObj); this.weaponObj = null; }
     if (this.offObj) { this.scene.remove(this.offObj); this.offObj = null; }
     this.recalcMissing(); const L = this.computeLook();
@@ -156,6 +156,8 @@ class Character {
     for (const s in SEG_DEFS) { if (this.missingS.has(s)) continue; const b = segBase(s); if ((this.horse || B.noLegs) && (b === 'thigh' || b === 'shin' || b === 'foot')) continue; const g = buildSegment(s, L, false); this.scene.add(g); this.segs[s] = g;
       if (this.shaped) { const len = b === 'torso' ? B.torso : b === 'head' ? B.head : b === 'uArm' || b === 'fArm' ? B.arm : b === 'foot' ? B.foot : B.leg, th = b === 'head' ? B.head : b === 'foot' ? Math.sqrt(B.foot) * B.girth : B.girth; g.scale.set(k * th * (b === 'torso' ? B.wide / B.girth * Math.sqrt(B.girth) : 1), k * len, k * th); } }
     this.raceBits(); this.dressHorse();
+    // each body part's small pieces (eyes, hair, trims...) become one mesh per look: a third of the draw calls
+    for (const sg in this.segs) mergeGroup(this.segs[sg]);
     const md = this.mainDef;
     if (md && this.hasRightHand() && !((md.wtype === 'bow' || md.wtype === 'xbow') && !this.hasLeftHand())) { this.weaponObj = buildItemModel(this.equip.main); this.scene.add(this.weaponObj); if (this.sc !== 1) this.weaponObj.scale.setScalar(this.sc); }
     if (this.offDef && this.hasLeftHand() && !(md && md.twoH)) { this.offObj = buildItemModel(this.equip.off); this.scene.add(this.offObj); if (this.sc !== 1) this.offObj.scale.setScalar(this.sc); }
@@ -171,7 +173,7 @@ class Character {
     this.pose(0); for (const n of JOINTS) { this.prevJ[n].copy(this.joints[n]); this.jVel[n].set(0, 0, 0); }
   }
   dispose() {
-    for (const k in this.segs) this.scene.remove(this.segs[k]); this.segs = {};
+    for (const k in this.segs) { this.scene.remove(this.segs[k]); disposeMerged(this.segs[k]); } this.segs = {};
     if (this.weaponObj) this.scene.remove(this.weaponObj); if (this.offObj) this.scene.remove(this.offObj);
     if (this.horse) { this.scene.remove(this.horse.root); this.horse.gone = true; } if (this.cape) this.cape.dispose(); if (this.ring) this.scene.remove(this.ring); if (this.tele) this.scene.remove(this.tele); if (this.carryObj) this.scene.remove(this.carryObj); if (this.tag) this.scene.remove(this.tag);
     this.gone = true;

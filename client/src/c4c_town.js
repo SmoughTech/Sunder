@@ -26,6 +26,20 @@ const Town = {
   },
   /* one walled place: the starter town, or a fort (taller palisade, barracks, no well) */
   buildOne(TOWN, fort) {
+    const n0 = scene.children.length; try { this.buildParts(TOWN, fort); } finally { this.mergeStatic(n0); }
+  },
+  /* the town is hundreds of small static pieces: fold them into one mesh per look per 20 m patch (fading pieces keep their own material) */
+  mergeStatic(n0) {
+    if (!canMerge()) return; const fade = new Set(); for (const f of this.faders) for (const m of f.mats) fade.add(m); const roofs = new Set(this.roofs.map(r => r.roof));
+    const by = new Map(); scene.updateMatrixWorld(true);
+    for (const top of scene.children.slice(n0)) { if (roofs.has(top) || top.instanceMatrix) continue;
+      top.traverse(o => { if (!o.isMesh || o.instanceMatrix || o.children.length || !o.visible || Array.isArray(o.material)) return; const id = fade.has(o.material) ? 'F' + o.material.uuid : mergeKey(o.material); if (id == null) return;
+        const e = o.matrixWorld.elements, key = id + '@' + Math.floor(e[12] / 20) + ',' + Math.floor(e[14] / 20); let L = by.get(key); if (!L) by.set(key, L = []); L.push(o); }); }
+    for (const list of by.values()) { if (list.length < 2) continue; const own = fade.has(list[0].material);
+      try { const geo = bakeGeos(list.map(o => ({ geo: o.geometry, m: o.matrixWorld.clone(), color: o.material.color })), !own); const mesh = new THREE.Mesh(geo, own ? list[0].material : mergedMat(list[0].material)); mesh.castShadow = list.some(o => o.castShadow); mesh.receiveShadow = list.some(o => o.receiveShadow); for (const o of list) o.parent.remove(o); scene.add(mesh); } catch (e) { console.warn('town merge skipped', e); } }
+    for (const top of scene.children.slice(n0)) if (top.isGroup && !roofs.has(top) && top.children.length === 0) scene.remove(top);
+  },
+  buildParts(TOWN, fort) {
     const T = TOWN.half, CX = TOWN.cx, CZ = TOWN.cz, PH = fort ? 3.2 : 2.6;
     for (const b of TOWN.boxes) Col.addBox(b);
     // ground inside the walls and roads
@@ -37,7 +51,7 @@ const Town = {
     // palisade: a ring of pointed logs, in short arcs so the stretch between you and the camera can fade
     const spacing = 0.36, logG = new THREE.CylinderGeometry(0.17, 0.19, PH, 6).translate(0, PH / 2, 0), tipG = new THREE.ConeGeometry(0.17, 0.4, 6).translate(0, PH + 0.2, 0);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sv = new V3(); let li = 0;
-    for (const [a0, a1] of TOWN.arcs) { const total = Math.round((a1 - a0) * T / spacing), per = 9;
+    for (const [a0, a1] of TOWN.arcs) { const total = Math.round((a1 - a0) * T / spacing), per = 27;
       for (let s0 = 0; s0 < total; s0 += per) { const n = Math.min(per, total - s0); const lm = this.fmat(fort ? 0x4a3828 : 0x5a4028), tm = this.fmat(0x4a3420); const logM = new THREE.InstancedMesh(logG, lm, n), tipM = new THREE.InstancedMesh(tipG, tm, n); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
         for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * (s0 + i + 0.5) / total, x = CX + Math.cos(a) * T, z = CZ + Math.sin(a) * T; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); const h = 0.92 + ((li * 37) % 17) / 100; q.setFromAxisAngle(UP, li++); m4.compose(new V3(x, 0, z), q, sv.set(1, h, 1)); logM.setMatrixAt(i, m4); tipM.setMatrixAt(i, m4); }
         logM.castShadow = tipM.castShadow = true; logM.receiveShadow = true; scene.add(logM); scene.add(tipM);

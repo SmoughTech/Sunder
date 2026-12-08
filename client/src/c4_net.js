@@ -340,6 +340,25 @@ function addRing(ch, color) {
   const r = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.42, 28), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.5, depthWrite: false }));
   r.rotation.x = -Math.PI / 2; r.renderOrder = 1; ch.scene.add(r); ch.ring = r;
 }
+/* characters far from you are put to sleep on this machine: not posed, not animated, taken out of the scene.
+   The client knows every NPC in the world but only the ones near you get updates, so posing the rest was wasted work. */
+const SLEEP_R = 85;
+function charObjs(c) { const L = []; for (const k in c.segs) L.push(c.segs[k]); for (const o of [c.weaponObj, c.offObj, c.carryObj, c.tag, c.ring, c.tele, c.cape && c.cape.mesh, c.horse && c.horse.root, c.root]) if (o) L.push(o); return L; }
+function setAsleep(e, on) {
+  const c = e.c; e.asleep = on;
+  for (const o of charObjs(c)) { if (on) { if (o.parent) { o.userData._sp = o.parent; o.parent.remove(o); } } else if (!o.parent) (o.userData._sp || c.scene || scene).add(o); }
+}
+Net.sleepT = 0;
+function stepSleep(dt) {
+  Net.sleepT -= dt; if (Net.sleepT > 0) return; Net.sleepT = 0.25;
+  const m = Net.chars.get(Net.myId); if (!m) return; const px = m.c.pos.x, pz = m.c.pos.z, now = performance.now() / 1000;
+  for (const e of Net.chars.values()) {
+    const c = e.c; if (e.id === Net.myId || c.gone) { if (e.asleep) setAsleep(e, false); continue; }
+    const far = Math.abs(c.pos.x - px) > SLEEP_R || Math.abs(c.pos.z - pz) > SLEEP_R, stale = !e.seen || now - e.seen > 2;
+    const sleep = (far || stale) && !(c.rag && !c.rag.asleep) && !(e.id === Net.mountId) && !(c.rider && c.rider === Net.myId);
+    if (sleep) setAsleep(e, true); else if (e.asleep) setAsleep(e, false);   // re-run while asleep so anything rebuilt meanwhile is taken out too
+  }
+}
 function removeChar(id) { const e = Net.chars.get(id); if (!e) return; e.c.dispose(); Net.chars.delete(id); }
 
 function applyRow(e, r, isMe) {
@@ -692,7 +711,7 @@ function onMsg(m) {
       UI.refresh(); if (!m.dead) UI.hideDeath(); break;
     }
     case 's': {
-      const now = performance.now() / 1000; const target = m.tm - now; Net.syncSnap(now, target);
+      const now = performance.now() / 1000; const target = m.tm - now; Net.syncSnap(now, target); if (Net.lastSnapAt) Lag.snapGap((now - Net.lastSnapAt) * 1000, (m.tm - Net.lastSnapTm) * 1000); Net.lastSnapAt = now; Net.lastSnapTm = m.tm;
       Net.lastSnap = now; if (m.sta != null) { Net.sta = m.sta; if (Net.you) Net.you.sta = m.sta; } if (m.mana != null) Net.mana = m.mana; Net.band = m.band || 0;
       if (m.ev) for (const e of m.ev) onEvent(e);
       Net.rowsById = new Map(); for (const r of m.c) Net.rowsById.set(r[0], r);

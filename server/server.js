@@ -13,7 +13,7 @@ const { WEAPONS, ITEMS, CARRY, RECIPES, DIRS, MIRROR, HALF, TREE_TYPES, BUILDS, 
 const TOWN = S.genTown();
 const FORTS = S.genForts(), FORT = Object.fromEntries(FORTS.map(f => [f.id, f]));
 
-const VERSION = '0.53.5';
+const VERSION = '0.53.6';
 const TICK = 1 / 30, SNAP_EVERY = 2, VIEW = 70, MAX_PLAYERS = 64;
 const rand = (a, b) => a + Math.random() * (b - a);
 const randi = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
@@ -2314,7 +2314,7 @@ function start(opts = {}) {
   /* who may build at x,z: the lord of a fort in its hex, the holder of a standing watchtower (and their party), nobody on the starter town's grounds */
   function claimBlocks(c, type, x, z) {
     if (S.BUILD_ANYWHERE[type] || x > S.DUN.x) return null; const h = HEXES.get(S.hexKeyAt(x, z)); if (!h) return null;
-    if (h.main === 'town') return "The starter town's grounds belong to no one. Build out in the wilds.";
+    if (h.main === 'town') return `${S.TOWN_NAME}'s grounds belong to no one. Build out in the wilds.`;
     if (h.main) { const F = FORT[h.main]; return fortSide(h.main, c.name) ? null : `This is ${F.name}'s land. Capture the fort to build here.`; }
     const st = towerOf(h.key); if (!st) return null;
     if (!st.built) return 'This land is unclaimed. Rebuild its ruined watchtower (logs, stone, branches and fiber) to claim it, then you can build here.';

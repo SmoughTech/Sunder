@@ -6016,7 +6016,7 @@ const Galaxy = {
     return b;
   },
   frame(t) {
-    if (!this.open) return; requestAnimationFrame(tt => this.frame(tt)); const dt = Math.min(0.05, (t - this.last) / 1000); this.last = t; this.spin += dt * 0.018;
+    if (!this.open) return; requestAnimationFrame(tt => this.frame(tt)); const dt = Math.min(0.05, (t - this.last) / 1000); this.last = t; this.spinK = (this.spinK ?? 1) + ((this.hover ? 0 : 1) - (this.spinK ?? 1)) * Math.min(1, dt * 8); this.spin += dt * 0.018 * this.spinK;   // holds still while a star is under the mouse, so it can be read and clicked
     const cv = $('galCanvas'), x = cv.getContext('2d'), w = cv.width, h = cv.height; if (!this.bg || this.bg.width !== w || this.bg.height !== h) this.bg = this.background(w, h); x.drawImage(this.bg, 0, 0);
     const p = this.p(); if (!p) return; const own = new Set(p.stars || []), G = SH.GALAXY, pulse = 0.5 + 0.5 * Math.sin(t / 300), Z = Math.sqrt(this.zoom) * this.dpr;
     // the core and a faint haze along each arm

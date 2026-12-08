@@ -4,13 +4,13 @@ const Level = {
   p: null, open: false,
   onProg(m) {
     const was = this.p; this.p = m; this.bar();
-    if (this.open) this.render();
+    if (this.open) this.render(); Galaxy.onProg(); if (typeof Abil !== 'undefined') Abil.render(true);
   },
   bar() {
     const p = this.p, el = $('xpwrap'); if (!p) return; el.classList.remove('hidden');
     $('xplv').textContent = 'LV ' + p.lvl; $('xpfill').style.width = (p.max ? 100 : Math.min(100, p.xp / p.need * 100)) + '%';
     el.title = p.max ? 'Max level' : `${p.xp} / ${p.need} XP to level ${p.lvl + 1}`;
-    const todo = (p.pts || 0) + (p.draws || 0); const b = $('xpbadge'); b.classList.toggle('hidden', !todo); b.innerHTML = `<kbd>K</kbd> ${p.pts ? p.pts + ' point' + (p.pts > 1 ? 's' : '') : ''}${p.pts && p.draws ? ' · ' : ''}${p.draws ? p.draws + ' card' + (p.draws > 1 ? 's' : '') : ''}`;
+    const todo = (p.pts || 0) + (p.draws || 0) + (p.spts || 0); const b = $('xpbadge'); b.classList.toggle('hidden', !todo); b.innerHTML = `<kbd>K</kbd> ${p.pts ? p.pts + ' point' + (p.pts > 1 ? 's' : '') : ''}${p.pts && p.draws ? ' · ' : ''}${p.draws ? p.draws + ' card' + (p.draws > 1 ? 's' : '') : ''}`;
   },
   toggle(on) { this.open = on === undefined ? !this.open : on; $('charPanel').classList.toggle('hidden', !this.open); if (this.open) { Input.lDown = Input.rDown = false; this.render(); } },
   render() {
@@ -19,7 +19,8 @@ const Level = {
     $('chHead').innerHTML = `<b>Level ${p.lvl}</b> ${RC.name}${cls ? ' ' + cls.name : ''} <span class="dim">${p.max ? 'max level' : `${p.xp} / ${p.need} XP`}</span>`;
     let h = `<div class="chsec">ATTRIBUTES ${p.pts ? `<span class="pts">${p.pts} point${p.pts > 1 ? 's' : ''} to spend</span>` : ''}</div>`;
     for (const k in A) { const v = p.attrs[k], d = v - SH.BASE_ATTR; h += `<div class="attr" title="${escH(A[k].desc)}"><span class="an">${A[k].short}</span><span class="av">${v}</span>${p.pts ? `<button class="mini plus" data-attr="${k}">+</button>` : '<span class="plus"></span>'}<span class="ad">${escH(SH.describeMods(Object.fromEntries(Object.entries(A[k].per).map(([q, x]) => [q, x]))))} per point</span></div>`; }
-    h += `<div class="chsec">ABILITIES</div><div class="bon" style="color:#e8e0cc">${SH.abilSlots(p).map((a, i) => a ? `<kbd>${'ZXT'[i]}</kbd> <b>${escH(SH.ABIL[a].name)}</b> <span class="dim">${escH(SH.ABIL[a].desc)} (${SH.ABIL[a].cd} s)</span>` : (i === 0 ? '<kbd>Z</kbd> <span class="dim">Choose a class to unlock: Second Wind, Vanish or Teleport.</span>' : '')).filter(Boolean).join('<br>')}</div>`;
+    h += `<div class="chsec">GALAXY</div><div class="drawrow"><button id="chGalaxy">✦ Open the galaxy (J)</button><span class="dim">${p.spts || 0} star point${p.spts === 1 ? '' : 's'} · ${(p.stars || []).length} stars</span></div>`;
+    h += `<div class="chsec">ABILITIES</div><div class="bon" style="color:#e8e0cc">${SH.abilSlots(p).map((a, i) => a ? `<kbd>${'ZXTYU'[i]}</kbd> <b>${escH(SH.ABIL[a].name)}</b> <span class="dim">${escH(SH.ABIL[a].desc)} (${SH.ABIL[a].cd} s)</span>` : (i === 0 ? '<kbd>Z</kbd> <span class="dim">Choose a class to unlock: Second Wind, Vanish or Teleport.</span>' : '')).filter(Boolean).join('<br>')}</div>`;
     h += `<div class="chsec">YOUR BONUSES</div><div class="bon">${escH(SH.describeMods(p.mods)) || '<span class="dim">None yet</span>'}</div>`;
     const owned = {}; for (const id of p.cards) owned[id] = (owned[id] || 0) + 1;
     h += `<div class="chsec">CARDS</div><div class="owned">${Object.keys(owned).length ? Object.entries(owned).map(([id, n]) => `<span class="oc" title="${escH(SH.CARDS[id].desc)}">${escH(SH.CARDS[id].name)}${n > 1 ? ' ×' + n : ''}</span>`).join('') : '<span class="dim">No cards yet. You draw one each level.</span>'}</div>`;
@@ -42,7 +43,7 @@ const Level = {
     $('charPanel').addEventListener('click', e => {
       const t = e.target; if (t.id === 'chClose') return this.toggle(false);
       if (t.dataset.attr) return send({ t: 'lvl', op: 'attr', a: t.dataset.attr });
-      if (t.id === 'chDraw') return send({ t: 'lvl', op: 'draw' });
+      if (t.id === 'chDraw') return send({ t: 'lvl', op: 'draw' }); if (t.id === 'chGalaxy') { this.toggle(false); return Galaxy.toggle(true); }
       if (t.dataset.pick != null) return send({ t: 'lvl', op: 'pick', i: +t.dataset.pick });
       const f = t.closest('[data-flip]'); if (f && f.classList.contains('can')) { f.classList.add('flipping'); send({ t: 'lvl', op: 'flip', i: +f.dataset.flip }); }
     });
@@ -53,13 +54,13 @@ Level.init();
 /* ================= ABILITIES: Z = class, X / T = race ================= */
 const ABIL_ICON = { triple: '⫸', smite: '✠', heal_circle: '✚', rally: '⚑', fey_step: '✦', stubborn: '⛰', dirty_trick: '✲', snack: '🍞', boulder: '●', rear: '♞', tail_whip: '↺', tongue: '〰', cave_rage: '☄', bone_chill: '❄', second_wind: '❤', vanish: '◌', blink: '✧', resolve: '⛨', elf_focus: '➶', stoneskin: '⬢', orc_str: '✊', orc_tough: '⛊', scurry: '»', lucky: '☘', slam: '✺', charge: '⇶', shed: '♲', leap: '⤴', stench: '☁', deathsdoor: '☠', bite: '⩔', consume: '♨', wolf: '☾', howl: '◖' };
 const Abil = {
-  slots: [null, null, null], at: 0, night: false,
-  onYou(m) { this.blood = m.blood || 0; this.slots = m.ab || [null, null, null]; this.at = performance.now() / 1000; this.night = !!m.night; this.render(true); },
+  slots: [null, null, null, null, null], at: 0, night: false,
+  onYou(m) { this.blood = m.blood || 0; this.slots = m.ab || [null, null, null, null, null]; this.at = performance.now() / 1000; this.night = !!m.night; this.render(true); },
   use(i) { if (!Net.you || Net.you.dead || G.invOpen) return; send({ t: 'abil', slot: i }); },
   render(full) {
-    const bar = $('abilbar'); if (!Net.you) return; bar.classList.remove('hidden'); const keys = ['Z', 'X', 'T'], el = performance.now() / 1000 - this.at;
-    if (full || bar.children.length !== 3) bar.innerHTML = this.slots.map((s, i) => { if (!s) return `<div class="ab empty" title="${i === 0 ? 'Choose a class (K) to unlock a class ability' : 'No ability'}"><kbd>${keys[i]}</kbd></div>`; const A = SH.ABIL[s[0]]; return `<div class="ab" data-i="${i}" title="${escH(A.name + ': ' + A.desc + ' Cooldown ' + A.cd + ' s.')}"><kbd>${keys[i]}</kbd><span><span style="font-size:17px">${ABIL_ICON[s[0]] || '•'}</span><br>${escH(A.name)}</span><div class="cdv"></div><span class="cdt"></span>${s[0] === 'consume' && this.blood ? `<span style="position:absolute;right:2px;top:1px;font:700 10px system-ui;color:#ff6a5a">×${this.blood}</span>` : ''}</div>`; }).join('');
-    this.slots.forEach((s, i) => { if (!s) return; const d = bar.children[i]; const A = SH.ABIL[s[0]], left = Math.max(0, s[1] - el); d.classList.toggle('night', !!A.night && !this.night); const cv = d.querySelector('.cdv'); cv.style.height = (left > 0 ? left / A.cd * 100 : 0) + '%'; cv.style.top = 'auto'; d.querySelector('.cdt').textContent = left > 0 ? Math.ceil(left) : ''; });
+    const bar = $('abilbar'); if (!Net.you) return; bar.classList.remove('hidden'); const keys = ['Z', 'X', 'T', 'Y', 'U'], ORD = [2, 5, 6, 3, 4], el = performance.now() / 1000 - this.at, p = Level.p, open = p ? SH.starState({ lvl: p.lvl, race: p.race, stars: p.stars || [], sfree: p.sfree || 0 }).slots : 1, cls = p && (p.stars || []).filter(id => SH.GALAXY.stars[id] && SH.GALAXY.stars[id].kind === 'class').map(id => SH.GALAXY.stars[id]);
+    if (full || bar.children.length !== 6) bar.innerHTML = `<div class="ab clsb" style="order:1;${cls && cls.length ? 'border-color:' + SH.GALAXY.col[cls[0].arm] : ''}" title="${cls && cls.length ? escH(cls.map(c => c.name).join(' / ')) + ': your class. Open the galaxy (J) to grow it.' : 'No class yet: open the galaxy (J) and take a class star.'}"><span><span style="font-size:18px">${cls && cls.length ? Galaxy.ARM_ICO[cls[0].arm] : '?'}</span><br>${cls && cls.length ? escH(cls[0].name) : 'Class'}</span></div>` + this.slots.map((s, i) => { const lock = (i === 3 && open < 2) || (i === 4 && open < 3); if (!s) return `<div class="ab empty" style="order:${ORD[i]};${lock ? 'display:none' : ''}" title="${i === 0 || i > 2 ? 'Empty skill slot: open the galaxy (J), take a skill star and put it here' : 'No ability'}"><kbd>${keys[i]}</kbd></div>`; const A = SH.ABIL[s[0]]; return `<div class="ab" data-i="${i}" style="order:${ORD[i]}" title="${escH(A.name + ': ' + A.desc + ' Cooldown ' + A.cd + ' s.')}"><kbd>${keys[i]}</kbd><span><span style="font-size:17px">${ABIL_ICON[s[0]] || A.ico || '•'}</span><br>${escH(A.name)}</span><div class="cdv"></div><span class="cdt"></span>${s[0] === 'consume' && this.blood ? `<span style="position:absolute;right:2px;top:1px;font:700 10px system-ui;color:#ff6a5a">×${this.blood}</span>` : ''}</div>`; }).join('');
+    this.slots.forEach((s, i) => { if (!s) return; const d = bar.children[i + 1]; const A = SH.ABIL[s[0]], left = Math.max(0, s[1] - el); d.classList.toggle('night', !!A.night && !this.night); const cv = d.querySelector('.cdv'); cv.style.height = (left > 0 ? left / A.cd * 100 : 0) + '%'; cv.style.top = 'auto'; d.querySelector('.cdt').textContent = left > 0 ? Math.ceil(left) : ''; });
   },
   fx(e) {
     const t = Net.chars.get(e.id); const p = t ? t.c.pos.clone() : new V3(e.x || 0, 0, e.z || 0); p.y = GH(p.x, p.z) + 0.1; const me = e.id === Net.myId;
@@ -68,6 +69,12 @@ const Abil = {
       case 'drainup': { const r = e.r || 6; for (let i = 0; i < 60; i++) { const a = i / 60 * 6.28; FXS.spawn(new V3(e.x + Math.cos(a) * r, GH(e.x, e.z) + 0.2, e.z + Math.sin(a) * r), 0, rand(0.3, 0.8), 0, 0xa01818, rand(0.6, 1.0)); } SFX.tone({ f: 140, f2: 90, dur: 1.1, v: 0.3, type: 'sawtooth', pos: p }); break; }
       case 'drain': { const r = e.r || 6; for (const o of Net.chars.values()) { if (o === t || !o.c.alive) continue; const q = o.c.pos; if (Math.hypot(q.x - e.x, q.z - e.z) > r) continue; for (let i = 0; i < 12; i++) { const s0 = new V3(q.x, GH(q.x, q.z) + rand(0.6, 1.6), q.z); FXS.spawn(s0, (e.x - q.x) * rand(1.2, 1.8), rand(0.3, 1), (e.z - q.z) * rand(1.2, 1.8), 0xc01818, rand(0.4, 0.7)); } } break; }
       case 'split': for (let i = 0; i < 40; i++) FXB.spawn(p.clone().setY(p.y + 1.2), rand(-3, 3), rand(1, 4), rand(-3, 3), 0x8aa040, rand(0.5, 1), 1); G.shake = Math.max(G.shake, 0.3); break;
+      case 'sk': { const A = SH.ABIL[e.s] || {}, col = A.fire ? 0xff7a30 : A.mana ? 0x8ab8ff : e.fx === 'buff' ? 0xffe08a : 0xf0e6d0, q = new V3(e.x, GH(e.x, e.z) + 0.15, e.z);
+        if (e.fx === 'nova') { for (let i = 0; i < 70; i++) { const a = i / 70 * 6.28; FXS.spawn(q.clone().setY(q.y + 0.4), Math.cos(a) * e.r * 2.6, rand(0.2, 1.2), Math.sin(a) * e.r * 2.6, col, rand(0.4, 0.8)); } SFX.whoosh(q); if (me) G.shake = Math.max(G.shake, 0.15); }
+        else if (e.fx === 'cone') { const f = new V3(Math.sin(e.yaw), 0, Math.cos(e.yaw)); for (let i = 0; i < 50; i++) { const a = e.yaw + rand(-0.8, 0.8), sp = rand(4, 9) * e.r / 3; FXS.spawn(q.clone().setY(q.y + 0.9).addScaledVector(f, 0.6), Math.sin(a) * sp, rand(-0.2, 0.8), Math.cos(a) * sp, col, rand(0.3, 0.6)); } SFX.whoosh(q); }
+        else if (e.fx === 'strike') { for (let i = 0; i < 14; i++) FXS.spawn(q.clone().setY(q.y + 1.1), rand(-2, 2), rand(0, 2), rand(-2, 2), 0xfff2c8, rand(0.2, 0.4)); }
+        else if (e.fx === 'buff') { for (let i = 0; i < 34; i++) FXS.spawn(p.clone().add(new V3(rand(-0.5, 0.5), rand(0.2, 1.8), rand(-0.5, 0.5))), 0, rand(0.6, 1.4), 0, col, rand(0.6, 1.1)); if (e.r > 1) for (let i = 0; i < 40; i++) { const a = i / 40 * 6.28; FXS.spawn(q.clone().setY(q.y + 0.2), Math.cos(a) * e.r, 0.3, Math.sin(a) * e.r, col, 0.7); } SFX.tone({ f: 392, f2: 784, dur: 0.45, v: 0.18, type: 'triangle', pos: p }); }
+        break; }
       case 'second_wind': case 'shed': case 'resolve': for (let i = 0; i < 30; i++) FXS.spawn(p.clone().add(new V3(rand(-0.4, 0.4), rand(0.2, 1.6), rand(-0.4, 0.4))), 0, rand(0.6, 1.6), 0, e.a === 'resolve' ? 0xf3d998 : 0x8ae07a, rand(0.6, 1.1)); SFX.tone({ f: 330, f2: 660, dur: 0.5, v: 0.2, type: 'triangle', pos: p }); break;
       case 'vanish': Smoke.plume(p.clone().setY(p.y + 0.8), new V3(0, 0.3, 0), 0.6, 10); SFX.whoosh(p); break;
       case 'unhide': for (let i = 0; i < 14; i++) FXS.spawn(p.clone().setY(p.y + 1), rand(-1, 1), rand(0, 1), rand(-1, 1), 0xd8d4cc, 0.5); break;

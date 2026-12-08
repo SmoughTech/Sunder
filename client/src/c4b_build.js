@@ -206,6 +206,17 @@ function structModel(type, ghost, frac, d) {
     const roof = mk(new THREE.ConeGeometry(1.95, 1.3, 4), rf, 0, 4.95, 0); roof.rotation.y = Math.PI / 4; g.add(roof);
     for (let i = 0; i < 7; i++) g.add(mk(box(0.5, 0.05, 0.05), wd, 0, 0.3 + i * 0.42, 1.25)); for (const sx of [-0.24, 0.24]) g.add(mk(box(0.05, 3.0, 0.05), wd, sx, 1.5, 1.25));
     if (!ghost) { const fm = mat(0x3a5a8a, { rough: 0.85 }); fm.side = THREE.DoubleSide; g.add(mk(cyl(0.03, 0.03, 1.2, 5), dk, 0, 6.0, 0)); const fl = mk(box(0.7, 0.45, 0.02), fm, 0.36, 6.35, 0); g.add(fl); g.userData.flag = fl; g.userData.townFlag = fm; }
+  } else if (SH.BUILDS[type] && SH.BUILDS[type].furn && type !== 'chest') {
+    const wd = m(0x7a5432), dk = m(0x4e3420), leg = (x, z, h, r) => g.add(mk(cyl(r || 0.03, r || 0.03, h, 5), dk, x, h / 2, z));
+    if (type === 'chair') { g.add(mk(box(0.46, 0.06, 0.46), wd, 0, 0.45, 0)); for (const [x, z] of [[-0.19, -0.19], [0.19, -0.19], [-0.19, 0.19], [0.19, 0.19]]) leg(x, z, 0.45); g.add(mk(box(0.46, 0.5, 0.05), wd, 0, 0.74, -0.2)); }
+    else if (type === 'stool') { g.add(mk(cyl(0.2, 0.2, 0.05, 10), wd, 0, 0.47, 0)); for (let k = 0; k < 3; k++) { const a = k * 2.09; leg(Math.cos(a) * 0.14, Math.sin(a) * 0.14, 0.46); } }
+    else if (type === 'table') { g.add(mk(box(1.25, 0.07, 0.82), wd, 0, 0.77, 0)); for (const [x, z] of [[-0.55, -0.34], [0.55, -0.34], [-0.55, 0.34], [0.55, 0.34]]) leg(x, z, 0.74, 0.045); }
+    else if (type === 'nightstand') { g.add(mk(box(0.46, 0.56, 0.4), wd, 0, 0.28, 0)); g.add(mk(box(0.4, 0.01, 0.02), dk, 0, 0.36, 0.205)); g.add(mk(cyl(0.035, 0.035, 0.12, 8), m(0xe8e0c8), 0.1, 0.62, 0)); if (!ghost) g.add(mk(sph(0.022, 6), mat(0xffc860, { emissive: 0xffa020 }), 0.1, 0.7, 0)); }
+    else if (type === 'bench') { g.add(mk(box(1.3, 0.06, 0.36), wd, 0, 0.46, 0)); for (const x of [-0.5, 0.5]) g.add(mk(box(0.06, 0.43, 0.32), dk, x, 0.215, 0)); }
+    else if (type === 'wardrobe') { g.add(mk(box(0.96, 1.9, 0.56), wd, 0, 0.95, 0)); g.add(mk(box(0.02, 1.7, 0.01), dk, 0, 0.95, 0.285)); for (const x of [-0.06, 0.06]) g.add(mk(box(0.03, 0.12, 0.03), mat(0xd8b850, { metal: 1, rough: 0.4 }), x, 1.0, 0.3)); g.add(mk(box(1.0, 0.06, 0.6), dk, 0, 1.92, 0)); }
+    else if (type === 'bookshelf') { g.add(mk(box(0.92, 1.8, 0.05), dk, 0, 0.9, -0.16)); for (const x of [-0.44, 0.44]) g.add(mk(box(0.04, 1.8, 0.36), wd, x, 0.9, 0)); for (let k = 0; k < 5; k++) g.add(mk(box(0.88, 0.035, 0.34), wd, 0, 0.05 + k * 0.42, 0));
+      if (!ghost) { const cols = [0x8a2a22, 0x2a4a7a, 0x3a6a3a, 0x7a5a2a, 0x5a3a6a]; for (let k = 0; k < 4; k++) for (let i = 0; i < 7; i++) { if ((i * 7 + k * 3) % 5 === 0) continue; const h = 0.26 + ((i * 13 + k * 7) % 5) * 0.025; g.add(mk(box(0.09, h, 0.24), m(cols[(i + k * 2) % 5]), -0.33 + i * 0.11, 0.07 + k * 0.42 + h / 2, 0)); } } }
+    else if (type === 'rug') { g.add(mk(box(1.6, 0.015, 1.1), m(0x8a3a2a), 0, 0.01, 0)); g.add(mk(box(1.3, 0.018, 0.8), m(0xc89a4a), 0, 0.012, 0)); g.add(mk(box(1.1, 0.02, 0.6), m(0x6a2a22), 0, 0.014, 0)); }
   } else if (type === 'guildstone') {
     const st = m(0x8a8680), dk = m(0x5e5a56); g.add(mk(box(1.1, 0.22, 1.1), dk, 0, 0.11, 0)); g.add(mk(box(0.85, 0.16, 0.85), st, 0, 0.3, 0));
     const pil = mk(new THREE.CylinderGeometry(0.2, 0.3, 1.9, 4), st, 0, 1.33, 0); pil.rotation.y = Math.PI / 4; g.add(pil); const cap = mk(new THREE.ConeGeometry(0.24, 0.35, 4), dk, 0, 2.45, 0); cap.rotation.y = Math.PI / 4; g.add(cap);

@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 41;
+  const PROTOCOL = 42;
   const INV_SIZE = 24;
   const HALF = 500;           // world is 1000 x 1000 m
   const TC = { x: -380, z: 380 };   // the starter town, in the south-west corner
@@ -431,7 +431,17 @@
     campfire: { name: 'Campfire', needs: { branch: 6, stone: 4 }, r: 0.6, h: 0.35, desc: 'Burns branches and logs. Cooks food and lights the night.' },
     sawhorse: { name: 'Sawhorse', needs: { log: 1, branch: 4, fiber: 2 }, r: 0.7, h: 0.9, desc: 'Lay a carried log on it (F), then stand at it and saw (F) to cut it into four planks. Settlers who craft will saw for you.' },
     crafting_table: { name: 'Crafting Table', needs: { log: 2, branch: 4, fiber: 2 }, r: 0.75, h: 0.85, desc: 'Unlocks clothing and other table recipes.' },
-    bed: { name: 'Bed', needs: { plank: 4, fiber: 8, log: 1 }, r: 0.7, h: 0.5, desc: 'F to sleep: heals you and sets where you wake up after dying.' },
+    bed: { name: 'Bed', needs: { plank: 4, fiber: 8, log: 1 }, r: 0.7, h: 0.5, desc: 'F to sleep: heals you and sets where you wake up after dying. Settlers move in for a bed in a bedroom: an enclosed room at least 2×2 floor squares with a piece of furniture.' },
+    // furniture: a settler's bedroom needs at least one piece per bed
+    chair: { name: 'Chair', needs: { plank: 3 }, r: 0.35, h: 0.95, furn: true, desc: 'A plank chair. Furniture for a bedroom or hall.' },
+    stool: { name: 'Stool', needs: { plank: 2, branch: 2 }, r: 0.28, h: 0.5, furn: true, desc: 'A three-legged stool. Counts as furniture.' },
+    table: { name: 'Table', needs: { plank: 5, log: 1 }, r: 0.65, h: 0.8, furn: true, desc: 'A sturdy plank table. Counts as furniture.' },
+    nightstand: { name: 'Nightstand', needs: { plank: 3, fiber: 2 }, r: 0.3, h: 0.6, furn: true, desc: 'A small bedside table with a candle. Counts as furniture.' },
+    bench: { name: 'Bench', needs: { plank: 4, log: 1 }, r: 0.6, h: 0.5, furn: true, desc: 'A long plank bench. Counts as furniture.' },
+    wardrobe: { name: 'Wardrobe', needs: { plank: 8, iron_bar: 1 }, r: 0.55, h: 1.9, furn: true, desc: 'A tall clothes wardrobe. Counts as furniture.' },
+    bookshelf: { name: 'Bookshelf', needs: { plank: 6, fiber: 4 }, r: 0.55, h: 1.8, furn: true, desc: 'Shelves of bound notes and oddments. Counts as furniture.' },
+    rug: { name: 'Rug', needs: { fiber: 14 }, r: 0.8, h: 0.02, furn: true, flat: true, desc: 'A woven fiber rug. Counts as furniture; you can walk over it.' },
+
     log_floor: { name: 'Log Floor', needs: { plank: 6 }, r: 1.2, h: 0.22, piece: 'cell', shape: 'floor', desc: 'Plank floor on log joists. 2.4 m square, snaps to the grid.' },
     log_wall: { name: 'Log Wall', needs: { log: 3 }, r: 1.2, h: 2.6, piece: 'edge', shape: 'wall', desc: 'Stacked logs, one carried log at a time.' },
     log_window: { name: 'Log Wall, Window', needs: { log: 2, plank: 2 }, r: 1.2, h: 2.6, piece: 'edge', shape: 'window', desc: 'A log wall with a shuttered window.' },
@@ -442,12 +452,12 @@
     claim_tower: { name: 'Watchtower', needs: { log: 6, stone: 20, branch: 12, fiber: 16 }, r: 1.4, h: 6, piece: 'tower', hidden: true, desc: 'A ruined watchtower. Rebuild it to claim this stretch of land: only you and your party can build in its hex while it stands and its upkeep is paid.' },
     guard_post: { name: 'Guard Post', needs: { log: 4, plank: 10, iron_bar: 3 }, r: 1.3, h: 4.8, piece: 'tower', hidden: true, desc: 'A town watchtower. Guards come from it while it stands.' },
     guildstone: { name: 'Guildstone', needs: { stone: 30, plank: 4, fiber: 8 }, r: 0.6, h: 2.4, desc: 'Founds and keeps a guild: a lasting party that stays together while members are offline. Build it on land you hold (your watchtower\'s hex or a fort you lead), then press F at it to found the guild. Others apply here, and the guild is managed here. One per player.' },
-    town_banner: { name: 'Settlement Banner', needs: { plank: 2, branch: 4, fiber: 6 }, r: 0.35, h: 3.2, desc: 'Founds your settlement. Settlers move in when there are free beds within 30 m of it. One per player.' },
+    town_banner: { name: 'Settlement Banner', needs: { plank: 2, branch: 4, fiber: 6 }, r: 0.35, h: 3.2, desc: 'Founds your settlement. Settlers move in when there are free bedrooms within 30 m of it (a bed in an enclosed room at least 2×2 floor squares, with a piece of furniture). One per player.' },
     smoke_rack: { name: 'Smoke Rack', needs: { branch: 6, fiber: 4 }, r: 0.6, h: 1.4, desc: 'Smokes meat and mushrooms slowly. Needs a lit campfire within 2.5 m.' },
     stick_barrel: { name: 'Barrel of Sticks', needs: { plank: 4, fiber: 2 }, r: 0.4, h: 1.0, store: { only: ['branch'], cap: 80 }, desc: 'Holds up to 80 branches.' },
     log_pallet: { name: 'Log Pallet', needs: { plank: 4, branch: 4 }, r: 0.95, h: 0.4, store: { only: ['log'], cap: 12 }, desc: 'Stack up to 12 logs. F with a log in your arms puts it down here.' },
     rock_box: { name: 'Box of Rocks', needs: { plank: 5 }, r: 0.5, h: 0.6, store: { only: ['stone', 'clay', 'flint', 'coal', 'obsidian'].concat(Object.values(ORES).filter(o => o.bar).map(o => o.item)), cap: 100 }, desc: 'Holds stone, clay, ore, coal, flint and obsidian.' },
-    chest: { name: 'Chest', needs: { plank: 6, iron_bar: 1 }, r: 0.5, h: 0.6, store: { cap: 240, perm: true }, desc: 'Holds anything. You choose who may open it: only you, your party, or anyone.' },
+    chest: { name: 'Chest', needs: { plank: 6, iron_bar: 1 }, r: 0.5, h: 0.6, furn: true, store: { cap: 240, perm: true }, desc: 'Holds anything. You choose who may open it: only you, your party, or anyone.' },
     stockpile: { name: 'Stockpile', store: { cap: 400 }, needs: { plank: 4, log: 1 }, r: 0.7, h: 0.7, desc: 'Settlers bring what they gather and harvest here. F takes everything that fits in your bags.' },
     farm_plot: { name: 'Farm Plot', needs: {}, r: 0.6, h: 0.05, piece: 'plot', shape: 'plot', instant: true, tool: 'hoe', desc: 'Till a 1.2 m square of soil with a hoe. Then plant seeds in it with F.' },
     brick_kiln: { name: 'Brick Kiln', needs: { clay: 10, stone: 8 }, r: 0.85, h: 1.5, desc: 'Fires bricks and roof tiles. Burns branches and logs.' },
@@ -536,6 +546,13 @@
     const i = Math.round(px / GRID), j = Math.round(pz / GRID), ci = Math.floor(px / GRID), cj = Math.floor(pz / GRID);
     if (lock === 'x' || (lock !== 'z' && Math.abs(pz - j * GRID) <= Math.abs(px - i * GRID))) return { x: (ci + 0.5) * GRID, z: j * GRID, rot: 0, slot: 'e:' + ci + ':' + j + ':h' };
     return { x: i * GRID, z: (cj + 0.5) * GRID, rot: Math.PI / 2, slot: 'e:' + i + ':' + cj + ':v' };
+  }
+  /* a room: the grid cells reachable from i,j without crossing a wall, window or door; null if it leaks (more than max cells) */
+  function roomCells(i, j, walls, max) {
+    const seen = new Set([i + ':' + j]), q = [[i, j]];
+    while (q.length) { const [a, b] = q.pop(); if (seen.size > (max || 40)) return null;
+      for (const [na, nb, e] of [[a, b - 1, 'e:' + a + ':' + b + ':h'], [a, b + 1, 'e:' + a + ':' + (b + 1) + ':h'], [a - 1, b, 'e:' + a + ':' + b + ':v'], [a + 1, b, 'e:' + (a + 1) + ':' + b + ':v']]) { const k = na + ':' + nb; if (walls.has(e) || seen.has(k)) continue; seen.add(k); q.push([na, nb]); } }
+    return seen;
   }
   /* edges around grid cell i,j */
   const cellEdges = (i, j) => ['e:' + i + ':' + j + ':h', 'e:' + i + ':' + (j + 1) + ':h', 'e:' + i + ':' + j + ':v', 'e:' + (i + 1) + ':' + j + ':v'];
@@ -791,6 +808,8 @@
       const dd = door.toLowerCase(); h.doorPt = { n: [hx, hz - hd - 1.3], s: [hx, hz + hd + 1.3], w: [hx - hw - 1.3, hz], e: [hx + hw + 1.3, hz] }[dd];
       h.inPt = { n: [hx, hz - hd + 0.9], s: [hx, hz + hd - 0.9], w: [hx - hw + 0.9, hz], e: [hx + hw - 0.9, hz] }[dd];
       { const e = B(hx - hw - t, hz - hd - t, hx + hw + t, hz + hd + t, 0.6, 'eave'); e.y0 = H; e.high = true; }
+      // homes get two beds against the wall opposite the door, clear of the walls and the doorway; the head is at the wall
+      if (kind === 'house' && (dd === 'n' || dd === 's')) { const back = dd === 's' ? -1 : 1, bz = hz + back * (hd - t - 0.98); h.beds = [0, 1].map(i => ({ x: hx - hw + t + 0.58 + i * 1.18, z: bz, yaw: back < 0 ? Math.PI : 0 })); }
       houses.push(h); return h;
     };
     const brazier = (x, z) => { props.push({ kind: 'brazier', x, z }); B(x - 0.3, z - 0.3, x + 0.3, z + 0.3, 1.0, 'prop'); };
@@ -825,7 +844,7 @@
     // everything above was laid out around (0,0): move it to its place in the world
     const X = x => Math.round((x + cx) * 100) / 100, Z = z => Math.round((z + cz) * 100) / 100;
     for (const b of boxes) { b.x0 = X(b.x0); b.x1 = X(b.x1); b.z0 = Z(b.z0); b.z1 = Z(b.z1); }
-    for (const h of houses) { h.cx = X(h.cx); h.cz = Z(h.cz); h.doorPt = [X(h.doorPt[0]), Z(h.doorPt[1])]; h.inPt = [X(h.inPt[0]), Z(h.inPt[1])]; }
+    for (const h of houses) { h.cx = X(h.cx); h.cz = Z(h.cz); h.doorPt = [X(h.doorPt[0]), Z(h.doorPt[1])]; h.inPt = [X(h.inPt[0]), Z(h.inPt[1])]; if (h.beds) for (const b of h.beds) { b.x = X(b.x); b.z = Z(b.z); } }
     for (const p of props) { p.x = X(p.x); p.z = Z(p.z); }
     for (const p of publicStructs) { p.x = X(p.x); p.z = Z(p.z); } for (const g of guardPosts) { g.x = X(g.x); g.z = Z(g.z); }
     pois = pois.map(p => [X(p[0]), Z(p[1])]); const posts2 = posts.map(p => [X(p[0]), Z(p[1]), p[2]]); patrols = patrols.map(r => r.map(p => [X(p[0]), Z(p[1])]));
@@ -1036,13 +1055,14 @@
   const MOD_NEG = { res: 'more damage taken', bleed: 'faster bleeding', hunger: 'faster hunger', block: 'costlier blocking', cost: 'costlier spells', cdr: 'longer spell cooldowns', sprint: 'costlier sprinting and rolling', price: 'pricier recruiting', flag: 'longer criminal flag', hold: 'more stamina to hold a drawn bow', keep: 'fewer arrows recovered', frost: 'shorter freezes', evade: 'chance to evade hits' };
   const describeMods = m => Object.entries(m || {}).filter(([k, v]) => Math.abs(v) > 1e-9 && MOD_TEXT[k]).map(([k, v]) => { const [t, u] = MOD_TEXT[k], neg = v < 0 && MOD_NEG[k]; const n = u === '%' ? Math.round(Math.abs(v) * 100) + '%' : Math.round(Math.abs(v)); return (neg ? '+' : v > 0 ? '+' : '-') + n + ' ' + (neg || t); }).join(', ');
   for (const id in CARDS) CARDS[id].desc = describeMods(CARDS[id].mods);
-  const XPL = { max: 40, need: L => Math.round(80 * Math.pow(L, 1.6)), handSize: 5, flips: 3,
+  const XPL = { max: 60, need: L => Math.round(80 * Math.pow(L, 1.6)), handSize: 5, flips: 3,
     kill: { bandit: 30, archer: 30, mage: 40, guard: 35, knight: 400, zombie: 18, ghost: 30, spectre: 45, wraith: 70, abomination: 150, civ: 5, player: 60, rabbit: 4, chicken: 3, deer: 10, horse: 12, lion: 40, boss: 400 },
     act: { tree: 8, rock: 6, ore: 2, harvest: 1, craft: 3, build: 4, tame: 25, cook: 2 } };
   /* sum every source of mods: attributes (relative to 5), class, cards, and anything extra (race, abilities) */
   function calcMods(p, extra) {
     const m = {}; const add = (o, k = 1) => { for (const x in o || {}) m[x] = (m[x] || 0) + o[x] * k; };
-    if (p) { for (const a in ATTRS) add(ATTRS[a].per, ((p.attrs && p.attrs[a]) != null ? p.attrs[a] : BASE_ATTR) - BASE_ATTR); if (p.cls && CLASSES[p.cls]) add(CLASSES[p.cls].mods); for (const id of p.cards || []) if (CARDS[id]) add(CARDS[id].mods); }
+    if (p) { for (const a in ATTRS) add(ATTRS[a].per, ((p.attrs && p.attrs[a]) != null ? p.attrs[a] : BASE_ATTR) - BASE_ATTR); if (p.cls && CLASSES[p.cls]) add(CLASSES[p.cls].mods); for (const id of p.cards || []) if (CARDS[id]) add(CARDS[id].mods);
+      for (const id of p.stars || []) { const st = GALAXY.stars[id]; if (!st) continue; if (st.mods) add(st.mods); if (st.attrs) for (const a in st.attrs) add(ATTRS[a].per, st.attrs[a]); if (st.kind === 'class' && st.cls !== p.cls && CLASSES[st.cls]) add(CLASSES[st.cls].mods); } }
     for (const e of extra || []) add(e);
     if (m.res) m.res = Math.min(0.6, m.res); if (m.cdr) m.cdr = Math.min(0.6, m.cdr); if (m.cost) m.cost = Math.min(0.7, m.cost); if (m.shield) m.shield = Math.min(0.5, m.shield);
     return m;
@@ -1133,11 +1153,178 @@
     wolf: { name: 'Wolf Form', cd: 90, dur: 30, night: 1, mods: { melee: 0.3, speed: 0.2, res: 0.1, regen: 2 }, desc: 'Night only. Turn into a wolf until dawn (press again to change back): +30% melee damage, +20% speed, 10% less damage taken, regenerate.' },
     howl: { name: 'Howl', cd: 40, r: 12, dur: 8, night: 1, desc: 'Night only. Enemies within 12 m deal 20% less damage and allies 10% more, for 8 s.' }
   };
+  /* ================= THE GALAXY: one spiral arm per class, a hundred stars on each =================
+     Stars are bought with star points (1 a level, 3 every fifth level, 10 at 60). A star can be taken when a star it is linked to is yours.
+     The first class star is free; a second class arm opens at level 5, a third at 20, then 35, 45 and 55.
+     Skill stars grant abilities you slot into Z (and Y, U once a Discipline star opens them). */
+  const SKILLS = {
+    // fighter
+    dual_strike: { name: 'Dual Strike', cd: 8, fx: 'strike', n: 2, dmg: 16, gap: 0.18, ico: '⚔', desc: 'Two fast strikes on whoever is in front of you.' },
+    shield_bash: { name: 'Shield Bash', cd: 12, fx: 'cone', r: 2.2, arc: 0.5, dmg: 10, stagger: 1, ico: '⛨', desc: 'Slam forward: hurts and staggers everyone in front of you.' },
+    war_cry: { name: 'War Cry', cd: 45, fx: 'buff', allies: 10, dur: 10, mods: { dmg: 0.12, res: 0.08 }, ico: '📯', desc: 'You and allies within 10 m deal 12% more damage and take 8% less for 10 s.' },
+    whirlwind: { name: 'Whirlwind', cd: 14, fx: 'nova', r: 2.6, dmg: 20, ico: '🌀', desc: 'Spin with your weapon out: hurts everyone within 2.6 m.' },
+    iron_skin: { name: 'Iron Skin', cd: 45, fx: 'buff', dur: 6, mods: { res: 0.35, kdres: 1 }, ico: '🛡', desc: 'Take 35% less damage and cannot be knocked down for 6 s.' },
+    cleave: { name: 'Cleave', cd: 10, fx: 'cone', r: 2.8, arc: 0.2, dmg: 30, ico: '🪓', desc: 'A huge sweeping blow across everything in front of you.' },
+    earthshaker: { name: 'Earthshaker', cd: 30, fx: 'nova', r: 4, dmg: 26, kd: 1, ico: '💥', desc: 'Strike the ground: hurts and knocks down everyone within 4 m.' },
+    last_stand: { name: 'Last Stand', cd: 120, fx: 'buff', dur: 7, mods: { undying: 1, melee: 0.3 }, ico: '✊', desc: 'For 7 s you cannot drop below 1 health and deal 30% more melee damage.' },
+    stone_fist: { name: 'Stone Fist', cd: 14, fx: 'strike', n: 1, dmg: 24, kd: 1, ico: '🪨', desc: 'A crushing blow that knocks your foe off their feet.' },
+    // ranger
+    volley: { name: 'Volley', cd: 14, fx: 'ring', r: 3, t: 0.9, dmg: 18, ico: '➶', desc: 'Loose arrows high: they rain down on a 3 m circle at your cursor.' },
+    snare_trap: { name: 'Snare', cd: 18, fx: 'ring', r: 2.5, t: 0.6, dmg: 6, slow: 0.6, sdur: 4, ico: '⛓', desc: 'Throw a snare at your cursor: everyone caught is slowed 60% for 4 s.' },
+    piercing_shot: { name: 'Piercing Shot', cd: 10, fx: 'proj', proj: 'arrow', sp: 60, dmg: 36, ico: '➹', desc: 'A single heavy arrow, fast and hard-hitting. Needs no ammunition.' },
+    evasive_leap: { name: 'Evasive Leap', cd: 10, fx: 'dash', back: 1, sp: 13, dur: 0.35, ico: '↶', desc: 'Spring backwards out of reach.' },
+    hunters_focus: { name: "Hunter's Focus", cd: 40, fx: 'buff', dur: 10, mods: { ranged: 0.25, draw: 0.3 }, ico: '🎯', desc: '+25% ranged damage and 30% faster draw for 10 s.' },
+    camouflage: { name: 'Camouflage', cd: 50, fx: 'hide', dur: 5, ico: '🍃', desc: 'Blend into the land: invisible for 5 s. Attacking breaks it.' },
+    rain_of_arrows: { name: 'Rain of Arrows', cd: 35, fx: 'ring', r: 5, t: 1.4, dmg: 34, ico: '☔', desc: 'A storm of arrows on a 5 m circle at your cursor.' },
+    call_of_the_wild: { name: 'Call of the Wild', cd: 70, fx: 'buff', allies: 12, dur: 12, mods: { speed: 0.15, sta: 0.3, ranged: 0.1 }, ico: '🐺', desc: 'You and allies within 12 m move 15% faster, recover stamina 30% faster and shoot 10% harder for 12 s.' },
+    primal_roar: { name: 'Primal Roar', cd: 35, fx: 'nova', r: 6, dmg: 0, weak: 0.25, wdur: 6, self: { speed: 0.12 }, sdur: 6, ico: '🦁', desc: 'Roar: enemies within 6 m deal 25% less damage for 6 s and you run 12% faster.' },
+    // mage
+    fireball: { name: 'Fireball', cd: 6, mana: 25, fx: 'proj', proj: 'fire', sp: 22, dmg: 38, ico: '🔥', desc: 'Hurl a ball of fire at your cursor. It sets what it hits alight.' },
+    frost_nova: { name: 'Frost Nova', cd: 16, mana: 25, fx: 'nova', r: 4, dmg: 10, slow: 0.6, sdur: 4, ico: '❄', desc: 'A burst of cold: hurts and slows everyone within 4 m by 60% for 4 s.' },
+    chain_lightning: { name: 'Chain Lightning', cd: 9, mana: 20, fx: 'lightning', ico: '⚡', desc: 'Call lightning down at your cursor. It leaps between nearby foes.' },
+    arcane_missiles: { name: 'Arcane Missiles', cd: 8, mana: 20, fx: 'proj', proj: 'ice', n: 3, spread: 0.12, sp: 30, dmg: 14, ico: '✶', desc: 'Three bolts of force fanned toward your cursor.' },
+    mana_shield: { name: 'Mana Shield', cd: 40, mana: 20, fx: 'buff', dur: 10, mods: { shield: 0.35 }, ico: '🔮', desc: 'Your mana soaks up 35% of the damage you take for 10 s.' },
+    flame_wave: { name: 'Flame Wave', cd: 12, mana: 30, fx: 'cone', r: 4, arc: 0.3, dmg: 26, fire: 1, ico: '🌋', desc: 'A wave of fire in front of you. Burns what it touches.' },
+    meteor: { name: 'Meteor', cd: 40, mana: 50, fx: 'ring', r: 3.5, t: 1.3, dmg: 70, fire: 1, kd: 1, ico: '☄', desc: 'Call a meteor down on your cursor: huge damage, fire and knockdown in 3.5 m.' },
+    haste: { name: 'Haste', cd: 90, mana: 40, fx: 'buff', allies: 10, dur: 10, mods: { cdr: 0.3, speed: 0.1 }, ico: '⏳', desc: 'You and allies within 10 m cast 30% faster and move 10% faster for 10 s.' },
+    // rogue
+    flurry: { name: 'Flurry', cd: 7, fx: 'strike', n: 3, dmg: 9, gap: 0.12, ico: '✦', desc: 'Three lightning-quick cuts on whoever is in front of you.' },
+    shadowstep: { name: 'Shadowstep', cd: 12, fx: 'tp', range: 7, ico: '👣', desc: 'Step through the shadows up to 7 m toward your cursor.' },
+    poison_blade: { name: 'Poisoned Blade', cd: 35, fx: 'buff', dur: 12, mods: { melee: 0.15, exec: 0.25 }, ico: '🧪', desc: '+15% melee damage and much deadlier blows on the wounded for 12 s.' },
+    smoke_bomb: { name: 'Smoke Bomb', cd: 30, fx: 'nova', r: 4, dmg: 0, weak: 0.3, wdur: 5, hide: 2, ico: '💨', desc: 'Enemies within 4 m deal 30% less damage for 5 s, and you vanish for 2 s.' },
+    fan_of_knives: { name: 'Fan of Knives', cd: 12, fx: 'proj', proj: 'arrow', n: 5, spread: 0.18, sp: 40, dmg: 10, ico: '🔪', desc: 'Throw five knives in a fan toward your cursor.' },
+    backflip: { name: 'Backflip', cd: 8, fx: 'dash', back: 1, sp: 12, dur: 0.3, ico: '↺', desc: 'Flip backwards out of harm.' },
+    assassinate: { name: 'Assassinate', cd: 20, fx: 'strike', n: 1, dmg: 30, exec: 2.5, ico: '🗡', desc: 'A killing thrust: triple damage on a foe below a third of their health.' },
+    blade_dance: { name: 'Blade Dance', cd: 25, fx: 'nova', r: 2.4, dmg: 16, self: { speed: 0.2, evade: 0.15 }, sdur: 5, ico: '💃', desc: 'Whirl through the crowd: hurts everyone within 2.4 m, then move faster and dodge more for 5 s.' },
+    blood_drain: { name: 'Blood Drain', cd: 16, fx: 'strike', n: 1, dmg: 22, drain: 0.6, ico: '🩸', desc: 'Tear at the foe in front of you and drink: heals you for 60% of the damage.' },
+    // paladin
+    judgment: { name: 'Judgment', cd: 9, fx: 'strike', n: 1, dmg: 26, evil: 2, ico: '⚖', desc: 'A righteous blow: double damage against the undead, vampires and wolves.' },
+    divine_shield: { name: 'Divine Shield', cd: 45, fx: 'buff', dur: 4, mods: { res: 0.6 }, ico: '✴', desc: 'Take 60% less damage for 4 s.' },
+    hammer_throw: { name: 'Hammer Throw', cd: 10, fx: 'proj', proj: 'boulder', sp: 22, dmg: 26, ico: '🔨', desc: 'Hurl a blessed hammer at your cursor. Knocks down whoever it hits.' },
+    lay_on_hands: { name: 'Lay on Hands', cd: 75, fx: 'heal', pct: 0.5, ico: '🙌', desc: 'Heal 50% of your health at once.' },
+    consecrate: { name: 'Consecrate', cd: 30, fx: 'ring', self: 1, r: 3.5, t: 0.3, dmg: 18, fire: 1, circle: 1, ico: '☀', desc: 'Hallow the ground around you: burns your foes and heals you and your allies who stand in it.' },
+    aura_of_courage: { name: 'Aura of Courage', cd: 50, fx: 'buff', allies: 12, dur: 12, mods: { res: 0.12, kdres: 0.5 }, ico: '🔆', desc: 'You and allies within 12 m take 12% less damage and stand firmer for 12 s.' },
+    holy_charge: { name: 'Holy Charge', cd: 18, fx: 'dash', sp: 15, dur: 0.5, dmg: 22, ico: '🐎', desc: 'Charge forward in a blaze of light, knocking down and hurting anyone in your path.' },
+    avenging_wrath: { name: 'Avenging Wrath', cd: 120, fx: 'buff', dur: 12, mods: { melee: 0.3, heal: 0.3, res: 0.1 }, ico: '👼', desc: 'For 12 s: +30% melee damage, 30% more healing and 10% less damage taken.' },
+    // cleric
+    holy_light: { name: 'Holy Light', cd: 15, mana: 25, fx: 'heal', pct: 0.25, allies: 6, ico: '✨', desc: 'Heal yourself and allies within 6 m for 25% of their health.' },
+    sacred_flame: { name: 'Sacred Flame', cd: 8, mana: 15, fx: 'ring', r: 2, t: 0.5, dmg: 22, fire: 1, ico: '🕯', desc: 'Holy fire falls on a 2 m circle at your cursor.' },
+    purify: { name: 'Purify', cd: 25, mana: 15, fx: 'heal', pct: 0.1, allies: 6, cleanse: 1, ico: '💧', desc: 'Stop bleeding, burning, slows and weakness on you and allies within 6 m, and heal them a little.' },
+    blessing: { name: 'Blessing', cd: 45, mana: 25, fx: 'buff', allies: 10, dur: 15, mods: { dmg: 0.1, sta: 0.25, mana: 0.2 }, ico: '🙏', desc: 'You and allies within 10 m deal 10% more damage and recover stamina and mana faster for 15 s.' },
+    sanctuary: { name: 'Sanctuary', cd: 50, mana: 35, fx: 'circle', r: 4, dur: 8, mods: { res: 0.15 }, allies: 6, ico: '⛪', desc: 'A healing circle for 8 s, and you and allies within 6 m take 15% less damage meanwhile.' },
+    divine_wrath: { name: 'Divine Wrath', cd: 25, mana: 30, fx: 'nova', r: 5, dmg: 24, evil: 2, ico: '⚡', desc: 'A blast of holy power: hurts everyone within 5 m, double against the undead.' },
+    spirit_ward: { name: 'Spirit Ward', cd: 60, mana: 30, fx: 'buff', allies: 8, dur: 12, mods: { shield: 0.3, regen: 3 }, ico: '👻', desc: 'You and allies within 8 m: mana soaks 30% of damage and you regenerate 3 health a second for 12 s.' },
+    miracle: { name: 'Miracle', cd: 150, mana: 60, fx: 'heal', pct: 0.6, allies: 12, cleanse: 1, ico: '🌟', desc: 'Heal yourself and every ally within 12 m for 60% and cleanse them.' }
+  };
+  Object.assign(ABIL, SKILLS);
+  const ARM = {
+    fighter: { col: '#e0703a', attrs: ['str', 'str', 'con', 'con', 'dex'], pool: [['melee', 0.03], ['hp', 6], ['res', 0.015], ['block', 0.05], ['sta', 0.05], ['knock', 0.06], ['kdres', 0.08], ['atk', 0.02]],
+      skills: ['second_wind', 'dual_strike', 'shield_bash', 'war_cry', 'whirlwind', 'iron_skin', 'cleave', 'earthshaker', 'last_stand'],
+      notables: [['Iron Will', { res: 0.06, kdres: 0.2 }], ['Hardened', { hp: 20, bleed: 0.15 }], ['Weapon Master', { melee: 0.1, atk: 0.04 }], ['Unbreakable', { block: 0.2, sta: 0.1 }], ['Brute Force', { knock: 0.2, melee: 0.06 }], ['Battle Rhythm', { atk: 0.08, sprint: 0.1 }], ['Bloodletter', { leech: 0.03, rage: 0.1 }], ['Juggernaut', { hp: 30, speed: -0.02, res: 0.05 }], ['Warlord', { dmg: 0.06, party: 0.1 }], ['Grit', { regen: 1, hunger: 0.15 }]],
+      key: ['Avatar of War', { melee: 0.2, hp: 50, res: 0.1 }] },
+    ranger: { col: '#6ac46a', attrs: ['dex', 'dex', 'wis', 'con', 'str'], pool: [['ranged', 0.03], ['draw', 0.04], ['reload', 0.04], ['speed', 0.01], ['sprint', 0.05], ['far', 0.05], ['keep', 0.05], ['beast', 0.06]],
+      skills: ['triple', 'volley', 'snare_trap', 'piercing_shot', 'evasive_leap', 'hunters_focus', 'camouflage', 'rain_of_arrows', 'call_of_the_wild'],
+      notables: [['Eagle Eye', { far: 0.2, ranged: 0.05 }], ['Quiver Craft', { save: 0.2, keep: 0.15 }], ['Swift Feet', { speed: 0.05, sprint: 0.15 }], ['Trapper', { beast: 0.25, hunger: 0.1 }], ['Steady Hands', { draw: 0.15, hold: 0.3 }], ['Powder Hands', { gun: 0.12, reload: 0.1 }], ['Woodsman', { hp: 15, regen: 0.5 }], ['Deadeye', { ranged: 0.1 }], ['Pathfinder', { speed: 0.03, sta: 0.15 }], ['Fieldcraft', { band: 0.3, heal: 0.1 }]],
+      key: ['Eagle Lord', { ranged: 0.25, far: 0.3, speed: 0.06 }] },
+    mage: { col: '#5a8ae8', attrs: ['int', 'int', 'wis', 'wis', 'con'], pool: [['magic', 0.03], ['mana', 0.05], ['cost', 0.02], ['cdr', 0.02], ['fire', 0.05], ['frost', 0.06], ['storm', 0.05], ['force', 0.05]],
+      skills: ['blink', 'fireball', 'frost_nova', 'chain_lightning', 'arcane_missiles', 'mana_shield', 'flame_wave', 'meteor', 'haste'],
+      notables: [['Arcane Mastery', { magic: 0.1 }], ['Deep Reserves', { mana: 0.25 }], ['Spellweaver', { cdr: 0.08, cost: 0.05 }], ['Pyromancy', { fire: 0.25 }], ['Glaciation', { frost: 0.3 }], ['Thunderhead', { storm: 0.25 }], ['Kinetics', { force: 0.25 }], ['Scholar', { xp: 0.1 }], ['Warding', { shield: 0.1, res: 0.03 }], ['Ley Tap', { mana: 0.1, cdr: 0.05 }]],
+      key: ['Archmage', { magic: 0.3, mana: 0.3, cdr: 0.15 }] },
+    rogue: { col: '#a86ae0', attrs: ['dex', 'dex', 'chr', 'str', 'int'], pool: [['atk', 0.03], ['exec', 0.05], ['speed', 0.01], ['evade', 0.01], ['sprint', 0.05], ['melee', 0.02], ['price', 0.04], ['flag', 0.06]],
+      skills: ['vanish', 'flurry', 'shadowstep', 'poison_blade', 'smoke_bomb', 'fan_of_knives', 'backflip', 'assassinate', 'blade_dance'],
+      notables: [['Cutthroat', { exec: 0.2 }], ['Quickblade', { atk: 0.08 }], ['Ghost Step', { evade: 0.04, speed: 0.03 }], ['Fence', { price: 0.15, flag: 0.2 }], ['Opportunist', { melee: 0.08, rage: 0.1 }], ['Acrobat', { sprint: 0.2, jump: 0.15 }], ['Light Fingers', { keep: 0.2, save: 0.15 }], ['Venomous', { dmg: 0.05, exec: 0.1 }], ['Slippery', { evade: 0.05 }], ['Survivor', { hp: 15, bleed: 0.2 }]],
+      key: ['Shadow Sovereign', { atk: 0.2, exec: 0.4, evade: 0.08 }] },
+    paladin: { col: '#e8c86a', attrs: ['str', 'con', 'wis', 'wis', 'chr'], pool: [['melee', 0.025], ['res', 0.015], ['heal', 0.05], ['hp', 5], ['kdres', 0.06], ['block', 0.04], ['magic', 0.02], ['bleed', 0.06]],
+      skills: ['smite', 'judgment', 'divine_shield', 'hammer_throw', 'lay_on_hands', 'consecrate', 'aura_of_courage', 'holy_charge', 'avenging_wrath'],
+      notables: [['Zealot', { melee: 0.08, magic: 0.04 }], ['Bulwark of Faith', { res: 0.06, block: 0.1 }], ['Devotion', { heal: 0.15, hp: 10 }], ['Oathkeeper', { kdres: 0.3, sta: 0.1 }], ['Crusader', { hp: 25 }], ['Mercy', { leech: 0.03, heal: 0.05 }], ['Holy Steel', { melee: 0.06, dmg: 0.03 }], ['Pure Heart', { bleed: 0.3, hunger: 0.15 }], ['Herald', { party: 0.15, comp: 0.1 }], ['Steadfast', { res: 0.05, kdres: 0.15 }]],
+      key: ['Lightbringer', { res: 0.15, heal: 0.3, melee: 0.12, hp: 30 }] },
+    cleric: { col: '#9fd8f0', attrs: ['wis', 'wis', 'int', 'chr', 'con'], pool: [['heal', 0.06], ['mana', 0.05], ['cost', 0.02], ['cdr', 0.015], ['res', 0.01], ['hp', 4], ['party', 0.04], ['comp', 0.04]],
+      skills: ['heal_circle', 'holy_light', 'sacred_flame', 'purify', 'blessing', 'sanctuary', 'divine_wrath', 'spirit_ward', 'miracle'],
+      notables: [['Mender', { heal: 0.2 }], ['Prayerful', { mana: 0.2 }], ['Temperance', { cost: 0.1 }], ['Grace', { cdr: 0.08 }], ['Shepherd', { comp: 0.2, party: 0.1 }], ['Faithful', { res: 0.05, hp: 10 }], ['Wrathful', { magic: 0.1 }], ['Fasting', { hunger: 0.25 }], ['Halo', { regen: 0.8 }], ['Sanctified', { heal: 0.1, mana: 0.1 }]],
+      key: ['Saint', { heal: 0.5, mana: 0.4, regen: 2 }] }
+  };
+  /* stars only some races can take */
+  const RACE_STARS = [
+    { races: ['vampire', 'undead'], tag: 'Nightborn', mods: { leech: 0.03, res: 0.04 }, skill: 'blood_drain', arm: 'rogue' },
+    { races: ['centaur', 'frogfolk', 'reptilian'], tag: 'Wild Blood', mods: { speed: 0.04, sta: 0.15 }, skill: 'primal_roar', arm: 'ranger' },
+    { races: ['dwarf', 'giant', 'orc', 'troglodyte'], tag: 'Stoneblood', mods: { hp: 20, kdres: 0.25 }, skill: 'stone_fist', arm: 'fighter' },
+    { races: ['elf', 'halfling', 'goblin'], tag: 'Quicksilver', mods: { evade: 0.04, draw: 0.08 } },
+    { races: ['human'], tag: 'Adaptable', mods: { xp: 0.08, dmg: 0.03 } },
+    { races: ['werewolf'], tag: 'Moon-touched', mods: { melee: 0.06, regen: 0.5 } }
+  ];
+  const STAR_LV = [0, 1, 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 42, 44, 46, 48, 50];
+  const GALAXY = (() => {
+    const arms = Object.keys(CLASSES), stars = {}, NA = arms.length, SP = 64, R = rng(7177);
+    const attrMod = (a, n) => ({ [a]: n });
+    arms.forEach((cls, ai) => {
+      const A = ARM[cls], id = i => cls + ':' + i, base = ai / NA * Math.PI * 2, pos = t => { const r = 0.17 + 0.81 * t, th = base + t * 3.2; return [Math.cos(th) * r, Math.sin(th) * r]; };
+      const lvOf = t => STAR_LV[Math.min(STAR_LV.length - 1, Math.floor(t * STAR_LV.length))];
+      let ni = 0, mi = 0, ati = 0, ri = 0;
+      const minor = () => { const [k, v] = A.pool[(mi++) % A.pool.length], o = { [k]: v }; return { kind: 'minor', mods: o }; };
+      const attr = () => { const a = A.attrs[(ati++) % A.attrs.length]; return { kind: 'attr', attrs: attrMod(a, 1), name: '+1 ' + ATTRS[a].name }; };
+      const notable = () => { const [nm, m] = A.notables[(ni++) % A.notables.length]; return { kind: 'notable', name: nm, mods: m }; };
+      const raceStar = () => { const RS = RACE_STARS[(ai + ri++) % RACE_STARS.length]; return { kind: 'race', name: RS.tag + ' ' + ['Vigor', 'Instinct', 'Lineage', 'Heritage'][ri % 4], mods: RS.mods, races: RS.races }; };
+      // the spine
+      const SKILL_AT = [1, 7, 14, 22, 30, 38, 46, 54, 60], SLOT_AT = { 26: 1, 50: 2 }, NOTE_AT = [4, 11, 18, 34, 42, 57];
+      for (let i = 0; i < SP; i++) {
+        const t = i / (SP - 1); let s;
+        if (i === 0) s = { kind: 'class', name: CLASSES[cls].name, cls };
+        else if (SKILL_AT.includes(i)) { const sk = A.skills[SKILL_AT.indexOf(i)]; s = { kind: 'skill', skill: sk, name: ABIL[sk].name }; }
+        else if (SLOT_AT[i]) s = { kind: 'slot', slot: SLOT_AT[i], name: SLOT_AT[i] === 1 ? 'Second Discipline' : 'Third Discipline' };
+        else if (i === SP - 1) s = { kind: 'keystone', name: A.key[0], mods: A.key[1] };
+        else if (NOTE_AT.includes(i)) s = notable();
+        else s = (i % 3 === 0) ? attr() : minor();
+        const [x, y] = pos(t); s.id = id(i); s.arm = cls; s.i = i; s.x = x; s.y = y; s.links = i ? [id(i - 1)] : [];
+        s.lvl = s.kind === 'class' ? 0 : s.kind === 'slot' ? (s.slot === 1 ? 15 : 30) : s.kind === 'keystone' ? 50 : (s.kind === 'skill' || s.kind === 'notable') ? Math.max(1, lvOf(t)) : 0;
+        if (s.kind === 'skill' && i === 1) s.lvl = 1;
+        stars[s.id] = s;
+      }
+      // side clusters: three stars hanging off the spine, ending in something worth the walk
+      let k = SP;
+      for (let c = 0; c < 12; c++) {
+        const at = 3 + c * 5, root = stars[id(at)], t0 = at / (SP - 1), side = c % 2 ? 1 : -1, [x0, y0] = pos(t0), [x1, y1] = pos(Math.min(1, t0 + 0.02));
+        const tx = x1 - x0, ty = y1 - y0, tl = Math.hypot(tx, ty) || 1, nx = -ty / tl * side, ny = tx / tl * side; let prev = root.id;
+        for (let j = 0; j < 3; j++) {
+          let s; const tip = j === 2;
+          const RSK = RACE_STARS.find(q => q.arm === cls);
+          if (tip && c === 8 && RSK) { s = { kind: 'skill', skill: RSK.skill, name: ABIL[RSK.skill].name, races: RSK.races }; s.lvl = Math.max(5, lvOf(t0)); }
+          else if (tip && (c === 2 || c === 5 || c === 8 || c === 11)) { s = raceStar(); s.lvl = Math.max(5, lvOf(t0)); }
+          else if (tip) { s = notable(); s.lvl = Math.max(1, lvOf(t0)); }
+          else { s = j === 0 ? attr() : minor(); s.lvl = 0; }
+          const d = 0.045 * (j + 1) + R() * 0.008; s.id = id(k++); s.arm = cls; s.i = k - 1; s.x = x0 + nx * d + tx / tl * (R() - 0.5) * 0.02; s.y = y0 + ny * d + ty / tl * (R() - 0.5) * 0.02; s.links = [prev]; stars[s.id] = s; stars[prev].links.push(s.id); prev = s.id;
+        }
+      }
+      for (let i = 1; i < SP; i++) stars[id(i - 1)].links.push(id(i));
+    });
+    for (const s of Object.values(stars)) { s.cost = s.kind === 'class' ? 1 : 1; if (!s.name) s.name = describeMods(s.mods).replace(/^\+?/, '+').split(',')[0] || 'Star'; s.desc = s.kind === 'skill' ? ABIL[s.skill].desc : s.kind === 'class' ? CLASSES[s.cls].desc : s.kind === 'slot' ? `Opens another skill slot (${s.slot === 1 ? 'Y' : 'U'}).` : describeMods(s.mods || {}) || (s.attrs ? Object.entries(s.attrs).map(([a, n]) => `+${n} ${ATTRS[a].name}`).join(', ') : ''); }
+    return { arms, stars, col: Object.fromEntries(arms.map(a => [a, ARM[a].col])) };
+  })();
+  /* star points earned by a level: 1 a level, 3 at every fifth level to 55, 10 at 60 */
+  function starPointsAt(lvl) { let n = 0; for (let L = 2; L <= lvl; L++) n += L === 60 ? 10 : (L % 5 === 0 ? 3 : 1); return n; }
+  /* class arms you may open at a level: the first is free, the second needs level 5, then 20, 35, 45, 55 */
+  const CLASS_LV = [0, 5, 20, 35, 45, 55];
+  function starState(p) {
+    const own = new Set(p.stars || []), classes = (p.stars || []).filter(id => GALAXY.stars[id] && GALAXY.stars[id].kind === 'class').length;
+    const spent = (p.stars || []).length - (p.sfree || 0), avail = starPointsAt(p.lvl || 1) + (p.sbonus || 0) - spent;
+    const slots = 1 + ((p.stars || []).some(id => GALAXY.stars[id] && GALAXY.stars[id].kind === 'slot' && GALAXY.stars[id].slot === 1) ? 1 : 0) + ((p.stars || []).some(id => GALAXY.stars[id] && GALAXY.stars[id].kind === 'slot' && GALAXY.stars[id].slot === 2) ? 1 : 0);
+    const skills = new Set(); for (const id of p.stars || []) { const s = GALAXY.stars[id]; if (s && s.kind === 'skill') skills.add(s.skill); }
+    return { own, classes, avail, slots, skills };
+  }
+  /* why a star can't be taken now (null if it can) */
+  function starBlock(p, id) {
+    const s = GALAXY.stars[id]; if (!s) return 'No such star.'; const st = starState(p); if (st.own.has(id)) return 'Already yours.';
+    if (s.races && !s.races.includes(p.race || 'human')) return `Only for ${s.races.map(r => RACES[r] ? RACES[r].name + 's' : r).join(', ')}.`;
+    if (s.kind === 'class') { const need = st.classes < CLASS_LV.length ? CLASS_LV[st.classes] : 99; if ((p.lvl || 1) < need) return `Opening another class needs level ${need}.`; if (st.classes > 0 && st.avail < 1) return 'You need a star point.'; return null; }
+    if ((p.lvl || 1) < s.lvl) return `Needs level ${s.lvl}.`;
+    if (!s.links.some(l => st.own.has(l))) return 'Take a star linked to it first.';
+    if (st.avail < s.cost) return 'You need a star point.';
+    return null;
+  }
   const CLASS_ABIL = { fighter: 'second_wind', rogue: 'vanish', mage: 'blink', ranger: 'triple', paladin: 'smite', cleric: 'heal_circle' };
-  const ABIL_KEYS = ['KeyZ', 'KeyX', 'KeyT'];
-  /* the three ability slots: class (Z), then the race's one or two (X, T) */
-  function abilSlots(p) { const r = RACES[(p && p.race) || 'human'] || RACES.human; return [p && p.cls ? CLASS_ABIL[p.cls] : null, r.abil[0] || null, r.abil[1] || null]; }
-  const SHARED = { TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const ABIL_KEYS = ['KeyZ', 'KeyX', 'KeyT', 'KeyY', 'KeyU'];
+  /* ability slots: Z, then the race's two (X, T), then Y and U once Discipline stars open them; Z, Y and U hold skills from your stars */
+  function abilSlots(p) { const r = RACES[(p && p.race) || 'human'] || RACES.human, sl = (p && p.slots) || []; const n = p ? starState(p).slots : 1; return [sl[0] || null, r.abil[0] || null, r.abil[1] || null, n > 1 ? sl[1] || null : null, n > 2 ? sl[2] || null : null]; }
+  const SHARED = { GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, GRID, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

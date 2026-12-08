@@ -200,6 +200,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 #manawrap{margin-top:4px}#manabar{height:6px;background:rgba(0,0,0,.55);border:1px solid var(--line);border-radius:2px;overflow:hidden}
 #manafill{height:100%;width:100%;background:linear-gradient(90deg,#1e3f8a,#5aa0ff);transition:width .1s}
 #connect .card{max-height:94vh;overflow-y:auto}#charsel .card{max-height:98vh;max-width:none}#charsel .tag{margin-bottom:8px}.csgrid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.cssec{font:600 11px system-ui;letter-spacing:.1em;color:var(--gold2);margin:8px 0 4px}.clschips{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}.clschips .cc{border:1px solid var(--line);border-radius:3px;padding:5px 7px;cursor:pointer;background:rgba(0,0,0,.3)}.clschips .cc b{display:block;font:700 13px Georgia,serif;color:#e8e0cc}.clschips .cc span{font-size:10px;color:var(--dim)}.clschips .cc.on{border-color:var(--gold);background:rgba(217,178,95,.15)}.clschips .cc.on b{color:#f3d998}#cClassInfo{margin-top:6px;padding:6px 9px;background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:3px;font:12px/1.4 system-ui;color:#d8d0bc}#charsel .row{margin:5px 0}#charsel #cRaceInfo{margin:6px 0 0;font-size:11.5px;line-height:1.4}#charsel .row{display:flex;gap:10px;align-items:center;margin:8px 0}#charsel label{width:90px;color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:.1em}#charsel input{flex:1;background:rgba(0,0,0,.4);border:1px solid var(--line);color:var(--ink);font:15px system-ui;padding:8px 10px;border-radius:3px;outline:none}#csSlots{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:8px}.cslot{border:1px solid var(--line);border-radius:4px;padding:12px;min-height:180px;display:flex;flex-direction:column;gap:6px;background:rgba(0,0,0,.28)}.cslot .nm{font:700 17px Georgia,serif;color:#f3d998}.cslot .sub{font-size:12px;color:#cfc6b2}.cslot .st{font-size:12px;flex:1}.cslot.dead{border-color:#7a3a30;background:rgba(60,10,6,.3)}.cslot.dead .nm{color:#c08070;text-decoration:line-through}.cslot.empty{align-items:center;justify-content:center;cursor:pointer;color:var(--dim);font:13px system-ui}.cslot.empty:hover{border-color:var(--gold);color:var(--gold2)}.cslot .btn{padding:7px 10px;font-size:12px;text-align:center}.cslot .del{font-size:11px;color:var(--dim);cursor:pointer;text-align:center}.cslot .del:hover{color:#ff8a70}.cslot .face{width:38px;height:38px;border-radius:50%;border:2px solid var(--line)}.racechips{display:flex;flex-wrap:wrap;gap:4px}.racechips .chip{font-size:11px;padding:3px 7px}#cRaceInfo{margin:-2px 0 8px 0;padding:7px 10px;background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:3px;font:12px/1.45 system-ui;color:#d8d0bc}#cRaceInfo b{color:var(--gold2)}#cRaceInfo .ra{color:#cfe8c0}
+#galaxy{position:fixed;inset:0;z-index:30;background:#05050c;pointer-events:auto;font-family:system-ui,sans-serif}#galCanvas{position:absolute;left:0;top:0;width:calc(100% - 300px);height:100%;cursor:grab}
+#galTop{position:absolute;left:0;top:0;right:300px;display:flex;justify-content:space-between;align-items:center;padding:10px 16px;color:#e8dcc0;font:14px Georgia,serif;letter-spacing:.04em;z-index:2;background:linear-gradient(#05050cdd,#05050c00)}
+#galSide{position:absolute;right:0;top:0;bottom:0;width:300px;box-sizing:border-box;padding:18px 18px 120px;background:rgba(14,12,24,.94);border-left:1px solid #3a3050;color:#d8d0e8;font-size:13px;line-height:1.45;overflow:auto}
+#galSide .gk{font:12px Georgia,serif;letter-spacing:.12em;text-transform:uppercase;margin-bottom:4px}#galSide .gn{font:22px Georgia,serif;color:#ffe9b8;margin-bottom:8px}#galSide .gd{margin-bottom:10px}#galSide .gdim,.gdim{color:#9a92b0}#galSide .gok{color:#9fd08a;margin:10px 0}#galSide .gno{color:#ff9a80;margin:10px 0}
+#galSide button,#galSlots button{background:#3a2a5a;color:#f3e2b0;border:1px solid #6a5a9a;border-radius:3px;padding:7px 12px;font:13px Georgia,serif;cursor:pointer;margin:8px 6px 0 0}#galSide button:hover{background:#4a3a7a}
+#galSlots{position:absolute;left:50%;bottom:18px;transform:translateX(calc(-50% - 150px));display:flex;gap:10px;z-index:2}.gslot{background:rgba(14,12,24,.92);border:1px solid #4a4070;border-radius:4px;padding:8px 10px;color:#d8d0e8;display:flex;align-items:center;gap:8px;font-size:12px}.gslot.locked{opacity:.55;max-width:170px}.gslot kbd{font:700 13px system-ui;color:#ffe08a}.gslot select{background:#1a1628;color:#f3e2b0;border:1px solid #5a4a8a;padding:4px;font-size:13px}
 #abilbar{position:fixed;left:50%;bottom:44px;transform:translateX(calc(-100% - 226px));display:flex;gap:5px;z-index:5;pointer-events:auto}.ab{position:relative;width:50px;height:50px;border:1px solid var(--line);background:rgba(0,0,0,.5);border-radius:3px;display:flex;align-items:center;justify-content:center;text-align:center;font:600 9px/1.1 system-ui;color:#e8e0cc;cursor:pointer;overflow:hidden;padding:2px;box-sizing:border-box}.ab kbd{position:absolute;left:2px;top:1px;font-size:9px;padding:0 3px}.ab .cdv{position:absolute;inset:0;background:rgba(0,0,0,.65);pointer-events:none}.ab .cdt{position:absolute;bottom:2px;right:3px;font:700 11px system-ui;color:#f3d998}.ab.night{opacity:.45}.ab.empty{opacity:.35;cursor:default}.ab:hover{border-color:var(--gold)}
 #xpwrap{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);width:440px;display:flex;align-items:center;gap:7px;z-index:5;pointer-events:auto}#xplv{font:700 11px Georgia,serif;letter-spacing:.1em;color:var(--gold2);text-shadow:0 1px 2px #000;min-width:38px}#xpbar{flex:1;height:5px;background:rgba(0,0,0,.6);border:1px solid var(--line);border-radius:2px;overflow:hidden}#xpfill{height:100%;width:0;background:linear-gradient(90deg,#7a5a1a,#f3d998);transition:width .4s}#xpbadge{white-space:nowrap;font:600 11px system-ui;color:#f3d998;background:rgba(40,30,10,.85);border:1px solid var(--gold2);border-radius:3px;padding:2px 7px;animation:xpglow 1.4s ease-in-out infinite}@keyframes xpglow{50%{box-shadow:0 0 12px rgba(243,217,152,.6)}}
 #charPanel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:900px;max-width:96vw;max-height:88vh;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.7);pointer-events:auto;z-index:8;font:13px system-ui;color:#e8e0cc}#charPanel h3{margin:0;padding:10px 14px;font:normal 15px Georgia,serif;letter-spacing:.1em;color:var(--gold2);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}#charPanel .dim{color:var(--dim);font-weight:400}#chBody{display:flex;gap:16px;padding:10px 14px 14px;overflow-y:auto}#chLeft{width:330px;flex:none}#chRight{flex:1;min-width:0}
@@ -279,7 +285,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 <div id="console" class="hidden"><div id="conMain"><div id="conLeft"><div id="conLog"></div><input id="conInput" autocomplete="off" spellcheck="false" placeholder="Enter access code or command"></div>
   <div id="dbg" class="hidden"><div class="tabs"><span data-tab="spawn" class="on">Spawn &amp; world</span><span data-tab="items">Items</span></div>
     <div id="dbgSpawn"></div><div id="dbgItems" class="hidden"></div><div class="hint">Click to use. Items: click gives 1, Shift+click gives 5. Hold Alt and move the mouse to turn the camera (V resets it).</div></div></div></div>
-<div id="hotbar" class="hidden"></div><div id="abilbar" class="hidden"></div><div id="xpwrap" class="hidden"><span id="xplv">LV 1</span><div id="xpbar"><div id="xpfill"></div></div><span id="xpbadge" class="hidden"></span></div><div id="charPanel" class="hidden"><h3><span id="chHead">CHARACTER</span><span style="cursor:pointer" id="chClose">✕</span></h3><div id="chBody"><div id="chLeft"></div><div id="chRight"></div></div></div>
+<div id="galaxy" class="hidden"><div id="galTop"><span id="galHead"></span><span><button id="galReset" class="mini">Recenter</button> <span id="galClose" style="cursor:pointer;margin-left:10px">✕</span></span></div><canvas id="galCanvas"></canvas><div id="galSide"></div><div id="galSlots"></div></div><div id="hotbar" class="hidden"></div><div id="abilbar" class="hidden"></div><div id="xpwrap" class="hidden"><span id="xplv">LV 1</span><div id="xpbar"><div id="xpfill"></div></div><span id="xpbadge" class="hidden"></span></div><div id="charPanel" class="hidden"><h3><span id="chHead">CHARACTER</span><span style="cursor:pointer" id="chClose">✕</span></h3><div id="chBody"><div id="chLeft"></div><div id="chRight"></div></div></div>
 <div id="menu" class="overlay hidden"><div class="card">
   <h2>SUNDER</h2>
   <h4>Display</h4>
@@ -3697,6 +3703,17 @@ function structModel(type, ghost, frac, d) {
     const roof = mk(new THREE.ConeGeometry(1.95, 1.3, 4), rf, 0, 4.95, 0); roof.rotation.y = Math.PI / 4; g.add(roof);
     for (let i = 0; i < 7; i++) g.add(mk(box(0.5, 0.05, 0.05), wd, 0, 0.3 + i * 0.42, 1.25)); for (const sx of [-0.24, 0.24]) g.add(mk(box(0.05, 3.0, 0.05), wd, sx, 1.5, 1.25));
     if (!ghost) { const fm = mat(0x3a5a8a, { rough: 0.85 }); fm.side = THREE.DoubleSide; g.add(mk(cyl(0.03, 0.03, 1.2, 5), dk, 0, 6.0, 0)); const fl = mk(box(0.7, 0.45, 0.02), fm, 0.36, 6.35, 0); g.add(fl); g.userData.flag = fl; g.userData.townFlag = fm; }
+  } else if (SH.BUILDS[type] && SH.BUILDS[type].furn && type !== 'chest') {
+    const wd = m(0x7a5432), dk = m(0x4e3420), leg = (x, z, h, r) => g.add(mk(cyl(r || 0.03, r || 0.03, h, 5), dk, x, h / 2, z));
+    if (type === 'chair') { g.add(mk(box(0.46, 0.06, 0.46), wd, 0, 0.45, 0)); for (const [x, z] of [[-0.19, -0.19], [0.19, -0.19], [-0.19, 0.19], [0.19, 0.19]]) leg(x, z, 0.45); g.add(mk(box(0.46, 0.5, 0.05), wd, 0, 0.74, -0.2)); }
+    else if (type === 'stool') { g.add(mk(cyl(0.2, 0.2, 0.05, 10), wd, 0, 0.47, 0)); for (let k = 0; k < 3; k++) { const a = k * 2.09; leg(Math.cos(a) * 0.14, Math.sin(a) * 0.14, 0.46); } }
+    else if (type === 'table') { g.add(mk(box(1.25, 0.07, 0.82), wd, 0, 0.77, 0)); for (const [x, z] of [[-0.55, -0.34], [0.55, -0.34], [-0.55, 0.34], [0.55, 0.34]]) leg(x, z, 0.74, 0.045); }
+    else if (type === 'nightstand') { g.add(mk(box(0.46, 0.56, 0.4), wd, 0, 0.28, 0)); g.add(mk(box(0.4, 0.01, 0.02), dk, 0, 0.36, 0.205)); g.add(mk(cyl(0.035, 0.035, 0.12, 8), m(0xe8e0c8), 0.1, 0.62, 0)); if (!ghost) g.add(mk(sph(0.022, 6), mat(0xffc860, { emissive: 0xffa020 }), 0.1, 0.7, 0)); }
+    else if (type === 'bench') { g.add(mk(box(1.3, 0.06, 0.36), wd, 0, 0.46, 0)); for (const x of [-0.5, 0.5]) g.add(mk(box(0.06, 0.43, 0.32), dk, x, 0.215, 0)); }
+    else if (type === 'wardrobe') { g.add(mk(box(0.96, 1.9, 0.56), wd, 0, 0.95, 0)); g.add(mk(box(0.02, 1.7, 0.01), dk, 0, 0.95, 0.285)); for (const x of [-0.06, 0.06]) g.add(mk(box(0.03, 0.12, 0.03), mat(0xd8b850, { metal: 1, rough: 0.4 }), x, 1.0, 0.3)); g.add(mk(box(1.0, 0.06, 0.6), dk, 0, 1.92, 0)); }
+    else if (type === 'bookshelf') { g.add(mk(box(0.92, 1.8, 0.05), dk, 0, 0.9, -0.16)); for (const x of [-0.44, 0.44]) g.add(mk(box(0.04, 1.8, 0.36), wd, x, 0.9, 0)); for (let k = 0; k < 5; k++) g.add(mk(box(0.88, 0.035, 0.34), wd, 0, 0.05 + k * 0.42, 0));
+      if (!ghost) { const cols = [0x8a2a22, 0x2a4a7a, 0x3a6a3a, 0x7a5a2a, 0x5a3a6a]; for (let k = 0; k < 4; k++) for (let i = 0; i < 7; i++) { if ((i * 7 + k * 3) % 5 === 0) continue; const h = 0.26 + ((i * 13 + k * 7) % 5) * 0.025; g.add(mk(box(0.09, h, 0.24), m(cols[(i + k * 2) % 5]), -0.33 + i * 0.11, 0.07 + k * 0.42 + h / 2, 0)); } } }
+    else if (type === 'rug') { g.add(mk(box(1.6, 0.015, 1.1), m(0x8a3a2a), 0, 0.01, 0)); g.add(mk(box(1.3, 0.018, 0.8), m(0xc89a4a), 0, 0.012, 0)); g.add(mk(box(1.1, 0.02, 0.6), m(0x6a2a22), 0, 0.014, 0)); }
   } else if (type === 'guildstone') {
     const st = m(0x8a8680), dk = m(0x5e5a56); g.add(mk(box(1.1, 0.22, 1.1), dk, 0, 0.11, 0)); g.add(mk(box(0.85, 0.16, 0.85), st, 0, 0.3, 0));
     const pil = mk(new THREE.CylinderGeometry(0.2, 0.3, 1.9, 4), st, 0, 1.33, 0); pil.rotation.y = Math.PI / 4; g.add(pil); const cap = mk(new THREE.ConeGeometry(0.24, 0.35, 4), dk, 0, 2.45, 0); cap.rotation.y = Math.PI / 4; g.add(cap);
@@ -3908,7 +3925,7 @@ const Town = {
       for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) scene.add(mk(box(0.26, 2.52, 0.26), timber, h.cx + sx * h.w / 2, 1.26, h.cz + sz * h.d / 2));
       const fl = new THREE.Mesh(new THREE.PlaneGeometry(h.w, h.d), floor); fl.rotation.x = -Math.PI / 2; fl.position.set(h.cx, 0.012, h.cz); fl.receiveShadow = true; scene.add(fl);
       // furniture
-      if (h.kind === 'house') { const bx = h.cx - h.w / 2 + 0.7, bz = h.cz + (h.door === 's' ? -h.d / 2 + 0.6 : h.d / 2 - 0.6); scene.add(mk(box(1.0, 0.35, 1.9), mat(0x6a4a2a), bx, 0.18, bz)); scene.add(mk(box(0.9, 0.1, 1.6), mat(0xc8b8a0), bx, 0.4, bz + 0.1)); scene.add(mk(box(0.9, 0.5, 0.6), mat(0x6a4a2a), h.cx + h.w / 2 - 0.8, 0.25, h.cz)); }
+      if (h.kind === 'house') { for (const b of h.beds || []) { const hz = Math.cos(b.yaw); scene.add(mk(box(1.0, 0.35, 1.9), mat(0x6a4a2a), b.x, 0.18, b.z)); scene.add(mk(box(0.9, 0.1, 1.7), mat(0xc8b8a0), b.x, 0.4, b.z)); scene.add(mk(box(0.6, 0.12, 0.34), mat(0xe8e0d0), b.x, 0.5, b.z + hz * 0.68)); scene.add(mk(box(1.02, 0.55, 0.1), mat(0x5a3a20), b.x, 0.45, b.z + hz * 0.95)); } scene.add(mk(box(0.9, 0.5, 0.6), mat(0x6a4a2a), h.cx + h.w / 2 - 0.8, 0.25, h.cz)); }
       if (h.kind === 'tavern') { for (const [x, z] of [[-1.5, -1.2], [1.2, 1.2], [1.5, -1.4]]) { scene.add(mk(cyl(0.5, 0.5, 0.08, 10), mat(0x7a5a3a), h.cx + x, 0.75, h.cz + z)); scene.add(mk(cyl(0.08, 0.1, 0.72, 6), timber, h.cx + x, 0.36, h.cz + z)); } scene.add(mk(box(0.6, 1.05, 4.4), mat(0x6a4a2a), h.cx + 2.6, 0.52, h.cz)); for (let i = 0; i < 3; i++) scene.add(mk(cyl(0.3, 0.3, 0.7, 10), mat(0x7a5a38), h.cx + 3.0, 0.35, h.cz - 1.4 + i * 1.4)); const sign = mk(box(0.06, 0.5, 1.2), mat(0x8a6a3a), h.cx - h.w / 2 - 0.45, 2.2, h.cz + 1.3); scene.add(sign); }
       // roof: gable along the longer side, fades when you step inside
       const rm = new THREE.MeshStandardMaterial({ color: h.kind === 'smithy' ? 0x4a4440 : h.kind === 'tavern' ? 0x5a2e22 : pick([0x7a3e2a, 0x6a4a2a, 0x5a3a2a, 0x8a5a2a]), roughness: 0.9, transparent: false, opacity: 1 });
@@ -4537,14 +4554,14 @@ const UI = {
     };
     const tabs = { tools: [], clothing: [], supplies: [], smithing: [], build: [] };
     for (const r of SH.RECIPES) tabs[this.craftCat(r)].push(r);
-    const groups = { camp: [], settle: [], farm: [], craft: [], log: [], brick: [] }; for (const [id, b] of Object.entries(SH.BUILDS)) if (!b.hidden) groups[id === 'town_banner' || id === 'guildstone' || id === 'stockpile' || id === 'bed' ? 'settle' : b.piece === 'plot' ? 'farm' : b.piece ? (b.mat ? 'brick' : 'log') : (SH.FIRES[id] && id !== 'campfire') || id === 'anvil' ? 'craft' : 'camp'].push({ id, name: b.name, needs: b.needs, desc: b.desc });
+    const groups = { camp: [], settle: [], furn: [], farm: [], craft: [], log: [], brick: [] }; for (const [id, b] of Object.entries(SH.BUILDS)) if (!b.hidden) groups[b.furn && id !== 'chest' ? 'furn' : id === 'town_banner' || id === 'guildstone' || id === 'stockpile' || id === 'bed' ? 'settle' : b.piece === 'plot' ? 'farm' : b.piece ? (b.mat ? 'brick' : 'log') : (SH.FIRES[id] && id !== 'campfire') || id === 'anvil' ? 'craft' : 'camp'].push({ id, name: b.name, needs: b.needs, desc: b.desc });
     const counts = {}; for (const k of Object.keys(tabs)) counts[k] = k === 'build' ? 0 : tabs[k].filter(r => can(r, r.needs)).length;
     const label = { tools: 'Tools', clothing: 'Clothing', supplies: 'Supplies', smithing: 'Smithing', build: 'Build' };
     $('craftTabs').innerHTML = Object.keys(label).map(k => `<span data-ct="${k}" class="${k === this.craftTab ? 'on' : ''}">${label[k]}${counts[k] ? `<b>${counts[k]}</b>` : ''}</span>`).join('');
     $('craftOnly').parentElement.style.visibility = this.craftTab === 'build' ? 'hidden' : ''; $('craftWhere').textContent = this.craftTab === 'build' ? 'Place a site, bring materials, press F' : (L => L.length ? 'At ' + L.join(', ') : 'Crafting by hand')([atTable && 'a crafting table', atFire && 'a campfire', atAnvil && 'an anvil'].filter(Boolean));
     const keepScroll = this._lastTab === this.craftTab ? $('recipes').scrollTop : 0; this._lastTab = this.craftTab;
     let html;
-    if (this.craftTab === 'build') html = `<div class="rec"><div class="info"><div class="nm">Remove tool</div><div class="need">Take down your own pieces: half the materials back, everything from unfinished sites</div></div><button data-rm="1">Remove</button></div>` + [['camp', 'Camp'], ['settle', 'Settlement (beds attract settlers)'], ['farm', 'Farming (needs a hoe)'], ['craft', 'Kilns, furnace and anvil'], ['log', 'Log building (snaps to a grid)'], ['brick', 'Brick building (snaps to a grid)']].map(([k, t]) => `<div class="rgroup">${t}</div>` + groups[k].map(r => row(r, r.needs, true)).join('')).join('');
+    if (this.craftTab === 'build') html = `<div class="rec"><div class="info"><div class="nm">Remove tool</div><div class="need">Take down your own pieces: half the materials back, everything from unfinished sites</div></div><button data-rm="1">Remove</button></div>` + [['camp', 'Camp'], ['settle', 'Settlement (bedrooms attract settlers)'], ['furn', 'Furniture (a bedroom needs one per bed)'], ['farm', 'Farming (needs a hoe)'], ['craft', 'Kilns, furnace and anvil'], ['log', 'Log building (snaps to a grid)'], ['brick', 'Brick building (snaps to a grid)']].map(([k, t]) => `<div class="rgroup">${t}</div>` + groups[k].map(r => row(r, r.needs, true)).join('')).join('');
     else { let L = tabs[this.craftTab]; L = [...L].sort((a, b) => can(b, b.needs) - can(a, a.needs)); if (this.craftOnly) L = L.filter(r => can(r, r.needs)); html = L.map(r => row(r, r.needs, false)).join('') || '<div class="craftEmpty">Nothing you can make right now. Untick "Can make now" to see everything.</div>'; }
     $('recipes').innerHTML = html; $('recipes').scrollTop = keepScroll;
   },
@@ -4798,7 +4815,8 @@ addEventListener('keydown', e => {
     case 'KeyV': G.camYaw = 0; break;
     case 'KeyM': Social.toggleMap(); break;
     case 'KeyK': Level.toggle(); break;
-    case 'KeyZ': Abil.use(0); break; case 'KeyX': Abil.use(1); break; case 'KeyT': Abil.use(2); break;
+    case 'KeyZ': Abil.use(0); break; case 'KeyX': Abil.use(1); break; case 'KeyT': Abil.use(2); break; case 'KeyY': Abil.use(3); break; case 'KeyU': Abil.use(4); break;
+    case 'KeyJ': Galaxy.toggle(true); break;
     case 'KeyR': if (y && y.dead) send({ t: 'respawn' }); else if (Build.type) Build.turn(); else Net.rHold = 0.0001; break;
     case 'ControlLeft': case 'ControlRight': { const t = performance.now(); if (t - (Net.ctrlT || 0) < 300) { tryRoll(); Net.ctrlT = 0; } else Net.ctrlT = t; break; }
     case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': case 'Digit5': case 'Digit6': case 'Digit7': case 'Digit8': Hotbar.use(+e.code.slice(5) - 1); break;
@@ -5087,13 +5105,13 @@ const Level = {
   p: null, open: false,
   onProg(m) {
     const was = this.p; this.p = m; this.bar();
-    if (this.open) this.render();
+    if (this.open) this.render(); Galaxy.onProg(); if (typeof Abil !== 'undefined') Abil.render(true);
   },
   bar() {
     const p = this.p, el = $('xpwrap'); if (!p) return; el.classList.remove('hidden');
     $('xplv').textContent = 'LV ' + p.lvl; $('xpfill').style.width = (p.max ? 100 : Math.min(100, p.xp / p.need * 100)) + '%';
     el.title = p.max ? 'Max level' : `${p.xp} / ${p.need} XP to level ${p.lvl + 1}`;
-    const todo = (p.pts || 0) + (p.draws || 0); const b = $('xpbadge'); b.classList.toggle('hidden', !todo); b.innerHTML = `<kbd>K</kbd> ${p.pts ? p.pts + ' point' + (p.pts > 1 ? 's' : '') : ''}${p.pts && p.draws ? ' · ' : ''}${p.draws ? p.draws + ' card' + (p.draws > 1 ? 's' : '') : ''}`;
+    const todo = (p.pts || 0) + (p.draws || 0) + (p.spts || 0); const b = $('xpbadge'); b.classList.toggle('hidden', !todo); b.innerHTML = `<kbd>K</kbd> ${p.pts ? p.pts + ' point' + (p.pts > 1 ? 's' : '') : ''}${p.pts && p.draws ? ' · ' : ''}${p.draws ? p.draws + ' card' + (p.draws > 1 ? 's' : '') : ''}`;
   },
   toggle(on) { this.open = on === undefined ? !this.open : on; $('charPanel').classList.toggle('hidden', !this.open); if (this.open) { Input.lDown = Input.rDown = false; this.render(); } },
   render() {
@@ -5102,7 +5120,8 @@ const Level = {
     $('chHead').innerHTML = `<b>Level ${p.lvl}</b> ${RC.name}${cls ? ' ' + cls.name : ''} <span class="dim">${p.max ? 'max level' : `${p.xp} / ${p.need} XP`}</span>`;
     let h = `<div class="chsec">ATTRIBUTES ${p.pts ? `<span class="pts">${p.pts} point${p.pts > 1 ? 's' : ''} to spend</span>` : ''}</div>`;
     for (const k in A) { const v = p.attrs[k], d = v - SH.BASE_ATTR; h += `<div class="attr" title="${escH(A[k].desc)}"><span class="an">${A[k].short}</span><span class="av">${v}</span>${p.pts ? `<button class="mini plus" data-attr="${k}">+</button>` : '<span class="plus"></span>'}<span class="ad">${escH(SH.describeMods(Object.fromEntries(Object.entries(A[k].per).map(([q, x]) => [q, x]))))} per point</span></div>`; }
-    h += `<div class="chsec">ABILITIES</div><div class="bon" style="color:#e8e0cc">${SH.abilSlots(p).map((a, i) => a ? `<kbd>${'ZXT'[i]}</kbd> <b>${escH(SH.ABIL[a].name)}</b> <span class="dim">${escH(SH.ABIL[a].desc)} (${SH.ABIL[a].cd} s)</span>` : (i === 0 ? '<kbd>Z</kbd> <span class="dim">Choose a class to unlock: Second Wind, Vanish or Teleport.</span>' : '')).filter(Boolean).join('<br>')}</div>`;
+    h += `<div class="chsec">GALAXY</div><div class="drawrow"><button id="chGalaxy">✦ Open the galaxy (J)</button><span class="dim">${p.spts || 0} star point${p.spts === 1 ? '' : 's'} · ${(p.stars || []).length} stars</span></div>`;
+    h += `<div class="chsec">ABILITIES</div><div class="bon" style="color:#e8e0cc">${SH.abilSlots(p).map((a, i) => a ? `<kbd>${'ZXTYU'[i]}</kbd> <b>${escH(SH.ABIL[a].name)}</b> <span class="dim">${escH(SH.ABIL[a].desc)} (${SH.ABIL[a].cd} s)</span>` : (i === 0 ? '<kbd>Z</kbd> <span class="dim">Choose a class to unlock: Second Wind, Vanish or Teleport.</span>' : '')).filter(Boolean).join('<br>')}</div>`;
     h += `<div class="chsec">YOUR BONUSES</div><div class="bon">${escH(SH.describeMods(p.mods)) || '<span class="dim">None yet</span>'}</div>`;
     const owned = {}; for (const id of p.cards) owned[id] = (owned[id] || 0) + 1;
     h += `<div class="chsec">CARDS</div><div class="owned">${Object.keys(owned).length ? Object.entries(owned).map(([id, n]) => `<span class="oc" title="${escH(SH.CARDS[id].desc)}">${escH(SH.CARDS[id].name)}${n > 1 ? ' ×' + n : ''}</span>`).join('') : '<span class="dim">No cards yet. You draw one each level.</span>'}</div>`;
@@ -5125,7 +5144,7 @@ const Level = {
     $('charPanel').addEventListener('click', e => {
       const t = e.target; if (t.id === 'chClose') return this.toggle(false);
       if (t.dataset.attr) return send({ t: 'lvl', op: 'attr', a: t.dataset.attr });
-      if (t.id === 'chDraw') return send({ t: 'lvl', op: 'draw' });
+      if (t.id === 'chDraw') return send({ t: 'lvl', op: 'draw' }); if (t.id === 'chGalaxy') { this.toggle(false); return Galaxy.toggle(true); }
       if (t.dataset.pick != null) return send({ t: 'lvl', op: 'pick', i: +t.dataset.pick });
       const f = t.closest('[data-flip]'); if (f && f.classList.contains('can')) { f.classList.add('flipping'); send({ t: 'lvl', op: 'flip', i: +f.dataset.flip }); }
     });
@@ -5136,13 +5155,13 @@ Level.init();
 /* ================= ABILITIES: Z = class, X / T = race ================= */
 const ABIL_ICON = { triple: '⫸', smite: '✠', heal_circle: '✚', rally: '⚑', fey_step: '✦', stubborn: '⛰', dirty_trick: '✲', snack: '🍞', boulder: '●', rear: '♞', tail_whip: '↺', tongue: '〰', cave_rage: '☄', bone_chill: '❄', second_wind: '❤', vanish: '◌', blink: '✧', resolve: '⛨', elf_focus: '➶', stoneskin: '⬢', orc_str: '✊', orc_tough: '⛊', scurry: '»', lucky: '☘', slam: '✺', charge: '⇶', shed: '♲', leap: '⤴', stench: '☁', deathsdoor: '☠', bite: '⩔', consume: '♨', wolf: '☾', howl: '◖' };
 const Abil = {
-  slots: [null, null, null], at: 0, night: false,
-  onYou(m) { this.blood = m.blood || 0; this.slots = m.ab || [null, null, null]; this.at = performance.now() / 1000; this.night = !!m.night; this.render(true); },
+  slots: [null, null, null, null, null], at: 0, night: false,
+  onYou(m) { this.blood = m.blood || 0; this.slots = m.ab || [null, null, null, null, null]; this.at = performance.now() / 1000; this.night = !!m.night; this.render(true); },
   use(i) { if (!Net.you || Net.you.dead || G.invOpen) return; send({ t: 'abil', slot: i }); },
   render(full) {
-    const bar = $('abilbar'); if (!Net.you) return; bar.classList.remove('hidden'); const keys = ['Z', 'X', 'T'], el = performance.now() / 1000 - this.at;
-    if (full || bar.children.length !== 3) bar.innerHTML = this.slots.map((s, i) => { if (!s) return `<div class="ab empty" title="${i === 0 ? 'Choose a class (K) to unlock a class ability' : 'No ability'}"><kbd>${keys[i]}</kbd></div>`; const A = SH.ABIL[s[0]]; return `<div class="ab" data-i="${i}" title="${escH(A.name + ': ' + A.desc + ' Cooldown ' + A.cd + ' s.')}"><kbd>${keys[i]}</kbd><span><span style="font-size:17px">${ABIL_ICON[s[0]] || '•'}</span><br>${escH(A.name)}</span><div class="cdv"></div><span class="cdt"></span>${s[0] === 'consume' && this.blood ? `<span style="position:absolute;right:2px;top:1px;font:700 10px system-ui;color:#ff6a5a">×${this.blood}</span>` : ''}</div>`; }).join('');
-    this.slots.forEach((s, i) => { if (!s) return; const d = bar.children[i]; const A = SH.ABIL[s[0]], left = Math.max(0, s[1] - el); d.classList.toggle('night', !!A.night && !this.night); const cv = d.querySelector('.cdv'); cv.style.height = (left > 0 ? left / A.cd * 100 : 0) + '%'; cv.style.top = 'auto'; d.querySelector('.cdt').textContent = left > 0 ? Math.ceil(left) : ''; });
+    const bar = $('abilbar'); if (!Net.you) return; bar.classList.remove('hidden'); const keys = ['Z', 'X', 'T', 'Y', 'U'], ORD = [2, 5, 6, 3, 4], el = performance.now() / 1000 - this.at, p = Level.p, open = p ? SH.starState({ lvl: p.lvl, race: p.race, stars: p.stars || [], sfree: p.sfree || 0 }).slots : 1, cls = p && (p.stars || []).filter(id => SH.GALAXY.stars[id] && SH.GALAXY.stars[id].kind === 'class').map(id => SH.GALAXY.stars[id]);
+    if (full || bar.children.length !== 6) bar.innerHTML = `<div class="ab clsb" style="order:1;${cls && cls.length ? 'border-color:' + SH.GALAXY.col[cls[0].arm] : ''}" title="${cls && cls.length ? escH(cls.map(c => c.name).join(' / ')) + ': your class. Open the galaxy (J) to grow it.' : 'No class yet: open the galaxy (J) and take a class star.'}"><span><span style="font-size:18px">${cls && cls.length ? Galaxy.ARM_ICO[cls[0].arm] : '?'}</span><br>${cls && cls.length ? escH(cls[0].name) : 'Class'}</span></div>` + this.slots.map((s, i) => { const lock = (i === 3 && open < 2) || (i === 4 && open < 3); if (!s) return `<div class="ab empty" style="order:${ORD[i]};${lock ? 'display:none' : ''}" title="${i === 0 || i > 2 ? 'Empty skill slot: open the galaxy (J), take a skill star and put it here' : 'No ability'}"><kbd>${keys[i]}</kbd></div>`; const A = SH.ABIL[s[0]]; return `<div class="ab" data-i="${i}" style="order:${ORD[i]}" title="${escH(A.name + ': ' + A.desc + ' Cooldown ' + A.cd + ' s.')}"><kbd>${keys[i]}</kbd><span><span style="font-size:17px">${ABIL_ICON[s[0]] || A.ico || '•'}</span><br>${escH(A.name)}</span><div class="cdv"></div><span class="cdt"></span>${s[0] === 'consume' && this.blood ? `<span style="position:absolute;right:2px;top:1px;font:700 10px system-ui;color:#ff6a5a">×${this.blood}</span>` : ''}</div>`; }).join('');
+    this.slots.forEach((s, i) => { if (!s) return; const d = bar.children[i + 1]; const A = SH.ABIL[s[0]], left = Math.max(0, s[1] - el); d.classList.toggle('night', !!A.night && !this.night); const cv = d.querySelector('.cdv'); cv.style.height = (left > 0 ? left / A.cd * 100 : 0) + '%'; cv.style.top = 'auto'; d.querySelector('.cdt').textContent = left > 0 ? Math.ceil(left) : ''; });
   },
   fx(e) {
     const t = Net.chars.get(e.id); const p = t ? t.c.pos.clone() : new V3(e.x || 0, 0, e.z || 0); p.y = GH(p.x, p.z) + 0.1; const me = e.id === Net.myId;
@@ -5151,6 +5170,12 @@ const Abil = {
       case 'drainup': { const r = e.r || 6; for (let i = 0; i < 60; i++) { const a = i / 60 * 6.28; FXS.spawn(new V3(e.x + Math.cos(a) * r, GH(e.x, e.z) + 0.2, e.z + Math.sin(a) * r), 0, rand(0.3, 0.8), 0, 0xa01818, rand(0.6, 1.0)); } SFX.tone({ f: 140, f2: 90, dur: 1.1, v: 0.3, type: 'sawtooth', pos: p }); break; }
       case 'drain': { const r = e.r || 6; for (const o of Net.chars.values()) { if (o === t || !o.c.alive) continue; const q = o.c.pos; if (Math.hypot(q.x - e.x, q.z - e.z) > r) continue; for (let i = 0; i < 12; i++) { const s0 = new V3(q.x, GH(q.x, q.z) + rand(0.6, 1.6), q.z); FXS.spawn(s0, (e.x - q.x) * rand(1.2, 1.8), rand(0.3, 1), (e.z - q.z) * rand(1.2, 1.8), 0xc01818, rand(0.4, 0.7)); } } break; }
       case 'split': for (let i = 0; i < 40; i++) FXB.spawn(p.clone().setY(p.y + 1.2), rand(-3, 3), rand(1, 4), rand(-3, 3), 0x8aa040, rand(0.5, 1), 1); G.shake = Math.max(G.shake, 0.3); break;
+      case 'sk': { const A = SH.ABIL[e.s] || {}, col = A.fire ? 0xff7a30 : A.mana ? 0x8ab8ff : e.fx === 'buff' ? 0xffe08a : 0xf0e6d0, q = new V3(e.x, GH(e.x, e.z) + 0.15, e.z);
+        if (e.fx === 'nova') { for (let i = 0; i < 70; i++) { const a = i / 70 * 6.28; FXS.spawn(q.clone().setY(q.y + 0.4), Math.cos(a) * e.r * 2.6, rand(0.2, 1.2), Math.sin(a) * e.r * 2.6, col, rand(0.4, 0.8)); } SFX.whoosh(q); if (me) G.shake = Math.max(G.shake, 0.15); }
+        else if (e.fx === 'cone') { const f = new V3(Math.sin(e.yaw), 0, Math.cos(e.yaw)); for (let i = 0; i < 50; i++) { const a = e.yaw + rand(-0.8, 0.8), sp = rand(4, 9) * e.r / 3; FXS.spawn(q.clone().setY(q.y + 0.9).addScaledVector(f, 0.6), Math.sin(a) * sp, rand(-0.2, 0.8), Math.cos(a) * sp, col, rand(0.3, 0.6)); } SFX.whoosh(q); }
+        else if (e.fx === 'strike') { for (let i = 0; i < 14; i++) FXS.spawn(q.clone().setY(q.y + 1.1), rand(-2, 2), rand(0, 2), rand(-2, 2), 0xfff2c8, rand(0.2, 0.4)); }
+        else if (e.fx === 'buff') { for (let i = 0; i < 34; i++) FXS.spawn(p.clone().add(new V3(rand(-0.5, 0.5), rand(0.2, 1.8), rand(-0.5, 0.5))), 0, rand(0.6, 1.4), 0, col, rand(0.6, 1.1)); if (e.r > 1) for (let i = 0; i < 40; i++) { const a = i / 40 * 6.28; FXS.spawn(q.clone().setY(q.y + 0.2), Math.cos(a) * e.r, 0.3, Math.sin(a) * e.r, col, 0.7); } SFX.tone({ f: 392, f2: 784, dur: 0.45, v: 0.18, type: 'triangle', pos: p }); }
+        break; }
       case 'second_wind': case 'shed': case 'resolve': for (let i = 0; i < 30; i++) FXS.spawn(p.clone().add(new V3(rand(-0.4, 0.4), rand(0.2, 1.6), rand(-0.4, 0.4))), 0, rand(0.6, 1.6), 0, e.a === 'resolve' ? 0xf3d998 : 0x8ae07a, rand(0.6, 1.1)); SFX.tone({ f: 330, f2: 660, dur: 0.5, v: 0.2, type: 'triangle', pos: p }); break;
       case 'vanish': Smoke.plume(p.clone().setY(p.y + 0.8), new V3(0, 0.3, 0), 0.6, 10); SFX.whoosh(p); break;
       case 'unhide': for (let i = 0; i < 14; i++) FXS.spawn(p.clone().setY(p.y + 1), rand(-1, 1), rand(0, 1), rand(-1, 1), 0xd8d4cc, 0.5); break;
@@ -5239,6 +5264,95 @@ const CharSel = {
     $('csSlots').innerHTML = h;
   }
 };
+/* ================= THE GALAXY (J): a spinning spiral, one arm per class, a hundred stars on each ================= */
+const Galaxy = {
+  open: false, spin: 0, zoom: 1, pan: { x: 0, y: 0 }, hover: null, sel: null, bg: null, last: 0, drag: null, dpr: 1, cache: null,
+  KIND_R: { class: 10, keystone: 8.5, skill: 6.5, slot: 6.5, notable: 5.2, race: 5.2, attr: 3.4, minor: 2.8 },
+  ARM_ICO: { fighter: '⚔', ranger: '➶', mage: '✧', rogue: '🗡', paladin: '✠', cleric: '✚' },
+  p() { return Level.p; },
+  state() { const p = this.p(); return p ? SH.starState({ lvl: p.lvl, race: p.race, stars: p.stars || [], sfree: p.sfree || 0, sbonus: p.sbonus || 0 }) : null; },
+  block(id) { const p = this.p(); return p ? SH.starBlock({ lvl: p.lvl, race: p.race, stars: p.stars || [], sfree: p.sfree || 0, sbonus: p.sbonus || 0 }, id) : 'Not ready'; },
+  toggle(on) {
+    this.open = on === undefined ? !this.open : on; $('galaxy').classList.toggle('hidden', !this.open);
+    if (this.open) { Input.lDown = Input.rDown = false; Input.keys = {}; G.uiFocus = true; this.resize(); this.last = performance.now(); this.renderSide(); this.renderSlots(); requestAnimationFrame(t => this.frame(t)); }
+    else UI.focus();
+  },
+  resize() { const cv = $('galCanvas'), r = cv.getBoundingClientRect(); this.dpr = Math.min(2, devicePixelRatio || 1); cv.width = Math.max(1, r.width * this.dpr); cv.height = Math.max(1, r.height * this.dpr); this.bg = null; },
+  /* galaxy space -> screen pixels */
+  toScreen(x, y) { const cv = $('galCanvas'), S = Math.min(cv.width, cv.height) * 0.46 * this.zoom, c = Math.cos(this.spin), s = Math.sin(this.spin); const rx = x * c - y * s, ry = x * s + y * c; return [cv.width / 2 + this.pan.x * this.dpr + rx * S, cv.height / 2 + this.pan.y * this.dpr + ry * S * 0.82]; },
+  starAt(mx, my) { let best = null, bd = 14 * this.dpr; for (const s of Object.values(SH.GALAXY.stars)) { const [x, y] = this.toScreen(s.x, s.y), d = Math.hypot(x - mx, y - my); if (d < bd) { bd = d; best = s; } } return best; },
+  background(w, h) {
+    const b = document.createElement('canvas'); b.width = w; b.height = h; const x = b.getContext('2d'), R = SH.rng(99);
+    const g = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) * 0.7); g.addColorStop(0, '#1a1430'); g.addColorStop(0.5, '#0b0a18'); g.addColorStop(1, '#04040a'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 14; i++) { const cx = R() * w, cy = R() * h, r = (0.15 + R() * 0.3) * Math.max(w, h), cols = ['80,40,120', '30,60,120', '120,40,70', '30,90,100']; const ng = x.createRadialGradient(cx, cy, 0, cx, cy, r); ng.addColorStop(0, `rgba(${cols[i % 4]},0.10)`); ng.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = ng; x.fillRect(0, 0, w, h); }
+    for (let i = 0; i < 700; i++) { const a = R() * 0.7 + 0.1; x.fillStyle = `rgba(${200 + R() * 55},${200 + R() * 55},255,${a})`; const s = R() < 0.06 ? 1.6 : 0.8; x.fillRect(R() * w, R() * h, s * this.dpr, s * this.dpr); }
+    return b;
+  },
+  frame(t) {
+    if (!this.open) return; requestAnimationFrame(tt => this.frame(tt)); const dt = Math.min(0.05, (t - this.last) / 1000); this.last = t; this.spin += dt * 0.018;
+    const cv = $('galCanvas'), x = cv.getContext('2d'), w = cv.width, h = cv.height; if (!this.bg || this.bg.width !== w || this.bg.height !== h) this.bg = this.background(w, h); x.drawImage(this.bg, 0, 0);
+    const p = this.p(); if (!p) return; const own = new Set(p.stars || []), G = SH.GALAXY, pulse = 0.5 + 0.5 * Math.sin(t / 300), Z = Math.sqrt(this.zoom) * this.dpr;
+    // the core and a faint haze along each arm
+    { const [cx, cy] = this.toScreen(0, 0), r = Math.min(w, h) * 0.12 * this.zoom, cg = x.createRadialGradient(cx, cy, 0, cx, cy, r); cg.addColorStop(0, 'rgba(255,236,200,0.55)'); cg.addColorStop(0.3, 'rgba(200,160,255,0.18)'); cg.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = cg; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); }
+    x.globalCompositeOperation = 'lighter';
+    for (const s of Object.values(G.stars)) { if (s.i % 4 || s.i >= 64) continue; const [sx, sy] = this.toScreen(s.x, s.y), r = 26 * Z * (1 - s.i / 90), hg = x.createRadialGradient(sx, sy, 0, sx, sy, r); hg.addColorStop(0, G.col[s.arm] + '22'); hg.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = hg; x.fillRect(sx - r, sy - r, r * 2, r * 2); }
+    x.globalCompositeOperation = 'source-over';
+    // links
+    x.lineWidth = 1 * this.dpr;
+    for (const s of Object.values(G.stars)) { const [ax, ay] = this.toScreen(s.x, s.y); for (const l of s.links) { if (l < s.id) continue; const o = G.stars[l], [bx, by] = this.toScreen(o.x, o.y), lit = own.has(s.id) && own.has(l); x.strokeStyle = G.col[s.arm]; x.globalAlpha = lit ? 0.9 : 0.22; x.beginPath(); x.moveTo(ax, ay); x.lineTo(bx, by); x.stroke(); } }
+    x.globalAlpha = 1;
+    // stars
+    const st = this.state();
+    for (const s of Object.values(G.stars)) {
+      const [sx, sy] = this.toScreen(s.x, s.y); if (sx < -30 || sy < -30 || sx > w + 30 || sy > h + 30) continue; const r = this.KIND_R[s.kind] * Z * 0.62, mine = own.has(s.id), can = !mine && !this.block(s.id), col = G.col[s.arm];
+      if (mine || can || s === this.hover || s === this.sel) { const gr = r * (mine ? 3.2 : 2.4), gg = x.createRadialGradient(sx, sy, 0, sx, sy, gr); gg.addColorStop(0, mine ? col + 'cc' : col + Math.round(40 + pulse * 60).toString(16)); gg.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gg; x.beginPath(); x.arc(sx, sy, gr, 0, 7); x.fill(); }
+      x.fillStyle = mine ? '#fff8e8' : can ? col : (s.races && !s.races.includes(p.race) ? '#3a3040' : col); x.globalAlpha = mine || can ? 1 : 0.42; x.beginPath();
+      if (s.kind === 'skill' || s.kind === 'slot') { x.moveTo(sx, sy - r * 1.3); x.lineTo(sx + r * 1.1, sy); x.lineTo(sx, sy + r * 1.3); x.lineTo(sx - r * 1.1, sy); x.closePath(); } else if (s.kind === 'keystone') { for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2 - Math.PI / 2, rr = k % 2 ? r * 0.55 : r * 1.4; k ? x.lineTo(sx + Math.cos(a) * rr, sy + Math.sin(a) * rr) : x.moveTo(sx + Math.cos(a) * rr, sy + Math.sin(a) * rr); } x.closePath(); } else x.arc(sx, sy, r, 0, 7);
+      x.fill(); x.globalAlpha = 1; if (can) { x.strokeStyle = col; x.lineWidth = 1.5 * this.dpr; x.beginPath(); x.arc(sx, sy, r + (3 + pulse * 3) * this.dpr, 0, 7); x.stroke(); }
+      if (s === this.sel) { x.strokeStyle = '#ffe9a8'; x.lineWidth = 2 * this.dpr; x.beginPath(); x.arc(sx, sy, r + 7 * this.dpr, 0, 7); x.stroke(); }
+      if (s.kind === 'class') { x.font = `${Math.round(13 * Z)}px Georgia`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = mine ? '#3a2a10' : '#100c18'; x.fillText(this.ARM_ICO[s.arm], sx, sy + 1);
+        x.font = `600 ${Math.round(12 * Math.max(1, Z * 0.8))}px Georgia`; const [ox, oy] = this.toScreen(0, 0), dl = Math.hypot(sx - ox, sy - oy) || 1; x.fillStyle = col; x.fillText(SH.CLASSES[s.arm].name.toUpperCase(), sx + (sx - ox) / dl * 46 * this.dpr, sy + (sy - oy) / dl * 26 * this.dpr); }
+      else if (this.zoom > 2.2 && (s.kind === 'skill' || s.kind === 'keystone' || s.kind === 'notable' || s.kind === 'slot')) { x.font = `${Math.round(10 * this.dpr)}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'top'; x.fillStyle = mine ? '#f3e2b0' : 'rgba(220,210,240,.7)'; x.fillText(s.name, sx, sy + r + 4 * this.dpr); }
+    }
+    // tooltip
+    const hv = this.hover; if (hv) { const [sx, sy] = this.toScreen(hv.x, hv.y), why = own.has(hv.id) ? 'Yours' : this.block(hv.id); const lines = [hv.name, hv.desc, why ? why : 'Click to take it (1 star point)'].filter(Boolean); x.font = `${Math.round(12 * this.dpr)}px system-ui`; const tw = Math.max(...lines.map(l => x.measureText(l).width)) + 16 * this.dpr, th = lines.length * 16 * this.dpr + 10 * this.dpr; let tx = sx + 16 * this.dpr, ty = sy - th / 2; if (tx + tw > w) tx = sx - tw - 16 * this.dpr; x.fillStyle = 'rgba(12,10,20,.92)'; x.strokeStyle = G.col[hv.arm]; x.lineWidth = 1; x.fillRect(tx, ty, tw, th); x.strokeRect(tx, ty, tw, th); x.textAlign = 'left'; x.textBaseline = 'top'; lines.forEach((l, i) => { x.fillStyle = i === 0 ? '#ffe9b8' : i === lines.length - 1 ? (why && !own.has(hv.id) ? '#ff9a80' : '#9fd08a') : '#cfc6e0'; x.fillText(l, tx + 8 * this.dpr, ty + 6 * this.dpr + i * 16 * this.dpr); }); }
+  },
+  renderSide() {
+    const p = this.p(); if (!p) return; const s = this.sel, st = this.state(), E = escH, G = SH.GALAXY;
+    $('galHead').innerHTML = `<b>THE GALAXY</b> · Level ${p.lvl} · <span style="color:#ffe08a">${st.avail} star point${st.avail === 1 ? '' : 's'}</span> · ${st.own.size} stars · ${st.classes ? [...st.own].filter(id => G.stars[id].kind === 'class').map(id => `<span style="color:${G.col[G.stars[id].arm]}">${G.stars[id].name}</span>`).join(' / ') : '<span style="color:#ff9a80">choose your class: click a glowing class star</span>'}`;
+    let h = '';
+    if (!s) h = `<div class="gdim">Each arm is a class. Your first class star is free; a second arm opens at level 5 (then 20, 35, 45, 55).<br><br>Take stars linked to ones you already have. You earn 1 star point a level, 3 at every fifth level and 10 at level 60.<br><br><b>Diamonds</b> are skills you can put in Z (and Y, U once a Discipline star opens them). <b>Big stars</b> are notable bonuses, the <b>spiked star</b> at each arm's tip is its keystone. Some stars only open to certain races.<br><br>Drag to look around, scroll to zoom.</div>`;
+    else {
+      const mine = st.own.has(s.id), why = mine ? null : this.block(s.id), kindName = { class: 'Class', skill: 'Skill', slot: 'Discipline', keystone: 'Keystone', notable: 'Notable', race: 'Bloodline', attr: 'Attribute', minor: 'Minor star' }[s.kind];
+      h += `<div class="gk" style="color:${G.col[s.arm]}">${kindName} · ${E(SH.CLASSES[s.arm].name)} arm</div><div class="gn">${E(s.name)}</div><div class="gd">${E(s.desc)}</div>`;
+      if (s.kind === 'skill') { const A = SH.ABIL[s.skill]; h += `<div class="gdim">Cooldown ${A.cd} s${A.mana ? ` · ${A.mana} mana` : ''}</div>`; }
+      if (s.lvl) h += `<div class="gdim">Needs level ${s.lvl}</div>`; if (s.races) h += `<div class="gdim">Only ${s.races.map(r => SH.RACES[r] ? SH.RACES[r].name + 's' : r).join(', ')}</div>`;
+      if (mine) { h += `<div class="gok">✦ Yours</div>`; if (s.kind === 'skill') h += `<div class="gslots">${['Z', 'Y', 'U'].slice(0, st.slots).map((k, i) => `<button data-gslot="${i}" data-gsk="${s.skill}">Put on ${k}</button>`).join(' ')}</div>`; }
+      else if (why) h += `<div class="gno">${E(why)}</div>`; else h += `<button id="galTake" data-gstar="${s.id}">Take this star${s.kind === 'class' && !st.classes ? ' (free)' : ' (1 star point)'}</button>`;
+    }
+    $('galSide').innerHTML = h;
+  },
+  renderSlots() {
+    const p = this.p(); if (!p) return; const st = this.state(), sl = p.slots || [], skills = [...st.skills];
+    $('galSlots').innerHTML = ['Z', 'Y', 'U'].map((k, i) => { const open = i < st.slots, cur = sl[i];
+      if (!open) return `<div class="gslot locked"><kbd>${k}</kbd><span>${i === 1 ? 'Second' : 'Third'} Discipline star opens this slot</span></div>`;
+      return `<div class="gslot"><kbd>${k}</kbd><select data-gsel="${i}"><option value="">${skills.length ? '— empty —' : 'take a skill star'}</option>${skills.map(id => `<option value="${id}" ${id === cur ? 'selected' : ''}>${escH(SH.ABIL[id].name)}</option>`).join('')}</select></div>`; }).join('');
+  },
+  onProg() { if (this.open) { this.renderSide(); this.renderSlots(); } },
+  init() {
+    const cv = $('galCanvas'), pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * this.dpr, (e.clientY - r.top) * this.dpr]; };
+    cv.addEventListener('mousemove', e => { const [mx, my] = pos(e); if (this.drag) { const dx = e.clientX - this.drag.x, dy = e.clientY - this.drag.y; if (Math.abs(dx) + Math.abs(dy) > 3) this.drag.moved = true; this.pan.x = this.drag.px + dx; this.pan.y = this.drag.py + dy; } this.hover = this.starAt(mx, my); cv.style.cursor = this.hover ? 'pointer' : this.drag ? 'grabbing' : 'grab'; });
+    cv.addEventListener('mousedown', e => { this.drag = { x: e.clientX, y: e.clientY, px: this.pan.x, py: this.pan.y, moved: false }; });
+    addEventListener('mouseup', e => { if (!this.drag) return; const d = this.drag; this.drag = null; if (!d.moved && this.open && e.target === cv) { const [mx, my] = pos(e), s = this.starAt(mx, my); this.sel = s; this.renderSide(); } });
+    cv.addEventListener('dblclick', e => { const [mx, my] = pos(e), s = this.starAt(mx, my); if (s && !this.block(s.id)) send({ t: 'lvl', op: 'star', id: s.id }); });
+    cv.addEventListener('wheel', e => { e.preventDefault(); const [mx, my] = pos(e), old = this.zoom; this.zoom = clamp(this.zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15), 0.6, 6); const k = this.zoom / old, cx = cv.width / 2, cy = cv.height / 2; this.pan.x = (this.pan.x * this.dpr - (mx - cx)) * k / this.dpr + (mx - cx) / this.dpr; this.pan.y = (this.pan.y * this.dpr - (my - cy)) * k / this.dpr + (my - cy) / this.dpr; }, { passive: false });
+    $('galaxy').addEventListener('click', e => { const t = e.target; if (t.id === 'galClose') return this.toggle(false); if (t.dataset.gstar) return send({ t: 'lvl', op: 'star', id: t.dataset.gstar }); if (t.dataset.gslot != null) return send({ t: 'lvl', op: 'slot', i: +t.dataset.gslot, skill: t.dataset.gsk }); if (t.id === 'galReset') { this.zoom = 1; this.pan.x = this.pan.y = 0; } });
+    $('galaxy').addEventListener('change', e => { const t = e.target; if (t.dataset.gsel != null) send({ t: 'lvl', op: 'slot', i: +t.dataset.gsel, skill: t.value || null }); });
+    addEventListener('keydown', e => { if (!this.open) return; if (e.code === 'Escape' || e.code === 'KeyJ') { e.preventDefault(); e.stopPropagation(); this.toggle(false); } }, true);
+    addEventListener('resize', () => { if (this.open) this.resize(); });
+  }
+};
+Galaxy.init();
 
 /* ================= ARENAS (dungeon instances) AND PORTALS ================= */
 const Dungeons = {

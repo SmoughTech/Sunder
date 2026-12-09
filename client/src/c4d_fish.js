@@ -90,6 +90,7 @@ const Fish = {
       for (let i = 0; i <= 16; i++) { const u = i / 16, a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u; arr[i * 3] = a * T.x + b * M.x + c * P.x; arr[i * 3 + 1] = Math.max(SH.WL - 0.1, a * T.y + b * M.y + c * P.y); arr[i * 3 + 2] = a * T.z + b * M.z + c * P.z; }
       ln.geo.attributes.position.needsUpdate = true; ln.mesh.material.color.setHex(ln.st === 3 && ln.ten > 0.7 ? 0xffb0a0 : 0xe8e8e0);
     }
+    for (const it of Items.floats) { const o = it.obj, k = it.id % 7; o.position.y = it.ty + Math.sin(t * 1.3 + k) * 0.05; o.rotation.x = Math.sin(t * 0.9 + k) * 0.08; o.rotation.z = Math.sin(t * 1.1 + k * 2) * 0.08; }
     this.hudUpdate(dt);
   },
   hudUpdate(dt) {

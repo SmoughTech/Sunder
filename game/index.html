@@ -868,6 +868,11 @@ defItem('potion_regrowth', { name: 'Potion of Regrowth', slot: null, cat: 'Potio
 defItem('vegetable_soup', { name: 'Vegetable Soup', slot: null, cat: 'Meal', food: 35, desc: 'Carrots, onion and mushroom simmered in a cauldron.' });
 defItem('rabbit_stew', { name: 'Rabbit Stew', slot: null, cat: 'Meal', food: 50, desc: 'Rabbit, carrot and onion stewed in a cauldron. The best meal there is.' });
 defItem('smoked_venison', { name: 'Smoked Venison', slot: null, cat: 'Food', food: 28, desc: 'Smoked on a rack. Long-lasting energy.' });
+defItem('driftwood', { name: 'Driftwood', slot: null, cat: 'Resource', desc: 'Sea-bleached wood fished out of the water. Split two into two planks (crafting).' });
+defItem('shark_meat', { name: 'Raw Shark', slot: null, cat: 'Food', food: 4, desc: 'Cook it on a campfire, or smoke it into jerky.' });
+defItem('shark_steak', { name: 'Shark Steak', slot: null, cat: 'Food', food: 24, desc: 'Firm and filling. Restores health.' });
+defItem('whale_meat', { name: 'Raw Whale Meat', slot: null, cat: 'Food', food: 5, desc: 'Dark and rich. Cook it, or smoke it into jerky.' });
+defItem('whale_steak', { name: 'Whale Steak', slot: null, cat: 'Food', food: 30, desc: 'Restores health and stamina.' });
 defItem('cooked_fish', { name: 'Grilled Fish', slot: null, cat: 'Food', food: 16, desc: 'A small fish cooked over the fire. Restores some health.' });
 defItem('fish_steak', { name: 'Fish Steak', slot: null, cat: 'Food', food: 26, desc: 'A thick cut from a big fish, cooked. Restores health.' });
 defItem('smoked_fish', { name: 'Smoked Fish', slot: null, cat: 'Food', food: 22, desc: 'Smoked on a rack. Keeps well, and keeps your stamina up.' });
@@ -1177,7 +1182,10 @@ function resourceModel(id) {
   else if (id === 'fiber') { for (let i = 0; i < 7; i++) { const b = mk(cyl(0.006, 0.008, 0.45, 4), mat(0xb8a868)); b.rotation.z = Math.PI / 2 + rand(-0.15, 0.15); b.position.set(0, (i % 3) * 0.012, (i - 3) * 0.008); g.add(b); } { const tie = mk(cyl(0.03, 0.03, 0.03, 6), mat(0x6a5a3a)); tie.rotation.z = Math.PI / 2; g.add(tie); } }
   else if (id === 'plank' || id.startsWith('plank_')) { const W0 = SHARED.WOODS[id.slice(6)] || SHARED.WOODS.oak; const p = mk(box(0.9, 0.04, 0.16), mat(W0.wood, { rough: 1 })); p.position.y = 0.02; g.add(p); const p2 = mk(box(0.9, 0.04, 0.16), mat(new THREE.Color(W0.wood).multiplyScalar(0.9).getHex(), { rough: 1 })); p2.position.set(0.04, 0.06, 0.03); p2.rotation.y = 0.08; g.add(p2); }
   else if (id.startsWith('carcass_')) { g.add(carcassModel(id.slice(8))); }
-  else if (['skinned_rabbit', 'plucked_chicken', 'venison', 'lion_meat', 'horse_meat', 'game_meat', 'cooked_rabbit', 'roast_chicken', 'venison_steak', 'lion_steak', 'horse_steak', 'game_steak'].includes(id)) {
+  else if (id === 'sea_barrel') { const wd = mat(0x7a5634, { rough: 0.9 }), ir = mat(0x3a3a3e, { metal: 0.5 }); const b = mk(cyl(0.3, 0.3, 0.8, 12), wd, 0, 0, 0); b.rotation.z = Math.PI / 2; b.scale.set(1, 1, 1); g.add(b); const mid = mk(sph(0.34, 12), wd, 0, 0, 0); mid.scale.set(1.15, 0.95, 0.95); g.add(mid); for (const x of [-0.3, 0, 0.3]) { const h = mk(cyl(0.335 + (x ? -0.02 : 0.03), 0.335 + (x ? -0.02 : 0.03), 0.04, 12, true), ir, x, 0, 0); h.rotation.z = Math.PI / 2; g.add(h); } g.rotation.y = 0.4; }
+  else if (id === 'sea_remains') { const m = mat(0xa83a38, { rough: 0.7 }), w = mat(0xe8e0d0); for (let i = 0; i < 4; i++) { const b = mk(sph(0.14, 8), i % 2 ? m : mat(0x8a3030), (i - 1.5) * 0.18, 0.02, (i % 2) * 0.15 - 0.07); b.scale.set(1.3, 0.45, 1); g.add(b); } g.add(mk(cyl(0.02, 0.02, 0.5, 5), w, 0, 0.06, 0).rotateZ(Math.PI / 2)); }
+  else if (id === 'driftwood') { const m = mat(0xb8ac98, { rough: 1 }); const l = mk(cyl(0.07, 0.09, 0.9, 7), m); l.rotation.z = Math.PI / 2; l.rotation.y = 0.2; g.add(l); const br = mk(cyl(0.025, 0.035, 0.35, 5), m, 0.15, 0.05, 0.1); br.rotation.set(0.9, 0, 0.6); g.add(br); }
+  else if (['skinned_rabbit', 'plucked_chicken', 'venison', 'lion_meat', 'horse_meat', 'game_meat', 'cooked_rabbit', 'roast_chicken', 'venison_steak', 'lion_steak', 'horse_steak', 'game_steak', 'shark_meat', 'shark_steak', 'whale_meat', 'whale_steak'].includes(id)) {
     const ck = /cooked|roast|steak/.test(id), poultry = /rabbit|chicken/.test(id); const m = mat(ck ? 0x8a4a20 : id === 'plucked_chicken' ? 0xf0d0b0 : 0xb0383a, { rough: 0.7 });
     if (poultry) { const b = mk(sph(0.08, 8), m); b.scale.set(1, 0.7, 1.3); b.position.y = 0.05; g.add(b); for (const s of [-1, 1]) { const l = mk(cyl(0.022, 0.012, 0.09, 6), m); l.rotation.x = 1.2; l.position.set(s * 0.04, 0.04, -0.1); g.add(l); } }
     else { const b = mk(sph(0.08, 8), m); b.scale.set(1.3, 0.35, 0.9); b.position.y = 0.03; g.add(b); const f = mk(sph(0.05, 6), mat(ck ? 0x6a3416 : 0xf0e0d0)); f.scale.set(1, 0.3, 0.6); f.position.set(0.06, 0.04, 0.02); g.add(f); }
@@ -1233,7 +1241,7 @@ function resourceModel(id) {
   return g;
 }
 function buildItemModel(id) {
-  if (id === 'chest' || id === 'purse' || id.startsWith('ring_') || id.startsWith('neck_') || (ITEMS[id] && !ITEMS[id].slot && id !== 'bag')) return resourceModel(id);
+  if (id === 'chest' || id === 'purse' || id === 'sea_barrel' || id === 'sea_remains' || id.startsWith('ring_') || id.startsWith('neck_') || (ITEMS[id] && !ITEMS[id].slot && id !== 'bag')) return resourceModel(id);
   if (id.startsWith('log_') || id.startsWith('plank_')) return resourceModel(id);
   if (['stone', 'branch', 'log', 'bag', 'fiber', 'bandage', 'plank', 'carcass_rabbit', 'carcass_chicken', 'carcass_deer', 'carcass_lion', 'carcass_horse', 'skinned_rabbit', 'plucked_chicken', 'venison', 'lion_meat', 'horse_meat', 'cooked_rabbit', 'roast_chicken', 'venison_steak', 'lion_steak', 'horse_steak', 'rabbit_pelt', 'deer_hide', 'lion_pelt', 'horse_hide', 'feather', 'charcoal', 'berries', 'mushroom', 'mushroom_cooked', 'carrot', 'carrot_cooked', 'onion', 'onion_cooked'].includes(id)) return resourceModel(id);
   const d = ITEMS[id]; if (!d) return new THREE.Group();
@@ -2533,6 +2541,9 @@ const BEAST_DEF = {
   elk: { len: 1.55, bw: 0.26, bh: 0.33, back: 1.45, hipH: 1.28, legT: 0.08, legB: 0.045, uLeg: 0.66, lLeg: 0.7, neckL: 0.72, neckA: 1.0, neckR: 0.11, headL: 0.44, headR: 0.1, ear: [0.045, 0.15], tail: 'short', tailL: 0.12, cols: [0x6a4a30, 0x5a3e28, 0x7a5636], belly: 0xc8b090, hoof: 0x2a2420, antlers: true, stride: 1.9, lift: 0.14 },
   goat: { len: 0.72, bw: 0.14, bh: 0.18, back: 0.72, hipH: 0.64, legT: 0.045, legB: 0.026, uLeg: 0.32, lLeg: 0.34, neckL: 0.3, neckA: 1.0, neckR: 0.06, headL: 0.2, headR: 0.06, ear: [0.03, 0.07], tail: 'short', tailL: 0.08, cols: [0xe8e4dc, 0xc8c0b4, 0x9a8a78, 0x6a5a4a], belly: 0xf0ece4, hoof: 0x2a2420, stride: 1.1, lift: 0.1 },
   lurker: { pred: 1, len: 1.7, bw: 0.25, bh: 0.15, back: 0.42, hipH: 0.4, legT: 0.07, legB: 0.05, uLeg: 0.16, lLeg: 0.18, neckL: 0.15, neckA: 0.05, neckR: 0.13, headL: 0.6, headR: 0.14, ear: [0.001, 0.001], tail: 'thin', tailL: 1.3, cols: [0x4a5a32, 0x3a4a2a, 0x5a6a3a], belly: 0x8a8a5a, hoof: 0x2a3020, paw: true, stride: 0.9, lift: 0.05 },
+  shark: { sea: true, cols: [0x5a6670, 0x56626e, 0x606a72], stride: 1, back: 0, bh: 0, bw: 0.4 },
+  whale: { sea: true, cols: [0x2e3a48, 0x343e4a], stride: 1, back: 0, bh: 0, bw: 1.5 },
+  leviathan: { sea: true, cols: [0x1e4a4a], stride: 1, back: 0, bh: 0, bw: 1.2 },
   rowboat: { boat: true, len: 3.2, beam: 1.2, cols: [0x7a5232, 0x6a4a2e, 0x8a5e38], stride: 1, back: 0, bh: 0, bw: 0.3 },
   sailboat: { boat: true, len: 5.6, beam: 2.0, cols: [0x7a5232, 0x5e4028, 0x8a6a48], stride: 1, back: 0, bh: 0, bw: 0.4 },
   chicken: { bird: true, cols: [0xf0ece4, 0x9a5a2a, 0x6a4a2a, 0xd8c8a8], comb: 0xd02a1a, leg: 0xd8a830, stride: 0.3 }
@@ -2570,6 +2581,7 @@ class Beast {
     const D = this.D, g = this.root = new THREE.Group(); const col = D.cols[this.seed % D.cols.length]; const m = this.M(col); this.mat = m;
     const add = (geo, mt) => { const x = new THREE.Mesh(geo, mt); x.castShadow = true; g.add(x); return x; };
     if (D.boat) { this.boatParts = boatModel(g, this.sp, c => this.M(c), col); return; }
+    if (D.sea) { this.seaParts = seaModel(g, this.sp, c => this.M(c), col); return; }
     if (D.bird) {
       this.body = add(new THREE.SphereGeometry(1, 10, 8), m); this.body.scale.set(0.12, 0.12, 0.16);
       this.headM = add(new THREE.SphereGeometry(0.058, 8, 6), m); this.beak = add(new THREE.ConeGeometry(0.018, 0.05, 5), this.M(0xe0a030)); this.comb = add(new THREE.BoxGeometry(0.012, 0.045, 0.06), this.M(D.comb));
@@ -2662,6 +2674,28 @@ class Beast {
   }
   /* world-space saddle point and forward for riders */
   saddle(out, seat) { const D = this.D; this.root.updateMatrixWorld(); if (D.boat) { const st = (SH.BOATS[this.sp].seats[seat || 0]) || [0, 0]; return this.root.localToWorld(out.set(st[0], 0.12, st[1])); } return this.root.localToWorld(out.set(0, D.back + D.bh + 0.13 + this.y, -0.06)); }
+  /* sea creatures swim at the depth the server gives (gy); the body sways and the tail beats with speed; a bite opens the jaws.
+     The Leviathan's body is a chain of segments laid along the path its head has swum, rising and falling in humps */
+  poseSea(sp) {
+    const SP = SH.SPECIES[this.sp], P = this.seaParts, t = G.time + (this.seed % 100), g = this.root, dead = this.state === 'dead', L = SP.len;
+    const ph = (this.swPh = (this.swPh || 0) + (0.016) * (1.5 + sp * (this.sp === 'whale' ? 0.25 : 0.9)));
+    const bite = this.bite >= 0 ? Math.sin(Math.min(1, this.bite / 0.45) * Math.PI) : 0;
+    const pitch = this.sp === 'whale' ? Math.sin(t * 0.35) * 0.05 : 0;
+    g.rotation.set(pitch - bite * (this.sp === 'leviathan' ? 0.5 : 0.15), this.rYaw + Math.sin(ph) * (this.sp === 'whale' ? 0.02 : 0.07), dead ? Math.min(Math.PI, (this.deadT || 0) * 1.2) : Math.sin(t * 0.8) * 0.04, 'YXZ');
+    if (P.tail) P.tail.rotation.y = Math.sin(ph * 2.2) * (this.sp === 'whale' ? 0.05 : 0.35); if (P.fluke) P.fluke.rotation.x = Math.sin(ph * 1.2) * 0.35;
+    if (P.jaw) P.jaw.rotation.x = 0.05 + bite * 0.7;
+    if (P.segs) {   // the serpent's body follows the trail of its head
+      const tr = this.trail || (this.trail = []), hx = this.pos.x, hz = this.pos.z, last = tr[0]; if (!last || Math.hypot(last.x - hx, last.z - hz) > 0.4) { tr.unshift({ x: hx, z: hz, y: g.position.y }); if (tr.length > 120) tr.pop(); }
+      g.updateMatrixWorld(true); let k = 0, acc = 0; const sp0 = L / P.segs.length;
+      for (let i = 0; i < P.segs.length; i++) { const want = (i + 1) * sp0; while (k < tr.length - 1 && acc + Math.hypot(tr[k + 1].x - tr[k].x, tr[k + 1].z - tr[k].z) < want) { acc += Math.hypot(tr[k + 1].x - tr[k].x, tr[k + 1].z - tr[k].z); k++; }
+        const a = tr[Math.min(k, tr.length - 1)] || { x: hx, z: hz, y: g.position.y }, b = tr[Math.min(k + 1, tr.length - 1)] || a, seg = Math.hypot(b.x - a.x, b.z - a.z) || 1, u = clamp((want - acc) / seg, 0, 1);
+        const wx = a.x + (b.x - a.x) * u || hx - Math.sin(this.rYaw) * want, wz = a.z + (b.z - a.z) * u || hz - Math.cos(this.rYaw) * want, wy = (a.y + (b.y - a.y) * u) + Math.sin(t * 1.4 - i * 0.9) * 0.9 * (dead ? 0 : 1) - (dead ? Math.min(6, (this.deadT || 0) * 0.5) : 0);
+        const q = g.worldToLocal(_seaV.set(tr.length > 1 ? wx : hx - Math.sin(this.rYaw) * want, wy, tr.length > 1 ? wz : hz - Math.cos(this.rYaw) * want)); P.segs[i].position.copy(q); }
+    }
+    if (dead) g.position.y -= Math.min(3, (this.deadT || 0) * 0.25);
+    this.y = 0; const h = L / 2; this._head = (this._head || new V3()).set(0, 0.3, h * 0.85); this._neck = (this._neck || new V3()).set(0, 0.3, h * 0.5); this._sh = (this._sh || new V3()).set(0, 0.2, h * 0.3); this._hp = (this._hp || new V3()).set(0, 0.2, -h * 0.3); this._fl = (this._fl || new V3()).set(0, 0, h * 0.4); this._hl = (this._hl || new V3()).set(0, 0, -h * 0.4);
+    if (!this.body) this.body = { position: new V3(0, 0.2, 0) }; this.syncJ();
+  }
   /* a boat rides the swell: a slow bob and roll, a lean into turns; the oars sweep while it moves */
   poseBoat(sp) {
     const B = SH.BOATS[this.sp], t = G.time + (this.seed % 100), g = this.root, turn = clamp(angWrap(this.yaw - (this._py ?? this.yaw)) * 8, -0.12, 0.12); this._py = this.yaw;
@@ -2697,6 +2731,7 @@ class Beast {
     const sp = this.speed || 0, gal = this.gal || 0;
     const ph = this.phase, mv = clamp(sp / 1.2, 0, 1);
     if (D.boat) return this.poseBoat(sp);
+    if (D.sea) return this.poseSea(sp);
     if (this.fall > 0) {
       // topple away from the killing blow, skid a little, then settle with a small bounce
       const sgn = this.fallSign || (this.seed % 2 ? 1 : -1), k = ease(this.fall), dt0 = this.deadT || 0, bounce = this.fall >= 1 ? Math.sin(dt0 * 14) * Math.exp(-dt0 * 5) * 0.12 : 0;
@@ -2826,6 +2861,45 @@ function boatModel(g, type, M, col) {
     const sail = new THREE.Group(); sail.position.set(0, bot + 1.25, mz); g.add(sail); const sm = M(0xe8dcc0), tri = mk(cyl(1, 1, 1, 3), sm, 0, 0, 0); tri.scale.set(1.25 / 0.866, 0.03, 3.9 / 1.5); tri.rotation.set(-Math.PI / 2, Math.PI / 2, 0, 'YXZ'); tri.position.set(0, 3.9 * 0.5, -1.25 * 0.95); sail.add(tri); out.sail = sail;
     const jib = mk(cyl(1, 1, 1, 3), sm, 0, 0, 0); jib.scale.set(0.7 / 0.866, 0.025, 3.0 / 1.5); jib.rotation.set(-Math.PI / 2, Math.PI / 2 + 0.15, 0, 'YXZ'); jib.position.set(0, bot + 1.9, mz + 0.95); g.add(jib);
     add(box(0.05, 0.5, 0.45), dk, 0, bot + 0.15, -L * 0.1 - mid / 2 - 0.2); const til = add(box(0.04, 0.04, 0.8), dk, 0, bot + H + 0.12, -L * 0.1 - mid / 2 + 0.35); til.rotation.x = -0.15;   // rudder and tiller
+  }
+  return out;
+}
+
+const _seaV = new V3();
+/* sea creature models, nose toward +z with the body centre at the origin */
+function seaModel(g, sp, M, col) {
+  const SP = SH.SPECIES[sp], L = SP.len, out = {}, add = (geo, m, x, y, z, sx, sy, sz) => { const o = mk(geo, m, x, y, z); if (sx) o.scale.set(sx, sy, sz); g.add(o); return o; }, S1 = GEOS.seaS || (GEOS.seaS = new THREE.SphereGeometry(1, 14, 10)), C3 = GEOS.seaC || (GEOS.seaC = new THREE.ConeGeometry(1, 1, 4));
+  if (sp === 'shark') {
+    const back = M(col), belly = M(0xe4e4e0), dk = M(0x10141a);
+    add(S1, back, 0, 0, 0, 0.36, 0.34, L * 0.48); add(S1, belly, 0, -0.08, 0.1, 0.33, 0.27, L * 0.44);
+    const snout = add(S1, back, 0, 0.02, L * 0.38, 0.24, 0.2, 0.5); snout.rotation.x = 0.1;
+    const jaw = new THREE.Group(); jaw.position.set(0, -0.12, L * 0.3); g.add(jaw); const lj = mk(S1, belly, 0, -0.02, 0.22); lj.scale.set(0.22, 0.09, 0.32); jaw.add(lj); for (let i = 0; i < 7; i++) { const tt = mk(C3, M(0xf8f8f0), (i - 3) * 0.05, 0.06, 0.32 + Math.abs(i - 3) * -0.03); tt.scale.set(0.02, 0.06, 0.02); jaw.add(tt); } out.jaw = jaw;
+    for (const sd of [-1, 1]) add(S1, dk, sd * 0.2, 0.08, L * 0.38, 0.035, 0.035, 0.035);
+    const dor = add(C3, back, 0, 0.55, 0.05, 0.42, 0.75, 0.06); dor.rotation.set(-0.45, Math.PI / 4, 0, 'YXZ');
+    for (const sd of [-1, 1]) { const p = add(C3, back, sd * 0.45, -0.15, L * 0.12, 0.3, 0.6, 0.05); p.rotation.set(0.3, 0, sd * 1.9); }
+    const tail = new THREE.Group(); tail.position.z = -L * 0.42; g.add(tail); out.tail = tail; const tb = mk(S1, back, 0, 0.02, -0.25); tb.scale.set(0.14, 0.16, 0.55); tail.add(tb);
+    const up = mk(C3, back, 0, 0.42, -0.65); up.scale.set(0.3, 0.8, 0.05); up.rotation.set(-0.9, Math.PI / 4, 0, 'YXZ'); tail.add(up); const lo = mk(C3, back, 0, -0.3, -0.62); lo.scale.set(0.22, 0.5, 0.05); lo.rotation.set(-2.3, Math.PI / 4, 0, 'YXZ'); tail.add(lo);
+    for (let i = 0; i < 4; i++) for (const sd of [-1, 1]) add(GEOS.box1 || (GEOS.box1 = new THREE.BoxGeometry(1, 1, 1)), dk, sd * 0.3, 0.02, L * 0.24 - i * 0.09, 0.02, 0.16, 0.012);
+  } else if (sp === 'whale') {
+    const back = M(col), belly = M(0xb8bcc0), dk = M(0x0a0c10);
+    add(S1, back, 0, 0, 0, 1.5, 1.35, L * 0.42); add(S1, belly, 0, -0.35, 0.6, 1.42, 1.12, L * 0.38);
+    for (let i = 0; i < 9; i++) add(GEOS.box1 || (GEOS.box1 = new THREE.BoxGeometry(1, 1, 1)), M(0x8a9096), (i - 4) * 0.22, -1.38, L * 0.12, 0.06, 0.04, L * 0.3);   // throat grooves
+    add(S1, back, 0, 0.1, L * 0.34, 1.2, 1.0, 2.2);
+    for (const sd of [-1, 1]) add(S1, dk, sd * 1.12, -0.2, L * 0.3, 0.1, 0.1, 0.1);
+    for (const sd of [-1, 1]) { const f = add(S1, M(0xc8ccd0), sd * 1.9, -0.6, L * 0.18, 2.2, 0.12, 0.55); f.rotation.set(0, sd * -0.6, sd * -0.35, 'YXZ'); }   // long pale flippers
+    add(C3, back, 0, 1.3, -L * 0.18, 0.35, 0.5, 0.3);   // small dorsal hump
+    const tail = new THREE.Group(); tail.position.z = -L * 0.38; g.add(tail); out.tail = tail; const tb = mk(S1, back, 0, 0.1, -1.6); tb.scale.set(0.55, 0.6, 2.4); tail.add(tb);
+    const fluke = new THREE.Group(); fluke.position.z = -3.6; tail.add(fluke); out.fluke = fluke; for (const sd of [-1, 1]) { const f = mk(S1, back, sd * 1.4, 0, -0.4); f.scale.set(1.7, 0.1, 0.7); f.rotation.y = sd * 0.45; fluke.add(f); }
+  } else {   // the Leviathan: a horned, armoured head with a row of fins, and a long serpent body that follows behind
+    const sk = M(col), pale = M(0x9ab8a0), horn = M(0xd8d0b8), eye = M(0xffd040, { emissive: 0xffa020 }), fin = M(0x2a6a5a);
+    add(S1, sk, 0, 0, 0, 1.4, 1.2, 2.6); add(S1, pale, 0, -0.4, 0.4, 1.2, 0.8, 2.3);
+    const jaw = new THREE.Group(); jaw.position.set(0, -0.5, 1.4); g.add(jaw); out.jaw = jaw; const lj = mk(S1, pale, 0, -0.15, 1.1); lj.scale.set(1.0, 0.35, 1.6); jaw.add(lj);
+    for (let i = 0; i < 9; i++) for (const up of [0, 1]) { const tt = mk(C3, horn, (i - 4) * 0.2, up ? 0.35 : 0.12, 2.1 - Math.abs(i - 4) * 0.12); tt.scale.set(0.07, 0.3, 0.07); if (up) { tt.rotation.x = Math.PI; jaw.parent === g && g.add(tt); tt.position.y -= 0.1; } else jaw.add(tt); }
+    add(S1, sk, 0, 0.2, 2.2, 1.0, 0.7, 1.4);
+    for (const sd of [-1, 1]) { add(S1, eye, sd * 0.85, 0.45, 1.9, 0.16, 0.12, 0.16); const h = add(C3, horn, sd * 0.7, 1.1, -0.6, 0.18, 1.6, 0.18); h.rotation.set(-1.0, 0, sd * -0.4); const fr = add(C3, fin, sd * 1.35, 0.3, -0.4, 0.7, 1.2, 0.06); fr.rotation.set(-0.6, sd * 0.5, sd * 1.2, 'YXZ'); }
+    for (let i = 0; i < 4; i++) { const sp2 = add(C3, fin, 0, 1.15 - i * 0.05, 0.6 - i * 0.6, 0.35, 0.8 - i * 0.1, 0.05); sp2.rotation.x = -0.5; }
+    out.segs = []; const n = 14; for (let i = 0; i < n; i++) { const r = 1.25 * (1 - i / n * 0.75), sg = new THREE.Group(); g.add(sg); const b = mk(S1, sk); b.scale.set(r, r * 0.9, L / n * 0.85); sg.add(b); const bl = mk(S1, pale, 0, -r * 0.3, 0); bl.scale.set(r * 0.85, r * 0.6, L / n * 0.8); sg.add(bl); if (i % 1 === 0) { const f = mk(C3, fin, 0, r * 0.95, 0); f.scale.set(0.3 * r, 0.9 * r, 0.05); f.rotation.x = -0.5; sg.add(f); } out.segs.push(sg); }
+    const tf = mk(C3, fin, 0, 0, -0.8); tf.scale.set(1.2, 1.6, 0.08); tf.rotation.x = -Math.PI / 2; out.segs[n - 1].add(tf);
   }
   return out;
 }
@@ -3319,6 +3393,7 @@ const Litter = {
   }
 };
 const Items = {
+  floats: new Set(),
   map: new Map(), protos: new Map(),
   /* one built model per item type, cloned after that (clones share geometry and materials) */
   model(id) { let p = this.protos.get(id); if (!p) { p = buildItemModel(id); p.traverse(o => { if (o.isMesh) o.castShadow = true; }); this.protos.set(id, p); } if (typeof p.clone !== 'function') { const o = buildItemModel(id); o.traverse(m => { if (m.isMesh) m.castShadow = true; }); return o; } const o = p.clone(); o.userData = { ...p.userData }; return o; },
@@ -3333,9 +3408,10 @@ const Items = {
   },
   set(d) {
     let it = this.map.get(d.id);
-    if (!it && d.rest && !d.st && !d.chest && !d.purse && !d.wood && d.dl === undefined && Litter.types.has(d.type)) { const idx = Litter.add(d.type); if (idx > 0) { it = { id: d.id, type: d.type, obj: new THREE.Object3D(), tx: d.x, ty: d.y, tz: d.z, lit: idx }; this.map.set(d.id, it); } }
-    if (!it) { const obj = d.st ? stuckAmmoModel(d.type, d.st) : this.model(d.chest ? 'chest' : d.purse ? 'purse' : d.type === 'log' && d.wood ? 'log_' + d.wood : d.type); if (d.st) obj.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(obj); it = { id: d.id, type: d.type, obj, tx: d.x, ty: d.y, tz: d.z }; this.map.set(d.id, it); obj.position.set(d.x, d.y, d.z); }
-    it.tx = d.x; it.ty = d.y; it.tz = d.z; it.rest = !!d.rest; it.owner = d.owner; it.ry = d.ry || 0; if (d.inv) it.inv = d.inv; it.chest = !!d.chest; it.label = d.label; it.crime = !!d.crime; it.purse = !!d.purse; if (UI.lootOpen) UI.renderLoot();
+    const floats = d.rest && d.y < SH.WL + 0.1 && GH(d.x, d.z) < SH.WL - 0.15;
+    if (!it && d.rest && !floats && !d.st && !d.chest && !d.purse && !d.wood && d.dl === undefined && Litter.types.has(d.type)) { const idx = Litter.add(d.type); if (idx > 0) { it = { id: d.id, type: d.type, obj: new THREE.Object3D(), tx: d.x, ty: d.y, tz: d.z, lit: idx }; this.map.set(d.id, it); } }
+    if (!it) { const obj = d.st ? stuckAmmoModel(d.type, d.st) : this.model(d.chest ? 'chest' : d.barrel ? 'sea_barrel' : d.remains ? 'sea_remains' : d.purse ? 'purse' : d.type === 'log' && d.wood ? 'log_' + d.wood : d.type); if (d.st) obj.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(obj); it = { id: d.id, type: d.type, obj, tx: d.x, ty: d.y, tz: d.z }; this.map.set(d.id, it); obj.position.set(d.x, d.y, d.z); }
+    it.tx = d.x; it.ty = d.y; it.tz = d.z; it.rest = !!d.rest; if (floats && it.lit == null) { it.float = 1; Items.floats.add(it); } else if (it.float) { it.float = 0; Items.floats.delete(it); } it.owner = d.owner; it.ry = d.ry || 0; if (d.inv) it.inv = d.inv; it.chest = !!d.chest; it.label = d.label; it.crime = !!d.crime; it.purse = !!d.purse; if (UI.lootOpen) UI.renderLoot();
     if (d.type === 'bag' && d.dl !== undefined) {
       it.expire = performance.now() / 1000 + d.dl; it.life = d.dt || 300;
       if (!it.ring) { it.ringCv = document.createElement('canvas'); it.ringCv.width = it.ringCv.height = 64; it.ring = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(it.ringCv), transparent: true, depthWrite: false })); it.ring.scale.set(0.42, 0.42, 0.42); it.ring.renderOrder = 4; scene.add(it.ring); it.ringQ = -1; }
@@ -3352,7 +3428,7 @@ const Items = {
     if (it.lit != null) { o.updateMatrix(); Litter.set(it.type, it.lit, o.matrix); }
   },
   moveRow(r) { const it = this.map.get(r[0]); if (!it) return; it.tx = r[1]; it.ty = r[2]; it.tz = r[3]; it.rest = false; this.unlit(it); },
-  remove(id) { const it = this.map.get(id); if (!it) return; if (it.lit != null) { Litter.free(it.type, it.lit); it.lit = null; } else scene.remove(it.obj); if (it.ring) scene.remove(it.ring); this.map.delete(id); },
+  remove(id) { const it = this.map.get(id); if (!it) return; this.floats.delete(it); if (it.lit != null) { Litter.free(it.type, it.lit); it.lit = null; } else scene.remove(it.obj); if (it.ring) scene.remove(it.ring); this.map.delete(id); },
   step(dt) {
     const k = 1 - Math.exp(-dt * 18);
     const now = performance.now() / 1000;
@@ -3682,6 +3758,7 @@ function onEvent(e) {
     case 'heal': { const t = Net.chars.get(e.id); if (!t) break; const c = t.c; if (e.from || e.band) { if (!e.band) SFX.heal(c.joints.pelvis); for (let i = 0; i < (e.band ? 10 : 22); i++) FXS.spawn(c.joints.pelvis, rand(-0.6, 0.6), rand(0.6, 2.4), rand(-0.6, 0.6), e.band ? 0xf0e8d0 : 0x80ffb0, rand(0.35, 0.7), -1); const a = e.from && Net.chars.get(e.from); if (a && a !== t) { const A = a.c.joints.haR, B = c.joints.sternum; for (let i = 0; i < 16; i++) { const q = new V3().lerpVectors(A, B, i / 16); FXS.spawn(q, rand(-0.3, 0.3), rand(0.2, 1), rand(-0.3, 0.3), 0x80ffb0, rand(0.25, 0.45), -1); } } break; } c.missing.clear(); c.stumps = []; c.downed = false; c.rebuild(); if (c.state === 'ragdoll') c.getUp(); for (let i = 0; i < 24; i++) FXS.spawn(c.joints.pelvis, rand(-1, 1), rand(0.5, 3), rand(-1, 1), 0x80ffc0, rand(0.4, 0.9)); break; }
     case 'tp': { if (e.id === Net.myId) { Net.hist = []; Net.climb = null; Net.roll = null; } break; }
     case 'splash': { splashAt(e.x, e.z, !!e.big); break; }
+    case 'spout': { const p = new V3(e.x, SH.WL + 0.6, e.z); for (let i = 0; i < 40; i++) FXS.spawn(p, rand(-0.6, 0.6), rand(5, 9), rand(-0.6, 0.6), 0xe8f4f8, rand(0.5, 0.9), 8); SFX.noise({ dur: 1.0, f: 700, f2: 300, q: 0.5, v: 0.25, type: 'lowpass', pos: p, a: 0.08 }); break; }
     case 'fgone': case 'fflop': case 'fland': case 'fcast': case 'fnib': case 'fbite': case 'fhook': case 'fmiss': case 'fline': Fish.onEvent(e); break;
     case 'cheer': Dungeons.cheer(e); break;
     case 'work': { const p = new V3(e.x, GH(e.x, e.z) + 0.9, e.z); if (e.kind !== 2 && SFX.play('metal', p, { v: 0.5 })) { } else if (e.kind === 2) SFX.noise({ dur: 0.35, f: 2600, f2: 1800, q: 1.2, v: 0.22, pos: p }); else { SFX.clang(p); for (let i = 0; i < 5; i++) FXS.spawn(p.clone(), rand(-1.5, 1.5), rand(0.5, 2), rand(-1.5, 1.5), 0xffb040, rand(0.15, 0.3)); } break; }
@@ -4863,6 +4940,7 @@ const Fish = {
       for (let i = 0; i <= 16; i++) { const u = i / 16, a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u; arr[i * 3] = a * T.x + b * M.x + c * P.x; arr[i * 3 + 1] = Math.max(SH.WL - 0.1, a * T.y + b * M.y + c * P.y); arr[i * 3 + 2] = a * T.z + b * M.z + c * P.z; }
       ln.geo.attributes.position.needsUpdate = true; ln.mesh.material.color.setHex(ln.st === 3 && ln.ten > 0.7 ? 0xffb0a0 : 0xe8e8e0);
     }
+    for (const it of Items.floats) { const o = it.obj, k = it.id % 7; o.position.y = it.ty + Math.sin(t * 1.3 + k) * 0.05; o.rotation.x = Math.sin(t * 0.9 + k) * 0.08; o.rotation.z = Math.sin(t * 1.1 + k * 2) * 0.08; }
     this.hudUpdate(dt);
   },
   hudUpdate(dt) {
@@ -5349,6 +5427,7 @@ const UI = {
     if (dbl && (this.lootOpen || this.promptLoot || this.promptPile)) { this.lootAll(); this.closeLoot(); return; }
     if (this.lootOpen) return this.closeLoot();
     { const c = me(), fp = c && Fish.prompt(c); if (fp && fp[0] < 5) return queueAction('gather', 1); }
+    if (Net.mountId && this.boatGrab) { const g0 = this.boatGrab; send({ t: 'take', id: g0.id, idx: g0.type === 'bag' ? null : undefined }); return; }
     if (this.promptLoot) { const L = this.lootItems(), ammo = L.filter(i => SH.AMMO[i.type]); if (ammo.length && !L.some(i => i.type === 'bag')) { for (const i of ammo) send({ t: 'take', id: i.id }); return; } return this.openLoot(); }
     queueAction('gather', 1);
   },
@@ -5413,7 +5492,7 @@ const UI = {
     return { h, free: `${y.inv.length - used} free` };
   },
   lootOpen: false, promptLoot: false, lootAt: null,
-  lootItems() { const c = me(); if (!c) return []; const L = []; for (const it of Items.map.values()) { const d = Math.hypot(it.obj.position.x - c.pos.x, it.obj.position.z - c.pos.z); if (d < 2.2 && it.obj.position.y - GH(it.obj.position.x, it.obj.position.z) < 1.3) L.push({ it, d }); } L.sort((a, b) => (a.it.type === 'bag') - (b.it.type === 'bag') || a.d - b.d); return L.map(o => o.it); },
+  lootItems() { const c = me(); if (!c) return []; const L = []; for (const it of Items.map.values()) { const d = Math.hypot(it.obj.position.x - c.pos.x, it.obj.position.z - c.pos.z); if (d < 2.2 && it.obj.position.y - Math.max(SH.WL - 0.1, GH(it.obj.position.x, it.obj.position.z)) < 1.3) L.push({ it, d }); } L.sort((a, b) => (a.it.type === 'bag') - (b.it.type === 'bag') || a.d - b.d); return L.map(o => o.it); },
   openLoot() { const c = me(); if (!c) return; this.lootOpen = true; this.lootAt = [c.pos.x, c.pos.z]; $('lootPanel').classList.remove('hidden'); this.renderLoot(); },
   closeLoot() { this.lootOpen = false; $('lootPanel').classList.add('hidden'); },
   renderLoot() {
@@ -5577,7 +5656,8 @@ function interactPrompt(c, y) {
   UI.bedNear = null;
   { const p = Portals.nearest(c.pos.x, c.pos.z, 1.8); if (p && !Net.mountId && c.state === 'active') return p.kind === 'exit' ? '<kbd>F</kbd> Step through the portal back to the world' : `<kbd>F</kbd> Enter the portal (tier ${p.tier} arena)`; }
   if (Net.mountId) {
-    { const me2 = Net.chars.get(Net.mountId); if (me2 && SH.BOATS[me2.look.sp]) return Net.ride ? `<kbd>F</kbd> Get out · <kbd>WASD</kbd> steer · <kbd>Shift</kbd> ${me2.look.sp === 'rowboat' ? 'pull hard' : 'full sail'}` : '<kbd>F</kbd> Get out (you are a passenger)'; }
+    { const me2 = Net.chars.get(Net.mountId); let grab = ''; if (me2 && SH.BOATS[me2.look.sp]) { let bd = 2.5; for (const it of Items.floats) { const d = Math.hypot(it.obj.position.x - c.pos.x, it.obj.position.z - c.pos.z); if (d < bd) { bd = d; UI.boatGrab = it; } } if (UI.boatGrab) { const g0 = UI.boatGrab; grab = `<kbd>E</kbd> ${g0.type === 'bag' ? (g0.label === 'Floating barrel' ? 'Haul in the barrel' : 'Haul in the ' + (g0.label || 'bag').toLowerCase()) : 'Fish out the ' + (ITEMS[g0.type] ? ITEMS[g0.type].name.toLowerCase() : 'item')} · `; } }
+      if (me2 && SH.BOATS[me2.look.sp]) return grab + (Net.ride ? `<kbd>F</kbd> Get out · <kbd>WASD</kbd> steer · <kbd>Shift</kbd> ${me2.look.sp === 'rowboat' ? 'pull hard' : 'full sail'}` : '<kbd>F</kbd> Get out (you are a passenger)'); }
     if (Net.you && Net.you.haul) return '<kbd>F</kbd> Get off (the wagon stays hitched) · <kbd>Shift</kbd> gallop';
     const yw = Net.ride ? Net.ride.yaw : 0, rx = c.pos.x - Math.sin(yw) * SH.WAGON.horseBack, rz = c.pos.z - Math.cos(yw) * SH.WAGON.horseBack;
     for (const s of Structs.map.values()) if (s.type === 'wagon' && s.built && !s.haul && Math.hypot(s.x + Math.sin(s.rot) * SH.WAGON.tongue - rx, s.z + Math.cos(s.rot) * SH.WAGON.tongue - rz) < 1.6) return '<kbd>F</kbd> Hitch the wagon · <kbd>Shift</kbd> gallop';
@@ -5638,7 +5718,7 @@ function interactPrompt(c, y) {
   for (const e of Net.chars.values()) {
     const a = e.c; if (!a.beast || !a.alive || a.monster) continue; const d = Math.hypot(a.pos.x - c.pos.x, a.pos.z - c.pos.z) - SH.SPECIES[a.sp].r; if (d >= 1.7) continue;
     const SP = SH.SPECIES[a.sp], nm = SP.name.toLowerCase(), o = e.look.owner; let t;
-    if (SP.boat) t = o && o !== Net.name && !Towers.side(o) ? `${o}'s ${nm}` : `<kbd>F</kbd> ${a.rider ? 'Get aboard as a passenger' : a.sp === 'rowboat' ? 'Take the oars' : 'Take the helm'} · ${nm}`;
+    if (SP.boat) t = o && o !== Net.name && !Towers.side(o) ? `${o}'s ${nm}` : `<kbd>F</kbd> ${a.rider ? 'Get aboard as a passenger' : a.sp === 'rowboat' ? 'Take the oars' : 'Take the helm'} · ${nm}` + (e.hp < 100 ? ` · hull ${e.hp}% · <kbd>E</kbd> patch it (1 plank)` : '');
     else if (o) t = o !== Net.name ? `${o}'s ${nm}` : SP.ride ? (a.rider ? 'Someone is riding it' : `<kbd>F</kbd> Ride your ${nm}`) : `<kbd>F</kbd> Tell your ${nm} to stay or follow`;
     else if (!SP.tame) t = SP.predator ? `${SP.name}: dangerous!` : `${SP.name}`; else { const f = SP.tame.food.find(k => UI.have(k) > 0); t = f ? `<kbd>F</kbd> Feed the ${nm} ${ITEMS[f].name.toLowerCase()} (${SP.tame.n} to tame it)` : `${SP.name}: tame it with ${SP.tame.food.map(k => ITEMS[k].name.toLowerCase()).join(' or ')}`; }
     put(d + 0.15, t);
@@ -5705,7 +5785,7 @@ function updateHUD(dt, h) {
   let pl = 0; for (const e of Net.chars.values()) if (e.look.kind === 'player' && e.c.alive) pl++;
   $('netinfo').textContent = `${Net.serverName} · ${pl} online${Net.admin ? ' · admin' : ''}`;
   // context prompt: E gathers and picks things up, F uses things
-  const pr = $('prompt'); let txt = ''; UI.promptFire = null; UI.promptLoot = false; UI.promptPile = false; UI.promptStore = null; if (UI.lootOpen && hudLootT++ % 3 === 0) UI.renderLoot();
+  const pr = $('prompt'); let txt = ''; UI.promptFire = null; UI.boatGrab = null; UI.promptLoot = false; UI.promptPile = false; UI.promptStore = null; if (UI.lootOpen && hudLootT++ % 3 === 0) UI.renderLoot();
   const gT = c.state === 'active' && !G.invOpen && !Net.mountId && !c.sleeping ? gatherPrompt(c, y) : '';
   const P = interactPrompt(c, y); let uT = P || '';
   if (!Net.mountId && !c.sleeping && c.state === 'active' && !G.invOpen) {

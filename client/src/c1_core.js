@@ -476,6 +476,11 @@ defItem('potion_regrowth', { name: 'Potion of Regrowth', slot: null, cat: 'Potio
 defItem('vegetable_soup', { name: 'Vegetable Soup', slot: null, cat: 'Meal', food: 35, desc: 'Carrots, onion and mushroom simmered in a cauldron.' });
 defItem('rabbit_stew', { name: 'Rabbit Stew', slot: null, cat: 'Meal', food: 50, desc: 'Rabbit, carrot and onion stewed in a cauldron. The best meal there is.' });
 defItem('smoked_venison', { name: 'Smoked Venison', slot: null, cat: 'Food', food: 28, desc: 'Smoked on a rack. Long-lasting energy.' });
+defItem('driftwood', { name: 'Driftwood', slot: null, cat: 'Resource', desc: 'Sea-bleached wood fished out of the water. Split two into two planks (crafting).' });
+defItem('shark_meat', { name: 'Raw Shark', slot: null, cat: 'Food', food: 4, desc: 'Cook it on a campfire, or smoke it into jerky.' });
+defItem('shark_steak', { name: 'Shark Steak', slot: null, cat: 'Food', food: 24, desc: 'Firm and filling. Restores health.' });
+defItem('whale_meat', { name: 'Raw Whale Meat', slot: null, cat: 'Food', food: 5, desc: 'Dark and rich. Cook it, or smoke it into jerky.' });
+defItem('whale_steak', { name: 'Whale Steak', slot: null, cat: 'Food', food: 30, desc: 'Restores health and stamina.' });
 defItem('cooked_fish', { name: 'Grilled Fish', slot: null, cat: 'Food', food: 16, desc: 'A small fish cooked over the fire. Restores some health.' });
 defItem('fish_steak', { name: 'Fish Steak', slot: null, cat: 'Food', food: 26, desc: 'A thick cut from a big fish, cooked. Restores health.' });
 defItem('smoked_fish', { name: 'Smoked Fish', slot: null, cat: 'Food', food: 22, desc: 'Smoked on a rack. Keeps well, and keeps your stamina up.' });
@@ -785,7 +790,10 @@ function resourceModel(id) {
   else if (id === 'fiber') { for (let i = 0; i < 7; i++) { const b = mk(cyl(0.006, 0.008, 0.45, 4), mat(0xb8a868)); b.rotation.z = Math.PI / 2 + rand(-0.15, 0.15); b.position.set(0, (i % 3) * 0.012, (i - 3) * 0.008); g.add(b); } { const tie = mk(cyl(0.03, 0.03, 0.03, 6), mat(0x6a5a3a)); tie.rotation.z = Math.PI / 2; g.add(tie); } }
   else if (id === 'plank' || id.startsWith('plank_')) { const W0 = SHARED.WOODS[id.slice(6)] || SHARED.WOODS.oak; const p = mk(box(0.9, 0.04, 0.16), mat(W0.wood, { rough: 1 })); p.position.y = 0.02; g.add(p); const p2 = mk(box(0.9, 0.04, 0.16), mat(new THREE.Color(W0.wood).multiplyScalar(0.9).getHex(), { rough: 1 })); p2.position.set(0.04, 0.06, 0.03); p2.rotation.y = 0.08; g.add(p2); }
   else if (id.startsWith('carcass_')) { g.add(carcassModel(id.slice(8))); }
-  else if (['skinned_rabbit', 'plucked_chicken', 'venison', 'lion_meat', 'horse_meat', 'game_meat', 'cooked_rabbit', 'roast_chicken', 'venison_steak', 'lion_steak', 'horse_steak', 'game_steak'].includes(id)) {
+  else if (id === 'sea_barrel') { const wd = mat(0x7a5634, { rough: 0.9 }), ir = mat(0x3a3a3e, { metal: 0.5 }); const b = mk(cyl(0.3, 0.3, 0.8, 12), wd, 0, 0, 0); b.rotation.z = Math.PI / 2; b.scale.set(1, 1, 1); g.add(b); const mid = mk(sph(0.34, 12), wd, 0, 0, 0); mid.scale.set(1.15, 0.95, 0.95); g.add(mid); for (const x of [-0.3, 0, 0.3]) { const h = mk(cyl(0.335 + (x ? -0.02 : 0.03), 0.335 + (x ? -0.02 : 0.03), 0.04, 12, true), ir, x, 0, 0); h.rotation.z = Math.PI / 2; g.add(h); } g.rotation.y = 0.4; }
+  else if (id === 'sea_remains') { const m = mat(0xa83a38, { rough: 0.7 }), w = mat(0xe8e0d0); for (let i = 0; i < 4; i++) { const b = mk(sph(0.14, 8), i % 2 ? m : mat(0x8a3030), (i - 1.5) * 0.18, 0.02, (i % 2) * 0.15 - 0.07); b.scale.set(1.3, 0.45, 1); g.add(b); } g.add(mk(cyl(0.02, 0.02, 0.5, 5), w, 0, 0.06, 0).rotateZ(Math.PI / 2)); }
+  else if (id === 'driftwood') { const m = mat(0xb8ac98, { rough: 1 }); const l = mk(cyl(0.07, 0.09, 0.9, 7), m); l.rotation.z = Math.PI / 2; l.rotation.y = 0.2; g.add(l); const br = mk(cyl(0.025, 0.035, 0.35, 5), m, 0.15, 0.05, 0.1); br.rotation.set(0.9, 0, 0.6); g.add(br); }
+  else if (['skinned_rabbit', 'plucked_chicken', 'venison', 'lion_meat', 'horse_meat', 'game_meat', 'cooked_rabbit', 'roast_chicken', 'venison_steak', 'lion_steak', 'horse_steak', 'game_steak', 'shark_meat', 'shark_steak', 'whale_meat', 'whale_steak'].includes(id)) {
     const ck = /cooked|roast|steak/.test(id), poultry = /rabbit|chicken/.test(id); const m = mat(ck ? 0x8a4a20 : id === 'plucked_chicken' ? 0xf0d0b0 : 0xb0383a, { rough: 0.7 });
     if (poultry) { const b = mk(sph(0.08, 8), m); b.scale.set(1, 0.7, 1.3); b.position.y = 0.05; g.add(b); for (const s of [-1, 1]) { const l = mk(cyl(0.022, 0.012, 0.09, 6), m); l.rotation.x = 1.2; l.position.set(s * 0.04, 0.04, -0.1); g.add(l); } }
     else { const b = mk(sph(0.08, 8), m); b.scale.set(1.3, 0.35, 0.9); b.position.y = 0.03; g.add(b); const f = mk(sph(0.05, 6), mat(ck ? 0x6a3416 : 0xf0e0d0)); f.scale.set(1, 0.3, 0.6); f.position.set(0.06, 0.04, 0.02); g.add(f); }
@@ -841,7 +849,7 @@ function resourceModel(id) {
   return g;
 }
 function buildItemModel(id) {
-  if (id === 'chest' || id === 'purse' || id.startsWith('ring_') || id.startsWith('neck_') || (ITEMS[id] && !ITEMS[id].slot && id !== 'bag')) return resourceModel(id);
+  if (id === 'chest' || id === 'purse' || id === 'sea_barrel' || id === 'sea_remains' || id.startsWith('ring_') || id.startsWith('neck_') || (ITEMS[id] && !ITEMS[id].slot && id !== 'bag')) return resourceModel(id);
   if (id.startsWith('log_') || id.startsWith('plank_')) return resourceModel(id);
   if (['stone', 'branch', 'log', 'bag', 'fiber', 'bandage', 'plank', 'carcass_rabbit', 'carcass_chicken', 'carcass_deer', 'carcass_lion', 'carcass_horse', 'skinned_rabbit', 'plucked_chicken', 'venison', 'lion_meat', 'horse_meat', 'cooked_rabbit', 'roast_chicken', 'venison_steak', 'lion_steak', 'horse_steak', 'rabbit_pelt', 'deer_hide', 'lion_pelt', 'horse_hide', 'feather', 'charcoal', 'berries', 'mushroom', 'mushroom_cooked', 'carrot', 'carrot_cooked', 'onion', 'onion_cooked'].includes(id)) return resourceModel(id);
   const d = ITEMS[id]; if (!d) return new THREE.Group();

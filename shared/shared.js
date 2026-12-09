@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 56;
+  const PROTOCOL = 57;
   const INV_SIZE = 24;
   const HALF = 500;           // the mainland is 1000 x 1000 m
   const SEA = 1000, ZMAX = HALF + SEA;   // the southern sea runs from the mainland's south coast (z = 500) to z = 1500
@@ -269,7 +269,7 @@
     cape_red: { name: 'Red Cape', slot: 'back', stack: 1, kind: 'wear', armor: {} },
     cape_blue: { name: 'Blue Cape', slot: 'back', stack: 1, kind: 'wear', armor: {} },
     fiber: { name: 'Plant Fiber', stack: 30, kind: 'res' },
-    plank: { name: 'Plank', stack: 20, kind: 'res' }, plank_oak: { name: 'Oak Plank', stack: 20, kind: 'res' }, plank_birch: { name: 'Birch Plank', stack: 20, kind: 'res' }, plank_pine: { name: 'Pine Plank', stack: 20, kind: 'res' },
+    plank: { name: 'Plank', stack: 20, kind: 'res', float: 1 }, plank_oak: { name: 'Oak Plank', stack: 20, kind: 'res' }, plank_birch: { name: 'Birch Plank', stack: 20, kind: 'res' }, plank_pine: { name: 'Pine Plank', stack: 20, kind: 'res' },
     log_oak: { name: 'Oak Log', stack: 1, kind: 'res' }, log_birch: { name: 'Birch Log', stack: 1, kind: 'res' }, log_pine: { name: 'Pine Log', stack: 1, kind: 'res' }, branch: { name: 'Branch', stack: 20, kind: 'res' },
     clay: { name: 'Clay', stack: 30, kind: 'res' }, raw_brick: { name: 'Unfired Brick', stack: 30, kind: 'res' }, brick: { name: 'Brick', stack: 40, kind: 'res' },
     raw_tile: { name: 'Unfired Roof Tile', stack: 30, kind: 'res' }, roof_tile: { name: 'Roof Tile', stack: 40, kind: 'res' },
@@ -588,7 +588,7 @@
     campfire: { name: 'Campfire', slots: 3, verb: 'Cook' },
     brick_kiln: { name: 'Brick Kiln', slots: 4, batch: 6, verb: 'Fire', make: { raw_brick: ['brick', 30], raw_tile: ['roof_tile', 30], clay: ['brick', 45] } },
     furnace: { name: 'Furnace', slots: 3, batch: 4, verb: 'Smelt', make: Object.fromEntries(Object.values(ORES).filter(o => o.bar).map(o => [o.item, [o.bar, o.t]])) },
-    smoke_rack: { name: 'Smoke Rack', slots: 4, batch: 4, verb: 'Smoke', needFire: 2.6, make: { venison: ['smoked_venison', 90], game_meat: ['jerky', 90], lion_meat: ['jerky', 90], horse_meat: ['jerky', 90], mushroom: ['dried_mushroom', 60], ...Object.fromEntries(Object.keys(FISH).map(k => ['fish_' + k, ['smoked_fish', 75]])) } }
+    smoke_rack: { name: 'Smoke Rack', slots: 4, batch: 4, verb: 'Smoke', needFire: 2.6, make: { venison: ['smoked_venison', 90], game_meat: ['jerky', 90], shark_meat: ['jerky', 90], whale_meat: ['jerky', 90], lion_meat: ['jerky', 90], horse_meat: ['jerky', 90], mushroom: ['dried_mushroom', 60], ...Object.fromEntries(Object.keys(FISH).map(k => ['fish_' + k, ['smoked_fish', 75]])) } }
   };
   /* one-pot meals for a campfire with a cauldron hung over it; water comes from a bucket */
   const POT = {
@@ -856,6 +856,23 @@
     rowboat: { name: 'Rowboat', hp: 160, r: 0.75, len: 3.2, beam: 1.2, draft: 0.32, walk: 2.1, run: 3.5, back: -0.9, turn: 1.7, acc: 1.5, dec: 1.2, seats: [[0, -0.45], [0, 0.6]] },
     sailboat: { name: 'Sailboat', hp: 320, r: 1.1, len: 5.6, beam: 2.0, draft: 0.5, walk: 3.0, run: 6.8, back: -0.8, turn: 1.0, acc: 0.9, dec: 0.6, seats: [[0, -1.9], [-0.45, 0.2], [0.45, 0.2]] }
   };
+  /* the open sea: driftwood, barrels and creatures drift up out of sight around anyone out on the water; the farther south, the more dangerous.
+     minD is the least depth a creature swims in, swimD how deep it cruises, len its length in metres */
+  Object.assign(SPECIES, {
+    shark: { name: 'Shark', hp: 130, r: 0.55, h: 1.0, walk: 0, run: 0, flee: 0, sea: true, len: 3.2, minD: 1.4, swimD: 0.5, cruise: 2.4, burst: 7.5, turn: 2.6, acc: 1.6, aggro: 30, dmg: [14, 22], boatDmg: [10, 18], wild: 0 },
+    whale: { name: 'Whale', hp: 1100, r: 2.4, h: 2.6, walk: 0, run: 0, flee: 0, sea: true, len: 14, minD: 4.5, swimD: 0.95, cruise: 1.6, burst: 4.5, turn: 0.45, acc: 0.5, aggro: 0, dmg: [20, 30], boatDmg: [55, 75], wild: 0 },
+    leviathan: { name: 'The Leviathan', hp: 3200, r: 1.9, h: 3.0, walk: 0, run: 0, flee: 0, sea: true, boss: true, len: 26, minD: 4, swimD: 3.2, cruise: 3.2, burst: 9, turn: 1.1, acc: 1.0, aggro: 55, dmg: [30, 45], boatDmg: [70, 110], wild: 0 }
+  });
+  Object.assign(ITEMS0, {
+    driftwood: { name: 'Driftwood', stack: 20, kind: 'res', float: 1 },
+    shark_meat: { name: 'Raw Shark', stack: 10, kind: 'food', food: 4, cook: 'shark_steak', cookT: 18, float: 1 }, shark_steak: { name: 'Shark Steak', stack: 10, kind: 'food', food: 24, buff: { hp: 0.4, t: 180 } },
+    whale_meat: { name: 'Raw Whale Meat', stack: 10, kind: 'food', food: 5, cook: 'whale_steak', cookT: 22, float: 1 }, whale_steak: { name: 'Whale Steak', stack: 10, kind: 'food', food: 30, buff: { hp: 0.5, sta: 0.1, t: 240 } }
+  });
+  RECIPES.push({ id: 'driftwood_planks', name: 'Planks from Driftwood', icon: 'plank', needs: { driftwood: 2 }, outs: [['plank', 2]], desc: 'Split sea-bleached driftwood into planks.' });
+  /* what floats in a barrel, by how far out it drifted (0 near the coast, 1 at the far south edge) */
+  const SEA_BARREL = t => ({ coins: { silver_coin: [3, 10 + Math.round(t * 20), 1], gold_coin: [1, 2 + Math.round(t * 6), 0.25 + t * 0.6] }, always: [['essence_i' + Math.min(5, 1 + Math.floor(t * 5)), 1, 1, 0.08 + t * 0.2]], rolls: [2, 3 + Math.round(t * 2)],
+    pool: [['plank', 2, 5, 3], ['fiber', 3, 6, 3], ['driftwood', 2, 4, 2], ['iron_ore', 1, 3 + Math.round(t * 3), 2], ['copper_ore', 1, 3, 1.5], ['tin_ore', 1, 3, 1.5], ['coal', 1, 3, 1.5], ['carrot_seed', 1, 3, 1], ['wheat_seed', 1, 3, 1], ['onion_seed', 1, 2, 0.8], ['feather', 2, 5, 1], ['arrow_feather', 2, 6, 1], ['arrow_iron', 1, 4, 0.3 + t], ['iron_bar', 1, 1, 0.15 + t * 0.4], ['bandage', 1, 1, 0.15], ['bread', 1, 1, 0.2]] });
+  const SEA_REMAINS = { shark: { always: [['shark_meat', 2, 4, 1]], coins: {} }, whale: { always: [['whale_meat', 6, 10, 1]], coins: {} }, leviathan: { always: [['whale_meat', 4, 8, 1], ['essence_i5', 2, 3, 1], ['essence_i4', 1, 3, 1]], coins: { gold_coin: [40, 90, 1] } } };
   for (const [k, B] of Object.entries(BOATS)) SPECIES[k] = { name: B.name, hp: B.hp, r: B.r, h: 0.9, walk: 0, run: 0, flee: 0, boat: true };
   function boatStep(s, mx, mz, run, dt, B) {   // like riding: the boat turns toward where you steer and speeds up; backing water is slow
     const il = Math.hypot(mx, mz); let target = 0;
@@ -1649,7 +1666,7 @@
   /* ability slots: Z, then the race's two (X, T), then Y and U once Discipline stars open them; Z, Y and U hold skills from your stars */
   function abilSlots(p) { const r = RACES[(p && p.race) || 'human'] || RACES.human, sl = (p && p.slots) || []; const n = p ? starState(p).slots : 1; return [sl[0] || null, r.abil[0] || null, r.abil[1] || null, n > 1 ? sl[1] || null : null, n > 2 ? sl[2] || null : null]; }
   const DOCK = { len: 8, top: WL + 0.62, base: WL - 2.5 };
-  const SHARED = { FISH, FISHING, BOATS, boatStep, boatFits, DOCK, genSea, SEA, ZMAX, inWorld, clampWX, clampWZ, seabed, PREFABS, prefabPlan, prefabFrame, prefabLevel, LIGHTS, BREED, PENS, PEN_MEAT, quarterTurn, penBoxes, penYardPt, animalTitle, youngScale, GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, starAttrs, VENDOR_GOODS, PEDDLE, metalText, METAL_ARMOR, metalArmor, METAL_ARMS, metalArm, isKnife, UPKEEP_GOLD, UPKEEP_DECAY, upkeepPay, upkeepHours, UPKEEP_SEC, UPKEEP_STASH, STASH_ITEMS, stashCap, TOWERS, towerRot, towerLadder, towerBoxes, floorTopAt, PAL, palPath, palEnds, palAttach, edgeFloors, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { SEA_BARREL, SEA_REMAINS, FISH, FISHING, BOATS, boatStep, boatFits, DOCK, genSea, SEA, ZMAX, inWorld, clampWX, clampWZ, seabed, PREFABS, prefabPlan, prefabFrame, prefabLevel, LIGHTS, BREED, PENS, PEN_MEAT, quarterTurn, penBoxes, penYardPt, animalTitle, youngScale, GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, starAttrs, VENDOR_GOODS, PEDDLE, metalText, METAL_ARMOR, metalArmor, METAL_ARMS, metalArm, isKnife, UPKEEP_GOLD, UPKEEP_DECAY, upkeepPay, upkeepHours, UPKEEP_SEC, UPKEEP_STASH, STASH_ITEMS, stashCap, TOWERS, towerRot, towerLadder, towerBoxes, floorTopAt, PAL, palPath, palEnds, palAttach, edgeFloors, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

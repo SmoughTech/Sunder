@@ -418,6 +418,10 @@ class Character {
   ridePose() {
     const o = this._rip || (this._rip = { pel: new V3(), tu: new V3(), ftL: new V3(), ftR: new V3(), haL: new V3(), haR: new V3(), knee: new V3(), hw: 1 });
     const h = this.mountC; h.saddle(o.pel, this.seat || 0); const hf = _cD.set(Math.sin(h.rYaw), 0, Math.cos(h.rYaw)), hr = _cR.set(-hf.z, 0, hf.x);
+    if (h.D && h.D.boat && SH.BOATS[h.sp].deck) {   // standing at a ship's wheel, hands on the spokes
+      o.tu.copy(UP); for (const [q, sd] of [[o.ftL, -1], [o.ftR, 1]]) q.copy(o.pel).addScaledVector(hr, sd * 0.13).addScaledVector(UP, -0.9);
+      for (const [q, sd] of [[o.haL, -1], [o.haR, 1]]) q.copy(o.pel).addScaledVector(hf, 0.42).addScaledVector(UP, 0.2).addScaledVector(hr, sd * 0.32);
+      o.hw = this.armed === false ? 1 : 0; o.knee.copy(hf); o.kOut = 0.05; (o.kR || (o.kR = new V3())).copy(hr); return o; }
     if (h.D && h.D.boat) {   // sitting on a thwart: knees up, feet on the bottom boards, hands out on the oars or the tiller
       const row = h.sp === 'rowboat' && !this.seat, sw = row ? Math.sin((h.oarPh || 0) * 3.2) : 0; o.tu.copy(UP).addScaledVector(hf, row ? -0.05 + sw * 0.22 : 0.05).normalize();
       for (const [q, sd] of [[o.ftL, -1], [o.ftR, 1]]) q.copy(o.pel).addScaledVector(hf, 0.5).addScaledVector(hr, sd * 0.16).addScaledVector(UP, -0.32);

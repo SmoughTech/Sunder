@@ -2029,6 +2029,10 @@ class Character {
   ridePose() {
     const o = this._rip || (this._rip = { pel: new V3(), tu: new V3(), ftL: new V3(), ftR: new V3(), haL: new V3(), haR: new V3(), knee: new V3(), hw: 1 });
     const h = this.mountC; h.saddle(o.pel, this.seat || 0); const hf = _cD.set(Math.sin(h.rYaw), 0, Math.cos(h.rYaw)), hr = _cR.set(-hf.z, 0, hf.x);
+    if (h.D && h.D.boat && SH.BOATS[h.sp].deck) {   // standing at a ship's wheel, hands on the spokes
+      o.tu.copy(UP); for (const [q, sd] of [[o.ftL, -1], [o.ftR, 1]]) q.copy(o.pel).addScaledVector(hr, sd * 0.13).addScaledVector(UP, -0.9);
+      for (const [q, sd] of [[o.haL, -1], [o.haR, 1]]) q.copy(o.pel).addScaledVector(hf, 0.42).addScaledVector(UP, 0.2).addScaledVector(hr, sd * 0.32);
+      o.hw = this.armed === false ? 1 : 0; o.knee.copy(hf); o.kOut = 0.05; (o.kR || (o.kR = new V3())).copy(hr); return o; }
     if (h.D && h.D.boat) {   // sitting on a thwart: knees up, feet on the bottom boards, hands out on the oars or the tiller
       const row = h.sp === 'rowboat' && !this.seat, sw = row ? Math.sin((h.oarPh || 0) * 3.2) : 0; o.tu.copy(UP).addScaledVector(hf, row ? -0.05 + sw * 0.22 : 0.05).normalize();
       for (const [q, sd] of [[o.ftL, -1], [o.ftR, 1]]) q.copy(o.pel).addScaledVector(hf, 0.5).addScaledVector(hr, sd * 0.16).addScaledVector(UP, -0.32);
@@ -2544,6 +2548,7 @@ const BEAST_DEF = {
   shark: { sea: true, cols: [0x5a6670, 0x56626e, 0x606a72], stride: 1, back: 0, bh: 0, bw: 0.4 },
   whale: { sea: true, cols: [0x2e3a48, 0x343e4a], stride: 1, back: 0, bh: 0, bw: 1.5 },
   leviathan: { sea: true, cols: [0x1e4a4a], stride: 1, back: 0, bh: 0, bw: 1.2 },
+  galleon: { boat: true, len: 16, beam: 4.8, cols: [0x5a3a22], stride: 1, back: 0, bh: 0, bw: 2 },
   rowboat: { boat: true, len: 3.2, beam: 1.2, cols: [0x7a5232, 0x6a4a2e, 0x8a5e38], stride: 1, back: 0, bh: 0, bw: 0.3 },
   sailboat: { boat: true, len: 5.6, beam: 2.0, cols: [0x7a5232, 0x5e4028, 0x8a6a48], stride: 1, back: 0, bh: 0, bw: 0.4 },
   chicken: { bird: true, cols: [0xf0ece4, 0x9a5a2a, 0x6a4a2a, 0xd8c8a8], comb: 0xd02a1a, leg: 0xd8a830, stride: 0.3 }
@@ -2673,7 +2678,7 @@ class Beast {
     if (this.ridge) this.ridge.forEach((c, i) => { const t = i / (this.ridge.length - 1), z = D.len * (0.32 - t * 0.7); c.position.set(0, cy + D.bh * Math.sqrt(Math.max(0, 1 - Math.pow(z / (D.len / 2), 2))) * 0.98, z); c.rotation.set(-0.3 - pitch, 0, 0); });
   }
   /* world-space saddle point and forward for riders */
-  saddle(out, seat) { const D = this.D; this.root.updateMatrixWorld(); if (D.boat) { const st = (SH.BOATS[this.sp].seats[seat || 0]) || [0, 0]; return this.root.localToWorld(out.set(st[0], 0.12, st[1])); } return this.root.localToWorld(out.set(0, D.back + D.bh + 0.13 + this.y, -0.06)); }
+  saddle(out, seat) { const D = this.D; this.root.updateMatrixWorld(); if (D.boat) { const st = (SH.BOATS[this.sp].seats[seat || 0]) || [0, 0]; return this.root.localToWorld(out.set(st[0], SH.BOATS[this.sp].deck ? SH.GALLEON.deck[0] + 0.95 : 0.12, st[1])); } return this.root.localToWorld(out.set(0, D.back + D.bh + 0.13 + this.y, -0.06)); }
   /* sea creatures swim at the depth the server gives (gy); the body sways and the tail beats with speed; a bite opens the jaws.
      The Leviathan's body is a chain of segments laid along the path its head has swum, rising and falling in humps */
   poseSea(sp) {
@@ -2699,7 +2704,8 @@ class Beast {
   /* a boat rides the swell: a slow bob and roll, a lean into turns; the oars sweep while it moves */
   poseBoat(sp) {
     const B = SH.BOATS[this.sp], t = G.time + (this.seed % 100), g = this.root, turn = clamp(angWrap(this.yaw - (this._py ?? this.yaw)) * 8, -0.12, 0.12); this._py = this.yaw;
-    g.position.y += Math.sin(t * 1.3) * 0.035 - (this.state === 'dead' ? Math.min(1.5, (this.deadT || 0) * 0.9) : 0); g.rotation.set(Math.sin(t * 0.9) * 0.025, this.rYaw, Math.sin(t * 1.1) * 0.03 - turn * (sp > 1 ? 1 : 0.3), 'YXZ'); if (this.state === 'dead') g.rotation.z += Math.min(0.6, (this.deadT || 0) * 0.3);
+    const big = !!B.deck; if (big) { const below = Net.deck && Net.deck.lvl === 1 && (Net.chars.get(Net.deck.id) || {}).c === this; if (this.boatParts && this.boatParts.upper) this.boatParts.upper.visible = !below; if (this.boatParts && this.boatParts.wheel) this.boatParts.wheel.rotation.z = (this.wheelA = (this.wheelA || 0) * 0.9 + turn * 6); Structs.placeShip(this); if (this.boatParts && this.boatParts.sailMat) { const me0 = Net.chars.get(Net.myId), on = (Net.deck && (Net.chars.get(Net.deck.id) || {}).c === this) || (me0 && Net.mountId && (Net.chars.get(Net.mountId) || {}).c === this); const sm = this.boatParts.sailMat; sm.opacity += ((on ? 0.25 : 1) - sm.opacity) * 0.1; sm.depthWrite = sm.opacity > 0.9; } }
+    g.position.y += Math.sin(t * 1.3) * (big ? 0.012 : 0.035) - (this.state === 'dead' ? Math.min(1.5, (this.deadT || 0) * 0.9) : 0); g.rotation.set(Math.sin(t * 0.9) * (big ? 0.004 : 0.025), this.rYaw, (Math.sin(t * 1.1) * 0.03 - turn * (sp > 1 ? 1 : 0.3)) * (big ? 0.15 : 1), 'YXZ'); if (this.state === 'dead') g.rotation.z += Math.min(0.6, (this.deadT || 0) * 0.3);
     const P = this.boatParts; if (P && P.oars) { this.oarPh = (this.oarPh || 0) + Math.min(1, sp / 1.5) * 0.12 * 60 * (1 / 60); const a = Math.sin(this.oarPh * 3.2) * (sp > 0.15 ? 0.6 : 0.08); P.oars.forEach((o, i) => { o.rotation.y = (i ? -1 : 1) * a; o.rotation.z = (i ? 1 : -1) * (0.35 + (sp > 0.15 ? Math.cos(this.oarPh * 3.2) * 0.15 : 0)); }); }
     if (P && P.sail) P.sail.scale.z = 0.75 + Math.min(1, sp / B.run) * 0.25;
     this.y = 0; const L = B.len / 2; this._head = (this._head || new V3()).set(0, 0.6, L * 0.8); this._neck = (this._neck || new V3()).set(0, 0.4, L * 0.4); this._sh = (this._sh || new V3()).set(0, 0.3, L * 0.3); this._hp = (this._hp || new V3()).set(0, 0.3, -L * 0.3); this._fl = (this._fl || new V3()).set(0, 0, L * 0.4); this._hl = (this._hl || new V3()).set(0, 0, -L * 0.4);
@@ -2723,7 +2729,7 @@ class Beast {
       this.flinchV.addScaledVector(this.flinch, -120 * dt).multiplyScalar(Math.pow(0.002, dt)); this.flinch.addScaledVector(this.flinchV, dt);
     }
     let ty = this.yaw; if (!this.rider && sp > 0.8 && this.myaw !== undefined && Math.abs(angWrap(this.myaw - ty)) > 0.9) ty = this.myaw;
-    const k = Math.min(1, dt * 8); this.rYaw += angWrap(ty - this.rYaw) * k;
+    const k = Math.min(1, dt * 8); this.rYaw += angWrap(ty - this.rYaw) * k; if (this.D.boat && SH.BOATS[this.sp].deck) this.rYaw = this.yaw;   // a ship's deck has to turn exactly as people on it are carried round
     this.speed = sp; this.pose(dt);
   }
   pose(dt) {
@@ -2841,6 +2847,7 @@ function carcassModel(sp) { const b = new Beast({ sp, scene: null, seed: 7 }); b
 
 /* boats: a plank hull (flat bottom, flared sides closing to a bow, a square stern), thwarts to sit on; a rowboat has oars, a sailboat a mast, boom and sail */
 function boatModel(g, type, M, col) {
+  if (type === 'galleon') return galleonModel(g, M);
   const B = SH.BOATS[type], L = B.len, W = B.beam, wd = M(col), dk = M(0x4e3420), inn = M(0x9a7048), add = (geo, mt, x, y, z) => { const o = mk(geo, mt, x, y, z); g.add(o); return o; }, out = {};
   const H = type === 'rowboat' ? 0.42 : 0.62, bot = -B.draft, mid = L * 0.56, bow = L * 0.3;
   add(box(W * 0.8, 0.06, mid), inn, 0, bot + 0.03, -L * 0.1); add(box(W * 0.4, 0.06, bow * 0.7), inn, 0, bot + 0.03, -L * 0.1 + mid / 2 + bow * 0.35);   // the bottom boards
@@ -2901,6 +2908,56 @@ function seaModel(g, sp, M, col) {
     out.segs = []; const n = 14; for (let i = 0; i < n; i++) { const r = 1.25 * (1 - i / n * 0.75), sg = new THREE.Group(); g.add(sg); const b = mk(S1, sk); b.scale.set(r, r * 0.9, L / n * 0.85); sg.add(b); const bl = mk(S1, pale, 0, -r * 0.3, 0); bl.scale.set(r * 0.85, r * 0.6, L / n * 0.8); sg.add(bl); if (i % 1 === 0) { const f = mk(C3, fin, 0, r * 0.95, 0); f.scale.set(0.3 * r, 0.9 * r, 0.05); f.rotation.x = -0.5; sg.add(f); } out.segs.push(sg); }
     const tf = mk(C3, fin, 0, 0, -0.8); tf.scale.set(1.2, 1.6, 0.08); tf.rotation.x = -Math.PI / 2; out.segs[n - 1].add(tf);
   }
+  return out;
+}
+/* the galleon, built in its own frame (y = 0 at the waterline). Everything above the main deck goes in out.upper, hidden while you are below deck */
+function galleonModel(g, M) {
+  const G = SH.GALLEON, D0 = G.deck[0], D1 = G.deck[1], HH = SH.hullHalf, U1 = GEOS.box1 || (GEOS.box1 = new THREE.BoxGeometry(1, 1, 1)), out = {};
+  const upper = new THREE.Group(); g.add(upper); out.upper = upper;
+  const B = (par, m, x, y, z, sx, sy, sz, ry, rx, rz) => { const o = mk(U1, m, x, y, z); o.scale.set(sx, sy, sz); o.rotation.set(rx || 0, ry || 0, rz || 0, 'YXZ'); par.add(o); return o; };
+  const sail = M(0xe8dcc0); sail.transparent = true; out.sailMat = sail;
+  const hull = M(0x5a3a22), hullD = M(0x3a2414), wale = M(0x1e1410), deckM = M(0x9a7a52), deckM2 = M(0x8a6c48), inner = M(0x6e4c30), trim = M(0xb08a3a), rope = M(0x3a2e22), port = M(0x140e0a);
+  // the hull: side planking from the keel up to a bulwark above the deck, following the hull's outline, with dark wales and gun ports
+  const top = D0 + 0.55, bot = -1.5, Z = []; for (let z = -8; z <= 8.001; z += 0.8) Z.push(z);
+  for (let i = 0; i < Z.length - 1; i++) { const z0 = Z[i], z1 = Z[i + 1], h0 = HH(z0), h1 = HH(z1 - 1e-3), zm = (z0 + z1) / 2, hm = (h0 + h1) / 2, len = Math.hypot(z1 - z0, h1 - h0), ang = Math.atan2(h1 - h0, z1 - z0);
+    for (const sd of [-1, 1]) {
+      const low = B(g, hull, sd * (hm + 0.05), (bot + D0) / 2 - 0.2, zm, 0.14, D0 - bot - 0.4, len + 0.05, -sd * ang); low.scale.x = 0.14;
+      B(upper, hull, sd * (hm + 0.05), (D0 - 0.4 + top) / 2, zm, 0.14, top - D0 + 0.4, len + 0.05, -sd * ang);
+      B(g, wale, sd * (hm + 0.13), 0.55, zm, 0.06, 0.16, len + 0.06, -sd * ang); B(upper, wale, sd * (hm + 0.13), D0 - 0.15, zm, 0.06, 0.12, len + 0.06, -sd * ang);
+      B(upper, trim, sd * (hm + 0.02), top + 0.04, zm, 0.22, 0.08, len + 0.06, -sd * ang);   // rail cap
+      if (i % 2 === 1 && zm > -6.5 && zm < 5.5) B(g, port, sd * (hm + 0.12), 1.15, zm, 0.04, 0.34, 0.4, -sd * ang);
+    }
+    B(g, hullD, 0, bot, zm, Math.max(0.3, hm * 1.4), 0.25, len + 0.05);   // the bottom
+  }
+  B(g, hull, 0, (bot + D0 + 1.2) / 2, -8.02, HH(-8) * 2 + 0.3, D0 + 1.2 - bot, 0.16); B(g, trim, 0, D0 + 1.25, -8.05, HH(-8) * 2 + 0.3, 0.1, 0.2);   // the transom, with a gilded rail
+  for (const sd of [-1, 1]) { const ln = mk(sph(0.14, 8), M(0xffd890, { emissive: 0xffb040 }), sd * 1.2, D0 + 1.6, -8.15); upper.add(ln); B(upper, rope, sd * 1.2, D0 + 1.35, -8.12, 0.04, 0.4, 0.04); }
+  for (let k = 0; k < 4; k++) B(g, port, (k - 1.5) * 0.7, D0 + 0.3, -8.12, 0.4, 0.3, 0.03);   // stern windows
+  // the decks: planks across the ship, with the hatch left open
+  const hz0 = G.hatch[1] - 0.65, hz1 = G.hatch[1] + 0.65, hw = 0.5;
+  for (let z = -7.95; z < 7.6; z += 0.5) { const zm = z + 0.25, w = HH(zm) - 0.04; if (w <= 0.1) continue; const m = Math.round(z * 2) % 2 ? deckM : deckM2;
+    if (zm > hz0 && zm < hz1) { for (const sd of [-1, 1]) B(upper, m, sd * (w + hw) / 2, D0 - 0.05, zm, w - hw, 0.1, 0.49); } else B(upper, m, 0, D0 - 0.05, zm, w * 2, 0.1, 0.49);
+    if (zm > -6.9 && zm < 5.5) B(g, inner, 0, D1 - 0.05, zm, (HH(zm) - 0.5) * 2 + 0.3, 0.1, 0.49);   // the lower deck floor
+    if (zm > -6.9 && zm < 5.5) B(upper, inner, 0, D0 - 0.16, zm, (HH(zm) - 0.1) * 2, 0.08, 0.49);     // the underside of the main deck, seen from below
+  }
+  for (const sd of [-1, 1]) { B(upper, trim, sd * (hw + 0.06), D0 + 0.06, G.hatch[1], 0.12, 0.14, 1.42); B(upper, trim, 0, D0 + 0.06, G.hatch[1] + sd * 0.7, 1.12, 0.14, 0.12); }   // hatch coaming
+  { const lad = new THREE.Group(); lad.position.set(0, D1, G.ladder[1] - 0.3); lad.rotation.x = -0.32; g.add(lad); for (const sd of [-1, 1]) B(lad, rope, sd * 0.28, 1.05, 0, 0.06, 2.1, 0.06); for (let k = 0; k < 6; k++) B(lad, deckM, 0, 0.25 + k * 0.33, 0, 0.56, 0.05, 0.1); }
+  // masts through both decks, yards and square sails, a bowsprit with a jib
+  const H = [13.5, 15, 11.5];
+  G.masts.forEach(([mx, mz, mr], i) => {
+    g.add(mk(cyl(mr, mr, D0 - D1, 8), hullD, mx, (D0 + D1) / 2, mz)); upper.add(mk(cyl(mr * 0.75, mr, H[i] - D0, 8), hullD, mx, (H[i] + D0) / 2, mz));
+    for (const [yy, w, hgt] of [[H[i] * 0.45 + 1.5, 6.2 - i * 0.6, 3.4], [H[i] * 0.78 + 1, 4.6 - i * 0.5, 2.6]]) { const yd = mk(cyl(0.08, 0.08, w + 0.6, 6), hullD, mx, yy, mz + 0.25); yd.rotation.z = Math.PI / 2; upper.add(yd); const sl = B(upper, sail, mx, yy - hgt / 2, mz + 0.45, w, hgt, 0.06); sl.rotation.x = -0.06; out.sails = (out.sails || []).concat(sl); }
+    if (i === 1) { upper.add(mk(cyl(0.7, 0.55, 0.45, 10), hullD, mx, H[i] * 0.78 + 1.6, mz)); }   // crow's nest
+    for (const sd of [-1, 1]) { const st = B(upper, rope, sd * HH(mz) * 0.85, (D0 + H[i] * 0.75) / 2, mz - 0.4, 0.03, H[i] * 0.75 - D0, 0.03); st.rotation.z = sd * Math.atan2(HH(mz) * 0.85, H[i] * 0.75 - D0); }   // shrouds
+  });
+  { const bs = mk(cyl(0.12, 0.16, 6, 7), hullD, 0, D0 + 1.4, 9.6); bs.rotation.x = Math.PI / 2 - 0.35; upper.add(bs); const jb = mk(cyl(1, 1, 1, 3), sail, 0, D0 + 4.2, 8.6); jb.scale.set(1.6, 0.04, 4.2); jb.rotation.set(-Math.PI / 2 + 0.55, Math.PI / 2, 0, 'YXZ'); upper.add(jb); }
+  const fig = mk(sph(0.35, 8), trim, 0, D0 + 0.4, 7.85); fig.scale.set(0.6, 1, 1.3); upper.add(fig);   // figurehead
+  // the wheel on its post, the captain's flag
+  { const wg = new THREE.Group(); wg.position.set(G.wheel[0], D0 + 1.05, G.wheel[1]); upper.add(wg); const ring = mk(torus(0.48, 0.04), deckM, 0, 0, 0); wg.add(ring); for (let k = 0; k < 8; k++) { const sp = B(wg, deckM, 0, 0, 0, 0.05, 1.2, 0.05); sp.rotation.set(0, 0, k * Math.PI / 4); } B(upper, hullD, G.wheel[0], D0 + 0.5, G.wheel[1] + 0.12, 0.2, 1.0, 0.2); out.wheel = wg; }
+  { const fl = B(upper, M(0x8a1a1a), 0, H[1] + 0.6, G.masts[1][1] - 0.6, 0.03, 0.6, 1.0); out.flag = fl; }
+  // below deck: four bunks along the hull, three chests, lanterns
+  for (const [bx, bz, br] of G.beds) { const b = structModel('bed', false, 1, { built: true }); b.position.set(bx, D1, bz); b.rotation.y = br; g.add(b); }
+  for (const [cx, cz, cr] of G.chests) { const ch = structModel('chest', false, 1, { built: true }); ch.position.set(cx, D1, cz); ch.rotation.y = cr; g.add(ch); }
+  for (const z of [-3, 2.2]) g.add(mk(sph(0.12, 8), M(0xffd890, { emissive: 0xffb040 }), 0, D0 - 0.45, z));
   return out;
 }
 /* ================= BOSSES ================= */
@@ -3546,7 +3603,8 @@ function applyRow(e, r, isMe) {
   }
   const fl = r[14]; c.cower = !!(fl & 2); c.crouchT = c.cower ? 0.95 : (fl & 8 ? 0.62 : 0); c.panicArms = fl & 4 ? 1 : 0; c.kickT = r[15];
   if (!isMe) { const py = c.airY || 0; c.groundY = r[19] || 0; c.airY = Math.max(0, (r[16] || 0) - c.groundY); if (py > 0.08 && c.airY < 0.01) c.pOffV.y -= 1.2; c.climbU = r[20] == null ? -1 : r[20]; c.rollU = r[21] == null ? -1 : r[21]; c.armed = !!(fl & 16); }
-  else { if (Net.you) Net.you.st = st; if (performance.now() - (Net.armT || 0) > 700) Net.armed = !!(fl & 16); c.armed = Net.armed; if (!Net.climb && r[20] >= 0 && st === 'active') { c.pos.set(r[1], 0, r[2]); Net.localY = r[16] || 0; c.climbU = r[20]; c._srvClimbT = performance.now(); } }
+  else { { const dk = r[23] || 0; if (dk) { if (!Net.deck || Net.deck.id !== dk || Net.deck.lvl !== r[26]) { Net.deck = { id: dk, lx: r[24], lz: r[25], lvl: r[26] }; Net.hist = []; } } else if (Net.deck) { Net.deck = null; Net.snapNext = true; Net.hist = []; } }
+    if (Net.you) Net.you.st = st; if (performance.now() - (Net.armT || 0) > 700) Net.armed = !!(fl & 16); c.armed = Net.armed; if (!Net.climb && r[20] >= 0 && st === 'active') { c.pos.set(r[1], 0, r[2]); Net.localY = r[16] || 0; c.climbU = r[20]; c._srvClimbT = performance.now(); } }
   c.banding = !!(fl & 32); c.working = (fl & 4096) ? 2 : (fl & 2048) ? 1 : 0;
   if (st === 'active' && c.state === 'ragdoll' && c.alive && c.rag && !c.downed) { const now = performance.now(); if (!c._upWait) c._upWait = now; else if (now - c._upWait > 700) { c._upWait = 0; c.getUp(); } } else c._upWait = 0;
   const dr = r[17] == null ? -1 : r[17], f2 = r[18] || 0; c.drawing = dr >= 0; c.drawAmt = Math.max(0, dr); c.loaded = !!(f2 & 1);
@@ -3640,7 +3698,7 @@ function localSpeed(c, mx, mz) {
   const you = Net.you; const crouch = !!(Input.keys.ControlLeft || Input.keys.ControlRight);
   const il = Math.hypot(mx, mz), back = il > 0.1 && (mx * Math.sin(c.faceYaw) + mz * Math.cos(c.faceYaw)) / il < -0.3;
   let sp = (Input.keys.ShiftLeft || Input.keys.ShiftRight) && !crouch && Net.sta > 1 && !back ? 5.8 : crouch ? 1.6 : back ? 2.5 : 3.0;
-  if (Net.band > 0) sp = Math.min(sp, 1.3); sp *= SH.waterSpeed(c.pos.x, c.pos.z);
+  if (Net.band > 0) sp = Math.min(sp, 1.3); if (!Net.deck) sp *= SH.waterSpeed(c.pos.x, c.pos.z);
   if (c.combat.st === 'block') sp = 1.7; if (c.combat.st === 'strike') sp *= 0.6;
   const cv = you && you.carry; if (cv) sp *= cv.type === 'log' ? (cv.n > 1 ? 0.45 : 0.55) : (cv.n > 6 ? 0.82 : 0.92);
   if (you && you.pull) sp *= SH.WAGON.footMul;
@@ -3678,6 +3736,14 @@ function predict(dt) {
     // riding on a centaur's back: they steer, we just sit and look around
     const h = mountE.c; c.pos.copy(h.pos); c.vel.copy(h.vel); const gy = h.gyS || 0; Net.localY = gy; Net.localVy = 0; c.airY = 0; c.groundY = gy; Net.ground = gy; Net.swim = false; c.swimming = false; c.climbU = -1; c.rollU = -1;
     c.faceYaw = yaw; c.yaw += clamp(angWrap(yaw - c.yaw), -8 * dt, 8 * dt); c.mountC = h.horse;
+  } else if (Net.deck && Net.chars.get(Net.deck.id)) {   // walking a ship's deck: move in the ship's own frame and ride along with it
+    const D = Net.deck, h = Net.chars.get(D.id).c, yw = h.yaw, s = Math.sin(yw), co = Math.cos(yw);
+    const sp = c.state === 'active' && Net.you.st === 'active' && !(Net.you && Net.you.sleep) ? localSpeed(c, mx, mz) : 0, wx = mx * sp, wz = mz * sp;
+    let nx = D.lx + (wx * co - wz * s) * dt, nz = D.lz + (wx * s + wz * co) * dt;
+    if (!SH.deckFree(D.lvl, nx, nz, 0.3)) { if (SH.deckFree(D.lvl, nx, D.lz, 0.3)) nz = D.lz; else if (SH.deckFree(D.lvl, D.lx, nz, 0.3)) nx = D.lx; else { nx = D.lx; nz = D.lz; } }
+    D.lx = nx; D.lz = nz; const hp = h.pos; c.pos.set(hp.x + nx * co + nz * s, 0, hp.z - nx * s + nz * co); c.vel.set(wx, 0, wz); if (c.desired) c.desired.set(wx, 0, wz);
+    const gy = SH.WL + SH.GALLEON.deck[D.lvl]; Net.localY = gy; Net.localVy = 0; c.airY = 0; c.groundY = gy; Net.ground = gy; Net.swim = false; c.swimming = false; c.climbU = -1; c.rollU = -1; c.mountC = null;
+    c.faceYaw = yaw; c.yaw += clamp(angWrap(yaw - c.yaw), -10 * dt, 10 * dt);
   } else if (Net.climb) {
     // climbing: follow the shared climb path
     Net.climb.t += dt; const cl = Net.climb.cl, u = Math.min(1, Net.climb.t / cl.dur), p = SH.climbPath(cl, u);
@@ -3717,13 +3783,19 @@ function predict(dt) {
   Net.sendT += dt;
   if (Net.sendT >= 1 / 30) {
     Net.sendT = 0; const m = Object.assign({ t: 'in', seq: ++Net.seq }, Net.inp, Net.queued); Net.queued = {};
-    send(m); Net.hist.push({ seq: Net.seq, x: c.pos.x, z: c.pos.z, ry: Net.ride ? Net.ride.yaw : undefined, rs: Net.ride ? Net.ride.spd : 0 }); if (Net.hist.length > 120) Net.hist.shift();
+    send(m); Net.hist.push({ seq: Net.seq, dl: Net.deck ? [Net.deck.lx, Net.deck.lz] : null, x: c.pos.x, z: c.pos.z, ry: Net.ride ? Net.ride.yaw : undefined, rs: Net.ride ? Net.ride.spd : 0 }); if (Net.hist.length > 120) Net.hist.shift();
   }
 }
 function r20Climbing(c) { return c.climbU >= 0 && !Net.climb && c._srvClimbT && performance.now() - c._srvClimbT < 200; }
 function queueAction(k, v) { Net.queued[k] = v; }
+/* after the ship has been placed for this frame, lay your own position back onto its deck */
+function deckPlace() { if (!Net.deck) return; const e = Net.chars.get(Net.deck.id), c = me(); if (!e || !c) return; const h = e.c, s = Math.sin(h.yaw), co = Math.cos(h.yaw); c.pos.set(h.pos.x + Net.deck.lx * co + Net.deck.lz * s, 0, h.pos.z - Net.deck.lx * s + Net.deck.lz * co); }
 function reconcile(row, ack) {
   const c = me(); if (!c) return;
+  if (Net.deck && row[23]) {   // on a deck: correct the place in the ship's frame
+    const i = Net.hist.findIndex(h => h.seq === ack); if (i < 0) return; const h = Net.hist[i]; Net.hist.splice(0, i + 1); if (!h.dl) return;
+    const ex = row[24] - h.dl[0], ez = row[25] - h.dl[1], err = Math.hypot(ex, ez); if (err > 1.5) { Net.deck.lx = row[24]; Net.deck.lz = row[25]; Net.hist = []; return; }
+    const k = err > 0.4 ? 0.5 : 0.2; Net.deck.lx += ex * k; Net.deck.lz += ez * k; for (const q of Net.hist) if (q.dl) { q.dl[0] += ex * k; q.dl[1] += ez * k; } return; }
   if (Net.snapNext) { Net.snapNext = false; c.pos.set(row[1], 0, row[2]); Net.hist = []; return; }
   if (Net.climb || row[20] >= 0) { Net.hist = []; return; }
   if (c.state !== 'active' || ST_N[row[6]] !== 'active') { Net.hist = []; return; }
@@ -4433,11 +4505,17 @@ const TowerFade = {
 };
 const GHOST_MAT = new THREE.MeshBasicMaterial({ color: 0x9fd0ff, transparent: true, opacity: 0.35, depthWrite: false });
 const Structs = {
-  map: new Map(),
+  map: new Map(), shipFurn: new Set(),
+  /* a ship's bunks and chests follow it; you only reach them from the same deck */
+  placeShip(beast) { for (const s of this.shipFurn) { const e = Net.chars.get(s.ship); if (!e || e.c !== beast) continue; const h = beast, sn = Math.sin(h.yaw), co = Math.cos(h.yaw); s.x = h.pos.x + s.lx * co + s.lz * sn; s.z = h.pos.z - s.lx * sn + s.lz * co; s.y = SH.WL + SH.GALLEON.deck[s.lvl]; s.rot = h.yaw + s.lrot; } },
+  sees(s) { return s.ship === undefined || (Net.deck && Net.deck.id === s.ship && Net.deck.lvl === s.lvl); },
   clear() { for (const s of [...this.map.values()]) this.drop(s); this.map.clear(); },
   load(list) { this.clear(); for (const d of list) this.set(d); },
   set(d) {
     let s = this.map.get(d.id); const B = SH.BUILDS[d.type]; if (!B) return;
+    if (d.ship !== undefined) {   // a bunk or chest aboard a ship: drawn as part of the ship, placed with it every frame
+      if (!s) { s = { id: d.id, type: d.type, obj: new THREE.Object3D(), cols: [], built: true, piece: d.type === 'bed', mkey: 'ship', r: B.r, x: d.x, z: d.z, y: d.y || 0 }; this.map.set(d.id, s); this.shipFurn.add(s); }
+      Object.assign(s, { ship: d.ship, lvl: d.lvl, lx: d.lx, lz: d.lz, lrot: d.lrot, owner: d.owner, perm: d.perm || null, inv: d.inv || null, og: d.og || null, bh: d.bh || '', slots: d.slots || [], have: d.have || {}, at: performance.now() / 1000 }); if (UI.storeId === s.id) UI.renderStore(); return; }
     const piece = !!(B.piece || d.type === 'bed');
     const frac = d.built ? 1 : Object.keys(B.needs).reduce((a, k) => a + Math.min(B.needs[k], (d.have || {})[k] || 0), 0) / Object.values(B.needs).reduce((a, n) => a + n, 0);
     const mkey = d.type === 'settle_sign' ? 'S' + (d.open ? 1 : 0) : SH.BUILDS[d.type].shape === 'window' ? 'w' + (d.shut ? 1 : 0) : SH.LIGHTS[d.type] ? 'L' + (d.off ? 0 : 1) : SH.PENS[d.type] ? 'pen' + (d.pen && Object.keys(d.pen.food || {}).length ? 1 : 0) + Math.min(5, (d.pen && d.pen.eggs) || 0) : d.type === 'sawhorse' ? (d.log || '') : d.type === 'farm_plot' ? (d.crop || '') + ':' + Math.floor((d.g || 0) * 4) + ':' + (d.wet ? 1 : 0) : d.type === 'campfire' ? (d.pot ? 'pot' : '') : SH.BUILDS[d.type] && SH.BUILDS[d.type].store && d.type !== 'stockpile' ? 'n' + Math.ceil((d.inv ? Object.values(d.inv).reduce((a, k) => a + k, 0) : 0) / (SH.BUILDS[d.type].store.cap / 6)) : d.type === 'stockpile' && d.inv ? Object.keys(d.inv).join(',') + ':' + Math.ceil(Object.values(d.inv).reduce((a, k) => a + k, 0) / 6) : '';
@@ -4458,11 +4536,11 @@ const Structs = {
     if (UI.fireId === s.id) UI.renderFire(); if (UI.storeId === s.id) UI.renderStore();
   },
   wmove(e) { const s = this.map.get(e.id); if (!s) return; const B = SH.BUILDS[s.type]; if (s.tx === undefined) s.obj.rotation.order = 'YXZ'; s.x = s.tx = e.x; s.z = s.tz = e.z; s.y = s.ty = e.y; s.rot = s.trot = e.rot; if (s.col) { Col.remove(s.col); s.col = Col.add({ x: s.x, z: s.z, r: B.r, h: s.y + B.h, top: s.y + B.h }); } },
-  drop(s) { scene.remove(s.obj); if (typeof disposeMerged === 'function') disposeMerged(s.obj); if (s.col) Col.remove(s.col); for (const o of s.cols || []) Col.removeBox(o); Town.faders = Town.faders.filter(f => f.sid !== s.id); this.map.delete(s.id); },
+  drop(s) { this.shipFurn.delete(s); scene.remove(s.obj); if (typeof disposeMerged === 'function') disposeMerged(s.obj); if (s.col) Col.remove(s.col); for (const o of s.cols || []) Col.removeBox(o); Town.faders = Town.faders.filter(f => f.sid !== s.id); this.map.delete(s.id); },
   remove(id) { const s = this.map.get(id); if (!s) return; this.drop(s); if (UI.fireId === id) UI.closeFire(); },
   fuelNow(s) { if (SH.FIRES[s.type] && SH.FIRES[s.type].needFire) return s.fuel > 0 ? 1 : 0; return Math.max(0, s.fuel - (s.fuel > 0 ? performance.now() / 1000 - s.at : 0)); },
   lit(s) { return !!SH.FIRES[s.type] && s.built && this.fuelNow(s) > 0; },
-  nearest(x, z, rad, fn) { let best = null, bd = rad; for (const s of this.map.values()) { if (fn && !fn(s)) continue; const d = Math.hypot(s.x - x, s.z - z) - s.r; if (d < bd) { bd = d; best = s; } } return best; },
+  nearest(x, z, rad, fn) { let best = null, bd = rad; for (const s of this.map.values()) { if ((fn && !fn(s)) || !this.sees(s)) continue; const d = Math.hypot(s.x - x, s.z - z) - s.r; if (d < bd) { bd = d; best = s; } } return best; },
   missing(s) { const B = SH.BUILDS[s.type]; return Object.keys(B.needs).filter(k => (s.have[k] || 0) < B.needs[k]).map(k => `${B.needs[k] - (s.have[k] || 0)} ${k}${B.needs[k] - (s.have[k] || 0) > 1 ? (k === 'branch' ? 'es' : 's') : ''}`); },
   step(dt) {
     for (const s of this.map.values()) {
@@ -5670,7 +5748,7 @@ function interactPrompt(c, y) {
     if (Math.abs((Net.localY || 0) - top) < 0.4 && Math.hypot(c.pos.x - (L.ex - L.nx * 0.45), c.pos.z - (L.ez - L.nz * 0.45)) < 1.1) return '<kbd>F</kbd> Climb down the ladder';
     if ((Net.localY || 0) < top - 1 && Math.hypot(c.pos.x - (L.ex + L.nx * 0.4), c.pos.z - (L.ez + L.nz * 0.4)) < 0.9) return '<kbd>Space</kbd> facing the ladder: climb up'; }
   let best = null, bd = 1e9; const put = (d, t) => { if (d < bd) { bd = d; best = t; } };
-  for (const s of Structs.map.values()) { if (!s.built || Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - (s.r || 0.6) > 1.4) continue; const d = Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - (s.r || 0.6); const nm = SH.BUILDS[s.type].name.toLowerCase();
+  for (const s of Structs.map.values()) { if (!s.built || Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - (s.r || 0.6) > 1.4 || !Structs.sees(s)) continue; const d = Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - (s.r || 0.6); const nm = SH.BUILDS[s.type].name.toLowerCase();
     if (s.type === 'settle_sign' && Math.hypot(s.x - c.pos.x, s.z - c.pos.z) < 1.3) put(Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - 0.1, s.sopen ? `<kbd>F</kbd> Close to settlers · <span style="color:#9fd08a">Open for settlement</span>${s.sw ? ' · ' + escH(s.sw) : ' · a settler is on the way'}` : `<kbd>F</kbd> Open for settlement${s.sw && !/^home of/.test(s.sw) ? ' · <span style="color:#ff8a70">' + escH(s.sw) + '</span>' : s.sw ? ' · ' + escH(s.sw) : ' · ready for a settler'}`);
     if (SH.BUILDS[s.type].shape === 'window' && Math.hypot(s.x - c.pos.x, s.z - c.pos.z) < 1.3) put(Math.hypot(s.x - c.pos.x, s.z - c.pos.z) + 0.1, `<kbd>F</kbd> ${s.shut ? 'Open' : 'Close'} the shutters`);
     if (SH.LIGHTS[s.type] && Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - s.r < 1.2) put(Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - s.r + 0.05, `<kbd>F</kbd> ${s.off ? 'Light' : 'Put out'} the ${nm}`);
@@ -5716,7 +5794,9 @@ function interactPrompt(c, y) {
     for (const b of SH.pieceBoxes(s.type, s.x, s.z, s.rot, 0, 0, s)) { const d = Math.hypot(c.pos.x - clamp(c.pos.x, b.x0, b.x1), c.pos.z - clamp(c.pos.z, b.z0, b.z1)); if (b.door && d < 1.5) put(d - 0.1, `<kbd>F</kbd> ${s.open ? 'Close' : 'Open'} the ${SH.BUILDS[s.type].shape === 'gate' || SH.BUILDS[s.type].pal ? 'gate' : 'door'}`); if (s.type === 'bed' && d < 1.1) { const who = s.bh && s.bh !== Net.name ? s.bh : (!s.bh && s.owner && s.owner !== Net.name ? s.owner : ''); put(d, `<kbd>F</kbd> Sleep${who ? ` in ${who}'s bed` : ' (heals you, and you wake up here after dying)'}${(!s.owner || s.owner === Net.name) ? ' · <kbd>N</kbd> Assign bed' : ''}`); UI.bedNear = s.id; } }
   }
   for (const e of Net.chars.values()) {
-    const a = e.c; if (!a.beast || !a.alive || a.monster) continue; const d = Math.hypot(a.pos.x - c.pos.x, a.pos.z - c.pos.z) - SH.SPECIES[a.sp].r; if (d >= 1.7) continue;
+    const a = e.c; if (!a.beast || !a.alive || a.monster) continue; let d = Math.hypot(a.pos.x - c.pos.x, a.pos.z - c.pos.z) - SH.SPECIES[a.sp].r;
+    if (SH.BOATS[a.sp] && SH.BOATS[a.sp].deck) { if (Net.deck || Net.mountId || Math.abs(a.pos.x - c.pos.x) > 12 || Math.abs(a.pos.z - c.pos.z) > 12) continue; const sn = Math.sin(a.yaw), co = Math.cos(a.yaw), dx = c.pos.x - a.pos.x, dz = c.pos.z - a.pos.z, lx = dx * co - dz * sn, lz = dx * sn + dz * co; d = Math.abs(lz) > 8 ? Math.hypot(Math.abs(lz) - 8, Math.max(0, Math.abs(lx) - (lz > 0 ? 0 : 2))) : Math.max(0, Math.abs(lx) - SH.hullHalf(lz)); if (d >= 2.2) continue; const o = e.look.owner; put(d + 0.15, o && o !== Net.name && !Towers.side(o) ? `${o}'s galleon` : `<kbd>F</kbd> Climb aboard the galleon` + (e.hp < 100 ? ` · hull ${e.hp}% · <kbd>E</kbd> patch it (1 plank)` : '')); continue; }
+    if (d >= 1.7) continue;
     const SP = SH.SPECIES[a.sp], nm = SP.name.toLowerCase(), o = e.look.owner; let t;
     if (SP.boat) t = o && o !== Net.name && !Towers.side(o) ? `${o}'s ${nm}` : `<kbd>F</kbd> ${a.rider ? 'Get aboard as a passenger' : a.sp === 'rowboat' ? 'Take the oars' : 'Take the helm'} · ${nm}` + (e.hp < 100 ? ` · hull ${e.hp}% · <kbd>E</kbd> patch it (1 plank)` : '');
     else if (o) t = o !== Net.name ? `${o}'s ${nm}` : SP.ride ? (a.rider ? 'Someone is riding it' : `<kbd>F</kbd> Ride your ${nm}`) : `<kbd>F</kbd> Tell your ${nm} to stay or follow`;
@@ -5724,6 +5804,9 @@ function interactPrompt(c, y) {
     put(d + 0.15, t);
   }
   { const fp = Fish.prompt(c); if (fp) put(fp[0], fp[1]); }
+  if (Net.deck) { const D = Net.deck, G = SH.GALLEON;   // on a ship's deck
+    if (D.lvl === 0) { const dh = Math.hypot(D.lx - G.helm[0], D.lz - G.helm[1]); if (dh < 1.3) put(dh - 0.2, '<kbd>F</kbd> Take the wheel'); const dt = Math.hypot(D.lx - G.hatch[0], D.lz - G.hatch[1]); if (dt < 1.2) put(dt - 0.1, '<kbd>F</kbd> Go below deck'); const edge = SH.hullHalf(D.lz) - 0.35 - Math.abs(D.lx); if (edge < 0.7) put(edge + 0.3, '<kbd>F</kbd> Climb over the side'); }
+    else { const dl = Math.hypot(D.lx - G.ladder[0], D.lz - G.ladder[1]); if (dl < 1.2) put(dl - 0.1, '<kbd>F</kbd> Climb up on deck'); } }
   return best;
 }
 function gatherPrompt(c, y) {
@@ -5896,7 +5979,7 @@ function frame(now) {
     G.time += dt; if (!G.uiFocus) updateDir(dt);
     stepSleep(dt); for (const e of Net.chars.values()) if (!e.asleep) for (const n of JOINTS) e.c.prevJ[n].copy(e.c.joints[n]);
     if (Net.rHold > 0) { if (Input.keys.KeyR && !G.uiFocus && !Build.type) { Net.rHold += dt; if (Net.rHold >= 1) { setArmedLocal(!Net.armed); Net.rHold = 0; } } else Net.rHold = 0; }
-    playerActions(); predict(dt); interpolate(); Lag.mark('net');
+    playerActions(); predict(dt); interpolate(); deckPlace(); Lag.mark('net');
     for (const e of Net.chars.values()) if (!e.asleep) e.c.netUpdate(dt);
     acc += dt; let n = 0;
     while (acc >= RAG_H && n < 4) { for (const e of Net.chars.values()) if (e.c.rag && !e.c.gone && !e.asleep) e.c.rag.step(); for (const g of G.gibs) g.rag.step(); acc -= RAG_H; n++; }

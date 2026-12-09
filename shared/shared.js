@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 57;
+  const PROTOCOL = 58;
   const INV_SIZE = 24;
   const HALF = 500;           // the mainland is 1000 x 1000 m
   const SEA = 1000, ZMAX = HALF + SEA;   // the southern sea runs from the mainland's south coast (z = 500) to z = 1500
@@ -568,6 +568,7 @@
     log_pallet: { name: 'Log Pallet', needs: { plank: 4, branch: 4 }, r: 0.95, h: 0.4, store: { only: ['log'], cap: 12 }, desc: 'Stack up to 12 logs. F with a log in your arms puts it down here.' },
     rock_box: { name: 'Box of Rocks', needs: { plank: 5 }, r: 0.5, h: 0.6, store: { only: ['stone', 'clay', 'flint', 'coal', 'obsidian'].concat(Object.values(ORES).filter(o => o.bar).map(o => o.item)), cap: 100 }, desc: 'Holds stone, clay, ore, coal, flint and obsidian.' },
     rowboat: { name: 'Rowboat', needs: { plank: 16, log: 2, fiber: 6 }, r: 0.8, h: 0.8, boat: true, desc: 'A small wooden boat with oars. Build it on water by the shore: once finished, F gets in. WASD rows, Shift pulls harder (costs stamina), F gets out. Narrow enough for the rivers.' },
+    galleon: { name: 'Galleon', needs: { log: 40, plank: 220, iron_bar: 24, fiber: 140 }, r: 4.5, h: 9, boat: true, desc: 'A three-masted ship with a walkable deck, a wheel to steer by, and a lower deck with four bunks and three chests. Slow to turn, fast in open water and very tough. Needs deep water: build it off the coast or beside a dock. Bring materials over many trips.' },
     sailboat: { name: 'Sailboat', needs: { plank: 40, log: 6, fiber: 30, iron_bar: 2 }, r: 1.2, h: 3.2, boat: true, desc: 'A single-masted boat, much faster than a rowboat, with room for a friend. Build it on open water by the shore. WASD steers, Shift sets full sail. Fits the wider rivers.' },
     dock: { name: 'Dock', needs: { log: 4, plank: 14 }, r: 1.2, h: 0.6, piece: 'dock', desc: 'A plank pier from the shore out over the water, for boarding boats. Place it with the land end on the bank; any angle (wheel or R turns it).' },
     wagon: { name: 'Wagon', needs: { plank: 14, log: 2, iron_bar: 2 }, r: 0.95, h: 1.1, store: { stacks: 16 }, wagon: true, desc: 'A four-wheeled cart that holds 16 stacks and opens like an unlocked chest. Press F at its tongue to pull it by hand (you walk slower), or ride a horse up to the tongue and press F to hitch it. F at the tongue on foot unhitches it. Can be built anywhere.' },
@@ -854,6 +855,7 @@
   /* boats: how they handle. draft = how deep the hull sits (they can't go where the water is shallower); seats are spots aboard, the first one steers */
   const BOATS = {
     rowboat: { name: 'Rowboat', hp: 160, r: 0.75, len: 3.2, beam: 1.2, draft: 0.32, walk: 2.1, run: 3.5, back: -0.9, turn: 1.7, acc: 1.5, dec: 1.2, seats: [[0, -0.45], [0, 0.6]] },
+    galleon: { name: 'Galleon', hp: 1500, r: 2.3, len: 16, beam: 4.8, draft: 1.5, walk: 3.4, run: 8.8, back: -0.6, turn: 0.42, acc: 0.4, dec: 0.3, seats: [[0, -5.9]], deck: true },
     sailboat: { name: 'Sailboat', hp: 320, r: 1.1, len: 5.6, beam: 2.0, draft: 0.5, walk: 3.0, run: 6.8, back: -0.8, turn: 1.0, acc: 0.9, dec: 0.6, seats: [[0, -1.9], [-0.45, 0.2], [0.45, 0.2]] }
   };
   /* the open sea: driftwood, barrels and creatures drift up out of sight around anyone out on the water; the farther south, the more dangerous.
@@ -873,6 +875,23 @@
   const SEA_BARREL = t => ({ coins: { silver_coin: [3, 10 + Math.round(t * 20), 1], gold_coin: [1, 2 + Math.round(t * 6), 0.25 + t * 0.6] }, always: [['essence_i' + Math.min(5, 1 + Math.floor(t * 5)), 1, 1, 0.08 + t * 0.2]], rolls: [2, 3 + Math.round(t * 2)],
     pool: [['plank', 2, 5, 3], ['fiber', 3, 6, 3], ['driftwood', 2, 4, 2], ['iron_ore', 1, 3 + Math.round(t * 3), 2], ['copper_ore', 1, 3, 1.5], ['tin_ore', 1, 3, 1.5], ['coal', 1, 3, 1.5], ['carrot_seed', 1, 3, 1], ['wheat_seed', 1, 3, 1], ['onion_seed', 1, 2, 0.8], ['feather', 2, 5, 1], ['arrow_feather', 2, 6, 1], ['arrow_iron', 1, 4, 0.3 + t], ['iron_bar', 1, 1, 0.15 + t * 0.4], ['bandage', 1, 1, 0.15], ['bread', 1, 1, 0.2]] });
   const SEA_REMAINS = { shark: { always: [['shark_meat', 2, 4, 1]], coins: {} }, whale: { always: [['whale_meat', 6, 10, 1]], coins: {} }, leviathan: { always: [['whale_meat', 4, 8, 1], ['essence_i5', 2, 3, 1], ['essence_i4', 1, 3, 1]], coins: { gold_coin: [40, 90, 1] } } };
+  /* the galleon's decks, in the ship's own frame: x to the side, z toward the bow; heights are above the waterline */
+  const GALLEON = {
+    deck: [2.0, 0.08], helm: [0, -5.9], wheel: [0, -5.35], hatch: [0, 0.9], ladder: [0, 1.7],
+    masts: [[0, 4.2, 0.34], [0, -0.9, 0.36], [0, -4.4, 0.3]],
+    beds: [[-1.35, -3.9, 0], [1.35, -3.9, Math.PI], [-1.35, -1.6, 0], [1.35, -1.6, Math.PI]],
+    chests: [[-1.4, 3.0, Math.PI / 2], [1.4, 3.0, -Math.PI / 2], [0, -5.7, 0]]
+  };
+  function hullHalf(z) { if (z > 8 || z < -8) return 0; if (z > 2) return 2.4 * Math.sqrt(Math.max(0, 1 - ((z - 2) / 6) ** 2)); if (z < -5) return 2.4 - 0.45 * (-5 - z) / 3; return 2.4; }
+  function deckFree(lvl, x, z, r) {
+    r = r || 0.3; const G = GALLEON;
+    if (lvl === 0) { if (z < -7.6 || z > 7.3 || Math.abs(x) > hullHalf(z) - 0.35 - r * 0.5) return false; for (const [mx, mz, mr] of G.masts) if (Math.hypot(x - mx, z - mz) < mr + r) return false; if (Math.hypot(x - G.wheel[0], z - G.wheel[1]) < 0.35 + r) return false; return true; }
+    if (z < -6.6 || z > 5.2 || Math.abs(x) > hullHalf(z) - 0.55 - r * 0.5) return false;
+    for (const [mx, mz, mr] of G.masts) if (Math.hypot(x - mx, z - mz) < mr + r) return false;
+    for (const [bx, bz] of G.beds) if (Math.abs(x - bx) < 0.48 + r && Math.abs(z - bz) < 1.05 + r) return false;
+    for (const [cx, cz, cr] of G.chests) { const w = Math.abs(Math.sin(cr)) > 0.5 ? [0.32, 0.5] : [0.5, 0.32]; if (Math.abs(x - cx) < w[0] + r && Math.abs(z - cz) < w[1] + r) return false; }
+    return true;
+  }
   for (const [k, B] of Object.entries(BOATS)) SPECIES[k] = { name: B.name, hp: B.hp, r: B.r, h: 0.9, walk: 0, run: 0, flee: 0, boat: true };
   function boatStep(s, mx, mz, run, dt, B) {   // like riding: the boat turns toward where you steer and speeds up; backing water is slow
     const il = Math.hypot(mx, mz); let target = 0;
@@ -881,7 +900,7 @@
     return [Math.sin(s.yaw) * s.spd, Math.cos(s.yaw) * s.spd];
   }
   // can a boat's hull sit here? (deep enough under its bow, middle and stern)
-  function boatFits(B, x, z, yaw) { const fx = Math.sin(yaw), fz = Math.cos(yaw), L = B.len * 0.42; for (const k of [-L, 0, L]) if (waterDepth(x + fx * k, z + fz * k) < B.draft) return false; return inWorld(x, z, 3); }
+  function boatFits(B, x, z, yaw) { const fx = Math.sin(yaw), fz = Math.cos(yaw), L = B.len * 0.42; for (const k of [-L, 0, L]) if (waterDepth(x + fx * k, z + fz * k) < B.draft) return false; if (B.beam > 3) for (const k of [-L * 0.5, L * 0.3]) for (const sd of [-1, 1]) if (waterDepth(x + fx * k + fz * sd * B.beam * 0.42, z + fz * k - fx * sd * B.beam * 0.42) < B.draft * 0.6) return false; return inWorld(x, z, 3); }
   const angW = a => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
   /* one riding step: state {yaw, spd}; mx,mz world-space input; returns velocity */
   function rideStep(s, mx, mz, run, dt) {
@@ -1666,7 +1685,7 @@
   /* ability slots: Z, then the race's two (X, T), then Y and U once Discipline stars open them; Z, Y and U hold skills from your stars */
   function abilSlots(p) { const r = RACES[(p && p.race) || 'human'] || RACES.human, sl = (p && p.slots) || []; const n = p ? starState(p).slots : 1; return [sl[0] || null, r.abil[0] || null, r.abil[1] || null, n > 1 ? sl[1] || null : null, n > 2 ? sl[2] || null : null]; }
   const DOCK = { len: 8, top: WL + 0.62, base: WL - 2.5 };
-  const SHARED = { SEA_BARREL, SEA_REMAINS, FISH, FISHING, BOATS, boatStep, boatFits, DOCK, genSea, SEA, ZMAX, inWorld, clampWX, clampWZ, seabed, PREFABS, prefabPlan, prefabFrame, prefabLevel, LIGHTS, BREED, PENS, PEN_MEAT, quarterTurn, penBoxes, penYardPt, animalTitle, youngScale, GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, starAttrs, VENDOR_GOODS, PEDDLE, metalText, METAL_ARMOR, metalArmor, METAL_ARMS, metalArm, isKnife, UPKEEP_GOLD, UPKEEP_DECAY, upkeepPay, upkeepHours, UPKEEP_SEC, UPKEEP_STASH, STASH_ITEMS, stashCap, TOWERS, towerRot, towerLadder, towerBoxes, floorTopAt, PAL, palPath, palEnds, palAttach, edgeFloors, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { GALLEON, hullHalf, deckFree, SEA_BARREL, SEA_REMAINS, FISH, FISHING, BOATS, boatStep, boatFits, DOCK, genSea, SEA, ZMAX, inWorld, clampWX, clampWZ, seabed, PREFABS, prefabPlan, prefabFrame, prefabLevel, LIGHTS, BREED, PENS, PEN_MEAT, quarterTurn, penBoxes, penYardPt, animalTitle, youngScale, GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, starAttrs, VENDOR_GOODS, PEDDLE, metalText, METAL_ARMOR, metalArmor, METAL_ARMS, metalArm, isKnife, UPKEEP_GOLD, UPKEEP_DECAY, upkeepPay, upkeepHours, UPKEEP_SEC, UPKEEP_STASH, STASH_ITEMS, stashCap, TOWERS, towerRot, towerLadder, towerBoxes, floorTopAt, PAL, palPath, palEnds, palAttach, edgeFloors, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

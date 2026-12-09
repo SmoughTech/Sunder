@@ -799,6 +799,9 @@ defItem('crossbow', { name: 'Crossbow', slot: 'main', cat: 'Crossbow', wtype: 'x
 defItem('arbalest', { name: 'Arbalest', slot: 'main', cat: 'Heavy crossbow', wtype: 'xbow', twoH: true, dmg: 90, reload: 7.0, vel: 64, big: true, desc: 'Brutal bolts, very long reload (7 s). Needs bolts.' });
 defItem('flintlock_pistol', { name: 'Flintlock Pistol', slot: 'main', cat: 'Firearm', wtype: 'gun', dmg: 70, reload: 7.5, vel: 95, desc: 'Click to fire one heavy iron ball. Reloading with the ramrod takes 7.5 s. Needs iron balls.' });
 defItem('flintlock_rifle', { name: 'Flintlock Rifle', slot: 'main', cat: 'Firearm', wtype: 'gun', twoH: true, dmg: 125, reload: 11, vel: 130, desc: 'Very accurate, very deadly. Reloading takes 11 s. Needs iron balls.' });
+for (let t = 1; t <= 5; t++) { const WN = ['Rough', 'Fine', 'Tempered', 'Masterwork', 'Mythic'][t - 1], RN = ['Faint', 'Lesser', 'Greater', 'Grand', 'Mythic'][t - 1], rar = ['', 'common', 'uncommon', 'rare', 'epic', 'legendary'][t];
+  defItem('whetstone_' + t, { name: WN + ' Whetstone', slot: null, cat: 'Whetstone · ' + rar, desc: `Stand at an anvil and drag this onto a weapon. It leaves the weapon with one bonus picked by chance: more damage, faster attacks, heavier blows, stronger spells, or better attributes. Tier ${t} of 5: the higher the tier, the stronger the bonus. Using another replaces the bonus with a new roll.` });
+  defItem('rune_' + t, { name: RN + ' Enchantment Rune', slot: null, cat: 'Rune · ' + rar, desc: `Stand at an anvil and drag this onto a piece of armour or a cape. It leaves it with one bonus picked by chance: health, toughness, speed, stamina, healing, insight, or better attributes. Tier ${t} of 5: the higher the tier, the stronger the bonus. Using another replaces the bonus with a new roll.` }); }
 defItem('undead_essence', { name: 'Undead Essence', slot: null, cat: 'Resource', desc: 'Black, gritty powder that clings to the risen dead. It smells of sulfur and grave dirt.' });
 for (let t = 1; t <= 5; t++) { const R = ['I', 'II', 'III', 'IV', 'V'][t - 1];
   defItem('essence_c' + t, { name: 'Corporeal Essence ' + R, slot: null, cat: 'Essence', desc: `A warm, heavy drop of life force, tier ${R}. Creatures leave these when they die; tougher ones leave higher tiers. Combine with an Incorporeal Essence ${R} to make a Portal Key ${R}.` });
@@ -1354,6 +1357,8 @@ function resourceModel(id) {
     g.add(mk(cyl(0.02, 0.014, 0.014, 8), gold, 0, 0.11, 0)); const gem = mk(new THREE.OctahedronGeometry(0.021, 0), gemM, 0, 0.128, 0); gem.scale.set(1, 0.8, 1); gem.rotation.y = 0.4; g.add(gem);
     for (let k = 0; k < 4; k++) { const a = k / 4 * 6.283 + 0.78, c = mk(cyl(0.003, 0.004, 0.022, 4), gold, Math.cos(a) * 0.017, 0.122, Math.sin(a) * 0.017); c.rotation.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35); g.add(c); }
     if (tier >= 3) for (const sd of [-1, 1]) { const sg = mk(new THREE.OctahedronGeometry(0.008, 0), gemM, sd * 0.03, 0.098, 0); g.add(sg); } }
+  else if (/^whetstone_\d$/.test(id)) { const t = +id.slice(-1), col = [0, 0x8a8a84, 0x7a9a7a, 0x6a8ab8, 0x9a7ac8, 0xd8a040][t]; const b = mk(box(0.16, 0.035, 0.06), mat(col, { rough: 0.75 }), 0, 0.02, 0); g.add(b); g.add(mk(box(0.162, 0.012, 0.062), mat(0x3a3a3a, { rough: 0.9 }), 0, 0.006, 0)); if (t >= 3) g.add(mk(box(0.1, 0.004, 0.012), new THREE.MeshBasicMaterial({ color: [0, 0, 0, 0x9ad0ff, 0xd0a0ff, 0xffe08a][t] }), 0, 0.039, 0)); }
+  else if (/^rune_\d$/.test(id)) { const t = +id.slice(-1), col = [0, 0xc8c8c0, 0x7ad07a, 0x6aa8ff, 0xc07aff, 0xffb040][t]; const st = mk(cyl(0.055, 0.06, 0.03, 7), mat(0x5a5a62, { rough: 0.85 }), 0, 0.018, 0); g.add(st); const gm = new THREE.MeshBasicMaterial({ color: col }); g.add(mk(box(0.012, 0.004, 0.07), gm, 0, 0.035, 0)); const a1 = mk(box(0.012, 0.004, 0.04), gm, 0.016, 0.035, -0.012); a1.rotation.y = 0.8; g.add(a1); const a2 = mk(box(0.012, 0.004, 0.03), gm, -0.014, 0.035, 0.012); a2.rotation.y = -0.8; g.add(a2); }
   else if (/^essence_[ci]\d$/.test(id)) { const inc = id[8] === 'i', t = +id.slice(-1), col = inc ? [0, 0xbfe8ff, 0x8ad8ff, 0x6ab0ff, 0x9a7aff, 0xe0a0ff][t] : [0, 0xffb070, 0xff8a40, 0xff5a3a, 0xe03a5a, 0xffd040][t];
     const o = mk(sph(0.055, 10), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.8, transparent: inc, opacity: inc ? 0.7 : 1, roughness: 0.3 }), 0, 0.06, 0); g.add(o); if (inc) for (let i = 0; i < 3; i++) g.add(mk(sph(0.02, 6), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.5 }), Math.cos(i * 2.1) * 0.07, 0.08 + i * 0.02, Math.sin(i * 2.1) * 0.07)); }
   else if (id.startsWith('portal_key_')) { const t = +id.slice(-1), col = [0, 0x9a7aff, 0xa86aff, 0xc05ae8, 0xe04ab8, 0xff3a6a][t]; const m = mat(0x8a7a5a, { metal: 0.8, rough: 0.35 }); const b = mk(cyl(0.012, 0.012, 0.18, 6), m, 0, 0.02, 0); b.rotation.z = Math.PI / 2; g.add(b); const r = mk(new THREE.TorusGeometry(0.04, 0.01, 6, 14), m, -0.11, 0.02, 0); r.rotation.x = Math.PI / 2; g.add(r);
@@ -4184,7 +4189,7 @@ const Items = {
     const floats = !d.wreck && d.rest && d.y < SH.WL + 0.1 && GH(d.x, d.z) < SH.WL - 0.15;
     if (!it && d.rest && !floats && !d.st && !d.chest && !d.purse && !d.wood && d.dl === undefined && Litter.types.has(d.type)) { const idx = Litter.add(d.type); if (idx > 0) { it = { id: d.id, type: d.type, obj: new THREE.Object3D(), tx: d.x, ty: d.y, tz: d.z, lit: idx }; this.map.set(d.id, it); } }
     if (!it) { const obj = d.wreck ? wreckModel(d.wreck, SH.WL - d.y) : d.st ? stuckAmmoModel(d.type, d.st) : this.model(d.chest ? 'chest' : d.barrel ? 'sea_barrel' : d.remains ? 'sea_remains' : d.purse ? 'purse' : d.type === 'log' && d.wood ? 'log_' + d.wood : d.type); if (d.st) obj.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(obj); it = { id: d.id, type: d.type, obj, tx: d.x, ty: d.y, tz: d.z }; this.map.set(d.id, it); obj.position.set(d.x, d.y, d.z); }
-    it.tx = d.x; it.ty = d.y; it.tz = d.z; it.rest = !!d.rest; if (floats && it.lit == null) { it.float = 1; Items.floats.add(it); } else if (it.float) { it.float = 0; Items.floats.delete(it); } it.wreck = d.wreck || null; it.owner = d.owner; it.ry = d.ry || 0; it.full = d.full || 0; if (d.inv) it.inv = d.inv; it.chest = !!d.chest; it.label = d.label; it.crime = !!d.crime; it.purse = !!d.purse; if (UI.lootOpen) UI.renderLoot();
+    it.tx = d.x; it.ty = d.y; it.tz = d.z; it.rest = !!d.rest; if (floats && it.lit == null) { it.float = 1; Items.floats.add(it); } else if (it.float) { it.float = 0; Items.floats.delete(it); } it.wreck = d.wreck || null; it.owner = d.owner; it.ry = d.ry || 0; it.full = d.full || 0; it.enn = d.enn || null; if (d.inv) it.inv = d.inv; it.chest = !!d.chest; it.label = d.label; it.crime = !!d.crime; it.purse = !!d.purse; if (UI.lootOpen) UI.renderLoot();
     if (d.type === 'bag' && d.dl !== undefined) {
       it.expire = performance.now() / 1000 + d.dl; it.life = d.dt || 300;
       if (!it.ring) { it.ringCv = document.createElement('canvas'); it.ringCv.width = it.ringCv.height = 64; it.ring = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(it.ringCv), transparent: true, depthWrite: false })); it.ring.scale.set(0.42, 0.42, 0.42); it.ring.renderOrder = 4; scene.add(it.ring); it.ringQ = -1; }
@@ -4601,6 +4606,7 @@ function onEvent(e) {
     case 'mine': { const p = new V3(e.x, GH(e.x, e.z) + 0.6, e.z); SFX.clink(p); sparks(p, e.ore ? 12 : 6); for (let i = 0; i < 8; i++) FXS.spawn(p, rand(-2, 2), rand(0.5, 3), rand(-2, 2), 0xb0aca4, rand(0.3, 0.6), 9); break; }
     case 'bash': { const s = Structs.map.get(e.id); const p = new V3(e.x, GH(e.x, e.z) + 1, e.z); SFX.thud(p, false); for (let i = 0; i < 8; i++) FXB.spawn(p, rand(-1.2, 1.2), rand(0.2, 1.2), rand(-1.2, 1.2), 0x6a5a40, rand(0.3, 0.6), 1); if (s) { s.shakeT = 0.25; (Structs.shaking = Structs.shaking || new Set()).add(s); } const a = Net.chars.get(e.a); if (a && a.c.attackPose) a.c.attackPose(); break; }
     case 'blood': { if (e.on) { SFX.noise({ dur: 4, f: 120, f2: 60, q: 0.6, v: 0.5, a: 0.8 }); G.shake = Math.max(G.shake, 0.25); } break; }
+    case 'ench': { const p = new V3(e.x, GH(e.x, e.z) + 1.0, e.z), col = [0, 0xc8c8c0, 0x7ad07a, 0x6aa8ff, 0xc07aff, 0xffb040][e.t] || 0xffffff; for (let i = 0; i < 26; i++) FXB.spawn(p, rand(-0.9, 0.9), rand(0.6, 2.2), rand(-0.9, 0.9), col, rand(0.5, 1.0), -1.2); if (SFX.noise) SFX.noise({ dur: 0.5, f: 900, f2: 2600, q: 3, v: 0.18, type: 'bandpass', pos: p }); break; }
     case 'thud': { const p = new V3(e.x, GH(e.x, e.z) + 0.5, e.z); SFX.thud(p, !!e.big); if (e.big) { G.shake = Math.max(G.shake, 0.3); for (let i = 0; i < 30; i++) FXB.spawn(p, rand(-2, 2), rand(0, 1), rand(-2, 2), 0x6a5a40, rand(0.5, 1), 1); } else if (e.rock) SFX.clink(p); break; }
     case 'tree': Trees.update(e.tr); break;
     case 'tadd': if (Chunks.has(e.tr.x, e.tr.z)) Trees.add(e.tr); break;
@@ -6464,7 +6470,7 @@ const UI = {
       this.handleDrop(dr, document.elementFromPoint(e.clientX, e.clientY));
     });
     panel.addEventListener('dblclick', e => { const cell = e.target.closest('.cell'), slot = e.target.closest('.slot'); const cs = cell && Net.you.inv[+cell.dataset.idx]; if (cs && cs.id === 'bandage') send({ t: 'inv', op: 'bandage' }); else if (cs && SH.ITEMS[cs.id] && SH.ITEMS[cs.id].kind === 'key') send({ t: 'inv', op: 'usekey', idx: +cell.dataset.idx }); else if (cs && ITEMS[cs.id] && ITEMS[cs.id].food) send({ t: 'inv', op: 'eat', idx: +cell.dataset.idx }); else if (cs && SH.ITEMS[cs.id] && SH.ITEMS[cs.id].tree) send({ t: 'inv', op: 'plant', idx: +cell.dataset.idx }); else if (cs) send({ t: 'inv', op: 'equip', idx: +cell.dataset.idx }); else if (slot) send({ t: 'inv', op: 'unequip', slot: slot.dataset.slot }); });
-    panel.addEventListener('mouseover', e => { if (!Net.you) return; const cell = e.target.closest('.cell'), slot = e.target.closest('.slot'); const s = cell ? Net.you.inv[+cell.dataset.idx] : null; const id = s ? s.id : slot ? Net.you.equip[slot.dataset.slot] : null; const hk = id ? id + (cell ? '#' + cell.dataset.idx : '') : null; if (hk !== this.hoverKey) { this.hoverKey = hk; this.tip(id, s); } });
+    panel.addEventListener('mouseover', e => { if (!Net.you) return; const cell = e.target.closest('.cell'), slot = e.target.closest('.slot'); const s = cell ? Net.you.inv[+cell.dataset.idx] : null; const id = s ? s.id : slot ? Net.you.equip[slot.dataset.slot] : null; const inst = s || (slot && Net.you.eqx && Net.you.eqx[slot.dataset.slot]) || null, hk = id ? id + (cell ? '#' + cell.dataset.idx : '') + (inst && inst.en ? inst.en.k + inst.en.t : '') : null; if (hk !== this.hoverKey) { this.hoverKey = hk; this.tip(id, inst); } });
     $('invClose').onclick = () => this.toggleInv(false);
     $('inv').addEventListener('pointerdown', e => { if (e.target.id === 'inv' && !this.drag) this.toggleInv(false); });
     $('inv').addEventListener('contextmenu', e => e.preventDefault());
@@ -6473,8 +6479,8 @@ const UI = {
     $('storeClose').onclick = () => this.closeStore();
     const kindOf = () => { const s = Structs.map.get(this.storeId); return !s ? '' : s.type === 'claim_tower' ? 'tower' : SH.PENS[s.type] ? 'pen' : 'store'; };
     const move = (op, item, one) => { const k = kindOf(); if (!k) return; if (k === 'store') send({ t: 'store', id: this.storeId, op, item, n: one ? 1 : 0 }); else send({ t: k, id: this.storeId, op: op === 'take' ? 'get' : 'put', item, n: one ? 1 : 9999 }); };
-    $('storeIn').addEventListener('click', e => { const r = e.target.closest('[data-take]'); if (r && this.storeId) move('take', r.dataset.take, e.shiftKey); });
-    $('storeMine').addEventListener('click', e => { const r = e.target.closest('[data-put]'); if (r && this.storeId) move('put', r.dataset.put, e.shiftKey); });
+    $('storeIn').addEventListener('click', e => { const x = e.target.closest('[data-takex]'); if (x && this.storeId) return send({ t: 'store', id: this.storeId, op: 'takex', i: +x.dataset.takex }); const r = e.target.closest('[data-take]'); if (r && this.storeId) move('take', r.dataset.take, e.shiftKey); });
+    $('storeMine').addEventListener('click', e => { const x = e.target.closest('[data-putx]'); if (x && this.storeId) return send({ t: 'store', id: this.storeId, op: 'putx', idx: +x.dataset.putx }); const r = e.target.closest('[data-put]'); if (r && this.storeId) move('put', r.dataset.put, e.shiftKey); });
     $('storeInfo').addEventListener('click', e => { if (!this.storeId) return; const o = e.target.closest('[data-out]'), b = e.target.closest('[data-pen]');
       if (o) send({ t: 'pen', id: this.storeId, op: 'out', i: +o.dataset.out }); else if (b) send({ t: kindOf(), id: this.storeId, op: b.dataset.pen }); });
     $('storeTakeAll').onclick = () => { if (!this.storeId) return; const k = kindOf(); if (k === 'store') return send({ t: 'store', id: this.storeId, op: 'takeall' }); document.querySelectorAll('#storeIn [data-take]').forEach(r => send({ t: k, id: this.storeId, op: 'get', item: r.dataset.take, n: 9999 })); };
@@ -6633,15 +6639,16 @@ const UI = {
     if (s.type === 'claim_tower') return this.renderTowerStore(s); if (SH.PENS[s.type]) return this.renderPenStore(s); this.closeStoreX();
     const B = SH.BUILDS[s.type], inv = s.inv || {}, n = Object.values(inv).reduce((a, q) => a + q, 0), nm = id => (ITEMS[id] || { name: id }).name;
     $('storeTitle').textContent = B.name.toUpperCase() + `  ${SH.storeUsed(B, s.inv || {})}/${SH.storeCap(B)}${B.store.stacks ? ' stacks' : ''}`;
-    $('storeIn').hset = Object.keys(inv).length ? Object.entries(inv).map(([id, q]) => `<div class="lrow" data-take="${id}"><img src="${icon(id)}" alt=""><span>${nm(id)}</span><span class="n">×${q}</span></div>`).join('') : '<div class="lhint" style="border:0">Empty</div>';
+    const xi = s.xi || [], xrow = (q, i) => `<div class="lrow" data-takex="${i}"><img src="${icon(q.id)}" alt=""><span${q.en ? ` style="color:${SH.ENCH_COL[q.en.t]}"` : ''}>${escH(q.en ? SH.enchName(q.id, q.en) : nm(q.id))}${q.en ? ` <small style="opacity:.75">${escH(q.en.desc)}</small>` : ''}${q.inv && q.inv.length ? ` <small style="opacity:.75">holds ${q.inv.length}</small>` : ''}</span><span class="n">×1</span></div>`;
+    $('storeIn').hset = Object.keys(inv).length || xi.length ? Object.entries(inv).map(([id, q]) => `<div class="lrow" data-take="${id}"><img src="${icon(id)}" alt=""><span>${nm(id)}</span><span class="n">×${q}</span></div>`).join('') + xi.map(xrow).join('') : '<div class="lhint" style="border:0">Empty</div>';
     const allow = id => !B.store.only || B.store.only.includes(id); const g = this.invGrid(allow); $('storeMine').hset = g.h; $('storeFree').textContent = (B.store.only ? '· holds ' + B.store.only.map(nm).join(', ').toLowerCase() : '· ' + g.free);
     const pm = $('storePerm'); pm.classList.toggle('hidden', s.owner !== Net.name); pm.value = s.perm || (B.store.perm ? 'me' : 'all');
   },
   /* your 24 slots as a small grid under a container; put(id) says whether a slot can go in */
   invGrid(put) {
     const y = Net.you; if (!y) return { h: '', free: '' }; const nm = id => (ITEMS[id] || { name: id }).name; let h = '', used = 0;
-    for (let i = 0; i < y.inv.length; i++) { const q = y.inv[i]; if (!q) { h += '<div class="pc"></div>'; continue; } used++; const ok = put && put(q.id);
-      h += `<div class="pc ${put ? (ok ? 'put' : 'no') : ''}" ${ok ? `data-put="${q.id}"` : ''} title="${escH(nm(q.id))}${q.n > 1 ? ' ×' + q.n : ''}"><img src="${icon(q.id)}" alt="">${q.n > 1 ? `<i>${q.n}</i>` : ''}</div>`; }
+    for (let i = 0; i < y.inv.length; i++) { const q = y.inv[i]; if (!q) { h += '<div class="pc"></div>'; continue; } used++; const ok = put && put(q.id), whole = !!(q.en || (q.inv && q.inv.length));
+      h += `<div class="pc ${put ? (ok ? 'put' : 'no') : ''}" ${whole && q.en ? `style="box-shadow:inset 0 0 0 2px ${SH.ENCH_COL[q.en.t]}"` : ''} ${ok ? (whole ? `data-putx="${i}"` : `data-put="${q.id}"`) : ''} title="${escH(nm(q.id))}${q.n > 1 ? ' ×' + q.n : ''}"><img src="${icon(q.id)}" alt="">${q.n > 1 ? `<i>${q.n}</i>` : ''}</div>`; }
     if (y.carry && y.carry.type === 'log') { const ok = put && put('log'); h += `<div class="pc ${put ? (ok ? 'put' : 'no') : ''}" ${ok ? 'data-put="log"' : ''} title="Log (carried)"><img src="${icon('log')}" alt="">${y.carry.n > 1 ? `<i>${y.carry.n}</i>` : ''}</div>`; }
     return { h, free: `${y.inv.length - used} free` };
   },
@@ -6730,6 +6737,7 @@ const UI = {
     const slotEl = el && el.closest('.slot'), cellEl = el && el.closest('.cell'), dollEl = el && el.closest('#dollWrap'), inPanel = el && el.closest('#invPanel'); const d = ITEMS[dr.id] || {};
     if (slotEl || dollEl) {
       if (dr.src.type !== 'cell') return;
+      if (SH.enchKind(dr.id)) { const sl = slotEl && slotEl.dataset.slot, tid = sl && Net.you.equip[sl]; if (tid && SH.enchFits(dr.id, tid)) send({ t: 'inv', op: 'enhance', from: dr.src.idx, slot: sl }); else feed(SH.enchKind(dr.id) === 'whetstone' ? 'Drag a whetstone onto a weapon, at an anvil' : 'Drag a rune onto a piece of armour or a cape, at an anvil', 'info'); return; }
       if (!d.slot) { feed(`${d.name || dr.id} can't be equipped`, 'info'); return; }
       if (slotEl && slotEl.dataset.slot !== d.slot && SH.DOUBLE_SLOTS[slotEl.dataset.slot] !== d.slot) { feed(`${d.name} goes in the ${d.slot === 'main' ? 'main hand' : d.slot === 'off' ? 'off hand' : d.slot} slot`, 'info'); return; }
       send(Object.assign({ t: 'inv', op: 'equip', idx: dr.src.idx }, slotEl ? { slot: slotEl.dataset.slot } : {}));
@@ -6745,19 +6753,21 @@ const UI = {
   tip(id, inst) {
     const t = $('tip'); if (!id) { t.innerHTML = 'Hover an item to see its stats.'; return; }
     const d = ITEMS[id] || { name: id }; let s = [];
-    if (inst && inst.inv && inst.inv.length) s.push(`Holds <b>${inst.inv.reduce((a, q) => a + (q.n || 1), 0)}</b> things: ` + inst.inv.slice(0, 6).map(q => (q.n > 1 ? q.n + ' ' : '') + ((ITEMS[q.id] || {}).name || q.id)).join(', ') + (inst.inv.length > 6 ? ' and more' : ''));
+    const en = inst && inst.en;
     if (d.wtype === 'melee') s = [`Damage <b>${d.dmg}</b>`, `Speed <b>${d.speed}</b>`, `Reach <b>${d.reach}m</b>`, `Type <b>${d.kind}</b>`, d.twoH ? '<b>Two-handed</b>' : 'One-handed'];
     if (d.food) s.push(`Restores <b>${d.food}</b> health`, 'Double-click to eat'); if (SH.ITEMS[id] && SH.ITEMS[id].cook) s.push('Cook on a campfire'); if (d.ring) s.push(`<b>${SH.describeRing(d.ring)}</b>`, 'Wear it in the ring slot'); if (SH.ITEMS[id] && SH.ITEMS[id].buff) s.push(`Buff: <b>${SH.describeBuff(SH.ITEMS[id].buff)}</b>`);
     if (d.armor) for (const k in d.armor) s.push(`${k[0].toUpperCase() + k.slice(1)} armor <b>+${Math.round(d.armor[k] * 100)}%</b>`);
+    if (en) s.unshift(`<b style="color:${SH.ENCH_COL[en.t]}">${SH.ENCH_RARITY[en.t]} · ${en.desc}</b>`);
+    if (inst && inst.inv && inst.inv.length) s.push(`Holds <b>${inst.inv.reduce((a, q) => a + (q.n || 1), 0)}</b> things: ` + inst.inv.slice(0, 6).map(q => (q.n > 1 ? q.n + ' ' : '') + ((ITEMS[q.id] || {}).name || q.id)).join(', ') + (inst.inv.length > 6 ? ' and more' : ''));
     const esc = v => String(v).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-    t.innerHTML = `<div class="n">${esc(d.name)}</div><div class="c">${esc(d.cat || '')}</div><div class="s">${s.map(x => `<span>${x}</span>`).join('')}</div>${d.desc ? `<div style="margin-top:6px">${esc(d.desc)}</div>` : ''}`;
+    t.innerHTML = `<div class="n"${en ? ` style="color:${SH.ENCH_COL[en.t]}"` : ''}>${esc(en ? SH.enchName(id, en) : d.name)}</div><div class="c">${esc(d.cat || '')}</div><div class="s">${s.map(x => `<span>${x}</span>`).join('')}</div>${d.desc ? `<div style="margin-top:6px">${esc(d.desc)}</div>` : ''}`;
   },
   refresh() {
     const y = Net.you; if (!y) return; if (this.storeId) setTimeout(() => this.storeId && this.renderStore(), 0);
     { const g = $('grid'); while (g.children.length < y.inv.length) { const d = document.createElement('div'); d.className = 'cell' + (g.children.length >= INV_N ? ' packed' : ''); d.dataset.idx = g.children.length; g.appendChild(d); } while (g.children.length > Math.max(INV_N, y.inv.length)) g.lastChild.remove(); }   // a pack adds rows
-    document.querySelectorAll('.cell').forEach(el => { const s = y.inv[+el.dataset.idx]; el.innerHTML = s ? `<img src="${icon(s.id)}" alt="">${s.n > 1 ? `<span class="cnt">${s.n}</span>` : ''}` : ''; el.classList.toggle('filled', !!s); });
+    document.querySelectorAll('.cell').forEach(el => { const s = y.inv[+el.dataset.idx]; el.innerHTML = s ? `<img src="${icon(s.id)}" alt="">${s.n > 1 ? `<span class="cnt">${s.n}</span>` : ''}${s.inv && s.inv.length ? `<span class="cnt" style="left:3px;right:auto;color:#d8c8a0">${s.inv.length}▣</span>` : ''}` : ''; el.classList.toggle('filled', !!s); el.style.boxShadow = s && s.en ? `inset 0 0 0 2px ${SH.ENCH_COL[s.en.t]}` : ''; });
     { const cen = !!(me() && me().race === 'centaur'); $('doll').classList.toggle('centaur', cen); document.querySelector('.slot[data-slot="chest"] span').textContent = cen ? 'Torso' : 'Body'; document.querySelector('.slot[data-slot="legs"] span').textContent = cen ? 'Front legs' : 'Legs'; }
-    document.querySelectorAll('.slot').forEach(el => { const id = y.equip[el.dataset.slot]; const lbl = el.querySelector('span').outerHTML; el.innerHTML = (id ? `<img src="${icon(id)}" alt="">` : '') + lbl; el.classList.toggle('filled', !!id); });
+    document.querySelectorAll('.slot').forEach(el => { const id = y.equip[el.dataset.slot]; const lbl = el.querySelector('span').outerHTML; el.innerHTML = (id ? `<img src="${icon(id)}" alt="">` : '') + lbl; el.classList.toggle('filled', !!id); const en = id && y.eqx && y.eqx[el.dataset.slot] && y.eqx[el.dataset.slot].en; el.style.boxShadow = en ? `inset 0 0 0 2px ${SH.ENCH_COL[en.t]}` : ''; });
     const c = me(); if (c) { const a = c.armor || { head: 0, torso: 0, arms: 0, legs: 0 }; $('armorSum').innerHTML = ['head', 'torso', 'arms', 'legs'].map(k => `<span>${k} <b>${Math.round(a[k] * 100)}%</b></span>`).join(''); }
     const d = y.equip.main ? ITEMS[y.equip.main] : null; $('wicon').src = d ? icon(d.id) : ''; $('wicon').style.visibility = d ? 'visible' : 'hidden';
     $('wname').textContent = d ? d.name : 'Bare hands';
@@ -6916,7 +6926,7 @@ function gatherPrompt(c, y) {
   if (it) {
     if (it.type === 'log') return y.carry && !(y.carry.type === 'log' && y.carry.n < 2) ? (y.carry.type === 'log' ? 'You can carry 2 logs at most' : 'Drop what you carry first (G)') : `<kbd>E</kbd> Pick up ${y.carry ? 'a second log' : 'log'}`;
     if (it.type.startsWith('carcass_')) { const nm = ITEMS[it.type].name.replace(' Carcass', '').toLowerCase(); return UI.hasKnife() ? `<kbd>E</kbd> Butcher the ${nm}` : SH.ITEMS[it.type].heavy ? `Dead ${nm}: you need a knife to butcher it` : `<kbd>E</kbd> Pick up the ${nm} (a knife lets you butcher it here)`; }
-    return `<kbd>E</kbd> Pick up ${(ITEMS[it.type] || { name: it.type }).name}` + (it.full ? ` (${it.full} thing${it.full > 1 ? 's' : ''} inside)` : '') + (UI.promptPile ? ' · double-tap <kbd>E</kbd> takes all' : '');
+    return `<kbd>E</kbd> Pick up ${it.enn || (ITEMS[it.type] || { name: it.type }).name}` + (it.full ? ` (${it.full} thing${it.full > 1 ? 's' : ''} inside)` : '') + (UI.promptPile ? ' · double-tap <kbd>E</kbd> takes all' : '');
   }
   const cands = [];
   const pl = Plants.nearest(c.pos.x, c.pos.z, 1.6); if (pl) cands.push({ d: Math.hypot(pl.x - c.pos.x, pl.z - c.pos.z), t: `<kbd>E</kbd> ${SH.PLANTS[pl.type].verb}` });

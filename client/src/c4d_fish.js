@@ -71,10 +71,10 @@ const Fish = {
         g.rotation.set(Math.sin(t * 18 + f.ph) * 0.15, f.h, flip, 'YXZ'); f.tail.rotation.y = Math.sin(t * 22 + f.ph) * 0.7; continue;
       }
       if (f.st === 1) {   // fighting on a line: at the surface, rolling and thrashing
-        g.position.set(f.x, SH.WL - 0.04 + Math.abs(Math.sin(t * 9 + f.ph)) * 0.05, f.z); g.rotation.set(Math.sin(t * 7) * 0.3, f.h + Math.sin(t * 13 + f.ph) * 0.35, Math.sin(t * 11 + f.ph) * 0.6, 'YXZ'); f.tail.rotation.y = Math.sin(t * 26) * 0.8;
+        g.position.set(f.x, SH.WL - 0.04 + Math.abs(Math.sin(t * 9 + f.ph)) * 0.05 + Sea.h(f.x, f.z), f.z); g.rotation.set(Math.sin(t * 7) * 0.3, f.h + Math.sin(t * 13 + f.ph) * 0.35, Math.sin(t * 11 + f.ph) * 0.6, 'YXZ'); f.tail.rotation.y = Math.sin(t * 26) * 0.8;
         if (Math.random() < dt * 3) FXS.spawn(new V3(f.x, SH.WL + 0.03, f.z), rand(-0.8, 0.8), rand(0.8, 2), rand(-0.8, 0.8), 0xcfe8f4, rand(0.3, 0.5), 6); continue;
       }
-      f.ph += dt * (3 + f.spd * 6); g.position.set(f.x, f.y + f.rise + Math.sin(f.ph * 0.3) * 0.02, f.z); g.rotation.set(0, f.h + Math.sin(f.ph) * 0.06, 0); f.tail.rotation.y = Math.sin(f.ph) * (0.25 + Math.min(0.4, f.spd * 0.15));
+      f.ph += dt * (3 + f.spd * 6); g.position.set(f.x, f.y + f.rise + Math.sin(f.ph * 0.3) * 0.02 + Sea.h(f.x, f.z) * 0.7, f.z); g.rotation.set(0, f.h + Math.sin(f.ph) * 0.06, 0); f.tail.rotation.y = Math.sin(f.ph) * (0.25 + Math.min(0.4, f.spd * 0.15));
     }
     const T = _fT, P = _fP, M = _fM;
     for (const ln of this.lines.values()) {
@@ -85,12 +85,12 @@ const Fish = {
         P.set(ln.fly.from.x + (ln.fly.tx - ln.fly.from.x) * u, ln.fly.from.y + (SH.WL - ln.fly.from.y) * u + Math.sin(u * Math.PI) * (0.8 + d * 0.12), ln.fly.from.z + (ln.fly.tz - ln.fly.from.z) * u); sag = 0;
       } else if (ln.st === 3) { const f = this.map.get(ln.fish); P.set(f ? f.g.position.x : ln.x, SH.WL + 0.02, f ? f.g.position.z : ln.z); sag = 0.15 * (1 - Math.min(1, ln.ten * 1.6)); }
       else { ln.nib = Math.max(0, ln.nib - dt); const dip = ln.bite ? -0.09 - Math.abs(Math.sin(t * 20)) * 0.04 : ln.nib > 0 ? -Math.sin(ln.nib / 0.3 * Math.PI) * 0.06 : Math.sin(t * 2.2 + ln.cid) * 0.012; P.set(ln.x, SH.WL + dip, ln.z); sag = 0.35; }
-      ln.bob.visible = ln.st !== 3; ln.bob.position.copy(P); if (ln.bite) ln.bob.rotation.z = Math.sin(t * 25) * 0.4; else ln.bob.rotation.z = 0;
+      if (ln.st !== 0 || !(ln.fly && ln.fly.t < ln.fly.dur)) P.y += Sea.h(P.x, P.z); ln.bob.visible = ln.st !== 3; ln.bob.position.copy(P); if (ln.bite) ln.bob.rotation.z = Math.sin(t * 25) * 0.4; else ln.bob.rotation.z = 0;
       const d = T.distanceTo(P), arr = ln.geo.attributes.position.array; M.lerpVectors(T, P, 0.5); M.y -= sag * Math.min(2.5, d * 0.12) * (ln.st === 3 ? 1 : 1);
       for (let i = 0; i <= 16; i++) { const u = i / 16, a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u; arr[i * 3] = a * T.x + b * M.x + c * P.x; arr[i * 3 + 1] = Math.max(SH.WL - 0.1, a * T.y + b * M.y + c * P.y); arr[i * 3 + 2] = a * T.z + b * M.z + c * P.z; }
       ln.geo.attributes.position.needsUpdate = true; ln.mesh.material.color.setHex(ln.st === 3 && ln.ten > 0.7 ? 0xffb0a0 : 0xe8e8e0);
     }
-    for (const it of Items.floats) { const o = it.obj, k = it.id % 7; o.position.y = it.ty + Math.sin(t * 1.3 + k) * 0.05; o.rotation.x = Math.sin(t * 0.9 + k) * 0.08; o.rotation.z = Math.sin(t * 1.1 + k * 2) * 0.08; }
+    for (const it of Items.floats) { const o = it.obj, k = it.id % 7; o.position.y = it.ty + Math.sin(t * 1.3 + k) * 0.05 + Sea.h(o.position.x, o.position.z); o.rotation.x = Math.sin(t * 0.9 + k) * 0.08; o.rotation.z = Math.sin(t * 1.1 + k * 2) * 0.08; }
     this.hudUpdate(dt);
   },
   hudUpdate(dt) {

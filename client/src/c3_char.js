@@ -339,7 +339,7 @@ class Character {
     const f = _pf.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)), r = _pr.set(-f.z, 0, f.x);
     const speed = Math.hypot(this.vel.x, this.vel.z);
     this.phase += dt * (2 + speed * 2.2);
-    const gk = dt > 0 ? 1 - Math.exp(-dt * 14) : 1, gT = this.groundY || 0; this.gyS += (gT - this.gyS) * gk; if (Math.abs(gT - this.gyS) > 1.6) this.gyS = gT; const G0 = this.gyS;
+    const gk = dt > 0 ? 1 - Math.exp(-dt * 14) : 1, gT = (this.groundY || 0) + (this.waveY || 0); this.gyS += (gT - this.gyS) * gk; if (Math.abs(gT - this.gyS) > 1.6) this.gyS = gT; const G0 = this.gyS;
     if (this.horse) this.stepHorse(dt);
     const GR = this.grab && this.alive && this.state === 'active' ? this.grabPose(f, r, G0) : null;
     const CE = !GR && this.horse && (this.state === 'active' || this.state === 'getup' || this.state === 'kd' || this.state === 'down') ? this.centaurPose(f) : null;

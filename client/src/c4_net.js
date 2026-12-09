@@ -33,7 +33,7 @@ const World = {
     if (this.seed === seed) return; this.seed = seed;
     for (const o of this.objs) { scene.remove(o); if (o.geometry) o.geometry.dispose(); } this.objs = [];
     for (const ch of this.chunks.values()) this.dropChunk(ch); this.chunks.clear();
-    const T = SH.genTerrain(seed); SH.setTerrain(T); const E = T.E;
+    const T = SH.genTerrain(seed); SH.setTerrain(T); const E = T.E; setTimeout(() => Sea.build(), 0);
     if (!this.groundMat) { this.groundMat = new THREE.MeshStandardMaterial({ map: detailTexture(), vertexColors: true, roughness: 1 }); const tg = new THREE.ConeGeometry(0.05, 0.28, 3); tg.translate(0, 0.14, 0); this.tuftGeo = tg; }
     this.biomeCols = SH.BIOMES.map(b => [new THREE.Color(b.ground), new THREE.Color(b.ground2)]);
     const water = new THREE.Mesh(new THREE.PlaneGeometry(E * 2, E + SH.ZMAX + 34), new THREE.MeshStandardMaterial({ color: 0x2d5f7c, transparent: true, opacity: 0.74, roughness: 0.15, metalness: 0.05, depthWrite: false }));
@@ -441,7 +441,7 @@ function applyRow(e, r, isMe) {
     if (st === 'dead' && c.alive) c.die(); if (r[15] >= 0 && r[15] < 0.2 && c.bite < 0) c.bite = r[15];
     return;
   }
-  c.setHidden(!!(r[14] & 1024)); c.sleeping = !!(r[14] & 64); if (!isMe) c.swimming = !!(r[14] & 256); { const me2 = r[22] ? Net.chars.get(r[22]) : null; c.mountC = me2 && me2.c.beast ? me2.c : me2 && me2.c.horse ? me2.c.horse : null; }
+  c.setHidden(!!(r[14] & 1024)); c.sleeping = !!(r[14] & 64); if (!isMe) { c.swimming = !!(r[14] & 256); e.dk = r[23] ? { id: r[23], lx: r[24], lz: r[25] } : null; } { const me2 = r[22] ? Net.chars.get(r[22]) : null; c.mountC = me2 && me2.c.beast ? me2.c : me2 && me2.c.horse ? me2.c.horse : null; }
   c.vel.set(r[4], 0, r[5]);
   if (!isMe || st !== 'active' || c.state !== 'active') { c.pos.set(r[1], 0, r[2]); }
   if (!isMe) { c.yaw = r[3]; c.faceYaw = r[3]; c.aim.set(r[1] + Math.sin(r[3]) * 6, 1.25 + (r[16] || 0), r[2] + Math.cos(r[3]) * 6); }

@@ -4,7 +4,7 @@ function spawnPickup() { } function onPlayerDeath() { } function fireProjectile(
 
 /* ================= SETTINGS, MENU, HOTBAR ================= */
 const Settings = {
-  d: { av: 3, master: 80, fx: 50, steps: 35, music: 2, amb: 8, scale: 100, res: '1600x900', dir: 'mouse', nums: 'mine' },
+  d: { av: 3, water: 'full', master: 80, fx: 50, steps: 35, music: 2, amb: 8, scale: 100, res: '1600x900', dir: 'mouse', nums: 'mine' },
   load() { try { const sv = JSON.parse(localStorage.getItem('sunder.settings') || '{}'); if (!(sv.av >= 3)) { delete sv.master; delete sv.fx; delete sv.music; delete sv.amb; delete sv.steps; sv.av = 3; } Object.assign(this.d, sv); } catch (e) { } this.apply(); this.applyRes(); this.save(); },
   save() { try { localStorage.setItem('sunder.settings', JSON.stringify(this.d)); } catch (e) { } },
   apply() {
@@ -27,6 +27,7 @@ const Menu = {
     const dn = () => { $('dirNote').textContent = D.dir === 'keys' ? 'The movement key you hold when you click picks the swing: W overhead, S thrust, A left, D right. Arrow keys still work.' : 'Flick the mouse left, right, up or down before you click. Arrow keys also work.'; };
     $('sDir').value = D.dir; dn(); $('sDir').onchange = () => { D.dir = $('sDir').value; Settings.save(); dn(); };
     $('sNums').value = D.nums; $('sNums').onchange = () => { D.nums = $('sNums').value; Settings.save(); };
+    $('sWater').value = D.water || 'full'; $('sWater').onchange = () => { D.water = $('sWater').value; Settings.save(); Sea.apply(); };
     { const hp = document.querySelector('#helpPanel .help'); if (hp) { hp.dataset.keys = hp.innerHTML; Keys.build(); } }
     this.renderKeys(); $('mKeysReset').onclick = () => { Keys.reset(); this.renderKeys(); };
     $('mKeys').addEventListener('click', e => { const b = e.target.closest('[data-bind]'); if (!b) return; b.textContent = 'Press a key… (Esc cancels)'; b.classList.add('wait');
@@ -935,7 +936,7 @@ function frame(now) {
     G.time += dt; if (!G.uiFocus) updateDir(dt);
     stepSleep(dt); for (const e of Net.chars.values()) if (!e.asleep) for (const n of JOINTS) e.c.prevJ[n].copy(e.c.joints[n]);
     if (Net.rHold > 0) { if (Input.keys.KeyR && !G.uiFocus && !Build.type) { Net.rHold += dt; if (Net.rHold >= 1) { setArmedLocal(!Net.armed); Net.rHold = 0; } } else Net.rHold = 0; }
-    playerActions(); predict(dt); interpolate(); deckPlace(); Lag.mark('net');
+    playerActions(); predict(dt); interpolate(); deckPlace(); Sea.ride(); Lag.mark('net');
     for (const e of Net.chars.values()) if (!e.asleep) e.c.netUpdate(dt);
     acc += dt; let n = 0;
     while (acc >= RAG_H && n < 4) { for (const e of Net.chars.values()) if (e.c.rag && !e.c.gone && !e.asleep) e.c.rag.step(); for (const g of G.gibs) g.rag.step(); acc -= RAG_H; n++; }
@@ -957,7 +958,7 @@ function frame(now) {
       if (c.charging > 0.3 && c.weaponObj && Math.random() < 0.3) FXS.spawn(_sfx.copy(c.joints.haR).addScaledVector(c.bladeDir, c.reach * 0.9), rand(-0.3, 0.3), rand(0, 0.6), rand(-0.3, 0.3), 0xffe0a0, 0.25);
     }
     for (const g of G.gibs) g.sync(); Fish.update(dt); Lag.mark('bodies');
-    h = applyDayNight(); MoonGlint.update(dt); Lights.update(); Lag.mark('lights');
+    h = applyDayNight(); Sea.update(); MoonGlint.update(dt); Lights.update(); Lag.mark('lights');
   }
   flashT = Math.max(0, flashT - dt * 1.5); $('flash').style.opacity = flashT;
   updateCamera(dt); updateHUD(dt, h); Lag.mark('hud');

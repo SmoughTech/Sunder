@@ -63,6 +63,10 @@ const PRESETS = {
   orc_marauder: () => ({ hp: 150, team: 'bandit', race: 'orc', name: 'Orc Marauder', equip: { main: pick(['axe', 'spear', 'execaxe', 'mace']), chest: pick(['jerkin', 'chainmail']), legs: 'pants_leather', feet: 'boots' }, skill: 0.55, windup: 0.6, aggr: 1.5 }),
   ash_cultist: () => ({ hp: 120, team: 'bandit', race: 'undead', name: 'Ash Cultist', equip: { main: 'wand_fire', chest: 'robe', head: 'hood', feet: 'sandals' }, skill: 0.65 }),
   ash_knight: () => ({ hp: 230, team: 'bandit', race: 'undead', name: 'Cinder Knight', equip: { main: pick(['greatsword', 'execaxe', 'warhammer']), chest: 'plate', head: 'helm_iron', legs: 'greaves', feet: 'sabatons', hands: 'gauntlets', back: 'cape_red' }, skill: 0.8, windup: 0.55 }),
+  // the pirates of the fortress isle
+  pirate: () => ({ hp: 110, team: 'bandit', name: pick(['Pirate Cutthroat', 'Pirate Deckhand', 'Pirate Buccaneer']), equip: { main: pick(['cutlass', 'cutlass', 'dagger', 'axe']), chest: pick(['tunic_red', 'tunic_grey', 'tunic_blue', 'jerkin']), head: pick(['bandana', 'bandana', null]), legs: pick(['trousers', 'trousers_dark']), feet: Math.random() < 0.5 ? 'boots' : null }, skill: 0.55, windup: 0.58, aggr: 1.5 }),
+  pirate_gunner: () => ({ hp: 90, team: 'bandit', name: 'Pirate Gunner', equip: { main: pick(['flintlock_pistol', 'flintlock_rifle']), chest: pick(['tunic_red', 'jerkin']), head: 'bandana', legs: 'trousers_dark', feet: 'boots' }, skill: 0.55 }),
+  pirate_captain: () => ({ hp: 460, team: 'bandit', name: 'Pirate Captain', equip: { main: 'cutlass', chest: 'pirate_coat', head: 'tricorne', legs: 'trousers_dark', feet: 'boots', back: 'cape_red' }, skill: 0.8, windup: 0.5, aggr: 1.4 }),
   knight: () => ({ hp: 160, team: 'bandit', equip: { main: 'greatsword', chest: 'plate', head: 'helm_iron', legs: 'greaves', feet: 'sabatons', hands: 'gauntlets', back: 'cape_red' }, skill: 0.75, windup: 0.58 })
 };
 
@@ -110,7 +114,7 @@ function start(opts = {}) {
       const g = S.genSea(W.seed); for (const t of g.trees) { delete t.isle; addTree(Object.assign(t, { id: newId(), st: 'stand' })); } for (const r of g.rocks) { delete r.isle; addRock(Object.assign(r, { id: newId() })); }
       for (const it of g.items) spawnItem(it.type, it.x, 0.3, it.z, 0, 0, 0, null, true, true); for (const p of g.plants) { const q = { id: newId(), type: p.type, x: p.x, z: p.z, ripe: true, regrowAt: 0 }; W.plants.set(q.id, q); } CHI = null;
       W.rockGoal = (W.rockGoal || 0) + g.rocks.length; W.seaV = 1; log(`the southern sea: ${g.trees.length} trees, ${g.rocks.length} rocks and ${g.plants.length} plants on the islands`); }
-    addTownColliders(); W.pois = S.genPOIs(W.seed).map(p => Object.assign(p, { state: 'empty', bossId: 0, mobs: [], respawnAt: 0 }));
+    addTownColliders(); setupPirateFort(); W.pois = S.genPOIs(W.seed).map(p => Object.assign(p, { state: 'empty', bossId: 0, mobs: [], respawnAt: 0 }));
     for (const p of W.pois) { for (const t of [...W.trees.values()]) if (Math.hypot(t.x - p.x, t.z - p.z) < 9) W.trees.delete(t.id); for (const r of [...W.rocks.values()]) if (Math.hypot(r.x - p.x, r.z - p.z) < 6) W.rocks.delete(r.id); }
     // clear anything left inside the walls by older worlds
     const walled = (x, z, pad) => S.settlementAt(x, z, pad) !== null;
@@ -1002,11 +1006,33 @@ function start(opts = {}) {
       W.structs.delete(st.id); ev({ k: 'sgone', id: st.id }); for (const [n, id] of Object.entries(W.beds)) if (id === st.id) delete W.beds[n]; }
   }
   const deckSave = c => { if (!c.deck) return undefined; const b = W.chars.get(c.deck.id); return b && b.key ? { key: b.key, lvl: c.deck.lvl, lx: r2(c.deck.lx), lz: r2(c.deck.lz) } : undefined; };
+  /* ---------------- the pirate fortress ----------------
+     Its gun towers fire on anyone coming by sea while the pirates hold it; clear the waves and the captain and the guns fall silent until they return */
+  let PFORT = null; const towerCd = [0, 0, 0, 0];
+  function setupPirateFort() {
+    PFORT = S.pirateFort(W.seed); if (!PFORT) return; const F = PFORT;
+    for (const b of F.boxes) gridAdd(Object.assign({ ob: 'box' }, b));
+    const inFort = (x, z, pad) => (Math.abs(x - F.x) < F.H + 2 + pad && Math.abs(z - F.z) < F.H + 2 + pad) || (Math.abs(x - F.x) < 2.5 + pad && z < F.gate[1] + 1 && z > F.pier[2] - 1) || (Math.abs(x - F.ship.x) < 3 + pad && Math.abs(z - F.ship.z) < 8.5 + pad);
+    for (const t of [...W.trees.values()]) if (inFort(t.x, t.z, 1)) W.trees.delete(t.id); for (const r of [...W.rocks.values()]) if (inFort(r.x, r.z, 0.5)) W.rocks.delete(r.id); for (const p of [...W.plants.values()]) if (inFort(p.x, p.z, 0)) W.plants.delete(p.id);
+  }
+  function pirateGuns(dt) {
+    const F = PFORT; if (!F) return; const poi = (W.pois || []).find(p => p.type === 'pirate'); if (!poi || poi.state === 'open' || poi.state === 'cool') return;
+    for (let i = 0; i < F.towers.length; i++) { towerCd[i] -= dt; if (towerCd[i] > 0) continue; towerCd[i] = rand(3.2, 4.6);
+      const [tx, tz, ty] = F.towers[i]; let best = null, bd = 62;
+      for (const c of charsNear(tx, tz, 62)) { if (!c.alive || c.state === 'dead') continue; const boat = isBoat(c) && (c.rider || [...W.chars.values()].some(p => p.deck && p.deck.id === c.id)); const swim = c.kind === 'player' && c.swim;
+        if (!boat && !swim) continue; if (Math.abs(c.x - F.x) < F.H + 3 && Math.abs(c.z - F.z) < F.H + 3) continue; const d = Math.hypot(c.x - tx, c.z - tz); if (d < bd) { bd = d; best = c; } }
+      if (!best) continue; const sp = 34, tof = bd / sp * 1.1, ax = best.x + (best.vx || 0) * tof + rand(-1.2, 1.2), az = best.z + (best.vz || 0) * tof + rand(-1.2, 1.2);
+      const o = { x: tx, y: ty + 0.7, z: tz }, dir = ballistic(o, { x: ax, y: S.WL + 0.6, z: az }, sp, 9.8);
+      const p = { id: newId(), type: 'cannon', owner: null, x: o.x, y: o.y, z: o.z, vx: dir.x * sp, vy: dir.y * sp, vz: dir.z * sp, g: 9.8, dmg: 45, life: 5 }; projs.push(p);
+      ev({ k: 'proj', id: p.id, type: 'cannon', o: 0, x: r2(p.x), y: r2(p.y), z: r2(p.z), vx: r2(p.vx), vy: r2(p.vy), vz: r2(p.vz), g: 9.8 }); ev({ k: 'cannon', x: r2(tx), y: r2(ty + 0.7), z: r2(tz) });
+      for (const pl of playersNear(best.x, best.z, 20)) pl.msg('Cannon fire from the pirate fortress!', 'bad', 'cannon');
+    }
+  }
   function stepProjectiles(dt) {
     for (let i = projs.length - 1; i >= 0; i--) {
       const p = projs[i]; const p0 = { x: p.x, y: p.y, z: p.z };
       p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.life -= dt; const p1 = { x: p.x, y: p.y, z: p.z };
-      const R = p.type === 'ball' ? 0.32 : p.type === 'fire' ? 0.42 : p.type === 'ice' ? 0.36 : p.type === 'boulder' ? 0.7 : p.type === 'spark' ? 0.45 : 0.3; let hit = null, hd = 1e9;
+      const R = p.type === 'cannon' ? 0.5 : p.type === 'ball' ? 0.32 : p.type === 'fire' ? 0.42 : p.type === 'ice' ? 0.36 : p.type === 'boulder' ? 0.7 : p.type === 'spark' ? 0.45 : 0.3; let hit = null, hd = 1e9;
       for (const c of W.chars.values()) {
         if (c === p.owner || !c.alive || c.state === 'kd' || c.state === 'down' || (p.owner && (c.id === p.owner.mount || c.id === p.owner.rider))) continue; if (Math.abs(c.x - p.x) > 4 || Math.abs(c.z - p.z) > 4) continue;
         const cy = c.y + (c.mount ? HORSE.saddle - 0.35 : 0), top = c.sp ? SPECIES[c.sp].h + 0.15 : 1.75;
@@ -1040,6 +1066,7 @@ function start(opts = {}) {
       if (p.type !== 'ball' && c.kind === 'player' && c.alive) { (c.arrows = c.arrows || []).push({ pid: p.id, ammo: p.ammo || null, seg }); if (c.arrows.length > 12) c.arrows.shift(); c.youDirty = true; c.msg(`${p.type === 'bolt' ? 'A bolt' : 'An arrow'} is stuck in you. Press P to pull it out.`, 'bad', 'arrowin'); }
       else if (p.ammo && S.AMMO[p.ammo].keep && Math.random() < S.AMMO[p.ammo].keep * 0.6) spawnItem(p.ammo, c.x + rand(-0.4, 0.4), 0.3, c.z + rand(-0.4, 0.4), rand(-0.5, 0.5), 1, rand(-0.5, 0.5));
     } else if (p.type === 'fire') { ev({ k: 'phit', id: p.id, gone: 1 }); explosion(q.x, q.y, q.z, 1.8, 26, p.owner, true); }
+    else if (p.type === 'cannon') { ev({ k: 'phit', id: p.id, gone: 1 }); ev({ k: 'thud', x: r2(q.x), z: r2(q.z), big: 1 }); ev({ k: 'splash', x: r2(q.x), z: r2(q.z), big: 1 }); hurt(c, null, { dmg: isBoat(c) ? 45 : p.dmg, kind: 'blunt', dism: 0.3, knock: isBoat(c) ? 0 : 8, dx, dz, seg: 'torso' }); if (c.alive && !c.sp && !c.deck && !c.mount) knockDown(c, dx, dz, 5); }
     else if (p.type === 'boulder') { ev({ k: 'phit', id: p.id, gone: 1 }); ev({ k: 'thud', x: r2(q.x), z: r2(q.z), big: 1 }); if (c.roll && c.roll.t > ROLL.i0 && c.roll.t < ROLL.i1) return; hurt(c, p.owner, { dmg: p.dmg, kind: 'blunt', dism: 0, knock: 9, dx, dz, seg: 'torso' }); if (c.alive) knockDown(c, dx, dz, 6); }
     else if (p.type === 'spark') { ev({ k: 'phit', id: p.id, gone: 1 }); ev({ k: 'zap', pts: [[r2(q.x), r2(q.y + 0.6), r2(q.z)], [r2(q.x), r2(q.y), r2(q.z)]] }); hurt(c, p.owner, { dmg: p.dmg, kind: 'blunt', dism: 0, knock: 2, dx, dz, seg: 'torso' }); }
     else {
@@ -1048,6 +1075,7 @@ function start(opts = {}) {
     }
   }
   function projHitWorld(p) {
+    if (p.type === 'cannon' && !(p.wet || (p.y <= S.WL + 0.05 && S.terrainH(p.x, p.z) < S.WL))) { ev({ k: 'phit', id: p.id, gone: 1 }); ev({ k: 'thud', x: r2(p.x), z: r2(p.z), big: 1 }); ev({ k: 'mine', x: r2(p.x), z: r2(p.z) }); return; }
     if (fishes.size && (p.type === 'arrow' || p.type === 'bolt' || p.type === 'ball') && fishShot(p)) { ev({ k: 'phit', id: p.id, gone: 1 }); return; }
     if (p.wet || (p.y <= S.WL + 0.05 && S.terrainH(p.x, p.z) < S.WL)) { ev({ k: 'phit', id: p.id, gone: 1 }); ev({ k: 'splash', x: r2(p.x), z: r2(p.z) }); if (p.type === 'fire') explosion(p.x, S.WL + 0.3, p.z, 1.4, 12, p.owner, true); return; }
     if (p.type === 'ball') { ev({ k: 'phit', id: p.id, gone: 1 }); ev({ k: 'mine', x: r2(p.x), z: r2(p.z) }); return; }
@@ -2201,6 +2229,7 @@ function start(opts = {}) {
       if (d > 22) { c.drawing = false; return; }
       if (w.ranged === 'bow') { if (!c.drawing && this.shootT <= 0) rangedPress(c); if (c.drawing && c.drawT >= w.draw) { rangedRelease(c); this.shootT = rand(0.7, 1.8); } }
       else if (w.ranged === 'xbow') { if (c.loaded && this.shootT <= 0) { rangedPress(c); this.shootT = rand(0.5, 1.2); } }
+      else if (w.ranged === 'gun') { if (c.loaded && this.shootT <= 0) { rangedPress(c); this.shootT = rand(1.0, 2.2); } }
       else if (this.shootT <= 0) { c.wantCast = true; tryCast(c); c.wantCast = false; this.shootT = rand(1.6, 3.0); }
     }
   }
@@ -2738,7 +2767,7 @@ function start(opts = {}) {
   function campSpawn(poi, kind, a) { const x = poi.x + Math.cos(a) * rand(9, 13), z = poi.z + Math.sin(a) * rand(9, 13); const p = freeAt(x, z) !== null ? { x, z } : spawnPoint(poi.x, poi.z, 5, 12);
     const m = scaleMob(spawnNpc(kind, p.x, p.z, { post: [poi.x, poi.z, a + Math.PI], route: null })); m.ai.leash = 45; m.ai.range = 32; m.poi = poi.id; poi.mobs.push(m.id); ev({ k: 'zdust', x: r2(p.x), z: r2(p.z), rise: 1 }); return m; }
   function spawnWave(poi) {
-    poi.wave++; const C = S.CAMPS[poi.type], t = poi.tier || 1, n = Math.min(10, 2 + t + poi.wave), pool = TIER_POOL[t].concat(C.mobs, foesAt(poi.x, poi.z), foesAt(poi.x, poi.z)); const a0 = rand(0, 6.28);
+    poi.wave++; const C = S.CAMPS[poi.type], t = poi.tier || 1, n = Math.min(10, 2 + t + poi.wave), pool = C.only ? C.mobs : TIER_POOL[t].concat(C.mobs, foesAt(poi.x, poi.z), foesAt(poi.x, poi.z)); const a0 = rand(0, 6.28);
     for (let i = 0; i < n; i++) campSpawn(poi, pick(pool), a0 + i / n * Math.PI * 2);
     for (const p of playersNear(poi.x, poi.z, 50)) p.msg(`${C.name}: wave ${poi.wave} of ${campWaves(poi)} (${n})`, 'bad', 'wave');
     ev({ k: 'poi', p: poiOut(poi) });
@@ -2746,9 +2775,10 @@ function start(opts = {}) {
   function spawnBossAt(poi) {
     const C = S.CAMPS[poi.type], key = C.boss; let b;
     if (key === 'black_knight') { b = spawnNpc('knight', poi.x + 2, poi.z, null); b.name = 'The Black Knight'; b.maxHp = b.hp = 320; lookChanged(b); b.ai = new BossAI(b, poi, key); }
+    else if (key === 'pirate_captain') { b = spawnNpc('pirate_captain', poi.x, poi.z + 4, null); b.name = 'Captain ' + pick(['Blackwater', 'Redbeard', 'Saltgrave', 'Hookjaw', 'Merrow', 'Gallows']); b.maxHp = b.hp = 460; lookChanged(b); b.ai = new BossAI(b, poi, key); }
     else { const SP = SPECIES[key]; b = new Char({ kind: 'animal', name: SP.name, team: 'bandit', x: poi.x + 2, z: poi.z, hp: SP.hp, yaw: rand(-3, 3) }); b.sp = key; b.rad = SP.r; b.armed = false; b.y = S.terrainH(b.x, b.z); b.ai = new BossAI(b, poi, key); addChar(b); }
     scaleMob(b); b.poi = poi.id; poi.bossId = b.id; ev({ k: 'zdust', x: r2(b.x), z: r2(b.z), rise: 1 });
-    const a0 = rand(0, 6.28); for (let i = 0; i < 2; i++) campSpawn(poi, pick(TIER_POOL[poi.tier || 1]), a0 + i * Math.PI);
+    const a0 = rand(0, 6.28); for (let i = 0; i < 2; i++) campSpawn(poi, pick(C.only ? C.mobs : TIER_POOL[poi.tier || 1]), a0 + i * Math.PI);
     poi.state = 'boss'; for (const p of playersNear(poi.x, poi.z, 50)) p.msg(`${b.name} comes out to fight!`, 'bad', 'wave'); ev({ k: 'poi', p: poiOut(poi) });
   }
   function poiBossDied(poi, killer) {
@@ -2759,8 +2789,9 @@ function start(opts = {}) {
     // the chest's metal gets better with the camp's tier
     // low camps give ore to smelt; only the deep camps hand over a couple of finished bars of rare metal
     const metal = [['copper_ore', 'iron_ore'], ['iron_ore', 'tin_ore'], ['iron_ore', 'titanium_ore'], ['steel_bar', 'titanium_bar', 'mythril_ore'], ['mythril_bar', 'darksteel_bar', 'star_ore']][Math.min(5, t) - 1], mt = pick(metal);
-    loot.push({ id: mt, n: /_bar$/.test(mt) ? randi(1, 2) : randi(3, 5) + t }); loot.push({ id: 'gold_coin', n: randi(20, 40) * t }); if (poi.type !== 'knight') loot.push({ id: pick(['game_meat', 'venison', 'fiber']), n: randi(3, 5) });
-    const ch = spawnItem('bag', poi.x, 0.3, poi.z, 0, 0, 0, null, true); ch.inv = loot; ch.chest = true; ch.label = C.name; ch.life = CHEST_LIFE; ch.ownerName = ''; ch.owner = ''; ch.ry = 0; W.events = W.events.filter(e => !(e.k === 'item' && e.i.id === ch.id)); ev({ k: 'item', i: itemOut(ch) });
+    loot.push({ id: mt, n: /_bar$/.test(mt) ? randi(1, 2) : randi(3, 5) + t }); loot.push({ id: 'gold_coin', n: randi(20, 40) * t }); if (poi.type !== 'knight' && poi.type !== 'pirate') loot.push({ id: pick(['game_meat', 'venison', 'fiber']), n: randi(3, 5) });
+    if (poi.type === 'pirate') { loot.push({ id: 'gold_coin', n: randi(60, 140) }, { id: 'silver_coin', n: randi(40, 90) }); if (Math.random() < 0.5) loot.push({ id: 'flintlock_pistol', n: 1 }); if (Math.random() < 0.5) loot.push({ id: 'cutlass', n: 1 }); if (Math.random() < 0.35) loot.push({ id: 'pirate_coat', n: 1 }); loot.push({ id: 'iron_ball', n: randi(6, 12) }); }
+    const ch = spawnItem('bag', poi.chest ? poi.chest[0] : poi.x, 0.3, poi.chest ? poi.chest[1] : poi.z, 0, 0, 0, null, true); ch.inv = loot; ch.chest = true; ch.label = C.name; ch.life = CHEST_LIFE; ch.ownerName = ''; ch.owner = ''; ch.ry = 0; W.events = W.events.filter(e => !(e.k === 'item' && e.i.id === ch.id)); ev({ k: 'item', i: itemOut(ch) });
     nearbyMsg(poi.x, poi.z, 40, `The chest at the ${C.name.toLowerCase()} is unlocked! The camp will be quiet for ${Math.round(campCool(poi) / 60)} minutes.`, 'good');
   }
   function campClear(poi) { for (const id of poi.mobs) { const m = W.chars.get(id); if (m) removeChar(m); } const b = poi.bossId && W.chars.get(poi.bossId); if (b) removeChar(b); poi.mobs = []; poi.bossId = 0; poi.wave = 0; }
@@ -3918,7 +3949,7 @@ function start(opts = {}) {
     for (const a of W.chars.values()) { if (a.state !== 'active' || a.dorm) continue; for (const b of charsNear(a.x, a.z, 2)) { if (b.id <= a.id || b.state !== 'active' || b.dorm) continue; if (a.mount || b.mount || a.sleep || b.sleep || a.deck || b.deck) continue; const R = a.rad + b.rad; const dx = b.x - a.x, dz = b.z - a.z, d2 = dx * dx + dz * dz; if (d2 > R * R || d2 < 1e-8) continue;
       const d = Math.sqrt(d2), p = (R - d) * 0.5; a.x -= dx / d * p; a.z -= dz / d * p; b.x += dx / d * p; b.z += dz / d * p;
     } }
-    pmark('sep'); stepTrees(dt); stepItems(dt); stepStructs(dt); stepWagons(); stepProjectiles(dt); stepFish(dt); stepLines(dt); stepSea(dt); pmark('world');
+    pmark('sep'); stepTrees(dt); stepItems(dt); stepStructs(dt); stepWagons(); stepProjectiles(dt); stepFish(dt); stepLines(dt); stepSea(dt); pirateGuns(dt); pmark('world');
     if (tickN % 30 === 0) { stepPlants(); stepRocks(); stepFarms(1); stepBagLogs(); stepPens(1); }
     pmark('p30'); if (tickN % 60 === 1) { townPopulate(); stepSettlements(); if (tickN % 150 === 1) stepSigns(); stepPOIs(); stepPeddler(); stepBands(); stepZombies(); stepBlood(); stepRaces(); stepDungeons(); }
     pmark('p60'); if (tickN % 30 === 7) stepForts(1);
@@ -3989,7 +4020,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); running = false; clearTimeout(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { try { gcObs && gcObs.disconnect(); loopMon && loopMon.disable(); } catch (e) { } running = false; clearTimeout(loop); for (const cl of clients) { try { stashProfile(cl); if (cl.joined) saveCompanions(cl.name); } catch (e) { } } save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
+  return { stop, port, world: W, save, _debug: { ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 
 module.exports = { start, VERSION };

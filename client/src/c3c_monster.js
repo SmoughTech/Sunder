@@ -141,12 +141,13 @@ const Tele = {
 };
 
 /* boss camps: tents, a banner, and the chest that stays locked while the boss lives */
-const CAMP_COL = { knight: 0x2a2a30, minotaur: 0x7a2a1a, giant: 0x5a6a3a, eye: 0x4a2a6a, centaur: 0x8a6a2a };
+const CAMP_COL = { pirate: 0x16141a, knight: 0x2a2a30, minotaur: 0x7a2a1a, giant: 0x5a6a3a, eye: 0x4a2a6a, centaur: 0x8a6a2a };
 const Camps = {
   list: new Map(),
   load(pois) { for (const c of this.list.values()) scene.remove(c.g); this.list.clear(); for (const p of pois) this.set(p); },
   set(p) {
     let c = this.list.get(p.id);
+    if (!c && p.type === 'pirate') { const pf = PirateFort.build(p); if (pf) { scene.add(pf.g); c = { g: pf.g, chest: pf.chest, poi: p }; this.list.set(p.id, c); } }
     if (!c) {
       const g = new THREE.Group(); const y0 = GH(p.x, p.z); g.position.set(p.x, y0, p.z); const cloth = mat(CAMP_COL[p.type] || 0x5a4a3a, { rough: 1 }), wd = mat(0x4a3424);
       for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2 + 0.5, x = Math.cos(a) * 8, z = Math.sin(a) * 8, tent = mk(new THREE.ConeGeometry(1.6, 2.2, 4), cloth, x, GH(p.x + x, p.z + z) - y0 + 1.1, z); tent.rotation.y = a + Math.PI / 4; tent.castShadow = true; g.add(tent); }
@@ -185,5 +186,38 @@ const Camps = {
     }
     if (dirty) try { localStorage.setItem(this.seenKey, JSON.stringify(S0)); } catch (e) { }
     const el = $('waveTag'); if (near) { el.classList.remove('hidden'); el.textContent = `${near.poi.name} · tier ${near.poi.tier} · ${near.poi.state === 'boss' ? 'the boss is out!' : `wave ${near.poi.wave} of ${near.poi.waves}`}`; } else el.classList.add('hidden');
+  }
+};
+/* the pirate fortress, drawn from the same layout the server collides with: stone walls with battlements, gun towers flying black flags,
+   an open gate, the treasure vault, the pier and the pirates' black-sailed ship */
+const PirateFort = {
+  cols: [],
+  build(p) {
+    for (const o of this.cols) Col.removeBox(o); this.cols = [];
+    const F = SH.pirateFort(World.seed), g = new THREE.Group(); if (!F) return null; g.position.set(p.x, 0, p.z);
+    const stone = mat(0x8a8478, { rough: 1 }), stoneD = mat(0x6e695f, { rough: 1 }), wood = mat(0x5a4028, { rough: 0.9 }), iron = mat(0x2a2a2e, { metal: 0.6 }), black = mat(0x16141a, { rough: 1 }), bone = mat(0xe8e2d0);
+    const U = GEOS.box1 || (GEOS.box1 = new THREE.BoxGeometry(1, 1, 1)), B = (m, x, y, z, sx, sy, sz, ry) => { const o = mk(U, m, x - p.x, y, z - p.z); o.scale.set(sx, sy, sz); if (ry) o.rotation.y = ry; o.receiveShadow = true; g.add(o); return o; };
+    for (const b of F.boxes) {
+      this.cols.push(Col.addBox(b)); const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, w = b.x1 - b.x0, d = b.z1 - b.z0, y0 = b.y0 || 0, top = y0 + b.h;
+      if (b.kind === 'wall' || b.kind === 'tower') { B(b.kind === 'tower' ? stoneD : stone, cx, (y0 + top) / 2, cz, w, b.h, d);
+        const long = w > d, n = Math.floor((long ? w : d) / 1.3); for (let i = 0; i <= n; i++) { if (i % 2) continue; const t = n ? i / n : 0.5; B(stone, long ? b.x0 + 0.3 + t * (w - 0.6) : cx, top + 0.3, long ? cz : b.z0 + 0.3 + t * (d - 0.6), long ? 0.6 : w, 0.6, long ? d : 0.6); } }
+      else if (b.kind === 'eave') B(wood, cx, y0 + 0.2, cz, w + 0.6, 0.35, d + 0.6);
+      else if (b.kind === 'floor') { const tp = top; for (let z = b.z0; z < b.z1; z += 0.5) B(Math.round(z * 2) % 2 ? wood : mat(0x6a4c30, { rough: 0.9 }), cx, tp - 0.04, z + 0.25, w, 0.08, 0.47); for (let z = b.z0 + 0.3; z < b.z1; z += 2.6) for (const sx of [b.x0 + 0.15, b.x1 - 0.15]) { const ps = mk(cyl(0.13, 0.15, tp - y0 + 0.4, 7), wood, sx - p.x, (tp + y0) / 2 + 0.2, z - p.z); g.add(ps); } }
+    }
+    // the gun towers: a cannon on each, pointing out to sea, and a black flag with a skull
+    F.towers.forEach(([tx, tz, ty], i) => { const out = Math.atan2(tx - F.x, tz - F.z), cg = new THREE.Group(); cg.position.set(tx - p.x, ty, tz - p.z); cg.rotation.y = out; g.add(cg);
+      const br = mk(cyl(0.18, 0.24, 1.7, 10), iron, 0, 0.55, 0.3); br.rotation.x = Math.PI / 2 - 0.12; cg.add(br); cg.add(mk(box(0.7, 0.35, 0.9), wood, 0, 0.25, -0.1)); for (const sd of [-1, 1]) { const wh = mk(cyl(0.22, 0.22, 0.08, 10), wood, sd * 0.4, 0.22, 0); wh.rotation.z = Math.PI / 2; cg.add(wh); }
+      for (let k = 0; k < 4; k++) cg.add(mk(sph(0.1, 6), iron, -0.25 + (k % 2) * 0.18, 0.1, -0.6 - Math.floor(k / 2) * 0.18));
+      if (i % 2 === 0) { const pole = mk(cyl(0.05, 0.06, 4, 6), wood, 0, 2, -1.2); cg.add(pole); const fl = new THREE.Group(); fl.position.set(0, 3.5, -1.2); cg.add(fl); const cl = mk(box(0.02, 0.8, 1.3), black, 0, 0, -0.65); fl.add(cl); fl.add(mk(sph(0.14, 8), bone, 0.02, 0.1, -0.62)); for (const r of [0.6, -0.6]) { const b2 = mk(box(0.02, 0.05, 0.5), bone, 0.02, -0.15, -0.62); b2.rotation.x = r; fl.add(b2); } (this.flags = this.flags || []).push(cl); } });
+    // the gate: two heavy doors swung open, a beam across the top
+    const gx = F.gate[0], gz = F.gate[1], gy = F.g; B(wood, gx, gy + F.WH + 0.25, gz, 5.4, 0.5, 1.1); for (const sd of [-1, 1]) { const dr = B(wood, gx + sd * 2.6 + sd * 0.1, gy + 1.9, gz - 1.25, 0.22, 3.8, 2.4); for (const y of [0.8, 2.8]) B(iron, gx + sd * 2.7 + sd * 0.05, gy + y, gz - 1.25, 0.26, 0.12, 2.4); }
+    // the vault's iron-bound door frame and a lantern; crates, barrels and a cooking fire in the yard
+    { const [vx, vz, , vd] = F.vault; B(iron, vx, F.g + 2.6, vz - vd, 2.2, 0.2, 0.7); g.add(mk(sph(0.14, 8), mat(0xffd890, { emissive: 0xffb040 }), vx + 1.3 - p.x, F.g + 2.4, vz - vd - 0.45 - p.z)); }
+    const R = n => (Math.sin(n * 12.9898) * 43758.5453) % 1; for (let i = 0; i < 14; i++) { const a = R(i + 1) * 6.28, r = 6 + Math.abs(R(i + 7)) * 5, x = F.x + Math.cos(a) * r, z = F.z + Math.sin(a) * r; if (Math.abs(x - F.vault[0]) < 4.5 && Math.abs(z - F.vault[1]) < 3.5) continue; const crate = i % 3 === 0; if (crate) B(wood, x, F.g + 0.35, z, 0.8, 0.7, 0.8, a); else { const b = resourceModel('sea_barrel'); b.rotation.z = Math.PI / 2; b.position.set(x - p.x, F.g + 0.4, z - p.z); g.add(b); } }
+    { const fire = mk(cyl(0.6, 0.7, 0.2, 10), stoneD, -5 + F.x - p.x, F.g + 0.1, -4 + F.z - p.z); g.add(fire); g.add(mk(sph(0.3, 8), mat(0xff8030, { emissive: 0xff5010 }), -5 + F.x - p.x, F.g + 0.3, -4 + F.z - p.z)); }
+    // the pirates' ship, moored beside the pier, sails furled black
+    { const sh = new THREE.Group(), P = galleonModel(sh, c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 })); if (P.sailMat) { P.sailMat.color.setHex(0x26221e); P.sailMat.transparent = false; } sh.position.set(F.ship.x - p.x, SH.WL, F.ship.z - p.z); sh.rotation.y = Math.PI; g.add(sh); }
+    const chest = resourceModel('chest'); chest.scale.setScalar(1.3); chest.position.set(F.chest[0] - p.x, GH(F.chest[0], F.chest[1]), F.chest[1] - p.z); g.add(chest);
+    return { g, chest };
   }
 };

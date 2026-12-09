@@ -136,6 +136,7 @@ const Shots = {
     let mesh;
     if (e.type === 'arrow' || e.type === 'bolt') mesh = arrowMesh(e.type === 'bolt');
     else if (e.type === 'ball') { mesh = new THREE.Group(); mesh.add(mk(sph(0.03, 6), mat(0x2a2a2e))); const tr = mk(cyl(0.01, 0.01, 1.2, 4), new THREE.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: 0.35 })); tr.rotation.x = Math.PI / 2; tr.position.z = -0.6; mesh.add(tr); }
+    else if (e.type === 'cannon') { mesh = new THREE.Group(); mesh.add(mk(sph(0.15, 10), mat(0x1e1e22, { metal: 0.5 }))); }
     else if (e.type === 'boulder') { mesh = new THREE.Group(); const b = mk(new THREE.DodecahedronGeometry(0.55, 0), mat(0x7d7a74, { rough: 1 })); b.castShadow = true; mesh.add(b); }
     else if (e.type === 'spark') { mesh = new THREE.Group(); mesh.add(mk(sph(0.16, 10), mat(0xd0c0ff, { emissive: 0x8a6aff }))); mesh.add(glowSprite(0x9a7aff, 1.3)); }
     else if (e.type === 'fire') { mesh = new THREE.Group(); mesh.add(mk(sph(0.07, 8), mat(0xffa040, { emissive: 0xff6a1a }))); mesh.add(glowSprite(0xff7a2a, 0.55)); }

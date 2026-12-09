@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 58;
+  const PROTOCOL = 59;
   const INV_SIZE = 24;
   const HALF = 500;           // the mainland is 1000 x 1000 m
   const SEA = 1000, ZMAX = HALF + SEA;   // the southern sea runs from the mainland's south coast (z = 500) to z = 1500
@@ -208,6 +208,7 @@
     club: { dmg: 16, speed: 1.1, reach: 0.56, kind: 'blunt', dism: 0.04, knock: 6 },
     dagger: { dmg: 15, speed: 1.6, reach: 0.28, kind: 'cut', dism: 0.5, knock: 2 },
     sword: { dmg: 24, speed: 1.15, reach: 0.74, kind: 'cut', dism: 0.75, knock: 3, chop: 0.3 },
+    cutlass: { dmg: 23, speed: 1.3, reach: 0.66, kind: 'cut', dism: 0.8, knock: 3 },
     axe: { dmg: 30, speed: 0.95, reach: 0.64, kind: 'cut', dism: 1.3, knock: 4, chop: 1.6 },
     mace: { dmg: 28, speed: 1.0, reach: 0.5, kind: 'blunt', dism: 0.12, knock: 7 },
     greatsword: { dmg: 40, speed: 0.82, reach: 1.12, kind: 'cut', dism: 1.4, knock: 6, twoH: true, chop: 0.5 },
@@ -324,6 +325,8 @@
     fiber_pants: { name: 'Fiber Trousers', slot: 'legs', stack: 1, kind: 'wear', armor: { legs: 0.04 } },
     fiber_wraps: { name: 'Foot Wraps', slot: 'feet', stack: 1, kind: 'wear', armor: { legs: 0.02 } },
     straw_hat: { name: 'Straw Hat', slot: 'head', stack: 1, kind: 'wear', armor: { head: 0.02 } },
+    bandana: { name: 'Bandana', slot: 'head', stack: 1, kind: 'wear', armor: { head: 0.03 } }, tricorne: { name: "Captain's Tricorne", slot: 'head', stack: 1, kind: 'wear', armor: { head: 0.18 } },
+    cutlass: { name: 'Cutlass', slot: 'main', stack: 1, kind: 'tool' }, pirate_coat: { name: 'Pirate Coat', slot: 'chest', stack: 1, kind: 'wear', armor: { torso: 0.1, arms: 0.06 } },
     shortbow: { name: 'Short Bow', slot: 'main', stack: 1, kind: 'tool' }, longbow: { name: 'Longbow', slot: 'main', stack: 1, kind: 'tool' },
     crossbow: { name: 'Crossbow', slot: 'main', stack: 1, kind: 'tool' }, arbalest: { name: 'Arbalest', slot: 'main', stack: 1, kind: 'tool' },
     wand_fire: { name: 'Wand of Fire', slot: 'main', stack: 1, kind: 'tool' }, wand_frost: { name: 'Frost Wand', slot: 'main', stack: 1, kind: 'tool' },
@@ -816,6 +819,7 @@
   });
   /* camps: weaker guards leashed around a chest, and the boss that holds its key */
   const CAMPS = {
+    pirate: { name: 'Pirate Fortress', boss: 'pirate_captain', mobs: ['pirate', 'pirate', 'pirate', 'pirate_gunner'], drop: 'tricorne', only: true, sea: true },
     knight: { name: 'Black Knight\'s camp', boss: 'black_knight', mobs: ['bandit', 'bandit', 'bandit', 'archer'], drop: 'knight_sigil', near: true },
     minotaur: { name: 'Minotaur\'s lair', boss: 'minotaur', mobs: ['bandit', 'bandit', 'bandit', 'bandit'] },
     giant: { name: 'Giant\'s hill', boss: 'giant', mobs: ['bandit', 'archer', 'archer'] },
@@ -825,6 +829,7 @@
   /* each boss's moves: rings on the ground that fill in before they hit, and volleys of projectiles */
   const BOSS_MOVES = {
     black_knight: [{ k: 'slam', r: 3.4, t: 1.4, dmg: 26, cd: 9 }],
+    pirate_captain: [{ k: 'volley', proj: 'ball', n: 2, speed: 45, dmg: 28, spread: 0.07, cd: 6 }, { k: 'slam', r: 3.2, t: 1.1, dmg: 24, cd: 8 }, { k: 'summon', kind: 'pirate', n: 2, t: 1.0, cd: 22 }],
     warden: [{ k: 'slam', r: 3.8, t: 1.3, dmg: 24, cd: 8 }, { k: 'charge', t: 0.65, speed: 13, dur: 1.0, dmg: 24, cd: 11 }, { k: 'rings', n: 4, r: 2.4, t: 1.6, dmg: 26, cd: 13 }],
     warden1: [{ k: 'slam', r: 3.8, t: 1.3, dmg: 22, cd: 8 }, { k: 'charge', t: 0.65, speed: 13, dur: 1.0, dmg: 22, cd: 11 }, { k: 'summon', kind: 'zombie', n: 3, t: 1.2, cd: 22 }],
     warden2: [{ k: 'phase', t: 0.4, dur: 2.6, cd: 12 }, { k: 'blink', t: 0.35, cd: 8 }, { k: 'wail', r: 7, t: 0.8, cd: 14 }, { k: 'slam', r: 3.4, t: 1.2, dmg: 22, cd: 9 }],
@@ -839,6 +844,24 @@
   /* boss camps all over the map: the weaker kinds near the starter town, the worst ones far away */
   const CAMP_BAND = { knight: [0.06, 0.3, 3], centaur: [0.22, 0.6, 3], minotaur: [0.4, 0.78, 3], giant: [0.5, 0.9, 3], eye: [0.6, 1, 3] };
   /* each camp sits in the middle of a hex of its own (that hex has no watchtower and can't be built on), on dry ground well back from any water, and camps keep their distance */
+  /* the pirate fortress on its island: a square stone fort with a gun tower at each corner, a gate toward the mainland,
+     a vault at the back for the treasure, and a pier down to deep water with the pirates' ship moored alongside */
+  const PF = {};
+  function pirateFort(seed) {
+    if (PF[seed] !== undefined) return PF[seed]; const I = genIsles(seed).find(i => i.kind === 'pirate'); if (!I) return (PF[seed] = null);
+    const x = I.x, z = I.z, g = isleH(I, x, z, seed), H = 14, T = 1.0, WH = 4.2, boxes = [], B = (x0, z0, x1, z1, h, kind, y0 = g - 0.6) => { const b = { x0: x + Math.min(x0, x1), z0: z + Math.min(z0, z1), x1: x + Math.max(x0, x1), z1: z + Math.max(z0, z1), h: h + 0.6, y0, kind }; boxes.push(b); return b; };
+    B(-H, H - T / 2, H, H + T / 2, WH, 'wall'); B(-H - T / 2, -H, -H + T / 2, H, WH, 'wall'); B(H - T / 2, -H, H + T / 2, H, WH, 'wall');   // south, west and east walls
+    B(-H, -H - T / 2, -2.6, -H + T / 2, WH, 'wall'); B(2.6, -H - T / 2, H, -H + T / 2, WH, 'wall');   // the north wall with its gate
+    const towers = []; for (const sx of [-1, 1]) for (const sz of [-1, 1]) { B(sx * H - 1.8, sz * H - 1.8, sx * H + 1.8, sz * H + 1.8, 6.4, 'tower'); towers.push([x + sx * H, z + sz * H, g + 6.4]); }
+    // the vault: stone walls round the treasure, a doorway toward the yard
+    const vx = 0, vz = 8.5, vw = 3.6, vd = 2.6; B(vx - vw, vz + vd - 0.3, vx + vw, vz + vd + 0.3, 3.2, 'wall'); B(vx - vw - 0.3, vz - vd, vx - vw + 0.3, vz + vd, 3.2, 'wall'); B(vx + vw - 0.3, vz - vd, vx + vw + 0.3, vz + vd, 3.2, 'wall');
+    B(vx - vw, vz - vd - 0.3, vx - 0.9, vz - vd + 0.3, 3.2, 'wall'); B(vx + 0.9, vz - vd - 0.3, vx + vw, vz - vd + 0.3, 3.2, 'wall'); { const e = B(vx - vw - 0.3, vz - vd - 0.3, vx + vw + 0.3, vz + vd + 0.3, 0.5, 'eave', g + 3.2); e.high = true; }
+    // the pier: from the beach north of the gate out to water deep enough for a ship
+    let sz0 = -H - 2; while (sz0 > -I.r * 2 && isleH(I, x, z + sz0, seed) > WL + 0.2) sz0 -= 0.5; let sz1 = sz0; while (sz1 > -I.r * 2 - 40 && WL - Math.max(seabed(x, z + sz1, seed), isleH(I, x, z + sz1, seed)) < 2.6) sz1 -= 0.5; sz1 -= 2;
+    const top = WL + 0.62; B(-1.3, sz1, 1.3, sz0 + 1.5, top - (WL - 2.5), 'floor', WL - 2.5).h = top - (WL - 2.5);
+    const ship = { x: x + 4.6, z: z + sz1 + 7.5 }; boxes.push({ x0: ship.x - 2.3, x1: ship.x + 2.3, z0: ship.z - 7.6, z1: ship.z + 7.6, y0: WL - 2, h: 6, kind: 'hull' });
+    return (PF[seed] = { x, z, g, H, WH, isle: I.id, boxes, towers, vault: [x + vx, z + vz, vw, vd], chest: [x + vx, z + vz + 0.6], pier: [x, z + sz0 + 1.5, z + sz1], ship, gate: [x, z - H] });
+  }
   function genPOIs(seed) {
     const R = rng(seed + 991), out = [], cells = [], types = ['knight', 'minotaur', 'giant', 'eye', 'centaur'];
     for (let r = -14; r <= 14; r++) for (let q = -16; q <= 16; q++) { const c = hexCenter(q, r), key = hexKey(q, r); if (Math.abs(c.x) > HALF - 30 || Math.abs(c.z) > HALF - 30 || hexKeyAt(TC.x, TC.z) === key || FORTS.some(f => hexKeyAt(f.x, f.z) === key)) continue; cells.push({ key, x: c.x, z: c.z }); }
@@ -849,6 +872,7 @@
       for (const c of cells) { if (made >= n) break; const dg = danger(c.x, c.z); if (dg < d0 || dg > d1 || settlementAt(c.x, c.z, 60)) continue;
         if (out.some(p => p.key === c.key || Math.hypot(p.x - c.x, p.z - c.z) < (p.type === type ? (type === 'knight' ? 200 : 160) : 110))) continue; if (!dryAround(c.x, c.z)) continue;
         out.push({ id: out.length + 1, type, key: c.key, x: +c.x.toFixed(1), z: +c.z.toFixed(1), tier: tierAt(c.x, c.z) }); made++; } }
+    { const F = pirateFort(seed); if (F) out.push({ id: out.length + 1, type: 'pirate', key: hexKeyAt(F.x, F.z), x: F.x, z: F.z, tier: Math.max(4, tierAt(F.x, F.z)), chest: F.chest }); }
     return out;
   }
   const HORSE = { walk: 3.3, gallop: 8.6, back: -1.2, turn: 2.9, acc: 5, dec: 7, saddle: 1.12 };
@@ -1685,7 +1709,7 @@
   /* ability slots: Z, then the race's two (X, T), then Y and U once Discipline stars open them; Z, Y and U hold skills from your stars */
   function abilSlots(p) { const r = RACES[(p && p.race) || 'human'] || RACES.human, sl = (p && p.slots) || []; const n = p ? starState(p).slots : 1; return [sl[0] || null, r.abil[0] || null, r.abil[1] || null, n > 1 ? sl[1] || null : null, n > 2 ? sl[2] || null : null]; }
   const DOCK = { len: 8, top: WL + 0.62, base: WL - 2.5 };
-  const SHARED = { GALLEON, hullHalf, deckFree, SEA_BARREL, SEA_REMAINS, FISH, FISHING, BOATS, boatStep, boatFits, DOCK, genSea, SEA, ZMAX, inWorld, clampWX, clampWZ, seabed, PREFABS, prefabPlan, prefabFrame, prefabLevel, LIGHTS, BREED, PENS, PEN_MEAT, quarterTurn, penBoxes, penYardPt, animalTitle, youngScale, GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, starAttrs, VENDOR_GOODS, PEDDLE, metalText, METAL_ARMOR, metalArmor, METAL_ARMS, metalArm, isKnife, UPKEEP_GOLD, UPKEEP_DECAY, upkeepPay, upkeepHours, UPKEEP_SEC, UPKEEP_STASH, STASH_ITEMS, stashCap, TOWERS, towerRot, towerLadder, towerBoxes, floorTopAt, PAL, palPath, palEnds, palAttach, edgeFloors, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { pirateFort, GALLEON, hullHalf, deckFree, SEA_BARREL, SEA_REMAINS, FISH, FISHING, BOATS, boatStep, boatFits, DOCK, genSea, SEA, ZMAX, inWorld, clampWX, clampWZ, seabed, PREFABS, prefabPlan, prefabFrame, prefabLevel, LIGHTS, BREED, PENS, PEN_MEAT, quarterTurn, penBoxes, penYardPt, animalTitle, youngScale, GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, starAttrs, VENDOR_GOODS, PEDDLE, metalText, METAL_ARMOR, metalArmor, METAL_ARMS, metalArm, isKnife, UPKEEP_GOLD, UPKEEP_DECAY, upkeepPay, upkeepHours, UPKEEP_SEC, UPKEEP_STASH, STASH_ITEMS, stashCap, TOWERS, towerRot, towerLadder, towerBoxes, floorTopAt, PAL, palPath, palEnds, palAttach, edgeFloors, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

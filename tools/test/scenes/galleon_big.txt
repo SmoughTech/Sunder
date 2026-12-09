@@ -22,7 +22,11 @@ SRV: const g=srv.g; g.fv=1; const beds=[...srv.world.structs.values()].filter(s=
 @@
 SRV: const g=srv.g, hh=SH.hullHalf(SH.GALLEON.sideZ); const r='migrated fv '+g.fv+' bed '+srv.bed.lx+','+srv.bed.lz+' chest '+srv.ch.lx+','+srv.ch.lz+' slots '+JSON.stringify(srv.ch.slots); me.deck=null; const s=Math.sin(g.yaw), co=Math.cos(g.yaw), lx=hh+0.6, lz=SH.GALLEON.sideZ; me.x=g.x+lx*co+lz*s; me.z=g.z-lx*s+lz*co; me.y=SH.WL-1.2; me.swim=true; return r+' | swimming at ladder foot'
 @@
-(queueAction('jump',1), 'Space at ladder')
+'wait'
+@@
+'wait'
+@@
+(tryJump(), 'Space at ladder, swim '+Net.swim)
 @@
 'wait'
 @@

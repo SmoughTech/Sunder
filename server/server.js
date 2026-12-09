@@ -246,7 +246,7 @@ function start(opts = {}) {
       this.id = newId(); this.kind = o.kind; this.name = o.name; this.team = o.team || 'player';
       this.x = o.x; this.z = o.z; this.vx = 0; this.vz = 0; this.dx = 0; this.dz = 0; this.yaw = o.yaw || 0; this.faceYaw = this.yaw;
       this.maxHp = o.hp || 100; this.hp = this.maxHp; this.state = 'active'; this.stateT = 0; this.missing = new Set(); this.bleed = 0; this.burnT = 0;
-      this.inv = new Array(INV_SIZE).fill(null); this.equip = { head: null, chest: null, legs: null, feet: null, hands: null, back: null, main: null, off: null, chest2: null, legs2: null, ring2: null, neck: null };
+      this.inv = new Array(INV_SIZE).fill(null); this.equip = { head: null, chest: null, legs: null, feet: null, hands: null, back: null, pack: null, main: null, off: null, chest2: null, legs2: null, ring2: null, neck: null };
       Object.assign(this.equip, o.equip || {});
       this.carry = null; this.app = o.app || { skin: pick(SKINS), hair: pick(HAIRS), hairStyle: Math.floor(Math.random() * 3), beard: Math.random() < 0.3 };
       this.flagT = 0; this.c = { st: 'idle', t: 0, dur: 0, dir: 'right', bdir: 'left', bt: 0, resolved: false, held: false, charge: 0, power: 1 };
@@ -2036,11 +2036,15 @@ function start(opts = {}) {
     else { const n = all ? c.carry.n : 1; for (let i = 0; i < n; i++) spawnItem('branch', p.x + rand(-0.2, 0.2), 1.0 + i * 0.04, p.z + rand(-0.2, 0.2), Math.sin(c.yaw) * 1 + rand(-0.4, 0.4), 0.5, Math.cos(c.yaw) * 1 + rand(-0.4, 0.4)); c.carry.n -= n; if (c.carry.n <= 0) c.carry = null; }
     c.youDirty = true;
   }
+  /* your inventory is as long as your pack allows: it grows when you put one on, and comes back in when the extra places are empty */
+  function fitInv(c) { const n = S.invSizeOf(c.equip); while (c.inv.length < n) c.inv.push(null); if (c.inv.length > n) { for (let i = c.inv.length - 1; i >= n; i--) { const q = c.inv[i]; if (q) { const f = c.inv.findIndex((v, k) => !v && k < n); if (f < 0) return false; c.inv[f] = q; c.inv[i] = null; } } c.inv.length = n; } return true; }
   function equipFrom(c, idx, want) {
     const s = c.inv[idx]; if (!s) return; const d = ITEMS[s.id]; if (!d || !d.slot) return;
+    if (d.slot === 'pack') { const used = c.inv.filter(Boolean).length - (s.n === 1 ? 1 : 0) + (c.equip.pack ? 1 : 0); if (used > INV_SIZE + (S.PACKS[s.id] || 0)) return c.msg('That pack is too small for everything you are carrying. Put some things down first.', 'info', 'pack'); }
     let slot = d.slot; if (S.DOUBLE_SLOTS[want] === d.slot && S.slotOpen(c.race, want)) slot = want; else if (!want && c.equip[d.slot]) { const two = Object.keys(S.DOUBLE_SLOTS).find(k => S.DOUBLE_SLOTS[k] === d.slot && S.slotOpen(c.race, k)); if (two && !c.equip[two]) slot = two; }
     const prev = c.equip[slot]; c.equip[slot] = s.id; s.n--; if (!s.n) c.inv[idx] = null;
     if (prev) { if (!c.inv[idx]) c.inv[idx] = { id: prev, n: 1 }; else if (invAdd(c, prev, 1)) { const p = frontPos(c); spawnItem(prev, p.x, 1, p.z, 0, 1, 0); } }
+    if (d.slot === 'pack') fitInv(c);
     if (d.slot === 'main' && WEAPONS[s.id] && WEAPONS[s.id].twoH && c.equip.off) { const o = c.equip.off; c.equip.off = null; if (invAdd(c, o, 1)) { const p = frontPos(c); spawnItem(o, p.x, 1, p.z, 0, 1, 0); } }
     if (d.slot === 'off' && c.equip.main && WEAPONS[c.equip.main] && WEAPONS[c.equip.main].twoH) { const m = c.equip.main; c.equip.main = null; if (invAdd(c, m, 1)) { const p = frontPos(c); spawnItem(m, p.x, 1, p.z, 0, 1, 0); } }
     c.c.st = 'idle'; lookChanged(c);
@@ -2058,9 +2062,11 @@ function start(opts = {}) {
     else if (m.op === 'equip' && Number.isInteger(m.idx)) { equipFrom(c, m.idx, typeof m.slot === 'string' ? m.slot : null); applyRingHp(c); }
     else if (m.op === 'unequip' && Object.prototype.hasOwnProperty.call(c.equip, m.slot) && c.equip[m.slot]) { setTimeout(() => applyRingHp(c), 0);
       const id = c.equip[m.slot]; let ok = false;
+      if (m.slot === 'pack' && c.inv.filter(Boolean).length + 1 > INV_SIZE) { c.msg(`Your pack is holding too much to take off: you can carry ${INV_SIZE} things without it. Put some down first.`, 'info', 'pack'); return; }
+      if (m.slot === 'pack') m.idx = undefined;
       if (Number.isInteger(m.idx) && m.idx >= 0 && m.idx < c.inv.length && !c.inv[m.idx]) { c.inv[m.idx] = { id, n: 1 }; ok = true; } else ok = invAdd(c, id, 1) === 0;
-      if (ok) { c.equip[m.slot] = null; c.c.st = 'idle'; lookChanged(c); } else c.msg('Inventory full.', 'info');
-    } else if (m.op === 'move' && Number.isInteger(m.from) && Number.isInteger(m.to) && m.from >= 0 && m.to >= 0 && m.from < INV_SIZE && m.to < INV_SIZE) {
+      if (ok) { c.equip[m.slot] = null; c.c.st = 'idle'; lookChanged(c); if (m.slot === 'pack') fitInv(c); } else c.msg('Inventory full.', 'info');
+    } else if (m.op === 'move' && Number.isInteger(m.from) && Number.isInteger(m.to) && m.from >= 0 && m.to >= 0 && m.from < c.inv.length && m.to < c.inv.length) {
       const a = c.inv[m.from], b = c.inv[m.to];
       if (a && b && a.id === b.id && ITEMS[a.id].stack > 1) { const k = Math.min(a.n, ITEMS[a.id].stack - b.n); b.n += k; a.n -= k; if (!a.n) c.inv[m.from] = null; }
       else { c.inv[m.from] = b; c.inv[m.to] = a; }
@@ -3841,7 +3847,7 @@ function start(opts = {}) {
       else { p.cards.push(id); c.msg(`${S.CARDS[id].name}: ${S.CARDS[id].desc}.`, 'good'); }
       p.draws--; p.hand = null; recalc(c); if (h.cls) c.msg(`Your ${S.CLASSES[id].name} arm is open in the galaxy (J): spend star points there for skills like ${S.ABIL[S.CLASS_ABIL[id]].name}.`, 'good'); return sendProg(c); }
   }
-  function youOut(c) { const hm = c.mount && W.chars.get(c.mount); return { t: 'you', br: c.breath == null ? undefined : Math.round(c.breath), pull: c.wagon || undefined, haul: hm && hm.wagon ? 1 : undefined, id: c.id, hp: Math.max(0, Math.round(c.hp)), maxHp: c.maxHp, inv: c.inv, equip: c.equip, carry: c.carry, flag: Math.ceil(c.flagT), dead: !c.alive, st: c.state, ammoSel: c.ammoSel || null, bm: W.blood ? 1 : 0, fxs: (c.fx || []).filter(f => f.show && f.until > W.clock).map(f => [f.show, Math.ceil(f.until - W.clock), f.flag || '']), missing: [...c.missing], bleed: c.bleed > 0 ? 1 : 0, arrows: c.arrows ? c.arrows.length : 0, grave: graveOut(c), admin: c.admin, buff: c.buff ? { id: c.buff.id, left: Math.ceil(c.buff.until - W.clock), t: c.buff.t } : null, rl: timerOut(c), fed: Math.round(c.fed == null ? 100 : c.fed), ab: abilOut(c), night: isNight() ? 1 : 0, blood: c.blood || 0, grab: c.grab ? 1 : 0, held: c.heldBy ? 1 : 0 }; }
+  function youOut(c) { const hm = c.mount && W.chars.get(c.mount); if (c.inv && c.equip) fitInv(c); return { t: 'you', br: c.breath == null ? undefined : Math.round(c.breath), pull: c.wagon || undefined, haul: hm && hm.wagon ? 1 : undefined, id: c.id, hp: Math.max(0, Math.round(c.hp)), maxHp: c.maxHp, inv: c.inv, equip: c.equip, carry: c.carry, flag: Math.ceil(c.flagT), dead: !c.alive, st: c.state, ammoSel: c.ammoSel || null, bm: W.blood ? 1 : 0, fxs: (c.fx || []).filter(f => f.show && f.until > W.clock).map(f => [f.show, Math.ceil(f.until - W.clock), f.flag || '']), missing: [...c.missing], bleed: c.bleed > 0 ? 1 : 0, arrows: c.arrows ? c.arrows.length : 0, grave: graveOut(c), admin: c.admin, buff: c.buff ? { id: c.buff.id, left: Math.ceil(c.buff.until - W.clock), t: c.buff.t } : null, rl: timerOut(c), fed: Math.round(c.fed == null ? 100 : c.fed), ab: abilOut(c), night: isNight() ? 1 : 0, blood: c.blood || 0, grab: c.grab ? 1 : 0, held: c.heldBy ? 1 : 0 }; }
   /* what the reload wheel shows: [seconds left, full time] for a reload, a bow nock or a spell cooldown */
   function timerOut(c) { const w = c.w; if (!c.loaded && c.reloadT > 0) return [r2(c.reloadT), c.reloadTot || w.reload || c.reloadT]; if (c.nockT > 0) return [r2(c.nockT), c.nockTot || w.nock || c.nockT]; if (c.cd > 0 && w.ranged === 'wand') return [r2(c.cd), c.cdTot || w.cd || c.cd]; return null; }
   function spawnPlayer(cl) {
@@ -3852,7 +3858,7 @@ function start(opts = {}) {
     if (!prof && W.beds[cl.name] && W.structs.get(W.beds[cl.name]) && W.structs.get(W.beds[cl.name]).ship) { const b = W.structs.get(W.beds[cl.name]), sh = shipByKey(b.ship); if (sh && sh.alive) { onDeck = { id: sh.id, lvl: 1, lx: b.lx * 0.3, lz: b.lz }; p = { x: sh.x, z: sh.z }; } }
     else if (!prof && W.beds[cl.name]) { const b = W.structs.get(W.beds[cl.name]); if (b && b.built && b.type === 'bed') { const fx = -Math.cos(b.rot), fz = Math.sin(b.rot); for (const sd of [1, -1]) { const x = b.x + fx * 0.95 * sd, z = b.z + fz * 0.95 * sd; if (freeAt(x, z) !== null) { p = { x, z }; break; } } } else delete W.beds[cl.name]; }
     const c = new Char({ kind: 'player', name: cl.name, team: 'player', x: p.x, z: p.z, hp: 130, app: cl.app });
-    if (prof) { c.inv = prof.inv.slice(0, INV_SIZE); while (c.inv.length < INV_SIZE) c.inv.push(null); Object.assign(c.equip, prof.equip); c.carry = prof.carry && prof.carry.type === 'log' ? prof.carry : null; if (prof.carry && prof.carry.type === 'branch') invAdd(c, 'branch', prof.carry.n); c.hp = Math.max(30, prof.hp || 130); if (prof.fed != null) c.fed = prof.fed; }
+    if (prof) { const pn = S.invSizeOf(prof.equip); c.inv = prof.inv.slice(0, pn); while (c.inv.length < pn) c.inv.push(null); Object.assign(c.equip, prof.equip); c.carry = prof.carry && prof.carry.type === 'log' ? prof.carry : null; if (prof.carry && prof.carry.type === 'branch') invAdd(c, 'branch', prof.carry.n); c.hp = Math.max(30, prof.hp || 130); if (prof.fed != null) c.fed = prof.fed; }
     c.prog = pg; c.race = pg.race; c.app = Object.assign({}, c.app, { race: pg.race }); c.fx = []; c.acd = {};
     if (c.fed == null) c.fed = S.HUNGER.start; hungerStage(c); recalc(c);
     if (cl.race && cl.race !== pg.race) setTimeout(() => c.msg(`${cl.name} is a ${S.RACES[pg.race].name}. A name keeps the race it first played as.`, 'info'), 500);
@@ -3909,6 +3915,7 @@ function start(opts = {}) {
     if (m.t === 'ping') { if (!c || (c.pingAt || 0) > W.clock) return; c.pingAt = W.clock + 0.6; const x = +m.x, z = +m.z; if (!Number.isFinite(x) || !Number.isFinite(z)) return; const o = { t: 'ping', from: cl.name, x: r2(x), z: r2(z) }; const P = partyOf(cl.name); if (P) { for (const n of P.members) sendTo(n, o); } else send(cl, o); return; }
     if (m.t === 'chat') { const text = String(m.text || '').slice(0, 160).trim(); if (text) for (const o of clients) send(o, { t: 'chat', from: cl.name, text, flagged: c && c.flagT > 0 }); return; }
     if (m.t === 'cmd') { command(cl, c, String(m.text || '').trim()); return; }
+    if (m.t === 'mine') { const L = []; for (const b of W.chars.values()) if (isBoat(b) && b.alive && b.owner && sameSide(b.owner, c.name)) L.push([b.sp, r2(b.x), r2(b.z), b.owner === c.name ? 1 : 0]); for (const st of W.structs.values()) if (st.type === 'wagon' && st.built && st.owner && sameSide(st.owner, c.name)) L.push(['wagon', r2(st.x), r2(st.z), st.owner === c.name ? 1 : 0]); for (const it of W.items.values()) if (it.wreck && it.label && it.label.includes(c.name + "'s")) L.push(['wreck', r2(it.x), r2(it.z), 1]); send(cl, { t: 'mine', list: L.slice(0, 60) }); return; }
     if (!c) return;
     if (m.t === 'social') { socialOp(c, m); return; }
     if (m.t === 'trade') { tradeOp(c, m); return; }

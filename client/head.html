@@ -85,7 +85,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 #armorSum{position:absolute;left:96px;right:96px;bottom:8px;display:flex;justify-content:space-between;font-size:11px;color:var(--dim)}
 #armorSum b{color:var(--ink);font-weight:600}
 #rightCol{flex:1;display:flex;flex-direction:column;gap:12px;min-width:0}
-#grid{display:grid;grid-template-columns:repeat(8,1fr);gap:5px}
+.cell.packed{border-color:#6a5a34}#grid{display:grid;grid-template-columns:repeat(8,1fr);gap:5px}
 .cell{aspect-ratio:1;border:1px solid rgba(255,255,255,.08);background:rgba(0,0,0,.35);border-radius:3px;display:flex;align-items:center;justify-content:center;position:relative}
 .cell img{width:88%;height:88%}
 .cell:hover,.slot:hover{border-color:var(--gold)}
@@ -387,6 +387,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
       <div class="slot cen" data-slot="chest2" style="left:94px;top:110px"><span>Horse body</span></div>
       <div class="slot cen" data-slot="legs2" style="left:94px;top:206px"><span>Hind legs</span></div>
       <div class="slot" data-slot="back" style="right:14px;top:14px"><span>Back</span></div>
+      <div class="slot" data-slot="pack" style="right:14px;top:14px;transform:translate(-80px,0)"><span>Pack</span></div>
       <div class="slot" data-slot="hands" style="right:14px;top:110px"><span>Hands</span></div>
       <div class="slot" data-slot="main" style="right:14px;top:206px"><span>Main hand</span></div>
       <div class="slot" data-slot="off" style="right:14px;top:302px"><span>Off hand</span></div>

@@ -79,6 +79,7 @@ const Social = {
     x.imageSmoothingEnabled = true; x.clearRect(0, 0, S, S); src(this.baseMap());
     // fog of war: only the places you have been show up
     src(Explore.fogCanvas());
+    if (!this.mineT || performance.now() - this.mineT > 3000) { this.mineT = performance.now(); send({ t: 'mine' }); }
     // territory: hex outlines where you have explored, claimed hexes tinted, watchtowers you have seen
     { const hx = Towers.hexes(); x.lineWidth = 1; for (const h of hx.values()) { if (!seen(h.x, h.z)) continue; const t = Towers.towerIn(h.key), own = t && t.built ? t.owner : null; x.beginPath(); SH.hexCorners(h.q, h.r).forEach(([cx, cz], i) => { const [px, py] = P(cx, cz); i ? x.lineTo(px, py) : x.moveTo(px, py); }); x.closePath();
       if (own) { x.fillStyle = Towers.side(own) ? 'rgba(90,200,90,.18)' : 'rgba(210,70,50,.16)'; x.fill(); } x.strokeStyle = 'rgba(240,225,190,.16)'; x.stroke();
@@ -93,6 +94,11 @@ const Social = {
         label(`${p.name} · tier ${p.tier || 1}`, px, py - 11, '#ffb8a0'); if (cdl) { x.strokeStyle = '#f3d998'; x.lineWidth = 2; x.beginPath(); x.arc(px, py, 10, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, cdl / (p.cd || 600))); x.stroke(); label(`quiet ${Math.floor(cdl / 60)}:${String(cdl % 60).padStart(2, '0')}`, px, py + 20, '#f3d998'); } } }
     for (const s of Structs.map.values()) if (s.type === 'town_banner' && s.built && (s.owner === Net.name || seen(s.x, s.z))) { const [px, py] = P(s.x, s.z); x.fillStyle = s.owner === Net.name ? '#9fd08a' : '#d8d0b8'; x.fillRect(px - 2, py - 10, 2, 12); x.fillRect(px, py - 10, 7, 5); label(`${s.owner}'s settlement`, px, py - 13, s.owner === Net.name ? '#b8f0a0' : '#e8e0cc'); }
     { const g = Net.you && Net.you.grave; if (g && !g.dun) { const [px, py] = P(g.x, g.z); x.fillStyle = '#cfe0f0'; x.strokeStyle = '#000'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(px - 5, py + 6); x.lineTo(px - 5, py - 3); x.arc(px, py - 3, 5, Math.PI, 0); x.lineTo(px + 5, py + 6); x.closePath(); x.fill(); x.stroke(); x.fillStyle = '#4a5a6a'; x.fillRect(px - 0.75, py - 5, 1.5, 7); x.fillRect(px - 2.5, py - 3, 5, 1.5); label('Your belongings', px, py - 10, '#cfe0f0'); } }
+    for (const [k, wx, wz, own] of this.mine || []) { const [px, py] = P(wx, wz), col = own ? '#8fd0ff' : '#9fd08a'; x.save(); x.translate(px, py); x.strokeStyle = '#000'; x.lineWidth = 1.5; x.fillStyle = col;   // your boats, wagons and wrecks
+      if (k === 'wagon') { x.fillRect(-6, -4, 12, 6); x.strokeRect(-6, -4, 12, 6); for (const sx of [-4, 4]) { x.beginPath(); x.arc(sx, 4, 2.6, 0, 7); x.fill(); x.stroke(); } }
+      else if (k === 'wreck') { x.strokeStyle = '#e0c070'; x.lineWidth = 2.5; x.beginPath(); x.moveTo(-5, -5); x.lineTo(5, 5); x.moveTo(5, -5); x.lineTo(-5, 5); x.stroke(); }
+      else { const big = k === 'galleon'; x.beginPath(); x.moveTo(-7, 0); x.lineTo(7, 0); x.lineTo(4, 5); x.lineTo(-4, 5); x.closePath(); x.fill(); x.stroke(); if (k !== 'rowboat') { x.beginPath(); x.moveTo(0, 0); x.lineTo(0, big ? -11 : -8); x.lineTo(big ? 6 : 5, -2); x.closePath(); x.fillStyle = '#f0ead8'; x.fill(); x.stroke(); } }
+      x.restore(); label(k === 'wagon' ? 'Wagon' : k === 'wreck' ? 'Wreck' : SH.BOATS[k] ? SH.BOATS[k].name : k, px, py - (k === 'galleon' ? 15 : 12), col); }
     for (const pg of Pings.list) { const [px, py] = P(pg.m.x, pg.m.z), k = (pg.t % 1); x.strokeStyle = pg.m.from === Net.name ? '#ffd860' : '#7ad0ff'; x.lineWidth = 2; x.beginPath(); x.arc(px, py, 5 + k * 10, 0, Math.PI * 2); x.stroke(); x.fillStyle = x.strokeStyle; x.beginPath(); x.arc(px, py, 3, 0, Math.PI * 2); x.fill(); }
     for (const p of this.party) { if (p.off || p.x == null) continue; const [px, py] = P(p.x, p.z); x.fillStyle = p.dead ? '#888' : '#6ae06a'; x.beginPath(); x.arc(px, py, 5, 0, 7); x.fill(); x.strokeStyle = '#000'; x.stroke(); label(p.name, px, py - 9, '#b8f0a0'); }
     const c = me(); if (c && c.pos.x <= SH.DUN.x) { const [px, py] = P(c.pos.x, c.pos.z); x.save(); x.translate(px, py); x.rotate(-c.yaw + Math.PI); x.fillStyle = '#f3d998'; x.beginPath(); x.moveTo(0, -9); x.lineTo(6, 7); x.lineTo(0, 3); x.lineTo(-6, 7); x.closePath(); x.fill(); x.strokeStyle = '#000'; x.lineWidth = 1.5; x.stroke(); x.restore();
@@ -118,9 +124,11 @@ const Explore = {
     const now = performance.now(); if (this.dirty && now - this.saveT > 5000) { this.saveT = now; this.dirty = false; this.save(); }
   },
   save() { try { let out = ''; for (let b = 0; b < this.grid.length; b += 8) { let v = 0; for (let k = 0; k < 8; k++) if (this.grid[b + k]) v |= 1 << k; out += String.fromCharCode(v); } localStorage.setItem(this.key, btoa(out)); } catch (e) { } },
+  /* debug: light the whole map, or put it all back in the dark (the town and where you stand stay known) */
+  setAll(on) { this.ensure(); this.grid.fill(on ? 1 : 0); if (!on) { this.reveal(SH.TC.x, SH.TC.z, 60); const c = me(); if (c && c.pos.x <= SH.DUN.x) this.reveal(c.pos.x, c.pos.z, this.R); } this.dirty = true; this.fogDirty = true; this.save(); if (typeof Social !== 'undefined' && Social.drawMap) try { Social.drawMap(); } catch (e) { } },
   fogCanvas() {
     this.ensure(); if (this.fog && !this.fogDirty) return this.fog; const N = this.N, NZ = this.NZ; if (!this.fog) { this.fog = document.createElement('canvas'); this.fog.width = N; this.fog.height = NZ; }
-    const x = this.fog.getContext('2d'), img = x.createImageData(N, NZ); for (let k = 0; k < N * NZ; k++) { img.data[k * 4] = 22; img.data[k * 4 + 1] = 20; img.data[k * 4 + 2] = 18; img.data[k * 4 + 3] = this.grid[k] ? 0 : 250; }
+    const x = this.fog.getContext('2d'), img = x.createImageData(N, NZ); for (let k = 0; k < N * NZ; k++) { img.data[k * 4] = 3; img.data[k * 4 + 1] = 3; img.data[k * 4 + 2] = 5; img.data[k * 4 + 3] = this.grid[k] ? 0 : 255; }
     x.putImageData(img, 0, 0); this.fogDirty = false; return this.fog;
   }
 };

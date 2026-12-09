@@ -526,7 +526,8 @@ function circleObstaclesY(p, r, y) {
 const legGone = c => c.missing.has('legL') || c.missing.has('legR') || c.missing.has('shinL') || c.missing.has('shinR');
 function facingFor(c) { const I = Net.inp || {}; let fx = I.mx || 0, fz = I.mz || 0; const l = Math.hypot(fx, fz); if (l < 0.3) return [Math.sin(c.yaw), Math.cos(c.yaw)]; return [fx / l, fz / l]; }
 function tryJump() {
-  const c = me(); if (!c || c.state !== 'active' || !Net.you || Net.climb || Net.roll || Net.swim || legGone(c)) return;
+  const c = me(); if (c && c.state === 'active' && Net.you && Net.swim && !Net.climb) { queueAction('jump', 1); return; }   // in the water Space still reaches the server: it climbs a ship's ladder if you are at one
+  if (!c || c.state !== 'active' || !Net.you || Net.climb || Net.roll || Net.swim || legGone(c)) return;
   if (Net.deck) { if (Net.deck.lvl !== 0 || Net.sta < 6) return; const e = Net.chars.get(Net.deck.id); Net.shipAir = Net.deck.id; Net.shipAirP = e ? { x: e.c.pos.x, z: e.c.pos.z } : null; Net.shipAirT = performance.now(); Net.noDeckT = performance.now() + 450; Net.deck = null; Net.ground = Net.localY; }   // aboard: a real jump from where you stand; the ship carries you while you are in the air
   if (Net.localY > (Net.ground || 0) + 0.02 || Net.sta < 6) return;
   const [fx, fz] = facingFor(c); queueAction('jump', 1); queueAction('fx', +fx.toFixed(3)); queueAction('fz', +fz.toFixed(3));
@@ -850,6 +851,7 @@ function onMsg(m) {
       P.querySelectorAll('.bopt').forEach(b => b.onclick = () => { const o = m.opts[+b.dataset.i]; send({ t: 'bed', id: m.id, op: 'set', k: o.k, n: o.n }); P.classList.add('hidden'); }); $('bedCl').onclick = () => P.classList.add('hidden'); break; }
     case 'chars': CharSel.show(m); break;
     case 'kick': UI.disconnected(m.reason); break;
+    case 'mine': Social.mine = m.list || []; if (typeof Social.drawMap === 'function' && !$('mapPanel')?.classList.contains('hidden')) try { Social.drawMap(); } catch (e) { } break;
     case 'time': Net.time = m.time; Net.dayLen = m.dayLen; Net.timeAt = performance.now() / 1000; Weather.set(m.wx); break;
     case 'world': Trees.load(m.trees); Rocks.load(m.rocks); if (m.plants) Plants.load(m.plants); for (const s of Structs.map.values()) if (s.col) { Col.remove(s.col); Col.add(s.col); } break;
   }

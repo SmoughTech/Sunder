@@ -388,7 +388,6 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
       <div class="slot cen" data-slot="chest2" style="left:94px;top:110px"><span>Horse body</span></div>
       <div class="slot cen" data-slot="legs2" style="left:94px;top:206px"><span>Hind legs</span></div>
       <div class="slot" data-slot="back" style="right:14px;top:14px"><span>Back</span></div>
-      <div class="slot" data-slot="pack" style="right:14px;top:14px;transform:translate(-80px,0)"><span>Pack</span></div>
       <div class="slot" data-slot="hands" style="right:14px;top:110px"><span>Hands</span></div>
       <div class="slot" data-slot="main" style="right:14px;top:206px"><span>Main hand</span></div>
       <div class="slot" data-slot="off" style="right:14px;top:302px"><span>Off hand</span></div>
@@ -878,11 +877,11 @@ defItem('sandals', { name: 'Sandals', slot: 'feet', cat: 'Shoes', armor: {}, vis
 defItem('gloves', { name: 'Leather Gloves', slot: 'hands', cat: 'Gloves', armor: { arms: 0.05 }, vis: { paint: { hand: 0x4a3322 } } });
 defItem('gauntlets', { name: 'Gauntlets', slot: 'hands', cat: 'Heavy armor', armor: { arms: 0.15 }, weight: 0.02, vis: { paint: { hand: MET(DSTEEL) }, adds: [{ seg: 'fArm', s: 'box', d: [0.104, 0.12, 0.104], p: [0, 0.18, 0], c: MET(STEEL) }] } });
 // back
-defItem('satchel', { name: 'Satchel', slot: 'pack', cat: 'Pack', armor: {}, desc: 'Worn in the pack slot: 8 more places in your inventory.',
+defItem('satchel', { name: 'Satchel', slot: 'back', cat: 'Pack', armor: {}, desc: 'Worn on your back, where a cape would go: 8 more places in your inventory. Take it off or drop it and whatever was in those places stays inside it.',
   vis: { adds: [{ seg: 'torso', s: 'box', d: [0.2, 0.17, 0.09], p: [-0.17, 0.12, -0.1], c: 0x8a6a44 }, { seg: 'torso', s: 'box', d: [0.21, 0.07, 0.095], p: [-0.17, 0.19, -0.1], c: 0x6a4c30 }, { seg: 'torso', s: 'box', d: [0.045, 0.56, 0.25], p: [0, 0.33, 0], c: 0x4a3322, r: [0, 0, -0.62] }, { seg: 'torso', s: 'box', d: [0.03, 0.03, 0.012], p: [-0.17, 0.16, -0.15], c: 0xb89a4a }] } });
-defItem('backpack', { name: 'Backpack', slot: 'pack', cat: 'Pack', armor: {}, desc: 'Worn in the pack slot: 16 more places in your inventory.',
+defItem('backpack', { name: 'Backpack', slot: 'back', cat: 'Pack', armor: {}, desc: 'Worn on your back, where a cape would go: 16 more places in your inventory. Take it off or drop it and whatever was in those places stays inside it.',
   vis: { adds: [{ seg: 'torso', s: 'box', d: [0.3, 0.36, 0.16], p: [0, 0.34, -0.2], c: 0x7a5a38 }, { seg: 'torso', s: 'box', d: [0.31, 0.13, 0.17], p: [0, 0.47, -0.2], c: 0x5a4028 }, { seg: 'torso', s: 'box', d: [0.2, 0.14, 0.05], p: [0, 0.26, -0.3], c: 0x6a4c30 }, { seg: 'torso', s: 'box', d: [0.04, 0.4, 0.26], p: [0.12, 0.36, -0.02], c: 0x4a3322 }, { seg: 'torso', s: 'box', d: [0.04, 0.4, 0.26], p: [-0.12, 0.36, -0.02], c: 0x4a3322 }, { seg: 'torso', s: 'box', d: [0.03, 0.03, 0.012], p: [0, 0.42, -0.29], c: 0xb89a4a }] } });
-defItem('explorer_pack', { name: 'Explorer\'s Pack', slot: 'pack', cat: 'Pack', armor: {}, desc: 'Worn in the pack slot: 24 more places in your inventory.',
+defItem('explorer_pack', { name: 'Explorer\'s Pack', slot: 'back', cat: 'Pack', armor: {}, desc: 'Worn on your back, where a cape would go: 24 more places in your inventory. Take it off or drop it and whatever was in those places stays inside it.',
   vis: { adds: [{ seg: 'torso', s: 'box', d: [0.34, 0.46, 0.2], p: [0, 0.36, -0.22], c: 0x6a5234 }, { seg: 'torso', s: 'box', d: [0.35, 0.14, 0.21], p: [0, 0.53, -0.22], c: 0x4a3622 }, { seg: 'torso', s: 'cyl', d: [0.075, 0.075, 0.4, 10], p: [0, 0.66, -0.22], c: 0x8a3a2a, r: [0, 0, 1.5708] }, { seg: 'torso', s: 'box', d: [0.22, 0.16, 0.06], p: [0, 0.26, -0.34], c: 0x5a4028 }, { seg: 'torso', s: 'box', d: [0.09, 0.2, 0.08], p: [0.2, 0.28, -0.22], c: 0x5a4028 }, { seg: 'torso', s: 'box', d: [0.09, 0.2, 0.08], p: [-0.2, 0.28, -0.22], c: 0x5a4028 },
     { seg: 'torso', s: 'box', d: [0.02, 0.5, 0.02], p: [0.17, 0.36, -0.12], c: MET(DSTEEL) }, { seg: 'torso', s: 'box', d: [0.02, 0.5, 0.02], p: [-0.17, 0.36, -0.12], c: MET(DSTEEL) }, { seg: 'torso', s: 'box', d: [0.04, 0.4, 0.26], p: [0.12, 0.36, -0.02], c: 0x3a2a1c }, { seg: 'torso', s: 'box', d: [0.04, 0.4, 0.26], p: [-0.12, 0.36, -0.02], c: 0x3a2a1c }] } });
 defItem('cape_red', { name: 'Red Cape', slot: 'back', cat: 'Cape', armor: {}, cape: { c: 0x9a1a1a, len: 0.85 } });
@@ -4185,7 +4184,7 @@ const Items = {
     const floats = !d.wreck && d.rest && d.y < SH.WL + 0.1 && GH(d.x, d.z) < SH.WL - 0.15;
     if (!it && d.rest && !floats && !d.st && !d.chest && !d.purse && !d.wood && d.dl === undefined && Litter.types.has(d.type)) { const idx = Litter.add(d.type); if (idx > 0) { it = { id: d.id, type: d.type, obj: new THREE.Object3D(), tx: d.x, ty: d.y, tz: d.z, lit: idx }; this.map.set(d.id, it); } }
     if (!it) { const obj = d.wreck ? wreckModel(d.wreck, SH.WL - d.y) : d.st ? stuckAmmoModel(d.type, d.st) : this.model(d.chest ? 'chest' : d.barrel ? 'sea_barrel' : d.remains ? 'sea_remains' : d.purse ? 'purse' : d.type === 'log' && d.wood ? 'log_' + d.wood : d.type); if (d.st) obj.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(obj); it = { id: d.id, type: d.type, obj, tx: d.x, ty: d.y, tz: d.z }; this.map.set(d.id, it); obj.position.set(d.x, d.y, d.z); }
-    it.tx = d.x; it.ty = d.y; it.tz = d.z; it.rest = !!d.rest; if (floats && it.lit == null) { it.float = 1; Items.floats.add(it); } else if (it.float) { it.float = 0; Items.floats.delete(it); } it.wreck = d.wreck || null; it.owner = d.owner; it.ry = d.ry || 0; if (d.inv) it.inv = d.inv; it.chest = !!d.chest; it.label = d.label; it.crime = !!d.crime; it.purse = !!d.purse; if (UI.lootOpen) UI.renderLoot();
+    it.tx = d.x; it.ty = d.y; it.tz = d.z; it.rest = !!d.rest; if (floats && it.lit == null) { it.float = 1; Items.floats.add(it); } else if (it.float) { it.float = 0; Items.floats.delete(it); } it.wreck = d.wreck || null; it.owner = d.owner; it.ry = d.ry || 0; it.full = d.full || 0; if (d.inv) it.inv = d.inv; it.chest = !!d.chest; it.label = d.label; it.crime = !!d.crime; it.purse = !!d.purse; if (UI.lootOpen) UI.renderLoot();
     if (d.type === 'bag' && d.dl !== undefined) {
       it.expire = performance.now() / 1000 + d.dl; it.life = d.dt || 300;
       if (!it.ring) { it.ringCv = document.createElement('canvas'); it.ringCv.width = it.ringCv.height = 64; it.ring = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(it.ringCv), transparent: true, depthWrite: false })); it.ring.scale.set(0.42, 0.42, 0.42); it.ring.renderOrder = 4; scene.add(it.ring); it.ringQ = -1; }
@@ -6465,7 +6464,7 @@ const UI = {
       this.handleDrop(dr, document.elementFromPoint(e.clientX, e.clientY));
     });
     panel.addEventListener('dblclick', e => { const cell = e.target.closest('.cell'), slot = e.target.closest('.slot'); const cs = cell && Net.you.inv[+cell.dataset.idx]; if (cs && cs.id === 'bandage') send({ t: 'inv', op: 'bandage' }); else if (cs && SH.ITEMS[cs.id] && SH.ITEMS[cs.id].kind === 'key') send({ t: 'inv', op: 'usekey', idx: +cell.dataset.idx }); else if (cs && ITEMS[cs.id] && ITEMS[cs.id].food) send({ t: 'inv', op: 'eat', idx: +cell.dataset.idx }); else if (cs && SH.ITEMS[cs.id] && SH.ITEMS[cs.id].tree) send({ t: 'inv', op: 'plant', idx: +cell.dataset.idx }); else if (cs) send({ t: 'inv', op: 'equip', idx: +cell.dataset.idx }); else if (slot) send({ t: 'inv', op: 'unequip', slot: slot.dataset.slot }); });
-    panel.addEventListener('mouseover', e => { if (!Net.you) return; const cell = e.target.closest('.cell'), slot = e.target.closest('.slot'); const s = cell ? Net.you.inv[+cell.dataset.idx] : null; const id = s ? s.id : slot ? Net.you.equip[slot.dataset.slot] : null; if (id !== this.hoverKey) { this.hoverKey = id; this.tip(id); } });
+    panel.addEventListener('mouseover', e => { if (!Net.you) return; const cell = e.target.closest('.cell'), slot = e.target.closest('.slot'); const s = cell ? Net.you.inv[+cell.dataset.idx] : null; const id = s ? s.id : slot ? Net.you.equip[slot.dataset.slot] : null; const hk = id ? id + (cell ? '#' + cell.dataset.idx : '') : null; if (hk !== this.hoverKey) { this.hoverKey = hk; this.tip(id, s); } });
     $('invClose').onclick = () => this.toggleInv(false);
     $('inv').addEventListener('pointerdown', e => { if (e.target.id === 'inv' && !this.drag) this.toggleInv(false); });
     $('inv').addEventListener('contextmenu', e => e.preventDefault());
@@ -6743,9 +6742,10 @@ const UI = {
       SFX.thunk();
     }
   },
-  tip(id) {
+  tip(id, inst) {
     const t = $('tip'); if (!id) { t.innerHTML = 'Hover an item to see its stats.'; return; }
     const d = ITEMS[id] || { name: id }; let s = [];
+    if (inst && inst.inv && inst.inv.length) s.push(`Holds <b>${inst.inv.reduce((a, q) => a + (q.n || 1), 0)}</b> things: ` + inst.inv.slice(0, 6).map(q => (q.n > 1 ? q.n + ' ' : '') + ((ITEMS[q.id] || {}).name || q.id)).join(', ') + (inst.inv.length > 6 ? ' and more' : ''));
     if (d.wtype === 'melee') s = [`Damage <b>${d.dmg}</b>`, `Speed <b>${d.speed}</b>`, `Reach <b>${d.reach}m</b>`, `Type <b>${d.kind}</b>`, d.twoH ? '<b>Two-handed</b>' : 'One-handed'];
     if (d.food) s.push(`Restores <b>${d.food}</b> health`, 'Double-click to eat'); if (SH.ITEMS[id] && SH.ITEMS[id].cook) s.push('Cook on a campfire'); if (d.ring) s.push(`<b>${SH.describeRing(d.ring)}</b>`, 'Wear it in the ring slot'); if (SH.ITEMS[id] && SH.ITEMS[id].buff) s.push(`Buff: <b>${SH.describeBuff(SH.ITEMS[id].buff)}</b>`);
     if (d.armor) for (const k in d.armor) s.push(`${k[0].toUpperCase() + k.slice(1)} armor <b>+${Math.round(d.armor[k] * 100)}%</b>`);
@@ -6916,7 +6916,7 @@ function gatherPrompt(c, y) {
   if (it) {
     if (it.type === 'log') return y.carry && !(y.carry.type === 'log' && y.carry.n < 2) ? (y.carry.type === 'log' ? 'You can carry 2 logs at most' : 'Drop what you carry first (G)') : `<kbd>E</kbd> Pick up ${y.carry ? 'a second log' : 'log'}`;
     if (it.type.startsWith('carcass_')) { const nm = ITEMS[it.type].name.replace(' Carcass', '').toLowerCase(); return UI.hasKnife() ? `<kbd>E</kbd> Butcher the ${nm}` : SH.ITEMS[it.type].heavy ? `Dead ${nm}: you need a knife to butcher it` : `<kbd>E</kbd> Pick up the ${nm} (a knife lets you butcher it here)`; }
-    return `<kbd>E</kbd> Pick up ${(ITEMS[it.type] || { name: it.type }).name}` + (UI.promptPile ? ' · double-tap <kbd>E</kbd> takes all' : '');
+    return `<kbd>E</kbd> Pick up ${(ITEMS[it.type] || { name: it.type }).name}` + (it.full ? ` (${it.full} thing${it.full > 1 ? 's' : ''} inside)` : '') + (UI.promptPile ? ' · double-tap <kbd>E</kbd> takes all' : '');
   }
   const cands = [];
   const pl = Plants.nearest(c.pos.x, c.pos.z, 1.6); if (pl) cands.push({ d: Math.hypot(pl.x - c.pos.x, pl.z - c.pos.z), t: `<kbd>E</kbd> ${SH.PLANTS[pl.type].verb}` });

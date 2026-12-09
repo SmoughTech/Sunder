@@ -366,7 +366,7 @@ const UI = {
       this.handleDrop(dr, document.elementFromPoint(e.clientX, e.clientY));
     });
     panel.addEventListener('dblclick', e => { const cell = e.target.closest('.cell'), slot = e.target.closest('.slot'); const cs = cell && Net.you.inv[+cell.dataset.idx]; if (cs && cs.id === 'bandage') send({ t: 'inv', op: 'bandage' }); else if (cs && SH.ITEMS[cs.id] && SH.ITEMS[cs.id].kind === 'key') send({ t: 'inv', op: 'usekey', idx: +cell.dataset.idx }); else if (cs && ITEMS[cs.id] && ITEMS[cs.id].food) send({ t: 'inv', op: 'eat', idx: +cell.dataset.idx }); else if (cs && SH.ITEMS[cs.id] && SH.ITEMS[cs.id].tree) send({ t: 'inv', op: 'plant', idx: +cell.dataset.idx }); else if (cs) send({ t: 'inv', op: 'equip', idx: +cell.dataset.idx }); else if (slot) send({ t: 'inv', op: 'unequip', slot: slot.dataset.slot }); });
-    panel.addEventListener('mouseover', e => { if (!Net.you) return; const cell = e.target.closest('.cell'), slot = e.target.closest('.slot'); const s = cell ? Net.you.inv[+cell.dataset.idx] : null; const id = s ? s.id : slot ? Net.you.equip[slot.dataset.slot] : null; if (id !== this.hoverKey) { this.hoverKey = id; this.tip(id); } });
+    panel.addEventListener('mouseover', e => { if (!Net.you) return; const cell = e.target.closest('.cell'), slot = e.target.closest('.slot'); const s = cell ? Net.you.inv[+cell.dataset.idx] : null; const id = s ? s.id : slot ? Net.you.equip[slot.dataset.slot] : null; const hk = id ? id + (cell ? '#' + cell.dataset.idx : '') : null; if (hk !== this.hoverKey) { this.hoverKey = hk; this.tip(id, s); } });
     $('invClose').onclick = () => this.toggleInv(false);
     $('inv').addEventListener('pointerdown', e => { if (e.target.id === 'inv' && !this.drag) this.toggleInv(false); });
     $('inv').addEventListener('contextmenu', e => e.preventDefault());
@@ -644,9 +644,10 @@ const UI = {
       SFX.thunk();
     }
   },
-  tip(id) {
+  tip(id, inst) {
     const t = $('tip'); if (!id) { t.innerHTML = 'Hover an item to see its stats.'; return; }
     const d = ITEMS[id] || { name: id }; let s = [];
+    if (inst && inst.inv && inst.inv.length) s.push(`Holds <b>${inst.inv.reduce((a, q) => a + (q.n || 1), 0)}</b> things: ` + inst.inv.slice(0, 6).map(q => (q.n > 1 ? q.n + ' ' : '') + ((ITEMS[q.id] || {}).name || q.id)).join(', ') + (inst.inv.length > 6 ? ' and more' : ''));
     if (d.wtype === 'melee') s = [`Damage <b>${d.dmg}</b>`, `Speed <b>${d.speed}</b>`, `Reach <b>${d.reach}m</b>`, `Type <b>${d.kind}</b>`, d.twoH ? '<b>Two-handed</b>' : 'One-handed'];
     if (d.food) s.push(`Restores <b>${d.food}</b> health`, 'Double-click to eat'); if (SH.ITEMS[id] && SH.ITEMS[id].cook) s.push('Cook on a campfire'); if (d.ring) s.push(`<b>${SH.describeRing(d.ring)}</b>`, 'Wear it in the ring slot'); if (SH.ITEMS[id] && SH.ITEMS[id].buff) s.push(`Buff: <b>${SH.describeBuff(SH.ITEMS[id].buff)}</b>`);
     if (d.armor) for (const k in d.armor) s.push(`${k[0].toUpperCase() + k.slice(1)} armor <b>+${Math.round(d.armor[k] * 100)}%</b>`);
@@ -817,7 +818,7 @@ function gatherPrompt(c, y) {
   if (it) {
     if (it.type === 'log') return y.carry && !(y.carry.type === 'log' && y.carry.n < 2) ? (y.carry.type === 'log' ? 'You can carry 2 logs at most' : 'Drop what you carry first (G)') : `<kbd>E</kbd> Pick up ${y.carry ? 'a second log' : 'log'}`;
     if (it.type.startsWith('carcass_')) { const nm = ITEMS[it.type].name.replace(' Carcass', '').toLowerCase(); return UI.hasKnife() ? `<kbd>E</kbd> Butcher the ${nm}` : SH.ITEMS[it.type].heavy ? `Dead ${nm}: you need a knife to butcher it` : `<kbd>E</kbd> Pick up the ${nm} (a knife lets you butcher it here)`; }
-    return `<kbd>E</kbd> Pick up ${(ITEMS[it.type] || { name: it.type }).name}` + (UI.promptPile ? ' · double-tap <kbd>E</kbd> takes all' : '');
+    return `<kbd>E</kbd> Pick up ${(ITEMS[it.type] || { name: it.type }).name}` + (it.full ? ` (${it.full} thing${it.full > 1 ? 's' : ''} inside)` : '') + (UI.promptPile ? ' · double-tap <kbd>E</kbd> takes all' : '');
   }
   const cands = [];
   const pl = Plants.nearest(c.pos.x, c.pos.z, 1.6); if (pl) cands.push({ d: Math.hypot(pl.x - c.pos.x, pl.z - c.pos.z), t: `<kbd>E</kbd> ${SH.PLANTS[pl.type].verb}` });

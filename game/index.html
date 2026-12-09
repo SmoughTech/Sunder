@@ -2709,7 +2709,7 @@ class Beast {
     if (this.ridge) this.ridge.forEach((c, i) => { const t = i / (this.ridge.length - 1), z = D.len * (0.32 - t * 0.7); c.position.set(0, cy + D.bh * Math.sqrt(Math.max(0, 1 - Math.pow(z / (D.len / 2), 2))) * 0.98, z); c.rotation.set(-0.3 - pitch, 0, 0); });
   }
   /* world-space saddle point and forward for riders */
-  saddle(out, seat) { const D = this.D; this.root.updateMatrixWorld(); if (D.boat) { const st = (SH.BOATS[this.sp].seats[seat || 0]) || [0, 0]; return this.root.localToWorld(out.set(st[0], SH.BOATS[this.sp].deck ? SH.GALLEON.deck[0] + 0.95 : 0.12, st[1])); } return this.root.localToWorld(out.set(0, D.back + D.bh + 0.13 + this.y, -0.06)); }
+  saddle(out, seat) { const D = this.D; this.root.updateMatrixWorld(); if (D.boat) { const st = (SH.BOATS[this.sp].seats[seat || 0]) || [0, 0]; return this.root.localToWorld(out.set(st[0], SH.BOATS[this.sp].deck ? SH.GALLEON.deck[0] + 0.95 : this.sp === 'rowboat' ? 0.24 : 0.36, st[1])); } return this.root.localToWorld(out.set(0, D.back + D.bh + 0.13 + this.y, -0.06)); }
   /* sea creatures swim at the depth the server gives (gy); the body sways and the tail beats with speed; a bite opens the jaws.
      The Leviathan's body is a chain of segments laid along the path its head has swum, rising and falling in humps */
   poseSea(sp) {
@@ -2898,28 +2898,50 @@ function beastCry(b) {
 function carcassModel(sp) { const b = new Beast({ sp, scene: null, seed: 7 }); b.alive = false; b.state = 'dead'; b.fall = 1; b.pos.set(0, 0, 0); b.pose(0); const g = new THREE.Group(); g.add(b.root); return g; }
 
 /* boats: a plank hull (flat bottom, flared sides closing to a bow, a square stern), thwarts to sit on; a rowboat has oars, a sailboat a mast, boom and sail */
+/* a small boat's hull: a smooth planked shell, round in section, wide in the middle, closing to a pointed bow and a narrow square stern.
+   t runs 0 (stern) to 1 (bow); w = half-width at the gunwale, top = gunwale height, bot = keel depth (both from the waterline) */
+function hullShape(L, B, top, draft) {
+  const w = t => B / 2 * (1 - Math.pow(Math.max(0, t - 0.5) / 0.5, 1.7)) * (t < 0.1 ? 0.78 + t * 2.2 : 1), yt = t => top + 0.12 * t * t, yb = t => -draft * (1 - Math.pow(Math.max(0, t - 0.55) / 0.45, 1.4) * 0.75);
+  return { w, yt, yb, z: t => (t - 0.5) * L };
+}
+function hullGeo(H, N, rings) {
+  const P = [], pt = (t, k) => { const a = k / rings * Math.PI / 2, w = H.w(t), top = H.yt(t), bot = H.yb(t); return [w * Math.pow(Math.cos(a), 0.55), bot + (top - bot) * (1 - Math.sin(a)), H.z(t)]; };
+  for (let i = 0; i < N; i++) { const t0 = i / N, t1 = (i + 1) / N; for (const sd of [-1, 1]) for (let k = 0; k < rings; k++) {
+    const a = pt(t0, k), b = pt(t1, k), c = pt(t1, k + 1), d = pt(t0, k + 1); for (const q of [a, b, c, d]) q[0] *= sd;
+    if (sd > 0) P.push(...a, ...b, ...c, ...a, ...c, ...d); else P.push(...a, ...c, ...b, ...a, ...d, ...c); } }
+  // the transom across the stern
+  for (let k = 0; k < rings; k++) { const a = pt(0, k), b = pt(0, k + 1); P.push(a[0], a[1], a[2], -a[0], a[1], a[2], b[0], b[1], b[2], -a[0], a[1], a[2], -b[0], b[1], b[2], b[0], b[1], b[2]); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); if (geo.computeVertexNormals) geo.computeVertexNormals(); return geo;
+}
+/* an invisible lid at the waterline over the inside of a hull: drawn just before the sea, it keeps the water out of the boat */
+function hullMask(wFn, zFn, N, y) {
+  const P = []; for (let i = 0; i < N; i++) { const t0 = i / N, t1 = (i + 1) / N, w0 = wFn(t0), w1 = wFn(t1), z0 = zFn(t0), z1 = zFn(t1); P.push(-w0, y, z0, w0, y, z0, w1, y, z1, -w0, y, z0, w1, y, z1, -w1, y, z1); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true, depthWrite: true, side: THREE.DoubleSide })); m.renderOrder = 1; m.castShadow = false; m.userData.mask = true; return m;
+}
+function sailGeo(pts) { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pts.flat(), 3)); if (geo.computeVertexNormals) geo.computeVertexNormals(); return geo; }
 function boatModel(g, type, M, col) {
   if (type === 'galleon') return galleonModel(g, M);
-  const B = SH.BOATS[type], L = B.len, W = B.beam, wd = M(col), dk = M(0x4e3420), inn = M(0x9a7048), add = (geo, mt, x, y, z) => { const o = mk(geo, mt, x, y, z); g.add(o); return o; }, out = {};
-  const H = type === 'rowboat' ? 0.42 : 0.62, bot = -B.draft, mid = L * 0.56, bow = L * 0.3;
-  add(box(W * 0.8, 0.06, mid), inn, 0, bot + 0.03, -L * 0.1); add(box(W * 0.4, 0.06, bow * 0.7), inn, 0, bot + 0.03, -L * 0.1 + mid / 2 + bow * 0.35);   // the bottom boards
-  for (const sd of [-1, 1]) {
-    const sm = add(box(0.06, H, mid), wd, sd * W * 0.44, bot + H / 2 + 0.02, -L * 0.1); sm.rotation.z = -sd * 0.22;   // flared side
-    const sb = add(box(0.06, H, Math.hypot(bow, W * 0.44)), wd, sd * W * 0.22, bot + H / 2 + 0.06, -L * 0.1 + mid / 2 + bow / 2 - 0.05); sb.rotation.set(0, -sd * Math.atan2(W * 0.44, bow), -sd * 0.15, 'YXZ');   // closing to the bow
-    const gw = add(box(0.08, 0.06, mid), dk, sd * (W * 0.44 + Math.sin(0.22) * H / 2), bot + H + 0.03, -L * 0.1);   // gunwale
-    gw.rotation.z = 0;
-    for (let k = 1; k < 3; k++) { const st = add(box(0.065, 0.025, mid), dk, sd * (W * 0.44 + Math.sin(0.22) * (H * k / 3 - H / 2)), bot + 0.02 + H * k / 3, -L * 0.1); st.rotation.z = -sd * 0.22; }   // plank seams
-  }
-  add(box(W * 0.95, H, 0.07), wd, 0, bot + H / 2 + 0.02, -L * 0.1 - mid / 2);   // the stern board
-  add(box(0.09, H + 0.12, 0.12), dk, 0, bot + H / 2 + 0.06, -L * 0.1 + mid / 2 + bow - 0.06);   // stem post
-  for (const st of B.seats) add(box(W * 0.85, 0.05, 0.26), dk, 0, bot + H * 0.62, st[1]);   // thwarts
-  if (type === 'rowboat') { out.oars = [-1, 1].map(sd => { const o = new THREE.Group(); o.position.set(sd * W * 0.5, bot + H + 0.05, B.seats[0][1] + 0.15); g.add(o); const sh = mk(cyl(0.025, 0.025, 2.1, 5), dk, 0, 0, 0); sh.rotation.z = Math.PI / 2; sh.position.x = sd * 0.65; o.add(sh); const bl = mk(box(0.4, 0.03, 0.15), wd, sd * 1.55, 0, 0); o.add(bl); return o; }); }
+  const B = SH.BOATS[type], L = B.len, W = B.beam, row = type === 'rowboat', top = row ? 0.3 : 0.42, out = {};
+  const wd = M(col); wd.side = THREE.DoubleSide; const dk = M(0x4e3420), inn = M(0x9a7048), trim = M(0x3a2414);
+  const H = hullShape(L, W, top, B.draft + 0.06), add = (geo, mt, x, y, z) => { const o = mk(geo, mt, x, y, z); g.add(o); return o; };
+  add(hullGeo(H, 16, 6), wd, 0, 0, 0);
+  // gunwale rails and a dark stripe along each side, following the sheer
+  for (let i = 0; i < 14; i++) { const t0 = Math.max(0.01, i / 14), t1 = Math.min(0.995, (i + 1) / 14); for (const sd of [-1, 1]) { const x0 = sd * H.w(t0), x1 = sd * H.w(t1), z0 = H.z(t0), z1 = H.z(t1), len = Math.hypot(x1 - x0, z1 - z0); const r = add(box(0.07, 0.06, len + 0.05), trim, (x0 + x1) / 2, (H.yt(t0) + H.yt(t1)) / 2 + 0.02, (z0 + z1) / 2); r.rotation.y = Math.atan2(x1 - x0, z1 - z0); } }
+  add(box(0.08, top + B.draft + 0.25, 0.1), trim, 0, (top + 0.12 - B.draft) / 2 + 0.06, H.z(1) - 0.02).rotation.x = -0.25;   // stem post
+  // inside: floorboards over the bilge, thwarts to sit on
+  for (let k = -2; k <= 2; k++) add(box(0.12, 0.03, L * 0.62), inn, k * 0.15 * (W / 1.2), H.yb(0.4) + 0.12, -L * 0.04);
+  for (const st of B.seats) { const t = st[1] / L + 0.5; add(box(H.w(t) * 2 - 0.08, 0.05, 0.24), dk, 0, top - 0.12, st[1]); }
+  g.add(hullMask(t => Math.max(0, H.w(t) - 0.04), H.z, 16, 0.05));
+  if (row) { out.oars = [-1, 1].map(sd => { const o = new THREE.Group(); o.position.set(sd * W * 0.5, top + 0.04, B.seats[0][1] + 0.15); g.add(o); const sh = mk(cyl(0.025, 0.025, 2.1, 5), dk, 0, 0, 0); sh.rotation.z = Math.PI / 2; sh.position.x = sd * 0.65; o.add(sh); const bl = mk(box(0.4, 0.03, 0.15), wd, sd * 1.55, 0, 0); o.add(bl); return o; }); }
   else {
-    add(box(W * 0.7, 0.05, bow + 0.6), wd, 0, bot + H + 0.02, -L * 0.1 + mid / 2 + bow / 2 - 0.2);   // foredeck
-    const mz = L * 0.12; add(cyl(0.07, 0.09, 5.2, 7), dk, 0, bot + 2.6, mz); add(cyl(0.04, 0.04, 2.6, 6), dk, 0, bot + 1.15, mz - 1.3).rotation.x = Math.PI / 2;   // mast, boom
-    const sail = new THREE.Group(); sail.position.set(0, bot + 1.25, mz); g.add(sail); const sm = M(0xe8dcc0), tri = mk(cyl(1, 1, 1, 3), sm, 0, 0, 0); tri.scale.set(1.25 / 0.866, 0.03, 3.9 / 1.5); tri.rotation.set(-Math.PI / 2, Math.PI / 2, 0, 'YXZ'); tri.position.set(0, 3.9 * 0.5, -1.25 * 0.95); sail.add(tri); out.sail = sail;
-    const jib = mk(cyl(1, 1, 1, 3), sm, 0, 0, 0); jib.scale.set(0.7 / 0.866, 0.025, 3.0 / 1.5); jib.rotation.set(-Math.PI / 2, Math.PI / 2 + 0.15, 0, 'YXZ'); jib.position.set(0, bot + 1.9, mz + 0.95); g.add(jib);
-    add(box(0.05, 0.5, 0.45), dk, 0, bot + 0.15, -L * 0.1 - mid / 2 - 0.2); const til = add(box(0.04, 0.04, 0.8), dk, 0, bot + H + 0.12, -L * 0.1 - mid / 2 + 0.35); til.rotation.x = -0.15;   // rudder and tiller
+    const mz = L * 0.14, mh = 5.0, bl = 2.3, sm = M(0xe8dcc0); sm.side = THREE.DoubleSide;
+    { const fd = H.z(0.72); for (let i = 0; i < 4; i++) { const t = 0.72 + i * 0.07; add(box(H.w(t) * 2 - 0.05, 0.04, L * 0.07 + 0.02), inn, 0, top - 0.02 + 0.12 * t * t, H.z(t) + L * 0.035); } }   // a short foredeck
+    add(cyl(0.06, 0.08, mh, 7), dk, 0, mh / 2 - 0.2, mz);
+    const boom = new THREE.Group(); boom.position.set(0, top + 0.55, mz); g.add(boom); out.sail = boom; const bm = mk(cyl(0.035, 0.035, bl, 6), dk, 0, 0, -bl / 2); bm.rotation.x = Math.PI / 2; boom.add(bm);
+    boom.add(mk(sailGeo([[0, 0.05, -0.05], [0, mh - 0.9 - top, -0.05], [0, 0.05, -bl + 0.05]]), sm));   // the mainsail, from the mast down to the boom
+    const jb = mk(sailGeo([[0, top + 0.3, mz + 0.12], [0, mh - 1.2, mz + 0.12], [0, top + 0.25, H.z(1) - 0.1]]), sm); g.add(jb);   // the jib, forward to the bow
+    add(box(0.04, 0.45, 0.4), dk, 0, -0.15, H.z(0) - 0.18); const til = add(box(0.035, 0.035, 0.7), dk, 0, top + 0.08, H.z(0) + 0.3); til.rotation.x = -0.12;   // rudder and tiller
   }
   return out;
 }
@@ -3008,6 +3030,7 @@ function galleonModel(g, M) {
   // the wheel on its post, the captain's flag
   { const wg = new THREE.Group(); wg.position.set(G.wheel[0], D0 + 1.05, G.wheel[1]); upper.add(wg); const ring = mk(torus(0.48, 0.04), deckM, 0, 0, 0); wg.add(ring); for (let k = 0; k < 8; k++) { const sp = B(wg, deckM, 0, 0, 0, 0.05, 1.2, 0.05); sp.rotation.set(0, 0, k * Math.PI / 4); } B(upper, hullD, G.wheel[0], D0 + 0.5, G.wheel[1] + 0.12, 0.2, 1.0, 0.2); out.wheel = wg; }
   { const fl = B(upper, M(0x8a1a1a), 0, H[1] + 0.6, G.masts[1][1] - 0.6, 0.03, 0.6, 1.0); out.flag = fl; }
+  g.add(hullMask(t => Math.max(0, HH(-8 + 16 * t) - 0.2), t => -8 + 16 * t, 24, 0.05));   // keep the sea out of the hull
   // below deck: four bunks along the hull, three chests, lanterns
   for (const [bx, bz, br] of G.beds) { const b = structModel('bed', false, 1, { built: true }); b.position.set(bx, D1, bz); b.rotation.y = br; g.add(b); }
   for (const [cx, cz, cr] of G.chests) { const ch = structModel('chest', false, 1, { built: true }); ch.position.set(cx, D1, cz); ch.rotation.y = cr; g.add(ch); }

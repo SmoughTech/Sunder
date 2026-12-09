@@ -114,7 +114,7 @@ function start(opts = {}) {
       const g = S.genSea(W.seed); for (const t of g.trees) { delete t.isle; addTree(Object.assign(t, { id: newId(), st: 'stand' })); } for (const r of g.rocks) { delete r.isle; addRock(Object.assign(r, { id: newId() })); }
       for (const it of g.items) spawnItem(it.type, it.x, 0.3, it.z, 0, 0, 0, null, true, true); for (const p of g.plants) { const q = { id: newId(), type: p.type, x: p.x, z: p.z, ripe: true, regrowAt: 0 }; W.plants.set(q.id, q); } CHI = null;
       W.rockGoal = (W.rockGoal || 0) + g.rocks.length; W.seaV = 1; log(`the southern sea: ${g.trees.length} trees, ${g.rocks.length} rocks and ${g.plants.length} plants on the islands`); }
-    addTownColliders(); setupPirateFort(); setupFae(); W.pois = S.genPOIs(W.seed).map(p => Object.assign(p, { state: 'empty', bossId: 0, mobs: [], respawnAt: 0 }));
+    addTownColliders(); setupPirateFort(); setupFae(); setupCrab(); W.pois = S.genPOIs(W.seed).map(p => Object.assign(p, { state: 'empty', bossId: 0, mobs: [], respawnAt: 0 }));
     for (const p of W.pois) { for (const t of [...W.trees.values()]) if (Math.hypot(t.x - p.x, t.z - p.z) < 9) W.trees.delete(t.id); for (const r of [...W.rocks.values()]) if (Math.hypot(r.x - p.x, r.z - p.z) < 6) W.rocks.delete(r.id); }
     // clear anything left inside the walls by older worlds
     const walled = (x, z, pad) => S.settlementAt(x, z, pad) !== null;
@@ -511,6 +511,7 @@ function start(opts = {}) {
       if (m.exec && t.hp < t.maxHp * 0.3) k += m.exec; if (m.beast && (t.sp || t.zombie)) k += m.beast;
       o = Object.assign({}, o, { dmg: o.dmg * Math.max(0.1, k), knock: (o.knock || 0) * (src === 'melee' ? 1 + (m.knock || 0) : 1) }); }
     if (t.phaseUntil > W.clock && o.dmg > 0 && o.src !== 'magic') { ev({ k: 'dodge', id: t.id }); return 0; }
+    if (t.sp && SPECIES[t.sp] && SPECIES[t.sp].shellFront && o.dmg > 0 && (o.dx || o.dz)) { const l = Math.hypot(o.dx, o.dz) || 1; if (-(o.dx * Math.sin(t.yaw) + o.dz * Math.cos(t.yaw)) / l > 0.35) { o = Object.assign({}, o, { dmg: o.dmg * SPECIES[t.sp].shellFront, knock: 0 }); ev({ k: 'block', a: a ? a.id : 0, t: t.id, p: 0 }); if (a && a.kind === 'player' && Math.random() < 0.3) a.msg('It glances off the shell! Get round behind it.', 'info', 'shell'); } }
     if (t.ghostly && o.dmg > 0 && o.src !== 'magic' && !(a && fxFlag(a, 'ward'))) o = Object.assign({}, o, { dmg: o.dmg * 0.5 });
     if (a && a.ghostly && o.dmg > 0 && fxFlag(t, 'ward')) o = Object.assign({}, o, { dmg: o.dmg * 0.5 });
     if (t.mods && t.mods.evade && o.dmg > 0 && t.state === 'active' && Math.random() < t.mods.evade) { ev({ k: 'dodge', id: t.id }); return 0; }
@@ -1042,7 +1043,7 @@ function start(opts = {}) {
     if (!W.faeV) { for (const p of F.plants) { const q = { id: newId(), type: p.type, x: p.x, z: p.z, ripe: true, regrowAt: 0 }; W.plants.set(q.id, q); } W.faeV = 1; }
   }
   function faeDrops(t) {
-    const L = t.sp === 'sporeling' ? [['glowcap', randi(1, 3)]] : t.sp === 'giant_toad' ? [['game_meat', randi(2, 3)], ['fae_crystal', randi(0, 1)]] : t.sp === 'wisp' ? [['fae_crystal', randi(1, 2)]] : [];
+    const L = t.sp === 'crab' ? [['crab_meat', randi(1, 2)], ['chitin', Math.random() < 0.5 ? 1 : 0]] : t.sp === 'shellback' ? [['crab_meat', 2], ['chitin', randi(2, 4)]] : t.sp === 'sporeling' ? [['glowcap', randi(1, 3)]] : t.sp === 'giant_toad' ? [['game_meat', randi(2, 3)], ['fae_crystal', randi(0, 1)]] : t.sp === 'wisp' ? [['fae_crystal', randi(1, 2)]] : [];
     for (const [id, n] of L) for (let i = 0; i < n; i++) spawnItem(id, t.x + rand(-0.6, 0.6), 0.6, t.z + rand(-0.6, 0.6), rand(-1, 1), 2, rand(-1, 1));
     if (t.holding) faeSpit(t);
   }
@@ -1090,17 +1091,24 @@ function start(opts = {}) {
       if (SP.spores && this.scd <= 0 && d < SP.spores.r) {   // a puff of drowsy spores
         this.scd = SP.spores.cd; ev({ k: 'spores', x: r2(c.x), z: r2(c.z), r: SP.spores.r }); for (const o of charsNear(c.x, c.z, SP.spores.r)) { if (o.kind !== 'player' || !o.alive || Math.hypot(o.x - c.x, o.z - c.z) > SP.spores.r) continue; o.slowUntil = W.clock + SP.spores.t; o.slowK = SP.spores.slow; o.sta = Math.max(0, o.sta - 25); o.youDirty = true; o.msg('Drowsy spores! You can barely keep your eyes open.', 'bad', 'spores'); }
       }
-      if (d > reach) { const sp = c.sp === 'giant_toad' ? (Math.sin(W.clock * 4 + c.id) > 0 ? SP.run * 1.3 : 0.4) : SP.run; pathSteer(c, this, T.x, T.z, sp); c.faceYaw = Math.atan2(dx, dz); }
+      if (d > reach) { const sp = c.sp === 'giant_toad' ? (Math.sin(W.clock * 4 + c.id) > 0 ? SP.run * 1.3 : 0.4) : SP.run; pathSteer(c, this, T.x, T.z, sp); if (SP.isle === 'crab' && d > 2.5) { const w = Math.sin(W.clock * 3 + c.id) * 0.8; c.dx += -dz / d * w * sp; c.dz += dx / d * w * sp; } c.faceYaw = Math.atan2(dx, dz); }
       else { c.dx = c.dz = 0; c.faceYaw = Math.atan2(dx, dz); if (this.cd <= 0) { this.cd = rand(1.2, 1.9); this.bite(T); } }
     }
   }
   /* the island's creatures come out while someone is there, and go when nobody is */
-  function stepFaeWild() {
-    const F = FAEI; if (!F) return; const pl = playersNear(F.x, F.z, F.r + 120); const wild = [...W.chars.values()].filter(c => isFae(c) && c.wildFae && c.alive);
+  function stepIsleWild(F, center, want, tag, lowOnly) {
+    if (!F) return; const pl = playersNear(F.x, F.z, F.r + 120); const wild = [...W.chars.values()].filter(c => isFae(c) && c.wildIsle === tag && c.alive);
     if (!pl.length) { for (const c of wild) removeChar(c); return; }
-    const want = { sporeling: 5, giant_toad: 2, wisp: 3 }; for (const sp in want) { let n = wild.filter(c => c.sp === sp).length;
-      for (let k = 0; k < 20 && n < want[sp]; k++) { const a = rand(0, 6.28), d = Math.sqrt(Math.random()) * F.r * 0.9, x = F.x + Math.cos(a) * d, z = F.z + Math.sin(a) * d;
-        if (S.terrainH(x, z) < S.WL + 0.6 || Math.hypot(x - F.grove[0], z - F.grove[1]) < 16 || pl.some(p => Math.hypot(p.x - x, p.z - z) < 22) || freeAt(x, z) === null) continue; const m = spawnAnimal(sp, x, z); if (m) { scaleMob(m); m.wildFae = true; n++; } } }
+    for (const sp in want) { let n = wild.filter(c => c.sp === sp).length;
+      for (let k = 0; k < 20 && n < want[sp]; k++) { const a = rand(0, 6.28), d = Math.sqrt(Math.random()) * F.r * 0.92, x = F.x + Math.cos(a) * d, z = F.z + Math.sin(a) * d, gh = S.terrainH(x, z);
+        if (gh < S.WL + 0.3 || (lowOnly && gh > S.WL + 2.2) || Math.hypot(x - center[0], z - center[1]) < 16 || pl.some(p => Math.hypot(p.x - x, p.z - z) < 22) || freeAt(x, z) === null) continue; const m = spawnAnimal(sp, x, z); if (m) { scaleMob(m); m.wildIsle = tag; n++; } } }
+  }
+  function stepFaeWild() { if (FAEI) stepIsleWild(FAEI, FAEI.grove, { sporeling: 5, giant_toad: 2, wisp: 3 }, 'fae'); if (CRABI) stepIsleWild(CRABI, CRABI.cave, { crab: 8, shellback: 3 }, 'crab', true); }
+  let CRABI = null;
+  function setupCrab() {
+    CRABI = S.crabIsle(W.seed); if (!CRABI) return; const F = CRABI; for (const b of F.boxes) gridAdd(Object.assign({ ob: 'box' }, b));
+    for (const t of [...W.trees.values()]) if (Math.hypot(t.x - F.x, t.z - F.z) < F.r * 1.3) W.trees.delete(t.id);
+    for (const r of [...W.rocks.values()]) if (Math.hypot(r.x - F.cave[0], r.z - F.cave[1]) < 10 || F.pools.some(q => Math.hypot(q[0] - r.x, q[1] - r.z) < q[2] + 1)) W.rocks.delete(r.id);
   }
   function stepProjectiles(dt) {
     for (let i = projs.length - 1; i >= 0; i--) {
@@ -2865,7 +2873,8 @@ function start(opts = {}) {
     // the chest's metal gets better with the camp's tier
     // low camps give ore to smelt; only the deep camps hand over a couple of finished bars of rare metal
     const metal = [['copper_ore', 'iron_ore'], ['iron_ore', 'tin_ore'], ['iron_ore', 'titanium_ore'], ['steel_bar', 'titanium_bar', 'mythril_ore'], ['mythril_bar', 'darksteel_bar', 'star_ore']][Math.min(5, t) - 1], mt = pick(metal);
-    loot.push({ id: mt, n: /_bar$/.test(mt) ? randi(1, 2) : randi(3, 5) + t }); loot.push({ id: 'gold_coin', n: randi(20, 40) * t }); if (poi.type !== 'knight' && poi.type !== 'pirate' && poi.type !== 'fae') loot.push({ id: pick(['game_meat', 'venison', 'fiber']), n: randi(3, 5) });
+    loot.push({ id: mt, n: /_bar$/.test(mt) ? randi(1, 2) : randi(3, 5) + t }); loot.push({ id: 'gold_coin', n: randi(20, 40) * t }); if (poi.type !== 'knight' && poi.type !== 'pirate' && poi.type !== 'fae' && poi.type !== 'crab') loot.push({ id: pick(['game_meat', 'venison', 'fiber']), n: randi(3, 5) });
+    if (poi.type === 'crab') { loot.push({ id: 'chitin', n: randi(12, 20) }, { id: 'crab_meat', n: randi(4, 8) }, { id: 'gold_coin', n: randi(40, 80) }, { id: 'essence_c4', n: 1 }); if (Math.random() < 0.35) loot.push({ id: pick(['chitin_helm', 'chitin_cuirass', 'chitin_greaves']), n: 1 }); }
     if (poi.type === 'fae') { loot.push({ id: 'fae_crystal', n: randi(8, 14) }, { id: 'moonbloom', n: randi(3, 6) }, { id: 'glowcap', n: randi(4, 8) }, { id: 'essence_i4', n: 1 }, { id: 'essence_c4', n: 1 }); if (Math.random() < 0.4) loot.push({ id: 'potion_moonbloom', n: 1 }); }
     if (poi.type === 'pirate') { loot.push({ id: 'gold_coin', n: randi(60, 140) }, { id: 'silver_coin', n: randi(40, 90) }); if (Math.random() < 0.5) loot.push({ id: 'flintlock_pistol', n: 1 }); if (Math.random() < 0.5) loot.push({ id: 'cutlass', n: 1 }); if (Math.random() < 0.35) loot.push({ id: 'pirate_coat', n: 1 }); loot.push({ id: 'iron_ball', n: randi(6, 12) }); }
     const ch = spawnItem('bag', poi.chest ? poi.chest[0] : poi.x, 0.3, poi.chest ? poi.chest[1] : poi.z, 0, 0, 0, null, true); ch.inv = loot; ch.chest = true; ch.label = C.name; ch.life = CHEST_LIFE; ch.ownerName = ''; ch.owner = ''; ch.ry = 0; W.events = W.events.filter(e => !(e.k === 'item' && e.i.id === ch.id)); ev({ k: 'item', i: itemOut(ch) });
@@ -4099,7 +4108,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); running = false; clearTimeout(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { try { gcObs && gcObs.disconnect(); loopMon && loopMon.disable(); } catch (e) { } running = false; clearTimeout(loop); for (const cl of clients) { try { stashProfile(cl); if (cl.joined) saveCompanions(cl.name); } catch (e) { } } save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
+  return { stop, port, world: W, save, _debug: { ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 
 module.exports = { start, VERSION };

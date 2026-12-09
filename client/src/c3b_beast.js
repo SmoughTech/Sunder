@@ -15,6 +15,9 @@ const BEAST_DEF = {
   elk: { len: 1.55, bw: 0.26, bh: 0.33, back: 1.45, hipH: 1.28, legT: 0.08, legB: 0.045, uLeg: 0.66, lLeg: 0.7, neckL: 0.72, neckA: 1.0, neckR: 0.11, headL: 0.44, headR: 0.1, ear: [0.045, 0.15], tail: 'short', tailL: 0.12, cols: [0x6a4a30, 0x5a3e28, 0x7a5636], belly: 0xc8b090, hoof: 0x2a2420, antlers: true, stride: 1.9, lift: 0.14 },
   goat: { len: 0.72, bw: 0.14, bh: 0.18, back: 0.72, hipH: 0.64, legT: 0.045, legB: 0.026, uLeg: 0.32, lLeg: 0.34, neckL: 0.3, neckA: 1.0, neckR: 0.06, headL: 0.2, headR: 0.06, ear: [0.03, 0.07], tail: 'short', tailL: 0.08, cols: [0xe8e4dc, 0xc8c0b4, 0x9a8a78, 0x6a5a4a], belly: 0xf0ece4, hoof: 0x2a2420, stride: 1.1, lift: 0.1 },
   lurker: { pred: 1, len: 1.7, bw: 0.25, bh: 0.15, back: 0.42, hipH: 0.4, legT: 0.07, legB: 0.05, uLeg: 0.16, lLeg: 0.18, neckL: 0.15, neckA: 0.05, neckR: 0.13, headL: 0.6, headR: 0.14, ear: [0.001, 0.001], tail: 'thin', tailL: 1.3, cols: [0x4a5a32, 0x3a4a2a, 0x5a6a3a], belly: 0x8a8a5a, hoof: 0x2a3020, paw: true, stride: 0.9, lift: 0.05 },
+  crab: { crab: true, cols: [0xc8502a, 0xb8401e, 0xd8683a], stride: 0.6, back: 0, bh: 0, bw: 0.5 },
+  shellback: { crab: true, cols: [0x34506a, 0x3a4a5a], stride: 0.9, back: 0, bh: 0, bw: 0.9 },
+  king_crab: { crab: true, cols: [0xa8281a], stride: 1.4, back: 0, bh: 0, bw: 1.8 },
   sporeling: { fae: true, cols: [0x8a5ab0, 0xb04a7a, 0x4a8aa0], stride: 0.5, back: 0, bh: 0, bw: 0.3 },
   giant_toad: { fae: true, cols: [0x5a7a3a, 0x6a6a2a, 0x4a6a5a], stride: 1.2, back: 0, bh: 0, bw: 0.9 },
   wisp: { fae: true, cols: [0x9ad8ff, 0xc8a0ff, 0x8affd0], stride: 1, back: 0, bh: 0, bw: 0.2 },
@@ -61,6 +64,7 @@ class Beast {
     if (D.boat) { this.boatParts = boatModel(g, this.sp, c => this.M(c), col); return; }
     if (D.sea) { this.seaParts = seaModel(g, this.sp, c => this.M(c), col); return; }
     if (D.fae) { this.faeParts = faeModel(g, this.sp, c => this.M(c), col); return; }
+    if (D.crab) { this.crabParts = crabModel(g, this.sp, c => this.M(c), col); return; }
     if (D.bird) {
       this.body = add(new THREE.SphereGeometry(1, 10, 8), m); this.body.scale.set(0.12, 0.12, 0.16);
       this.headM = add(new THREE.SphereGeometry(0.058, 8, 6), m); this.beak = add(new THREE.ConeGeometry(0.018, 0.05, 5), this.M(0xe0a030)); this.comb = add(new THREE.BoxGeometry(0.012, 0.045, 0.06), this.M(D.comb));
@@ -184,6 +188,15 @@ class Beast {
     this.y = 0; const h = 0.5; this._head = (this._head || new V3()).set(0, 1, 0.2); this._neck = (this._neck || new V3()).set(0, 0.8, 0.1); this._sh = (this._sh || new V3()).set(0, 0.6, 0.1); this._hp = (this._hp || new V3()).set(0, 0.4, -0.1); this._fl = (this._fl || new V3()).set(0, 0, h * 0.4); this._hl = (this._hl || new V3()).set(0, 0, -h * 0.4);
     if (!this.body) this.body = { position: new V3(0, 0.4, 0) }; this.syncJ();
   }
+  /* crabs scuttle: legs ripple in waves, the body sways side to side, claws snap open on a pinch */
+  poseCrab(sp, dt) {
+    const P = this.crabParts, g = this.root, dead = this.state === 'dead', bite = this.bite >= 0 ? Math.sin(Math.min(1, this.bite / 0.45) * Math.PI) : 0; this.ph = (this.ph || 0) + (dt || 0.016) * (3 + sp * 5);
+    g.rotation.set(dead ? 0 : Math.sin(this.ph * 2) * 0.03 * Math.min(1, sp), this.rYaw, dead ? Math.min(Math.PI, (this.deadT || 0) * 3) : Math.sin(this.ph) * 0.06 * Math.min(1, sp), 'YXZ'); if (!dead) g.position.y += Math.abs(Math.sin(this.ph * 2)) * 0.03 * Math.min(1, sp);
+    P.legs.forEach((l, i) => { const k = i % 4, sd = i < 4 ? 1 : -1; l.rotation.z = sd * (0.55 + Math.sin(this.ph * 2 + k * 0.8 + (sd > 0 ? 0 : Math.PI)) * 0.25 * Math.min(1, sp + 0.1)); l.rotation.y = Math.cos(this.ph * 2 + k * 0.8) * 0.2 * Math.min(1, sp); });
+    P.claws.forEach((c, i) => { c.rotation.x = -0.3 - bite * 0.6; c.userData.pin.rotation.y = (i ? -1 : 1) * (0.15 + bite * 0.5 + Math.max(0, Math.sin(G.time * 2 + i)) * 0.1); });
+    this.y = 0; const h = 0.5; this._head = (this._head || new V3()).set(0, 0.6, 0.6); this._neck = (this._neck || new V3()).set(0, 0.5, 0.3); this._sh = (this._sh || new V3()).set(0, 0.4, 0.2); this._hp = (this._hp || new V3()).set(0, 0.4, -0.2); this._fl = (this._fl || new V3()).set(0, 0, h * 0.4); this._hl = (this._hl || new V3()).set(0, 0, -h * 0.4);
+    if (!this.body) this.body = { position: new V3(0, 0.4, 0) }; this.syncJ();
+  }
   /* a boat rides the swell: a slow bob and roll, a lean into turns; the oars sweep while it moves */
   poseBoat(sp) {
     const B = SH.BOATS[this.sp], t = G.time + (this.seed % 100), g = this.root, turn = clamp(angWrap(this.yaw - (this._py ?? this.yaw)) * 8, -0.12, 0.12); this._py = this.yaw;
@@ -223,6 +236,7 @@ class Beast {
     if (D.boat) return this.poseBoat(sp);
     if (D.sea) return this.poseSea(sp);
     if (D.fae) return this.poseFae(sp, dt);
+    if (D.crab) return this.poseCrab(sp, dt);
     if (this.fall > 0) {
       // topple away from the killing blow, skid a little, then settle with a small bounce
       const sgn = this.fallSign || (this.seed % 2 ? 1 : -1), k = ease(this.fall), dt0 = this.deadT || 0, bounce = this.fall >= 1 ? Math.sin(dt0 * 14) * Math.exp(-dt0 * 5) * 0.12 : 0;
@@ -469,5 +483,19 @@ function faeModel(g, sp, M, col) {
     out.motes = []; for (let i = 0; i < 3; i++) { const m = add(sph(0.04, 6), core, 0, 0, 0); out.motes.push(m); }
     if (typeof glowSprite === 'function') { const gs = glowSprite(col, 1.4); g.add(gs); }
   }
+  return out;
+}
+/* crabs: a wide flat shell, eight jointed legs, two big claws on arms, eyes on stalks. The shellback wears a spiked, barnacled shell; the King is enormous */
+function crabModel(g, sp, M, col) {
+  const sc = sp === 'king_crab' ? 3.6 : sp === 'shellback' ? 1.7 : 1, out = { legs: [], claws: [] }, S1 = GEOS.seaS || (GEOS.seaS = new THREE.SphereGeometry(1, 14, 10)), C5 = GEOS.crabC || (GEOS.crabC = new THREE.ConeGeometry(1, 1, 5));
+  const shell = M(col), under = M(0xe8c8a0), dk = M(0x1a1410), body = new THREE.Group(); body.scale.setScalar(sc); g.add(body);
+  const add = (par, geo, m, x, y, z, sx, sy, sz) => { const o = mk(geo, m, x, y, z); o.scale.set(sx, sy, sz); par.add(o); return o; };
+  add(body, S1, shell, 0, 0.42, 0, 0.5, 0.2, 0.4); add(body, S1, under, 0, 0.34, 0, 0.46, 0.13, 0.37);
+  if (sp !== 'crab') { const sm = M(sp === 'king_crab' ? 0x6a1a10 : 0x22303e); for (let k = 0; k < (sp === 'king_crab' ? 14 : 9); k++) { const a = k * 2.4, r = 0.12 + (k % 3) * 0.1; const sp2 = add(body, C5, sm, Math.cos(a) * r, 0.56 + (0.3 - r) * 0.2, Math.sin(a) * r * 0.8, 0.05, 0.16, 0.05); } for (let k = 0; k < 6; k++) add(body, S1, M(0xb8b0a0), Math.cos(k * 1.7) * 0.32, 0.5, Math.sin(k * 1.7) * 0.25, 0.04, 0.03, 0.04); }
+  for (const sd of [-1, 1]) { const st = add(body, GEOS.box1 || (GEOS.box1 = new THREE.BoxGeometry(1, 1, 1)), dk, sd * 0.1, 0.6, 0.3, 0.025, 0.16, 0.025); add(body, S1, M(0x101010), sd * 0.1, 0.69, 0.3, 0.035, 0.035, 0.035); }
+  for (const sd of [1, -1]) for (let k = 0; k < 4; k++) { const leg = new THREE.Group(); leg.position.set(sd * 0.4, 0.38, 0.18 - k * 0.14); leg.rotation.y = sd * (0.25 - k * 0.18); body.add(leg);
+    const up = add(leg, GEOS.box1, shell, sd * 0.18, 0.06, 0, 0.36, 0.06, 0.06); up.rotation.z = sd * 0.35; const lo = add(leg, GEOS.box1, shell, sd * 0.4, -0.14, 0, 0.06, 0.38, 0.05); lo.rotation.z = -sd * 0.3; out.legs.push(leg); }
+  for (const sd of [-1, 1]) { const arm = new THREE.Group(); arm.position.set(sd * 0.28, 0.42, 0.32); body.add(arm); add(arm, GEOS.box1, shell, 0, 0, 0.14, 0.08, 0.08, 0.3);
+    const claw = add(arm, S1, shell, 0, 0.02, 0.38, 0.14, 0.11, 0.18); const pin = new THREE.Group(); pin.position.set(0, 0, 0.44); arm.add(pin); add(pin, C5, M(0x2a1a10), sd * 0.04, 0.03, 0.1, 0.05, 0.22, 0.05).rotation.x = Math.PI / 2; claw.userData.pin = pin; arm.userData.pin = pin; out.claws.push(arm); }
   return out;
 }

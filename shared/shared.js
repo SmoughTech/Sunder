@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 60;
+  const PROTOCOL = 61;
   const INV_SIZE = 24;
   const HALF = 500;           // the mainland is 1000 x 1000 m
   const SEA = 1000, ZMAX = HALF + SEA;   // the southern sea runs from the mainland's south coast (z = 500) to z = 1500
@@ -42,7 +42,8 @@
     { id: 'ash', name: 'Cinderwaste', ground: 0x3e3a38, ground2: 0x524440, trees: { pine: 1 }, dens: 0.05, rocks: 1.5, grass: 0 },
     { id: 'isle', name: 'The Saltisles', ground: 0x8aa24e, ground2: 0x9aac5a, trees: { oak: 0.45, birch: 0.55 }, dens: 0.7, rocks: 0.7, grass: 0.9 },
     { id: 'sea', name: 'The Shattered Sea', ground: 0xb8a878, ground2: 0xa89868, trees: {}, dens: 0, rocks: 0, grass: 0 },
-    { id: 'fae', name: 'The Fae Isle', ground: 0x4a7c86, ground2: 0x6a5c9c, trees: {}, dens: 0, rocks: 0.6, grass: 1.3 }
+    { id: 'fae', name: 'The Fae Isle', ground: 0x4a7c86, ground2: 0x6a5c9c, trees: {}, dens: 0, rocks: 0.6, grass: 1.3 },
+    { id: 'tide', name: 'Crab Isle', ground: 0xd8c690, ground2: 0xc8b27a, trees: {}, dens: 0, rocks: 0.8, grass: 0.25 }
   ];
   const BIOME_ID = {}; BIOMES.forEach((b, i) => BIOME_ID[b.id] = i);
   const ASH_C = { x: 440, z: -440 };
@@ -144,7 +145,7 @@
   }
   const _cl = [0, 0, 0, 0, 0];
   /* which biome a point is in (index into BIOMES); climate() gives the smooth fields behind it */
-  function biomeAt(x, z) { if (!TERR) return 0; if (z > HALF + 24 && x <= DUN.x) { const F = TERR.faeI || (TERR.faeI = (TERR.isles || []).find(i => i.kind === 'fae') || { x: 1e9, z: 1e9, r: 0 }); if ((x - F.x) ** 2 + (z - F.z) ** 2 < (F.r * 1.35) ** 2) return terrainH(x, z) > WL - 0.2 ? BIOME_ID.fae : BIOME_ID.sea; return terrainH(x, z) > WL - 0.2 ? BIOME_ID.isle : BIOME_ID.sea; } return biomeOf(climateAt(TERR, x, z, _cl)); }
+  function biomeAt(x, z) { if (!TERR) return 0; if (z > HALF + 24 && x <= DUN.x) { const F = TERR.faeI || (TERR.faeI = (TERR.isles || []).find(i => i.kind === 'fae') || { x: 1e9, z: 1e9, r: 0 }); if ((x - F.x) ** 2 + (z - F.z) ** 2 < (F.r * 1.35) ** 2) return terrainH(x, z) > WL - 0.2 ? BIOME_ID.fae : BIOME_ID.sea; const C = TERR.crabI || (TERR.crabI = (TERR.isles || []).find(i => i.kind === 'crab') || { x: 1e9, z: 1e9, r: 0 }); if ((x - C.x) ** 2 + (z - C.z) ** 2 < (C.r * 1.35) ** 2) return terrainH(x, z) > WL - 0.2 ? BIOME_ID.tide : BIOME_ID.sea; return terrainH(x, z) > WL - 0.2 ? BIOME_ID.isle : BIOME_ID.sea; } return biomeOf(climateAt(TERR, x, z, _cl)); }
   function climate(x, z, out) { return TERR ? climateAt(TERR, x, z, out || [0, 0, 0, 0, 0]) : [0, 0, 0, 0, 1]; }
   function setTerrain(T) { TERR = T; }
   /* dungeons live far east of the map, on a flat stone floor */
@@ -286,6 +287,8 @@
     smoked_venison: { name: 'Smoked Venison', stack: 10, kind: 'food', food: 28, buff: { hp: 0.4, sta: 0.15, t: 600 } },
     fishing_rod: { name: 'Fishing Rod', slot: 'main', stack: 1, kind: 'tool' },
     cooked_fish: { name: 'Grilled Fish', stack: 10, kind: 'food', food: 16, buff: { hp: 0.3, t: 180 } }, fish_steak: { name: 'Fish Steak', stack: 10, kind: 'food', food: 26, buff: { hp: 0.5, t: 180 } }, smoked_fish: { name: 'Smoked Fish', stack: 10, kind: 'food', food: 22, buff: { hp: 0.3, sta: 0.15, t: 600 } },
+    crab_meat: { name: 'Raw Crab', stack: 10, kind: 'food', food: 3, cook: 'boiled_crab', cookT: 14 }, boiled_crab: { name: 'Boiled Crab', stack: 10, kind: 'food', food: 22, buff: { hp: 0.4, sta: 0.1, t: 180 } }, chitin: { name: 'Chitin Plate', stack: 30, kind: 'res' }, king_claw: { name: "King Crab's Claw", stack: 5, kind: 'res', trophy: true },
+    chitin_helm: { name: 'Chitin Helm', slot: 'head', stack: 1, kind: 'wear', armor: { head: 0.36 } }, chitin_cuirass: { name: 'Chitin Cuirass', slot: 'chest', stack: 1, kind: 'wear', armor: { torso: 0.4, arms: 0.22 } }, chitin_greaves: { name: 'Chitin Greaves', slot: 'legs', stack: 1, kind: 'wear', armor: { legs: 0.36 } },
     fae_crystal: { name: 'Fae Crystal', stack: 30, kind: 'res' }, moonbloom: { name: 'Moonbloom', stack: 20, kind: 'res' }, glowcap: { name: 'Glowcap', stack: 20, kind: 'food', food: 5, buff: { sta: 0.25, t: 120 } }, heartwood: { name: 'Ancient Heartwood', stack: 5, kind: 'res', trophy: true },
     jerky: { name: 'Jerky', stack: 10, kind: 'food', food: 20, buff: { sta: 0.2, t: 600 } },
     dried_mushroom: { name: 'Dried Mushrooms', stack: 10, kind: 'food', food: 10, buff: { hp: 0.2, t: 420 } },
@@ -378,7 +381,7 @@
   const BIOME_ORES = {
     meadow: { copper: 6, tin: 3, flint: 4, coal: 2 }, plains: { copper: 5, tin: 3, flint: 5, coal: 2, iron: 1 }, forest: { copper: 3, tin: 2, coal: 4, iron: 3 },
     swamp: { iron: 5, tin: 3, coal: 3 }, taiga: { iron: 5, coal: 3, titanium: 1.5, copper: 1 }, snow: { iron: 3, mythril: 2.5, titanium: 2.5 },
-    badlands: { copper: 4, iron: 4, flint: 3, titanium: 2, coal: 2 }, ash: { magmite: 3, obsidian: 4, iron: 1 }, isle: { copper: 3, tin: 4, iron: 2, coal: 2 }, sea: { tin: 1 }, fae: { crystal: 8, tin: 1 }
+    badlands: { copper: 4, iron: 4, flint: 3, titanium: 2, coal: 2 }, ash: { magmite: 3, obsidian: 4, iron: 1 }, isle: { copper: 3, tin: 4, iron: 2, coal: 2 }, sea: { tin: 1 }, fae: { crystal: 8, tin: 1 }, tide: { tin: 3, copper: 2, coal: 1 }
   };
   /* metal tiers for tools and swords: k scales damage against iron, mine is how hard an ore the pick can break, chop how fast the axe cuts */
   const METALS = {
@@ -442,6 +445,9 @@
     { id: 'wood_spear', name: 'Wooden Spear', needs: { branch: 2, stone: 1 }, desc: 'Long reach, two-handed thrusts.' },
     { id: 'fiber_wraps', name: 'Foot Wraps', needs: { fiber: 3 }, desc: 'Better than bare feet.' },
     { id: 'torch', name: 'Torch', needs: { branch: 1, fiber: 2 }, station: 'fire', desc: 'Held in the off hand. Lights up the night.' },
+    { id: 'chitin_helm', name: 'Chitin Helm', needs: { chitin: 6, fiber: 4 }, station: 'table', desc: 'Light, hard crab shell. Nearly as good as iron, and nothing to smelt.' },
+    { id: 'chitin_cuirass', name: 'Chitin Cuirass', needs: { chitin: 14, fiber: 8 }, station: 'table', desc: 'Overlapping plates of crab shell.' },
+    { id: 'chitin_greaves', name: 'Chitin Greaves', needs: { chitin: 9, fiber: 6 }, station: 'table', desc: 'Shell plates strapped over the legs.' },
     { id: 'fiber_shirt', name: 'Fiber Shirt', needs: { fiber: 8 }, station: 'table', desc: 'Woven from plant fiber.' },
     { id: 'fiber_pants', name: 'Fiber Trousers', needs: { fiber: 6 }, station: 'table', desc: 'Woven from plant fiber.' },
     { id: 'straw_hat', name: 'Straw Hat', needs: { fiber: 4 }, station: 'table', desc: 'Keeps the sun off.' },
@@ -821,6 +827,9 @@
   Object.assign(SPECIES, {
     minotaur: { name: 'Minotaur', boss: true, hp: 650, r: 0.75, h: 2.7, walk: 1.6, run: 5.6, dmg: [22, 32], reach: 2.2, drop: 'minotaur_horn' },
     treant: { name: 'The Elder Treant', boss: true, hp: 1500, r: 1.15, h: 5.2, walk: 1.2, run: 3.4, dmg: [34, 48], reach: 3.2, drop: 'heartwood' },
+    king_crab: { name: 'The King Crab', boss: true, hp: 1800, r: 1.7, h: 2.2, walk: 1.4, run: 4.2, dmg: [32, 46], reach: 2.8, drop: 'king_claw', shellFront: 0.35 },
+    crab: { name: 'Giant Crab', hp: 70, r: 0.5, h: 0.7, walk: 1.6, run: 5.2, flee: 0, fae: true, isle: 'crab', aggroR: 9, dmg: [8, 13], reach: 1.0, wild: 0 },
+    shellback: { name: 'Shellback Crab', hp: 230, r: 0.85, h: 1.1, walk: 1.2, run: 3.4, flee: 0, fae: true, isle: 'crab', aggroR: 10, dmg: [16, 24], reach: 1.5, shellFront: 0.15, wild: 0 },
     sporeling: { name: 'Sporeling', hp: 75, r: 0.4, h: 1.2, walk: 1.0, run: 3.6, flee: 0, fae: true, aggroR: 10, dmg: [7, 11], reach: 1.0, spores: { r: 3.4, cd: 9, t: 4, slow: 0.55 }, wild: 0 },
     giant_toad: { name: 'Giant Toad', hp: 280, r: 0.95, h: 1.5, walk: 1.3, run: 5.2, flee: 0, fae: true, aggroR: 11, dmg: [10, 16], reach: 1.8, swallow: { t: 2.6, dps: 7 }, wild: 0 },
     wisp: { name: 'Mana Wisp', hp: 50, r: 0.3, h: 0.6, walk: 1.8, run: 5.0, flee: 0, fae: true, fly: 1.6, aggroR: 12, drain: { r: 7, mana: 9, hp: 2 }, wild: 0 },
@@ -830,6 +839,7 @@
   });
   /* camps: weaker guards leashed around a chest, and the boss that holds its key */
   const CAMPS = {
+    crab: { name: 'The Tide Cave', boss: 'king_crab', mobs: ['crab', 'crab', 'crab', 'shellback'], drop: 'king_claw', only: true, sea: true },
     fae: { name: 'The Fae Grove', boss: 'treant', mobs: ['sporeling', 'sporeling', 'sporeling', 'giant_toad', 'wisp', 'wisp'], drop: 'heartwood', only: true, sea: true },
     pirate: { name: 'Pirate Fortress', boss: 'pirate_captain', mobs: ['pirate', 'pirate', 'pirate', 'pirate_gunner'], drop: 'tricorne', only: true, sea: true },
     knight: { name: 'Black Knight\'s camp', boss: 'black_knight', mobs: ['bandit', 'bandit', 'bandit', 'archer'], drop: 'knight_sigil', near: true },
@@ -841,6 +851,7 @@
   /* each boss's moves: rings on the ground that fill in before they hit, and volleys of projectiles */
   const BOSS_MOVES = {
     black_knight: [{ k: 'slam', r: 3.4, t: 1.4, dmg: 26, cd: 9 }],
+    king_crab: [{ k: 'slam', r: 4.6, t: 1.3, dmg: 36, cd: 8 }, { k: 'rings', n: 4, r: 2.6, t: 1.6, dmg: 28, cd: 11 }, { k: 'summon', kind: 'crab', n: 3, t: 1.0, cd: 18 }, { k: 'charge', t: 0.7, speed: 11, dur: 1.0, dmg: 30, cd: 13 }],
     treant: [{ k: 'rings', n: 5, r: 2.4, t: 1.6, dmg: 30, cd: 9 }, { k: 'slam', r: 4.4, t: 1.4, dmg: 34, cd: 10 }, { k: 'summon', kind: 'sporeling', n: 3, t: 1.2, cd: 20 }],
     pirate_captain: [{ k: 'volley', proj: 'ball', n: 2, speed: 45, dmg: 28, spread: 0.07, cd: 6 }, { k: 'slam', r: 3.2, t: 1.1, dmg: 24, cd: 8 }, { k: 'summon', kind: 'pirate', n: 2, t: 1.0, cd: 22 }],
     warden: [{ k: 'slam', r: 3.8, t: 1.3, dmg: 24, cd: 8 }, { k: 'charge', t: 0.65, speed: 13, dur: 1.0, dmg: 24, cd: 11 }, { k: 'rings', n: 4, r: 2.4, t: 1.6, dmg: 26, cd: 13 }],
@@ -859,6 +870,19 @@
   /* each camp sits in the middle of a hex of its own (that hex has no watchtower and can't be built on), on dry ground well back from any water, and camps keep their distance */
   /* the pirate fortress on its island: a square stone fort with a gun tower at each corner, a gate toward the mainland,
      a vault at the back for the treasure, and a pier down to deep water with the pirates' ship moored alongside */
+  const CRAB = {};
+  function crabIsle(seed) {
+    if (CRAB[seed] !== undefined) return CRAB[seed]; const I = genIsles(seed).find(i => i.kind === 'crab'); if (!I) return (CRAB[seed] = null);
+    const R = rng((seed ^ 0xc4ab) >>> 0), h = (x, z) => isleH(I, x, z, seed), cave = [I.x, I.z], boulders = [], pools = [], bones = [];
+    // the cave: a horseshoe of great rocks, open toward the sea on the side the island slopes down to
+    let open = 0, lo = 1e9; for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283, v = h(I.x + Math.cos(a) * I.r * 0.8, I.z + Math.sin(a) * I.r * 0.8); if (v < lo) { lo = v; open = a; } }
+    for (let k = 0; k < 15; k++) { const a = open + 0.55 + k / 14 * (6.283 - 1.1), r = 7 + R() * 0.8, x = I.x + Math.cos(a) * r, z = I.z + Math.sin(a) * r; boulders.push([+x.toFixed(2), +z.toFixed(2), +(2.2 + R() * 1.2).toFixed(2), +(R() * 6.28).toFixed(2)]); }
+    const roof = [+(I.x - Math.cos(open) * 1.5).toFixed(2), +(I.z - Math.sin(open) * 1.5).toFixed(2)];
+    for (let k = 0; k < 200 && pools.length < 10; k++) { const a = R() * 6.283, d = I.r * (0.55 + R() * 0.4), x = I.x + Math.cos(a) * d, z = I.z + Math.sin(a) * d; if (h(x, z) < WL + 0.15 || h(x, z) > WL + 1.6 || pools.some(q => Math.hypot(q[0] - x, q[1] - z) < 6)) continue; pools.push([+x.toFixed(2), +z.toFixed(2), +(1 + R() * 1.5).toFixed(2)]); }
+    for (let k = 0; k < 200 && bones.length < 6; k++) { const a = R() * 6.283, d = I.r * (0.3 + R() * 0.6), x = I.x + Math.cos(a) * d, z = I.z + Math.sin(a) * d; if (h(x, z) < WL + 0.3 || Math.hypot(x - I.x, z - I.z) < 11) continue; bones.push([+x.toFixed(2), +z.toFixed(2), +(R() * 6.28).toFixed(2), +(0.8 + R() * 0.6).toFixed(2)]); }
+    const boxes = boulders.map(([x, z, s]) => ({ x0: x - s * 0.55, x1: x + s * 0.55, z0: z - s * 0.55, z1: z + s * 0.55, h: s * 2, y0: h(x, z) - 0.5, kind: 'rock' }));
+    return (CRAB[seed] = { x: I.x, z: I.z, r: I.r, isle: I.id, cave, open, roof, boulders, pools, bones, boxes });
+  }
   const FAE = {};
   function faeIsle(seed) {
     if (FAE[seed] !== undefined) return FAE[seed]; const I = genIsles(seed).find(i => i.kind === 'fae'); if (!I) return (FAE[seed] = null);
@@ -898,6 +922,7 @@
         out.push({ id: out.length + 1, type, key: c.key, x: +c.x.toFixed(1), z: +c.z.toFixed(1), tier: tierAt(c.x, c.z) }); made++; } }
     { const F = pirateFort(seed); if (F) out.push({ id: out.length + 1, type: 'pirate', key: hexKeyAt(F.x, F.z), x: F.x, z: F.z, tier: Math.max(4, tierAt(F.x, F.z)), chest: F.chest }); }
     { const F = faeIsle(seed); if (F) out.push({ id: out.length + 1, type: 'fae', key: hexKeyAt(F.grove[0], F.grove[1]), x: F.grove[0], z: F.grove[1], tier: Math.max(4, tierAt(F.x, F.z)) }); }
+    { const F = crabIsle(seed); if (F) out.push({ id: out.length + 1, type: 'crab', key: hexKeyAt(F.cave[0], F.cave[1]), x: F.cave[0], z: F.cave[1], tier: Math.max(4, tierAt(F.x, F.z)) }); }
     return out;
   }
   const HORSE = { walk: 3.3, gallop: 8.6, back: -1.2, turn: 2.9, acc: 5, dec: 7, saddle: 1.12 };
@@ -1739,7 +1764,7 @@
   /* ability slots: Z, then the race's two (X, T), then Y and U once Discipline stars open them; Z, Y and U hold skills from your stars */
   function abilSlots(p) { const r = RACES[(p && p.race) || 'human'] || RACES.human, sl = (p && p.slots) || []; const n = p ? starState(p).slots : 1; return [sl[0] || null, r.abil[0] || null, r.abil[1] || null, n > 1 ? sl[1] || null : null, n > 2 ? sl[2] || null : null]; }
   const DOCK = { len: 8, top: WL + 0.62, base: WL - 2.5 };
-  const SHARED = { faeIsle, WAVES, waveSwell, waveH, pirateFort, GALLEON, hullHalf, deckFree, SEA_BARREL, SEA_REMAINS, FISH, FISHING, BOATS, boatStep, boatFits, DOCK, genSea, SEA, ZMAX, inWorld, clampWX, clampWZ, seabed, PREFABS, prefabPlan, prefabFrame, prefabLevel, LIGHTS, BREED, PENS, PEN_MEAT, quarterTurn, penBoxes, penYardPt, animalTitle, youngScale, GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, starAttrs, VENDOR_GOODS, PEDDLE, metalText, METAL_ARMOR, metalArmor, METAL_ARMS, metalArm, isKnife, UPKEEP_GOLD, UPKEEP_DECAY, upkeepPay, upkeepHours, UPKEEP_SEC, UPKEEP_STASH, STASH_ITEMS, stashCap, TOWERS, towerRot, towerLadder, towerBoxes, floorTopAt, PAL, palPath, palEnds, palAttach, edgeFloors, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { crabIsle, faeIsle, WAVES, waveSwell, waveH, pirateFort, GALLEON, hullHalf, deckFree, SEA_BARREL, SEA_REMAINS, FISH, FISHING, BOATS, boatStep, boatFits, DOCK, genSea, SEA, ZMAX, inWorld, clampWX, clampWZ, seabed, PREFABS, prefabPlan, prefabFrame, prefabLevel, LIGHTS, BREED, PENS, PEN_MEAT, quarterTurn, penBoxes, penYardPt, animalTitle, youngScale, GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, starAttrs, VENDOR_GOODS, PEDDLE, metalText, METAL_ARMOR, metalArmor, METAL_ARMS, metalArm, isKnife, UPKEEP_GOLD, UPKEEP_DECAY, upkeepPay, upkeepHours, UPKEEP_SEC, UPKEEP_STASH, STASH_ITEMS, stashCap, TOWERS, towerRot, towerLadder, towerBoxes, floorTopAt, PAL, palPath, palEnds, palAttach, edgeFloors, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

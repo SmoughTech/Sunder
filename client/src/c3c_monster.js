@@ -146,12 +146,13 @@ const Tele = {
 };
 
 /* boss camps: tents, a banner, and the chest that stays locked while the boss lives */
-const CAMP_COL = { fae: 0x4a3a7a, pirate: 0x16141a, knight: 0x2a2a30, minotaur: 0x7a2a1a, giant: 0x5a6a3a, eye: 0x4a2a6a, centaur: 0x8a6a2a };
+const CAMP_COL = { crab: 0x8a3a20, fae: 0x4a3a7a, pirate: 0x16141a, knight: 0x2a2a30, minotaur: 0x7a2a1a, giant: 0x5a6a3a, eye: 0x4a2a6a, centaur: 0x8a6a2a };
 const Camps = {
   list: new Map(),
   load(pois) { for (const c of this.list.values()) scene.remove(c.g); this.list.clear(); for (const p of pois) this.set(p); },
   set(p) {
     let c = this.list.get(p.id);
+    if (!c && p.type === 'crab') { const cf = CrabIsle.build(p); if (cf) { scene.add(cf.g); c = { g: cf.g, chest: cf.chest, poi: p }; this.list.set(p.id, c); } }
     if (!c && p.type === 'fae') { const ff = FaeIsle.build(p); if (ff) { scene.add(ff.g); c = { g: ff.g, chest: ff.chest, poi: p }; this.list.set(p.id, c); } }
     if (!c && p.type === 'pirate') { const pf = PirateFort.build(p); if (pf) { scene.add(pf.g); c = { g: pf.g, chest: pf.chest, poi: p }; this.list.set(p.id, c); } }
     if (!c) {
@@ -183,7 +184,7 @@ const Camps = {
   /* the map only shows a camp's quiet time if you were there while it was quiet */
   seenCool() { const key = (Explore.key || '') + '.camps'; if (this.seenKey !== key) { this.seenKey = key; try { this.seen = JSON.parse(localStorage.getItem(key) || '{}'); } catch (e) { this.seen = {}; } } return this.seen; },
   update(dt) {
-    FaeIsle.update();
+    FaeIsle.update(); CrabIsle.update();
     const me0 = me(); const S0 = this.seenCool(); let dirty = false, near = null;
     for (const c of this.list.values()) {
       if (c.ring && c.ring.visible) { this.drawRing(c); if (this.leftOf(c) <= 0) c.ring.visible = false; }
@@ -247,6 +248,23 @@ const FaeIsle = {
     for (const [x, z, s, ry] of F.crystals) { const [lx, ly, lz] = at(x, z); for (let k = 0; k < 5; k++) { const a = ry + k * 1.26, c = mk(cone(0.22 * s, (1.4 - k * 0.18) * s * 1.4, 5), crys, lx + Math.cos(a) * 0.3 * s * (k ? 1 : 0), ly + (1.4 - k * 0.18) * s * 0.6, lz + Math.sin(a) * 0.3 * s * (k ? 1 : 0)); c.rotation.set(Math.sin(a) * 0.3 * (k ? 1 : 0), 0, Math.cos(a) * 0.3 * (k ? 1 : 0)); g.add(c); } }
     for (const [x, z, ry] of F.stones) { const [lx, ly, lz] = at(x, z), s = mk(box(0.8, 3.2, 0.5), stone, lx, ly + 1.4, lz); s.rotation.y = ry; g.add(s); const r2 = mk(box(0.3, 0.5, 0.52), rune, lx, ly + 1.9, lz); r2.rotation.y = ry; g.add(r2); }
     { const [lx, ly, lz] = at(F.grove[0], F.grove[1]); const ring = mk(cyl(7.2, 7.2, 0.04, 40, true), mat(0x9affd8, { emissive: 0x3ab89a }), lx, ly + 0.05, lz); g.add(ring); }
+    const chest = resourceModel('chest'); chest.scale.setScalar(1.3); chest.position.set(0, GH(p.x, p.z), 0); g.add(chest);
+    return { g, chest };
+  }
+};
+/* Crab Isle: a horseshoe of great rocks with a slab roof, the Tide Cave, where the King Crab's chest lies; tide pools and old whale bones on the sand */
+const CrabIsle = {
+  cols: [], roof: null,
+  update() { const c = me(), q = this.roof; if (!c || !q) return; const o = Math.hypot(q.x - c.pos.x, q.z - c.pos.z) < 9 ? 0.2 : 1; if (Math.abs(q.m.opacity - o) > 0.01) { q.m.opacity += (o - q.m.opacity) * 0.15; q.m.depthWrite = q.m.opacity > 0.9; } },
+  build(p) {
+    for (const o of this.cols) Col.removeBox(o); this.cols = [];
+    const F = SH.crabIsle(World.seed), g = new THREE.Group(); if (!F) return null; g.position.set(p.x, 0, p.z); for (const b of F.boxes) this.cols.push(Col.addBox(b));
+    const rock = mat(0x6a645a, { rough: 1 }), rock2 = mat(0x7a7266, { rough: 1 }), weed = mat(0x2a5a3a), pool = new THREE.MeshStandardMaterial({ color: 0x2a8aa0, roughness: 0.1, transparent: true, opacity: 0.8 }), bone = mat(0xe8e0cc, { rough: 0.8 });
+    const at = (x, z) => [x - p.x, GH(x, z), z - p.z], D12 = GEOS.dodec || (GEOS.dodec = new THREE.DodecahedronGeometry(1, 0));
+    F.boulders.forEach(([x, z, s, ry], i) => { const [lx, ly, lz] = at(x, z), b = mk(D12, i % 2 ? rock : rock2, lx, ly + s * 0.7, lz); b.scale.set(s * 0.75, s * 1.05, s * 0.7); b.rotation.set(0.3, ry, 0.2); g.add(b); for (let k = 0; k < 3; k++) { const w = mk(sph(0.25, 6), weed, lx + Math.cos(ry + k * 2) * s * 0.6, ly + 0.15, lz + Math.sin(ry + k * 2) * s * 0.6); w.scale.y = 0.4; g.add(w); } });
+    { const [lx, ly, lz] = at(F.roof[0], F.roof[1]), rm = rock.clone(); rm.transparent = true; this.roof = { x: F.roof[0], z: F.roof[1], m: rm }; const r = mk(D12, rm, lx, ly + 4.6, lz); r.scale.set(6.2, 1.1, 5.6); r.rotation.y = F.open; g.add(r); }   // the cave roof: walk under it into the dark
+    for (const [x, z, s] of F.pools) { const [lx, ly, lz] = at(x, z), q = mk(cyl(s, s * 0.9, 0.08, 14), pool, lx, ly + 0.06, lz); g.add(q); for (let k = 0; k < 5; k++) { const a = k * 1.3, st = mk(D12, rock2, lx + Math.cos(a) * s * 1.1, ly + 0.15, lz + Math.sin(a) * s * 1.1); st.scale.setScalar(0.25 + (k % 2) * 0.12); g.add(st); } }
+    for (const [x, z, ry, s] of F.bones) { const [lx, ly, lz] = at(x, z); for (let k = 0; k < 5; k++) { const rib = mk(torus(1.2 * s, 0.06 * s), bone, lx + Math.cos(ry) * (k - 2) * 0.6 * s, ly, lz - Math.sin(ry) * (k - 2) * 0.6 * s); rib.rotation.set(0, ry + Math.PI / 2, 0); rib.scale.y = 1.2; g.add(rib); } }
     const chest = resourceModel('chest'); chest.scale.setScalar(1.3); chest.position.set(0, GH(p.x, p.z), 0); g.add(chest);
     return { g, chest };
   }

@@ -662,6 +662,7 @@ function onEvent(e) {
     case 'heal': { const t = Net.chars.get(e.id); if (!t) break; const c = t.c; if (e.from || e.band) { if (!e.band) SFX.heal(c.joints.pelvis); for (let i = 0; i < (e.band ? 10 : 22); i++) FXS.spawn(c.joints.pelvis, rand(-0.6, 0.6), rand(0.6, 2.4), rand(-0.6, 0.6), e.band ? 0xf0e8d0 : 0x80ffb0, rand(0.35, 0.7), -1); const a = e.from && Net.chars.get(e.from); if (a && a !== t) { const A = a.c.joints.haR, B = c.joints.sternum; for (let i = 0; i < 16; i++) { const q = new V3().lerpVectors(A, B, i / 16); FXS.spawn(q, rand(-0.3, 0.3), rand(0.2, 1), rand(-0.3, 0.3), 0x80ffb0, rand(0.25, 0.45), -1); } } break; } c.missing.clear(); c.stumps = []; c.downed = false; c.rebuild(); if (c.state === 'ragdoll') c.getUp(); for (let i = 0; i < 24; i++) FXS.spawn(c.joints.pelvis, rand(-1, 1), rand(0.5, 3), rand(-1, 1), 0x80ffc0, rand(0.4, 0.9)); break; }
     case 'tp': { if (e.id === Net.myId) { Net.hist = []; Net.climb = null; Net.roll = null; } break; }
     case 'splash': { splashAt(e.x, e.z, !!e.big); break; }
+    case 'fgone': case 'fflop': case 'fland': case 'fcast': case 'fnib': case 'fbite': case 'fhook': case 'fmiss': case 'fline': Fish.onEvent(e); break;
     case 'cheer': Dungeons.cheer(e); break;
     case 'work': { const p = new V3(e.x, GH(e.x, e.z) + 0.9, e.z); if (e.kind !== 2 && SFX.play('metal', p, { v: 0.5 })) { } else if (e.kind === 2) SFX.noise({ dur: 0.35, f: 2600, f2: 1800, q: 1.2, v: 0.22, pos: p }); else { SFX.clang(p); for (let i = 0; i < 5; i++) FXS.spawn(p.clone(), rand(-1.5, 1.5), rand(0.5, 2), rand(-1.5, 1.5), 0xffb040, rand(0.15, 0.3)); } break; }
     case 'craftdone': { const p = new V3(e.x, GH(e.x, e.z) + 1, e.z); if (!SFX.play('ui_ok', p, { v: 0.45, jit: 0 })) SFX.tone({ f: 660, f2: 990, dur: 0.25, v: 0.18, type: 'triangle', pos: p }); break; }
@@ -802,6 +803,7 @@ function onMsg(m) {
       Net.rowsById = new Map(); for (const r of m.c) Net.rowsById.set(r[0], r);
       for (const r of m.c) { const e = Net.chars.get(r[0]); if (!e) continue; e.seen = now; if (r[0] === Net.myId) { applyRow(e, r, true); reconcile(r, m.ack); } else { const lb = e.buf[e.buf.length - 1]; if (lb && m.tm - lb.tm > 0.6) e.buf.length = 0; e.buf.push({ tm: m.tm, r }); if (e.buf.length > 30) e.buf.shift(); } }
       if (m.i) for (const r of m.i) Items.moveRow(r);
+      Fish.sync(m.f); Fish.syncLines(m.ln);
       break;
     }
     case 'msg': feed(m.text, m.cls === 'bad' ? '' : m.cls); break;

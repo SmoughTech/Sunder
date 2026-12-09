@@ -456,6 +456,7 @@ defItem('stone_knife', { name: 'Stone Knife', slot: 'main', cat: 'Tool', wtype: 
 defItem('wood_spear', { name: 'Wooden Spear', slot: 'main', cat: 'Weapon', wtype: 'melee', twoH: true, spear: true, dmg: 20, speed: 1.0, reach: 1.3, kind: 'pierce', dism: 0.2, knock: 4, offGrip: 0.45, desc: 'Long reach, two-handed thrusts.' });
 defItem('iron_axe', { name: 'Iron Axe', slot: 'main', cat: 'Tool', wtype: 'melee', dmg: 22, speed: 1.05, reach: 0.6, kind: 'cut', dism: 0.9, knock: 3, desc: 'Chops trees, branches and logs twice as fast as stone.' });
 defItem('iron_pick', { name: 'Iron Pickaxe', slot: 'main', cat: 'Tool', wtype: 'melee', dmg: 19, speed: 0.95, reach: 0.6, kind: 'pierce', dism: 0.25, knock: 3, desc: 'Breaks boulders twice as fast and gets more ore out of them.' });
+defItem('fishing_rod', { name: 'Fishing Rod', slot: 'main', cat: 'Tool', wtype: 'melee', rod: true, dmg: 3, speed: 1.0, reach: 0.9, kind: 'blunt', dism: 0, knock: 1, desc: 'Hold left mouse to cast (longer is farther). When the float goes under, click to hook the fish, hold to reel, and let go while it runs.' });
 defItem('hoe', { name: 'Hoe', slot: 'main', cat: 'Tool', wtype: 'melee', dmg: 9, speed: 1.1, reach: 0.6, kind: 'blunt', dism: 0, knock: 3, desc: 'Tills soil into farm plots (Build tab, Farming).' });
 defItem('bucket', { name: 'Bucket', slot: null, cat: 'Tool', desc: 'Press F at the water to fill it.' });
 defItem('bucket_water', { name: 'Bucket of Water', slot: null, cat: 'Tool', desc: 'Press F at a farm plot to water every plot around you.' });
@@ -475,6 +476,10 @@ defItem('potion_regrowth', { name: 'Potion of Regrowth', slot: null, cat: 'Potio
 defItem('vegetable_soup', { name: 'Vegetable Soup', slot: null, cat: 'Meal', food: 35, desc: 'Carrots, onion and mushroom simmered in a cauldron.' });
 defItem('rabbit_stew', { name: 'Rabbit Stew', slot: null, cat: 'Meal', food: 50, desc: 'Rabbit, carrot and onion stewed in a cauldron. The best meal there is.' });
 defItem('smoked_venison', { name: 'Smoked Venison', slot: null, cat: 'Food', food: 28, desc: 'Smoked on a rack. Long-lasting energy.' });
+defItem('cooked_fish', { name: 'Grilled Fish', slot: null, cat: 'Food', food: 16, desc: 'A small fish cooked over the fire. Restores some health.' });
+defItem('fish_steak', { name: 'Fish Steak', slot: null, cat: 'Food', food: 26, desc: 'A thick cut from a big fish, cooked. Restores health.' });
+defItem('smoked_fish', { name: 'Smoked Fish', slot: null, cat: 'Food', food: 22, desc: 'Smoked on a rack. Keeps well, and keeps your stamina up.' });
+for (const [k, f] of Object.entries(window.SHARED ? window.SHARED.FISH : {})) { const it = window.SHARED.ITEMS['fish_' + k]; defItem('fish_' + k, { name: f.name, slot: null, cat: f.sea ? 'Sea fish' : 'River fish', food: it.food, desc: `Raw. Cook it on a campfire (${it.cook === 'fish_steak' ? 'a fish steak' : 'grilled fish'}) or smoke it on a rack.` }); }
 defItem('jerky', { name: 'Jerky', slot: null, cat: 'Food', food: 20, desc: 'Tough smoked meat. Keeps your stamina coming back.' });
 defItem('dried_mushroom', { name: 'Dried Mushrooms', slot: null, cat: 'Food', food: 10, desc: 'Smoked mushrooms. Light but lasting.' });
 defItem('minotaur_horn', { name: 'Minotaur Horn', slot: null, cat: 'Trophy', desc: 'Torn from the Minotaur. Proof of a hard fight.' });
@@ -697,6 +702,7 @@ function weaponModel(id) {
     case 'sword': add(cyl(0.017, 0.017, 0.15, 6), lt, 0, -0.055, 0); add(sph(0.025, 8), gd, 0, -0.135, 0); add(box(0.17, 0.022, 0.028), gd, 0, 0.03, 0); add(box(0.046, 0.62, 0.01), st, 0, 0.35, 0); add(cone(0.023, 0.09, 4), st, 0, 0.705, 0).scale.z = 0.3; break;
     case 'axe': add(cyl(0.018, 0.02, 0.78, 6), wd, 0, 0.25, 0); add(box(0.16, 0.14, 0.014), st, 0.08, 0.56, 0); add(box(0.04, 0.2, 0.016), st, 0.16, 0.56, 0); add(box(0.06, 0.04, 0.02), ds, -0.04, 0.56, 0); break;
     case 'mace': add(cyl(0.017, 0.02, 0.5, 6), lt, 0, 0.13, 0); add(sph(0.05, 8), ds, 0, 0.44, 0); for (let i = 0; i < 4; i++) add(box(0.14, 0.11, 0.012), st, 0, 0.44, 0, 0, i * Math.PI / 4, 0); break;
+    case 'fishing_rod': { const ck = mat(0xc8a070, { rough: 1 }), rd = mat(0x5a3a22, { rough: 0.6 }); add(cyl(0.022, 0.02, 0.32, 7), ck, 0, 0.02, 0); add(cyl(0.012, 0.004, 1.95, 5), rd, 0, 1.13, 0); const rl = add(cyl(0.035, 0.035, 0.03, 10), mat(0x3a3a3e, { metal: 0.6 }), 0, 0.1, -0.05, Math.PI / 2, 0, 0); for (let i = 1; i < 5; i++) add(cyl(0.008, 0.008, 0.02, 5), mat(0xb0b0b0, { metal: 0.6 }), 0, 0.2 + i * 0.4, -0.014, Math.PI / 2, 0, 0); g.userData.tip = 2.1; break; }
     case 'club': add(cyl(0.055, 0.022, 0.62, 7), wd, 0, 0.25, 0); break;
     case 'greatsword': add(cyl(0.019, 0.019, 0.28, 6), lt, 0, -0.1, 0); add(sph(0.032, 8), gd, 0, -0.255, 0); add(box(0.28, 0.028, 0.032), ds, 0, 0.05, 0); add(box(0.062, 1.0, 0.012), st, 0, 0.56, 0); add(cone(0.031, 0.12, 4), st, 0, 1.12, 0).scale.z = 0.3; break;
     case 'warhammer': add(cyl(0.022, 0.024, 1.05, 7), wd, 0, 0.36, 0); add(box(0.25, 0.12, 0.12), ds, 0.02, 0.84, 0); add(cone(0.035, 0.1, 6), st, -0.15, 0.84, 0, 0, 0, Math.PI / 2); add(cone(0.02, 0.08, 4), st, 0, 0.94, 0); break;
@@ -796,6 +802,8 @@ function resourceModel(id) {
   else if (id === 'potion_regrowth' || SHARED.POTIONS[id]) { const gl = mat(id === 'potion_regrowth' ? 0x7adf6a : SHARED.POTIONS[id].col, { rough: 0.15 }); gl.transparent = true; gl.opacity = 0.8; g.add(mk(sph(0.07, 10), gl, 0, 0.07, 0)); g.add(mk(cyl(0.025, 0.03, 0.08, 8), gl, 0, 0.16, 0)); g.add(mk(cyl(0.03, 0.03, 0.03, 8), mat(0x6a4a2a), 0, 0.21, 0)); }
   else if (id === 'vegetable_soup' || id === 'rabbit_stew') { g.add(mk(GEOS.bowl || (GEOS.bowl = new THREE.SphereGeometry(0.08, 10, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2)), mat(0x8a6440, { rough: 1 }), 0, 0.08, 0)); const f = mk(cyl(0.075, 0.075, 0.01, 10), mat(id === 'rabbit_stew' ? 0x7a4a24 : 0xb08a3a, { rough: 0.4 }), 0, 0.075, 0); g.add(f); for (let i = 0; i < 4; i++) g.add(mk(sph(0.014, 5), mat(i % 2 ? 0xe07a20 : (id === 'rabbit_stew' ? 0x9a5a3a : 0x4f8a2e)), rand(-0.04, 0.04), 0.082, rand(-0.04, 0.04))); }
   else if (id === 'smoked_venison' || id === 'jerky') { for (let i = 0; i < (id === 'jerky' ? 3 : 1); i++) { const b = mk(box(id === 'jerky' ? 0.16 : 0.18, 0.02, id === 'jerky' ? 0.035 : 0.1), mat(id === 'jerky' ? 0x5a2a18 : 0x6a3020, { rough: 0.8 }), 0, 0.012 + i * 0.02, (i - 1) * 0.03); b.rotation.y = i * 0.3; g.add(b); } }
+  else if (SHARED.FISH[id.slice(5)] && id.startsWith('fish_') || id === 'cooked_fish' || id === 'smoked_fish') { const raw = SHARED.FISH[id.slice(5)] && id.startsWith('fish_'), f = fishModel(raw ? id.slice(5) : 'trout', 1, id === 'cooked_fish' ? 0x8a5a28 : id === 'smoked_fish' ? 0x5a3a20 : 0); f.rotation.z = Math.PI / 2; f.position.y = (raw ? SHARED.FISH[id.slice(5)].len : 0.34) * 0.1; g.add(f); }
+  else if (id === 'fish_steak') { const m = mat(0xc8885a, { rough: 0.7 }); const b = mk(cyl(0.09, 0.09, 0.04, 12), m, 0, 0.02, 0); b.scale.z = 0.7; g.add(b); const sk = mk(cyl(0.092, 0.092, 0.03, 12, true), mat(0x6a6a70), 0, 0.02, 0); sk.scale.z = 0.7; g.add(sk); g.add(mk(cyl(0.012, 0.012, 0.045, 6), mat(0xe8e0d0), 0, 0.02, 0)); }
   else if (id === 'dried_mushroom') { for (let i = 0; i < 3; i++) { const c = mk(sph(0.03, 6), mat(0x6a4a2a), (i - 1) * 0.05, 0.02, 0); c.scale.y = 0.4; g.add(c); } }
   else if (id === 'chest') { const wd = mat(0x6a4a2a, { rough: 0.9 }), ir = mat(0x3a3a3e, { metal: 0.6 }); g.add(mk(box(0.9, 0.5, 0.6), wd, 0, 0.25, 0)); const lid = mk(cyl(0.3, 0.3, 0.9, 10, false), wd, 0, 0.5, 0); lid.rotation.z = Math.PI / 2; lid.scale.set(1, 1, 1); g.add(lid); for (const x of [-0.3, 0.3]) g.add(mk(box(0.06, 0.56, 0.64), ir, x, 0.32, 0)); g.add(mk(box(0.1, 0.12, 0.04), mat(0xc8a040, { metal: 0.8 }), 0, 0.45, 0.31)); }
   else if (id === 'minotaur_horn') { const h = mk(cone(0.04, 0.3, 6), mat(0xe8dcc0), 0, 0.04, 0); h.rotation.z = Math.PI / 2 - 0.3; g.add(h); }
@@ -839,4 +847,21 @@ function buildItemModel(id) {
   const d = ITEMS[id]; if (!d) return new THREE.Group();
   if (d.slot === 'main' || d.slot === 'off') return weaponModel(id);
   return armorModel(id);
+}
+
+/* a fish, nose toward +z: a two-tone body (dark back, pale belly), a forked tail that swings, a dorsal fin, eyes; stripes or spots by kind.
+   tint replaces the colours (cooked or smoked). Returns a group whose userData.tail and userData.mats are used to animate and fade it */
+function fishModel(sp, sz, tint) {
+  const F = SHARED.FISH[sp] || SHARED.FISH.trout, L = F.len * (sz || 1), g = new THREE.Group(), mats = [], M = (c, o) => { const m = mat(c, o || { rough: 0.45 }); mats.push(m); return m; };
+  const back = M(tint || F.col[0]), belly = M(tint ? tint : F.col[1]), fin = M(tint || F.fin), deep = sp === 'snapper' || sp === 'carp' ? 1.25 : sp === 'tuna' ? 1.2 : sp === 'pike' ? 0.72 : 1;
+  const b = mk(GEOS.fishB || (GEOS.fishB = new THREE.SphereGeometry(1, 10, 7)), back, 0, 0, 0); b.scale.set(L * 0.1, L * 0.13 * deep, L * 0.5); g.add(b);
+  const bl = mk(GEOS.fishB, belly, 0, -L * 0.035 * deep, L * 0.01); bl.scale.set(L * 0.095, L * 0.1 * deep, L * 0.47); g.add(bl);
+  const tail = new THREE.Group(); tail.position.z = -L * 0.44; g.add(tail);
+  for (const sd of [-1, 1]) { const t = mk(GEOS.fishT || (GEOS.fishT = new THREE.ConeGeometry(1, 1, 3)), fin, 0, sd * L * 0.08, -L * 0.1); t.scale.set(L * 0.1, L * 0.24, L * 0.012); t.rotation.set(sd * 2.1, 0, 0); tail.add(t); }
+  const dor = mk(GEOS.fishT, fin, 0, L * 0.13 * deep, -L * 0.02); dor.scale.set(L * 0.08, L * 0.12, L * 0.01); dor.rotation.set(-0.5, Math.PI / 2, 0); dor.rotation.order = 'YXZ'; g.add(dor);
+  for (const sd of [-1, 1]) { const p = mk(GEOS.fishT, fin, sd * L * 0.09, -L * 0.04, L * 0.18); p.scale.set(L * 0.05, L * 0.1, L * 0.01); p.rotation.set(1.9, sd * 0.4, 0); g.add(p); }
+  if (!tint) { const ey = M(0x101010, { rough: 0.2 }); for (const sd of [-1, 1]) { const e = mk(GEOS.fishE || (GEOS.fishE = new THREE.SphereGeometry(1, 6, 4)), ey, sd * L * 0.075, L * 0.03, L * 0.38); e.scale.setScalar(Math.max(0.006, L * 0.022)); g.add(e); } }
+  if (!tint && F.stripes) for (let i = 0; i < 5; i++) { const st = mk(box(L * 0.205, L * 0.015, L * 0.03), M(0x12303a), 0, L * 0.07, L * (0.25 - i * 0.12)); st.rotation.x = 0.5; g.add(st); }
+  if (!tint && F.spots) { const sm = M(sp === 'trout' ? 0xb8486a : 0x2a2a1a); for (let i = 0; i < 8; i++) { const sd = i % 2 ? 1 : -1, e = mk(GEOS.fishE || (GEOS.fishE = new THREE.SphereGeometry(1, 6, 4)), sm, sd * L * 0.085, L * (0.02 + (i % 3) * 0.03), L * (0.25 - i * 0.06)); e.scale.setScalar(L * 0.018); g.add(e); } }
+  g.userData.tail = tail; g.userData.mats = mats; g.userData.len = L; return g;
 }

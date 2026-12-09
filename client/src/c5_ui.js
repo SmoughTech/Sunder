@@ -460,6 +460,7 @@ const UI = {
     const now = performance.now(), dbl = now - this.lastE < 330; this.lastE = now;
     if (dbl && (this.lootOpen || this.promptLoot || this.promptPile)) { this.lootAll(); this.closeLoot(); return; }
     if (this.lootOpen) return this.closeLoot();
+    { const c = me(), fp = c && Fish.prompt(c); if (fp && fp[0] < 5) return queueAction('gather', 1); }
     if (this.promptLoot) { const L = this.lootItems(), ammo = L.filter(i => SH.AMMO[i.type]); if (ammo.length && !L.some(i => i.type === 'bag')) { for (const i of ammo) send({ t: 'take', id: i.id }); return; } return this.openLoot(); }
     queueAction('gather', 1);
   },
@@ -637,7 +638,7 @@ const UI = {
     const c = me(); if (c) { const a = c.armor || { head: 0, torso: 0, arms: 0, legs: 0 }; $('armorSum').innerHTML = ['head', 'torso', 'arms', 'legs'].map(k => `<span>${k} <b>${Math.round(a[k] * 100)}%</b></span>`).join(''); }
     const d = y.equip.main ? ITEMS[y.equip.main] : null; $('wicon').src = d ? icon(d.id) : ''; $('wicon').style.visibility = d ? 'visible' : 'hidden';
     $('wname').textContent = d ? d.name : 'Bare hands';
-    $('whint').textContent = !d ? 'Punch, kick, carry. Craft in your inventory (I).' : y.equip.main === 'stone_axe' ? 'LMB chop trees, branches and logs' : y.equip.main === 'stone_pick' ? 'LMB break boulders into stones' : d.wtype === 'bow' ? 'Hold LMB to draw, release to shoot' : d.wtype === 'xbow' ? 'LMB to fire · reloads automatically' : d.wtype === 'wand' ? (d.desc || 'LMB to cast') : 'LMB attack (hold to charge) · RMB block · Q feint';
+    $('whint').textContent = !d ? 'Punch, kick, carry. Craft in your inventory (I).' : y.equip.main === 'stone_axe' ? 'LMB chop trees, branches and logs' : y.equip.main === 'stone_pick' ? 'LMB break boulders into stones' : d.wtype === 'bow' ? 'Hold LMB to draw, release to shoot' : d.wtype === 'xbow' ? 'LMB to fire · reloads automatically' : d.wtype === 'wand' ? (d.desc || 'LMB to cast') : d.rod ? 'Hold LMB to cast · click when the float goes under · hold to reel, let go when it runs' : 'LMB attack (hold to charge) · RMB block · Q feint';
     { const wd = y.equip.main && SH.WEAPONS[y.equip.main]; if (wd && (wd.ranged === 'bow' || wd.ranged === 'xbow' || wd.ranged === 'gun')) { const kind = wd.ranged; let n = 0; for (const q of y.inv) if (q && SH.AMMO[q.id] && SH.AMMO[q.id].for === kind) n += q.n; const sel = y.ammoSel && y.ammoSel[kind]; const sn = sel ? y.inv.reduce((a, q) => a + (q && q.id === sel ? q.n : 0), 0) : 0; $('whint').textContent += ` · ${kind === 'bow' ? 'arrows' : kind === 'gun' ? 'iron balls' : 'bolts'}: ${n}${n ? '' : ' (craft some!)'}${sel && sn ? ` · shooting ${ITEMS[sel] ? ITEMS[sel].name : sel}s (B to switch)` : kind !== 'gun' && n ? ' · B picks ammo' : ''}${kind === 'bow' ? ' · hold to draw fully, holding drains stamina' : ''}`; } }
     if (this.craftOpen) this.renderCraft();
     if (G.invOpen) refreshDoll();
@@ -666,6 +667,8 @@ function mouseWorld() {
     const [d, t] = rayToSeg(ro, rd, _ac, top, Aim.tmp); if (d < rad && t < best) { best = t; Aim.hover = e; Aim.pt.copy(Aim.tmp); }
   }
   if (Aim.hover) return Aim.pt;
+  // a fish under the mouse: aim right at it, under the surface
+  if (rd.y < -0.05) for (const f of Fish.map.values()) { if (f.gone || f.st === 2) continue; const t = (f.y - ro.y) / rd.y, x = ro.x + rd.x * t, z = ro.z + rd.z * t; if (t > 0 && Math.hypot(x - f.x, z - f.z) < 0.25 + f.len * 0.4) return _aimP.set(f.x, f.y, f.z); }
   // the ground: march along the ray, then narrow down where it crosses the terrain
   let prev = 0; for (let t = 1; t < 260; t += 0.8) { const x = ro.x + rd.x * t, y = ro.y + rd.y * t, z = ro.z + rd.z * t; if (y <= GH(x, z)) { let lo = prev, hi = t; for (let i = 0; i < 10; i++) { const m = (lo + hi) / 2; if (ro.y + rd.y * m <= GH(ro.x + rd.x * m, ro.z + rd.z * m)) hi = m; else lo = m; } _aimP.set(ro.x + rd.x * hi, 0, ro.z + rd.z * hi); _aimP.y = GH(_aimP.x, _aimP.z); return _aimP; } prev = t; }
   return raycaster.ray.intersectPlane(aimPlane, _aimP) || _aimP;
@@ -752,6 +755,7 @@ function interactPrompt(c, y) {
     else if (!SP.tame) t = SP.predator ? `${SP.name}: dangerous!` : `${SP.name}`; else { const f = SP.tame.food.find(k => UI.have(k) > 0); t = f ? `<kbd>F</kbd> Feed the ${nm} ${ITEMS[f].name.toLowerCase()} (${SP.tame.n} to tame it)` : `${SP.name}: tame it with ${SP.tame.food.map(k => ITEMS[k].name.toLowerCase()).join(' or ')}`; }
     put(d + 0.15, t);
   }
+  { const fp = Fish.prompt(c); if (fp) put(fp[0], fp[1]); }
   return best;
 }
 function gatherPrompt(c, y) {
@@ -892,7 +896,7 @@ function playerActions() {
   if (Input.lPress && c.state === 'active' && !y.carry && !Net.armed && !Net.climb && !Net.roll) { setArmedLocal(true); return; }
   if (Input.lPress && c.state === 'active' && !y.carry && !Net.climb && !Net.roll) {
     queueAction('atk', Input.dir);
-    const d0 = c.mainDef; if (d0 && d0.wtype !== 'melee') return;
+    const d0 = c.mainDef; if (d0 && (d0.wtype !== 'melee' || d0.rod)) return;
     if (c.combat.st === 'idle' || c.combat.st === 'block') { const d = c.mainDef; const sp = d && d.wtype === 'melee' ? d.speed : 1.7; c.combat.st = 'windup'; c.combat.dir = Input.dir; c.combat.t = 0; c.combat.dur = 0.3 / sp; Net.localAtk = 0.3; }
   }
 }
@@ -945,7 +949,7 @@ function frame(now) {
       if (c.tag) c.tag.visible = c.alive;
       if (c.charging > 0.3 && c.weaponObj && Math.random() < 0.3) FXS.spawn(_sfx.copy(c.joints.haR).addScaledVector(c.bladeDir, c.reach * 0.9), rand(-0.3, 0.3), rand(0, 0.6), rand(-0.3, 0.3), 0xffe0a0, 0.25);
     }
-    for (const g of G.gibs) g.sync(); Lag.mark('bodies');
+    for (const g of G.gibs) g.sync(); Fish.update(dt); Lag.mark('bodies');
     h = applyDayNight(); MoonGlint.update(dt); Lights.update(); Lag.mark('lights');
   }
   flashT = Math.max(0, flashT - dt * 1.5); $('flash').style.opacity = flashT;

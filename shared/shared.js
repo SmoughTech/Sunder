@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 55;
+  const PROTOCOL = 56;
   const INV_SIZE = 24;
   const HALF = 500;           // the mainland is 1000 x 1000 m
   const SEA = 1000, ZMAX = HALF + SEA;   // the southern sea runs from the mainland's south coast (z = 500) to z = 1500
@@ -201,6 +201,7 @@
     stone_pick: { dmg: 14, speed: 0.9, reach: 0.56, kind: 'pierce', dism: 0.2, knock: 3, mine: 1 },
     stone_knife: { dmg: 11, speed: 1.5, reach: 0.26, kind: 'cut', dism: 0.45, knock: 2 },
     hoe: { dmg: 9, speed: 1.1, reach: 0.6, kind: 'blunt', dism: 0, knock: 3 },
+    fishing_rod: { dmg: 3, speed: 1.0, reach: 0.9, kind: 'blunt', dism: 0, knock: 1, rod: true },
     iron_axe: { dmg: 22, speed: 1.05, reach: 0.6, kind: 'cut', dism: 0.9, knock: 3, chop: 2 },
     iron_pick: { dmg: 19, speed: 0.95, reach: 0.6, kind: 'pierce', dism: 0.25, knock: 3, mine: 2 },
     wood_spear: { dmg: 20, speed: 1.0, reach: 1.3, kind: 'pierce', dism: 0.2, knock: 4, twoH: true, spear: true },
@@ -226,6 +227,18 @@
     wand_force: { ranged: 'wand', spell: 'force', cd: 1.1, mana: 15, speed: 1, dmg: 6, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 }
   };
   /* Everything that can sit in an inventory slot */
+  /* fish: fresh water (rivers, ponds) or the sea; len is the body length in metres; pull and stam set how hard and how long it fights on the line */
+  const FISH = {
+    perch: { name: 'Perch', sea: 0, len: 0.24, hp: 3, spd: 1.5, burst: 3.2, pull: 0.45, stam: 4, col: [0x5e7034, 0xd8c060], fin: 0xd86a30, school: [3, 6], w: 1 },
+    trout: { name: 'Trout', sea: 0, len: 0.34, hp: 5, spd: 1.7, burst: 3.8, pull: 0.6, stam: 6, col: [0x5a6650, 0xe8b0a8], fin: 0x8a8a70, spots: 1, school: [2, 4], w: 0.8 },
+    carp: { name: 'Carp', sea: 0, len: 0.48, hp: 8, spd: 1.1, burst: 2.6, pull: 0.8, stam: 9, col: [0x8a6a2a, 0xd8b060], fin: 0x9a5a28, school: [1, 3], w: 0.5 },
+    pike: { name: 'Pike', sea: 0, len: 0.78, hp: 14, spd: 1.4, burst: 5, pull: 1.15, stam: 12, col: [0x45552e, 0xd8d8a0], fin: 0x7a6a3a, spots: 1, school: [1, 1], w: 0.14 },
+    mackerel: { name: 'Mackerel', sea: 1, len: 0.3, hp: 4, spd: 2.1, burst: 4.5, pull: 0.6, stam: 5, col: [0x2a5a6a, 0xe0e8e8], fin: 0x3a5a5a, stripes: 1, school: [4, 7], w: 1 },
+    cod: { name: 'Cod', sea: 1, len: 0.58, hp: 9, spd: 1.2, burst: 3, pull: 0.9, stam: 9, col: [0x7a7050, 0xe8e2cc], fin: 0x6a6040, spots: 1, school: [1, 3], w: 0.6 },
+    snapper: { name: 'Red Snapper', sea: 1, len: 0.46, hp: 7, spd: 1.5, burst: 3.6, pull: 0.8, stam: 8, col: [0xc8463a, 0xf4b8a8], fin: 0xd85a48, school: [2, 4], w: 0.5 },
+    tuna: { name: 'Tuna', sea: 1, len: 1.05, hp: 22, spd: 2.4, burst: 6, pull: 1.5, stam: 16, col: [0x1a2a5a, 0xc8ccd8], fin: 0xd8b030, school: [1, 2], w: 0.25, deep: 1 }
+  };
+  const FISHING = { castMin: 3, castMax: 15, lineMax: 24, reel: 1.7, biteWin: 1.6, near: 14, cap: 9 };
   const ITEMS0 = {
     stone: { name: 'Stone', stack: 20, kind: 'res' },
     stone_axe: { name: 'Stone Axe', slot: 'main', stack: 1, kind: 'tool' },
@@ -269,6 +282,8 @@
     vegetable_soup: { name: 'Vegetable Soup', stack: 5, kind: 'food', food: 35, buff: { hp: 1.0, sta: 0.3, t: 480 } },
     rabbit_stew: { name: 'Rabbit Stew', stack: 5, kind: 'food', food: 50, buff: { hp: 1.5, sta: 0.35, max: 20, t: 600 } },
     smoked_venison: { name: 'Smoked Venison', stack: 10, kind: 'food', food: 28, buff: { hp: 0.4, sta: 0.15, t: 600 } },
+    fishing_rod: { name: 'Fishing Rod', slot: 'main', stack: 1, kind: 'tool' },
+    cooked_fish: { name: 'Grilled Fish', stack: 10, kind: 'food', food: 16, buff: { hp: 0.3, t: 180 } }, fish_steak: { name: 'Fish Steak', stack: 10, kind: 'food', food: 26, buff: { hp: 0.5, t: 180 } }, smoked_fish: { name: 'Smoked Fish', stack: 10, kind: 'food', food: 22, buff: { hp: 0.3, sta: 0.15, t: 600 } },
     jerky: { name: 'Jerky', stack: 10, kind: 'food', food: 20, buff: { sta: 0.2, t: 600 } },
     dried_mushroom: { name: 'Dried Mushrooms', stack: 10, kind: 'food', food: 10, buff: { hp: 0.2, t: 420 } },
     cauldron: { name: 'Cauldron', stack: 1, kind: 'res' },
@@ -402,6 +417,7 @@
   const isKnife = id => KNIVES.has(id);
   WEAPONS.flint_knife = { dmg: 13, speed: 1.5, reach: 0.28, kind: 'cut', dism: 0.55, knock: 2 }; ITEMS0.flint_knife = { name: 'Flint Knife', slot: 'main', stack: 1, kind: 'tool' };
   WEAPONS.obsidian_dagger = { dmg: 21, speed: 1.65, reach: 0.3, kind: 'cut', dism: 0.9, knock: 2 }; ITEMS0.obsidian_dagger = { name: 'Obsidian Dagger', slot: 'main', stack: 1, kind: 'tool' };
+  for (const [k, f] of Object.entries(FISH)) ITEMS0['fish_' + k] = { name: f.name, stack: f.len > 0.7 ? 3 : 10, kind: 'food', food: Math.round(2 + f.len * 6), cook: f.len >= 0.45 ? 'fish_steak' : 'cooked_fish', cookT: Math.round(10 + f.len * 14), float: 1, fish: k };
   const ITEMS = new Proxy(ITEMS0, { get(t, k) { if (k in t) return t[k]; if (typeof k === 'string' && (k.startsWith('ring_') || k.startsWith('neck_'))) { const d = ringDef(k); if (d) t[k] = d; return d; } return undefined; }, has(t, k) { return k in t || (typeof k === 'string' && !!ringDef(k)); } });
   const KITS = {
     weapons: ['sword', 'dagger', 'axe', 'mace', 'club', 'greatsword', 'warhammer', 'execaxe', 'spear', 'shortbow', 'longbow', 'crossbow', 'arbalest', 'wand_fire', 'wand_frost', 'wand_storm', 'wand_force', 'wand_heal', 'shield_round', 'shield_kite'],
@@ -449,6 +465,7 @@
     { id: 'flintlock_pistol', name: 'Flintlock Pistol', needs: { iron_bar: 3, plank: 1 }, station: 'anvil', desc: 'One loud, heavy shot, then a long reload.' },
     { id: 'flintlock_rifle', name: 'Flintlock Rifle', needs: { iron_bar: 5, plank: 2 }, station: 'anvil', desc: 'Very accurate and deadly at range. A very long reload.' },
     { id: 'iron_rod', name: 'Iron Rods ×4', needs: { iron_bar: 1 }, out: 4, station: 'anvil', desc: 'Drawn iron for arrow and bolt shafts.' },
+    { id: 'fishing_rod', name: 'Fishing Rod', needs: { branch: 2, fiber: 6 }, desc: 'Hold the left mouse button to cast farther, then wait for a bite. Click when the float goes under, hold to reel in, and let go when the fish runs or the line snaps.' },
     { id: 'hoe', name: 'Hoe', needs: { branch: 2, stone: 1 }, desc: 'Tills soil into farm plots (Build tab).' },
     { id: 'bucket', name: 'Bucket', needs: { plank: 3, fiber: 2 }, station: 'table', desc: 'Fill it at any water (F), then water your crops (F).' },
     { id: 'dough', name: 'Dough', needs: { wheat: 3 }, station: 'table', desc: 'Bake it on a campfire into bread.' },
@@ -571,7 +588,7 @@
     campfire: { name: 'Campfire', slots: 3, verb: 'Cook' },
     brick_kiln: { name: 'Brick Kiln', slots: 4, batch: 6, verb: 'Fire', make: { raw_brick: ['brick', 30], raw_tile: ['roof_tile', 30], clay: ['brick', 45] } },
     furnace: { name: 'Furnace', slots: 3, batch: 4, verb: 'Smelt', make: Object.fromEntries(Object.values(ORES).filter(o => o.bar).map(o => [o.item, [o.bar, o.t]])) },
-    smoke_rack: { name: 'Smoke Rack', slots: 4, batch: 4, verb: 'Smoke', needFire: 2.6, make: { venison: ['smoked_venison', 90], game_meat: ['jerky', 90], lion_meat: ['jerky', 90], horse_meat: ['jerky', 90], mushroom: ['dried_mushroom', 60] } }
+    smoke_rack: { name: 'Smoke Rack', slots: 4, batch: 4, verb: 'Smoke', needFire: 2.6, make: { venison: ['smoked_venison', 90], game_meat: ['jerky', 90], lion_meat: ['jerky', 90], horse_meat: ['jerky', 90], mushroom: ['dried_mushroom', 60], ...Object.fromEntries(Object.keys(FISH).map(k => ['fish_' + k, ['smoked_fish', 75]])) } }
   };
   /* one-pot meals for a campfire with a cauldron hung over it; water comes from a bucket */
   const POT = {
@@ -1632,7 +1649,7 @@
   /* ability slots: Z, then the race's two (X, T), then Y and U once Discipline stars open them; Z, Y and U hold skills from your stars */
   function abilSlots(p) { const r = RACES[(p && p.race) || 'human'] || RACES.human, sl = (p && p.slots) || []; const n = p ? starState(p).slots : 1; return [sl[0] || null, r.abil[0] || null, r.abil[1] || null, n > 1 ? sl[1] || null : null, n > 2 ? sl[2] || null : null]; }
   const DOCK = { len: 8, top: WL + 0.62, base: WL - 2.5 };
-  const SHARED = { BOATS, boatStep, boatFits, DOCK, genSea, SEA, ZMAX, inWorld, clampWX, clampWZ, seabed, PREFABS, prefabPlan, prefabFrame, prefabLevel, LIGHTS, BREED, PENS, PEN_MEAT, quarterTurn, penBoxes, penYardPt, animalTitle, youngScale, GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, starAttrs, VENDOR_GOODS, PEDDLE, metalText, METAL_ARMOR, metalArmor, METAL_ARMS, metalArm, isKnife, UPKEEP_GOLD, UPKEEP_DECAY, upkeepPay, upkeepHours, UPKEEP_SEC, UPKEEP_STASH, STASH_ITEMS, stashCap, TOWERS, towerRot, towerLadder, towerBoxes, floorTopAt, PAL, palPath, palEnds, palAttach, edgeFloors, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { FISH, FISHING, BOATS, boatStep, boatFits, DOCK, genSea, SEA, ZMAX, inWorld, clampWX, clampWZ, seabed, PREFABS, prefabPlan, prefabFrame, prefabLevel, LIGHTS, BREED, PENS, PEN_MEAT, quarterTurn, penBoxes, penYardPt, animalTitle, youngScale, GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, starAttrs, VENDOR_GOODS, PEDDLE, metalText, METAL_ARMOR, metalArmor, METAL_ARMS, metalArm, isKnife, UPKEEP_GOLD, UPKEEP_DECAY, upkeepPay, upkeepHours, UPKEEP_SEC, UPKEEP_STASH, STASH_ITEMS, stashCap, TOWERS, towerRot, towerLadder, towerBoxes, floorTopAt, PAL, palPath, palEnds, palAttach, edgeFloors, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

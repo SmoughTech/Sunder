@@ -231,7 +231,7 @@ function start(opts = {}) {
       if (it.exp && W.clock > it.exp) { removeItem(it); continue; }
       it.vy -= 16 * dt; it.x += it.vx * dt; it.y += it.vy * dt; it.z += it.vz * dt;
       if (it.x <= S.DUN.x) { it.x = S.clampWX(it.x, 0.5); it.z = S.clampWZ(it.z, 0.5); }
-      const gy = S.terrainH(it.x, it.z) + (ITEM_Y[it.type] != null ? ITEM_Y[it.type] : 0.07);
+      const gy = Math.max(S.terrainH(it.x, it.z) + (ITEM_Y[it.type] != null ? ITEM_Y[it.type] : 0.07), ITEMS[it.type] && ITEMS[it.type].float ? S.WL - 0.02 : -1e9);
       if (it.y <= gy) { it.y = gy; it.vy *= -0.3; it.vx *= 0.65; it.vz *= 0.65; if (Math.abs(it.vy) < 0.8 && Math.hypot(it.vx, it.vz) < 0.5) { it.rest = true; it.vx = it.vy = it.vz = 0; ev({ k: 'item', i: itemOut(it) }); } }
     }
   }
@@ -413,12 +413,13 @@ function start(opts = {}) {
 
   /* ---------------- combat ---------------- */
   function startAttack(c, dir) {
+    if (c.state === 'active' && lines.has(c.id) && c.w.rod) return fishPress(c);
     if (c.state !== 'active' || c.carry || c.climb || c.roll || (c.swim && c.w.ranged)) return false; const cc = c.c;
     if (c.client && !c.armed) { setArmed(c, true); return false; }
     if (!(cc.st === 'idle' || cc.st === 'block')) return false;
     if (!c.wid && !c.hasHand('R')) return false; if (c.grab || c.heldBy) return false; unhide(c);
     if (c.sta < 4) { c.msg('Too exhausted to swing.', 'info', 'tired'); return false; }
-    const w = c.w; if (w.ranged) return rangedPress(c);
+    const w = c.w; if (w.ranged) return rangedPress(c); if (w.rod) dir = 'up';
     c.spend(STA.attack(w)); cc.st = 'windup'; cc.dir = DIRS.includes(dir) ? dir : 'right'; cc.t = 0; cc.held = true; cc.charge = 0; cc.power = 1;
     cc.dur = (c.kind === 'player' ? 0.3 : (c.ai && c.ai.windup) || 0.55) / w.speed / (1 + ((ringOf(c) || NO_RING).atk || 0) + ((c.mods && c.mods.atk) || 0)); cc.resolved = false; return true;
   }
@@ -452,8 +453,9 @@ function start(opts = {}) {
   }
   function resolveStrike(a) {
     const w = a.w, cc = a.c; const reach = w.reach + 0.8; const fx = Math.sin(a.yaw), fz = Math.cos(a.yaw);
+    if (w.rod && a.kind === 'player') return castLine(a);
     const slash = (cc.dir === 'left' || cc.dir === 'right') && a.wid && !w.spear;
-    const cosLim = Math.cos((slash ? 75 : 38) * Math.PI / 180);
+    const cosLim = Math.cos((slash ? 75 : 38) * Math.PI / 180); if (fishes.size) fishStrike(a, reach, fx, fz, cosLim);
     const cands = [];
     for (const t of W.chars.values()) {
       if (t === a || t.id === a.mount || t.id === a.rider) continue; const dx = t.x - a.x, dz = t.z - a.z; const d = Math.hypot(dx, dz) - (t.rad - 0.3); if (d > reach || d < 0.01) continue;
@@ -675,6 +677,163 @@ function start(opts = {}) {
     const dx = p1.x - p0.x, dz = p1.z - p0.z, L2 = dx * dx + dz * dz; let t = L2 > 1e-9 ? ((cx - p0.x) * dx + (cz - p0.z) * dz) / L2 : 0; t = clamp(t, 0, 1);
     const x = p0.x + dx * t, z = p0.z + dz * t, y = p0.y + (p1.y - p0.y) * t; return { d: Math.hypot(x - cx, z - cz), x, y, z };
   }
+  /* ---------------- fish ----------------
+     Schools swim up out of sight near anyone standing by deep enough water and drift off again when nobody is near. They mill about together,
+     keep out of the shallows, scatter from swimmers, boats and splashes, and can be shot or struck. A fishing line draws one fish at a time to its float. */
+  const FISH = S.FISH, FG = S.FISHING, FISH_K = Object.keys(FISH), fishes = new Map(), lines = new Map(), schools = new Map(); let schoolN = 0;
+  const fdepth = (x, z) => S.inWorld(x, z, 2) ? S.waterDepth(x, z) : 0;
+  const fishLen = f => FISH[f.sp].len * f.sz;
+  function fishKind(x, z) {
+    const sea = z > S.HALF - 8, deep = S.danger(x, z) > 0.35 || z > S.HALF + 380; let tot = 0; const C = [];
+    for (const k of FISH_K) { const F = FISH[k]; if (!!F.sea !== sea || (F.deep && !deep)) continue; C.push([k, F.w]); tot += F.w; }
+    let r = Math.random() * tot; for (const [k, w] of C) if ((r -= w) <= 0) return k; return C[0][0];
+  }
+  function spawnSchool(x, z, sp, n) {
+    const F = FISH[sp], sc = ++schoolN, h0 = Math.random() * 6.283; schools.set(sc, { h: h0, t: rand(2, 5) }); let k = 0;
+    for (let i = 0; i < n; i++) { const fx = x + rand(-0.9, 0.9), fz = z + rand(-0.9, 0.9); if (fdepth(fx, fz) < 0.4) continue;
+      const f = { id: newId(), sp, x: fx, z: fz, y: S.WL - rand(0.2, 0.4), h: h0 + rand(-0.4, 0.4), v: F.spd * 0.4, sc, hp: F.hp, st: 0, life: rand(70, 130), sz: rand(0.8, 1.25), flee: 0, fh: 0, lure: 0, sta: F.stam, ph: Math.random() * 6.28 }; f.hp *= f.sz; fishes.set(f.id, f); k++; }
+    return k;
+  }
+  function waterSpots(x, z, r0, r1) { const L = []; for (let r = r0; r <= r1; r += (r1 - r0) / 3) for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283 + r * 0.7, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (fdepth(px, pz) >= 0.55) L.push([px, pz]); } return L; }
+  function fishNear(x, z, r) { let n = 0; for (const f of fishes.values()) if (Math.abs(f.x - x) < r && Math.abs(f.z - z) < r) n++; return n; }
+  function scareFish(x, z, r, k = 1) { for (const f of fishes.values()) { if (f.st !== 0) continue; const dx = f.x - x, dz = f.z - z, d = Math.hypot(dx, dz); if (d < r) { f.flee = Math.max(f.flee, (1.2 + Math.random()) * k); f.fh = Math.atan2(dx, dz) + rand(-0.4, 0.4); if (f.lure) { const ln = lines.get(f.lure); if (ln && ln.fish === f.id && ln.st !== 'hook') { ln.fish = 0; ln.st = 'wait'; ln.next = ln.t + rand(3, 6); } f.lure = 0; } } } }
+  function fishRow(f) { return [f.id, FISH_K.indexOf(f.sp), r2(f.x), r2(f.z), r2(f.h), f.st, r2(f.y), r2(f.sz)]; }
+  function killFish(f, by) {
+    fishes.delete(f.id); ev({ k: 'fgone', id: f.id, dead: 1 }); if (f.lure) { const ln = lines.get(f.lure); if (ln && ln.fish === f.id) endLine(ln, 'gone'); }
+    const it = spawnItem('fish_' + f.sp, f.x, 0, f.z, 0, 0, 0, null, false); it.y = Math.max(it.y, S.WL); it.vy = 0.5; it.len = r2(fishLen(f));
+  }
+  function hitFish(f, by, dmg, x, z) {
+    f.hp -= dmg; ev({ k: 'splash', x: r2(f.x), z: r2(f.z) }); scareFish(x ?? f.x, z ?? f.z, 6, 1.4);
+    if (f.hp <= 0) killFish(f, by); else if (f.st === 0) { f.flee = 2.5; f.fh = Math.atan2(f.x - (x ?? f.x), f.z - (z ?? f.z)); }
+  }
+  function fishStrike(a, reach, fx, fz, cosLim) {
+    for (const f of [...fishes.values()]) { if (Math.abs(f.x - a.x) > reach + 1 || Math.abs(f.z - a.z) > reach + 1) continue; const dx = f.x - a.x, dz = f.z - a.z, d = Math.hypot(dx, dz);
+      if (d > reach + 0.35 || (d > 0.3 && (dx * fx + dz * fz) / d < cosLim) || a.y - f.y > 1.6) continue; hitFish(f, a, a.w.dmg * (a.c.power || 1), a.x, a.z); }
+  }
+  function fishShot(p) { let hit = false; for (const f of [...fishes.values()]) { let ax = p.x, az = p.z; if (f.st !== 2 && p.vy < -0.5) { const t = clamp((f.y - p.y) / p.vy, 0, 0.06); ax += p.vx * t * 0.6; az += p.vz * t * 0.6; }   // the arrow carries on a little way under the water
+      if (Math.hypot(f.x - ax, f.z - az) < 0.35 + FISH[f.sp].len * f.sz * 0.4 && (f.st !== 2 || Math.abs(f.y - p.y) < 0.5)) { hitFish(f, p.owner, p.dmg || 10, p.x - p.vx * 0.05, p.z - p.vz * 0.05); hit = true; break; } } if (!hit && p.y < S.WL + 0.3) scareFish(p.x, p.z, 4); return hit; }
+  function fishGround(f) { return S.supportAt(f.x, f.z, f.y + 0.4, standCands(f.x, f.z)); }
+  function waterDir(f) { for (let r = 0.6; r <= 6; r += 0.6) { const o = Math.random() * 6.28; for (let k = 0; k < 12; k++) { const a = o + k / 12 * 6.283; if (fdepth(f.x + Math.sin(a) * r, f.z + Math.cos(a) * r) >= 0.2) return a; } } return Math.random() * 6.283; }
+  function flopStep(f, F, dt) {
+    f.life -= dt; if (f.life <= 0) { fishes.delete(f.id); ev({ k: 'fgone', id: f.id, dead: 1 }); const it = spawnItem('fish_' + f.sp, f.x, 0, f.z, 0, 0, 0, null, true); it.y = Math.max(it.y, f.y + 0.04); it.len = r2(fishLen(f)); ev({ k: 'item', i: itemOut(it) }); return; }
+    f.flop -= dt; if (f.flop > 0) return; f.flop = rand(0.45, 1.05) * (1 + (45 - f.life) / 60);
+    if (f.wh === undefined || Math.random() < 0.3) f.wh = waterDir(f);
+    const h = f.wh + rand(-0.8, 0.8), hop = rand(0.1, 0.38) * (F.len < 0.5 ? 1 : 0.75); f.x += Math.sin(h) * hop; f.z += Math.cos(h) * hop; f.h = Math.random() * 6.283;
+    const gy = fishGround(f); ev({ k: 'fflop', id: f.id, x: r2(f.x), z: r2(f.z) });
+    if (gy < S.WL && fdepth(f.x, f.z) >= 0.15) { f.st = 0; f.y = S.WL - 0.25; f.flee = 2.5; f.fh = f.wh; f.life = 40; ev({ k: 'splash', x: r2(f.x), z: r2(f.z) }); } else f.y = gy;
+  }
+  function stepFish(dt) {
+    const pl = []; for (const c of W.chars.values()) if (c.kind === 'player' && c.alive && c.x <= S.DUN.x) pl.push(c);
+    if (tickN % 15 === 7) {   // schools swim up out of sight around anyone by the water
+      for (const c of pl) { if (fishes.size > 420) break; const n = fishNear(c.x, c.z, 22); if (n >= FG.cap || Math.random() > 0.4) continue;
+        const L = waterSpots(c.x, c.z, 6, FG.near); if (!L.length) continue; const p = pick(L), sp = fishKind(p[0], p[1]), F = FISH[sp];
+        spawnSchool(p[0], p[1], sp, Math.min(FG.cap - n, F.school[0] + Math.floor(Math.random() * (F.school[1] - F.school[0] + 1)))); }
+      for (const ln of lines.values()) if (ln.st === 'wait' && ln.t > 3 && fishNear(ln.x, ln.z, 10) === 0 && Math.random() < 0.3) { const L = waterSpots(ln.x, ln.z, 4, 9); if (L.length) { const p = pick(L), sp = fishKind(p[0], p[1]), F = FISH[sp]; spawnSchool(p[0], p[1], sp, F.school[0]); } }
+    }
+    // a school turns together now and then; work out where each school is
+    const ctr = new Map(); for (const f of fishes.values()) if (f.st === 0) { const q = ctr.get(f.sc) || { x: 0, z: 0, n: 0 }; q.x += f.x; q.z += f.z; q.n++; ctr.set(f.sc, q); }
+    for (const [sc, S0] of schools) { if (!ctr.has(sc)) { schools.delete(sc); continue; } S0.t -= dt; if (S0.t <= 0) { S0.t = rand(2, 5); S0.h += rand(-1.3, 1.3); } }
+    for (const f of [...fishes.values()]) {
+      const F = FISH[f.sp];
+      if (f.st === 2) { flopStep(f, F, dt); continue; }
+      if (f.st === 1) continue;   // on a line: the line moves it
+      f.life -= dt; if ((tickN + f.id) % 30 === 0) f.far = !pl.some(c => Math.abs(c.x - f.x) < 38 && Math.abs(c.z - f.z) < 38);
+      if ((f.life <= 0 && !f.lure) || f.far) { fishes.delete(f.id); continue; }
+      // swimmers, waders and boats close by send it darting off
+      if ((tickN + f.id) % 3 === 0) for (const c of charsNear(f.x, f.z, 5)) { if (!c.alive) continue; const boat = isBoat(c); if (!boat && !c.swim && !(fdepth(c.x, c.z) > 0.3 && c.y < S.WL + 0.2)) continue;
+        if (boat && Math.hypot(c.vx || 0, c.vz || 0) < 0.4 && Math.hypot(f.x - c.x, f.z - c.z) > 2.2) continue; const dx = f.x - c.x, dz = f.z - c.z; if (Math.hypot(dx, dz) < (boat ? 4 : 4.5)) scareFish(c.x, c.z, boat ? 4 : 4.5); }
+      const sc = schools.get(f.sc), q = ctr.get(f.sc); let want = f.h, spd = F.spd * 0.45, turn = 2.2;
+      if (f.flee > 0) { f.flee -= dt; want = f.fh; spd = F.burst; turn = 7; }
+      else if (f.lure) { const ln = lines.get(f.lure); if (!ln || ln.fish !== f.id) f.lure = 0; else { const dx = ln.x - f.x, dz = ln.z - f.z, d = Math.hypot(dx, dz); want = Math.atan2(dx, dz); spd = ln.st === 'bite' ? 0.6 : d > 1.2 ? F.spd * 0.55 : d * 0.4; turn = 4; if (d < 0.25) spd = 0; } }
+      else {
+        f.ph += dt * rand(0.3, 0.9); want = (sc ? sc.h : f.h) + Math.sin(f.ph) * 0.7;
+        if (q && q.n > 1) { const cx = q.x / q.n, cz = q.z / q.n, d = Math.hypot(cx - f.x, cz - f.z); if (d > 0.7) { const a = Math.atan2(cx - f.x, cz - f.z); want += clamp(angWrap(a - want), -1.2, 1.2) * Math.min(1, (d - 0.7) / 1.5); spd *= 1 + Math.min(0.8, d * 0.25); } }
+      }
+      // keep to water deep enough to swim in
+      if ((tickN + f.id) % 4 === 0 || f.flee > 0) { const ah = 0.7 + spd * 0.3; if (fdepth(f.x + Math.sin(want) * ah, f.z + Math.cos(want) * ah) < 0.35) { let best = null; for (const o of [0.7, -0.7, 1.5, -1.5, 2.3, -2.3, Math.PI]) { const a = want + o; if (fdepth(f.x + Math.sin(a) * ah, f.z + Math.cos(a) * ah) >= 0.4) { best = a; break; } } if (best !== null) { want = best; if (sc && !f.flee) sc.h = best; if (f.flee > 0) f.fh = best; } else spd *= 0.2; } }
+      f.h += clamp(angWrap(want - f.h), -turn * dt, turn * dt); f.v += (spd - f.v) * Math.min(1, dt * (f.flee > 0 ? 6 : 1.5));
+      const nx = f.x + Math.sin(f.h) * f.v * dt, nz = f.z + Math.cos(f.h) * f.v * dt; if (fdepth(nx, nz) >= 0.28) { f.x = nx; f.z = nz; } else { f.h += Math.PI * 0.5 * (Math.random() < 0.5 ? 1 : -1); f.v *= 0.3; }
+      const dd = fdepth(f.x, f.z); f.y += (S.WL - Math.min(dd - 0.08, f.flee > 0 ? 0.5 : 0.22 + 0.15 * Math.sin(f.ph * 0.5)) - f.y) * Math.min(1, dt * 2);
+    }
+  }
+  /* fishing: hold to wind up a longer cast; the float drifts until a fish noses up to it, nibbles, then takes it. Click to set the hook,
+     hold to reel, let go while it runs or the line snaps. Bring it to your feet or up onto dry land and grab it before it flops back in. */
+  function castLine(c) {
+    const cc = c.c, ch = clamp(((cc.power || 0.55) - 0.55) / 1.05, 0, 1), far = FG.castMin + (FG.castMax - FG.castMin) * ch, fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
+    let d = far; if (c.aimX !== undefined) { const ad = Math.hypot(c.aimX - c.x, c.aimZ - c.z); if (ad > FG.castMin && ad < far) d = ad; }
+    const tx = c.x + fx * d, tz = c.z + fz * d; const ln = { c: c.id, x: tx, z: tz, st: 'fly', t: 0, dur: 0.35 + d * 0.035, fish: 0, len: d, ten: 0, reel: false, run: false, ph: 0, next: rand(1.5, 4) };
+    lines.set(c.id, ln); ev({ k: 'fcast', id: c.id, x: r2(tx), z: r2(tz), d: r2(ln.dur) });
+  }
+  function endLine(ln, why) {
+    lines.delete(ln.c); const c = W.chars.get(ln.c), f = ln.fish && fishes.get(ln.fish);
+    if (f && why !== 'land') { f.lure = 0; if (f.st === 1) { f.st = 0; f.flee = 3; f.fh = c ? Math.atan2(f.x - c.x, f.z - c.z) : f.h; f.life = Math.max(f.life, 20); } }
+    ev({ k: 'fline', id: ln.c, why });
+    if (c && why === 'snap') c.msg('Snap! The line broke and the fish got away. Let go while it runs.', 'bad', 'fish');
+    else if (c && why === 'far') c.msg('The fish ran out all your line and broke free.', 'bad', 'fish');
+    else if (c && why === 'dry') c.msg('The float landed on dry ground. Cast into the water.', 'info', 'fish');
+  }
+  function fishPress(c) {
+    const ln = lines.get(c.id); if (!ln) return false;
+    if (ln.st === 'bite') { const f = fishes.get(ln.fish); if (!f) { endLine(ln, 'gone'); return true; } ln.st = 'hook'; f.st = 1; f.lure = c.id; f.sta = FISH[f.sp].stam * f.sz; ln.len = Math.hypot(f.x - c.x, f.z - c.z); ln.ten = 0.15; ln.run = true; ln.ph = rand(0.8, 1.5); ln.rh = Math.atan2(f.x - c.x, f.z - c.z) + rand(-0.8, 0.8); ln.reel = true; ev({ k: 'fhook', id: c.id }); ev({ k: 'splash', x: r2(f.x), z: r2(f.z) }); return true; }
+    if (ln.st === 'hook') { ln.reel = true; return true; }
+    endLine(ln, 'in'); return true;   // reel the float back in
+  }
+  function fishRelease(c) { const ln = lines.get(c.id); if (ln) ln.reel = false; }
+  function landFish(c, ln, f) {
+    const F = FISH[f.sp], len = fishLen(f), wet = c.swim || (c.mount && isBoat(W.chars.get(c.mount))) || (fdepth(c.x, c.z) > 0.35 && c.y < S.WL + 0.15); endLine(ln, 'land'); f.lure = 0;
+    if (wet) { if (invAdd(c, 'fish_' + f.sp, 1) > 0) { f.st = 0; f.flee = 3; f.fh = Math.atan2(f.x - c.x, f.z - c.z); return c.msg('Your bag is full: the fish slipped away.', 'info', 'fish'); } fishes.delete(f.id); ev({ k: 'fgone', id: f.id, grab: c.id }); return c.msg(`You caught a ${F.name.toLowerCase()}, ${len.toFixed(2)} m long.`, 'good', 'fish'); }
+    if (fdepth(f.x, f.z) > 0.05) { const dx = c.x - f.x, dz = c.z - f.z, d = Math.hypot(dx, dz) || 1; let px = c.x + dx / d * 0.6, pz = c.z + dz / d * 0.6; if (fdepth(px, pz) > 0.02) { px = c.x; pz = c.z; } f.x = px; f.z = pz; f.y = c.y; f.y = fishGround(f); }
+    else f.y = fishGround(f);
+    f.st = 2; f.flop = 0.35; f.life = 45; f.wh = undefined; ev({ k: 'fland', id: f.id }); c.msg(`You land a ${F.name.toLowerCase()}, ${len.toFixed(2)} m long. Grab it (E) before it flops back into the water!`, 'good', 'fish');
+  }
+  function grabFish(c, f) {
+    if (f.st !== 2 || !fishes.has(f.id)) return; const F = FISH[f.sp];
+    if (invAdd(c, 'fish_' + f.sp, 1) > 0) return c.msg('Your bag is full.', 'info', 'bag');
+    fishes.delete(f.id); ev({ k: 'fgone', id: f.id, grab: c.id }); c.msg(`You grab the ${F.name.toLowerCase()} (${fishLen(f).toFixed(2)} m).`, 'good', 'fish');
+  }
+  function stepLines(dt) {
+    for (const ln of [...lines.values()]) {
+      const c = W.chars.get(ln.c);
+      if (!c || !c.alive || c.state !== 'active' || !c.w.rod || c.x > S.DUN.x || c.carry || c.sleep) { endLine(ln, 'drop'); continue; }
+      ln.t += dt;
+      if (ln.st === 'fly') { if (ln.t >= ln.dur) { if (fdepth(ln.x, ln.z) < 0.3) { endLine(ln, 'dry'); continue; } ln.st = 'wait'; ln.t = 0; ev({ k: 'splash', x: r2(ln.x), z: r2(ln.z) }); scareFish(ln.x, ln.z, 1.2, 0.6); } continue; }
+      if (ln.st === 'wait' || ln.st === 'bite') {
+        const dx = ln.x - c.x, dz = ln.z - c.z, d = Math.hypot(dx, dz);
+        if (d > FG.lineMax) { ln.x = c.x + dx / d * FG.lineMax; ln.z = c.z + dz / d * FG.lineMax; if (fdepth(ln.x, ln.z) < 0.2) { endLine(ln, 'in'); continue; } }
+        if (ln.st === 'wait') {
+          const f = ln.fish && fishes.get(ln.fish);
+          if (!ln.fish) { if (ln.t > ln.next) { ln.next = ln.t + rand(1.5, 4); const C = [...fishes.values()].filter(q => q.st === 0 && !q.lure && q.flee <= 0 && Math.hypot(q.x - ln.x, q.z - ln.z) < 9); if (C.length && Math.random() < 0.6) { const q = pick(C); q.lure = c.id; ln.fish = q.id; ln.nib = Math.floor(rand(1, 4)); ln.nt = rand(0.6, 1.5); } } }
+          else if (!f || f.st !== 0 || f.flee > 0 || f.lure !== c.id) { if (f && f.lure === c.id) f.lure = 0; ln.fish = 0; ln.next = ln.t + rand(2, 5); }
+          else if (Math.hypot(f.x - ln.x, f.z - ln.z) < 0.4) { ln.nt -= dt; if (ln.nt <= 0) { if (ln.nib > 0) { ln.nib--; ln.nt = rand(0.7, 1.6); ev({ k: 'fnib', id: c.id }); } else { ln.st = 'bite'; ln.bt = FG.biteWin; ev({ k: 'fbite', id: c.id }); } } }
+        } else {
+          ln.bt -= dt; const f = fishes.get(ln.fish); if (f) { f.x += (ln.x - f.x) * Math.min(1, dt * 4); f.z += (ln.z - f.z) * Math.min(1, dt * 4); }
+          if (ln.bt <= 0 || !f) { if (f) { f.lure = 0; f.flee = 1.5; f.fh = Math.random() * 6.283; } ln.fish = 0; ln.st = 'wait'; ln.next = ln.t + rand(3, 6); ev({ k: 'fmiss', id: c.id }); c.msg('Too slow: it stole the bait. Click as soon as the float goes under.', 'info', 'fish'); }
+        }
+        continue;
+      }
+      // hooked
+      const f = fishes.get(ln.fish); if (!f) { endLine(ln, 'gone'); continue; } const F = FISH[f.sp], tired = clamp(f.sta / (F.stam * f.sz), 0, 1);
+      ln.ph -= dt; if (ln.ph <= 0) { ln.run = !ln.run && Math.random() < 0.3 + 0.7 * tired; ln.ph = ln.run ? rand(0.7, 1.9) * (0.4 + 0.6 * tired) : rand(0.9, 2.2) * (1.4 - 0.4 * tired); if (ln.run) { ln.rh = Math.atan2(f.x - c.x, f.z - c.z) + rand(-1.1, 1.1); ev({ k: 'splash', x: r2(f.x), z: r2(f.z) }); } }
+      const pull = F.pull * (0.6 + 0.4 * f.sz);
+      if (ln.run) {
+        f.sta = Math.max(0, f.sta - dt); const sp = F.burst * 0.42 * (0.45 + 0.55 * tired), nx = f.x + Math.sin(ln.rh) * sp * dt, nz = f.z + Math.cos(ln.rh) * sp * dt;
+        if (fdepth(nx, nz) >= 0.3) { f.x = nx; f.z = nz; } else ln.rh += 1.2; f.h = ln.rh;
+        if (ln.reel) { ln.ten += pull * 0.75 * dt; ln.len -= 0.2 * dt; } else { ln.ten = Math.max(0, ln.ten - 0.9 * dt); ln.len = Math.max(ln.len, Math.hypot(f.x - c.x, f.z - c.z)); }
+      } else {
+        f.sta = Math.min(F.stam * f.sz, f.sta + dt * 0.25); const a = (ln.ph * 7) % 6.283; f.h = Math.atan2(f.x - c.x, f.z - c.z) + Math.sin(a) * 0.8;
+        if (ln.reel) { ln.len -= FG.reel * (0.75 + 0.25 * (1 - tired)) * dt; ln.ten += (0.22 + 0.25 * tired * pull - ln.ten) * Math.min(1, dt * 2); c.sta = Math.max(0, c.sta - 1.2 * dt); } else { ln.ten = Math.max(0, ln.ten - 0.6 * dt); ln.len = Math.max(ln.len, Math.hypot(f.x - c.x, f.z - c.z) - 0.05); }
+      }
+      if (ln.ten >= 1) { endLine(ln, 'snap'); continue; } if (ln.len > FG.lineMax) { endLine(ln, 'far'); continue; }
+      const fdx = f.x - c.x, fdz = f.z - c.z, fd = Math.hypot(fdx, fdz); if (fd > ln.len) { const k = ln.len / fd; f.x = c.x + fdx * k; f.z = c.z + fdz * k; }   // the line drags it, over the shallows and up the bank
+      f.y = S.WL - 0.06; ln.x = f.x; ln.z = f.z;
+      if (Math.hypot(f.x - c.x, f.z - c.z) < 1.15 || fdepth(f.x, f.z) < 0.04) landFish(c, ln, f);
+    }
+  }
+  function fishSnap(vx, vz) {
+    const fr = [], lr = []; for (const f of fishes.values()) if (Math.abs(f.x - vx) < 45 && Math.abs(f.z - vz) < 45) fr.push(fishRow(f));
+    for (const ln of lines.values()) { const c = W.chars.get(ln.c); if (!c || Math.abs(c.x - vx) > VIEW || Math.abs(c.z - vz) > VIEW) continue; lr.push([ln.c, r2(ln.x), r2(ln.z), ln.st === 'fly' ? 0 : ln.st === 'wait' ? 1 : ln.st === 'bite' ? 2 : 3, ln.st === 'hook' ? ln.fish : 0, r2(ln.ten), ln.run ? 1 : 0, ln.reel ? 1 : 0, r2(ln.len)]); }
+    return [fr, lr];
+  }
   function stepProjectiles(dt) {
     for (let i = projs.length - 1; i >= 0; i--) {
       const p = projs[i]; const p0 = { x: p.x, y: p.y, z: p.z };
@@ -721,6 +880,7 @@ function start(opts = {}) {
     }
   }
   function projHitWorld(p) {
+    if (fishes.size && (p.type === 'arrow' || p.type === 'bolt' || p.type === 'ball') && fishShot(p)) { ev({ k: 'phit', id: p.id, gone: 1 }); return; }
     if (p.wet || (p.y <= S.WL + 0.05 && S.terrainH(p.x, p.z) < S.WL)) { ev({ k: 'phit', id: p.id, gone: 1 }); ev({ k: 'splash', x: r2(p.x), z: r2(p.z) }); if (p.type === 'fire') explosion(p.x, S.WL + 0.3, p.z, 1.4, 12, p.owner, true); return; }
     if (p.type === 'ball') { ev({ k: 'phit', id: p.id, gone: 1 }); ev({ k: 'mine', x: r2(p.x), z: r2(p.z) }); return; }
     if (p.type === 'arrow' || p.type === 'bolt') {
@@ -916,6 +1076,7 @@ function start(opts = {}) {
     for (const it of W.items.values()) { const d = Math.hypot(it.x - c.x, it.z - c.z); if (d < 1.9 && it.y - c.y < 1.3) L.push({ k: 'item', o: it, d }); }
     const pl = nearestPlant(c, 1.6); if (pl) L.push({ k: 'plant', o: pl, d: Math.hypot(pl.x - c.x, pl.z - c.z) });
     for (const p of portals.values()) { const d = Math.hypot(p.x - c.x, p.z - c.z); if (d < 1.8) L.push({ k: 'portal', o: p, d: d - 0.3 }); }
+    for (const f of fishes.values()) if (f.st === 2) { const d = Math.hypot(f.x - c.x, f.z - c.z); if (d < 1.5 && Math.abs(f.y - c.y) < 1.2) L.push({ k: 'fish', o: f, d: d - 0.4 }); }
     const site = nearStruct(c, 1.8, s => !s.built); if (site) L.push({ k: 'site', o: site, d: Math.max(0, Math.hypot(site.x - c.x, site.z - c.z) - site.r) + 0.2 });
     for (const st of W.structs.values()) {
       if (!st.built) continue; { const rr = 3 + (st.r > 2 ? st.r : 0); if (Math.abs(st.x - c.x) > rr || Math.abs(st.z - c.z) > rr) continue; }
@@ -949,7 +1110,8 @@ function start(opts = {}) {
     if (c.sleep) { wake(c); return; }
     if (c.state !== 'active') return;
     if (cls !== 'gather' && douse(c)) return;
-    const L = useTargets(c).filter(T => cls === 'gather' ? GATHER_K.has(T.k) : !GATHER_K.has(T.k)); const T = L[0]; if (!T) return;
+    const L = useTargets(c).filter(T => T.k === 'fish' || (cls === 'gather' ? GATHER_K.has(T.k) : !GATHER_K.has(T.k))); const T = L[0]; if (!T) return;
+    if (T.k === 'fish') return grabFish(c, T.o);
     if (T.k === 'plant') return harvest(c, T.o);
     if (T.k === 'site') return deposit(c, T.o);
     if (T.k === 'door') { const st = T.o; st.open = !st.open; ev({ k: 'struct', s: structOut(st) }); ev({ k: 'door', id: st.id, open: st.open ? 1 : 0 }); return; }
@@ -3368,7 +3530,7 @@ function start(opts = {}) {
         c.faceYaw = I.yaw;
         if (Number.isFinite(m.ax) && Number.isFinite(m.az)) { c.aimX = m.ax; c.aimY = Number.isFinite(m.ay) ? m.ay : 1.1; c.aimZ = m.az; c.aimId = Number.isInteger(m.aid) ? m.aid : 0; }
         if (m.atk && DIRS.includes(m.atk)) startAttack(c, m.atk);
-        if (m.rel) { c.c.held = false; if (c.drawing) rangedRelease(c); c.wantCast = false; }
+        if (m.rel) { fishRelease(c); c.c.held = false; if (c.drawing) rangedRelease(c); c.wantCast = false; }
         if (m.feint) feint(c);
         if (m.arm !== undefined) setArmed(c, !!m.arm);
         if (m.roll) startRoll(c, m.roll);
@@ -3575,7 +3737,7 @@ function start(opts = {}) {
     for (const a of W.chars.values()) { if (a.state !== 'active' || a.dorm) continue; for (const b of charsNear(a.x, a.z, 2)) { if (b.id <= a.id || b.state !== 'active' || b.dorm) continue; if (a.mount || b.mount || a.sleep || b.sleep) continue; const R = a.rad + b.rad; const dx = b.x - a.x, dz = b.z - a.z, d2 = dx * dx + dz * dz; if (d2 > R * R || d2 < 1e-8) continue;
       const d = Math.sqrt(d2), p = (R - d) * 0.5; a.x -= dx / d * p; a.z -= dz / d * p; b.x += dx / d * p; b.z += dz / d * p;
     } }
-    pmark('sep'); stepTrees(dt); stepItems(dt); stepStructs(dt); stepWagons(); stepProjectiles(dt); pmark('world');
+    pmark('sep'); stepTrees(dt); stepItems(dt); stepStructs(dt); stepWagons(); stepProjectiles(dt); stepFish(dt); stepLines(dt); pmark('world');
     if (tickN % 30 === 0) { stepPlants(); stepRocks(); stepFarms(1); stepBagLogs(); stepPens(1); }
     pmark('p30'); if (tickN % 60 === 1) { townPopulate(); stepSettlements(); if (tickN % 150 === 1) stepSigns(); stepPOIs(); stepPeddler(); stepBands(); stepZombies(); stepBlood(); stepRaces(); stepDungeons(); }
     pmark('p60'); if (tickN % 30 === 7) stepForts(1);
@@ -3604,7 +3766,8 @@ function start(opts = {}) {
       if (!cl.joined) continue; const me = W.chars.get(cl.charId); const vx = me ? me.x : 0, vz = me ? me.z : 0;
       const rows = []; for (const c of W.chars.values()) if (Math.abs(c.x - vx) < VIEW && Math.abs(c.z - vz) < VIEW) rows.push(charRow(c));
       const its = moving.filter(i => Math.abs(i.x - vx) < VIEW && Math.abs(i.z - vz) < VIEW).map(i => [i.id, r2(i.x), r2(i.y), r2(i.z)]);
-      const msg = { t: 's', tm: r2(W.clock), c: rows, ack: me ? me.inp.seq : 0, sta: me ? Math.round(me.sta) : 0, mana: me ? Math.round(me.mana) : 0, band: me && me.band ? r2(me.band.t * (1 + ((me.mods && me.mods.band) || 0)) / BANDAGE.dur) : 0 }; if (its.length) msg.i = its; if (events.length) msg.ev = events;
+      const [fr, lr] = fishSnap(vx, vz);
+      const msg = { t: 's', tm: r2(W.clock), c: rows, ack: me ? me.inp.seq : 0, sta: me ? Math.round(me.sta) : 0, mana: me ? Math.round(me.mana) : 0, band: me && me.band ? r2(me.band.t * (1 + ((me.mods && me.mods.band) || 0)) / BANDAGE.dur) : 0 }; if (its.length) msg.i = its; if (fr.length) msg.f = fr; if (lr.length) msg.ln = lr; if (events.length) msg.ev = events;
       send(cl, msg);
       if (me && me.youDirty) { send(cl, youOut(me)); }
     }
@@ -3645,7 +3808,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); running = false; clearTimeout(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { try { gcObs && gcObs.disconnect(); loopMon && loopMon.disable(); } catch (e) { } running = false; clearTimeout(loop); for (const cl of clients) { try { stashProfile(cl); if (cl.joined) saveCompanions(cl.name); } catch (e) { } } save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
+  return { stop, port, world: W, save, _debug: { ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 
 module.exports = { start, VERSION };

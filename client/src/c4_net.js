@@ -36,11 +36,11 @@ const World = {
     const T = SH.genTerrain(seed); SH.setTerrain(T); const E = T.E;
     if (!this.groundMat) { this.groundMat = new THREE.MeshStandardMaterial({ map: detailTexture(), vertexColors: true, roughness: 1 }); const tg = new THREE.ConeGeometry(0.05, 0.28, 3); tg.translate(0, 0.14, 0); this.tuftGeo = tg; }
     this.biomeCols = SH.BIOMES.map(b => [new THREE.Color(b.ground), new THREE.Color(b.ground2)]);
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(E * 2, E * 2), new THREE.MeshStandardMaterial({ color: 0x2d5f7c, transparent: true, opacity: 0.74, roughness: 0.15, metalness: 0.05, depthWrite: false }));
-    water.rotation.x = -Math.PI / 2; water.position.y = SH.WL; water.renderOrder = 2; this.add(water); this.water = water;
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(E * 2, E + SH.ZMAX + 34), new THREE.MeshStandardMaterial({ color: 0x2d5f7c, transparent: true, opacity: 0.74, roughness: 0.15, metalness: 0.05, depthWrite: false }));
+    water.rotation.x = -Math.PI / 2; water.position.z = (SH.ZMAX + 34 - E) / 2; water.position.y = SH.WL; water.renderOrder = 2; this.add(water); this.water = water;
     // a dark forest on the mountains around the edge of the world
     { const tr = new THREE.CylinderGeometry(0.2, 0.28, 2, 6); tr.translate(0, 1, 0); const lf = new THREE.ConeGeometry(1.5, 4.2, 7); lf.translate(0, 3.6, 0);
-      const pts = []; const H = SH.HALF; for (let a = -H; a < H; a += 4.5) for (const off of [2, 9, 16]) { const o = off + rand(-1.5, 1.5); pts.push([a + rand(-1, 1), -H - o + 12], [a + rand(-1, 1), H + o - 12], [-H - o + 12, a + rand(-1, 1)], [H + o - 12, a + rand(-1, 1)]); }
+      const pts = []; const H = SH.HALF; for (let a = -H; a < H; a += 4.5) for (const off of [2, 9, 16]) { const o = off + rand(-1.5, 1.5); pts.push([a + rand(-1, 1), -H - o + 12], [-H - o + 12, a + rand(-1, 1)], [H + o - 12, a + rand(-1, 1)]); }
       const m1 = new THREE.InstancedMesh(tr, mat(0x3a2a1c), pts.length), m2 = new THREE.InstancedMesh(lf, mat(0x223a22), pts.length); const M = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new V3();
       pts.forEach(([x, z], k) => { const s = rand(1, 1.6); sc.set(s, s, s); M.compose(new V3(x, GH(x, z), z), q, sc); m1.setMatrixAt(k, M); m2.setMatrixAt(k, M); });
       m1.frustumCulled = m2.frustumCulled = false; this.add(m1); this.add(m2); }
@@ -86,7 +86,7 @@ const World = {
   /* keep the ground built within ~130 m of you (fog hides the rest), a chunk a frame */
   stepChunks(px, pz) {
     if (this.seed == null || px > SH.DUN.x) return; const C = this.CH, ci = Math.floor(px / C), cj = Math.floor(pz / C), R = 4, H = SH.HALF + 34; let built = 0;
-    const want = []; for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) { if ((i + 1) * C < -H || i * C > H || (j + 1) * C < -H || j * C > H) continue; const d = Math.hypot((i + 0.5) * C - px, (j + 0.5) * C - pz); if (d < 130 && !this.chunks.has(i + ',' + j)) want.push([d, i, j]); }
+    const want = []; for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) { if ((i + 1) * C < -H || i * C > H || (j + 1) * C < -H || j * C > SH.ZMAX + 34) continue; const d = Math.hypot((i + 0.5) * C - px, (j + 0.5) * C - pz); if (d < 130 && !this.chunks.has(i + ',' + j)) want.push([d, i, j]); }
     want.sort((a, b) => a[0] - b[0]); for (const [, i, j] of want) { if (built >= (this.chunks.size < 8 ? 40 : 1)) break; this.chunks.set(i + ',' + j, this.buildChunk(i, j)); built++; }
     for (const [k, ch] of this.chunks) if (Math.hypot((ch.ci + 0.5) * C - px, (ch.cj + 0.5) * C - pz) > 180) { this.dropChunk(ch); this.chunks.delete(k); }
   },
@@ -502,7 +502,7 @@ function interpolate() {
 Net.localAtk = 0; Net.localY = 0; Net.localVy = 0; Net.sta = 100;
 function standCandsC(x, z) { const out = []; Col.near(x, z, 2.5, o => { if (o.box || o.standR) out.push(o); }); return out; }
 function freeAtC(x, z) {
-  if ((x <= SH.DUN.x && (Math.abs(x) > ARENA - 1 || Math.abs(z) > ARENA - 1)) || SH.waterDepth(x, z) > 0.3 || SH.slopeAt(x, z) > SH.MAX_SLOPE) return null; let ok = true;
+  if ((x <= SH.DUN.x && !SH.inWorld(x, z, 1)) || SH.waterDepth(x, z) > 0.3 || SH.slopeAt(x, z) > SH.MAX_SLOPE) return null; let ok = true;
   Col.near(x, z, 2, o => { if (o.tree && Math.hypot(o.x - x, o.z - z) < o.r + 0.3) ok = false; if (o.box && !o.high && SH.climbMode(o) !== 'top' && x > o.x0 - 0.3 && x < o.x1 + 0.3 && z > o.z0 - 0.3 && z < o.z1 + 0.3) ok = false; });
   return ok ? SH.supportAt(x, z, GH(x, z) + 2.4, standCandsC(x, z)) : null;
 }
@@ -562,7 +562,17 @@ function predict(dt) {
   Net.inp = { mx, mz, ax: +aim.x.toFixed(2), ay: +aim.y.toFixed(2), az: +aim.z.toFixed(2), aid: Aim.hover ? Aim.hover.id : 0, run: !!(K.ShiftLeft || K.ShiftRight), yaw, blk: !G.uiFocus && !G.invOpen && Input.rDown && !Build.type, bdir: Input.dir, crouch: !G.uiFocus && !!(K.ControlLeft || K.ControlRight) };
   if (Net.climb && (c.state !== 'active' || Net.you.st !== 'active')) { Net.climb = null; c.climbU = -1; }
   const mountE = Net.mountId ? Net.chars.get(Net.mountId) : null;
-  if (mountE && Net.ride && c.state === 'active' && Net.you.st === 'active') {
+  const BT = mountE && SH.BOATS[mountE.look.sp];
+  if (BT && Net.ride && c.state === 'active' && Net.you.st === 'active') {   // steering a boat: it only goes where the water is deep enough for its hull
+    const v = SH.boatStep(Net.ride, mx, mz, !!(K.ShiftLeft || K.ShiftRight), dt, BT), ox = c.pos.x, oz = c.pos.z; c.vel.set(v[0], 0, v[1]); c.pos.x += v[0] * dt; c.pos.z += v[1] * dt;
+    if (!SH.boatFits(BT, c.pos.x, c.pos.z, Net.ride.yaw)) { if (SH.boatFits(BT, c.pos.x, oz, Net.ride.yaw)) c.pos.z = oz; else if (SH.boatFits(BT, ox, c.pos.z, Net.ride.yaw)) c.pos.x = ox; else { c.pos.x = ox; c.pos.z = oz; } Net.ride.spd *= -0.25; }
+    c.pos.x = clamp(c.pos.x, -SH.HALF + 3, SH.HALF - 3); c.pos.z = clamp(c.pos.z, -SH.HALF + 3, SH.ZMAX - 3); const ny = SH.WL;
+    c.faceYaw = yaw; c.yaw += clamp(angWrap(yaw - c.yaw), -8 * dt, 8 * dt); Net.localY = ny; Net.localVy = 0; c.airY = 0; c.groundY = ny; Net.ground = ny; Net.swim = false; c.swimming = false; c.climbU = -1; c.rollU = -1;
+    const h = mountE.c; h.pos.copy(c.pos); h.gy = ny; h.yaw = Net.ride.yaw; h.vel.copy(c.vel); c.mountC = h;
+  } else if (BT && !Net.ride) {   // a passenger: sit in your seat and look around
+    const h = mountE.c, st = BT.seats[Net.seat || 0] || [0, 0], sy = Math.sin(h.rYaw), cy = Math.cos(h.rYaw); c.pos.set(h.pos.x + st[0] * cy + st[1] * sy, 0, h.pos.z - st[0] * sy + st[1] * cy); c.vel.copy(h.vel); const gy = SH.WL;
+    Net.localY = gy; Net.localVy = 0; c.airY = 0; c.groundY = gy; Net.ground = gy; Net.swim = false; c.swimming = false; c.climbU = -1; c.rollU = -1; c.faceYaw = yaw; c.yaw += clamp(angWrap(yaw - c.yaw), -8 * dt, 8 * dt); c.mountC = h;
+  } else if (mountE && Net.ride && c.state === 'active' && Net.you.st === 'active') {
     Net.ride.cap = Net.you && Net.you.haul ? SH.WAGON.horseMul : 1; const v = SH.rideStep(Net.ride, mx, mz, !!(K.ShiftLeft || K.ShiftRight), dt), wm = SH.waterSpeed(c.pos.x, c.pos.z); c.vel.set(v[0] * wm, 0, v[1] * wm);
     const ox = c.pos.x, oz = c.pos.z, hy = SH.waterDepth(ox, oz) > SH.SWIM_DEPTH ? SH.swimY('horse') : GH(ox, oz); c.pos.x += c.vel.x * dt; c.pos.z += c.vel.z * dt; slideSteep(c, ox, oz, hy); circleObstaclesY(c.pos, 0.5, hy);
     const ny = SH.waterDepth(c.pos.x, c.pos.z) > SH.SWIM_DEPTH ? SH.swimY('horse') : GH(c.pos.x, c.pos.z);
@@ -671,8 +681,8 @@ function onEvent(e) {
       if (e.rise && SFX.play('zombie', p, { v: 0.5, rate: 0.85 })) { } else if (e.rise) { SFX.noise({ dur: 0.9, f: 220, f2: 90, q: 1.2, v: 0.5, pos: p, a: 0.08 }); SFX.tone({ f: 95, f2: 70, dur: 1.1, v: 0.22, type: 'sawtooth', pos: p, a: 0.2 }); } else SFX.noise({ dur: 0.5, f: 300, f2: 120, q: 1, v: 0.35, pos: p }); break; }
     case 'mount': {
       const t = Net.chars.get(e.id), h = e.h ? Net.chars.get(e.h) : null;
-      if (e.id === Net.myId) { if (e.h) { Net.mountId = e.h; Net.ride = e.cen ? null : { yaw: e.yaw || 0, spd: 0 }; Net.climb = null; Net.roll = null; Net.hist = []; } else { Net.mountId = 0; Net.ride = null; Net.snapNext = true; } }
-      if (t) { t.c.mountC = h ? (h.c.horse || h.c) : null; SFX.noise({ dur: 0.25, f: 500, f2: 250, q: 1, v: 0.15, pos: t.c.pos, bus: 'step' }); }
+      if (e.id === Net.myId) { if (e.h) { Net.mountId = e.h; Net.seat = e.seat || 0; Net.ride = e.cen ? null : { yaw: e.yaw || 0, spd: 0 }; Net.climb = null; Net.roll = null; Net.hist = []; } else { Net.mountId = 0; Net.seat = 0; Net.ride = null; Net.snapNext = true; } }
+      if (t) { t.c.mountC = h ? (h.c.horse || h.c) : null; t.c.seat = e.seat || 0; SFX.noise({ dur: 0.25, f: 500, f2: 250, q: 1, v: 0.15, pos: t.c.pos, bus: 'step' }); }
       if (h && Math.random() < 0.5) beastCry(h.c); break;
     }
     case 'sleep': { if (e.id === Net.myId) Net.snapNext = true; break; }

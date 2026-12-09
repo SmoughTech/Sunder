@@ -15,6 +15,8 @@ const BEAST_DEF = {
   elk: { len: 1.55, bw: 0.26, bh: 0.33, back: 1.45, hipH: 1.28, legT: 0.08, legB: 0.045, uLeg: 0.66, lLeg: 0.7, neckL: 0.72, neckA: 1.0, neckR: 0.11, headL: 0.44, headR: 0.1, ear: [0.045, 0.15], tail: 'short', tailL: 0.12, cols: [0x6a4a30, 0x5a3e28, 0x7a5636], belly: 0xc8b090, hoof: 0x2a2420, antlers: true, stride: 1.9, lift: 0.14 },
   goat: { len: 0.72, bw: 0.14, bh: 0.18, back: 0.72, hipH: 0.64, legT: 0.045, legB: 0.026, uLeg: 0.32, lLeg: 0.34, neckL: 0.3, neckA: 1.0, neckR: 0.06, headL: 0.2, headR: 0.06, ear: [0.03, 0.07], tail: 'short', tailL: 0.08, cols: [0xe8e4dc, 0xc8c0b4, 0x9a8a78, 0x6a5a4a], belly: 0xf0ece4, hoof: 0x2a2420, stride: 1.1, lift: 0.1 },
   lurker: { pred: 1, len: 1.7, bw: 0.25, bh: 0.15, back: 0.42, hipH: 0.4, legT: 0.07, legB: 0.05, uLeg: 0.16, lLeg: 0.18, neckL: 0.15, neckA: 0.05, neckR: 0.13, headL: 0.6, headR: 0.14, ear: [0.001, 0.001], tail: 'thin', tailL: 1.3, cols: [0x4a5a32, 0x3a4a2a, 0x5a6a3a], belly: 0x8a8a5a, hoof: 0x2a3020, paw: true, stride: 0.9, lift: 0.05 },
+  rowboat: { boat: true, len: 3.2, beam: 1.2, cols: [0x7a5232, 0x6a4a2e, 0x8a5e38], stride: 1, back: 0, bh: 0, bw: 0.3 },
+  sailboat: { boat: true, len: 5.6, beam: 2.0, cols: [0x7a5232, 0x5e4028, 0x8a6a48], stride: 1, back: 0, bh: 0, bw: 0.4 },
   chicken: { bird: true, cols: [0xf0ece4, 0x9a5a2a, 0x6a4a2a, 0xd8c8a8], comb: 0xd02a1a, leg: 0xd8a830, stride: 0.3 }
 };
 const UNIT_CYL = {}; function unitCyl(rt, rb, n = 6) { const k = rt + '|' + rb + '|' + n; return UNIT_CYL[k] || (UNIT_CYL[k] = new THREE.CylinderGeometry(rt, rb, 1, n).translate(0, 0.5, 0)); }
@@ -49,6 +51,7 @@ class Beast {
   build() {
     const D = this.D, g = this.root = new THREE.Group(); const col = D.cols[this.seed % D.cols.length]; const m = this.M(col); this.mat = m;
     const add = (geo, mt) => { const x = new THREE.Mesh(geo, mt); x.castShadow = true; g.add(x); return x; };
+    if (D.boat) { this.boatParts = boatModel(g, this.sp, c => this.M(c), col); return; }
     if (D.bird) {
       this.body = add(new THREE.SphereGeometry(1, 10, 8), m); this.body.scale.set(0.12, 0.12, 0.16);
       this.headM = add(new THREE.SphereGeometry(0.058, 8, 6), m); this.beak = add(new THREE.ConeGeometry(0.018, 0.05, 5), this.M(0xe0a030)); this.comb = add(new THREE.BoxGeometry(0.012, 0.045, 0.06), this.M(D.comb));
@@ -140,7 +143,16 @@ class Beast {
     if (this.ridge) this.ridge.forEach((c, i) => { const t = i / (this.ridge.length - 1), z = D.len * (0.32 - t * 0.7); c.position.set(0, cy + D.bh * Math.sqrt(Math.max(0, 1 - Math.pow(z / (D.len / 2), 2))) * 0.98, z); c.rotation.set(-0.3 - pitch, 0, 0); });
   }
   /* world-space saddle point and forward for riders */
-  saddle(out) { const D = this.D; this.root.updateMatrixWorld(); return this.root.localToWorld(out.set(0, D.back + D.bh + 0.13 + this.y, -0.06)); }
+  saddle(out, seat) { const D = this.D; this.root.updateMatrixWorld(); if (D.boat) { const st = (SH.BOATS[this.sp].seats[seat || 0]) || [0, 0]; return this.root.localToWorld(out.set(st[0], 0.12, st[1])); } return this.root.localToWorld(out.set(0, D.back + D.bh + 0.13 + this.y, -0.06)); }
+  /* a boat rides the swell: a slow bob and roll, a lean into turns; the oars sweep while it moves */
+  poseBoat(sp) {
+    const B = SH.BOATS[this.sp], t = G.time + (this.seed % 100), g = this.root, turn = clamp(angWrap(this.yaw - (this._py ?? this.yaw)) * 8, -0.12, 0.12); this._py = this.yaw;
+    g.position.y += Math.sin(t * 1.3) * 0.035 - (this.state === 'dead' ? Math.min(1.5, (this.deadT || 0) * 0.9) : 0); g.rotation.set(Math.sin(t * 0.9) * 0.025, this.rYaw, Math.sin(t * 1.1) * 0.03 - turn * (sp > 1 ? 1 : 0.3), 'YXZ'); if (this.state === 'dead') g.rotation.z += Math.min(0.6, (this.deadT || 0) * 0.3);
+    const P = this.boatParts; if (P && P.oars) { this.oarPh = (this.oarPh || 0) + Math.min(1, sp / 1.5) * 0.12 * 60 * (1 / 60); const a = Math.sin(this.oarPh * 3.2) * (sp > 0.15 ? 0.6 : 0.08); P.oars.forEach((o, i) => { o.rotation.y = (i ? -1 : 1) * a; o.rotation.z = (i ? 1 : -1) * (0.35 + (sp > 0.15 ? Math.cos(this.oarPh * 3.2) * 0.15 : 0)); }); }
+    if (P && P.sail) P.sail.scale.z = 0.75 + Math.min(1, sp / B.run) * 0.25;
+    this.y = 0; const L = B.len / 2; this._head = (this._head || new V3()).set(0, 0.6, L * 0.8); this._neck = (this._neck || new V3()).set(0, 0.4, L * 0.4); this._sh = (this._sh || new V3()).set(0, 0.3, L * 0.3); this._hp = (this._hp || new V3()).set(0, 0.3, -L * 0.3); this._fl = (this._fl || new V3()).set(0, 0, L * 0.4); this._hl = (this._hl || new V3()).set(0, 0, -L * 0.4);
+    if (!this.body) this.body = { position: new V3(0, 0.2, 0) }; this.syncJ();
+  }
   get fwd() { return _bQ.set(Math.sin(this.rYaw), 0, Math.cos(this.rYaw)); }
   netUpdate(dt) {
     if (this.gone) return;
@@ -166,6 +178,7 @@ class Beast {
     const D = this.D, g = this.root; g.position.set(this.pos.x + this.flinch.x, this.scene ? (this.gy ?? GH(this.pos.x, this.pos.z)) : 0, this.pos.z + this.flinch.z); g.rotation.set(0, this.rYaw, 0); g.scale.setScalar(this.ks || 1);
     const sp = this.speed || 0, gal = this.gal || 0;
     const ph = this.phase, mv = clamp(sp / 1.2, 0, 1);
+    if (D.boat) return this.poseBoat(sp);
     if (this.fall > 0) {
       // topple away from the killing blow, skid a little, then settle with a small bounce
       const sgn = this.fallSign || (this.seed % 2 ? 1 : -1), k = ease(this.fall), dt0 = this.deadT || 0, bounce = this.fall >= 1 ? Math.sin(dt0 * 14) * Math.exp(-dt0 * 5) * 0.12 : 0;
@@ -272,3 +285,29 @@ function beastCry(b) {
 }
 /* a dead animal lying on its side, for carcass items */
 function carcassModel(sp) { const b = new Beast({ sp, scene: null, seed: 7 }); b.alive = false; b.state = 'dead'; b.fall = 1; b.pos.set(0, 0, 0); b.pose(0); const g = new THREE.Group(); g.add(b.root); return g; }
+
+/* boats: a plank hull (flat bottom, flared sides closing to a bow, a square stern), thwarts to sit on; a rowboat has oars, a sailboat a mast, boom and sail */
+function boatModel(g, type, M, col) {
+  const B = SH.BOATS[type], L = B.len, W = B.beam, wd = M(col), dk = M(0x4e3420), inn = M(0x9a7048), add = (geo, mt, x, y, z) => { const o = mk(geo, mt, x, y, z); g.add(o); return o; }, out = {};
+  const H = type === 'rowboat' ? 0.42 : 0.62, bot = -B.draft, mid = L * 0.56, bow = L * 0.3;
+  add(box(W * 0.8, 0.06, mid), inn, 0, bot + 0.03, -L * 0.1); add(box(W * 0.4, 0.06, bow * 0.7), inn, 0, bot + 0.03, -L * 0.1 + mid / 2 + bow * 0.35);   // the bottom boards
+  for (const sd of [-1, 1]) {
+    const sm = add(box(0.06, H, mid), wd, sd * W * 0.44, bot + H / 2 + 0.02, -L * 0.1); sm.rotation.z = -sd * 0.22;   // flared side
+    const sb = add(box(0.06, H, Math.hypot(bow, W * 0.44)), wd, sd * W * 0.22, bot + H / 2 + 0.06, -L * 0.1 + mid / 2 + bow / 2 - 0.05); sb.rotation.set(0, -sd * Math.atan2(W * 0.44, bow), -sd * 0.15, 'YXZ');   // closing to the bow
+    const gw = add(box(0.08, 0.06, mid), dk, sd * (W * 0.44 + Math.sin(0.22) * H / 2), bot + H + 0.03, -L * 0.1);   // gunwale
+    gw.rotation.z = 0;
+    for (let k = 1; k < 3; k++) { const st = add(box(0.065, 0.025, mid), dk, sd * (W * 0.44 + Math.sin(0.22) * (H * k / 3 - H / 2)), bot + 0.02 + H * k / 3, -L * 0.1); st.rotation.z = -sd * 0.22; }   // plank seams
+  }
+  add(box(W * 0.95, H, 0.07), wd, 0, bot + H / 2 + 0.02, -L * 0.1 - mid / 2);   // the stern board
+  add(box(0.09, H + 0.12, 0.12), dk, 0, bot + H / 2 + 0.06, -L * 0.1 + mid / 2 + bow - 0.06);   // stem post
+  for (const st of B.seats) add(box(W * 0.85, 0.05, 0.26), dk, 0, bot + H * 0.62, st[1]);   // thwarts
+  if (type === 'rowboat') { out.oars = [-1, 1].map(sd => { const o = new THREE.Group(); o.position.set(sd * W * 0.5, bot + H + 0.05, B.seats[0][1] + 0.15); g.add(o); const sh = mk(cyl(0.025, 0.025, 2.1, 5), dk, 0, 0, 0); sh.rotation.z = Math.PI / 2; sh.position.x = sd * 0.65; o.add(sh); const bl = mk(box(0.4, 0.03, 0.15), wd, sd * 1.55, 0, 0); o.add(bl); return o; }); }
+  else {
+    add(box(W * 0.7, 0.05, bow + 0.6), wd, 0, bot + H + 0.02, -L * 0.1 + mid / 2 + bow / 2 - 0.2);   // foredeck
+    const mz = L * 0.12; add(cyl(0.07, 0.09, 5.2, 7), dk, 0, bot + 2.6, mz); add(cyl(0.04, 0.04, 2.6, 6), dk, 0, bot + 1.15, mz - 1.3).rotation.x = Math.PI / 2;   // mast, boom
+    const sail = new THREE.Group(); sail.position.set(0, bot + 1.25, mz); g.add(sail); const sm = M(0xe8dcc0), tri = mk(cyl(1, 1, 1, 3), sm, 0, 0, 0); tri.scale.set(1.25 / 0.866, 0.03, 3.9 / 1.5); tri.rotation.set(-Math.PI / 2, Math.PI / 2, 0, 'YXZ'); tri.position.set(0, 3.9 * 0.5, -1.25 * 0.95); sail.add(tri); out.sail = sail;
+    const jib = mk(cyl(1, 1, 1, 3), sm, 0, 0, 0); jib.scale.set(0.7 / 0.866, 0.025, 3.0 / 1.5); jib.rotation.set(-Math.PI / 2, Math.PI / 2 + 0.15, 0, 'YXZ'); jib.position.set(0, bot + 1.9, mz + 0.95); g.add(jib);
+    add(box(0.05, 0.5, 0.45), dk, 0, bot + 0.15, -L * 0.1 - mid / 2 - 0.2); const til = add(box(0.04, 0.04, 0.8), dk, 0, bot + H + 0.12, -L * 0.1 - mid / 2 + 0.35); til.rotation.x = -0.15;   // rudder and tiller
+  }
+  return out;
+}

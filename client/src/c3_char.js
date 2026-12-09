@@ -417,7 +417,12 @@ class Character {
   }
   ridePose() {
     const o = this._rip || (this._rip = { pel: new V3(), tu: new V3(), ftL: new V3(), ftR: new V3(), haL: new V3(), haR: new V3(), knee: new V3(), hw: 1 });
-    const h = this.mountC; h.saddle(o.pel); const hf = _cD.set(Math.sin(h.rYaw), 0, Math.cos(h.rYaw)), hr = _cR.set(-hf.z, 0, hf.x);
+    const h = this.mountC; h.saddle(o.pel, this.seat || 0); const hf = _cD.set(Math.sin(h.rYaw), 0, Math.cos(h.rYaw)), hr = _cR.set(-hf.z, 0, hf.x);
+    if (h.D && h.D.boat) {   // sitting on a thwart: knees up, feet on the bottom boards, hands out on the oars or the tiller
+      const row = h.sp === 'rowboat' && !this.seat, sw = row ? Math.sin((h.oarPh || 0) * 3.2) : 0; o.tu.copy(UP).addScaledVector(hf, row ? -0.05 + sw * 0.22 : 0.05).normalize();
+      for (const [q, sd] of [[o.ftL, -1], [o.ftR, 1]]) q.copy(o.pel).addScaledVector(hf, 0.5).addScaledVector(hr, sd * 0.16).addScaledVector(UP, -0.32);
+      for (const [q, sd] of [[o.haL, -1], [o.haR, 1]]) q.copy(o.pel).addScaledVector(hf, row ? 0.35 + sw * 0.18 : 0.3).addScaledVector(UP, row ? 0.22 : 0.15).addScaledVector(hr, sd * (row ? 0.32 : 0.12));
+      o.hw = this.armed === false ? 1 : 0; o.knee.copy(hf).addScaledVector(UP, 0.6); o.kOut = 0.2; (o.kR || (o.kR = new V3())).copy(hr); return o; }
     o.tu.copy(UP).addScaledVector(hf, 0.05 + 0.14 * clamp((h.speed || 0) / 8, 0, 1)).normalize();
     const bw = (h.D && h.D.bw || 0.3) + 0.24; for (const [q, sd] of [[o.ftL, -1], [o.ftR, 1]]) q.copy(o.pel).addScaledVector(hr, sd * bw).addScaledVector(UP, -0.6).addScaledVector(hf, 0.1);
     o.haL.copy(o.pel).addScaledVector(hf, 0.42).addScaledVector(UP, 0.3).addScaledVector(hr, -0.1); o.haR.copy(o.pel).addScaledVector(hf, 0.42).addScaledVector(UP, 0.3).addScaledVector(hr, 0.1);

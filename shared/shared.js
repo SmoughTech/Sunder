@@ -1,9 +1,12 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 54;
+  const PROTOCOL = 55;
   const INV_SIZE = 24;
-  const HALF = 500;           // world is 1000 x 1000 m
+  const HALF = 500;           // the mainland is 1000 x 1000 m
+  const SEA = 1000, ZMAX = HALF + SEA;   // the southern sea runs from the mainland's south coast (z = 500) to z = 1500
+  const inWorld = (x, z, pad = 0) => x > -HALF + pad && x < HALF - pad && z > -HALF + pad && z < ZMAX - pad;
+  const clampWX = (x, pad = 0) => Math.min(HALF - pad, Math.max(-HALF + pad, x)), clampWZ = (z, pad = 0) => Math.min(ZMAX - pad, Math.max(-HALF + pad, z));
   const TC = { x: -380, z: 380 };   // the starter town, in the south-west corner
   const FORT_R = 21;
   const FORTS = [{ id: 'nw', name: 'Ravenhold', x: -385, z: -385, tier: 3 }, { id: 'se', name: 'Dunmere', x: 385, z: 385, tier: 3 }, { id: 'c', name: 'Kingsreach', x: 0, z: 0, tier: 4 }, { id: 'ne', name: 'Ashkeep', x: 385, z: -385, tier: 5 }];
@@ -36,7 +39,9 @@
     { id: 'taiga', name: 'Pinehollow', ground: 0x5b7048, ground2: 0x6d7a58, trees: { pine: 0.85, birch: 0.15 }, dens: 1.2, rocks: 1.1, grass: 0.6 },
     { id: 'snow', name: 'The Rime', ground: 0xdfe4e8, ground2: 0xc6ced6, trees: { pine: 1 }, dens: 0.45, rocks: 1.4, grass: 0 },
     { id: 'badlands', name: 'Redscar', ground: 0xb07a4a, ground2: 0xc28e58, trees: { oak: 0.6, pine: 0.4 }, dens: 0.1, rocks: 1.6, grass: 0.15 },
-    { id: 'ash', name: 'Cinderwaste', ground: 0x3e3a38, ground2: 0x524440, trees: { pine: 1 }, dens: 0.05, rocks: 1.5, grass: 0 }
+    { id: 'ash', name: 'Cinderwaste', ground: 0x3e3a38, ground2: 0x524440, trees: { pine: 1 }, dens: 0.05, rocks: 1.5, grass: 0 },
+    { id: 'isle', name: 'The Saltisles', ground: 0x8aa24e, ground2: 0x9aac5a, trees: { oak: 0.45, birch: 0.55 }, dens: 0.7, rocks: 0.7, grass: 0.9 },
+    { id: 'sea', name: 'The Shattered Sea', ground: 0xb8a878, ground2: 0xa89868, trees: {}, dens: 0, rocks: 0, grass: 0 }
   ];
   const BIOME_ID = {}; BIOMES.forEach((b, i) => BIOME_ID[b.id] = i);
   const ASH_C = { x: 440, z: -440 };
@@ -99,10 +104,37 @@
         h = carve(h, d, rv.w + noise(t / 30, 3, seed + 5) * 1.6, rv.depth + noise(t / 22, 7, seed + 6) * 1.2);
       }
       for (const L of lakes) { const cx = x - L.x, cz = z - L.z; if (Math.abs(cx) > L.r * 1.8 || Math.abs(cz) > L.r * 1.8) continue; const ca = Math.cos(L.a), sa = Math.sin(L.a); const u = (cx * ca + cz * sa) / L.r, v = (-cx * sa + cz * ca) / (L.r * L.e); const de = Math.sqrt(u * u + v * v) * (1 + (noise(x / 9, z / 9, seed + 9) - 0.5) * 0.25); if (de < 1) h = Math.min(h, WL - 2.6 * (1 - de * de) - 0.05); else if (de < 1.6) h = Math.min(h, WL + 0.2 + (de - 1) * L.r * 0.3); }
-      const ed = Math.max(Math.abs(x), Math.abs(z)) - (HALF - 12); if (ed > 0) h += ed * 0.5 + sstep(0, 8, ed) * 5;
+      const ed = Math.max(Math.abs(x), -z) - (HALF - 12), es = z - (HALF - 12); if (es > 0) h += (seabed(x, z, seed) - h) * sstep(0, 42, es);   // the south coast slopes into the sea
+      if (ed > 0) h += ed * 0.5 + sstep(0, 8, ed) * 5;
       H[j * N + i] = h;
     }
+    // the southern sea on a 2 m grid: a seabed that deepens offshore, islands, and cliffs at the far edges
+    { const SR = 2, SZ0 = E, SNX = Math.round(2 * E / SR) + 1, SNZ = Math.round((ZMAX + 34 - SZ0) / SR) + 1, S = new Float32Array(SNX * SNZ), isles = genIsles(seed);
+      for (let j = 0; j < SNZ; j++) for (let i = 0; i < SNX; i++) { const x = -E + i * SR, z = SZ0 + j * SR; let h = seabed(x, z, seed); for (const I of isles) if (Math.abs(x - I.x) < I.R && Math.abs(z - I.z) < I.R) h = Math.max(h, isleH(I, x, z, seed));
+        const ed = Math.max(Math.abs(x) - (HALF - 12), z - (ZMAX - 12)); if (ed > 0) h += ed * 0.5 + sstep(0, 8, ed) * 5; S[j * SNX + i] = h; }
+      Object.assign(T, { S, SR, SZ0, SNX, SNZ, isles }); }
     return T;
+  }
+  /* the seabed: shallow by the coast, deeper further out, with banks and trenches */
+  function seabed(x, z, seed) { const dc = Math.max(0, z - HALF); return WL - (1.6 + Math.min(12, dc / 32) + (fbm(x / 90, z / 90, seed + 81, 3) - 0.5) * 3.2 * sstep(20, 120, dc)); }
+  /* islands: little ones about the size of a claim hex, a few big landmasses made of overlapping lobes, and some with a purpose (a pirate stronghold, strange isles) */
+  function genIsles(seed) {
+    const R = rng((seed ^ 0x15e5) >>> 0), L = [], want = ['land', 'land', 'land', 'pirate', 'fae', 'crab', 'isle', 'isle', 'isle', 'isle', 'isle', 'isle', 'isle', 'isle', 'isle', 'isle', 'isle', 'isle'];
+    for (const kind of want) for (let t = 0; t < 600; t++) {
+      const r = kind === 'land' ? 80 + R() * 50 : kind === 'isle' ? 24 + R() * 16 : 40 + R() * 12, x = (R() * 2 - 1) * (HALF - 70 - r), z = HALF + 95 + r + R() * (SEA - 190 - 2 * r);
+      if (L.some(o => Math.hypot(o.x - x, o.z - z) < o.r + r + 55)) continue;
+      const lobes = [{ x, z, r }]; if (kind === 'land') for (let k = 0; k < 3; k++) { const a = R() * 6.28, d = r * (0.45 + R() * 0.35); lobes.push({ x: x + Math.cos(a) * d, z: z + Math.sin(a) * d, r: r * (0.45 + R() * 0.25) }); }
+      const top = kind === 'land' ? 7 + R() * 7 : kind === 'pirate' ? 4 : kind === 'fae' ? 8 : 2.5 + R() * 3;
+      L.push({ id: L.length, kind, x: +x.toFixed(1), z: +z.toFixed(1), r: +r.toFixed(1), R: r * 1.9 + 20, top, lobes }); break;
+    }
+    return L;
+  }
+  function isleH(I, x, z, seed) {
+    let best = -1e9; const nz = (fbm(x / 34, z / 34, seed + 91, 3) - 0.5) * 0.5;
+    for (const L of I.lobes) { const q = Math.hypot(x - L.x, z - L.z) / L.r + nz; let h;
+      if (q < 1) { const inland = 1 - sstep(0.5, 0.95, q); h = WL + 0.35 + 0.5 * (1 - sstep(0.85, 1, q)) + inland * (I.top + (fbm(x / 22, z / 22, seed + 93, 3) - 0.5) * I.top * (I.kind === 'pirate' ? 0.2 : 0.8)); }
+      else h = WL + 0.35 - (q - 1) * 9; best = Math.max(best, h); }
+    return best;
   }
   function climateAt(T, x, z, out) {
     const fx = Math.min(T.CN - 1.001, Math.max(0, (x + T.E) / T.cres)), fz = Math.min(T.CN - 1.001, Math.max(0, (z + T.E) / T.cres)); const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = j * T.CN + i, N = T.CN;
@@ -111,14 +143,18 @@
   }
   const _cl = [0, 0, 0, 0, 0];
   /* which biome a point is in (index into BIOMES); climate() gives the smooth fields behind it */
-  function biomeAt(x, z) { if (!TERR) return 0; return biomeOf(climateAt(TERR, x, z, _cl)); }
+  function biomeAt(x, z) { if (!TERR) return 0; if (z > HALF + 24 && x <= DUN.x) return terrainH(x, z) > WL - 0.2 ? BIOME_ID.isle : BIOME_ID.sea; return biomeOf(climateAt(TERR, x, z, _cl)); }
   function climate(x, z, out) { return TERR ? climateAt(TERR, x, z, out || [0, 0, 0, 0, 0]) : [0, 0, 0, 0, 1]; }
   function setTerrain(T) { TERR = T; }
   /* dungeons live far east of the map, on a flat stone floor */
   const DUN = { x: HALF + 300, y: 2, tile: 1.5, n: 52, slotW: 160, slots: 8 };
   function terrainH(x, z) {
     if (x > DUN.x) return DUN.y;
-    const T = TERR; if (!T) return 0; const fx = (x + T.E) / T.res, fz = (z + T.E) / T.res; let i = Math.floor(fx), j = Math.floor(fz);
+    const T = TERR; if (!T) return 0;
+    if (z > T.E && T.S) { const fx = (x + T.E) / T.SR, fz = (z - T.SZ0) / T.SR; let i = Math.floor(fx), j = Math.floor(fz); if (i < 0) i = 0; if (j < 0) j = 0; if (i > T.SNX - 2) i = T.SNX - 2; if (j > T.SNZ - 2) j = T.SNZ - 2;
+      const u = Math.min(1, Math.max(0, fx - i)), v = Math.min(1, Math.max(0, fz - j)), S = T.S, N = T.SNX, k = j * N + i, a = S[k], b = S[k + 1], c = S[k + N], d = S[k + N + 1];
+      return u + v <= 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v); }
+    const fx = (x + T.E) / T.res, fz = (z + T.E) / T.res; let i = Math.floor(fx), j = Math.floor(fz);
     if (i < 0) i = 0; if (j < 0) j = 0; if (i > T.N - 2) i = T.N - 2; if (j > T.N - 2) j = T.N - 2; const u = Math.min(1, Math.max(0, fx - i)), v = Math.min(1, Math.max(0, fz - j)); const H = T.H, N = T.N, k = j * N + i;
     const a = H[k], b = H[k + 1], c = H[k + N], d = H[k + N + 1];   // same two triangles (diagonal b-c) as the drawn ground
     return u + v <= 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
@@ -143,7 +179,7 @@
     return (h1 - terrainH(x1 - dx / l * 0.3, z1 - dz / l * 0.3)) / 0.3 > MAX_SLOPE;
   }
   function waterSpeed(x, z) { const d = waterDepth(x, z); return d > SWIM_DEPTH ? 0.45 : d > 0.25 ? 1 - 0.45 * Math.min(1, (d - 0.25) / 1.0) : 1; }
-  const swimY = sp => WL - (sp && SPECIES[sp] ? Math.max(0.2, SPECIES[sp].h * 0.6) : 1.2);
+  const swimY = sp => sp && SPECIES[sp] && SPECIES[sp].boat ? WL : WL - (sp && SPECIES[sp] ? Math.max(0.2, SPECIES[sp].h * 0.6) : 1.2);
   /* footprint base for a structure: null if too steep or wet */
   /* the ground a structure covers */
   function footprint(type, x, z, rot, ext) { const B = BUILDS[type]; if (B.piece === 'plot') return [{ x0: x - 0.6, x1: x + 0.6, z0: z - 0.6, z1: z + 0.6 }]; return (B.piece || type === 'bed') ? pieceBoxes(type, x, z, rot, 0, 0, ext) : [{ x0: x - B.r, x1: x + B.r, z0: z - B.r, z1: z + B.r }]; }
@@ -321,7 +357,7 @@
   const BIOME_ORES = {
     meadow: { copper: 6, tin: 3, flint: 4, coal: 2 }, plains: { copper: 5, tin: 3, flint: 5, coal: 2, iron: 1 }, forest: { copper: 3, tin: 2, coal: 4, iron: 3 },
     swamp: { iron: 5, tin: 3, coal: 3 }, taiga: { iron: 5, coal: 3, titanium: 1.5, copper: 1 }, snow: { iron: 3, mythril: 2.5, titanium: 2.5 },
-    badlands: { copper: 4, iron: 4, flint: 3, titanium: 2, coal: 2 }, ash: { magmite: 3, obsidian: 4, iron: 1 }
+    badlands: { copper: 4, iron: 4, flint: 3, titanium: 2, coal: 2 }, ash: { magmite: 3, obsidian: 4, iron: 1 }, isle: { copper: 3, tin: 4, iron: 2, coal: 2 }, sea: { tin: 1 }
   };
   /* metal tiers for tools and swords: k scales damage against iron, mine is how hard an ore the pick can break, chop how fast the axe cuts */
   const METALS = {
@@ -514,6 +550,9 @@
     stick_barrel: { name: 'Barrel of Sticks', needs: { plank: 4, fiber: 2 }, r: 0.4, h: 1.0, store: { only: ['branch'], cap: 80 }, desc: 'Holds up to 80 branches.' },
     log_pallet: { name: 'Log Pallet', needs: { plank: 4, branch: 4 }, r: 0.95, h: 0.4, store: { only: ['log'], cap: 12 }, desc: 'Stack up to 12 logs. F with a log in your arms puts it down here.' },
     rock_box: { name: 'Box of Rocks', needs: { plank: 5 }, r: 0.5, h: 0.6, store: { only: ['stone', 'clay', 'flint', 'coal', 'obsidian'].concat(Object.values(ORES).filter(o => o.bar).map(o => o.item)), cap: 100 }, desc: 'Holds stone, clay, ore, coal, flint and obsidian.' },
+    rowboat: { name: 'Rowboat', needs: { plank: 16, log: 2, fiber: 6 }, r: 0.8, h: 0.8, boat: true, desc: 'A small wooden boat with oars. Build it on water by the shore: once finished, F gets in. WASD rows, Shift pulls harder (costs stamina), F gets out. Narrow enough for the rivers.' },
+    sailboat: { name: 'Sailboat', needs: { plank: 40, log: 6, fiber: 30, iron_bar: 2 }, r: 1.2, h: 3.2, boat: true, desc: 'A single-masted boat, much faster than a rowboat, with room for a friend. Build it on open water by the shore. WASD steers, Shift sets full sail. Fits the wider rivers.' },
+    dock: { name: 'Dock', needs: { log: 4, plank: 14 }, r: 1.2, h: 0.6, piece: 'dock', desc: 'A plank pier from the shore out over the water, for boarding boats. Place it with the land end on the bank; any angle (wheel or R turns it).' },
     wagon: { name: 'Wagon', needs: { plank: 14, log: 2, iron_bar: 2 }, r: 0.95, h: 1.1, store: { stacks: 16 }, wagon: true, desc: 'A four-wheeled cart that holds 16 stacks and opens like an unlocked chest. Press F at its tongue to pull it by hand (you walk slower), or ride a horse up to the tongue and press F to hitch it. F at the tongue on foot unhitches it. Can be built anywhere.' },
     chest: { name: 'Chest', needs: { plank: 6, iron_bar: 1 }, r: 0.5, h: 0.6, furn: true, store: { stacks: 24, perm: true }, desc: 'Holds 24 stacks of anything. You choose who may open it: only you, your party, your guild, or anyone.' },
     stockpile: { name: 'Stockpile', store: { cap: 400 }, needs: { plank: 4, log: 1 }, r: 0.7, h: 0.7, desc: 'Settlers bring what they gather and harvest here. F takes everything that fits in your bags.' },
@@ -703,6 +742,7 @@
     if (shp === 'pal') { const P = palPath(type, ext && ext.bend), c = Math.cos(rot), s = Math.sin(rot), ins = (ext && ext.ins) || 1, h = PAL.half;
       return P.logs.map(l => { const wx = x + l.x * c + l.z * s, wz = z - l.x * s + l.z * c, nx = l.nx * c + l.nz * s, nz = -l.nx * s + l.nz * c, o = { x0: wx - h, x1: wx + h, z0: wz - h, z1: wz + h, y0: terrainH(wx, wz) - PAL.sink, h: (l.door ? PAL.gateH : PAL.h) + PAL.sink, kind: 'bigpal', inN: [+(nx * ins).toFixed(3), +(nz * ins).toFixed(3)] }; if (l.door) o.door = true; return o; }); }
     if (TOWERS[type]) return towerBoxes(type, x, z, rot);   // towers turn in quarter steps and lay out their own boxes
+    if (type === 'dock') return rotBoxes([{ x0: -1.2, x1: 1.2, z0: -DOCK.len / 2, z1: DOCK.len / 2, h: DOCK.top - DOCK.base, kind: 'floor' }], x, z, rot);   // the struct stands at DOCK.base (posts in the water)
     if (PENS[type]) return penBoxes(type, x, z, rot);
     if (BUILDS[type] && BUILDS[type].prefab) { const P = PREFABS[BUILDS[type].prefab], hw = P.w * GRID / 2, hd = P.d * GRID / 2; return rotBoxes([{ x0: -hw, x1: hw, z0: -hd, z1: hd, h: 0.22, kind: 'floor' }], x, z, rot); }
     if (type === 'house_roof') { const w = (ext && ext.hw) || 1, d = (ext && ext.hd) || 1, hw = w * GRID / 2, hd = d * GRID / 2, under = [x, z, rot, hw + 0.3, hd + 0.3]; return rotBoxes([{ x0: -hw - 0.11, x1: hw + 0.11, z0: -hd - 0.11, z1: hd + 0.11, h: 0.3, kind: 'roof', lift: WALL_H, high: true }], x, z, rot).map(b => Object.assign(b, { lift: WALL_H, under })); }
@@ -794,6 +834,20 @@
     return out;
   }
   const HORSE = { walk: 3.3, gallop: 8.6, back: -1.2, turn: 2.9, acc: 5, dec: 7, saddle: 1.12 };
+  /* boats: how they handle. draft = how deep the hull sits (they can't go where the water is shallower); seats are spots aboard, the first one steers */
+  const BOATS = {
+    rowboat: { name: 'Rowboat', hp: 160, r: 0.75, len: 3.2, beam: 1.2, draft: 0.32, walk: 2.1, run: 3.5, back: -0.9, turn: 1.7, acc: 1.5, dec: 1.2, seats: [[0, -0.45], [0, 0.6]] },
+    sailboat: { name: 'Sailboat', hp: 320, r: 1.1, len: 5.6, beam: 2.0, draft: 0.5, walk: 3.0, run: 6.8, back: -0.8, turn: 1.0, acc: 0.9, dec: 0.6, seats: [[0, -1.9], [-0.45, 0.2], [0.45, 0.2]] }
+  };
+  for (const [k, B] of Object.entries(BOATS)) SPECIES[k] = { name: B.name, hp: B.hp, r: B.r, h: 0.9, walk: 0, run: 0, flee: 0, boat: true };
+  function boatStep(s, mx, mz, run, dt, B) {   // like riding: the boat turns toward where you steer and speeds up; backing water is slow
+    const il = Math.hypot(mx, mz); let target = 0;
+    if (il > 0.1) { const da = angW(Math.atan2(mx, mz) - s.yaw); if (Math.abs(da) > 2.6) target = B.back; else { const tr = B.turn * (0.35 + 0.65 * Math.min(1, Math.abs(s.spd) / Math.max(1, B.walk) + 0.3)) * dt; s.yaw = angW(s.yaw + Math.max(-tr, Math.min(tr, da))); target = (run ? B.run : B.walk) * Math.max(0.2, Math.cos(Math.min(Math.abs(da), 1.4))); } }
+    const a = (Math.abs(target) > Math.abs(s.spd) ? B.acc : B.dec) * dt; s.spd += Math.max(-a, Math.min(a, target - s.spd));
+    return [Math.sin(s.yaw) * s.spd, Math.cos(s.yaw) * s.spd];
+  }
+  // can a boat's hull sit here? (deep enough under its bow, middle and stern)
+  function boatFits(B, x, z, yaw) { const fx = Math.sin(yaw), fz = Math.cos(yaw), L = B.len * 0.42; for (const k of [-L, 0, L]) if (waterDepth(x + fx * k, z + fz * k) < B.draft) return false; return inWorld(x, z, 3); }
   const angW = a => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
   /* one riding step: state {yaw, spd}; mx,mz world-space input; returns velocity */
   function rideStep(s, mx, mz, run, dt) {
@@ -1057,6 +1111,23 @@
     return { trees, rocks, items, plants, nextId: id };
   }
 
+  /* the islands' trees, rocks, plants and loose branches and stones (added to older worlds once, when the sea first appears) */
+  function genSea(seed) {
+    const R = rng((seed ^ 0x5ea5) >>> 0), T = TERR, isles = (T && T.isles) || [], trees = [], rocks = [], items = [], plants = [];
+    const dry = (x, z, sl) => terrainH(x, z) > WL + 0.45 && slopeAt(x, z) < (sl || 0.8) && inWorld(x, z, 10);
+    for (const I of isles) {
+      const span = I.r * 1.4, area = Math.PI * I.r * I.r, nT = Math.round(area / (I.kind === 'pirate' ? 220 : 45)), nR = Math.round(area / 260), nP = Math.round(area / 30);
+      for (let k = 0; k < nT * 3 && trees.filter(t => t.isle === I.id).length < nT; k++) { const x = I.x + (R() * 2 - 1) * span, z = I.z + (R() * 2 - 1) * span, r3 = R(), r4 = R(), ty = R() < 0.5 ? 'oak' : 'birch';
+        if (!dry(x, z) || terrainH(x, z) < WL + 0.9) continue; trees.push({ isle: I.id, x: +x.toFixed(2), z: +z.toFixed(2), type: ty, h: +(5 + r3 * 3).toFixed(2), r: +((ty === 'oak' ? 0.24 : 0.15) + r4 * 0.1).toFixed(3) }); }
+      for (let k = 0; k < nR * 4 && rocks.filter(t => t.isle === I.id).length < nR; k++) { const x = I.x + (R() * 2 - 1) * span, z = I.z + (R() * 2 - 1) * span, sc = 0.55 + R() * 1.0, rot = R() * 6.28; if (!dry(x, z, 1.2)) continue; rocks.push({ isle: I.id, x: +x.toFixed(2), z: +z.toFixed(2), s: +sc.toFixed(2), rot: +rot.toFixed(2) }); }
+      for (let k = 0; k < nP * 2 && plants.filter(t => t.isle === I.id).length < nP; k++) { const x = I.x + (R() * 2 - 1) * span, z = I.z + (R() * 2 - 1) * span, r1 = R(); if (!dry(x, z)) continue;
+        plants.push({ isle: I.id, type: r1 < 0.55 ? 'fiber' : r1 < 0.75 ? 'berry' : r1 < 0.88 ? 'mushroom' : r1 < 0.94 ? 'carrot' : 'onion', x: +x.toFixed(2), z: +z.toFixed(2) }); }
+      for (let k = 0; k < Math.round(area / 90); k++) { const x = I.x + (R() * 2 - 1) * span, z = I.z + (R() * 2 - 1) * span; if (!dry(x, z, 1)) continue; items.push({ type: R() < 0.55 ? 'branch' : 'stone', x: +x.toFixed(2), z: +z.toFixed(2) }); }
+    }
+    // driftwood washed up on the mainland's south shore and the island beaches
+    for (let k = 0; k < 900; k++) { const x = (R() * 2 - 1) * (HALF - 20), z = HALF - 40 + R() * (SEA - 20), h = terrainH(x, z); if (h < WL + 0.1 || h > WL + 0.7 || !inWorld(x, z, 12)) continue; items.push({ type: 'branch', x: +x.toFixed(2), z: +z.toFixed(2) }); }
+    return { trees, rocks, items, plants };
+  }
   /* ---------------- territory: the map is cut into ~80 m hexes; every hex without a town or fort has a watchtower to claim ---------------- */
   const HEX = 46.2;                        // centre to corner; flat side to flat side is about 80 m
   function hexRound(q, r) { const s = -q - r; let rq = Math.round(q), rr = Math.round(r); const rs = Math.round(s); const dq = Math.abs(rq - q), dr = Math.abs(rr - r), ds = Math.abs(rs - s); if (dq > dr && dq > ds) rq = -rr - rs; else if (dr > ds) rr = -rq - rs; return [rq, rr]; }
@@ -1068,16 +1139,17 @@
   /* every hex on the map: its centre, which town or fort sits in it (if any) and where its watchtower stands */
   function genHexes(seed) {
     const camps = new Map(seed != null ? genPOIs(seed).map(p => [p.key, p.type]) : []), out = [], places = [{ id: 'town', x: TC.x, z: TC.z }].concat(FORTS.map(f => ({ id: f.id, x: f.x, z: f.z })));
-    for (let r = -14; r <= 14; r++) for (let q = -16; q <= 16; q++) {
-      const c = hexCenter(q, r); if (Math.abs(c.x) > HALF - 8 || Math.abs(c.z) > HALF - 8) continue;
+    for (let r = -14; r <= 23; r++) for (let q = -28; q <= 16; q++) {
+      const c = hexCenter(q, r), old = c.z <= HALF - 8; if (old ? Math.abs(c.x) > HALF - 8 || Math.abs(c.z) > HALF - 8 : Math.abs(c.x) > HALF - 8 || c.z > ZMAX - 8) continue;
       const key = hexKey(q, r), main = places.find(p => hexKeyAt(p.x, p.z) === key);
-      let tower = null;
-      if (!main && !camps.has(key)) {
+      let tower = null, sea = false;
+      if (!old) { let land = 0, n = 0; for (let k = 0; k < 37; k++) { const a = k * 2.399, d = Math.sqrt(k / 37) * HEX * 0.9; n++; if (terrainH(c.x + Math.cos(a) * d, c.z + Math.sin(a) * d) > WL + 0.3) land++; } sea = land / n < 0.15; }
+      if (!main && !camps.has(key) && !sea) {
         // stand the tower on dry, gentle ground near the middle of the hex, clear of the walls
-        for (let k = 0; k < 160 && !tower; k++) { const a = k * 2.399, d = Math.sqrt(k) * 2.2, x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d; if (Math.abs(x) > HALF - 14 || Math.abs(z) > HALF - 14 || hexKeyAt(x, z) !== key) continue;
+        for (let k = 0; k < (old ? 160 : 500) && !tower; k++) { const a = k * 2.399, d = Math.sqrt(k) * 2.2, x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d; if ((old ? Math.abs(x) > HALF - 14 || Math.abs(z) > HALF - 14 : !inWorld(x, z, 14)) || hexKeyAt(x, z) !== key) continue;
           if (terrainH(x, z) < WL + 0.5 || settlementAt(x, z, 30)) continue; let ok = true; for (const [ox, oz] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6], [0, 0]]) if (slopeAt(x + ox, z + oz) > 0.45 || terrainH(x + ox, z + oz) < WL + 0.4) ok = false; if (ok) tower = { x: +x.toFixed(2), z: +z.toFixed(2) }; }
       }
-      out.push({ key, q, r, x: c.x, z: c.z, main: main ? main.id : null, camp: camps.get(key) || null, tower, tier: tierAt(c.x, c.z), biome: biomeAt(c.x, c.z) });
+      out.push({ key, q, r, x: c.x, z: c.z, main: main ? main.id : null, camp: camps.get(key) || null, tower, sea: sea || undefined, tier: tierAt(c.x, c.z), biome: biomeAt(c.x, c.z) });
     }
     return out;
   }
@@ -1559,7 +1631,8 @@
   const ABIL_KEYS = ['KeyZ', 'KeyX', 'KeyT', 'KeyY', 'KeyU'];
   /* ability slots: Z, then the race's two (X, T), then Y and U once Discipline stars open them; Z, Y and U hold skills from your stars */
   function abilSlots(p) { const r = RACES[(p && p.race) || 'human'] || RACES.human, sl = (p && p.slots) || []; const n = p ? starState(p).slots : 1; return [sl[0] || null, r.abil[0] || null, r.abil[1] || null, n > 1 ? sl[1] || null : null, n > 2 ? sl[2] || null : null]; }
-  const SHARED = { PREFABS, prefabPlan, prefabFrame, prefabLevel, LIGHTS, BREED, PENS, PEN_MEAT, quarterTurn, penBoxes, penYardPt, animalTitle, youngScale, GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, starAttrs, VENDOR_GOODS, PEDDLE, metalText, METAL_ARMOR, metalArmor, METAL_ARMS, metalArm, isKnife, UPKEEP_GOLD, UPKEEP_DECAY, upkeepPay, upkeepHours, UPKEEP_SEC, UPKEEP_STASH, STASH_ITEMS, stashCap, TOWERS, towerRot, towerLadder, towerBoxes, floorTopAt, PAL, palPath, palEnds, palAttach, edgeFloors, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const DOCK = { len: 8, top: WL + 0.62, base: WL - 2.5 };
+  const SHARED = { BOATS, boatStep, boatFits, DOCK, genSea, SEA, ZMAX, inWorld, clampWX, clampWZ, seabed, PREFABS, prefabPlan, prefabFrame, prefabLevel, LIGHTS, BREED, PENS, PEN_MEAT, quarterTurn, penBoxes, penYardPt, animalTitle, youngScale, GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, starAttrs, VENDOR_GOODS, PEDDLE, metalText, METAL_ARMOR, metalArmor, METAL_ARMS, metalArm, isKnife, UPKEEP_GOLD, UPKEEP_DECAY, upkeepPay, upkeepHours, UPKEEP_SEC, UPKEEP_STASH, STASH_ITEMS, stashCap, TOWERS, towerRot, towerLadder, towerBoxes, floorTopAt, PAL, palPath, palEnds, palAttach, edgeFloors, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

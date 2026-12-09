@@ -327,10 +327,17 @@ function lightModel(g, type, m, ghost, on) {
     for (const x of [-0.24, 0, 0.24]) { const y = x ? 1.1 : 1.16; R(cyl(0.035, 0.03, 0.03, 8), ir, x, y, 0); R(cyl(0.02, 0.02, 0.13, 6), m(0xf0e8d0), x, y + 0.08, 0); flame(x, y + 0.15, 0, 0.35); } }
 }
 function structModel(type, ghost, frac, d) {
-  if (SH.BUILDS[type] && ((SH.BUILDS[type].piece && type !== 'guard_post' && type !== 'claim_tower' && type !== 'lookout' && !SH.PENS[type] && !SH.BUILDS[type].prefab && type !== 'house_roof') || type === 'bed')) return pieceModel(type, ghost, frac, d);
+  if (SH.BUILDS[type] && ((SH.BUILDS[type].piece && type !== 'guard_post' && type !== 'claim_tower' && type !== 'lookout' && !SH.PENS[type] && !SH.BUILDS[type].prefab && type !== 'house_roof' && type !== 'dock') || type === 'bed')) return pieceModel(type, ghost, frac, d);
   const g = new THREE.Group(); const m = c => ghost ? GHOST_MAT : mat(c);
   if (SH.PENS[type]) { penModel(g, type, m, ghost, d); if (!ghost) mergeGroup(g); return g; }
   if (SH.LIGHTS[type]) { lightModel(g, type, m, ghost, !(d && d.off)); return g; }
+  if (SH.BOATS[type]) { boatModel(g, type, m, 0x7a5232); return g; }
+  if (type === 'dock') {   // a plank pier on posts; its deck is level with the collision top
+    const top = SH.DOCK.top - SH.DOCK.base, L = SH.DOCK.len, wd = m(0x7a5838), post = m(0x4a3424), dk = m(0x5e4228);
+    for (let k = 0; k < 12; k++) g.add(mk(box(2.36, 0.06, L / 12 - 0.03), k % 2 ? wd : m(0x86603c), 0, top - 0.03, -L / 2 + (k + 0.5) * L / 12));
+    for (const sx of [-1.1, 1.1]) { g.add(mk(box(0.14, 0.12, L), dk, sx, top - 0.12, 0)); for (let k = 0; k < 4; k++) g.add(mk(cyl(0.11, 0.13, top + 0.35, 7), post, sx, (top + 0.35) / 2, -L / 2 + 0.3 + k * (L - 0.6) / 3)); }
+    for (const sx of [-1.1, 1.1]) g.add(mk(cyl(0.05, 0.05, 0.35, 6), post, sx, top + 0.15, L / 2 - 0.3));   // mooring bollards at the far end
+    return g; }
   if (type === 'house_roof') { const mats = []; g.userData.mats = mats; houseRoof(g, (d && d.hw) || 2, (d && d.hd) || 2, (d && d.style) || 'gable', (d && d.rmat) || 'thatch', c => { if (ghost) return GHOST_MAT; const x = new THREE.MeshStandardMaterial({ color: c, roughness: 0.95 }); mats.push(x); return x; }, 0); return g; }
   if (SH.BUILDS[type] && SH.BUILDS[type].prefab) { prefabPreview(g, type, m); return g; }
   if (type === 'settle_sign') { const wd = m(0x5a3e26), bd = m(d && d.open ? 0x3a7a3a : 0x7a2a22), tx = m(0xe8dcb0); g.add(mk(box(0.1, 1.3, 0.1), wd, -0.32, 0.65, 0)); g.add(mk(box(0.7, 0.07, 0.07), wd, -0.02, 1.26, 0));
@@ -548,7 +555,7 @@ const Build = {
     if (!this.type) return; const c = me(); if (!c || !c.alive) return this.cancel();
     ndc.set(Input.mx / innerWidth * 2 - 1, -(Input.my / innerHeight) * 2 + 1); raycaster.setFromCamera(ndc, camera);
     groundPlane.constant = -(c.groundY || 0); const hit = raycaster.ray.intersectPlane(groundPlane, _gp); if (!hit) return;
-    const dx = _gp.x - c.pos.x, dz = _gp.z - c.pos.z, d = Math.hypot(dx, dz); if (d > 5) { _gp.x = c.pos.x + dx / d * 5; _gp.z = c.pos.z + dz / d * 5; }
+    const B0 = SH.BUILDS[this.type] || {}, lim = B0.boat || B0.piece === 'dock' ? 8 : 5; const dx = _gp.x - c.pos.x, dz = _gp.z - c.pos.z, d = Math.hypot(dx, dz); if (d > lim) { _gp.x = c.pos.x + dx / d * lim; _gp.z = c.pos.z + dz / d * lim; }
     if (this.remove) {
       let best = null, bd = 1.6;
       for (const s of Structs.map.values()) { if (s.owner !== Net.name) continue; let d; if (s.piece && SH.BUILDS[s.type].piece !== 'plot') { d = 1e9; for (const b of SH.pieceBoxes(s.type, s.x, s.z, s.rot, 0, 0, s)) d = Math.min(d, Math.hypot(_gp.x - clamp(_gp.x, b.x0, b.x1), _gp.z - clamp(_gp.z, b.z0, b.z1))); if (SH.BUILDS[s.type].piece === 'roof') d += 0.4; if (SH.BUILDS[s.type].shape === 'floor') d += 0.35; } else d = Math.max(0, Math.hypot(s.x - _gp.x, s.z - _gp.z) - s.r); if (d < bd) { bd = d; best = s; } }
@@ -562,6 +569,7 @@ const Build = {
     if (B.piece === 'pal') return this.updatePal(c, B);
     if (B.piece === 'tower' || B.piece === 'pen') return this.updateTower(c, B);
     if (B.piece === 'prefab') return this.updatePrefab(c, B);
+    if (B.boat || B.piece === 'dock') return this.updateWater(c, B);
     if (B.piece || this.type === 'bed') {
       let x = _gp.x, z = _gp.z, rot = Math.round(this.rot / (Math.PI / 2)) * (Math.PI / 2); this.slot = null; this.free = false; this.ext = {};
       if (B.piece === 'plot') { const sn = SH.snapPiece(this.type, x, z); x = sn.x; z = sn.z; rot = sn.rot; this.slot = sn.slot; this.cell = sn; }
@@ -582,7 +590,7 @@ const Build = {
         if (this.edgeOut !== out || !this.edgeArr) { if (this.edgeArr) this.edgeM.remove(this.edgeArr); this.edgeArr = new THREE.Group(); if (out) palMarks(this.edgeArr, 0, 0, 0, -out, 0.12, 0.15); this.edgeM.add(this.edgeArr); this.edgeOut = out; }
         this.hint = `<b>${B.name}</b> · ` + (out ? 'the red arrow points <b style="color:#ff8a70">OUTSIDE</b>, away from the floor; green is the room' : sd[0] && sd[1] ? 'an inside wall between two floors' : 'no floor on either side yet, so it has no inside or outside: lay the floor first to see which way it faces') + ' · <kbd>R</kbd> locks the direction';
       }
-      let ok = base !== null && Math.abs(x) < ARENA - 2 && Math.abs(z) < ARENA - 2 && !SH.settlementAt(x, z, 2) && Math.hypot(x - c.pos.x, z - c.pos.z) < 6; const cw = Towers.blocks(this.type, x, z); if (cw) ok = false; this.why = ok ? '' : cw ? 'Can\'t build here: ' + cw + '.' : base === null ? (lv.why === 'steps' ? this.stepsWhy : SH.LEVEL_WHY[lv.why]) || 'You can\'t build there.' : 'Too far, or inside the walls.';
+      let ok = base !== null && SH.inWorld(x, z, 2) && !SH.settlementAt(x, z, 2) && Math.hypot(x - c.pos.x, z - c.pos.z) < 6; const cw = Towers.blocks(this.type, x, z); if (cw) ok = false; this.why = ok ? '' : cw ? 'Can\'t build here: ' + cw + '.' : base === null ? (lv.why === 'steps' ? this.stepsWhy : SH.LEVEL_WHY[lv.why]) || 'You can\'t build there.' : 'Too far, or inside the walls.';
       if (ok && this.slot) for (const s of Structs.map.values()) if (s.slot === this.slot) { ok = false; this.why = 'Something is already built there.'; }
       if (ok && B.piece === 'roof') { const pre = this.cell.frame && this.cell.frame.id ? this.cell.frame.id + '|' : '', ed = SH.cellEdges(this.cell.i, this.cell.j).map(e => pre + e); let n = 0; for (const s of Structs.map.values()) if (s.built && ed.includes(s.slot) && SH.BUILDS[s.type].h >= 2.5) n++; if (n < 2) { ok = false; this.why = 'A roof needs at least two finished walls around its square.'; } }
       if (ok && B.tool === 'hoe' && !(UI.have('hoe') > 0 || (Net.you && Net.you.equip.main === 'hoe'))) { ok = false; this.why = 'You need a hoe to till soil. Craft one from your inventory (I).'; }
@@ -590,7 +598,7 @@ const Build = {
       this.valid = ok; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a); return;
     }
     const ft = SH.floorTopAt(_gp.x, _gp.z, Structs.map.values()), nb = ft !== null ? ft : SH.siteBase(this.type, _gp.x, _gp.z, this.rot); this.pos.set(_gp.x, nb ?? GH(_gp.x, _gp.z), _gp.z); this.ghost.position.copy(this.pos); this.ghost.rotation.y = this.rot; this.placeRot = this.rot;
-    let ok = nb !== null && Math.abs(_gp.x) < ARENA - 1.5 && Math.abs(_gp.z) < ARENA - 1.5 && !SH.settlementAt(_gp.x, _gp.z, 1.5);
+    let ok = nb !== null && SH.inWorld(_gp.x, _gp.z, 1.5) && !SH.settlementAt(_gp.x, _gp.z, 1.5);
     Col.near(_gp.x, _gp.z, 3, o => { if (o.box) { if (o.high || o.kind === 'floor' || o.kind === 'roof') return; if (Math.hypot(_gp.x - clamp(_gp.x, o.x0, o.x1), _gp.z - clamp(_gp.z, o.z0, o.z1)) < B.r + 0.1) ok = false; return; } if (Math.hypot(o.x - _gp.x, o.z - _gp.z) < o.r + B.r + 0.15) ok = false; });
     for (const s of Structs.map.values()) if (!s.piece && Math.hypot(s.x - _gp.x, s.z - _gp.z) < s.r + B.r + 0.1) ok = false;
     const cw = Towers.blocks(this.type, _gp.x, _gp.z); if (cw) ok = false;
@@ -610,7 +618,7 @@ const Build = {
     this.wasSnap = !!snap; this.ghost.position.copy(this.pos); this.ghost.rotation.y = rot;
     const logs = SH.pieceBoxes(this.type, x, z, rot, 0, 0, this.ext); let ok = true, why = '', near0 = 1e9;
     for (let i = 0; i < logs.length; i++) { const b = logs[i], lx = (b.x0 + b.x1) / 2, lz = (b.z0 + b.z1) / 2; near0 = Math.min(near0, Math.hypot(lx - c.pos.x, lz - c.pos.z));
-      if (Math.abs(lx) > ARENA - 2 || Math.abs(lz) > ARENA - 2) { ok = false; why = 'Too close to the edge of the world.'; break; }
+      if (!SH.inWorld(lx, lz, 2)) { ok = false; why = 'Too close to the edge of the world.'; break; }
       if (i % 4 === 0) { if (SH.settlementAt(lx, lz, 1)) { ok = false; why = 'You can\'t build inside these walls.'; break; } const cw = Towers.blocks(this.type, lx, lz); if (cw) { ok = false; why = 'Can\'t build here: ' + cw + '.'; break; } }
       Col.near(lx, lz, 2, o => { if (!ok || o.box || !(o.tree || o.standR)) return; const dd = Math.hypot(o.x - clamp(o.x, b.x0, b.x1), o.z - clamp(o.z, b.z0, b.z1)); if (dd < (o.tree ? o.r + 0.05 : o.r)) { ok = false; why = 'Something is in the way (a tree or rock).'; } }); if (!ok) break; }
     if (ok && near0 > 6.5) { ok = false; why = 'Too far away: move closer.'; }
@@ -643,6 +651,19 @@ const Build = {
     if (ok) Col.near(x, z, Math.max(L.hw, L.hd) + 2, o => { if (!ok) return; if (o.box) { if (o.high) return; const cx = (o.x0 + o.x1) / 2, cz = (o.z0 + o.z1) / 2; if (inside(cx, cz, Math.min(o.x1 - o.x0, o.z1 - o.z0) / 2 - 0.15)) { ok = false; why = 'Another building is in the way.'; } } else if ((o.tree || o.r) && inside(o.x, o.z, (o.r || 0.4) * 0.7)) { ok = false; why = 'Something is in the way (a tree, rock or building).'; } });
     this.valid = ok; this.why = why; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a);
     this.hint = `<b>${B.name}</b> · one site builds the whole house · the door faces the bottom of the ghost · wheel or <kbd>R</kbd> turns it` + (ok ? '' : ` · <span style="color:#ff8a70">${why}</span>`);
+  },
+  updateWater(c, B) {   // boats float where they are built; a dock runs from the bank out over the water
+    if (Input.wheel) { this.rot += Math.sign(Input.wheel) * Math.PI / 12; Input.wheel = 0; }
+    const x = _gp.x, z = _gp.z, rot = this.rot, dock = B.piece === 'dock', y = dock ? SH.DOCK.base : SH.WL, fx = Math.sin(rot), fz = Math.cos(rot), L = SH.DOCK.len / 2;
+    this.pos.set(x, y, z); this.placeRot = rot; this.slot = null; this.free = false; this.ext = null; this.ghost.position.copy(this.pos); this.ghost.rotation.y = rot;
+    let ok = true, why = '';
+    if (dock) { if (GH(x - fx * (L - 0.6), z - fz * (L - 0.6)) < SH.WL + 0.05) { ok = false; why = 'The land end (toward you) must rest on the bank.'; } else if (SH.waterDepth(x + fx * (L - 0.6), z + fz * (L - 0.6)) < 0.5) { ok = false; why = 'The far end must reach water at least waist deep.'; } }
+    else if (!SH.boatFits(SH.BOATS[this.type], x, z, rot)) { ok = false; why = `The water is too shallow for a ${B.name.toLowerCase()} here.`; }
+    if (ok && Math.hypot(x - c.pos.x, z - c.pos.z) > 9) { ok = false; why = 'Too far away: move closer.'; }
+    if (ok && SH.settlementAt(x, z, 2)) { ok = false; why = 'You can\'t build inside these walls.'; }
+    if (ok && dock) { const cw = Towers.blocks(this.type, x, z); if (cw) { ok = false; why = 'Can\'t build here: ' + cw + '.'; } }
+    this.valid = ok; this.why = why; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a);
+    this.hint = `<b>${B.name}</b> · ${dock ? 'the bank end goes toward the shore' : 'built where it floats; the bow points the way of the ghost'} · wheel or <kbd>R</kbd> turns it` + (ok ? '' : ` · <span style="color:#ff8a70">${why}</span>`);
   },
   flipSide() { const B = SH.BUILDS[this.type]; if (!B || !B.pal || B.pal.ring) return false; this.flip = -(this.flip || 1); this.ghostKey = null; return true; },
   place() {

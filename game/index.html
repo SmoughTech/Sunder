@@ -1557,7 +1557,7 @@ function pushOutObstacles(p, r, o) {
     p.x = b.x + dx / d * R; p.z = b.z + dz / d * R;
   });
   if (p.x > SH.DUN.x) return; // arenas are walled; the world edge doesn't apply there
-  const lim = ARENA - r; if (p.x < -lim) p.x = -lim; if (p.x > lim) p.x = lim; if (p.z < -lim) p.z = -lim; if (p.z > lim) p.z = lim;
+  const lim = ARENA - r; if (p.x < -lim) p.x = -lim; if (p.x > lim) p.x = lim; if (p.z < -lim) p.z = -lim; if (p.z > SH.ZMAX - r) p.z = SH.ZMAX - r;
 }
 function circleObstacles(p, r) {
   Col.near(p.x, p.z, 2.5, b => {
@@ -1565,7 +1565,7 @@ function circleObstacles(p, r) {
     if (b.box) { const cx = clamp(p.x, b.x0, b.x1), cz = clamp(p.z, b.z0, b.z1); const dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz; if (d2 >= r * r) return; if (d2 > 1e-8) { const d = Math.sqrt(d2); p.x = cx + dx / d * r; p.z = cz + dz / d * r; } else { const l = p.x - b.x0, rr = b.x1 - p.x, f = p.z - b.z0, bk = b.z1 - p.z, m = Math.min(l, rr, f, bk); if (m === l) p.x = b.x0 - r; else if (m === rr) p.x = b.x1 + r; else if (m === f) p.z = b.z0 - r; else p.z = b.z1 + r; } return; }
     if (b.h < 0.3) return; const R = b.r + r; const dx = p.x - b.x, dz = p.z - b.z; const d = Math.hypot(dx, dz); if (d < R && d > 1e-4) { p.x = b.x + dx / d * R; p.z = b.z + dz / d * R; } });
   if (p.x > SH.DUN.x) return;
-  const lim = ARENA - r; p.x = clamp(p.x, -lim, lim); p.z = clamp(p.z, -lim, lim);
+  const lim = ARENA - r; p.x = clamp(p.x, -lim, lim); p.z = clamp(p.z, -lim, SH.ZMAX - r);
 }
 function insideObstacle(p) { let hit = false; Col.near(p.x, p.z, 2, b => { if (b.box) { if (p.y < (b.y0 || 0) + b.h && p.y > (b.y0 || 0) && p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1) hit = true; return; } if (p.y < b.h && Math.hypot(p.x - b.x, p.z - b.z) < b.r) hit = true; }); return hit || (p.x <= SH.DUN.x && (Math.abs(p.x) > ARENA || Math.abs(p.z) > ARENA)); }
 
@@ -1995,7 +1995,12 @@ class Character {
   }
   ridePose() {
     const o = this._rip || (this._rip = { pel: new V3(), tu: new V3(), ftL: new V3(), ftR: new V3(), haL: new V3(), haR: new V3(), knee: new V3(), hw: 1 });
-    const h = this.mountC; h.saddle(o.pel); const hf = _cD.set(Math.sin(h.rYaw), 0, Math.cos(h.rYaw)), hr = _cR.set(-hf.z, 0, hf.x);
+    const h = this.mountC; h.saddle(o.pel, this.seat || 0); const hf = _cD.set(Math.sin(h.rYaw), 0, Math.cos(h.rYaw)), hr = _cR.set(-hf.z, 0, hf.x);
+    if (h.D && h.D.boat) {   // sitting on a thwart: knees up, feet on the bottom boards, hands out on the oars or the tiller
+      const row = h.sp === 'rowboat' && !this.seat, sw = row ? Math.sin((h.oarPh || 0) * 3.2) : 0; o.tu.copy(UP).addScaledVector(hf, row ? -0.05 + sw * 0.22 : 0.05).normalize();
+      for (const [q, sd] of [[o.ftL, -1], [o.ftR, 1]]) q.copy(o.pel).addScaledVector(hf, 0.5).addScaledVector(hr, sd * 0.16).addScaledVector(UP, -0.32);
+      for (const [q, sd] of [[o.haL, -1], [o.haR, 1]]) q.copy(o.pel).addScaledVector(hf, row ? 0.35 + sw * 0.18 : 0.3).addScaledVector(UP, row ? 0.22 : 0.15).addScaledVector(hr, sd * (row ? 0.32 : 0.12));
+      o.hw = this.armed === false ? 1 : 0; o.knee.copy(hf).addScaledVector(UP, 0.6); o.kOut = 0.2; (o.kR || (o.kR = new V3())).copy(hr); return o; }
     o.tu.copy(UP).addScaledVector(hf, 0.05 + 0.14 * clamp((h.speed || 0) / 8, 0, 1)).normalize();
     const bw = (h.D && h.D.bw || 0.3) + 0.24; for (const [q, sd] of [[o.ftL, -1], [o.ftR, 1]]) q.copy(o.pel).addScaledVector(hr, sd * bw).addScaledVector(UP, -0.6).addScaledVector(hf, 0.1);
     o.haL.copy(o.pel).addScaledVector(hf, 0.42).addScaledVector(UP, 0.3).addScaledVector(hr, -0.1); o.haR.copy(o.pel).addScaledVector(hf, 0.42).addScaledVector(UP, 0.3).addScaledVector(hr, 0.1);
@@ -2503,6 +2508,8 @@ const BEAST_DEF = {
   elk: { len: 1.55, bw: 0.26, bh: 0.33, back: 1.45, hipH: 1.28, legT: 0.08, legB: 0.045, uLeg: 0.66, lLeg: 0.7, neckL: 0.72, neckA: 1.0, neckR: 0.11, headL: 0.44, headR: 0.1, ear: [0.045, 0.15], tail: 'short', tailL: 0.12, cols: [0x6a4a30, 0x5a3e28, 0x7a5636], belly: 0xc8b090, hoof: 0x2a2420, antlers: true, stride: 1.9, lift: 0.14 },
   goat: { len: 0.72, bw: 0.14, bh: 0.18, back: 0.72, hipH: 0.64, legT: 0.045, legB: 0.026, uLeg: 0.32, lLeg: 0.34, neckL: 0.3, neckA: 1.0, neckR: 0.06, headL: 0.2, headR: 0.06, ear: [0.03, 0.07], tail: 'short', tailL: 0.08, cols: [0xe8e4dc, 0xc8c0b4, 0x9a8a78, 0x6a5a4a], belly: 0xf0ece4, hoof: 0x2a2420, stride: 1.1, lift: 0.1 },
   lurker: { pred: 1, len: 1.7, bw: 0.25, bh: 0.15, back: 0.42, hipH: 0.4, legT: 0.07, legB: 0.05, uLeg: 0.16, lLeg: 0.18, neckL: 0.15, neckA: 0.05, neckR: 0.13, headL: 0.6, headR: 0.14, ear: [0.001, 0.001], tail: 'thin', tailL: 1.3, cols: [0x4a5a32, 0x3a4a2a, 0x5a6a3a], belly: 0x8a8a5a, hoof: 0x2a3020, paw: true, stride: 0.9, lift: 0.05 },
+  rowboat: { boat: true, len: 3.2, beam: 1.2, cols: [0x7a5232, 0x6a4a2e, 0x8a5e38], stride: 1, back: 0, bh: 0, bw: 0.3 },
+  sailboat: { boat: true, len: 5.6, beam: 2.0, cols: [0x7a5232, 0x5e4028, 0x8a6a48], stride: 1, back: 0, bh: 0, bw: 0.4 },
   chicken: { bird: true, cols: [0xf0ece4, 0x9a5a2a, 0x6a4a2a, 0xd8c8a8], comb: 0xd02a1a, leg: 0xd8a830, stride: 0.3 }
 };
 const UNIT_CYL = {}; function unitCyl(rt, rb, n = 6) { const k = rt + '|' + rb + '|' + n; return UNIT_CYL[k] || (UNIT_CYL[k] = new THREE.CylinderGeometry(rt, rb, 1, n).translate(0, 0.5, 0)); }
@@ -2537,6 +2544,7 @@ class Beast {
   build() {
     const D = this.D, g = this.root = new THREE.Group(); const col = D.cols[this.seed % D.cols.length]; const m = this.M(col); this.mat = m;
     const add = (geo, mt) => { const x = new THREE.Mesh(geo, mt); x.castShadow = true; g.add(x); return x; };
+    if (D.boat) { this.boatParts = boatModel(g, this.sp, c => this.M(c), col); return; }
     if (D.bird) {
       this.body = add(new THREE.SphereGeometry(1, 10, 8), m); this.body.scale.set(0.12, 0.12, 0.16);
       this.headM = add(new THREE.SphereGeometry(0.058, 8, 6), m); this.beak = add(new THREE.ConeGeometry(0.018, 0.05, 5), this.M(0xe0a030)); this.comb = add(new THREE.BoxGeometry(0.012, 0.045, 0.06), this.M(D.comb));
@@ -2628,7 +2636,16 @@ class Beast {
     if (this.ridge) this.ridge.forEach((c, i) => { const t = i / (this.ridge.length - 1), z = D.len * (0.32 - t * 0.7); c.position.set(0, cy + D.bh * Math.sqrt(Math.max(0, 1 - Math.pow(z / (D.len / 2), 2))) * 0.98, z); c.rotation.set(-0.3 - pitch, 0, 0); });
   }
   /* world-space saddle point and forward for riders */
-  saddle(out) { const D = this.D; this.root.updateMatrixWorld(); return this.root.localToWorld(out.set(0, D.back + D.bh + 0.13 + this.y, -0.06)); }
+  saddle(out, seat) { const D = this.D; this.root.updateMatrixWorld(); if (D.boat) { const st = (SH.BOATS[this.sp].seats[seat || 0]) || [0, 0]; return this.root.localToWorld(out.set(st[0], 0.12, st[1])); } return this.root.localToWorld(out.set(0, D.back + D.bh + 0.13 + this.y, -0.06)); }
+  /* a boat rides the swell: a slow bob and roll, a lean into turns; the oars sweep while it moves */
+  poseBoat(sp) {
+    const B = SH.BOATS[this.sp], t = G.time + (this.seed % 100), g = this.root, turn = clamp(angWrap(this.yaw - (this._py ?? this.yaw)) * 8, -0.12, 0.12); this._py = this.yaw;
+    g.position.y += Math.sin(t * 1.3) * 0.035 - (this.state === 'dead' ? Math.min(1.5, (this.deadT || 0) * 0.9) : 0); g.rotation.set(Math.sin(t * 0.9) * 0.025, this.rYaw, Math.sin(t * 1.1) * 0.03 - turn * (sp > 1 ? 1 : 0.3), 'YXZ'); if (this.state === 'dead') g.rotation.z += Math.min(0.6, (this.deadT || 0) * 0.3);
+    const P = this.boatParts; if (P && P.oars) { this.oarPh = (this.oarPh || 0) + Math.min(1, sp / 1.5) * 0.12 * 60 * (1 / 60); const a = Math.sin(this.oarPh * 3.2) * (sp > 0.15 ? 0.6 : 0.08); P.oars.forEach((o, i) => { o.rotation.y = (i ? -1 : 1) * a; o.rotation.z = (i ? 1 : -1) * (0.35 + (sp > 0.15 ? Math.cos(this.oarPh * 3.2) * 0.15 : 0)); }); }
+    if (P && P.sail) P.sail.scale.z = 0.75 + Math.min(1, sp / B.run) * 0.25;
+    this.y = 0; const L = B.len / 2; this._head = (this._head || new V3()).set(0, 0.6, L * 0.8); this._neck = (this._neck || new V3()).set(0, 0.4, L * 0.4); this._sh = (this._sh || new V3()).set(0, 0.3, L * 0.3); this._hp = (this._hp || new V3()).set(0, 0.3, -L * 0.3); this._fl = (this._fl || new V3()).set(0, 0, L * 0.4); this._hl = (this._hl || new V3()).set(0, 0, -L * 0.4);
+    if (!this.body) this.body = { position: new V3(0, 0.2, 0) }; this.syncJ();
+  }
   get fwd() { return _bQ.set(Math.sin(this.rYaw), 0, Math.cos(this.rYaw)); }
   netUpdate(dt) {
     if (this.gone) return;
@@ -2654,6 +2671,7 @@ class Beast {
     const D = this.D, g = this.root; g.position.set(this.pos.x + this.flinch.x, this.scene ? (this.gy ?? GH(this.pos.x, this.pos.z)) : 0, this.pos.z + this.flinch.z); g.rotation.set(0, this.rYaw, 0); g.scale.setScalar(this.ks || 1);
     const sp = this.speed || 0, gal = this.gal || 0;
     const ph = this.phase, mv = clamp(sp / 1.2, 0, 1);
+    if (D.boat) return this.poseBoat(sp);
     if (this.fall > 0) {
       // topple away from the killing blow, skid a little, then settle with a small bounce
       const sgn = this.fallSign || (this.seed % 2 ? 1 : -1), k = ease(this.fall), dt0 = this.deadT || 0, bounce = this.fall >= 1 ? Math.sin(dt0 * 14) * Math.exp(-dt0 * 5) * 0.12 : 0;
@@ -2760,6 +2778,32 @@ function beastCry(b) {
 }
 /* a dead animal lying on its side, for carcass items */
 function carcassModel(sp) { const b = new Beast({ sp, scene: null, seed: 7 }); b.alive = false; b.state = 'dead'; b.fall = 1; b.pos.set(0, 0, 0); b.pose(0); const g = new THREE.Group(); g.add(b.root); return g; }
+
+/* boats: a plank hull (flat bottom, flared sides closing to a bow, a square stern), thwarts to sit on; a rowboat has oars, a sailboat a mast, boom and sail */
+function boatModel(g, type, M, col) {
+  const B = SH.BOATS[type], L = B.len, W = B.beam, wd = M(col), dk = M(0x4e3420), inn = M(0x9a7048), add = (geo, mt, x, y, z) => { const o = mk(geo, mt, x, y, z); g.add(o); return o; }, out = {};
+  const H = type === 'rowboat' ? 0.42 : 0.62, bot = -B.draft, mid = L * 0.56, bow = L * 0.3;
+  add(box(W * 0.8, 0.06, mid), inn, 0, bot + 0.03, -L * 0.1); add(box(W * 0.4, 0.06, bow * 0.7), inn, 0, bot + 0.03, -L * 0.1 + mid / 2 + bow * 0.35);   // the bottom boards
+  for (const sd of [-1, 1]) {
+    const sm = add(box(0.06, H, mid), wd, sd * W * 0.44, bot + H / 2 + 0.02, -L * 0.1); sm.rotation.z = -sd * 0.22;   // flared side
+    const sb = add(box(0.06, H, Math.hypot(bow, W * 0.44)), wd, sd * W * 0.22, bot + H / 2 + 0.06, -L * 0.1 + mid / 2 + bow / 2 - 0.05); sb.rotation.set(0, -sd * Math.atan2(W * 0.44, bow), -sd * 0.15, 'YXZ');   // closing to the bow
+    const gw = add(box(0.08, 0.06, mid), dk, sd * (W * 0.44 + Math.sin(0.22) * H / 2), bot + H + 0.03, -L * 0.1);   // gunwale
+    gw.rotation.z = 0;
+    for (let k = 1; k < 3; k++) { const st = add(box(0.065, 0.025, mid), dk, sd * (W * 0.44 + Math.sin(0.22) * (H * k / 3 - H / 2)), bot + 0.02 + H * k / 3, -L * 0.1); st.rotation.z = -sd * 0.22; }   // plank seams
+  }
+  add(box(W * 0.95, H, 0.07), wd, 0, bot + H / 2 + 0.02, -L * 0.1 - mid / 2);   // the stern board
+  add(box(0.09, H + 0.12, 0.12), dk, 0, bot + H / 2 + 0.06, -L * 0.1 + mid / 2 + bow - 0.06);   // stem post
+  for (const st of B.seats) add(box(W * 0.85, 0.05, 0.26), dk, 0, bot + H * 0.62, st[1]);   // thwarts
+  if (type === 'rowboat') { out.oars = [-1, 1].map(sd => { const o = new THREE.Group(); o.position.set(sd * W * 0.5, bot + H + 0.05, B.seats[0][1] + 0.15); g.add(o); const sh = mk(cyl(0.025, 0.025, 2.1, 5), dk, 0, 0, 0); sh.rotation.z = Math.PI / 2; sh.position.x = sd * 0.65; o.add(sh); const bl = mk(box(0.4, 0.03, 0.15), wd, sd * 1.55, 0, 0); o.add(bl); return o; }); }
+  else {
+    add(box(W * 0.7, 0.05, bow + 0.6), wd, 0, bot + H + 0.02, -L * 0.1 + mid / 2 + bow / 2 - 0.2);   // foredeck
+    const mz = L * 0.12; add(cyl(0.07, 0.09, 5.2, 7), dk, 0, bot + 2.6, mz); add(cyl(0.04, 0.04, 2.6, 6), dk, 0, bot + 1.15, mz - 1.3).rotation.x = Math.PI / 2;   // mast, boom
+    const sail = new THREE.Group(); sail.position.set(0, bot + 1.25, mz); g.add(sail); const sm = M(0xe8dcc0), tri = mk(cyl(1, 1, 1, 3), sm, 0, 0, 0); tri.scale.set(1.25 / 0.866, 0.03, 3.9 / 1.5); tri.rotation.set(-Math.PI / 2, Math.PI / 2, 0, 'YXZ'); tri.position.set(0, 3.9 * 0.5, -1.25 * 0.95); sail.add(tri); out.sail = sail;
+    const jib = mk(cyl(1, 1, 1, 3), sm, 0, 0, 0); jib.scale.set(0.7 / 0.866, 0.025, 3.0 / 1.5); jib.rotation.set(-Math.PI / 2, Math.PI / 2 + 0.15, 0, 'YXZ'); jib.position.set(0, bot + 1.9, mz + 0.95); g.add(jib);
+    add(box(0.05, 0.5, 0.45), dk, 0, bot + 0.15, -L * 0.1 - mid / 2 - 0.2); const til = add(box(0.04, 0.04, 0.8), dk, 0, bot + H + 0.12, -L * 0.1 - mid / 2 + 0.35); til.rotation.x = -0.15;   // rudder and tiller
+  }
+  return out;
+}
 /* ================= BOSSES ================= */
 // Big procedural monsters. They share the Beast interface (beast = true) so the net code,
 // name tags and hit effects treat them like animals; only the model and animation differ.
@@ -2987,11 +3031,11 @@ const World = {
     const T = SH.genTerrain(seed); SH.setTerrain(T); const E = T.E;
     if (!this.groundMat) { this.groundMat = new THREE.MeshStandardMaterial({ map: detailTexture(), vertexColors: true, roughness: 1 }); const tg = new THREE.ConeGeometry(0.05, 0.28, 3); tg.translate(0, 0.14, 0); this.tuftGeo = tg; }
     this.biomeCols = SH.BIOMES.map(b => [new THREE.Color(b.ground), new THREE.Color(b.ground2)]);
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(E * 2, E * 2), new THREE.MeshStandardMaterial({ color: 0x2d5f7c, transparent: true, opacity: 0.74, roughness: 0.15, metalness: 0.05, depthWrite: false }));
-    water.rotation.x = -Math.PI / 2; water.position.y = SH.WL; water.renderOrder = 2; this.add(water); this.water = water;
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(E * 2, E + SH.ZMAX + 34), new THREE.MeshStandardMaterial({ color: 0x2d5f7c, transparent: true, opacity: 0.74, roughness: 0.15, metalness: 0.05, depthWrite: false }));
+    water.rotation.x = -Math.PI / 2; water.position.z = (SH.ZMAX + 34 - E) / 2; water.position.y = SH.WL; water.renderOrder = 2; this.add(water); this.water = water;
     // a dark forest on the mountains around the edge of the world
     { const tr = new THREE.CylinderGeometry(0.2, 0.28, 2, 6); tr.translate(0, 1, 0); const lf = new THREE.ConeGeometry(1.5, 4.2, 7); lf.translate(0, 3.6, 0);
-      const pts = []; const H = SH.HALF; for (let a = -H; a < H; a += 4.5) for (const off of [2, 9, 16]) { const o = off + rand(-1.5, 1.5); pts.push([a + rand(-1, 1), -H - o + 12], [a + rand(-1, 1), H + o - 12], [-H - o + 12, a + rand(-1, 1)], [H + o - 12, a + rand(-1, 1)]); }
+      const pts = []; const H = SH.HALF; for (let a = -H; a < H; a += 4.5) for (const off of [2, 9, 16]) { const o = off + rand(-1.5, 1.5); pts.push([a + rand(-1, 1), -H - o + 12], [-H - o + 12, a + rand(-1, 1)], [H + o - 12, a + rand(-1, 1)]); }
       const m1 = new THREE.InstancedMesh(tr, mat(0x3a2a1c), pts.length), m2 = new THREE.InstancedMesh(lf, mat(0x223a22), pts.length); const M = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new V3();
       pts.forEach(([x, z], k) => { const s = rand(1, 1.6); sc.set(s, s, s); M.compose(new V3(x, GH(x, z), z), q, sc); m1.setMatrixAt(k, M); m2.setMatrixAt(k, M); });
       m1.frustumCulled = m2.frustumCulled = false; this.add(m1); this.add(m2); }
@@ -3037,7 +3081,7 @@ const World = {
   /* keep the ground built within ~130 m of you (fog hides the rest), a chunk a frame */
   stepChunks(px, pz) {
     if (this.seed == null || px > SH.DUN.x) return; const C = this.CH, ci = Math.floor(px / C), cj = Math.floor(pz / C), R = 4, H = SH.HALF + 34; let built = 0;
-    const want = []; for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) { if ((i + 1) * C < -H || i * C > H || (j + 1) * C < -H || j * C > H) continue; const d = Math.hypot((i + 0.5) * C - px, (j + 0.5) * C - pz); if (d < 130 && !this.chunks.has(i + ',' + j)) want.push([d, i, j]); }
+    const want = []; for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) { if ((i + 1) * C < -H || i * C > H || (j + 1) * C < -H || j * C > SH.ZMAX + 34) continue; const d = Math.hypot((i + 0.5) * C - px, (j + 0.5) * C - pz); if (d < 130 && !this.chunks.has(i + ',' + j)) want.push([d, i, j]); }
     want.sort((a, b) => a[0] - b[0]); for (const [, i, j] of want) { if (built >= (this.chunks.size < 8 ? 40 : 1)) break; this.chunks.set(i + ',' + j, this.buildChunk(i, j)); built++; }
     for (const [k, ch] of this.chunks) if (Math.hypot((ch.ci + 0.5) * C - px, (ch.cj + 0.5) * C - pz) > 180) { this.dropChunk(ch); this.chunks.delete(k); }
   },
@@ -3453,7 +3497,7 @@ function interpolate() {
 Net.localAtk = 0; Net.localY = 0; Net.localVy = 0; Net.sta = 100;
 function standCandsC(x, z) { const out = []; Col.near(x, z, 2.5, o => { if (o.box || o.standR) out.push(o); }); return out; }
 function freeAtC(x, z) {
-  if ((x <= SH.DUN.x && (Math.abs(x) > ARENA - 1 || Math.abs(z) > ARENA - 1)) || SH.waterDepth(x, z) > 0.3 || SH.slopeAt(x, z) > SH.MAX_SLOPE) return null; let ok = true;
+  if ((x <= SH.DUN.x && !SH.inWorld(x, z, 1)) || SH.waterDepth(x, z) > 0.3 || SH.slopeAt(x, z) > SH.MAX_SLOPE) return null; let ok = true;
   Col.near(x, z, 2, o => { if (o.tree && Math.hypot(o.x - x, o.z - z) < o.r + 0.3) ok = false; if (o.box && !o.high && SH.climbMode(o) !== 'top' && x > o.x0 - 0.3 && x < o.x1 + 0.3 && z > o.z0 - 0.3 && z < o.z1 + 0.3) ok = false; });
   return ok ? SH.supportAt(x, z, GH(x, z) + 2.4, standCandsC(x, z)) : null;
 }
@@ -3513,7 +3557,17 @@ function predict(dt) {
   Net.inp = { mx, mz, ax: +aim.x.toFixed(2), ay: +aim.y.toFixed(2), az: +aim.z.toFixed(2), aid: Aim.hover ? Aim.hover.id : 0, run: !!(K.ShiftLeft || K.ShiftRight), yaw, blk: !G.uiFocus && !G.invOpen && Input.rDown && !Build.type, bdir: Input.dir, crouch: !G.uiFocus && !!(K.ControlLeft || K.ControlRight) };
   if (Net.climb && (c.state !== 'active' || Net.you.st !== 'active')) { Net.climb = null; c.climbU = -1; }
   const mountE = Net.mountId ? Net.chars.get(Net.mountId) : null;
-  if (mountE && Net.ride && c.state === 'active' && Net.you.st === 'active') {
+  const BT = mountE && SH.BOATS[mountE.look.sp];
+  if (BT && Net.ride && c.state === 'active' && Net.you.st === 'active') {   // steering a boat: it only goes where the water is deep enough for its hull
+    const v = SH.boatStep(Net.ride, mx, mz, !!(K.ShiftLeft || K.ShiftRight), dt, BT), ox = c.pos.x, oz = c.pos.z; c.vel.set(v[0], 0, v[1]); c.pos.x += v[0] * dt; c.pos.z += v[1] * dt;
+    if (!SH.boatFits(BT, c.pos.x, c.pos.z, Net.ride.yaw)) { if (SH.boatFits(BT, c.pos.x, oz, Net.ride.yaw)) c.pos.z = oz; else if (SH.boatFits(BT, ox, c.pos.z, Net.ride.yaw)) c.pos.x = ox; else { c.pos.x = ox; c.pos.z = oz; } Net.ride.spd *= -0.25; }
+    c.pos.x = clamp(c.pos.x, -SH.HALF + 3, SH.HALF - 3); c.pos.z = clamp(c.pos.z, -SH.HALF + 3, SH.ZMAX - 3); const ny = SH.WL;
+    c.faceYaw = yaw; c.yaw += clamp(angWrap(yaw - c.yaw), -8 * dt, 8 * dt); Net.localY = ny; Net.localVy = 0; c.airY = 0; c.groundY = ny; Net.ground = ny; Net.swim = false; c.swimming = false; c.climbU = -1; c.rollU = -1;
+    const h = mountE.c; h.pos.copy(c.pos); h.gy = ny; h.yaw = Net.ride.yaw; h.vel.copy(c.vel); c.mountC = h;
+  } else if (BT && !Net.ride) {   // a passenger: sit in your seat and look around
+    const h = mountE.c, st = BT.seats[Net.seat || 0] || [0, 0], sy = Math.sin(h.rYaw), cy = Math.cos(h.rYaw); c.pos.set(h.pos.x + st[0] * cy + st[1] * sy, 0, h.pos.z - st[0] * sy + st[1] * cy); c.vel.copy(h.vel); const gy = SH.WL;
+    Net.localY = gy; Net.localVy = 0; c.airY = 0; c.groundY = gy; Net.ground = gy; Net.swim = false; c.swimming = false; c.climbU = -1; c.rollU = -1; c.faceYaw = yaw; c.yaw += clamp(angWrap(yaw - c.yaw), -8 * dt, 8 * dt); c.mountC = h;
+  } else if (mountE && Net.ride && c.state === 'active' && Net.you.st === 'active') {
     Net.ride.cap = Net.you && Net.you.haul ? SH.WAGON.horseMul : 1; const v = SH.rideStep(Net.ride, mx, mz, !!(K.ShiftLeft || K.ShiftRight), dt), wm = SH.waterSpeed(c.pos.x, c.pos.z); c.vel.set(v[0] * wm, 0, v[1] * wm);
     const ox = c.pos.x, oz = c.pos.z, hy = SH.waterDepth(ox, oz) > SH.SWIM_DEPTH ? SH.swimY('horse') : GH(ox, oz); c.pos.x += c.vel.x * dt; c.pos.z += c.vel.z * dt; slideSteep(c, ox, oz, hy); circleObstaclesY(c.pos, 0.5, hy);
     const ny = SH.waterDepth(c.pos.x, c.pos.z) > SH.SWIM_DEPTH ? SH.swimY('horse') : GH(c.pos.x, c.pos.z);
@@ -3622,8 +3676,8 @@ function onEvent(e) {
       if (e.rise && SFX.play('zombie', p, { v: 0.5, rate: 0.85 })) { } else if (e.rise) { SFX.noise({ dur: 0.9, f: 220, f2: 90, q: 1.2, v: 0.5, pos: p, a: 0.08 }); SFX.tone({ f: 95, f2: 70, dur: 1.1, v: 0.22, type: 'sawtooth', pos: p, a: 0.2 }); } else SFX.noise({ dur: 0.5, f: 300, f2: 120, q: 1, v: 0.35, pos: p }); break; }
     case 'mount': {
       const t = Net.chars.get(e.id), h = e.h ? Net.chars.get(e.h) : null;
-      if (e.id === Net.myId) { if (e.h) { Net.mountId = e.h; Net.ride = e.cen ? null : { yaw: e.yaw || 0, spd: 0 }; Net.climb = null; Net.roll = null; Net.hist = []; } else { Net.mountId = 0; Net.ride = null; Net.snapNext = true; } }
-      if (t) { t.c.mountC = h ? (h.c.horse || h.c) : null; SFX.noise({ dur: 0.25, f: 500, f2: 250, q: 1, v: 0.15, pos: t.c.pos, bus: 'step' }); }
+      if (e.id === Net.myId) { if (e.h) { Net.mountId = e.h; Net.seat = e.seat || 0; Net.ride = e.cen ? null : { yaw: e.yaw || 0, spd: 0 }; Net.climb = null; Net.roll = null; Net.hist = []; } else { Net.mountId = 0; Net.seat = 0; Net.ride = null; Net.snapNext = true; } }
+      if (t) { t.c.mountC = h ? (h.c.horse || h.c) : null; t.c.seat = e.seat || 0; SFX.noise({ dur: 0.25, f: 500, f2: 250, q: 1, v: 0.15, pos: t.c.pos, bus: 'step' }); }
       if (h && Math.random() < 0.5) beastCry(h.c); break;
     }
     case 'sleep': { if (e.id === Net.myId) Net.snapNext = true; break; }
@@ -4132,10 +4186,17 @@ function lightModel(g, type, m, ghost, on) {
     for (const x of [-0.24, 0, 0.24]) { const y = x ? 1.1 : 1.16; R(cyl(0.035, 0.03, 0.03, 8), ir, x, y, 0); R(cyl(0.02, 0.02, 0.13, 6), m(0xf0e8d0), x, y + 0.08, 0); flame(x, y + 0.15, 0, 0.35); } }
 }
 function structModel(type, ghost, frac, d) {
-  if (SH.BUILDS[type] && ((SH.BUILDS[type].piece && type !== 'guard_post' && type !== 'claim_tower' && type !== 'lookout' && !SH.PENS[type] && !SH.BUILDS[type].prefab && type !== 'house_roof') || type === 'bed')) return pieceModel(type, ghost, frac, d);
+  if (SH.BUILDS[type] && ((SH.BUILDS[type].piece && type !== 'guard_post' && type !== 'claim_tower' && type !== 'lookout' && !SH.PENS[type] && !SH.BUILDS[type].prefab && type !== 'house_roof' && type !== 'dock') || type === 'bed')) return pieceModel(type, ghost, frac, d);
   const g = new THREE.Group(); const m = c => ghost ? GHOST_MAT : mat(c);
   if (SH.PENS[type]) { penModel(g, type, m, ghost, d); if (!ghost) mergeGroup(g); return g; }
   if (SH.LIGHTS[type]) { lightModel(g, type, m, ghost, !(d && d.off)); return g; }
+  if (SH.BOATS[type]) { boatModel(g, type, m, 0x7a5232); return g; }
+  if (type === 'dock') {   // a plank pier on posts; its deck is level with the collision top
+    const top = SH.DOCK.top - SH.DOCK.base, L = SH.DOCK.len, wd = m(0x7a5838), post = m(0x4a3424), dk = m(0x5e4228);
+    for (let k = 0; k < 12; k++) g.add(mk(box(2.36, 0.06, L / 12 - 0.03), k % 2 ? wd : m(0x86603c), 0, top - 0.03, -L / 2 + (k + 0.5) * L / 12));
+    for (const sx of [-1.1, 1.1]) { g.add(mk(box(0.14, 0.12, L), dk, sx, top - 0.12, 0)); for (let k = 0; k < 4; k++) g.add(mk(cyl(0.11, 0.13, top + 0.35, 7), post, sx, (top + 0.35) / 2, -L / 2 + 0.3 + k * (L - 0.6) / 3)); }
+    for (const sx of [-1.1, 1.1]) g.add(mk(cyl(0.05, 0.05, 0.35, 6), post, sx, top + 0.15, L / 2 - 0.3));   // mooring bollards at the far end
+    return g; }
   if (type === 'house_roof') { const mats = []; g.userData.mats = mats; houseRoof(g, (d && d.hw) || 2, (d && d.hd) || 2, (d && d.style) || 'gable', (d && d.rmat) || 'thatch', c => { if (ghost) return GHOST_MAT; const x = new THREE.MeshStandardMaterial({ color: c, roughness: 0.95 }); mats.push(x); return x; }, 0); return g; }
   if (SH.BUILDS[type] && SH.BUILDS[type].prefab) { prefabPreview(g, type, m); return g; }
   if (type === 'settle_sign') { const wd = m(0x5a3e26), bd = m(d && d.open ? 0x3a7a3a : 0x7a2a22), tx = m(0xe8dcb0); g.add(mk(box(0.1, 1.3, 0.1), wd, -0.32, 0.65, 0)); g.add(mk(box(0.7, 0.07, 0.07), wd, -0.02, 1.26, 0));
@@ -4353,7 +4414,7 @@ const Build = {
     if (!this.type) return; const c = me(); if (!c || !c.alive) return this.cancel();
     ndc.set(Input.mx / innerWidth * 2 - 1, -(Input.my / innerHeight) * 2 + 1); raycaster.setFromCamera(ndc, camera);
     groundPlane.constant = -(c.groundY || 0); const hit = raycaster.ray.intersectPlane(groundPlane, _gp); if (!hit) return;
-    const dx = _gp.x - c.pos.x, dz = _gp.z - c.pos.z, d = Math.hypot(dx, dz); if (d > 5) { _gp.x = c.pos.x + dx / d * 5; _gp.z = c.pos.z + dz / d * 5; }
+    const B0 = SH.BUILDS[this.type] || {}, lim = B0.boat || B0.piece === 'dock' ? 8 : 5; const dx = _gp.x - c.pos.x, dz = _gp.z - c.pos.z, d = Math.hypot(dx, dz); if (d > lim) { _gp.x = c.pos.x + dx / d * lim; _gp.z = c.pos.z + dz / d * lim; }
     if (this.remove) {
       let best = null, bd = 1.6;
       for (const s of Structs.map.values()) { if (s.owner !== Net.name) continue; let d; if (s.piece && SH.BUILDS[s.type].piece !== 'plot') { d = 1e9; for (const b of SH.pieceBoxes(s.type, s.x, s.z, s.rot, 0, 0, s)) d = Math.min(d, Math.hypot(_gp.x - clamp(_gp.x, b.x0, b.x1), _gp.z - clamp(_gp.z, b.z0, b.z1))); if (SH.BUILDS[s.type].piece === 'roof') d += 0.4; if (SH.BUILDS[s.type].shape === 'floor') d += 0.35; } else d = Math.max(0, Math.hypot(s.x - _gp.x, s.z - _gp.z) - s.r); if (d < bd) { bd = d; best = s; } }
@@ -4367,6 +4428,7 @@ const Build = {
     if (B.piece === 'pal') return this.updatePal(c, B);
     if (B.piece === 'tower' || B.piece === 'pen') return this.updateTower(c, B);
     if (B.piece === 'prefab') return this.updatePrefab(c, B);
+    if (B.boat || B.piece === 'dock') return this.updateWater(c, B);
     if (B.piece || this.type === 'bed') {
       let x = _gp.x, z = _gp.z, rot = Math.round(this.rot / (Math.PI / 2)) * (Math.PI / 2); this.slot = null; this.free = false; this.ext = {};
       if (B.piece === 'plot') { const sn = SH.snapPiece(this.type, x, z); x = sn.x; z = sn.z; rot = sn.rot; this.slot = sn.slot; this.cell = sn; }
@@ -4387,7 +4449,7 @@ const Build = {
         if (this.edgeOut !== out || !this.edgeArr) { if (this.edgeArr) this.edgeM.remove(this.edgeArr); this.edgeArr = new THREE.Group(); if (out) palMarks(this.edgeArr, 0, 0, 0, -out, 0.12, 0.15); this.edgeM.add(this.edgeArr); this.edgeOut = out; }
         this.hint = `<b>${B.name}</b> · ` + (out ? 'the red arrow points <b style="color:#ff8a70">OUTSIDE</b>, away from the floor; green is the room' : sd[0] && sd[1] ? 'an inside wall between two floors' : 'no floor on either side yet, so it has no inside or outside: lay the floor first to see which way it faces') + ' · <kbd>R</kbd> locks the direction';
       }
-      let ok = base !== null && Math.abs(x) < ARENA - 2 && Math.abs(z) < ARENA - 2 && !SH.settlementAt(x, z, 2) && Math.hypot(x - c.pos.x, z - c.pos.z) < 6; const cw = Towers.blocks(this.type, x, z); if (cw) ok = false; this.why = ok ? '' : cw ? 'Can\'t build here: ' + cw + '.' : base === null ? (lv.why === 'steps' ? this.stepsWhy : SH.LEVEL_WHY[lv.why]) || 'You can\'t build there.' : 'Too far, or inside the walls.';
+      let ok = base !== null && SH.inWorld(x, z, 2) && !SH.settlementAt(x, z, 2) && Math.hypot(x - c.pos.x, z - c.pos.z) < 6; const cw = Towers.blocks(this.type, x, z); if (cw) ok = false; this.why = ok ? '' : cw ? 'Can\'t build here: ' + cw + '.' : base === null ? (lv.why === 'steps' ? this.stepsWhy : SH.LEVEL_WHY[lv.why]) || 'You can\'t build there.' : 'Too far, or inside the walls.';
       if (ok && this.slot) for (const s of Structs.map.values()) if (s.slot === this.slot) { ok = false; this.why = 'Something is already built there.'; }
       if (ok && B.piece === 'roof') { const pre = this.cell.frame && this.cell.frame.id ? this.cell.frame.id + '|' : '', ed = SH.cellEdges(this.cell.i, this.cell.j).map(e => pre + e); let n = 0; for (const s of Structs.map.values()) if (s.built && ed.includes(s.slot) && SH.BUILDS[s.type].h >= 2.5) n++; if (n < 2) { ok = false; this.why = 'A roof needs at least two finished walls around its square.'; } }
       if (ok && B.tool === 'hoe' && !(UI.have('hoe') > 0 || (Net.you && Net.you.equip.main === 'hoe'))) { ok = false; this.why = 'You need a hoe to till soil. Craft one from your inventory (I).'; }
@@ -4395,7 +4457,7 @@ const Build = {
       this.valid = ok; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a); return;
     }
     const ft = SH.floorTopAt(_gp.x, _gp.z, Structs.map.values()), nb = ft !== null ? ft : SH.siteBase(this.type, _gp.x, _gp.z, this.rot); this.pos.set(_gp.x, nb ?? GH(_gp.x, _gp.z), _gp.z); this.ghost.position.copy(this.pos); this.ghost.rotation.y = this.rot; this.placeRot = this.rot;
-    let ok = nb !== null && Math.abs(_gp.x) < ARENA - 1.5 && Math.abs(_gp.z) < ARENA - 1.5 && !SH.settlementAt(_gp.x, _gp.z, 1.5);
+    let ok = nb !== null && SH.inWorld(_gp.x, _gp.z, 1.5) && !SH.settlementAt(_gp.x, _gp.z, 1.5);
     Col.near(_gp.x, _gp.z, 3, o => { if (o.box) { if (o.high || o.kind === 'floor' || o.kind === 'roof') return; if (Math.hypot(_gp.x - clamp(_gp.x, o.x0, o.x1), _gp.z - clamp(_gp.z, o.z0, o.z1)) < B.r + 0.1) ok = false; return; } if (Math.hypot(o.x - _gp.x, o.z - _gp.z) < o.r + B.r + 0.15) ok = false; });
     for (const s of Structs.map.values()) if (!s.piece && Math.hypot(s.x - _gp.x, s.z - _gp.z) < s.r + B.r + 0.1) ok = false;
     const cw = Towers.blocks(this.type, _gp.x, _gp.z); if (cw) ok = false;
@@ -4415,7 +4477,7 @@ const Build = {
     this.wasSnap = !!snap; this.ghost.position.copy(this.pos); this.ghost.rotation.y = rot;
     const logs = SH.pieceBoxes(this.type, x, z, rot, 0, 0, this.ext); let ok = true, why = '', near0 = 1e9;
     for (let i = 0; i < logs.length; i++) { const b = logs[i], lx = (b.x0 + b.x1) / 2, lz = (b.z0 + b.z1) / 2; near0 = Math.min(near0, Math.hypot(lx - c.pos.x, lz - c.pos.z));
-      if (Math.abs(lx) > ARENA - 2 || Math.abs(lz) > ARENA - 2) { ok = false; why = 'Too close to the edge of the world.'; break; }
+      if (!SH.inWorld(lx, lz, 2)) { ok = false; why = 'Too close to the edge of the world.'; break; }
       if (i % 4 === 0) { if (SH.settlementAt(lx, lz, 1)) { ok = false; why = 'You can\'t build inside these walls.'; break; } const cw = Towers.blocks(this.type, lx, lz); if (cw) { ok = false; why = 'Can\'t build here: ' + cw + '.'; break; } }
       Col.near(lx, lz, 2, o => { if (!ok || o.box || !(o.tree || o.standR)) return; const dd = Math.hypot(o.x - clamp(o.x, b.x0, b.x1), o.z - clamp(o.z, b.z0, b.z1)); if (dd < (o.tree ? o.r + 0.05 : o.r)) { ok = false; why = 'Something is in the way (a tree or rock).'; } }); if (!ok) break; }
     if (ok && near0 > 6.5) { ok = false; why = 'Too far away: move closer.'; }
@@ -4448,6 +4510,19 @@ const Build = {
     if (ok) Col.near(x, z, Math.max(L.hw, L.hd) + 2, o => { if (!ok) return; if (o.box) { if (o.high) return; const cx = (o.x0 + o.x1) / 2, cz = (o.z0 + o.z1) / 2; if (inside(cx, cz, Math.min(o.x1 - o.x0, o.z1 - o.z0) / 2 - 0.15)) { ok = false; why = 'Another building is in the way.'; } } else if ((o.tree || o.r) && inside(o.x, o.z, (o.r || 0.4) * 0.7)) { ok = false; why = 'Something is in the way (a tree, rock or building).'; } });
     this.valid = ok; this.why = why; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a);
     this.hint = `<b>${B.name}</b> · one site builds the whole house · the door faces the bottom of the ghost · wheel or <kbd>R</kbd> turns it` + (ok ? '' : ` · <span style="color:#ff8a70">${why}</span>`);
+  },
+  updateWater(c, B) {   // boats float where they are built; a dock runs from the bank out over the water
+    if (Input.wheel) { this.rot += Math.sign(Input.wheel) * Math.PI / 12; Input.wheel = 0; }
+    const x = _gp.x, z = _gp.z, rot = this.rot, dock = B.piece === 'dock', y = dock ? SH.DOCK.base : SH.WL, fx = Math.sin(rot), fz = Math.cos(rot), L = SH.DOCK.len / 2;
+    this.pos.set(x, y, z); this.placeRot = rot; this.slot = null; this.free = false; this.ext = null; this.ghost.position.copy(this.pos); this.ghost.rotation.y = rot;
+    let ok = true, why = '';
+    if (dock) { if (GH(x - fx * (L - 0.6), z - fz * (L - 0.6)) < SH.WL + 0.05) { ok = false; why = 'The land end (toward you) must rest on the bank.'; } else if (SH.waterDepth(x + fx * (L - 0.6), z + fz * (L - 0.6)) < 0.5) { ok = false; why = 'The far end must reach water at least waist deep.'; } }
+    else if (!SH.boatFits(SH.BOATS[this.type], x, z, rot)) { ok = false; why = `The water is too shallow for a ${B.name.toLowerCase()} here.`; }
+    if (ok && Math.hypot(x - c.pos.x, z - c.pos.z) > 9) { ok = false; why = 'Too far away: move closer.'; }
+    if (ok && SH.settlementAt(x, z, 2)) { ok = false; why = 'You can\'t build inside these walls.'; }
+    if (ok && dock) { const cw = Towers.blocks(this.type, x, z); if (cw) { ok = false; why = 'Can\'t build here: ' + cw + '.'; } }
+    this.valid = ok; this.why = why; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a);
+    this.hint = `<b>${B.name}</b> · ${dock ? 'the bank end goes toward the shore' : 'built where it floats; the bow points the way of the ghost'} · wheel or <kbd>R</kbd> turns it` + (ok ? '' : ` · <span style="color:#ff8a70">${why}</span>`);
   },
   flipSide() { const B = SH.BUILDS[this.type]; if (!B || !B.pal || B.pal.ring) return false; this.flip = -(this.flip || 1); this.ghostKey = null; return true; },
   place() {
@@ -5263,14 +5338,14 @@ const UI = {
     };
     const tabs = { tools: [], clothing: [], supplies: [], smithing: [], build: [] };
     for (const r of SH.RECIPES) tabs[this.craftCat(r)].push(r);
-    const groups = { house: [], camp: [], light: [], pens: [], settle: [], furn: [], farm: [], craft: [], log: [], brick: [] }; for (const [id, b] of Object.entries(SH.BUILDS)) if (!b.hidden) groups[b.prefab ? 'house' : SH.LIGHTS[id] && !b.furn ? 'light' : b.piece === 'pen' ? 'pens' : b.furn && id !== 'chest' ? 'furn' : id === 'town_banner' || id === 'guildstone' || id === 'stockpile' || id === 'bed' ? 'settle' : b.piece === 'plot' ? 'farm' : b.piece ? (b.mat ? 'brick' : 'log') : (SH.FIRES[id] && id !== 'campfire') || id === 'anvil' || id === 'sawmill' ? 'craft' : 'camp'].push({ id, name: b.name, needs: b.needs, desc: b.desc });
+    const groups = { house: [], camp: [], light: [], boats: [], pens: [], settle: [], furn: [], farm: [], craft: [], log: [], brick: [] }; for (const [id, b] of Object.entries(SH.BUILDS)) if (!b.hidden) groups[b.prefab ? 'house' : b.boat || b.piece === 'dock' ? 'boats' : SH.LIGHTS[id] && !b.furn ? 'light' : b.piece === 'pen' ? 'pens' : b.furn && id !== 'chest' ? 'furn' : id === 'town_banner' || id === 'guildstone' || id === 'stockpile' || id === 'bed' ? 'settle' : b.piece === 'plot' ? 'farm' : b.piece ? (b.mat ? 'brick' : 'log') : (SH.FIRES[id] && id !== 'campfire') || id === 'anvil' || id === 'sawmill' ? 'craft' : 'camp'].push({ id, name: b.name, needs: b.needs, desc: b.desc });
     const counts = {}; for (const k of Object.keys(tabs)) counts[k] = k === 'build' ? 0 : tabs[k].filter(r => can(r, r.needs)).length;
     const label = { tools: 'Tools', clothing: 'Clothing', supplies: 'Supplies', smithing: 'Smithing', build: 'Build' };
     $('craftTabs').innerHTML = Object.keys(label).map(k => `<span data-ct="${k}" class="${k === this.craftTab ? 'on' : ''}">${label[k]}${counts[k] ? `<b>${counts[k]}</b>` : ''}</span>`).join('');
     $('craftOnly').parentElement.style.visibility = this.craftTab === 'build' ? 'hidden' : ''; $('craftWhere').textContent = this.craftTab === 'build' ? 'Place a site, bring materials, press F' : (L => L.length ? 'At ' + L.join(', ') : 'Crafting by hand')([atTable && 'a crafting table', atFire && 'a campfire', atAnvil && 'an anvil'].filter(Boolean));
     const keepScroll = this._lastTab === this.craftTab ? $('recipes').scrollTop : 0; this._lastTab = this.craftTab;
     let html;
-    if (this.craftTab === 'build') html = `<div class="rec"><div class="info"><div class="nm">Remove tool</div><div class="need">Take down your own pieces: half the materials back, everything from unfinished sites</div></div><button data-rm="1">Remove</button></div>` + [['house', 'Ready-made houses (one site, the whole house)'], ['camp', 'Camp'], ['light', 'Torches, braziers and lamps'], ['pens', 'Animal pens'], ['settle', 'Settlement (bedrooms attract settlers)'], ['furn', 'Furniture (a bedroom needs one per bed)'], ['farm', 'Farming (needs a hoe)'], ['craft', 'Kilns, furnace, anvil and sawmill'], ['log', 'Log building (snaps to a grid)'], ['brick', 'Brick building (snaps to a grid)']].map(([k, t]) => `<div class="rgroup">${t}</div>` + groups[k].map(r => row(r, r.needs, true)).join('')).join('');
+    if (this.craftTab === 'build') html = `<div class="rec"><div class="info"><div class="nm">Remove tool</div><div class="need">Take down your own pieces: half the materials back, everything from unfinished sites</div></div><button data-rm="1">Remove</button></div>` + [['house', 'Ready-made houses (one site, the whole house)'], ['camp', 'Camp'], ['light', 'Torches, braziers and lamps'], ['boats', 'Boats and docks'], ['pens', 'Animal pens'], ['settle', 'Settlement (bedrooms attract settlers)'], ['furn', 'Furniture (a bedroom needs one per bed)'], ['farm', 'Farming (needs a hoe)'], ['craft', 'Kilns, furnace, anvil and sawmill'], ['log', 'Log building (snaps to a grid)'], ['brick', 'Brick building (snaps to a grid)']].map(([k, t]) => `<div class="rgroup">${t}</div>` + groups[k].map(r => row(r, r.needs, true)).join('')).join('');
     else { let L = tabs[this.craftTab]; L = [...L].sort((a, b) => can(b, b.needs) - can(a, a.needs)); if (this.craftOnly) L = L.filter(r => can(r, r.needs)); let pick = ''; if (this.craftTab === 'smithing') { const ms = Object.keys(SH.METALS).filter(m => L.some(r => this.recipeMetal(r) === m)); if (this.craftMetal && !ms.includes(this.craftMetal)) this.craftMetal = ''; pick = `<div class="metalPick">${[['', 'All'], ...ms.map(m => [m, SH.METALS[m].name])].map(([m, n]) => `<span data-metal="${m}" class="${this.craftMetal === m ? 'on' : ''}"${m ? ` style="border-bottom-color:#${SH.METALS[m].col.toString(16).padStart(6, '0')}"` : ''}>${n}</span>`).join('')}</div>`; if (this.craftMetal) L = L.filter(r => this.recipeMetal(r) === this.craftMetal); } html = pick + (L.map(r => row(r, r.needs, false)).join('') || '<div class="craftEmpty">Nothing you can make right now. Untick "Can make now" to see everything.</div>'); }
     $('recipes').innerHTML = html; $('recipes').scrollTop = keepScroll;
   },
@@ -5357,6 +5432,7 @@ function interactPrompt(c, y) {
   UI.bedNear = null;
   { const p = Portals.nearest(c.pos.x, c.pos.z, 1.8); if (p && !Net.mountId && c.state === 'active') return p.kind === 'exit' ? '<kbd>F</kbd> Step through the portal back to the world' : `<kbd>F</kbd> Enter the portal (tier ${p.tier} arena)`; }
   if (Net.mountId) {
+    { const me2 = Net.chars.get(Net.mountId); if (me2 && SH.BOATS[me2.look.sp]) return Net.ride ? `<kbd>F</kbd> Get out · <kbd>WASD</kbd> steer · <kbd>Shift</kbd> ${me2.look.sp === 'rowboat' ? 'pull hard' : 'full sail'}` : '<kbd>F</kbd> Get out (you are a passenger)'; }
     if (Net.you && Net.you.haul) return '<kbd>F</kbd> Get off (the wagon stays hitched) · <kbd>Shift</kbd> gallop';
     const yw = Net.ride ? Net.ride.yaw : 0, rx = c.pos.x - Math.sin(yw) * SH.WAGON.horseBack, rz = c.pos.z - Math.cos(yw) * SH.WAGON.horseBack;
     for (const s of Structs.map.values()) if (s.type === 'wagon' && s.built && !s.haul && Math.hypot(s.x + Math.sin(s.rot) * SH.WAGON.tongue - rx, s.z + Math.cos(s.rot) * SH.WAGON.tongue - rz) < 1.6) return '<kbd>F</kbd> Hitch the wagon · <kbd>Shift</kbd> gallop';
@@ -5417,7 +5493,8 @@ function interactPrompt(c, y) {
   for (const e of Net.chars.values()) {
     const a = e.c; if (!a.beast || !a.alive || a.monster) continue; const d = Math.hypot(a.pos.x - c.pos.x, a.pos.z - c.pos.z) - SH.SPECIES[a.sp].r; if (d >= 1.7) continue;
     const SP = SH.SPECIES[a.sp], nm = SP.name.toLowerCase(), o = e.look.owner; let t;
-    if (o) t = o !== Net.name ? `${o}'s ${nm}` : SP.ride ? (a.rider ? 'Someone is riding it' : `<kbd>F</kbd> Ride your ${nm}`) : `<kbd>F</kbd> Tell your ${nm} to stay or follow`;
+    if (SP.boat) t = o && o !== Net.name && !Towers.side(o) ? `${o}'s ${nm}` : `<kbd>F</kbd> ${a.rider ? 'Get aboard as a passenger' : a.sp === 'rowboat' ? 'Take the oars' : 'Take the helm'} · ${nm}`;
+    else if (o) t = o !== Net.name ? `${o}'s ${nm}` : SP.ride ? (a.rider ? 'Someone is riding it' : `<kbd>F</kbd> Ride your ${nm}`) : `<kbd>F</kbd> Tell your ${nm} to stay or follow`;
     else if (!SP.tame) t = SP.predator ? `${SP.name}: dangerous!` : `${SP.name}`; else { const f = SP.tame.food.find(k => UI.have(k) > 0); t = f ? `<kbd>F</kbd> Feed the ${nm} ${ITEMS[f].name.toLowerCase()} (${SP.tame.n} to tame it)` : `${SP.name}: tame it with ${SP.tame.food.map(k => ITEMS[k].name.toLowerCase()).join(' or ')}`; }
     put(d + 0.15, t);
   }
@@ -5697,11 +5774,11 @@ const Social = {
     this.mapOpen = on === undefined ? !this.mapOpen : on; $('mapPanel').classList.toggle('hidden', !this.mapOpen); if (this.mapOpen) { this.mapPan.x = this.mapPan.z = 0; this.drawMap(); }
   },
   baseMap() {
-    if (this.mapImg && this.mapSeed === World.seed) return this.mapImg; const S = 500, cv = document.createElement('canvas'); cv.width = cv.height = S; const x = cv.getContext('2d'), img = x.createImageData(S, S), H = SH.HALF;
+    if (this.mapImg && this.mapSeed === World.seed) return this.mapImg; const S = 500, SZ = Math.round(S * (SH.ZMAX + SH.HALF) / (2 * SH.HALF)), cv = document.createElement('canvas'); cv.width = S; cv.height = SZ; const x = cv.getContext('2d'), img = x.createImageData(S, SZ), H = SH.HALF;
     const bc = SH.BIOMES.map(b => [(b.ground >> 16) & 255, (b.ground >> 8) & 255, b.ground & 255]);
-    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+    for (let j = 0; j < SZ; j++) for (let i = 0; i < S; i++) {
       const wx = -H + (i + 0.5) / S * 2 * H, wz = -H + (j + 0.5) / S * 2 * H, h = SH.terrainH(wx, wz), k = (j * S + i) * 4; let r, g, b;
-      if (h < SH.WL) { const d = Math.min(1, (SH.WL - h) / 2); r = 40 - d * 15; g = 80 - d * 25; b = 110 - d * 20; }
+      if (h < SH.WL) { const d = Math.min(1, (SH.WL - h) / 2), dd = Math.min(1, Math.max(0, (SH.WL - h - 2) / 9)); r = 40 - d * 15 - dd * 12; g = 80 - d * 25 - dd * 22; b = 110 - d * 20 - dd * 25; }
       else {
         const sl = SH.slopeAt(wx, wz), [br, bg, bb] = bc[SH.biomeAt(wx, wz)], shade = clamp(1 + (SH.terrainH(wx - 1.5, wz - 1.5) - h) * 0.35, 0.6, 1.3), t = clamp(h / 14, 0, 0.4);
         r = br * shade + t * 60; g = bg * shade + t * 60; b = bb * shade + t * 60; if (sl > 0.9) { r = r * 0.6 + 50; g = g * 0.6 + 48; b = b * 0.6 + 46; } if (h < SH.WL + 0.4) { r = 170; g = 160; b = 120; }
@@ -5713,14 +5790,14 @@ const Social = {
   ZOOMS: [1, 1.5, 2, 3, 4],
   /* the part of the world the map shows: all of it at zoom 1, otherwise a window centred on you (plus any drag) */
   mapView() {
-    const H = SH.HALF, z = this.mapZoom, VH = H / z, c = me(); let cx = 0, cz = 0;
-    if (z > 1) { if (c && c.pos.x <= SH.DUN.x) { cx = c.pos.x; cz = c.pos.z; } cx = clamp(cx + this.mapPan.x, -H + VH, H - VH); cz = clamp(cz + this.mapPan.z, -H + VH, H - VH); }
+    const H = SH.HALF, ZM = SH.ZMAX, z = this.mapZoom, full = (ZM + H) / 2, VH = full / z, c = me(); let cx = 0, cz = (ZM - H) / 2;   // zoom 1 shows the whole world, mainland and sea
+    if (z > 1) { if (c && c.pos.x <= SH.DUN.x) { cx = c.pos.x; cz = c.pos.z; } cx = VH >= H ? 0 : clamp(cx + this.mapPan.x, -H + VH, H - VH); cz = clamp(cz + this.mapPan.z, -H + VH, ZM - VH); }
     return { x0: cx - VH, z0: cz - VH, span: 2 * VH };
   },
   zoomMap(dir) { const Z = this.ZOOMS, i = Z.indexOf(this.mapZoom); this.mapZoom = Z[clamp((i < 0 ? 0 : i) + dir, 0, Z.length - 1)]; if (this.mapZoom === 1) this.mapPan.x = this.mapPan.z = 0; const zl = $('mapZoomLbl'); if (zl) zl.textContent = this.mapZoom + '×'; this.drawMap(); },
   drawMap() {
     const cv = $('mapCanvas'), x = cv.getContext('2d'), S = cv.width, H = SH.HALF, V = this.mapView(), P = (wx, wz) => [(wx - V.x0) / V.span * S, (wz - V.z0) / V.span * S], sc = S / V.span, seen = (wx, wz) => Explore.seen(wx, wz);
-    const src = (img) => { const k = img.width / (2 * H); x.drawImage(img, (V.x0 + H) * k, (V.z0 + H) * k, V.span * k, V.span * k, 0, 0, S, S); };
+    const src = (img) => { const k = img.width / (2 * H), sx0 = Math.max(0, (V.x0 + H) * k), sz0 = Math.max(0, (V.z0 + H) * k), sx1 = Math.min(img.width, (V.x0 + V.span + H) * k), sz1 = Math.min(img.height, (V.z0 + V.span + H) * k); if (sx1 <= sx0 || sz1 <= sz0) return; const [dx0, dz0] = P(sx0 / k - H, sz0 / k - H), [dx1, dz1] = P(sx1 / k - H, sz1 / k - H); x.drawImage(img, sx0, sz0, sx1 - sx0, sz1 - sz0, dx0, dz0, dx1 - dx0, dz1 - dz0); };
     x.imageSmoothingEnabled = true; x.clearRect(0, 0, S, S); src(this.baseMap());
     // fog of war: only the places you have been show up
     src(Explore.fogCanvas());
@@ -5746,17 +5823,17 @@ const Social = {
 };
 /* fog of war: the map starts dark; every 4 m cell within 45 m of you is remembered (per server, character and world) */
 const Explore = {
-  N: 250, cell: 4, R: 45, grid: null, key: '', dirty: false, saveT: 0, lastX: 1e9, lastZ: 1e9, fog: null, fogDirty: true,
+  N: 250, NZ: 500, cell: 4, R: 45, grid: null, key: '', dirty: false, saveT: 0, lastX: 1e9, lastZ: 1e9, fog: null, fogDirty: true,
   ensure() {
-    const key = `sunder.explore.${Net.url || ''}.${Net.name || ''}.${World.seed}`; if (this.grid && this.key === key) return; this.key = key; this.grid = new Uint8Array(this.N * this.N); this.fogDirty = true;
-    try { const b = localStorage.getItem(key); if (b) { const raw = atob(b); for (let i = 0; i < this.grid.length; i++) this.grid[i] = (raw.charCodeAt(i >> 3) >> (i & 7)) & 1; } } catch (e) { }
+    const key = `sunder.explore.${Net.url || ''}.${Net.name || ''}.${World.seed}`; if (this.grid && this.key === key) return; this.key = key; this.grid = new Uint8Array(this.N * this.NZ); this.fogDirty = true;
+    try { const b = localStorage.getItem(key); if (b) { const raw = atob(b); for (let i = 0; i < this.grid.length && (i >> 3) < raw.length; i++) this.grid[i] = (raw.charCodeAt(i >> 3) >> (i & 7)) & 1; } } catch (e) { }
     // the starter town is always known
     this.reveal(SH.TC.x, SH.TC.z, 60);
   },
-  idx(x, z) { const i = Math.floor((x + SH.HALF) / this.cell), j = Math.floor((z + SH.HALF) / this.cell); return i < 0 || j < 0 || i >= this.N || j >= this.N ? -1 : j * this.N + i; },
+  idx(x, z) { const i = Math.floor((x + SH.HALF) / this.cell), j = Math.floor((z + SH.HALF) / this.cell); return i < 0 || j < 0 || i >= this.N || j >= this.NZ ? -1 : j * this.N + i; },
   seen(x, z) { this.ensure(); const k = this.idx(x, z); return k >= 0 && this.grid[k] === 1; },
   reveal(x, z, R) { const c = this.cell, r = Math.ceil(R / c); const ci = Math.floor((x + SH.HALF) / c), cj = Math.floor((z + SH.HALF) / c);
-    for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) { if (i < 0 || j < 0 || i >= this.N || j >= this.N) continue; if ((i - ci) ** 2 + (j - cj) ** 2 > r * r) continue; const k = j * this.N + i; if (!this.grid[k]) { this.grid[k] = 1; this.dirty = true; this.fogDirty = true; } } },
+    for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) { if (i < 0 || j < 0 || i >= this.N || j >= this.NZ) continue; if ((i - ci) ** 2 + (j - cj) ** 2 > r * r) continue; const k = j * this.N + i; if (!this.grid[k]) { this.grid[k] = 1; this.dirty = true; this.fogDirty = true; } } },
   step(x, z) {
     if (World.seed == null || x > SH.DUN.x) return; this.ensure();
     if (Math.abs(x - this.lastX) + Math.abs(z - this.lastZ) > 3) { this.lastX = x; this.lastZ = z; this.reveal(x, z, this.R); }
@@ -5764,8 +5841,8 @@ const Explore = {
   },
   save() { try { let out = ''; for (let b = 0; b < this.grid.length; b += 8) { let v = 0; for (let k = 0; k < 8; k++) if (this.grid[b + k]) v |= 1 << k; out += String.fromCharCode(v); } localStorage.setItem(this.key, btoa(out)); } catch (e) { } },
   fogCanvas() {
-    this.ensure(); if (this.fog && !this.fogDirty) return this.fog; const N = this.N; if (!this.fog) { this.fog = document.createElement('canvas'); this.fog.width = this.fog.height = N; }
-    const x = this.fog.getContext('2d'), img = x.createImageData(N, N); for (let k = 0; k < N * N; k++) { img.data[k * 4] = 22; img.data[k * 4 + 1] = 20; img.data[k * 4 + 2] = 18; img.data[k * 4 + 3] = this.grid[k] ? 0 : 250; }
+    this.ensure(); if (this.fog && !this.fogDirty) return this.fog; const N = this.N, NZ = this.NZ; if (!this.fog) { this.fog = document.createElement('canvas'); this.fog.width = N; this.fog.height = NZ; }
+    const x = this.fog.getContext('2d'), img = x.createImageData(N, NZ); for (let k = 0; k < N * NZ; k++) { img.data[k * 4] = 22; img.data[k * 4 + 1] = 20; img.data[k * 4 + 2] = 18; img.data[k * 4 + 3] = this.grid[k] ? 0 : 250; }
     x.putImageData(img, 0, 0); this.fogDirty = false; return this.fog;
   }
 };

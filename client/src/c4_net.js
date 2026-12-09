@@ -458,7 +458,7 @@ function applyRow(e, r, isMe) {
   }
   const fl = r[14]; c.cower = !!(fl & 2); c.crouchT = c.cower ? 0.95 : (fl & 8 ? 0.62 : 0); c.panicArms = fl & 4 ? 1 : 0; c.kickT = r[15];
   if (!isMe) { const py = c.airY || 0; c.groundY = r[19] || 0; c.airY = Math.max(0, (r[16] || 0) - c.groundY); if (py > 0.08 && c.airY < 0.01) c.pOffV.y -= 1.2; c.climbU = r[20] == null ? -1 : r[20]; c.rollU = r[21] == null ? -1 : r[21]; c.armed = !!(fl & 16); }
-  else { { const dk = r[23] || 0; if (dk) { if (!Net.deck || Net.deck.id !== dk || (Net.deck.lvl !== r[26] && SH.stairY(Net.deck.lx, Net.deck.lz) === null)) { Net.deck = { id: dk, lx: r[24], lz: r[25], lvl: r[26] }; Net.hist = []; Net.climb = null; } } else if (Net.deck) { Net.deck = null; Net.snapNext = true; Net.hist = []; } }
+  else { { const dk = Net.noDeckT > performance.now() ? 0 : r[23] || 0; if (r[23] && !dk) { } else if (dk) { if (!Net.deck || Net.deck.id !== dk || (Net.deck.lvl !== r[26] && SH.stairY(Net.deck.lx, Net.deck.lz) === null)) { Net.deck = { id: dk, lx: r[24], lz: r[25], lvl: r[26] }; Net.hist = []; Net.climb = null; } } else if (Net.deck) { Net.deck = null; Net.hist = []; } }
     if (Net.you) Net.you.st = st; if (performance.now() - (Net.armT || 0) > 700) Net.armed = !!(fl & 16); c.armed = Net.armed; if (!Net.climb && r[20] >= 0 && st === 'active') { c.pos.set(r[1], 0, r[2]); Net.localY = r[16] || 0; c.climbU = r[20]; c._srvClimbT = performance.now(); } }
   c.banding = !!(fl & 32); c.working = (fl & 4096) ? 2 : (fl & 2048) ? 1 : 0;
   if (st === 'active' && c.state === 'ragdoll' && c.alive && c.rag && !c.downed) { const now = performance.now(); if (!c._upWait) c._upWait = now; else if (now - c._upWait > 700) { c._upWait = 0; c.getUp(); } } else c._upWait = 0;
@@ -527,7 +527,7 @@ const legGone = c => c.missing.has('legL') || c.missing.has('legR') || c.missing
 function facingFor(c) { const I = Net.inp || {}; let fx = I.mx || 0, fz = I.mz || 0; const l = Math.hypot(fx, fz); if (l < 0.3) return [Math.sin(c.yaw), Math.cos(c.yaw)]; return [fx / l, fz / l]; }
 function tryJump() {
   const c = me(); if (!c || c.state !== 'active' || !Net.you || Net.climb || Net.roll || Net.swim || legGone(c)) return;
-  if (Net.deck) { const [fx, fz] = facingFor(c); queueAction('jump', 1); queueAction('fx', +fx.toFixed(3)); queueAction('fz', +fz.toFixed(3)); return; }   // aboard: hop over the side the way you are heading
+  if (Net.deck) { if (Net.deck.lvl !== 0 || Net.sta < 6) return; const e = Net.chars.get(Net.deck.id); Net.shipAir = Net.deck.id; Net.shipAirP = e ? { x: e.c.pos.x, z: e.c.pos.z } : null; Net.shipAirT = performance.now(); Net.noDeckT = performance.now() + 450; Net.deck = null; Net.ground = Net.localY; }   // aboard: a real jump from where you stand; the ship carries you while you are in the air
   if (Net.localY > (Net.ground || 0) + 0.02 || Net.sta < 6) return;
   const [fx, fz] = facingFor(c); queueAction('jump', 1); queueAction('fx', +fx.toFixed(3)); queueAction('fz', +fz.toFixed(3));
   if (!Net.you.carry && Net.sta >= 8 && (c.hasLeftHand() || c.hasRightHand())) {
@@ -608,9 +608,12 @@ function predict(dt) {
   } else {
     if (!(r20Climbing(c))) c.climbU = -1;
     const deep = SH.waterDepth(c.pos.x, c.pos.z) > SH.SWIM_DEPTH, swim = deep && c.alive && (Net.swim || Net.localY <= Math.max(GH(c.pos.x, c.pos.z), SH.swimY()) + 0.3); let g;
-    if (swim) { const top = SH.swimY(), K2 = Input.keys, free = !(G.uiFocus || G.invOpen) && c.state === 'active', dv = free ? (K2.Space ? 1 : 0) - (K2.ControlLeft || K2.ControlRight ? 1 : 0) : c.state === 'active' ? 0 : 1; Net.dive = SH.diveStep(Net.dive || 0, dv, top - (SH.terrainH(c.pos.x, c.pos.z) + 0.3), dt); Net.dv = dv;
+    if (swim) { const top = SH.swimY(), K2 = Input.keys, free = !(G.uiFocus || G.invOpen) && c.state === 'active', dv0 = free ? (K2.Space ? 1 : 0) - (K2.ControlLeft || K2.ControlRight ? 1 : 0) : c.state === 'active' ? 0 : 1, dv = dv0 < 0 && SH.DIVE.noDive[Level.p && Level.p.race] ? 0 : dv0; Net.dive = SH.diveStep(Net.dive || 0, dv, top - (SH.terrainH(c.pos.x, c.pos.z) + 0.3), dt); Net.dv = dv;
+      for (const e of Net.chars.values()) { const sp = e.look && e.look.sp, B = SH.BOATS[sp]; if (!B || !e.c || e.c.state === 'dead') continue; const b = e.c, dx = c.pos.x - b.pos.x, dz = c.pos.z - b.pos.z; if (Math.abs(dx) + Math.abs(dz) > 30) continue; const sn = Math.sin(b.yaw), cs = Math.cos(b.yaw), lx = dx * cs - dz * sn, lz = dx * sn + dz * cs; if (Math.abs(lz) > B.len / 2 + 0.3) continue; const px = SH.hullPush(sp, lx, lz, Net.dive);
+        if (px !== null) { c.pos.x = b.pos.x + px * cs + lz * sn; c.pos.z = b.pos.z - px * sn + lz * cs; } else if (Net.dive > 0 && Math.abs(lx) < SH.boatHalf(sp, clamp(lz, -B.len / 2 + 0.05, B.len / 2 - 0.05)) + 0.3) Net.dive = Math.max(Net.dive, (B.draft || 0.4) + 0.55); }   // a hull is solid at the surface
       g = top - Net.dive; if (!Net.swim) splashAt(c.pos.x, c.pos.z, true); Net.localY = g; Net.localVy = 0; Net.onGround = false; }
     else { Net.dive = 0; Net.dv = 0;
+      if (Net.shipAir) { const be = Net.chars.get(Net.shipAir); if (!be || (performance.now() - Net.shipAirT > 200 && Net.onGround)) Net.shipAir = 0; else { const bp = be.c.pos; if (Net.shipAirP && Math.abs(bp.x - Net.shipAirP.x) + Math.abs(bp.z - Net.shipAirP.z) < 2) { c.pos.x += bp.x - Net.shipAirP.x; c.pos.z += bp.z - Net.shipAirP.z; } Net.shipAirP = { x: bp.x, z: bp.z }; } }
       const scC = standCandsC(c.pos.x, c.pos.z), y0v = Net.localY; g = SH.supportAt(c.pos.x, c.pos.z, Net.localY, scC); if (deep) g = Math.max(g, SH.swimY());
       if (deep) for (const e of Net.chars.values()) { const sp = e.look && e.look.sp; if (!SH.BOATS[sp] || !e.c || e.c.state === 'dead') continue; const b = e.c, dx = c.pos.x - b.pos.x, dz = c.pos.z - b.pos.z; if (Math.abs(dx) + Math.abs(dz) > 12) continue; const sn = Math.sin(b.yaw), cs = Math.cos(b.yaw), top = SH.WL + SH.boatDeckY(sp, 0); if (Net.localY >= top - 0.3 && SH.boatDeckFree(sp, 0, dx * cs - dz * sn, dx * sn + dz * cs, 0.25)) g = Math.max(g, top); }   // a boat's floor holds you up: drop onto it and you are aboard
       if (Net.onGround && Net.localVy <= 0 && Net.localY > g && Net.localY - g < 0.5) Net.localY = g;
@@ -700,7 +703,7 @@ function onEvent(e) {
     case 'fort': Forts.set(e); break;
     case 'dun': if (e.gone) Dungeons.remove(e.id); else Dungeons.set(e.d); break;
     case 'portal': if (e.gone) Portals.remove(e.id); else Portals.set(e.p); break;
-    case 'abil': if (e.id === Net.myId && e.sp) { Net.dash = { vx: e.dx * e.sp, vz: e.dz * e.sp, until: performance.now() / 1000 + e.dur }; if (e.vy) { Net.localVy = e.vy; Net.localY += 0.05; } } Abil.fx(e); break;
+    case 'abil': if (e.id === Net.myId && e.sp) { Net.dash = { vx: e.dx * e.sp, vz: e.dz * e.sp, until: performance.now() / 1000 + e.dur }; if (e.vy) { if (Net.deck) { const be = Net.chars.get(Net.deck.id); Net.shipAir = Net.deck.id; Net.shipAirP = be ? { x: be.c.pos.x, z: be.c.pos.z } : null; Net.shipAirT = performance.now(); Net.noDeckT = performance.now() + 600; Net.deck = null; } Net.localVy = e.vy; Net.localY += 0.05; } } Abil.fx(e); break;
     case 'grab': { const g = Net.chars.get(e.id), t = Net.chars.get(e.t);
       if (e.end) { if (g) g.c.grab = null; if (t) t.c.heldT = 0; if (e.id === Net.myId || e.t === Net.myId) Net.lockUntil = 0; break; }
       if (g) g.c.grab = { kind: e.kind, t0: G.time, dur: e.dur, c: t ? t.c : null }; if (t && e.kind === 'bite') t.c.heldT = G.time + e.dur;
@@ -864,7 +867,7 @@ const MoonGlint = {
     for (let i = 0; i < 70; i++) { const v = (rnd() + rnd() + rnd()) / 3, y = v * 256, fall = Math.exp(-Math.pow((y - 128) / 70, 2)), w = (6 + rnd() * 26) * (0.4 + fall), x = 64 + (rnd() - 0.5) * 60 * (0.3 + fall) - w / 2;
       g.fillStyle = `rgba(240,244,255,${(0.25 + rnd() * 0.6) * fall})`; g.fillRect(x, y, w, 1 + rnd() * 1.6); }
     const t = new THREE.CanvasTexture(c); return t; },
-  update(dt) {
+  update(dt) { if (this.mesh) this.mesh.visible = false; return;   // (retired: the moon now shows as a silver edge on every wave, drawn by the sea itself)
     const night = G.night || 0, me0 = me(); if (!this.mesh) { if (night < 0.05) return; for (let i = 0; i < 4; i++) this.frames.push(this.frame(1234 + i * 977));
       this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: this.frames[0], transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 })); this.mesh.renderOrder = 3; scene.add(this.mesh); }
     const indoors = me0 && me0.pos.x > SH.DUN.x, on = night > 0.05 && !indoors; this.mesh.visible = on; if (!on) return;

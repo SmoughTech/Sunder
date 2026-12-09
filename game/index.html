@@ -3220,14 +3220,20 @@ class Beast {
   }
   /* sails: how far they are let down follows the helm (furled, half, full); the wind over the deck fills them, swings the boom to leeward
      and streams the pennant. Each sail's belly is a weight on a spring, so it fills with a lag, overshoots a little and shivers when the wind drops off it. */
+  /* Sails as cloth with weight. The wind comes in gusts, so a sail fills, strains and eases; it overshoots and settles when it takes the wind, shivers along
+     its edge when the wind is too fine, and flogs when it is let fly or the boat is head to wind. Ripples run across it faster the harder it blows. */
   poseSails(P, B) {
     const t = G.time, dt = clamp(t - (P.sailT === undefined ? t - 0.016 : P.sailT), 0.001, 0.05), _st = (P.sailT = t), W = Weather.wind, sn = Math.sin(this.rYaw), co = Math.cos(this.rYaw);
-    const wx = W.x * W.k * 7 - this.vel.x, wz = W.z * W.k * 7 - this.vel.z, ax = wx * co - wz * sn, az = wx * sn + wz * co, am = Math.hypot(ax, az);   // the wind as the boat feels it, in its own frame
-    const S = P.sailS || (P.sailS = { f: 0.1, p: 0, pv: 0, q: 0, qv: 0, side: 1, sw: 0 }), want = [0.1, 0.56, 1][this.sailLv || 0]; S.f += clamp(want - S.f, -dt * 0.9, dt * 0.9);
-    if (Math.abs(ax) > 0.8) S.side = Math.sign(ax); const set = Math.max(0, (S.f - 0.1) / 0.9);
-    const tp = S.side * Math.min(1, am / 7) * (0.35 + 0.65 * Math.min(1, Math.abs(ax) / (am + 0.01) + 0.25)) * set, tq = clamp(az / 6, -0.35, 1) * set;   // fore-and-aft sails fill sideways, square sails from astern
-    S.pv += ((tp - S.p) * 22 - S.pv * 5.5) * dt; S.p += S.pv * dt; S.qv += ((tq - S.q) * 16 - S.qv * 4.5) * dt; S.q += S.qv * dt;
-    S.fl = set * clamp(1.1 - Math.abs(S.p) * 1.4 - Math.max(0, S.q), 0.12, 1) * Math.min(1, am / 4); S.t = t; S.sw += (clamp(-S.p * 0.55, -0.5, 0.5) - S.sw) * Math.min(1, dt * 3);
+    const S = P.sailS || (P.sailS = { f: 0.1, p: 0, pv: 0, q: 0, qv: 0, side: 1, sw: 0, t: 0, g: 1, flog: 0 }), want = [0.1, 0.56, 1][this.sailLv || 0]; S.f += clamp(want - S.f, -dt * 0.9, dt * 0.9);
+    const gust = 0.78 + 0.22 * Math.sin(t * 0.37 + this.seed) + 0.16 * Math.sin(t * 1.13 + this.seed * 2.1) + 0.08 * Math.sin(t * 2.9 + this.seed * 0.7); S.g += (gust - S.g) * Math.min(1, dt * 2.5);
+    const wx = W.x * W.k * 7 * S.g - this.vel.x, wz = W.z * W.k * 7 * S.g - this.vel.z, ax = wx * co - wz * sn, az = wx * sn + wz * co, am = Math.hypot(ax, az);   // the wind as the boat feels it, in its own frame
+    if (Math.abs(ax) > 0.8) { const sd = Math.sign(ax); if (sd !== S.side) { S.side = sd; S.flog = 1; } } const set = Math.max(0, (S.f - 0.1) / 0.9);   // going about: the sail flogs across
+    const fine = clamp(1 - (Math.abs(ax) / (am + 0.01)) * 2.2 - Math.max(0, az) / (am + 0.01), 0, 1);   // head to wind: nothing to fill it
+    const tp = S.side * Math.min(1.25, am / 6) * (0.35 + 0.65 * Math.min(1, Math.abs(ax) / (am + 0.01) + 0.25)) * set * (1 - fine * 0.8), tq = clamp(az / 5, -0.4, 1.25) * set;   // fore-and-aft sails fill sideways, square sails from astern
+    S.pv += ((tp - S.p) * 26 - S.pv * 3.4) * dt; S.p += S.pv * dt; S.qv += ((tq - S.q) * 20 - S.qv * 3.0) * dt; S.q += S.qv * dt;   // lightly damped: it snaps full, bellies past and comes back
+    S.flog = Math.max(0, S.flog - dt * 0.9); if (Math.abs(want - S.f) > 0.02) S.flog = Math.max(S.flog, 0.6);
+    S.fl = set * clamp(Math.max(1.1 - Math.abs(S.p) * 1.4 - Math.max(0, S.q), fine * 1.6, S.flog * 2.2), 0.14, 2.4) * Math.min(1.3, am / 4);
+    S.t += dt * (0.55 + Math.min(2.2, am / 4.5)); S.sw += (clamp(-S.p * 0.55, -0.5, 0.5) - S.sw) * Math.min(1, dt * 3);
     if (P.sail) P.sail.rotation.y = S.sw;
     for (const c of P.cloth) { const a = c.geo.attributes.position, n = c.n, o = [0, 0, 0]; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { c.fn(i / n, j / n, S, o); a.setXYZ(j * (n + 1) + i, o[0], o[1], o[2]); } a.needsUpdate = true; c.geo.computeVertexNormals(); }
   }
@@ -3422,7 +3428,7 @@ function boatModel(g, type, M, col) {
   // inside: floorboards over the bilge, thwarts to sit on
   for (let k = -2; k <= 2; k++) add(box(0.12, 0.03, L * 0.62), inn, k * 0.15 * (W / 1.2), H.yb(0.4) + 0.12, -L * 0.04);
   for (const st of B.seats) { const t = st[1] / L + 0.5; add(box(H.w(t) * 2 - 0.08, 0.05, 0.24), dk, 0, top - 0.12, st[1]); }
-  g.add(hullMask(t => Math.max(0, H.w(t) - 0.04), H.z, 16, 0.05));
+  g.add(hullMask(t => Math.max(0, H.w(t) - 0.05), H.z, 16, top - 0.07));   // just under the gunwale, so no swell or roll lets the sea show inside
   if (row) { out.oars = [-1, 1].map(sd => { const o = new THREE.Group(); o.position.set(sd * W * 0.5, top + 0.04, B.seats[0][1] + 0.15); g.add(o); const sh = mk(cyl(0.025, 0.025, 2.1, 5), dk, 0, 0, 0); sh.rotation.z = Math.PI / 2; sh.position.x = sd * 0.65; o.add(sh); const bl = mk(box(0.4, 0.03, 0.15), wd, sd * 1.55, 0, 0); o.add(bl); return o; }); }
   else {
     const mz = L * 0.14, mh = 5.0, bl = 2.3, sm = M(0xe8dcc0); sm.side = THREE.DoubleSide;
@@ -3523,7 +3529,7 @@ function galleonModel(g, M) {
     if (i === 1) { upper.add(mk(cyl(0.9, 0.7, 0.5, 10), hullD, mx, H[i] * 0.78 + 1.7, mz)); }   // crow's nest
     for (const sd of [-1, 1]) { const st = B(upper, rope, sd * HH(mz) * 0.85, (D0 + H[i] * 0.75) / 2, mz - 0.4, 0.03, H[i] * 0.75 - D0, 0.03); st.rotation.z = sd * Math.atan2(HH(mz) * 0.85, H[i] * 0.75 - D0); }   // shrouds
   });
-  { const bs = mk(cyl(0.14, 0.2, 8, 7), hullD, 0, D0 + 1.6, L + 2.2); bs.rotation.x = Math.PI / 2 - 0.35; upper.add(bs); const jb = mk(cyl(1, 1, 1, 3), sail, 0, D0 + 5.4, L + 1.0); jb.scale.set(2.2, 0.04, 5.6); jb.rotation.set(-Math.PI / 2 + 0.55, Math.PI / 2, 0, 'YXZ'); upper.add(jb); }
+  { const bs = mk(cyl(0.14, 0.2, 8, 7), hullD, 0, D0 + 1.6, L + 2.2); bs.rotation.x = Math.PI / 2 - 0.35; upper.add(bs); const fs = mk(cyl(0.02, 0.02, 1, 4), rope, 0, 0, 0), a0 = new V3(0, D0 + 2.95, L + 5.9), a1 = new V3(G.masts[0][0], H[0] * 0.8, G.masts[0][1]); fs.position.copy(a0).add(a1).multiplyScalar(0.5); fs.scale.y = a0.distanceTo(a1); fs.quaternion.setFromUnitVectors(new V3(0, 1, 0), a1.clone().sub(a0).normalize()); upper.add(fs); }   // a forestay from the bowsprit to the foremast (the loose sail that hung here is gone)
   const fig = mk(sph(0.45, 8), trim, 0, D0 + 0.4, L - 0.15); fig.scale.set(0.6, 1, 1.3); upper.add(fig);   // figurehead
   // the wheel on its post, the captain's flag
   { const wg = new THREE.Group(); wg.position.set(G.wheel[0], D0 + 1.05, G.wheel[1]); upper.add(wg); const ring = mk(torus(0.48, 0.04), deckM, 0, 0, 0); wg.add(ring); for (let k = 0; k < 8; k++) { const sp = B(wg, deckM, 0, 0, 0, 0.05, 1.2, 0.05); sp.rotation.set(0, 0, k * Math.PI / 4); } B(upper, hullD, G.wheel[0], D0 + 0.5, G.wheel[1] + 0.12, 0.2, 1.0, 0.2); out.wheel = wg; }
@@ -4306,7 +4312,7 @@ function applyRow(e, r, isMe) {
   }
   const fl = r[14]; c.cower = !!(fl & 2); c.crouchT = c.cower ? 0.95 : (fl & 8 ? 0.62 : 0); c.panicArms = fl & 4 ? 1 : 0; c.kickT = r[15];
   if (!isMe) { const py = c.airY || 0; c.groundY = r[19] || 0; c.airY = Math.max(0, (r[16] || 0) - c.groundY); if (py > 0.08 && c.airY < 0.01) c.pOffV.y -= 1.2; c.climbU = r[20] == null ? -1 : r[20]; c.rollU = r[21] == null ? -1 : r[21]; c.armed = !!(fl & 16); }
-  else { { const dk = r[23] || 0; if (dk) { if (!Net.deck || Net.deck.id !== dk || (Net.deck.lvl !== r[26] && SH.stairY(Net.deck.lx, Net.deck.lz) === null)) { Net.deck = { id: dk, lx: r[24], lz: r[25], lvl: r[26] }; Net.hist = []; Net.climb = null; } } else if (Net.deck) { Net.deck = null; Net.snapNext = true; Net.hist = []; } }
+  else { { const dk = Net.noDeckT > performance.now() ? 0 : r[23] || 0; if (r[23] && !dk) { } else if (dk) { if (!Net.deck || Net.deck.id !== dk || (Net.deck.lvl !== r[26] && SH.stairY(Net.deck.lx, Net.deck.lz) === null)) { Net.deck = { id: dk, lx: r[24], lz: r[25], lvl: r[26] }; Net.hist = []; Net.climb = null; } } else if (Net.deck) { Net.deck = null; Net.hist = []; } }
     if (Net.you) Net.you.st = st; if (performance.now() - (Net.armT || 0) > 700) Net.armed = !!(fl & 16); c.armed = Net.armed; if (!Net.climb && r[20] >= 0 && st === 'active') { c.pos.set(r[1], 0, r[2]); Net.localY = r[16] || 0; c.climbU = r[20]; c._srvClimbT = performance.now(); } }
   c.banding = !!(fl & 32); c.working = (fl & 4096) ? 2 : (fl & 2048) ? 1 : 0;
   if (st === 'active' && c.state === 'ragdoll' && c.alive && c.rag && !c.downed) { const now = performance.now(); if (!c._upWait) c._upWait = now; else if (now - c._upWait > 700) { c._upWait = 0; c.getUp(); } } else c._upWait = 0;
@@ -4375,7 +4381,7 @@ const legGone = c => c.missing.has('legL') || c.missing.has('legR') || c.missing
 function facingFor(c) { const I = Net.inp || {}; let fx = I.mx || 0, fz = I.mz || 0; const l = Math.hypot(fx, fz); if (l < 0.3) return [Math.sin(c.yaw), Math.cos(c.yaw)]; return [fx / l, fz / l]; }
 function tryJump() {
   const c = me(); if (!c || c.state !== 'active' || !Net.you || Net.climb || Net.roll || Net.swim || legGone(c)) return;
-  if (Net.deck) { const [fx, fz] = facingFor(c); queueAction('jump', 1); queueAction('fx', +fx.toFixed(3)); queueAction('fz', +fz.toFixed(3)); return; }   // aboard: hop over the side the way you are heading
+  if (Net.deck) { if (Net.deck.lvl !== 0 || Net.sta < 6) return; const e = Net.chars.get(Net.deck.id); Net.shipAir = Net.deck.id; Net.shipAirP = e ? { x: e.c.pos.x, z: e.c.pos.z } : null; Net.shipAirT = performance.now(); Net.noDeckT = performance.now() + 450; Net.deck = null; Net.ground = Net.localY; }   // aboard: a real jump from where you stand; the ship carries you while you are in the air
   if (Net.localY > (Net.ground || 0) + 0.02 || Net.sta < 6) return;
   const [fx, fz] = facingFor(c); queueAction('jump', 1); queueAction('fx', +fx.toFixed(3)); queueAction('fz', +fz.toFixed(3));
   if (!Net.you.carry && Net.sta >= 8 && (c.hasLeftHand() || c.hasRightHand())) {
@@ -4456,9 +4462,12 @@ function predict(dt) {
   } else {
     if (!(r20Climbing(c))) c.climbU = -1;
     const deep = SH.waterDepth(c.pos.x, c.pos.z) > SH.SWIM_DEPTH, swim = deep && c.alive && (Net.swim || Net.localY <= Math.max(GH(c.pos.x, c.pos.z), SH.swimY()) + 0.3); let g;
-    if (swim) { const top = SH.swimY(), K2 = Input.keys, free = !(G.uiFocus || G.invOpen) && c.state === 'active', dv = free ? (K2.Space ? 1 : 0) - (K2.ControlLeft || K2.ControlRight ? 1 : 0) : c.state === 'active' ? 0 : 1; Net.dive = SH.diveStep(Net.dive || 0, dv, top - (SH.terrainH(c.pos.x, c.pos.z) + 0.3), dt); Net.dv = dv;
+    if (swim) { const top = SH.swimY(), K2 = Input.keys, free = !(G.uiFocus || G.invOpen) && c.state === 'active', dv0 = free ? (K2.Space ? 1 : 0) - (K2.ControlLeft || K2.ControlRight ? 1 : 0) : c.state === 'active' ? 0 : 1, dv = dv0 < 0 && SH.DIVE.noDive[Level.p && Level.p.race] ? 0 : dv0; Net.dive = SH.diveStep(Net.dive || 0, dv, top - (SH.terrainH(c.pos.x, c.pos.z) + 0.3), dt); Net.dv = dv;
+      for (const e of Net.chars.values()) { const sp = e.look && e.look.sp, B = SH.BOATS[sp]; if (!B || !e.c || e.c.state === 'dead') continue; const b = e.c, dx = c.pos.x - b.pos.x, dz = c.pos.z - b.pos.z; if (Math.abs(dx) + Math.abs(dz) > 30) continue; const sn = Math.sin(b.yaw), cs = Math.cos(b.yaw), lx = dx * cs - dz * sn, lz = dx * sn + dz * cs; if (Math.abs(lz) > B.len / 2 + 0.3) continue; const px = SH.hullPush(sp, lx, lz, Net.dive);
+        if (px !== null) { c.pos.x = b.pos.x + px * cs + lz * sn; c.pos.z = b.pos.z - px * sn + lz * cs; } else if (Net.dive > 0 && Math.abs(lx) < SH.boatHalf(sp, clamp(lz, -B.len / 2 + 0.05, B.len / 2 - 0.05)) + 0.3) Net.dive = Math.max(Net.dive, (B.draft || 0.4) + 0.55); }   // a hull is solid at the surface
       g = top - Net.dive; if (!Net.swim) splashAt(c.pos.x, c.pos.z, true); Net.localY = g; Net.localVy = 0; Net.onGround = false; }
     else { Net.dive = 0; Net.dv = 0;
+      if (Net.shipAir) { const be = Net.chars.get(Net.shipAir); if (!be || (performance.now() - Net.shipAirT > 200 && Net.onGround)) Net.shipAir = 0; else { const bp = be.c.pos; if (Net.shipAirP && Math.abs(bp.x - Net.shipAirP.x) + Math.abs(bp.z - Net.shipAirP.z) < 2) { c.pos.x += bp.x - Net.shipAirP.x; c.pos.z += bp.z - Net.shipAirP.z; } Net.shipAirP = { x: bp.x, z: bp.z }; } }
       const scC = standCandsC(c.pos.x, c.pos.z), y0v = Net.localY; g = SH.supportAt(c.pos.x, c.pos.z, Net.localY, scC); if (deep) g = Math.max(g, SH.swimY());
       if (deep) for (const e of Net.chars.values()) { const sp = e.look && e.look.sp; if (!SH.BOATS[sp] || !e.c || e.c.state === 'dead') continue; const b = e.c, dx = c.pos.x - b.pos.x, dz = c.pos.z - b.pos.z; if (Math.abs(dx) + Math.abs(dz) > 12) continue; const sn = Math.sin(b.yaw), cs = Math.cos(b.yaw), top = SH.WL + SH.boatDeckY(sp, 0); if (Net.localY >= top - 0.3 && SH.boatDeckFree(sp, 0, dx * cs - dz * sn, dx * sn + dz * cs, 0.25)) g = Math.max(g, top); }   // a boat's floor holds you up: drop onto it and you are aboard
       if (Net.onGround && Net.localVy <= 0 && Net.localY > g && Net.localY - g < 0.5) Net.localY = g;
@@ -4548,7 +4557,7 @@ function onEvent(e) {
     case 'fort': Forts.set(e); break;
     case 'dun': if (e.gone) Dungeons.remove(e.id); else Dungeons.set(e.d); break;
     case 'portal': if (e.gone) Portals.remove(e.id); else Portals.set(e.p); break;
-    case 'abil': if (e.id === Net.myId && e.sp) { Net.dash = { vx: e.dx * e.sp, vz: e.dz * e.sp, until: performance.now() / 1000 + e.dur }; if (e.vy) { Net.localVy = e.vy; Net.localY += 0.05; } } Abil.fx(e); break;
+    case 'abil': if (e.id === Net.myId && e.sp) { Net.dash = { vx: e.dx * e.sp, vz: e.dz * e.sp, until: performance.now() / 1000 + e.dur }; if (e.vy) { if (Net.deck) { const be = Net.chars.get(Net.deck.id); Net.shipAir = Net.deck.id; Net.shipAirP = be ? { x: be.c.pos.x, z: be.c.pos.z } : null; Net.shipAirT = performance.now(); Net.noDeckT = performance.now() + 600; Net.deck = null; } Net.localVy = e.vy; Net.localY += 0.05; } } Abil.fx(e); break;
     case 'grab': { const g = Net.chars.get(e.id), t = Net.chars.get(e.t);
       if (e.end) { if (g) g.c.grab = null; if (t) t.c.heldT = 0; if (e.id === Net.myId || e.t === Net.myId) Net.lockUntil = 0; break; }
       if (g) g.c.grab = { kind: e.kind, t0: G.time, dur: e.dur, c: t ? t.c : null }; if (t && e.kind === 'bite') t.c.heldT = G.time + e.dur;
@@ -4712,7 +4721,7 @@ const MoonGlint = {
     for (let i = 0; i < 70; i++) { const v = (rnd() + rnd() + rnd()) / 3, y = v * 256, fall = Math.exp(-Math.pow((y - 128) / 70, 2)), w = (6 + rnd() * 26) * (0.4 + fall), x = 64 + (rnd() - 0.5) * 60 * (0.3 + fall) - w / 2;
       g.fillStyle = `rgba(240,244,255,${(0.25 + rnd() * 0.6) * fall})`; g.fillRect(x, y, w, 1 + rnd() * 1.6); }
     const t = new THREE.CanvasTexture(c); return t; },
-  update(dt) {
+  update(dt) { if (this.mesh) this.mesh.visible = false; return;   // (retired: the moon now shows as a silver edge on every wave, drawn by the sea itself)
     const night = G.night || 0, me0 = me(); if (!this.mesh) { if (night < 0.05) return; for (let i = 0; i < 4; i++) this.frames.push(this.frame(1234 + i * 977));
       this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: this.frames[0], transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 })); this.mesh.renderOrder = 3; scene.add(this.mesh); }
     const indoors = me0 && me0.pos.x > SH.DUN.x, on = night > 0.05 && !indoors; this.mesh.visible = on; if (!on) return;
@@ -5839,45 +5848,50 @@ const Sea = {
       uDepth: { value: null }, uRect: { value: new THREE.Vector4(-E, -E, 1 / (W * 2), 1 / (H * 2)) }, uTime: { value: 0 }, uBase: { value: SH.WAVES.base },
       uW: { value: Wv.map(w => new THREE.Vector4(w.dx, w.dz, w.k, w.a)) }, uWP: { value: Wv.map(w => new THREE.Vector2(w.w, w.p)) },
       uShallow: { value: new THREE.Color(0x18a8b4) }, uDeep: { value: new THREE.Color(0x08244a) }, uSky: { value: new THREE.Color(0x9ab8d0) },
-      uSunDir: { value: new THREE.Vector3(0.3, 0.8, 0.2) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uAmb: { value: new THREE.Color(0.6, 0.65, 0.7) }, uNight: { value: 0 }, uDive: { value: 0 }
+      uSunDir: { value: new THREE.Vector3(0.3, 0.8, 0.2) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uAmb: { value: new THREE.Color(0.6, 0.65, 0.7) }, uNight: { value: 0 }, uDive: { value: 0 }, uChop: { value: 0 }, uRain: { value: 0 }, uSteep: { value: 0.35 }
     }]); u.uDepth.value = this.tex;
     const vert = `
-      uniform sampler2D uDepth; uniform vec4 uRect; uniform float uTime; uniform float uBase; uniform vec4 uW[4]; uniform vec2 uWP[4];
+      uniform sampler2D uDepth; uniform vec4 uRect; uniform float uTime; uniform float uBase; uniform float uSteep; uniform vec4 uW[4]; uniform vec2 uWP[4];
       varying vec3 vWorld; varying float vDepth; varying float vSwell; varying vec3 vN; varying float vCrest;
       #include <fog_pars_vertex>
       void main() {
         vec4 wp = modelMatrix * vec4(position, 1.0); vec4 d = texture2D(uDepth, (wp.xz - uRect.xy) * uRect.zw);
         vDepth = d.r * 12.75; vSwell = d.g * 1.25; float A = uBase * vSwell; float h = 0.0; vec2 g = vec2(0.0);
-        for (int i = 0; i < 4; i++) { float ph = uW[i].z * dot(uW[i].xy, wp.xz) - uWP[i].x * uTime + uWP[i].y; h += uW[i].w * A * sin(ph); g += uW[i].w * A * uW[i].z * cos(ph) * uW[i].xy; }
+        for (int i = 0; i < 4; i++) { float ph = uW[i].z * dot(uW[i].xy, wp.xz) - uWP[i].x * uTime + uWP[i].y; h += uW[i].w * A * sin(ph); g += uW[i].w * A * uW[i].z * cos(ph) * uW[i].xy; wp.xz += uSteep * uW[i].xy * uW[i].w * A * cos(ph); }   // water is drawn toward each crest, so crests stand sharp and troughs lie wide
         wp.y += h; vN = normalize(vec3(-g.x * 2.6, 1.0, -g.y * 2.6)); vCrest = A > 0.01 ? h / (A * 1.6) : 0.0; vWorld = wp.xyz;
         vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
       }`;
     const frag = `
-      uniform float uTime; uniform vec3 uShallow; uniform vec3 uDeep; uniform vec3 uSky; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uAmb; uniform float uNight; uniform float uDive;
+      uniform float uTime; uniform vec3 uShallow; uniform vec3 uDeep; uniform vec3 uSky; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uAmb; uniform float uNight; uniform float uDive; uniform float uChop; uniform float uRain;
       varying vec3 vWorld; varying float vDepth; varying float vSwell; varying vec3 vN; varying float vCrest;
       #include <fog_pars_fragment>
       void main() {
         vec2 p = vWorld.xz; float t = uTime;
         // small ripples on top of the swell, for the glitter
         vec3 rip = vec3(sin(p.x * 1.7 + t * 1.9) + sin(p.y * 2.3 - t * 1.4) + sin((p.x + p.y) * 3.1 + t * 2.6) * 0.5, 0.0, cos(p.y * 1.9 + t * 1.6) + sin(p.x * 2.7 - p.y * 1.3 - t * 2.1) * 0.6);
-        vec3 N = normalize(vN + rip * (0.045 + 0.03 * vSwell));
+        vec3 rip2 = vec3(sin(p.x * 5.3 - t * 3.7 + p.y * 2.1) + sin(p.y * 7.1 + t * 4.3), 0.0, cos(p.y * 4.7 + t * 3.1 - p.x * 1.9) + sin(p.x * 6.3 + t * 5.2));   // wind chop: short steep ripples, stronger in rain and storm
+        vec3 N = normalize(vN + rip * (0.045 + 0.03 * vSwell) * (1.0 + uChop * 0.9) + rip2 * (0.012 + 0.05 * uChop));
         vec3 V = normalize(cameraPosition - vWorld);
         float deep = 1.0 - exp(-vDepth * 0.32);
         vec3 col = mix(uShallow, uDeep, deep);
         float fres = pow(1.0 - max(dot(N, V), 0.0), 4.0);
         col = col * (uAmb * 0.8 + uSunCol * max(dot(N, uSunDir), 0.0) * 0.7);
         col += vec3(0.03, 0.09, 0.1) * clamp(vCrest * 0.5 + 0.5, 0.0, 1.0) * vSwell * (1.0 - uNight * 0.7);   // light through the thin tops of the swells
-        col = mix(col, uSky * 0.85, fres * 0.5);
+        col = mix(col, uSky * 0.85, fres * (0.55 - 0.15 * uChop));
+        col *= 1.0 - 0.16 * uChop * (0.5 - 0.5 * vCrest);   // heavy water is darker in the troughs
         vec3 Hh = normalize(uSunDir + V); float spec = pow(max(dot(normalize(vN + rip * 0.012), Hh), 0.0), 70.0) * (1.0 - uNight * 0.9);   // a broad soft sheen, not a patch of hard glints
         col += uSunCol * spec * 0.55;
         col += vec3(0.006, 0.014, 0.03) * uNight;   // moonlit water is never quite black
+        { float mc = smoothstep(0.25, 1.0, vCrest) * (0.35 + 0.65 * vSwell), fine = max(0.0, dot(N, normalize(vec3(-0.35, 0.8, -0.2))) - 0.86) * 7.0;   // the moon: a silver edge along every crest and a soft sheen on faces turned to it, all over the sea
+          col += vec3(0.16, 0.2, 0.3) * uNight * (mc * 0.3 + fine * 0.22) * (1.0 - 0.5 * uChop); }
+        { vec2 q = floor(p * 7.0), f = fract(p * 7.0) - 0.5; float ph = floor(t * 6.0), hsh = fract(sin(dot(q + ph * 0.37, vec2(127.1, 311.7))) * 43758.5453), age = fract(t * 6.0), rr = length(f); col += vec3(0.45, 0.5, 0.55) * step(0.975, hsh) * smoothstep(0.1, 0.0, abs(rr - 0.1 - age * 0.28)) * (1.0 - age) * uRain * 0.3 * (1.0 - uNight * 0.6); }   // rain pocking the surface
         float a = mix(0.42, 0.96, smoothstep(0.0, 3.0, vDepth)) * (1.0 - 0.62 * uDive);   // with your head under, you see down through it to the bed
         // foam: a band that washes up and down the shore, and white caps on the tops of the big swells
         float n1 = sin(p.x * 2.31 + t * 0.6) * sin(p.y * 1.73 - t * 0.4) + sin(p.x * 5.17 - p.y * 3.91 + t * 1.3) * 0.6 + sin(p.x * 0.93 + p.y * 1.37) * 0.5;
         float lace = smoothstep(0.1, 0.9, n1 * 0.5 + 0.5);
         float shore = (1.0 - smoothstep(0.03, 0.22 + 0.14 * sin(t * 0.9 + p.x * 0.15 + p.y * 0.11), vDepth)) * step(0.015, vDepth);
-        float caps = smoothstep(0.78, 1.0, vCrest) * smoothstep(0.45, 0.9, vSwell) * smoothstep(0.55, 0.95, n1 * 0.5 + 0.5);
+        float caps = smoothstep(0.78 - 0.2 * uChop, 1.0, vCrest) * smoothstep(0.45 - 0.3 * uChop, 0.9, vSwell) * smoothstep(0.55 - 0.1 * uChop, 0.95, n1 * 0.5 + 0.5) * (1.0 + 0.3 * uChop);   // whitecaps: a few in fair weather, the sea streaked with them in a storm
         float foam = clamp(max(shore * (0.45 + 0.55 * lace), caps * 0.7), 0.0, 1.0);
         col = mix(col, vec3(0.9, 0.94, 0.96) * (uAmb + uSunCol * 0.6), foam * 0.8); a = max(a, foam * 0.85);
         gl_FragColor = vec4(col, a);
@@ -5914,7 +5928,8 @@ const Sea = {
   update() {
     if (!this.mesh || !this.on) return; const T = G.camTarget, s = this.step, u = this.mesh.material.uniforms;
     this.mesh.position.x = Math.round(T.x / s) * s; this.mesh.position.z = Math.round(T.z / s) * s;
-    u.uTime.value = this.t(); u.uNight.value = G.night || 0; u.uDive.value += (clamp(((Net.dive || 0) - 0.2) / 0.6, 0, 1) - u.uDive.value) * 0.08; u.uSky.value.copy(scene.background || u.uSky.value);
+    u.uTime.value = this.t(); { const chop = 1 + ((typeof Weather !== 'undefined' && Weather.gust) || 1) * 0.9 - 0.9; SH.WAVES.chop = chop; u.uBase.value = SH.WAVES.base * chop; u.uChop.value = Math.min(1.4, (chop - 1) / 1.0); u.uRain.value = (typeof Weather !== 'undefined' && Weather.rain) || 0; u.uSteep.value = 0.35 + 0.4 * Math.min(1, chop - 1); }
+    u.uNight.value = G.night || 0; u.uDive.value += (clamp(((Net.dive || 0) - 0.2) / 0.6, 0, 1) - u.uDive.value) * 0.08; u.uSky.value.copy(scene.background || u.uSky.value);
     u.uSunDir.value.subVectors(sun.position, sun.target.position).normalize(); u.uSunCol.value.copy(sun.color).multiplyScalar(sun.intensity);
     u.uAmb.value.copy(hemi.color).multiplyScalar(hemi.intensity * 0.9);
     const me0 = me(); this.mesh.visible = !(me0 && me0.pos.x > SH.DUN.x);
@@ -6511,7 +6526,7 @@ const UI = {
   focus() { G.uiFocus = this.conOpen || this.chatOpen || Menu.open; if (G.uiFocus) { Input.keys = {}; Input.lDown = Input.rDown = false; } },
   buildDebug() {
     if (this.dbgBuilt) return; this.dbgBuilt = true;
-    const B = [['Civilian', 'spawn civ', 'green'], ['Crowd ×6', 'spawn civ 6', 'green'], ['Guard', 'spawn guard', 'blue'], ['Bandit', 'spawn bandit', 'red'], ['Knight', 'spawn knight', 'red'], ['Archer', 'spawn archer', 'red'], ['Battle Mage', 'spawn mage', 'red'], ['Bandits ×5', 'spawn bandit 5', 'red'], ['Battle 6v6', 'battle', ''], ['Weapon kit', 'kit weapons', ''], ['Armor kit', 'kit armor', ''], ['Loot rain', 'lootrain', ''], ['Heal me', 'heal', 'green'], ['Clear bodies', 'clear', ''], ['Kill NPCs', 'kill npcs', 'red'], ['Daytime', 'time 12', ''], ['Night', 'time 22', ''], ['Raid: basic', 'raid basic', 'warn'], ['Raid: hard', 'raid hard', 'warn'], ['Raid: brutal', 'raid brutal', 'red'], ['Raid: nightmare', 'raid nightmare', 'red'], ['Raid: insane', 'raid insane', 'danger'], ['Raid: off', 'raid off', ''], ['Weather: clear', 'weather clear', ''], ['Rain', 'weather rain', ''], ['Storm', 'weather storm', 'warn'], ['Snow', 'weather snow', ''], ['Snow storm', 'weather blizzard', 'warn'], ['Spring', 'season spring', 'green'], ['Summer', 'season summer', 'green'], ['Autumn', 'season autumn', 'warn'], ['Winter', 'season winter', 'blue'], ['Regrow forest', 'regrow', ''], ['Finish my sites', 'build', ''], ['Unflag me', 'unflag', ''], ['Save world', 'save', '']];
+    const B = [['Civilian', 'spawn civ', 'green'], ['Crowd ×6', 'spawn civ 6', 'green'], ['Guard', 'spawn guard', 'blue'], ['Bandit', 'spawn bandit', 'red'], ['Knight', 'spawn knight', 'red'], ['Archer', 'spawn archer', 'red'], ['Battle Mage', 'spawn mage', 'red'], ['Bandits ×5', 'spawn bandit 5', 'red'], ['Battle 6v6', 'battle', ''], ['Weapon kit', 'kit weapons', ''], ['Armor kit', 'kit armor', ''], ['Loot rain', 'lootrain', ''], ['Heal me', 'heal', 'green'], ['Clear bodies', 'clear', ''], ['Kill NPCs', 'kill npcs', 'red'], ['Daytime', 'time 12', ''], ['Night', 'time 22', ''], ['Raid: basic', 'raid basic', 'warn'], ['Raid: hard', 'raid hard', 'warn'], ['Raid: brutal', 'raid brutal', 'red'], ['Raid: nightmare', 'raid nightmare', 'red'], ['Raid: insane', 'raid insane', 'danger'], ['Raid: off', 'raid off', ''], ['Weather: clear', 'weather clear', ''], ['Rain', 'weather rain', ''], ['Storm', 'weather storm', 'warn'], ['Delete all boats', 'boats clear', 'red'], ['Snow', 'weather snow', ''], ['Snow storm', 'weather blizzard', 'warn'], ['Spring', 'season spring', 'green'], ['Summer', 'season summer', 'green'], ['Autumn', 'season autumn', 'warn'], ['Winter', 'season winter', 'blue'], ['Regrow forest', 'regrow', ''], ['Finish my sites', 'build', ''], ['Unflag me', 'unflag', ''], ['Save world', 'save', '']];
     B.push(['Supplies kit', 'kit supplies', 'green'], ['Clear loot bags', 'clearbags', 'warn'], ['Reset world', 'resetworld confirm', 'danger']);
     $('dbgSpawn').innerHTML = B.map(([l, c, k]) => `<button class="${k}" data-c="${c}">${l}</button>`).join('');
     const ids = Object.keys(SH.ITEMS).filter(id => ITEMS[id]);
@@ -6761,7 +6776,7 @@ function updateCamera(dt) {
   if (c) { t.copy(c.state === 'active' || c.state === 'getup' ? c.pos : c.joints.pelvis).setY(c.state === 'active' || c.state === 'getup' ? (c.gyS ?? c.groundY ?? 0) : c.joints.pelvis.y - 0.6); if (c.alive && c.state === 'active') { t.x += clamp((c.aim.x - c.pos.x) * 0.18, -2.5, 2.5); t.z += clamp((c.aim.z - c.pos.z) * 0.18, -2.5, 2.5); } }
   /* the wheel zooms from high above all the way down behind your shoulder: past the closest top-down view the camera swings down and in
      (u goes 0..1), ending a little behind and to the right of you, looking the way the view faces. There, pushing the mouse to a side of the screen turns the view. */
-  G.zoom = clamp(G.zoom + Input.wheel * (G.zoom < 0.5 ? 0.05 : 0.08), OTS_CAM ? 0.06 : 0.5, 1.8); const u = G.zoom < 0.5 ? ease((0.5 - G.zoom) / 0.44) : 0; G.camU = u; NEAR_R = 55 + 30 * u; if (c && c.tag && c.tag.material) c.tag.material.opacity = 1 - u;   // your own name fades out as the camera comes in behind you
+  G.zoom = clamp(G.zoom + Input.wheel * (G.zoom < 0.5 ? 0.05 : 0.08), OTS_CAM ? 0.06 : 0.5, G.zoomMax || 1.8); { const mc = c && c.mountC, de = Net.deck && Net.chars.get(Net.deck.id), ship = (mc && mc.sp === 'galleon') || (de && de.c.sp === 'galleon') ? 3.2 : mc && SH.BOATS[mc.sp] ? 2.3 : 1.8; G.zoomMax = ship; if (G.zoom > ship) G.zoom += (ship - G.zoom) * 0.06; } const u = G.zoom < 0.5 ? ease((0.5 - G.zoom) / 0.44) : 0; G.camU = u; NEAR_R = 55 + 30 * u; if (c && c.tag && c.tag.material) c.tag.material.opacity = 1 - u;   // your own name fades out as the camera comes in behind you
   if (c && c.alive && c.state === 'active' && u > 0) { t.x -= clamp((c.aim.x - c.pos.x) * 0.18, -2.5, 2.5) * u; t.z -= clamp((c.aim.z - c.pos.z) * 0.18, -2.5, 2.5) * u; }
   G.camTarget.lerp(t, 1 - Math.exp(-dt * (6 + 8 * u)));
   if (u > 0.5 && !G.uiFocus && !G.invOpen && !Build.type && document.hasFocus()) { const nx = Input.mx / innerWidth; if (nx < 0.16) G.camYaw = (G.camYaw || 0) + (0.16 - nx) / 0.16 * 2.4 * dt * u; else if (nx > 0.84) G.camYaw = (G.camYaw || 0) - (nx - 0.84) / 0.16 * 2.4 * dt * u; }
@@ -6910,9 +6925,9 @@ function updateHUD(dt, h) {
   { const R = Net.rl, w = $('rlw'), tx = $('rlt'); const left = R ? R.left - (performance.now() / 1000 - R.at) : 0;
     if (left > 0.05 && R.total > 0) { w.style.display = tx.style.display = 'block'; w.classList.toggle('cd', (SH.WEAPONS[y.equip.main] || {}).ranged === 'wand'); w.querySelector('.fg').style.strokeDashoffset = (207.3 * clamp(left / R.total, 0, 1)).toFixed(1); tx.textContent = left.toFixed(1) + 's'; } else w.style.display = tx.style.display = 'none'; }
   { const f = y.fed == null ? 100 : y.fed, H = SH.HUNGER.stages, i = Math.max(0, H.findIndex(s => f >= s.at)), fw = $('foodwrap'); $('foodfill').style.width = f + '%'; fw.className = 'h' + (H.findIndex(s => f >= s.at) < 0 ? 3 : i); fw.querySelector('span').textContent = (H.findIndex(s => f >= s.at) < 0 ? H[3] : H[i]).name.toUpperCase(); }
-  { const gills = (SH.RACES[y.race || (Level.p && Level.p.race)] || {}).swim || (y.fxs || []).some(f => f[2] === 'tide'), mx = gills ? SH.DIVE.gills : SH.DIVE.breath, dtB = Math.min(0.2, (performance.now() - (Net.brT || performance.now())) / 1000); Net.brT = performance.now();
+  { const mx0 = SH.breathOf(y.race || (Level.p && Level.p.race), (y.fxs || []).some(f => f[2] === 'tide')), mx = isFinite(mx0) ? mx0 : 999, dtB = Math.min(0.2, (performance.now() - (Net.brT || performance.now())) / 1000); Net.brT = performance.now();
     if (y.br !== undefined && y.br !== Net.brS) { Net.brS = y.br; if (Net.breath === undefined || Math.abs(Net.breath - y.br) > 2.5) Net.breath = y.br; } if (Net.breath === undefined) Net.breath = mx;
-    const under = Net.swim && (Net.dive || 0) > SH.DIVE.head; Net.breath = under ? Math.max(0, Net.breath - dtB) : Math.min(mx, Net.breath + mx / SH.DIVE.back * dtB);
+    const under = isFinite(mx0) && Net.swim && (Net.dive || 0) > SH.DIVE.head; Net.breath = under ? Math.max(0, Net.breath - dtB) : Math.min(mx, Net.breath + mx / SH.DIVE.back * dtB);
     const bw = $('breathwrap'); if (bw) { bw.classList.toggle('hidden', !(under || Net.breath < mx - 0.5)); $('breathfill').style.width = clamp(Net.breath / mx * 100, 0, 100) + '%'; bw.classList.toggle('low', Net.breath < mx * 0.25); }
     const dv = $('diveTint'); if (dv) dv.style.opacity = clamp(((Net.dive || 0) - 0.2) / 2.5, 0, 0.55) + (under && Net.breath < 6 ? 0.2 * (0.5 + 0.5 * Math.sin(performance.now() / 160)) : 0);
     if (under && Math.random() < 0.06) { const c0 = me(); if (c0) FXS.spawn(_sfx.set(c0.pos.x + rand(-0.15, 0.15), c0.pos.y + 1.5, c0.pos.z + rand(-0.15, 0.15)), rand(-0.1, 0.1), rand(0.6, 1.1), rand(-0.1, 0.1), 0xd8f0ff, rand(0.5, 0.9), -0.4); } }
@@ -7064,7 +7079,7 @@ function frame(now) {
       if (c.charging > 0.3 && c.weaponObj && Math.random() < 0.3) FXS.spawn(_sfx.copy(c.joints.haR).addScaledVector(c.bladeDir, c.reach * 0.9), rand(-0.3, 0.3), rand(0, 0.6), rand(-0.3, 0.3), 0xffe0a0, 0.25);
     }
     for (const g of G.gibs) g.sync(); Fish.update(dt); Lag.mark('bodies');
-    Weather.update(dt); h = applyDayNight(); Sea.update(); Grass.update(dt); Structs.pulse(); Critters.update(dt); if (GFX.uSnow.value > 0.01 && (G.nsT = (G.nsT || 0) + dt) > 0.5) { G.nsT = 0; for (const e of Net.chars.values()) { const c = e.c; if (c.root) GX.noSnow(c.root); else for (const k in c.segs) GX.noSnow(c.segs[k]); } } MoonGlint.update(dt); Lights.update(); Lag.mark('lights');
+    Weather.update(dt); h = applyDayNight(); Sea.update(); Grass.update(dt); Structs.pulse(); Critters.update(dt); if (GFX.uSnow.value > 0.01 && (G.nsT = (G.nsT || 0) + dt) > 0.5) { G.nsT = 0; for (const e of Net.chars.values()) { const c = e.c; if (SH.BOATS[c.sp]) continue; if (c.root) GX.noSnow(c.root); else for (const k in c.segs) GX.noSnow(c.segs[k]); } } MoonGlint.update(dt); Lights.update(); Lag.mark('lights');
   }
   flashT = Math.max(0, flashT - dt * 1.5); $('flash').style.opacity = flashT;
   updateCamera(dt); updateHUD(dt, h); Lag.mark('hud');

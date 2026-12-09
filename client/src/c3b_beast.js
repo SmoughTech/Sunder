@@ -215,14 +215,20 @@ class Beast {
   }
   /* sails: how far they are let down follows the helm (furled, half, full); the wind over the deck fills them, swings the boom to leeward
      and streams the pennant. Each sail's belly is a weight on a spring, so it fills with a lag, overshoots a little and shivers when the wind drops off it. */
+  /* Sails as cloth with weight. The wind comes in gusts, so a sail fills, strains and eases; it overshoots and settles when it takes the wind, shivers along
+     its edge when the wind is too fine, and flogs when it is let fly or the boat is head to wind. Ripples run across it faster the harder it blows. */
   poseSails(P, B) {
     const t = G.time, dt = clamp(t - (P.sailT === undefined ? t - 0.016 : P.sailT), 0.001, 0.05), _st = (P.sailT = t), W = Weather.wind, sn = Math.sin(this.rYaw), co = Math.cos(this.rYaw);
-    const wx = W.x * W.k * 7 - this.vel.x, wz = W.z * W.k * 7 - this.vel.z, ax = wx * co - wz * sn, az = wx * sn + wz * co, am = Math.hypot(ax, az);   // the wind as the boat feels it, in its own frame
-    const S = P.sailS || (P.sailS = { f: 0.1, p: 0, pv: 0, q: 0, qv: 0, side: 1, sw: 0 }), want = [0.1, 0.56, 1][this.sailLv || 0]; S.f += clamp(want - S.f, -dt * 0.9, dt * 0.9);
-    if (Math.abs(ax) > 0.8) S.side = Math.sign(ax); const set = Math.max(0, (S.f - 0.1) / 0.9);
-    const tp = S.side * Math.min(1, am / 7) * (0.35 + 0.65 * Math.min(1, Math.abs(ax) / (am + 0.01) + 0.25)) * set, tq = clamp(az / 6, -0.35, 1) * set;   // fore-and-aft sails fill sideways, square sails from astern
-    S.pv += ((tp - S.p) * 22 - S.pv * 5.5) * dt; S.p += S.pv * dt; S.qv += ((tq - S.q) * 16 - S.qv * 4.5) * dt; S.q += S.qv * dt;
-    S.fl = set * clamp(1.1 - Math.abs(S.p) * 1.4 - Math.max(0, S.q), 0.12, 1) * Math.min(1, am / 4); S.t = t; S.sw += (clamp(-S.p * 0.55, -0.5, 0.5) - S.sw) * Math.min(1, dt * 3);
+    const S = P.sailS || (P.sailS = { f: 0.1, p: 0, pv: 0, q: 0, qv: 0, side: 1, sw: 0, t: 0, g: 1, flog: 0 }), want = [0.1, 0.56, 1][this.sailLv || 0]; S.f += clamp(want - S.f, -dt * 0.9, dt * 0.9);
+    const gust = 0.78 + 0.22 * Math.sin(t * 0.37 + this.seed) + 0.16 * Math.sin(t * 1.13 + this.seed * 2.1) + 0.08 * Math.sin(t * 2.9 + this.seed * 0.7); S.g += (gust - S.g) * Math.min(1, dt * 2.5);
+    const wx = W.x * W.k * 7 * S.g - this.vel.x, wz = W.z * W.k * 7 * S.g - this.vel.z, ax = wx * co - wz * sn, az = wx * sn + wz * co, am = Math.hypot(ax, az);   // the wind as the boat feels it, in its own frame
+    if (Math.abs(ax) > 0.8) { const sd = Math.sign(ax); if (sd !== S.side) { S.side = sd; S.flog = 1; } } const set = Math.max(0, (S.f - 0.1) / 0.9);   // going about: the sail flogs across
+    const fine = clamp(1 - (Math.abs(ax) / (am + 0.01)) * 2.2 - Math.max(0, az) / (am + 0.01), 0, 1);   // head to wind: nothing to fill it
+    const tp = S.side * Math.min(1.25, am / 6) * (0.35 + 0.65 * Math.min(1, Math.abs(ax) / (am + 0.01) + 0.25)) * set * (1 - fine * 0.8), tq = clamp(az / 5, -0.4, 1.25) * set;   // fore-and-aft sails fill sideways, square sails from astern
+    S.pv += ((tp - S.p) * 26 - S.pv * 3.4) * dt; S.p += S.pv * dt; S.qv += ((tq - S.q) * 20 - S.qv * 3.0) * dt; S.q += S.qv * dt;   // lightly damped: it snaps full, bellies past and comes back
+    S.flog = Math.max(0, S.flog - dt * 0.9); if (Math.abs(want - S.f) > 0.02) S.flog = Math.max(S.flog, 0.6);
+    S.fl = set * clamp(Math.max(1.1 - Math.abs(S.p) * 1.4 - Math.max(0, S.q), fine * 1.6, S.flog * 2.2), 0.14, 2.4) * Math.min(1.3, am / 4);
+    S.t += dt * (0.55 + Math.min(2.2, am / 4.5)); S.sw += (clamp(-S.p * 0.55, -0.5, 0.5) - S.sw) * Math.min(1, dt * 3);
     if (P.sail) P.sail.rotation.y = S.sw;
     for (const c of P.cloth) { const a = c.geo.attributes.position, n = c.n, o = [0, 0, 0]; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { c.fn(i / n, j / n, S, o); a.setXYZ(j * (n + 1) + i, o[0], o[1], o[2]); } a.needsUpdate = true; c.geo.computeVertexNormals(); }
   }
@@ -417,7 +423,7 @@ function boatModel(g, type, M, col) {
   // inside: floorboards over the bilge, thwarts to sit on
   for (let k = -2; k <= 2; k++) add(box(0.12, 0.03, L * 0.62), inn, k * 0.15 * (W / 1.2), H.yb(0.4) + 0.12, -L * 0.04);
   for (const st of B.seats) { const t = st[1] / L + 0.5; add(box(H.w(t) * 2 - 0.08, 0.05, 0.24), dk, 0, top - 0.12, st[1]); }
-  g.add(hullMask(t => Math.max(0, H.w(t) - 0.04), H.z, 16, 0.05));
+  g.add(hullMask(t => Math.max(0, H.w(t) - 0.05), H.z, 16, top - 0.07));   // just under the gunwale, so no swell or roll lets the sea show inside
   if (row) { out.oars = [-1, 1].map(sd => { const o = new THREE.Group(); o.position.set(sd * W * 0.5, top + 0.04, B.seats[0][1] + 0.15); g.add(o); const sh = mk(cyl(0.025, 0.025, 2.1, 5), dk, 0, 0, 0); sh.rotation.z = Math.PI / 2; sh.position.x = sd * 0.65; o.add(sh); const bl = mk(box(0.4, 0.03, 0.15), wd, sd * 1.55, 0, 0); o.add(bl); return o; }); }
   else {
     const mz = L * 0.14, mh = 5.0, bl = 2.3, sm = M(0xe8dcc0); sm.side = THREE.DoubleSide;
@@ -518,7 +524,7 @@ function galleonModel(g, M) {
     if (i === 1) { upper.add(mk(cyl(0.9, 0.7, 0.5, 10), hullD, mx, H[i] * 0.78 + 1.7, mz)); }   // crow's nest
     for (const sd of [-1, 1]) { const st = B(upper, rope, sd * HH(mz) * 0.85, (D0 + H[i] * 0.75) / 2, mz - 0.4, 0.03, H[i] * 0.75 - D0, 0.03); st.rotation.z = sd * Math.atan2(HH(mz) * 0.85, H[i] * 0.75 - D0); }   // shrouds
   });
-  { const bs = mk(cyl(0.14, 0.2, 8, 7), hullD, 0, D0 + 1.6, L + 2.2); bs.rotation.x = Math.PI / 2 - 0.35; upper.add(bs); const jb = mk(cyl(1, 1, 1, 3), sail, 0, D0 + 5.4, L + 1.0); jb.scale.set(2.2, 0.04, 5.6); jb.rotation.set(-Math.PI / 2 + 0.55, Math.PI / 2, 0, 'YXZ'); upper.add(jb); }
+  { const bs = mk(cyl(0.14, 0.2, 8, 7), hullD, 0, D0 + 1.6, L + 2.2); bs.rotation.x = Math.PI / 2 - 0.35; upper.add(bs); const fs = mk(cyl(0.02, 0.02, 1, 4), rope, 0, 0, 0), a0 = new V3(0, D0 + 2.95, L + 5.9), a1 = new V3(G.masts[0][0], H[0] * 0.8, G.masts[0][1]); fs.position.copy(a0).add(a1).multiplyScalar(0.5); fs.scale.y = a0.distanceTo(a1); fs.quaternion.setFromUnitVectors(new V3(0, 1, 0), a1.clone().sub(a0).normalize()); upper.add(fs); }   // a forestay from the bowsprit to the foremast (the loose sail that hung here is gone)
   const fig = mk(sph(0.45, 8), trim, 0, D0 + 0.4, L - 0.15); fig.scale.set(0.6, 1, 1.3); upper.add(fig);   // figurehead
   // the wheel on its post, the captain's flag
   { const wg = new THREE.Group(); wg.position.set(G.wheel[0], D0 + 1.05, G.wheel[1]); upper.add(wg); const ring = mk(torus(0.48, 0.04), deckM, 0, 0, 0); wg.add(ring); for (let k = 0; k < 8; k++) { const sp = B(wg, deckM, 0, 0, 0, 0.05, 1.2, 0.05); sp.rotation.set(0, 0, k * Math.PI / 4); } B(upper, hullD, G.wheel[0], D0 + 0.5, G.wheel[1] + 0.12, 0.2, 1.0, 0.2); out.wheel = wg; }

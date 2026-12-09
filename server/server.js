@@ -975,7 +975,7 @@ function start(opts = {}) {
   function deckBoard(c, b, lvl, lx, lz) {
     if (c.mount) dismount(c); c.deck = { id: b.id, lvl, lx, lz }; c.swim = false; c.vy = 0; c.vx = c.vz = 0; c.climb = null; c.roll = null; placeOnDeck(c, b);
   }
-  function leaveDeck(c, x, z, hop) { const y0 = c.y; c.deck = null; if (x !== undefined) { c.x = x; c.z = z; } const g = Math.max(S.terrainH(c.x, c.z), S.WL - 1.2), sup = Math.max(g, S.supportAt(c.x, c.z, (hop ? y0 : c.y) + 0.3, standCands(c.x, c.z))); if (hop && y0 > sup) { c.y = y0; c.vy = hop; c.gy = sup; c.onGround = false; } else { c.y = sup; c.vy = 0; } c.vx = c.vz = 0; ev({ k: 'tp', id: c.id }); }
+  function leaveDeck(c, x, z, hop, quiet) { const y0 = c.y; c.deck = null; if (x !== undefined) { c.x = x; c.z = z; } const g = Math.max(S.terrainH(c.x, c.z), S.WL - 1.2), sup = Math.max(g, S.supportAt(c.x, c.z, (hop ? y0 : c.y) + 0.3, standCands(c.x, c.z))); if (hop && y0 > sup) { c.y = y0; c.vy = hop; c.gy = sup; c.onGround = false; } else { c.y = sup; c.vy = 0; } c.vx = c.vz = 0; if (!quiet) ev({ k: 'tp', id: c.id }); }
   function placeOnDeck(c, b) { const D = c.deck, [x, z] = toWorld(b, D.lx, D.lz); c.x = x; c.z = z; c.y = c.gy = S.WL + S.boatDeckY(b.sp, D.lvl, D.lx, D.lz); c.onGround = true; c.swim = false; D.wx = x; D.wz = z; }
   function deckMove(c, dt) {
     const D = c.deck, b = W.chars.get(D.id); if (!b || !b.alive) return;
@@ -983,9 +983,13 @@ function start(opts = {}) {
     const acc = 22 * dt, ex = dx - c.vx, ez = dz - c.vz, el = Math.hypot(ex, ez); if (el > acc) { c.vx += ex / el * acc; c.vz += ez / el * acc; } else { c.vx = dx; c.vz = dz; }
     const s = Math.sin(b.yaw), co = Math.cos(b.yaw), lvx = c.vx * co - c.vz * s, lvz = c.vx * s + c.vz * co; let nx = D.lx + lvx * dt, nz = D.lz + lvz * dt; const r = 0.3, F = (x, z) => S.boatDeckFree(b.sp, D.lvl, x, z, r, b.furn);
     if (!F(nx, nz)) { if (F(nx, D.lz)) nz = D.lz; else if (F(D.lx, nz)) nx = D.lx; else { nx = D.lx; nz = D.lz; if (!F(nx, nz)) { const sp = S.boatDeckSpot(b.sp, D.lvl, nx, nz, b.furn); if (sp) { nx = sp[0]; nz = sp[1]; } } } }   // (stuck inside something: step out of it)
+    if (!isGalleon(b) && D.lvl === 0 && (Math.abs(lvx) + Math.abs(lvz)) > 0.5) {   // a small boat has no rail: keep walking at the side and you step out, into the water or onto whatever is there
+      const tx = D.lx + lvx * dt * 4, tz = D.lz + lvz * dt * 4, B = S.BOATS[b.sp]; if ((Math.abs(tx) > S.boatHalf(b.sp, clamp(tz, -B.len / 2 + 0.05, B.len / 2 - 0.05)) - 0.12 || Math.abs(tz) > B.len / 2 - 0.15) && !F(tx, tz) && nx === D.lx && nz === D.lz) { c.edgeT = (c.edgeT || 0) + dt; if (c.edgeT > 0.22) { c.edgeT = 0; const l = Math.hypot(lvx, lvz), ox = D.lx + lvx / l * 0.75, oz = D.lz + lvz / l * 0.75, [wx, wz] = toWorld(b, ox, oz); if (freeAt(wx, wz) !== null || S.waterDepth(wx, wz) > 0.3) { const vx = c.vx, vz = c.vz; leaveDeck(c, wx, wz, 0.01, true); c.vx = vx; c.vz = vz; c.noBoardT = W.clock + 0.8; return; } } } else c.edgeT = 0; }
     D.lx = nx; D.lz = nz; S.deckStairs(b.sp, D);
   }
   function stepDecks() {
+    for (const b of W.chars.values()) if (isBoat(b)) { b._dx = b._px === undefined ? 0 : b.x - b._px; b._dz = b._pz === undefined ? 0 : b.z - b._pz; b._px = b.x; b._pz = b.z; }
+    for (const c of W.chars.values()) if (c.shipAir) { const b = W.chars.get(c.shipAir); if (!b || c.deck || c.swim || c.y <= c.gy + 0.02 || !c.alive) { c.shipAir = 0; continue; } if (Math.abs(b._dx) + Math.abs(b._dz) < 2) { c.x += b._dx; c.z += b._dz; } }
     const ships = new Map(); for (const c of W.chars.values()) if (isBoat(c) && c.key) { ships.set(c.key, c); if ((c.fv | 0) < 2 && c.alive) shipFurniture(c); if (!c.furn) shipExtras(c); }
     for (const st of W.structs.values()) if (st.ship) { const b = ships.get(st.ship); if (b && b.alive) placeFurn(st, b); }
     for (const c of W.chars.values()) { if (!c.deck) continue; const b = W.chars.get(c.deck.id);
@@ -997,10 +1001,10 @@ function start(opts = {}) {
     for (const b of ships.values()) { if (!b.alive || b.state !== 'active') continue; const R = S.BOATS[b.sp].len / 2 + 0.5, top = S.WL + S.boatDeckY(b.sp, 0);
       for (const c of charsNear(b.x, b.z, R)) { if (c.kind !== 'player' || !c.alive || c.state !== 'active' || c.deck || c.mount || c.climb || c.swim || c.carry || (c.noBoardT || 0) > W.clock) continue;
         if (b.owner && !sameSide(b.owner, c.name)) continue; let [lx, lz] = toLocal(b, c.x, c.z);
-        if (isGalleon(b) && c.y > c.gy + 0.2 && c.y > top - 1.3 && c.y < top + 1.2) {   // in the air beside or over a galleon: you catch the rail and swing aboard
+        if (isGalleon(b) && c.y > c.gy + 0.2 && c.y > top - 1.3 && c.y < top - 0.3 && c.vy < 2) {   // in the air beside or over a galleon: you catch the rail and swing aboard
           if (Math.abs(lz) > GAL.L + 0.6 || Math.abs(lx) > S.hullHalf(clamp(lz, -GAL.L + 0.5, GAL.L - 1.5)) + 0.9) continue; const sp = S.boatDeckSpot('galleon', 0, lx, lz, b.furn); if (!sp || Math.hypot(sp[0] - lx, sp[1] - lz) > 2.4) continue; lx = sp[0]; lz = sp[1]; }
-        else { if (c.vy > 0.5 || c.y > top + 0.45 || c.y < top - 0.3) continue; if (!S.boatDeckFree(b.sp, 0, lx, lz, 0.25, b.furn)) continue; }
-        deckBoard(c, b, 0, lx, lz); ev({ k: 'tp', id: c.id }); ev({ k: 'thud', x: r2(c.x), z: r2(c.z) }); } }
+        else { if (c.vy > 0.5 || c.y > top + 0.16 || c.y < top - 0.3) continue; if (!S.boatDeckFree(b.sp, 0, lx, lz, 0.25, b.furn)) continue; }
+        { const vx = c.vx, vz = c.vz; deckBoard(c, b, 0, lx, lz); c.vx = vx; c.vz = vz; c.shipAir = 0; } ev({ k: 'tp', id: c.id }); ev({ k: 'thud', x: r2(c.x), z: r2(c.z) }); } }
   }
   /* what you can do aboard: take the helm, go below or up, climb out or over the side */
   const helmOf = b => isGalleon(b) ? GAL.helm : [S.BOATS[b.sp].seats[0][0], S.BOATS[b.sp].seats[0][1] + 0.35];
@@ -1026,15 +1030,13 @@ function start(opts = {}) {
       if (land) { leaveDeck(c, land[0], land[1]); return c.msg(big ? 'You climb down off the ship.' : 'You step out of the boat.', 'info', 'boat'); }
       const [x, z] = toWorld(b, sd * (S.boatHalf(b.sp, D.lz) + 0.9), D.lz); leaveDeck(c, x, z); ev({ k: 'splash', x: r2(x), z: r2(z), big: 1 }); return; }
   }
-  /* Space aboard: a small boat you hop out of the way you are heading; a galleon you vault off at the rail */
+  /* Space aboard is a real jump from where you stand: straight up you come down on the deck again, moving you clear the side (or the gap to the next boat).
+     While you are in the air the ship still carries you along. */
   function deckJump(c, fx, fz) {
-    const D = c.deck, b = D && W.chars.get(D.id); if (!b || D.lvl !== 0 || c.state !== 'active' || c.sleep) return; const big = isGalleon(b);
-    let l = Math.hypot(fx, fz); if (l < 0.1) { fx = Math.sin(c.faceYaw); fz = Math.cos(c.faceYaw); l = 1; } fx /= l; fz /= l;
-    const s = Math.sin(b.yaw), co = Math.cos(b.yaw), lfx = fx * co - fz * s, lfz = fx * s + fz * co; let lx = D.lx, lz = D.lz, out = false;
-    for (let k = 0; k < (big ? 5 : 12) && !out; k++) { lx += lfx * 0.3; lz += lfz * 0.3; if (Math.abs(lx) > S.boatHalf(b.sp, lz) + 0.25 || Math.abs(lz) > S.BOATS[b.sp].len / 2 + 0.2) out = true; }
-    if (!out) return; lx += lfx * 0.55; lz += lfz * 0.55; const [x, z] = toWorld(b, lx, lz); if (freeAt(x, z) === null && S.waterDepth(x, z) < 0.3) return;
-    leaveDeck(c, x, z, 3.2); c.noBoardT = W.clock + 1.5; c.vx = fx * 2.5 + (b.vx || 0); c.vz = fz * 2.5 + (b.vz || 0);
+    const D = c.deck, b = D && W.chars.get(D.id); if (!b || D.lvl !== 0 || c.state !== 'active' || c.sleep || c.sta < 6) return;
+    c.spend(STA.jump); c.band = null; offDeckInAir(c, b, STA.jumpVel * (1 + ((c.mods && c.mods.jump) || 0)));
   }
+  function offDeckInAir(c, b, vy) { const vx = c.vx, vz = c.vz; leaveDeck(c, undefined, undefined, 0.01, true); c.vy = vy; c.vx = vx; c.vz = vz; c.onGround = false; c.shipAir = b.id; c.noBoardT = W.clock + 0.25; }
   /* boarding from outside: how far you are from the hull, and the deck spot nearest you */
   function hullDist(b, x, z) { const [lx, lz] = toLocal(b, x, z); if (lz > GAL.L || lz < -GAL.L) return Math.hypot(Math.max(0, Math.abs(lz) - GAL.L), Math.max(0, Math.abs(lx) - (lz > 0 ? 0 : 2.9))); return Math.max(0, Math.abs(lx) - S.hullHalf(lz)); }
   /* the galleon's boarding ladders hang amidships, one each side: [distance to the nearer foot, which side] */
@@ -3617,7 +3619,7 @@ function start(opts = {}) {
       case 'slam': { ev({ k: 'abil', id: c.id, a: 'slam', x: r2(c.x), z: r2(c.z), r: A.r }); W.fear.push({ x: c.x, z: c.z, r: 14, t: W.clock });
         for (const t of [...W.chars.values()]) { if (!foe(c, t) || t.sp && SPECIES[t.sp].boss) continue; const dx = t.x - c.x, dz = t.z - c.z, dd = Math.hypot(dx, dz); if (dd > A.r || dd < 0.01) continue; hurt(t, c, { src: 'melee', dmg: A.dmg, kind: 'blunt', dism: 0, knock: 4, dx: dx / dd, dz: dz / dd, seg: 'shinL' }); if (t.alive) knockDown(t, dx / dd, dz / dd, 6); } break; }
       case 'charge': c.dash = { t: 0, dur: 0.5, dx: fx, dz: fz, sp: 15, hit: new Set(), dmg: 14 }; c.c.st = 'idle'; ev({ k: 'abil', id: c.id, a: 'charge', dx: r2(fx), dz: r2(fz), sp: 15, dur: 0.5 }); break;
-      case 'leap': { if (c.y > c.gy + 0.05 || c.swim) { ok = false; break; } const vy = 15, air = 2 * vy / STA.grav; c.vy = vy; c.dash = { t: 0, dur: air, dx: fx, dz: fz, sp: 6.5 }; c.noFallUntil = W.clock + air + 1; ev({ k: 'abil', id: c.id, a: 'leap', dx: r2(fx), dz: r2(fz), sp: 6.5, dur: r2(air), vy }); break; }
+      case 'leap': { const dk = c.deck && c.deck.lvl === 0 ? W.chars.get(c.deck.id) : null; if (!dk && (c.deck || c.y > c.gy + 0.05 || c.swim)) { ok = false; break; } if (dk) offDeckInAir(c, dk, 0); const vy = 15, air = 2 * vy / STA.grav; c.vy = vy; c.dash = { t: 0, dur: air, dx: fx, dz: fz, sp: 6.5 }; c.noFallUntil = W.clock + air + 1; ev({ k: 'abil', id: c.id, a: 'leap', dx: r2(fx), dz: r2(fz), sp: 6.5, dur: r2(air), vy }); break; }
       case 'shed': c.bleed = 0; addFx(c, id, A.dur, A.mods); break;
       case 'stench': { ev({ k: 'abil', id: c.id, a: 'stench', x: r2(c.x), z: r2(c.z) }); for (const t of W.chars.values()) { if (!foe(c, t) || Math.hypot(t.x - c.x, t.z - c.z) > A.r) continue; t.fx = (t.fx || []).filter(f => f.id !== 'stench'); t.fx.push({ id: 'stench', until: W.clock + A.dur, mods: { weak: 0.25 } }); t.weakUntil = W.clock + A.dur; t.weakK = 0.25; if (t.c.st === 'windup' || t.c.st === 'idle') { t.c.st = 'stagger'; t.c.t = 0; t.c.dur = 0.6; } if (t.prog) recalc(t); if (t.ai && t.ai.onHit) t.ai.onHit(c); } break; }
       case 'bite': { const ad = Math.atan2(c.aimX - c.x, c.aimZ - c.z); if (Number.isFinite(ad) && Math.hypot(c.aimX - c.x, c.aimZ - c.z) > 0.3) c.yaw = c.faceYaw = ad; const t = frontChar(c, 1.6, 0.2);
@@ -3975,6 +3977,7 @@ function start(opts = {}) {
       case 'heal': if (c && c.alive) { c.hp = c.maxHp; c.missing.clear(); c.bleed = 0; if (c.state === 'down' || c.state === 'kd') { c.state = 'active'; c.youDirty = true; ev({ k: 'up', t: c.id }); } lookChanged(c); ev({ k: 'heal', id: c.id }); return out('Healed.'); } return out('You need to be alive.');
       case 'raid': { const names = RAID_LV.map(q => q.n.toLowerCase()), want = String(a0 || '').toLowerCase(); let i = names.indexOf(want); if (i < 0 && /^[1-5]$/.test(want)) i = +want - 1; if (want === 'off') { W.raidNext = 0; W.forceBlood = false; return out('Next night is an ordinary night again.'); } if (i < 0) return out('Usage: raid <' + names.join('|') + '|off>   sets how hard the raid on the next night is.');
         W.raidNext = i; W.forceBlood = true; const any = banners().length || FORTS.some(F => W.forts[F.id].owner); return out(`Next night: a ${RAID_LV[i].n.toLowerCase()} raid (${RAID_LV[i].waves} waves, about ${RAID_LV[i].k}x the numbers).` + (any ? '' : ' Nobody holds a settlement or a fort to be raided yet: the dead will only roam thicker.') + (isNight() ? ' It is night already, so it comes with the next nightfall.' : '')); }
+      case 'boats': { if (String(a0 || '').toLowerCase() !== 'clear') return out('Usage: boats clear (removes every boat and ship in the world, with what is aboard)'); let n = 0; for (const b of [...W.chars.values()]) { if (!isBoat(b)) continue; for (const c of W.chars.values()) { if (c.deck && c.deck.id === b.id) leaveDeck(c); if (c.mount === b.id) dismount(c, true); } if (b.key) for (const st of [...W.structs.values()]) if (st.ship === b.key) { W.structs.delete(st.id); ev({ k: 'sgone', id: st.id }); for (const [nm, id] of Object.entries(W.beds)) if (id === st.id) delete W.beds[nm]; } removeChar(b); n++; } for (const it of [...W.items.values()]) if (it.wreck) removeItem(it); return out(`Removed ${n} boat${n === 1 ? '' : 's'} and every wreck.`); }
       case 'weather': { const k = String(a0 || '').toLowerCase(); if (!S.WEATHERS.includes(k)) return out('Usage: weather <' + S.WEATHERS.join('|') + '>'); setWeather(k, 6); return out(`Weather: ${k} for the next six minutes.`); }
       case 'season': { const i = S.SEASONS.map(q => q.toLowerCase()).indexOf(String(a0 || '').toLowerCase()); if (i < 0) return out('Usage: season <spring|summer|autumn|winter>'); W.seasonOff = ((i - S.seasonOf(W.nightN || 0)) % 4 + 4) % 4; W.wxSeason = undefined; stepWeather(); sendTime(); return out(`It is ${S.SEASONS[i].toLowerCase()} now.`); }
       case 'bloodmoon': { if (W.blood) { endBlood(); return out('Blood moon ended.'); } W.forceBlood = true; if (isNight()) W.wasNightBM = false; else { W.time = 20.6; sendTime(); } return out('The blood moon rises.'); }
@@ -4204,7 +4207,10 @@ function start(opts = {}) {
         // over deep water you only start swimming once you come down to the surface: a leap or jump carries across
         const depth = S.waterDepth(c.x, c.z), wasSwim = c.swim, deep = depth > S.SWIM_DEPTH; c.swim = deep && c.alive && (wasSwim || c.state !== 'active' || c.y <= Math.max(S.terrainH(c.x, c.z), S.swimY(c.sp)) + 0.3);
         if (c.swim) { const top = S.swimY(c.sp);
-          if (c.kind === 'player') { const can = c.alive && c.state === 'active'; c.dive = S.diveStep(c.dive || 0, can ? ((c.inp && c.inp.dv) || 0) : 1, top - (S.terrainH(c.x, c.z) + 0.3), dt); } else c.dive = 0;   // swim down with crouch, up with jump; hurt or out cold, you float up
+          if (c.kind === 'player') { const can = c.alive && c.state === 'active'; let dv = can ? ((c.inp && c.inp.dv) || 0) : 1; if (S.DIVE.noDive[c.race] && dv < 0) dv = 0; c.dive = S.diveStep(c.dive || 0, dv, top - (S.terrainH(c.x, c.z) + 0.3), dt);
+            for (const b of charsNear(c.x, c.z, 16)) { if (!isBoat(b) || !b.alive) continue; const [lx, lz] = toLocal(b, c.x, c.z), B = S.BOATS[b.sp]; if (Math.abs(lz) > B.len / 2 + 0.3) continue; const px = S.hullPush(b.sp, lx, lz, c.dive);
+              if (px !== null) { const [wx, wz] = toWorld(b, px, lz); c.x = wx; c.z = wz; } else if (c.dive > 0 && Math.abs(lx) < S.boatHalf(b.sp, clamp(lz, -B.len / 2 + 0.05, B.len / 2 - 0.05)) + 0.3) c.dive = Math.max(c.dive, (B.draft || 0.4) + 0.55); }   // a hull is solid at the surface; under its keel you cannot come up
+          } else c.dive = 0;   // swim down with crouch, up with jump; hurt or out cold, you float up
           c.gy = top - (c.dive || 0); c.y = c.gy; c.vy = 0; c.onGround = false; if (!wasSwim) { ev({ k: 'splash', x: r2(c.x), z: r2(c.z), big: 1 }); c.c.st = 'idle'; c.drawing = false; c.band = null; c.roll = null; } }
         else {
           const sc = standCands(c.x, c.z); c.gy = S.supportAt(c.x, c.z, c.y, sc); if (deep) c.gy = Math.max(c.gy, S.swimY(c.sp)); const y0v = c.y;
@@ -4215,7 +4221,7 @@ function start(opts = {}) {
         }
         if (!c.swim) c.dive = 0;
         if (c.kind === 'player' && c.alive) {   // breath: it runs out with your head under and comes back in the air; out of breath, you drown
-          const gills = (S.RACES[c.race] && S.RACES[c.race].swim) || fxFlag(c, 'tide'), mx = gills ? S.DIVE.gills : S.DIVE.breath; if (c.breath == null || c.breath > mx) c.breath = mx; const under = c.swim && (c.dive || 0) > S.DIVE.head, b0 = Math.ceil(c.breath);
+          const mx0 = S.breathOf(c.race, fxFlag(c, 'tide')), mx = isFinite(mx0) ? mx0 : 999; if (c.breath == null || c.breath > mx) c.breath = mx; const under = isFinite(mx0) && c.swim && (c.dive || 0) > S.DIVE.head, b0 = Math.ceil(c.breath);
           if (under) { c.breath = Math.max(0, c.breath - dt); if (c.breath <= 0) { c.drownB = (c.drownB || 0) + dt; if (c.drownB > 1) { c.drownB = 0; hurt(c, null, { dmg: S.DIVE.hurt, kind: 'blunt', dism: 0, knock: 0, dx: 0, dz: 0, seg: 'torso', drown: 1 }); c.msg('You are drowning! Swim up (Space).', 'bad', 'drown'); } } }
           else c.breath = Math.min(mx, c.breath + mx / S.DIVE.back * dt);
           if (Math.ceil(c.breath) !== b0 && (Math.ceil(c.breath) % 5 === 0 || c.breath <= 0 || c.breath >= mx)) c.youDirty = true; }
@@ -4311,7 +4317,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); running = false; clearTimeout(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { try { gcObs && gcObs.disconnect(); loopMon && loopMon.disable(); } catch (e) { } running = false; clearTimeout(loop); for (const cl of clients) { try { stashProfile(cl); if (cl.joined) saveCompanions(cl.name); } catch (e) { } } save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
+  return { stop, port, world: W, save, _debug: { deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 
 module.exports = { start, VERSION };

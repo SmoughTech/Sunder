@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 59;
+  const PROTOCOL = 60;
   const INV_SIZE = 24;
   const HALF = 500;           // the mainland is 1000 x 1000 m
   const SEA = 1000, ZMAX = HALF + SEA;   // the southern sea runs from the mainland's south coast (z = 500) to z = 1500
@@ -41,7 +41,8 @@
     { id: 'badlands', name: 'Redscar', ground: 0xb07a4a, ground2: 0xc28e58, trees: { oak: 0.6, pine: 0.4 }, dens: 0.1, rocks: 1.6, grass: 0.15 },
     { id: 'ash', name: 'Cinderwaste', ground: 0x3e3a38, ground2: 0x524440, trees: { pine: 1 }, dens: 0.05, rocks: 1.5, grass: 0 },
     { id: 'isle', name: 'The Saltisles', ground: 0x8aa24e, ground2: 0x9aac5a, trees: { oak: 0.45, birch: 0.55 }, dens: 0.7, rocks: 0.7, grass: 0.9 },
-    { id: 'sea', name: 'The Shattered Sea', ground: 0xb8a878, ground2: 0xa89868, trees: {}, dens: 0, rocks: 0, grass: 0 }
+    { id: 'sea', name: 'The Shattered Sea', ground: 0xb8a878, ground2: 0xa89868, trees: {}, dens: 0, rocks: 0, grass: 0 },
+    { id: 'fae', name: 'The Fae Isle', ground: 0x4a7c86, ground2: 0x6a5c9c, trees: {}, dens: 0, rocks: 0.6, grass: 1.3 }
   ];
   const BIOME_ID = {}; BIOMES.forEach((b, i) => BIOME_ID[b.id] = i);
   const ASH_C = { x: 440, z: -440 };
@@ -143,7 +144,7 @@
   }
   const _cl = [0, 0, 0, 0, 0];
   /* which biome a point is in (index into BIOMES); climate() gives the smooth fields behind it */
-  function biomeAt(x, z) { if (!TERR) return 0; if (z > HALF + 24 && x <= DUN.x) return terrainH(x, z) > WL - 0.2 ? BIOME_ID.isle : BIOME_ID.sea; return biomeOf(climateAt(TERR, x, z, _cl)); }
+  function biomeAt(x, z) { if (!TERR) return 0; if (z > HALF + 24 && x <= DUN.x) { const F = TERR.faeI || (TERR.faeI = (TERR.isles || []).find(i => i.kind === 'fae') || { x: 1e9, z: 1e9, r: 0 }); if ((x - F.x) ** 2 + (z - F.z) ** 2 < (F.r * 1.35) ** 2) return terrainH(x, z) > WL - 0.2 ? BIOME_ID.fae : BIOME_ID.sea; return terrainH(x, z) > WL - 0.2 ? BIOME_ID.isle : BIOME_ID.sea; } return biomeOf(climateAt(TERR, x, z, _cl)); }
   function climate(x, z, out) { return TERR ? climateAt(TERR, x, z, out || [0, 0, 0, 0, 0]) : [0, 0, 0, 0, 1]; }
   function setTerrain(T) { TERR = T; }
   /* dungeons live far east of the map, on a flat stone floor */
@@ -285,6 +286,7 @@
     smoked_venison: { name: 'Smoked Venison', stack: 10, kind: 'food', food: 28, buff: { hp: 0.4, sta: 0.15, t: 600 } },
     fishing_rod: { name: 'Fishing Rod', slot: 'main', stack: 1, kind: 'tool' },
     cooked_fish: { name: 'Grilled Fish', stack: 10, kind: 'food', food: 16, buff: { hp: 0.3, t: 180 } }, fish_steak: { name: 'Fish Steak', stack: 10, kind: 'food', food: 26, buff: { hp: 0.5, t: 180 } }, smoked_fish: { name: 'Smoked Fish', stack: 10, kind: 'food', food: 22, buff: { hp: 0.3, sta: 0.15, t: 600 } },
+    fae_crystal: { name: 'Fae Crystal', stack: 30, kind: 'res' }, moonbloom: { name: 'Moonbloom', stack: 20, kind: 'res' }, glowcap: { name: 'Glowcap', stack: 20, kind: 'food', food: 5, buff: { sta: 0.25, t: 120 } }, heartwood: { name: 'Ancient Heartwood', stack: 5, kind: 'res', trophy: true },
     jerky: { name: 'Jerky', stack: 10, kind: 'food', food: 20, buff: { sta: 0.2, t: 600 } },
     dried_mushroom: { name: 'Dried Mushrooms', stack: 10, kind: 'food', food: 10, buff: { hp: 0.2, t: 420 } },
     cauldron: { name: 'Cauldron', stack: 1, kind: 'res' },
@@ -360,6 +362,7 @@
   /* ore in boulders: how hard a pick has to be to get it out, its colour on the rock, and what a furnace makes of it */
   const ORES = {
     flint: { name: 'Flint', item: 'flint', hard: 1, col: 0x4a4a52 },
+    crystal: { name: 'Fae Crystal', item: 'fae_crystal', hard: 1, col: 0xa070ff },
     copper: { name: 'Copper', item: 'copper_ore', hard: 1, col: 0xc0703a, bar: 'copper_bar', t: 30 },
     tin: { name: 'Tin', item: 'tin_ore', hard: 1, col: 0xc8ccd0, bar: 'tin_bar', t: 30 },
     coal: { name: 'Coal', item: 'coal', hard: 1, col: 0x26262a },
@@ -375,7 +378,7 @@
   const BIOME_ORES = {
     meadow: { copper: 6, tin: 3, flint: 4, coal: 2 }, plains: { copper: 5, tin: 3, flint: 5, coal: 2, iron: 1 }, forest: { copper: 3, tin: 2, coal: 4, iron: 3 },
     swamp: { iron: 5, tin: 3, coal: 3 }, taiga: { iron: 5, coal: 3, titanium: 1.5, copper: 1 }, snow: { iron: 3, mythril: 2.5, titanium: 2.5 },
-    badlands: { copper: 4, iron: 4, flint: 3, titanium: 2, coal: 2 }, ash: { magmite: 3, obsidian: 4, iron: 1 }, isle: { copper: 3, tin: 4, iron: 2, coal: 2 }, sea: { tin: 1 }
+    badlands: { copper: 4, iron: 4, flint: 3, titanium: 2, coal: 2 }, ash: { magmite: 3, obsidian: 4, iron: 1 }, isle: { copper: 3, tin: 4, iron: 2, coal: 2 }, sea: { tin: 1 }, fae: { crystal: 8, tin: 1 }
   };
   /* metal tiers for tools and swords: k scales damage against iron, mine is how hard an ore the pick can break, chop how fast the axe cuts */
   const METALS = {
@@ -609,6 +612,8 @@
     potion_ward: { name: 'Potion of Spirit Ward', t: 300, mods: {}, flag: 'ward', col: 0xd8ecff, desc: 'Ghosts, spectres and wraiths hit you for half damage, and your blows land on them in full.', needs: { essence_i3: 1, dried_mushroom: 2, bucket_water: 1 } },
     potion_might: { name: 'Draught of Might', t: 180, mods: { melee: 0.25, knock: 0.3 }, col: 0xc03a2a, needs: { essence_c3: 1, venison: 1, bucket_water: 1 } },
     potion_vigor: { name: 'Elixir of Vigor', t: 600, mods: { hp: 30, heal: 0.5, sta: 0.2 }, col: 0x3ad060, needs: { essence_c4: 1, essence_i4: 1, mushroom: 2, berries: 2, bucket_water: 1 } },
+    potion_moonbloom: { name: 'Moonbloom Elixir', t: 600, mods: { hp: 40, heal: 0.8 }, col: 0xc8b8ff, desc: 'Brewed from the flowers of the Fae Isle: much more health, and it comes back fast.', needs: { moonbloom: 2, fae_crystal: 1, bucket_water: 1 } },
+    potion_fleet: { name: 'Fae Fleetfoot', t: 240, mods: { speed: 0.3, sprint: 0.4, sta: 0.4 }, col: 0x7ae8d0, desc: 'Light on your feet for four minutes.', needs: { glowcap: 2, fae_crystal: 1, bucket_water: 1 } },
     potion_undeath: { name: 'Draught of Undeath', t: 900, mods: {}, flag: 'undeath', col: 0x7a2a9a, desc: 'Once, a blow that would kill you leaves you standing at a third of your health.', needs: { essence_c5: 1, essence_i5: 1, bucket_water: 1 } }
   };
   for (const id in POTIONS) { const P = POTIONS[id]; ITEMS[id] = { name: P.name, stack: 5, kind: 'food', food: 0, potion: 1 }; POT[id] = { name: P.name, needs: P.needs, t: 45, n: 1 }; }
@@ -625,6 +630,8 @@
     berry: { name: 'Berry bush', verb: 'Pick berries', give: 'berries', n: [2, 4], regrow: 240 },
     fiber: { name: 'Fiber grass', verb: 'Gather fiber', give: 'fiber', n: [2, 3], regrow: 180, seed: ['wheat_seed', 0.15] },
     mushroom: { name: 'Mushroom', verb: 'Pick mushroom', give: 'mushroom', n: [1, 2], regrow: 300 },
+    moonbloom: { name: 'Moonbloom', verb: 'Pick the moonbloom', give: 'moonbloom', n: [1, 2], regrow: 600 },
+    glowcap: { name: 'Glowcaps', verb: 'Pick glowcaps', give: 'glowcap', n: [1, 3], regrow: 400 },
     carrot: { name: 'Wild carrot', verb: 'Pull carrot', give: 'carrot', n: [1, 2], regrow: 360, seed: ['carrot_seed', 0.45] },
     onion: { name: 'Wild onion', verb: 'Pull onion', give: 'onion', n: [1, 2], regrow: 360, seed: ['onion_seed', 0.45] }
   };
@@ -813,12 +820,17 @@
   /* bosses guard camps around the map */
   Object.assign(SPECIES, {
     minotaur: { name: 'Minotaur', boss: true, hp: 650, r: 0.75, h: 2.7, walk: 1.6, run: 5.6, dmg: [22, 32], reach: 2.2, drop: 'minotaur_horn' },
+    treant: { name: 'The Elder Treant', boss: true, hp: 1500, r: 1.15, h: 5.2, walk: 1.2, run: 3.4, dmg: [34, 48], reach: 3.2, drop: 'heartwood' },
+    sporeling: { name: 'Sporeling', hp: 75, r: 0.4, h: 1.2, walk: 1.0, run: 3.6, flee: 0, fae: true, aggroR: 10, dmg: [7, 11], reach: 1.0, spores: { r: 3.4, cd: 9, t: 4, slow: 0.55 }, wild: 0 },
+    giant_toad: { name: 'Giant Toad', hp: 280, r: 0.95, h: 1.5, walk: 1.3, run: 5.2, flee: 0, fae: true, aggroR: 11, dmg: [10, 16], reach: 1.8, swallow: { t: 2.6, dps: 7 }, wild: 0 },
+    wisp: { name: 'Mana Wisp', hp: 50, r: 0.3, h: 0.6, walk: 1.8, run: 5.0, flee: 0, fae: true, fly: 1.6, aggroR: 12, drain: { r: 7, mana: 9, hp: 2 }, wild: 0 },
     giant: { name: 'Hill Giant', boss: true, hp: 950, r: 1.0, h: 4.4, walk: 1.5, run: 4.2, dmg: [30, 42], reach: 3.0, drop: 'giant_tooth' },
     eye: { name: 'The Watching Eye', boss: true, hp: 520, r: 0.9, h: 3.4, walk: 1.4, run: 3.6, dmg: [0, 0], reach: 0, fly: true, drop: 'eye_lens' },
     centaur: { name: 'Centaur Warlord', boss: true, hp: 720, r: 0.65, h: 2.6, walk: 2.0, run: 8.4, dmg: [24, 34], reach: 2.2, drop: 'centaur_hoof' }
   });
   /* camps: weaker guards leashed around a chest, and the boss that holds its key */
   const CAMPS = {
+    fae: { name: 'The Fae Grove', boss: 'treant', mobs: ['sporeling', 'sporeling', 'sporeling', 'giant_toad', 'wisp', 'wisp'], drop: 'heartwood', only: true, sea: true },
     pirate: { name: 'Pirate Fortress', boss: 'pirate_captain', mobs: ['pirate', 'pirate', 'pirate', 'pirate_gunner'], drop: 'tricorne', only: true, sea: true },
     knight: { name: 'Black Knight\'s camp', boss: 'black_knight', mobs: ['bandit', 'bandit', 'bandit', 'archer'], drop: 'knight_sigil', near: true },
     minotaur: { name: 'Minotaur\'s lair', boss: 'minotaur', mobs: ['bandit', 'bandit', 'bandit', 'bandit'] },
@@ -829,6 +841,7 @@
   /* each boss's moves: rings on the ground that fill in before they hit, and volleys of projectiles */
   const BOSS_MOVES = {
     black_knight: [{ k: 'slam', r: 3.4, t: 1.4, dmg: 26, cd: 9 }],
+    treant: [{ k: 'rings', n: 5, r: 2.4, t: 1.6, dmg: 30, cd: 9 }, { k: 'slam', r: 4.4, t: 1.4, dmg: 34, cd: 10 }, { k: 'summon', kind: 'sporeling', n: 3, t: 1.2, cd: 20 }],
     pirate_captain: [{ k: 'volley', proj: 'ball', n: 2, speed: 45, dmg: 28, spread: 0.07, cd: 6 }, { k: 'slam', r: 3.2, t: 1.1, dmg: 24, cd: 8 }, { k: 'summon', kind: 'pirate', n: 2, t: 1.0, cd: 22 }],
     warden: [{ k: 'slam', r: 3.8, t: 1.3, dmg: 24, cd: 8 }, { k: 'charge', t: 0.65, speed: 13, dur: 1.0, dmg: 24, cd: 11 }, { k: 'rings', n: 4, r: 2.4, t: 1.6, dmg: 26, cd: 13 }],
     warden1: [{ k: 'slam', r: 3.8, t: 1.3, dmg: 22, cd: 8 }, { k: 'charge', t: 0.65, speed: 13, dur: 1.0, dmg: 22, cd: 11 }, { k: 'summon', kind: 'zombie', n: 3, t: 1.2, cd: 22 }],
@@ -846,6 +859,17 @@
   /* each camp sits in the middle of a hex of its own (that hex has no watchtower and can't be built on), on dry ground well back from any water, and camps keep their distance */
   /* the pirate fortress on its island: a square stone fort with a gun tower at each corner, a gate toward the mainland,
      a vault at the back for the treasure, and a pier down to deep water with the pirates' ship moored alongside */
+  const FAE = {};
+  function faeIsle(seed) {
+    if (FAE[seed] !== undefined) return FAE[seed]; const I = genIsles(seed).find(i => i.kind === 'fae'); if (!I) return (FAE[seed] = null);
+    const R = rng((seed ^ 0xfae1) >>> 0), shrooms = [], crystals = [], plants = [], land = (x, z, m) => isleH(I, x, z, seed) > WL + (m || 0.6), grove = [I.x, I.z];
+    for (let k = 0; k < 400 && shrooms.length < 26; k++) { const a = R() * 6.283, d = Math.sqrt(R()) * I.r * 0.95, x = I.x + Math.cos(a) * d, z = I.z + Math.sin(a) * d; if (!land(x, z, 0.8) || Math.hypot(x - grove[0], z - grove[1]) < 12 || shrooms.some(q => Math.hypot(q[0] - x, q[1] - z) < 6)) continue; shrooms.push([+x.toFixed(2), +z.toFixed(2), +(3 + R() * 5).toFixed(2), +(0.25 + R() * 0.25).toFixed(2), Math.floor(R() * 3)]); }
+    for (let k = 0; k < 300 && crystals.length < 18; k++) { const a = R() * 6.283, d = Math.sqrt(R()) * I.r, x = I.x + Math.cos(a) * d, z = I.z + Math.sin(a) * d; if (!land(x, z, 0.5) || Math.hypot(x - grove[0], z - grove[1]) < 9 || shrooms.some(q => Math.hypot(q[0] - x, q[1] - z) < 3) || crystals.some(q => Math.hypot(q[0] - x, q[1] - z) < 5)) continue; crystals.push([+x.toFixed(2), +z.toFixed(2), +(0.7 + R() * 1.4).toFixed(2), +(R() * 6.28).toFixed(2)]); }
+    for (let k = 0; k < 300 && plants.length < 40; k++) { const a = R() * 6.283, d = Math.sqrt(R()) * I.r, x = I.x + Math.cos(a) * d, z = I.z + Math.sin(a) * d; if (!land(x, z, 0.4) || shrooms.some(q => Math.hypot(q[0] - x, q[1] - z) < 1.5)) continue; plants.push({ type: R() < 0.45 ? 'moonbloom' : 'glowcap', x: +x.toFixed(2), z: +z.toFixed(2) }); }
+    const stones = []; for (let k = 0; k < 9; k++) { const a = k / 9 * 6.283; stones.push([+(grove[0] + Math.cos(a) * 8).toFixed(2), +(grove[1] + Math.sin(a) * 8).toFixed(2), +(a + Math.PI / 2).toFixed(2)]); }
+    const boxes = shrooms.map(([x, z, , r]) => ({ x0: x - r - 0.1, x1: x + r + 0.1, z0: z - r - 0.1, z1: z + r + 0.1, h: 10, y0: isleH(I, x, z, seed) - 0.5, kind: 'stem' })).concat(stones.map(([x, z]) => ({ x0: x - 0.45, x1: x + 0.45, z0: z - 0.45, z1: z + 0.45, h: 3.2, y0: isleH(I, x, z, seed) - 0.4, kind: 'stone' })));
+    return (FAE[seed] = { x: I.x, z: I.z, r: I.r, isle: I.id, grove, shrooms, crystals, plants, stones, boxes });
+  }
   const PF = {};
   function pirateFort(seed) {
     if (PF[seed] !== undefined) return PF[seed]; const I = genIsles(seed).find(i => i.kind === 'pirate'); if (!I) return (PF[seed] = null);
@@ -873,6 +897,7 @@
         if (out.some(p => p.key === c.key || Math.hypot(p.x - c.x, p.z - c.z) < (p.type === type ? (type === 'knight' ? 200 : 160) : 110))) continue; if (!dryAround(c.x, c.z)) continue;
         out.push({ id: out.length + 1, type, key: c.key, x: +c.x.toFixed(1), z: +c.z.toFixed(1), tier: tierAt(c.x, c.z) }); made++; } }
     { const F = pirateFort(seed); if (F) out.push({ id: out.length + 1, type: 'pirate', key: hexKeyAt(F.x, F.z), x: F.x, z: F.z, tier: Math.max(4, tierAt(F.x, F.z)), chest: F.chest }); }
+    { const F = faeIsle(seed); if (F) out.push({ id: out.length + 1, type: 'fae', key: hexKeyAt(F.grove[0], F.grove[1]), x: F.grove[0], z: F.grove[1], tier: Math.max(4, tierAt(F.x, F.z)) }); }
     return out;
   }
   const HORSE = { walk: 3.3, gallop: 8.6, back: -1.2, turn: 2.9, acc: 5, dec: 7, saddle: 1.12 };
@@ -1714,7 +1739,7 @@
   /* ability slots: Z, then the race's two (X, T), then Y and U once Discipline stars open them; Z, Y and U hold skills from your stars */
   function abilSlots(p) { const r = RACES[(p && p.race) || 'human'] || RACES.human, sl = (p && p.slots) || []; const n = p ? starState(p).slots : 1; return [sl[0] || null, r.abil[0] || null, r.abil[1] || null, n > 1 ? sl[1] || null : null, n > 2 ? sl[2] || null : null]; }
   const DOCK = { len: 8, top: WL + 0.62, base: WL - 2.5 };
-  const SHARED = { WAVES, waveSwell, waveH, pirateFort, GALLEON, hullHalf, deckFree, SEA_BARREL, SEA_REMAINS, FISH, FISHING, BOATS, boatStep, boatFits, DOCK, genSea, SEA, ZMAX, inWorld, clampWX, clampWZ, seabed, PREFABS, prefabPlan, prefabFrame, prefabLevel, LIGHTS, BREED, PENS, PEN_MEAT, quarterTurn, penBoxes, penYardPt, animalTitle, youngScale, GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, starAttrs, VENDOR_GOODS, PEDDLE, metalText, METAL_ARMOR, metalArmor, METAL_ARMS, metalArm, isKnife, UPKEEP_GOLD, UPKEEP_DECAY, upkeepPay, upkeepHours, UPKEEP_SEC, UPKEEP_STASH, STASH_ITEMS, stashCap, TOWERS, towerRot, towerLadder, towerBoxes, floorTopAt, PAL, palPath, palEnds, palAttach, edgeFloors, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { faeIsle, WAVES, waveSwell, waveH, pirateFort, GALLEON, hullHalf, deckFree, SEA_BARREL, SEA_REMAINS, FISH, FISHING, BOATS, boatStep, boatFits, DOCK, genSea, SEA, ZMAX, inWorld, clampWX, clampWZ, seabed, PREFABS, prefabPlan, prefabFrame, prefabLevel, LIGHTS, BREED, PENS, PEN_MEAT, quarterTurn, penBoxes, penYardPt, animalTitle, youngScale, GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, starAttrs, VENDOR_GOODS, PEDDLE, metalText, METAL_ARMOR, metalArmor, METAL_ARMS, metalArm, isKnife, UPKEEP_GOLD, UPKEEP_DECAY, upkeepPay, upkeepHours, UPKEEP_SEC, UPKEEP_STASH, STASH_ITEMS, stashCap, TOWERS, towerRot, towerLadder, towerBoxes, floorTopAt, PAL, palPath, palEnds, palAttach, edgeFloors, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

@@ -875,6 +875,10 @@ defItem('shark_meat', { name: 'Raw Shark', slot: null, cat: 'Food', food: 4, des
 defItem('shark_steak', { name: 'Shark Steak', slot: null, cat: 'Food', food: 24, desc: 'Firm and filling. Restores health.' });
 defItem('whale_meat', { name: 'Raw Whale Meat', slot: null, cat: 'Food', food: 5, desc: 'Dark and rich. Cook it, or smoke it into jerky.' });
 defItem('whale_steak', { name: 'Whale Steak', slot: null, cat: 'Food', food: 30, desc: 'Restores health and stamina.' });
+defItem('fae_crystal', { name: 'Fae Crystal', slot: null, cat: 'Resource', desc: 'A violet crystal that hums faintly. Mined on the Fae Isle, or taken from wisps. Brewed into fae potions.' });
+defItem('moonbloom', { name: 'Moonbloom', slot: null, cat: 'Herb', desc: 'A pale flower that glows at night. Grows only on the Fae Isle. Brew it into a Moonbloom Elixir.' });
+defItem('glowcap', { name: 'Glowcap', slot: null, cat: 'Food', food: 5, desc: 'A softly glowing mushroom. Eat it for a burst of stamina, or brew it into Fae Fleetfoot.' });
+defItem('heartwood', { name: 'Ancient Heartwood', slot: null, cat: 'Trophy', desc: 'The living heart of the Elder Treant, still warm.' });
 defItem('cooked_fish', { name: 'Grilled Fish', slot: null, cat: 'Food', food: 16, desc: 'A small fish cooked over the fire. Restores some health.' });
 defItem('fish_steak', { name: 'Fish Steak', slot: null, cat: 'Food', food: 26, desc: 'A thick cut from a big fish, cooked. Restores health.' });
 defItem('smoked_fish', { name: 'Smoked Fish', slot: null, cat: 'Food', food: 22, desc: 'Smoked on a rack. Keeps well, and keeps your stamina up.' });
@@ -1188,6 +1192,10 @@ function resourceModel(id) {
   else if (id === 'fiber') { for (let i = 0; i < 7; i++) { const b = mk(cyl(0.006, 0.008, 0.45, 4), mat(0xb8a868)); b.rotation.z = Math.PI / 2 + rand(-0.15, 0.15); b.position.set(0, (i % 3) * 0.012, (i - 3) * 0.008); g.add(b); } { const tie = mk(cyl(0.03, 0.03, 0.03, 6), mat(0x6a5a3a)); tie.rotation.z = Math.PI / 2; g.add(tie); } }
   else if (id === 'plank' || id.startsWith('plank_')) { const W0 = SHARED.WOODS[id.slice(6)] || SHARED.WOODS.oak; const p = mk(box(0.9, 0.04, 0.16), mat(W0.wood, { rough: 1 })); p.position.y = 0.02; g.add(p); const p2 = mk(box(0.9, 0.04, 0.16), mat(new THREE.Color(W0.wood).multiplyScalar(0.9).getHex(), { rough: 1 })); p2.position.set(0.04, 0.06, 0.03); p2.rotation.y = 0.08; g.add(p2); }
   else if (id.startsWith('carcass_')) { g.add(carcassModel(id.slice(8))); }
+  else if (id === 'fae_crystal') { const m = mat(0xb890ff, { emissive: 0x4a2aa0, rough: 0.2 }); for (let i = 0; i < 3; i++) { const c = mk(cone(0.03 + i * 0.006, 0.14 - i * 0.02, 5), m, (i - 1) * 0.035, 0.06, (i % 2) * 0.02); c.rotation.z = (i - 1) * 0.35; g.add(c); } }
+  else if (id === 'moonbloom') { g.add(mk(cyl(0.006, 0.006, 0.14, 4), mat(0x3a7a5a), 0, 0.02, 0).rotateZ(Math.PI / 2)); for (let i = 0; i < 5; i++) { const p = mk(sph(0.03, 6), mat(0xe0d4ff, { emissive: 0x6a4ac0 }), 0.08 + Math.cos(i * 1.256) * 0.025, 0.02, Math.sin(i * 1.256) * 0.025); p.scale.y = 0.4; g.add(p); } }
+  else if (id === 'glowcap') { g.add(mk(cyl(0.012, 0.015, 0.06, 5), mat(0xd8e0e0), 0, 0.03, 0)); const c = mk(sph(0.04, 8), mat(0x6af0e0, { emissive: 0x20a8b0 }), 0, 0.06, 0); c.scale.y = 0.55; g.add(c); }
+  else if (id === 'heartwood') { const m = mat(0x6a4a2a, { rough: 1 }); const b = mk(cyl(0.09, 0.11, 0.22, 8), m, 0, 0.11, 0); g.add(b); g.add(mk(sph(0.05, 8), mat(0x9aff8a, { emissive: 0x3a9a2a }), 0, 0.12, 0.08)); }
   else if (id === 'sea_barrel') { const wd = mat(0x7a5634, { rough: 0.9 }), ir = mat(0x3a3a3e, { metal: 0.5 }); const b = mk(cyl(0.3, 0.3, 0.8, 12), wd, 0, 0, 0); b.rotation.z = Math.PI / 2; b.scale.set(1, 1, 1); g.add(b); const mid = mk(sph(0.34, 12), wd, 0, 0, 0); mid.scale.set(1.15, 0.95, 0.95); g.add(mid); for (const x of [-0.3, 0, 0.3]) { const h = mk(cyl(0.335 + (x ? -0.02 : 0.03), 0.335 + (x ? -0.02 : 0.03), 0.04, 12, true), ir, x, 0, 0); h.rotation.z = Math.PI / 2; g.add(h); } g.rotation.y = 0.4; }
   else if (id === 'sea_remains') { const m = mat(0xa83a38, { rough: 0.7 }), w = mat(0xe8e0d0); for (let i = 0; i < 4; i++) { const b = mk(sph(0.14, 8), i % 2 ? m : mat(0x8a3030), (i - 1.5) * 0.18, 0.02, (i % 2) * 0.15 - 0.07); b.scale.set(1.3, 0.45, 1); g.add(b); } g.add(mk(cyl(0.02, 0.02, 0.5, 5), w, 0, 0.06, 0).rotateZ(Math.PI / 2)); }
   else if (id === 'driftwood') { const m = mat(0xb8ac98, { rough: 1 }); const l = mk(cyl(0.07, 0.09, 0.9, 7), m); l.rotation.z = Math.PI / 2; l.rotation.y = 0.2; g.add(l); const br = mk(cyl(0.025, 0.035, 0.35, 5), m, 0.15, 0.05, 0.1); br.rotation.set(0.9, 0, 0.6); g.add(br); }
@@ -2551,6 +2559,9 @@ const BEAST_DEF = {
   elk: { len: 1.55, bw: 0.26, bh: 0.33, back: 1.45, hipH: 1.28, legT: 0.08, legB: 0.045, uLeg: 0.66, lLeg: 0.7, neckL: 0.72, neckA: 1.0, neckR: 0.11, headL: 0.44, headR: 0.1, ear: [0.045, 0.15], tail: 'short', tailL: 0.12, cols: [0x6a4a30, 0x5a3e28, 0x7a5636], belly: 0xc8b090, hoof: 0x2a2420, antlers: true, stride: 1.9, lift: 0.14 },
   goat: { len: 0.72, bw: 0.14, bh: 0.18, back: 0.72, hipH: 0.64, legT: 0.045, legB: 0.026, uLeg: 0.32, lLeg: 0.34, neckL: 0.3, neckA: 1.0, neckR: 0.06, headL: 0.2, headR: 0.06, ear: [0.03, 0.07], tail: 'short', tailL: 0.08, cols: [0xe8e4dc, 0xc8c0b4, 0x9a8a78, 0x6a5a4a], belly: 0xf0ece4, hoof: 0x2a2420, stride: 1.1, lift: 0.1 },
   lurker: { pred: 1, len: 1.7, bw: 0.25, bh: 0.15, back: 0.42, hipH: 0.4, legT: 0.07, legB: 0.05, uLeg: 0.16, lLeg: 0.18, neckL: 0.15, neckA: 0.05, neckR: 0.13, headL: 0.6, headR: 0.14, ear: [0.001, 0.001], tail: 'thin', tailL: 1.3, cols: [0x4a5a32, 0x3a4a2a, 0x5a6a3a], belly: 0x8a8a5a, hoof: 0x2a3020, paw: true, stride: 0.9, lift: 0.05 },
+  sporeling: { fae: true, cols: [0x8a5ab0, 0xb04a7a, 0x4a8aa0], stride: 0.5, back: 0, bh: 0, bw: 0.3 },
+  giant_toad: { fae: true, cols: [0x5a7a3a, 0x6a6a2a, 0x4a6a5a], stride: 1.2, back: 0, bh: 0, bw: 0.9 },
+  wisp: { fae: true, cols: [0x9ad8ff, 0xc8a0ff, 0x8affd0], stride: 1, back: 0, bh: 0, bw: 0.2 },
   shark: { sea: true, cols: [0x5a6670, 0x56626e, 0x606a72], stride: 1, back: 0, bh: 0, bw: 0.4 },
   whale: { sea: true, cols: [0x2e3a48, 0x343e4a], stride: 1, back: 0, bh: 0, bw: 1.5 },
   leviathan: { sea: true, cols: [0x1e4a4a], stride: 1, back: 0, bh: 0, bw: 1.2 },
@@ -2593,6 +2604,7 @@ class Beast {
     const add = (geo, mt) => { const x = new THREE.Mesh(geo, mt); x.castShadow = true; g.add(x); return x; };
     if (D.boat) { this.boatParts = boatModel(g, this.sp, c => this.M(c), col); return; }
     if (D.sea) { this.seaParts = seaModel(g, this.sp, c => this.M(c), col); return; }
+    if (D.fae) { this.faeParts = faeModel(g, this.sp, c => this.M(c), col); return; }
     if (D.bird) {
       this.body = add(new THREE.SphereGeometry(1, 10, 8), m); this.body.scale.set(0.12, 0.12, 0.16);
       this.headM = add(new THREE.SphereGeometry(0.058, 8, 6), m); this.beak = add(new THREE.ConeGeometry(0.018, 0.05, 5), this.M(0xe0a030)); this.comb = add(new THREE.BoxGeometry(0.012, 0.045, 0.06), this.M(D.comb));
@@ -2707,6 +2719,15 @@ class Beast {
     this.y = 0; const h = L / 2; this._head = (this._head || new V3()).set(0, 0.3, h * 0.85); this._neck = (this._neck || new V3()).set(0, 0.3, h * 0.5); this._sh = (this._sh || new V3()).set(0, 0.2, h * 0.3); this._hp = (this._hp || new V3()).set(0, 0.2, -h * 0.3); this._fl = (this._fl || new V3()).set(0, 0, h * 0.4); this._hl = (this._hl || new V3()).set(0, 0, -h * 0.4);
     if (!this.body) this.body = { position: new V3(0, 0.2, 0) }; this.syncJ();
   }
+  /* the fae creatures: a waddling mushroom man, a squat toad that hops when it moves, a bobbing ball of light */
+  poseFae(sp, dt) {
+    const P = this.faeParts, g = this.root, t = G.time + (this.seed % 100), dead = this.state === 'dead', bite = this.bite >= 0 ? Math.sin(Math.min(1, this.bite / 0.45) * Math.PI) : 0; this.ph = (this.ph || 0) + (dt || 0.016) * (2 + sp * 3);
+    if (this.sp === 'sporeling') { g.rotation.set(dead ? -Math.PI / 2 * Math.min(1, (this.deadT || 0) * 2) : Math.sin(this.ph * 2) * 0.05 * Math.min(1, sp) - bite * 0.3, this.rYaw, Math.sin(this.ph) * 0.12 * Math.min(1, sp), 'YXZ'); if (P.legs) P.legs.forEach((l, i) => l.rotation.x = Math.sin(this.ph * 2 + i * Math.PI) * 0.6 * Math.min(1, sp)); if (P.cap) P.cap.scale.setScalar(1 + bite * 0.25); }
+    else if (this.sp === 'giant_toad') { const hop = sp > 0.5 ? Math.max(0, Math.sin(this.ph * 1.6)) : 0; g.position.y += hop * 0.6; g.rotation.set(-hop * 0.25 + (dead ? 0 : 0), this.rYaw, dead ? Math.min(Math.PI, (this.deadT || 0) * 3) : 0, 'YXZ'); if (P.jaw) P.jaw.rotation.x = bite * 0.6; if (P.tongue) { P.tongue.visible = bite > 0.2; P.tongue.scale.z = 0.4 + bite * 3; } if (P.throat) P.throat.scale.setScalar(1 + Math.max(0, Math.sin(t * 3)) * 0.15 + (this.full ? 0.4 : 0)); }
+    else if (this.sp === 'wisp') { g.rotation.set(0, t * 1.5, 0); const s = dead ? Math.max(0.01, 1 - (this.deadT || 0) * 2) : 1 + Math.sin(t * 5) * 0.12; if (P.core) P.core.scale.setScalar(s); if (P.glow) P.glow.scale.setScalar(s * 1.6); if (P.motes) P.motes.forEach((m, i) => { const a = t * 2 + i * 2.1; m.position.set(Math.cos(a) * 0.4, Math.sin(t * 3 + i) * 0.2, Math.sin(a) * 0.4); }); }
+    this.y = 0; const h = 0.5; this._head = (this._head || new V3()).set(0, 1, 0.2); this._neck = (this._neck || new V3()).set(0, 0.8, 0.1); this._sh = (this._sh || new V3()).set(0, 0.6, 0.1); this._hp = (this._hp || new V3()).set(0, 0.4, -0.1); this._fl = (this._fl || new V3()).set(0, 0, h * 0.4); this._hl = (this._hl || new V3()).set(0, 0, -h * 0.4);
+    if (!this.body) this.body = { position: new V3(0, 0.4, 0) }; this.syncJ();
+  }
   /* a boat rides the swell: a slow bob and roll, a lean into turns; the oars sweep while it moves */
   poseBoat(sp) {
     const B = SH.BOATS[this.sp], t = G.time + (this.seed % 100), g = this.root, turn = clamp(angWrap(this.yaw - (this._py ?? this.yaw)) * 8, -0.12, 0.12); this._py = this.yaw;
@@ -2745,6 +2766,7 @@ class Beast {
     const ph = this.phase, mv = clamp(sp / 1.2, 0, 1);
     if (D.boat) return this.poseBoat(sp);
     if (D.sea) return this.poseSea(sp);
+    if (D.fae) return this.poseFae(sp, dt);
     if (this.fall > 0) {
       // topple away from the killing blow, skid a little, then settle with a small bounce
       const sgn = this.fallSign || (this.seed % 2 ? 1 : -1), k = ease(this.fall), dt0 = this.deadT || 0, bounce = this.fall >= 1 ? Math.sin(dt0 * 14) * Math.exp(-dt0 * 5) * 0.12 : 0;
@@ -2969,6 +2991,30 @@ function galleonModel(g, M) {
   for (const z of [-3, 2.2]) g.add(mk(sph(0.12, 8), M(0xffd890, { emissive: 0xffb040 }), 0, D0 - 0.45, z));
   return out;
 }
+function faeModel(g, sp, M, col) {
+  const out = {}, S1 = GEOS.seaS || (GEOS.seaS = new THREE.SphereGeometry(1, 14, 10)), add = (geo, m, x, y, z, sx, sy, sz) => { const o = mk(geo, m, x, y, z); if (sx) o.scale.set(sx, sy, sz); g.add(o); return o; };
+  if (sp === 'sporeling') {   // a stubby mushroom man: pale stem body, a big spotted cap, little arms and legs, glowing eyes
+    const st = M(0xe0dcc8), capM = new THREE.MeshStandardMaterial({ color: col, roughness: 0.7, emissive: (((col >> 16 & 255) * 0.25) << 16) | (((col >> 8 & 255) * 0.25) << 8) | ((col & 255) * 0.25) }), eye = new THREE.MeshStandardMaterial({ color: 0xfff0a0, emissive: 0xffd040 });
+    add(cyl(0.2, 0.26, 0.6, 8), st, 0, 0.55, 0); out.legs = [-1, 1].map(sd => { const l = new THREE.Group(); l.position.set(sd * 0.12, 0.28, 0); g.add(l); const m = mk(cyl(0.07, 0.06, 0.28, 6), st, 0, -0.14, 0); l.add(m); return l; });
+    for (const sd of [-1, 1]) { const a = add(cyl(0.04, 0.035, 0.36, 5), st, sd * 0.26, 0.6, 0.02); a.rotation.z = sd * 0.6; }
+    const cap = new THREE.Group(); cap.position.y = 0.92; g.add(cap); out.cap = cap; const cm = mk(S1, capM, 0, 0, 0); cm.scale.set(0.48, 0.28, 0.48); cap.add(cm); for (let k = 0; k < 6; k++) { const d = mk(S1, M(0xf8f4e8), Math.cos(k * 1.05) * 0.3, 0.16, Math.sin(k * 1.05) * 0.3); d.scale.setScalar(0.05); cap.add(d); }
+    for (const sd of [-1, 1]) add(S1, eye, sd * 0.08, 0.72, 0.21, 0.03, 0.04, 0.02);
+  } else if (sp === 'giant_toad') {   // squat and warty, a pale throat that swells, a wide mouth with a sticky tongue
+    const skin = M(col), belly = M(0xc8c890), dk = M(0x1a1a10), eyeM = new THREE.MeshStandardMaterial({ color: 0xe8c020, emissive: 0x6a5010 });
+    add(S1, skin, 0, 0.75, 0, 0.95, 0.65, 1.05); add(S1, belly, 0, 0.55, 0.25, 0.8, 0.45, 0.85); out.throat = add(S1, belly, 0, 0.45, 0.7, 0.45, 0.3, 0.3);
+    for (let k = 0; k < 14; k++) add(S1, M(0x4a5a2a), Math.cos(k * 2.3) * 0.7, 1.0 + Math.sin(k) * 0.15, Math.sin(k * 2.3) * 0.75 - 0.1, 0.08, 0.06, 0.08);
+    for (const sd of [-1, 1]) { add(S1, skin, sd * 0.45, 1.28, 0.55, 0.2, 0.2, 0.2); add(S1, eyeM, sd * 0.5, 1.34, 0.66, 0.1, 0.1, 0.1); add(S1, dk, sd * 0.52, 1.35, 0.74, 0.04, 0.07, 0.03);
+      const fl = add(S1, skin, sd * 0.7, 0.3, 0.6, 0.18, 0.3, 0.18); fl.rotation.z = sd * 0.4; const hl = add(S1, skin, sd * 0.85, 0.35, -0.45, 0.35, 0.3, 0.55); hl.rotation.y = sd * 0.4; }
+    const jaw = new THREE.Group(); jaw.position.set(0, 0.62, 0.6); g.add(jaw); out.jaw = jaw; const j = mk(S1, belly, 0, -0.05, 0.25); j.scale.set(0.75, 0.15, 0.4); jaw.add(j);
+    const tg = mk(cyl(0.08, 0.1, 1, 6), M(0xd85a6a), 0, 0.02, 0.5); tg.rotation.x = Math.PI / 2; const tgg = new THREE.Group(); tgg.position.set(0, 0.62, 0.8); tgg.add(tg); g.add(tgg); out.tongue = tgg; tgg.visible = false;
+  } else {   // a wisp: a bright core in a soft glow, with motes circling it
+    const core = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.5 }); out.core = add(sph(0.16, 10), core, 0, 0, 0);
+    const gm = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.25, depthWrite: false }); out.glow = add(sph(0.3, 10), gm, 0, 0, 0);
+    out.motes = []; for (let i = 0; i < 3; i++) { const m = add(sph(0.04, 6), core, 0, 0, 0); out.motes.push(m); }
+    if (typeof glowSprite === 'function') { const gs = glowSprite(col, 1.4); g.add(gs); }
+  }
+  return out;
+}
 /* ================= BOSSES ================= */
 // Big procedural monsters. They share the Beast interface (beast = true) so the net code,
 // name tags and hit effects treat them like animals; only the model and animation differ.
@@ -2976,7 +3022,8 @@ const MONSTER_DEF = {
   minotaur: { kind: 'biped', s: 1.55, skin: 0x5a3a26, cloth: 0x3a2a20, head: 'bull', weapon: 'labrys' },
   giant: { kind: 'biped', s: 2.45, skin: 0xc8957a, cloth: 0x6a5238, head: 'giant', weapon: 'trunk' },
   centaur: { kind: 'centaur', s: 1.15, skin: 0xd0a080, coat: 0x6a3e22, weapon: 'greataxe' },
-  eye: { kind: 'eye', s: 1.0, skin: 0xe8e0d0, iris: 0x7a3aa8 }
+  eye: { kind: 'eye', s: 1.0, skin: 0xe8e0d0, iris: 0x7a3aa8 },
+  treant: { kind: 'biped', s: 2.7, skin: 0x5a4028, cloth: 0x3a5a2a, head: 'treant', weapon: null }
 };
 const isMonster = sp => !!MONSTER_DEF[sp];
 class Monster {
@@ -3016,6 +3063,10 @@ class Monster {
       const neck = this.neck = this.piv(torso, 0, 0.66, 0);
       if (D.head === 'bull') { const h = this.part(neck, new THREE.BoxGeometry(0.26, 0.26, 0.3), skin, 0, 0.13, 0.04); this.part(neck, new THREE.BoxGeometry(0.2, 0.16, 0.18), this.M(0x3a261a), 0, 0.07, 0.24);
         for (const sd of [-1, 1]) { const hn = this.part(neck, new THREE.ConeGeometry(0.045, 0.34, 6), this.M(0xe8dcc0), sd * 0.2, 0.28, 0.02); hn.rotation.z = -sd * 1.0; } this.part(neck, new THREE.TorusGeometry(0.05, 0.012, 5, 10), this.M(0xc8a040, { metalness: 0.7 }), 0, 0.02, 0.33); }
+      else if (D.head === 'treant') {   // a bark face with glowing green eyes under a crown of leaves and twisted branches
+        this.part(neck, new THREE.BoxGeometry(0.3, 0.36, 0.26), skin, 0, 0.18, 0.02); for (const sd of [-1, 1]) this.part(neck, new THREE.SphereGeometry(0.03, 6, 5), this.M(0x9aff8a, { emissive: 0x4ac03a }), sd * 0.07, 0.22, 0.15);
+        const leaf = this.M(0x2e6a2a), leaf2 = this.M(0x4a8a34); for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28; this.part(neck, new THREE.IcosahedronGeometry(0.22, 0), i % 2 ? leaf : leaf2, Math.cos(a) * 0.2, 0.5 + (i % 3) * 0.06, Math.sin(a) * 0.16); } this.part(neck, new THREE.IcosahedronGeometry(0.28, 0), leaf, 0, 0.66, 0);
+        for (const sd of [-1, 1]) { const br = this.part(neck, new THREE.CylinderGeometry(0.02, 0.04, 0.5, 5), skin, sd * 0.22, 0.4, -0.05); br.rotation.z = -sd * 0.8; } for (const sd of [-1, 1]) { const m2 = this.part(torso, new THREE.SphereGeometry(0.16, 8, 6), leaf2, sd * 0.3, 0.6, 0); m2.scale.set(1, 0.5, 1); } }
       else { this.part(neck, new THREE.SphereGeometry(0.17, 10, 8), skin, 0, 0.16, 0.02); this.part(neck, new THREE.BoxGeometry(0.22, 0.14, 0.12), this.M(0x6a4a2a), 0, 0.06, 0.12); for (const sd of [-1, 1]) this.part(neck, new THREE.SphereGeometry(0.022, 5, 4), this.M(0x1a1410), sd * 0.06, 0.2, 0.16); }
       this.arms = [-1, 1].map(sd => this.arm(torso, sd, skin, 0.36));
       this.weapon(this.arms[1].hand, D.weapon); this.headY = 1.95;
@@ -3112,12 +3163,13 @@ const Tele = {
 };
 
 /* boss camps: tents, a banner, and the chest that stays locked while the boss lives */
-const CAMP_COL = { pirate: 0x16141a, knight: 0x2a2a30, minotaur: 0x7a2a1a, giant: 0x5a6a3a, eye: 0x4a2a6a, centaur: 0x8a6a2a };
+const CAMP_COL = { fae: 0x4a3a7a, pirate: 0x16141a, knight: 0x2a2a30, minotaur: 0x7a2a1a, giant: 0x5a6a3a, eye: 0x4a2a6a, centaur: 0x8a6a2a };
 const Camps = {
   list: new Map(),
   load(pois) { for (const c of this.list.values()) scene.remove(c.g); this.list.clear(); for (const p of pois) this.set(p); },
   set(p) {
     let c = this.list.get(p.id);
+    if (!c && p.type === 'fae') { const ff = FaeIsle.build(p); if (ff) { scene.add(ff.g); c = { g: ff.g, chest: ff.chest, poi: p }; this.list.set(p.id, c); } }
     if (!c && p.type === 'pirate') { const pf = PirateFort.build(p); if (pf) { scene.add(pf.g); c = { g: pf.g, chest: pf.chest, poi: p }; this.list.set(p.id, c); } }
     if (!c) {
       const g = new THREE.Group(); const y0 = GH(p.x, p.z); g.position.set(p.x, y0, p.z); const cloth = mat(CAMP_COL[p.type] || 0x5a4a3a, { rough: 1 }), wd = mat(0x4a3424);
@@ -3148,6 +3200,7 @@ const Camps = {
   /* the map only shows a camp's quiet time if you were there while it was quiet */
   seenCool() { const key = (Explore.key || '') + '.camps'; if (this.seenKey !== key) { this.seenKey = key; try { this.seen = JSON.parse(localStorage.getItem(key) || '{}'); } catch (e) { this.seen = {}; } } return this.seen; },
   update(dt) {
+    FaeIsle.update();
     const me0 = me(); const S0 = this.seenCool(); let dirty = false, near = null;
     for (const c of this.list.values()) {
       if (c.ring && c.ring.visible) { this.drawRing(c); if (this.leftOf(c) <= 0) c.ring.visible = false; }
@@ -3189,6 +3242,29 @@ const PirateFort = {
     // the pirates' ship, moored beside the pier, sails furled black
     { const sh = new THREE.Group(), P = galleonModel(sh, c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 })); if (P.sailMat) { P.sailMat.color.setHex(0x26221e); P.sailMat.transparent = false; } sh.position.set(F.ship.x - p.x, SH.WL, F.ship.z - p.z); sh.rotation.y = Math.PI; g.add(sh); }
     const chest = resourceModel('chest'); chest.scale.setScalar(1.3); chest.position.set(F.chest[0] - p.x, GH(F.chest[0], F.chest[1]), F.chest[1] - p.z); g.add(chest);
+    return { g, chest };
+  }
+};
+/* the Fae Isle: giant glowing mushrooms, violet crystal spires, and a ring of standing stones round the grove where the Elder Treant waits */
+const FaeIsle = {
+  cols: [], caps: [],
+  /* a cap you are standing under turns see-through, so it doesn't hide you */
+  update() { const c = me(); if (!c || !this.caps.length) return; for (const q of this.caps) { const near = Math.hypot(q.x - c.pos.x, q.z - c.pos.z) < q.r; const o = near ? 0.22 : 1; if (Math.abs(q.m.opacity - o) > 0.01) { q.m.opacity += (o - q.m.opacity) * 0.15; q.m.depthWrite = q.m.opacity > 0.9; } } },
+  build(p) {
+    for (const o of this.cols) Col.removeBox(o); this.cols = []; this.caps = [];
+    const F = SH.faeIsle(World.seed), g = new THREE.Group(); if (!F) return null; g.position.set(p.x, 0, p.z);
+    for (const b of F.boxes) this.cols.push(Col.addBox(b));
+    const stem = mat(0xd8d8c8, { rough: 0.8 }), gill = mat(0x8a7a9a), caps = [mat(0x6a4ab0, { emissive: 0x2a1a60 }), mat(0x2a9aa8, { emissive: 0x0a4a58 }), mat(0xc04a8a, { emissive: 0x501a3a })], dot = mat(0xf0f8ff, { emissive: 0x9ad8ff });
+    const crys = mat(0xb890ff, { emissive: 0x4a2aa0, rough: 0.15 }), stone = mat(0x6a6a78, { rough: 1 }), rune = mat(0x8affd8, { emissive: 0x3ab89a });
+    const at = (x, z) => [x - p.x, GH(x, z), z - p.z];
+    for (const [x, z, h, r, ci] of F.shrooms) { const [lx, ly, lz] = at(x, z), cap = caps[ci % 3];
+      const st = mk(cyl(r * 0.8, r * 1.15, h, 8), stem, lx, ly + h / 2, lz); st.rotation.z = Math.sin(x) * 0.06; g.add(st);
+      const cr = h * 0.42 + 1.2, cm = cap.clone(); cm.transparent = true; const cp = mk(sph(cr, 12), cm, lx, ly + h, lz); cp.scale.y = 0.45; g.add(cp); const gl = mk(cyl(cr * 0.95, r, 0.2, 12), gill, lx, ly + h - 0.05, lz); g.add(gl); this.caps.push({ x, z, r: cr + 1.5, m: cm, dots: [] });
+      for (let k = 0; k < 7; k++) { const a = k * 2.4 + x, rr = cr * (0.3 + (k % 3) * 0.22); const d = mk(sph(0.12 + (k % 2) * 0.06, 6), dot, lx + Math.cos(a) * rr, ly + h + cr * 0.42 * Math.sqrt(Math.max(0, 1 - (rr / cr) ** 2)), lz + Math.sin(a) * rr); g.add(d); } }
+    for (const [x, z, s, ry] of F.crystals) { const [lx, ly, lz] = at(x, z); for (let k = 0; k < 5; k++) { const a = ry + k * 1.26, c = mk(cone(0.22 * s, (1.4 - k * 0.18) * s * 1.4, 5), crys, lx + Math.cos(a) * 0.3 * s * (k ? 1 : 0), ly + (1.4 - k * 0.18) * s * 0.6, lz + Math.sin(a) * 0.3 * s * (k ? 1 : 0)); c.rotation.set(Math.sin(a) * 0.3 * (k ? 1 : 0), 0, Math.cos(a) * 0.3 * (k ? 1 : 0)); g.add(c); } }
+    for (const [x, z, ry] of F.stones) { const [lx, ly, lz] = at(x, z), s = mk(box(0.8, 3.2, 0.5), stone, lx, ly + 1.4, lz); s.rotation.y = ry; g.add(s); const r2 = mk(box(0.3, 0.5, 0.52), rune, lx, ly + 1.9, lz); r2.rotation.y = ry; g.add(r2); }
+    { const [lx, ly, lz] = at(F.grove[0], F.grove[1]); const ring = mk(cyl(7.2, 7.2, 0.04, 40, true), mat(0x9affd8, { emissive: 0x3ab89a }), lx, ly + 0.05, lz); g.add(ring); }
+    const chest = resourceModel('chest'); chest.scale.setScalar(1.3); chest.position.set(0, GH(p.x, p.z), 0); g.add(chest);
     return { g, chest };
   }
 };
@@ -3874,6 +3950,8 @@ function onEvent(e) {
     case 'tp': { if (e.id === Net.myId) { Net.hist = []; Net.climb = null; Net.roll = null; } break; }
     case 'splash': { splashAt(e.x, e.z, !!e.big); break; }
     case 'cannon': { const p = new V3(e.x, e.y, e.z); for (let i = 0; i < 26; i++) FXS.spawn(p, rand(-1.5, 1.5), rand(0.5, 3), rand(-1.5, 1.5), i < 6 ? 0xffc060 : 0x9a9690, rand(0.5, 1.1), 7); SFX.thud(p, true); SFX.noise({ dur: 0.9, f: 260, f2: 60, q: 0.7, v: 0.6, type: 'lowpass', pos: p, a: 0.005 }); break; }
+    case 'spores': { const p = new V3(e.x, GH(e.x, e.z) + 0.8, e.z); for (let i = 0; i < 46; i++) FXS.spawn(p, rand(-1, 1) * e.r * 0.9, rand(0.2, 1.6), rand(-1, 1) * e.r * 0.9, i % 3 ? 0xb8e070 : 0xe0d070, rand(0.8, 1.6), 1.5); SFX.noise({ dur: 0.6, f: 900, f2: 300, q: 0.5, v: 0.18, type: 'lowpass', pos: p, a: 0.05 }); break; }
+    case 'gulp': { const t = Net.chars.get(e.id); if (t) { t.c.full = true; setTimeout(() => { t.c.full = false; }, 2600); SFX.thud(t.c.pos, false); } if (e.t === Net.myId) feed('Swallowed by a giant toad!', 'bad'); break; }
     case 'spout': { const p = new V3(e.x, SH.WL + 0.6, e.z); for (let i = 0; i < 40; i++) FXS.spawn(p, rand(-0.6, 0.6), rand(5, 9), rand(-0.6, 0.6), 0xe8f4f8, rand(0.5, 0.9), 8); SFX.noise({ dur: 1.0, f: 700, f2: 300, q: 0.5, v: 0.25, type: 'lowpass', pos: p, a: 0.08 }); break; }
     case 'fgone': case 'fflop': case 'fland': case 'fcast': case 'fnib': case 'fbite': case 'fhook': case 'fmiss': case 'fline': Fish.onEvent(e); break;
     case 'cheer': Dungeons.cheer(e); break;
@@ -4089,6 +4167,8 @@ const Plants = {
       fiber: [P(blade, 0x7a7a3a, 0, 0.08, 0, 1.2, 0.16, 1.2)].concat([[0, 0, 0, 0], [0.08, 0, 0.05, 0.2], [-0.07, 0, 0.04, -0.25], [0.02, 0, -0.08, 0.15], [-0.05, 0, -0.05, -0.1]].map(([x, , z, rz]) => P(blade, 0xa0a050, x, 0.5, z, 1, 1, 1, true, rz))),
       mushroom: [P(new THREE.CylinderGeometry(0.03, 0.035, 0.12, 6), 0xe8dcc0, 0, 0.06, 0, 1, 1, 1, true), P(new THREE.SphereGeometry(0.08, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), 0xa8402a, 0, 0.11, 0, 1, 0.9, 1, true)],
       carrot: [P(new THREE.CylinderGeometry(0.08, 0.1, 0.04, 6), 0x5a4630, 0, 0.02, 0)].concat([-0.35, 0, 0.35].map(a => P(blade, 0x4a8a2a, Math.sin(a) * 0.06, 0.16, 0, 0.6, 0.3, 0.6, true, a))),
+      moonbloom: [P(blade, 0x3a7a5a, 0, 0.2, 0, 0.7, 0.4, 0.7), { geo: (() => { const g = new THREE.SphereGeometry(0.09, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2); g.scale(1.2, 0.6, 1.2); g.translate(0, 0.4, 0); return g; })(), mat: mat(0xe0d4ff, { emissive: 0x6a4ac0 }), ripe: true }],
+      glowcap: [[0, 0], [0.09, 0.05], [-0.07, 0.06]].flatMap(([x, z], i) => [P(new THREE.CylinderGeometry(0.02, 0.025, 0.1 + i * 0.03, 5), 0xd8e0e0, x, 0.05 + i * 0.015, z), { geo: (() => { const g = new THREE.SphereGeometry(0.06 - i * 0.008, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2); g.translate(x, 0.1 + i * 0.03, z); return g; })(), mat: mat(0x6af0e0, { emissive: 0x20a8b0 }), ripe: true }]),
       onion: [P(new THREE.CylinderGeometry(0.08, 0.1, 0.04, 6), 0x5a4630, 0, 0.02, 0)].concat([-0.15, 0.15].map(a => P(blade, 0x3a6a3a, Math.sin(a) * 0.04, 0.22, 0, 0.5, 0.42, 0.5, true, a)))
     };
     for (const t in this.parts) { this.counts[t] = 0; this.inst[t] = this.parts[t].map(pp => { const m = new THREE.InstancedMesh(pp.geo, pp.mat, this.CAP); m.count = 0; m.castShadow = t === 'berry' && !pp.ripe; m.receiveShadow = true; m.frustumCulled = false; scene.add(m); return m; }); }

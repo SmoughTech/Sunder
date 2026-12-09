@@ -5,7 +5,8 @@ const MONSTER_DEF = {
   minotaur: { kind: 'biped', s: 1.55, skin: 0x5a3a26, cloth: 0x3a2a20, head: 'bull', weapon: 'labrys' },
   giant: { kind: 'biped', s: 2.45, skin: 0xc8957a, cloth: 0x6a5238, head: 'giant', weapon: 'trunk' },
   centaur: { kind: 'centaur', s: 1.15, skin: 0xd0a080, coat: 0x6a3e22, weapon: 'greataxe' },
-  eye: { kind: 'eye', s: 1.0, skin: 0xe8e0d0, iris: 0x7a3aa8 }
+  eye: { kind: 'eye', s: 1.0, skin: 0xe8e0d0, iris: 0x7a3aa8 },
+  treant: { kind: 'biped', s: 2.7, skin: 0x5a4028, cloth: 0x3a5a2a, head: 'treant', weapon: null }
 };
 const isMonster = sp => !!MONSTER_DEF[sp];
 class Monster {
@@ -45,6 +46,10 @@ class Monster {
       const neck = this.neck = this.piv(torso, 0, 0.66, 0);
       if (D.head === 'bull') { const h = this.part(neck, new THREE.BoxGeometry(0.26, 0.26, 0.3), skin, 0, 0.13, 0.04); this.part(neck, new THREE.BoxGeometry(0.2, 0.16, 0.18), this.M(0x3a261a), 0, 0.07, 0.24);
         for (const sd of [-1, 1]) { const hn = this.part(neck, new THREE.ConeGeometry(0.045, 0.34, 6), this.M(0xe8dcc0), sd * 0.2, 0.28, 0.02); hn.rotation.z = -sd * 1.0; } this.part(neck, new THREE.TorusGeometry(0.05, 0.012, 5, 10), this.M(0xc8a040, { metalness: 0.7 }), 0, 0.02, 0.33); }
+      else if (D.head === 'treant') {   // a bark face with glowing green eyes under a crown of leaves and twisted branches
+        this.part(neck, new THREE.BoxGeometry(0.3, 0.36, 0.26), skin, 0, 0.18, 0.02); for (const sd of [-1, 1]) this.part(neck, new THREE.SphereGeometry(0.03, 6, 5), this.M(0x9aff8a, { emissive: 0x4ac03a }), sd * 0.07, 0.22, 0.15);
+        const leaf = this.M(0x2e6a2a), leaf2 = this.M(0x4a8a34); for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28; this.part(neck, new THREE.IcosahedronGeometry(0.22, 0), i % 2 ? leaf : leaf2, Math.cos(a) * 0.2, 0.5 + (i % 3) * 0.06, Math.sin(a) * 0.16); } this.part(neck, new THREE.IcosahedronGeometry(0.28, 0), leaf, 0, 0.66, 0);
+        for (const sd of [-1, 1]) { const br = this.part(neck, new THREE.CylinderGeometry(0.02, 0.04, 0.5, 5), skin, sd * 0.22, 0.4, -0.05); br.rotation.z = -sd * 0.8; } for (const sd of [-1, 1]) { const m2 = this.part(torso, new THREE.SphereGeometry(0.16, 8, 6), leaf2, sd * 0.3, 0.6, 0); m2.scale.set(1, 0.5, 1); } }
       else { this.part(neck, new THREE.SphereGeometry(0.17, 10, 8), skin, 0, 0.16, 0.02); this.part(neck, new THREE.BoxGeometry(0.22, 0.14, 0.12), this.M(0x6a4a2a), 0, 0.06, 0.12); for (const sd of [-1, 1]) this.part(neck, new THREE.SphereGeometry(0.022, 5, 4), this.M(0x1a1410), sd * 0.06, 0.2, 0.16); }
       this.arms = [-1, 1].map(sd => this.arm(torso, sd, skin, 0.36));
       this.weapon(this.arms[1].hand, D.weapon); this.headY = 1.95;
@@ -141,12 +146,13 @@ const Tele = {
 };
 
 /* boss camps: tents, a banner, and the chest that stays locked while the boss lives */
-const CAMP_COL = { pirate: 0x16141a, knight: 0x2a2a30, minotaur: 0x7a2a1a, giant: 0x5a6a3a, eye: 0x4a2a6a, centaur: 0x8a6a2a };
+const CAMP_COL = { fae: 0x4a3a7a, pirate: 0x16141a, knight: 0x2a2a30, minotaur: 0x7a2a1a, giant: 0x5a6a3a, eye: 0x4a2a6a, centaur: 0x8a6a2a };
 const Camps = {
   list: new Map(),
   load(pois) { for (const c of this.list.values()) scene.remove(c.g); this.list.clear(); for (const p of pois) this.set(p); },
   set(p) {
     let c = this.list.get(p.id);
+    if (!c && p.type === 'fae') { const ff = FaeIsle.build(p); if (ff) { scene.add(ff.g); c = { g: ff.g, chest: ff.chest, poi: p }; this.list.set(p.id, c); } }
     if (!c && p.type === 'pirate') { const pf = PirateFort.build(p); if (pf) { scene.add(pf.g); c = { g: pf.g, chest: pf.chest, poi: p }; this.list.set(p.id, c); } }
     if (!c) {
       const g = new THREE.Group(); const y0 = GH(p.x, p.z); g.position.set(p.x, y0, p.z); const cloth = mat(CAMP_COL[p.type] || 0x5a4a3a, { rough: 1 }), wd = mat(0x4a3424);
@@ -177,6 +183,7 @@ const Camps = {
   /* the map only shows a camp's quiet time if you were there while it was quiet */
   seenCool() { const key = (Explore.key || '') + '.camps'; if (this.seenKey !== key) { this.seenKey = key; try { this.seen = JSON.parse(localStorage.getItem(key) || '{}'); } catch (e) { this.seen = {}; } } return this.seen; },
   update(dt) {
+    FaeIsle.update();
     const me0 = me(); const S0 = this.seenCool(); let dirty = false, near = null;
     for (const c of this.list.values()) {
       if (c.ring && c.ring.visible) { this.drawRing(c); if (this.leftOf(c) <= 0) c.ring.visible = false; }
@@ -218,6 +225,29 @@ const PirateFort = {
     // the pirates' ship, moored beside the pier, sails furled black
     { const sh = new THREE.Group(), P = galleonModel(sh, c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 })); if (P.sailMat) { P.sailMat.color.setHex(0x26221e); P.sailMat.transparent = false; } sh.position.set(F.ship.x - p.x, SH.WL, F.ship.z - p.z); sh.rotation.y = Math.PI; g.add(sh); }
     const chest = resourceModel('chest'); chest.scale.setScalar(1.3); chest.position.set(F.chest[0] - p.x, GH(F.chest[0], F.chest[1]), F.chest[1] - p.z); g.add(chest);
+    return { g, chest };
+  }
+};
+/* the Fae Isle: giant glowing mushrooms, violet crystal spires, and a ring of standing stones round the grove where the Elder Treant waits */
+const FaeIsle = {
+  cols: [], caps: [],
+  /* a cap you are standing under turns see-through, so it doesn't hide you */
+  update() { const c = me(); if (!c || !this.caps.length) return; for (const q of this.caps) { const near = Math.hypot(q.x - c.pos.x, q.z - c.pos.z) < q.r; const o = near ? 0.22 : 1; if (Math.abs(q.m.opacity - o) > 0.01) { q.m.opacity += (o - q.m.opacity) * 0.15; q.m.depthWrite = q.m.opacity > 0.9; } } },
+  build(p) {
+    for (const o of this.cols) Col.removeBox(o); this.cols = []; this.caps = [];
+    const F = SH.faeIsle(World.seed), g = new THREE.Group(); if (!F) return null; g.position.set(p.x, 0, p.z);
+    for (const b of F.boxes) this.cols.push(Col.addBox(b));
+    const stem = mat(0xd8d8c8, { rough: 0.8 }), gill = mat(0x8a7a9a), caps = [mat(0x6a4ab0, { emissive: 0x2a1a60 }), mat(0x2a9aa8, { emissive: 0x0a4a58 }), mat(0xc04a8a, { emissive: 0x501a3a })], dot = mat(0xf0f8ff, { emissive: 0x9ad8ff });
+    const crys = mat(0xb890ff, { emissive: 0x4a2aa0, rough: 0.15 }), stone = mat(0x6a6a78, { rough: 1 }), rune = mat(0x8affd8, { emissive: 0x3ab89a });
+    const at = (x, z) => [x - p.x, GH(x, z), z - p.z];
+    for (const [x, z, h, r, ci] of F.shrooms) { const [lx, ly, lz] = at(x, z), cap = caps[ci % 3];
+      const st = mk(cyl(r * 0.8, r * 1.15, h, 8), stem, lx, ly + h / 2, lz); st.rotation.z = Math.sin(x) * 0.06; g.add(st);
+      const cr = h * 0.42 + 1.2, cm = cap.clone(); cm.transparent = true; const cp = mk(sph(cr, 12), cm, lx, ly + h, lz); cp.scale.y = 0.45; g.add(cp); const gl = mk(cyl(cr * 0.95, r, 0.2, 12), gill, lx, ly + h - 0.05, lz); g.add(gl); this.caps.push({ x, z, r: cr + 1.5, m: cm, dots: [] });
+      for (let k = 0; k < 7; k++) { const a = k * 2.4 + x, rr = cr * (0.3 + (k % 3) * 0.22); const d = mk(sph(0.12 + (k % 2) * 0.06, 6), dot, lx + Math.cos(a) * rr, ly + h + cr * 0.42 * Math.sqrt(Math.max(0, 1 - (rr / cr) ** 2)), lz + Math.sin(a) * rr); g.add(d); } }
+    for (const [x, z, s, ry] of F.crystals) { const [lx, ly, lz] = at(x, z); for (let k = 0; k < 5; k++) { const a = ry + k * 1.26, c = mk(cone(0.22 * s, (1.4 - k * 0.18) * s * 1.4, 5), crys, lx + Math.cos(a) * 0.3 * s * (k ? 1 : 0), ly + (1.4 - k * 0.18) * s * 0.6, lz + Math.sin(a) * 0.3 * s * (k ? 1 : 0)); c.rotation.set(Math.sin(a) * 0.3 * (k ? 1 : 0), 0, Math.cos(a) * 0.3 * (k ? 1 : 0)); g.add(c); } }
+    for (const [x, z, ry] of F.stones) { const [lx, ly, lz] = at(x, z), s = mk(box(0.8, 3.2, 0.5), stone, lx, ly + 1.4, lz); s.rotation.y = ry; g.add(s); const r2 = mk(box(0.3, 0.5, 0.52), rune, lx, ly + 1.9, lz); r2.rotation.y = ry; g.add(r2); }
+    { const [lx, ly, lz] = at(F.grove[0], F.grove[1]); const ring = mk(cyl(7.2, 7.2, 0.04, 40, true), mat(0x9affd8, { emissive: 0x3ab89a }), lx, ly + 0.05, lz); g.add(ring); }
+    const chest = resourceModel('chest'); chest.scale.setScalar(1.3); chest.position.set(0, GH(p.x, p.z), 0); g.add(chest);
     return { g, chest };
   }
 };

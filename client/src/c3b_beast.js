@@ -15,6 +15,9 @@ const BEAST_DEF = {
   elk: { len: 1.55, bw: 0.26, bh: 0.33, back: 1.45, hipH: 1.28, legT: 0.08, legB: 0.045, uLeg: 0.66, lLeg: 0.7, neckL: 0.72, neckA: 1.0, neckR: 0.11, headL: 0.44, headR: 0.1, ear: [0.045, 0.15], tail: 'short', tailL: 0.12, cols: [0x6a4a30, 0x5a3e28, 0x7a5636], belly: 0xc8b090, hoof: 0x2a2420, antlers: true, stride: 1.9, lift: 0.14 },
   goat: { len: 0.72, bw: 0.14, bh: 0.18, back: 0.72, hipH: 0.64, legT: 0.045, legB: 0.026, uLeg: 0.32, lLeg: 0.34, neckL: 0.3, neckA: 1.0, neckR: 0.06, headL: 0.2, headR: 0.06, ear: [0.03, 0.07], tail: 'short', tailL: 0.08, cols: [0xe8e4dc, 0xc8c0b4, 0x9a8a78, 0x6a5a4a], belly: 0xf0ece4, hoof: 0x2a2420, stride: 1.1, lift: 0.1 },
   lurker: { pred: 1, len: 1.7, bw: 0.25, bh: 0.15, back: 0.42, hipH: 0.4, legT: 0.07, legB: 0.05, uLeg: 0.16, lLeg: 0.18, neckL: 0.15, neckA: 0.05, neckR: 0.13, headL: 0.6, headR: 0.14, ear: [0.001, 0.001], tail: 'thin', tailL: 1.3, cols: [0x4a5a32, 0x3a4a2a, 0x5a6a3a], belly: 0x8a8a5a, hoof: 0x2a3020, paw: true, stride: 0.9, lift: 0.05 },
+  sporeling: { fae: true, cols: [0x8a5ab0, 0xb04a7a, 0x4a8aa0], stride: 0.5, back: 0, bh: 0, bw: 0.3 },
+  giant_toad: { fae: true, cols: [0x5a7a3a, 0x6a6a2a, 0x4a6a5a], stride: 1.2, back: 0, bh: 0, bw: 0.9 },
+  wisp: { fae: true, cols: [0x9ad8ff, 0xc8a0ff, 0x8affd0], stride: 1, back: 0, bh: 0, bw: 0.2 },
   shark: { sea: true, cols: [0x5a6670, 0x56626e, 0x606a72], stride: 1, back: 0, bh: 0, bw: 0.4 },
   whale: { sea: true, cols: [0x2e3a48, 0x343e4a], stride: 1, back: 0, bh: 0, bw: 1.5 },
   leviathan: { sea: true, cols: [0x1e4a4a], stride: 1, back: 0, bh: 0, bw: 1.2 },
@@ -57,6 +60,7 @@ class Beast {
     const add = (geo, mt) => { const x = new THREE.Mesh(geo, mt); x.castShadow = true; g.add(x); return x; };
     if (D.boat) { this.boatParts = boatModel(g, this.sp, c => this.M(c), col); return; }
     if (D.sea) { this.seaParts = seaModel(g, this.sp, c => this.M(c), col); return; }
+    if (D.fae) { this.faeParts = faeModel(g, this.sp, c => this.M(c), col); return; }
     if (D.bird) {
       this.body = add(new THREE.SphereGeometry(1, 10, 8), m); this.body.scale.set(0.12, 0.12, 0.16);
       this.headM = add(new THREE.SphereGeometry(0.058, 8, 6), m); this.beak = add(new THREE.ConeGeometry(0.018, 0.05, 5), this.M(0xe0a030)); this.comb = add(new THREE.BoxGeometry(0.012, 0.045, 0.06), this.M(D.comb));
@@ -171,6 +175,15 @@ class Beast {
     this.y = 0; const h = L / 2; this._head = (this._head || new V3()).set(0, 0.3, h * 0.85); this._neck = (this._neck || new V3()).set(0, 0.3, h * 0.5); this._sh = (this._sh || new V3()).set(0, 0.2, h * 0.3); this._hp = (this._hp || new V3()).set(0, 0.2, -h * 0.3); this._fl = (this._fl || new V3()).set(0, 0, h * 0.4); this._hl = (this._hl || new V3()).set(0, 0, -h * 0.4);
     if (!this.body) this.body = { position: new V3(0, 0.2, 0) }; this.syncJ();
   }
+  /* the fae creatures: a waddling mushroom man, a squat toad that hops when it moves, a bobbing ball of light */
+  poseFae(sp, dt) {
+    const P = this.faeParts, g = this.root, t = G.time + (this.seed % 100), dead = this.state === 'dead', bite = this.bite >= 0 ? Math.sin(Math.min(1, this.bite / 0.45) * Math.PI) : 0; this.ph = (this.ph || 0) + (dt || 0.016) * (2 + sp * 3);
+    if (this.sp === 'sporeling') { g.rotation.set(dead ? -Math.PI / 2 * Math.min(1, (this.deadT || 0) * 2) : Math.sin(this.ph * 2) * 0.05 * Math.min(1, sp) - bite * 0.3, this.rYaw, Math.sin(this.ph) * 0.12 * Math.min(1, sp), 'YXZ'); if (P.legs) P.legs.forEach((l, i) => l.rotation.x = Math.sin(this.ph * 2 + i * Math.PI) * 0.6 * Math.min(1, sp)); if (P.cap) P.cap.scale.setScalar(1 + bite * 0.25); }
+    else if (this.sp === 'giant_toad') { const hop = sp > 0.5 ? Math.max(0, Math.sin(this.ph * 1.6)) : 0; g.position.y += hop * 0.6; g.rotation.set(-hop * 0.25 + (dead ? 0 : 0), this.rYaw, dead ? Math.min(Math.PI, (this.deadT || 0) * 3) : 0, 'YXZ'); if (P.jaw) P.jaw.rotation.x = bite * 0.6; if (P.tongue) { P.tongue.visible = bite > 0.2; P.tongue.scale.z = 0.4 + bite * 3; } if (P.throat) P.throat.scale.setScalar(1 + Math.max(0, Math.sin(t * 3)) * 0.15 + (this.full ? 0.4 : 0)); }
+    else if (this.sp === 'wisp') { g.rotation.set(0, t * 1.5, 0); const s = dead ? Math.max(0.01, 1 - (this.deadT || 0) * 2) : 1 + Math.sin(t * 5) * 0.12; if (P.core) P.core.scale.setScalar(s); if (P.glow) P.glow.scale.setScalar(s * 1.6); if (P.motes) P.motes.forEach((m, i) => { const a = t * 2 + i * 2.1; m.position.set(Math.cos(a) * 0.4, Math.sin(t * 3 + i) * 0.2, Math.sin(a) * 0.4); }); }
+    this.y = 0; const h = 0.5; this._head = (this._head || new V3()).set(0, 1, 0.2); this._neck = (this._neck || new V3()).set(0, 0.8, 0.1); this._sh = (this._sh || new V3()).set(0, 0.6, 0.1); this._hp = (this._hp || new V3()).set(0, 0.4, -0.1); this._fl = (this._fl || new V3()).set(0, 0, h * 0.4); this._hl = (this._hl || new V3()).set(0, 0, -h * 0.4);
+    if (!this.body) this.body = { position: new V3(0, 0.4, 0) }; this.syncJ();
+  }
   /* a boat rides the swell: a slow bob and roll, a lean into turns; the oars sweep while it moves */
   poseBoat(sp) {
     const B = SH.BOATS[this.sp], t = G.time + (this.seed % 100), g = this.root, turn = clamp(angWrap(this.yaw - (this._py ?? this.yaw)) * 8, -0.12, 0.12); this._py = this.yaw;
@@ -209,6 +222,7 @@ class Beast {
     const ph = this.phase, mv = clamp(sp / 1.2, 0, 1);
     if (D.boat) return this.poseBoat(sp);
     if (D.sea) return this.poseSea(sp);
+    if (D.fae) return this.poseFae(sp, dt);
     if (this.fall > 0) {
       // topple away from the killing blow, skid a little, then settle with a small bounce
       const sgn = this.fallSign || (this.seed % 2 ? 1 : -1), k = ease(this.fall), dt0 = this.deadT || 0, bounce = this.fall >= 1 ? Math.sin(dt0 * 14) * Math.exp(-dt0 * 5) * 0.12 : 0;
@@ -431,5 +445,29 @@ function galleonModel(g, M) {
   for (const [bx, bz, br] of G.beds) { const b = structModel('bed', false, 1, { built: true }); b.position.set(bx, D1, bz); b.rotation.y = br; g.add(b); }
   for (const [cx, cz, cr] of G.chests) { const ch = structModel('chest', false, 1, { built: true }); ch.position.set(cx, D1, cz); ch.rotation.y = cr; g.add(ch); }
   for (const z of [-3, 2.2]) g.add(mk(sph(0.12, 8), M(0xffd890, { emissive: 0xffb040 }), 0, D0 - 0.45, z));
+  return out;
+}
+function faeModel(g, sp, M, col) {
+  const out = {}, S1 = GEOS.seaS || (GEOS.seaS = new THREE.SphereGeometry(1, 14, 10)), add = (geo, m, x, y, z, sx, sy, sz) => { const o = mk(geo, m, x, y, z); if (sx) o.scale.set(sx, sy, sz); g.add(o); return o; };
+  if (sp === 'sporeling') {   // a stubby mushroom man: pale stem body, a big spotted cap, little arms and legs, glowing eyes
+    const st = M(0xe0dcc8), capM = new THREE.MeshStandardMaterial({ color: col, roughness: 0.7, emissive: (((col >> 16 & 255) * 0.25) << 16) | (((col >> 8 & 255) * 0.25) << 8) | ((col & 255) * 0.25) }), eye = new THREE.MeshStandardMaterial({ color: 0xfff0a0, emissive: 0xffd040 });
+    add(cyl(0.2, 0.26, 0.6, 8), st, 0, 0.55, 0); out.legs = [-1, 1].map(sd => { const l = new THREE.Group(); l.position.set(sd * 0.12, 0.28, 0); g.add(l); const m = mk(cyl(0.07, 0.06, 0.28, 6), st, 0, -0.14, 0); l.add(m); return l; });
+    for (const sd of [-1, 1]) { const a = add(cyl(0.04, 0.035, 0.36, 5), st, sd * 0.26, 0.6, 0.02); a.rotation.z = sd * 0.6; }
+    const cap = new THREE.Group(); cap.position.y = 0.92; g.add(cap); out.cap = cap; const cm = mk(S1, capM, 0, 0, 0); cm.scale.set(0.48, 0.28, 0.48); cap.add(cm); for (let k = 0; k < 6; k++) { const d = mk(S1, M(0xf8f4e8), Math.cos(k * 1.05) * 0.3, 0.16, Math.sin(k * 1.05) * 0.3); d.scale.setScalar(0.05); cap.add(d); }
+    for (const sd of [-1, 1]) add(S1, eye, sd * 0.08, 0.72, 0.21, 0.03, 0.04, 0.02);
+  } else if (sp === 'giant_toad') {   // squat and warty, a pale throat that swells, a wide mouth with a sticky tongue
+    const skin = M(col), belly = M(0xc8c890), dk = M(0x1a1a10), eyeM = new THREE.MeshStandardMaterial({ color: 0xe8c020, emissive: 0x6a5010 });
+    add(S1, skin, 0, 0.75, 0, 0.95, 0.65, 1.05); add(S1, belly, 0, 0.55, 0.25, 0.8, 0.45, 0.85); out.throat = add(S1, belly, 0, 0.45, 0.7, 0.45, 0.3, 0.3);
+    for (let k = 0; k < 14; k++) add(S1, M(0x4a5a2a), Math.cos(k * 2.3) * 0.7, 1.0 + Math.sin(k) * 0.15, Math.sin(k * 2.3) * 0.75 - 0.1, 0.08, 0.06, 0.08);
+    for (const sd of [-1, 1]) { add(S1, skin, sd * 0.45, 1.28, 0.55, 0.2, 0.2, 0.2); add(S1, eyeM, sd * 0.5, 1.34, 0.66, 0.1, 0.1, 0.1); add(S1, dk, sd * 0.52, 1.35, 0.74, 0.04, 0.07, 0.03);
+      const fl = add(S1, skin, sd * 0.7, 0.3, 0.6, 0.18, 0.3, 0.18); fl.rotation.z = sd * 0.4; const hl = add(S1, skin, sd * 0.85, 0.35, -0.45, 0.35, 0.3, 0.55); hl.rotation.y = sd * 0.4; }
+    const jaw = new THREE.Group(); jaw.position.set(0, 0.62, 0.6); g.add(jaw); out.jaw = jaw; const j = mk(S1, belly, 0, -0.05, 0.25); j.scale.set(0.75, 0.15, 0.4); jaw.add(j);
+    const tg = mk(cyl(0.08, 0.1, 1, 6), M(0xd85a6a), 0, 0.02, 0.5); tg.rotation.x = Math.PI / 2; const tgg = new THREE.Group(); tgg.position.set(0, 0.62, 0.8); tgg.add(tg); g.add(tgg); out.tongue = tgg; tgg.visible = false;
+  } else {   // a wisp: a bright core in a soft glow, with motes circling it
+    const core = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.5 }); out.core = add(sph(0.16, 10), core, 0, 0, 0);
+    const gm = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.25, depthWrite: false }); out.glow = add(sph(0.3, 10), gm, 0, 0, 0);
+    out.motes = []; for (let i = 0; i < 3; i++) { const m = add(sph(0.04, 6), core, 0, 0, 0); out.motes.push(m); }
+    if (typeof glowSprite === 'function') { const gs = glowSprite(col, 1.4); g.add(gs); }
+  }
   return out;
 }

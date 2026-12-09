@@ -297,6 +297,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
     <div id="dbgSpawn"></div><div id="dbgItems" class="hidden"></div><div class="hint">Click to use. Items: click gives 1, Shift+click gives 5. Hold Alt and move the mouse to turn the camera (V resets it).</div></div></div></div>
 <div id="galaxy" class="hidden"><div id="galTop"><span id="galHead"></span><span><button id="galReset" class="mini">Recenter</button> <span id="galClose" style="cursor:pointer;margin-left:10px">✕</span></span></div><canvas id="galCanvas"></canvas><div id="galSide"></div><div id="galSlots"></div></div><div id="hotbar" class="hidden"></div><div id="abilbar" class="hidden"></div><div id="xpwrap" class="hidden"><span id="xplv">LV 1</span><div id="xpbar"><div id="xpfill"></div></div><span id="xpbadge" class="hidden"></span></div><div id="charPanel" class="hidden"><h3><span id="chHead">CHARACTER</span><span style="cursor:pointer" id="chClose">✕</span></h3><div id="chBody"><div id="chLeft"></div><div id="chRight"></div></div></div>
 <div id="diveTint"></div>
+<div id="wayPanel" class="overlay hidden"><div class="card" style="width:min(460px,94vw)"><h2>WAYSTONE</h2><div id="wayBody"></div><div class="btns"><button class="mini" id="wayClose">Close</button></div></div></div>
 <div id="menu" class="overlay hidden"><div class="card">
   <h2>SUNDER</h2>
   <div id="mTabs"><button class="mini on" data-tab="set">Settings</button><button class="mini" data-tab="keys">Keybinds</button></div>
@@ -4559,6 +4560,7 @@ function onEvent(e) {
     case 'gulp': { const t = Net.chars.get(e.id); if (t) { t.c.full = true; setTimeout(() => { t.c.full = false; }, 2600); SFX.thud(t.c.pos, false); } if (e.t === Net.myId) feed('Swallowed by a giant toad!', 'bad'); break; }
     case 'spout': { const p = new V3(e.x, SH.WL + 0.6, e.z); for (let i = 0; i < 40; i++) FXS.spawn(p, rand(-0.6, 0.6), rand(5, 9), rand(-0.6, 0.6), 0xe8f4f8, rand(0.5, 0.9), 8); SFX.noise({ dur: 1.0, f: 700, f2: 300, q: 0.5, v: 0.25, type: 'lowpass', pos: p, a: 0.08 }); break; }
     case 'fgone': case 'fflop': case 'fland': case 'fcast': case 'fnib': case 'fbite': case 'fhook': case 'fmiss': case 'fline': Fish.onEvent(e); break;
+    case 'way': Ways.fx(e); break;
     case 'crgone': Critters.onEvent(e); break;
     case 'cheer': Dungeons.cheer(e); break;
     case 'work': { const p = new V3(e.x, GH(e.x, e.z) + 0.9, e.z); if (e.kind !== 2 && SFX.play('metal', p, { v: 0.5 })) { } else if (e.kind === 2) SFX.noise({ dur: 0.35, f: 2600, f2: 1800, q: 1.2, v: 0.22, pos: p }); else { SFX.clang(p); for (let i = 0; i < 5; i++) FXS.spawn(p.clone(), rand(-1.5, 1.5), rand(0.5, 2), rand(-1.5, 1.5), 0xffb040, rand(0.15, 0.3)); } break; }
@@ -4713,6 +4715,7 @@ function onMsg(m) {
       P.querySelectorAll('.bopt').forEach(b => b.onclick = () => { const o = m.opts[+b.dataset.i]; send({ t: 'bed', id: m.id, op: 'set', k: o.k, n: o.n }); P.classList.add('hidden'); }); $('bedCl').onclick = () => P.classList.add('hidden'); break; }
     case 'chars': CharSel.show(m); break;
     case 'kick': UI.disconnected(m.reason); break;
+    case 'ways': Ways.open(m); break;
     case 'mine': Social.mine = m.list || []; if (typeof Social.drawMap === 'function' && !$('mapPanel')?.classList.contains('hidden')) try { Social.drawMap(); } catch (e) { } break;
     case 'time': Net.time = m.time; Net.dayLen = m.dayLen; Net.timeAt = performance.now() / 1000; Weather.set(m.wx); break;
     case 'world': Trees.load(m.trees); Rocks.load(m.rocks); if (m.plants) Plants.load(m.plants); for (const s of Structs.map.values()) if (s.col) { Col.remove(s.col); Col.add(s.col); } break;
@@ -5206,6 +5209,15 @@ function structModel(type, ghost, frac, d) {
     if (!ghost && !(d && d.off)) { const P = []; g.userData.pulse = P; const rg = GX.rng(77 + ((d && d.id) || 0));
       for (let i = 0; i < 6; i++) { const mm = new THREE.MeshBasicMaterial({ color: 0xdcff66, transparent: true, opacity: 1, toneMapped: false }); P.push({ m: mm, a: 1, w: 1.2 + rg() * 1.6, ph: rg() * 6.28 }); const o = new THREE.Mesh(sph(0.011, 6), mm); o.position.set((rg() - 0.5) * 0.09, 0.03 + rg() * 0.12, (rg() - 0.5) * 0.09); o.userData.noMerge = true; g.add(o); }
       const hm = new THREE.SpriteMaterial({ map: GX.tex('glowdot'), color: 0xc8f060, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }); P.push({ m: hm, a: 0.55, w: 0.8, ph: 1 }); const h = new THREE.Sprite(hm); h.scale.setScalar(0.6); h.position.y = 0.09; g.add(h); }
+  } else if (type === 'waystone' || (type === 'guildstone' && d && d.way)) {   // a broken runic gate: a ring of carved stone on a stepped plinth, a piece of it fallen, its runes alight; a film of light hangs in it once you know it
+    const st = m(0x8f8b83).clone(), st2 = m(0x77736c).clone(), wild = type === 'waystone', glow = ghost ? GHOST_MAT : new THREE.MeshBasicMaterial({ color: wild ? 0x7fd8ff : 0x9fb8ff, transparent: true, opacity: 1, toneMapped: false }), P = []; if (!ghost) { g.userData.pulse = P; P.push({ m: glow, a: 1, w: 0.9, ph: (d && d.id || 0) % 6, lo: 0.6 }); }
+    if (st.emissive) { st.emissive.setHex(0x161b20); st2.emissive.setHex(0x12161a); } g.add(mk(cyl(1.25, 1.4, 0.18, 10), st2, 0, 0.09, 0)); g.add(mk(cyl(1.0, 1.15, 0.16, 10), st, 0, 0.26, 0)); const R0 = 1.15, cy = 0.34 + R0 + 0.12, N = 14;
+    for (let i = 0; i < N; i++) { if (i === 11 || (wild && i === 4)) continue; const a = i / N * Math.PI * 2 + 0.22, seg = mk(box(0.34, 0.56, 0.3), i % 2 ? st : st2, Math.sin(a) * R0, cy - Math.cos(a) * R0, 0); seg.rotation.z = a; g.add(seg);
+      const rn = mk(box(0.13, 0.27, 0.02), glow, Math.sin(a) * R0, cy - Math.cos(a) * R0, 0.16); rn.rotation.z = a + (i % 3) * 0.5; rn.userData.noMerge = true; g.add(rn); const rb = mk(box(0.2, 0.07, 0.02), glow, Math.sin(a) * R0, cy - Math.cos(a) * R0, -0.16); rb.rotation.z = a; rb.userData.noMerge = true; g.add(rb); }
+    { const f = mk(box(0.34, 0.56, 0.3), st, 1.5, 0.2, 0.7); f.rotation.set(0.3, 0.8, 1.4); g.add(f); if (wild) { const f2 = mk(box(0.34, 0.5, 0.3), st2, -1.4, 0.18, -0.6); f2.rotation.set(1.2, 0.3, 0.4); g.add(f2); } }
+    for (const sd of [-1, 1]) g.add(mk(box(0.3, 0.5, 0.4), st2, sd * 0.62, 0.55, 0));
+    if (!ghost) { const fm = new THREE.MeshBasicMaterial({ color: wild ? 0x58c8ff : 0x8a9cff, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }), film = new THREE.Mesh(new THREE.CircleGeometry(R0 - 0.2, 24), fm); film.position.set(0, cy, 0); film.userData.noMerge = true; film.visible = false; g.add(film); g.userData.wayFilm = film; g.userData.wayKey = wild ? d.wkey : 'g' + d.id; P.push({ m: fm, a: 0.42, w: 1.7, ph: 2, lo: 0.55 }); }
+    if (!wild) { g.add(mk(box(0.5, 0.9, 0.26), m(0x6a665e), 0, 0.79, -0.5)); }
   } else if (type === 'guildstone') {   // a weathered standing stone in a ring of footing stones, cut with runes that glow blue and fade in and out, each in its own time
     const st = m(0x6a6763), dk = m(0x47443f), R0 = 0.36, R1 = 0.19, HT = 2.3, rg = GX.rng(4242);
     g.add(mk(cyl(0.66, 0.74, 0.14, 8), dk, 0, 0.07, 0));
@@ -5274,7 +5286,7 @@ const Structs = {
   /* things built aboard a ship get in the way on its decks: [x, z, radius, level] */
   shipExtras(id) { const L = []; for (const s of this.shipFurn) if (s.ship === id && s.user) L.push([s.lx, s.lz, Math.max(0.3, s.r * 0.8), s.lvl]); return L; },
   /* runes and other marks that fade in and out */
-  pulse() { if (!this.pulsers.size) return; const t = G.time; for (const o of this.pulsers) for (const q of o.userData.pulse) q.m.opacity = q.a * (0.1 + 0.9 * Math.pow(0.5 + 0.5 * Math.sin(t * q.w + q.ph), 1.7)); },
+  pulse() { if (!this.pulsers.size) return; const t = G.time; for (const o of this.pulsers) for (const q of o.userData.pulse) { const lo = q.lo == null ? 0.1 : q.lo; q.m.opacity = q.a * (lo + (1 - lo) * Math.pow(0.5 + 0.5 * Math.sin(t * q.w + q.ph), 1.7)); } },
   sees(s) { return s.ship === undefined || (Net.deck && Net.deck.id === s.ship && Net.deck.lvl === s.lvl) || (s.ly != null && Net.mountId === s.ship); },
   clear() { for (const s of [...this.map.values()]) this.drop(s); this.map.clear(); },
   load(list) { this.clear(); for (const d of list) this.set(d); },
@@ -5287,7 +5299,7 @@ const Structs = {
       Object.assign(s, { built: !!d.built, user: d.user || 0, ly: d.ly, ship: d.ship, lvl: d.lvl, lx: d.lx, lz: d.lz, lrot: d.lrot, owner: d.owner, perm: d.perm || null, inv: d.inv || null, og: d.og || null, bh: d.bh || '', slots: d.slots || [], have: d.have || {}, fuel: d.fuel || 0, gname: d.gname, at: performance.now() / 1000 }); if (UI.storeId === s.id) UI.renderStore(); return; }
     const piece = !!(B.piece || d.type === 'bed');
     const frac = d.built ? 1 : Object.keys(B.needs).reduce((a, k) => a + Math.min(B.needs[k], (d.have || {})[k] || 0), 0) / Object.values(B.needs).reduce((a, n) => a + n, 0);
-    const mkey = d.type === 'dock' ? 'dk' + (d.lv || 1) : d.type === 'settle_sign' ? 'S' + (d.open ? 1 : 0) : SH.BUILDS[d.type].shape === 'window' ? 'w' + (d.shut ? 1 : 0) : SH.LIGHTS[d.type] ? 'L' + (d.off ? 0 : 1) : SH.PENS[d.type] ? 'pen' + (d.pen && Object.keys(d.pen.food || {}).length ? 1 : 0) + Math.min(5, (d.pen && d.pen.eggs) || 0) : d.type === 'sawhorse' ? (d.log || '') : d.type === 'farm_plot' ? (d.crop || '') + ':' + Math.floor((d.g || 0) * 4) + ':' + (d.wet ? 1 : 0) : d.type === 'campfire' ? (d.pot ? 'pot' : '') : SH.BUILDS[d.type] && SH.BUILDS[d.type].store && d.type !== 'stockpile' ? 'n' + Math.ceil((d.inv ? Object.values(d.inv).reduce((a, k) => a + k, 0) : 0) / (SH.BUILDS[d.type].store.cap / 6)) : d.type === 'stockpile' && d.inv ? Object.keys(d.inv).join(',') + ':' + Math.ceil(Object.values(d.inv).reduce((a, k) => a + k, 0) / 6) : '';
+    const mkey = d.type === 'guildstone' ? 'gs' + (d.way ? 1 : 0) : d.type === 'dock' ? 'dk' + (d.lv || 1) : d.type === 'settle_sign' ? 'S' + (d.open ? 1 : 0) : SH.BUILDS[d.type].shape === 'window' ? 'w' + (d.shut ? 1 : 0) : SH.LIGHTS[d.type] ? 'L' + (d.off ? 0 : 1) : SH.PENS[d.type] ? 'pen' + (d.pen && Object.keys(d.pen.food || {}).length ? 1 : 0) + Math.min(5, (d.pen && d.pen.eggs) || 0) : d.type === 'sawhorse' ? (d.log || '') : d.type === 'farm_plot' ? (d.crop || '') + ':' + Math.floor((d.g || 0) * 4) + ':' + (d.wet ? 1 : 0) : d.type === 'campfire' ? (d.pot ? 'pot' : '') : SH.BUILDS[d.type] && SH.BUILDS[d.type].store && d.type !== 'stockpile' ? 'n' + Math.ceil((d.inv ? Object.values(d.inv).reduce((a, k) => a + k, 0) : 0) / (SH.BUILDS[d.type].store.cap / 6)) : d.type === 'stockpile' && d.inv ? Object.keys(d.inv).join(',') + ':' + Math.ceil(Object.values(d.inv).reduce((a, k) => a + k, 0) / 6) : '';
     if (s && (s.built !== !!d.built || s.mkey !== mkey || (piece && !d.built && Math.abs(frac - s.frac) > 1e-3))) { this.drop(s); s = null; }
     if (!s) {
       const obj = structModel(d.type, !d.built, frac, d); if (obj.userData.pulse) this.pulsers.add(obj); obj.position.set(d.x, d.y || 0, d.z); obj.rotation.y = SH.quarterTurn(d.type) ? SH.towerRot(d.rot) : d.rot || 0; scene.add(obj);
@@ -5298,7 +5310,7 @@ const Structs = {
       this.map.set(d.id, s);
     }
     if (piece && s.built && (s.open !== !!d.open || !s.cols.length)) { s.open = !!d.open; for (const o of s.cols) Col.removeBox(o); s.cols = []; for (const b of SH.pieceBoxes(d.type, d.x, d.z, d.rot, d.y || 0, d.fd || 0, d)) if (!(b.door && s.open)) s.cols.push(Col.addBox(b)); }
-    s.bank = d.bank || 0; if (d.lv) s.lv = d.lv; Object.assign(s, { sw: d.sw || '', sopen: !!d.open, shut: !!d.shut, off: !!d.off, og: d.og || null, frame: d.frame || null, steps: d.steps, ins: d.ins, bend: d.bend, orders: d.orders, done: d.done, log: d.log, burn: d.burn, hp: d.hp, mhp: d.mhp, have: d.have || {}, fuel: d.fuel || 0, slots: d.slots || [], owner: d.owner, bh: d.bh || '', crop: d.crop || null, g: d.g || 0, wet: !!d.wet, inv: d.inv || null, pop: d.pop || 0, pot: !!d.pot, perm: d.perm || null, at: performance.now() / 1000 });
+    s.bank = d.bank || 0; if (d.lv) s.lv = d.lv; s.way = d.way || 0; s.wkey = d.wkey; s.wname = d.wname; Object.assign(s, { sw: d.sw || '', sopen: !!d.open, shut: !!d.shut, off: !!d.off, og: d.og || null, frame: d.frame || null, steps: d.steps, ins: d.ins, bend: d.bend, orders: d.orders, done: d.done, log: d.log, burn: d.burn, hp: d.hp, mhp: d.mhp, have: d.have || {}, fuel: d.fuel || 0, slots: d.slots || [], owner: d.owner, bh: d.bh || '', crop: d.crop || null, g: d.g || 0, wet: !!d.wet, inv: d.inv || null, pop: d.pop || 0, pot: !!d.pot, perm: d.perm || null, at: performance.now() / 1000 });
     if (d.type === 'wagon') { this.wmove({ id: d.id, x: d.x, z: d.z, y: d.y || 0, rot: d.rot || 0 }); s.haul = d.haul || 0; if (s.haul && s.col) { Col.remove(s.col); s.col = null; } else if (!s.haul && !s.col && s.built) s.col = Col.add({ x: s.x, z: s.z, r: B.r, h: s.y + B.h, top: s.y + B.h }); }
     s.tw = d.tw || null; s.pen = d.pen || null; if (s.pen) s.pen.rx = performance.now() / 1000; if (SH.PENS[d.type]) Pens.sync(s); if (d.type === 'claim_tower' && s.obj && s.obj.userData.townFlag) s.obj.userData.townFlag.color.setHex(!d.owner ? 0x8a8070 : d.owner === Net.name || Social.inParty(d.owner) ? 0x2a8a3a : 0x9a2a22);
     if (s.obj.userData.embers) s.obj.userData.embers.visible = s.fuel > 0;
@@ -6844,6 +6856,9 @@ function interactPrompt(c, y) {
   const site = Structs.nearest(c.pos.x, c.pos.z, 1.8, s => !s.built); if (site) put(Math.max(0, Math.hypot(site.x - c.pos.x, site.z - c.pos.z) - site.r) + 0.2, null);
   const seed = y.inv.find(q => q && SH.ITEMS[q.id] && SH.ITEMS[q.id].seed), water = UI.have('bucket_water') > 0;
   for (const s of Structs.map.values()) {
+    if (s.built && (s.type === 'waystone' || (s.type === 'guildstone' && s.ship === undefined))) { const dw = Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - s.r; if (dw < 1.5) { const known = Ways.known(s);
+        if (s.type === 'waystone') put(dw - 1.2, known ? `<kbd>E</kbd> Travel from ${s.wname}` : `<kbd>E</kbd> Wake ${s.wname}`);
+        else if (s.way) { if (known) put(dw - 1.2, '<kbd>E</kbd> Travel by the Guild Waystone'); } else if (s.owner === Net.name) put(dw - 1.2, '<kbd>E</kbd> Raise it into a Guild Waystone (20 stone, 4 iron bars, 3 incorporeal essence)'); } }
     if (!s.built || (s.type !== 'town_banner' && s.type !== 'guildstone')) continue; const d = Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - s.r; if (d >= 1.3) continue;
     if (s.type === 'guildstone') { const gn = s.gname; put(d + 0.1, gn ? `<kbd>F</kbd> Guildstone of ${gn}` : `<kbd>F</kbd> ${s.owner === Net.name ? 'Your guildstone: found a guild' : s.owner + "'s guildstone"}`); continue; }
     if (s.type === 'town_banner') put(d + 0.1, `<kbd>F</kbd> ${s.owner === Net.name ? 'Your' : s.owner + "'s"} settlement · ${s.pop || 0} settler${s.pop === 1 ? '' : 's'}`);
@@ -7093,7 +7108,7 @@ function frame(now) {
       if (c.charging > 0.3 && c.weaponObj && Math.random() < 0.3) FXS.spawn(_sfx.copy(c.joints.haR).addScaledVector(c.bladeDir, c.reach * 0.9), rand(-0.3, 0.3), rand(0, 0.6), rand(-0.3, 0.3), 0xffe0a0, 0.25);
     }
     for (const g of G.gibs) g.sync(); Fish.update(dt); Lag.mark('bodies');
-    Weather.update(dt); h = applyDayNight(); Sea.update(); Grass.update(dt); Structs.pulse(); Critters.update(dt); if (GFX.uSnow.value > 0.01 && (G.nsT = (G.nsT || 0) + dt) > 0.5) { G.nsT = 0; for (const e of Net.chars.values()) { const c = e.c; if (SH.BOATS[c.sp]) continue; if (c.root) GX.noSnow(c.root); else for (const k in c.segs) GX.noSnow(c.segs[k]); } } MoonGlint.update(dt); Lights.update(); Lag.mark('lights');
+    Weather.update(dt); h = applyDayNight(); Sea.update(); Grass.update(dt); Structs.pulse(); Ways.tick(dt); Critters.update(dt); if (GFX.uSnow.value > 0.01 && (G.nsT = (G.nsT || 0) + dt) > 0.5) { G.nsT = 0; for (const e of Net.chars.values()) { const c = e.c; if (SH.BOATS[c.sp]) continue; if (c.root) GX.noSnow(c.root); else for (const k in c.segs) GX.noSnow(c.segs[k]); } } MoonGlint.update(dt); Lights.update(); Lag.mark('lights');
   }
   flashT = Math.max(0, flashT - dt * 1.5); $('flash').style.opacity = flashT;
   updateCamera(dt); updateHUD(dt, h); Lag.mark('hud');
@@ -7124,6 +7139,20 @@ cvs.addEventListener('mousedown', e => { if (e.button === 1 && Net.connected) { 
 
 /* the Esc menu's two pages: settings, and the key bindings on a page of their own */
 { const tabs = document.querySelectorAll('#mTabs button'); const show = k => { tabs.forEach(b => b.classList.toggle('on', b.dataset.tab === k)); $('mPageSet').classList.toggle('hidden', k !== 'set'); $('mPageKeys').classList.toggle('hidden', k !== 'keys'); }; tabs.forEach(b => b.addEventListener('click', () => show(b.dataset.tab))); if (tabs.length) show('set'); }
+
+/* ---------- waystones: which ones you know, the travel list, and the light in the gates you have woken ---------- */
+const Ways = {
+  t: 0,
+  list() { return (Net.you && Net.you.ways) || []; },
+  known(s) { const k = s.type === 'waystone' ? s.wkey : 'g' + s.id; return this.list().some(w => w[0] === k); },
+  tick(dt) { this.t += dt; if (this.t < 0.5) return; this.t = 0; const K = new Set(this.list().map(w => w[0])); for (const s of Structs.map.values()) { const u = s.obj && s.obj.userData; if (u && u.wayFilm) u.wayFilm.visible = K.has(u.wayKey); } },
+  open(m) { const p = $('wayPanel'); this.at = m.at; p.classList.remove('hidden'); G.uiFocus = true;
+    $('wayBody').innerHTML = `<div class="note">You stand at <b>${m.here}</b>. A crossing burns incorporeal essence: one for every 500 m. You carry <b>${m.fuel}</b>.</div>` + (m.list.length ? m.list.map(w => `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:5px 0;border-top:1px solid rgba(255,255,255,.08)"><span>${w.wild ? '◈' : '⚑'} ${w.name}</span><button class="mini" data-way="${w.k}" ${m.fuel < w.cost ? 'disabled' : ''}>Go · ${w.cost} essence</button></div>`).join('') : '<div class="note">You know no other waystone yet. Wake the old ones you find in the wild, or raise a guildstone into one.</div>'); },
+  close() { $('wayPanel').classList.add('hidden'); UI.focus(); },
+  fx(e) { const p = new V3(e.x, GH(e.x, e.z) + 1.4, e.z); for (let i = 0; i < 40; i++) { const a = Math.random() * 6.283, r = 0.9 + Math.random() * 0.4; FXB.spawn(_sfx.set(p.x + Math.sin(a) * r, p.y + Math.cos(a) * r * 0.9, p.z), rand(-0.6, 0.6), rand(0.2, 1.6), rand(-0.6, 0.6), pick([0x7fd8ff, 0xb8e8ff, 0x9fb8ff]), rand(0.5, 1.1), -0.6); } if (SFX.noise) SFX.noise({ dur: 0.9, f: 300, f2: 1800, q: 2, v: 0.2, type: 'bandpass', pos: p }); }
+};
+$('wayPanel').addEventListener('click', e => { const b = e.target.closest('button[data-way]'); if (b) { send({ t: 'way', at: Ways.at, to: b.dataset.way }); Ways.close(); } else if (e.target.id === 'wayClose') Ways.close(); });
+addEventListener('keydown', e => { if (e.code === 'Escape' && !$('wayPanel').classList.contains('hidden')) { e.preventDefault(); e.stopPropagation(); Ways.close(); } }, true);
 /* ================= SOCIAL: map, hold-F menu, parties, duels, trades ================= */
 const Social = {
   party: [], duel: null, trade: null, hold: null, menuFor: null, mapOpen: false, mapImg: null, mapSeed: null, mapZoom: 1, mapPan: { x: 0, z: 0 },   // zoom is kept for the whole session; panning resets each time the map opens
@@ -7220,6 +7249,7 @@ const Social = {
         label(`${p.name} · tier ${p.tier || 1}`, px, py - 11, '#ffb8a0'); if (cdl) { x.strokeStyle = '#f3d998'; x.lineWidth = 2; x.beginPath(); x.arc(px, py, 10, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, cdl / (p.cd || 600))); x.stroke(); label(`quiet ${Math.floor(cdl / 60)}:${String(cdl % 60).padStart(2, '0')}`, px, py + 20, '#f3d998'); } } }
     for (const s of Structs.map.values()) if (s.type === 'town_banner' && s.built && (s.owner === Net.name || seen(s.x, s.z))) { const [px, py] = P(s.x, s.z); x.fillStyle = s.owner === Net.name ? '#9fd08a' : '#d8d0b8'; x.fillRect(px - 2, py - 10, 2, 12); x.fillRect(px, py - 10, 7, 5); label(`${s.owner}'s settlement`, px, py - 13, s.owner === Net.name ? '#b8f0a0' : '#e8e0cc'); }
     { const g = Net.you && Net.you.grave; if (g && !g.dun) { const [px, py] = P(g.x, g.z); x.fillStyle = '#cfe0f0'; x.strokeStyle = '#000'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(px - 5, py + 6); x.lineTo(px - 5, py - 3); x.arc(px, py - 3, 5, Math.PI, 0); x.lineTo(px + 5, py + 6); x.closePath(); x.fill(); x.stroke(); x.fillStyle = '#4a5a6a'; x.fillRect(px - 0.75, py - 5, 1.5, 7); x.fillRect(px - 2.5, py - 3, 5, 1.5); label('Your belongings', px, py - 10, '#cfe0f0'); } }
+    for (const w of (Net.you && Net.you.ways) || []) { const [px, py] = P(w[2], w[3]); x.strokeStyle = w[4] ? '#7fd8ff' : '#9fb8ff'; x.lineWidth = 2.5; x.beginPath(); x.arc(px, py, 6, 0.5, Math.PI * 2 - 0.3); x.stroke(); x.fillStyle = x.strokeStyle; x.beginPath(); x.arc(px, py, 1.8, 0, 7); x.fill(); label(w[1], px, py - 10, '#bfe8ff'); }   // the waystones you know
     for (const [k, wx, wz, own] of this.mine || []) { const [px, py] = P(wx, wz), col = own ? '#8fd0ff' : '#9fd08a'; x.save(); x.translate(px, py); x.strokeStyle = '#000'; x.lineWidth = 1.5; x.fillStyle = col;   // your boats, wagons and wrecks
       if (k === 'wagon') { x.fillRect(-6, -4, 12, 6); x.strokeRect(-6, -4, 12, 6); for (const sx of [-4, 4]) { x.beginPath(); x.arc(sx, 4, 2.6, 0, 7); x.fill(); x.stroke(); } }
       else if (k === 'wreck') { x.strokeStyle = '#e0c070'; x.lineWidth = 2.5; x.beginPath(); x.moveTo(-5, -5); x.lineTo(5, 5); x.moveTo(5, -5); x.lineTo(-5, 5); x.stroke(); }

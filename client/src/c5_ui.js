@@ -758,6 +758,9 @@ function interactPrompt(c, y) {
   const site = Structs.nearest(c.pos.x, c.pos.z, 1.8, s => !s.built); if (site) put(Math.max(0, Math.hypot(site.x - c.pos.x, site.z - c.pos.z) - site.r) + 0.2, null);
   const seed = y.inv.find(q => q && SH.ITEMS[q.id] && SH.ITEMS[q.id].seed), water = UI.have('bucket_water') > 0;
   for (const s of Structs.map.values()) {
+    if (s.built && (s.type === 'waystone' || (s.type === 'guildstone' && s.ship === undefined))) { const dw = Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - s.r; if (dw < 1.5) { const known = Ways.known(s);
+        if (s.type === 'waystone') put(dw - 1.2, known ? `<kbd>E</kbd> Travel from ${s.wname}` : `<kbd>E</kbd> Wake ${s.wname}`);
+        else if (s.way) { if (known) put(dw - 1.2, '<kbd>E</kbd> Travel by the Guild Waystone'); } else if (s.owner === Net.name) put(dw - 1.2, '<kbd>E</kbd> Raise it into a Guild Waystone (20 stone, 4 iron bars, 3 incorporeal essence)'); } }
     if (!s.built || (s.type !== 'town_banner' && s.type !== 'guildstone')) continue; const d = Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - s.r; if (d >= 1.3) continue;
     if (s.type === 'guildstone') { const gn = s.gname; put(d + 0.1, gn ? `<kbd>F</kbd> Guildstone of ${gn}` : `<kbd>F</kbd> ${s.owner === Net.name ? 'Your guildstone: found a guild' : s.owner + "'s guildstone"}`); continue; }
     if (s.type === 'town_banner') put(d + 0.1, `<kbd>F</kbd> ${s.owner === Net.name ? 'Your' : s.owner + "'s"} settlement · ${s.pop || 0} settler${s.pop === 1 ? '' : 's'}`);
@@ -1007,7 +1010,7 @@ function frame(now) {
       if (c.charging > 0.3 && c.weaponObj && Math.random() < 0.3) FXS.spawn(_sfx.copy(c.joints.haR).addScaledVector(c.bladeDir, c.reach * 0.9), rand(-0.3, 0.3), rand(0, 0.6), rand(-0.3, 0.3), 0xffe0a0, 0.25);
     }
     for (const g of G.gibs) g.sync(); Fish.update(dt); Lag.mark('bodies');
-    Weather.update(dt); h = applyDayNight(); Sea.update(); Grass.update(dt); Structs.pulse(); Critters.update(dt); if (GFX.uSnow.value > 0.01 && (G.nsT = (G.nsT || 0) + dt) > 0.5) { G.nsT = 0; for (const e of Net.chars.values()) { const c = e.c; if (SH.BOATS[c.sp]) continue; if (c.root) GX.noSnow(c.root); else for (const k in c.segs) GX.noSnow(c.segs[k]); } } MoonGlint.update(dt); Lights.update(); Lag.mark('lights');
+    Weather.update(dt); h = applyDayNight(); Sea.update(); Grass.update(dt); Structs.pulse(); Ways.tick(dt); Critters.update(dt); if (GFX.uSnow.value > 0.01 && (G.nsT = (G.nsT || 0) + dt) > 0.5) { G.nsT = 0; for (const e of Net.chars.values()) { const c = e.c; if (SH.BOATS[c.sp]) continue; if (c.root) GX.noSnow(c.root); else for (const k in c.segs) GX.noSnow(c.segs[k]); } } MoonGlint.update(dt); Lights.update(); Lag.mark('lights');
   }
   flashT = Math.max(0, flashT - dt * 1.5); $('flash').style.opacity = flashT;
   updateCamera(dt); updateHUD(dt, h); Lag.mark('hud');
@@ -1038,3 +1041,17 @@ cvs.addEventListener('mousedown', e => { if (e.button === 1 && Net.connected) { 
 
 /* the Esc menu's two pages: settings, and the key bindings on a page of their own */
 { const tabs = document.querySelectorAll('#mTabs button'); const show = k => { tabs.forEach(b => b.classList.toggle('on', b.dataset.tab === k)); $('mPageSet').classList.toggle('hidden', k !== 'set'); $('mPageKeys').classList.toggle('hidden', k !== 'keys'); }; tabs.forEach(b => b.addEventListener('click', () => show(b.dataset.tab))); if (tabs.length) show('set'); }
+
+/* ---------- waystones: which ones you know, the travel list, and the light in the gates you have woken ---------- */
+const Ways = {
+  t: 0,
+  list() { return (Net.you && Net.you.ways) || []; },
+  known(s) { const k = s.type === 'waystone' ? s.wkey : 'g' + s.id; return this.list().some(w => w[0] === k); },
+  tick(dt) { this.t += dt; if (this.t < 0.5) return; this.t = 0; const K = new Set(this.list().map(w => w[0])); for (const s of Structs.map.values()) { const u = s.obj && s.obj.userData; if (u && u.wayFilm) u.wayFilm.visible = K.has(u.wayKey); } },
+  open(m) { const p = $('wayPanel'); this.at = m.at; p.classList.remove('hidden'); G.uiFocus = true;
+    $('wayBody').innerHTML = `<div class="note">You stand at <b>${m.here}</b>. A crossing burns incorporeal essence: one for every 500 m. You carry <b>${m.fuel}</b>.</div>` + (m.list.length ? m.list.map(w => `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:5px 0;border-top:1px solid rgba(255,255,255,.08)"><span>${w.wild ? '◈' : '⚑'} ${w.name}</span><button class="mini" data-way="${w.k}" ${m.fuel < w.cost ? 'disabled' : ''}>Go · ${w.cost} essence</button></div>`).join('') : '<div class="note">You know no other waystone yet. Wake the old ones you find in the wild, or raise a guildstone into one.</div>'); },
+  close() { $('wayPanel').classList.add('hidden'); UI.focus(); },
+  fx(e) { const p = new V3(e.x, GH(e.x, e.z) + 1.4, e.z); for (let i = 0; i < 40; i++) { const a = Math.random() * 6.283, r = 0.9 + Math.random() * 0.4; FXB.spawn(_sfx.set(p.x + Math.sin(a) * r, p.y + Math.cos(a) * r * 0.9, p.z), rand(-0.6, 0.6), rand(0.2, 1.6), rand(-0.6, 0.6), pick([0x7fd8ff, 0xb8e8ff, 0x9fb8ff]), rand(0.5, 1.1), -0.6); } if (SFX.noise) SFX.noise({ dur: 0.9, f: 300, f2: 1800, q: 2, v: 0.2, type: 'bandpass', pos: p }); }
+};
+$('wayPanel').addEventListener('click', e => { const b = e.target.closest('button[data-way]'); if (b) { send({ t: 'way', at: Ways.at, to: b.dataset.way }); Ways.close(); } else if (e.target.id === 'wayClose') Ways.close(); });
+addEventListener('keydown', e => { if (e.code === 'Escape' && !$('wayPanel').classList.contains('hidden')) { e.preventDefault(); e.stopPropagation(); Ways.close(); } }, true);

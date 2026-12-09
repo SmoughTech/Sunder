@@ -36,7 +36,7 @@ const World = {
     const T = SH.genTerrain(seed); SH.setTerrain(T); const E = T.E; setTimeout(() => Sea.build(), 0);
     Grass.clear(); if (!this.groundMat) { const gt = GX.tex('ground'); this.groundMat = new THREE.MeshStandardMaterial({ map: gt.map, normalMap: gt.normalMap, vertexColors: true, roughness: 1 }); this.groundMat.normalScale.set(0.9, 0.9);
       // the same ground picture read twice more at broad scales breaks up the repeat: big soft patches of lighter and darker turf
-      this.groundMat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n float mac = texture2D(map, vUv * 0.113).g; float mac2 = texture2D(map, vUv * 0.031 + 0.37).g; diffuseColor.rgb *= (0.62 + 0.55 * mac) * (0.7 + 0.42 * mac2); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))) * vec3(1.05, 0.98, 0.8), 0.22);'); }; const tg = new THREE.ConeGeometry(0.05, 0.28, 3); tg.translate(0, 0.14, 0); this.tuftGeo = tg; }
+      this.groundMat.onBeforeCompile = sh => { sh.uniforms.gfxSnow = GFX.uSnow; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', 'uniform float gfxSnow;\n#include <common>').replace('#include <map_fragment>', '#include <map_fragment>\n float mac = texture2D(map, vUv * 0.113).g; float mac2 = texture2D(map, vUv * 0.031 + 0.37).g; diffuseColor.rgb *= (0.62 + 0.55 * mac) * (0.7 + 0.42 * mac2); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))) * vec3(1.05, 0.98, 0.8), 0.22);').replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.54, 0.62), 0.92 * smoothstep(0.42, 0.62, mac * 0.55 + mac2 * 0.3 + gfxSnow * 0.52) * step(0.01, gfxSnow));'); }; const tg = new THREE.ConeGeometry(0.05, 0.28, 3); tg.translate(0, 0.14, 0); this.tuftGeo = tg; }
     this.biomeCols = SH.BIOMES.map(b => [new THREE.Color(b.ground), new THREE.Color(b.ground2)]);
     const water = new THREE.Mesh(new THREE.PlaneGeometry(E * 2, E + SH.ZMAX + 34), new THREE.MeshStandardMaterial({ color: 0x2d5f7c, transparent: true, opacity: 0.74, roughness: 0.15, metalness: 0.05, depthWrite: false }));
     water.rotation.x = -Math.PI / 2; water.position.z = (SH.ZMAX + 34 - E) / 2; water.position.y = SH.WL; water.renderOrder = 2; this.add(water); this.water = water;
@@ -99,7 +99,7 @@ const World = {
 /* ---------- near-only instancing ----------
    Instanced meshes can't be culled per instance, so everything loaded (out to ~190 m) used to be drawn twice a frame
    (once for shadows). Each kind now repacks a few times a second with only what is within NEAR_R of you. */
-const NEAR_R = 55, _pkM = new THREE.Matrix4();
+let NEAR_R = 55; const _pkM = new THREE.Matrix4();   // (wider when the camera comes down to look along the ground)
 function packNear(items, meshes, cap, px, pz, show) {
   let k = 0;
   for (const it of items) { if (k >= cap) break; if (Math.abs(it.x - px) > NEAR_R || Math.abs(it.z - pz) > NEAR_R || (show && !show(it))) continue; for (const m of meshes) m.setMatrixAt(k, it.M); k++; }
@@ -688,6 +688,7 @@ function onEvent(e) {
     case 'gulp': { const t = Net.chars.get(e.id); if (t) { t.c.full = true; setTimeout(() => { t.c.full = false; }, 2600); SFX.thud(t.c.pos, false); } if (e.t === Net.myId) feed('Swallowed by a giant toad!', 'bad'); break; }
     case 'spout': { const p = new V3(e.x, SH.WL + 0.6, e.z); for (let i = 0; i < 40; i++) FXS.spawn(p, rand(-0.6, 0.6), rand(5, 9), rand(-0.6, 0.6), 0xe8f4f8, rand(0.5, 0.9), 8); SFX.noise({ dur: 1.0, f: 700, f2: 300, q: 0.5, v: 0.25, type: 'lowpass', pos: p, a: 0.08 }); break; }
     case 'fgone': case 'fflop': case 'fland': case 'fcast': case 'fnib': case 'fbite': case 'fhook': case 'fmiss': case 'fline': Fish.onEvent(e); break;
+    case 'crgone': Critters.onEvent(e); break;
     case 'cheer': Dungeons.cheer(e); break;
     case 'work': { const p = new V3(e.x, GH(e.x, e.z) + 0.9, e.z); if (e.kind !== 2 && SFX.play('metal', p, { v: 0.5 })) { } else if (e.kind === 2) SFX.noise({ dur: 0.35, f: 2600, f2: 1800, q: 1.2, v: 0.22, pos: p }); else { SFX.clang(p); for (let i = 0; i < 5; i++) FXS.spawn(p.clone(), rand(-1.5, 1.5), rand(0.5, 2), rand(-1.5, 1.5), 0xffb040, rand(0.15, 0.3)); } break; }
     case 'craftdone': { const p = new V3(e.x, GH(e.x, e.z) + 1, e.z); if (!SFX.play('ui_ok', p, { v: 0.45, jit: 0 })) SFX.tone({ f: 660, f2: 990, dur: 0.25, v: 0.18, type: 'triangle', pos: p }); break; }
@@ -812,7 +813,7 @@ function onMsg(m) {
     case 'duel': Social.onDuel(m); break;
     case 'trade': Social.onTrade(m); break;
     case 'welcome':
-      World.build(); if (m.seed != null) World.setTerrain(m.seed); resetWorld(); Net.connected = true; Net.serverName = m.name; Net.time = m.time; Net.dayLen = m.dayLen; Net.timeAt = performance.now() / 1000;
+      World.build(); if (m.seed != null) World.setTerrain(m.seed); resetWorld(); Net.connected = true; Net.serverName = m.name; Net.time = m.time; Net.dayLen = m.dayLen; Net.timeAt = performance.now() / 1000; Weather.set(m.wx);
       Chunks.reset(m.chunk || 50); Forts.load(m.forts || []); Dungeons.load(m.dungeons); Portals.load(m.portals); Trees.load(m.trees); Rocks.load(m.rocks); for (const it of m.items) Items.set(it); Plants.load(m.plants || []); Structs.load(m.structs || []); Camps.load(m.pois || []);
       for (const L of m.chars) onLook(L);
       Net.name = m.me; Net.you = null; Net.myId = 0; $('charsel').classList.add('hidden'); UI.hideDeath(); UI.connected(); break;
@@ -828,7 +829,7 @@ function onMsg(m) {
       Net.rowsById = new Map(); for (const r of m.c) Net.rowsById.set(r[0], r);
       for (const r of m.c) { const e = Net.chars.get(r[0]); if (!e) continue; e.seen = now; if (r[0] === Net.myId) { applyRow(e, r, true); reconcile(r, m.ack); } else { const lb = e.buf[e.buf.length - 1]; if (lb && m.tm - lb.tm > 0.6) e.buf.length = 0; e.buf.push({ tm: m.tm, r }); if (e.buf.length > 30) e.buf.shift(); } }
       if (m.i) for (const r of m.i) Items.moveRow(r);
-      Fish.sync(m.f); Fish.syncLines(m.ln);
+      Fish.sync(m.f); Fish.syncLines(m.ln); Critters.sync(m.cr);
       break;
     }
     case 'msg': feed(m.text, m.cls === 'bad' ? '' : m.cls); break;
@@ -841,7 +842,7 @@ function onMsg(m) {
       P.querySelectorAll('.bopt').forEach(b => b.onclick = () => { const o = m.opts[+b.dataset.i]; send({ t: 'bed', id: m.id, op: 'set', k: o.k, n: o.n }); P.classList.add('hidden'); }); $('bedCl').onclick = () => P.classList.add('hidden'); break; }
     case 'chars': CharSel.show(m); break;
     case 'kick': UI.disconnected(m.reason); break;
-    case 'time': Net.time = m.time; Net.dayLen = m.dayLen; Net.timeAt = performance.now() / 1000; break;
+    case 'time': Net.time = m.time; Net.dayLen = m.dayLen; Net.timeAt = performance.now() / 1000; Weather.set(m.wx); break;
     case 'world': Trees.load(m.trees); Rocks.load(m.rocks); if (m.plants) Plants.load(m.plants); for (const s of Structs.map.values()) if (s.col) { Col.remove(s.col); Col.add(s.col); } break;
   }
 }
@@ -886,6 +887,7 @@ function applyDayNight() {
   hemi.intensity = (0.15 + 0.6 * day) * 1.35; hemi.color.setHex(day > 0.3 ? 0xdfe8ff : 0x6a7aa8); hemi.groundColor.setHex(day > 0.3 ? 0x4a4436 : 0x151520);   // a soft, sky-lit day: less hard sun, more light in the shade
   { const c = me(); if (c && c.pos.x > SH.DUN.x) { const dk = Dungeons.twistAt && Dungeons.twistAt(c.pos.x) === 'dark'; scene.background.setHex(0x050405); scene.fog.color.setHex(0x050405); sun.intensity = dk ? 0.02 : 0.12; sun.color.setHex(0x8a90b0); hemi.intensity = dk ? 0.05 : 0.22; hemi.color.setHex(0x6a6a80); hemi.groundColor.setHex(0x1a1410); G.night = 1; } }
   if (Net.you && Net.you.bm && G.night > 0.2) { const k = Math.min(1, (G.night - 0.2) * 1.6); scene.background.lerp(DAY.tmp.setHex(0x3a0a08), k * 0.75); scene.fog.color.copy(scene.background); sun.color.lerp(DAY.tmp.setHex(0xff3a28), k); sun.intensity = Math.max(sun.intensity, 0.32 * k); hemi.color.lerp(DAY.tmp.setHex(0x8a2a22), k * 0.7); }
+  Weather.light();
   GFX.uRim.value = 0.36 * clamp(hemi.intensity, 0.06, 1);   // the edge light is sky light: it fades with the day
   if (Net.you && Net.you.fxs && Net.you.fxs.some(f => f[2] === 'nv')) { const dk = hemi.intensity < 0.6; hemi.intensity = Math.max(hemi.intensity, 0.85); if (dk) { hemi.color.setHex(0xa8d8b8); hemi.groundColor.setHex(0x2a3a30); } }
   return h;

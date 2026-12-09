@@ -363,7 +363,7 @@ const UI = {
     $('storePutAll').onclick = () => { if (!this.storeId) return; const k = kindOf(); if (k === 'store') return send({ t: 'store', id: this.storeId, op: 'putall' }); if (k === 'tower') return send({ t: 'tower', id: this.storeId, op: 'stash' }); const seen = new Set(); document.querySelectorAll('#storeMine [data-put]').forEach(r => { if (seen.has(r.dataset.put)) return; seen.add(r.dataset.put); send({ t: k, id: this.storeId, op: 'put', item: r.dataset.put, n: 9999 }); }); };
     $('storePerm').onchange = e => this.storeId && send({ t: 'store', id: this.storeId, op: 'perm', perm: e.target.value }); $('lootAll').onclick = () => this.lootAll();
     $('lootList').addEventListener('click', e => { const r = e.target.closest('.lrow[data-id]'); if (!r) return; send(r.dataset.idx != null ? { t: 'take', id: +r.dataset.id, idx: +r.dataset.idx } : { t: 'take', id: +r.dataset.id }); });
-    $('fireOut').onclick = () => { if (this.fireId) send({ t: 'fire', id: this.fireId, op: 'out' }); };
+    $('fireOut').onclick = () => { const s0 = this.fireId && Structs.map.get(this.fireId); if (s0) send({ t: 'fire', id: this.fireId, op: Structs.fuelNow(s0) > 0 ? 'out' : 'light' }); };
     $('recipes').addEventListener('click', e => { { const mp = e.target.closest('span[data-metal]'); if (mp) { this.craftMetal = mp.dataset.metal; this.renderCraft(); return; } } const b = e.target.closest('button[data-r]'); if (b) send({ t: 'craft', id: b.dataset.r, n: +(b.dataset.n || (e.shiftKey ? 5 : 1)) }); const p = e.target.closest('button[data-b]'); if (p) Build.start(p.dataset.b); if (e.target.closest('button[data-rm]')) Build.startRemove(); });
     $('craftTabs').addEventListener('click', e => { const t = e.target.closest('[data-ct]'); if (t) { this.craftTab = t.dataset.ct; this.renderCraft(); } });
     $('craftOnly').addEventListener('change', e => { this.craftOnly = e.target.checked; this.renderCraft(); });
@@ -433,7 +433,7 @@ const UI = {
   focus() { G.uiFocus = this.conOpen || this.chatOpen || Menu.open; if (G.uiFocus) { Input.keys = {}; Input.lDown = Input.rDown = false; } },
   buildDebug() {
     if (this.dbgBuilt) return; this.dbgBuilt = true;
-    const B = [['Civilian', 'spawn civ', 'green'], ['Crowd ×6', 'spawn civ 6', 'green'], ['Guard', 'spawn guard', 'blue'], ['Bandit', 'spawn bandit', 'red'], ['Knight', 'spawn knight', 'red'], ['Archer', 'spawn archer', 'red'], ['Battle Mage', 'spawn mage', 'red'], ['Bandits ×5', 'spawn bandit 5', 'red'], ['Battle 6v6', 'battle', ''], ['Weapon kit', 'kit weapons', ''], ['Armor kit', 'kit armor', ''], ['Loot rain', 'lootrain', ''], ['Heal me', 'heal', 'green'], ['Clear bodies', 'clear', ''], ['Kill NPCs', 'kill npcs', 'red'], ['Daytime', 'time 12', ''], ['Night', 'time 22', ''], ['Raid: basic', 'raid basic', 'warn'], ['Raid: hard', 'raid hard', 'warn'], ['Raid: brutal', 'raid brutal', 'red'], ['Raid: nightmare', 'raid nightmare', 'red'], ['Raid: insane', 'raid insane', 'danger'], ['Raid: off', 'raid off', ''], ['Regrow forest', 'regrow', ''], ['Finish my sites', 'build', ''], ['Unflag me', 'unflag', ''], ['Save world', 'save', '']];
+    const B = [['Civilian', 'spawn civ', 'green'], ['Crowd ×6', 'spawn civ 6', 'green'], ['Guard', 'spawn guard', 'blue'], ['Bandit', 'spawn bandit', 'red'], ['Knight', 'spawn knight', 'red'], ['Archer', 'spawn archer', 'red'], ['Battle Mage', 'spawn mage', 'red'], ['Bandits ×5', 'spawn bandit 5', 'red'], ['Battle 6v6', 'battle', ''], ['Weapon kit', 'kit weapons', ''], ['Armor kit', 'kit armor', ''], ['Loot rain', 'lootrain', ''], ['Heal me', 'heal', 'green'], ['Clear bodies', 'clear', ''], ['Kill NPCs', 'kill npcs', 'red'], ['Daytime', 'time 12', ''], ['Night', 'time 22', ''], ['Raid: basic', 'raid basic', 'warn'], ['Raid: hard', 'raid hard', 'warn'], ['Raid: brutal', 'raid brutal', 'red'], ['Raid: nightmare', 'raid nightmare', 'red'], ['Raid: insane', 'raid insane', 'danger'], ['Raid: off', 'raid off', ''], ['Weather: clear', 'weather clear', ''], ['Rain', 'weather rain', ''], ['Storm', 'weather storm', 'warn'], ['Snow', 'weather snow', ''], ['Snow storm', 'weather blizzard', 'warn'], ['Spring', 'season spring', 'green'], ['Summer', 'season summer', 'green'], ['Autumn', 'season autumn', 'warn'], ['Winter', 'season winter', 'blue'], ['Regrow forest', 'regrow', ''], ['Finish my sites', 'build', ''], ['Unflag me', 'unflag', ''], ['Save world', 'save', '']];
     B.push(['Supplies kit', 'kit supplies', 'green'], ['Clear loot bags', 'clearbags', 'warn'], ['Reset world', 'resetworld confirm', 'danger']);
     $('dbgSpawn').innerHTML = B.map(([l, c, k]) => `<button class="${k}" data-c="${c}">${l}</button>`).join('');
     const ids = Object.keys(SH.ITEMS).filter(id => ITEMS[id]);
@@ -554,7 +554,7 @@ const UI = {
     const s = Structs.map.get(this.fireId); if (!s) return; const F = SH.FIRES[s.type]; if (!F) return; const y = Net.you; const fuel = Structs.fuelNow(s); const lit = fuel > 0; const el = lit ? performance.now() / 1000 - s.at : 0;
     const camp = s.type === 'campfire', what = F.name.toLowerCase(), rack = !!F.needFire;
     $('fireTitle').textContent = F.name.toUpperCase(); $('fireSlotsHdr').textContent = (camp ? 'Cooking' : F.verb === 'Smelt' ? 'Smelting' : 'Firing') + ' (click a finished slot to take it)';
-    $('fireState').innerHTML = rack ? (s.fuel > 0 ? '<b style="color:#ffb060">Smoking</b> — a lit campfire is close enough' : '<b style="color:#9a927f">Cold</b> — needs a lit campfire within 2.5 m') : lit ? `<b style="color:#ffb060">Burning</b> — ${Math.ceil(fuel)}s of fuel left` : `<b style="color:#9a927f">Out</b> — add branches or a log to light the ${what}`;
+    $('fireState').innerHTML = rack ? (s.fuel > 0 ? '<b style="color:#ffb060">Smoking</b> — a lit campfire is close enough' : '<b style="color:#9a927f">Cold</b> — needs a lit campfire within 2.5 m') : lit ? `<b style="color:#ffb060">Burning</b> — ${Math.ceil(fuel)}s of fuel left` : s.bank > 0 ? `<b style="color:#9a927f">Out</b> — ${Math.ceil(s.bank)}s of unburnt fuel kept. Light it again, or add more` : `<b style="color:#9a927f">Out</b> — add branches or a log to light the ${what}`; $('fireOut').textContent = lit ? 'Put out' : 'Light it again'; $('fireOut').disabled = !lit && !(s.bank > 0);
     $('fuelBtn').style.display = $('fuelHint').style.display = $('fuelbar').style.display = $('fireOut').style.display = rack ? 'none' : '';
     $('fuelfill').style.width = clamp(fuel / 300 * 100, 0, 100) + '%';
     const cv = y && y.carry, nb = this.have('branch'); $('fuelBtn').disabled = !cv && !nb; $('fuelHint').textContent = cv ? `Log: +${SH.FUEL.log}s` : nb ? `${Math.min(5, nb)} branches: +${SH.FUEL.branch * Math.min(5, nb)}s` : 'Bring branches or carry a log';
@@ -680,11 +680,24 @@ const CAM_OFF = new V3(0, 13.5, 8.6), _cam = new V3();
 function updateCamera(dt) {
   const c = me(); const t = _cam.set(0, 0, 0);
   if (c) { t.copy(c.state === 'active' || c.state === 'getup' ? c.pos : c.joints.pelvis).setY(c.state === 'active' || c.state === 'getup' ? (c.gyS ?? c.groundY ?? 0) : c.joints.pelvis.y - 0.6); if (c.alive && c.state === 'active') { t.x += clamp((c.aim.x - c.pos.x) * 0.18, -2.5, 2.5); t.z += clamp((c.aim.z - c.pos.z) * 0.18, -2.5, 2.5); } }
-  G.camTarget.lerp(t, 1 - Math.exp(-dt * 6)); G.zoom = clamp(G.zoom + Input.wheel * 0.08, 0.5, 1.8);
-  const cy = G.camYaw || 0; camera.position.set(G.camTarget.x + Math.sin(cy) * CAM_OFF.z * G.zoom, G.camTarget.y + CAM_OFF.y * G.zoom, G.camTarget.z + Math.cos(cy) * CAM_OFF.z * G.zoom);
+  /* the wheel zooms from high above all the way down behind your shoulder: past the closest top-down view the camera swings down and in
+     (u goes 0..1), ending a little behind and to the right of you, looking the way the view faces. There, pushing the mouse to a side of the screen turns the view. */
+  G.zoom = clamp(G.zoom + Input.wheel * (G.zoom < 0.5 ? 0.05 : 0.08), 0.06, 1.8); const u = G.zoom < 0.5 ? ease((0.5 - G.zoom) / 0.44) : 0; G.camU = u; NEAR_R = 55 + 30 * u; if (c && c.tag && c.tag.material) c.tag.material.opacity = 1 - u;   // your own name fades out as the camera comes in behind you
+  if (c && c.alive && c.state === 'active' && u > 0) { t.x -= clamp((c.aim.x - c.pos.x) * 0.18, -2.5, 2.5) * u; t.z -= clamp((c.aim.z - c.pos.z) * 0.18, -2.5, 2.5) * u; }
+  G.camTarget.lerp(t, 1 - Math.exp(-dt * (6 + 8 * u)));
+  if (u > 0.5 && !G.uiFocus && !G.invOpen && !Build.type && document.hasFocus()) { const nx = Input.mx / innerWidth; if (nx < 0.16) G.camYaw = (G.camYaw || 0) + (0.16 - nx) / 0.16 * 2.4 * dt * u; else if (nx > 0.84) G.camYaw = (G.camYaw || 0) - (nx - 0.84) / 0.16 * 2.4 * dt * u; }
+  const cy = G.camYaw || 0, zz = Math.max(G.zoom, 0.5), sn = Math.sin(cy), cs = Math.cos(cy), T = G.camTarget;
+  const tx = T.x + sn * CAM_OFF.z * zz, ty = T.y + CAM_OFF.y * zz, tz = T.z + cs * CAM_OFF.z * zz;   // the top-down seat
+  const sx = T.x + sn * 2.7 + cs * 0.55, sy = T.y + 1.75, sz = T.z + cs * 2.7 - sn * 0.55;   // the seat behind your right shoulder
+  camera.position.set(tx + (sx - tx) * u, ty + (sy - ty) * u, tz + (sz - tz) * u);
+  if (u > 0) camera.position.y = Math.max(camera.position.y, GH(camera.position.x, camera.position.z) + 0.45);
   if (G.shake > 0) { camera.position.x += rand(-1, 1) * G.shake * 0.5; camera.position.y += rand(-1, 1) * G.shake * 0.3; camera.position.z += rand(-1, 1) * G.shake * 0.5; G.shake = Math.max(0, G.shake - dt * 1.8); }
-  camera.lookAt(G.camTarget.x, G.camTarget.y + 0.6, G.camTarget.z); aimPlane.constant = -(G.camTarget.y + 1.05);
+  camera.lookAt(T.x - sn * 6 * u, T.y + 0.6 + 0.75 * u, T.z - cs * 6 * u); aimPlane.constant = -(G.camTarget.y + 1.05);
+  // the compass: a faint strip under the clock; north is up the map (-z)
+  { const el = Compass.el || (Compass.el = document.getElementById('compass')); if (el) { const head = -cy; for (const m of Compass.marks) { let d = m.a - head; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; const on = Math.abs(d) < 1.25; m.el.style.display = on ? '' : 'none'; if (on) { m.el.style.left = (50 + d / 1.25 * 50) + '%'; m.el.style.opacity = String(Math.min(1, (1.25 - Math.abs(d)) * 2.2)); } } } }
 }
+const Compass = { el: null, marks: [] };
+addEventListener('DOMContentLoaded', () => { const el = document.getElementById('compass'); if (!el) return; [['N', 0, 1], ['NE', Math.PI / 4, 0], ['E', Math.PI / 2, 1], ['SE', Math.PI * 0.75, 0], ['S', Math.PI, 1], ['SW', -Math.PI * 0.75, 0], ['W', -Math.PI / 2, 1], ['NW', -Math.PI / 4, 0]].forEach(([t, a, big]) => { const d = document.createElement('span'); d.textContent = big ? t : '·'; d.className = big ? 'c' : 'm'; if (t === 'N') d.classList.add('n'); el.appendChild(d); Compass.marks.push({ a, el: d }); }); });
 let hudT = 0;
 function fmtTime(h) { const hh = Math.floor(h), mm = Math.floor((h - hh) * 60); const part = h < 5 ? 'Night' : h < 7 ? 'Dawn' : h < 12 ? 'Morning' : h < 17 ? 'Afternoon' : h < 19.5 ? 'Dusk' : 'Night'; return `${part} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`; }
 /* prompts for doors, beds, animals and riding (null = fall through to the usual item/plant/site prompts) */
@@ -796,6 +809,8 @@ function gatherPrompt(c, y) {
   }
   if (!Net.swim && UI.have('bucket') > 0 && (SH.waterDepth(c.pos.x, c.pos.z) > 0.05 || SH.waterDepth(c.pos.x + Math.sin(c.yaw) * 0.8, c.pos.z + Math.cos(c.yaw) * 0.8) > 0.1)) cands.push({ d: 1.7, t: '<kbd>E</kbd> Fill the bucket with water' });
   if (!Net.swim && (SH.clayAt(c.pos.x, c.pos.z) || SH.clayAt(c.pos.x + Math.sin(c.yaw) * 0.7, c.pos.z + Math.cos(c.yaw) * 0.7))) cands.push({ d: 1.75, t: '<kbd>E</kbd> Dig clay' });
+  if (!Net.swim && !Net.mountId && !Net.deck && SH.sandAt(c.pos.x, c.pos.z)) cands.push({ d: 1.8, t: '<kbd>E</kbd> Dig sand' });
+  { const fd = Critters.fireflyNear(c.pos.x, c.pos.z, 2.3); if (fd >= 0 && !Net.mountId) cands.push({ d: fd * 0.5, t: UI.have('jar') > 0 ? '<kbd>E</kbd> Catch fireflies in a jar' : 'Fireflies: catch them with a glass jar (sand, at a furnace)' }); }
   cands.sort((a, b) => a.d - b.d); return cands.length ? cands[0].t : '';
 }
 let _inSettle = null;
@@ -827,7 +842,7 @@ function updateHUD(dt, h) {
   const fb = $('flagbox'); if (y.flag > 0) { fb.style.display = 'block'; fb.textContent = `⚑ Flagged criminal — ${Math.floor(y.flag / 60)}:${String(y.flag % 60).padStart(2, '0')}`; } else fb.style.display = 'none';
   Grave.hud(y); Forts.hud(); Towers.hud();
   $('carry').textContent = y.carry ? (y.carry.n > 1 ? `Carrying ${y.carry.n} logs · G drops one` : 'Carrying a log · G to drop') : '';
-  $('clock').textContent = fmtTime(h);
+  $('clock').textContent = fmtTime(h) + ' · ' + Weather.label();
   let pl = 0; for (const e of Net.chars.values()) if (e.look.kind === 'player' && e.c.alive) pl++;
   $('netinfo').textContent = `${Net.serverName} · ${pl} online${Net.admin ? ' · admin' : ''}`;
   // context prompt: E gathers and picks things up, F uses things
@@ -965,7 +980,7 @@ function frame(now) {
       if (c.charging > 0.3 && c.weaponObj && Math.random() < 0.3) FXS.spawn(_sfx.copy(c.joints.haR).addScaledVector(c.bladeDir, c.reach * 0.9), rand(-0.3, 0.3), rand(0, 0.6), rand(-0.3, 0.3), 0xffe0a0, 0.25);
     }
     for (const g of G.gibs) g.sync(); Fish.update(dt); Lag.mark('bodies');
-    h = applyDayNight(); Sea.update(); Grass.update(dt); Structs.pulse(); MoonGlint.update(dt); Lights.update(); Lag.mark('lights');
+    Weather.update(dt); h = applyDayNight(); Sea.update(); Grass.update(dt); Structs.pulse(); Critters.update(dt); if (GFX.uSnow.value > 0.01 && (G.nsT = (G.nsT || 0) + dt) > 0.5) { G.nsT = 0; for (const e of Net.chars.values()) { const c = e.c; if (c.root) GX.noSnow(c.root); else for (const k in c.segs) GX.noSnow(c.segs[k]); } } MoonGlint.update(dt); Lights.update(); Lag.mark('lights');
   }
   flashT = Math.max(0, flashT - dt * 1.5); $('flash').style.opacity = flashT;
   updateCamera(dt); updateHUD(dt, h); Lag.mark('hud');

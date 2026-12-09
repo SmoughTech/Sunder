@@ -11,7 +11,7 @@ const BEAST_DEF = {
   ash_hound: { pred: 1, len: 1.08, bw: 0.16, bh: 0.2, back: 0.78, hipH: 0.7, legT: 0.06, legB: 0.04, uLeg: 0.37, lLeg: 0.39, neckL: 0.27, neckA: 0.5, neckR: 0.1, headL: 0.32, headR: 0.1, ear: [0.04, 0.11], tail: 'thin', tailL: 0.6, cols: [0x2a2224, 0x3a2422, 0x241c1c], belly: 0x8a2a10, hoof: 0xff5a10, paw: true, stride: 1.5, lift: 0.1 },
   fox: { pred: 0, len: 0.55, bw: 0.085, bh: 0.1, back: 0.4, hipH: 0.36, legT: 0.03, legB: 0.02, uLeg: 0.18, lLeg: 0.19, neckL: 0.14, neckA: 0.55, neckR: 0.05, headL: 0.17, headR: 0.06, ear: [0.03, 0.07], tail: 'hair', tailL: 0.42, cols: [0xc8602a, 0xb85a28, 0xd06a30], belly: 0xf0e8dc, hoof: 0x2a2020, paw: true, stride: 0.9, lift: 0.06 },
   bear: { pred: 1, len: 1.5, bw: 0.34, bh: 0.4, back: 1.06, hipH: 0.9, legT: 0.14, legB: 0.1, uLeg: 0.42, lLeg: 0.44, neckL: 0.3, neckA: 0.3, neckR: 0.18, headL: 0.36, headR: 0.17, ear: [0.05, 0.06], tail: 'short', tailL: 0.08, cols: [0x5a3a22, 0x4a2e1c, 0x6a4628, 0x3a2a20], belly: 0x5a4030, hoof: 0x2a2020, paw: true, stride: 1.4, lift: 0.08 },
-  boar: { pred: 1, len: 0.95, bw: 0.22, bh: 0.29, back: 0.74, hipH: 0.6, legT: 0.07, legB: 0.045, uLeg: 0.28, lLeg: 0.3, neckL: 0.14, neckA: 0.2, neckR: 0.16, headL: 0.36, headR: 0.12, ear: [0.04, 0.07], tail: 'thin', tailL: 0.22, cols: [0x4a3a30, 0x3a2e26, 0x5a4a3e], belly: 0x5a4a40, hoof: 0x1a1614, stride: 1.0, lift: 0.07 },
+  boar: { pred: 1, len: 1.08, bw: 0.26, bh: 0.31, back: 0.7, hipH: 0.56, legT: 0.085, legB: 0.05, uLeg: 0.26, lLeg: 0.27, neckL: 0.12, neckA: 0.12, neckR: 0.2, headA: 0.5, headL: 0.42, headR: 0.15, ear: [0.06, 0.12], tail: 'thin', tailL: 0.13, cols: [0x7a5a44, 0x6a4c3a, 0x86664e, 0x5c4636], belly: 0x9a7c66, legCol: 0x3a2c24, hoof: 0x14100e, stride: 1.0, lift: 0.07 },   // a heavy barrel on short dark legs, high in the shoulder, a long wedge of a head
   elk: { len: 1.55, bw: 0.26, bh: 0.33, back: 1.45, hipH: 1.28, legT: 0.08, legB: 0.045, uLeg: 0.66, lLeg: 0.7, neckL: 0.72, neckA: 1.0, neckR: 0.11, headL: 0.44, headR: 0.1, ear: [0.045, 0.15], tail: 'short', tailL: 0.12, cols: [0x6a4a30, 0x5a3e28, 0x7a5636], belly: 0xc8b090, hoof: 0x2a2420, antlers: true, stride: 1.9, lift: 0.14 },
   goat: { len: 0.72, bw: 0.14, bh: 0.18, back: 0.72, hipH: 0.64, legT: 0.045, legB: 0.026, uLeg: 0.32, lLeg: 0.34, neckL: 0.3, neckA: 1.0, neckR: 0.06, headL: 0.2, headR: 0.06, ear: [0.03, 0.07], tail: 'short', tailL: 0.08, cols: [0xe8e4dc, 0xc8c0b4, 0x9a8a78, 0x6a5a4a], belly: 0xf0ece4, hoof: 0x2a2420, stride: 1.1, lift: 0.1 },
   lurker: { pred: 1, len: 1.7, bw: 0.25, bh: 0.15, back: 0.42, hipH: 0.4, legT: 0.07, legB: 0.05, uLeg: 0.16, lLeg: 0.18, neckL: 0.15, neckA: 0.05, neckR: 0.13, headL: 0.6, headR: 0.14, ear: [0.001, 0.001], tail: 'thin', tailL: 1.3, cols: [0x4a5a32, 0x3a4a2a, 0x5a6a3a], belly: 0x8a8a5a, hoof: 0x2a3020, paw: true, stride: 0.9, lift: 0.05 },
@@ -47,7 +47,7 @@ class Beast {
     this.stag = this.D.antlers && (this.sex ? this.sex === 'm' && this.ag >= 0.6 : this.seed % 2 === 0);
     this.build(); if (this.scene) this.scene.add(this.root); this.pose(0);
   }
-  M(c) { return new THREE.MeshStandardMaterial({ color: c, roughness: 0.92 }); }
+  M(c) { const m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.92 }); m.userData.grain = this.D && this.D.boat ? 1.2 : 2.0; return m; }   // fur and hide take a stronger grain than paint
   /* males, females and young: young ones are smaller with long legs, big heads and short muzzles and tails; males are a little bigger */
   sizeUp() {
     const young = this.ag < 1, j = young ? 1 - this.ag : 0, SK = BEAST_SEX[this.sp];
@@ -84,7 +84,8 @@ class Beast {
       }
       return;
     }
-    this.body = add(new THREE.SphereGeometry(1, 12, 9), m); this.body.scale.set(D.bw, D.bh, D.len / 2);
+    { const bk = { canine: 'dog', lion: 'dog', bear: 'bear', boar: 'boar', horse: 'hoof', deer: 'hoof', goat: 'hoof' }[BEAST_HEAD[this.sp]]; this.body = add(bk ? GX.body(bk) : new THREE.SphereGeometry(1, 12, 9), m); }   // a shaped trunk: deep chest, tucked flank, rounded rump
+    this.body.scale.set(D.bw, D.bh, D.len / 2);
     if (D.belly) { this.bellyM = add(new THREE.SphereGeometry(1, 10, 7), this.M(D.belly)); this.bellyM.scale.set(D.bw * 0.85, D.bh * 0.7, D.len * 0.4); }
     this.neckM = add(unitCyl(D.neckR * 0.8, D.neckR, 7), m);
     this.headM = add(D.sp === 'lion' || (D.paw && this.sp === 'lion') ? new THREE.SphereGeometry(1, 10, 8) : unitCyl(D.headR * 0.65, D.headR, 7), m);
@@ -94,7 +95,7 @@ class Beast {
     this.tailM = add(D.tail === 'puff' ? new THREE.SphereGeometry(D.tailL, 6, 5) : unitCyl(D.tail === 'hair' ? 0.07 : 0.025, D.tail === 'hair' ? 0.035 : 0.035, 5), D.tail === 'hair' ? this.M(D.mane) : D.tail === 'puff' ? this.M(0xf4f0e8) : m);
     if (D.tail === 'thin') { this.tuft = add(new THREE.SphereGeometry(0.045, 6, 5), this.M(0x4a3020)); }
     if (this.stag) { this.antl = []; for (let i = 0; i < 6; i++) this.antl.push(add(unitCyl(0.008, 0.014, 4), this.M(0xd8c8a0))); }
-    const lm = this.M(col), hm = this.M(D.hoof);
+    const lm = this.M(D.legCol || col), hm = this.M(D.hoof);
     this.legs = [];
     for (const front of [true, false]) for (const side of [-1, 1]) {
       const L = { front, side, up: add(unitCyl(D.legT * 0.8, D.legT, 6), lm), lo: add(unitCyl(D.legB, D.legB * 1.15, 6), lm), hoof: add(D.paw ? new THREE.SphereGeometry(D.legB * 1.5, 6, 5) : unitCyl(D.legB * 1.15, D.legB * 1.3, 6), hm) };
@@ -125,10 +126,14 @@ class Beast {
       S(m, 0, 0, R * 0.6, R * 1.2, R * 1.1, R * 1.1); S(bel, 0, -R * 0.3, R * 1.45, R * 0.62, R * 0.48, R * 0.52); S(this.M(0x6a3a2a), 0, -R * 0.05, R * 1.92, R * 0.2, R * 0.15, R * 0.12, 6);
       eyes(R * 0.5, R * 0.3, R * 1.5, R * 0.12, this.M(0xc8a030)); for (const s of [-1, 1]) S(m, s * R * 0.62, R * 0.82, R * 0.25, R * 0.22, R * 0.24, R * 0.1, 7);
       if (this.sex ? this.sex === 'm' && this.ag >= 0.6 : this.seed % 2 === 0) S(this.M(0x6a4020), 0, -R * 0.1, R * 0.05, R * 1.75 * (this.ag < 1 ? 0.75 : 1), R * 1.75 * (this.ag < 1 ? 0.75 : 1), R * 1.0, 10);
-    } else if (kind === 'boar') {   // a long wedge head ending in a flat pink snout, curling tusks, small eyes
-      S(m, 0, 0, L * 0.42, R * 0.95, R * 1.05, L * 0.55); const sn = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.5, R * 0.55, R * 0.25, 10), pink); sn.rotation.x = Math.PI / 2; sn.position.set(0, -R * 0.15, L * 0.95); h.add(sn);
-      for (const s of [-1, 1]) { S(dark, s * R * 0.17, -R * 0.15, L * 1.08, R * 0.08, R * 0.1, R * 0.03, 5); C(horn, R * 0.11, R * 0.55, s * R * 0.42, -R * 0.15, L * 0.78, -0.4, 0, s * 0.9, 5); C(m, D.ear[0] * 1.2, D.ear[1] * 1.2, s * R * 0.55, R * 0.85, L * 0.08, -0.6, 0, -s * 0.4, 4); }
-      eyes(R * 0.62, R * 0.35, L * 0.48, R * 0.09);
+    } else if (kind === 'boar') {   // a long wedge head: heavy brow and jowls, a flat pink snout with nostrils, tusks curling up from the lower jaw, small eyes, big leaf ears, a bristle crest
+      S(m, 0, R * 0.05, L * 0.3, R * 1.0, R * 1.08, L * 0.5); S(m, 0, -R * 0.12, L * 0.68, R * 0.62, R * 0.62, L * 0.36);
+      for (const s of [-1, 1]) S(m, s * R * 0.5, -R * 0.35, L * 0.3, R * 0.42, R * 0.45, L * 0.3);   // jowls
+      const sn = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.5, R * 0.56, R * 0.2, 12), pink); sn.rotation.x = Math.PI / 2; sn.position.set(0, -R * 0.14, L * 1.0); h.add(sn);
+      for (const s of [-1, 1]) { S(dark, s * R * 0.19, -R * 0.12, L * 1.0 + R * 0.1, R * 0.09, R * 0.12, R * 0.03, 6); C(horn, R * 0.1, R * 0.62, s * R * 0.5, -R * 0.2, L * 0.76, -0.55, 0, s * 0.75, 6);
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(1, 7, 5), m); ear.scale.set(D.ear[0] * 1.3, D.ear[1] * 1.1, D.ear[0] * 0.45); ear.position.set(s * R * 0.7, R * 0.95, L * 0.04); ear.rotation.set(-0.5, 0, -s * 0.75); h.add(ear); }
+      { const cr = this.M(D.legCol); for (let i = 0; i < 5; i++) C(cr, R * 0.09, R * 0.3, 0, R * 1.02 - i * R * 0.04, L * (0.4 - i * 0.12), -0.6, 0, 0, 4); }   // crest
+      eyes(R * 0.66, R * 0.42, L * 0.5, R * 0.1);
     } else if (kind === 'horse' || kind === 'deer' || kind === 'goat') {   // a long grazer's head: broad brow, tapering muzzle, nostrils, eyes on the sides, tall ears
       const big = kind === 'horse'; S(m, 0, 0, L * 0.22, R * 1.0, R * 1.15, R * 1.25); S(m, 0, -R * 0.05, L * 0.62, R * 0.78, R * 0.85, L * 0.42); S(kind === 'horse' ? this.M(0x3a2e28) : dark, 0, -R * 0.15, L * 0.98, R * 0.62, R * 0.6, R * 0.4, 7);
       for (const s of [-1, 1]) S(dark, s * R * 0.32, -R * 0.12, L * 1.08, R * 0.12, R * 0.14, R * 0.06, 5);
@@ -146,7 +151,7 @@ class Beast {
     }
     // body touches: a bear's shoulder hump, a boar's bristle ridge, scutes down a lurker's back, a fox's white tail tip and bushy brushes
     if (sp === 'bear') { this.hump = new THREE.Mesh(new THREE.SphereGeometry(1, 9, 7), m); this.hump.scale.set(D.bw * 0.75, D.bh * 0.6, D.len * 0.22); this.root.add(this.hump); }
-    if (sp === 'boar' || kind === 'croc') { this.ridge = []; for (let i = 0; i < (kind === 'croc' ? 9 : 7); i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(kind === 'croc' ? 0.035 : 0.025, kind === 'croc' ? 0.07 : 0.1, 4), kind === 'croc' ? this.M(0x2a3a1a) : this.M(0x1a1412)); this.root.add(c); this.ridge.push(c); } }
+    if (sp === 'boar' || kind === 'croc') { this.ridge = []; for (let i = 0; i < (kind === 'croc' ? 9 : 7); i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(kind === 'croc' ? 0.035 : 0.03, kind === 'croc' ? 0.07 : 0.06, 4), kind === 'croc' ? this.M(0x2a3a1a) : this.M(D.legCol || 0x1a1412)); this.root.add(c); this.ridge.push(c); } }
     mergeGroup(h);   // the head's pieces become one mesh per colour
     if (D.tail === 'hair' && kind === 'canine') { this.brush = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 6).translate(0, 0.5, 0), sp === 'ash_hound' ? m : this.M(D.mane || col)); this.root.add(this.brush); this.tailM.visible = false; if (sp === 'fox') { this.tip = new THREE.Mesh(new THREE.SphereGeometry(1, 7, 5), this.M(0xf4f0ea)); this.root.add(this.tip); } }
   }
@@ -211,7 +216,7 @@ class Beast {
   /* sails: how far they are let down follows the helm (furled, half, full); the wind over the deck fills them, swings the boom to leeward
      and streams the pennant. Each sail's belly is a weight on a spring, so it fills with a lag, overshoots a little and shivers when the wind drops off it. */
   poseSails(P, B) {
-    const t = G.time, dt = clamp(t - (P.sailT === undefined ? t - 0.016 : P.sailT), 0.001, 0.05), _st = (P.sailT = t), W = SH.wind(typeof Sea !== 'undefined' ? Sea.t() : t), sn = Math.sin(this.rYaw), co = Math.cos(this.rYaw);
+    const t = G.time, dt = clamp(t - (P.sailT === undefined ? t - 0.016 : P.sailT), 0.001, 0.05), _st = (P.sailT = t), W = Weather.wind, sn = Math.sin(this.rYaw), co = Math.cos(this.rYaw);
     const wx = W.x * W.k * 7 - this.vel.x, wz = W.z * W.k * 7 - this.vel.z, ax = wx * co - wz * sn, az = wx * sn + wz * co, am = Math.hypot(ax, az);   // the wind as the boat feels it, in its own frame
     const S = P.sailS || (P.sailS = { f: 0.1, p: 0, pv: 0, q: 0, qv: 0, side: 1, sw: 0 }), want = [0.1, 0.56, 1][this.sailLv || 0]; S.f += clamp(want - S.f, -dt * 0.9, dt * 0.9);
     if (Math.abs(ax) > 0.8) S.side = Math.sign(ax); const set = Math.max(0, (S.f - 0.1) / 0.9);
@@ -219,7 +224,6 @@ class Beast {
     S.pv += ((tp - S.p) * 22 - S.pv * 5.5) * dt; S.p += S.pv * dt; S.qv += ((tq - S.q) * 16 - S.qv * 4.5) * dt; S.q += S.qv * dt;
     S.fl = set * clamp(1.1 - Math.abs(S.p) * 1.4 - Math.max(0, S.q), 0.12, 1) * Math.min(1, am / 4); S.t = t; S.sw += (clamp(-S.p * 0.55, -0.5, 0.5) - S.sw) * Math.min(1, dt * 3);
     if (P.sail) P.sail.rotation.y = S.sw;
-    if (P.flag) P.flag.rotation.y = Math.atan2(ax, az) + Math.sin(t * 7 + this.seed) * 0.12 * Math.min(1, am / 5);
     for (const c of P.cloth) { const a = c.geo.attributes.position, n = c.n, o = [0, 0, 0]; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { c.fn(i / n, j / n, S, o); a.setXYZ(j * (n + 1) + i, o[0], o[1], o[2]); } a.needsUpdate = true; c.geo.computeVertexNormals(); }
   }
   get fwd() { return _bQ.set(Math.sin(this.rYaw), 0, Math.cos(this.rYaw)); }
@@ -288,7 +292,7 @@ class Beast {
     _bA.set(0, cy + D.bh * 0.45, D.len * 0.4 + reach * 0.3); _bB.set(0, _bA.y + Math.sin(na) * D.neckL, _bA.z + Math.cos(na) * D.neckL + reach);
     limb(this.neckM, _bA, _bB, _bP.set(0, 0, 1)); this._neck = (this._neck || new V3()).copy(_bA);
     if (this.maneM) { limb(this.maneM, _bA, _bB, _bP.set(0, 1, 0)); this.maneM.scale.x = this.maneW || 1; this.maneM.position.y += D.neckR * 0.85; this.maneM.position.z -= D.neckR * 0.3; }
-    const ha = na - (D.paw ? 0.25 : 1.75) + (this.sp === 'rabbit' ? 1.2 : 0);
+    const ha = na - (D.headA !== undefined ? D.headA : D.paw ? 0.25 : 1.75) + (this.sp === 'rabbit' ? 1.2 : 0);
     _bE.set(0, _bB.y + Math.sin(ha) * D.headL, _bB.z + Math.cos(ha) * D.headL);
     if (D.paw) { this.headM.position.lerpVectors(_bB, _bE, 0.4); this.muzzle.position.lerpVectors(_bB, _bE, 0.95); this.muzzle.position.y -= D.headR * 0.25; }
     else limb(this.headM, _bB, _bE, _bP.set(0, 1, 0));
@@ -413,7 +417,7 @@ function boatModel(g, type, M, col) {
     // the jib, forward to the bow
     { const B0 = [0, top + 0.25, H.z(1) - 0.1], Hd = [0, mh - 1.2, mz + 0.12], C0 = [0, top + 0.3, mz + 0.12];
       sailCloth(g, sm, 6, (u, v, S, o) => { const bx = C0[2] + (B0[2] - C0[2]) * u, by = C0[1] + (B0[1] - C0[1]) * u, e = v * S.f, w = sin(PI * u) * sin(PI * Math.min(1, v * 0.9 + 0.08)); o[0] = S.p * 0.3 * w * S.f + S.fl * 0.05 * sin(S.t * 10 + u * 5 + v * 6) * (1 - u); o[1] = by + e * (Hd[1] - by); o[2] = bx + e * (Hd[2] - bx); }, out.cloth); }
-    { const pn = new THREE.Group(); pn.position.set(0, mh - 0.25, mz); g.add(pn); const fl = mk(box(0.02, 0.14, 0.5), M(0x8a1a1a), 0, 0, 0.27); pn.add(fl); out.flag = pn; }   // a pennant at the masthead, streaming down the wind
+    { const fl = GX.flag(0.55, 0.16, 0x8a1a1a, 5); fl.position.set(0, mh - 0.2, mz); g.add(fl); }   // a pennant at the masthead, streaming down the wind
     add(box(0.04, 0.45, 0.4), dk, 0, -0.15, H.z(0) - 0.18); const til = add(box(0.035, 0.035, 0.7), dk, 0, top + 0.08, H.z(0) + 0.3); til.rotation.x = -0.12;   // rudder and tiller
   }
   return out;
@@ -502,7 +506,7 @@ function galleonModel(g, M) {
   const fig = mk(sph(0.35, 8), trim, 0, D0 + 0.4, 7.85); fig.scale.set(0.6, 1, 1.3); upper.add(fig);   // figurehead
   // the wheel on its post, the captain's flag
   { const wg = new THREE.Group(); wg.position.set(G.wheel[0], D0 + 1.05, G.wheel[1]); upper.add(wg); const ring = mk(torus(0.48, 0.04), deckM, 0, 0, 0); wg.add(ring); for (let k = 0; k < 8; k++) { const sp = B(wg, deckM, 0, 0, 0, 0.05, 1.2, 0.05); sp.rotation.set(0, 0, k * Math.PI / 4); } B(upper, hullD, G.wheel[0], D0 + 0.5, G.wheel[1] + 0.12, 0.2, 1.0, 0.2); out.wheel = wg; }
-  { const pn = new THREE.Group(); pn.position.set(0, H[1] + 0.6, G.masts[1][1]); upper.add(pn); B(pn, M(0x8a1a1a), 0, 0, 0.6, 0.03, 0.6, 1.0); out.flag = pn; }
+  { const fl = GX.flag(1.3, 0.7, 0x8a1a1a, 7); fl.position.set(0, H[1] + 0.95, G.masts[1][1]); upper.add(fl); }
   // the boarding ladders: rope and rungs down each side amidships, from the rail to the water
   for (const sd of [-1, 1]) { const lad = new THREE.Group(); lad.position.set(sd * (HH(G.sideZ) + 0.06), 0, G.sideZ); g.add(lad); for (const dz of [-0.26, 0.26]) B(lad, rope, 0, D0 / 2 + 0.1, dz, 0.05, D0 + 1.0, 0.05); for (let k = 0; k < 8; k++) B(lad, deckM, 0, -0.25 + k * 0.32, 0, 0.08, 0.05, 0.56); }
   g.add(hullMask(t => Math.max(0, HH(-8 + 16 * t) - 0.2), t => -8 + 16 * t, 24, 0.05));   // keep the sea out of the hull

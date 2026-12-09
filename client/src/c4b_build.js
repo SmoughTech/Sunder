@@ -308,7 +308,8 @@ function prefabPreview(g, type, m) {
 function lightModel(g, type, m, ghost, on) {
   const wd = m(0x4a3424), wd2 = m(0x6a4a2c), ir = ghost ? GHOST_MAT : mat(0x2e2e32, { metal: 1, rough: 0.55 }), st = m(0x8a847a), st2 = m(0x6e6a62), R = (geo, mt, x, y, z) => { const o = mk(geo, mt, x, y, z); g.add(o); return o; };
   const lit = on && !ghost, fo = mat(0xff7a1a, { basic: true }), fy = mat(0xffd860, { basic: true }), coal = lit ? mat(0xff5010, { basic: true }) : m(0x2a2220), glass = lit ? mat(0xffe0a0, { basic: true }) : m(0x5a5444);
-  const flame = (x, y, z, s) => { if (!lit) return; const a = R(new THREE.ConeGeometry(0.09 * s, 0.32 * s, 7), fo, x, y + 0.14 * s, z); a.userData.noMerge = true; const b = R(new THREE.ConeGeometry(0.05 * s, 0.2 * s, 6), fy, x, y + 0.1 * s, z); b.userData.noMerge = true; };
+  const flame = (x, y, z, s) => { return;   // (flames are drawn by Flames now)
+    const a = R(new THREE.ConeGeometry(0.09 * s, 0.32 * s, 7), fo, x, y + 0.14 * s, z); a.userData.noMerge = true; const b = R(new THREE.ConeGeometry(0.05 * s, 0.2 * s, 6), fy, x, y + 0.1 * s, z); b.userData.noMerge = true; };
   const torch = (x, y, z) => { R(cyl(0.035, 0.03, 0.45, 6), wd2, x, y - 0.2, z); R(cyl(0.07, 0.055, 0.16, 7), m(0x2a2018), x, y + 0.02, z); flame(x, y + 0.08, z, 1); };
   if (type === 'torch_pole') { R(cyl(0.06, 0.075, 2.0, 7), wd, 0, 1.0, 0); R(box(0.16, 0.08, 0.16), ir, 0, 1.92, 0); torch(0, 2.12, 0); }
   else if (type === 'twin_torch') { R(cyl(0.08, 0.1, 2.05, 7), wd, 0, 1.02, 0); R(box(1.3, 0.1, 0.1), wd, 0, 1.95, 0); for (const sx of [-1, 1]) { const br = R(box(0.06, 0.5, 0.06), wd2, sx * 0.3, 1.72, 0); br.rotation.z = sx * 0.8; R(box(0.12, 0.06, 0.12), ir, sx * 0.58, 2.02, 0); torch(sx * 0.58, 2.2, 0); } }
@@ -332,7 +333,7 @@ function structModel(type, ghost, frac, d) {
   if (SH.BUILDS[type] && ((SH.BUILDS[type].piece && type !== 'guard_post' && type !== 'claim_tower' && type !== 'lookout' && !SH.PENS[type] && !SH.BUILDS[type].prefab && type !== 'house_roof' && type !== 'dock') || type === 'bed')) return pieceModel(type, ghost, frac, d);
   const g = new THREE.Group(); const m = c => ghost ? GHOST_MAT : mat(c);
   if (SH.PENS[type]) { penModel(g, type, m, ghost, d); if (!ghost) mergeGroup(g); return g; }
-  if (SH.LIGHTS[type]) { lightModel(g, type, m, ghost, !(d && d.off)); return g; }
+  if (SH.LIGHTS[type] && type !== 'firefly_lamp') { lightModel(g, type, m, ghost, !(d && d.off)); return g; }
   if (SH.BOATS[type]) { boatModel(g, type, m, 0x7a5232); return g; }
   if (type === 'dock') {   // plank decks on posts, drawn from the same boxes you walk on: pier, steps to the bank, landing, and for a ship dock the head, stairs and stage
     const lv = (d && d.lv) || 1, bx = SH.dockBoxes(lv), wd = m(0x7a5838), wd2 = m(0x86603c), post = m(0x4a3424), dk = m(0x5e4228), H = SH.DOCK.top - SH.DOCK.base;
@@ -386,7 +387,7 @@ function structModel(type, ghost, frac, d) {
     for (let i = 0; i < 9; i++) { const r = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), st, rand(-2.2, 2.2), 0.08, rand(-2.2, 2.2)); r.scale.setScalar(rand(0.12, 0.28)); g.add(r); }
     if (f > 0.5) for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.add(mk(box(0.24, 2 + f * 2, 0.24), wd, sx * 0.85, 1 + f, sz * 0.85));
   } else if (type === 'claim_tower' || type === 'lookout') { towerFrame(g, type, m, ghost);   // a timber tower you can climb: ladder on local +z, railed deck at the height the collision uses
-    if (type === 'claim_tower' && !ghost) { const dk = mat(0x3e2c1c), top = SH.TOWERS.claim_tower.deck + 2.0 + 1.6, fm = mat(0x8a8070, { rough: 0.85 }); fm.side = THREE.DoubleSide; g.add(mk(cyl(0.035, 0.035, 1.3, 5), dk, 0, top + 0.5, 0)); const fl = mk(box(0.8, 0.5, 0.02), fm, 0.4, top + 0.85, 0); g.add(fl); g.userData.flag = fl; g.userData.townFlag = fm; }
+    if (type === 'claim_tower' && !ghost) { const dk = mat(0x3e2c1c), top = SH.TOWERS.claim_tower.deck + 2.0 + 1.6, fm = mat(0x8a8070, { rough: 0.85 }); fm.side = THREE.DoubleSide; g.add(mk(cyl(0.035, 0.035, 1.3, 5), dk, 0, top + 0.5, 0)); const fl = GX.flag(0.85, 0.5, fm); fl.position.set(0, top + 1.1, 0); g.add(fl); g.userData.townFlag = fm; }
   } else if (type === 'guard_post' && ghost) { // a ruined post: charred stumps and fallen timbers
     const ch = mat(0x2a2220, { rough: 1 }), wd = mat(0x4a3424, { rough: 1 }); for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.add(mk(box(0.26, rand(0.4, 1.3), 0.26), ch, sx * 0.95, 0.4, sz * 0.95));
     for (let i = 0; i < 4; i++) { const b = mk(box(rand(1.4, 2.3), 0.16, 0.18), i % 2 ? ch : wd, rand(-0.6, 0.6), 0.1 + i * 0.07, rand(-0.7, 0.7)); b.rotation.y = rand(0, 3.14); b.rotation.z = rand(-0.15, 0.15); g.add(b); }
@@ -398,7 +399,7 @@ function structModel(type, ghost, frac, d) {
     for (const sd of [-1, 1]) { const br = mk(box(0.1, 2.3, 0.1), dk, 0, 2.2, sd * 1.0); br.rotation.x = 0.68 * sd; g.add(br); }
     const roof = mk(new THREE.ConeGeometry(1.95, 1.3, 4), rf, 0, 4.95, 0); roof.rotation.y = Math.PI / 4; g.add(roof);
     for (let i = 0; i < 7; i++) g.add(mk(box(0.5, 0.05, 0.05), wd, 0, 0.3 + i * 0.42, 1.25)); for (const sx of [-0.24, 0.24]) g.add(mk(box(0.05, 3.0, 0.05), wd, sx, 1.5, 1.25));
-    if (!ghost) { const fm = mat(0x3a5a8a, { rough: 0.85 }); fm.side = THREE.DoubleSide; g.add(mk(cyl(0.03, 0.03, 1.2, 5), dk, 0, 6.0, 0)); const fl = mk(box(0.7, 0.45, 0.02), fm, 0.36, 6.35, 0); g.add(fl); g.userData.flag = fl; g.userData.townFlag = fm; }
+    if (!ghost) { const fm = mat(0x3a5a8a, { rough: 0.85 }); fm.side = THREE.DoubleSide; g.add(mk(cyl(0.03, 0.03, 1.2, 5), dk, 0, 6.0, 0)); const fl = GX.flag(0.75, 0.45, fm); fl.position.set(0, 6.58, 0); g.add(fl); g.userData.townFlag = fm; }
   } else if (SH.BUILDS[type] && SH.BUILDS[type].furn && type !== 'chest' && !SH.LIGHTS[type]) {
     const wd = m(0x7a5432), dk = m(0x4e3420), leg = (x, z, h, r) => g.add(mk(cyl(r || 0.03, r || 0.03, h, 5), dk, x, h / 2, z));
     if (type === 'chair') { g.add(mk(box(0.46, 0.06, 0.46), wd, 0, 0.45, 0)); for (const [x, z] of [[-0.19, -0.19], [0.19, -0.19], [-0.19, 0.19], [0.19, 0.19]]) leg(x, z, 0.45); g.add(mk(box(0.46, 0.5, 0.05), wd, 0, 0.74, -0.2)); }
@@ -421,6 +422,11 @@ function structModel(type, ghost, frac, d) {
   } else if (type === 'sawmill') {
     const wd = m(0x7a5432), dk = m(0x4e3420), ir = mat(0x8a8a90, { metal: 1, rough: 0.4 }); g.add(mk(box(1.8, 0.1, 0.8), wd, 0, 0.85, 0)); for (const [x, z] of [[-0.8, -0.32], [0.8, -0.32], [-0.8, 0.32], [0.8, 0.32]]) g.add(mk(box(0.1, 0.85, 0.1), dk, x, 0.42, z));
     const bl = mk(cyl(0.38, 0.38, 0.02, 24), ir, 0.1, 0.95, 0); bl.rotation.x = Math.PI / 2; g.add(bl); g.add(mk(box(0.06, 0.5, 0.06), dk, 0.1, 0.6, 0.2)); g.add(mk(cyl(0.3, 0.3, 0.06, 14), dk, 0.1, 0.35, 0.36)); if (!ghost) g.add(mk(box(1.2, 0.06, 0.24), m(0xa8804e), -0.3, 0.93, -0.18));
+  } else if (type === 'firefly_lamp') {   // a glass jar with a wooden lid, fireflies drifting and blinking inside
+    const gl = ghost ? GHOST_MAT : new THREE.MeshStandardMaterial({ color: 0xbfe8ff, transparent: true, opacity: 0.3, roughness: 0.08, depthWrite: false }); const jar = mk(cyl(0.075, 0.075, 0.17, 12), gl, 0, 0.085, 0); jar.userData.noMerge = true; jar.castShadow = false; g.add(jar); g.add(mk(cyl(0.062, 0.062, 0.026, 12), m(0x8a6a44), 0, 0.183, 0)); g.add(mk(cyl(0.078, 0.078, 0.012, 12), m(0x9ab0b8), 0, 0.006, 0));
+    if (!ghost && !(d && d.off)) { const P = []; g.userData.pulse = P; const rg = GX.rng(77 + ((d && d.id) || 0));
+      for (let i = 0; i < 6; i++) { const mm = new THREE.MeshBasicMaterial({ color: 0xdcff66, transparent: true, opacity: 1, toneMapped: false }); P.push({ m: mm, a: 1, w: 1.2 + rg() * 1.6, ph: rg() * 6.28 }); const o = new THREE.Mesh(sph(0.011, 6), mm); o.position.set((rg() - 0.5) * 0.09, 0.03 + rg() * 0.12, (rg() - 0.5) * 0.09); o.userData.noMerge = true; g.add(o); }
+      const hm = new THREE.SpriteMaterial({ map: GX.tex('glowdot'), color: 0xc8f060, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }); P.push({ m: hm, a: 0.55, w: 0.8, ph: 1 }); const h = new THREE.Sprite(hm); h.scale.setScalar(0.6); h.position.y = 0.09; g.add(h); }
   } else if (type === 'guildstone') {   // a weathered standing stone in a ring of footing stones, cut with runes that glow blue and fade in and out, each in its own time
     const st = m(0x6a6763), dk = m(0x47443f), R0 = 0.36, R1 = 0.19, HT = 2.3, rg = GX.rng(4242);
     g.add(mk(cyl(0.66, 0.74, 0.14, 8), dk, 0, 0.07, 0));
@@ -433,7 +439,7 @@ function structModel(type, ghost, frac, d) {
       const ring = glow(new THREE.RingGeometry(0.5, 0.7, 28), 0.5); ring.material.map = null; ring.rotation.x = -Math.PI / 2; ring.position.y = 0.155; P[P.length - 1].w = 0.45; g.add(ring); }
   } else if (type === 'town_banner') {
     g.add(mk(cyl(0.05, 0.06, 3.2, 6), m(0x5a3f28), 0, 1.6, 0)); { const arm = mk(cyl(0.025, 0.025, 1.1, 5), m(0x5a3f28), 0.5, 3.0, 0); arm.rotation.z = Math.PI / 2; g.add(arm); }
-    const fl = mk(box(0.9, 1.3, 0.02), m(0x8a2a22), 0.5, 2.3, 0); g.add(fl); if (!ghost) { g.add(mk(box(0.5, 0.5, 0.025), mat(0xd8b850), 0.5, 2.45, 0)); g.userData.flag = fl; }
+    if (ghost) g.add(mk(box(0.9, 1.3, 0.02), m(0x8a2a22), 0.5, 2.3, 0)); else { const fl = GX.flag(0.9, 1.3, 0x8a2a22, 7, true); fl.position.set(0.5, 2.95, 0); g.add(fl); const em = GX.flag(0.42, 0.42, 0xd8b850, 4, true); em.position.set(0.5, 2.72, 0.025); g.add(em); }   // the banner and its gold badge hang from the bar and swing with the wind
     for (let i = 0; i < 5; i++) { const a = i / 5 * 6.28; const st = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), m(0x7d7a74), Math.cos(a) * 0.3, 0.06, Math.sin(a) * 0.3); st.scale.set(0.1, 0.08, 0.1); g.add(st); }
   } else if (type === 'stick_barrel' || type === 'rock_box' || type === 'log_pallet' || type === 'chest') {
     const B = SH.BUILDS[type], n = d && d.inv ? SH.storeUsed(B, d.inv) : 0, f = ghost ? 0 : n / SH.storeCap(B);
@@ -513,7 +519,7 @@ const Structs = {
       this.map.set(d.id, s);
     }
     if (piece && s.built && (s.open !== !!d.open || !s.cols.length)) { s.open = !!d.open; for (const o of s.cols) Col.removeBox(o); s.cols = []; for (const b of SH.pieceBoxes(d.type, d.x, d.z, d.rot, d.y || 0, d.fd || 0, d)) if (!(b.door && s.open)) s.cols.push(Col.addBox(b)); }
-    Object.assign(s, { sw: d.sw || '', sopen: !!d.open, shut: !!d.shut, off: !!d.off, og: d.og || null, frame: d.frame || null, steps: d.steps, ins: d.ins, bend: d.bend, orders: d.orders, done: d.done, log: d.log, burn: d.burn, hp: d.hp, mhp: d.mhp, have: d.have || {}, fuel: d.fuel || 0, slots: d.slots || [], owner: d.owner, bh: d.bh || '', crop: d.crop || null, g: d.g || 0, wet: !!d.wet, inv: d.inv || null, pop: d.pop || 0, pot: !!d.pot, perm: d.perm || null, at: performance.now() / 1000 });
+    s.bank = d.bank || 0; Object.assign(s, { sw: d.sw || '', sopen: !!d.open, shut: !!d.shut, off: !!d.off, og: d.og || null, frame: d.frame || null, steps: d.steps, ins: d.ins, bend: d.bend, orders: d.orders, done: d.done, log: d.log, burn: d.burn, hp: d.hp, mhp: d.mhp, have: d.have || {}, fuel: d.fuel || 0, slots: d.slots || [], owner: d.owner, bh: d.bh || '', crop: d.crop || null, g: d.g || 0, wet: !!d.wet, inv: d.inv || null, pop: d.pop || 0, pot: !!d.pot, perm: d.perm || null, at: performance.now() / 1000 });
     if (d.type === 'wagon') { this.wmove({ id: d.id, x: d.x, z: d.z, y: d.y || 0, rot: d.rot || 0 }); s.haul = d.haul || 0; if (s.haul && s.col) { Col.remove(s.col); s.col = null; } else if (!s.haul && !s.col && s.built) s.col = Col.add({ x: s.x, z: s.z, r: B.r, h: s.y + B.h, top: s.y + B.h }); }
     s.tw = d.tw || null; s.pen = d.pen || null; if (s.pen) s.pen.rx = performance.now() / 1000; if (SH.PENS[d.type]) Pens.sync(s); if (d.type === 'claim_tower' && s.obj && s.obj.userData.townFlag) s.obj.userData.townFlag.color.setHex(!d.owner ? 0x8a8070 : d.owner === Net.name || Social.inParty(d.owner) ? 0x2a8a3a : 0x9a2a22);
     if (s.obj.userData.embers) s.obj.userData.embers.visible = s.fuel > 0;
@@ -536,7 +542,7 @@ const Structs = {
       const k = Math.min(1, this.fuelNow(s) / 30 + 0.4);
       if (s.type !== 'campfire') { const sy = s.obj.userData.smokeY || 1.6, sm = _sfx.set(s.x, s.y + sy, s.z); if (Math.random() < 0.35) FXS.spawn(sm, rand(-0.15, 0.15), rand(0.8, 1.4), rand(-0.15, 0.15), pick([0x5a5652, 0x6a6662, 0x4a4642]), rand(1.0, 1.8), 1); if (Math.random() < 0.25) FXB.spawn(sm, rand(-0.1, 0.1), rand(0.6, 1.2), rand(-0.1, 0.1), pick([0xff7a1a, 0xffa030]), rand(0.15, 0.3), -1); continue; }
       const p = _sfx.set(s.x, s.y + 0.15, s.z);
-      if (Math.random() < 0.9 * k) FXB.spawn(p, rand(-0.25, 0.25), rand(1, 2.2), rand(-0.25, 0.25), pick([0xff7a1a, 0xffa030, 0xff5010, 0xffc060]), rand(0.35, 0.8), -1.2);
+      if (Math.random() < 0.3 * k) FXB.spawn(p, rand(-0.25, 0.25), rand(1.2, 2.6), rand(-0.25, 0.25), pick([0xff7a1a, 0xffa030, 0xff5010, 0xffc060]), rand(0.35, 0.8), -1.2);
       if (Math.random() < 0.15) FXS.spawn(p, rand(-0.5, 0.5), rand(2, 4), rand(-0.5, 0.5), 0xffd080, rand(0.6, 1.2), 1);
     }
   }
@@ -546,18 +552,24 @@ const _sfx = new V3();
 /* ---------- dynamic lights: nearest fires and torches ---------- */
 const Lights = {
   pool: [],
-  init() { for (let i = 0; i < 8; i++) { const l = new THREE.PointLight(0xff9a40, 0, 10, 2); scene.add(l); this.pool.push(l); } },
+  init() { for (let i = 0; i < 8; i++) { const l = new THREE.PointLight(0xff9a40, 0, 12, 2); scene.add(l); this.pool.push(l); } },
+  /* everything that burns or glows near you: the eight nearest get a real light (each flickering in its own time, warmer as it dips),
+     and every fire gets its flame and the glow on the ground under it */
   update() {
-    const src = []; const T = G.camTarget;
-    for (const s of Structs.map.values()) if (Structs.lit(s)) src.push({ x: s.x, y: s.y + 0.7, z: s.z, i: 2.4, d: (s.x - T.x) ** 2 + (s.z - T.z) ** 2 });
-    for (const s of Structs.map.values()) { const L = SH.LIGHTS[s.type]; if (!L || !s.built || s.off) continue; const dd = (s.x - T.x) ** 2 + (s.z - T.z) ** 2; if (dd > 3600) continue; const r = s.rot || 0, ox = L.ox || 0, x = s.x + ox * Math.cos(r), z = s.z - ox * Math.sin(r);
-      src.push({ x, y: s.y + L.y + 0.15, z, i: L.i * (0.45 + 0.55 * (G.night || 0)), d: dd, torch: !!L.fire, col: L.col || 0xff9a40 }); }
-    const nk = 0.35 + 0.65 * (G.night || 0); for (const l of Town.lights) src.push({ x: l.x, y: l.y, z: l.z, i: l.i * nk, d: (l.x - T.x) ** 2 + (l.z - T.z) ** 2 });
-    for (const e of Net.chars.values()) { const c = e.c; if (c.offObj && c.offDef && c.offDef.id === 'torch' && c.offObj.visible) { const p = c.offObj.localToWorld(_sfx.set(0, 0.55, 0)); src.push({ x: p.x, y: p.y, z: p.z, i: 1.6, d: (p.x - T.x) ** 2 + (p.z - T.z) ** 2, torch: c }); } }
-    src.sort((a, b) => a.d - b.d);
-    const flick = 0.85 + Math.sin(performance.now() * 0.013) * 0.08 + Math.random() * 0.07;
-    for (let i = 0; i < this.pool.length; i++) { const l = this.pool[i], s = src[i]; if (s) { l.position.set(s.x, s.y, s.z); l.intensity = s.i * (s.col && s.col !== 0xff9a40 && !s.torch ? 1 : flick); l.color.setHex(s.col || 0xff9a40); } else l.intensity = 0; }
-    for (const s of src) if (s.torch && Math.random() < 0.6) FXB.spawn(_sfx.set(s.x, s.y, s.z), rand(-0.1, 0.1), rand(0.4, 1), rand(-0.1, 0.1), pick([0xff7a1a, 0xffa030]), rand(0.2, 0.4), -1);
+    const src = [], fl = [], T = G.camTarget, nk = 0.45 + 0.55 * (G.night || 0), D2 = (x, z) => (x - T.x) ** 2 + (z - T.z) ** 2;
+    for (const s of Structs.map.values()) { if (!Structs.lit(s) || !Structs.sees(s)) continue; const d = D2(s.x, s.z); if (d > 4900) continue; const camp = s.type === 'campfire', k = Math.min(1, Structs.fuelNow(s) / 40 + 0.45);
+      src.push({ x: s.x, y: s.y + (camp ? 0.75 : 0.9), z: s.z, i: (camp ? 2.9 : 2.2) * k, d, fire: 1, far: 14 }); if (camp) fl.push([s.x, s.y + 0.1, s.z, 0.78 * k, 1.1 * k, 3.0 * k, s.y, d]); else fl.push([s.x, s.y + 0.35, s.z, 0.3, 0.4, 1.6, s.y, d]); }
+    for (const s of Structs.map.values()) { const L = SH.LIGHTS[s.type]; if (!L || !s.built || s.off) continue; const dd = D2(s.x, s.z); if (dd > 3600) continue; const r = s.rot || 0, ox = L.ox || 0, x = s.x + ox * Math.cos(r), z = s.z - ox * Math.sin(r);
+      src.push({ x, y: s.y + L.y + 0.15, z, i: L.i * nk, d: dd, fire: !!L.fire, soft: !!L.soft, col: L.col || 0, far: L.fire ? 12 : L.soft ? 6 : 10 }); if (L.fire) { const k = L.i / 1.6; fl.push([x, s.y + L.y - 0.08, z, 0.26 * k, 0.5 * k, 1.5 * k, s.y, dd]); } }
+    for (const l of Town.lights) { const d = D2(l.x, l.z); if (d > 4900) continue; src.push({ x: l.x, y: l.y, z: l.z, i: l.i * (0.35 + 0.65 * (G.night || 0)), d, fire: !!l.fire, far: 12 }); if (l.fire) fl.push([l.x, l.y - 0.12, l.z, 0.34, 0.6, 1.9, l.y - 1.2, d]); }
+    for (const e of Net.chars.values()) { const c = e.c; if (c.offObj && c.offDef && c.offDef.id === 'torch' && c.offObj.visible) { const p = c.offObj.localToWorld(_sfx.set(0, 0.55, 0)), d = D2(p.x, p.z); src.push({ x: p.x, y: p.y, z: p.z, i: 1.7, d, fire: 1, torch: 1, far: 11 }); fl.push([p.x, p.y - 0.1, p.z, 0.2, 0.4, 0, 0, d]); } }
+    src.sort((a, b) => a.d - b.d); fl.sort((a, b) => a[7] - b[7]); const t = performance.now() / 1000;
+    for (let i = 0; i < this.pool.length; i++) { const l = this.pool[i], s = src[i]; if (!s) { l.intensity = 0; continue; }
+      const ph = s.x * 1.31 + s.z * 0.77, f = s.fire ? 0.84 + 0.1 * Math.sin(t * 9.5 + ph) + 0.07 * Math.sin(t * 23.7 + ph * 2.3) + 0.05 * Math.sin(t * 4.1 + ph * 0.6) : s.soft ? 0.9 + 0.1 * Math.sin(t * 1.3 + ph) : 1;
+      l.position.set(s.x + (s.fire ? Math.sin(t * 13 + ph) * 0.04 : 0), s.y + (s.fire ? Math.sin(t * 17 + ph) * 0.03 : 0), s.z); l.intensity = s.i * f; l.distance = s.far || 10;
+      if (s.fire) l.color.setRGB(1, 0.36 + 0.14 * f, 0.07 + 0.09 * f); else l.color.setHex(s.col || 0xff9a40); }
+    Flames.set(fl);
+    for (const s of src) if (s.torch && Math.random() < 0.3) FXB.spawn(_sfx.set(s.x, s.y, s.z), rand(-0.1, 0.1), rand(0.4, 1), rand(-0.1, 0.1), pick([0xff7a1a, 0xffa030]), rand(0.2, 0.4), -1);
   }
 };
 
@@ -627,8 +639,12 @@ const Build = {
     let ok = nb !== null && SH.inWorld(_gp.x, _gp.z, 1.5) && !SH.settlementAt(_gp.x, _gp.z, 1.5);
     Col.near(_gp.x, _gp.z, 3, o => { if (o.box) { if (o.high || o.kind === 'floor' || o.kind === 'roof') return; if (Math.hypot(_gp.x - clamp(_gp.x, o.x0, o.x1), _gp.z - clamp(_gp.z, o.z0, o.z1)) < B.r + 0.1) ok = false; return; } if (Math.hypot(o.x - _gp.x, o.z - _gp.z) < o.r + B.r + 0.15) ok = false; });
     for (const s of Structs.map.values()) if (!s.piece && Math.hypot(s.x - _gp.x, s.z - _gp.z) < s.r + B.r + 0.1) ok = false;
+    if (B.item) {   // something set down from your pack: on the ground, a floor, or a table top
+      let tbl = null; ok = nb !== null || true; for (const s of Structs.map.values()) { if (s.piece || s.ship !== undefined) continue; const dd = Math.hypot(s.x - _gp.x, s.z - _gp.z); if (s.built && (s.type === 'table' || s.type === 'crafting_table') && dd < s.r - 0.05) tbl = s; else if (SH.BUILDS[s.type].item ? dd < 0.22 : dd < s.r + B.r + 0.1) ok = false; }
+      Col.near(_gp.x, _gp.z, 3, o => { if (o.box && !(o.high || o.kind === 'floor' || o.kind === 'roof') && Math.hypot(_gp.x - clamp(_gp.x, o.x0, o.x1), _gp.z - clamp(_gp.z, o.z0, o.z1)) < B.r + 0.05) ok = false; if (o.tree && Math.hypot(o.x - _gp.x, o.z - _gp.z) < o.r + B.r + 0.1) ok = false; });
+      if (tbl) { this.pos.y = tbl.y + SH.BUILDS[tbl.type].h; this.ghost.position.y = this.pos.y; } else if (nb === null) ok = false; if (ok && UI.have(B.item) < 1) { ok = false; this.noItem = 1; } else this.noItem = 0; }
     const cw = Towers.blocks(this.type, _gp.x, _gp.z); if (cw) ok = false;
-    this.valid = ok; this.why = ok ? '' : cw ? 'Can\'t build here: ' + cw + '.' : nb === null ? 'The ground there is too steep or too wet.' : ''; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a);
+    this.valid = ok; this.why = ok ? '' : cw ? 'Can\'t build here: ' + cw + '.' : this.noItem && B.item ? `You have no ${B.name.toLowerCase()} to set down.` : nb === null ? 'The ground there is too steep or too wet.' : ''; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a);
   },
   updatePal(c, B) {
     if (Input.wheel) { this.rot += Input.wheel * 0.09; Input.wheel = 0; }

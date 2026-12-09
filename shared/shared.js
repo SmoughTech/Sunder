@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 62;
+  const PROTOCOL = 63;
   const INV_SIZE = 24;
   const HALF = 500;           // the mainland is 1000 x 1000 m
   const SEA = 1000, ZMAX = HALF + SEA;   // the southern sea runs from the mainland's south coast (z = 500) to z = 1500
@@ -164,6 +164,20 @@
   const waterDepth = (x, z) => WL - terrainH(x, z);
   function slopeAt(x, z) { const e = 0.35; return Math.hypot(terrainH(x + e, z) - terrainH(x - e, z), terrainH(x, z + e) - terrainH(x, z - e)) / (2 * e); }
   /* clay banks: patches of the shoreline you can dig with F */
+  /* beach sand: the strip between the waterline and the turf, away from the snow */
+  function sandAt(x, z) { const h = terrainH(x, z); return h > WL - 0.12 && h < WL + 0.42 && !clayAt(x, z) && BIOMES[biomeAt(x, z)].id !== 'snow'; }
+  /* ---------- small wildlife ----------
+     Butterflies and dragonflies by day, fireflies after dark, squirrels in the trees. Like fish they are not always there: they turn up around you and go again. */
+  const CRITTERS = {
+    butterfly: { name: 'Butterfly', hp: 1, spd: 1.0, roam: 5, y: [0.5, 1.7], cap: 5, group: [1, 3], day: 1 },
+    dragonfly: { name: 'Dragonfly', hp: 1, spd: 3.4, roam: 8, y: [0.4, 1.3], cap: 3, group: [1, 2], day: 1, water: 1 },
+    firefly: { name: 'Firefly', hp: 1, spd: 0.4, roam: 3, y: [0.4, 1.9], cap: 12, group: [4, 7], night: 1 },
+    squirrel: { name: 'Squirrel', hp: 4, spd: 3.2, cap: 3, group: [1, 1], day: 1, tree: 1 }
+  };
+  const CRITTER_K = Object.keys(CRITTERS);
+  /* ---------- seasons and weather ---------- */
+  const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'], SEASON_DAYS = 6, WEATHERS = ['clear', 'rain', 'storm', 'snow', 'blizzard'];
+  const seasonOf = day => Math.floor(Math.max(0, day) / SEASON_DAYS) % 4;
   function clayAt(x, z) {
     const T = TERR; if (!T) return false; const h = terrainH(x, z); if (h < WL - 0.55 || h > WL + 0.35 || inTown(x, z, 2)) return false;
     return fbm(x / 9, z / 9, T.seed + 77, 2) > 0.47;
@@ -293,6 +307,7 @@
     jerky: { name: 'Jerky', stack: 10, kind: 'food', food: 20, buff: { sta: 0.2, t: 600 } },
     dried_mushroom: { name: 'Dried Mushrooms', stack: 10, kind: 'food', food: 10, buff: { hp: 0.2, t: 420 } },
     cauldron: { name: 'Cauldron', stack: 1, kind: 'res' },
+    sand: { name: 'Sand', stack: 30, kind: 'res' }, jar: { name: 'Glass Jar', stack: 10, kind: 'res' }, firefly_lamp: { name: 'Firefly Lamp', stack: 10, kind: 'res' },
     iron_rod: { name: 'Iron Rod', stack: 40, kind: 'res' },
     flintlock_pistol: { name: 'Flintlock Pistol', slot: 'main', stack: 1, kind: 'tool' }, flintlock_rifle: { name: 'Flintlock Rifle', slot: 'main', stack: 1, kind: 'tool' }, iron_ball: { name: 'Iron Ball', stack: 60, kind: 'ammo' },
     undead_essence: { name: 'Undead Essence', stack: 50, kind: 'res' },
@@ -535,6 +550,7 @@
     iron_brazier: { name: 'Iron Brazier', needs: { iron_bar: 3, coal: 2 }, r: 0.4, h: 1.1, desc: 'An iron fire basket on three legs. F lights or puts it out.' },
     hanging_brazier: { name: 'Hanging Brazier', needs: { log: 1, iron_bar: 2, coal: 2 }, r: 0.35, h: 2.6, desc: 'A fire basket hung on chains from a timber arm. F lights or puts it out.' },
     lamp_post: { name: 'Lamp Post', needs: { plank: 2, iron_bar: 1, fiber: 2 }, r: 0.2, h: 2.6, desc: 'A glazed oil lantern on a post: a steady, smokeless light. F lights or puts it out.' },
+    firefly_lamp: { name: 'Firefly Lamp', needs: { firefly_lamp: 1 }, r: 0.13, h: 0.3, item: 'firefly_lamp', desc: 'A glass jar of fireflies: a soft green-gold light that needs no fuel. Smelt sand into a jar at a furnace, then catch fireflies in it at night (E). Set it on the ground, a floor or a table.' },
     lamp_stand: { name: 'Lamp Stand', needs: { plank: 2, iron_bar: 1, fiber: 2 }, r: 0.25, h: 1.5, furn: true, desc: 'A tall stand with an oil lamp for indoors. Counts as furniture. F lights or puts it out.' },
     candle_stand: { name: 'Candle Stand', needs: { iron_bar: 1, fiber: 3 }, r: 0.22, h: 1.3, furn: true, desc: 'An iron candelabra with three candles. Counts as furniture. F lights or puts it out.' },
     chair: { name: 'Chair', needs: { plank: 3 }, r: 0.35, h: 0.95, furn: true, desc: 'A plank chair. Furniture for a bedroom or hall.' },
@@ -600,7 +616,7 @@
   const FIRES = {
     campfire: { name: 'Campfire', slots: 3, verb: 'Cook' },
     brick_kiln: { name: 'Brick Kiln', slots: 4, batch: 6, verb: 'Fire', make: { raw_brick: ['brick', 30], raw_tile: ['roof_tile', 30], clay: ['brick', 45] } },
-    furnace: { name: 'Furnace', slots: 3, batch: 4, verb: 'Smelt', make: Object.fromEntries(Object.values(ORES).filter(o => o.bar).map(o => [o.item, [o.bar, o.t]])) },
+    furnace: { name: 'Furnace', slots: 3, batch: 4, verb: 'Smelt', make: Object.assign({ sand: ['jar', 25] }, Object.fromEntries(Object.values(ORES).filter(o => o.bar).map(o => [o.item, [o.bar, o.t]]))) },
     smoke_rack: { name: 'Smoke Rack', slots: 4, batch: 4, verb: 'Smoke', needFire: 2.6, make: { venison: ['smoked_venison', 90], game_meat: ['jerky', 90], shark_meat: ['jerky', 90], whale_meat: ['jerky', 90], lion_meat: ['jerky', 90], horse_meat: ['jerky', 90], mushroom: ['dried_mushroom', 60], ...Object.fromEntries(Object.keys(FISH).map(k => ['fish_' + k, ['smoked_fish', 75]])) } }
   };
   /* one-pot meals for a campfire with a cauldron hung over it; water comes from a bucket */
@@ -1387,7 +1403,7 @@
   const LIGHTS = {
     torch_pole: { y: 2.15, i: 1.5, fire: 1 }, twin_torch: { y: 2.25, i: 2.0, fire: 1 }, iron_torch: { y: 1.75, i: 1.6, fire: 1 },
     stone_brazier: { y: 1.3, i: 2.6, fire: 1 }, iron_brazier: { y: 1.2, i: 2.4, fire: 1 }, hanging_brazier: { y: 1.95, i: 2.4, fire: 1, ox: 0.85 },
-    lamp_post: { y: 2.3, i: 1.8, col: 0xffd08a }, lamp_stand: { y: 1.45, i: 1.3, col: 0xffc878 }, candle_stand: { y: 1.3, i: 1.0, col: 0xffc070 }
+    lamp_post: { y: 2.3, i: 1.8, col: 0xffd08a }, lamp_stand: { y: 1.45, i: 1.3, col: 0xffc878 }, candle_stand: { y: 1.3, i: 1.0, col: 0xffc070 }, firefly_lamp: { y: 0.16, i: 0.75, col: 0xc8f060, soft: 1 }
   };
   const quarterTurn = type => !!(TOWERS[type] || PENS[type]);
   function penBoxes(type, x, z, rot) {
@@ -1411,7 +1427,7 @@
       else if (t === 'town_banner') u.gold_coin += 5; else if (t === 'campfire') { } else if (t === 'bed') u.gold_coin += 1; else u.gold_coin += 1; }
     for (const k in u) u[k] = Math.ceil(u[k] * UPKEEP_K - 1e-9); return u;   // everything costs 40% of the old rate
   }
-  const BUILD_ANYWHERE = { campfire: 1, wagon: 1 };
+  const BUILD_ANYWHERE = { campfire: 1, wagon: 1, firefly_lamp: 1 };
   const WAGON = { tongue: 2.0, horseBack: 0.9, footMul: 0.72, horseMul: 0.8 };
 
   /* what NPCs leave behind: coins, then a few rolls from a weighted pool [id, min, max, weight]; always = [id, min, max, chance] */
@@ -1801,7 +1817,7 @@
       L.push({ x0: -3.6, x1: -1.2, z0: z1 - 2.6, z1, h: H + rise * n, kind: 'floor' }); }   // the boarding stage
     return L;
   }
-  const SHARED = { boatHalf, boatDeckY, boatDeckFree, boatDeckSpot, wind, SAIL_NAMES, dockBoxes, crabIsle, faeIsle, WAVES, waveSwell, waveH, pirateFort, GALLEON, hullHalf, deckFree, SEA_BARREL, SEA_REMAINS, FISH, FISHING, BOATS, boatStep, boatFits, DOCK, genSea, SEA, ZMAX, inWorld, clampWX, clampWZ, seabed, PREFABS, prefabPlan, prefabFrame, prefabLevel, LIGHTS, BREED, PENS, PEN_MEAT, quarterTurn, penBoxes, penYardPt, animalTitle, youngScale, GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, starAttrs, VENDOR_GOODS, PEDDLE, metalText, METAL_ARMOR, metalArmor, METAL_ARMS, metalArm, isKnife, UPKEEP_GOLD, UPKEEP_DECAY, upkeepPay, upkeepHours, UPKEEP_SEC, UPKEEP_STASH, STASH_ITEMS, stashCap, TOWERS, towerRot, towerLadder, towerBoxes, floorTopAt, PAL, palPath, palEnds, palAttach, edgeFloors, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { sandAt, CRITTERS, CRITTER_K, SEASONS, SEASON_DAYS, WEATHERS, seasonOf, boatHalf, boatDeckY, boatDeckFree, boatDeckSpot, wind, SAIL_NAMES, dockBoxes, crabIsle, faeIsle, WAVES, waveSwell, waveH, pirateFort, GALLEON, hullHalf, deckFree, SEA_BARREL, SEA_REMAINS, FISH, FISHING, BOATS, boatStep, boatFits, DOCK, genSea, SEA, ZMAX, inWorld, clampWX, clampWZ, seabed, PREFABS, prefabPlan, prefabFrame, prefabLevel, LIGHTS, BREED, PENS, PEN_MEAT, quarterTurn, penBoxes, penYardPt, animalTitle, youngScale, GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, starAttrs, VENDOR_GOODS, PEDDLE, metalText, METAL_ARMOR, metalArmor, METAL_ARMS, metalArm, isKnife, UPKEEP_GOLD, UPKEEP_DECAY, upkeepPay, upkeepHours, UPKEEP_SEC, UPKEEP_STASH, STASH_ITEMS, stashCap, TOWERS, towerRot, towerLadder, towerBoxes, floorTopAt, PAL, palPath, palEnds, palAttach, edgeFloors, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

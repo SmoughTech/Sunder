@@ -43,8 +43,8 @@ const Sea = {
         col = col * (uAmb * 0.8 + uSunCol * max(dot(N, uSunDir), 0.0) * 0.7);
         col += vec3(0.03, 0.09, 0.1) * clamp(vCrest * 0.5 + 0.5, 0.0, 1.0) * vSwell * (1.0 - uNight * 0.7);   // light through the thin tops of the swells
         col = mix(col, uSky * 0.85, fres * 0.5);
-        vec3 Hh = normalize(uSunDir + V); float spec = pow(max(dot(N, Hh), 0.0), 140.0) * (1.0 - uNight * 0.55);
-        col += uSunCol * spec * 1.4;
+        vec3 Hh = normalize(uSunDir + V); float spec = pow(max(dot(normalize(vN + rip * 0.012), Hh), 0.0), 70.0) * (1.0 - uNight * 0.9);   // a broad soft sheen, not a patch of hard glints
+        col += uSunCol * spec * 0.55;
         col += vec3(0.006, 0.014, 0.03) * uNight;   // moonlit water is never quite black
         float a = mix(0.42, 0.96, smoothstep(0.0, 3.0, vDepth));
         // foam: a band that washes up and down the shore, and white caps on the tops of the big swells

@@ -36,7 +36,7 @@ const World = {
     const T = SH.genTerrain(seed); SH.setTerrain(T); const E = T.E; setTimeout(() => Sea.build(), 0);
     Grass.clear(); if (!this.groundMat) { const gt = GX.tex('ground'); this.groundMat = new THREE.MeshStandardMaterial({ map: gt.map, normalMap: gt.normalMap, vertexColors: true, roughness: 1 }); this.groundMat.normalScale.set(0.9, 0.9);
       // the same ground picture read twice more at broad scales breaks up the repeat: big soft patches of lighter and darker turf
-      this.groundMat.onBeforeCompile = sh => { sh.uniforms.gfxSnow = GFX.uSnow; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', 'uniform float gfxSnow;\n#include <common>').replace('#include <map_fragment>', '#include <map_fragment>\n float mac = texture2D(map, vUv * 0.113).g; float mac2 = texture2D(map, vUv * 0.031 + 0.37).g; diffuseColor.rgb *= (0.62 + 0.55 * mac) * (0.7 + 0.42 * mac2); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))) * vec3(1.05, 0.98, 0.8), 0.22);').replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.54, 0.62), 0.92 * smoothstep(0.42, 0.62, mac * 0.55 + mac2 * 0.3 + gfxSnow * 0.52) * step(0.01, gfxSnow));'); }; const tg = new THREE.ConeGeometry(0.05, 0.28, 3); tg.translate(0, 0.14, 0); this.tuftGeo = tg; }
+      this.groundMat.onBeforeCompile = sh => { sh.uniforms.gfxSnow = GFX.uSnow; sh.vertexShader = sh.vertexShader.replace('#include <common>', 'varying float vGfxY;\n#include <common>').replace('#include <begin_vertex>', '#include <begin_vertex>\n vGfxY = (modelMatrix * vec4(position, 1.0)).y;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', 'uniform float gfxSnow; varying float vGfxY;\n#include <common>').replace('#include <map_fragment>', '#include <map_fragment>\n float mac = texture2D(map, vUv * 0.113).g; float mac2 = texture2D(map, vUv * 0.031 + 0.37).g; diffuseColor.rgb *= (0.62 + 0.55 * mac) * (0.7 + 0.42 * mac2); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))) * vec3(1.05, 0.98, 0.8), 0.22);').replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.54, 0.62), 0.92 * smoothstep(0.42, 0.62, mac * 0.55 + mac2 * 0.3 + gfxSnow * 0.52) * step(0.01, gfxSnow) * smoothstep(' + (SH.WL + 0.12).toFixed(3) + ', ' + (SH.WL + 0.4).toFixed(3) + ', vGfxY));'); }; const tg = new THREE.ConeGeometry(0.05, 0.28, 3); tg.translate(0, 0.14, 0); this.tuftGeo = tg; }
     this.biomeCols = SH.BIOMES.map(b => [new THREE.Color(b.ground), new THREE.Color(b.ground2)]);
     const water = new THREE.Mesh(new THREE.PlaneGeometry(E * 2, E + SH.ZMAX + 34), new THREE.MeshStandardMaterial({ color: 0x2d5f7c, transparent: true, opacity: 0.74, roughness: 0.15, metalness: 0.05, depthWrite: false }));
     water.rotation.x = -Math.PI / 2; water.position.z = (SH.ZMAX + 34 - E) / 2; water.position.y = SH.WL; water.renderOrder = 2; this.add(water); this.water = water;
@@ -260,7 +260,7 @@ const Rocks = {
   mesh: null, map: new Map(), n: 0, free: [],
   init() {
     const g = GX.boulder(3);
-    this.mesh = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: 0x84807a, roughness: 0.95 }), ROCK_CAP);
+    this.mesh = new THREE.InstancedMesh(g, (() => { const m = new THREE.MeshStandardMaterial({ color: 0x84807a, roughness: 0.95 }); m.userData.grain = 1.7; return m; })(), ROCK_CAP);
     for (let i = 0; i < ROCK_CAP; i++) this.mesh.setColorAt(i, ROCK_GREY);
     this.mesh.castShadow = true; this.mesh.receiveShadow = true; this.mesh.count = 0; this.mesh.frustumCulled = false; scene.add(this.mesh);
   },
@@ -454,7 +454,7 @@ function applyRow(e, r, isMe) {
   }
   const fl = r[14]; c.cower = !!(fl & 2); c.crouchT = c.cower ? 0.95 : (fl & 8 ? 0.62 : 0); c.panicArms = fl & 4 ? 1 : 0; c.kickT = r[15];
   if (!isMe) { const py = c.airY || 0; c.groundY = r[19] || 0; c.airY = Math.max(0, (r[16] || 0) - c.groundY); if (py > 0.08 && c.airY < 0.01) c.pOffV.y -= 1.2; c.climbU = r[20] == null ? -1 : r[20]; c.rollU = r[21] == null ? -1 : r[21]; c.armed = !!(fl & 16); }
-  else { { const dk = r[23] || 0; if (dk) { if (!Net.deck || Net.deck.id !== dk || Net.deck.lvl !== r[26]) { Net.deck = { id: dk, lx: r[24], lz: r[25], lvl: r[26] }; Net.hist = []; Net.climb = null; } } else if (Net.deck) { Net.deck = null; Net.snapNext = true; Net.hist = []; } }
+  else { { const dk = r[23] || 0; if (dk) { if (!Net.deck || Net.deck.id !== dk || (Net.deck.lvl !== r[26] && SH.stairY(Net.deck.lx, Net.deck.lz) === null)) { Net.deck = { id: dk, lx: r[24], lz: r[25], lvl: r[26] }; Net.hist = []; Net.climb = null; } } else if (Net.deck) { Net.deck = null; Net.snapNext = true; Net.hist = []; } }
     if (Net.you) Net.you.st = st; if (performance.now() - (Net.armT || 0) > 700) Net.armed = !!(fl & 16); c.armed = Net.armed; if (!Net.climb && r[20] >= 0 && st === 'active') { c.pos.set(r[1], 0, r[2]); Net.localY = r[16] || 0; c.climbU = r[20]; c._srvClimbT = performance.now(); } }
   c.banding = !!(fl & 32); c.working = (fl & 4096) ? 2 : (fl & 2048) ? 1 : 0;
   if (st === 'active' && c.state === 'ragdoll' && c.alive && c.rag && !c.downed) { const now = performance.now(); if (!c._upWait) c._upWait = now; else if (now - c._upWait > 700) { c._upWait = 0; c.getUp(); } } else c._upWait = 0;
@@ -593,8 +593,8 @@ function predict(dt) {
     const sp = c.state === 'active' && Net.you.st === 'active' && !(Net.you && Net.you.sleep) ? localSpeed(c, mx, mz) : 0, wx = mx * sp, wz = mz * sp;
     let nx = D.lx + (wx * co - wz * s) * dt, nz = D.lz + (wx * s + wz * co) * dt;
     if (!DF(nx, nz)) { if (DF(nx, D.lz)) nz = D.lz; else if (DF(D.lx, nz)) nx = D.lx; else { nx = D.lx; nz = D.lz; } }
-    D.lx = nx; D.lz = nz; const hp = h.pos; c.pos.set(hp.x + nx * co + nz * s, 0, hp.z - nx * s + nz * co); c.vel.set(wx, 0, wz); if (c.desired) c.desired.set(wx, 0, wz);
-    const gy = SH.WL + SH.boatDeckY(h.sp, D.lvl); Net.localY = gy; Net.localVy = 0; c.airY = 0; c.groundY = gy; Net.ground = gy; Net.swim = false; c.swimming = false; c.climbU = -1; c.rollU = -1; c.mountC = null;
+    D.lx = nx; D.lz = nz; SH.deckStairs(h.sp, D); const hp = h.pos; c.pos.set(hp.x + nx * co + nz * s, 0, hp.z - nx * s + nz * co); c.vel.set(wx, 0, wz); if (c.desired) c.desired.set(wx, 0, wz);
+    const gy = SH.WL + SH.boatDeckY(h.sp, D.lvl, D.lx, D.lz); Net.localY = gy; Net.localVy = 0; c.airY = 0; c.groundY = gy; Net.ground = gy; Net.swim = false; c.swimming = false; c.climbU = -1; c.rollU = -1; c.mountC = null;
     c.faceYaw = yaw; c.yaw += clamp(angWrap(yaw - c.yaw), -10 * dt, 10 * dt);
   } else if (Net.climb) {
     // climbing: follow the shared climb path
@@ -869,7 +869,7 @@ const MoonGlint = {
     const vx = -L.x, vz = -L.z, k = (C.y - SH.WL) / L.y, X = C.x - vx * k, Z = C.z - vz * k;   // camera minus the mirrored light direction, down to the water
     const hx = C.x - X, hz = C.z - Z, hl = Math.hypot(hx, hz) || 1; this.mesh.position.set(X + hx / hl * 2.5, SH.WL + 0.02, Z + hz / hl * 2.5); this.mesh.rotation.y = Math.atan2(hx, hz); this.mesh.scale.set(2.6, 1, 9);
     this.t += dt; if (this.t > 0.22) { this.t = 0; this.f = (this.f + 1) % this.frames.length; this.mesh.material.map = this.frames[this.f]; }
-    this.mesh.material.opacity = 0.75 * clamp((night - 0.05) * 2, 0, 1);
+    this.mesh.material.opacity = 0.16 * clamp((night - 0.05) * 2, 0, 1);   // a faint sheen: the bright streaks drew the eye too much
   }
 };
 const _mg = new V3();

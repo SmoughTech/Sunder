@@ -174,23 +174,29 @@ const GX = {
     const m = new THREE.Mesh(geo, color && color.isMaterial ? color : this._m['flag' + color] || (this._m['flag' + color] = new THREE.MeshStandardMaterial({ color, roughness: 0.9, side: THREE.DoubleSide }))); m.castShadow = true; m.frustumCulled = false; m.userData.noMerge = true;
     const F = { m, w, h, n, hang: !!hang, lx: 0, lz: 0, yaw: 0, yv: 0, k: 0.5, ph: Math.random() * 6, born: performance.now() }; m.userData.flagF = F; this.flags.push(F); this.flagPose(F, 0, 0.5); return m;
   },
-  flagPose(F, t, k) { const a = F.m.geometry.attributes.position, n = F.n, droop = Math.max(0, 1 - k * 1.4);
-    if (F.hang) { for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const u = i / n, v = j / n, push = F.lz * k * 0.32 * v * v * F.h, rip = Math.sin(v * 5 - t * (3 + k * 3) + u * 2 + F.ph) * 0.035 * k * F.h * v; a.setXYZ(j * (n + 1) + i, (u - 0.5) * F.w + F.lx * k * 0.06 * v * F.h, -v * F.h + Math.abs(push) * 0.25, push + rip); } a.needsUpdate = true; F.m.geometry.computeVertexNormals(); return; }   // a banner hung from a bar: its foot swings down the wind
-    for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const u = i / n, v = j / n, wv = Math.sin(u * 7 - t * (5 + k * 6) + v * 1.6 + F.ph) * (0.04 + 0.1 * k) * F.w * u + Math.sin(u * 13 - t * 11 + F.ph * 2) * 0.02 * k * F.w * u; a.setXYZ(j * (n + 1) + i, u * F.w * (1 - droop * 0.45 * u), -v * F.h - droop * u * u * F.w * 0.55, wv); } a.needsUpdate = true; F.m.geometry.computeVertexNormals(); },
+  flagPose(F, t, k) { const a = F.m.geometry.attributes.position, n = F.n, droop = Math.min(1, Math.max(0, 1 - k * 1.25)), T = F.ft || 0;
+    if (F.hang) { for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const u = i / n, v = j / n, push = F.lz * k * 0.3 * v * v * F.h, rip = Math.sin(v * 4 - T + u * 2 + F.ph) * 0.03 * k * F.h * v; a.setXYZ(j * (n + 1) + i, (u - 0.5) * F.w + F.lx * k * 0.05 * v * F.h, -v * F.h + Math.abs(push) * 0.25, push + rip); } a.needsUpdate = true; F.m.geometry.computeVertexNormals(); return; }   // a banner hung from a bar: its foot swings down the wind
+    for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const u = i / n, v = j / n, wv = Math.sin(u * 5.5 - T + v * 1.4 + F.ph) * (0.015 + 0.075 * k) * F.w * u + Math.sin(u * 11 - T * 1.9 + F.ph * 2) * 0.012 * k * F.w * u + droop * Math.sin(u * 3 + F.ph) * 0.05 * F.w * u;
+      a.setXYZ(j * (n + 1) + i, u * F.w * (1 - droop * 0.72 * u), -v * F.h * (1 - droop * 0.1) - droop * Math.pow(u, 1.4) * F.w * 0.85, wv); } a.needsUpdate = true; F.m.geometry.computeVertexNormals(); },   // in a lull the fly falls and hangs by the pole
   flagStep(dt, t, W) {
     if (!this.flags.length) return; const now = performance.now(), q = new THREE.Quaternion(), v = new V3();
     this.flags = this.flags.filter(F => { let r = F.m; while (r.parent) r = r.parent; if (r !== scene && !(r.isScene)) return now - F.born < 4000; if (!F.m.parent) return false;
-      F.m.parent.getWorldQuaternion(q).invert(); v.set(W.x, 0, W.z).applyQuaternion(q); if (F.hang) { F.lx += (v.x - F.lx) * Math.min(1, dt * 2); F.lz += (v.z - F.lz) * Math.min(1, dt * 2); F.k += (Math.min(1.4, W.k) - F.k) * Math.min(1, dt * 1.5); this.flagPose(F, t, F.k); return true; } const want = Math.atan2(-v.z, v.x); let d = want - F.yaw; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
-      F.yv += (d * 9 * (0.3 + W.k) - F.yv * 3.2) * dt; F.yaw += F.yv * dt; F.m.rotation.y = F.yaw; F.k += (Math.min(1.2, W.k) - F.k) * Math.min(1, dt * 1.5); this.flagPose(F, t, F.k); return true; });
+      const gust = Math.min(1, Math.max(0.04, 0.5 + 0.6 * Math.sin(t / 6.3 + F.ph) + 0.3 * Math.sin(t / 2.7 + F.ph * 1.7))), wk = Math.min(1.2, W.k) * gust;   // the wind comes in gusts with lulls between: each flag fills, flies, then drops
+      F.k += (wk - F.k) * Math.min(1, dt * (wk > F.k ? 1.1 : 0.55)); F.ft = (F.ft || 0) + dt * (1.2 + 4.2 * F.k);
+      F.m.parent.getWorldQuaternion(q).invert(); v.set(W.x, 0, W.z).applyQuaternion(q); if (F.hang) { F.lx += (v.x - F.lx) * Math.min(1, dt * 1.2); F.lz += (v.z - F.lz) * Math.min(1, dt * 1.2); this.flagPose(F, t, F.k); return true; } const want = Math.atan2(-v.z, v.x); let d = want - F.yaw; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
+      F.yv += (d * 3.2 * F.k - F.yv * 3.6) * Math.min(0.05, dt); F.yaw += F.yv * Math.min(0.05, dt); F.m.rotation.y = F.yaw; this.flagPose(F, t, F.k); return true; });
   },
   /* a boulder: a ball pushed in and out by a few broad lumps */
+  /* a rock: a main block with hard faces and chipped corners, a leaning slab and a broken foot stone. Flat faces, sharp edges. Fits a unit ball. */
   boulder(seed) {
-    const g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position, R = this.rng(seed), L = []; for (let i = 0; i < 9; i++) { const u = R() * 2 - 1, a = R() * 6.283, s = Math.sqrt(1 - u * u); L.push([s * Math.cos(a), u, s * Math.sin(a), (R() - 0.42) * 0.5]); }
-    const v = new V3(); for (let i = 0; i < p.count; i++) { v.set(p.getX(i), p.getY(i), p.getZ(i)).normalize(); let k = 1; for (const l of L) { const d = v.x * l[0] + v.y * l[1] + v.z * l[2]; if (d > 0.35) k += l[3] * (d - 0.35) / 0.65; } if (v.y < -0.3) k *= 1 - (-0.3 - v.y) * 0.5; p.setXYZ(i, v.x * k, v.y * k, v.z * k); }
-    // smooth the lumps: corners that share a spot share a normal
-    g.computeVertexNormals(); const nr = g.attributes.normal, acc = new Map(), key = i => Math.round(p.getX(i) * 500) + ',' + Math.round(p.getY(i) * 500) + ',' + Math.round(p.getZ(i) * 500);
-    for (let i = 0; i < p.count; i++) { const k = key(i); let a = acc.get(k); if (!a) acc.set(k, a = new V3()); a.x += nr.getX(i); a.y += nr.getY(i); a.z += nr.getZ(i); }
-    for (let i = 0; i < p.count; i++) { const a = acc.get(key(i)); v.copy(a).normalize(); nr.setXYZ(i, v.x, v.y, v.z); }
+    const R = this.rng(seed), v = new V3(), H = (x, y, z) => { const q = Math.sin(x * 127.1 + y * 311.7 + z * 74.7 + seed * 13.3) * 43758.5453; return q - Math.floor(q); };
+    const chunk = (geo, sx, sy, sz, px, py, pz, ry, rz, jit) => { const g = geo.index ? geo.toNonIndexed() : geo, p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + (H(Math.round(x * 50), Math.round(y * 50), Math.round(z * 50)) - 0.5) * jit; p.setXYZ(i, x * k * sx, (y < -0.2 ? y * 0.75 : y * k) * sy, z * k * sz); }
+      g.rotateZ(rz); g.rotateY(ry); g.translate(px, py, pz); g.deleteAttribute('uv'); g.deleteAttribute('normal'); return g; };
+    const parts = [chunk(new THREE.DodecahedronGeometry(1, 0), 0.74, 0.8, 0.66, 0, 0.08, 0, R() * 6.28, 0.12, 0.34),
+      chunk(new THREE.BoxGeometry(1, 1, 1), 0.5, 1.15, 0.62, 0.42, 0.02, 0.12, 0.5 + R(), -0.42, 0.3),
+      chunk(new THREE.IcosahedronGeometry(1, 0), 0.4, 0.36, 0.46, -0.5, -0.3, 0.34, R() * 6.28, 0.2, 0.4),
+      chunk(new THREE.BoxGeometry(1, 1, 1), 0.46, 0.4, 0.4, -0.18, -0.26, -0.52, R() * 3, 0.25, 0.35)];
+    const g = this.merge(parts); let m = 0; const p = g.attributes.position; for (let i = 0; i < p.count; i++) m = Math.max(m, v.set(p.getX(i), p.getY(i), p.getZ(i)).length()); g.scale(1 / m, 1 / m, 1 / m); g.computeVertexNormals();
     return g;
   },
   /* a fern: a rosette of arching fronds */

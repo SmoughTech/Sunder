@@ -1025,6 +1025,53 @@ defItem('bandana', { name: 'Bandana', slot: 'head', cat: 'Clothing', armor: { he
 defItem('tricorne', { name: "Captain's Tricorne", slot: 'head', cat: 'Hat', armor: { head: 0.18 }, desc: 'Taken from a pirate captain. Black felt with gold trim.', vis: { adds: [{ seg: 'head', s: 'cyl', d: [0.23, 0.23, 0.02, 3], p: [0, 0.27, 0], c: 0x141216 }, { seg: 'head', s: 'cyl', d: [0.12, 0.13, 0.1, 10], p: [0, 0.32, 0], c: 0x1a181c }, { seg: 'head', s: 'cyl', d: [0.235, 0.235, 0.012, 3, true], p: [0, 0.285, 0], c: 0xc8a040 }] } });
 defItem('pirate_coat', { name: 'Pirate Coat', slot: 'chest', cat: 'Coat', armor: { torso: 0.1, arms: 0.06 }, desc: 'A long red coat with brass buttons.', vis: { paint: { waist: 0x7a1818, chest: 0x8a1c1c, uArm: 0x7a1818, fArm: 0x6a1414 }, adds: [BELT, { seg: 'torso', s: 'box', d: [0.03, 0.3, 0.01], p: [0.05, 0.33, 0.11], c: 0xc8a040 }, { seg: 'torso', s: 'box', d: [0.03, 0.3, 0.01], p: [-0.05, 0.33, 0.11], c: 0xc8a040 }] } });
 defItem('straw_hat', { name: 'Straw Hat', slot: 'head', cat: 'Clothing', armor: { head: 0.02 }, vis: { adds: [{ seg: 'head', s: 'cyl', d: [0.215, 0.215, 0.014, 16], p: [0, 0.265, 0], c: 0xd8c078 }, { seg: 'head', s: 'cone', d: [0.12, 0.11, 10], p: [0, 0.32, 0], c: 0xcfb56a }, { seg: 'head', s: 'cyl', d: [0.112, 0.112, 0.025, 12, true], p: [0, 0.282, 0], c: 0x7a3a2a }] } });
+
+/* ---------- armour art pass: layers on top of the painted body, so a set reads as something worn: plates over mail over cloth,
+   rolled edges, straps and flares. Each list is added to the piece's own shapes. (torso: hips at 0, neck near 0.55; limbs run from the joint along +y.) ---------- */
+{ const more = (id, L) => { const d = ITEMS[id]; if (!d) return; d.vis = d.vis || {}; d.vis.adds = (d.vis.adds || []).concat(L); };
+  const T = (d, pp, c, r) => ({ seg: 'torso', s: 'box', d, p: pp, c, r }), TC = (d, pp, c) => ({ seg: 'torso', s: 'cyl', d, p: pp, c });
+  const A = (seg, s2, d, pp, c, r) => ({ seg, s: s2, d, p: pp, c, r }), H = (s2, d, pp, c, r) => ({ seg: 'head', s: s2, d, p: pp, c, r });
+  const ST = MET(STEEL), DS = MET(DSTEEL), GD = MET(GOLD), LE2 = 0x5a3c22, STRAP = 0x2e2015, PAD = 0x7a6a50;
+  // --- leather: a padded jerkin with a hard chest piece, shoulder caps, bracers, a skirt of flaps
+  more('jerkin', [T([0.392, 0.21, 0.236], [0, 0.4, 0], LE2), T([0.3, 0.16, 0.012], [0, 0.4, 0.122], DLEATHER), T([0.02, 0.2, 0.014], [0, 0.4, 0.13], STRAP),
+    T([0.345, 0.13, 0.222], [0, 0.03, 0], DLEATHER), T([0.14, 0.15, 0.02], [0.095, -0.03, 0.112], LE2, [0.12, 0, 0]), T([0.14, 0.15, 0.02], [-0.095, -0.03, 0.112], LE2, [0.12, 0, 0]), T([0.14, 0.15, 0.02], [0.095, -0.03, -0.112], LE2, [-0.12, 0, 0]), T([0.14, 0.15, 0.02], [-0.095, -0.03, -0.112], LE2, [-0.12, 0, 0]),
+    TC([0.1, 0.125, 0.05, 10], [0, 0.555, 0], DLEATHER), T([0.05, 0.52, 0.245], [0, 0.34, 0], STRAP, [0, 0, 0.62]),
+    A('uArm', 'box', [0.14, 0.1, 0.14], [0, 0.035, 0], DLEATHER), A('uArm', 'box', [0.125, 0.05, 0.125], [0, 0.105, 0], LE2), A('fArm', 'box', [0.096, 0.13, 0.096], [0, 0.12, 0], DLEATHER), A('fArm', 'box', [0.1, 0.02, 0.1], [0, 0.07, 0], STRAP), A('fArm', 'box', [0.1, 0.02, 0.1], [0, 0.17, 0], STRAP)]);
+  // --- chainmail: a hauberk with a mail skirt, a padded collar, a leather harness and steel spaulders
+  more('chainmail', [TC([0.17, 0.215, 0.24, 12], [0, -0.07, 0], CHAIN), TC([0.215, 0.222, 0.025, 12], [0, -0.19, 0], DS), TC([0.105, 0.15, 0.07, 10], [0, 0.55, 0], PAD),
+    T([0.375, 0.2, 0.232], [0, 0.42, 0], CHAIN), T([0.052, 0.54, 0.25], [0, 0.34, 0], STRAP, [0, 0, 0.6]), T([0.052, 0.54, 0.25], [0, 0.34, 0], STRAP, [0, 0, -0.6]), T([0.07, 0.07, 0.02], [0, 0.36, 0.128], DS),
+    A('uArm', 'sph', [0.092, 9], [0, 0.02, 0], DS), A('uArm', 'box', [0.14, 0.06, 0.14], [0, 0.09, 0], CHAIN), A('uArm', 'box', [0.125, 0.03, 0.125], [0, 0.2, 0], DS), A('fArm', 'box', [0.094, 0.11, 0.094], [0, 0.13, 0], DLEATHER)]);
+  // --- plate: a breastplate with a keel, a gorget, great pauldrons in lames, couters, a fauld and hanging tassets
+  more('plate', [T([0.05, 0.24, 0.03], [0, 0.42, 0.125], ST), TC([0.115, 0.15, 0.075, 10], [0, 0.56, 0], DS), TC([0.125, 0.125, 0.02, 10], [0, 0.6, 0], ST),
+    T([0.405, 0.03, 0.252], [0, 0.3, 0], DS), T([0.36, 0.07, 0.24], [0, 0.0, 0], ST), T([0.37, 0.07, 0.245], [0, -0.06, 0], DS),
+    T([0.15, 0.2, 0.03], [0.1, -0.13, 0.115], ST, [0.16, 0, 0]), T([0.15, 0.2, 0.03], [-0.1, -0.13, 0.115], ST, [0.16, 0, 0]), T([0.3, 0.15, 0.03], [0, -0.11, -0.108], DS, [-0.05, 0, 0]),
+    T([0.2, 0.16, 0.05], [0, 0.44, -0.125], DS),
+    A('uArm', 'sph', [0.118, 10], [0, 0.025, 0], ST), A('uArm', 'cyl', [0.1, 0.112, 0.05, 10], [0, 0.095, 0], DS), A('uArm', 'cyl', [0.09, 0.1, 0.05, 10], [0, 0.14, 0], ST), A('uArm', 'box', [0.12, 0.09, 0.12], [0, 0.215, 0], DS),
+    A('fArm', 'sph', [0.066, 8], [0, 0.0, -0.012], ST), A('fArm', 'box', [0.108, 0.035, 0.108], [0, 0.045, 0], ST)]);
+  // --- legs
+  more('pants_leather', [A('thigh', 'box', [0.14, 0.22, 0.14], [0, 0.14, 0], LEATHER), A('thigh', 'box', [0.146, 0.025, 0.146], [0, 0.24, 0], STRAP), A('shin', 'sph', [0.054, 8], [0, 0.0, 0.03], DLEATHER), A('shin', 'box', [0.112, 0.2, 0.06], [0, 0.17, 0.04], LEATHER)]);
+  more('greaves', [T([0.34, 0.09, 0.235], [0, -0.03, 0], DS), A('thigh', 'cyl', [0.088, 0.1, 0.07, 10], [0, 0.06, 0], DS), A('thigh', 'box', [0.04, 0.3, 0.03], [0, 0.22, 0.078], DS), A('thigh', 'cyl', [0.086, 0.08, 0.05, 10], [0, 0.385, 0], DS),
+    A('shin', 'box', [0.1, 0.07, 0.03], [0, -0.01, 0.075], ST), A('shin', 'box', [0.034, 0.3, 0.03], [0, 0.2, 0.07], DS), A('shin', 'cyl', [0.066, 0.078, 0.05, 10], [0, 0.36, 0], DS)]);
+  more('chitin_greaves', [A('thigh', 'box', [0.15, 0.28, 0.15], [0, 0.2, 0.004], 0xa83a20), A('thigh', 'box', [0.156, 0.03, 0.156], [0, 0.1, 0], 0x8a2a18), A('thigh', 'box', [0.156, 0.03, 0.156], [0, 0.3, 0], 0x8a2a18), A('shin', 'cone', [0.05, 0.12, 6], [0, -0.02, 0.05], 0xe8d8c0, [0.5, 0, 0])]);
+  // --- feet and hands
+  more('boots', [A('shin', 'cyl', [0.072, 0.066, 0.045, 10], [0, 0.29, 0], LEATHER), A('shin', 'box', [0.124, 0.02, 0.124], [0, 0.36, 0], STRAP), A('foot', 'box', [0.104, 0.235, 0.022], [0, 0.06, -0.068], 0x1e150e), A('foot', 'box', [0.1, 0.07, 0.088], [0, 0.14, -0.022], LEATHER)]);
+  more('sabatons', [A('foot', 'box', [0.108, 0.07, 0.092], [0, 0.135, -0.02], DS), A('foot', 'box', [0.104, 0.05, 0.09], [0, 0.075, -0.018], ST), A('foot', 'cone', [0.04, 0.07, 6], [0, 0.2, -0.03], DS), A('shin', 'cyl', [0.07, 0.082, 0.05, 10], [0, 0.3, 0], DS)]);
+  more('gloves', [A('fArm', 'cyl', [0.052, 0.064, 0.06, 10], [0, 0.2, 0], 0x4a3322), A('fArm', 'box', [0.104, 0.016, 0.104], [0, 0.175, 0], STRAP)]);
+  more('gauntlets', [A('fArm', 'cyl', [0.058, 0.08, 0.09, 10], [0, 0.125, 0], ST), A('fArm', 'box', [0.11, 0.022, 0.11], [0, 0.17, 0], DS), A('fArm', 'box', [0.108, 0.045, 0.108], [0, 0.265, 0], DS)]);
+  more('chitin_cuirass', [T([0.39, 0.12, 0.24], [0, 0.46, 0], 0xb8482a), T([0.34, 0.07, 0.225], [0, 0.32, 0.004], 0xa83a20), T([0.31, 0.07, 0.218], [0, 0.2, 0.004], 0xb8482a), T([0.03, 0.34, 0.02], [0, 0.34, 0.12], 0x8a2a18),
+    A('uArm', 'sph', [0.105, 9], [0, 0.02, 0], 0xb8482a), A('uArm', 'cone', [0.04, 0.12, 6], [0, -0.04, 0], 0xe8d8c0), A('uArm', 'box', [0.13, 0.07, 0.13], [0, 0.12, 0], 0x8a2a18), A('fArm', 'box', [0.1, 0.14, 0.1], [0, 0.12, 0], 0xa83a20)]);
+  // --- helmets
+  more('cap_leather', [H('box', [0.222, 0.03, 0.24], [0, 0.215, 0], DLEATHER), H('box', [0.024, 0.13, 0.12], [0.104, 0.15, -0.02], LEATHER), H('box', [0.024, 0.13, 0.12], [-0.104, 0.15, -0.02], LEATHER), H('box', [0.21, 0.12, 0.026], [0, 0.16, -0.112], LEATHER),
+    H('box', [0.03, 0.095, 0.236], [0, 0.262, 0], DLEATHER), H('sph', [0.02, 6], [0, 0.305, 0], MET(DSTEEL)), H('box', [0.02, 0.1, 0.02], [0.1, 0.07, 0.05], STRAP), H('box', [0.02, 0.1, 0.02], [-0.1, 0.07, 0.05], STRAP)]);
+  more('helm_kettle', [H('sph', [0.122, 12], [0, 0.262, 0], MET(STEEL)), H('cyl', [0.2, 0.215, 0.02, 16], [0, 0.222, 0], MET(STEEL)), H('cyl', [0.218, 0.218, 0.012, 16], [0, 0.212, 0], DS), H('box', [0.02, 0.1, 0.25], [0, 0.31, 0], DS),
+    H('cyl', [0.128, 0.142, 0.13, 12, true], [0, 0.1, -0.005], CHAIN), H('box', [0.02, 0.12, 0.02], [0.105, 0.09, 0.06], STRAP), H('box', [0.02, 0.12, 0.02], [-0.105, 0.09, 0.06], STRAP)]);
+  more('helm_iron', [H('box', [0.25, 0.03, 0.26], [0, 0.3, 0], DS), H('box', [0.21, 0.02, 0.22], [0, 0.322, 0], MET(STEEL)), H('box', [0.034, 0.25, 0.014], [0, 0.17, 0.128], DS), H('box', [0.25, 0.034, 0.014], [0, 0.205, 0.128], DS),
+    H('box', [0.085, 0.02, 0.012], [0.062, 0.205, 0.137], 0x0a0a0a), H('box', [0.085, 0.02, 0.012], [-0.062, 0.205, 0.137], 0x0a0a0a),
+    H('box', [0.012, 0.012, 0.012], [0.05, 0.12, 0.128], 0x0a0a0a), H('box', [0.012, 0.012, 0.012], [0.08, 0.12, 0.128], 0x0a0a0a), H('box', [0.012, 0.012, 0.012], [0.05, 0.09, 0.128], 0x0a0a0a), H('box', [0.012, 0.012, 0.012], [0.08, 0.09, 0.128], 0x0a0a0a),
+    H('box', [0.012, 0.012, 0.012], [-0.05, 0.12, 0.128], 0x0a0a0a), H('box', [0.012, 0.012, 0.012], [-0.08, 0.12, 0.128], 0x0a0a0a), H('box', [0.012, 0.012, 0.012], [-0.05, 0.09, 0.128], 0x0a0a0a), H('box', [0.012, 0.012, 0.012], [-0.08, 0.09, 0.128], 0x0a0a0a),
+    H('cyl', [0.135, 0.16, 0.06, 12], [0, 0.04, 0], DS), H('box', [0.244, 0.03, 0.252], [0, 0.085, 0], DS)]);
+  more('chitin_helm', [H('box', [0.24, 0.035, 0.25], [0, 0.17, 0.0], 0x8a2a18), H('box', [0.05, 0.12, 0.03], [0.1, 0.11, 0.09], 0xb8482a), H('box', [0.05, 0.12, 0.03], [-0.1, 0.11, 0.09], 0xb8482a), H('cone', [0.035, 0.11, 5], [0, 0.34, 0.07], 0xe8d8c0, [0.5, 0, 0]), H('box', [0.2, 0.12, 0.04], [0, 0.13, -0.11], 0xa83a20)]);
+}
 for (const [tid, td] of Object.entries(window.SHARED ? window.SHARED.ITEMS : {})) if (tid.startsWith('tunic_')) defItem(tid, { name: 'Tunic', slot: 'chest', cat: 'Clothing', armor: { torso: 0.02 }, vis: { paint: { waist: td.color, chest: td.color, uArm: td.color }, adds: [BELT] } });
 const SLOT_ORDER = ['legs', 'chest', 'feet', 'hands', 'head', 'back'];
 
@@ -1501,23 +1548,29 @@ const GX = {
     const m = new THREE.Mesh(geo, color && color.isMaterial ? color : this._m['flag' + color] || (this._m['flag' + color] = new THREE.MeshStandardMaterial({ color, roughness: 0.9, side: THREE.DoubleSide }))); m.castShadow = true; m.frustumCulled = false; m.userData.noMerge = true;
     const F = { m, w, h, n, hang: !!hang, lx: 0, lz: 0, yaw: 0, yv: 0, k: 0.5, ph: Math.random() * 6, born: performance.now() }; m.userData.flagF = F; this.flags.push(F); this.flagPose(F, 0, 0.5); return m;
   },
-  flagPose(F, t, k) { const a = F.m.geometry.attributes.position, n = F.n, droop = Math.max(0, 1 - k * 1.4);
-    if (F.hang) { for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const u = i / n, v = j / n, push = F.lz * k * 0.32 * v * v * F.h, rip = Math.sin(v * 5 - t * (3 + k * 3) + u * 2 + F.ph) * 0.035 * k * F.h * v; a.setXYZ(j * (n + 1) + i, (u - 0.5) * F.w + F.lx * k * 0.06 * v * F.h, -v * F.h + Math.abs(push) * 0.25, push + rip); } a.needsUpdate = true; F.m.geometry.computeVertexNormals(); return; }   // a banner hung from a bar: its foot swings down the wind
-    for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const u = i / n, v = j / n, wv = Math.sin(u * 7 - t * (5 + k * 6) + v * 1.6 + F.ph) * (0.04 + 0.1 * k) * F.w * u + Math.sin(u * 13 - t * 11 + F.ph * 2) * 0.02 * k * F.w * u; a.setXYZ(j * (n + 1) + i, u * F.w * (1 - droop * 0.45 * u), -v * F.h - droop * u * u * F.w * 0.55, wv); } a.needsUpdate = true; F.m.geometry.computeVertexNormals(); },
+  flagPose(F, t, k) { const a = F.m.geometry.attributes.position, n = F.n, droop = Math.min(1, Math.max(0, 1 - k * 1.25)), T = F.ft || 0;
+    if (F.hang) { for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const u = i / n, v = j / n, push = F.lz * k * 0.3 * v * v * F.h, rip = Math.sin(v * 4 - T + u * 2 + F.ph) * 0.03 * k * F.h * v; a.setXYZ(j * (n + 1) + i, (u - 0.5) * F.w + F.lx * k * 0.05 * v * F.h, -v * F.h + Math.abs(push) * 0.25, push + rip); } a.needsUpdate = true; F.m.geometry.computeVertexNormals(); return; }   // a banner hung from a bar: its foot swings down the wind
+    for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const u = i / n, v = j / n, wv = Math.sin(u * 5.5 - T + v * 1.4 + F.ph) * (0.015 + 0.075 * k) * F.w * u + Math.sin(u * 11 - T * 1.9 + F.ph * 2) * 0.012 * k * F.w * u + droop * Math.sin(u * 3 + F.ph) * 0.05 * F.w * u;
+      a.setXYZ(j * (n + 1) + i, u * F.w * (1 - droop * 0.72 * u), -v * F.h * (1 - droop * 0.1) - droop * Math.pow(u, 1.4) * F.w * 0.85, wv); } a.needsUpdate = true; F.m.geometry.computeVertexNormals(); },   // in a lull the fly falls and hangs by the pole
   flagStep(dt, t, W) {
     if (!this.flags.length) return; const now = performance.now(), q = new THREE.Quaternion(), v = new V3();
     this.flags = this.flags.filter(F => { let r = F.m; while (r.parent) r = r.parent; if (r !== scene && !(r.isScene)) return now - F.born < 4000; if (!F.m.parent) return false;
-      F.m.parent.getWorldQuaternion(q).invert(); v.set(W.x, 0, W.z).applyQuaternion(q); if (F.hang) { F.lx += (v.x - F.lx) * Math.min(1, dt * 2); F.lz += (v.z - F.lz) * Math.min(1, dt * 2); F.k += (Math.min(1.4, W.k) - F.k) * Math.min(1, dt * 1.5); this.flagPose(F, t, F.k); return true; } const want = Math.atan2(-v.z, v.x); let d = want - F.yaw; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
-      F.yv += (d * 9 * (0.3 + W.k) - F.yv * 3.2) * dt; F.yaw += F.yv * dt; F.m.rotation.y = F.yaw; F.k += (Math.min(1.2, W.k) - F.k) * Math.min(1, dt * 1.5); this.flagPose(F, t, F.k); return true; });
+      const gust = Math.min(1, Math.max(0.04, 0.5 + 0.6 * Math.sin(t / 6.3 + F.ph) + 0.3 * Math.sin(t / 2.7 + F.ph * 1.7))), wk = Math.min(1.2, W.k) * gust;   // the wind comes in gusts with lulls between: each flag fills, flies, then drops
+      F.k += (wk - F.k) * Math.min(1, dt * (wk > F.k ? 1.1 : 0.55)); F.ft = (F.ft || 0) + dt * (1.2 + 4.2 * F.k);
+      F.m.parent.getWorldQuaternion(q).invert(); v.set(W.x, 0, W.z).applyQuaternion(q); if (F.hang) { F.lx += (v.x - F.lx) * Math.min(1, dt * 1.2); F.lz += (v.z - F.lz) * Math.min(1, dt * 1.2); this.flagPose(F, t, F.k); return true; } const want = Math.atan2(-v.z, v.x); let d = want - F.yaw; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
+      F.yv += (d * 3.2 * F.k - F.yv * 3.6) * Math.min(0.05, dt); F.yaw += F.yv * Math.min(0.05, dt); F.m.rotation.y = F.yaw; this.flagPose(F, t, F.k); return true; });
   },
   /* a boulder: a ball pushed in and out by a few broad lumps */
+  /* a rock: a main block with hard faces and chipped corners, a leaning slab and a broken foot stone. Flat faces, sharp edges. Fits a unit ball. */
   boulder(seed) {
-    const g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position, R = this.rng(seed), L = []; for (let i = 0; i < 9; i++) { const u = R() * 2 - 1, a = R() * 6.283, s = Math.sqrt(1 - u * u); L.push([s * Math.cos(a), u, s * Math.sin(a), (R() - 0.42) * 0.5]); }
-    const v = new V3(); for (let i = 0; i < p.count; i++) { v.set(p.getX(i), p.getY(i), p.getZ(i)).normalize(); let k = 1; for (const l of L) { const d = v.x * l[0] + v.y * l[1] + v.z * l[2]; if (d > 0.35) k += l[3] * (d - 0.35) / 0.65; } if (v.y < -0.3) k *= 1 - (-0.3 - v.y) * 0.5; p.setXYZ(i, v.x * k, v.y * k, v.z * k); }
-    // smooth the lumps: corners that share a spot share a normal
-    g.computeVertexNormals(); const nr = g.attributes.normal, acc = new Map(), key = i => Math.round(p.getX(i) * 500) + ',' + Math.round(p.getY(i) * 500) + ',' + Math.round(p.getZ(i) * 500);
-    for (let i = 0; i < p.count; i++) { const k = key(i); let a = acc.get(k); if (!a) acc.set(k, a = new V3()); a.x += nr.getX(i); a.y += nr.getY(i); a.z += nr.getZ(i); }
-    for (let i = 0; i < p.count; i++) { const a = acc.get(key(i)); v.copy(a).normalize(); nr.setXYZ(i, v.x, v.y, v.z); }
+    const R = this.rng(seed), v = new V3(), H = (x, y, z) => { const q = Math.sin(x * 127.1 + y * 311.7 + z * 74.7 + seed * 13.3) * 43758.5453; return q - Math.floor(q); };
+    const chunk = (geo, sx, sy, sz, px, py, pz, ry, rz, jit) => { const g = geo.index ? geo.toNonIndexed() : geo, p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + (H(Math.round(x * 50), Math.round(y * 50), Math.round(z * 50)) - 0.5) * jit; p.setXYZ(i, x * k * sx, (y < -0.2 ? y * 0.75 : y * k) * sy, z * k * sz); }
+      g.rotateZ(rz); g.rotateY(ry); g.translate(px, py, pz); g.deleteAttribute('uv'); g.deleteAttribute('normal'); return g; };
+    const parts = [chunk(new THREE.DodecahedronGeometry(1, 0), 0.74, 0.8, 0.66, 0, 0.08, 0, R() * 6.28, 0.12, 0.34),
+      chunk(new THREE.BoxGeometry(1, 1, 1), 0.5, 1.15, 0.62, 0.42, 0.02, 0.12, 0.5 + R(), -0.42, 0.3),
+      chunk(new THREE.IcosahedronGeometry(1, 0), 0.4, 0.36, 0.46, -0.5, -0.3, 0.34, R() * 6.28, 0.2, 0.4),
+      chunk(new THREE.BoxGeometry(1, 1, 1), 0.46, 0.4, 0.4, -0.18, -0.26, -0.52, R() * 3, 0.25, 0.35)];
+    const g = this.merge(parts); let m = 0; const p = g.attributes.position; for (let i = 0; i < p.count; i++) m = Math.max(m, v.set(p.getX(i), p.getY(i), p.getZ(i)).length()); g.scale(1 / m, 1 / m, 1 / m); g.computeVertexNormals();
     return g;
   },
   /* a fern: a rosette of arching fronds */
@@ -2942,7 +2995,7 @@ const BEAST_DEF = {
   shark: { sea: true, cols: [0x5a6670, 0x56626e, 0x606a72], stride: 1, back: 0, bh: 0, bw: 0.4 },
   whale: { sea: true, cols: [0x2e3a48, 0x343e4a], stride: 1, back: 0, bh: 0, bw: 1.5 },
   leviathan: { sea: true, cols: [0x1e4a4a], stride: 1, back: 0, bh: 0, bw: 1.2 },
-  galleon: { boat: true, len: 16, beam: 4.8, cols: [0x5a3a22], stride: 1, back: 0, bh: 0, bw: 2 },
+  galleon: { boat: true, len: 24, beam: 7.2, cols: [0x5a3a22], stride: 1, back: 0, bh: 0, bw: 2 },
   rowboat: { boat: true, len: 3.2, beam: 1.2, cols: [0x7a5232, 0x6a4a2e, 0x8a5e38], stride: 1, back: 0, bh: 0, bw: 0.3 },
   sailboat: { boat: true, len: 5.6, beam: 2.0, cols: [0x7a5232, 0x5e4028, 0x8a6a48], stride: 1, back: 0, bh: 0, bw: 0.4 },
   chicken: { bird: true, cols: [0xf0ece4, 0x9a5a2a, 0x6a4a2a, 0xd8c8a8], comb: 0xd02a1a, leg: 0xd8a830, stride: 0.3 }
@@ -3381,57 +3434,60 @@ function seaModel(g, sp, M, col) {
 }
 /* the galleon, built in its own frame (y = 0 at the waterline). Everything above the main deck goes in out.upper, hidden while you are below deck */
 function galleonModel(g, M) {
-  const G = SH.GALLEON, D0 = G.deck[0], D1 = G.deck[1], HH = SH.hullHalf, U1 = GEOS.box1 || (GEOS.box1 = new THREE.BoxGeometry(1, 1, 1)), out = {};
+  const G = SH.GALLEON, D0 = G.deck[0], D1 = G.deck[1], HH = SH.hullHalf, L = G.L, K = L / 8, ST = G.stair, U1 = GEOS.box1 || (GEOS.box1 = new THREE.BoxGeometry(1, 1, 1)), out = {};
   const upper = new THREE.Group(); g.add(upper); out.upper = upper;
   const B = (par, m, x, y, z, sx, sy, sz, ry, rx, rz) => { const o = mk(U1, m, x, y, z); o.scale.set(sx, sy, sz); o.rotation.set(rx || 0, ry || 0, rz || 0, 'YXZ'); par.add(o); return o; };
   const sail = M(0xe8dcc0); sail.transparent = true; sail.side = THREE.DoubleSide; out.sailMat = sail; out.cloth = [];
   const hull = M(0x5a3a22), hullD = M(0x3a2414), wale = M(0x1e1410), deckM = M(0x9a7a52), deckM2 = M(0x8a6c48), inner = M(0x6e4c30), trim = M(0xb08a3a), rope = M(0x3a2e22), port = M(0x140e0a);
   // the hull: side planking from the keel up to a bulwark above the deck, following the hull's outline, with dark wales and gun ports
-  const top = D0 + 0.55, bot = -1.5, Z = []; for (let z = -8; z <= 8.001; z += 0.8) Z.push(z);
+  const top = D0 + 0.55, bot = -1.7, Z = []; for (let i = 0; i <= 24; i++) Z.push(-L + i * L / 12);
   for (let i = 0; i < Z.length - 1; i++) { const z0 = Z[i], z1 = Z[i + 1], h0 = HH(z0), h1 = HH(z1 - 1e-3), zm = (z0 + z1) / 2, hm = (h0 + h1) / 2, len = Math.hypot(z1 - z0, h1 - h0), ang = Math.atan2(h1 - h0, z1 - z0);
     for (const sd of [-1, 1]) {
       const low = B(g, hull, sd * (hm - 0.12), (bot + D0) / 2 - 0.2, zm, 0.14, D0 - bot - 0.4, len + 0.05, sd * ang, 0, -sd * 0.12);   // leaning in toward the keel
-      const rise = zm < -4.6 ? 0.9 * Math.min(1, (-4.6 - zm) / 1.2) : zm > 5.2 ? 0.5 * Math.min(1, (zm - 5.2) / 1.5) : 0;   // a raised sterncastle and forecastle line
+      const rise = zm < -4.6 * K ? 1.0 * Math.min(1, (-4.6 * K - zm) / 1.6) : zm > 5.2 * K ? 0.6 * Math.min(1, (zm - 5.2 * K) / 2) : 0;   // a raised sterncastle and forecastle line
       if (rise > 0.05) { B(upper, hull, sd * (hm + 0.05), top + rise / 2, zm, 0.14, rise, len + 0.05, sd * ang); B(upper, trim, sd * (hm + 0.02), top + rise + 0.04, zm, 0.22, 0.08, len + 0.06, sd * ang); }
       B(upper, hull, sd * (hm + 0.05), (D0 - 0.4 + top) / 2, zm, 0.14, top - D0 + 0.4, len + 0.05, sd * ang);
       B(g, wale, sd * (hm + 0.13), 0.55, zm, 0.06, 0.16, len + 0.06, sd * ang); B(upper, wale, sd * (hm + 0.13), D0 - 0.15, zm, 0.06, 0.12, len + 0.06, sd * ang);
       B(upper, trim, sd * (hm + 0.02), top + 0.04, zm, 0.22, 0.08, len + 0.06, sd * ang);   // rail cap
-      if (i % 2 === 1 && zm > -6.5 && zm < 5.5) B(g, port, sd * (hm + 0.12), 1.15, zm, 0.04, 0.34, 0.4, sd * ang);
+      if (i % 2 === 1 && zm > -6.5 * K && zm < 5.5 * K) B(g, port, sd * (hm + 0.12), 1.15, zm, 0.04, 0.34, 0.4, sd * ang);
     }
     B(g, hullD, 0, bot, zm, Math.max(0.3, hm * 1.4), 0.25, len + 0.05);   // the bottom
   }
-  B(g, hull, 0, (bot + D0 + 1.5) / 2, -8.02, HH(-8) * 2 + 0.3, D0 + 1.5 - bot, 0.16); B(g, trim, 0, D0 + 1.55, -8.05, HH(-8) * 2 + 0.3, 0.1, 0.2); B(g, trim, 0, D0 + 1.05, -8.1, HH(-8) * 2, 0.08, 0.05);   // the transom, with a gilded rail
-  for (const sd of [-1, 1]) { const ln = mk(sph(0.14, 8), M(0xffd890, { emissive: 0xffb040 }), sd * 1.2, D0 + 1.95, -8.15); upper.add(ln); B(upper, rope, sd * 1.2, D0 + 1.7, -8.12, 0.04, 0.4, 0.04); }
-  for (let k = 0; k < 4; k++) B(g, port, (k - 1.5) * 0.7, D0 + 0.3, -8.12, 0.4, 0.3, 0.03);   // stern windows
+  B(g, hull, 0, (bot + D0 + 1.6) / 2, -L - 0.02, HH(-L) * 2 + 0.3, D0 + 1.6 - bot, 0.16); B(g, trim, 0, D0 + 1.65, -L - 0.05, HH(-L) * 2 + 0.3, 0.1, 0.2); B(g, trim, 0, D0 + 1.05, -L - 0.1, HH(-L) * 2, 0.08, 0.05);   // the transom, with a gilded rail
+  for (const sd of [-1, 1]) { const ln = mk(sph(0.14, 8), M(0xffd890, { emissive: 0xffb040 }), sd * 2.0, D0 + 2.05, -L - 0.15); upper.add(ln); B(upper, rope, sd * 2.0, D0 + 1.8, -L - 0.12, 0.04, 0.4, 0.04); }
+  for (let k = 0; k < 6; k++) B(g, port, (k - 2.5) * 0.8, D0 + 0.3, -L - 0.12, 0.45, 0.34, 0.03);   // stern windows
   // the decks: planks across the ship, with the hatch left open
-  const hz0 = G.hatch[1] - 0.65, hz1 = G.hatch[1] + 0.65, hw = 0.5;
-  for (let z = -7.95; z < 7.6; z += 0.5) { const zm = z + 0.25, w = HH(zm) - 0.04; if (w <= 0.1) continue; const m = Math.round(z * 2) % 2 ? deckM : deckM2;
+  const hz0 = ST.z0 - 0.05, hz1 = ST.z1, hw = ST.w + 0.12;
+  for (let z = -L + 0.05; z < L - 0.6; z += 0.5) { const zm = z + 0.25, w = HH(zm) - 0.04; if (w <= 0.1) continue; const m = Math.round(z * 2) % 2 ? deckM : deckM2;
     if (zm > hz0 && zm < hz1) { for (const sd of [-1, 1]) B(upper, m, sd * (w + hw) / 2, D0 - 0.05, zm, w - hw, 0.1, 0.49); } else B(upper, m, 0, D0 - 0.05, zm, w * 2, 0.1, 0.49);
-    if (zm > -6.9 && zm < 5.5) B(g, inner, 0, D1 - 0.05, zm, (HH(zm) - 0.5) * 2 + 0.3, 0.1, 0.49);   // the lower deck floor
-    if (zm > -6.9 && zm < 5.5) B(upper, inner, 0, D0 - 0.16, zm, (HH(zm) - 0.1) * 2, 0.08, 0.49);     // the underside of the main deck, seen from below
+    if (zm > -10.3 && zm < 8.2) B(g, inner, 0, D1 - 0.05, zm, (HH(zm) - 0.5) * 2 + 0.3, 0.1, 0.49);   // the lower deck floor
+    if (zm > -10.3 && zm < 8.2 && !(zm > hz0 && zm < hz1)) B(upper, inner, 0, D0 - 0.16, zm, (HH(zm) - 0.1) * 2, 0.08, 0.49);     // the underside of the main deck, seen from below
   }
-  for (const sd of [-1, 1]) { B(upper, trim, sd * (hw + 0.06), D0 + 0.06, G.hatch[1], 0.12, 0.14, 1.42); B(upper, trim, 0, D0 + 0.06, G.hatch[1] + sd * 0.7, 1.12, 0.14, 0.12); }   // hatch coaming
-  { const lad = new THREE.Group(); lad.position.set(0, D1, G.ladder[1] - 0.3); lad.rotation.x = -0.32; g.add(lad); for (const sd of [-1, 1]) B(lad, rope, sd * 0.28, 1.05, 0, 0.06, 2.1, 0.06); for (let k = 0; k < 6; k++) B(lad, deckM, 0, 0.25 + k * 0.33, 0, 0.56, 0.05, 0.1); }
+  { const zl = hz1 - hz0, zc = (hz0 + hz1) / 2, n = 11, rise = D0 - D1, run = ST.z1 - ST.z0, ang = Math.atan2(rise, run);
+    for (const sd of [-1, 1]) { B(upper, trim, sd * (hw + 0.07), D0 + 0.06, zc, 0.12, 0.14, zl + 0.1); B(upper, trim, sd * (hw + 0.07), D0 + 0.85, zc - 0.3, 0.07, 0.07, zl - 0.5); for (const q of [0.04, 0.36, 0.68]) B(upper, hullD, sd * (hw + 0.07), D0 + 0.45, hz0 + zl * q, 0.07, 0.8, 0.07);
+      B(g, hullD, sd * (ST.w + 0.06), (D0 + D1) / 2 - 0.12, (ST.z0 + ST.z1) / 2, 0.07, 0.26, Math.hypot(rise, run) + 0.1, 0, -ang); }   // stringers
+    B(upper, trim, 0, D0 + 0.06, hz0 - 0.05, hw * 2 + 0.26, 0.14, 0.12); B(upper, trim, 0, D0 + 0.85, hz0 - 0.05, hw * 2 + 0.2, 0.07, 0.07);
+    for (let k = 0; k < n; k++) { const u = (k + 0.5) / n; B(g, k % 2 ? deckM : deckM2, ST.x, D0 - u * rise - 0.06, ST.z1 - u * run, ST.w * 2, 0.07, run / n + 0.04); } }   // a flight of stairs from the main deck down to the lower deck
   // masts through both decks, yards and square sails, a bowsprit with a jib
-  const H = [13.5, 15, 11.5];
+  const H = [18, 20.5, 15.5];
   G.masts.forEach(([mx, mz, mr], i) => {
-    g.add(mk(cyl(mr, mr, D0 - D1, 8), hullD, mx, (D0 + D1) / 2, mz)); upper.add(mk(cyl(mr * 0.75, mr, H[i] - D0, 8), hullD, mx, (H[i] + D0) / 2, mz));
-    for (const [yy, w, hgt] of [[H[i] * 0.45 + 1.5, 6.2 - i * 0.6, 3.4], [H[i] * 0.78 + 1, 4.6 - i * 0.5, 2.6]]) { const yd = mk(cyl(0.08, 0.08, w + 0.6, 6), hullD, mx, yy, mz + 0.25); yd.rotation.z = Math.PI / 2; upper.add(yd); const ph = i * 1.7 + yy; sailCloth(upper, sail, 6, (u, v, S, o) => { const e = v * S.f, bl = Math.sin(Math.PI * u) * Math.sin(Math.PI * Math.min(1, e + 0.02)) * (0.4 + 0.6 * S.f); o[0] = mx + (u - 0.5) * w * (1 - 0.05 * e); o[1] = yy - 0.1 - e * hgt; o[2] = mz + 0.32 + S.q * 0.85 * bl + S.fl * 0.07 * Math.sin(S.t * 8 + ph + u * 8 + v * 5) * v + (1 - S.f) * 0.06 * Math.sin(u * 14 + ph); }, out.cloth); }
-    if (i === 1) { upper.add(mk(cyl(0.7, 0.55, 0.45, 10), hullD, mx, H[i] * 0.78 + 1.6, mz)); }   // crow's nest
+    upper.add(mk(cyl(mr * 0.7, mr, H[i] - D0, 10), hullD, mx, (H[i] + D0) / 2, mz)); upper.add(mk(cyl(mr + 0.12, mr + 0.16, 0.22, 10), wale, mx, D0 + 0.11, mz));   // stepped on the main deck: nothing stands in the way below
+    for (const [yy, w, hgt] of [[H[i] * 0.45 + 1.5, 9.4 - i * 0.9, 4.8], [H[i] * 0.78 + 1, 7 - i * 0.7, 3.6]]) { const yd = mk(cyl(0.1, 0.1, w + 0.6, 6), hullD, mx, yy, mz + 0.25); yd.rotation.z = Math.PI / 2; upper.add(yd); const ph = i * 1.7 + yy; sailCloth(upper, sail, 6, (u, v, S, o) => { const e = v * S.f, bl = Math.sin(Math.PI * u) * Math.sin(Math.PI * Math.min(1, e + 0.02)) * (0.4 + 0.6 * S.f); o[0] = mx + (u - 0.5) * w * (1 - 0.05 * e); o[1] = yy - 0.1 - e * hgt; o[2] = mz + 0.32 + S.q * 0.85 * bl + S.fl * 0.07 * Math.sin(S.t * 8 + ph + u * 8 + v * 5) * v + (1 - S.f) * 0.06 * Math.sin(u * 14 + ph); }, out.cloth); }
+    if (i === 1) { upper.add(mk(cyl(0.9, 0.7, 0.5, 10), hullD, mx, H[i] * 0.78 + 1.7, mz)); }   // crow's nest
     for (const sd of [-1, 1]) { const st = B(upper, rope, sd * HH(mz) * 0.85, (D0 + H[i] * 0.75) / 2, mz - 0.4, 0.03, H[i] * 0.75 - D0, 0.03); st.rotation.z = sd * Math.atan2(HH(mz) * 0.85, H[i] * 0.75 - D0); }   // shrouds
   });
-  { const bs = mk(cyl(0.12, 0.16, 6, 7), hullD, 0, D0 + 1.4, 9.6); bs.rotation.x = Math.PI / 2 - 0.35; upper.add(bs); const jb = mk(cyl(1, 1, 1, 3), sail, 0, D0 + 4.2, 8.6); jb.scale.set(1.6, 0.04, 4.2); jb.rotation.set(-Math.PI / 2 + 0.55, Math.PI / 2, 0, 'YXZ'); upper.add(jb); }
-  const fig = mk(sph(0.35, 8), trim, 0, D0 + 0.4, 7.85); fig.scale.set(0.6, 1, 1.3); upper.add(fig);   // figurehead
+  { const bs = mk(cyl(0.14, 0.2, 8, 7), hullD, 0, D0 + 1.6, L + 2.2); bs.rotation.x = Math.PI / 2 - 0.35; upper.add(bs); const jb = mk(cyl(1, 1, 1, 3), sail, 0, D0 + 5.4, L + 1.0); jb.scale.set(2.2, 0.04, 5.6); jb.rotation.set(-Math.PI / 2 + 0.55, Math.PI / 2, 0, 'YXZ'); upper.add(jb); }
+  const fig = mk(sph(0.45, 8), trim, 0, D0 + 0.4, L - 0.15); fig.scale.set(0.6, 1, 1.3); upper.add(fig);   // figurehead
   // the wheel on its post, the captain's flag
   { const wg = new THREE.Group(); wg.position.set(G.wheel[0], D0 + 1.05, G.wheel[1]); upper.add(wg); const ring = mk(torus(0.48, 0.04), deckM, 0, 0, 0); wg.add(ring); for (let k = 0; k < 8; k++) { const sp = B(wg, deckM, 0, 0, 0, 0.05, 1.2, 0.05); sp.rotation.set(0, 0, k * Math.PI / 4); } B(upper, hullD, G.wheel[0], D0 + 0.5, G.wheel[1] + 0.12, 0.2, 1.0, 0.2); out.wheel = wg; }
-  { const fl = GX.flag(1.3, 0.7, 0x8a1a1a, 7); fl.position.set(0, H[1] + 0.95, G.masts[1][1]); upper.add(fl); }
+  { const fl = GX.flag(1.8, 1.0, 0x8a1a1a, 7); fl.position.set(0, H[1] + 0.95, G.masts[1][1]); upper.add(fl); }
   // the boarding ladders: rope and rungs down each side amidships, from the rail to the water
   for (const sd of [-1, 1]) { const lad = new THREE.Group(); lad.position.set(sd * (HH(G.sideZ) + 0.06), 0, G.sideZ); g.add(lad); for (const dz of [-0.26, 0.26]) B(lad, rope, 0, D0 / 2 + 0.1, dz, 0.05, D0 + 1.0, 0.05); for (let k = 0; k < 8; k++) B(lad, deckM, 0, -0.25 + k * 0.32, 0, 0.08, 0.05, 0.56); }
-  g.add(hullMask(t => Math.max(0, HH(-8 + 16 * t) - 0.2), t => -8 + 16 * t, 24, 0.05));   // keep the sea out of the hull
+  g.add(hullMask(t => Math.max(0, HH(-L + 2 * L * t) - 0.2), t => -L + 2 * L * t, 32, 1.0));   // high enough that no swell shows through the lower deck   // keep the sea out of the hull
   // below deck: four bunks along the hull, three chests, lanterns
   for (const [bx, bz, br] of G.beds) { const b = structModel('bed', false, 1, { built: true }); b.position.set(bx, D1, bz); b.rotation.y = br; g.add(b); }
   for (const [cx, cz, cr] of G.chests) { const ch = structModel('chest', false, 1, { built: true }); ch.position.set(cx, D1, cz); ch.rotation.y = cr; g.add(ch); }
-  for (const z of [-3, 2.2]) g.add(mk(sph(0.12, 8), M(0xffd890, { emissive: 0xffb040 }), 0, D0 - 0.45, z));
+  for (const [x, z] of [[0, -7], [0, -1.5], [-1.9, 6], [1.9, 6]]) g.add(mk(sph(0.12, 8), M(0xffd890, { emissive: 0xffb040 }), x, D0 - 0.45, z));
   return out;
 }
 function faeModel(g, sp, M, col) {
@@ -3781,7 +3837,7 @@ const World = {
     const T = SH.genTerrain(seed); SH.setTerrain(T); const E = T.E; setTimeout(() => Sea.build(), 0);
     Grass.clear(); if (!this.groundMat) { const gt = GX.tex('ground'); this.groundMat = new THREE.MeshStandardMaterial({ map: gt.map, normalMap: gt.normalMap, vertexColors: true, roughness: 1 }); this.groundMat.normalScale.set(0.9, 0.9);
       // the same ground picture read twice more at broad scales breaks up the repeat: big soft patches of lighter and darker turf
-      this.groundMat.onBeforeCompile = sh => { sh.uniforms.gfxSnow = GFX.uSnow; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', 'uniform float gfxSnow;\n#include <common>').replace('#include <map_fragment>', '#include <map_fragment>\n float mac = texture2D(map, vUv * 0.113).g; float mac2 = texture2D(map, vUv * 0.031 + 0.37).g; diffuseColor.rgb *= (0.62 + 0.55 * mac) * (0.7 + 0.42 * mac2); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))) * vec3(1.05, 0.98, 0.8), 0.22);').replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.54, 0.62), 0.92 * smoothstep(0.42, 0.62, mac * 0.55 + mac2 * 0.3 + gfxSnow * 0.52) * step(0.01, gfxSnow));'); }; const tg = new THREE.ConeGeometry(0.05, 0.28, 3); tg.translate(0, 0.14, 0); this.tuftGeo = tg; }
+      this.groundMat.onBeforeCompile = sh => { sh.uniforms.gfxSnow = GFX.uSnow; sh.vertexShader = sh.vertexShader.replace('#include <common>', 'varying float vGfxY;\n#include <common>').replace('#include <begin_vertex>', '#include <begin_vertex>\n vGfxY = (modelMatrix * vec4(position, 1.0)).y;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', 'uniform float gfxSnow; varying float vGfxY;\n#include <common>').replace('#include <map_fragment>', '#include <map_fragment>\n float mac = texture2D(map, vUv * 0.113).g; float mac2 = texture2D(map, vUv * 0.031 + 0.37).g; diffuseColor.rgb *= (0.62 + 0.55 * mac) * (0.7 + 0.42 * mac2); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))) * vec3(1.05, 0.98, 0.8), 0.22);').replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.54, 0.62), 0.92 * smoothstep(0.42, 0.62, mac * 0.55 + mac2 * 0.3 + gfxSnow * 0.52) * step(0.01, gfxSnow) * smoothstep(' + (SH.WL + 0.12).toFixed(3) + ', ' + (SH.WL + 0.4).toFixed(3) + ', vGfxY));'); }; const tg = new THREE.ConeGeometry(0.05, 0.28, 3); tg.translate(0, 0.14, 0); this.tuftGeo = tg; }
     this.biomeCols = SH.BIOMES.map(b => [new THREE.Color(b.ground), new THREE.Color(b.ground2)]);
     const water = new THREE.Mesh(new THREE.PlaneGeometry(E * 2, E + SH.ZMAX + 34), new THREE.MeshStandardMaterial({ color: 0x2d5f7c, transparent: true, opacity: 0.74, roughness: 0.15, metalness: 0.05, depthWrite: false }));
     water.rotation.x = -Math.PI / 2; water.position.z = (SH.ZMAX + 34 - E) / 2; water.position.y = SH.WL; water.renderOrder = 2; this.add(water); this.water = water;
@@ -4005,7 +4061,7 @@ const Rocks = {
   mesh: null, map: new Map(), n: 0, free: [],
   init() {
     const g = GX.boulder(3);
-    this.mesh = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: 0x84807a, roughness: 0.95 }), ROCK_CAP);
+    this.mesh = new THREE.InstancedMesh(g, (() => { const m = new THREE.MeshStandardMaterial({ color: 0x84807a, roughness: 0.95 }); m.userData.grain = 1.7; return m; })(), ROCK_CAP);
     for (let i = 0; i < ROCK_CAP; i++) this.mesh.setColorAt(i, ROCK_GREY);
     this.mesh.castShadow = true; this.mesh.receiveShadow = true; this.mesh.count = 0; this.mesh.frustumCulled = false; scene.add(this.mesh);
   },
@@ -4199,7 +4255,7 @@ function applyRow(e, r, isMe) {
   }
   const fl = r[14]; c.cower = !!(fl & 2); c.crouchT = c.cower ? 0.95 : (fl & 8 ? 0.62 : 0); c.panicArms = fl & 4 ? 1 : 0; c.kickT = r[15];
   if (!isMe) { const py = c.airY || 0; c.groundY = r[19] || 0; c.airY = Math.max(0, (r[16] || 0) - c.groundY); if (py > 0.08 && c.airY < 0.01) c.pOffV.y -= 1.2; c.climbU = r[20] == null ? -1 : r[20]; c.rollU = r[21] == null ? -1 : r[21]; c.armed = !!(fl & 16); }
-  else { { const dk = r[23] || 0; if (dk) { if (!Net.deck || Net.deck.id !== dk || Net.deck.lvl !== r[26]) { Net.deck = { id: dk, lx: r[24], lz: r[25], lvl: r[26] }; Net.hist = []; Net.climb = null; } } else if (Net.deck) { Net.deck = null; Net.snapNext = true; Net.hist = []; } }
+  else { { const dk = r[23] || 0; if (dk) { if (!Net.deck || Net.deck.id !== dk || (Net.deck.lvl !== r[26] && SH.stairY(Net.deck.lx, Net.deck.lz) === null)) { Net.deck = { id: dk, lx: r[24], lz: r[25], lvl: r[26] }; Net.hist = []; Net.climb = null; } } else if (Net.deck) { Net.deck = null; Net.snapNext = true; Net.hist = []; } }
     if (Net.you) Net.you.st = st; if (performance.now() - (Net.armT || 0) > 700) Net.armed = !!(fl & 16); c.armed = Net.armed; if (!Net.climb && r[20] >= 0 && st === 'active') { c.pos.set(r[1], 0, r[2]); Net.localY = r[16] || 0; c.climbU = r[20]; c._srvClimbT = performance.now(); } }
   c.banding = !!(fl & 32); c.working = (fl & 4096) ? 2 : (fl & 2048) ? 1 : 0;
   if (st === 'active' && c.state === 'ragdoll' && c.alive && c.rag && !c.downed) { const now = performance.now(); if (!c._upWait) c._upWait = now; else if (now - c._upWait > 700) { c._upWait = 0; c.getUp(); } } else c._upWait = 0;
@@ -4338,8 +4394,8 @@ function predict(dt) {
     const sp = c.state === 'active' && Net.you.st === 'active' && !(Net.you && Net.you.sleep) ? localSpeed(c, mx, mz) : 0, wx = mx * sp, wz = mz * sp;
     let nx = D.lx + (wx * co - wz * s) * dt, nz = D.lz + (wx * s + wz * co) * dt;
     if (!DF(nx, nz)) { if (DF(nx, D.lz)) nz = D.lz; else if (DF(D.lx, nz)) nx = D.lx; else { nx = D.lx; nz = D.lz; } }
-    D.lx = nx; D.lz = nz; const hp = h.pos; c.pos.set(hp.x + nx * co + nz * s, 0, hp.z - nx * s + nz * co); c.vel.set(wx, 0, wz); if (c.desired) c.desired.set(wx, 0, wz);
-    const gy = SH.WL + SH.boatDeckY(h.sp, D.lvl); Net.localY = gy; Net.localVy = 0; c.airY = 0; c.groundY = gy; Net.ground = gy; Net.swim = false; c.swimming = false; c.climbU = -1; c.rollU = -1; c.mountC = null;
+    D.lx = nx; D.lz = nz; SH.deckStairs(h.sp, D); const hp = h.pos; c.pos.set(hp.x + nx * co + nz * s, 0, hp.z - nx * s + nz * co); c.vel.set(wx, 0, wz); if (c.desired) c.desired.set(wx, 0, wz);
+    const gy = SH.WL + SH.boatDeckY(h.sp, D.lvl, D.lx, D.lz); Net.localY = gy; Net.localVy = 0; c.airY = 0; c.groundY = gy; Net.ground = gy; Net.swim = false; c.swimming = false; c.climbU = -1; c.rollU = -1; c.mountC = null;
     c.faceYaw = yaw; c.yaw += clamp(angWrap(yaw - c.yaw), -10 * dt, 10 * dt);
   } else if (Net.climb) {
     // climbing: follow the shared climb path
@@ -4614,7 +4670,7 @@ const MoonGlint = {
     const vx = -L.x, vz = -L.z, k = (C.y - SH.WL) / L.y, X = C.x - vx * k, Z = C.z - vz * k;   // camera minus the mirrored light direction, down to the water
     const hx = C.x - X, hz = C.z - Z, hl = Math.hypot(hx, hz) || 1; this.mesh.position.set(X + hx / hl * 2.5, SH.WL + 0.02, Z + hz / hl * 2.5); this.mesh.rotation.y = Math.atan2(hx, hz); this.mesh.scale.set(2.6, 1, 9);
     this.t += dt; if (this.t > 0.22) { this.t = 0; this.f = (this.f + 1) % this.frames.length; this.mesh.material.map = this.frames[this.f]; }
-    this.mesh.material.opacity = 0.75 * clamp((night - 0.05) * 2, 0, 1);
+    this.mesh.material.opacity = 0.16 * clamp((night - 0.05) * 2, 0, 1);   // a faint sheen: the bright streaks drew the eye too much
   }
 };
 const _mg = new V3();
@@ -5350,7 +5406,7 @@ const Build = {
   updateShip(c, B) {
     const D = Net.deck, e = Net.chars.get(D.id), h = e && e.c; let ok = false, why = ''; if (!h) return; if (Input.wheel) { this.rot += Math.sign(Input.wheel) * Math.PI / 12; Input.wheel = 0; }
     const sp = e.look.sp, sn = Math.sin(h.yaw), co = Math.cos(h.yaw), dx = _gp.x - h.pos.x, dz = _gp.z - h.pos.z, lx = dx * co - dz * sn, lz = dx * sn + dz * co, top = SH.WL + SH.boatDeckY(sp, D.lvl), o = e.look.owner, G0 = SH.GALLEON;
-    const keep = D.lvl === 0 ? [G0.helm, G0.wheel, G0.hatch, [G0.hatch[0] + 0.9, G0.hatch[1]], [SH.hullHalf(G0.sideZ) - 0.8, G0.sideZ], [-(SH.hullHalf(G0.sideZ) - 0.8), G0.sideZ]] : [G0.ladder, [G0.ladder[0], G0.ladder[1] + 0.3]];
+    const keep = D.lvl === 0 ? [G0.helm, G0.wheel, [SH.hullHalf(G0.sideZ) - 0.8, G0.sideZ], [-(SH.hullHalf(G0.sideZ) - 0.8), G0.sideZ]] : [];
     if (!SH.BOATS[sp].deck) why = 'There is no room to build in a boat this small.';
     else if (o && o !== Net.name && !Towers.side(o)) why = `This is ${o}'s ship: only its builder's crew can build aboard.`;
     else if (B.piece || B.boat || B.prefab || B.shape || B.tool || this.type === 'town_banner' || this.type === 'claim_tower' || SH.PENS[this.type]) why = 'That needs solid ground. Aboard you can build furniture, storage, lights, work stations and a guildstone.';
@@ -5746,8 +5802,8 @@ const Sea = {
         col = col * (uAmb * 0.8 + uSunCol * max(dot(N, uSunDir), 0.0) * 0.7);
         col += vec3(0.03, 0.09, 0.1) * clamp(vCrest * 0.5 + 0.5, 0.0, 1.0) * vSwell * (1.0 - uNight * 0.7);   // light through the thin tops of the swells
         col = mix(col, uSky * 0.85, fres * 0.5);
-        vec3 Hh = normalize(uSunDir + V); float spec = pow(max(dot(N, Hh), 0.0), 140.0) * (1.0 - uNight * 0.55);
-        col += uSunCol * spec * 1.4;
+        vec3 Hh = normalize(uSunDir + V); float spec = pow(max(dot(normalize(vN + rip * 0.012), Hh), 0.0), 70.0) * (1.0 - uNight * 0.9);   // a broad soft sheen, not a patch of hard glints
+        col += uSunCol * spec * 0.55;
         col += vec3(0.006, 0.014, 0.03) * uNight;   // moonlit water is never quite black
         float a = mix(0.42, 0.96, smoothstep(0.0, 3.0, vDepth));
         // foam: a band that washes up and down the shore, and white caps on the tops of the big swells
@@ -6612,12 +6668,13 @@ function mouseWorld() {
   return raycaster.ray.intersectPlane(aimPlane, _aimP) || _aimP;
 }
 const CAM_OFF = new V3(0, 13.5, 8.6), _cam = new V3();
+const OTS_CAM = false;   // the over-the-shoulder zoom is switched off for now
 function updateCamera(dt) {
   const c = me(); const t = _cam.set(0, 0, 0);
   if (c) { t.copy(c.state === 'active' || c.state === 'getup' ? c.pos : c.joints.pelvis).setY(c.state === 'active' || c.state === 'getup' ? (c.gyS ?? c.groundY ?? 0) : c.joints.pelvis.y - 0.6); if (c.alive && c.state === 'active') { t.x += clamp((c.aim.x - c.pos.x) * 0.18, -2.5, 2.5); t.z += clamp((c.aim.z - c.pos.z) * 0.18, -2.5, 2.5); } }
   /* the wheel zooms from high above all the way down behind your shoulder: past the closest top-down view the camera swings down and in
      (u goes 0..1), ending a little behind and to the right of you, looking the way the view faces. There, pushing the mouse to a side of the screen turns the view. */
-  G.zoom = clamp(G.zoom + Input.wheel * (G.zoom < 0.5 ? 0.05 : 0.08), 0.06, 1.8); const u = G.zoom < 0.5 ? ease((0.5 - G.zoom) / 0.44) : 0; G.camU = u; NEAR_R = 55 + 30 * u; if (c && c.tag && c.tag.material) c.tag.material.opacity = 1 - u;   // your own name fades out as the camera comes in behind you
+  G.zoom = clamp(G.zoom + Input.wheel * (G.zoom < 0.5 ? 0.05 : 0.08), OTS_CAM ? 0.06 : 0.5, 1.8); const u = G.zoom < 0.5 ? ease((0.5 - G.zoom) / 0.44) : 0; G.camU = u; NEAR_R = 55 + 30 * u; if (c && c.tag && c.tag.material) c.tag.material.opacity = 1 - u;   // your own name fades out as the camera comes in behind you
   if (c && c.alive && c.state === 'active' && u > 0) { t.x -= clamp((c.aim.x - c.pos.x) * 0.18, -2.5, 2.5) * u; t.z -= clamp((c.aim.z - c.pos.z) * 0.18, -2.5, 2.5) * u; }
   G.camTarget.lerp(t, 1 - Math.exp(-dt * (6 + 8 * u)));
   if (u > 0.5 && !G.uiFocus && !G.invOpen && !Build.type && document.hasFocus()) { const nx = Input.mx / innerWidth; if (nx < 0.16) G.camYaw = (G.camYaw || 0) + (0.16 - nx) / 0.16 * 2.4 * dt * u; else if (nx > 0.84) G.camYaw = (G.camYaw || 0) - (nx - 0.84) / 0.16 * 2.4 * dt * u; }
@@ -6702,7 +6759,7 @@ function interactPrompt(c, y) {
   for (const e of Net.chars.values()) {
     const a = e.c; if (!a.beast || !a.alive || a.monster) continue; let d = Math.hypot(a.pos.x - c.pos.x, a.pos.z - c.pos.z) - SH.SPECIES[a.sp].r;
     if (SH.BOATS[a.sp]) { if (Net.deck || Net.mountId || Net.climb || Math.abs(a.pos.x - c.pos.x) > 12 || Math.abs(a.pos.z - c.pos.z) > 12) continue; const big = !!SH.BOATS[a.sp].deck, sn = Math.sin(a.yaw), co = Math.cos(a.yaw), dx = c.pos.x - a.pos.x, dz = c.pos.z - a.pos.z, lx = dx * co - dz * sn, lz = dx * sn + dz * co, o = e.look.owner, mine = !(o && o !== Net.name && !Towers.side(o)), patch = e.hp < 100 ? ` · hull ${e.hp}% · <kbd>E</kbd> patch it (1 plank)` : '';
-      if (big) { const G = SH.GALLEON, dl = Math.hypot(Math.abs(lx) - (SH.hullHalf(G.sideZ) + 0.45), lz - G.sideZ), dh = Math.abs(lz) > 8 ? 9 : Math.max(0, Math.abs(lx) - SH.hullHalf(lz)); if (dl < 2.0 && Net.localY < SH.WL + 1.2) put(dl * 0.5 + 0.15, mine ? '<kbd>F</kbd> Climb the ladder aboard' + patch : `${o}'s galleon`); else if (dh < 2.2) put(dh + 0.6, mine ? 'The boarding ladders hang amidships' + patch : `${o}'s galleon`); continue; }
+      if (big) { const G = SH.GALLEON, dl = Math.hypot(Math.abs(lx) - (SH.hullHalf(G.sideZ) + 0.45), lz - G.sideZ), dh = Math.abs(lz) > G.L ? 9 : Math.max(0, Math.abs(lx) - SH.hullHalf(lz)); if (dl < 2.0 && Net.localY < SH.WL + 1.2) put(dl * 0.5 + 0.15, mine ? '<kbd>Space</kbd> Climb the ladder aboard' + patch : `${o}'s galleon`); else if (dh < 2.2) put(dh + 0.6, mine ? 'The boarding ladders hang amidships (or jump across from a dock)' + patch : `${o}'s galleon`); continue; }
       const hz = SH.BOATS[a.sp].len / 2, ds = Math.hypot(Math.max(0, Math.abs(lx) - SH.boatHalf(a.sp, clamp(lz, -hz, hz))), Math.max(0, Math.abs(lz) - hz)); if (ds < 1.3) put(ds + 0.15, mine ? `<kbd>F</kbd> Climb into the ${SH.BOATS[a.sp].name.toLowerCase()}` + patch : `${o}'s ${SH.BOATS[a.sp].name.toLowerCase()}`); continue; }
     if (d >= 1.7) continue;
     const SP = SH.SPECIES[a.sp], nm = SP.name.toLowerCase(), o = e.look.owner; let t;
@@ -6714,9 +6771,8 @@ function interactPrompt(c, y) {
   { const fp = Fish.prompt(c); if (fp) put(fp[0], fp[1]); }
   if (Net.deck) { const D = Net.deck, G = SH.GALLEON, be = Net.chars.get(D.id), sp = be && be.look.sp, BB = SH.BOATS[sp];   // aboard a boat
     if (BB && D.lvl === 0) { const big = !!BB.deck, H = big ? G.helm : [BB.seats[0][0], BB.seats[0][1] + 0.35], dh = Math.hypot(D.lx - H[0], D.lz - H[1]); if (dh < (big ? 1.3 : 0.8)) put(dh - 0.3, `<kbd>F</kbd> Take the ${big ? 'wheel' : sp === 'rowboat' ? 'oars' : 'helm'}`);
-      if (big) { const dt = Math.hypot(D.lx - G.hatch[0], D.lz - G.hatch[1]); if (dt < 1.2) put(dt - 0.1, '<kbd>F</kbd> Go below deck'); }
       const edge = SH.boatHalf(sp, D.lz) - (big ? 0.35 : 0.1) - Math.abs(D.lx); if (edge < 0.7) put(edge + (big ? 0.3 : 0.9), big ? (Math.abs(D.lz - G.sideZ) < 1.3 ? '<kbd>F</kbd> Climb down the ladder · <kbd>Space</kbd> jump overboard' : '<kbd>F</kbd> Climb over the side · <kbd>Space</kbd> jump overboard') : '<kbd>F</kbd> Step out · <kbd>Space</kbd> hop out'); }
-    else if (BB) { const dl = Math.hypot(D.lx - G.ladder[0], D.lz - G.ladder[1]); if (dl < 1.2) put(dl - 0.1, '<kbd>F</kbd> Climb up on deck'); } }
+    }
   for (const s of Structs.map.values()) { if (s.type !== 'dock' || !s.built || (s.lv || 1) >= 3 || !(s.owner === Net.name || Towers.side(s.owner)) || Net.localY < SH.DOCK.top - 0.3) continue; const L0 = SH.DOCK.lens[(s.lv || 1) - 1], ex = s.x + Math.sin(s.rot) * (L0 - SH.DOCK.len / 2 - 0.8), ez = s.z + Math.cos(s.rot) * (L0 - SH.DOCK.len / 2 - 0.8), d = Math.hypot(ex - c.pos.x, ez - c.pos.z); if (d < 1.6) { const need = SH.DOCK.up[s.lv || 1]; put(d + 0.4, `<kbd>F</kbd> ${(s.lv || 1) === 1 ? 'Lengthen the dock' : 'Make it a ship dock'} (${Object.entries(need).map(([k, n]) => n + ' ' + (SH.ITEMS[k] ? SH.ITEMS[k].name.toLowerCase() : k) + 's').join(', ')})`); } }
   return best;
 }
@@ -7222,7 +7278,7 @@ const Abil = {
       case 'boulder': SFX.whoosh(p); G.shake = Math.max(G.shake, me ? 0.15 : 0.05); break;
       case 'rear': { SFX.boom(p); G.shake = Math.max(G.shake, me ? 0.25 : 0.1); for (let i = 0; i < 30; i++) FXS.spawn(p, rand(-2, 2), rand(0.5, 2), rand(-2, 2), pick([0x6a5a40, 0x8a7a5a]), rand(0.4, 0.9), 5); break; }
       case 'tail_whip': { const q = new V3(e.x, GH(e.x, e.z) + 0.3, e.z); SFX.whoosh(q); for (let i = 0; i < 40; i++) { const a = i / 40 * 6.28; FXS.spawn(q, Math.cos(a) * 5, rand(0.2, 1), Math.sin(a) * 5, pick([0x6a5a40, 0x8a7a5a]), 0.5, 4); } break; }
-      case 'tongue': { const v = Net.chars.get(e.t), q = new V3(e.x, GH(e.x, e.z) + 1.2, e.z), from = p.clone().setY(p.y + 1.3); const g = new THREE.BufferGeometry().setFromPoints([from, q]); const ln = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xd05a6a })); scene.add(ln); setTimeout(() => scene.remove(ln), 220); SFX.squish(q); break; }
+      case 'tongue': { const v = Net.chars.get(e.t), q = new V3(e.x, e.y !== undefined ? e.y : GH(e.x, e.z) + 1.2, e.z), from = p.clone().setY(p.y + 1.3); const g = new THREE.BufferGeometry().setFromPoints([from, q]); const ln = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xd05a6a })); scene.add(ln); setTimeout(() => scene.remove(ln), 220); SFX.squish(q); break; }
       case 'bone_chill': { const q = new V3(e.x, GH(e.x, e.z) + 0.3, e.z); SFX.frost(q); for (let i = 0; i < 70; i++) { const a = rand(0, 6.28); FXS.spawn(q, Math.cos(a) * rand(2, e.r * 2), rand(0, 1.5), Math.sin(a) * rand(2, e.r * 2), pick([0xc8f0ff, 0x9ad8ff, 0xffffff]), rand(0.5, 1), 1); } break; }
       case 'rally': SFX.tone({ f: 392, f2: 587, dur: 0.5, v: 0.25, type: 'square', pos: p }); for (let i = 0; i < 30; i++) FXS.spawn(p.clone().setY(p.y + 1.5), rand(-2, 2), rand(1, 3), rand(-2, 2), 0xf3d998, rand(0.5, 1)); break;
       case 'wail': { const q = new V3(e.x, GH(e.x, e.z) + 1.4, e.z); SFX.tone({ f: 620, f2: 380, dur: 1.4, v: 0.25, type: 'sine', pos: q, a: 0.3 }); SFX.tone({ f: 640, f2: 410, dur: 1.3, v: 0.15, type: 'triangle', pos: q, a: 0.25 }); for (let i = 0; i < 40; i++) { const a = rand(0, 6.28); FXS.spawn(q, Math.cos(a) * 6, rand(-0.5, 0.5), Math.sin(a) * 6, 0xc8dcff, 0.6); } break; }

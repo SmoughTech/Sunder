@@ -626,6 +626,53 @@ defItem('bandana', { name: 'Bandana', slot: 'head', cat: 'Clothing', armor: { he
 defItem('tricorne', { name: "Captain's Tricorne", slot: 'head', cat: 'Hat', armor: { head: 0.18 }, desc: 'Taken from a pirate captain. Black felt with gold trim.', vis: { adds: [{ seg: 'head', s: 'cyl', d: [0.23, 0.23, 0.02, 3], p: [0, 0.27, 0], c: 0x141216 }, { seg: 'head', s: 'cyl', d: [0.12, 0.13, 0.1, 10], p: [0, 0.32, 0], c: 0x1a181c }, { seg: 'head', s: 'cyl', d: [0.235, 0.235, 0.012, 3, true], p: [0, 0.285, 0], c: 0xc8a040 }] } });
 defItem('pirate_coat', { name: 'Pirate Coat', slot: 'chest', cat: 'Coat', armor: { torso: 0.1, arms: 0.06 }, desc: 'A long red coat with brass buttons.', vis: { paint: { waist: 0x7a1818, chest: 0x8a1c1c, uArm: 0x7a1818, fArm: 0x6a1414 }, adds: [BELT, { seg: 'torso', s: 'box', d: [0.03, 0.3, 0.01], p: [0.05, 0.33, 0.11], c: 0xc8a040 }, { seg: 'torso', s: 'box', d: [0.03, 0.3, 0.01], p: [-0.05, 0.33, 0.11], c: 0xc8a040 }] } });
 defItem('straw_hat', { name: 'Straw Hat', slot: 'head', cat: 'Clothing', armor: { head: 0.02 }, vis: { adds: [{ seg: 'head', s: 'cyl', d: [0.215, 0.215, 0.014, 16], p: [0, 0.265, 0], c: 0xd8c078 }, { seg: 'head', s: 'cone', d: [0.12, 0.11, 10], p: [0, 0.32, 0], c: 0xcfb56a }, { seg: 'head', s: 'cyl', d: [0.112, 0.112, 0.025, 12, true], p: [0, 0.282, 0], c: 0x7a3a2a }] } });
+
+/* ---------- armour art pass: layers on top of the painted body, so a set reads as something worn: plates over mail over cloth,
+   rolled edges, straps and flares. Each list is added to the piece's own shapes. (torso: hips at 0, neck near 0.55; limbs run from the joint along +y.) ---------- */
+{ const more = (id, L) => { const d = ITEMS[id]; if (!d) return; d.vis = d.vis || {}; d.vis.adds = (d.vis.adds || []).concat(L); };
+  const T = (d, pp, c, r) => ({ seg: 'torso', s: 'box', d, p: pp, c, r }), TC = (d, pp, c) => ({ seg: 'torso', s: 'cyl', d, p: pp, c });
+  const A = (seg, s2, d, pp, c, r) => ({ seg, s: s2, d, p: pp, c, r }), H = (s2, d, pp, c, r) => ({ seg: 'head', s: s2, d, p: pp, c, r });
+  const ST = MET(STEEL), DS = MET(DSTEEL), GD = MET(GOLD), LE2 = 0x5a3c22, STRAP = 0x2e2015, PAD = 0x7a6a50;
+  // --- leather: a padded jerkin with a hard chest piece, shoulder caps, bracers, a skirt of flaps
+  more('jerkin', [T([0.392, 0.21, 0.236], [0, 0.4, 0], LE2), T([0.3, 0.16, 0.012], [0, 0.4, 0.122], DLEATHER), T([0.02, 0.2, 0.014], [0, 0.4, 0.13], STRAP),
+    T([0.345, 0.13, 0.222], [0, 0.03, 0], DLEATHER), T([0.14, 0.15, 0.02], [0.095, -0.03, 0.112], LE2, [0.12, 0, 0]), T([0.14, 0.15, 0.02], [-0.095, -0.03, 0.112], LE2, [0.12, 0, 0]), T([0.14, 0.15, 0.02], [0.095, -0.03, -0.112], LE2, [-0.12, 0, 0]), T([0.14, 0.15, 0.02], [-0.095, -0.03, -0.112], LE2, [-0.12, 0, 0]),
+    TC([0.1, 0.125, 0.05, 10], [0, 0.555, 0], DLEATHER), T([0.05, 0.52, 0.245], [0, 0.34, 0], STRAP, [0, 0, 0.62]),
+    A('uArm', 'box', [0.14, 0.1, 0.14], [0, 0.035, 0], DLEATHER), A('uArm', 'box', [0.125, 0.05, 0.125], [0, 0.105, 0], LE2), A('fArm', 'box', [0.096, 0.13, 0.096], [0, 0.12, 0], DLEATHER), A('fArm', 'box', [0.1, 0.02, 0.1], [0, 0.07, 0], STRAP), A('fArm', 'box', [0.1, 0.02, 0.1], [0, 0.17, 0], STRAP)]);
+  // --- chainmail: a hauberk with a mail skirt, a padded collar, a leather harness and steel spaulders
+  more('chainmail', [TC([0.17, 0.215, 0.24, 12], [0, -0.07, 0], CHAIN), TC([0.215, 0.222, 0.025, 12], [0, -0.19, 0], DS), TC([0.105, 0.15, 0.07, 10], [0, 0.55, 0], PAD),
+    T([0.375, 0.2, 0.232], [0, 0.42, 0], CHAIN), T([0.052, 0.54, 0.25], [0, 0.34, 0], STRAP, [0, 0, 0.6]), T([0.052, 0.54, 0.25], [0, 0.34, 0], STRAP, [0, 0, -0.6]), T([0.07, 0.07, 0.02], [0, 0.36, 0.128], DS),
+    A('uArm', 'sph', [0.092, 9], [0, 0.02, 0], DS), A('uArm', 'box', [0.14, 0.06, 0.14], [0, 0.09, 0], CHAIN), A('uArm', 'box', [0.125, 0.03, 0.125], [0, 0.2, 0], DS), A('fArm', 'box', [0.094, 0.11, 0.094], [0, 0.13, 0], DLEATHER)]);
+  // --- plate: a breastplate with a keel, a gorget, great pauldrons in lames, couters, a fauld and hanging tassets
+  more('plate', [T([0.05, 0.24, 0.03], [0, 0.42, 0.125], ST), TC([0.115, 0.15, 0.075, 10], [0, 0.56, 0], DS), TC([0.125, 0.125, 0.02, 10], [0, 0.6, 0], ST),
+    T([0.405, 0.03, 0.252], [0, 0.3, 0], DS), T([0.36, 0.07, 0.24], [0, 0.0, 0], ST), T([0.37, 0.07, 0.245], [0, -0.06, 0], DS),
+    T([0.15, 0.2, 0.03], [0.1, -0.13, 0.115], ST, [0.16, 0, 0]), T([0.15, 0.2, 0.03], [-0.1, -0.13, 0.115], ST, [0.16, 0, 0]), T([0.3, 0.15, 0.03], [0, -0.11, -0.108], DS, [-0.05, 0, 0]),
+    T([0.2, 0.16, 0.05], [0, 0.44, -0.125], DS),
+    A('uArm', 'sph', [0.118, 10], [0, 0.025, 0], ST), A('uArm', 'cyl', [0.1, 0.112, 0.05, 10], [0, 0.095, 0], DS), A('uArm', 'cyl', [0.09, 0.1, 0.05, 10], [0, 0.14, 0], ST), A('uArm', 'box', [0.12, 0.09, 0.12], [0, 0.215, 0], DS),
+    A('fArm', 'sph', [0.066, 8], [0, 0.0, -0.012], ST), A('fArm', 'box', [0.108, 0.035, 0.108], [0, 0.045, 0], ST)]);
+  // --- legs
+  more('pants_leather', [A('thigh', 'box', [0.14, 0.22, 0.14], [0, 0.14, 0], LEATHER), A('thigh', 'box', [0.146, 0.025, 0.146], [0, 0.24, 0], STRAP), A('shin', 'sph', [0.054, 8], [0, 0.0, 0.03], DLEATHER), A('shin', 'box', [0.112, 0.2, 0.06], [0, 0.17, 0.04], LEATHER)]);
+  more('greaves', [T([0.34, 0.09, 0.235], [0, -0.03, 0], DS), A('thigh', 'cyl', [0.088, 0.1, 0.07, 10], [0, 0.06, 0], DS), A('thigh', 'box', [0.04, 0.3, 0.03], [0, 0.22, 0.078], DS), A('thigh', 'cyl', [0.086, 0.08, 0.05, 10], [0, 0.385, 0], DS),
+    A('shin', 'box', [0.1, 0.07, 0.03], [0, -0.01, 0.075], ST), A('shin', 'box', [0.034, 0.3, 0.03], [0, 0.2, 0.07], DS), A('shin', 'cyl', [0.066, 0.078, 0.05, 10], [0, 0.36, 0], DS)]);
+  more('chitin_greaves', [A('thigh', 'box', [0.15, 0.28, 0.15], [0, 0.2, 0.004], 0xa83a20), A('thigh', 'box', [0.156, 0.03, 0.156], [0, 0.1, 0], 0x8a2a18), A('thigh', 'box', [0.156, 0.03, 0.156], [0, 0.3, 0], 0x8a2a18), A('shin', 'cone', [0.05, 0.12, 6], [0, -0.02, 0.05], 0xe8d8c0, [0.5, 0, 0])]);
+  // --- feet and hands
+  more('boots', [A('shin', 'cyl', [0.072, 0.066, 0.045, 10], [0, 0.29, 0], LEATHER), A('shin', 'box', [0.124, 0.02, 0.124], [0, 0.36, 0], STRAP), A('foot', 'box', [0.104, 0.235, 0.022], [0, 0.06, -0.068], 0x1e150e), A('foot', 'box', [0.1, 0.07, 0.088], [0, 0.14, -0.022], LEATHER)]);
+  more('sabatons', [A('foot', 'box', [0.108, 0.07, 0.092], [0, 0.135, -0.02], DS), A('foot', 'box', [0.104, 0.05, 0.09], [0, 0.075, -0.018], ST), A('foot', 'cone', [0.04, 0.07, 6], [0, 0.2, -0.03], DS), A('shin', 'cyl', [0.07, 0.082, 0.05, 10], [0, 0.3, 0], DS)]);
+  more('gloves', [A('fArm', 'cyl', [0.052, 0.064, 0.06, 10], [0, 0.2, 0], 0x4a3322), A('fArm', 'box', [0.104, 0.016, 0.104], [0, 0.175, 0], STRAP)]);
+  more('gauntlets', [A('fArm', 'cyl', [0.058, 0.08, 0.09, 10], [0, 0.125, 0], ST), A('fArm', 'box', [0.11, 0.022, 0.11], [0, 0.17, 0], DS), A('fArm', 'box', [0.108, 0.045, 0.108], [0, 0.265, 0], DS)]);
+  more('chitin_cuirass', [T([0.39, 0.12, 0.24], [0, 0.46, 0], 0xb8482a), T([0.34, 0.07, 0.225], [0, 0.32, 0.004], 0xa83a20), T([0.31, 0.07, 0.218], [0, 0.2, 0.004], 0xb8482a), T([0.03, 0.34, 0.02], [0, 0.34, 0.12], 0x8a2a18),
+    A('uArm', 'sph', [0.105, 9], [0, 0.02, 0], 0xb8482a), A('uArm', 'cone', [0.04, 0.12, 6], [0, -0.04, 0], 0xe8d8c0), A('uArm', 'box', [0.13, 0.07, 0.13], [0, 0.12, 0], 0x8a2a18), A('fArm', 'box', [0.1, 0.14, 0.1], [0, 0.12, 0], 0xa83a20)]);
+  // --- helmets
+  more('cap_leather', [H('box', [0.222, 0.03, 0.24], [0, 0.215, 0], DLEATHER), H('box', [0.024, 0.13, 0.12], [0.104, 0.15, -0.02], LEATHER), H('box', [0.024, 0.13, 0.12], [-0.104, 0.15, -0.02], LEATHER), H('box', [0.21, 0.12, 0.026], [0, 0.16, -0.112], LEATHER),
+    H('box', [0.03, 0.095, 0.236], [0, 0.262, 0], DLEATHER), H('sph', [0.02, 6], [0, 0.305, 0], MET(DSTEEL)), H('box', [0.02, 0.1, 0.02], [0.1, 0.07, 0.05], STRAP), H('box', [0.02, 0.1, 0.02], [-0.1, 0.07, 0.05], STRAP)]);
+  more('helm_kettle', [H('sph', [0.122, 12], [0, 0.262, 0], MET(STEEL)), H('cyl', [0.2, 0.215, 0.02, 16], [0, 0.222, 0], MET(STEEL)), H('cyl', [0.218, 0.218, 0.012, 16], [0, 0.212, 0], DS), H('box', [0.02, 0.1, 0.25], [0, 0.31, 0], DS),
+    H('cyl', [0.128, 0.142, 0.13, 12, true], [0, 0.1, -0.005], CHAIN), H('box', [0.02, 0.12, 0.02], [0.105, 0.09, 0.06], STRAP), H('box', [0.02, 0.12, 0.02], [-0.105, 0.09, 0.06], STRAP)]);
+  more('helm_iron', [H('box', [0.25, 0.03, 0.26], [0, 0.3, 0], DS), H('box', [0.21, 0.02, 0.22], [0, 0.322, 0], MET(STEEL)), H('box', [0.034, 0.25, 0.014], [0, 0.17, 0.128], DS), H('box', [0.25, 0.034, 0.014], [0, 0.205, 0.128], DS),
+    H('box', [0.085, 0.02, 0.012], [0.062, 0.205, 0.137], 0x0a0a0a), H('box', [0.085, 0.02, 0.012], [-0.062, 0.205, 0.137], 0x0a0a0a),
+    H('box', [0.012, 0.012, 0.012], [0.05, 0.12, 0.128], 0x0a0a0a), H('box', [0.012, 0.012, 0.012], [0.08, 0.12, 0.128], 0x0a0a0a), H('box', [0.012, 0.012, 0.012], [0.05, 0.09, 0.128], 0x0a0a0a), H('box', [0.012, 0.012, 0.012], [0.08, 0.09, 0.128], 0x0a0a0a),
+    H('box', [0.012, 0.012, 0.012], [-0.05, 0.12, 0.128], 0x0a0a0a), H('box', [0.012, 0.012, 0.012], [-0.08, 0.12, 0.128], 0x0a0a0a), H('box', [0.012, 0.012, 0.012], [-0.05, 0.09, 0.128], 0x0a0a0a), H('box', [0.012, 0.012, 0.012], [-0.08, 0.09, 0.128], 0x0a0a0a),
+    H('cyl', [0.135, 0.16, 0.06, 12], [0, 0.04, 0], DS), H('box', [0.244, 0.03, 0.252], [0, 0.085, 0], DS)]);
+  more('chitin_helm', [H('box', [0.24, 0.035, 0.25], [0, 0.17, 0.0], 0x8a2a18), H('box', [0.05, 0.12, 0.03], [0.1, 0.11, 0.09], 0xb8482a), H('box', [0.05, 0.12, 0.03], [-0.1, 0.11, 0.09], 0xb8482a), H('cone', [0.035, 0.11, 5], [0, 0.34, 0.07], 0xe8d8c0, [0.5, 0, 0]), H('box', [0.2, 0.12, 0.04], [0, 0.13, -0.11], 0xa83a20)]);
+}
 for (const [tid, td] of Object.entries(window.SHARED ? window.SHARED.ITEMS : {})) if (tid.startsWith('tunic_')) defItem(tid, { name: 'Tunic', slot: 'chest', cat: 'Clothing', armor: { torso: 0.02 }, vis: { paint: { waist: td.color, chest: td.color, uArm: td.color }, adds: [BELT] } });
 const SLOT_ORDER = ['legs', 'chest', 'feet', 'hands', 'head', 'back'];
 

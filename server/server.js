@@ -952,11 +952,20 @@ function start(opts = {}) {
   const toWorld = (b, lx, lz) => { const s = Math.sin(b.yaw), co = Math.cos(b.yaw); return [b.x + lx * co + lz * s, b.z - lx * s + lz * co]; };
   /* what a boat is launched with: a galleon's bunks and chests below, a sailboat's sea chest on its foredeck */
   function shipFurniture(b) {
-    b.fv = 1; if ([...W.structs.values()].some(st => st.ship === b.key)) return;
+    const old = b.fv | 0; b.fv = 2; const mine = [...W.structs.values()].filter(st => st.ship === b.key);
+    if (mine.length) {   // a galleon from before it grew: its bunks and chests move to their new places with everything in them, and the hull shifts clear of the shore or dock if it no longer fits
+      if (old < 2 && isGalleon(b)) { let bi = 0, ci = 0; for (const st of mine) { if (st.user) { if (Math.abs(st.lx) < 1.3 && st.lz > 0.6 && st.lz < 5.7) { st.lx = (st.lx < 0 ? -1 : 1) * 1.7; st.shipId = 0; } continue; } const q = st.type === 'bed' ? GAL.beds[bi++] : st.type === 'chest' ? GAL.chests[ci++] : null; if (q) { st.lvl = 1; st.lx = q[0]; st.lz = q[1]; st.lrot = q[2]; st.shipId = 0; } }
+        if (!hullClear(b, b.x, b.z)) { let done = false; for (let d = 1; d <= 16 && !done; d += 1) for (let k = 0; k < 12 && !done; k++) { const a = k / 12 * 6.283, x = b.x + Math.cos(a) * d, z = b.z + Math.sin(a) * d; if (hullClear(b, x, z)) { b.x = x; b.z = z; done = true; } } }
+        for (const c of W.chars.values()) if (c.deck && c.deck.id === b.id) { const sp = S.boatDeckSpot('galleon', c.deck.lvl, c.deck.lx, c.deck.lz, null); if (sp) { c.deck.lx = sp[0]; c.deck.lz = sp[1]; c.deck.wx = undefined; } } }
+      return; }
     const mk = (type, [lx, lz, lr], lvl, ly) => { const st = { id: newId(), type, ship: b.key, lvl, lx, lz, lrot: lr, x: b.x, z: b.z, rot: 0, y: S.WL, built: true, have: {}, fuel: 0, slots: [], owner: b.owner || '', ob: 'struct', r: BUILDS[type].r }; if (ly != null) st.ly = ly; W.structs.set(st.id, st); placeFurn(st, b); ev({ k: 'struct', s: structOut(st) }); };
     if (isGalleon(b)) { for (const q of GAL.beds) mk('bed', q, 1); for (const q of GAL.chests) mk('chest', q, 1); }
     else if (S.BOATS[b.sp].chest) mk('chest', S.BOATS[b.sp].chest, 0, 0.5);
   }
+  /* can a galleon's hull sit here: deep water under it and no dock in it */
+  function hullClear(b, x, z) { const B = S.BOATS[b.sp]; if (!S.boatFits(B, x, z, b.yaw)) return false; const s = Math.sin(b.yaw), co = Math.cos(b.yaw);
+    for (const st of W.structs.values()) { if (st.type !== 'dock' || Math.abs(st.x - x) > 40 || Math.abs(st.z - z) > 40) continue; for (const bx of st.boxes || []) { const cx = (bx.x0 + bx.x1) / 2, cz = (bx.z0 + bx.z1) / 2, dx = cx - x, dz = cz - z, lx = dx * co - dz * s, lz = dx * s + dz * co; if (Math.abs(lz) < B.len / 2 && Math.abs(lx) < S.boatHalf(b.sp, lz) + 0.15) return false; } }
+    return true; }
   function placeFurn(st, b) { const [x, z] = toWorld(b, st.lx, st.lz); st.x = x; st.z = z; st.rot = b.yaw + st.lrot; st.y = S.WL + (st.ly != null ? st.ly : S.boatDeckY(b.sp, st.lvl)); if (st.shipId !== b.id) { st.shipId = b.id; ev({ k: 'struct', s: structOut(st) }); } }
   /* things built aboard get in the way of people walking the deck: [x, z, radius, level] */
   function shipExtras(b) { b.furn = []; for (const st of W.structs.values()) if (st.ship === b.key && st.user) b.furn.push([st.lx, st.lz, Math.max(0.3, st.r * 0.8), st.lvl]); return b.furn; }
@@ -964,17 +973,17 @@ function start(opts = {}) {
     if (c.mount) dismount(c); c.deck = { id: b.id, lvl, lx, lz }; c.swim = false; c.vy = 0; c.vx = c.vz = 0; c.climb = null; c.roll = null; placeOnDeck(c, b);
   }
   function leaveDeck(c, x, z, hop) { const y0 = c.y; c.deck = null; if (x !== undefined) { c.x = x; c.z = z; } const g = Math.max(S.terrainH(c.x, c.z), S.WL - 1.2), sup = Math.max(g, S.supportAt(c.x, c.z, (hop ? y0 : c.y) + 0.3, standCands(c.x, c.z))); if (hop && y0 > sup) { c.y = y0; c.vy = hop; c.gy = sup; c.onGround = false; } else { c.y = sup; c.vy = 0; } c.vx = c.vz = 0; ev({ k: 'tp', id: c.id }); }
-  function placeOnDeck(c, b) { const D = c.deck, [x, z] = toWorld(b, D.lx, D.lz); c.x = x; c.z = z; c.y = c.gy = S.WL + S.boatDeckY(b.sp, D.lvl); c.onGround = true; c.swim = false; D.wx = x; D.wz = z; }
+  function placeOnDeck(c, b) { const D = c.deck, [x, z] = toWorld(b, D.lx, D.lz); c.x = x; c.z = z; c.y = c.gy = S.WL + S.boatDeckY(b.sp, D.lvl, D.lx, D.lz); c.onGround = true; c.swim = false; D.wx = x; D.wz = z; }
   function deckMove(c, dt) {
     const D = c.deck, b = W.chars.get(D.id); if (!b || !b.alive) return;
     let dx = c.dx, dz = c.dz; if (c.state !== 'active' || c.sleep) { dx = 0; dz = 0; }
     const acc = 22 * dt, ex = dx - c.vx, ez = dz - c.vz, el = Math.hypot(ex, ez); if (el > acc) { c.vx += ex / el * acc; c.vz += ez / el * acc; } else { c.vx = dx; c.vz = dz; }
     const s = Math.sin(b.yaw), co = Math.cos(b.yaw), lvx = c.vx * co - c.vz * s, lvz = c.vx * s + c.vz * co; let nx = D.lx + lvx * dt, nz = D.lz + lvz * dt; const r = 0.3, F = (x, z) => S.boatDeckFree(b.sp, D.lvl, x, z, r, b.furn);
-    if (!F(nx, nz)) { if (F(nx, D.lz)) nz = D.lz; else if (F(D.lx, nz)) nx = D.lx; else { nx = D.lx; nz = D.lz; } }
-    D.lx = nx; D.lz = nz;
+    if (!F(nx, nz)) { if (F(nx, D.lz)) nz = D.lz; else if (F(D.lx, nz)) nx = D.lx; else { nx = D.lx; nz = D.lz; if (!F(nx, nz)) { const sp = S.boatDeckSpot(b.sp, D.lvl, nx, nz, b.furn); if (sp) { nx = sp[0]; nz = sp[1]; } } } }   // (stuck inside something: step out of it)
+    D.lx = nx; D.lz = nz; S.deckStairs(b.sp, D);
   }
   function stepDecks() {
-    const ships = new Map(); for (const c of W.chars.values()) if (isBoat(c) && c.key) { ships.set(c.key, c); if (!c.fv && c.alive) shipFurniture(c); if (!c.furn) shipExtras(c); }
+    const ships = new Map(); for (const c of W.chars.values()) if (isBoat(c) && c.key) { ships.set(c.key, c); if ((c.fv | 0) < 2 && c.alive) shipFurniture(c); if (!c.furn) shipExtras(c); }
     for (const st of W.structs.values()) if (st.ship) { const b = ships.get(st.ship); if (b && b.alive) placeFurn(st, b); }
     for (const c of W.chars.values()) { if (!c.deck) continue; const b = W.chars.get(c.deck.id);
       if (!b || !b.alive) { const D = c.deck; c.deck = null; c.y = S.WL - 1.2; if (c.sleep) wake(c); ev({ k: 'tp', id: c.id }); continue; }
@@ -983,8 +992,12 @@ function start(opts = {}) {
       placeOnDeck(c, b); }
     // dropping or jumping onto a boat (from a dock, a stage, another boat) lands you aboard
     for (const b of ships.values()) { if (!b.alive || b.state !== 'active') continue; const R = S.BOATS[b.sp].len / 2 + 0.5, top = S.WL + S.boatDeckY(b.sp, 0);
-      for (const c of charsNear(b.x, b.z, R)) { if (c.kind !== 'player' || !c.alive || c.state !== 'active' || c.deck || c.mount || c.climb || c.swim || c.vy > 0.5 || c.y > top + 0.45 || c.y < top - 0.3 || c.carry) continue;
-        if (b.owner && !sameSide(b.owner, c.name)) continue; const [lx, lz] = toLocal(b, c.x, c.z); if (!S.boatDeckFree(b.sp, 0, lx, lz, 0.25, b.furn)) continue; deckBoard(c, b, 0, lx, lz); ev({ k: 'tp', id: c.id }); ev({ k: 'thud', x: r2(c.x), z: r2(c.z) }); } }
+      for (const c of charsNear(b.x, b.z, R)) { if (c.kind !== 'player' || !c.alive || c.state !== 'active' || c.deck || c.mount || c.climb || c.swim || c.carry || (c.noBoardT || 0) > W.clock) continue;
+        if (b.owner && !sameSide(b.owner, c.name)) continue; let [lx, lz] = toLocal(b, c.x, c.z);
+        if (isGalleon(b) && c.y > c.gy + 0.2 && c.y > top - 1.3 && c.y < top + 1.2) {   // in the air beside or over a galleon: you catch the rail and swing aboard
+          if (Math.abs(lz) > GAL.L + 0.6 || Math.abs(lx) > S.hullHalf(clamp(lz, -GAL.L + 0.5, GAL.L - 1.5)) + 0.9) continue; const sp = S.boatDeckSpot('galleon', 0, lx, lz, b.furn); if (!sp || Math.hypot(sp[0] - lx, sp[1] - lz) > 2.4) continue; lx = sp[0]; lz = sp[1]; }
+        else { if (c.vy > 0.5 || c.y > top + 0.45 || c.y < top - 0.3) continue; if (!S.boatDeckFree(b.sp, 0, lx, lz, 0.25, b.furn)) continue; }
+        deckBoard(c, b, 0, lx, lz); ev({ k: 'tp', id: c.id }); ev({ k: 'thud', x: r2(c.x), z: r2(c.z) }); } }
   }
   /* what you can do aboard: take the helm, go below or up, climb out or over the side */
   const helmOf = b => isGalleon(b) ? GAL.helm : [S.BOATS[b.sp].seats[0][0], S.BOATS[b.sp].seats[0][1] + 0.35];
@@ -992,9 +1005,8 @@ function start(opts = {}) {
     const D = c.deck, b = W.chars.get(D.id); if (!b) return; const big = isGalleon(b);
     if (D.lvl === 0) {
       const H = helmOf(b), dh = Math.hypot(D.lx - H[0], D.lz - H[1]); if (dh < (big ? 1.3 : 0.8)) L.push({ k: 'helm', o: b, d: dh - 0.3 });
-      if (big) { const dt = Math.hypot(D.lx - GAL.hatch[0], D.lz - GAL.hatch[1]); if (dt < 1.2) L.push({ k: 'hatch', o: b, d: dt - 0.1 }); }
       const edge = S.boatHalf(b.sp, D.lz) - (big ? 0.35 : 0.1) - Math.abs(D.lx); if (edge < 0.7) L.push({ k: 'rail', o: b, d: edge + (big ? 0.3 : 0.9) });
-    } else { const dl = Math.hypot(D.lx - GAL.ladder[0], D.lz - GAL.ladder[1]); if (dl < 1.2) L.push({ k: 'hatch', o: b, d: dl - 0.1 }); }
+    }
   }
   /* a spot just outside the hull where someone leaving the boat can stand (a dock, the bank), or null if it is all water there */
   function sideLanding(b, sd, lz, reach) { for (const k of reach) { const [x, z] = toWorld(b, sd * (S.boatHalf(b.sp, lz) + k), lz); const g = S.supportAt(x, z, S.WL + 2.6, standCands(x, z)); if (g > S.WL + 0.05 && freeAt(x, z) !== null) return [x, z, g]; } return null; }
@@ -1018,10 +1030,10 @@ function start(opts = {}) {
     const s = Math.sin(b.yaw), co = Math.cos(b.yaw), lfx = fx * co - fz * s, lfz = fx * s + fz * co; let lx = D.lx, lz = D.lz, out = false;
     for (let k = 0; k < (big ? 5 : 12) && !out; k++) { lx += lfx * 0.3; lz += lfz * 0.3; if (Math.abs(lx) > S.boatHalf(b.sp, lz) + 0.25 || Math.abs(lz) > S.BOATS[b.sp].len / 2 + 0.2) out = true; }
     if (!out) return; lx += lfx * 0.55; lz += lfz * 0.55; const [x, z] = toWorld(b, lx, lz); if (freeAt(x, z) === null && S.waterDepth(x, z) < 0.3) return;
-    leaveDeck(c, x, z, 3.2); c.vx = fx * 2.5 + (b.vx || 0); c.vz = fz * 2.5 + (b.vz || 0);
+    leaveDeck(c, x, z, 3.2); c.noBoardT = W.clock + 1.5; c.vx = fx * 2.5 + (b.vx || 0); c.vz = fz * 2.5 + (b.vz || 0);
   }
   /* boarding from outside: how far you are from the hull, and the deck spot nearest you */
-  function hullDist(b, x, z) { const [lx, lz] = toLocal(b, x, z); if (lz > 8 || lz < -8) return Math.hypot(Math.max(0, Math.abs(lz) - 8), Math.max(0, Math.abs(lx) - (lz > 0 ? 0 : 2))); return Math.max(0, Math.abs(lx) - S.hullHalf(lz)); }
+  function hullDist(b, x, z) { const [lx, lz] = toLocal(b, x, z); if (lz > GAL.L || lz < -GAL.L) return Math.hypot(Math.max(0, Math.abs(lz) - GAL.L), Math.max(0, Math.abs(lx) - (lz > 0 ? 0 : 2.9))); return Math.max(0, Math.abs(lx) - S.hullHalf(lz)); }
   /* the galleon's boarding ladders hang amidships, one each side: [distance to the nearer foot, which side] */
   function ladderNear(b, x, z) { const [lx, lz] = toLocal(b, x, z), sd = Math.sign(lx) || 1; return [Math.hypot(Math.abs(lx) - (S.hullHalf(GAL.sideZ) + 0.45), lz - GAL.sideZ), sd]; }
   /* a climb in the ship's own place: up a galleon's ladder or over a small boat's side; when it ends you are aboard */
@@ -1038,8 +1050,8 @@ function start(opts = {}) {
   }
   function galleonBoard(c, b) {
     if (b.owner && !sameSide(b.owner, c.name)) return c.msg(`That is ${b.owner}'s galleon.`, 'info', 'boat'); if (c.carry) return c.msg('Put down what you are carrying first.', 'info'); if (c.climb) return;
-    const [d, sd] = ladderNear(b, c.x, c.z); if (d > 2.0) return c.msg('Climb aboard by one of the ladders hanging amidships, or jump across from a ship dock.', 'info', 'boat');
-    const hh = S.hullHalf(GAL.sideZ), spot = S.boatDeckSpot('galleon', 0, sd * (hh - 0.8), GAL.sideZ, b.furn) || [0, 1.8]; climbAboard(c, b, spot[0], spot[1], sd * hh, GAL.sideZ);
+    const [d, sd] = ladderNear(b, c.x, c.z); if (d > 2.0) return c.msg('Climb aboard by one of the ladders hanging amidships (Space at its foot), or jump across from a dock.', 'info', 'boat');
+    const hh = S.hullHalf(GAL.sideZ), spot = S.boatDeckSpot('galleon', 0, sd * (hh - 0.8), GAL.sideZ, b.furn) || [sd * 1.5, GAL.sideZ]; climbAboard(c, b, spot[0], spot[1], sd * hh, GAL.sideZ);
   }
   /* a sunk boat: its chests spill their goods into the sea; bunks and anything built aboard are gone */
   function galleonSunk(b) {
@@ -1413,7 +1425,7 @@ function start(opts = {}) {
     { const ld = ladderTop(c); if (ld) L.push({ k: 'ladder', o: ld, d: ld.d }); }
     if (!c.wagon) { const w = wagonAt(c.x, c.z, 1.1); if (w) { const p = w.puller && W.chars.get(w.puller); if (!p || p.sp) { const [tx, tz] = tongueOf(w); L.push({ k: 'wagon', o: w, d: Math.hypot(tx - c.x, tz - c.z) - 0.3 }); } } }
     for (const a of W.chars.values()) { if (!a.settle || !a.alive || a.state !== 'active' || a.sleep) continue; const d = Math.hypot(a.x - c.x, a.z - c.z) - 0.3; if (d < 1.4) L.push({ k: 'settler', o: a, d: d + 0.2 }); }
-    for (const a of W.chars.values()) { if (!a.sp || !a.alive || a.state !== 'active') continue; if (isBoat(a) && (c.deck || c.mount || c.climb)) continue; if (isGalleon(a)) { if (Math.abs(a.x - c.x) < 12 && Math.abs(a.z - c.z) < 12 && c.y < S.WL + 1.2) { const d = ladderNear(a, c.x, c.z)[0]; if (d < 2.0) L.push({ k: 'animal', o: a, d: d * 0.5 + 0.15 }); } continue; } const d = isBoat(a) ? (() => { const [lx, lz] = toLocal(a, c.x, c.z), hz = S.BOATS[a.sp].len / 2; return Math.hypot(Math.max(0, Math.abs(lx) - S.boatHalf(a.sp, clamp(lz, -hz, hz))), Math.max(0, Math.abs(lz) - hz)); })() : Math.hypot(a.x - c.x, a.z - c.z) - a.rad; if (d < (isBoat(a) ? 1.3 : 1.7)) L.push({ k: 'animal', o: a, d: d + 0.15 }); }
+    for (const a of W.chars.values()) { if (!a.sp || !a.alive || a.state !== 'active') continue; if (isBoat(a) && (c.deck || c.mount || c.climb)) continue; if (isGalleon(a)) { if (Math.abs(a.x - c.x) < 16 && Math.abs(a.z - c.z) < 16 && c.y < S.WL + 1.2) { const d = ladderNear(a, c.x, c.z)[0]; if (d < 2.0) L.push({ k: 'animal', o: a, d: d * 0.5 + 0.15 }); } continue; } const d = isBoat(a) ? (() => { const [lx, lz] = toLocal(a, c.x, c.z), hz = S.BOATS[a.sp].len / 2; return Math.hypot(Math.max(0, Math.abs(lx) - S.boatHalf(a.sp, clamp(lz, -hz, hz))), Math.max(0, Math.abs(lz) - hz)); })() : Math.hypot(a.x - c.x, a.z - c.z) - a.rad; if (d < (isBoat(a) ? 1.3 : 1.7)) L.push({ k: 'animal', o: a, d: d + 0.15 }); }
     if (c.deck) deckTargets(c, L);
     if (critters.size && !c.mount) { let bq = null, bd = 2.3; for (const q of critters.values()) if (q.k === 'firefly') { const d = Math.hypot(q.x - c.x, q.z - c.z); if (d < bd && Math.abs(q.y - c.y - 1) < 1.8) { bd = d; bq = q; } } if (bq) L.push({ k: 'firefly', o: bq, d: bd * 0.5 }); }
     if (!c.swim && !c.mount && !c.deck && S.sandAt(c.x, c.z)) L.push({ k: 'sand', o: null, d: 1.8 });
@@ -1859,7 +1871,7 @@ function start(opts = {}) {
     if (B.piece || B.boat || B.prefab || B.shape || B.tool || m.type === 'town_banner' || m.type === 'claim_tower' || S.PENS[m.type]) return c.msg('That needs solid ground. Aboard you can build furniture, storage, lights, work stations and a guildstone.', 'info', 'build');
     const [lx, lz] = toLocal(b, +m.x, +m.z); if (Math.hypot(lx - D.lx, lz - D.lz) > 4.5) return c.msg('Too far away to place that.', 'info');
     if (!S.boatDeckFree('galleon', D.lvl, lx, lz, B.r + 0.15, shipExtras(b))) return c.msg('Something is in the way, or it is too close to the rail.', 'info');
-    const keep = D.lvl === 0 ? [GAL.helm, GAL.wheel, GAL.hatch, [GAL.hatch[0] + 0.9, GAL.hatch[1]], [S.hullHalf(GAL.sideZ) - 0.8, GAL.sideZ], [-(S.hullHalf(GAL.sideZ) - 0.8), GAL.sideZ]] : [GAL.ladder, [GAL.ladder[0], GAL.ladder[1] + 0.3]];
+    const keep = D.lvl === 0 ? [GAL.helm, GAL.wheel, [S.hullHalf(GAL.sideZ) - 0.8, GAL.sideZ], [-(S.hullHalf(GAL.sideZ) - 0.8), GAL.sideZ]] : [];
     for (const k of keep) if (Math.hypot(lx - k[0], lz - k[1]) < B.r + 0.75) return c.msg('Keep the wheel, the hatch and the ladders clear.', 'info');
     for (const o of W.chars.values()) if (o !== c && o.deck && o.deck.id === b.id && o.deck.lvl === D.lvl && Math.hypot(o.deck.lx - lx, o.deck.lz - lz) < B.r + 0.3) return c.msg('Someone is standing there.', 'info');
     if ([...W.structs.values()].filter(st => st.ship === b.key && st.user).length >= 30) return c.msg('The ship is full: take something down first (max 30 things built aboard).', 'info');
@@ -3622,7 +3634,15 @@ function start(opts = {}) {
       case 'rear': ev({ k: 'abil', id: c.id, a: 'rear' }); for (const t of [...W.chars.values()]) { if (!foe(c, t) || (t.sp && SPECIES[t.sp].boss)) continue; const dx = t.x - c.x, dz = t.z - c.z, d = Math.hypot(dx, dz); if (d > A.r + (t.rad || 0.3) || d < 0.01 || (dx * fx + dz * fz) / d < 0.3) continue; hurt(t, c, { src: 'melee', dmg: A.dmg, kind: 'blunt', dism: 0, knock: 8, dx: dx / d, dz: dz / d, seg: 'torso' }); if (t.alive) knockDown(t, dx / d, dz / d, 7); } break;
       case 'tail_whip': ev({ k: 'abil', id: c.id, a: 'tail_whip', x: r2(c.x), z: r2(c.z) }); for (const t of [...W.chars.values()]) { if (!foe(c, t) || (t.sp && SPECIES[t.sp].boss)) continue; const dx = t.x - c.x, dz = t.z - c.z, d = Math.hypot(dx, dz); if (d > A.r + (t.rad || 0.3) || d < 0.01) continue; hurt(t, c, { src: 'melee', dmg: A.dmg, kind: 'blunt', dism: 0, knock: 10, dx: dx / d, dz: dz / d, seg: Math.random() < 0.5 ? 'shinL' : 'shinR' }); if (t.alive && t.state === 'active') { t.c.st = 'stagger'; t.c.t = 0; t.c.dur = 0.6; } } break;
       case 'tongue': { let best = null, bd = 1.6; for (const t of W.chars.values()) { if (!foe(c, t) || (t.sp && SPECIES[t.sp].boss) || t.mount) continue; const d0 = Math.hypot(t.x - c.x, t.z - c.z); if (d0 > A.range) continue; const d = Math.hypot(t.x - c.aimX, t.z - c.aimZ); if (d < bd) { bd = d; best = t; } }
-        if (!best) { ok = false; c.msg('Aim at someone within 7 m.', 'info', 'abil'); break; } const ox = best.x, oz = best.z; const ux = (best.x - c.x), uz = (best.z - c.z), ul = Math.hypot(ux, uz) || 1; best.x = c.x + ux / ul * 1.1; best.z = c.z + uz / ul * 1.1; best.vx = best.vz = 0; ev({ k: 'tp', id: best.id });
+        { // small prey is swallowed whole: wild rabbits and chickens, squirrels, insects, fish
+          const near = (x, z) => Math.hypot(x - c.x, z - c.z) <= A.range ? Math.hypot(x - c.aimX, z - c.aimZ) : 99; let prey = null, pd = best && !(best.sp === 'rabbit' || best.sp === 'chicken') ? Math.min(bd, 1.0) : 1.6;
+          if (best && (best.sp === 'rabbit' || best.sp === 'chicken') && !best.owner && !best.pen && !best.tamed) { prey = { k: 'beast', o: best, x: best.x, z: best.z, y: best.y + 0.25, fed: 34, hp: 18, name: SPECIES[best.sp].name.toLowerCase() }; pd = bd; }
+          for (const q of critters.values()) { const d = near(q.x, q.z); if (d < pd) { pd = d; prey = { k: 'crit', o: q, x: q.x, z: q.z, y: q.y + 0.1, fed: q.k === 'squirrel' ? 16 : 4, hp: q.k === 'squirrel' ? 8 : 2, name: q.k }; } }
+          for (const f of fishes.values()) { const d = near(f.x, f.z); if (d < pd) { pd = d; prey = { k: 'fish', o: f, x: f.x, z: f.z, y: Math.min(f.y, S.WL) + 0.05, fed: 26, hp: 14, name: 'fish' }; } }
+          if (prey) { const ux = prey.x - c.x, uz = prey.z - c.z; c.yaw = c.faceYaw = Math.atan2(ux, uz); ev({ k: 'abil', id: c.id, a: 'tongue', t: 0, x: r2(prey.x), z: r2(prey.z), y: r2(prey.y), eat: 1 });
+            if (prey.k === 'beast') removeChar(prey.o); else if (prey.k === 'crit') { critters.delete(prey.o.id); ev({ k: 'crgone', id: prey.o.id, caught: c.id }); } else { const f = prey.o; fishes.delete(f.id); ev({ k: 'fgone', id: f.id, dead: 1 }); if (f.lure) { const ln = lines.get(f.lure); if (ln && ln.fish === f.id) endLine(ln, 'gone'); } }
+            if (c.fed != null) c.fed = Math.min(100, c.fed + prey.fed); c.hp = Math.min(c.maxHp, c.hp + prey.hp); c.youDirty = true; ev({ k: 'eat', id: c.id }); c.msg(`You swallow the ${prey.name} whole.`, 'good', 'abil'); break; } }
+        if (!best) { ok = false; c.msg('Aim at someone or at small prey within 7 m.', 'info', 'abil'); break; } const ox = best.x, oz = best.z; const ux = (best.x - c.x), uz = (best.z - c.z), ul = Math.hypot(ux, uz) || 1; best.x = c.x + ux / ul * 1.1; best.z = c.z + uz / ul * 1.1; best.vx = best.vz = 0; ev({ k: 'tp', id: best.id });
         if (best.alive && best.state === 'active') { best.c.st = 'stagger'; best.c.t = 0; best.c.dur = 0.9; } c.yaw = c.faceYaw = Math.atan2(ux, uz); ev({ k: 'abil', id: c.id, a: 'tongue', t: best.id, x: r2(ox), z: r2(oz) }); if (best.ai && best.ai.onHit) best.ai.onHit(c); if (innocent(best, c)) flag(c, 'attacked an innocent'); break; }
       case 'bone_chill': ev({ k: 'abil', id: c.id, a: 'bone_chill', x: r2(c.x), z: r2(c.z), r: A.r }); for (const t of W.chars.values()) { if (!foe(c, t) || Math.hypot(t.x - c.x, t.z - c.z) > A.r) continue; debuff(t, c, A.dur, 0.15, 0.4); } break;
       default: if (A.fx) ok = castSkill(c, A, id); else if (A.mods) addFx(c, id, A.dur, A.mods); else ok = false;
@@ -3906,6 +3926,7 @@ function start(opts = {}) {
         if (m.arm !== undefined) setArmed(c, !!m.arm);
         if (m.roll) startRoll(c, m.roll);
         if (m.kick && !c.climb && !c.roll && c.kickT < 0 && !c.missing.has('legR') && !c.missing.has('shinR') && !c.carry && c.sta >= 6) { c.kickT = 0; c.kicked = false; c.spend(STA.kick); }
+        if (m.jump && !c.climb && !c.mount && !c.carry && c.y < S.WL + 1.2) for (const b of charsNear(c.x, c.z, 16)) if (isGalleon(b) && b.alive && (!b.owner || sameSide(b.owner, c.name)) && ladderNear(b, c.x, c.z)[0] < 1.7) { galleonBoard(c, b); m.jump = 0; break; }
         if (m.jump && !c.roll && !c.climb && !c.swim && c.y <= c.gy + 0.02 && c.sta >= 6 && !tryClimb(c, +m.fx || 0, +m.fz || 0) && !c.missing.has('legL') && !c.missing.has('legR') && !c.missing.has('shinL') && !c.missing.has('shinR')) { c.vy = STA.jumpVel * (c.carry && c.carry.type === 'log' ? (c.carry.n > 1 ? 0.45 : 0.6) : 1) * (1 + ((c.mods && c.mods.jump) || 0)); c.spend(STA.jump); c.band = null; }
         if (m.use) useAction(c, 'use'); if (m.gather) useAction(c, 'gather'); if (m.drop) dropAction(c, m.drop === 'all');
       }
@@ -4273,7 +4294,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); running = false; clearTimeout(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { try { gcObs && gcObs.disconnect(); loopMon && loopMon.disable(); } catch (e) { } running = false; clearTimeout(loop); for (const cl of clients) { try { stashProfile(cl); if (cl.joined) saveCompanions(cl.name); } catch (e) { } } save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
+  return { stop, port, world: W, save, _debug: { useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 
 module.exports = { start, VERSION };

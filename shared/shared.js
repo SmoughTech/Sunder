@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 63;
+  const PROTOCOL = 64;
   const INV_SIZE = 24;
   const HALF = 500;           // the mainland is 1000 x 1000 m
   const SEA = 1000, ZMAX = HALF + SEA;   // the southern sea runs from the mainland's south coast (z = 500) to z = 1500
@@ -596,7 +596,7 @@
     log_pallet: { name: 'Log Pallet', needs: { plank: 4, branch: 4 }, r: 0.95, h: 0.4, store: { only: ['log'], cap: 12 }, desc: 'Stack up to 12 logs. F with a log in your arms puts it down here.' },
     rock_box: { name: 'Box of Rocks', needs: { plank: 5 }, r: 0.5, h: 0.6, store: { only: ['stone', 'clay', 'flint', 'coal', 'obsidian'].concat(Object.values(ORES).filter(o => o.bar).map(o => o.item)), cap: 100 }, desc: 'Holds stone, clay, ore, coal, flint and obsidian.' },
     rowboat: { name: 'Rowboat', needs: { plank: 16, log: 2, fiber: 6 }, r: 0.8, h: 0.8, boat: true, desc: 'A small wooden boat with oars. Build it on water by the shore: once finished, F gets in. WASD rows, Shift pulls harder (costs stamina), F gets out. Narrow enough for the rivers.' },
-    galleon: { name: 'Galleon', needs: { log: 40, plank: 220, iron_bar: 24, fiber: 140 }, r: 4.5, h: 9, boat: true, desc: 'A three-masted ship with a walkable deck, a wheel to steer by, and a lower deck with four bunks and three chests. Slow to turn, fast in open water and very tough. Needs deep water: build it off the coast or beside a dock. Bring materials over many trips.' },
+    galleon: { name: 'Galleon', needs: { log: 40, plank: 220, iron_bar: 24, fiber: 140 }, r: 6.5, h: 9, boat: true, desc: 'A big three-masted ship with a wide walkable deck, a wheel to steer by, and stairs down to a roomy lower deck with four bunks and three chests. Slow to turn, fast in open water and very tough. Needs deep water: build it off the coast or beside a dock. Bring materials over many trips.' },
     sailboat: { name: 'Sailboat', needs: { plank: 40, log: 6, fiber: 30, iron_bar: 2 }, r: 1.2, h: 3.2, boat: true, desc: 'A single-masted boat, much faster than a rowboat, with room for a friend. Build it on open water by the shore. WASD steers, Shift sets full sail. Fits the wider rivers.' },
     dock: { name: 'Dock', needs: { log: 4, plank: 14 }, r: 1.2, h: 0.6, piece: 'dock', desc: 'A plank pier from the shore out over the water, with steps up from the bank and a low landing for small boats. Place it with the land end on the bank; any angle (wheel or R turns it). Press F on your finished dock to lengthen it, and again to make it a ship dock with a stage level with a galleon\'s deck.' },
     wagon: { name: 'Wagon', needs: { plank: 14, log: 2, iron_bar: 2 }, r: 0.95, h: 1.1, store: { stacks: 16 }, wagon: true, desc: 'A four-wheeled cart that holds 16 stacks and opens like an unlocked chest. Press F at its tongue to pull it by hand (you walk slower), or ride a horse up to the tongue and press F to hitch it. F at the tongue on foot unhitches it. Can be built anywhere.' },
@@ -945,7 +945,7 @@
   /* boats: how they handle. draft = how deep the hull sits (they can't go where the water is shallower); seats are spots aboard, the first one steers */
   const BOATS = {
     rowboat: { name: 'Rowboat', hp: 160, r: 0.75, len: 3.2, beam: 1.2, draft: 0.32, walk: 2.1, run: 3.5, back: -0.9, turn: 1.7, acc: 1.5, dec: 1.2, seats: [[0, -0.45], [0, 0.6]] },
-    galleon: { name: 'Galleon', hp: 1500, r: 2.3, len: 16, beam: 4.8, draft: 1.5, walk: 3.4, run: 8.8, back: -0.6, turn: 0.42, acc: 0.4, dec: 0.3, seats: [[0, -5.9]], deck: true, sails: true },
+    galleon: { name: 'Galleon', hp: 2200, r: 3.4, len: 24, beam: 7.2, draft: 1.6, walk: 3.4, run: 8.8, back: -0.6, turn: 0.36, acc: 0.36, dec: 0.28, seats: [[0, -8.9]], deck: true, sails: true },
     sailboat: { name: 'Sailboat', hp: 320, r: 1.1, len: 5.6, beam: 2.0, draft: 0.5, walk: 3.0, run: 6.8, back: -0.8, turn: 1.0, acc: 0.9, dec: 0.6, seats: [[0, -1.9], [-0.45, 0.2], [0.45, 0.2]], sails: true, mast: [0, 0.78, 0.12], chest: [0, 1.72, 0], fore: 1.05 }
   };
   /* the open sea: driftwood, barrels and creatures drift up out of sight around anyone out on the water; the farther south, the more dangerous.
@@ -971,20 +971,32 @@
   function waveSwell(x, z, depth) { const d = depth ?? waterDepth(x, z); if (d <= 0.05) return 0; const open = z > HALF - 10 ? 0.35 + 0.9 * Math.min(1, Math.max(0, (z - HALF) / SEA)) : 0.1; return open * sstep(0.4, 6, d); }
   function waveH(x, z, t, sw) { const A = WAVES.base * (sw ?? waveSwell(x, z)); if (A <= 0) return 0; let h = 0; for (const W of WAVES.list) h += W.a * A * Math.sin(W.k * (W.dx * x + W.dz * z) - W.w * t + W.p); return h; }
   /* the galleon's decks, in the ship's own frame: x to the side, z toward the bow; heights are above the waterline */
+  /* The galleon, in its own frame (x to the side, z to the bow, y from the waterline). L: half its length. A flight of stairs runs down from the main deck
+     (top at stair.z1) to the lower deck (foot at stair.z0); you walk it, and you are on whichever deck is nearer. */
   const GALLEON = {
-    deck: [2.0, 0.08], helm: [0, -5.9], wheel: [0, -5.35], hatch: [0, 0.9], ladder: [0, 1.7], sideZ: -2.6,   // sideZ: where the boarding ladders hang, one each side
-    masts: [[0, 4.2, 0.34], [0, -0.9, 0.36], [0, -4.4, 0.3]],
-    beds: [[-1.35, -3.9, 0], [1.35, -3.9, Math.PI], [-1.35, -1.6, 0], [1.35, -1.6, Math.PI]],
-    chests: [[-1.4, 3.0, Math.PI / 2], [1.4, 3.0, -Math.PI / 2], [0, -5.7, 0]]
+    L: 12, deck: [2.0, 0.08], helm: [0, -8.9], wheel: [0, -8.1], sideZ: -3.4,   // sideZ: where the boarding ladders hang, one each side
+    stair: { x: 0, w: 0.6, z0: 1.2, z1: 4.6 }, hatch: [0, 2.9], ladder: [0, 1.2],
+    masts: [[0, 7.2, 0.34], [0, -1.2, 0.38], [0, -6.6, 0.3]],
+    beds: [[-2.5, -6.4, 0], [2.5, -6.4, Math.PI], [-2.5, -3.6, 0], [2.5, -3.6, Math.PI]],
+    chests: [[-2.55, 5.4, Math.PI / 2], [2.55, 5.4, -Math.PI / 2], [0, -9.3, 0]]
   };
-  function hullHalf(z) { if (z > 8 || z < -8) return 0; if (z > 2) return 2.4 * Math.sqrt(Math.max(0, 1 - ((z - 2) / 6) ** 2)); if (z < -5) return 2.4 - 0.45 * (-5 - z) / 3; return 2.4; }
+  function hullHalf(z) { if (z > 12 || z < -12) return 0; if (z > 3) return 3.6 * Math.sqrt(Math.max(0, 1 - ((z - 3) / 9) ** 2)); if (z < -7.5) return 3.6 - 0.68 * (-7.5 - z) / 4.5; return 3.6; }
+  /* on the stairs: the height of the tread under you (from the waterline), or null when you are not on them */
+  function stairY(x, z) { const G = GALLEON, st = G.stair; if (Math.abs(x - st.x) > st.w + 0.02 || z <= st.z0 || z >= st.z1) return null; return G.deck[1] + (G.deck[0] - G.deck[1]) * (z - st.z0) / (st.z1 - st.z0); }
+  /* after a step aboard: walking the stairs carries you from one deck to the other */
+  function deckStairs(sp, D) { if (sp !== 'galleon') return; const st = GALLEON.stair; if (Math.abs(D.lx - st.x) > st.w + 0.02 || D.lz <= st.z0 || D.lz >= st.z1) return; D.lvl = (D.lz - st.z0) / (st.z1 - st.z0) > 0.5 ? 0 : 1; }
   function deckFree(lvl, x, z, r) {
-    r = r || 0.3; const G = GALLEON;
-    if (lvl === 0) { if (z < -7.6 || z > 7.3 || Math.abs(x) > hullHalf(z) - 0.35 - r * 0.5) return false; for (const [mx, mz, mr] of G.masts) if (Math.hypot(x - mx, z - mz) < mr + r) return false; if (Math.hypot(x - G.wheel[0], z - G.wheel[1]) < 0.35 + r) return false; return true; }
-    if (z < -6.6 || z > 5.2 || Math.abs(x) > hullHalf(z) - 0.55 - r * 0.5) return false;
-    for (const [mx, mz, mr] of G.masts) if (Math.hypot(x - mx, z - mz) < mr + r) return false;
-    for (const [bx, bz] of G.beds) if (Math.abs(x - bx) < 0.48 + r && Math.abs(z - bz) < 1.05 + r) return false;
-    for (const [cx, cz, cr] of G.chests) { const w = Math.abs(Math.sin(cr)) > 0.5 ? [0.32, 0.5] : [0.5, 0.32]; if (Math.abs(x - cx) < w[0] + r && Math.abs(z - cz) < w[1] + r) return false; }
+    r = r || 0.3; const G = GALLEON, st = G.stair, ax = Math.abs(x - st.x), big = Math.max(0, r - 0.3);
+    if (lvl === 0) {
+      if (z < -11.4 || z > 10.9 || Math.abs(x) > hullHalf(z) - 0.35 - r * 0.5) return false; for (const [mx, mz, mr] of G.masts) if (Math.hypot(x - mx, z - mz) < mr + r) return false; if (Math.hypot(x - G.wheel[0], z - G.wheel[1]) < 0.35 + r) return false;
+      if (big) { if (ax < st.w + 0.5 + r && z > st.z0 - 0.5 - r && z < st.z1 + 0.9 + r) return false; }   // nothing gets built on or at the head of the stairs
+      else { if (ax > st.w && ax < st.w + 0.42 && z > st.z0 - 0.4 && z < st.z1 - 0.25) return false; if (ax <= st.w + 0.42 && z > st.z0 - 0.45 && z <= st.z0) return false; }   // the rails round the stairwell: the way in is at the head of the stairs
+      return true; }
+    if (z < -9.9 || z > 7.8 || Math.abs(x) > hullHalf(z) - 0.55 - r * 0.5) return false;
+    if (big) { if (ax < st.w + 0.5 + r && z > st.z0 - 0.9 - r && z < st.z1 + 0.5 + r) return false; }
+    else { if (ax > st.w && ax < st.w + 0.42 && z > st.z0 + 0.3 && z < st.z1 + 0.4) return false; if (ax <= st.w + 0.42 && z >= st.z1 && z < st.z1 + 0.45) return false; }   // the sides of the stairs: the way up is at their foot
+    for (const [bx, bz] of G.beds) if (Math.abs(x - bx) < 0.48 + r * 0.8 && Math.abs(z - bz) < 1.05 + r * 0.8) return false;
+    for (const [cx, cz, cr] of G.chests) { const w = Math.abs(Math.sin(cr)) > 0.5 ? [0.32, 0.5] : [0.5, 0.32]; if (Math.abs(x - cx) < w[0] + r * 0.8 && Math.abs(z - cz) < w[1] + r * 0.8) return false; }
     return true;
   }
   for (const [k, B] of Object.entries(BOATS)) SPECIES[k] = { name: B.name, hp: B.hp, r: B.r, h: 0.9, walk: 0, run: 0, flee: 0, boat: true };
@@ -1005,7 +1017,7 @@
   /* ---------- standing in boats ----------
      Every boat has a floor you can stand and walk on, in the boat's own frame (x to its side, z to its bow). */
   function boatHalf(sp, z) { if (sp === 'galleon') return hullHalf(z); const B = BOATS[sp], t = z / B.len + 0.5; if (t < 0 || t > 1) return 0; return B.beam / 2 * (1 - Math.pow(Math.max(0, t - 0.5) / 0.5, 1.7)) * (t < 0.1 ? 0.78 + t * 2.2 : 1); }
-  function boatDeckY(sp, lvl) { return sp === 'galleon' ? GALLEON.deck[lvl || 0] : sp === 'sailboat' ? -0.3 : -0.18; }   // small boats: their floorboards, a little below the waterline
+  function boatDeckY(sp, lvl, x, z) { if (sp === 'galleon' && x !== undefined) { const y = stairY(x, z); if (y !== null) return y; } return sp === 'galleon' ? GALLEON.deck[lvl || 0] : sp === 'sailboat' ? -0.3 : -0.18; }   // small boats: their floorboards, a little below the waterline
   /* extra = things built aboard: [x, z, radius, level] */
   function boatDeckFree(sp, lvl, x, z, r, extra) {
     r = r || 0.3;
@@ -1611,7 +1623,7 @@
     boulder: { name: 'Boulder Toss', cd: 20, dmg: 30, desc: 'Hurl a boulder at your cursor. Knocks down whoever it hits.' },
     rear: { name: 'Rear Up', cd: 15, r: 2.4, dmg: 20, desc: 'Rear and lash out with your hooves: knocks down and hurts everyone in front of you.' },
     tail_whip: { name: 'Tail Whip', cd: 12, r: 2.3, dmg: 12, desc: 'Spin and sweep your tail: knocks back and hurts everyone around you.' },
-    tongue: { name: 'Tongue Lash', cd: 15, range: 7, desc: 'Lash out with your tongue and yank someone up to 7 m away to you, staggered.' },
+    tongue: { name: 'Tongue Lash', cd: 15, range: 7, desc: 'Lash out with your tongue and yank someone up to 7 m away to you, staggered. Small prey (fish, insects, squirrels, wild rabbits and chickens) is swallowed whole.' },
     cave_rage: { name: 'Cave Rage', cd: 50, dur: 10, mods: { melee: 0.25, res: 0.15 }, desc: '+25% melee damage and 15% less damage taken for 10 s.' },
     bone_chill: { name: 'Bone Chill', cd: 35, r: 5, dur: 6, desc: 'Enemies within 5 m are chilled: 40% slower and deal 15% less damage for 6 s.' },
     resolve: { name: 'Resolve', cd: 60, dur: 6, mods: { res: 0.25 }, desc: 'Get up from a knockdown, stop bleeding, and take 25% less damage for 6 s.' },
@@ -1817,7 +1829,7 @@
       L.push({ x0: -3.6, x1: -1.2, z0: z1 - 2.6, z1, h: H + rise * n, kind: 'floor' }); }   // the boarding stage
     return L;
   }
-  const SHARED = { sandAt, CRITTERS, CRITTER_K, SEASONS, SEASON_DAYS, WEATHERS, seasonOf, boatHalf, boatDeckY, boatDeckFree, boatDeckSpot, wind, SAIL_NAMES, dockBoxes, crabIsle, faeIsle, WAVES, waveSwell, waveH, pirateFort, GALLEON, hullHalf, deckFree, SEA_BARREL, SEA_REMAINS, FISH, FISHING, BOATS, boatStep, boatFits, DOCK, genSea, SEA, ZMAX, inWorld, clampWX, clampWZ, seabed, PREFABS, prefabPlan, prefabFrame, prefabLevel, LIGHTS, BREED, PENS, PEN_MEAT, quarterTurn, penBoxes, penYardPt, animalTitle, youngScale, GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, starAttrs, VENDOR_GOODS, PEDDLE, metalText, METAL_ARMOR, metalArmor, METAL_ARMS, metalArm, isKnife, UPKEEP_GOLD, UPKEEP_DECAY, upkeepPay, upkeepHours, UPKEEP_SEC, UPKEEP_STASH, STASH_ITEMS, stashCap, TOWERS, towerRot, towerLadder, towerBoxes, floorTopAt, PAL, palPath, palEnds, palAttach, edgeFloors, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { stairY, deckStairs, sandAt, CRITTERS, CRITTER_K, SEASONS, SEASON_DAYS, WEATHERS, seasonOf, boatHalf, boatDeckY, boatDeckFree, boatDeckSpot, wind, SAIL_NAMES, dockBoxes, crabIsle, faeIsle, WAVES, waveSwell, waveH, pirateFort, GALLEON, hullHalf, deckFree, SEA_BARREL, SEA_REMAINS, FISH, FISHING, BOATS, boatStep, boatFits, DOCK, genSea, SEA, ZMAX, inWorld, clampWX, clampWZ, seabed, PREFABS, prefabPlan, prefabFrame, prefabLevel, LIGHTS, BREED, PENS, PEN_MEAT, quarterTurn, penBoxes, penYardPt, animalTitle, youngScale, GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, starAttrs, VENDOR_GOODS, PEDDLE, metalText, METAL_ARMOR, metalArmor, METAL_ARMS, metalArm, isKnife, UPKEEP_GOLD, UPKEEP_DECAY, upkeepPay, upkeepHours, UPKEEP_SEC, UPKEEP_STASH, STASH_ITEMS, stashCap, TOWERS, towerRot, towerLadder, towerBoxes, floorTopAt, PAL, palPath, palEnds, palAttach, edgeFloors, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

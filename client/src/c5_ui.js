@@ -852,6 +852,12 @@ function updateHUD(dt, h) {
   { const R = Net.rl, w = $('rlw'), tx = $('rlt'); const left = R ? R.left - (performance.now() / 1000 - R.at) : 0;
     if (left > 0.05 && R.total > 0) { w.style.display = tx.style.display = 'block'; w.classList.toggle('cd', (SH.WEAPONS[y.equip.main] || {}).ranged === 'wand'); w.querySelector('.fg').style.strokeDashoffset = (207.3 * clamp(left / R.total, 0, 1)).toFixed(1); tx.textContent = left.toFixed(1) + 's'; } else w.style.display = tx.style.display = 'none'; }
   { const f = y.fed == null ? 100 : y.fed, H = SH.HUNGER.stages, i = Math.max(0, H.findIndex(s => f >= s.at)), fw = $('foodwrap'); $('foodfill').style.width = f + '%'; fw.className = 'h' + (H.findIndex(s => f >= s.at) < 0 ? 3 : i); fw.querySelector('span').textContent = (H.findIndex(s => f >= s.at) < 0 ? H[3] : H[i]).name.toUpperCase(); }
+  { const gills = (SH.RACES[y.race || (Level.p && Level.p.race)] || {}).swim || (y.fxs || []).some(f => f[2] === 'tide'), mx = gills ? SH.DIVE.gills : SH.DIVE.breath, dtB = Math.min(0.2, (performance.now() - (Net.brT || performance.now())) / 1000); Net.brT = performance.now();
+    if (y.br !== undefined && y.br !== Net.brS) { Net.brS = y.br; if (Net.breath === undefined || Math.abs(Net.breath - y.br) > 2.5) Net.breath = y.br; } if (Net.breath === undefined) Net.breath = mx;
+    const under = Net.swim && (Net.dive || 0) > SH.DIVE.head; Net.breath = under ? Math.max(0, Net.breath - dtB) : Math.min(mx, Net.breath + mx / SH.DIVE.back * dtB);
+    const bw = $('breathwrap'); if (bw) { bw.classList.toggle('hidden', !(under || Net.breath < mx - 0.5)); $('breathfill').style.width = clamp(Net.breath / mx * 100, 0, 100) + '%'; bw.classList.toggle('low', Net.breath < mx * 0.25); }
+    const dv = $('diveTint'); if (dv) dv.style.opacity = clamp(((Net.dive || 0) - 0.2) / 2.5, 0, 0.55) + (under && Net.breath < 6 ? 0.2 * (0.5 + 0.5 * Math.sin(performance.now() / 160)) : 0);
+    if (under && Math.random() < 0.06) { const c0 = me(); if (c0) FXS.spawn(_sfx.set(c0.pos.x + rand(-0.15, 0.15), c0.pos.y + 1.5, c0.pos.z + rand(-0.15, 0.15)), rand(-0.1, 0.1), rand(0.6, 1.1), rand(-0.1, 0.1), 0xd8f0ff, rand(0.5, 0.9), -0.4); } }
   $('hpfill').style.width = Math.max(0, y.hp / y.maxHp * 100) + '%'; $('stafill').style.width = clamp(Net.sta, 0, 100) + '%'; $('stawrap').classList.toggle('low', Net.sta < 25); $('manafill').style.width = clamp(Net.mana == null ? 100 : Net.mana, 0, 100) + '%';
   { const ab = $('actbar'); if (Net.band > 0) { ab.classList.remove('hidden'); $('actlbl').textContent = 'Bandaging…'; $('actfill').style.width = Net.band * 100 + '%'; } else if (Net.rHold > 0.12) { ab.classList.remove('hidden'); $('actlbl').textContent = Net.armed ? 'Sheathing weapons…' : 'Drawing weapons…'; $('actfill').style.width = Math.min(1, Net.rHold) * 100 + '%'; } else ab.classList.add('hidden'); }
   Hotbar.render();
@@ -1028,3 +1034,6 @@ cvs.addEventListener('mousedown', e => { if (e.button === 1 && Net.connected) { 
   cv.addEventListener('click', e => { if (drag && drag.moved > 4) return; const r = cv.getBoundingClientRect(), V = Social.mapView(); const px = (e.clientX - r.left) / r.width, pz = (e.clientY - r.top) / r.height; Pings.send(V.x0 + px * V.span, V.z0 + pz * V.span); });
   $('mapZin').onclick = () => Social.zoomMap(1); $('mapZout').onclick = () => Social.zoomMap(-1);
 }
+
+/* the Esc menu's two pages: settings, and the key bindings on a page of their own */
+{ const tabs = document.querySelectorAll('#mTabs button'); const show = k => { tabs.forEach(b => b.classList.toggle('on', b.dataset.tab === k)); $('mPageSet').classList.toggle('hidden', k !== 'set'); $('mPageKeys').classList.toggle('hidden', k !== 'keys'); }; tabs.forEach(b => b.addEventListener('click', () => show(b.dataset.tab))); if (tabs.length) show('set'); }

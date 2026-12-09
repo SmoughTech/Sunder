@@ -187,16 +187,19 @@ const GX = {
       F.yv += (d * 3.2 * F.k - F.yv * 3.6) * Math.min(0.05, dt); F.yaw += F.yv * Math.min(0.05, dt); F.m.rotation.y = F.yaw; this.flagPose(F, t, F.k); return true; });
   },
   /* a boulder: a ball pushed in and out by a few broad lumps */
-  /* a rock: a main block with hard faces and chipped corners, a leaning slab and a broken foot stone. Flat faces, sharp edges. Fits a unit ball. */
-  boulder(seed) {
-    const R = this.rng(seed), v = new V3(), H = (x, y, z) => { const q = Math.sin(x * 127.1 + y * 311.7 + z * 74.7 + seed * 13.3) * 43758.5453; return q - Math.floor(q); };
+  /* a rock with hard faces and sharp edges, in one of four builds: 0 a split crag (block, leaning slab, foot stones), 1 a stack of flat slabs,
+     2 a standing spire, 3 a boulder cracked in two. Faces differ a little in tone and the foot is darker, so it sits in the ground. Fits a unit ball. */
+  boulder(seed, style) {
+    const R = this.rng(seed + (style || 0) * 101), v = new V3(), H = (x, y, z) => { const q = Math.sin(x * 127.1 + y * 311.7 + z * 74.7 + seed * 13.3) * 43758.5453; return q - Math.floor(q); };
     const chunk = (geo, sx, sy, sz, px, py, pz, ry, rz, jit) => { const g = geo.index ? geo.toNonIndexed() : geo, p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + (H(Math.round(x * 50), Math.round(y * 50), Math.round(z * 50)) - 0.5) * jit; p.setXYZ(i, x * k * sx, (y < -0.2 ? y * 0.75 : y * k) * sy, z * k * sz); }
       g.rotateZ(rz); g.rotateY(ry); g.translate(px, py, pz); g.deleteAttribute('uv'); g.deleteAttribute('normal'); return g; };
-    const parts = [chunk(new THREE.DodecahedronGeometry(1, 0), 0.74, 0.8, 0.66, 0, 0.08, 0, R() * 6.28, 0.12, 0.34),
-      chunk(new THREE.BoxGeometry(1, 1, 1), 0.5, 1.15, 0.62, 0.42, 0.02, 0.12, 0.5 + R(), -0.42, 0.3),
-      chunk(new THREE.IcosahedronGeometry(1, 0), 0.4, 0.36, 0.46, -0.5, -0.3, 0.34, R() * 6.28, 0.2, 0.4),
-      chunk(new THREE.BoxGeometry(1, 1, 1), 0.46, 0.4, 0.4, -0.18, -0.26, -0.52, R() * 3, 0.25, 0.35)];
-    const g = this.merge(parts); let m = 0; const p = g.attributes.position; for (let i = 0; i < p.count; i++) m = Math.max(m, v.set(p.getX(i), p.getY(i), p.getZ(i)).length()); g.scale(1 / m, 1 / m, 1 / m); g.computeVertexNormals();
+    const D = () => new THREE.DodecahedronGeometry(1, 0), B = () => new THREE.BoxGeometry(1, 1, 1), I = () => new THREE.IcosahedronGeometry(1, 0), O = () => new THREE.OctahedronGeometry(1, 0); let parts;
+    if (style === 1) parts = [chunk(B(), 1.5, 0.34, 1.2, 0, -0.3, 0, R() * 3, 0.04, 0.3), chunk(B(), 1.2, 0.32, 0.95, 0.1, 0.0, 0.05, 0.5 + R(), -0.07, 0.3), chunk(B(), 0.85, 0.3, 0.7, -0.12, 0.3, -0.05, 1.3 + R(), 0.1, 0.32), chunk(I(), 0.3, 0.24, 0.34, 0.75, -0.36, 0.5, R() * 6, 0.2, 0.4)];
+    else if (style === 2) parts = [chunk(O(), 0.5, 1.25, 0.46, 0, 0.3, 0, R() * 6, 0.1, 0.3), chunk(B(), 0.5, 0.8, 0.42, 0.3, -0.12, 0.14, 0.6 + R(), -0.22, 0.3), chunk(D(), 0.5, 0.4, 0.5, -0.2, -0.42, -0.1, R() * 6, 0.1, 0.34), chunk(O(), 0.24, 0.6, 0.24, -0.4, -0.2, 0.3, R() * 6, 0.3, 0.3)];
+    else if (style === 3) parts = [chunk(D(), 0.6, 0.78, 0.74, -0.38, 0.05, 0, R() * 0.6, 0.16, 0.34), chunk(D(), 0.52, 0.66, 0.68, 0.44, -0.02, 0.06, 2 + R() * 0.6, -0.2, 0.34), chunk(B(), 0.2, 0.2, 0.26, 0.02, -0.38, 0.3, R() * 3, 0.5, 0.4), chunk(I(), 0.26, 0.22, 0.26, 0.1, -0.36, -0.6, R() * 6, 0.2, 0.4)];
+    else parts = [chunk(D(), 0.74, 0.8, 0.66, 0, 0.08, 0, R() * 6.28, 0.12, 0.34), chunk(B(), 0.5, 1.15, 0.62, 0.42, 0.02, 0.12, 0.5 + R(), -0.42, 0.3), chunk(I(), 0.4, 0.36, 0.46, -0.5, -0.3, 0.34, R() * 6.28, 0.2, 0.4), chunk(B(), 0.46, 0.4, 0.4, -0.18, -0.26, -0.52, R() * 3, 0.25, 0.35)];
+    const g = this.merge(parts); let m = 0, lo = 1e9, hi = -1e9; const p = g.attributes.position; for (let i = 0; i < p.count; i++) { m = Math.max(m, v.set(p.getX(i), p.getY(i), p.getZ(i)).length()); lo = Math.min(lo, p.getY(i)); hi = Math.max(hi, p.getY(i)); } g.scale(1 / m, 1 / m, 1 / m); g.computeVertexNormals();
+    const col = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i += 3) { const tone = 0.86 + R() * 0.2; for (let k = 0; k < 3; k++) { const y = (p.getY(i + k) * m - lo) / (hi - lo), c = tone * (0.5 + 0.5 * Math.min(1, y * 2.2)); col[(i + k) * 3] = c; col[(i + k) * 3 + 1] = c; col[(i + k) * 3 + 2] = c * (1 + 0.04 * (1 - y)); } } g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     return g;
   },
   /* a fern: a rosette of arching fronds */

@@ -37,11 +37,11 @@ const Weather = {
     if (this.rain > 0.02) { const n = Math.floor(this.drops.length * Math.min(1, this.rain * 1.2)), a = this.rainM.geometry.attributes.position, sp = 20, len = 0.5 + this.rain * 0.35;
       for (let i = 0; i < n; i++) { const d = this.drops[i]; d[1] -= sp * d[3] * dt; d[0] += wx * dt; d[2] += wz * dt; if (d[1] < 0) { d[1] += 16; d[0] = rand(-20, 20); d[2] = rand(-20, 20); if (Math.random() < 0.02 && SH.waterDepth(T.x + d[0], T.z + d[2]) > 0.2 && typeof splashAt === 'function' && Math.abs(d[0]) < 9 && Math.abs(d[2]) < 9) FXS.spawn(_sfx.set(T.x + d[0], SH.WL + 0.05, T.z + d[2]), 0, 0.6, 0, 0xcfe8f4, 0.25, 6); }
         const x = T.x + d[0], y = T.y + d[1], z = T.z + d[2]; a.setXYZ(i * 2, x, y, z); a.setXYZ(i * 2 + 1, x - wx * len / sp, y + len, z - wz * len / sp); }
-      a.needsUpdate = true; this.rainM.geometry.setDrawRange(0, n * 2); this.rainM.material.opacity = 0.16 + 0.26 * this.rain; this.rainM.visible = true; } else this.rainM.visible = false;
+      a.needsUpdate = true; this.rainM.geometry.setDrawRange(0, n * 2); this.rainM.material.opacity = 0.16 + 0.26 * this.rain; this.rainM.visible = !(Net.deck && Net.deck.lvl === 1); } else this.rainM.visible = false;   // no rain or snow falls below deck
     // snow: flakes that drift and swirl; a blizzard drives them flat
     if (this.snow > 0.02) { const n = Math.floor(this.flakes.length * Math.min(1, this.snow * 1.15)), a = this.snowM.geometry.attributes.position, fall = 1.5 + this.snow, dv = this.k === 'blizzard' ? 2.6 : 1;
       for (let i = 0; i < n; i++) { const f = this.flakes[i]; f[1] -= fall * f[4] * dt; f[3] += dt * 1.7; f[0] += (wx * dv + Math.sin(f[3]) * 0.6) * dt; f[2] += (wz * dv + Math.cos(f[3] * 0.8) * 0.6) * dt; if (f[1] < 0) f[1] += 14; if (f[0] > 20) f[0] -= 40; else if (f[0] < -20) f[0] += 40; if (f[2] > 20) f[2] -= 40; else if (f[2] < -20) f[2] += 40; a.setXYZ(i, T.x + f[0], T.y + f[1], T.z + f[2]); }
-      a.needsUpdate = true; this.snowM.geometry.setDrawRange(0, n); this.snowM.material.opacity = 0.55 + 0.4 * this.snow; this.snowM.visible = true; } else this.snowM.visible = false;
+      a.needsUpdate = true; this.snowM.geometry.setDrawRange(0, n); this.snowM.material.opacity = 0.55 + 0.4 * this.snow; this.snowM.visible = !(Net.deck && Net.deck.lvl === 1); } else this.snowM.visible = false;
     // lightning in a storm: a double flash, and thunder after it
     if (this.k === 'storm' && !inDun && this.rain > 0.5) { this.nextBolt -= dt; if (this.nextBolt <= 0) { this.nextBolt = rand(5, 16); this.flash = 1; const far = rand(0.3, 2.2); setTimeout(() => { if (SFX.noise) { SFX.noise({ dur: 2.4, f: 140, f2: 35, q: 0.5, v: 0.5 / (1 + far * 0.5), type: 'lowpass', a: 0.02 }); SFX.noise({ dur: 0.5, f: 900, f2: 120, q: 0.4, v: 0.25 / (1 + far), type: 'lowpass', a: 0.005 }); } G.shake = Math.max(G.shake, 0.12 / (1 + far)); }, far * 1000); } }
     if (this.flash > 0) this.flash = Math.max(0, this.flash - dt * 2.6);
@@ -108,7 +108,7 @@ const Critters = {
    Every flame in the world is one soft sheet that turns to face you, drawn from a moving noise picture: a white-gold heart, orange body, red licks that tear off the top.
    Under each fire the ground glows. Lights.update hands over the list of what is burning each frame: [x, y, z, width, height]. */
 const Flames = {
-  mesh: null, glow: null, cap: 48,
+  mesh: null, glow: null, cap: 96,
   init() {
     const g = new THREE.InstancedBufferGeometry(), p = new THREE.PlaneGeometry(1, 1); p.translate(0, 0.5, 0); g.index = p.index; g.setAttribute('position', p.attributes.position); g.setAttribute('uv', p.attributes.uv);
     this.aPos = new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 3), 3); this.aSz = new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 3), 3); g.setAttribute('aPos', this.aPos); g.setAttribute('aSz', this.aSz);

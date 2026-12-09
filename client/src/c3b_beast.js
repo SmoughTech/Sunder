@@ -206,7 +206,7 @@ class Beast {
   poseBoat(sp) {
     const B = SH.BOATS[this.sp], t = G.time + (this.seed % 100), g = this.root, turn = clamp(angWrap(this.yaw - (this._py ?? this.yaw)) * 8, -0.12, 0.12); this._py = this.yaw;
     const big = !!B.deck; if (big) { const below = Net.deck && Net.deck.lvl === 1 && (Net.chars.get(Net.deck.id) || {}).c === this; if (this.boatParts && this.boatParts.upper) this.boatParts.upper.visible = !below; if (this.boatParts && this.boatParts.wheel) this.boatParts.wheel.rotation.z = (this.wheelA = (this.wheelA || 0) * 0.9 + turn * 6); if (this.boatParts && this.boatParts.sailMat) { const me0 = Net.chars.get(Net.myId), on = (Net.deck && (Net.chars.get(Net.deck.id) || {}).c === this) || (me0 && Net.mountId && (Net.chars.get(Net.mountId) || {}).c === this); const sm = this.boatParts.sailMat; sm.opacity += ((on ? 0.25 : 1) - sm.opacity) * 0.1; sm.depthWrite = sm.opacity > 0.9; } }
-    g.position.y += Math.sin(t * 1.3) * (big ? 0.012 : 0.035) - (this.state === 'dead' ? Math.min(1.5, (this.deadT || 0) * 0.9) : 0); g.rotation.set(Math.sin(t * 0.9) * (big ? 0.004 : 0.025), this.rYaw, (Math.sin(t * 1.1) * 0.03 - turn * (sp > 1 ? 1 : 0.3)) * (big ? 0.15 : 1), 'YXZ'); if (this.state === 'dead') g.rotation.z += Math.min(0.6, (this.deadT || 0) * 0.3);
+    g.position.y += Math.sin(t * 1.3) * (big ? 0.012 : 0.035) - (this.state === 'dead' ? Math.min(6, Math.pow(this.deadT || 0, 1.6) * 0.8) : 0); g.rotation.set(Math.sin(t * 0.9) * (big ? 0.004 : 0.025) + (this.state === 'dead' ? Math.min(0.3, (this.deadT || 0) * 0.09) : 0), this.rYaw, (Math.sin(t * 1.1) * 0.03 - turn * (sp > 1 ? 1 : 0.3)) * (big ? 0.15 : 1) + (this.state === 'dead' ? Math.min(0.5, (this.deadT || 0) * 0.16) : 0), 'YXZ');   // going down: it heels over, the bow lifts and it slides under if (this.state === 'dead') g.rotation.z += Math.min(0.6, (this.deadT || 0) * 0.3);
     { const w = typeof Sea !== 'undefined' && Sea.boat(this); if (w && this.state !== 'dead') { g.position.y += w.y; g.rotation.x += w.pitch; g.rotation.z += w.roll; } }
     const P = this.boatParts; if (P && P.oars) { this.oarPh = (this.oarPh || 0) + Math.min(1, sp / 1.5) * 0.12 * 60 * (1 / 60); const a = Math.sin(this.oarPh * 3.2) * (sp > 0.15 ? 0.6 : 0.08); P.oars.forEach((o, i) => { o.rotation.y = (i ? -1 : 1) * a; o.rotation.z = (i ? 1 : -1) * (0.35 + (sp > 0.15 ? Math.cos(this.oarPh * 3.2) * 0.15 : 0)); }); }
     Structs.placeShip(this); if (P && P.cloth) this.poseSails(P, B);
@@ -392,6 +392,19 @@ function sailCloth(par, mat, n, fn, list) {
   const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.frustumCulled = false; par.add(m); list.push({ geo, n, fn }); return m;
 }
 function sailGeo(pts) { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pts.flat(), 3)); if (geo.computeVertexNormals) geo.computeVertexNormals(); return geo; }
+/* a ship lying broken on the sea bed: its hull heeled over and half sunk in the silt, timbers darkened, the top hamper gone */
+function wreckModel(sp, depth) {
+  const root = new THREE.Group(), g = new THREE.Group(), dark = c => { const k = new THREE.Color(c); k.multiplyScalar(0.5); k.lerp(new THREE.Color(0x24403a), 0.35); return k; };
+  const P = boatModel(g, sp, c => new THREE.MeshStandardMaterial({ color: dark(c === undefined ? 0x6a4a30 : c), roughness: 1 }), 0x6a4a30) || {};
+  g.traverse(o => { if (o.userData && o.userData.mask) o.visible = false; if (o.isLine || o.isSprite) o.visible = false; if (o.isMesh && o.material && o.material.transparent && !o.userData.mask) o.visible = false; });   // sails, rigging and the water mask go
+  if (P.upper && sp === 'galleon') { for (const ch of [...P.upper.children]) { const b = new THREE.Box3().setFromObject(ch), h = b.max.y - b.min.y; if (h > 3) ch.visible = false; } }   // the masts snapped off
+  const big = sp === 'galleon', heel = big ? 0.3 : 0.55; g.rotation.set(0.06, 0, heel); g.position.y = big ? 1.25 : sp === 'sailboat' ? 0.3 : 0.12; root.add(g);
+  const R = GX.rng(sp.length * 7 + 3), L = SH.BOATS[sp].len / 2, sm = new THREE.MeshStandardMaterial({ color: 0x3a342c, roughness: 1 }), geo = GX.boulder(41);
+  for (let i = 0; i < (big ? 9 : 4); i++) { const m = new THREE.Mesh(i % 3 ? geo : new THREE.BoxGeometry(1.6, 0.08, 0.26), i % 3 ? sm : new THREE.MeshStandardMaterial({ color: dark(0x8a6a44), roughness: 1 })); const s2 = 0.25 + R() * 0.4; if (i % 3) m.scale.set(s2, s2 * 0.6, s2); m.position.set((R() - 0.5) * (big ? 9 : 3.4), 0.08, (R() - 0.5) * L * 2.2); m.rotation.set(R() * 0.3, R() * 6, R() * 0.3); root.add(m); }   // strewn planks and ballast stones
+  if (depth > 0.8) { const fm = new THREE.MeshStandardMaterial({ color: 0x8a6a44, roughness: 1 }); for (let i = 0; i < (big ? 7 : 4); i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(i === 0 ? 2.6 : 0.9 + R() * 0.9, 0.07, i === 0 ? 0.16 : 0.2 + R() * 0.1), fm); m.position.set((R() - 0.5) * (big ? 7 : 3), depth - 0.03, (R() - 0.5) * L * 1.4); m.rotation.set((R() - 0.5) * 0.15, R() * 6, (R() - 0.5) * 0.15); root.add(m); }
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.5, 10), new THREE.MeshStandardMaterial({ color: 0x6a4a30, roughness: 1 })); bar.position.set(0.8, depth - 0.12, -0.6); bar.rotation.z = 0.5; root.add(bar); }   // flotsam drifting above marks the spot
+  return root;
+}
 function boatModel(g, type, M, col) {
   if (type === 'galleon') return galleonModel(g, M);
   const B = SH.BOATS[type], L = B.len, W = B.beam, row = type === 'rowboat', top = row ? 0.3 : 0.42, out = {};
@@ -512,7 +525,7 @@ function galleonModel(g, M) {
   { const fl = GX.flag(1.8, 1.0, 0x8a1a1a, 7); fl.position.set(0, H[1] + 0.95, G.masts[1][1]); upper.add(fl); }
   // the boarding ladders: rope and rungs down each side amidships, from the rail to the water
   for (const sd of [-1, 1]) { const lad = new THREE.Group(); lad.position.set(sd * (HH(G.sideZ) + 0.06), 0, G.sideZ); g.add(lad); for (const dz of [-0.26, 0.26]) B(lad, rope, 0, D0 / 2 + 0.1, dz, 0.05, D0 + 1.0, 0.05); for (let k = 0; k < 8; k++) B(lad, deckM, 0, -0.25 + k * 0.32, 0, 0.08, 0.05, 0.56); }
-  g.add(hullMask(t => Math.max(0, HH(-L + 2 * L * t) - 0.2), t => -L + 2 * L * t, 32, 1.0));   // high enough that no swell shows through the lower deck   // keep the sea out of the hull
+  g.add(hullMask(t => Math.max(0, HH(-L + 2 * L * t) - 0.2), t => -L + 2 * L * t, 32, D0 - 0.3));   // high enough that no swell shows through the lower deck   // keep the sea out of the hull
   // below deck: four bunks along the hull, three chests, lanterns
   for (const [bx, bz, br] of G.beds) { const b = structModel('bed', false, 1, { built: true }); b.position.set(bx, D1, bz); b.rotation.y = br; g.add(b); }
   for (const [cx, cz, cr] of G.chests) { const ch = structModel('chest', false, 1, { built: true }); ch.position.set(cx, D1, cz); ch.rotation.y = cr; g.add(ch); }

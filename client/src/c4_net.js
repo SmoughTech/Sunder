@@ -214,21 +214,25 @@ const Trees = {
 /* ---------- rocks ---------- */
 const ROCK_CAP = 3000, ROCK_GREY = new THREE.Color(1, 1, 1), ROCK_ORE = new THREE.Color(1.3, 0.76, 0.52), _oreT = {};
 /* boulders with ore are tinted toward the ore's colour */
-function oreTint(k) { if (_oreT[k]) return _oreT[k]; const O = SH.ORES[k]; if (!O) return ROCK_ORE; const r = (O.col >> 16 & 255) / 255, g = (O.col >> 8 & 255) / 255, b = (O.col & 255) / 255; return _oreT[k] = new THREE.Color(0.45 + r * 1.0, 0.45 + g * 1.0, 0.45 + b * 1.0); }
+function oreTint(k) { if (_oreT[k]) return _oreT[k]; const O = SH.ORES[k]; if (!O) return ROCK_ORE; const r = (O.col >> 16 & 255) / 255, g = (O.col >> 8 & 255) / 255, b = (O.col & 255) / 255; return _oreT[k] = new THREE.Color(0.8 + r * 0.22, 0.8 + g * 0.22, 0.8 + b * 0.22); }
 /* ---------- what makes each ore boulder recognisable: veins, nodules, crystals and shards on the rock, built in the unit boulder's space ---------- */
 function oreDecor(ore) {
   const g = new THREE.Group(); let seed = 0; for (const ch of ore) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0; const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+  /* where a ray from outside meets the ore rock (the same shape Rocks draws for ore), and which way that face looks */
+  const hit = d => { const key = d.join(','); if (hit.c[key]) return hit.c[key]; const P = hit.geo.attributes.position, dl = Math.hypot(d[0], d[1], d[2]), dir = new V3(-d[0] / dl, -d[1] / dl, -d[2] / dl), org = new V3(d[0] / dl * 3, d[1] / dl * 3, d[2] / dl * 3), ray = new THREE.Ray(org, dir), A = new V3(), B = new V3(), C = new V3(), q = new V3(); let best = 1e9, n = new V3(d[0] / dl, d[1] / dl, d[2] / dl), p = org.clone().addScaledVector(dir, 2.2);
+    for (let i = 0; i < P.count; i += 3) { A.fromBufferAttribute(P, i); B.fromBufferAttribute(P, i + 1); C.fromBufferAttribute(P, i + 2); if (ray.intersectTriangle(A, B, C, false, q)) { const t = q.distanceTo(org); if (t < best) { best = t; p = q.clone(); n = new V3().crossVectors(B.clone().sub(A), C.clone().sub(A)).normalize(); if (n.dot(dir) > 0) n.negate(); } } }
+    return (hit.c[key] = { p, n, t: p.length() }); }; hit.c = {}; hit.geo = GX.boulder(3, 0);
   const dirs = n => { const out = []; for (let i = 0; out.length < n && i < 200; i++) { const y = 0.15 + rnd() * 0.85, a = rnd() * Math.PI * 2, r = Math.sqrt(1 - y * y), d = [Math.cos(a) * r, y, Math.sin(a) * r]; if (out.every(o => o[0] * d[0] + o[1] * d[1] + o[2] * d[2] < 0.82)) out.push(d); } return out; };
-  const place = (geo, m, d, dist, sx, sy, sz, roll, tilt) => { const o = new THREE.Mesh(geo, m); const y = new V3(d[0], d[1], d[2]).normalize(), up = Math.abs(y.y) < 0.9 ? new V3(0, 1, 0) : new V3(1, 0, 0), x = new V3().crossVectors(up, y).normalize(), z = new V3().crossVectors(x, y);
+  const place = (geo, m, d, dist, sx, sy, sz, roll, tilt) => { const o = new THREE.Mesh(geo, m); const y = hit(d).n.clone(), up = Math.abs(y.y) < 0.9 ? new V3(0, 1, 0) : new V3(1, 0, 0), x = new V3().crossVectors(up, y).normalize(), z = new V3().crossVectors(x, y);
     const c = Math.cos(roll || 0), sn = Math.sin(roll || 0), x2 = x.clone().multiplyScalar(c).addScaledVector(z, sn), z2 = z.clone().multiplyScalar(c).addScaledVector(x, -sn); if (tilt) { y.addScaledVector(x2, tilt).normalize(); x2.addScaledVector(y, -x2.dot(y)).normalize(); z2.crossVectors(x2, y); }
     // the basis (x2, y, z2) as an XYZ Euler rotation, then plain position and scale
     const m13 = z2.x, ry = Math.asin(Math.max(-1, Math.min(1, m13))); if (Math.abs(m13) < 0.9999) o.rotation.set(Math.atan2(-z2.y, z2.z), ry, Math.atan2(-y.x, x2.x)); else o.rotation.set(Math.atan2(y.z, y.y), ry, 0);
-    o.position.set(d[0] * dist, d[1] * dist, d[2] * dist); o.scale.set(sx, sy, sz); g.add(o); return o; };
+    { const hp = hit(d), off = dist - hp.t; o.position.set(hp.p.x + hp.n.x * off, hp.p.y + hp.n.y * off, hp.p.z + hp.n.z * off); } o.scale.set(sx, sy, sz); g.add(o); return o; };
   const sph = new THREE.SphereGeometry(1, 7, 5), cube = new THREE.BoxGeometry(1, 1, 1), cone = new THREE.ConeGeometry(1, 1, 5).translate(0, 0.5, 0), prism = new THREE.CylinderGeometry(0.3, 1, 1, 6).translate(0, 0.5, 0), tip = new THREE.ConeGeometry(1, 1, 6).translate(0, 0.5, 0);
   const glow = c => new THREE.MeshBasicMaterial({ color: c });
   // how far the boulder's surface is along a direction (it is a dodecahedron: 12 flat faces)
   const PHI = (1 + Math.sqrt(5)) / 2, FN = []; for (const a of [-1, 1]) for (const b of [-PHI, PHI]) for (const v of [[0, b, a], [b, a, 0], [a, 0, b]]) { const l = Math.hypot(...v); FN.push(v.map(q => q / l)); }
-  const surf = d => { const l = Math.hypot(d[0], d[1], d[2]); let mx = 0; for (const n of FN) mx = Math.max(mx, (d[0] * n[0] + d[1] * n[1] + d[2] * n[2]) / l); return 0.7947 / mx; };
+  const surf = d => hit(d).t;
   const crystals = (m, n, r, len, tm) => { for (const d of dirs(n)) { const L = len * (0.7 + rnd() * 0.6), t = (rnd() - 0.5) * 0.7; place(prism, m, d, surf(d) - 0.05, r, L, r, rnd() * 3, t); if (tm) place(tip, tm, d, surf(d) - 0.05, r * 0.55, L * 1.12, r * 0.55, rnd() * 3, t); } };
   const veins = (m, n, len, w) => { for (const d of dirs(n)) place(cube, m, d, surf(d) + 0.005, len * (0.7 + rnd() * 0.6), 0.04, w, rnd() * Math.PI); };
   const nubs = (m, n, r) => { for (const d of dirs(n)) { const k = r * (0.7 + rnd() * 0.6); place(sph, m, d, surf(d), k, k * 0.6, k * 0.9, rnd() * 3); } };
@@ -257,23 +261,23 @@ const OreDecor = {
   clear() { for (const k of Object.values(this.kinds)) if (k) { k.n = 0; k.free = []; for (const p of k.parts) p.mesh.count = 0; } }
 };
 const Rocks = {
-  mesh: null, map: new Map(), n: 0, free: [],
+  meshes: [], map: new Map(), n: [0, 0, 0, 0], free: [[], [], [], []],
   init() {
-    const g = GX.boulder(3);
-    this.mesh = new THREE.InstancedMesh(g, (() => { const m = new THREE.MeshStandardMaterial({ color: 0x84807a, roughness: 0.95 }); m.userData.grain = 1.7; return m; })(), ROCK_CAP);
-    for (let i = 0; i < ROCK_CAP; i++) this.mesh.setColorAt(i, ROCK_GREY);
-    this.mesh.castShadow = true; this.mesh.receiveShadow = true; this.mesh.count = 0; this.mesh.frustumCulled = false; scene.add(this.mesh);
+    const mat0 = new THREE.MeshStandardMaterial({ color: 0x79756e, roughness: 0.95, vertexColors: true }); mat0.userData.grain = 1.7;
+    for (let v = 0; v < 4; v++) { const m = new THREE.InstancedMesh(GX.boulder(3, v), mat0, v ? 1400 : ROCK_CAP); for (let i = 0; i < 8; i++) m.setColorAt(i, ROCK_GREY); m.castShadow = true; m.receiveShadow = true; m.count = 0; m.frustumCulled = false; scene.add(m); this.meshes.push(m); }
+    this.mesh = this.meshes[0];
   },
-  clear() { for (const r of this.map.values()) Col.remove(r.col); this.map.clear(); this.n = 0; this.free = []; this.mesh.count = 0; OreDecor.clear(); },
+  clear() { for (const r of this.map.values()) Col.remove(r.col); this.map.clear(); this.n = [0, 0, 0, 0]; this.free = [[], [], [], []]; for (const m of this.meshes) m.count = 0; OreDecor.clear(); },
   add(d) {
-    if (this.map.has(d.id)) return; const idx = this.free.length ? this.free.pop() : this.n < ROCK_CAP ? this.n++ : -1; if (idx < 0) return;
-    const q = new THREE.Quaternion(), e = new THREE.Euler(); const r = Object.assign({}, d, { idx }); e.set(r.rot * 0.3, r.rot, r.rot * 0.2); q.setFromEuler(e);
-    r.y = GH(r.x, r.z); r.M = new THREE.Matrix4().compose(new V3(r.x, r.y + r.s * 0.32, r.z), q, new V3(r.s, r.s * 0.72, r.s * 0.95));
-    this.mesh.setMatrixAt(idx, r.M); this.mesh.setColorAt(idx, r.ore ? oreTint(r.ore) : ROCK_GREY); r.col = Col.add({ x: r.x, z: r.z, r: r.s * 0.85, h: r.y + r.s * 0.9, top: r.y + r.s * 0.95, standR: r.s * 0.6 }); this.map.set(r.id, r); if (r.ore) OreDecor.add(r);
-    this.mesh.count = this.n; this.mesh.instanceMatrix.needsUpdate = true; if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+    if (this.map.has(d.id)) return; let v = d.ore ? 0 : (d.id * 7 + Math.floor(Math.abs(d.x) * 3)) % 4; if (v && this.n[v] >= 1400 && !this.free[v].length) v = 0; const mesh = this.meshes[v], cap = v ? 1400 : ROCK_CAP;   // ore always shows in the first build, which its veins are cut to fit
+    const idx = this.free[v].length ? this.free[v].pop() : this.n[v] < cap ? this.n[v]++ : -1; if (idx < 0) return;
+    const q = new THREE.Quaternion(), e = new THREE.Euler(); const r = Object.assign({}, d, { idx, v }); e.set(r.rot * 0.12, r.rot, r.rot * 0.08); q.setFromEuler(e);
+    r.y = GH(r.x, r.z); const sy = v === 2 ? 1.05 : v === 1 ? 0.8 : 0.72; r.M = new THREE.Matrix4().compose(new V3(r.x, r.y + r.s * (v === 2 ? 0.34 : 0.24), r.z), q, new V3(r.s, r.s * sy, r.s * 0.95));
+    mesh.setMatrixAt(idx, r.M); mesh.setColorAt(idx, r.ore ? oreTint(r.ore) : ROCK_GREY); r.col = Col.add({ x: r.x, z: r.z, r: r.s * 0.85, h: r.y + r.s * 0.9, top: r.y + r.s * 0.95, standR: r.s * 0.6 }); this.map.set(r.id, r); if (r.ore) OreDecor.add(r);
+    mesh.count = this.n[v]; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   },
   load(list) { this.clear(); for (const d of list) this.add(d); },
-  remove(id) { Chunks.kill(1, id); const r = this.map.get(id); if (!r) return; this.mesh.setMatrixAt(r.idx, ZERO_M); this.mesh.instanceMatrix.needsUpdate = true; Col.remove(r.col); OreDecor.remove(r); this.map.delete(id); this.free.push(r.idx); }
+  remove(id) { Chunks.kill(1, id); const r = this.map.get(id); if (!r) return; const mesh = this.meshes[r.v || 0]; mesh.setMatrixAt(r.idx, ZERO_M); mesh.instanceMatrix.needsUpdate = true; Col.remove(r.col); OreDecor.remove(r); this.map.delete(id); this.free[r.v || 0].push(r.idx); }
 };
 
 /* ---------- ground items ---------- */
@@ -314,10 +318,10 @@ const Items = {
   },
   set(d) {
     let it = this.map.get(d.id);
-    const floats = d.rest && d.y < SH.WL + 0.1 && GH(d.x, d.z) < SH.WL - 0.15;
+    const floats = !d.wreck && d.rest && d.y < SH.WL + 0.1 && GH(d.x, d.z) < SH.WL - 0.15;
     if (!it && d.rest && !floats && !d.st && !d.chest && !d.purse && !d.wood && d.dl === undefined && Litter.types.has(d.type)) { const idx = Litter.add(d.type); if (idx > 0) { it = { id: d.id, type: d.type, obj: new THREE.Object3D(), tx: d.x, ty: d.y, tz: d.z, lit: idx }; this.map.set(d.id, it); } }
-    if (!it) { const obj = d.st ? stuckAmmoModel(d.type, d.st) : this.model(d.chest ? 'chest' : d.barrel ? 'sea_barrel' : d.remains ? 'sea_remains' : d.purse ? 'purse' : d.type === 'log' && d.wood ? 'log_' + d.wood : d.type); if (d.st) obj.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(obj); it = { id: d.id, type: d.type, obj, tx: d.x, ty: d.y, tz: d.z }; this.map.set(d.id, it); obj.position.set(d.x, d.y, d.z); }
-    it.tx = d.x; it.ty = d.y; it.tz = d.z; it.rest = !!d.rest; if (floats && it.lit == null) { it.float = 1; Items.floats.add(it); } else if (it.float) { it.float = 0; Items.floats.delete(it); } it.owner = d.owner; it.ry = d.ry || 0; if (d.inv) it.inv = d.inv; it.chest = !!d.chest; it.label = d.label; it.crime = !!d.crime; it.purse = !!d.purse; if (UI.lootOpen) UI.renderLoot();
+    if (!it) { const obj = d.wreck ? wreckModel(d.wreck, SH.WL - d.y) : d.st ? stuckAmmoModel(d.type, d.st) : this.model(d.chest ? 'chest' : d.barrel ? 'sea_barrel' : d.remains ? 'sea_remains' : d.purse ? 'purse' : d.type === 'log' && d.wood ? 'log_' + d.wood : d.type); if (d.st) obj.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(obj); it = { id: d.id, type: d.type, obj, tx: d.x, ty: d.y, tz: d.z }; this.map.set(d.id, it); obj.position.set(d.x, d.y, d.z); }
+    it.tx = d.x; it.ty = d.y; it.tz = d.z; it.rest = !!d.rest; if (floats && it.lit == null) { it.float = 1; Items.floats.add(it); } else if (it.float) { it.float = 0; Items.floats.delete(it); } it.wreck = d.wreck || null; it.owner = d.owner; it.ry = d.ry || 0; if (d.inv) it.inv = d.inv; it.chest = !!d.chest; it.label = d.label; it.crime = !!d.crime; it.purse = !!d.purse; if (UI.lootOpen) UI.renderLoot();
     if (d.type === 'bag' && d.dl !== undefined) {
       it.expire = performance.now() / 1000 + d.dl; it.life = d.dt || 300;
       if (!it.ring) { it.ringCv = document.createElement('canvas'); it.ringCv.width = it.ringCv.height = 64; it.ring = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(it.ringCv), transparent: true, depthWrite: false })); it.ring.scale.set(0.42, 0.42, 0.42); it.ring.renderOrder = 4; scene.add(it.ring); it.ringQ = -1; }
@@ -565,7 +569,7 @@ function predict(dt) {
   { const cy = G.camYaw || 0, cs = Math.cos(cy), sn = Math.sin(cy); const rx = mx * cs + mz * sn, rz = -mx * sn + mz * cs; mx = rx; mz = rz; }
   const aim = mouseWorld(); c.aim.copy(aim);
   const yaw = Math.atan2(aim.x - c.pos.x, aim.z - c.pos.z);
-  Net.inp = { mx, mz, ax: +aim.x.toFixed(2), ay: +aim.y.toFixed(2), az: +aim.z.toFixed(2), aid: Aim.hover ? Aim.hover.id : 0, run: !!(K.ShiftLeft || K.ShiftRight), yaw, fw: G.uiFocus || G.invOpen ? 0 : (K.KeyW ? 1 : 0) - (K.KeyS ? 1 : 0), steer: Net.ride && !G.uiFocus && !G.invOpen && Math.hypot(aim.x - c.pos.x, aim.z - c.pos.z) > 2.5 ? +yaw.toFixed(3) : undefined, blk: !G.uiFocus && !G.invOpen && Input.rDown && !Build.type, bdir: Input.dir, crouch: !G.uiFocus && !!(K.ControlLeft || K.ControlRight) };
+  Net.inp = { dv: Net.swim ? Net.dv || 0 : 0, mx, mz, ax: +aim.x.toFixed(2), ay: +aim.y.toFixed(2), az: +aim.z.toFixed(2), aid: Aim.hover ? Aim.hover.id : 0, run: !!(K.ShiftLeft || K.ShiftRight), yaw, fw: G.uiFocus || G.invOpen ? 0 : (K.KeyW ? 1 : 0) - (K.KeyS ? 1 : 0), steer: Net.ride && !G.uiFocus && !G.invOpen && Math.hypot(aim.x - c.pos.x, aim.z - c.pos.z) > 2.5 ? +yaw.toFixed(3) : undefined, blk: !G.uiFocus && !G.invOpen && Input.rDown && !Build.type, bdir: Input.dir, crouch: !G.uiFocus && !!(K.ControlLeft || K.ControlRight) };
   if (Net.climb && (c.state !== 'active' || Net.you.st !== 'active')) { Net.climb = null; c.climbU = -1; }
   const mountE = Net.mountId ? Net.chars.get(Net.mountId) : null;
   const BT = mountE && SH.BOATS[mountE.look.sp];
@@ -604,8 +608,9 @@ function predict(dt) {
   } else {
     if (!(r20Climbing(c))) c.climbU = -1;
     const deep = SH.waterDepth(c.pos.x, c.pos.z) > SH.SWIM_DEPTH, swim = deep && c.alive && (Net.swim || Net.localY <= Math.max(GH(c.pos.x, c.pos.z), SH.swimY()) + 0.3); let g;
-    if (swim) { g = SH.swimY(); if (!Net.swim) splashAt(c.pos.x, c.pos.z, true); Net.localY = g; Net.localVy = 0; Net.onGround = false; }
-    else {
+    if (swim) { const top = SH.swimY(), K2 = Input.keys, free = !(G.uiFocus || G.invOpen) && c.state === 'active', dv = free ? (K2.Space ? 1 : 0) - (K2.ControlLeft || K2.ControlRight ? 1 : 0) : c.state === 'active' ? 0 : 1; Net.dive = SH.diveStep(Net.dive || 0, dv, top - (SH.terrainH(c.pos.x, c.pos.z) + 0.3), dt); Net.dv = dv;
+      g = top - Net.dive; if (!Net.swim) splashAt(c.pos.x, c.pos.z, true); Net.localY = g; Net.localVy = 0; Net.onGround = false; }
+    else { Net.dive = 0; Net.dv = 0;
       const scC = standCandsC(c.pos.x, c.pos.z), y0v = Net.localY; g = SH.supportAt(c.pos.x, c.pos.z, Net.localY, scC); if (deep) g = Math.max(g, SH.swimY());
       if (deep) for (const e of Net.chars.values()) { const sp = e.look && e.look.sp; if (!SH.BOATS[sp] || !e.c || e.c.state === 'dead') continue; const b = e.c, dx = c.pos.x - b.pos.x, dz = c.pos.z - b.pos.z; if (Math.abs(dx) + Math.abs(dz) > 12) continue; const sn = Math.sin(b.yaw), cs = Math.cos(b.yaw), top = SH.WL + SH.boatDeckY(sp, 0); if (Net.localY >= top - 0.3 && SH.boatDeckFree(sp, 0, dx * cs - dz * sn, dx * sn + dz * cs, 0.25)) g = Math.max(g, top); }   // a boat's floor holds you up: drop onto it and you are aboard
       if (Net.onGround && Net.localVy <= 0 && Net.localY > g && Net.localY - g < 0.5) Net.localY = g;

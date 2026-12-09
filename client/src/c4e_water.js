@@ -13,7 +13,7 @@ const Sea = {
       uDepth: { value: null }, uRect: { value: new THREE.Vector4(-E, -E, 1 / (W * 2), 1 / (H * 2)) }, uTime: { value: 0 }, uBase: { value: SH.WAVES.base },
       uW: { value: Wv.map(w => new THREE.Vector4(w.dx, w.dz, w.k, w.a)) }, uWP: { value: Wv.map(w => new THREE.Vector2(w.w, w.p)) },
       uShallow: { value: new THREE.Color(0x18a8b4) }, uDeep: { value: new THREE.Color(0x08244a) }, uSky: { value: new THREE.Color(0x9ab8d0) },
-      uSunDir: { value: new THREE.Vector3(0.3, 0.8, 0.2) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uAmb: { value: new THREE.Color(0.6, 0.65, 0.7) }, uNight: { value: 0 }
+      uSunDir: { value: new THREE.Vector3(0.3, 0.8, 0.2) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uAmb: { value: new THREE.Color(0.6, 0.65, 0.7) }, uNight: { value: 0 }, uDive: { value: 0 }
     }]); u.uDepth.value = this.tex;
     const vert = `
       uniform sampler2D uDepth; uniform vec4 uRect; uniform float uTime; uniform float uBase; uniform vec4 uW[4]; uniform vec2 uWP[4];
@@ -28,7 +28,7 @@ const Sea = {
         #include <fog_vertex>
       }`;
     const frag = `
-      uniform float uTime; uniform vec3 uShallow; uniform vec3 uDeep; uniform vec3 uSky; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uAmb; uniform float uNight;
+      uniform float uTime; uniform vec3 uShallow; uniform vec3 uDeep; uniform vec3 uSky; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uAmb; uniform float uNight; uniform float uDive;
       varying vec3 vWorld; varying float vDepth; varying float vSwell; varying vec3 vN; varying float vCrest;
       #include <fog_pars_fragment>
       void main() {
@@ -46,7 +46,7 @@ const Sea = {
         vec3 Hh = normalize(uSunDir + V); float spec = pow(max(dot(normalize(vN + rip * 0.012), Hh), 0.0), 70.0) * (1.0 - uNight * 0.9);   // a broad soft sheen, not a patch of hard glints
         col += uSunCol * spec * 0.55;
         col += vec3(0.006, 0.014, 0.03) * uNight;   // moonlit water is never quite black
-        float a = mix(0.42, 0.96, smoothstep(0.0, 3.0, vDepth));
+        float a = mix(0.42, 0.96, smoothstep(0.0, 3.0, vDepth)) * (1.0 - 0.62 * uDive);   // with your head under, you see down through it to the bed
         // foam: a band that washes up and down the shore, and white caps on the tops of the big swells
         float n1 = sin(p.x * 2.31 + t * 0.6) * sin(p.y * 1.73 - t * 0.4) + sin(p.x * 5.17 - p.y * 3.91 + t * 1.3) * 0.6 + sin(p.x * 0.93 + p.y * 1.37) * 0.5;
         float lace = smoothstep(0.1, 0.9, n1 * 0.5 + 0.5);
@@ -88,7 +88,7 @@ const Sea = {
   update() {
     if (!this.mesh || !this.on) return; const T = G.camTarget, s = this.step, u = this.mesh.material.uniforms;
     this.mesh.position.x = Math.round(T.x / s) * s; this.mesh.position.z = Math.round(T.z / s) * s;
-    u.uTime.value = this.t(); u.uNight.value = G.night || 0; u.uSky.value.copy(scene.background || u.uSky.value);
+    u.uTime.value = this.t(); u.uNight.value = G.night || 0; u.uDive.value += (clamp(((Net.dive || 0) - 0.2) / 0.6, 0, 1) - u.uDive.value) * 0.08; u.uSky.value.copy(scene.background || u.uSky.value);
     u.uSunDir.value.subVectors(sun.position, sun.target.position).normalize(); u.uSunCol.value.copy(sun.color).multiplyScalar(sun.intensity);
     u.uAmb.value.copy(hemi.color).multiplyScalar(hemi.intensity * 0.9);
     const me0 = me(); this.mesh.visible = !(me0 && me0.pos.x > SH.DUN.x);

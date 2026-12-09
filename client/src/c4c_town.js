@@ -20,6 +20,9 @@ const Town = {
     for (let d = 0.15; d <= dmax; d += 0.3) { const x = px + dx * d, z = pz + dz * d; if (x > b.x0 - pad && x < b.x1 + pad && z > b.z0 - pad && z < b.z1 + pad) return true; }
     return false;
   },
+  /* the island city depends on this world's islands: build it when the terrain is known, and rebuild it if the world changes */
+  syncIsle(seed) { if (this.isleSeed === seed) return; this.isleSeed = seed; for (const o of this.isleObjs || []) scene.remove(o); this.isleObjs = []; const i = FORTS_C.findIndex(F => F.id === 'isle'); if (i >= 0) FORTS_C.splice(i, 1);
+    const F = SH.genForts().find(F => F.id === 'isle'); if (!F) return; FORTS_C.push(F); const n0 = scene.children.length; if (this.built) this.buildOne(F, true); this.isleObjs = scene.children.slice(n0); },
   build() {
     if (this.built) return; this.built = true;
     this.buildOne(TOWN, false); for (const F of FORTS_C) this.buildOne(F, true);

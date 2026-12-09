@@ -101,7 +101,7 @@ function start(opts = {}) {
   /* ---------------- world setup / persistence ---------------- */
   function freshWorld(seed) {
     W.seaV = 0; W.faeV = 0;
-    W.seed = seed; S.setTerrain(S.genTerrain(seed)); terrainNav = null; const g = S.genWorld(seed); W.trees.clear(); W.rocks.clear(); W.items.clear(); grid.clear();
+    W.seed = seed; S.setTerrain(S.genTerrain(seed)); syncIsleFort(); terrainNav = null; const g = S.genWorld(seed); W.trees.clear(); W.rocks.clear(); W.items.clear(); grid.clear();
     W.nextId = Math.max(W.nextId, g.nextId);
     for (const t of g.trees) addTree(Object.assign(t, { st: 'stand' }));
     for (const r of g.rocks) addRock(r); W.rockGoal = W.rocks.size;
@@ -198,7 +198,7 @@ function start(opts = {}) {
         W.profiles = d.profiles || {}; W.guilds = d.guilds || {}; GOF = null; for (const n in W.profiles) { delete W.profiles[n].x; delete W.profiles[n].z; } W.beds = {};
         freshWorld((Math.random() * 1e9) | 0); return true;
       }
-      S.setTerrain(S.genTerrain(d.seed)); terrainNav = null;
+      S.setTerrain(S.genTerrain(d.seed)); syncIsleFort(); terrainNav = null;
       W.seed = d.seed; W.seaV = d.seaV || 0; W.faeV = d.faeV || 0; W.nightN = d.nightN || 0; W.seasonOff = d.seasonOff || 0; W.time = d.time; W.dayLen = d.dayLen || 1200; W.nextId = d.nextId; W.rockGoal = d.rockGoal || 0; W.profiles = d.profiles || {}; W.progress = d.progress || {}; W.accounts = d.accounts || {}; W.guilds = d.guilds || {}; GOF = null;
       for (const t of d.trees) { if (t.grow) { t.grow.t0 = W.clock - (t.grow.dur - t.grow.left); delete t.grow.left; } addTree(t); if (t.grow) GROWING.add(t); } for (const r of d.rocks) addRock(r);
       for (const i of d.items) { const it = spawnItem(i.type, i.x, i.y, i.z, 0, 0, 0, i.id, true, true); it.ry = i.ry || 0; if (i.wood) it.wood = i.wood; if (i.ttl) it.exp = W.clock + i.ttl; if (i.wreck) { it.wreck = i.wreck; it.label = i.label; it.y = i.y; } if (i.inv) { it.inv = i.inv; it.owner = i.owner; it.ownerName = i.ownerName; it.ownerFlagged = i.ownerFlagged; } if (i.type === 'bag') { it.life = BAG_LIFE; it.born = W.clock - (BAG_LIFE - Math.min(BAG_LIFE, i.left || BAG_LIFE)); } }
@@ -208,7 +208,7 @@ function start(opts = {}) {
       for (const st of W.structs.values()) { if (!BUILDS[st.type] || BUILDS[st.type].shape !== 'window' || !st.slot) continue; const k = st.slot.indexOf('|'), F = k < 0 ? S.FRAME0 : (st.frame || S.FRAME0), loc = k < 0 ? st.slot : st.slot.slice(k + 1), p = loc.split(':'); if (p[0] !== 'e') continue;
         const sn = p[3] === 'h' ? { o: 'h', ci: +p[1], j: +p[2], frame: F } : { o: 'v', i: +p[1], cj: +p[2], frame: F }, ef = S.edgeFloors(sn, [...W.structs.values()]), base = (p[3] === 'h' ? 0 : Math.PI / 2) + F.a, flipped = Math.abs(Math.sin(((st.rot || 0) - base) / 2)) > 0.5;
         const want = ef[1] && !ef[0]; if (want !== flipped) st.rot = +(base + (want ? Math.PI : 0)).toFixed(4); }
-      W.forts = freshForts(); for (const id in d.forts || {}) if (W.forts[id]) Object.assign(W.forts[id], d.forts[id]); W.beds = d.beds || {}; W.graves = {}; { const best = {}; for (const it of W.items.values()) if (it.type === 'bag' && it.owner && !it.chest && (!best[it.owner] || (it.born || 0) > (best[it.owner].born || 0))) best[it.owner] = it; for (const n in best) W.graves[n] = best[n].id; }
+      W.forts = freshForts(); for (const id in d.forts || {}) if (W.forts[id]) Object.assign(W.forts[id], d.forts[id]); clearIsleFort(); W.beds = d.beds || {}; W.graves = {}; { const best = {}; for (const it of W.items.values()) if (it.type === 'bag' && it.owner && !it.chest && (!best[it.owner] || (it.born || 0) > (best[it.owner].born || 0))) best[it.owner] = it; for (const n in best) W.graves[n] = best[n].id; }
       setupTown();
       for (const pt of d.pets || []) { if (SPECIES[pt.sp] && SPECIES[pt.sp].boat) { const b = spawnBoat(pt.sp, pt.x, pt.z, pt.yaw || 0, pt.owner, pt.key); if (b) { b.hp = Math.min(b.maxHp, pt.hp || b.maxHp); b.fv = pt.fv || 0; } continue; } const a = spawnAnimal(pt.sp, pt.x, pt.z, pt.owner, { sex: pt.sex, ag: pt.ag, name: pt.name }); if (a) { a.hp = Math.min(a.maxHp, pt.hp || a.maxHp); a.ai.follow = pt.follow !== false; } }
       log(`loaded world from ${savePath}: ${W.trees.size} trees, ${W.rocks.size} rocks, ${W.items.size} items`); return true;
@@ -1072,7 +1072,10 @@ function start(opts = {}) {
   /* ---------------- the pirate fortress ----------------
      Its gun towers fire on anyone coming by sea while the pirates hold it; clear the waves and the captain and the guns fall silent until they return */
   let PFORT = null; const towerCd = [0, 0, 0, 0];
-  function setupPirateFort() {
+  /* the island city: generated once the islands are known, and appended to the forts (never reordering the others) */
+  function syncIsleFort() { const i = FORTS.findIndex(F => F.id === 'isle'); if (i >= 0) FORTS.splice(i, 1); delete FORT.isle; const F = S.genForts().find(F => F.id === 'isle'); if (!F) return; FORTS.push(F); FORT.isle = F; if (W.forts && !W.forts.isle) W.forts.isle = freshFort(); }
+  function clearIsleFort() { const F = FORT.isle; if (!F) return; const inF = (x, z, pad) => Math.hypot(x - F.cx, z - F.cz) < F.half + pad; for (const t of [...W.trees.values()]) if (inF(t.x, t.z, 5)) W.trees.delete(t.id); for (const r of [...W.rocks.values()]) if (inF(r.x, r.z, 4)) W.rocks.delete(r.id); for (const p of [...W.plants.values()]) if (inF(p.x, p.z, 2)) W.plants.delete(p.id); }
+  function setupPirateFort() { clearIsleFort();
     PFORT = S.pirateFort(W.seed); if (!PFORT) return; const F = PFORT;
     for (const b of F.boxes) gridAdd(Object.assign({ ob: 'box' }, b));
     const inFort = (x, z, pad) => (Math.abs(x - F.x) < F.H + 2 + pad && Math.abs(z - F.z) < F.H + 2 + pad) || (Math.abs(x - F.x) < 2.5 + pad && z < F.gate[1] + 1 && z > F.pier[2] - 1) || (Math.abs(x - F.ship.x) < 3 + pad && Math.abs(z - F.ship.z) < 8.5 + pad);

@@ -3895,7 +3895,7 @@ const World = {
     if (this.seed === seed) return; this.seed = seed;
     for (const o of this.objs) { scene.remove(o); if (o.geometry) o.geometry.dispose(); } this.objs = [];
     for (const ch of this.chunks.values()) this.dropChunk(ch); this.chunks.clear();
-    const T = SH.genTerrain(seed); SH.setTerrain(T); const E = T.E; setTimeout(() => Sea.build(), 0);
+    const T = SH.genTerrain(seed); SH.setTerrain(T); const E = T.E; setTimeout(() => Sea.build(), 0); Town.syncIsle(seed);
     Grass.clear(); if (!this.groundMat) { const gt = GX.tex('ground'); this.groundMat = new THREE.MeshStandardMaterial({ map: gt.map, normalMap: gt.normalMap, vertexColors: true, roughness: 1 }); this.groundMat.normalScale.set(0.9, 0.9);
       // the same ground picture read twice more at broad scales breaks up the repeat: big soft patches of lighter and darker turf
       this.groundMat.onBeforeCompile = sh => { sh.uniforms.gfxSnow = GFX.uSnow; sh.vertexShader = sh.vertexShader.replace('#include <common>', 'varying float vGfxY;\n#include <common>').replace('#include <begin_vertex>', '#include <begin_vertex>\n vGfxY = (modelMatrix * vec4(position, 1.0)).y;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', 'uniform float gfxSnow; varying float vGfxY;\n#include <common>').replace('#include <map_fragment>', '#include <map_fragment>\n float mac = texture2D(map, vUv * 0.113).g; float mac2 = texture2D(map, vUv * 0.031 + 0.37).g; diffuseColor.rgb *= (0.62 + 0.55 * mac) * (0.7 + 0.42 * mac2); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))) * vec3(1.05, 0.98, 0.8), 0.22);').replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.54, 0.62), 0.92 * smoothstep(0.42, 0.62, mac * 0.55 + mac2 * 0.3 + gfxSnow * 0.52) * step(0.01, gfxSnow) * smoothstep(' + (SH.WL + 0.12).toFixed(3) + ', ' + (SH.WL + 0.4).toFixed(3) + ', vGfxY));'); }; const tg = new THREE.ConeGeometry(0.05, 0.28, 3); tg.translate(0, 0.14, 0); this.tuftGeo = tg; }
@@ -5527,6 +5527,9 @@ const Town = {
     for (let d = 0.15; d <= dmax; d += 0.3) { const x = px + dx * d, z = pz + dz * d; if (x > b.x0 - pad && x < b.x1 + pad && z > b.z0 - pad && z < b.z1 + pad) return true; }
     return false;
   },
+  /* the island city depends on this world's islands: build it when the terrain is known, and rebuild it if the world changes */
+  syncIsle(seed) { if (this.isleSeed === seed) return; this.isleSeed = seed; for (const o of this.isleObjs || []) scene.remove(o); this.isleObjs = []; const i = FORTS_C.findIndex(F => F.id === 'isle'); if (i >= 0) FORTS_C.splice(i, 1);
+    const F = SH.genForts().find(F => F.id === 'isle'); if (!F) return; FORTS_C.push(F); const n0 = scene.children.length; if (this.built) this.buildOne(F, true); this.isleObjs = scene.children.slice(n0); },
   build() {
     if (this.built) return; this.built = true;
     this.buildOne(TOWN, false); for (const F of FORTS_C) this.buildOne(F, true);

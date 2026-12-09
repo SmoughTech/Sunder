@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 68;
+  const PROTOCOL = 69;
   const INV_SIZE = 24;
   /* packs: worn in the pack slot, each adds places to your inventory */
   const PACKS = { satchel: 8, backpack: 16, explorer_pack: 24 };
@@ -80,7 +80,7 @@
     // rivers: two long ones running west-east, a western link between them and a southern branch; each meanders about its line
     const mk = (axis, base, from, to, w, depth) => { const p1 = R() * 6.28, p2 = R() * 6.28, p3 = R() * 6.28, A = 22 + R() * 10; return { axis, base, from, to, w, depth, f: t => base + Math.sin(t / 95 + p1) * A + Math.sin(t / 38 + p2) * 9 + Math.sin(t / 14 + p3) * 2.5, reach: A + 12 + w + 10 }; };
     const rivers = [mk('x', 188 + R() * 16, -E, E, 5.5, 1.3), mk('x', -200 + R() * 16, -E, E, 5, 1.2), mk('z', -190 + R() * 12, -200, 195, 3.4, 0.8), mk('z', 200 + R() * 14, 185, E, 3.2, 0.75), mk('z', 108 + R() * 12, -200, 195, 1.8, 0.55)];
-    const settle = [{ x: TC.x, z: TC.z, r: TOWN_HALF }].concat(FORTS.map(f => ({ x: f.x, z: f.z, r: FORT_R })));
+    const settle = [{ x: TC.x, z: TC.z, r: TOWN_HALF }].concat(FORTS.filter(f => f.id !== 'isle').map(f => ({ x: f.x, z: f.z, r: FORT_R })));
     const riverD = (x, z) => { let best = 1e9; for (const rv of rivers) { const t = rv.axis === 'x' ? x : z, c = rv.axis === 'x' ? z : x; if (t < rv.from || t > rv.to) continue; const fc = rv.f(t); if (Math.abs(c - fc) > rv.reach + 40) continue; const sl = rv.f(t + 0.5) - rv.f(t - 0.5); best = Math.min(best, Math.abs(c - fc) / Math.sqrt(1 + sl * sl) - rv.w); } return best; };
     const lakes = [];
     for (let k = 0; k < 600 && lakes.length < 16; k++) {
@@ -115,7 +115,10 @@
     }
     // the southern sea on a 2 m grid: a seabed that deepens offshore, islands, and cliffs at the far edges
     { const SR = 2, SZ0 = E, SNX = Math.round(2 * E / SR) + 1, SNZ = Math.round((ZMAX + 34 - SZ0) / SR) + 1, S = new Float32Array(SNX * SNZ), isles = genIsles(seed);
+      /* a walled city on the first big island east of the middle (the nearest of them to the mainland; the easternmost if none lies east): its ground is levelled like every town's */
+      const lands = isles.filter(I => I.kind === 'land'), east = lands.filter(I => I.x > 0).sort((a, b) => a.z - b.z), pick = east[0] || lands.slice().sort((a, b) => b.x - a.x)[0], IF = pick ? { id: 'isle', name: 'Saltmoor', x: Math.round(pick.x), z: Math.round(pick.z), tier: 4 } : null; T.isleFort = IF;
       for (let j = 0; j < SNZ; j++) for (let i = 0; i < SNX; i++) { const x = -E + i * SR, z = SZ0 + j * SR; let h = seabed(x, z, seed); for (const I of isles) if (Math.abs(x - I.x) < I.R && Math.abs(z - I.z) < I.R) h = Math.max(h, isleH(I, x, z, seed));
+        if (IF && Math.abs(x - IF.x) < FORT_R + SETTLE_FLAT + 12 && Math.abs(z - IF.z) < FORT_R + SETTLE_FLAT + 12) h *= sstep(0, SETTLE_FLAT, Math.hypot(x - IF.x, z - IF.z) - (FORT_R + 8));
         const ed = Math.max(Math.abs(x) - (HALF - 12), z - (ZMAX - 12)); if (ed > 0) h += ed * 0.5 + sstep(0, 8, ed) * 5; S[j * SNX + i] = h; }
       Object.assign(T, { S, SR, SZ0, SNX, SNZ, isles }); }
     return T;
@@ -150,7 +153,7 @@
   /* which biome a point is in (index into BIOMES); climate() gives the smooth fields behind it */
   function biomeAt(x, z) { if (!TERR) return 0; if (z > HALF + 24 && x <= DUN.x) { const F = TERR.faeI || (TERR.faeI = (TERR.isles || []).find(i => i.kind === 'fae') || { x: 1e9, z: 1e9, r: 0 }); if ((x - F.x) ** 2 + (z - F.z) ** 2 < (F.r * 1.35) ** 2) return terrainH(x, z) > WL - 0.2 ? BIOME_ID.fae : BIOME_ID.sea; const C = TERR.crabI || (TERR.crabI = (TERR.isles || []).find(i => i.kind === 'crab') || { x: 1e9, z: 1e9, r: 0 }); if ((x - C.x) ** 2 + (z - C.z) ** 2 < (C.r * 1.35) ** 2) return terrainH(x, z) > WL - 0.2 ? BIOME_ID.tide : BIOME_ID.sea; return terrainH(x, z) > WL - 0.2 ? BIOME_ID.isle : BIOME_ID.sea; } return biomeOf(climateAt(TERR, x, z, _cl)); }
   function climate(x, z, out) { return TERR ? climateAt(TERR, x, z, out || [0, 0, 0, 0, 0]) : [0, 0, 0, 0, 1]; }
-  function setTerrain(T) { TERR = T; }
+  function setTerrain(T) { TERR = T; const i = FORTS.findIndex(f => f.id === 'isle'); if (i >= 0) FORTS.splice(i, 1); if (T && T.isleFort) FORTS.push(T.isleFort); }   // the island city belongs to this world's islands, so it joins the list of forts when the terrain is set
   /* dungeons live far east of the map, on a flat stone floor */
   const DUN = { x: HALF + 300, y: 2, tile: 1.5, n: 52, slotW: 160, slots: 8 };
   function terrainH(x, z) {

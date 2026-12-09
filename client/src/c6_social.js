@@ -52,10 +52,10 @@ const Social = {
     this.mapOpen = on === undefined ? !this.mapOpen : on; $('mapPanel').classList.toggle('hidden', !this.mapOpen); if (this.mapOpen) { this.mapPan.x = this.mapPan.z = 0; this.drawMap(); }
   },
   baseMap() {
-    if (this.mapImg && this.mapSeed === World.seed) return this.mapImg; const S = 500, SZ = Math.round(S * (SH.ZMAX + SH.HALF) / (2 * SH.HALF)), cv = document.createElement('canvas'); cv.width = S; cv.height = SZ; const x = cv.getContext('2d'), img = x.createImageData(S, SZ), H = SH.HALF;
+    if (this.mapImg && this.mapSeed === World.seed) return this.mapImg; const S = Math.round((SH.HALF - SH.XMIN) / 2), SZ = Math.round((SH.ZMAX + SH.HALF) / 2), cv = document.createElement('canvas'); cv.width = S; cv.height = SZ; const x = cv.getContext('2d'), img = x.createImageData(S, SZ), H = SH.HALF;
     const bc = SH.BIOMES.map(b => [(b.ground >> 16) & 255, (b.ground >> 8) & 255, b.ground & 255]);
     for (let j = 0; j < SZ; j++) for (let i = 0; i < S; i++) {
-      const wx = -H + (i + 0.5) / S * 2 * H, wz = -H + (j + 0.5) / S * 2 * H, h = SH.terrainH(wx, wz), k = (j * S + i) * 4; let r, g, b;
+      const wx = SH.XMIN + (i + 0.5) * 2, wz = -H + (j + 0.5) * 2, h = SH.terrainH(wx, wz), k = (j * S + i) * 4; let r, g, b;
       if (h < SH.WL) { const d = Math.min(1, (SH.WL - h) / 2), dd = Math.min(1, Math.max(0, (SH.WL - h - 2) / 9)); r = 40 - d * 15 - dd * 12; g = 80 - d * 25 - dd * 22; b = 110 - d * 20 - dd * 25; }
       else {
         const sl = SH.slopeAt(wx, wz), [br, bg, bb] = bc[SH.biomeAt(wx, wz)], shade = clamp(1 + (SH.terrainH(wx - 1.5, wz - 1.5) - h) * 0.35, 0.6, 1.3), t = clamp(h / 14, 0, 0.4);
@@ -68,14 +68,14 @@ const Social = {
   ZOOMS: [1, 1.5, 2, 3, 4],
   /* the part of the world the map shows: all of it at zoom 1, otherwise a window centred on you (plus any drag) */
   mapView() {
-    const H = SH.HALF, ZM = SH.ZMAX, z = this.mapZoom, full = (ZM + H) / 2, VH = full / z, c = me(); let cx = 0, cz = (ZM - H) / 2;   // zoom 1 shows the whole world, mainland and sea
-    if (z > 1) { if (c && c.pos.x <= SH.DUN.x) { cx = c.pos.x; cz = c.pos.z; } cx = VH >= H ? 0 : clamp(cx + this.mapPan.x, -H + VH, H - VH); cz = clamp(cz + this.mapPan.z, -H + VH, ZM - VH); }
+    const H = SH.HALF, ZM = SH.ZMAX, z = this.mapZoom, XW = SH.XMIN, full = (ZM + H) / 2, VH = full / z, c = me(); let cx = (XW + H) / 2, cz = (ZM - H) / 2;   // zoom 1 shows the whole world, mainland and sea
+    if (z > 1) { if (c && c.pos.x <= SH.DUN.x) { cx = c.pos.x; cz = c.pos.z; } cx = clamp(cx + this.mapPan.x, XW + VH, H - VH); cz = clamp(cz + this.mapPan.z, -H + VH, ZM - VH); }
     return { x0: cx - VH, z0: cz - VH, span: 2 * VH };
   },
   zoomMap(dir) { const Z = this.ZOOMS, i = Z.indexOf(this.mapZoom); this.mapZoom = Z[clamp((i < 0 ? 0 : i) + dir, 0, Z.length - 1)]; if (this.mapZoom === 1) this.mapPan.x = this.mapPan.z = 0; const zl = $('mapZoomLbl'); if (zl) zl.textContent = this.mapZoom + '×'; this.drawMap(); },
   drawMap() {
     const cv = $('mapCanvas'), x = cv.getContext('2d'), S = cv.width, H = SH.HALF, V = this.mapView(), P = (wx, wz) => [(wx - V.x0) / V.span * S, (wz - V.z0) / V.span * S], sc = S / V.span, seen = (wx, wz) => Explore.seen(wx, wz);
-    const src = (img) => { const k = img.width / (2 * H), sx0 = Math.max(0, (V.x0 + H) * k), sz0 = Math.max(0, (V.z0 + H) * k), sx1 = Math.min(img.width, (V.x0 + V.span + H) * k), sz1 = Math.min(img.height, (V.z0 + V.span + H) * k); if (sx1 <= sx0 || sz1 <= sz0) return; const [dx0, dz0] = P(sx0 / k - H, sz0 / k - H), [dx1, dz1] = P(sx1 / k - H, sz1 / k - H); x.drawImage(img, sx0, sz0, sx1 - sx0, sz1 - sz0, dx0, dz0, dx1 - dx0, dz1 - dz0); };
+    const XW = SH.XMIN, src = (img) => { const k = img.width / (H - XW), sx0 = Math.max(0, (V.x0 - XW) * k), sz0 = Math.max(0, (V.z0 + H) * k), sx1 = Math.min(img.width, (V.x0 + V.span - XW) * k), sz1 = Math.min(img.height, (V.z0 + V.span + H) * k); if (sx1 <= sx0 || sz1 <= sz0) return; const [dx0, dz0] = P(sx0 / k + XW, sz0 / k - H), [dx1, dz1] = P(sx1 / k + XW, sz1 / k - H); x.drawImage(img, sx0, sz0, sx1 - sx0, sz1 - sz0, dx0, dz0, dx1 - dx0, dz1 - dz0); };
     x.imageSmoothingEnabled = true; x.clearRect(0, 0, S, S); src(this.baseMap());
     // fog of war: only the places you have been show up
     src(Explore.fogCanvas());
@@ -108,16 +108,18 @@ const Social = {
 };
 /* fog of war: the map starts dark; every 4 m cell within 45 m of you is remembered (per server, character and world) */
 const Explore = {
-  N: 250, NZ: 500, cell: 4, R: 45, grid: null, key: '', dirty: false, saveT: 0, lastX: 1e9, lastZ: 1e9, fog: null, fogDirty: true,
+  N: 500, NZ: 500, cell: 4, R: 45, grid: null, key: '', dirty: false, saveT: 0, lastX: 1e9, lastZ: 1e9, fog: null, fogDirty: true,
   ensure() {
-    const key = `sunder.explore.${Net.url || ''}.${Net.name || ''}.${World.seed}`; if (this.grid && this.key === key) return; this.key = key; this.grid = new Uint8Array(this.N * this.NZ); this.fogDirty = true;
-    try { const b = localStorage.getItem(key); if (b) { const raw = atob(b); for (let i = 0; i < this.grid.length && (i >> 3) < raw.length; i++) this.grid[i] = (raw.charCodeAt(i >> 3) >> (i & 7)) & 1; } } catch (e) { }
+    const old = `sunder.explore.${Net.url || ''}.${Net.name || ''}.${World.seed}`, key = old + '.w2'; if (this.grid && this.key === key) return; this.key = key; this.grid = new Uint8Array(this.N * this.NZ); this.fogDirty = true;
+    try { const b = localStorage.getItem(key); if (b) { const raw = atob(b); for (let i = 0; i < this.grid.length && (i >> 3) < raw.length; i++) this.grid[i] = (raw.charCodeAt(i >> 3) >> (i & 7)) & 1; }
+      else { const o = localStorage.getItem(old); if (o) { const raw = atob(o), ON = 250; for (let i = 0; i < ON * this.NZ && (i >> 3) < raw.length; i++) if ((raw.charCodeAt(i >> 3) >> (i & 7)) & 1) this.grid[Math.floor(i / ON) * this.N + (i % ON) + (this.N - ON)] = 1; this.dirty = true; } }   // what you explored before the world grew west is carried over (the old map was the eastern half)
+    } catch (e) { }
     // the starter town is always known
     this.reveal(SH.TC.x, SH.TC.z, 60);
   },
-  idx(x, z) { const i = Math.floor((x + SH.HALF) / this.cell), j = Math.floor((z + SH.HALF) / this.cell); return i < 0 || j < 0 || i >= this.N || j >= this.NZ ? -1 : j * this.N + i; },
+  idx(x, z) { const i = Math.floor((x - SH.XMIN) / this.cell), j = Math.floor((z + SH.HALF) / this.cell); return i < 0 || j < 0 || i >= this.N || j >= this.NZ ? -1 : j * this.N + i; },
   seen(x, z) { this.ensure(); const k = this.idx(x, z); return k >= 0 && this.grid[k] === 1; },
-  reveal(x, z, R) { const c = this.cell, r = Math.ceil(R / c); const ci = Math.floor((x + SH.HALF) / c), cj = Math.floor((z + SH.HALF) / c);
+  reveal(x, z, R) { const c = this.cell, r = Math.ceil(R / c); const ci = Math.floor((x - SH.XMIN) / c), cj = Math.floor((z + SH.HALF) / c);
     for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) { if (i < 0 || j < 0 || i >= this.N || j >= this.NZ) continue; if ((i - ci) ** 2 + (j - cj) ** 2 > r * r) continue; const k = j * this.N + i; if (!this.grid[k]) { this.grid[k] = 1; this.dirty = true; this.fogDirty = true; } } },
   step(x, z) {
     if (World.seed == null || x > SH.DUN.x) return; this.ensure();

@@ -38,11 +38,12 @@ const World = {
       // the same ground picture read twice more at broad scales breaks up the repeat: big soft patches of lighter and darker turf
       this.groundMat.onBeforeCompile = sh => { sh.uniforms.gfxSnow = GFX.uSnow; sh.vertexShader = sh.vertexShader.replace('#include <common>', 'varying float vGfxY;\n#include <common>').replace('#include <begin_vertex>', '#include <begin_vertex>\n vGfxY = (modelMatrix * vec4(position, 1.0)).y;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', 'uniform float gfxSnow; varying float vGfxY;\n#include <common>').replace('#include <map_fragment>', '#include <map_fragment>\n float mac = texture2D(map, vUv * 0.113).g; float mac2 = texture2D(map, vUv * 0.031 + 0.37).g; diffuseColor.rgb *= (0.62 + 0.55 * mac) * (0.7 + 0.42 * mac2); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))) * vec3(1.05, 0.98, 0.8), 0.22);').replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.54, 0.62), 0.92 * smoothstep(0.42, 0.62, mac * 0.55 + mac2 * 0.3 + gfxSnow * 0.52) * step(0.01, gfxSnow) * smoothstep(' + (SH.WL + 0.12).toFixed(3) + ', ' + (SH.WL + 0.4).toFixed(3) + ', vGfxY));'); }; const tg = new THREE.ConeGeometry(0.05, 0.28, 3); tg.translate(0, 0.14, 0); this.tuftGeo = tg; }
     this.biomeCols = SH.BIOMES.map(b => [new THREE.Color(b.ground), new THREE.Color(b.ground2)]);
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(E * 2, E + SH.ZMAX + 34), new THREE.MeshStandardMaterial({ color: 0x2d5f7c, transparent: true, opacity: 0.74, roughness: 0.15, metalness: 0.05, depthWrite: false }));
-    water.rotation.x = -Math.PI / 2; water.position.z = (SH.ZMAX + 34 - E) / 2; water.position.y = SH.WL; water.renderOrder = 2; this.add(water); this.water = water;
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(E - SH.XMIN + 34, E + SH.ZMAX + 34), new THREE.MeshStandardMaterial({ color: 0x2d5f7c, transparent: true, opacity: 0.74, roughness: 0.15, metalness: 0.05, depthWrite: false }));
+    water.rotation.x = -Math.PI / 2; water.position.x = (E + SH.XMIN - 34) / 2; water.position.z = (SH.ZMAX + 34 - E) / 2; water.position.y = SH.WL; water.renderOrder = 2; this.add(water); this.water = water;
     // a dark forest on the mountains around the edge of the world
     { const tr = new THREE.CylinderGeometry(0.2, 0.28, 2, 6); tr.translate(0, 1, 0); const lf = new THREE.ConeGeometry(1.5, 4.2, 7); lf.translate(0, 3.6, 0);
-      const pts = []; const H = SH.HALF; for (let a = -H; a < H; a += 4.5) for (const off of [2, 9, 16]) { const o = off + rand(-1.5, 1.5); pts.push([a + rand(-1, 1), -H - o + 12], [-H - o + 12, a + rand(-1, 1)], [H + o - 12, a + rand(-1, 1)]); }
+      const pts = []; const H = SH.HALF, XW = SH.XMIN; for (let a = -H; a < H; a += 4.5) for (const off of [2, 9, 16]) { const o = off + rand(-1.5, 1.5); pts.push([a + rand(-1, 1), -H - o + 12], [XW - o + 12, a + rand(-1, 1)], [H + o - 12, a + rand(-1, 1)]); }
+      for (let a = XW; a < -H; a += 4.5) for (const off of [2, 9, 16]) pts.push([a + rand(-1, 1), -H - off - rand(-1.5, 1.5) + 12]);   // the north edge runs on over the western lands
       const m1 = new THREE.InstancedMesh(tr, mat(0x3a2a1c), pts.length), m2 = new THREE.InstancedMesh(lf, mat(0x223a22), pts.length); const M = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new V3();
       pts.forEach(([x, z], k) => { const s = rand(1, 1.6); sc.set(s, s, s); M.compose(new V3(x, GH(x, z), z), q, sc); m1.setMatrixAt(k, M); m2.setMatrixAt(k, M); });
       m1.frustumCulled = m2.frustumCulled = false; this.add(m1); this.add(m2); }
@@ -89,7 +90,7 @@ const World = {
   /* keep the ground built within ~130 m of you (fog hides the rest), a chunk a frame */
   stepChunks(px, pz) {
     if (this.seed == null || px > SH.DUN.x) return; const C = this.CH, ci = Math.floor(px / C), cj = Math.floor(pz / C), R = 4, H = SH.HALF + 34; let built = 0;
-    const want = []; for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) { if ((i + 1) * C < -H || i * C > H || (j + 1) * C < -H || j * C > SH.ZMAX + 34) continue; const d = Math.hypot((i + 0.5) * C - px, (j + 0.5) * C - pz); if (d < 130 && !this.chunks.has(i + ',' + j)) want.push([d, i, j]); }
+    const want = []; for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) { if ((i + 1) * C < SH.XMIN - 34 || i * C > H || (j + 1) * C < -H || j * C > SH.ZMAX + 34) continue; const d = Math.hypot((i + 0.5) * C - px, (j + 0.5) * C - pz); if (d < 130 && !this.chunks.has(i + ',' + j)) want.push([d, i, j]); }
     want.sort((a, b) => a[0] - b[0]); for (const [, i, j] of want) { if (built >= (this.chunks.size < 8 ? 40 : 1)) break; this.chunks.set(i + ',' + j, this.buildChunk(i, j)); built++; }
     for (const [k, ch] of this.chunks) if (Math.hypot((ch.ci + 0.5) * C - px, (ch.cj + 0.5) * C - pz) > 180) { this.dropChunk(ch); this.chunks.delete(k); }
   },
@@ -577,7 +578,7 @@ function predict(dt) {
   if (BT && Net.ride && c.state === 'active' && Net.you.st === 'active') {   // steering a boat: it only goes where the water is deep enough for its hull
     const v = SH.boatStep(Net.ride, { steer: Net.inp.steer, sail: Net.sail || 0, fw: Net.inp.fw, run: Net.inp.run }, dt, BT), ox = c.pos.x, oz = c.pos.z; c.vel.set(v[0], 0, v[1]); c.pos.x += v[0] * dt; c.pos.z += v[1] * dt;
     if (!SH.boatFits(BT, c.pos.x, c.pos.z, Net.ride.yaw)) { if (SH.boatFits(BT, c.pos.x, oz, Net.ride.yaw)) c.pos.z = oz; else if (SH.boatFits(BT, ox, c.pos.z, Net.ride.yaw)) c.pos.x = ox; else { c.pos.x = ox; c.pos.z = oz; } Net.ride.spd *= -0.25; }
-    c.pos.x = clamp(c.pos.x, -SH.HALF + 3, SH.HALF - 3); c.pos.z = clamp(c.pos.z, -SH.HALF + 3, SH.ZMAX - 3); const ny = SH.WL;
+    c.pos.x = clamp(c.pos.x, SH.XMIN + 3, SH.HALF - 3); c.pos.z = clamp(c.pos.z, -SH.HALF + 3, SH.ZMAX - 3); const ny = SH.WL;
     c.faceYaw = yaw; c.yaw += clamp(angWrap(yaw - c.yaw), -8 * dt, 8 * dt); Net.localY = ny; Net.localVy = 0; c.airY = 0; c.groundY = ny; Net.ground = ny; Net.swim = false; c.swimming = false; c.climbU = -1; c.rollU = -1;
     const h = mountE.c; h.pos.copy(c.pos); h.gy = ny; h.yaw = Net.ride.yaw; h.vel.copy(c.vel); c.mountC = h;
   } else if (BT && !Net.ride) {   // a passenger: sit in your seat and look around

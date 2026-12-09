@@ -100,7 +100,7 @@ function start(opts = {}) {
 
   /* ---------------- world setup / persistence ---------------- */
   function freshWorld(seed) {
-    W.seaV = 0; W.faeV = 0;
+    W.seaV = 0; W.faeV = 0; W.westV = 0; TRE = null;
     W.seed = seed; S.setTerrain(S.genTerrain(seed)); syncIsleFort(); terrainNav = null; const g = S.genWorld(seed); W.trees.clear(); W.rocks.clear(); W.items.clear(); grid.clear();
     W.nextId = Math.max(W.nextId, g.nextId);
     for (const t of g.trees) addTree(Object.assign(t, { st: 'stand' }));
@@ -114,6 +114,10 @@ function start(opts = {}) {
       const g = S.genSea(W.seed); for (const t of g.trees) { delete t.isle; addTree(Object.assign(t, { id: newId(), st: 'stand' })); } for (const r of g.rocks) { delete r.isle; addRock(Object.assign(r, { id: newId() })); }
       for (const it of g.items) spawnItem(it.type, it.x, 0.3, it.z, 0, 0, 0, null, true, true); for (const p of g.plants) { const q = { id: newId(), type: p.type, x: p.x, z: p.z, ripe: true, regrowAt: 0 }; W.plants.set(q.id, q); } CHI = null;
       W.rockGoal = (W.rockGoal || 0) + g.rocks.length; W.seaV = 1; log(`the southern sea: ${g.trees.length} trees, ${g.rocks.length} rocks and ${g.plants.length} plants on the islands`); }
+    if (!W.westV) {   // the western lands and the western sea's islands: trees, rocks, plants, loose branches and stones, added once (to older worlds too)
+      const g = S.genWest(W.seed); for (const t of g.trees) addTree(Object.assign(t, { id: newId(), st: 'stand' })); for (const r of g.rocks) addRock(Object.assign(r, { id: newId() }));
+      for (const it of g.items) spawnItem(it.type, it.x, 0.3, it.z, 0, 0, 0, null, true, true); for (const p of g.plants) { const q = { id: newId(), type: p.type, x: p.x, z: p.z, ripe: true, regrowAt: 0 }; W.plants.set(q.id, q); } CHI = null;
+      W.rockGoal = (W.rockGoal || 0) + g.rocks.length; W.westV = 1; log(`the western lands: ${g.trees.length} trees, ${g.rocks.length} rocks and ${g.plants.length} plants`); }
     addTownColliders(); setupPirateFort(); setupFae(); setupCrab(); W.pois = S.genPOIs(W.seed).map(p => Object.assign(p, { state: 'empty', bossId: 0, mobs: [], respawnAt: 0 }));
     for (const p of W.pois) { for (const t of [...W.trees.values()]) if (Math.hypot(t.x - p.x, t.z - p.z) < 9) W.trees.delete(t.id); for (const r of [...W.rocks.values()]) if (Math.hypot(r.x - p.x, r.z - p.z) < 6) W.rocks.delete(r.id); }
     // clear anything left inside the walls by older worlds
@@ -171,10 +175,10 @@ function start(opts = {}) {
     if (!savePath || (bg && saving)) return;
     try {
       const data = {
-        v: 1, tv: 2, seaV: W.seaV || 0, faeV: W.faeV || 0, nightN: W.nightN || 0, seasonOff: W.seasonOff || 0, seed: W.seed, time: W.time, dayLen: W.dayLen, nextId: W.nextId, rockGoal: W.rockGoal || 0, progress: W.progress || {}, accounts: W.accounts || {},
+        v: 1, tv: 2, seaV: W.seaV || 0, faeV: W.faeV || 0, westV: W.westV || 0, nightN: W.nightN || 0, seasonOff: W.seasonOff || 0, seed: W.seed, time: W.time, dayLen: W.dayLen, nextId: W.nextId, rockGoal: W.rockGoal || 0, progress: W.progress || {}, accounts: W.accounts || {},
         trees: [...W.trees.values()].map(t => ({ id: t.id, x: t.x, z: t.z, type: t.type, h: t.h, r: t.r, st: t.st, hp: t.hp, fallDir: t.fallDir, br: t.br, logs: t.logs, logHits: t.logHits, stumpHp: t.stumpHp, grow: t.grow ? { left: Math.max(0, t.grow.t0 + t.grow.dur - W.clock), dur: t.grow.dur, hMax: t.grow.hMax, rMax: t.grow.rMax, h0: t.grow.h0, r0: t.grow.r0 } : undefined })),
         rocks: [...W.rocks.values()].map(r => ({ id: r.id, x: r.x, z: r.z, s: r.s, rot: r.rot, hp: r.hp })),
-        items: [...W.items.values()].map(i => ({ wood: i.wood, id: i.id, type: i.type, x: i.x, y: i.y, z: i.z, ry: i.ry, inv: i.inv, owner: i.owner, ownerName: i.ownerName, ownerFlagged: i.ownerFlagged, ttl: i.exp ? Math.max(1, i.exp - W.clock) : undefined, left: i.type === 'bag' ? Math.max(1, (i.life || BAG_LIFE) - (W.clock - (i.born || 0))) : undefined, wreck: i.wreck, label: i.wreck ? i.label : undefined })),
+        items: [...W.items.values()].map(i => ({ wood: i.wood, id: i.id, type: i.type, x: i.x, y: i.y, z: i.z, ry: i.ry, inv: i.inv, owner: i.owner, ownerName: i.ownerName, ownerFlagged: i.ownerFlagged, ttl: i.exp ? Math.max(1, i.exp - W.clock) : undefined, left: i.type === 'bag' ? Math.max(1, (i.life || BAG_LIFE) - (W.clock - (i.born || 0))) : undefined, wreck: i.wreck, tre: i.tre, label: i.wreck || i.tre ? i.label : undefined })),
         plants: [...W.plants.values()].map(p => ({ id: p.id, type: p.type, x: p.x, z: p.z, ripe: p.ripe, regrowLeft: p.ripe ? 0 : Math.max(1, p.regrowAt - W.clock) })),
         structs: [...W.structs.values()].map(st => ({ way: st.way || undefined, bank: st.bank || undefined, lv: st.lv || undefined, ly: st.ly != null ? st.ly : undefined, user: st.user || undefined, ship: st.ship || undefined, lvl: st.ship ? st.lvl : undefined, lx: st.ship ? st.lx : undefined, lz: st.ship ? st.lz : undefined, lrot: st.ship ? st.lrot : undefined, bend: st.bend || undefined, frame: st.frame || undefined, steps: st.steps || undefined, ins: st.ins || undefined, guild: st.guild || undefined, id: st.id, type: st.type, x: st.x, z: st.z, rot: st.rot, built: st.built, have: st.have, fuel: st.fuel, slots: st.slots, owner: st.owner, assigned: st.assigned, orders: st.orders && st.orders.length ? st.orders : undefined, done: st.done && st.done.length ? st.done : undefined, log: st.log || undefined, town: !!st.town, eternal: !!st.eternal, slot: st.slot, open: !!st.open, y: st.y, fd: st.fd || undefined, pot: st.pot || undefined, crop: st.crop || undefined, g: st.g || undefined, wetT: st.wetT || undefined, settlers: st.settlers ? st.settlers.map(r => ({ name: r.name, job: r.job, bed: r.bed, app: r.app })) : undefined, inv: st.inv || undefined, perm: st.perm || undefined, arriveAt: st.arriveAt ? st.arriveAt - W.clock : undefined, hex: st.hex || undefined, builder: st.builder || undefined, stash: st.stash || undefined, pen: st.pen || undefined, off: st.off || undefined, shut: st.shut || undefined, bed: st.bed || undefined, hw: st.hw || undefined, hd: st.hd || undefined, style: st.style || undefined, rmat: st.rmat || undefined, ledger: st.ledger && st.ledger.length ? st.ledger : undefined, upLeft: st.upAt ? Math.max(1, st.upAt - W.clock) : undefined, hp: st.hp != null ? Math.round(st.hp) : undefined })),
         guilds: W.guilds, profiles: W.profiles, beds: W.beds, forts: Object.fromEntries(FORTS.map(F => { const T = W.forts[F.id]; return [F.id, { owner: T.owner, level: T.level, coffer: T.coffer, posts: [...W.structs.values()].filter(s => s.type === 'guard_post' && s.fort === F.id).map(s => ({ i: s.post, built: s.built, have: s.have, hp: s.hp })) }]; })),
@@ -200,9 +204,9 @@ function start(opts = {}) {
         freshWorld((Math.random() * 1e9) | 0); return true;
       }
       S.setTerrain(S.genTerrain(d.seed)); syncIsleFort(); terrainNav = null;
-      W.seed = d.seed; W.seaV = d.seaV || 0; W.faeV = d.faeV || 0; W.nightN = d.nightN || 0; W.seasonOff = d.seasonOff || 0; W.time = d.time; W.dayLen = d.dayLen || 1200; W.nextId = d.nextId; W.rockGoal = d.rockGoal || 0; W.profiles = d.profiles || {}; W.progress = d.progress || {}; W.accounts = d.accounts || {}; W.guilds = d.guilds || {}; GOF = null;
+      W.seed = d.seed; W.seaV = d.seaV || 0; W.faeV = d.faeV || 0; W.westV = d.westV || 0; W.nightN = d.nightN || 0; W.seasonOff = d.seasonOff || 0; W.time = d.time; W.dayLen = d.dayLen || 1200; W.nextId = d.nextId; W.rockGoal = d.rockGoal || 0; W.profiles = d.profiles || {}; W.progress = d.progress || {}; W.accounts = d.accounts || {}; W.guilds = d.guilds || {}; GOF = null;
       for (const t of d.trees) { if (t.grow) { t.grow.t0 = W.clock - (t.grow.dur - t.grow.left); delete t.grow.left; } addTree(t); if (t.grow) GROWING.add(t); } for (const r of d.rocks) addRock(r);
-      for (const i of d.items) { const it = spawnItem(i.type, i.x, i.y, i.z, 0, 0, 0, i.id, true, true); it.ry = i.ry || 0; if (i.wood) it.wood = i.wood; if (i.ttl) it.exp = W.clock + i.ttl; if (i.wreck) { it.wreck = i.wreck; it.label = i.label; it.y = i.y; } if (i.inv) { it.inv = i.inv; it.owner = i.owner; it.ownerName = i.ownerName; it.ownerFlagged = i.ownerFlagged; } if (i.type === 'bag') { it.life = BAG_LIFE; it.born = W.clock - (BAG_LIFE - Math.min(BAG_LIFE, i.left || BAG_LIFE)); } }
+      for (const i of d.items) { const it = spawnItem(i.type, i.x, i.y, i.z, 0, 0, 0, i.id, true, true); it.ry = i.ry || 0; if (i.wood) it.wood = i.wood; if (i.ttl) it.exp = W.clock + i.ttl; if (i.wreck) { it.wreck = i.wreck; it.label = i.label; it.y = i.y; } if (i.tre) { it.tre = i.tre; it.chest = true; it.label = i.label; } if (i.inv) { it.inv = i.inv; it.owner = i.owner; it.ownerName = i.ownerName; it.ownerFlagged = i.ownerFlagged; } if (i.type === 'bag') { it.life = BAG_LIFE; it.born = W.clock - (BAG_LIFE - Math.min(BAG_LIFE, i.left || BAG_LIFE)); if (it.tre) it.life = 1e9; } }
       if (d.plants) loadPlants(d.plants, true); else loadPlants(S.genWorld(W.seed).plants);
       if (d.structs) for (const st of d.structs) { if (st.arriveAt) st.arriveAt += W.clock; if (st.upLeft) { st.upAt = W.clock + st.upLeft; delete st.upLeft; } if (st.settlers) for (const r of st.settlers) r.id = 0; addStruct(st); }
       // windows built before shutters faced outward: turn any whose shutters sit on the floor side
@@ -1966,7 +1970,7 @@ function start(opts = {}) {
   function stepRocks() {
     if (!W.rockGoal || W.rockGoal < W.rocks.size) W.rockGoal = Math.max(W.rocks.size, 300); if (W.rocks.size >= W.rockGoal || W.clock < (W.rockAt || 0)) return; W.rockAt = W.clock + 8;
     for (let k = 0; k < 30; k++) {
-      const x = rand(-S.HALF + 8, S.HALF - 8), z = rand(-S.HALF + 8, S.HALF - 8), sl = S.slopeAt(x, z);
+      const x = rand(S.XMIN + 8, S.HALF - 8), z = rand(-S.HALF + 8, S.HALF - 8), sl = S.slopeAt(x, z);
       if (S.settlementAt(x, z, 5) || S.waterDepth(x, z) > -0.2 || (sl < 0.3 && Math.random() < 0.6) || sl > 1.6) continue;
       let busy = false; near(x, z, 3, o => { if (Math.hypot(o.x - x, o.z - z) < 2.5) busy = true; }); if (busy) continue;
       for (const c of W.chars.values()) if (Math.hypot(c.x - x, c.z - z) < 12) busy = true; if (busy) continue;
@@ -2169,10 +2173,19 @@ function start(opts = {}) {
     c.rad = SP.r * Math.max(0.5, k); c.maxHp = mh; c.hp = Math.max(1, Math.round(mh * Math.min(1, f))); c.name = c.petName || S.animalTitle(c.sp, c.sex, c.ag);
   }
   const grown = c => c.ag == null || c.ag >= 1;
-  function wildSpot(minD, farFromPlayers, SP) {
+  /* a dry spot on one of the plain islands (old sea or western sea), away from the island city and the three strange isles */
+  function isleSpot() {
+    const T = S.terrain(), L = ((T && T.isles) || []).filter(I => I.kind === 'land' || I.kind === 'isle').concat((T && T.wisles) || []); if (!L.length) return null;
+    for (let k = 0; k < 30; k++) { const I = pick(L), a = rand(0, 6.28), d = Math.sqrt(Math.random()) * I.r * 0.95, x = I.x + Math.cos(a) * d, z = I.z + Math.sin(a) * d; if (S.terrainH(x, z) > S.WL + 0.6 && !S.settlementAt(x, z, 40) && freeAt(x, z) !== null) return { x, z, I }; }
+    return null;
+  }
+  const regionOf = c => c.z > HALF + 30 ? 'isle' : c.x < -HALF ? 'west' : 'main';
+  const ISLE_WILD = { rabbit: 30, chicken: 16, deer: 18, boar: 14, fox: 8, goat: 12 };   // what lives on the islands
+  function wildSpot(minD, farFromPlayers, SP, region) {
     for (let k = 0; k < (SP && SP.biomes ? 120 : 40); k++) {
-      const x = rand(-HALF + 5, HALF - 5), z = rand(-HALF + 5, HALF - 5); if (Math.hypot(x - S.TC.x, z - S.TC.z) < minD || S.settlementAt(x, z, 10)) continue;
-      if (SP && SP.biomes && !SP.biomes.includes(S.BIOMES[S.biomeAt(x, z)].id)) continue; if (SP && SP.minTier && S.tierAt(x, z) < SP.minTier) continue;
+      let x, z; if (region === 'isle') { const q = isleSpot(); if (!q) continue; x = q.x; z = q.z; } else { x = region === 'west' ? rand(S.XMIN + 5, -HALF - 5) : rand(-HALF + 5, HALF - 5); z = rand(-HALF + 5, HALF - 5); }
+      if (Math.hypot(x - S.TC.x, z - S.TC.z) < minD || S.settlementAt(x, z, 10)) continue;
+      if (region !== 'isle' && SP && SP.biomes && !SP.biomes.includes(S.BIOMES[S.biomeAt(x, z)].id)) continue; if (SP && SP.minTier && S.tierAt(x, z) < SP.minTier) continue;
       if (farFromPlayers && [...W.chars.values()].some(c => c.kind === 'player' && Math.hypot(c.x - x, c.z - z) < 28)) continue;
       if (freeAt(x, z) === null) continue; let near2 = false; for (const st of W.structs.values()) if (Math.hypot(st.x - x, st.z - z) < 12) { near2 = true; break; } if (near2) continue;
       return { x, z };
@@ -2180,14 +2193,17 @@ function start(opts = {}) {
     return null;
   }
   function wildlifePopulate(initial) {
-    const cnt = {}; for (const c of W.chars.values()) if (c.sp && !c.owner && c.alive) cnt[c.sp] = (cnt[c.sp] || 0) + 1;
+    // the mainland, the western lands and the islands each keep their own numbers
+    for (const region of ['main', 'west', 'isle']) {
+    const cnt = {}; for (const c of W.chars.values()) if (c.sp && !c.owner && c.alive && regionOf(c) === region) cnt[c.sp] = (cnt[c.sp] || 0) + 1;
     for (const sp in SPECIES) {
-      const SP = SPECIES[sp]; let guard = 0;
-      while ((cnt[sp] || 0) < SP.wild && guard++ < (initial ? SP.wild + 10 : 20)) {
-        const p = wildSpot(sp === 'lion' ? 200 : 34, !initial, SP); if (!p) break;
-        const n = Math.min(SP.herd, SP.wild - (cnt[sp] || 0)); for (let i = 0; i < n; i++) { const q = { x: p.x + rand(-2.5, 2.5), z: p.z + rand(-2.5, 2.5) }; if (freeAt(q.x, q.z) === null) continue; spawnAnimal(sp, q.x, q.z, null, i > 0 && S.BREED[sp] && Math.random() < 0.3 ? { ag: rand(0.15, 0.6) } : null); cnt[sp] = (cnt[sp] || 0) + 1; }
+      const SP = SPECIES[sp], want = region === 'isle' ? (ISLE_WILD[sp] || 0) : (SP.wild || 0); let guard = 0;
+      while ((cnt[sp] || 0) < want && guard++ < (initial ? want + 10 : 20)) {
+        const p = wildSpot(sp === 'lion' ? 200 : 34, !initial, SP, region); if (!p) break;
+        const n = Math.min(region === 'isle' ? Math.min(2, SP.herd) : SP.herd, want - (cnt[sp] || 0)); for (let i = 0; i < n; i++) { const q = { x: p.x + rand(-2.5, 2.5), z: p.z + rand(-2.5, 2.5) }; if (freeAt(q.x, q.z) === null) continue; spawnAnimal(sp, q.x, q.z, null, i > 0 && S.BREED[sp] && Math.random() < 0.3 ? { ag: rand(0.15, 0.6) } : null); cnt[sp] = (cnt[sp] || 0) + 1; }
         if (!initial) break;
       }
+    }
     }
   }
   const HORSE_CALM = 40;
@@ -2425,18 +2441,18 @@ function start(opts = {}) {
   }
 
   /* ---------------- navigation grid, line of sight, A* ---------------- */
-  const NAV = { cell: 0.5, n: Math.ceil(HALF * 2 / 0.5), blocked: null, dirty: true, lastBuild: -9, budget: 0 };
-  const NN = NAV.n * NAV.n; const navG = new Float32Array(NN), navF = new Float32Array(NN), navFrom = new Int32Array(NN), navGen = new Uint32Array(NN), navClosed = new Uint32Array(NN); let navStamp = 0;
-  const navIdx = (x, z) => { const i = Math.floor((x + HALF) / NAV.cell), j = Math.floor((z + HALF) / NAV.cell); return (i < 0 || j < 0 || i >= NAV.n || j >= NAV.n) ? -1 : j * NAV.n + i; };
-  const navX = i => (i % NAV.n + 0.5) * NAV.cell - HALF, navZ = i => (Math.floor(i / NAV.n) + 0.5) * NAV.cell - HALF;
-  function navMarkCircle(x, z, r) { const B = NAV.blocked, c = NAV.cell, i0 = Math.floor((x - r + HALF) / c), i1 = Math.floor((x + r + HALF) / c), j0 = Math.floor((z - r + HALF) / c), j1 = Math.floor((z + r + HALF) / c); for (let j = Math.max(0, j0); j <= Math.min(NAV.n - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(NAV.n - 1, i1); i++) { const cx = (i + 0.5) * c - HALF, cz = (j + 0.5) * c - HALF; if ((cx - x) ** 2 + (cz - z) ** 2 <= r * r) B[j * NAV.n + i] = 1; } }
-  function navMarkBox(b, pad) { const B = NAV.blocked, c = NAV.cell; for (let j = Math.max(0, Math.floor((b.z0 - pad + HALF) / c)); j <= Math.min(NAV.n - 1, Math.floor((b.z1 + pad + HALF) / c)); j++) for (let i = Math.max(0, Math.floor((b.x0 - pad + HALF) / c)); i <= Math.min(NAV.n - 1, Math.floor((b.x1 + pad + HALF) / c)); i++) { const cx = (i + 0.5) * c - HALF, cz = (j + 0.5) * c - HALF; if (cx >= b.x0 - pad && cx <= b.x1 + pad && cz >= b.z0 - pad && cz <= b.z1 + pad) B[j * NAV.n + i] = 1; } }
+  const NAV = { cell: 0.5, x0: S.XMIN, n: Math.ceil((HALF - S.XMIN) / 0.5), nz: Math.ceil(HALF * 2 / 0.5), blocked: null, dirty: true, lastBuild: -9, budget: 0 };   // the land north of the coast, from the far west edge to the east edge; n is the width in cells (and the row stride), nz the depth
+  const NN = NAV.n * NAV.nz; const navG = new Float32Array(NN), navF = new Float32Array(NN), navFrom = new Int32Array(NN), navGen = new Uint32Array(NN), navClosed = new Uint8Array(NN); let navStamp = 0;
+  const navIdx = (x, z) => { const i = Math.floor((x - NAV.x0) / NAV.cell), j = Math.floor((z + HALF) / NAV.cell); return (i < 0 || j < 0 || i >= NAV.n || j >= NAV.nz) ? -1 : j * NAV.n + i; };
+  const navX = i => (i % NAV.n + 0.5) * NAV.cell + NAV.x0, navZ = i => (Math.floor(i / NAV.n) + 0.5) * NAV.cell - HALF;
+  function navMarkCircle(x, z, r) { const B = NAV.blocked, c = NAV.cell, i0 = Math.floor((x - r - NAV.x0) / c), i1 = Math.floor((x + r - NAV.x0) / c), j0 = Math.floor((z - r + HALF) / c), j1 = Math.floor((z + r + HALF) / c); for (let j = Math.max(0, j0); j <= Math.min(NAV.nz - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(NAV.n - 1, i1); i++) { const cx = (i + 0.5) * c + NAV.x0, cz = (j + 0.5) * c - HALF; if ((cx - x) ** 2 + (cz - z) ** 2 <= r * r) B[j * NAV.n + i] = 1; } }
+  function navMarkBox(b, pad) { const B = NAV.blocked, c = NAV.cell; for (let j = Math.max(0, Math.floor((b.z0 - pad + HALF) / c)); j <= Math.min(NAV.nz - 1, Math.floor((b.z1 + pad + HALF) / c)); j++) for (let i = Math.max(0, Math.floor((b.x0 - pad - NAV.x0) / c)); i <= Math.min(NAV.n - 1, Math.floor((b.x1 + pad - NAV.x0) / c)); i++) { const cx = (i + 0.5) * c + NAV.x0, cz = (j + 0.5) * c - HALF; if (cx >= b.x0 - pad && cx <= b.x1 + pad && cz >= b.z0 - pad && cz <= b.z1 + pad) B[j * NAV.n + i] = 1; } }
   let terrainNav = null;
   function navTerrain() {
-    const T = new Uint8Array(NN), n = NAV.n, c = NAV.cell;
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = (i + 0.5) * c - HALF, z = (j + 0.5) * c - HALF; if (S.waterDepth(x, z) > 0.95 || S.slopeAt(x, z) > S.MAX_SLOPE * 0.85) T[j * n + i] = 1; }
+    const T = new Uint8Array(NN), n = NAV.n, nz = NAV.nz, c = NAV.cell, X0 = NAV.x0;
+    for (let j = 0; j < nz; j++) for (let i = 0; i < n; i++) { const x = (i + 0.5) * c + X0, z = (j + 0.5) * c - HALF; if (S.waterDepth(x, z) > 0.95 || S.slopeAt(x, z) > S.MAX_SLOPE * 0.85) T[j * n + i] = 1; }
     // grow cliffs by a cell so paths keep a body's width away from their edges
-    const G = new Uint8Array(T); for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) { const k = j * n + i; if (T[k] || S.waterDepth((i + 0.5) * c - HALF, (j + 0.5) * c - HALF) > 0.95) continue; if (T[k - 1] || T[k + 1] || T[k - n] || T[k + n]) { const x = (i + 0.5) * c - HALF, z = (j + 0.5) * c - HALF; if (S.slopeAt(x, z) > 0.45) G[k] = 1; } }
+    const G = new Uint8Array(T); for (let j = 1; j < nz - 1; j++) for (let i = 1; i < n - 1; i++) { const k = j * n + i; if (T[k] || S.waterDepth((i + 0.5) * c + X0, (j + 0.5) * c - HALF) > 0.95) continue; if (T[k - 1] || T[k + 1] || T[k - n] || T[k + n]) { const x = (i + 0.5) * c + X0, z = (j + 0.5) * c - HALF; if (S.slopeAt(x, z) > 0.45) G[k] = 1; } }
     return G;
   }
   function navBuild() {
@@ -2446,14 +2462,14 @@ function start(opts = {}) {
     for (const t of W.trees.values()) navMarkCircle(t.x, t.z, t.r + 0.32);
     for (const r of W.rocks.values()) navMarkCircle(r.x, r.z, r.s * 0.85 + 0.32);
     for (const st of W.structs.values()) if (st.built) { if (st.boxes) { for (const b of st.boxes) if (!b.door && !b.high && b.kind !== 'floor' && b.kind !== 'bed') navMarkBox(b, 0.3); } else navMarkCircle(st.x, st.z, st.r + 0.3); }
-    for (let i = 0; i < NAV.n; i++) { NAV.blocked[i] = NAV.blocked[(NAV.n - 1) * NAV.n + i] = NAV.blocked[i * NAV.n] = NAV.blocked[i * NAV.n + NAV.n - 1] = 1; }
+    for (let i = 0; i < NAV.n; i++) NAV.blocked[i] = NAV.blocked[(NAV.nz - 1) * NAV.n + i] = 1; for (let j = 0; j < NAV.nz; j++) NAV.blocked[j * NAV.n] = NAV.blocked[j * NAV.n + NAV.n - 1] = 1;
     NAV.dirty = false; NAV.lastBuild = W.clock;
   }
   /* small changes (a boulder broken, a wall built) only redo the nav grid around them, a few at a time */
   NAV.regions = [];
   function navDirty(x, z, r) { if (NAV.regions.length > 40) { NAV.dirty = true; return; } NAV.regions.push([x - r - 1, z - r - 1, x + r + 1, z + r + 1]); }
   function navRegion(x0, z0, x1, z1) {
-    const c = NAV.cell, n = NAV.n, B = NAV.blocked, T = terrainNav; const i0 = Math.max(1, Math.floor((x0 + HALF) / c)), i1 = Math.min(n - 2, Math.floor((x1 + HALF) / c)), j0 = Math.max(1, Math.floor((z0 + HALF) / c)), j1 = Math.min(n - 2, Math.floor((z1 + HALF) / c));
+    const c = NAV.cell, n = NAV.n, B = NAV.blocked, T = terrainNav; const i0 = Math.max(1, Math.floor((x0 - NAV.x0) / c)), i1 = Math.min(n - 2, Math.floor((x1 - NAV.x0) / c)), j0 = Math.max(1, Math.floor((z0 + HALF) / c)), j1 = Math.min(NAV.nz - 2, Math.floor((z1 + HALF) / c));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) B[j * n + i] = T[j * n + i];
     const seen = new Set();
     near((x0 + x1) / 2, (z0 + z1) / 2, Math.max(x1 - x0, z1 - z0) / 2 + 4, o => { if (seen.has(o)) return; seen.add(o);
@@ -2472,7 +2488,7 @@ function start(opts = {}) {
     const n = Math.ceil(d / 0.25); for (let k = 1; k < n; k++) { const t = k / n; if (t * d < 0.35 || (1 - t) * d < 0.35) continue; if (blockedAt(ax + dx * t, az + dz * t)) return false; }
     return true;
   }
-  function nearestFree(idx) { const n = NAV.n, ci = idx % n, cj = Math.floor(idx / n); for (let r = 1; r < 8; r++) for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) { if (i < 0 || j < 0 || i >= n || j >= n) continue; const k = j * n + i; if (!NAV.blocked[k]) return k; } return -1; }
+  function nearestFree(idx) { const n = NAV.n, ci = idx % n, cj = Math.floor(idx / n); for (let r = 1; r < 8; r++) for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) { if (i < 0 || j < 0 || i >= n || j >= NAV.nz) continue; const k = j * n + i; if (!NAV.blocked[k]) return k; } return -1; }
   const heap = { a: [], push(i) { const a = this.a; a.push(i); let k = a.length - 1; while (k > 0) { const p = (k - 1) >> 1; if (navF[a[p]] <= navF[a[k]]) break; [a[p], a[k]] = [a[k], a[p]]; k = p; } }, pop() { const a = this.a; const top = a[0], last = a.pop(); if (a.length) { a[0] = last; let k = 0; for (;;) { const l = 2 * k + 1, r = l + 1; let m = k; if (l < a.length && navF[a[l]] < navF[a[m]]) m = l; if (r < a.length && navF[a[r]] < navF[a[m]]) m = r; if (m === k) break; [a[m], a[k]] = [a[k], a[m]]; k = m; } } return top; } };
   function findPath(ax, az, bx, bz) {
     if (ax > S.DUN.x || bx > S.DUN.x) return dunPath(ax, az, bx, bz);
@@ -2481,16 +2497,16 @@ function start(opts = {}) {
     if (NAV.blocked[s]) s = nearestFree(s); if (NAV.blocked[g]) g = nearestFree(g); if (s < 0 || g < 0) return null;
     const n = NAV.n, B = NAV.blocked, gx = g % n, gz = Math.floor(g / n); navStamp++; heap.a.length = 0;
     const h = i => { const dx = Math.abs(i % n - gx), dz = Math.abs(Math.floor(i / n) - gz); return Math.max(dx, dz) + 0.414 * Math.min(dx, dz); };
-    navGen[s] = navStamp; navG[s] = 0; navF[s] = h(s); navFrom[s] = -1; heap.push(s); let exp = 0;
+    navGen[s] = navStamp; navClosed[s] = 0; navG[s] = 0; navF[s] = h(s); navFrom[s] = -1; heap.push(s); let exp = 0;
     while (heap.a.length && exp < 5000) {
-      const cur = heap.pop(); if (navClosed[cur] === navStamp) continue; navClosed[cur] = navStamp; exp++;
+      const cur = heap.pop(); if (navClosed[cur]) continue; navClosed[cur] = 1; exp++;
       if (cur === g) { const pts = []; let k = g; while (k !== -1) { pts.push([navX(k), navZ(k)]); k = navFrom[k]; } pts.reverse(); pts[pts.length - 1] = [bx, bz]; return pts; }
       const ci = cur % n, cj = Math.floor(cur / n);
       for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
-        if (!di && !dj) continue; const ni = ci + di, nj = cj + dj; if (ni < 0 || nj < 0 || ni >= n || nj >= n) continue; const k = nj * n + ni; if (B[k]) continue;
+        if (!di && !dj) continue; const ni = ci + di, nj = cj + dj; if (ni < 0 || nj < 0 || ni >= n || nj >= NAV.nz) continue; const k = nj * n + ni; if (B[k]) continue;
         if (di && dj && (B[cj * n + ni] || B[nj * n + ci])) continue;
         const ng = navG[cur] + (di && dj ? 1.414 : 1); if (navGen[k] === navStamp && ng >= navG[k]) continue;
-        navGen[k] = navStamp; navG[k] = ng; navF[k] = ng + h(k); navFrom[k] = cur; heap.push(k);
+        if (navGen[k] !== navStamp) navClosed[k] = 0; navGen[k] = navStamp; navG[k] = ng; navF[k] = ng + h(k); navFrom[k] = cur; heap.push(k);
       }
     }
     return null;
@@ -2515,7 +2531,7 @@ function start(opts = {}) {
       if (dx * nx + dz * nz < 0.2) { let px = -nz, pz = nx; if (px * dx + pz * dz < 0) { px = -px; pz = -pz; } ax += px * w * 2; az += pz * w * 2; } ax += nx * w; az += nz * w;
     });
     for (const o of charsNear(c.x, c.z, 1)) { if (o === c || o.state !== 'active') continue; const ox = c.x - o.x, oz = c.z - o.z, d2 = ox * ox + oz * oz; if (d2 < 0.81 && d2 > 1e-4) { const d = Math.sqrt(d2); ax += ox / d * (0.9 - d) * 1.4; az += oz / d * (0.9 - d) * 1.4; } }
-    const m = HALF - 3; if (c.x > S.DUN.x) { /* dungeon walls hold them in */ } else if (c.x > m) ax -= c.x - m; if (c.x < -m) ax += -m - c.x; if (c.z > S.ZMAX - 3) az -= c.z - (S.ZMAX - 3); if (c.z < -m) az += -m - c.z;
+    const m = HALF - 3; if (c.x > S.DUN.x) { /* dungeon walls hold them in */ } else if (c.x > m) ax -= c.x - m; if (c.x < S.XMIN + 3) ax += S.XMIN + 3 - c.x; if (c.z > S.ZMAX - 3) az -= c.z - (S.ZMAX - 3); if (c.z < -m) az += -m - c.z;
     const l = Math.hypot(ax, az) || 1; speed *= (c.spd || 1) * (c.slowUntil > W.clock ? 1 - (c.slowK || 0.4) : 1); c.dx = ax / l * speed; c.dz = az / l * speed;
   }
   /* the dead that walk at night: each kind has its own body, speed, hitting power and tricks */
@@ -2745,7 +2761,7 @@ function start(opts = {}) {
   function companionDied(t) { const own = playerNamed(t.companion); if (own) own.msg(`${t.name}, your companion, has died.`, 'bad'); }
   function saveCompanions(name) { const L = companionsOf(name); if (W.profiles[name]) W.profiles[name].companions = L.map(m => ({ name: m.name, app: m.app })); for (const m of L) removeChar(m); }
   // bandit groups roam the wilds and come back elsewhere after they are wiped out
-  const BANDS = 16; const bands = [];
+  const BANDS = 44; const bands = [];   // 16 on the mainland, 16 in the western lands, 12 on the islands
   /* night zombies: they claw out of the ground near people in the dark, never in firelight or by town, and burn away at dawn */
   // night spawns: fewer and further out than before; a lit fire is a safe camp (nothing rises within fireR of it, and nobody standing near one gets hunted)
   const Z = { perPlayer: 3, max: 36, near: [22, 32], lightR: 14, fireR: 32, fireSafe: 26, townR: 55, chance: 0.2 };
@@ -2857,12 +2873,31 @@ function start(opts = {}) {
   function scaleMob(m) { if (!m || m.x > S.DUN.x) return m; const t = S.tierAt(m.x, m.z), k = TIER_K[t] || 1; m.tier = t; m.maxHp = m.hp = Math.round(m.maxHp * k); m.dmgMul = (m.dmgMul || 1) * (0.6 + 0.4 * k); return m; }
   function stepBands() {
     for (let i = 0; i < BANDS; i++) {
-      const b = bands[i] || (bands[i] = { ids: [], respawnAt: W.clock + i * 30 }); const alive = b.ids.filter(id => { const m = W.chars.get(id); return m && m.alive; });
+      const b = bands[i] || (bands[i] = { ids: [], respawnAt: W.clock + (i % 16) * 30 }); const alive = b.ids.filter(id => { const m = W.chars.get(id); return m && m.alive; });
       if (alive.length) continue; if (b.ids.length) { b.ids = []; b.respawnAt = W.clock + 300; } if (W.clock < b.respawnAt) continue;
-      let spot = null; for (let k = 0; k < 40 && !spot; k++) { const x = rand(-HALF + 15, HALF - 15), z = rand(-HALF + 15, HALF - 15); if (S.danger(x, z) < 0.1 || S.settlementAt(x, z, 30) || freeAt(x, z) === null) continue; let ok = true; for (const c of W.chars.values()) if (c.kind === 'player' && Math.hypot(c.x - x, c.z - z) < 45) ok = false; for (const p of W.pois || []) if (Math.hypot(p.x - x, p.z - z) < 30) ok = false; for (const st of W.structs.values()) if (st.type === 'town_banner' && Math.hypot(st.x - x, st.z - z) < 40) ok = false; if (ok) spot = { x, z }; }
+      let spot = null; for (let k = 0; k < 40 && !spot; k++) { let x, z; if (i >= 32) { const q = isleSpot(); if (!q) continue; x = q.x; z = q.z; } else { x = i >= 16 ? rand(S.XMIN + 15, -HALF - 5) : rand(-HALF + 15, HALF - 15); z = rand(-HALF + 15, HALF - 15); } if (S.danger(x, z) < 0.1 || S.settlementAt(x, z, 30) || freeAt(x, z) === null) continue; let ok = true; for (const c of W.chars.values()) if (c.kind === 'player' && Math.hypot(c.x - x, c.z - z) < 45) ok = false; for (const p of W.pois || []) if (Math.hypot(p.x - x, p.z - z) < 30) ok = false; for (const st of W.structs.values()) if (st.type === 'town_banner' && Math.hypot(st.x - x, st.z - z) < 40) ok = false; if (ok) spot = { x, z }; }
       if (!spot) { b.respawnAt = W.clock + 20; continue; }
       const route = []; for (let k = 0; k < 4; k++) { const p = spawnPoint(spot.x + rand(-22, 22), spot.z + rand(-22, 22), 0, 3); route.push([p.x, p.z]); }
       const F = foesAt(spot.x, spot.z), nb = 3 + Math.min(3, S.tierAt(spot.x, spot.z) - 1 + randi(0, 1)); for (let q = 0; q < nb; q++) { const kind = pick(F); const p = spawnPoint(spot.x, spot.z, 1, 4); const m = scaleMob(spawnNpc(kind, p.x, p.z, { post: [spot.x, spot.z, 0], route })); m.ai.range = 15; m.ai.leash = 45; b.ids.push(m.id); }
+    }
+  }
+
+  /* ---------------- treasure: old chests on the islands and in the western lands; an emptied one is found again somewhere else on its spot half an hour later ---------------- */
+  let TRE = null;
+  function treasureLoot(t) {
+    const metal = [['copper_ore', 'iron_ore'], ['iron_ore', 'tin_ore'], ['iron_ore', 'titanium_ore'], ['steel_bar', 'titanium_bar', 'mythril_ore'], ['mythril_bar', 'darksteel_bar', 'star_ore']][Math.min(5, t) - 1], mt = pick(metal);
+    const loot = [{ id: 'gold_coin', n: randi(12, 28) * t }, { id: 'silver_coin', n: randi(10, 30) * t }, { id: mt, n: /_bar$/.test(mt) ? 1 : randi(2, 4) + t }];
+    if (Math.random() < 0.6) loot.push({ id: 'essence_i' + Math.min(5, t), n: randi(1, 2) }); if (Math.random() < 0.35) loot.push({ id: 'essence_c' + Math.min(5, t), n: 1 });
+    if (Math.random() < 0.4) loot.push({ id: 'powder_satchel', n: randi(3, 8) }, { id: 'iron_ball', n: randi(4, 10) }); if (Math.random() < 0.12) loot.push({ id: pick(['cutlass', 'flintlock_pistol']), n: 1 });
+    return loot.filter(q => ITEMS[q.id]);
+  }
+  function stepTreasure() {
+    if (!TRE) { TRE = S.genTreasure(W.seed).map(q => ({ q, id: 0, at: 0 })); for (const it of W.items.values()) if (it.tre != null && TRE[it.tre - 1]) TRE[it.tre - 1].id = it.id; }
+    for (const t of TRE) {
+      if (t.id) { if (W.items.has(t.id)) continue; t.id = 0; t.at = W.clock + 1800; continue; }
+      if (W.clock < t.at) continue; let seen = false; for (const c of W.chars.values()) if (c.kind === 'player' && Math.hypot(c.x - t.q.x, c.z - t.q.z) < 45) { seen = true; break; } if (seen && t.at) continue;
+      const ch = spawnItem('bag', t.q.x, 0.3, t.q.z, 0, 0, 0, null, true); ch.inv = treasureLoot(t.q.tier); ch.chest = true; ch.tre = t.q.k + 1; ch.label = t.q.isle ? 'Castaway\'s Chest' : 'Forgotten Chest'; ch.life = 1e9; ch.ownerName = ''; ch.owner = ''; ch.ry = rand(0, 6.28);
+      W.events = W.events.filter(e => !(e.k === 'item' && e.i.id === ch.id)); ev({ k: 'item', i: itemOut(ch) }); t.id = ch.id;
     }
   }
 
@@ -2952,7 +2987,8 @@ function start(opts = {}) {
   const BIOME_FOES = {
     meadow: ['goblin_cutter', 'goblin_cutter', 'poacher'], plains: ['goblin_cutter', 'poacher', 'bandit', 'archer'], forest: ['brigand', 'bandit', 'archer', 'poacher'],
     swamp: ['mire_spear', 'mire_spear', 'bog_shaman', 'lizard_skirmisher'], taiga: ['rime_raider', 'trog_brute', 'brigand'], snow: ['rime_raider', 'rime_raider', 'trog_brute'],
-    badlands: ['orc_marauder', 'orc_marauder', 'lizard_skirmisher'], ash: ['ash_cultist', 'ash_knight', 'ash_cultist']
+    badlands: ['orc_marauder', 'orc_marauder', 'lizard_skirmisher'], ash: ['ash_cultist', 'ash_knight', 'ash_cultist'],
+    isle: ['pirate', 'pirate', 'pirate_gunner', 'poacher', 'lizard_skirmisher']   // castaways and marooned pirates
   };
   const foesAt = (x, z) => BIOME_FOES[S.BIOMES[S.biomeAt(x, z)].id] || BIOME_FOES.plains;
   const TIER_POOL = { 1: ['bandit', 'bandit', 'archer'], 2: ['bandit', 'archer', 'mage'], 3: ['bandit', 'archer', 'mage', 'knight'], 4: ['archer', 'mage', 'knight', 'knight'], 5: ['knight', 'knight', 'mage', 'archer'] };
@@ -4045,6 +4081,7 @@ function start(opts = {}) {
       case 'regrow': {
         const g = S.genWorld(W.seed); for (const t of W.trees.values()) t.dead = true; W.trees.clear(); W.rocks.clear(); grid.clear();
         for (const t of g.trees) addTree(Object.assign(t, { st: 'stand' })); for (const r of g.rocks) addRock(r);
+        for (const g2 of [S.genSea(W.seed), S.genWest(W.seed)]) { for (const t of g2.trees) { delete t.isle; addTree(Object.assign(t, { id: newId(), st: 'stand' })); } for (const r of g2.rocks) { delete r.isle; addRock(Object.assign(r, { id: newId() })); } }
         for (const st of W.structs.values()) gridAdd(st); addTownColliders(); NAV.dirty = true; NAV.lastBuild = -9;
         for (const p of W.plants.values()) { p.ripe = true; }
         for (const cl2 of clients) send(cl2, { t: 'world', trees: [...W.trees.values()].map(treeOut), rocks: [...W.rocks.values()].map(rockOut), plants: [...W.plants.values()].map(plantOut) });
@@ -4288,7 +4325,7 @@ function start(opts = {}) {
     } }
     pmark('sep'); stepTrees(dt); stepItems(dt); stepStructs(dt); stepWagons(); stepProjectiles(dt); stepFish(dt); stepCritters(dt); if (tickN % 30 === 11) stepWeather(); stepLines(dt); stepSea(dt); pirateGuns(dt); stepSwallowed(dt); if (tickN % 150 === 77) stepFaeWild(); pmark('world');
     if (tickN % 30 === 0) { stepPlants(); stepRocks(); stepFarms(1); stepBagLogs(); stepPens(1); }
-    pmark('p30'); if (tickN % 60 === 1) { townPopulate(); stepSettlements(); if (tickN % 150 === 1) stepSigns(); stepPOIs(); stepPeddler(); stepBands(); stepZombies(); stepBlood(); stepRaces(); stepDungeons(); }
+    pmark('p30'); if (tickN % 60 === 1) { townPopulate(); stepSettlements(); if (tickN % 150 === 1) stepSigns(); stepPOIs(); stepTreasure(); stepPeddler(); stepBands(); stepZombies(); stepBlood(); stepRaces(); stepDungeons(); }
     pmark('p60'); if (tickN % 30 === 7) stepForts(1);
     if (tickN % 150 === 11) stepTowers();
     if (tickN % 30 === 17) stepBurning();

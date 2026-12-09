@@ -6,11 +6,11 @@ const Sea = {
   mesh: null, tex: null, step: 1.6, on: true,
   build() { try { this.build0(); } catch (e) { console.warn('water: falling back to simple', e); this.mesh = null; this.on = false; if (World.water) World.water.visible = true; } },
   build0() {
-    const E = 534, W = Math.ceil(E * 2 / 2), H = Math.ceil((E + SH.ZMAX + 34) / 2), data = new Uint8Array(W * H * 4);
-    for (let j = 0; j < H; j++) { const z = -E + j * 2 + 1; for (let i = 0; i < W; i++) { const x = -E + i * 2 + 1, d = SH.waterDepth(x, z), k = (j * W + i) * 4; data[k] = Math.max(0, Math.min(255, Math.round(d / 12.75 * 255))); data[k + 1] = Math.round(SH.waveSwell(x, z, d) / 1.25 * 255); data[k + 2] = 0; data[k + 3] = 255; } }
+    const E = 534, X0 = SH.XMIN - 34, W = Math.ceil((E - X0) / 2), H = Math.ceil((E + SH.ZMAX + 34) / 2), data = new Uint8Array(W * H * 4);
+    for (let j = 0; j < H; j++) { const z = -E + j * 2 + 1; for (let i = 0; i < W; i++) { const x = X0 + i * 2 + 1, d = SH.waterDepth(x, z), k = (j * W + i) * 4; data[k] = Math.max(0, Math.min(255, Math.round(d / 12.75 * 255))); data[k + 1] = Math.round(SH.waveSwell(x, z, d) / 1.25 * 255); data[k + 2] = 0; data[k + 3] = 255; } }
     if (this.tex) this.tex.dispose(); this.tex = new THREE.DataTexture(data, W, H, THREE.RGBAFormat); this.tex.magFilter = THREE.LinearFilter; this.tex.minFilter = THREE.LinearFilter; this.tex.generateMipmaps = false; this.tex.needsUpdate = true;
     const Wv = SH.WAVES.list, u = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
-      uDepth: { value: null }, uRect: { value: new THREE.Vector4(-E, -E, 1 / (W * 2), 1 / (H * 2)) }, uTime: { value: 0 }, uBase: { value: SH.WAVES.base },
+      uDepth: { value: null }, uRect: { value: new THREE.Vector4(X0, -E, 1 / (W * 2), 1 / (H * 2)) }, uTime: { value: 0 }, uBase: { value: SH.WAVES.base },
       uW: { value: Wv.map(w => new THREE.Vector4(w.dx, w.dz, w.k, w.a)) }, uWP: { value: Wv.map(w => new THREE.Vector2(w.w, w.p)) },
       uShallow: { value: new THREE.Color(0x18a8b4) }, uDeep: { value: new THREE.Color(0x08244a) }, uSky: { value: new THREE.Color(0x9ab8d0) },
       uSunDir: { value: new THREE.Vector3(0.3, 0.8, 0.2) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uAmb: { value: new THREE.Color(0.6, 0.65, 0.7) }, uNight: { value: 0 }, uDive: { value: 0 }, uChop: { value: 0 }, uRain: { value: 0 }, uSteep: { value: 0.35 }

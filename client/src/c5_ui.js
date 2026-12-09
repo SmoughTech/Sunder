@@ -285,23 +285,43 @@ dollScene.add(new THREE.HemisphereLight(0xfff4e0, 0x403020, 0.9));
 { const disc = new THREE.Mesh(new THREE.CircleGeometry(0.75, 40), new THREE.MeshStandardMaterial({ color: 0x2a241c, roughness: 1 })); disc.rotation.x = -Math.PI / 2; dollScene.add(disc); }
 const dollCam = new THREE.PerspectiveCamera(28, DOLL_W / DOLL_H, 0.1, 30);
 const iconScene = new THREE.Scene(); iconScene.environment = dollScene.environment;
-iconScene.add(new THREE.HemisphereLight(0xfff4e0, 0x403020, 1.0)); { const dl = new THREE.DirectionalLight(0xffffff, 1.2); dl.position.set(2, 3, 4); iconScene.add(dl); }
+iconScene.add(new THREE.HemisphereLight(0xfff4e0, 0x403020, 0.85)); { const dl = new THREE.DirectionalLight(0xfff2dc, 1.25); dl.position.set(2, 3, 4); iconScene.add(dl); const rim = new THREE.DirectionalLight(0x9ab8ff, 0.9); rim.position.set(-3, 2.5, -4); iconScene.add(rim); const fill = new THREE.DirectionalLight(0xffd0a0, 0.35); fill.position.set(-3, -1, 2); iconScene.add(fill); }
 const iconCam = new THREE.PerspectiveCamera(30, 1, 0.01, 30);
 const ICONS = {};
+/* the picture of a thing in your pack: its own model, posed to show its best side, lit with a key, a fill and a cool rim, framed tight,
+   then set on a soft shadow (and a glow in its own colour when it has one: jewellery by tier, wands, potions) */
+const ICON_PX = 128, iconCv = document.createElement('canvas'); iconCv.width = iconCv.height = ICON_PX;
 function makeIcon(id) {
-  const d = ITEMS[id] || {}; const model = buildItemModel(id);
-  if (d.slot === 'main') model.rotation.z = -Math.PI / 4;
-  if (d.slot === 'off') model.rotation.set(0, -0.4, 0);
-  if (id === 'branch' || id === 'log' || id.startsWith('log_')) model.rotation.set(0.4, 0.5, 0.3);
-  iconScene.add(model); model.updateMatrixWorld(true);
-  const b = new THREE.Box3().setFromObject(model); const c = b.getCenter(new V3()); const s = b.getSize(new V3()); const r = Math.max(s.x, s.y, s.z) * 0.5 + 0.01;
-  const dist = r / Math.tan(THREE.MathUtils.degToRad(15)) * 1.05;
-  const dir = d.slot === 'main' || d.slot === 'off' ? new V3(0, 0.15, 1) : new V3(0.35, 0.45, 1);
-  iconCam.position.copy(c).addScaledVector(dir.normalize(), dist); iconCam.lookAt(c);
-  dollRenderer.setSize(80, 80, false); dollRenderer.render(iconScene, iconCam);
-  const url = dollRenderer.domElement.toDataURL(); iconScene.remove(model); dollRenderer.setSize(DOLL_W * 2, DOLL_H * 2, false);
+  const d = ITEMS[id] || {}; const model = buildItemModel(id), pose = new THREE.Group(); pose.add(model);
+  const vis = o => { let p = o; while (p) { if (!p.visible) return false; p = p.parent; } return true; };
+  const bounds = () => { pose.updateMatrixWorld(true); const b = new THREE.Box3(), t = new THREE.Box3(); pose.traverse(o => { if (!o.isMesh || !vis(o) || (o.material && o.material.visible === false) || !o.geometry) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); t.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); if (isFinite(t.min.x) && t.getSize(_ic2).length() < 20) b.union(t); }); if (b.isEmpty()) b.setFromObject(pose); return b; };
+  const jewel = id.startsWith('ring_') || id.startsWith('neck_'), hand = d.slot === 'main' || d.slot === 'off';
+  let dir = new V3(0.35, 0.45, 1);
+  if (id.startsWith('neck_')) { model.rotation.x = 1.25; dir.set(0.1, 0.1, 1); }
+  else if (id.startsWith('ring_')) { model.rotation.set(0.25, -0.6, 0); dir.set(0, 0.25, 1); }
+  else if (hand) {   // held things: look square at their two longest sides, and lay long ones corner to corner
+    const s0 = bounds().getSize(new V3()), mn = Math.min(s0.x, s0.y, s0.z);
+    if (mn === s0.x && s0.x < s0.z * 0.8) model.rotation.y = Math.PI / 2; else if (mn === s0.y && s0.y < s0.z * 0.8) model.rotation.x = Math.PI / 2;
+    const s1 = bounds().getSize(new V3()), long = Math.max(s1.x, s1.y) / Math.max(0.001, Math.min(s1.x, s1.y));
+    const flat = mn === s0.y && s0.y < s0.z * 0.8; if (flat) pose.rotation.z = Math.PI * 0.75; else if (long > 1.7) pose.rotation.z = s1.x > s1.y ? Math.PI / 4 : -Math.PI / 4;
+    dir.set(d.slot === 'off' && long <= 1.7 ? -0.35 : 0.22, 0.2, 1);
+  } else if (id === 'branch' || id === 'log' || id.startsWith('log_')) model.rotation.set(0.4, 0.5, 0.3);
+  else if (d.slot === 'hands') { pose.updateMatrixWorld(true); pose.traverse(o => { if (o.isMesh && o.getWorldPosition(_ic2).x < -0.02) o.visible = false; }); dir.set(-0.5, 0.3, 1); }   // one glove, shown large, not a far-apart pair
+  iconScene.add(pose); const b = bounds(), c = b.getCenter(new V3()); dir.normalize();
+  iconCam.position.copy(c).addScaledVector(dir, 5); iconCam.lookAt(c); iconCam.updateMatrixWorld(true);
+  const rt = _ic1.setFromMatrixColumn(iconCam.matrixWorld, 0), up = _ic3.setFromMatrixColumn(iconCam.matrixWorld, 1); let r = 0.01, dep = 0;
+  for (let i = 0; i < 8; i++) { _ic2.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).sub(c); r = Math.max(r, Math.abs(_ic2.dot(rt)), Math.abs(_ic2.dot(up))); dep = Math.max(dep, _ic2.dot(dir)); }
+  iconCam.position.copy(c).addScaledVector(dir, r / Math.tan(THREE.MathUtils.degToRad(15)) * 1.14 + dep); iconCam.lookAt(c);
+  dollRenderer.setSize(ICON_PX, ICON_PX, false); dollRenderer.render(iconScene, iconCam);
+  const x = iconCv.getContext('2d'); x.clearRect(0, 0, ICON_PX, ICON_PX);
+  const glow = jewel && d.ring ? SHARED.RING_TIERS[d.ring.tier].col : d.color || (id.startsWith('potion_') || id.startsWith('essence_') ? 0x8090c0 : 0);
+  if (glow) { const gc = '#' + new THREE.Color().setHex(glow).getHexString(), gg = x.createRadialGradient(64, 64, 4, 64, 64, 62); gg.addColorStop(0, gc + (jewel ? '66' : '40')); gg.addColorStop(0.6, gc + '18'); gg.addColorStop(1, gc + '00'); x.fillStyle = gg; x.fillRect(0, 0, ICON_PX, ICON_PX); }
+  { const sg = x.createRadialGradient(64, 108, 2, 64, 108, 46); sg.addColorStop(0, 'rgba(0,0,0,0.42)'); sg.addColorStop(1, 'rgba(0,0,0,0)'); x.save(); x.translate(0, 108); x.scale(1, 0.32); x.translate(0, -108); x.fillStyle = sg; x.fillRect(0, 40, ICON_PX, 140); x.restore(); }   // a soft shadow to sit on
+  x.save(); x.shadowColor = 'rgba(0,0,0,0.75)'; x.shadowBlur = 7; x.shadowOffsetY = 3; x.drawImage(dollRenderer.domElement, 0, 0, ICON_PX, ICON_PX); x.restore();
+  const url = iconCv.toDataURL(); iconScene.remove(pose); dollRenderer.setSize(DOLL_W * 2, DOLL_H * 2, false);
   ICONS[id] = url; return url;
 }
+const _ic1 = new V3(), _ic2 = new V3(), _ic3 = new V3();
 const icon = id => ICONS[id] || makeIcon(id);
 let dollChar = null;
 function refreshDoll() {
@@ -642,7 +662,7 @@ const UI = {
     const d = y.equip.main ? ITEMS[y.equip.main] : null; $('wicon').src = d ? icon(d.id) : ''; $('wicon').style.visibility = d ? 'visible' : 'hidden';
     $('wname').textContent = d ? d.name : 'Bare hands';
     $('whint').textContent = !d ? 'Punch, kick, carry. Craft in your inventory (I).' : y.equip.main === 'stone_axe' ? 'LMB chop trees, branches and logs' : y.equip.main === 'stone_pick' ? 'LMB break boulders into stones' : d.wtype === 'bow' ? 'Hold LMB to draw, release to shoot' : d.wtype === 'xbow' ? 'LMB to fire · reloads automatically' : d.wtype === 'wand' ? (d.desc || 'LMB to cast') : d.rod ? 'Hold LMB to cast · click when the float goes under · hold to reel, let go when it runs' : 'LMB attack (hold to charge) · RMB block · Q feint';
-    { const wd = y.equip.main && SH.WEAPONS[y.equip.main]; if (wd && (wd.ranged === 'bow' || wd.ranged === 'xbow' || wd.ranged === 'gun')) { const kind = wd.ranged; let n = 0; for (const q of y.inv) if (q && SH.AMMO[q.id] && SH.AMMO[q.id].for === kind) n += q.n; const sel = y.ammoSel && y.ammoSel[kind]; const sn = sel ? y.inv.reduce((a, q) => a + (q && q.id === sel ? q.n : 0), 0) : 0; $('whint').textContent += ` · ${kind === 'bow' ? 'arrows' : kind === 'gun' ? 'iron balls' : 'bolts'}: ${n}${n ? '' : ' (craft some!)'}${sel && sn ? ` · shooting ${ITEMS[sel] ? ITEMS[sel].name : sel}s (B to switch)` : kind !== 'gun' && n ? ' · B picks ammo' : ''}${kind === 'bow' ? ' · hold to draw fully, holding drains stamina' : ''}`; } }
+    { const wd = y.equip.main && SH.WEAPONS[y.equip.main]; if (wd && (wd.ranged === 'bow' || wd.ranged === 'xbow' || wd.ranged === 'gun')) { const kind = wd.ranged; let n = 0; for (const q of y.inv) if (q && SH.AMMO[q.id] && SH.AMMO[q.id].for === kind) n += q.n; const sel = y.ammoSel && y.ammoSel[kind]; const sn = sel ? y.inv.reduce((a, q) => a + (q && q.id === sel ? q.n : 0), 0) : 0; $('whint').textContent += ` · ${kind === 'bow' ? 'arrows' : kind === 'gun' ? 'shot' : 'bolts'}: ${n}${n ? '' : ' (craft some!)'}${kind === 'gun' ? ` · powder: ${y.inv.reduce((a, q) => a + (q && q.id === 'powder_satchel' ? q.n : 0), 0)}` : ''}${sel && sn ? ` · shooting ${ITEMS[sel] ? ITEMS[sel].name : sel}s (B to switch)` : n ? ' · B picks ammo' : ''}${kind === 'bow' ? ' · hold to draw fully, holding drains stamina' : ''}`; } }
     if (this.craftOpen) this.renderCraft();
     if (G.invOpen) refreshDoll();
   }

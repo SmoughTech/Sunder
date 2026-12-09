@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 64;
+  const PROTOCOL = 65;
   const INV_SIZE = 24;
   const HALF = 500;           // the mainland is 1000 x 1000 m
   const SEA = 1000, ZMAX = HALF + SEA;   // the southern sea runs from the mainland's south coast (z = 500) to z = 1500
@@ -309,7 +309,7 @@
     cauldron: { name: 'Cauldron', stack: 1, kind: 'res' },
     sand: { name: 'Sand', stack: 30, kind: 'res' }, jar: { name: 'Glass Jar', stack: 10, kind: 'res' }, firefly_lamp: { name: 'Firefly Lamp', stack: 10, kind: 'res' },
     iron_rod: { name: 'Iron Rod', stack: 40, kind: 'res' },
-    flintlock_pistol: { name: 'Flintlock Pistol', slot: 'main', stack: 1, kind: 'tool' }, flintlock_rifle: { name: 'Flintlock Rifle', slot: 'main', stack: 1, kind: 'tool' }, iron_ball: { name: 'Iron Ball', stack: 60, kind: 'ammo' },
+    flintlock_pistol: { name: 'Flintlock Pistol', slot: 'main', stack: 1, kind: 'tool' }, flintlock_rifle: { name: 'Flintlock Rifle', slot: 'main', stack: 1, kind: 'tool' }, iron_ball: { name: 'Iron Shot', stack: 60, kind: 'ammo' }, stone_shot: { name: 'Stone Shot', stack: 60, kind: 'ammo' }, silver_shot: { name: 'Silver Shot', stack: 60, kind: 'ammo' }, powder_satchel: { name: 'Gunpowder Satchel', stack: 40, kind: 'ammo' },
     undead_essence: { name: 'Undead Essence', stack: 50, kind: 'res' },
     essence_c1: { name: 'Corporeal Essence I', stack: 20, kind: 'res', tier: 1 }, essence_c2: { name: 'Corporeal Essence II', stack: 20, kind: 'res', tier: 2 }, essence_c3: { name: 'Corporeal Essence III', stack: 20, kind: 'res', tier: 3 }, essence_c4: { name: 'Corporeal Essence IV', stack: 20, kind: 'res', tier: 4 }, essence_c5: { name: 'Corporeal Essence V', stack: 20, kind: 'res', tier: 5 },
     essence_i1: { name: 'Incorporeal Essence I', stack: 20, kind: 'res', tier: 1 }, essence_i2: { name: 'Incorporeal Essence II', stack: 20, kind: 'res', tier: 2 }, essence_i3: { name: 'Incorporeal Essence III', stack: 20, kind: 'res', tier: 3 }, essence_i4: { name: 'Incorporeal Essence IV', stack: 20, kind: 'res', tier: 4 }, essence_i5: { name: 'Incorporeal Essence V', stack: 20, kind: 'res', tier: 5 },
@@ -488,7 +488,10 @@
     { id: 'bolt_crude', name: 'Crude Bolts ×10', needs: { branch: 4, stone: 2 }, out: 10, desc: 'Crossbow ammo. Flies wild.' },
     { id: 'bolt_feather', name: 'Fletched Bolts ×10', needs: { branch: 4, stone: 2, feather: 5 }, out: 10, desc: 'Crossbow ammo. Accurate.' },
     { id: 'bolt_iron', name: 'Iron Bolts ×10', needs: { iron_rod: 3, feather: 5 }, out: 10, desc: 'Crossbow ammo. Accurate and hits hard.' },
-    { id: 'iron_ball', name: 'Iron Balls ×8', needs: { iron_bar: 1 }, out: 8, station: 'anvil', desc: 'Shot for flintlock pistols and rifles.' },
+    { id: 'stone_shot', name: 'Stone Shot ×8', needs: { stone: 2 }, out: 8, desc: 'Chipped pebbles for a flintlock. Cheap, light and wild: less damage, poor aim.' },
+    { id: 'iron_ball', name: 'Iron Shot ×8', needs: { iron_bar: 1 }, out: 8, station: 'anvil', desc: 'Round iron shot for flintlock pistols and rifles. The standard load.' },
+    { id: 'silver_shot', name: 'Silver Shot ×8', needs: { silver_coin: 6 }, out: 8, station: 'anvil', desc: 'Dense, true-flying shot cast from silver coin. Hits harder than iron.' },
+    { id: 'powder_satchel', name: 'Gunpowder Satchels ×6', needs: { charcoal: 2, flint: 1, fiber: 2 }, out: 6, station: 'table', desc: 'Small cloth satchels of black powder. A flintlock burns one with every shot, along with the shot itself.' },
     { id: 'flintlock_pistol', name: 'Flintlock Pistol', needs: { iron_bar: 3, plank: 1 }, station: 'anvil', desc: 'One loud, heavy shot, then a long reload.' },
     { id: 'flintlock_rifle', name: 'Flintlock Rifle', needs: { iron_bar: 5, plank: 2 }, station: 'anvil', desc: 'Very accurate and deadly at range. A very long reload.' },
     { id: 'iron_rod', name: 'Iron Rods ×4', needs: { iron_bar: 1 }, out: 4, station: 'anvil', desc: 'Drawn iron for arrow and bolt shafts.' },
@@ -671,7 +674,7 @@
   const AMMO = {
     arrow_fire: { for: 'bow', dmg: 0.8, spread: 0.012, rank: 0, keep: 0, fire: 1 }, bolt_fire: { for: 'xbow', dmg: 0.85, spread: 0.01, rank: 0, keep: 0, fire: 1 },
     arrow_iron: { for: 'bow', dmg: 1.3, spread: 0.004, rank: 3, keep: 0.85 }, arrow_feather: { for: 'bow', dmg: 1.0, spread: 0.007, rank: 2, keep: 0.7 }, arrow_crude: { for: 'bow', dmg: 0.7, spread: 0.075, rank: 1, keep: 0.55 },
-    bolt_iron: { for: 'xbow', dmg: 1.3, spread: 0.003, rank: 3, keep: 0.85 }, iron_ball: { for: 'gun', dmg: 1, spread: 0, rank: 1 }, bolt_feather: { for: 'xbow', dmg: 1.0, spread: 0.006, rank: 2, keep: 0.7 }, bolt_crude: { for: 'xbow', dmg: 0.7, spread: 0.06, rank: 1, keep: 0.55 }
+    bolt_iron: { for: 'xbow', dmg: 1.3, spread: 0.003, rank: 3, keep: 0.85 }, iron_ball: { for: 'gun', dmg: 1, spread: 0, rank: 2 }, stone_shot: { for: 'gun', dmg: 0.62, spread: 0.035, rank: 1 }, silver_shot: { for: 'gun', dmg: 1.22, spread: 0, rank: 3 }, bolt_feather: { for: 'xbow', dmg: 1.0, spread: 0.006, rank: 2, keep: 0.7 }, bolt_crude: { for: 'xbow', dmg: 0.7, spread: 0.06, rank: 1, keep: 0.55 }
   };
   /* labor: how long a recipe takes to work at its station (seconds of one worker); anvil work grows with the iron in it */
   const workOf = r => r.work != null ? r.work : r.station === 'anvil' ? 5 + 3 * Object.entries(r.needs || {}).filter(([k]) => k.endsWith('_bar')).reduce((a, [, n]) => a + n, 0) : r.station === 'table' && ITEMS[r.id] && (ITEMS[r.id].slot === 'main' || ITEMS[r.id].slot === 'off') ? 6 : 0;

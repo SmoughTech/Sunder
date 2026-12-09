@@ -70,6 +70,8 @@ const Fish = {
         g.position.set(f.x, f.y + f.len * 0.12 + hy, f.z); const flip = f.hop >= 0 ? f.side * Math.PI / 2 + (f.hop / 0.34) * Math.PI * f.side : f.side * Math.PI / 2;
         g.rotation.set(Math.sin(t * 18 + f.ph) * 0.15, f.h, flip, 'YXZ'); f.tail.rotation.y = Math.sin(t * 22 + f.ph) * 0.7; continue;
       }
+      if (f.st === 1 && f.y > SH.WL + 0.03) {   // on the line but out of the water: dragged over the ground on its side, slapping its tail
+        for (const m of f.mats) m.opacity = 1; g.position.set(f.x, f.y + 0.04 + Math.abs(Math.sin(t * 11 + f.ph)) * 0.04, f.z); g.rotation.set(Math.sin(t * 15 + f.ph) * 0.12, f.h, Math.PI / 2 * (f.ph % 2 < 1 ? 1 : -1), 'YXZ'); f.tail.rotation.y = Math.sin(t * 24 + f.ph) * 0.7; continue; }
       if (f.st === 1) {   // fighting on a line: at the surface, rolling and thrashing
         g.position.set(f.x, SH.WL - 0.04 + Math.abs(Math.sin(t * 9 + f.ph)) * 0.05 + Sea.h(f.x, f.z), f.z); g.rotation.set(Math.sin(t * 7) * 0.3, f.h + Math.sin(t * 13 + f.ph) * 0.35, Math.sin(t * 11 + f.ph) * 0.6, 'YXZ'); f.tail.rotation.y = Math.sin(t * 26) * 0.8;
         if (Math.random() < dt * 3) FXS.spawn(new V3(f.x, SH.WL + 0.03, f.z), rand(-0.8, 0.8), rand(0.8, 2), rand(-0.8, 0.8), 0xcfe8f4, rand(0.3, 0.5), 6); continue;
@@ -83,7 +85,7 @@ const Fish = {
       if (ln.fly && ln.fly.t < ln.fly.dur) {   // the float in flight, from the rod tip in an arc to where it lands
         ln.fly.t += dt; if (!ln.fly.from) ln.fly.from = T.clone(); const u = Math.min(1, ln.fly.t / ln.fly.dur), d = Math.hypot(ln.fly.tx - ln.fly.from.x, ln.fly.tz - ln.fly.from.z);
         P.set(ln.fly.from.x + (ln.fly.tx - ln.fly.from.x) * u, ln.fly.from.y + (SH.WL - ln.fly.from.y) * u + Math.sin(u * Math.PI) * (0.8 + d * 0.12), ln.fly.from.z + (ln.fly.tz - ln.fly.from.z) * u); sag = 0;
-      } else if (ln.st === 3) { const f = this.map.get(ln.fish); P.set(f ? f.g.position.x : ln.x, SH.WL + 0.02, f ? f.g.position.z : ln.z); sag = 0.15 * (1 - Math.min(1, ln.ten * 1.6)); }
+      } else if (ln.st === 3) { const f = this.map.get(ln.fish); P.set(f ? f.g.position.x : ln.x, f ? Math.max(SH.WL + 0.02, f.g.position.y + 0.03) : SH.WL + 0.02, f ? f.g.position.z : ln.z); sag = 0.15 * (1 - Math.min(1, ln.ten * 1.6)); }
       else { ln.nib = Math.max(0, ln.nib - dt); const dip = ln.bite ? -0.09 - Math.abs(Math.sin(t * 20)) * 0.04 : ln.nib > 0 ? -Math.sin(ln.nib / 0.3 * Math.PI) * 0.06 : Math.sin(t * 2.2 + ln.cid) * 0.012; P.set(ln.x, SH.WL + dip, ln.z); sag = 0.35; }
       if (ln.st !== 0 || !(ln.fly && ln.fly.t < ln.fly.dur)) P.y += Sea.h(P.x, P.z); ln.bob.visible = ln.st !== 3; ln.bob.position.copy(P); if (ln.bite) ln.bob.rotation.z = Math.sin(t * 25) * 0.4; else ln.bob.rotation.z = 0;
       const d = T.distanceTo(P), arr = ln.geo.attributes.position.array; M.lerpVectors(T, P, 0.5); M.y -= sag * Math.min(2.5, d * 0.12) * (ln.st === 3 ? 1 : 1);

@@ -399,7 +399,10 @@ for (let t = 1; t <= 5; t++) { const R = ['I', 'II', 'III', 'IV', 'V'][t - 1];
   defItem('essence_c' + t, { name: 'Corporeal Essence ' + R, slot: null, cat: 'Essence', desc: `A warm, heavy drop of life force, tier ${R}. Creatures leave these when they die; tougher ones leave higher tiers. Combine with an Incorporeal Essence ${R} to make a Portal Key ${R}.` });
   defItem('essence_i' + t, { name: 'Incorporeal Essence ' + R, slot: null, cat: 'Essence', desc: `A cold wisp that slips between your fingers, tier ${R}. Only the dead that walk at night leave these. Combine with a Corporeal Essence ${R} to make a Portal Key ${R}.` });
   defItem('portal_key_' + t, { name: 'Portal Key ' + R, slot: null, cat: 'Key', desc: `Double-click it out in the wild to tear open a portal to a tier ${R} dungeon. The portal stays open for 3 minutes so friends can follow.` }); }
-defItem('iron_ball', { name: 'Iron Ball', slot: null, cat: 'Ammo', desc: 'Shot for flintlocks. Forge 8 from an iron bar at an anvil.' });
+defItem('iron_ball', { name: 'Iron Shot', slot: null, cat: 'Ammo', desc: 'Round iron shot for flintlocks. Forge 8 from an iron bar at an anvil. Every shot also burns a gunpowder satchel.' });
+defItem('stone_shot', { name: 'Stone Shot', slot: null, cat: 'Ammo', desc: 'Chipped pebbles for a flintlock: 2 stones make 8 by hand. Weak and wild. Every shot also burns a gunpowder satchel.' });
+defItem('silver_shot', { name: 'Silver Shot', slot: null, cat: 'Ammo', desc: 'Dense shot cast from silver coin at an anvil. Hits harder than iron. Every shot also burns a gunpowder satchel.' });
+defItem('powder_satchel', { name: 'Gunpowder Satchel', slot: null, cat: 'Ammo', desc: 'Black powder in a cloth satchel. A flintlock burns one with every shot. 2 charcoal, 1 flint and 2 fiber make 6 at a crafting table.' });
 // wands
 defItem('wand_fire', { name: 'Wand of Fire', slot: 'main', cat: 'Wand', wtype: 'wand', spell: 'fire', cd: 1.0, color: 0xff6a1a, desc: 'Fireballs that explode and burn.' });
 defItem('wand_frost', { name: 'Frost Wand', slot: 'main', cat: 'Wand', wtype: 'wand', spell: 'frost', cd: 0.45, color: 0x8fe3ff, desc: 'Ice shards freeze targets. Hit frozen people to shatter them.' });
@@ -559,6 +562,52 @@ function metalVis(vis, col) {
   const out = Object.assign({}, vis); if (vis.paint) { out.paint = {}; for (const k in vis.paint) out.paint[k] = re(vis.paint[k]); } if (vis.adds) out.adds = vis.adds.map(a => a.c != null ? Object.assign({}, a, { c: re(a.c) }) : a); return out;
 }
 /* ores, metals and the tools forged from each metal */
+/* ---------- armour art pass: layers on top of the painted body, so a set reads as something worn: plates over mail over cloth,
+   rolled edges, straps and flares. Each list is added to the piece's own shapes. (torso: hips at 0, neck near 0.55; limbs run from the joint along +y.) ---------- */
+{ const more = (id, L) => { const d = ITEMS[id]; if (!d) return; d.vis = d.vis || {}; d.vis.adds = (d.vis.adds || []).concat(L); };
+  const T = (d, pp, c, r) => ({ seg: 'torso', s: 'box', d, p: pp, c, r }), TC = (d, pp, c) => ({ seg: 'torso', s: 'cyl', d, p: pp, c });
+  const A = (seg, s2, d, pp, c, r) => ({ seg, s: s2, d, p: pp, c, r }), H = (s2, d, pp, c, r) => ({ seg: 'head', s: s2, d, p: pp, c, r });
+  const ST = MET(STEEL), DS = MET(DSTEEL), GD = MET(GOLD), LE2 = 0x5a3c22, STRAP = 0x2e2015, PAD = 0x7a6a50;
+  // --- leather: a padded jerkin with a hard chest piece, shoulder caps, bracers, a skirt of flaps
+  more('jerkin', [T([0.392, 0.21, 0.236], [0, 0.4, 0], LE2), T([0.3, 0.16, 0.012], [0, 0.4, 0.122], DLEATHER), T([0.02, 0.2, 0.014], [0, 0.4, 0.13], STRAP),
+    T([0.345, 0.13, 0.222], [0, 0.03, 0], DLEATHER), T([0.14, 0.15, 0.02], [0.095, -0.03, 0.112], LE2, [0.12, 0, 0]), T([0.14, 0.15, 0.02], [-0.095, -0.03, 0.112], LE2, [0.12, 0, 0]), T([0.14, 0.15, 0.02], [0.095, -0.03, -0.112], LE2, [-0.12, 0, 0]), T([0.14, 0.15, 0.02], [-0.095, -0.03, -0.112], LE2, [-0.12, 0, 0]),
+    TC([0.1, 0.125, 0.05, 10], [0, 0.555, 0], DLEATHER), T([0.05, 0.52, 0.245], [0, 0.34, 0], STRAP, [0, 0, 0.62]),
+    A('uArm', 'box', [0.14, 0.1, 0.14], [0, 0.035, 0], DLEATHER), A('uArm', 'box', [0.125, 0.05, 0.125], [0, 0.105, 0], LE2), A('fArm', 'box', [0.096, 0.13, 0.096], [0, 0.12, 0], DLEATHER), A('fArm', 'box', [0.1, 0.02, 0.1], [0, 0.07, 0], STRAP), A('fArm', 'box', [0.1, 0.02, 0.1], [0, 0.17, 0], STRAP)]);
+  // --- chainmail: a hauberk with a mail skirt, a padded collar, a leather harness and steel spaulders
+  more('chainmail', [TC([0.17, 0.215, 0.24, 12], [0, -0.07, 0], CHAIN), TC([0.215, 0.222, 0.025, 12], [0, -0.19, 0], DS), TC([0.105, 0.15, 0.07, 10], [0, 0.55, 0], PAD),
+    T([0.375, 0.2, 0.232], [0, 0.42, 0], CHAIN), T([0.052, 0.54, 0.25], [0, 0.34, 0], STRAP, [0, 0, 0.6]), T([0.052, 0.54, 0.25], [0, 0.34, 0], STRAP, [0, 0, -0.6]), T([0.07, 0.07, 0.02], [0, 0.36, 0.128], DS),
+    A('uArm', 'sph', [0.092, 9], [0, 0.02, 0], DS), A('uArm', 'box', [0.14, 0.06, 0.14], [0, 0.09, 0], CHAIN), A('uArm', 'box', [0.125, 0.03, 0.125], [0, 0.2, 0], DS), A('fArm', 'box', [0.094, 0.11, 0.094], [0, 0.13, 0], DLEATHER)]);
+  // --- plate: a breastplate with a keel, a gorget, great pauldrons in lames, couters, a fauld and hanging tassets
+  more('plate', [T([0.05, 0.24, 0.03], [0, 0.42, 0.125], ST), TC([0.115, 0.15, 0.075, 10], [0, 0.56, 0], DS), TC([0.125, 0.125, 0.02, 10], [0, 0.6, 0], ST),
+    T([0.405, 0.03, 0.252], [0, 0.3, 0], DS), T([0.36, 0.07, 0.24], [0, 0.0, 0], ST), T([0.37, 0.07, 0.245], [0, -0.06, 0], DS),
+    T([0.15, 0.2, 0.03], [0.1, -0.13, 0.115], ST, [0.16, 0, 0]), T([0.15, 0.2, 0.03], [-0.1, -0.13, 0.115], ST, [0.16, 0, 0]), T([0.3, 0.15, 0.03], [0, -0.11, -0.108], DS, [-0.05, 0, 0]),
+    T([0.2, 0.16, 0.05], [0, 0.44, -0.125], DS),
+    A('uArm', 'sph', [0.118, 10], [0, 0.025, 0], ST), A('uArm', 'cyl', [0.1, 0.112, 0.05, 10], [0, 0.095, 0], DS), A('uArm', 'cyl', [0.09, 0.1, 0.05, 10], [0, 0.14, 0], ST), A('uArm', 'box', [0.12, 0.09, 0.12], [0, 0.215, 0], DS),
+    A('fArm', 'sph', [0.066, 8], [0, 0.0, -0.012], ST), A('fArm', 'box', [0.108, 0.035, 0.108], [0, 0.045, 0], ST)]);
+  // --- legs
+  more('pants_leather', [A('thigh', 'box', [0.14, 0.22, 0.14], [0, 0.14, 0], LEATHER), A('thigh', 'box', [0.146, 0.025, 0.146], [0, 0.24, 0], STRAP), A('shin', 'sph', [0.054, 8], [0, 0.0, 0.03], DLEATHER), A('shin', 'box', [0.112, 0.2, 0.06], [0, 0.17, 0.04], LEATHER)]);
+  more('greaves', [T([0.34, 0.09, 0.235], [0, -0.03, 0], DS), A('thigh', 'cyl', [0.088, 0.1, 0.07, 10], [0, 0.06, 0], DS), A('thigh', 'box', [0.04, 0.3, 0.03], [0, 0.22, 0.078], DS), A('thigh', 'cyl', [0.086, 0.08, 0.05, 10], [0, 0.385, 0], DS),
+    A('shin', 'box', [0.1, 0.07, 0.03], [0, -0.01, 0.075], ST), A('shin', 'box', [0.034, 0.3, 0.03], [0, 0.2, 0.07], DS), A('shin', 'cyl', [0.066, 0.078, 0.05, 10], [0, 0.36, 0], DS)]);
+  more('chitin_greaves', [A('thigh', 'box', [0.15, 0.28, 0.15], [0, 0.2, 0.004], 0xa83a20), A('thigh', 'box', [0.156, 0.03, 0.156], [0, 0.1, 0], 0x8a2a18), A('thigh', 'box', [0.156, 0.03, 0.156], [0, 0.3, 0], 0x8a2a18), A('shin', 'cone', [0.05, 0.12, 6], [0, -0.02, 0.05], 0xe8d8c0, [0.5, 0, 0])]);
+  // --- feet and hands
+  more('boots', [A('shin', 'cyl', [0.072, 0.066, 0.045, 10], [0, 0.29, 0], LEATHER), A('shin', 'box', [0.124, 0.02, 0.124], [0, 0.36, 0], STRAP), A('foot', 'box', [0.104, 0.235, 0.022], [0, 0.06, -0.068], 0x1e150e), A('foot', 'box', [0.1, 0.07, 0.088], [0, 0.14, -0.022], LEATHER)]);
+  more('sabatons', [A('foot', 'box', [0.108, 0.07, 0.092], [0, 0.135, -0.02], DS), A('foot', 'box', [0.104, 0.05, 0.09], [0, 0.075, -0.018], ST), A('foot', 'cone', [0.04, 0.07, 6], [0, 0.2, -0.03], DS), A('shin', 'cyl', [0.07, 0.082, 0.05, 10], [0, 0.3, 0], DS)]);
+  more('gloves', [A('fArm', 'cyl', [0.052, 0.064, 0.06, 10], [0, 0.2, 0], 0x4a3322), A('fArm', 'box', [0.104, 0.016, 0.104], [0, 0.175, 0], STRAP)]);
+  more('gauntlets', [A('fArm', 'cyl', [0.058, 0.08, 0.09, 10], [0, 0.125, 0], ST), A('fArm', 'box', [0.11, 0.022, 0.11], [0, 0.17, 0], DS), A('fArm', 'box', [0.108, 0.045, 0.108], [0, 0.265, 0], DS)]);
+  more('chitin_cuirass', [T([0.39, 0.12, 0.24], [0, 0.46, 0], 0xb8482a), T([0.34, 0.07, 0.225], [0, 0.32, 0.004], 0xa83a20), T([0.31, 0.07, 0.218], [0, 0.2, 0.004], 0xb8482a), T([0.03, 0.34, 0.02], [0, 0.34, 0.12], 0x8a2a18),
+    A('uArm', 'sph', [0.105, 9], [0, 0.02, 0], 0xb8482a), A('uArm', 'cone', [0.04, 0.12, 6], [0, -0.04, 0], 0xe8d8c0), A('uArm', 'box', [0.13, 0.07, 0.13], [0, 0.12, 0], 0x8a2a18), A('fArm', 'box', [0.1, 0.14, 0.1], [0, 0.12, 0], 0xa83a20)]);
+  // --- helmets
+  more('cap_leather', [H('box', [0.222, 0.03, 0.24], [0, 0.215, 0], DLEATHER), H('box', [0.024, 0.13, 0.12], [0.104, 0.15, -0.02], LEATHER), H('box', [0.024, 0.13, 0.12], [-0.104, 0.15, -0.02], LEATHER), H('box', [0.21, 0.12, 0.026], [0, 0.16, -0.112], LEATHER),
+    H('box', [0.03, 0.095, 0.236], [0, 0.262, 0], DLEATHER), H('sph', [0.02, 6], [0, 0.305, 0], MET(DSTEEL)), H('box', [0.02, 0.1, 0.02], [0.1, 0.07, 0.05], STRAP), H('box', [0.02, 0.1, 0.02], [-0.1, 0.07, 0.05], STRAP)]);
+  more('helm_kettle', [H('sph', [0.122, 12], [0, 0.262, 0], MET(STEEL)), H('cyl', [0.2, 0.215, 0.02, 16], [0, 0.222, 0], MET(STEEL)), H('cyl', [0.218, 0.218, 0.012, 16], [0, 0.212, 0], DS), H('box', [0.02, 0.1, 0.25], [0, 0.31, 0], DS),
+    H('cyl', [0.128, 0.142, 0.13, 12, true], [0, 0.1, -0.005], CHAIN), H('box', [0.02, 0.12, 0.02], [0.105, 0.09, 0.06], STRAP), H('box', [0.02, 0.12, 0.02], [-0.105, 0.09, 0.06], STRAP)]);
+  more('helm_iron', [H('box', [0.25, 0.03, 0.26], [0, 0.3, 0], DS), H('box', [0.21, 0.02, 0.22], [0, 0.322, 0], MET(STEEL)), H('box', [0.034, 0.25, 0.014], [0, 0.17, 0.128], DS), H('box', [0.25, 0.034, 0.014], [0, 0.205, 0.128], DS),
+    H('box', [0.085, 0.02, 0.012], [0.062, 0.205, 0.137], 0x0a0a0a), H('box', [0.085, 0.02, 0.012], [-0.062, 0.205, 0.137], 0x0a0a0a),
+    H('box', [0.012, 0.012, 0.012], [0.05, 0.12, 0.128], 0x0a0a0a), H('box', [0.012, 0.012, 0.012], [0.08, 0.12, 0.128], 0x0a0a0a), H('box', [0.012, 0.012, 0.012], [0.05, 0.09, 0.128], 0x0a0a0a), H('box', [0.012, 0.012, 0.012], [0.08, 0.09, 0.128], 0x0a0a0a),
+    H('box', [0.012, 0.012, 0.012], [-0.05, 0.12, 0.128], 0x0a0a0a), H('box', [0.012, 0.012, 0.012], [-0.08, 0.12, 0.128], 0x0a0a0a), H('box', [0.012, 0.012, 0.012], [-0.05, 0.09, 0.128], 0x0a0a0a), H('box', [0.012, 0.012, 0.012], [-0.08, 0.09, 0.128], 0x0a0a0a),
+    H('cyl', [0.135, 0.16, 0.06, 12], [0, 0.04, 0], DS), H('box', [0.244, 0.03, 0.252], [0, 0.085, 0], DS)]);
+  more('chitin_helm', [H('box', [0.24, 0.035, 0.25], [0, 0.17, 0.0], 0x8a2a18), H('box', [0.05, 0.12, 0.03], [0.1, 0.11, 0.09], 0xb8482a), H('box', [0.05, 0.12, 0.03], [-0.1, 0.11, 0.09], 0xb8482a), H('cone', [0.035, 0.11, 5], [0, 0.34, 0.07], 0xe8d8c0, [0.5, 0, 0]), H('box', [0.2, 0.12, 0.04], [0, 0.13, -0.11], 0xa83a20)]);
+}
 { const SHM = window.SHARED; const where = { flint: 'meadows, plains and the badlands', copper: 'meadows, plains, forest and badlands', tin: 'meadows, plains, swamps', coal: 'forests, swamps, taiga and badlands', iron: 'forests, swamps, taiga, the Rime and badlands', titanium: 'taiga, the Rime and badlands', obsidian: 'the Cinderwaste', mythril: 'the Rime', magmite: 'the Cinderwaste', star: 'fallen stars in the far, dangerous lands' };
   for (const k in SHM.ORES) { const O = SHM.ORES[k]; if (k === 'iron') continue; const bar = O.bar ? ` Smelt it in a furnace into ${SHM.ITEMS[O.bar].name.toLowerCase()}s.` : k === 'coal' ? ' Good fuel, and folded into iron at an anvil it makes steel.' : k === 'flint' ? ' Knap it into a flint knife.' : ' Knap it into an obsidian dagger, or hammer it into darksteel.';
     defItem(O.item, { name: SHM.ITEMS[O.item].name, slot: null, cat: 'Resource', desc: `Mined from boulders in ${where[k]}. Needs a pick of hardness ${O.hard} or more.${bar}` }); }
@@ -626,53 +675,6 @@ defItem('bandana', { name: 'Bandana', slot: 'head', cat: 'Clothing', armor: { he
 defItem('tricorne', { name: "Captain's Tricorne", slot: 'head', cat: 'Hat', armor: { head: 0.18 }, desc: 'Taken from a pirate captain. Black felt with gold trim.', vis: { adds: [{ seg: 'head', s: 'cyl', d: [0.23, 0.23, 0.02, 3], p: [0, 0.27, 0], c: 0x141216 }, { seg: 'head', s: 'cyl', d: [0.12, 0.13, 0.1, 10], p: [0, 0.32, 0], c: 0x1a181c }, { seg: 'head', s: 'cyl', d: [0.235, 0.235, 0.012, 3, true], p: [0, 0.285, 0], c: 0xc8a040 }] } });
 defItem('pirate_coat', { name: 'Pirate Coat', slot: 'chest', cat: 'Coat', armor: { torso: 0.1, arms: 0.06 }, desc: 'A long red coat with brass buttons.', vis: { paint: { waist: 0x7a1818, chest: 0x8a1c1c, uArm: 0x7a1818, fArm: 0x6a1414 }, adds: [BELT, { seg: 'torso', s: 'box', d: [0.03, 0.3, 0.01], p: [0.05, 0.33, 0.11], c: 0xc8a040 }, { seg: 'torso', s: 'box', d: [0.03, 0.3, 0.01], p: [-0.05, 0.33, 0.11], c: 0xc8a040 }] } });
 defItem('straw_hat', { name: 'Straw Hat', slot: 'head', cat: 'Clothing', armor: { head: 0.02 }, vis: { adds: [{ seg: 'head', s: 'cyl', d: [0.215, 0.215, 0.014, 16], p: [0, 0.265, 0], c: 0xd8c078 }, { seg: 'head', s: 'cone', d: [0.12, 0.11, 10], p: [0, 0.32, 0], c: 0xcfb56a }, { seg: 'head', s: 'cyl', d: [0.112, 0.112, 0.025, 12, true], p: [0, 0.282, 0], c: 0x7a3a2a }] } });
-
-/* ---------- armour art pass: layers on top of the painted body, so a set reads as something worn: plates over mail over cloth,
-   rolled edges, straps and flares. Each list is added to the piece's own shapes. (torso: hips at 0, neck near 0.55; limbs run from the joint along +y.) ---------- */
-{ const more = (id, L) => { const d = ITEMS[id]; if (!d) return; d.vis = d.vis || {}; d.vis.adds = (d.vis.adds || []).concat(L); };
-  const T = (d, pp, c, r) => ({ seg: 'torso', s: 'box', d, p: pp, c, r }), TC = (d, pp, c) => ({ seg: 'torso', s: 'cyl', d, p: pp, c });
-  const A = (seg, s2, d, pp, c, r) => ({ seg, s: s2, d, p: pp, c, r }), H = (s2, d, pp, c, r) => ({ seg: 'head', s: s2, d, p: pp, c, r });
-  const ST = MET(STEEL), DS = MET(DSTEEL), GD = MET(GOLD), LE2 = 0x5a3c22, STRAP = 0x2e2015, PAD = 0x7a6a50;
-  // --- leather: a padded jerkin with a hard chest piece, shoulder caps, bracers, a skirt of flaps
-  more('jerkin', [T([0.392, 0.21, 0.236], [0, 0.4, 0], LE2), T([0.3, 0.16, 0.012], [0, 0.4, 0.122], DLEATHER), T([0.02, 0.2, 0.014], [0, 0.4, 0.13], STRAP),
-    T([0.345, 0.13, 0.222], [0, 0.03, 0], DLEATHER), T([0.14, 0.15, 0.02], [0.095, -0.03, 0.112], LE2, [0.12, 0, 0]), T([0.14, 0.15, 0.02], [-0.095, -0.03, 0.112], LE2, [0.12, 0, 0]), T([0.14, 0.15, 0.02], [0.095, -0.03, -0.112], LE2, [-0.12, 0, 0]), T([0.14, 0.15, 0.02], [-0.095, -0.03, -0.112], LE2, [-0.12, 0, 0]),
-    TC([0.1, 0.125, 0.05, 10], [0, 0.555, 0], DLEATHER), T([0.05, 0.52, 0.245], [0, 0.34, 0], STRAP, [0, 0, 0.62]),
-    A('uArm', 'box', [0.14, 0.1, 0.14], [0, 0.035, 0], DLEATHER), A('uArm', 'box', [0.125, 0.05, 0.125], [0, 0.105, 0], LE2), A('fArm', 'box', [0.096, 0.13, 0.096], [0, 0.12, 0], DLEATHER), A('fArm', 'box', [0.1, 0.02, 0.1], [0, 0.07, 0], STRAP), A('fArm', 'box', [0.1, 0.02, 0.1], [0, 0.17, 0], STRAP)]);
-  // --- chainmail: a hauberk with a mail skirt, a padded collar, a leather harness and steel spaulders
-  more('chainmail', [TC([0.17, 0.215, 0.24, 12], [0, -0.07, 0], CHAIN), TC([0.215, 0.222, 0.025, 12], [0, -0.19, 0], DS), TC([0.105, 0.15, 0.07, 10], [0, 0.55, 0], PAD),
-    T([0.375, 0.2, 0.232], [0, 0.42, 0], CHAIN), T([0.052, 0.54, 0.25], [0, 0.34, 0], STRAP, [0, 0, 0.6]), T([0.052, 0.54, 0.25], [0, 0.34, 0], STRAP, [0, 0, -0.6]), T([0.07, 0.07, 0.02], [0, 0.36, 0.128], DS),
-    A('uArm', 'sph', [0.092, 9], [0, 0.02, 0], DS), A('uArm', 'box', [0.14, 0.06, 0.14], [0, 0.09, 0], CHAIN), A('uArm', 'box', [0.125, 0.03, 0.125], [0, 0.2, 0], DS), A('fArm', 'box', [0.094, 0.11, 0.094], [0, 0.13, 0], DLEATHER)]);
-  // --- plate: a breastplate with a keel, a gorget, great pauldrons in lames, couters, a fauld and hanging tassets
-  more('plate', [T([0.05, 0.24, 0.03], [0, 0.42, 0.125], ST), TC([0.115, 0.15, 0.075, 10], [0, 0.56, 0], DS), TC([0.125, 0.125, 0.02, 10], [0, 0.6, 0], ST),
-    T([0.405, 0.03, 0.252], [0, 0.3, 0], DS), T([0.36, 0.07, 0.24], [0, 0.0, 0], ST), T([0.37, 0.07, 0.245], [0, -0.06, 0], DS),
-    T([0.15, 0.2, 0.03], [0.1, -0.13, 0.115], ST, [0.16, 0, 0]), T([0.15, 0.2, 0.03], [-0.1, -0.13, 0.115], ST, [0.16, 0, 0]), T([0.3, 0.15, 0.03], [0, -0.11, -0.108], DS, [-0.05, 0, 0]),
-    T([0.2, 0.16, 0.05], [0, 0.44, -0.125], DS),
-    A('uArm', 'sph', [0.118, 10], [0, 0.025, 0], ST), A('uArm', 'cyl', [0.1, 0.112, 0.05, 10], [0, 0.095, 0], DS), A('uArm', 'cyl', [0.09, 0.1, 0.05, 10], [0, 0.14, 0], ST), A('uArm', 'box', [0.12, 0.09, 0.12], [0, 0.215, 0], DS),
-    A('fArm', 'sph', [0.066, 8], [0, 0.0, -0.012], ST), A('fArm', 'box', [0.108, 0.035, 0.108], [0, 0.045, 0], ST)]);
-  // --- legs
-  more('pants_leather', [A('thigh', 'box', [0.14, 0.22, 0.14], [0, 0.14, 0], LEATHER), A('thigh', 'box', [0.146, 0.025, 0.146], [0, 0.24, 0], STRAP), A('shin', 'sph', [0.054, 8], [0, 0.0, 0.03], DLEATHER), A('shin', 'box', [0.112, 0.2, 0.06], [0, 0.17, 0.04], LEATHER)]);
-  more('greaves', [T([0.34, 0.09, 0.235], [0, -0.03, 0], DS), A('thigh', 'cyl', [0.088, 0.1, 0.07, 10], [0, 0.06, 0], DS), A('thigh', 'box', [0.04, 0.3, 0.03], [0, 0.22, 0.078], DS), A('thigh', 'cyl', [0.086, 0.08, 0.05, 10], [0, 0.385, 0], DS),
-    A('shin', 'box', [0.1, 0.07, 0.03], [0, -0.01, 0.075], ST), A('shin', 'box', [0.034, 0.3, 0.03], [0, 0.2, 0.07], DS), A('shin', 'cyl', [0.066, 0.078, 0.05, 10], [0, 0.36, 0], DS)]);
-  more('chitin_greaves', [A('thigh', 'box', [0.15, 0.28, 0.15], [0, 0.2, 0.004], 0xa83a20), A('thigh', 'box', [0.156, 0.03, 0.156], [0, 0.1, 0], 0x8a2a18), A('thigh', 'box', [0.156, 0.03, 0.156], [0, 0.3, 0], 0x8a2a18), A('shin', 'cone', [0.05, 0.12, 6], [0, -0.02, 0.05], 0xe8d8c0, [0.5, 0, 0])]);
-  // --- feet and hands
-  more('boots', [A('shin', 'cyl', [0.072, 0.066, 0.045, 10], [0, 0.29, 0], LEATHER), A('shin', 'box', [0.124, 0.02, 0.124], [0, 0.36, 0], STRAP), A('foot', 'box', [0.104, 0.235, 0.022], [0, 0.06, -0.068], 0x1e150e), A('foot', 'box', [0.1, 0.07, 0.088], [0, 0.14, -0.022], LEATHER)]);
-  more('sabatons', [A('foot', 'box', [0.108, 0.07, 0.092], [0, 0.135, -0.02], DS), A('foot', 'box', [0.104, 0.05, 0.09], [0, 0.075, -0.018], ST), A('foot', 'cone', [0.04, 0.07, 6], [0, 0.2, -0.03], DS), A('shin', 'cyl', [0.07, 0.082, 0.05, 10], [0, 0.3, 0], DS)]);
-  more('gloves', [A('fArm', 'cyl', [0.052, 0.064, 0.06, 10], [0, 0.2, 0], 0x4a3322), A('fArm', 'box', [0.104, 0.016, 0.104], [0, 0.175, 0], STRAP)]);
-  more('gauntlets', [A('fArm', 'cyl', [0.058, 0.08, 0.09, 10], [0, 0.125, 0], ST), A('fArm', 'box', [0.11, 0.022, 0.11], [0, 0.17, 0], DS), A('fArm', 'box', [0.108, 0.045, 0.108], [0, 0.265, 0], DS)]);
-  more('chitin_cuirass', [T([0.39, 0.12, 0.24], [0, 0.46, 0], 0xb8482a), T([0.34, 0.07, 0.225], [0, 0.32, 0.004], 0xa83a20), T([0.31, 0.07, 0.218], [0, 0.2, 0.004], 0xb8482a), T([0.03, 0.34, 0.02], [0, 0.34, 0.12], 0x8a2a18),
-    A('uArm', 'sph', [0.105, 9], [0, 0.02, 0], 0xb8482a), A('uArm', 'cone', [0.04, 0.12, 6], [0, -0.04, 0], 0xe8d8c0), A('uArm', 'box', [0.13, 0.07, 0.13], [0, 0.12, 0], 0x8a2a18), A('fArm', 'box', [0.1, 0.14, 0.1], [0, 0.12, 0], 0xa83a20)]);
-  // --- helmets
-  more('cap_leather', [H('box', [0.222, 0.03, 0.24], [0, 0.215, 0], DLEATHER), H('box', [0.024, 0.13, 0.12], [0.104, 0.15, -0.02], LEATHER), H('box', [0.024, 0.13, 0.12], [-0.104, 0.15, -0.02], LEATHER), H('box', [0.21, 0.12, 0.026], [0, 0.16, -0.112], LEATHER),
-    H('box', [0.03, 0.095, 0.236], [0, 0.262, 0], DLEATHER), H('sph', [0.02, 6], [0, 0.305, 0], MET(DSTEEL)), H('box', [0.02, 0.1, 0.02], [0.1, 0.07, 0.05], STRAP), H('box', [0.02, 0.1, 0.02], [-0.1, 0.07, 0.05], STRAP)]);
-  more('helm_kettle', [H('sph', [0.122, 12], [0, 0.262, 0], MET(STEEL)), H('cyl', [0.2, 0.215, 0.02, 16], [0, 0.222, 0], MET(STEEL)), H('cyl', [0.218, 0.218, 0.012, 16], [0, 0.212, 0], DS), H('box', [0.02, 0.1, 0.25], [0, 0.31, 0], DS),
-    H('cyl', [0.128, 0.142, 0.13, 12, true], [0, 0.1, -0.005], CHAIN), H('box', [0.02, 0.12, 0.02], [0.105, 0.09, 0.06], STRAP), H('box', [0.02, 0.12, 0.02], [-0.105, 0.09, 0.06], STRAP)]);
-  more('helm_iron', [H('box', [0.25, 0.03, 0.26], [0, 0.3, 0], DS), H('box', [0.21, 0.02, 0.22], [0, 0.322, 0], MET(STEEL)), H('box', [0.034, 0.25, 0.014], [0, 0.17, 0.128], DS), H('box', [0.25, 0.034, 0.014], [0, 0.205, 0.128], DS),
-    H('box', [0.085, 0.02, 0.012], [0.062, 0.205, 0.137], 0x0a0a0a), H('box', [0.085, 0.02, 0.012], [-0.062, 0.205, 0.137], 0x0a0a0a),
-    H('box', [0.012, 0.012, 0.012], [0.05, 0.12, 0.128], 0x0a0a0a), H('box', [0.012, 0.012, 0.012], [0.08, 0.12, 0.128], 0x0a0a0a), H('box', [0.012, 0.012, 0.012], [0.05, 0.09, 0.128], 0x0a0a0a), H('box', [0.012, 0.012, 0.012], [0.08, 0.09, 0.128], 0x0a0a0a),
-    H('box', [0.012, 0.012, 0.012], [-0.05, 0.12, 0.128], 0x0a0a0a), H('box', [0.012, 0.012, 0.012], [-0.08, 0.12, 0.128], 0x0a0a0a), H('box', [0.012, 0.012, 0.012], [-0.05, 0.09, 0.128], 0x0a0a0a), H('box', [0.012, 0.012, 0.012], [-0.08, 0.09, 0.128], 0x0a0a0a),
-    H('cyl', [0.135, 0.16, 0.06, 12], [0, 0.04, 0], DS), H('box', [0.244, 0.03, 0.252], [0, 0.085, 0], DS)]);
-  more('chitin_helm', [H('box', [0.24, 0.035, 0.25], [0, 0.17, 0.0], 0x8a2a18), H('box', [0.05, 0.12, 0.03], [0.1, 0.11, 0.09], 0xb8482a), H('box', [0.05, 0.12, 0.03], [-0.1, 0.11, 0.09], 0xb8482a), H('cone', [0.035, 0.11, 5], [0, 0.34, 0.07], 0xe8d8c0, [0.5, 0, 0]), H('box', [0.2, 0.12, 0.04], [0, 0.13, -0.11], 0xa83a20)]);
-}
 for (const [tid, td] of Object.entries(window.SHARED ? window.SHARED.ITEMS : {})) if (tid.startsWith('tunic_')) defItem(tid, { name: 'Tunic', slot: 'chest', cat: 'Clothing', armor: { torso: 0.02 }, vis: { paint: { waist: td.color, chest: td.color, uArm: td.color }, adds: [BELT] } });
 const SLOT_ORDER = ['legs', 'chest', 'feet', 'hands', 'head', 'back'];
 
@@ -812,12 +814,20 @@ function weaponModel(id) {
       if (rifle) { add(box(0.05, 0.08, 0.5), wd2, 0, -0.02, -0.14); add(box(0.045, 0.14, 0.16), wd2, 0, -0.08, -0.38); add(box(0.04, 0.04, 0.52), wd2, 0, 0.01, 0.38); const b = add(cyl(0.013, 0.015, 1.0, 8), ir, 0, 0.04, 0.42); b.rotation.x = Math.PI / 2; }
       else { const gp = add(box(0.04, 0.12, 0.05), wd2, 0, -0.05, -0.03); gp.rotation.x = -0.35; add(box(0.04, 0.05, 0.22), wd2, 0, 0.02, 0.08); const b = add(cyl(0.011, 0.013, 0.3, 8), ir, 0, 0.04, 0.2); b.rotation.x = Math.PI / 2; add(box(0.05, 0.03, 0.03), br, 0, -0.1, -0.05); }
       add(box(0.012, 0.04, 0.05), ir, 0.03, 0.05, rifle ? 0.02 : 0.02); add(box(0.01, 0.03, 0.01), ir, 0.03, 0.08, rifle ? 0.0 : 0.0);
+      add(box(0.014, 0.012, 0.03), br, 0.03, 0.045, 0.06); add(box(0.008, 0.035, 0.012), ir, 0.03, 0.075, 0.055, 0.5, 0, 0);   // pan and frizzen
+      { const tg = add(new THREE.TorusGeometry(0.022, 0.004, 4, 10, Math.PI), br, 0, -0.012, rifle ? -0.02 : 0.03); tg.rotation.set(Math.PI, Math.PI / 2, 0); }   // trigger guard
+      for (const z of rifle ? [0.3, 0.55, 0.8] : [0.14, 0.26]) add(box(rifle ? 0.05 : 0.048, 0.02, 0.016), br, 0, 0.03, z);   // brass bands
+      { const rr = add(cyl(0.004, 0.004, rifle ? 0.6 : 0.2, 5), wd2, 0, -0.012, rifle ? 0.42 : 0.15); rr.rotation.x = Math.PI / 2; }
       break;
     }
     case 'crossbow': case 'arbalest': {
       const s = d.big ? 1.25 : 1;
       add(box(0.05 * s, 0.06 * s, 0.62 * s), wd, 0, 0.02, 0.12 * s); add(box(0.04, 0.12, 0.05), lt, 0, -0.05, -0.02);
+      add(box(0.058 * s, 0.09 * s, 0.2 * s), wd, 0, 0.0, -0.22 * s); add(box(0.062 * s, 0.1 * s, 0.03), ds, 0, 0.0, -0.33 * s); add(box(0.03 * s, 0.012, 0.5 * s), ds, 0, 0.056 * s, 0.16 * s);   // butt, butt plate, bolt groove
+      add(box(0.012, 0.06, 0.012), ds, 0, -0.03, 0.06 * s, 0.3, 0, 0); add(box(0.07 * s, 0.04, 0.05), ds, 0, 0.05, 0.42 * s);   // trigger, prod block
+      { const st = add(new THREE.TorusGeometry(0.035 * s, 0.006, 5, 12), ds, 0, 0.02, 0.47 * s); st.rotation.y = Math.PI / 2; st.rotation.x = Math.PI / 2; }   // stirrup
       add(box(0.36 * s, 0.03, 0.03), ds, 0.17 * s, 0.05, 0.42 * s, 0, 0.3, 0); add(box(0.36 * s, 0.03, 0.03), ds, -0.17 * s, 0.05, 0.42 * s, 0, -0.3, 0);
+      add(box(0.03, 0.04, 0.04), wd, 0.34 * s, 0.05, 0.367 * s); add(box(0.03, 0.04, 0.04), wd, -0.34 * s, 0.05, 0.367 * s);
       const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute([0.34 * s, 0.05, 0.36 * s, 0, 0.05, 0.12 * s, -0.34 * s, 0.05, 0.36 * s], 3));
       g.add(new THREE.Line(sg, new THREE.LineBasicMaterial({ color: 0xe8e2d0 })));
       const bolt = arrowMesh(true); bolt.rotation.x = Math.PI / 2; bolt.position.set(0, 0.07, 0.56 * s); g.add(bolt);
@@ -919,14 +929,30 @@ function resourceModel(id) {
   else if (id === 'knight_sigil') { g.add(mk(box(0.16, 0.01, 0.2), mat(0x1a1a1e), 0, 0.005, 0)); g.add(mk(box(0.07, 0.012, 0.07), mat(0xa02a22), 0, 0.012, 0)); }
   else if (id === 'gold_coin' || id === 'silver_coin') { const m = mat(id === 'gold_coin' ? 0xe0b040 : 0xc8ccd4, { metal: 0.9, rough: 0.3 }); for (let i = 0; i < 4; i++) g.add(mk(cyl(0.035, 0.035, 0.01, 12), m, (i % 2) * 0.02, 0.006 + i * 0.011, 0)); }
   else if (id === 'purse') { const b = mk(sph(0.11, 9), mat(0x7a5232, { rough: 1 }), 0, 0.09, 0); b.scale.set(1, 0.85, 1); g.add(b); g.add(mk(cyl(0.04, 0.06, 0.06, 8), mat(0x6a4428), 0, 0.18, 0)); g.add(mk(cyl(0.035, 0.035, 0.008, 10), mat(0xe0b040, { metal: 0.9 }), 0.09, 0.02, 0.05)); }
-  else if (id.startsWith('neck_')) { const d = ITEMS[id], col = SHARED.RING_TIERS[d ? d.ring.tier : 0].col; const ch = mk(new THREE.TorusGeometry(0.07, 0.006, 5, 20), mat(0xd8b860, { metal: 0.9, rough: 0.3 })); ch.rotation.x = Math.PI / 2; ch.position.y = 0.01; g.add(ch); const gem = mk(sph(0.022, 8), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.5, metalness: 0.3, roughness: 0.2 }), 0, 0.022, 0.075); g.add(gem); }
-  else if (id.startsWith('ring_')) { const d = ITEMS[id], col = SHARED.RING_TIERS[d ? d.ring.tier : 0].col; const r = mk(new THREE.TorusGeometry(0.05, 0.012, 6, 16), mat(0xd8b860, { metal: 0.9, rough: 0.25 }), 0, 0.05, 0); r.rotation.x = Math.PI / 2.4; g.add(r); g.add(mk(sph(0.022, 8), mat(col, { emissive: col, rough: 0.2 }), 0, 0.1, 0.02)); }
+  else if (id.startsWith('neck_')) {   // a chain laid in a loop with a pendant at the front: a framed, cut stone in the colour of its tier; better tiers carry more gold and side stones
+    const d = ITEMS[id], tier = d ? d.ring.tier : 0, col = SHARED.RING_TIERS[tier].col, gold = mat(tier === 0 ? 0xb8bcc4 : 0xe0b850, { metal: 0.95, rough: 0.22 }), gemM = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.55, metalness: 0.2, roughness: 0.08, flatShading: true });
+    for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2, r = 0.075, l = mk(new THREE.TorusGeometry(0.0075, 0.0026, 5, 8), gold, Math.sin(a) * r, 0.006, Math.cos(a) * r * 0.82 - 0.02); l.rotation.set(Math.PI / 2, 0, 0); l.rotation.z = a; if (i % 2) l.rotation.x = 0.5; g.add(l); }
+    g.add(mk(new THREE.TorusGeometry(0.01, 0.003, 5, 10), gold, 0, 0.006, 0.05)); const fr = mk(new THREE.TorusGeometry(0.026, 0.006, 6, 18), gold, 0, 0.008, 0.086); fr.rotation.x = Math.PI / 2; g.add(fr);
+    const gem = mk(new THREE.OctahedronGeometry(0.024, 0), gemM, 0, 0.012, 0.086); gem.scale.set(1, 0.55, 1.15); g.add(gem); const tip = mk(new THREE.OctahedronGeometry(0.01, 0), tier >= 2 ? gemM : gold, 0, 0.008, 0.124); tip.scale.set(0.8, 0.6, 1.5); g.add(tip);
+    if (tier >= 3) for (const sd of [-1, 1]) { const sg = mk(new THREE.OctahedronGeometry(0.009, 0), gemM, sd * 0.036, 0.01, 0.07); g.add(sg); }
+    if (tier >= 4) for (const sd of [-1, 1]) g.add(mk(sph(0.006, 6), gold, sd * 0.03, 0.008, 0.108)); }
+  else if (id.startsWith('ring_')) {   // a band standing on edge, a claw setting on top holding a cut stone in the colour of its tier
+    const d = ITEMS[id], tier = d ? d.ring.tier : 0, col = SHARED.RING_TIERS[tier].col, gold = mat(tier === 0 ? 0xb8bcc4 : 0xe0b850, { metal: 0.95, rough: 0.2 }), gemM = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.55, metalness: 0.2, roughness: 0.08, flatShading: true });
+    const band = mk(new THREE.TorusGeometry(0.046, 0.011, 10, 28), gold, 0, 0.058, 0); band.scale.z = 1.5; g.add(band); if (tier >= 1) { const in1 = mk(new THREE.TorusGeometry(0.046, 0.0125, 6, 28), mat(0x8a6a2a, { metal: 0.9, rough: 0.4 }), 0, 0.058, 0); in1.scale.z = 0.5; g.add(in1); }
+    g.add(mk(cyl(0.02, 0.014, 0.014, 8), gold, 0, 0.11, 0)); const gem = mk(new THREE.OctahedronGeometry(0.021, 0), gemM, 0, 0.128, 0); gem.scale.set(1, 0.8, 1); gem.rotation.y = 0.4; g.add(gem);
+    for (let k = 0; k < 4; k++) { const a = k / 4 * 6.283 + 0.78, c = mk(cyl(0.003, 0.004, 0.022, 4), gold, Math.cos(a) * 0.017, 0.122, Math.sin(a) * 0.017); c.rotation.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35); g.add(c); }
+    if (tier >= 3) for (const sd of [-1, 1]) { const sg = mk(new THREE.OctahedronGeometry(0.008, 0), gemM, sd * 0.03, 0.098, 0); g.add(sg); } }
   else if (/^essence_[ci]\d$/.test(id)) { const inc = id[8] === 'i', t = +id.slice(-1), col = inc ? [0, 0xbfe8ff, 0x8ad8ff, 0x6ab0ff, 0x9a7aff, 0xe0a0ff][t] : [0, 0xffb070, 0xff8a40, 0xff5a3a, 0xe03a5a, 0xffd040][t];
     const o = mk(sph(0.055, 10), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.8, transparent: inc, opacity: inc ? 0.7 : 1, roughness: 0.3 }), 0, 0.06, 0); g.add(o); if (inc) for (let i = 0; i < 3; i++) g.add(mk(sph(0.02, 6), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.5 }), Math.cos(i * 2.1) * 0.07, 0.08 + i * 0.02, Math.sin(i * 2.1) * 0.07)); }
   else if (id.startsWith('portal_key_')) { const t = +id.slice(-1), col = [0, 0x9a7aff, 0xa86aff, 0xc05ae8, 0xe04ab8, 0xff3a6a][t]; const m = mat(0x8a7a5a, { metal: 0.8, rough: 0.35 }); const b = mk(cyl(0.012, 0.012, 0.18, 6), m, 0, 0.02, 0); b.rotation.z = Math.PI / 2; g.add(b); const r = mk(new THREE.TorusGeometry(0.04, 0.01, 6, 14), m, -0.11, 0.02, 0); r.rotation.x = Math.PI / 2; g.add(r);
     g.add(mk(box(0.03, 0.01, 0.04), m, 0.07, 0.02, 0.02)); g.add(mk(sph(0.025, 8), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.9 }), -0.11, 0.03, 0)); }
   else if (id === 'undead_essence') { const b = mk(sph(0.06, 8), mat(0x6a5a40, { rough: 1 })); b.scale.set(1, 1.1, 1); b.position.y = 0.06; g.add(b); const top = mk(cyl(0.03, 0.045, 0.04, 8), mat(0x6a5a40, { rough: 1 })); top.position.y = 0.13; g.add(top); const pw = mk(sph(0.055, 8), mat(0x16141a, { rough: 1 })); pw.scale.set(1.2, 0.3, 1.2); pw.position.set(0.09, 0.01, 0.03); g.add(pw); }
-  else if (id === 'iron_ball') { for (let i = 0; i < 4; i++) g.add(mk(sph(0.018, 8), mat(0x3a3a3e, { metal: 0.7, rough: 0.35 }), (i % 2) * 0.04 - 0.02, 0.018 + Math.floor(i / 3) * 0.03, (i < 2 ? -1 : 1) * 0.02)); }
+  else if (id === 'iron_ball' || id === 'stone_shot' || id === 'silver_shot') { const m = id === 'iron_ball' ? mat(0x3a3a3e, { metal: 0.75, rough: 0.35 }) : id === 'silver_shot' ? mat(0xd8dce4, { metal: 0.95, rough: 0.18 }) : mat(0x8a867c, { rough: 0.95 });   // a small heap of shot
+    const P = [[-0.022, 0, -0.02], [0.022, 0, -0.02], [0, 0, 0.02], [-0.044, 0, 0.022], [0.044, 0, 0.02], [0, 0.03, -0.006], [-0.022, 0.03, 0.012], [0.022, 0.03, 0.014], [0, 0.058, 0.004]];
+    for (const [x, y, z] of P) { const b = id === 'stone_shot' ? mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), m, x, 0.02 + y, z) : mk(sph(0.02, 10), m, x, 0.02 + y, z); if (id === 'stone_shot') { b.scale.setScalar(0.021); b.rotation.set(x * 90, y * 70, z * 50); } g.add(b); } }
+  else if (id === 'powder_satchel') { const cl = mat(0x8a7a5a, { rough: 1 }), dk = mat(0x5a4c34, { rough: 1 });   // a tied cloth satchel, a little powder spilt at its foot
+    const body = mk(sph(0.06, 12), cl, 0, 0.05, 0); body.scale.set(1, 0.85, 0.8); g.add(body); g.add(mk(cyl(0.022, 0.034, 0.03, 10), cl, 0, 0.105, 0)); g.add(mk(cyl(0.026, 0.026, 0.012, 10), mat(0x2e2015), 0, 0.094, 0)); const fr = mk(cyl(0.034, 0.02, 0.022, 10), cl, 0, 0.128, 0); g.add(fr);
+    g.add(mk(box(0.045, 0.045, 0.004), dk, 0, 0.05, 0.049)); for (const [x, z] of [[0.07, 0.03], [0.085, 0.0], [0.065, -0.02], [0.095, 0.03]]) g.add(mk(sph(0.006, 5), mat(0x1a1a1c), x, 0.006, z)); }
   else if (/^(arrow|bolt)_/.test(id) || id === 'iron_rod') { const bolt = id.startsWith('bolt'), iron = /iron/.test(id), L = id === 'iron_rod' ? 0.4 : bolt ? 0.36 : 0.6;
     for (let i = 0; i < 3; i++) { const sh = mk(cyl(0.008, 0.008, L, 4), mat(iron ? 0x6a6c72 : 0x8a6a44, iron ? { metal: 0.6 } : {}), 0, 0.012 + i * 0.012, (i - 1) * 0.025); sh.rotation.z = Math.PI / 2; g.add(sh); if (id === 'iron_rod') continue; const hd = mk(cone(0.016, 0.05, 4), mat(iron ? 0x55575c : 0x7d7a74), L / 2 + 0.02, 0.012 + i * 0.012, (i - 1) * 0.025); hd.rotation.z = -Math.PI / 2; g.add(hd); if (!/crude/.test(id)) { const f = mk(box(0.07, 0.002, 0.03), mat(0xe8e0d0), -L / 2 + 0.04, 0.02 + i * 0.012, (i - 1) * 0.025); g.add(f); } } }
   else if (id === 'cauldron') { g.add(mk(GEOS.potG || (GEOS.potG = new THREE.SphereGeometry(0.26, 12, 8, 0, Math.PI * 2, Math.PI * 0.35, Math.PI * 0.65)), mat(0x2a2a2e, { metal: 0.5, rough: 0.6 }), 0, 0.26, 0)); }

@@ -68,23 +68,27 @@ const Town = {
     // houses
     const plaster = mat(0xd8cdb0, { rough: 0.95 }), timber = mat(0x4a3424), floor = mat(0x7a5a3a);
     for (const h of TOWN.houses) {
-      for (const wl of h.walls) { const w = wl.x1 - wl.x0, d = wl.z1 - wl.z0; const pm = this.fmat(h.kind === 'smithy' ? 0x6a6a66 : 0xd8cdb0), tm = this.fmat(0x4a3424); const m = mk(box(w, wl.h, d), pm, (wl.x0 + wl.x1) / 2, wl.h / 2, (wl.z0 + wl.z1) / 2); m.receiveShadow = true; scene.add(m); scene.add(mk(box(w + 0.03, 0.16, d + 0.03), tm, (wl.x0 + wl.x1) / 2, wl.h - 0.05, (wl.z0 + wl.z1) / 2)); this.faders.push({ mats: [pm, tm], box: wl, h: 2.6, fade: 1 }); }
+      for (const wl of h.walls) { const w = wl.x1 - wl.x0, d = wl.z1 - wl.z0; const pm = this.fmat(h.kind === 'smithy' ? 0x6a6a66 : 0xd8cdb0), tm = this.fmat(0x4a3424); const m = mk(box(w, wl.h, d), pm, (wl.x0 + wl.x1) / 2, wl.h / 2, (wl.z0 + wl.z1) / 2); m.receiveShadow = true; scene.add(m); scene.add(mk(box(w + 0.03, 0.16, d + 0.03), tm, (wl.x0 + wl.x1) / 2, wl.h - 0.05, (wl.z0 + wl.z1) / 2));
+        // a timber frame over the plaster and a stone footing under it
+        const [tg, fg] = GX.wallFrame(wl), wm = GX.pbr('wood', { color: 0xd8ccb8, transparent: false, opacity: 1 }), tf = new THREE.Mesh(tg, wm), ft = new THREE.Mesh(fg, this.stoneM || (this.stoneM = GX.pbr('stone'))); tf.castShadow = true; tf.receiveShadow = true; ft.receiveShadow = true; scene.add(tf); scene.add(ft);
+        this.faders.push({ mats: [pm, tm, wm], box: wl, h: 2.6, fade: 1 }); }
       for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) scene.add(mk(box(0.26, 2.52, 0.26), timber, h.cx + sx * h.w / 2, 1.26, h.cz + sz * h.d / 2));
       const fl = new THREE.Mesh(new THREE.PlaneGeometry(h.w, h.d), floor); fl.rotation.x = -Math.PI / 2; fl.position.set(h.cx, 0.012, h.cz); fl.receiveShadow = true; scene.add(fl);
       // furniture
       if (h.kind === 'house') { for (const b of h.beds || []) { const hz = Math.cos(b.yaw); scene.add(mk(box(1.0, 0.35, 1.9), mat(0x6a4a2a), b.x, 0.18, b.z)); scene.add(mk(box(0.9, 0.1, 1.7), mat(0xc8b8a0), b.x, 0.4, b.z)); scene.add(mk(box(0.6, 0.12, 0.34), mat(0xe8e0d0), b.x, 0.5, b.z + hz * 0.68)); scene.add(mk(box(1.02, 0.55, 0.1), mat(0x5a3a20), b.x, 0.45, b.z + hz * 0.95)); } scene.add(mk(box(0.9, 0.5, 0.6), mat(0x6a4a2a), h.cx + h.w / 2 - 0.8, 0.25, h.cz)); }
       if (h.kind === 'tavern') { for (const [x, z] of [[-1.5, -1.2], [1.2, 1.2], [1.5, -1.4]]) { scene.add(mk(cyl(0.5, 0.5, 0.08, 10), mat(0x7a5a3a), h.cx + x, 0.75, h.cz + z)); scene.add(mk(cyl(0.08, 0.1, 0.72, 6), timber, h.cx + x, 0.36, h.cz + z)); } scene.add(mk(box(0.6, 1.05, 4.4), mat(0x6a4a2a), h.cx + 2.6, 0.52, h.cz)); for (let i = 0; i < 3; i++) scene.add(mk(cyl(0.3, 0.3, 0.7, 10), mat(0x7a5a38), h.cx + 3.0, 0.35, h.cz - 1.4 + i * 1.4)); const sign = mk(box(0.06, 0.5, 1.2), mat(0x8a6a3a), h.cx - h.w / 2 - 0.45, 2.2, h.cz + 1.3); scene.add(sign); }
       // roof: gable along the longer side, fades when you step inside
-      const rm = new THREE.MeshStandardMaterial({ color: h.kind === 'smithy' ? 0x4a4440 : h.kind === 'tavern' ? 0x5a2e22 : pick([0x7a3e2a, 0x6a4a2a, 0x5a3a2a, 0x8a5a2a]), roughness: 0.9, transparent: false, opacity: 1 });
+      // thatch: thick layered straw, each roof weathered a little differently (the smithy's is smoke-darkened)
+      const wth = Math.random(), sk = h.kind === 'smithy' ? 0.62 : h.kind === 'tavern' ? 0.86 : 1, rm = GX.pbr('thatch', { roughness: 1, transparent: false, opacity: 1 }); rm.color.setRGB((0.92 - wth * 0.22) * sk, (0.9 - wth * 0.2) * sk, (0.84 - wth * 0.1) * sk); rm.normalScale.set(1.3, 1.3);
       const roof = new THREE.Group(); roof.position.set(h.cx, 2.5, h.cz);
       const along = h.w >= h.d, span = (along ? h.d : h.w) / 2 + 0.35, len = (along ? h.w : h.d) + 0.6, pitch = 0.62, slope = span / Math.cos(pitch);
-      for (const s of [-1, 1]) { const p = new THREE.Mesh(box(along ? len : slope, 0.1, along ? slope : len), rm); p.castShadow = true; if (along) { p.rotation.x = -s * pitch; p.position.set(0, Math.tan(pitch) * span / 2, -s * span / 2); } else { p.rotation.z = s * pitch; p.position.set(-s * span / 2, Math.tan(pitch) * span / 2, 0); } roof.add(p); }
+      for (const s of [-1, 1]) { const pg = new THREE.BoxGeometry(along ? len + 0.5 : slope + 0.45, 0.34, along ? slope + 0.45 : len + 0.5); GX.uvScale(pg, len / 3, slope / 3.2, !along); const p = new THREE.Mesh(pg, rm); p.castShadow = true; p.receiveShadow = true; if (along) { p.rotation.x = -s * pitch; p.position.set(0, Math.tan(pitch) * span / 2 + 0.1, -s * span / 2); } else { p.rotation.z = s * pitch; p.position.set(-s * span / 2, Math.tan(pitch) * span / 2 + 0.1, 0); } roof.add(p); }
       // gable ends: flush with the outside of the end walls, shaped to the underside of the roof so nothing overlaps
       const tp = Math.tan(pitch), under = x => tp * (span - Math.abs(x)) - 0.05 / Math.cos(pitch) - 0.015, bw = span - 0.11;
       const gable = new THREE.Shape(); gable.moveTo(-bw, 0); gable.lineTo(bw, 0); gable.lineTo(bw, Math.max(0, under(bw))); gable.lineTo(0, under(0)); gable.lineTo(-bw, Math.max(0, under(bw))); gable.closePath();
       const gg = new THREE.ShapeGeometry(gable); const gmat = new THREE.MeshStandardMaterial({ color: 0xc8bc9c, roughness: 0.95, side: THREE.DoubleSide });
       for (const s of [-1, 1]) { const gm = new THREE.Mesh(gg, gmat); const off = len / 2 - 0.3 + 0.245; if (along) { gm.rotation.y = Math.PI / 2; gm.position.x = s * off; } else gm.position.z = s * off; roof.add(gm); }
-      { const cap = new THREE.Mesh(along ? box(len + 0.04, 0.12, 0.2) : box(0.2, 0.12, len + 0.04), rm); cap.position.y = tp * span + 0.035; cap.castShadow = true; roof.add(cap); }
+      { const cg = new THREE.CylinderGeometry(0.24, 0.24, len + 0.5, 9); GX.uvScale(cg, 1, len / 3); cg.rotateZ(Math.PI / 2); if (!along) cg.rotateY(Math.PI / 2); const cap = new THREE.Mesh(cg, rm); cap.position.y = tp * span + 0.24; cap.castShadow = true; roof.add(cap); }   // the ridge roll
       scene.add(roof); this.roofs.push({ h, roof, mats: roof.children.map(c => c.material), fade: 1 });
     }
     // well, stalls, props, braziers
@@ -165,7 +169,7 @@ const Shots = {
     if (e.gone) { scene.remove(s.mesh); return; }
     if (e.shield) { const t = Net.chars.get(e.t); if (t && t.c.offObj) { SFX.thunk(s.pos); t.c.offObj.updateMatrixWorld(true); t.c.offObj.attach(s.mesh); s.mesh.userData.born = G.time; G.stuck.push(s.mesh); } else scene.remove(s.mesh); return trimStuck(); }
     if (e.t) {
-      const t = Net.chars.get(e.t); const g = t && t.c.segs[e.seg];
+      const t = Net.chars.get(e.t); const g = t && t.c.segs && t.c.segs[e.seg];
       if (g) { s.pos.set(e.x, e.y, e.z); if (t.c.joints) { const sp = segPoint(t.c, e.seg); s.pos.lerp(sp, 0.6); } s.pos.addScaledVector(dir, 0.07); s.mesh.position.copy(s.pos); g.updateMatrixWorld(true); g.attach(s.mesh); s.mesh.userData.pid = e.id; s.mesh.userData.cid = e.t; s.mesh.userData.born = G.time; G.stuck.push(s.mesh); }
       else scene.remove(s.mesh);
       return trimStuck();

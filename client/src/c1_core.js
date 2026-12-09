@@ -1,5 +1,31 @@
 'use strict';
 /* ================= CORE ================= */
+/* ---------- colour ----------
+   Every colour written in the game (0xrrggbb, '#rrggbb', HSL) is a screen colour. Light adds up properly only in linear space, so colours are
+   turned linear the moment they are set, the frame is lit in linear space, rolled off with a filmic curve and turned back for the screen.
+   Without this, sunlit ground and skin burn out to flat yellow-white. Colours set with setRGB / r,g,b stay as given (already linear). */
+(() => {
+  const P = THREE.Color.prototype; let depth = 0; const tmp = new THREE.Color();
+  const inp = f => function () { depth++; try { f.apply(this, arguments); } finally { depth--; } if (!depth) this.convertSRGBToLinear(); return this; };
+  P.setHex = inp(P.setHex); P.setStyle = inp(P.setStyle); P.setHSL = inp(P.setHSL);
+  const gh = P.getHex, gs = P.getStyle, gl = P.getHSL;
+  P.getHex = function () { return gh.call(tmp.copy(this).convertLinearToSRGB()); };
+  P.getStyle = function () { return gs.call(tmp.copy(this).convertLinearToSRGB()); };
+  P.getHSL = function (t) { return gl.call(tmp.copy(this).convertLinearToSRGB(), t); };
+  // pictures drawn on a canvas are screen colours too; sprites (names, markers, sparks) keep their exact colours
+  const sub = (name, fix) => { const B = THREE[name]; const C = function (...a) { const o = new B(...a); fix(o); return o; }; C.prototype = B.prototype; THREE[name] = C; };
+  sub('CanvasTexture', t => { t.encoding = THREE.sRGBEncoding; });
+  sub('SpriteMaterial', m => { m.toneMapped = false; });
+})();
+const GFX = { exposure: 0.78 };
+function gfxRenderer(r) { r.outputEncoding = THREE.sRGBEncoding; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = GFX.exposure; }
+/* the sky and the haze are painted straight to the screen, so they go in as screen colours for the draw and come back after */
+const _skyKeep = new THREE.Color(), _fogKeep = new THREE.Color();
+function renderWorld() {
+  const bg = scene.background, fg = scene.fog && scene.fog.color; if (bg && bg.isColor) { _skyKeep.copy(bg); bg.convertLinearToSRGB(); } if (fg) { _fogKeep.copy(fg); fg.convertLinearToSRGB(); }
+  renderer.render(scene, camera);
+  if (bg && bg.isColor) bg.copy(_skyKeep); if (fg) fg.copy(_fogKeep);
+}
 const V3 = THREE.Vector3;
 const UP = new V3(0, 1, 0);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -24,7 +50,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'hi
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap; gfxRenderer(renderer);
 document.getElementById('game').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -36,7 +62,7 @@ const sun = new THREE.DirectionalLight(0xfff1dc, 1.05);
 sun.position.set(8, 18, 6); sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 { const sc = sun.shadow.camera; sc.left = -22; sc.right = 22; sc.top = 22; sc.bottom = -22; sc.near = 1; sc.far = 60; }
-sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02;
+sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02; sun.shadow.radius = 3.5;
 scene.add(sun); scene.add(sun.target);
 const flashLight = new THREE.PointLight(0xff8a3a, 0, 14, 2); scene.add(flashLight);
 
@@ -612,9 +638,9 @@ function applyItemLook(L, def) {
     for (const s of segs) (L.adds[s] = L.adds[s] || []).push(a);
   }
 }
-function makeAdd(a, side) {
+function makeAdd(a, side, round) {
   let geo; const d = a.d;
-  if (a.s === 'box') geo = box(d[0], d[1], d[2]);
+  if (a.s === 'box') geo = round && Math.min(d[0], d[1], d[2]) > 0.03 ? GX.limb(d[0], d[1], d[2], 1.12, 1.12, 0) : box(d[0], d[1], d[2]);   // padding and plates wrap the limb instead of boxing it in
   else if (a.s === 'cyl') geo = cyl(d[0], d[1], d[2], d[3] || 10, !!d[4]);
   else if (a.s === 'cone') geo = cone(d[0], d[1], d[2] || 10);
   else geo = sph(d[0], d[1] || 10);
@@ -630,7 +656,7 @@ function buildSegment(name, look, itemOnly) {
     const m = mk(geo, matFor(pv !== undefined ? pv : look.skin), x, y, z); m.userData.part = part; g.add(m); return m;
   };
   switch (base) {
-    case 'torso': P('hips', box(0.3, 0.16, 0.19), 0, 0.05, 0); P('waist', box(0.27, 0.22, 0.17), 0, 0.22, 0); P('chest', box(0.36, 0.25, 0.21), 0, 0.42, 0); break;
+    case 'torso': P('hips', GX.limb(0.3, 0.16, 0.19, 1.12, 1.1, 0.03), 0, 0.05, 0); P('waist', GX.limb(0.27, 0.22, 0.17, 1.1, 1.14, 0.05), 0, 0.22, 0); P('chest', GX.limb(0.36, 0.25, 0.21, 1.08, 1.16, 0.04), 0, 0.42, 0); break;
     case 'head': {
       P('neck', cyl(0.045, 0.05, 0.1, 8), 0, 0.04, 0);
       const sk = P('head', sph(0.105, 16), 0, 0.18, 0); if (sk) sk.scale.set(0.95, 1.1, 1.02);
@@ -641,7 +667,7 @@ function buildSegment(name, look, itemOnly) {
           const nose = mk(box(0.026, 0.05, 0.034), skin, 0, 0.158, 0.106); nose.rotation.x = -0.25; nose.userData.part = 'nose'; g.add(nose);
           const em = mat(0x15100d);
           for (const sx of [-1, 1]) {
-            const ey = mk(sph(0.015, 8), em, sx * 0.04, 0.19, 0.094); ey.userData.part = 'eye'; g.add(ey);
+            const ey = mk(sph(0.02, 8), em, sx * 0.04, 0.19, 0.092); ey.userData.part = 'eye'; g.add(ey);
             const br = mk(box(0.048, 0.012, 0.016), mat(look.hair), sx * 0.042, 0.214, 0.098); br.rotation.z = sx * -0.12; br.userData.part = 'brow'; g.add(br);
           }
         }
@@ -655,13 +681,13 @@ function buildSegment(name, look, itemOnly) {
       }
       break;
     }
-    case 'uArm': P('uArm', box(0.095, 0.28, 0.095), 0, 0.14, 0); break;
-    case 'fArm': P('fArm', box(0.082, 0.2, 0.082), 0, 0.1, 0); P('hand', box(0.075, 0.085, 0.065), 0, 0.25, 0); break;
-    case 'thigh': P('thigh', box(0.125, 0.41, 0.125), 0, 0.205, 0); break;
-    case 'shin': P('shin', box(0.098, 0.41, 0.098), 0, 0.205, 0); break;
-    case 'foot': P('foot', box(0.09, 0.21, 0.075), 0, 0.055, -0.03); break;
+    case 'uArm': P('uArm', GX.limb(0.095, 0.28, 0.095, 1.3, 1.02, 0.03), 0, 0.14, 0); break;
+    case 'fArm': P('fArm', GX.limb(0.082, 0.2, 0.082, 1.14, 0.9, 0.02), 0, 0.1, 0); P('hand', GX.limb(0.075, 0.085, 0.065, 1.1, 1.0, 0.01), 0, 0.25, 0); break;
+    case 'thigh': P('thigh', GX.limb(0.125, 0.41, 0.125, 1.32, 1.02, 0.03), 0, 0.205, 0); break;
+    case 'shin': P('shin', GX.limb(0.098, 0.41, 0.098, 1.16, 0.84, 0.02), 0, 0.205, 0); break;
+    case 'foot': P('foot', GX.limb(0.09, 0.21, 0.075, 1.05, 1.2, 0), 0, 0.055, -0.03); break;
   }
-  const adds = look.adds[name]; if (adds) for (const a of adds) g.add(makeAdd(a, side));
+  const adds = look.adds[name]; if (adds) for (const a of adds) g.add(makeAdd(a, side, base !== 'head'));
   return g;
 }
 

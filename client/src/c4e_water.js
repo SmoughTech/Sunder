@@ -54,6 +54,8 @@ const Sea = {
         float foam = clamp(max(shore * (0.45 + 0.55 * lace), caps * 0.7), 0.0, 1.0);
         col = mix(col, vec3(0.9, 0.94, 0.96) * (uAmb + uSunCol * 0.6), foam * 0.8); a = max(a, foam * 0.85);
         gl_FragColor = vec4(col, a);
+        #include <tonemapping_fragment>
+        #include <encodings_fragment>
         #include <fog_fragment>
       }`;
     const m = new THREE.ShaderMaterial({ uniforms: u, vertexShader: vert, fragmentShader: frag, transparent: true, depthWrite: false, fog: true });

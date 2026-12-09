@@ -250,7 +250,7 @@ class Character {
   dispose() {
     for (const k in this.segs) { this.scene.remove(this.segs[k]); disposeMerged(this.segs[k]); } this.segs = {};
     if (this.weaponObj) this.scene.remove(this.weaponObj); if (this.offObj) this.scene.remove(this.offObj);
-    if (this.horse) { this.scene.remove(this.horse.root); this.horse.gone = true; } if (this.cape) this.cape.dispose(); if (this.ring) this.scene.remove(this.ring); if (this.tele) this.scene.remove(this.tele); if (this.carryObj) this.scene.remove(this.carryObj); if (this.tag) this.scene.remove(this.tag);
+    if (this.horse) { this.scene.remove(this.horse.root); this.horse.gone = true; } if (this.cape) this.cape.dispose(); if (this.ring) this.scene.remove(this.ring); if (this.tele) this.scene.remove(this.tele); if (this.carryObj) this.scene.remove(this.carryObj); if (this.tag) this.scene.remove(this.tag); if (this.blob) { scene.remove(this.blob); this.blob = null; }
     this.gone = true;
   }
   /* ---------- per-frame ---------- */
@@ -873,6 +873,9 @@ class Character {
     if (this.offObj) this.offObj.visible = (sheath || !(this.carry && this.carry.type === 'log')) && !(this.hiddenFx && !this.isPlayer);
     if (this.carryObj) { _ta.addVectors(J.haL, J.haR).multiplyScalar(0.5).addScaledVector(this._f, 0.06).addScaledVector(this._tu, 0.03); orientTo(this.carryObj, _ta, _tb.copy(_ta).add(this._tu), this._f); }
     if (this.ring) { this.ring.position.set(this.pos.x, 0.02, this.pos.z); this.ring.visible = this.state !== 'ragdoll' && this.state !== 'dead' && !(this.hiddenFx && !this.isPlayer); }
+    // a soft patch of shade under the feet, so nobody looks like they float
+    if (!this.preview && this.scene === scene) { if (!this.blob) { this.blob = new THREE.Mesh(GEOS.blob || (GEOS.blob = new THREE.PlaneGeometry(0.95, 0.95).rotateX(-Math.PI / 2)), MATS.blob || (MATS.blob = new THREE.MeshBasicMaterial({ map: GX.tex('blob'), transparent: true, depthWrite: false }))); this.blob.renderOrder = 1; scene.add(this.blob); }
+      const k = this.sc * (this.horse ? 1.9 : 1) * (this.wide || 1); this.blob.scale.set(k, 1, k); this.blob.position.set((J.ftL.x + J.ftR.x) / 2, (this.groundY || 0) + (this.waveY || 0) + 0.035, (J.ftL.z + J.ftR.z) / 2); this.blob.visible = !this.swimming && !(this.hiddenFx && !this.isPlayer) && J.pelvis.y - this.blob.position.y < 3; }
     if (this.tag) { this.tag.position.set(J.headTop.x, J.headTop.y + 0.42, J.headTop.z); }
   }
 }

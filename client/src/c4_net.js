@@ -34,7 +34,9 @@ const World = {
     for (const o of this.objs) { scene.remove(o); if (o.geometry) o.geometry.dispose(); } this.objs = [];
     for (const ch of this.chunks.values()) this.dropChunk(ch); this.chunks.clear();
     const T = SH.genTerrain(seed); SH.setTerrain(T); const E = T.E; setTimeout(() => Sea.build(), 0);
-    if (!this.groundMat) { this.groundMat = new THREE.MeshStandardMaterial({ map: detailTexture(), vertexColors: true, roughness: 1 }); const tg = new THREE.ConeGeometry(0.05, 0.28, 3); tg.translate(0, 0.14, 0); this.tuftGeo = tg; }
+    Grass.clear(); if (!this.groundMat) { const gt = GX.tex('ground'); this.groundMat = new THREE.MeshStandardMaterial({ map: gt.map, normalMap: gt.normalMap, vertexColors: true, roughness: 1 }); this.groundMat.normalScale.set(0.9, 0.9);
+      // the same ground picture read twice more at broad scales breaks up the repeat: big soft patches of lighter and darker turf
+      this.groundMat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n float mac = texture2D(map, vUv * 0.113).g; float mac2 = texture2D(map, vUv * 0.031 + 0.37).g; diffuseColor.rgb *= (0.62 + 0.55 * mac) * (0.7 + 0.42 * mac2); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))) * vec3(1.05, 0.98, 0.8), 0.22);'); }; const tg = new THREE.ConeGeometry(0.05, 0.28, 3); tg.translate(0, 0.14, 0); this.tuftGeo = tg; }
     this.biomeCols = SH.BIOMES.map(b => [new THREE.Color(b.ground), new THREE.Color(b.ground2)]);
     const water = new THREE.Mesh(new THREE.PlaneGeometry(E * 2, E + SH.ZMAX + 34), new THREE.MeshStandardMaterial({ color: 0x2d5f7c, transparent: true, opacity: 0.74, roughness: 0.15, metalness: 0.05, depthWrite: false }));
     water.rotation.x = -Math.PI / 2; water.position.z = (SH.ZMAX + 34 - E) / 2; water.position.y = SH.WL; water.renderOrder = 2; this.add(water); this.water = water;
@@ -67,6 +69,7 @@ const World = {
       const sl = Math.hypot(hx, hz);
       if (sl > 0.55) cc.lerp(bmain === BI.snow ? K.snowrock : bmain === BI.ash ? K.ash : K.dirt, Math.min(1, (sl - 0.55) * 2)); if (sl > 0.95) cc.lerp(bmain === BI.badlands ? tmp.setHex(0xa0583a) : K.rock, Math.min(1, (sl - 0.95) * 2.5));
       if (h < SH.WL + 0.45) cc.lerp(bmain === BI.snow ? K.snowrock : K.sand, Math.min(1, (SH.WL + 0.45 - h) * 2.2)); if (SH.clayAt(x, z)) cc.lerp(K.clay, 0.8); if (h < SH.WL - 0.05) cc.lerp(K.mud, Math.min(1, (SH.WL - 0.05 - h) * 1.5));
+      if (bmain !== BI.snow && bmain !== BI.ash) { const l = 0.3 * cc.r + 0.59 * cc.g + 0.11 * cc.b; cc.r = (cc.r + (l - cc.r) * 0.18) * 0.80; cc.g = (cc.g + (l - cc.g) * 0.18) * 0.74; cc.b = (cc.b + (l - cc.b) * 0.18) * 0.62; }   // earthier, less acid: the grass and ferns carry the green
       col[k * 3] = cc.r; col[k * 3 + 1] = cc.g; col[k * 3 + 2] = cc.b;
     }
     if (!this.idx) { const idx = new Uint16Array(C * C * 6); let q = 0; for (let j = 0; j < C; j++) for (let i = 0; i < C; i++) { const a = j * n + i, b = a + 1, c = a + n, d = c + 1; idx[q++] = a; idx[q++] = c; idx[q++] = b; idx[q++] = b; idx[q++] = c; idx[q++] = d; } this.idx = new THREE.BufferAttribute(idx, 1); }
@@ -109,13 +112,10 @@ const Trees = {
   init() {
     const P = (geo, color, x, y, z, rot) => { const g = geo.clone(); if (rot) g.rotateY(rot); g.translate(x, y, z); return { geo: g, mat: mat(color, { rough: 0.95 }) }; };
     const ico = (r) => new THREE.IcosahedronGeometry(r, 0);
-    this.parts = {
-      pine: [P(new THREE.CylinderGeometry(0.15, 0.24, 7, 7), 0x4a3424, 0, 3.5, 0), P(new THREE.ConeGeometry(1.7, 2.7, 8), 0x2b4a2a, 0, 2.9, 0), P(new THREE.ConeGeometry(1.3, 2.4, 8), 0x2f5230, 0, 4.3, 0, 0.4), P(new THREE.ConeGeometry(0.85, 2.1, 8), 0x34583a, 0, 5.8, 0)],
-      oak: [P(new THREE.CylinderGeometry(0.2, 0.3, 4.4, 7), 0x4d3826, 0, 2.2, 0), P(ico(1.7), 0x3d5a2a, 0, 4.9, 0), P(ico(1.25), 0x46652e, 0.95, 4.2, 0.5), P(ico(1.15), 0x40602b, -0.85, 4.4, -0.45)],
-      birch: [P(new THREE.CylinderGeometry(0.11, 0.15, 6.3, 7), 0xd9d5c8, 0, 3.15, 0), P(ico(1.15), 0x6a8a3a, 0, 5.5, 0), P(ico(0.95), 0x739642, 0.35, 4.7, 0.3)]
-    };
+    // every tree: a bark trunk with boughs, a dark heart, leaf sprays lit from the top, and a pool of shade on the ground (parts marked ground stay put when it falls)
+    this.parts = GX.treeParts();
     for (const t in this.parts) {
-      this.inst[t] = this.parts[t].map(pp => { const m = new THREE.InstancedMesh(pp.geo, pp.mat, this.cap[t]); m.count = 0; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; scene.add(m); return m; });
+      this.inst[t] = this.parts[t].map(pp => { const m = new THREE.InstancedMesh(pp.geo, pp.mat, this.cap[t]); m.count = 0; m.castShadow = !pp.ground; m.receiveShadow = !pp.ground; m.frustumCulled = false; if (pp.ground) m.renderOrder = 1; if (pp.mat.userData.depth) m.customDepthMaterial = pp.mat.userData.depth; scene.add(m); return m; });
     }
   },
   matFor(t) { const s = t.h / 7; const q = new THREE.Quaternion().setFromAxisAngle(UP, (t.id * 2.399) % 6.28); return new THREE.Matrix4().compose(new V3(t.x, GH(t.x, t.z) - 0.06, t.z), q, new V3(s, s, s)); },
@@ -143,8 +143,8 @@ const Trees = {
       if (along > -0.8 && along < (t.h - 1.2) / 1.57 + 1.0 && lat < 1.45 * s + 0.35) want.add(t.id);
     });
     for (const id of want) if (!this.faded.has(id)) {
-      const t = this.map.get(id); if (!this.fadeMats[t.type]) this.fadeMats[t.type] = this.parts[t.type].map(pp => { const m = pp.mat.clone(); m.transparent = true; m.opacity = 0.25; m.depthWrite = false; return m; });
-      const g = new THREE.Group(); this.parts[t.type].forEach((pp, i) => g.add(new THREE.Mesh(pp.geo, this.fadeMats[t.type][i]))); g.matrixAutoUpdate = false; g.matrix.copy(t.M); scene.add(g);
+      const t = this.map.get(id); if (!this.fadeMats[t.type]) this.fadeMats[t.type] = this.parts[t.type].map(pp => { const m = pp.mat.clone(); m.onBeforeCompile = pp.mat.onBeforeCompile; m.transparent = true; m.opacity = 0.25; m.depthWrite = false; return m; });
+      const g = new THREE.Group(); this.parts[t.type].forEach((pp, i) => { if (!pp.ground) g.add(new THREE.Mesh(pp.geo, this.fadeMats[t.type][i])); }); g.matrixAutoUpdate = false; g.matrix.copy(t.M); scene.add(g);
       this.setInst(t, false); this.faded.set(id, { g, t, off: 0 });
     }
     for (const [id, f] of this.faded) {
@@ -178,7 +178,7 @@ const Trees = {
     const inner = t.inner; t.pivot.rotation.y = t.fallDir;
     if (t.st === 'fall' && prev !== 'fall') {
       inner.clear(); const s = t.h / 7; const full = new THREE.Group(); full.position.y = -0.36; full.scale.set(s, s, s); full.rotation.y = (t.id * 2.399) % 6.28 - t.fallDir;
-      for (const pp of this.parts[t.type]) { const m = new THREE.Mesh(pp.geo, pp.mat); m.castShadow = true; full.add(m); }
+      for (const pp of this.parts[t.type]) { if (pp.ground) continue; const m = new THREE.Mesh(pp.geo, pp.mat); m.castShadow = true; if (pp.mat.userData.depth) m.customDepthMaterial = pp.mat.userData.depth; full.add(m); }
       inner.add(full);
     }
     if (t.st === 'down' || t.st === 'stump') {
@@ -259,8 +259,8 @@ const OreDecor = {
 const Rocks = {
   mesh: null, map: new Map(), n: 0, free: [],
   init() {
-    const g = new THREE.DodecahedronGeometry(1, 0);
-    this.mesh = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: 0x84807a, roughness: 0.95, flatShading: true }), ROCK_CAP);
+    const g = GX.boulder(3);
+    this.mesh = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: 0x84807a, roughness: 0.95 }), ROCK_CAP);
     for (let i = 0; i < ROCK_CAP; i++) this.mesh.setColorAt(i, ROCK_GREY);
     this.mesh.castShadow = true; this.mesh.receiveShadow = true; this.mesh.count = 0; this.mesh.frustumCulled = false; scene.add(this.mesh);
   },
@@ -843,7 +843,7 @@ function onMsg(m) {
 }
 
 /* ---------- day / night ---------- */
-const DAY = { sky: new THREE.Color(0x93a7b2), dusk: new THREE.Color(0x7a5848), night: new THREE.Color(0x0b111c), sunW: new THREE.Color(0xfff1dc), sunO: new THREE.Color(0xffa060), moon: new THREE.Color(0x8aa0d0), tmp: new THREE.Color() };
+const DAY = { sky: new THREE.Color(0x93a7b2), dusk: new THREE.Color(0x7a5848), night: new THREE.Color(0x0b111c), sunW: new THREE.Color(0xffe8cb), sunO: new THREE.Color(0xffa060), moon: new THREE.Color(0x8aa0d0), tmp: new THREE.Color() };
 function timeOfDay() { return (Net.time + (performance.now() / 1000 - Net.timeAt) * 24 / Net.dayLen) % 24; }
 /* the moon on the water: a pale glade of glittering streaks where the moonlight reflects toward the camera (the water's own highlight is softened at night) */
 const MoonGlint = {
@@ -875,13 +875,14 @@ function applyDayNight() {
   const c = DAY.tmp.copy(DAY.night).lerp(DAY.sky, day); c.lerp(DAY.dusk, duskAmt * 0.55 * (day > 0 ? 1 : 0.5));
   scene.background = scene.background || new THREE.Color(); scene.background.copy(c); scene.fog.color.copy(c);
   const T = G.camTarget;
-  if (el > -0.05) { sun.color.copy(DAY.sunO).lerp(DAY.sunW, clamp(el * 2.5, 0, 1)); sun.intensity = clamp(el * 2.2, 0.05, 1.1); sun.position.set(T.x + Math.cos(a) * 14, T.y + Math.max(2, el * 20), T.z + 6); }
+  if (el > -0.05) { sun.color.copy(DAY.sunO).lerp(DAY.sunW, clamp(el * 2.5, 0, 1)); sun.intensity = clamp(el * 2.2, 0.05, 1.1) * 0.8; sun.position.set(T.x + Math.cos(a) * 14, T.y + Math.max(2, el * 20), T.z + 6); }
   else { sun.color.copy(DAY.moon); sun.intensity = 0.24; sun.position.set(T.x - 8, T.y + 16, T.z - 4); }
   if (World.water) World.water.material.roughness = 0.15 + 0.5 * clamp((1 - day) * 1.5, 0, 1);   // no sun-like glare disc at night: the moon glade does the shining
   sun.target.position.set(T.x, T.y, T.z);
-  hemi.intensity = 0.15 + 0.6 * day; hemi.color.setHex(day > 0.3 ? 0xdfe8ff : 0x6a7aa8); hemi.groundColor.setHex(day > 0.3 ? 0x3a3020 : 0x151520);
+  hemi.intensity = (0.15 + 0.6 * day) * 1.35; hemi.color.setHex(day > 0.3 ? 0xdfe8ff : 0x6a7aa8); hemi.groundColor.setHex(day > 0.3 ? 0x4a4436 : 0x151520);   // a soft, sky-lit day: less hard sun, more light in the shade
   { const c = me(); if (c && c.pos.x > SH.DUN.x) { const dk = Dungeons.twistAt && Dungeons.twistAt(c.pos.x) === 'dark'; scene.background.setHex(0x050405); scene.fog.color.setHex(0x050405); sun.intensity = dk ? 0.02 : 0.12; sun.color.setHex(0x8a90b0); hemi.intensity = dk ? 0.05 : 0.22; hemi.color.setHex(0x6a6a80); hemi.groundColor.setHex(0x1a1410); G.night = 1; } }
   if (Net.you && Net.you.bm && G.night > 0.2) { const k = Math.min(1, (G.night - 0.2) * 1.6); scene.background.lerp(DAY.tmp.setHex(0x3a0a08), k * 0.75); scene.fog.color.copy(scene.background); sun.color.lerp(DAY.tmp.setHex(0xff3a28), k); sun.intensity = Math.max(sun.intensity, 0.32 * k); hemi.color.lerp(DAY.tmp.setHex(0x8a2a22), k * 0.7); }
+  GFX.uRim.value = 0.36 * clamp(hemi.intensity, 0.06, 1);   // the edge light is sky light: it fades with the day
   if (Net.you && Net.you.fxs && Net.you.fxs.some(f => f[2] === 'nv')) { const dk = hemi.intensity < 0.6; hemi.intensity = Math.max(hemi.intensity, 0.85); if (dk) { hemi.color.setHex(0xa8d8b8); hemi.groundColor.setHex(0x2a3a30); } }
   return h;
 }

@@ -4,7 +4,7 @@ function spawnPickup() { } function onPlayerDeath() { } function fireProjectile(
 
 /* ================= SETTINGS, MENU, HOTBAR ================= */
 const Settings = {
-  d: { av: 3, water: 'full', master: 80, fx: 50, steps: 35, music: 2, amb: 8, scale: 100, res: '1600x900', dir: 'mouse', nums: 'mine' },
+  d: { av: 3, water: 'full', gfx: 'high', master: 80, fx: 50, steps: 35, music: 2, amb: 8, scale: 100, res: '1600x900', dir: 'mouse', nums: 'mine' },
   load() { try { const sv = JSON.parse(localStorage.getItem('sunder.settings') || '{}'); if (!(sv.av >= 3)) { delete sv.master; delete sv.fx; delete sv.music; delete sv.amb; delete sv.steps; sv.av = 3; } Object.assign(this.d, sv); } catch (e) { } this.apply(); this.applyRes(); this.save(); },
   save() { try { localStorage.setItem('sunder.settings', JSON.stringify(this.d)); } catch (e) { } },
   apply() {
@@ -28,6 +28,7 @@ const Menu = {
     $('sDir').value = D.dir; dn(); $('sDir').onchange = () => { D.dir = $('sDir').value; Settings.save(); dn(); };
     $('sNums').value = D.nums; $('sNums').onchange = () => { D.nums = $('sNums').value; Settings.save(); };
     $('sWater').value = D.water || 'full'; $('sWater').onchange = () => { D.water = $('sWater').value; Settings.save(); Sea.apply(); };
+    $('sGfx').value = D.gfx || 'high'; $('sGfx').onchange = () => { D.gfx = $('sGfx').value; Settings.save(); };
     { const hp = document.querySelector('#helpPanel .help'); if (hp) { hp.dataset.keys = hp.innerHTML; Keys.build(); } }
     this.renderKeys(); $('mKeysReset').onclick = () => { Keys.reset(); this.renderKeys(); };
     $('mKeys').addEventListener('click', e => { const b = e.target.closest('[data-bind]'); if (!b) return; b.textContent = 'Press a key… (Esc cancels)'; b.classList.add('wait');
@@ -276,7 +277,7 @@ DIRS.forEach(d => {
 /* doll + icon renderer */
 const DOLL_W = 248, DOLL_H = 380;
 const dollRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-dollRenderer.setPixelRatio(1); dollRenderer.setClearColor(0x000000, 0); dollRenderer.setSize(DOLL_W * 2, DOLL_H * 2, false);
+gfxRenderer(dollRenderer); dollRenderer.setPixelRatio(1); dollRenderer.setClearColor(0x000000, 0); dollRenderer.setSize(DOLL_W * 2, DOLL_H * 2, false);
 $('dollWrap').appendChild(dollRenderer.domElement);
 const dollScene = new THREE.Scene(); dollScene.environment = makeEnv(dollRenderer);
 dollScene.add(new THREE.HemisphereLight(0xfff4e0, 0x403020, 0.9));
@@ -958,11 +959,11 @@ function frame(now) {
       if (c.charging > 0.3 && c.weaponObj && Math.random() < 0.3) FXS.spawn(_sfx.copy(c.joints.haR).addScaledVector(c.bladeDir, c.reach * 0.9), rand(-0.3, 0.3), rand(0, 0.6), rand(-0.3, 0.3), 0xffe0a0, 0.25);
     }
     for (const g of G.gibs) g.sync(); Fish.update(dt); Lag.mark('bodies');
-    h = applyDayNight(); Sea.update(); MoonGlint.update(dt); Lights.update(); Lag.mark('lights');
+    h = applyDayNight(); Sea.update(); Grass.update(dt); MoonGlint.update(dt); Lights.update(); Lag.mark('lights');
   }
   flashT = Math.max(0, flashT - dt * 1.5); $('flash').style.opacity = flashT;
   updateCamera(dt); updateHUD(dt, h); Lag.mark('hud');
-  renderer.render(scene, camera); Lag.mark('render');
+  renderWorld(); Lag.mark('render');
   if (G.invOpen) { renderDoll(dt); Lag.mark('bag'); }
   Input.lPress = false; Input.pressed = {}; Input.wheel = 0;
 }

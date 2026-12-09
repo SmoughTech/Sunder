@@ -118,10 +118,11 @@ function start(opts = {}) {
       const g = S.genWest(W.seed); for (const t of g.trees) addTree(Object.assign(t, { id: newId(), st: 'stand' })); for (const r of g.rocks) addRock(Object.assign(r, { id: newId() }));
       for (const it of g.items) spawnItem(it.type, it.x, 0.3, it.z, 0, 0, 0, null, true, true); for (const p of g.plants) { const q = { id: newId(), type: p.type, x: p.x, z: p.z, ripe: true, regrowAt: 0 }; W.plants.set(q.id, q); } CHI = null;
       W.rockGoal = (W.rockGoal || 0) + g.rocks.length; W.westV = 1; log(`the western lands: ${g.trees.length} trees, ${g.rocks.length} rocks and ${g.plants.length} plants`); }
-    if (!W.massV) {   // the two great landmasses in the south-west and south-east corners: their trees, rocks and plants, added once
+    if ((W.massV || 0) < 2) {   // the two great landmasses in the south-west and south-east corners: their trees, rocks and plants (grown afresh once more now that they have regions, rivers and lakes of their own)
+      if (W.massV) { const on = o => o.z > HALF - 6 && S.onMass(o.x, o.z); for (const t of [...W.trees.values()]) if (on(t)) W.trees.delete(t.id); for (const r of [...W.rocks.values()]) if (on(r)) W.rocks.delete(r.id); for (const p of [...W.plants.values()]) if (on(p)) W.plants.delete(p.id); }
       const g = S.genMass(W.seed); for (const t of g.trees) addTree(Object.assign(t, { id: newId(), st: 'stand' })); for (const r of g.rocks) addRock(Object.assign(r, { id: newId() }));
       for (const it of g.items) spawnItem(it.type, it.x, 0.3, it.z, 0, 0, 0, null, true, true); for (const p of g.plants) { const q = { id: newId(), type: p.type, x: p.x, z: p.z, ripe: true, regrowAt: 0 }; W.plants.set(q.id, q); } CHI = null;
-      W.rockGoal = (W.rockGoal || 0) + g.rocks.length; W.massV = 1; log(`the southern landmasses: ${g.trees.length} trees, ${g.rocks.length} rocks and ${g.plants.length} plants`); }
+      W.rockGoal = (W.rockGoal || 0) + g.rocks.length; W.massV = 2; log(`the southern landmasses: ${g.trees.length} trees, ${g.rocks.length} rocks and ${g.plants.length} plants`); }
     addTownColliders(); setupPirateFort(); setupFae(); setupCrab(); W.pois = S.genPOIs(W.seed).map(p => Object.assign(p, { state: 'empty', bossId: 0, mobs: [], respawnAt: 0 }));
     for (const p of W.pois) { for (const t of [...W.trees.values()]) if (Math.hypot(t.x - p.x, t.z - p.z) < 9) W.trees.delete(t.id); for (const r of [...W.rocks.values()]) if (Math.hypot(r.x - p.x, r.z - p.z) < 6) W.rocks.delete(r.id); }
     // clear anything left inside the walls by older worlds
@@ -2231,16 +2232,16 @@ function start(opts = {}) {
   }
   const grown = c => c.ag == null || c.ag >= 1;
   /* a dry spot on one of the plain islands (old sea or western sea), away from the island city and the three strange isles */
-  function isleSpot() {
-    const T = S.terrain(), L = ((T && T.isles) || []).filter(I => I.kind === 'land' || I.kind === 'isle').concat((T && T.wisles) || []); for (const M of (T && T.masses) || []) for (const l of M.lobes) L.push(l, l); if (!L.length) return null;
+  function isleSpot(what) {
+    const T = S.terrain(), L = what === 'mass' ? [] : ((T && T.isles) || []).filter(I => I.kind === 'land' || I.kind === 'isle').concat((T && T.wisles) || []); if (what !== 'isle') for (const M of (T && T.masses) || []) for (const l of M.lobes) L.push(l, l); if (!L.length) return null;
     for (let k = 0; k < 30; k++) { const I = pick(L), a = rand(0, 6.28), d = Math.sqrt(Math.random()) * I.r * 0.95, x = I.x + Math.cos(a) * d, z = I.z + Math.sin(a) * d; if (S.terrainH(x, z) > S.WL + 0.6 && !S.settlementAt(x, z, 40) && freeAt(x, z) !== null) return { x, z, I }; }
     return null;
   }
-  const regionOf = c => c.z > HALF + 30 ? 'isle' : c.x < -HALF ? 'west' : 'main';
-  const ISLE_WILD = { rabbit: 60, chicken: 30, deer: 40, boar: 30, fox: 16, goat: 24, wolf: 10 };   // what lives on the islands
+  const regionOf = c => c.z > HALF + 30 ? (S.onMass(c.x, c.z) ? 'mass' : 'isle') : c.x < -HALF ? 'west' : 'main';
+  const ISLE_WILD = { rabbit: 30, chicken: 16, deer: 18, boar: 14, fox: 8, goat: 12 };   // what lives on the islands; the southern landmasses have the mainland's wildlife by region, at about two thirds of its numbers   // what lives on the islands
   function wildSpot(minD, farFromPlayers, SP, region) {
     for (let k = 0; k < (SP && SP.biomes ? 120 : 40); k++) {
-      let x, z; if (region === 'isle') { const q = isleSpot(); if (!q) continue; x = q.x; z = q.z; } else { x = region === 'west' ? rand(S.XMIN + 5, -HALF - 5) : rand(-HALF + 5, HALF - 5); z = rand(-HALF + 5, HALF - 5); }
+      let x, z; if (region === 'isle' || region === 'mass') { const q = isleSpot(region); if (!q) continue; x = q.x; z = q.z; } else { x = region === 'west' ? rand(S.XMIN + 5, -HALF - 5) : rand(-HALF + 5, HALF - 5); z = rand(-HALF + 5, HALF - 5); }
       if (Math.hypot(x - S.TC.x, z - S.TC.z) < minD || S.settlementAt(x, z, 10)) continue;
       if (region !== 'isle' && SP && SP.biomes && !SP.biomes.includes(S.BIOMES[S.biomeAt(x, z)].id)) continue; if (SP && SP.minTier && S.tierAt(x, z) < SP.minTier) continue;
       if (farFromPlayers && [...W.chars.values()].some(c => c.kind === 'player' && Math.hypot(c.x - x, c.z - z) < 28)) continue;
@@ -2251,10 +2252,10 @@ function start(opts = {}) {
   }
   function wildlifePopulate(initial) {
     // the mainland, the western lands and the islands each keep their own numbers
-    for (const region of ['main', 'west', 'isle']) {
+    for (const region of ['main', 'west', 'mass', 'isle']) {
     const cnt = {}; for (const c of W.chars.values()) if (c.sp && !c.owner && c.alive && regionOf(c) === region) cnt[c.sp] = (cnt[c.sp] || 0) + 1;
     for (const sp in SPECIES) {
-      const SP = SPECIES[sp], want = region === 'isle' ? (ISLE_WILD[sp] || 0) : (SP.wild || 0); let guard = 0;
+      const SP = SPECIES[sp], want = region === 'isle' ? (ISLE_WILD[sp] || 0) : region === 'mass' ? Math.round((SP.wild || 0) * 0.65) : (SP.wild || 0); let guard = 0;
       while ((cnt[sp] || 0) < want && guard++ < (initial ? want + 10 : 20)) {
         const p = wildSpot(sp === 'lion' ? 200 : 34, !initial, SP, region); if (!p) break;
         const n = Math.min(region === 'isle' ? Math.min(2, SP.herd) : SP.herd, want - (cnt[sp] || 0)); for (let i = 0; i < n; i++) { const q = { x: p.x + rand(-2.5, 2.5), z: p.z + rand(-2.5, 2.5) }; if (freeAt(q.x, q.z) === null) continue; spawnAnimal(sp, q.x, q.z, null, i > 0 && S.BREED[sp] && Math.random() < 0.3 ? { ag: rand(0.15, 0.6) } : null); cnt[sp] = (cnt[sp] || 0) + 1; }
@@ -2818,7 +2819,7 @@ function start(opts = {}) {
   function companionDied(t) { const own = playerNamed(t.companion); if (own) own.msg(`${t.name}, your companion, has died.`, 'bad'); }
   function saveCompanions(name) { const L = companionsOf(name); if (W.profiles[name]) W.profiles[name].companions = L.map(m => ({ name: m.name, app: m.app })); for (const m of L) removeChar(m); }
   // bandit groups roam the wilds and come back elsewhere after they are wiped out
-  const BANDS = 40; const bands = [];   // 16 on the mainland, 16 in the western lands, 8 roaming the southern landmasses and islands (every island also has residents of its own: stepIsleLife)
+  const BANDS = 44; const bands = [];   // 16 on the mainland, 16 in the western lands, 8 roaming the southern landmasses and islands (every island also has residents of its own: stepIsleLife)
   /* night zombies: they claw out of the ground near people in the dark, never in firelight or by town, and burn away at dawn */
   // night spawns: fewer and further out than before; a lit fire is a safe camp (nothing rises within fireR of it, and nobody standing near one gets hunted)
   const Z = { perPlayer: 3, max: 36, near: [22, 32], lightR: 14, fireR: 32, fireSafe: 26, townR: 55, chance: 0.2 };
@@ -2932,7 +2933,7 @@ function start(opts = {}) {
     for (let i = 0; i < BANDS; i++) {
       const b = bands[i] || (bands[i] = { ids: [], respawnAt: W.clock + (i % 16) * 30 }); const alive = b.ids.filter(id => { const m = W.chars.get(id); return m && m.alive; });
       if (alive.length) continue; if (b.ids.length) { b.ids = []; b.respawnAt = W.clock + 300; } if (W.clock < b.respawnAt) continue;
-      let spot = null; for (let k = 0; k < 40 && !spot; k++) { let x, z; if (i >= 32) { const q = isleSpot(); if (!q) continue; x = q.x; z = q.z; } else { x = i >= 16 ? rand(S.XMIN + 15, -HALF - 5) : rand(-HALF + 15, HALF - 15); z = rand(-HALF + 15, HALF - 15); } if (S.danger(x, z) < 0.1 || S.settlementAt(x, z, 30) || freeAt(x, z) === null) continue; let ok = true; for (const c of W.chars.values()) if (c.kind === 'player' && Math.hypot(c.x - x, c.z - z) < 45) ok = false; for (const p of W.pois || []) if (Math.hypot(p.x - x, p.z - z) < 30) ok = false; for (const st of W.structs.values()) if (st.type === 'town_banner' && Math.hypot(st.x - x, st.z - z) < 40) ok = false; if (ok) spot = { x, z }; }
+      let spot = null; for (let k = 0; k < 40 && !spot; k++) { let x, z; if (i >= 32) { const q = isleSpot(i < 42 ? 'mass' : 'isle'); if (!q) continue; x = q.x; z = q.z; } else { x = i >= 16 ? rand(S.XMIN + 15, -HALF - 5) : rand(-HALF + 15, HALF - 15); z = rand(-HALF + 15, HALF - 15); } if (S.danger(x, z) < 0.1 || S.settlementAt(x, z, 30) || freeAt(x, z) === null) continue; let ok = true; for (const c of W.chars.values()) if (c.kind === 'player' && Math.hypot(c.x - x, c.z - z) < 45) ok = false; for (const p of W.pois || []) if (Math.hypot(p.x - x, p.z - z) < 30) ok = false; for (const st of W.structs.values()) if (st.type === 'town_banner' && Math.hypot(st.x - x, st.z - z) < 40) ok = false; if (ok) spot = { x, z }; }
       if (!spot) { b.respawnAt = W.clock + 20; continue; }
       const route = []; for (let k = 0; k < 4; k++) { const p = spawnPoint(spot.x + rand(-22, 22), spot.z + rand(-22, 22), 0, 3); route.push([p.x, p.z]); }
       const F = foesAt(spot.x, spot.z), nb = 3 + Math.min(3, S.tierAt(spot.x, spot.z) - 1 + randi(0, 1)); for (let q = 0; q < nb; q++) { const kind = pick(F); const p = spawnPoint(spot.x, spot.z, 1, 4); const m = scaleMob(spawnNpc(kind, p.x, p.z, { post: [spot.x, spot.z, 0], route })); m.ai.range = 15; m.ai.leash = 45; b.ids.push(m.id); }

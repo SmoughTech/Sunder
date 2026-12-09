@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 73;
+  const PROTOCOL = 74;
   const INV_SIZE = 24;
   /* packs: worn in the pack slot, each adds places to your inventory */
   const PACKS = { satchel: 8, backpack: 16, explorer_pack: 24 };
@@ -56,10 +56,11 @@
     const cold = sstep(0.25, 0.85, (-z / HALF) * 0.7 + 0.15 + (fbm(x / 170, z / 170, seed + 41, 2) - 0.5) * 0.55);
     const wet = fbm(x / 120, z / 120, seed + 43, 3);
     let dry = sstep(0.45, 0.85, (x / HALF) * 0.6 + 0.3 + (fbm(x / 150, z / 150, seed + 47, 2) - 0.5) * 0.55) * (1 - cold);
-    let ash = sstep(0.0, 0.25, 1 - Math.hypot(x - ASH_C.x, z - ASH_C.z) / (260 + (fbm(x / 60, z / 60, seed + 45, 2) - 0.5) * 120));
+    const awx = x + (fbm(x / 110, z / 110, seed + 51, 2) - 0.5) * 190, awz = z + (fbm(x / 110, z / 110, seed + 52, 2) - 0.5) * 190;   // the burnt lands' outlines are pulled about so they are not round
+    let ash = sstep(0.0, 0.25, 1 - Math.hypot(awx - ASH_C.x, awz - ASH_C.z) / (260 + (fbm(x / 60, z / 60, seed + 45, 2) - 0.5) * 120));
     if (x < -HALF) {   // the western lands: a desert in the far north-west, burnt ground in the south-west
       dry = Math.max(dry, sstep(0.45, 0.85, ((-x - HALF) / WEST) * 0.75 + (-z / HALF) * 0.22 - 0.02 + (fbm(x / 150, z / 150, seed + 47, 2) - 0.5) * 0.55) * (1 - cold * 0.6));
-      ash = Math.max(ash, sstep(0.0, 0.25, 1 - Math.hypot(x - ASH_W.x, z - ASH_W.z) / (190 + (fbm(x / 60, z / 60, seed + 45, 2) - 0.5) * 110))); }
+      ash = Math.max(ash, sstep(0.0, 0.25, 1 - Math.hypot(awx - ASH_W.x, awz - ASH_W.z) / (190 + (fbm(x / 60, z / 60, seed + 45, 2) - 0.5) * 110))); }
     const start = 1 - sstep(0.13, 0.25, danger(x, z));
     return [cold, wet, dry, ash, start];
   }
@@ -94,6 +95,9 @@
     }
     const carve = (h, d, w, depth) => { if (d < w) return Math.min(h, WL - depth * (1 - (d / w) * (d / w))); if (d < w + 8) return Math.min(h, WL + 0.2 + (d - w) * 0.32); return h; };
     const T = { seed, H, N, E, res, WL, C, CN, cres, rivers, lakes };
+    // climate south of the old coast too (the landmasses there have regions of their own now), on the same spacing
+    { const SCZ = Math.round((ZMAX + 34 - E) / cres) + 1, SC = [0, 1, 2, 3, 4].map(() => new Float32Array(CN * SCZ)); for (let j = 0; j < SCZ; j++) for (let i = 0; i < CN; i++) { const c = climateRaw(-E + i * cres, E + j * cres, seed); for (let f = 0; f < 5; f++) SC[f][j * CN + i] = c[f]; } T.SC = SC; T.SCZ = SCZ; }
+    const capes = T.capes = genCapes(seed);
     const cl = [0, 0, 0, 0, 0];
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const x = -E + i * res, z = -E + j * res; climateAt(T, x, z, cl); const [cold, wet, dry, ash] = cl;
@@ -113,19 +117,23 @@
         h = carve(h, d, rv.w + noise(t / 30, 3, seed + 5) * 1.6, rv.depth + noise(t / 22, 7, seed + 6) * 1.2);
       }
       for (const L of lakes) { const cx = x - L.x, cz = z - L.z; if (Math.abs(cx) > L.r * 1.8 || Math.abs(cz) > L.r * 1.8) continue; const ca = Math.cos(L.a), sa = Math.sin(L.a); const u = (cx * ca + cz * sa) / L.r, v = (-cx * sa + cz * ca) / (L.r * L.e); const de = Math.sqrt(u * u + v * v) * (1 + (noise(x / 9, z / 9, seed + 9) - 0.5) * 0.25); if (de < 1) h = Math.min(h, WL - 2.6 * (1 - de * de) - 0.05); else if (de < 1.6) h = Math.min(h, WL + 0.2 + (de - 1) * L.r * 0.3); }
-      const ed = Math.max(x, -z) - (HALF - 12), es = z - (HALF - 12); if (es > 0) h += (seabed(x, z, seed) - h) * sstep(0, 42, es);   // the south coast slopes into the sea (the old west cliff is gone: the western lands carry on from there)
+      const ed = Math.max(x, -z) - (HALF - 12), es = z - coastZ(x, seed); if (es > 0) h += (seabed(x, z, seed) - h) * sstep(0, 42, es);
+      if (z > HALF - 130) for (const I of capes) if (Math.abs(x - I.x) < I.R && Math.abs(z - I.z) < I.R) h = Math.max(h, isleH(I, x, z, seed));   // the south coast slopes into the sea (the old west cliff is gone: the western lands carry on from there)
       if (ed > 0) h += ed * 0.5 + sstep(0, 8, ed) * 5;
       H[j * N + i] = h;
     }
+    for (let i = 1; i < N - 1; i += 2) H[(N - 1) * N + i] = (H[(N - 1) * N + i - 1] + H[(N - 1) * N + i + 1]) / 2;   // the last row meets the sea's coarser grid: make it agree with it between that grid's points
     // the southern sea on a 2 m grid: a seabed that deepens offshore, islands, and cliffs at the far edges
     { const SR = 2, SZ0 = E, SNX = Math.round(2 * E / SR) + 1, SNZ = Math.round((ZMAX + 34 - SZ0) / SR) + 1, S = new Float32Array(SNX * SNZ), isles = genIsles(seed);
       /* a walled city on the first big island east of the middle (the nearest of them to the mainland; the easternmost if none lies east): its ground is levelled like every town's */
       { const lands = isles.filter(I => I.kind === 'land'), east = lands.filter(I => I.x > 0).sort((a, b) => a.z - b.z), pick = east[0] || lands.slice().sort((a, b) => b.x - a.x)[0]; T.oldCity = pick ? [Math.round(pick.x), Math.round(pick.z)] : null; }   // where Saltmoor used to stand (the old waystones still keep clear of it, so they stay where they were)
-      const masses = genMasses(seed), SE = masses.filter(M => !M.west), special = isles.filter(I => I.kind === 'pirate' || I.kind === 'fae' || I.kind === 'crab'), clearOf = (x, z) => Math.min(...special.map(K => Math.hypot(x - K.x, z - K.z) - (K.r * 1.5 + 140)), 1e9), cands = [SE[0].city], landOK = q => [[0, 0], [60, 0], [-60, 0], [0, 60], [0, -60]].every(o => isleH(SE[0], q[0] + o[0], q[1] + o[1], seed) > WL + 1.5), spot = (() => { for (let gx = 380; gx >= -20; gx -= 40) for (let gz = 1290; gz <= 1410; gz += 40) cands.push([gx, gz]); return cands.find(q => clearOf(q[0], q[1]) > 0 && landOK(q)) || cands.filter(landOK).sort((a, b) => clearOf(b[0], b[1]) - clearOf(a[0], a[1]))[0] || cands[0]; })(), IF = { id: 'isle', name: 'Saltmoor', x: Math.round(spot[0]), z: Math.round(spot[1]), tier: 4 }; T.isleFort = IF; T.masses = masses;   // the walled city of the isles stands on the great south-eastern landmass
-      for (let j = 0; j < SNZ; j++) for (let i = 0; i < SNX; i++) { const x = -E + i * SR, z = SZ0 + j * SR; let h = seabed(x, z, seed); for (const I of isles) if (Math.abs(x - I.x) < I.R && Math.abs(z - I.z) < I.R) h = Math.max(h, isleH(I, x, z, seed)); for (const M of SE) if (x > M.x0 && x < M.x1 && z > M.z0 && z < M.z1) { let hm = isleH(M, x, z, seed); for (const K of special) { const d = Math.hypot(x - K.x, z - K.z), rk = K.r * 1.5 + 30; if (d < rk + 50) hm -= 30 * (1 - sstep(rk, rk + 50, d)); } h = Math.max(h, hm); }   // the pirate, fae and crab isles keep a bay of open water around them
+      const masses = genMasses(seed), SE = masses.filter(M => !M.west), special = isles.filter(I => I.kind === 'pirate' || I.kind === 'fae' || I.kind === 'crab'), clearOf = (x, z) => Math.min(...special.map(K => Math.hypot(x - K.x, z - K.z) - (K.r * 1.3 + 115)), 1e9), cands = [SE[0].city], landOK = q => q[0] < HALF - 80 && q[1] < ZMAX - 80 && [[0, 0], [55, 0], [-55, 0], [0, 55], [0, -55]].every(o => massQ(SE[0], q[0] + o[0], q[1] + o[1]) < 0.8), spot = (() => { for (let gx = 380; gx >= 0; gx -= 30) for (let gz = 1250; gz <= 1400; gz += 30) cands.push([gx, gz]); return cands.find(q => clearOf(q[0], q[1]) > 0 && landOK(q)) || cands.filter(landOK).sort((a, b) => clearOf(b[0], b[1]) - clearOf(a[0], a[1]))[0] || cands[0]; })(), IF = { id: 'isle', name: 'Saltmoor', x: Math.round(spot[0]), z: Math.round(spot[1]), tier: 4 }; T.isleFort = IF; T.masses = masses;   // the walled city of the isles stands on the great south-eastern landmass
+      { const R2 = rng((seed ^ 0x1a4e5) >>> 0); for (const M of SE) { M.rivers = []; M.lakes = []; for (let k = 0; k < 300 && M.lakes.length < 4; k++) { const l = M.lobes[Math.floor(R2() * M.lobes.length)], a = R2() * 6.283, d = l.r * R2() * 0.55, x = l.x + Math.cos(a) * d, z = l.z + Math.sin(a) * d, r = 10 + R2() * 14; if (massQ(M, x, z) > 0.6 || Math.hypot(x - IF.x, z - IF.z) < FORT_R + SETTLE_FLAT + r * 1.6 + 8 || M.lakes.some(q => Math.hypot(q.x - x, q.z - z) < (q.r + r) * 1.6 + 20)) continue; M.lakes.push({ x, z, r, e: 0.6 + R2() * 0.7, a: R2() * 3 }); } } }
+      for (const I of capes) isles.push(I); const cl2 = [0, 0, 0, 0, 0];
+      for (let j = 0; j < SNZ; j++) for (let i = 0; i < SNX; i++) { const x = -E + i * SR, z = SZ0 + j * SR; let h = seabed(x, z, seed); for (const I of isles) if (Math.abs(x - I.x) < I.R && Math.abs(z - I.z) < I.R) h = Math.max(h, isleH(I, x, z, seed)); for (const M of SE) if (x > M.x0 && x < M.x1 && z > M.z0 && z < M.z1) { let hm = massH(T, M, x, z, seed, cl2, carve); for (const K of special) { const d = Math.hypot(x - K.x, z - K.z), rk = K.r * 1.3 + 15; if (d < rk + 40) hm -= 30 * (1 - sstep(rk, rk + 40, d)) * sstep(FORT_R + SETTLE_FLAT + 4, FORT_R + SETTLE_FLAT + 40, Math.hypot(x - IF.x, z - IF.z)); } h = Math.max(h, hm); }   // the pirate, fae and crab isles keep a bay of open water around them
         if (IF && Math.abs(x - IF.x) < FORT_R + SETTLE_FLAT + 12 && Math.abs(z - IF.z) < FORT_R + SETTLE_FLAT + 12) h *= sstep(0, SETTLE_FLAT, Math.hypot(x - IF.x, z - IF.z) - (FORT_R + 8));
         const ed = Math.max(x - (HALF - 12), z - (ZMAX - 12)); if (ed > 0) h += ed * 0.5 + sstep(0, 8, ed) * 5; S[j * SNX + i] = h; }
-      Object.assign(T, { S, SR, SZ0, SNX, SNZ, isles }); }
+      for (const I of capes) isles.pop(); Object.assign(T, { S, SR, SZ0, SNX, SNZ, isles }); }
     genWestTerrain(T, seed, carve);
     return T;
   }
@@ -143,16 +151,17 @@
     // the mainland's two long rivers carry on west and end in lakes; new ones link them and run down to the western sea
     const endN = -1040 - R() * 120, endS = -900 - R() * 120;
     const rivers = [Object.assign({}, T.rivers[0], { from: endS, to: -E + 60 }), Object.assign({}, T.rivers[1], { from: endN, to: -E + 60 }),
-      mk('z', -760 - R() * 60, -200, 195, 3.2, 0.8), mk('z', -1180 - R() * 60, -330, HALF + 34, 3.6, 0.85), mk('z', -640 - R() * 40, 190, HALF + 34, 2.6, 0.7)];
+      mk('z', -760 - R() * 60, -200, 195, 3.2, 0.8), mk('z', -1180 - R() * 60, -330, ZMAX, 3.6, 0.85), mk('z', -640 - R() * 40, 190, HALF + 34, 2.6, 0.7), mk('x', 800 + R() * 60, -1400, -700, 3, 0.75)];   // the fourth runs on south through the south-western landmass to the sea; the last crosses that landmass from west to east
     const riverD = (x, z) => { let best = 1e9; for (const rv of rivers) { const t = rv.axis === 'x' ? x : z, c = rv.axis === 'x' ? z : x; if (t < rv.from || t > rv.to) continue; const fc = rv.f(t); if (Math.abs(c - fc) > rv.reach + 40) continue; const sl = rv.f(t + 0.5) - rv.f(t - 0.5); best = Math.min(best, Math.abs(c - fc) / Math.sqrt(1 + sl * sl) - rv.w); } return best; };
     const lakes = [{ x: endS, z: T.rivers[0].f(endS), r: 26, e: 0.9, a: 0.4 }, { x: endN, z: T.rivers[1].f(endN), r: 30, e: 0.8, a: 1.1 }];
     const settle = FORTS.filter(f => f.west).map(f => ({ x: f.x, z: f.z, r: FORT_R })), SW = (T.masses || []).filter(M => M.west);
+    for (const M of SW) { M.rivers = [rivers[3], rivers[5]]; M.lakes = []; for (let k = 0; k < 400 && M.lakes.length < 6; k++) { const l = M.lobes[Math.floor(R() * M.lobes.length)], a = R() * 6.283, d = l.r * R() * 0.55, x = l.x + Math.cos(a) * d, z = l.z + Math.sin(a) * d, r = 11 + R() * 16; if (z < HALF + 40 || massQ(M, x, z) > 0.6 || riverD(x, z) < r * 1.6 + 10 || M.lakes.some(q => Math.hypot(q.x - x, q.z - z) < (q.r + r) * 1.6 + 20)) continue; M.lakes.push({ x, z, r, e: 0.6 + R() * 0.7, a: R() * 3 }); } }
     for (let k = 0; k < 700 && lakes.length < 20; k++) {
       const x = -HALF - 50 - R() * (WEST - 100), z = (R() * 2 - 1) * (HALF - 40), r = 12 + R() * 18;
       if (settle.some(q => Math.hypot(q.x - x, q.z - z) < q.r + SETTLE_FLAT + r * 1.6 + 8) || riverD(x, z) < r * 1.6 + 10 || lakes.some(l => Math.hypot(l.x - x, l.z - z) < (l.r + r) * 1.6 + 20)) continue;
       lakes.push({ x, z, r, e: 0.6 + R() * 0.7, a: R() * 3 });
     }
-    const allLakes = T.lakes.filter(L => L.x - L.r * 1.8 < -HALF + 4).concat(lakes), wisles = genIslesW(seed, T.isles), isles = T.isles.filter(I => I.x - I.R < -HALF + 4).concat(wisles);
+    const allLakes = T.lakes.filter(L => L.x - L.r * 1.8 < -HALF + 4).concat(lakes), wisles = genIslesW(seed, T.isles), capesW = (T.capes || []).filter(I => I.x - I.R < -HALF + 4), isles = T.isles.filter(I => I.x - I.R < -HALF + 4).concat(wisles, capesW);
     const cl = [0, 0, 0, 0, 0];
     for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
       const x = X0 + i * WR, z = Z0 + j * WR; let h;
@@ -171,15 +180,16 @@
           h = carve(h, d, rv.w + noise(t / 30, 3, seed + 5) * 1.6, rv.depth + noise(t / 22, 7, seed + 6) * 1.2);
         }
         for (const L of allLakes) { const cx = x - L.x, cz = z - L.z; if (Math.abs(cx) > L.r * 1.8 || Math.abs(cz) > L.r * 1.8) continue; const ca = Math.cos(L.a), sa = Math.sin(L.a); const u = (cx * ca + cz * sa) / L.r, v = (-cx * sa + cz * ca) / (L.r * L.e); const de = Math.sqrt(u * u + v * v) * (1 + (noise(x / 9, z / 9, seed + 9) - 0.5) * 0.25); if (de < 1) h = Math.min(h, WL - 2.6 * (1 - de * de) - 0.05); else if (de < 1.6) h = Math.min(h, WL + 0.2 + (de - 1) * L.r * 0.3); }
-        const es = z - (HALF - 12); if (es > 0) h += (seabed(x, z, seed) - h) * sstep(0, 42, es);
-        if (z > HALF - 80) for (const M of SW) if (x > M.x0 && x < M.x1 && z > M.z0 && z < M.z1) h = Math.max(h, isleH(M, x, z, seed));   // the south-western landmass joins the coast
+        const es = z - coastZ(x, seed); if (es > 0) h += (seabed(x, z, seed) - h) * sstep(0, 42, es);
+        if (z > HALF - 130) { for (const I of capesW) if (Math.abs(x - I.x) < I.R && Math.abs(z - I.z) < I.R) h = Math.max(h, isleH(I, x, z, seed)); for (const M of SW) if (x > M.x0 && x < M.x1 && z > M.z0 && z < M.z1) h = Math.max(h, massH(T, M, x, z, seed, cl, carve)); }   // the south-western landmass is the same ground carried on south
       }
       const ed = Math.max(-z - (HALF - 12), (XMIN + 12) - x); if (ed > 0) h += ed * 0.5 + sstep(0, 8, ed) * 5;
       H[j * NX + i] = h;
     }
     const SR = 2, SNX = Math.round((-HALF - X0) / SR) + 1, SNZ = Math.round((ZMAX + 34 - E) / SR) + 1, WS = new Float32Array(SNX * SNZ);
-    for (let j = 0; j < SNZ; j++) for (let i = 0; i < SNX; i++) { const x = X0 + i * SR, z = E + j * SR; let h = seabed(x, z, seed); for (const I of isles) if (Math.abs(x - I.x) < I.R && Math.abs(z - I.z) < I.R) h = Math.max(h, isleH(I, x, z, seed)); for (const M of SW) if (x > M.x0 && x < M.x1 && z > M.z0 && z < M.z1) h = Math.max(h, isleH(M, x, z, seed));
+    for (let j = 0; j < SNZ; j++) for (let i = 0; i < SNX; i++) { const x = X0 + i * SR, z = E + j * SR; let h = seabed(x, z, seed); for (const I of isles) if (Math.abs(x - I.x) < I.R && Math.abs(z - I.z) < I.R) h = Math.max(h, isleH(I, x, z, seed)); for (const M of SW) if (x > M.x0 && x < M.x1 && z > M.z0 && z < M.z1) h = Math.max(h, massH(T, M, x, z, seed, cl, carve));
       const ed = Math.max((XMIN + 12) - x, z - (ZMAX - 12)); if (ed > 0) h += ed * 0.5 + sstep(0, 8, ed) * 5; WS[j * SNX + i] = h; }
+    for (let i = 1; i < NX - 1; i += 2) H[(NZ - 1) * NX + i] = (H[(NZ - 1) * NX + i - 1] + H[(NZ - 1) * NX + i + 1]) / 2;
     Object.assign(T, { W: H, WR, WZ0: Z0, WNX: NX, WNZ: NZ, WS, WSR: SR, WSNX: SNX, WSNZ: SNZ, wisles, wrivers: rivers, wlakes: lakes });
   }
   /* Two great landmasses: one fills the south-west corner of the world and joins the western lands' coast, one fills the south-east corner of the old sea.
@@ -188,9 +198,41 @@
     const R = rng((seed ^ 0x3a55e5) >>> 0), mk = (id, west, L, city) => { const lobes = L.map(([x, z, r]) => ({ x: x + (R() - 0.5) * 30, z: z + (R() - 0.5) * 30, r: r * (0.92 + R() * 0.16) })); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, sx = 0, sz = 0; for (const l of lobes) { x0 = Math.min(x0, l.x - l.r * 2.4); x1 = Math.max(x1, l.x + l.r * 2.4); z0 = Math.min(z0, l.z - l.r * 2.4); z1 = Math.max(z1, l.z + l.r * 2.4); sx += l.x; sz += l.z; }
       return { id, kind: 'land', mass: 1, west, x: sx / lobes.length, z: sz / lobes.length, r: 200, top: 8 + R() * 3, lobes, x0, x1, z0, z1, city }; };
     return [
-      mk(200, 1, [[-1260, 690, 230], [-1010, 640, 190], [-885, 575, 120], [-1300, 960, 200], [-1070, 880, 180], [-1210, 1090, 120]]),
-      mk(201, 0, [[330, 1330, 180], [140, 1400, 140], [-30, 1445, 100], [420, 1235, 120]], [330, 1335])
+      mk(200, 1, [[-1300, 520, 165], [-1085, 512, 160], [-905, 505, 105], [-1240, 700, 185], [-1010, 650, 175], [-885, 590, 105], [-1275, 945, 165], [-1075, 880, 165], [-1195, 1075, 105]]),
+      mk(201, 0, [[300, 1315, 150], [145, 1375, 100], [-15, 1405, 70], [395, 1215, 85]], [300, 1320])
     ];
+  }
+  /* how far out from the middle of a landmass a point is: under 1 is on it (0 at the heart of a lobe) */
+  function massQ(M, x, z) { let q = 1e9; for (const L of M.lobes) { const d = Math.hypot(x - L.x, z - L.z) / L.r; if (d < q) q = d; } return q; }
+  const onMass = (x, z) => { const T = TERR; if (!T) return false; for (const M of T.masses || []) if (x > M.x0 && x < M.x1 && z > M.z0 && z < M.z1 && massQ(M, x, z) < 1.12) return true; for (const I of T.capes || []) if (Math.hypot(x - I.x, z - I.z) < I.r * 1.25) return true; return false; };
+  /* the ground of the open country before rivers, lakes and towns are cut into it: the same recipe everywhere (mainland, western lands, the southern landmasses) */
+  function landBase(x, z, seed, cl) {
+    const [cold, wet, dry, ash] = cl;
+    let h = 1.3 + (fbm(x / 48, z / 48, seed + 1, 3) - 0.5) * 4.2 + (noise(x / 13, z / 13, seed + 2) - 0.5) * 0.7;
+    const p = fbm(x / 72, z / 72, seed + 11, 2); h += 3.0 * sstep(0.585, 0.6, p) + 2.6 * sstep(0.69, 0.703, p);
+    const mt = sstep(0.55, 0.95, cold); if (mt > 0) { const rg = 1 - Math.abs(fbm(x / 80, z / 80, seed + 13, 3) * 2 - 1); h += mt * rg * rg * 16; }
+    if (dry > 0.2) { const p2 = fbm(x / 55, z / 55, seed + 17, 2); h += sstep(0.2, 0.6, dry) * (4.5 * sstep(0.53, 0.545, p2) + 4 * sstep(0.63, 0.645, p2)); }
+    if (ash > 0.1) h += ash * (fbm(x / 26, z / 26, seed + 19, 2) - 0.35) * 7;
+    const sw = sstep(0.6, 0.7, wet) * (1 - dry) * (1 - cold) * (1 - ash); if (sw > 0) h = h * (1 - sw) + sw * (WL + 0.25 + (noise(x / 8, z / 8, seed + 23) - 0.56) * 1.7);
+    return h;
+  }
+  /* a landmass: open country like the mainland's (its own lakes and rivers), easing down to a shore with bays and headlands */
+  function massH(T, M, x, z, seed, cl, carve) {
+    const q0 = massQ(M, x, z), q = q0 + (fbm(x / 62, z / 62, seed + 91, 3) - 0.5) * 0.75 * sstep(0.3, 0.75, q0);
+    if (q >= 1) return WL + 0.35 - (q - 1) * 9;
+    climateAt(T, x, z, cl); let h = landBase(x, z, seed, cl);
+    for (const rv of M.rivers || []) { const t = rv.axis === 'x' ? x : z, c = rv.axis === 'x' ? z : x; if (t < rv.from - 8 || t > rv.to + 8) continue; const fc = rv.f(t); if (Math.abs(c - fc) > rv.reach) continue;
+      const sl = rv.f(t + 0.5) - rv.f(t - 0.5); let d = Math.abs(c - fc) / Math.sqrt(1 + sl * sl); const over = Math.max(rv.from - t, t - rv.to, 0); d = Math.hypot(d, over); h = carve(h, d, rv.w + noise(t / 30, 3, seed + 5) * 1.6, rv.depth + noise(t / 22, 7, seed + 6) * 1.2); }
+    for (const L of M.lakes || []) { const cx = x - L.x, cz = z - L.z; if (Math.abs(cx) > L.r * 1.8 || Math.abs(cz) > L.r * 1.8) continue; const ca = Math.cos(L.a), sa = Math.sin(L.a); const u = (cx * ca + cz * sa) / L.r, v = (-cx * sa + cz * ca) / (L.r * L.e); const de = Math.sqrt(u * u + v * v) * (1 + (noise(x / 9, z / 9, seed + 9) - 0.5) * 0.25); if (de < 1) h = Math.min(h, WL - 2.6 * (1 - de * de) - 0.05); else if (de < 1.6) h = Math.min(h, WL + 0.2 + (de - 1) * L.r * 0.3); }
+    const inland = 1 - sstep(0.6, 1, q), shore = WL + 0.5; return shore + inland * (h - shore);
+  }
+  /* where the mainland's south coast runs: no longer a straight line, but bays cut north into the land (and capes built out into the sea: genCapes) */
+  function coastZ(x, seed) { const k = Math.min(sstep(70, 170, Math.abs(x - TC.x)), sstep(70, 170, Math.abs(x - 385))); return HALF - 12 - k * (44 * sstep(0.42, 0.78, noise(x / 130, 7.7, seed + 71)) + 16 * noise(x / 41, 3.3, seed + 72)); }   // (the bays keep clear of the starter town and of Dunmere, which stand near the coast)
+  function genCapes(seed) {
+    const R = rng((seed ^ 0xca9e5) >>> 0), L = [];
+    for (let x = -700 + R() * 60; x < 450; x += 120 + R() * 110) { if (R() < 0.25) continue; const r = 38 + R() * 46, z = HALF + 2 + R() * 34, lobes = [{ x, z, r }]; if (R() < 0.6) { const a = 0.6 + R() * 1.9, d = r * (0.6 + R() * 0.5); lobes.push({ x: x + Math.cos(a) * d, z: z + Math.sin(a) * d, r: r * (0.5 + R() * 0.3) }); }
+      L.push({ id: 300 + L.length, kind: 'isle', cape: 1, x: +x.toFixed(1), z: +z.toFixed(1), r: +r.toFixed(1), R: r * 2.6 + 40, top: 2.5 + R() * 3, lobes }); }
+    return L;
   }
   /* the western sea's islands (their own dice, so the old islands stay exactly where they are) */
   function genIslesW(seed, old) {
@@ -226,6 +268,8 @@
     return best;
   }
   function climateAt(T, x, z, out) {
+    if (z > T.E && x >= -T.E && T.SC) { const fx = Math.min(T.CN - 1.001, Math.max(0, (x + T.E) / T.cres)), fz = Math.min(T.SCZ - 1.001, Math.max(0, (z - T.E) / T.cres)); const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = j * T.CN + i, N = T.CN;
+      for (let f = 0; f < 5; f++) { const A = T.SC[f]; out[f] = (A[k] * (1 - u) + A[k + 1] * u) * (1 - v) + (A[k + N] * (1 - u) + A[k + N + 1] * u) * v; } return out; }
     if (x < -T.E && T.WC) { const fx = Math.min(T.WCN - 1.001, Math.max(0, (x - T.WX0) / T.cres)), fz = Math.min(T.WCZ - 1.001, Math.max(0, (z + T.E) / T.cres)); const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = j * T.WCN + i, N = T.WCN;
       for (let f = 0; f < 5; f++) { const A = T.WC[f]; out[f] = (A[k] * (1 - u) + A[k + 1] * u) * (1 - v) + (A[k + N] * (1 - u) + A[k + N + 1] * u) * v; } return out; }
     const fx = Math.min(T.CN - 1.001, Math.max(0, (x + T.E) / T.cres)), fz = Math.min(T.CN - 1.001, Math.max(0, (z + T.E) / T.cres)); const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = j * T.CN + i, N = T.CN;
@@ -234,7 +278,7 @@
   }
   const _cl = [0, 0, 0, 0, 0];
   /* which biome a point is in (index into BIOMES); climate() gives the smooth fields behind it */
-  function biomeAt(x, z) { if (!TERR) return 0; if (z > HALF + 24 && x <= DUN.x) { const F = TERR.faeI || (TERR.faeI = (TERR.isles || []).find(i => i.kind === 'fae') || { x: 1e9, z: 1e9, r: 0 }); if ((x - F.x) ** 2 + (z - F.z) ** 2 < (F.r * 1.35) ** 2) return terrainH(x, z) > WL - 0.2 ? BIOME_ID.fae : BIOME_ID.sea; const C = TERR.crabI || (TERR.crabI = (TERR.isles || []).find(i => i.kind === 'crab') || { x: 1e9, z: 1e9, r: 0 }); if ((x - C.x) ** 2 + (z - C.z) ** 2 < (C.r * 1.35) ** 2) return terrainH(x, z) > WL - 0.2 ? BIOME_ID.tide : BIOME_ID.sea; return terrainH(x, z) > WL - 0.2 ? BIOME_ID.isle : BIOME_ID.sea; } return biomeOf(climateAt(TERR, x, z, _cl)); }
+  function biomeAt(x, z) { if (!TERR) return 0; if (z > HALF + 24 && x <= DUN.x) { const F = TERR.faeI || (TERR.faeI = (TERR.isles || []).find(i => i.kind === 'fae') || { x: 1e9, z: 1e9, r: 0 }); if ((x - F.x) ** 2 + (z - F.z) ** 2 < (F.r * 1.35) ** 2) return terrainH(x, z) > WL - 0.2 ? BIOME_ID.fae : BIOME_ID.sea; const C = TERR.crabI || (TERR.crabI = (TERR.isles || []).find(i => i.kind === 'crab') || { x: 1e9, z: 1e9, r: 0 }); if ((x - C.x) ** 2 + (z - C.z) ** 2 < (C.r * 1.35) ** 2) return terrainH(x, z) > WL - 0.2 ? BIOME_ID.tide : BIOME_ID.sea; if (terrainH(x, z) <= WL - 0.2) return BIOME_ID.sea; if (!onMass(x, z)) return BIOME_ID.isle; } return biomeOf(climateAt(TERR, x, z, _cl)); }
   function climate(x, z, out) { return TERR ? climateAt(TERR, x, z, out || [0, 0, 0, 0, 0]) : [0, 0, 0, 0, 1]; }
   /* Waystones. Old runic gates stand about the world (the same places for a given world). Wake one by touching it; a guildstone can be raised into one.
      From any waystone you know you can step to any other, for incorporeal essence: one for every 500 m, at least one. */
@@ -1070,6 +1114,12 @@
       for (const type of types) { const [d0, d1] = CAMP_BAND[type]; let made = 0;
         for (const c of wc) { if (made >= 3) break; const dg = danger(c.x, c.z); if (dg < d0 || dg > Math.max(d1, type === 'eye' || type === 'giant' ? 1.01 : d1) || settlementAt(c.x, c.z, 70) || out.some(p => p.key === c.key || Math.hypot(p.x - c.x, p.z - c.z) < (p.type === type ? 160 : 110))) continue; if (!dryAround(c.x, c.z)) continue;
           out.push({ id: out.length + 1, type, key: c.key, x: +c.x.toFixed(1), z: +c.z.toFixed(1), tier: tierAt(c.x, c.z), west: 1 }); made++; } } }
+    // and the two southern landmasses: lairs of every kind, about as thick on the ground as in the north
+    { const R3 = rng(seed + 15013), T = TERR; for (const M of (T && T.masses) || []) { const mc = []; for (let r = 9; r <= 23; r++) for (let q = -40; q <= 16; q++) { const c = hexCenter(q, r); if (c.z < HALF + 60 || c.x < M.x0 || c.x > M.x1 || c.z < M.z0 || c.z > M.z1 || !inWorld(c.x, c.z, 40) || massQ(M, c.x, c.z) > 0.8) continue; mc.push({ key: hexKey(q, r), x: c.x, z: c.z }); }
+        for (let i = mc.length - 1; i > 0; i--) { const j = Math.floor(R3() * (i + 1)); const t = mc[i]; mc[i] = mc[j]; mc[j] = t; }
+        const want = M.west ? 7 : 3, order = ['giant', 'eye', 'minotaur', 'centaur', 'knight', 'eye', 'giant']; let made = 0;
+        for (const c of mc) { if (made >= want) break; const type = order[made % order.length]; if (settlementAt(c.x, c.z, 70) || out.some(p => p.key === c.key || Math.hypot(p.x - c.x, p.z - c.z) < 120) || !dryAround(c.x, c.z)) continue;
+          out.push({ id: out.length + 1, type, key: c.key, x: +c.x.toFixed(1), z: +c.z.toFixed(1), tier: Math.max(3, tierAt(c.x, c.z)), south: 1 }); made++; } } }
     return out;
   }
   const HORSE = { walk: 3.3, gallop: 8.6, back: -1.2, turn: 2.9, acc: 5, dec: 7, saddle: 1.12 };
@@ -1476,20 +1526,29 @@
     for (let k = 0; k < 900; k++) { const x = XMIN + 20 + R() * (WEST - 30), z = HALF - 40 + R() * (SEA - 20), h = terrainH(x, z); if (h < WL + 0.1 || h > WL + 0.7 || !inWorld(x, z, 12)) continue; items.push({ type: 'branch', x: +x.toFixed(2), z: +z.toFixed(2) }); }
     return { trees, rocks, items, plants };
   }
-  /* the two landmasses' trees, rocks, plants and loose branches and stones (added once, to older worlds too); islands they swallowed keep what they had */
+  /* the two landmasses' trees, rocks, plants and loose branches and stones, grown by region like the mainland's */
   function genMass(seed) {
-    const R = rng((seed ^ 0x3a55e6) >>> 0), T = TERR, trees = [], rocks = [], items = [], plants = [], old = ((T && T.isles) || []).concat((T && T.wisles) || []);
-    const free = (x, z) => !old.some(I => Math.hypot(x - I.x, z - I.z) < I.r * 1.25) && settlementAt(x, z, 8) === null && z > HALF - 6 && inWorld(x, z, 10);
-    const dry = (x, z, sl) => terrainH(x, z) > WL + 0.45 && slopeAt(x, z) < (sl || 0.8) && free(x, z);
-    for (const M of (T && T.masses) || []) for (const l of M.lobes) {
-      const span = l.r * 1.05, area = 4 * span * span, grove = (x, z) => noise(x / 26, z / 26, seed + 61) * 0.8 + noise(x / 8, z / 8, seed + 67) * 0.35;
-      for (let k = 0; k < area / 30; k++) { const x = l.x + (R() * 2 - 1) * span, z = l.z + (R() * 2 - 1) * span, r1 = R(), r3 = R(), r4 = R(), ty = R() < 0.5 ? 'oak' : R() < 0.7 ? 'birch' : 'pine'; if (r1 > (grove(x, z) - 0.3) * 1.3 || !dry(x, z) || terrainH(x, z) < WL + 0.9) continue; trees.push({ x: +x.toFixed(2), z: +z.toFixed(2), type: ty, h: +(5 + r3 * 3.5).toFixed(2), r: +((ty === 'oak' ? 0.24 : 0.16) + r4 * 0.1).toFixed(3) }); }
-      for (let k = 0; k < area / 420; k++) { const x = l.x + (R() * 2 - 1) * span, z = l.z + (R() * 2 - 1) * span, sc = 0.55 + R() * 1.0, rot = R() * 6.28; if (!dry(x, z, 1.2)) continue; rocks.push({ x: +x.toFixed(2), z: +z.toFixed(2), s: +sc.toFixed(2), rot: +rot.toFixed(2) }); }
-      for (let k = 0; k < area / 45; k++) { const x = l.x + (R() * 2 - 1) * span, z = l.z + (R() * 2 - 1) * span, r1 = R(); if (!dry(x, z)) continue; plants.push({ type: r1 < 0.55 ? 'fiber' : r1 < 0.75 ? 'berry' : r1 < 0.88 ? 'mushroom' : r1 < 0.94 ? 'carrot' : 'onion', x: +x.toFixed(2), z: +z.toFixed(2) }); }
-      for (let k = 0; k < area / 160; k++) { const x = l.x + (R() * 2 - 1) * span, z = l.z + (R() * 2 - 1) * span; if (!dry(x, z, 1)) continue; items.push({ type: R() < 0.55 ? 'branch' : 'stone', x: +x.toFixed(2), z: +z.toFixed(2) }); }
+    const R = rng((seed ^ 0x3a55e6) >>> 0), T = TERR, trees = [], rocks = [], items = [], plants = [];
+    const pickW = (w, r) => { let t = 0; for (const k in w) t += w[k]; let a = r * t; for (const k in w) { a -= w[k]; if (a <= 0) return k; } return Object.keys(w)[0]; };
+    for (const M of (T && T.masses) || []) {
+      const X0 = Math.max(XMIN + 8, M.x0), X1 = Math.min(HALF - 8, M.x1), Z0 = Math.max(HALF - 6, M.z0), Z1 = Math.min(ZMAX - 8, M.z1), area = (X1 - X0) * (Z1 - Z0) / 1e6;
+      const inM = (x, z) => x > X0 && x < X1 && z > Z0 && z < Z1 && massQ(M, x, z) < 1.1 && settlementAt(x, z, 8) === null, dry = (x, z, sl) => inM(x, z) && terrainH(x, z) > WL + 0.35 && slopeAt(x, z) < (sl || 0.8);
+      const rx = () => X0 + R() * (X1 - X0), rz = () => Z0 + R() * (Z1 - Z0);
+      for (let gx = X0; gx < X1; gx += 3.6) for (let gz = Z0; gz < Z1; gz += 3.6) {
+        const x = gx + (R() - 0.5) * 3, z = gz + (R() - 0.5) * 3; const r1 = R(), r2 = R(), r3 = R(), r4 = R(); if (!dry(x, z)) continue;
+        const B = BIOMES[biomeAt(x, z)], dens = noise(x / 22, z / 22, seed) * 0.8 + noise(x / 7, z / 7, seed + 7) * 0.35; if (r1 > ((dens - 0.35) * 1.25) * B.dens) continue;
+        const type = pickW(B.trees, (r2 + noise(x / 30, z / 30, seed + 3)) / 2), h = type === 'pine' ? 6 + r3 * 4 : type === 'oak' ? 5 + r3 * 3 : 5 + r3 * 3.5, r = (type === 'oak' ? 0.24 : type === 'pine' ? 0.2 : 0.15) + r4 * 0.1;
+        trees.push({ x: +x.toFixed(2), z: +z.toFixed(2), type, h: +h.toFixed(2), r: +r.toFixed(3) });
+      }
+      for (let i = 0; i < 9000 * area; i++) { const x = rx(), z = rz(), r1 = R(), sc = 0.55 + R() * 1.0, rot = R() * 6.28; if (!inM(x, z)) continue; const sl = slopeAt(x, z), B = BIOMES[biomeAt(x, z)];
+        if (i % 3 === 2) { if (sl < 0.5 || sl > 1.6 || terrainH(x, z) < WL + 0.3) continue; } else if (!dry(x, z, 1.0) || r1 > B.rocks * 0.55) continue; rocks.push({ x: +x.toFixed(2), z: +z.toFixed(2), s: +sc.toFixed(2), rot: +rot.toFixed(2) }); }
+      for (let i = 0; i < 7000 * area; i++) { const x = rx(), z = rz(), r1 = R(); if (!dry(x, z, 1)) continue; const B = BIOMES[biomeAt(x, z)]; items.push({ type: i % 2 && r1 < 0.3 + B.dens * 0.6 ? 'branch' : 'stone', x: +x.toFixed(2), z: +z.toFixed(2) }); }
+      const cold = b => b === 'snow' || b === 'ash';
+      for (let i = 0; i < 30000 * area; i++) { const cx = rx(), cz = rz(), r1 = R(), r2 = R(); if (!inM(cx, cz)) continue; const dn = noise(cx / 22, cz / 22, seed) * 0.8 + noise(cx / 7, cz / 7, seed + 7) * 0.35, b = BIOMES[biomeAt(cx, cz)].id; if (cold(b) || (b === 'badlands' && r2 > 0.25)) continue;
+        const type = r1 < 0.5 ? 'fiber' : r1 < 0.68 ? 'berry' : r1 < 0.86 ? 'mushroom' : r1 < 0.93 ? 'carrot' : 'onion'; if (type === 'fiber' ? dn > 0.6 : type === 'berry' ? dn < 0.35 || dn > 0.75 : type === 'mushroom' ? dn < 0.6 && b !== 'swamp' : dn > 0.5) continue;
+        const n = type === 'fiber' ? 3 : 1; for (let k = 0; k < n; k++) { const x = cx + (R() - 0.5) * 3, z = cz + (R() - 0.5) * 3; if (dry(x, z)) plants.push({ type, x: +x.toFixed(2), z: +z.toFixed(2) }); } }
     }
-    // lobes overlap, so thin out anything that landed on top of something else
-    const G = new Set(), uniq = L => L.filter(o => { const k = Math.round(o.x / 1.6) + ',' + Math.round(o.z / 1.6); if (G.has(k)) return false; G.add(k); return true; });
+    const G = new Set(), uniq = L => L.filter(o => { const k = Math.round(o.x / 1.2) + ',' + Math.round(o.z / 1.2); if (G.has(k)) return false; G.add(k); return true; });
     return { trees: uniq(trees), rocks: uniq(rocks), items, plants: uniq(plants) };
   }
   /* Who lives where on the islands: every island (and each part of the two landmasses) has its own residents, the same ones for a given world.
@@ -2083,7 +2142,7 @@
       L.push({ x0: -3.6, x1: -1.2, z0: z1 - 2.6, z1, h: H + rise * n, kind: 'floor' }); }   // the boarding stage
     return L;
   }
-  const SHARED = { ENCH, ENCH_RARITY, ENCH_COL, enchKind, enchFits, enchRoll, enchName, enchDrop, WEST, XMIN, genMass, genIsleLife, genMasses, genWest, genTreasure, terrain: () => TERR, WAY, wayCost, genWaystones, PACKS, invSizeOf, DIVE, diveStep, breathOf, hullPush, stairY, deckStairs, sandAt, CRITTERS, CRITTER_K, SEASONS, SEASON_DAYS, WEATHERS, seasonOf, boatHalf, boatDeckY, boatDeckFree, boatDeckSpot, wind, SAIL_NAMES, dockBoxes, crabIsle, faeIsle, WAVES, waveSwell, waveH, pirateFort, GALLEON, hullHalf, deckFree, SEA_BARREL, SEA_REMAINS, FISH, FISHING, BOATS, boatStep, boatFits, DOCK, genSea, SEA, ZMAX, inWorld, clampWX, clampWZ, seabed, PREFABS, prefabPlan, prefabFrame, prefabLevel, LIGHTS, BREED, PENS, PEN_MEAT, quarterTurn, penBoxes, penYardPt, animalTitle, youngScale, GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, starAttrs, VENDOR_GOODS, PEDDLE, metalText, METAL_ARMOR, metalArmor, METAL_ARMS, metalArm, isKnife, UPKEEP_GOLD, UPKEEP_DECAY, upkeepPay, upkeepHours, UPKEEP_SEC, UPKEEP_STASH, STASH_ITEMS, stashCap, TOWERS, towerRot, towerLadder, towerBoxes, floorTopAt, PAL, palPath, palEnds, palAttach, edgeFloors, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { onMass, massQ, coastZ, ENCH, ENCH_RARITY, ENCH_COL, enchKind, enchFits, enchRoll, enchName, enchDrop, WEST, XMIN, genMass, genIsleLife, genMasses, genWest, genTreasure, terrain: () => TERR, WAY, wayCost, genWaystones, PACKS, invSizeOf, DIVE, diveStep, breathOf, hullPush, stairY, deckStairs, sandAt, CRITTERS, CRITTER_K, SEASONS, SEASON_DAYS, WEATHERS, seasonOf, boatHalf, boatDeckY, boatDeckFree, boatDeckSpot, wind, SAIL_NAMES, dockBoxes, crabIsle, faeIsle, WAVES, waveSwell, waveH, pirateFort, GALLEON, hullHalf, deckFree, SEA_BARREL, SEA_REMAINS, FISH, FISHING, BOATS, boatStep, boatFits, DOCK, genSea, SEA, ZMAX, inWorld, clampWX, clampWZ, seabed, PREFABS, prefabPlan, prefabFrame, prefabLevel, LIGHTS, BREED, PENS, PEN_MEAT, quarterTurn, penBoxes, penYardPt, animalTitle, youngScale, GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, starAttrs, VENDOR_GOODS, PEDDLE, metalText, METAL_ARMOR, metalArmor, METAL_ARMS, metalArm, isKnife, UPKEEP_GOLD, UPKEEP_DECAY, upkeepPay, upkeepHours, UPKEEP_SEC, UPKEEP_STASH, STASH_ITEMS, stashCap, TOWERS, towerRot, towerLadder, towerBoxes, floorTopAt, PAL, palPath, palEnds, palAttach, edgeFloors, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

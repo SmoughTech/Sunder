@@ -334,11 +334,13 @@ function structModel(type, ghost, frac, d) {
   if (SH.PENS[type]) { penModel(g, type, m, ghost, d); if (!ghost) mergeGroup(g); return g; }
   if (SH.LIGHTS[type]) { lightModel(g, type, m, ghost, !(d && d.off)); return g; }
   if (SH.BOATS[type]) { boatModel(g, type, m, 0x7a5232); return g; }
-  if (type === 'dock') {   // a plank pier on posts; its deck is level with the collision top
-    const top = SH.DOCK.top - SH.DOCK.base, L = SH.DOCK.len, wd = m(0x7a5838), post = m(0x4a3424), dk = m(0x5e4228);
-    for (let k = 0; k < 12; k++) g.add(mk(box(2.36, 0.06, L / 12 - 0.03), k % 2 ? wd : m(0x86603c), 0, top - 0.03, -L / 2 + (k + 0.5) * L / 12));
-    for (const sx of [-1.1, 1.1]) { g.add(mk(box(0.14, 0.12, L), dk, sx, top - 0.12, 0)); for (let k = 0; k < 4; k++) g.add(mk(cyl(0.11, 0.13, top + 0.35, 7), post, sx, (top + 0.35) / 2, -L / 2 + 0.3 + k * (L - 0.6) / 3)); }
-    for (const sx of [-1.1, 1.1]) g.add(mk(cyl(0.05, 0.05, 0.35, 6), post, sx, top + 0.15, L / 2 - 0.3));   // mooring bollards at the far end
+  if (type === 'dock') {   // plank decks on posts, drawn from the same boxes you walk on: pier, steps to the bank, landing, and for a ship dock the head, stairs and stage
+    const lv = (d && d.lv) || 1, bx = SH.dockBoxes(lv), wd = m(0x7a5838), wd2 = m(0x86603c), post = m(0x4a3424), dk = m(0x5e4228), H = SH.DOCK.top - SH.DOCK.base;
+    for (const b of bx) { const w = b.x1 - b.x0, dp = b.z1 - b.z0, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, along = dp >= w, n = Math.max(1, Math.round((along ? dp : w) / 0.66));
+      for (let k = 0; k < n; k++) g.add(mk(along ? box(w - 0.04, 0.06, dp / n - 0.03) : box(w / n - 0.03, 0.06, dp - 0.04), k % 2 ? wd : wd2, along ? cx : b.x0 + (k + 0.5) * w / n, b.h - 0.03, along ? b.z0 + (k + 0.5) * dp / n : cz));
+      if (w * dp > 1.2) for (const sx of [b.x0 + 0.1, b.x1 - 0.1]) { g.add(mk(box(0.14, 0.12, dp), dk, sx, b.h - 0.12, cz)); const np = Math.max(2, Math.round(dp / 2.6) + 1); for (let k = 0; k < np; k++) g.add(mk(cyl(0.11, 0.13, b.h + 0.35, 7), post, sx, (b.h + 0.35) / 2, b.z0 + 0.3 + k * (dp - 0.6) / (np - 1))); }
+      else { const lo = Math.max(0, H - 1.2); g.add(mk(box(w, b.h - lo, dp - 0.04), dk, cx, (b.h + lo) / 2 - 0.04, cz)); } }   // a step: boxed in underneath
+    { const z1 = -SH.DOCK.len / 2 + SH.DOCK.lens[lv - 1], xs = lv >= 3 ? [-3.5, -1.3, 1.1, 3.5] : [-1.1, 1.1]; for (const sx of xs) g.add(mk(cyl(0.06, 0.07, 0.4, 6), post, sx, (sx < -1.2 && lv >= 3 ? bx[bx.length - 1].h : H) + 0.18, z1 - 0.3)); }   // mooring bollards at the far end
     return g; }
   if (type === 'house_roof') { const mats = []; g.userData.mats = mats; houseRoof(g, (d && d.hw) || 2, (d && d.hd) || 2, (d && d.style) || 'gable', (d && d.rmat) || 'thatch', c => { if (ghost) return GHOST_MAT; const x = new THREE.MeshStandardMaterial({ color: c, roughness: 0.95 }); mats.push(x); return x; }, 0); return g; }
   if (SH.BUILDS[type] && SH.BUILDS[type].prefab) { prefabPreview(g, type, m); return g; }
@@ -419,10 +421,16 @@ function structModel(type, ghost, frac, d) {
   } else if (type === 'sawmill') {
     const wd = m(0x7a5432), dk = m(0x4e3420), ir = mat(0x8a8a90, { metal: 1, rough: 0.4 }); g.add(mk(box(1.8, 0.1, 0.8), wd, 0, 0.85, 0)); for (const [x, z] of [[-0.8, -0.32], [0.8, -0.32], [-0.8, 0.32], [0.8, 0.32]]) g.add(mk(box(0.1, 0.85, 0.1), dk, x, 0.42, z));
     const bl = mk(cyl(0.38, 0.38, 0.02, 24), ir, 0.1, 0.95, 0); bl.rotation.x = Math.PI / 2; g.add(bl); g.add(mk(box(0.06, 0.5, 0.06), dk, 0.1, 0.6, 0.2)); g.add(mk(cyl(0.3, 0.3, 0.06, 14), dk, 0.1, 0.35, 0.36)); if (!ghost) g.add(mk(box(1.2, 0.06, 0.24), m(0xa8804e), -0.3, 0.93, -0.18));
-  } else if (type === 'guildstone') {
-    const st = m(0x8a8680), dk = m(0x5e5a56); g.add(mk(box(1.1, 0.22, 1.1), dk, 0, 0.11, 0)); g.add(mk(box(0.85, 0.16, 0.85), st, 0, 0.3, 0));
-    const pil = mk(new THREE.CylinderGeometry(0.2, 0.3, 1.9, 4), st, 0, 1.33, 0); pil.rotation.y = Math.PI / 4; g.add(pil); const cap = mk(new THREE.ConeGeometry(0.24, 0.35, 4), dk, 0, 2.45, 0); cap.rotation.y = Math.PI / 4; g.add(cap);
-    if (!ghost) { g.add(mk(box(0.44, 0.22, 0.44), mat(0x5a3a8a, { rough: 0.8 }), 0, 1.75, 0)); g.add(mk(box(0.12, 0.12, 0.45), mat(0xd8b850, { metal: 1, rough: 0.4 }), 0, 1.75, 0)); }
+  } else if (type === 'guildstone') {   // a weathered standing stone in a ring of footing stones, cut with runes that glow blue and fade in and out, each in its own time
+    const st = m(0x6a6763), dk = m(0x47443f), R0 = 0.36, R1 = 0.19, HT = 2.3, rg = GX.rng(4242);
+    g.add(mk(cyl(0.66, 0.74, 0.14, 8), dk, 0, 0.07, 0));
+    for (let k = 0; k < 7; k++) { const a = k / 7 * 6.283 + 0.3, b = mk(ghost ? sph(1, 6) : GX.boulder(20 + k), ghost ? GHOST_MAT : dk, Math.cos(a) * 0.6, 0.12, Math.sin(a) * 0.6); const q = 0.15 + rg() * 0.09; b.scale.set(q, q * 0.7, q); b.rotation.y = rg() * 6; g.add(b); }
+    const stone = new THREE.Group(); stone.rotation.set(0.03, 0.4, -0.045); g.add(stone);
+    { const cg = new THREE.CylinderGeometry(R1, R0, HT, 6, 5).toNonIndexed(), p = cg.attributes.position, seen = new Map(); for (let i = 0; i < p.count; i++) { const key = p.getX(i).toFixed(3) + ',' + p.getY(i).toFixed(3) + ',' + p.getZ(i).toFixed(3); let o = seen.get(key); if (!o) { const top = p.getY(i) > HT / 2 - 0.01; seen.set(key, o = [(rg() - 0.5) * 0.05, top ? (rg() - 0.3) * 0.22 : (rg() - 0.5) * 0.04, (rg() - 0.5) * 0.05]); } p.setXYZ(i, p.getX(i) + o[0], p.getY(i) + o[1], p.getZ(i) + o[2]); } cg.computeVertexNormals(); stone.add(mk(cg, st, 0, HT / 2 + 0.12, 0)); }
+    if (!ghost) { const tex = GX.runeTex(), P = []; g.userData.pulse = P;
+      const glow = (geo, a) => { const mm = new THREE.MeshBasicMaterial({ map: tex, color: 0x6cc4ff, transparent: true, opacity: a, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }); P.push({ m: mm, a, w: 0.5 + rg() * 0.9, ph: rg() * 6.283 }); const o = new THREE.Mesh(geo, mm); o.userData.noMerge = true; return o; };
+      for (const f of [0, 1, 2, 3, 4, 5]) { const th = (f + 0.5) * Math.PI / 3, n = f % 2 ? 4 : 5; for (let i = 0; i < n; i++) { const y = 0.42 + i * (f % 2 ? 0.42 : 0.36) + (f % 2 ? 0.15 : 0), rr = (R0 + (R1 - R0) * (y / HT)) * Math.cos(Math.PI / 6) + 0.018, o = glow(GX.runeGeo((f * 3 + i * 5) % 8), 0.95); const sc = 0.8 + 0.5 * (1 - y / HT); o.scale.set(sc, sc * 1.15, 1); o.position.set(Math.sin(th) * rr, y + 0.12, Math.cos(th) * rr); o.rotation.set(0, th, 0); o.rotateX(-Math.atan2(R0 - R1, HT)); stone.add(o); } }
+      const ring = glow(new THREE.RingGeometry(0.5, 0.7, 28), 0.5); ring.material.map = null; ring.rotation.x = -Math.PI / 2; ring.position.y = 0.155; P[P.length - 1].w = 0.45; g.add(ring); }
   } else if (type === 'town_banner') {
     g.add(mk(cyl(0.05, 0.06, 3.2, 6), m(0x5a3f28), 0, 1.6, 0)); { const arm = mk(cyl(0.025, 0.025, 1.1, 5), m(0x5a3f28), 0.5, 3.0, 0); arm.rotation.z = Math.PI / 2; g.add(arm); }
     const fl = mk(box(0.9, 1.3, 0.02), m(0x8a2a22), 0.5, 2.3, 0); g.add(fl); if (!ghost) { g.add(mk(box(0.5, 0.5, 0.025), mat(0xd8b850), 0.5, 2.45, 0)); g.userData.flag = fl; }
@@ -472,23 +480,32 @@ const TowerFade = {
 };
 const GHOST_MAT = new THREE.MeshBasicMaterial({ color: 0x9fd0ff, transparent: true, opacity: 0.35, depthWrite: false });
 const Structs = {
-  map: new Map(), shipFurn: new Set(),
+  map: new Map(), shipFurn: new Set(), pulsers: new Set(),
   /* a ship's bunks and chests follow it; you only reach them from the same deck */
-  placeShip(beast) { for (const s of this.shipFurn) { const e = Net.chars.get(s.ship); if (!e || e.c !== beast) continue; const h = beast, sn = Math.sin(h.yaw), co = Math.cos(h.yaw); s.x = h.pos.x + s.lx * co + s.lz * sn; s.z = h.pos.z - s.lx * sn + s.lz * co; s.y = SH.WL + SH.GALLEON.deck[s.lvl]; s.rot = h.yaw + s.lrot; } },
-  sees(s) { return s.ship === undefined || (Net.deck && Net.deck.id === s.ship && Net.deck.lvl === s.lvl); },
+  placeShip(beast) {
+    const below = Net.deck && Net.deck.lvl === 1 && (Net.chars.get(Net.deck.id) || {}).c === beast, h = beast, sn = Math.sin(h.yaw), co = Math.cos(h.yaw), big = !!SH.BOATS[h.sp].deck;
+    for (const s of this.shipFurn) { const e = Net.chars.get(s.ship); if (!e || e.c !== beast) continue; s.x = h.pos.x + s.lx * co + s.lz * sn; s.z = h.pos.z - s.lx * sn + s.lz * co; s.y = SH.WL + (s.ly != null ? s.ly : SH.boatDeckY(h.sp, s.lvl)); s.rot = h.yaw + s.lrot;
+      if (s.real) { s.obj.position.set(s.x, s.y + (typeof Sea !== 'undefined' ? Sea.lift(h, s.lx, s.lz) : 0), s.z); s.obj.rotation.y = s.rot; s.obj.visible = h.state !== 'dead' && (!big || (s.lvl === 1 ? !!below : !below)); } } },
+  /* things built aboard a ship get in the way on its decks: [x, z, radius, level] */
+  shipExtras(id) { const L = []; for (const s of this.shipFurn) if (s.ship === id && s.user) L.push([s.lx, s.lz, Math.max(0.3, s.r * 0.8), s.lvl]); return L; },
+  /* runes and other marks that fade in and out */
+  pulse() { if (!this.pulsers.size) return; const t = G.time; for (const o of this.pulsers) for (const q of o.userData.pulse) q.m.opacity = q.a * (0.1 + 0.9 * Math.pow(0.5 + 0.5 * Math.sin(t * q.w + q.ph), 1.7)); },
+  sees(s) { return s.ship === undefined || (Net.deck && Net.deck.id === s.ship && Net.deck.lvl === s.lvl) || (s.ly != null && Net.mountId === s.ship); },
   clear() { for (const s of [...this.map.values()]) this.drop(s); this.map.clear(); },
   load(list) { this.clear(); for (const d of list) this.set(d); },
   set(d) {
     let s = this.map.get(d.id); const B = SH.BUILDS[d.type]; if (!B) return;
-    if (d.ship !== undefined) {   // a bunk or chest aboard a ship: drawn as part of the ship, placed with it every frame
-      if (!s) { s = { id: d.id, type: d.type, obj: new THREE.Object3D(), cols: [], built: true, piece: d.type === 'bed', mkey: 'ship', r: B.r, x: d.x, z: d.z, y: d.y || 0 }; this.map.set(d.id, s); this.shipFurn.add(s); }
-      Object.assign(s, { ship: d.ship, lvl: d.lvl, lx: d.lx, lz: d.lz, lrot: d.lrot, owner: d.owner, perm: d.perm || null, inv: d.inv || null, og: d.og || null, bh: d.bh || '', slots: d.slots || [], have: d.have || {}, at: performance.now() / 1000 }); if (UI.storeId === s.id) UI.renderStore(); return; }
+    if (d.ship !== undefined) {   // aboard a ship: placed with it every frame. A galleon's own bunks and chests are part of its model; a small boat's chest and anything built aboard are drawn on their own
+      const real = !!d.user || d.ly != null, fr = d.built ? 1 : Object.keys(B.needs).reduce((a, k) => a + Math.min(B.needs[k], (d.have || {})[k] || 0), 0) / Math.max(1, Object.values(B.needs).reduce((a, n) => a + n, 0)), mk2 = 'ship' + (real ? (d.built ? 1 : 0) + ':' + fr.toFixed(2) + (SH.LIGHTS[d.type] ? (d.off ? 0 : 1) : '') : '');
+      if (s && s.mkey !== mk2) { this.drop(s); s = null; }
+      if (!s) { const obj = real ? structModel(d.type, !d.built, fr, d) : new THREE.Object3D(); if (real) { scene.add(obj); if (obj.userData.pulse) this.pulsers.add(obj); } s = { id: d.id, type: d.type, obj, cols: [], piece: d.type === 'bed', mkey: mk2, real, r: B.r, x: d.x, z: d.z, y: d.y || 0 }; this.map.set(d.id, s); this.shipFurn.add(s); }
+      Object.assign(s, { built: !!d.built, user: d.user || 0, ly: d.ly, ship: d.ship, lvl: d.lvl, lx: d.lx, lz: d.lz, lrot: d.lrot, owner: d.owner, perm: d.perm || null, inv: d.inv || null, og: d.og || null, bh: d.bh || '', slots: d.slots || [], have: d.have || {}, fuel: d.fuel || 0, gname: d.gname, at: performance.now() / 1000 }); if (UI.storeId === s.id) UI.renderStore(); return; }
     const piece = !!(B.piece || d.type === 'bed');
     const frac = d.built ? 1 : Object.keys(B.needs).reduce((a, k) => a + Math.min(B.needs[k], (d.have || {})[k] || 0), 0) / Object.values(B.needs).reduce((a, n) => a + n, 0);
-    const mkey = d.type === 'settle_sign' ? 'S' + (d.open ? 1 : 0) : SH.BUILDS[d.type].shape === 'window' ? 'w' + (d.shut ? 1 : 0) : SH.LIGHTS[d.type] ? 'L' + (d.off ? 0 : 1) : SH.PENS[d.type] ? 'pen' + (d.pen && Object.keys(d.pen.food || {}).length ? 1 : 0) + Math.min(5, (d.pen && d.pen.eggs) || 0) : d.type === 'sawhorse' ? (d.log || '') : d.type === 'farm_plot' ? (d.crop || '') + ':' + Math.floor((d.g || 0) * 4) + ':' + (d.wet ? 1 : 0) : d.type === 'campfire' ? (d.pot ? 'pot' : '') : SH.BUILDS[d.type] && SH.BUILDS[d.type].store && d.type !== 'stockpile' ? 'n' + Math.ceil((d.inv ? Object.values(d.inv).reduce((a, k) => a + k, 0) : 0) / (SH.BUILDS[d.type].store.cap / 6)) : d.type === 'stockpile' && d.inv ? Object.keys(d.inv).join(',') + ':' + Math.ceil(Object.values(d.inv).reduce((a, k) => a + k, 0) / 6) : '';
+    const mkey = d.type === 'dock' ? 'dk' + (d.lv || 1) : d.type === 'settle_sign' ? 'S' + (d.open ? 1 : 0) : SH.BUILDS[d.type].shape === 'window' ? 'w' + (d.shut ? 1 : 0) : SH.LIGHTS[d.type] ? 'L' + (d.off ? 0 : 1) : SH.PENS[d.type] ? 'pen' + (d.pen && Object.keys(d.pen.food || {}).length ? 1 : 0) + Math.min(5, (d.pen && d.pen.eggs) || 0) : d.type === 'sawhorse' ? (d.log || '') : d.type === 'farm_plot' ? (d.crop || '') + ':' + Math.floor((d.g || 0) * 4) + ':' + (d.wet ? 1 : 0) : d.type === 'campfire' ? (d.pot ? 'pot' : '') : SH.BUILDS[d.type] && SH.BUILDS[d.type].store && d.type !== 'stockpile' ? 'n' + Math.ceil((d.inv ? Object.values(d.inv).reduce((a, k) => a + k, 0) : 0) / (SH.BUILDS[d.type].store.cap / 6)) : d.type === 'stockpile' && d.inv ? Object.keys(d.inv).join(',') + ':' + Math.ceil(Object.values(d.inv).reduce((a, k) => a + k, 0) / 6) : '';
     if (s && (s.built !== !!d.built || s.mkey !== mkey || (piece && !d.built && Math.abs(frac - s.frac) > 1e-3))) { this.drop(s); s = null; }
     if (!s) {
-      const obj = structModel(d.type, !d.built, frac, d); obj.position.set(d.x, d.y || 0, d.z); obj.rotation.y = SH.quarterTurn(d.type) ? SH.towerRot(d.rot) : d.rot || 0; scene.add(obj);
+      const obj = structModel(d.type, !d.built, frac, d); if (obj.userData.pulse) this.pulsers.add(obj); obj.position.set(d.x, d.y || 0, d.z); obj.rotation.y = SH.quarterTurn(d.type) ? SH.towerRot(d.rot) : d.rot || 0; scene.add(obj);
       s = { id: d.id, type: d.type, mkey, x: d.x, y: d.y || 0, z: d.z, r: B.r, obj, built: !!d.built, piece, frac, slot: d.slot, rot: d.rot || 0, cols: [], doorAng: d.open ? -1.6 : 0 };
       if (SH.TOWERS[d.type] && d.built) TowerFade.add(s, obj);
       if (s.built && !piece && !d.haul) s.col = Col.add({ x: d.x, z: d.z, r: B.r, h: (d.y || 0) + B.h, top: (d.y || 0) + B.h, standR: d.type === 'crafting_table' ? B.r * 0.8 : undefined });
@@ -503,7 +520,7 @@ const Structs = {
     if (UI.fireId === s.id) UI.renderFire(); if (UI.storeId === s.id) UI.renderStore();
   },
   wmove(e) { const s = this.map.get(e.id); if (!s) return; const B = SH.BUILDS[s.type]; if (s.tx === undefined) s.obj.rotation.order = 'YXZ'; s.x = s.tx = e.x; s.z = s.tz = e.z; s.y = s.ty = e.y; s.rot = s.trot = e.rot; if (s.col) { Col.remove(s.col); s.col = Col.add({ x: s.x, z: s.z, r: B.r, h: s.y + B.h, top: s.y + B.h }); } },
-  drop(s) { this.shipFurn.delete(s); scene.remove(s.obj); if (typeof disposeMerged === 'function') disposeMerged(s.obj); if (s.col) Col.remove(s.col); for (const o of s.cols || []) Col.removeBox(o); Town.faders = Town.faders.filter(f => f.sid !== s.id); this.map.delete(s.id); },
+  drop(s) { this.shipFurn.delete(s); this.pulsers.delete(s.obj); scene.remove(s.obj); if (typeof disposeMerged === 'function') disposeMerged(s.obj); if (s.col) Col.remove(s.col); for (const o of s.cols || []) Col.removeBox(o); Town.faders = Town.faders.filter(f => f.sid !== s.id); this.map.delete(s.id); },
   remove(id) { const s = this.map.get(id); if (!s) return; this.drop(s); if (UI.fireId === id) UI.closeFire(); },
   fuelNow(s) { if (SH.FIRES[s.type] && SH.FIRES[s.type].needFire) return s.fuel > 0 ? 1 : 0; return Math.max(0, s.fuel - (s.fuel > 0 ? performance.now() / 1000 - s.at : 0)); },
   lit(s) { return !!SH.FIRES[s.type] && s.built && this.fuelNow(s) > 0; },
@@ -574,6 +591,7 @@ const Build = {
       return;
     }
     const B = SH.BUILDS[this.type]; this.hint = '';
+    if (Net.deck) return this.updateShip(c, B);
     if (B.piece === 'pal') return this.updatePal(c, B);
     if (B.piece === 'tower' || B.piece === 'pen') return this.updateTower(c, B);
     if (B.piece === 'prefab') return this.updatePrefab(c, B);
@@ -672,6 +690,20 @@ const Build = {
     if (ok && dock) { const cw = Towers.blocks(this.type, x, z); if (cw) { ok = false; why = 'Can\'t build here: ' + cw + '.'; } }
     this.valid = ok; this.why = why; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a);
     this.hint = `<b>${B.name}</b> · ${dock ? 'the bank end goes toward the shore' : 'built where it floats; the bow points the way of the ghost'} · wheel or <kbd>R</kbd> turns it` + (ok ? '' : ` · <span style="color:#ff8a70">${why}</span>`);
+  },
+  /* aboard a galleon: both decks are its builder's ground, for things that stand on their own (no walls or floors) */
+  updateShip(c, B) {
+    const D = Net.deck, e = Net.chars.get(D.id), h = e && e.c; let ok = false, why = ''; if (!h) return; if (Input.wheel) { this.rot += Math.sign(Input.wheel) * Math.PI / 12; Input.wheel = 0; }
+    const sp = e.look.sp, sn = Math.sin(h.yaw), co = Math.cos(h.yaw), dx = _gp.x - h.pos.x, dz = _gp.z - h.pos.z, lx = dx * co - dz * sn, lz = dx * sn + dz * co, top = SH.WL + SH.boatDeckY(sp, D.lvl), o = e.look.owner, G0 = SH.GALLEON;
+    const keep = D.lvl === 0 ? [G0.helm, G0.wheel, G0.hatch, [G0.hatch[0] + 0.9, G0.hatch[1]], [SH.hullHalf(G0.sideZ) - 0.8, G0.sideZ], [-(SH.hullHalf(G0.sideZ) - 0.8), G0.sideZ]] : [G0.ladder, [G0.ladder[0], G0.ladder[1] + 0.3]];
+    if (!SH.BOATS[sp].deck) why = 'There is no room to build in a boat this small.';
+    else if (o && o !== Net.name && !Towers.side(o)) why = `This is ${o}'s ship: only its builder's crew can build aboard.`;
+    else if (B.piece || B.boat || B.prefab || B.shape || B.tool || this.type === 'town_banner' || this.type === 'claim_tower' || SH.PENS[this.type]) why = 'That needs solid ground. Aboard you can build furniture, storage, lights, work stations and a guildstone.';
+    else if (!SH.boatDeckFree(sp, D.lvl, lx, lz, B.r + 0.15, Structs.shipExtras(D.id))) why = 'Something is in the way, or it is too close to the rail.';
+    else if (keep.some(k => Math.hypot(lx - k[0], lz - k[1]) < B.r + 0.75)) why = 'Keep the wheel, the hatch and the ladders clear.';
+    else ok = true;
+    this.pos.set(_gp.x, top, _gp.z); this.placeRot = this.rot; this.slot = null; this.free = false; this.ext = null; this.ghost.position.set(_gp.x, top + (typeof Sea !== 'undefined' ? Sea.lift(h, lx, lz) : 0), _gp.z); this.ghost.rotation.y = this.rot;
+    this.valid = ok; this.why = why; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a); this.hint = `<b>${B.name}</b> · building aboard · wheel or <kbd>R</kbd> turns it` + (ok ? '' : ` · <span style="color:#ff8a70">${why}</span>`);
   },
   flipSide() { const B = SH.BUILDS[this.type]; if (!B || !B.pal || B.pal.ring) return false; this.flip = -(this.flip || 1); this.ghostKey = null; return true; },
   place() {

@@ -56,6 +56,15 @@ const GX = {
     }
     return (this._t[name] = t);
   },
+  /* eight rune glyphs in a row: a stave with branches, cut on a small lattice, with a soft glow round each stroke */
+  runeTex() {
+    if (this._t.runes) return this._t.runes; const c = this.cvs(512), x = c.getContext('2d'), r = this.rng(88); c.height = 64;
+    for (let g = 0; g < 8; g++) { const ox = g * 64, P = (i, j) => [ox + 16 + i * 16, 8 + j * 12], segs = [[P(1, 0), P(1, 4)]]; const n = 2 + (r() * 2 | 0);
+      for (let k = 0; k < n; k++) { const j0 = r() * 4 | 0, sd = r() < 0.5 ? 0 : 2, j1 = Math.max(0, Math.min(4, j0 + (r() < 0.5 ? -1 : 1) * (1 + (r() * 2 | 0)))); segs.push([P(1, j0), P(sd, j1)]); if (r() < 0.35) segs.push([P(sd, j1), P(1, Math.max(0, Math.min(4, j1 + (j1 > j0 ? 1 : -1))))]); }
+      for (const pass of [[9, 'rgba(255,255,255,0.16)'], [5, 'rgba(255,255,255,0.4)'], [2.4, 'rgba(255,255,255,1)']]) { x.lineCap = 'round'; for (const [a, b] of segs) this.stroke(x, pass[1], a[0], a[1], b[0], b[1], pass[0]); } }
+    const t = new THREE.CanvasTexture(c); return (this._t.runes = t);
+  },
+  runeGeo(k) { const key = 'rune' + k; if (this._g[key]) return this._g[key]; const g = new THREE.PlaneGeometry(0.2, 0.2), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setX(i, (k + u.getX(i)) / 8); return (this._g[key] = g); },
   /* a spray of leaves (or a bough of needles) with see-through gaps */
   leafTex(seed, cols, needle) {
     const n = 256, c = this.cvs(n), x = c.getContext('2d'), r = this.rng(seed), S = this.stroke;

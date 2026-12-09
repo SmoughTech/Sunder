@@ -356,7 +356,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { Input.keys[e.code] = false; });
 addEventListener('blur', () => { Input.keys = {}; Input.lDown = Input.rDown = false; });
 const cvs = renderer.domElement;
-cvs.addEventListener('mousedown', e => { if (e.button === 0) { Input.lDown = true; Input.lPress = true; } if (e.button === 2) Input.rDown = true; });
+cvs.addEventListener('mousedown', e => { if (e.button === 0) { Input.lDown = true; Input.lPress = true; } if (e.button === 2) { Input.rDown = true; Input.rPress = true; } });
 addEventListener('mouseup', e => { if (e.button === 0) Input.lDown = false; if (e.button === 2) Input.rDown = false; });
 addEventListener('mousemove', e => {
   const dx = e.movementX != null ? e.movementX : e.clientX - Input.mx, dy = e.movementY != null ? e.movementY : e.clientY - Input.my;

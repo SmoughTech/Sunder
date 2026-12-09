@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 61;
+  const PROTOCOL = 62;
   const INV_SIZE = 24;
   const HALF = 500;           // the mainland is 1000 x 1000 m
   const SEA = 1000, ZMAX = HALF + SEA;   // the southern sea runs from the mainland's south coast (z = 500) to z = 1500
@@ -568,7 +568,7 @@
     stable: { name: 'Stable', needs: { log: 8, plank: 20, branch: 10, fiber: 8 }, r: 3.6, h: 3.2, piece: 'pen', desc: 'A timber stable with stalls, a feed trough and a fenced paddock. A stallion and a mare with carrots, onions or wheat in the trough will raise foals.' },
     lion_den: { name: 'Lion Den', needs: { stone: 30, log: 4, plank: 8 }, r: 3.0, h: 2.0, piece: 'pen', desc: 'A dry-stone enclosure with a rock shelter for tamed mountain lions. Keep raw meat in its feed box; a lion and a lioness will raise cubs.' },
     guard_post: { name: 'Guard Post', needs: { log: 4, plank: 10, iron_bar: 3 }, r: 1.3, h: 4.8, piece: 'tower', hidden: true, desc: 'A town watchtower. Guards come from it while it stands.' },
-    guildstone: { name: 'Guildstone', needs: { stone: 30, plank: 4, fiber: 8 }, r: 0.6, h: 2.4, desc: 'Founds and keeps a guild: a lasting party that stays together while members are offline. Build it on land you hold (your watchtower\'s hex or a fort you lead), then press F at it to found the guild. Others apply here, and the guild is managed here. One per player.' },
+    guildstone: { name: 'Guildstone', needs: { stone: 30, plank: 4, fiber: 8 }, r: 0.6, h: 2.4, desc: 'Founds and keeps a guild: a lasting party that stays together while members are offline. Raise it anywhere you may build: outdoors, inside your house, or on the deck of your galleon. Then press F at it to found the guild. Others apply here, and the guild is managed here. One per player.' },
     cabin: { name: 'Log Cabin', needs: {}, r: 2.4, h: 4.0, piece: 'prefab', prefab: 'cabin', desc: 'A whole one-room log cabin from a single site: 2×2 floor, a door, shuttered windows, a lean-to roof, a bed, nightstand, table, chair, rug and a lamp, and a sign by the door. Ready for a settler.' },
     cottage: { name: 'Cottage', needs: {}, r: 2.9, h: 4.2, piece: 'prefab', prefab: 'cottage', desc: 'A long log cottage with a steep thatched gable roof: 2×3 floor, a door, shuttered windows, a bed, nightstand, table, chair, bench, rug, lamp and candles, and a sign by the door.' },
     brick_house: { name: 'Brick House', needs: {}, r: 3.0, h: 4.4, piece: 'prefab', prefab: 'brick_house', desc: 'A brick house with a tiled gable roof: 3×2 floor, a door, shuttered windows, a bed, nightstand, wardrobe, bookshelf, table, chair, rug and a lamp, and a sign by the door.' },
@@ -582,7 +582,7 @@
     rowboat: { name: 'Rowboat', needs: { plank: 16, log: 2, fiber: 6 }, r: 0.8, h: 0.8, boat: true, desc: 'A small wooden boat with oars. Build it on water by the shore: once finished, F gets in. WASD rows, Shift pulls harder (costs stamina), F gets out. Narrow enough for the rivers.' },
     galleon: { name: 'Galleon', needs: { log: 40, plank: 220, iron_bar: 24, fiber: 140 }, r: 4.5, h: 9, boat: true, desc: 'A three-masted ship with a walkable deck, a wheel to steer by, and a lower deck with four bunks and three chests. Slow to turn, fast in open water and very tough. Needs deep water: build it off the coast or beside a dock. Bring materials over many trips.' },
     sailboat: { name: 'Sailboat', needs: { plank: 40, log: 6, fiber: 30, iron_bar: 2 }, r: 1.2, h: 3.2, boat: true, desc: 'A single-masted boat, much faster than a rowboat, with room for a friend. Build it on open water by the shore. WASD steers, Shift sets full sail. Fits the wider rivers.' },
-    dock: { name: 'Dock', needs: { log: 4, plank: 14 }, r: 1.2, h: 0.6, piece: 'dock', desc: 'A plank pier from the shore out over the water, for boarding boats. Place it with the land end on the bank; any angle (wheel or R turns it).' },
+    dock: { name: 'Dock', needs: { log: 4, plank: 14 }, r: 1.2, h: 0.6, piece: 'dock', desc: 'A plank pier from the shore out over the water, with steps up from the bank and a low landing for small boats. Place it with the land end on the bank; any angle (wheel or R turns it). Press F on your finished dock to lengthen it, and again to make it a ship dock with a stage level with a galleon\'s deck.' },
     wagon: { name: 'Wagon', needs: { plank: 14, log: 2, iron_bar: 2 }, r: 0.95, h: 1.1, store: { stacks: 16 }, wagon: true, desc: 'A four-wheeled cart that holds 16 stacks and opens like an unlocked chest. Press F at its tongue to pull it by hand (you walk slower), or ride a horse up to the tongue and press F to hitch it. F at the tongue on foot unhitches it. Can be built anywhere.' },
     chest: { name: 'Chest', needs: { plank: 6, iron_bar: 1 }, r: 0.5, h: 0.6, furn: true, store: { stacks: 24, perm: true }, desc: 'Holds 24 stacks of anything. You choose who may open it: only you, your party, your guild, or anyone.' },
     stockpile: { name: 'Stockpile', store: { cap: 400 }, needs: { plank: 4, log: 1 }, r: 0.7, h: 0.7, desc: 'Settlers bring what they gather and harvest here. F takes everything that fits in your bags.' },
@@ -776,7 +776,7 @@
     if (shp === 'pal') { const P = palPath(type, ext && ext.bend), c = Math.cos(rot), s = Math.sin(rot), ins = (ext && ext.ins) || 1, h = PAL.half;
       return P.logs.map(l => { const wx = x + l.x * c + l.z * s, wz = z - l.x * s + l.z * c, nx = l.nx * c + l.nz * s, nz = -l.nx * s + l.nz * c, o = { x0: wx - h, x1: wx + h, z0: wz - h, z1: wz + h, y0: terrainH(wx, wz) - PAL.sink, h: (l.door ? PAL.gateH : PAL.h) + PAL.sink, kind: 'bigpal', inN: [+(nx * ins).toFixed(3), +(nz * ins).toFixed(3)] }; if (l.door) o.door = true; return o; }); }
     if (TOWERS[type]) return towerBoxes(type, x, z, rot);   // towers turn in quarter steps and lay out their own boxes
-    if (type === 'dock') return rotBoxes([{ x0: -1.2, x1: 1.2, z0: -DOCK.len / 2, z1: DOCK.len / 2, h: DOCK.top - DOCK.base, kind: 'floor' }], x, z, rot);   // the struct stands at DOCK.base (posts in the water)
+    if (type === 'dock') return rotBoxes(dockBoxes(ext && ext.lv), x, z, rot);   // the struct stands at DOCK.base (posts in the water)
     if (PENS[type]) return penBoxes(type, x, z, rot);
     if (BUILDS[type] && BUILDS[type].prefab) { const P = PREFABS[BUILDS[type].prefab], hw = P.w * GRID / 2, hd = P.d * GRID / 2; return rotBoxes([{ x0: -hw, x1: hw, z0: -hd, z1: hd, h: 0.22, kind: 'floor' }], x, z, rot); }
     if (type === 'house_roof') { const w = (ext && ext.hw) || 1, d = (ext && ext.hd) || 1, hw = w * GRID / 2, hd = d * GRID / 2, under = [x, z, rot, hw + 0.3, hd + 0.3]; return rotBoxes([{ x0: -hw - 0.11, x1: hw + 0.11, z0: -hd - 0.11, z1: hd + 0.11, h: 0.3, kind: 'roof', lift: WALL_H, high: true }], x, z, rot).map(b => Object.assign(b, { lift: WALL_H, under })); }
@@ -929,8 +929,8 @@
   /* boats: how they handle. draft = how deep the hull sits (they can't go where the water is shallower); seats are spots aboard, the first one steers */
   const BOATS = {
     rowboat: { name: 'Rowboat', hp: 160, r: 0.75, len: 3.2, beam: 1.2, draft: 0.32, walk: 2.1, run: 3.5, back: -0.9, turn: 1.7, acc: 1.5, dec: 1.2, seats: [[0, -0.45], [0, 0.6]] },
-    galleon: { name: 'Galleon', hp: 1500, r: 2.3, len: 16, beam: 4.8, draft: 1.5, walk: 3.4, run: 8.8, back: -0.6, turn: 0.42, acc: 0.4, dec: 0.3, seats: [[0, -5.9]], deck: true },
-    sailboat: { name: 'Sailboat', hp: 320, r: 1.1, len: 5.6, beam: 2.0, draft: 0.5, walk: 3.0, run: 6.8, back: -0.8, turn: 1.0, acc: 0.9, dec: 0.6, seats: [[0, -1.9], [-0.45, 0.2], [0.45, 0.2]] }
+    galleon: { name: 'Galleon', hp: 1500, r: 2.3, len: 16, beam: 4.8, draft: 1.5, walk: 3.4, run: 8.8, back: -0.6, turn: 0.42, acc: 0.4, dec: 0.3, seats: [[0, -5.9]], deck: true, sails: true },
+    sailboat: { name: 'Sailboat', hp: 320, r: 1.1, len: 5.6, beam: 2.0, draft: 0.5, walk: 3.0, run: 6.8, back: -0.8, turn: 1.0, acc: 0.9, dec: 0.6, seats: [[0, -1.9], [-0.45, 0.2], [0.45, 0.2]], sails: true, mast: [0, 0.78, 0.12], chest: [0, 1.72, 0], fore: 1.05 }
   };
   /* the open sea: driftwood, barrels and creatures drift up out of sight around anyone out on the water; the farther south, the more dangerous.
      minD is the least depth a creature swims in, swimD how deep it cruises, len its length in metres */
@@ -956,7 +956,7 @@
   function waveH(x, z, t, sw) { const A = WAVES.base * (sw ?? waveSwell(x, z)); if (A <= 0) return 0; let h = 0; for (const W of WAVES.list) h += W.a * A * Math.sin(W.k * (W.dx * x + W.dz * z) - W.w * t + W.p); return h; }
   /* the galleon's decks, in the ship's own frame: x to the side, z toward the bow; heights are above the waterline */
   const GALLEON = {
-    deck: [2.0, 0.08], helm: [0, -5.9], wheel: [0, -5.35], hatch: [0, 0.9], ladder: [0, 1.7],
+    deck: [2.0, 0.08], helm: [0, -5.9], wheel: [0, -5.35], hatch: [0, 0.9], ladder: [0, 1.7], sideZ: -2.6,   // sideZ: where the boarding ladders hang, one each side
     masts: [[0, 4.2, 0.34], [0, -0.9, 0.36], [0, -4.4, 0.3]],
     beds: [[-1.35, -3.9, 0], [1.35, -3.9, Math.PI], [-1.35, -1.6, 0], [1.35, -1.6, Math.PI]],
     chests: [[-1.4, 3.0, Math.PI / 2], [1.4, 3.0, -Math.PI / 2], [0, -5.7, 0]]
@@ -972,11 +972,37 @@
     return true;
   }
   for (const [k, B] of Object.entries(BOATS)) SPECIES[k] = { name: B.name, hp: B.hp, r: B.r, h: 0.9, walk: 0, run: 0, flee: 0, boat: true };
-  function boatStep(s, mx, mz, run, dt, B) {   // like riding: the boat turns toward where you steer and speeds up; backing water is slow
-    const il = Math.hypot(mx, mz); let target = 0;
-    if (il > 0.1) { const da = angW(Math.atan2(mx, mz) - s.yaw); if (Math.abs(da) > 2.6) target = B.back; else { const tr = B.turn * (0.35 + 0.65 * Math.min(1, Math.abs(s.spd) / Math.max(1, B.walk) + 0.3)) * dt; s.yaw = angW(s.yaw + Math.max(-tr, Math.min(tr, da))); target = (run ? B.run : B.walk) * Math.max(0.2, Math.cos(Math.min(Math.abs(da), 1.4))); } }
+  /* one step at the helm. I = { steer: the heading you point at with the mouse (or null to hold course), sail: 0 furled / 1 half / 2 full,
+     fw: 1 pulling the oars / -1 backing water, run: pulling hard }. Sails set the speed; a rowboat goes while you row. The rudder bites harder the faster you go. */
+  const SAIL_NAMES = ['Sails furled', 'Half sail', 'Full sail'];
+  function boatStep(s, I, dt, B) {
+    let target = 0, da = 0; const steer = I && Number.isFinite(I.steer);
+    if (steer) { da = angW(I.steer - s.yaw); const way = Math.abs(s.spd), tr = B.turn * Math.min(1, way / (0.3 * B.walk)) * (0.35 + 0.65 * Math.min(1, way / Math.max(1, B.walk) + 0.3)) * dt; s.yaw = angW(s.yaw + Math.max(-tr, Math.min(tr, da))); }   // no way on, no steering: a moored boat does not spin after the mouse
+    const ease = Math.max(0.35, Math.cos(Math.min(Math.abs(da), 1.2)));   // a hard turn spills wind and way
+    if (B.sails) { const lv = I ? I.sail | 0 : 0; target = lv >= 2 ? B.run : lv === 1 ? B.walk : 0; target *= ease; if (!lv && I && I.fw < 0) target = B.back; }
+    else if (I && I.fw > 0) target = (I.run ? B.run : B.walk) * ease; else if (I && I.fw < 0) target = B.back;
     const a = (Math.abs(target) > Math.abs(s.spd) ? B.acc : B.dec) * dt; s.spd += Math.max(-a, Math.min(a, target - s.spd));
     return [Math.sin(s.yaw) * s.spd, Math.cos(s.yaw) * s.spd];
+  }
+  /* the wind over the sea: where it blows toward and how hard (0..1), the same for everyone at the same moment. It fills and swings the sails. */
+  function wind(t) { const a = 0.9 + 1.3 * Math.sin(t / 97) + 0.6 * Math.sin(t / 41 + 1.3), k = 0.72 + 0.2 * Math.sin(t / 23 + 0.7) + 0.08 * Math.sin(t / 5.3); return { a, x: Math.sin(a), z: Math.cos(a), k }; }
+  /* ---------- standing in boats ----------
+     Every boat has a floor you can stand and walk on, in the boat's own frame (x to its side, z to its bow). */
+  function boatHalf(sp, z) { if (sp === 'galleon') return hullHalf(z); const B = BOATS[sp], t = z / B.len + 0.5; if (t < 0 || t > 1) return 0; return B.beam / 2 * (1 - Math.pow(Math.max(0, t - 0.5) / 0.5, 1.7)) * (t < 0.1 ? 0.78 + t * 2.2 : 1); }
+  function boatDeckY(sp, lvl) { return sp === 'galleon' ? GALLEON.deck[lvl || 0] : sp === 'sailboat' ? -0.3 : -0.18; }   // small boats: their floorboards, a little below the waterline
+  /* extra = things built aboard: [x, z, radius, level] */
+  function boatDeckFree(sp, lvl, x, z, r, extra) {
+    r = r || 0.3;
+    if (sp === 'galleon') { if (!deckFree(lvl, x, z, r)) return false; }
+    else { const B = BOATS[sp]; if (lvl || !B) return false; if (z < -B.len / 2 + 0.3 || z > (B.fore || B.len / 2 - 0.55) || Math.abs(x) > boatHalf(sp, z) - 0.1 - r * 0.5) return false; if (B.mast && Math.hypot(x - B.mast[0], z - B.mast[1]) < B.mast[2] + r * 0.6) return false; }
+    if (extra) for (const e of extra) if (e[3] === lvl && Math.hypot(x - e[0], z - e[1]) < e[2] + r * 0.7) return false;
+    return true;
+  }
+  /* the nearest free standing spot aboard to a point in the boat's frame */
+  function boatDeckSpot(sp, lvl, x, z, extra) {
+    const B = BOATS[sp], L = B.len / 2; let tz = Math.max(-L + 0.5, Math.min(L - 0.8, z)), h = Math.max(0, boatHalf(sp, tz) - (sp === 'galleon' ? 0.75 : 0.3)), tx = Math.max(-h, Math.min(h, x));
+    for (let k = 0; k < 40 && !boatDeckFree(sp, lvl, tx, tz, 0.3, extra); k++) { tz += tz > -0.5 ? -0.2 : 0.2; tx *= 0.8; }
+    return boatDeckFree(sp, lvl, tx, tz, 0.3, extra) ? [tx, tz] : null;
   }
   // can a boat's hull sit here? (deep enough under its bow, middle and stern)
   function boatFits(B, x, z, yaw) { const fx = Math.sin(yaw), fz = Math.cos(yaw), L = B.len * 0.42; for (const k of [-L, 0, L]) if (waterDepth(x + fx * k, z + fz * k) < B.draft) return false; if (B.beam > 3) for (const k of [-L * 0.5, L * 0.3]) for (const sd of [-1, 1]) if (waterDepth(x + fx * k + fz * sd * B.beam * 0.42, z + fz * k - fx * sd * B.beam * 0.42) < B.draft * 0.6) return false; return inWorld(x, z, 3); }
@@ -1763,8 +1789,19 @@
   const ABIL_KEYS = ['KeyZ', 'KeyX', 'KeyT', 'KeyY', 'KeyU'];
   /* ability slots: Z, then the race's two (X, T), then Y and U once Discipline stars open them; Z, Y and U hold skills from your stars */
   function abilSlots(p) { const r = RACES[(p && p.race) || 'human'] || RACES.human, sl = (p && p.slots) || []; const n = p ? starState(p).slots : 1; return [sl[0] || null, r.abil[0] || null, r.abil[1] || null, n > 1 ? sl[1] || null : null, n > 2 ? sl[2] || null : null]; }
-  const DOCK = { len: 8, top: WL + 0.62, base: WL - 2.5 };
-  const SHARED = { crabIsle, faeIsle, WAVES, waveSwell, waveH, pirateFort, GALLEON, hullHalf, deckFree, SEA_BARREL, SEA_REMAINS, FISH, FISHING, BOATS, boatStep, boatFits, DOCK, genSea, SEA, ZMAX, inWorld, clampWX, clampWZ, seabed, PREFABS, prefabPlan, prefabFrame, prefabLevel, LIGHTS, BREED, PENS, PEN_MEAT, quarterTurn, penBoxes, penYardPt, animalTitle, youngScale, GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, starAttrs, VENDOR_GOODS, PEDDLE, metalText, METAL_ARMOR, metalArmor, METAL_ARMS, metalArm, isKnife, UPKEEP_GOLD, UPKEEP_DECAY, upkeepPay, upkeepHours, UPKEEP_SEC, UPKEEP_STASH, STASH_ITEMS, stashCap, TOWERS, towerRot, towerLadder, towerBoxes, floorTopAt, PAL, palPath, palEnds, palAttach, edgeFloors, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  /* docks grow: a short pier, a long pier out to deeper water, and a ship dock with a wide head and a raised stage level with a galleon's deck.
+     Every dock has steps up from the bank and a low landing by the water for small boats. Lengths run from the land end (z = -len/2 of the first pier). */
+  const DOCK = { len: 8, top: WL + 0.62, base: WL - 2.5, lens: [8, 14, 22], names: ['Dock', 'Long dock', 'Ship dock'], up: [null, { plank: 16 }, { plank: 30 }], stage: 3.0 };
+  function dockBoxes(lv) {   // in the dock's own frame, heights above its base
+    lv = Math.max(1, Math.min(3, lv || 1)); const D = DOCK, H = D.top - D.base, z0 = -D.len / 2, z1 = z0 + D.lens[lv - 1], L = [{ x0: -1.2, x1: 1.2, z0, z1, h: H, kind: 'floor' }];
+    for (let i = 1; i <= 2; i++) L.push({ x0: -1.0, x1: 1.0, z0: z0 - 0.4 * i, z1: z0 - 0.4 * (i - 1), h: H - 0.2 * i, kind: 'floor' });   // steps down to the bank
+    L.push({ x0: 1.2, x1: 2.0, z0: z1 - 4.2, z1: z1 - 1.0, h: H - 0.22, kind: 'floor' }, { x0: 2.0, x1: 2.9, z0: z1 - 4.2, z1: z1 - 1.0, h: H - 0.44, kind: 'floor' });   // the landing: two broad steps down to the water
+    if (lv >= 3) { L.push({ x0: -3.6, x1: 3.6, z0: z1 - 2.6, z1, h: H, kind: 'floor' });   // the head
+      const n = 7, rise = (GALLEON.deck[0] + WL - D.top) / n; for (let i = 1; i <= n; i++) L.push({ x0: -2.6, x1: -1.2, z0: z1 - 2.6 - 0.36 * (n - i + 1), z1: z1 - 2.6 - 0.36 * (n - i), h: H + rise * i, kind: 'floor' });   // stairs up along the pier's left side
+      L.push({ x0: -3.6, x1: -1.2, z0: z1 - 2.6, z1, h: H + rise * n, kind: 'floor' }); }   // the boarding stage
+    return L;
+  }
+  const SHARED = { boatHalf, boatDeckY, boatDeckFree, boatDeckSpot, wind, SAIL_NAMES, dockBoxes, crabIsle, faeIsle, WAVES, waveSwell, waveH, pirateFort, GALLEON, hullHalf, deckFree, SEA_BARREL, SEA_REMAINS, FISH, FISHING, BOATS, boatStep, boatFits, DOCK, genSea, SEA, ZMAX, inWorld, clampWX, clampWZ, seabed, PREFABS, prefabPlan, prefabFrame, prefabLevel, LIGHTS, BREED, PENS, PEN_MEAT, quarterTurn, penBoxes, penYardPt, animalTitle, youngScale, GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, starAttrs, VENDOR_GOODS, PEDDLE, metalText, METAL_ARMOR, metalArmor, METAL_ARMS, metalArm, isKnife, UPKEEP_GOLD, UPKEEP_DECAY, upkeepPay, upkeepHours, UPKEEP_SEC, UPKEEP_STASH, STASH_ITEMS, stashCap, TOWERS, towerRot, towerLadder, towerBoxes, floorTopAt, PAL, palPath, palEnds, palAttach, edgeFloors, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

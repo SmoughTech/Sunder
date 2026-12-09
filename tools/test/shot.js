@@ -23,7 +23,8 @@ window.__time = function (h) { Net.time = h; Net.timeAt = performance.now() / 10
   if (process.env.TP) { const [x, z] = process.env.TP.split(',').map(Number); for (const c of srv.world.chars.values()) if (c.name === 'Tester') { c.x = x; c.z = z; console.log('teleported'); } await P.waitForTimeout(7000); }
   if (process.env.PROTO) { await P.addScriptTag({ path: path.resolve(__dirname, 'gfx_proto.js') }); await P.addScriptTag({ path: path.resolve(__dirname, 'world_proto.js') }); }
   await P.addScriptTag({ content: CAM });
-  const hooks = (process.env.HOOK || '').split('@@').filter(Boolean); let i = 0;
-  for (const hook of hooks) { console.log(await P.evaluate(hook).catch(e => 'hookerr ' + e.message)); await P.waitForTimeout(+process.env.WAIT || 2000); await P.screenshot({ path: out + '_' + (++i) + '.png', timeout: 240000 }); }
+  const hooks = (process.env.HOOKFILE ? require('fs').readFileSync(process.env.HOOKFILE, 'utf8') : process.env.HOOK || '').split('@@').map(h => h.trim()).filter(Boolean); let i = 0;
+  const srvRun = body => { try { return new Function('srv', 'me', 'SH', body)(srv, [...srv.world.chars.values()].find(c => c.name === 'Tester'), require('../../shared/shared.js')); } catch (e) { return 'SRVERR ' + e.message; } };
+  for (const hook of hooks) { if (hook.startsWith('SRV:')) { console.log('srv>', srvRun(hook.slice(4))); await P.waitForTimeout(+process.env.WAIT || 2000); if (!process.env.NOSHOT) await P.screenshot({ path: out + '_' + (++i) + '.png', timeout: 240000 }); continue; } console.log(await P.evaluate(hook).catch(e => 'hookerr ' + e.message)); await P.waitForTimeout(+process.env.WAIT || 2000); if (!process.env.NOSHOT) await P.screenshot({ path: out + '_' + (++i) + '.png', timeout: 240000 }); else i++; }
   await b.close(); process.exit(0);
 })();

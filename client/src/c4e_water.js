@@ -45,6 +45,7 @@ const Sea = {
         col = mix(col, uSky * 0.85, fres * 0.5);
         vec3 Hh = normalize(uSunDir + V); float spec = pow(max(dot(N, Hh), 0.0), 140.0) * (1.0 - uNight * 0.55);
         col += uSunCol * spec * 1.4;
+        col += vec3(0.006, 0.014, 0.03) * uNight;   // moonlit water is never quite black
         float a = mix(0.42, 0.96, smoothstep(0.0, 3.0, vDepth));
         // foam: a band that washes up and down the shore, and white caps on the tops of the big swells
         float n1 = sin(p.x * 2.31 + t * 0.6) * sin(p.y * 1.73 - t * 0.4) + sin(p.x * 5.17 - p.y * 3.91 + t * 1.3) * 0.6 + sin(p.x * 0.93 + p.y * 1.37) * 0.5;

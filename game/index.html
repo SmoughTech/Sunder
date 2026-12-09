@@ -2921,16 +2921,18 @@ function galleonModel(g, M) {
   const top = D0 + 0.55, bot = -1.5, Z = []; for (let z = -8; z <= 8.001; z += 0.8) Z.push(z);
   for (let i = 0; i < Z.length - 1; i++) { const z0 = Z[i], z1 = Z[i + 1], h0 = HH(z0), h1 = HH(z1 - 1e-3), zm = (z0 + z1) / 2, hm = (h0 + h1) / 2, len = Math.hypot(z1 - z0, h1 - h0), ang = Math.atan2(h1 - h0, z1 - z0);
     for (const sd of [-1, 1]) {
-      const low = B(g, hull, sd * (hm + 0.05), (bot + D0) / 2 - 0.2, zm, 0.14, D0 - bot - 0.4, len + 0.05, -sd * ang); low.scale.x = 0.14;
-      B(upper, hull, sd * (hm + 0.05), (D0 - 0.4 + top) / 2, zm, 0.14, top - D0 + 0.4, len + 0.05, -sd * ang);
-      B(g, wale, sd * (hm + 0.13), 0.55, zm, 0.06, 0.16, len + 0.06, -sd * ang); B(upper, wale, sd * (hm + 0.13), D0 - 0.15, zm, 0.06, 0.12, len + 0.06, -sd * ang);
-      B(upper, trim, sd * (hm + 0.02), top + 0.04, zm, 0.22, 0.08, len + 0.06, -sd * ang);   // rail cap
-      if (i % 2 === 1 && zm > -6.5 && zm < 5.5) B(g, port, sd * (hm + 0.12), 1.15, zm, 0.04, 0.34, 0.4, -sd * ang);
+      const low = B(g, hull, sd * (hm - 0.12), (bot + D0) / 2 - 0.2, zm, 0.14, D0 - bot - 0.4, len + 0.05, sd * ang, 0, -sd * 0.12);   // leaning in toward the keel
+      const rise = zm < -4.6 ? 0.9 * Math.min(1, (-4.6 - zm) / 1.2) : zm > 5.2 ? 0.5 * Math.min(1, (zm - 5.2) / 1.5) : 0;   // a raised sterncastle and forecastle line
+      if (rise > 0.05) { B(upper, hull, sd * (hm + 0.05), top + rise / 2, zm, 0.14, rise, len + 0.05, sd * ang); B(upper, trim, sd * (hm + 0.02), top + rise + 0.04, zm, 0.22, 0.08, len + 0.06, sd * ang); }
+      B(upper, hull, sd * (hm + 0.05), (D0 - 0.4 + top) / 2, zm, 0.14, top - D0 + 0.4, len + 0.05, sd * ang);
+      B(g, wale, sd * (hm + 0.13), 0.55, zm, 0.06, 0.16, len + 0.06, sd * ang); B(upper, wale, sd * (hm + 0.13), D0 - 0.15, zm, 0.06, 0.12, len + 0.06, sd * ang);
+      B(upper, trim, sd * (hm + 0.02), top + 0.04, zm, 0.22, 0.08, len + 0.06, sd * ang);   // rail cap
+      if (i % 2 === 1 && zm > -6.5 && zm < 5.5) B(g, port, sd * (hm + 0.12), 1.15, zm, 0.04, 0.34, 0.4, sd * ang);
     }
     B(g, hullD, 0, bot, zm, Math.max(0.3, hm * 1.4), 0.25, len + 0.05);   // the bottom
   }
-  B(g, hull, 0, (bot + D0 + 1.2) / 2, -8.02, HH(-8) * 2 + 0.3, D0 + 1.2 - bot, 0.16); B(g, trim, 0, D0 + 1.25, -8.05, HH(-8) * 2 + 0.3, 0.1, 0.2);   // the transom, with a gilded rail
-  for (const sd of [-1, 1]) { const ln = mk(sph(0.14, 8), M(0xffd890, { emissive: 0xffb040 }), sd * 1.2, D0 + 1.6, -8.15); upper.add(ln); B(upper, rope, sd * 1.2, D0 + 1.35, -8.12, 0.04, 0.4, 0.04); }
+  B(g, hull, 0, (bot + D0 + 1.5) / 2, -8.02, HH(-8) * 2 + 0.3, D0 + 1.5 - bot, 0.16); B(g, trim, 0, D0 + 1.55, -8.05, HH(-8) * 2 + 0.3, 0.1, 0.2); B(g, trim, 0, D0 + 1.05, -8.1, HH(-8) * 2, 0.08, 0.05);   // the transom, with a gilded rail
+  for (const sd of [-1, 1]) { const ln = mk(sph(0.14, 8), M(0xffd890, { emissive: 0xffb040 }), sd * 1.2, D0 + 1.95, -8.15); upper.add(ln); B(upper, rope, sd * 1.2, D0 + 1.7, -8.12, 0.04, 0.4, 0.04); }
   for (let k = 0; k < 4; k++) B(g, port, (k - 1.5) * 0.7, D0 + 0.3, -8.12, 0.4, 0.3, 0.03);   // stern windows
   // the decks: planks across the ship, with the hatch left open
   const hz0 = G.hatch[1] - 0.65, hz1 = G.hatch[1] + 0.65, hw = 0.5;

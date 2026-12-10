@@ -4487,7 +4487,7 @@ function start(opts = {}) {
       res.end(JSON.stringify({ name: serverName, version: VERSION, protocol: S.PROTOCOL, players: [...clients].filter(c => c.joined).length, max: MAX_PLAYERS, time: W.time }));
     } else { res.writeHead(404); res.end(); }
   });
-  const wss = new WebSocketServer({ server: httpServer, maxPayload: 64 * 1024 });
+  const wss = new WebSocketServer({ server: httpServer, maxPayload: 64 * 1024, perMessageDeflate: { threshold: 500, zlibDeflateOptions: { level: 3, memLevel: 7 }, concurrencyLimit: 8 } });   // updates are squeezed so each one fits in a single network packet: a lost packet then costs one update, not a multi-packet one
   wss.on('connection', ws => {
     const cl = { ws, joined: false, name: '', charId: 0, admin: false, app: null, msgs: 0, winStart: Date.now() };
     clients.add(cl);

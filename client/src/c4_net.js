@@ -771,7 +771,7 @@ function connect(url, acct) {
   let ws; try { ws = new WebSocket(url); } catch (err) { UI.status('Bad server address: ' + err.message, true); return; }
   Net.ws = ws;
   ws.onopen = () => { Net.linked = true; send({ t: 'hello', acct, protocol: SH.PROTOCOL }); };
-  ws.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } const t0 = performance.now(); try { onMsg(m); } catch (e) { console.error(e); } const d = performance.now() - t0; Lag.msg += d; Lag.busy += d; };
+  ws.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } if (m.t === 's') { Lag.sn++; Lag.sb += ev.data.length; if (ev.data.length > Lag.smax) Lag.smax = ev.data.length; } else if (ev.data.length > Lag.big) { Lag.big = ev.data.length; Lag.bigT = m.t; } const t0 = performance.now(); try { onMsg(m); } catch (e) { console.error(e); } const d = performance.now() - t0; Lag.msg += d; Lag.busy += d; };
   ws.onclose = () => { const was = Net.connected || Net.linked; Net.linked = false; $('charsel').classList.add('hidden'); Net.connected = false; UI.disconnected(was ? 'Disconnected from the server.' : 'Could not reach the server at ' + url + '.'); };
   ws.onerror = () => { };
 }

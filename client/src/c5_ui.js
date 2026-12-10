@@ -394,7 +394,7 @@ const UI = {
     $('respawnBtn').onclick = () => send({ t: 'respawn' }); $('deathSel').onclick = () => send({ t: 'tosel' }); $('mChars').onclick = () => { Menu.toggle(false); send({ t: 'tosel' }); };
     $('reconnectBtn').onclick = () => { $('disc').classList.add('hidden'); connect(Net.url, Net.acct); };
     $('conInput').addEventListener('keydown', e => {
-      if (e.key === 'Enter') { const v = e.target.value.trim(); if (v && /^copy$/i.test(v)) { this.conCopy(0); e.target.value = ''; return; } if (v && /^perf$/i.test(v)) { this._perfMark = $('conLog').children.length; this.conLines([`Sunder ${typeof APP_VERSION !== 'undefined' ? APP_VERSION : '?'} (server ${Net.serverV || '?'}) perf report, ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC, at ${me() ? Math.round(me().pos.x) + ',' + Math.round(me().pos.z) : '?'}`], true); this.conLines(Lag.report(), true); this._perfWait = true; } if (v) { this.conLines(['> ' + (Net.admin || /^\d+$/.test(v) ? (Net.admin ? v : '••••') : v)], true); send({ t: 'cmd', text: v }); } e.target.value = ''; }
+      if (e.key === 'Enter') { const v = e.target.value.trim(); if (v && /^copy$/i.test(v)) { this.conCopy(0); e.target.value = ''; return; } if (v && /^perf\s+test$/i.test(v)) { PerfTest.start(); e.target.value = ''; return; } if (v && /^perf$/i.test(v)) { this._perfMark = $('conLog').children.length; this.conLines([`Sunder ${typeof APP_VERSION !== 'undefined' ? APP_VERSION : '?'} (server ${Net.serverV || '?'}) perf report, ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC, at ${me() ? Math.round(me().pos.x) + ',' + Math.round(me().pos.z) : '?'}`], true); this.conLines(Lag.report(), true); this._perfWait = true; } if (v) { this.conLines(['> ' + (Net.admin || /^\d+$/.test(v) ? (Net.admin ? v : '••••') : v)], true); send({ t: 'cmd', text: v }); } e.target.value = ''; }
       if (e.key === 'Escape' || e.key === '`' || e.key === '~') { e.preventDefault(); this.toggleConsole(false); }
       e.stopPropagation();
     });
@@ -984,6 +984,58 @@ function playerActions() {
 
 /* ================= MAIN LOOP ================= */
 let last = performance.now(), acc = 0;
+/* the console's 'perf test': draws the same view several ways for a couple of seconds each (one kind of thing left out at a time) and
+   says what every frame cost, so it shows what the frame time is being spent on */
+const PerfTest = {
+  on: false, i: 0, t0: 0, last: 0, acc: null, out: [], hid: [], qs: [], ext: null, mark: 0,
+  inst(f) { const L = []; scene.traverse(o => { if (o.isInstancedMesh && f(o)) L.push(o); }); return L; },
+  isGrass: o => o.geometry === Grass.geo || o.geometry === Grass.fernGeo,
+  trees() { const L = []; for (const t in Trees.inst || {}) for (const m of Trees.inst[t] || []) L.push(m); return L; },
+  phases() { return [
+    ['as it is now', null],
+    ['no shadow pass', { on() { renderer.shadowMap.autoUpdate = false; }, off() { renderer.shadowMap.autoUpdate = true; renderer.shadowMap.needsUpdate = true; } }],
+    ['no grass or ferns', { hide: () => this.inst(this.isGrass) }],
+    ['no trees', { hide: () => this.trees() }],
+    ['no rocks, plants or building pieces', { hide: () => { const T = new Set(this.trees()); return this.inst(o => !this.isGrass(o) && !T.has(o)); } }],
+    ['no creatures or people', { hide: () => { const L = []; for (const e of Net.chars.values()) { const c = e.c; if (!c) continue; if (c.root) L.push(c.root); else for (const k in c.segs || {}) L.push(c.segs[k]); } return L; } }],
+    ['no rain or snow', { hide: () => [Weather.rainM, Weather.snowM].filter(Boolean) }],
+    ['no water', { hide: () => [Sea.mesh, World.water].filter(Boolean) }],
+    ['half resolution', { on() { renderer.setPixelRatio(renderer.getPixelRatio() * 0.5); }, off() { Settings.apply(); } }],
+    ['nothing drawn at all', { hide: () => scene.children.filter(o => !o.isLight) }]
+  ]; },
+  start() {
+    if (this.on) return; this.P = this.phases(); this.on = true; this.i = 0; this.out = []; this.acc = null; this.qs = []; this.mark = $('conLog').children.length;
+    try { const gl = renderer.getContext(); this.ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'); } catch (e) { this.ext = null; }
+    const m = me(); UI.conLines([`Sunder ${typeof APP_VERSION !== 'undefined' ? APP_VERSION : '?'} perf test, ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC, at ${m ? Math.round(m.pos.x) + ',' + Math.round(m.pos.z) : '?'}`, `Stand still for about ${Math.round(this.P.length * 3)} seconds. The picture will flicker as things are switched off and on.`], true);
+    this.begin(performance.now());
+  },
+  begin(now) { const ph = this.P[this.i][1]; if (ph && ph.on) ph.on(); this.t0 = now; this.last = 0; this.acc = { n: 0, gap: 0, max: 0, parts: {}, gpu: 0, gn: 0, calls: 0, tris: 0, skip: 0 }; },
+  /* just before the picture is drawn */
+  pre() {
+    if (!this.on) return; const ph = this.P[this.i][1]; this.hid.length = 0;
+    if (ph && ph.hide) { try { for (const o of ph.hide()) if (o && o.visible) { o.visible = false; this.hid.push(o); } } catch (e) { } }
+    if (this.ext) { try { const gl = renderer.getContext(), q = gl.createQuery(); gl.beginQuery(this.ext.TIME_ELAPSED_EXT, q); this.q = q; } catch (e) { this.ext = null; } }
+  },
+  /* just after: put everything back, and count the frame */
+  post(now) {
+    if (!this.on) return; for (const o of this.hid) o.visible = true; this.hid.length = 0; const a = this.acc, gl = renderer.getContext();
+    if (this.ext && this.q) { try { gl.endQuery(this.ext.TIME_ELAPSED_EXT); this.qs.push({ q: this.q, a }); this.q = null; } catch (e) { this.ext = null; } }
+    while (this.qs.length) { const h = this.qs[0]; let ok = false; try { ok = gl.getQueryParameter(h.q, gl.QUERY_RESULT_AVAILABLE); } catch (e) { ok = true; } if (!ok) break; this.qs.shift(); try { if (!gl.getParameter(this.ext.GPU_DISJOINT_EXT)) { h.a.gpu += gl.getQueryParameter(h.q, gl.QUERY_RESULT) / 1e6; h.a.gn++; } gl.deleteQuery(h.q); } catch (e) { } }
+    const el = now - this.t0;
+    if (el > 900 && a.skip >= 12) { if (this.last) { const g = now - this.last; a.n++; a.gap += g; a.max = Math.max(a.max, g); for (const k in Lag.s) a.parts[k] = (a.parts[k] || 0) + Lag.s[k]; a.calls += renderer.info.render.calls; a.tris += renderer.info.render.triangles; } this.last = now; } else a.skip++;
+    if (el > 2900 && a.n >= 5 || el > 9000) { const ph = this.P[this.i][1]; if (ph && ph.off) ph.off(); this.out.push({ name: this.P[this.i][0], a }); this.i++; if (this.i >= this.P.length) return this.finish(); this.begin(now); }
+  },
+  finish() {
+    this.on = false; const L = [], f = v => v.toFixed(1), base = this.out[0].a, n0 = Math.max(1, base.n);
+    const row = r => { const a = r.a, n = Math.max(1, a.n), ren = (a.parts.render || 0) / n, rest = Object.entries(a.parts).filter(([k]) => k !== 'render').reduce((q, [, v]) => q + v, 0) / n;
+      return `  ${r.name}: frame ${f(a.gap / n)} ms (worst ${a.max.toFixed(0)}) · drawing ${f(ren)} ms on the processor${a.gn ? ', ' + f(a.gpu / a.gn) + ' ms on the graphics card' : ''} · everything else ${f(rest)} ms · ${Math.round(a.calls / n)} draws, ${Math.round(a.tris / n)} triangles`; };
+    for (const r of this.out) L.push(row(r));
+    L.push('  where the time goes before drawing, as it is now: ' + (Object.entries(base.parts).filter(([k, v]) => k !== 'render' && v / n0 >= 0.05).sort((x, y) => y[1] - x[1]).map(([k, v]) => k + ' ' + (v / n0).toFixed(2)).join(', ') || 'nothing measurable') + ' ms');
+    try { const gl = renderer.getContext(), di = gl.getExtension('WEBGL_debug_renderer_info'), sz = renderer.getSize(new THREE.Vector2()); let objs = 0, vis = 0, cast = 0; scene.traverse(o => { objs++; if (o.isMesh) { vis++; if (o.castShadow) cast++; } });
+      L.push(`  ${di ? gl.getParameter(di.UNMASKED_RENDERER_WEBGL) : 'card unknown'} · ${sz.x}×${sz.y} at pixel ratio ${renderer.getPixelRatio().toFixed(2)} · settings: detail ${Settings.d.gfx}, water ${Settings.d.water}, scale ${Settings.d.scale}% · screen refresh about ${Math.round(1000 / Math.max(1, this.out[this.out.length - 1].a.gap / Math.max(1, this.out[this.out.length - 1].a.n)))} a second · ${objs} objects in the scene, ${vis} meshes, ${cast} casting shadows, ${Net.chars.size} creatures known` + (this.ext ? '' : ' · this graphics driver gives no card timings')); } catch (e) { }
+    UI.conLines(L, true); setTimeout(() => UI.conCopy(this.mark), 0);
+  }
+};
 /* hitch recorder: what each frame spent its time on; the console's 'perf' prints the slow ones */
 const Lag = {
   t: 0, s: {}, prev: null, rec: [], msg: 0, last: 0, n: 0, sum: 0, worst: 0, sn: 0, sb: 0, smax: 0, big: 0, bigT: '',
@@ -1045,7 +1097,7 @@ function frame(now) {
   }
   flashT = Math.max(0, flashT - dt * 1.5); $('flash').style.opacity = flashT;
   updateCamera(dt); updateHUD(dt, h); Lag.mark('hud');
-  renderWorld(); Lag.mark('render');
+  PerfTest.pre(); renderWorld(); Lag.mark('render'); PerfTest.post(now);
   if (G.invOpen) { renderDoll(dt); Lag.mark('bag'); }
   Input.lPress = false; Input.rPress = false; Input.pressed = {}; Input.wheel = 0;
 }

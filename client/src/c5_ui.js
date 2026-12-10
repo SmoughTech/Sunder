@@ -354,7 +354,7 @@ const UI = {
     });
     addEventListener('pointermove', e => {
       const dr = this.drag; if (!dr) return;
-      if (!dr.moved && Math.hypot(e.clientX - dr.sx, e.clientY - dr.sy) > 4) { dr.moved = true; const g = $('ghost'); g.src = icon(dr.id); g.classList.remove('hidden'); const s = (ITEMS[dr.id] || {}).slot; document.querySelectorAll('.slot').forEach(el => el.classList.toggle('can', el.dataset.slot === s || (SH.DOUBLE_SLOTS[el.dataset.slot] === s && SH.slotOpen(me() && me().race, el.dataset.slot)))); }
+      if (!dr.moved && Math.hypot(e.clientX - dr.sx, e.clientY - dr.sy) > 4) { dr.moved = true; const g = $('ghost'); g.src = icon(dr.id); g.classList.remove('hidden'); const s = (ITEMS[dr.id] || {}).slot; document.querySelectorAll('.slot').forEach(el => el.classList.toggle('can', el.dataset.slot === s || (el.dataset.slot === 'off' && SH.offhandable(dr.id)) || (SH.DOUBLE_SLOTS[el.dataset.slot] === s && SH.slotOpen(me() && me().race, el.dataset.slot)))); }
       if (!dr.moved) return; const g = $('ghost'); g.style.left = e.clientX + 'px'; g.style.top = e.clientY + 'px';
       const el = document.elementFromPoint(e.clientX, e.clientY); document.querySelectorAll('.over').forEach(o => o.classList.remove('over'));
       const tg = el && (el.closest('.slot') || el.closest('.cell') || el.closest('#dollWrap') || el.closest('.hb')); if (tg) tg.classList.add('over');
@@ -651,7 +651,7 @@ const UI = {
       if (dr.src.type !== 'cell') return;
       if (SH.enchKind(dr.id)) { const sl = slotEl && slotEl.dataset.slot, tid = sl && Net.you.equip[sl]; if (tid && SH.enchFits(dr.id, tid)) send({ t: 'inv', op: 'enhance', from: dr.src.idx, slot: sl }); else feed(SH.enchKind(dr.id) === 'whetstone' ? 'Drag a whetstone onto a weapon, at an anvil' : 'Drag a rune onto a piece of armour or a cape, at an anvil', 'info'); return; }
       if (!d.slot) { feed(`${d.name || dr.id} can't be equipped`, 'info'); return; }
-      if (slotEl && slotEl.dataset.slot !== d.slot && SH.DOUBLE_SLOTS[slotEl.dataset.slot] !== d.slot) { feed(`${d.name} goes in the ${d.slot === 'main' ? 'main hand' : d.slot === 'off' ? 'off hand' : d.slot} slot`, 'info'); return; }
+      if (slotEl && slotEl.dataset.slot !== d.slot && SH.DOUBLE_SLOTS[slotEl.dataset.slot] !== d.slot && !(slotEl.dataset.slot === 'off' && SH.offhandable(dr.id))) { feed(`${d.name} goes in the ${d.slot === 'main' ? 'main hand' : d.slot === 'off' ? 'off hand' : d.slot} slot`, 'info'); return; }
       send(Object.assign({ t: 'inv', op: 'equip', idx: dr.src.idx }, slotEl ? { slot: slotEl.dataset.slot } : {}));
     } else if (cellEl) {
       const idx = +cellEl.dataset.idx;

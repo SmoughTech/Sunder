@@ -294,8 +294,10 @@ function start(opts = {}) {
       this.mana = MANA.max; this.manaDelay = 0; this.armed = o.kind !== 'player'; this.roll = null; this.climb = null; this.band = null;
     }
     get alive() { return this.state !== 'dead'; }
-    get w() { const m = this.equip.main; return (m && WEAPONS[m] && this.hasHand('R')) ? WEAPONS[m] : WEAPONS.fists; }
-    get wid() { const m = this.equip.main; return (m && WEAPONS[m] && this.hasHand('R')) ? m : null; }
+    /* the weapon in the hand that is swinging: with a second weapon in the off hand, blows alternate (c.hand says whose turn it is) */
+    get offW() { return this.hasHand('L') ? S.dualOff(this.equip) : null; }
+    get w() { if (this.c && this.c.hand === 'L') { const o = this.offW; if (o) return WEAPONS[o]; } const m = this.equip.main; return (m && WEAPONS[m] && this.hasHand('R')) ? WEAPONS[m] : WEAPONS.fists; }
+    get wid() { if (this.c && this.c.hand === 'L') { const o = this.offW; if (o) return o; } const m = this.equip.main; return (m && WEAPONS[m] && this.hasHand('R')) ? m : null; }
     hasHand(s) { return !this.missing.has('fore' + s) && !this.missing.has('arm' + s); }
     hasShield() { return !!(this.equip.off && /^shield/.test(this.equip.off) && this.hasHand('L') && !(this.wid && this.w.twoH)); }
     spend(n) { this.sta = Math.max(0, this.sta - n); this.staDelay = STA.delay; }
@@ -458,10 +460,11 @@ function start(opts = {}) {
     if (c.state !== 'active' || c.carry || c.climb || c.roll || (c.swim && c.w.ranged)) return false; const cc = c.c;
     if (c.client && !c.armed) { setArmed(c, true); return false; }
     if (!(cc.st === 'idle' || cc.st === 'block')) return false;
+    { const dual = !!c.offW; cc.hand = dual && c.lastHand === 'R' && W.clock - (c.lastAtkT || -9) < 2.5 ? 'L' : 'R'; if (dual && !c.hasHand('R')) cc.hand = 'L'; }   // two weapons: the hands take turns; after a pause the main hand leads again
     if (!c.wid && !c.hasHand('R')) return false; if (c.grab || c.heldBy) return false; unhide(c);
     if (c.sta < 4) { c.msg('Too exhausted to swing.', 'info', 'tired'); return false; }
     const w = c.w; if (w.ranged) return rangedPress(c); if (w.rod) dir = 'up';
-    c.spend(STA.attack(w)); cc.st = 'windup'; cc.dir = DIRS.includes(dir) ? dir : 'right'; cc.t = 0; cc.held = true; cc.charge = 0; cc.power = 1;
+    c.lastHand = cc.hand; c.lastAtkT = W.clock; c.spend(STA.attack(w)); cc.st = 'windup'; cc.dir = DIRS.includes(dir) ? dir : 'right'; cc.t = 0; cc.held = true; cc.charge = 0; cc.power = 1;
     cc.dur = (c.kind === 'player' ? 0.3 : (c.ai && c.ai.windup) || 0.55) / w.speed / (1 + ((ringOf(c) || NO_RING).atk || 0) + ((c.mods && c.mods.atk) || 0)); cc.resolved = false; return true;
   }
   function feint(c) {
@@ -478,9 +481,9 @@ function start(opts = {}) {
     if (cc.st === 'windup' && cc.t >= cc.dur) {
       if (c.ai && c.ai.holdT > 0) { c.ai.holdT -= dt; cc.held = c.ai.holdT > 0; } else if (c.ai) cc.held = false;
       if (cc.held && cc.charge < 1.6 && c.sta > 0) { cc.charge += dt; cc.t = cc.dur; c.sta = Math.max(0, c.sta - 8 * dt); c.staDelay = 0.5; }
-      else { const ch = Math.min(1, cc.charge / 0.8); cc.power = c.kind === 'player' ? 0.55 + 1.05 * ch : 1 + 0.6 * ch; cc.st = 'strike'; cc.t = 0; cc.dur = (c.wid ? 0.17 : 0.12) / w.speed; cc.resolved = false; if (cc.charge > 0.3) ev({ k: 'heavy', id: c.id }); }
+      else { const ch = Math.min(1, cc.charge / 0.8); cc.power = (c.kind === 'player' ? 0.55 + 1.05 * ch : 1 + 0.6 * ch) * (cc.hand === 'L' && c.offW ? S.DUAL.offDmg : 1); cc.st = 'strike'; cc.t = 0; cc.dur = (c.wid ? 0.17 : 0.12) / w.speed; cc.resolved = false; if (cc.charge > 0.3) ev({ k: 'heavy', id: c.id }); }
     }
-    else if (cc.st === 'strike') { if (!cc.resolved && cc.t >= cc.dur * 0.5) { cc.resolved = true; resolveStrike(c); } if (cc.st === 'strike' && cc.t >= cc.dur) { cc.st = 'recover'; cc.t = 0; cc.dur = 0.3 / w.speed; } }
+    else if (cc.st === 'strike') { if (!cc.resolved && cc.t >= cc.dur * 0.5) { cc.resolved = true; resolveStrike(c); } if (cc.st === 'strike' && cc.t >= cc.dur) { cc.st = 'recover'; cc.t = 0; cc.dur = 0.3 / w.speed * (c.offW ? S.DUAL.recover : 1); c.lastAtkT = W.clock; } }
     else if ((cc.st === 'recover' || cc.st === 'stagger') && cc.t >= cc.dur) { cc.st = 'idle'; cc.t = 0; }
     else if (cc.st === 'block') cc.bt += dt;
     if (c.kickT >= 0) { c.kickT += dt; if (!c.kicked && c.kickT >= 0.2) { c.kicked = true; resolveKick(c); } if (c.kickT > 0.42) c.kickT = -1; }
@@ -2136,11 +2139,11 @@ function start(opts = {}) {
       if (prev) { if (idx < Math.min(INV_SIZE, c.inv.length) && !c.inv[idx]) c.inv[idx] = prev; else loose.push(prev); }
       settle(c, loose); c.c.st = 'idle'; lookChanged(c); recalc(c); return;
     }
-    let slot = d.slot; if (S.DOUBLE_SLOTS[want] === d.slot && S.slotOpen(c.race, want)) slot = want; else if (!want && c.equip[d.slot]) { const two = Object.keys(S.DOUBLE_SLOTS).find(k => S.DOUBLE_SLOTS[k] === d.slot && S.slotOpen(c.race, k)); if (two && !c.equip[two]) slot = two; }
+    let slot = d.slot; if (want === 'off' && S.offhandable(s.id)) { if (c.equip.main && WEAPONS[c.equip.main] && (WEAPONS[c.equip.main].twoH || WEAPONS[c.equip.main].ranged)) return c.msg('Your main hand weapon needs both hands.', 'info', 'offh'); slot = 'off'; } else if (S.DOUBLE_SLOTS[want] === d.slot && S.slotOpen(c.race, want)) slot = want; else if (!want && c.equip[d.slot]) { const two = Object.keys(S.DOUBLE_SLOTS).find(k => S.DOUBLE_SLOTS[k] === d.slot && S.slotOpen(c.race, k)); if (two && !c.equip[two]) slot = two; }
     const prev = takeEq(c, slot); setEq(c, slot, s); s.n--; if (!s.n) c.inv[idx] = null;
     if (prev) { if (!c.inv[idx]) c.inv[idx] = prev; else settle(c, [prev]); }
     if (d.slot === 'main' && WEAPONS[s.id] && WEAPONS[s.id].twoH && c.equip.off) settle(c, [takeEq(c, 'off')]);
-    if (d.slot === 'off' && c.equip.main && WEAPONS[c.equip.main] && WEAPONS[c.equip.main].twoH) settle(c, [takeEq(c, 'main')]);
+    if (slot === 'off' && d.slot === 'off' && c.equip.main && WEAPONS[c.equip.main] && WEAPONS[c.equip.main].twoH) settle(c, [takeEq(c, 'main')]);
     c.c.st = 'idle'; lookChanged(c); recalc(c);
   }
   /* a whetstone onto a weapon, a rune onto armour: at an anvil, one bonus by chance (a second go replaces it) */
@@ -4494,7 +4497,7 @@ function start(opts = {}) {
   }
   function charRow(c) {
     const cc = c.c; const carry = c.carry ? (c.carry.type === 'log' ? 19 + c.carry.n : c.carry.n) : 0;
-    const flags = (hidden(c) ? 1024 : 0) | (c.casting > 0 ? 512 : 0) | (c.flagT > 0 ? 1 : 0) | (c.cower ? 2 : 0) | (c.panic ? 4 : 0) | (c.crouch ? 8 : 0) | (c.armed ? 16 : 0) | (c.band ? 32 : 0) | (c.sleep || c.townBed ? 64 : 0) | (c.owner ? 128 : 0) | (c.swim ? 256 : 0) | (c.working ? (c.workKind === 2 ? 4096 : 2048) : 0);
+    const flags = (hidden(c) ? 1024 : 0) | (c.casting > 0 ? 512 : 0) | (c.flagT > 0 ? 1 : 0) | (c.cower ? 2 : 0) | (c.panic ? 4 : 0) | (c.crouch ? 8 : 0) | (c.armed ? 16 : 0) | (c.band ? 32 : 0) | (c.sleep || c.townBed ? 64 : 0) | (c.owner ? 128 : 0) | (c.swim ? 256 : 0) | (c.working ? (c.workKind === 2 ? 4096 : 2048) : 0) | (cc.hand === 'L' && c.offW ? 8192 : 0);
     return [c.id, r2(c.x), r2(c.z), r2(c.yaw), r2(c.vx), r2(c.vz), ST[c.state], CST[cc.st] || 0, DIRS.indexOf(cc.st === 'block' ? cc.bdir : cc.dir), r2(cc.dur ? (cc.t + (cc.st === 'windup' ? cc.charge : 0)) / cc.dur : 0), r2(cc.dur), DIRS.indexOf(cc.bdir), Math.max(0, Math.round(c.hp / c.maxHp * 100)), carry, flags, c.kickT >= 0 ? r2(c.kickT) : -1, r2(c.y),
       c.drawing ? r2(Math.min(1, c.drawT / (((WEAPONS[c.equip.main] || {}).draw || 1) / (1 + ((ringOf(c) || NO_RING).draw || 0) + ((c.mods && c.mods.draw) || 0))))) : -1, (c.loaded ? 1 : 0) | (c.frozenT > 0 ? 2 : 0) | (c.burnT > 0 ? 4 : 0), r2(c.gy), c.climb ? r2(Math.min(1, c.climb.t / c.climb.dur)) : -1, c.roll ? r2(c.roll.t / ROLL.dur) : -1, c.mount || c.rider || 0, c.deck ? c.deck.id : 0, c.deck ? r2(c.deck.lx) : 0, c.deck ? r2(c.deck.lz) : 0, c.deck ? c.deck.lvl : 0, c.sail || 0];
   }

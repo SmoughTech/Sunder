@@ -61,6 +61,8 @@ class Character {
   }
   get mainDef() { return this.equip.main ? ITEMS[this.equip.main] : null; }
   get offDef() { return this.equip.off ? ITEMS[this.equip.off] : null; }
+  /* a second weapon in the off hand (and a main hand that leaves it free) */
+  dualOff() { return this.offObj && this.hasLeftHand() ? SHARED.dualOff(this.equip) : null; }
   wtype() { const d = this.mainDef; return d && this.weaponObj ? d.wtype : 'fists'; }
   hasRightHand() { return !this.missing.has('foreR') && !this.missing.has('armR'); }
   hasLeftHand() { return !this.missing.has('foreL') && !this.missing.has('armL'); }
@@ -532,7 +534,8 @@ class Character {
       const fists = wt === 'fists';
       const idle = fists ? IDLE.fist : def.spear ? IDLE.spear : def.twoH ? IDLE.two : IDLE.one;
       const T = fists ? ATK_FIST : def.spear ? ATK_SPEAR : ATK;
-      const A = T[c.dir];
+      const dual = !!this.dualOff(), lAtk = dual && this.atkLeft && (c.st === 'windup' || c.st === 'strike' || c.st === 'recover'), MIR = { left: 'right', right: 'left' };
+      const A = (lAtk ? ATK : T)[lAtk ? (MIR[c.dir] || c.dir) : c.dir] || T[c.dir]; this._lAtk = lAtk; this._dual = dual;
       if (c.st === 'windup') { const u = ease(c.t / c.dur); hR.lerpVectors(idle.h, A.w, u); bladeFor(_ta, A.w, A); bl.copy(idle.b).normalize().lerp(_ta, u); tw = A.tw * u; if (c.t > c.dur + 0.02) { const k = Math.min(1, (c.t - c.dur) / 0.8); hR.x += Math.sin(G.time * 47) * 0.012 * k; hR.y += Math.cos(G.time * 39) * 0.012 * k + 0.04 * k; tw *= 1 + 0.35 * k; this.charging = k; } else this.charging = 0; }
       else if (c.st === 'strike') { const u = clamp(c.t / c.dur, 0, 1); bez(hR, A.w, A.m, A.e, u); bladeFor(bl, hR, A); tw = lerp(A.tw, A.te, u); lean = 0.18 * Math.sin(Math.PI * u); sm = 45; }
       else if (c.st === 'recover') { const u = ease(c.t / c.dur); hR.lerpVectors(A.e, idle.h, u); bladeFor(_ta, A.e, A); bl.copy(_ta).lerp(_tb.copy(idle.b).normalize(), u); tw = A.te * (1 - u); }
@@ -545,6 +548,11 @@ class Character {
       else if (def.twoH) { twoH = true; offGrip = def.offGrip || -0.15; }
       else if (this.hasShield()) { if (c.st === 'block') hL.set(-0.04, 0.2, 0.44); else hL.set(-0.2, 0.0, 0.32); }
       else if (c.st === 'strike' || c.st === 'windup') hL.set(-0.26, -0.1, 0.18);
+      if (dual) {   // the off hand holds its weapon up like the main one; when it is the one striking, it takes the blow's path mirrored and the main hand waits
+        const bl2 = this._bl2 || (this._bl2 = new V3());
+        if (lAtk) { hL.set(-hR.x, hR.y, hR.z); bl2.set(-bl.x, bl.y, bl.z); hR.copy(IDLE.one.h); bl.copy(IDLE.one.b); tw = -tw; }
+        else { hL.set(-IDLE.one.h.x, IDLE.one.h.y, IDLE.one.h.z); bl2.set(-IDLE.one.b.x, IDLE.one.b.y, IDLE.one.b.z); if (c.st === 'block') { hL.set(-0.1, 0.3, 0.3); bl2.set(0.5, 0.75, 0.3); } }
+      }
     } else if (wt === 'bow') {
       this.drawingPose = this.drawing;
       if (this.drawing) { hL.set(0.0, 0.1, 0.58); hR.set(0, 0.11, 0.5).lerp(_ta.set(0.05, 0.14, 0.03), Math.min(1, this.drawAmt * 1.2)); tw = 0.5; }
@@ -564,7 +572,8 @@ class Character {
     if (!this.carry && this.offDef && this.offDef.id === 'torch' && this.offObj && !(def && def.twoH) && !this.cower) hL.set(-0.22, 0.08, 0.3);
     const k = dt > 0 ? 1 - Math.exp(-dt * sm) : 1;
     this.hRL.lerp(hR, k); this.bladeL.lerp(bl.normalize(), k).normalize();
-    if (twoH && this.hasLeftHand()) this.hLL.copy(this.hRL).addScaledVector(this.bladeL, offGrip); else this.hLL.lerp(hL, dt > 0 ? 1 - Math.exp(-dt * 14) : 1);
+    if (twoH && this.hasLeftHand()) this.hLL.copy(this.hRL).addScaledVector(this.bladeL, offGrip); else this.hLL.lerp(hL, dt > 0 ? 1 - Math.exp(-dt * (this._lAtk ? sm : 14)) : 1);
+    if (this._bl2) { const b2 = this.bladeL2 || (this.bladeL2 = new V3(-0.08, 0.6, 0.8).normalize()); if (this._dual) b2.lerp(_tb.copy(this._bl2).normalize(), k).normalize(); (this.bladeDirL || (this.bladeDirL = new V3())).set(0, 0, 0).addScaledVector(r, b2.x).addScaledVector(tu, b2.y).addScaledVector(f, b2.z).normalize(); }
     if (dt > 0) { this.twist += (tw - this.twist) * Math.min(1, dt * 12); this.atkLean += (lean - this.atkLean) * Math.min(1, dt * 10); }
     toW(this.hR, C, r, tu, f, this.hRL); toW(this.hL, C, r, tu, f, this.hLL);
     this.bladeDir.set(0, 0, 0).addScaledVector(r, this.bladeL.x).addScaledVector(tu, this.bladeL.y).addScaledVector(f, this.bladeL.z).normalize();
@@ -579,6 +588,7 @@ class Character {
     const wt = this.wtype(); if (wt !== 'melee' && wt !== 'fists') return false;
     if (wt === 'fists' && !this.hasRightHand()) return false;
     const sp = wt === 'melee' ? this.mainDef.speed : 1.7;
+    { const dual = this.dualOff(), now = G.time; this.atkLeft = !!(dual && this.lastLeft === false && now - (this.lastAtkAt || -9) < 2.5); this.lastLeft = this.atkLeft; this.lastAtkAt = now; }
     c.st = 'windup'; c.dir = dir; c.t = 0; c.dur = (this.isPlayer ? 0.3 : (this.ai && this.ai.windup ? this.ai.windup : 0.55)) / sp; c.hit.clear(); this.combatT = 4; return true;
   }
   setBlock(on, dir) {
@@ -855,6 +865,7 @@ class Character {
         this.weaponObj.visible = true;
       }
       if (shieldBack) { _tb.copy(back).addScaledVector(fT, -0.2).addScaledVector(tu, -0.14); orientTo(this.offObj, _tb, _tc.copy(_tb).add(tu), _v9b.copy(fT).negate()); this.offObj.visible = true; }
+      else if (this.offObj && SHARED.offhandable(this.equip.off)) { _tb.copy(J.hipL).addScaledVector(rT, -0.07).addScaledVector(tu, 0.06).addScaledVector(fT, -0.02); _tc.copy(tu).multiplyScalar(-0.95).addScaledVector(fT, 0.25); orientTo(this.offObj, _tb, _tc.add(_tb), rT); this.offObj.visible = true; }   // sheathed at the left hip
       else if (this.offObj) { if (J.haL && J.elL) orientTo(this.offObj, J.haL, _ta.copy(J.haL).add(this._tu), _tf); }
     }
     if (this.weaponObj && !sheath) {
@@ -866,7 +877,8 @@ class Character {
       } else { const h = wt === 'bow' ? J.haL : J.haR, e = wt === 'bow' ? J.elL : J.elR; if (h && e) orientTo(w, h, _ta.copy(h).add(_tb.subVectors(h, e)), UP); }
     }
     if (this.offObj && !sheath) {
-      if (active) orientTo(this.offObj, J.haL, _ta.copy(J.haL).add(this._tu), _tf);
+      if (active && this.bladeDirL && this.dualOff()) orientTo(this.offObj, J.haL, _ta.copy(J.haL).add(this.bladeDirL), _tf);
+      else if (active) orientTo(this.offObj, J.haL, _ta.copy(J.haL).add(this._tu), _tf);
       else if (J.haL && J.elL) orientTo(this.offObj, J.haL, _ta.copy(J.haL).add(_tb.subVectors(J.haL, J.elL)), UP);
     }
     if (this.weaponObj) this.weaponObj.visible = (sheath || !this.carry) && !(this.hiddenFx && !this.isPlayer);

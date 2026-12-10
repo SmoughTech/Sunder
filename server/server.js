@@ -759,14 +759,14 @@ function start(opts = {}) {
   function fishShot(p) { let hit = false; for (const f of [...fishes.values()]) { let ax = p.x, az = p.z; if (f.st !== 2 && p.vy < -0.5) { const t = clamp((f.y - p.y) / p.vy, 0, 0.06); ax += p.vx * t * 0.6; az += p.vz * t * 0.6; }   // the arrow carries on a little way under the water
       if (Math.hypot(f.x - ax, f.z - az) < 0.35 + FISH[f.sp].len * f.sz * 0.4 && (f.st !== 2 || Math.abs(f.y - p.y) < 0.5)) { hitFish(f, p.owner, p.dmg || 10, p.x - p.vx * 0.05, p.z - p.vz * 0.05); hit = true; break; } } if (!hit && p.y < S.WL + 0.3) scareFish(p.x, p.z, 4); return hit; }
   function fishGround(f) { return S.supportAt(f.x, f.z, f.y + 0.4, standCands(f.x, f.z)); }
-  function waterDir(f) { for (let r = 0.6; r <= 6; r += 0.6) { const o = Math.random() * 6.28; for (let k = 0; k < 12; k++) { const a = o + k / 12 * 6.283; if (fdepth(f.x + Math.sin(a) * r, f.z + Math.cos(a) * r) >= 0.2) return a; } } return Math.random() * 6.283; }
+  function waterDir(f, deep) { for (const need of deep ? [deep, 0.2] : [0.2]) for (let r = 0.6; r <= 8; r += 0.6) { const o = Math.random() * 6.28; for (let k = 0; k < 12; k++) { const a = o + k / 12 * 6.283; if (fdepth(f.x + Math.sin(a) * r, f.z + Math.cos(a) * r) >= need) return a; } } return Math.random() * 6.283; }   // which way the water is (water deep enough to swim in, if it can find some)
   function flopStep(f, F, dt) {
     f.life -= dt; if (f.life <= 0) { fishes.delete(f.id); ev({ k: 'fgone', id: f.id, dead: 1 }); const it = spawnItem('fish_' + f.sp, f.x, 0, f.z, 0, 0, 0, null, true); it.y = Math.max(it.y, f.y + 0.04); it.len = r2(fishLen(f)); ev({ k: 'item', i: itemOut(it) }); return; }
     f.flop -= dt; if (f.flop > 0) return; f.flop = rand(0.45, 1.05) * (1 + (45 - f.life) / 60);
-    if (f.wh === undefined || Math.random() < 0.3) f.wh = waterDir(f);
-    const h = f.wh + rand(-0.8, 0.8), hop = rand(0.1, 0.38) * (F.len < 0.5 ? 1 : 0.75); f.x += Math.sin(h) * hop; f.z += Math.cos(h) * hop; f.h = Math.random() * 6.283;
+    const wet = fdepth(f.x, f.z) > 0.02; if (f.wh === undefined || Math.random() < 0.3 || wet) f.wh = waterDir(f, 0.5);   // once it reaches the shallows it keeps wriggling out towards water deep enough to swim in
+    const h = f.wh + rand(-0.8, 0.8) * (wet ? 0.3 : 1), hop = rand(0.1, 0.38) * (F.len < 0.5 ? 1 : 0.75) * (wet ? 1.6 : 1); f.x += Math.sin(h) * hop; f.z += Math.cos(h) * hop; f.h = Math.random() * 6.283;
     const gy = fishGround(f); ev({ k: 'fflop', id: f.id, x: r2(f.x), z: r2(f.z) });
-    if (gy < S.WL && fdepth(f.x, f.z) >= 0.15) { f.st = 0; f.y = S.WL - 0.25; f.flee = 2.5; f.fh = f.wh; f.life = 40; ev({ k: 'splash', x: r2(f.x), z: r2(f.z) }); } else f.y = gy;
+    if (gy < S.WL && fdepth(f.x, f.z) >= 0.45) { f.st = 0; f.y = S.WL - 0.25; f.flee = 2.5; f.fh = waterDir(f, 0.8); f.life = 40; ev({ k: 'splash', x: r2(f.x), z: r2(f.z) }); } else { f.y = Math.max(gy, Math.min(S.WL - 0.04, gy + 0.2)); if (wet) { f.life = Math.max(f.life, 6); if (Math.random() < 0.5) ev({ k: 'splash', x: r2(f.x), z: r2(f.z) }); } }
   }
   function stepFish(dt) {
     const pl = []; for (const c of W.chars.values()) if (c.kind === 'player' && c.alive && c.x <= S.DUN.x) pl.push(c);

@@ -4242,6 +4242,7 @@ function start(opts = {}) {
         return out('Six raiders against six guards. Fight!');
       }
       case 'tame': { if (!c) return; let best = null, bd = 6; for (const a of W.chars.values()) if (a.sp && a.alive) { const d = Math.hypot(a.x - c.x, a.z - c.z); if (d < bd) { bd = d; best = a; } } if (!best) return out('No animal within 6 m.'); best.owner = c.name; best.team = 'pet'; best.ai.follow = true; best.ai.mode = 'idle'; best.ai.target = null; lookChanged(best); return out(`Tamed the ${SPECIES[best.sp].name.toLowerCase()}.`); }
+      case 'levelup': { if (!c || !c.prog) return out('No character.'); const p = c.prog, n = Math.max(1, Math.min(100, parseInt(a0) || 1)); let up = 0; while (up < n && p.lvl < XPL.max) { p.lvl++; p.pts++; p.draws++; up++; } if (!up) return out(`Already at the top level (${XPL.max}).`); p.xp = 0; ev({ k: 'lvlup', id: c.id, lvl: p.lvl }); c.hp = c.maxHp; c.youDirty = true; sendProg(c); return out(`Level ${p.lvl}: ${p.pts} attribute point${p.pts === 1 ? '' : 's'}, ${p.draws} card draw${p.draws === 1 ? '' : 's'}.`); }
       case 'clearbags': { let k = 0; for (const it of [...W.items.values()]) if (it.type === 'bag') { removeItem(it); k++; } return out(`Removed ${k} loot bag${k === 1 ? '' : 's'}.`); }
       case 'resetworld': {
         if (a0 !== 'confirm') return out('This wipes the entire world: every structure, item, NPC and player inventory. Type: resetworld confirm');

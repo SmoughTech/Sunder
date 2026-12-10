@@ -993,7 +993,7 @@ const PerfTest = {
   trees() { const L = []; for (const t in Trees.inst || {}) for (const m of Trees.inst[t] || []) L.push(m); return L; },
   phases() { return [
     ['as it is now', null],
-    ['no shadow pass', { on() { renderer.shadowMap.autoUpdate = false; }, off() { renderer.shadowMap.autoUpdate = true; renderer.shadowMap.needsUpdate = true; } }],
+    ['no shadow pass', { on() { PerfTest.noShadow = true; }, off() { PerfTest.noShadow = false; } }],
     ['no grass or ferns', { hide: () => this.inst(this.isGrass) }],
     ['no trees', { hide: () => this.trees() }],
     ['no rocks, plants or building pieces', { hide: () => { const T = new Set(this.trees()); return this.inst(o => !this.isGrass(o) && !T.has(o)); } }],
@@ -1041,6 +1041,7 @@ const Lag = {
   t: 0, s: {}, prev: null, rec: [], msg: 0, last: 0, n: 0, sum: 0, worst: 0, sn: 0, sb: 0, smax: 0, big: 0, bigT: '',
   gaps: [], busy: 0, busy0: 0, gmax: 0, snapGap(ms, srv) { const b = this.gmax; this.gmax = 0; this.busy0 = this.busy; if (ms > 250) { this.gaps.push({ at: (performance.now() / 1000).toFixed(0), ms: Math.round(ms), srv: Math.round(srv), busy: Math.round(b) }); if (this.gaps.length > 10) this.gaps.shift(); } },
   begin(now) { const gap = this.last ? now - this.last : 0; this.last = now; if (gap > this.gmax) this.gmax = gap; if (gap) { this.n++; this.sum += gap; this.worst = Math.max(this.worst, gap); }
+    if (gap > 24 && this.prev && this.n > 300) { this.slowN = (this.slowN || 0) + 1; const SB = this.slowBy || (this.slowBy = {}); let bk = 'nothing the game measured (graphics driver, memory clean-up or another program)', bv = 6; for (const k in this.prev) if (this.prev[k] > bv) { bv = this.prev[k]; bk = k; } if (this.msg > bv) bk = 'handling server messages'; SB[bk] = (SB[bk] || 0) + 1; }
     if (gap > 60 && this.prev) { this.rec.push({ at: (now / 1000).toFixed(0), gap: Math.round(gap), parts: this.prev, msg: Math.round(this.msg), calls: renderer.info && renderer.info.render ? renderer.info.render.calls : 0, heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : 0 }); if (this.rec.length > 12) this.rec.shift(); }
     this.prev = this.s; this.s = {}; this.msg = 0; this.t = performance.now(); },
   mark(k) { const t = performance.now(), d = t - this.t; this.s[k] = (this.s[k] || 0) + d; this.busy += d; this.t = t; },
@@ -1048,6 +1049,7 @@ const Lag = {
     const L = [`client: ${this.n} frames, avg ${(this.sum / Math.max(1, this.n)).toFixed(1)} ms, worst ${this.worst.toFixed(0)} ms, ${renderer.info && renderer.info.render ? renderer.info.render.calls : '?'} draw calls, ${renderer.info && renderer.info.render ? renderer.info.render.triangles : '?'} triangles` + (performance.memory ? `, js heap ${Math.round(performance.memory.usedJSHeapSize / 1048576)} MB` : '')];
     for (const r of this.rec.slice(-8)) { const parts = Object.entries(r.parts).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + v.toFixed(0)).join(', '); const known = Object.values(r.parts).reduce((a, b) => a + b, 0) + r.msg; L.push(`  hitch ${r.gap} ms: ${parts || 'nothing measured'}${r.msg ? ', network ' + r.msg : ''}, unaccounted ${Math.max(0, r.gap - known).toFixed(0)} (graphics card or garbage collection) · ${r.calls} draws, heap ${r.heap} MB`); }
     if (!this.rec.length) L.push('  no frames over 60 ms since the last check');
+    L.push(`skipped frames (over 24 ms): ${this.slowN || 0} of ${this.n}` + (this.slowN ? '; biggest cost in each: ' + Object.entries(this.slowBy).sort((a, b) => b[1] - a[1]).map(([k, v]) => v + ' ' + k).join(', ') : ''));
     try { const out = [], seen = new Set(), sz = v => Array.isArray(v) ? v.length : v instanceof Map || v instanceof Set ? v.size : -1;   // what is holding memory: the biggest lists the game keeps
       for (const [n, o] of [['Net', Net], ['Trees', Trees], ['Rocks', Rocks], ['Plants', Plants], ['Items', Items], ['Structs', Structs], ['Chunks', Chunks], ['World', World], ['Lag', Lag], ['Explore', Explore], ['Towers', Towers], ['Critters', Critters], ['Fish', Fish], ['Decals', Decals], ['Blood', Blood], ['Debris', Debris], ['Shots', Shots], ['Weather', Weather], ['Flames', Flames], ['Social', Social], ['UI', UI], ['G', G], ['Nums', Nums]]) { if (!o || typeof o !== 'object') continue;
         for (const k of Object.keys(o)) { const v = o[k], s = sz(v); if (s >= 300) out.push([n + '.' + k, s]); else if (v && typeof v === 'object' && !v.isObject3D && !seen.has(v)) { seen.add(v); const ks = Object.keys(v); if (ks.length < 60) for (const k2 of ks) { const s2 = sz(v[k2]); if (s2 >= 300) out.push([n + '.' + k + '.' + k2, s2]); } } } }
@@ -1097,7 +1099,8 @@ function frame(now) {
   }
   flashT = Math.max(0, flashT - dt * 1.5); $('flash').style.opacity = flashT;
   updateCamera(dt); updateHUD(dt, h); Lag.mark('hud');
-  if (G.camTarget) Far.step(G.camTarget.x, G.camTarget.z);
+  if (G.camTarget) { Far.step(G.camTarget.x, G.camTarget.z); Far.cull(camera); }
+  renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = !PerfTest.noShadow && ((G.shN = (G.shN || 0) + 1) & 1) === 0;   // shadows are redrawn every other frame: the picture keeps the last ones in between
   PerfTest.pre(); renderWorld(); Lag.mark('render'); PerfTest.post(now);
   if (G.invOpen) { renderDoll(dt); Lag.mark('bag'); }
   Input.lPress = false; Input.rPress = false; Input.pressed = {}; Input.wheel = 0;

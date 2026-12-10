@@ -482,6 +482,14 @@ function structModel(type, ghost, frac, d) {
   g.traverse(o => { if (o.isMesh) { o.castShadow = !ghost; o.receiveShadow = !ghost; } });
   return g;
 }
+/* a tower or guard post is some thirty posts, rails and planks: fold them into one mesh per look (the roof's fading pieces apart from the rest; the flag is left alone) */
+function foldObj(obj, roofSet) {
+  try { if (!canMerge()) return; obj.updateMatrixWorld(true); const inv = obj.matrixWorld.clone().invert(), by = new Map();
+    obj.traverse(o => { const m = o.material; if (!o.isMesh || o.instanceMatrix || o.children.length || !o.visible || !m || Array.isArray(m) || m === obj.userData.townFlag || o.geometry.morphAttributes.position) return; const mk0 = mergeKey(m); if (mk0 == null) return;
+      const k = (roofSet && roofSet.has(m) ? 'r' : 'b') + mk0 + '#' + m.color.getHex() + (o.castShadow ? 'c' : '') + (o.receiveShadow ? 'r' : ''); let L = by.get(k); if (!L) by.set(k, L = []); L.push(o); });
+    for (const L of by.values()) { if (L.length < 2) continue; const geo = bakeGeos(L.map(o => ({ geo: o.geometry, m: inv.clone().multiply(o.matrixWorld), color: o.material.color })), false), mesh = new THREE.Mesh(geo, L[0].material); mesh.castShadow = L[0].castShadow; mesh.receiveShadow = L[0].receiveShadow; for (const o of L) o.parent.remove(o); obj.add(mesh); }
+  } catch (e) { console.warn('merge skipped', e); }
+}
 /* towers fade like trees when they stand between the camera and you; climb onto the deck and the roof turns see-through */
 const TowerFade = {
   list: new Map(),
@@ -490,6 +498,7 @@ const TowerFade = {
     // the roof pieces (the beam frame under it, the shingles, the spire, the flag) get their own copies of the materials, so they fade apart from the posts and rails
     obj.traverse(o => { if (!o.isMesh || !o.material || Array.isArray(o.material)) return; const up = o.position.y >= topY - 0.1, k = (up ? 'r' : 'b') + o.material.uuid; let c = clones.get(k);
       if (!c) { c = o.material.clone(); clones.set(k, c); (up ? roof : body).push(c); if (o.material === obj.userData.townFlag) obj.userData.townFlag = c; } o.material = c; });
+    foldObj(obj, new Set(roof));
     this.list.set(s.id, { s, obj, h: topY + 1.6, half: T.half, body, roof, fb: 1, fr: 1 });
   },
   set(mats, f) { for (const m of mats) { m.opacity = f; m.transparent = f < 0.999; m.depthWrite = f > 0.95; } },
@@ -535,7 +544,7 @@ const Structs = {
     if (!s) {
       const obj = structModel(d.type, !d.built, frac, d); if (obj.userData.pulse) this.pulsers.add(obj); obj.position.set(d.x, d.y || 0, d.z); obj.rotation.y = SH.quarterTurn(d.type) ? SH.towerRot(d.rot) : d.rot || 0; scene.add(obj);
       s = { id: d.id, type: d.type, mkey, x: d.x, y: d.y || 0, z: d.z, r: B.r, obj, built: !!d.built, piece, frac, slot: d.slot, rot: d.rot || 0, cols: [], doorAng: d.open ? -1.6 : 0 };
-      if (SH.TOWERS[d.type] && d.built) TowerFade.add(s, obj);
+      if (SH.TOWERS[d.type] && d.built) TowerFade.add(s, obj); else if (d.type === 'guard_post' && d.built) foldObj(obj, null);
       if (s.built && !piece && !d.haul) s.col = Col.add({ x: d.x, z: d.z, r: B.r, h: (d.y || 0) + B.h, top: (d.y || 0) + B.h, standR: d.type === 'crafting_table' ? B.r * 0.8 : undefined });
       const shp = B.shape; if (s.built && piece && obj.userData.mats && /wall|window|doorway|roof/.test(shp || '')) { const bxL = SH.pieceBoxes(shp === 'roof' ? 'log_floor' : d.type, d.x, d.z, d.rot), bx = { x0: Math.min(...bxL.map(b => b.x0)), x1: Math.max(...bxL.map(b => b.x1)), z0: Math.min(...bxL.map(b => b.z0)), z1: Math.max(...bxL.map(b => b.z1)) }; const fb = 0 ? { x0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x0)), x1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x1)), z0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z0)), z1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z1)) } : bx; Town.faders.push({ mats: obj.userData.mats, box: fb, h: /roof/.test(shp) ? 3.0 : 2.6, fade: 1, roof: /roof/.test(shp), sid: d.id }); }
       this.map.set(d.id, s);

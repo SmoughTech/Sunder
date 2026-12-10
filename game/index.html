@@ -403,7 +403,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 <script src="../shared/shared.js"></script>
 <script src="sfx.js"></script>
 <script>
-var APP_VERSION = "0.99.2";
+var APP_VERSION = "0.99.3";
 'use strict';
 /* ================= CORE ================= */
 /* ---------- colour ----------
@@ -464,14 +464,18 @@ const scene = new THREE.Scene();
    each frame even when it is a kilometre off. Anything sizeable that is well beyond the fog is lifted out of the scene into a holding group
    (Park) and put back when you come near. scene.remove still works on a parked thing. */
 const Park = new THREE.Group(); Park.isScene = true;
-const Far = { R: 150, i: 0, j: 0, box: new THREE.Box3(), n: 0,
-  size(o) { let u = o.userData._far; if (u && u.c === o.children.length) return u; let n = 0; o.traverse(() => { n++; }); if (n < 8) return (o.userData._far = { n, r: 0, c: o.children.length }); if (this.budget-- <= 0) return null; o.updateMatrixWorld(true); this.box.setFromObject(o); if (this.box.isEmpty()) return null;
+const Far = { R: 150, i: 0, j: 0, box: new THREE.Box3(), n: 0, tagged: [], fr: new THREE.Frustum(), pm: new THREE.Matrix4(), sp: new THREE.Sphere(),
+  /* a fixed run of instanced pieces (a stretch of palisade): it has no position of its own, so it is told where it stands; it is then put away when far, and skipped when out of view */
+  tag(o, x, z, r) { o.userData.farC = [x, z]; o.userData._far = { n: 99, r, c: 0 }; this.tagged.push(o); },
+  cull(cam) { if (!this.tagged.length) return; cam.updateMatrixWorld(); this.fr.setFromProjectionMatrix(this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); let k = 0;
+    for (const o of this.tagged) { if (!o.parent) continue; this.tagged[k++] = o; if (o.parent !== scene) continue; const c = o.userData.farC; this.sp.center.set(c[0], 2, c[1]); this.sp.radius = o.userData._far.r + 7; o.visible = this.fr.intersectsSphere(this.sp); } this.tagged.length = k; },
+  size(o) { let u = o.userData._far; if (u && (o.userData.farC || u.c === o.children.length)) return u; let n = 0; o.traverse(() => { n++; }); if (n < 8) return (o.userData._far = { n, r: 0, c: o.children.length }); if (this.budget-- <= 0) return null; o.updateMatrixWorld(true); this.box.setFromObject(o); if (this.box.isEmpty()) return null;
     const b = this.box, p = o.position, r = Math.hypot(Math.max(Math.abs(b.min.x - p.x), Math.abs(b.max.x - p.x)), Math.max(Math.abs(b.min.z - p.z), Math.abs(b.max.z - p.z))); return (o.userData._far = { n, r, c: o.children.length }); },
   step(cx, cz) {
     this.budget = 40; const S = scene.children, P = Park.children;
-    for (let k = 0; k < 500 && S.length; k++) { if (this.i >= S.length) { this.i = 0; break; } const o = S[this.i]; if (o.isLight || o.isCamera || o.isInstancedMesh || o.isPoints || o.isSprite) { this.i++; continue; } const u = this.size(o); if (!u || u.n < 8) { this.i++; continue; }
-      if (Math.hypot(o.position.x - cx, o.position.z - cz) - u.r > this.R) Park.add(o); else this.i++; }
-    for (let k = 0; k < 500 && P.length; k++) { if (this.j >= P.length) { this.j = 0; break; } const o = P[this.j], u = o.userData._far; if (!u || Math.hypot(o.position.x - cx, o.position.z - cz) - u.r < this.R - 12) scene.add(o); else this.j++; }
+    for (let k = 0; k < 500 && S.length; k++) { if (this.i >= S.length) { this.i = 0; break; } const o = S[this.i]; if (o.isLight || o.isCamera || (o.isInstancedMesh && !o.userData.farC) || o.isPoints || o.isSprite) { this.i++; continue; } const u = this.size(o); if (!u || u.n < 8) { this.i++; continue; }
+      const fc = o.userData.farC, ox = fc ? fc[0] : o.position.x, oz = fc ? fc[1] : o.position.z; if (Math.hypot(ox - cx, oz - cz) - u.r > this.R) Park.add(o); else this.i++; }
+    for (let k = 0; k < 500 && P.length; k++) { if (this.j >= P.length) { this.j = 0; break; } const o = P[this.j], u = o.userData._far, fc = o.userData.farC, ox = fc ? fc[0] : o.position.x, oz = fc ? fc[1] : o.position.z; if (!u || Math.hypot(ox - cx, oz - cz) - u.r < this.R - 12) scene.add(o); else this.j++; }
     this.n = P.length;
   } };
 { const r0 = scene.remove; scene.remove = function () { for (let i = 0; i < arguments.length; i++) { const o = arguments[i]; if (o && o.parent === Park) Park.remove(o); } return r0.apply(this, arguments); }; }
@@ -5285,6 +5289,14 @@ function structModel(type, ghost, frac, d) {
   g.traverse(o => { if (o.isMesh) { o.castShadow = !ghost; o.receiveShadow = !ghost; } });
   return g;
 }
+/* a tower or guard post is some thirty posts, rails and planks: fold them into one mesh per look (the roof's fading pieces apart from the rest; the flag is left alone) */
+function foldObj(obj, roofSet) {
+  try { if (!canMerge()) return; obj.updateMatrixWorld(true); const inv = obj.matrixWorld.clone().invert(), by = new Map();
+    obj.traverse(o => { const m = o.material; if (!o.isMesh || o.instanceMatrix || o.children.length || !o.visible || !m || Array.isArray(m) || m === obj.userData.townFlag || o.geometry.morphAttributes.position) return; const mk0 = mergeKey(m); if (mk0 == null) return;
+      const k = (roofSet && roofSet.has(m) ? 'r' : 'b') + mk0 + '#' + m.color.getHex() + (o.castShadow ? 'c' : '') + (o.receiveShadow ? 'r' : ''); let L = by.get(k); if (!L) by.set(k, L = []); L.push(o); });
+    for (const L of by.values()) { if (L.length < 2) continue; const geo = bakeGeos(L.map(o => ({ geo: o.geometry, m: inv.clone().multiply(o.matrixWorld), color: o.material.color })), false), mesh = new THREE.Mesh(geo, L[0].material); mesh.castShadow = L[0].castShadow; mesh.receiveShadow = L[0].receiveShadow; for (const o of L) o.parent.remove(o); obj.add(mesh); }
+  } catch (e) { console.warn('merge skipped', e); }
+}
 /* towers fade like trees when they stand between the camera and you; climb onto the deck and the roof turns see-through */
 const TowerFade = {
   list: new Map(),
@@ -5293,6 +5305,7 @@ const TowerFade = {
     // the roof pieces (the beam frame under it, the shingles, the spire, the flag) get their own copies of the materials, so they fade apart from the posts and rails
     obj.traverse(o => { if (!o.isMesh || !o.material || Array.isArray(o.material)) return; const up = o.position.y >= topY - 0.1, k = (up ? 'r' : 'b') + o.material.uuid; let c = clones.get(k);
       if (!c) { c = o.material.clone(); clones.set(k, c); (up ? roof : body).push(c); if (o.material === obj.userData.townFlag) obj.userData.townFlag = c; } o.material = c; });
+    foldObj(obj, new Set(roof));
     this.list.set(s.id, { s, obj, h: topY + 1.6, half: T.half, body, roof, fb: 1, fr: 1 });
   },
   set(mats, f) { for (const m of mats) { m.opacity = f; m.transparent = f < 0.999; m.depthWrite = f > 0.95; } },
@@ -5338,7 +5351,7 @@ const Structs = {
     if (!s) {
       const obj = structModel(d.type, !d.built, frac, d); if (obj.userData.pulse) this.pulsers.add(obj); obj.position.set(d.x, d.y || 0, d.z); obj.rotation.y = SH.quarterTurn(d.type) ? SH.towerRot(d.rot) : d.rot || 0; scene.add(obj);
       s = { id: d.id, type: d.type, mkey, x: d.x, y: d.y || 0, z: d.z, r: B.r, obj, built: !!d.built, piece, frac, slot: d.slot, rot: d.rot || 0, cols: [], doorAng: d.open ? -1.6 : 0 };
-      if (SH.TOWERS[d.type] && d.built) TowerFade.add(s, obj);
+      if (SH.TOWERS[d.type] && d.built) TowerFade.add(s, obj); else if (d.type === 'guard_post' && d.built) foldObj(obj, null);
       if (s.built && !piece && !d.haul) s.col = Col.add({ x: d.x, z: d.z, r: B.r, h: (d.y || 0) + B.h, top: (d.y || 0) + B.h, standR: d.type === 'crafting_table' ? B.r * 0.8 : undefined });
       const shp = B.shape; if (s.built && piece && obj.userData.mats && /wall|window|doorway|roof/.test(shp || '')) { const bxL = SH.pieceBoxes(shp === 'roof' ? 'log_floor' : d.type, d.x, d.z, d.rot), bx = { x0: Math.min(...bxL.map(b => b.x0)), x1: Math.max(...bxL.map(b => b.x1)), z0: Math.min(...bxL.map(b => b.z0)), z1: Math.max(...bxL.map(b => b.z1)) }; const fb = 0 ? { x0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x0)), x1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x1)), z0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z0)), z1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z1)) } : bx; Town.faders.push({ mats: obj.userData.mats, box: fb, h: /roof/.test(shp) ? 3.0 : 2.6, fade: 1, roof: /roof/.test(shp), sid: d.id }); }
       this.map.set(d.id, s);
@@ -5610,7 +5623,7 @@ const Town = {
     for (const [a0, a1] of TOWN.arcs) { const total = Math.round((a1 - a0) * T / spacing), per = 27;
       for (let s0 = 0; s0 < total; s0 += per) { const n = Math.min(per, total - s0); const lm = this.fmat(fort ? 0x4a3828 : 0x5a4028), tm = this.fmat(0x4a3420); const logM = new THREE.InstancedMesh(logG, lm, n), tipM = new THREE.InstancedMesh(tipG, tm, n); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
         for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * (s0 + i + 0.5) / total, x = CX + Math.cos(a) * T, z = CZ + Math.sin(a) * T; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); const h = 0.92 + ((li * 37) % 17) / 100; q.setFromAxisAngle(UP, li++); m4.compose(new V3(x, 0, z), q, sv.set(1, h, 1)); logM.setMatrixAt(i, m4); tipM.setMatrixAt(i, m4); }
-        logM.castShadow = tipM.castShadow = true; logM.receiveShadow = true; scene.add(logM); scene.add(tipM);
+        logM.castShadow = tipM.castShadow = true; logM.receiveShadow = true; scene.add(logM); scene.add(tipM); Far.tag(logM, (x0 + x1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0) / 2 + 0.5); Far.tag(tipM, (x0 + x1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0) / 2 + 0.5);
         this.faders.push({ mats: [lm, tm], box: { x0: x0 - 0.3, z0: z0 - 0.3, x1: x1 + 0.3, z1: z1 + 0.3 }, h: PH + 0.4, fade: 1 }); } }
     // towers
     const wood = mat(0x5a4028), dark = mat(0x3e2c1c), roofC = mat(0x6a3a2a);
@@ -7125,7 +7138,7 @@ const PerfTest = {
   trees() { const L = []; for (const t in Trees.inst || {}) for (const m of Trees.inst[t] || []) L.push(m); return L; },
   phases() { return [
     ['as it is now', null],
-    ['no shadow pass', { on() { renderer.shadowMap.autoUpdate = false; }, off() { renderer.shadowMap.autoUpdate = true; renderer.shadowMap.needsUpdate = true; } }],
+    ['no shadow pass', { on() { PerfTest.noShadow = true; }, off() { PerfTest.noShadow = false; } }],
     ['no grass or ferns', { hide: () => this.inst(this.isGrass) }],
     ['no trees', { hide: () => this.trees() }],
     ['no rocks, plants or building pieces', { hide: () => { const T = new Set(this.trees()); return this.inst(o => !this.isGrass(o) && !T.has(o)); } }],
@@ -7173,6 +7186,7 @@ const Lag = {
   t: 0, s: {}, prev: null, rec: [], msg: 0, last: 0, n: 0, sum: 0, worst: 0, sn: 0, sb: 0, smax: 0, big: 0, bigT: '',
   gaps: [], busy: 0, busy0: 0, gmax: 0, snapGap(ms, srv) { const b = this.gmax; this.gmax = 0; this.busy0 = this.busy; if (ms > 250) { this.gaps.push({ at: (performance.now() / 1000).toFixed(0), ms: Math.round(ms), srv: Math.round(srv), busy: Math.round(b) }); if (this.gaps.length > 10) this.gaps.shift(); } },
   begin(now) { const gap = this.last ? now - this.last : 0; this.last = now; if (gap > this.gmax) this.gmax = gap; if (gap) { this.n++; this.sum += gap; this.worst = Math.max(this.worst, gap); }
+    if (gap > 24 && this.prev && this.n > 300) { this.slowN = (this.slowN || 0) + 1; const SB = this.slowBy || (this.slowBy = {}); let bk = 'nothing the game measured (graphics driver, memory clean-up or another program)', bv = 6; for (const k in this.prev) if (this.prev[k] > bv) { bv = this.prev[k]; bk = k; } if (this.msg > bv) bk = 'handling server messages'; SB[bk] = (SB[bk] || 0) + 1; }
     if (gap > 60 && this.prev) { this.rec.push({ at: (now / 1000).toFixed(0), gap: Math.round(gap), parts: this.prev, msg: Math.round(this.msg), calls: renderer.info && renderer.info.render ? renderer.info.render.calls : 0, heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : 0 }); if (this.rec.length > 12) this.rec.shift(); }
     this.prev = this.s; this.s = {}; this.msg = 0; this.t = performance.now(); },
   mark(k) { const t = performance.now(), d = t - this.t; this.s[k] = (this.s[k] || 0) + d; this.busy += d; this.t = t; },
@@ -7180,6 +7194,7 @@ const Lag = {
     const L = [`client: ${this.n} frames, avg ${(this.sum / Math.max(1, this.n)).toFixed(1)} ms, worst ${this.worst.toFixed(0)} ms, ${renderer.info && renderer.info.render ? renderer.info.render.calls : '?'} draw calls, ${renderer.info && renderer.info.render ? renderer.info.render.triangles : '?'} triangles` + (performance.memory ? `, js heap ${Math.round(performance.memory.usedJSHeapSize / 1048576)} MB` : '')];
     for (const r of this.rec.slice(-8)) { const parts = Object.entries(r.parts).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + v.toFixed(0)).join(', '); const known = Object.values(r.parts).reduce((a, b) => a + b, 0) + r.msg; L.push(`  hitch ${r.gap} ms: ${parts || 'nothing measured'}${r.msg ? ', network ' + r.msg : ''}, unaccounted ${Math.max(0, r.gap - known).toFixed(0)} (graphics card or garbage collection) · ${r.calls} draws, heap ${r.heap} MB`); }
     if (!this.rec.length) L.push('  no frames over 60 ms since the last check');
+    L.push(`skipped frames (over 24 ms): ${this.slowN || 0} of ${this.n}` + (this.slowN ? '; biggest cost in each: ' + Object.entries(this.slowBy).sort((a, b) => b[1] - a[1]).map(([k, v]) => v + ' ' + k).join(', ') : ''));
     try { const out = [], seen = new Set(), sz = v => Array.isArray(v) ? v.length : v instanceof Map || v instanceof Set ? v.size : -1;   // what is holding memory: the biggest lists the game keeps
       for (const [n, o] of [['Net', Net], ['Trees', Trees], ['Rocks', Rocks], ['Plants', Plants], ['Items', Items], ['Structs', Structs], ['Chunks', Chunks], ['World', World], ['Lag', Lag], ['Explore', Explore], ['Towers', Towers], ['Critters', Critters], ['Fish', Fish], ['Decals', Decals], ['Blood', Blood], ['Debris', Debris], ['Shots', Shots], ['Weather', Weather], ['Flames', Flames], ['Social', Social], ['UI', UI], ['G', G], ['Nums', Nums]]) { if (!o || typeof o !== 'object') continue;
         for (const k of Object.keys(o)) { const v = o[k], s = sz(v); if (s >= 300) out.push([n + '.' + k, s]); else if (v && typeof v === 'object' && !v.isObject3D && !seen.has(v)) { seen.add(v); const ks = Object.keys(v); if (ks.length < 60) for (const k2 of ks) { const s2 = sz(v[k2]); if (s2 >= 300) out.push([n + '.' + k + '.' + k2, s2]); } } } }
@@ -7229,7 +7244,8 @@ function frame(now) {
   }
   flashT = Math.max(0, flashT - dt * 1.5); $('flash').style.opacity = flashT;
   updateCamera(dt); updateHUD(dt, h); Lag.mark('hud');
-  if (G.camTarget) Far.step(G.camTarget.x, G.camTarget.z);
+  if (G.camTarget) { Far.step(G.camTarget.x, G.camTarget.z); Far.cull(camera); }
+  renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = !PerfTest.noShadow && ((G.shN = (G.shN || 0) + 1) & 1) === 0;   // shadows are redrawn every other frame: the picture keeps the last ones in between
   PerfTest.pre(); renderWorld(); Lag.mark('render'); PerfTest.post(now);
   if (G.invOpen) { renderDoll(dt); Lag.mark('bag'); }
   Input.lPress = false; Input.rPress = false; Input.pressed = {}; Input.wheel = 0;

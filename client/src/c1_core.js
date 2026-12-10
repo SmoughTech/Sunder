@@ -58,14 +58,18 @@ const scene = new THREE.Scene();
    each frame even when it is a kilometre off. Anything sizeable that is well beyond the fog is lifted out of the scene into a holding group
    (Park) and put back when you come near. scene.remove still works on a parked thing. */
 const Park = new THREE.Group(); Park.isScene = true;
-const Far = { R: 150, i: 0, j: 0, box: new THREE.Box3(), n: 0,
-  size(o) { let u = o.userData._far; if (u && u.c === o.children.length) return u; let n = 0; o.traverse(() => { n++; }); if (n < 8) return (o.userData._far = { n, r: 0, c: o.children.length }); if (this.budget-- <= 0) return null; o.updateMatrixWorld(true); this.box.setFromObject(o); if (this.box.isEmpty()) return null;
+const Far = { R: 150, i: 0, j: 0, box: new THREE.Box3(), n: 0, tagged: [], fr: new THREE.Frustum(), pm: new THREE.Matrix4(), sp: new THREE.Sphere(),
+  /* a fixed run of instanced pieces (a stretch of palisade): it has no position of its own, so it is told where it stands; it is then put away when far, and skipped when out of view */
+  tag(o, x, z, r) { o.userData.farC = [x, z]; o.userData._far = { n: 99, r, c: 0 }; this.tagged.push(o); },
+  cull(cam) { if (!this.tagged.length) return; cam.updateMatrixWorld(); this.fr.setFromProjectionMatrix(this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); let k = 0;
+    for (const o of this.tagged) { if (!o.parent) continue; this.tagged[k++] = o; if (o.parent !== scene) continue; const c = o.userData.farC; this.sp.center.set(c[0], 2, c[1]); this.sp.radius = o.userData._far.r + 7; o.visible = this.fr.intersectsSphere(this.sp); } this.tagged.length = k; },
+  size(o) { let u = o.userData._far; if (u && (o.userData.farC || u.c === o.children.length)) return u; let n = 0; o.traverse(() => { n++; }); if (n < 8) return (o.userData._far = { n, r: 0, c: o.children.length }); if (this.budget-- <= 0) return null; o.updateMatrixWorld(true); this.box.setFromObject(o); if (this.box.isEmpty()) return null;
     const b = this.box, p = o.position, r = Math.hypot(Math.max(Math.abs(b.min.x - p.x), Math.abs(b.max.x - p.x)), Math.max(Math.abs(b.min.z - p.z), Math.abs(b.max.z - p.z))); return (o.userData._far = { n, r, c: o.children.length }); },
   step(cx, cz) {
     this.budget = 40; const S = scene.children, P = Park.children;
-    for (let k = 0; k < 500 && S.length; k++) { if (this.i >= S.length) { this.i = 0; break; } const o = S[this.i]; if (o.isLight || o.isCamera || o.isInstancedMesh || o.isPoints || o.isSprite) { this.i++; continue; } const u = this.size(o); if (!u || u.n < 8) { this.i++; continue; }
-      if (Math.hypot(o.position.x - cx, o.position.z - cz) - u.r > this.R) Park.add(o); else this.i++; }
-    for (let k = 0; k < 500 && P.length; k++) { if (this.j >= P.length) { this.j = 0; break; } const o = P[this.j], u = o.userData._far; if (!u || Math.hypot(o.position.x - cx, o.position.z - cz) - u.r < this.R - 12) scene.add(o); else this.j++; }
+    for (let k = 0; k < 500 && S.length; k++) { if (this.i >= S.length) { this.i = 0; break; } const o = S[this.i]; if (o.isLight || o.isCamera || (o.isInstancedMesh && !o.userData.farC) || o.isPoints || o.isSprite) { this.i++; continue; } const u = this.size(o); if (!u || u.n < 8) { this.i++; continue; }
+      const fc = o.userData.farC, ox = fc ? fc[0] : o.position.x, oz = fc ? fc[1] : o.position.z; if (Math.hypot(ox - cx, oz - cz) - u.r > this.R) Park.add(o); else this.i++; }
+    for (let k = 0; k < 500 && P.length; k++) { if (this.j >= P.length) { this.j = 0; break; } const o = P[this.j], u = o.userData._far, fc = o.userData.farC, ox = fc ? fc[0] : o.position.x, oz = fc ? fc[1] : o.position.z; if (!u || Math.hypot(ox - cx, oz - cz) - u.r < this.R - 12) scene.add(o); else this.j++; }
     this.n = P.length;
   } };
 { const r0 = scene.remove; scene.remove = function () { for (let i = 0; i < arguments.length; i++) { const o = arguments[i]; if (o && o.parent === Park) Park.remove(o); } return r0.apply(this, arguments); }; }

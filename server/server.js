@@ -163,7 +163,7 @@ function start(opts = {}) {
   function addPieceBoxes(st) { st.boxes = S.pieceBoxes(st.type, st.x, st.z, st.rot, st.y || 0, st.fd || 0, st).map(b => Object.assign({ ob: 'box', sid: st.id }, b)); for (const b of st.boxes) gridAdd(b); }
   function boxLive(o) { if (!o.sid) return true; const st = W.structs.get(o.sid); return !!(st && st.built && st.boxes && st.boxes.includes(o) && !(o.door && st.open)); }
   const isPiece = st => !!(BUILDS[st.type] && (BUILDS[st.type].piece || st.type === 'bed'));
-  function structOut(st) { return { xi: st.xi && st.xi.length ? st.xi : undefined, way: st.way || undefined, wkey: st.wkey || undefined, wname: st.wname || undefined, bank: st.bank > 0 ? Math.round(st.bank) : undefined, user: st.user || undefined, lv: st.lv || undefined, ly: st.ly != null ? st.ly : undefined, ship: st.ship ? st.shipId || -1 : undefined, lvl: st.ship ? st.lvl : undefined, lx: st.ship ? st.lx : undefined, lz: st.ship ? st.lz : undefined, lrot: st.ship ? st.lrot : undefined, bend: st.bend || undefined, haul: st.puller || undefined, frame: st.frame || undefined, steps: st.steps || undefined, ins: st.ins || undefined, gname: st.type === 'guildstone' && st.guild && W.guilds[st.guild] ? W.guilds[st.guild].name : undefined, og: st.owner && BUILDS[st.type] && BUILDS[st.type].store ? guildName(st.owner) : undefined, log: st.log || undefined, orders: st.orders && st.orders.length ? st.orders.map(o => [o.rid, r2(Math.min(1, o.prog / o.need)), o.owner, o.wood || '']) : undefined, done: st.done && st.done.length ? st.done.map(d => [d.owner, d.id, d.n]) : undefined, burn: st.burnUntil > W.clock ? 1 : undefined, hp: st.hp != null ? Math.max(0, Math.round(st.hp)) : undefined, mhp: st.hp != null ? structMaxHp(st) : undefined, bh: st.type === 'bed' ? bedHolder(st) : undefined, id: st.id, type: st.type, x: r2(st.x), y: r2(st.y || 0), z: r2(st.z), rot: r2(st.rot), built: st.built ? 1 : 0, have: st.have, fuel: Math.round(st.fuel), slots: st.slots.map(sl => ({ id: sl.id, n: sl.n || 1, t: r2(sl.t), out: sl.out || null })), owner: st.owner, open: st.open ? 1 : 0, slot: st.slot, fd: st.fd || 0, pot: st.pot ? 1 : 0, crop: st.crop || null, g: r2(st.g || 0), wet: st.wetT > 0 ? 1 : 0, inv: st.inv || undefined, perm: st.perm || undefined, pop: st.settlers ? st.settlers.length : undefined, off: st.off ? 1 : undefined, shut: st.shut ? 1 : undefined, sw: st.type === 'settle_sign' ? st.sw || '' : undefined, hw: st.hw || undefined, hd: st.hd || undefined, style: st.style || undefined, rmat: st.rmat || undefined, tw: st.type === 'claim_tower' ? towerOut(st) : undefined, pen: S.PENS[st.type] && st.built ? penOut(st) : undefined }; }
+  function structOut(st) { return { tn: st.town ? 1 : undefined, xi: st.xi && st.xi.length ? st.xi : undefined, way: st.way || undefined, wkey: st.wkey || undefined, wname: st.wname || undefined, bank: st.bank > 0 ? Math.round(st.bank) : undefined, user: st.user || undefined, lv: st.lv || undefined, ly: st.ly != null ? st.ly : undefined, ship: st.ship ? st.shipId || -1 : undefined, lvl: st.ship ? st.lvl : undefined, lx: st.ship ? st.lx : undefined, lz: st.ship ? st.lz : undefined, lrot: st.ship ? st.lrot : undefined, bend: st.bend || undefined, haul: st.puller || undefined, frame: st.frame || undefined, steps: st.steps || undefined, ins: st.ins || undefined, gname: st.type === 'guildstone' && st.guild && W.guilds[st.guild] ? W.guilds[st.guild].name : undefined, og: st.owner && BUILDS[st.type] && BUILDS[st.type].store ? guildName(st.owner) : undefined, log: st.log || undefined, orders: st.orders && st.orders.length ? st.orders.map(o => [o.rid, r2(Math.min(1, o.prog / o.need)), o.owner, o.wood || '']) : undefined, done: st.done && st.done.length ? st.done.map(d => [d.owner, d.id, d.n]) : undefined, burn: st.burnUntil > W.clock ? 1 : undefined, hp: st.hp != null ? Math.max(0, Math.round(st.hp)) : undefined, mhp: st.hp != null ? structMaxHp(st) : undefined, bh: st.type === 'bed' ? bedHolder(st) : undefined, id: st.id, type: st.type, x: r2(st.x), y: r2(st.y || 0), z: r2(st.z), rot: r2(st.rot), built: st.built ? 1 : 0, have: st.have, fuel: Math.round(st.fuel), slots: st.slots.map(sl => ({ id: sl.id, n: sl.n || 1, t: r2(sl.t), out: sl.out || null })), owner: st.owner, open: st.open ? 1 : 0, slot: st.slot, fd: st.fd || 0, pot: st.pot ? 1 : 0, crop: st.crop || null, g: r2(st.g || 0), wet: st.wetT > 0 ? 1 : 0, inv: st.inv || undefined, perm: st.perm || undefined, pop: st.settlers ? st.settlers.length : undefined, off: st.off ? 1 : undefined, shut: st.shut ? 1 : undefined, sw: st.type === 'settle_sign' ? st.sw || '' : undefined, hw: st.hw || undefined, hd: st.hd || undefined, style: st.style || undefined, rmat: st.rmat || undefined, tw: st.type === 'claim_tower' ? towerOut(st) : undefined, pen: S.PENS[st.type] && st.built ? penOut(st) : undefined }; }
   function plantOut(p) { return [p.id, p.type, p.x, p.z, p.ripe ? 1 : 0]; }
   function addTree(t) {
     const n = TREE_TYPES[t.type].branches;
@@ -513,7 +513,8 @@ function start(opts = {}) {
   function ringOf(c) { if (!c || !c.equip) return null; let out = null; for (const sl of RING_SLOTS) { const id = c.equip[sl], d = id && ITEMS[id]; if (!d || !d.ring) continue; out = out || {}; for (const k in d.ring.stats) out[k] = (out[k] || 0) + d.ring.stats[k]; } return out; }
   const jewel = (kind, tier) => `${kind}_${clamp(tier, 0, 4)}_${randi(1, 2e9)}`;
   function applyRingHp(c) { const r = ringOf(c), hp = r && r.hp ? r.hp : 0; if ((c.ringHp || 0) === hp) return; c.maxHp += hp - (c.ringHp || 0); c.hp = Math.min(c.maxHp, c.hp + Math.max(0, hp - (c.ringHp || 0))); c.ringHp = hp; c.youDirty = true; }
-  function innocent(t, a) { if (!a || a === t) return false; if (a.kind === 'player' && t.kind === 'player' && duelOn(a.name, t.name)) { duelTouch(a.name, t.name); return false; } if (t.sp) return !!(t.owner && a.kind === 'player' && a.name !== t.owner); if (t.team === 'bandit' || t.team === 'undead' || t.flagT > 0) return false; if (a.team === 'law' || a.team === 'bandit' || a.team === 'undead') return false; return true; }
+  function innocent(t, a) { if (!a || a === t) return false; if (a.kind === 'player' && sameSide(a.name, t.kind === 'player' ? t.name : t.owner)) return false;   // nothing you do to your own party or guild makes you a criminal
+    if (a.kind === 'player' && t.kind === 'player' && duelOn(a.name, t.name)) { duelTouch(a.name, t.name); return false; } if (t.sp) return !!(t.owner && a.kind === 'player' && a.name !== t.owner); if (t.team === 'bandit' || t.team === 'undead' || t.flagT > 0) return false; if (a.team === 'law' || a.team === 'bandit' || a.team === 'undead') return false; return true; }
   function flag(c, why) { if (c.team === 'law' || c.team === 'bandit' || c.team === 'undead') return; const was = c.flagT > 0; c.flagT = 180 * (1 - Math.min(0.6, (c.mods && c.mods.flag) || 0)); c.youDirty = true; if (!was) { c.msg(`You are flagged as a criminal (${why}). Guards will attack you.`, 'bad'); ev({ k: 'flag', id: c.id, on: 1 }); } }
   function hurt(t, a, o) {
     if (a && a.kind === 'player' && a.x > S.DUN.x && o.dmg > 0) { const dg = dunAt(a.x); if (dg && dg.twist === 'glass') o = Object.assign({}, o, { dmg: o.dmg * 2 }); }
@@ -1205,7 +1206,7 @@ function start(opts = {}) {
         if (t !== null && t < tw) tw = t;
       });
       if (hit && (tw > 1 || Math.sqrt(hd) / (L || 1) < tw)) { projs.splice(i, 1); projHitChar(p, hit.c, hit.q); continue; }
-      if (tw <= 1) { const back = L > 1e-6 ? 0.04 / L : 0; const tt = Math.max(0, tw - back); p.x = p0.x + sdx * tt; p.z = p0.z + sdz * tt; p.y = p0.y + (p1.y - p0.y) * tt; projs.splice(i, 1); if (p.hitSid) { const st = W.structs.get(p.hitSid); if (st && st.type === 'guard_post' && p.owner) damagePost(st, p.owner, p.dmg * (p.type === 'ball' ? 0.8 : 0.25)); if (st && p.fire) ignite(st, p.owner); } projHitWorld(p); }
+      if (tw <= 1) { const back = L > 1e-6 ? 0.04 / L : 0; const tt = Math.max(0, tw - back); p.x = p0.x + sdx * tt; p.z = p0.z + sdz * tt; p.y = p0.y + (p1.y - p0.y) * tt; projs.splice(i, 1); if (p.hitSid) { const st = W.structs.get(p.hitSid); if (st && st.type === 'guard_post' && p.owner) damagePost(st, p.owner, p.dmg * (p.type === 'ball' ? 0.8 : 0.25)); if (st && st.type !== 'guard_post' && st.type !== 'claim_tower' && p.owner) damageStruct(st, p.owner, p.dmg * (p.type === 'ball' ? 0.8 : p.fire ? 0.6 : 0.12)); if (st && W.structs.has(st.id) && p.fire) ignite(st, p.owner); } projHitWorld(p); }
     }
   }
   function segFromHeight(c, q) {
@@ -1306,6 +1307,9 @@ function start(opts = {}) {
   function worldHit(a) {
     const w = a.w, fx = Math.sin(a.yaw), fz = Math.cos(a.yaw); const cx = a.x + fx * (w.reach * 0.6 + 0.5), cz = a.z + fz * (w.reach * 0.6 + 0.5);
     for (const st of W.structs.values()) { if ((st.type !== 'guard_post' && st.type !== 'claim_tower') || !st.built || Math.abs(st.x - cx) > 2.6 || Math.abs(st.z - cz) > 2.6) continue; const hw = st.type === 'claim_tower' ? 1.25 : 1.1, qx = clamp(cx, st.x - hw, st.x + hw), qz = clamp(cz, st.z - hw, st.z + hw); if (Math.hypot(cx - qx, cz - qz) < 0.9) { (st.type === 'claim_tower' ? damageTower : damagePost)(st, a, w.dmg * (a.c.power || 1) * (w.kind === 'blunt' ? 1 : 0.6)); return; } }
+    // someone else's wall, fence, door or gate: blunt weapons and axes do it most harm
+    { let hitSt = null, hd = 0.9; near(cx, cz, 2.2, o => { if (o.ob !== 'box' || !o.sid) return; const st = W.structs.get(o.sid); if (!st || !st.built || !structMaxHp(st) || st.type === 'guard_post' || st.type === 'claim_tower') return; const d = Math.hypot(cx - clamp(cx, o.x0, o.x1), cz - clamp(cz, o.z0, o.z1)); if (d < hd) { hd = d; hitSt = st; } });
+      if (hitSt && damageStruct(hitSt, a, w.dmg * (a.c.power || 1) * (w.kind === 'blunt' || (w.chop || 0) >= 1 ? 1 : 0.4))) return; }
     const chop = w.chop || 0, mine = w.mine || 0;
     // standing trees
     let best = null, bd = 1e9;
@@ -1505,7 +1509,7 @@ function start(opts = {}) {
     if (T.k === 'fish') return grabFish(c, T.o);
     if (T.k === 'plant') return harvest(c, T.o);
     if (T.k === 'site') return deposit(c, T.o);
-    if (T.k === 'door') { const st = T.o; st.open = !st.open; ev({ k: 'struct', s: structOut(st) }); ev({ k: 'door', id: st.id, open: st.open ? 1 : 0 }); return; }
+    if (T.k === 'door') { const st = T.o; if (st.owner && !st.town && !sameSide(st.owner, c.name)) return c.msg(`${st.owner}'s ${BUILDS[st.type].pal || BUILDS[st.type].shape === 'gate' ? 'gate' : 'door'} is barred. Only they, their party and their guild can open it; anyone else has to break it down or burn it.`, 'info', 'lock'); st.open = !st.open; ev({ k: 'struct', s: structOut(st) }); ev({ k: 'door', id: st.id, open: st.open ? 1 : 0 }); return; }
     if (T.k === 'bed') return sleepIn(c, T.o);
     if (T.k === 'sign') return signUse(c, T.o);
     if (T.k === 'window') { const st = T.o; st.shut = !st.shut; ev({ k: 'struct', s: structOut(st) }); return; }
@@ -1548,12 +1552,12 @@ function start(opts = {}) {
     if (it.type === 'branch') { if (invAdd(c, 'branch', 1)) return c.msg('Inventory full.', 'info', 'full'); removeItem(it); c.youDirty = true; return; }
     if (it.type === 'log') { if (grabLog(c, it.wood)) removeItem(it); return; }
     if (it.type === 'bag' && idx !== 'all') {
-      const s = it.inv[idx]; if (!s) return; if (it.owner && it.owner !== c.name && !it.ownerFlagged) flag(c, 'looted someone else\'s bag');
+      const s = it.inv[idx]; if (!s) return; if (it.owner && it.owner !== c.name && !it.ownerFlagged && !sameSide(it.owner, c.name)) flag(c, 'looted someone else\'s bag');
       const r = invPut(c, s); if (r === s.n) return c.msg('Inventory full.', 'info', 'full'); if (r) s.n = r; else it.inv.splice(idx, 1);
       c.youDirty = true; if (!it.inv.length) removeItem(it); else ev({ k: 'item', i: itemOut(it) }); return;
     }
     if (it.type === 'bag') {
-      if (it.owner && it.owner !== c.name && !it.ownerFlagged) flag(c, 'looted someone else\'s bag');
+      if (it.owner && it.owner !== c.name && !it.ownerFlagged && !sameSide(it.owner, c.name)) flag(c, 'looted someone else\'s bag');
       const left = [];
       for (const s of it.inv) { const r = invPut(c, s); if (r) left.push(Object.assign({}, s, { n: r })); }
       it.inv = left; c.msg(left.length ? 'Your inventory is full; some items stayed in the bag.' : `Looted ${it.ownerName || 'a'}'s bag.`, left.length ? 'info' : 'good');
@@ -2835,7 +2839,7 @@ function start(opts = {}) {
      The debug command "raid <level>" sets it for the next night (and makes sure that night is a blood moon). */
   const RAID_LV = [{ n: 'Basic', k: 1, waves: 3, tier: 1, hp: 1 }, { n: 'Hard', k: 1.5, waves: 4, tier: 1.8, hp: 1.25 }, { n: 'Brutal', k: 2.2, waves: 5, tier: 2.8, hp: 1.6 }, { n: 'Nightmare', k: 3, waves: 6, tier: 4, hp: 2 }, { n: 'Insane', k: 4, waves: 7, tier: 6, hp: 2.6 }];
   const raidLv = () => RAID_LV[(W.blood && W.blood.lv) || 0] || RAID_LV[0];
-  const structMaxHp = st => { if (st.type === 'guard_post') return fortLv(st.fort).php; if (st.type === 'claim_tower') return S.TOWER_HP; const B = BUILDS[st.type]; if (!B || B.piece !== 'edge') return 0; return Math.round((B.h > 2 ? 400 : 120) * (B.mat === 'brick' ? 2.2 : 1)); };
+  const structMaxHp = st => { if (st.type === 'guard_post') return fortLv(st.fort).php; if (st.type === 'claim_tower') return S.TOWER_HP; return S.structHp(st.type); };
   function startBlood() {
     W.blood = { raids: [], lv: W.raidNext || 0 }; W.raidNext = 0; W.forceBlood = false; if (W.blood.lv) broadcastMsg(`This raid is ${RAID_LV[W.blood.lv].n.toLowerCase()}: ${RAID_LV[W.blood.lv].waves} waves.`, 'bad');
     broadcastMsg('The moon rises red. Tonight the dead march on the settlements: light fires, close your gates and stand together.', 'bad'); ev({ k: 'blood', on: 1 });
@@ -2873,28 +2877,36 @@ function start(opts = {}) {
     for (const R of W.blood.raids) for (const id of R.mobs) { const m = W.chars.get(id); if (!m || !m.alive || m.dorm || m.state !== 'active') continue; raidBash(m); const st = m.bashing; if (!st || !W.structs.has(st.id)) { m.bashing = null; continue; }
       if ((m.bashAt || 0) > W.clock) continue; m.bashAt = W.clock + rand(1.1, 1.5); m.faceYaw = m.yaw = Math.atan2(st.x - m.x, st.z - m.z); m.dx = m.dz = 0;
       if (st.type === 'guard_post') { damagePost(st, m, 10 * (m.dmgMul || 1) * (m.night === 'abomination' ? 3 : 1)); continue; }
-      const mx = structMaxHp(st); st.hp = (st.hp == null ? mx : st.hp) - 10 * (m.dmgMul || 1) * (m.night === 'abomination' ? 3 : 1); ev({ k: 'bash', id: st.id, a: m.id, x: r2(st.x), z: r2(st.z) });
+      const mx = structMaxHp(st); st.hp = (st.hp == null ? mx : st.hp) - 30 * (m.dmgMul || 1) * (m.night === 'abomination' ? 3 : 1); st.hitAt = W.clock; ev({ k: 'bash', id: st.id, a: m.id, x: r2(st.x), z: r2(st.z) });
       if (st.hp <= 0) breakStruct(st); else if (Math.random() < 0.35) ev({ k: 'struct', s: structOut(st) }); }
   }
   /* fire: wooden walls, fences, doors, gates and guard posts burn when a fire arrow sticks in them; a bucket of water puts it out */
   const burnable = st => { const B = BUILDS[st.type]; return st.built && structMaxHp(st) > 0 && B.mat !== 'brick'; };
   function ignite(st, by) {
-    if (!burnable(st)) return; if (by && by.kind === 'player' && st.type !== 'guard_post' && st.type !== 'claim_tower' && st.owner && st.owner !== by.name && !sideOf(by.name)) flag(by, 'arson');
+    if (!burnable(st)) return; if (by && by.kind === 'player' && st.type !== 'guard_post' && st.type !== 'claim_tower' && st.owner && !st.town && !sameSide(st.owner, by.name)) flag(by, 'arson');
     const was = st.burnUntil > W.clock; st.burnUntil = Math.max(st.burnUntil || 0, W.clock) + (was ? 8 : 22); st.burnBy = by ? by.id : 0; if (st.hp == null) st.hp = structMaxHp(st);
     if (!was) { ev({ k: 'struct', s: structOut(st) }); const o = st.owner && settlerOnline(st.owner); if (o && o !== by) o.msg(`Your ${BUILDS[st.type].name.toLowerCase()} is on fire! Douse it with a bucket of water (F).`, 'bad', 'fire'); }
   }
   function stepBurning() {
     for (const st of [...W.structs.values()]) {
-      if (st.burnUntil > W.clock) { if (!st.built) { st.burnUntil = 0; continue; } const by = W.chars.get(st.burnBy); if (st.type === 'guard_post') damagePost(st, by && by.kind === 'player' ? by : null, 14); else if (st.type === 'claim_tower') damageTower(st, by && by.kind === 'player' ? by : null, 14); else { st.hp -= 14; if (st.hp <= 0) breakStruct(st); else if (Math.random() < 0.25) ev({ k: 'struct', s: structOut(st) }); } }
+      if (st.burnUntil > W.clock) { if (!st.built) { st.burnUntil = 0; continue; } const by = W.chars.get(st.burnBy); if (st.type === 'guard_post') damagePost(st, by && by.kind === 'player' ? by : null, 14); else if (st.type === 'claim_tower') damageTower(st, by && by.kind === 'player' ? by : null, 14); else { st.hp -= 20; st.hitAt = W.clock; if (st.hp <= 0) breakStruct(st, by && by.kind === 'player' ? by : null, 'fire'); else if (Math.random() < 0.25) ev({ k: 'struct', s: structOut(st) }); } }
       else if (st.burnUntil) { st.burnUntil = 0; ev({ k: 'struct', s: structOut(st) }); }
-      else if (st.hp != null && !W.blood && st.built) { st.hp += 2; if (st.hp >= structMaxHp(st)) st.hp = null; if (Math.random() < 0.05 || st.hp == null) ev({ k: 'struct', s: structOut(st) }); }
+      else if (st.hp != null && !W.blood && st.built && W.clock - (st.hitAt || 0) > 45) { st.hp += 2; if (st.hp >= structMaxHp(st)) st.hp = null; if (Math.random() < 0.05 || st.hp == null) ev({ k: 'struct', s: structOut(st) }); }
     }
   }
   function douse(c) { const st = [...W.structs.values()].find(s => s.burnUntil > W.clock && Math.hypot(s.x - c.x, s.z - c.z) < 3); if (!st) return false; const i = c.inv.findIndex(s => s && s.id === 'bucket_water'); if (i < 0) { c.msg('It is burning! You need a bucket of water to put it out.', 'bad', 'fire'); return true; } c.inv[i] = { id: 'bucket', n: 1 }; st.burnUntil = 0; c.youDirty = true; ev({ k: 'struct', s: structOut(st) }); ev({ k: 'splash', x: r2(st.x), z: r2(st.z) }); c.msg('You put the fire out.', 'good', 'fire'); return true; }
-  function breakStruct(st) {
+  /* a blow or a shot against a wall, fence, door or gate that is not yours. Returns true if it landed. */
+  function damageStruct(st, a, dmg) {
+    const mx = structMaxHp(st); if (!mx || !st.built || st.town || !(dmg > 0)) return false; const B = BUILDS[st.type], what = B.pal ? (B.pal.gate ? 'gate' : 'palisade') : B.shape === 'doorway' ? 'door' : B.shape === 'gate' ? 'gate' : B.shape === 'fence' ? 'fence' : 'wall';
+    if (a && a.kind === 'player') { if (!st.owner || sameSide(st.owner, a.name)) return false; flag(a, `breaking down ${st.owner}'s ${what}`); }
+    st.hp = (st.hp == null ? mx : st.hp) - dmg; st.hitAt = W.clock; ev({ k: 'bash', id: st.id, a: a ? a.id : 0, x: r2(st.x), z: r2(st.z), hp: Math.max(0, Math.round(st.hp)), mx });
+    if (st.owner && W.clock - (st.warnAt || 0) > 45) { st.warnAt = W.clock; const o = settlerOnline(st.owner); if (o && o !== a) o.msg(`Your ${what} is under attack${a && a.name ? ' by ' + a.name : ''}!`, 'bad', 'stratk'); }
+    if (st.hp <= 0) breakStruct(st, a); else ev({ k: 'struct', s: structOut(st) }); return true;
+  }
+  function breakStruct(st, by, how) {
     const B = BUILDS[st.type]; if (st.pen) penSpill(st); W.structs.delete(st.id); if (st.ship) { const sh = shipByKey(st.ship); if (sh) shipExtras(sh); } navDirty(st.x, st.z, 4); ev({ k: 'sgone', id: st.id }); ev({ k: 'thud', x: r2(st.x), z: r2(st.z), big: 1 });
     for (const [k, n] of Object.entries(B.needs)) { const r = Math.floor(n / 3); for (let i = 0; i < Math.min(r, 4); i++) spawnItem(k, st.x + rand(-0.8, 0.8), 0.5, st.z + rand(-0.8, 0.8), rand(-1, 1), 1.5, rand(-1, 1)); }
-    const o = st.owner && settlerOnline(st.owner); if (o) o.msg(`The dead broke through your ${B.name.toLowerCase()}!`, 'bad', 'broke');
+    const o = st.owner && settlerOnline(st.owner); if (o && o !== by) o.msg(how === 'fire' ? `Your ${B.name.toLowerCase()} has burned down${by && by.name ? ' (' + by.name + ' set the fire)' : ''}!` : by && by.name ? `${by.name} broke down your ${B.name.toLowerCase()}!` : `The dead broke through your ${B.name.toLowerCase()}!`, 'bad', 'broke'); if (by && by.kind === 'player' && by.msg) by.msg(`${st.owner ? st.owner + "'s " : 'The '}${B.name.toLowerCase()} ${how === 'fire' ? 'burns down' : 'comes down'}.`, 'good', 'broke');
   }
   function stepBlood() {
     const night = isNight(); if (W.wasNightBM === undefined) W.wasNightBM = night;
@@ -3280,7 +3292,7 @@ function start(opts = {}) {
   }
   function stockTake(c, sp) {
     const inv = sp.inv || {}; if (!Object.keys(inv).length) return c.msg('The stockpile is empty.', 'info');
-    if (sp.owner && sp.owner !== c.name && c.flagT <= 0) flag(c, `took from ${sp.owner}'s stockpile`);
+    if (sp.owner && sp.owner !== c.name && !sameSide(sp.owner, c.name) && c.flagT <= 0) flag(c, `took from ${sp.owner}'s stockpile`);
     const got = []; for (const [id, n] of Object.entries(inv)) { const left = invAdd(c, id, n); if (left < n) got.push(`${n - left} ${ITEMS[id] ? ITEMS[id].name : id}`); if (left) inv[id] = left; else delete inv[id]; }
     c.youDirty = true; ev({ k: 'struct', s: structOut(sp) }); c.msg(got.length ? `Took ${got.join(', ')}.` : 'Your bags are full.', got.length ? 'good' : 'info');
   }
@@ -3459,6 +3471,7 @@ function start(opts = {}) {
   }
   /* ---------------- territory: hex claims through watchtowers ---------------- */
   const HEXES = new Map();
+  const sideNames = n => { const L = new Set(), P = partyOf(n), g = guildOf(n); if (P) for (const m of P.members) L.add(m); if (g && W.guilds[g]) for (const m of W.guilds[g].members) L.add(m); L.delete(n); return [...L]; };
   const sameSide = (a, b) => { if (!a || !b) return false; if (a === b) return true; const P = partyOf(a); return !!(P && P.members.has(b)) || guildmates(a, b); };
   const towerOf = key => { const h = HEXES.get(key); const st = h && h.towerId && W.structs.get(h.towerId); return st || null; };
   /* who may build at x,z: the lord of a fort in its hex, the holder of a standing watchtower (and their party), nobody on the starter town's grounds */
@@ -3993,7 +4006,7 @@ function start(opts = {}) {
       else { p.cards.push(id); c.msg(`${S.CARDS[id].name}: ${S.CARDS[id].desc}.`, 'good'); }
       p.draws--; p.hand = null; recalc(c); if (h.cls) c.msg(`Your ${S.CLASSES[id].name} arm is open in the galaxy (J): spend star points there for skills like ${S.ABIL[S.CLASS_ABIL[id]].name}.`, 'good'); return sendProg(c); }
   }
-  function youOut(c) { const hm = c.mount && W.chars.get(c.mount); if (c.inv && c.equip) fitInv(c); return { t: 'you', ways: c.client ? waysOf(c).map(o => [wayKey(o), wayName(o), r2(o.x), r2(o.z), o.type === 'waystone' ? 1 : 0]) : undefined, br: c.breath == null ? undefined : Math.round(c.breath), pull: c.wagon || undefined, haul: hm && hm.wagon ? 1 : undefined, id: c.id, hp: Math.max(0, Math.round(c.hp)), maxHp: c.maxHp, inv: c.inv, equip: c.equip, eqx: c.eqx && Object.keys(c.eqx).length ? c.eqx : undefined, carry: c.carry, flag: Math.ceil(c.flagT), dead: !c.alive, st: c.state, ammoSel: c.ammoSel || null, bm: W.blood ? 1 : 0, fxs: (c.fx || []).filter(f => f.show && f.until > W.clock).map(f => [f.show, Math.ceil(f.until - W.clock), f.flag || '']), missing: [...c.missing], bleed: c.bleed > 0 ? 1 : 0, arrows: c.arrows ? c.arrows.length : 0, grave: graveOut(c), admin: c.admin, buff: c.buff ? { id: c.buff.id, left: Math.ceil(c.buff.until - W.clock), t: c.buff.t } : null, rl: timerOut(c), fed: Math.round(c.fed == null ? 100 : c.fed), ab: abilOut(c), night: isNight() ? 1 : 0, blood: c.blood || 0, grab: c.grab ? 1 : 0, held: c.heldBy ? 1 : 0 }; }
+  function youOut(c) { const hm = c.mount && W.chars.get(c.mount); if (c.inv && c.equip) fitInv(c); return { t: 'you', ways: c.client ? waysOf(c).map(o => [wayKey(o), wayName(o), r2(o.x), r2(o.z), o.type === 'waystone' ? 1 : 0]) : undefined, br: c.breath == null ? undefined : Math.round(c.breath), pull: c.wagon || undefined, haul: hm && hm.wagon ? 1 : undefined, side: c.client ? sideNames(c.name) : undefined, id: c.id, hp: Math.max(0, Math.round(c.hp)), maxHp: c.maxHp, inv: c.inv, equip: c.equip, eqx: c.eqx && Object.keys(c.eqx).length ? c.eqx : undefined, carry: c.carry, flag: Math.ceil(c.flagT), dead: !c.alive, st: c.state, ammoSel: c.ammoSel || null, bm: W.blood ? 1 : 0, fxs: (c.fx || []).filter(f => f.show && f.until > W.clock).map(f => [f.show, Math.ceil(f.until - W.clock), f.flag || '']), missing: [...c.missing], bleed: c.bleed > 0 ? 1 : 0, arrows: c.arrows ? c.arrows.length : 0, grave: graveOut(c), admin: c.admin, buff: c.buff ? { id: c.buff.id, left: Math.ceil(c.buff.until - W.clock), t: c.buff.t } : null, rl: timerOut(c), fed: Math.round(c.fed == null ? 100 : c.fed), ab: abilOut(c), night: isNight() ? 1 : 0, blood: c.blood || 0, grab: c.grab ? 1 : 0, held: c.heldBy ? 1 : 0 }; }
   /* what the reload wheel shows: [seconds left, full time] for a reload, a bow nock or a spell cooldown */
   function timerOut(c) { const w = c.w; if (!c.loaded && c.reloadT > 0) return [r2(c.reloadT), c.reloadTot || w.reload || c.reloadT]; if (c.nockT > 0) return [r2(c.nockT), c.nockTot || w.nock || c.nockT]; if (c.cd > 0 && w.ranged === 'wand') return [r2(c.cd), c.cdTot || w.cd || c.cd]; return null; }
   function spawnPlayer(cl) {
@@ -4473,7 +4486,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); running = false; clearTimeout(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { try { gcObs && gcObs.disconnect(); loopMon && loopMon.disable(); } catch (e) { } running = false; clearTimeout(loop); for (const cl of clients) { try { stashProfile(cl); if (cl.joined) saveCompanions(cl.name); } catch (e) { } } save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
+  return { stop, port, world: W, save, _debug: { damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 
 module.exports = { start, VERSION };

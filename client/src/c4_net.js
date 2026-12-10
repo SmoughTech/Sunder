@@ -780,7 +780,7 @@ function connect(url, acct) {
   Net.ws = ws;
   ws.onopen = () => { Net.linked = true; send({ t: 'hello', acct, protocol: SH.PROTOCOL }); };
   Net.lastQ = 0; if (Net.ws2) { try { Net.ws2.close(); } catch (e) { } Net.ws2 = null; }
-  const onData = (ev, second) => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } if (second && m.t !== 's') return; if (m.t === 's' && m.q != null) { if (m.q <= Net.lastQ) return; Net.lastQ = m.q; if (second) Lag.s2n = (Lag.s2n || 0) + 1; }
+  const onData = (ev, second) => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } if (second && m.t !== 's') return; if (m.t === 's' && !Net.inWorld) return; if (m.t === 's' && m.q != null) { if (m.q <= Net.lastQ) return; Net.lastQ = m.q; if (second) Lag.s2n = (Lag.s2n || 0) + 1; }
     if (m.t === 'welcome' && m.s2 && !second) { try { const u = new URL(url); u.searchParams.set('s2', m.s2); if (Net.ws2) { try { Net.ws2.close(); } catch (e) { } } const w2 = new WebSocket(u.toString()); Net.ws2 = w2; w2.onmessage = e2 => { if (Net.ws2 === w2) onData(e2, true); }; w2.onerror = () => { }; w2.onclose = () => { if (Net.ws2 === w2) Net.ws2 = null; }; } catch (e) { Net.ws2 = null; } }
     if (m.t === 's') { Lag.sn++; Lag.sb += ev.data.length; if (ev.data.length > Lag.smax) Lag.smax = ev.data.length; } else if (ev.data.length > Lag.big) { Lag.big = ev.data.length; Lag.bigT = m.t; } const t0 = performance.now(); try { onMsg(m); } catch (e) { console.error(e && e.stack ? e.stack : e); Lag.errs = (Lag.errs || 0) + 1; Lag.lastErr = String(e && e.stack ? e.stack : e).split('\n').slice(0, 3).join(' | ').slice(0, 300); } const d = performance.now() - t0; Lag.msg += d; Lag.busy += d; };
   ws.onmessage = ev => onData(ev, false);
@@ -837,6 +837,7 @@ function onMsg(m) {
     case 'duel': Social.onDuel(m); break;
     case 'trade': Social.onTrade(m); break;
     case 'welcome':
+      Net.inWorld = true;   // updates are let in only from here: one that raced ahead of this message on the second connection would be wiped by the reset below (its copy on this connection follows)
       World.build(); if (m.seed != null) World.setTerrain(m.seed); resetWorld(); Net.connected = true; Net.serverV = m.v; Net.serverName = m.name; Net.time = m.time; Net.dayLen = m.dayLen; Net.timeAt = performance.now() / 1000; Weather.set(m.wx);
       Chunks.reset(m.chunk || 50); Forts.load(m.forts || []); Dungeons.load(m.dungeons); Portals.load(m.portals); Trees.load(m.trees); Rocks.load(m.rocks); for (const it of m.items) Items.set(it); Plants.load(m.plants || []); Structs.load(m.structs || []); Camps.load(m.pois || []);
       for (const L of m.chars) onLook(L);
@@ -870,7 +871,7 @@ function onMsg(m) {
     case 'shop': Shop.open(m); break;
     case 'bedopts': { const esc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), P = $('bedPanel'); P.innerHTML = `<h3>ASSIGN BED <span style="cursor:pointer" id="bedCl">✕</span></h3><div style="font-size:11px;color:var(--dim);margin:2px 0 6px">Now: ${esc(m.cur || 'nobody')}</div>` + m.opts.map((o, i) => `<button class="bopt" data-i="${i}">${esc(o.lbl)}</button>`).join(''); P.classList.remove('hidden');
       P.querySelectorAll('.bopt').forEach(b => b.onclick = () => { const o = m.opts[+b.dataset.i]; send({ t: 'bed', id: m.id, op: 'set', k: o.k, n: o.n }); P.classList.add('hidden'); }); $('bedCl').onclick = () => P.classList.add('hidden'); break; }
-    case 'chars': CharSel.show(m); break;
+    case 'chars': Net.inWorld = false; CharSel.show(m); break;
     case 'kick': UI.disconnected(m.reason); break;
     case 'ways': Ways.open(m); break;
     case 'mine': Social.mine = m.list || []; if (typeof Social.drawMap === 'function' && !$('mapPanel')?.classList.contains('hidden')) try { Social.drawMap(); } catch (e) { } break;

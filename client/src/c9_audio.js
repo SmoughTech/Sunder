@@ -30,7 +30,7 @@ const Music = {
         else if (ctx === 'combat') { if (!this.cur || this.cur.name !== 'mus_battle') { this.stop(2); this.start('mus_battle', true, 0.8); } }
         else if (prev === 'combat' || prev === 'dead') { this.stop(prev === 'dead' ? 3 : 5); this.gapUntil = now + rand(4, 10); }
         else if (!prev) this.gapUntil = now + 3;
-        else if (this.cur && !this.pools[ctx].includes(this.cur.name)) { this.stop(5); this.gapUntil = now + 3; }
+        else if (this.cur && !(this.pools[ctx] || []).includes(this.cur.name)) { this.stop(5); this.gapUntil = now + 3; }
       }
       if (this.cur && this.cur.el.ended) { this.cur = null; this.gapUntil = now + (this.ctx === 'dead' ? 1e12 : rand(40, 110)); }
       if (!this.cur && now >= this.gapUntil && this.pools[this.ctx]) { const P = this.pools[this.ctx].filter(n => n !== this.last); this.start(pick(P.length ? P : this.pools[this.ctx]), this.ctx === 'combat'); }

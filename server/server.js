@@ -177,19 +177,44 @@ function start(opts = {}) {
   function rockOut(r) { return { id: r.id, x: r.x, z: r.z, s: r.s, rot: r.rot, hp: r.hp, ore: r.ore || '' }; }
   function itemOut(i) { const o = { wood: i.wood, id: i.id, type: i.type, x: r2(i.x), y: r2(i.y), z: r2(i.z), ry: r2(i.ry), rest: i.rest ? 1 : 0 }; if (i.st) o.st = i.st; if (i.ex) { o.ex = 1; if (i.ex.inv) o.full = i.ex.inv.length; if (i.ex.en) { o.enn = S.enchName(i.type, i.ex.en); o.ent = i.ex.en.t; } } if (i.type === 'bag') { o.owner = i.ownerName || ''; o.dl = r2(Math.max(0, (i.life || BAG_LIFE) - (W.clock - (i.born || 0)))); o.dt = i.life || BAG_LIFE; o.inv = i.inv || []; if (i.owner && !i.ownerFlagged) o.crime = 1; if (i.chest) { o.chest = 1; o.label = i.label; } if (i.purse) o.purse = 1; if (i.label) o.label = i.label; if (i.barrel) o.barrel = 1; if (i.remains) o.remains = 1; if (i.wreck) o.wreck = i.wreck; } return o; }
   let saving = false;
-  function save(bg) {
-    if (!savePath || (bg && saving)) return;
-    try {
-      const data = {
+  /* how each of the big lists is written to the save */
+  const SV = {
+    trees: t => ({ id: t.id, x: t.x, z: t.z, type: t.type, h: t.h, r: t.r, st: t.st, hp: t.hp, fallDir: t.fallDir, br: t.br, logs: t.logs, logHits: t.logHits, stumpHp: t.stumpHp, grow: t.grow ? { left: Math.max(0, t.grow.t0 + t.grow.dur - W.clock), dur: t.grow.dur, hMax: t.grow.hMax, rMax: t.grow.rMax, h0: t.grow.h0, r0: t.grow.r0 } : undefined }),
+    rocks: r => ({ id: r.id, x: r.x, z: r.z, s: r.s, rot: r.rot, hp: r.hp }),
+    items: i => ({ wood: i.wood, id: i.id, type: i.type, x: i.x, y: i.y, z: i.z, ry: i.ry, inv: i.inv, owner: i.owner, ownerName: i.ownerName, ownerFlagged: i.ownerFlagged, ttl: i.exp ? Math.max(1, i.exp - W.clock) : undefined, left: i.type === 'bag' ? Math.max(1, (i.life || BAG_LIFE) - (W.clock - (i.born || 0))) : undefined, wreck: i.wreck, ex: i.ex, tre: i.tre, label: i.wreck || i.tre ? i.label : undefined }),
+    plants: p => ({ id: p.id, type: p.type, x: p.x, z: p.z, ripe: p.ripe, regrowLeft: p.ripe ? 0 : Math.max(1, p.regrowAt - W.clock) })
+  };
+  /* The minute-by-minute save no longer stops the world: the big lists (trees, rocks, plants, loose items) are written out a few thousand at a time
+     over the next second or so of ticks, then everything that must be exactly right (people, buildings, bags, cities) in one go, and the file is written in the background. */
+  let saveJob = null;
+  function saveBegin() { if (!savePath || saving || saveJob) return; saveJob = { secs: [['trees', [...W.trees.values()]], ['rocks', [...W.rocks.values()]], ['plants', [...W.plants.values()]], ['items', [...W.items.values()].filter(i => i.type !== 'bag')]], si: 0, i: 0, buf: [], parts: [] }; }
+  function saveStep() {
+    const J = saveJob; if (!J) return; const t0 = now_();
+    while (J.si < J.secs.length && now_() - t0 < 3) { const [k, arr] = J.secs[J.si], sl = arr.slice(J.i, J.i + 1200); J.i += 1200; if (sl.length) { const q = JSON.stringify(sl.map(SV[k])); if (q.length > 2) J.buf.push(q.slice(1, -1)); } if (J.i >= arr.length) { J.parts.push([k, J.buf]); J.buf = []; J.si++; J.i = 0; } }
+    if (J.si < J.secs.length) return; saveJob = null;
+    try { const rest = saveData(true), bags = JSON.stringify(rest.items); delete rest.items; if (bags.length > 2) J.parts.find(q => q[0] === 'items')[1].push(bags.slice(1, -1));
+      fs.mkdirSync(path.dirname(savePath), { recursive: true }); saving = true; const ws = fs.createWriteStream(savePath + '.tmp'); let failed = false;
+      ws.on('error', err => { failed = true; saving = false; log('save failed:', err.message); });
+      ws.write(JSON.stringify(rest).slice(0, -1)); for (const [k, b] of J.parts) { ws.write(`,"${k}":[`); b.forEach((q, n) => ws.write(n ? ',' + q : q)); ws.write(']'); }
+      ws.end('}', () => { if (failed) return; fs.rename(savePath + '.tmp', savePath, e2 => { saving = false; if (e2) log('save failed:', e2.message); }); });
+    } catch (e) { saving = false; log('save failed:', e.message); }
+  }
+  function saveData(light) {
+      return {
         v: 1, tv: 2, seaV: W.seaV || 0, faeV: W.faeV || 0, westV: W.westV || 0, massV: W.massV || 0, nightN: W.nightN || 0, seasonOff: W.seasonOff || 0, seed: W.seed, time: W.time, dayLen: W.dayLen, nextId: W.nextId, rockGoal: W.rockGoal || 0, progress: W.progress || {}, accounts: W.accounts || {},
-        trees: [...W.trees.values()].map(t => ({ id: t.id, x: t.x, z: t.z, type: t.type, h: t.h, r: t.r, st: t.st, hp: t.hp, fallDir: t.fallDir, br: t.br, logs: t.logs, logHits: t.logHits, stumpHp: t.stumpHp, grow: t.grow ? { left: Math.max(0, t.grow.t0 + t.grow.dur - W.clock), dur: t.grow.dur, hMax: t.grow.hMax, rMax: t.grow.rMax, h0: t.grow.h0, r0: t.grow.r0 } : undefined })),
-        rocks: [...W.rocks.values()].map(r => ({ id: r.id, x: r.x, z: r.z, s: r.s, rot: r.rot, hp: r.hp })),
-        items: [...W.items.values()].map(i => ({ wood: i.wood, id: i.id, type: i.type, x: i.x, y: i.y, z: i.z, ry: i.ry, inv: i.inv, owner: i.owner, ownerName: i.ownerName, ownerFlagged: i.ownerFlagged, ttl: i.exp ? Math.max(1, i.exp - W.clock) : undefined, left: i.type === 'bag' ? Math.max(1, (i.life || BAG_LIFE) - (W.clock - (i.born || 0))) : undefined, wreck: i.wreck, ex: i.ex, tre: i.tre, label: i.wreck || i.tre ? i.label : undefined })),
-        plants: [...W.plants.values()].map(p => ({ id: p.id, type: p.type, x: p.x, z: p.z, ripe: p.ripe, regrowLeft: p.ripe ? 0 : Math.max(1, p.regrowAt - W.clock) })),
+        trees: light ? undefined : [...W.trees.values()].map(SV.trees),
+        rocks: light ? undefined : [...W.rocks.values()].map(SV.rocks),
+        items: [...W.items.values()].filter(i => !light || i.type === 'bag').map(SV.items),
+        plants: light ? undefined : [...W.plants.values()].map(SV.plants),
         structs: [...W.structs.values()].map(st => ({ xi: st.xi && st.xi.length ? st.xi : undefined, way: st.way || undefined, bank: st.bank || undefined, lv: st.lv || undefined, ly: st.ly != null ? st.ly : undefined, user: st.user || undefined, ship: st.ship || undefined, lvl: st.ship ? st.lvl : undefined, lx: st.ship ? st.lx : undefined, lz: st.ship ? st.lz : undefined, lrot: st.ship ? st.lrot : undefined, bend: st.bend || undefined, frame: st.frame || undefined, steps: st.steps || undefined, ins: st.ins || undefined, guild: st.guild || undefined, id: st.id, type: st.type, x: st.x, z: st.z, rot: st.rot, built: st.built, have: st.have, fuel: st.fuel, slots: st.slots, owner: st.owner, assigned: st.assigned, orders: st.orders && st.orders.length ? st.orders : undefined, done: st.done && st.done.length ? st.done : undefined, log: st.log || undefined, town: !!st.town, eternal: !!st.eternal, slot: st.slot, open: !!st.open, y: st.y, fd: st.fd || undefined, pot: st.pot || undefined, crop: st.crop || undefined, g: st.g || undefined, wetT: st.wetT || undefined, settlers: st.settlers ? st.settlers.map(r => ({ name: r.name, job: r.job, bed: r.bed, app: r.app })) : undefined, inv: st.inv || undefined, perm: st.perm || undefined, arriveAt: st.arriveAt ? st.arriveAt - W.clock : undefined, hex: st.hex || undefined, builder: st.builder || undefined, stash: st.stash || undefined, pen: st.pen || undefined, off: st.off || undefined, shut: st.shut || undefined, bed: st.bed || undefined, hw: st.hw || undefined, hd: st.hd || undefined, style: st.style || undefined, rmat: st.rmat || undefined, ledger: st.ledger && st.ledger.length ? st.ledger : undefined, upLeft: st.upAt ? Math.max(1, st.upAt - W.clock) : undefined, hp: st.hp != null ? Math.round(st.hp) : undefined })),
         guilds: W.guilds, profiles: W.profiles, beds: W.beds, forts: Object.fromEntries(FORTS.map(F => { const T = W.forts[F.id]; return [F.id, { owner: T.owner, level: T.level, coffer: T.coffer, posts: [...W.structs.values()].filter(s => s.type === 'guard_post' && s.fort === F.id).map(s => ({ i: s.post, built: s.built, have: s.have, hp: s.hp })) }]; })),
         pets: [...W.chars.values()].filter(c => c.sp && c.owner && c.alive).map(c => ({ sp: c.sp, x: c.x, z: c.z, owner: c.owner, hp: c.hp, follow: c.ai ? c.ai.follow : true, name: c.petName || null, key: c.key || undefined, fv: c.fv || undefined, yaw: SPECIES[c.sp] && SPECIES[c.sp].boat ? r2(c.yaw) : undefined, sex: c.sex || undefined, ag: c.ag != null && c.ag < 1 ? c.ag : undefined }))
       };
+  }
+  function save(bg) {
+    if (!savePath || (bg && saving)) return;
+    try {
+      const data = saveData(false); saveJob = null;
       fs.mkdirSync(path.dirname(savePath), { recursive: true });
       const json = JSON.stringify(data);
       // the periodic save writes in the background so the disk never stalls a tick; shutdown and /save write at once
@@ -4429,7 +4454,7 @@ function start(opts = {}) {
     if (tickN % 15 === 3) for (const it of [...W.items.values()]) if (it.type === 'bag' && W.clock - (it.born || 0) >= (it.life || BAG_LIFE)) removeItem(it);
     W.fear = W.fear.filter(f => W.clock - f.t < 1.5);
     pmark('misc2'); if (tickN % SNAP_EVERY === 0) snapshot(); pmark('snap');
-    saveT += dt; if (saveT > 60) { saveT = 0; save(true); } pmark('save'); const tt = now_() - t0; PROF.n++; PROF.sum.total = (PROF.sum.total || 0) + tt; PROF.max.total = Math.max(PROF.max.total || 0, tt); if (tt > 33) PROF.slow = (PROF.slow || 0) + 1; if (tt > 20) { (PROF.spikes || (PROF.spikes = [])).push({ at: +W.clock.toFixed(1), ms: +tt.toFixed(1), ...PROF.cur }); if (PROF.spikes.length > 30) PROF.spikes.shift(); } PROF.cur = null;
+    saveT += dt; if (saveT > 60) { saveT = 0; saveBegin(); } saveStep(); pmark('save'); const tt = now_() - t0; PROF.n++; PROF.sum.total = (PROF.sum.total || 0) + tt; PROF.max.total = Math.max(PROF.max.total || 0, tt); if (tt > 33) PROF.slow = (PROF.slow || 0) + 1; if (tt > 20) { (PROF.spikes || (PROF.spikes = [])).push({ at: +W.clock.toFixed(1), ms: +tt.toFixed(1), ...PROF.cur }); if (PROF.spikes.length > 30) PROF.spikes.shift(); } PROF.cur = null;
     timeT += dt; if (timeT > 15) { timeT = 0; sendTime(); }
   }
   function charRow(c) {
@@ -4446,7 +4471,7 @@ function start(opts = {}) {
       const rows = []; for (const c of W.chars.values()) if (Math.abs(c.x - vx) < VIEW && Math.abs(c.z - vz) < VIEW) rows.push(charRow(c));
       const its = moving.filter(i => Math.abs(i.x - vx) < VIEW && Math.abs(i.z - vz) < VIEW).map(i => [i.id, r2(i.x), r2(i.y), r2(i.z)]);
       const [fr, lr] = fishSnap(vx, vz), cr = critters.size ? critSnap(vx, vz) : [];
-      const msg = { t: 's', tm: r2(W.clock), c: rows, ack: me ? me.inp.seq : 0, sta: me ? Math.round(me.sta) : 0, mana: me ? Math.round(me.mana) : 0, band: me && me.band ? r2(me.band.t * (1 + ((me.mods && me.mods.band) || 0)) / BANDAGE.dur) : 0 }; if (its.length) msg.i = its; if (fr.length) msg.f = fr; if (cr.length) msg.cr = cr; if (lr.length) msg.ln = lr; if (events.length) msg.ev = events;
+      const msg = { t: 's', wt: Date.now() % 100000000, tm: r2(W.clock), c: rows, ack: me ? me.inp.seq : 0, sta: me ? Math.round(me.sta) : 0, mana: me ? Math.round(me.mana) : 0, band: me && me.band ? r2(me.band.t * (1 + ((me.mods && me.mods.band) || 0)) / BANDAGE.dur) : 0 }; if (its.length) msg.i = its; if (fr.length) msg.f = fr; if (cr.length) msg.cr = cr; if (lr.length) msg.ln = lr; if (events.length) msg.ev = events;
       send(cl, msg);
       if (me && me.youDirty) { send(cl, youOut(me)); }
     }
@@ -4487,7 +4512,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); running = false; clearTimeout(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { try { gcObs && gcObs.disconnect(); loopMon && loopMon.disable(); } catch (e) { } running = false; clearTimeout(loop); for (const cl of clients) { try { stashProfile(cl); if (cl.joined) saveCompanions(cl.name); } catch (e) { } } save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
+  return { stop, port, world: W, save, _debug: { saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 
 module.exports = { start, VERSION };

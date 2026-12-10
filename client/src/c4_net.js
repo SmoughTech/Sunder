@@ -318,7 +318,7 @@ const Items = {
     it.ring.material.map.needsUpdate = true;
   },
   set(d) {
-    let it = this.map.get(d.id);
+    Chunks.kill(3, d.id); let it = this.map.get(d.id);
     const floats = !d.wreck && d.rest && d.y < SH.WL + 0.1 && GH(d.x, d.z) < SH.WL - 0.15;
     if (!it && d.rest && !floats && !d.st && !d.chest && !d.purse && !d.wood && d.dl === undefined && Litter.types.has(d.type)) { const idx = Litter.add(d.type); if (idx > 0) { it = { id: d.id, type: d.type, obj: new THREE.Object3D(), tx: d.x, ty: d.y, tz: d.z, lit: idx }; this.map.set(d.id, it); } }
     if (!it) { const obj = d.wreck ? wreckModel(d.wreck, SH.WL - d.y) : d.st ? stuckAmmoModel(d.type, d.st) : this.model(d.chest ? 'chest' : d.barrel ? 'sea_barrel' : d.remains ? 'sea_remains' : d.purse ? 'purse' : d.type === 'log' && d.wood ? 'log_' + d.wood : d.type); if (d.st) obj.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(obj); it = { id: d.id, type: d.type, obj, tx: d.x, ty: d.y, tz: d.z }; this.map.set(d.id, it); obj.position.set(d.x, d.y, d.z); }
@@ -339,7 +339,7 @@ const Items = {
     if (it.lit != null) { o.updateMatrix(); Litter.set(it.type, it.lit, o.matrix); }
   },
   moveRow(r) { const it = this.map.get(r[0]); if (!it) return; it.tx = r[1]; it.ty = r[2]; it.tz = r[3]; it.rest = false; this.unlit(it); },
-  remove(id) { const it = this.map.get(id); if (!it) return; this.floats.delete(it); if (it.lit != null) { Litter.free(it.type, it.lit); it.lit = null; } else scene.remove(it.obj); if (it.ring) scene.remove(it.ring); this.map.delete(id); },
+  remove(id) { Chunks.kill(3, id); const it = this.map.get(id); if (!it) return; this.floats.delete(it); if (it.lit != null) { Litter.free(it.type, it.lit); it.lit = null; } else scene.remove(it.obj); if (it.ring) scene.remove(it.ring); this.map.delete(id); },
   step(dt) {
     const k = 1 - Math.exp(-dt * 18);
     const now = performance.now() / 1000;
@@ -803,13 +803,13 @@ const Chunks = {
     // queue the contents and build them a few milliseconds a frame so running into new ground never hitches
     const Q = (k, d) => { const e = k === 2 ? [k, d, d[0], d[2], d[3]] : [k, d, d.id, d.x, d.z]; this.q.push(e); this.pend.set(k + ':' + e[2], e); };
     for (const t of m.trees || []) Q(0, t); for (const r of m.rocks || []) Q(1, r); for (const p of m.plants || []) Q(2, p);
-    for (const it of m.items || []) Items.set(it);
+    for (const it of m.items || []) { if (it.type === 'bag' || Items.map.has(it.id)) Items.set(it); else { const e = [3, it, it.id, it.x, it.z]; this.q.push(e); this.pend.set('3:' + it.id, e); } }   // loose things on the ground are built a few a frame like the trees, so a new stretch of country does not stall the game
   },
   pump(ms) {
     if (this.qi >= this.q.length) return; const t0 = performance.now();
     while (this.qi < this.q.length) {
       const e = this.q[this.qi++]; if (!e || e[0] < 0) continue; const d = e[1]; this.pend.delete(e[0] + ':' + e[2]);
-      if (e[0] === 0) { if (!Trees.map.has(e[2])) Trees.add(d); } else if (e[0] === 1) Rocks.add(d); else Plants.add(d);
+      if (e[0] === 0) { if (!Trees.map.has(e[2])) Trees.add(d); } else if (e[0] === 1) Rocks.add(d); else if (e[0] === 3) Items.set(d); else Plants.add(d);
       if ((this.qi & 7) === 0 && performance.now() - t0 > ms) break;
     }
     if (this.qi >= this.q.length) { this.q.length = 0; this.qi = 0; } else if (this.qi > 4096) { this.q = this.q.slice(this.qi); this.qi = 0; }
@@ -835,7 +835,7 @@ function onMsg(m) {
       UI.refresh(); if (!m.dead) UI.hideDeath(); break;
     }
     case 's': {
-      const now = performance.now() / 1000; const target = m.tm - now; Net.syncSnap(now, target); if (Net.lastSnapAt) Lag.snapGap((now - Net.lastSnapAt) * 1000, (m.tm - Net.lastSnapTm) * 1000); Net.lastSnapAt = now; Net.lastSnapTm = m.tm;
+      const now = performance.now() / 1000; const target = m.tm - now; Net.syncSnap(now, target); if (Net.lastSnapAt) Lag.snapGap((now - Net.lastSnapAt) * 1000, m.wt != null && Net.lastSnapWt != null ? (m.wt - Net.lastSnapWt + 100000000) % 100000000 : (m.tm - Net.lastSnapTm) * 1000); Net.lastSnapAt = now; Net.lastSnapTm = m.tm; Net.lastSnapWt = m.wt;
       Net.lastSnap = now; if (m.sta != null) { Net.sta = m.sta; if (Net.you) Net.you.sta = m.sta; } if (m.mana != null) Net.mana = m.mana; Net.band = m.band || 0;
       if (m.ev) for (const e of m.ev) onEvent(e);
       Net.rowsById = new Map(); for (const r of m.c) Net.rowsById.set(r[0], r);

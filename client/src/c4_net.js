@@ -853,6 +853,11 @@ function onMsg(m) {
       if (m.ev) for (const e of m.ev) onEvent(e);
       Net.rowsById = new Map(); for (const r of m.c) Net.rowsById.set(r[0], r);
       let built = 0; for (const r of m.c) { let e = Net.chars.get(r[0]); if (!e && (built < 3 || r[0] === Net.myId) && Net.looks.has(r[0])) { e = wakeChar(r[0]); built++; } if (!e) continue; e.seen = now; if (r[0] === Net.myId) { applyRow(e, r, true); reconcile(r, m.ack); } else { const lb = e.buf[e.buf.length - 1]; if (lb && m.tm - lb.tm > 0.6) e.buf.length = 0; e.buf.push({ tm: m.tm, r }); if (e.buf.length > 30) e.buf.shift(); } }
+      /* someone who was close by and is suddenly missing from the server's updates has stepped through a portal or been moved away: take them off the screen
+         at once instead of leaving them standing where they were last seen (they come back the moment updates for them resume) */
+      { const mr = Net.rowsById.get(Net.myId); if (mr) { const mx = Net.chars.get(Net.myId); const px = mx ? mx.c.pos.x : 0, pz = mx ? mx.c.pos.z : 0;
+        for (const e of Net.chars.values()) { if (Net.rowsById.has(e.id)) { e.miss = 0; continue; } if (e.id === Net.myId || e.id === Net.mountId || (Net.deck && Net.deck.id === e.id)) continue; const c = e.c; if (Math.abs(c.pos.x - px) > 60 || Math.abs(c.pos.z - pz) > 60) { e.miss = 0; continue; }
+          if ((e.miss = (e.miss || 0) + 1) < 8) continue; e.look.x = c.pos.x; e.look.z = c.pos.z; Net.looks.set(e.id, e.look); c.dispose(); Net.chars.delete(e.id); } } }
       if (m.i) for (const r of m.i) Items.moveRow(r);
       Fish.sync(m.f); Fish.syncLines(m.ln); Critters.sync(m.cr);
       break;

@@ -814,7 +814,7 @@ function interactPrompt(c, y) {
   for (const e of Net.chars.values()) {
     const a = e.c; if (!a.beast || !a.alive || a.monster) continue; let d = Math.hypot(a.pos.x - c.pos.x, a.pos.z - c.pos.z) - SH.SPECIES[a.sp].r;
     if (SH.BOATS[a.sp]) { if (Net.deck || Net.mountId || Net.climb || Math.abs(a.pos.x - c.pos.x) > 12 || Math.abs(a.pos.z - c.pos.z) > 12) continue; const big = !!SH.BOATS[a.sp].deck, sn = Math.sin(a.yaw), co = Math.cos(a.yaw), dx = c.pos.x - a.pos.x, dz = c.pos.z - a.pos.z, lx = dx * co - dz * sn, lz = dx * sn + dz * co, o = e.look.owner, mine = !(o && o !== Net.name && !Towers.side(o)), patch = e.hp < 100 ? ` · hull ${e.hp}% · <kbd>E</kbd> patch it (1 plank)` : '';
-      if (big) { const G = SH.GALLEON, dl = Math.hypot(Math.abs(lx) - (SH.hullHalf(G.sideZ) + 0.45), lz - G.sideZ), dh = Math.abs(lz) > G.L ? 9 : Math.max(0, Math.abs(lx) - SH.hullHalf(lz)); if (dl < 2.0 && Net.localY < SH.WL + 1.2) put(dl * 0.5 + 0.15, mine ? '<kbd>Space</kbd> Climb the ladder aboard' + patch : `${o}'s galleon`); else if (dh < 2.2) put(dh + 0.6, mine ? 'The boarding ladders hang amidships (or jump across from a dock)' + patch : `${o}'s galleon`); continue; }
+      if (big) { const G = SH.SHIPS[a.sp] || SH.GALLEON, nm = SH.BOATS[a.sp].name.toLowerCase(), dl = Math.hypot(Math.abs(lx) - (SH.hullHalfOf(a.sp, G.sideZ) + 0.45), lz - G.sideZ), dh = Math.abs(lz) > G.L ? 9 : Math.max(0, Math.abs(lx) - SH.hullHalfOf(a.sp, lz)); if (dl < 2.0 && Net.localY < SH.WL + 1.2) put(dl * 0.5 + 0.15, mine ? '<kbd>Space</kbd> Climb the ladder aboard' + patch : `${o}'s ${nm}`); else if (dh < 2.2) put(dh + 0.6, mine ? 'The boarding ladders hang amidships (or jump across from a dock)' + patch : `${o}'s ${nm}`); continue; }
       const hz = SH.BOATS[a.sp].len / 2, ds = Math.hypot(Math.max(0, Math.abs(lx) - SH.boatHalf(a.sp, clamp(lz, -hz, hz))), Math.max(0, Math.abs(lz) - hz)); if (ds < 1.3) put(ds + 0.15, mine ? `<kbd>F</kbd> Climb into the ${SH.BOATS[a.sp].name.toLowerCase()}` + patch : `${o}'s ${SH.BOATS[a.sp].name.toLowerCase()}`); continue; }
     if (d >= 1.7) continue;
     const SP = SH.SPECIES[a.sp], nm = SP.name.toLowerCase(), o = e.look.owner; let t;
@@ -824,7 +824,7 @@ function interactPrompt(c, y) {
     put(d + 0.15, t);
   }
   { const fp = Fish.prompt(c); if (fp) put(fp[0], fp[1]); }
-  if (Net.deck) { const D = Net.deck, G = SH.GALLEON, be = Net.chars.get(D.id), sp = be && be.look.sp, BB = SH.BOATS[sp];   // aboard a boat
+  if (Net.deck) { const D = Net.deck, be = Net.chars.get(D.id), sp = be && be.look.sp, BB = SH.BOATS[sp], G = SH.SHIPS[sp] || SH.GALLEON;   // aboard a boat
     if (BB && D.lvl === 0) { const big = !!BB.deck, H = big ? G.helm : [BB.seats[0][0], BB.seats[0][1] + 0.35], dh = Math.hypot(D.lx - H[0], D.lz - H[1]); if (dh < (big ? 1.3 : 0.8)) put(dh - 0.3, `<kbd>F</kbd> Take the ${big ? 'wheel' : sp === 'rowboat' ? 'oars' : 'helm'}`);
       const edge = SH.boatHalf(sp, D.lz) - (big ? 0.35 : 0.1) - Math.abs(D.lx); if (edge < 0.7) put(edge + (big ? 0.3 : 0.9), big ? (Math.abs(D.lz - G.sideZ) < 1.3 ? '<kbd>F</kbd> Climb down the ladder · <kbd>Space</kbd> jump overboard' : '<kbd>F</kbd> Climb over the side · <kbd>Space</kbd> jump overboard') : '<kbd>F</kbd> Step out · <kbd>Space</kbd> hop out'); }
     }

@@ -403,7 +403,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 <script src="../shared/shared.js"></script>
 <script src="sfx.js"></script>
 <script>
-var APP_VERSION = "0.99.8";
+var APP_VERSION = "0.99.9";
 'use strict';
 /* ================= CORE ================= */
 /* ---------- colour ----------
@@ -3064,7 +3064,7 @@ const BEAST_DEF = {
   leviathan: { sea: true, cols: [0x1e4a4a], stride: 1, back: 0, bh: 0, bw: 1.2 },
   galleon: { boat: true, len: 24, beam: 7.2, cols: [0x5a3a22], stride: 1, back: 0, bh: 0, bw: 2 },
   rowboat: { boat: true, len: 3.2, beam: 1.2, cols: [0x7a5232, 0x6a4a2e, 0x8a5e38], stride: 1, back: 0, bh: 0, bw: 0.3 },
-  sailboat: { boat: true, len: 5.6, beam: 2.0, cols: [0x7a5232, 0x5e4028, 0x8a6a48], stride: 1, back: 0, bh: 0, bw: 0.4 },
+  sailboat: { boat: true, len: 13, beam: 4.4, cols: [0x7a5232, 0x5e4028, 0x8a6a48], stride: 1, back: 0, bh: 0, bw: 0.4 },
   chicken: { bird: true, cols: [0xf0ece4, 0x9a5a2a, 0x6a4a2a, 0xd8c8a8], comb: 0xd02a1a, leg: 0xd8a830, stride: 0.3 }
 };
 const UNIT_CYL = {}; function unitCyl(rt, rb, n = 6) { const k = rt + '|' + rb + '|' + n; return UNIT_CYL[k] || (UNIT_CYL[k] = new THREE.CylinderGeometry(rt, rb, 1, n).translate(0, 0.5, 0)); }
@@ -3199,7 +3199,7 @@ class Beast {
     if (this.ridge) this.ridge.forEach((c, i) => { const t = i / (this.ridge.length - 1), z = D.len * (0.32 - t * 0.7); c.position.set(0, cy + D.bh * Math.sqrt(Math.max(0, 1 - Math.pow(z / (D.len / 2), 2))) * 0.98, z); c.rotation.set(-0.3 - pitch, 0, 0); });
   }
   /* world-space saddle point and forward for riders */
-  saddle(out, seat) { const D = this.D; this.root.updateMatrixWorld(); if (D.boat) { const st = (SH.BOATS[this.sp].seats[seat || 0]) || [0, 0]; return this.root.localToWorld(out.set(st[0], SH.BOATS[this.sp].deck ? SH.GALLEON.deck[0] + 0.95 : this.sp === 'rowboat' ? 0.26 : 0.38, st[1])); } return this.root.localToWorld(out.set(0, D.back + D.bh + 0.13 + this.y, -0.06)); }
+  saddle(out, seat) { const D = this.D; this.root.updateMatrixWorld(); if (D.boat) { const st = (SH.BOATS[this.sp].seats[seat || 0]) || [0, 0]; return this.root.localToWorld(out.set(st[0], SH.BOATS[this.sp].deck ? SH.SHIPS[this.sp].deck[0] + 0.95 : this.sp === 'rowboat' ? 0.26 : 0.38, st[1])); } return this.root.localToWorld(out.set(0, D.back + D.bh + 0.13 + this.y, -0.06)); }
   /* sea creatures swim at the depth the server gives (gy); the body sways and the tail beats with speed; a bite opens the jaws.
      The Leviathan's body is a chain of segments laid along the path its head has swum, rising and falling in humps */
   poseSea(sp) {
@@ -3442,7 +3442,7 @@ function wreckModel(sp, depth) {
   const P = boatModel(g, sp, c => new THREE.MeshStandardMaterial({ color: dark(c === undefined ? 0x6a4a30 : c), roughness: 1 }), 0x6a4a30) || {};
   g.traverse(o => { if (o.userData && o.userData.mask) o.visible = false; if (o.isLine || o.isSprite) o.visible = false; if (o.isMesh && o.material && o.material.transparent && !o.userData.mask) o.visible = false; });   // sails, rigging and the water mask go
   if (P.upper && sp === 'galleon') { for (const ch of [...P.upper.children]) { const b = new THREE.Box3().setFromObject(ch), h = b.max.y - b.min.y; if (h > 3) ch.visible = false; } }   // the masts snapped off
-  const big = sp === 'galleon', heel = big ? 0.3 : 0.55; g.rotation.set(0.06, 0, heel); g.position.y = big ? 1.25 : sp === 'sailboat' ? 0.3 : 0.12; root.add(g);
+  const big = sp === 'galleon', heel = big ? 0.3 : 0.55; g.rotation.set(0.06, 0, heel); g.position.y = big ? 1.25 : sp === 'sailboat' ? 0.7 : 0.12; root.add(g);
   const R = GX.rng(sp.length * 7 + 3), L = SH.BOATS[sp].len / 2, sm = new THREE.MeshStandardMaterial({ color: 0x3a342c, roughness: 1 }), geo = GX.boulder(41);
   for (let i = 0; i < (big ? 9 : 4); i++) { const m = new THREE.Mesh(i % 3 ? geo : new THREE.BoxGeometry(1.6, 0.08, 0.26), i % 3 ? sm : new THREE.MeshStandardMaterial({ color: dark(0x8a6a44), roughness: 1 })); const s2 = 0.25 + R() * 0.4; if (i % 3) m.scale.set(s2, s2 * 0.6, s2); m.position.set((R() - 0.5) * (big ? 9 : 3.4), 0.08, (R() - 0.5) * L * 2.2); m.rotation.set(R() * 0.3, R() * 6, R() * 0.3); root.add(m); }   // strewn planks and ballast stones
   if (depth > 0.8) { const fm = new THREE.MeshStandardMaterial({ color: 0x8a6a44, roughness: 1 }); for (let i = 0; i < (big ? 7 : 4); i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(i === 0 ? 2.6 : 0.9 + R() * 0.9, 0.07, i === 0 ? 0.16 : 0.2 + R() * 0.1), fm); m.position.set((R() - 0.5) * (big ? 7 : 3), depth - 0.03, (R() - 0.5) * L * 1.4); m.rotation.set((R() - 0.5) * 0.15, R() * 6, (R() - 0.5) * 0.15); root.add(m); }
@@ -3450,7 +3450,7 @@ function wreckModel(sp, depth) {
   return root;
 }
 function boatModel(g, type, M, col) {
-  if (type === 'galleon') return galleonModel(g, M);
+  if (SH.SHIPS[type]) return galleonModel(g, M, type);
   const B = SH.BOATS[type], L = B.len, W = B.beam, row = type === 'rowboat', top = row ? 0.3 : 0.42, out = {};
   const wd = M(col); wd.side = THREE.DoubleSide; const dk = M(0x4e3420), inn = M(0x9a7048), trim = M(0x3a2414);
   const H = hullShape(L, W, top, B.draft + 0.06), add = (geo, mt, x, y, z) => { const o = mk(geo, mt, x, y, z); g.add(o); return o; };
@@ -3519,35 +3519,37 @@ function seaModel(g, sp, M, col) {
   return out;
 }
 /* the galleon, built in its own frame (y = 0 at the waterline). Everything above the main deck goes in out.upper, hidden while you are below deck */
-function galleonModel(g, M) {
-  const G = SH.GALLEON, D0 = G.deck[0], D1 = G.deck[1], HH = SH.hullHalf, L = G.L, K = L / 8, ST = G.stair, U1 = GEOS.box1 || (GEOS.box1 = new THREE.BoxGeometry(1, 1, 1)), out = {};
+/* a decked ship: the galleon, or (slim) the single-masted sailboat, which is laid out the same way at half the size */
+function galleonModel(g, M, sp) {
+  const slim = sp === 'sailboat', G = SH.SHIPS[sp] || SH.GALLEON, D0 = G.deck[0], D1 = G.deck[1], HH = z => SH.hullHalfOf(sp, z), L = G.L, K = L / 8, ST = G.stair, U1 = GEOS.box1 || (GEOS.box1 = new THREE.BoxGeometry(1, 1, 1)), out = {};
   const upper = new THREE.Group(); g.add(upper); out.upper = upper;
   const B = (par, m, x, y, z, sx, sy, sz, ry, rx, rz) => { const o = mk(U1, m, x, y, z); o.scale.set(sx, sy, sz); o.rotation.set(rx || 0, ry || 0, rz || 0, 'YXZ'); par.add(o); return o; };
   const sail = M(0xe8dcc0); sail.transparent = true; sail.side = THREE.DoubleSide; out.sailMat = sail; out.cloth = [];
   const hull = M(0x5a3a22), hullD = M(0x3a2414), wale = M(0x1e1410), deckM = M(0x9a7a52), deckM2 = M(0x8a6c48), inner = M(0x6e4c30), trim = M(0xb08a3a), rope = M(0x3a2e22), port = M(0x140e0a);
   // the hull: side planking from the keel up to a bulwark above the deck, following the hull's outline, with dark wales and gun ports
-  const top = D0 + 0.55, bot = -1.7, Z = []; for (let i = 0; i <= 24; i++) Z.push(-L + i * L / 12);
+  const top = D0 + (slim ? 0.42 : 0.55), bot = slim ? -1.0 : -1.7, Z = []; for (let i = 0; i <= 24; i++) Z.push(-L + i * L / 12);
   for (let i = 0; i < Z.length - 1; i++) { const z0 = Z[i], z1 = Z[i + 1], h0 = HH(z0), h1 = HH(z1 - 1e-3), zm = (z0 + z1) / 2, hm = (h0 + h1) / 2, len = Math.hypot(z1 - z0, h1 - h0), ang = Math.atan2(h1 - h0, z1 - z0);
     for (const sd of [-1, 1]) {
       const low = B(g, hull, sd * (hm - 0.12), (bot + D0) / 2 - 0.2, zm, 0.14, D0 - bot - 0.4, len + 0.05, sd * ang, 0, -sd * 0.12);   // leaning in toward the keel
-      const rise = zm < -4.6 * K ? 1.0 * Math.min(1, (-4.6 * K - zm) / 1.6) : zm > 5.2 * K ? 0.6 * Math.min(1, (zm - 5.2 * K) / 2) : 0;   // a raised sterncastle and forecastle line
+      const rise = slim ? 0 : zm < -4.6 * K ? 1.0 * Math.min(1, (-4.6 * K - zm) / 1.6) : zm > 5.2 * K ? 0.6 * Math.min(1, (zm - 5.2 * K) / 2) : 0;   // a raised sterncastle and forecastle line
       if (rise > 0.05) { B(upper, hull, sd * (hm + 0.05), top + rise / 2, zm, 0.14, rise, len + 0.05, sd * ang); B(upper, trim, sd * (hm + 0.02), top + rise + 0.04, zm, 0.22, 0.08, len + 0.06, sd * ang); }
       B(upper, hull, sd * (hm + 0.05), (D0 - 0.4 + top) / 2, zm, 0.14, top - D0 + 0.4, len + 0.05, sd * ang);
-      B(g, wale, sd * (hm + 0.13), 0.55, zm, 0.06, 0.16, len + 0.06, sd * ang); B(upper, wale, sd * (hm + 0.13), D0 - 0.15, zm, 0.06, 0.12, len + 0.06, sd * ang);
+      B(g, wale, sd * (hm + 0.13), slim ? 0.3 : 0.55, zm, 0.06, 0.16, len + 0.06, sd * ang); B(upper, wale, sd * (hm + 0.13), D0 - 0.15, zm, 0.06, 0.12, len + 0.06, sd * ang);
       B(upper, trim, sd * (hm + 0.02), top + 0.04, zm, 0.22, 0.08, len + 0.06, sd * ang);   // rail cap
-      if (i % 2 === 1 && zm > -6.5 * K && zm < 5.5 * K) B(g, port, sd * (hm + 0.12), 1.15, zm, 0.04, 0.34, 0.4, sd * ang);
+      if (!slim && i % 2 === 1 && zm > -6.5 * K && zm < 5.5 * K) B(g, port, sd * (hm + 0.12), 1.15, zm, 0.04, 0.34, 0.4, sd * ang);
     }
     B(g, hullD, 0, bot, zm, Math.max(0.3, hm * 1.4), 0.25, len + 0.05);   // the bottom
   }
-  B(g, hull, 0, (bot + D0 + 1.6) / 2, -L - 0.02, HH(-L) * 2 + 0.3, D0 + 1.6 - bot, 0.16); B(g, trim, 0, D0 + 1.65, -L - 0.05, HH(-L) * 2 + 0.3, 0.1, 0.2); B(g, trim, 0, D0 + 1.05, -L - 0.1, HH(-L) * 2, 0.08, 0.05);   // the transom, with a gilded rail
-  for (const sd of [-1, 1]) { const ln = mk(sph(0.14, 8), M(0xffd890, { emissive: 0xffb040 }), sd * 2.0, D0 + 2.05, -L - 0.15); upper.add(ln); B(upper, rope, sd * 2.0, D0 + 1.8, -L - 0.12, 0.04, 0.4, 0.04); }
-  for (let k = 0; k < 6; k++) B(g, port, (k - 2.5) * 0.8, D0 + 0.3, -L - 0.12, 0.45, 0.34, 0.03);   // stern windows
+  if (slim) { B(g, hull, 0, (bot + top) / 2, -L - 0.02, HH(-L) * 2 + 0.3, top - bot, 0.16); B(upper, trim, 0, top + 0.04, -L - 0.03, HH(-L) * 2 + 0.3, 0.08, 0.2); }
+  else { B(g, hull, 0, (bot + D0 + 1.6) / 2, -L - 0.02, HH(-L) * 2 + 0.3, D0 + 1.6 - bot, 0.16); B(g, trim, 0, D0 + 1.65, -L - 0.05, HH(-L) * 2 + 0.3, 0.1, 0.2); B(g, trim, 0, D0 + 1.05, -L - 0.1, HH(-L) * 2, 0.08, 0.05); }   // the transom, with a gilded rail
+  if (!slim) for (const sd of [-1, 1]) { const ln = mk(sph(0.14, 8), M(0xffd890, { emissive: 0xffb040 }), sd * 2.0, D0 + 2.05, -L - 0.15); upper.add(ln); B(upper, rope, sd * 2.0, D0 + 1.8, -L - 0.12, 0.04, 0.4, 0.04); }
+  if (!slim) for (let k = 0; k < 6; k++) B(g, port, (k - 2.5) * 0.8, D0 + 0.3, -L - 0.12, 0.45, 0.34, 0.03);   // stern windows
   // the decks: planks across the ship, with the hatch left open
   const hz0 = ST.z0 - 0.05, hz1 = ST.z1, hw = ST.w + 0.12;
   for (let z = -L + 0.05; z < L - 0.6; z += 0.5) { const zm = z + 0.25, w = HH(zm) - 0.04; if (w <= 0.1) continue; const m = Math.round(z * 2) % 2 ? deckM : deckM2;
     if (zm > hz0 && zm < hz1) { for (const sd of [-1, 1]) B(upper, m, sd * (w + hw) / 2, D0 - 0.05, zm, w - hw, 0.1, 0.49); } else B(upper, m, 0, D0 - 0.05, zm, w * 2, 0.1, 0.49);
-    if (zm > -10.3 && zm < 8.2) B(g, inner, 0, D1 - 0.05, zm, (HH(zm) - 0.5) * 2 + 0.3, 0.1, 0.49);   // the lower deck floor
-    if (zm > -10.3 && zm < 8.2 && !(zm > hz0 && zm < hz1)) B(upper, inner, 0, D0 - 0.16, zm, (HH(zm) - 0.1) * 2, 0.08, 0.49);     // the underside of the main deck, seen from below
+    if (zm > G.zl[0] - 0.4 && zm < G.zl[1] + 0.4) B(g, inner, 0, D1 - 0.05, zm, (HH(zm) - 0.5) * 2 + (slim ? -0.1 : 0.3), 0.1, 0.49);   // the lower deck floor
+    if (zm > G.zl[0] - 0.4 && zm < G.zl[1] + 0.4 && !(zm > hz0 && zm < hz1)) B(upper, inner, 0, D0 - 0.16, zm, (HH(zm) - 0.1) * 2, 0.08, 0.49);     // the underside of the main deck, seen from below
   }
   { const zl = hz1 - hz0, zc = (hz0 + hz1) / 2, n = 11, rise = D0 - D1, run = ST.z1 - ST.z0, ang = Math.atan2(rise, run);
     for (const sd of [-1, 1]) { B(upper, trim, sd * (hw + 0.07), D0 + 0.06, zc, 0.12, 0.14, zl + 0.1); B(upper, trim, sd * (hw + 0.07), D0 + 0.85, zc - 0.3, 0.07, 0.07, zl - 0.5); for (const q of [0.04, 0.36, 0.68]) B(upper, hullD, sd * (hw + 0.07), D0 + 0.45, hz0 + zl * q, 0.07, 0.8, 0.07);
@@ -3555,25 +3557,35 @@ function galleonModel(g, M) {
     B(upper, trim, 0, D0 + 0.06, hz0 - 0.05, hw * 2 + 0.26, 0.14, 0.12); B(upper, trim, 0, D0 + 0.85, hz0 - 0.05, hw * 2 + 0.2, 0.07, 0.07);
     for (let k = 0; k < n; k++) { const u = (k + 0.5) / n; B(g, k % 2 ? deckM : deckM2, ST.x, D0 - u * rise - 0.06, ST.z1 - u * run, ST.w * 2, 0.07, run / n + 0.04); } }   // a flight of stairs from the main deck down to the lower deck
   // masts through both decks, yards and square sails, a bowsprit with a jib
-  const H = [18, 20.5, 15.5];
-  G.masts.forEach(([mx, mz, mr], i) => {
+  const H = slim ? [13.5] : [18, 20.5, 15.5];
+  if (slim) {   // one mast: a mainsail on a boom that swings to leeward, and a jib to the bow
+    const [mx, mz, mr] = G.masts[0], Hm = H[0], boomY = D0 + 2.35, bl = 5.0, sin = Math.sin, PI = Math.PI;
+    upper.add(mk(cyl(mr * 0.6, mr, Hm - D0, 10), hullD, mx, (Hm + D0) / 2, mz)); upper.add(mk(cyl(mr + 0.1, mr + 0.14, 0.2, 10), wale, mx, D0 + 0.1, mz));
+    const boom = new THREE.Group(); boom.position.set(mx, boomY, mz); upper.add(boom); out.sail = boom; const bm = mk(cyl(0.06, 0.06, bl, 6), hullD, 0, 0, -bl / 2); bm.rotation.x = Math.PI / 2; boom.add(bm);
+    const Hh = Hm - 0.8 - boomY;
+    sailCloth(boom, sail, 8, (u, v, S, o) => { const k = u * (1 - v * 0.985), w = sin(PI * u) * (1 - v) * (0.3 + 0.7 * Math.min(1, v * 3)), fl = S.fl * 0.1 * sin(S.t * 9 + u * 6 + v * 4) * u; o[0] = S.p * 0.8 * w * S.f + fl + (1 - S.f) * 0.07 * sin(u * 9 + v * 7); o[1] = 0.08 + v * S.f * (Hh - 0.08); o[2] = -0.08 - k * (bl - 0.15); }, out.cloth);
+    { const B0 = [0, D0 + 0.9, L - 0.4], Hd = [mx, Hm - 2.0, mz + 0.2], C0 = [0, D0 + 1.0, mz + 0.6];
+      sailCloth(upper, sail, 7, (u, v, S, o) => { const bx = C0[2] + (B0[2] - C0[2]) * u, by = C0[1] + (B0[1] - C0[1]) * u, e = v * S.f, w = sin(PI * u) * sin(PI * Math.min(1, v * 0.9 + 0.08)); o[0] = S.p * 0.55 * w * S.f + S.fl * 0.08 * sin(S.t * 10 + u * 5 + v * 6) * (1 - u); o[1] = by + e * (Hd[1] - by); o[2] = bx + e * (Hd[2] - bx); }, out.cloth); }
+    for (const sd of [-1, 1]) { const st = B(upper, rope, sd * HH(mz) * 0.85, (D0 + Hm * 0.75) / 2, mz - 0.3, 0.03, Hm * 0.75 - D0, 0.03); st.rotation.z = sd * Math.atan2(HH(mz) * 0.85, Hm * 0.75 - D0); }
+    { const bs = mk(cyl(0.08, 0.12, 3.2, 7), hullD, 0, D0 + 0.75, L + 0.7); bs.rotation.x = Math.PI / 2 - 0.2; upper.add(bs); }
+  } else G.masts.forEach(([mx, mz, mr], i) => {
     upper.add(mk(cyl(mr * 0.7, mr, H[i] - D0, 10), hullD, mx, (H[i] + D0) / 2, mz)); upper.add(mk(cyl(mr + 0.12, mr + 0.16, 0.22, 10), wale, mx, D0 + 0.11, mz));   // stepped on the main deck: nothing stands in the way below
     for (const [yy, w, hgt] of [[H[i] * 0.45 + 1.5, 9.4 - i * 0.9, 4.8], [H[i] * 0.78 + 1, 7 - i * 0.7, 3.6]]) { const yd = mk(cyl(0.1, 0.1, w + 0.6, 6), hullD, mx, yy, mz + 0.25); yd.rotation.z = Math.PI / 2; upper.add(yd); const ph = i * 1.7 + yy; sailCloth(upper, sail, 6, (u, v, S, o) => { const e = v * S.f, bl = Math.sin(Math.PI * u) * Math.sin(Math.PI * Math.min(1, e + 0.02)) * (0.4 + 0.6 * S.f); o[0] = mx + (u - 0.5) * w * (1 - 0.05 * e); o[1] = yy - 0.1 - e * hgt; o[2] = mz + 0.32 + S.q * 0.85 * bl + S.fl * 0.07 * Math.sin(S.t * 8 + ph + u * 8 + v * 5) * v + (1 - S.f) * 0.06 * Math.sin(u * 14 + ph); }, out.cloth); }
     if (i === 1) { upper.add(mk(cyl(0.9, 0.7, 0.5, 10), hullD, mx, H[i] * 0.78 + 1.7, mz)); }   // crow's nest
     for (const sd of [-1, 1]) { const st = B(upper, rope, sd * HH(mz) * 0.85, (D0 + H[i] * 0.75) / 2, mz - 0.4, 0.03, H[i] * 0.75 - D0, 0.03); st.rotation.z = sd * Math.atan2(HH(mz) * 0.85, H[i] * 0.75 - D0); }   // shrouds
   });
-  { const bs = mk(cyl(0.14, 0.2, 8, 7), hullD, 0, D0 + 1.6, L + 2.2); bs.rotation.x = Math.PI / 2 - 0.35; upper.add(bs); const fs = mk(cyl(0.02, 0.02, 1, 4), rope, 0, 0, 0), a0 = new V3(0, D0 + 2.95, L + 5.9), a1 = new V3(G.masts[0][0], H[0] * 0.8, G.masts[0][1]); fs.position.copy(a0).add(a1).multiplyScalar(0.5); fs.scale.y = a0.distanceTo(a1); fs.quaternion.setFromUnitVectors(new V3(0, 1, 0), a1.clone().sub(a0).normalize()); upper.add(fs); }   // a forestay from the bowsprit to the foremast (the loose sail that hung here is gone)
-  const fig = mk(sph(0.45, 8), trim, 0, D0 + 0.4, L - 0.15); fig.scale.set(0.6, 1, 1.3); upper.add(fig);   // figurehead
+  if (!slim) { const bs = mk(cyl(0.14, 0.2, 8, 7), hullD, 0, D0 + 1.6, L + 2.2); bs.rotation.x = Math.PI / 2 - 0.35; upper.add(bs); const fs = mk(cyl(0.02, 0.02, 1, 4), rope, 0, 0, 0), a0 = new V3(0, D0 + 2.95, L + 5.9), a1 = new V3(G.masts[0][0], H[0] * 0.8, G.masts[0][1]); fs.position.copy(a0).add(a1).multiplyScalar(0.5); fs.scale.y = a0.distanceTo(a1); fs.quaternion.setFromUnitVectors(new V3(0, 1, 0), a1.clone().sub(a0).normalize()); upper.add(fs); }   // a forestay from the bowsprit to the foremast (the loose sail that hung here is gone)
+  if (!slim) { const fig = mk(sph(0.45, 8), trim, 0, D0 + 0.4, L - 0.15); fig.scale.set(0.6, 1, 1.3); upper.add(fig); }   // figurehead
   // the wheel on its post, the captain's flag
   { const wg = new THREE.Group(); wg.position.set(G.wheel[0], D0 + 1.05, G.wheel[1]); upper.add(wg); const ring = mk(torus(0.48, 0.04), deckM, 0, 0, 0); wg.add(ring); for (let k = 0; k < 8; k++) { const sp = B(wg, deckM, 0, 0, 0, 0.05, 1.2, 0.05); sp.rotation.set(0, 0, k * Math.PI / 4); } B(upper, hullD, G.wheel[0], D0 + 0.5, G.wheel[1] + 0.12, 0.2, 1.0, 0.2); out.wheel = wg; }
-  { const fl = GX.flag(1.8, 1.0, 0x8a1a1a, 7); fl.position.set(0, H[1] + 0.95, G.masts[1][1]); upper.add(fl); }
+  { const mi = slim ? 0 : 1, fl = slim ? GX.flag(1.1, 0.5, 0x8a1a1a, 6) : GX.flag(1.8, 1.0, 0x8a1a1a, 7); fl.position.set(0, H[mi] + (slim ? 0.2 : 0.95), G.masts[mi][1]); upper.add(fl); }
   // the boarding ladders: rope and rungs down each side amidships, from the rail to the water
   for (const sd of [-1, 1]) { const lad = new THREE.Group(); lad.position.set(sd * (HH(G.sideZ) + 0.06), 0, G.sideZ); g.add(lad); for (const dz of [-0.26, 0.26]) B(lad, rope, 0, D0 / 2 + 0.1, dz, 0.05, D0 + 1.0, 0.05); for (let k = 0; k < 8; k++) B(lad, deckM, 0, -0.25 + k * 0.32, 0, 0.08, 0.05, 0.56); }
   g.add(hullMask(t => Math.max(0, HH(-L + 2 * L * t) - 0.2), t => -L + 2 * L * t, 32, D0 - 0.3));   // high enough that no swell shows through the lower deck   // keep the sea out of the hull
   // below deck: four bunks along the hull, three chests, lanterns
-  for (const [bx, bz, br] of G.beds) { const b = structModel('bed', false, 1, { built: true }); b.position.set(bx, D1, bz); b.rotation.y = br; g.add(b); }
-  for (const [cx, cz, cr] of G.chests) { const ch = structModel('chest', false, 1, { built: true }); ch.position.set(cx, D1, cz); ch.rotation.y = cr; g.add(ch); }
-  for (const [x, z] of [[0, -7], [0, -1.5], [-1.9, 6], [1.9, 6]]) g.add(mk(sph(0.12, 8), M(0xffd890, { emissive: 0xffb040 }), x, D0 - 0.45, z));
+  if (!G.real) for (const [bx, bz, br] of G.beds) { const b = structModel('bed', false, 1, { built: true }); b.position.set(bx, D1, bz); b.rotation.y = br; g.add(b); }
+  if (!G.real) for (const [cx, cz, cr] of G.chests) { const ch = structModel('chest', false, 1, { built: true }); ch.position.set(cx, D1, cz); ch.rotation.y = cr; g.add(ch); }
+  for (const [x, z] of slim ? [[0, -3.9], [0, 1.2]] : [[0, -7], [0, -1.5], [-1.9, 6], [1.9, 6]]) g.add(mk(sph(0.12, 8), M(0xffd890, { emissive: 0xffb040 }), x, D0 - 0.45, z));
   return out;
 }
 function faeModel(g, sp, M, col) {
@@ -4353,7 +4365,7 @@ function applyRow(e, r, isMe) {
   }
   const fl = r[14]; c.cower = !!(fl & 2); c.crouchT = c.cower ? 0.95 : (fl & 8 ? 0.62 : 0); c.panicArms = fl & 4 ? 1 : 0; c.kickT = r[15];
   if (!isMe) { const py = c.airY || 0; c.groundY = r[19] || 0; c.airY = Math.max(0, (r[16] || 0) - c.groundY); if (py > 0.08 && c.airY < 0.01) c.pOffV.y -= 1.2; c.climbU = r[20] == null ? -1 : r[20]; c.rollU = r[21] == null ? -1 : r[21]; c.armed = !!(fl & 16); }
-  else { { const dk = Net.noDeckT > performance.now() ? 0 : r[23] || 0; if (r[23] && !dk) { } else if (dk) { if (!Net.deck || Net.deck.id !== dk || (Net.deck.lvl !== r[26] && SH.stairY(Net.deck.lx, Net.deck.lz) === null)) { Net.deck = { id: dk, lx: r[24], lz: r[25], lvl: r[26] }; Net.hist = []; Net.climb = null; } } else if (Net.deck) { Net.deck = null; Net.hist = []; } }
+  else { { const dk = Net.noDeckT > performance.now() ? 0 : r[23] || 0; if (r[23] && !dk) { } else if (dk) { if (!Net.deck || Net.deck.id !== dk || (Net.deck.lvl !== r[26] && SH.stairY(Net.deck.lx, Net.deck.lz, ((Net.chars.get(Net.deck.id) || {}).look || {}).sp) === null)) { Net.deck = { id: dk, lx: r[24], lz: r[25], lvl: r[26] }; Net.hist = []; Net.climb = null; } } else if (Net.deck) { Net.deck = null; Net.hist = []; } }
     if (Net.you) Net.you.st = st; if (performance.now() - (Net.armT || 0) > 700) Net.armed = !!(fl & 16); c.armed = Net.armed; if (!Net.climb && r[20] >= 0 && st === 'active') { c.pos.set(r[1], 0, r[2]); Net.localY = r[16] || 0; c.climbU = r[20]; c._srvClimbT = performance.now(); } }
   c.banding = !!(fl & 32); c.working = (fl & 4096) ? 2 : (fl & 2048) ? 1 : 0;
   if (st === 'active' && c.state === 'ragdoll' && c.alive && c.rag && !c.downed) { const now = performance.now(); if (!c._upWait) c._upWait = now; else if (now - c._upWait > 700) { c._upWait = 0; c.getUp(); } } else c._upWait = 0;
@@ -5554,8 +5566,8 @@ const Build = {
   /* aboard a galleon: both decks are its builder's ground, for things that stand on their own (no walls or floors) */
   updateShip(c, B) {
     const D = Net.deck, e = Net.chars.get(D.id), h = e && e.c; let ok = false, why = ''; if (!h) return; if (Input.wheel) { this.rot += Math.sign(Input.wheel) * Math.PI / 12; Input.wheel = 0; }
-    const sp = e.look.sp, sn = Math.sin(h.yaw), co = Math.cos(h.yaw), dx = _gp.x - h.pos.x, dz = _gp.z - h.pos.z, lx = dx * co - dz * sn, lz = dx * sn + dz * co, top = SH.WL + SH.boatDeckY(sp, D.lvl), o = e.look.owner, G0 = SH.GALLEON;
-    const keep = D.lvl === 0 ? [G0.helm, G0.wheel, [SH.hullHalf(G0.sideZ) - 0.8, G0.sideZ], [-(SH.hullHalf(G0.sideZ) - 0.8), G0.sideZ]] : [];
+    const sp = e.look.sp, sn = Math.sin(h.yaw), co = Math.cos(h.yaw), dx = _gp.x - h.pos.x, dz = _gp.z - h.pos.z, lx = dx * co - dz * sn, lz = dx * sn + dz * co, top = SH.WL + SH.boatDeckY(sp, D.lvl), o = e.look.owner, G0 = SH.SHIPS[sp] || SH.GALLEON;
+    const keep = D.lvl === 0 ? [G0.helm, G0.wheel, [SH.hullHalfOf(sp, G0.sideZ) - 0.8, G0.sideZ], [-(SH.hullHalfOf(sp, G0.sideZ) - 0.8), G0.sideZ]] : [];
     if (!SH.BOATS[sp].deck) why = 'There is no room to build in a boat this small.';
     else if (o && o !== Net.name && !Towers.side(o)) why = `This is ${o}'s ship: only its builder's crew can build aboard.`;
     else if (B.piece || B.boat || B.prefab || B.shape || B.tool || this.type === 'town_banner' || this.type === 'claim_tower' || SH.PENS[this.type]) why = 'That needs solid ground. Aboard you can build furniture, storage, lights, work stations and a guildstone.';
@@ -6965,7 +6977,7 @@ function interactPrompt(c, y) {
   for (const e of Net.chars.values()) {
     const a = e.c; if (!a.beast || !a.alive || a.monster) continue; let d = Math.hypot(a.pos.x - c.pos.x, a.pos.z - c.pos.z) - SH.SPECIES[a.sp].r;
     if (SH.BOATS[a.sp]) { if (Net.deck || Net.mountId || Net.climb || Math.abs(a.pos.x - c.pos.x) > 12 || Math.abs(a.pos.z - c.pos.z) > 12) continue; const big = !!SH.BOATS[a.sp].deck, sn = Math.sin(a.yaw), co = Math.cos(a.yaw), dx = c.pos.x - a.pos.x, dz = c.pos.z - a.pos.z, lx = dx * co - dz * sn, lz = dx * sn + dz * co, o = e.look.owner, mine = !(o && o !== Net.name && !Towers.side(o)), patch = e.hp < 100 ? ` · hull ${e.hp}% · <kbd>E</kbd> patch it (1 plank)` : '';
-      if (big) { const G = SH.GALLEON, dl = Math.hypot(Math.abs(lx) - (SH.hullHalf(G.sideZ) + 0.45), lz - G.sideZ), dh = Math.abs(lz) > G.L ? 9 : Math.max(0, Math.abs(lx) - SH.hullHalf(lz)); if (dl < 2.0 && Net.localY < SH.WL + 1.2) put(dl * 0.5 + 0.15, mine ? '<kbd>Space</kbd> Climb the ladder aboard' + patch : `${o}'s galleon`); else if (dh < 2.2) put(dh + 0.6, mine ? 'The boarding ladders hang amidships (or jump across from a dock)' + patch : `${o}'s galleon`); continue; }
+      if (big) { const G = SH.SHIPS[a.sp] || SH.GALLEON, nm = SH.BOATS[a.sp].name.toLowerCase(), dl = Math.hypot(Math.abs(lx) - (SH.hullHalfOf(a.sp, G.sideZ) + 0.45), lz - G.sideZ), dh = Math.abs(lz) > G.L ? 9 : Math.max(0, Math.abs(lx) - SH.hullHalfOf(a.sp, lz)); if (dl < 2.0 && Net.localY < SH.WL + 1.2) put(dl * 0.5 + 0.15, mine ? '<kbd>Space</kbd> Climb the ladder aboard' + patch : `${o}'s ${nm}`); else if (dh < 2.2) put(dh + 0.6, mine ? 'The boarding ladders hang amidships (or jump across from a dock)' + patch : `${o}'s ${nm}`); continue; }
       const hz = SH.BOATS[a.sp].len / 2, ds = Math.hypot(Math.max(0, Math.abs(lx) - SH.boatHalf(a.sp, clamp(lz, -hz, hz))), Math.max(0, Math.abs(lz) - hz)); if (ds < 1.3) put(ds + 0.15, mine ? `<kbd>F</kbd> Climb into the ${SH.BOATS[a.sp].name.toLowerCase()}` + patch : `${o}'s ${SH.BOATS[a.sp].name.toLowerCase()}`); continue; }
     if (d >= 1.7) continue;
     const SP = SH.SPECIES[a.sp], nm = SP.name.toLowerCase(), o = e.look.owner; let t;
@@ -6975,7 +6987,7 @@ function interactPrompt(c, y) {
     put(d + 0.15, t);
   }
   { const fp = Fish.prompt(c); if (fp) put(fp[0], fp[1]); }
-  if (Net.deck) { const D = Net.deck, G = SH.GALLEON, be = Net.chars.get(D.id), sp = be && be.look.sp, BB = SH.BOATS[sp];   // aboard a boat
+  if (Net.deck) { const D = Net.deck, be = Net.chars.get(D.id), sp = be && be.look.sp, BB = SH.BOATS[sp], G = SH.SHIPS[sp] || SH.GALLEON;   // aboard a boat
     if (BB && D.lvl === 0) { const big = !!BB.deck, H = big ? G.helm : [BB.seats[0][0], BB.seats[0][1] + 0.35], dh = Math.hypot(D.lx - H[0], D.lz - H[1]); if (dh < (big ? 1.3 : 0.8)) put(dh - 0.3, `<kbd>F</kbd> Take the ${big ? 'wheel' : sp === 'rowboat' ? 'oars' : 'helm'}`);
       const edge = SH.boatHalf(sp, D.lz) - (big ? 0.35 : 0.1) - Math.abs(D.lx); if (edge < 0.7) put(edge + (big ? 0.3 : 0.9), big ? (Math.abs(D.lz - G.sideZ) < 1.3 ? '<kbd>F</kbd> Climb down the ladder · <kbd>Space</kbd> jump overboard' : '<kbd>F</kbd> Climb over the side · <kbd>Space</kbd> jump overboard') : '<kbd>F</kbd> Step out · <kbd>Space</kbd> hop out'); }
     }

@@ -995,14 +995,20 @@ function start(opts = {}) {
   const toWorld = (b, lx, lz) => { const s = Math.sin(b.yaw), co = Math.cos(b.yaw); return [b.x + lx * co + lz * s, b.z - lx * s + lz * co]; };
   /* what a boat is launched with: a galleon's bunks and chests below, a sailboat's sea chest on its foredeck */
   function shipFurniture(b) {
-    const old = b.fv | 0; b.fv = 2; const mine = [...W.structs.values()].filter(st => st.ship === b.key);
+    const old = b.fv | 0; b.fv = 3; let mine = [...W.structs.values()].filter(st => st.ship === b.key);
+    if (old < 3 && b.sp === 'sailboat' && mine.length) {   // a sailboat from before it became a ship: its old sea chest goes below with everything in it, a bunk is added, and the bigger hull shifts clear of the shallows
+      const G = S.SHIPS.sailboat, mkb = (type, q) => { const st = { id: newId(), type, ship: b.key, lvl: 1, lx: q[0], lz: q[1], lrot: q[2], ly: G.deck[1], x: b.x, z: b.z, rot: 0, y: S.WL, built: true, have: {}, fuel: 0, slots: [], owner: b.owner || '', ob: 'struct', r: BUILDS[type].r }; W.structs.set(st.id, st); placeFurn(st, b); ev({ k: 'struct', s: structOut(st) }); };
+      const ch = mine.find(st => st.type === 'chest' && !st.user); if (ch) { const q = G.chests[0]; ch.lvl = 1; ch.lx = q[0]; ch.lz = q[1]; ch.lrot = q[2]; ch.ly = G.deck[1]; ch.shipId = 0; } else mkb('chest', G.chests[0]); if (!mine.some(st => st.type === 'bed' && !st.user)) mkb('bed', G.beds[0]);
+      if (!hullClear(b, b.x, b.z)) { let done = false; for (let d = 1; d <= 24 && !done; d += 1) for (let k = 0; k < 12 && !done; k++) { const a = k / 12 * 6.283, x = b.x + Math.cos(a) * d, z = b.z + Math.sin(a) * d; if (hullClear(b, x, z)) { b.x = x; b.z = z; done = true; } } }
+      for (const c of W.chars.values()) { if (c.mount === b.id && c.seat) { c.mount = 0; c.seat = 0; } if (c.deck && c.deck.id === b.id) { const sp = S.boatDeckSpot('sailboat', 0, c.deck.lx, c.deck.lz, null) || [0, 2.5]; c.deck.lvl = 0; c.deck.lx = sp[0]; c.deck.lz = sp[1]; c.deck.wx = undefined; } }
+      return; }
     if (mine.length) {   // a galleon from before it grew: its bunks and chests move to their new places with everything in them, and the hull shifts clear of the shore or dock if it no longer fits
-      if (old < 2 && isGalleon(b)) { let bi = 0, ci = 0; for (const st of mine) { if (st.user) { if (Math.abs(st.lx) < 1.3 && st.lz > 0.6 && st.lz < 5.7) { st.lx = (st.lx < 0 ? -1 : 1) * 1.7; st.shipId = 0; } continue; } const q = st.type === 'bed' ? GAL.beds[bi++] : st.type === 'chest' ? GAL.chests[ci++] : null; if (q) { st.lvl = 1; st.lx = q[0]; st.lz = q[1]; st.lrot = q[2]; st.shipId = 0; } }
+      if (old < 2 && b.sp === 'galleon') { let bi = 0, ci = 0; for (const st of mine) { if (st.user) { if (Math.abs(st.lx) < 1.3 && st.lz > 0.6 && st.lz < 5.7) { st.lx = (st.lx < 0 ? -1 : 1) * 1.7; st.shipId = 0; } continue; } const q = st.type === 'bed' ? S.GALLEON.beds[bi++] : st.type === 'chest' ? S.GALLEON.chests[ci++] : null; if (q) { st.lvl = 1; st.lx = q[0]; st.lz = q[1]; st.lrot = q[2]; st.shipId = 0; } }
         if (!hullClear(b, b.x, b.z)) { let done = false; for (let d = 1; d <= 16 && !done; d += 1) for (let k = 0; k < 12 && !done; k++) { const a = k / 12 * 6.283, x = b.x + Math.cos(a) * d, z = b.z + Math.sin(a) * d; if (hullClear(b, x, z)) { b.x = x; b.z = z; done = true; } } }
         for (const c of W.chars.values()) if (c.deck && c.deck.id === b.id) { const sp = S.boatDeckSpot('galleon', c.deck.lvl, c.deck.lx, c.deck.lz, null); if (sp) { c.deck.lx = sp[0]; c.deck.lz = sp[1]; c.deck.wx = undefined; } } }
       return; }
     const mk = (type, [lx, lz, lr], lvl, ly) => { const st = { id: newId(), type, ship: b.key, lvl, lx, lz, lrot: lr, x: b.x, z: b.z, rot: 0, y: S.WL, built: true, have: {}, fuel: 0, slots: [], owner: b.owner || '', ob: 'struct', r: BUILDS[type].r }; if (ly != null) st.ly = ly; W.structs.set(st.id, st); placeFurn(st, b); ev({ k: 'struct', s: structOut(st) }); };
-    if (isGalleon(b)) { for (const q of GAL.beds) mk('bed', q, 1); for (const q of GAL.chests) mk('chest', q, 1); }
+    if (isGalleon(b)) { const G = S.SHIPS[b.sp], ly = G.real ? G.deck[1] : undefined; for (const q of G.beds) mk('bed', q, 1, ly); for (const q of G.chests) mk('chest', q, 1, ly); }
     else if (S.BOATS[b.sp].chest) mk('chest', S.BOATS[b.sp].chest, 0, 0.5);
   }
   /* can a galleon's hull sit here: deep water under it and no dock in it */
@@ -1042,12 +1048,12 @@ function start(opts = {}) {
       for (const c of charsNear(b.x, b.z, R)) { if (c.kind !== 'player' || !c.alive || c.state !== 'active' || c.deck || c.mount || c.climb || c.swim || c.carry || (c.noBoardT || 0) > W.clock) continue;
         if (b.owner && !sameSide(b.owner, c.name)) continue; let [lx, lz] = toLocal(b, c.x, c.z);
         if (isGalleon(b) && c.y > c.gy + 0.2 && c.y > top - 1.3 && c.y < top - 0.3 && c.vy < 2) {   // in the air beside or over a galleon: you catch the rail and swing aboard
-          if (Math.abs(lz) > GAL.L + 0.6 || Math.abs(lx) > S.hullHalf(clamp(lz, -GAL.L + 0.5, GAL.L - 1.5)) + 0.9) continue; const sp = S.boatDeckSpot('galleon', 0, lx, lz, b.furn); if (!sp || Math.hypot(sp[0] - lx, sp[1] - lz) > 2.4) continue; lx = sp[0]; lz = sp[1]; }
+          if (Math.abs(lz) > S.SHIPS[b.sp].L + 0.6 || Math.abs(lx) > S.hullHalfOf(b.sp, clamp(lz, -S.SHIPS[b.sp].L + 0.5, S.SHIPS[b.sp].L - 1.5)) + 0.9) continue; const sp = S.boatDeckSpot(b.sp, 0, lx, lz, b.furn); if (!sp || Math.hypot(sp[0] - lx, sp[1] - lz) > 2.4) continue; lx = sp[0]; lz = sp[1]; }
         else { if (c.vy > 0.5 || c.y > top + 0.16 || c.y < top - 0.3) continue; if (!S.boatDeckFree(b.sp, 0, lx, lz, 0.25, b.furn)) continue; }
         { const vx = c.vx, vz = c.vz; deckBoard(c, b, 0, lx, lz); c.vx = vx; c.vz = vz; c.shipAir = 0; } ev({ k: 'tp', id: c.id }); ev({ k: 'thud', x: r2(c.x), z: r2(c.z) }); } }
   }
   /* what you can do aboard: take the helm, go below or up, climb out or over the side */
-  const helmOf = b => isGalleon(b) ? GAL.helm : [S.BOATS[b.sp].seats[0][0], S.BOATS[b.sp].seats[0][1] + 0.35];
+  const helmOf = b => isGalleon(b) ? S.SHIPS[b.sp].helm : [S.BOATS[b.sp].seats[0][0], S.BOATS[b.sp].seats[0][1] + 0.35];
   function deckTargets(c, L) {
     const D = c.deck, b = W.chars.get(D.id); if (!b) return; const big = isGalleon(b);
     if (D.lvl === 0) {
@@ -1063,10 +1069,10 @@ function start(opts = {}) {
       c.deck = null; c.mount = b.id; c.seat = 0; b.seats = b.seats || []; b.seats[0] = c.id; b.rider = c.id; b.ride = { yaw: b.yaw, spd: 0 }; b.sail = 0; c.vx = c.vz = 0; c.c.st = 'idle'; c.crouch = false;
       ev({ k: 'mount', id: c.id, h: b.id, yaw: r2(b.yaw), seat: 0 });
       return c.msg(S.BOATS[b.sp].sails ? `At the ${big ? 'wheel' : 'helm'}. Left click lets the sails down (half, then full), right click hauls them up. Steer with the mouse. F lets go.` : 'At the oars. W rows (Shift pulls hard), S backs water. Steer with the mouse. F lets go.', 'info', 'boat'); }
-    if (T.k === 'hatch') { if (D.lvl === 0) { D.lvl = 1; D.lx = GAL.ladder[0]; D.lz = GAL.ladder[1] + 0.3; } else { D.lvl = 0; D.lx = GAL.hatch[0] + 0.9; D.lz = GAL.hatch[1]; } placeOnDeck(c, b); ev({ k: 'tp', id: c.id }); return; }
+    if (T.k === 'hatch') { if (D.lvl === 0) { D.lvl = 1; D.lx = S.SHIPS[b.sp].ladder[0]; D.lz = S.SHIPS[b.sp].ladder[1] + 0.3; } else { D.lvl = 0; D.lx = S.SHIPS[b.sp].hatch[0] + 0.9; D.lz = S.SHIPS[b.sp].hatch[1]; } placeOnDeck(c, b); ev({ k: 'tp', id: c.id }); return; }
     if (T.k === 'rail') {   // out of the boat: onto a dock or the bank if one is right there; a galleon's ladder if you are at it; else into the sea
       const sd = Math.sign(D.lx) || 1, land = sideLanding(b, sd, D.lz, big ? [0.9, 1.4, 2.0] : [0.5, 0.9, 1.4]);
-      if (big && Math.abs(D.lz - GAL.sideZ) < 1.3) return ladderDown(c, b, sd);
+      if (big && Math.abs(D.lz - S.SHIPS[b.sp].sideZ) < 1.3) return ladderDown(c, b, sd);
       if (land) { leaveDeck(c, land[0], land[1]); return c.msg(big ? 'You climb down off the ship.' : 'You step out of the boat.', 'info', 'boat'); }
       const [x, z] = toWorld(b, sd * (S.boatHalf(b.sp, D.lz) + 0.9), D.lz); leaveDeck(c, x, z); ev({ k: 'splash', x: r2(x), z: r2(z), big: 1 }); return; }
   }
@@ -1078,9 +1084,9 @@ function start(opts = {}) {
   }
   function offDeckInAir(c, b, vy) { const vx = c.vx, vz = c.vz; leaveDeck(c, undefined, undefined, 0.01, true); c.vy = vy; c.vx = vx; c.vz = vz; c.onGround = false; c.shipAir = b.id; c.noBoardT = W.clock + 0.25; }
   /* boarding from outside: how far you are from the hull, and the deck spot nearest you */
-  function hullDist(b, x, z) { const [lx, lz] = toLocal(b, x, z); if (lz > GAL.L || lz < -GAL.L) return Math.hypot(Math.max(0, Math.abs(lz) - GAL.L), Math.max(0, Math.abs(lx) - (lz > 0 ? 0 : 2.9))); return Math.max(0, Math.abs(lx) - S.hullHalf(lz)); }
+  function hullDist(b, x, z) { const [lx, lz] = toLocal(b, x, z); if (lz > S.SHIPS[b.sp].L || lz < -S.SHIPS[b.sp].L) return Math.hypot(Math.max(0, Math.abs(lz) - S.SHIPS[b.sp].L), Math.max(0, Math.abs(lx) - (lz > 0 ? 0 : S.hullHalfOf(b.sp, -S.SHIPS[b.sp].L)))); return Math.max(0, Math.abs(lx) - S.hullHalfOf(b.sp, lz)); }
   /* the galleon's boarding ladders hang amidships, one each side: [distance to the nearer foot, which side] */
-  function ladderNear(b, x, z) { const [lx, lz] = toLocal(b, x, z), sd = Math.sign(lx) || 1; return [Math.hypot(Math.abs(lx) - (S.hullHalf(GAL.sideZ) + 0.45), lz - GAL.sideZ), sd]; }
+  function ladderNear(b, x, z) { const [lx, lz] = toLocal(b, x, z), sd = Math.sign(lx) || 1; return [Math.hypot(Math.abs(lx) - (S.hullHalfOf(b.sp, S.SHIPS[b.sp].sideZ) + 0.45), lz - S.SHIPS[b.sp].sideZ), sd]; }
   /* a climb in the ship's own place: up a galleon's ladder or over a small boat's side; when it ends you are aboard */
   function climbAboard(c, b, lx, lz, ex, ez) {
     const [wx, wz] = toWorld(b, lx, lz), [gx, gz] = toWorld(b, ex, ez), top = S.WL + S.boatDeckY(b.sp, 0), dl = Math.hypot(wx - gx, wz - gz) || 1, y0 = Math.min(c.y, top);
@@ -1088,15 +1094,15 @@ function start(opts = {}) {
     c.climb = Object.assign({}, cl, { t: 0 }); c.swim = false; c.c.st = 'idle'; c.drawing = false; c.band = null; c.roll = null; c.vy = 0; c.vx = c.vz = 0; c.yaw = c.faceYaw = Math.atan2(cl.dx, cl.dz); ev({ k: 'climb', id: c.id, cl });
   }
   function ladderDown(c, b, sd) {
-    const hh = S.hullHalf(GAL.sideZ), [ex, ez] = toWorld(b, sd * hh, GAL.sideZ), land = sideLanding(b, sd, GAL.sideZ, [0.8, 1.2, 1.7]), [fx, fz] = land ? land : toWorld(b, sd * (hh + 0.95), GAL.sideZ), y1 = land ? land[2] : S.WL - 1.0, top = S.WL + GAL.deck[0];
-    const [nx, nz] = toWorld(b, sd * (hh + 1), GAL.sideZ), dl = Math.hypot(nx - ex, nz - ez) || 1; leaveDeck(c); c.y = top;
+    const hh = S.hullHalfOf(b.sp, S.SHIPS[b.sp].sideZ), [ex, ez] = toWorld(b, sd * hh, S.SHIPS[b.sp].sideZ), land = sideLanding(b, sd, S.SHIPS[b.sp].sideZ, [0.8, 1.2, 1.7]), [fx, fz] = land ? land : toWorld(b, sd * (hh + 0.95), S.SHIPS[b.sp].sideZ), y1 = land ? land[2] : S.WL - 1.0, top = S.WL + S.SHIPS[b.sp].deck[0];
+    const [nx, nz] = toWorld(b, sd * (hh + 1), S.SHIPS[b.sp].sideZ), dl = Math.hypot(nx - ex, nz - ez) || 1; leaveDeck(c); c.y = top;
     const cl = { mode: 'down', x0: +c.x.toFixed(2), z0: +c.z.toFixed(2), y0: +top.toFixed(2), ex: +ex.toFixed(2), ez: +ez.toFixed(2), dx: +((nx - ex) / dl).toFixed(3), dz: +((nz - ez) / dl).toFixed(3), top: +top.toFixed(2), x1: +fx.toFixed(2), z1: +fz.toFixed(2), y1: +y1.toFixed(2), dur: +(0.8 + 0.2 * (top - y1)).toFixed(2) };
     c.climb = Object.assign({}, cl, { t: 0 }); c.c.st = 'idle'; c.drawing = false; c.band = null; c.vy = 0; c.yaw = c.faceYaw = Math.atan2(-cl.dx, -cl.dz); ev({ k: 'climb', id: c.id, cl });
   }
   function galleonBoard(c, b) {
     if (b.owner && !sameSide(b.owner, c.name)) return c.msg(`That is ${b.owner}'s galleon.`, 'info', 'boat'); if (c.carry) return c.msg('Put down what you are carrying first.', 'info'); if (c.climb) return;
     const [d, sd] = ladderNear(b, c.x, c.z); if (d > 2.0) return c.msg('Climb aboard by one of the ladders hanging amidships (Space at its foot), or jump across from a dock.', 'info', 'boat');
-    const hh = S.hullHalf(GAL.sideZ), spot = S.boatDeckSpot('galleon', 0, sd * (hh - 0.8), GAL.sideZ, b.furn) || [sd * 1.5, GAL.sideZ]; climbAboard(c, b, spot[0], spot[1], sd * hh, GAL.sideZ);
+    const hh = S.hullHalfOf(b.sp, S.SHIPS[b.sp].sideZ), spot = S.boatDeckSpot(b.sp, 0, sd * (hh - 0.8), S.SHIPS[b.sp].sideZ, b.furn) || [sd * 1.5, S.SHIPS[b.sp].sideZ]; climbAboard(c, b, spot[0], spot[1], sd * hh, S.SHIPS[b.sp].sideZ);
   }
   /* a sunk boat: its chests spill their goods into the sea; bunks and anything built aboard are gone */
   /* A broken ship goes to the bottom and lies there as a wreck. Everything that was in its chests (and a little of its timber) stays in the wreck,
@@ -1963,8 +1969,8 @@ function start(opts = {}) {
     if (!b.owner || !sameSide(b.owner, c.name)) return c.msg(`This is ${b.owner || 'someone'}'s ship. Only its builder's crew can build aboard.`, 'info', 'claim');
     if (B.piece || B.boat || B.prefab || B.shape || B.tool || m.type === 'town_banner' || m.type === 'claim_tower' || S.PENS[m.type]) return c.msg('That needs solid ground. Aboard you can build furniture, storage, lights, work stations and a guildstone.', 'info', 'build');
     const [lx, lz] = toLocal(b, +m.x, +m.z); if (Math.hypot(lx - D.lx, lz - D.lz) > 4.5) return c.msg('Too far away to place that.', 'info');
-    if (!S.boatDeckFree('galleon', D.lvl, lx, lz, B.r + 0.15, shipExtras(b))) return c.msg('Something is in the way, or it is too close to the rail.', 'info');
-    const keep = D.lvl === 0 ? [GAL.helm, GAL.wheel, [S.hullHalf(GAL.sideZ) - 0.8, GAL.sideZ], [-(S.hullHalf(GAL.sideZ) - 0.8), GAL.sideZ]] : [];
+    if (!S.boatDeckFree(b.sp, D.lvl, lx, lz, B.r + 0.15, shipExtras(b))) return c.msg('Something is in the way, or it is too close to the rail.', 'info');
+    const keep = D.lvl === 0 ? [S.SHIPS[b.sp].helm, S.SHIPS[b.sp].wheel, [S.hullHalfOf(b.sp, S.SHIPS[b.sp].sideZ) - 0.8, S.SHIPS[b.sp].sideZ], [-(S.hullHalfOf(b.sp, S.SHIPS[b.sp].sideZ) - 0.8), S.SHIPS[b.sp].sideZ]] : [];
     for (const k of keep) if (Math.hypot(lx - k[0], lz - k[1]) < B.r + 0.75) return c.msg('Keep the wheel, the hatch and the ladders clear.', 'info');
     for (const o of W.chars.values()) if (o !== c && o.deck && o.deck.id === b.id && o.deck.lvl === D.lvl && Math.hypot(o.deck.lx - lx, o.deck.lz - lz) < B.r + 0.3) return c.msg('Someone is standing there.', 'info');
     if ([...W.structs.values()].filter(st => st.ship === b.key && st.user).length >= 30) return c.msg('The ship is full: take something down first (max 30 things built aboard).', 'info');
@@ -4067,7 +4073,7 @@ function start(opts = {}) {
     const pg = progOf(cl.name); if (!pg.race) { pg.race = cl.race || 'human'; const R = S.RACES[pg.race]; for (const a in S.ATTRS) pg.attrs[a] += R.attrs[a] - S.BASE_ATTR; }
     let p = prof && prof.x != null && !(prof.x > S.DUN.x && !dunAt(prof.x)) ? { x: prof.x, z: prof.z } : S.RACES[pg.race].townBan ? (() => { const a = rand(-1.4, 0.2); return spawnPoint(S.TC.x + Math.cos(a) * 48, S.TC.z + Math.sin(a) * 48, 0, 6); })() : spawnPoint(S.TC.x, S.TC.z, 2.5, 6.5);
     let onDeck = null; if (prof && prof.deck) { const sh = shipByKey(prof.deck.key); if (sh && sh.alive) { onDeck = { id: sh.id, lvl: prof.deck.lvl, lx: prof.deck.lx, lz: prof.deck.lz }; p = { x: sh.x, z: sh.z }; } }
-    if (!prof && W.beds[cl.name] && W.structs.get(W.beds[cl.name]) && W.structs.get(W.beds[cl.name]).ship) { const b = W.structs.get(W.beds[cl.name]), sh = shipByKey(b.ship); if (sh && sh.alive) { if (isGalleon(sh)) onDeck = { id: sh.id, lvl: 1, lx: b.lx * 0.3, lz: b.lz }; else { const sp = S.boatDeckSpot(sh.sp, 0, b.lx, b.lz, sh.furn || shipExtras(sh)) || [0, -1]; onDeck = { id: sh.id, lvl: 0, lx: sp[0], lz: sp[1] }; } p = { x: sh.x, z: sh.z }; } }
+    if (!prof && W.beds[cl.name] && W.structs.get(W.beds[cl.name]) && W.structs.get(W.beds[cl.name]).ship) { const b = W.structs.get(W.beds[cl.name]), sh = shipByKey(b.ship); if (sh && sh.alive) { if (sh.sp === 'galleon') onDeck = { id: sh.id, lvl: 1, lx: b.lx * 0.3, lz: b.lz }; else { const sp = S.boatDeckSpot(sh.sp, b.lvl || 0, b.lx, b.lz, sh.furn || shipExtras(sh)) || [0, -1]; onDeck = { id: sh.id, lvl: b.lvl || 0, lx: sp[0], lz: sp[1] }; } p = { x: sh.x, z: sh.z }; } }
     else if (!prof && W.beds[cl.name]) { const b = W.structs.get(W.beds[cl.name]); if (b && b.built && b.type === 'bed') { p = { x: b.x, z: b.z, y: (b.y || 0) + BUILDS.bed.h }; } else delete W.beds[cl.name]; }   // you wake standing on your bed
     const c = new Char({ kind: 'player', name: cl.name, team: 'player', x: p.x, z: p.z, hp: 130, app: cl.app }); if (p.y != null) { c.y = c.gy = p.y; c.onGround = true; }
     if (prof && prof.equip && prof.equip.pack !== undefined) { const pk = prof.equip.pack; delete prof.equip.pack; if (pk) { const cape = prof.equip.back; prof.equip.back = pk; if (cape) { const k = prof.inv.findIndex(v => !v); if (k >= 0) prof.inv[k] = { id: cape, n: 1 }; else prof.inv.push({ id: cape, n: 1 }); } } }   // packs used to have a slot of their own: now they are worn on the back (a cape that was there goes into the inventory)
@@ -4548,7 +4554,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); running = false; clearTimeout(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { try { gcObs && gcObs.disconnect(); loopMon && loopMon.disable(); } catch (e) { } running = false; clearTimeout(loop); for (const cl of clients) { try { stashProfile(cl); if (cl.joined) saveCompanions(cl.name); } catch (e) { } } save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { hurt, stepWildlife, sleepIn, wake, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
+  return { stop, port, world: W, save, _debug: { hurt, stepWildlife, sleepIn, wake, shipFurniture, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 
 module.exports = { start, VERSION };

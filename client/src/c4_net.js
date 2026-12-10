@@ -567,6 +567,7 @@ function localSpeed(c, mx, mz) {
   if (c.combat.st === 'block') sp = 1.7; if (c.combat.st === 'strike') sp *= 0.6;
   const cv = you && you.carry; if (cv) sp *= cv.type === 'log' ? (cv.n > 1 ? 0.45 : 0.55) : (cv.n > 6 ? 0.82 : 0.92);
   if (you && you.pull) sp *= SH.WAGON.footMul;
+  if (!c.loaded && you && you.equip && (SH.WEAPONS[you.equip.main] || {}).ranged === 'xbow') sp *= 0.5;
   if (c.missing.size) sp *= 0.85; return sp;
 }
 function predict(dt) {

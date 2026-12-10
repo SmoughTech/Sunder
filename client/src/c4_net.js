@@ -667,7 +667,7 @@ function reconcile(row, ack) {
     const i = Net.hist.findIndex(h => h.seq === ack); if (i < 0) return; const h = Net.hist[i]; Net.hist.splice(0, i + 1); if (!h.dl) return;
     const ex = row[24] - h.dl[0], ez = row[25] - h.dl[1], err = Math.hypot(ex, ez); if (err > 1.5) { Net.deck.lx = row[24]; Net.deck.lz = row[25]; Net.hist = []; return; }
     const k = err > 0.4 ? 0.5 : 0.2; Net.deck.lx += ex * k; Net.deck.lz += ez * k; for (const q of Net.hist) if (q.dl) { q.dl[0] += ex * k; q.dl[1] += ez * k; } return; }
-  if (Net.snapNext) { Net.snapNext = false; c.pos.set(row[1], 0, row[2]); Net.hist = []; return; }
+  if (Net.snapNext) { Net.snapNext = false; c.pos.set(row[1], 0, row[2]); if (row[16] != null) { Net.localY = row[16]; Net.localVy = 0; Net.ground = row[16]; } Net.hist = []; return; }
   if (Net.climb || row[20] >= 0) { Net.hist = []; return; }
   if (c.state !== 'active' || ST_N[row[6]] !== 'active') { Net.hist = []; return; }
   const i = Net.hist.findIndex(h => h.seq === ack); if (i < 0) return;

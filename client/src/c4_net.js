@@ -653,7 +653,7 @@ function predict(dt) {
   Net.sendT += dt;
   if (Net.sendT >= 1 / 30) {
     Net.sendT = 0; const m = Object.assign({ t: 'in', seq: ++Net.seq }, Net.inp, Net.queued); Net.queued = {};
-    send(m); Net.hist.push({ seq: Net.seq, dl: Net.deck ? [Net.deck.lx, Net.deck.lz] : null, x: c.pos.x, z: c.pos.z, ry: Net.ride ? Net.ride.yaw : undefined, rs: Net.ride ? Net.ride.spd : 0 }); if (Net.hist.length > 120) Net.hist.shift();
+    send(m); Net.hist.push({ t: performance.now(), seq: Net.seq, dl: Net.deck ? [Net.deck.lx, Net.deck.lz] : null, x: c.pos.x, z: c.pos.z, ry: Net.ride ? Net.ride.yaw : undefined, rs: Net.ride ? Net.ride.spd : 0 }); if (Net.hist.length > 120) Net.hist.shift();
   }
 }
 function r20Climbing(c) { return c.climbU >= 0 && !Net.climb && c._srvClimbT && performance.now() - c._srvClimbT < 200; }
@@ -847,6 +847,7 @@ function onMsg(m) {
     }
     case 's': {
       const now = performance.now() / 1000; const target = m.tm - now; Net.syncSnap(now, target); if (Net.lastSnapAt) Lag.snapGap((now - Net.lastSnapAt) * 1000, m.wt != null && Net.lastSnapWt != null ? (m.wt - Net.lastSnapWt + 100000000) % 100000000 : (m.tm - Net.lastSnapTm) * 1000); Net.lastSnapAt = now; Net.lastSnapTm = m.tm; Net.lastSnapWt = m.wt;
+      if (m.ack && m.ack !== Net.ackSeen) { Net.ackSeen = m.ack; const h0 = Net.hist.find(q => q.seq === m.ack); if (h0 && h0.t) { const rt = performance.now() - h0.t; Lag.rtN = (Lag.rtN || 0) + 1; Lag.rtSum = (Lag.rtSum || 0) + rt; if (rt > (Lag.rtMax || 0)) Lag.rtMax = rt; if (rt > 400) Lag.rtBad = (Lag.rtBad || 0) + 1; } }
       Net.lastSnap = now; if (m.sta != null) { Net.sta = m.sta; if (Net.you) Net.you.sta = m.sta; } if (m.mana != null) Net.mana = m.mana; Net.band = m.band || 0;
       if (m.ev) for (const e of m.ev) onEvent(e);
       Net.rowsById = new Map(); for (const r of m.c) Net.rowsById.set(r[0], r);

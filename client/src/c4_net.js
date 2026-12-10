@@ -836,7 +836,7 @@ function onMsg(m) {
     case 'duel': Social.onDuel(m); break;
     case 'trade': Social.onTrade(m); break;
     case 'welcome':
-      World.build(); if (m.seed != null) World.setTerrain(m.seed); resetWorld(); Net.connected = true; Net.serverName = m.name; Net.time = m.time; Net.dayLen = m.dayLen; Net.timeAt = performance.now() / 1000; Weather.set(m.wx);
+      World.build(); if (m.seed != null) World.setTerrain(m.seed); resetWorld(); Net.connected = true; Net.serverV = m.v; Net.serverName = m.name; Net.time = m.time; Net.dayLen = m.dayLen; Net.timeAt = performance.now() / 1000; Weather.set(m.wx);
       Chunks.reset(m.chunk || 50); Forts.load(m.forts || []); Dungeons.load(m.dungeons); Portals.load(m.portals); Trees.load(m.trees); Rocks.load(m.rocks); for (const it of m.items) Items.set(it); Plants.load(m.plants || []); Structs.load(m.structs || []); Camps.load(m.pois || []);
       for (const L of m.chars) onLook(L);
       Net.name = m.me; Net.you = null; Net.myId = 0; $('charsel').classList.add('hidden'); UI.hideDeath(); UI.connected(); break;

@@ -13,7 +13,7 @@ const { WEAPONS, ITEMS, CARRY, RECIPES, DIRS, MIRROR, HALF, TREE_TYPES, BUILDS, 
 const TOWN = S.genTown();
 const FORTS = S.genForts(), FORT = Object.fromEntries(FORTS.map(f => [f.id, f]));
 
-const VERSION = '0.56.0';
+const VERSION = (() => { try { return require('../package.json').version; } catch (e) { return 'unknown'; } })();   // the game's version (the same number the launcher shows)
 const TICK = 1 / 30, SNAP_EVERY = 2, VIEW = 70, MAX_PLAYERS = 64;
 const rand = (a, b) => a + Math.random() * (b - a);
 const randi = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
@@ -4257,7 +4257,8 @@ function start(opts = {}) {
     '  clearbags                                 remove every loot bag',
     '  resetworld confirm                        wipe and regenerate the whole world',
     '  flag / unflag                             toggle your criminal flag',
-    '  who / save                                list players / save the world'
+    '  who / save                                list players / save the world',
+    '  perf / copy                               performance report (copied to the clipboard by itself) / copy everything in this console'
   ];
   function resetWorld() {
     W.chars.clear(); projs.length = 0; W.structs.clear(); W.plants.clear(); W.profiles = {}; W.progress = {}; W.events = []; W.fear = [];

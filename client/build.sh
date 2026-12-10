@@ -4,5 +4,6 @@ set -e
 cd "$(dirname "$0")"
 cat src/c1_core.js src/c1b_gfx.js src/c2_fx.js src/c3_char.js src/c3b_beast.js src/c3c_monster.js src/c4_net.js src/c4b_build.js src/c4c_town.js src/c4d_fish.js src/c4e_water.js src/c4f_world.js src/c5_ui.js src/c6_social.js src/c7_level.js src/c7b_galaxy.js src/c8_dungeon.js src/c9_audio.js > /tmp/sunder_client.js
 node --check /tmp/sunder_client.js
-{ cat head.html; cat /tmp/sunder_client.js; printf '\n</script>\n</body>\n</html>\n'; } > ../game/index.html
+V=$(node -p "require('../package.json').version")
+{ cat head.html; printf 'var APP_VERSION = "%s";\n' "$V"; cat /tmp/sunder_client.js; printf '\n</script>\n</body>\n</html>\n'; } > ../game/index.html
 echo "built game/index.html ($(wc -c < ../game/index.html) bytes)"

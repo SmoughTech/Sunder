@@ -394,7 +394,7 @@ const UI = {
     $('respawnBtn').onclick = () => send({ t: 'respawn' }); $('deathSel').onclick = () => send({ t: 'tosel' }); $('mChars').onclick = () => { Menu.toggle(false); send({ t: 'tosel' }); };
     $('reconnectBtn').onclick = () => { $('disc').classList.add('hidden'); connect(Net.url, Net.acct); };
     $('conInput').addEventListener('keydown', e => {
-      if (e.key === 'Enter') { const v = e.target.value.trim(); if (v && /^perf$/i.test(v)) this.conLines(Lag.report(), true); if (v) { this.conLines(['> ' + (Net.admin || /^\d+$/.test(v) ? (Net.admin ? v : '••••') : v)], true); send({ t: 'cmd', text: v }); } e.target.value = ''; }
+      if (e.key === 'Enter') { const v = e.target.value.trim(); if (v && /^copy$/i.test(v)) { this.conCopy(0); e.target.value = ''; return; } if (v && /^perf$/i.test(v)) { this._perfMark = $('conLog').children.length; this.conLines([`Sunder ${typeof APP_VERSION !== 'undefined' ? APP_VERSION : '?'} (server ${Net.serverV || '?'}) perf report, ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC, at ${me() ? Math.round(me().pos.x) + ',' + Math.round(me().pos.z) : '?'}`], true); this.conLines(Lag.report(), true); this._perfWait = true; } if (v) { this.conLines(['> ' + (Net.admin || /^\d+$/.test(v) ? (Net.admin ? v : '••••') : v)], true); send({ t: 'cmd', text: v }); } e.target.value = ''; }
       if (e.key === 'Escape' || e.key === '`' || e.key === '~') { e.preventDefault(); this.toggleConsole(false); }
       e.stopPropagation();
     });
@@ -449,7 +449,12 @@ const UI = {
     const el = $('chatLog'); const d = document.createElement('div'); const b = document.createElement('b'); b.textContent = from + ': '; if (flagged) b.className = 'flag'; d.appendChild(b); d.appendChild(document.createTextNode(text));
     el.appendChild(d); while (el.children.length > 8) el.firstChild.remove(); setTimeout(() => { d.style.opacity = 0; setTimeout(() => d.remove(), 1000); }, 12000);
   },
-  conLines(lines, isInput) { if (Net.admin || (lines[0] && /Access granted/.test(lines[0]))) { this.buildDebug(); $('dbg').classList.remove('hidden'); } const el = $('conLog'); for (const l of lines) { const d = document.createElement('div'); d.textContent = l; if (isInput) d.className = 'in'; el.appendChild(d); } el.scrollTop = el.scrollHeight; },
+  /* put the console's text on the clipboard (from line `from` on), so a report can be pasted instead of screenshotted */
+  conCopy(from, quiet) { const txt = [...$('conLog').children].slice(from || 0).map(d => d.textContent).join('\n'); const done = ok => { if (!quiet || ok) this.conLines([ok ? `Copied ${txt.split('\n').length} lines to the clipboard. Paste them into the chat.` : 'Could not copy by itself: type copy and press Enter.'], true); };
+    const old = () => { try { const ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); $('conInput').focus(); return ok; } catch (e) { return false; } };
+    if (old()) return done(true); let fin = false; const end = ok => { if (!fin) { fin = true; done(ok); } }; setTimeout(() => end(false), 800);
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(() => end(true), () => end(false)); else end(false); },
+  conLines(lines, isInput) { if (this._perfWait && !isInput) { this._perfWait = false; setTimeout(() => this.conCopy(this._perfMark || 0), 0); } if (Net.admin || (lines[0] && /Access granted/.test(lines[0]))) { this.buildDebug(); $('dbg').classList.remove('hidden'); } const el = $('conLog'); for (const l of lines) { const d = document.createElement('div'); d.textContent = l; if (isInput) d.className = 'in'; el.appendChild(d); } el.scrollTop = el.scrollHeight; },
   focus() { G.uiFocus = this.conOpen || this.chatOpen || Menu.open; if (G.uiFocus) { Input.keys = {}; Input.lDown = Input.rDown = false; } },
   buildDebug() {
     if (this.dbgBuilt) return; this.dbgBuilt = true;

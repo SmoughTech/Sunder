@@ -1206,7 +1206,7 @@ function start(opts = {}) {
         if (t !== null && t < tw) tw = t;
       });
       if (hit && (tw > 1 || Math.sqrt(hd) / (L || 1) < tw)) { projs.splice(i, 1); projHitChar(p, hit.c, hit.q); continue; }
-      if (tw <= 1) { const back = L > 1e-6 ? 0.04 / L : 0; const tt = Math.max(0, tw - back); p.x = p0.x + sdx * tt; p.z = p0.z + sdz * tt; p.y = p0.y + (p1.y - p0.y) * tt; projs.splice(i, 1); if (p.hitSid) { const st = W.structs.get(p.hitSid); if (st && st.type === 'guard_post' && p.owner) damagePost(st, p.owner, p.dmg * (p.type === 'ball' ? 0.8 : 0.25)); if (st && st.type !== 'guard_post' && st.type !== 'claim_tower' && p.owner) damageStruct(st, p.owner, p.dmg * (p.type === 'ball' ? 0.8 : p.fire ? 0.6 : 0.12)); if (st && W.structs.has(st.id) && p.fire) ignite(st, p.owner); } projHitWorld(p); }
+      if (tw <= 1) { const back = L > 1e-6 ? 0.04 / L : 0; const tt = Math.max(0, tw - back); p.x = p0.x + sdx * tt; p.z = p0.z + sdz * tt; p.y = p0.y + (p1.y - p0.y) * tt; projs.splice(i, 1); if (p.hitSid) { const st = W.structs.get(p.hitSid); const k = p.type === 'ball' ? 0.8 : p.fire ? 0.75 : 0.25; if (st && st.type === 'guard_post' && p.owner) damagePost(st, p.owner, p.dmg * k); else if (st && st.type === 'claim_tower' && p.owner) damageTower(st, p.owner, p.dmg * k); else if (st && p.owner && (p.type === 'ball' || S.isDoorPiece(st.type))) damageStruct(st, p.owner, p.dmg * k); if (FIRE_BURNS && st && W.structs.has(st.id) && p.fire) ignite(st, p.owner); } projHitWorld(p); }
     }
   }
   function segFromHeight(c, q) {
@@ -1509,7 +1509,7 @@ function start(opts = {}) {
     if (T.k === 'fish') return grabFish(c, T.o);
     if (T.k === 'plant') return harvest(c, T.o);
     if (T.k === 'site') return deposit(c, T.o);
-    if (T.k === 'door') { const st = T.o; if (st.owner && !st.town && !sameSide(st.owner, c.name)) return c.msg(`${st.owner}'s ${BUILDS[st.type].pal || BUILDS[st.type].shape === 'gate' ? 'gate' : 'door'} is barred. Only they, their party and their guild can open it; anyone else has to break it down or burn it.`, 'info', 'lock'); st.open = !st.open; ev({ k: 'struct', s: structOut(st) }); ev({ k: 'door', id: st.id, open: st.open ? 1 : 0 }); return; }
+    if (T.k === 'door') { const st = T.o; if (st.owner && !st.town && !sameSide(st.owner, c.name)) return c.msg(`${st.owner}'s ${BUILDS[st.type].pal || BUILDS[st.type].shape === 'gate' ? 'gate' : 'door'} is barred. Only they, their party and their guild can open it; anyone else has to break it down.`, 'info', 'lock'); st.open = !st.open; ev({ k: 'struct', s: structOut(st) }); ev({ k: 'door', id: st.id, open: st.open ? 1 : 0 }); return; }
     if (T.k === 'bed') return sleepIn(c, T.o);
     if (T.k === 'sign') return signUse(c, T.o);
     if (T.k === 'window') { const st = T.o; st.shut = !st.shut; ev({ k: 'struct', s: structOut(st) }); return; }
@@ -2869,7 +2869,7 @@ function start(opts = {}) {
   function raidBash(m) {
     const R = m.raid, b = R.b; const p = m.rpos; if (W.clock - p.t < 1.4) return; const moved = Math.hypot(m.x - p.x, m.z - p.z); m.rpos = { x: m.x, z: m.z, t: W.clock };
     const t = m.ai.target; const goal = t && t.alive ? t : b; if (moved > 0.5 || Math.hypot(goal.x - m.x, goal.z - m.z) < 2.2) { m.bashing = null; return; }
-    let best = null, bd = 2.4; for (const st of W.structs.values()) { if (!st.built || !structMaxHp(st) || Math.abs(st.x - m.x) > 4 || Math.abs(st.z - m.z) > 4) continue; for (const o of st.boxes || []) { const qx = clamp(m.x, o.x0, o.x1), qz = clamp(m.z, o.z0, o.z1), d = Math.hypot(m.x - qx, m.z - qz); if (d < bd) { bd = d; best = st; } } }
+    let best = null, bd = 2.4; for (const st of W.structs.values()) { if (!st.built || !structMaxHp(st) || Math.abs(st.x - m.x) > 5 || Math.abs(st.z - m.z) > 5) continue; const dr = S.isDoorPiece(st.type) ? 1.8 : 0; for (const o of st.boxes || []) { const qx = clamp(m.x, o.x0, o.x1), qz = clamp(m.z, o.z0, o.z1), d = Math.hypot(m.x - qx, m.z - qz) - dr; if (d < bd) { bd = d; best = st; } } }   // they go for a door or gate if one is close: walls are much tougher
     m.bashing = best; if (best) m.rpos.t = W.clock - 1.0;
   }
   function stepRaidBash(dt) {
@@ -2881,6 +2881,7 @@ function start(opts = {}) {
       if (st.hp <= 0) breakStruct(st); else if (Math.random() < 0.35) ev({ k: 'struct', s: structOut(st) }); }
   }
   /* fire: wooden walls, fences, doors, gates and guard posts burn when a fire arrow sticks in them; a bucket of water puts it out */
+  const FIRE_BURNS = false;   // buildings do not catch fire for now: a fire arrow or bolt just hits harder
   const burnable = st => { const B = BUILDS[st.type]; return st.built && structMaxHp(st) > 0 && B.mat !== 'brick'; };
   function ignite(st, by) {
     if (!burnable(st)) return; if (by && by.kind === 'player' && st.type !== 'guard_post' && st.type !== 'claim_tower' && st.owner && !st.town && !sameSide(st.owner, by.name)) flag(by, 'arson');

@@ -3,7 +3,7 @@ const SH = window.SHARED;
 const CST_N = ['idle', 'windup', 'strike', 'recover', 'block', 'stagger'];
 const ST_N = ['active', 'kd', 'down', 'dead'];
 const Net = {
-  ws: null, connected: false, myId: 0, you: null, chars: new Map(), offset: null, seq: 0, hist: [], sendT: 0, queued: {},
+  ws: null, connected: false, myId: 0, you: null, chars: new Map(), looks: new Map(), offset: null, seq: 0, hist: [], sendT: 0, queued: {},
   time: 8, dayLen: 1200, timeAt: 0, serverName: '', url: '', name: '', app: null, admin: false, lastSnap: 0
 };
 const serverNow = () => performance.now() / 1000 + (Net.offset || 0);
@@ -384,7 +384,14 @@ function refreshTag(e) {
 
 /* ---------- characters from the server ---------- */
 const TEAM_RING = { bandit: 0xd04030, law: 0x4a8fe0, undead: 0x7a9a40 };
-function onLook(L) {
+/* The server tells every client about every creature in the world, but a model is only built for the ones that actually come into view:
+   the rest are kept as a note (Net.looks) until a position update for them arrives, and go back to being a note half a minute after they were last seen. */
+function onLook(L) { if (Net.chars.has(L.id) || L.id === Net.myId) return buildLook(L); Net.looks.set(L.id, L); return null; }
+function wakeChar(id) { const L = Net.looks.get(id); if (!L) return null; Net.looks.delete(id); return buildLook(L); }
+function restChars(now) {   // called now and then: creatures long out of sight give up their models
+  for (const e of Net.chars.values()) { if (e.id === Net.myId || e.look.kind === 'player' || !e.seen || now - e.seen < 30 || e.id === Net.mountId || (Net.deck && Net.deck.id === e.id) || e.c.rag) continue; const c = e.c; e.look.x = c.pos.x; e.look.z = c.pos.z; if (c.alive === false || c.state === 'dead') e.look.st = 'dead'; Net.looks.set(e.id, e.look); c.dispose(); Net.chars.delete(e.id); }
+}
+function buildLook(L) {
   let e = Net.chars.get(L.id);
   if (L.sp) {
     if (e && e.c.beast) { const o = e.c;   // an animal that grew a stage rebuilds in place
@@ -427,7 +434,7 @@ function setAsleep(e, on) {
 }
 Net.sleepT = 0;
 function stepSleep(dt) {
-  Net.sleepT -= dt; if (Net.sleepT > 0) return; Net.sleepT = 0.25;
+  Net.sleepT -= dt; if (Net.sleepT > 0) return; Net.sleepT = 0.25; if ((Net.restN = (Net.restN || 0) + 1) % 20 === 0) restChars(performance.now() / 1000);
   const m = Net.chars.get(Net.myId); if (!m) return; const px = m.c.pos.x, pz = m.c.pos.z, now = performance.now() / 1000;
   for (const e of Net.chars.values()) {
     const c = e.c; if (e.id === Net.myId || c.gone) { if (e.asleep) setAsleep(e, false); continue; }
@@ -436,7 +443,7 @@ function stepSleep(dt) {
     if (sleep) setAsleep(e, true); else if (e.asleep) setAsleep(e, false);   // re-run while asleep so anything rebuilt meanwhile is taken out too
   }
 }
-function removeChar(id) { const e = Net.chars.get(id); if (!e) return; e.c.dispose(); Net.chars.delete(id); }
+function removeChar(id) { Net.looks.delete(id); const e = Net.chars.get(id); if (!e) return; e.c.dispose(); Net.chars.delete(id); }
 
 function setSail(d) { const e = Net.mountId && Net.chars.get(Net.mountId), B = e && SH.BOATS[e.look.sp]; if (!B || !Net.ride || !B.sails) return; const n = clamp((Net.sail || 0) + d, 0, 2); if (n === (Net.sail || 0)) return; Net.sail = n; queueAction('sail', n); feed(SH.SAIL_NAMES[n], 'info'); SFX.noise({ dur: 0.35, f: d > 0 ? 500 : 900, f2: d > 0 ? 180 : 400, q: 0.8, v: 0.22, pos: e.c.pos }); }
 function applyRow(e, r, isMe) {
@@ -689,7 +696,7 @@ function onEvent(e) {
     case 'sever': { const t = Net.chars.get(e.t); if (t) t.c.sever(e.p, new V3(e.dx, 0, e.dz), null); break; }
     case 'down': { const t = Net.chars.get(e.t); if (!t) break; const c = t.c; if (c.state === 'active' || c.state === 'getup') { if (c.state === 'getup') { c.state = 'active'; c.gu = null; } c.knockdown(new V3(e.dx * e.f, 2, e.dz * e.f)); } if (e.perm) c.downed = true; break; }
     case 'up': { const t = Net.chars.get(e.t); if (t && t.c.state === 'ragdoll') { t.c.downed = false; t.c.getUp(); } break; }
-    case 'die': { const t = Net.chars.get(e.t); if (!t) break; const c = t.c; if (c.beast) { if (e.dx || e.dz) c.applyImpulse(new V3(e.dx || 0, 0, e.dz || 0), 6); c.die(); beastCry(c); Blood.burst(c.joints.pelvis, new V3(e.dx, 0.5, e.dz), 40, 2); break; } if (c.state === 'getup') { c.state = 'active'; c.gu = null; } c.die(null, new V3(e.dx * e.f, 1.5, e.dz * e.f), 'torso'); break; }
+    case 'die': { const t = Net.chars.get(e.t); if (!t) { const L0 = Net.looks.get(e.t); if (L0) L0.st = 'dead'; break; } const c = t.c; if (c.beast) { if (e.dx || e.dz) c.applyImpulse(new V3(e.dx || 0, 0, e.dz || 0), 6); c.die(); beastCry(c); Blood.burst(c.joints.pelvis, new V3(e.dx, 0.5, e.dz), 40, 2); break; } if (c.state === 'getup') { c.state = 'active'; c.gu = null; } c.die(null, new V3(e.dx * e.f, 1.5, e.dz * e.f), 'torso'); break; }
     case 'heal': { const t = Net.chars.get(e.id); if (!t) break; const c = t.c; if (e.from || e.band) { if (!e.band) SFX.heal(c.joints.pelvis); for (let i = 0; i < (e.band ? 10 : 22); i++) FXS.spawn(c.joints.pelvis, rand(-0.6, 0.6), rand(0.6, 2.4), rand(-0.6, 0.6), e.band ? 0xf0e8d0 : 0x80ffb0, rand(0.35, 0.7), -1); const a = e.from && Net.chars.get(e.from); if (a && a !== t) { const A = a.c.joints.haR, B = c.joints.sternum; for (let i = 0; i < 16; i++) { const q = new V3().lerpVectors(A, B, i / 16); FXS.spawn(q, rand(-0.3, 0.3), rand(0.2, 1), rand(-0.3, 0.3), 0x80ffb0, rand(0.25, 0.45), -1); } } break; } c.missing.clear(); c.stumps = []; c.downed = false; c.rebuild(); if (c.state === 'ragdoll') c.getUp(); for (let i = 0; i < 24; i++) FXS.spawn(c.joints.pelvis, rand(-1, 1), rand(0.5, 3), rand(-1, 1), 0x80ffc0, rand(0.4, 0.9)); break; }
     case 'tp': { if (e.id === Net.myId) { Net.hist = []; Net.climb = null; Net.roll = null; } break; }
     case 'splash': { splashAt(e.x, e.z, !!e.big); break; }
@@ -776,7 +783,7 @@ function connect(url, acct) {
   ws.onerror = () => { };
 }
 function resetWorld() {
-  for (const id of [...Net.chars.keys()]) removeChar(id);
+  for (const id of [...Net.chars.keys()]) removeChar(id); Net.looks.clear();
   Items.clear(); Shots.clear(); for (const g of G.gibs) g.dispose(); G.gibs = []; Debris.clear(); Blood.clear(); Decals.clear(); Net.hist = []; Net.offset = null; Net.mountId = 0; Net.ride = null;
 }
 /* which 50 m chunks of trees, rocks, plants and items the server has sent us */
@@ -831,7 +838,7 @@ function onMsg(m) {
       Net.name = m.me; Net.you = null; Net.myId = 0; $('charsel').classList.add('hidden'); UI.hideDeath(); UI.connected(); break;
     case 'you': {
       const first = !Net.you || Net.myId !== m.id; Net.you = m; Net.youAt = performance.now() / 1000; Net.admin = m.admin; Abil.onYou(m); Net.rl = m.rl ? { left: m.rl[0], total: m.rl[1], at: performance.now() / 1000 } : null;
-      if (first) { Net.myId = m.id; const e = Net.chars.get(m.id); if (e) { G.player = e.c; e.c.isPlayer = true; if (e.c.ring) { e.c.scene.remove(e.c.ring); } addRing(e.c, 0xf3d998); refreshTag(e); } }
+      if (first) { Net.myId = m.id; const e = Net.chars.get(m.id) || wakeChar(m.id); if (e) { G.player = e.c; e.c.isPlayer = true; if (e.c.ring) { e.c.scene.remove(e.c.ring); } addRing(e.c, 0xf3d998); refreshTag(e); } }
       UI.refresh(); if (!m.dead) UI.hideDeath(); break;
     }
     case 's': {
@@ -839,7 +846,7 @@ function onMsg(m) {
       Net.lastSnap = now; if (m.sta != null) { Net.sta = m.sta; if (Net.you) Net.you.sta = m.sta; } if (m.mana != null) Net.mana = m.mana; Net.band = m.band || 0;
       if (m.ev) for (const e of m.ev) onEvent(e);
       Net.rowsById = new Map(); for (const r of m.c) Net.rowsById.set(r[0], r);
-      for (const r of m.c) { const e = Net.chars.get(r[0]); if (!e) continue; e.seen = now; if (r[0] === Net.myId) { applyRow(e, r, true); reconcile(r, m.ack); } else { const lb = e.buf[e.buf.length - 1]; if (lb && m.tm - lb.tm > 0.6) e.buf.length = 0; e.buf.push({ tm: m.tm, r }); if (e.buf.length > 30) e.buf.shift(); } }
+      let built = 0; for (const r of m.c) { let e = Net.chars.get(r[0]); if (!e && (built < 3 || r[0] === Net.myId) && Net.looks.has(r[0])) { e = wakeChar(r[0]); built++; } if (!e) continue; e.seen = now; if (r[0] === Net.myId) { applyRow(e, r, true); reconcile(r, m.ack); } else { const lb = e.buf[e.buf.length - 1]; if (lb && m.tm - lb.tm > 0.6) e.buf.length = 0; e.buf.push({ tm: m.tm, r }); if (e.buf.length > 30) e.buf.shift(); } }
       if (m.i) for (const r of m.i) Items.moveRow(r);
       Fish.sync(m.f); Fish.syncLines(m.ln); Critters.sync(m.cr);
       break;

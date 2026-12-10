@@ -148,7 +148,7 @@ function start(opts = {}) {
       for (const t of [...W.trees.values()]) if (Math.abs(t.x - st.x) < 4 && Math.hypot(t.x - st.x, t.z - st.z) < 3.2) W.trees.delete(t.id); for (const r of [...W.rocks.values()]) if (Math.abs(r.x - st.x) < 5 && Math.hypot(r.x - st.x, r.z - st.z) < 3.5) W.rocks.delete(r.id); }
     W.roles = [];
     let hi = 0; const homes = TOWN.houses.filter(h => h.kind === 'house');
-    for (let i = 0; i < 6; i++) W.roles.push({ role: 'civ', home: homes[i % homes.length], job: i < 1 ? 'smith' : i < 3 ? 'trader' : i < 5 ? 'folk' : 'vendor', id: 0, respawnAt: 0 });
+    W.roles.push({ role: 'civ', home: homes[0], job: 'trader', id: 0, respawnAt: 0 });   // the town keeps its guards and one jeweller; the other cities have only their mercenaries
     // the starter town keeps its own watch: a guard inside each gate and two walking the plaza and the ring; they come back whatever happens
     for (let g = 0; g < 4; g++) W.roles.push({ role: 'guard', post: TOWN.posts[g * 2 + (g % 2)], id: 0, respawnAt: 0 });
     W.roles.push({ role: 'guard', route: TOWN.patrols[0], id: 0, respawnAt: 0 }, { role: 'guard', route: TOWN.patrols[1], id: 0, respawnAt: 0 });
@@ -542,6 +542,7 @@ function start(opts = {}) {
     if (a.kind === 'player' && t.kind === 'player' && duelOn(a.name, t.name)) { duelTouch(a.name, t.name); return false; } if (t.sp) return !!(t.owner && a.kind === 'player' && a.name !== t.owner); if (t.team === 'bandit' || t.team === 'undead' || t.flagT > 0) return false; if (a.team === 'law' || a.team === 'bandit' || a.team === 'undead') return false; return true; }
   function flag(c, why) { if (c.team === 'law' || c.team === 'bandit' || c.team === 'undead') return; const was = c.flagT > 0; c.flagT = 180 * (1 - Math.min(0.6, (c.mods && c.mods.flag) || 0)); c.youDirty = true; if (!was) { c.msg(`You are flagged as a criminal (${why}). Guards will attack you.`, 'bad'); ev({ k: 'flag', id: c.id, on: 1 }); } }
   function hurt(t, a, o) {
+    if (a && a !== t && a.kind !== 'player' && (a.team === 'law' || a.team === 'merc') && !a.companion && (t.team === 'law' || t.team === 'merc' || !(a.ai && (a.ai.target === t || hostileTo(a.ai, t))))) return 0;   // a guard's or mercenary's stray blow or arrow does nothing to other guards, or to anyone they are not actually fighting
     if (a && a.kind === 'player' && a.x > S.DUN.x && o.dmg > 0) { const dg = dunAt(a.x); if (dg && dg.twist === 'glass') o = Object.assign({}, o, { dmg: o.dmg * 2 }); }
     if (a && a.mods && o.dmg) { const m = a.mods, src = o.src; let k = 1 + (m.dmg || 0); const far = Math.hypot(t.x - a.x, t.z - a.z) > 15;
       if (src === 'melee') { k += m.melee || 0; if (m.rage && a.hp < a.maxHp * 0.4) k += m.rage; } else if (src === 'ranged') k += (m.ranged || 0) + (far ? m.far || 0 : 0); else if (src === 'gun') k += (m.gun || 0) + (far ? m.far || 0 : 0); else if (src === 'magic') k += (m.magic || 0) + ((o.spell && m[o.spell]) || 0);
@@ -626,6 +627,7 @@ function start(opts = {}) {
     ev({ k: 'down', t: t.id, dx: r2(dx), dz: r2(dz), f: r2(f) });
   }
   function die(t, killer, dx, dz, f) {
+    if (t.sp && t.wild && killer && killer.kind === 'player') huntLog.push({ x: t.x, z: t.z, t: W.clock });
     if (t.alive && fxFlag(t, 'undeath')) { t.fx = t.fx.filter(q => q.flag !== 'undeath'); recalc(t); t.hp = Math.max(1, t.maxHp / 3); t.bleed = 0; if (t.state === 'down' && !['legL', 'legR', 'shinL', 'shinR'].some(q => t.missing.has(q))) t.state = 'active'; t.youDirty = true; ev({ k: 'heal', id: t.id }); ev({ k: 'drink', id: t.id, col: 0x7a2a9a, big: 1 }); t.msg('Death refuses you! The Draught of Undeath is spent.', 'good'); return; }
     if (!t.alive) return; t.state = 'dead'; t.hp = 0; t.c.st = 'idle'; t.deadT = 0; t.bleed = 0; t.youDirty = true;
     // the body flies about as far as the client's ragdoll does, so the corpse, its loot and its name tag end up where you see it land
@@ -2279,18 +2281,35 @@ function start(opts = {}) {
     }
     return null;
   }
-  function wildlifePopulate(initial) {
-    // the mainland, the western lands and the islands each keep their own numbers
-    for (const region of ['main', 'west', 'mass', 'isle']) {
-    const cnt = {}; for (const c of W.chars.values()) if (c.sp && !c.owner && c.alive && regionOf(c) === region) cnt[c.sp] = (cnt[c.sp] || 0) + 1;
-    for (const sp in SPECIES) {
-      const SP = SPECIES[sp], want = region === 'isle' ? (ISLE_WILD[sp] || 0) : region === 'mass' ? Math.round((SP.wild || 0) * 0.65) : (SP.wild || 0); let guard = 0;
-      while ((cnt[sp] || 0) < want && guard++ < (initial ? want + 10 : 20)) {
-        const p = wildSpot(sp === 'lion' ? 200 : 34, !initial, SP, region); if (!p) break;
-        const n = Math.min(region === 'isle' ? Math.min(2, SP.herd) : SP.herd, want - (cnt[sp] || 0)); for (let i = 0; i < n; i++) { const q = { x: p.x + rand(-2.5, 2.5), z: p.z + rand(-2.5, 2.5) }; if (freeAt(q.x, q.z) === null) continue; spawnAnimal(sp, q.x, q.z, null, i > 0 && S.BREED[sp] && Math.random() < 0.3 ? { ag: rand(0.15, 0.6) } : null); cnt[sp] = (cnt[sp] || 0) + 1; }
-        if (!initial) break;
-      }
-    }
+  /* Wild animals live around the players, not all over the world at once. Every couple of seconds, for each player, there is a chance that
+     something that belongs in that country turns up 45 to 70 m away, out of everyone's sight and away from any building, as long as there
+     are not already plenty about. An animal nobody has been near for half a minute slips away again (unless someone has hurt it lately,
+     or it carries someone's arrow, or it has been tamed). Kills thin a place out for ten minutes. */
+  const WILD = { near: 85, cap: 12, capNight: 9, gone: 95, goneT: 30 }; let huntLog = [];
+  function wildPick(x, z) {
+    const isle = z > HALF + 30 && !S.onMass(x, z), b = S.BIOMES[S.biomeAt(x, z)].id, dg = S.danger(x, z), night = isNight(), W0 = {}; let tot = 0;
+    for (const sp in SPECIES) { const SP = SPECIES[sp]; let w = isle ? (ISLE_WILD[sp] || 0) : (SP.wild && (!SP.biomes || SP.biomes.includes(b)) ? SP.wild : 0); if (!w) continue;
+      if (SP.predator) w *= (0.35 + dg) * (night ? 1.5 : 1); if (sp === 'lion' && Math.hypot(x - S.TC.x, z - S.TC.z) < 200) continue; W0[sp] = w; tot += w; }
+    if (!tot) return null; let r = Math.random() * tot; for (const sp in W0) { r -= W0[sp]; if (r <= 0) return sp; } return null;
+  }
+  function stepWildlife() {
+    huntLog = huntLog.filter(h => W.clock - h.t < 600);
+    const pl = []; for (const c of W.chars.values()) if (c.kind === 'player' && c.alive && c.x <= S.DUN.x) pl.push(c);
+    // those nobody is near slip away
+    for (const c of [...W.chars.values()]) { if (!c.wild || !c.sp) continue; if (c.owner) { c.wild = false; continue; } if (!c.alive) continue;
+      let nearP = false; for (const p of pl) if (Math.abs(p.x - c.x) < WILD.gone && Math.abs(p.z - c.z) < WILD.gone) { nearP = true; break; }
+      if (nearP) { c.farT = 0; continue; } c.farT = (c.farT || 0) + 2;
+      if (c.farT < WILD.goneT || c.rider || c.heldBy || (c.arrows && c.arrows.length) || (c.ai && W.clock - (c.ai.scaredAt || -1e9) < 120) || (c.ai && c.ai.mode === 'hunt')) continue;
+      removeChar(c); }
+    for (const p of pl) {
+      if (Math.random() > 0.55) continue; let n = 0; for (const c of charsNear(p.x, p.z, WILD.near)) if (c.sp && c.alive && !c.owner && !SPECIES[c.sp].boat && !SPECIES[c.sp].boss && Math.hypot(c.x - p.x, c.z - p.z) < WILD.near) n++;
+      if (n >= (isNight() ? WILD.capNight : WILD.cap)) continue;
+      const a = rand(0, 6.283), d = rand(45, 70), x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d;
+      if (!S.inWorld(x, z, 8) || freeAt(x, z) === null || S.terrainH(x, z) < S.WL + 0.3 || S.settlementAt(x, z, 14)) continue;
+      if (pl.some(q => Math.hypot(q.x - x, q.z - z) < 42)) continue; let built = false; for (const st of W.structs.values()) if (Math.abs(st.x - x) < 12 && Math.abs(st.z - z) < 12) { built = true; break; } if (built) continue;
+      let kills = 0; for (const h of huntLog) if (Math.hypot(h.x - x, h.z - z) < 100) kills++; if (Math.random() > 1 / (1 + 0.5 * kills)) continue;
+      const sp = wildPick(x, z); if (!sp) continue; const SP = SPECIES[sp], m = 1 + Math.floor(Math.random() * Math.min(SP.herd || 1, 3));
+      for (let i = 0; i < m; i++) { const q = { x: x + rand(-2.5, 2.5), z: z + rand(-2.5, 2.5) }; if (freeAt(q.x, q.z) === null) continue; const c = spawnAnimal(sp, q.x, q.z, null, i > 0 && S.BREED[sp] && Math.random() < 0.3 ? { ag: rand(0.15, 0.6) } : null); if (c) { c.wild = true; c.farT = 0; } }
     }
   }
   const HORSE_CALM = 40;
@@ -2361,11 +2380,12 @@ function start(opts = {}) {
     }
     stepPredator(dt) {
       const c = this.c, night = isNight();
+      if (this.mode === 'hunt' && this.target && this.h0 && !c.owner && Math.hypot(c.x - this.h0[0], c.z - this.h0[1]) > 35) { this.target = null; this.mode = 'idle'; this.t = 3; this.gaveUp = W.clock; this.tx = this.h0[0]; this.tz = this.h0[1]; }   // chased too far from where it started: it gives up and turns back
       if (this.scanT <= 0) { this.scanT = 0.5;
-        if (!this.target || !this.target.alive || this.t <= 0 || Math.hypot(this.target.x - c.x, this.target.z - c.z) > 24) { this.target = null; let bd = 1e9;
+        if (!this.target || !this.target.alive || this.t <= 0 || Math.hypot(this.target.x - c.x, this.target.z - c.z) > 24) { this.target = null; let bd = 1e9; if (W.clock - (this.gaveUp || -99) < 8) return;
           for (const t of charsNear(c.x, c.z, 30)) { if (t === c || !t.alive || t.state === 'dead' || (t.sp && (SPECIES[t.sp].predator || SPECIES[t.sp].boss || SPECIES[t.sp].boat)) || (t.sp === 'horse' && !t.rider && Math.random() < 0.5)) continue; if (this.calmT > 0 && t.name === this.calmBy) continue; if (S.settlementAt(t.x, t.z, 4)) continue;
             const AR = this.SP.aggroR || 6.5; let R = t.sp ? (this.SP.aggroR && this.SP.aggroR < 4 ? 0 : 12) : (night ? AR * 2 : AR); if (!t.sp && t.crouch) R *= 0.5; const d = Math.hypot(t.x - c.x, t.z - c.z); if (d < R && d < bd) { bd = d; this.target = t; } }
-          if (this.target) { this.mode = 'hunt'; this.t = 25; ev({ k: 'acry', id: c.id }); W.fear.push({ x: c.x, z: c.z, r: 14, t: W.clock }); } else if (this.mode === 'hunt') { this.mode = 'idle'; this.t = 2; } } }
+          if (this.target) { this.mode = 'hunt'; this.t = 25; this.h0 = [c.x, c.z]; ev({ k: 'acry', id: c.id }); W.fear.push({ x: c.x, z: c.z, r: 14, t: W.clock }); } else if (this.mode === 'hunt') { this.mode = 'idle'; this.t = 2; } } }
       if (this.mode === 'hunt' && this.target) return this.attack(this.target);
       this.wander(dt, this.SP.walk);
     }
@@ -2983,8 +3003,10 @@ function start(opts = {}) {
   function stepIsleLife() {
     if (!LIFE) LIFE = S.genIsleLife(W.seed).map(q => ({ q, ids: [], at: 0, first: true }));
     for (const L of LIFE) {
-      if (L.ids.length) { if (L.ids.some(id => { const m = W.chars.get(id); return m && m.alive; })) continue; L.ids = []; L.at = W.clock + 900; continue; }
-      if (W.clock < L.at) continue; const q = L.q; if (!L.first) { let seen = false; for (const c of W.chars.values()) if (c.kind === 'player' && Math.hypot(c.x - q.x, c.z - q.z) < 50) { seen = true; break; } if (seen) continue; } L.first = false;
+      const q = L.q; let pd = 1e9; for (const c of W.chars.values()) if (c.kind === 'player' && c.alive) pd = Math.min(pd, Math.hypot(c.x - q.x, c.z - q.z));
+      if (L.ids.length) { if (!L.ids.some(id => { const m = W.chars.get(id); return m && m.alive; })) { L.ids = []; L.at = W.clock + 900; L.farT = 0; continue; }
+        if (pd > 170) { L.farT = (L.farT || 0) + 2; if (L.farT > 60) { for (const id of L.ids) { const m = W.chars.get(id); if (m && m.alive) removeChar(m); } L.ids = []; L.farT = 0; } } else L.farT = 0; continue; }   // nobody about for a minute: they are put away until someone comes back
+      if (W.clock < L.at || pd > 120 || pd < 45) continue;
       const t = q.tier, at = () => spawnPoint(q.x, q.z, 1.5, 5);
       if (q.kind === 'pirates' || q.kind === 'castaways') { const n = 2 + Math.min(3, t - 2 + randi(0, 1)), route = []; for (let k = 0; k < 3; k++) { const p = spawnPoint(q.x + rand(-12, 12), q.z + rand(-12, 12), 0, 3); route.push([p.x, p.z]); }
         for (let i = 0; i < n; i++) { const p = at(), kind = q.kind === 'pirates' ? (i % 3 === 2 ? 'pirate_gunner' : 'pirate') : pick(['poacher', 'bandit', 'brigand', 'archer']); const m = scaleMob(spawnNpc(kind, p.x, p.z, { post: [q.x, q.z, 0], route: i === 0 ? route : undefined })); if (!m) continue; m.ai.range = 14; m.ai.leash = 40; L.ids.push(m.id); } }
@@ -4262,7 +4284,7 @@ function start(opts = {}) {
   ];
   function resetWorld() {
     W.chars.clear(); projs.length = 0; W.structs.clear(); W.plants.clear(); W.profiles = {}; W.progress = {}; W.events = []; W.fear = [];
-    W.beds = {}; W.graves = {}; W.forts = freshForts(); freshWorld((Math.random() * 1e9) | 0); NAV.dirty = true; navBuild(); wildlifePopulate(true);
+    W.beds = {}; W.graves = {}; W.forts = freshForts(); freshWorld((Math.random() * 1e9) | 0); NAV.dirty = true; navBuild();
     W.accounts = {}; for (const cl of clients) { if (cl.joined) { cl.joined = false; cl.charId = 0; cl.name = null; } if (cl.acct) { send(cl, { t: 'msg', text: 'The world has been reset. Make a new character.', cls: 'info' }); sendChars(cl); } }
     save();
   }
@@ -4451,7 +4473,7 @@ function start(opts = {}) {
     if (tickN % 8 === 3) stepRaidBash();
     if (tickN % 30 === 7) partySync();
     stepRings();
-    pmark('misc'); if (tickN % 600 === 7) wildlifePopulate(false); pmark('wild');
+    pmark('misc'); if (tickN % 60 === 7) stepWildlife(); pmark('wild');
     if (tickN % 15 === 3) for (const it of [...W.items.values()]) if (it.type === 'bag' && W.clock - (it.born || 0) >= (it.life || BAG_LIFE)) removeItem(it);
     W.fear = W.fear.filter(f => W.clock - f.t < 1.5);
     pmark('misc2'); if (tickN % SNAP_EVERY === 0) snapshot(); pmark('snap');
@@ -4481,7 +4503,7 @@ function start(opts = {}) {
 
   /* ---------------- boot ---------------- */
   if (!load()) freshWorld(opts.seed || (Math.random() * 1e9) | 0);
-  navBuild(); wildlifePopulate(true);
+  navBuild();
   const httpServer = http.createServer((req, res) => {
     if (req.url === '/status' || req.url === '/') {
       res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
@@ -4520,7 +4542,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); running = false; clearTimeout(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { try { gcObs && gcObs.disconnect(); loopMon && loopMon.disable(); } catch (e) { } running = false; clearTimeout(loop); for (const cl of clients) { try { stashProfile(cl); if (cl.joined) saveCompanions(cl.name); } catch (e) { } } save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
+  return { stop, port, world: W, save, _debug: { hurt, stepWildlife, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 
 module.exports = { start, VERSION };

@@ -772,14 +772,18 @@ function onEvent(e) {
 }
 
 /* ---------- connection ---------- */
-function send(o) { if (Net.ws && Net.ws.readyState === 1) Net.ws.send(JSON.stringify(o)); }
+function send(o) { if (Net.ws && Net.ws.readyState === 1) { const s = JSON.stringify(o); Net.ws.send(s); if (o.t === 'in' && Net.ws2 && Net.ws2.readyState === 1) Net.ws2.send(s); } }   // inputs go up both connections; the server drops the copy
 function connect(url, acct) {
   Net.url = url; UI.status('Connecting to ' + url + '…');
   let ws; try { ws = new WebSocket(url); } catch (err) { UI.status('Bad server address: ' + err.message, true); return; }
   Net.ws = ws;
   ws.onopen = () => { Net.linked = true; send({ t: 'hello', acct, protocol: SH.PROTOCOL }); };
-  ws.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } if (m.t === 's') { Lag.sn++; Lag.sb += ev.data.length; if (ev.data.length > Lag.smax) Lag.smax = ev.data.length; } else if (ev.data.length > Lag.big) { Lag.big = ev.data.length; Lag.bigT = m.t; } const t0 = performance.now(); try { onMsg(m); } catch (e) { console.error(e && e.stack ? e.stack : e); Lag.errs = (Lag.errs || 0) + 1; Lag.lastErr = String(e && e.stack ? e.stack : e).split('\n').slice(0, 3).join(' | ').slice(0, 300); } const d = performance.now() - t0; Lag.msg += d; Lag.busy += d; };
-  ws.onclose = () => { const was = Net.connected || Net.linked; Net.linked = false; $('charsel').classList.add('hidden'); Net.connected = false; UI.disconnected(was ? 'Disconnected from the server.' : 'Could not reach the server at ' + url + '.'); };
+  Net.lastQ = 0; if (Net.ws2) { try { Net.ws2.close(); } catch (e) { } Net.ws2 = null; }
+  const onData = (ev, second) => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } if (second && m.t !== 's') return; if (m.t === 's' && m.q != null) { if (m.q <= Net.lastQ) return; Net.lastQ = m.q; if (second) Lag.s2n = (Lag.s2n || 0) + 1; }
+    if (m.t === 'welcome' && m.s2 && !second) { try { const u = new URL(url); u.searchParams.set('s2', m.s2); if (Net.ws2) { try { Net.ws2.close(); } catch (e) { } } const w2 = new WebSocket(u.toString()); Net.ws2 = w2; w2.onmessage = e2 => { if (Net.ws2 === w2) onData(e2, true); }; w2.onerror = () => { }; w2.onclose = () => { if (Net.ws2 === w2) Net.ws2 = null; }; } catch (e) { Net.ws2 = null; } }
+    if (m.t === 's') { Lag.sn++; Lag.sb += ev.data.length; if (ev.data.length > Lag.smax) Lag.smax = ev.data.length; } else if (ev.data.length > Lag.big) { Lag.big = ev.data.length; Lag.bigT = m.t; } const t0 = performance.now(); try { onMsg(m); } catch (e) { console.error(e && e.stack ? e.stack : e); Lag.errs = (Lag.errs || 0) + 1; Lag.lastErr = String(e && e.stack ? e.stack : e).split('\n').slice(0, 3).join(' | ').slice(0, 300); } const d = performance.now() - t0; Lag.msg += d; Lag.busy += d; };
+  ws.onmessage = ev => onData(ev, false);
+  ws.onclose = () => { if (Net.ws2) { try { Net.ws2.close(); } catch (e) { } Net.ws2 = null; } const was = Net.connected || Net.linked; Net.linked = false; $('charsel').classList.add('hidden'); Net.connected = false; UI.disconnected(was ? 'Disconnected from the server.' : 'Could not reach the server at ' + url + '.'); };
   ws.onerror = () => { };
 }
 function resetWorld() {

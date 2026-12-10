@@ -4079,7 +4079,7 @@ function start(opts = {}) {
   function welcome(cl) {
     const chars = [...W.chars.values()].map(c => c.lookOut());
     send(cl, {
-      t: 'welcome', v: VERSION, protocol: S.PROTOCOL, name: serverName, me: cl.name, forts: fortsOut(), seed: W.seed, pois: W.pois.map(poiOut), time: W.time, dayLen: W.dayLen, wx: wxOut(), tm: W.clock,
+      t: 'welcome', s2: cl.s2tok, v: VERSION, protocol: S.PROTOCOL, name: serverName, me: cl.name, forts: fortsOut(), seed: W.seed, pois: W.pois.map(poiOut), time: W.time, dayLen: W.dayLen, wx: wxOut(), tm: W.clock,
       trees: [], rocks: [], items: [], chars, chunk: CH,
       plants: [], structs: [...W.structs.values()].map(structOut), dungeons: [...dungeons.values()].map(dunOut), portals: [...portals.values()].map(portalOut)
     });
@@ -4116,7 +4116,7 @@ function start(opts = {}) {
     if (m.t === 'lvl') { const c = W.chars.get(cl.charId); if (c && c.alive) lvlOp(c, m); return; }
     if (m.t === 'abil') { const c = W.chars.get(cl.charId); if (c && c.prog && [0, 1, 2, 3, 4].includes(m.slot)) useAbility(c, m.slot); return; }
     if (m.t === 'in') {
-      const I = c.inp; I.mx = clamp(+m.mx || 0, -1, 1); I.mz = clamp(+m.mz || 0, -1, 1); I.run = !!m.run; I.dv = m.dv > 0 ? 1 : m.dv < 0 ? -1 : 0; if (Number.isFinite(m.yaw)) I.yaw = m.yaw;
+      const I = c.inp; if (Number.isFinite(m.seq) && m.seq <= I.seq && I.seq - m.seq < 60) return; I.mx = clamp(+m.mx || 0, -1, 1); I.mz = clamp(+m.mz || 0, -1, 1); I.run = !!m.run; I.dv = m.dv > 0 ? 1 : m.dv < 0 ? -1 : 0; if (Number.isFinite(m.yaw)) I.yaw = m.yaw;
       I.blk = !!m.blk; I.bdir = DIRS.includes(m.bdir) ? m.bdir : I.bdir; if (Number.isFinite(m.seq)) I.seq = m.seq; I.fw = m.fw > 0 ? 1 : m.fw < 0 ? -1 : 0; I.steer = Number.isFinite(m.steer) ? m.steer : null;
       if (m.sail !== undefined && c.mount) { const b = W.chars.get(c.mount); if (b && isBoat(b) && b.rider === c.id && S.BOATS[b.sp].sails) b.sail = clamp(m.sail | 0, 0, 2); }
       c.crouch = !!m.crouch && c.state === 'active' && !c.mount && !c.sleep;
@@ -4472,7 +4472,7 @@ function start(opts = {}) {
       const its = moving.filter(i => Math.abs(i.x - vx) < VIEW && Math.abs(i.z - vz) < VIEW).map(i => [i.id, r2(i.x), r2(i.y), r2(i.z)]);
       const [fr, lr] = fishSnap(vx, vz), cr = critters.size ? critSnap(vx, vz) : [];
       const msg = { t: 's', wt: Date.now() % 100000000, tm: r2(W.clock), c: rows, ack: me ? me.inp.seq : 0, sta: me ? Math.round(me.sta) : 0, mana: me ? Math.round(me.mana) : 0, band: me && me.band ? r2(me.band.t * (1 + ((me.mods && me.mods.band) || 0)) / BANDAGE.dur) : 0 }; if (its.length) msg.i = its; if (fr.length) msg.f = fr; if (cr.length) msg.cr = cr; if (lr.length) msg.ln = lr; if (events.length) msg.ev = events;
-      send(cl, msg);
+      msg.q = ++cl.sq; { const str = JSON.stringify(msg); if (cl.ws.readyState === 1) cl.ws.send(str); if (cl.ws2 && cl.ws2.readyState === 1 && cl.ws2.bufferedAmount < 262144) cl.ws2.send(str); }
       if (me && me.youDirty) { send(cl, youOut(me)); }
     }
     for (const c of W.chars.values()) c.youDirty = false;
@@ -4488,8 +4488,15 @@ function start(opts = {}) {
     } else { res.writeHead(404); res.end(); }
   });
   const wss = new WebSocketServer({ server: httpServer, maxPayload: 64 * 1024, perMessageDeflate: { threshold: 500, zlibDeflateOptions: { level: 3, memLevel: 7 }, concurrencyLimit: 8 } });   // updates are squeezed so each one fits in a single network packet: a lost packet then costs one update, not a multi-packet one
-  wss.on('connection', ws => {
-    const cl = { ws, joined: false, name: '', charId: 0, admin: false, app: null, msgs: 0, winStart: Date.now() };
+  /* Every player has two connections: the main one, and a second that carries only copies of the position updates (and of the player's own inputs coming back).
+     If a packet is lost on one, that connection stalls until it is sent again, but the other usually keeps flowing, so the game does not freeze. */
+  wss.on('connection', (ws, req) => {
+    const tok = /[?&]s2=([0-9a-f]{16,64})/.exec((req && req.url) || '');
+    if (tok) { let own = null; for (const q of clients) if (q.s2tok === tok[1]) { own = q; break; } if (!own) { try { ws.close(); } catch (e) { } return; }
+      if (own.ws2) { try { own.ws2.close(); } catch (e) { } } own.ws2 = ws; ws.on('error', () => { }); ws.on('close', () => { if (own.ws2 === ws) own.ws2 = null; });
+      ws.on('message', data => { const now = Date.now(); if (now - own.winStart > 1000) { own.winStart = now; own.msgs = 0; } if (++own.msgs > 120) return; let m; try { m = JSON.parse(data); } catch (e) { return; } if (!m || m.t !== 'in') return; try { onMessage(own, m); } catch (e) { log('error handling message:', e.stack || e); } });
+      return; }
+    const cl = { ws, joined: false, name: '', charId: 0, admin: false, app: null, msgs: 0, winStart: Date.now(), s2tok: require('crypto').randomBytes(12).toString('hex'), sq: 0, ws2: null };
     clients.add(cl);
     ws.on('message', data => {
       const now = Date.now(); if (now - cl.winStart > 1000) { cl.winStart = now; cl.msgs = 0; } if (++cl.msgs > 120) return;
@@ -4497,7 +4504,7 @@ function start(opts = {}) {
       try { onMessage(cl, m); } catch (e) { log('error handling message:', e.stack || e); }
     });
     ws.on('close', () => {
-      clients.delete(cl); if (!cl.joined) return;
+      clients.delete(cl); if (cl.ws2) { try { cl.ws2.close(); } catch (e) { } cl.ws2 = null; } if (!cl.joined) return;
       const c = W.chars.get(cl.charId);
       if (c && c.alive) { W.profiles[cl.name] = { inv: c.inv, equip: c.equip, eqx: c.eqx, carry: c.carry, x: c.x, z: c.z, deck: deckSave(c), hp: Math.min(c.hp, c.maxHp - (c.ringHp || 0)), fed: c.fed }; saveCompanions(cl.name); removeChar(c); }
       else if (c) c.client = null;

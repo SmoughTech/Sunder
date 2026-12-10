@@ -122,6 +122,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
 {
   // Notes for builds already installed. New release notes come from the GitHub release text.
   const LOCAL_NOTES = [
+    { v: '0.98.0', items: ['Two connections to the server instead of one. Position updates and your own inputs travel on both, so when a packet is lost on one the other keeps the game moving instead of everything freezing for a moment', 'The perf report says whether the second connection is open and how often it got there first'] },
     { v: '0.97.1', items: ['The perf report now shows what is holding memory (the biggest lists the game keeps, models, geometries, textures) and any errors while handling server messages'] },
     { v: '0.97.0', items: ['The game no longer builds a model for every creature in the whole world, only for the ones that come into view. With the bigger world that was about three thousand models: joining is much quicker and the long freezes when creatures appeared far away are gone', 'Creatures long out of sight give their models back, so a long session stays light'] },
     { v: '0.96.1', items: ['A vanished character\'s name tag now disappears with them (it used to stay floating where they stood)', 'Updates from the server are compressed so each fits in one network packet, which should make short freezes from a lossy connection rarer', 'The perf report shows how big the server\'s updates are'] },

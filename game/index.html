@@ -403,7 +403,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 <script src="../shared/shared.js"></script>
 <script src="sfx.js"></script>
 <script>
-var APP_VERSION = "0.99.1";
+var APP_VERSION = "0.99.2";
 'use strict';
 /* ================= CORE ================= */
 /* ---------- colour ----------
@@ -460,6 +460,21 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap; gfxRenderer(renderer);
 document.getElementById('game').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
+/* Far things are put away. The world's buildings, gates and flags are thousands of separate objects, and the renderer walks every one of them
+   each frame even when it is a kilometre off. Anything sizeable that is well beyond the fog is lifted out of the scene into a holding group
+   (Park) and put back when you come near. scene.remove still works on a parked thing. */
+const Park = new THREE.Group(); Park.isScene = true;
+const Far = { R: 150, i: 0, j: 0, box: new THREE.Box3(), n: 0,
+  size(o) { let u = o.userData._far; if (u && u.c === o.children.length) return u; let n = 0; o.traverse(() => { n++; }); if (n < 8) return (o.userData._far = { n, r: 0, c: o.children.length }); if (this.budget-- <= 0) return null; o.updateMatrixWorld(true); this.box.setFromObject(o); if (this.box.isEmpty()) return null;
+    const b = this.box, p = o.position, r = Math.hypot(Math.max(Math.abs(b.min.x - p.x), Math.abs(b.max.x - p.x)), Math.max(Math.abs(b.min.z - p.z), Math.abs(b.max.z - p.z))); return (o.userData._far = { n, r, c: o.children.length }); },
+  step(cx, cz) {
+    this.budget = 40; const S = scene.children, P = Park.children;
+    for (let k = 0; k < 500 && S.length; k++) { if (this.i >= S.length) { this.i = 0; break; } const o = S[this.i]; if (o.isLight || o.isCamera || o.isInstancedMesh || o.isPoints || o.isSprite) { this.i++; continue; } const u = this.size(o); if (!u || u.n < 8) { this.i++; continue; }
+      if (Math.hypot(o.position.x - cx, o.position.z - cz) - u.r > this.R) Park.add(o); else this.i++; }
+    for (let k = 0; k < 500 && P.length; k++) { if (this.j >= P.length) { this.j = 0; break; } const o = P[this.j], u = o.userData._far; if (!u || Math.hypot(o.position.x - cx, o.position.z - cz) - u.r < this.R - 12) scene.add(o); else this.j++; }
+    this.n = P.length;
+  } };
+{ const r0 = scene.remove; scene.remove = function () { for (let i = 0; i < arguments.length; i++) { const o = arguments[i]; if (o && o.parent === Park) Park.remove(o); } return r0.apply(this, arguments); }; }
 scene.background = new THREE.Color(0x1b201c);
 scene.fog = new THREE.Fog(0x1b201c, 42, 95);
 const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 200);
@@ -4298,7 +4313,7 @@ const SLEEP_R = 85;
 function charObjs(c) { const L = []; for (const k in c.segs) L.push(c.segs[k]); for (const o of [c.weaponObj, c.offObj, c.carryObj, c.tag, c.ring, c.tele, c.cape && c.cape.mesh, c.horse && c.horse.root, c.root]) if (o) L.push(o); return L; }
 function setAsleep(e, on) {
   const c = e.c; e.asleep = on;
-  for (const o of charObjs(c)) { if (on) { if (o.parent) { o.userData._sp = o.parent; o.parent.remove(o); } } else if (!o.parent) (o.userData._sp || c.scene || scene).add(o); }
+  for (const o of charObjs(c)) { if (on) { if (o.parent) { o.userData._sp = o.parent === Park ? scene : o.parent; o.parent.remove(o); } } else if (!o.parent) (o.userData._sp || c.scene || scene).add(o); }
 }
 Net.sleepT = 0;
 function stepSleep(dt) {
@@ -7149,7 +7164,7 @@ const PerfTest = {
     for (const r of this.out) L.push(row(r));
     L.push('  where the time goes before drawing, as it is now: ' + (Object.entries(base.parts).filter(([k, v]) => k !== 'render' && v / n0 >= 0.05).sort((x, y) => y[1] - x[1]).map(([k, v]) => k + ' ' + (v / n0).toFixed(2)).join(', ') || 'nothing measurable') + ' ms');
     try { const gl = renderer.getContext(), di = gl.getExtension('WEBGL_debug_renderer_info'), sz = renderer.getSize(new THREE.Vector2()); let objs = 0, vis = 0, cast = 0; scene.traverse(o => { objs++; if (o.isMesh) { vis++; if (o.castShadow) cast++; } });
-      L.push(`  ${di ? gl.getParameter(di.UNMASKED_RENDERER_WEBGL) : 'card unknown'} · ${sz.x}×${sz.y} at pixel ratio ${renderer.getPixelRatio().toFixed(2)} · settings: detail ${Settings.d.gfx}, water ${Settings.d.water}, scale ${Settings.d.scale}% · screen refresh about ${Math.round(1000 / Math.max(1, this.out[this.out.length - 1].a.gap / Math.max(1, this.out[this.out.length - 1].a.n)))} a second · ${objs} objects in the scene, ${vis} meshes, ${cast} casting shadows, ${Net.chars.size} creatures known` + (this.ext ? '' : ' · this graphics driver gives no card timings')); } catch (e) { }
+      L.push(`  ${di ? gl.getParameter(di.UNMASKED_RENDERER_WEBGL) : 'card unknown'} · ${sz.x}×${sz.y} at pixel ratio ${renderer.getPixelRatio().toFixed(2)} · settings: detail ${Settings.d.gfx}, water ${Settings.d.water}, scale ${Settings.d.scale}% · screen refresh about ${Math.round(1000 / Math.max(1, this.out[this.out.length - 1].a.gap / Math.max(1, this.out[this.out.length - 1].a.n)))} a second · ${objs} objects in the scene, ${vis} meshes, ${cast} casting shadows, ${Park.children.length} far things put away, ${Net.chars.size} creatures known` + (this.ext ? '' : ' · this graphics driver gives no card timings')); } catch (e) { }
     UI.conLines(L, true); setTimeout(() => UI.conCopy(this.mark), 0);
   }
 };
@@ -7214,6 +7229,7 @@ function frame(now) {
   }
   flashT = Math.max(0, flashT - dt * 1.5); $('flash').style.opacity = flashT;
   updateCamera(dt); updateHUD(dt, h); Lag.mark('hud');
+  if (G.camTarget) Far.step(G.camTarget.x, G.camTarget.z);
   PerfTest.pre(); renderWorld(); Lag.mark('render'); PerfTest.post(now);
   if (G.invOpen) { renderDoll(dt); Lag.mark('bag'); }
   Input.lPress = false; Input.rPress = false; Input.pressed = {}; Input.wheel = 0;

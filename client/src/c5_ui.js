@@ -1032,7 +1032,7 @@ const PerfTest = {
     for (const r of this.out) L.push(row(r));
     L.push('  where the time goes before drawing, as it is now: ' + (Object.entries(base.parts).filter(([k, v]) => k !== 'render' && v / n0 >= 0.05).sort((x, y) => y[1] - x[1]).map(([k, v]) => k + ' ' + (v / n0).toFixed(2)).join(', ') || 'nothing measurable') + ' ms');
     try { const gl = renderer.getContext(), di = gl.getExtension('WEBGL_debug_renderer_info'), sz = renderer.getSize(new THREE.Vector2()); let objs = 0, vis = 0, cast = 0; scene.traverse(o => { objs++; if (o.isMesh) { vis++; if (o.castShadow) cast++; } });
-      L.push(`  ${di ? gl.getParameter(di.UNMASKED_RENDERER_WEBGL) : 'card unknown'} · ${sz.x}×${sz.y} at pixel ratio ${renderer.getPixelRatio().toFixed(2)} · settings: detail ${Settings.d.gfx}, water ${Settings.d.water}, scale ${Settings.d.scale}% · screen refresh about ${Math.round(1000 / Math.max(1, this.out[this.out.length - 1].a.gap / Math.max(1, this.out[this.out.length - 1].a.n)))} a second · ${objs} objects in the scene, ${vis} meshes, ${cast} casting shadows, ${Net.chars.size} creatures known` + (this.ext ? '' : ' · this graphics driver gives no card timings')); } catch (e) { }
+      L.push(`  ${di ? gl.getParameter(di.UNMASKED_RENDERER_WEBGL) : 'card unknown'} · ${sz.x}×${sz.y} at pixel ratio ${renderer.getPixelRatio().toFixed(2)} · settings: detail ${Settings.d.gfx}, water ${Settings.d.water}, scale ${Settings.d.scale}% · screen refresh about ${Math.round(1000 / Math.max(1, this.out[this.out.length - 1].a.gap / Math.max(1, this.out[this.out.length - 1].a.n)))} a second · ${objs} objects in the scene, ${vis} meshes, ${cast} casting shadows, ${Park.children.length} far things put away, ${Net.chars.size} creatures known` + (this.ext ? '' : ' · this graphics driver gives no card timings')); } catch (e) { }
     UI.conLines(L, true); setTimeout(() => UI.conCopy(this.mark), 0);
   }
 };
@@ -1097,6 +1097,7 @@ function frame(now) {
   }
   flashT = Math.max(0, flashT - dt * 1.5); $('flash').style.opacity = flashT;
   updateCamera(dt); updateHUD(dt, h); Lag.mark('hud');
+  if (G.camTarget) Far.step(G.camTarget.x, G.camTarget.z);
   PerfTest.pre(); renderWorld(); Lag.mark('render'); PerfTest.post(now);
   if (G.invOpen) { renderDoll(dt); Lag.mark('bag'); }
   Input.lPress = false; Input.rPress = false; Input.pressed = {}; Input.wheel = 0;

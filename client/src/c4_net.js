@@ -430,7 +430,7 @@ const SLEEP_R = 85;
 function charObjs(c) { const L = []; for (const k in c.segs) L.push(c.segs[k]); for (const o of [c.weaponObj, c.offObj, c.carryObj, c.tag, c.ring, c.tele, c.cape && c.cape.mesh, c.horse && c.horse.root, c.root]) if (o) L.push(o); return L; }
 function setAsleep(e, on) {
   const c = e.c; e.asleep = on;
-  for (const o of charObjs(c)) { if (on) { if (o.parent) { o.userData._sp = o.parent; o.parent.remove(o); } } else if (!o.parent) (o.userData._sp || c.scene || scene).add(o); }
+  for (const o of charObjs(c)) { if (on) { if (o.parent) { o.userData._sp = o.parent === Park ? scene : o.parent; o.parent.remove(o); } } else if (!o.parent) (o.userData._sp || c.scene || scene).add(o); }
 }
 Net.sleepT = 0;
 function stepSleep(dt) {

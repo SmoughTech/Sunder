@@ -54,6 +54,21 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap; gfxRenderer(renderer);
 document.getElementById('game').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
+/* Far things are put away. The world's buildings, gates and flags are thousands of separate objects, and the renderer walks every one of them
+   each frame even when it is a kilometre off. Anything sizeable that is well beyond the fog is lifted out of the scene into a holding group
+   (Park) and put back when you come near. scene.remove still works on a parked thing. */
+const Park = new THREE.Group(); Park.isScene = true;
+const Far = { R: 150, i: 0, j: 0, box: new THREE.Box3(), n: 0,
+  size(o) { let u = o.userData._far; if (u && u.c === o.children.length) return u; let n = 0; o.traverse(() => { n++; }); if (n < 8) return (o.userData._far = { n, r: 0, c: o.children.length }); if (this.budget-- <= 0) return null; o.updateMatrixWorld(true); this.box.setFromObject(o); if (this.box.isEmpty()) return null;
+    const b = this.box, p = o.position, r = Math.hypot(Math.max(Math.abs(b.min.x - p.x), Math.abs(b.max.x - p.x)), Math.max(Math.abs(b.min.z - p.z), Math.abs(b.max.z - p.z))); return (o.userData._far = { n, r, c: o.children.length }); },
+  step(cx, cz) {
+    this.budget = 40; const S = scene.children, P = Park.children;
+    for (let k = 0; k < 500 && S.length; k++) { if (this.i >= S.length) { this.i = 0; break; } const o = S[this.i]; if (o.isLight || o.isCamera || o.isInstancedMesh || o.isPoints || o.isSprite) { this.i++; continue; } const u = this.size(o); if (!u || u.n < 8) { this.i++; continue; }
+      if (Math.hypot(o.position.x - cx, o.position.z - cz) - u.r > this.R) Park.add(o); else this.i++; }
+    for (let k = 0; k < 500 && P.length; k++) { if (this.j >= P.length) { this.j = 0; break; } const o = P[this.j], u = o.userData._far; if (!u || Math.hypot(o.position.x - cx, o.position.z - cz) - u.r < this.R - 12) scene.add(o); else this.j++; }
+    this.n = P.length;
+  } };
+{ const r0 = scene.remove; scene.remove = function () { for (let i = 0; i < arguments.length; i++) { const o = arguments[i]; if (o && o.parent === Park) Park.remove(o); } return r0.apply(this, arguments); }; }
 scene.background = new THREE.Color(0x1b201c);
 scene.fog = new THREE.Fog(0x1b201c, 42, 95);
 const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 200);

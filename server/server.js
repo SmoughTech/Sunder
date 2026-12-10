@@ -1495,6 +1495,7 @@ function start(opts = {}) {
       if (st.built && st.type === 'dock' && (st.lv || 1) < 3 && st.owner && sameSide(st.owner, c.name) && c.y > S.DOCK.top - 0.3) { const L0 = S.DOCK.lens[(st.lv || 1) - 1], ex = st.x + Math.sin(st.rot) * (L0 - S.DOCK.len / 2 - 0.8), ez = st.z + Math.cos(st.rot) * (L0 - S.DOCK.len / 2 - 0.8), d = Math.hypot(ex - c.x, ez - c.z); if (d < 1.6) L.push({ k: 'dockup', o: st, d: d + 0.4 }); }
       if (!st.built) continue; { const rr = 3 + (st.r > 2 ? st.r : 0); if (Math.abs(st.x - c.x) > rr || Math.abs(st.z - c.z) > rr) continue; }
       const dr = doorOf(st); if (dr) { const d = Math.hypot(c.x - clamp(c.x, dr.x0, dr.x1), c.z - clamp(c.z, dr.z0, dr.z1)); if (d < 1.5) L.push({ k: 'door', o: st, d: d - 0.1 }); }
+      if (st.type === 'wagon' && c.carry && c.carry.type === 'log' && Math.hypot(st.x - c.x, st.z - c.z) - st.r < 1.5) { L.push({ k: 'pallet', o: st, d: -1 }); L.push({ k: 'wlog', o: st, d: -1 }); }   // walk up to a wagon with logs in your arms and E loads them
       if (st.type === 'log_pallet' && c.carry && c.carry.type === 'log' && Math.hypot(st.x - c.x, st.z - c.z) - st.r < 1.3) L.push({ k: 'pallet', o: st, d: Math.hypot(st.x - c.x, st.z - c.z) - st.r });
       if (Math.hypot(st.x - c.x, st.z - c.z) - st.r < 1.4) { const dd = Math.hypot(st.x - c.x, st.z - c.z) - st.r; if ((st.done || []).some(q => q.owner === c.name)) L.push({ k: 'collect', o: st, d: dd - 0.2 }); else if (st.type === 'sawhorse' && !(st.orders && st.orders.length) && c.carry && c.carry.type === 'log') L.push({ k: 'saw_load', o: st, d: dd - 0.15 }); else if (st.orders && st.orders.length) L.push({ k: 'work', o: st, d: dd - 0.1 }); }
       if ((st.type === 'town_banner' || st.type === 'guildstone') && Math.hypot(st.x - c.x, st.z - c.z) - st.r < 1.3) L.push({ k: st.type, o: st, d: Math.hypot(st.x - c.x, st.z - c.z) - st.r + 0.1 });
@@ -1517,7 +1518,7 @@ function start(opts = {}) {
     if (!c.swim && !c.mount && (S.clayAt(c.x, c.z) || S.clayAt(c.x + Math.sin(c.yaw) * 0.7, c.z + Math.cos(c.yaw) * 0.7))) L.push({ k: 'clay', o: null, d: 1.75 });
     L.sort((p, q) => p.d - q.d); return L;
   }
-  const GATHER_K = new Set(['item', 'plant', 'clay', 'fill', 'plot', 'firefly', 'sand', 'way']);
+  const GATHER_K = new Set(['item', 'plant', 'clay', 'fill', 'plot', 'firefly', 'sand', 'way', 'wlog']);
   function useAction(c, cls) {
     if (c.swallowedBy) return;
     if (cls === 'gather' && !c.mount && c.state === 'active' && (!c.deck || !useTargets(c).some(T => T.k === 'item' || T.k === 'fish'))) {   // patch a damaged boat of yours with a plank
@@ -1555,7 +1556,7 @@ function start(opts = {}) {
     if (T.k === 'guildstone') return guildPanel(c, T.o);
     if (T.k === 'way') return wayUse(c, T.o);
     if (T.k === 'portal') return usePortal(c, T.o);
-    if (T.k === 'pallet') return storeOp(c, { id: T.o.id, op: 'put', item: 'log' });
+    if (T.k === 'pallet' || T.k === 'wlog') { const n0 = c.carry ? c.carry.n : 0; storeOp(c, { id: T.o.id, op: 'put', item: 'log' }); const n1 = c.carry ? c.carry.n : 0; if (T.o.type === 'wagon' && n0 > n1) c.msg(`You load ${n0 - n1} log${n0 - n1 === 1 ? '' : 's'} into the wagon.`, 'info', 'wload'); return; }
     if (T.k === 'collect') return takeDone(c, T.o);
     if (T.k === 'work') return startWork(c, T.o);
     if (T.k === 'saw_load') { if (!mayUse(c, T.o)) return c.msg('That is not yours to use.', 'info'); const r = RECIPES.find(x => x.id === 'plank'); T.o.log = c.carry.wood || 'oak'; placeOrder(c, r, S.workOf(r)); return startWork(c, T.o); }

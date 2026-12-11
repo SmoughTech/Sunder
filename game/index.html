@@ -416,7 +416,7 @@ body.building #prompt{bottom:178px}body.building #hotbar,body.building #abilbar,
 <script src="../shared/shared.js"></script>
 <script src="sfx.js"></script>
 <script>
-var APP_VERSION = "0.99.24";
+var APP_VERSION = "0.99.25";
 'use strict';
 /* ================= CORE ================= */
 /* ---------- colour ----------
@@ -7982,6 +7982,7 @@ const Lane = {
     flat(new THREE.PlaneGeometry(M.castle.B.x - M.castle.A.x, M.lane * 1.2), tile('#8a7350', earth, [(M.castle.B.x - M.castle.A.x) / 5, M.lane * 1.2 / 5]), cxm, 0, 0.008);
     for (const sd of ['A', 'B']) { flat(new THREE.CircleGeometry(13, 40), tile('#8a7350', earth, [5, 5]), M.castle[sd].x, 0, 0.012); const ring = new THREE.Mesh(new THREE.RingGeometry(14.2, 15, 48), new THREE.MeshBasicMaterial({ color: sd === 'A' ? 0x4a7ad8 : 0xd0483c, transparent: true, opacity: 0.7 })); ring.rotation.x = -Math.PI / 2; ring.position.set(M.castle[sd].x, M.y - 0.012, 0); g.add(ring); }
     for (const t of M.towers) flat(new THREE.CircleGeometry(4.5, 24), tile('#7d6a4c', earth, [2, 2]), t.x, t.z, 0.012);
+    for (const c of M.camps) { flat(new THREE.CircleGeometry(c.big ? 8 : 5.5, 32), tile(c.big ? '#6e5a44' : '#74684a', earth, [c.big ? 3 : 2, c.big ? 3 : 2]), c.x, c.z, 0.012); if (c.big) { const ring = new THREE.Mesh(new THREE.RingGeometry(8, 8.6, 40), new THREE.MeshBasicMaterial({ color: 0xe8c040, transparent: true, opacity: 0.6 })); ring.rotation.x = -Math.PI / 2; ring.position.set(c.x, M.y - 0.012, c.z); g.add(ring); } }
     const hm = new THREE.MeshLambertMaterial({ color: 0x24421f }), wall = (cx, cz, w, d) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 5, d), hm); m.position.set(cx, M.y + 2.5, cz); g.add(m); };
     wall(M.x0 + M.len / 2, -M.half - 1.5, M.len + 6, 3); wall(M.x0 + M.len / 2, M.half + 1.5, M.len + 6, 3); wall(M.x0 - 1.5, 0, 3, M.half * 2 + 6); wall(M.x0 + M.len + 1.5, 0, 3, M.half * 2 + 6);
     scene.add(g); this.g = g;

@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 89;
+  const PROTOCOL = 90;
   const INV_SIZE = 24;
   /* packs: worn in the pack slot, each adds places to your inventory */
   const PACKS = { satchel: 8, backpack: 16, explorer_pack: 24 };
@@ -304,13 +304,14 @@
   const MOBA = (() => { const T = 80, x0 = DUN.x + 1500, a = x0 + 40; return { x0, len: T * 5 + 80, half: 56, lane: 8, tile: T, y: DUN.y,
     castle: { A: { x: a, z: 0 }, B: { x: a + T * 5, z: 0 } },
     towers: [{ side: 'A', k: 2, x: a + T, z: -11 }, { side: 'A', k: 1, x: a + T * 2, z: 11 }, { side: 'B', k: 1, x: a + T * 3, z: -11 }, { side: 'B', k: 2, x: a + T * 4, z: 11 }],   // k 1: the outer tower, nearest the middle; k 2: the inner one
+    camps: [{ x: x0 + 160, z: 38 }, { x: x0 + 160, z: -38 }, { x: x0 + 320, z: 38 }, { x: x0 + 320, z: -38 }, { x: x0 + 240, z: -44, big: 1 }],   // the jungle's camps: four small ones and the Champion's clearing by the middle
     names: { A: 'Azure', B: 'Crimson' } }; })();
   const inMoba = (x, z) => x > MOBA.x0 - 6 && x < MOBA.x0 + MOBA.len + 6 && Math.abs(z) < MOBA.half + 6;
   /* the jungle's trees: the same every match */
   function mobaTrees() {
     let q = 987654321; const R = () => { q = (Math.imul(q, 1664525) + 1013904223) >>> 0; return q / 4294967296; }, out = [], types = Object.keys(TREE_TYPES);
     for (let i = 0; i < 900 && out.length < 300; i++) { const x = MOBA.x0 + 6 + R() * (MOBA.len - 12), z = (R() < 0.5 ? -1 : 1) * (MOBA.lane + 7 + R() * (MOBA.half - MOBA.lane - 10)), ty = types[Math.floor(R() * types.length)], h = 5 + R() * 4, r = 0.22 + R() * 0.16;
-      if (Math.hypot(x - MOBA.castle.A.x, z) < 26 || Math.hypot(x - MOBA.castle.B.x, z) < 26 || MOBA.towers.some(t => Math.hypot(x - t.x, z - t.z) < 7) || out.some(o => Math.hypot(o.x - x, o.z - z) < 3.2)) continue;
+      if (Math.hypot(x - MOBA.castle.A.x, z) < 26 || Math.hypot(x - MOBA.castle.B.x, z) < 26 || MOBA.towers.some(t => Math.hypot(x - t.x, z - t.z) < 7) || MOBA.camps.some(t => Math.hypot(x - t.x, z - t.z) < (t.big ? 10 : 7.5)) || out.some(o => Math.hypot(o.x - x, o.z - z) < 3.2)) continue;
       out.push({ x: +x.toFixed(2), z: +z.toFixed(2), type: ty, h: +h.toFixed(2), r: +r.toFixed(3) }); }
     return out;
   }

@@ -552,6 +552,7 @@ function start(opts = {}) {
   function hurt(t, a, o) {
     if (t.laneShop || (a && a !== t && a.side && a.side === t.side)) return 0;   // the lane: nobody can harm their own side, or a quartermaster
     if (a && t.side && a.side && a.kind === 'player') (t.assist = t.assist || {})[a.name] = W.clock;
+    if (t.side && o.dism) o = Object.assign({}, o, { dism: 0 });   // no lost limbs or heads in the lane: fights there are settled by health alone
     if (a && a !== t && a.kind !== 'player' && (a.team === 'law' || a.team === 'merc') && !a.companion && (t.team === 'law' || t.team === 'merc' || !(a.ai && (a.ai.target === t || hostileTo(a.ai, t))))) return 0;   // a guard's or mercenary's stray blow or arrow does nothing to other guards, or to anyone they are not actually fighting
     if (a && a.kind === 'player' && a.x > S.DUN.x && o.dmg > 0) { const dg = dunAt(a.x); if (dg && dg.twist === 'glass') o = Object.assign({}, o, { dmg: o.dmg * 2 }); }
     if (a && a.mods && o.dmg) { const m = a.mods, src = o.src; let k = 1 + (m.dmg || 0); const far = Math.hypot(t.x - a.x, t.z - a.z) > 15;
@@ -650,7 +651,7 @@ function start(opts = {}) {
     if (t.sp && SPECIES[t.sp].fae) faeDrops(t);
     if (t.sp) { if (SPECIES[t.sp].sea) seaDied(t, killer); if (t.owner) broadcastMsg(`${t.owner}'s ${SPECIES[t.sp].name.toLowerCase()} was killed${killer ? ' by ' + killer.name : ''}`, 'info'); return; }
     W.fear.push({ x: t.x, z: t.z, r: 20, t: W.clock });
-    if (t.side) mobaCredit(t, killer);
+    if (t.side) { mobaCredit(t, killer); if (t.camp === 'big' && killer && (killer.side === 'A' || killer.side === 'B')) mobaBoon(killer.side); }
     if (t.kind === 'player' && t.client && t.client.match) return mobaDied(t, killer);
     if (t.side) { t.inv.fill(null); return; }   // the lane's own fighters leave nothing behind
     dropCarry(t);
@@ -2437,7 +2438,7 @@ function start(opts = {}) {
   /* ---------------- AI ---------------- */
   function hostileTo(ai, t) {
     if (!t.alive || t === ai.c || hidden(t)) return false;
-    if (ai.c.side || t.side) return !!ai.c.side && !!t.side && ai.c.side !== t.side;
+    if (ai.c.side || t.side) return !!ai.c.side && !!t.side && ai.c.side !== t.side && t.side !== 'N';
     if (ai.c.team === 'law' && (t.race === 'vampire' || t.wolf) && S.inTown(t.x, t.z, 8)) return true;
     if (ai.c.team === 'undead') return t.team !== 'undead' && t.race !== 'undead' && !t.sp && t.state !== 'dead' && !(t.ai instanceof TownCivAI && t.ai.inside) && !(ai.c.zombie && (t.deck || (t.mount && isBoat(W.chars.get(t.mount)))));
     if (ai.c.team === 'law') return t.team === 'bandit' || t.team === 'undead' || t.flagT > 0 || (t.sp && SPECIES[t.sp].predator && !t.owner && Math.hypot(t.x - ai.c.x, t.z - ai.c.z) < 14);
@@ -4104,7 +4105,7 @@ function start(opts = {}) {
   function mobaSpot(side) { const C = MB.castle[side], dir = side === 'A' ? 1 : -1; return { x: C.x - dir * rand(3.5, 5.5), z: C.z + rand(-4, 4) }; }
   /* lay the field out: castles (a palisade with its gate standing open, and the keep inside it), towers with two archers on each, the jungle */
   function mobaStart() {
-    if (Match) return Match; const M = Match = { t0: W.clock, waveAt: W.clock + 20, structs: [], chars: [], mobs: [], trees: [], core: {}, towers: [], arch: {}, players: new Map(), over: 0, winner: '' };
+    if (Match) return Match; const M = Match = { t0: W.clock, waveAt: W.clock + 20, structs: [], chars: [], mobs: [], camp: [], trees: [], core: {}, towers: [], arch: {}, players: new Map(), over: 0, winner: '' };
     const put = (o, side, extra) => { const st = addStruct(Object.assign({ built: true, owner: mobaName(side), y: MB.y }, o)); Object.assign(st, { moba: side }, extra || {}); M.structs.push(st.id); ev({ k: 'struct', s: structOut(st) }); return st; };
     for (const side of ['A', 'B']) { const C = MB.castle[side], dir = side === 'A' ? 1 : -1;
       put({ type: 'palisade_ring', x: C.x, z: C.z, rot: side === 'A' ? 0 : Math.PI }, side, { open: true });
@@ -4160,7 +4161,7 @@ function start(opts = {}) {
   /* who gets what for a kill: everyone on the other side who hurt it in its last moments shares the gold, and each gets experience; the one who struck the last blow gets more of both */
   function mobaCredit(t, killer) {
     const now = W.clock, names = Object.keys(t.assist || {}).filter(n => now - t.assist[n] < 12), last = killer && killer.kind === 'player' && killer.side && killer.side !== t.side ? killer.name : null; if (last && !names.includes(last)) names.push(last); if (!names.length) return;
-    const lv = t.prog ? t.prog.lvl : 1, B = t.kind === 'player' ? { g: 100 + 15 * lv, x: 70 + 15 * lv } : t.perch ? { g: 40, x: 60 } : t.w && t.w.ranged ? { g: 22, x: 34 } : { g: 18, x: 28 };
+    const lv = t.prog ? t.prog.lvl : 1, B = t.kind === 'player' ? { g: 100 + 15 * lv, x: 70 + 15 * lv } : t.camp === 'big' ? { g: 120, x: 200 } : t.camp ? { g: 30, x: 36 } : t.perch ? { g: 40, x: 60 } : t.w && t.w.ranged ? { g: 22, x: 34 } : { g: 18, x: 28 };
     for (const n of names) { const cl = mobaClients().find(q => q.name === n); if (!cl || cl.match.side === t.side) continue; const lh = n === last; if (lh && t.kind === 'player') cl.match.kills++; mobaGain(cl, Math.round(B.g / names.length * (lh ? 1.25 : 1)), Math.round(B.x * (names.length > 1 ? 0.7 : 1) * (lh ? 1.5 : 1))); }
   }
   /* a point spent: a new ability, or the next rank of one already known, if the character is of the level that rank asks for */
@@ -4211,6 +4212,22 @@ function start(opts = {}) {
     else if (m.op === 'lsell') { const i = m.idx | 0, q = c.inv[i], pr = q && lanePrice(q.id); if (!pr) return; M.gold += pr; q.n--; if (q.n <= 0) c.inv[i] = null; c.msg(`Sold for ${pr} gold.`, 'info', 'shop'); }
     c.youDirty = true; mobaHud(cl);
   }
+  /* the jungle: neutral camps that keep to themselves until someone comes for them. Clearing one pays better than the lane; the Champion in the middle pays the whole team and leaves them stronger for a while. */
+  function mobaCamp(i) {
+    const M = Match, C = MB.camps[i], mins = (W.clock - M.t0) / 60, k = 1 + 0.06 * mins, ids = M.camp[i].ids = [];
+    const mk = (kind, name, dx, dz, hp, dmg, equip) => { const x = C.x + dx, z = C.z + dz, m = spawnNpc(kind, x, z, { post: [x, z, Math.atan2(-dx, -dz - Math.sign(C.z) * 6)] }); m.name = name; m.team = 'moba'; m.side = 'N'; m.camp = C.big ? 'big' : 'small';
+      if (equip) Object.assign(m.equip, equip); m.maxHp = m.hp = Math.round(hp * k); m.dmgMul = dmg * k; m.ai.range = C.big ? 9 : 7; m.ai.leash = C.big ? 20 : 16; m.ai.skill = C.big ? 0.7 : 0.4; recalc(m); lookChanged(m); M.chars.push(m.id); ids.push(m.id); return m; };
+    if (C.big) mk('knight', 'The Lane Champion', 0, 0, 950, 1.5, { back: 'cape_royal' });
+    else { mk('brigand', 'Jungle Stalker', -1.6, 0.6, 120, 0.8, { back: null }); mk('brigand', 'Jungle Stalker', 1.6, 0.6, 120, 0.8, { back: null }); mk('mage', 'Jungle Shaman', 0, -1.6, 85, 0.8); }
+  }
+  function stepCamps() {
+    const M = Match; if (M.over) return;
+    MB.camps.forEach((C, i) => { const K = M.camp[i] || (M.camp[i] = { ids: [], at: M.t0 + (C.big ? 180 : 45), up: false });
+      if (K.up) { const live = K.ids.map(id => W.chars.get(id)).filter(m => m && m.alive); if (!live.length) { K.up = false; K.at = W.clock + (C.big ? 240 : 75); if (C.big) mobaSay('The Lane Champion has fallen. Another will come to the clearing in four minutes.', 'info'); } }
+      else if (W.clock >= K.at) { K.up = true; mobaCamp(i); if (C.big) mobaSay('The Lane Champion has come to the clearing in the southern jungle. Whoever brings it down wins gold and strength for their whole team.', 'good'); } });
+  }
+  /* the Champion's death: gold, experience and two minutes of extra strength for every player on the side that struck it down */
+  function mobaBoon(side) { for (const cl of mobaClients()) { if (cl.match.side !== side) continue; mobaGain(cl, 150, 120); const c = W.chars.get(cl.charId); if (c && c.alive) { addFx(c, 'lane_boon', 120, { dmg: 0.15, res: 0.1 }); c.msg("The Champion's strength is yours for two minutes: you hit 15% harder and take 10% less.", 'good'); } } mobaSay(`${mobaName(side)} has slain the Lane Champion!`, 'good'); }
   function mobaEnd() {
     const M = Match; if (!M) return; for (const cl of mobaClients()) mobaLeave(cl, M.winner ? `${mobaName(M.winner)} won the match. You are back where you were.` : 'The match is over. You are back where you were.');
     for (const id of M.chars.concat(M.mobs)) { const c = W.chars.get(id); if (c) removeChar(c); } for (const id of M.structs) { const st = W.structs.get(id); if (st) { W.structs.delete(id); gridRemovePt(st); ev({ k: 'sgone', id }); } }
@@ -4222,6 +4239,7 @@ function start(opts = {}) {
     for (const id of M.towers) { const st = W.structs.get(id); if (st && !st.built && !st.fell) { st.fell = true; for (const aid of M.arch[id] || []) { const a = W.chars.get(aid); if (a && a.alive) die(a, null, 0, 0, 0); } mobaSay(`${mobaName(st.moba)} has lost ${st.tk === 1 ? 'its outer' : 'its inner'} tower!`, 'bad'); for (const cl of mobaClients()) if (cl.match.side !== st.moba) mobaGain(cl, 120, 90); } }
     M.mobs = M.mobs.filter(id => { const m = W.chars.get(id); if (m && !m.alive && W.clock - (m.deadAt || (m.deadAt = W.clock)) > 12) { removeChar(m); return false; } return !!m; });
     if (!M.over && W.clock >= M.waveAt && M.players.size) { M.waveAt = W.clock + 30; mobaWave('A'); mobaWave('B'); }
+    stepCamps(); M.chars = M.chars.filter(id => { const a = W.chars.get(id); if (a && a.camp && !a.alive && W.clock - (a.deadAt || (a.deadAt = W.clock)) > 12) { removeChar(a); return false; } return !!a; });
     for (const id of M.chars) { const a = W.chars.get(id); if (a && a.laneShop) { a.hp = a.maxHp; continue; } if (a && a.alive && a.perch) { a.y = a.gy = a.perch; a.vy = 0; } }
     if (!M.over) for (const side of ['A', 'B']) { const core = W.structs.get(M.core[side]); if (!core || !core.built) { M.over = W.clock; M.winner = side === 'A' ? 'B' : 'A'; mobaSay(`The keep of ${mobaName(side)} has fallen. ${mobaName(M.winner)} wins!`, 'good'); break; } }
     if (M.over && W.clock - M.over > 12) return mobaEnd();

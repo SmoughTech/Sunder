@@ -8,7 +8,7 @@ window.__time = function (h) { Net.time = h; Net.timeAt = performance.now() / 10
 (async () => {
   const out = process.argv[2] || '/tmp/shot';
   const port = 39200 + Math.floor(Math.random() * 500);
-  const srv = S.start({ port, seed: 5, log: () => {} });
+  const srv = S.start({ port, seed: 5, save: process.env.SAVEFILE || undefined, log: () => {} });
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox'] });
   const P = await b.newPage({ viewport: { width: 1280, height: 800 } });
   let pe = 0; P.on('pageerror', e => { if (pe++ < 3) console.log('PAGEERR', String(e.stack || e).replace(/file:[^ )]*three.min.js/g, 'three').replace(/\?server=[^:]*/g, '').slice(0, 900)); }); P.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') { const t = m.text(); if (!/GPU stall|swiftshader|Automatic fallback/i.test(t)) console.log('CONSOLE', m.type(), t.slice(0, 300)); } });

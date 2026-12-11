@@ -43,7 +43,7 @@ const Music = {
 const Amb = {
   base: null, old: [], water: null, fire: null, scanT: 0, waterD: 99, fireD: 99,
   pickBase(c) {
-    if (c.pos.x > SH.DUN.x) return 'amb_cave'; const night = G.night > 0.55, y = Net.you;
+    if (c.pos.x > SH.DUN.x && !Lane.in(c.pos)) return 'amb_cave'; const night = G.night > 0.55, y = Net.you;
     if (y && y.bm && G.night > 0.2) return 'amb_spooky';
     const b = SH.BIOMES[SH.biomeAt(c.pos.x, c.pos.z)].id;
     switch (b) {

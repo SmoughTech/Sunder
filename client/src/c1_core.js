@@ -256,7 +256,7 @@ const SFX = {
   },
   /* what's underfoot: snow in the Rime, boards on floors, cobbles in walled places, grass or dirt elsewhere */
   surface(p) {
-    if (!p) return 'step_dirt'; const gh = GH(p.x, p.z); if (p.y > gh + 0.12) return 'step_wood'; if (p.x > SHARED.DUN.x) return 'step_stone'; if (SHARED.settlementAt && SHARED.settlementAt(p.x, p.z, 0)) return 'step_dirt';
+    if (!p) return 'step_dirt'; const gh = GH(p.x, p.z); if (p.y > gh + 0.12) return 'step_wood'; if (p.x > SHARED.DUN.x && !SHARED.inMoba(p.x, p.z)) return 'step_stone'; if (SHARED.settlementAt && SHARED.settlementAt(p.x, p.z, 0)) return 'step_dirt';
     const b = SHARED.BIOMES && SHARED.BIOMES[SHARED.biomeAt(p.x, p.z)]; if (b && (b.id === 'snow')) return 'step_snow'; if (b && (b.id === 'badlands' || b.id === 'ash')) return 'step_dirt'; return 'step_grass';
   },
   vols: { master: 0.8, fx: 0.7, steps: 0.35, music: 0.2, amb: 0.25 },

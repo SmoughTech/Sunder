@@ -307,7 +307,7 @@ function start(opts = {}) {
     hasShield() { return !!(this.equip.off && /^shield/.test(this.equip.off) && this.hasHand('L') && !(this.wid && this.w.twoH)); }
     spend(n) { this.sta = Math.max(0, this.sta - n); this.staDelay = STA.delay; }
     armor() { const a = { head: 0, torso: 0, arms: 0, legs: 0 }; for (const s in this.equip) { const id = this.equip[s]; const d = id && ITEMS[id]; if (d && d.armor) { const kk = S.armorK(this.race, s); for (const k in d.armor) a[k] += d.armor[k] * kk; } } for (const k in a) a[k] = Math.min(0.85, a[k]); return a; }
-    lookOut() { return { k: 'look', id: this.id, x: Math.round(this.x * 100) / 100, z: Math.round(this.z * 100) / 100, name: this.name, kind: this.kind, team: this.team, app: this.app, equip: this.equip, missing: [...this.missing], st: this.state, sp: this.sp || undefined, sex: this.sex || undefined, ag: this.ag != null && this.ag < 1 ? Math.round(this.ag * 20) / 20 : undefined, owner: this.owner || undefined, job: this.settle ? this.settle.rec.job : undefined, comp: this.companion || undefined, recruit: this.ai instanceof TownCivAI ? 1 : undefined, jeweler: this.ai instanceof TownCivAI && this.ai.role.job === 'trader' ? 1 : undefined, vendor: this.vendor || undefined, home: this.settle ? this.settle.owner : undefined, boss: this.dunBoss ? 1 : undefined, guild: this.kind === 'player' ? guildName(this.name) : undefined }; }
+    lookOut() { return { sd: this.side || undefined, k: 'look', id: this.id, x: Math.round(this.x * 100) / 100, z: Math.round(this.z * 100) / 100, name: this.name, kind: this.kind, team: this.team, app: this.app, equip: this.equip, missing: [...this.missing], st: this.state, sp: this.sp || undefined, sex: this.sex || undefined, ag: this.ag != null && this.ag < 1 ? Math.round(this.ag * 20) / 20 : undefined, owner: this.owner || undefined, job: this.settle ? this.settle.rec.job : undefined, comp: this.companion || undefined, recruit: this.ai instanceof TownCivAI ? 1 : undefined, jeweler: this.ai instanceof TownCivAI && this.ai.role.job === 'trader' ? 1 : undefined, vendor: this.vendor || undefined, home: this.settle ? this.settle.owner : undefined, boss: this.dunBoss ? 1 : undefined, guild: this.kind === 'player' ? guildName(this.name) : undefined }; }
     msg(text, cls, key) { if (!this.client) return; if (key) { const t = W.clock; if (this.lastMsg[key] && t - this.lastMsg[key] < 2) return; this.lastMsg[key] = t; } send(this.client, { t: 'msg', text, cls: cls || 'info' }); }
   }
   function lookChanged(c) { ev(c.lookOut()); c.youDirty = true; }
@@ -546,10 +546,11 @@ function start(opts = {}) {
   function ringOf(c) { if (!c || !c.equip) return null; let out = null; for (const sl of RING_SLOTS) { const id = c.equip[sl], d = id && ITEMS[id]; if (!d || !d.ring) continue; out = out || {}; for (const k in d.ring.stats) out[k] = (out[k] || 0) + d.ring.stats[k]; } return out; }
   const jewel = (kind, tier) => `${kind}_${clamp(tier, 0, 4)}_${randi(1, 2e9)}`;
   function applyRingHp(c) { const r = ringOf(c), hp = r && r.hp ? r.hp : 0; if ((c.ringHp || 0) === hp) return; c.maxHp += hp - (c.ringHp || 0); c.hp = Math.min(c.maxHp, c.hp + Math.max(0, hp - (c.ringHp || 0))); c.ringHp = hp; c.youDirty = true; }
-  function innocent(t, a) { if (!a || a === t) return false; if (a.kind === 'player' && sameSide(a.name, t.kind === 'player' ? t.name : t.owner)) return false;   // nothing you do to your own party or guild makes you a criminal
+  function innocent(t, a) { if (!a || a === t || a.side || t.side) return false; if (a.kind === 'player' && sameSide(a.name, t.kind === 'player' ? t.name : t.owner)) return false;   // nothing you do to your own party or guild makes you a criminal
     if (a.kind === 'player' && t.kind === 'player' && duelOn(a.name, t.name)) { duelTouch(a.name, t.name); return false; } if (t.sp) return !!(t.owner && a.kind === 'player' && a.name !== t.owner); if (t.team === 'bandit' || t.team === 'undead' || t.flagT > 0) return false; if (a.team === 'law' || a.team === 'bandit' || a.team === 'undead') return false; return true; }
   function flag(c, why) { if (c.team === 'law' || c.team === 'bandit' || c.team === 'undead') return; const was = c.flagT > 0; c.flagT = 180 * (1 - Math.min(0.6, (c.mods && c.mods.flag) || 0)); c.youDirty = true; if (!was) { c.msg(`You are flagged as a criminal (${why}). Guards will attack you.`, 'bad'); ev({ k: 'flag', id: c.id, on: 1 }); } }
   function hurt(t, a, o) {
+    if (a && a !== t && a.side && a.side === t.side) return 0;   // the lane: nobody can harm their own side
     if (a && a !== t && a.kind !== 'player' && (a.team === 'law' || a.team === 'merc') && !a.companion && (t.team === 'law' || t.team === 'merc' || !(a.ai && (a.ai.target === t || hostileTo(a.ai, t))))) return 0;   // a guard's or mercenary's stray blow or arrow does nothing to other guards, or to anyone they are not actually fighting
     if (a && a.kind === 'player' && a.x > S.DUN.x && o.dmg > 0) { const dg = dunAt(a.x); if (dg && dg.twist === 'glass') o = Object.assign({}, o, { dmg: o.dmg * 2 }); }
     if (a && a.mods && o.dmg) { const m = a.mods, src = o.src; let k = 1 + (m.dmg || 0); const far = Math.hypot(t.x - a.x, t.z - a.z) > 15;
@@ -648,6 +649,8 @@ function start(opts = {}) {
     if (t.sp && SPECIES[t.sp].fae) faeDrops(t);
     if (t.sp) { if (SPECIES[t.sp].sea) seaDied(t, killer); if (t.owner) broadcastMsg(`${t.owner}'s ${SPECIES[t.sp].name.toLowerCase()} was killed${killer ? ' by ' + killer.name : ''}`, 'info'); return; }
     W.fear.push({ x: t.x, z: t.z, r: 20, t: W.clock });
+    if (t.kind === 'player' && t.client && t.client.match) return mobaDied(t, killer);
+    if (t.side) { for (const q in t.equip) t.equip[q] = null; t.inv.fill(null); return; }   // the lane's own fighters leave nothing behind
     dropCarry(t);
     // NPCs leave a few useful things, not their gear; players and companions drop everything they carried
     if (t.kind !== 'player' && !t.companion) { for (const s in t.equip) t.equip[s] = null; t.inv.fill(null); if (killer !== 'sun') lootBag(t.x, t.z, S.rollDrops(S.DROPS[t.night || (t.kind === 'civ' ? 'townsfolk' : t.kind)] || S.DROPS.bandit).filter(q => !(t.dun && /^essence_/.test(q.id))).concat((() => { if (t.kind === 'civ') return []; const st = S.enchDrop(t.boss || t.dunBoss ? 5 : t.tier || S.tierAt(t.x, t.z)); return st ? [{ id: st, n: 1 }] : []; })()), t.zombie ? `${t.name} remains` : `${t.name}'s loot`); if (t.zombie) { ev({ k: 'zdust', x: r2(t.x), z: r2(t.z) }); return; } const kn = killer ? killer.name : null; broadcastMsg(kn ? `${t.name} was killed by ${kn}` : `${t.name} died`, 'info'); return; }
@@ -1883,7 +1886,7 @@ function start(opts = {}) {
     ev({ k: 'struct', s: structOut(st) }); return true;
   }
   function placeBuild(c, m) {
-    const B = BUILDS[m.type]; if (!B || B.hidden || !c.alive || c.state !== 'active') return;
+    const B = BUILDS[m.type]; if (!B || B.hidden || !c.alive || c.state !== 'active') return; if (c.moba) return c.msg('Nothing can be built in the lane.', 'info', 'build');
     let x = +m.x, z = +m.z, rot = +m.rot || 0, slot; if (!Number.isFinite(x) || !Number.isFinite(z)) return;
     if (c.deck) return shipBuild(c, m, B);
     if (B.boat) {   // a boat is built where it floats
@@ -2432,6 +2435,7 @@ function start(opts = {}) {
   /* ---------------- AI ---------------- */
   function hostileTo(ai, t) {
     if (!t.alive || t === ai.c || hidden(t)) return false;
+    if (ai.c.side || t.side) return !!ai.c.side && !!t.side && ai.c.side !== t.side;
     if (ai.c.team === 'law' && (t.race === 'vampire' || t.wolf) && S.inTown(t.x, t.z, 8)) return true;
     if (ai.c.team === 'undead') return t.team !== 'undead' && t.race !== 'undead' && !t.sp && t.state !== 'dead' && !(t.ai instanceof TownCivAI && t.ai.inside) && !(ai.c.zombie && (t.deck || (t.mount && isBoat(W.chars.get(t.mount)))));
     if (ai.c.team === 'law') return t.team === 'bandit' || t.team === 'undead' || t.flagT > 0 || (t.sp && SPECIES[t.sp].predator && !t.owner && Math.hypot(t.x - ai.c.x, t.z - ai.c.z) < 14);
@@ -2574,6 +2578,7 @@ function start(opts = {}) {
     }
     ranged(dt, t, d, tx, tz) {
       const c = this.c, w = c.w; this.shootT -= dt;
+      if (this.hold) { c.dx = c.dz = 0; } else
       if (d < 4.5) steer(c, -tx, -tz, 2.6); else if (d > 15) pathSteer(c, this, t.x, t.z, 3.4);
       else { this.strafeT -= dt; if (this.strafeT < 0) { this.strafe *= -1; this.strafeT = rand(1, 3); } c.dx = -tz * this.strafe * 0.7; c.dz = tx * this.strafe * 0.7; }
       if (c.drawing) { c.dx *= 0.4; c.dz *= 0.4; }
@@ -3929,7 +3934,11 @@ function start(opts = {}) {
     if (was) { broadcastMsg(why === 'decay' ? `${was}'s watchtower fell into ruin: its upkeep went unpaid.` : `${by && by.name ? by.name : 'Someone'} brought down ${was}'s watchtower. The land is unclaimed.`, 'bad'); }
   }
   function damageTower(st, a, dmg) {
-    if (!st.built || !(dmg > 0)) return; if (a && a.kind === 'player' && sameSide(st.owner, a.name)) return a.msg('That is your own watchtower.', 'info', 'post');
+    if (!st.built || !(dmg > 0)) return;
+    if (st.moba) {   // the lane's towers: only the other side can harm them, the outer tower shields the inner, and both shield the keep
+      if (!a || !a.side || a.side === st.moba || !Match || Match.over) return; const up = k => Match.towers.some(id => { const o = W.structs.get(id); return o && o.built && o.moba === st.moba && (k ? o.tk === k : true); });
+      if (st.core ? up(0) : st.tk === 2 && up(1)) return a.msg(st.core ? 'The keep cannot be harmed while a tower of theirs still stands.' : 'The inner tower cannot be harmed while the outer one stands.', 'info', 'post'); }
+    else if (a && a.kind === 'player' && sameSide(st.owner, a.name)) return a.msg('That is your own watchtower.', 'info', 'post');
     st.hp = (st.hp == null ? S.TOWER_HP : st.hp) - dmg; ev({ k: 'bash', id: st.id, a: a ? a.id : 0, x: r2(st.x), z: r2(st.z) });
     if (st.owner && W.clock - (st.warnAt || 0) > 60) { st.warnAt = W.clock; const o = settlerOnline(st.owner); if (o) o.msg(`Your watchtower is under attack${a && a.name ? ' by ' + a.name : ''}!`, 'bad', 'towatk'); }
     if (st.hp > 0) { if (Math.random() < 0.4) ev({ k: 'struct', s: structOut(st) }); return; }
@@ -3943,7 +3952,7 @@ function start(opts = {}) {
     for (const st of W.structs.values()) {
       if (st.type !== 'claim_tower') continue;
       if (!st.built) { if (st.builder && W.clock - (st.lastDep || 0) > 1800) { st.builder = ''; } continue; }
-      if (st.owner === HW) continue;   // the Hearthwardens keep their own tower up
+      if (st.owner === HW || st.moba) continue;   // the Hearthwardens keep their own tower up; the lane's towers want no upkeep
       if (!st.upAt) st.upAt = W.clock + S.UPKEEP_SEC;
       const out = towerOut(st), sig = JSON.stringify(out.up);
       if (W.clock >= st.upAt) {
@@ -4073,7 +4082,82 @@ function start(opts = {}) {
 
   /* ---------------- networking ---------------- */
   /* a connected player's place, bag and health go into their profile (on leaving, and before every shutdown save) */
-  function stashProfile(cl) { const c = cl.joined && W.chars.get(cl.charId); if (c && c.alive && c.client) W.profiles[cl.name] = { inv: c.inv, equip: c.equip, eqx: c.eqx, carry: c.carry, x: c.x, z: c.z, deck: deckSave(c), hp: Math.min(c.hp, c.maxHp - (c.ringHp || 0)), fed: c.fed, blood: c.blood || undefined }; }
+  /* ================= the Lane: a battleground instance =================
+     Two teams, one lane, a castle at each end, two towers a side. Joining puts a player's real character away exactly as a logout does
+     (their saved profile is never touched while they are in a match) and gives them a fresh match character: level 1, a class of their
+     choosing and that class's starter kit. Dying costs time, not gear. The match ends when a castle's keep falls; everyone gets their real
+     character back where they left it. */
+  const MB = S.MOBA; let Match = null;
+  const MOBA_KIT = {
+    fighter: { equip: { main: 'sword', off: 'shield_round' }, inv: [] }, paladin: { equip: { main: 'mace', off: 'shield_round' }, inv: [] },
+    ranger: { equip: { main: 'shortbow' }, inv: [['arrow_crude', 60], ['dagger', 1]] }, rogue: { equip: { main: 'dagger', off: 'dagger' }, inv: [] },
+    mage: { equip: { main: 'wand_fire' }, inv: [['club', 1]] }, cleric: { equip: { main: 'wand_heal' }, inv: [['club', 1]] }
+  };
+  const mobaFree = (x, z) => x > MB.x0 && x < MB.x0 + MB.len && Math.abs(z) < MB.half;
+  const mobaName = side => 'Team ' + MB.names[side];
+  const mobaClients = () => [...clients].filter(cl => cl.match);
+  function mobaSay(text, cls) { for (const cl of mobaClients()) send(cl, { t: 'msg', text, cls: cls || 'info' }); }
+  function mobaSpot(side) { const C = MB.castle[side], dir = side === 'A' ? 1 : -1; return { x: C.x - dir * rand(3.5, 5.5), z: C.z + rand(-4, 4) }; }
+  /* lay the field out: castles (a palisade with its gate standing open, and the keep inside it), towers with two archers on each, the jungle */
+  function mobaStart() {
+    if (Match) return Match; const M = Match = { t0: W.clock, structs: [], chars: [], trees: [], core: {}, towers: [], arch: {}, players: new Map(), over: 0, winner: '' };
+    const put = (o, side, extra) => { const st = addStruct(Object.assign({ built: true, owner: mobaName(side), y: MB.y }, o)); Object.assign(st, { moba: side }, extra || {}); M.structs.push(st.id); ev({ k: 'struct', s: structOut(st) }); return st; };
+    for (const side of ['A', 'B']) { const C = MB.castle[side], dir = side === 'A' ? 1 : -1;
+      put({ type: 'palisade_ring', x: C.x, z: C.z, rot: side === 'A' ? 0 : Math.PI }, side, { open: true });
+      M.core[side] = put({ type: 'claim_tower', x: C.x - dir * 1.0, z: C.z }, side, { core: true, hp: null }).id;
+      put({ type: 'campfire', x: C.x - dir * 4.5, z: C.z + 5, fuel: 1e9 }, side); }
+    for (const T of MB.towers) { const st = put({ type: 'claim_tower', x: T.x, z: T.z }, T.side, { tk: T.k, hp: 1500 }); M.towers.push(st.id); M.arch[st.id] = [];
+      for (const off of [-0.55, 0.55]) { const a = spawnNpc('archer', T.x + off, T.z, { post: [T.x + off, T.z, T.side === 'A' ? Math.PI / 2 : -Math.PI / 2] }); a.name = MB.names[T.side] + ' Archer'; a.team = 'moba'; a.side = T.side; a.equip.main = 'shortbow'; a.y = a.gy = MB.y + S.TOWERS.claim_tower.deck + 0.05; a.perch = a.y; a.ai.range = 24; a.ai.hold = true; a.ai.leash = 0; recalc(a); lookChanged(a); M.chars.push(a.id); M.arch[st.id].push(a.id); } }
+    for (const t of S.mobaTrees()) { const tr = Object.assign({ id: newId() }, t); addTree(tr); M.trees.push(tr.id); ev({ k: 'tree', tr: treeOut(tr) }); }
+    return M;
+  }
+  /* a fresh level 1 character sheet for the match: nothing from the player's own progress but their race and looks */
+  function mobaProg(cl, cls) { const real = progOf(cl.name), key = '\u0000moba'; delete W.progress[key]; const p = progOf(key); delete W.progress[key]; p.cls = cls; p.race = real.race; p.app = real.app; return p; }
+  function mobaKit(cls) { const K = MOBA_KIT[cls] || MOBA_KIT.fighter, inv = new Array(INV_SIZE).fill(null); let i = 0; for (const [id, n] of K.inv.concat([['bandage', 3]])) inv[i++] = { id, n };
+    return { inv, equip: Object.assign({ head: null, chest: 'fiber_shirt', legs: 'fiber_pants', feet: 'fiber_wraps', hands: null, back: null, main: null, off: null }, K.equip) }; }
+  /* make (or remake, after a death) a player's match character from their match kit, at their castle */
+  function mobaChar(cl) {
+    const m = cl.match, real = W.profiles[cl.name], sp = mobaSpot(m.side);
+    W.profiles[cl.name] = { inv: m.kit.inv, equip: m.kit.equip, eqx: {}, carry: null, x: sp.x, z: sp.z, hp: 130, fed: S.HUNGER.start };
+    let c; try { c = spawnPlayer(cl); } finally { if (real) W.profiles[cl.name] = real; else delete W.profiles[cl.name]; }
+    c.prog = m.prog; c.side = m.side; c.moba = true; c.armed = true; recalc(c); c.hp = c.maxHp; lookChanged(c); send(cl, youOut(c)); sendProg(c); return c;
+  }
+  function mobaJoin(cl, side, cls) {
+    const c = W.chars.get(cl.charId); if (cl.match) return 'You are already in the lane.'; if (!c || !c.alive || c.state !== 'active') return 'You have to be on your feet to join.'; if (c.x > S.DUN.x || c.deck || c.mount || c.carry) return 'Leave the dungeon, the ship or the saddle, and put down what you carry, first.';
+    const M = mobaStart(); if (M.over) return 'That match is over. Try again in a moment.';
+    if (side !== 'A' && side !== 'B') { let a = 0, b = 0; for (const s of M.players.values()) s === 'A' ? a++ : b++; side = a <= b ? 'A' : 'B'; } if (!S.CLASSES[cls]) cls = (c.prog && c.prog.cls) || 'fighter';
+    stashProfile(cl); saveCompanions(cl.name); for (const m of companionsOf(cl.name)) removeChar(m);   // the real character is put away as a logout would put it away
+    cl.match = { side, cls, prog: mobaProg(cl, cls), kit: mobaKit(cls), deaths: 0, backAt: 0 }; c.client = null; removeChar(c); M.players.set(cl.name, side);
+    const nc = mobaChar(cl); send(cl, { t: 'moba', on: 1, side, name: MB.names[side] }); mobaSay(`${cl.name} joins ${mobaName(side)} as a ${S.CLASSES[cls].name.toLowerCase()}.`);
+    nc.msg(`You fight for ${mobaName(side)}. Break the enemy towers, then the keep in their castle. Your own character is safe and waits where you left it.`, 'good'); return '';
+  }
+  /* out of the match: the match character is thrown away and the real one comes back as from a login */
+  function mobaLeave(cl, why) {
+    if (!cl.match) return; const c = W.chars.get(cl.charId); cl.match = null; if (Match) Match.players.delete(cl.name); if (c) { c.client = null; removeChar(c); }
+    const nc = spawnPlayer(cl); send(cl, { t: 'moba', on: 0 }); if (why) nc.msg(why, 'info'); return nc;
+  }
+  /* a death in the lane: gear is kept, and the way back is a wait at the castle that grows as the match goes on */
+  function mobaDied(t, killer) {
+    const cl = t.client, m = cl.match; m.kit = { inv: t.inv.map(s => s && Object.assign({}, s)), equip: Object.assign({}, t.equip) }; t.inv.fill(null); for (const s in t.equip) t.equip[s] = null; t.eqx = {};
+    m.deaths++; const wait = Math.round(Math.min(45, 6 + 2 * m.deaths + (Match ? (W.clock - Match.t0) / 90 : 0))); m.backAt = W.clock + wait;
+    send(cl, { t: 'dead', by: killer && killer.name ? killer.name : '', wait }); mobaSay(killer && killer.name ? `${t.name} was killed by ${killer.name}.` : `${t.name} died.`, t.side === 'A' ? 'info' : 'info');
+  }
+  function mobaRespawn(cl) { const m = cl.match; if (W.clock < m.backAt) return send(cl, { t: 'msg', text: `You return in ${Math.ceil(m.backAt - W.clock)} s.`, cls: 'info' }); const c = W.chars.get(cl.charId); if (c && c.alive) return; if (c) { c.client = null; c.kind = 'corpse'; } mobaChar(cl); }
+  function mobaEnd() {
+    const M = Match; if (!M) return; for (const cl of mobaClients()) mobaLeave(cl, M.winner ? `${mobaName(M.winner)} won the match. You are back where you were.` : 'The match is over. You are back where you were.');
+    for (const id of M.chars) { const c = W.chars.get(id); if (c) removeChar(c); } for (const id of M.structs) { const st = W.structs.get(id); if (st) { W.structs.delete(id); gridRemovePt(st); ev({ k: 'sgone', id }); } }
+    for (const id of M.trees) { const t = W.trees.get(id); if (t) removeTree(t); } for (const it of [...W.items.values()]) if (S.inMoba(it.x, it.z)) removeItem(it);
+    Match = null;
+  }
+  function stepMoba() {
+    const M = Match; if (!M) return; const here = new Set(mobaClients().map(cl => cl.name)); for (const nm of [...M.players.keys()]) if (!here.has(nm)) M.players.delete(nm);
+    for (const id of M.towers) { const st = W.structs.get(id); if (st && !st.built && !st.fell) { st.fell = true; for (const aid of M.arch[id] || []) { const a = W.chars.get(aid); if (a && a.alive) die(a, null, 0, 0, 0); } mobaSay(`${mobaName(st.moba)} has lost ${st.tk === 1 ? 'its outer' : 'its inner'} tower!`, 'bad'); } }
+    for (const id of M.chars) { const a = W.chars.get(id); if (a && a.alive && a.perch) { a.y = a.gy = a.perch; a.vy = 0; } }
+    if (!M.over) for (const side of ['A', 'B']) { const core = W.structs.get(M.core[side]); if (!core || !core.built) { M.over = W.clock; M.winner = side === 'A' ? 'B' : 'A'; mobaSay(`The keep of ${mobaName(side)} has fallen. ${mobaName(M.winner)} wins!`, 'good'); break; } }
+    if (M.over && W.clock - M.over > 12) return mobaEnd();
+    if (!M.over && !M.players.size && W.clock - M.t0 > 30) mobaEnd();
+  }
+  function stashProfile(cl) { if (cl.match) return; const c = cl.joined && W.chars.get(cl.charId); if (c && c.alive && c.client) W.profiles[cl.name] = { inv: c.inv, equip: c.equip, eqx: c.eqx, carry: c.carry, x: c.x, z: c.z, deck: deckSave(c), hp: Math.min(c.hp, c.maxHp - (c.ringHp || 0)), fed: c.fed, blood: c.blood || undefined }; }
   function send(cl, obj) { if (cl.ws.readyState === 1) cl.ws.send(JSON.stringify(obj)); }
   function broadcastMsg(text, cls) { for (const cl of clients) send(cl, { t: 'msg', text, cls }); }
   function nearbyMsg(x, z, r, text, cls) { for (const cl of clients) { const c = W.chars.get(cl.charId); if (c && Math.hypot(c.x - x, c.z - z) < r) send(cl, { t: 'msg', text, cls }); } }
@@ -4317,7 +4401,7 @@ function start(opts = {}) {
   };
   const DUN_BOSS = { 1: 'zombie', 2: 'ghost', 3: 'spectre', 4: 'wraith', 5: 'abomination' };
   const dunAt = x => { if (x <= DUN.x) return null; for (const d of dungeons.values()) if (x >= d.x0 && x < d.x0 + DUN.n * DUN.tile) return d; return null; };
-  function dunFree(x, z) { const d = dunAt(x); if (!d) return false; const i = Math.floor((x - d.x0) / DUN.tile), j = Math.floor((z - d.z0) / DUN.tile); if (i < 0 || j < 0 || i >= DUN.n || j >= DUN.n) return false; if (!d.g[j * DUN.n + i]) return false;
+  function dunFree(x, z) { if (S.inMoba(x, z)) return mobaFree(x, z); const d = dunAt(x); if (!d) return false; const i = Math.floor((x - d.x0) / DUN.tile), j = Math.floor((z - d.z0) / DUN.tile); if (i < 0 || j < 0 || i >= DUN.n || j >= DUN.n) return false; if (!d.g[j * DUN.n + i]) return false;
     // keep a little clearance from the walls
     const fx = (x - d.x0) / DUN.tile - i, fz = (z - d.z0) / DUN.tile - j, m = 0.12; if (fx < m && !d.g[j * DUN.n + i - 1]) return false; if (fx > 1 - m && !d.g[j * DUN.n + i + 1]) return false; if (fz < m && !d.g[(j - 1) * DUN.n + i]) return false; if (fz > 1 - m && !d.g[(j + 1) * DUN.n + i]) return false; return true; }
   const tileC = (d, i, j) => ({ x: d.x0 + (i + 0.5) * DUN.tile, z: d.z0 + (j + 0.5) * DUN.tile });
@@ -4446,7 +4530,7 @@ function start(opts = {}) {
   function spawnPlayer(cl) {
     const prof = W.profiles[cl.name];
     const pg = progOf(cl.name); if (!pg.race) { pg.race = cl.race || 'human'; const R = S.RACES[pg.race]; for (const a in S.ATTRS) pg.attrs[a] += R.attrs[a] - S.BASE_ATTR; }
-    let p = prof && prof.x != null && !(prof.x > S.DUN.x && !dunAt(prof.x)) ? { x: prof.x, z: prof.z } : S.RACES[pg.race].townBan ? (() => { const a = rand(-1.4, 0.2); return spawnPoint(S.TC.x + Math.cos(a) * 48, S.TC.z + Math.sin(a) * 48, 0, 6); })() : spawnPoint(S.TC.x, S.TC.z, 2.5, 6.5);
+    let p = prof && prof.x != null && !(prof.x > S.DUN.x && !dunAt(prof.x) && !S.inMoba(prof.x, prof.z)) ? { x: prof.x, z: prof.z } : S.RACES[pg.race].townBan ? (() => { const a = rand(-1.4, 0.2); return spawnPoint(S.TC.x + Math.cos(a) * 48, S.TC.z + Math.sin(a) * 48, 0, 6); })() : spawnPoint(S.TC.x, S.TC.z, 2.5, 6.5);
     let onDeck = null; if (prof && prof.deck) { const sh = shipByKey(prof.deck.key); if (sh && sh.alive) { onDeck = { id: sh.id, lvl: prof.deck.lvl, lx: prof.deck.lx, lz: prof.deck.lz }; p = { x: sh.x, z: sh.z }; } }
     if (!prof && W.beds[cl.name] && W.structs.get(W.beds[cl.name]) && W.structs.get(W.beds[cl.name]).ship) { const b = W.structs.get(W.beds[cl.name]), sh = shipByKey(b.ship); if (sh && sh.alive) { if (sh.sp === 'galleon') onDeck = { id: sh.id, lvl: 1, lx: b.lx * 0.3, lz: b.lz }; else { const sp = S.boatDeckSpot(sh.sp, b.lvl || 0, b.lx, b.lz, sh.furn || shipExtras(sh)) || [0, -1]; onDeck = { id: sh.id, lvl: b.lvl || 0, lx: sp[0], lz: sp[1] }; } p = { x: sh.x, z: sh.z }; } }
     else if (!prof && W.beds[cl.name]) { const b = W.structs.get(W.beds[cl.name]); if (b && b.built && b.type === 'bed') { p = { x: b.x, z: b.z, y: (b.y || 0) + BUILDS.bed.h }; } else delete W.beds[cl.name]; }   // you wake standing on your bed
@@ -4506,7 +4590,7 @@ function start(opts = {}) {
     if (m.t === 'tosel') { if (cl.joined) toSelect(cl); return; }
     if (!cl.joined) return;
     const c = W.chars.get(cl.charId);
-    if (m.t === 'respawn') { if (!c || !c.alive) { if (c) { c.client = null; c.kind = 'corpse'; } spawnPlayer(cl); } return; }
+    if (m.t === 'respawn') { if (cl.match) return mobaRespawn(cl); if (!c || !c.alive) { if (c) { c.client = null; c.kind = 'corpse'; } spawnPlayer(cl); } return; }
     if (m.t === 'ping') { if (!c || (c.pingAt || 0) > W.clock) return; c.pingAt = W.clock + 0.6; const x = +m.x, z = +m.z; if (!Number.isFinite(x) || !Number.isFinite(z)) return; const o = { t: 'ping', from: cl.name, x: r2(x), z: r2(z) }; const P = partyOf(cl.name); if (P) { for (const n of P.members) sendTo(n, o); } else send(cl, o); return; }
     if (m.t === 'chat') { const text = String(m.text || '').slice(0, 160).trim(); if (text) for (const o of clients) send(o, { t: 'chat', from: cl.name, text, flagged: c && c.flagT > 0 }); return; }
     if (m.t === 'cmd') { command(cl, c, String(m.text || '').trim()); return; }
@@ -4584,6 +4668,11 @@ function start(opts = {}) {
       case 'boats': { if (String(a0 || '').toLowerCase() !== 'clear') return out('Usage: boats clear (removes every boat and ship in the world, with what is aboard)'); let n = 0; for (const b of [...W.chars.values()]) { if (!isBoat(b)) continue; for (const c of W.chars.values()) { if (c.deck && c.deck.id === b.id) leaveDeck(c); if (c.mount === b.id) dismount(c, true); } if (b.key) for (const st of [...W.structs.values()]) if (st.ship === b.key) { W.structs.delete(st.id); ev({ k: 'sgone', id: st.id }); for (const [nm, id] of Object.entries(W.beds)) if (id === st.id) delete W.beds[nm]; } removeChar(b); n++; } for (const it of [...W.items.values()]) if (it.wreck) removeItem(it); return out(`Removed ${n} boat${n === 1 ? '' : 's'} and every wreck.`); }
       case 'weather': { const k = String(a0 || '').toLowerCase(); if (!S.WEATHERS.includes(k)) return out('Usage: weather <' + S.WEATHERS.join('|') + '>'); setWeather(k, 6); return out(`Weather: ${k} for the next six minutes.`); }
       case 'season': { const i = S.SEASONS.map(q => q.toLowerCase()).indexOf(String(a0 || '').toLowerCase()); if (i < 0) return out('Usage: season <spring|summer|autumn|winter>'); W.seasonOff = ((i - S.seasonOf(W.nightN || 0)) % 4 + 4) % 4; W.wxSeason = undefined; stepWeather(); sendTime(); return out(`It is ${S.SEASONS[i].toLowerCase()} now.`); }
+      case 'lane': { const cl = c && c.client; if (!cl) return;
+        if (a0 === 'leave') { if (!cl.match) return out('You are not in the lane.'); mobaLeave(cl, 'You left the match.'); return; }
+        if (a0 === 'end') { mobaEnd(); return out('The match is ended.'); }
+        if (a0 === 'win') { if (!Match) return out('No match.'); const side = (args[1] || '').toUpperCase() === 'B' ? 'A' : 'B', core = W.structs.get(Match.core[side]); if (core) towerRuin(core, 'attack', c); return out(`${mobaName(side)}'s keep is brought down.`); }
+        const side = (a0 || '').toUpperCase(), cls = (S.CLASSES[a0] ? a0 : args[1]) || ''; const why = mobaJoin(cl, side === 'A' || side === 'B' ? side : '', cls); return why ? out(why) : undefined; }
       case 'wardens': { const H = W.hw; if (a0 === 'reset') { hwWipe(); return out('The Hearthwardens are gone. A new band will come shortly.'); } if (!H || H.dead) return out('No Hearthwarden camp right now' + (H ? ` (a band arrives in ${Math.max(0, Math.round(H.again - W.clock))} s).` : '.'));
         if (a0 === 'raid') { H.raidAt = 0; H.raidNow = true; return out('A war party will set out if a player of level 3 or more is in reach.'); }
         if (a0 === 'gift') { for (const [k, n] of [['log', 30], ['branch', 60], ['stone', 50], ['fiber', 80], ['plank_oak', 40]]) hwStockAdd(k, n); return out('Their store has been filled.'); }
@@ -4866,7 +4955,7 @@ function start(opts = {}) {
     } }
     pmark('sep'); stepTrees(dt); stepItems(dt); stepStructs(dt); stepWagons(); stepProjectiles(dt); stepFish(dt); stepCritters(dt); if (tickN % 30 === 11) stepWeather(); stepLines(dt); stepSea(dt); pirateGuns(dt); stepSwallowed(dt); if (tickN % 150 === 77) stepFaeWild(); pmark('world');
     if (tickN % 30 === 0) { stepPlants(); stepRocks(); stepFarms(1); stepBagLogs(); stepPens(1); }
-    pmark('p30'); if (tickN % 60 === 1) { townPopulate(); stepSettlements(); if (tickN % 150 === 1) stepSigns(); stepPOIs(); stepTreasure(); stepIsleLife(); stepPeddler(); stepWardens(); stepBands(); stepZombies(); stepBlood(); stepRaces(); stepDungeons(); }
+    pmark('p30'); if (tickN % 60 === 1) { townPopulate(); stepSettlements(); if (tickN % 150 === 1) stepSigns(); stepPOIs(); stepTreasure(); stepIsleLife(); stepPeddler(); stepWardens(); stepMoba(); stepBands(); stepZombies(); stepBlood(); stepRaces(); stepDungeons(); }
     pmark('p60'); if (tickN % 30 === 7) stepForts(1);
     if (tickN % 150 === 11) stepTowers();
     if (tickN % 30 === 17) stepBurning();
@@ -4929,7 +5018,7 @@ function start(opts = {}) {
     ws.on('close', () => {
       clients.delete(cl); if (cl.ws2) { try { cl.ws2.close(); } catch (e) { } cl.ws2 = null; } if (!cl.joined) return;
       const c = W.chars.get(cl.charId);
-      if (c && c.alive) { W.profiles[cl.name] = { inv: c.inv, equip: c.equip, eqx: c.eqx, carry: c.carry, x: c.x, z: c.z, deck: deckSave(c), hp: Math.min(c.hp, c.maxHp - (c.ringHp || 0)), fed: c.fed, blood: c.blood || undefined }; saveCompanions(cl.name); removeChar(c); }
+      if (c && c.alive) { if (!cl.match) { W.profiles[cl.name] = { inv: c.inv, equip: c.equip, eqx: c.eqx, carry: c.carry, x: c.x, z: c.z, deck: deckSave(c), hp: Math.min(c.hp, c.maxHp - (c.ringHp || 0)), fed: c.fed, blood: c.blood || undefined }; saveCompanions(cl.name); } removeChar(c); }   // in a match the real character was put away on joining; the match character is simply dropped
       else if (c) c.client = null;
       broadcastMsg(`${cl.name} left`, 'info'); log(`${cl.name} left`); socialLeft(cl.name);
     });
@@ -4941,8 +5030,8 @@ function start(opts = {}) {
   runLoop();
   httpServer.on('error', e => { log('server error:', e.message); running = false; clearTimeout(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
-  function stop() { try { gcObs && gcObs.disconnect(); loopMon && loopMon.disable(); } catch (e) { } running = false; clearTimeout(loop); for (const cl of clients) { try { stashProfile(cl); if (cl.joined) saveCompanions(cl.name); } catch (e) { } } save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { tick, storeOp, plotUse, hwPickJob, hwFind, hwMembers, hwInv, hurt, stepWildlife, sleepIn, wake, shipFurniture, wallCross, hostileTo, TOWN, castSkill, stepWardens, hwRaidStep, findPath, losClear, navBuild, NAV, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
+  function stop() { try { gcObs && gcObs.disconnect(); loopMon && loopMon.disable(); } catch (e) { } running = false; clearTimeout(loop); for (const cl of clients) { try { stashProfile(cl); if (cl.joined && !cl.match) saveCompanions(cl.name); } catch (e) { } } save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
+  return { stop, port, world: W, save, _debug: { tick, damageTower, die, command, mobaJoin, mobaLeave, mobaEnd, match: () => Match, storeOp, plotUse, hwPickJob, hwFind, hwMembers, hwInv, hurt, stepWildlife, sleepIn, wake, shipFurniture, wallCross, hostileTo, TOWN, castSkill, stepWardens, hwRaidStep, findPath, losClear, navBuild, NAV, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 
 module.exports = { start, VERSION };

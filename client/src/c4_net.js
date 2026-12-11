@@ -379,7 +379,7 @@ function refreshTag(e) {
   if (e.look.jeweler && !e.flagged) { c.tag = makeTag(`${e.look.name} · jeweler`, '#f0d890'); c.tag.scale.multiplyScalar(0.8); c.scene.add(c.tag); return; }
   if (e.look.job) { c.tag = makeTag(`${e.look.name} · ${e.look.job}` + (e.flagged ? ' ⚑' : ''), e.flagged ? '#ff5a4a' : e.look.home === Net.name ? '#b8f0a0' : '#d8d0b8'); c.tag.scale.multiplyScalar(0.85); c.scene.add(c.tag); return; }
   if (e.look.kind === 'civ' && !e.flagged) return;
-  c.tag = makeTag(e.look.name + (e.flagged ? ' ⚑' : ''), tagColor(e), e.look.kind === 'player' && e.look.guild ? `‹ ${e.look.guild} ›` : ''); c.scene.add(c.tag);
+  c.tag = makeTag(e.look.name + (e.flagged ? ' ⚑' : ''), Lane.tag(e) || tagColor(e), e.look.kind === 'player' && e.look.guild ? `‹ ${e.look.guild} ›` : ''); c.scene.add(c.tag);
 }
 
 /* ---------- characters from the server ---------- */
@@ -873,7 +873,8 @@ function onMsg(m) {
     case 'msg': feed(m.text, m.cls === 'bad' ? '' : m.cls); break;
     case 'chat': UI.chatLine(m.from, m.text, m.flagged); break;
     case 'con': UI.conLines(m.lines); break;
-    case 'dead': UI.showDeath(m.by); break;
+    case 'dead': UI.showDeath(m.by); if (m.wait) Lane.died(m.wait); break;
+    case 'moba': Lane.set(m); break;
     case 'ping': Pings.add(m); break;
     case 'shop': Shop.open(m); break;
     case 'bedopts': { const esc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), P = $('bedPanel'); P.innerHTML = `<h3>ASSIGN BED <span style="cursor:pointer" id="bedCl">✕</span></h3><div style="font-size:11px;color:var(--dim);margin:2px 0 6px">Now: ${esc(m.cur || 'nobody')}</div>` + m.opts.map((o, i) => `<button class="bopt" data-i="${i}">${esc(o.lbl)}</button>`).join(''); P.classList.remove('hidden');
@@ -902,7 +903,7 @@ const MoonGlint = {
   update(dt) { if (this.mesh) this.mesh.visible = false; return;   // (retired: the moon now shows as a silver edge on every wave, drawn by the sea itself)
     const night = G.night || 0, me0 = me(); if (!this.mesh) { if (night < 0.05) return; for (let i = 0; i < 4; i++) this.frames.push(this.frame(1234 + i * 977));
       this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: this.frames[0], transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 })); this.mesh.renderOrder = 3; scene.add(this.mesh); }
-    const indoors = me0 && me0.pos.x > SH.DUN.x, on = night > 0.05 && !indoors; this.mesh.visible = on; if (!on) return;
+    const indoors = me0 && me0.pos.x > SH.DUN.x && !Lane.in(me0.pos), on = night > 0.05 && !indoors; this.mesh.visible = on; if (!on) return;
     // the spot on the water where the moon's light bounces up into the camera
     const L = _mg.copy(sun.position).sub(sun.target.position).normalize(); if (L.y <= 0.05) { this.mesh.visible = false; return; }
     const C = camera.position;
@@ -914,7 +915,7 @@ const MoonGlint = {
 };
 const _mg = new V3();
 function applyDayNight() {
-  const h = timeOfDay(); const a = (h - 6) / 12 * Math.PI; const el = Math.sin(a);
+  const inLane = typeof Lane !== 'undefined' && Lane.in(me() && me().pos), h = inLane ? 12 : timeOfDay(); const a = (h - 6) / 12 * Math.PI; const el = Math.sin(a);   // it is always midday in the lane
   const day = clamp(el * 3 + 0.3, 0, 1); G.night = 1 - day;
   const duskAmt = clamp(1 - Math.abs(el) * 4, 0, 1);
   const c = DAY.tmp.copy(DAY.night).lerp(DAY.sky, day); c.lerp(DAY.dusk, duskAmt * 0.55 * (day > 0 ? 1 : 0.5));
@@ -925,7 +926,7 @@ function applyDayNight() {
   if (World.water) World.water.material.roughness = 0.15 + 0.5 * clamp((1 - day) * 1.5, 0, 1);   // no sun-like glare disc at night: the moon glade does the shining
   sun.target.position.set(T.x, T.y, T.z);
   hemi.intensity = (0.15 + 0.6 * day) * 1.35; hemi.color.setHex(day > 0.3 ? 0xdfe8ff : 0x6a7aa8); hemi.groundColor.setHex(day > 0.3 ? 0x4a4436 : 0x151520);   // a soft, sky-lit day: less hard sun, more light in the shade
-  { const c = me(); if (c && c.pos.x > SH.DUN.x) { const dk = Dungeons.twistAt && Dungeons.twistAt(c.pos.x) === 'dark'; scene.background.setHex(0x050405); scene.fog.color.setHex(0x050405); sun.intensity = dk ? 0.02 : 0.12; sun.color.setHex(0x8a90b0); hemi.intensity = dk ? 0.05 : 0.22; hemi.color.setHex(0x6a6a80); hemi.groundColor.setHex(0x1a1410); G.night = 1; } }
+  { const c = me(); if (c && c.pos.x > SH.DUN.x && !inLane) { const dk = Dungeons.twistAt && Dungeons.twistAt(c.pos.x) === 'dark'; scene.background.setHex(0x050405); scene.fog.color.setHex(0x050405); sun.intensity = dk ? 0.02 : 0.12; sun.color.setHex(0x8a90b0); hemi.intensity = dk ? 0.05 : 0.22; hemi.color.setHex(0x6a6a80); hemi.groundColor.setHex(0x1a1410); G.night = 1; } }
   if (Net.you && Net.you.bm && G.night > 0.2) { const k = Math.min(1, (G.night - 0.2) * 1.6); scene.background.lerp(DAY.tmp.setHex(0x3a0a08), k * 0.75); scene.fog.color.copy(scene.background); sun.color.lerp(DAY.tmp.setHex(0xff3a28), k); sun.intensity = Math.max(sun.intensity, 0.32 * k); hemi.color.lerp(DAY.tmp.setHex(0x8a2a22), k * 0.7); }
   Weather.light();
   GFX.uRim.value = 0.36 * clamp(hemi.intensity, 0.06, 1);   // the edge light is sky light: it fades with the day

@@ -416,7 +416,7 @@ body.building #prompt{bottom:178px}body.building #hotbar,body.building #abilbar,
 <script src="../shared/shared.js"></script>
 <script src="sfx.js"></script>
 <script>
-var APP_VERSION = "0.99.21";
+var APP_VERSION = "0.99.22";
 'use strict';
 /* ================= CORE ================= */
 /* ---------- colour ----------
@@ -675,7 +675,7 @@ const SFX = {
   },
   /* what's underfoot: snow in the Rime, boards on floors, cobbles in walled places, grass or dirt elsewhere */
   surface(p) {
-    if (!p) return 'step_dirt'; const gh = GH(p.x, p.z); if (p.y > gh + 0.12) return 'step_wood'; if (p.x > SHARED.DUN.x) return 'step_stone'; if (SHARED.settlementAt && SHARED.settlementAt(p.x, p.z, 0)) return 'step_dirt';
+    if (!p) return 'step_dirt'; const gh = GH(p.x, p.z); if (p.y > gh + 0.12) return 'step_wood'; if (p.x > SHARED.DUN.x && !SHARED.inMoba(p.x, p.z)) return 'step_stone'; if (SHARED.settlementAt && SHARED.settlementAt(p.x, p.z, 0)) return 'step_dirt';
     const b = SHARED.BIOMES && SHARED.BIOMES[SHARED.biomeAt(p.x, p.z)]; if (b && (b.id === 'snow')) return 'step_snow'; if (b && (b.id === 'badlands' || b.id === 'ash')) return 'step_dirt'; return 'step_grass';
   },
   vols: { master: 0.8, fx: 0.7, steps: 0.35, music: 0.2, amb: 0.25 },
@@ -4314,7 +4314,7 @@ function refreshTag(e) {
   if (e.look.jeweler && !e.flagged) { c.tag = makeTag(`${e.look.name} · jeweler`, '#f0d890'); c.tag.scale.multiplyScalar(0.8); c.scene.add(c.tag); return; }
   if (e.look.job) { c.tag = makeTag(`${e.look.name} · ${e.look.job}` + (e.flagged ? ' ⚑' : ''), e.flagged ? '#ff5a4a' : e.look.home === Net.name ? '#b8f0a0' : '#d8d0b8'); c.tag.scale.multiplyScalar(0.85); c.scene.add(c.tag); return; }
   if (e.look.kind === 'civ' && !e.flagged) return;
-  c.tag = makeTag(e.look.name + (e.flagged ? ' ⚑' : ''), tagColor(e), e.look.kind === 'player' && e.look.guild ? `‹ ${e.look.guild} ›` : ''); c.scene.add(c.tag);
+  c.tag = makeTag(e.look.name + (e.flagged ? ' ⚑' : ''), Lane.tag(e) || tagColor(e), e.look.kind === 'player' && e.look.guild ? `‹ ${e.look.guild} ›` : ''); c.scene.add(c.tag);
 }
 
 /* ---------- characters from the server ---------- */
@@ -4808,7 +4808,8 @@ function onMsg(m) {
     case 'msg': feed(m.text, m.cls === 'bad' ? '' : m.cls); break;
     case 'chat': UI.chatLine(m.from, m.text, m.flagged); break;
     case 'con': UI.conLines(m.lines); break;
-    case 'dead': UI.showDeath(m.by); break;
+    case 'dead': UI.showDeath(m.by); if (m.wait) Lane.died(m.wait); break;
+    case 'moba': Lane.set(m); break;
     case 'ping': Pings.add(m); break;
     case 'shop': Shop.open(m); break;
     case 'bedopts': { const esc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), P = $('bedPanel'); P.innerHTML = `<h3>ASSIGN BED <span style="cursor:pointer" id="bedCl">✕</span></h3><div style="font-size:11px;color:var(--dim);margin:2px 0 6px">Now: ${esc(m.cur || 'nobody')}</div>` + m.opts.map((o, i) => `<button class="bopt" data-i="${i}">${esc(o.lbl)}</button>`).join(''); P.classList.remove('hidden');
@@ -4837,7 +4838,7 @@ const MoonGlint = {
   update(dt) { if (this.mesh) this.mesh.visible = false; return;   // (retired: the moon now shows as a silver edge on every wave, drawn by the sea itself)
     const night = G.night || 0, me0 = me(); if (!this.mesh) { if (night < 0.05) return; for (let i = 0; i < 4; i++) this.frames.push(this.frame(1234 + i * 977));
       this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: this.frames[0], transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 })); this.mesh.renderOrder = 3; scene.add(this.mesh); }
-    const indoors = me0 && me0.pos.x > SH.DUN.x, on = night > 0.05 && !indoors; this.mesh.visible = on; if (!on) return;
+    const indoors = me0 && me0.pos.x > SH.DUN.x && !Lane.in(me0.pos), on = night > 0.05 && !indoors; this.mesh.visible = on; if (!on) return;
     // the spot on the water where the moon's light bounces up into the camera
     const L = _mg.copy(sun.position).sub(sun.target.position).normalize(); if (L.y <= 0.05) { this.mesh.visible = false; return; }
     const C = camera.position;
@@ -4849,7 +4850,7 @@ const MoonGlint = {
 };
 const _mg = new V3();
 function applyDayNight() {
-  const h = timeOfDay(); const a = (h - 6) / 12 * Math.PI; const el = Math.sin(a);
+  const inLane = typeof Lane !== 'undefined' && Lane.in(me() && me().pos), h = inLane ? 12 : timeOfDay(); const a = (h - 6) / 12 * Math.PI; const el = Math.sin(a);   // it is always midday in the lane
   const day = clamp(el * 3 + 0.3, 0, 1); G.night = 1 - day;
   const duskAmt = clamp(1 - Math.abs(el) * 4, 0, 1);
   const c = DAY.tmp.copy(DAY.night).lerp(DAY.sky, day); c.lerp(DAY.dusk, duskAmt * 0.55 * (day > 0 ? 1 : 0.5));
@@ -4860,7 +4861,7 @@ function applyDayNight() {
   if (World.water) World.water.material.roughness = 0.15 + 0.5 * clamp((1 - day) * 1.5, 0, 1);   // no sun-like glare disc at night: the moon glade does the shining
   sun.target.position.set(T.x, T.y, T.z);
   hemi.intensity = (0.15 + 0.6 * day) * 1.35; hemi.color.setHex(day > 0.3 ? 0xdfe8ff : 0x6a7aa8); hemi.groundColor.setHex(day > 0.3 ? 0x4a4436 : 0x151520);   // a soft, sky-lit day: less hard sun, more light in the shade
-  { const c = me(); if (c && c.pos.x > SH.DUN.x) { const dk = Dungeons.twistAt && Dungeons.twistAt(c.pos.x) === 'dark'; scene.background.setHex(0x050405); scene.fog.color.setHex(0x050405); sun.intensity = dk ? 0.02 : 0.12; sun.color.setHex(0x8a90b0); hemi.intensity = dk ? 0.05 : 0.22; hemi.color.setHex(0x6a6a80); hemi.groundColor.setHex(0x1a1410); G.night = 1; } }
+  { const c = me(); if (c && c.pos.x > SH.DUN.x && !inLane) { const dk = Dungeons.twistAt && Dungeons.twistAt(c.pos.x) === 'dark'; scene.background.setHex(0x050405); scene.fog.color.setHex(0x050405); sun.intensity = dk ? 0.02 : 0.12; sun.color.setHex(0x8a90b0); hemi.intensity = dk ? 0.05 : 0.22; hemi.color.setHex(0x6a6a80); hemi.groundColor.setHex(0x1a1410); G.night = 1; } }
   if (Net.you && Net.you.bm && G.night > 0.2) { const k = Math.min(1, (G.night - 0.2) * 1.6); scene.background.lerp(DAY.tmp.setHex(0x3a0a08), k * 0.75); scene.fog.color.copy(scene.background); sun.color.lerp(DAY.tmp.setHex(0xff3a28), k); sun.intensity = Math.max(sun.intensity, 0.32 * k); hemi.color.lerp(DAY.tmp.setHex(0x8a2a22), k * 0.7); }
   Weather.light();
   GFX.uRim.value = 0.36 * clamp(hemi.intensity, 0.06, 1);   // the edge light is sky light: it fades with the day
@@ -6088,7 +6089,7 @@ const Weather = {
   },
   /* called early in the frame: sets the wind and the shared knobs the shaders read */
   update(dt) {
-    if (!this.rainM) this.init(); const c = me(), T = G.camTarget, t = typeof Sea !== 'undefined' ? Sea.t() : G.time, inDun = !!(c && c.pos.x > SH.DUN.x);
+    if (!this.rainM) this.init(); const c = me(), T = G.camTarget, t = typeof Sea !== 'undefined' ? Sea.t() : G.time, inDun = !!(c && c.pos.x > SH.DUN.x && !Lane.in(c.pos));
     const cold = this.season === 3 || (c && SH.BIOMES[SH.biomeAt(c.pos.x, c.pos.z)].id === 'snow'), wet = this.k !== 'clear' && !inDun, hard = this.k === 'storm' || this.k === 'blizzard';
     const snowing = wet && (this.k === 'snow' || this.k === 'blizzard' || cold), k = Math.min(1, dt * 0.35), to = (a, b) => a + (b - a) * k;
     this.rain = to(this.rain, wet && !snowing ? (hard ? 1 : 0.55) : 0); this.snow = to(this.snow, snowing ? (hard ? 1 : 0.55) : 0);
@@ -6119,7 +6120,7 @@ const Weather = {
   },
   /* called after the day and night light is set: the weather dims and greys it */
   light() {
-    const c = me(); if (c && c.pos.x > SH.DUN.x) { scene.fog.near = 42; scene.fog.far = 95; return; }
+    const c = me(); if (c && c.pos.x > SH.DUN.x && !Lane.in(c.pos)) { scene.fog.near = 42; scene.fog.far = 95; return; }
     const d = this.dark, u = G.camU || 0; if (d > 0.01) { const grey = Weather._grey.setRGB(0.16, 0.18, 0.21).lerp(Weather._snowSky, this.snow > this.rain ? 0.75 : 0).multiplyScalar(1 - 0.75 * (G.night || 0)); scene.background.lerp(grey, d * 0.9); scene.fog.color.copy(scene.background); sun.intensity *= 1 - d * 0.75; hemi.intensity *= 1 - d * 0.3; }
     const fl = this.flash > 0 ? (this.flash > 0.55 || (this.flash > 0.2 && this.flash < 0.38) ? 1 : 0.15) : 0; if (fl) { hemi.intensity += 1.6 * fl; scene.background.lerp(Weather._bolt, 0.45 * fl); scene.fog.color.copy(scene.background); }
     scene.fog.near = (42 + 10 * u) * (1 - 0.62 * this.haze); scene.fog.far = (95 + 40 * u) * (1 - 0.5 * this.haze);
@@ -6598,7 +6599,7 @@ const UI = {
     $('fuelBtn').onclick = () => { if (this.fireId) send({ t: 'fire', id: this.fireId, op: 'fuel' }); };
     $('fslots').addEventListener('click', e => { const s = e.target.closest('.fslot[data-i]'); if (s && this.fireId) send({ t: 'fire', id: this.fireId, op: 'take', slot: +s.dataset.i }); });
     $('cookList').addEventListener('click', e => { const ft = e.target.closest('[data-ftab]'); if (ft) { this.fireTab = ft.dataset.ftab; return this.renderFire(); } const pb = e.target.closest('button[data-pot]'); if (pb && this.fireId) return send({ t: 'fire', id: this.fireId, op: pb.dataset.pot }); const sb = e.target.closest('button[data-stew]'); if (sb && this.fireId) return send({ t: 'fire', id: this.fireId, op: 'stew', r: sb.dataset.stew }); const b = e.target.closest('button[data-idx]'); if (b && this.fireId) send({ t: 'fire', id: this.fireId, op: 'cook', idx: +b.dataset.idx }); });
-    $('respawnBtn').onclick = () => send({ t: 'respawn' }); $('deathSel').onclick = () => send({ t: 'tosel' }); $('mChars').onclick = () => { Menu.toggle(false); send({ t: 'tosel' }); };
+    $('respawnBtn').onclick = () => { if (!Lane.backAt) send({ t: 'respawn' }); }; $('deathSel').onclick = () => send({ t: 'tosel' }); $('mChars').onclick = () => { Menu.toggle(false); send({ t: 'tosel' }); };
     $('reconnectBtn').onclick = () => { $('disc').classList.add('hidden'); connect(Net.url, Net.acct); };
     $('conInput').addEventListener('keydown', e => {
       if (e.key === 'Enter') { const v = e.target.value.trim(); if (v && /^copy$/i.test(v)) { this.conCopy(0); e.target.value = ''; return; } if (v && /^perf\s+test$/i.test(v)) { PerfTest.start(); e.target.value = ''; return; } if (v && /^perf$/i.test(v)) { this._perfMark = $('conLog').children.length; this.conLines([`Sunder ${typeof APP_VERSION !== 'undefined' ? APP_VERSION : '?'} (server ${Net.serverV || '?'}) perf report, ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC, at ${me() ? Math.round(me().pos.x) + ',' + Math.round(me().pos.z) : '?'}`], true); this.conLines(Lag.report(), true); this._perfWait = true; } if (v) { this.conLines(['> ' + (Net.admin || /^\d+$/.test(v) ? (Net.admin ? v : '••••') : v)], true); send({ t: 'cmd', text: v }); } e.target.value = ''; }
@@ -7167,7 +7168,7 @@ addEventListener('keydown', e => {
     case 'KeyK': Level.toggle(); break;
     case 'KeyZ': Abil.use(0); break; case 'KeyX': Abil.use(1); break; case 'KeyT': Abil.use(2); break; case 'KeyY': Abil.use(3); break; case 'KeyU': Abil.use(4); break;
     case 'KeyJ': Galaxy.toggle(true); break;
-    case 'KeyR': if (y && y.dead) send({ t: 'respawn' }); else if (Build.type) Build.turn(); else Net.rHold = 0.0001; break;
+    case 'KeyR': if (y && y.dead) { if (!Lane.backAt) send({ t: 'respawn' }); } else if (Build.type) Build.turn(); else Net.rHold = 0.0001; break;
     case 'ControlLeft': case 'ControlRight': { const t = performance.now(); if (t - (Net.ctrlT || 0) < 300) { tryRoll(); Net.ctrlT = 0; } else Net.ctrlT = t; break; }
     case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': case 'Digit5': case 'Digit6': case 'Digit7': case 'Digit8': Hotbar.use(+e.code.slice(5) - 1); break;
     case 'KeyF': if (Build.type && Build.flipSide()) break; if (!G.invOpen && !e.repeat) { if (Social.menuFor) Social.closeMenu(); else if (UI.storeId) UI.closeStore(); else if (!Social.fDown()) UI.interactKey(); } break;
@@ -7341,7 +7342,7 @@ function frame(now) {
     for (const e of Net.chars.values()) { if (e.asleep) continue; e.c.syncJoints(); if (e.c.cape) e.c.cape.update(dt); }
     for (const g of G.gibs) g.update(dt); while (G.gibs.length > 70) G.gibs.shift().dispose();
     if (G.gibs.some(g => g.age > GIB_LIFE)) G.gibs = G.gibs.filter(g => { if (g.age <= GIB_LIFE) return true; g.dispose(); return false; }); Lag.mark('animation');
-    Chunks.pump(2.5); Lag.mark('loading'); Pens.update(dt); TowerFade.update(dt); if (UI.storeId && (UI._stT = (UI._stT || 0) + dt) > 1) { UI._stT = 0; UI.renderStore(); } Aim.update(dt); Nums.update(dt); Pings.update(dt); PostTags.update(); Shop.update(); Dungeons.update(dt); Blood.update(dt); FXB.update(dt); FXS.update(dt); Smoke.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Tele.step(dt); Build.update(); UI.tickFire(dt); Town.update(dt); Camps.update(dt); Shots.step(dt); fxStep(dt); { const mc = me(); if (mc) { Trees.updateFade(mc.pos.x, mc.pos.z, dt); World.stepChunks(mc.pos.x, mc.pos.z); Explore.step(mc.pos.x, mc.pos.z); Trees.pack(mc.pos.x, mc.pos.z, dt); Guild.tick(); Plants.pack(mc.pos.x, mc.pos.z, dt); Litter.pack(mc.pos.x, mc.pos.z, dt); } } Music.step(dt); Amb.step(dt); Lag.mark('world');
+    Lane.tick(); Chunks.pump(2.5); Lag.mark('loading'); Pens.update(dt); TowerFade.update(dt); if (UI.storeId && (UI._stT = (UI._stT || 0) + dt) > 1) { UI._stT = 0; UI.renderStore(); } Aim.update(dt); Nums.update(dt); Pings.update(dt); PostTags.update(); Shop.update(); Dungeons.update(dt); Blood.update(dt); FXB.update(dt); FXS.update(dt); Smoke.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Tele.step(dt); Build.update(); UI.tickFire(dt); Town.update(dt); Camps.update(dt); Shots.step(dt); fxStep(dt); { const mc = me(); if (mc) { Trees.updateFade(mc.pos.x, mc.pos.z, dt); World.stepChunks(mc.pos.x, mc.pos.z); Explore.step(mc.pos.x, mc.pos.z); Trees.pack(mc.pos.x, mc.pos.z, dt); Guild.tick(); Plants.pack(mc.pos.x, mc.pos.z, dt); Litter.pack(mc.pos.x, mc.pos.z, dt); } } Music.step(dt); Amb.step(dt); Lag.mark('world');
     // keep the number of corpses bounded on the client
     const dead = [...Net.chars.values()].filter(e => !e.c.alive && e.id !== Net.myId); if (dead.length > 45) removeChar(dead.sort((a, b) => b.c.deadT - a.c.deadT)[0].id);
     for (const e of Net.chars.values()) {
@@ -7949,6 +7950,40 @@ const Portals = {
   nearest(x, z, r) { let best = null, bd = r; for (const o of this.list.values()) { const d = Math.hypot(o.p.x - x, o.p.z - z); if (d < bd) { bd = d; best = o.p; } } return best; },
   update(dt) { const cam = camera.position; for (const o of this.list.values()) { o.g.rotation.y = Math.atan2(cam.x - o.p.x, cam.z - o.p.z); o.disc.material.opacity = 0.35 + 0.15 * Math.sin(G.time * 3); o.ring.rotation.z += dt * 0.8; if (Math.random() < 0.5) { const a = rand(0, 6.28); FXS.spawn(new V3(o.p.x + Math.cos(a) * 0.9, o.g.position.y + 1.15 + Math.sin(a) * 0.9, o.p.z), -Math.cos(a) * 0.8, -Math.sin(a) * 0.8, 0, o.col, 0.8); } } }
 };
+
+/* ================= THE LANE (battleground instance) ================= */
+const Lane = {
+  g: null, side: '', backAt: 0,
+  in(p) { return !!p && SH.inMoba(p.x, p.z); },
+  /* the field: grass, the worn lane down the middle, the trampled ground of each castle, and a dark hedge round the edge */
+  ensure() {
+    if (this.g) return; const M = SH.MOBA, W = M.len + 60, D = (M.half + 30) * 2, g = new THREE.Group();
+    /* small tiling textures keep the ground sharp underfoot: speckled grass, darker jungle floor, worn earth */
+    const tile = (base, spots, m) => { const cv = document.createElement('canvas'); cv.width = cv.height = 256; const x = cv.getContext('2d'); x.fillStyle = base; x.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 900; i++) { const u = Math.random() * 256, v = Math.random() * 256, r = 1 + Math.random() * 3.5; x.fillStyle = spots[i % spots.length]; for (const [du, dv] of [[0, 0], [256, 0], [-256, 0], [0, 256], [0, -256]]) { x.beginPath(); x.arc(u + du, v + dv, r, 0, 6.3); x.fill(); } }
+      const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(m[0], m[1]); t.anisotropy = 4; return new THREE.MeshLambertMaterial({ map: t }); };
+    const flat = (geo, mat, cx, cz, dy) => { const m = new THREE.Mesh(geo, mat); m.rotation.x = -Math.PI / 2; m.position.set(cx, M.y - 0.03 + dy, cz); m.receiveShadow = true; g.add(m); return m; };
+    const cxm = M.x0 + M.len / 2, jw = M.half + 30 - (M.lane + 4), earth = ['rgba(120,100,68,0.6)', 'rgba(150,128,92,0.5)', 'rgba(104,88,60,0.5)', 'rgba(96,120,64,0.25)'];
+    flat(new THREE.PlaneGeometry(W, D), tile('#4f8a3c', ['rgba(70,120,50,0.55)', 'rgba(100,150,70,0.4)', 'rgba(58,104,44,0.5)', 'rgba(128,160,84,0.3)'], [W / 6, D / 6]), cxm, 0, 0);
+    for (const sgn of [-1, 1]) flat(new THREE.PlaneGeometry(W, jw), tile('#3c6e30', ['rgba(40,84,36,0.6)', 'rgba(64,104,48,0.45)', 'rgba(30,66,30,0.5)', 'rgba(84,76,48,0.3)'], [W / 6, jw / 6]), cxm, sgn * (M.lane + 4 + jw / 2), 0.004);
+    flat(new THREE.PlaneGeometry(M.castle.B.x - M.castle.A.x, M.lane * 1.2), tile('#8a7350', earth, [(M.castle.B.x - M.castle.A.x) / 5, M.lane * 1.2 / 5]), cxm, 0, 0.008);
+    for (const sd of ['A', 'B']) { flat(new THREE.CircleGeometry(13, 40), tile('#8a7350', earth, [5, 5]), M.castle[sd].x, 0, 0.012); const ring = new THREE.Mesh(new THREE.RingGeometry(14.2, 15, 48), new THREE.MeshBasicMaterial({ color: sd === 'A' ? 0x4a7ad8 : 0xd0483c, transparent: true, opacity: 0.7 })); ring.rotation.x = -Math.PI / 2; ring.position.set(M.castle[sd].x, M.y - 0.012, 0); g.add(ring); }
+    for (const t of M.towers) flat(new THREE.CircleGeometry(4.5, 24), tile('#7d6a4c', earth, [2, 2]), t.x, t.z, 0.012);
+    const hm = new THREE.MeshLambertMaterial({ color: 0x24421f }), wall = (cx, cz, w, d) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 5, d), hm); m.position.set(cx, M.y + 2.5, cz); g.add(m); };
+    wall(M.x0 + M.len / 2, -M.half - 1.5, M.len + 6, 3); wall(M.x0 + M.len / 2, M.half + 1.5, M.len + 6, 3); wall(M.x0 - 1.5, 0, 3, M.half * 2 + 6); wall(M.x0 + M.len + 1.5, 0, 3, M.half * 2 + 6);
+    scene.add(g); this.g = g;
+  },
+  /* each frame: the field is only there while you are, and you cannot walk off it */
+  tick() {
+    const c = me(), on = this.in(c && c.pos); if (on) { this.ensure(); const M = SH.MOBA, p = c.pos; p.x = clamp(p.x, M.x0 + 0.6, M.x0 + M.len - 0.6); p.z = clamp(p.z, -M.half + 0.6, M.half - 0.6); }
+    if (this.g) this.g.visible = on;
+    if (this.backAt) { const left = Math.ceil((this.backAt - performance.now()) / 1000), b = $('respawnBtn'); if (left > 0) b.textContent = `BACK AT THE CASTLE IN ${left} s`; else { this.backAt = 0; b.textContent = 'WAKE UP AGAIN (R)'; if (Net.you && Net.you.dead) send({ t: 'respawn' }); } }
+  },
+  /* the server says we have joined or left a match */
+  set(m) { this.side = m.on ? m.side : ''; this.backAt = 0; $('respawnBtn').textContent = 'WAKE UP AGAIN (R)'; },
+  died(wait) { this.backAt = performance.now() + wait * 1000; },
+  tag(e) { const s = e.look.sd; return s ? (s === 'A' ? '#7ab0ff' : '#ff7a6a') : null; }
+};
 /* ================= MUSIC AND SURROUNDINGS (client) ================= */
 /* Streams from game/audio through <audio> elements; every element's volume is master x music (or surroundings) x its own fade. */
 const AudioLoop = {
@@ -7994,7 +8029,7 @@ const Music = {
 const Amb = {
   base: null, old: [], water: null, fire: null, scanT: 0, waterD: 99, fireD: 99,
   pickBase(c) {
-    if (c.pos.x > SH.DUN.x) return 'amb_cave'; const night = G.night > 0.55, y = Net.you;
+    if (c.pos.x > SH.DUN.x && !Lane.in(c.pos)) return 'amb_cave'; const night = G.night > 0.55, y = Net.you;
     if (y && y.bm && G.night > 0.2) return 'amb_spooky';
     const b = SH.BIOMES[SH.biomeAt(c.pos.x, c.pos.z)].id;
     switch (b) {

@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 83;
+  const PROTOCOL = 84;
   const INV_SIZE = 24;
   /* packs: worn in the pack slot, each adds places to your inventory */
   const PACKS = { satchel: 8, backpack: 16, explorer_pack: 24 };
@@ -390,10 +390,10 @@
     warhammer: { dmg: 46, speed: 0.7, reach: 0.9, kind: 'blunt', dism: 0.3, knock: 13, twoH: true, mine: 1 },
     execaxe: { dmg: 50, speed: 0.66, reach: 0.95, kind: 'cut', dism: 2.2, knock: 7, twoH: true, chop: 2 },
     spear: { dmg: 30, speed: 1.05, reach: 1.45, kind: 'pierce', dism: 0.2, knock: 4, twoH: true, spear: true },
-    shortbow: { ranged: 'bow', sta: 10, dmg: 15, draw: 0.7, nock: 1.1, vel: 34, twoH: true, speed: 1, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
-    longbow: { ranged: 'bow', sta: 16, dmg: 25, draw: 1.2, nock: 1.6, vel: 46, twoH: true, speed: 1, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
-    crossbow: { ranged: 'xbow', dmg: 29, reload: 4.5, vel: 52, twoH: true, speed: 1, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
-    arbalest: { ranged: 'xbow', dmg: 45, reload: 7.0, vel: 64, twoH: true, speed: 1, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
+    shortbow: { ranged: 'bow', sta: 10, dmg: 22.5, draw: 0.7, nock: 1.1, vel: 34, twoH: true, speed: 1, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
+    longbow: { ranged: 'bow', sta: 16, dmg: 37.5, draw: 1.2, nock: 1.6, vel: 46, twoH: true, speed: 1, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
+    crossbow: { ranged: 'xbow', dmg: 43.5, reload: 4.5, vel: 52, twoH: true, speed: 1, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
+    arbalest: { ranged: 'xbow', dmg: 67.5, reload: 7.0, vel: 64, twoH: true, speed: 1, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
     flintlock_pistol: { ranged: 'gun', dmg: 70, reload: 7.5, vel: 95, spread: 0.02, speed: 1, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
     flintlock_rifle: { ranged: 'gun', dmg: 125, reload: 11, vel: 130, spread: 0.006, twoH: true, speed: 1, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
     wand_heal: { ranged: 'wand', spell: 'heal', cd: 1.3, mana: 28, speed: 1, dmg: 6, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },

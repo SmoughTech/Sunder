@@ -61,6 +61,14 @@ class Character {
   }
   get mainDef() { return this.equip.main ? ITEMS[this.equip.main] : null; }
   get offDef() { return this.equip.off ? ITEMS[this.equip.off] : null; }
+  /* which way an axe's or pick's head faces: it leads the swing (the way the haft is turning), and at rest it faces forward, away from you.
+     Kept per hand as the 'ref' the model is oriented by (the head is on the model's +x, and x = haft × ref, so ref = edge × haft). */
+  edgeOf(hand, dir, fwd, dt) {
+    const E = this._edge || (this._edge = {}), e = E[hand] || (E[hand] = { p: dir.clone(), d: fwd.clone(), ref: new V3(1, 0, 0) });
+    if (dt > 0) { const v = _tc.subVectors(dir, e.p), sp = v.length() / dt; e.p.copy(dir); const tgt = sp > 2.2 ? v.normalize() : _tc.copy(fwd).addScaledVector(dir, -fwd.dot(dir)); if (tgt.lengthSq() > 1e-4) e.d.lerp(tgt.normalize(), 1 - Math.exp(-dt * (sp > 2.2 ? 30 : 7))).normalize(); }
+    e.ref.crossVectors(e.d, dir); if (e.ref.lengthSq() < 1e-4) e.ref.set(1, 0, 0); return e.ref;
+  }
+  headed(id) { return id === 'axe' || id === 'iron_axe' || id === 'execaxe' || id === 'iron_pick'; }
   /* a second weapon in the off hand (and a main hand that leaves it free) */
   dualOff() { return this.offObj && this.hasLeftHand() ? SHARED.dualOff(this.equip) : null; }
   wtype() { const d = this.mainDef; return d && this.weaponObj ? d.wtype : 'fists'; }
@@ -573,10 +581,11 @@ class Character {
     const k = dt > 0 ? 1 - Math.exp(-dt * sm) : 1;
     this.hRL.lerp(hR, k); this.bladeL.lerp(bl.normalize(), k).normalize();
     if (twoH && this.hasLeftHand()) this.hLL.copy(this.hRL).addScaledVector(this.bladeL, offGrip); else this.hLL.lerp(hL, dt > 0 ? 1 - Math.exp(-dt * (this._lAtk ? sm : 14)) : 1);
-    if (this._bl2) { const b2 = this.bladeL2 || (this.bladeL2 = new V3(-0.08, 0.6, 0.8).normalize()); if (this._dual) b2.lerp(_tb.copy(this._bl2).normalize(), k).normalize(); (this.bladeDirL || (this.bladeDirL = new V3())).set(0, 0, 0).addScaledVector(r, b2.x).addScaledVector(tu, b2.y).addScaledVector(f, b2.z).normalize(); }
+    if (this._bl2) { const b2 = this.bladeL2 || (this.bladeL2 = new V3(-0.08, 0.6, 0.8).normalize()); if (this._dual) b2.lerp(_tb.copy(this._bl2).normalize(), k).normalize(); (this.bladeDirL || (this.bladeDirL = new V3())).set(0, 0, 0).addScaledVector(r, b2.x).addScaledVector(tu, b2.y).addScaledVector(f, b2.z).normalize(); this.edgeOf('L', this.bladeDirL, f, dt); }
     if (dt > 0) { this.twist += (tw - this.twist) * Math.min(1, dt * 12); this.atkLean += (lean - this.atkLean) * Math.min(1, dt * 10); }
     toW(this.hR, C, r, tu, f, this.hRL); toW(this.hL, C, r, tu, f, this.hLL);
     this.bladeDir.set(0, 0, 0).addScaledVector(r, this.bladeL.x).addScaledVector(tu, this.bladeL.y).addScaledVector(f, this.bladeL.z).normalize();
+    this.edgeOf('R', this.bladeDir, f, dt);
     this.aimDirW.subVectors(this.aim, C); this.aimDirW.y = clamp(this.aimDirW.y, -0.3, 0.3); if (this.aimDirW.lengthSq() < 1e-4) this.aimDirW.copy(f); this.aimDirW.normalize();
     if (this.launchDir) { this.aimDirW.copy(this.launchDir); if (wt === 'xbow' || wt === 'gun') this.bladeDir.copy(this.launchDir); }
     this.bowUp.copy(tu).multiplyScalar(0.95).addScaledVector(rT, -0.28).normalize();
@@ -873,11 +882,11 @@ class Character {
       if (active) {
         if (wt === 'bow') { orientTo(w, J.haL, _ta.copy(J.haL).add(this.bowUp), this.aimDirW); if (w.userData.setDraw) w.userData.setDraw(this.drawing ? this.drawAmt : 0); }
         else if (wt === 'xbow' || wt === 'gun') { orientTo(w, J.haR, _ta.copy(J.haR).add(this._tu), this.bladeDir); if (w.userData.setLoaded) w.userData.setLoaded(this.loaded); }
-        else orientTo(w, J.haR, _ta.copy(J.haR).add(this.bladeDir), _tf);
+        else orientTo(w, J.haR, _ta.copy(J.haR).add(this.bladeDir), this.headed(this.equip.main) && this._edge && this._edge.R ? this._edge.R.ref : _tf);
       } else { const h = wt === 'bow' ? J.haL : J.haR, e = wt === 'bow' ? J.elL : J.elR; if (h && e) orientTo(w, h, _ta.copy(h).add(_tb.subVectors(h, e)), UP); }
     }
     if (this.offObj && !sheath) {
-      if (active && this.bladeDirL && this.dualOff()) orientTo(this.offObj, J.haL, _ta.copy(J.haL).add(this.bladeDirL), _tf);
+      if (active && this.bladeDirL && this.dualOff()) orientTo(this.offObj, J.haL, _ta.copy(J.haL).add(this.bladeDirL), this.headed(this.equip.off) && this._edge && this._edge.L ? this._edge.L.ref : _tf);
       else if (active) orientTo(this.offObj, J.haL, _ta.copy(J.haL).add(this._tu), _tf);
       else if (J.haL && J.elL) orientTo(this.offObj, J.haL, _ta.copy(J.haL).add(_tb.subVectors(J.haL, J.elL)), UP);
     }

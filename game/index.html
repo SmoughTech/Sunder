@@ -416,7 +416,7 @@ body.building #prompt{bottom:178px}body.building #hotbar,body.building #abilbar,
 <script src="../shared/shared.js"></script>
 <script src="sfx.js"></script>
 <script>
-var APP_VERSION = "0.99.17";
+var APP_VERSION = "0.99.18";
 'use strict';
 /* ================= CORE ================= */
 /* ---------- colour ----------
@@ -6352,7 +6352,7 @@ const Towers = {
     const h = this.hexes().get(SH.hexKeyAt(x, z)); if (!h) return ''; if (h.main === 'town') return `${SH.TOWN_NAME} · neutral ground`;
     if (h.main) { const F = Forts.byId(h.main), T = Forts.st[h.main] || {}; return `${F ? F.name : 'Fort'}'s land · ${T.owner ? (Forts.mine(h.main) ? 'yours' : T.owner) : 'mercenaries'}`; }
     if (h.camp) return `${SH.CAMPS[h.camp] ? SH.CAMPS[h.camp].name : 'A camp'} · no one can build here`;
-    const t = this.towerIn(h.key); if (!t || !t.built) return 'Unclaimed land · ruined watchtower'; return this.side(t.owner) ? (t.owner === Net.name ? 'Your land' : `${t.owner}'s land (your party)`) : `${t.owner}'s land`;
+    const t = this.towerIn(h.key); if (!t || !t.built) return 'Unclaimed land · ruined watchtower'; return this.side(t.owner) ? (t.owner === Net.name ? 'Your land' : `${t.owner}'s land (your party)`) : `${t.owner}${/s$/.test(t.owner) ? "'" : "'s"} land`;
   },
   hud() { const c = me(), el = $('terr'); if (!c || c.pos.x > SH.DUN.x || World.seed == null) { el.classList.add('hidden'); return; } const now = performance.now(); if (now - this.hexT < 400) return; this.hexT = now;
     const B = SH.BIOMES[SH.biomeAt(c.pos.x, c.pos.z)]; el.classList.remove('hidden'); el.textContent = `${B.name} · tier ${SH.tierAt(c.pos.x, c.pos.z)} · ${this.label(c.pos.x, c.pos.z)}`;

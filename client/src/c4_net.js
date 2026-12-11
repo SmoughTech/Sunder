@@ -875,6 +875,7 @@ function onMsg(m) {
     case 'con': UI.conLines(m.lines); break;
     case 'dead': UI.showDeath(m.by); if (m.wait) Lane.died(m.wait); break;
     case 'moba': Lane.set(m); break;
+    case 'lane': Lane.onLane(m); break;
     case 'ping': Pings.add(m); break;
     case 'shop': Shop.open(m); break;
     case 'bedopts': { const esc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), P = $('bedPanel'); P.innerHTML = `<h3>ASSIGN BED <span style="cursor:pointer" id="bedCl">✕</span></h3><div style="font-size:11px;color:var(--dim);margin:2px 0 6px">Now: ${esc(m.cur || 'nobody')}</div>` + m.opts.map((o, i) => `<button class="bopt" data-i="${i}">${esc(o.lbl)}</button>`).join(''); P.classList.remove('hidden');

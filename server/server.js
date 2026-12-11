@@ -4102,7 +4102,7 @@ function start(opts = {}) {
   const mobaName = side => 'Team ' + MB.names[side];
   const mobaClients = () => [...clients].filter(cl => cl.match);
   function mobaSay(text, cls) { for (const cl of mobaClients()) send(cl, { t: 'msg', text, cls: cls || 'info' }); }
-  function mobaSpot(side) { const C = MB.castle[side], dir = side === 'A' ? 1 : -1; return { x: C.x - dir * rand(3.5, 5.5), z: C.z + rand(-4, 4) }; }
+  function mobaSpot(side) { const C = MB.castle[side], dir = side === 'A' ? 1 : -1; return { x: C.x + dir * rand(3.2, 5.6), z: C.z + rand(-3.5, 3.5) }; }   // in the castle yard, between the keep and the gate
   /* lay the field out: castles (a palisade with its gate standing open, and the keep inside it), towers with two archers on each, the jungle */
   function mobaStart() {
     if (Match) return Match; const M = Match = { t0: W.clock, waveAt: W.clock + 20, structs: [], chars: [], mobs: [], camp: [], trees: [], core: {}, towers: [], arch: {}, players: new Map(), over: 0, winner: '' };
@@ -4161,8 +4161,8 @@ function start(opts = {}) {
   /* who gets what for a kill: everyone on the other side who hurt it in its last moments shares the gold, and each gets experience; the one who struck the last blow gets more of both */
   function mobaCredit(t, killer) {
     const now = W.clock, names = Object.keys(t.assist || {}).filter(n => now - t.assist[n] < 12), last = killer && killer.kind === 'player' && killer.side && killer.side !== t.side ? killer.name : null; if (last && !names.includes(last)) names.push(last); if (!names.length) return;
-    const lv = t.prog ? t.prog.lvl : 1, B = t.kind === 'player' ? { g: 100 + 15 * lv, x: 70 + 15 * lv } : t.camp === 'big' ? { g: 120, x: 200 } : t.camp ? { g: 30, x: 36 } : t.perch ? { g: 40, x: 60 } : t.w && t.w.ranged ? { g: 22, x: 34 } : { g: 18, x: 28 };
-    for (const n of names) { const cl = mobaClients().find(q => q.name === n); if (!cl || cl.match.side === t.side) continue; const lh = n === last; if (lh && t.kind === 'player') cl.match.kills++; mobaGain(cl, Math.round(B.g / names.length * (lh ? 1.25 : 1)), Math.round(B.x * (names.length > 1 ? 0.7 : 1) * (lh ? 1.5 : 1))); }
+    const lv = t.prog ? t.prog.lvl : 1, B = t.kind === 'player' ? { g: 100 + 15 * lv, x: 70 + 15 * lv } : t.hero ? { g: 60 + 10 * (t.botLv || 1), x: 50 + 10 * (t.botLv || 1) } : t.camp === 'big' ? { g: 120, x: 200 } : t.camp ? { g: 30, x: 36 } : t.perch ? { g: 40, x: 60 } : t.w && t.w.ranged ? { g: 22, x: 34 } : { g: 18, x: 28 };
+    for (const n of names) { const cl = mobaClients().find(q => q.name === n); if (!cl || cl.match.side === t.side) continue; const lh = n === last; if (lh && (t.kind === 'player' || t.hero)) cl.match.kills++; mobaGain(cl, Math.round(B.g / names.length * (lh ? 1.25 : 1)), Math.round(B.x * (names.length > 1 ? 0.7 : 1) * (lh ? 1.5 : 1))); }
   }
   /* a point spent: a new ability, or the next rank of one already known, if the character is of the level that rank asks for */
   function mobaSpend(cl, i) {
@@ -4184,6 +4184,8 @@ function start(opts = {}) {
     const M = Match; if (!M || M.over) { c.dx = c.dz = 0; return true; } const foe = c.side === 'A' ? 'B' : 'A';
     let st = c.mobSt && W.structs.get(c.mobSt); if (!st || !st.built) { st = null; for (const k of [1, 2]) { const id = M.towers.find(q => { const o = W.structs.get(q); return o && o.built && o.moba === foe && o.tk === k; }); if (id) { st = W.structs.get(id); break; } } if (!st) st = W.structs.get(M.core[foe]); c.mobSt = st ? st.id : 0; }
     if (!st || !st.built) { c.dx = c.dz = 0; return true; }
+    { const O = MB.castle[c.side], od = c.side === 'A' ? 1 : -1, rel = (c.x - O.x) * od;   // still inside their own castle: round the keep if need be, then out through the gate
+      if (Math.hypot(c.x - O.x, c.z - O.z) < 9.4 && rel < 8.9) { const wx = rel < 2.2 ? O.x + od * 2.6 : O.x + od * 9.4, wz = rel < 2.2 ? (c.z >= 0 ? 1 : -1) * 3.6 : 0; pathSteer(c, ai, wx, wz, 2.6); if (Math.hypot(c.dx, c.dz) > 0.2) c.faceYaw = Math.atan2(c.dx, c.dz); return true; } }
     const bow = c.w && c.w.ranged, face = c.side === 'A' ? -1 : 1, gap = bow ? 6.5 : 2.25; let sx, sz, last = true;
     if (st.core) { const C = MB.castle[foe], gx = C.x + face * 8.6; if (Math.hypot(c.x - C.x, c.z - C.z) > 7.6 && !(Math.abs(c.x - gx) < 1.2 && Math.abs(c.z) < 0.9)) { sx = gx; sz = Math.abs(gx - c.x) > 14 ? c.laneZ : clamp(c.mobOff * 0.6, -0.5, 0.5); last = false; } else { sx = st.x + face * Math.min(gap, 4.5); sz = st.z + c.mobOff * 0.7; } }
     else { sx = st.x + c.mobOff; sz = st.z - Math.sign(st.z) * gap; if (Math.abs(c.x - sx) > 10) { sz = c.laneZ; last = false; } }
@@ -4228,8 +4230,50 @@ function start(opts = {}) {
   }
   /* the Champion's death: gold, experience and two minutes of extra strength for every player on the side that struck it down */
   function mobaBoon(side) { for (const cl of mobaClients()) { if (cl.match.side !== side) continue; mobaGain(cl, 150, 120); const c = W.chars.get(cl.charId); if (c && c.alive) { addFx(c, 'lane_boon', 120, { dmg: 0.15, res: 0.1 }); c.msg("The Champion's strength is yours for two minutes: you hit 15% harder and take 10% less.", 'good'); } } mobaSay(`${mobaName(side)} has slain the Lane Champion!`, 'good'); }
+  /* ---- bots: stand-ins that fill each side to three. They march and fight like the wave soldiers but are far tougher, grow with the match, and come back at their castle after a wait as a player does. ---- */
+  const BOT_NAMES = ['Bram', 'Cora', 'Dane', 'Elsa', 'Finn', 'Greta', 'Hugo', 'Ines', 'Jarl', 'Kara', 'Lief', 'Mila'], BOT_CLS = ['fighter', 'ranger', 'paladin', 'mage', 'rogue', 'fighter'];
+  function mobaBotSpawn(B) {
+    const M = Match, sp = mobaSpot(B.side), lvl = clamp(1 + Math.floor((W.clock - M.t0) / 75), 1, 20), K = MOBA_KIT[B.cls], main = K.equip.main, up = lvl >= 10 && ITEMS['steel_' + main] ? 'steel_' + main : main;
+    const c = spawnNpc(WEAPONS[main].ranged === 'wand' ? 'mage' : WEAPONS[main].ranged ? 'archer' : 'bandit', sp.x, sp.z, { post: [sp.x, sp.z, 0] }); c.name = B.name; c.team = 'moba'; c.side = B.side; c.mob = true; c.hero = true; c.botLv = lvl; c.laneZ = rand(-2.2, 2.2); c.mobOff = rand(-0.8, 0.8);
+    c.equip = { head: lvl >= 8 ? 'helm_kettle' : null, chest: lvl >= 6 ? 'chainmail' : 'jerkin', legs: 'pants_leather', feet: 'boots', hands: null, back: B.side === 'A' ? 'cape_blue' : 'cape_red', main: up, off: K.equip.off || null };
+    c.maxHp = c.hp = 150 + 16 * lvl; c.dmgMul = 0.9 + 0.04 * lvl; c.ai.range = 14; c.ai.leash = 0; c.ai.skill = 0.55; recalc(c); lookChanged(c); B.id = c.id; B.backAt = 0; M.chars.push(c.id); return c;
+  }
+  /* keep each side at three: a bot for every place no player has taken */
+  function mobaBots() {
+    const M = Match; if (!M || M.over) return; M.bots = M.bots || [];
+    for (const side of ['A', 'B']) { let humans = 0; for (const sd of M.players.values()) if (sd === side) humans++; const mine = M.bots.filter(b => b.side === side), want = Math.max(0, 3 - humans);
+      while (mine.length > want) { const b = mine.pop(), c = W.chars.get(b.id); if (c) removeChar(c); M.bots.splice(M.bots.indexOf(b), 1); }
+      while (mine.length < want) { const used = new Set(M.bots.map(b => b.name)), nm = pick(BOT_NAMES.filter(n => !used.has(n + ' (bot)'))) + ' (bot)', b = { side, cls: BOT_CLS[(M.bots.length + (side === 'B' ? 2 : 0)) % BOT_CLS.length], name: nm, id: 0, deaths: 0, backAt: 0 }; M.bots.push(b); mine.push(b); mobaBotSpawn(b); } }
+  }
+  function stepBots() {
+    const M = Match; if (!M || M.over || !M.bots) return;
+    for (const b of M.bots) { const c = W.chars.get(b.id); if (c && c.alive) { const lvl = clamp(1 + Math.floor((W.clock - M.t0) / 75), 1, 20); if (lvl > c.botLv) { const add = 16 * (lvl - c.botLv); c.botLv = lvl; c.maxHp += add; c.hp += add; c.dmgMul = 0.9 + 0.04 * lvl; } continue; } if (!b.backAt) { b.deaths++; b.backAt = W.clock + Math.min(45, 6 + 2 * b.deaths + (W.clock - M.t0) / 90); } else if (W.clock >= b.backAt) { if (c) removeChar(c); mobaBotSpawn(b); } }
+  }
+  /* ---- the queue: players sign up from the Instances window; when a match can take them they are asked to enter, and those who say yes go in ---- */
+  const laneQ = new Map(); let laneFound = null;
+  function laneState(cl) { const q = laneQ.get(cl), f = laneFound && laneFound.list.includes(cl); send(cl, { t: 'lane', q: q ? 1 : 0, cls: q ? q.cls : '', n: laneQ.size, found: f ? Math.max(1, Math.ceil(laneFound.until - W.clock)) : 0, ok: q && q.ok ? 1 : 0, inMatch: cl.match ? 1 : 0, running: Match && !Match.over ? 1 : 0, players: Match ? Match.players.size : 0 }); }
+  function laneOp(cl, m) {
+    const c = W.chars.get(cl.charId);
+    if (m.op === 'queue') { if (cl.match) return; if (!c || !c.alive) return send(cl, { t: 'msg', text: 'You have to be alive to queue.', cls: 'info' }); laneQ.set(cl, { cls: S.CLASSES[m.cls] ? m.cls : (c.prog && c.prog.cls) || 'fighter', ok: false }); }
+    else if (m.op === 'unqueue') { laneQ.delete(cl); if (laneFound) laneFound.list = laneFound.list.filter(q => q !== cl); }
+    else if (m.op === 'accept') { const q = laneQ.get(cl); if (q && laneFound && laneFound.list.includes(cl)) { q.ok = true; if (laneFound.list.every(o => (laneQ.get(o) || {}).ok)) laneFound.until = W.clock; } }
+    else if (m.op === 'leave') { if (cl.match) { mobaLeave(cl, 'You left the match. You are back where you were.'); mobaBots(); } }
+    laneState(cl); stepLaneQ();
+  }
+  function stepLaneQ() {
+    for (const cl of [...laneQ.keys()]) if (!clients.has(cl) || cl.match) laneQ.delete(cl);
+    if (!laneFound) { if (!laneQ.size || (Match && Match.over)) return; const room = 6 - (Match ? Match.players.size : 0); if (room <= 0) return; laneFound = { until: W.clock + 20, list: [...laneQ.keys()].slice(0, room) }; for (const cl of laneFound.list) laneState(cl); return; }
+    laneFound.list = laneFound.list.filter(cl => laneQ.has(cl)); if (laneFound.list.length && W.clock < laneFound.until) return;
+    const F = laneFound; laneFound = null;
+    for (const cl of F.list) { const q = laneQ.get(cl); laneQ.delete(cl); if (!q.ok) { send(cl, { t: 'msg', text: 'You did not answer in time and are out of the queue.', cls: 'info' }); laneState(cl); continue; } const why = mobaJoin(cl, '', q.cls); if (why) send(cl, { t: 'msg', text: why, cls: 'info' }); laneState(cl); }
+    mobaBots();
+  }
   function mobaEnd() {
-    const M = Match; if (!M) return; for (const cl of mobaClients()) mobaLeave(cl, M.winner ? `${mobaName(M.winner)} won the match. You are back where you were.` : 'The match is over. You are back where you were.');
+    const M = Match; if (!M) return; const mins = (W.clock - M.t0) / 60;
+    for (const cl of mobaClients()) { const m = cl.match, win = !!M.winner && m.side === M.winner, res = { t: 'lane', result: 1, win: win ? 1 : 0, drawn: M.winner ? 0 : 1, k: m.kills, d: m.deaths, lvl: m.prog.lvl, mins: Math.round(mins), gold: 0, xp: 0 };
+      const nc = mobaLeave(cl, M.winner ? `${mobaName(M.winner)} won the match. You are back where you were.` : 'The match is over. You are back where you were.');
+      if (M.winner && mins >= 3 && nc && nc.prog) { res.gold = win ? 12 : 5; res.xp = Math.round(XPL.need(nc.prog.lvl) * (win ? 0.15 : 0.06)); giveOrDrop(nc, 'gold_coin', res.gold); gainXp(nc, res.xp, 'lane'); nc.msg(`For the match: ${res.gold} gold and ${res.xp} experience.`, 'good'); }   // something real to take home
+      send(cl, res); laneState(cl); }
     for (const id of M.chars.concat(M.mobs)) { const c = W.chars.get(id); if (c) removeChar(c); } for (const id of M.structs) { const st = W.structs.get(id); if (st) { W.structs.delete(id); gridRemovePt(st); ev({ k: 'sgone', id }); } }
     for (const id of M.trees) { const t = W.trees.get(id); if (t) removeTree(t); } for (const it of [...W.items.values()]) if (S.inMoba(it.x, it.z)) removeItem(it);
     Match = null;
@@ -4238,6 +4282,7 @@ function start(opts = {}) {
     const M = Match; if (!M) return; const here = new Set(mobaClients().map(cl => cl.name)); for (const nm of [...M.players.keys()]) if (!here.has(nm)) M.players.delete(nm);
     for (const id of M.towers) { const st = W.structs.get(id); if (st && !st.built && !st.fell) { st.fell = true; for (const aid of M.arch[id] || []) { const a = W.chars.get(aid); if (a && a.alive) die(a, null, 0, 0, 0); } mobaSay(`${mobaName(st.moba)} has lost ${st.tk === 1 ? 'its outer' : 'its inner'} tower!`, 'bad'); for (const cl of mobaClients()) if (cl.match.side !== st.moba) mobaGain(cl, 120, 90); } }
     M.mobs = M.mobs.filter(id => { const m = W.chars.get(id); if (m && !m.alive && W.clock - (m.deadAt || (m.deadAt = W.clock)) > 12) { removeChar(m); return false; } return !!m; });
+    stepBots();
     if (!M.over && W.clock >= M.waveAt && M.players.size) { M.waveAt = W.clock + 30; mobaWave('A'); mobaWave('B'); }
     stepCamps(); M.chars = M.chars.filter(id => { const a = W.chars.get(id); if (a && a.camp && !a.alive && W.clock - (a.deadAt || (a.deadAt = W.clock)) > 12) { removeChar(a); return false; } return !!a; });
     for (const id of M.chars) { const a = W.chars.get(id); if (a && a.laneShop) { a.hp = a.maxHp; continue; } if (a && a.alive && a.perch) { a.y = a.gy = a.perch; a.vy = 0; } }
@@ -4695,6 +4740,7 @@ function start(opts = {}) {
     if (m.t === 'guild') { guildOp(c, m); return; }
     if (m.t === 'shop') { shopOp(c, m); return; }
     if (m.t === 'lvl') { const c = W.chars.get(cl.charId); if (c && c.alive) lvlOp(c, m); return; }
+    if (m.t === 'lane') { if (cl.joined) laneOp(cl, m); return; }
     if (m.t === 'mspend') { if (cl.match) mobaSpend(cl, m.i | 0); return; }
     if (m.t === 'abil') { const c = W.chars.get(cl.charId); if (c && c.prog && [0, 1, 2, 3, 4].includes(m.slot)) useAbility(c, m.slot); return; }
     if (m.t === 'in') {
@@ -4761,7 +4807,7 @@ function start(opts = {}) {
         if (a0 === 'leave') { if (!cl.match) return out('You are not in the lane.'); mobaLeave(cl, 'You left the match.'); return; }
         if (a0 === 'end') { mobaEnd(); return out('The match is ended.'); }
         if (a0 === 'win') { if (!Match) return out('No match.'); const side = (args[1] || '').toUpperCase() === 'B' ? 'A' : 'B', core = W.structs.get(Match.core[side]); if (core) towerRuin(core, 'attack', c); return out(`${mobaName(side)}'s keep is brought down.`); }
-        const side = (a0 || '').toUpperCase(), cls = (S.CLASSES[a0] ? a0 : args[1]) || ''; const why = mobaJoin(cl, side === 'A' || side === 'B' ? side : '', cls); return why ? out(why) : undefined; }
+        const side = (a0 || '').toUpperCase(), cls = (S.CLASSES[a0] ? a0 : args[1]) || ''; const why = mobaJoin(cl, side === 'A' || side === 'B' ? side : '', cls); if (!why && a0 !== 'solo' && args[1] !== 'solo') mobaBots(); return why ? out(why) : undefined; }
       case 'wardens': { const H = W.hw; if (a0 === 'reset') { hwWipe(); return out('The Hearthwardens are gone. A new band will come shortly.'); } if (!H || H.dead) return out('No Hearthwarden camp right now' + (H ? ` (a band arrives in ${Math.max(0, Math.round(H.again - W.clock))} s).` : '.'));
         if (a0 === 'raid') { H.raidAt = 0; H.raidNow = true; return out('A war party will set out if a player of level 3 or more is in reach.'); }
         if (a0 === 'gift') { for (const [k, n] of [['log', 30], ['branch', 60], ['stone', 50], ['fiber', 80], ['plank_oak', 40]]) hwStockAdd(k, n); return out('Their store has been filled.'); }
@@ -5044,7 +5090,7 @@ function start(opts = {}) {
     } }
     pmark('sep'); stepTrees(dt); stepItems(dt); stepStructs(dt); stepWagons(); stepProjectiles(dt); stepFish(dt); stepCritters(dt); if (tickN % 30 === 11) stepWeather(); stepLines(dt); stepSea(dt); pirateGuns(dt); stepSwallowed(dt); if (tickN % 150 === 77) stepFaeWild(); pmark('world');
     if (tickN % 30 === 0) { stepPlants(); stepRocks(); stepFarms(1); stepBagLogs(); stepPens(1); }
-    pmark('p30'); if (tickN % 60 === 1) { townPopulate(); stepSettlements(); if (tickN % 150 === 1) stepSigns(); stepPOIs(); stepTreasure(); stepIsleLife(); stepPeddler(); stepWardens(); stepMoba(); stepBands(); stepZombies(); stepBlood(); stepRaces(); stepDungeons(); }
+    pmark('p30'); if (tickN % 60 === 1) { townPopulate(); stepSettlements(); if (tickN % 150 === 1) stepSigns(); stepPOIs(); stepTreasure(); stepIsleLife(); stepPeddler(); stepWardens(); stepMoba(); stepLaneQ(); stepBands(); stepZombies(); stepBlood(); stepRaces(); stepDungeons(); }
     pmark('p60'); if (tickN % 30 === 7) stepForts(1);
     if (tickN % 150 === 11) stepTowers();
     if (tickN % 30 === 17) stepBurning();
@@ -5120,7 +5166,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); running = false; clearTimeout(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { try { gcObs && gcObs.disconnect(); loopMon && loopMon.disable(); } catch (e) { } running = false; clearTimeout(loop); for (const cl of clients) { try { stashProfile(cl); if (cl.joined && !cl.match) saveCompanions(cl.name); } catch (e) { } } save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { tick, shopOp, mobaGain, mobaSpend, mobaWave, useAbility, damageTower, die, command, mobaJoin, mobaLeave, mobaEnd, match: () => Match, storeOp, plotUse, hwPickJob, hwFind, hwMembers, hwInv, hurt, stepWildlife, sleepIn, wake, shipFurniture, wallCross, hostileTo, TOWN, castSkill, stepWardens, hwRaidStep, findPath, losClear, navBuild, NAV, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
+  return { stop, port, world: W, save, _debug: { tick, towerRuin, laneOp, mobaBots, shopOp, mobaGain, mobaSpend, mobaWave, useAbility, damageTower, die, command, mobaJoin, mobaLeave, mobaEnd, match: () => Match, storeOp, plotUse, hwPickJob, hwFind, hwMembers, hwInv, hurt, stepWildlife, sleepIn, wake, shipFurniture, wallCross, hostileTo, TOWN, castSkill, stepWardens, hwRaidStep, findPath, losClear, navBuild, NAV, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 
 module.exports = { start, VERSION };

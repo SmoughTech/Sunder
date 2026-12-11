@@ -962,7 +962,7 @@ addEventListener('keydown', e => {
   switch (e.code) {
     case 'KeyI': case 'Tab': UI.toggleInv(); break;
     case 'KeyL': BuildMode.toggle(); break;
-    case 'Escape': if (BuildMode.on) BuildMode.toggle(false); else if (Level.open) Level.toggle(false); else if (UI.storeId) UI.closeStore(); else if (Social.mapOpen) Social.toggleMap(false); else if (Social.menuFor) Social.closeMenu(); else if (UI.lootOpen) UI.closeLoot(); else if (Build.type) Build.cancel(); else if (UI.fireId) UI.closeFire(); else if (G.invOpen) UI.toggleInv(false); else if (UI.craftOpen) UI.toggleCraft(false); else if (!$('helpPanel').classList.contains('hidden')) $('helpPanel').classList.add('hidden'); else Menu.toggle(true); break;
+    case 'Escape': if (Lane.open) Lane.toggle(false); else if (BuildMode.on) BuildMode.toggle(false); else if (Level.open) Level.toggle(false); else if (UI.storeId) UI.closeStore(); else if (Social.mapOpen) Social.toggleMap(false); else if (Social.menuFor) Social.closeMenu(); else if (UI.lootOpen) UI.closeLoot(); else if (Build.type) Build.cancel(); else if (UI.fireId) UI.closeFire(); else if (G.invOpen) UI.toggleInv(false); else if (UI.craftOpen) UI.toggleCraft(false); else if (!$('helpPanel').classList.contains('hidden')) $('helpPanel').classList.add('hidden'); else Menu.toggle(true); break;
     case 'KeyC': if (!G.invOpen) queueAction('kick', 1); break;
     case 'KeyH': $('helpPanel').classList.toggle('hidden'); break;
     case 'KeyB': send({ t: 'inv', op: 'ammo' }); break;
@@ -971,6 +971,7 @@ addEventListener('keydown', e => {
     case 'KeyV': G.camYaw = 0; break;
     case 'KeyM': Social.toggleMap(); break;
     case 'KeyK': Level.toggle(); break;
+    case 'KeyO': Lane.toggle(); break;
     case 'KeyZ': Abil.use(0); break; case 'KeyX': Abil.use(1); break; case 'KeyT': Abil.use(2); break; case 'KeyY': Abil.use(3); break; case 'KeyU': Abil.use(4); break;
     case 'KeyJ': Galaxy.toggle(true); break;
     case 'KeyR': if (y && y.dead) { if (!Lane.backAt) send({ t: 'respawn' }); } else if (Build.type) Build.turn(); else Net.rHold = 0.0001; break;

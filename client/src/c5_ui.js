@@ -455,7 +455,7 @@ const UI = {
     if (old()) return done(true); let fin = false; const end = ok => { if (!fin) { fin = true; done(ok); } }; setTimeout(() => end(false), 800);
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(() => end(true), () => end(false)); else end(false); },
   conLines(lines, isInput) { if (this._perfWait && !isInput) { this._perfWait = false; setTimeout(() => this.conCopy(this._perfMark || 0), 0); } if (Net.admin || (lines[0] && /Access granted/.test(lines[0]))) { this.buildDebug(); $('dbg').classList.remove('hidden'); } const el = $('conLog'); for (const l of lines) { const d = document.createElement('div'); d.textContent = l; if (isInput) d.className = 'in'; el.appendChild(d); } el.scrollTop = el.scrollHeight; },
-  focus() { G.uiFocus = this.conOpen || this.chatOpen || Menu.open; if (G.uiFocus) { Input.keys = {}; Input.lDown = Input.rDown = false; } },
+  focus() { G.uiFocus = this.conOpen || this.chatOpen || Menu.open || BuildMode.searching; if (G.uiFocus) { Input.keys = {}; Input.lDown = Input.rDown = false; } },
   buildDebug() {
     if (this.dbgBuilt) return; this.dbgBuilt = true;
     const B = [['Civilian', 'spawn civ', 'green'], ['Crowd ×6', 'spawn civ 6', 'green'], ['Guard', 'spawn guard', 'blue'], ['Bandit', 'spawn bandit', 'red'], ['Knight', 'spawn knight', 'red'], ['Archer', 'spawn archer', 'red'], ['Battle Mage', 'spawn mage', 'red'], ['Bandits ×5', 'spawn bandit 5', 'red'], ['Battle 6v6', 'battle', ''], ['Weapon kit', 'kit weapons', ''], ['Armor kit', 'kit armor', ''], ['Loot rain', 'lootrain', ''], ['Heal me', 'heal', 'green'], ['Clear bodies', 'clear', ''], ['Kill NPCs', 'kill npcs', 'red'], ['Daytime', 'time 12', ''], ['Night', 'time 22', ''], ['Raid: basic', 'raid basic', 'warn'], ['Raid: hard', 'raid hard', 'warn'], ['Raid: brutal', 'raid brutal', 'red'], ['Raid: nightmare', 'raid nightmare', 'red'], ['Raid: insane', 'raid insane', 'danger'], ['Raid: off', 'raid off', ''], ['Weather: clear', 'weather clear', ''], ['Rain', 'weather rain', ''], ['Storm', 'weather storm', 'warn'], ['Delete all boats', 'boats clear', 'red'], ['Reveal map', 'map reveal', 'green'], ['Hide map', 'map hide', 'warn'], ['Snow', 'weather snow', ''], ['Snow storm', 'weather blizzard', 'warn'], ['Spring', 'season spring', 'green'], ['Summer', 'season summer', 'green'], ['Autumn', 'season autumn', 'warn'], ['Winter', 'season winter', 'blue'], ['Regrow forest', 'regrow', ''], ['Finish my sites', 'build', ''], ['Unflag me', 'unflag', ''], ['Save world', 'save', '']];
@@ -894,7 +894,7 @@ function updateHUD(dt, h) {
   const fb = $('flagbox'); if (y.flag > 0) { fb.style.display = 'block'; fb.textContent = `⚑ Flagged criminal — ${Math.floor(y.flag / 60)}:${String(y.flag % 60).padStart(2, '0')}`; } else fb.style.display = 'none';
   Grave.hud(y); Forts.hud(); Towers.hud();
   $('carry').textContent = y.carry ? (y.carry.n > 1 ? `Carrying ${y.carry.n} logs · G drops one` : 'Carrying a log · G to drop') : '';
-  $('clock').textContent = fmtTime(h) + ' · ' + Weather.label();
+  $('clock').textContent = fmtTime(h) + ' · ' + Weather.label() + (c && c.pos.x <= SH.DUN.x ? ' · ' + SH.hexRefAt(c.pos.x, c.pos.z) : '');
   let pl = 0; for (const e of Net.chars.values()) if (e.look.kind === 'player' && e.c.alive) pl++;
   $('netinfo').textContent = `${Net.serverName} · ${pl} online${Net.admin ? ' · admin' : ''}`;
   // context prompt: E gathers and picks things up, F uses things
@@ -948,7 +948,8 @@ addEventListener('keydown', e => {
   const y = Net.you;
   switch (e.code) {
     case 'KeyI': case 'Tab': UI.toggleInv(); break;
-    case 'Escape': if (Level.open) Level.toggle(false); else if (UI.storeId) UI.closeStore(); else if (Social.mapOpen) Social.toggleMap(false); else if (Social.menuFor) Social.closeMenu(); else if (UI.lootOpen) UI.closeLoot(); else if (Build.type) Build.cancel(); else if (UI.fireId) UI.closeFire(); else if (G.invOpen) UI.toggleInv(false); else if (UI.craftOpen) UI.toggleCraft(false); else if (!$('helpPanel').classList.contains('hidden')) $('helpPanel').classList.add('hidden'); else Menu.toggle(true); break;
+    case 'KeyL': BuildMode.toggle(); break;
+    case 'Escape': if (BuildMode.on) BuildMode.toggle(false); else if (Level.open) Level.toggle(false); else if (UI.storeId) UI.closeStore(); else if (Social.mapOpen) Social.toggleMap(false); else if (Social.menuFor) Social.closeMenu(); else if (UI.lootOpen) UI.closeLoot(); else if (Build.type) Build.cancel(); else if (UI.fireId) UI.closeFire(); else if (G.invOpen) UI.toggleInv(false); else if (UI.craftOpen) UI.toggleCraft(false); else if (!$('helpPanel').classList.contains('hidden')) $('helpPanel').classList.add('hidden'); else Menu.toggle(true); break;
     case 'KeyC': if (!G.invOpen) queueAction('kick', 1); break;
     case 'KeyH': $('helpPanel').classList.toggle('hidden'); break;
     case 'KeyB': send({ t: 'inv', op: 'ammo' }); break;
@@ -971,7 +972,8 @@ addEventListener('keydown', e => {
 });
 function playerActions() {
   const c = me(), y = Net.you; if (!c || !y || G.uiFocus || G.invOpen) return;
-  if (Build.type) { if (Input.lPress) Build.place(); else if (Input.rDown) Build.cancel(); return; }
+  if (Build.type) { if (Input.lPress) Build.place(); else if (Input.rDown && !BuildMode.on) Build.cancel(); return; }
+  if (BuildMode.on) return;   // in build mode with nothing chosen: the mouse does not swing your weapon
   if (Net.ride && Net.mountId && SH.BOATS[(Net.chars.get(Net.mountId) || { look: {} }).look.sp]) { if (Input.lPress) setSail(1); else if (Input.rPress) setSail(-1); return; }   // at the helm the mouse buttons work the sails
   if (Net.lWas && !Input.lDown) queueAction('rel', 1);
   Net.lWas = Input.lDown;
@@ -985,6 +987,56 @@ function playerActions() {
 
 /* ================= MAIN LOOP ================= */
 let last = performance.now(), acc = 0;
+/* build mode: one key puts you in it and you stay in it until you press the key again or Escape. A bar along the bottom has a tab for every kind of
+   building; the mouse wheel steps through the pieces of the tab (and on into the next tab), and whichever is chosen hangs as a ghost at the mouse, ready
+   to be placed as many times as you like. Click the search box to type a name; clicking a result goes straight back to placing. */
+const BuildMode = {
+  on: false, tab: 'camp', idx: 0, q: '', searching: false, last: {}, rm: false,
+  TABS: [['camp', 'Camp'], ['craft', 'Crafting'], ['house', 'Houses'], ['log', 'Log'], ['brick', 'Brick'], ['furn', 'Furniture'], ['settle', 'Settlement'], ['light', 'Lights'], ['farm', 'Farming'], ['pens', 'Pens'], ['boats', 'Boats']],
+  groupOf(id, b) { return b.prefab ? 'house' : b.boat || b.piece === 'dock' ? 'boats' : SH.LIGHTS[id] && !b.furn ? 'light' : b.piece === 'pen' ? 'pens' : b.furn && id !== 'chest' ? 'furn' : id === 'town_banner' || id === 'guildstone' || id === 'stockpile' || id === 'bed' ? 'settle' : b.piece === 'plot' ? 'farm' : b.piece ? (b.mat ? 'brick' : 'log') : (SH.FIRES[id] && id !== 'campfire') || id === 'anvil' || id === 'sawmill' ? 'craft' : 'camp'; },
+  groups() { if (this._g) return this._g; const g = {}; for (const [k] of this.TABS) g[k] = []; for (const [id, b] of Object.entries(SH.BUILDS)) if (!b.hidden) g[this.groupOf(id, b)].push(id); return (this._g = g); },
+  list() { const q = this.q.trim().toLowerCase(); if (!q) return this.groups()[this.tab]; const out = []; for (const [k] of this.TABS) for (const id of this.groups()[k]) if (SH.BUILDS[id].name.toLowerCase().includes(q)) out.push(id); return out; },
+  toggle(on) {
+    on = on === undefined ? !this.on : on; if (on === this.on) return; this.on = on; document.body.classList.toggle('building', on); $('buildBar').classList.toggle('hidden', !on);
+    if (!on) { this.searching = false; this.q = ''; $('bbSearch').value = ''; $('bbSearch').blur(); this.rm = false; Build.cancel(); UI.focus(); return; }
+    if (G.invOpen) UI.toggleInv(false); Build.rot = 0; this.rm = false; const L = this.groups()[this.tab]; this.idx = Math.max(0, L.indexOf(this.last[this.tab])); this.pick(L[this.idx], true);
+  },
+  /* choose a piece: its ghost goes to the mouse */
+  pick(id, keepTab) {
+    if (!id) { Build.cancel(); return this.render(); } this.rm = false;
+    if (!keepTab || this.q) { const b = SH.BUILDS[id], t = this.groupOf(id, b); this.tab = t; this.q = ''; $('bbSearch').value = ''; }
+    const L = this.groups()[this.tab]; this.idx = Math.max(0, L.indexOf(id)); this.last[this.tab] = id; Build.start(id, true); this.render();
+  },
+  /* the wheel: next or previous piece, running on into the neighbouring tab at either end */
+  step(d) {
+    if (!this.on) return; if (this.q) { const L = this.list(); if (!L.length) return; const i = L.indexOf(Build.type); const id = L[((i < 0 ? (d > 0 ? -1 : 0) : i) + d + L.length) % L.length]; this.last._q = id; Build.start(id, true); this.rm = false; return this.render(); }
+    let ti = this.TABS.findIndex(t => t[0] === this.tab), i = this.rm ? (d > 0 ? -1 : this.groups()[this.tab].length) : this.idx; i += d;
+    for (let guard = 0; guard < 24; guard++) { const L = this.groups()[this.TABS[ti][0]]; if (i >= 0 && i < L.length) break; if (i < 0) { ti = (ti - 1 + this.TABS.length) % this.TABS.length; i = this.groups()[this.TABS[ti][0]].length - 1; } else { ti = (ti + 1) % this.TABS.length; i = 0; } }
+    this.tab = this.TABS[ti][0]; this.pick(this.groups()[this.tab][i], true);
+  },
+  remove() { this.rm = true; this.q = ''; $('bbSearch').value = ''; Build.startRemove(); this.render(); },
+  render() {
+    if (!this.on) return; const L = this.list(), cur = this.rm ? null : Build.type, nm = (k, n) => (ITEMS[k] ? ITEMS[k].name : k);
+    $('bbTabs').innerHTML = this.TABS.map(([k, t]) => `<span data-bt="${k}" class="${!this.q && !this.rm && k === this.tab ? 'on' : ''}">${t}</span>`).join('') + `<span data-bt="__rm" class="rm ${this.rm ? 'on' : ''}">Remove</span>`;
+    $('bbItems').innerHTML = L.length ? L.map(id => `<div class="bi ${id === cur ? 'on' : ''}" data-bi="${id}">${escH(SH.BUILDS[id].name)}${this.q ? `<small>${(this.TABS.find(t => t[0] === this.groupOf(id, SH.BUILDS[id])) || ['', ''])[1]}</small>` : ''}</div>`).join('') : `<div class="none">Nothing called "${escH(this.q)}"</div>`;
+    const on = $('bbItems').querySelector('.bi.on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'center' });
+    if (this.rm) { $('bbName').textContent = 'Remove'; $('bbCost').textContent = 'Click one of your own pieces to take it down: half the materials back, everything from an unfinished site'; }
+    else if (cur && SH.BUILDS[cur]) { const b = SH.BUILDS[cur]; $('bbName').textContent = b.name; $('bbCost').innerHTML = (b.tool === 'hoe' ? 'needs a hoe' : Object.entries(b.needs || {}).map(([k, n]) => `<span class="${UI.have(k) >= n ? 'ok' : 'no'}">${n} ${escH(nm(k, n))}</span>`).join(' · ')) + (b.desc ? ` — ${escH(b.desc)}` : ''); }
+    else { $('bbName').textContent = ''; $('bbCost').textContent = ''; }
+    $('bbHint').innerHTML = this.searching ? 'Type a name, then click a piece (or press Enter for the first) to go back to placing · Esc leaves the search' : `Wheel: next piece · Click: place · ${Keys.name(Keys.code('draw'))} or Shift+wheel: turn · Alt+wheel: zoom · ${Keys.name(Keys.code('build'))} or Esc: leave build mode`;
+  },
+  init() {
+    const bar = $('buildBar'), inp = $('bbSearch');
+    bar.addEventListener('mousedown', e => e.stopPropagation()); bar.addEventListener('contextmenu', e => e.preventDefault());
+    bar.addEventListener('wheel', e => { e.preventDefault(); e.stopPropagation(); this.step(Math.sign(e.deltaY || e.deltaX)); }, { passive: false });
+    $('bbTabs').addEventListener('click', e => { const t = e.target.closest('span[data-bt]'); if (!t) return; inp.blur(); if (t.dataset.bt === '__rm') return this.remove(); this.q = ''; inp.value = ''; this.tab = t.dataset.bt; const L = this.groups()[this.tab]; this.pick(L[Math.max(0, L.indexOf(this.last[this.tab]))], true); });
+    $('bbItems').addEventListener('click', e => { const t = e.target.closest('.bi[data-bi]'); if (!t) return; inp.blur(); this.pick(t.dataset.bi); });
+    inp.addEventListener('focus', () => { this.searching = true; UI.focus(); this.render(); });
+    inp.addEventListener('blur', () => { this.searching = false; UI.focus(); this.render(); });
+    inp.addEventListener('input', () => { this.q = inp.value; const L = this.list(); if (this.q.trim() && L.length && !L.includes(Build.type)) { Build.start(L[0], true); this.rm = false; } this.render(); });
+    inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.code === 'Escape') { inp.value = ''; this.q = ''; inp.blur(); } else if (e.code === 'Enter') { const L = this.list(); inp.blur(); if (L.length) this.pick(L.includes(Build.type) ? Build.type : L[0]); } });
+  }
+};
 /* the console's 'perf test': draws the same view several ways for a couple of seconds each (one kind of thing left out at a time) and
    says what every frame cost, so it shows what the frame time is being spent on */
 const PerfTest = {
@@ -1109,7 +1161,7 @@ function frame(now) {
 
 /* ================= INIT ================= */
 World.build();
-UI.init();
+UI.init(); BuildMode.init();
 Settings.load(); Menu.init(); Hotbar.load(); Hotbar.build();
 camera.position.set(0, 14, 9); camera.lookAt(0, 0, 0);
 requestAnimationFrame(frame);

@@ -334,10 +334,10 @@ const KEYBINDS = [
   ['pull', 'Pull out stuck arrows', 'KeyP', 'Actions'], ['sleep', 'Sleep in a bed', 'KeyN', 'Actions'],
   ['ab1', 'Ability 1', 'KeyZ', 'Abilities'], ['ab2', 'Ability 2', 'KeyX', 'Abilities'], ['ab3', 'Ability 3', 'KeyT', 'Abilities'], ['ab4', 'Ability 4', 'KeyY', 'Abilities'], ['ab5', 'Ability 5', 'KeyU', 'Abilities'],
   ...[1, 2, 3, 4, 5, 6, 7, 8].map(n => ['hot' + n, 'Hotbar slot ' + n, 'Digit' + n, 'Hotbar']),
-  ['inv', 'Inventory & crafting', 'KeyI', 'Windows'], ['char', 'Character sheet', 'KeyK', 'Windows'], ['galaxy', 'Talent constellation', 'KeyJ', 'Windows'], ['map', 'Map', 'KeyM', 'Windows'],
+  ['inv', 'Inventory & crafting', 'KeyI', 'Windows'], ['char', 'Character sheet', 'KeyK', 'Windows'], ['galaxy', 'Talent constellation', 'KeyJ', 'Windows'], ['map', 'Map', 'KeyM', 'Windows'], ['build', 'Build mode', 'KeyL', 'Windows'],
   ['help', 'Help', 'KeyH', 'Windows'], ['cam', 'Reset the camera', 'KeyV', 'Windows']
 ];
-const KEYS_FIXED = [['Left mouse', 'Attack · place a building'], ['Right mouse', 'Block · cancel building'], ['Alt + mouse', 'Turn the camera'], ['Mouse wheel', 'Turn a building'], ['Tab', 'Inventory'], ['Enter', 'Chat'], ['Esc', 'Menu · close windows']];
+const KEYS_FIXED = [['Left mouse', 'Attack · place a building'], ['Right mouse', 'Block · cancel building'], ['Alt + mouse', 'Turn the camera'], ['Mouse wheel', 'Build mode: next or previous piece (Shift: turn it, Alt: zoom)'], ['Tab', 'Inventory'], ['Enter', 'Chat'], ['Esc', 'Menu · close windows']];
 const Keys = {
   bind: {}, trans: {}, lab: {}, capture: null, ver: 0,
   def(id) { const k = KEYBINDS.find(b => b[0] === id); return k ? k[2] : ''; },
@@ -384,7 +384,7 @@ addEventListener('mousemove', e => {
   Input.flick.x += dx; Input.flick.y += dy; Input.mx = e.clientX; Input.my = e.clientY;
 });
 cvs.addEventListener('contextmenu', e => e.preventDefault());
-cvs.addEventListener('wheel', e => { Input.wheel += Math.sign(e.deltaY); e.preventDefault(); }, { passive: false });
+cvs.addEventListener('wheel', e => { const sg = Math.sign(e.deltaY || e.deltaX); e.preventDefault(); if (typeof BuildMode !== 'undefined' && BuildMode.on) { if (e.altKey) G.zoom = clamp(G.zoom + sg * 0.08, 0.5, G.zoomMax || 3.2); else if (e.shiftKey) Input.wheel += sg; else BuildMode.step(sg); return; } Input.wheel += sg; }, { passive: false });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
 /* ================= ITEMS ================= */

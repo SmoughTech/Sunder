@@ -334,7 +334,7 @@ const Items = {
     if (it.rest) {
       o.position.set(d.x, d.y, d.z);
       if (res) o.rotation.set(0, it.ry, 0);
-      else { const sd = ITEMS[d.type]; o.rotation.set(sd && sd.slot === 'off' ? -Math.PI / 2 : Math.PI / 2, it.ry, 0); o.updateMatrixWorld(true); _box3n.setFromObject(o); o.position.y += 0.01 - _box3n.min.y; }
+      else { const sd = ITEMS[d.type]; o.rotation.set(sd && sd.slot === 'off' ? -Math.PI / 2 : Math.PI / 2, it.ry, 0); o.updateMatrixWorld(true); _box3n.setFromObject(o); const g0 = GH(d.x, d.z), base = d.y - g0 > 0.3 ? d.y - 0.07 : Math.max(g0, d.y - 0.07); o.position.y += base + 0.015 - _box3n.min.y; }   // its lowest point sits just on the ground (or the floor it lies on): it used to be set near sea level, under any higher ground
     } else if (!res) { o.rotation.set(it.ry * 3, it.ry, 0); }
     if (it.lit != null) { o.updateMatrix(); Litter.set(it.type, it.lit, o.matrix); }
   },
@@ -617,7 +617,7 @@ function predict(dt) {
     if (u >= 1) { Net.climb = null; c.climbU = -1; Net.hist = []; }
   } else {
     if (!(r20Climbing(c))) c.climbU = -1;
-    const deep = SH.waterDepth(c.pos.x, c.pos.z) > SH.SWIM_DEPTH, swim = deep && c.alive && (Net.swim || Net.localY <= Math.max(GH(c.pos.x, c.pos.z), SH.swimY()) + 0.3); let g;
+    const deep = SH.waterDepth(c.pos.x, c.pos.z) > SH.SWIM_DEPTH, swim = deep && c.alive && (Net.swim || Net.localY <= Math.max(GH(c.pos.x, c.pos.z), SH.swimY()) + 0.3) && !(Net.localY > SH.WL + 0.12 && Net.localVy <= 0.01 && SH.supportAt(c.pos.x, c.pos.z, Net.localY + 0.05, standCandsC(c.pos.x, c.pos.z)) > SH.WL + 0.1); let g;
     if (swim) { const top = SH.swimY(), K2 = Input.keys, free = !(G.uiFocus || G.invOpen) && c.state === 'active', dv0 = free ? (K2.Space ? 1 : 0) - (K2.ControlLeft || K2.ControlRight ? 1 : 0) : c.state === 'active' ? 0 : 1, dv = dv0 < 0 && SH.DIVE.noDive[Level.p && Level.p.race] ? 0 : dv0; Net.dive = SH.diveStep(Net.dive || 0, dv, top - (SH.terrainH(c.pos.x, c.pos.z) + 0.3), dt); Net.dv = dv;
       for (const e of Net.chars.values()) { const sp = e.look && e.look.sp, B = SH.BOATS[sp]; if (!B || !e.c || e.c.state === 'dead') continue; const b = e.c, dx = c.pos.x - b.pos.x, dz = c.pos.z - b.pos.z; if (Math.abs(dx) + Math.abs(dz) > 30) continue; const sn = Math.sin(b.yaw), cs = Math.cos(b.yaw), lx = dx * cs - dz * sn, lz = dx * sn + dz * cs; if (Math.abs(lz) > B.len / 2 + 0.3) continue; const px = SH.hullPush(sp, lx, lz, Net.dive);
         if (px !== null) { c.pos.x = b.pos.x + px * cs + lz * sn; c.pos.z = b.pos.z - px * sn + lz * cs; } else if (Net.dive > 0 && Math.abs(lx) < SH.boatHalf(sp, clamp(lz, -B.len / 2 + 0.05, B.len / 2 - 0.05)) + 0.3) Net.dive = Math.max(Net.dive, (B.draft || 0.4) + 0.55); }   // a hull is solid at the surface
@@ -660,7 +660,14 @@ function predict(dt) {
 function r20Climbing(c) { return c.climbU >= 0 && !Net.climb && c._srvClimbT && performance.now() - c._srvClimbT < 200; }
 function queueAction(k, v) { Net.queued[k] = v; }
 /* after the ship has been placed for this frame, lay your own position back onto its deck */
-function deckPlace() { if (!Net.deck) return; const e = Net.chars.get(Net.deck.id), c = me(); if (!e || !c) return; const h = e.c, s = Math.sin(h.yaw), co = Math.cos(h.yaw); c.pos.set(h.pos.x + Net.deck.lx * co + Net.deck.lz * s, 0, h.pos.z - Net.deck.lx * s + Net.deck.lz * co); }
+function deckPlace() {
+  /* other people aboard a ship stand on its deck, not in the world: they are placed in the ship's own frame (smoothed between updates) so they ride with it
+     rigidly instead of trailing and leaning as if they were running at the ship's speed */
+  const fdt = Math.min(0.1, Net.dkT ? performance.now() / 1000 - Net.dkT : 0.016); Net.dkT = performance.now() / 1000;
+  for (const e of Net.chars.values()) { if (e.id === Net.myId || !e.dk || !e.c || e.c.state === 'dead') { if (e.dkS) e.dkS = null; continue; } const be = Net.chars.get(e.dk.id); if (!be || !be.c) continue; const h = be.c, s = Math.sin(h.yaw), co = Math.cos(h.yaw);
+    const S0 = e.dkS && e.dkS.id === e.dk.id ? e.dkS : (e.dkS = { id: e.dk.id, lx: e.dk.lx, lz: e.dk.lz }), k = 1 - Math.exp(-fdt * 12), ox = S0.lx, oz = S0.lz; S0.lx += (e.dk.lx - S0.lx) * k; S0.lz += (e.dk.lz - S0.lz) * k;
+    const vx = fdt > 0 ? (S0.lx - ox) / fdt : 0, vz = fdt > 0 ? (S0.lz - oz) / fdt : 0; e.c.pos.x = h.pos.x + S0.lx * co + S0.lz * s; e.c.pos.z = h.pos.z - S0.lx * s + S0.lz * co; e.c.vel.set(vx * co + vz * s, 0, -vx * s + vz * co); }
+  if (!Net.deck) return; const e = Net.chars.get(Net.deck.id), c = me(); if (!e || !c) return; const h = e.c, s = Math.sin(h.yaw), co = Math.cos(h.yaw); c.pos.set(h.pos.x + Net.deck.lx * co + Net.deck.lz * s, 0, h.pos.z - Net.deck.lx * s + Net.deck.lz * co); }
 function reconcile(row, ack) {
   const c = me(); if (!c) return;
   if (Net.deck && row[23]) {   // on a deck: correct the place in the ship's frame

@@ -945,7 +945,7 @@ function start(opts = {}) {
     onHit(a) { if (!a || !a.alive) return; this.tgt = a.id; this.angryT = 45; if (this.c.sp === 'whale' && this.c.hp < this.c.maxHp * 0.35) { this.mode = 'flee'; this.t = 25; this.fx = a.x; this.fz = a.z; return; } if (this.mode === 'cruise') { this.mode = 'circle'; this.cd = Math.min(this.cd, 1.5); } }
     prey() {   // someone out on the water: swimming, or in a boat
       const c = this.c, SP = this.SP; let best = null, bd = SP.aggro;
-      for (const t of charsNear(c.x, c.z, SP.aggro)) { if (t.kind !== 'player' || !t.alive || t.state === 'dead') continue; const inBoat = (t.mount && isBoat(W.chars.get(t.mount))) || t.deck; if (!inBoat && !(t.swim && seaDepth(t.x, t.z) > SP.minD * 0.6)) continue;
+      for (const t of charsNear(c.x, c.z, SP.aggro)) { if (t.kind !== 'player' || !t.alive || t.state === 'dead') continue; const inBoat = (t.mount && isBoat(W.chars.get(t.mount))) || t.deck; if (!inBoat && !(t.swim && t.y < S.WL + 0.1 && seaDepth(t.x, t.z) > SP.minD * 0.6)) continue;
         const d = Math.hypot(t.x - c.x, t.z - c.z); if (d < bd) { bd = d; best = t; } }
       return best;
     }
@@ -975,7 +975,7 @@ function start(opts = {}) {
         if (this.mode === 'circle') {   // round and round, just out of reach, then in
           const R = c.sp === 'leviathan' ? 16 : c.sp === 'whale' ? 18 : 7.5, a = Math.atan2(dx, dz); want = a + this.orbit * (Math.PI / 2 - clamp((d - R) / R, -0.9, 0.9)); spd = SP.cruise * 1.2;
           if (c.sp === 'leviathan') yd = S.WL - SP.swimD; if (c.sp === 'whale') { spd = SP.cruise; if (this.angryT <= 0) { this.mode = 'cruise'; this.tgt = 0; } }
-          if (this.cd <= 0 && (c.sp !== 'whale' || this.angryT > 0) && !(c.sp === 'shark' && ax.sp === 'galleon')) { this.mode = 'charge'; this.t = 9; }
+          if (this.cd <= 0 && (c.sp !== 'whale' || this.angryT > 0) && !(c.sp === 'shark' && S.BOATS[ax.sp] && S.BOATS[ax.sp].deck)) { this.mode = 'charge'; this.t = 9; }
         } else if (this.mode === 'charge') {
           want = Math.atan2(dx, dz); spd = SP.burst; if (c.sp === 'leviathan') yd = S.WL - (d < 14 ? 0.5 : 2);
           if (d < reach) { this.strike(T); this.mode = 'away'; this.t = rand(2, 3.5); this.cd = c.sp === 'shark' ? rand(5, 10) : c.sp === 'whale' ? rand(9, 14) : rand(6, 9); this.orbit = Math.random() < 0.5 ? 1 : -1; }
@@ -1039,7 +1039,7 @@ function start(opts = {}) {
   function stepDecks() {
     for (const b of W.chars.values()) if (isBoat(b)) { b._dx = b._px === undefined ? 0 : b.x - b._px; b._dz = b._pz === undefined ? 0 : b.z - b._pz; b._px = b.x; b._pz = b.z; }
     for (const c of W.chars.values()) if (c.shipAir) { const b = W.chars.get(c.shipAir); if (!b || c.deck || c.swim || c.y <= c.gy + 0.02 || !c.alive) { c.shipAir = 0; continue; } if (Math.abs(b._dx) + Math.abs(b._dz) < 2) { c.x += b._dx; c.z += b._dz; } }
-    const ships = new Map(); for (const c of W.chars.values()) if (isBoat(c) && c.key) { ships.set(c.key, c); if ((c.fv | 0) < 2 && c.alive) shipFurniture(c); if (!c.furn) shipExtras(c); }
+    const ships = new Map(); for (const c of W.chars.values()) if (isBoat(c) && c.key) { ships.set(c.key, c); if ((c.fv | 0) < 3 && c.alive) shipFurniture(c); if (!c.furn) shipExtras(c); }
     for (const st of W.structs.values()) if (st.ship) { const b = ships.get(st.ship); if (b && b.alive) placeFurn(st, b); }
     for (const c of W.chars.values()) { if (!c.deck) continue; const b = W.chars.get(c.deck.id);
       if (!b || !b.alive) { const D = c.deck; c.deck = null; c.y = S.WL - 1.2; if (c.sleep) wake(c); ev({ k: 'tp', id: c.id }); continue; }
@@ -1050,7 +1050,7 @@ function start(opts = {}) {
     for (const b of ships.values()) { if (!b.alive || b.state !== 'active') continue; const R = S.BOATS[b.sp].len / 2 + 0.5, top = S.WL + S.boatDeckY(b.sp, 0);
       for (const c of charsNear(b.x, b.z, R)) { if (c.kind !== 'player' || !c.alive || c.state !== 'active' || c.deck || c.mount || c.climb || c.swim || c.carry || (c.noBoardT || 0) > W.clock) continue;
         if (b.owner && !sameSide(b.owner, c.name)) continue; let [lx, lz] = toLocal(b, c.x, c.z);
-        if (isGalleon(b) && c.y > c.gy + 0.2 && c.y > top - 1.3 && c.y < top - 0.3 && c.vy < 2) {   // in the air beside or over a galleon: you catch the rail and swing aboard
+        if (isGalleon(b) && c.y > c.gy + 0.2 && c.y > top - 1.3 && c.y < top - 0.3 && c.vy < 2) { if (c.noRail === b.id && c.noRailT > W.clock) continue;   // in the air beside or over a galleon: you catch the rail and swing aboard
           if (Math.abs(lz) > S.SHIPS[b.sp].L + 0.6 || Math.abs(lx) > S.hullHalfOf(b.sp, clamp(lz, -S.SHIPS[b.sp].L + 0.5, S.SHIPS[b.sp].L - 1.5)) + 0.9) continue; const sp = S.boatDeckSpot(b.sp, 0, lx, lz, b.furn); if (!sp || Math.hypot(sp[0] - lx, sp[1] - lz) > 2.4) continue; lx = sp[0]; lz = sp[1]; }
         else { if (c.vy > 0.5 || c.y > top + 0.16 || c.y < top - 0.3) continue; if (!S.boatDeckFree(b.sp, 0, lx, lz, 0.25, b.furn)) continue; }
         { const vx = c.vx, vz = c.vz; deckBoard(c, b, 0, lx, lz); c.vx = vx; c.vz = vz; c.shipAir = 0; } ev({ k: 'tp', id: c.id }); ev({ k: 'thud', x: r2(c.x), z: r2(c.z) }); } }
@@ -1085,7 +1085,7 @@ function start(opts = {}) {
     const D = c.deck, b = D && W.chars.get(D.id); if (!b || D.lvl !== 0 || c.state !== 'active' || c.sleep || c.sta < 6) return;
     c.spend(STA.jump); c.band = null; offDeckInAir(c, b, STA.jumpVel * (1 + ((c.mods && c.mods.jump) || 0)));
   }
-  function offDeckInAir(c, b, vy) { const vx = c.vx, vz = c.vz; leaveDeck(c, undefined, undefined, 0.01, true); c.vy = vy; c.vx = vx; c.vz = vz; c.onGround = false; c.shipAir = b.id; c.noBoardT = W.clock + 0.25; }
+  function offDeckInAir(c, b, vy) { const vx = c.vx, vz = c.vz; leaveDeck(c, undefined, undefined, 0.01, true); c.vy = vy; c.vx = vx; c.vz = vz; c.onGround = false; c.shipAir = b.id; c.noBoardT = W.clock + 0.25; c.noRail = b.id; c.noRailT = W.clock + 1.6; }
   /* boarding from outside: how far you are from the hull, and the deck spot nearest you */
   function hullDist(b, x, z) { const [lx, lz] = toLocal(b, x, z); if (lz > S.SHIPS[b.sp].L || lz < -S.SHIPS[b.sp].L) return Math.hypot(Math.max(0, Math.abs(lz) - S.SHIPS[b.sp].L), Math.max(0, Math.abs(lx) - (lz > 0 ? 0 : S.hullHalfOf(b.sp, -S.SHIPS[b.sp].L)))); return Math.max(0, Math.abs(lx) - S.hullHalfOf(b.sp, lz)); }
   /* the galleon's boarding ladders hang amidships, one each side: [distance to the nearer foot, which side] */
@@ -1533,7 +1533,11 @@ function start(opts = {}) {
     if (c.swallowedBy) return;
     if (cls === 'gather' && !c.mount && c.state === 'active' && (!c.deck || !useTargets(c).some(T => T.k === 'item' || T.k === 'fish'))) {   // patch a damaged boat of yours with a plank
       for (const b of charsNear(c.x, c.z, 12)) { if (!isBoat(b) || !b.alive || b.hp >= b.maxHp || (isGalleon(b) ? hullDist(b, c.x, c.z) > 1.8 && !(c.deck && c.deck.id === b.id) : Math.hypot(b.x - c.x, b.z - c.z) > b.rad + 1.8) || (b.owner && !sameSide(b.owner, c.name))) continue;
-        if (invCount(c, 'plank') < 1) { c.msg('You need a plank to patch the hull.', 'info', 'boat'); return; } invTake(c, 'plank', 1); c.youDirty = true; b.hp = Math.min(b.maxHp, b.hp + 45); ev({ k: 'thud', x: r2(b.x), z: r2(b.z) }); c.msg(`Hull patched: ${Math.round(b.hp / b.maxHp * 100)}%.`, 'good', 'boat'); return; } }
+        if (invCount(c, 'plank') < 1) { c.msg('You need a plank to patch the hull.', 'info', 'boat'); return; } invTake(c, 'plank', 1); c.youDirty = true; b.hp = Math.min(b.maxHp, b.hp + 45); ev({ k: 'thud', x: r2(b.x), z: r2(b.z) }); c.msg(`Hull patched: ${Math.round(b.hp / b.maxHp * 100)}%.`, 'good', 'boat'); return; }
+      /* a shove: standing beside a boat of your own side that nobody is steering, E pushes it a step away from you (to get it off the sand or clear of the dock) */
+      if (!c.deck && (c.shoveT || 0) < W.clock && !useTargets(c).some(T => T.k === 'item' || T.k === 'fish')) for (const b of charsNear(c.x, c.z, 16)) { if (!isBoat(b) || !b.alive || b.rider || (b.owner && !sameSide(b.owner, c.name))) continue; const dist = isGalleon(b) ? hullDist(b, c.x, c.z) : Math.hypot(b.x - c.x, b.z - c.z) - b.rad; if (dist > 1.3) continue;
+        let dx = b.x - c.x, dz = b.z - c.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; const step = 1.2, nx = b.x + dx * step, nz = b.z + dz * step; c.shoveT = W.clock + 0.7;
+        if (hullClear(b, nx, nz) || S.waterDepth(nx, nz) > S.waterDepth(b.x, b.z) + 0.02) { b.x = nx; b.z = nz; b.vx = b.vz = 0; if (b.ride) b.ride.spd = 0; c.spend(6); ev({ k: 'thud', x: r2(b.x), z: r2(b.z) }); c.msg('You shove the boat.', 'info', 'shove'); } else c.msg('It will not budge that way. Push from the other side.', 'info', 'shove'); return; } }
     if (c.mount) {
       if (cls === 'gather') return; const h = W.chars.get(c.mount);
       if (h && !h.wagon) { const w = wagonAt(h.x - Math.sin(h.yaw) * WG.horseBack, h.z - Math.cos(h.yaw) * WG.horseBack, 1.6); if (w && !w.puller) { if (w.owner && !sameSide(w.owner, c.name)) return c.msg(`That is ${w.owner}'s wagon.`, 'info'); hitch(w, h); return c.msg('Wagon hitched. Ride on to haul it. On foot, F at its tongue unhitches it.', 'good'); } }
@@ -1550,7 +1554,7 @@ function start(opts = {}) {
     if (T.k === 'door') { const st = T.o; if (st.owner && !st.town && !sameSide(st.owner, c.name)) return c.msg(`${st.owner}'s ${BUILDS[st.type].pal || BUILDS[st.type].shape === 'gate' ? 'gate' : 'door'} is barred. Only they, their party and their guild can open it; anyone else has to break it down.`, 'info', 'lock'); st.open = !st.open; ev({ k: 'struct', s: structOut(st) }); ev({ k: 'door', id: st.id, open: st.open ? 1 : 0 }); return; }
     if (T.k === 'bed') return sleepIn(c, T.o);
     if (T.k === 'sign') return signUse(c, T.o);
-    if (T.k === 'window') { const st = T.o; st.shut = !st.shut; ev({ k: 'struct', s: structOut(st) }); return; }
+    if (T.k === 'window') { const st = T.o; if (st.owner && !st.town && !sameSide(st.owner, c.name)) return c.msg(`${st.owner}'s shutters are latched. Only they, their party and their guild can work them.`, 'info', 'door'); st.shut = !st.shut; ev({ k: 'struct', s: structOut(st) }); return; }
     if (T.k === 'light') { const st = T.o; if (st.owner && !sameSide(st.owner, c.name) && !st.town) return c.msg(`That is ${st.owner}'s.`, 'info', 'light'); st.off = !st.off; ev({ k: 'struct', s: structOut(st) }); return; }
     if (T.k === 'ladder') return climbDown(c, T.o);
     if (T.k === 'dockup') return dockUpgrade(c, T.o);
@@ -2418,7 +2422,7 @@ function start(opts = {}) {
   function hostileTo(ai, t) {
     if (!t.alive || t === ai.c || hidden(t)) return false;
     if (ai.c.team === 'law' && (t.race === 'vampire' || t.wolf) && S.inTown(t.x, t.z, 8)) return true;
-    if (ai.c.team === 'undead') return t.team !== 'undead' && t.race !== 'undead' && !t.sp && t.state !== 'dead' && !(t.ai instanceof TownCivAI && t.ai.inside);
+    if (ai.c.team === 'undead') return t.team !== 'undead' && t.race !== 'undead' && !t.sp && t.state !== 'dead' && !(t.ai instanceof TownCivAI && t.ai.inside) && !(ai.c.zombie && (t.deck || (t.mount && isBoat(W.chars.get(t.mount)))));
     if (ai.c.team === 'law') return t.team === 'bandit' || t.team === 'undead' || t.flagT > 0 || (t.sp && SPECIES[t.sp].predator && !t.owner && Math.hypot(t.x - ai.c.x, t.z - ai.c.z) < 14);
     if (ai.c.team === 'bandit') return t.team !== 'bandit' && !t.sp;
     if (ai.c.team === 'merc') {
@@ -2604,6 +2608,16 @@ function start(opts = {}) {
     if (NAV.blocked && NAV.regions.length) for (let k = 0; k < 3 && NAV.regions.length; k++) navRegion(...NAV.regions.shift());
   }
   function blockedAt(x, z) { if (x > S.DUN.x) return !dunFree(x, z); const i = navIdx(x, z); return i < 0 || NAV.blocked[i] === 1; }
+  /* is there a wall, a closed door or a building between two points? (a blink may pass trees, rocks and streams, but not these) */
+  function wallCross(ax, az, bx, bz) {
+    const dx = bx - ax, dz = bz - az, d = Math.hypot(dx, dz), n = Math.ceil(d / 0.1), boxes = [], x0 = Math.min(ax, bx) - 0.5, x1 = Math.max(ax, bx) + 0.5, z0 = Math.min(az, bz) - 0.5, z1 = Math.max(az, bz) + 0.5, hit = b => b.x1 > x0 && b.x0 < x1 && b.z1 > z0 && b.z0 < z1;
+    if (ax > S.DUN.x) { for (let k = 1; k < n; k++) if (!dunFree(ax + dx * k / n, az + dz * k / n)) return true; return false; }
+    for (const b of TOWN.boxes) if (!b.high && hit(b)) boxes.push(b);
+    for (const st of W.structs.values()) { if (!st.built || !st.boxes || Math.abs(st.x - ax) > d + 14 || Math.abs(st.z - az) > d + 14) continue; for (const b of st.boxes) if (!b.high && b.kind !== 'floor' && b.kind !== 'bed' && !(b.door && st.open) && hit(b)) boxes.push(b); }
+    if (!boxes.length) return false;
+    for (let k = 1; k < n; k++) { const x = ax + dx * k / n, z = az + dz * k / n; for (const b of boxes) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) return true; }
+    return false;
+  }
   function losClear(ax, az, bx, bz) {
     const dx = bx - ax, dz = bz - az, d = Math.hypot(dx, dz); if (d < 0.5) return true;
     const n = Math.ceil(d / 0.25); for (let k = 1; k < n; k++) { const t = k / n; if (t * d < 0.35 || (1 - t) * d < 0.35) continue; if (blockedAt(ax + dx * t, az + dz * t)) return false; }
@@ -2986,6 +3000,7 @@ function start(opts = {}) {
   function stepZombies() {
     const zs = [...W.chars.values()].filter(c => c.zombie && c.alive && !c.dun);
     if (!isNight()) { for (const z of zs) { if (z.dun) continue; if (![...W.chars.values()].some(p => p.kind === 'player' && p.alive && Math.hypot(p.x - z.x, p.z - z.z) < 35)) { removeChar(z); continue; } z.hp -= 25; z.youDirty = true; ev({ k: 'zdust', x: r2(z.x), z: r2(z.z), burn: 1 }); if (z.hp <= 0) die(z, 'sun', 0, 0, 1); } return; }
+    if (!W.blood) return;   // the dead now rise only under a blood moon
     const bm = W.blood ? raidLv().k : 0; if (zs.filter(z => !z.raid).length >= Z.max * Math.max(1, Math.min(2, bm))) return;
     for (const p of W.chars.values()) {
       if (p.kind !== 'player' || !p.alive || p.state === 'dead' || p.x > S.DUN.x || Math.hypot(p.x - S.TC.x, p.z - S.TC.z) < Z.townR || S.settlementAt(p.x, p.z, 10) || Math.random() > Z.chance * (1 + bm) || fireNear(p.x, p.z, Z.fireSafe)) continue;
@@ -3701,7 +3716,7 @@ function start(opts = {}) {
 
   /* ---------------- networking ---------------- */
   /* a connected player's place, bag and health go into their profile (on leaving, and before every shutdown save) */
-  function stashProfile(cl) { const c = cl.joined && W.chars.get(cl.charId); if (c && c.alive && c.client) W.profiles[cl.name] = { inv: c.inv, equip: c.equip, eqx: c.eqx, carry: c.carry, x: c.x, z: c.z, deck: deckSave(c), hp: Math.min(c.hp, c.maxHp - (c.ringHp || 0)), fed: c.fed }; }
+  function stashProfile(cl) { const c = cl.joined && W.chars.get(cl.charId); if (c && c.alive && c.client) W.profiles[cl.name] = { inv: c.inv, equip: c.equip, eqx: c.eqx, carry: c.carry, x: c.x, z: c.z, deck: deckSave(c), hp: Math.min(c.hp, c.maxHp - (c.ringHp || 0)), fed: c.fed, blood: c.blood || undefined }; }
   function send(cl, obj) { if (cl.ws.readyState === 1) cl.ws.send(JSON.stringify(obj)); }
   function broadcastMsg(text, cls) { for (const cl of clients) send(cl, { t: 'msg', text, cls }); }
   function nearbyMsg(x, z, r, text, cls) { for (const cl of clients) { const c = W.chars.get(cl.charId); if (c && Math.hypot(c.x - x, c.z - z) < r) send(cl, { t: 'msg', text, cls }); } }
@@ -3740,7 +3755,7 @@ function start(opts = {}) {
   /* leave the world (or the body) and go back to the character list */
   function toSelect(cl) {
     const c = W.chars.get(cl.charId);
-    if (c && c.alive) { W.profiles[cl.name] = { inv: c.inv, equip: c.equip, eqx: c.eqx, carry: c.carry, x: c.x, z: c.z, deck: deckSave(c), hp: Math.min(c.hp, c.maxHp - (c.ringHp || 0)), fed: c.fed }; saveCompanions(cl.name); removeChar(c); }
+    if (c && c.alive) { W.profiles[cl.name] = { inv: c.inv, equip: c.equip, eqx: c.eqx, carry: c.carry, x: c.x, z: c.z, deck: deckSave(c), hp: Math.min(c.hp, c.maxHp - (c.ringHp || 0)), fed: c.fed, blood: c.blood || undefined }; saveCompanions(cl.name); removeChar(c); }
     else if (c) { c.client = null; c.kind = 'corpse'; }
     broadcastMsg(`${cl.name} left`, 'info'); socialLeft(cl.name); cl.joined = false; cl.charId = 0; cl.name = null; sendChars(cl);
   }
@@ -3839,7 +3854,7 @@ function start(opts = {}) {
       case 'second_wind': c.hp = Math.min(c.maxHp, c.hp + c.maxHp * 0.3 * healMul(c)); c.sta = STA.max; c.bleed = 0; break;
       case 'vanish': c.hideUntil = W.clock + A.dur; c.c.st = 'idle'; c.drawing = false; for (const o of W.chars.values()) if (o.ai && o.ai.target === c) o.ai.target = null; break;
       case 'blink': { let tx = c.aimX - c.x, tz = c.aimZ - c.z; let d = Math.hypot(tx, tz); if (d < 0.5) { tx = fx; tz = fz; d = 1; } tx /= d; tz /= d; d = Math.min(A.range, Math.max(d, 2));
-        let best = null; for (let k = d; k >= 1; k -= 0.5) { const x = c.x + tx * k, z = c.z + tz * k; if ((x <= S.DUN.x && !S.inWorld(x, z, 2)) || freeAt(x, z) === null || S.waterDepth(x, z) > S.SWIM_DEPTH) continue; best = { x, z }; break; }
+        let best = null; for (let k = d; k >= 1; k -= 0.5) { const x = c.x + tx * k, z = c.z + tz * k; if ((x <= S.DUN.x && !S.inWorld(x, z, 2)) || freeAt(x, z) === null || S.waterDepth(x, z) > S.SWIM_DEPTH || wallCross(c.x, c.z, x, z)) continue; best = { x, z }; break; }
         if (!best) { ok = false; c.msg('Nowhere to teleport there.', 'info', 'abil'); break; } ev({ k: 'abil', id: c.id, a: 'blinkout', x: r2(c.x), z: r2(c.z) }); c.x = best.x; c.z = best.z; c.vx = c.vz = 0; c.y = c.gy = S.terrainH(c.x, c.z); ev({ k: 'tp', id: c.id }); c.mana -= A.mana; c.manaDelay = MANA.delay; break; }
       case 'resolve': if (c.state === 'kd') { c.state = 'active'; c.stateT = 0; ev({ k: 'up', t: c.id }); } else if (c.state !== 'active') { ok = false; break; } c.bleed = 0; addFx(c, id, A.dur, A.mods); break;
       case 'orc_str': case 'orc_tough': addFx(c, id, A.dur, attrMods(A.attrs)); break;
@@ -4082,6 +4097,7 @@ function start(opts = {}) {
     if (prof && prof.equip && prof.equip.pack !== undefined) { const pk = prof.equip.pack; delete prof.equip.pack; if (pk) { const cape = prof.equip.back; prof.equip.back = pk; if (cape) { const k = prof.inv.findIndex(v => !v); if (k >= 0) prof.inv[k] = { id: cape, n: 1 }; else prof.inv.push({ id: cape, n: 1 }); } } }   // packs used to have a slot of their own: now they are worn on the back (a cape that was there goes into the inventory)
     if (prof) { const pn = Math.max(S.invSizeOf(prof.equip), prof.equip && prof.equip.back && S.PACKS[prof.equip.back] ? 0 : 0); c.inv = prof.inv.slice(0, pn); while (c.inv.length < pn) c.inv.push(null); Object.assign(c.equip, prof.equip); c.eqx = prof.eqx || {}; c.carry = prof.carry && prof.carry.type === 'log' ? prof.carry : null; if (prof.carry && prof.carry.type === 'branch') invAdd(c, 'branch', prof.carry.n); c.hp = Math.max(30, prof.hp || 130); if (prof.fed != null) c.fed = prof.fed; }
     c.prog = pg; c.race = pg.race; c.app = Object.assign({}, c.app, { race: pg.race }); c.fx = []; c.acd = {};
+    if (prof && prof.blood) c.blood = Math.min(BLOOD_MAX, prof.blood);   // a vampire's Blood stacks last until death, not until logout
     if (c.fed == null) c.fed = S.HUNGER.start; hungerStage(c); recalc(c);
     if (cl.race && cl.race !== pg.race) setTimeout(() => c.msg(`${cl.name} is a ${S.RACES[pg.race].name}. A name keeps the race it first played as.`, 'info'), 500);
     c.client = cl; c.admin = !!cl.admin; cl.charId = c.id; addChar(c); if (onDeck && W.chars.get(onDeck.id)) { { const sh = W.chars.get(onDeck.id); if (!S.boatDeckFree(sh.sp, onDeck.lvl, onDeck.lx, onDeck.lz, 0.3)) { const sp = S.boatDeckSpot(sh.sp, onDeck.lvl, 0, onDeck.lvl ? 0 : 1.8) || [0, 0]; onDeck.lx = sp[0]; onDeck.lz = sp[1]; } } deckBoard(c, W.chars.get(onDeck.id), onDeck.lvl, onDeck.lx, onDeck.lz); } applyRingHp(c); send(cl, youOut(c)); sendProg(c); if (prof && prof.companions) for (const cm of prof.companions) spawnCompanion(c, cm); return c;
@@ -4438,7 +4454,7 @@ function start(opts = {}) {
       else if (c.sp && SPECIES[c.sp] && SPECIES[c.sp].fly && c.alive) { c.swim = false; c.vy = 0; c.onGround = true; c.gy = Math.max(S.terrainH(c.x, c.z), S.WL) + SPECIES[c.sp].fly + Math.sin(W.clock * 2 + c.id) * 0.25; c.y += (c.gy - c.y) * Math.min(1, dt * 3); }
       else if (!c.climb && !c.mount) {
         // over deep water you only start swimming once you come down to the surface: a leap or jump carries across
-        const depth = S.waterDepth(c.x, c.z), wasSwim = c.swim, deep = depth > S.SWIM_DEPTH; c.swim = deep && c.alive && (wasSwim || c.state !== 'active' || c.y <= Math.max(S.terrainH(c.x, c.z), S.swimY(c.sp)) + 0.3);
+        const depth = S.waterDepth(c.x, c.z), wasSwim = c.swim, deep = depth > S.SWIM_DEPTH; c.swim = deep && c.alive && (wasSwim || c.state !== 'active' || c.y <= Math.max(S.terrainH(c.x, c.z), S.swimY(c.sp)) + 0.3) && !(c.kind === 'player' && c.y > S.WL + 0.12 && c.vy <= 0.01 && S.supportAt(c.x, c.z, c.y + 0.05, standCands(c.x, c.z)) > S.WL + 0.1);
         if (c.swim) { const top = S.swimY(c.sp);
           if (c.kind === 'player') { const can = c.alive && c.state === 'active'; let dv = can ? ((c.inp && c.inp.dv) || 0) : 1; if (S.DIVE.noDive[c.race] && dv < 0) dv = 0; c.dive = S.diveStep(c.dive || 0, dv, top - (S.terrainH(c.x, c.z) + 0.3), dt);
             for (const b of charsNear(c.x, c.z, 16)) { if (!isBoat(b) || !b.alive) continue; const [lx, lz] = toLocal(b, c.x, c.z), B = S.BOATS[b.sp]; if (Math.abs(lz) > B.len / 2 + 0.3) continue; const px = S.hullPush(b.sp, lx, lz, c.dive);
@@ -4544,7 +4560,7 @@ function start(opts = {}) {
     ws.on('close', () => {
       clients.delete(cl); if (cl.ws2) { try { cl.ws2.close(); } catch (e) { } cl.ws2 = null; } if (!cl.joined) return;
       const c = W.chars.get(cl.charId);
-      if (c && c.alive) { W.profiles[cl.name] = { inv: c.inv, equip: c.equip, eqx: c.eqx, carry: c.carry, x: c.x, z: c.z, deck: deckSave(c), hp: Math.min(c.hp, c.maxHp - (c.ringHp || 0)), fed: c.fed }; saveCompanions(cl.name); removeChar(c); }
+      if (c && c.alive) { W.profiles[cl.name] = { inv: c.inv, equip: c.equip, eqx: c.eqx, carry: c.carry, x: c.x, z: c.z, deck: deckSave(c), hp: Math.min(c.hp, c.maxHp - (c.ringHp || 0)), fed: c.fed, blood: c.blood || undefined }; saveCompanions(cl.name); removeChar(c); }
       else if (c) c.client = null;
       broadcastMsg(`${cl.name} left`, 'info'); log(`${cl.name} left`); socialLeft(cl.name);
     });
@@ -4557,7 +4573,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); running = false; clearTimeout(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { try { gcObs && gcObs.disconnect(); loopMon && loopMon.disable(); } catch (e) { } running = false; clearTimeout(loop); for (const cl of clients) { try { stashProfile(cl); if (cl.joined) saveCompanions(cl.name); } catch (e) { } } save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { hurt, stepWildlife, sleepIn, wake, shipFurniture, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
+  return { stop, port, world: W, save, _debug: { hurt, stepWildlife, sleepIn, wake, shipFurniture, wallCross, hostileTo, TOWN, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 
 module.exports = { start, VERSION };

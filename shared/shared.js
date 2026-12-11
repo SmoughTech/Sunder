@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 84;
+  const PROTOCOL = 85;
   const INV_SIZE = 24;
   /* packs: worn in the pack slot, each adds places to your inventory */
   const PACKS = { satchel: 8, backpack: 16, explorer_pack: 24 };
@@ -705,10 +705,10 @@
     { id: 'obsidian_dagger', name: 'Obsidian Dagger', needs: { obsidian: 3, branch: 1, fiber: 2 }, desc: 'Volcanic glass: the sharpest edge there is.' });
   const STATIONS = { mill: { name: 'Sawmill', build: 'sawmill' }, saw: { name: 'Sawhorse', build: 'sawhorse' }, table: { name: 'Crafting Table', build: 'crafting_table' }, fire: { name: 'lit Campfire', build: 'campfire' }, anvil: { name: 'Anvil', build: 'anvil' } };
   const BUILDS = {
-    campfire: { name: 'Campfire', needs: { branch: 6, stone: 4 }, r: 0.6, h: 0.35, desc: 'Burns branches and logs. Cooks food and lights the night.' },
-    sawhorse: { name: 'Sawhorse', needs: { log: 1, branch: 4, fiber: 2 }, r: 0.7, h: 0.9, desc: 'Lay a carried log on it (F), then stand at it and saw (F) to cut it into four planks. Settlers who craft will saw for you.' },
-    sawmill: { name: 'Sawmill', needs: { log: 4, plank: 6, iron_bar: 2 }, r: 1.0, h: 1.3, desc: 'A treadle saw with an iron blade. Cuts planks into sticks (Sticks ×4 in the crafting menu, standing next to it).' },
-    crafting_table: { name: 'Crafting Table', needs: { log: 2, branch: 4, fiber: 2 }, r: 0.75, h: 0.85, desc: 'Unlocks clothing and other table recipes.' },
+    campfire: { name: 'Campfire', needs: { branch: 6, stone: 4 }, r: 0.45, h: 0.35, desc: 'Burns branches and logs. Cooks food and lights the night.' },
+    sawhorse: { name: 'Sawhorse', needs: { log: 1, branch: 4, fiber: 2 }, r: 0.55, h: 0.9, desc: 'Lay a carried log on it (F), then stand at it and saw (F) to cut it into four planks. Settlers who craft will saw for you.' },
+    sawmill: { name: 'Sawmill', needs: { log: 4, plank: 6, iron_bar: 2 }, r: 0.8, h: 1.3, desc: 'A treadle saw with an iron blade. Cuts planks into sticks (Sticks ×4 in the crafting menu, standing next to it).' },
+    crafting_table: { name: 'Crafting Table', needs: { log: 2, branch: 4, fiber: 2 }, r: 0.55, h: 0.85, desc: 'Unlocks clothing and other table recipes.' },
     bed: { name: 'Bed', needs: { plank: 4, fiber: 8, log: 1 }, r: 0.7, h: 0.5, desc: 'F to sleep: heals you and sets where you wake up after dying. Settlers move in for a bed in a bedroom of their own: a small house of their own: at least 2×2 floor squares, four walls with a door, a roof over every square, one bed and a piece of furniture.' },
     // furniture: a settler's bedroom needs at least one piece
     torch_pole: { name: 'Torch Pole', needs: { branch: 3, fiber: 2 }, r: 0.2, h: 2.3, desc: 'A pitch torch on a post. F lights or puts it out.' },
@@ -760,7 +760,7 @@
     house_roof: { name: 'Roof', needs: {}, r: 2.4, h: 1.6, piece: 'hroof', shape: 'hroof', hidden: true, desc: 'The roof of a ready-made house.' },
     settle_sign: { name: 'Settlement Sign', needs: { plank: 2, branch: 1 }, r: 0.2, h: 1.3, desc: 'A sign by a house door. F turns it between Open for settlement and Closed: a settler only moves into the bedroom next to an open sign. Shows what the house still needs.' },
     town_banner: { name: 'Settlement Banner', needs: { plank: 2, branch: 4, fiber: 6 }, r: 0.35, h: 3.2, desc: 'Founds your settlement. Settlers move in when there are free bedrooms within 30 m of it (each a small house of its own: at least 2×2 floor squares, four walls with a door, a roof over every square, one bed and a piece of furniture). One per player.' },
-    smoke_rack: { name: 'Smoke Rack', needs: { branch: 6, fiber: 4 }, r: 0.6, h: 1.4, desc: 'Smokes meat and mushrooms slowly. Needs a lit campfire within 2.5 m.' },
+    smoke_rack: { name: 'Smoke Rack', needs: { branch: 6, fiber: 4 }, r: 0.45, h: 1.4, desc: 'Smokes meat and mushrooms slowly. Needs a lit campfire within 2.5 m.' },
     stick_barrel: { name: 'Barrel of Sticks', needs: { plank: 4, fiber: 2 }, r: 0.4, h: 1.0, store: { only: ['branch'], cap: 80 }, desc: 'Holds up to 80 branches.' },
     log_pallet: { name: 'Log Pallet', needs: { plank: 4, branch: 4 }, r: 0.95, h: 0.4, store: { only: ['log'], cap: 12 }, desc: 'Stack up to 12 logs. F with a log in your arms puts it down here.' },
     rock_box: { name: 'Box of Rocks', needs: { plank: 5 }, r: 0.5, h: 0.6, store: { only: ['stone', 'clay', 'flint', 'coal', 'obsidian'].concat(Object.values(ORES).filter(o => o.bar).map(o => o.item)), cap: 100 }, desc: 'Holds stone, clay, ore, coal, flint and obsidian.' },
@@ -772,9 +772,9 @@
     chest: { name: 'Chest', needs: { plank: 6, iron_bar: 1 }, r: 0.5, h: 0.6, furn: true, store: { stacks: 24, perm: true }, desc: 'Holds 24 stacks of anything. You choose who may open it: only you, your party, your guild, or anyone.' },
     stockpile: { name: 'Stockpile', store: { cap: 400 }, needs: { plank: 4, log: 1 }, r: 0.7, h: 0.7, desc: 'Settlers bring what they gather and harvest here. F takes everything that fits in your bags.' },
     farm_plot: { name: 'Farm Plot', needs: {}, r: 0.6, h: 0.05, piece: 'plot', shape: 'plot', instant: true, tool: 'hoe', desc: 'Till a 1.2 m square of soil with a hoe. Then plant seeds in it with F.' },
-    brick_kiln: { name: 'Brick Kiln', needs: { clay: 10, stone: 8 }, r: 0.85, h: 1.5, desc: 'Fires bricks and roof tiles. Burns branches and logs.' },
-    furnace: { name: 'Furnace', needs: { brick: 12, clay: 4, stone: 4 }, r: 0.8, h: 1.7, desc: 'Smelts iron ore into iron bars. Burns branches and logs.' },
-    anvil: { name: 'Anvil', needs: { copper_bar: 3, log: 1 }, r: 0.55, h: 0.8, desc: 'Forge iron tools, weapons and armor here.' },
+    brick_kiln: { name: 'Brick Kiln', needs: { clay: 10, stone: 8 }, r: 0.65, h: 1.5, desc: 'Fires bricks and roof tiles. Burns branches and logs.' },
+    furnace: { name: 'Furnace', needs: { brick: 12, clay: 4, stone: 4 }, r: 0.6, h: 1.7, desc: 'Smelts iron ore into iron bars. Burns branches and logs.' },
+    anvil: { name: 'Anvil', needs: { copper_bar: 3, log: 1 }, r: 0.42, h: 0.8, desc: 'Forge iron tools, weapons and armor here.' },
     brick_floor: { name: 'Brick Floor', needs: { brick: 8 }, r: 1.2, h: 0.22, piece: 'cell', shape: 'floor', mat: 'brick', desc: 'Laid brick paving. 2.4 m square, snaps to the grid.' },
     brick_wall: { name: 'Brick Wall', needs: { brick: 14 }, r: 1.2, h: 2.6, piece: 'edge', shape: 'wall', mat: 'brick', desc: 'A solid brick wall.' },
     brick_window: { name: 'Brick Wall, Window', needs: { brick: 10, plank: 2 }, r: 1.2, h: 2.6, piece: 'edge', shape: 'window', mat: 'brick', desc: 'A brick wall with a shuttered window.' },
@@ -1264,6 +1264,7 @@
         if (xf) { dx = x < o.x0 ? 1 : -1; dz = 0; depth = o.x1 - o.x0; latC = [o.z0, o.z1]; } else { dx = 0; dz = z < o.z0 ? 1 : -1; depth = o.z1 - o.z0; latC = [o.x0, o.x1]; }
       } else {
         if (!o.standR) continue; mode = 'top'; top = o.top; const cx = o.x - x, cz = o.z - z, cd = Math.hypot(cx, cz) || 1e-4;
+        { let walled = false; for (const w of cands) { if (w.x0 === undefined || w.high || climbMode(w)) continue; for (let k = 1; k < 8 && !walled; k++) { const px = x + cx * k / 8, pz = z + cz * k / 8; if (px > w.x0 && px < w.x1 && pz > w.z0 && pz < w.z1) walled = true; } if (walled) break; } if (walled) continue; }   // not a bed or a table on the far side of a wall: that was a way in through any house wall
         d = cd - o.r; if (d > CLIMB.reach) continue; dx = cx / cd; dz = cz / cd; ex = o.x - dx * o.r; ez = o.z - dz * o.r; depth = o.r * 2;
       }
       if (o.inN && dx * o.inN[0] + dz * o.inN[1] > 0) continue;   // a tall palisade can only be climbed from its inside
@@ -1890,6 +1891,7 @@
   }
   /* ---------------- races and abilities ---------------- */
   Object.assign(MOD_TEXT, { evade: ['chance to evade hits', '%'], regen: ['health per second', ''], jump: ['jump height', '%'], weak: ['less damage dealt', '%'] });
+  for (const id in CARDS) CARDS[id].desc = describeMods(CARDS[id].mods);   // again, now that every effect has its wording (Slippery had none)
   const RACES = {
     human: { name: 'Human', attrs: { str: 5, con: 5, dex: 5, int: 5, wis: 5, chr: 5 }, mods: { xp: 0.1 }, scale: 1, abil: ['resolve', 'rally'], desc: 'Adaptable and quick to learn. +10% XP.' },
     elf: { name: 'Elf', attrs: { str: 4, con: 4, dex: 7, int: 5, wis: 5, chr: 5 }, mods: { draw: 0.1, speed: 0.03 }, scale: 1.06, ears: 'long', skins: [0xf3dcc8, 0xe8d0b4, 0xd9bc98, 0xc8b49c], abil: ['elf_focus', 'fey_step'], desc: 'Graceful archers with sharp eyes.' },

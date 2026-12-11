@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 85;
+  const PROTOCOL = 86;
   const INV_SIZE = 24;
   /* packs: worn in the pack slot, each adds places to your inventory */
   const PACKS = { satchel: 8, backpack: 16, explorer_pack: 24 };
@@ -2011,7 +2011,7 @@
     meteor: { name: 'Meteor', cd: 40, mana: 50, fx: 'ring', r: 3.5, t: 1.3, dmg: 70, fire: 1, kd: 1, ico: '☄', desc: 'Call a meteor down on your cursor: huge damage, fire and knockdown in 3.5 m.' },
     haste: { name: 'Haste', cd: 90, mana: 40, fx: 'buff', allies: 10, dur: 10, mods: { cdr: 0.3, speed: 0.1 }, ico: '⏳', desc: 'You and allies within 10 m cast 30% faster and move 10% faster for 10 s.' },
     // rogue
-    flurry: { name: 'Flurry', cd: 7, fx: 'strike', n: 3, dmg: 9, gap: 0.12, ico: '✦', desc: 'Three lightning-quick cuts on whoever is in front of you.' },
+    flurry: { name: 'Flurry', cd: 7, fx: 'strike', n: 3, dmg: 12, wdmg: 0.6, kind: 'pierce', gap: 0.12, ico: '✦', desc: 'Three lightning-quick stabs on whoever is in front of you, each for 60% of your weapon\'s damage (at least 12). They find the gaps in armor.' },
     shadowstep: { name: 'Shadowstep', cd: 12, fx: 'tp', range: 7, ico: '👣', desc: 'Step through the shadows up to 7 m toward your cursor.' },
     poison_blade: { name: 'Poisoned Blade', cd: 35, fx: 'buff', dur: 12, mods: { melee: 0.15, exec: 0.25 }, ico: '🧪', desc: '+15% melee damage and much deadlier blows on the wounded for 12 s.' },
     smoke_bomb: { name: 'Smoke Bomb', cd: 30, fx: 'nova', r: 4, dmg: 0, weak: 0.3, wdur: 5, hide: 2, ico: '💨', desc: 'Enemies within 4 m deal 30% less damage for 5 s, and you vanish for 2 s.' },

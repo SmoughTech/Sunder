@@ -38,15 +38,8 @@ const SKINS = [0xf1c9a5, 0xe0ac69, 0xc68642, 0x8d5524, 0xffdbac, 0x6b4226, 0xd9a
 const HAIRS = [0x2b1d14, 0x4a3020, 0x8a6a3a, 0xd9c27a, 0x111111, 0x8b3a1a, 0x9a9a9a];
 const NPC_NAMES = ['Aldric', 'Brenna', 'Cedric', 'Daria', 'Edwin', 'Freya', 'Gareth', 'Hilda', 'Ivo', 'Jorah', 'Kara', 'Leof', 'Mira', 'Osric', 'Petra', 'Rolf', 'Sela', 'Tobin', 'Ulla', 'Wynn'];
 const TUNICS = Object.keys(ITEMS).filter(k => k.startsWith('tunic_'));
-const HW_GEAR = [
-  { main: ['club', 'axe', 'stone_axe'], chest: 'jerkin', legs: 'pants_leather', feet: 'boots', hp: 110, skill: 0.45 },
-  { main: ['axe', 'sword', 'club'], chest: 'jerkin', legs: 'pants_leather', feet: 'boots', head: 'cap_leather', hp: 140, skill: 0.55 },
-  { main: ['sword', 'mace', 'axe'], off: 'shield_round', chest: 'chainmail', legs: 'trousers_dark', feet: 'boots', head: 'cap_leather', hp: 180, skill: 0.62 },
-  { main: ['sword', 'mace'], off: 'shield_round', chest: 'chainmail', legs: 'trousers_dark', feet: 'boots', head: 'helm_kettle', back: 'cape_blue', hp: 230, skill: 0.7 }
-];
-let HW_LV = 0;
 const PRESETS = {
-  warden: () => { const g = HW_GEAR[HW_LV] || HW_GEAR[0]; return { hp: g.hp, team: 'warden', race: 'human', equip: { main: pick(g.main), off: g.off || null, chest: g.chest, legs: g.legs, feet: g.feet, head: g.head || null, back: g.back || null }, skill: g.skill, windup: 0.62, aggr: 1 }; },
+  warden: () => ({ hp: 100, team: 'warden', race: 'human', equip: { main: null, off: null, chest: null, legs: null, feet: null, head: null, back: null }, skill: 0.5, windup: 0.62, aggr: 1 }),
   civ: () => ({ hp: 60, equip: {}, team: 'civ' }),
   guard: () => ({ hp: 120, team: 'law', equip: { main: 'arbalest', off: null, chest: 'chainmail', head: 'helm_kettle', legs: 'trousers_dark', feet: 'boots', back: 'cape_blue' }, skill: 0.6, windup: 0.6 }),
   bandit: () => ({ hp: 90, team: 'bandit', equip: { main: pick(['club', 'axe', 'dagger', 'stone_axe', 'wood_spear']), chest: 'jerkin', legs: 'pants_leather', head: Math.random() < 0.5 ? 'hood' : null }, skill: 0.4, windup: 0.68, aggr: 1.4 }),
@@ -196,15 +189,17 @@ function start(opts = {}) {
      over the next second or so of ticks, then everything that must be exactly right (people, buildings, bags, cities) in one go, and the file is written in the background. */
   let saveJob = null;
   function saveBegin() { if (!savePath || saving || saveJob) return; saveJob = { secs: [['trees', [...W.trees.values()]], ['rocks', [...W.rocks.values()]], ['plants', [...W.plants.values()]], ['items', [...W.items.values()].filter(i => i.type !== 'bag')]], si: 0, i: 0, buf: [], parts: [] }; }
+  let saveSeq = 0;
   function saveStep() {
     const J = saveJob; if (!J) return; const t0 = now_();
     while (J.si < J.secs.length && now_() - t0 < 3) { const [k, arr] = J.secs[J.si], sl = arr.slice(J.i, J.i + 1200); J.i += 1200; if (sl.length) { const q = JSON.stringify(sl.map(SV[k])); if (q.length > 2) J.buf.push(q.slice(1, -1)); } if (J.i >= arr.length) { J.parts.push([k, J.buf]); J.buf = []; J.si++; J.i = 0; } }
     if (J.si < J.secs.length) return; saveJob = null;
     try { const rest = saveData(true), bags = JSON.stringify(rest.items); delete rest.items; if (bags.length > 2) J.parts.find(q => q[0] === 'items')[1].push(bags.slice(1, -1));
-      fs.mkdirSync(path.dirname(savePath), { recursive: true }); saving = true; const ws = fs.createWriteStream(savePath + '.tmp'); let failed = false;
+      fs.mkdirSync(path.dirname(savePath), { recursive: true }); saving = true; const ws = fs.createWriteStream(savePath + '.tmp'), seq0 = saveSeq; let failed = false;
       ws.on('error', err => { failed = true; saving = false; log('save failed:', err.message); });
       ws.write(JSON.stringify(rest).slice(0, -1)); for (const [k, b] of J.parts) { ws.write(`,"${k}":[`); b.forEach((q, n) => ws.write(n ? ',' + q : q)); ws.write(']'); }
-      ws.end('}', () => { if (failed) return; fs.rename(savePath + '.tmp', savePath, e2 => { saving = false; if (e2) log('save failed:', e2.message); }); });
+      ws.end('}', () => { if (failed) return; if (seq0 !== saveSeq) { saving = false; fs.unlink(savePath + '.tmp', () => { }); return; }   // a full save was written while this one was still going out (a shutdown): the newer file stands
+        fs.rename(savePath + '.tmp', savePath, e2 => { saving = false; if (e2) log('save failed:', e2.message); }); });
     } catch (e) { saving = false; log('save failed:', e.message); }
   }
   function saveData(light) {
@@ -221,6 +216,7 @@ function start(opts = {}) {
   }
   function save(bg) {
     if (!savePath || (bg && saving)) return;
+    saveSeq++;
     try {
       const data = saveData(false); saveJob = null;
       fs.mkdirSync(path.dirname(savePath), { recursive: true });
@@ -243,7 +239,7 @@ function start(opts = {}) {
         freshWorld((Math.random() * 1e9) | 0); return true;
       }
       S.setTerrain(S.genTerrain(d.seed)); syncIsleFort(); terrainNav = null;
-      W.hw = d.hw || null; if (W.hw) { W.hw.ids = []; W.hw.raid = null; }
+      W.hw = d.hw || null; if (W.hw) { const H = W.hw; H.ids = []; H.raid = null; H.backAt = 0; H.raidAt = 600; H.foes = {}; if (H.dead) H.again = 60; for (const k in H.mem || {}) H.mem[k].id = 0; }
       W.seed = d.seed; W.seaV = d.seaV || 0; W.faeV = d.faeV || 0; W.westV = d.westV || 0; W.massV = d.massV || 0; W.nightN = d.nightN || 0; W.seasonOff = d.seasonOff || 0; W.time = d.time; W.dayLen = d.dayLen || 1200; W.nextId = d.nextId; W.rockGoal = d.rockGoal || 0; W.profiles = d.profiles || {}; W.progress = d.progress || {}; W.accounts = d.accounts || {}; W.guilds = d.guilds || {}; GOF = null;
       for (const t of d.trees) { if (t.grow) { t.grow.t0 = W.clock - (t.grow.dur - t.grow.left); delete t.grow.left; } addTree(t); if (t.grow) GROWING.add(t); } for (const r of d.rocks) addRock(r);
       for (const i of d.items) { const it = spawnItem(i.type, i.x, i.y, i.z, 0, 0, 0, i.id, true, true); it.ry = i.ry || 0; if (i.wood) it.wood = i.wood; if (i.ttl) it.exp = W.clock + i.ttl; if (i.wreck) { it.wreck = i.wreck; it.label = i.label; it.y = i.y; } if (i.tre) { it.tre = i.tre; it.chest = true; it.label = i.label; } if (i.ex) it.ex = i.ex; if (i.inv) { it.inv = i.inv; it.owner = i.owner; it.ownerName = i.ownerName; it.ownerFlagged = i.ownerFlagged; } if (i.type === 'bag') { it.life = BAG_LIFE; it.born = W.clock - (BAG_LIFE - Math.min(BAG_LIFE, i.left || BAG_LIFE)); if (it.tre) it.life = 1e9; } }
@@ -1872,7 +1868,7 @@ function start(opts = {}) {
   function nearStruct(c, r, fn) { let best = null, bd = r; for (const st of W.structs.values()) { if (fn && !fn(st)) continue; const d = Math.hypot(st.x - c.x, st.z - c.z) - st.r; if (d < bd) { bd = d; best = st; } } return best; }
   function deposit(c, st) {
     const B = BUILDS[st.type]; let gave = false;
-    if (st.type === 'claim_tower') { if (st.builder && st.builder !== c.name && !sameSide(st.builder, c.name) && W.clock - (st.lastDep || 0) < 1800) { c.msg(`${st.builder} is rebuilding this watchtower.`, 'info', 'site'); return true; } }
+    const who = c.team === 'warden' ? HW : c.name; if (st.type === 'claim_tower') { if (st.builder && st.builder !== who && !sameSide(st.builder, who) && W.clock - (st.lastDep || 0) < 1800) { c.msg(`${st.builder} is rebuilding this watchtower.`, 'info', 'site'); return true; } }
     if (st.type === 'guard_post' && !fortSide(st.fort, c.name)) { const T = W.forts[st.fort] || {}; c.msg(T.owner ? `Only ${T.owner} and their party can rebuild these guard posts.` : 'The mercenaries rebuild their own guard posts. Capture the fort first.', 'info', 'site'); return true; }
     for (const k in B.needs) {
       const need = B.needs[k] - (st.have[k] || 0); if (need <= 0) continue;
@@ -1881,7 +1877,7 @@ function start(opts = {}) {
       } else { const n = Math.min(need, invCount(c, k)); if (n > 0) { invTake(c, k, n); st.have[k] = (st.have[k] || 0) + n; gave = true; } }
     }
     if (!gave) { const miss = Object.keys(B.needs).filter(k => (st.have[k] || 0) < B.needs[k]).map(k => `${B.needs[k] - (st.have[k] || 0)} ${k}`).join(', '); c.msg(`${B.name} still needs ${miss}.`, 'info', 'site'); return true; }
-    c.youDirty = true; if (st.type === 'claim_tower') { if (!st.builder || (st.builder !== c.name && !sameSide(st.builder, c.name))) st.builder = c.name; st.lastDep = W.clock; }
+    c.youDirty = true; if (st.type === 'claim_tower') { if (!st.builder || (st.builder !== who && !sameSide(st.builder, who))) st.builder = who; st.lastDep = W.clock; }
     if (Object.keys(B.needs).every(k => (st.have[k] || 0) >= B.needs[k])) { if (st.type === 'claim_tower') towerClaimed(st, c); st.built = true; gainXp(c, XPL.act.build, 'build'); navDirty(st.x, st.z, 4); if (B.prefab) { expandPrefab(st, c); return true; } if (B.boat) { launchBoat(st, c); return true; } if (isPiece(st)) addPieceBoxes(st); c.msg(`${B.name} built!`, 'good'); ev({ k: 'built', id: st.id }); if (st.type === 'guard_post') { st.hp = null; broadcastMsg(`${c.name} rebuilt one of ${FORT[st.fort].name}'s guard posts.`, 'info'); setTimeout(() => fortSync(st.fort), 0); } }
     ev({ k: 'struct', s: structOut(st) }); return true;
   }
@@ -2533,7 +2529,7 @@ function start(opts = {}) {
         this.re = 0.6; let best = null, bd = this.range || (c.team === 'law' ? 20 : 15);
         for (const t of charsNear(c.x, c.z, bd)) { if (!hostileTo(this, t)) continue; const d = Math.hypot(t.x - c.x, t.z - c.z); if (d < bd) { bd = d; best = t; } }
         if (this.target && this.target.alive && W.chars.has(this.target.id) && hostileTo(this, this.target) && Math.hypot(this.target.x - c.x, this.target.z - c.z) < 30) best = best || this.target;
-        this.target = best;
+        this.target = best; if (best && c.carry && c.team === 'warden') hwDropLogs(c);
       }
       const t = this.target;
       if (!t && (this.post || this.route)) {
@@ -2541,7 +2537,7 @@ function start(opts = {}) {
         let gx, gz; if (this.route) { const w = this.route[this.wp]; gx = w[0]; gz = w[1]; if (Math.hypot(gx - c.x, gz - c.z) < 0.8) { this.wp = (this.wp + 1) % this.route.length; } }
         else { gx = this.post[0]; gz = this.post[1]; }
         const dx = gx - c.x, dz = gz - c.z, d = Math.hypot(dx, dz);
-        if (c.team === 'warden' && !c.hwRaid && hwGlance(c, this, dt)) return;
+        if (c.team === 'warden' && !c.hwRaid && (hwGlance(c, this, dt) || hwWork(c, this, dt))) return;
         if (d > 0.5) { pathSteer(c, this, gx, gz, this.route ? 1.4 : c.hwRaid ? 3.0 : 2.2); c.faceYaw = Math.atan2(c.dx, c.dz); } else { c.dx = c.dz = 0; if (this.post) c.faceYaw = this.post[2]; }
         return;
       }
@@ -2623,7 +2619,7 @@ function start(opts = {}) {
       if (o.ob === 'tree') { if (W.trees.has(o.id)) navMarkCircle(o.x, o.z, o.r + 0.32); }
       else if (o.ob === 'rock') { if (W.rocks.has(o.id)) navMarkCircle(o.x, o.z, o.s * 0.85 + 0.32); }
       else if (o.ob === 'struct') { if (W.structs.has(o.id) && o.built && !o.boxes) navMarkCircle(o.x, o.z, o.r + 0.3); }
-      else if (o.ob === 'box') { if (o.high) return; if (o.sid) { const st = W.structs.get(o.sid); if (!st || !st.built || !st.boxes || !st.boxes.includes(o) || o.door || o.kind === 'floor' || o.kind === 'bed') return; } navMarkBox(o, 0.3); } });
+      else if (o.ob === 'box') { if (o.high) return; if (o.sid) { const st = W.structs.get(o.sid); if (!st || !st.built || !st.boxes || !st.boxes.includes(o) || o.door || o.kind === 'floor' || (o.kind === 'bed' && st.owner !== HW)) return; } navMarkBox(o, o.kind === 'bed' ? 0.05 : 0.3); } });   // the Hearthwardens walk round their beds: their camp is too crowded to blunder through them
   }
   function navMaybeRebuild() {
     if (NAV.dirty && W.clock - NAV.lastBuild > 2) { navBuild(); NAV.regions.length = 0; return; }
@@ -3596,7 +3592,6 @@ function start(opts = {}) {
      only those who strike them or their walls (and they remember it). Grown to full strength, they send war parties out to hunt people and break doors,
      and only ever against players who are online. Bring their tower down and they scatter, to found a new camp elsewhere later. */
   const HW = 'Hearthwardens';
-  const HW_STAGE = [{ t: 0, n: 3 }, { t: 1500, n: 4 }, { t: 5400, n: 6 }, { t: 12600, n: 8 }];   // seconds of camp age at which each stage begins, and its headcount
   const HW_NAMES = ['Aldric', 'Brenna', 'Corwin', 'Dagny', 'Edda', 'Faramund', 'Gisela', 'Hroth', 'Isolde', 'Joss', 'Kettil', 'Liesel', 'Maren', 'Osric'];
   const hwRng = n => { let a = ((W.seed | 0) ^ 0x48573 ^ (n * 2654435761)) >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
   const hwFoe = nm => !!(W.hw && W.hw.foes && W.hw.foes[nm] > W.clock);
@@ -3616,78 +3611,229 @@ function start(opts = {}) {
     const th = S.hexOf(S.TC.x, S.TC.z), cand = [];
     for (const h of W.hexes) { if (!h.tower || h.main || h.sea || h.camp) continue; const dq = h.q - th[0], dr = h.r - th[1], d = (Math.abs(dq) + Math.abs(dr) + Math.abs(dq + dr)) / 2; if (d < 3 || d > 5) continue;
       const st = W.structs.get(h.towerId); if (!st || st.built || st.builder || st.owner) continue; if (S.waterDepth(st.x, st.z) > 0 || S.slopeAt(st.x, st.z) > 0.5 || navIdx(st.x, st.z + 30) < 0 || navIdx(st.x, st.z - 30) < 0) continue;   // on ground their kind can find their way about
-      let busy = false; for (const o of W.structs.values()) if (o !== st && o.owner && Math.abs(o.x - st.x) < 45 && Math.abs(o.z - st.z) < 45) { busy = true; break; } if (!busy) cand.push(h); }
+      let busy = false; for (const o of W.structs.values()) if (o !== st && o.owner && Math.abs(o.x - st.x) < 45 && Math.abs(o.z - st.z) < 45) { busy = true; break; } if (busy) continue;
+      let rough = 0, wet = 0; for (const rr of [5, 9, 14, 20, 27]) for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6 + rr, px = st.x + Math.cos(a) * rr, pz = st.z + Math.sin(a) * rr; if (S.slopeAt(px, pz) > 0.6) rough++; if (S.waterDepth(px, pz) > 0) wet++; } if (rough > 5 || wet > 3) continue;   // level ground they can carry loads across
+      let ways = 0; for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.4; if (findPath(st.x + Math.cos(a) * 26, st.z + Math.sin(a) * 26, st.x + Math.cos(a) * 3, st.z + Math.sin(a) * 3)) ways++; } if (ways < 3) continue;
+      cand.push(h); }
     if (!cand.length) return null; cand.sort((a, b) => a.key < b.key ? -1 : 1); return cand[Math.floor(hwRng((W.hw && W.hw.n) || 0)() * cand.length)];
   }
-  function hwPut(type, dx, dz, rot) {
-    const H = W.hw; for (let k = 0; k < 10; k++) { const a = k * 2.4, x = H.x + dx + (k ? Math.cos(a) * 0.7 * Math.ceil(k / 3) : 0), z = H.z + dz + (k ? Math.sin(a) * 0.7 * Math.ceil(k / 3) : 0); if (type !== 'palisade_ring' && freeAt(x, z) === null) continue; if (S.waterDepth(x, z) > 0) continue;
-      const st = addStruct({ type, x, z, rot: rot || 0, y: S.terrainH(x, z), built: true, owner: HW, have: {}, fuel: type === 'campfire' ? 1e9 : 0, perm: type === 'chest' ? 'guild' : undefined }); if (!st) return null; if (type === 'palisade_ring') st.open = true;   // their gate stands open: they come and go, and so may you
-      H.built.push(st.id); navDirty(st.x, st.z, type === 'palisade_ring' ? 12 : 3); ev({ k: 'struct', s: structOut(st) }); return st; }
+  /* ---- the Hearthwardens live by their own hands. They come with nothing: every tool, wall and shirt they have is gathered and
+     made the way a player makes it. Branches and stones are picked up off the ground, trees are felled with a swung axe and cut
+     into logs, logs are carried two at a time, planks are sawn at their own sawhorse, and a building stands only once everything
+     it costs has been carried to it. What they have gathered lies in their stockpile. ---- */
+  const HW_R = 90, HW_MAX = 8, HW_BAD = new Map();
+  const HW_RING_N = 22, HW_RING_R = 1.2 / Math.sin(Math.PI / HW_RING_N);   // their palisade: a ring of 2.4 m walls about 8.4 m out, one left out for the gateway
+  const HW_PLAN = [['claim_tower'], ['campfire', 3.4, 2.4], ['sawhorse', -1.4, 5.2], ['bed', -3.6, 3.0, 0.6], ['bed', -4.8, 0.4, 1.2], ['bed', -3.6, -2.6, 1.9], ['stockpile', 1.0, -5.0], ['crafting_table', 4.8, -0.8], ['bed', -5.8, -1.6, 1.5], ['bed', -1.6, -5.8, 2.4], ['bed', 0.8, 6.2, 3.0]]
+    .concat(Array.from({ length: HW_RING_N - 1 }, (_, k) => ['palisade_wall', 'ring', k + 1])).concat([['lookout', 5.6, -4.4], ['bed', 3.0, 5.6, 0.3], ['bed', 5.8, 2.6, 0.8]]);
+  const HW_CAP = { log: 2, plank: 4 }, HW_WEAR = [['feet', 'fiber_wraps'], ['legs', 'fiber_pants'], ['chest', 'fiber_shirt']], HW_KEEP = { branch: 16, fiber: 16, stone: 10, log: 4 };
+  const hwToolOf = c => c.hw % 3 === 0 ? 'stone_pick' : 'stone_axe';
+  const hwMembers = () => (W.hw.ids || []).map(id => W.chars.get(id)).filter(c => c && c.alive && c.ai);
+  const hwHeld = (c, k) => k === 'log' ? (c.carry && c.carry.type === 'log' ? c.carry.n : 0) : invCount(c, k);
+  const hwBad = id => { const t = HW_BAD.get(id); if (!t) return false; if (t < W.clock) { HW_BAD.delete(id); return false; } return true; };
+  const hwBuilt = id => { const st = id && W.structs.get(id); return st && st.built ? st : null; };
+  /* their goods: in the stockpile once they have one, and before that kept inside the tower */
+  function hwStore() { const sp = hwBuilt(W.hw.sp); return sp && sp.owner === HW ? sp : null; }
+  function hwInv() { const sp = hwStore(); if (sp) return sp.inv = sp.inv || {}; return W.hw.stock = W.hw.stock || {}; }
+  function hwCount(k) { const inv = hwInv(), L = S.CATS[k]; let n = 0; for (const id in inv) if (id === k || (L && L.includes(id))) n += inv[id]; return n; }
+  function hwStockAdd(id, n) { if (!(n > 0)) return; const inv = hwInv(); inv[id] = (inv[id] || 0) + n; const sp = hwStore(); if (sp) ev({ k: 'struct', s: structOut(sp) }); }
+  function hwStockTake(k, n) { const inv = hwInv(), L = S.CATS[k], got = []; for (const id of Object.keys(inv)) { if (n <= 0) break; if (id !== k && !(L && L.includes(id))) continue; const q = Math.min(n, inv[id]); inv[id] -= q; if (!inv[id]) delete inv[id]; n -= q; got.push([id, q]); } const sp = hwStore(); if (sp && got.length) ev({ k: 'struct', s: structOut(sp) }); return got; }
+  const hwStoreAt = () => hwStore() || W.structs.get(W.hw.tower);
+  function hwSite() { const st = W.hw.site && W.structs.get(W.hw.site); return st && !st.built ? st : null; }
+  function hwDropLogs(c) { if (!c.carry || c.carry.type !== 'log') return; for (let i = 0; i < c.carry.n; i++) spawnItem('log', c.x + rand(-0.4, 0.4), 0.8, c.z + rand(-0.4, 0.4), rand(-0.5, 0.5), 1, rand(-0.5, 0.5), undefined, false, false, c.carry.wood || 'oak'); c.carry = null; lookChanged(c); }
+  function hwWield(c, id) { const i = c.inv.findIndex(s => s && s.id === id); if (i < 0) return false; const old = c.equip.main; c.equip.main = id; c.inv[i] = old ? { id: old, n: 1 } : null; recalc(c); lookChanged(c); return true; }
+  function hwQuit(c, ai, wait) { ai.job = null; ai.jobT = wait || 0; }
+  /* can this one get hold of that material at all? */
+  function hwCan(c, k) {
+    if (k === 'branch' || k === 'fiber' || k === 'stone') return true; const chop = (c.w && c.w.chop) > 0;
+    if (k === 'log') return chop || hwCount('log') > 0; if (k === 'plank') return hwCount('plank') > 0 || (!!hwBuilt(W.hw.saw) && (chop || hwCount('log') > 0));
+    return hwCount(k) > 0;
+  }
+  /* a spot for the next building, by the tower */
+  function hwPlace(q) {
+    const H = W.hw, type = q[0], B = BUILDS[type];
+    if (q[1] === 'ring') {   // the k-th wall of the ring, counted round from the gateway; a wall that would stand in a tree, a boulder or water is left out
+      const a = (H.gateA || 0) + q[2] * 2 * Math.PI / HW_RING_N, x = H.x + Math.cos(a) * HW_RING_R, z = H.z + Math.sin(a) * HW_RING_R, tx = -Math.sin(a), tz = Math.cos(a); let bad = false;
+      for (const t of [-0.9, 0, 0.9]) { const px = x + tx * t, pz = z + tz * t; if (S.waterDepth(px, pz) > 0 || S.slopeAt(px, pz) > S.MAX_SLOPE) bad = true; near(px, pz, 3, o => { if (o.ob === 'tree' && W.trees.has(o.id) && o.st !== 'down' && Math.hypot(o.x - px, o.z - pz) < o.r + 0.5) bad = true; if (o.ob === 'rock' && W.rocks.has(o.id) && Math.hypot(o.x - px, o.z - pz) < o.s * 0.85 + 0.4) bad = true; }); }
+      if (bad) return 'skip'; const st = addStruct({ type, x: r2(x), z: r2(z), rot: +Math.atan2(-Math.cos(a), -Math.sin(a)).toFixed(4), owner: HW, built: false }); if (st) ev({ k: 'struct', s: structOut(st) }); return st; }
+    for (let k = 0; k < 16; k++) { const a = k * 2.4, rr = k ? 0.7 * Math.ceil(k / 3) : 0, x = H.x + q[1] + Math.cos(a) * rr, z = H.z + q[2] + Math.sin(a) * rr; if (freeAt(x, z) === null || S.waterDepth(x, z) > 0) continue;
+      let clash = false; near(x, z, 4, o => { if (o.ob === 'struct' && W.structs.has(o.id) && Math.hypot(o.x - x, o.z - z) < o.r + B.r + 0.35) clash = true; }); if (clash) continue;
+      const st = addStruct({ type, x: r2(x), z: r2(z), rot: q[3] || 0, owner: HW, built: false }); if (!st) return null; ev({ k: 'struct', s: structOut(st) }); return st; }
     return null;
   }
-  const HW_PLAN = [
-    [['campfire', 3.2, 2.2], ['bed', -3.4, 3.0, 0.6], ['bed', -4.6, 0.6, 1.2], ['bed', -3.6, -2.4, 1.9], ['chest', 2.6, -3.0, -0.8]],
-    [['palisade_ring', 0, 0, 0], ['crafting_table', 4.6, -0.6], ['stockpile', 0.8, -4.8], ['sawhorse', -1.2, 5.0]],
-    [['anvil', 5.2, 2.6], ['furnace', 3.0, 5.0], ['bed', -5.4, -1.2, 1.5], ['bed', -1.6, -5.4, 2.4]],
-    [['chest', -2.8, 5.2, 2.2], ['bed', 0.6, 5.8, 3.0], ['bed', -5.6, 2.2, 1.0]]
-  ];
+  /* the nearest thing in the world that yields k and that nobody else of theirs is already going for */
+  function hwFind(c, k, need) {
+    const H = W.hw, taken = new Set(); for (const o of hwMembers()) if (o !== c && o.ai.job && o.ai.job.tg) taken.add(o.ai.job.tg.id);
+    const ok = o => !taken.has(o.id) && !hwBad(o.id) && Math.abs(o.x - H.x) < HW_R && Math.abs(o.z - H.z) < HW_R && !S.inTown(o.x, o.z, 10) && S.waterDepth(o.x, o.z) <= 0;
+    const nearest = (it, fn) => { let best = null, bd = 1e9; for (const o of it) { if (!fn(o) || !ok(o)) continue; const d = Math.hypot(o.x - c.x, o.z - c.z); if (d < bd) { bd = d; best = o; } } return best; };
+    const mk = (kind, o) => o ? { kind, id: o.id, o, k, t0: W.clock } : null; const chop = (c.w && c.w.chop) > 0, mine = (c.w && c.w.mine) > 0;
+    if (k === 'fiber') return mk('plant', nearest(W.plants.values(), p => p.type === 'fiber' && p.ripe));
+    if (k === 'log' && chop && !c.carry && need > 1) {   // at a felled trunk with empty hands: cut as many logs as are wanted before picking any up, since nobody can swing an axe with a log on their shoulder
+      let loose = 0; for (const i of W.items.values()) if (i.type === 'log' && Math.abs(i.x - c.x) < 8 && Math.abs(i.z - c.z) < 8) loose++;
+      if (loose < need) { const o = nearest(W.trees.values(), t => t.st === 'down' && t.logs > 0 && Math.abs(t.x - c.x) < 9 && Math.abs(t.z - c.z) < 9); if (o) return mk('buck', o); } }
+    if (k === 'branch' || k === 'stone' || k === 'log') { const o = nearest(W.items.values(), i => i.type === k && !i.wreck); if (o) return mk('item', o); }
+    if (k === 'stone') return mine ? mk('rock', nearest(W.rocks.values(), () => true)) : null;
+    if (!chop) return null;
+    if (k === 'log') { const o = nearest(W.trees.values(), t => t.st === 'down' && t.logs > 0); if (o) return mk('buck', o); }
+    return mk('tree', nearest(W.trees.values(), t => t.st === 'stand' && !t.grow));
+  }
+  /* walk there; true once arrived. A walker who makes no headway gives the errand up and will not try that thing again for a while. */
+  function hwGo(c, ai, j, x, z, nearD, dt) {
+    const d = Math.hypot(x - c.x, z - c.z); if (d <= nearD) { c.dx = c.dz = 0; j.sk = null; ai.jam = 0; return true; }
+    pathSteer(c, ai, x, z, c.carry ? 1.9 : 2.5); if (Math.hypot(c.dx, c.dz) > 0.2) c.faceYaw = Math.atan2(c.dx, c.dz);
+    const s = j.sk || (j.sk = { x: c.x, z: c.z, t: W.clock, n: 0 });
+    if (W.clock - s.t > 6) { if (Math.hypot(c.x - s.x, c.z - s.z) < 0.8) { if (++s.n >= 2) { if (j.tg) HW_BAD.set(j.tg.id, W.clock + 600); j.tg = null; j.sk = null; j.stuck = (j.stuck || 0) + 1; return false; } } else s.n = 0; s.x = c.x; s.z = c.z; s.t = W.clock; }
+    return false;
+  }
+  /* turn to it and swing what is in hand: the blow lands (or misses) by the same rules as a player's */
+  function hwSwing(c, ai, j, x, z) {
+    c.dx = c.dz = 0; const yaw = Math.atan2(x - c.x, z - c.z); c.faceYaw = yaw; if (Math.abs(angWrap(c.yaw - yaw)) > 0.2 || c.c.st !== 'idle' || W.clock < (ai.swT || 0)) return;
+    ai.holdT = 0; if (startAttack(c, 'right')) { ai.swT = W.clock + 0.5; if (j.tg) j.tg.hit = true; } else ai.swT = W.clock + 1.5;
+  }
+  function hwAcquire(c, ai, j, k, need, dt) {
+    if (!j.stock && hwCount(k) > 0) {   // from their own store first
+      const s = hwStoreAt(); if (!hwGo(c, ai, j, s.x, s.z, s.r + 1.3, dt)) return;
+      for (const [id, n] of hwStockTake(k, k === 'log' ? Math.min(need, LOG_MAX - hwHeld(c, 'log')) : need)) { if (id === 'log') { let g = 0; while (g < n && grabLog(c, 'oak')) g++; hwStockAdd('log', n - g); } else hwStockAdd(id, invAdd(c, id, n)); }
+      lookChanged(c); return; }
+    if (k === 'plank') return hwSaw(c, ai, j, dt);
+    let tg = j.tg; if (tg && tg.hit && c.c.st === 'idle' && tg.kind !== 'tree') tg = j.tg = null;
+    if (tg) { const o = tg.o, live = tg.kind === 'item' ? W.items.has(tg.id) : tg.kind === 'plant' ? o.ripe : tg.kind === 'rock' ? W.rocks.has(tg.id) : W.trees.has(tg.id) && (tg.kind === 'tree' ? o.st === 'stand' || o.st === 'fall' : o.st === 'down' && o.logs > 0);
+      if (!live || tg.k !== k) tg = j.tg = null; else if (W.clock - tg.t0 > (tg.kind === 'tree' ? 200 : 100)) { HW_BAD.set(tg.id, W.clock + 600); tg = j.tg = null; } }
+    if (!tg) { tg = j.tg = hwFind(c, k, need); if (k === 'log' && c.carry && (!tg || tg.kind !== 'item')) { j.tg = null; j.needs.log = hwHeld(c, 'log'); return; }   // hands full and no more lying about: take what there is
+      if (!tg) return hwQuit(c, ai, 8); }
+    const o = tg.o;
+    if (tg.kind === 'item') { if (hwGo(c, ai, j, o.x, o.z, 1.1, dt)) { takeItem(c, o); if (W.items.has(o.id)) HW_BAD.set(o.id, W.clock + 120); else lookChanged(c); j.tg = null; } return; }
+    if (tg.kind === 'plant') { if (hwGo(c, ai, j, o.x, o.z, 1.0, dt)) { c.faceYaw = Math.atan2(o.x - c.x, o.z - c.z); tg.w = (tg.w || 0) + dt; if (tg.w > 1.2) { harvest(c, o); j.tg = null; } } return; }
+    if (tg.kind === 'tree') { if (o.st === 'fall') { c.dx = c.dz = 0; return; } if (hwGo(c, ai, j, o.x, o.z, o.r + 0.95, dt)) hwSwing(c, ai, j, o.x, o.z); return; }
+    if (tg.kind === 'rock') { if (hwGo(c, ai, j, o.x, o.z, o.s * 0.85 + 0.8, dt)) hwSwing(c, ai, j, o.x, o.z); return; }
+    /* a felled trunk: any branches still on it come off first, then the far end is cut into logs */
+    const ux = Math.sin(o.fallDir), uz = Math.cos(o.fallDir); let px, pz;
+    if (o.br) { let bk = 0; while (!(o.br & (1 << bk))) bk++; S.branchPos(o, bk, _p); px = _p.x; pz = _p.z; } else { const m = 0.4 + S.trunkLen(o, o.logs) - S.LOG_LEN / 2; px = o.x + ux * m; pz = o.z + uz * m; }
+    const side = ((c.x - px) * uz - (c.z - pz) * ux) >= 0 ? 1 : -1, off = c.w.reach * 0.6 + 0.5;
+    if (hwGo(c, ai, j, px + uz * side * off, pz - ux * side * off, 0.4, dt)) hwSwing(c, ai, j, px, pz);
+  }
+  /* planks: a log laid on the sawhorse and sawn, like anyone's */
+  function hwSaw(c, ai, j, dt) {
+    const saw = hwBuilt(W.hw.saw); if (!saw) return hwQuit(c, ai, 6); const at = () => hwGo(c, ai, j, saw.x, saw.z, saw.r + 1.1, dt);
+    if ((saw.done || []).some(d => d.owner === c.name)) { if (at()) takeDone(c, saw); return; }
+    if ((saw.orders || []).some(o => o.owner === c.name)) { if (at()) { c.faceYaw = Math.atan2(saw.x - c.x, saw.z - c.z); workOn(saw, c, dt, 1); } return; }
+    if (hwHeld(c, 'log') > 0) { if (at()) { if (!craft1(c, 'plank', true)) j.stuck = (j.stuck || 0) + 1; lookChanged(c); } return; }
+    hwAcquire(c, ai, j, 'log', 1, dt);
+  }
+  function hwDeliver(c, ai, j, dt) {
+    const H = W.hw;
+    if (j.make) { const r = RECIPES.find(x => x.id === j.make); if (r.station) { const t = hwBuilt(r.station === 'table' ? H.table : H.fire); if (!t) return hwQuit(c, ai, 5); if (!hwGo(c, ai, j, t.x, t.z, t.r + 1.1, dt)) return; }
+      const sl = ITEMS[j.make].slot; if (sl && c.equip[sl] && c.equip[sl] !== j.make) { if (invAdd(c, c.equip[sl], 1) === 0) c.equip[sl] = null; }
+      craft1(c, j.make, true); recalc(c); lookChanged(c); return hwQuit(c, ai, 0.5); }
+    if (j.fuel) { const f = hwBuilt(j.fuel); if (!f) return hwQuit(c, ai, 1); if (!hwGo(c, ai, j, f.x, f.z, f.r + 1.1, dt)) return; const n = Math.min(invCount(c, 'branch'), 5); if (n) { invTake(c, 'branch', n); f.fuel += FUEL.branch * n; ev({ k: 'struct', s: structOut(f) }); } return hwQuit(c, ai, 0.5); }
+    if (j.site) { const st = W.structs.get(j.site); if (st && !st.built) { if (hwGo(c, ai, j, st.x, st.z, st.r + 1.2, dt)) { deposit(c, st); lookChanged(c); hwQuit(c, ai, 0.3); } return; } j.site = 0; }
+    const s = hwStoreAt(); if (!hwGo(c, ai, j, s.x, s.z, s.r + 1.3, dt)) return;
+    if (c.carry && c.carry.type === 'log') { hwStockAdd('log', c.carry.n); c.carry = null; }
+    for (let i = 0; i < c.inv.length; i++) { const it = c.inv[i]; if (!it || !ITEMS[it.id] || ITEMS[it.id].slot) continue; hwStockAdd(it.id, it.n); c.inv[i] = null; }
+    lookChanged(c); hwQuit(c, ai, 0.3);
+  }
+  /* what most needs doing: a tool of their own, the fire kept alight, the building in hand, clothes on their back, then something put by */
+  function hwPickJob(c) {
+    const H = W.hw, tool = hwToolOf(c), mates = hwMembers(), needsOf = id => Object.assign({}, RECIPES.find(x => x.id === id).needs);
+    if (c.equip.main !== tool && !hwWield(c, tool)) return { needs: needsOf(tool), make: tool };
+    let job = null; const fire = hwBuilt(H.fire);
+    if (fire && fire.fuel < 120 && !mates.some(o => o !== c && o.ai.job && o.ai.job.fuel)) job = { needs: { branch: 4 }, fuel: fire.id };
+    const st = hwSite();
+    if (!job && st) { const B = BUILDS[st.type]; let bk = null, bn = 0, bs = -1;
+      for (const k in B.needs) { let rem = B.needs[k] - (st.have[k] || 0); for (const o of mates) { const oj = o !== c && o.ai.job; if (oj && oj.site === st.id && oj.needs[k]) rem -= oj.needs[k]; } if (rem <= 0 || !hwCan(c, k)) continue;
+        const sc = rem / B.needs[k] + (hwCount(k) > 0 ? 0.5 : 0) + (k === 'stone' && tool === 'stone_pick' ? 1 : 0) + ((k === 'log' || k === 'plank') && tool === 'stone_axe' ? 0.3 : 0); if (sc > bs) { bs = sc; bk = k; bn = Math.min(rem, HW_CAP[k] || 8); } }
+      if (bk) job = { needs: { [bk]: bn }, site: st.id }; }
+    if (!job) for (const [sl, id] of HW_WEAR) { if (c.equip[sl]) continue; const r = RECIPES.find(x => x.id === id); if (r.station && !hwBuilt(r.station === 'table' ? H.table : H.fire)) continue; job = { needs: needsOf(id), make: id }; break; }
+    if (!job) for (const k in HW_KEEP) { let n = hwCount(k); for (const o of mates) { const oj = o !== c && o.ai.job; if (oj && oj.stock && oj.needs[k]) n += oj.needs[k]; } if (n < HW_KEEP[k] && hwCan(c, k) && (k !== 'log' || (c.w && c.w.chop) > 0)) { job = { needs: { [k]: HW_CAP[k] || 6 }, stock: true }; break; } }
+    const loose = c.inv.some(s => s && ITEMS[s.id] && !ITEMS[s.id].slot);
+    if (!job) return c.carry || loose ? { needs: {}, dump: true } : null;
+    if (c.carry && !job.needs.log && !job.needs.plank) return { needs: {}, dump: true };
+    return job;
+  }
+  /* one warden's working life, a tick at a time. False when there is nothing to do: then they stand at their place by the fire. */
+  function hwWork(c, ai, dt) {
+    const H = W.hw; if (!H || H.dead || !c.hw || c.hwGone) return false;
+    if (c.c.st !== 'idle') { c.dx = c.dz = 0; return true; }
+    let j = ai.job; if (!j) { ai.jobT = (ai.jobT || 0) - dt; if (ai.jobT > 0) return false; j = ai.job = hwPickJob(c); if (!j) { ai.jobT = 4; return false; } j.born = W.clock; }
+    if (W.clock - j.born > 480 || (j.stuck || 0) >= 3) {   // getting nowhere: give the errand up, and if that keeps happening step clear of whatever has them hemmed in
+      if ((j.stuck || 0) >= 3 && (ai.jam = (ai.jam || 0) + 1) >= 2) { const p = spawnPoint(c.x, c.z, 1.5, 4); if (p) { c.x = p.x; c.z = p.z; c.y = c.gy = S.terrainH(p.x, p.z); ev({ k: 'tp', id: c.id }); } ai.jam = 0; }
+      hwQuit(c, ai, 2); return false; }
+    if (!j.dump) for (const k in j.needs) { const need = j.needs[k] - hwHeld(c, k); if (need > 0) { hwAcquire(c, ai, j, k, need, dt); return true; } }
+    hwDeliver(c, ai, j, dt); return true;
+  }
   function hwFound() {
     const h = hwPickHex(); if (!h) return false; const st = W.structs.get(h.towerId), n = ((W.hw && W.hw.n) || 0) + 1;
-    st.built = true; st.owner = HW; st.builder = ''; st.hp = null; st.have = Object.assign({}, BUILDS.claim_tower.needs); st.stash = {}; st.upAt = 0; st.ledger = []; navDirty(st.x, st.z, 4); ev({ k: 'struct', s: structOut(st) });
-    W.hw = { n, hex: h.key, tower: st.id, x: st.x, z: st.z, age: 0, stage: -1, foes: {}, ids: [], built: [], raid: null, raidAt: 0, backAt: 0 };
-    broadcastMsg(`The Hearthwardens have raised a watchtower in ${S.hexRefAt(st.x, st.z)} and made camp around it.`, 'info'); return true;
+    W.hw = { n, hex: h.key, tower: st.id, x: st.x, z: st.z, gateA: +Math.atan2(S.TC.z - st.z, S.TC.x - st.x).toFixed(3), age: 0, pi: 0, site: 0, claimed: false, foes: {}, ids: [], mem: {}, built: [], stock: {}, raid: null, raidAt: 0, backAt: 0 };
+    broadcastMsg(`Three strangers who call themselves the Hearthwardens have come to the ruined watchtower in ${S.hexRefAt(st.x, st.z)} with nothing but their hands.`, 'info'); return true;
   }
-  function hwPost(i) { const H = W.hw, ring = H.stage >= 1, a = i * 2.39996 + 0.7, r = i === 0 ? 0 : ring ? 3.2 + (i % 3) * 1.3 : 2.6 + (i % 3) * 1.1; return [H.x + Math.cos(a) * r + (i === 0 ? 2.2 : 0), H.z + Math.sin(a) * r + (i === 0 ? 0.8 : 0), a + Math.PI]; }
-  function hwSpawn(i, raid) {
-    const H = W.hw; HW_LV = Math.max(0, Math.min(3, H.stage)); const rnd = hwRng(H.n * 100 + i), p = hwPost(i); let sx = p[0], sz = p[1]; for (let k = 0; k < 8 && freeAt(sx, sz) === null; k++) { sx = H.x + rand(-4, 4); sz = H.z + rand(-4, 4); }
-    const role = i === 1 && !raid ? { route: [0, 1, 2, 3].map(k => { const a = k * Math.PI / 2 + 0.6, r = H.stage >= 1 ? 11.5 : 7; return [H.x + Math.cos(a) * r, H.z + Math.sin(a) * r]; }) } : { post: [sx, sz, p[2]] };
-    const c = spawnNpc('warden', sx, sz, role); c.name = 'Warden ' + HW_NAMES[(Math.floor(rnd() * HW_NAMES.length) + i) % HW_NAMES.length]; c.hw = i + 1;
-    c.app = { race: 'human', skin: SKINS[Math.floor(rnd() * SKINS.length)], hair: HAIRS[Math.floor(rnd() * HAIRS.length)], hairStyle: Math.floor(rnd() * 3), beard: rnd() < 0.4 }; c.guildTag = HW;
-    c.ai.range = 16; if (!raid) c.ai.leash = 60; lookChanged(c); return c;
+  function hwClaimed(st) { const H = W.hw; H.claimed = true; st.upAt = 0; towerLog(st, 'Rebuilt by the Hearthwardens.'); broadcastMsg(`The Hearthwardens have rebuilt the watchtower in ${S.hexRefAt(st.x, st.z)} and claimed the land around it.`, 'info'); }
+  function hwPost(i) { const H = W.hw, a = i * 2.39996 + 0.7, r = 3.0 + (i % 3) * 1.2; return [H.x + Math.cos(a) * r, H.z + Math.sin(a) * r, a + Math.PI]; }
+  /* a member: one who was already of the camp comes back as they were (after a restart); a newcomer walks in from the wilds with nothing */
+  function hwSpawn(i) {
+    const H = W.hw, fresh = !H.mem[i], used = new Set(Object.values(H.mem).map(r => r.nm));
+    const rec = H.mem[i] = H.mem[i] || { nm: pick(HW_NAMES.filter(n => !used.has(n))) || 'Wynn', app: { race: 'human', skin: pick(SKINS), hair: pick(HAIRS), hairStyle: Math.floor(Math.random() * 3), beard: Math.random() < 0.4 } };
+    const p = hwPost(i); let sx = p[0], sz = p[1]; if (fresh) { const q = spawnPoint(H.x, H.z, 34, 46); if (q) { sx = q.x; sz = q.z; } } for (let k = 0; k < 8 && freeAt(sx, sz) === null; k++) { sx = H.x + rand(-5, 5); sz = H.z + rand(-5, 5); }
+    const c = spawnNpc('warden', sx, sz, { post: p }); c.name = 'Warden ' + rec.nm; c.hw = i + 1; c.app = rec.app; c.guildTag = HW; rec.id = c.id;
+    if (rec.equip) Object.assign(c.equip, rec.equip); if (rec.inv) for (const s of rec.inv) if (ITEMS[s.id]) invAdd(c, s.id, s.n); if (rec.logs) c.carry = { type: 'log', n: rec.logs, wood: 'oak' };
+    c.ai.range = 16; c.ai.leash = 0; recalc(c); lookChanged(c); return c;
   }
-  function hwWipe() { if (!W.hw) return; for (const c of [...W.chars.values()]) if (c.team === 'warden') removeChar(c); for (const id of W.hw.built || []) { const st = W.structs.get(id); if (st) { W.structs.delete(id); navDirty(st.x, st.z, 10); ev({ k: 'sgone', id }); } } const t = W.structs.get(W.hw.tower); if (t && t.owner === HW) { t.owner = ''; towerRuin(t, 'siege', null); } W.hw = { n: (W.hw.n || 0) + 1, dead: true, again: W.clock + 20 }; }
-  /* their tower has been brought down: the camp is lost. What they built is left ownerless for whoever wants it, the chests filled with what they had gathered. */
+  function hwClear(keepBuilt) { const H = W.hw; const s = H.site && H.site !== H.tower && W.structs.get(H.site); if (s && !s.built) { W.structs.delete(s.id); gridRemovePt(s); ev({ k: 'sgone', id: s.id }); } if (!keepBuilt) for (const id of H.built || []) { const st = W.structs.get(id); if (st) { W.structs.delete(id); gridRemovePt(st); navDirty(st.x, st.z, 10); ev({ k: 'sgone', id }); } } }
+  function hwWipe() { if (!W.hw) return; for (const c of [...W.chars.values()]) if (c.team === 'warden') removeChar(c); if (!W.hw.dead) { hwClear(false); const t = W.structs.get(W.hw.tower); if (t && t.owner === HW) { t.owner = ''; towerRuin(t, 'siege', null); } else if (t && !t.built && t.builder === HW) { t.builder = ''; t.have = {}; ev({ k: 'struct', s: structOut(t) }); } } W.hw = { n: (W.hw.n || 0) + 1, dead: true, again: W.clock + 20 }; }
+  /* someone else has taken the tower they came for: they give the place up and try their luck elsewhere */
+  function hwLeave() { const H = W.hw; hwClear(true); for (const c of hwMembers()) { c.ai.fleeing = true; c.hwGone = W.clock + 25; } broadcastMsg(`The Hearthwardens have given up the watchtower in ${S.hexRefAt(H.x, H.z)} and moved on.`, 'info'); W.hw = { n: H.n, dead: true, again: W.clock + 300 }; }
+  /* their tower has been brought down: the camp is lost. What they built is left ownerless for whoever wants it, and so is everything in their stockpile. */
   function hwFallen(st, by) {
-    const H = W.hw; if (!H || H.dead || H.tower !== st.id) return;
-    for (const id of H.built || []) { const o = W.structs.get(id); if (!o) continue; o.owner = ''; if (o.type === 'chest') { o.perm = 'all'; o.inv = o.inv || {}; const add = (k, n) => { o.inv[k] = (o.inv[k] || 0) + n; }; add('gold_coin', 4 + H.stage * 6); add('plank', 10 + H.stage * 10); add('iron_bar', H.stage * 3); if (H.stage >= 2) add('cloth', 6); } ev({ k: 'struct', s: structOut(o) }); }
+    const H = W.hw; if (!H || H.dead || H.tower !== st.id) return; hwClear(true);
+    for (const id of H.built || []) { const o = W.structs.get(id); if (!o) continue; o.owner = ''; ev({ k: 'struct', s: structOut(o) }); }
     for (const c of W.chars.values()) if (c.team === 'warden' && c.alive && c.ai) { c.ai.fleeing = true; c.hwGone = W.clock + 25; }
     broadcastMsg(`${by && by.name ? by.name : 'Someone'} has broken the Hearthwardens' camp in ${S.hexRefAt(H.x, H.z)}. The wardens are scattered.`, 'bad');
     W.hw = { n: H.n, dead: true, again: W.clock + 3600 };
   }
-  /* a war party: three of them set out against a player who is online, to kill and to break a way in. They turn for home if their quarry leaves the world. */
+  /* a war party: once the camp is built and six strong, three of them put down their work and set out against a player who is online, to kill and to break a way in. They turn for home, and back to their work, if their quarry leaves the world. */
   function hwRaidStep() {
     const H = W.hw, R = H.raid;
-    if (R) { const alive = R.ids.map(id => W.chars.get(id)).filter(m => m && m.alive), prey = settlerOnline(R.who), home = R.home || W.clock > R.until || !prey || !prey.alive || prey.x > S.DUN.x;
-      if (!alive.length) { H.raid = null; H.raidAt = W.clock + 1500; return; }
-      for (const m of alive) { if (home) { if (!m.hwHome) { m.hwHome = true; m.hwRaid = false; m.raid = null; m.bashing = null; m.ai.target = null; m.ai.range = 7; const hd = Math.hypot(m.x - H.x, m.z - H.z) || 1; m.ai.post = [H.x + (m.x - H.x) / hd * 13, H.z + (m.z - H.z) / hd * 13, 0]; } if (Math.hypot(m.x - H.x, m.z - H.z) < 18) removeChar(m); }
-        else { if (W.clock - (R.aimAt || 0) > 6) { const g = hwGoal(prey); R.b.x = g.x; R.b.z = g.z; } m.ai.post = [R.b.x, R.b.z, 0]; raidBashStep(m); } }
-      if (!home) R.aimAt = W.clock - (W.clock - (R.aimAt || 0) > 6 ? 0 : (W.clock - (R.aimAt || 0)));
-      if (home) R.home = true; return; }
-    if (H.stage < 3 || W.clock < (H.raidAt || 0)) return;
+    if (R) { const alive = R.ids.map(id => W.chars.get(id)).filter(m => m && m.alive && m.ai), prey = settlerOnline(R.who), home = !alive.length || W.clock > R.until || !prey || !prey.alive || prey.x > S.DUN.x;
+      for (const m of alive) { if (home) { m.hwRaid = false; m.raid = null; m.bashing = null; m.ai.target = null; m.ai.range = 16; m.ai.post = hwPost(m.hw - 1); }
+        else { m.ai.post = [R.b.x, R.b.z, 0]; raidBashStep(m); } }
+      if (home) { H.raid = null; H.raidAt = W.clock + 1500; } else if (W.clock - R.aimAt > 6) { const g = hwGoal(prey); R.b.x = g.x; R.b.z = g.z; R.aimAt = W.clock; }
+      return; }
+    if (W.clock < (H.raidAt || 0)) return; const mates = hwMembers(); if (!H.raidNow && (H.pi < HW_PLAN.length || mates.length < 6)) return; if (mates.length < 3) return;
     let prey = null, bd = 700; for (const c of W.chars.values()) { if (c.kind !== 'player' || !c.client || !c.alive || c.x > S.DUN.x || S.inTown(c.x, c.z, 20) || c.deck || (c.prog && c.prog.lvl < 3)) continue; const d = Math.hypot(c.x - H.x, c.z - H.z); if (d < bd && d > 40) { bd = d; prey = c; } }
-    if (!prey) { H.raidAt = W.clock + 120; return; }
+    if (!prey) { H.raidAt = W.clock + 120; return; } H.raidNow = false;
     const g = hwGoal(prey), R2 = { who: prey.name, ids: [], until: W.clock + 900, b: { x: g.x, z: g.z }, aimAt: W.clock };
-    for (let i = 0; i < 3; i++) { const m = hwSpawn(20 + i, true); m.hwRaid = true; m.raid = R2; m.rpos = { x: m.x, z: m.z, t: W.clock }; m.ai.post = [g.x, g.z, 0]; m.ai.range = 26; m.ai.leash = 0; R2.ids.push(m.id); }
+    for (const m of mates.slice().sort((a, b) => ((b.w.dmg || 0) - (a.w.dmg || 0))).slice(0, 3)) { hwDropLogs(m); m.ai.job = null; m.hwRaid = true; m.raid = R2; m.rpos = { x: m.x, z: m.z, t: W.clock }; m.ai.post = [g.x, g.z, 0]; m.ai.range = 26; R2.ids.push(m.id); }
     H.raid = R2; prey.msg(`A Hearthwarden war party has set out from ${S.hexRefAt(H.x, H.z)}. They are coming for you.`, 'bad', 'hwraid');
   }
   /* where a war party heads: the nearest door or gate of its quarry's within reach of them, or failing that the quarry */
   function hwGoal(prey) { let best = null, bd = 90; for (const st of W.structs.values()) { if (!st.built || !st.owner || !S.isDoorPiece(st.type) || !sameSide(st.owner, prey.name)) continue; const d = Math.hypot(st.x - prey.x, st.z - prey.z); if (d < bd) { bd = d; best = st; } } return best ? { x: best.x, z: best.z } : { x: prey.x, z: prey.z }; }
+  /* the plan moves on when the building in hand is finished, and the next one is marked out */
+  function hwAdvance() {
+    const H = W.hw; if (H.pi >= HW_PLAN.length) return; let st = H.site && W.structs.get(H.site);
+    if (st && st.built) {
+      if (st.type === 'stockpile') { st.inv = st.inv || {}; for (const k in H.stock || {}) st.inv[k] = (st.inv[k] || 0) + H.stock[k]; H.stock = {}; H.sp = st.id; ev({ k: 'struct', s: structOut(st) }); }
+      if (st.type === 'campfire') H.fire = st.id; if (st.type === 'sawhorse') H.saw = st.id; if (st.type === 'crafting_table') H.table = st.id; if (st.id !== H.tower) H.built.push(st.id);
+      H.pi++; H.site = 0; st = null; if (H.pi >= HW_PLAN.length) broadcastMsg(`The Hearthwardens' camp in ${S.hexRefAt(H.x, H.z)} stands finished. They have hands to spare now.`, 'bad'); }
+    if (!st) H.site = 0;
+    if (!H.site && H.pi < HW_PLAN.length) { const q = HW_PLAN[H.pi]; if (q[0] === 'claim_tower') H.site = H.tower; else { const s = hwPlace(q); if (s === 'skip') H.pi++; else if (s) H.site = s.id; } }
+  }
   function stepWardens() {
     if (!W.hexes || !W.hexes.length) return;
     if (!W.hw) { W.hw = { n: 0, dead: true, again: W.clock + 90 }; return; }
+    if (!W.hw.dead && !W.hw.mem) hwWipe();   // a camp from before they learned to work for their keep: it is gone, and a new band will come
     const H = W.hw; if (H.dead) { for (const c of [...W.chars.values()]) if (c.team === 'warden' && c.hwGone && c.hwGone < W.clock) removeChar(c); if (W.clock >= H.again && !hwFound()) H.again = W.clock + 600; return; }
-    const tw = W.structs.get(H.tower); if (!tw || !tw.built || tw.owner !== HW) { hwFallen(tw || { id: H.tower }, null); return; }
+    const tw = W.structs.get(H.tower);
+    if (H.claimed) { if (!tw || !tw.built || tw.owner !== HW) { hwFallen(tw || { id: H.tower }, null); return; } }
+    else if (!tw || (tw.built && tw.owner !== HW) || (tw.builder && tw.builder !== HW && W.clock - (tw.lastDep || 0) < 1800)) { hwLeave(); return; }
     for (const k in H.foes) if (H.foes[k] < W.clock) delete H.foes[k];
-    HW_LV = H.stage; H.age += 2; let stg = 0; for (let i = 0; i < HW_STAGE.length; i++) if (H.age >= HW_STAGE[i].t) stg = i;
-    if (stg > H.stage) { for (let k = H.stage + 1; k <= stg; k++) { H.stage = k; for (const q of HW_PLAN[k]) hwPut(q[0], q[1], q[2], q[3]); } HW_LV = H.stage;
-      for (const id of H.ids) { const c = W.chars.get(id); if (c && c.alive) { const pr = PRESETS.warden(); c.equip = pr.equip; c.maxHp = pr.hp; c.hp = Math.max(c.hp, pr.hp); if (c.ai) { c.ai.skill = pr.skill; if (c.ai.post) { const p = hwPost(c.hw - 1); c.ai.post = p; } else if (c.ai.route) c.ai.route = [0, 1, 2, 3].map(k => { const a = k * Math.PI / 2 + 0.6, r = H.stage >= 1 ? 11.5 : 7; return [H.x + Math.cos(a) * r, H.z + Math.sin(a) * r]; }); } recalc(c); lookChanged(c); } }
-      if (H.stage > 0) broadcastMsg(['', `The Hearthwardens have walled their camp in ${S.hexRefAt(H.x, H.z)}.`, `The Hearthwardens' camp in ${S.hexRefAt(H.x, H.z)} has grown: smoke rises from a forge.`, `The Hearthwardens in ${S.hexRefAt(H.x, H.z)} are strong now. Their war parties have begun to roam.`][H.stage], H.stage === 3 ? 'bad' : 'info'); }
+    H.age += 2; hwAdvance();
+    for (const i of Object.keys(H.mem)) { const rec = H.mem[i]; if (!rec.id) { const c = hwSpawn(+i); H.ids.push(c.id); continue; } const c = W.chars.get(rec.id); if (!c || !c.alive) { delete H.mem[i]; continue; }
+      rec.equip = Object.assign({}, c.equip); rec.inv = c.inv.filter(Boolean).map(s => ({ id: s.id, n: s.n })); rec.logs = c.carry && c.carry.type === 'log' ? c.carry.n : 0; }
     H.ids = H.ids.filter(id => { const c = W.chars.get(id); return c && c.alive; });
-    const want = HW_STAGE[H.stage].n; if (H.ids.length < want && W.clock >= (H.backAt || 0)) { const used = new Set(H.ids.map(id => W.chars.get(id).hw - 1)); let i = 0; while (used.has(i)) i++; const c = hwSpawn(i, false); H.ids.push(c.id); H.backAt = W.clock + (H.fresh ? 600 : 3); if (H.ids.length >= want) H.fresh = true; }
+    let beds = 0; for (const id of H.built) { const b = W.structs.get(id); if (b && b.built && b.type === 'bed') beds++; } const want = Math.max(3, Math.min(HW_MAX, beds));
+    if (H.ids.length < want && W.clock >= (H.backAt || 0)) { let i = 0; while (H.mem[i]) i++; const c = hwSpawn(i); H.ids.push(c.id); H.backAt = W.clock + (H.fresh ? 480 : 2); if (H.ids.length >= 3) H.fresh = true; }
     hwRaidStep();
   }
   function towerClaimed(st, c) {
-    st.owner = st.builder || c.name; st.hp = null; st.stash = st.stash || {}; st.upAt = W.clock + S.UPKEEP_SEC; st.builder = ''; st.ledger = []; towerLog(st, `Claimed by ${st.owner}.`);
+    st.owner = st.builder || c.name; st.hp = null; st.stash = st.stash || {}; st.upAt = W.clock + S.UPKEEP_SEC; st.builder = ''; st.ledger = []; if (st.owner === HW) return hwClaimed(st); towerLog(st, `Claimed by ${st.owner}.`);
     broadcastMsg(`${st.owner} rebuilt a watchtower and claimed the land around it.`, 'info'); const o = settlerOnline(st.owner); if (o) o.msg('This hex is yours: you and your party can build in it. Keep its upkeep in the tower (F) or it decays.', 'good', 'claim');
   }
   function towerRuin(st, why, by) {
@@ -4250,7 +4396,7 @@ function start(opts = {}) {
   const WAKE_R = 90, LOD_R = 45;
   function stepDormancy() {
     const ps = [...W.chars.values()].filter(c => c.kind === 'player' && c.client);
-    for (const c of W.chars.values()) { if (c.client || c.companion || c.heldBy || c.mount || c.rider) { c.dorm = false; continue; } let nd = 1e9; for (const p of ps) { const d = Math.max(Math.abs(p.x - c.x), Math.abs(p.z - c.z)); if (d < nd) nd = d; } c.dorm = c.alive && c.state === 'active' && !(c.burnT > 0) && nd > WAKE_R; c.lod = !c.dorm && nd > LOD_R && !(c.ai && c.ai.target) && !c.poi && !c.fort; if (c.dorm) { c.vx = c.vz = c.dx = c.dz = 0; } }
+    for (const c of W.chars.values()) { if (c.client || c.companion || c.heldBy || c.mount || c.rider || c.team === 'warden') { c.dorm = false; c.lod = false; continue; } let nd = 1e9; for (const p of ps) { const d = Math.max(Math.abs(p.x - c.x), Math.abs(p.z - c.z)); if (d < nd) nd = d; } c.dorm = c.alive && c.state === 'active' && !(c.burnT > 0) && nd > WAKE_R; c.lod = !c.dorm && nd > LOD_R && !(c.ai && c.ai.target) && !c.poi && !c.fort; if (c.dorm) { c.vx = c.vz = c.dx = c.dz = 0; } }
   }
   function welcome(cl) {
     const chars = [...W.chars.values()].map(c => c.lookOut());
@@ -4351,7 +4497,15 @@ function start(opts = {}) {
       case 'boats': { if (String(a0 || '').toLowerCase() !== 'clear') return out('Usage: boats clear (removes every boat and ship in the world, with what is aboard)'); let n = 0; for (const b of [...W.chars.values()]) { if (!isBoat(b)) continue; for (const c of W.chars.values()) { if (c.deck && c.deck.id === b.id) leaveDeck(c); if (c.mount === b.id) dismount(c, true); } if (b.key) for (const st of [...W.structs.values()]) if (st.ship === b.key) { W.structs.delete(st.id); ev({ k: 'sgone', id: st.id }); for (const [nm, id] of Object.entries(W.beds)) if (id === st.id) delete W.beds[nm]; } removeChar(b); n++; } for (const it of [...W.items.values()]) if (it.wreck) removeItem(it); return out(`Removed ${n} boat${n === 1 ? '' : 's'} and every wreck.`); }
       case 'weather': { const k = String(a0 || '').toLowerCase(); if (!S.WEATHERS.includes(k)) return out('Usage: weather <' + S.WEATHERS.join('|') + '>'); setWeather(k, 6); return out(`Weather: ${k} for the next six minutes.`); }
       case 'season': { const i = S.SEASONS.map(q => q.toLowerCase()).indexOf(String(a0 || '').toLowerCase()); if (i < 0) return out('Usage: season <spring|summer|autumn|winter>'); W.seasonOff = ((i - S.seasonOf(W.nightN || 0)) % 4 + 4) % 4; W.wxSeason = undefined; stepWeather(); sendTime(); return out(`It is ${S.SEASONS[i].toLowerCase()} now.`); }
-      case 'wardens': { if (a0 === 'reset') { hwWipe(); return out('The Hearthwardens are gone. They will found a new camp shortly.'); } if (a0 === 'raid' && W.hw && !W.hw.dead) { W.hw.raidAt = 0; W.hw.stage = Math.max(W.hw.stage, 3); return out('A war party will set out.'); } if (a0 != null && a0 !== '' && W.hw && !W.hw.dead) { const n = Math.max(0, Math.min(3, parseInt(a0) || 0)); W.hw.age = HW_STAGE[n].t; return out(`Hearthwardens set to stage ${n}.`); } return out(W.hw ? (W.hw.dead ? 'The Hearthwardens are scattered; they return in ' + Math.max(0, Math.round((W.hw.again - W.clock) / 60)) + ' min.' : `Hearthwardens: hex ${S.hexRefAt(W.hw.x, W.hw.z)} at ${Math.round(W.hw.x)}, ${Math.round(W.hw.z)}, stage ${W.hw.stage}, ${W.hw.ids.length} members, age ${Math.round(W.hw.age / 60)} min. Use: wardens 0-3 | raid | reset`) : 'No Hearthwardens yet.'); }
+      case 'wardens': { const H = W.hw; if (a0 === 'reset') { hwWipe(); return out('The Hearthwardens are gone. A new band will come shortly.'); } if (!H || H.dead) return out('No Hearthwarden camp right now' + (H ? ` (a band arrives in ${Math.max(0, Math.round(H.again - W.clock))} s).` : '.'));
+        if (a0 === 'raid') { H.raidAt = 0; H.raidNow = true; return out('A war party will set out if a player of level 3 or more is in reach.'); }
+        if (a0 === 'gift') { for (const [k, n] of [['log', 30], ['branch', 60], ['stone', 50], ['fiber', 80], ['plank_oak', 40]]) hwStockAdd(k, n); return out('Their store has been filled.'); }
+        if (a0 === 'come') { H.backAt = 0; return out('The next newcomer will arrive now, if there is a bed for them.'); }
+        const st = hwSite(), B = st && BUILDS[st.type], inv = hwInv();
+        out(`Hearthwardens in ${S.hexRefAt(H.x, H.z)} (${Math.round(H.x)}, ${Math.round(H.z)}), ${Math.round(H.age / 60)} min old, step ${H.pi}/${HW_PLAN.length}` + (st ? `: building a ${B.name.toLowerCase()} (${Object.keys(B.needs).map(k => `${st.have[k] || 0}/${B.needs[k]} ${k}`).join(', ')})` : H.pi >= HW_PLAN.length ? ': camp finished' : ': no site'));
+        out('Store: ' + (Object.keys(inv).map(k => `${inv[k]} ${k}`).join(', ') || 'empty'));
+        for (const c of hwMembers()) { const j = c.ai.job; out(`${c.name} [${c.equip.main || 'bare hands'}${c.equip.chest ? ', clothed' : ''}] ${c.hwRaid ? 'on a war party' : c.ai.target ? 'fighting' : !j ? 'idle' : j.dump ? 'putting things away' : (j.make ? 'making ' + j.make : j.fuel ? 'feeding the fire' : j.site ? 'building' : 'stocking up') + ': ' + Object.keys(j.needs).map(k => `${hwHeld(c, k)}/${j.needs[k]} ${k}`).join(', ') + (j.tg ? ` (at a ${j.tg.kind})` : '')}`); }
+        return; }
       case 'bloodmoon': { if (W.blood) { endBlood(); return out('Blood moon ended.'); } W.forceBlood = true; if (isNight()) W.wasNightBM = false; else { W.time = 20.6; sendTime(); } return out('The blood moon rises.'); }
       case 'time': { const h = parseFloat(a0); if (!(h >= 0 && h < 24)) return out('Usage: time <0-24>'); W.time = h; sendTime(); return out(`Time set to ${h}:00.`); }
       case 'daylen': { const m = parseFloat(a0); if (!(m >= 1 && m <= 240)) return out('Usage: daylen <minutes 1-240>'); W.dayLen = m * 60; sendTime(); return out(`A full day now lasts ${m} minutes.`); }
@@ -4554,7 +4708,7 @@ function start(opts = {}) {
       if (c.kind === 'player' && c.workAt) stepWork(c, dt); if (c.working && W.clock - (c.workSeen || 0) > 0.3) c.working = 0;
       if (c.burnT > 0) { c.burnT -= dt; if (c.alive) { c.hp -= 9 * dt; c.youDirty = true; if (c.ai && c.ai.fear) c.ai.fear(c.x + rand(-1, 1), c.z + rand(-1, 1)); if (c.hp <= 0) { if (c.mods && c.mods.undying) c.hp = 1; else die(c, c.lastHit, 0, 0, 1); } } }
       if (c.alive) stepRanged(c, dt);
-      if (c.ai && c.state === 'active' && c.frozenT <= 0 && (!c.lod || (tickN + c.id) % 3 === 0)) { c.ai.update(c.lod ? dt * 3 : dt); if (c.ai instanceof FighterAI && c.carry) dropCarry(c); }
+      if (c.ai && c.state === 'active' && c.frozenT <= 0 && (!c.lod || (tickN + c.id) % 3 === 0)) { c.ai.update(c.lod ? dt * 3 : dt); if (c.ai instanceof FighterAI && c.carry && !(c.team === 'warden' && !c.ai.target)) dropCarry(c); }
       if (c.ai && !(c.ai instanceof FighterAI)) { /* civ */ } else if (c.ai) { const sp = Math.hypot(c.dx, c.dz); if (sp > 4.3) { c.dx *= 4.3 / sp; c.dz *= 4.3 / sp; } }
       if (c.climb) { c.climb.t += dt; const u = Math.min(1, c.climb.t / c.climb.dur); const p = S.climbPath(c.climb, u); c.x = p.x; c.z = p.z; c.y = p.y; c.vx = c.vz = c.vy = 0; c.dx = c.dz = 0; if (u >= 1 || c.state !== 'active') { const cl = c.climb, sh = cl.ship && W.chars.get(cl.ship); c.climb = null; c.gy = S.supportAt(c.x, c.z, c.y, standCands(c.x, c.z)); if (sh && sh.alive && u >= 1 && c.alive) deckBoard(c, sh, 0, cl.lx, cl.lz); } }
       if (c.rider) { const r = W.chars.get(c.rider); if (!r || r.mount !== c.id) { c.rider = 0; c.ride = null; } else if (c.state === 'active' && c.ride) { c.ride.cap = c.wagon ? WG.horseMul : 1; c.rideVel = isBoat(c) ? S.boatStep(c.ride, { steer: r.inp.steer, sail: c.sail, fw: r.inp.fw, run: r.inp.run }, dt, S.BOATS[c.sp]) : S.rideStep(c.ride, r.inp.mx, r.inp.mz, r.inp.run, dt); c.yaw = c.faceYaw = c.ride.yaw; } }
@@ -4699,7 +4853,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); running = false; clearTimeout(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { try { gcObs && gcObs.disconnect(); loopMon && loopMon.disable(); } catch (e) { } running = false; clearTimeout(loop); for (const cl of clients) { try { stashProfile(cl); if (cl.joined) saveCompanions(cl.name); } catch (e) { } } save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { hurt, stepWildlife, sleepIn, wake, shipFurniture, wallCross, hostileTo, TOWN, castSkill, stepWardens, hwRaidStep, findPath, losClear, navBuild, NAV, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
+  return { stop, port, world: W, save, _debug: { tick, hwPickJob, hwFind, hwMembers, hwInv, hurt, stepWildlife, sleepIn, wake, shipFurniture, wallCross, hostileTo, TOWN, castSkill, stepWardens, hwRaidStep, findPath, losClear, navBuild, NAV, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 
 module.exports = { start, VERSION };

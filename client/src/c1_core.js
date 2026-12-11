@@ -262,9 +262,11 @@ const SFX = {
   vols: { master: 0.8, fx: 0.7, steps: 0.35, music: 0.2, amb: 0.25 },
   applyVolumes() { if (!this.ctx) return; this.out.gain.value = this.vols.master; this.master.gain.value = this.vols.fx * 0.7; this.stepBus.gain.value = this.vols.steps * 0.9; },
   /* the listener is a microphone on the camera aimed at your character: zoom in and things get louder and brighter, zoom out and they get quieter and duller */
-  MIC_REF: 9,
-  micDist(pos) { return pos ? pos.distanceTo(camera.position) : this.MIC_REF / 0.6; },
-  vol(pos, range) { if (!pos) return 1; const d = this.micDist(pos); if (d > (range || 60)) return 0; return clamp(this.MIC_REF / Math.max(this.MIC_REF * 0.6, d), 0, 1.4) * clamp((( range || 60) - d) / 12, 0, 1); },
+  /* you hear from where your character stands, not from the camera high overhead: measured from the camera, something at your feet and something forty
+     metres off were nearly the same distance away, so far-off hammering and shouting came through almost as loud as your own */
+  MIC_REF: 6,
+  micDist(pos) { if (!pos) return this.MIC_REF; const m = typeof me === 'function' ? me() : null, L = m ? m.pos : G.camTarget; if (!L) return pos.distanceTo(camera.position); return Math.hypot(pos.x - L.x, pos.z - L.z); },
+  vol(pos, range) { if (!pos) return 1; const d = this.micDist(pos), R = range || 45; if (d > R) return 0; return 0.85 * Math.pow(this.MIC_REF / Math.max(this.MIC_REF, d), 1.35) * clamp((R - d) / 12, 0, 1); },
   ok(name, gap) { const t = performance.now(); if (this.last[name] && t - this.last[name] < gap) return false; this.last[name] = t; return true; },
   noise(o) {
     const c = this.ctx; if (!c || this.muted) return; const v = (o.v || 0.5) * this.vol(o.pos); if (v < 0.01) return;

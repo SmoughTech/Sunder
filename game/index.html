@@ -416,7 +416,7 @@ body.building #prompt{bottom:178px}body.building #hotbar,body.building #abilbar,
 <script src="../shared/shared.js"></script>
 <script src="sfx.js"></script>
 <script>
-var APP_VERSION = "0.99.22";
+var APP_VERSION = "0.99.23";
 'use strict';
 /* ================= CORE ================= */
 /* ---------- colour ----------
@@ -7154,6 +7154,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Enter') { e.preventDefault(); UI.toggleChat(true); return; }
   if (e.repeat) return;
   const y = Net.you;
+  if (e.ctrlKey && Lane.side && /^Digit[1-5]$/.test(e.code)) { e.preventDefault(); send({ t: 'mspend', i: +e.code.slice(5) - 1 }); return; }   // the lane: spend an ability point
   switch (e.code) {
     case 'KeyI': case 'Tab': UI.toggleInv(); break;
     case 'KeyL': BuildMode.toggle(); break;
@@ -7613,7 +7614,7 @@ const Level = {
   p: null, open: false,
   onProg(m) {
     const was = this.p; this.p = m; this.bar();
-    if (this.open) this.render(); Galaxy.onProg(); if (typeof Abil !== 'undefined') Abil.render(true);
+    if (this.open) this.render(); Galaxy.onProg(); if (typeof Abil !== 'undefined') Abil.render(true); if (typeof Lane !== 'undefined') Lane.ui();
   },
   bar() {
     const p = this.p, el = $('xpwrap'); if (!p) return; el.classList.remove('hidden');
@@ -7977,10 +7978,23 @@ const Lane = {
   tick() {
     const c = me(), on = this.in(c && c.pos); if (on) { this.ensure(); const M = SH.MOBA, p = c.pos; p.x = clamp(p.x, M.x0 + 0.6, M.x0 + M.len - 0.6); p.z = clamp(p.z, -M.half + 0.6, M.half - 0.6); }
     if (this.g) this.g.visible = on;
+    if (this.side && (this.uiT = (this.uiT || 0) + 1) % 30 === 0) this.ui();
     if (this.backAt) { const left = Math.ceil((this.backAt - performance.now()) / 1000), b = $('respawnBtn'); if (left > 0) b.textContent = `BACK AT THE CASTLE IN ${left} s`; else { this.backAt = 0; b.textContent = 'WAKE UP AGAIN (R)'; if (Net.you && Net.you.dead) send({ t: 'respawn' }); } }
   },
-  /* the server says we have joined or left a match */
-  set(m) { this.side = m.on ? m.side : ''; this.backAt = 0; $('respawnBtn').textContent = 'WAKE UP AGAIN (R)'; },
+  /* the server says we have joined or left a match, or the score has changed */
+  set(m) { const was = this.side; this.side = m.on ? m.side : ''; this.st = m.on ? m : null; this.t0At = performance.now(); if (was !== this.side) { this.backAt = 0; $('respawnBtn').textContent = 'WAKE UP AGAIN (R)'; } this.ui(); },
+  /* the match's own bits of screen: the score in the top right corner, and above the hotbar the abilities a point can be spent on */
+  ui() {
+    if (!this.hud) { const h = this.hud = document.createElement('div'); h.style.cssText = 'position:fixed;top:92px;right:18px;z-index:20;padding:7px 12px;border-radius:6px;background:rgba(18,16,12,0.82);border:1px solid rgba(232,200,120,0.35);color:#e8e0cc;font:600 13px/1.5 Georgia,serif;text-align:right;pointer-events:none'; document.body.appendChild(h);
+      const u = this.up = document.createElement('div'); u.style.cssText = 'position:fixed;left:50%;bottom:132px;transform:translateX(-50%);z-index:20;display:flex;gap:6px;align-items:stretch'; document.body.appendChild(u);
+      u.addEventListener('mousedown', e => { const b = e.target.closest('[data-i]'); if (b) { e.preventDefault(); e.stopPropagation(); send({ t: 'mspend', i: +b.dataset.i }); } }); }
+    const on = !!this.side, st = this.st, p = typeof Level !== 'undefined' && Level.p, P = on && p && p.moba; this.hud.style.display = on ? 'block' : 'none'; this.up.style.display = P && P.pts > 0 ? 'flex' : 'none'; if (!on) return;
+    const t = Math.max(0, st.t0 || 0) + (this.t0At ? (performance.now() - this.t0At) / 1000 : 0), mm = Math.floor(t / 60), ss = String(Math.floor(t % 60)).padStart(2, '0');
+    this.hud.innerHTML = `<span style="color:${this.side === 'A' ? '#7ab0ff' : '#ff7a6a'}">Team ${escH(st.name || '')}</span> · ${mm}:${ss}<br><span style="color:#f0d060">${st.gold || 0} gold</span> · ${st.k || 0} kill${st.k === 1 ? '' : 's'} · ${st.d || 0} death${st.d === 1 ? '' : 's'}`;
+    if (!P || P.pts <= 0) return; const keys = 'ZXTYU';
+    this.up.innerHTML = `<div style="align-self:center;color:#f0d060;font:700 13px Georgia,serif;margin-right:4px;text-shadow:0 1px 2px #000">${P.pts} point${P.pts === 1 ? '' : 's'}:</div>` + P.kit.map((id, i) => { const A = SH.ABIL[id], r = P.rank[id] || 0, need = r < 4 ? SH.mobaGate(i, r) : 0, ok = r < 4 && p.lvl >= need;
+      return `<div data-i="${i}" title="${escH(A.desc || '')}" style="cursor:${ok ? 'pointer' : 'default'};opacity:${ok ? 1 : 0.5};min-width:104px;padding:5px 8px;border-radius:6px;background:rgba(24,20,14,0.9);border:1px solid ${ok ? '#e8c878' : 'rgba(232,200,120,0.25)'};color:#e8e0cc;font:12px/1.35 Georgia,serif;text-align:center"><b>${A.ico || ''} ${escH(A.name)}</b>${i === 4 ? ' ★' : ''}<br><span style="letter-spacing:2px;color:#f0d060">${'●'.repeat(r)}${'○'.repeat(4 - r)}</span><br><span style="color:#b8b0a0">${r >= 4 ? 'full' : ok ? (r ? 'raise' : 'learn') + ' · Ctrl+' + (i + 1) + ' · ' + keys[i] : 'needs level ' + need}</span></div>`; }).join('');
+  },
   died(wait) { this.backAt = performance.now() + wait * 1000; },
   tag(e) { const s = e.look.sd; return s ? (s === 'A' ? '#7ab0ff' : '#ff7a6a') : null; }
 };

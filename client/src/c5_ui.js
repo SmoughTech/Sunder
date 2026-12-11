@@ -946,6 +946,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Enter') { e.preventDefault(); UI.toggleChat(true); return; }
   if (e.repeat) return;
   const y = Net.you;
+  if (e.ctrlKey && Lane.side && /^Digit[1-5]$/.test(e.code)) { e.preventDefault(); send({ t: 'mspend', i: +e.code.slice(5) - 1 }); return; }   // the lane: spend an ability point
   switch (e.code) {
     case 'KeyI': case 'Tab': UI.toggleInv(); break;
     case 'KeyL': BuildMode.toggle(); break;

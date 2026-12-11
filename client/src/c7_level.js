@@ -4,7 +4,7 @@ const Level = {
   p: null, open: false,
   onProg(m) {
     const was = this.p; this.p = m; this.bar();
-    if (this.open) this.render(); Galaxy.onProg(); if (typeof Abil !== 'undefined') Abil.render(true);
+    if (this.open) this.render(); Galaxy.onProg(); if (typeof Abil !== 'undefined') Abil.render(true); if (typeof Lane !== 'undefined') Lane.ui();
   },
   bar() {
     const p = this.p, el = $('xpwrap'); if (!p) return; el.classList.remove('hidden');

@@ -61,7 +61,7 @@ const Pings = {
 /* a jeweler's trade window: their wares, your trophies, and your jewelry they will buy */
 const Shop = {
   open(m) {
-    const P = $('shopPanel'); if (m.close) { P.classList.add('hidden'); return; } this.m = m; if (m.kind === 'vendor') return this.openVendor(m, P);
+    const P = $('shopPanel'); if (m.close) { P.classList.add('hidden'); return; } this.m = m; if (m.kind === 'lane') return this.openLane(m, P); if (m.kind === 'vendor') return this.openVendor(m, P);
     const T = id => { const d = ITEMS[id] || {}; const tc = d.ring ? '#' + SH.RING_TIERS[d.ring.tier].col.toString(16).padStart(6, '0') : '#e8e0c8'; return `<img src="${icon(id)}" alt=""><div class="info"><div class="nm" style="color:${tc}">${d.name || id}</div><div class="need">${d.cat || ''}${d.desc ? ' · ' + d.desc : ''}</div></div>`; };
     P.innerHTML = `<h3>${m.name.toUpperCase()}, JEWELER <span style="cursor:pointer" id="shopCl">✕</span></h3><div class="sg">Your purse: <b>${m.gold}</b> gold</div>
       <div class="sh">For sale <span class="dim">(new pieces every day)</span></div>${m.stock.length ? m.stock.map(o => `<div class="rec">${T(o.id)}<button data-buy="${o.id}" ${m.gold >= o.price ? '' : 'disabled'}>Buy · ${o.price}g</button></div>`).join('') : '<div class="dim sg">Sold out until tomorrow.</div>'}
@@ -82,6 +82,17 @@ const Shop = {
     P.classList.remove('hidden'); $('shopCl').onclick = () => P.classList.add('hidden');
     P.querySelectorAll('[data-vb]').forEach(b => b.onclick = e => send({ t: 'shop', id: m.id, op: 'vbuy', i: +b.dataset.vb, n: e.shiftKey ? 5 : 1 }));
     P.querySelectorAll('[data-x]').forEach(b => b.onclick = () => send({ t: 'shop', id: m.id, op: 'xchg', dir: b.dataset.x, all: b.dataset.all ? 1 : 0 }));
+  },
+  /* the lane's quartermaster: everything is paid for in match gold, by category; what you carry can be sold back for half */
+  openLane(m, P) {
+    const nm = id => /^(ring|neck)@/.test(id) ? `${SH.RING_TIERS[+id.split('@')[1]].name} ${id.startsWith('ring') ? 'ring' : 'amulet'} (random powers)` : (ITEMS[id] || {}).name || id, ic = id => icon(/^(ring|neck)@/.test(id) ? 'gold_coin' : id), keep = P.scrollTop, cats = [...new Set(m.goods.map(g => g.cat))];
+    const stat = id => { const w = SH.WEAPONS[id], d = ITEMS[id] || {}; return w && w.dmg > 8 ? `damage ${w.dmg}` : d.armor && Object.keys(d.armor).length ? 'armour ' + Object.entries(d.armor).map(([k, v]) => `${k} ${Math.round(v * 100)}%`).join(', ') : SH.POTIONS[id] ? (SH.POTIONS[id].desc || Object.entries(SH.POTIONS[id].mods).map(([k, v]) => `${({ res: 'less damage taken', kdres: 'harder to knock down', sta: 'stamina regen', melee: 'melee damage', knock: 'knockback', speed: 'speed', sprint: 'sprint', hp: 'health', heal: 'healing' })[k] || k} +${v < 1 ? Math.round(v * 100) + '%' : v}`).join(', ') + ` for ${Math.round(SH.POTIONS[id].t / 60)} min`) : d.desc || ''; };
+    P.innerHTML = `<h3>${escH(m.name.toUpperCase())} <span style="cursor:pointer" id="shopCl">✕</span></h3><div class="sg">Match gold: <b style="color:#f0d060">${m.gold}</b>${m.mine ? '' : ' · <span class="dim">this quartermaster serves the other side</span>'}</div>`
+      + cats.map(cat => `<div class="sh">${cat}</div>` + m.goods.map((g, i) => g.cat !== cat ? '' : `<div class="rec"><img src="${ic(g.id)}" alt=""><div class="info"><div class="nm">${escH(nm(g.id))}${g.n > 1 ? ` ×${g.n}` : ''}</div><div class="need">${escH(stat(g.id))}</div></div><button data-lb="${i}" ${m.mine && m.gold >= g.g ? '' : 'disabled'}>${g.g} gold</button></div>`).join('')).join('')
+      + (m.sell.length ? `<div class="sh">Sell back <span class="dim">(half price)</span></div>` + m.sell.map(([i, id, n, pr]) => `<div class="rec"><img src="${icon(id)}" alt=""><div class="info"><div class="nm">${escH((ITEMS[id] || {}).name || id)}${n > 1 ? ` ×${n}` : ''}</div></div><button data-ls="${i}" ${m.mine ? '' : 'disabled'}>Sell one · ${pr} gold</button></div>`).join('') : '');
+    P.classList.remove('hidden'); P.scrollTop = keep; $('shopCl').onclick = () => P.classList.add('hidden');
+    P.querySelectorAll('[data-lb]').forEach(b => b.onclick = () => send({ t: 'shop', id: m.id, op: 'lbuy', i: +b.dataset.lb }));
+    P.querySelectorAll('[data-ls]').forEach(b => b.onclick = () => send({ t: 'shop', id: m.id, op: 'lsell', idx: +b.dataset.ls }));
   },
   update() { const P = $('shopPanel'); if (P.classList.contains('hidden') || !this.m) return; const e = Net.chars.get(this.m.id), c = me(); if (!e || !c || Math.hypot(e.c.pos.x - c.pos.x, e.c.pos.z - c.pos.z) > 4) P.classList.add('hidden'); }
 };
@@ -791,6 +802,7 @@ function interactPrompt(c, y) {
   for (const e of Net.chars.values()) {
     const a = e.c; if (!a.alive || a.beast || !(e.look.jeweler || e.look.vendor || e.look.comp === Net.name)) continue; const d = Math.hypot(a.pos.x - c.pos.x, a.pos.z - c.pos.z) - 0.3; if (d >= 1.4) continue;
     if (e.look.comp) put(d + 0.2, `<kbd>F</kbd> Tell ${e.look.name} to stay or follow · hold <kbd>F</kbd> to dismiss`);
+    else if (e.look.vendor === 'lane') put(d + 0.2, `<kbd>F</kbd> Buy from the quartermaster: weapons, armour, potions and trinkets for match gold`);
     else if (e.look.vendor) put(d + 0.2, `<kbd>F</kbd> Trade with ${e.look.name}: bread, bandages, supplies, and silver changed into gold`);
     else put(d + 0.2, `<kbd>F</kbd> Trade with ${e.look.name}, jeweler`);
   }

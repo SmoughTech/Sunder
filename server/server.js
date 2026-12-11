@@ -550,7 +550,7 @@ function start(opts = {}) {
     if (a.kind === 'player' && t.kind === 'player' && duelOn(a.name, t.name)) { duelTouch(a.name, t.name); return false; } if (t.sp) return !!(t.owner && a.kind === 'player' && a.name !== t.owner); if (t.team === 'bandit' || t.team === 'undead' || t.flagT > 0) return false; if (a.team === 'law' || a.team === 'bandit' || a.team === 'undead') return false; return true; }
   function flag(c, why) { if (c.team === 'law' || c.team === 'bandit' || c.team === 'undead') return; const was = c.flagT > 0; c.flagT = 180 * (1 - Math.min(0.6, (c.mods && c.mods.flag) || 0)); c.youDirty = true; if (!was) { c.msg(`You are flagged as a criminal (${why}). Guards will attack you.`, 'bad'); ev({ k: 'flag', id: c.id, on: 1 }); } }
   function hurt(t, a, o) {
-    if (a && a !== t && a.side && a.side === t.side) return 0;   // the lane: nobody can harm their own side
+    if (t.laneShop || (a && a !== t && a.side && a.side === t.side)) return 0;   // the lane: nobody can harm their own side, or a quartermaster
     if (a && t.side && a.side && a.kind === 'player') (t.assist = t.assist || {})[a.name] = W.clock;
     if (a && a !== t && a.kind !== 'player' && (a.team === 'law' || a.team === 'merc') && !a.companion && (t.team === 'law' || t.team === 'merc' || !(a.ai && (a.ai.target === t || hostileTo(a.ai, t))))) return 0;   // a guard's or mercenary's stray blow or arrow does nothing to other guards, or to anyone they are not actually fighting
     if (a && a.kind === 'player' && a.x > S.DUN.x && o.dmg > 0) { const dg = dunAt(a.x); if (dg && dg.twist === 'glass') o = Object.assign({}, o, { dmg: o.dmg * 2 }); }
@@ -2823,7 +2823,7 @@ function start(opts = {}) {
     return { t: 'shop', id: npc.id, name: npc.name, stock, trophies, sell, gold: Math.floor(coinValue(c)) };
   }
   /* merchants and peddlers: basic goods for silver, and coin changed both ways (10 silver = 1 gold) */
-  function vendorOut(c, npc) { return { t: 'shop', kind: 'vendor', peddler: npc.vendor === 'peddler' ? 1 : 0, id: npc.id, name: npc.name, goods: S.VENDOR_GOODS, silver: invCount(c, 'silver_coin'), gold: invCount(c, 'gold_coin') }; }
+  function vendorOut(c, npc) { if (npc.vendor === 'lane') return laneShopOut(c, npc); return { t: 'shop', kind: 'vendor', peddler: npc.vendor === 'peddler' ? 1 : 0, id: npc.id, name: npc.name, goods: S.VENDOR_GOODS, silver: invCount(c, 'silver_coin'), gold: invCount(c, 'gold_coin') }; }
   function paySilver(c, s) {
     const sv = invCount(c, 'silver_coin'), gd = invCount(c, 'gold_coin'); if (sv + gd * 10 < s) return false;
     if (sv >= s) invTake(c, 'silver_coin', s); else { const need = s - sv, g = Math.ceil(need / 10); invTake(c, 'silver_coin', sv); invTake(c, 'gold_coin', g); const ch = g * 10 - need; if (ch) giveOrDrop(c, 'silver_coin', ch); }
@@ -2868,6 +2868,7 @@ function start(opts = {}) {
   function shopOpen(c, npc) { c.shopId = npc.id; send(c.client, shopOut(c, npc)); }
   function shopOp(c, m) {
     const npc = W.chars.get(m.id); if (!npc || !npc.alive || c.shopId !== npc.id || Math.hypot(npc.x - c.x, npc.z - c.z) > 4) return send(c.client, { t: 'shop', close: 1 });
+    if (npc.vendor === 'lane') { laneShopOp(c, npc, m); return send(c.client, vendorOut(c, npc)); }
     if (npc.vendor) { vendorOp(c, npc, m); c.youDirty = true; return send(c.client, vendorOut(c, npc)); }
     if (m.op === 'buy') { const st = shopStock(npc), i = st.indexOf(m.item); if (i < 0) return; const pr = JEWEL_PRICE[jewelTier(m.item)]; if (!payGold(c, pr)) return c.msg(`That costs ${pr} gold; you have ${Math.floor(coinValue(c))}.`, 'info', 'shop'); if (invAdd(c, m.item, 1)) { const p = frontPos(c); spawnItem(m.item, p.x, 1, p.z, 0, 1, 0); } st.splice(i, 1); c.msg(`You buy the ${ITEMS[m.item].name} for ${pr} gold.`, 'good', 'shop'); }
     else if (m.op === 'sell') { const s = c.inv[m.idx]; if (!s || jewelTier(s.id) < 0) return; const pr = Math.round(JEWEL_PRICE[jewelTier(s.id)] * 0.35); c.inv[m.idx] = null; invAdd(c, 'gold_coin', pr); c.msg(`${npc.name} buys your ${ITEMS[s.id].name} for ${pr} gold.`, 'good', 'shop'); }
@@ -4108,7 +4109,8 @@ function start(opts = {}) {
     for (const side of ['A', 'B']) { const C = MB.castle[side], dir = side === 'A' ? 1 : -1;
       put({ type: 'palisade_ring', x: C.x, z: C.z, rot: side === 'A' ? 0 : Math.PI }, side, { open: true });
       M.core[side] = put({ type: 'claim_tower', x: C.x - dir * 1.0, z: C.z }, side, { core: true, hp: null }).id;
-      put({ type: 'campfire', x: C.x - dir * 4.5, z: C.z + 5, fuel: 1e9 }, side); }
+      put({ type: 'campfire', x: C.x - dir * 4.5, z: C.z + 5, fuel: 1e9 }, side);
+      const q = new Char({ kind: 'civ', name: 'Quartermaster', team: 'civ', x: C.x - dir * 4.6, z: C.z - 5, hp: 500, equip: { chest: 'doublet', legs: 'trousers_dark', feet: 'boots', back: side === 'A' ? 'cape_blue' : 'cape_red' }, yaw: dir > 0 ? 0.6 : -0.6 }); q.y = q.gy = MB.y; q.vendor = 'lane'; q.shopSide = side; q.laneShop = true; addChar(q); M.chars.push(q.id); }
     for (const T of MB.towers) { const st = put({ type: 'claim_tower', x: T.x, z: T.z }, T.side, { tk: T.k, hp: 1500 }); M.towers.push(st.id); M.arch[st.id] = [];
       for (const off of [-0.55, 0.55]) { const a = spawnNpc('archer', T.x + off, T.z, { post: [T.x + off, T.z, T.side === 'A' ? Math.PI / 2 : -Math.PI / 2] }); a.name = MB.names[T.side] + ' Archer'; a.team = 'moba'; a.side = T.side; a.equip.main = 'shortbow'; a.y = a.gy = MB.y + S.TOWERS.claim_tower.deck + 0.05; a.perch = a.y; a.ai.range = 24; a.ai.hold = true; a.ai.leash = 0; recalc(a); lookChanged(a); M.chars.push(a.id); M.arch[st.id].push(a.id); } }
     for (const t of S.mobaTrees()) { const tr = Object.assign({ id: newId() }, t); addTree(tr); M.trees.push(tr.id); ev({ k: 'tree', tr: treeOut(tr) }); }
@@ -4189,6 +4191,26 @@ function start(opts = {}) {
     if (bow) { c.dx = c.dz = 0; c.faceYaw = Math.atan2(st.x - c.x, st.z - c.z); if (W.clock >= (ai.swT || 0)) { ai.swT = W.clock + 1.7; damageTower(st, c, 9 * (c.dmgMul || 1) / 0.55); } return true; }
     hwSwing(c, ai, {}, st.x, st.z); return true;
   }
+  /* the quartermaster in each castle sells for match gold. What is bought is gone with the match character when the match ends. */
+  const LANE_GOODS = (() => { const L = [], add = (cat, rows) => { for (const [id, g, n] of rows) if (ITEMS[id] || /^(ring|neck)@/.test(id)) L.push({ cat, id, g, n: n || 1 }); };
+    add('Supplies', [['bandage', 30, 3], ['bread', 30, 2], ['arrow_feather', 40, 30], ['arrow_iron', 90, 30], ['bolt_feather', 50, 30], ['bolt_iron', 100, 30]]);
+    add('Potions', [['potion_swift', 90], ['potion_iron', 110], ['potion_might', 110], ['potion_vigor', 160]]);
+    add('Weapons', [['dagger', 90], ['steel_dagger', 300], ['mythril_dagger', 700], ['sword', 150], ['steel_sword', 450], ['mythril_sword', 1000], ['mace', 200], ['steel_mace', 520], ['mythril_mace', 1100], ['greatsword', 320], ['steel_greatsword', 700], ['mythril_greatsword', 1400],
+      ['longbow', 300], ['crossbow', 480], ['wand_fire', 150], ['wand_frost', 200], ['wand_force', 220], ['wand_storm', 260], ['wand_heal', 220]]);
+    add('Shields', [['shield_round', 100], ['shield_kite', 260], ['steel_shield_kite', 500], ['mythril_shield_kite', 900]]);
+    add('Armour', [['cap_leather', 60], ['jerkin', 120], ['pants_leather', 100], ['boots', 60], ['robe', 80], ['helm_kettle', 220], ['chainmail', 420], ['gauntlets', 200], ['sabatons', 180], ['greaves', 420], ['helm_iron', 400], ['plate', 800], ['steel_chainmail', 750], ['steel_plate', 1300], ['mythril_plate', 2000]]);
+    add('Trinkets', [['ring@0', 250], ['ring@2', 600], ['neck@1', 450], ['neck@3', 1100]]);
+    return L; })();
+  const lanePrice = id => { const G = LANE_GOODS.find(q => q.id === id); return G ? Math.floor(G.g / G.n / 2) : /^(ring|neck)_\d/.test(id) ? Math.floor(((LANE_GOODS.find(q => q.id === id.split('_')[0] + '@' + id.split('_')[1]) || {}).g || 0) / 2) : 0; };   // what the quartermaster gives for one of a thing: half its price
+  function laneShopOut(c, npc) { const m = c.client && c.client.match; return { t: 'shop', kind: 'lane', id: npc.id, name: npc.name, gold: m ? m.gold : 0, mine: !!m && m.side === npc.shopSide, goods: LANE_GOODS,
+    sell: c.inv.map((q, i) => q && lanePrice(q.id) > 0 ? [i, q.id, q.n, lanePrice(q.id)] : null).filter(Boolean) }; }
+  function laneShopOp(c, npc, m) {
+    const cl = c.client, M = cl && cl.match; if (!M || M.side !== npc.shopSide) return c.msg('This quartermaster serves the other side.', 'info', 'shop');
+    if (m.op === 'lbuy') { const G = LANE_GOODS[m.i | 0]; if (!G) return; if (M.gold < G.g) return c.msg(`That costs ${G.g} gold; you have ${M.gold}.`, 'info', 'shop');
+      const tr = /^(ring|neck)@(\d)$/.exec(G.id), id = tr ? jewel(tr[1], +tr[2]) : G.id; M.gold -= G.g; giveOrDrop(c, id, G.n); c.msg(`You buy ${ITEMS[id] ? ITEMS[id].name : 'a trinket'}${G.n > 1 ? ' ×' + G.n : ''} for ${G.g} gold.`, 'good', 'shop'); }
+    else if (m.op === 'lsell') { const i = m.idx | 0, q = c.inv[i], pr = q && lanePrice(q.id); if (!pr) return; M.gold += pr; q.n--; if (q.n <= 0) c.inv[i] = null; c.msg(`Sold for ${pr} gold.`, 'info', 'shop'); }
+    c.youDirty = true; mobaHud(cl);
+  }
   function mobaEnd() {
     const M = Match; if (!M) return; for (const cl of mobaClients()) mobaLeave(cl, M.winner ? `${mobaName(M.winner)} won the match. You are back where you were.` : 'The match is over. You are back where you were.');
     for (const id of M.chars.concat(M.mobs)) { const c = W.chars.get(id); if (c) removeChar(c); } for (const id of M.structs) { const st = W.structs.get(id); if (st) { W.structs.delete(id); gridRemovePt(st); ev({ k: 'sgone', id }); } }
@@ -4200,7 +4222,7 @@ function start(opts = {}) {
     for (const id of M.towers) { const st = W.structs.get(id); if (st && !st.built && !st.fell) { st.fell = true; for (const aid of M.arch[id] || []) { const a = W.chars.get(aid); if (a && a.alive) die(a, null, 0, 0, 0); } mobaSay(`${mobaName(st.moba)} has lost ${st.tk === 1 ? 'its outer' : 'its inner'} tower!`, 'bad'); for (const cl of mobaClients()) if (cl.match.side !== st.moba) mobaGain(cl, 120, 90); } }
     M.mobs = M.mobs.filter(id => { const m = W.chars.get(id); if (m && !m.alive && W.clock - (m.deadAt || (m.deadAt = W.clock)) > 12) { removeChar(m); return false; } return !!m; });
     if (!M.over && W.clock >= M.waveAt && M.players.size) { M.waveAt = W.clock + 30; mobaWave('A'); mobaWave('B'); }
-    for (const id of M.chars) { const a = W.chars.get(id); if (a && a.alive && a.perch) { a.y = a.gy = a.perch; a.vy = 0; } }
+    for (const id of M.chars) { const a = W.chars.get(id); if (a && a.laneShop) { a.hp = a.maxHp; continue; } if (a && a.alive && a.perch) { a.y = a.gy = a.perch; a.vy = 0; } }
     if (!M.over) for (const side of ['A', 'B']) { const core = W.structs.get(M.core[side]); if (!core || !core.built) { M.over = W.clock; M.winner = side === 'A' ? 'B' : 'A'; mobaSay(`The keep of ${mobaName(side)} has fallen. ${mobaName(M.winner)} wins!`, 'good'); break; } }
     if (M.over && W.clock - M.over > 12) return mobaEnd();
     if (!M.over && !M.players.size && W.clock - M.t0 > 30) mobaEnd();
@@ -5080,7 +5102,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); running = false; clearTimeout(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { try { gcObs && gcObs.disconnect(); loopMon && loopMon.disable(); } catch (e) { } running = false; clearTimeout(loop); for (const cl of clients) { try { stashProfile(cl); if (cl.joined && !cl.match) saveCompanions(cl.name); } catch (e) { } } save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { tick, mobaGain, mobaSpend, mobaWave, useAbility, damageTower, die, command, mobaJoin, mobaLeave, mobaEnd, match: () => Match, storeOp, plotUse, hwPickJob, hwFind, hwMembers, hwInv, hurt, stepWildlife, sleepIn, wake, shipFurniture, wallCross, hostileTo, TOWN, castSkill, stepWardens, hwRaidStep, findPath, losClear, navBuild, NAV, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
+  return { stop, port, world: W, save, _debug: { tick, shopOp, mobaGain, mobaSpend, mobaWave, useAbility, damageTower, die, command, mobaJoin, mobaLeave, mobaEnd, match: () => Match, storeOp, plotUse, hwPickJob, hwFind, hwMembers, hwInv, hurt, stepWildlife, sleepIn, wake, shipFurniture, wallCross, hostileTo, TOWN, castSkill, stepWardens, hwRaidStep, findPath, losClear, navBuild, NAV, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 
 module.exports = { start, VERSION };

@@ -1493,6 +1493,15 @@ function start(opts = {}) {
   const hasHoe = c => c.equip.main === 'hoe' || invCount(c, 'hoe') > 0;
   const hasKnife = c => S.isKnife(c.equip.main) || c.inv.some(s => s && S.isKnife(s.id));
   function doorOf(st) { const L = st.boxes && st.boxes.filter(b => b.door); if (!L || !L.length) return null; if (L.length === 1) return L[0]; return { x0: Math.min(...L.map(b => b.x0)), x1: Math.max(...L.map(b => b.x1)), z0: Math.min(...L.map(b => b.z0)), z1: Math.max(...L.map(b => b.z1)) }; }
+  /* a shove: standing or swimming beside a boat of your own side that nobody is steering, the kick key pushes it a step away from you (off the sand, clear of
+     the dock), whether or not it needs repairs. E is kept for patching the hull. */
+  function shoveBoat(c) {
+    if (c.deck || c.mount || (c.shoveT || 0) > W.clock) return false;
+    for (const b of charsNear(c.x, c.z, 16)) { if (!isBoat(b) || !b.alive || b.rider || (b.owner && !sameSide(b.owner, c.name))) continue; const dist = isGalleon(b) ? hullDist(b, c.x, c.z) : Math.hypot(b.x - c.x, b.z - c.z) - b.rad; if (dist > 1.3) continue;
+      let dx = b.x - c.x, dz = b.z - c.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; const step = 1.2, nx = b.x + dx * step, nz = b.z + dz * step; c.shoveT = W.clock + 0.7;
+      if (hullClear(b, nx, nz) || S.waterDepth(nx, nz) > S.waterDepth(b.x, b.z) + 0.02) { b.x = nx; b.z = nz; b.vx = b.vz = 0; if (b.ride) b.ride.spd = 0; c.spend(6); ev({ k: 'thud', x: r2(b.x), z: r2(b.z) }); c.msg('You shove the boat.', 'info', 'shove'); } else c.msg('It will not budge that way. Push from the other side.', 'info', 'shove'); return true; }
+    return false;
+  }
   function useTargets(c) {
     const L = [];
     for (const it of W.items.values()) { const d = Math.hypot(it.x - c.x, it.z - c.z); if (d < 1.9 && it.y - c.y < 1.3) L.push({ k: 'item', o: it, d }); }
@@ -1533,11 +1542,7 @@ function start(opts = {}) {
     if (c.swallowedBy) return;
     if (cls === 'gather' && !c.mount && c.state === 'active' && (!c.deck || !useTargets(c).some(T => T.k === 'item' || T.k === 'fish'))) {   // patch a damaged boat of yours with a plank
       for (const b of charsNear(c.x, c.z, 12)) { if (!isBoat(b) || !b.alive || b.hp >= b.maxHp || (isGalleon(b) ? hullDist(b, c.x, c.z) > 1.8 && !(c.deck && c.deck.id === b.id) : Math.hypot(b.x - c.x, b.z - c.z) > b.rad + 1.8) || (b.owner && !sameSide(b.owner, c.name))) continue;
-        if (invCount(c, 'plank') < 1) { c.msg('You need a plank to patch the hull.', 'info', 'boat'); return; } invTake(c, 'plank', 1); c.youDirty = true; b.hp = Math.min(b.maxHp, b.hp + 45); ev({ k: 'thud', x: r2(b.x), z: r2(b.z) }); c.msg(`Hull patched: ${Math.round(b.hp / b.maxHp * 100)}%.`, 'good', 'boat'); return; }
-      /* a shove: standing beside a boat of your own side that nobody is steering, E pushes it a step away from you (to get it off the sand or clear of the dock) */
-      if (!c.deck && (c.shoveT || 0) < W.clock && !useTargets(c).some(T => T.k === 'item' || T.k === 'fish')) for (const b of charsNear(c.x, c.z, 16)) { if (!isBoat(b) || !b.alive || b.rider || (b.owner && !sameSide(b.owner, c.name))) continue; const dist = isGalleon(b) ? hullDist(b, c.x, c.z) : Math.hypot(b.x - c.x, b.z - c.z) - b.rad; if (dist > 1.3) continue;
-        let dx = b.x - c.x, dz = b.z - c.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; const step = 1.2, nx = b.x + dx * step, nz = b.z + dz * step; c.shoveT = W.clock + 0.7;
-        if (hullClear(b, nx, nz) || S.waterDepth(nx, nz) > S.waterDepth(b.x, b.z) + 0.02) { b.x = nx; b.z = nz; b.vx = b.vz = 0; if (b.ride) b.ride.spd = 0; c.spend(6); ev({ k: 'thud', x: r2(b.x), z: r2(b.z) }); c.msg('You shove the boat.', 'info', 'shove'); } else c.msg('It will not budge that way. Push from the other side.', 'info', 'shove'); return; } }
+        if (invCount(c, 'plank') < 1) { c.msg('You need a plank to patch the hull.', 'info', 'boat'); return; } invTake(c, 'plank', 1); c.youDirty = true; b.hp = Math.min(b.maxHp, b.hp + 45); ev({ k: 'thud', x: r2(b.x), z: r2(b.z) }); c.msg(`Hull patched: ${Math.round(b.hp / b.maxHp * 100)}%.`, 'good', 'boat'); return; } }
     if (c.mount) {
       if (cls === 'gather') return; const h = W.chars.get(c.mount);
       if (h && !h.wagon) { const w = wagonAt(h.x - Math.sin(h.yaw) * WG.horseBack, h.z - Math.cos(h.yaw) * WG.horseBack, 1.6); if (w && !w.puller) { if (w.owner && !sameSide(w.owner, c.name)) return c.msg(`That is ${w.owner}'s wagon.`, 'info'); hitch(w, h); return c.msg('Wagon hitched. Ride on to haul it. On foot, F at its tongue unhitches it.', 'good'); } }
@@ -4172,6 +4177,7 @@ function start(opts = {}) {
       I.blk = !!m.blk; I.bdir = DIRS.includes(m.bdir) ? m.bdir : I.bdir; if (Number.isFinite(m.seq)) I.seq = m.seq; I.fw = m.fw > 0 ? 1 : m.fw < 0 ? -1 : 0; I.steer = Number.isFinite(m.steer) ? m.steer : null;
       if (m.sail !== undefined && c.mount) { const b = W.chars.get(c.mount); if (b && isBoat(b) && b.rider === c.id && S.BOATS[b.sp].sails) b.sail = clamp(m.sail | 0, 0, 2); }
       c.crouch = !!m.crouch && c.state === 'active' && !c.mount && !c.sleep;
+      if (m.kick && c.alive && c.state === 'active' && shoveBoat(c)) m.kick = 0;
       if (c.mount) { m.jump = 0; m.roll = 0; m.kick = 0; } if (c.deck) { if (m.jump && c.state === 'active' && c.frozenT <= 0) deckJump(c, +m.fx || 0, +m.fz || 0); m.jump = 0; m.roll = 0; }
       if (c.sleep && (Math.abs(I.mx) + Math.abs(I.mz) > 0.2 || m.atk || m.jump || m.roll)) { wake(c); m.jump = 0; m.roll = 0; }
       if (c.state === 'active' && c.frozenT <= 0) {

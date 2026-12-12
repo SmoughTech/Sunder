@@ -449,6 +449,13 @@ function structModel(type, ghost, frac, d) {
     for (const sd of [-1, 1]) g.add(mk(box(0.3, 0.5, 0.4), st2, sd * 0.62, 0.55, 0));
     if (!ghost) { const fm = new THREE.MeshBasicMaterial({ color: wild ? 0x58c8ff : 0x8a9cff, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }), film = new THREE.Mesh(new THREE.CircleGeometry(R0 - 0.2, 24), fm); film.position.set(0, cy, 0); film.userData.noMerge = true; film.visible = false; g.add(film); g.userData.wayFilm = film; g.userData.wayKey = wild ? d.wkey : 'g' + d.id; P.push({ m: fm, a: 0.42, w: 1.7, ph: 2, lo: 0.55 }); }
     if (!wild) { g.add(mk(box(0.5, 0.9, 0.26), m(0x6a665e), 0, 0.79, -0.5)); }
+  } else if (type === 'death_totem') {   // a carved post with a skull set on it, feathers and bone charms, and a thin pale light rising from it so its owner can find it
+    const wd = m(0x4a3524), wd2 = m(0x6a4c30), bone = m(0xd8d0bc), glow = new THREE.MeshBasicMaterial({ color: 0x8fffd8 }), beam = new THREE.MeshBasicMaterial({ color: 0x8fffd8, transparent: true, opacity: 0.16, depthWrite: false });
+    for (let k = 0; k < 5; k++) { const a = k / 5 * 6.283, b = mk(sph(0.14, 6), m(0x5a5852), Math.cos(a) * 0.3, 0.06, Math.sin(a) * 0.3); b.scale.y = 0.6; g.add(b); }
+    g.add(mk(cyl(0.11, 0.15, 1.5, 6), wd, 0, 0.75, 0)); for (const y of [0.45, 0.8, 1.15]) g.add(mk(cyl(0.165, 0.165, 0.07, 6), wd2, 0, y, 0));
+    const arm = mk(cyl(0.045, 0.045, 0.9, 5), wd2, 0, 1.22, 0); arm.rotation.z = Math.PI / 2; g.add(arm); for (const sx of [-1, 1]) { const f = mk(box(0.07, 0.32, 0.02), m(sx < 0 ? 0xb03a32 : 0xe8e0d0), sx * 0.4, 1.03, 0); f.rotation.z = sx * 0.2; g.add(f); g.add(mk(sph(0.04, 5), bone, sx * 0.27, 1.12, 0)); }
+    const sk = mk(sph(0.19, 8), bone, 0, 1.66, 0); sk.scale.set(1, 1.05, 1.1); g.add(sk); g.add(mk(box(0.2, 0.12, 0.2), bone, 0, 1.5, 0.03)); for (const sx of [-1, 1]) g.add(mk(sph(0.045, 6), glow, sx * 0.075, 1.67, 0.17));
+    if (!ghost) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.22, 9, 8, 1, true), beam); b.position.y = 6.3; g.add(b); }
   } else if (type === 'guildstone') {   // a weathered standing stone in a ring of footing stones, cut with runes that glow blue and fade in and out, each in its own time
     const st = m(0x6a6763), dk = m(0x47443f), R0 = 0.36, R1 = 0.19, HT = 2.3, rg = GX.rng(4242);
     g.add(mk(cyl(0.66, 0.74, 0.14, 8), dk, 0, 0.07, 0));

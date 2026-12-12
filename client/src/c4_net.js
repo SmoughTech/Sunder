@@ -71,7 +71,7 @@ const World = {
       if (sl > 0.55) cc.lerp(bmain === BI.snow ? K.snowrock : bmain === BI.ash ? K.ash : K.dirt, Math.min(1, (sl - 0.55) * 2)); if (sl > 0.95) cc.lerp(bmain === BI.badlands ? tmp.setHex(0xa0583a) : K.rock, Math.min(1, (sl - 0.95) * 2.5));
       if (h < SH.WL + 0.45) cc.lerp(bmain === BI.snow ? K.snowrock : K.sand, Math.min(1, (SH.WL + 0.45 - h) * 2.2)); if (SH.clayAt(x, z)) cc.lerp(K.clay, 0.8); if (h < SH.WL - 0.05) cc.lerp(K.mud, Math.min(1, (SH.WL - 0.05 - h) * 1.5));
       if (bmain !== BI.snow && bmain !== BI.ash) { const l = 0.3 * cc.r + 0.59 * cc.g + 0.11 * cc.b; cc.r = (cc.r + (l - cc.r) * 0.18) * 0.80; cc.g = (cc.g + (l - cc.g) * 0.18) * 0.74; cc.b = (cc.b + (l - cc.b) * 0.18) * 0.62; }   // earthier, less acid: the grass and ferns carry the green
-      if (x > SH.DUN.x) { const dd = SH.mobaDirt(x, z); if (dd > 0) cc.lerp(tmp.setHex(0x6e5a40).multiplyScalar(0.9 + SH.fbm(x / 3, z / 3, 61, 2) * 0.3), dd * 0.92); const rk = SH.mobaRock(x, z); if (rk > 0) cc.lerp(tmp.setHex(0x6a6862).multiplyScalar(0.8 + SH.fbm(x / 2, z / 2, 67, 2) * 0.45), rk); }   // the lane's worn earth, and the bare rock of its walls and cliffs
+      if (x > SH.DUN.x) Lane.ground(cc, x, z, h);   // the lane paints its own ground: two realms, the old middle, the river, and the dark flat tops of the mesas
       col[k * 3] = cc.r; col[k * 3 + 1] = cc.g; col[k * 3 + 2] = cc.b;
     }
     if (!this.idx) { const idx = new Uint16Array(C * C * 6); let q = 0; for (let j = 0; j < C; j++) for (let i = 0; i < C; i++) { const a = j * n + i, b = a + 1, c = a + n, d = c + 1; idx[q++] = a; idx[q++] = c; idx[q++] = b; idx[q++] = b; idx[q++] = c; idx[q++] = d; } this.idx = new THREE.BufferAttribute(idx, 1); }
@@ -82,7 +82,7 @@ const World = {
     if (NT > 0) {
       const tm = this.tuftMats[B.id] || (this.tuftMats[B.id] = new THREE.MeshLambertMaterial({ color: (((B.ground >> 16 & 255) * 0.82) << 16) | (((B.ground >> 8 & 255) * 0.82) << 8) | ((B.ground & 255) * 0.82) }));
       tufts = new THREE.InstancedMesh(this.tuftGeo, tm, NT); const m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), p = new V3(), sc = new V3(); const R = SH.rng((ci * 7919 + cj * 104729) >>> 0); let c = 0;
-      for (let t = 0; t < NT * 3 && c < NT; t++) { const x = x0 + R() * C, z = z0 + R() * C, h = T(x, z); if (h < SH.WL + 0.3 || SH.slopeAt(x, z) > 0.6 || SH.settlementAt(x, z, 1) || (x > SH.DUN.x && (SH.mobaDirt(x, z) > 0.35 || SH.mobaRock(x, z) > 0.2))) continue; p.set(x, h, z); qq.setFromAxisAngle(UP, R() * 6.28); const k = 0.6 + R() * 0.9; sc.set(k, k * (0.7 + R() * 0.8), k); m4.compose(p, qq, sc); tufts.setMatrixAt(c++, m4); }
+      for (let t = 0; t < NT * 3 && c < NT; t++) { const x = x0 + R() * C, z = z0 + R() * C, h = T(x, z); if (h < SH.WL + 0.3 || SH.slopeAt(x, z) > 0.6 || SH.settlementAt(x, z, 1) || (x > SH.DUN.x && (SH.mobaDirt(x, z) > 0.35 || SH.mobaRock(x, z) > 0.2 || SH.mobaRiver(x, z) > 0.2))) continue; p.set(x, h, z); qq.setFromAxisAngle(UP, R() * 6.28); const k = 0.6 + R() * 0.9; sc.set(k, k * (0.7 + R() * 0.8), k); m4.compose(p, qq, sc); tufts.setMatrixAt(c++, m4); }
       tufts.count = c; scene.add(tufts);
     }
     return { ci, cj, ground, tufts };
@@ -101,11 +101,11 @@ const World = {
 /* ---------- near-only instancing ----------
    Instanced meshes can't be culled per instance, so everything loaded (out to ~190 m) used to be drawn twice a frame
    (once for shadows). Each kind now repacks a few times a second with only what is within NEAR_R of you. */
-let NEAR_R = 55; const _pkM = new THREE.Matrix4();   // (wider when the camera comes down to look along the ground)
+let NEAR_R = 55; const _pkM = new THREE.Matrix4(), _pkW = new THREE.Color(1, 1, 1);   // (wider when the camera comes down to look along the ground)
 function packNear(items, meshes, cap, px, pz, show) {
   let k = 0;
-  for (const it of items) { if (k >= cap) break; if (Math.abs(it.x - px) > NEAR_R || Math.abs(it.z - pz) > NEAR_R || (show && !show(it))) continue; for (const m of meshes) m.setMatrixAt(k, it.M); k++; }
-  for (const m of meshes) { m.count = k; m.instanceMatrix.needsUpdate = true; }
+  for (const it of items) { if (k >= cap) break; if (Math.abs(it.x - px) > NEAR_R || Math.abs(it.z - pz) > NEAR_R || (show && !show(it))) continue; for (const m of meshes) { m.setMatrixAt(k, it.M); if (m.instanceColor) m.setColorAt(k, it.tint || _pkW); } k++; }
+  for (const m of meshes) { m.count = k; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
 }
 /* ---------- trees ---------- */
 const ZERO_M = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -117,7 +117,7 @@ const Trees = {
     // every tree: a bark trunk with boughs, a dark heart, leaf sprays lit from the top, and a pool of shade on the ground (parts marked ground stay put when it falls)
     this.parts = GX.treeParts();
     for (const t in this.parts) {
-      this.inst[t] = this.parts[t].map(pp => { const m = new THREE.InstancedMesh(pp.geo, pp.mat, this.cap[t]); m.count = 0; m.castShadow = !pp.ground; m.receiveShadow = !pp.ground; m.frustumCulled = false; if (pp.ground) m.renderOrder = 1; if (pp.mat.userData.depth) m.customDepthMaterial = pp.mat.userData.depth; scene.add(m); return m; });
+      this.inst[t] = this.parts[t].map(pp => { const m = new THREE.InstancedMesh(pp.geo, pp.mat, this.cap[t]); m.setColorAt(0, _pkW); m.instanceColor.array.fill(1); m.count = 0; m.castShadow = !pp.ground; m.receiveShadow = !pp.ground; m.frustumCulled = false; if (pp.ground) m.renderOrder = 1; if (pp.mat.userData.depth) m.customDepthMaterial = pp.mat.userData.depth; scene.add(m); return m; });
     }
   },
   matFor(t) { const s = t.h / 7; const q = new THREE.Quaternion().setFromAxisAngle(UP, (t.id * 2.399) % 6.28); return new THREE.Matrix4().compose(new V3(t.x, GH(t.x, t.z) - 0.06, t.z), q, new V3(s, s, s)); },
@@ -129,7 +129,7 @@ const Trees = {
   load(list) { this.clear(); for (const d of list) this.add(d); },
   add(d) {
     if (this.map.has(d.id)) return this.update(d);
-    const t = Object.assign({}, d, { fallDir: d.fd, vel: 0 }); t.on = true; t.M = this.matFor(t); this.dirty = true;
+    const t = Object.assign({}, d, { fallDir: d.fd, vel: 0 }); t.on = true; t.M = this.matFor(t); this.dirty = true; if (t.x > SH.DUN.x) t.tint = Lane.treeTint(t.x, t.id);
     t.col = Col.add({ x: t.x, z: t.z, r: t.r, h: GH(t.x, t.z) + 8, tree: t });
     this.map.set(t.id, t); this.apply(t);
   },
@@ -275,7 +275,7 @@ const Rocks = {
     const idx = this.free[v].length ? this.free[v].pop() : this.n[v] < cap ? this.n[v]++ : -1; if (idx < 0) return;
     const q = new THREE.Quaternion(), e = new THREE.Euler(); const r = Object.assign({}, d, { idx, v }); e.set(r.rot * 0.12, r.rot, r.rot * 0.08); q.setFromEuler(e);
     r.y = GH(r.x, r.z); const sy = v === 2 ? 1.05 : v === 1 ? 0.8 : 0.72; r.M = new THREE.Matrix4().compose(new V3(r.x, r.y + r.s * (v === 2 ? 0.34 : 0.24), r.z), q, new V3(r.s, r.s * sy, r.s * 0.95));
-    mesh.setMatrixAt(idx, r.M); mesh.setColorAt(idx, r.ore ? oreTint(r.ore) : ROCK_GREY); r.col = Col.add({ x: r.x, z: r.z, r: r.s * 0.85, h: r.y + r.s * 0.9, top: r.y + r.s * 0.95, standR: r.s * 0.6 }); this.map.set(r.id, r); if (r.ore) OreDecor.add(r);
+    mesh.setMatrixAt(idx, r.M); mesh.setColorAt(idx, r.ore ? oreTint(r.ore) : r.x > SH.DUN.x ? Lane.rockTint(r.x) : ROCK_GREY); r.col = Col.add({ x: r.x, z: r.z, r: r.s * 0.85, h: r.y + r.s * 0.9, top: r.y + r.s * 0.95, standR: r.s * 0.6 }); this.map.set(r.id, r); if (r.ore) OreDecor.add(r);
     mesh.count = this.n[v]; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   },
   load(list) { this.clear(); for (const d of list) this.add(d); },
@@ -456,7 +456,7 @@ function applyRow(e, r, isMe) {
     if (st === 'dead' && c.alive) c.die(); if (r[15] >= 0 && r[15] < 0.2 && c.bite < 0) c.bite = r[15];
     return;
   }
-  c.setHidden(!!(r[14] & 1024)); c.sleeping = !!(r[14] & 64); if (!isMe) { c.swimming = !!(r[14] & 256); e.dk = r[23] ? { id: r[23], lx: r[24], lz: r[25] } : null; } { const me2 = r[22] ? Net.chars.get(r[22]) : null; c.mountC = me2 && me2.c.beast ? me2.c : me2 && me2.c.horse ? me2.c.horse : null; }
+  c.setHidden(!!(r[14] & 1024) || !!c.fow); c.sleeping = !!(r[14] & 64); if (!isMe) { c.swimming = !!(r[14] & 256); e.dk = r[23] ? { id: r[23], lx: r[24], lz: r[25] } : null; } { const me2 = r[22] ? Net.chars.get(r[22]) : null; c.mountC = me2 && me2.c.beast ? me2.c : me2 && me2.c.horse ? me2.c.horse : null; }
   c.vel.set(r[4], 0, r[5]);
   if (!isMe || st !== 'active' || c.state !== 'active') { c.pos.set(r[1], 0, r[2]); }
   if (!isMe) { c.yaw = r[3]; c.faceYaw = r[3]; c.aim.set(r[1] + Math.sin(r[3]) * 6, 1.25 + (r[16] || 0), r[2] + Math.cos(r[3]) * 6); }
@@ -929,6 +929,7 @@ function applyDayNight() {
   if (World.water) World.water.material.roughness = 0.15 + 0.5 * clamp((1 - day) * 1.5, 0, 1);   // no sun-like glare disc at night: the moon glade does the shining
   sun.target.position.set(T.x, T.y, T.z);
   hemi.intensity = (0.15 + 0.6 * day) * 1.35; hemi.color.setHex(day > 0.3 ? 0xdfe8ff : 0x6a7aa8); hemi.groundColor.setHex(day > 0.3 ? 0x4a4436 : 0x151520);   // a soft, sky-lit day: less hard sun, more light in the shade
+  if (inLane) { scene.background.setHex(0x07060d); scene.fog.color.setHex(0x07060d); hemi.color.setHex(0xd8dcff); hemi.groundColor.setHex(0x40345a); sun.color.setHex(0xfff0d8); }
   { const c = me(); if (c && c.pos.x > SH.DUN.x && !inLane) { const dk = Dungeons.twistAt && Dungeons.twistAt(c.pos.x) === 'dark'; scene.background.setHex(0x050405); scene.fog.color.setHex(0x050405); sun.intensity = dk ? 0.02 : 0.12; sun.color.setHex(0x8a90b0); hemi.intensity = dk ? 0.05 : 0.22; hemi.color.setHex(0x6a6a80); hemi.groundColor.setHex(0x1a1410); G.night = 1; } }
   if (Net.you && Net.you.bm && G.night > 0.2) { const k = Math.min(1, (G.night - 0.2) * 1.6); scene.background.lerp(DAY.tmp.setHex(0x3a0a08), k * 0.75); scene.fog.color.copy(scene.background); sun.color.lerp(DAY.tmp.setHex(0xff3a28), k); sun.intensity = Math.max(sun.intensity, 0.32 * k); hemi.color.lerp(DAY.tmp.setHex(0x8a2a22), k * 0.7); }
   Weather.light();

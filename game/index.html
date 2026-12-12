@@ -416,7 +416,7 @@ body.building #prompt{bottom:178px}body.building #hotbar,body.building #abilbar,
 <script src="../shared/shared.js"></script>
 <script src="sfx.js"></script>
 <script>
-var APP_VERSION = "0.99.29";
+var APP_VERSION = "0.99.30";
 'use strict';
 /* ================= CORE ================= */
 /* ---------- colour ----------
@@ -1767,7 +1767,7 @@ const Grass = {
     if (NT > 0) {
       const im = new THREE.InstancedMesh(this.geo, this.mat, NT), R = GX.rng((i * 7919 + j * 104729 + 17) >>> 0), ca = ch.ground.geometry.attributes.color, n = C + 1, gx0 = ch.ci * C, gz0 = ch.cj * C, m4 = _pkM, q = new THREE.Quaternion(), p = new V3(), sc = new V3(), tc = new THREE.Color(); let c = 0;
       for (let t = 0; t < NT * 2 && c < NT; t++) {
-        const x = x0 + R() * T, z = z0 + R() * T, h = SH.terrainH(x, z); if (h < SH.WL + 0.25 || SH.slopeAt(x, z) > 0.6 || SH.settlementAt(x, z, 1) || (x > SH.DUN.x && (SH.mobaDirt(x, z) > 0.3 || SH.mobaRock(x, z) > 0.15))) continue; const patch = SH.fbm(x / 6, z / 6, 77, 2); if (R() > 0.25 + patch * 1.3) continue;
+        const x = x0 + R() * T, z = z0 + R() * T, h = SH.terrainH(x, z); if (h < SH.WL + 0.25 || SH.slopeAt(x, z) > 0.6 || SH.settlementAt(x, z, 1) || (x > SH.DUN.x && (SH.mobaDirt(x, z) > 0.3 || SH.mobaRock(x, z) > 0.15 || SH.mobaRiver(x, z) > 0.2))) continue; const patch = SH.fbm(x / 6, z / 6, 77, 2); if (R() > 0.25 + patch * 1.3) continue;
         p.set(x - cx, h - 0.02, z - cz); q.setFromAxisAngle(UP, R() * 6.283); const k = 0.7 + R() * 0.6 + patch * 0.5; sc.set(k, k * (0.7 + R() * 0.7), k); m4.compose(p, q, sc); im.setMatrixAt(c, m4);
         const vi = Math.round(z - gz0) * n + Math.round(x - gx0), dry = R() < 0.07 ? 1 : 0, v = 0.95 + R() * 0.35; tc.setRGB(ca.getX(vi) * v * (1 + dry * 0.5), ca.getY(vi) * v * (1 + dry * 0.25), ca.getZ(vi) * v * (1 - dry * 0.2)); im.setColorAt(c, tc); c++;
       }
@@ -4006,7 +4006,7 @@ const World = {
       if (sl > 0.55) cc.lerp(bmain === BI.snow ? K.snowrock : bmain === BI.ash ? K.ash : K.dirt, Math.min(1, (sl - 0.55) * 2)); if (sl > 0.95) cc.lerp(bmain === BI.badlands ? tmp.setHex(0xa0583a) : K.rock, Math.min(1, (sl - 0.95) * 2.5));
       if (h < SH.WL + 0.45) cc.lerp(bmain === BI.snow ? K.snowrock : K.sand, Math.min(1, (SH.WL + 0.45 - h) * 2.2)); if (SH.clayAt(x, z)) cc.lerp(K.clay, 0.8); if (h < SH.WL - 0.05) cc.lerp(K.mud, Math.min(1, (SH.WL - 0.05 - h) * 1.5));
       if (bmain !== BI.snow && bmain !== BI.ash) { const l = 0.3 * cc.r + 0.59 * cc.g + 0.11 * cc.b; cc.r = (cc.r + (l - cc.r) * 0.18) * 0.80; cc.g = (cc.g + (l - cc.g) * 0.18) * 0.74; cc.b = (cc.b + (l - cc.b) * 0.18) * 0.62; }   // earthier, less acid: the grass and ferns carry the green
-      if (x > SH.DUN.x) { const dd = SH.mobaDirt(x, z); if (dd > 0) cc.lerp(tmp.setHex(0x6e5a40).multiplyScalar(0.9 + SH.fbm(x / 3, z / 3, 61, 2) * 0.3), dd * 0.92); const rk = SH.mobaRock(x, z); if (rk > 0) cc.lerp(tmp.setHex(0x6a6862).multiplyScalar(0.8 + SH.fbm(x / 2, z / 2, 67, 2) * 0.45), rk); }   // the lane's worn earth, and the bare rock of its walls and cliffs
+      if (x > SH.DUN.x) Lane.ground(cc, x, z, h);   // the lane paints its own ground: two realms, the old middle, the river, and the dark flat tops of the mesas
       col[k * 3] = cc.r; col[k * 3 + 1] = cc.g; col[k * 3 + 2] = cc.b;
     }
     if (!this.idx) { const idx = new Uint16Array(C * C * 6); let q = 0; for (let j = 0; j < C; j++) for (let i = 0; i < C; i++) { const a = j * n + i, b = a + 1, c = a + n, d = c + 1; idx[q++] = a; idx[q++] = c; idx[q++] = b; idx[q++] = b; idx[q++] = c; idx[q++] = d; } this.idx = new THREE.BufferAttribute(idx, 1); }
@@ -4017,7 +4017,7 @@ const World = {
     if (NT > 0) {
       const tm = this.tuftMats[B.id] || (this.tuftMats[B.id] = new THREE.MeshLambertMaterial({ color: (((B.ground >> 16 & 255) * 0.82) << 16) | (((B.ground >> 8 & 255) * 0.82) << 8) | ((B.ground & 255) * 0.82) }));
       tufts = new THREE.InstancedMesh(this.tuftGeo, tm, NT); const m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), p = new V3(), sc = new V3(); const R = SH.rng((ci * 7919 + cj * 104729) >>> 0); let c = 0;
-      for (let t = 0; t < NT * 3 && c < NT; t++) { const x = x0 + R() * C, z = z0 + R() * C, h = T(x, z); if (h < SH.WL + 0.3 || SH.slopeAt(x, z) > 0.6 || SH.settlementAt(x, z, 1) || (x > SH.DUN.x && (SH.mobaDirt(x, z) > 0.35 || SH.mobaRock(x, z) > 0.2))) continue; p.set(x, h, z); qq.setFromAxisAngle(UP, R() * 6.28); const k = 0.6 + R() * 0.9; sc.set(k, k * (0.7 + R() * 0.8), k); m4.compose(p, qq, sc); tufts.setMatrixAt(c++, m4); }
+      for (let t = 0; t < NT * 3 && c < NT; t++) { const x = x0 + R() * C, z = z0 + R() * C, h = T(x, z); if (h < SH.WL + 0.3 || SH.slopeAt(x, z) > 0.6 || SH.settlementAt(x, z, 1) || (x > SH.DUN.x && (SH.mobaDirt(x, z) > 0.35 || SH.mobaRock(x, z) > 0.2 || SH.mobaRiver(x, z) > 0.2))) continue; p.set(x, h, z); qq.setFromAxisAngle(UP, R() * 6.28); const k = 0.6 + R() * 0.9; sc.set(k, k * (0.7 + R() * 0.8), k); m4.compose(p, qq, sc); tufts.setMatrixAt(c++, m4); }
       tufts.count = c; scene.add(tufts);
     }
     return { ci, cj, ground, tufts };
@@ -4036,11 +4036,11 @@ const World = {
 /* ---------- near-only instancing ----------
    Instanced meshes can't be culled per instance, so everything loaded (out to ~190 m) used to be drawn twice a frame
    (once for shadows). Each kind now repacks a few times a second with only what is within NEAR_R of you. */
-let NEAR_R = 55; const _pkM = new THREE.Matrix4();   // (wider when the camera comes down to look along the ground)
+let NEAR_R = 55; const _pkM = new THREE.Matrix4(), _pkW = new THREE.Color(1, 1, 1);   // (wider when the camera comes down to look along the ground)
 function packNear(items, meshes, cap, px, pz, show) {
   let k = 0;
-  for (const it of items) { if (k >= cap) break; if (Math.abs(it.x - px) > NEAR_R || Math.abs(it.z - pz) > NEAR_R || (show && !show(it))) continue; for (const m of meshes) m.setMatrixAt(k, it.M); k++; }
-  for (const m of meshes) { m.count = k; m.instanceMatrix.needsUpdate = true; }
+  for (const it of items) { if (k >= cap) break; if (Math.abs(it.x - px) > NEAR_R || Math.abs(it.z - pz) > NEAR_R || (show && !show(it))) continue; for (const m of meshes) { m.setMatrixAt(k, it.M); if (m.instanceColor) m.setColorAt(k, it.tint || _pkW); } k++; }
+  for (const m of meshes) { m.count = k; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
 }
 /* ---------- trees ---------- */
 const ZERO_M = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -4052,7 +4052,7 @@ const Trees = {
     // every tree: a bark trunk with boughs, a dark heart, leaf sprays lit from the top, and a pool of shade on the ground (parts marked ground stay put when it falls)
     this.parts = GX.treeParts();
     for (const t in this.parts) {
-      this.inst[t] = this.parts[t].map(pp => { const m = new THREE.InstancedMesh(pp.geo, pp.mat, this.cap[t]); m.count = 0; m.castShadow = !pp.ground; m.receiveShadow = !pp.ground; m.frustumCulled = false; if (pp.ground) m.renderOrder = 1; if (pp.mat.userData.depth) m.customDepthMaterial = pp.mat.userData.depth; scene.add(m); return m; });
+      this.inst[t] = this.parts[t].map(pp => { const m = new THREE.InstancedMesh(pp.geo, pp.mat, this.cap[t]); m.setColorAt(0, _pkW); m.instanceColor.array.fill(1); m.count = 0; m.castShadow = !pp.ground; m.receiveShadow = !pp.ground; m.frustumCulled = false; if (pp.ground) m.renderOrder = 1; if (pp.mat.userData.depth) m.customDepthMaterial = pp.mat.userData.depth; scene.add(m); return m; });
     }
   },
   matFor(t) { const s = t.h / 7; const q = new THREE.Quaternion().setFromAxisAngle(UP, (t.id * 2.399) % 6.28); return new THREE.Matrix4().compose(new V3(t.x, GH(t.x, t.z) - 0.06, t.z), q, new V3(s, s, s)); },
@@ -4064,7 +4064,7 @@ const Trees = {
   load(list) { this.clear(); for (const d of list) this.add(d); },
   add(d) {
     if (this.map.has(d.id)) return this.update(d);
-    const t = Object.assign({}, d, { fallDir: d.fd, vel: 0 }); t.on = true; t.M = this.matFor(t); this.dirty = true;
+    const t = Object.assign({}, d, { fallDir: d.fd, vel: 0 }); t.on = true; t.M = this.matFor(t); this.dirty = true; if (t.x > SH.DUN.x) t.tint = Lane.treeTint(t.x, t.id);
     t.col = Col.add({ x: t.x, z: t.z, r: t.r, h: GH(t.x, t.z) + 8, tree: t });
     this.map.set(t.id, t); this.apply(t);
   },
@@ -4210,7 +4210,7 @@ const Rocks = {
     const idx = this.free[v].length ? this.free[v].pop() : this.n[v] < cap ? this.n[v]++ : -1; if (idx < 0) return;
     const q = new THREE.Quaternion(), e = new THREE.Euler(); const r = Object.assign({}, d, { idx, v }); e.set(r.rot * 0.12, r.rot, r.rot * 0.08); q.setFromEuler(e);
     r.y = GH(r.x, r.z); const sy = v === 2 ? 1.05 : v === 1 ? 0.8 : 0.72; r.M = new THREE.Matrix4().compose(new V3(r.x, r.y + r.s * (v === 2 ? 0.34 : 0.24), r.z), q, new V3(r.s, r.s * sy, r.s * 0.95));
-    mesh.setMatrixAt(idx, r.M); mesh.setColorAt(idx, r.ore ? oreTint(r.ore) : ROCK_GREY); r.col = Col.add({ x: r.x, z: r.z, r: r.s * 0.85, h: r.y + r.s * 0.9, top: r.y + r.s * 0.95, standR: r.s * 0.6 }); this.map.set(r.id, r); if (r.ore) OreDecor.add(r);
+    mesh.setMatrixAt(idx, r.M); mesh.setColorAt(idx, r.ore ? oreTint(r.ore) : r.x > SH.DUN.x ? Lane.rockTint(r.x) : ROCK_GREY); r.col = Col.add({ x: r.x, z: r.z, r: r.s * 0.85, h: r.y + r.s * 0.9, top: r.y + r.s * 0.95, standR: r.s * 0.6 }); this.map.set(r.id, r); if (r.ore) OreDecor.add(r);
     mesh.count = this.n[v]; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   },
   load(list) { this.clear(); for (const d of list) this.add(d); },
@@ -4391,7 +4391,7 @@ function applyRow(e, r, isMe) {
     if (st === 'dead' && c.alive) c.die(); if (r[15] >= 0 && r[15] < 0.2 && c.bite < 0) c.bite = r[15];
     return;
   }
-  c.setHidden(!!(r[14] & 1024)); c.sleeping = !!(r[14] & 64); if (!isMe) { c.swimming = !!(r[14] & 256); e.dk = r[23] ? { id: r[23], lx: r[24], lz: r[25] } : null; } { const me2 = r[22] ? Net.chars.get(r[22]) : null; c.mountC = me2 && me2.c.beast ? me2.c : me2 && me2.c.horse ? me2.c.horse : null; }
+  c.setHidden(!!(r[14] & 1024) || !!c.fow); c.sleeping = !!(r[14] & 64); if (!isMe) { c.swimming = !!(r[14] & 256); e.dk = r[23] ? { id: r[23], lx: r[24], lz: r[25] } : null; } { const me2 = r[22] ? Net.chars.get(r[22]) : null; c.mountC = me2 && me2.c.beast ? me2.c : me2 && me2.c.horse ? me2.c.horse : null; }
   c.vel.set(r[4], 0, r[5]);
   if (!isMe || st !== 'active' || c.state !== 'active') { c.pos.set(r[1], 0, r[2]); }
   if (!isMe) { c.yaw = r[3]; c.faceYaw = r[3]; c.aim.set(r[1] + Math.sin(r[3]) * 6, 1.25 + (r[16] || 0), r[2] + Math.cos(r[3]) * 6); }
@@ -4864,6 +4864,7 @@ function applyDayNight() {
   if (World.water) World.water.material.roughness = 0.15 + 0.5 * clamp((1 - day) * 1.5, 0, 1);   // no sun-like glare disc at night: the moon glade does the shining
   sun.target.position.set(T.x, T.y, T.z);
   hemi.intensity = (0.15 + 0.6 * day) * 1.35; hemi.color.setHex(day > 0.3 ? 0xdfe8ff : 0x6a7aa8); hemi.groundColor.setHex(day > 0.3 ? 0x4a4436 : 0x151520);   // a soft, sky-lit day: less hard sun, more light in the shade
+  if (inLane) { scene.background.setHex(0x07060d); scene.fog.color.setHex(0x07060d); hemi.color.setHex(0xd8dcff); hemi.groundColor.setHex(0x40345a); sun.color.setHex(0xfff0d8); }
   { const c = me(); if (c && c.pos.x > SH.DUN.x && !inLane) { const dk = Dungeons.twistAt && Dungeons.twistAt(c.pos.x) === 'dark'; scene.background.setHex(0x050405); scene.fog.color.setHex(0x050405); sun.intensity = dk ? 0.02 : 0.12; sun.color.setHex(0x8a90b0); hemi.intensity = dk ? 0.05 : 0.22; hemi.color.setHex(0x6a6a80); hemi.groundColor.setHex(0x1a1410); G.night = 1; } }
   if (Net.you && Net.you.bm && G.night > 0.2) { const k = Math.min(1, (G.night - 0.2) * 1.6); scene.background.lerp(DAY.tmp.setHex(0x3a0a08), k * 0.75); scene.fog.color.copy(scene.background); sun.color.lerp(DAY.tmp.setHex(0xff3a28), k); sun.intensity = Math.max(sun.intensity, 0.32 * k); hemi.color.lerp(DAY.tmp.setHex(0x8a2a22), k * 0.7); }
   Weather.light();
@@ -5322,6 +5323,13 @@ function structModel(type, ghost, frac, d) {
     for (const sd of [-1, 1]) g.add(mk(box(0.3, 0.5, 0.4), st2, sd * 0.62, 0.55, 0));
     if (!ghost) { const fm = new THREE.MeshBasicMaterial({ color: wild ? 0x58c8ff : 0x8a9cff, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }), film = new THREE.Mesh(new THREE.CircleGeometry(R0 - 0.2, 24), fm); film.position.set(0, cy, 0); film.userData.noMerge = true; film.visible = false; g.add(film); g.userData.wayFilm = film; g.userData.wayKey = wild ? d.wkey : 'g' + d.id; P.push({ m: fm, a: 0.42, w: 1.7, ph: 2, lo: 0.55 }); }
     if (!wild) { g.add(mk(box(0.5, 0.9, 0.26), m(0x6a665e), 0, 0.79, -0.5)); }
+  } else if (type === 'death_totem') {   // a carved post with a skull set on it, feathers and bone charms, and a thin pale light rising from it so its owner can find it
+    const wd = m(0x4a3524), wd2 = m(0x6a4c30), bone = m(0xd8d0bc), glow = new THREE.MeshBasicMaterial({ color: 0x8fffd8 }), beam = new THREE.MeshBasicMaterial({ color: 0x8fffd8, transparent: true, opacity: 0.16, depthWrite: false });
+    for (let k = 0; k < 5; k++) { const a = k / 5 * 6.283, b = mk(sph(0.14, 6), m(0x5a5852), Math.cos(a) * 0.3, 0.06, Math.sin(a) * 0.3); b.scale.y = 0.6; g.add(b); }
+    g.add(mk(cyl(0.11, 0.15, 1.5, 6), wd, 0, 0.75, 0)); for (const y of [0.45, 0.8, 1.15]) g.add(mk(cyl(0.165, 0.165, 0.07, 6), wd2, 0, y, 0));
+    const arm = mk(cyl(0.045, 0.045, 0.9, 5), wd2, 0, 1.22, 0); arm.rotation.z = Math.PI / 2; g.add(arm); for (const sx of [-1, 1]) { const f = mk(box(0.07, 0.32, 0.02), m(sx < 0 ? 0xb03a32 : 0xe8e0d0), sx * 0.4, 1.03, 0); f.rotation.z = sx * 0.2; g.add(f); g.add(mk(sph(0.04, 5), bone, sx * 0.27, 1.12, 0)); }
+    const sk = mk(sph(0.19, 8), bone, 0, 1.66, 0); sk.scale.set(1, 1.05, 1.1); g.add(sk); g.add(mk(box(0.2, 0.12, 0.2), bone, 0, 1.5, 0.03)); for (const sx of [-1, 1]) g.add(mk(sph(0.045, 6), glow, sx * 0.075, 1.67, 0.17));
+    if (!ghost) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.22, 9, 8, 1, true), beam); b.position.y = 6.3; g.add(b); }
   } else if (type === 'guildstone') {   // a weathered standing stone in a ring of footing stones, cut with runes that glow blue and fade in and out, each in its own time
     const st = m(0x6a6763), dk = m(0x47443f), R0 = 0.36, R1 = 0.19, HT = 2.3, rg = GX.rng(4242);
     g.add(mk(cyl(0.66, 0.74, 0.14, 8), dk, 0, 0.07, 0));
@@ -7176,11 +7184,11 @@ addEventListener('keydown', e => {
     case 'Escape': if (Lane.open) Lane.toggle(false); else if (BuildMode.on) BuildMode.toggle(false); else if (Level.open) Level.toggle(false); else if (UI.storeId) UI.closeStore(); else if (Social.mapOpen) Social.toggleMap(false); else if (Social.menuFor) Social.closeMenu(); else if (UI.lootOpen) UI.closeLoot(); else if (Build.type) Build.cancel(); else if (UI.fireId) UI.closeFire(); else if (G.invOpen) UI.toggleInv(false); else if (UI.craftOpen) UI.toggleCraft(false); else if (!$('helpPanel').classList.contains('hidden')) $('helpPanel').classList.add('hidden'); else Menu.toggle(true); break;
     case 'KeyC': if (!G.invOpen) queueAction('kick', 1); break;
     case 'KeyH': $('helpPanel').classList.toggle('hidden'); break;
-    case 'KeyB': send({ t: 'inv', op: 'ammo' }); break;
+    case 'KeyB': if (Lane.side) send({ t: 'lane', op: 'recall' }); else send({ t: 'inv', op: 'ammo' }); break;
     case 'KeyP': if (Net.you && Net.you.arrows) send({ t: 'inv', op: 'pull' }); else feed('There is nothing stuck in you.', 'info'); break;
     case 'KeyN': { const s = UI.bedNear && Structs.map.get(UI.bedNear); if (s && s.type === 'bed' && Net.chars.get(Net.myId) && Math.hypot(s.x - Net.chars.get(Net.myId).c.pos.x, s.z - Net.chars.get(Net.myId).c.pos.z) < 2.5) send({ t: 'bed', id: s.id, op: 'list' }); break; }
     case 'KeyV': G.camYaw = 0; break;
-    case 'KeyM': Social.toggleMap(); break;
+    case 'KeyM': if (Lane.side || Lane.in(me() && me().pos)) Lane.big = !Lane.big; else Social.toggleMap(); break;
     case 'KeyK': Level.toggle(); break;
     case 'KeyO': Lane.toggle(); break;
     case 'KeyZ': Abil.use(Lane.side ? 5 : 0); break; case 'KeyX': Abil.use(Lane.side ? 6 : 1); break; case 'KeyT': if (!Lane.side) Abil.use(2); break; case 'KeyY': if (!Lane.side) Abil.use(3); break; case 'KeyU': if (!Lane.side) Abil.use(4); break;   // in the lane Z and X are the race's two abilities
@@ -7980,21 +7988,21 @@ const Lane = {
     const ring = (x, z, r0, r1, col) => { const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 56), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(x, M.y + 0.05, z); m.renderOrder = 2; g.add(m); };
     ring(M.castle.A.x, 0, 12.6, 13.2, 0x4a7ad8); ring(M.castle.B.x, 0, 12.6, 13.2, 0xd0483c); for (const c of M.camps) if (c.big) ring(c.x, c.z, 8.2, 8.7, 0xe8c040);
     /* a ring on the ground round each tower at the reach of its archers (24 m), laid over the lie of the land. Enemy towers show red, and brighter once you are inside; your own show faint blue. */
-    this.rings = M.towers.map(tw => { const N = 120, R = 24, pos = [], idx = []; for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2; for (const r of [R - 0.15, R + 0.15]) { const x = tw.x + Math.cos(a) * r, z = tw.z + Math.sin(a) * r; pos.push(x, SH.terrainH(x, z) + 0.09, z); } if (i < N) { const b = i * 2; idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); } }
+    this.rings = M.towers.map(tw => { const N = 120, R = 24, pos = [], idx = []; for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2; for (const r of [R - 0.15, R + 0.15]) { const x = tw.x + Math.cos(a) * r, z = clamp(tw.z + Math.sin(a) * r, -10.2 - (r - R), 10.2 + (r - R)); pos.push(x, SH.terrainH(x, z) + 0.09, z); } if (i < N) { const b = i * 2; idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); } }
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xff5040, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide })); m.renderOrder = 2; m.frustumCulled = false; g.add(m); return { tw, m }; });
     /* ---- the built things: castle walls and keeps, turret towers, braziers, banners, the pond, flowers ---- */
     const L = (c, o) => { const m = new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.93 }, o || {})); m.userData.grain = 1.5; return m; }, stone = L(0x8f8b82), stone2 = L(0x77736b), stone3 = L(0xa29d92), wood = L(0x6b4a2c), iron = L(0x34343a), roofA = L(0x355fb8), roofB = L(0xb03a32), clothA = L(0x3f6fd0, { side: THREE.DoubleSide }), clothB = L(0xc8433a, { side: THREE.DoubleSide });
-    const flameM = new THREE.MeshBasicMaterial({ color: 0xffa040 }), flameC = new THREE.MeshBasicMaterial({ color: 0xffe070 }), col = sd => sd === 'A' ? [roofA, clothA, 0x6aa0ff] : [roofB, clothB, 0xff6a5a];
+    const flameM = new THREE.MeshBasicMaterial({ color: 0xffa040 }), flameC = new THREE.MeshBasicMaterial({ color: 0xffe070 }), flameA = new THREE.MeshBasicMaterial({ color: 0x4aa8ff }), flameA2 = new THREE.MeshBasicMaterial({ color: 0xc8f2ff }), SA = [L(0xb4c0d4), L(0x8e9cb6), L(0xd6deee)], SB = [L(0x5c4744), L(0x443431), L(0x74584f)], col = sd => sd === 'A' ? [roofA, clothA, 0x6aa0ff] : [roofB, clothB, 0xff6a5a];
     const S0 = new THREE.Group(); g.add(S0);   // everything static: merged afterwards
     const box = (P, w, h, d, x, y, z, m, ry) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y + h / 2, z); if (ry) o.rotation.y = ry; o.castShadow = true; o.receiveShadow = true; P.add(o); return o; };
     const cyl = (P, r0, r1, h, x, y, z, m, seg) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, seg || 10), m); o.position.set(x, y + h / 2, z); o.castShadow = true; o.receiveShadow = true; P.add(o); return o; };
     const cone = (P, r, h, x, y, z, m, seg) => { const o = new THREE.Mesh(new THREE.ConeGeometry(r, h, seg || 4), m); o.position.set(x, y + h / 2, z); if ((seg || 4) === 4) o.rotation.y = Math.PI / 4; o.castShadow = true; P.add(o); return o; };
-    this.flames = []; const brazier = (x, z, h) => { const y = SH.terrainH(x, z); cyl(S0, 0.16, 0.24, h, x, y, z, stone2, 6); cyl(S0, 0.5, 0.26, 0.38, x, y + h, z, iron, 8); const f = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.85, 6), flameM); f.position.set(x, y + h + 0.72, z); g.add(f); const f2 = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.5, 5), flameC); f2.position.set(x, y + h + 0.6, z); g.add(f2); this.flames.push(f, f2); };
+    this.flames = []; const brazier = (x, z, h) => { const y = SH.terrainH(x, z); cyl(S0, 0.16, 0.24, h, x, y, z, stone2, 6); cyl(S0, 0.5, 0.26, 0.38, x, y + h, z, iron, 8); const az = x < M.mid - 30, f = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.85, 6), az ? flameA : flameM); f.position.set(x, y + h + 0.72, z); g.add(f); const f2 = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.5, 5), az ? flameA2 : flameC); f2.position.set(x, y + h + 0.6, z); g.add(f2); this.flames.push(f, f2); };
     this.flags = []; const flag = (x, y, z, w, h, m, ry) => { const geo = new THREE.PlaneGeometry(w, h, 6, 1); geo.translate(w / 2, 0, 0); const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.y = ry || 0; o.castShadow = true; g.add(o); this.flags.push(o); return o; };
     const crenel = (P, x0, x1, z0, z1, y, m) => { const alongX = x1 - x0 > z1 - z0, n = Math.max(2, Math.round((alongX ? x1 - x0 : z1 - z0) / 1.5)); for (let k = 0; k < n; k++) { const f = (k + 0.5) / n; box(P, alongX ? 0.8 : x1 - x0, 0.7, alongX ? z1 - z0 : 0.8, alongX ? x0 + (x1 - x0) * f : (x0 + x1) / 2, y, alongX ? (z0 + z1) / 2 : z0 + (z1 - z0) * f, m); } };
     /* castles: a curtain wall across the lane with a gatehouse, and the keep behind it */
     this.keeps = [];
-    for (const sd of ['A', 'B']) { const C = M.castle[sd], dir = sd === 'A' ? 1 : -1, wx = C.x + dir * M.gateD, [roofM, clothM, glow] = col(sd), y = M.y;
+    for (const sd of ['A', 'B']) { const C = M.castle[sd], dir = sd === 'A' ? 1 : -1, wx = C.x + dir * M.gateD, [roofM, clothM, glow] = col(sd), y = M.y, [stone, stone2, stone3] = sd === 'A' ? SA : SB;
       for (const sg of [-1, 1]) { const z0 = sg < 0 ? -10.8 : M.gateW, z1 = sg < 0 ? -M.gateW : 10.8; box(S0, 2.0, 5.0, z1 - z0, wx, y, (z0 + z1) / 2, stone); box(S0, 2.5, 0.35, z1 - z0, wx, y + 5.0, (z0 + z1) / 2, stone2); crenel(S0, wx - 1.25, wx - 0.75, z0, z1, y + 5.35, stone3); crenel(S0, wx + 0.75, wx + 1.25, z0, z1, y + 5.35, stone3);
         const tz = sg * (M.gateW + 1.5); box(S0, 3.4, 7.6, 3.0, wx, y, tz, stone3); box(S0, 3.9, 0.4, 3.5, wx, y + 7.6, tz, stone2); crenel(S0, wx - 1.95, wx + 1.95, tz - 1.75, tz - 1.25, y + 8.0, stone); crenel(S0, wx - 1.95, wx + 1.95, tz + 1.25, tz + 1.75, y + 8.0, stone); cone(S0, 2.3, 2.6, wx, y + 8.0, tz, roofM);
         box(S0, 0.5, 1.4, 0.5, wx + dir * 1.72, y + 3.6, tz, stone2); flag(wx + dir * 1.76, y + 6.0, tz - 0.55, 1.1, 2.6, clothM, Math.PI / 2).userData.hang = 1;
@@ -8007,7 +8015,7 @@ const Lane = {
       g.add(K); this.keeps.push({ sd, x: kx, z: 0, K, orb }); flag(kx, y + 13.6, 0.0, 1.8, 1.1, clothM, 0);
       for (const [bx, bz] of [[C.x - dir * 6.5, 7.5], [C.x - dir * 6.5, -7.5]]) brazier(bx, bz, 1.2); }
     /* turret towers: round stone, a ring of merlons, and a bolt-launcher on top that turns to its mark */
-    this.turrets = M.towers.map(tw => { const T = new THREE.Group(), [roofM, clothM] = col(tw.side), y = M.y; T.position.set(tw.x, y, tw.z);
+    this.turrets = M.towers.map(tw => { const T = new THREE.Group(), [roofM, clothM] = col(tw.side), y = M.y, [stone, stone2, stone3] = tw.side === 'A' ? SA : SB; T.position.set(tw.x, y, tw.z);
       cyl(T, 1.5, 1.75, 6.4, 0, 0, 0, stone, 12); cyl(T, 1.9, 1.9, 0.3, 0, 0, 0, stone2, 12); cyl(T, 1.56, 1.56, 0.35, 0, 4.9, 0, roofM, 12); cyl(T, 2.0, 1.6, 0.6, 0, 6.4, 0, stone2, 12);
       for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283; box(T, 0.7, 0.7, 0.45, Math.cos(a) * 1.8, 7.0, Math.sin(a) * 1.8, stone3, -a + Math.PI / 2); } box(T, 0.9, 1.9, 0.16, 0, 0.3, (tw.z > 0 ? -1 : 1) * 1.66, wood);
       const head = new THREE.Group(); head.position.set(0, 7.0, 0); cyl(head, 0.5, 0.62, 0.5, 0, 0, 0, iron, 8); box(head, 0.3, 0.3, 2.6, 0, 0.55, 0.3, wood); box(head, 2.3, 0.14, 0.2, 0, 0.72, 1.25, wood); box(head, 0.1, 0.1, 1.5, 0, 0.9, 0.7, iron); for (const s2 of [-1, 1]) box(head, 0.06, 0.06, 1.25, s2 * 0.6, 0.72, 0.68, iron, s2 * 0.52); T.add(head);
@@ -8017,13 +8025,31 @@ const Lane = {
     for (const px of [M.x0 + 229.5, M.x0 + 250.5]) { const y = SH.terrainH(px, -29.5); box(S0, 1.3, 5.2, 1.3, px, y, -29.5, stone2); box(S0, 1.7, 0.5, 1.7, px, y + 5.2, -29.5, stone3); const f = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.1, 6), flameM); f.position.set(px, y + 6.3, -29.5); g.add(f); this.flames.push(f); }
     for (let u = 70; u <= M.len - 70; u += 34) { if (Math.abs(u - 240) < 12 || M.towers.some(tw => Math.abs(tw.x - M.x0 - u) < 9)) continue; for (const sg of [-1, 1]) { const x = M.x0 + u, z = sg * 9.5, y = SH.terrainH(x, z); cyl(S0, 0.07, 0.09, 4.4, x, y, z, wood, 5); flag(x, y + 3.7, z, 1.25, 0.85, u < M.len / 2 ? clothA : clothB, sg > 0 ? Math.PI : 0); } }
     /* the pond in the northern glade */
-    { const w = new THREE.Mesh(new THREE.CircleGeometry(7.4, 40), new THREE.MeshStandardMaterial({ color: 0x3f86a8, transparent: true, opacity: 0.78, roughness: 0.12, metalness: 0.15 })); w.rotation.x = -Math.PI / 2; w.position.set(M.glade.x, M.y - 0.38, M.glade.z); g.add(w); this.pond = w;
+    { const w = new THREE.Mesh(new THREE.CircleGeometry(7.4, 40), new THREE.MeshStandardMaterial({ color: 0x38c4d6, emissive: 0x0c5666, transparent: true, opacity: 0.74, roughness: 0.1, metalness: 0.1 })); w.rotation.x = -Math.PI / 2; w.position.set(M.glade.x, M.y - 0.3, M.glade.z); g.add(w); this.pond = w;
       const pad = L(0x3f8a45, { side: THREE.DoubleSide }), R2 = SH.rng(4411); for (let k = 0; k < 16; k++) { const a = R2() * 6.283, r = 1 + R2() * 4.6, o = new THREE.Mesh(new THREE.CircleGeometry(0.22 + R2() * 0.22, 9, 0.5, 5.6), pad); o.rotation.x = -Math.PI / 2; o.rotation.z = R2() * 6.3; o.position.set(M.glade.x + Math.cos(a) * r, M.y - 0.36, M.glade.z + Math.sin(a) * r); S0.add(o); } }
     /* flowers: drifts of colour through the glades and along the verges */
     { const cols = [0xffffff, 0xffe066, 0xff9ac0, 0xb48cff, 0x7ab8ff, 0xff7a5a], N = 2600, im = new THREE.InstancedMesh(new THREE.ConeGeometry(0.075, 0.11, 5), new THREE.MeshBasicMaterial(), N), R3 = SH.rng(90210), m4 = new THREE.Matrix4(), cc = new THREE.Color(); let c = 0;
-      for (let k = 0; k < N * 6 && c < N; k++) { const x = M.x0 + 5 + R3() * (M.len - 10), z = (R3() * 2 - 1) * (M.half - 4), patch = SH.fbm(x / 9, z / 9, 313, 2); if (patch < 0.52 || SH.mobaDirt(x, z) > 0.2 || SH.mobaRock(x, z) > 0.1 || SH.mobaWallAt(x, z, 0.6)) continue;
-        m4.makeTranslation(x, SH.terrainH(x, z) + 0.2 + R3() * 0.16, z); im.setMatrixAt(c, m4); im.setColorAt(c, cc.setHex(cols[Math.floor(SH.fbm(x / 14, z / 14, 77, 1) * 5.99 + R3() * 1.4) % cols.length])); c++; }
+      for (let k = 0; k < N * 6 && c < N; k++) { const x = M.x0 + 5 + R3() * (M.len - 10), z = (R3() * 2 - 1) * (M.half - 4), patch = SH.fbm(x / 9, z / 9, 313, 2); if (patch < 0.52 || SH.mobaDirt(x, z) > 0.2 || SH.mobaRock(x, z) > 0.1 || SH.mobaWallAt(x, z, 0.6) || SH.mobaRiver(x, z) > 0.1) continue;
+        m4.makeTranslation(x, SH.terrainH(x, z) + 0.2 + R3() * 0.16, z); im.setMatrixAt(c, m4); { const zn = SH.mobaZone(x), set = zn < -0.3 ? [0xffffff, 0x8fe8ff, 0x7ab8ff, 0xc8f0ff] : zn > 0.3 ? [0xffb040, 0xff6a3a, 0xffe066, 0xff8a70] : [0xd8a0ff, 0xff9ac0, 0xffe6a0, 0xb48cff]; im.setColorAt(c, cc.setHex(set[Math.floor(R3() * set.length)])); } c++; }
       im.count = c; im.frustumCulled = false; g.add(im); }
+    /* ---- the fantasy of it: a glowing river, crystals at the feet of the mesas, lit mushrooms under the trees, drifting motes, old ruins in the middle ---- */
+    { const pos = [], idx = []; let n = 0; for (let z = -27; z <= 40; z += 1) { const cx = SH.mobaRiverX(z), w = 4.4 + (z < -20 ? (-20 - z) * 0.45 : 0); pos.push(cx - w, M.y - 0.3, z, cx + w, M.y - 0.3, z); if (z < 40) { const b = n * 2; idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); } n++; }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals(); const w = new THREE.Mesh(geo, this.pond.material); w.renderOrder = 1; g.add(w); this.river = w; }
+    { const R4 = SH.rng(5150), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new V3(), sc = new V3(), cc = new THREE.Color(), zc = (x, k) => { const zn = SH.mobaZone(x), set = zn < -0.3 ? [0x4ab8ff, 0x8fe8ff, 0x6a8cff] : zn > 0.3 ? [0xff5a3a, 0xffa040, 0xff3a5a] : [0xb070ff, 0xffd060, 0xe090ff]; return set[k % set.length]; };
+      const N = 520, cr = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0), new THREE.MeshBasicMaterial(), N); let c = 0;
+      for (let k = 0; k < 40000 && c < N - 3; k++) { const x = M.x0 + 4 + R4() * (M.len - 8), z = (R4() * 2 - 1) * (M.half - 3), rk = SH.mobaRock(x, z), foot = rk > 0.02 && rk < 0.55; if (!(foot ? R4() < 0.5 : Math.abs(z) > 19 && R4() < 0.012) || SH.mobaTop(x, z) || SH.mobaDirt(x, z) > 0.1 || SH.mobaRiver(x, z) > 0.05 || M.gaps.some(gx => Math.abs(x - gx) < 6 && Math.abs(z) < 19)) continue;
+        const y = SH.terrainH(x, z), big = 0.55 + R4() * 0.9, col = zc(x, Math.floor(R4() * 3)); for (let j = 0; j < 3; j++) { const s = j ? big * (0.35 + R4() * 0.3) : big, a = R4() * 6.283, d = j ? 0.25 + R4() * 0.3 : 0; e.set((R4() - 0.5) * (j ? 0.9 : 0.35), R4() * 6, (R4() - 0.5) * (j ? 0.9 : 0.35)); q.setFromEuler(e); v.set(x + Math.cos(a) * d, y + s * 0.75, z + Math.sin(a) * d); sc.set(s * 0.22, s, s * 0.22); m4.compose(v, q, sc); cr.setMatrixAt(c, m4); cr.setColorAt(c, cc.setHex(col).multiplyScalar(0.75 + R4() * 0.4)); c++; } }
+      cr.count = c; cr.frustumCulled = false; g.add(cr);
+      const N2 = 900, cap = new THREE.LatheGeometry([[0.035, 0], [0.03, 0.13], [0.17, 0.14], [0.12, 0.21], [0.001, 0.25]].map(p => new THREE.Vector2(p[0], p[1])), 7), mu = new THREE.InstancedMesh(cap, new THREE.MeshBasicMaterial(), N2); c = 0;
+      for (let k = 0; k < 30000 && c < N2; k++) { const x = M.x0 + 4 + R4() * (M.len - 8), z = (R4() * 2 - 1) * (M.half - 3); if (Math.abs(z) < 18 || SH.fbm(x / 7, z / 7, 919, 2) < 0.55 || SH.mobaRock(x, z) > 0.02 || SH.mobaDirt(x, z) > 0.2 || SH.mobaRiver(x, z) > 0.05) continue; const zn = SH.mobaZone(x), s = 0.8 + R4() * R4() * 2.6; v.set(x, SH.terrainH(x, z) - 0.02, z); q.setFromEuler(e.set((R4() - 0.5) * 0.3, R4() * 6, (R4() - 0.5) * 0.3)); sc.set(s, s, s); m4.compose(v, q, sc); mu.setMatrixAt(c, m4); mu.setColorAt(c, cc.setHex(zn < -0.3 ? 0x62ffe0 : zn > 0.3 ? 0xffb648 : 0xd890ff).multiplyScalar(0.7 + R4() * 0.4)); c++; }
+      mu.count = c; mu.frustumCulled = false; g.add(mu);
+      const N3 = 420, pp = new Float32Array(N3 * 3), pc = new Float32Array(N3 * 3); for (let k = 0; k < N3; k++) { let x, z; do { x = M.x0 + 4 + R4() * (M.len - 8); z = (R4() * 2 - 1) * (M.half - 3); } while (SH.mobaTop(x, z)); pp[k * 3] = x; pp[k * 3 + 1] = SH.terrainH(x, z) + 0.5 + R4() * 2.4; pp[k * 3 + 2] = z; cc.setHex(zc(x, k)); pc[k * 3] = cc.r; pc[k * 3 + 1] = cc.g; pc[k * 3 + 2] = cc.b; }
+      const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(pp, 3)); pg.setAttribute('color', new THREE.Float32BufferAttribute(pc, 3)); const pts = new THREE.Points(pg, new THREE.PointsMaterial({ size: 0.16, vertexColors: true, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })); pts.frustumCulled = false; g.add(pts); this.motes = pts;
+      /* the old middle: broken pillars at the ford, standing stones round the pond and the Champion's pit, each with a lit rune */
+      const old = L(0x8d8799), old2 = L(0x6c6678), rune = c2 => new THREE.MeshBasicMaterial({ color: c2 });
+      for (const [dx, dz, h] of [[-7.5, 8.6, 3.6], [7.5, 8.6, 1.5], [-7.5, -8.6, 2.2], [7.5, -8.6, 4.1], [-12, 8.8, 1.1], [12, -8.8, 2.8]]) { const x = M.mid + dx, y = SH.terrainH(x, dz); cyl(S0, 0.62, 0.62, 0.4, x, y, dz, old2, 8); cyl(S0, 0.42, 0.48, h, x, y + 0.4, dz, old, 8); if (h > 3) cyl(S0, 0.6, 0.5, 0.35, x, y + 0.4 + h, dz, old2, 8); else { const d = cyl(S0, 0.42, 0.42, 1.2, x + 1.3, y - 0.2, dz * 0.93, old, 8); d.rotation.z = 1.45; d.rotation.y = h * 2; } }
+      for (const [cx, cz, rr, n, cl] of [[M.glade.x, M.glade.z, 10.2, 9, 0x7fe8ff], [M.mid, -44, 10.4, 10, 0xffc84a]]) for (let k = 0; k < n; k++) { const a = k / n * 6.283 + 0.2, x = cx + Math.cos(a) * rr, z = cz + Math.sin(a) * rr; if (SH.mobaTop(x, z) || SH.mobaRiver(x, z) > 0.05) continue; const y = SH.terrainH(x, z), h = 2.2 + ((k * 7) % 5) * 0.35, o = box(S0, 0.75, h, 0.5, x, y - 0.1, z, k % 2 ? old : old2, -a + Math.PI / 2); o.rotation.z = ((k * 13) % 7 - 3) * 0.025; const r = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.55, 0.06), rune(cl)); r.position.set(x - Math.cos(a) * 0.27, y + h * 0.62, z - Math.sin(a) * 0.27); r.rotation.y = -a + Math.PI / 2; g.add(r); }
+    }
     if (typeof foldObj === 'function') foldObj(S0, null);
     scene.add(g); this.g = g; this.cols = [];
   },
@@ -8035,6 +8061,45 @@ const Lane = {
     if ((this.lvT = (this.lvT || 0) + 1) % 20 === 1) { for (const q of this.turrets) { const s = st(q.tw.x, q.tw.z); q.up = !!(s && s.built); q.T.visible = q.up; if (s && s.obj) s.obj.visible = !q.up; } for (const k of this.keeps) { const s = st(k.x, k.z); k.up = !!(s && s.built); k.K.visible = k.up; if (s && s.obj) s.obj.visible = !k.up; } }
     for (const q of this.turrets) { let d = q.want - q.yaw; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; q.yaw += d * Math.min(1, dt * 12); q.kick = Math.max(0, q.kick - dt * 3); q.head.rotation.y = q.yaw; q.head.position.z = -Math.cos(q.yaw) * q.kick * 0.35; q.head.position.x = -Math.sin(q.yaw) * q.kick * 0.35; }
     for (const k of this.keeps) k.orb.scale.setScalar(1 + 0.12 * Math.sin(t * 2.4));
+    if (this.motes) { this.motes.position.y = 0.25 * Math.sin(t * 0.6); this.motes.material.opacity = 0.65 + 0.25 * Math.sin(t * 1.7); } if (this.pond) this.pond.material.emissiveIntensity = 0.8 + 0.3 * Math.sin(t * 1.3);
+  },
+  /* ---- how the land is painted: the Azure realm cold and jade, the Crimson realm ember and wine, old gold-green ground between; the mesas fade to black at their flat tops ---- */
+  _c: new THREE.Color(),
+  _mix(a, b, m, A, B, C) { return this._c.setRGB(A[0] * a + B[0] * b + C[0] * m, A[1] * a + B[1] * b + C[1] * m, A[2] * a + B[2] * b + C[2] * m); },
+  ground(cc, x, z, h) {
+    const M = SH.MOBA, zn = SH.mobaZone(x), a = Math.max(0, -zn), b = Math.max(0, zn), m = 1 - a - b, n1 = SH.fbm(x / 6, z / 6, 61, 2), n2 = SH.fbm(x / 2, z / 2, 67, 2);
+    cc.copy(this._mix(a, b, m, [0.05, 0.31, 0.31], [0.30, 0.055, 0.075], [0.30, 0.33, 0.12])).multiplyScalar(0.7 + n1 * 0.6); if (n2 > 0.62) cc.lerp(this._mix(a, b, m, [0.16, 0.50, 0.56], [0.50, 0.17, 0.07], [0.52, 0.48, 0.20]), (n2 - 0.62) * 1.6);
+    const dd = SH.mobaDirt(x, z); if (dd > 0) cc.lerp(this._mix(a, b, m, [0.36, 0.42, 0.52], [0.40, 0.22, 0.19], [0.50, 0.43, 0.30]).multiplyScalar(0.85 + n2 * 0.3), dd * 0.92);
+    const rv = Math.max(SH.mobaRiver(x, z), 1 - Math.hypot(x - M.glade.x, z - M.glade.z) / 7.5); if (rv > 0) cc.lerp(this._c.setRGB(0.04, 0.17, 0.22), Math.min(1, rv * 1.5));
+    const rk = SH.mobaRock(x, z); if (rk > 0) { cc.lerp(this._mix(a, b, m, [0.17, 0.20, 0.33], [0.29, 0.14, 0.17], [0.23, 0.19, 0.29]).multiplyScalar(0.7 + n2 * 0.6), rk); const up = Math.max(0, Math.min(1, (h - M.y) / M.top)); cc.lerp(this._c.setRGB(0.027, 0.023, 0.05), up * up); }
+  },
+  treeTint(x, id) { const zn = SH.mobaZone(x), a = Math.max(0, -zn), b = Math.max(0, zn), m = 1 - a - b, v = 0.85 + ((id * 37) % 10) * 0.03; return new THREE.Color((0.5 * a + 4.6 * b + 1.3 * m) * v, (1.05 * a + 0.36 * b + 1.1 * m) * v, (1.6 * a + 0.5 * b + 0.55 * m) * v); },
+  rockTint(x) { const zn = SH.mobaZone(x), a = Math.max(0, -zn), b = Math.max(0, zn), m = 1 - a - b; return new THREE.Color(0.32 * a + 0.5 * b + 0.42 * m, 0.38 * a + 0.3 * b + 0.38 * m, 0.56 * a + 0.3 * b + 0.5 * m); },
+  /* ---- fog of war: an enemy or a wild thing shows only while you, an ally, or one of your standing towers has it within 24 m with no mesa between ---- */
+  sees(x0, z0, x1, z1) { const d = Math.hypot(x1 - x0, z1 - z0); if (d > 24) return false; const n = Math.ceil(d / 1.5); for (let k = 1; k < n; k++) { const f = k / n; if (SH.mobaTop(x0 + (x1 - x0) * f, z0 + (z1 - z0) * f)) return false; } return true; },
+  fow(c) {
+    const eyes = this.eyes = [[c.pos.x, c.pos.z]]; for (const e of Net.chars.values()) { const k = e.c; if (k !== c && k.alive && e.look && e.look.sd === this.side && k.pos) eyes.push([k.pos.x, k.pos.z]); }
+    for (const q of this.turrets) if (q.up && q.tw.side === this.side) eyes.push([q.tw.x, q.tw.z]); for (const k of this.keeps) if (k.sd === this.side) eyes.push([k.x, k.z]);
+    for (const e of Net.chars.values()) { const k = e.c; if (k === c || !k.pos || !e.look || !k.setHidden) continue; const sd = e.look.sd, mine = !this.side || sd === this.side; let seen = mine; if (!mine) for (const p of eyes) if (this.sees(p[0], p[1], k.pos.x, k.pos.z)) { seen = true; break; }
+      if (!!k.fow !== !seen) { k.fow = !seen; if (k.fow) k.setHidden(true); else k.setHidden(false); } }
+  },
+  /* ---- the match map: always in the top corner, and M makes it large ---- */
+  map() {
+    const M = SH.MOBA, S = 2; if (!this.mini) { const cv = this.mini = document.createElement('canvas'); cv.width = M.len * S; cv.height = M.half * 2 * S; cv.style.cssText = 'position:fixed;z-index:21;border:1px solid rgba(232,200,120,0.45);border-radius:5px;background:#07060d;pointer-events:none;box-shadow:0 2px 14px rgba(0,0,0,0.6)'; document.body.appendChild(cv);
+      const bg = this.miniBg = document.createElement('canvas'); bg.width = cv.width; bg.height = cv.height; const b = bg.getContext('2d'), img = b.createImageData(bg.width, bg.height), cc = new THREE.Color();
+      for (let j = 0; j < bg.height; j++) for (let i = 0; i < bg.width; i++) { const x = M.x0 + (i + 0.5) / S, z = -M.half + (j + 0.5) / S, o = (j * bg.width + i) * 4; if (SH.mobaTop(x, z)) cc.setRGB(0.05, 0.045, 0.09); else { this.ground(cc, x, z, M.y); cc.multiplyScalar(1.25); } img.data[o] = Math.min(255, cc.r * 330); img.data[o + 1] = Math.min(255, cc.g * 330); img.data[o + 2] = Math.min(255, cc.b * 330); img.data[o + 3] = 255; }
+      b.putImageData(img, 0, 0); b.lineWidth = 2; for (const c of M.camps) { b.strokeStyle = c.big ? '#ffd060' : '#e8e0cc'; b.beginPath(); b.arc((c.x - M.x0) * S, (c.z + M.half) * S, c.big ? 9 : 5, 0, 6.3); b.stroke(); } }
+    const cv = this.mini, on = !!this.side || this.in(me() && me().pos); cv.style.display = on ? 'block' : 'none'; if (!on) return; const big = !!this.big, w = big ? Math.min(innerWidth - 60, 1240) : 400; if (this.miniW !== w) { this.miniW = w; cv.style.width = w + 'px'; cv.style.height = Math.round(w * cv.height / cv.width) + 'px'; cv.style.left = big ? '50%' : '18px'; cv.style.top = big ? '150px' : '92px'; cv.style.transform = big ? 'translateX(-50%)' : 'none'; }
+    const x = cv.getContext('2d'), P = (wx, wz) => [(wx - M.x0) * S, (wz + M.half) * S], colOf = sd => sd === 'A' ? '#5a9cff' : sd === 'B' ? '#ff5a48' : '#e8d070'; x.drawImage(this.miniBg, 0, 0);
+    if (this.eyes && this.side) { x.fillStyle = 'rgba(4,3,10,0.5)'; x.beginPath(); x.rect(0, 0, cv.width, cv.height); for (const p of this.eyes) { const [px, pz] = P(p[0], p[1]); x.moveTo(px + 24 * S, pz); x.arc(px, pz, 24 * S, 0, 6.3, true); } x.fill('evenodd'); }
+    if (this.turrets) for (const q of this.turrets) { const [px, pz] = P(q.tw.x, q.tw.z); x.fillStyle = q.up ? colOf(q.tw.side) : '#3a3640'; x.strokeStyle = '#000'; x.lineWidth = 2; x.fillRect(px - 7, pz - 7, 14, 14); x.strokeRect(px - 7, pz - 7, 14, 14); }
+    if (this.keeps) for (const k of this.keeps) { const [px, pz] = P(k.x, k.z); x.fillStyle = colOf(k.sd); x.strokeStyle = '#000'; x.lineWidth = 2; x.beginPath(); x.moveTo(px, pz - 14); x.lineTo(px + 13, pz + 10); x.lineTo(px - 13, pz + 10); x.closePath(); x.fill(); x.stroke(); }
+    const c = me(); for (const e of Net.chars.values()) { const k = e.c; if (!k.pos || !k.alive || k.fow || !e.look || !e.look.sd || !this.in(k.pos)) continue; const [px, pz] = P(k.pos.x, k.pos.z), pl = e.look.kind === 'player' || e.look.hero, r = k === c ? 8 : pl ? 6.5 : 3.2; x.fillStyle = k === c ? '#ffffff' : colOf(e.look.sd); x.beginPath(); x.arc(px, pz, r, 0, 6.3); x.fill(); if (pl || k === c) { x.strokeStyle = k === c ? colOf(e.look.sd) : '#000'; x.lineWidth = k === c ? 3.5 : 2; x.stroke(); } }
+  },
+  /* ---- recall (B): six seconds standing still and unhurt, and you are back in your castle ---- */
+  recallUi() {
+    if (!this.rc) { const d = this.rc = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;bottom:210px;transform:translateX(-50%);z-index:22;width:260px;padding:5px 8px;border-radius:6px;background:rgba(14,18,30,0.88);border:1px solid #7ab0ff;color:#dce8ff;font:700 13px Georgia,serif;text-align:center;pointer-events:none;display:none'; d.innerHTML = '<div class="t"></div><div style="height:7px;margin-top:4px;border-radius:4px;background:rgba(255,255,255,0.12);overflow:hidden"><div class="b" style="height:100%;background:#7ab0ff;width:0"></div></div>'; document.body.appendChild(d); }
+    const left = this.recallAt ? (this.recallAt - performance.now()) / 1000 : 0; this.rc.style.display = left > 0 ? 'block' : 'none'; if (left > 0) { this.rc.querySelector('.t').textContent = `Recalling to the castle… ${left.toFixed(1)} s  (moving or being hit breaks it)`; this.rc.querySelector('.b').style.width = (100 - left / 6 * 100) + '%'; }
   },
   shot(e) { const q = this.turrets && this.turrets[e.i]; if (!q) return; q.want = Math.atan2(e.x - q.tw.x, e.z - q.tw.z); q.yaw = q.want; q.kick = 1; if (typeof SFX !== 'undefined' && SFX.tone) SFX.tone({ f: 190, f2: 80, dur: 0.16, v: 0.22, type: 'square', pos: new V3(q.tw.x, SH.MOBA.y + 7, q.tw.z) }); },
   /* which rings to show: only towers still standing; and say so when you step into an enemy tower's reach */
@@ -8050,13 +8115,14 @@ const Lane = {
   /* each frame: the field is only there while you are, and you cannot walk off it */
   tick() {
     const c = me(), on = this.in(c && c.pos); if (on) { this.ensure(); const M = SH.MOBA, p = c.pos; p.x = clamp(p.x, M.x0 + 2.6, M.x0 + M.len - 2.6); p.z = clamp(p.z, -M.half + 2.6, M.half - 2.6); }
-    if (this.g) { this.g.visible = on; this.solid(on); if (on) { this.reach(c); this.live(Math.min(0.05, (performance.now() - (this.lt || performance.now())) / 1000)); this.lt = performance.now(); } else if (this.warn) this.warn.style.display = 'none'; } if (on && typeof Dungeons !== 'undefined' && Dungeons.dark) Dungeons.dark.visible = false; else if (!on && typeof Dungeons !== 'undefined' && Dungeons.dark) Dungeons.dark.visible = true;
+    if (this.g) { this.g.visible = on; this.solid(on); if (on) { this.reach(c); if ((this.fT = (this.fT || 0) + 1) % 6 === 0 && this.turrets) this.fow(c); this.live(Math.min(0.05, (performance.now() - (this.lt || performance.now())) / 1000)); this.lt = performance.now(); } else if (this.warn) this.warn.style.display = 'none'; } if (on && typeof Dungeons !== 'undefined' && Dungeons.dark) Dungeons.dark.visible = false; else if (!on && typeof Dungeons !== 'undefined' && Dungeons.dark) Dungeons.dark.visible = true;
     if (this.side && (this.uiT = (this.uiT || 0) + 1) % 8 === 0) this.ui();
+    if ((this.mT = (this.mT || 0) + 1) % 6 === 0 && (on || this.mini)) this.map(); if (this.recallAt || this.rc) this.recallUi();
     if ((this.dT = (this.dT || 0) + 1) % 30 === 0 && (this.open || !this.btn || (this.q && this.q.found))) this.draw();
     if (this.backAt) { const left = Math.ceil((this.backAt - performance.now()) / 1000), b = $('respawnBtn'); if (left > 0) b.textContent = `BACK AT THE CASTLE IN ${left} s`; else { this.backAt = 0; b.textContent = 'WAKE UP AGAIN (R)'; if (Net.you && Net.you.dead) send({ t: 'respawn' }); } }
   },
   /* the server says we have joined or left a match, or the score has changed */
-  set(m) { const was = this.side; this.side = m.on ? m.side : ''; this.st = m.on ? m : null; this.t0At = performance.now(); if (was !== this.side) { this.backAt = 0; this.barSig = ''; $('respawnBtn').textContent = 'WAKE UP AGAIN (R)'; if (typeof Hotbar !== 'undefined') Hotbar.render(true); if (typeof Abil !== 'undefined') Abil.render(true); } this.ui(); },
+  set(m) { this.recallAt = 0; if (!m.on) { this.big = false; for (const e of Net.chars.values()) if (e.c.fow) { e.c.fow = false; if (e.c.setHidden) e.c.setHidden(false); } } const was = this.side; this.side = m.on ? m.side : ''; this.st = m.on ? m : null; this.t0At = performance.now(); if (was !== this.side) { this.backAt = 0; this.barSig = ''; $('respawnBtn').textContent = 'WAKE UP AGAIN (R)'; if (typeof Hotbar !== 'undefined') Hotbar.render(true); if (typeof Abil !== 'undefined') Abil.render(true); } this.ui(); },
   /* the match's own bits of screen: the score in the top right corner, and above the hotbar the abilities a point can be spent on */
   ui() {
     if (!this.hud) { const h = this.hud = document.createElement('div'); h.style.cssText = 'position:fixed;top:92px;right:18px;z-index:20;padding:7px 12px;border-radius:6px;background:rgba(18,16,12,0.82);border:1px solid rgba(232,200,120,0.35);color:#e8e0cc;font:600 13px/1.5 Georgia,serif;text-align:right;pointer-events:none'; document.body.appendChild(h);
@@ -8088,7 +8154,7 @@ const Lane = {
     return w;
   },
   toggle(on) { this.panel(); this.open = on == null ? !this.open : on; if (this.open) { if (!this.cls) this.cls = (typeof Level !== 'undefined' && Level.p && !Level.p.moba && Level.p.cls) || 'fighter'; if (!this.race) this.race = (typeof Level !== 'undefined' && Level.p && Level.p.race) || 'human'; send({ t: 'lane', op: 'state' }); } this.draw(); },
-  onLane(m) { this.panel(); if (m.result) { this.res = m; this.open = true; this.draw(); return; } const was = this.q; this.q = m; if (m.found && !(was && was.found)) { this.open = true; this.foundAt = performance.now() + m.found * 1000; } if (!m.found) this.foundAt = 0; this.draw(); },
+  onLane(m) { if (m.recall != null) { this.recallAt = m.recall ? performance.now() + m.recall * 1000 : 0; if (m.broke && typeof toast === 'function') toast('Recall broken.'); return; } this.panel(); if (m.result) { this.res = m; this.open = true; this.draw(); return; } const was = this.q; this.q = m; if (m.found && !(was && was.found)) { this.open = true; this.foundAt = performance.now() + m.found * 1000; } if (!m.found) this.foundAt = 0; this.draw(); },
   draw() {
     const w = this.panel(); this.btn.style.display = typeof Net !== 'undefined' && Net.you ? 'block' : 'none'; this.btn.style.borderColor = this.q && (this.q.q || this.q.found) ? '#f0d060' : 'rgba(232,200,120,0.35)'; this.btn.textContent = this.q && this.q.found ? '⚔ Match found!' : this.q && this.q.q ? '⚔ In queue… (O)' : '⚔ Instances (O)';
     w.style.display = this.open ? 'block' : 'none'; if (!this.open) return; const q = this.q || {}, B = (a, label, extra) => `<span data-a="${a}" ${extra || ''} style="display:inline-block;margin:4px 6px 0 0;padding:7px 14px;border-radius:4px;cursor:pointer;background:linear-gradient(#3a2f1c,#241c10);border:1px solid #c8a858;color:#f0dca0;font:600 13px Georgia,serif">${label}</span>`;

@@ -314,7 +314,7 @@ const Grass = {
     if (NT > 0) {
       const im = new THREE.InstancedMesh(this.geo, this.mat, NT), R = GX.rng((i * 7919 + j * 104729 + 17) >>> 0), ca = ch.ground.geometry.attributes.color, n = C + 1, gx0 = ch.ci * C, gz0 = ch.cj * C, m4 = _pkM, q = new THREE.Quaternion(), p = new V3(), sc = new V3(), tc = new THREE.Color(); let c = 0;
       for (let t = 0; t < NT * 2 && c < NT; t++) {
-        const x = x0 + R() * T, z = z0 + R() * T, h = SH.terrainH(x, z); if (h < SH.WL + 0.25 || SH.slopeAt(x, z) > 0.6 || SH.settlementAt(x, z, 1) || (x > SH.DUN.x && (SH.mobaDirt(x, z) > 0.3 || SH.mobaRock(x, z) > 0.15))) continue; const patch = SH.fbm(x / 6, z / 6, 77, 2); if (R() > 0.25 + patch * 1.3) continue;
+        const x = x0 + R() * T, z = z0 + R() * T, h = SH.terrainH(x, z); if (h < SH.WL + 0.25 || SH.slopeAt(x, z) > 0.6 || SH.settlementAt(x, z, 1) || (x > SH.DUN.x && (SH.mobaDirt(x, z) > 0.3 || SH.mobaRock(x, z) > 0.15 || SH.mobaRiver(x, z) > 0.2))) continue; const patch = SH.fbm(x / 6, z / 6, 77, 2); if (R() > 0.25 + patch * 1.3) continue;
         p.set(x - cx, h - 0.02, z - cz); q.setFromAxisAngle(UP, R() * 6.283); const k = 0.7 + R() * 0.6 + patch * 0.5; sc.set(k, k * (0.7 + R() * 0.7), k); m4.compose(p, q, sc); im.setMatrixAt(c, m4);
         const vi = Math.round(z - gz0) * n + Math.round(x - gx0), dry = R() < 0.07 ? 1 : 0, v = 0.95 + R() * 0.35; tc.setRGB(ca.getX(vi) * v * (1 + dry * 0.5), ca.getY(vi) * v * (1 + dry * 0.25), ca.getZ(vi) * v * (1 - dry * 0.2)); im.setColorAt(c, tc); c++;
       }

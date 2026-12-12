@@ -91,7 +91,7 @@ function start(opts = {}) {
   function gridRemove(o) { for (let gx = Math.floor(o.x0 / GC); gx <= Math.floor(o.x1 / GC); gx++) for (let gz = Math.floor(o.z0 / GC); gz <= Math.floor(o.z1 / GC); gz++) { const a = grid.get((gx + 1000) * 4096 + (gz + 1000)); if (a) { const i = a.indexOf(o); if (i >= 0) a.splice(i, 1); } } }
   function gridRemovePt(o) { const a = grid.get(gkey(o.x, o.z)); if (a) { const i = a.indexOf(o); if (i >= 0) a.splice(i, 1); } }
   /* tree seeds, saplings and stumps */
-  const SEED_OF = { oak: 'acorn', pine: 'pine_cone', birch: 'birch_seed' }, GROW = 1200, STUMP_HP = 14, GROWING = new Set();
+  const SEED_OF = { oak: 'acorn', pine: 'pine_cone', birch: 'birch_seed' }, GROW = 1200, STUMP_HP = 6, GROWING = new Set();
   const grownSize = type => type === 'pine' ? [6 + Math.random() * 4, 0.2 + Math.random() * 0.1] : type === 'oak' ? [5 + Math.random() * 3, 0.24 + Math.random() * 0.1] : [5 + Math.random() * 3.5, 0.15 + Math.random() * 0.1];
   function addTownColliders() { for (const T of [TOWN].concat(FORTS)) for (const b of T.boxes) gridAdd(Object.assign({ ob: 'box' }, b)); }
   function boxPush(o, px, pz, R) { const cx = clamp(px, o.x0, o.x1), cz = clamp(pz, o.z0, o.z1); const dx = px - cx, dz = pz - cz, d2 = dx * dx + dz * dz; if (d2 >= R * R) return null; if (d2 > 1e-8) { const d = Math.sqrt(d2); return [cx + dx / d * R, cz + dz / d * R]; } const l = px - o.x0, r = o.x1 - px, f = pz - o.z0, b = o.z1 - pz, m = Math.min(l, r, f, b); return m === l ? [o.x0 - R, pz] : m === r ? [o.x1 + R, pz] : m === f ? [px, o.z0 - R] : [px, o.z1 + R]; }
@@ -1409,7 +1409,7 @@ function start(opts = {}) {
     if (sp) {
       if (chop <= 0) { a.msg('You need an axe to clear a stump.', 'info', 'axe'); ev({ k: 'thud', x: r2(sp.x), z: r2(sp.z) }); return; }
       sp.stumpHp = (sp.stumpHp != null ? sp.stumpHp : STUMP_HP) - chop; ev({ k: 'chop', tr: sp.id, x: r2(sp.x - fx * sp.r), z: r2(sp.z - fz * sp.r) });
-      if (sp.stumpHp <= 0) { removeTree(sp); spawnItem('branch', sp.x, 0.5, sp.z, rand(-1, 1), 2, rand(-1, 1)); if (Math.random() < 0.35) spawnItem(SEED_OF[sp.type], sp.x, 0.5, sp.z, rand(-1, 1), 2, rand(-1, 1)); gainXp(a, Math.round(XPL.act.tree * 0.5), 'tree'); a.msg('The stump is cleared.', 'good', 'tree'); }
+      if (sp.stumpHp <= 0) { removeTree(sp); { const it = spawnItem('log', sp.x, 0.4, sp.z, rand(-0.3, 0.3), 1, rand(-0.3, 0.3), undefined, false, false, S.WOODS[sp.type] ? sp.type : 'oak'); if (it) it.ry = rand(0, 6.28); } spawnItem('branch', sp.x, 0.5, sp.z, rand(-1, 1), 2, rand(-1, 1)); if (Math.random() < 0.35) spawnItem(SEED_OF[sp.type], sp.x, 0.5, sp.z, rand(-1, 1), 2, rand(-1, 1)); gainXp(a, Math.round(XPL.act.tree * 0.5), 'tree'); a.msg('The stump is cleared.', 'good', 'tree'); }
       else if (sp.stumpHp <= STUMP_HP / 2 && sp.stumpHp + chop > STUMP_HP / 2) a.msg('The stump is loosening.', 'info', 'tree');
       return;
     }

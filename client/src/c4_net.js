@@ -854,7 +854,7 @@ function onMsg(m) {
     case 'you': {
       const first = !Net.you || Net.myId !== m.id; Net.you = m; Net.youAt = performance.now() / 1000; Net.admin = m.admin; Abil.onYou(m); Net.rl = m.rl ? { left: m.rl[0], total: m.rl[1], at: performance.now() / 1000 } : null;
       if (first) { Net.myId = m.id; const e = Net.chars.get(m.id) || wakeChar(m.id); if (e) { G.player = e.c; e.c.isPlayer = true; if (e.c.ring) { e.c.scene.remove(e.c.ring); } addRing(e.c, 0xf3d998); refreshTag(e); } }
-      UI.refresh(); if (!m.dead) UI.hideDeath(); break;
+      UI.refresh(); if (typeof Level !== 'undefined' && Level.open && Level.p) Level.render(); if (!m.dead) UI.hideDeath(); break;
     }
     case 's': {
       const now = performance.now() / 1000; const target = m.tm - now; Net.syncSnap(now, target); if (Net.lastSnapAt) Lag.snapGap((now - Net.lastSnapAt) * 1000, m.wt != null && Net.lastSnapWt != null ? (m.wt - Net.lastSnapWt + 100000000) % 100000000 : (m.tm - Net.lastSnapTm) * 1000); Net.lastSnapAt = now; Net.lastSnapTm = m.tm; Net.lastSnapWt = m.wt;

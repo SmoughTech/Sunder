@@ -416,7 +416,7 @@ body.building #prompt{bottom:178px}body.building #hotbar,body.building #abilbar,
 <script src="../shared/shared.js"></script>
 <script src="sfx.js"></script>
 <script>
-var APP_VERSION = "0.99.43";
+var APP_VERSION = "0.99.44";
 'use strict';
 /* ================= CORE ================= */
 /* ---------- colour ----------
@@ -4806,7 +4806,7 @@ function onMsg(m) {
     case 'you': {
       const first = !Net.you || Net.myId !== m.id; Net.you = m; Net.youAt = performance.now() / 1000; Net.admin = m.admin; Abil.onYou(m); Net.rl = m.rl ? { left: m.rl[0], total: m.rl[1], at: performance.now() / 1000 } : null;
       if (first) { Net.myId = m.id; const e = Net.chars.get(m.id) || wakeChar(m.id); if (e) { G.player = e.c; e.c.isPlayer = true; if (e.c.ring) { e.c.scene.remove(e.c.ring); } addRing(e.c, 0xf3d998); refreshTag(e); } }
-      UI.refresh(); if (!m.dead) UI.hideDeath(); break;
+      UI.refresh(); if (typeof Level !== 'undefined' && Level.open && Level.p) Level.render(); if (!m.dead) UI.hideDeath(); break;
     }
     case 's': {
       const now = performance.now() / 1000; const target = m.tm - now; Net.syncSnap(now, target); if (Net.lastSnapAt) Lag.snapGap((now - Net.lastSnapAt) * 1000, m.wt != null && Net.lastSnapWt != null ? (m.wt - Net.lastSnapWt + 100000000) % 100000000 : (m.tm - Net.lastSnapTm) * 1000); Net.lastSnapAt = now; Net.lastSnapTm = m.tm; Net.lastSnapWt = m.wt;
@@ -7687,7 +7687,8 @@ const Level = {
     const RC = SH.RACES[p.race] || SH.RACES.human;
     $('chHead').innerHTML = `<b>Level ${p.lvl}</b> ${RC.name}${cls ? ' ' + cls.name : ''} <span class="dim">${p.max ? 'max level' : `${p.xp} / ${p.need} XP`}</span>`;
     let h = `<div class="chsec">ATTRIBUTES ${p.pts ? `<span class="pts">${p.pts} point${p.pts > 1 ? 's' : ''} to spend</span>` : ''}</div>`;
-    const GA = SH.starAttrs(p); for (const k in A) { const g = GA[k] || 0, v = p.attrs[k] + g, d = v - SH.BASE_ATTR; h += `<div class="attr" title="${escH(A[k].desc)}"><span class="an">${A[k].short}</span><span class="av"${g ? ` title="${p.attrs[k]} from levels and race, +${g} from galaxy stars"` : ''}>${v}${g ? `<i class="gx">+${g}✦</i>` : ''}</span>${p.pts ? `<button class="mini plus" data-attr="${k}">+</button>` : '<span class="plus"></span>'}<span class="ad">${escH(SH.describeMods(Object.fromEntries(Object.entries(A[k].per).map(([q, x]) => [q, x]))))} per point</span></div>`; }
+    let GE = 0; { const y = Net.you, X = (y && y.eqx) || {}; for (const sl in X) { const en = X[sl] && X[sl].en; if (en && y.equip[sl] && (en.k === 'might' || en.k === 'balanced')) GE += en.t >= 5 ? 3 : en.t >= 3 ? 2 : 1; } }   // enchanted gear worn or held that adds to every attribute (of Might, Balanced)
+    const GA = SH.starAttrs(p); for (const k in A) { const g = GA[k] || 0, v = p.attrs[k] + g + GE, d = v - SH.BASE_ATTR; h += `<div class="attr" title="${escH(A[k].desc)}"><span class="an">${A[k].short}</span><span class="av"${g || GE ? ` title="${p.attrs[k]} from levels and race${g ? `, +${g} from galaxy stars` : ''}${GE ? `, +${GE} from enchanted gear` : ''}"` : ''}>${v}${g ? `<i class="gx">+${g}✦</i>` : ''}${GE ? `<i class="gx" style="color:#7ad07a">+${GE}⚒</i>` : ''}</span>${p.pts ? `<button class="mini plus" data-attr="${k}">+</button>` : '<span class="plus"></span>'}<span class="ad">${escH(SH.describeMods(Object.fromEntries(Object.entries(A[k].per).map(([q, x]) => [q, x]))))} per point</span></div>`; }
     h += `<div class="chsec">GALAXY</div><div class="drawrow"><button id="chGalaxy">✦ Open the galaxy (J)</button><span class="dim">${p.spts || 0} star point${p.spts === 1 ? '' : 's'} · ${(p.stars || []).length} stars</span></div>`;
     h += `<div class="chsec">ABILITIES</div><div class="bon" style="color:#e8e0cc">${SH.abilSlots(p).map((a, i) => a ? `<kbd>${'ZXTYU'[i]}</kbd> <b>${escH(SH.ABIL[a].name)}</b> <span class="dim">${escH(SH.ABIL[a].desc)} (${SH.ABIL[a].cd} s)</span>` : (i === 0 ? '<kbd>Z</kbd> <span class="dim">Choose a class to unlock: Second Wind, Vanish or Teleport.</span>' : '')).filter(Boolean).join('<br>')}</div>`;
     h += `<div class="chsec">YOUR BONUSES</div><div class="bon">${escH(SH.describeMods(p.mods)) || '<span class="dim">None yet</span>'}</div>`;

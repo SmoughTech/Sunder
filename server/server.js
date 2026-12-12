@@ -550,9 +550,11 @@ function start(opts = {}) {
   function innocent(t, a) { if (!a || a === t || a.side || t.side) return false; if (a.kind === 'player' && sameSide(a.name, t.kind === 'player' ? t.name : t.owner)) return false;   // nothing you do to your own party or guild makes you a criminal
     if (a.kind === 'player' && t.kind === 'player' && duelOn(a.name, t.name)) { duelTouch(a.name, t.name); return false; } if (t.sp) return !!(t.owner && a.kind === 'player' && a.name !== t.owner); if (t.team === 'bandit' || t.team === 'undead' || t.flagT > 0) return false; if (a.team === 'law' || a.team === 'bandit' || a.team === 'undead') return false; return true; }
   function flag(c, why) { if (c.team === 'law' || c.team === 'bandit' || c.team === 'undead') return; const was = c.flagT > 0; c.flagT = 180 * (1 - Math.min(0.6, (c.mods && c.mods.flag) || 0)); c.youDirty = true; if (!was) { c.msg(`You are flagged as a criminal (${why}). Guards will attack you.`, 'bad'); ev({ k: 'flag', id: c.id, on: 1 }); } }
+  const ownKind = (a, t) => !!a && a !== t && !a.client && !t.client && !a.companion && !t.companion && (a.team === 'undead' || a.team === 'bandit') && a.team === t.team;
   function hurt(t, a, o) {
     if (t.laneShop || (a && a !== t && a.side && a.side === t.side)) return 0;
     if (a && a !== t && a.team === 'warden' && t.team === 'warden') return 0;
+    if (ownKind(a, t)) return 0;   // the dead never harm the dead, nor bandits their own band
     if (t.marshal && o && o.dmg > 0) o = Object.assign({}, o, { dmg: o.dmg * 0.4, dism: 0 });   // the Marshal's plate turns most of a blow, and nothing takes a limb off him   // Hearthwardens never harm each other, whatever a swing or a falling tree does   // the lane: nobody can harm their own side, or a quartermaster
     if (a && t.side && a.side && a.kind === 'player') (t.assist = t.assist || {})[a.name] = W.clock;
     if (t.sp && t.pet && t.pet.armor && S.PET_GEAR[t.pet.armor] && o && o.dmg > 0) o = Object.assign({}, o, { dmg: o.dmg * (1 - S.PET_GEAR[t.pet.armor].res) });   // barding
@@ -594,7 +596,8 @@ function start(opts = {}) {
       const minEff = base === 'head' ? 18 : 10;
       if ((kind === 'cut' || kind === 'pierce' || (kind === 'blunt' && dism > 0.1)) && eff > minEff) {
         let ch = dism * eff / 32 * (metal ? 0.45 : 1); if (t.alive && t.hp <= 0) ch *= 1.9; if (!t.alive) ch *= 1.6; if (base === 'head') ch *= 0.6;
-        if (Math.random() < ch && !(t.mods && t.mods.undying) && !(isBoss(t) && t.hp > 0)) sever(t, piece, o.dx, o.dz, a);   // a boss can't lose a limb or its head until it is dead
+        const headSafe = base === 'head' && t.kind === 'player' && t.alive && t.hp > 0 && t.hp + eff > t.maxHp * 0.2;   // no beheading a player who was above a fifth of their health: the blow has to finish them the ordinary way
+        if (Math.random() < ch && !headSafe && !(t.mods && t.mods.undying) && !(isBoss(t) && t.hp > 0)) sever(t, piece, o.dx, o.dz, a);   // a boss can't lose a limb or its head until it is dead
       }
     }
     if (!t.alive) return eff;
@@ -1281,7 +1284,7 @@ function start(opts = {}) {
     else if (p.type === 'spark') { ev({ k: 'phit', id: p.id, gone: 1 }); ev({ k: 'zap', pts: [[r2(q.x), r2(q.y + 0.6), r2(q.z)], [r2(q.x), r2(q.y), r2(q.z)]] }); hurt(c, p.owner, { dmg: p.dmg, kind: 'blunt', dism: 0, knock: 2, dx, dz, seg: 'torso' }); }
     else {
       ev({ k: 'phit', id: p.id, gone: 1, ice: 1, x: r2(q.x), y: r2(q.y), z: r2(q.z) });
-      const wasF = c.frozenT > 0; hurt(c, p.owner, { src: p.owner && p.owner.kind === 'player' ? 'magic' : null, spell: 'frost', dmg: 12, kind: 'pierce', dism: 0, knock: 0, dx, dz, seg: 'torso' }); if (c.alive && !wasF) freeze(c, 0.6 * (1 + ((p.owner && p.owner.mods && p.owner.mods.frost) || 0)));
+      const wasF = c.frozenT > 0; hurt(c, p.owner, { src: p.owner && p.owner.kind === 'player' ? 'magic' : null, spell: 'frost', dmg: 12, kind: 'pierce', dism: 0, knock: 0, dx, dz, seg: 'torso' }); if (c.alive && !wasF && !ownKind(p.owner, c)) freeze(c, 0.6 * (1 + ((p.owner && p.owner.mods && p.owner.mods.frost) || 0)));
     }
   }
   function projHitWorld(p) {
@@ -1349,7 +1352,7 @@ function start(opts = {}) {
     for (const t of [...W.chars.values()]) {
       if (t === c) continue; let dx = t.x - c.x, dz = t.z - c.z; const d = Math.hypot(dx, dz); if (d > 7 || d < 0.01) continue; dx /= d; dz /= d; if (dx * fx + dz * fz < Math.cos(0.6)) continue;
       const fall = 1 - d / 7, f = (8 + 12 * fall) * (1 + ((c.mods && c.mods.force) || 0));
-      if (t.alive) { hurt(t, c, { src: 'magic', spell: 'force', dmg: 6 * fall, kind: 'blunt', dism: 0, knock: 0, dx, dz, seg: 'torso' }); if (t.alive) { if (t.state === 'active') knockDown(t, dx, dz, f); else ev({ k: 'push', t: t.id, dx: r2(dx), dz: r2(dz), f: r2(f) }); } }
+      if (t.alive && !ownKind(c, t)) { hurt(t, c, { src: 'magic', spell: 'force', dmg: 6 * fall, kind: 'blunt', dism: 0, knock: 0, dx, dz, seg: 'torso' }); if (t.alive) { if (t.state === 'active') knockDown(t, dx, dz, f); else ev({ k: 'push', t: t.id, dx: r2(dx), dz: r2(dz), f: r2(f) }); } }
       else ev({ k: 'push', t: t.id, dx: r2(dx), dz: r2(dz), f: r2(f) });
     }
     for (const it of W.items.values()) { let dx = it.x - c.x, dz = it.z - c.z; const d = Math.hypot(dx, dz); if (d < 7 && d > 0.01 && (dx * fx + dz * fz) / d > 0.7) { it.rest = false; it.vx += dx / d * 9 * (1 - d / 7); it.vz += dz / d * 9 * (1 - d / 7); it.vy += 4; } }
@@ -2735,12 +2738,14 @@ function start(opts = {}) {
   };
   /* special moves, on a timer, while a night creature has someone to chase */
   function nightTricks(c, ai, dt) {
+    if (c.slam) { const q = c.slam; if (W.clock >= q.at) { c.slam = null; if (c.alive && c.state === 'active' && W.clock < q.at + 1) { ev({ k: 'abil', id: c.id, a: 'slam', x: r2(q.x), z: r2(q.z), r: q.r }); ev({ k: 'thud', x: r2(q.x), z: r2(q.z), big: 1 });
+        for (const o of [...W.chars.values()]) { if (!o.alive || o === c || o.team === 'undead' || o.race === 'undead') continue; const dx = o.x - q.x, dz = o.z - q.z, dd = Math.hypot(dx, dz); if (dd > q.r || dd < 0.01) continue; hurt(o, c, { dmg: 22 * (c.dunK || 1), kind: 'blunt', dism: 0, knock: 6, dx: dx / dd, dz: dz / dd, seg: 'torso' }); if (o.alive) knockDown(o, dx / dd, dz / dd, 7); } } } else { c.dx = c.dz = 0; } return; }
     const t = ai.target; c.abT -= dt; if (!t || !t.alive || c.abT > 0 || c.state !== 'active' || c.c.st !== 'idle') return; const d = Math.hypot(t.x - c.x, t.z - c.z);
     if (c.night === 'ghost' && d < 6) { c.abT = rand(8, 11); ev({ k: 'abil', id: c.id, a: 'wail', x: r2(c.x), z: r2(c.z) }); for (const o of W.chars.values()) if (o.alive && o.team !== 'undead' && Math.hypot(o.x - c.x, o.z - c.z) < 6) debuff(o, c, 3, 0.2, 0.3); }
     else if (c.night === 'spectre') { if (d < 3.5) { c.abT = rand(1.5, 3); const a = Math.atan2(c.x - t.x, c.z - t.z) + rand(-0.6, 0.6); for (let k = 6; k > 2; k--) { const x = c.x + Math.sin(a) * k, z = c.z + Math.cos(a) * k; if (freeAt(x, z) !== null) { ev({ k: 'abil', id: c.id, a: 'blinkout', x: r2(c.x), z: r2(c.z) }); c.x = x; c.z = z; ev({ k: 'tp', id: c.id }); break; } } }
       else if (d < 15 && losClear(c.x, c.z, t.x, t.z)) { c.abT = rand(2.2, 3.4); c.aimX = t.x; c.aimZ = t.z; c.aimY = t.y + 1.2; c.yaw = c.faceYaw = Math.atan2(t.x - c.x, t.z - c.z); fireProj(c, 'ice', 24, 12); ev({ k: 'cast', id: c.id, sp: 'frost' }); } }
     else if (c.night === 'wraith' && d < 9 && d > 2.5) { c.abT = rand(9, 13); ev({ k: 'abil', id: c.id, a: 'vanish' }); const a = t.yaw + Math.PI; const x = t.x + Math.sin(a) * 1.3, z = t.z + Math.cos(a) * 1.3; if (freeAt(x, z) !== null) { c.x = x; c.z = z; ev({ k: 'tp', id: c.id }); } c.hideUntil = W.clock + 1.2; }
-    else if (c.night === 'abomination' && d < 3.4) { c.abT = rand(6, 8); ev({ k: 'abil', id: c.id, a: 'slam', x: r2(c.x), z: r2(c.z), r: 3.4 }); for (const o of [...W.chars.values()]) { if (!o.alive || o === c || o.team === 'undead' || o.race === 'undead') continue; const dx = o.x - c.x, dz = o.z - c.z, dd = Math.hypot(dx, dz); if (dd > 3.4 || dd < 0.01) continue; hurt(o, c, { dmg: 22 * (c.dunK || 1), kind: 'blunt', dism: 0, knock: 6, dx: dx / dd, dz: dz / dd, seg: 'torso' }); if (o.alive) knockDown(o, dx / dd, dz / dd, 7); } }
+    else if (c.night === 'abomination' && d < 3.4) { c.abT = rand(6, 8); c.slam = { at: W.clock + 1.3, x: c.x, z: c.z, r: 3.6 }; ev({ k: 'ring', x: r2(c.x), z: r2(c.z), r: 3.6, t: 1.3, zap: 0 }); c.dx = c.dz = 0; }   // a red ring on the ground shows where the slam will land; get out of it in time and it misses
   }
   function spawnNpc(kind, x, z, role) {
     const pr = kind === 'townsfolk' ? PRESETS.townsfolk(role.job) : PRESETS[kind]();

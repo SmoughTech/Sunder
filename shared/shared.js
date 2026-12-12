@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 97;
+  const PROTOCOL = 98;
   const INV_SIZE = 24;
   /* packs: worn in the pack slot, each adds places to your inventory */
   const PACKS = { satchel: 8, backpack: 16, explorer_pack: 24 };
@@ -469,9 +469,9 @@
     flintlock_rifle: { ranged: 'gun', dmg: 125, reload: 11, vel: 130, spread: 0.006, twoH: true, speed: 1, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
     wand_heal: { ranged: 'wand', spell: 'heal', cd: 1.3, mana: 28, speed: 1, dmg: 6, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
     wand_fire: { ranged: 'wand', spell: 'fire', cd: 1.2, mana: 40, speed: 1, dmg: 6, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
-    wand_frost: { ranged: 'wand', spell: 'frost', cd: 0.45, mana: 9, speed: 1, dmg: 6, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
+    wand_frost: { ranged: 'wand', spell: 'frost', cd: 1.1, mana: 12, speed: 1, dmg: 6, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
     wand_storm: { ranged: 'wand', spell: 'storm', cd: 0.9, mana: 22, speed: 1, dmg: 6, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 },
-    wand_force: { ranged: 'wand', spell: 'force', cd: 1.1, mana: 15, speed: 1, dmg: 6, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 }
+    wand_force: { ranged: 'wand', spell: 'force', cd: 2.4, mana: 18, speed: 1, dmg: 6, reach: 0.12, kind: 'blunt', dism: 0, knock: 2 }
   };
   /* Everything that can sit in an inventory slot */
   /* fish: fresh water (rivers, ponds) or the sea; len is the body length in metres; pull and stam set how hard and how long it fights on the line */

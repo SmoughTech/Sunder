@@ -1493,7 +1493,7 @@ function start(opts = {}) {
   function frontPos(c, d = 0.7) { return { x: c.x + Math.sin(c.yaw) * d, z: c.z + Math.cos(c.yaw) * d }; }
   function dropCarry(c) {
     if (!c.carry) return; const p = frontPos(c, 0.5);
-    if (c.carry.type === 'log') for (let i = 0; i < c.carry.n; i++) { const it = spawnItem('log', p.x + (i ? rand(-0.3, 0.3) : 0), 1.0 + i * 0.35, p.z + (i ? rand(-0.3, 0.3) : 0), Math.sin(c.yaw), 0.5, Math.cos(c.yaw), undefined, false, false, c.carry.wood); it.ry = c.yaw + Math.PI / 2; }
+    if (c.carry.type === 'log') for (let i = 0, ws = logWoods(c); i < c.carry.n; i++) { const it = spawnItem('log', p.x + (i ? rand(-0.3, 0.3) : 0), 1.0 + i * 0.35, p.z + (i ? rand(-0.3, 0.3) : 0), Math.sin(c.yaw), 0.5, Math.cos(c.yaw), undefined, false, false, ws[i]); it.ry = c.yaw + Math.PI / 2; }
     else for (let i = 0; i < c.carry.n; i++) spawnItem('branch', p.x + rand(-0.3, 0.3), 1.0 + i * 0.05, p.z + rand(-0.3, 0.3), rand(-1, 1), rand(0, 1), rand(-1, 1));
     c.carry = null; c.youDirty = true;
   }
@@ -1590,7 +1590,7 @@ function start(opts = {}) {
     if (T.k === 'pallet' || T.k === 'wlog') { const n0 = c.carry ? c.carry.n : 0; storeOp(c, { id: T.o.id, op: 'put', item: 'log' }); const n1 = c.carry ? c.carry.n : 0; if (T.o.type === 'wagon' && n0 > n1) c.msg(`You load ${n0 - n1} log${n0 - n1 === 1 ? '' : 's'} into the wagon.`, 'info', 'wload'); return; }
     if (T.k === 'collect') return takeDone(c, T.o);
     if (T.k === 'work') return startWork(c, T.o);
-    if (T.k === 'saw_load') { if (!mayUse(c, T.o)) return c.msg('That is not yours to use.', 'info'); const r = RECIPES.find(x => x.id === 'plank'); T.o.log = c.carry.wood || 'oak'; placeOrder(c, r, S.workOf(r)); return startWork(c, T.o); }
+    if (T.k === 'saw_load') { if (!mayUse(c, T.o)) return c.msg('That is not yours to use.', 'info'); const r = RECIPES.find(x => x.id === 'plank'); T.o.log = logTop(c); placeOrder(c, r, S.workOf(r)); return startWork(c, T.o); }
     if (T.k === 'settler') return settlerUse(c, T.o);
     if (T.k === 'jeweler') return shopOpen(c, T.o);
     if (T.k === 'vendor') { c.shopId = T.o.id; return send(c.client, vendorOut(c, T.o)); }
@@ -1605,7 +1605,11 @@ function start(opts = {}) {
     return takeItem(c, it, 'all');
   }
   const LOG_MAX = 2;
-  function grabLog(c, wood) { wood = wood || 'oak'; if (c.carry && !(c.carry.type === 'log' && c.carry.n < LOG_MAX)) { c.msg(c.carry.type === 'log' ? `You can carry ${LOG_MAX} logs at most.` : 'Drop what you are carrying first (G).', 'info', 'full'); return false; } if (c.carry && (c.carry.wood || 'oak') !== wood) { c.msg(`You can only carry one kind of wood at a time (you have ${S.WOODS[c.carry.wood || 'oak'].name.toLowerCase()}).`, 'info', 'full'); return false; } c.carry = { type: 'log', n: c.carry ? c.carry.n + 1 : 1, wood }; c.c.st = 'idle'; c.youDirty = true; return true; }
+  /* carried logs can be of different woods: woods lists them bottom to top, and wood is always the top one (the next to come off) */
+  function logWoods(c) { const k = c.carry; if (!k.woods) k.woods = Array(k.n).fill(k.wood || 'oak'); while (k.woods.length > k.n) k.woods.pop(); while (k.woods.length < k.n) k.woods.push(k.wood || 'oak'); if (k.woods.length) k.wood = k.woods[k.woods.length - 1]; return k.woods; }
+  function logAdd(c, wood) { const ws = c.carry && c.carry.type === 'log' ? logWoods(c).slice() : []; ws.push(wood || 'oak'); c.carry = { type: 'log', n: ws.length, wood: ws[ws.length - 1], woods: ws }; }
+  const logTop = c => c.carry && c.carry.type === 'log' ? (logWoods(c), c.carry.wood || 'oak') : 'oak';
+  function grabLog(c, wood) { wood = wood || 'oak'; if (c.carry && !(c.carry.type === 'log' && c.carry.n < LOG_MAX)) { c.msg(c.carry.type === 'log' ? `You can carry ${LOG_MAX} logs at most.` : 'Drop what you are carrying first (G).', 'info', 'full'); return false; } logAdd(c, wood); c.c.st = 'idle'; c.youDirty = true; return true; }
   function takeItem(c, it, idx) {
     if (it.wreck && c.y - it.y > 1.5) return c.msg('The wreck lies on the sea bed below you. Dive down to it (hold Ctrl; Space swims up).', 'info', 'wreck');
     if (it.type === 'branch') { if (invAdd(c, 'branch', 1)) return c.msg('Inventory full.', 'info', 'full'); removeItem(it); c.youDirty = true; return; }
@@ -2146,7 +2150,7 @@ function start(opts = {}) {
   }
   function dropAction(c, all) {
     if (!c.carry || c.state !== 'active') return; const p = frontPos(c, 0.6);
-    if (c.carry.type === 'log') { const n = all ? c.carry.n : 1; for (let i = 0; i < n; i++) { const it = spawnItem('log', p.x, 1.0 + i * 0.35, p.z, Math.sin(c.yaw) * 1.2, 0.5, Math.cos(c.yaw) * 1.2, undefined, false, false, c.carry.wood); it.ry = c.yaw + Math.PI / 2; } c.carry.n -= n; if (c.carry.n <= 0) c.carry = null; }
+    if (c.carry.type === 'log') { const n = all ? c.carry.n : 1, ws = logWoods(c); for (let i = 0; i < n; i++) { const it = spawnItem('log', p.x, 1.0 + i * 0.35, p.z, Math.sin(c.yaw) * 1.2, 0.5, Math.cos(c.yaw) * 1.2, undefined, false, false, ws[ws.length - 1 - i]); it.ry = c.yaw + Math.PI / 2; } c.carry.n -= n; if (c.carry.n <= 0) c.carry = null; }
     else { const n = all ? c.carry.n : 1; for (let i = 0; i < n; i++) spawnItem('branch', p.x + rand(-0.2, 0.2), 1.0 + i * 0.04, p.z + rand(-0.2, 0.2), Math.sin(c.yaw) * 1 + rand(-0.4, 0.4), 0.5, Math.cos(c.yaw) * 1 + rand(-0.4, 0.4)); c.carry.n -= n; if (c.carry.n <= 0) c.carry = null; }
     c.youDirty = true;
   }
@@ -2225,7 +2229,7 @@ function start(opts = {}) {
   function placeOrder(c, r, work) {
     const st = stationOf(c, r.station); if (!st) return; if (!mayUse(c, st)) return c.msg('That is not yours to use.', 'info');
     st.orders = st.orders || []; if (st.orders.length >= 6) return c.msg(`The ${BUILDS[st.type].name.toLowerCase()} already has six jobs waiting.`, 'info');
-    const wood = r.id === 'plank' ? ((c.carry && c.carry.wood) || 'oak') : null; if (st.type === 'sawhorse' && wood) st.log = wood;
+    const wood = r.id === 'plank' ? logTop(c) : null; if (st.type === 'sawhorse' && wood) st.log = wood;
     for (const k in r.needs) { if (k === 'log') { c.carry.n -= r.needs[k]; if (c.carry.n <= 0) c.carry = null; } else invTake(c, k, r.needs[k]); }
     const o = { id: newId(), rid: r.id, owner: c.name, need: work, prog: 0, wood }; st.orders.push(o); c.youDirty = true; ev({ k: 'struct', s: structOut(st) });
     c.msg(`${r.name}: the job is waiting at the ${BUILDS[st.type].name.toLowerCase()} (about ${Math.round(work)} s of work). Stand at it and press F to work, or let a crafter settler do it.`, 'good', 'order'); return true;
@@ -2264,7 +2268,7 @@ function start(opts = {}) {
       if (have < r.needs[k]) return c.msg(`Need ${r.needs[k]} ${k}${r.needs[k] > 1 ? (k === 'branch' ? 'es' : 's') : ''} (have ${have}).`, 'info');
     }
     const work = S.workOf(r); if (work > 0) return placeOrder(c, r, work);
-    const outs = r.outs || [[rid === 'plank' ? 'plank_' + ((c.carry && c.carry.wood) || 'oak') : rid, r.out || 1]]; const sim = { inv: c.inv.map(s => s && { ...s }), youDirty: false };
+    const outs = r.outs || [[rid === 'plank' ? 'plank_' + logTop(c) : rid, r.out || 1]]; const sim = { inv: c.inv.map(s => s && { ...s }), youDirty: false };
     if (outs.some(([id, n]) => invAdd(sim, id, n) > 0) && (r.outs || r.out || c.equip.main)) return c.msg('Inventory full.', 'info');
     for (const k in r.needs) { if (k === 'log') { c.carry.n -= r.needs[k]; if (c.carry.n <= 0) c.carry = null; } else invTake(c, k, r.needs[k]); }
     gainXp(c, XPL.act.craft + Object.values(r.needs).reduce((q, v) => q + v, 0) * 0.5, 'craft');
@@ -3388,7 +3392,7 @@ function start(opts = {}) {
       const ids = m.op === 'putall' ? [...new Set(c.inv.filter(Boolean).map(q => q.id).concat(c.carry && c.carry.type === 'log' ? ['log'] : []))].filter(allow) : [m.item]; let moved = 0;
       for (const id of ids) {
         if (!allow(id)) continue; const room = S.storeRoom(B, st.inv, id); if (room <= 0) { c.msg(`The ${B.name.toLowerCase()} ${B.store.stacks ? 'has no room for that' : 'is full'}.`, 'info'); continue; }
-        if (id === 'log') { if (!(c.carry && c.carry.type === 'log')) { if (m.op !== 'putall') c.msg('Carry a log to put it here.', 'info'); continue; } const k = Math.min(room, m.n === 1 ? 1 : c.carry.n); const key = 'log_' + (c.carry.wood || 'oak'); c.carry.n -= k; if (c.carry.n <= 0) c.carry = null; st.inv[key] = (st.inv[key] || 0) + k; moved += k; continue; }
+        if (id === 'log') { if (!(c.carry && c.carry.type === 'log')) { if (m.op !== 'putall') c.msg('Carry a log to put it here.', 'info'); continue; } const k = Math.min(room, m.n === 1 ? 1 : c.carry.n); { const ws = logWoods(c); for (let i = 0; i < k; i++) { const key = 'log_' + ws[ws.length - 1 - i]; st.inv[key] = (st.inv[key] || 0) + 1; } } c.carry.n -= k; if (c.carry.n <= 0) c.carry = null; moved += k; continue; }
         const n = Math.min(room, m.op === 'putall' ? invCount(c, id) : Math.min(invCount(c, id), m.n || (ITEMS[id] ? ITEMS[id].stack : 1))); if (n <= 0) continue; invTake(c, id, n); st.inv[id] = (st.inv[id] || 0) + n; moved += n;
       }
       if (moved) { c.youDirty = true; ev({ k: 'struct', s: structOut(st) }); } return;
@@ -3398,7 +3402,7 @@ function start(opts = {}) {
       const ids = m.op === 'takeall' ? Object.keys(st.inv) : [m.item]; let got = 0;
       for (const id of ids) {
         const have = st.inv[id] || 0; if (!have) continue;
-        if (id === 'log' || id.startsWith('log_')) { const wd = id === 'log' ? 'oak' : id.slice(4); if (c.carry && c.carry.type === 'log' && (c.carry.wood || 'oak') !== wd) { c.msg('You can only carry one kind of wood at a time.', 'info'); continue; } let k = 0; while (st.inv[id] > 0 && (k < 1 || (m.n !== 1 && c.carry && c.carry.n < LOG_MAX)) && (!c.carry || (c.carry.type === 'log' && c.carry.n < LOG_MAX))) { c.carry = { type: 'log', n: c.carry ? c.carry.n + 1 : 1, wood: wd }; st.inv[id]--; k++; } if (!k) { c.msg(`Your arms are full (${LOG_MAX} logs at most).`, 'info'); continue; } c.c.st = 'idle'; got += k; if (!st.inv[id]) delete st.inv[id]; continue; }
+        if (id === 'log' || id.startsWith('log_')) { const wd = id === 'log' ? 'oak' : id.slice(4); let k = 0; while (st.inv[id] > 0 && (k < 1 || (m.n !== 1 && c.carry && c.carry.n < LOG_MAX)) && (!c.carry || (c.carry.type === 'log' && c.carry.n < LOG_MAX))) { logAdd(c, wd); st.inv[id]--; k++; } if (!k) { c.msg(`Your arms are full (${LOG_MAX} logs at most).`, 'info'); continue; } c.c.st = 'idle'; got += k; if (!st.inv[id]) delete st.inv[id]; continue; }
         const want = m.op === 'takeall' ? have : Math.min(have, m.n || (ITEMS[id] ? ITEMS[id].stack : 1)); const left = invAdd(c, id, want); const n = want - left; if (!n) { c.msg('Your bags are full.', 'info', 'full'); break; }
         st.inv[id] = have - n; if (!st.inv[id]) delete st.inv[id]; got += n;
       }
@@ -3985,7 +3989,7 @@ function start(opts = {}) {
         else { n = Math.min(room, want, invCount(c, k)); if (n <= 0) return; invTake(c, k, n); }
         sh[k] = (sh[k] || 0) + n; towerLog(st, `${c.name} put in ${tlist({ [k]: n })}.`); }
       else { if (!sameSide(st.owner, c.name)) return c.msg('Only the holder of the tower and their party or guild can take from its stash.', 'info'); let n = Math.min(want, sh[k] || 0); if (n <= 0) return;
-        if (k === 'log') { if (c.carry && c.carry.type !== 'log') return c.msg('Your hands are full.', 'info'); const have = c.carry ? c.carry.n : 0; n = Math.min(n, LOG_MAX - have); if (n <= 0) return c.msg('You can\'t carry more logs.', 'info'); c.carry = { type: 'log', n: have + n, wood: (c.carry && c.carry.wood) || 'oak' }; }
+        if (k === 'log') { if (c.carry && c.carry.type !== 'log') return c.msg('Your hands are full.', 'info'); const have = c.carry ? c.carry.n : 0; n = Math.min(n, LOG_MAX - have); if (n <= 0) return c.msg('You can\'t carry more logs.', 'info'); for (let i = 0; i < n; i++) logAdd(c, 'oak'); }
         else { const left = invAdd(c, k, n); n -= left; if (n <= 0) return c.msg('Your bags are full.', 'info'); }
         sh[k] -= n; if (sh[k] <= 0) delete sh[k]; towerLog(st, `${c.name} took ${tlist({ [k]: n })}.`); }
       c.youDirty = true; ev({ k: 'struct', s: structOut(st) }); return;
@@ -4712,7 +4716,7 @@ function start(opts = {}) {
       else { p.cards.push(id); c.msg(`${S.CARDS[id].name}: ${S.CARDS[id].desc}.`, 'good'); }
       p.draws--; p.hand = null; recalc(c); if (h.cls) c.msg(`Your ${S.CLASSES[id].name} arm is open in the galaxy (J): spend star points there for skills like ${S.ABIL[S.CLASS_ABIL[id]].name}.`, 'good'); return sendProg(c); }
   }
-  function youOut(c) { const hm = c.mount && W.chars.get(c.mount); if (c.inv && c.equip) fitInv(c); return { t: 'you', ways: c.client ? waysOf(c).map(o => [wayKey(o), wayName(o), r2(o.x), r2(o.z), o.type === 'waystone' ? 1 : 0]) : undefined, br: c.breath == null ? undefined : Math.round(c.breath), pull: c.wagon || undefined, haul: hm && hm.wagon ? 1 : undefined, side: c.client ? sideNames(c.name) : undefined, id: c.id, hp: Math.max(0, Math.round(c.hp)), maxHp: c.maxHp, inv: c.inv, equip: c.equip, eqx: c.eqx && Object.keys(c.eqx).length ? c.eqx : undefined, carry: c.carry, flag: Math.ceil(c.flagT), dead: !c.alive, st: c.state, ammoSel: c.ammoSel || null, bm: W.blood ? 1 : 0, fxs: (c.fx || []).filter(f => f.show && f.until > W.clock).map(f => [f.show, Math.ceil(f.until - W.clock), f.flag || '']), missing: [...c.missing], bleed: c.bleed > 0 ? 1 : 0, arrows: c.arrows ? c.arrows.length : 0, grave: graveOut(c), admin: c.admin, buff: c.buff ? { id: c.buff.id, left: Math.ceil(c.buff.until - W.clock), t: c.buff.t } : null, rl: timerOut(c), fed: Math.round(c.fed == null ? 100 : c.fed), ab: abilOut(c), night: c.moba || isNight() ? 1 : 0, blood: c.blood || 0, grab: c.grab ? 1 : 0, held: c.heldBy ? 1 : 0 }; }
+  function youOut(c) { if (c.carry && c.carry.type === 'log') logWoods(c); const hm = c.mount && W.chars.get(c.mount); if (c.inv && c.equip) fitInv(c); return { t: 'you', ways: c.client ? waysOf(c).map(o => [wayKey(o), wayName(o), r2(o.x), r2(o.z), o.type === 'waystone' ? 1 : 0]) : undefined, br: c.breath == null ? undefined : Math.round(c.breath), pull: c.wagon || undefined, haul: hm && hm.wagon ? 1 : undefined, side: c.client ? sideNames(c.name) : undefined, id: c.id, hp: Math.max(0, Math.round(c.hp)), maxHp: c.maxHp, inv: c.inv, equip: c.equip, eqx: c.eqx && Object.keys(c.eqx).length ? c.eqx : undefined, carry: c.carry, flag: Math.ceil(c.flagT), dead: !c.alive, st: c.state, ammoSel: c.ammoSel || null, bm: W.blood ? 1 : 0, fxs: (c.fx || []).filter(f => f.show && f.until > W.clock).map(f => [f.show, Math.ceil(f.until - W.clock), f.flag || '']), missing: [...c.missing], bleed: c.bleed > 0 ? 1 : 0, arrows: c.arrows ? c.arrows.length : 0, grave: graveOut(c), admin: c.admin, buff: c.buff ? { id: c.buff.id, left: Math.ceil(c.buff.until - W.clock), t: c.buff.t } : null, rl: timerOut(c), fed: Math.round(c.fed == null ? 100 : c.fed), ab: abilOut(c), night: c.moba || isNight() ? 1 : 0, blood: c.blood || 0, grab: c.grab ? 1 : 0, held: c.heldBy ? 1 : 0 }; }
   /* what the reload wheel shows: [seconds left, full time] for a reload, a bow nock or a spell cooldown */
   function timerOut(c) { const w = c.w; if (!c.loaded && c.reloadT > 0) return [r2(c.reloadT), c.reloadTot || w.reload || c.reloadT]; if (c.nockT > 0) return [r2(c.nockT), c.nockTot || w.nock || c.nockT]; if (c.cd > 0 && w.ranged === 'wand') return [r2(c.cd), c.cdTot || w.cd || c.cd]; return null; }
   function spawnPlayer(cl) {
@@ -5222,7 +5226,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); running = false; clearTimeout(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { try { gcObs && gcObs.disconnect(); loopMon && loopMon.disable(); } catch (e) { } running = false; clearTimeout(loop); for (const cl of clients) { try { stashProfile(cl); if (cl.joined && !cl.match) saveCompanions(cl.name); } catch (e) { } } save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { tick, spawnPlayer, deathTotem, mobaBarrel, towerRuin, laneOp, mobaBots, shopOp, mobaGain, mobaSpend, mobaWave, useAbility, damageTower, die, command, mobaJoin, mobaLeave, mobaEnd, match: () => Match, storeOp, plotUse, hwPickJob, hwFind, hwMembers, hwInv, hurt, stepWildlife, sleepIn, wake, shipFurniture, wallCross, hostileTo, TOWN, castSkill, stepWardens, hwRaidStep, findPath, losClear, navBuild, NAV, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
+  return { stop, port, world: W, save, _debug: { tick, grabLog, dropCarry, dropAction, logWoods, spawnPlayer, deathTotem, mobaBarrel, towerRuin, laneOp, mobaBots, shopOp, mobaGain, mobaSpend, mobaWave, useAbility, damageTower, die, command, mobaJoin, mobaLeave, mobaEnd, match: () => Match, storeOp, plotUse, hwPickJob, hwFind, hwMembers, hwInv, hurt, stepWildlife, sleepIn, wake, shipFurniture, wallCross, hostileTo, TOWN, castSkill, stepWardens, hwRaidStep, findPath, losClear, navBuild, NAV, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 
 module.exports = { start, VERSION };

@@ -153,6 +153,7 @@ function start(opts = {}) {
     // the starter town keeps its own watch: a guard inside each gate and two walking the plaza and the ring; they come back whatever happens
     for (let g = 0; g < 4; g++) W.roles.push({ role: 'guard', post: TOWN.posts[g * 2 + (g % 2)], id: 0, respawnAt: 0 });
     W.roles.push({ role: 'guard', route: TOWN.patrols[0], id: 0, respawnAt: 0 }, { role: 'guard', route: TOWN.patrols[1], id: 0, respawnAt: 0 });
+    W.roles.push({ role: 'marshal', post: [S.TC.x + 2.5, S.TC.z + 2.5, 0], id: 0, respawnAt: 0 });   // and over them all, the Marshal
     for (const F of FORTS) guardRoles(F.id);
   }
   function loadPlants(list, keepIds) { CHI = null; W.plants.clear(); for (const p of list) { const q = { id: keepIds ? p.id : newId(), type: p.type, x: p.x, z: p.z, ripe: p.ripe !== false, regrowAt: p.regrowLeft ? W.clock + p.regrowLeft : 0 }; W.plants.set(q.id, q); } }
@@ -551,7 +552,8 @@ function start(opts = {}) {
   function flag(c, why) { if (c.team === 'law' || c.team === 'bandit' || c.team === 'undead') return; const was = c.flagT > 0; c.flagT = 180 * (1 - Math.min(0.6, (c.mods && c.mods.flag) || 0)); c.youDirty = true; if (!was) { c.msg(`You are flagged as a criminal (${why}). Guards will attack you.`, 'bad'); ev({ k: 'flag', id: c.id, on: 1 }); } }
   function hurt(t, a, o) {
     if (t.laneShop || (a && a !== t && a.side && a.side === t.side)) return 0;
-    if (a && a !== t && a.team === 'warden' && t.team === 'warden') return 0;   // Hearthwardens never harm each other, whatever a swing or a falling tree does   // the lane: nobody can harm their own side, or a quartermaster
+    if (a && a !== t && a.team === 'warden' && t.team === 'warden') return 0;
+    if (t.marshal && o && o.dmg > 0) o = Object.assign({}, o, { dmg: o.dmg * 0.4, dism: 0 });   // the Marshal's plate turns most of a blow, and nothing takes a limb off him   // Hearthwardens never harm each other, whatever a swing or a falling tree does   // the lane: nobody can harm their own side, or a quartermaster
     if (a && t.side && a.side && a.kind === 'player') (t.assist = t.assist || {})[a.name] = W.clock;
     if (t.sp && t.pet && t.pet.armor && S.PET_GEAR[t.pet.armor] && o && o.dmg > 0) o = Object.assign({}, o, { dmg: o.dmg * (1 - S.PET_GEAR[t.pet.armor].res) });   // barding
     if (t.side && o.dism) o = Object.assign({}, o, { dism: 0 });   // no lost limbs or heads in the lane: fights there are settled by health alone
@@ -4149,6 +4151,7 @@ function start(opts = {}) {
       else p = r.post ? { x: r.post[0], z: r.post[1] } : { x: r.route[0][0], z: r.route[0][1] };
       if (r.role === 'merc') { const ps = postOf(r.fort, r.pidx), F = FORT[r.fort]; p = { x: ps.x - Math.sign(ps.x - F.cx) * 1.7, z: ps.z - Math.sign(ps.z - F.cz) * 1.7 }; }
       const c = spawnNpc(r.role === 'civ' ? 'townsfolk' : r.role === 'merc' ? 'merc' : 'guard', p.x, p.z, r); r.id = c.id; r.respawnAt = 0;
+      if (r.role === 'marshal') marshalArm(c);
       if (r.role === 'merc') { const F = FORT[r.fort], k = MERC_K[F.tier] || 1; c.fort = r.fort; c.maxHp = c.hp = Math.round(c.maxHp * fortLv(r.fort).ghp * k); c.dmgMul = (c.dmgMul || 1) * k * (W.forts[r.fort].level >= 3 ? 1.25 : 1); c.ai.leash = 34; if (!c.ai.post) c.ai.post = [F.cx, F.cz, 0]; }
     }
   }
@@ -4442,6 +4445,32 @@ function start(opts = {}) {
   }
   /* a pet that dies leaves what it wore and carried in a bag where it fell */
   function petDrop(a) { const P = a.pet; if (!P) return; const L = []; if (P.armor) L.push({ id: P.armor, n: 1 }); if (P.bags) L.push({ id: P.bags, n: 1 }); for (const k in P.inv) { let n = P.inv[k]; const mx = (ITEMS[k] && ITEMS[k].stack) || 1; while (n > 0) { L.push({ id: k, n: Math.min(n, mx) }); n -= mx; } } P.armor = P.bags = null; P.inv = {}; if (L.length) lootBag(a.x, a.z, L, `${a.owner ? a.owner + "'s " : ''}${petName(a).toLowerCase()}`); }
+  /* ---------------- the Marshal of Hearthwick: one guard above the rest. He steps through the air to whoever breaks the peace, binds them where they stand,
+     and brings his hammer down so that everyone near him goes over. He sees the unseen, keeps his feet, and comes back a minute after he falls. ---------------- */
+  function marshalArm(c) {
+    c.marshal = true; c.name = 'Marshal of Hearthwick'; c.maxHp = c.hp = 1400; c.dmgMul = 1.7; c.spd = Math.max(c.spd || 1, 1.2); c.rad = 0.6;
+    c.equip = Object.assign({}, c.equip, { main: 'warhammer', off: null, chest: 'plate', head: 'helm_iron', legs: 'greaves', feet: 'sabatons', hands: 'gauntlets', back: 'cape_blue' });
+    if (c.ai) { c.ai.skill = 0.95; c.ai.windup = 0.42; c.ai.aggr = 1.6; c.ai.range = 30; c.ai.leash = 0; } c.M = { blink: 0, slam: 0, bind: 0, look: 0 }; recalc(c); lookChanged(c);
+  }
+  function stepMarshal(dt) {
+    const r = (W.roles || []).find(q => q.role === 'marshal'), c = r && r.id && W.chars.get(r.id); if (!c || !c.alive || !c.ai) return; const M = c.M || (c.M = { blink: 0, slam: 0, bind: 0, look: 0 }), ai = c.ai;
+    if (c.state === 'kd' || c.state === 'down') { c.state = 'active'; c.stateT = 0; ev({ k: 'up', t: c.id }); }   // he does not stay down
+    if (c.frozenT > 0) c.frozenT = 0; if (c.burnT > 1) c.burnT = 1;
+    if (!ai.target || !ai.target.alive) { if (c.hp < c.maxHp) c.hp = Math.min(c.maxHp, c.hp + 40 * dt);   // out of a fight he mends fast
+      if (W.clock >= M.look) { M.look = W.clock + 0.7;   // any guard of the town with a quarry calls him; so does any breaker of the peace within the walls
+        let t = null; for (const g of W.chars.values()) { if (g === c || g.team !== 'law' || !g.alive || !g.ai || !g.ai.target || !g.ai.target.alive || g.fort || Math.hypot(g.x - S.TC.x, g.z - S.TC.z) > S.TOWN_HALF + 30) continue; t = g.ai.target; break; }
+        if (!t) for (const p of charsNear(S.TC.x, S.TC.z, S.TOWN_HALF + 12)) { if (p === c || !p.alive || p.x > S.DUN.x || !hostileTo(ai, p)) continue; t = p; break; }
+        if (t && t !== c) { ai.target = t; } else if (ai.post && Math.hypot(c.x - ai.post[0], c.z - ai.post[1]) > 45 && W.clock >= M.blink) { const q = spawnPoint(ai.post[0], ai.post[1], 0.5, 2); if (q) { ev({ k: 'abil', id: c.id, a: 'blinkout', x: r2(c.x), z: r2(c.z) }); c.x = q.x; c.z = q.z; c.y = c.gy = S.terrainH(q.x, q.z); ev({ k: 'tp', id: c.id }); M.blink = W.clock + 4; } } }   // and he steps home when it is over
+      return; }
+    const t = ai.target, d = Math.hypot(t.x - c.x, t.z - c.z); if (Math.hypot(t.x - S.TC.x, t.z - S.TC.z) > S.TOWN_HALF + 70 || t.x > S.DUN.x) { ai.target = null; return; }   // he does not hunt far beyond the walls
+    if (d > 3.2 && W.clock >= M.blink && c.c.st === 'idle') {   // the step: out of the air behind his quarry
+      let q = null; for (const back of [1.3, 1.8, -1.4]) { const x = t.x - Math.sin(t.yaw) * back, z = t.z - Math.cos(t.yaw) * back; if (freeAt(x, z) !== null) { q = { x, z }; break; } } if (!q) q = spawnPoint(t.x, t.z, 1, 2.2);
+      if (q) { ev({ k: 'abil', id: c.id, a: 'blinkout', x: r2(c.x), z: r2(c.z) }); c.x = q.x; c.z = q.z; c.y = c.gy = S.terrainH(q.x, q.z); c.vx = c.vz = 0; c.yaw = c.faceYaw = Math.atan2(t.x - c.x, t.z - c.z); ev({ k: 'tp', id: c.id }); M.blink = W.clock + 5;
+        if (W.clock >= M.bind && t.state === 'active') { M.bind = W.clock + 9; M.slam = Math.max(M.slam, W.clock + 2.4); t.frozenT = Math.max(t.frozenT || 0, 1.8); t.c.st = 'idle'; t.drawing = false; t.wantCast = false; ev({ k: 'freeze', t: t.id, on: 1 }); if (t.msg) t.msg('The Marshal steps out of the air behind you. His ward holds you where you stand!', 'bad', 'marshal'); } } }
+    if (W.clock >= M.slam) { const near = charsNear(c.x, c.z, 4.2).filter(p => p !== c && p.alive && !p.sp && p.team !== 'law' && p.team !== 'civ' && (p === t || hostileTo(ai, p))); if (near.length) {   // the hammer: everyone near him who is his to deal with goes over
+        M.slam = W.clock + 8; ev({ k: 'abil', id: c.id, a: 'slam', x: r2(c.x), z: r2(c.z), r: 4.2 }); ev({ k: 'thud', x: r2(c.x), z: r2(c.z), big: 1 });
+        for (const p of near) { const dx = p.x - c.x, dz = p.z - c.z, l = Math.hypot(dx, dz) || 1; hurt(p, c, { src: 'melee', dmg: 26, kind: 'blunt', dism: 0, knock: 6, dx: dx / l, dz: dz / l, seg: 'torso' }); if (p.alive) knockDown(p, dx / l, dz / l, 7); } } }
+  }
   /* a death totem stands where a player died and holds the experience they lost there. Touching it wins that back. Dying again before then brings the old
      totem down, and what it held is gone for good; the new death raises its own. */
   function deathTotem(t, lost) {
@@ -5321,7 +5350,7 @@ function start(opts = {}) {
     if (tickN % 15 === 3) for (const it of [...W.items.values()]) if (it.type === 'bag' && W.clock - (it.born || 0) >= (it.life || BAG_LIFE)) removeItem(it);
     W.fear = W.fear.filter(f => W.clock - f.t < 1.5);
     pmark('misc2'); if (tickN % SNAP_EVERY === 0) snapshot(); pmark('snap');
-    if (Match) { stepTurrets(dt); stepRecall(); } if (tickN % 10 === 3) stepTotems(); if (tickN % 15 === 7) petHud();
+    if (Match) { stepTurrets(dt); stepRecall(); } stepMarshal(dt); if (tickN % 10 === 3) stepTotems(); if (tickN % 15 === 7) petHud();
     saveT += dt; if (saveT > 60) { saveT = 0; saveBegin(); } saveStep(); pmark('save'); const tt = now_() - t0; PROF.n++; PROF.sum.total = (PROF.sum.total || 0) + tt; PROF.max.total = Math.max(PROF.max.total || 0, tt); if (tt > 33) PROF.slow = (PROF.slow || 0) + 1; if (tt > 20) { (PROF.spikes || (PROF.spikes = [])).push({ at: +W.clock.toFixed(1), ms: +tt.toFixed(1), ...PROF.cur }); if (PROF.spikes.length > 30) PROF.spikes.shift(); } PROF.cur = null;
     timeT += dt; if (timeT > 15) { timeT = 0; sendTime(); }
   }
@@ -5387,7 +5416,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); running = false; clearTimeout(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { try { gcObs && gcObs.disconnect(); loopMon && loopMon.disable(); } catch (e) { } running = false; clearTimeout(loop); for (const cl of clients) { try { stashProfile(cl); if (cl.joined && !cl.match) saveCompanions(cl.name); } catch (e) { } } save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { tick, stepPeddler, hwTrade, vendorOp, vendorOut, makeMine, mineEnter, usePortal, dungeons, portals, dunFree, petOp, petOf, petOut, animalUse, hostileTo, tryClimb, grabLog, dropCarry, dropAction, logWoods, spawnPlayer, deathTotem, mobaBarrel, towerRuin, laneOp, mobaBots, shopOp, mobaGain, mobaSpend, mobaWave, useAbility, damageTower, die, command, mobaJoin, mobaLeave, mobaEnd, match: () => Match, storeOp, plotUse, hwPickJob, hwFind, hwMembers, hwInv, hurt, stepWildlife, sleepIn, wake, shipFurniture, wallCross, hostileTo, TOWN, castSkill, stepWardens, hwRaidStep, findPath, losClear, navBuild, NAV, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
+  return { stop, port, world: W, save, _debug: { tick, townPopulate, stepPeddler, hwTrade, vendorOp, vendorOut, makeMine, mineEnter, usePortal, dungeons, portals, dunFree, petOp, petOf, petOut, animalUse, hostileTo, tryClimb, grabLog, dropCarry, dropAction, logWoods, spawnPlayer, deathTotem, mobaBarrel, towerRuin, laneOp, mobaBots, shopOp, mobaGain, mobaSpend, mobaWave, useAbility, damageTower, die, command, mobaJoin, mobaLeave, mobaEnd, match: () => Match, storeOp, plotUse, hwPickJob, hwFind, hwMembers, hwInv, hurt, stepWildlife, sleepIn, wake, shipFurniture, wallCross, hostileTo, TOWN, castSkill, stepWardens, hwRaidStep, findPath, losClear, navBuild, NAV, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 
 module.exports = { start, VERSION };

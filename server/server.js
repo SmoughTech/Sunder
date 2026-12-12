@@ -3726,7 +3726,7 @@ function start(opts = {}) {
     for (const [px, pz] of pts) if (S.waterDepth(px, pz) > 0 || S.slopeAt(px, pz) > S.MAX_SLOPE) return 'skip';
     const ob = hwObst(pts, clr); if (ob.length) { if (!H.clearT || ob.length < H.clearN) H.clearT = W.clock; H.clearN = ob.length; if (W.clock - H.clearT > 900) { H.clear = []; H.clearT = 0; return 'skip'; } H.clear = ob; return 'wait'; }   // given up only after a quarter of an hour without headway
     H.clear = []; H.clearT = 0;
-    const st = addStruct(Object.assign({ type, x: r2(x), z: r2(z), rot: +rot.toFixed(4), owner: HW, built: false }, extra)); if (!st) return null; if (type === 'cabin') H.kit = { x: st.x, z: st.z }; ev({ k: 'struct', s: structOut(st) }); return st;
+    const st = addStruct(Object.assign({ type, x: r2(x), z: r2(z), rot: +rot.toFixed(4), owner: HW, built: false }, extra)); if (!st) { H.nullN = (H.nullN || 0) + 1; if (H.nullN > 30) { H.nullN = 0; return 'skip'; } return null; } H.nullN = 0; if (type === 'cabin') H.kit = { x: st.x, z: st.z }; ev({ k: 'struct', s: structOut(st) }); return st;
   }
   /* a cabin kit has become a cabin: its pieces are theirs, its door stands open for them, its bed is somebody's, and the lamp they had no iron for is not there */
   function hwHoused() {
@@ -3767,6 +3767,7 @@ function start(opts = {}) {
   }
   /* walk there; true once arrived. A walker who makes no headway gives the errand up and will not try that thing again for a while. */
   function hwGo(c, ai, j, x, z, nearD, dt) {
+    if (S.waterDepth(c.x, c.z) > 0.75) { if (j.tg) HW_BAD.set(j.tg.id, W.clock + 3600); j.tg = null; j.sk = null; j.stuck = 3; const H = W.hw; if (H) H.oreK = {}; return false; }   // out of their depth: whatever lies across this water is not worth drowning for
     const d = Math.hypot(x - c.x, z - c.z); if (d <= nearD) { c.dx = c.dz = 0; j.sk = null; ai.jam = 0; return true; }
     pathSteer(c, ai, x, z, c.carry ? 1.9 : 2.5); if (Math.hypot(c.dx, c.dz) > 0.2) c.faceYaw = Math.atan2(c.dx, c.dz);
     const s = j.sk || (j.sk = { x: c.x, z: c.z, t: W.clock, n: 0 });
@@ -3918,10 +3919,10 @@ function start(opts = {}) {
   /* one warden's working life, a tick at a time. False when there is nothing to do: then they stand at their place by the fire. */
   function hwWork(c, ai, dt) {
     const H = W.hw; if (!H || H.dead || !c.hw || c.hwGone) return false;
-    if (c.c.st !== 'idle') { c.dx = c.dz = 0; return true; }
+    if (c.c.st !== 'idle') { c.dx = c.dz = 0; ai.busyT = (ai.busyT || 0) + dt; if (ai.busyT > 6) { c.c.st = 'idle'; c.c.t = 0; ai.busyT = 0; } return true; } ai.busyT = 0;   // a swing or a draw that never finished must not root them to the spot
     let j = ai.job;
     if (!j && isNight() && !c.carry && W.clock > (ai.noBed || 0)) {   // night, and nothing in hand: home to bed, if they have one
-      const bed = hwBuilt((H.beds || [])[c.hw - 1]); if (bed) { const bj = ai.bedJ || (ai.bedJ = {}); if (Math.hypot(bed.x - c.x, bed.z - c.z) < 1.5) { ai.bedJ = null; npcSleep(c, bed); return true; } hwGo(c, ai, bj, bed.x, bed.z, 1.4, dt); if ((bj.stuck || 0) >= 2) { ai.bedJ = null; ai.noBed = W.clock + 300; } return true; } }
+      const bed = hwBuilt((H.beds || [])[c.hw - 1]); if (bed) { const bj = ai.bedJ || (ai.bedJ = {}); if (Math.hypot(bed.x - c.x, bed.z - c.z) < 1.5) { ai.bedJ = null; npcSleep(c, bed); return true; } hwGo(c, ai, bj, bed.x, bed.z, 1.4, dt); bj.t0 = bj.t0 || W.clock; if ((bj.stuck || 0) >= 1 || W.clock - bj.t0 > 40) { ai.bedJ = null; if (Math.hypot(bed.x - c.x, bed.z - c.z) < 16) { npcSleep(c, bed); return true; } ai.noBed = W.clock + 60; } return true; } }   // jammed at their own door, or half a minute getting there: they are home, so to bed with them
     if (!j) { ai.jobT = (ai.jobT || 0) - dt; if (ai.jobT > 0) return false; j = ai.job = hwPickJob(c); if (!j) { ai.jobT = 4; return false; } j.born = W.clock; }
     if (W.clock - j.born > 480 || (j.stuck || 0) >= 3) {   // getting nowhere: give the errand up, and if that keeps happening step clear of whatever has them hemmed in
       if ((j.stuck || 0) >= 3 && (ai.jam = (ai.jam || 0) + 1) >= 2) { const p = spawnPoint(c.x, c.z, 1.5, 4); if (p) { c.x = p.x; c.z = p.z; c.y = c.gy = S.terrainH(p.x, p.z); ev({ k: 'tp', id: c.id }); } ai.jam = 0; }
@@ -5088,6 +5089,8 @@ function start(opts = {}) {
         const st = hwSite(), B = st && BUILDS[st.type], inv = hwInv();
         out(`Hearthwardens in ${S.hexRefAt(H.x, H.z)} (${Math.round(H.x)}, ${Math.round(H.z)}), ${Math.round(H.age / 60)} min old, step ${H.pi}/${HW_PLAN.length}` + (st ? `: building a ${B.name.toLowerCase()} (${Object.keys(B.needs).map(k => `${st.have[k] || 0}/${B.needs[k]} ${k}`).join(', ')})` : H.pi >= HW_PLAN.length ? ': camp finished' : ': no site'));
         out('Kill on sight: ' + (Object.keys(H.kos || {}).join(', ') || 'nobody'));
+        out(`It is ${isNight() ? 'night' : 'day'} (${W.time.toFixed(1)}h). Stations: fire ${hwBuilt(H.fire) ? 'yes' : 'NO'}, table ${hwBuilt(H.table) ? 'yes' : 'NO'}, saw ${hwBuilt(H.saw) ? 'yes' : 'NO'}, stockpile ${hwBuilt(H.sp) ? 'yes' : 'NO'}, gate ${hwBuilt(H.gate) ? 'yes' : 'no'}, kiln ${hwBuilt(H.kiln) ? 'yes' : 'no'}, furnace ${hwBuilt(H.furnace) ? 'yes' : 'no'}, anvil ${hwBuilt(H.anvil) ? 'yes' : 'no'}. Site id ${H.site || 0}${H.site && !W.structs.get(H.site) ? ' (MISSING)' : ''}, next: ${H.pi < HW_PLAN.length ? HW_PLAN[H.pi].join(' ') : 'none'}.`);
+        for (const m of hwMembers()) { const j = m.ai.job, t = m.ai.target; out(`  ${m.name} #${m.hw} ${Math.round(m.hp)}hp, ${Math.round(Math.hypot(m.x - H.x, m.z - H.z))}m out, holds ${m.equip.main || 'nothing'}, ${m.sleep ? 'asleep' : t ? 'fighting ' + (t.name || t.sp || '?') : j ? 'job ' + (j.site ? 'site' : j.make ? 'make ' + j.make : j.stock ? 'stock' : j.patrol ? 'patrol' : j.clear ? 'clear' : j.farm ? 'farm' : j.till ? 'till' : j.dump ? 'dump' : Object.keys(j).slice(0, 3).join('/')) + ' ' + JSON.stringify(j.needs || {}) + ' for ' + Math.round(W.clock - j.born) + 's' : 'idle'}, swing state ${m.c.st}${m.hwRaid ? ', raiding' : ''}${m.dormant ? ', DORMANT' : ''}${m.ai.constructor.name !== 'FighterAI' ? ', ai ' + m.ai.constructor.name : ''}`); }
         out('Store: ' + (Object.keys(inv).map(k => `${inv[k]} ${k}`).join(', ') || 'empty') + ` · cabins ${(H.beds || []).length} · plots ${hwPlots().length} (${hwPlots().filter(q => q.crop).length} sown)` + ((H.clear || []).length ? ` · clearing ${H.clear.length} thing(s) off the next site` : ''));
         for (const c of hwMembers()) { const j = c.ai.job; out(`${c.name} [${c.equip.main || 'bare hands'}${c.equip.chest ? ', clothed' : ''}${invCount(c, 'shortbow') || c.equip.main === 'shortbow' ? ', bow + ' + invCount(c, 'arrow_crude') + ' arrows' : ''}] ${c.sleep ? 'asleep' : c.hwRaid ? 'on a war party' : c.ai.target ? 'fighting' : !j ? 'idle' : j.dump ? 'putting things away' : (j.make ? 'making ' + j.make : j.fuel ? 'feeding the fire' : j.clear ? 'clearing a ' + j.ck : j.farm ? { till: 'tilling', sow: 'sowing', reap: 'reaping' }[j.farm] : j.replant ? 'planting trees' : j.site ? 'building' : 'stocking up') + ': ' + Object.keys(j.needs).map(k => `${hwHeld(c, k)}/${j.needs[k]} ${k}`).join(', ') + (j.tg ? ` (at a ${j.tg.kind})` : '')}`); }
         return; }

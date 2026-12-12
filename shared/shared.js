@@ -2025,7 +2025,7 @@
     heal_circle: { name: 'Healing Circle', cd: 40, mana: 30, r: 4, dur: 6, desc: 'A circle of light at your feet for 6 s that heals you and your allies inside it (6 health a second).' },
     // racial abilities (X and T)
     rally: { name: 'Rally', cd: 60, r: 12, dur: 10, desc: 'You and allies within 12 m deal 10% more damage and recover stamina 30% faster for 10 s.' },
-    fey_step: { name: 'Fey Step', cd: 15, range: 6, desc: 'Step through the air up to 6 m toward your cursor.' },
+    fey_step: { name: 'Fey Step', cd: 15, range: 6, desc: 'Step through the air up to 6 m toward your cursor. Walls stop it.' },
     stubborn: { name: 'Stubborn', cd: 45, dur: 10, mods: { kdres: 1, block: 0.5 }, desc: 'Cannot be knocked down, and blocking costs half the stamina, for 10 s.' },
     dirty_trick: { name: 'Dirty Trick', cd: 25, r: 4, dur: 4, desc: 'Throw grit in the faces of enemies in front of you (4 m): they stagger and deal 25% less damage for 4 s.' },
     snack: { name: 'Second Breakfast', cd: 60, desc: 'Pull a snack from a pocket: heal 20% and sate 25 hunger.' },
@@ -2262,7 +2262,7 @@
   const PEDDLER_GOODS = [{ id: 'copper_ore', n: 3, s: 9 }, { id: 'tin_ore', n: 3, s: 9 }, { id: 'iron_ore', n: 3, s: 15 }, { id: 'coal', n: 3, s: 6 }];
   const PEDDLER_BUYS = [{ id: 'wheat', n: 2, s: 1 }, { id: 'carrot', n: 2, s: 1 }, { id: 'onion', n: 2, s: 1 }, { id: 'fiber', n: 4, s: 1 }, { id: 'plank', n: 2, s: 1 }, { id: 'stone', n: 5, s: 1 }, { id: 'clay', n: 4, s: 1 }, { id: 'rabbit_pelt', n: 1, s: 2 }, { id: 'deer_hide', n: 1, s: 4 }, { id: 'wolf_pelt', n: 1, s: 6 }, { id: 'bear_pelt', n: 1, s: 10 }].filter(q => ITEMS[q.id]);
   /* what the lord of a captured town can have built there, and what the alchemist charges to transmute a ring or necklace of each rarity */
-  const TOWN_ADDONS = { alchemist: { name: "Alchemist's Station", cost: 250, desc: 'A bench of alembics in the yard, and an Alchemist to work it. For gold he transmutes a ring or necklace: same rarity, a fresh roll of what it gives. A quarter of every fee goes into the coffer.' } };
+  const TOWN_ADDONS = { alchemist: { name: "Alchemist's Station", cost: 250, desc: 'A bench of alembics in the yard, and an Alchemist to work it. For gold he transmutes a ring or necklace: same rarity, a fresh roll of what it gives.' } };
   const TRANSMUTE_COST = [10, 25, 60, 150, 400];
   BUILDS.alchemist_station = { name: "Alchemist's Station", needs: {}, r: 0.9, h: 1.4, hidden: true, desc: 'The alchemist of this town works here.' };
   BUILDS.mine_shaft = { name: 'Mine Shaft', needs: { log: 6, plank: 8, stone: 16 }, r: 1.3, h: 2.6, desc: 'A timbered shaft into the deep. Press F to climb down. Each level below is richer in ore and worse in what guards it: copper and tin at the top, iron, titanium, then mythril. Do not go to the sixth.' };

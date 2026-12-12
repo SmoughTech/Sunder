@@ -1522,6 +1522,7 @@ function start(opts = {}) {
     for (const it of W.items.values()) { const d = Math.hypot(it.x - c.x, it.z - c.z); if (d < 1.9 && it.y - c.y < 1.3) L.push({ k: 'item', o: it, d }); }
     const pl = nearestPlant(c, 1.6); if (pl) L.push({ k: 'plant', o: pl, d: Math.hypot(pl.x - c.x, pl.z - c.z) });
     for (const p of portals.values()) { const d = Math.hypot(p.x - c.x, p.z - c.z); if (d < 1.8) L.push({ k: 'portal', o: p, d: d - 0.3 }); }
+    { const sh = nearStruct(c, 2.4, s2 => s2.built && s2.type === 'mine_shaft'); if (sh) L.push({ k: 'shaft', o: sh, d: Math.max(0, Math.hypot(sh.x - c.x, sh.z - c.z) - sh.r) }); }
     for (const f of fishes.values()) if (f.st === 2) { const d = Math.hypot(f.x - c.x, f.z - c.z); if (d < 1.5 && Math.abs(f.y - c.y) < 1.2) L.push({ k: 'fish', o: f, d: d - 0.4 }); }
     const site = nearStruct(c, 1.8, s => !s.built); if (site) L.push({ k: 'site', o: site, d: Math.max(0, Math.hypot(site.x - c.x, site.z - c.z) - site.r) + 0.2 });
     for (const st of W.structs.values()) {
@@ -1590,6 +1591,7 @@ function start(opts = {}) {
     if (T.k === 'guildstone') return guildPanel(c, T.o);
     if (T.k === 'way') return wayUse(c, T.o);
     if (T.k === 'portal') return usePortal(c, T.o);
+    if (T.k === 'shaft') return mineEnter(c, T.o);
     if (T.k === 'pallet' || T.k === 'wlog') { const n0 = c.carry ? c.carry.n : 0; storeOp(c, { id: T.o.id, op: 'put', item: 'log' }); const n1 = c.carry ? c.carry.n : 0; if (T.o.type === 'wagon' && n0 > n1) c.msg(`You load ${n0 - n1} log${n0 - n1 === 1 ? '' : 's'} into the wagon.`, 'info', 'wload'); return; }
     if (T.k === 'collect') return takeDone(c, T.o);
     if (T.k === 'work') return startWork(c, T.o);
@@ -2838,7 +2840,7 @@ function start(opts = {}) {
     return { t: 'shop', id: npc.id, name: npc.name, stock, trophies, sell, gold: Math.floor(coinValue(c)) };
   }
   /* merchants and peddlers: basic goods for silver, and coin changed both ways (10 silver = 1 gold) */
-  function vendorOut(c, npc) { if (npc.vendor === 'lane') return laneShopOut(c, npc); return { t: 'shop', kind: 'vendor', peddler: npc.vendor === 'peddler' ? 1 : 0, id: npc.id, name: npc.name, goods: S.VENDOR_GOODS, silver: invCount(c, 'silver_coin'), gold: invCount(c, 'gold_coin') }; }
+  function vendorOut(c, npc) { if (npc.vendor === 'lane') return laneShopOut(c, npc); return { t: 'shop', kind: 'vendor', peddler: npc.vendor === 'peddler' ? 1 : 0, id: npc.id, name: npc.name, goods: npc.vendor === 'peddler' ? S.VENDOR_GOODS.concat(S.PEDDLER_GOODS) : S.VENDOR_GOODS, buys: npc.vendor === 'peddler' ? S.PEDDLER_BUYS.map(q => Object.assign({ have: invCount(c, q.id) }, q)) : undefined, silver: invCount(c, 'silver_coin'), gold: invCount(c, 'gold_coin') }; }
   function paySilver(c, s) {
     const sv = invCount(c, 'silver_coin'), gd = invCount(c, 'gold_coin'); if (sv + gd * 10 < s) return false;
     if (sv >= s) invTake(c, 'silver_coin', s); else { const need = s - sv, g = Math.ceil(need / 10); invTake(c, 'silver_coin', sv); invTake(c, 'gold_coin', g); const ch = g * 10 - need; if (ch) giveOrDrop(c, 'silver_coin', ch); }
@@ -2846,7 +2848,8 @@ function start(opts = {}) {
   }
   function giveOrDrop(c, id, n) { const left = invAdd(c, id, n); if (left > 0) { const p = frontPos(c); for (let k = 0; k < (ITEMS[id] && ITEMS[id].stack > 1 ? 1 : left); k++) { const it = spawnItem(id, p.x, 1, p.z, rand(-0.5, 0.5), 1, rand(-0.5, 0.5)); if (it && ITEMS[id] && ITEMS[id].stack > 1) it.n = left; } c.msg('Your bags are full: the rest is on the ground.', 'info'); } }
   function vendorOp(c, npc, m) {
-    if (m.op === 'vbuy') { const G = S.VENDOR_GOODS[m.i | 0]; if (!G) return; const k = Math.max(1, Math.min(10, m.n | 0 || 1)), cost = G.s * k; if (!paySilver(c, cost)) return c.msg(`That costs ${cost} silver; you have ${invCount(c, 'silver_coin') + invCount(c, 'gold_coin') * 10} silver's worth.`, 'info', 'shop');
+    if (m.op === 'vsell' && npc.vendor === 'peddler') { const B = S.PEDDLER_BUYS.find(q => q.id === m.item); if (!B) return; const lots = Math.min(Math.floor(invCount(c, B.id) / B.n), m.all ? 999 : 1); if (lots < 1) return c.msg(`He takes ${ITEMS[B.id].name.toLowerCase()} ${B.n} at a time.`, 'info', 'shop'); invTake(c, B.id, lots * B.n); giveOrDrop(c, 'silver_coin', lots * B.s); return c.msg(`${npc.name} takes ${lots * B.n} ${ITEMS[B.id].name.toLowerCase()} for ${lots * B.s} silver.`, 'good', 'shop'); }
+    if (m.op === 'vbuy') { const G = (npc.vendor === 'peddler' ? S.VENDOR_GOODS.concat(S.PEDDLER_GOODS) : S.VENDOR_GOODS)[m.i | 0]; if (!G) return; const k = Math.max(1, Math.min(10, m.n | 0 || 1)), cost = G.s * k; if (!paySilver(c, cost)) return c.msg(`That costs ${cost} silver; you have ${invCount(c, 'silver_coin') + invCount(c, 'gold_coin') * 10} silver's worth.`, 'info', 'shop');
       giveOrDrop(c, G.id, G.n * k); return c.msg(`You buy ${ITEMS[G.id].name}${G.n * k > 1 ? ' ×' + G.n * k : ''} for ${cost} silver.`, 'good', 'shop'); }
     if (m.op === 'xchg') {
       if (m.dir === 'g2s') { const g = Math.min(invCount(c, 'gold_coin'), m.all ? 99 : 1); if (!g) return c.msg('You have no gold to change.', 'info', 'shop'); invTake(c, 'gold_coin', g); giveOrDrop(c, 'silver_coin', g * 10); return c.msg(`${npc.name} changes ${g} gold into ${g * 10} silver.`, 'good', 'shop'); }
@@ -2854,14 +2857,14 @@ function start(opts = {}) {
   }
   /* a traveling peddler now and then walks out to a player's camp, trades a while, and moves on */
   class PeddlerAI extends CivAI {
-    constructor(c, camp, out) { super(c); this.camp = camp; this.out = out; this.phase = 'go'; this.until = 0; this.end = W.clock + S.PEDDLE.life; }
+    constructor(c, camp, out, more) { super(c); this.camp = camp; this.out = out; this.stops = more || []; this.phase = 'go'; this.until = 0; this.end = W.clock + S.PEDDLE.life + this.stops.length * 480; }
     update(dt) {
       const c = this.c; if (c.state !== 'active') return;
       if (W.clock > this.end && this.phase !== 'leave') this.phase = 'leave';
       for (const f of W.fear) if (f.t > this.lastFear && Math.hypot(f.x - c.x, f.z - c.z) < f.r) this.fear(f.x, f.z);
       if (this.mode === 'flee' || this.mode === 'cower') return super.update(dt); this.lastFear = W.clock; c.panic = false; c.cower = false;
-      if (this.phase === 'go') { if (Math.hypot(this.camp.x - c.x, this.camp.z - c.z) < 1.6) { this.phase = 'trade'; this.until = W.clock + S.PEDDLE.stay; c.dx = c.dz = 0; const o = settlerOnline(this.camp.owner); if (o) o.msg(`${c.name} has set out his wares at your camp. Press F next to him to trade. He moves on in a few minutes.`, 'good', 'shop'); } else pathSteer(c, this, this.camp.x, this.camp.z, 1.5); }
-      else if (this.phase === 'trade') { c.dx = c.dz = 0; let nb = null, bd = 8; for (const p of charsNear(c.x, c.z, 8)) if (p.client && p.alive) { const d = Math.hypot(p.x - c.x, p.z - c.z); if (d < bd) { bd = d; nb = p; } } if (nb) c.faceYaw = Math.atan2(nb.x - c.x, nb.z - c.z); if (W.clock > this.until) this.phase = 'leave'; }
+      if (this.phase === 'go') { if (Math.hypot(this.camp.x - c.x, this.camp.z - c.z) < 1.9 || W.clock > (this.goBy || (this.goBy = W.clock + 420))) { this.goBy = 0; this.phase = 'trade'; this.until = W.clock + (this.camp.hw ? 50 : this.stops.length ? 150 : S.PEDDLE.stay); c.dx = c.dz = 0; if (this.camp.hw) { if (Math.hypot(this.camp.x - c.x, this.camp.z - c.z) < 12) hwTrade(c); } else { const o = settlerOnline(this.camp.owner); if (o) o.msg(`${c.name} has set out his wares at your camp. Press F next to him to trade: he sells ore and takes wheat, hides and other goods. He moves on in a few minutes.`, 'good', 'shop'); } } else pathSteer(c, this, this.camp.x, this.camp.z, 2.3); }
+      else if (this.phase === 'trade') { c.dx = c.dz = 0; let nb = null, bd = 8; for (const p of charsNear(c.x, c.z, 8)) if (p.client && p.alive) { const d = Math.hypot(p.x - c.x, p.z - c.z); if (d < bd) { bd = d; nb = p; } } if (nb) c.faceYaw = Math.atan2(nb.x - c.x, nb.z - c.z); if (W.clock > this.until) { if (this.stops.length && W.clock < this.end) { this.camp = this.stops.shift(); this.phase = 'go'; this.goBy = 0; } else this.phase = 'leave'; } }
       else { if (Math.hypot(this.out.x - c.x, this.out.z - c.z) < 2 || W.clock > this.end + 120) { removeChar(c); return; } pathSteer(c, this, this.out.x, this.out.z, 1.5); }
       if (Math.hypot(c.dx, c.dz) > 0.3) c.faceYaw = Math.atan2(c.dx, c.dz);
     }
@@ -2873,12 +2876,18 @@ function start(opts = {}) {
     const cands = [];
     for (const p of W.chars.values()) { if (!p.client || !p.alive || p.state !== 'active' || p.x > S.DUN.x || Math.hypot(p.x - S.TC.x, p.z - S.TC.z) < S.TOWN_HALF + 40 || S.settlementAt(p.x, p.z, 10)) continue;
       let camp = null, bd = S.PEDDLE.near; for (const st of W.structs.values()) { if (!st.built || !CAMP_TYPES.has(st.type) || !st.owner || !sameSide(st.owner, p.name)) continue; const d = Math.hypot(st.x - p.x, st.z - p.z); if (d < bd) { bd = d; camp = st; } } if (camp) cands.push({ p, camp }); }
-    if (!cands.length) return; const { p, camp } = pick(cands);
+    // every other active tile is on his round too: the towers of people who are online, and the Hearthwardens' village
+    const stops = cands.map(q => ({ x: q.camp.x, z: q.camp.z, r: q.camp.r, owner: q.p.name }));
+    for (const st of W.structs.values()) { if (st.type !== 'claim_tower' || !st.built || !st.owner || st.owner === HW || st.moba || !settlerOnline(st.owner) || stops.some(q => Math.hypot(q.x - st.x, q.z - st.z) < 45)) continue; stops.push({ x: st.x, z: st.z, r: st.r, owner: st.owner }); }
+    { const H = W.hw, sp = H && !H.dead && H.claimed && hwBuilt(H.sp); if (sp && [...clients].some(cl => cl.charId)) stops.push({ x: sp.x, z: sp.z, r: sp.r, owner: HW, hw: true }); }
+    if (!stops.length) return; if (!cands.length) { const q = stops.find(o => !o.hw) || stops[0]; cands.push({ p: settlerOnline(q.owner) || { name: q.owner, msg() {} }, camp: q }); }
+    const { p, camp } = pick(cands);
     let from = null; for (let k = 0; k < 30 && !from; k++) { const a = rand(0, 6.28), r = rand(36, 46), x = camp.x + Math.cos(a) * r, z = camp.z + Math.sin(a) * r; if (S.inWorld(x, z, 4) && S.waterDepth(x, z) < -0.2 && freeAt(x, z) !== null) from = { x, z, a }; } if (!from) return;
     const stand = { x: camp.x + Math.cos(from.a) * (camp.r + 1.6), z: camp.z + Math.sin(from.a) * (camp.r + 1.6), owner: p.name };
-    const c = spawnNpc('townsfolk', from.x, from.z, { job: 'trader', home: null }); c.name = 'Peddler ' + c.name.split(' ').pop(); c.vendor = 'peddler'; c.ai = new PeddlerAI(c, stand, { x: from.x, z: from.z });
+    const c = spawnNpc('townsfolk', from.x, from.z, { job: 'trader', home: null }); c.name = 'Peddler ' + c.name.split(' ').pop(); c.vendor = 'peddler'; const more = []; { let cur = stand; const left = stops.filter(q => Math.hypot(q.x - camp.x, q.z - camp.z) > 20); while (left.length && more.length < 5) { left.sort((a, b) => Math.hypot(a.x - cur.x, a.z - cur.z) - Math.hypot(b.x - cur.x, b.z - cur.z)); const q = left.shift(), a = Math.atan2(cur.z - q.z, cur.x - q.x); cur = { x: q.x + Math.cos(a) * ((q.r || 1) + 1.6), z: q.z + Math.sin(a) * ((q.r || 1) + 1.6), owner: q.owner, hw: q.hw }; more.push(cur); } }
+    c.ai = new PeddlerAI(c, stand, { x: from.x, z: from.z }, more); if (camp.hw) stand.hw = true;
     W.peddler = c.id; W.peddlerAt = W.clock + rand(S.PEDDLE.gap[0], S.PEDDLE.gap[1]) + S.PEDDLE.stay; lookChanged(c);
-    p.msg(`A traveling peddler is on his way to your camp with bread, bandages and supplies.`, 'info', 'shop');
+    p.msg(`A traveling peddler is on his way to your camp with bread, bandages, supplies and ore. He takes wheat, hides and other goods in trade.`, 'info', 'shop');
   }
   function shopOpen(c, npc) { c.shopId = npc.id; send(c.client, shopOut(c, npc)); }
   function shopOp(c, m) {
@@ -3775,6 +3784,9 @@ function start(opts = {}) {
     if (tg.kind === 'rock') { if (hwGo(c, ai, j, o.x, o.z, o.s * 0.85 + 0.8, dt)) hwSwing(c, ai, j, o.x, o.z); return; }
     hwTrunk(c, ai, j, o, dt);
   }
+  /* the peddler calls: what the fields have given beyond their need goes for ore, so a village with poor rock can still work metal */
+  function hwTrade(ped) { const H = W.hw; if (!H || H.dead || !hwBuilt(H.sp)) return; let got = 0; for (const [k, keep, per] of [['wheat', 30, 4], ['carrot', 12, 4], ['onion', 12, 4]]) { const lots = Math.min(Math.floor((hwCount(k) - keep) / per), 16 - got); if (lots < 1) continue; hwStockTake(k, lots * per); got += lots; }
+    if (!got) return; hwStockAdd('copper_ore', got); H.oreK = {}; ev({ k: 'acry', id: ped.id }); for (const p of charsNear(ped.x, ped.z, 30)) if (p.client) p.msg(`${ped.name} trades the Hearthwardens ${got} copper ore for their spare harvest.`, 'info', 'hwtrade'); }
   /* is there ore of that kind anywhere they could walk to (looked for afresh every couple of minutes) */
   function hwOreKnown(k) { const H = W.hw, K = H.oreK || (H.oreK = {}); const q = K[k]; if (q && W.clock < q.until) return q.ok; let ok = false; for (const r of W.rocks.values()) if (r.ore === HW_ORE[k] && Math.abs(r.x - H.x) < HW_R * 3 && Math.abs(r.z - H.z) < HW_R * 3 && !hwBad(r.id) && S.waterDepth(r.x, r.z) <= 0) { ok = true; break; } K[k] = { ok, until: W.clock + 150 }; return ok; }
   /* clay: from the nearest clay bank if the land has one, otherwise from a pit they dig beyond the wall */
@@ -4721,14 +4733,16 @@ function start(opts = {}) {
     const e = tileC(d, A.ent[0], A.ent[1]); d.entry = e; ev({ k: 'dun', d: dunOut(d) });
     openPortal(e.x, e.z, back.x, back.z, d.id, 'exit', 1e9); return d;
   }
-  const dunOut = d => ({ twist: d.twist, id: d.id, tier: d.tier, x0: d.x0, z0: d.z0, n: DUN.n, tile: DUN.tile, g: Array.from(d.g).join(''), boxes: d.boxes.map(b => [r2(b.x0), r2(b.z0), r2(b.x1), r2(b.z1)]), lights: d.arena.lights, gates: d.arena.gates, cover: d.arena.cover, shape: d.arena.shape });
+  const dunOut = d => ({ kind: d.kind || undefined, depth: d.depth || undefined, twist: d.twist, id: d.id, tier: d.tier, x0: d.x0, z0: d.z0, n: DUN.n, tile: DUN.tile, g: Array.from(d.g).join(''), boxes: d.boxes.map(b => [r2(b.x0), r2(b.z0), r2(b.x1), r2(b.z1)]), lights: d.arena.lights, gates: d.arena.gates, cover: d.arena.cover, shape: d.arena.shape });
   function openPortal(x, z, tx, tz, dun, kind, life) { const p = { id: newId(), x, z, tx, tz, dun, kind, until: W.clock + life }; portals.set(p.id, p); ev({ k: 'portal', p: portalOut(p) }); return p; }
-  const portalOut = p => ({ id: p.id, x: r2(p.x), z: r2(p.z), kind: p.kind, tier: (dungeons.get(p.dun) || {}).tier || 1 });
+  const portalOut = p => ({ id: p.id, x: r2(p.x), z: r2(p.z), kind: p.kind, tier: (dungeons.get(p.dun) || {}).tier || 1, mine: (dungeons.get(p.dun) || {}).kind === 'mine' ? (dungeons.get(p.dun).depth || 1) : undefined });
   function closePortal(p) { portals.delete(p.id); ev({ k: 'portal', id: p.id, gone: 1 }); }
   function usePortal(c, p) {
+    if (p.kind === 'down') { const d = dungeons.get(p.dun); if (!d) return; let nd = d.below && dungeons.get(d.below); if (!nd) { nd = makeMine(d.depth + 1, c, d.back); if (!nd) return c.msg('The way down is choked with rubble for now (too many dungeons are open). Try again shortly.', 'info'); d.below = nd.id; } p.tx = nd.entry.x; p.tz = nd.entry.z; p.to = nd.id; }
     if (c.mount) dismount(c); if (c.grab) endGrab(c); c.climb = null; c.roll = null; const q = spawnPoint(p.tx, p.tz, 0.6, 2.2); c.x = q.x; c.z = q.z; c.y = c.gy = S.terrainH(c.x, c.z); c.vx = c.vz = c.vy = 0;
-    c.dun = p.kind === 'enter' ? p.dun : 0; ev({ k: 'tp', id: c.id }); ev({ k: 'abil', id: c.id, a: 'portal' }); c.youDirty = true;
+    c.dun = p.kind === 'enter' ? p.dun : p.kind === 'down' ? p.to : 0; ev({ k: 'tp', id: c.id }); ev({ k: 'abil', id: c.id, a: 'portal' }); c.youDirty = true;
     for (const m of W.chars.values()) if (m.companion === c.name && m.alive) { const r = spawnPoint(c.x, c.z, 1, 2.5); m.x = r.x; m.z = r.z; m.y = S.terrainH(m.x, m.z); ev({ k: 'tp', id: m.id }); }
+    if (p.kind === 'down') { const nd = dungeons.get(p.to); if (nd) mineHail(c, nd); }
     if (p.kind === 'enter') { const d = dungeons.get(p.dun); c.msg(`You step into a tier ${d ? d.tier : '?'} arena. Survive ${d ? d.waves : 'the'} waves and the Warden of the Deep comes for you. The portal behind you leads back.`, 'info'); }
   }
   function useKey(c, idx) {
@@ -4776,13 +4790,62 @@ function start(opts = {}) {
   }
   function dunClose(d) {
     for (const b of d.boxes) gridRemove(b); for (const c of [...W.chars.values()]) if (dunAt(c.x) === d) { if (c.kind === 'player' && c.alive) { const q = spawnPoint(d.back.x, d.back.z, 0.6, 2.5); c.x = q.x; c.z = q.z; c.y = S.terrainH(q.x, q.z); c.dun = 0; ev({ k: 'tp', id: c.id }); c.msg('The dungeon collapses and throws you back out.', 'info'); } else if (c.kind !== 'player' || !c.client) removeChar(c); }
-    for (const it of [...W.items.values()]) if (it.x >= d.x0 && it.x < d.x0 + DUN.n * DUN.tile) removeItem(it); for (const p of [...portals.values()]) if (p.dun === d.id) closePortal(p);
+    for (const it of [...W.items.values()]) if (it.x >= d.x0 && it.x < d.x0 + DUN.n * DUN.tile) removeItem(it); for (const id of d.rocks || []) { const r = W.rocks.get(id); if (r) { W.rocks.delete(id); gridRemovePt(r); ev({ k: 'rock', id, gone: 1 }); } } for (const p of [...portals.values()]) if (p.dun === d.id) closePortal(p);
     dungeons.delete(d.id); ev({ k: 'dun', id: d.id, gone: 1 });
   }
   function stepDungeons() {
     for (const p of [...portals.values()]) if (W.clock > p.until) closePortal(p);
     for (const d of [...dungeons.values()]) { const occ = [...W.chars.values()].some(c => c.kind === 'player' && c.alive && c.client && dunAt(c.x) === d); if (occ) d.lastOcc = W.clock;
+      if (d.kind === 'mine') { stepMine(d, occ); if ((!occ && W.clock - d.lastOcc > 240) || W.clock - d.made > 5400) dunClose(d); continue; }
       stepArena(d); const enterOpen = d.enter && portals.has(d.enter.id); if ((!occ && !enterOpen && W.clock - d.lastOcc > 90) || W.clock - d.made > 2400) dunClose(d); }
+  }
+  /* ---------------- the mine: a shaft down into levels of tunnels and chambers, each richer in ore and worse in what guards it ---------------- */
+  const MINE_POOL = { 1: ['zombie', 'zombie', 'goblin_cutter'], 2: ['zombie', 'ghost', 'trog_brute'], 3: ['ghost', 'spectre', 'trog_brute'], 4: ['spectre', 'wraith', 'ash_cultist'], 5: ['wraith', 'abomination', 'ash_knight'], 6: ['wraith', 'ash_knight'] };
+  /* a level: chambers joined by winding tunnels two tiles wide. The way in is at one end and the way down at the far one. */
+  function genMine(depth) {
+    const n = DUN.n, g = new Uint8Array(n * n), set = (i, j) => { if (i > 1 && j > 1 && i < n - 2 && j < n - 2) g[j * n + i] = 1; }, disc = (ci, cj, r) => { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (i * i + j * j <= r * r + 1) set(ci + i, cj + j); };
+    const rooms = []; for (let t = 0; rooms.length < 6 + Math.min(2, depth >> 1) && t < 400; t++) { const r = randi(3, 5), ci = randi(r + 3, n - r - 4), cj = randi(r + 3, n - r - 4); if (rooms.some(q => Math.hypot(q.i - ci, q.j - cj) < q.r + r + 5)) continue; rooms.push({ i: ci, j: cj, r }); }
+    rooms.sort((a, b) => (b.j - a.j) || (a.i - b.i)); const order = [rooms[0]], left = rooms.slice(1); while (left.length) { const last = order[order.length - 1]; left.sort((a, b) => Math.hypot(a.i - last.i, a.j - last.j) - Math.hypot(b.i - last.i, b.j - last.j)); order.push(left.shift()); }
+    for (const q of order) disc(q.i, q.j, q.r);
+    const dig = (a, b) => { let i = a.i, j = a.j, guard = 0; while ((i !== b.i || j !== b.j) && guard++ < 400) { const di = Math.sign(b.i - i), dj = Math.sign(b.j - j); if (di && (!dj || Math.random() < 0.55)) i += di; else if (dj) j += dj; if (Math.random() < 0.18) { if (Math.random() < 0.5) i += randi(-1, 1); else j += randi(-1, 1); } i = clamp(i, 3, n - 4); j = clamp(j, 3, n - 4); set(i, j); set(i + 1, j); set(i, j + 1); set(i + 1, j + 1); } };
+    for (let k = 1; k < order.length; k++) dig(order[k - 1], order[k]); if (order.length > 3) dig(order[0], order[order.length - 2]);
+    const lights = []; for (const q of order) for (let k = 0; k < 3; k++) { const a = k * 2.1 + q.i; lights.push([Math.round(q.i + Math.cos(a) * (q.r - 0.6)), Math.round(q.j + Math.sin(a) * (q.r - 0.6))]); }
+    return { g, rooms: order, lights, gates: [], cover: [], shape: null, ent: [order[0].i, order[0].j], mid: [order[order.length - 1].i, order[order.length - 1].j] };
+  }
+  function makeMine(depth, owner, back) {
+    let slot = -1; for (let i = 0; i < DUN.slots; i++) if (![...dungeons.values()].some(d => d.slot === i)) { slot = i; break; } if (slot < 0) return null;
+    const A = genMine(depth), g = A.g, n = DUN.n, T = DUN.tile;
+    const d = { kind: 'mine', depth, twist: 'none', id: newId(), slot, tier: Math.min(5, depth), g, arena: A, x0: DUN.x + 40 + slot * DUN.slotW, z0: -DUN.n * DUN.tile / 2, boxes: [], mobs: [], rocks: [], made: W.clock, lastOcc: W.clock, owner: owner.name, back, done: true, wave: 0, waves: 0, next: 0 };
+    const wall = (i, j) => !g[j * n + i] && [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].some(([a, b]) => { const ii = i + a, jj = j + b; return ii >= 0 && jj >= 0 && ii < n && jj < n && g[jj * n + ii]; });
+    for (let j = 0; j < n; j++) { let i = 0; while (i < n) { if (!wall(i, j)) { i++; continue; } let e = i; while (e + 1 < n && wall(e + 1, j)) e++; const b = { ob: 'box', kind: 'dwall', x0: d.x0 + i * T, x1: d.x0 + (e + 1) * T, z0: d.z0 + j * T, z1: d.z0 + (j + 1) * T, y0: DUN.y, h: 4.5, dun: d.id }; d.boxes.push(b); gridAdd(b); i = e + 1; } }
+    dungeons.set(d.id, d); const e = tileC(d, A.ent[0], A.ent[1]); d.entry = e; ev({ k: 'dun', d: dunOut(d) });
+    openPortal(e.x, e.z - 1.6, back.x, back.z, d.id, 'exit', 1e9);
+    if (depth < S.MINE.depth) { const m = tileC(d, A.mid[0], A.mid[1]); openPortal(m.x, m.z, m.x, m.z, d.id, 'down', 1e9); }
+    // ore: boulders against the walls of every chamber and along the tunnels, of the kinds this depth carries
+    const OW = S.MINE.ores[depth] || S.MINE.ores[S.MINE.depth], tot = Object.values(OW).reduce((a, b) => a + b, 0), roll = () => { let r = Math.random() * tot; for (const k in OW) { r -= OW[k]; if (r <= 0) return k; } return Object.keys(OW)[0]; };
+    const edge = []; for (let j = 2; j < n - 2; j++) for (let i = 2; i < n - 2; i++) if (g[j * n + i] && (!g[j * n + i - 1] || !g[j * n + i + 1] || !g[(j - 1) * n + i] || !g[(j + 1) * n + i]) && Math.hypot(i - A.ent[0], j - A.ent[1]) > 3 && Math.hypot(i - A.mid[0], j - A.mid[1]) > 2.5) edge.push([i, j]);
+    for (let k = 0, want = 14 + depth * 3; k < want && edge.length; k++) { const [i, j] = edge.splice(randi(0, edge.length - 1), 1)[0], p = tileC(d, i, j); if (d.rocks.some(id => { const o = W.rocks.get(id); return o && Math.hypot(o.x - p.x, o.z - p.z) < 2.2; })) continue;
+      const r = { id: newId(), x: r2(p.x + rand(-0.2, 0.2)), z: r2(p.z + rand(-0.2, 0.2)), s: +rand(0.7, 1.15).toFixed(2), rot: +rand(0, 6.28).toFixed(2) }; addRock(r); r.y = DUN.y; r.ore = roll(); r.hp = Math.round(r.hp * (1 + 0.25 * depth)); d.rocks.push(r.id); ev({ k: 'rock', r: rockOut(r) }); }
+    // what lives here: a pack in every chamber but the first, tougher with every level; and at the bottom, the Balrogs
+    const K = 1 + 0.5 * (depth - 1); for (let q = 1; q < A.rooms.length; q++) { const R = A.rooms[q], c0 = tileC(d, R.i, R.j), cnt = depth >= S.MINE.depth ? 1 : randi(2, 3) + (depth >> 2);
+      for (let k = 0; k < cnt; k++) { const a = rand(0, 6.28), x = c0.x + Math.cos(a) * rand(0.5, (R.r - 1.2) * T), z = c0.z + Math.sin(a) * rand(0.5, (R.r - 1.2) * T); if (!dunFree(x, z)) continue; const m = spawnNpc(pick(MINE_POOL[depth] || MINE_POOL[5]), x, z, { post: [x, z, a], route: null });
+        m.dun = d.id; m.team = 'undead'; m.dunTier = Math.min(5, depth); m.dunK = K; m.mineMob = true; m.maxHp = m.hp = Math.round(m.maxHp * K); m.dmgMul = (m.dmgMul || 1) * (1 + 0.3 * (depth - 1)); m.ai.range = 13; m.ai.leash = 26; d.mobs.push(m.id); } }
+    if (depth >= S.MINE.depth) for (let q = Math.max(1, A.rooms.length - 3); q < A.rooms.length; q++) { const R = A.rooms[q], c0 = tileC(d, R.i, R.j), m = spawnNpc('abomination', c0.x, c0.z, { post: [c0.x, c0.z, 0], route: null });
+      m.dun = d.id; m.team = 'undead'; m.dunTier = 5; m.dunK = 6; m.balrog = true; m.name = 'Balrog'; m.maxHp = m.hp = 5200; m.dmgMul = 5.5; m.spd = 1.35; m.rad = 0.8; m.app = Object.assign({}, m.app, { skin: 0x3a0c06 }); m.equip = Object.assign({}, m.equip, { main: 'execaxe' }); m.ai.range = 30; m.ai.leash = 70; m.ai.skill = 0.9; recalc(m); lookChanged(m); d.mobs.push(m.id); }
+    return d;
+  }
+  function mineHail(c, d) { c.msg(`Level ${d.depth}: ${S.MINE.names[d.depth] || 'the deep'}. ${Object.keys(S.MINE.ores[d.depth] || {}).map(k => S.ORES[k].name).join(', ')} in the rock.${d.depth >= S.MINE.depth ? ' Something vast is burning down here.' : d.depth === S.MINE.depth - 1 ? ' The way down from here glows red. Nobody comes back from it.' : ''} The blue way leads back to the surface.`, d.depth >= 5 ? 'bad' : 'info'); }
+  function mineEnter(c, st) {
+    if (c.mount) return c.msg('Get down first.', 'info'); let d = st.mine && dungeons.get(st.mine);
+    if (!d) { const b = spawnPoint(st.x, st.z, st.r + 0.8, st.r + 2.2) || { x: st.x + 2, z: st.z }; d = makeMine(1, c, { x: b.x, z: b.z }); if (!d) return c.msg('The shaft is blocked for now (too many dungeons are open). Try again shortly.', 'info'); st.mine = d.id; }
+    if (c.grab) endGrab(c); c.climb = null; c.roll = null; const q = d.entry; c.x = q.x + rand(-0.6, 0.6); c.z = q.z + rand(0.2, 1); c.y = c.gy = S.terrainH(c.x, c.z); c.vx = c.vz = c.vy = 0; c.dun = d.id; ev({ k: 'tp', id: c.id }); c.youDirty = true; d.lastOcc = W.clock;
+    for (const m of W.chars.values()) if ((m.companion === c.name || (m.sp && m.owner === c.name && m.ai && m.ai.follow && Math.hypot(m.x - st.x, m.z - st.z) < 12)) && m.alive && !(m.sp && SPECIES[m.sp].boat)) { m.x = c.x + rand(-1, 1); m.z = c.z + rand(0.5, 1.5); m.y = S.terrainH(m.x, m.z); ev({ k: 'tp', id: m.id }); }
+    mineHail(c, d);
+  }
+  /* the levels look after themselves: mobs go for whoever comes near, and a Balrog sets alight anyone who stands close to it */
+  function stepMine(d, occ) {
+    if (!occ) return; d.mobs = d.mobs.filter(id => { const m = W.chars.get(id); return m && m.alive; });
+    for (const id of d.mobs) { const m = W.chars.get(id); if (!m.balrog) continue; for (const p of charsNear(m.x, m.z, 4.2)) if (p !== m && p.alive && p.team !== 'undead') { p.burnT = Math.max(p.burnT || 0, 3.5); } if (Math.random() < 0.5) ev({ k: 'zdust', x: r2(m.x + rand(-1, 1)), z: r2(m.z + rand(-1, 1)), rise: 1 }); }
   }
   /* corporeal essence: anything a player kills may leave one, graded by how tough it was */
   function mobTier(t) { if (t.dunTier) return Math.min(5, t.dunTier + (t.dunBoss ? 1 : 0)); if (t.sp && SPECIES[t.sp].boss) return 5; if (t.poi && t.ai instanceof BossAI) return 5; if (t.night) return NIGHT[t.night].tier;
@@ -5324,7 +5387,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); running = false; clearTimeout(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { try { gcObs && gcObs.disconnect(); loopMon && loopMon.disable(); } catch (e) { } running = false; clearTimeout(loop); for (const cl of clients) { try { stashProfile(cl); if (cl.joined && !cl.match) saveCompanions(cl.name); } catch (e) { } } save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { tick, petOp, petOf, petOut, animalUse, hostileTo, tryClimb, grabLog, dropCarry, dropAction, logWoods, spawnPlayer, deathTotem, mobaBarrel, towerRuin, laneOp, mobaBots, shopOp, mobaGain, mobaSpend, mobaWave, useAbility, damageTower, die, command, mobaJoin, mobaLeave, mobaEnd, match: () => Match, storeOp, plotUse, hwPickJob, hwFind, hwMembers, hwInv, hurt, stepWildlife, sleepIn, wake, shipFurniture, wallCross, hostileTo, TOWN, castSkill, stepWardens, hwRaidStep, findPath, losClear, navBuild, NAV, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
+  return { stop, port, world: W, save, _debug: { tick, stepPeddler, hwTrade, vendorOp, vendorOut, makeMine, mineEnter, usePortal, dungeons, portals, dunFree, petOp, petOf, petOut, animalUse, hostileTo, tryClimb, grabLog, dropCarry, dropAction, logWoods, spawnPlayer, deathTotem, mobaBarrel, towerRuin, laneOp, mobaBots, shopOp, mobaGain, mobaSpend, mobaWave, useAbility, damageTower, die, command, mobaJoin, mobaLeave, mobaEnd, match: () => Match, storeOp, plotUse, hwPickJob, hwFind, hwMembers, hwInv, hurt, stepWildlife, sleepIn, wake, shipFurniture, wallCross, hostileTo, TOWN, castSkill, stepWardens, hwRaidStep, findPath, losClear, navBuild, NAV, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 
 module.exports = { start, VERSION };

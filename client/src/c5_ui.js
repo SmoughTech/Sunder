@@ -76,11 +76,13 @@ const Shop = {
     const worth = m.silver + m.gold * 10, nm = id => (ITEMS[id] || {}).name || id;
     P.innerHTML = `<h3>${m.name.toUpperCase()} <span style="cursor:pointer" id="shopCl">✕</span></h3><div class="sg">Your purse: <b>${m.gold}</b> gold · <b>${m.silver}</b> silver <span class="dim">(10 silver = 1 gold)</span></div>
       <div class="sh">Goods <span class="dim">(shift-click buys five)</span></div>${m.goods.map((g, i) => `<div class="rec"><img src="${icon(g.id)}" alt=""><div class="info"><div class="nm">${nm(g.id)}${g.n > 1 ? ` ×${g.n}` : ''}</div><div class="need">${(ITEMS[g.id] || {}).desc || ''}</div></div><button data-vb="${i}" ${worth >= g.s ? '' : 'disabled'}>Buy · ${g.s} silver</button></div>`).join('')}
+      ${m.buys ? `<div class="sh">He takes in trade <span class="dim">(shift-click sells all you have)</span></div>` + (m.buys.filter(b => b.have >= b.n).map(b => `<div class="rec"><img src="${icon(b.id)}" alt=""><div class="info"><div class="nm">${nm(b.id)} ×${b.n}</div><div class="need">You have ${b.have}</div></div><button data-vs="${b.id}">Sell · ${b.s} silver</button></div>`).join('') || `<div class="need" style="padding:4px 8px">Nothing of yours he wants. He takes ${m.buys.map(b => nm(b.id).toLowerCase()).join(', ')}.</div>`) : ''}
       <div class="sh">Change coin</div>
       <div class="rec"><img src="${icon('gold_coin')}" alt=""><div class="info"><div class="nm">Silver into gold</div><div class="need">10 silver for 1 gold coin</div></div><button data-x="s2g" ${m.silver >= 10 ? '' : 'disabled'}>1 gold</button><button data-x="s2g" data-all="1" ${m.silver >= 20 ? '' : 'disabled'}>All (${Math.floor(m.silver / 10)})</button></div>
       <div class="rec"><img src="${icon('silver_coin')}" alt=""><div class="info"><div class="nm">Gold into silver</div><div class="need">1 gold coin for 10 silver</div></div><button data-x="g2s" ${m.gold >= 1 ? '' : 'disabled'}>10 silver</button></div>`;
     P.classList.remove('hidden'); $('shopCl').onclick = () => P.classList.add('hidden');
     P.querySelectorAll('[data-vb]').forEach(b => b.onclick = e => send({ t: 'shop', id: m.id, op: 'vbuy', i: +b.dataset.vb, n: e.shiftKey ? 5 : 1 }));
+    P.querySelectorAll('[data-vs]').forEach(b => b.onclick = e => send({ t: 'shop', id: m.id, op: 'vsell', item: b.dataset.vs, all: e.shiftKey ? 1 : 0 }));
     P.querySelectorAll('[data-x]').forEach(b => b.onclick = () => send({ t: 'shop', id: m.id, op: 'xchg', dir: b.dataset.x, all: b.dataset.all ? 1 : 0 }));
   },
   /* the lane's quartermaster: everything is paid for in match gold, by category; what you carry can be sold back for half */
@@ -760,7 +762,8 @@ function fmtTime(h) { const hh = Math.floor(h), mm = Math.floor((h - hh) * 60); 
 /* prompts for doors, beds, animals and riding (null = fall through to the usual item/plant/site prompts) */
 function interactPrompt(c, y) {
   UI.bedNear = null;
-  { const p = Portals.nearest(c.pos.x, c.pos.z, 1.8); if (p && !Net.mountId && c.state === 'active') return p.kind === 'exit' ? '<kbd>F</kbd> Step through the portal back to the world' : `<kbd>F</kbd> Enter the portal (tier ${p.tier} arena)`; }
+  { const p = Portals.nearest(c.pos.x, c.pos.z, 1.8); if (p && !Net.mountId && c.state === 'active') return p.kind === 'down' ? `<kbd>F</kbd> Go down to level ${(p.mine || 1) + 1}: ${SH.MINE.names[(p.mine || 1) + 1]}` : p.kind === 'exit' ? (p.mine ? '<kbd>F</kbd> Climb back up to the surface' : '<kbd>F</kbd> Step through the portal back to the world') : `<kbd>F</kbd> Enter the portal (tier ${p.tier} arena)`; }
+  { const sh = Structs.nearest(c.pos.x, c.pos.z, 2.4, s => s.built && s.type === 'mine_shaft'); if (sh && !Net.mountId && c.state === 'active') return '<kbd>F</kbd> Climb down into the mine'; }
   if (Net.mountId) {
     { const me2 = Net.chars.get(Net.mountId); let grab = ''; if (me2 && SH.BOATS[me2.look.sp]) { let bd = 2.5; for (const it of Items.floats) { const d = Math.hypot(it.obj.position.x - c.pos.x, it.obj.position.z - c.pos.z); if (d < bd) { bd = d; UI.boatGrab = it; } } if (UI.boatGrab) { const g0 = UI.boatGrab; grab = `<kbd>E</kbd> ${g0.type === 'bag' ? (g0.label === 'Floating barrel' ? 'Haul in the barrel' : 'Haul in the ' + (g0.label || 'bag').toLowerCase()) : 'Fish out the ' + (ITEMS[g0.type] ? ITEMS[g0.type].name.toLowerCase() : 'item')} · `; } }
       if (me2 && SH.BOATS[me2.look.sp]) return grab + (Net.ride ? (SH.BOATS[me2.look.sp].sails ? `<kbd>Left click</kbd> lower sails · <kbd>Right click</kbd> haul them up · mouse steers · <kbd>F</kbd> let go  ·  ${SH.SAIL_NAMES[Net.sail || 0]}` : '<kbd>W</kbd> row · <kbd>Shift</kbd> pull hard · <kbd>S</kbd> back water · mouse steers · <kbd>F</kbd> let go') : '<kbd>F</kbd> Get out'); }

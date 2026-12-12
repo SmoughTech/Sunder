@@ -3,8 +3,24 @@
 const Dungeons = {
   list: new Map(), lights: [], dark: null,
   /* a colosseum: sand floor, a curved stone wall, tiered stands full of spectators, columns and arches, iron gates, braziers */
+  /* a level of the mine: rough rock floor, tunnels and chambers walled in dark stone, timber props and torches on the walls */
+  setMine(d) {
+    const g = new THREE.Group(), T = d.tile, n = d.n, y = SH.DUN.y, deep = (d.depth || 1) / 6, at = (i, j) => d.g[j * n + i] === '1';
+    if (!this.dark) { this.dark = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshBasicMaterial({ color: 0x050405 })); this.dark.rotation.x = -Math.PI / 2; this.dark.position.set(SH.DUN.x + 1800, y - 0.06, 0); scene.add(this.dark); }
+    { const pos = [], col = [], idx = [], base = new THREE.Color().setRGB(0.25 + 0.1 * deep, 0.23 - 0.06 * deep, 0.21 - 0.08 * deep), c = new THREE.Color(); let v = 0;
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { if (!at(i, j)) continue; const x0 = d.x0 + i * T, z0 = d.z0 + j * T, k = 0.75 + SH.fbm(x0 / 3, z0 / 3, 51, 2) * 0.5; c.copy(base).multiplyScalar(k); pos.push(x0, y + 0.01, z0, x0 + T, y + 0.01, z0, x0 + T, y + 0.01, z0 + T, x0, y + 0.01, z0 + T); for (let q = 0; q < 4; q++) col.push(c.r, c.g, c.b); idx.push(v, v + 2, v + 1, v, v + 3, v + 2); v += 4; }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals(); const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })); m.receiveShadow = true; g.add(m); }
+    { const wm = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(0.20 + 0.10 * deep, 0.18 - 0.05 * deep, 0.20 - 0.08 * deep), roughness: 1 }), im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), wm, d.boxes.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new V3(), sc = new V3();
+      d.boxes.forEach(([x0, z0, x1, z1], k) => { p.set((x0 + x1) / 2, y + 2.25, (z0 + z1) / 2); sc.set(x1 - x0, 4.5, z1 - z0); m4.compose(p, q, sc); im.setMatrixAt(k, m4); }); im.frustumCulled = false; im.castShadow = true; im.receiveShadow = true; g.add(im);
+      const capM = new THREE.MeshBasicMaterial({ color: 0x030203 }), cap = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.05, 1), capM, d.boxes.length); d.boxes.forEach(([x0, z0, x1, z1], k) => { p.set((x0 + x1) / 2, y + 4.52, (z0 + z1) / 2); sc.set(x1 - x0 + 0.02, 1, z1 - z0 + 0.02); m4.compose(p, q, sc); cap.setMatrixAt(k, m4); }); cap.frustumCulled = false; g.add(cap); }
+    const torches = [], wood = mat(0x5a4028, { rough: 0.95 }), fl = new THREE.MeshBasicMaterial({ color: deep > 0.8 ? 0xff4a1a : 0xffa040 });
+    for (const [li, lj] of d.lights || []) { if (!at(li, lj)) continue; const lx = d.x0 + (li + 0.5) * T, lz = d.z0 + (lj + 0.5) * T; g.add(mk(cyl(0.05, 0.06, 1.7, 6), wood, lx, y + 0.85, lz)); const f = mk(new THREE.ConeGeometry(0.16, 0.42, 6), fl, lx, y + 1.9, lz); g.add(f); torches.push(new V3(lx, y + 2.0, lz)); }
+    for (let j = 2; j < n - 2; j += 5) for (let i = 2; i < n - 2; i += 5) { if (!at(i, j) || !at(i + 1, j) || at(i - 1, j) || at(i + 2, j)) continue; const x0 = d.x0 + i * T, z0 = d.z0 + (j + 0.5) * T; g.add(mk(box(0.22, 3.2, 0.22), wood, x0 + 0.15, y + 1.6, z0)); g.add(mk(box(0.22, 3.2, 0.22), wood, x0 + 2 * T - 0.15, y + 1.6, z0)); g.add(mk(box(2 * T, 0.24, 0.26), wood, x0 + T, y + 3.3, z0)); }
+    const cols = []; for (const [x0, z0, x1, z1] of d.boxes) cols.push(Col.addBox({ x0, z0, x1, z1, y0: y, h: 4.5 }));
+    scene.add(g); this.list.set(d.id, { d, g, cols, torches });
+  },
   set(d) {
-    if (this.list.has(d.id)) return; const g = new THREE.Group(), T = d.tile, n = d.n, y = SH.DUN.y, S = d.shape;
+    if (this.list.has(d.id)) return; if (d.kind === 'mine') return this.setMine(d); const g = new THREE.Group(), T = d.tile, n = d.n, y = SH.DUN.y, S = d.shape;
     if (!this.dark) { this.dark = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshBasicMaterial({ color: 0x050405 })); this.dark.rotation.x = -Math.PI / 2; this.dark.position.set(SH.DUN.x + 1800, y - 0.06, 0); scene.add(this.dark); }
     const cx = d.x0 + (S.c + 0.5) * T, cz = d.z0 + (S.c + 0.5) * T, RX = S.rx * T, RZ = S.rz * T, rim = a => 1 + 0.07 * Math.sin(a * S.lobes + S.wob);
     const at = (a, k, out) => out.set(cx + Math.cos(a) * RX * rim(a) * k, 0, cz + Math.sin(a) * RZ * rim(a) * k);
@@ -59,7 +75,7 @@ const Dungeons = {
 };
 const Portals = {
   list: new Map(),
-  set(p) { if (this.list.has(p.id)) return; const g = new THREE.Group(), col = p.kind === 'exit' ? 0x7ad8ff : [0, 0x9a7aff, 0xa86aff, 0xc05ae8, 0xe04ab8, 0xff3a6a][p.tier] || 0xa86aff;
+  set(p) { if (this.list.has(p.id)) return; const g = new THREE.Group(), col = p.kind === 'exit' ? 0x7ad8ff : p.kind === 'down' ? (p.mine >= 5 ? 0xff2a10 : 0xffa030) : [0, 0x9a7aff, 0xa86aff, 0xc05ae8, 0xe04ab8, 0xff3a6a][p.tier] || 0xa86aff;
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.09, 10, 36), new THREE.MeshBasicMaterial({ color: col })); ring.position.y = 1.15; g.add(ring);
     const disc = new THREE.Mesh(new THREE.CircleGeometry(0.9, 32), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false })); disc.position.y = 1.15; g.add(disc);
     g.position.set(p.x, GH(p.x, p.z), p.z); scene.add(g); this.list.set(p.id, { p, g, ring, disc, col }); SFX.zap(g.position); },

@@ -449,6 +449,13 @@ function structModel(type, ghost, frac, d) {
     for (const sd of [-1, 1]) g.add(mk(box(0.3, 0.5, 0.4), st2, sd * 0.62, 0.55, 0));
     if (!ghost) { const fm = new THREE.MeshBasicMaterial({ color: wild ? 0x58c8ff : 0x8a9cff, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }), film = new THREE.Mesh(new THREE.CircleGeometry(R0 - 0.2, 24), fm); film.position.set(0, cy, 0); film.userData.noMerge = true; film.visible = false; g.add(film); g.userData.wayFilm = film; g.userData.wayKey = wild ? d.wkey : 'g' + d.id; P.push({ m: fm, a: 0.42, w: 1.7, ph: 2, lo: 0.55 }); }
     if (!wild) { g.add(mk(box(0.5, 0.9, 0.26), m(0x6a665e), 0, 0.79, -0.5)); }
+  } else if (type === 'mine_shaft') {   // a timbered pit-head: four posts and a roof beam with a windlass and rope over a black hole ringed with stone, and a ladder going down
+    const wd = m(0x6a4a2c), wd2 = m(0x4e3620), st2 = m(0x6e6a64), hole = ghost ? GHOST_MAT : new THREE.MeshBasicMaterial({ color: 0x020202 });
+    const pit = mk(cyl(0.95, 0.95, 0.06, 14), hole, 0, 0.05, 0); g.add(pit); for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283, b = mk(box(0.5, 0.3, 0.34), st2, Math.cos(a) * 1.12, 0.15, Math.sin(a) * 1.12); b.rotation.y = -a + Math.PI / 2; g.add(b); }
+    for (const [px, pz] of [[-1.1, -1.1], [1.1, -1.1], [-1.1, 1.1], [1.1, 1.1]]) g.add(mk(box(0.2, 2.5, 0.2), wd, px, 1.25, pz)); for (const pz of [-1.1, 1.1]) g.add(mk(box(2.5, 0.2, 0.22), wd2, 0, 2.5, pz)); for (const px of [-1.1, 1.1]) g.add(mk(box(0.22, 0.2, 2.5), wd2, px, 2.5, 0));
+    const drum = mk(cyl(0.16, 0.16, 2.0, 8), wd, 0, 1.5, 0); drum.rotation.z = Math.PI / 2; g.add(drum); for (const px of [-1.0, 1.0]) g.add(mk(box(0.14, 1.5, 0.14), wd2, px, 0.75, 0)); g.add(mk(cyl(0.025, 0.025, 1.45, 5), m(0xb8a070), 0.2, 0.75, 0));
+    for (const px of [-0.2, 0.2]) g.add(mk(box(0.06, 1.3, 0.06), wd2, px - 0.4, 0.5, 0.62)); for (let k = 0; k < 4; k++) g.add(mk(box(0.46, 0.05, 0.05), wd2, -0.4, 0.15 + k * 0.3, 0.62));
+    const roof = mk(box(2.9, 0.1, 2.9), wd2, 0, 2.68, 0); g.add(roof);
   } else if (type === 'death_totem') {   // a carved post with a skull set on it, feathers and bone charms, and a thin pale light rising from it so its owner can find it
     const wd = m(0x4a3524), wd2 = m(0x6a4c30), bone = m(0xd8d0bc), glow = new THREE.MeshBasicMaterial({ color: 0x8fffd8 }), beam = new THREE.MeshBasicMaterial({ color: 0x8fffd8, transparent: true, opacity: 0.16, depthWrite: false });
     for (let k = 0; k < 5; k++) { const a = k / 5 * 6.283, b = mk(sph(0.14, 6), m(0x5a5852), Math.cos(a) * 0.3, 0.06, Math.sin(a) * 0.3); b.scale.y = 0.6; g.add(b); }

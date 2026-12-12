@@ -1251,10 +1251,10 @@ function start(opts = {}) {
         else if (o.ob === 'tree') { if (W.trees.has(o.id)) t = segCircle(p0, p1, o.x, o.z, o.r, o.st === 'stand' || o.st === 'fall' ? 8 : 0.4); }
         else if (o.ob === 'rock') { if (W.rocks.has(o.id)) t = segCircle(p0, p1, o.x, o.z, o.s * 0.85, o.s * 0.9); }
         else if (o.ob === 'struct') { if (W.structs.has(o.id) && o.built && !isPiece(o)) t = segCircle(p0, p1, o.x, o.z, o.r, BUILDS[o.type].h); }
-        if (t !== null && t < tw) tw = t;
+        if (t !== null && t < tw) { tw = t; p.hitSt = o.ob === 'struct' ? o.id : 0; }
       });
       if (hit && (tw > 1 || Math.sqrt(hd) / (L || 1) < tw)) { projs.splice(i, 1); projHitChar(p, hit.c, hit.q); continue; }
-      if (tw <= 1) { const back = L > 1e-6 ? 0.04 / L : 0; const tt = Math.max(0, tw - back); p.x = p0.x + sdx * tt; p.z = p0.z + sdz * tt; p.y = p0.y + (p1.y - p0.y) * tt; projs.splice(i, 1); if (p.hitSid) { const st = W.structs.get(p.hitSid); const k = p.type === 'ball' ? 0.8 : p.fire ? 0.75 : 0.25; if (st && st.type === 'guard_post' && p.owner) damagePost(st, p.owner, p.dmg * k); else if (st && st.type === 'claim_tower' && p.owner) damageTower(st, p.owner, p.dmg * k); else if (st && p.owner && (p.type === 'ball' || S.isDoorPiece(st.type))) damageStruct(st, p.owner, p.dmg * k); if (FIRE_BURNS && st && W.structs.has(st.id) && p.fire) ignite(st, p.owner); } projHitWorld(p); }
+      if (tw <= 1) { const back = L > 1e-6 ? 0.04 / L : 0; const tt = Math.max(0, tw - back); p.x = p0.x + sdx * tt; p.z = p0.z + sdz * tt; p.y = p0.y + (p1.y - p0.y) * tt; projs.splice(i, 1); { const bs = p.hitSt && W.structs.get(p.hitSt); if (bs && bs.barrel) mobaBarrel(bs, p.owner); } if (p.hitSid) { const st = W.structs.get(p.hitSid); const k = st && st.moba ? 1 : p.type === 'ball' ? 0.8 : p.fire ? 0.75 : 0.25;   /* in the lane arrows, bolts and spells do a tower their full harm */ if (st && st.type === 'guard_post' && p.owner) damagePost(st, p.owner, p.dmg * k); else if (st && st.type === 'claim_tower' && p.owner) damageTower(st, p.owner, p.dmg * k); else if (st && p.owner && (p.type === 'ball' || S.isDoorPiece(st.type))) damageStruct(st, p.owner, p.dmg * k); if (FIRE_BURNS && st && W.structs.has(st.id) && p.fire) ignite(st, p.owner); } projHitWorld(p); }
     }
   }
   function segFromHeight(c, q) {
@@ -1358,7 +1358,7 @@ function start(opts = {}) {
     // someone else's wall, fence, door or gate: blunt weapons and axes do it most harm
     { let hitSt = null, hd = 0.9; near(cx, cz, 2.2, o => { if (o.ob !== 'box' || !o.sid) return; const st = W.structs.get(o.sid); if (!st || !st.built || !structMaxHp(st) || st.type === 'guard_post' || st.type === 'claim_tower') return; const d = Math.hypot(cx - clamp(cx, o.x0, o.x1), cz - clamp(cz, o.z0, o.z1)); if (d < hd) { hd = d; hitSt = st; } });
       if (hitSt && damageStruct(hitSt, a, w.dmg * (a.c.power || 1) * (w.kind === 'blunt' || (w.chop || 0) >= 1 ? 1 : 0.4))) return; }
-    if (a.side) return;   // the lane's trees and boulders are scenery: they cannot be cut or broken
+    if (a.side) { if (a.kind === 'player') { let bq = null, bd = 1.4; near(cx, cz, 2.5, o => { if (o.ob === 'struct' && o.barrel && W.structs.has(o.id)) { const d = Math.hypot(o.x - cx, o.z - cz); if (d < bd) { bd = d; bq = o; } } }); if (bq) mobaBarrel(bq, a); } return; }   // the lane's trees and boulders are scenery: they cannot be cut or broken; its barrels can
     const chop = w.chop || 0, mine = w.mine || 0;
     // standing trees
     let best = null, bd = 1e9;
@@ -4106,23 +4106,23 @@ function start(opts = {}) {
   function mobaSpot(side) { const C = MB.castle[side], dir = side === 'A' ? 1 : -1; return { x: C.x + dir * rand(3.2, 5.6), z: C.z + rand(-3.5, 3.5) }; }   // in the castle yard, between the keep and the gate
   /* lay the field out: castles (a palisade with its gate standing open, and the keep inside it), towers with two archers on each, the jungle */
   function mobaStart() {
-    if (Match) return Match; const M = Match = { t0: W.clock, waveAt: W.clock + 20, structs: [], chars: [], mobs: [], camp: [], trees: [], rocks: [], boxes: [], core: {}, towers: [], arch: {}, players: new Map(), over: 0, winner: '' };
+    if (Match) return Match; const M = Match = { t0: W.clock, waveAt: W.clock + 20, structs: [], chars: [], mobs: [], camp: [], trees: [], rocks: [], boxes: [], turrets: [], barrels: [], core: {}, towers: [], arch: {}, players: new Map(), over: 0, winner: '' };
     const put = (o, side, extra) => { const st = addStruct(Object.assign({ built: true, owner: mobaName(side), y: MB.y }, o)); Object.assign(st, { moba: side }, extra || {}); M.structs.push(st.id); ev({ k: 'struct', s: structOut(st) }); return st; };
     for (const side of ['A', 'B']) { const C = MB.castle[side], dir = side === 'A' ? 1 : -1;
-      put({ type: 'palisade_ring', x: C.x, z: C.z, rot: side === 'A' ? 0 : Math.PI }, side, { open: true });
       M.core[side] = put({ type: 'claim_tower', x: C.x - dir * 1.0, z: C.z }, side, { core: true, hp: null }).id;
       put({ type: 'campfire', x: C.x - dir * 4.5, z: C.z + 5, fuel: 1e9 }, side);
       const q = new Char({ kind: 'civ', name: 'Quartermaster', team: 'civ', x: C.x - dir * 4.6, z: C.z - 5, hp: 500, equip: { chest: 'doublet', legs: 'trousers_dark', feet: 'boots', back: side === 'A' ? 'cape_blue' : 'cape_red' }, yaw: dir > 0 ? 0.6 : -0.6 }); q.y = q.gy = MB.y; q.vendor = 'lane'; q.shopSide = side; q.laneShop = true; addChar(q); M.chars.push(q.id); }
-    for (const T of MB.towers) { const st = put({ type: 'claim_tower', x: T.x, z: T.z }, T.side, { tk: T.k, hp: 1500 }); M.towers.push(st.id); M.arch[st.id] = [];
-      for (const off of [-0.55, 0.55]) { const a = spawnNpc('archer', T.x + off, T.z, { post: [T.x + off, T.z, T.side === 'A' ? Math.PI / 2 : -Math.PI / 2] }); a.name = MB.names[T.side] + ' Archer'; a.team = 'moba'; a.side = T.side; a.equip.main = 'shortbow'; a.y = a.gy = MB.y + S.TOWERS.claim_tower.deck + 0.05; a.perch = a.y; a.ai.range = 24; a.ai.hold = true; a.ai.leash = 0; recalc(a); lookChanged(a); M.chars.push(a.id); M.arch[st.id].push(a.id); } }
+    MB.towers.forEach((T, ti) => { const st = put({ type: 'claim_tower', x: T.x, z: T.z }, T.side, { tk: T.k, hp: 1500 }); M.towers.push(st.id);   // each tower is a turret: a launcher on its top that looses bolts by itself
+      const g = new Char({ kind: 'turret', name: `${MB.names[T.side]} tower`, team: 'moba', x: T.x, z: T.z, hp: 1 }); g.side = T.side; g.y = g.gy = MB.y + S.TOWERS.claim_tower.deck + 1.0; g.race = null; M.turrets.push({ i: ti, st: st.id, g, cd: 2 }); });
+    for (const b of MB.barrels) M.barrels.push({ x: b.x, z: b.z, id: 0, at: 0 });
     const SC = S.mobaScenery();   // the jungle: trees and boulders that cannot be cut or broken, and the rock walls, which are solid to everyone and everything
     for (const t of SC.trees) { const tr = Object.assign({ id: newId(), st: 'stand' }, t); addTree(tr); M.trees.push(tr.id); ev({ k: 'tree', tr: treeOut(tr) }); }
     for (const q of SC.rocks) { const r = Object.assign({ id: newId() }, q); addRock(r); r.ore = ''; M.rocks.push(r.id); ev({ k: 'rock', r: rockOut(r) }); }
-    for (const w of MB.walls.concat(MB.rim)) { const b = { ob: 'box', kind: 'dwall', x0: w.x0, x1: w.x1, z0: w.z0, z1: w.z1, y0: MB.y - 1, h: 12 }; gridAdd(b); M.boxes.push(b); }
+    for (const w of MB.walls.concat(MB.rim, MB.gates)) { const b = { ob: 'box', kind: 'dwall', x0: w.x0, x1: w.x1, z0: w.z0, z1: w.z1, y0: MB.y - 1, h: 12 }; gridAdd(b); M.boxes.push(b); }
     return M;
   }
   /* a fresh level 1 character sheet for the match: nothing from the player's own progress but their race and looks */
-  function mobaProg(cl, cls) { const real = progOf(cl.name), key = '\u0000moba'; delete W.progress[key]; const p = progOf(key); delete W.progress[key]; p.cls = cls; p.race = real.race; p.app = real.app; p.moba = { kit: S.MOBA_LV.kits[cls].slice(), rank: {}, pts: 1 }; return p; }
+  function mobaProg(cl, cls, race) { const real = progOf(cl.name), key = '\u0000moba'; delete W.progress[key]; const p = progOf(key); delete W.progress[key]; p.cls = cls; p.race = S.RACES[race] ? race : real.race || 'human'; p.app = real.app; p.moba = { kit: S.MOBA_LV.kits[cls].slice(), rank: {}, pts: 1 }; return p; }
   function mobaKit(cls) { const K = MOBA_KIT[cls] || MOBA_KIT.fighter, inv = new Array(INV_SIZE).fill(null); let i = 0; for (const [id, n] of K.inv.concat([['bandage', 3]])) inv[i++] = { id, n };
     return { inv, equip: Object.assign({ head: null, chest: 'fiber_shirt', legs: 'fiber_pants', feet: 'fiber_wraps', hands: null, back: null, main: null, off: null }, K.equip) }; }
   /* make (or remake, after a death) a player's match character from their match kit, at their castle */
@@ -4130,14 +4130,14 @@ function start(opts = {}) {
     const m = cl.match, real = W.profiles[cl.name], sp = mobaSpot(m.side);
     W.profiles[cl.name] = { inv: m.kit.inv, equip: m.kit.equip, eqx: {}, carry: null, x: sp.x, z: sp.z, hp: 130, fed: S.HUNGER.start };
     let c; try { c = spawnPlayer(cl); } finally { if (real) W.profiles[cl.name] = real; else delete W.profiles[cl.name]; }
-    c.prog = m.prog; c.side = m.side; c.moba = true; c.armed = true; recalc(c); c.hp = c.maxHp; lookChanged(c); send(cl, youOut(c)); sendProg(c); return c;
+    c.prog = m.prog; c.race = m.prog.race; c.app = Object.assign({}, c.app, { race: c.race }); c.side = m.side; c.moba = true; c.armed = true; recalc(c); c.hp = c.maxHp; lookChanged(c); send(cl, youOut(c)); sendProg(c); return c;
   }
-  function mobaJoin(cl, side, cls) {
+  function mobaJoin(cl, side, cls, race) {
     const c = W.chars.get(cl.charId); if (cl.match) return 'You are already in the lane.'; if (!c || !c.alive || c.state !== 'active') return 'You have to be on your feet to join.'; if (c.x > S.DUN.x || c.deck || c.mount || c.carry) return 'Leave the dungeon, the ship or the saddle, and put down what you carry, first.';
     const M = mobaStart(); if (M.over) return 'That match is over. Try again in a moment.';
     if (side !== 'A' && side !== 'B') { let a = 0, b = 0; for (const s of M.players.values()) s === 'A' ? a++ : b++; side = a <= b ? 'A' : 'B'; } if (!S.CLASSES[cls]) cls = (c.prog && c.prog.cls) || 'fighter';
     stashProfile(cl); saveCompanions(cl.name); for (const m of companionsOf(cl.name)) removeChar(m);   // the real character is put away as a logout would put it away
-    cl.match = { side, cls, prog: mobaProg(cl, cls), kit: mobaKit(cls), deaths: 0, kills: 0, gold: 0, backAt: 0 }; c.client = null; removeChar(c); M.players.set(cl.name, side);
+    cl.match = { side, cls, prog: mobaProg(cl, cls, race), kit: mobaKit(cls), deaths: 0, kills: 0, gold: 0, backAt: 0 }; c.client = null; removeChar(c); M.players.set(cl.name, side);
     const nc = mobaChar(cl); mobaHud(cl); mobaSay(`${cl.name} joins ${mobaName(side)} as a ${S.CLASSES[cls].name.toLowerCase()}.`);
     nc.msg(`You fight for ${mobaName(side)}. Break the enemy towers, then the keep in their castle. You have a point to spend on an ability (click it above the hotbar, or Ctrl+1 to 5). Your own character is safe and waits where you left it.`, 'good'); return '';
   }
@@ -4178,7 +4178,7 @@ function start(opts = {}) {
   /* a wave: footmen and a bowman set out from each castle gate and march on whatever of the enemy's still stands */
   function mobaWave(side) {
     const M = Match, C = MB.castle[side], dir = side === 'A' ? 1 : -1, mins = (W.clock - M.t0) / 60; let live = 0; for (const id of M.mobs) { const m = W.chars.get(id); if (m && m.alive && m.side === side) live++; } if (live >= 20) return;
-    for (let i = 0; i < 4; i++) { const bow = i === 3, x = C.x + dir * (10.5 + (bow ? -1.5 : 0)), z = (i - 1.5) * 1.4, m = spawnNpc(bow ? 'archer' : 'bandit', x, z, { post: [x, z, dir > 0 ? Math.PI / 2 : -Math.PI / 2] });
+    for (let i = 0; i < 4; i++) { const bow = i === 3, x = C.x + dir * (MB.gateD + 4 + (bow ? -1.5 : 0)), z = (i - 1.5) * 1.4, m = spawnNpc(bow ? 'archer' : 'bandit', x, z, { post: [x, z, dir > 0 ? Math.PI / 2 : -Math.PI / 2] });
       m.name = MB.names[side] + (bow ? ' Bowman' : ' Footman'); m.team = 'moba'; m.side = side; m.mob = true; m.laneZ = z; m.mobOff = rand(-0.8, 0.8);
       m.equip = { main: bow ? 'shortbow' : pick(['club', 'wood_spear', 'stone_axe']), off: null, chest: 'fiber_shirt', legs: 'fiber_pants', feet: 'fiber_wraps', head: null, hands: null, back: side === 'A' ? 'cape_blue' : 'cape_red' };
       m.maxHp = m.hp = Math.round((bow ? 45 : 65) * (1 + 0.05 * mins)); m.dmgMul = 0.55 * (1 + 0.04 * mins); m.ai.range = bow ? 16 : 11; m.ai.leash = 0; m.ai.skill = 0.3; recalc(m); lookChanged(m); M.mobs.push(m.id); }
@@ -4189,9 +4189,9 @@ function start(opts = {}) {
     let st = c.mobSt && W.structs.get(c.mobSt); if (!st || !st.built) { st = null; for (const k of [1, 2]) { const id = M.towers.find(q => { const o = W.structs.get(q); return o && o.built && o.moba === foe && o.tk === k; }); if (id) { st = W.structs.get(id); break; } } if (!st) st = W.structs.get(M.core[foe]); c.mobSt = st ? st.id : 0; }
     if (!st || !st.built) { c.dx = c.dz = 0; return true; }
     { const O = MB.castle[c.side], od = c.side === 'A' ? 1 : -1, rel = (c.x - O.x) * od;   // still inside their own castle: round the keep if need be, then out through the gate
-      if (Math.hypot(c.x - O.x, c.z - O.z) < 9.4 && rel < 8.9) { const wx = rel < 2.2 ? O.x + od * 2.6 : O.x + od * 9.4, wz = rel < 2.2 ? (c.z >= 0 ? 1 : -1) * 3.6 : 0; pathSteer(c, ai, wx, wz, 2.6); if (Math.hypot(c.dx, c.dz) > 0.2) c.faceYaw = Math.atan2(c.dx, c.dz); return true; } }
+      if (Math.abs(c.z) < 10.6 && rel > -24 && rel < MB.gateD + 1.4) { const wx = rel < 2.2 ? O.x + od * 2.6 : O.x + od * (MB.gateD + 2), wz = rel < 2.2 ? (c.z >= 0 ? 1 : -1) * 3.6 : 0; pathSteer(c, ai, wx, wz, 2.6); if (Math.hypot(c.dx, c.dz) > 0.2) c.faceYaw = Math.atan2(c.dx, c.dz); return true; } }
     const bow = c.w && c.w.ranged, face = c.side === 'A' ? -1 : 1, gap = bow ? 6.5 : 2.25; let sx, sz, last = true;
-    if (st.core) { const C = MB.castle[foe], gx = C.x + face * 8.6; if (Math.hypot(c.x - C.x, c.z - C.z) > 7.6 && !(Math.abs(c.x - gx) < 1.2 && Math.abs(c.z) < 0.9)) { sx = gx; sz = Math.abs(gx - c.x) > 14 ? c.laneZ : clamp(c.mobOff * 0.6, -0.5, 0.5); last = false; } else { sx = st.x + face * Math.min(gap, 4.5); sz = st.z + c.mobOff * 0.7; } }
+    if (st.core) { const C = MB.castle[foe], gx = C.x + face * (MB.gateD + 1.6); if ((c.x - C.x) * face > MB.gateD + 0.3 && !(Math.abs(c.x - gx) < 1.5 && Math.abs(c.z) < 0.9)) { sx = gx; sz = Math.abs(gx - c.x) > 14 ? c.laneZ : clamp(c.mobOff * 0.6, -0.5, 0.5); last = false; } else { sx = st.x + face * Math.min(gap, 4.5); sz = st.z + c.mobOff * 0.7; } }
     else { sx = st.x + c.mobOff; sz = st.z - Math.sign(st.z) * gap; if (Math.abs(c.x - sx) > 10) { sz = c.laneZ; last = false; } }
     const d = Math.hypot(sx - c.x, sz - c.z); if (d > 0.55) { pathSteer(c, ai, sx, sz, 2.4); if (Math.hypot(c.dx, c.dz) > 0.2) c.faceYaw = Math.atan2(c.dx, c.dz); return true; }
     if (!last) return true;   // only a waypoint: the next step heads on
@@ -4258,7 +4258,7 @@ function start(opts = {}) {
   function laneState(cl) { const q = laneQ.get(cl), f = laneFound && laneFound.list.includes(cl); send(cl, { t: 'lane', q: q ? 1 : 0, cls: q ? q.cls : '', n: laneQ.size, found: f ? Math.max(1, Math.ceil(laneFound.until - W.clock)) : 0, ok: q && q.ok ? 1 : 0, inMatch: cl.match ? 1 : 0, running: Match && !Match.over ? 1 : 0, players: Match ? Match.players.size : 0 }); }
   function laneOp(cl, m) {
     const c = W.chars.get(cl.charId);
-    if (m.op === 'queue') { if (cl.match) return; if (!c || !c.alive) return send(cl, { t: 'msg', text: 'You have to be alive to queue.', cls: 'info' }); laneQ.set(cl, { cls: S.CLASSES[m.cls] ? m.cls : (c.prog && c.prog.cls) || 'fighter', ok: false }); }
+    if (m.op === 'queue') { if (cl.match) return; if (!c || !c.alive) return send(cl, { t: 'msg', text: 'You have to be alive to queue.', cls: 'info' }); laneQ.set(cl, { cls: S.CLASSES[m.cls] ? m.cls : (c.prog && c.prog.cls) || 'fighter', race: S.RACES[m.race] ? m.race : '', ok: false }); }
     else if (m.op === 'unqueue') { laneQ.delete(cl); if (laneFound) laneFound.list = laneFound.list.filter(q => q !== cl); }
     else if (m.op === 'accept') { const q = laneQ.get(cl); if (q && laneFound && laneFound.list.includes(cl)) { q.ok = true; if (laneFound.list.every(o => (laneQ.get(o) || {}).ok)) laneFound.until = W.clock; } }
     else if (m.op === 'leave') { if (cl.match) { mobaLeave(cl, 'You left the match. You are back where you were.'); mobaBots(); } }
@@ -4269,9 +4269,29 @@ function start(opts = {}) {
     if (!laneFound) { if (!laneQ.size || (Match && Match.over)) return; const room = 6 - (Match ? Match.players.size : 0); if (room <= 0) return; laneFound = { until: W.clock + 20, list: [...laneQ.keys()].slice(0, room) }; for (const cl of laneFound.list) laneState(cl); return; }
     laneFound.list = laneFound.list.filter(cl => laneQ.has(cl)); if (laneFound.list.length && W.clock < laneFound.until) return;
     const F = laneFound; laneFound = null;
-    for (const cl of F.list) { const q = laneQ.get(cl); laneQ.delete(cl); if (!q.ok) { send(cl, { t: 'msg', text: 'You did not answer in time and are out of the queue.', cls: 'info' }); laneState(cl); continue; } const why = mobaJoin(cl, '', q.cls); if (why) send(cl, { t: 'msg', text: why, cls: 'info' }); laneState(cl); }
+    for (const cl of F.list) { const q = laneQ.get(cl); laneQ.delete(cl); if (!q.ok) { send(cl, { t: 'msg', text: 'You did not answer in time and are out of the queue.', cls: 'info' }); laneState(cl); continue; } const why = mobaJoin(cl, '', q.cls, q.race); if (why) send(cl, { t: 'msg', text: why, cls: 'info' }); laneState(cl); }
     mobaBots();
   }
+  /* the towers shoot by themselves: every second or so a bolt at the nearest enemy within reach, soldiers and bots before players */
+  function stepTurrets(dt) {
+    const M = Match; if (!M || M.over) return; const mins = (W.clock - M.t0) / 60;
+    for (const T of M.turrets) { const st = W.structs.get(T.st); if (!st || !st.built) continue; T.cd -= dt; if (T.cd > 0) continue; T.cd = 0.25;
+      let best = null, bs = 1e9; for (const t of charsNear(st.x, st.z, 24)) { if (!t.alive || t.state === 'dead' || !t.side || t.side === 'N' || t.side === T.g.side || hidden(t)) continue; const d = Math.hypot(t.x - st.x, t.z - st.z); if (d > 24) continue; const sc = d + (t.kind === 'player' ? 100 : 0); if (sc < bs) { bs = sc; best = t; } }
+      if (!best) continue; const g = T.g; g.yaw = g.faceYaw = Math.atan2(best.x - g.x, best.z - g.z); g.aimX = best.x; g.aimZ = best.z; g.aimY = best.y + 1.0; g.aimId = best.id;
+      fireProj(g, 'bolt', 52, 24 * (1 + 0.03 * mins), 0.008); T.cd = 1.5; ev({ k: 'tshot', i: T.i, x: r2(best.x), z: r2(best.z) }); }
+  }
+  /* barrels stand about the field: break one open (a blow or a shot) for what is in it. A new one is rolled out a minute and a half later. */
+  function mobaBarrel(st, by) {
+    const M = Match, cl = by && by.kind === 'player' && by.client; if (!M || !cl || !cl.match) return; const B = M.barrels.find(b => b.id === st.id); if (!B) return;
+    W.structs.delete(st.id); gridRemovePt(st); ev({ k: 'sgone', id: st.id }); ev({ k: 'thud', x: r2(st.x), z: r2(st.z) }); B.id = 0; B.at = W.clock + 90;
+    const r = Math.random(), bow = by.w && by.w.ranged === 'xbow' ? 'bolt_feather' : 'arrow_feather';
+    if (r < 0.35) { const g = randi(15, 35); mobaGain(cl, g, 0); by.msg(`The barrel held ${g} gold.`, 'good', 'brl'); }
+    else if (r < 0.6) { const n = randi(1, 2); giveOrDrop(by, 'bandage', n); by.msg(`The barrel held ${n} bandage${n > 1 ? 's' : ''}.`, 'good', 'brl'); }
+    else if (r < 0.8) { giveOrDrop(by, 'bread', 1); by.msg('The barrel held a loaf of bread.', 'good', 'brl'); }
+    else { giveOrDrop(by, bow, 12); by.msg(`The barrel held twelve ${bow === 'bolt_feather' ? 'bolts' : 'arrows'}.`, 'good', 'brl'); }
+    by.youDirty = true;
+  }
+  function stepBarrels() { const M = Match; for (const B of M.barrels) { if (B.id || W.clock < B.at) continue; const st = addStruct({ type: 'stick_barrel', x: B.x, z: B.z, built: true, owner: '', y: S.terrainH(B.x, B.z) }); st.moba = 'N'; st.barrel = true; B.id = st.id; M.structs.push(st.id); ev({ k: 'struct', s: structOut(st) }); } }
   function mobaEnd() {
     const M = Match; if (!M) return; const mins = (W.clock - M.t0) / 60;
     for (const cl of mobaClients()) { const m = cl.match, win = !!M.winner && m.side === M.winner, res = { t: 'lane', result: 1, win: win ? 1 : 0, drawn: M.winner ? 0 : 1, k: m.kills, d: m.deaths, lvl: m.prog.lvl, mins: Math.round(mins), gold: 0, xp: 0 };
@@ -4288,7 +4308,7 @@ function start(opts = {}) {
     M.mobs = M.mobs.filter(id => { const m = W.chars.get(id); if (m && !m.alive && W.clock - (m.deadAt || (m.deadAt = W.clock)) > 12) { removeChar(m); return false; } return !!m; });
     stepBots();
     if (!M.over && W.clock >= M.waveAt && M.players.size) { M.waveAt = W.clock + 30; mobaWave('A'); mobaWave('B'); }
-    stepCamps(); M.chars = M.chars.filter(id => { const a = W.chars.get(id); if (a && a.camp && !a.alive && W.clock - (a.deadAt || (a.deadAt = W.clock)) > 12) { removeChar(a); return false; } return !!a; });
+    stepCamps(); stepBarrels(); M.chars = M.chars.filter(id => { const a = W.chars.get(id); if (a && a.camp && !a.alive && W.clock - (a.deadAt || (a.deadAt = W.clock)) > 12) { removeChar(a); return false; } return !!a; });
     for (const id of M.chars) { const a = W.chars.get(id); if (a && a.laneShop) { a.hp = a.maxHp; continue; } if (a && a.alive && a.perch) { a.y = a.gy = a.perch; a.vy = 0; } }
     if (!M.over) for (const side of ['A', 'B']) { const core = W.structs.get(M.core[side]); if (!core || !core.built) { M.over = W.clock; M.winner = side === 'A' ? 'B' : 'A'; mobaSay(`The keep of ${mobaName(side)} has fallen. ${mobaName(M.winner)} wins!`, 'good'); break; } }
     if (M.over && W.clock - M.over > 12) return mobaEnd();
@@ -4421,7 +4441,7 @@ function start(opts = {}) {
     spend(); after(); return true;
   }
   function useAbility(c, slot) {
-    const id = S.abilSlots(c.prog)[slot], A0 = id && S.ABIL[id]; if (!A0 || !c.alive) return; const A = c.prog.moba ? S.mobaRanked(id, c.prog.moba.rank[id] || 1) : A0;
+    const id = S.abilSlots(c.prog)[slot], A0 = id && S.ABIL[id]; if (!A0 || !c.alive) return; const A = c.prog.moba && slot < 5 ? S.mobaRanked(id, c.prog.moba.rank[id] || 1) : A0;
     if (id === 'wolf' && c.wolf) { c.fx = (c.fx || []).filter(f => f.id !== 'wolf'); setWolf(c, false); recalc(c); return; } // press again to change back
     const left = ((c.acd || {})[id] || 0) - W.clock; if (left > 0) return c.msg(`${A.name} is ready in ${Math.ceil(left)} s.`, 'info', 'abil');
     if (A.night && !isNight()) return c.msg(`${A.name} only works at night.`, 'info', 'abil');
@@ -4746,7 +4766,7 @@ function start(opts = {}) {
     if (m.t === 'lvl') { const c = W.chars.get(cl.charId); if (c && c.alive) lvlOp(c, m); return; }
     if (m.t === 'lane') { if (cl.joined) laneOp(cl, m); return; }
     if (m.t === 'mspend') { if (cl.match) mobaSpend(cl, m.i | 0); return; }
-    if (m.t === 'abil') { const c = W.chars.get(cl.charId); if (c && c.prog && [0, 1, 2, 3, 4].includes(m.slot)) useAbility(c, m.slot); return; }
+    if (m.t === 'abil') { const c = W.chars.get(cl.charId); if (c && c.prog && [0, 1, 2, 3, 4, 5, 6].includes(m.slot) && (m.slot < 5 || c.moba)) useAbility(c, m.slot); return; }
     if (m.t === 'in') {
       const I = c.inp; if (Number.isFinite(m.seq) && m.seq <= I.seq && I.seq - m.seq < 60) return; I.mx = clamp(+m.mx || 0, -1, 1); I.mz = clamp(+m.mz || 0, -1, 1); I.run = !!m.run; I.dv = m.dv > 0 ? 1 : m.dv < 0 ? -1 : 0; if (Number.isFinite(m.yaw)) I.yaw = m.yaw;
       I.blk = !!m.blk; I.bdir = DIRS.includes(m.bdir) ? m.bdir : I.bdir; if (Number.isFinite(m.seq)) I.seq = m.seq; I.fw = m.fw > 0 ? 1 : m.fw < 0 ? -1 : 0; I.steer = Number.isFinite(m.steer) ? m.steer : null;
@@ -5105,6 +5125,7 @@ function start(opts = {}) {
     if (tickN % 15 === 3) for (const it of [...W.items.values()]) if (it.type === 'bag' && W.clock - (it.born || 0) >= (it.life || BAG_LIFE)) removeItem(it);
     W.fear = W.fear.filter(f => W.clock - f.t < 1.5);
     pmark('misc2'); if (tickN % SNAP_EVERY === 0) snapshot(); pmark('snap');
+    if (Match) stepTurrets(dt);
     saveT += dt; if (saveT > 60) { saveT = 0; saveBegin(); } saveStep(); pmark('save'); const tt = now_() - t0; PROF.n++; PROF.sum.total = (PROF.sum.total || 0) + tt; PROF.max.total = Math.max(PROF.max.total || 0, tt); if (tt > 33) PROF.slow = (PROF.slow || 0) + 1; if (tt > 20) { (PROF.spikes || (PROF.spikes = [])).push({ at: +W.clock.toFixed(1), ms: +tt.toFixed(1), ...PROF.cur }); if (PROF.spikes.length > 30) PROF.spikes.shift(); } PROF.cur = null;
     timeT += dt; if (timeT > 15) { timeT = 0; sendTime(); }
   }
@@ -5170,7 +5191,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); running = false; clearTimeout(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { try { gcObs && gcObs.disconnect(); loopMon && loopMon.disable(); } catch (e) { } running = false; clearTimeout(loop); for (const cl of clients) { try { stashProfile(cl); if (cl.joined && !cl.match) saveCompanions(cl.name); } catch (e) { } } save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { tick, towerRuin, laneOp, mobaBots, shopOp, mobaGain, mobaSpend, mobaWave, useAbility, damageTower, die, command, mobaJoin, mobaLeave, mobaEnd, match: () => Match, storeOp, plotUse, hwPickJob, hwFind, hwMembers, hwInv, hurt, stepWildlife, sleepIn, wake, shipFurniture, wallCross, hostileTo, TOWN, castSkill, stepWardens, hwRaidStep, findPath, losClear, navBuild, NAV, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
+  return { stop, port, world: W, save, _debug: { tick, mobaBarrel, towerRuin, laneOp, mobaBots, shopOp, mobaGain, mobaSpend, mobaWave, useAbility, damageTower, die, command, mobaJoin, mobaLeave, mobaEnd, match: () => Match, storeOp, plotUse, hwPickJob, hwFind, hwMembers, hwInv, hurt, stepWildlife, sleepIn, wake, shipFurniture, wallCross, hostileTo, TOWN, castSkill, stepWardens, hwRaidStep, findPath, losClear, navBuild, NAV, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 
 module.exports = { start, VERSION };

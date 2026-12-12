@@ -416,7 +416,7 @@ body.building #prompt{bottom:178px}body.building #hotbar,body.building #abilbar,
 <script src="../shared/shared.js"></script>
 <script src="sfx.js"></script>
 <script>
-var APP_VERSION = "0.99.28";
+var APP_VERSION = "0.99.29";
 'use strict';
 /* ================= CORE ================= */
 /* ---------- colour ----------
@@ -4642,6 +4642,7 @@ function onEvent(e) {
     case 'up': { const t = Net.chars.get(e.t); if (t && t.c.state === 'ragdoll') { t.c.downed = false; t.c.getUp(); } break; }
     case 'die': { const t = Net.chars.get(e.t); if (!t) { const L0 = Net.looks.get(e.t); if (L0) L0.st = 'dead'; break; } const c = t.c; if (c.beast) { if (e.dx || e.dz) c.applyImpulse(new V3(e.dx || 0, 0, e.dz || 0), 6); c.die(); beastCry(c); Blood.burst(c.joints.pelvis, new V3(e.dx, 0.5, e.dz), 40, 2); break; } if (c.state === 'getup') { c.state = 'active'; c.gu = null; } c.die(null, new V3(e.dx * e.f, 1.5, e.dz * e.f), 'torso'); break; }
     case 'heal': { const t = Net.chars.get(e.id); if (!t) break; const c = t.c; if (e.from || e.band) { if (!e.band) SFX.heal(c.joints.pelvis); for (let i = 0; i < (e.band ? 10 : 22); i++) FXS.spawn(c.joints.pelvis, rand(-0.6, 0.6), rand(0.6, 2.4), rand(-0.6, 0.6), e.band ? 0xf0e8d0 : 0x80ffb0, rand(0.35, 0.7), -1); const a = e.from && Net.chars.get(e.from); if (a && a !== t) { const A = a.c.joints.haR, B = c.joints.sternum; for (let i = 0; i < 16; i++) { const q = new V3().lerpVectors(A, B, i / 16); FXS.spawn(q, rand(-0.3, 0.3), rand(0.2, 1), rand(-0.3, 0.3), 0x80ffb0, rand(0.25, 0.45), -1); } } break; } c.missing.clear(); c.stumps = []; c.downed = false; c.rebuild(); if (c.state === 'ragdoll') c.getUp(); for (let i = 0; i < 24; i++) FXS.spawn(c.joints.pelvis, rand(-1, 1), rand(0.5, 3), rand(-1, 1), 0x80ffc0, rand(0.4, 0.9)); break; }
+    case 'tshot': Lane.shot(e); break;
     case 'tp': { if (e.id === Net.myId) { Net.hist = []; Net.climb = null; Net.roll = null; } break; }
     case 'splash': { splashAt(e.x, e.z, !!e.big); break; }
     case 'cannon': { const p = new V3(e.x, e.y, e.z); for (let i = 0; i < 26; i++) FXS.spawn(p, rand(-1.5, 1.5), rand(0.5, 3), rand(-1.5, 1.5), i < 6 ? 0xffc060 : 0x9a9690, rand(0.5, 1.1), 7); SFX.thud(p, true); SFX.noise({ dur: 0.9, f: 260, f2: 60, q: 0.7, v: 0.6, type: 'lowpass', pos: p, a: 0.005 }); break; }
@@ -6460,7 +6461,7 @@ const Hotbar = {
     const y = Net.you; if (!y) return; this.autoAdd();
     const st = this.slots.map(id => id ? id + ':' + this.count(id) + ':' + (Object.values(y.equip).includes(id) ? 1 : 0) : '-').join('|'); if (st === this.key && !force) return; this.key = st;
     document.querySelectorAll('#hotbar .hb').forEach((el, i) => {
-      const id = this.slots[i]; let h = `<span class="k">${i + 1}</span>`; el.className = 'hb';
+      const id = this.slots[i]; let h = `<span class="k">${typeof Lane !== 'undefined' && Lane.side ? '67890-= '[i].trim() : i + 1}</span>`; el.className = 'hb';
       if (id) { const n = this.count(id), eq = Object.values(y.equip).includes(id); h = `<img src="${icon(id)}" alt="">` + h + (n > 1 || (n === 1 && !ITEMS[id].slot) ? `<span class="n">${n}</span>` : ''); if (eq) el.classList.add('eq'); else if (!n) el.classList.add('none'); el.title = ITEMS[id].name; } else el.title = 'Drag an item here';
       el.innerHTML = h;
     });
@@ -7182,11 +7183,12 @@ addEventListener('keydown', e => {
     case 'KeyM': Social.toggleMap(); break;
     case 'KeyK': Level.toggle(); break;
     case 'KeyO': Lane.toggle(); break;
-    case 'KeyZ': Abil.use(0); break; case 'KeyX': Abil.use(1); break; case 'KeyT': Abil.use(2); break; case 'KeyY': Abil.use(3); break; case 'KeyU': Abil.use(4); break;
+    case 'KeyZ': Abil.use(Lane.side ? 5 : 0); break; case 'KeyX': Abil.use(Lane.side ? 6 : 1); break; case 'KeyT': if (!Lane.side) Abil.use(2); break; case 'KeyY': if (!Lane.side) Abil.use(3); break; case 'KeyU': if (!Lane.side) Abil.use(4); break;   // in the lane Z and X are the race's two abilities
     case 'KeyJ': Galaxy.toggle(true); break;
     case 'KeyR': if (y && y.dead) { if (!Lane.backAt) send({ t: 'respawn' }); } else if (Build.type) Build.turn(); else Net.rHold = 0.0001; break;
     case 'ControlLeft': case 'ControlRight': { const t = performance.now(); if (t - (Net.ctrlT || 0) < 300) { tryRoll(); Net.ctrlT = 0; } else Net.ctrlT = t; break; }
-    case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': case 'Digit5': case 'Digit6': case 'Digit7': case 'Digit8': Hotbar.use(+e.code.slice(5) - 1); break;
+    case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': case 'Digit5': case 'Digit6': case 'Digit7': case 'Digit8': case 'Digit9': case 'Digit0': { const n = +e.code.slice(5) || 10; if (Lane.side) { if (n <= 5) Abil.use(n - 1); else Hotbar.use(n - 6); } else if (n <= 8) Hotbar.use(n - 1); break; }   // in the lane: abilities on 1 to 5, the first five hotbar slots on 6 to 0
+    case 'Minus': if (Lane.side) Hotbar.use(5); break; case 'Equal': if (Lane.side) Hotbar.use(6); break;
     case 'KeyF': if (Build.type && Build.flipSide()) break; if (!G.invOpen && !e.repeat) { if (Social.menuFor) Social.closeMenu(); else if (UI.storeId) UI.closeStore(); else if (!Social.fDown()) UI.interactKey(); } break;
     case 'KeyE': if (!G.invOpen && !e.repeat) UI.gatherKey(); break;
     case 'Space': e.preventDefault(); if (!G.invOpen) tryJump(); break;
@@ -7683,7 +7685,7 @@ const Abil = {
   onYou(m) { this.blood = m.blood || 0; this.slots = m.ab || [null, null, null, null, null]; this.at = performance.now() / 1000; this.night = !!m.night; this.render(true); },
   use(i) { if (!Net.you || Net.you.dead || G.invOpen) return; send({ t: 'abil', slot: i }); },
   render(full) {
-    const bar = $('abilbar'); if (!Net.you) return; bar.classList.remove('hidden'); const keys = ['ab1', 'ab2', 'ab3', 'ab4', 'ab5'].map(k => Keys.label(k)), ORD = [2, 5, 6, 3, 4], el = performance.now() / 1000 - this.at, p = Level.p, open = p ? SH.starState({ lvl: p.lvl, race: p.race, stars: p.stars || [], sfree: p.sfree || 0 }).slots : 1, cls = p && (p.stars || []).filter(id => SH.GALAXY.stars[id] && SH.GALAXY.stars[id].kind === 'class').map(id => SH.GALAXY.stars[id]);
+    const bar = $('abilbar'); if (!Net.you) return; if (typeof Lane !== 'undefined' && Lane.side) { bar.classList.add('hidden'); return; }   /* in the lane the match draws its own bar */ bar.classList.remove('hidden'); const keys = ['ab1', 'ab2', 'ab3', 'ab4', 'ab5'].map(k => Keys.label(k)), ORD = [2, 5, 6, 3, 4], el = performance.now() / 1000 - this.at, p = Level.p, open = p ? SH.starState({ lvl: p.lvl, race: p.race, stars: p.stars || [], sfree: p.sfree || 0 }).slots : 1, cls = p && (p.stars || []).filter(id => SH.GALAXY.stars[id] && SH.GALAXY.stars[id].kind === 'class').map(id => SH.GALAXY.stars[id]);
     if (full || bar.children.length !== 6 || bar.dataset.kv !== String(Keys.ver)) (bar.dataset.kv = String(Keys.ver)), bar.innerHTML = `<div class="ab clsb" style="order:1;${cls && cls.length ? 'border-color:' + SH.GALAXY.col[cls[0].arm] : ''}" title="${cls && cls.length ? escH(cls.map(c => c.name).join(' / ')) + ': your class. Open the galaxy (J) to grow it.' : 'No class yet: open the galaxy (J) and take a class star.'}"><span><span style="font-size:18px">${cls && cls.length ? Galaxy.ARM_ICO[cls[0].arm] : '?'}</span><br>${cls && cls.length ? escH(cls[0].name) : 'Class'}</span></div>` + this.slots.map((s, i) => { const lock = (i === 3 && open < 2) || (i === 4 && open < 3); if (!s) return `<div class="ab empty" style="order:${ORD[i]};${lock ? 'display:none' : ''}" title="${i === 0 || i > 2 ? 'Empty skill slot: open the galaxy (J), take a skill star and put it here' : 'No ability'}"><kbd>${keys[i]}</kbd></div>`; const A = SH.ABIL[s[0]]; return `<div class="ab" data-i="${i}" style="order:${ORD[i]}" title="${escH(A.name + ': ' + A.desc + ' Cooldown ' + A.cd + ' s.')}"><kbd>${keys[i]}</kbd><span><span style="font-size:17px">${ABIL_ICON[s[0]] || A.ico || '•'}</span><br>${escH(A.name)}</span><div class="cdv"></div><span class="cdt"></span>${s[0] === 'consume' && this.blood ? `<span style="position:absolute;right:2px;top:1px;font:700 10px system-ui;color:#ff6a5a">×${this.blood}</span>` : ''}</div>`; }).join('');
     this.slots.forEach((s, i) => { if (!s) return; const d = bar.children[i + 1]; const A = SH.ABIL[s[0]], left = Math.max(0, s[1] - el); d.classList.toggle('night', !!A.night && !this.night); const cv = d.querySelector('.cdv'); cv.style.height = (left > 0 ? left / A.cd * 100 : 0) + '%'; cv.style.top = 'auto'; d.querySelector('.cdt').textContent = left > 0 ? Math.ceil(left) : ''; });
   },
@@ -7980,8 +7982,61 @@ const Lane = {
     /* a ring on the ground round each tower at the reach of its archers (24 m), laid over the lie of the land. Enemy towers show red, and brighter once you are inside; your own show faint blue. */
     this.rings = M.towers.map(tw => { const N = 120, R = 24, pos = [], idx = []; for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2; for (const r of [R - 0.15, R + 0.15]) { const x = tw.x + Math.cos(a) * r, z = tw.z + Math.sin(a) * r; pos.push(x, SH.terrainH(x, z) + 0.09, z); } if (i < N) { const b = i * 2; idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); } }
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xff5040, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide })); m.renderOrder = 2; m.frustumCulled = false; g.add(m); return { tw, m }; });
+    /* ---- the built things: castle walls and keeps, turret towers, braziers, banners, the pond, flowers ---- */
+    const L = (c, o) => { const m = new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.93 }, o || {})); m.userData.grain = 1.5; return m; }, stone = L(0x8f8b82), stone2 = L(0x77736b), stone3 = L(0xa29d92), wood = L(0x6b4a2c), iron = L(0x34343a), roofA = L(0x355fb8), roofB = L(0xb03a32), clothA = L(0x3f6fd0, { side: THREE.DoubleSide }), clothB = L(0xc8433a, { side: THREE.DoubleSide });
+    const flameM = new THREE.MeshBasicMaterial({ color: 0xffa040 }), flameC = new THREE.MeshBasicMaterial({ color: 0xffe070 }), col = sd => sd === 'A' ? [roofA, clothA, 0x6aa0ff] : [roofB, clothB, 0xff6a5a];
+    const S0 = new THREE.Group(); g.add(S0);   // everything static: merged afterwards
+    const box = (P, w, h, d, x, y, z, m, ry) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y + h / 2, z); if (ry) o.rotation.y = ry; o.castShadow = true; o.receiveShadow = true; P.add(o); return o; };
+    const cyl = (P, r0, r1, h, x, y, z, m, seg) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, seg || 10), m); o.position.set(x, y + h / 2, z); o.castShadow = true; o.receiveShadow = true; P.add(o); return o; };
+    const cone = (P, r, h, x, y, z, m, seg) => { const o = new THREE.Mesh(new THREE.ConeGeometry(r, h, seg || 4), m); o.position.set(x, y + h / 2, z); if ((seg || 4) === 4) o.rotation.y = Math.PI / 4; o.castShadow = true; P.add(o); return o; };
+    this.flames = []; const brazier = (x, z, h) => { const y = SH.terrainH(x, z); cyl(S0, 0.16, 0.24, h, x, y, z, stone2, 6); cyl(S0, 0.5, 0.26, 0.38, x, y + h, z, iron, 8); const f = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.85, 6), flameM); f.position.set(x, y + h + 0.72, z); g.add(f); const f2 = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.5, 5), flameC); f2.position.set(x, y + h + 0.6, z); g.add(f2); this.flames.push(f, f2); };
+    this.flags = []; const flag = (x, y, z, w, h, m, ry) => { const geo = new THREE.PlaneGeometry(w, h, 6, 1); geo.translate(w / 2, 0, 0); const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.y = ry || 0; o.castShadow = true; g.add(o); this.flags.push(o); return o; };
+    const crenel = (P, x0, x1, z0, z1, y, m) => { const alongX = x1 - x0 > z1 - z0, n = Math.max(2, Math.round((alongX ? x1 - x0 : z1 - z0) / 1.5)); for (let k = 0; k < n; k++) { const f = (k + 0.5) / n; box(P, alongX ? 0.8 : x1 - x0, 0.7, alongX ? z1 - z0 : 0.8, alongX ? x0 + (x1 - x0) * f : (x0 + x1) / 2, y, alongX ? (z0 + z1) / 2 : z0 + (z1 - z0) * f, m); } };
+    /* castles: a curtain wall across the lane with a gatehouse, and the keep behind it */
+    this.keeps = [];
+    for (const sd of ['A', 'B']) { const C = M.castle[sd], dir = sd === 'A' ? 1 : -1, wx = C.x + dir * M.gateD, [roofM, clothM, glow] = col(sd), y = M.y;
+      for (const sg of [-1, 1]) { const z0 = sg < 0 ? -10.8 : M.gateW, z1 = sg < 0 ? -M.gateW : 10.8; box(S0, 2.0, 5.0, z1 - z0, wx, y, (z0 + z1) / 2, stone); box(S0, 2.5, 0.35, z1 - z0, wx, y + 5.0, (z0 + z1) / 2, stone2); crenel(S0, wx - 1.25, wx - 0.75, z0, z1, y + 5.35, stone3); crenel(S0, wx + 0.75, wx + 1.25, z0, z1, y + 5.35, stone3);
+        const tz = sg * (M.gateW + 1.5); box(S0, 3.4, 7.6, 3.0, wx, y, tz, stone3); box(S0, 3.9, 0.4, 3.5, wx, y + 7.6, tz, stone2); crenel(S0, wx - 1.95, wx + 1.95, tz - 1.75, tz - 1.25, y + 8.0, stone); crenel(S0, wx - 1.95, wx + 1.95, tz + 1.25, tz + 1.75, y + 8.0, stone); cone(S0, 2.3, 2.6, wx, y + 8.0, tz, roofM);
+        box(S0, 0.5, 1.4, 0.5, wx + dir * 1.72, y + 3.6, tz, stone2); flag(wx + dir * 1.76, y + 6.0, tz - 0.55, 1.1, 2.6, clothM, Math.PI / 2).userData.hang = 1;
+        brazier(wx + dir * 3.0, sg * (M.gateW + 2.2), 1.3); box(S0, 1.2, 4.2, 1.2, wx, y, sg * 10.2, stone2); }
+      box(S0, 2.2, 1.1, M.gateW * 2 + 0.2, wx, y + 3.9, 0, stone2); box(S0, 2.6, 0.5, M.gateW * 2 + 0.8, wx, y + 5.0, 0, stone3);
+      /* the keep stands where the server's keep is; its own model is hidden while it stands */
+      const K = new THREE.Group(), kx = C.x - dir * 1.0; K.position.set(kx, y, 0); box(K, 4.6, 0.9, 4.6, 0, 0, 0, stone2); box(K, 3.2, 9.4, 3.2, 0, 0.9, 0, stone); box(K, 3.5, 0.5, 3.5, 0, 4.6, 0, stone2); box(K, 4.0, 1.0, 4.0, 0, 10.3, 0, stone3);
+      for (const [cx, cz] of [[-1.7, -1.7], [1.7, -1.7], [-1.7, 1.7], [1.7, 1.7], [0, -1.7], [0, 1.7], [-1.7, 0], [1.7, 0]]) box(K, 0.7, 0.8, 0.7, cx, 11.3, cz, stone); cone(K, 2.1, 3.4, 0, 11.3, 0, roofM); box(K, 1.0, 2.0, 0.2, dir * 1.65, 0.9, 0, wood, Math.PI / 2);
+      for (const s2 of [-1, 1]) box(K, 0.5, 2.2, 0.16, s2 * 0.0 + 0, 6.2, s2 * 1.62, iron); const orb = new THREE.Mesh(new THREE.SphereGeometry(0.55, 14, 10), new THREE.MeshBasicMaterial({ color: glow })); orb.position.set(0, 15.2, 0); K.add(orb);
+      g.add(K); this.keeps.push({ sd, x: kx, z: 0, K, orb }); flag(kx, y + 13.6, 0.0, 1.8, 1.1, clothM, 0);
+      for (const [bx, bz] of [[C.x - dir * 6.5, 7.5], [C.x - dir * 6.5, -7.5]]) brazier(bx, bz, 1.2); }
+    /* turret towers: round stone, a ring of merlons, and a bolt-launcher on top that turns to its mark */
+    this.turrets = M.towers.map(tw => { const T = new THREE.Group(), [roofM, clothM] = col(tw.side), y = M.y; T.position.set(tw.x, y, tw.z);
+      cyl(T, 1.5, 1.75, 6.4, 0, 0, 0, stone, 12); cyl(T, 1.9, 1.9, 0.3, 0, 0, 0, stone2, 12); cyl(T, 1.56, 1.56, 0.35, 0, 4.9, 0, roofM, 12); cyl(T, 2.0, 1.6, 0.6, 0, 6.4, 0, stone2, 12);
+      for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283; box(T, 0.7, 0.7, 0.45, Math.cos(a) * 1.8, 7.0, Math.sin(a) * 1.8, stone3, -a + Math.PI / 2); } box(T, 0.9, 1.9, 0.16, 0, 0.3, (tw.z > 0 ? -1 : 1) * 1.66, wood);
+      const head = new THREE.Group(); head.position.set(0, 7.0, 0); cyl(head, 0.5, 0.62, 0.5, 0, 0, 0, iron, 8); box(head, 0.3, 0.3, 2.6, 0, 0.55, 0.3, wood); box(head, 2.3, 0.14, 0.2, 0, 0.72, 1.25, wood); box(head, 0.1, 0.1, 1.5, 0, 0.9, 0.7, iron); for (const s2 of [-1, 1]) box(head, 0.06, 0.06, 1.25, s2 * 0.6, 0.72, 0.68, iron, s2 * 0.52); T.add(head);
+      g.add(T); flag(tw.x, y + 9.1, tw.z, 1.3, 0.8, clothM, 0); cyl(S0, 0.05, 0.05, 2.6, tw.x, y + 7.0, tw.z, wood, 5); return { tw, T, head, yaw: tw.side === 'A' ? Math.PI / 2 : -Math.PI / 2, want: tw.side === 'A' ? Math.PI / 2 : -Math.PI / 2, kick: 0 }; });
+    /* braziers at the openings and the pit; banner poles down the lane, each side's colours on its own half */
+    for (const gx of M.gaps) for (const sg of [-1, 1]) for (const dx of [-6.3, 6.3]) brazier(gx + dx, sg * 9.4, 1.5);
+    for (const px of [M.x0 + 229.5, M.x0 + 250.5]) { const y = SH.terrainH(px, -29.5); box(S0, 1.3, 5.2, 1.3, px, y, -29.5, stone2); box(S0, 1.7, 0.5, 1.7, px, y + 5.2, -29.5, stone3); const f = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.1, 6), flameM); f.position.set(px, y + 6.3, -29.5); g.add(f); this.flames.push(f); }
+    for (let u = 70; u <= M.len - 70; u += 34) { if (Math.abs(u - 240) < 12 || M.towers.some(tw => Math.abs(tw.x - M.x0 - u) < 9)) continue; for (const sg of [-1, 1]) { const x = M.x0 + u, z = sg * 9.5, y = SH.terrainH(x, z); cyl(S0, 0.07, 0.09, 4.4, x, y, z, wood, 5); flag(x, y + 3.7, z, 1.25, 0.85, u < M.len / 2 ? clothA : clothB, sg > 0 ? Math.PI : 0); } }
+    /* the pond in the northern glade */
+    { const w = new THREE.Mesh(new THREE.CircleGeometry(7.4, 40), new THREE.MeshStandardMaterial({ color: 0x3f86a8, transparent: true, opacity: 0.78, roughness: 0.12, metalness: 0.15 })); w.rotation.x = -Math.PI / 2; w.position.set(M.glade.x, M.y - 0.38, M.glade.z); g.add(w); this.pond = w;
+      const pad = L(0x3f8a45, { side: THREE.DoubleSide }), R2 = SH.rng(4411); for (let k = 0; k < 16; k++) { const a = R2() * 6.283, r = 1 + R2() * 4.6, o = new THREE.Mesh(new THREE.CircleGeometry(0.22 + R2() * 0.22, 9, 0.5, 5.6), pad); o.rotation.x = -Math.PI / 2; o.rotation.z = R2() * 6.3; o.position.set(M.glade.x + Math.cos(a) * r, M.y - 0.36, M.glade.z + Math.sin(a) * r); S0.add(o); } }
+    /* flowers: drifts of colour through the glades and along the verges */
+    { const cols = [0xffffff, 0xffe066, 0xff9ac0, 0xb48cff, 0x7ab8ff, 0xff7a5a], N = 2600, im = new THREE.InstancedMesh(new THREE.ConeGeometry(0.075, 0.11, 5), new THREE.MeshBasicMaterial(), N), R3 = SH.rng(90210), m4 = new THREE.Matrix4(), cc = new THREE.Color(); let c = 0;
+      for (let k = 0; k < N * 6 && c < N; k++) { const x = M.x0 + 5 + R3() * (M.len - 10), z = (R3() * 2 - 1) * (M.half - 4), patch = SH.fbm(x / 9, z / 9, 313, 2); if (patch < 0.52 || SH.mobaDirt(x, z) > 0.2 || SH.mobaRock(x, z) > 0.1 || SH.mobaWallAt(x, z, 0.6)) continue;
+        m4.makeTranslation(x, SH.terrainH(x, z) + 0.2 + R3() * 0.16, z); im.setMatrixAt(c, m4); im.setColorAt(c, cc.setHex(cols[Math.floor(SH.fbm(x / 14, z / 14, 77, 1) * 5.99 + R3() * 1.4) % cols.length])); c++; }
+      im.count = c; im.frustumCulled = false; g.add(im); }
+    if (typeof foldObj === 'function') foldObj(S0, null);
     scene.add(g); this.g = g; this.cols = [];
   },
+  /* flames flicker, banners stir, launchers turn and kick; and the watchtower models the server stands in for each tower and keep are hidden while they stand (their ruins show when they fall) */
+  live(dt) {
+    if (!this.turrets) return; const t = performance.now() / 1000, st = (x, z) => { for (const s of Structs.map.values()) if (s.type === 'claim_tower' && Math.abs(s.x - x) < 1.2 && Math.abs(s.z - z) < 1.2) return s; return null; };
+    this.flames.forEach((f, i) => { const k = 0.85 + 0.25 * Math.sin(t * 11 + i * 1.7) + 0.1 * Math.sin(t * 23 + i); f.scale.set(1, k, 1); });
+    this.flags.forEach((o, i) => { if (o.userData.hang) { o.rotation.x = 0; o.rotation.z = -Math.PI / 2 + 0.06 * Math.sin(t * 1.6 + i); } else o.rotation.y += (Math.sin(t * 0.7 + i) * 0.5 + (o.userData.base != null ? o.userData.base : (o.userData.base = o.rotation.y)) - o.rotation.y) * 0.05; });
+    if ((this.lvT = (this.lvT || 0) + 1) % 20 === 1) { for (const q of this.turrets) { const s = st(q.tw.x, q.tw.z); q.up = !!(s && s.built); q.T.visible = q.up; if (s && s.obj) s.obj.visible = !q.up; } for (const k of this.keeps) { const s = st(k.x, k.z); k.up = !!(s && s.built); k.K.visible = k.up; if (s && s.obj) s.obj.visible = !k.up; } }
+    for (const q of this.turrets) { let d = q.want - q.yaw; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; q.yaw += d * Math.min(1, dt * 12); q.kick = Math.max(0, q.kick - dt * 3); q.head.rotation.y = q.yaw; q.head.position.z = -Math.cos(q.yaw) * q.kick * 0.35; q.head.position.x = -Math.sin(q.yaw) * q.kick * 0.35; }
+    for (const k of this.keeps) k.orb.scale.setScalar(1 + 0.12 * Math.sin(t * 2.4));
+  },
+  shot(e) { const q = this.turrets && this.turrets[e.i]; if (!q) return; q.want = Math.atan2(e.x - q.tw.x, e.z - q.tw.z); q.yaw = q.want; q.kick = 1; if (typeof SFX !== 'undefined' && SFX.tone) SFX.tone({ f: 190, f2: 80, dur: 0.16, v: 0.22, type: 'square', pos: new V3(q.tw.x, SH.MOBA.y + 7, q.tw.z) }); },
   /* which rings to show: only towers still standing; and say so when you step into an enemy tower's reach */
   reach(c) {
     if (!this.rings) return; let inside = null;
@@ -7995,24 +8050,30 @@ const Lane = {
   /* each frame: the field is only there while you are, and you cannot walk off it */
   tick() {
     const c = me(), on = this.in(c && c.pos); if (on) { this.ensure(); const M = SH.MOBA, p = c.pos; p.x = clamp(p.x, M.x0 + 2.6, M.x0 + M.len - 2.6); p.z = clamp(p.z, -M.half + 2.6, M.half - 2.6); }
-    if (this.g) { this.g.visible = on; this.solid(on); if (on) this.reach(c); else if (this.warn) this.warn.style.display = 'none'; } if (on && typeof Dungeons !== 'undefined' && Dungeons.dark) Dungeons.dark.visible = false; else if (!on && typeof Dungeons !== 'undefined' && Dungeons.dark) Dungeons.dark.visible = true;
-    if (this.side && (this.uiT = (this.uiT || 0) + 1) % 30 === 0) this.ui();
+    if (this.g) { this.g.visible = on; this.solid(on); if (on) { this.reach(c); this.live(Math.min(0.05, (performance.now() - (this.lt || performance.now())) / 1000)); this.lt = performance.now(); } else if (this.warn) this.warn.style.display = 'none'; } if (on && typeof Dungeons !== 'undefined' && Dungeons.dark) Dungeons.dark.visible = false; else if (!on && typeof Dungeons !== 'undefined' && Dungeons.dark) Dungeons.dark.visible = true;
+    if (this.side && (this.uiT = (this.uiT || 0) + 1) % 8 === 0) this.ui();
     if ((this.dT = (this.dT || 0) + 1) % 30 === 0 && (this.open || !this.btn || (this.q && this.q.found))) this.draw();
     if (this.backAt) { const left = Math.ceil((this.backAt - performance.now()) / 1000), b = $('respawnBtn'); if (left > 0) b.textContent = `BACK AT THE CASTLE IN ${left} s`; else { this.backAt = 0; b.textContent = 'WAKE UP AGAIN (R)'; if (Net.you && Net.you.dead) send({ t: 'respawn' }); } }
   },
   /* the server says we have joined or left a match, or the score has changed */
-  set(m) { const was = this.side; this.side = m.on ? m.side : ''; this.st = m.on ? m : null; this.t0At = performance.now(); if (was !== this.side) { this.backAt = 0; $('respawnBtn').textContent = 'WAKE UP AGAIN (R)'; } this.ui(); },
+  set(m) { const was = this.side; this.side = m.on ? m.side : ''; this.st = m.on ? m : null; this.t0At = performance.now(); if (was !== this.side) { this.backAt = 0; this.barSig = ''; $('respawnBtn').textContent = 'WAKE UP AGAIN (R)'; if (typeof Hotbar !== 'undefined') Hotbar.render(true); if (typeof Abil !== 'undefined') Abil.render(true); } this.ui(); },
   /* the match's own bits of screen: the score in the top right corner, and above the hotbar the abilities a point can be spent on */
   ui() {
     if (!this.hud) { const h = this.hud = document.createElement('div'); h.style.cssText = 'position:fixed;top:92px;right:18px;z-index:20;padding:7px 12px;border-radius:6px;background:rgba(18,16,12,0.82);border:1px solid rgba(232,200,120,0.35);color:#e8e0cc;font:600 13px/1.5 Georgia,serif;text-align:right;pointer-events:none'; document.body.appendChild(h);
-      const u = this.up = document.createElement('div'); u.style.cssText = 'position:fixed;left:50%;bottom:132px;transform:translateX(-50%);z-index:20;display:flex;gap:6px;align-items:stretch'; document.body.appendChild(u);
-      u.addEventListener('mousedown', e => { const b = e.target.closest('[data-i]'); if (b) { e.preventDefault(); e.stopPropagation(); send({ t: 'mspend', i: +b.dataset.i }); } }); }
-    const on = !!this.side, st = this.st, p = typeof Level !== 'undefined' && Level.p, P = on && p && p.moba; this.hud.style.display = on ? 'block' : 'none'; this.up.style.display = P && P.pts > 0 && $('shopPanel').classList.contains('hidden') ? 'flex' : 'none'; if (!on) return;
+      const u = this.up = document.createElement('div'); u.style.cssText = 'position:fixed;left:50%;bottom:118px;transform:translateX(-50%);z-index:20;display:flex;gap:5px;align-items:stretch'; document.body.appendChild(u);
+      u.addEventListener('mousedown', e => { const b = e.target.closest('[data-i]'); if (b) { e.preventDefault(); e.stopPropagation(); if (+b.dataset.i >= 0) send({ t: 'mspend', i: +b.dataset.i }); } }); }
+    const on = !!this.side, st = this.st, p = typeof Level !== 'undefined' && Level.p, P = on && p && p.moba; this.hud.style.display = on ? 'block' : 'none'; this.up.style.display = P && $('shopPanel').classList.contains('hidden') ? 'flex' : 'none'; if (!on) return;
     const t = Math.max(0, st.t0 || 0) + (this.t0At ? (performance.now() - this.t0At) / 1000 : 0), mm = Math.floor(t / 60), ss = String(Math.floor(t % 60)).padStart(2, '0');
     this.hud.innerHTML = `<span style="color:${this.side === 'A' ? '#7ab0ff' : '#ff7a6a'}">Team ${escH(st.name || '')}</span> · ${mm}:${ss}<br><span style="color:#f0d060">${st.gold || 0} gold</span> · ${st.k || 0} kill${st.k === 1 ? '' : 's'} · ${st.d || 0} death${st.d === 1 ? '' : 's'}`;
-    if (!P || P.pts <= 0 || this.up.style.display === 'none') return; const keys = 'ZXTYU';
-    this.up.innerHTML = `<div style="align-self:center;color:#f0d060;font:700 13px Georgia,serif;margin-right:4px;text-shadow:0 1px 2px #000">${P.pts} point${P.pts === 1 ? '' : 's'}:</div>` + P.kit.map((id, i) => { const A = SH.ABIL[id], r = P.rank[id] || 0, need = r < 4 ? SH.mobaGate(i, r) : 0, ok = r < 4 && p.lvl >= need;
-      return `<div data-i="${i}" title="${escH(A.desc || '')}" style="cursor:${ok ? 'pointer' : 'default'};opacity:${ok ? 1 : 0.5};min-width:104px;padding:5px 8px;border-radius:6px;background:rgba(24,20,14,0.9);border:1px solid ${ok ? '#e8c878' : 'rgba(232,200,120,0.25)'};color:#e8e0cc;font:12px/1.35 Georgia,serif;text-align:center"><b>${A.ico || ''} ${escH(A.name)}</b>${i === 4 ? ' ★' : ''}<br><span style="letter-spacing:2px;color:#f0d060">${'●'.repeat(r)}${'○'.repeat(4 - r)}</span><br><span style="color:#b8b0a0">${r >= 4 ? 'full' : ok ? (r ? 'raise' : 'learn') + ' · Ctrl+' + (i + 1) + ' · ' + keys[i] : 'needs level ' + need}</span></div>`; }).join('');
+    if (!P) return;
+    /* the match's ability bar: the five kit abilities on 1 to 5 with their ranks, then the race's two on Z and X. A gold edge means a point can go there (click it, or Ctrl+number). */
+    const race = (SH.RACES[p.race || 'human'] || SH.RACES.human).abil.slice(0, 2), ids = P.kit.concat(race), keys = ['1', '2', '3', '4', '5', 'Z', 'X'], sig = ids.join() + '|' + P.kit.map(id => P.rank[id] || 0).join() + '|' + P.pts + '|' + p.lvl;
+    if (sig !== this.barSig) { this.barSig = sig;
+      this.up.innerHTML = (P.pts > 0 ? `<div style="align-self:center;color:#f0d060;font:700 13px Georgia,serif;margin-right:2px;text-shadow:0 1px 2px #000">${P.pts} point${P.pts === 1 ? '' : 's'}</div>` : '') + ids.map((id, i) => { const A = SH.ABIL[id] || {}, kit = i < 5, r = kit ? P.rank[id] || 0 : 1, need = kit && r < 4 ? SH.mobaGate(i, r) : 0, can = kit && P.pts > 0 && r < 4 && p.lvl >= need, known = r > 0;
+        return `<div data-i="${kit ? i : -1}" title="${escH((A.name || id) + ': ' + (A.desc || ''))}" style="position:relative;overflow:hidden;cursor:${can ? 'pointer' : 'default'};width:${kit ? 78 : 64}px;padding:4px 4px 3px;border-radius:6px;background:rgba(24,20,14,0.92);border:1px solid ${can ? '#f0d060' : known ? 'rgba(232,200,120,0.45)' : 'rgba(232,200,120,0.15)'};color:#e8e0cc;font:11px/1.25 Georgia,serif;text-align:center${i === 5 ? ';margin-left:10px' : ''}">
+          <div class="lcd" style="position:absolute;left:0;right:0;bottom:0;height:0;background:rgba(10,8,6,0.78)"></div><div style="position:relative;opacity:${known ? 1 : 0.42}"><span style="position:absolute;left:0;top:-2px;font:700 11px Georgia,serif;color:#f0dca0">${keys[i]}</span><span style="font-size:19px;line-height:1.1">${A.ico || '◆'}</span><span class="lct" style="position:absolute;right:0;top:-1px;font:700 12px Georgia,serif;color:#fff"></span><br><span style="white-space:nowrap;font-size:10px">${escH((A.name || id).slice(0, 13))}</span><br>${kit ? `<span style="letter-spacing:1px;color:#f0d060;font-size:9px">${'●'.repeat(r)}${'○'.repeat(4 - r)}</span>${i === 4 ? ' <span style="color:#f0d060;font-size:9px">★</span>' : ''}` : '<span style="font-size:9px;color:#9a9282">race</span>'}${kit && !known && !can ? `<br><span style="font-size:9px;color:#b8b0a0">lv ${need}</span>` : can ? '<br><span style="font-size:9px;color:#f0d060">+ Ctrl+' + (i + 1) + '</span>' : ''}</div></div>`; }).join(''); }
+    const el = performance.now() / 1000 - Abil.at, tiles = this.up.querySelectorAll('[data-i]');
+    ids.forEach((id, i) => { const s = Abil.slots[i], d = tiles[i]; if (!d) return; const left = s ? Math.max(0, s[1] - el) : 0, A = i < 5 ? SH.mobaRanked(id, P.rank[id] || 1) : SH.ABIL[id] || {}; d.querySelector('.lcd').style.height = (left > 0 && A.cd ? Math.min(100, left / A.cd * 100) : 0) + '%'; d.querySelector('.lct').textContent = left > 0 ? Math.ceil(left) : ''; });
   },
   died(wait) { this.backAt = performance.now() + wait * 1000; },
   /* ---- the Instances window (O): pick a class, queue, answer the call, leave ---- */
@@ -8021,12 +8082,12 @@ const Lane = {
     if (this.win) return this.win; const w = this.win = document.createElement('div');
     w.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;width:460px;max-width:92vw;padding:16px 18px;border-radius:8px;background:rgba(20,17,12,0.96);border:1px solid rgba(232,200,120,0.5);color:#e8e0cc;font:14px/1.45 Georgia,serif;display:none;box-shadow:0 8px 40px rgba(0,0,0,0.6)'; document.body.appendChild(w);
     w.addEventListener('mousedown', e => { e.stopPropagation(); const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
-      if (a === 'x') return this.toggle(false); if (a === 'cls') { this.cls = b.dataset.c; return this.draw(); } if (a === 'ok') { this.res = null; return this.draw(); }
-      send({ t: 'lane', op: a, cls: this.cls }); });
+      if (a === 'x') return this.toggle(false); if (a === 'cls') { this.cls = b.dataset.c; return this.draw(); } if (a === 'race') { this.race = b.dataset.c; return this.draw(); } if (a === 'ok') { this.res = null; return this.draw(); }
+      send({ t: 'lane', op: a, cls: this.cls, race: this.race }); });
     const b = this.btn = document.createElement('div'); b.textContent = '⚔ Instances (O)'; b.style.cssText = 'position:fixed;left:18px;top:92px;z-index:19;padding:4px 10px;border-radius:5px;background:rgba(18,16,12,0.8);border:1px solid rgba(232,200,120,0.35);color:#e8d8a8;font:600 12px Georgia,serif;cursor:pointer'; b.addEventListener('mousedown', e => { e.stopPropagation(); this.toggle(); }); document.body.appendChild(b);
     return w;
   },
-  toggle(on) { this.panel(); this.open = on == null ? !this.open : on; if (this.open) { if (!this.cls) this.cls = (typeof Level !== 'undefined' && Level.p && !Level.p.moba && Level.p.cls) || 'fighter'; send({ t: 'lane', op: 'state' }); } this.draw(); },
+  toggle(on) { this.panel(); this.open = on == null ? !this.open : on; if (this.open) { if (!this.cls) this.cls = (typeof Level !== 'undefined' && Level.p && !Level.p.moba && Level.p.cls) || 'fighter'; if (!this.race) this.race = (typeof Level !== 'undefined' && Level.p && Level.p.race) || 'human'; send({ t: 'lane', op: 'state' }); } this.draw(); },
   onLane(m) { this.panel(); if (m.result) { this.res = m; this.open = true; this.draw(); return; } const was = this.q; this.q = m; if (m.found && !(was && was.found)) { this.open = true; this.foundAt = performance.now() + m.found * 1000; } if (!m.found) this.foundAt = 0; this.draw(); },
   draw() {
     const w = this.panel(); this.btn.style.display = typeof Net !== 'undefined' && Net.you ? 'block' : 'none'; this.btn.style.borderColor = this.q && (this.q.q || this.q.found) ? '#f0d060' : 'rgba(232,200,120,0.35)'; this.btn.textContent = this.q && this.q.found ? '⚔ Match found!' : this.q && this.q.q ? '⚔ In queue… (O)' : '⚔ Instances (O)';
@@ -8036,7 +8097,8 @@ const Lane = {
     h += `<div style="margin-top:10px;padding:10px 12px;border-radius:6px;background:rgba(255,255,255,0.04)"><b style="color:#f0dca0;font-size:15px">The Lane</b> · 3 against 3<div style="color:#b8b0a0;font-size:12.5px;margin-top:3px">One lane, a castle at each end, two towers a side and jungle camps. You go in as a fresh level 1 character of any class; your own character waits where you leave it. Empty places are filled by bots.</div>`;
     if (q.inMatch) h += `<div style="margin-top:8px">You are in a match.</div>${B('leave', 'Leave the match')}`;
     else if (q.found) { const left = Math.max(0, Math.ceil((this.foundAt - performance.now()) / 1000)); h += `<div style="margin-top:8px;color:#f0d060;font-weight:700">A match is ready${q.ok ? ': waiting for the others…' : '!'} (${left} s)</div>${q.ok ? '' : B('accept', 'Enter the Lane')}${B('unqueue', 'Not now')}`; }
-    else { h += `<div style="margin-top:8px">Class: ${Object.keys(SH.CLASSES).map(c => `<span data-a="cls" data-c="${c}" style="display:inline-block;margin:3px 4px 0 0;padding:4px 9px;border-radius:4px;cursor:pointer;border:1px solid ${this.cls === c ? '#f0d060' : 'rgba(232,200,120,0.3)'};color:${this.cls === c ? '#f0d060' : '#c8c0ac'};font-size:12.5px">${SH.CLASSES[c].name}</span>`).join('')}</div><div style="color:#9a9282;font-size:12px;margin-top:5px">${SH.MOBA_LV.kits[this.cls].map(id => SH.ABIL[id].name).join(' · ')}</div>`;
+    else { h += `<div style="margin-top:8px">Class: ${Object.keys(SH.CLASSES).map(c => `<span data-a="cls" data-c="${c}" style="display:inline-block;margin:3px 4px 0 0;padding:4px 9px;border-radius:4px;cursor:pointer;border:1px solid ${this.cls === c ? '#f0d060' : 'rgba(232,200,120,0.3)'};color:${this.cls === c ? '#f0d060' : '#c8c0ac'};font-size:12.5px">${SH.CLASSES[c].name}</span>`).join('')}</div><div style="color:#9a9282;font-size:12px;margin-top:5px">Keys 1 to 5: ${SH.MOBA_LV.kits[this.cls].map(id => SH.ABIL[id].name).join(' · ')}</div>`;
+      h += `<div style="margin-top:8px">Race: ${Object.keys(SH.RACES).map(c => `<span data-a="race" data-c="${c}" style="display:inline-block;margin:3px 4px 0 0;padding:4px 9px;border-radius:4px;cursor:pointer;border:1px solid ${this.race === c ? '#f0d060' : 'rgba(232,200,120,0.3)'};color:${this.race === c ? '#f0d060' : '#c8c0ac'};font-size:12.5px">${SH.RACES[c].name}</span>`).join('')}</div><div style="color:#9a9282;font-size:12px;margin-top:5px">Keys Z and X: ${(SH.RACES[this.race] || SH.RACES.human).abil.slice(0, 2).map(id => (SH.ABIL[id] || {}).name || id).join(' · ')}</div>`;
       h += q.q ? `<div style="margin-top:8px">In the queue as a ${SH.CLASSES[q.cls].name.toLowerCase()}… ${q.n > 1 ? q.n + ' waiting' : ''}</div>${B('unqueue', 'Leave the queue')}` : `<div style="margin-top:6px">${B('queue', q.running ? 'Join the match in progress' : 'Queue')}</div>`; }
     w.innerHTML = h + '</div>';
   },

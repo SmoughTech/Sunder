@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 92;
+  const PROTOCOL = 93;
   const INV_SIZE = 24;
   /* packs: worn in the pack slot, each adds places to your inventory */
   const PACKS = { satchel: 8, backpack: 16, explorer_pack: 24 };
@@ -307,21 +307,23 @@
     const walls = [], gaps = [100, 240, 380], cuts = [18, ...gaps.flatMap(g => [g - 5, g + 5]), len - 18];
     for (let k = 0; k < cuts.length; k += 2) { walls.push(R(cuts[k], cuts[k + 1], 10.5, 13.5)); walls.push(R(cuts[k], cuts[k + 1], -13.5, -10.5)); }   // the lane's two walls, with their openings
     walls.push(R(14, 18, -13.5, 13.5), R(len - 18, len - 14, -13.5, 13.5));   // behind each castle
+    const gates = []; for (const cu of [40 + 11.5, len - 40 - 11.5]) for (const sg of [-1, 1]) gates.push(sg < 0 ? R(cu - 1, cu + 1, -10.6, -1.8) : R(cu - 1, cu + 1, 1.8, 10.6));   // the castles' curtain walls: built stone, not rock, so they are no part of the terrain
     for (const sg of [1, -1]) for (const u of [196, 280]) walls.push(sg > 0 ? R(u, u + 4, 21, 39) : R(u, u + 4, -39, -21));   // ridges that part the jungle into three glades a side
     walls.push(R(223, 227, -half, -31), R(253, 257, -half, -31));   // the Champion's pit: open to the north
     const rim = [R(-6, 2, -half - 6, half + 6), R(len - 2, len + 6, -half - 6, half + 6), R(-6, len + 6, half - 2, half + 6), R(-6, len + 6, -half - 6, -half + 2)];
     const trails = [[[100, 12], [128, 28], [160, 36]], [[380, 12], [352, 28], [320, 36]], [[240, 12], [240, 38]], [[160, 36], [190, 45], [240, 42], [290, 45], [320, 36]],
       [[100, -12], [128, -28], [160, -36]], [[380, -12], [352, -28], [320, -36]], [[240, -12], [240, -40]], [[160, -36], [186, -46], [210, -44], [212, -26], [240, -22], [268, -26], [270, -44], [294, -46], [320, -36]]]
       .map(L => L.map(([u, z]) => [x0 + u, z]));
-    return { x0, len, half, lane: 8, tile: T, y: DUN.y, walls, rim, trails, gaps: gaps.map(g => x0 + g),
+    return { x0, len, half, lane: 8, tile: T, y: DUN.y, walls, rim, gates, trails, gaps: gaps.map(g => x0 + g),
       castle: { A: { x: a, z: 0 }, B: { x: a + T * 5, z: 0 } },
       towers: [{ side: 'A', k: 2, x: a + T, z: -6.5 }, { side: 'A', k: 1, x: a + T * 2, z: 6.5 }, { side: 'B', k: 1, x: a + T * 3, z: -6.5 }, { side: 'B', k: 2, x: a + T * 4, z: 6.5 }],   // k 1: the outer tower, nearest the middle; k 2: the inner one
       camps: [{ x: x0 + 160, z: 36 }, { x: x0 + 160, z: -36 }, { x: x0 + 320, z: 36 }, { x: x0 + 320, z: -36 }, { x: x0 + 240, z: -44, big: 1 }],   // four small camps and the Champion's pit
-      glade: { x: x0 + 240, z: 42 }, names: { A: 'Azure', B: 'Crimson' } }; })();
+      glade: { x: x0 + 240, z: 42 }, names: { A: 'Azure', B: 'Crimson' }, gateD: 11.5, gateW: 1.8,   // each castle is the walled end of the lane: a stone curtain wall across it, gateD in front of the keep, with a gate gateW to either side of the middle
+      barrels: [[70, 8.2], [170, -8.3], [240, 8.4], [240, -8.4], [310, 8.3], [410, -8.2], [112, 17], [368, 17], [112, -17], [368, -17], [150, 44], [176, 28], [330, 44], [304, 28], [150, -44], [176, -28], [330, -44], [304, -28], [228, 47], [252, 36], [216, -40], [264, -40], [60, 30], [420, 30], [60, -30], [420, -30]].map(([u, z]) => ({ x: x0 + u, z })) }; })();
   const inMoba = (x, z) => x > MOBA.x0 - 6 && x < MOBA.x0 + MOBA.len + 6 && Math.abs(z) < MOBA.half + 6;
   const inMobaWide = (x, z) => x > MOBA.x0 - 60 && x < MOBA.x0 + MOBA.len + 60 && Math.abs(z) < MOBA.half + 60;   // the field and the hills around it
   const _rd = (r, x, z) => Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.z0 - z, 0, z - r.z1));   // how far outside a rectangle
-  const mobaWallAt = (x, z, pad) => { for (const r of MOBA.walls) if (x > r.x0 - pad && x < r.x1 + pad && z > r.z0 - pad && z < r.z1 + pad) return true; return x < MOBA.x0 + 2 - pad || x > MOBA.x0 + MOBA.len - 2 + pad || Math.abs(z) > MOBA.half - 2 + pad; };
+  const mobaWallAt = (x, z, pad) => { for (const r of MOBA.gates) if (x > r.x0 - pad && x < r.x1 + pad && z > r.z0 - pad && z < r.z1 + pad) return true; for (const r of MOBA.walls) if (x > r.x0 - pad && x < r.x1 + pad && z > r.z0 - pad && z < r.z1 + pad) return true; return x < MOBA.x0 + 2 - pad || x > MOBA.x0 + MOBA.len - 2 + pad || Math.abs(z) > MOBA.half - 2 + pad; };
   /* how worn to bare earth the ground is: the lane, the castle yards, the ground round each tower, the camps and the trails through the jungle */
   function mobaDirt(x, z) {
     const M = MOBA; if (!inMoba(x, z)) return 0; const n = (fbm(x / 5, z / 5, 911, 2) - 0.5) * 2.4, s = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); }; let d = 0;
@@ -336,7 +338,7 @@
   function mobaH0(x, z) {
     const M = MOBA, s = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); }; let h = M.y;
     const az = Math.abs(z), roll = s(15, 24, az) * (fbm(x / 16, z / 16, 733, 3) - 0.45) * 2.2; let flat = 1; for (const c of M.camps.concat([M.glade])) flat = Math.min(flat, s(c.big ? 9 : 6, c.big ? 15 : 12, Math.hypot(x - c.x, z - c.z)));
-    h += roll * flat;
+    h += roll * flat; { const pd = Math.hypot(x - M.glade.x, z - M.glade.z); if (pd < 8.5) h -= 1.05 * (1 - s(2.5, 8.5, pd)); }   // the pond in the northern glade
     let wd = 1e9; for (const r of M.walls) wd = Math.min(wd, _rd(r, x, z)); const crag = 3.9 + (fbm(x / 2.3, z / 2.3, 517, 3) - 0.5) * 4.2; if (wd < 1.5) h = Math.max(h, M.y + crag * (1 - s(0, 1.5, wd)));
     const out = Math.max(M.x0 + 3 - x, x - (M.x0 + M.len - 3), az - (M.half - 3)); if (out > -1.5) h = Math.max(h, M.y + Math.min(11, 4.2 * s(-1.5, 0.5, out) + Math.max(0, out) * 0.42) + (fbm(x / 6, z / 6, 291, 3) - 0.5) * 3 * s(-1.5, 2, out));
     return h;
@@ -2230,7 +2232,7 @@
     if (A.dmg) o.dmg = +(A.dmg * (1 + 0.3 * k)).toFixed(1); if (A.cd) o.cd = +(A.cd * (1 - 0.08 * k)).toFixed(1); if (A.pct) o.pct = +(A.pct * (1 + 0.25 * k)).toFixed(3); if (A.dur) o.dur = +(A.dur * (1 + 0.15 * k)).toFixed(1);
     if (A.mods) { o.mods = {}; for (const q in A.mods) o.mods[q] = A.mods[q] >= 1 ? A.mods[q] : +(A.mods[q] * (1 + 0.2 * k)).toFixed(3); } if (rank >= 4) { if (A.r) o.r = +(A.r * 1.25).toFixed(2); if (A.range) o.range = +(A.range * 1.25).toFixed(1); }
     return (_rk[key] = o); }
-  function abilSlots(p) { if (p && p.moba) return p.moba.kit.map(id => (p.moba.rank[id] || 0) > 0 ? id : null); const r = RACES[(p && p.race) || 'human'] || RACES.human, sl = (p && p.slots) || []; const n = p ? starState(p).slots : 1; return [sl[0] || null, r.abil[0] || null, r.abil[1] || null, n > 1 ? sl[1] || null : null, n > 2 ? sl[2] || null : null]; }
+  function abilSlots(p) { if (p && p.moba) return p.moba.kit.map(id => (p.moba.rank[id] || 0) > 0 ? id : null).concat((RACES[p.race || 'human'] || RACES.human).abil.slice(0, 2));   /* in the lane: the five kit abilities, then the race's two */ const r = RACES[(p && p.race) || 'human'] || RACES.human, sl = (p && p.slots) || []; const n = p ? starState(p).slots : 1; return [sl[0] || null, r.abil[0] || null, r.abil[1] || null, n > 1 ? sl[1] || null : null, n > 2 ? sl[2] || null : null]; }
   /* docks grow: a short pier, a long pier out to deeper water, and a ship dock with a wide head and a raised stage level with a galleon's deck.
      Every dock has steps up from the bank and a low landing by the water for small boats. Lengths run from the land end (z = -len/2 of the first pier). */
   const DOCK = { len: 8, top: WL + 0.62, base: WL - 2.5, lens: [8, 14, 22], names: ['Dock', 'Long dock', 'Ship dock'], up: [null, { plank: 16 }, { plank: 30 }], stage: 3.0 };

@@ -250,7 +250,7 @@ const Hotbar = {
     const y = Net.you; if (!y) return; this.autoAdd();
     const st = this.slots.map(id => id ? id + ':' + this.count(id) + ':' + (Object.values(y.equip).includes(id) ? 1 : 0) : '-').join('|'); if (st === this.key && !force) return; this.key = st;
     document.querySelectorAll('#hotbar .hb').forEach((el, i) => {
-      const id = this.slots[i]; let h = `<span class="k">${i + 1}</span>`; el.className = 'hb';
+      const id = this.slots[i]; let h = `<span class="k">${typeof Lane !== 'undefined' && Lane.side ? '67890-= '[i].trim() : i + 1}</span>`; el.className = 'hb';
       if (id) { const n = this.count(id), eq = Object.values(y.equip).includes(id); h = `<img src="${icon(id)}" alt="">` + h + (n > 1 || (n === 1 && !ITEMS[id].slot) ? `<span class="n">${n}</span>` : ''); if (eq) el.classList.add('eq'); else if (!n) el.classList.add('none'); el.title = ITEMS[id].name; } else el.title = 'Drag an item here';
       el.innerHTML = h;
     });
@@ -972,11 +972,12 @@ addEventListener('keydown', e => {
     case 'KeyM': Social.toggleMap(); break;
     case 'KeyK': Level.toggle(); break;
     case 'KeyO': Lane.toggle(); break;
-    case 'KeyZ': Abil.use(0); break; case 'KeyX': Abil.use(1); break; case 'KeyT': Abil.use(2); break; case 'KeyY': Abil.use(3); break; case 'KeyU': Abil.use(4); break;
+    case 'KeyZ': Abil.use(Lane.side ? 5 : 0); break; case 'KeyX': Abil.use(Lane.side ? 6 : 1); break; case 'KeyT': if (!Lane.side) Abil.use(2); break; case 'KeyY': if (!Lane.side) Abil.use(3); break; case 'KeyU': if (!Lane.side) Abil.use(4); break;   // in the lane Z and X are the race's two abilities
     case 'KeyJ': Galaxy.toggle(true); break;
     case 'KeyR': if (y && y.dead) { if (!Lane.backAt) send({ t: 'respawn' }); } else if (Build.type) Build.turn(); else Net.rHold = 0.0001; break;
     case 'ControlLeft': case 'ControlRight': { const t = performance.now(); if (t - (Net.ctrlT || 0) < 300) { tryRoll(); Net.ctrlT = 0; } else Net.ctrlT = t; break; }
-    case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': case 'Digit5': case 'Digit6': case 'Digit7': case 'Digit8': Hotbar.use(+e.code.slice(5) - 1); break;
+    case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': case 'Digit5': case 'Digit6': case 'Digit7': case 'Digit8': case 'Digit9': case 'Digit0': { const n = +e.code.slice(5) || 10; if (Lane.side) { if (n <= 5) Abil.use(n - 1); else Hotbar.use(n - 6); } else if (n <= 8) Hotbar.use(n - 1); break; }   // in the lane: abilities on 1 to 5, the first five hotbar slots on 6 to 0
+    case 'Minus': if (Lane.side) Hotbar.use(5); break; case 'Equal': if (Lane.side) Hotbar.use(6); break;
     case 'KeyF': if (Build.type && Build.flipSide()) break; if (!G.invOpen && !e.repeat) { if (Social.menuFor) Social.closeMenu(); else if (UI.storeId) UI.closeStore(); else if (!Social.fDown()) UI.interactKey(); } break;
     case 'KeyE': if (!G.invOpen && !e.repeat) UI.gatherKey(); break;
     case 'Space': e.preventDefault(); if (!G.invOpen) tryJump(); break;

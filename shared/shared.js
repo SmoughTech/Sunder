@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 91;
+  const PROTOCOL = 92;
   const INV_SIZE = 24;
   /* packs: worn in the pack slot, each adds places to your inventory */
   const PACKS = { satchel: 8, backpack: 16, explorer_pack: 24 };
@@ -278,7 +278,7 @@
   }
   const _cl = [0, 0, 0, 0, 0];
   /* which biome a point is in (index into BIOMES); climate() gives the smooth fields behind it */
-  function biomeAt(x, z) { if (!TERR) return 0; if (z > HALF + 24 && x <= DUN.x) { const F = TERR.faeI || (TERR.faeI = (TERR.isles || []).find(i => i.kind === 'fae') || { x: 1e9, z: 1e9, r: 0 }); if ((x - F.x) ** 2 + (z - F.z) ** 2 < (F.r * 1.35) ** 2) return terrainH(x, z) > WL - 0.2 ? BIOME_ID.fae : BIOME_ID.sea; const C = TERR.crabI || (TERR.crabI = (TERR.isles || []).find(i => i.kind === 'crab') || { x: 1e9, z: 1e9, r: 0 }); if ((x - C.x) ** 2 + (z - C.z) ** 2 < (C.r * 1.35) ** 2) return terrainH(x, z) > WL - 0.2 ? BIOME_ID.tide : BIOME_ID.sea; if (terrainH(x, z) <= WL - 0.2) return BIOME_ID.sea; if (!onMass(x, z)) return BIOME_ID.isle; } return biomeOf(climateAt(TERR, x, z, _cl)); }
+  function biomeAt(x, z) { if (x > DUN.x) return inMobaWide(x, z) && Math.abs(z) > 14 ? 2 : 0;   /* the lane's own ground: meadow down the lane, forest in the jungle */ if (!TERR) return 0; if (z > HALF + 24 && x <= DUN.x) { const F = TERR.faeI || (TERR.faeI = (TERR.isles || []).find(i => i.kind === 'fae') || { x: 1e9, z: 1e9, r: 0 }); if ((x - F.x) ** 2 + (z - F.z) ** 2 < (F.r * 1.35) ** 2) return terrainH(x, z) > WL - 0.2 ? BIOME_ID.fae : BIOME_ID.sea; const C = TERR.crabI || (TERR.crabI = (TERR.isles || []).find(i => i.kind === 'crab') || { x: 1e9, z: 1e9, r: 0 }); if ((x - C.x) ** 2 + (z - C.z) ** 2 < (C.r * 1.35) ** 2) return terrainH(x, z) > WL - 0.2 ? BIOME_ID.tide : BIOME_ID.sea; if (terrainH(x, z) <= WL - 0.2) return BIOME_ID.sea; if (!onMass(x, z)) return BIOME_ID.isle; } return biomeOf(climateAt(TERR, x, z, _cl)); }
   function climate(x, z, out) { return TERR ? climateAt(TERR, x, z, out || [0, 0, 0, 0, 0]) : [0, 0, 0, 0, 1]; }
   /* Waystones. Old runic gates stand about the world (the same places for a given world). Wake one by touching it; a guildstone can be raised into one.
      From any waystone you know you can step to any other, for incorporeal essence: one for every 500 m, at least one. */
@@ -299,24 +299,73 @@
   function setTerrain(T) { TERR = T; const i = FORTS.findIndex(f => f.id === 'isle'); if (i >= 0) FORTS.splice(i, 1); if (T && T.isleFort) FORTS.push(T.isleFort); }   // the island city belongs to this world's islands, so it joins the list of forts when the terrain is set
   /* dungeons live far east of the map, on a flat stone floor */
   const DUN = { x: HALF + 300, y: 2, tile: 1.5, n: 52, slotW: 160, slots: 8 };
-  /* the Lane: a battleground instance far east of the dungeons, in daylight. One lane runs along x with a castle at each end and four towers between
-     them, two a side, each a tile (80 m, one hex centre to the next) from its neighbours; jungle lies to either side of the lane. */
-  const MOBA = (() => { const T = 80, x0 = DUN.x + 1500, a = x0 + 40; return { x0, len: T * 5 + 80, half: 56, lane: 8, tile: T, y: DUN.y,
-    castle: { A: { x: a, z: 0 }, B: { x: a + T * 5, z: 0 } },
-    towers: [{ side: 'A', k: 2, x: a + T, z: -11 }, { side: 'A', k: 1, x: a + T * 2, z: 11 }, { side: 'B', k: 1, x: a + T * 3, z: -11 }, { side: 'B', k: 2, x: a + T * 4, z: 11 }],   // k 1: the outer tower, nearest the middle; k 2: the inner one
-    camps: [{ x: x0 + 160, z: 38 }, { x: x0 + 160, z: -38 }, { x: x0 + 320, z: 38 }, { x: x0 + 320, z: -38 }, { x: x0 + 240, z: -44, big: 1 }],   // the jungle's camps: four small ones and the Champion's clearing by the middle
-    names: { A: 'Azure', B: 'Crimson' } }; })();
+  /* the Lane: a battleground instance far east of the dungeons, in daylight. One lane runs along x with a castle at each end and four towers along it,
+     two a side, each a tile (80 m, one hex centre to the next) from its neighbours. Rock walls shut the lane off from the jungle on either side, with three
+     openings a side; more ridges divide the jungle into glades, and the Champion's pit lies in the south. The whole field sits in a ring of cliffs.
+     Everything here is laid out in map coordinates: u = x - x0 along the lane, z across it. */
+  const MOBA = (() => { const T = 80, x0 = DUN.x + 1500, a = x0 + 40, len = T * 5 + 80, half = 58, R = (u0, u1, z0, z1) => ({ x0: x0 + u0, x1: x0 + u1, z0, z1 });
+    const walls = [], gaps = [100, 240, 380], cuts = [18, ...gaps.flatMap(g => [g - 5, g + 5]), len - 18];
+    for (let k = 0; k < cuts.length; k += 2) { walls.push(R(cuts[k], cuts[k + 1], 10.5, 13.5)); walls.push(R(cuts[k], cuts[k + 1], -13.5, -10.5)); }   // the lane's two walls, with their openings
+    walls.push(R(14, 18, -13.5, 13.5), R(len - 18, len - 14, -13.5, 13.5));   // behind each castle
+    for (const sg of [1, -1]) for (const u of [196, 280]) walls.push(sg > 0 ? R(u, u + 4, 21, 39) : R(u, u + 4, -39, -21));   // ridges that part the jungle into three glades a side
+    walls.push(R(223, 227, -half, -31), R(253, 257, -half, -31));   // the Champion's pit: open to the north
+    const rim = [R(-6, 2, -half - 6, half + 6), R(len - 2, len + 6, -half - 6, half + 6), R(-6, len + 6, half - 2, half + 6), R(-6, len + 6, -half - 6, -half + 2)];
+    const trails = [[[100, 12], [128, 28], [160, 36]], [[380, 12], [352, 28], [320, 36]], [[240, 12], [240, 38]], [[160, 36], [190, 45], [240, 42], [290, 45], [320, 36]],
+      [[100, -12], [128, -28], [160, -36]], [[380, -12], [352, -28], [320, -36]], [[240, -12], [240, -40]], [[160, -36], [186, -46], [210, -44], [212, -26], [240, -22], [268, -26], [270, -44], [294, -46], [320, -36]]]
+      .map(L => L.map(([u, z]) => [x0 + u, z]));
+    return { x0, len, half, lane: 8, tile: T, y: DUN.y, walls, rim, trails, gaps: gaps.map(g => x0 + g),
+      castle: { A: { x: a, z: 0 }, B: { x: a + T * 5, z: 0 } },
+      towers: [{ side: 'A', k: 2, x: a + T, z: -6.5 }, { side: 'A', k: 1, x: a + T * 2, z: 6.5 }, { side: 'B', k: 1, x: a + T * 3, z: -6.5 }, { side: 'B', k: 2, x: a + T * 4, z: 6.5 }],   // k 1: the outer tower, nearest the middle; k 2: the inner one
+      camps: [{ x: x0 + 160, z: 36 }, { x: x0 + 160, z: -36 }, { x: x0 + 320, z: 36 }, { x: x0 + 320, z: -36 }, { x: x0 + 240, z: -44, big: 1 }],   // four small camps and the Champion's pit
+      glade: { x: x0 + 240, z: 42 }, names: { A: 'Azure', B: 'Crimson' } }; })();
   const inMoba = (x, z) => x > MOBA.x0 - 6 && x < MOBA.x0 + MOBA.len + 6 && Math.abs(z) < MOBA.half + 6;
-  /* the jungle's trees: the same every match */
-  function mobaTrees() {
-    let q = 987654321; const R = () => { q = (Math.imul(q, 1664525) + 1013904223) >>> 0; return q / 4294967296; }, out = [], types = Object.keys(TREE_TYPES);
-    for (let i = 0; i < 900 && out.length < 300; i++) { const x = MOBA.x0 + 6 + R() * (MOBA.len - 12), z = (R() < 0.5 ? -1 : 1) * (MOBA.lane + 7 + R() * (MOBA.half - MOBA.lane - 10)), ty = types[Math.floor(R() * types.length)], h = 5 + R() * 4, r = 0.22 + R() * 0.16;
-      if (Math.hypot(x - MOBA.castle.A.x, z) < 26 || Math.hypot(x - MOBA.castle.B.x, z) < 26 || MOBA.towers.some(t => Math.hypot(x - t.x, z - t.z) < 7) || MOBA.camps.some(t => Math.hypot(x - t.x, z - t.z) < (t.big ? 10 : 7.5)) || out.some(o => Math.hypot(o.x - x, o.z - z) < 3.2)) continue;
-      out.push({ x: +x.toFixed(2), z: +z.toFixed(2), type: ty, h: +h.toFixed(2), r: +r.toFixed(3) }); }
-    return out;
+  const inMobaWide = (x, z) => x > MOBA.x0 - 60 && x < MOBA.x0 + MOBA.len + 60 && Math.abs(z) < MOBA.half + 60;   // the field and the hills around it
+  const _rd = (r, x, z) => Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.z0 - z, 0, z - r.z1));   // how far outside a rectangle
+  const mobaWallAt = (x, z, pad) => { for (const r of MOBA.walls) if (x > r.x0 - pad && x < r.x1 + pad && z > r.z0 - pad && z < r.z1 + pad) return true; return x < MOBA.x0 + 2 - pad || x > MOBA.x0 + MOBA.len - 2 + pad || Math.abs(z) > MOBA.half - 2 + pad; };
+  /* how worn to bare earth the ground is: the lane, the castle yards, the ground round each tower, the camps and the trails through the jungle */
+  function mobaDirt(x, z) {
+    const M = MOBA; if (!inMoba(x, z)) return 0; const n = (fbm(x / 5, z / 5, 911, 2) - 0.5) * 2.4, s = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); }; let d = 0;
+    if (x > M.castle.A.x && x < M.castle.B.x) d = Math.max(d, 1 - s(3.4, 5.6, Math.abs(z) + n));
+    for (const k of ['A', 'B']) d = Math.max(d, 1 - s(11, 14.5, Math.hypot(x - M.castle[k].x, z) + n));
+    for (const t of M.towers) d = Math.max(d, 1 - s(2.6, 4.6, Math.hypot(x - t.x, z - t.z) + n * 0.6));
+    for (const c of M.camps) d = Math.max(d, 1 - s(c.big ? 7 : 4.6, c.big ? 10 : 7, Math.hypot(x - c.x, z - c.z) + n));
+    for (const L of M.trails) for (let i = 0; i + 1 < L.length; i++) { const ax = L[i][0], az = L[i][1], bx = L[i + 1][0] - ax, bz = L[i + 1][1] - az, t = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz))); d = Math.max(d, 0.85 * (1 - s(0.9, 2.3, Math.hypot(x - ax - bx * t, z - az - bz * t) + n * 0.5))); }
+    return d;
+  }
+  /* the lie of the land: the lane and yards are level; the jungle rolls gently; walls and ridges stand up as steep rock; and outside the field the hills climb away */
+  function mobaH0(x, z) {
+    const M = MOBA, s = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); }; let h = M.y;
+    const az = Math.abs(z), roll = s(15, 24, az) * (fbm(x / 16, z / 16, 733, 3) - 0.45) * 2.2; let flat = 1; for (const c of M.camps.concat([M.glade])) flat = Math.min(flat, s(c.big ? 9 : 6, c.big ? 15 : 12, Math.hypot(x - c.x, z - c.z)));
+    h += roll * flat;
+    let wd = 1e9; for (const r of M.walls) wd = Math.min(wd, _rd(r, x, z)); const crag = 3.9 + (fbm(x / 2.3, z / 2.3, 517, 3) - 0.5) * 4.2; if (wd < 1.5) h = Math.max(h, M.y + crag * (1 - s(0, 1.5, wd)));
+    const out = Math.max(M.x0 + 3 - x, x - (M.x0 + M.len - 3), az - (M.half - 3)); if (out > -1.5) h = Math.max(h, M.y + Math.min(11, 4.2 * s(-1.5, 0.5, out) + Math.max(0, out) * 0.42) + (fbm(x / 6, z / 6, 291, 3) - 0.5) * 3 * s(-1.5, 2, out));
+    return h;
+  }
+  let _mh = null; const MH = { u0: -62, z0: -MOBA.half - 62, nu: MOBA.len + 125, nz: (MOBA.half + 62) * 2 + 1 };
+  function mobaH(x, z) {   // (sampled from a 1 m grid worked out once: the land is asked for its height many times a tick)
+    if (!_mh) { _mh = new Float32Array(MH.nu * MH.nz); for (let j = 0; j < MH.nz; j++) for (let i = 0; i < MH.nu; i++) _mh[j * MH.nu + i] = mobaH0(MOBA.x0 + MH.u0 + i, MH.z0 + j); }
+    const fx = x - MOBA.x0 - MH.u0, fz = z - MH.z0, i = Math.max(0, Math.min(MH.nu - 2, Math.floor(fx))), j = Math.max(0, Math.min(MH.nz - 2, Math.floor(fz))), u = Math.max(0, Math.min(1, fx - i)), v = Math.max(0, Math.min(1, fz - j)), k = j * MH.nu + i;
+    return (_mh[k] * (1 - u) + _mh[k + 1] * u) * (1 - v) + (_mh[k + MH.nu] * (1 - u) + _mh[k + MH.nu + 1] * u) * v;
+  }
+  /* how much bare rock shows: the walls and ridges, and the cliffs that ring the field */
+  function mobaRock(x, z) { const M = MOBA; let wd = 1e9; for (const r of M.walls) wd = Math.min(wd, _rd(r, x, z)); const out = Math.max(M.x0 + 3 - x, x - (M.x0 + M.len - 3), Math.abs(z) - (M.half - 3)); return Math.max(wd < 2.1 ? 1 - Math.max(0, wd - 0.9) / 1.2 : 0, out > -1.6 && out < 5 ? Math.min(1, (out + 1.6) / 1.2) * Math.min(1, (5 - out) / 2.5) : 0); }
+  /* the jungle's trees and boulders: the same every match. Trees stand thick in the jungle and on the hills outside, never on bare earth, a wall or the lane;
+     boulders lie along the foot of the walls and here and there among the trees. */
+  function mobaScenery() {
+    const M = MOBA, R = rng(987654321), trees = [], rocks = [], types = Object.keys(TREE_TYPES), near = (L, x, z, d) => L.some(o => Math.abs(o.x - x) < d && Math.abs(o.z - z) < d && Math.hypot(o.x - x, o.z - z) < d);
+    for (let i = 0; i < 16000 && trees.length < 1350; i++) { const x = M.x0 - 34 + R() * (M.len + 68), z = (R() * 2 - 1) * (M.half + 34), inside = x > M.x0 + 3 && x < M.x0 + M.len - 3 && Math.abs(z) < M.half - 3;
+      if (inside ? Math.abs(z) < 15.5 || mobaWallAt(x, z, 2.2) || mobaDirt(x, z) > 0.12 || Math.hypot(x - M.glade.x, z - M.glade.z) < 7 : mobaH(x, z) < M.y + 3.2) continue; if (near(trees, x, z, inside ? 2.5 : 3.4)) continue;
+      const ty = types[Math.floor(R() * types.length)]; trees.push({ x: +x.toFixed(2), z: +z.toFixed(2), type: ty, h: +(5.5 + R() * 4.5).toFixed(2), r: +(0.22 + R() * 0.18).toFixed(3) }); }
+    for (let i = 0; i < 4000 && rocks.length < 230; i++) { const x = M.x0 + 4 + R() * (M.len - 8), z = (R() * 2 - 1) * (M.half - 4), foot = mobaWallAt(x, z, 2.6) && !mobaWallAt(x, z, 1.0), big = R() < 0.3;
+      if (Math.abs(z) < 9.4 || mobaDirt(x, z) > 0.1 || mobaWallAt(x, z, 1.0) || (!foot && R() < 0.82)) continue; if (M.gaps.some(g => Math.abs(x - g) < 6.5 && Math.abs(z) < 16)) continue; const sz = foot ? 0.7 + R() * (big ? 1.1 : 0.6) : 0.5 + R() * 0.7; if (near(rocks, x, z, 1.6 + sz) || near(trees, x, z, 1.2 + sz)) continue;
+      rocks.push({ x: +x.toFixed(2), z: +z.toFixed(2), s: +sz.toFixed(2), rot: +(R() * 6.28).toFixed(2) }); }
+    /* the walls are crowned with great boulders, shoulder to shoulder, so they read as heaped rock and not as banks of earth */
+    for (const w of M.walls) { const alongX = w.x1 - w.x0 >= w.z1 - w.z0, L = alongX ? w.x1 - w.x0 : w.z1 - w.z0, mid = alongX ? (w.z0 + w.z1) / 2 : (w.x0 + w.x1) / 2;
+      for (let t = 0.9; t < L - 0.5; t += 1.5 + R() * 0.7) { const a = (alongX ? w.x0 : w.z0) + t, b = mid + (R() - 0.5) * 1.5, x = alongX ? a : b, z = alongX ? b : a; if (Math.abs(z) > M.half - 3 || x < M.x0 + 3 || x > M.x0 + M.len - 3) continue; rocks.push({ x: +x.toFixed(2), z: +z.toFixed(2), s: +(1.35 + R() * 0.95).toFixed(2), rot: +(R() * 6.28).toFixed(2) }); } }
+    return { trees, rocks };
   }
   function terrainH(x, z) {
-    if (x > DUN.x) return DUN.y;
+    if (x > DUN.x) return inMobaWide(x, z) ? mobaH(x, z) : DUN.y;
     const T = TERR; if (!T) return 0;
     if (x < -HALF && T.W) { const sea = z > T.E, R = sea ? T.WSR : T.WR, NXW = sea ? T.WSNX : T.WNX, NZW = sea ? T.WSNZ : T.WNZ, fx = (x - T.WX0) / R, fz = (z - (sea ? T.E : T.WZ0)) / R; let i = Math.floor(fx), j = Math.floor(fz); if (i < 0) i = 0; if (j < 0) j = 0; if (i > NXW - 2) i = NXW - 2; if (j > NZW - 2) j = NZW - 2;
       const u = Math.min(1, Math.max(0, fx - i)), v = Math.min(1, Math.max(0, fz - j)), S = sea ? T.WS : T.W, N = NXW, k = j * N + i, a = S[k], b = S[k + 1], c = S[k + N], d = S[k + N + 1];
@@ -2194,7 +2243,7 @@
       L.push({ x0: -3.6, x1: -1.2, z0: z1 - 2.6, z1, h: H + rise * n, kind: 'floor' }); }   // the boarding stage
     return L;
   }
-  const SHARED = { MOBA, inMoba, mobaTrees, MOBA_LV, mobaGate, mobaRanked, structHp, isDoorPiece, onMass, massQ, coastZ, ENCH, ENCH_RARITY, ENCH_COL, enchKind, enchFits, enchRoll, enchName, enchDrop, WEST, XMIN, genMass, genIsleLife, genMasses, genWest, genTreasure, terrain: () => TERR, WAY, wayCost, genWaystones, PACKS, invSizeOf, DIVE, diveStep, breathOf, hullPush, stairY, deckStairs, sandAt, CRITTERS, CRITTER_K, SEASONS, SEASON_DAYS, WEATHERS, seasonOf, boatHalf, boatDeckY, boatDeckFree, boatDeckSpot, wind, SAIL_NAMES, dockBoxes, crabIsle, faeIsle, WAVES, waveSwell, waveH, pirateFort, hexRef, hexRefAt, DUAL, offhandable, dualOff, GALLEON, SHIPS, hullHalfOf, hullHalf, deckFree, SEA_BARREL, SEA_REMAINS, FISH, FISHING, BOATS, boatStep, boatFits, DOCK, genSea, SEA, ZMAX, inWorld, clampWX, clampWZ, seabed, PREFABS, prefabPlan, prefabFrame, prefabLevel, LIGHTS, BREED, PENS, PEN_MEAT, quarterTurn, penBoxes, penYardPt, animalTitle, youngScale, GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, starAttrs, VENDOR_GOODS, PEDDLE, metalText, METAL_ARMOR, metalArmor, METAL_ARMS, metalArm, isKnife, UPKEEP_GOLD, UPKEEP_DECAY, upkeepPay, upkeepHours, UPKEEP_SEC, UPKEEP_STASH, STASH_ITEMS, stashCap, TOWERS, towerRot, towerLadder, towerBoxes, floorTopAt, PAL, palPath, palEnds, palAttach, edgeFloors, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { MOBA, inMoba, inMobaWide, mobaWallAt, mobaDirt, mobaRock, mobaH, mobaScenery, MOBA_LV, mobaGate, mobaRanked, structHp, isDoorPiece, onMass, massQ, coastZ, ENCH, ENCH_RARITY, ENCH_COL, enchKind, enchFits, enchRoll, enchName, enchDrop, WEST, XMIN, genMass, genIsleLife, genMasses, genWest, genTreasure, terrain: () => TERR, WAY, wayCost, genWaystones, PACKS, invSizeOf, DIVE, diveStep, breathOf, hullPush, stairY, deckStairs, sandAt, CRITTERS, CRITTER_K, SEASONS, SEASON_DAYS, WEATHERS, seasonOf, boatHalf, boatDeckY, boatDeckFree, boatDeckSpot, wind, SAIL_NAMES, dockBoxes, crabIsle, faeIsle, WAVES, waveSwell, waveH, pirateFort, hexRef, hexRefAt, DUAL, offhandable, dualOff, GALLEON, SHIPS, hullHalfOf, hullHalf, deckFree, SEA_BARREL, SEA_REMAINS, FISH, FISHING, BOATS, boatStep, boatFits, DOCK, genSea, SEA, ZMAX, inWorld, clampWX, clampWZ, seabed, PREFABS, prefabPlan, prefabFrame, prefabLevel, LIGHTS, BREED, PENS, PEN_MEAT, quarterTurn, penBoxes, penYardPt, animalTitle, youngScale, GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, starAttrs, VENDOR_GOODS, PEDDLE, metalText, METAL_ARMOR, metalArmor, METAL_ARMS, metalArm, isKnife, UPKEEP_GOLD, UPKEEP_DECAY, upkeepPay, upkeepHours, UPKEEP_SEC, UPKEEP_STASH, STASH_ITEMS, stashCap, TOWERS, towerRot, towerLadder, towerBoxes, floorTopAt, PAL, palPath, palEnds, palAttach, edgeFloors, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

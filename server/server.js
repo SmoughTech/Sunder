@@ -1358,6 +1358,7 @@ function start(opts = {}) {
     // someone else's wall, fence, door or gate: blunt weapons and axes do it most harm
     { let hitSt = null, hd = 0.9; near(cx, cz, 2.2, o => { if (o.ob !== 'box' || !o.sid) return; const st = W.structs.get(o.sid); if (!st || !st.built || !structMaxHp(st) || st.type === 'guard_post' || st.type === 'claim_tower') return; const d = Math.hypot(cx - clamp(cx, o.x0, o.x1), cz - clamp(cz, o.z0, o.z1)); if (d < hd) { hd = d; hitSt = st; } });
       if (hitSt && damageStruct(hitSt, a, w.dmg * (a.c.power || 1) * (w.kind === 'blunt' || (w.chop || 0) >= 1 ? 1 : 0.4))) return; }
+    if (a.side) return;   // the lane's trees and boulders are scenery: they cannot be cut or broken
     const chop = w.chop || 0, mine = w.mine || 0;
     // standing trees
     let best = null, bd = 1e9;
@@ -4098,14 +4099,14 @@ function start(opts = {}) {
     ranger: { equip: { main: 'shortbow' }, inv: [['arrow_crude', 60], ['dagger', 1]] }, rogue: { equip: { main: 'dagger', off: 'dagger' }, inv: [] },
     mage: { equip: { main: 'wand_fire' }, inv: [['club', 1]] }, cleric: { equip: { main: 'wand_heal' }, inv: [['club', 1]] }
   };
-  const mobaFree = (x, z) => x > MB.x0 && x < MB.x0 + MB.len && Math.abs(z) < MB.half;
+  const mobaFree = (x, z) => x > MB.x0 && x < MB.x0 + MB.len && Math.abs(z) < MB.half && !S.mobaWallAt(x, z, 0.35);   // open ground: inside the field and not in a rock wall
   const mobaName = side => 'Team ' + MB.names[side];
   const mobaClients = () => [...clients].filter(cl => cl.match);
   function mobaSay(text, cls) { for (const cl of mobaClients()) send(cl, { t: 'msg', text, cls: cls || 'info' }); }
   function mobaSpot(side) { const C = MB.castle[side], dir = side === 'A' ? 1 : -1; return { x: C.x + dir * rand(3.2, 5.6), z: C.z + rand(-3.5, 3.5) }; }   // in the castle yard, between the keep and the gate
   /* lay the field out: castles (a palisade with its gate standing open, and the keep inside it), towers with two archers on each, the jungle */
   function mobaStart() {
-    if (Match) return Match; const M = Match = { t0: W.clock, waveAt: W.clock + 20, structs: [], chars: [], mobs: [], camp: [], trees: [], core: {}, towers: [], arch: {}, players: new Map(), over: 0, winner: '' };
+    if (Match) return Match; const M = Match = { t0: W.clock, waveAt: W.clock + 20, structs: [], chars: [], mobs: [], camp: [], trees: [], rocks: [], boxes: [], core: {}, towers: [], arch: {}, players: new Map(), over: 0, winner: '' };
     const put = (o, side, extra) => { const st = addStruct(Object.assign({ built: true, owner: mobaName(side), y: MB.y }, o)); Object.assign(st, { moba: side }, extra || {}); M.structs.push(st.id); ev({ k: 'struct', s: structOut(st) }); return st; };
     for (const side of ['A', 'B']) { const C = MB.castle[side], dir = side === 'A' ? 1 : -1;
       put({ type: 'palisade_ring', x: C.x, z: C.z, rot: side === 'A' ? 0 : Math.PI }, side, { open: true });
@@ -4114,7 +4115,10 @@ function start(opts = {}) {
       const q = new Char({ kind: 'civ', name: 'Quartermaster', team: 'civ', x: C.x - dir * 4.6, z: C.z - 5, hp: 500, equip: { chest: 'doublet', legs: 'trousers_dark', feet: 'boots', back: side === 'A' ? 'cape_blue' : 'cape_red' }, yaw: dir > 0 ? 0.6 : -0.6 }); q.y = q.gy = MB.y; q.vendor = 'lane'; q.shopSide = side; q.laneShop = true; addChar(q); M.chars.push(q.id); }
     for (const T of MB.towers) { const st = put({ type: 'claim_tower', x: T.x, z: T.z }, T.side, { tk: T.k, hp: 1500 }); M.towers.push(st.id); M.arch[st.id] = [];
       for (const off of [-0.55, 0.55]) { const a = spawnNpc('archer', T.x + off, T.z, { post: [T.x + off, T.z, T.side === 'A' ? Math.PI / 2 : -Math.PI / 2] }); a.name = MB.names[T.side] + ' Archer'; a.team = 'moba'; a.side = T.side; a.equip.main = 'shortbow'; a.y = a.gy = MB.y + S.TOWERS.claim_tower.deck + 0.05; a.perch = a.y; a.ai.range = 24; a.ai.hold = true; a.ai.leash = 0; recalc(a); lookChanged(a); M.chars.push(a.id); M.arch[st.id].push(a.id); } }
-    for (const t of S.mobaTrees()) { const tr = Object.assign({ id: newId() }, t); addTree(tr); M.trees.push(tr.id); ev({ k: 'tree', tr: treeOut(tr) }); }
+    const SC = S.mobaScenery();   // the jungle: trees and boulders that cannot be cut or broken, and the rock walls, which are solid to everyone and everything
+    for (const t of SC.trees) { const tr = Object.assign({ id: newId(), st: 'stand' }, t); addTree(tr); M.trees.push(tr.id); ev({ k: 'tree', tr: treeOut(tr) }); }
+    for (const q of SC.rocks) { const r = Object.assign({ id: newId() }, q); addRock(r); r.ore = ''; M.rocks.push(r.id); ev({ k: 'rock', r: rockOut(r) }); }
+    for (const w of MB.walls.concat(MB.rim)) { const b = { ob: 'box', kind: 'dwall', x0: w.x0, x1: w.x1, z0: w.z0, z1: w.z1, y0: MB.y - 1, h: 12 }; gridAdd(b); M.boxes.push(b); }
     return M;
   }
   /* a fresh level 1 character sheet for the match: nothing from the player's own progress but their race and looks */
@@ -4275,7 +4279,7 @@ function start(opts = {}) {
       if (M.winner && mins >= 3 && nc && nc.prog) { res.gold = win ? 12 : 5; res.xp = Math.round(XPL.need(nc.prog.lvl) * (win ? 0.15 : 0.06)); giveOrDrop(nc, 'gold_coin', res.gold); gainXp(nc, res.xp, 'lane'); nc.msg(`For the match: ${res.gold} gold and ${res.xp} experience.`, 'good'); }   // something real to take home
       send(cl, res); laneState(cl); }
     for (const id of M.chars.concat(M.mobs)) { const c = W.chars.get(id); if (c) removeChar(c); } for (const id of M.structs) { const st = W.structs.get(id); if (st) { W.structs.delete(id); gridRemovePt(st); ev({ k: 'sgone', id }); } }
-    for (const id of M.trees) { const t = W.trees.get(id); if (t) removeTree(t); } for (const it of [...W.items.values()]) if (S.inMoba(it.x, it.z)) removeItem(it);
+    for (const id of M.trees) { const t = W.trees.get(id); if (t) removeTree(t); } for (const id of M.rocks) { const r = W.rocks.get(id); if (r) { W.rocks.delete(id); gridRemovePt(r); ev({ k: 'rock', id, gone: 1 }); } } for (const b of M.boxes) gridRemove(b); for (const it of [...W.items.values()]) if (S.inMoba(it.x, it.z)) removeItem(it);
     Match = null;
   }
   function stepMoba() {

@@ -3,29 +3,19 @@
 const Lane = {
   g: null, side: '', backAt: 0,
   in(p) { return !!p && SH.inMoba(p.x, p.z); },
-  /* the field: grass, the worn lane down the middle, the trampled ground of each castle, and a dark hedge round the edge */
+  /* the land itself (ground, grass, trees, boulders) is drawn by the same code as the rest of the world, from the lane's own terrain. What is added here:
+     the rock walls made solid, and a painted ring on the ground round each castle and the Champion's pit. */
   ensure() {
-    if (this.g) return; const M = SH.MOBA, W = M.len + 60, D = (M.half + 30) * 2, g = new THREE.Group();
-    /* small tiling textures keep the ground sharp underfoot: speckled grass, darker jungle floor, worn earth */
-    const tile = (base, spots, m) => { const cv = document.createElement('canvas'); cv.width = cv.height = 256; const x = cv.getContext('2d'); x.fillStyle = base; x.fillRect(0, 0, 256, 256);
-      for (let i = 0; i < 900; i++) { const u = Math.random() * 256, v = Math.random() * 256, r = 1 + Math.random() * 3.5; x.fillStyle = spots[i % spots.length]; for (const [du, dv] of [[0, 0], [256, 0], [-256, 0], [0, 256], [0, -256]]) { x.beginPath(); x.arc(u + du, v + dv, r, 0, 6.3); x.fill(); } }
-      const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(m[0], m[1]); t.anisotropy = 4; return new THREE.MeshLambertMaterial({ map: t }); };
-    const flat = (geo, mat, cx, cz, dy) => { const m = new THREE.Mesh(geo, mat); m.rotation.x = -Math.PI / 2; m.position.set(cx, M.y - 0.03 + dy, cz); m.receiveShadow = true; g.add(m); return m; };
-    const cxm = M.x0 + M.len / 2, jw = M.half + 30 - (M.lane + 4), earth = ['rgba(120,100,68,0.6)', 'rgba(150,128,92,0.5)', 'rgba(104,88,60,0.5)', 'rgba(96,120,64,0.25)'];
-    flat(new THREE.PlaneGeometry(W, D), tile('#4f8a3c', ['rgba(70,120,50,0.55)', 'rgba(100,150,70,0.4)', 'rgba(58,104,44,0.5)', 'rgba(128,160,84,0.3)'], [W / 6, D / 6]), cxm, 0, 0);
-    for (const sgn of [-1, 1]) flat(new THREE.PlaneGeometry(W, jw), tile('#3c6e30', ['rgba(40,84,36,0.6)', 'rgba(64,104,48,0.45)', 'rgba(30,66,30,0.5)', 'rgba(84,76,48,0.3)'], [W / 6, jw / 6]), cxm, sgn * (M.lane + 4 + jw / 2), 0.004);
-    flat(new THREE.PlaneGeometry(M.castle.B.x - M.castle.A.x, M.lane * 1.2), tile('#8a7350', earth, [(M.castle.B.x - M.castle.A.x) / 5, M.lane * 1.2 / 5]), cxm, 0, 0.008);
-    for (const sd of ['A', 'B']) { flat(new THREE.CircleGeometry(13, 40), tile('#8a7350', earth, [5, 5]), M.castle[sd].x, 0, 0.012); const ring = new THREE.Mesh(new THREE.RingGeometry(14.2, 15, 48), new THREE.MeshBasicMaterial({ color: sd === 'A' ? 0x4a7ad8 : 0xd0483c, transparent: true, opacity: 0.7 })); ring.rotation.x = -Math.PI / 2; ring.position.set(M.castle[sd].x, M.y - 0.012, 0); g.add(ring); }
-    for (const t of M.towers) flat(new THREE.CircleGeometry(4.5, 24), tile('#7d6a4c', earth, [2, 2]), t.x, t.z, 0.012);
-    for (const c of M.camps) { flat(new THREE.CircleGeometry(c.big ? 8 : 5.5, 32), tile(c.big ? '#6e5a44' : '#74684a', earth, [c.big ? 3 : 2, c.big ? 3 : 2]), c.x, c.z, 0.012); if (c.big) { const ring = new THREE.Mesh(new THREE.RingGeometry(8, 8.6, 40), new THREE.MeshBasicMaterial({ color: 0xe8c040, transparent: true, opacity: 0.6 })); ring.rotation.x = -Math.PI / 2; ring.position.set(c.x, M.y - 0.012, c.z); g.add(ring); } }
-    const hm = new THREE.MeshLambertMaterial({ color: 0x24421f }), wall = (cx, cz, w, d) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 5, d), hm); m.position.set(cx, M.y + 2.5, cz); g.add(m); };
-    wall(M.x0 + M.len / 2, -M.half - 1.5, M.len + 6, 3); wall(M.x0 + M.len / 2, M.half + 1.5, M.len + 6, 3); wall(M.x0 - 1.5, 0, 3, M.half * 2 + 6); wall(M.x0 + M.len + 1.5, 0, 3, M.half * 2 + 6);
-    scene.add(g); this.g = g;
+    if (this.g) return; const M = SH.MOBA, g = new THREE.Group();
+    const ring = (x, z, r0, r1, col) => { const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 56), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(x, M.y + 0.05, z); m.renderOrder = 2; g.add(m); };
+    ring(M.castle.A.x, 0, 12.6, 13.2, 0x4a7ad8); ring(M.castle.B.x, 0, 12.6, 13.2, 0xd0483c); for (const c of M.camps) if (c.big) ring(c.x, c.z, 8.2, 8.7, 0xe8c040);
+    scene.add(g); this.g = g; this.cols = [];
   },
+  solid(on) { if (on === !!this.walled) return; this.walled = on; if (on) { const M = SH.MOBA; for (const w of M.walls.concat(M.rim)) this.cols.push(Col.addBox({ x0: w.x0, x1: w.x1, z0: w.z0, z1: w.z1, y0: M.y - 1, h: 12 })); } else { for (const o of this.cols) Col.removeBox(o); this.cols = []; } },
   /* each frame: the field is only there while you are, and you cannot walk off it */
   tick() {
-    const c = me(), on = this.in(c && c.pos); if (on) { this.ensure(); const M = SH.MOBA, p = c.pos; p.x = clamp(p.x, M.x0 + 0.6, M.x0 + M.len - 0.6); p.z = clamp(p.z, -M.half + 0.6, M.half - 0.6); }
-    if (this.g) this.g.visible = on;
+    const c = me(), on = this.in(c && c.pos); if (on) { this.ensure(); const M = SH.MOBA, p = c.pos; p.x = clamp(p.x, M.x0 + 2.6, M.x0 + M.len - 2.6); p.z = clamp(p.z, -M.half + 2.6, M.half - 2.6); }
+    if (this.g) { this.g.visible = on; this.solid(on); } if (on && typeof Dungeons !== 'undefined' && Dungeons.dark) Dungeons.dark.visible = false; else if (!on && typeof Dungeons !== 'undefined' && Dungeons.dark) Dungeons.dark.visible = true;
     if (this.side && (this.uiT = (this.uiT || 0) + 1) % 30 === 0) this.ui();
     if ((this.dT = (this.dT || 0) + 1) % 30 === 0 && (this.open || !this.btn || (this.q && this.q.found))) this.draw();
     if (this.backAt) { const left = Math.ceil((this.backAt - performance.now()) / 1000), b = $('respawnBtn'); if (left > 0) b.textContent = `BACK AT THE CASTLE IN ${left} s`; else { this.backAt = 0; b.textContent = 'WAKE UP AGAIN (R)'; if (Net.you && Net.you.dead) send({ t: 'respawn' }); } }

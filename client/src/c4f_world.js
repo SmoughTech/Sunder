@@ -17,7 +17,7 @@ const Weather = {
   },
   /* called early in the frame: sets the wind and the shared knobs the shaders read */
   update(dt) {
-    if (!this.rainM) this.init(); const c = me(), T = G.camTarget, t = typeof Sea !== 'undefined' ? Sea.t() : G.time, inDun = !!(c && c.pos.x > SH.DUN.x && !Lane.in(c.pos));
+    if (!this.rainM) this.init(); const c = me(), T = G.camTarget, t = typeof Sea !== 'undefined' ? Sea.t() : G.time, inDun = !!(c && c.pos.x > SH.DUN.x);
     const cold = this.season === 3 || (c && SH.BIOMES[SH.biomeAt(c.pos.x, c.pos.z)].id === 'snow'), wet = this.k !== 'clear' && !inDun, hard = this.k === 'storm' || this.k === 'blizzard';
     const snowing = wet && (this.k === 'snow' || this.k === 'blizzard' || cold), k = Math.min(1, dt * 0.35), to = (a, b) => a + (b - a) * k;
     this.rain = to(this.rain, wet && !snowing ? (hard ? 1 : 0.55) : 0); this.snow = to(this.snow, snowing ? (hard ? 1 : 0.55) : 0);
@@ -48,7 +48,7 @@ const Weather = {
   },
   /* called after the day and night light is set: the weather dims and greys it */
   light() {
-    const c = me(); if (c && c.pos.x > SH.DUN.x && !Lane.in(c.pos)) { scene.fog.near = 42; scene.fog.far = 95; return; }
+    const c = me(); if (c && c.pos.x > SH.DUN.x) { const u = Lane.in(c.pos) ? G.camU || 0 : 0; scene.fog.near = 42 + 10 * u; scene.fog.far = 95 + 40 * u; return; }   // no weather indoors, nor in the lane: its sky is always clear
     const d = this.dark, u = G.camU || 0; if (d > 0.01) { const grey = Weather._grey.setRGB(0.16, 0.18, 0.21).lerp(Weather._snowSky, this.snow > this.rain ? 0.75 : 0).multiplyScalar(1 - 0.75 * (G.night || 0)); scene.background.lerp(grey, d * 0.9); scene.fog.color.copy(scene.background); sun.intensity *= 1 - d * 0.75; hemi.intensity *= 1 - d * 0.3; }
     const fl = this.flash > 0 ? (this.flash > 0.55 || (this.flash > 0.2 && this.flash < 0.38) ? 1 : 0.15) : 0; if (fl) { hemi.intensity += 1.6 * fl; scene.background.lerp(Weather._bolt, 0.45 * fl); scene.fog.color.copy(scene.background); }
     scene.fog.near = (42 + 10 * u) * (1 - 0.62 * this.haze); scene.fog.far = (95 + 40 * u) * (1 - 0.5 * this.haze);

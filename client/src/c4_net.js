@@ -71,6 +71,7 @@ const World = {
       if (sl > 0.55) cc.lerp(bmain === BI.snow ? K.snowrock : bmain === BI.ash ? K.ash : K.dirt, Math.min(1, (sl - 0.55) * 2)); if (sl > 0.95) cc.lerp(bmain === BI.badlands ? tmp.setHex(0xa0583a) : K.rock, Math.min(1, (sl - 0.95) * 2.5));
       if (h < SH.WL + 0.45) cc.lerp(bmain === BI.snow ? K.snowrock : K.sand, Math.min(1, (SH.WL + 0.45 - h) * 2.2)); if (SH.clayAt(x, z)) cc.lerp(K.clay, 0.8); if (h < SH.WL - 0.05) cc.lerp(K.mud, Math.min(1, (SH.WL - 0.05 - h) * 1.5));
       if (bmain !== BI.snow && bmain !== BI.ash) { const l = 0.3 * cc.r + 0.59 * cc.g + 0.11 * cc.b; cc.r = (cc.r + (l - cc.r) * 0.18) * 0.80; cc.g = (cc.g + (l - cc.g) * 0.18) * 0.74; cc.b = (cc.b + (l - cc.b) * 0.18) * 0.62; }   // earthier, less acid: the grass and ferns carry the green
+      if (x > SH.DUN.x) { const dd = SH.mobaDirt(x, z); if (dd > 0) cc.lerp(tmp.setHex(0x6e5a40).multiplyScalar(0.9 + SH.fbm(x / 3, z / 3, 61, 2) * 0.3), dd * 0.92); const rk = SH.mobaRock(x, z); if (rk > 0) cc.lerp(tmp.setHex(0x6a6862).multiplyScalar(0.8 + SH.fbm(x / 2, z / 2, 67, 2) * 0.45), rk); }   // the lane's worn earth, and the bare rock of its walls and cliffs
       col[k * 3] = cc.r; col[k * 3 + 1] = cc.g; col[k * 3 + 2] = cc.b;
     }
     if (!this.idx) { const idx = new Uint16Array(C * C * 6); let q = 0; for (let j = 0; j < C; j++) for (let i = 0; i < C; i++) { const a = j * n + i, b = a + 1, c = a + n, d = c + 1; idx[q++] = a; idx[q++] = c; idx[q++] = b; idx[q++] = b; idx[q++] = c; idx[q++] = d; } this.idx = new THREE.BufferAttribute(idx, 1); }
@@ -81,7 +82,7 @@ const World = {
     if (NT > 0) {
       const tm = this.tuftMats[B.id] || (this.tuftMats[B.id] = new THREE.MeshLambertMaterial({ color: (((B.ground >> 16 & 255) * 0.82) << 16) | (((B.ground >> 8 & 255) * 0.82) << 8) | ((B.ground & 255) * 0.82) }));
       tufts = new THREE.InstancedMesh(this.tuftGeo, tm, NT); const m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), p = new V3(), sc = new V3(); const R = SH.rng((ci * 7919 + cj * 104729) >>> 0); let c = 0;
-      for (let t = 0; t < NT * 3 && c < NT; t++) { const x = x0 + R() * C, z = z0 + R() * C, h = T(x, z); if (h < SH.WL + 0.3 || SH.slopeAt(x, z) > 0.6 || SH.settlementAt(x, z, 1)) continue; p.set(x, h, z); qq.setFromAxisAngle(UP, R() * 6.28); const k = 0.6 + R() * 0.9; sc.set(k, k * (0.7 + R() * 0.8), k); m4.compose(p, qq, sc); tufts.setMatrixAt(c++, m4); }
+      for (let t = 0; t < NT * 3 && c < NT; t++) { const x = x0 + R() * C, z = z0 + R() * C, h = T(x, z); if (h < SH.WL + 0.3 || SH.slopeAt(x, z) > 0.6 || SH.settlementAt(x, z, 1) || (x > SH.DUN.x && (SH.mobaDirt(x, z) > 0.35 || SH.mobaRock(x, z) > 0.2))) continue; p.set(x, h, z); qq.setFromAxisAngle(UP, R() * 6.28); const k = 0.6 + R() * 0.9; sc.set(k, k * (0.7 + R() * 0.8), k); m4.compose(p, qq, sc); tufts.setMatrixAt(c++, m4); }
       tufts.count = c; scene.add(tufts);
     }
     return { ci, cj, ground, tufts };
@@ -89,8 +90,8 @@ const World = {
   dropChunk(ch) { scene.remove(ch.ground); ch.ground.geometry.dispose(); if (ch.tufts) { scene.remove(ch.tufts); ch.tufts.dispose && ch.tufts.dispose(); } },
   /* keep the ground built within ~130 m of you (fog hides the rest), a chunk a frame */
   stepChunks(px, pz) {
-    if (this.seed == null || px > SH.DUN.x) return; const C = this.CH, ci = Math.floor(px / C), cj = Math.floor(pz / C), R = 4, H = SH.HALF + 34; let built = 0;
-    const want = []; for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) { if ((i + 1) * C < SH.XMIN - 34 || i * C > H || (j + 1) * C < -H || j * C > SH.ZMAX + 34) continue; const d = Math.hypot((i + 0.5) * C - px, (j + 0.5) * C - pz); if (d < 130 && !this.chunks.has(i + ',' + j)) want.push([d, i, j]); }
+    const lane = px > SH.DUN.x && SH.inMobaWide(px, pz); if (this.seed == null || (px > SH.DUN.x && !lane)) return; const C = this.CH, ci = Math.floor(px / C), cj = Math.floor(pz / C), R = 4, H = SH.HALF + 34; let built = 0;
+    const want = []; for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) { if (lane ? !SH.inMobaWide((i + 0.5) * C, (j + 0.5) * C) : ((i + 1) * C < SH.XMIN - 34 || i * C > H || (j + 1) * C < -H || j * C > SH.ZMAX + 34)) continue; const d = Math.hypot((i + 0.5) * C - px, (j + 0.5) * C - pz); if (d < 130 && !this.chunks.has(i + ',' + j)) want.push([d, i, j]); }
     want.sort((a, b) => a[0] - b[0]); for (const [, i, j] of want) { if (built >= (this.chunks.size < 8 ? 40 : 1)) break; this.chunks.set(i + ',' + j, this.buildChunk(i, j)); built++; }
     for (const [k, ch] of this.chunks) if (Math.hypot((ch.ci + 0.5) * C - px, (ch.cj + 0.5) * C - pz) > 180) { this.dropChunk(ch); this.chunks.delete(k); }
   },
@@ -916,7 +917,7 @@ const MoonGlint = {
 };
 const _mg = new V3();
 function applyDayNight() {
-  const inLane = typeof Lane !== 'undefined' && Lane.in(me() && me().pos), h = inLane ? 12 : timeOfDay(); const a = (h - 6) / 12 * Math.PI; const el = Math.sin(a);   // it is always midday in the lane
+  const inLane = typeof Lane !== 'undefined' && Lane.in(me() && me().pos), h = inLane ? 14.6 : timeOfDay(); const a = (h - 6) / 12 * Math.PI; const el = Math.sin(a);   // it is always midday in the lane
   const day = clamp(el * 3 + 0.3, 0, 1); G.night = 1 - day;
   const duskAmt = clamp(1 - Math.abs(el) * 4, 0, 1);
   const c = DAY.tmp.copy(DAY.night).lerp(DAY.sky, day); c.lerp(DAY.dusk, duskAmt * 0.55 * (day > 0 ? 1 : 0.5));

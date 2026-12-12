@@ -416,7 +416,7 @@ body.building #prompt{bottom:178px}body.building #hotbar,body.building #abilbar,
 <script src="../shared/shared.js"></script>
 <script src="sfx.js"></script>
 <script>
-var APP_VERSION = "0.99.30";
+var APP_VERSION = "0.99.31";
 'use strict';
 /* ================= CORE ================= */
 /* ---------- colour ----------
@@ -6704,7 +6704,8 @@ const UI = {
   interactKey() {
     { const c = me(), F = c && Forts.standardNear(c.pos.x, c.pos.z, 2.4); if (F) return Forts.panel(F.id); }
     if (this.storeId) return this.closeStore();
-    { const c = me(), t = c && Structs.nearest(c.pos.x, c.pos.z, 2.2, s => s.built && s.type === 'claim_tower' && (Net.localY || 0) < (s.y || 0) + 2); if (t) return this.openStore(t.id); }
+    if (Lane.side) { if (Lane.portAt(me())) { send({ t: 'lane', op: 'recall', via: 1 }); return; } }
+    else { const c = me(), t = c && Structs.nearest(c.pos.x, c.pos.z, 2.2, s => s.built && s.type === 'claim_tower' && (Net.localY || 0) < (s.y || 0) + 2); if (t) return this.openStore(t.id); }
     { const c = me(), p = c && (Net.localY || 0) < GH(c.pos.x, c.pos.z) + 1.5 && Pens.at(c.pos.x, c.pos.z, 1.4); if (p) return this.openStore(p.id); }
     if (this.promptFire) return this.openFire(this.promptFire);
     if (this.promptStore) return this.openStore(this.promptStore);
@@ -7002,7 +7003,8 @@ function interactPrompt(c, y) {
     if (s.type === 'sawhorse' && !(s.orders && s.orders.length) && Net.you && Net.you.carry && Net.you.carry.type === 'log') { put(d - 0.15, `<kbd>F</kbd> Lay the ${(SH.WOODS[Net.you.carry.wood || 'oak'] || {}).name.toLowerCase()} log on the sawhorse and saw it`); continue; }
     if (s.orders && s.orders.length) { const o = s.orders[0], on = o[0] === 'plank' ? `${(SH.WOODS[o[3] || 'oak'] || {}).name} planks` : ((SH.RECIPES.find(r => r.id === o[0]) || {}).name || o[0]); const meWorking = c.working; put(d - 0.1, `${meWorking ? 'Working' : `<kbd>F</kbd> Work the ${nm}`}: ${on} <b>${Math.round(o[1] * 100)}%</b>${o[2] !== Net.name ? ` (for ${o[2]})` : ''}${s.orders.length > 1 ? ` · ${s.orders.length - 1} more waiting` : ''}${meWorking ? ' · move to stop' : ''}`); } }
   for (const s of Structs.map.values()) if (s.burn && Math.hypot(s.x - c.pos.x, s.z - c.pos.z) < 3) { put(0.05, `<kbd>F</kbd> Douse the fire${Net.you && Net.you.inv.some(q => q && q.id === 'bucket_water') ? '' : ' (you need a bucket of water)'}`); break; }
-  { const t = Structs.nearest(c.pos.x, c.pos.z, 2.2, s => s.built && s.type === 'claim_tower' && (Net.localY || 0) < (s.y || 0) + 2); if (t) { const d = Math.max(0, Math.hypot(t.x - c.pos.x, t.z - c.pos.z) - t.r); put(d, `<kbd>F</kbd> ${t.owner === Net.name ? 'Your watchtower' : `${t.owner}'s watchtower`} · upkeep and stash`); } }
+  if (Lane.side) { const w = Lane.portAt(c); if (w) put(0.1, w === 'keep' ? '<kbd>F</kbd> Teleport to your foremost tower (5 s)' : '<kbd>F</kbd> Teleport back to your castle (5 s)'); }
+  else { const t = Structs.nearest(c.pos.x, c.pos.z, 2.2, s => s.built && s.type === 'claim_tower' && (Net.localY || 0) < (s.y || 0) + 2); if (t) { const d = Math.max(0, Math.hypot(t.x - c.pos.x, t.z - c.pos.z) - t.r); put(d, `<kbd>F</kbd> ${t.owner === Net.name ? 'Your watchtower' : `${t.owner}'s watchtower`} · upkeep and stash`); } }
   { const p = (Net.localY || 0) < GH(c.pos.x, c.pos.z) + 1.5 && Pens.at(c.pos.x, c.pos.z, 1.4); if (p) { const P = SH.PENS[p.type], an = (p.pen && p.pen.an) || [], cnt = {}; for (const q of an) { const w = SH.animalTitle(P.sp, q[0], q[1]); cnt[w] = (cnt[w] || 0) + 1; } const food = p.pen ? Object.values(p.pen.food || {}).reduce((a, n) => a + n, 0) : 0;
     put(0.3, `<kbd>F</kbd> ${SH.BUILDS[p.type].name}${Towers.side(p.owner) ? '' : ` (${escH(p.owner)}'s)`} · ${an.length ? Object.entries(cnt).map(([w, n]) => n + ' ' + w.toLowerCase() + (n > 1 && !/s$/.test(w) ? 's' : '')).join(', ') : 'empty'} · feed ${food}${p.pen && p.pen.eggs ? ' · ' + p.pen.eggs + ' eggs' : ''}${p.pen && p.pen.hungry ? ' · <span style="color:#ff8a70">hungry</span>' : ''}`); } }
   { const F = Forts.standardNear(c.pos.x, c.pos.z, 2.4); if (F) { const d = Math.hypot(c.pos.x - F.standard.x, c.pos.z - F.standard.z), T = Forts.st[F.id] || {}; put(d - 1, `<kbd>F</kbd> Standard of ${F.name} · ${T.owner ? `held by ${T.owner} (level ${T.level})` : 'held by mercenaries'}`); } }
@@ -8096,10 +8098,21 @@ const Lane = {
     if (this.keeps) for (const k of this.keeps) { const [px, pz] = P(k.x, k.z); x.fillStyle = colOf(k.sd); x.strokeStyle = '#000'; x.lineWidth = 2; x.beginPath(); x.moveTo(px, pz - 14); x.lineTo(px + 13, pz + 10); x.lineTo(px - 13, pz + 10); x.closePath(); x.fill(); x.stroke(); }
     const c = me(); for (const e of Net.chars.values()) { const k = e.c; if (!k.pos || !k.alive || k.fow || !e.look || !e.look.sd || !this.in(k.pos)) continue; const [px, pz] = P(k.pos.x, k.pos.z), pl = e.look.kind === 'player' || e.look.hero, r = k === c ? 8 : pl ? 6.5 : 3.2; x.fillStyle = k === c ? '#ffffff' : colOf(e.look.sd); x.beginPath(); x.arc(px, pz, r, 0, 6.3); x.fill(); if (pl || k === c) { x.strokeStyle = k === c ? colOf(e.look.sd) : '#000'; x.lineWidth = k === c ? 3.5 : 2; x.stroke(); } }
   },
+  /* which of your own standing towers (or your keep) you are close enough to use: F there teleports you */
+  portAt(c) { if (!c || !this.side || !this.turrets) return ''; for (const q of this.turrets) if (q.up && q.tw.side === this.side && Math.hypot(c.pos.x - q.tw.x, c.pos.z - q.tw.z) < 4.6) return 'tower'; for (const k of this.keeps) if (k.up && k.sd === this.side && Math.hypot(c.pos.x - k.x, c.pos.z - k.z) < 5.2) return 'keep'; return ''; },
+  /* a health bar over every tower and keep, with the numbers under it in small letters */
+  bars() {
+    if (!this.turrets || !this.thp) return; const all = this.turrets.map(q => ({ o: q, x: q.tw.x, z: q.tw.z, sd: q.tw.side, y: 11.2 })).concat(this.keeps.map(k => ({ o: k, x: k.x, z: k.z, sd: k.sd, y: 18.4 })));
+    for (const a of all) { const h = this.thp.find(p => Math.abs(p[0] - a.x) < 1.5 && Math.abs(p[1] - a.z) < 1.5); if (!h) continue; const o = a.o;
+      if (!o.bar) { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 72; const tx = new THREE.CanvasTexture(cv), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, transparent: true, depthTest: false, depthWrite: false })); sp.scale.set(5.6, 1.575, 1); sp.position.set(a.x, SH.MOBA.y + a.y, a.z); sp.renderOrder = 30; this.g.add(sp); o.bar = { cv, tx, sp, sig: '' }; }
+      const sig = h[2] + '/' + h[3]; o.bar.sp.visible = h[2] > 0; if (o.bar.sig === sig) continue; o.bar.sig = sig; const x = o.bar.cv.getContext('2d'), f = Math.max(0, Math.min(1, h[2] / h[3])); x.clearRect(0, 0, 256, 72);
+      x.fillStyle = 'rgba(0,0,0,0.78)'; x.fillRect(6, 6, 244, 28); x.fillStyle = a.sd === 'A' ? '#4a8cff' : '#f04a3a'; x.fillRect(10, 10, 236 * f, 20); x.strokeStyle = 'rgba(255,255,255,0.55)'; x.lineWidth = 2; x.strokeRect(6, 6, 244, 28);
+      x.font = '600 17px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'top'; x.lineWidth = 4; x.strokeStyle = 'rgba(0,0,0,0.9)'; x.strokeText(sig, 128, 40); x.fillStyle = '#f0e8d4'; x.fillText(sig, 128, 40); o.bar.tx.needsUpdate = true; }
+  },
   /* ---- recall (B): six seconds standing still and unhurt, and you are back in your castle ---- */
   recallUi() {
     if (!this.rc) { const d = this.rc = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;bottom:210px;transform:translateX(-50%);z-index:22;width:260px;padding:5px 8px;border-radius:6px;background:rgba(14,18,30,0.88);border:1px solid #7ab0ff;color:#dce8ff;font:700 13px Georgia,serif;text-align:center;pointer-events:none;display:none'; d.innerHTML = '<div class="t"></div><div style="height:7px;margin-top:4px;border-radius:4px;background:rgba(255,255,255,0.12);overflow:hidden"><div class="b" style="height:100%;background:#7ab0ff;width:0"></div></div>'; document.body.appendChild(d); }
-    const left = this.recallAt ? (this.recallAt - performance.now()) / 1000 : 0; this.rc.style.display = left > 0 ? 'block' : 'none'; if (left > 0) { this.rc.querySelector('.t').textContent = `Recalling to the castle… ${left.toFixed(1)} s  (moving or being hit breaks it)`; this.rc.querySelector('.b').style.width = (100 - left / 6 * 100) + '%'; }
+    const left = this.recallAt ? (this.recallAt - performance.now()) / 1000 : 0; this.rc.style.display = left > 0 ? 'block' : 'none'; if (left > 0) { this.rc.querySelector('.t').textContent = `Teleporting to ${this.recallTo || 'the castle'}… ${left.toFixed(1)} s  (moving or being hit breaks it)`; this.rc.querySelector('.b').style.width = (100 - left / (this.recallLen || 6) * 100) + '%'; }
   },
   shot(e) { const q = this.turrets && this.turrets[e.i]; if (!q) return; q.want = Math.atan2(e.x - q.tw.x, e.z - q.tw.z); q.yaw = q.want; q.kick = 1; if (typeof SFX !== 'undefined' && SFX.tone) SFX.tone({ f: 190, f2: 80, dur: 0.16, v: 0.22, type: 'square', pos: new V3(q.tw.x, SH.MOBA.y + 7, q.tw.z) }); },
   /* which rings to show: only towers still standing; and say so when you step into an enemy tower's reach */
@@ -8154,7 +8167,7 @@ const Lane = {
     return w;
   },
   toggle(on) { this.panel(); this.open = on == null ? !this.open : on; if (this.open) { if (!this.cls) this.cls = (typeof Level !== 'undefined' && Level.p && !Level.p.moba && Level.p.cls) || 'fighter'; if (!this.race) this.race = (typeof Level !== 'undefined' && Level.p && Level.p.race) || 'human'; send({ t: 'lane', op: 'state' }); } this.draw(); },
-  onLane(m) { if (m.recall != null) { this.recallAt = m.recall ? performance.now() + m.recall * 1000 : 0; if (m.broke && typeof toast === 'function') toast('Recall broken.'); return; } this.panel(); if (m.result) { this.res = m; this.open = true; this.draw(); return; } const was = this.q; this.q = m; if (m.found && !(was && was.found)) { this.open = true; this.foundAt = performance.now() + m.found * 1000; } if (!m.found) this.foundAt = 0; this.draw(); },
+  onLane(m) { if (m.hp) { this.thp = m.hp; this.bars(); return; } if (m.recall != null) { this.recallAt = m.recall ? performance.now() + m.recall * 1000 : 0; this.recallLen = m.recall || 6; this.recallTo = m.what === 'tower' ? 'your foremost tower' : 'the castle'; if (m.broke && typeof toast === 'function') toast('Recall broken.'); return; } this.panel(); if (m.result) { this.res = m; this.open = true; this.draw(); return; } const was = this.q; this.q = m; if (m.found && !(was && was.found)) { this.open = true; this.foundAt = performance.now() + m.found * 1000; } if (!m.found) this.foundAt = 0; this.draw(); },
   draw() {
     const w = this.panel(); this.btn.style.display = typeof Net !== 'undefined' && Net.you ? 'block' : 'none'; this.btn.style.borderColor = this.q && (this.q.q || this.q.found) ? '#f0d060' : 'rgba(232,200,120,0.35)'; this.btn.textContent = this.q && this.q.found ? '⚔ Match found!' : this.q && this.q.q ? '⚔ In queue… (O)' : '⚔ Instances (O)';
     w.style.display = this.open ? 'block' : 'none'; if (!this.open) return; const q = this.q || {}, B = (a, label, extra) => `<span data-a="${a}" ${extra || ''} style="display:inline-block;margin:4px 6px 0 0;padding:7px 14px;border-radius:4px;cursor:pointer;background:linear-gradient(#3a2f1c,#241c10);border:1px solid #c8a858;color:#f0dca0;font:600 13px Georgia,serif">${label}</span>`;

@@ -485,7 +485,8 @@ const UI = {
   interactKey() {
     { const c = me(), F = c && Forts.standardNear(c.pos.x, c.pos.z, 2.4); if (F) return Forts.panel(F.id); }
     if (this.storeId) return this.closeStore();
-    { const c = me(), t = c && Structs.nearest(c.pos.x, c.pos.z, 2.2, s => s.built && s.type === 'claim_tower' && (Net.localY || 0) < (s.y || 0) + 2); if (t) return this.openStore(t.id); }
+    if (Lane.side) { if (Lane.portAt(me())) { send({ t: 'lane', op: 'recall', via: 1 }); return; } }
+    else { const c = me(), t = c && Structs.nearest(c.pos.x, c.pos.z, 2.2, s => s.built && s.type === 'claim_tower' && (Net.localY || 0) < (s.y || 0) + 2); if (t) return this.openStore(t.id); }
     { const c = me(), p = c && (Net.localY || 0) < GH(c.pos.x, c.pos.z) + 1.5 && Pens.at(c.pos.x, c.pos.z, 1.4); if (p) return this.openStore(p.id); }
     if (this.promptFire) return this.openFire(this.promptFire);
     if (this.promptStore) return this.openStore(this.promptStore);
@@ -783,7 +784,8 @@ function interactPrompt(c, y) {
     if (s.type === 'sawhorse' && !(s.orders && s.orders.length) && Net.you && Net.you.carry && Net.you.carry.type === 'log') { put(d - 0.15, `<kbd>F</kbd> Lay the ${(SH.WOODS[Net.you.carry.wood || 'oak'] || {}).name.toLowerCase()} log on the sawhorse and saw it`); continue; }
     if (s.orders && s.orders.length) { const o = s.orders[0], on = o[0] === 'plank' ? `${(SH.WOODS[o[3] || 'oak'] || {}).name} planks` : ((SH.RECIPES.find(r => r.id === o[0]) || {}).name || o[0]); const meWorking = c.working; put(d - 0.1, `${meWorking ? 'Working' : `<kbd>F</kbd> Work the ${nm}`}: ${on} <b>${Math.round(o[1] * 100)}%</b>${o[2] !== Net.name ? ` (for ${o[2]})` : ''}${s.orders.length > 1 ? ` · ${s.orders.length - 1} more waiting` : ''}${meWorking ? ' · move to stop' : ''}`); } }
   for (const s of Structs.map.values()) if (s.burn && Math.hypot(s.x - c.pos.x, s.z - c.pos.z) < 3) { put(0.05, `<kbd>F</kbd> Douse the fire${Net.you && Net.you.inv.some(q => q && q.id === 'bucket_water') ? '' : ' (you need a bucket of water)'}`); break; }
-  { const t = Structs.nearest(c.pos.x, c.pos.z, 2.2, s => s.built && s.type === 'claim_tower' && (Net.localY || 0) < (s.y || 0) + 2); if (t) { const d = Math.max(0, Math.hypot(t.x - c.pos.x, t.z - c.pos.z) - t.r); put(d, `<kbd>F</kbd> ${t.owner === Net.name ? 'Your watchtower' : `${t.owner}'s watchtower`} · upkeep and stash`); } }
+  if (Lane.side) { const w = Lane.portAt(c); if (w) put(0.1, w === 'keep' ? '<kbd>F</kbd> Teleport to your foremost tower (5 s)' : '<kbd>F</kbd> Teleport back to your castle (5 s)'); }
+  else { const t = Structs.nearest(c.pos.x, c.pos.z, 2.2, s => s.built && s.type === 'claim_tower' && (Net.localY || 0) < (s.y || 0) + 2); if (t) { const d = Math.max(0, Math.hypot(t.x - c.pos.x, t.z - c.pos.z) - t.r); put(d, `<kbd>F</kbd> ${t.owner === Net.name ? 'Your watchtower' : `${t.owner}'s watchtower`} · upkeep and stash`); } }
   { const p = (Net.localY || 0) < GH(c.pos.x, c.pos.z) + 1.5 && Pens.at(c.pos.x, c.pos.z, 1.4); if (p) { const P = SH.PENS[p.type], an = (p.pen && p.pen.an) || [], cnt = {}; for (const q of an) { const w = SH.animalTitle(P.sp, q[0], q[1]); cnt[w] = (cnt[w] || 0) + 1; } const food = p.pen ? Object.values(p.pen.food || {}).reduce((a, n) => a + n, 0) : 0;
     put(0.3, `<kbd>F</kbd> ${SH.BUILDS[p.type].name}${Towers.side(p.owner) ? '' : ` (${escH(p.owner)}'s)`} · ${an.length ? Object.entries(cnt).map(([w, n]) => n + ' ' + w.toLowerCase() + (n > 1 && !/s$/.test(w) ? 's' : '')).join(', ') : 'empty'} · feed ${food}${p.pen && p.pen.eggs ? ' · ' + p.pen.eggs + ' eggs' : ''}${p.pen && p.pen.hungry ? ' · <span style="color:#ff8a70">hungry</span>' : ''}`); } }
   { const F = Forts.standardNear(c.pos.x, c.pos.z, 2.4); if (F) { const d = Math.hypot(c.pos.x - F.standard.x, c.pos.z - F.standard.z), T = Forts.st[F.id] || {}; put(d - 1, `<kbd>F</kbd> Standard of ${F.name} · ${T.owner ? `held by ${T.owner} (level ${T.level})` : 'held by mercenaries'}`); } }

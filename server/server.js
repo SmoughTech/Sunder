@@ -3945,7 +3945,7 @@ function start(opts = {}) {
       if (!a || !a.side || a.side === st.moba || !Match || Match.over) return; const up = k => Match.towers.some(id => { const o = W.structs.get(id); return o && o.built && o.moba === st.moba && (k ? o.tk === k : true); });
       if (st.core ? up(0) : st.tk === 2 && up(1)) return a.msg(st.core ? 'The keep cannot be harmed while a tower of theirs still stands.' : 'The inner tower cannot be harmed while the outer one stands.', 'info', 'post'); }
     else if (a && a.kind === 'player' && sameSide(st.owner, a.name)) return a.msg('That is your own watchtower.', 'info', 'post');
-    st.hp = (st.hp == null ? S.TOWER_HP : st.hp) - dmg; ev({ k: 'bash', id: st.id, a: a ? a.id : 0, x: r2(st.x), z: r2(st.z) });
+    st.hp = (st.hp == null ? S.TOWER_HP : st.hp) - dmg; ev({ k: 'bash', id: st.id, a: a ? a.id : 0, x: r2(st.x), z: r2(st.z) }); if (st.moba && Match && W.clock - (Match.hpAt || 0) > 0.2) mobaTowerHp();
     if (st.owner && W.clock - (st.warnAt || 0) > 60) { st.warnAt = W.clock; const o = settlerOnline(st.owner); if (o) o.msg(`Your watchtower is under attack${a && a.name ? ' by ' + a.name : ''}!`, 'bad', 'towatk'); }
     if (st.hp > 0) { if (Math.random() < 0.4) ev({ k: 'struct', s: structOut(st) }); return; }
     towerRuin(st, 'attack', a);
@@ -4153,6 +4153,7 @@ function start(opts = {}) {
     send(cl, { t: 'dead', by: killer && killer.name ? killer.name : '', wait }); mobaSay(killer && killer.name ? `${t.name} was killed by ${killer.name}.` : `${t.name} died.`, t.side === 'A' ? 'info' : 'info');
   }
   function mobaRespawn(cl) { const m = cl.match; if (W.clock < m.backAt) return send(cl, { t: 'msg', text: `You return in ${Math.ceil(m.backAt - W.clock)} s.`, cls: 'info' }); const c = W.chars.get(cl.charId); if (c && c.alive) return; if (c) { c.client = null; c.kind = 'corpse'; } mobaChar(cl); }
+  const mobaTowerHp = () => { const M = Match; if (!M) return; M.hpAt = W.clock; const L = []; for (const id of M.towers.concat([M.core.A, M.core.B])) { const st = W.structs.get(id); if (!st) continue; const mx = st.core ? S.TOWER_HP : 1500; L.push([r2(st.x), r2(st.z), st.built ? Math.max(0, Math.round(st.hp == null ? mx : st.hp)) : 0, mx]); } for (const cl of mobaClients()) send(cl, { t: 'lane', hp: L }); };
   const mobaHud = cl => { const m = cl.match; if (m) send(cl, { t: 'moba', on: 1, side: m.side, name: MB.names[m.side], gold: m.gold, k: m.kills, d: m.deaths, t0: Match ? Math.round(W.clock - Match.t0) : 0 }); };
   const mobaLevelMods = lvl => ({ hp: 14 * (lvl - 1), dmg: 0.035 * (lvl - 1), sta: 0.02 * (lvl - 1), mana: 0.03 * (lvl - 1) });   // what every match level gives by itself
   /* gold and experience for a player in the match; a level brings a point to spend and a little health back */
@@ -4263,7 +4264,7 @@ function start(opts = {}) {
     if (m.op === 'queue') { if (cl.match) return; if (!c || !c.alive) return send(cl, { t: 'msg', text: 'You have to be alive to queue.', cls: 'info' }); laneQ.set(cl, { cls: S.CLASSES[m.cls] ? m.cls : (c.prog && c.prog.cls) || 'fighter', race: S.RACES[m.race] ? m.race : '', ok: false }); }
     else if (m.op === 'unqueue') { laneQ.delete(cl); if (laneFound) laneFound.list = laneFound.list.filter(q => q !== cl); }
     else if (m.op === 'accept') { const q = laneQ.get(cl); if (q && laneFound && laneFound.list.includes(cl)) { q.ok = true; if (laneFound.list.every(o => (laneQ.get(o) || {}).ok)) laneFound.until = W.clock; } }
-    else if (m.op === 'recall') { mobaRecall(cl); return; }
+    else if (m.op === 'recall') { mobaRecall(cl, !!m.via); return; }
     else if (m.op === 'leave') { if (cl.match) { mobaLeave(cl, 'You left the match. You are back where you were.'); mobaBots(); } }
     laneState(cl); stepLaneQ();
   }
@@ -4276,11 +4277,16 @@ function start(opts = {}) {
     mobaBots();
   }
   /* recall: stand still for six seconds, unhurt, and you are back in your castle yard. And the yard is a fountain: its own side mends fast there. */
-  function mobaRecall(cl) { const c = W.chars.get(cl.charId); if (!cl.match || !c || !c.alive || c.state !== 'active') return; if (c.recall) { c.recall = null; return send(cl, { t: 'lane', recall: 0 }); } c.recall = { until: W.clock + 6, x: c.x, z: c.z, hp: c.hp }; send(cl, { t: 'lane', recall: 6 }); ev({ k: 'heal', id: c.id }); }
+  function mobaRecall(cl, via) { const c = W.chars.get(cl.charId); if (!cl.match || !Match || !c || !c.alive || c.state !== 'active') return; if (c.recall) { c.recall = null; return send(cl, { t: 'lane', recall: 0 }); }
+    let secs = 6, to = null, what = '';
+    if (via) {   // at one of your own towers: five seconds, and you are in your castle. At your own keep: five seconds, and you stand behind your foremost tower.
+      const side = cl.match.side, near = Match.towers.concat([Match.core[side]]).map(id => W.structs.get(id)).filter(st => st && st.built && st.moba === side && Math.hypot(st.x - c.x, st.z - c.z) < 5.5).sort((p, q) => Math.hypot(p.x - c.x, p.z - c.z) - Math.hypot(q.x - c.x, q.z - c.z))[0]; if (!near) return; secs = 5;
+      if (near.core) { const fr = Match.towers.map(id => W.structs.get(id)).filter(st => st && st.built && st.moba === side).sort((p, q) => p.tk - q.tk)[0]; if (!fr) return c.msg('You have no tower left standing to go to.', 'info'); const dir = side === 'A' ? -1 : 1; to = { x: fr.x + dir * 3.2, z: 0 }; what = 'tower'; } else what = 'castle'; }
+    c.recall = { until: W.clock + secs, x: c.x, z: c.z, hp: c.hp, to }; send(cl, { t: 'lane', recall: secs, what }); ev({ k: 'heal', id: c.id }); }
   function stepRecall() {
     for (const cl of mobaClients()) { const c = W.chars.get(cl.charId), r = c && c.recall; if (!r) continue;
       if (!c.alive || c.state !== 'active' || Math.hypot(c.x - r.x, c.z - r.z) > 0.6 || c.hp < r.hp - 0.5 || c.c.st !== 'idle') { c.recall = null; send(cl, { t: 'lane', recall: 0, broke: 1 }); continue; } r.hp = Math.max(r.hp, c.hp);
-      if (W.clock >= r.until) { c.recall = null; const sp = mobaSpot(cl.match.side); c.x = sp.x; c.z = sp.z; c.y = c.gy = S.terrainH(sp.x, sp.z); c.vx = c.vz = 0; ev({ k: 'tp', id: c.id }); ev({ k: 'heal', id: c.id }); send(cl, { t: 'lane', recall: 0, done: 1 }); } }
+      if (W.clock >= r.until) { c.recall = null; const sp = r.to || mobaSpot(cl.match.side); c.x = sp.x; c.z = sp.z; c.y = c.gy = S.terrainH(sp.x, sp.z); c.vx = c.vz = 0; ev({ k: 'tp', id: c.id }); ev({ k: 'heal', id: c.id }); send(cl, { t: 'lane', recall: 0, done: 1 }); } }
   }
   /* the towers shoot by themselves: every second or so a bolt at the nearest enemy within reach, soldiers and bots before players */
   function stepTurrets(dt) {
@@ -4319,7 +4325,7 @@ function start(opts = {}) {
     stepBots();
     if (!M.over && W.clock >= M.waveAt && M.players.size) { M.waveAt = W.clock + 30; mobaWave('A'); mobaWave('B'); }
     for (const cl of mobaClients()) { const c = W.chars.get(cl.charId), C = MB.castle[cl.match.side]; if (c && c.alive && Math.abs(c.z) < 10.5 && Math.abs(c.x - C.x) < MB.gateD && c.hp < c.maxHp) { c.hp = Math.min(c.maxHp, c.hp + c.maxHp * 0.14); c.sta = STA.max; if (c.mana != null) c.mana = Math.max(c.mana, c.maxMana || c.mana); c.youDirty = true; } }   // the castle yard mends its own
-    stepCamps(); stepBarrels(); M.chars = M.chars.filter(id => { const a = W.chars.get(id); if (a && a.camp && !a.alive && W.clock - (a.deadAt || (a.deadAt = W.clock)) > 12) { removeChar(a); return false; } return !!a; });
+    mobaTowerHp(); stepCamps(); stepBarrels(); M.chars = M.chars.filter(id => { const a = W.chars.get(id); if (a && a.camp && !a.alive && W.clock - (a.deadAt || (a.deadAt = W.clock)) > 12) { removeChar(a); return false; } return !!a; });
     for (const id of M.chars) { const a = W.chars.get(id); if (a && a.laneShop) { a.hp = a.maxHp; continue; } if (a && a.alive && a.perch) { a.y = a.gy = a.perch; a.vy = 0; } }
     if (!M.over) for (const side of ['A', 'B']) { const core = W.structs.get(M.core[side]); if (!core || !core.built) { M.over = W.clock; M.winner = side === 'A' ? 'B' : 'A'; mobaSay(`The keep of ${mobaName(side)} has fallen. ${mobaName(M.winner)} wins!`, 'good'); break; } }
     if (M.over && W.clock - M.over > 12) return mobaEnd();
@@ -4410,7 +4416,7 @@ function start(opts = {}) {
   }
   const healMul = c => Math.max(0.2, 1 + ((c.mods && c.mods.heal) || 0));
   const attrMods = A => { const o = {}; for (const a in A) for (const k in S.ATTRS[a].per) o[k] = (o[k] || 0) + S.ATTRS[a].per[k] * A[a]; return o; };
-  function extraMods(c) { const R = S.RACES[c.race], L = []; if (c.moba && c.prog && c.prog.moba) L.push(mobaLevelMods(c.prog.lvl)); if (R) { L.push(R.mods); if (R.night && isNight()) L.push(R.night); } for (const f of c.fx || []) L.push(f.mods); for (const sl in c.eqx || {}) if (c.equip[sl] && c.eqx[sl] && c.eqx[sl].en) L.push(c.eqx[sl].en.mods); if (c.blood) L.push(Object.fromEntries(Object.entries(BLOOD_PER).map(([k, v]) => [k, v * c.blood]))); return L; }
+  function extraMods(c) { const R = S.RACES[c.race], L = []; if (c.moba && c.prog && c.prog.moba) L.push(mobaLevelMods(c.prog.lvl)); if (R) { L.push(R.mods); if (R.night && (c.moba || isNight())) L.push(R.night); } for (const f of c.fx || []) L.push(f.mods); for (const sl in c.eqx || {}) if (c.equip[sl] && c.eqx[sl] && c.eqx[sl].en) L.push(c.eqx[sl].en.mods); if (c.blood) L.push(Object.fromEntries(Object.entries(BLOOD_PER).map(([k, v]) => [k, v * c.blood]))); return L; }
   /* ---------------- abilities: Z = class, X / T = race ---------------- */
   const hidden = c => c.hideUntil > W.clock;
   function unhide(c) { if (hidden(c)) { c.hideUntil = 0; ev({ k: 'abil', id: c.id, a: 'unhide' }); } }
@@ -4467,7 +4473,7 @@ function start(opts = {}) {
     const id = S.abilSlots(c.prog)[slot], A0 = id && S.ABIL[id]; if (!A0 || !c.alive) return; const A = c.prog.moba && slot < 5 ? S.mobaRanked(id, c.prog.moba.rank[id] || 1) : A0;
     if (id === 'wolf' && c.wolf) { c.fx = (c.fx || []).filter(f => f.id !== 'wolf'); setWolf(c, false); recalc(c); return; } // press again to change back
     const left = ((c.acd || {})[id] || 0) - W.clock; if (left > 0) return c.msg(`${A.name} is ready in ${Math.ceil(left)} s.`, 'info', 'abil');
-    if (A.night && !isNight()) return c.msg(`${A.name} only works at night.`, 'info', 'abil');
+    if (A.night && !c.moba && !isNight()) return c.msg(`${A.name} only works at night.`, 'info', 'abil');
     const free = id === 'resolve'; if (!free && (c.state !== 'active' || c.frozenT > 0 || c.climb)) return;
     if (A.mana && c.mana < A.mana) return c.msg('Not enough mana.', 'info', 'mana');
     const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw); let ok = true;
@@ -4530,7 +4536,7 @@ function start(opts = {}) {
     for (const c of W.chars.values()) {
       if (c.kind !== 'player' || !c.alive || !c.race) continue; const R = S.RACES[c.race];
       if (c.race === 'frogfolk' && c.missing.size) { c.regrowT = (c.regrowT || 0) + 2; if (c.regrowT >= 20) { c.regrowT = 0; regrow(c, false); } } else c.regrowT = 0;
-      if (R.night && c.wasNight !== night) { c.wasNight = night; recalc(c); c.msg(night ? 'Night falls. You feel the wolf in you.' : 'Dawn. The wolf sleeps.', 'info'); if (!night && c.wolf) { c.fx = c.fx.filter(f => f.id !== 'wolf'); setWolf(c, false); recalc(c); } }
+      if (R.night && c.moba) { if (!c.wasNight) { c.wasNight = true; recalc(c); } } else if (R.night && c.wasNight !== night) { c.wasNight = night; recalc(c); c.msg(night ? 'Night falls. You feel the wolf in you.' : 'Dawn. The wolf sleeps.', 'info'); if (!night && c.wolf) { c.fx = c.fx.filter(f => f.id !== 'wolf'); setWolf(c, false); recalc(c); } }
       if (R.townBan || c.wolf) { const inT = S.inTown(c.x, c.z, 8); if (inT && !c.inTownWarn) c.msg(c.wolf ? 'The town guards attack a wolf on sight. Change back or get out!' : 'The town guards attack vampires on sight. Get out!', 'bad'); c.inTownWarn = inT; } else c.inTownWarn = false;
     }
   }
@@ -4704,7 +4710,7 @@ function start(opts = {}) {
       else { p.cards.push(id); c.msg(`${S.CARDS[id].name}: ${S.CARDS[id].desc}.`, 'good'); }
       p.draws--; p.hand = null; recalc(c); if (h.cls) c.msg(`Your ${S.CLASSES[id].name} arm is open in the galaxy (J): spend star points there for skills like ${S.ABIL[S.CLASS_ABIL[id]].name}.`, 'good'); return sendProg(c); }
   }
-  function youOut(c) { const hm = c.mount && W.chars.get(c.mount); if (c.inv && c.equip) fitInv(c); return { t: 'you', ways: c.client ? waysOf(c).map(o => [wayKey(o), wayName(o), r2(o.x), r2(o.z), o.type === 'waystone' ? 1 : 0]) : undefined, br: c.breath == null ? undefined : Math.round(c.breath), pull: c.wagon || undefined, haul: hm && hm.wagon ? 1 : undefined, side: c.client ? sideNames(c.name) : undefined, id: c.id, hp: Math.max(0, Math.round(c.hp)), maxHp: c.maxHp, inv: c.inv, equip: c.equip, eqx: c.eqx && Object.keys(c.eqx).length ? c.eqx : undefined, carry: c.carry, flag: Math.ceil(c.flagT), dead: !c.alive, st: c.state, ammoSel: c.ammoSel || null, bm: W.blood ? 1 : 0, fxs: (c.fx || []).filter(f => f.show && f.until > W.clock).map(f => [f.show, Math.ceil(f.until - W.clock), f.flag || '']), missing: [...c.missing], bleed: c.bleed > 0 ? 1 : 0, arrows: c.arrows ? c.arrows.length : 0, grave: graveOut(c), admin: c.admin, buff: c.buff ? { id: c.buff.id, left: Math.ceil(c.buff.until - W.clock), t: c.buff.t } : null, rl: timerOut(c), fed: Math.round(c.fed == null ? 100 : c.fed), ab: abilOut(c), night: isNight() ? 1 : 0, blood: c.blood || 0, grab: c.grab ? 1 : 0, held: c.heldBy ? 1 : 0 }; }
+  function youOut(c) { const hm = c.mount && W.chars.get(c.mount); if (c.inv && c.equip) fitInv(c); return { t: 'you', ways: c.client ? waysOf(c).map(o => [wayKey(o), wayName(o), r2(o.x), r2(o.z), o.type === 'waystone' ? 1 : 0]) : undefined, br: c.breath == null ? undefined : Math.round(c.breath), pull: c.wagon || undefined, haul: hm && hm.wagon ? 1 : undefined, side: c.client ? sideNames(c.name) : undefined, id: c.id, hp: Math.max(0, Math.round(c.hp)), maxHp: c.maxHp, inv: c.inv, equip: c.equip, eqx: c.eqx && Object.keys(c.eqx).length ? c.eqx : undefined, carry: c.carry, flag: Math.ceil(c.flagT), dead: !c.alive, st: c.state, ammoSel: c.ammoSel || null, bm: W.blood ? 1 : 0, fxs: (c.fx || []).filter(f => f.show && f.until > W.clock).map(f => [f.show, Math.ceil(f.until - W.clock), f.flag || '']), missing: [...c.missing], bleed: c.bleed > 0 ? 1 : 0, arrows: c.arrows ? c.arrows.length : 0, grave: graveOut(c), admin: c.admin, buff: c.buff ? { id: c.buff.id, left: Math.ceil(c.buff.until - W.clock), t: c.buff.t } : null, rl: timerOut(c), fed: Math.round(c.fed == null ? 100 : c.fed), ab: abilOut(c), night: c.moba || isNight() ? 1 : 0, blood: c.blood || 0, grab: c.grab ? 1 : 0, held: c.heldBy ? 1 : 0 }; }
   /* what the reload wheel shows: [seconds left, full time] for a reload, a bow nock or a spell cooldown */
   function timerOut(c) { const w = c.w; if (!c.loaded && c.reloadT > 0) return [r2(c.reloadT), c.reloadTot || w.reload || c.reloadT]; if (c.nockT > 0) return [r2(c.nockT), c.nockTot || w.nock || c.nockT]; if (c.cd > 0 && w.ranged === 'wand') return [r2(c.cd), c.cdTot || w.cd || c.cd]; return null; }
   function spawnPlayer(cl) {

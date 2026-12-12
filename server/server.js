@@ -550,7 +550,8 @@ function start(opts = {}) {
     if (a.kind === 'player' && t.kind === 'player' && duelOn(a.name, t.name)) { duelTouch(a.name, t.name); return false; } if (t.sp) return !!(t.owner && a.kind === 'player' && a.name !== t.owner); if (t.team === 'bandit' || t.team === 'undead' || t.flagT > 0) return false; if (a.team === 'law' || a.team === 'bandit' || a.team === 'undead') return false; return true; }
   function flag(c, why) { if (c.team === 'law' || c.team === 'bandit' || c.team === 'undead') return; const was = c.flagT > 0; c.flagT = 180 * (1 - Math.min(0.6, (c.mods && c.mods.flag) || 0)); c.youDirty = true; if (!was) { c.msg(`You are flagged as a criminal (${why}). Guards will attack you.`, 'bad'); ev({ k: 'flag', id: c.id, on: 1 }); } }
   function hurt(t, a, o) {
-    if (t.laneShop || (a && a !== t && a.side && a.side === t.side)) return 0;   // the lane: nobody can harm their own side, or a quartermaster
+    if (t.laneShop || (a && a !== t && a.side && a.side === t.side)) return 0;
+    if (a && a !== t && a.team === 'warden' && t.team === 'warden') return 0;   // Hearthwardens never harm each other, whatever a swing or a falling tree does   // the lane: nobody can harm their own side, or a quartermaster
     if (a && t.side && a.side && a.kind === 'player') (t.assist = t.assist || {})[a.name] = W.clock;
     if (t.sp && t.pet && t.pet.armor && S.PET_GEAR[t.pet.armor] && o && o.dmg > 0) o = Object.assign({}, o, { dmg: o.dmg * (1 - S.PET_GEAR[t.pet.armor].res) });   // barding
     if (t.side && o.dism) o = Object.assign({}, o, { dism: 0 });   // no lost limbs or heads in the lane: fights there are settled by health alone
@@ -1442,7 +1443,7 @@ function start(opts = {}) {
       if (t.ang > 0.7) { // crush anyone under the trunk
         const ux = Math.sin(t.fallDir), uz = Math.cos(t.fallDir); const reachH = t.h * Math.sin(t.ang);
         for (const c of charsNear(t.x, t.z, t.h + 1)) {
-          if (!c.alive || t.crushed.has(c.id) || (t.byHW && c.team === 'warden')) continue; const rx = c.x - t.x, rz = c.z - t.z; const along = rx * ux + rz * uz; const perp = Math.abs(rx * uz - rz * ux);
+          if (!c.alive || t.crushed.has(c.id) || c.team === 'warden') continue; const rx = c.x - t.x, rz = c.z - t.z; const along = rx * ux + rz * uz; const perp = Math.abs(rx * uz - rz * ux);
           if (along < 0.6 || along > reachH || perp > 0.6) continue; const hgt = along / Math.tan(Math.max(0.01, t.ang)); if (hgt > 1.7) continue;
           t.crushed.add(c.id); hurt(c, null, { dmg: 75, kind: 'blunt', dism: 0.4, knock: 10, dx: ux, dz: uz, attackDir: 'up', seg: Math.random() < 0.4 ? 'head' : 'torso', forceDown: true });
           if (c.alive) c.msg('A falling tree hit you!', 'bad');
@@ -2553,7 +2554,7 @@ function start(opts = {}) {
         if (this.target && this.target.alive && W.chars.has(this.target.id) && hostileTo(this, this.target) && Math.hypot(this.target.x - c.x, this.target.z - c.z) < 30) best = best || this.target;
         this.target = best; if (best && c.carry && c.team === 'warden') hwDropLogs(c);
       }
-      if (c.hw && this.target && c.c.st === 'idle' && !c.drawing) { const far = Math.hypot(this.target.x - c.x, this.target.z - c.z) > 3.2, shoot = far && invCount(c, 'arrow_crude') > 0 && (c.equip.main === 'shortbow' || invCount(c, 'shortbow') > 0), want = shoot ? 'shortbow' : hwToolOf(c); if (c.equip.main !== want && (c.equip.main === 'shortbow' ? far && !shoot || !far : true)) hwWield(c, want);
+      if (c.hw && this.target && c.c.st === 'idle' && !c.drawing) { const far = Math.hypot(this.target.x - c.x, this.target.z - c.z) > 3.2, shoot = far && invCount(c, 'arrow_crude') > 0 && (c.equip.main === 'shortbow' || invCount(c, 'shortbow') > 0), want = shoot ? 'shortbow' : hwHas(c, 'copper_spear') ? 'copper_spear' : hwToolOf(c); if (c.equip.main !== want && (c.equip.main === 'shortbow' ? far && !shoot || !far : true)) hwWield(c, want);
       }
       const t = this.target;
       if (!t && (this.post || this.route)) {
@@ -3656,10 +3657,17 @@ function start(opts = {}) {
   const HW_RING_N = 40, HW_RING_R = 1.2 / Math.sin(Math.PI / HW_RING_N), HW_HOUSE_R = 10.5, HW_TSEED = ['acorn', 'pine_cone', 'birch_seed'], HW_CSEED = ['wheat_seed', 'carrot_seed', 'onion_seed'];
   const HW_PLAN = [['claim_tower'], ['campfire', 2.6, 2.6], ['crafting_table', 4.8, -2.2], ['sawhorse', 1.0, 5.0], ['stockpile', 1.0, -5.0], ['cabin', 3], ['cabin', 4], ['cabin', 2], ['field'], ['cabin', 5], ['cabin', 1]]
     .concat(Array.from({ length: HW_RING_N - 1 }, (_, k) => ['palisade_wall', 'ring', k + 1])).concat([['cabin', 6], ['cabin', 0], ['cabin', 7]]);
+  const HW_BASE = HW_PLAN.length;   // the village proper; what follows is their working life after it
+  HW_PLAN.push(['palisade_gate', 'ring', 0], ['brick_kiln', -2.6, 5.3], ['furnace', -2.6, -5.3], ['anvil', 5.7, 0.7]);
+  /* what they have learned to win from the ground and to make of it */
+  const HW_ORE = { copper_ore: 'copper', iron_ore: 'iron', tin_ore: 'tin' }, HW_DERIVE = { brick: ['clay', 'kiln', 7.5], copper_bar: ['copper_ore', 'furnace', 7.5], iron_bar: ['iron_ore', 'furnace', 9] };
+  const HW_METAL = [['head', 'copper_helm_kettle'], ['chest', 'copper_chainmail']];
   const hwAt = (lx, lz) => { const H = W.hw, c = Math.cos(H.gateA || 0), sn = Math.sin(H.gateA || 0); return [H.x + lx * c - lz * sn, H.z + lx * sn + lz * c]; };
   let HW_SEEDN = {};
-  const HW_CAP = { log: 2, plank: 4 }, HW_WEAR = [['feet', 'fiber_wraps'], ['legs', 'fiber_pants'], ['chest', 'fiber_shirt']], HW_KEEP = { branch: 16, fiber: 16, stone: 10, log: 4 };
-  const hwToolOf = c => c.hw % 3 === 0 ? 'stone_pick' : 'stone_axe';
+  const HW_CAP = { log: 2, plank: 4, copper_bar: 4, iron_bar: 4, brick: 12, clay: 10, copper_ore: 6, iron_ore: 6 }, HW_WEAR = [['feet', 'fiber_wraps'], ['legs', 'fiber_pants'], ['chest', 'fiber_shirt']], HW_KEEP = { branch: 16, fiber: 16, stone: 30, log: 10, plank: 6, copper_ore: 6 };
+  const hwHas = (c, id) => c.equip.main === id || invCount(c, id) > 0;
+  const hwToolOf = c => c.hw % 3 === 0 ? (hwHas(c, 'copper_pick') ? 'copper_pick' : 'stone_pick') : (hwHas(c, 'copper_axe') ? 'copper_axe' : 'stone_axe');
+  const hwStation = k => hwBuilt(k === 'table' ? W.hw.table : k === 'anvil' ? W.hw.anvil : W.hw.fire);
   const hwMembers = () => (W.hw.ids || []).map(id => W.chars.get(id)).filter(c => c && c.alive && c.ai);
   const hwHeld = (c, k) => k === 'log' ? (c.carry && c.carry.type === 'log' ? c.carry.n : 0) : invCount(c, k);
   const hwBad = id => { const t = HW_BAD.get(id); if (!t) return false; if (t < W.clock) { HW_BAD.delete(id); return false; } return true; };
@@ -3679,6 +3687,8 @@ function start(opts = {}) {
   function hwCan(c, k) {
     if (k === 'branch' || k === 'fiber' || k === 'stone') return true; const chop = (c.w && c.w.chop) > 0; if (HW_TSEED.includes(k)) return hwCount(k) > 0 || HW_SEEDN[k] > 0;
     if (k === 'log') return chop || hwCount('log') > 0; if (k === 'plank') return hwCount('plank') > 0 || (!!hwBuilt(W.hw.saw) && (chop || hwCount('log') > 0));
+    if (k === 'clay') return true; if (HW_ORE[k]) return hwCount(k) > 0 || ((c.w && c.w.mine) > 0 && hwOreKnown(k));
+    if (HW_DERIVE[k]) { const [src, sk] = HW_DERIVE[k]; return hwCount(k) > 0 || (!!hwBuilt(W.hw[sk]) && hwCan(c, src)); }
     return hwCount(k) > 0;
   }
   /* a spot for the next building, by the tower */
@@ -3687,7 +3697,7 @@ function start(opts = {}) {
   /* mark out the next building. Returns the site, 'skip' if it cannot stand there at all, 'wait' while the ground is being cleared, or null. */
   function hwPlace(q) {
     const H = W.hw, type = q[0], B = BUILDS[type]; let x, z, rot = 0, pts, clr, extra = {};
-    if (q[1] === 'ring') { const a = (H.gateA || 0) + q[2] * 2 * Math.PI / HW_RING_N, tx = -Math.sin(a), tz = Math.cos(a); x = H.x + Math.cos(a) * HW_RING_R; z = H.z + Math.sin(a) * HW_RING_R; rot = Math.atan2(-Math.cos(a), -Math.sin(a)); pts = [-0.9, 0, 0.9].map(t => [x + tx * t, z + tz * t]); clr = 0.45; }
+    if (q[1] === 'ring') { const a = (H.gateA || 0) + q[2] * 2 * Math.PI / HW_RING_N, tx = -Math.sin(a), tz = Math.cos(a); x = H.x + Math.cos(a) * HW_RING_R; z = H.z + Math.sin(a) * HW_RING_R; rot = Math.atan2(-Math.cos(a), -Math.sin(a)); pts = [-0.9, 0, 0.9].map(t => [x + tx * t, z + tz * t]); clr = 0.45; if (type === 'palisade_gate') extra = { have: { iron_bar: 1 } }; }
     else if (type === 'cabin') { const a = (H.gateA || 0) + (q[1] + 0.5) * Math.PI / 4; x = H.x + Math.cos(a) * HW_HOUSE_R; z = H.z + Math.sin(a) * HW_HOUSE_R; rot = Math.PI / 2 - (a + Math.PI); pts = [[x, z]]; clr = 3.9; extra = { have: { iron_bar: 1 } }; }   // the kit's one iron bar is for its lamp, which they go without (see hwHoused)
     else { const p = hwAt(q[1], q[2]); x = p[0]; z = p[1]; rot = q[3] || 0; pts = [[x, z]]; clr = B.r + 0.3; }
     for (const [px, pz] of pts) if (S.waterDepth(px, pz) > 0 || S.slopeAt(px, pz) > S.MAX_SLOPE) return 'skip';
@@ -3720,6 +3730,8 @@ function start(opts = {}) {
     const mk = (kind, o) => o ? { kind, id: o.id, o, k, t0: W.clock } : null; const chop = (c.w && c.w.chop) > 0, mine = (c.w && c.w.mine) > 0;
     if (k === 'fiber') return mk('plant', nearest(W.plants.values(), p => p.type === 'fiber' && p.ripe));
     if (HW_TSEED.includes(k)) return mk('item', nearest(W.items.values(), i => i.type === k));
+    if (HW_ORE[k]) { const far = o => !taken.has(o.id) && !hwBad(o.id) && Math.abs(o.x - H.x) < HW_R * 3 && Math.abs(o.z - H.z) < HW_R * 3 && !S.inTown(o.x, o.z, 10) && S.waterDepth(o.x, o.z) <= 0, nf = (it, fn) => { let best = null, bd = 1e9; for (const o of it) { if (!fn(o) || !far(o)) continue; const d = Math.hypot(o.x - c.x, o.z - c.z); if (d < bd) { bd = d; best = o; } } return best; };
+      const it = nf(W.items.values(), i => i.type === k && !i.wreck); if (it) return mk('item', it); return mine ? mk('rock', nf(W.rocks.values(), r => r.ore === HW_ORE[k])) : null; }
     if (k !== 'branch' && k !== 'stone' && k !== 'log') return null;
     if (k === 'log' && chop && !c.carry && need > 1) {   // at a felled trunk with empty hands: cut as many logs as are wanted before picking any up, since nobody can swing an axe with a log on their shoulder
       let loose = 0; for (const i of W.items.values()) if (i.type === 'log' && Math.abs(i.x - c.x) < 8 && Math.abs(i.z - c.z) < 8) loose++;
@@ -3749,6 +3761,8 @@ function start(opts = {}) {
       for (const [id, n] of hwStockTake(k, k === 'log' ? Math.min(need, LOG_MAX - hwHeld(c, 'log')) : need)) { if (id === 'log') { let g = 0; while (g < n && grabLog(c, 'oak')) g++; hwStockAdd('log', n - g); } else hwStockAdd(id, invAdd(c, id, n)); }
       lookChanged(c); return; }
     if (k === 'plank') return hwSaw(c, ai, j, dt);
+    if (k === 'clay') return hwDig(c, ai, j, dt);
+    if (HW_DERIVE[k]) return hwDerive(c, ai, j, k, need, dt);
     let tg = j.tg; if (tg && tg.hit && c.c.st === 'idle' && tg.kind !== 'tree') tg = j.tg = null;
     if (tg) { const o = tg.o, live = tg.kind === 'item' ? W.items.has(tg.id) : tg.kind === 'plant' ? o.ripe : tg.kind === 'rock' ? W.rocks.has(tg.id) : W.trees.has(tg.id) && (tg.kind === 'tree' ? o.st === 'stand' || o.st === 'fall' : o.st === 'down' && o.logs > 0);
       if (!live || tg.k !== k) tg = j.tg = null; else if (W.clock - tg.t0 > (tg.kind === 'tree' ? 200 : 100)) { HW_BAD.set(tg.id, W.clock + 600); tg = j.tg = null; } }
@@ -3760,6 +3774,27 @@ function start(opts = {}) {
     if (tg.kind === 'tree') { if (o.st === 'fall') { o.byHW = true; c.dx = c.dz = 0; return; } if (hwGo(c, ai, j, o.x, o.z, o.r + 0.95, dt)) hwSwing(c, ai, j, o.x, o.z); return; }
     if (tg.kind === 'rock') { if (hwGo(c, ai, j, o.x, o.z, o.s * 0.85 + 0.8, dt)) hwSwing(c, ai, j, o.x, o.z); return; }
     hwTrunk(c, ai, j, o, dt);
+  }
+  /* is there ore of that kind anywhere they could walk to (looked for afresh every couple of minutes) */
+  function hwOreKnown(k) { const H = W.hw, K = H.oreK || (H.oreK = {}); const q = K[k]; if (q && W.clock < q.until) return q.ok; let ok = false; for (const r of W.rocks.values()) if (r.ore === HW_ORE[k] && Math.abs(r.x - H.x) < HW_R * 3 && Math.abs(r.z - H.z) < HW_R * 3 && !hwBad(r.id) && S.waterDepth(r.x, r.z) <= 0) { ok = true; break; } K[k] = { ok, until: W.clock + 150 }; return ok; }
+  /* clay: from the nearest clay bank if the land has one, otherwise from a pit they dig beyond the wall */
+  function hwClaySpot() { const H = W.hw; if (H.clay) return H.clay; let best = null, bd = 1e9; for (let dx = -HW_R; dx <= HW_R; dx += 3) for (let dz = -HW_R; dz <= HW_R; dz += 3) { const x = H.x + dx, z = H.z + dz, d = Math.hypot(dx, dz); if (d < HW_RING_R + 3 || d >= bd || !S.clayAt(x, z) || S.waterDepth(x, z) > 0.15 || S.slopeAt(x, z) > S.MAX_SLOPE || S.inTown(x, z, 10) || freeAt(x, z) === null) continue; bd = d; best = [x, z, 1]; }
+    if (!best) for (let k = 0; k < 24 && !best; k++) { const a = (H.gateA || 0) + 0.5 + k * 0.26, x = H.x + Math.cos(a) * (HW_RING_R + 7), z = H.z + Math.sin(a) * (HW_RING_R + 7); if (freeAt(x, z) !== null && S.waterDepth(x, z) <= 0) best = [r2(x), r2(z), 0]; }
+    return H.clay = best || [H.x, H.z, 0]; }
+  function hwDig(c, ai, j, dt) { const p = hwClaySpot(); if (!hwGo(c, ai, j, p[0], p[1], 1.3, dt)) return; c.faceYaw = Math.atan2(p[0] - c.x, p[1] - c.z); c.dx = c.dz = 0; j.dg = (j.dg || 0) + dt; if (j.dg >= (p[2] ? 1.2 : 2.6)) { j.dg = 0; digClay(c); } }   // a pit is slower going than a clay bank
+  /* things made at a fire: bricks at the kiln, bars at the furnace. The stuff is fetched first (from the store or the ground), then worked a piece at a time. */
+  function hwDerive(c, ai, j, k, need, dt) {
+    const [src, sk, T] = HW_DERIVE[k], st = hwBuilt(W.hw[sk]); if (!st) return hwQuit(c, ai, 5); const have = invCount(c, src);
+    if (have < need) { if (!hwCan(c, src)) return hwQuit(c, ai, 20); return hwAcquire(c, ai, j, src, need - have, dt); }
+    if (!hwGo(c, ai, j, st.x, st.z, st.r + 1.1, dt)) return; c.dx = c.dz = 0; c.faceYaw = Math.atan2(st.x - c.x, st.z - c.z); j.pt = (j.pt || 0) + dt; j.born = Math.max(j.born, W.clock - 300);
+    if (j.pt >= T) { j.pt = 0; invTake(c, src, 1); invAdd(c, k, 1); if (!st.fuel || st.fuel < 30) { st.fuel = 60; ev({ k: 'struct', s: structOut(st) }); } }
+  }
+  /* nothing to do by day: one or two of them walk a round of the land about the village and come home */
+  function hwPatrol(c, ai, j, dt) {
+    const H = W.hw; if (!j.pts) { j.pts = []; const a0 = rand(0, 6.28), dir = Math.random() < 0.5 ? 1 : -1; for (let k = 0; k < 4; k++) { for (let t = 0; t < 6; t++) { const a = a0 + dir * k * 1.3 + rand(-0.3, 0.3), r = rand(30, 62), x = H.x + Math.cos(a) * r, z = H.z + Math.sin(a) * r; if (freeAt(x, z) !== null && S.waterDepth(x, z) <= 0 && !S.inTown(x, z, 14)) { j.pts.push([x, z]); break; } } } j.pts.push([H.x + Math.cos(H.gateA || 0) * (HW_RING_R - 3), H.z + Math.sin(H.gateA || 0) * (HW_RING_R - 3)]); j.wi = 0; }
+    if (isNight() || j.wi >= j.pts.length) { c.patAt = W.clock + rand(50, 140); return hwQuit(c, ai, 2); }
+    const p = j.pts[j.wi]; if ((j.stuck || 0) >= 2) { j.stuck = 0; j.wi++; return; }
+    if (hwGo(c, ai, j, p[0], p[1], 2.4, dt)) { c.dx = c.dz = 0; j.lk = (j.lk || 0) + dt; c.faceYaw += dt * 0.9; if (j.lk > 3.5) { j.lk = 0; j.wi++; } }
   }
   /* a felled trunk: any branches still on it come off first, then the far end is cut into logs */
   function hwTrunk(c, ai, j, o, dt) {
@@ -3807,9 +3842,9 @@ function start(opts = {}) {
   }
   function hwDeliver(c, ai, j, dt) {
     const H = W.hw;
-    if (j.make) { const r = RECIPES.find(x => x.id === j.make); if (r.station) { const t = hwBuilt(r.station === 'table' ? H.table : H.fire); if (!t) return hwQuit(c, ai, 5); if (!hwGo(c, ai, j, t.x, t.z, t.r + 1.1, dt)) return; }
+    if (j.make) { const r = RECIPES.find(x => x.id === j.make); if (r.station) { const t = hwStation(r.station); if (!t) return hwQuit(c, ai, 5); if (!hwGo(c, ai, j, t.x, t.z, t.r + 1.1, dt)) return; }
       if (r.station && S.workOf(r) > 0) {   // bench work: the job is laid on the station, worked at until it is done, and the thing picked up
-        const t = hwBuilt(r.station === 'table' ? H.table : H.fire), mine = q => q.owner === c.name && (q.rid === j.make || q.id === j.make);
+        const t = hwStation(r.station), mine = q => q.owner === c.name && (q.rid === j.make || q.id === j.make);
         if ((t.done || []).some(mine)) { takeDone(c, t); lookChanged(c); return hwQuit(c, ai, 0.5); }
         if ((t.orders || []).some(mine)) { c.dx = c.dz = 0; c.faceYaw = Math.atan2(t.x - c.x, t.z - c.z); workOn(t, c, dt, 1); return; }
         if (j.ordered || !craft1(c, j.make, true)) return hwQuit(c, ai, 3); j.ordered = true; return; }
@@ -3842,11 +3877,15 @@ function start(opts = {}) {
       for (const k in B.needs) { let rem = B.needs[k] - (st.have[k] || 0); for (const o of mates) { const oj = o !== c && o.ai.job; if (oj && oj.site === st.id && oj.needs[k]) rem -= oj.needs[k]; } if (rem <= 0 || !hwCan(c, k)) continue;
         const sc = rem / B.needs[k] + (hwCount(k) > 0 ? 0.5 : 0) + (k === 'stone' && tool === 'stone_pick' ? 1 : 0) + ((k === 'log' || k === 'plank') && tool === 'stone_axe' ? 0.3 : 0); if (sc > bs) { bs = sc; bk = k; bn = Math.min(rem, HW_CAP[k] || 8); } }
       if (bk) job = { needs: { [bk]: bn }, site: st.id }; }
-    if (!job) for (const [sl, id] of HW_WEAR) { if (c.equip[sl]) continue; const r = RECIPES.find(x => x.id === id); if (r.station && !hwBuilt(r.station === 'table' ? H.table : H.fire)) continue; job = { needs: needsOf(id), make: id }; break; }
+    if (!job) for (const [sl, id] of HW_WEAR) { if (c.equip[sl]) continue; const r = RECIPES.find(x => x.id === id); if (r.station && !hwStation(r.station)) continue; job = { needs: needsOf(id), make: id }; break; }
+    if (!job && hwBuilt(H.anvil) && hwCan(c, 'copper_bar')) {   // the copper age: a better tool, a spear to fight with, then a helm and a mail shirt
+      const tl = c.hw % 3 === 0 ? 'copper_pick' : 'copper_axe'; if (!hwHas(c, tl)) job = { needs: needsOf(tl), make: tl };
+      else if ((c.w && c.w.mine) > 0 && hwCount('copper_ore') + hwCount('copper_bar') < 14 && hwOreKnown('copper_ore') && !busy(q => q.stock && q.needs.copper_ore)) job = { needs: { copper_ore: 6 }, stock: true };   // the pick-men keep the furnace fed for everyone before they see to their own mail else if (!hwHas(c, 'copper_spear')) job = { needs: needsOf('copper_spear'), make: 'copper_spear' };
+      else for (const [sl, id] of HW_METAL) if (c.equip[sl] !== id) { job = { needs: needsOf(id), make: id }; break; } }
     if (!job && !busy(q => q.replant)) for (const k of HW_TSEED) { const n = hwCount(k) + invCount(c, k) + (HW_SEEDN[k] || 0); if (n > 0) { job = { needs: { [k]: Math.max(invCount(c, k), Math.min(n, 3)) }, replant: true }; break; } }
-    if (!job) for (const k in HW_KEEP) { let n = hwCount(k); for (const o of mates) { const oj = o !== c && o.ai.job; if (oj && oj.stock && oj.needs[k]) n += oj.needs[k]; } if (n < HW_KEEP[k] && hwCan(c, k) && (k !== 'log' || (c.w && c.w.chop) > 0)) { job = { needs: { [k]: HW_CAP[k] || 6 }, stock: true }; break; } }
+    if (!job) for (const k in HW_KEEP) { let n = hwCount(k); for (const o of mates) { const oj = o !== c && o.ai.job; if (oj && oj.stock && oj.needs[k]) n += oj.needs[k]; } if (n < HW_KEEP[k] && !(HW_ORE[k] && !(hwBuilt(H.furnace) && (c.w && c.w.mine) > 0)) && hwCan(c, k) && (k !== 'log' || (c.w && c.w.chop) > 0)) { job = { needs: { [k]: HW_CAP[k] || 6 }, stock: true }; break; } }
     const loose = c.inv.filter(s => s && ITEMS[s.id] && !ITEMS[s.id].slot && !S.AMMO[s.id]).length;
-    if (!job) return c.carry || loose ? { needs: {}, dump: true } : null;
+    if (!job) return c.carry || loose ? { needs: {}, dump: true } : (H.pi >= HW_BASE && !isNight() && W.clock > (c.patAt || 0) && mates.filter(o => o !== c && o.ai.job && o.ai.job.patrol).length < 4 ? { needs: {}, patrol: 1 } : null);
     if ((c.carry && !job.needs.log && !job.needs.plank) || loose > 8) return { needs: {}, dump: true };
     return job;
   }
@@ -3862,6 +3901,7 @@ function start(opts = {}) {
       if ((j.stuck || 0) >= 3 && (ai.jam = (ai.jam || 0) + 1) >= 2) { const p = spawnPoint(c.x, c.z, 1.5, 4); if (p) { c.x = p.x; c.z = p.z; c.y = c.gy = S.terrainH(p.x, p.z); ev({ k: 'tp', id: c.id }); } ai.jam = 0; }
       hwQuit(c, ai, 2); return false; }
     if (j.clear) { hwClearStep(c, ai, j, dt); return true; }
+    if (j.patrol) { hwPatrol(c, ai, j, dt); return true; }
     if (!j.dump && !j.ordered) for (const k in j.needs) { const need = j.needs[k] - hwHeld(c, k); if (need > 0) { hwAcquire(c, ai, j, k, need, dt); return true; } }
     if (j.farm) hwFarmStep(c, ai, j, dt); else if (j.replant) hwReplant(c, ai, j, dt); else hwDeliver(c, ai, j, dt); return true;
   }
@@ -3902,7 +3942,7 @@ function start(opts = {}) {
         else { m.ai.post = [R.b.x, R.b.z, 0]; raidBashStep(m); } }
       if (home) { H.raid = null; H.raidAt = W.clock + 900; } else if (W.clock - R.aimAt > 6) { const g = hwGoal(prey); R.b.x = g.x; R.b.z = g.z; R.aimAt = W.clock; }
       return; }
-    if (W.clock < (H.raidAt || 0)) return; const mates = hwMembers(); if (!H.raidNow && (H.pi < HW_PLAN.length || mates.length < 6)) return; if (mates.length < 3) return;
+    if (W.clock < (H.raidAt || 0)) return; const mates = hwMembers(); if (!H.raidNow && (H.pi < HW_BASE || mates.length < 6)) return; if (mates.length < 3) return;
     let prey = null, bd = 700; for (const c of W.chars.values()) { if (c.kind !== 'player' || !c.client || !c.alive || c.x > S.DUN.x || S.inTown(c.x, c.z, 20) || c.deck || (!hwFoe(c.name) && c.prog && c.prog.lvl < 3)) continue; const d = Math.hypot(c.x - H.x, c.z - H.z) * (hwFoe(c.name) ? 0.25 : 1); if (d < bd && d > 10) { bd = d; prey = c; } }
     if (!prey) { H.raidAt = W.clock + 120; return; } H.raidNow = false;
     const g = hwGoal(prey), R2 = { who: prey.name, ids: [], until: W.clock + 900, b: { x: g.x, z: g.z }, aimAt: W.clock };
@@ -3920,7 +3960,7 @@ function start(opts = {}) {
     if (q[0] === 'cabin' && H.site && !st) { if (hwHoused()) return next(); H.site = 0; }   // a finished kit is gone: its cabin stands in its place
     if (st && st.built) {
       if (st.type === 'stockpile') { st.inv = st.inv || {}; for (const k in H.stock || {}) st.inv[k] = (st.inv[k] || 0) + H.stock[k]; H.stock = {}; H.sp = st.id; ev({ k: 'struct', s: structOut(st) }); }
-      if (st.type === 'campfire') H.fire = st.id; if (st.type === 'sawhorse') H.saw = st.id; if (st.type === 'crafting_table') H.table = st.id; if (st.id !== H.tower) H.built.push(st.id);
+      if (st.type === 'campfire') H.fire = st.id; if (st.type === 'brick_kiln') H.kiln = st.id; if (st.type === 'furnace') H.furnace = st.id; if (st.type === 'anvil') H.anvil = st.id; if (st.type === 'palisade_gate') { H.gate = st.id; st.open = true; ev({ k: 'struct', s: structOut(st) }); ev({ k: 'door', id: st.id, open: 1 }); } if (st.type === 'sawhorse') H.saw = st.id; if (st.type === 'crafting_table') H.table = st.id; if (st.id !== H.tower) H.built.push(st.id);
       return next(); }
     if (!st) H.site = 0;
     if (!H.site) { if (q[0] === 'claim_tower') H.site = H.tower; else { const s2 = hwPlace(q); if (s2 === 'skip') next(); else if (s2 && s2 !== 'wait') H.site = s2.id; } }
@@ -3934,6 +3974,7 @@ function start(opts = {}) {
     if (H.claimed) { if (!tw || !tw.built || tw.owner !== HW) { hwFallen(tw || { id: H.tower }, null); return; } }
     else if (!tw || (tw.built && tw.owner !== HW) || (tw.builder && tw.builder !== HW && W.clock - (tw.lastDep || 0) < 1800)) { hwLeave(); return; }
     H.age += 2; hwAdvance();
+    { const g = hwBuilt(H.gate); if (g) { const ms = hwMembers(), want = !(isNight() && !H.raid && ms.length > 0 && ms.every(m => m.sleep && Math.hypot(m.x - H.x, m.z - H.z) < HW_RING_R)); if (!!g.open !== want) { g.open = want; ev({ k: 'struct', s: structOut(g) }); ev({ k: 'door', id: g.id, open: want ? 1 : 0 }); } } }
     for (const i of Object.keys(H.mem)) { const rec = H.mem[i]; if (!rec.id) { const c = hwSpawn(+i); H.ids.push(c.id); continue; } const c = W.chars.get(rec.id); if (!c || !c.alive) { delete H.mem[i]; continue; }
       rec.equip = Object.assign({}, c.equip); rec.inv = c.inv.filter(Boolean).map(s => ({ id: s.id, n: s.n })); rec.logs = c.carry && c.carry.type === 'log' ? c.carry.n : 0; }
     H.ids = H.ids.filter(id => { const c = W.chars.get(id); return c && c.alive; });

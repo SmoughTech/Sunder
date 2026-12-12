@@ -153,7 +153,7 @@ function start(opts = {}) {
     // the starter town keeps its own watch: a guard inside each gate and two walking the plaza and the ring; they come back whatever happens
     for (let g = 0; g < 4; g++) W.roles.push({ role: 'guard', post: TOWN.posts[g * 2 + (g % 2)], id: 0, respawnAt: 0 });
     W.roles.push({ role: 'guard', route: TOWN.patrols[0], id: 0, respawnAt: 0 }, { role: 'guard', route: TOWN.patrols[1], id: 0, respawnAt: 0 });
-    W.roles.push({ role: 'marshal', post: [S.TC.x + 2.5, S.TC.z + 2.5, 0], id: 0, respawnAt: 0 });   // and over them all, the Marshal
+    W.roles.push({ role: 'marshal', route: TOWN.patrols[1].slice().reverse(), id: 0, respawnAt: 0 });   // and over them all, the Marshal
     for (const F of FORTS) guardRoles(F.id);
   }
   function loadPlants(list, keepIds) { CHI = null; W.plants.clear(); for (const p of list) { const q = { id: keepIds ? p.id : newId(), type: p.type, x: p.x, z: p.z, ripe: p.ripe !== false, regrowAt: p.regrowLeft ? W.clock + p.regrowLeft : 0 }; W.plants.set(q.id, q); } }
@@ -662,7 +662,7 @@ function start(opts = {}) {
     dropCarry(t);
     // NPCs leave a few useful things, not their gear; players and companions drop everything they carried
     if (t.kind !== 'player' && !t.companion) { for (const s in t.equip) t.equip[s] = null; t.inv.fill(null); if (killer !== 'sun') lootBag(t.x, t.z, S.rollDrops(S.DROPS[t.night || (t.kind === 'civ' ? 'townsfolk' : t.kind)] || S.DROPS.bandit).filter(q => !(t.dun && /^essence_/.test(q.id))).concat((() => { if (t.kind === 'civ') return []; const st = S.enchDrop(t.boss || t.dunBoss ? 5 : t.tier || S.tierAt(t.x, t.z)); return st ? [{ id: st, n: 1 }] : []; })()), t.zombie ? `${t.name} remains` : `${t.name}'s loot`); if (t.zombie) { ev({ k: 'zdust', x: r2(t.x), z: r2(t.z) }); return; } const kn = killer ? killer.name : null; broadcastMsg(kn ? `${t.name} was killed by ${kn}` : `${t.name} died`, 'info'); return; }
-    const inv = t.inv.filter(Boolean); for (const s in t.equip) if (t.equip[s]) inv.push(takeEq(t, s)); t.eqx = {};
+    const worn = []; for (const s in t.equip) if (t.equip[s]) { const q = Object.assign(takeEq(t, s), { was: s }); if (isPack(q.id)) worn.unshift(q); else worn.push(q); } const inv = worn.concat(t.inv.filter(Boolean)); t.eqx = {};
     t.inv.fill(null);
     if (inv.length) { const b = spawnItem('bag', t.x, 0.8, t.z, 0, 1, 0); b.inv = inv; if (t.kind === 'player') W.graves[t.name] = b.id; b.owner = t.kind === 'player' ? t.name : null; b.ownerName = t.name; b.ownerFlagged = t.flagT > 0 || t.team === 'bandit'; ev({ k: 'item', i: itemOut(b) }); }
     const kn = killer ? killer.name : null;
@@ -1622,14 +1622,21 @@ function start(opts = {}) {
     if (it.type === 'branch') { if (invAdd(c, 'branch', 1)) return c.msg('Inventory full.', 'info', 'full'); removeItem(it); c.youDirty = true; return; }
     if (it.type === 'log') { if (grabLog(c, it.wood)) removeItem(it); return; }
     if (it.type === 'bag' && idx !== 'all') {
-      const s = it.inv[idx]; if (!s) return; if (it.owner && it.owner !== c.name && !it.ownerFlagged && !sameSide(it.owner, c.name)) flag(c, 'looted someone else\'s bag');
+      const s = it.inv[idx]; if (!s) return; if (it.owner && it.owner !== c.name && !it.ownerFlagged && !sameSide(it.owner, c.name)) flag(c, 'looted someone else\'s bag'); delete s.was;
       const r = invPut(c, s); if (r === s.n) return c.msg('Inventory full.', 'info', 'full'); if (r) s.n = r; else it.inv.splice(idx, 1);
       c.youDirty = true; if (!it.inv.length) removeItem(it); else ev({ k: 'item', i: itemOut(it) }); return;
     }
     if (it.type === 'bag') {
       if (it.owner && it.owner !== c.name && !it.ownerFlagged && !sameSide(it.owner, c.name)) flag(c, 'looted someone else\'s bag');
-      const left = [];
-      for (const s of it.inv) { const r = invPut(c, s); if (r) left.push(Object.assign({}, s, { n: r })); }
+      const left = [], own = it.owner === c.name; let put = 0;
+      // your own bag: the pack goes on first (so there is room for the rest), then everything you were wearing and holding goes back where it was; the rest into your bags
+      const L = it.inv.slice().sort((a, b) => (isPack(b.id) ? 1 : 0) - (isPack(a.id) ? 1 : 0));
+      for (const s0 of L) { const s = Object.assign({}, s0), was = s.was, d = ITEMS[s.id]; delete s.was;
+        if (own && d && d.slot && s.n === 1) {
+          if (isPack(s.id)) { if (!c.equip.back || !isPack(c.equip.back)) { const cape = c.equip.back ? takeEq(c, 'back') : null; settle(c, packOn(c, s)); fitInv(c); if (cape) settle(c, [cape]); put++; continue; } }
+          else { const slot = was && c.equip[was] === null && (was === d.slot || was.replace(/2$/, '') === d.slot) ? was : c.equip[d.slot] === null ? d.slot : null; if (slot && !(slot === 'off' && c.equip.main && WEAPONS[c.equip.main] && WEAPONS[c.equip.main].twoH)) { setEq(c, slot, s); put++; continue; } } }
+        const r = invPut(c, s); if (r) left.push(Object.assign({}, s0, { n: r })); }
+      if (put) { c.c.st = 'idle'; recalc(c); lookChanged(c); c.youDirty = true; }
       it.inv = left; c.msg(left.length ? 'Your inventory is full; some items stayed in the bag.' : `Looted ${it.ownerName || 'a'}'s bag.`, left.length ? 'info' : 'good');
       if (!left.length) removeItem(it); else ev({ k: 'item', i: itemOut(it) }); return;
     }
@@ -4450,17 +4457,16 @@ function start(opts = {}) {
   function marshalArm(c) {
     c.marshal = true; c.name = 'Marshal of Hearthwick'; c.maxHp = c.hp = 1400; c.dmgMul = 1.7; c.spd = Math.max(c.spd || 1, 1.2); c.rad = 0.6;
     c.equip = Object.assign({}, c.equip, { main: 'warhammer', off: null, chest: 'plate', head: 'helm_iron', legs: 'greaves', feet: 'sabatons', hands: 'gauntlets', back: 'cape_blue' });
-    if (c.ai) { c.ai.skill = 0.95; c.ai.windup = 0.42; c.ai.aggr = 1.6; c.ai.range = 30; c.ai.leash = 0; } c.M = { blink: 0, slam: 0, bind: 0, look: 0 }; recalc(c); lookChanged(c);
+    if (c.ai) { c.ai.skill = 0.95; c.ai.windup = 0.42; c.ai.aggr = 1.6; } c.M = { blink: 0, slam: 0, bind: 0, look: 0 }; recalc(c); lookChanged(c);
   }
   function stepMarshal(dt) {
     const r = (W.roles || []).find(q => q.role === 'marshal'), c = r && r.id && W.chars.get(r.id); if (!c || !c.alive || !c.ai) return; const M = c.M || (c.M = { blink: 0, slam: 0, bind: 0, look: 0 }), ai = c.ai;
     if (c.state === 'kd' || c.state === 'down') { c.state = 'active'; c.stateT = 0; ev({ k: 'up', t: c.id }); }   // he does not stay down
     if (c.frozenT > 0) c.frozenT = 0; if (c.burnT > 1) c.burnT = 1;
     if (!ai.target || !ai.target.alive) { if (c.hp < c.maxHp) c.hp = Math.min(c.maxHp, c.hp + 40 * dt);   // out of a fight he mends fast
-      if (W.clock >= M.look) { M.look = W.clock + 0.7;   // any guard of the town with a quarry calls him; so does any breaker of the peace within the walls
-        let t = null; for (const g of W.chars.values()) { if (g === c || g.team !== 'law' || !g.alive || !g.ai || !g.ai.target || !g.ai.target.alive || g.fort || Math.hypot(g.x - S.TC.x, g.z - S.TC.z) > S.TOWN_HALF + 30) continue; t = g.ai.target; break; }
-        if (!t) for (const p of charsNear(S.TC.x, S.TC.z, S.TOWN_HALF + 12)) { if (p === c || !p.alive || p.x > S.DUN.x || !hostileTo(ai, p)) continue; t = p; break; }
-        if (t && t !== c) { ai.target = t; } else if (ai.post && Math.hypot(c.x - ai.post[0], c.z - ai.post[1]) > 45 && W.clock >= M.blink) { const q = spawnPoint(ai.post[0], ai.post[1], 0.5, 2); if (q) { ev({ k: 'abil', id: c.id, a: 'blinkout', x: r2(c.x), z: r2(c.z) }); c.x = q.x; c.z = q.z; c.y = c.gy = S.terrainH(q.x, q.z); ev({ k: 'tp', id: c.id }); M.blink = W.clock + 4; } } }   // and he steps home when it is over
+      if (W.clock >= M.look) { M.look = W.clock + 1;   // he walks his round like the rest of the watch. A guard of the town with a quarry he would take himself calls him to it.
+        let t = null; for (const g of W.chars.values()) { if (g === c || g.team !== 'law' || !g.alive || !g.ai || g.fort) continue; const q = g.ai.target; if (!q || !q.alive || q === c || !hostileTo(ai, q) || Math.hypot(q.x - S.TC.x, q.z - S.TC.z) > S.TOWN_HALF + 45) continue; t = q; break; }
+        if (t) ai.target = t; else if (Math.hypot(c.x - S.TC.x, c.z - S.TC.z) > S.TOWN_HALF + 30 && W.clock >= M.blink && ai.route && ai.route.length) { const q = spawnPoint(ai.route[0][0], ai.route[0][1], 0.3, 1.8); if (q) { ev({ k: 'abil', id: c.id, a: 'blinkout', x: r2(c.x), z: r2(c.z) }); c.x = q.x; c.z = q.z; c.y = c.gy = S.terrainH(q.x, q.z); ev({ k: 'tp', id: c.id }); M.blink = W.clock + 6; } } }   // far outside the walls with nothing to do: he steps home
       return; }
     const t = ai.target, d = Math.hypot(t.x - c.x, t.z - c.z); if (Math.hypot(t.x - S.TC.x, t.z - S.TC.z) > S.TOWN_HALF + 70 || t.x > S.DUN.x) { ai.target = null; return; }   // he does not hunt far beyond the walls
     if (d > 3.2 && W.clock >= M.blink && c.c.st === 'idle') {   // the step: out of the air behind his quarry
@@ -5418,7 +5424,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); running = false; clearTimeout(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { try { gcObs && gcObs.disconnect(); loopMon && loopMon.disable(); } catch (e) { } running = false; clearTimeout(loop); for (const cl of clients) { try { stashProfile(cl); if (cl.joined && !cl.match) saveCompanions(cl.name); } catch (e) { } } save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { tick, townPopulate, stepPeddler, hwTrade, vendorOp, vendorOut, makeMine, mineEnter, usePortal, dungeons, portals, dunFree, petOp, petOf, petOut, animalUse, hostileTo, tryClimb, grabLog, dropCarry, dropAction, logWoods, spawnPlayer, deathTotem, mobaBarrel, towerRuin, laneOp, mobaBots, shopOp, mobaGain, mobaSpend, mobaWave, useAbility, damageTower, die, command, mobaJoin, mobaLeave, mobaEnd, match: () => Match, storeOp, plotUse, hwPickJob, hwFind, hwMembers, hwInv, hurt, stepWildlife, sleepIn, wake, shipFurniture, wallCross, hostileTo, TOWN, castSkill, stepWardens, hwRaidStep, findPath, losClear, navBuild, NAV, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
+  return { stop, port, world: W, save, _debug: { tick, takeItem, knockDown, townPopulate, stepPeddler, hwTrade, vendorOp, vendorOut, makeMine, mineEnter, usePortal, dungeons, portals, dunFree, petOp, petOf, petOut, animalUse, hostileTo, tryClimb, grabLog, dropCarry, dropAction, logWoods, spawnPlayer, deathTotem, mobaBarrel, towerRuin, laneOp, mobaBots, shopOp, mobaGain, mobaSpend, mobaWave, useAbility, damageTower, die, command, mobaJoin, mobaLeave, mobaEnd, match: () => Match, storeOp, plotUse, hwPickJob, hwFind, hwMembers, hwInv, hurt, stepWildlife, sleepIn, wake, shipFurniture, wallCross, hostileTo, TOWN, castSkill, stepWardens, hwRaidStep, findPath, losClear, navBuild, NAV, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 
 module.exports = { start, VERSION };

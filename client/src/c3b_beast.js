@@ -265,7 +265,7 @@ class Beast {
     this.speed = sp; this.pose(dt);
   }
   pose(dt) {
-    const D = this.D, g = this.root; g.position.set(this.pos.x + this.flinch.x, this.scene ? (this.gy ?? GH(this.pos.x, this.pos.z)) : 0, this.pos.z + this.flinch.z); g.rotation.set(0, this.rYaw, 0); g.scale.setScalar(this.ks || 1);
+    const D = this.D, g = this.root; g.position.set(this.pos.x + this.flinch.x, (this.scene ? (this.gy ?? GH(this.pos.x, this.pos.z)) : 0) - (this.sink || 0), this.pos.z + this.flinch.z); g.rotation.set(0, this.rYaw, this.lean || 0); g.scale.setScalar(this.ks || 1);
     const sp = this.speed || 0, gal = this.gal || 0;
     const ph = this.phase, mv = clamp(sp / 1.2, 0, 1);
     if (D.boat) return this.poseBoat(sp);

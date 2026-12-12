@@ -94,9 +94,10 @@ class Character {
   }
   stepHorse(dt) {
     const h = this.horse; if (!h || h.gone) return; const f = Math.sin(this.yaw), g = Math.cos(this.yaw);
-    h.pos.set(this.pos.x - f * 0.55, 0, this.pos.z - g * 0.55); h.yaw = h.faceYaw = this.yaw; h.gy = (this.gyS || 0) + (this.airY || 0);
+    h.pos.set(this.pos.x - f * 0.55, 0, this.pos.z - g * 0.55); h.yaw = h.faceYaw = this.yaw; this.cenK = (this.cenK || 0) + ((this.state === 'kd' ? 1 : 0) - (this.cenK || 0)) * Math.min(1, dt * 7); h.gy = (this.gyS || 0) + (this.airY || 0);
     if ((this.state === 'dead' || this.state === 'ragdoll') && h.state !== 'dead') h.state = 'dead';
     h.root.visible = !(this.hiddenFx && !this.isPlayer); h.netUpdate(dt);
+    h.sink = 0.62 * (this.cenK || 0); h.lean = 0.5 * (this.cenK || 0);   // knocked down: the legs fold under, the barrel drops to the ground and rolls half onto its side; the torso goes with it
   }
   centaurPose(f) {
     const o = this._cep || (this._cep = { pel: new V3(), tu: new V3(), ftL: new V3(), ftR: new V3(), haL: new V3(), haR: new V3(), knee: new V3(), hw: 0 });
@@ -269,6 +270,7 @@ class Character {
     if (this.state === 'active') {
       if (this.frozen > 0) { this.frozen -= dt; if (this.frozen <= 0) this.unfreeze(); else { this.vel.set(0, 0, 0); for (const n of JOINTS) this.jVel[n].set(0, 0, 0); this.effects(dt); return; } }
       this.move(dt); this.updateCombat(dt); this.pose(dt);
+    } else if (this.state === 'kd') { this.vel.set(0, 0, 0); this.pose(dt);   // a centaur knocked down: no ragdoll, the whole body is posed going down together
     } else if (this.state === 'getup') {
       this.gu.t += dt / 0.7; this.vel.set(0, 0, 0); this.pose(dt);
       const t = ease(this.gu.t); for (const n of JOINTS) if (this.gu.from[n]) this.joints[n].lerpVectors(this.gu.from[n], this.joints[n], t);
@@ -318,6 +320,7 @@ class Character {
   netUpdate(dt) {
     if (this.gone) return;
     if (this.state === 'active') { if (this.frozen > 0) return; this.springs(dt); this.pose(dt); }
+    else if (this.state === 'kd') { this.vel.set(0, 0, 0); this.pose(dt); }
     else if (this.state === 'getup') {
       this.gu.t += dt / 0.7; this.vel.set(0, 0, 0); this.springs(dt); this.pose(dt);
       const t = ease(this.gu.t); for (const n of JOINTS) if (this.gu.from[n]) this.joints[n].lerpVectors(this.gu.from[n], this.joints[n], t);
@@ -717,6 +720,7 @@ class Character {
   knockdown(imp) {
     if (!this.alive || this.state !== 'active') return;
     if (this.frozen > 0) this.unfreeze();
+    if (this.horse) { this.state = 'kd'; this.kdT = rand(1.4, 2.4); this.combat.st = 'idle'; this.drawing = false; this.cower = false; this.kickT = -1; this.setCarry(null); this.vel.set(0, 0, 0); SFX.grunt(this.joints.neck, this.voice, this.race); return; }   // a centaur is one body: it buckles to the ground whole and does not come apart
     this.makeRagdoll(); if (imp) this.rag.impulseAll(imp, n => /^(kn|ft|to)/.test(n) ? 0.25 : 1);
     this.state = 'ragdoll'; this.ragT = rand(1.4, 2.4); this.combat.st = 'idle'; this.drawing = false; this.cower = false; this.kickT = -1; this.setCarry(null);
     SFX.grunt(this.joints.neck, this.voice, this.race);

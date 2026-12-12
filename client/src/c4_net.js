@@ -876,6 +876,7 @@ function onMsg(m) {
     case 'msg': feed(m.text, m.cls === 'bad' ? '' : m.cls); break;
     case 'chat': UI.chatLine(m.from, m.text, m.flagged); break;
     case 'con': UI.conLines(m.lines); break;
+    case 'plist': UI.dbgPlayers(m); break;
     case 'dead': UI.showDeath(m.by); if (m.wait) Lane.died(m.wait); break;
     case 'moba': Lane.set(m); break;
     case 'lane': Lane.onLane(m); break;

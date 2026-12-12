@@ -205,7 +205,7 @@ function start(opts = {}) {
   }
   function saveData(light) {
       return {
-        v: 1, tv: 2, hw: W.hw || undefined, seaV: W.seaV || 0, faeV: W.faeV || 0, westV: W.westV || 0, massV: W.massV || 0, nightN: W.nightN || 0, seasonOff: W.seasonOff || 0, seed: W.seed, time: W.time, dayLen: W.dayLen, nextId: W.nextId, rockGoal: W.rockGoal || 0, progress: W.progress || {}, accounts: W.accounts || {},
+        v: 1, tv: 2, hw: W.hw || undefined, seaV: W.seaV || 0, faeV: W.faeV || 0, westV: W.westV || 0, massV: W.massV || 0, nightN: W.nightN || 0, seasonOff: W.seasonOff || 0, seed: W.seed, time: W.time, dayLen: W.dayLen, nextId: W.nextId, rockGoal: W.rockGoal || 0, progress: W.progress || {}, bans: W.bans || undefined, accounts: W.accounts || {},
         trees: light ? undefined : [...W.trees.values()].map(SV.trees),
         rocks: light ? undefined : [...W.rocks.values()].map(SV.rocks),
         items: [...W.items.values()].filter(i => !light || i.type === 'bag').map(SV.items),
@@ -235,13 +235,13 @@ function start(opts = {}) {
       if (d.tv < 2) {
         // the world grew to 1000 m: keep every character, their gear and progress, and start them in the new starter town
         log('save is from the small map; generating the big world and keeping characters');
-        W.nightN = d.nightN || 0; W.seasonOff = d.seasonOff || 0; W.time = d.time; W.dayLen = d.dayLen || 1200; W.nextId = Math.max(W.nextId, d.nextId || 1); W.progress = d.progress || {}; W.accounts = d.accounts || {};
+        W.nightN = d.nightN || 0; W.seasonOff = d.seasonOff || 0; W.time = d.time; W.dayLen = d.dayLen || 1200; W.nextId = Math.max(W.nextId, d.nextId || 1); W.progress = d.progress || {}; W.accounts = d.accounts || {}; W.bans = d.bans && d.bans.accts ? d.bans : { accts: {}, ips: {} };
         W.profiles = d.profiles || {}; W.guilds = d.guilds || {}; GOF = null; for (const n in W.profiles) { delete W.profiles[n].x; delete W.profiles[n].z; } W.beds = {};
         freshWorld((Math.random() * 1e9) | 0); return true;
       }
       S.setTerrain(S.genTerrain(d.seed)); syncIsleFort(); terrainNav = null;
       W.hw = d.hw || null; if (W.hw) { const H = W.hw; H.ids = []; H.raid = null; H.backAt = 0; H.raidAt = 600; H.foes = {}; if (H.dead) H.again = 60; for (const k in H.mem || {}) H.mem[k].id = 0; }
-      W.seed = d.seed; W.seaV = d.seaV || 0; W.faeV = d.faeV || 0; W.westV = d.westV || 0; W.massV = d.massV || 0; W.nightN = d.nightN || 0; W.seasonOff = d.seasonOff || 0; W.time = d.time; W.dayLen = d.dayLen || 1200; W.nextId = d.nextId; W.rockGoal = d.rockGoal || 0; W.profiles = d.profiles || {}; W.progress = d.progress || {}; W.accounts = d.accounts || {}; W.guilds = d.guilds || {}; GOF = null;
+      W.seed = d.seed; W.seaV = d.seaV || 0; W.faeV = d.faeV || 0; W.westV = d.westV || 0; W.massV = d.massV || 0; W.nightN = d.nightN || 0; W.seasonOff = d.seasonOff || 0; W.time = d.time; W.dayLen = d.dayLen || 1200; W.nextId = d.nextId; W.rockGoal = d.rockGoal || 0; W.profiles = d.profiles || {}; W.progress = d.progress || {}; W.accounts = d.accounts || {}; W.bans = d.bans && d.bans.accts ? d.bans : { accts: {}, ips: {} }; W.guilds = d.guilds || {}; GOF = null;
       for (const t of d.trees) { if (t.grow) { t.grow.t0 = W.clock - (t.grow.dur - t.grow.left); delete t.grow.left; } addTree(t); if (t.grow) GROWING.add(t); } for (const r of d.rocks) addRock(r);
       for (const i of d.items) { const it = spawnItem(i.type, i.x, i.y, i.z, 0, 0, 0, i.id, true, true); it.ry = i.ry || 0; if (i.wood) it.wood = i.wood; if (i.ttl) it.exp = W.clock + i.ttl; if (i.wreck) { it.wreck = i.wreck; it.label = i.label; it.y = i.y; } if (i.tre) { it.tre = i.tre; it.chest = true; it.label = i.label; } if (i.ex) it.ex = i.ex; if (i.inv) { it.inv = i.inv; it.owner = i.owner; it.ownerName = i.ownerName; it.ownerFlagged = i.ownerFlagged; } if (i.type === 'bag') { it.life = BAG_LIFE; it.born = W.clock - (BAG_LIFE - Math.min(BAG_LIFE, i.left || BAG_LIFE)); if (it.tre) it.life = 1e9; } }
       if (d.plants) loadPlants(d.plants, true); else loadPlants(S.genWorld(W.seed).plants);
@@ -4974,6 +4974,7 @@ function start(opts = {}) {
       if (cl.joined || cl.acct) return;
       if (m.protocol !== S.PROTOCOL) { send(cl, { t: 'kick', reason: `Version mismatch. Server is ${VERSION}; update your game.` }); cl.ws.close(); return; }
       const acct = String(m.acct || ''); if (!/^[A-Za-z0-9]{16,64}$/.test(acct)) { send(cl, { t: 'kick', reason: 'Bad account key.' }); cl.ws.close(); return; }
+      { const B = W.bans || (W.bans = { accts: {}, ips: {} }), b = B.accts[acct] || (cl.ip && B.ips[cl.ip]); if (b) { send(cl, { t: 'kick', reason: `You are banned from this server${b.reason ? ': ' + b.reason : '.'}` }); log(`banned ${b.names ? b.names.join('/') : acct.slice(0, 6)} tried to join from ${cl.ip || '?'}`); try { cl.ws.close(); } catch (e) { } return; } }
       cl.acct = acct; return sendChars(cl);
     }
     if (!cl.acct) return;
@@ -5034,6 +5035,17 @@ function start(opts = {}) {
     if (m.t === 'unbuild') { unbuild(c, W.structs.get(m.id)); return; }
   }
   function sanitizeApp(a) { a = a || {}; return { race: S.RACES[a.race] ? a.race : undefined, wolf: a.wolf ? 1 : undefined, skin: Number.isInteger(a.skin) ? a.skin : pick(SKINS), hair: Number.isInteger(a.hair) ? a.hair : pick(HAIRS), hairStyle: clamp(a.hairStyle | 0, 0, 2), beard: !!a.beard }; }
+  /* ---------------- who is on, and the door: a list of everyone connected with every character on their account, kick and ban ---------------- */
+  function playersOut(cl) {
+    const B = W.bans || (W.bans = { accts: {}, ips: {} }), L = [];
+    for (const o of clients) { if (!o.acct) continue; const c = o.joined ? W.chars.get(o.charId) : null, names = acctChars(o.acct);
+      L.push({ k: o.acct.slice(0, 8), name: o.joined ? o.name : '', me: o === cl ? 1 : 0, adm: o.admin ? 1 : 0, ip: o.ip || '', chars: names.map(n => ({ n, lvl: (W.progress[n] || {}).lvl || 1, race: (W.progress[n] || {}).race || 'human' })), at: c ? (c.moba ? 'in the Lane' : c.x > S.DUN.x ? 'in a dungeon' : S.hexRefAt(c.x, c.z) + ' (' + Math.round(c.x) + ', ' + Math.round(c.z) + ')') : 'choosing a character', hp: c ? Math.round(c.hp) + '/' + Math.round(c.maxHp) : '' }); }
+    const bans = Object.entries(B.accts).map(([k, b]) => ({ k: k.slice(0, 8), names: b.names || [], ip: b.ip || '', by: b.by || '', at: b.at || 0, reason: b.reason || '' }));
+    send(cl, { t: 'plist', L, bans });
+  }
+  /* find an account by the first letters of its key, or by any character name on it (online or not) */
+  function acctFind(q) { q = String(q || ''); if (!q) return null; const lo = q.toLowerCase(); for (const a in W.accounts) if (a.slice(0, 8) === q) return a; for (const o of clients) if (o.acct && (o.acct.slice(0, 8) === q || (o.name && o.name.toLowerCase() === lo))) return o.acct; for (const a in W.accounts) if ((W.accounts[a] || []).some(n => n.toLowerCase() === lo)) return a; return null; }
+  function bootAcct(acct, reason) { let n = 0; for (const o of [...clients]) if (o.acct === acct) { send(o, { t: 'kick', reason }); n++; setTimeout(() => { try { o.ws.close(); } catch (e) { } }, 150); } return n; }
   function command(cl, c, text) {
     const out = lines => send(cl, { t: 'con', lines: [].concat(lines) });
     if (!cl.admin) {
@@ -5124,6 +5136,14 @@ function start(opts = {}) {
         for (let i = 0; i < 6; i++) { const p = spawnPoint(a.x, a.z, 0, 3); spawnNpc(pick(['bandit', 'bandit', 'knight', 'archer', 'mage']), p.x, p.z); const q = spawnPoint(ox, oz, 2, 5); spawnNpc('guard', q.x, q.z); }
         return out('Six raiders against six guards. Fight!');
       }
+      case 'players': playersOut(cl); return out(`${[...clients].filter(o => o.joined).length} playing, ${[...clients].filter(o => o.acct && !o.joined).length} choosing a character.`);
+      case 'kickp': { const acct = acctFind(args.join(' ')); if (!acct) return out('No such player.'); if (acct === cl.acct) return out('That is you.'); const n = bootAcct(acct, 'You were removed from the server by an admin.'); log(`${cl.name} kicked ${acctChars(acct).join('/')}`); playersOut(cl); return out(n ? `Kicked ${acctChars(acct).join(', ') || acct.slice(0, 8)}.` : 'They are not connected.'); }
+      case 'ban': { const B = W.bans || (W.bans = { accts: {}, ips: {} }), acct = acctFind(a0); if (!acct) return out('No such player. Use a character name (online or not) or the key shown in the Players tab.'); if (acct === cl.acct) return out('You cannot ban yourself.');
+        const on = [...clients].find(o => o.acct === acct), ip = on && on.ip, names = acctChars(acct), reason = args.slice(1).join(' ').slice(0, 120), rec = { names, ip: ip || '', by: cl.name, at: Date.now(), reason };
+        B.accts[acct] = rec; if (ip && ip !== cl.ip && ip !== '127.0.0.1' && ip !== '::1') B.ips[ip] = rec; bootAcct(acct, `You are banned from this server${reason ? ': ' + reason : '.'}`); log(`${cl.name} banned ${names.join('/')} (${ip || 'no address'})${reason ? ': ' + reason : ''}`); playersOut(cl);
+        return out(`Banned ${names.join(', ') || acct.slice(0, 8)}${ip && B.ips[ip] ? ' and their address' : ''}. Every character on that account is shut out.`); }
+      case 'unban': { const B = W.bans || (W.bans = { accts: {}, ips: {} }), lo = args.join(' ').toLowerCase(); let n = 0; for (const k of Object.keys(B.accts)) { const b = B.accts[k]; if (k.slice(0, 8) === args[0] || (b.names || []).some(x => x.toLowerCase() === lo)) { if (b.ip) delete B.ips[b.ip]; delete B.accts[k]; n++; } } if (n) log(`${cl.name} unbanned ${lo}`); playersOut(cl); return out(n ? `Unbanned ${args.join(' ')}.` : 'No ban by that name.'); }
+      case 'bans': { const B = W.bans || { accts: {} }, L = Object.values(B.accts); return out(L.length ? L.map(b => `${(b.names || []).join(', ') || '(no characters)'} — by ${b.by || '?'}${b.reason ? ', ' + b.reason : ''}${b.ip ? ', address too' : ''}`) : 'Nobody is banned.'); }
       case 'totems': { const L = [...W.structs.values()].filter(st => st.type === 'death_totem'); if (/clear/.test(text)) { for (const st of L) { W.structs.delete(st.id); gridRemovePt(st); ev({ k: 'sgone', id: st.id }); } return out(`Removed ${L.length} death totem${L.length === 1 ? '' : 's'}.`); } return out(L.length ? L.map(st => `${st.owner}: ${st.xp || 0} xp at ${Math.round(st.x)}, ${Math.round(st.z)} (${S.hexRefAt(st.x, st.z)})`).join('\n') : 'No death totems stand.'); }
       case 'tame': { if (!c) return; let best = null, bd = 6; for (const a of W.chars.values()) if (a.sp && a.alive) { const d = Math.hypot(a.x - c.x, a.z - c.z); if (d < bd) { bd = d; best = a; } } if (!best) return out('No animal within 6 m.'); best.owner = c.name; best.team = 'pet'; best.ai.follow = true; best.ai.mode = 'idle'; best.ai.target = null; lookChanged(best); return out(`Tamed the ${SPECIES[best.sp].name.toLowerCase()}.`); }
       case 'levelup': { if (!c || !c.prog) return out('No character.'); const p = c.prog, n = Math.max(1, Math.min(100, parseInt(a0) || 1)); let up = 0; while (up < n && p.lvl < XPL.max) { p.lvl++; p.pts++; p.draws++; up++; } if (!up) return out(`Already at the top level (${XPL.max}).`); p.xp = 0; ev({ k: 'lvlup', id: c.id, lvl: p.lvl }); c.hp = c.maxHp; c.youDirty = true; sendProg(c); return out(`Level ${p.lvl}: ${p.pts} attribute point${p.pts === 1 ? '' : 's'}, ${p.draws} card draw${p.draws === 1 ? '' : 's'}.`); }
@@ -5144,6 +5164,10 @@ function start(opts = {}) {
     'Commands:',
     '  spawn <civ|guard|bandit|knight|archer|mage> [count]   spawn NPCs near you',
     '  spawn <chicken|rabbit|deer|lion|horse> [count]        spawn animals near you',
+    '  players                                   who is connected, with every character on their account (also the Players tab)',
+    '  kickp <name>                              disconnect a player',
+    '  ban <name> [reason]                       ban a player: every character on their account, and their address',
+    '  unban <name>   ·   bans                   lift a ban   ·   list the bans',
     '  totems [clear]                            list the death totems that stand (whose, how much, where), or remove them all',
     '  tame                                      tame the nearest animal',
     '  kit <weapons|armor|supplies|smith>            drop a bag of weapons, armor or bandages and food',
@@ -5406,7 +5430,8 @@ function start(opts = {}) {
       if (own.ws2) { try { own.ws2.close(); } catch (e) { } } own.ws2 = ws; ws.on('error', () => { }); ws.on('close', () => { if (own.ws2 === ws) own.ws2 = null; });
       ws.on('message', data => { const now = Date.now(); if (now - own.winStart > 1000) { own.winStart = now; own.msgs = 0; } if (++own.msgs > 120) return; let m; try { m = JSON.parse(data); } catch (e) { return; } if (!m || m.t !== 'in') return; try { onMessage(own, m); } catch (e) { log('error handling message:', e.stack || e); } });
       return; }
-    const cl = { ws, joined: false, name: '', charId: 0, admin: false, app: null, msgs: 0, winStart: Date.now(), s2tok: require('crypto').randomBytes(12).toString('hex'), sq: 0, ws2: null };
+    const ip = String(((req && req.headers && req.headers['x-forwarded-for']) || '').split(',')[0].trim() || (req && req.socket && req.socket.remoteAddress) || '').replace(/^::ffff:/, '');
+    const cl = { ws, ip, joined: false, name: '', charId: 0, admin: false, app: null, msgs: 0, winStart: Date.now(), s2tok: require('crypto').randomBytes(12).toString('hex'), sq: 0, ws2: null };
     clients.add(cl);
     ws.on('message', data => {
       const now = Date.now(); if (now - cl.winStart > 1000) { cl.winStart = now; cl.msgs = 0; } if (++cl.msgs > 120) return;

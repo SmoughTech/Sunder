@@ -42,3 +42,23 @@ const Pets = {
   }
 };
 const KB = id => { try { const k = KEYBINDS.find(b => b[0] === id); return '<kbd>' + ({ Quote: "'", BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';' }[k[2]] || k[2]) + '</kbd>'; } catch (e) { return ''; } };
+
+/* ================= THE ALCHEMIST: transmute a ring or necklace for gold ================= */
+const Alch = {
+  m: null, el: null, open: false,
+  on(m) {
+    this.m = m; this.open = true; if (!this.el) { const d = this.el = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:120px;transform:translateX(-50%);z-index:41;width:440px;max-height:70vh;overflow:auto;padding:14px 16px;border-radius:8px;background:rgba(20,17,12,0.95);border:1px solid rgba(232,200,120,0.45);color:#e8e0cc;font:13px/1.45 Georgia,serif;box-shadow:0 6px 30px rgba(0,0,0,0.6)'; document.body.appendChild(d); d.addEventListener('mousedown', e => e.stopPropagation());
+      d.addEventListener('click', e => { const b = e.target.closest('[data-x]'); if (!b) return; if (b.dataset.x === 'close') return this.close(); if (!b.dataset.sure) { const t0 = b.textContent; b.dataset.sure = 1; b.textContent = 'Click again to transmute'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = t0; } }, 2500); return; } send({ t: 'shop', id: this.m.id, op: 'transmute', idx: +b.dataset.x }); }); }
+    this.draw();
+  },
+  close() { this.open = false; if (this.el) this.el.style.display = 'none'; },
+  tick() { if (!this.open || !this.m) return; if ((this.n = (this.n || 0) + 1) % 15) return; const a = Net.chars.get(this.m.id), c = me(); if (!a || !c || Math.hypot(a.c.pos.x - c.pos.x, a.c.pos.z - c.pos.z) > 5) return this.close(); this.draw(); },
+  draw() {
+    const m = this.m, y = Net.you, d = this.el; if (!m || !y) return; d.style.display = 'block'; const gold = Math.floor(y.inv.reduce((a, q) => a + (q ? (q.id === 'gold_coin' ? q.n : q.id === 'silver_coin' ? q.n / 10 : 0) : 0), 0));
+    const rows = y.inv.map((q, i) => ({ q, i, D: q && SH.ringDef(q.id) })).filter(r => r.D);
+    let h = `<div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:16px;color:#ffe9b0">The Alchemist${m.town ? ' of ' + escH(m.town) : ''}</b><span data-x="close" style="cursor:pointer;opacity:.7">✕</span></div><div style="opacity:.75;margin:4px 0 10px">A ring or necklace goes into the alembic and comes out the same rarity with a fresh roll of what it gives. There is no taking it back. You carry <b>${gold}</b> gold.</div>`;
+    h += rows.length ? rows.map(r => { const T = SH.RING_TIERS[r.D.ring.tier], cost = m.costs[r.D.ring.tier], col = '#' + T.col.toString(16).padStart(6, '0'); return `<div style="display:flex;align-items:center;gap:10px;padding:7px 8px;margin-bottom:6px;border:1px solid ${r.q.id === m.made ? '#e8c878' : 'rgba(255,255,255,.1)'};border-radius:5px;background:rgba(0,0,0,.3)"><img src="${icon(r.q.id)}" alt="" style="width:36px;height:36px"><div style="flex:1"><b style="color:${col}">${escH(r.D.name)}</b>${r.q.id === m.made ? ' <small style="color:#e8c878">new</small>' : ''}<div style="opacity:.8;font-size:12px">${SH.describeRing(r.D.ring)}</div></div><button class="mini" data-x="${r.i}" ${gold >= cost ? '' : 'disabled'}>Transmute · ${cost} gold</button></div>`; }).join('') : '<div style="opacity:.7">You have no rings or necklaces in your bags. Take off the one you are wearing to have it transmuted.</div>';
+    h += `<div style="margin-top:8px;font-size:11px;opacity:.65">Common ${m.costs[0]} · Uncommon ${m.costs[1]} · Rare ${m.costs[2]} · Epic ${m.costs[3]} · Legendary ${m.costs[4]} gold. A quarter of each fee goes to the town's coffer.</div>`;
+    d.innerHTML = h;
+  }
+};

@@ -416,7 +416,7 @@ body.building #prompt{bottom:178px}body.building #hotbar,body.building #abilbar,
 <script src="../shared/shared.js"></script>
 <script src="sfx.js"></script>
 <script>
-var APP_VERSION = "0.99.38";
+var APP_VERSION = "0.99.39";
 'use strict';
 /* ================= CORE ================= */
 /* ---------- colour ----------
@@ -754,7 +754,8 @@ const KEYBINDS = [
   ['ab1', 'Ability 1', 'KeyZ', 'Abilities'], ['ab2', 'Ability 2', 'KeyX', 'Abilities'], ['ab3', 'Ability 3', 'KeyT', 'Abilities'], ['ab4', 'Ability 4', 'KeyY', 'Abilities'], ['ab5', 'Ability 5', 'KeyU', 'Abilities'],
   ...[1, 2, 3, 4, 5, 6, 7, 8].map(n => ['hot' + n, 'Hotbar slot ' + n, 'Digit' + n, 'Hotbar']),
   ['inv', 'Inventory & crafting', 'KeyI', 'Windows'], ['char', 'Character sheet', 'KeyK', 'Windows'], ['galaxy', 'Talent constellation', 'KeyJ', 'Windows'], ['map', 'Map', 'KeyM', 'Windows'], ['build', 'Build mode', 'KeyL', 'Windows'],
-  ['help', 'Help', 'KeyH', 'Windows'], ['cam', 'Reset the camera', 'KeyV', 'Windows']
+  ['help', 'Help', 'KeyH', 'Windows'], ['cam', 'Reset the camera', 'KeyV', 'Windows'],
+  ['petmenu', 'Pet menu (nearest pet)', 'Quote', 'Pets'], ['petstay', 'Pets: stay', 'BracketLeft', 'Pets'], ['petfollow', 'Pets: follow', 'BracketRight', 'Pets'], ['petattack', 'Pets: attack what you point at', 'Backslash', 'Pets'], ['petstance', 'Pets: next stance (defensive, aggressive, passive)', 'Semicolon', 'Pets']
 ];
 const KEYS_FIXED = [['Left mouse', 'Attack · place a building'], ['Right mouse', 'Block · cancel building'], ['Alt + mouse', 'Turn the camera'], ['Mouse wheel', 'Build mode: next or previous piece (Shift: turn it, Alt: zoom)'], ['Tab', 'Inventory'], ['Enter', 'Chat'], ['Esc', 'Menu · close windows']];
 const Keys = {
@@ -1102,6 +1103,9 @@ defItem('horse_meat', { name: 'Raw Horse Meat', slot: null, cat: 'Food', food: 4
 defItem('horse_steak', { name: 'Horse Steak', slot: null, cat: 'Food', food: 22, desc: 'Filling.' });
 defItem('rabbit_pelt', { name: 'Rabbit Pelt', slot: null, cat: 'Hide', desc: 'Three make a fur hood.' });
 defItem('feather', { name: 'Feather', slot: null, cat: 'Resource', desc: 'Light and soft. Fletching comes later.' });
+defItem('saddlebags', { name: 'Saddlebags', slot: null, cat: 'Pet gear', desc: 'A pair of bags for a tamed animal. Put them on from the pet menu. A horse carries 12 stacks in them, a lion 8, a wolf or deer 6, small animals 3.' });
+defItem('barding_leather', { name: 'Leather Barding', slot: null, cat: 'Pet gear', desc: 'Hide armour for a tamed animal of any kind. Put it on from the pet menu: the animal takes a quarter less damage.' });
+defItem('barding_iron', { name: 'Iron Barding', slot: null, cat: 'Pet gear', desc: 'Plate armour for a tamed animal of any kind. Put it on from the pet menu: the animal takes 45% less damage.' });
 defItem('deer_hide', { name: 'Deer Hide', slot: null, cat: 'Hide', desc: 'Stitch it into leather caps, boots, pants and jerkins at a crafting table.' });
 defItem('lion_pelt', { name: 'Lion Pelt', slot: null, cat: 'Hide', desc: 'Make a cape out of it at a crafting table.' });
 defItem('horse_hide', { name: 'Horse Hide', slot: null, cat: 'Hide', desc: 'Thick hide.' });
@@ -1336,7 +1340,9 @@ function armorModel(id) {
 }
 function resourceModel(id) {
   const g = new THREE.Group();
-  if (id === 'stone') { const s = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x8a8780, { rough: 0.95 })); s.scale.set(0.075, 0.055, 0.065); s.rotation.set(Math.random() * 3, Math.random() * 3, 0); g.add(s); }
+  if (id === 'saddlebags') { const lt = mat(0x8a5a32, { rough: 0.95 }), dk = mat(0x5a3a20, { rough: 0.95 }); for (const sx of [-1, 1]) { const b = mk(box(0.12, 0.13, 0.07), lt, sx * 0.085, 0.07, 0); g.add(b); g.add(mk(box(0.125, 0.05, 0.075), dk, sx * 0.085, 0.125, 0)); } g.add(mk(box(0.06, 0.02, 0.06), dk, 0, 0.13, 0)); }
+  else if (id === 'barding_leather' || id === 'barding_iron') { const m = id === 'barding_iron' ? mat(0x9aa0a8, { rough: 0.45, metal: 0.7 }) : mat(0x8a5a32, { rough: 0.95 }), tr = id === 'barding_iron' ? mat(0x5a6068, { rough: 0.5, metal: 0.7 }) : mat(0x5a3a20, { rough: 0.95 }); const sh = mk(new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.5), m); sh.scale.set(0.1, 0.09, 0.16); g.add(sh); g.add(mk(box(0.21, 0.015, 0.03), tr, 0, 0.005, 0.1)); g.add(mk(box(0.21, 0.015, 0.03), tr, 0, 0.005, -0.1)); g.add(mk(box(0.02, 0.1, 0.33), tr, 0, 0.045, 0)); }
+  else if (id === 'stone') { const s = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x8a8780, { rough: 0.95 })); s.scale.set(0.075, 0.055, 0.065); s.rotation.set(Math.random() * 3, Math.random() * 3, 0); g.add(s); }
   else if (id === 'branch') { const st = mk(cyl(0.018, 0.024, 1.0, 5), mat(0x6a4a30)); st.rotation.z = Math.PI / 2; g.add(st); for (const [x, a] of [[0.2, 0.6], [-0.15, -0.7], [0.38, -0.5]]) { const t = mk(cyl(0.008, 0.012, 0.25, 4), mat(0x6a4a30), x, 0.04, 0); t.rotation.set(0, 0, Math.PI / 2 + a); t.position.z = a * 0.05; g.add(t); } { const lf = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x3f5f2a), 0.48, 0.03, 0.02); lf.scale.set(0.07, 0.05, 0.06); g.add(lf); } }
   else if (id === 'log' || id.startsWith('log_')) { const W0 = SHARED.WOODS[id.slice(4)] || SHARED.WOODS.oak; const l = mk(cyl(0.16, 0.17, 1.4, 10), mat(W0.bark, { rough: 1 })); l.rotation.z = Math.PI / 2; g.add(l); if (W0 === SHARED.WOODS.birch) for (let i = 0; i < 6; i++) { const m0 = mk(box(rand(0.06, 0.16), 0.02, 0.05), mat(0x2a2620), rand(-0.6, 0.6), 0, 0); const a = rand(0, 6.28); m0.position.y = Math.cos(a) * 0.165; m0.position.z = Math.sin(a) * 0.165; m0.rotation.x = a; g.add(m0); } for (const sx of [-0.701, 0.701]) { const e = mk(cyl(0.15, 0.15, 0.004, 10), mat(W0.end)); e.rotation.z = Math.PI / 2; e.position.x = sx; g.add(e); } }
   else if (id === 'fiber') { for (let i = 0; i < 7; i++) { const b = mk(cyl(0.006, 0.008, 0.45, 4), mat(0xb8a868)); b.rotation.z = Math.PI / 2 + rand(-0.15, 0.15); b.position.set(0, (i % 3) * 0.012, (i - 3) * 0.008); g.add(b); } { const tie = mk(cyl(0.03, 0.03, 0.03, 6), mat(0x6a5a3a)); tie.rotation.z = Math.PI / 2; g.add(tie); } }
@@ -3235,6 +3241,17 @@ class Beast {
     if (this.ridge) this.ridge.forEach((c, i) => { const t = i / (this.ridge.length - 1), z = D.len * (0.32 - t * 0.7); c.position.set(0, cy + D.bh * Math.sqrt(Math.max(0, 1 - Math.pow(z / (D.len / 2), 2))) * 0.98, z); c.rotation.set(-0.3 - pitch, 0, 0); });
   }
   /* world-space saddle point and forward for riders */
+  /* barding and bags, worn over the trunk (four-legged animals) */
+  setGear(pg) {
+    const sig = pg ? pg.join(',') : ''; if (sig === (this.gearSig || '')) return; this.gearSig = sig; if (this.gearG) { this.root.remove(this.gearG); this.gearG = null; } const D = this.D; if (!pg || !D || !D.len || !D.bw || D.boat) return;
+    const g = this.gearG = new THREE.Group(), L = D.len / 2, mm = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.9 }, o || {})), bx = (w, h, d, x, y, z, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
+    if (pg[0]) { const iron = pg[0] === 'barding_iron', m = iron ? mm(0x9aa0a8, { roughness: 0.42, metalness: 0.75 }) : mm(0x8a5a32), tr = iron ? mm(0x596069, { roughness: 0.5, metalness: 0.7 }) : mm(0x55381f);
+      const sh = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.56), m); sh.scale.set(D.bw * 1.14, D.bh * 1.14, L * 0.86); sh.castShadow = true; g.add(sh);
+      bx(D.bw * 2.34, D.bh * 0.16, L * 0.1, 0, -D.bh * 0.12, L * 0.66, tr); bx(D.bw * 2.34, D.bh * 0.16, L * 0.1, 0, -D.bh * 0.12, -L * 0.66, tr); bx(D.bw * 0.2, D.bh * 0.1, L * 1.5, 0, D.bh * 1.14, 0, tr);
+      bx(D.bw * 1.5, D.bh * 1.1, L * 0.12, 0, -D.bh * 0.1, L * 0.93, m).rotation.x = -0.25; }
+    if (pg[1]) { const lt = mm(0x8a5a32), dk = mm(0x55381f); for (const sx of [-1, 1]) { bx(D.bw * 0.55, D.bh * 1.0, L * 0.5, sx * D.bw * 1.22, -D.bh * 0.15, -L * 0.3, lt); bx(D.bw * 0.6, D.bh * 0.3, L * 0.54, sx * D.bw * 1.22, D.bh * 0.32, -L * 0.3, dk); } bx(D.bw * 2.5, D.bh * 0.1, L * 0.16, 0, D.bh * (pg[0] ? 1.2 : 1.02), -L * 0.3, dk); }
+    this.root.add(g);
+  }
   saddle(out, seat) { const D = this.D; this.root.updateMatrixWorld(); if (D.boat) { const st = (SH.BOATS[this.sp].seats[seat || 0]) || [0, 0]; return this.root.localToWorld(out.set(st[0], SH.BOATS[this.sp].deck ? SH.SHIPS[this.sp].deck[0] + 0.95 : this.sp === 'rowboat' ? 0.26 : 0.38, st[1])); } return this.root.localToWorld(out.set(0, D.back + D.bh + 0.13 + this.y, -0.06)); }
   /* sea creatures swim at the depth the server gives (gy); the body sways and the tail beats with speed; a bite opens the jaws.
      The Leviathan's body is a chain of segments laid along the path its head has swum, rising and falling in humps */
@@ -3345,7 +3362,7 @@ class Beast {
     let bob = (D.hop ? Math.abs(Math.sin(ph)) * 0.09 * mv : Math.abs(Math.sin(ph * 2)) * 0.025 * mv * (1 + gal)) + (this.sleeping ? -D.hipH * 0.5 : 0);
     const pitch = gal * Math.sin(ph * 2 + 0.6) * 0.09 + (D.hop ? Math.sin(ph) * 0.2 * mv : 0);
     this.y = bob; const cy = D.back + bob;
-    this.body.position.set(0, cy, 0); this.body.rotation.set(-pitch, 0, 0);
+    this.body.position.set(0, cy, 0); this.body.rotation.set(-pitch, 0, 0); if (this.gearG) { this.gearG.position.set(0, cy, 0); this.gearG.rotation.set(-pitch, 0, 0); }
     if (this.bellyM) { this.bellyM.position.set(0, cy - D.bh * 0.3, 0); this.bellyM.rotation.set(-pitch, 0, 0); }
     // legs
     const gaitOff = gal > 0.5 ? [0, 0.12, 0.55, 0.67] : D.hop ? [0, 0, 0.5, 0.5] : null;
@@ -4308,7 +4325,7 @@ function makeTag(text, color, sub) {
 }
 function tagColor(e) { if (e.flagged) return '#ff5a4a'; if (e.look.team === 'bandit' || e.look.team === 'undead') return '#ff8a6a'; if (e.look.team === 'law') return '#8fc0ff'; if (e.look.kind === 'player') return e.id === Net.myId ? '#f3d998' : Social.inParty(e.look.name) ? '#8ae07a' : '#ffffff'; return '#d8d0bc'; }
 function refreshTag(e) {
-  const c = e.c; if (c.tag) { c.scene.remove(c.tag); c.tag = null; }
+  const c = e.c; if (c.setGear && e.look) c.setGear(e.look.pg); if (c.tag) { c.scene.remove(c.tag); c.tag = null; }
   if (c.monster) { c.tag = makeTag(e.look.name, '#ff8a6a'); c.tag.scale.multiplyScalar(1.3); c.scene.add(c.tag); return; }
   if (c.beast) { if (!e.look.owner) return; c.tag = makeTag(`${e.look.owner}'s ${e.look.name.toLowerCase()}`, e.look.owner === Net.name ? '#b8f0a0' : '#d8d0b8'); c.tag.scale.multiplyScalar(0.8); c.scene.add(c.tag); return; }
   if (e.look.comp) { const mine = e.look.comp === Net.name, pal = mine || Social.inParty(e.look.comp); c.tag = makeTag((mine ? '★ ' : '') + e.look.name + (e.flagged ? ' ⚑' : ''), e.flagged ? '#ff5a4a' : pal ? '#8ae07a' : '#ffffff'); c.scene.add(c.tag); return; }
@@ -4813,6 +4830,7 @@ function onMsg(m) {
     case 'dead': UI.showDeath(m.by); if (m.wait) Lane.died(m.wait); break;
     case 'moba': Lane.set(m); break;
     case 'lane': Lane.onLane(m); break;
+    case 'pet': Pets.on(m); break;
     case 'ping': Pings.add(m); break;
     case 'shop': Shop.open(m); break;
     case 'bedopts': { const esc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), P = $('bedPanel'); P.innerHTML = `<h3>ASSIGN BED <span style="cursor:pointer" id="bedCl">✕</span></h3><div style="font-size:11px;color:var(--dim);margin:2px 0 6px">Now: ${esc(m.cur || 'nobody')}</div>` + m.opts.map((o, i) => `<button class="bopt" data-i="${i}">${esc(o.lbl)}</button>`).join(''); P.classList.remove('hidden');
@@ -7052,7 +7070,7 @@ function interactPrompt(c, y) {
     if (d >= 1.7) continue;
     const SP = SH.SPECIES[a.sp], nm = SP.name.toLowerCase(), o = e.look.owner; let t;
     if (SP.boat) t = o && o !== Net.name && !Towers.side(o) ? `${o}'s ${nm}` : `<kbd>F</kbd> ${a.rider ? 'Get aboard as a passenger' : a.sp === 'rowboat' ? 'Take the oars' : 'Take the helm'} · ${nm}` + (e.hp < 100 ? ` · hull ${e.hp}% · <kbd>E</kbd> patch it (1 plank)` : '');
-    else if (o) t = o !== Net.name ? `${o}'s ${nm}` : SP.ride ? (a.rider ? 'Someone is riding it' : `<kbd>F</kbd> Ride your ${nm}`) : `<kbd>F</kbd> Tell your ${nm} to stay or follow`;
+    else if (o) t = o !== Net.name ? `${o}'s ${nm}` : SP.mount && (e.look.ag == null || e.look.ag >= 1) ? (a.rider ? 'Someone is riding it' : `<kbd>F</kbd> Ride your ${nm} · ${KB('petmenu')} orders, armour and bags`) : `<kbd>F</kbd> Your ${nm}: orders, armour and bags`;
     else if (!SP.tame) t = SP.predator ? `${SP.name}: dangerous!` : `${SP.name}`; else { const f = SP.tame.food.find(k => UI.have(k) > 0); t = f ? `<kbd>F</kbd> Feed the ${nm} ${ITEMS[f].name.toLowerCase()} (${SP.tame.n} to tame it)` : `${SP.name}: tame it with ${SP.tame.food.map(k => ITEMS[k].name.toLowerCase()).join(' or ')}`; }
     put(d + 0.15, t);
   }
@@ -7183,7 +7201,7 @@ addEventListener('keydown', e => {
   switch (e.code) {
     case 'KeyI': case 'Tab': UI.toggleInv(); break;
     case 'KeyL': BuildMode.toggle(); break;
-    case 'Escape': if (Lane.open) Lane.toggle(false); else if (BuildMode.on) BuildMode.toggle(false); else if (Level.open) Level.toggle(false); else if (UI.storeId) UI.closeStore(); else if (Social.mapOpen) Social.toggleMap(false); else if (Social.menuFor) Social.closeMenu(); else if (UI.lootOpen) UI.closeLoot(); else if (Build.type) Build.cancel(); else if (UI.fireId) UI.closeFire(); else if (G.invOpen) UI.toggleInv(false); else if (UI.craftOpen) UI.toggleCraft(false); else if (!$('helpPanel').classList.contains('hidden')) $('helpPanel').classList.add('hidden'); else Menu.toggle(true); break;
+    case 'Escape': if (Pets.open) Pets.close(); else if (Lane.open) Lane.toggle(false); else if (BuildMode.on) BuildMode.toggle(false); else if (Level.open) Level.toggle(false); else if (UI.storeId) UI.closeStore(); else if (Social.mapOpen) Social.toggleMap(false); else if (Social.menuFor) Social.closeMenu(); else if (UI.lootOpen) UI.closeLoot(); else if (Build.type) Build.cancel(); else if (UI.fireId) UI.closeFire(); else if (G.invOpen) UI.toggleInv(false); else if (UI.craftOpen) UI.toggleCraft(false); else if (!$('helpPanel').classList.contains('hidden')) $('helpPanel').classList.add('hidden'); else Menu.toggle(true); break;
     case 'KeyC': if (!G.invOpen) queueAction('kick', 1); break;
     case 'KeyH': $('helpPanel').classList.toggle('hidden'); break;
     case 'KeyB': if (Lane.side) send({ t: 'lane', op: 'recall' }); else send({ t: 'inv', op: 'ammo' }); break;
@@ -7192,6 +7210,7 @@ addEventListener('keydown', e => {
     case 'KeyV': G.camYaw = 0; break;
     case 'KeyM': if (Lane.side || Lane.in(me() && me().pos)) Lane.big = !Lane.big; else Social.toggleMap(); break;
     case 'KeyK': Level.toggle(); break;
+    case 'Quote': if (!e.repeat) Pets.toggle(); break; case 'BracketLeft': if (!e.repeat) Pets.cmd('stay'); break; case 'BracketRight': if (!e.repeat) Pets.cmd('follow'); break; case 'Backslash': if (!e.repeat) Pets.cmd('attack'); break; case 'Semicolon': if (!e.repeat) Pets.cycle(); break;
     case 'KeyO': Lane.toggle(); break;
     case 'KeyZ': Abil.use(Lane.side ? 5 : 0); break; case 'KeyX': Abil.use(Lane.side ? 6 : 1); break; case 'KeyT': if (!Lane.side) Abil.use(2); break; case 'KeyY': if (!Lane.side) Abil.use(3); break; case 'KeyU': if (!Lane.side) Abil.use(4); break;   // in the lane Z and X are the race's two abilities
     case 'KeyJ': Galaxy.toggle(true); break;
@@ -7370,7 +7389,7 @@ function frame(now) {
     for (const e of Net.chars.values()) { if (e.asleep) continue; e.c.syncJoints(); if (e.c.cape) e.c.cape.update(dt); }
     for (const g of G.gibs) g.update(dt); while (G.gibs.length > 70) G.gibs.shift().dispose();
     if (G.gibs.some(g => g.age > GIB_LIFE)) G.gibs = G.gibs.filter(g => { if (g.age <= GIB_LIFE) return true; g.dispose(); return false; }); Lag.mark('animation');
-    Lane.tick(); Chunks.pump(2.5); Lag.mark('loading'); Pens.update(dt); TowerFade.update(dt); if (UI.storeId && (UI._stT = (UI._stT || 0) + dt) > 1) { UI._stT = 0; UI.renderStore(); } Aim.update(dt); Nums.update(dt); Pings.update(dt); PostTags.update(); Shop.update(); Dungeons.update(dt); Blood.update(dt); FXB.update(dt); FXS.update(dt); Smoke.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Tele.step(dt); Build.update(); UI.tickFire(dt); Town.update(dt); Camps.update(dt); Shots.step(dt); fxStep(dt); { const mc = me(); if (mc) { Trees.updateFade(mc.pos.x, mc.pos.z, dt); World.stepChunks(mc.pos.x, mc.pos.z); Explore.step(mc.pos.x, mc.pos.z); Trees.pack(mc.pos.x, mc.pos.z, dt); Guild.tick(); Plants.pack(mc.pos.x, mc.pos.z, dt); Litter.pack(mc.pos.x, mc.pos.z, dt); } } Music.step(dt); Amb.step(dt); Lag.mark('world');
+    Lane.tick(); Pets.tick(); Chunks.pump(2.5); Lag.mark('loading'); Pens.update(dt); TowerFade.update(dt); if (UI.storeId && (UI._stT = (UI._stT || 0) + dt) > 1) { UI._stT = 0; UI.renderStore(); } Aim.update(dt); Nums.update(dt); Pings.update(dt); PostTags.update(); Shop.update(); Dungeons.update(dt); Blood.update(dt); FXB.update(dt); FXS.update(dt); Smoke.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Tele.step(dt); Build.update(); UI.tickFire(dt); Town.update(dt); Camps.update(dt); Shots.step(dt); fxStep(dt); { const mc = me(); if (mc) { Trees.updateFade(mc.pos.x, mc.pos.z, dt); World.stepChunks(mc.pos.x, mc.pos.z); Explore.step(mc.pos.x, mc.pos.z); Trees.pack(mc.pos.x, mc.pos.z, dt); Guild.tick(); Plants.pack(mc.pos.x, mc.pos.z, dt); Litter.pack(mc.pos.x, mc.pos.z, dt); } } Music.step(dt); Amb.step(dt); Lag.mark('world');
     // keep the number of corpses bounded on the client
     const dead = [...Net.chars.values()].filter(e => !e.c.alive && e.id !== Net.myId); if (dead.length > 45) removeChar(dead.sort((a, b) => b.c.deadT - a.c.deadT)[0].id);
     for (const e of Net.chars.values()) {
@@ -8184,6 +8203,42 @@ const Lane = {
 
   tag(e) { const s = e.look.sd; return s ? (s === 'A' ? '#7ab0ff' : '#ff7a6a') : null; }
 };
+/* ================= PETS: orders, stance, barding and bags ================= */
+const Pets = {
+  p: null, open: false, stance: 'def', el: null,
+  panel() {
+    if (this.el) return; const d = this.el = document.createElement('div');
+    d.style.cssText = 'position:fixed;right:22px;top:150px;z-index:40;width:340px;max-height:74vh;overflow:auto;padding:12px 14px;border-radius:8px;background:rgba(20,17,12,0.94);border:1px solid rgba(232,200,120,0.45);color:#e8e0cc;font:13px/1.45 Georgia,serif;display:none;box-shadow:0 6px 30px rgba(0,0,0,0.6)';
+    document.body.appendChild(d);
+    d.addEventListener('mousedown', e => e.stopPropagation());
+    d.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || !this.p) return; const a = b.dataset.a, v = b.dataset.v, id = this.p.id;
+      if (a === 'close') return this.close(); if (a === 'stance') return send({ t: 'pet', id, op: 'stance', v }); if (a === 'follow') return send({ t: 'pet', id, op: 'follow', v: +v });
+      if (a === 'attack') return send({ t: 'pet', op: 'cmd', cmd: 'attack' }); if (a === 'gear') return send({ t: 'pet', id, op: 'gear', item: v }); if (a === 'ungear') return send({ t: 'pet', id, op: 'ungear', slot: v });
+      if (a === 'put' || a === 'take') return send({ t: 'pet', id, op: a, item: v, n: e.shiftKey ? 0 : 1 }); });
+  },
+  on(m) { this.p = m; this.stance = m.stance; if (m.open) this.open = true; if (this.open) this.draw(); },
+  toggle() { if (this.open) this.close(); else send({ t: 'pet', op: 'open' }); },
+  close() { this.open = false; if (this.el) this.el.style.display = 'none'; if (this.p) send({ t: 'pet', id: this.p.id, op: 'close' }); },
+  cmd(c) { send({ t: 'pet', op: 'cmd', cmd: c }); },
+  cycle() { this.stance = { def: 'agg', agg: 'pas', pas: 'def' }[this.stance] || 'def'; this.cmd(this.stance); },
+  tick() { if (!this.open || !this.p) return; if ((this.n = (this.n || 0) + 1) % 20 === 0) { const a = Net.chars.get(this.p.id); if (!a || !a.c.alive) return this.close(); this.draw(); } },
+  draw() {
+    this.panel(); const p = this.p, d = this.el, y = Net.you; if (!p || !y) return; d.style.display = 'block';
+    const nm = id => (ITEMS[id] || { name: id }).name, btn = (a, v, lab, on, tip) => `<span data-a="${a}" data-v="${v}" title="${tip || ''}" style="display:inline-block;margin:2px 4px 2px 0;padding:3px 9px;border-radius:5px;cursor:pointer;border:1px solid ${on ? '#e8c878' : 'rgba(232,200,120,0.3)'};background:${on ? 'rgba(232,200,120,0.22)' : 'rgba(255,255,255,0.05)'};color:${on ? '#ffe9b0' : '#e8e0cc'}">${lab}</span>`;
+    const cell = (a, id, n) => `<span data-a="${a}" data-v="${id}" title="${escH(nm(id))} ×${n}" style="position:relative;display:inline-block;width:38px;height:38px;margin:2px;border-radius:5px;background:rgba(255,255,255,0.06);border:1px solid rgba(232,200,120,0.22);cursor:pointer"><img src="${icon(id)}" alt="" style="width:100%;height:100%">${n > 1 ? `<i style="position:absolute;right:2px;bottom:0;font:700 11px Georgia;color:#fff;text-shadow:0 0 3px #000">${n}</i>` : ''}</span>`;
+    let h = `<div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:16px;color:#ffe9b0">${escH(p.name)}</b><span data-a="close" style="cursor:pointer;opacity:.7">✕</span></div>`;
+    h += `<div style="height:7px;margin:5px 0 2px;border-radius:4px;background:rgba(255,255,255,0.12);overflow:hidden"><div style="height:100%;width:${Math.max(0, Math.min(100, p.hp / p.mhp * 100))}%;background:#c8483a"></div></div><div style="font-size:11px;opacity:.75">${p.hp}/${p.mhp} health${p.mount ? ' · press F beside it to ride' : ''}</div>`;
+    h += `<div style="margin-top:9px;opacity:.75">Orders</div>` + btn('follow', 1, 'Follow', p.follow) + btn('follow', 0, 'Stay', !p.follow) + (p.fights ? btn('attack', 1, 'Attack what I point at', false) : '');
+    h += `<div style="margin-top:7px;opacity:.75">Stance${p.fights ? '' : ' <small>(this animal does not fight)</small>'}</div>` + btn('stance', 'agg', 'Aggressive', p.stance === 'agg', 'Goes for bandits, the dead and wild predators that come near') + btn('stance', 'def', 'Defensive', p.stance === 'def', 'Fights what attacks you') + btn('stance', 'pas', 'Passive', p.stance === 'pas', 'Never fights unless ordered');
+    const mine = id => y.inv.filter(q => q && q.id === id && !q.en).length;
+    h += `<div style="margin-top:9px;opacity:.75">Armour</div>` + (p.armor ? `<img src="${icon(p.armor)}" alt="" style="width:26px;height:26px;vertical-align:middle"> ${nm(p.armor)} ${btn('ungear', 'armor', 'Take off')}` : '<span style="opacity:.6">None. </span>') + ['barding_leather', 'barding_iron'].filter(id => id !== p.armor && mine(id)).map(id => btn('gear', id, 'Put on ' + nm(id))).join('');
+    h += `<div style="margin-top:7px;opacity:.75">Bags${p.bags ? ` · ${SH.storeUsed({ store: { stacks: p.slots } }, p.inv)}/${p.slots} stacks` : ''}</div>` + (p.bags ? `${nm(p.bags)} ${btn('ungear', 'bags', 'Take off')}` : '<span style="opacity:.6">None. </span>' + (mine('saddlebags') ? btn('gear', 'saddlebags', 'Put on Saddlebags') : ''));
+    if (p.bags) { const ks = Object.keys(p.inv || {}); h += `<div style="margin-top:4px">${ks.length ? ks.map(k => cell('take', k, p.inv[k])).join('') : '<span style="opacity:.6">Empty.</span>'}</div><div style="margin-top:7px;opacity:.75">Your things <small>(click to put one in, Shift for the stack)</small></div><div>${y.inv.filter(q => q && !q.en && !(q.inv && q.inv.length)).map(q => cell('put', q.id, q.n)).join('') || '<span style="opacity:.6">Nothing.</span>'}</div>`; }
+    h += `<div style="margin-top:10px;font-size:11px;opacity:.7">Keys (for every pet in earshot): ${KB('petstay')} stay · ${KB('petfollow')} follow · ${KB('petattack')} attack what you point at · ${KB('petstance')} next stance · ${KB('petmenu')} this window</div>`;
+    d.innerHTML = h;
+  }
+};
+const KB = id => { try { const k = KEYBINDS.find(b => b[0] === id); return '<kbd>' + ({ Quote: "'", BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';' }[k[2]] || k[2]) + '</kbd>'; } catch (e) { return ''; } };
 /* ================= MUSIC AND SURROUNDINGS (client) ================= */
 /* Streams from game/audio through <audio> elements; every element's volume is master x music (or surroundings) x its own fade. */
 const AudioLoop = {

@@ -211,7 +211,7 @@ function start(opts = {}) {
         plants: light ? undefined : [...W.plants.values()].map(SV.plants),
         structs: [...W.structs.values()].filter(st => !st.moba).map(st => ({ xp: st.xp || undefined, xi: st.xi && st.xi.length ? st.xi : undefined, way: st.way || undefined, bank: st.bank || undefined, lv: st.lv || undefined, ly: st.ly != null ? st.ly : undefined, user: st.user || undefined, ship: st.ship || undefined, lvl: st.ship ? st.lvl : undefined, lx: st.ship ? st.lx : undefined, lz: st.ship ? st.lz : undefined, lrot: st.ship ? st.lrot : undefined, bend: st.bend || undefined, frame: st.frame || undefined, steps: st.steps || undefined, ins: st.ins || undefined, guild: st.guild || undefined, id: st.id, type: st.type, x: st.x, z: st.z, rot: st.rot, built: st.built, have: st.have, fuel: st.fuel, slots: st.slots, owner: st.owner, assigned: st.assigned, orders: st.orders && st.orders.length ? st.orders : undefined, done: st.done && st.done.length ? st.done : undefined, log: st.log || undefined, town: !!st.town, eternal: !!st.eternal, slot: st.slot, open: !!st.open, y: st.y, fd: st.fd || undefined, pot: st.pot || undefined, crop: st.crop || undefined, g: st.g || undefined, wetT: st.wetT || undefined, settlers: st.settlers ? st.settlers.map(r => ({ name: r.name, job: r.job, bed: r.bed, app: r.app })) : undefined, inv: st.inv || undefined, perm: st.perm || undefined, arriveAt: st.arriveAt ? st.arriveAt - W.clock : undefined, hex: st.hex || undefined, builder: st.builder || undefined, stash: st.stash || undefined, pen: st.pen || undefined, off: st.off || undefined, shut: st.shut || undefined, bed: st.bed || undefined, hw: st.hw || undefined, hd: st.hd || undefined, style: st.style || undefined, rmat: st.rmat || undefined, ledger: st.ledger && st.ledger.length ? st.ledger : undefined, upLeft: st.upAt ? Math.max(1, st.upAt - W.clock) : undefined, hp: st.hp != null ? Math.round(st.hp) : undefined })),
         guilds: W.guilds, profiles: W.profiles, beds: W.beds, forts: Object.fromEntries(FORTS.map(F => { const T = W.forts[F.id]; return [F.id, { owner: T.owner, level: T.level, coffer: T.coffer, posts: [...W.structs.values()].filter(s => s.type === 'guard_post' && s.fort === F.id).map(s => ({ i: s.post, built: s.built, have: s.have, hp: s.hp })) }]; })),
-        pets: [...W.chars.values()].filter(c => c.sp && c.owner && c.alive).map(c => ({ sp: c.sp, x: c.x, z: c.z, owner: c.owner, hp: c.hp, follow: c.ai ? c.ai.follow : true, name: c.petName || null, key: c.key || undefined, fv: c.fv || undefined, yaw: SPECIES[c.sp] && SPECIES[c.sp].boat ? r2(c.yaw) : undefined, sex: c.sex || undefined, ag: c.ag != null && c.ag < 1 ? c.ag : undefined }))
+        pets: [...W.chars.values()].filter(c => c.sp && c.owner && c.alive).map(c => ({ sp: c.sp, x: c.x, z: c.z, owner: c.owner, hp: c.hp, follow: c.ai ? c.ai.follow : true, pet: c.pet || undefined, name: c.petName || null, key: c.key || undefined, fv: c.fv || undefined, yaw: SPECIES[c.sp] && SPECIES[c.sp].boat ? r2(c.yaw) : undefined, sex: c.sex || undefined, ag: c.ag != null && c.ag < 1 ? c.ag : undefined }))
       };
   }
   function save(bg) {
@@ -251,7 +251,7 @@ function start(opts = {}) {
         const want = ef[1] && !ef[0]; if (want !== flipped) st.rot = +(base + (want ? Math.PI : 0)).toFixed(4); }
       W.forts = freshForts(); for (const id in d.forts || {}) if (W.forts[id]) Object.assign(W.forts[id], d.forts[id]); clearIsleFort(); W.beds = d.beds || {}; W.graves = {}; { const best = {}; for (const it of W.items.values()) if (it.type === 'bag' && it.owner && !it.chest && (!best[it.owner] || (it.born || 0) > (best[it.owner].born || 0))) best[it.owner] = it; for (const n in best) W.graves[n] = best[n].id; }
       setupTown();
-      for (const pt of d.pets || []) { if (SPECIES[pt.sp] && SPECIES[pt.sp].boat) { const b = spawnBoat(pt.sp, pt.x, pt.z, pt.yaw || 0, pt.owner, pt.key); if (b) { b.hp = Math.min(b.maxHp, pt.hp || b.maxHp); b.fv = pt.fv || 0; } continue; } const a = spawnAnimal(pt.sp, pt.x, pt.z, pt.owner, { sex: pt.sex, ag: pt.ag, name: pt.name }); if (a) { a.hp = Math.min(a.maxHp, pt.hp || a.maxHp); a.ai.follow = pt.follow !== false; } }
+      for (const pt of d.pets || []) { if (SPECIES[pt.sp] && SPECIES[pt.sp].boat) { const b = spawnBoat(pt.sp, pt.x, pt.z, pt.yaw || 0, pt.owner, pt.key); if (b) { b.hp = Math.min(b.maxHp, pt.hp || b.maxHp); b.fv = pt.fv || 0; } continue; } const a = spawnAnimal(pt.sp, pt.x, pt.z, pt.owner, { sex: pt.sex, ag: pt.ag, name: pt.name }); if (a) { a.hp = Math.min(a.maxHp, pt.hp || a.maxHp); a.ai.follow = pt.follow !== false; if (pt.pet) a.pet = { stance: pt.pet.stance || 'def', armor: pt.pet.armor || null, bags: pt.pet.bags || null, inv: pt.pet.inv || {} }; } }
       log(`loaded world from ${savePath}: ${W.trees.size} trees, ${W.rocks.size} rocks, ${W.items.size} items`); return true;
     } catch (e) { log('load failed, generating a new world:', e.message); return false; }
   }
@@ -307,7 +307,7 @@ function start(opts = {}) {
     hasShield() { return !!(this.equip.off && /^shield/.test(this.equip.off) && this.hasHand('L') && !(this.wid && this.w.twoH)); }
     spend(n) { this.sta = Math.max(0, this.sta - n); this.staDelay = STA.delay; }
     armor() { const a = { head: 0, torso: 0, arms: 0, legs: 0 }; for (const s in this.equip) { const id = this.equip[s]; const d = id && ITEMS[id]; if (d && d.armor) { const kk = S.armorK(this.race, s); for (const k in d.armor) a[k] += d.armor[k] * kk; } } for (const k in a) a[k] = Math.min(0.85, a[k]); return a; }
-    lookOut() { return { sd: this.side || undefined, k: 'look', id: this.id, x: Math.round(this.x * 100) / 100, z: Math.round(this.z * 100) / 100, name: this.name, kind: this.kind, team: this.team, app: this.app, equip: this.equip, missing: [...this.missing], st: this.state, sp: this.sp || undefined, sex: this.sex || undefined, ag: this.ag != null && this.ag < 1 ? Math.round(this.ag * 20) / 20 : undefined, owner: this.owner || undefined, job: this.settle ? this.settle.rec.job : undefined, comp: this.companion || undefined, recruit: this.ai instanceof TownCivAI ? 1 : undefined, jeweler: this.ai instanceof TownCivAI && this.ai.role.job === 'trader' ? 1 : undefined, vendor: this.vendor || undefined, home: this.settle ? this.settle.owner : undefined, boss: this.dunBoss ? 1 : undefined, guild: this.kind === 'player' ? guildName(this.name) : undefined }; }
+    lookOut() { return { sd: this.side || undefined, k: 'look', id: this.id, x: Math.round(this.x * 100) / 100, z: Math.round(this.z * 100) / 100, name: this.name, kind: this.kind, team: this.team, app: this.app, equip: this.equip, missing: [...this.missing], st: this.state, sp: this.sp || undefined, pg: this.sp && this.pet && (this.pet.armor || this.pet.bags) ? [this.pet.armor || '', this.pet.bags || ''] : undefined, sex: this.sex || undefined, ag: this.ag != null && this.ag < 1 ? Math.round(this.ag * 20) / 20 : undefined, owner: this.owner || undefined, job: this.settle ? this.settle.rec.job : undefined, comp: this.companion || undefined, recruit: this.ai instanceof TownCivAI ? 1 : undefined, jeweler: this.ai instanceof TownCivAI && this.ai.role.job === 'trader' ? 1 : undefined, vendor: this.vendor || undefined, home: this.settle ? this.settle.owner : undefined, boss: this.dunBoss ? 1 : undefined, guild: this.kind === 'player' ? guildName(this.name) : undefined }; }
     msg(text, cls, key) { if (!this.client) return; if (key) { const t = W.clock; if (this.lastMsg[key] && t - this.lastMsg[key] < 2) return; this.lastMsg[key] = t; } send(this.client, { t: 'msg', text, cls: cls || 'info' }); }
   }
   function lookChanged(c) { ev(c.lookOut()); c.youDirty = true; }
@@ -552,6 +552,7 @@ function start(opts = {}) {
   function hurt(t, a, o) {
     if (t.laneShop || (a && a !== t && a.side && a.side === t.side)) return 0;   // the lane: nobody can harm their own side, or a quartermaster
     if (a && t.side && a.side && a.kind === 'player') (t.assist = t.assist || {})[a.name] = W.clock;
+    if (t.sp && t.pet && t.pet.armor && S.PET_GEAR[t.pet.armor] && o && o.dmg > 0) o = Object.assign({}, o, { dmg: o.dmg * (1 - S.PET_GEAR[t.pet.armor].res) });   // barding
     if (t.side && o.dism) o = Object.assign({}, o, { dism: 0 });   // no lost limbs or heads in the lane: fights there are settled by health alone
     if (a && a !== t && a.kind !== 'player' && (a.team === 'law' || a.team === 'merc') && !a.companion && (t.team === 'law' || t.team === 'merc' || !(a.ai && (a.ai.target === t || hostileTo(a.ai, t))))) return 0;   // a guard's or mercenary's stray blow or arrow does nothing to other guards, or to anyone they are not actually fighting
     if (a && a.kind === 'player' && a.x > S.DUN.x && o.dmg > 0) { const dg = dunAt(a.x); if (dg && dg.twist === 'glass') o = Object.assign({}, o, { dmg: o.dmg * 2 }); }
@@ -638,6 +639,7 @@ function start(opts = {}) {
     ev({ k: 'down', t: t.id, dx: r2(dx), dz: r2(dz), f: r2(f) });
   }
   function die(t, killer, dx, dz, f) {
+    if (t.sp && t.pet && t.alive) petDrop(t);
     if (t.sp && t.wild && killer && killer.kind === 'player') huntLog.push({ x: t.x, z: t.z, t: W.clock });
     if (t.alive && fxFlag(t, 'undeath')) { t.fx = t.fx.filter(q => q.flag !== 'undeath'); recalc(t); t.hp = Math.max(1, t.maxHp / 3); t.bleed = 0; if (t.state === 'down' && !['legL', 'legR', 'shinL', 'shinR'].some(q => t.missing.has(q))) t.state = 'active'; t.youDirty = true; ev({ k: 'heal', id: t.id }); ev({ k: 'drink', id: t.id, col: 0x7a2a9a, big: 1 }); t.msg('Death refuses you! The Draught of Undeath is spent.', 'good'); return; }
     if (!t.alive) return; t.state = 'dead'; t.hp = 0; t.c.st = 'idle'; t.deadT = 0; t.bleed = 0; t.youDirty = true;
@@ -1557,7 +1559,7 @@ function start(opts = {}) {
         if (invCount(c, 'plank') < 1) { c.msg('You need a plank to patch the hull.', 'info', 'boat'); return; } invTake(c, 'plank', 1); c.youDirty = true; b.hp = Math.min(b.maxHp, b.hp + 45); ev({ k: 'thud', x: r2(b.x), z: r2(b.z) }); c.msg(`Hull patched: ${Math.round(b.hp / b.maxHp * 100)}%.`, 'good', 'boat'); return; } }
     if (c.mount) {
       if (cls === 'gather') return; const h = W.chars.get(c.mount);
-      if (h && !h.wagon) { const w = wagonAt(h.x - Math.sin(h.yaw) * WG.horseBack, h.z - Math.cos(h.yaw) * WG.horseBack, 1.6); if (w && !w.puller) { if (w.owner && !sameSide(w.owner, c.name)) return c.msg(`That is ${w.owner}'s wagon.`, 'info'); hitch(w, h); return c.msg('Wagon hitched. Ride on to haul it. On foot, F at its tongue unhitches it.', 'good'); } }
+      if (h && !h.wagon) { const w = wagonAt(h.x - Math.sin(h.yaw) * WG.horseBack, h.z - Math.cos(h.yaw) * WG.horseBack, 1.6); if (w && !w.puller) { hitch(w, h); return c.msg('Wagon hitched. Ride on to haul it. On foot, F at its tongue unhitches it.', 'good'); } }
       dismount(c); return;
     }
     if (cls !== 'gather' && c.wagon) { const w = W.structs.get(c.wagon); if (w) unhitch(w); else c.wagon = 0; c.youDirty = true; return c.msg('You let go of the wagon.', 'info'); }
@@ -1575,7 +1577,7 @@ function start(opts = {}) {
     if (T.k === 'light') { const st = T.o; if (st.owner && !sameSide(st.owner, c.name) && !st.town) return c.msg(`That is ${st.owner}'s.`, 'info', 'light'); st.off = !st.off; ev({ k: 'struct', s: structOut(st) }); return; }
     if (T.k === 'ladder') return climbDown(c, T.o);
     if (T.k === 'dockup') return dockUpgrade(c, T.o);
-    if (T.k === 'wagon') { const w = T.o; if (w.owner && !sameSide(w.owner, c.name)) return c.msg(`That is ${w.owner}'s wagon.`, 'info'); if (w.puller) { unhitch(w); return c.msg('Wagon unhitched.', 'info'); } if (c.carry) return c.msg('Put down what you are carrying first.', 'info'); hitch(w, c); return c.msg('You take the wagon by its tongue. Press F to let go.', 'info'); }
+    if (T.k === 'wagon') { const w = T.o; if (w.puller) { unhitch(w); return c.msg('Wagon unhitched.', 'info'); } if (c.carry) return c.msg('Put down what you are carrying first.', 'info'); hitch(w, c); return c.msg('You take the wagon by its tongue. Press F to let go.', 'info'); }
     if (T.k === 'animal') return animalUse(c, T.o);
     if (T.k === 'helm' || T.k === 'hatch' || T.k === 'rail') return deckUse(c, T);
     if (T.k === 'clay') return digClay(c);
@@ -1695,22 +1697,23 @@ function start(opts = {}) {
     if (SP.boat) return isGalleon(a) ? galleonBoard(c, a) : boardBoat(c, a);
     if (a.owner) {
       if (a.owner !== c.name) return c.msg(`That is ${a.owner}'s ${nm}.`, 'info', 'pet');
-      if (SP.ride && grown(a)) return mountHorse(c, a);
-      a.ai.follow = !a.ai.follow; c.msg(a.ai.follow ? `Your ${nm} will follow you.` : `Your ${nm} will stay here.`, 'info', 'pet'); ev({ k: 'acry', id: a.id }); return;
+      if (SP.mount && grown(a)) return mountHorse(c, a);
+      if (c.client) send(c.client, petOut(a, 1)); return;
     }
     if (!SP.tame) return c.msg(`You can't tame a ${nm}.`, 'info', 'tame');
     const food = SP.tame.food.find(f => invCount(c, f) > 0);
     if (!food) return c.msg(`${SP.name}s can be tamed with ${SP.tame.food.map(f => ITEMS[f].name.toLowerCase()).join(' or ')}. Approach crouched so it doesn't run.`, 'info', 'tame');
-    invTake(c, food, 1); c.youDirty = true; a.ai.calmT = 20; a.ai.calmBy = c.name; if (a.ai.target === c) { a.ai.target = null; a.ai.mode = 'idle'; }
+    invTake(c, food, 1); c.youDirty = true; a.ai.calmT = 20; a.ai.calmBy = c.name; if (a.ai.target) { a.ai.target = null; a.ai.mode = 'idle'; a.ai.t = 2; a.ai.gaveUp = W.clock; }
     a.tame = a.tame || {}; const n = a.tame[c.name] = (a.tame[c.name] || 0) + 1; ev({ k: 'feed', id: a.id, by: c.id });
     if (n >= SP.tame.n) {
-      a.owner = c.name; a.team = 'pet'; a.ai.mode = 'idle'; a.ai.follow = true; a.ai.target = null; lookChanged(a);
-      gainXp(c, XPL.act.tame, 'tame'); c.msg(`You tamed the ${nm}!${SP.ride ? ' Press F next to it to ride.' : ' Press F next to it to make it stay or follow.'}`, 'good'); ev({ k: 'tamed', id: a.id, by: c.id });
+      a.owner = c.name; a.team = 'pet'; a.ai.mode = 'idle'; a.ai.follow = true; a.ai.target = null; a.ai.gaveUp = W.clock; petOf(a); for (const o of W.chars.values()) if (o.ai && o.ai.target === a && o.sp === a.sp) o.ai.target = null; lookChanged(a);
+      gainXp(c, XPL.act.tame, 'tame'); c.msg(`You tamed the ${nm}!${SP.mount ? ' Press F next to it to ride, and open the pet menu for orders, armour and bags.' : ' Press F next to it for orders, armour and bags.'}`, 'good'); ev({ k: 'tamed', id: a.id, by: c.id });
     } else c.msg(`The ${nm} eats the ${ITEMS[food].name.toLowerCase()} (${n}/${SP.tame.n}).`, 'info', 'tame');
   }
   function mountHorse(c, h) {
-    if (!grown(h)) return c.msg('That foal is too young to ride.', 'info');
-    if (c.race === 'centaur') return c.msg('Centaurs don\'t ride horses.', 'info');
+    if (!grown(h)) return c.msg('It is too young to ride.', 'info');
+    if (c.race === 'centaur') return c.msg('Centaurs don\'t ride.', 'info');
+    if (h.ai) { h.ai.target = null; h.ai.mode = 'idle'; }
     if (h.rider || c.carry || c.state !== 'active' || h.state !== 'active') return c.msg(c.carry ? 'Put down what you are carrying first.' : 'You can\'t get on right now.', 'info');
     c.mount = h.id; h.rider = c.id; h.ride = { yaw: h.yaw, spd: 0 }; c.x = h.x; c.z = h.z; c.vx = c.vz = 0; c.c.st = 'idle'; c.crouch = false; c.band = null; c.roll = null; c.climb = null;
     ev({ k: 'mount', id: c.id, h: h.id, yaw: r2(h.yaw) }); c.msg('Riding. WASD to steer, Shift to gallop, F to get off.', 'info', 'ride');
@@ -2409,9 +2412,13 @@ function start(opts = {}) {
     }
     stepPet(dt) {
       const c = this.c, SP = this.SP; let o = this.ownerRef; if (!o || !o.alive || o.name !== c.owner || !W.chars.has(o.id)) { o = this.ownerRef = [...W.chars.values()].find(t => t.kind === 'player' && t.name === c.owner && t.alive) || null; if (!o) this.ownerRef = null; }
-      if (SP.predator && o && grown(c)) {
-        if (this.mode === 'hunt' && this.target && this.target.alive && Math.hypot(this.target.x - c.x, this.target.z - c.z) < 20 && this.t > 0) return this.attack(this.target);
+      const stance = (c.pet && c.pet.stance) || 'def';
+      if (SP.predator && grown(c) && stance === 'pas' && !(this.order && W.clock < this.order)) { if (this.mode === 'hunt') this.mode = 'idle'; this.target = null; }
+      else if (SP.predator && o && grown(c)) {
+        if (this.mode === 'hunt' && this.target && this.target.alive && !unseenBy(c, this.target) && Math.hypot(this.target.x - c.x, this.target.z - c.z) < (this.order && W.clock < this.order ? 34 : 20) && this.t > 0) return this.attack(this.target);
+        this.order = 0;
         const foe = o.lastHit; if (foe && foe !== c && foe.alive && W.clock - (o.lastHitT || 0) < 8 && Math.hypot(foe.x - c.x, foe.z - c.z) < 16) { this.target = foe; this.mode = 'hunt'; this.t = 20; return; }
+        if (stance === 'agg' && (this.aggT = (this.aggT || 0) - dt) <= 0) { this.aggT = 0.6; let best = null, bd = 11; for (const t of charsNear(c.x, c.z, 11)) { if (!t.alive || t === c || t === o || unseenBy(c, t) || !(t.team === 'bandit' || t.team === 'undead' || (t.sp && SPECIES[t.sp].predator && !t.owner && !SPECIES[t.sp].boss && !SPECIES[t.sp].boat))) continue; const d = Math.hypot(t.x - c.x, t.z - c.z); if (d < bd) { bd = d; best = t; } } if (best) { this.target = best; this.mode = 'hunt'; this.t = 20; return; } }   // aggressive: goes for bandits, the dead and wild predators that come near
         this.mode = 'idle'; this.target = null;
       }
       if (!o || !this.follow) { if (this.mode !== 'idle' && this.mode !== 'walk') this.mode = 'idle'; this.home = { x: c.x, z: c.z }; if (this.t > 6) this.t = 6; return this.wander(dt, SP.walk * 0.7); }
@@ -2444,6 +2451,7 @@ function start(opts = {}) {
   function hostileTo(ai, t) {
     if (!t.alive || t === ai.c || unseenBy(ai.c, t)) return false;
     if (ai.c.side || t.side) return !!ai.c.side && !!t.side && ai.c.side !== t.side && t.side !== 'N' && !(ai.c.mob && (Math.abs(t.z) > 10.3 || Math.abs(ai.c.z) > 10.6));
+    if (t.sp && ai.bit && ai.bit.id === t.id && W.clock < ai.bit.until) return true;   // an animal that attacked them or their camp
     if (ai.c.team === 'law' && (t.race === 'vampire' || t.wolf) && S.inTown(t.x, t.z, 8)) return true;
     if (ai.c.team === 'undead') return t.team !== 'undead' && t.race !== 'undead' && !t.sp && t.state !== 'dead' && !(t.ai instanceof TownCivAI && t.ai.inside) && !(ai.c.zombie && (t.deck || (t.mount && isBoat(W.chars.get(t.mount)))));
     if (ai.c.team === 'law') return t.team === 'bandit' || t.team === 'undead' || t.flagT > 0 || (t.sp && SPECIES[t.sp].predator && !t.owner && Math.hypot(t.x - ai.c.x, t.z - ai.c.z) < 14);
@@ -2531,7 +2539,7 @@ function start(opts = {}) {
   }
   class FighterAI {
     constructor(c, o) { this.c = c; this.skill = o.skill || 0.5; this.windup = o.windup || 0.6; this.aggr = o.aggr || 1; this.target = null; this.holdT = 0; this.feinted = false; this.shootT = rand(0.6, 1.5); this.post = o.post || null; this.route = o.route || null; this.wp = 0; this.range = o.range || null; this.re = 0; this.atkCd = rand(0.6, 1.5); this.strafe = 1; this.strafeT = 1; this.reacting = false; this.reactT = 0; this.decided = false; this.blocking = false; this.linger = 0; this.homeX = c.x; this.homeZ = c.z; this.wx = c.x; this.wz = c.z; this.wT = 0; this.fleeing = false; }
-    onHit(a) { if (this.c.sleep && this.c.team === 'warden') wake(this.c); if (a && this.c.team === 'warden') hwProvoke(a); if (a && a.alive && a !== this.c && (this.c.team === 'law' ? true : a.team !== this.c.team)) { this.target = a; if (this.c.team === 'merc') { this.grudge = this.grudge || {}; this.grudge[a.id] = W.clock + 30; } } }
+    onHit(a) { if (this.c.sleep && this.c.team === 'warden') wake(this.c); if (a && this.c.team === 'warden') hwProvoke(a); if (a && a.sp && a.alive && !SPECIES[a.sp].boat) { this.bit = { id: a.id, until: W.clock + 40 }; for (const m of charsNear(this.c.x, this.c.z, 16)) if (m !== this.c && m.alive && m.team === this.c.team && m.ai instanceof FighterAI && !m.ai.target) { m.ai.bit = this.bit; m.ai.target = a; } } if (a && a.alive && a !== this.c && (this.c.team === 'law' ? true : a.team !== this.c.team)) { this.target = a; if (this.c.team === 'merc') { this.grudge = this.grudge || {}; this.grudge[a.id] = W.clock + 30; } } }
     onMaimed() { if (!this.c.hasHand('R')) this.fleeing = true; }
     update(dt) {
       const c = this.c; if (c.state !== 'active') return; c.panic = false; if (c.night) nightTricks(c, this, TICK);
@@ -4337,6 +4345,44 @@ function start(opts = {}) {
     if (M.over && W.clock - M.over > 12) return mobaEnd();
     if (!M.over && !M.players.size && W.clock - M.t0 > 30) mobaEnd();
   }
+  /* ---------------- pets: orders, stance, barding and bags ---------------- */
+  function petOf(a) { return a.pet || (a.pet = { stance: 'def', armor: null, bags: null, inv: {} }); }
+  const petName = a => a.petName || SPECIES[a.sp].name;
+  const petStore = a => ({ name: 'pack', store: { stacks: a.pet && a.pet.bags ? S.petBagSlots(a.sp) : 0 } });
+  function petOut(a, open) { const P = petOf(a), SP = SPECIES[a.sp]; return { t: 'pet', open: open ? 1 : undefined, id: a.id, sp: a.sp, name: petName(a), hp: Math.round(a.hp), mhp: Math.round(a.maxHp), stance: P.stance, follow: a.ai && a.ai.follow ? 1 : 0, armor: P.armor, bags: P.bags, inv: P.inv, slots: P.bags ? S.petBagSlots(a.sp) : 0, fights: SP.predator ? 1 : 0, mount: SP.mount ? 1 : 0 }; }
+  const myPets = (c, r) => [...W.chars.values()].filter(a => a.sp && a.alive && a.owner === c.name && !SPECIES[a.sp].boat && Math.hypot(a.x - c.x, a.z - c.z) < r);
+  function petAttack(c, a, t) { const SP = SPECIES[a.sp]; if (!SP.predator || !grown(a) || a.rider || !a.ai) return false; a.ai.target = t; a.ai.mode = 'hunt'; a.ai.t = 30; a.ai.order = W.clock + 30; return true; }
+  function petOp(c, m) {
+    if (!c || !c.alive) return;
+    if (m.op === 'cmd') {   // an order to every pet of yours in earshot: stay, follow, attack, or a stance
+      const L = myPets(c, 45); if (!L.length) return c.msg('You have no pet close enough to hear you.', 'info', 'pet');
+      if (m.cmd === 'stay' || m.cmd === 'follow') { for (const a of L) { a.ai.follow = m.cmd === 'follow'; if (m.cmd === 'stay') { a.ai.target = null; a.ai.mode = 'idle'; a.ai.order = 0; } } c.msg(m.cmd === 'follow' ? (L.length > 1 ? 'Your pets follow you.' : `Your ${petName(L[0]).toLowerCase()} follows you.`) : (L.length > 1 ? 'Your pets stay here.' : `Your ${petName(L[0]).toLowerCase()} stays here.`), 'info', 'pet'); }
+      else if (m.cmd === 'agg' || m.cmd === 'def' || m.cmd === 'pas') { for (const a of L) petOf(a).stance = m.cmd; c.msg(`Your pet${L.length > 1 ? 's are' : ' is'} now ${m.cmd === 'agg' ? 'aggressive: it goes for bandits, the dead and wild predators that come near' : m.cmd === 'def' ? 'defensive: it fights what attacks you' : 'passive: it will not fight'}.`, 'info', 'pet'); }
+      else if (m.cmd === 'attack') { let t = W.chars.get(m.tid || c.aimId); if (!t || !t.alive || t === c) { t = null; let bd = 4; for (const o of charsNear(c.aimX != null ? c.aimX : c.x, c.aimZ != null ? c.aimZ : c.z, 4)) { if (!o.alive || o === c || o.owner === c.name || (o.sp && SPECIES[o.sp].boat)) continue; const d = Math.hypot(o.x - c.aimX, o.z - c.aimZ); if (d < bd) { bd = d; t = o; } } }
+        if (!t || t.owner === c.name || Math.hypot(t.x - c.x, t.z - c.z) > 40) return c.msg('Point at what your pet should attack.', 'info', 'pet'); if (t.kind === 'player' && S.inTown(t.x, t.z, 4)) return c.msg('Not inside the town.', 'info', 'pet');
+        let n = 0; for (const a of L) if (petAttack(c, a, t)) n++; if (!n) return c.msg('None of your pets here will fight (only wolves and lions do, and not while ridden).', 'info', 'pet'); ev({ k: 'acry', id: L[0].id }); c.msg(`Your pet${n > 1 ? 's go' : ' goes'} for ${t.name || (t.sp ? 'the ' + SPECIES[t.sp].name.toLowerCase() : 'it')}.`, 'info', 'pet'); }
+      for (const a of L) if (c.client && c.petOpen === a.id) send(c.client, petOut(a)); return; }
+    let a = W.chars.get(m.id); if (m.op === 'open' && !a) a = myPets(c, 45).sort((p, q) => Math.hypot(p.x - c.x, p.z - c.z) - Math.hypot(q.x - c.x, q.z - c.z))[0];
+    if (!a || !a.sp || !a.alive || a.owner !== c.name || SPECIES[a.sp].boat) return m.op === 'open' ? c.msg('You have no pet nearby. Tame an animal by feeding it.', 'info', 'pet') : undefined;
+    const P = petOf(a), nm = petName(a).toLowerCase(), near = Math.hypot(a.x - c.x, a.z - c.z) < 4.5, upd = look => { if (look) lookChanged(a); c.youDirty = true; send(c.client, petOut(a)); };
+    if (m.op === 'open') { c.petOpen = a.id; return send(c.client, petOut(a, 1)); }
+    if (m.op === 'close') { c.petOpen = 0; return; }
+    if (m.op === 'stance') { if (['agg', 'def', 'pas'].includes(m.v)) P.stance = m.v; return upd(); }
+    if (m.op === 'follow') { a.ai.follow = !!m.v; if (!m.v) { a.ai.target = null; a.ai.mode = 'idle'; a.ai.order = 0; } return upd(); }
+    if (!near) return c.msg(`Get closer to your ${nm}.`, 'info', 'pet');
+    if (m.op === 'gear') {   // put barding or bags on
+      const G = S.PET_GEAR[m.item]; if (!G || invCount(c, m.item) < 1) return; if (P[G.slot]) { if (invAdd(c, P[G.slot], 1)) return c.msg('Your bags are full.', 'info', 'full'); }
+      invTake(c, m.item, 1); P[G.slot] = m.item; ev({ k: 'acry', id: a.id }); return upd(true); }
+    if (m.op === 'ungear') {
+      const slot = m.slot === 'bags' ? 'bags' : 'armor'; if (!P[slot]) return; if (slot === 'bags' && Object.keys(P.inv).length) return c.msg('Empty the bags first.', 'info', 'pet'); if (invAdd(c, P[slot], 1)) return c.msg('Your bags are full.', 'info', 'full'); P[slot] = null; return upd(true); }
+    if (m.op === 'put') {
+      const id = m.item; if (!ITEMS[id] || !P.bags) return; const B = petStore(a), room = S.storeRoom(B, P.inv, id); if (room <= 0) return c.msg('The bags are full.', 'info', 'full');
+      const n = Math.min(room, invCount(c, id), m.n === 1 ? 1 : (ITEMS[id].stack || 1)); if (n <= 0) return c.msg('That cannot go in the bags (enchanted things and full packs stay with you).', 'info', 'pet'); invTake(c, id, n); P.inv[id] = (P.inv[id] || 0) + n; return upd(); }
+    if (m.op === 'take') {
+      const id = m.item, have = P.inv[id] || 0; if (!have) return; const want = Math.min(have, m.n === 1 ? 1 : (ITEMS[id] ? ITEMS[id].stack || 1 : 1)), left = invAdd(c, id, want), n = want - left; if (!n) return c.msg('Your bags are full.', 'info', 'full'); P.inv[id] = have - n; if (!P.inv[id]) delete P.inv[id]; return upd(); }
+  }
+  /* a pet that dies leaves what it wore and carried in a bag where it fell */
+  function petDrop(a) { const P = a.pet; if (!P) return; const L = []; if (P.armor) L.push({ id: P.armor, n: 1 }); if (P.bags) L.push({ id: P.bags, n: 1 }); for (const k in P.inv) { let n = P.inv[k]; const mx = (ITEMS[k] && ITEMS[k].stack) || 1; while (n > 0) { L.push({ id: k, n: Math.min(n, mx) }); n -= mx; } } P.armor = P.bags = null; P.inv = {}; if (L.length) lootBag(a.x, a.z, L, `${a.owner ? a.owner + "'s " : ''}${petName(a).toLowerCase()}`); }
   /* a death totem stands where a player died and holds the experience they lost there. Touching it wins that back. Dying again before then brings the old
      totem down, and what it held is gone for good; the new death raises its own. */
   function deathTotem(t, lost) {
@@ -4795,6 +4841,7 @@ function start(opts = {}) {
     if (m.t === 'social') { socialOp(c, m); return; }
     if (m.t === 'trade') { tradeOp(c, m); return; }
     if (m.t === 'store') { storeOp(c, m); return; }
+    if (m.t === 'pet') { petOp(c, m); return; }
     if (m.t === 'bed') { bedOp(c, m); return; }
     if (m.t === 'town') { fortOp(c, m); return; }
     if (m.t === 'tower') { towerOp(c, m); return; }
@@ -5230,7 +5277,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); running = false; clearTimeout(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { try { gcObs && gcObs.disconnect(); loopMon && loopMon.disable(); } catch (e) { } running = false; clearTimeout(loop); for (const cl of clients) { try { stashProfile(cl); if (cl.joined && !cl.match) saveCompanions(cl.name); } catch (e) { } } save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { tick, tryClimb, grabLog, dropCarry, dropAction, logWoods, spawnPlayer, deathTotem, mobaBarrel, towerRuin, laneOp, mobaBots, shopOp, mobaGain, mobaSpend, mobaWave, useAbility, damageTower, die, command, mobaJoin, mobaLeave, mobaEnd, match: () => Match, storeOp, plotUse, hwPickJob, hwFind, hwMembers, hwInv, hurt, stepWildlife, sleepIn, wake, shipFurniture, wallCross, hostileTo, TOWN, castSkill, stepWardens, hwRaidStep, findPath, losClear, navBuild, NAV, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
+  return { stop, port, world: W, save, _debug: { tick, petOp, petOf, petOut, animalUse, hostileTo, tryClimb, grabLog, dropCarry, dropAction, logWoods, spawnPlayer, deathTotem, mobaBarrel, towerRuin, laneOp, mobaBots, shopOp, mobaGain, mobaSpend, mobaWave, useAbility, damageTower, die, command, mobaJoin, mobaLeave, mobaEnd, match: () => Match, storeOp, plotUse, hwPickJob, hwFind, hwMembers, hwInv, hurt, stepWildlife, sleepIn, wake, shipFurniture, wallCross, hostileTo, TOWN, castSkill, stepWardens, hwRaidStep, findPath, losClear, navBuild, NAV, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 
 module.exports = { start, VERSION };

@@ -335,7 +335,8 @@ const KEYBINDS = [
   ['ab1', 'Ability 1', 'KeyZ', 'Abilities'], ['ab2', 'Ability 2', 'KeyX', 'Abilities'], ['ab3', 'Ability 3', 'KeyT', 'Abilities'], ['ab4', 'Ability 4', 'KeyY', 'Abilities'], ['ab5', 'Ability 5', 'KeyU', 'Abilities'],
   ...[1, 2, 3, 4, 5, 6, 7, 8].map(n => ['hot' + n, 'Hotbar slot ' + n, 'Digit' + n, 'Hotbar']),
   ['inv', 'Inventory & crafting', 'KeyI', 'Windows'], ['char', 'Character sheet', 'KeyK', 'Windows'], ['galaxy', 'Talent constellation', 'KeyJ', 'Windows'], ['map', 'Map', 'KeyM', 'Windows'], ['build', 'Build mode', 'KeyL', 'Windows'],
-  ['help', 'Help', 'KeyH', 'Windows'], ['cam', 'Reset the camera', 'KeyV', 'Windows']
+  ['help', 'Help', 'KeyH', 'Windows'], ['cam', 'Reset the camera', 'KeyV', 'Windows'],
+  ['petmenu', 'Pet menu (nearest pet)', 'Quote', 'Pets'], ['petstay', 'Pets: stay', 'BracketLeft', 'Pets'], ['petfollow', 'Pets: follow', 'BracketRight', 'Pets'], ['petattack', 'Pets: attack what you point at', 'Backslash', 'Pets'], ['petstance', 'Pets: next stance (defensive, aggressive, passive)', 'Semicolon', 'Pets']
 ];
 const KEYS_FIXED = [['Left mouse', 'Attack · place a building'], ['Right mouse', 'Block · cancel building'], ['Alt + mouse', 'Turn the camera'], ['Mouse wheel', 'Build mode: next or previous piece (Shift: turn it, Alt: zoom)'], ['Tab', 'Inventory'], ['Enter', 'Chat'], ['Esc', 'Menu · close windows']];
 const Keys = {
@@ -683,6 +684,9 @@ defItem('horse_meat', { name: 'Raw Horse Meat', slot: null, cat: 'Food', food: 4
 defItem('horse_steak', { name: 'Horse Steak', slot: null, cat: 'Food', food: 22, desc: 'Filling.' });
 defItem('rabbit_pelt', { name: 'Rabbit Pelt', slot: null, cat: 'Hide', desc: 'Three make a fur hood.' });
 defItem('feather', { name: 'Feather', slot: null, cat: 'Resource', desc: 'Light and soft. Fletching comes later.' });
+defItem('saddlebags', { name: 'Saddlebags', slot: null, cat: 'Pet gear', desc: 'A pair of bags for a tamed animal. Put them on from the pet menu. A horse carries 12 stacks in them, a lion 8, a wolf or deer 6, small animals 3.' });
+defItem('barding_leather', { name: 'Leather Barding', slot: null, cat: 'Pet gear', desc: 'Hide armour for a tamed animal of any kind. Put it on from the pet menu: the animal takes a quarter less damage.' });
+defItem('barding_iron', { name: 'Iron Barding', slot: null, cat: 'Pet gear', desc: 'Plate armour for a tamed animal of any kind. Put it on from the pet menu: the animal takes 45% less damage.' });
 defItem('deer_hide', { name: 'Deer Hide', slot: null, cat: 'Hide', desc: 'Stitch it into leather caps, boots, pants and jerkins at a crafting table.' });
 defItem('lion_pelt', { name: 'Lion Pelt', slot: null, cat: 'Hide', desc: 'Make a cape out of it at a crafting table.' });
 defItem('horse_hide', { name: 'Horse Hide', slot: null, cat: 'Hide', desc: 'Thick hide.' });
@@ -917,7 +921,9 @@ function armorModel(id) {
 }
 function resourceModel(id) {
   const g = new THREE.Group();
-  if (id === 'stone') { const s = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x8a8780, { rough: 0.95 })); s.scale.set(0.075, 0.055, 0.065); s.rotation.set(Math.random() * 3, Math.random() * 3, 0); g.add(s); }
+  if (id === 'saddlebags') { const lt = mat(0x8a5a32, { rough: 0.95 }), dk = mat(0x5a3a20, { rough: 0.95 }); for (const sx of [-1, 1]) { const b = mk(box(0.12, 0.13, 0.07), lt, sx * 0.085, 0.07, 0); g.add(b); g.add(mk(box(0.125, 0.05, 0.075), dk, sx * 0.085, 0.125, 0)); } g.add(mk(box(0.06, 0.02, 0.06), dk, 0, 0.13, 0)); }
+  else if (id === 'barding_leather' || id === 'barding_iron') { const m = id === 'barding_iron' ? mat(0x9aa0a8, { rough: 0.45, metal: 0.7 }) : mat(0x8a5a32, { rough: 0.95 }), tr = id === 'barding_iron' ? mat(0x5a6068, { rough: 0.5, metal: 0.7 }) : mat(0x5a3a20, { rough: 0.95 }); const sh = mk(new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.5), m); sh.scale.set(0.1, 0.09, 0.16); g.add(sh); g.add(mk(box(0.21, 0.015, 0.03), tr, 0, 0.005, 0.1)); g.add(mk(box(0.21, 0.015, 0.03), tr, 0, 0.005, -0.1)); g.add(mk(box(0.02, 0.1, 0.33), tr, 0, 0.045, 0)); }
+  else if (id === 'stone') { const s = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x8a8780, { rough: 0.95 })); s.scale.set(0.075, 0.055, 0.065); s.rotation.set(Math.random() * 3, Math.random() * 3, 0); g.add(s); }
   else if (id === 'branch') { const st = mk(cyl(0.018, 0.024, 1.0, 5), mat(0x6a4a30)); st.rotation.z = Math.PI / 2; g.add(st); for (const [x, a] of [[0.2, 0.6], [-0.15, -0.7], [0.38, -0.5]]) { const t = mk(cyl(0.008, 0.012, 0.25, 4), mat(0x6a4a30), x, 0.04, 0); t.rotation.set(0, 0, Math.PI / 2 + a); t.position.z = a * 0.05; g.add(t); } { const lf = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x3f5f2a), 0.48, 0.03, 0.02); lf.scale.set(0.07, 0.05, 0.06); g.add(lf); } }
   else if (id === 'log' || id.startsWith('log_')) { const W0 = SHARED.WOODS[id.slice(4)] || SHARED.WOODS.oak; const l = mk(cyl(0.16, 0.17, 1.4, 10), mat(W0.bark, { rough: 1 })); l.rotation.z = Math.PI / 2; g.add(l); if (W0 === SHARED.WOODS.birch) for (let i = 0; i < 6; i++) { const m0 = mk(box(rand(0.06, 0.16), 0.02, 0.05), mat(0x2a2620), rand(-0.6, 0.6), 0, 0); const a = rand(0, 6.28); m0.position.y = Math.cos(a) * 0.165; m0.position.z = Math.sin(a) * 0.165; m0.rotation.x = a; g.add(m0); } for (const sx of [-0.701, 0.701]) { const e = mk(cyl(0.15, 0.15, 0.004, 10), mat(W0.end)); e.rotation.z = Math.PI / 2; e.position.x = sx; g.add(e); } }
   else if (id === 'fiber') { for (let i = 0; i < 7; i++) { const b = mk(cyl(0.006, 0.008, 0.45, 4), mat(0xb8a868)); b.rotation.z = Math.PI / 2 + rand(-0.15, 0.15); b.position.set(0, (i % 3) * 0.012, (i - 3) * 0.008); g.add(b); } { const tie = mk(cyl(0.03, 0.03, 0.03, 6), mat(0x6a5a3a)); tie.rotation.z = Math.PI / 2; g.add(tie); } }

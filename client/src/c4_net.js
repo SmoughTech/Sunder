@@ -373,7 +373,7 @@ function makeTag(text, color, sub) {
 }
 function tagColor(e) { if (e.flagged) return '#ff5a4a'; if (e.look.team === 'bandit' || e.look.team === 'undead') return '#ff8a6a'; if (e.look.team === 'law') return '#8fc0ff'; if (e.look.kind === 'player') return e.id === Net.myId ? '#f3d998' : Social.inParty(e.look.name) ? '#8ae07a' : '#ffffff'; return '#d8d0bc'; }
 function refreshTag(e) {
-  const c = e.c; if (c.tag) { c.scene.remove(c.tag); c.tag = null; }
+  const c = e.c; if (c.setGear && e.look) c.setGear(e.look.pg); if (c.tag) { c.scene.remove(c.tag); c.tag = null; }
   if (c.monster) { c.tag = makeTag(e.look.name, '#ff8a6a'); c.tag.scale.multiplyScalar(1.3); c.scene.add(c.tag); return; }
   if (c.beast) { if (!e.look.owner) return; c.tag = makeTag(`${e.look.owner}'s ${e.look.name.toLowerCase()}`, e.look.owner === Net.name ? '#b8f0a0' : '#d8d0b8'); c.tag.scale.multiplyScalar(0.8); c.scene.add(c.tag); return; }
   if (e.look.comp) { const mine = e.look.comp === Net.name, pal = mine || Social.inParty(e.look.comp); c.tag = makeTag((mine ? '★ ' : '') + e.look.name + (e.flagged ? ' ⚑' : ''), e.flagged ? '#ff5a4a' : pal ? '#8ae07a' : '#ffffff'); c.scene.add(c.tag); return; }
@@ -878,6 +878,7 @@ function onMsg(m) {
     case 'dead': UI.showDeath(m.by); if (m.wait) Lane.died(m.wait); break;
     case 'moba': Lane.set(m); break;
     case 'lane': Lane.onLane(m); break;
+    case 'pet': Pets.on(m); break;
     case 'ping': Pings.add(m); break;
     case 'shop': Shop.open(m); break;
     case 'bedopts': { const esc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), P = $('bedPanel'); P.innerHTML = `<h3>ASSIGN BED <span style="cursor:pointer" id="bedCl">✕</span></h3><div style="font-size:11px;color:var(--dim);margin:2px 0 6px">Now: ${esc(m.cur || 'nobody')}</div>` + m.opts.map((o, i) => `<button class="bopt" data-i="${i}">${esc(o.lbl)}</button>`).join(''); P.classList.remove('hidden');

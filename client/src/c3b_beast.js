@@ -161,6 +161,17 @@ class Beast {
     if (this.ridge) this.ridge.forEach((c, i) => { const t = i / (this.ridge.length - 1), z = D.len * (0.32 - t * 0.7); c.position.set(0, cy + D.bh * Math.sqrt(Math.max(0, 1 - Math.pow(z / (D.len / 2), 2))) * 0.98, z); c.rotation.set(-0.3 - pitch, 0, 0); });
   }
   /* world-space saddle point and forward for riders */
+  /* barding and bags, worn over the trunk (four-legged animals) */
+  setGear(pg) {
+    const sig = pg ? pg.join(',') : ''; if (sig === (this.gearSig || '')) return; this.gearSig = sig; if (this.gearG) { this.root.remove(this.gearG); this.gearG = null; } const D = this.D; if (!pg || !D || !D.len || !D.bw || D.boat) return;
+    const g = this.gearG = new THREE.Group(), L = D.len / 2, mm = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.9 }, o || {})), bx = (w, h, d, x, y, z, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
+    if (pg[0]) { const iron = pg[0] === 'barding_iron', m = iron ? mm(0x9aa0a8, { roughness: 0.42, metalness: 0.75 }) : mm(0x8a5a32), tr = iron ? mm(0x596069, { roughness: 0.5, metalness: 0.7 }) : mm(0x55381f);
+      const sh = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.56), m); sh.scale.set(D.bw * 1.14, D.bh * 1.14, L * 0.86); sh.castShadow = true; g.add(sh);
+      bx(D.bw * 2.34, D.bh * 0.16, L * 0.1, 0, -D.bh * 0.12, L * 0.66, tr); bx(D.bw * 2.34, D.bh * 0.16, L * 0.1, 0, -D.bh * 0.12, -L * 0.66, tr); bx(D.bw * 0.2, D.bh * 0.1, L * 1.5, 0, D.bh * 1.14, 0, tr);
+      bx(D.bw * 1.5, D.bh * 1.1, L * 0.12, 0, -D.bh * 0.1, L * 0.93, m).rotation.x = -0.25; }
+    if (pg[1]) { const lt = mm(0x8a5a32), dk = mm(0x55381f); for (const sx of [-1, 1]) { bx(D.bw * 0.55, D.bh * 1.0, L * 0.5, sx * D.bw * 1.22, -D.bh * 0.15, -L * 0.3, lt); bx(D.bw * 0.6, D.bh * 0.3, L * 0.54, sx * D.bw * 1.22, D.bh * 0.32, -L * 0.3, dk); } bx(D.bw * 2.5, D.bh * 0.1, L * 0.16, 0, D.bh * (pg[0] ? 1.2 : 1.02), -L * 0.3, dk); }
+    this.root.add(g);
+  }
   saddle(out, seat) { const D = this.D; this.root.updateMatrixWorld(); if (D.boat) { const st = (SH.BOATS[this.sp].seats[seat || 0]) || [0, 0]; return this.root.localToWorld(out.set(st[0], SH.BOATS[this.sp].deck ? SH.SHIPS[this.sp].deck[0] + 0.95 : this.sp === 'rowboat' ? 0.26 : 0.38, st[1])); } return this.root.localToWorld(out.set(0, D.back + D.bh + 0.13 + this.y, -0.06)); }
   /* sea creatures swim at the depth the server gives (gy); the body sways and the tail beats with speed; a bite opens the jaws.
      The Leviathan's body is a chain of segments laid along the path its head has swum, rising and falling in humps */
@@ -271,7 +282,7 @@ class Beast {
     let bob = (D.hop ? Math.abs(Math.sin(ph)) * 0.09 * mv : Math.abs(Math.sin(ph * 2)) * 0.025 * mv * (1 + gal)) + (this.sleeping ? -D.hipH * 0.5 : 0);
     const pitch = gal * Math.sin(ph * 2 + 0.6) * 0.09 + (D.hop ? Math.sin(ph) * 0.2 * mv : 0);
     this.y = bob; const cy = D.back + bob;
-    this.body.position.set(0, cy, 0); this.body.rotation.set(-pitch, 0, 0);
+    this.body.position.set(0, cy, 0); this.body.rotation.set(-pitch, 0, 0); if (this.gearG) { this.gearG.position.set(0, cy, 0); this.gearG.rotation.set(-pitch, 0, 0); }
     if (this.bellyM) { this.bellyM.position.set(0, cy - D.bh * 0.3, 0); this.bellyM.rotation.set(-pitch, 0, 0); }
     // legs
     const gaitOff = gal > 0.5 ? [0, 0.12, 0.55, 0.67] : D.hop ? [0, 0, 0.5, 0.5] : null;

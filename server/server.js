@@ -956,7 +956,7 @@ function start(opts = {}) {
     onHit(a) { if (!a || !a.alive) return; this.tgt = a.id; this.angryT = 45; if (this.c.sp === 'whale' && this.c.hp < this.c.maxHp * 0.35) { this.mode = 'flee'; this.t = 25; this.fx = a.x; this.fz = a.z; return; } if (this.mode === 'cruise') { this.mode = 'circle'; this.cd = Math.min(this.cd, 1.5); } }
     prey() {   // someone out on the water: swimming, or in a boat
       const c = this.c, SP = this.SP; let best = null, bd = SP.aggro;
-      for (const t of charsNear(c.x, c.z, SP.aggro)) { if (t.kind !== 'player' || !t.alive || t.state === 'dead') continue; const inBoat = (t.mount && isBoat(W.chars.get(t.mount))) || t.deck; if (!inBoat && !(t.swim && t.y < S.WL + 0.1 && seaDepth(t.x, t.z) > SP.minD * 0.6)) continue;
+      for (const t of charsNear(c.x, c.z, SP.aggro)) { if (t.kind !== 'player' || !t.alive || t.state === 'dead' || unseenBy(c, t)) continue; const inBoat = (t.mount && isBoat(W.chars.get(t.mount))) || t.deck; if (!inBoat && !(t.swim && t.y < S.WL + 0.1 && seaDepth(t.x, t.z) > SP.minD * 0.6)) continue;
         const d = Math.hypot(t.x - c.x, t.z - c.z); if (d < bd) { bd = d; best = t; } }
       return best;
     }
@@ -2422,8 +2422,8 @@ function start(opts = {}) {
       const c = this.c, night = isNight();
       if (this.mode === 'hunt' && this.target && this.h0 && !c.owner && Math.hypot(c.x - this.h0[0], c.z - this.h0[1]) > 35) { this.target = null; this.mode = 'idle'; this.t = 3; this.gaveUp = W.clock; this.tx = this.h0[0]; this.tz = this.h0[1]; }   // chased too far from where it started: it gives up and turns back
       if (this.scanT <= 0) { this.scanT = 0.5;
-        if (!this.target || !this.target.alive || this.t <= 0 || Math.hypot(this.target.x - c.x, this.target.z - c.z) > 24) { this.target = null; let bd = 1e9; if (W.clock - (this.gaveUp || -99) < 8) return;
-          for (const t of charsNear(c.x, c.z, 30)) { if (t === c || !t.alive || t.state === 'dead' || (t.sp && (SPECIES[t.sp].predator || SPECIES[t.sp].boss || SPECIES[t.sp].boat)) || (t.sp === 'horse' && !t.rider && Math.random() < 0.5)) continue; if (this.calmT > 0 && t.name === this.calmBy) continue; if (S.settlementAt(t.x, t.z, 4)) continue;
+        if (!this.target || !this.target.alive || this.t <= 0 || unseenBy(c, this.target) || Math.hypot(this.target.x - c.x, this.target.z - c.z) > 24) { this.target = null; let bd = 1e9; if (W.clock - (this.gaveUp || -99) < 8) return;
+          for (const t of charsNear(c.x, c.z, 30)) { if (t === c || !t.alive || t.state === 'dead' || unseenBy(c, t) || (t.sp && (SPECIES[t.sp].predator || SPECIES[t.sp].boss || SPECIES[t.sp].boat)) || (t.sp === 'horse' && !t.rider && Math.random() < 0.5)) continue; if (this.calmT > 0 && t.name === this.calmBy) continue; if (S.settlementAt(t.x, t.z, 4)) continue;
             const AR = this.SP.aggroR || 6.5; let R = t.sp ? (this.SP.aggroR && this.SP.aggroR < 4 ? 0 : 12) : (night ? AR * 2 : AR); if (!t.sp && t.crouch) R *= 0.5; const d = Math.hypot(t.x - c.x, t.z - c.z); if (d < R && d < bd) { bd = d; this.target = t; } }
           if (this.target) { this.mode = 'hunt'; this.t = 25; this.h0 = [c.x, c.z]; ev({ k: 'acry', id: c.id }); W.fear.push({ x: c.x, z: c.z, r: 14, t: W.clock }); } else if (this.mode === 'hunt') { this.mode = 'idle'; this.t = 2; } } }
       if (this.mode === 'hunt' && this.target) return this.attack(this.target);
@@ -2442,7 +2442,7 @@ function start(opts = {}) {
 
   /* ---------------- AI ---------------- */
   function hostileTo(ai, t) {
-    if (!t.alive || t === ai.c || hidden(t)) return false;
+    if (!t.alive || t === ai.c || unseenBy(ai.c, t)) return false;
     if (ai.c.side || t.side) return !!ai.c.side && !!t.side && ai.c.side !== t.side && t.side !== 'N' && !(ai.c.mob && (Math.abs(t.z) > 10.3 || Math.abs(ai.c.z) > 10.6));
     if (ai.c.team === 'law' && (t.race === 'vampire' || t.wolf) && S.inTown(t.x, t.z, 8)) return true;
     if (ai.c.team === 'undead') return t.team !== 'undead' && t.race !== 'undead' && !t.sp && t.state !== 'dead' && !(t.ai instanceof TownCivAI && t.ai.inside) && !(ai.c.zombie && (t.deck || (t.mount && isBoat(W.chars.get(t.mount)))));
@@ -2904,6 +2904,7 @@ function start(opts = {}) {
       const c = this.c, o = playerNamed(this.owner); if (!o) { c.dx = c.dz = 0; return; }
       const t = this.target; if (t && (!t.alive || !W.chars.has(t.id) || Math.hypot(t.x - o.x, t.z - o.z) > 22)) this.target = null;
       this.scanT -= dt; if (!this.target && this.scanT <= 0) { this.scanT = 0.6; let best = null, bd = 9; for (const e of W.chars.values()) { if (!e.alive || e === c) continue; const hostile = (e.team === 'bandit' && !e.companion) || (e.sp === 'lion' && !e.owner && e.ai && e.ai.target && (e.ai.target === o || e.ai.target === c)); if (!hostile) continue; const d = Math.hypot(e.x - c.x, e.z - c.z); if (d < bd) { bd = d; best = e; } } this.target = best; }
+      if (this.target && unseenBy(c, this.target)) this.target = null;
       if (this.target) { const f = this.fighter; f.target = this.target; f.re = 1; f.update(dt); return; }
       setBlock(c, false); const d = Math.hypot(o.x - c.x, o.z - c.z);
       const catchUp = () => { const p = spawnPoint(o.x, o.z, 1.5, 3); ev({ k: 'zdust', x: r2(c.x), z: r2(c.z) }); c.x = p.x; c.z = p.z; c.y = c.gy = S.terrainH(p.x, p.z); c.vx = c.vz = 0; ev({ k: 'tp', id: c.id }); this.stuckT = 0; this.path = null; this.pathT = undefined; };
@@ -4424,6 +4425,8 @@ function start(opts = {}) {
   function extraMods(c) { const R = S.RACES[c.race], L = []; if (c.moba && c.prog && c.prog.moba) L.push(mobaLevelMods(c.prog.lvl)); if (R) { L.push(R.mods); if (R.night && (c.moba || isNight())) L.push(R.night); } for (const f of c.fx || []) L.push(f.mods); for (const sl in c.eqx || {}) if (c.equip[sl] && c.eqx[sl] && c.eqx[sl].en) L.push(c.eqx[sl].en.mods); if (c.blood) L.push(Object.fromEntries(Object.entries(BLOOD_PER).map(([k, v]) => [k, v * c.blood]))); return L; }
   /* ---------------- abilities: Z = class, X / T = race ---------------- */
   const hidden = c => c.hideUntil > W.clock;
+  const seesHidden = c => !!c && (c.team === 'law' || c.night === 'wraith' || c.sp === 'leviathan' || (typeof BossAI !== 'undefined' && c.ai instanceof BossAI) || !!(c.sp && SPECIES[c.sp] && SPECIES[c.sp].boss));   // bosses, the Leviathan, wraiths and town guards see the unseen; nothing else does
+  const unseenBy = (c, t) => hidden(t) && !seesHidden(c);
   function unhide(c) { if (hidden(c)) { c.hideUntil = 0; ev({ k: 'abil', id: c.id, a: 'unhide' }); } }
   const fxFlag = (c, f) => !!(c.fx && c.fx.some(q => q.flag === f && q.until > W.clock));
   function addFx(c, id, dur, mods) { c.fx = (c.fx || []).filter(f => f.id !== id); c.fx.push({ id, until: W.clock + dur, mods }); recalc(c); }
@@ -4446,7 +4449,7 @@ function start(opts = {}) {
     const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw), src = A.mana ? 'magic' : A.fx === 'proj' && A.proj !== 'fire' && A.proj !== 'ice' ? 'ranged' : 'melee', mag = 1;
     const aimAt = () => { const ad = Math.atan2(c.aimX - c.x, c.aimZ - c.z); if (Number.isFinite(ad) && Math.hypot(c.aimX - c.x, c.aimZ - c.z) > 0.3) c.yaw = c.faceYaw = ad; };
     const hit = (t, dmg, kd, dx, dz) => { if (!(dmg > 0)) return; const d = Math.hypot(dx, dz) || 1; hurt(t, c, { src, dmg: dmg * (A.evil && EVIL(t) ? A.evil : 1), kind: A.fire ? 'blunt' : (A.kind || 'cut'), dism: 0, knock: kd ? 6 : 3, dx: dx / d, dz: dz / d, seg: 'torso', spell: A.fire ? 'fire' : undefined }); if (t.alive && A.fire) t.burnT = Math.max(t.burnT || 0, 2.5); if (t.alive && kd && !(t.sp && SPECIES[t.sp].boss)) knockDown(t, dx / d, dz / d, 5); };
-    const after = () => { if (A.self) addFx(c, id + '_self', A.sdur || 5, A.self); if (A.hide) { c.hideUntil = W.clock + A.hide; for (const o of W.chars.values()) if (o.ai && o.ai.target === c) o.ai.target = null; } };
+    const after = () => { if (A.self) addFx(c, id + '_self', A.sdur || 5, A.self); if (A.hide) { c.hideUntil = W.clock + A.hide; for (const o of W.chars.values()) if (o.ai && o.ai.target === c && !seesHidden(o)) o.ai.target = null; } };
     const spend = () => { if (A.mana) { c.mana -= A.mana * (1 - ((c.mods && c.mods.cost) || 0)); c.manaDelay = MANA.delay; } };
     switch (A.fx) {
       case 'strike': { aimAt(); const t = frontChar(c, 2.4, 0.3); if (!t) { c.msg('Nobody in front of you.', 'info', 'abil'); return false; }
@@ -4466,7 +4469,7 @@ function start(opts = {}) {
       case 'tp': { let tx = c.aimX - c.x, tz = c.aimZ - c.z, d = Math.hypot(tx, tz); if (d < 0.5) { tx = fx; tz = fz; d = 1; } tx /= d; tz /= d; d = Math.min(A.range, Math.max(d, 1.5)); let best = null;
         for (let k = d; k >= 1; k -= 0.5) { const x = c.x + tx * k, z = c.z + tz * k; if ((x <= S.DUN.x && !S.inWorld(x, z, 2)) || freeAt(x, z) === null || S.waterDepth(x, z) > S.SWIM_DEPTH) continue; best = { x, z }; break; }
         if (!best) { c.msg('Nowhere to step there.', 'info', 'abil'); return false; } ev({ k: 'abil', id: c.id, a: 'blinkout', x: r2(c.x), z: r2(c.z) }); c.x = best.x; c.z = best.z; c.vx = c.vz = 0; c.y = c.gy = S.terrainH(c.x, c.z); ev({ k: 'tp', id: c.id }); break; }
-      case 'hide': c.hideUntil = W.clock + A.dur; c.c.st = 'idle'; c.drawing = false; for (const o of W.chars.values()) if (o.ai && o.ai.target === c) o.ai.target = null; ev({ k: 'abil', id: c.id, a: 'vanish' }); break;
+      case 'hide': c.hideUntil = W.clock + A.dur; c.c.st = 'idle'; c.drawing = false; for (const o of W.chars.values()) if (o.ai && o.ai.target === c && !seesHidden(o)) o.ai.target = null; ev({ k: 'abil', id: c.id, a: 'vanish' }); break;
       case 'heal': { for (const t of W.chars.values()) { if (!t.alive || !(t === c || (A.allies && ally(c, t) && Math.hypot(t.x - c.x, t.z - c.z) < A.allies))) continue; t.hp = Math.min(t.maxHp, t.hp + t.maxHp * A.pct * healMul(t)); if (A.cleanse) { t.bleed = 0; t.burnT = 0; t.slowUntil = 0; t.weakUntil = 0; } t.youDirty = true; ev({ k: 'heal', id: t.id, from: c.id }); } break; }
       case 'circle': circles.push({ x: c.x, z: c.z, r: A.r, until: W.clock + A.dur, owner: c }); ev({ k: 'abil', id: c.id, a: 'heal_circle', x: r2(c.x), z: r2(c.z), r: A.r, dur: A.dur }); if (A.mods) for (const t of W.chars.values()) if (t.alive && (t === c || (ally(c, t) && Math.hypot(t.x - c.x, t.z - c.z) < (A.allies || 6)))) addFx(t, id, A.dur, A.mods); break;
       case 'buff': for (const t of W.chars.values()) { if (!t.alive || !(t === c || (A.allies && ally(c, t) && t.prog && Math.hypot(t.x - c.x, t.z - c.z) < A.allies))) continue; addFx(t, id, A.dur, A.mods); } ev({ k: 'abil', id: c.id, a: 'sk', fx: 'buff', x: r2(c.x), z: r2(c.z), r: A.allies || 1, s: id }); break;
@@ -4484,7 +4487,7 @@ function start(opts = {}) {
     const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw); let ok = true;
     switch (id) {
       case 'second_wind': c.hp = Math.min(c.maxHp, c.hp + c.maxHp * 0.3 * healMul(c)); c.sta = STA.max; c.bleed = 0; break;
-      case 'vanish': c.hideUntil = W.clock + A.dur; c.c.st = 'idle'; c.drawing = false; for (const o of W.chars.values()) if (o.ai && o.ai.target === c) o.ai.target = null; break;
+      case 'vanish': c.hideUntil = W.clock + A.dur; c.c.st = 'idle'; c.drawing = false; for (const o of W.chars.values()) if (o.ai && o.ai.target === c && !seesHidden(o)) o.ai.target = null; break;
       case 'blink': { let tx = c.aimX - c.x, tz = c.aimZ - c.z; let d = Math.hypot(tx, tz); if (d < 0.5) { tx = fx; tz = fz; d = 1; } tx /= d; tz /= d; d = Math.min(A.range, Math.max(d, 2));
         let best = null; for (let k = d; k >= 1; k -= 0.5) { const x = c.x + tx * k, z = c.z + tz * k; if ((x <= S.DUN.x && !S.inWorld(x, z, 2)) || freeAt(x, z) === null || S.waterDepth(x, z) > S.SWIM_DEPTH || wallCross(c.x, c.z, x, z)) continue; best = { x, z }; break; }
         if (!best) { ok = false; c.msg('Nowhere to teleport there.', 'info', 'abil'); break; } ev({ k: 'abil', id: c.id, a: 'blinkout', x: r2(c.x), z: r2(c.z) }); c.x = best.x; c.z = best.z; c.vx = c.vz = 0; c.y = c.gy = S.terrainH(c.x, c.z); ev({ k: 'tp', id: c.id }); c.mana -= A.mana; c.manaDelay = MANA.delay; break; }
@@ -4647,7 +4650,7 @@ function start(opts = {}) {
     const [gi, gj] = pick(d.arena.gates), p = tileC(d, gi, gj), K = 1 + 0.3 * (d.tier - 1), mid = tileC(d, d.arena.mid[0], d.arena.mid[1]);
     const m = spawnNpc(kind, p.x + rand(-0.8, 0.8), p.z + rand(-0.8, 0.8), { post: [mid.x, mid.z, 0], route: null }); m.dun = d.id; m.team = 'undead'; m.dunTier = d.tier; m.dunK = K * (boss ? 1.2 : 1);
     m.maxHp = m.hp = Math.round(m.maxHp * K * (boss ? (d.twist === 'twins' ? 2.0 : 3.2) : 1)); if (d.twist === 'frenzy') { m.spd = (m.spd || 1) * 1.33; if (m.ai && m.ai.windup) m.ai.windup /= 1.33; } if (d.twist === 'glass') m.dmgMul = (m.dmgMul || 1) * 2; m.dmgMul = (m.dmgMul || 1) * (boss ? 1.3 + 0.15 * (d.tier - 1) : 1 + 0.15 * (d.tier - 1)); m.ai.range = 45; m.ai.leash = 80;
-    const pl = [...W.chars.values()].filter(c => c.kind === 'player' && c.alive && dunAt(c.x) === d); if (pl.length) m.ai.target = pick(pl);
+    const pl = [...W.chars.values()].filter(c => c.kind === 'player' && c.alive && dunAt(c.x) === d && !unseenBy(m, c)); if (pl.length) m.ai.target = pick(pl);
     if (boss) { // each tier has its own Warden: a crowned revenant with its own body, gear and moves, and a leash as wide as the arena
       const V = WARDENS[d.tier] || WARDENS[1]; m.dunBoss = true; m.name = V.name; m.ghostly = !!V.ghostly; m.rad = V.rad || 0.55; m.spd = Math.max(m.spd || 1, V.spd || 1.05); m.wsplit = V.split ? [0.66, 0.33] : null; m.wleech = V.leech || 0;
       m.app = Object.assign({}, m.app, { race: V.race, skin: V.skin });
@@ -4659,7 +4662,7 @@ function start(opts = {}) {
     if (d.done) return; const inside = [...W.chars.values()].filter(c => c.kind === 'player' && c.alive && dunAt(c.x) === d); if (!inside.length) return;
     const alive = d.mobs.filter(id => { const m = W.chars.get(id); return m && m.alive; }); d.mobs = alive;
     if (alive.length && d.twist === 'embers' && W.clock >= (d.emberAt || 0)) { d.emberAt = W.clock + rand(3.5, 5.5); const own = W.chars.get(alive[0]); for (const c of inside) for (let k = 0; k < 2; k++) addRing(own, c.x + rand(-2.5, 2.5), c.z + rand(-2.5, 2.5), rand(1.3, 1.9), 1.5, 10 + 3 * d.tier, false, true); }
-    if (alive.length) { for (const id of alive) { const m = W.chars.get(id); if (!m.ai.target || !m.ai.target.alive) m.ai.target = pick(inside); } return; }
+    if (alive.length) { for (const id of alive) { const m = W.chars.get(id); if (!m.ai.target || !m.ai.target.alive) { const see = inside.filter(p => !unseenBy(m, p)); if (see.length) m.ai.target = pick(see); } } return; }
     if (!d.next) { d.next = W.clock + (d.wave ? 6 : 8); if (d.wave) ev({ k: 'cheer', x: r2(d.x0 + DUN.n * DUN.tile / 2), z: 0, big: 0 }); const say = d.wave >= d.waves ? 'The Warden of the Deep is coming…' : d.wave ? `Wave ${d.wave} cleared. Wave ${d.wave + 1} of ${d.waves} in a few seconds…` : `The arena wakes. Wave 1 of ${d.waves} is coming…`; for (const c of inside) c.msg(say, d.wave ? 'good' : 'info'); return; }
     if (W.clock < d.next) return; d.next = 0;
     if (d.wave >= d.waves) { const b1 = arenaSpawn(d, DUN_BOSS[d.tier], true); if (d.twist === 'twins') { const b2 = arenaSpawn(d, DUN_BOSS[d.tier], true); b2.twin = b1.id; b1.twin = b2.id; d.bossId = b1.id; } d.wave++; return; }

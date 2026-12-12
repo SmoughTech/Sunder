@@ -416,7 +416,7 @@ body.building #prompt{bottom:178px}body.building #hotbar,body.building #abilbar,
 <script src="../shared/shared.js"></script>
 <script src="sfx.js"></script>
 <script>
-var APP_VERSION = "0.99.27";
+var APP_VERSION = "0.99.28";
 'use strict';
 /* ================= CORE ================= */
 /* ---------- colour ----------
@@ -7977,13 +7977,25 @@ const Lane = {
     if (this.g) return; const M = SH.MOBA, g = new THREE.Group();
     const ring = (x, z, r0, r1, col) => { const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 56), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(x, M.y + 0.05, z); m.renderOrder = 2; g.add(m); };
     ring(M.castle.A.x, 0, 12.6, 13.2, 0x4a7ad8); ring(M.castle.B.x, 0, 12.6, 13.2, 0xd0483c); for (const c of M.camps) if (c.big) ring(c.x, c.z, 8.2, 8.7, 0xe8c040);
+    /* a ring on the ground round each tower at the reach of its archers (24 m), laid over the lie of the land. Enemy towers show red, and brighter once you are inside; your own show faint blue. */
+    this.rings = M.towers.map(tw => { const N = 120, R = 24, pos = [], idx = []; for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2; for (const r of [R - 0.15, R + 0.15]) { const x = tw.x + Math.cos(a) * r, z = tw.z + Math.sin(a) * r; pos.push(x, SH.terrainH(x, z) + 0.09, z); } if (i < N) { const b = i * 2; idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); } }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xff5040, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide })); m.renderOrder = 2; m.frustumCulled = false; g.add(m); return { tw, m }; });
     scene.add(g); this.g = g; this.cols = [];
+  },
+  /* which rings to show: only towers still standing; and say so when you step into an enemy tower's reach */
+  reach(c) {
+    if (!this.rings) return; let inside = null;
+    for (const q of this.rings) { let up = false; for (const s of Structs.map.values()) if (s.type === 'claim_tower' && s.built && Math.abs(s.x - q.tw.x) < 1 && Math.abs(s.z - q.tw.z) < 1) { up = true; break; }
+      const foe = !!this.side && q.tw.side !== this.side, d = Math.hypot(c.pos.x - q.tw.x, c.pos.z - q.tw.z), near = d < 60; q.m.visible = up && near; if (!q.m.visible) continue;
+      const inR = d < 24; q.m.material.color.setHex(foe ? 0xff4a3a : 0x5a90ff); q.m.material.opacity = foe ? (inR ? 0.85 : 0.45) : 0.22; if (foe && inR) inside = q; }
+    if (!this.warn) { const w = this.warn = document.createElement('div'); w.textContent = '⚠ In reach of an enemy tower'; w.style.cssText = 'position:fixed;left:50%;top:118px;transform:translateX(-50%);z-index:20;padding:4px 12px;border-radius:5px;background:rgba(90,18,12,0.85);border:1px solid #ff6a5a;color:#ffd8d0;font:700 13px Georgia,serif;pointer-events:none;display:none'; document.body.appendChild(w); }
+    this.warn.style.display = inside ? 'block' : 'none';
   },
   solid(on) { if (on === !!this.walled) return; this.walled = on; if (on) { const M = SH.MOBA; for (const w of M.walls.concat(M.rim)) this.cols.push(Col.addBox({ x0: w.x0, x1: w.x1, z0: w.z0, z1: w.z1, y0: M.y - 1, h: 12 })); } else { for (const o of this.cols) Col.removeBox(o); this.cols = []; } },
   /* each frame: the field is only there while you are, and you cannot walk off it */
   tick() {
     const c = me(), on = this.in(c && c.pos); if (on) { this.ensure(); const M = SH.MOBA, p = c.pos; p.x = clamp(p.x, M.x0 + 2.6, M.x0 + M.len - 2.6); p.z = clamp(p.z, -M.half + 2.6, M.half - 2.6); }
-    if (this.g) { this.g.visible = on; this.solid(on); } if (on && typeof Dungeons !== 'undefined' && Dungeons.dark) Dungeons.dark.visible = false; else if (!on && typeof Dungeons !== 'undefined' && Dungeons.dark) Dungeons.dark.visible = true;
+    if (this.g) { this.g.visible = on; this.solid(on); if (on) this.reach(c); else if (this.warn) this.warn.style.display = 'none'; } if (on && typeof Dungeons !== 'undefined' && Dungeons.dark) Dungeons.dark.visible = false; else if (!on && typeof Dungeons !== 'undefined' && Dungeons.dark) Dungeons.dark.visible = true;
     if (this.side && (this.uiT = (this.uiT || 0) + 1) % 30 === 0) this.ui();
     if ((this.dT = (this.dT || 0) + 1) % 30 === 0 && (this.open || !this.btn || (this.q && this.q.found))) this.draw();
     if (this.backAt) { const left = Math.ceil((this.backAt - performance.now()) / 1000), b = $('respawnBtn'); if (left > 0) b.textContent = `BACK AT THE CASTLE IN ${left} s`; else { this.backAt = 0; b.textContent = 'WAKE UP AGAIN (R)'; if (Net.you && Net.you.dead) send({ t: 'respawn' }); } }

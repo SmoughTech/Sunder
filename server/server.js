@@ -2549,7 +2549,7 @@ function start(opts = {}) {
         let gx, gz; if (this.route) { const w = this.route[this.wp]; gx = w[0]; gz = w[1]; if (Math.hypot(gx - c.x, gz - c.z) < 0.8) { this.wp = (this.wp + 1) % this.route.length; } }
         else { gx = this.post[0]; gz = this.post[1]; }
         const dx = gx - c.x, dz = gz - c.z, d = Math.hypot(dx, dz);
-        if (c.team === 'warden' && !c.hwRaid && (hwGlance(c, this, dt) || hwWork(c, this, dt))) return;
+        if (c.team === 'warden' && !c.hwRaid && hwWork(c, this, dt)) return;
         if (c.mob && mobaMarch(c, this, dt)) return;
         if (d > 0.5) { pathSteer(c, this, gx, gz, this.route ? 1.4 : c.hwRaid ? 3.0 : 2.2); c.faceYaw = Math.atan2(c.dx, c.dz); } else { c.dx = c.dz = 0; if (this.post) c.faceYaw = this.post[2]; }
         return;
@@ -3881,18 +3881,19 @@ function start(opts = {}) {
     W.hw = { kos: H.kos || {}, n: H.n, dead: true, again: W.clock + 3600 };
   }
   /* a war party: once the camp is built and six strong, three of them put down their work and set out against a player who is online, to kill and to break a way in. They turn for home, and back to their work, if their quarry leaves the world. */
+  const hwInvHas = (m, id) => (m.inv || []).some(s => s && s.id === id);
   function hwRaidStep() {
     const H = W.hw, R = H.raid;
     if (R) { const alive = R.ids.map(id => W.chars.get(id)).filter(m => m && m.alive && m.ai), prey = settlerOnline(R.who), home = !alive.length || W.clock > R.until || !prey || !prey.alive || prey.x > S.DUN.x;
-      for (const m of alive) { if (home) { m.hwRaid = false; m.raid = null; m.bashing = null; m.ai.target = null; m.ai.range = 22; m.ai.post = hwPost(m.hw - 1); }
+      for (const m of alive) { if (home) { if (m.hwWar) { m.maxHp = m.hwWar.maxHp; m.hp = Math.min(m.hp, m.maxHp); m.dmgMul = m.hwWar.dmgMul; m.ai.skill = m.hwWar.skill; m.hwWar = null; } m.hwRaid = false; m.raid = null; m.bashing = null; m.ai.target = null; m.ai.range = 22; m.ai.post = hwPost(m.hw - 1); }
         else { m.ai.post = [R.b.x, R.b.z, 0]; raidBashStep(m); } }
-      if (home) { H.raid = null; H.raidAt = W.clock + 1500; } else if (W.clock - R.aimAt > 6) { const g = hwGoal(prey); R.b.x = g.x; R.b.z = g.z; R.aimAt = W.clock; }
+      if (home) { H.raid = null; H.raidAt = W.clock + 900; } else if (W.clock - R.aimAt > 6) { const g = hwGoal(prey); R.b.x = g.x; R.b.z = g.z; R.aimAt = W.clock; }
       return; }
     if (W.clock < (H.raidAt || 0)) return; const mates = hwMembers(); if (!H.raidNow && (H.pi < HW_PLAN.length || mates.length < 6)) return; if (mates.length < 3) return;
     let prey = null, bd = 700; for (const c of W.chars.values()) { if (c.kind !== 'player' || !c.client || !c.alive || c.x > S.DUN.x || S.inTown(c.x, c.z, 20) || c.deck || (!hwFoe(c.name) && c.prog && c.prog.lvl < 3)) continue; const d = Math.hypot(c.x - H.x, c.z - H.z) * (hwFoe(c.name) ? 0.25 : 1); if (d < bd && d > 10) { bd = d; prey = c; } }
     if (!prey) { H.raidAt = W.clock + 120; return; } H.raidNow = false;
     const g = hwGoal(prey), R2 = { who: prey.name, ids: [], until: W.clock + 900, b: { x: g.x, z: g.z }, aimAt: W.clock };
-    for (const m of mates.slice().sort((a, b) => ((b.w.dmg || 0) - (a.w.dmg || 0))).slice(0, 3)) { if (m.sleep) wake(m); hwDropLogs(m); m.ai.job = null; m.hwRaid = true; m.raid = R2; m.rpos = { x: m.x, z: m.z, t: W.clock }; m.ai.post = [g.x, g.z, 0]; m.ai.range = 26; R2.ids.push(m.id); }
+    for (const m of mates.slice().sort((a, b) => ((b.w.dmg || 0) - (a.w.dmg || 0))).slice(0, Math.max(3, Math.min(6, mates.length - 2)))) { if (m.sleep) wake(m); hwDropLogs(m); m.ai.job = null; m.hwWar = { maxHp: m.maxHp, dmgMul: m.dmgMul, skill: m.ai.skill }; m.maxHp = Math.round(m.maxHp * 1.8); m.hp = m.maxHp; m.dmgMul = (m.dmgMul || 1) * 1.5; m.ai.skill = Math.max(m.ai.skill || 0, 0.75); if (m.equip.main === 'shortbow' || hwInvHas(m, 'shortbow')) invAdd(m, 'arrow_crude', 20); m.hwRaid = true; m.raid = R2; m.rpos = { x: m.x, z: m.z, t: W.clock }; m.ai.post = [g.x, g.z, 0]; m.ai.range = 26; R2.ids.push(m.id); }
     H.raid = R2; prey.msg(`A Hearthwarden war party has set out from ${S.hexRefAt(H.x, H.z)}. They are coming for you.`, 'bad', 'hwraid');
   }
   /* where a war party heads: the nearest door or gate of its quarry's within reach of them, or failing that the quarry */

@@ -12,6 +12,13 @@ const Pets = {
       if (a === 'put' || a === 'take') return send({ t: 'pet', id, op: a, item: v, n: e.shiftKey ? -1 : (e.ctrlKey || e.metaKey) ? 0 : 1 }); });
     d.addEventListener('contextmenu', e => { const b = e.target.closest('[data-a]'); if (!b || !this.p || (b.dataset.a !== 'put' && b.dataset.a !== 'take')) return; e.preventDefault(); send({ t: 'pet', id: this.p.id, op: b.dataset.a, item: b.dataset.v, n: 0 }); });
   },
+  /* a health bar and a stamina bar for each of your pets nearby, under your own bars */
+  hud(L) {
+    if (!this.hd) { const d = this.hd = document.createElement('div'); d.style.cssText = 'position:fixed;left:18px;top:128px;z-index:19;width:190px;pointer-events:none;font:600 11px/1.2 Georgia,serif;color:#e8e0cc;text-shadow:0 1px 2px #000'; document.body.appendChild(d); }
+    const d = this.hd, inLane = typeof Lane !== 'undefined' && Lane.side; d.style.display = L && L.length && !inLane ? 'block' : 'none'; if (!L || !L.length) return;
+    const bar = (v, mx, col, h) => `<div style="height:${h}px;margin-top:2px;border-radius:3px;background:rgba(0,0,0,0.55);overflow:hidden"><div style="height:100%;width:${Math.max(0, Math.min(100, v / mx * 100))}%;background:${col}"></div></div>`;
+    d.innerHTML = L.map(p => `<div style="margin-bottom:7px"><div style="display:flex;justify-content:space-between"><span>${escH(p[1])}${p[5] ? ' <small style="opacity:.8">(riding)</small>' : ''}</span><span style="opacity:.75">${p[2]}/${p[3]}</span></div>${bar(p[2], p[3], '#c8483a', 6)}${bar(p[4], 100, p[4] < 30 ? '#c8a03a' : '#7ab648', 4)}</div>`).join('');
+  },
   on(m) { this.p = m; this.stance = m.stance; if (m.open) this.open = true; if (this.open) this.draw(); },
   toggle() { if (this.open) this.close(); else send({ t: 'pet', op: 'open' }); },
   close() { this.open = false; if (this.el) this.el.style.display = 'none'; if (this.p) send({ t: 'pet', id: this.p.id, op: 'close' }); },

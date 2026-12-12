@@ -416,7 +416,7 @@ body.building #prompt{bottom:178px}body.building #hotbar,body.building #abilbar,
 <script src="../shared/shared.js"></script>
 <script src="sfx.js"></script>
 <script>
-var APP_VERSION = "0.99.40";
+var APP_VERSION = "0.99.41";
 'use strict';
 /* ================= CORE ================= */
 /* ---------- colour ----------
@@ -4546,7 +4546,7 @@ function predict(dt) {
     const h = mountE.c, st = BT.seats[Net.seat || 0] || [0, 0], sy = Math.sin(h.rYaw), cy = Math.cos(h.rYaw); c.pos.set(h.pos.x + st[0] * cy + st[1] * sy, 0, h.pos.z - st[0] * sy + st[1] * cy); c.vel.copy(h.vel); const gy = SH.WL;
     Net.localY = gy; Net.localVy = 0; c.airY = 0; c.groundY = gy; Net.ground = gy; Net.swim = false; c.swimming = false; c.climbU = -1; c.rollU = -1; c.faceYaw = yaw; c.yaw += clamp(angWrap(yaw - c.yaw), -8 * dt, 8 * dt); c.mountC = h;
   } else if (mountE && Net.ride && c.state === 'active' && Net.you.st === 'active') {
-    Net.ride.cap = Net.you && Net.you.haul ? SH.WAGON.horseMul : 1; const v = SH.rideStep(Net.ride, mx, mz, !!(K.ShiftLeft || K.ShiftRight), dt), wm = SH.waterSpeed(c.pos.x, c.pos.z); c.vel.set(v[0] * wm, 0, v[1] * wm);
+    Net.ride.cap = Net.you && Net.you.haul ? SH.WAGON.horseMul : 1; const v = SH.rideStep(Net.ride, mx, mz, !!(K.ShiftLeft || K.ShiftRight) && !(Net.you && Net.you.mex), dt), wm = SH.waterSpeed(c.pos.x, c.pos.z); c.vel.set(v[0] * wm, 0, v[1] * wm);
     const ox = c.pos.x, oz = c.pos.z, hy = SH.waterDepth(ox, oz) > SH.SWIM_DEPTH ? SH.swimY('horse') : GH(ox, oz); c.pos.x += c.vel.x * dt; c.pos.z += c.vel.z * dt; slideSteep(c, ox, oz, hy); circleObstaclesY(c.pos, 0.5, hy);
     const ny = SH.waterDepth(c.pos.x, c.pos.z) > SH.SWIM_DEPTH ? SH.swimY('horse') : GH(c.pos.x, c.pos.z);
     c.faceYaw = yaw; c.yaw += clamp(angWrap(yaw - c.yaw), -8 * dt, 8 * dt); Net.localY = ny; Net.localVy = 0; c.airY = 0; c.groundY = ny; Net.ground = ny; Net.swim = false; c.swimming = false; c.climbU = -1; c.rollU = -1;
@@ -4831,6 +4831,7 @@ function onMsg(m) {
     case 'moba': Lane.set(m); break;
     case 'lane': Lane.onLane(m); break;
     case 'pet': Pets.on(m); break;
+    case 'pets': Pets.hud(m.L); break;
     case 'ping': Pings.add(m); break;
     case 'shop': Shop.open(m); break;
     case 'bedopts': { const esc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), P = $('bedPanel'); P.innerHTML = `<h3>ASSIGN BED <span style="cursor:pointer" id="bedCl">✕</span></h3><div style="font-size:11px;color:var(--dim);margin:2px 0 6px">Now: ${esc(m.cur || 'nobody')}</div>` + m.opts.map((o, i) => `<button class="bopt" data-i="${i}">${esc(o.lbl)}</button>`).join(''); P.classList.remove('hidden');
@@ -8218,6 +8219,13 @@ const Pets = {
       if (a === 'attack') return send({ t: 'pet', op: 'cmd', cmd: 'attack' }); if (a === 'gear') return send({ t: 'pet', id, op: 'gear', item: v }); if (a === 'ungear') return send({ t: 'pet', id, op: 'ungear', slot: v });
       if (a === 'put' || a === 'take') return send({ t: 'pet', id, op: a, item: v, n: e.shiftKey ? -1 : (e.ctrlKey || e.metaKey) ? 0 : 1 }); });
     d.addEventListener('contextmenu', e => { const b = e.target.closest('[data-a]'); if (!b || !this.p || (b.dataset.a !== 'put' && b.dataset.a !== 'take')) return; e.preventDefault(); send({ t: 'pet', id: this.p.id, op: b.dataset.a, item: b.dataset.v, n: 0 }); });
+  },
+  /* a health bar and a stamina bar for each of your pets nearby, under your own bars */
+  hud(L) {
+    if (!this.hd) { const d = this.hd = document.createElement('div'); d.style.cssText = 'position:fixed;left:18px;top:128px;z-index:19;width:190px;pointer-events:none;font:600 11px/1.2 Georgia,serif;color:#e8e0cc;text-shadow:0 1px 2px #000'; document.body.appendChild(d); }
+    const d = this.hd, inLane = typeof Lane !== 'undefined' && Lane.side; d.style.display = L && L.length && !inLane ? 'block' : 'none'; if (!L || !L.length) return;
+    const bar = (v, mx, col, h) => `<div style="height:${h}px;margin-top:2px;border-radius:3px;background:rgba(0,0,0,0.55);overflow:hidden"><div style="height:100%;width:${Math.max(0, Math.min(100, v / mx * 100))}%;background:${col}"></div></div>`;
+    d.innerHTML = L.map(p => `<div style="margin-bottom:7px"><div style="display:flex;justify-content:space-between"><span>${escH(p[1])}${p[5] ? ' <small style="opacity:.8">(riding)</small>' : ''}</span><span style="opacity:.75">${p[2]}/${p[3]}</span></div>${bar(p[2], p[3], '#c8483a', 6)}${bar(p[4], 100, p[4] < 30 ? '#c8a03a' : '#7ab648', 4)}</div>`).join('');
   },
   on(m) { this.p = m; this.stance = m.stance; if (m.open) this.open = true; if (this.open) this.draw(); },
   toggle() { if (this.open) this.close(); else send({ t: 'pet', op: 'open' }); },

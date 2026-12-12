@@ -1859,7 +1859,7 @@ function start(opts = {}) {
       if (m.op === 'put') { const tot = Object.values(pn.food).reduce((a, n) => a + n, 0), n = Math.min(want, PEN_FOOD_MAX - tot, invCount(c, k)); if (n <= 0) return tot >= PEN_FOOD_MAX ? c.msg(`The feed box is full (${PEN_FOOD_MAX}).`, 'info', 'pen') : undefined; invTake(c, k, n); pn.food[k] = (pn.food[k] || 0) + n; if (pn.hungry && pn.debt >= 1) { pn.debt = Math.max(0, pn.debt - 1); pn.food[k]--; if (!pn.food[k]) delete pn.food[k]; pn.hungry = false; } }
       else { let n = Math.min(want, pn.food[k] || 0); if (n <= 0) return; n -= invAdd(c, k, n); if (n <= 0) return c.msg('Your bags are full.', 'info'); pn.food[k] -= n; if (!pn.food[k]) delete pn.food[k]; }
     } else if (m.op === 'eggs') {
-      const n0 = pn.eggs || 0; if (!n0) return; const n = n0 - invAdd(c, 'egg', n0); if (n <= 0) return c.msg('Your bags are full.', 'info'); pn.eggs = n0 - n; c.msg(`+${n} Egg${n === 1 ? '' : 's'}`, 'good');
+      const n0 = pn.eggs || 0; if (!n0) return; const n = n0 - invAdd(c, 'egg', n0); if (n <= 0) return c.msg('Your bags are full.', 'info'); pn.eggs = n0 - n; c.msg(`+${n} Egg${n === 1 ? '' : 's'} (${invCount(c, 'egg')})`, 'good');
     } else if (m.op === 'name') {
       const q = pn.an[m.i | 0]; if (!q) return; q.nm = String(m.name || '').replace(/[^\p{L}\p{N} '\-]/gu, '').slice(0, 16) || undefined;
     } else return;
@@ -1869,7 +1869,7 @@ function start(opts = {}) {
     if ((c.digT || 0) > W.clock) return; c.digT = W.clock + 0.8;
     const n = Math.random() < 0.4 ? 2 : 1; const left = invAdd(c, 'clay', n); if (left === n) return c.msg('Inventory full.', 'info', 'full');
     const x = c.x + Math.sin(c.yaw) * 0.6, z = c.z + Math.cos(c.yaw) * 0.6; ev({ k: 'dig', id: c.id, x: r2(x), z: r2(z) });
-    c.msg(`+${n - left} Clay`, 'good'); c.youDirty = true;
+    c.msg(`+${n - left} Clay (${invCount(c, 'clay')})`, 'good'); c.youDirty = true;
   }
   function harvest(c, best) {
     const P = PLANTS[best.type]; const n = P.n[0] + Math.floor(Math.random() * (P.n[1] - P.n[0] + 1));
@@ -1877,7 +1877,7 @@ function start(opts = {}) {
     if (P.seed && Math.random() < P.seed[1] && invAdd(c, P.seed[0], 1) === 0) c.msg(`Found ${ITEMS[P.seed[0]].name.toLowerCase()}!`, 'good');
     best.ripe = false; best.regrowAt = W.clock + P.regrow * rand(0.8, 1.2);
     ev({ k: 'plant', p: plantOut(best) }); ev({ k: 'harvest', id: c.id, type: best.type, x: r2(best.x), z: r2(best.z) });
-    c.msg(`+${n - left} ${ITEMS[P.give].name}`, 'good');
+    c.msg(`+${n - left} ${ITEMS[P.give].name} (${invCount(c, P.give)})`, 'good');
     return true;
   }
   function nearStruct(c, r, fn) { let best = null, bd = r; for (const st of W.structs.values()) { if (fn && !fn(st)) continue; const d = Math.hypot(st.x - c.x, st.z - c.z) - st.r; if (d < bd) { bd = d; best = st; } } return best; }
@@ -4346,6 +4346,12 @@ function start(opts = {}) {
     if (!M.over && !M.players.size && W.clock - M.t0 > 30) mobaEnd();
   }
   /* ---------------- pets: orders, stance, barding and bags ---------------- */
+  /* a ridden animal gallops on its own stamina: about fifteen seconds flat out, then it is winded and walks until it has half its wind back */
+  function mountRun(h, r, dt) { if (h.sta == null) h.sta = 100; if (h.exh && h.sta >= 50) { h.exh = false; r.youDirty = true; } const run = !!r.inp.run && !h.exh; if (run && h.ride && h.ride.spd > HORSE.walk + 0.4) { h.sta = Math.max(0, h.sta - 6.5 * dt); h.staDelay = 1.5; if (h.sta <= 0) { h.exh = true; r.youDirty = true; r.msg(`Your ${SPECIES[h.sp].name.toLowerCase()} is winded. Let it catch its breath.`, 'info', 'winded'); } } return run; }
+  /* twice a second each player is told how their pets nearby are doing: health and stamina, for the bars on screen */
+  function petHud() { const by = new Map(); for (const a of W.chars.values()) if (a.sp && a.owner && a.alive && !SPECIES[a.sp].boat) { let L = by.get(a.owner); if (!L) by.set(a.owner, L = []); L.push(a); }
+    for (const cl of clients) { const c = W.chars.get(cl.charId); if (!c) continue; const L = (by.get(c.name) || []).filter(a => Math.hypot(a.x - c.x, a.z - c.z) < 80); if (!L.length && !cl.hadPets) continue; cl.hadPets = L.length > 0;
+      send(cl, { t: 'pets', L: L.slice(0, 8).map(a => [a.id, petName(a), Math.max(0, Math.round(a.hp)), Math.round(a.maxHp), Math.round(a.sta == null ? 100 : a.sta), c.mount === a.id ? 1 : 0]) }); } }
   function petOf(a) { return a.pet || (a.pet = { stance: 'def', armor: null, bags: null, inv: {} }); }
   const petName = a => a.petName || SPECIES[a.sp].name;
   const petStore = a => ({ name: 'pack', store: { stacks: a.pet && a.pet.bags ? S.petBagSlots(a.sp) : 0 } });
@@ -4765,7 +4771,7 @@ function start(opts = {}) {
       else { p.cards.push(id); c.msg(`${S.CARDS[id].name}: ${S.CARDS[id].desc}.`, 'good'); }
       p.draws--; p.hand = null; recalc(c); if (h.cls) c.msg(`Your ${S.CLASSES[id].name} arm is open in the galaxy (J): spend star points there for skills like ${S.ABIL[S.CLASS_ABIL[id]].name}.`, 'good'); return sendProg(c); }
   }
-  function youOut(c) { if (c.carry && c.carry.type === 'log') logWoods(c); const hm = c.mount && W.chars.get(c.mount); if (c.inv && c.equip) fitInv(c); return { t: 'you', ways: c.client ? waysOf(c).map(o => [wayKey(o), wayName(o), r2(o.x), r2(o.z), o.type === 'waystone' ? 1 : 0]) : undefined, br: c.breath == null ? undefined : Math.round(c.breath), pull: c.wagon || undefined, haul: hm && hm.wagon ? 1 : undefined, side: c.client ? sideNames(c.name) : undefined, id: c.id, hp: Math.max(0, Math.round(c.hp)), maxHp: c.maxHp, inv: c.inv, equip: c.equip, eqx: c.eqx && Object.keys(c.eqx).length ? c.eqx : undefined, carry: c.carry, flag: Math.ceil(c.flagT), dead: !c.alive, st: c.state, ammoSel: c.ammoSel || null, bm: W.blood ? 1 : 0, fxs: (c.fx || []).filter(f => f.show && f.until > W.clock).map(f => [f.show, Math.ceil(f.until - W.clock), f.flag || '']), missing: [...c.missing], bleed: c.bleed > 0 ? 1 : 0, arrows: c.arrows ? c.arrows.length : 0, grave: graveOut(c), admin: c.admin, buff: c.buff ? { id: c.buff.id, left: Math.ceil(c.buff.until - W.clock), t: c.buff.t } : null, rl: timerOut(c), fed: Math.round(c.fed == null ? 100 : c.fed), ab: abilOut(c), night: c.moba || isNight() ? 1 : 0, blood: c.blood || 0, grab: c.grab ? 1 : 0, held: c.heldBy ? 1 : 0 }; }
+  function youOut(c) { if (c.carry && c.carry.type === 'log') logWoods(c); const hm = c.mount && W.chars.get(c.mount); if (c.inv && c.equip) fitInv(c); return { t: 'you', ways: c.client ? waysOf(c).map(o => [wayKey(o), wayName(o), r2(o.x), r2(o.z), o.type === 'waystone' ? 1 : 0]) : undefined, br: c.breath == null ? undefined : Math.round(c.breath), pull: c.wagon || undefined, haul: hm && hm.wagon ? 1 : undefined, side: c.client ? sideNames(c.name) : undefined, id: c.id, hp: Math.max(0, Math.round(c.hp)), maxHp: c.maxHp, inv: c.inv, equip: c.equip, eqx: c.eqx && Object.keys(c.eqx).length ? c.eqx : undefined, carry: c.carry, flag: Math.ceil(c.flagT), dead: !c.alive, st: c.state, ammoSel: c.ammoSel || null, bm: W.blood ? 1 : 0, fxs: (c.fx || []).filter(f => f.show && f.until > W.clock).map(f => [f.show, Math.ceil(f.until - W.clock), f.flag || '']), missing: [...c.missing], bleed: c.bleed > 0 ? 1 : 0, arrows: c.arrows ? c.arrows.length : 0, grave: graveOut(c), admin: c.admin, buff: c.buff ? { id: c.buff.id, left: Math.ceil(c.buff.until - W.clock), t: c.buff.t } : null, rl: timerOut(c), fed: Math.round(c.fed == null ? 100 : c.fed), ab: abilOut(c), mex: (() => { const h = c.mount && W.chars.get(c.mount); return h && h.exh ? 1 : undefined; })(), night: c.moba || isNight() ? 1 : 0, blood: c.blood || 0, grab: c.grab ? 1 : 0, held: c.heldBy ? 1 : 0 }; }
   /* what the reload wheel shows: [seconds left, full time] for a reload, a bow nock or a spell cooldown */
   function timerOut(c) { const w = c.w; if (!c.loaded && c.reloadT > 0) return [r2(c.reloadT), c.reloadTot || w.reload || c.reloadT]; if (c.nockT > 0) return [r2(c.nockT), c.nockTot || w.nock || c.nockT]; if (c.cd > 0 && w.ranged === 'wand') return [r2(c.cd), c.cdTot || w.cd || c.cd]; return null; }
   function spawnPlayer(cl) {
@@ -5103,7 +5109,7 @@ function start(opts = {}) {
   function digSand(c) {
     if ((c.digT || 0) > W.clock) return; c.digT = W.clock + 0.8;
     const n = Math.random() < 0.4 ? 2 : 1, left = invAdd(c, 'sand', n); if (left === n) return c.msg('Inventory full.', 'info', 'full');
-    const x = c.x + Math.sin(c.yaw) * 0.6, z = c.z + Math.cos(c.yaw) * 0.6; ev({ k: 'dig', id: c.id, x: r2(x), z: r2(z) }); c.msg(`+${n - left} Sand`, 'good'); c.youDirty = true;
+    const x = c.x + Math.sin(c.yaw) * 0.6, z = c.z + Math.cos(c.yaw) * 0.6; ev({ k: 'dig', id: c.id, x: r2(x), z: r2(z) }); c.msg(`+${n - left} Sand (${invCount(c, 'sand')})`, 'good'); c.youDirty = true;
   }
 
   /* ---------------- main loop ---------------- */
@@ -5134,7 +5140,7 @@ function start(opts = {}) {
       if (c.ai && c.state === 'active' && c.frozenT <= 0 && (!c.lod || (tickN + c.id) % 3 === 0)) { c.ai.update(c.lod ? dt * 3 : dt); if (c.ai instanceof FighterAI && c.carry && !(c.team === 'warden' && !c.ai.target)) dropCarry(c); }
       if (c.ai && !(c.ai instanceof FighterAI)) { /* civ */ } else if (c.ai) { const sp = Math.hypot(c.dx, c.dz); if (sp > 4.3) { c.dx *= 4.3 / sp; c.dz *= 4.3 / sp; } }
       if (c.climb) { c.climb.t += dt; const u = Math.min(1, c.climb.t / c.climb.dur); const p = S.climbPath(c.climb, u); c.x = p.x; c.z = p.z; c.y = p.y; c.vx = c.vz = c.vy = 0; c.dx = c.dz = 0; if (u >= 1 || c.state !== 'active') { const cl = c.climb, sh = cl.ship && W.chars.get(cl.ship); c.climb = null; c.gy = S.supportAt(c.x, c.z, c.y, standCands(c.x, c.z)); if (sh && sh.alive && u >= 1 && c.alive) deckBoard(c, sh, 0, cl.lx, cl.lz); } }
-      if (c.rider) { const r = W.chars.get(c.rider); if (!r || r.mount !== c.id) { c.rider = 0; c.ride = null; } else if (c.state === 'active' && c.ride) { c.ride.cap = c.wagon ? WG.horseMul : 1; c.rideVel = isBoat(c) ? S.boatStep(c.ride, { steer: r.inp.steer, sail: c.sail, fw: r.inp.fw, run: r.inp.run }, dt, S.BOATS[c.sp]) : S.rideStep(c.ride, r.inp.mx, r.inp.mz, r.inp.run, dt); c.yaw = c.faceYaw = c.ride.yaw; } }
+      if (c.rider) { const r = W.chars.get(c.rider); if (!r || r.mount !== c.id) { c.rider = 0; c.ride = null; } else if (c.state === 'active' && c.ride) { c.ride.cap = c.wagon ? WG.horseMul : 1; c.rideVel = isBoat(c) ? S.boatStep(c.ride, { steer: r.inp.steer, sail: c.sail, fw: r.inp.fw, run: r.inp.run }, dt, S.BOATS[c.sp]) : S.rideStep(c.ride, r.inp.mx, r.inp.mz, mountRun(c, r, dt), dt); c.yaw = c.faceYaw = c.ride.yaw; } }
       if (c.sleep) { const b = W.structs.get(c.sleep.bed); if (!b || !b.built) wake(c); else { c.x = b.x; c.z = b.z; c.vx = c.vz = 0; if (c.alive && c.hp < c.maxHp) { c.hp = Math.min(c.maxHp, c.hp + 1.5 * dt); if (tickN % 30 === 0) c.youDirty = true; } } }
       moveChar(c, dt);
       if (c.roll) { c.roll.t += dt; if (c.roll.t >= ROLL.dur || c.state !== 'active') c.roll = null; }
@@ -5147,7 +5153,7 @@ function start(opts = {}) {
       }
       // stamina & vertical motion
       const onBoat = c.mount && isBoat(W.chars.get(c.mount)), moving = Math.hypot(c.vx, c.vz) > 3.4 && !(onBoat && (c.seat || W.chars.get(c.mount).sp !== 'rowboat'));
-      if (c.client && c.inp.run && moving && !c.crouch && c.sta > 0 && c.state === 'active') { c.sta = Math.max(0, c.sta - STA.sprint * (1 - Math.min(0.7, (c.mods && c.mods.sprint) || 0)) * dt); c.staDelay = 0.5; }
+      if (c.client && c.inp.run && moving && !c.crouch && c.sta > 0 && c.state === 'active' && (!c.mount || onBoat)) { c.sta = Math.max(0, c.sta - STA.sprint * (1 - Math.min(0.7, (c.mods && c.mods.sprint) || 0)) * dt); c.staDelay = 0.5; }
       else if (c.staDelay > 0) c.staDelay -= dt;
       else if (c.sta < STA.max && !c.swim) c.sta = Math.min(STA.max, c.sta + (c.c.st === 'block' ? STA.regenBlock : STA.regen) * (c.buff ? 1 + c.buff.sta : 1) * (1 + ((ringOf(c) || NO_RING).sta || 0)) * (c.hunger ? 1 + c.hunger.sta : 1) * (1 + ((c.mods && c.mods.sta) || 0)) * dt);
       if (c.buff) stepBuff(c, dt); if (c.kind === 'player') stepHunger(c, dt); stepFx(c); if (c.dash) stepDash(c, dt); if (c.grab) stepGrab(c, dt); if (c.hideUntil && !hidden(c) && c.hideUntil > 0) { c.hideUntil = 0; ev({ k: 'abil', id: c.id, a: 'unhide' }); }
@@ -5211,7 +5217,7 @@ function start(opts = {}) {
     if (tickN % 15 === 3) for (const it of [...W.items.values()]) if (it.type === 'bag' && W.clock - (it.born || 0) >= (it.life || BAG_LIFE)) removeItem(it);
     W.fear = W.fear.filter(f => W.clock - f.t < 1.5);
     pmark('misc2'); if (tickN % SNAP_EVERY === 0) snapshot(); pmark('snap');
-    if (Match) { stepTurrets(dt); stepRecall(); } if (tickN % 10 === 3) stepTotems();
+    if (Match) { stepTurrets(dt); stepRecall(); } if (tickN % 10 === 3) stepTotems(); if (tickN % 15 === 7) petHud();
     saveT += dt; if (saveT > 60) { saveT = 0; saveBegin(); } saveStep(); pmark('save'); const tt = now_() - t0; PROF.n++; PROF.sum.total = (PROF.sum.total || 0) + tt; PROF.max.total = Math.max(PROF.max.total || 0, tt); if (tt > 33) PROF.slow = (PROF.slow || 0) + 1; if (tt > 20) { (PROF.spikes || (PROF.spikes = [])).push({ at: +W.clock.toFixed(1), ms: +tt.toFixed(1), ...PROF.cur }); if (PROF.spikes.length > 30) PROF.spikes.shift(); } PROF.cur = null;
     timeT += dt; if (timeT > 15) { timeT = 0; sendTime(); }
   }

@@ -9,7 +9,8 @@ const Pets = {
     d.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || !this.p) return; const a = b.dataset.a, v = b.dataset.v, id = this.p.id;
       if (a === 'close') return this.close(); if (a === 'stance') return send({ t: 'pet', id, op: 'stance', v }); if (a === 'follow') return send({ t: 'pet', id, op: 'follow', v: +v });
       if (a === 'attack') return send({ t: 'pet', op: 'cmd', cmd: 'attack' }); if (a === 'gear') return send({ t: 'pet', id, op: 'gear', item: v }); if (a === 'ungear') return send({ t: 'pet', id, op: 'ungear', slot: v });
-      if (a === 'put' || a === 'take') return send({ t: 'pet', id, op: a, item: v, n: e.shiftKey ? 0 : 1 }); });
+      if (a === 'put' || a === 'take') return send({ t: 'pet', id, op: a, item: v, n: e.shiftKey ? -1 : (e.ctrlKey || e.metaKey) ? 0 : 1 }); });
+    d.addEventListener('contextmenu', e => { const b = e.target.closest('[data-a]'); if (!b || !this.p || (b.dataset.a !== 'put' && b.dataset.a !== 'take')) return; e.preventDefault(); send({ t: 'pet', id: this.p.id, op: b.dataset.a, item: b.dataset.v, n: 0 }); });
   },
   on(m) { this.p = m; this.stance = m.stance; if (m.open) this.open = true; if (this.open) this.draw(); },
   toggle() { if (this.open) this.close(); else send({ t: 'pet', op: 'open' }); },
@@ -28,7 +29,7 @@ const Pets = {
     const mine = id => y.inv.filter(q => q && q.id === id && !q.en).length;
     h += `<div style="margin-top:9px;opacity:.75">Armour</div>` + (p.armor ? `<img src="${icon(p.armor)}" alt="" style="width:26px;height:26px;vertical-align:middle"> ${nm(p.armor)} ${btn('ungear', 'armor', 'Take off')}` : '<span style="opacity:.6">None. </span>') + ['barding_leather', 'barding_iron'].filter(id => id !== p.armor && mine(id)).map(id => btn('gear', id, 'Put on ' + nm(id))).join('');
     h += `<div style="margin-top:7px;opacity:.75">Bags${p.bags ? ` · ${SH.storeUsed({ store: { stacks: p.slots } }, p.inv)}/${p.slots} stacks` : ''}</div>` + (p.bags ? `${nm(p.bags)} ${btn('ungear', 'bags', 'Take off')}` : '<span style="opacity:.6">None. </span>' + (mine('saddlebags') ? btn('gear', 'saddlebags', 'Put on Saddlebags') : ''));
-    if (p.bags) { const ks = Object.keys(p.inv || {}); h += `<div style="margin-top:4px">${ks.length ? ks.map(k => cell('take', k, p.inv[k])).join('') : '<span style="opacity:.6">Empty.</span>'}</div><div style="margin-top:7px;opacity:.75">Your things <small>(click to put one in, Shift for the stack)</small></div><div>${y.inv.filter(q => q && !q.en && !(q.inv && q.inv.length)).map(q => cell('put', q.id, q.n)).join('') || '<span style="opacity:.6">Nothing.</span>'}</div>`; }
+    if (p.bags) { const ks = Object.keys(p.inv || {}); h += `<div style="margin-top:4px">${ks.length ? ks.map(k => cell('take', k, p.inv[k])).join('') : '<span style="opacity:.6">Empty.</span>'}</div><div style="margin-top:7px;opacity:.75">Your things <small>(click one · Ctrl or right-click a stack · Shift all)</small></div><div>${y.inv.filter(q => q && !q.en && !(q.inv && q.inv.length)).map(q => cell('put', q.id, q.n)).join('') || '<span style="opacity:.6">Nothing.</span>'}</div>`; }
     h += `<div style="margin-top:10px;font-size:11px;opacity:.7">Keys (for every pet in earshot): ${KB('petstay')} stay · ${KB('petfollow')} follow · ${KB('petattack')} attack what you point at · ${KB('petstance')} next stance · ${KB('petmenu')} this window</div>`;
     d.innerHTML = h;
   }

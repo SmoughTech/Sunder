@@ -3402,7 +3402,7 @@ function start(opts = {}) {
       for (const id of ids) {
         if (!allow(id)) continue; const room = S.storeRoom(B, st.inv, id); if (room <= 0) { c.msg(`The ${B.name.toLowerCase()} ${B.store.stacks ? 'has no room for that' : 'is full'}.`, 'info'); continue; }
         if (id === 'log') { if (!(c.carry && c.carry.type === 'log')) { if (m.op !== 'putall') c.msg('Carry a log to put it here.', 'info'); continue; } const k = Math.min(room, m.n === 1 ? 1 : c.carry.n); { const ws = logWoods(c); for (let i = 0; i < k; i++) { const key = 'log_' + ws[ws.length - 1 - i]; st.inv[key] = (st.inv[key] || 0) + 1; } } c.carry.n -= k; if (c.carry.n <= 0) c.carry = null; moved += k; continue; }
-        const n = Math.min(room, m.op === 'putall' ? invCount(c, id) : Math.min(invCount(c, id), m.n || (ITEMS[id] ? ITEMS[id].stack : 1))); if (n <= 0) continue; invTake(c, id, n); st.inv[id] = (st.inv[id] || 0) + n; moved += n;
+        const n = Math.min(room, m.op === 'putall' || m.n === -1 ? invCount(c, id) : Math.min(invCount(c, id), m.n > 0 ? m.n : (ITEMS[id] ? ITEMS[id].stack || 1 : 1))); if (n <= 0) continue; invTake(c, id, n); st.inv[id] = (st.inv[id] || 0) + n; moved += n;
       }
       if (moved) { c.youDirty = true; ev({ k: 'struct', s: structOut(st) }); } return;
     }
@@ -3412,7 +3412,7 @@ function start(opts = {}) {
       for (const id of ids) {
         const have = st.inv[id] || 0; if (!have) continue;
         if (id === 'log' || id.startsWith('log_')) { const wd = id === 'log' ? 'oak' : id.slice(4); let k = 0; while (st.inv[id] > 0 && (k < 1 || (m.n !== 1 && c.carry && c.carry.n < LOG_MAX)) && (!c.carry || (c.carry.type === 'log' && c.carry.n < LOG_MAX))) { logAdd(c, wd); st.inv[id]--; k++; } if (!k) { c.msg(`Your arms are full (${LOG_MAX} logs at most).`, 'info'); continue; } c.c.st = 'idle'; got += k; if (!st.inv[id]) delete st.inv[id]; continue; }
-        const want = m.op === 'takeall' ? have : Math.min(have, m.n || (ITEMS[id] ? ITEMS[id].stack : 1)); const left = invAdd(c, id, want); const n = want - left; if (!n) { c.msg('Your bags are full.', 'info', 'full'); break; }
+        const want = m.op === 'takeall' || m.n === -1 ? have : Math.min(have, m.n > 0 ? m.n : (ITEMS[id] ? ITEMS[id].stack || 1 : 1)); const left = invAdd(c, id, want); const n = want - left; if (!n) { c.msg('Your bags are full.', 'info', 'full'); break; }
         st.inv[id] = have - n; if (!st.inv[id]) delete st.inv[id]; got += n;
       }
       if (got) { theft(); c.youDirty = true; ev({ k: 'struct', s: structOut(st) }); }
@@ -4377,9 +4377,9 @@ function start(opts = {}) {
       const slot = m.slot === 'bags' ? 'bags' : 'armor'; if (!P[slot]) return; if (slot === 'bags' && Object.keys(P.inv).length) return c.msg('Empty the bags first.', 'info', 'pet'); if (invAdd(c, P[slot], 1)) return c.msg('Your bags are full.', 'info', 'full'); P[slot] = null; return upd(true); }
     if (m.op === 'put') {
       const id = m.item; if (!ITEMS[id] || !P.bags) return; const B = petStore(a), room = S.storeRoom(B, P.inv, id); if (room <= 0) return c.msg('The bags are full.', 'info', 'full');
-      const n = Math.min(room, invCount(c, id), m.n === 1 ? 1 : (ITEMS[id].stack || 1)); if (n <= 0) return c.msg('That cannot go in the bags (enchanted things and full packs stay with you).', 'info', 'pet'); invTake(c, id, n); P.inv[id] = (P.inv[id] || 0) + n; return upd(); }
+      const n = Math.min(room, invCount(c, id), m.n === 1 ? 1 : m.n === -1 ? 1e9 : (ITEMS[id].stack || 1)); if (n <= 0) return c.msg('That cannot go in the bags (enchanted things and full packs stay with you).', 'info', 'pet'); invTake(c, id, n); P.inv[id] = (P.inv[id] || 0) + n; return upd(); }
     if (m.op === 'take') {
-      const id = m.item, have = P.inv[id] || 0; if (!have) return; const want = Math.min(have, m.n === 1 ? 1 : (ITEMS[id] ? ITEMS[id].stack || 1 : 1)), left = invAdd(c, id, want), n = want - left; if (!n) return c.msg('Your bags are full.', 'info', 'full'); P.inv[id] = have - n; if (!P.inv[id]) delete P.inv[id]; return upd(); }
+      const id = m.item, have = P.inv[id] || 0; if (!have) return; const want = Math.min(have, m.n === 1 ? 1 : m.n === -1 ? have : (ITEMS[id] ? ITEMS[id].stack || 1 : 1)), left = invAdd(c, id, want), n = want - left; if (!n) return c.msg('Your bags are full.', 'info', 'full'); P.inv[id] = have - n; if (!P.inv[id]) delete P.inv[id]; return upd(); }
   }
   /* a pet that dies leaves what it wore and carried in a bag where it fell */
   function petDrop(a) { const P = a.pet; if (!P) return; const L = []; if (P.armor) L.push({ id: P.armor, n: 1 }); if (P.bags) L.push({ id: P.bags, n: 1 }); for (const k in P.inv) { let n = P.inv[k]; const mx = (ITEMS[k] && ITEMS[k].stack) || 1; while (n > 0) { L.push({ id: k, n: Math.min(n, mx) }); n -= mx; } } P.armor = P.bags = null; P.inv = {}; if (L.length) lootBag(a.x, a.z, L, `${a.owner ? a.owner + "'s " : ''}${petName(a).toLowerCase()}`); }

@@ -385,7 +385,7 @@ body.building #prompt{bottom:178px}body.building #hotbar,body.building #abilbar,
 <div id="bedPanel" class="hidden"></div>
 <div id="townPanel" class="hidden"></div>
 <div id="capBar" class="hidden"><div class="ct"></div><div class="cb"><div class="cf"></div></div></div>
-<div id="storePanel" class="hidden"><h3><span id="storeTitle">STORAGE</span><span><select id="storePerm" class="hidden"><option value="me">Only me</option><option value="party">My party</option><option value="guild">My guild</option><option value="all">Anyone</option></select> <span style="cursor:pointer" id="storeClose">✕</span></span></h3><div id="storeInfo" class="hidden"></div><div class="lhead"><span id="storeInL">Inside</span><button class="mini" id="storeTakeAll">Take all</button></div><div id="storeIn" class="slist"></div><div class="phead"><span>Your inventory <span class="fr" id="storeFree"></span></span><button class="mini" id="storePutAll">Put all</button></div><div id="storeMine" class="pgrid"></div><div class="lhint">Click takes or puts one · Shift+click moves the whole stack · <kbd>F</kbd> or <kbd>Esc</kbd> closes</div></div>
+<div id="storePanel" class="hidden"><h3><span id="storeTitle">STORAGE</span><span><select id="storePerm" class="hidden"><option value="me">Only me</option><option value="party">My party</option><option value="guild">My guild</option><option value="all">Anyone</option></select> <span style="cursor:pointer" id="storeClose">✕</span></span></h3><div id="storeInfo" class="hidden"></div><div class="lhead"><span id="storeInL">Inside</span><button class="mini" id="storeTakeAll">Take all</button></div><div id="storeIn" class="slist"></div><div class="phead"><span>Your inventory <span class="fr" id="storeFree"></span></span><button class="mini" id="storePutAll">Put all</button></div><div id="storeMine" class="pgrid"></div><div class="lhint">Click moves one · Ctrl+click or right-click moves one stack · Shift+click moves all of it · <kbd>F</kbd> or <kbd>Esc</kbd> closes</div></div>
 <div id="lootPanel" class="hidden"><h3><span>LOOT</span><span><button class="mini" id="lootAll">Take all</button> <span style="cursor:pointer" id="lootClose">✕</span></span></h3><div id="lootList"></div><div class="phead"><span>Your inventory <span class="fr" id="lootFree"></span></span></div><div id="lootInv" class="pgrid"></div><div class="lhint">Click an item to take it · double-tap <kbd>E</kbd> takes all · <kbd>F</kbd> or <kbd>Esc</kbd> closes</div></div>
 <div id="inv" class="hidden"><div id="invPanel">
   <div id="invHead"><span class="t">INVENTORY</span><span class="sub">Drag onto a slot or the figure to equip · drag outside to drop · double-click to equip/unequip</span><button id="invSort" title="Merge stacks and order your bag">Sort</button><button id="invStack" title="Put items into nearby chests that already hold them (not what is on your hotbar)">Stack to chests</button><button id="invClose">✕</button></div>
@@ -416,7 +416,7 @@ body.building #prompt{bottom:178px}body.building #hotbar,body.building #abilbar,
 <script src="../shared/shared.js"></script>
 <script src="sfx.js"></script>
 <script>
-var APP_VERSION = "0.99.39";
+var APP_VERSION = "0.99.40";
 'use strict';
 /* ================= CORE ================= */
 /* ---------- colour ----------
@@ -6622,9 +6622,11 @@ const UI = {
     $('lootClose').onclick = () => this.closeLoot();
     $('storeClose').onclick = () => this.closeStore();
     const kindOf = () => { const s = Structs.map.get(this.storeId); return !s ? '' : s.type === 'claim_tower' ? 'tower' : SH.PENS[s.type] ? 'pen' : 'store'; };
-    const move = (op, item, one) => { const k = kindOf(); if (!k) return; if (k === 'store') send({ t: 'store', id: this.storeId, op, item, n: one ? 1 : 0 }); else send({ t: k, id: this.storeId, op: op === 'take' ? 'get' : 'put', item, n: one ? 1 : 9999 }); };
-    $('storeIn').addEventListener('click', e => { const x = e.target.closest('[data-takex]'); if (x && this.storeId) return send({ t: 'store', id: this.storeId, op: 'takex', i: +x.dataset.takex }); const r = e.target.closest('[data-take]'); if (r && this.storeId) move('take', r.dataset.take, !e.shiftKey); });
-    $('storeMine').addEventListener('click', e => { const x = e.target.closest('[data-putx]'); if (x && this.storeId) return send({ t: 'store', id: this.storeId, op: 'putx', idx: +x.dataset.putx }); const r = e.target.closest('[data-put]'); if (r && this.storeId) move('put', r.dataset.put, !e.shiftKey); });
+    const move = (op, item, how) => { const k = kindOf(); if (!k) return; if (k === 'store') send({ t: 'store', id: this.storeId, op, item, n: how }); else send({ t: k, id: this.storeId, op: op === 'take' ? 'get' : 'put', item, n: how === 1 ? 1 : how === 0 ? ((ITEMS[item] || {}).stack || SH.stackOf(item) || 1) : 9999 }); }, howOf = e => e.shiftKey ? -1 : (e.ctrlKey || e.metaKey || e.button === 2) ? 0 : 1;   // click one · Ctrl or right-click a stack · Shift all of it
+    $('storeIn').addEventListener('click', e => { const x = e.target.closest('[data-takex]'); if (x && this.storeId) return send({ t: 'store', id: this.storeId, op: 'takex', i: +x.dataset.takex }); const r = e.target.closest('[data-take]'); if (r && this.storeId) move('take', r.dataset.take, howOf(e)); });
+    $('storeIn').addEventListener('contextmenu', e => { const r = e.target.closest('[data-take]'); if (r && this.storeId) { e.preventDefault(); move('take', r.dataset.take, 0); } });
+    $('storeMine').addEventListener('contextmenu', e => { const r = e.target.closest('[data-put]'); if (r && this.storeId) { e.preventDefault(); move('put', r.dataset.put, 0); } });
+    $('storeMine').addEventListener('click', e => { const x = e.target.closest('[data-putx]'); if (x && this.storeId) return send({ t: 'store', id: this.storeId, op: 'putx', idx: +x.dataset.putx }); const r = e.target.closest('[data-put]'); if (r && this.storeId) move('put', r.dataset.put, howOf(e)); });
     $('storeInfo').addEventListener('click', e => { if (!this.storeId) return; const o = e.target.closest('[data-out]'), b = e.target.closest('[data-pen]');
       if (o) send({ t: 'pen', id: this.storeId, op: 'out', i: +o.dataset.out }); else if (b) send({ t: kindOf(), id: this.storeId, op: b.dataset.pen }); });
     $('storeTakeAll').onclick = () => { if (!this.storeId) return; const k = kindOf(); if (k === 'store') return send({ t: 'store', id: this.storeId, op: 'takeall' }); document.querySelectorAll('#storeIn [data-take]').forEach(r => send({ t: k, id: this.storeId, op: 'get', item: r.dataset.take, n: 9999 })); };
@@ -8214,7 +8216,8 @@ const Pets = {
     d.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || !this.p) return; const a = b.dataset.a, v = b.dataset.v, id = this.p.id;
       if (a === 'close') return this.close(); if (a === 'stance') return send({ t: 'pet', id, op: 'stance', v }); if (a === 'follow') return send({ t: 'pet', id, op: 'follow', v: +v });
       if (a === 'attack') return send({ t: 'pet', op: 'cmd', cmd: 'attack' }); if (a === 'gear') return send({ t: 'pet', id, op: 'gear', item: v }); if (a === 'ungear') return send({ t: 'pet', id, op: 'ungear', slot: v });
-      if (a === 'put' || a === 'take') return send({ t: 'pet', id, op: a, item: v, n: e.shiftKey ? 0 : 1 }); });
+      if (a === 'put' || a === 'take') return send({ t: 'pet', id, op: a, item: v, n: e.shiftKey ? -1 : (e.ctrlKey || e.metaKey) ? 0 : 1 }); });
+    d.addEventListener('contextmenu', e => { const b = e.target.closest('[data-a]'); if (!b || !this.p || (b.dataset.a !== 'put' && b.dataset.a !== 'take')) return; e.preventDefault(); send({ t: 'pet', id: this.p.id, op: b.dataset.a, item: b.dataset.v, n: 0 }); });
   },
   on(m) { this.p = m; this.stance = m.stance; if (m.open) this.open = true; if (this.open) this.draw(); },
   toggle() { if (this.open) this.close(); else send({ t: 'pet', op: 'open' }); },
@@ -8233,7 +8236,7 @@ const Pets = {
     const mine = id => y.inv.filter(q => q && q.id === id && !q.en).length;
     h += `<div style="margin-top:9px;opacity:.75">Armour</div>` + (p.armor ? `<img src="${icon(p.armor)}" alt="" style="width:26px;height:26px;vertical-align:middle"> ${nm(p.armor)} ${btn('ungear', 'armor', 'Take off')}` : '<span style="opacity:.6">None. </span>') + ['barding_leather', 'barding_iron'].filter(id => id !== p.armor && mine(id)).map(id => btn('gear', id, 'Put on ' + nm(id))).join('');
     h += `<div style="margin-top:7px;opacity:.75">Bags${p.bags ? ` · ${SH.storeUsed({ store: { stacks: p.slots } }, p.inv)}/${p.slots} stacks` : ''}</div>` + (p.bags ? `${nm(p.bags)} ${btn('ungear', 'bags', 'Take off')}` : '<span style="opacity:.6">None. </span>' + (mine('saddlebags') ? btn('gear', 'saddlebags', 'Put on Saddlebags') : ''));
-    if (p.bags) { const ks = Object.keys(p.inv || {}); h += `<div style="margin-top:4px">${ks.length ? ks.map(k => cell('take', k, p.inv[k])).join('') : '<span style="opacity:.6">Empty.</span>'}</div><div style="margin-top:7px;opacity:.75">Your things <small>(click to put one in, Shift for the stack)</small></div><div>${y.inv.filter(q => q && !q.en && !(q.inv && q.inv.length)).map(q => cell('put', q.id, q.n)).join('') || '<span style="opacity:.6">Nothing.</span>'}</div>`; }
+    if (p.bags) { const ks = Object.keys(p.inv || {}); h += `<div style="margin-top:4px">${ks.length ? ks.map(k => cell('take', k, p.inv[k])).join('') : '<span style="opacity:.6">Empty.</span>'}</div><div style="margin-top:7px;opacity:.75">Your things <small>(click one · Ctrl or right-click a stack · Shift all)</small></div><div>${y.inv.filter(q => q && !q.en && !(q.inv && q.inv.length)).map(q => cell('put', q.id, q.n)).join('') || '<span style="opacity:.6">Nothing.</span>'}</div>`; }
     h += `<div style="margin-top:10px;font-size:11px;opacity:.7">Keys (for every pet in earshot): ${KB('petstay')} stay · ${KB('petfollow')} follow · ${KB('petattack')} attack what you point at · ${KB('petstance')} next stance · ${KB('petmenu')} this window</div>`;
     d.innerHTML = h;
   }

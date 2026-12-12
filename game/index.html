@@ -416,7 +416,7 @@ body.building #prompt{bottom:178px}body.building #hotbar,body.building #abilbar,
 <script src="../shared/shared.js"></script>
 <script src="sfx.js"></script>
 <script>
-var APP_VERSION = "0.99.46";
+var APP_VERSION = "0.99.47";
 'use strict';
 /* ================= CORE ================= */
 /* ---------- colour ----------
@@ -5457,7 +5457,7 @@ const Structs = {
       this.map.set(d.id, s);
     }
     if (piece && s.built && (s.open !== !!d.open || !s.cols.length)) { s.open = !!d.open; for (const o of s.cols) Col.removeBox(o); s.cols = []; for (const b of SH.pieceBoxes(d.type, d.x, d.z, d.rot, d.y || 0, d.fd || 0, d)) if (!(b.door && s.open)) s.cols.push(Col.addBox(b)); }
-    s.town = !!d.tn; s.bank = d.bank || 0; if (d.lv) s.lv = d.lv; s.way = d.way || 0; s.wkey = d.wkey; s.wname = d.wname; Object.assign(s, { sw: d.sw || '', sopen: !!d.open, shut: !!d.shut, off: !!d.off, og: d.og || null, frame: d.frame || null, steps: d.steps, ins: d.ins, bend: d.bend, orders: d.orders, done: d.done, log: d.log, burn: d.burn, hp: d.hp, mhp: d.mhp, have: d.have || {}, fuel: d.fuel || 0, slots: d.slots || [], owner: d.owner, bh: d.bh || '', crop: d.crop || null, g: d.g || 0, wet: !!d.wet, inv: d.inv || null, xi: d.xi || null, pop: d.pop || 0, pot: !!d.pot, perm: d.perm || null, at: performance.now() / 1000 });
+    s.town = !!d.tn; s.bank = d.bank || 0; if (d.lv) s.lv = d.lv; s.way = d.way || 0; s.wkey = d.wkey; s.wname = d.wname; Object.assign(s, { sw: d.sw || '', sopen: !!d.open, shut: !!d.shut, off: !!d.off, og: d.og || null, frame: d.frame || null, steps: d.steps, ins: d.ins, bend: d.bend, orders: d.orders, done: d.done, log: d.log, burn: d.burn, hp: d.hp, mhp: d.mhp, have: d.have || {}, fuel: d.fuel || 0, slots: d.slots || [], owner: d.owner, bh: d.bh || '', crop: d.crop || null, g: d.g || 0, wet: !!d.wet, inv: d.inv || null, xi: d.xi || null, xp: d.xp || 0, pop: d.pop || 0, pot: !!d.pot, perm: d.perm || null, at: performance.now() / 1000 });
     if (d.type === 'wagon') { this.wmove({ id: d.id, x: d.x, z: d.z, y: d.y || 0, rot: d.rot || 0 }); s.haul = d.haul || 0; if (s.haul && s.col) { Col.remove(s.col); s.col = null; } else if (!s.haul && !s.col && s.built) s.col = Col.add({ x: s.x, z: s.z, r: B.r, h: s.y + B.h, top: s.y + B.h }); }
     s.tw = d.tw || null; s.pen = d.pen || null; if (s.pen) s.pen.rx = performance.now() / 1000; if (SH.PENS[d.type]) Pens.sync(s); if (d.type === 'claim_tower' && s.obj && s.obj.userData.townFlag) s.obj.userData.townFlag.color.setHex(!d.owner ? 0x8a8070 : d.owner === Net.name || Social.inParty(d.owner) ? 0x2a8a3a : 0x9a2a22);
     if (s.obj.userData.embers) s.obj.userData.embers.visible = s.fuel > 0;
@@ -7028,6 +7028,7 @@ function interactPrompt(c, y) {
     if (s.type === 'settle_sign' && Math.hypot(s.x - c.pos.x, s.z - c.pos.z) < 1.3) put(Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - 0.1, s.sopen ? `<kbd>F</kbd> Close to settlers · <span style="color:#9fd08a">Open for settlement</span>${s.sw ? ' · ' + escH(s.sw) : ' · a settler is on the way'}` : `<kbd>F</kbd> Open for settlement${s.sw && !/^home of/.test(s.sw) ? ' · <span style="color:#ff8a70">' + escH(s.sw) + '</span>' : s.sw ? ' · ' + escH(s.sw) : ' · ready for a settler'}`);
     if (SH.BUILDS[s.type].shape === 'window' && Math.hypot(s.x - c.pos.x, s.z - c.pos.z) < 1.3) put(Math.hypot(s.x - c.pos.x, s.z - c.pos.z) + 0.1, `<kbd>F</kbd> ${s.shut ? 'Open' : 'Close'} the shutters`);
     if (SH.LIGHTS[s.type] && Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - s.r < 1.2) put(Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - s.r + 0.05, `<kbd>F</kbd> ${s.off ? 'Light' : 'Put out'} the ${nm}`);
+    if (s.type === 'death_totem') { put(d, s.owner === Net.name ? `Your death totem: ${s.xp || 0} experience. Walk into it to win it back` : `${s.owner}'s death totem (${s.xp || 0} experience). Only they can claim it`); continue; }
     if (s.type === 'wagon' && s.built && Net.you && Net.you.carry && Net.you.carry.type === 'log' && Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - s.r < 1.5) put(-1, '<kbd>E</kbd> Load the logs into the wagon');
     if (s.type === 'wagon') { const td = Math.hypot(s.x + Math.sin(s.rot) * SH.WAGON.tongue - c.pos.x, s.z + Math.cos(s.rot) * SH.WAGON.tongue - c.pos.z); const hc = s.haul && Net.chars.get(s.haul); if (td < 1.1 && (!s.haul || (hc && hc.look && hc.look.sp))) put(td - 0.3, s.haul ? '<kbd>F</kbd> Unhitch the wagon' : '<kbd>F</kbd> Pull the wagon'); }
     const mine = (s.done || []).filter(q => q[0] === Net.name); if (mine.length) { put(d - 0.2, `<kbd>F</kbd> Take your ${mine.map(q => `${q[2] > 1 ? q[2] + ' ' : ''}${ITEMS[q[1]] ? ITEMS[q[1]].name : q[1]}`).join(', ')}`); continue; }

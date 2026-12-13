@@ -3285,8 +3285,8 @@ function start(opts = {}) {
         continue;
       }
       if (poi.state === 'idle') { if (near) { campClear(poi); poi.state = 'fight'; poi.nextAt = W.clock + 2; poi.awayT = 0; ev({ k: 'poi', p: poiOut(poi) }); } continue; }
-      // a fight in progress: everyone left for a minute and the camp resets
-      if (!around) { poi.awayT = (poi.awayT || 0) + 2; if (poi.awayT > 60) { campClear(poi); poi.state = 'idle'; ev({ k: 'poi', p: poiOut(poi) }); } continue; } poi.awayT = 0;
+      // a fight in progress: everyone left for five minutes and the camp resets
+      if (!around) { poi.awayT = (poi.awayT || 0) + 2; if (poi.awayT > 300) { campClear(poi); poi.state = 'idle'; ev({ k: 'poi', p: poiOut(poi) }); } continue; } poi.awayT = 0;
       if (poi.state === 'fight' && !alive.length) {
         if (!poi.nextAt) poi.nextAt = W.clock + 5;
         if (W.clock >= poi.nextAt) { poi.nextAt = 0; if (poi.wave < campWaves(poi)) spawnWave(poi); else spawnBossAt(poi); }

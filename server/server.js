@@ -43,7 +43,7 @@ const PRESETS = {
   civ: () => ({ hp: 60, equip: {}, team: 'civ' }),
   guard: () => ({ hp: 120, team: 'law', equip: { main: 'arbalest', off: null, chest: 'chainmail', head: 'helm_kettle', legs: 'trousers_dark', feet: 'boots', back: 'cape_blue' }, skill: 0.6, windup: 0.6 }),
   bandit: () => ({ hp: 90, team: 'bandit', equip: { main: pick(['club', 'axe', 'dagger', 'stone_axe', 'wood_spear']), chest: 'jerkin', legs: 'pants_leather', head: Math.random() < 0.5 ? 'hood' : null }, skill: 0.4, windup: 0.68, aggr: 1.4 }),
-  archer: () => ({ hp: 80, team: 'bandit', equip: { main: pick(['shortbow', 'shortbow', 'longbow', 'crossbow']), chest: 'jerkin', head: 'cap_leather', legs: 'trousers_dark', feet: 'boots', back: 'quiver' }, skill: 0.6 }),
+  archer: () => ({ hp: 80, team: 'bandit', equip: { main: pick(['shortbow', 'shortbow', 'longbow', 'crossbow']), chest: 'jerkin', head: 'cap_leather', legs: 'trousers_dark', feet: 'boots', quiver: 'quiver' }, skill: 0.6 }),
   mage: () => ({ hp: 70, team: 'bandit', equip: { main: pick(['wand_fire', 'wand_frost', 'wand_storm', 'wand_force']), chest: 'robe', head: 'hat_wizard', feet: 'sandals' }, skill: 0.55 }),
   townsfolk: job => ({ hp: 60, team: 'civ', equip: job === 'smith' ? { chest: 'jerkin', legs: 'pants_leather', feet: 'boots' } : job === 'trader' ? { chest: Math.random() < 0.5 ? 'doublet' : pick(TUNICS), legs: pick(['trousers', 'trousers_dark']), feet: 'boots', head: Math.random() < 0.3 ? 'straw_hat' : null } : { chest: pick(TUNICS), legs: pick(['trousers', 'trousers_dark', 'fiber_pants', 'kilt']), feet: pick(['boots', 'sandals', 'fiber_wraps']), head: Math.random() < 0.25 ? pick(['straw_hat', 'hood']) : null } }),
   zombie: () => ({ hp: 70, team: 'undead', equip: { chest: Math.random() < 0.6 ? pick(TUNICS) : null, legs: pick(['trousers', 'trousers_dark', 'fiber_pants']), feet: Math.random() < 0.3 ? 'fiber_wraps' : null }, skill: 0.1, windup: 0.85, aggr: 1.3 }),
@@ -51,14 +51,14 @@ const PRESETS = {
   spectre: () => ({ hp: 110, team: 'undead', equip: {}, skill: 0.35, windup: 0.75, aggr: 0.9 }),
   wraith: () => ({ hp: 170, team: 'undead', equip: { main: 'greatsword' }, skill: 0.55, windup: 0.6, aggr: 1.4 }),
   abomination: () => ({ hp: 420, team: 'undead', equip: { legs: 'trousers_dark' }, skill: 0.1, windup: 0.95, aggr: 1.1 }),
-  merc: () => ({ hp: 200, team: 'merc', equip: pick([{ main: 'greatsword', chest: 'plate', head: 'helm_iron', legs: 'greaves', feet: 'sabatons', hands: 'gauntlets', back: 'cape_red' }, { main: 'longbow', chest: 'chainmail', head: 'helm_kettle', legs: 'trousers_dark', feet: 'boots', back: 'quiver' }, { main: 'spear', chest: 'chainmail', head: 'helm_iron', legs: 'greaves', feet: 'boots', back: 'cape_red' }, { main: 'axe', off: null, chest: 'plate', head: 'helm_kettle', legs: 'greaves', feet: 'sabatons' }]), skill: 0.85, windup: 0.5, aggr: 1.2 }),
+  merc: () => ({ hp: 200, team: 'merc', equip: pick([{ main: 'greatsword', chest: 'plate', head: 'helm_iron', legs: 'greaves', feet: 'sabatons', hands: 'gauntlets', back: 'cape_red' }, { main: 'longbow', chest: 'chainmail', head: 'helm_kettle', legs: 'trousers_dark', feet: 'boots', quiver: 'quiver' }, { main: 'spear', chest: 'chainmail', head: 'helm_iron', legs: 'greaves', feet: 'boots', back: 'cape_red' }, { main: 'axe', off: null, chest: 'plate', head: 'helm_kettle', legs: 'greaves', feet: 'sabatons' }]), skill: 0.85, windup: 0.5, aggr: 1.2 }),
   // the wilds' own folk, by biome (see BIOME_FOES)
   goblin_cutter: () => ({ hp: 42, team: 'bandit', race: 'goblin', name: 'Goblin Cutter', equip: { main: pick(['stone_knife', 'club', 'dagger']), chest: pick(['jerkin', null]), legs: 'fiber_pants' }, skill: 0.25, windup: 0.72, aggr: 1.6 }),
-  poacher: () => ({ hp: 55, team: 'bandit', name: 'Poacher', equip: { main: 'shortbow', chest: 'jerkin', head: 'hood', legs: 'trousers_dark', back: 'quiver' }, skill: 0.35 }),
+  poacher: () => ({ hp: 55, team: 'bandit', name: 'Poacher', equip: { main: 'shortbow', chest: 'jerkin', head: 'hood', legs: 'trousers_dark', quiver: 'quiver' }, skill: 0.35 }),
   brigand: () => ({ hp: 85, team: 'bandit', name: 'Brigand', equip: { main: pick(['dagger', 'sword', 'axe']), chest: 'jerkin', head: 'hood', legs: 'pants_leather', feet: 'boots', back: 'cape_red' }, skill: 0.5, windup: 0.62, aggr: 1.4 }),
   mire_spear: () => ({ hp: 90, team: 'bandit', race: 'frogfolk', name: 'Mire Spearman', equip: { main: pick(['wood_spear', 'spear']), legs: 'fiber_pants' }, skill: 0.5, windup: 0.6, aggr: 1.3 }),
   bog_shaman: () => ({ hp: 70, team: 'bandit', race: 'frogfolk', name: 'Bog Shaman', equip: { main: pick(['wand_frost', 'wand_storm']), chest: 'robe' }, skill: 0.5 }),
-  lizard_skirmisher: () => ({ hp: 95, team: 'bandit', race: 'reptilian', name: 'Lizardfolk Skirmisher', equip: { main: pick(['shortbow', 'crossbow', 'spear']), chest: 'jerkin', back: 'quiver' }, skill: 0.55 }),
+  lizard_skirmisher: () => ({ hp: 95, team: 'bandit', race: 'reptilian', name: 'Lizardfolk Skirmisher', equip: { main: pick(['shortbow', 'crossbow', 'spear']), chest: 'jerkin', quiver: 'quiver' }, skill: 0.55 }),
   trog_brute: () => ({ hp: 170, team: 'bandit', race: 'troglodyte', name: 'Troglodyte Brute', equip: { main: pick(['club', 'warhammer', 'mace']), legs: 'pants_leather' }, skill: 0.4, windup: 0.75, aggr: 1.2 }),
   rime_raider: () => ({ hp: 140, team: 'bandit', race: 'dwarf', name: 'Rime Raider', equip: { main: pick(['axe', 'iron_axe', 'warhammer']), chest: 'chainmail', head: 'helm_kettle', legs: 'greaves', feet: 'boots', back: 'cape_wolf' }, skill: 0.65, windup: 0.58 }),
   orc_marauder: () => ({ hp: 150, team: 'bandit', race: 'orc', name: 'Orc Marauder', equip: { main: pick(['axe', 'spear', 'execaxe', 'mace']), chest: pick(['jerkin', 'chainmail']), legs: 'pants_leather', feet: 'boots' }, skill: 0.55, windup: 0.6, aggr: 1.5 }),
@@ -288,7 +288,7 @@ function start(opts = {}) {
       this.id = newId(); this.kind = o.kind; this.name = o.name; this.team = o.team || 'player';
       this.x = o.x; this.z = o.z; this.vx = 0; this.vz = 0; this.dx = 0; this.dz = 0; this.yaw = o.yaw || 0; this.faceYaw = this.yaw;
       this.maxHp = o.hp || 100; this.hp = this.maxHp; this.state = 'active'; this.stateT = 0; this.missing = new Set(); this.bleed = 0; this.burnT = 0;
-      this.eqx = {}; this.inv = new Array(INV_SIZE).fill(null); this.equip = { head: null, chest: null, legs: null, feet: null, hands: null, back: null, main: null, off: null, chest2: null, legs2: null, ring2: null, neck: null };
+      this.eqx = {}; this.inv = new Array(INV_SIZE).fill(null); this.equip = { head: null, chest: null, legs: null, feet: null, hands: null, back: null, main: null, off: null, chest2: null, legs2: null, ring2: null, neck: null, quiver: null };
       Object.assign(this.equip, o.equip || {});
       this.carry = null; this.app = o.app || { skin: pick(SKINS), hair: pick(HAIRS), hairStyle: Math.floor(Math.random() * 3), beard: Math.random() < 0.3 };
       this.flagT = 0; this.c = { st: 'idle', t: 0, dur: 0, dir: 'right', bdir: 'left', bt: 0, resolved: false, held: false, charge: 0, power: 1 };
@@ -1470,8 +1470,12 @@ function start(opts = {}) {
   function stepBagLogs() { for (const c of W.chars.values()) { if (!c.client || !c.alive || !c.inv) continue; let moved = 0; for (let i = 0; i < c.inv.length; i++) { const s = c.inv[i]; if (!s || !(s.id === 'log' || /^log_/.test(s.id))) continue; const wd = s.id === 'log' ? 'oak' : s.id.slice(4); for (let k = 0; k < Math.min(s.n, 12); k++) { const p = frontPos(c, 0.9 + k * 0.15); spawnItem('log', p.x + rand(-0.3, 0.3), 0.4, p.z + rand(-0.3, 0.3), 0, 0, 0, undefined, true, false, S.WOODS[wd] ? wd : 'oak'); } moved += s.n; c.inv[i] = null; }
     if (moved) { c.youDirty = true; c.msg(`Logs can't go in your bags, so ${moved > 1 ? 'they were' : 'it was'} set down on the ground. Pick logs up with E to carry them.`, 'info'); } } }
   /* a quiver's places (past the first INV_SIZE while one is worn) take arrows and bolts only */
-  const slotOk = (c, i, id) => i < INV_SIZE || c.equip.back !== 'quiver' || S.quiverOk(id);
-  function quiverFix(c) { for (let i = INV_SIZE; i < c.inv.length; i++) { const q = c.inv[i]; if (!q || S.quiverOk(q.id)) continue; const f = c.inv.findIndex((v, k) => !v && k < INV_SIZE); c.inv[i] = null; if (f >= 0) c.inv[f] = q; else { const p = frontPos(c); dropObj(q, p.x, 1, p.z, 0, 1, 0); c.msg('The quiver only holds arrows and bolts. Your bags are full, so that fell at your feet.', 'info', 'quiver'); } } }
+  const QN = S.QUIVER_SLOTS, quivAt = c => c.equip.quiver ? c.inv.length - QN : Infinity;   // where the quiver's places start: they are always the last ones
+  const slotOk = (c, i, id) => i < quivAt(c) || S.quiverOk(id);
+  function quiverFix(c) { const q0 = quivAt(c); for (let i = q0; i < c.inv.length; i++) { const q = c.inv[i]; if (!q || S.quiverOk(q.id)) continue; const f = c.inv.findIndex((v, k) => !v && k < q0); c.inv[i] = null; if (f >= 0) c.inv[f] = q; else { const p = frontPos(c); dropObj(q, p.x, 1, p.z, 0, 1, 0); c.msg('The quiver only holds arrows and bolts. Your bags are full, so that fell at your feet.', 'info', 'quiver'); } } }
+  /* a quiver comes off with its arrows inside it and its rune on it, and brings them back when it goes on */
+  function quiverOff(c) { const q0 = c.inv.length - QN, inside = c.inv.slice(q0).filter(Boolean); c.inv.length = q0; const it = Object.assign({ id: c.equip.quiver, n: 1 }, (c.eqx && c.eqx.quiver) || {}, inside.length ? { inv: inside } : {}); c.equip.quiver = null; if (c.eqx) delete c.eqx.quiver; c.youDirty = true; return it; }
+  function quiverOn(c, s) { setEq(c, 'quiver', s); const q0 = c.inv.length; for (let k = 0; k < QN; k++) c.inv.push(null); const over = []; (s.inv || []).forEach((q, k) => { if (k < QN && S.quiverOk(q.id)) c.inv[q0 + k] = q; else over.push(q); }); c.youDirty = true; return over; }
   function invAdd(c, id, n = 1) {
     const d = ITEMS[id]; if (!d) return n; const max = d.stack || 1;
     for (const s of c.inv) if (s && s.id === id && s.n < max && n > 0) { const k = Math.min(n, max - s.n); s.n += k; n -= k; }
@@ -1496,13 +1500,13 @@ function start(opts = {}) {
   function dropObj(s, x, y, z, vx, vy, vz) { const it = spawnItem(s.id, x, y, z, vx, vy, vz); const ex = extraOf(s); if (it && ex) { it.ex = ex; it.exp = W.clock + 1800; W.events = W.events.filter(e => !(e.k === 'item' && e.i.id === it.id)); ev({ k: 'item', i: itemOut(it) }); } return it; }
   /* take the worn pack off: what was in its places goes with it. A full pack found inside it is handed back separately (packs do not nest). */
   function packOff(c) {
-    const id = c.equip.back; if (!isPack(id)) return null; const inside = [], loose = []; for (let i = INV_SIZE; i < c.inv.length; i++) { const q = c.inv[i]; if (!q) continue; (q.inv && q.inv.length ? loose : inside).push(q); }
-    c.inv.length = Math.min(c.inv.length, INV_SIZE); while (c.inv.length < INV_SIZE) c.inv.push(null); c.equip.back = null; c.youDirty = true;
+    const id = c.equip.back; if (!isPack(id)) return null; const P = Math.max(0, Math.min(S.PACKS[id], c.inv.length - INV_SIZE - (c.equip.quiver ? QN : 0))); const inside = [], loose = []; for (let i = INV_SIZE; i < INV_SIZE + P; i++) { const q = c.inv[i]; if (!q) continue; (q.inv && q.inv.length ? loose : inside).push(q); }
+    c.inv.splice(INV_SIZE, P); while (c.inv.length < INV_SIZE) c.inv.push(null); c.equip.back = null; c.youDirty = true;   // the pack's places sit between your own and the quiver's
     const en = c.eqx && c.eqx.back && c.eqx.back.en; if (c.eqx) delete c.eqx.back; if (en) recalc(c);   // a runed quiver keeps its rune when it comes off
     return { item: Object.assign({ id, n: 1, inv: inside }, en ? { en } : {}), loose };
   }
   function packOn(c, s) {
-    c.equip.back = s.id; if (s.en) { if (!c.eqx) c.eqx = {}; c.eqx.back = { en: s.en }; recalc(c); } const n = S.invSizeOf(c.equip); while (c.inv.length < n) c.inv.push(null); const over = [];
+    c.equip.back = s.id; if (s.en) { if (!c.eqx) c.eqx = {}; c.eqx.back = { en: s.en }; recalc(c); } const P = S.PACKS[s.id] || 0; c.inv.splice(INV_SIZE, 0, ...new Array(P).fill(null)); const n = INV_SIZE + P; const over = [];
     for (const q of s.inv || []) { let k = -1; for (let i = INV_SIZE; i < n; i++) if (!c.inv[i]) { k = i; break; } if (k < 0) over.push(q); else c.inv[k] = q; }
     c.youDirty = true; return over;
   }
@@ -2196,6 +2200,7 @@ function start(opts = {}) {
       if (prev) { if (idx < Math.min(INV_SIZE, c.inv.length) && !c.inv[idx]) c.inv[idx] = prev; else loose.push(prev); }
       settle(c, loose); c.c.st = 'idle'; lookChanged(c); recalc(c); return;
     }
+    if (d.slot === 'quiver') { c.inv[idx] = null; const prev = c.equip.quiver ? quiverOff(c) : null; const over = quiverOn(c, s); if (prev) { if (!c.inv[idx]) c.inv[idx] = prev; else over.push(prev); } settle(c, over); c.c.st = 'idle'; lookChanged(c); recalc(c); return; }
     let slot = d.slot; if (want === 'off' && S.offhandable(s.id)) { if (c.equip.main && WEAPONS[c.equip.main] && (WEAPONS[c.equip.main].twoH || WEAPONS[c.equip.main].ranged)) return c.msg('Your main hand weapon needs both hands.', 'info', 'offh'); slot = 'off'; } else if (S.DOUBLE_SLOTS[want] === d.slot && S.slotOpen(c.race, want)) slot = want; else if (!want && c.equip[d.slot]) { const two = Object.keys(S.DOUBLE_SLOTS).find(k => S.DOUBLE_SLOTS[k] === d.slot && S.slotOpen(c.race, k)); if (two && !c.equip[two]) slot = two; }
     const prev = takeEq(c, slot); setEq(c, slot, s); s.n--; if (!s.n) c.inv[idx] = null;
     if (prev) { if (!c.inv[idx]) c.inv[idx] = prev; else settle(c, [prev]); }
@@ -2231,6 +2236,7 @@ function start(opts = {}) {
       if (m.slot === 'back' && isPack(id)) {   // the pack comes off with everything in it, into a free place among your first places
         let k = Number.isInteger(m.idx) && m.idx >= 0 && m.idx < INV_SIZE && !c.inv[m.idx] ? m.idx : c.inv.findIndex((v, i) => !v && i < INV_SIZE); if (k < 0) return c.msg('Free a place in your main inventory to hold the pack, or drop it.', 'info', 'pack');
         const o = packOff(c); c.inv[k] = o.item; settle(c, o.loose); c.c.st = 'idle'; lookChanged(c); return; }
+      if (m.slot === 'quiver') { const q0 = c.inv.length - QN, lim = Math.min(INV_SIZE, q0); const k = Number.isInteger(m.idx) && m.idx >= 0 && m.idx < lim && !c.inv[m.idx] ? m.idx : c.inv.findIndex((v, i) => !v && i < lim); if (k < 0) return c.msg('Free a place in your main inventory to hold the quiver, or drop it.', 'info', 'pack'); c.inv[k] = quiverOff(c); c.c.st = 'idle'; lookChanged(c); recalc(c); return; }
       const whole = Object.assign({ id, n: 1 }, (c.eqx && c.eqx[m.slot]) || {});
       if (Number.isInteger(m.idx) && m.idx >= 0 && m.idx < c.inv.length && !c.inv[m.idx]) { c.inv[m.idx] = whole; ok = true; } else ok = invPut(c, whole) === 0;
       if (ok) { c.equip[m.slot] = null; if (c.eqx) delete c.eqx[m.slot]; c.c.st = 'idle'; lookChanged(c); recalc(c); } else c.msg('Inventory full.', 'info');
@@ -2243,6 +2249,7 @@ function start(opts = {}) {
     } else if (m.op === 'drop') {
       const p = frontPos(c);
       if (m.slot === 'back' && isPack(c.equip.back)) { const o = packOff(c); dropObj(o.item, p.x, 1.1, p.z, Math.sin(c.yaw) * 1.5, 1.5, Math.cos(c.yaw) * 1.5); settle(c, o.loose); lookChanged(c); }
+      else if (m.slot === 'quiver' && c.equip.quiver) { dropObj(quiverOff(c), p.x, 1.1, p.z, Math.sin(c.yaw) * 1.5, 1.5, Math.cos(c.yaw) * 1.5); lookChanged(c); recalc(c); }
       else if (m.slot && c.equip[m.slot]) { dropObj(takeEq(c, m.slot), p.x, 1.1, p.z, Math.sin(c.yaw) * 1.5, 1.5, Math.cos(c.yaw) * 1.5); lookChanged(c); recalc(c); }
       else if (Number.isInteger(m.idx) && held(c.inv[m.idx])) { const s = c.inv[m.idx]; c.inv[m.idx] = null; dropObj(s, p.x, 1.1, p.z, Math.sin(c.yaw) * 1.5, 1.5, Math.cos(c.yaw) * 1.5); c.youDirty = true; }
       else if (Number.isInteger(m.idx) && c.inv[m.idx]) { const s = c.inv[m.idx]; const n = m.all ? s.n : 1; for (let i = 0; i < n; i++) spawnItem(s.id, p.x + rand(-0.2, 0.2), 1.1, p.z + rand(-0.2, 0.2), Math.sin(c.yaw) * 1.5 + rand(-0.4, 0.4), 1.5, Math.cos(c.yaw) * 1.5 + rand(-0.4, 0.4)); s.n -= n; if (s.n <= 0) c.inv[m.idx] = null; c.youDirty = true; }
@@ -4966,6 +4973,7 @@ function start(opts = {}) {
     else if (!prof && W.beds[cl.name]) { const b = W.structs.get(W.beds[cl.name]); if (b && b.built && b.type === 'bed') { p = { x: b.x, z: b.z, y: (b.y || 0) + BUILDS.bed.h }; } else delete W.beds[cl.name]; }   // you wake standing on your bed
     const c = new Char({ kind: 'player', name: cl.name, team: 'player', x: p.x, z: p.z, hp: 130, app: cl.app }); if (p.y != null) { c.y = c.gy = p.y; c.onGround = true; }
     if (prof && prof.equip && prof.equip.pack !== undefined) { const pk = prof.equip.pack; delete prof.equip.pack; if (pk) { const cape = prof.equip.back; prof.equip.back = pk; if (cape) { const k = prof.inv.findIndex(v => !v); if (k >= 0) prof.inv[k] = { id: cape, n: 1 }; else prof.inv.push({ id: cape, n: 1 }); } } }   // packs used to have a slot of their own: now they are worn on the back (a cape that was there goes into the inventory)
+    if (prof && prof.equip && prof.equip.back === 'quiver') { prof.equip.back = null; prof.equip.quiver = 'quiver'; if (prof.eqx && prof.eqx.back) { prof.eqx.quiver = prof.eqx.back; delete prof.eqx.back; } }   // quivers used to be worn on the back
     if (prof) { const pn = Math.max(S.invSizeOf(prof.equip), prof.equip && prof.equip.back && S.PACKS[prof.equip.back] ? 0 : 0); c.inv = prof.inv.slice(0, pn); while (c.inv.length < pn) c.inv.push(null); Object.assign(c.equip, prof.equip); c.eqx = prof.eqx || {}; c.carry = prof.carry && prof.carry.type === 'log' ? prof.carry : null; if (prof.carry && prof.carry.type === 'branch') invAdd(c, 'branch', prof.carry.n); c.hp = Math.max(30, prof.hp || 130); if (prof.fed != null) c.fed = prof.fed; }
     c.prog = pg; c.race = pg.race; c.app = Object.assign({}, c.app, { race: pg.race }); c.fx = []; c.acd = {};
     if (prof && prof.blood) c.blood = Math.min(BLOOD_MAX, prof.blood);   // a vampire's Blood stacks last until death, not until logout
@@ -5448,7 +5456,7 @@ function start(opts = {}) {
       const [fr, lr] = fishSnap(vx, vz), cr = critters.size ? critSnap(vx, vz) : [];
       const msg = { t: 's', wt: Date.now() % 100000000, tm: r2(W.clock), c: rows, ack: me ? me.inp.seq : 0, sta: me ? Math.round(me.sta) : 0, mana: me ? Math.round(me.mana) : 0, band: me && me.band ? r2(me.band.t * (1 + ((me.mods && me.mods.band) || 0)) / BANDAGE.dur) : 0 }; if (its.length) msg.i = its; if (fr.length) msg.f = fr; if (cr.length) msg.cr = cr; if (lr.length) msg.ln = lr; if (events.length) msg.ev = events;
       msg.q = ++cl.sq; { const str = JSON.stringify(msg); if (cl.ws.readyState === 1) cl.ws.send(str); if (cl.ws2 && cl.ws2.readyState === 1 && cl.ws2.bufferedAmount < 262144) cl.ws2.send(str); }
-      if (me && me.youDirty) { if (me.equip.back === 'quiver') quiverFix(me); send(cl, youOut(me)); }
+      if (me && me.youDirty) { if (me.equip.quiver) quiverFix(me); send(cl, youOut(me)); }
     }
     for (const c of W.chars.values()) c.youDirty = false;
   }

@@ -508,7 +508,7 @@ defItem('cape_red', { name: 'Red Cape', slot: 'back', cat: 'Cape', armor: {}, ca
 defItem('cape_blue', { name: 'Blue Cape', slot: 'back', cat: 'Cape', armor: {}, cape: { c: 0x1d4a9a, len: 0.85 } });
 defItem('cloak_dark', { name: 'Traveler Cloak', slot: 'back', cat: 'Cloak', armor: { torso: 0.03 }, cape: { c: 0x2a2a30, len: 1.05 } });
 defItem('cape_royal', { name: 'Royal Cape', slot: 'back', cat: 'Cape', armor: {}, cape: { c: 0x5a1a7a, len: 1.1 } });
-defItem('quiver', { name: 'Quiver', slot: 'back', cat: 'Accessory', desc: 'Worn on the back. Adds four places to your bags that hold only arrows and bolts. An enchantment rune on it (at an anvil) gives an archer\'s power: faster draws, free shots, flaming or freezing arrows, or a second arrow.', armor: {}, vis: { adds: [
+defItem('quiver', { name: 'Quiver', slot: 'quiver', cat: 'Accessory', desc: 'Worn in its own quiver slot, alongside a cape or pack. Adds four places to your bags that hold only arrows and bolts. An enchantment rune on it (at an anvil) gives an archer\'s power: faster draws, free shots, flaming or freezing arrows, or a second arrow.', armor: {}, vis: { adds: [
   { seg: 'torso', s: 'cyl', d: [0.05, 0.045, 0.42, 8], p: [0.07, 0.36, -0.15], r: [0, 0, 0.45], c: LEATHER },
   { seg: 'torso', s: 'box', d: [0.07, 0.05, 0.07], p: [0.17, 0.56, -0.15], r: [0, 0, 0.45], c: 0xe8e0d0 }] } });
 
@@ -712,7 +712,7 @@ defItem('tricorne', { name: "Captain's Tricorne", slot: 'head', cat: 'Hat', armo
 defItem('pirate_coat', { name: 'Pirate Coat', slot: 'chest', cat: 'Coat', armor: { torso: 0.1, arms: 0.06 }, desc: 'A long red coat with brass buttons.', vis: { paint: { waist: 0x7a1818, chest: 0x8a1c1c, uArm: 0x7a1818, fArm: 0x6a1414 }, adds: [BELT, { seg: 'torso', s: 'box', d: [0.03, 0.3, 0.01], p: [0.05, 0.33, 0.11], c: 0xc8a040 }, { seg: 'torso', s: 'box', d: [0.03, 0.3, 0.01], p: [-0.05, 0.33, 0.11], c: 0xc8a040 }] } });
 defItem('straw_hat', { name: 'Straw Hat', slot: 'head', cat: 'Clothing', armor: { head: 0.02 }, vis: { adds: [{ seg: 'head', s: 'cyl', d: [0.215, 0.215, 0.014, 16], p: [0, 0.265, 0], c: 0xd8c078 }, { seg: 'head', s: 'cone', d: [0.12, 0.11, 10], p: [0, 0.32, 0], c: 0xcfb56a }, { seg: 'head', s: 'cyl', d: [0.112, 0.112, 0.025, 12, true], p: [0, 0.282, 0], c: 0x7a3a2a }] } });
 for (const [tid, td] of Object.entries(window.SHARED ? window.SHARED.ITEMS : {})) if (tid.startsWith('tunic_')) defItem(tid, { name: 'Tunic', slot: 'chest', cat: 'Clothing', armor: { torso: 0.02 }, vis: { paint: { waist: td.color, chest: td.color, uArm: td.color }, adds: [BELT] } });
-const SLOT_ORDER = ['legs', 'chest', 'feet', 'hands', 'head', 'back'];
+const SLOT_ORDER = ['legs', 'chest', 'feet', 'hands', 'head', 'back', 'quiver'];
 
 /* ================= MODELS ================= */
 const PART_SEGS = { hips: ['torso'], waist: ['torso'], chest: ['torso'], neck: ['head'], head: ['head'], hair: ['head'], uArm: ['uArmL', 'uArmR'], fArm: ['fArmL', 'fArmR'], hand: ['fArmL', 'fArmR'], thigh: ['thighL', 'thighR'], shin: ['shinL', 'shinR'], foot: ['footL', 'footR'] };

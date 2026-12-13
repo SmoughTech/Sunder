@@ -706,7 +706,9 @@ function start(opts = {}) {
     const f = Math.min(1, c.drawT / (w.draw / (1 + ((ringOf(c) || NO_RING).draw || 0) + ((c.mods && c.mods.draw) || 0)))); c.drawT = 0; if (f < S.BOW.minDraw || c.state !== 'active') return;
     if (c.client && c.sta < (w.sta || 4)) return c.msg('You are too winded to loose an arrow.', 'info', 'bowsta');
     const am = bestAmmo(c, 'bow'); if (!am) return; if (am.id && !saveAmmo(c)) { invTake(c, am.id, 1); c.youDirty = true; }
-    c.nockT = c.nockTot = (w.nock || 1) / (1 + ((c.mods && c.mods.draw) || 0)); c.youDirty = true; const pw = 0.35 + 0.65 * f; c._fireAmmo = am.A.fire; fireProj(c, 'arrow', w.vel * pw, w.dmg * am.A.dmg * Math.pow(f, S.BOW.curve), am.A.spread * (1 + (1 - f) * 1.5)).ammo = am.id; c.spend(w.sta || 4); ev({ k: 'shoot', id: c.id });
+    c.nockT = c.nockTot = (w.nock || 1) / (1 + ((c.mods && c.mods.draw) || 0)); c.youDirty = true; const pw = 0.35 + 0.65 * f; const QM = c.mods || {}, shot = off => { c._fireAmmo = am.A.fire || (QM.qfire && Math.random() < QM.qfire ? 1 : 0); const ax = c.aimX, az = c.aimZ, ai = c.aimId; if (off) { const d = Math.max(4, Math.hypot(ax - c.x, az - c.z)), b = Math.atan2(ax - c.x, az - c.z) + off; c.aimX = c.x + Math.sin(b) * d; c.aimZ = c.z + Math.cos(b) * d; c.aimId = 0; } const p = fireProj(c, 'arrow', w.vel * pw, w.dmg * am.A.dmg * Math.pow(f, S.BOW.curve), am.A.spread * (1 + (1 - f) * 1.5)); p.ammo = am.id; if (QM.qfrost && Math.random() < QM.qfrost) p.frost = 1; c.aimX = ax; c.aimZ = az; c.aimId = ai; };
+    shot(0); if (QM.qvolley && Math.random() < QM.qvolley) shot(Math.random() < 0.5 ? 0.09 : -0.09);   // a runed quiver: flame, frost, and the second arrow of a volley
+    c.spend(w.sta || 4); ev({ k: 'shoot', id: c.id });
   }
   function tryCast(c) {
     const w = c.w; if (!w.ranged || w.ranged !== 'wand' || c.cd > 0 || c.state !== 'active' || c.frozenT > 0 || c.sta < 3 || c.climb || c.roll || (c.client && !c.armed)) return;
@@ -1279,7 +1281,7 @@ function start(opts = {}) {
     if (p.type === 'arrow' || p.type === 'bolt' || p.type === 'ball') {
       if (c.state === 'active' && c.hasShield() && p.type !== 'ball') { const dot = -(dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw)); if (dot > 0.3 && (c.c.st === 'block' || Math.random() < 0.45)) { ev({ k: 'phit', id: p.id, t: c.id, shield: 1 }); return; } }
       const seg = segFromHeight(c, q); ev({ k: 'phit', id: p.id, t: c.id, seg, x: r2(q.x), y: r2(q.y), z: r2(q.z) });
-      if (p.fire && c.alive) c.burnT = Math.max(c.burnT || 0, 3.5);
+      if (p.fire && c.alive) c.burnT = Math.max(c.burnT || 0, 3.5); if (p.frost && c.alive) { c.slowUntil = W.clock + 3; c.slowK = 0.35; }
       hurt(c, p.owner, { src: p.type === 'ball' ? 'gun' : 'ranged', dmg: p.dmg, kind: 'pierce', dism: p.type === 'ball' ? 0.6 : p.type === 'bolt' ? 0.35 : 0.2, knock: p.type === 'ball' ? 7 : p.type === 'bolt' ? 5 : 3, dx, dz, seg });
       if (p.type !== 'ball' && c.kind === 'player' && c.alive) { (c.arrows = c.arrows || []).push({ pid: p.id, ammo: p.ammo || null, seg }); if (c.arrows.length > 12) c.arrows.shift(); c.youDirty = true; c.msg(`${p.type === 'bolt' ? 'A bolt' : 'An arrow'} is stuck in you. Press P to pull it out.`, 'bad', 'arrowin'); }
       else if (p.ammo && S.AMMO[p.ammo].keep && Math.random() < S.AMMO[p.ammo].keep * 0.6) spawnItem(p.ammo, c.x + rand(-0.4, 0.4), 0.3, c.z + rand(-0.4, 0.4), rand(-0.5, 0.5), 1, rand(-0.5, 0.5));
@@ -1467,10 +1469,13 @@ function start(opts = {}) {
   /* logs are carried, never kept in bags: any that got into an inventory (old debug spawns) are set down on the ground as real logs */
   function stepBagLogs() { for (const c of W.chars.values()) { if (!c.client || !c.alive || !c.inv) continue; let moved = 0; for (let i = 0; i < c.inv.length; i++) { const s = c.inv[i]; if (!s || !(s.id === 'log' || /^log_/.test(s.id))) continue; const wd = s.id === 'log' ? 'oak' : s.id.slice(4); for (let k = 0; k < Math.min(s.n, 12); k++) { const p = frontPos(c, 0.9 + k * 0.15); spawnItem('log', p.x + rand(-0.3, 0.3), 0.4, p.z + rand(-0.3, 0.3), 0, 0, 0, undefined, true, false, S.WOODS[wd] ? wd : 'oak'); } moved += s.n; c.inv[i] = null; }
     if (moved) { c.youDirty = true; c.msg(`Logs can't go in your bags, so ${moved > 1 ? 'they were' : 'it was'} set down on the ground. Pick logs up with E to carry them.`, 'info'); } } }
+  /* a quiver's places (past the first INV_SIZE while one is worn) take arrows and bolts only */
+  const slotOk = (c, i, id) => i < INV_SIZE || c.equip.back !== 'quiver' || S.quiverOk(id);
+  function quiverFix(c) { for (let i = INV_SIZE; i < c.inv.length; i++) { const q = c.inv[i]; if (!q || S.quiverOk(q.id)) continue; const f = c.inv.findIndex((v, k) => !v && k < INV_SIZE); c.inv[i] = null; if (f >= 0) c.inv[f] = q; else { const p = frontPos(c); dropObj(q, p.x, 1, p.z, 0, 1, 0); c.msg('The quiver only holds arrows and bolts. Your bags are full, so that fell at your feet.', 'info', 'quiver'); } } }
   function invAdd(c, id, n = 1) {
     const d = ITEMS[id]; if (!d) return n; const max = d.stack || 1;
     for (const s of c.inv) if (s && s.id === id && s.n < max && n > 0) { const k = Math.min(n, max - s.n); s.n += k; n -= k; }
-    for (let i = 0; i < c.inv.length && n > 0; i++) if (!c.inv[i]) { const k = Math.min(n, max); c.inv[i] = { id, n: k }; n -= k; }
+    for (let i = 0; i < c.inv.length && n > 0; i++) if (!c.inv[i] && slotOk(c, i, id)) { const k = Math.min(n, max); c.inv[i] = { id, n: k }; n -= k; }
     c.youDirty = true; return n;
   }
   function invCount(c, id) { const L = S.CATS[id]; let n = 0; for (const s of c.inv) if (s && !held(s) && (s.id === id || (L && L.includes(s.id)))) n += s.n; return n; }
@@ -1481,7 +1486,7 @@ function start(opts = {}) {
   /* put a whole item (with whatever it carries) into someone's inventory: plain things stack as always; the rest take a free place, a full pack never inside another pack. Returns how many did not fit. */
   function invPut(c, s) {
     if (!held(s)) return invAdd(c, s.id, s.n);
-    const lim = s.inv && s.inv.length ? Math.min(INV_SIZE, c.inv.length) : c.inv.length; for (let i = 0; i < lim; i++) if (!c.inv[i]) { c.inv[i] = Object.assign({}, s); c.youDirty = true; return 0; }
+    const lim = s.inv && s.inv.length ? Math.min(INV_SIZE, c.inv.length) : c.inv.length; for (let i = 0; i < lim; i++) if (!c.inv[i] && slotOk(c, i, s.id)) { c.inv[i] = Object.assign({}, s); c.youDirty = true; return 0; }
     return s.n;
   }
   /* what is worn or held, as a whole item (with its enchantment): take it out of its slot, or put one in */
@@ -1493,10 +1498,11 @@ function start(opts = {}) {
   function packOff(c) {
     const id = c.equip.back; if (!isPack(id)) return null; const inside = [], loose = []; for (let i = INV_SIZE; i < c.inv.length; i++) { const q = c.inv[i]; if (!q) continue; (q.inv && q.inv.length ? loose : inside).push(q); }
     c.inv.length = Math.min(c.inv.length, INV_SIZE); while (c.inv.length < INV_SIZE) c.inv.push(null); c.equip.back = null; c.youDirty = true;
-    return { item: { id, n: 1, inv: inside }, loose };
+    const en = c.eqx && c.eqx.back && c.eqx.back.en; if (c.eqx) delete c.eqx.back; if (en) recalc(c);   // a runed quiver keeps its rune when it comes off
+    return { item: Object.assign({ id, n: 1, inv: inside }, en ? { en } : {}), loose };
   }
   function packOn(c, s) {
-    c.equip.back = s.id; const n = S.invSizeOf(c.equip); while (c.inv.length < n) c.inv.push(null); const over = [];
+    c.equip.back = s.id; if (s.en) { if (!c.eqx) c.eqx = {}; c.eqx.back = { en: s.en }; recalc(c); } const n = S.invSizeOf(c.equip); while (c.inv.length < n) c.inv.push(null); const over = [];
     for (const q of s.inv || []) { let k = -1; for (let i = INV_SIZE; i < n; i++) if (!c.inv[i]) { k = i; break; } if (k < 0) over.push(q); else c.inv[k] = q; }
     c.youDirty = true; return over;
   }
@@ -2201,7 +2207,7 @@ function start(opts = {}) {
   function enhance(c, from, to, slot) {
     const st = c.inv[from]; if (!st || !S.enchKind(st.id)) return; const tgtId = slot ? c.equip[slot] : c.inv[to] && c.inv[to].id; if (!tgtId || !S.enchFits(st.id, tgtId)) return c.msg(S.enchKind(st.id) === 'whetstone' ? 'A whetstone goes on a weapon.' : 'An enchantment rune goes on a piece of armour or a cape.', 'info', 'ench');
     if (!stationNear(c, 'anvil')) return c.msg('You need an anvil for that. Stand at one and drag it onto the item again.', 'info', 'ench');
-    const en = S.enchRoll(st.id); st.n--; if (!st.n) c.inv[from] = null;
+    const en = S.enchRoll(st.id, null, tgtId); st.n--; if (!st.n) c.inv[from] = null;
     if (slot) { if (!c.eqx) c.eqx = {}; c.eqx[slot] = { en }; }
     else { const t = c.inv[to]; if (t.n > 1) { t.n--; const one = { id: t.id, n: 1, en }; if (invPut(c, one)) { const p = frontPos(c); dropObj(one, p.x, 1, p.z, 0, 1, 0); } } else t.en = en; }
     c.youDirty = true; recalc(c); ev({ k: 'ench', id: c.id, x: r2(c.x), z: r2(c.z), t: en.t }); c.msg(`${S.enchName(tgtId, en)}: ${en.desc}.`, 'good', 'ench');
@@ -2230,6 +2236,7 @@ function start(opts = {}) {
       if (ok) { c.equip[m.slot] = null; if (c.eqx) delete c.eqx[m.slot]; c.c.st = 'idle'; lookChanged(c); recalc(c); } else c.msg('Inventory full.', 'info');
     } else if (m.op === 'move' && Number.isInteger(m.from) && Number.isInteger(m.to) && m.from >= 0 && m.to >= 0 && m.from < c.inv.length && m.to < c.inv.length) {
       const a = c.inv[m.from], b = c.inv[m.to];
+      if ((a && !slotOk(c, m.to, a.id)) || (b && !slotOk(c, m.from, b.id))) return c.msg('The quiver only holds arrows and bolts.', 'info', 'quiver');
       if (a && b && a.id === b.id && ITEMS[a.id].stack > 1) { const k = Math.min(a.n, ITEMS[a.id].stack - b.n); b.n += k; a.n -= k; if (!a.n) c.inv[m.from] = null; }
       else { c.inv[m.from] = b; c.inv[m.to] = a; }
       c.youDirty = true;
@@ -5441,7 +5448,7 @@ function start(opts = {}) {
       const [fr, lr] = fishSnap(vx, vz), cr = critters.size ? critSnap(vx, vz) : [];
       const msg = { t: 's', wt: Date.now() % 100000000, tm: r2(W.clock), c: rows, ack: me ? me.inp.seq : 0, sta: me ? Math.round(me.sta) : 0, mana: me ? Math.round(me.mana) : 0, band: me && me.band ? r2(me.band.t * (1 + ((me.mods && me.mods.band) || 0)) / BANDAGE.dur) : 0 }; if (its.length) msg.i = its; if (fr.length) msg.f = fr; if (cr.length) msg.cr = cr; if (lr.length) msg.ln = lr; if (events.length) msg.ev = events;
       msg.q = ++cl.sq; { const str = JSON.stringify(msg); if (cl.ws.readyState === 1) cl.ws.send(str); if (cl.ws2 && cl.ws2.readyState === 1 && cl.ws2.bufferedAmount < 262144) cl.ws2.send(str); }
-      if (me && me.youDirty) { send(cl, youOut(me)); }
+      if (me && me.youDirty) { if (me.equip.back === 'quiver') quiverFix(me); send(cl, youOut(me)); }
     }
     for (const c of W.chars.values()) c.youDirty = false;
   }
@@ -5488,7 +5495,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); running = false; clearTimeout(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { try { gcObs && gcObs.disconnect(); loopMon && loopMon.disable(); } catch (e) { } running = false; clearTimeout(loop); for (const cl of clients) { try { stashProfile(cl); if (cl.joined && !cl.match) saveCompanions(cl.name); } catch (e) { } } save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { tick, FORTS, fireOp, sever, startRoll, startRoll, fortOp, stepFortAddons, shopOp, useAction: typeof useAction === 'function' ? useAction : null, takeItem, knockDown, townPopulate, stepPeddler, hwTrade, vendorOp, vendorOut, makeMine, mineEnter, usePortal, dungeons, portals, dunFree, petOp, petOf, petOut, animalUse, hostileTo, tryClimb, grabLog, dropCarry, dropAction, logWoods, spawnPlayer, deathTotem, mobaBarrel, towerRuin, laneOp, mobaBots, shopOp, mobaGain, mobaSpend, mobaWave, useAbility, damageTower, die, command, mobaJoin, mobaLeave, mobaEnd, match: () => Match, storeOp, plotUse, hwPickJob, hwFind, hwMembers, hwInv, hurt, stepWildlife, sleepIn, wake, shipFurniture, wallCross, hostileTo, TOWN, castSkill, stepWardens, hwRaidStep, findPath, losClear, navBuild, NAV, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
+  return { stop, port, world: W, save, _debug: { tick, FORTS, packOn, quiverFix, invAdd, fireOp, sever, startRoll, startRoll, fortOp, stepFortAddons, shopOp, useAction: typeof useAction === 'function' ? useAction : null, takeItem, knockDown, townPopulate, stepPeddler, hwTrade, vendorOp, vendorOut, makeMine, mineEnter, usePortal, dungeons, portals, dunFree, petOp, petOf, petOut, animalUse, hostileTo, tryClimb, grabLog, dropCarry, dropAction, logWoods, spawnPlayer, deathTotem, mobaBarrel, towerRuin, laneOp, mobaBots, shopOp, mobaGain, mobaSpend, mobaWave, useAbility, damageTower, die, command, mobaJoin, mobaLeave, mobaEnd, match: () => Match, storeOp, plotUse, hwPickJob, hwFind, hwMembers, hwInv, hurt, stepWildlife, sleepIn, wake, shipFurniture, wallCross, hostileTo, TOWN, castSkill, stepWardens, hwRaidStep, findPath, losClear, navBuild, NAV, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 
 module.exports = { start, VERSION };

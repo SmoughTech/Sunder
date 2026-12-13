@@ -508,7 +508,7 @@ defItem('cape_red', { name: 'Red Cape', slot: 'back', cat: 'Cape', armor: {}, ca
 defItem('cape_blue', { name: 'Blue Cape', slot: 'back', cat: 'Cape', armor: {}, cape: { c: 0x1d4a9a, len: 0.85 } });
 defItem('cloak_dark', { name: 'Traveler Cloak', slot: 'back', cat: 'Cloak', armor: { torso: 0.03 }, cape: { c: 0x2a2a30, len: 1.05 } });
 defItem('cape_royal', { name: 'Royal Cape', slot: 'back', cat: 'Cape', armor: {}, cape: { c: 0x5a1a7a, len: 1.1 } });
-defItem('quiver', { name: 'Quiver', slot: 'back', cat: 'Accessory', armor: {}, vis: { adds: [
+defItem('quiver', { name: 'Quiver', slot: 'back', cat: 'Accessory', desc: 'Worn on the back. Adds four places to your bags that hold only arrows and bolts. An enchantment rune on it (at an anvil) gives an archer\'s power: faster draws, free shots, flaming or freezing arrows, or a second arrow.', armor: {}, vis: { adds: [
   { seg: 'torso', s: 'cyl', d: [0.05, 0.045, 0.42, 8], p: [0.07, 0.36, -0.15], r: [0, 0, 0.45], c: LEATHER },
   { seg: 'torso', s: 'box', d: [0.07, 0.05, 0.07], p: [0.17, 0.56, -0.15], r: [0, 0, 0.45], c: 0xe8e0d0 }] } });
 

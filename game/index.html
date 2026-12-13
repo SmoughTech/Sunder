@@ -93,7 +93,7 @@ body.building #prompt{bottom:178px}body.building #hotbar,body.building #abilbar,
 #armorSum{position:absolute;left:96px;right:96px;bottom:8px;display:flex;justify-content:space-between;font-size:11px;color:var(--dim)}
 #armorSum b{color:var(--ink);font-weight:600}
 #rightCol{flex:1;display:flex;flex-direction:column;gap:12px;min-width:0}
-.cell.packed{border-color:#6a5a34}#grid{display:grid;grid-template-columns:repeat(8,1fr);gap:5px}
+.cell.packed{border-color:#6a5a34}.cell.quiv{border:1px dashed #a8a8a8;background:rgba(150,150,150,.12)}#grid{display:grid;grid-template-columns:repeat(8,1fr);gap:5px}
 .cell{aspect-ratio:1;border:1px solid rgba(255,255,255,.08);background:rgba(0,0,0,.35);border-radius:3px;display:flex;align-items:center;justify-content:center;position:relative}
 .cell img{width:88%;height:88%}
 .cell:hover,.slot:hover{border-color:var(--gold)}
@@ -417,7 +417,7 @@ body.building #prompt{bottom:178px}body.building #hotbar,body.building #abilbar,
 <script src="../shared/shared.js"></script>
 <script src="sfx.js"></script>
 <script>
-var APP_VERSION = "0.99.58";
+var APP_VERSION = "0.99.59";
 'use strict';
 /* ================= CORE ================= */
 /* ---------- colour ----------
@@ -928,7 +928,7 @@ defItem('cape_red', { name: 'Red Cape', slot: 'back', cat: 'Cape', armor: {}, ca
 defItem('cape_blue', { name: 'Blue Cape', slot: 'back', cat: 'Cape', armor: {}, cape: { c: 0x1d4a9a, len: 0.85 } });
 defItem('cloak_dark', { name: 'Traveler Cloak', slot: 'back', cat: 'Cloak', armor: { torso: 0.03 }, cape: { c: 0x2a2a30, len: 1.05 } });
 defItem('cape_royal', { name: 'Royal Cape', slot: 'back', cat: 'Cape', armor: {}, cape: { c: 0x5a1a7a, len: 1.1 } });
-defItem('quiver', { name: 'Quiver', slot: 'back', cat: 'Accessory', armor: {}, vis: { adds: [
+defItem('quiver', { name: 'Quiver', slot: 'back', cat: 'Accessory', desc: 'Worn on the back. Adds four places to your bags that hold only arrows and bolts. An enchantment rune on it (at an anvil) gives an archer\'s power: faster draws, free shots, flaming or freezing arrows, or a second arrow.', armor: {}, vis: { adds: [
   { seg: 'torso', s: 'cyl', d: [0.05, 0.045, 0.42, 8], p: [0.07, 0.36, -0.15], r: [0, 0, 0.45], c: LEATHER },
   { seg: 'torso', s: 'box', d: [0.07, 0.05, 0.07], p: [0.17, 0.56, -0.15], r: [0, 0, 0.45], c: 0xe8e0d0 }] } });
 
@@ -6984,7 +6984,7 @@ const UI = {
   },
   refresh() {
     const y = Net.you; if (!y) return; if (this.storeId) setTimeout(() => this.storeId && this.renderStore(), 0);
-    { const g = $('grid'); while (g.children.length < y.inv.length) { const d = document.createElement('div'); d.className = 'cell' + (g.children.length >= INV_N ? ' packed' : ''); d.dataset.idx = g.children.length; g.appendChild(d); } while (g.children.length > Math.max(INV_N, y.inv.length)) g.lastChild.remove(); }   // a pack adds rows
+    { const g = $('grid'); while (g.children.length < y.inv.length) { const d = document.createElement('div'); d.className = 'cell' + (g.children.length >= INV_N ? ' packed' : ''); d.dataset.idx = g.children.length; g.appendChild(d); } while (g.children.length > Math.max(INV_N, y.inv.length)) g.lastChild.remove(); const qv = y.equip.back === 'quiver'; for (let i = INV_N; i < g.children.length; i++) { g.children[i].classList.toggle('quiv', qv); if (qv) g.children[i].title = g.children[i].firstChild ? '' : 'Quiver: arrows and bolts only'; } }   // a pack adds rows
     document.querySelectorAll('.cell').forEach(el => { const s = y.inv[+el.dataset.idx]; el.innerHTML = s ? `<img src="${icon(s.id)}" alt="">${s.n > 1 ? `<span class="cnt">${s.n}</span>` : ''}${s.inv && s.inv.length ? `<span class="cnt" style="left:3px;right:auto;color:#d8c8a0">${s.inv.length}▣</span>` : ''}` : ''; el.classList.toggle('filled', !!s); el.style.boxShadow = s && s.en ? `inset 0 0 0 2px ${SH.ENCH_COL[s.en.t]}` : ''; });
     { const cen = !!(me() && me().race === 'centaur'); $('doll').classList.toggle('centaur', cen); document.querySelector('.slot[data-slot="chest"] span').textContent = cen ? 'Torso' : 'Body'; document.querySelector('.slot[data-slot="legs"] span').textContent = cen ? 'Front legs' : 'Legs'; }
     document.querySelectorAll('.slot').forEach(el => { const id = y.equip[el.dataset.slot]; const lbl = el.querySelector('span').outerHTML; el.innerHTML = (id ? `<img src="${icon(id)}" alt="">` : '') + lbl; el.classList.toggle('filled', !!id); const en = id && y.eqx && y.eqx[el.dataset.slot] && y.eqx[el.dataset.slot].en; el.style.boxShadow = en ? `inset 0 0 0 2px ${SH.ENCH_COL[en.t]}` : ''; });

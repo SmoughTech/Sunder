@@ -993,7 +993,7 @@ addEventListener('keydown', e => {
     case 'KeyH': $('helpPanel').classList.toggle('hidden'); break;
     case 'KeyB': if (Lane.side) send({ t: 'lane', op: 'recall' }); else send({ t: 'inv', op: 'ammo' }); break;
     case 'KeyP': if (Net.you && Net.you.arrows) send({ t: 'inv', op: 'pull' }); else feed('There is nothing stuck in you.', 'info'); break;
-    case 'KeyN': { const s = UI.bedNear && Structs.map.get(UI.bedNear); if (s && s.type === 'bed' && Net.chars.get(Net.myId) && Math.hypot(s.x - Net.chars.get(Net.myId).c.pos.x, s.z - Net.chars.get(Net.myId).c.pos.z) < 2.5) send({ t: 'bed', id: s.id, op: 'list' }); break; }
+    case 'KeyN': { const s = UI.bedNear && Structs.map.get(UI.bedNear); if (s && s.type === 'bed' && Net.chars.get(Net.myId) && Math.hypot(s.x - Net.chars.get(Net.myId).c.pos.x, s.z - Net.chars.get(Net.myId).c.pos.z) < 2.5) send({ t: 'bed', id: s.id, op: 'list' }); else if (!e.repeat) { Net.auto = Net.auto ? null : 1; feed(Net.auto ? 'Auto-walk on. Press N or a movement key to stop.' : 'Auto-walk off.', 'info'); } break; }
     case 'KeyV': G.camYaw = 0; break;
     case 'KeyM': if (Lane.side || Lane.in(me() && me().pos)) Lane.big = !Lane.big; else Social.toggleMap(); break;
     case 'KeyK': Level.toggle(); break;

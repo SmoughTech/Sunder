@@ -576,9 +576,14 @@ function predict(dt) {
   const c = me(); if (!c || !Net.you) return;
   const K = Input.keys; let mx = 0, mz = 0;
   if (!G.uiFocus && !G.invOpen) { if (K.KeyW) mz -= 1; if (K.KeyS) mz += 1; if (K.KeyA) mx -= 1; if (K.KeyD) mx += 1; }
-  if (Net.lockUntil > performance.now() / 1000) { mx = 0; mz = 0; }
   const l = Math.hypot(mx, mz); if (l) { mx /= l; mz /= l; }
   { const cy = G.camYaw || 0, cs = Math.cos(cy), sn = Math.sin(cy); const rx = mx * cs + mz * sn, rz = -mx * sn + mz * cs; mx = rx; mz = rz; }
+  /* auto-walk (N): keeps you going the way you were heading until you press N or a movement key again */
+  if (Net.auto === 1) { const a = l ? [mx, mz] : [Math.sin(c.faceYaw), Math.cos(c.faceYaw)]; Net.auto = { x: a[0], z: a[1] }; }
+  if (Net.auto && (c.state === 'dead' || !Net.you || Net.you.st === 'dead')) Net.auto = null;
+  if (Net.auto) { if (!l) Net.auto.rel = true; else if (Net.auto.rel) Net.auto = null; }   // let go of the keys, then touch one again: that stops it
+  if (Net.auto) { mx = Net.auto.x; mz = Net.auto.z; }
+  if (Net.lockUntil > performance.now() / 1000) { mx = 0; mz = 0; }
   const aim = mouseWorld(); c.aim.copy(aim);
   const yaw = Math.atan2(aim.x - c.pos.x, aim.z - c.pos.z);
   Net.inp = { dv: Net.swim ? Net.dv || 0 : 0, mx, mz, ax: +aim.x.toFixed(2), ay: +aim.y.toFixed(2), az: +aim.z.toFixed(2), aid: Aim.hover ? Aim.hover.id : 0, run: !!(K.ShiftLeft || K.ShiftRight), yaw, fw: G.uiFocus || G.invOpen ? 0 : (K.KeyW ? 1 : 0) - (K.KeyS ? 1 : 0), steer: Net.ride && !G.uiFocus && !G.invOpen && Math.hypot(aim.x - c.pos.x, aim.z - c.pos.z) > 2.5 ? +yaw.toFixed(3) : undefined, blk: !G.uiFocus && !G.invOpen && Input.rDown && !Build.type, bdir: Input.dir, crouch: !G.uiFocus && !!(K.ControlLeft || K.ControlRight) };
@@ -862,7 +867,7 @@ function onMsg(m) {
       const now = performance.now() / 1000; const target = m.tm - now; Net.syncSnap(now, target); if (Net.lastSnapAt) Lag.snapGap((now - Net.lastSnapAt) * 1000, m.wt != null && Net.lastSnapWt != null ? (m.wt - Net.lastSnapWt + 100000000) % 100000000 : (m.tm - Net.lastSnapTm) * 1000); Net.lastSnapAt = now; Net.lastSnapTm = m.tm; Net.lastSnapWt = m.wt;
       if (m.ack && m.ack !== Net.ackSeen) { Net.ackSeen = m.ack; const h0 = Net.hist.find(q => q.seq === m.ack); if (h0 && h0.t) { const rt = performance.now() - h0.t; Lag.rtN = (Lag.rtN || 0) + 1; Lag.rtSum = (Lag.rtSum || 0) + rt; if (rt > (Lag.rtMax || 0)) Lag.rtMax = rt; if (rt > 400) Lag.rtBad = (Lag.rtBad || 0) + 1; } }
       Net.lastSnap = now; if (m.sta != null) { Net.sta = m.sta; if (Net.you) Net.you.sta = m.sta; } if (m.mana != null) Net.mana = m.mana; Net.band = m.band || 0;
-      if (m.ev) for (const e of m.ev) onEvent(e);
+      if (m.ev) { for (const e of m.ev) { G.evPos = evPos(e); onEvent(e); } G.evPos = null; }
       Net.rowsById = new Map(); for (const r of m.c) Net.rowsById.set(r[0], r);
       let built = 0; for (const r of m.c) { let e = Net.chars.get(r[0]); if (!e && (built < 3 || r[0] === Net.myId) && Net.looks.has(r[0])) { e = wakeChar(r[0]); built++; } if (!e) continue; e.seen = now; if (r[0] === Net.myId) { applyRow(e, r, true); reconcile(r, m.ack); } else { const lb = e.buf[e.buf.length - 1]; if (lb && m.tm - lb.tm > 0.6) e.buf.length = 0; e.buf.push({ tm: m.tm, r }); if (e.buf.length > 30) e.buf.shift(); } }
       /* someone who was close by and is suddenly missing from the server's updates has stepped through a portal or been moved away: take them off the screen

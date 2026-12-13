@@ -43,7 +43,7 @@ const GH = (x, z) => window.SHARED ? window.SHARED.terrainH(x, z) : 0;   // terr
 const G = {
   time: 0, timeScale: 1, slowmo: false, started: false, kills: 0,
   chars: [], gibs: [], projectiles: [], pickups: [], events: [], obstacles: [], buttons: [], stuck: [],
-  shake: 0, player: null, camTarget: new V3(0, 0, 2), zoom: 1, invOpen: false, uiFocus: false
+  player: null, camTarget: new V3(0, 0, 2), zoom: 1, invOpen: false, uiFocus: false
 };
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -331,7 +331,7 @@ const KEYBINDS = [
   ['jump', 'Jump / climb', 'Space', 'Movement'], ['sprint', 'Sprint (hold)', 'ShiftLeft', 'Movement'], ['crouch', 'Crouch (hold) · tap twice to roll', 'ControlLeft', 'Movement'],
   ['draw', 'Draw / sheathe (hold) · turn while building · respawn', 'KeyR', 'Actions'], ['gather', 'Gather, pick up, loot', 'KeyE', 'Actions'], ['use', 'Use: doors, fires, storage, mounts', 'KeyF', 'Actions'],
   ['drop', 'Drop (Shift: whole stack)', 'KeyG', 'Actions'], ['kick', 'Kick', 'KeyC', 'Actions'], ['feint', 'Feint (cancel a swing)', 'KeyQ', 'Actions'], ['ammo', 'Switch ammunition', 'KeyB', 'Actions'],
-  ['pull', 'Pull out stuck arrows', 'KeyP', 'Actions'], ['sleep', 'Sleep in a bed', 'KeyN', 'Actions'],
+  ['pull', 'Pull out stuck arrows', 'KeyP', 'Actions'], ['sleep', 'Sleep in a bed / auto-walk', 'KeyN', 'Actions'],
   ['ab1', 'Ability 1', 'KeyZ', 'Abilities'], ['ab2', 'Ability 2', 'KeyX', 'Abilities'], ['ab3', 'Ability 3', 'KeyT', 'Abilities'], ['ab4', 'Ability 4', 'KeyY', 'Abilities'], ['ab5', 'Ability 5', 'KeyU', 'Abilities'],
   ...[1, 2, 3, 4, 5, 6, 7, 8].map(n => ['hot' + n, 'Hotbar slot ' + n, 'Digit' + n, 'Hotbar']),
   ['inv', 'Inventory & crafting', 'KeyI', 'Windows'], ['char', 'Character sheet', 'KeyK', 'Windows'], ['galaxy', 'Talent constellation', 'KeyJ', 'Windows'], ['map', 'Map', 'KeyM', 'Windows'], ['build', 'Build mode', 'KeyL', 'Windows'],
@@ -1040,3 +1040,11 @@ function fishModel(sp, sz, tint) {
   if (!tint && F.spots) { const sm = M(sp === 'trout' ? 0xb8486a : 0x2a2a1a); for (let i = 0; i < 8; i++) { const sd = i % 2 ? 1 : -1, e = mk(GEOS.fishE || (GEOS.fishE = new THREE.SphereGeometry(1, 6, 4)), sm, sd * L * 0.085, L * (0.02 + (i % 3) * 0.03), L * (0.25 - i * 0.06)); e.scale.setScalar(L * 0.018); g.add(e); } }
   g.userData.tail = tail; g.userData.mats = mats; g.userData.len = L; return g;
 }
+
+/* camera shake falls off with distance: full within 10 m of you, nothing beyond 32 m. Anything that shakes the camera while a
+   server event is being handled is measured from where that event happened (G.evPos), so a fight across the map is not felt. */
+function shakeFall(p) { const c = typeof me === 'function' ? me() : null; if (!c || !p) return 1; const d = Math.hypot(p.x - c.pos.x, p.z - c.pos.z); return d < 10 ? 1 : d > 32 ? 0 : 1 - (d - 10) / 22; }
+function shakeAt(p, v) { const k = shakeFall(p); if (k > 0) G._shake = Math.max(G._shake, v * k); }
+G._shake = 0; G.evPos = null;
+Object.defineProperty(G, 'shake', { get() { return G._shake; }, set(v) { if (v > G._shake && G.evPos) v = G._shake + (v - G._shake) * shakeFall(G.evPos); G._shake = v; } });
+function evPos(e) { if (typeof e.x === 'number' && typeof e.z === 'number') return e; const id = e.t != null ? e.t : e.id, ch = (typeof id === 'number') && Net.chars.get(id); return ch && ch.c ? ch.c.pos : null; }

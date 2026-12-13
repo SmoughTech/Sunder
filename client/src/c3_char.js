@@ -670,7 +670,7 @@ class Character {
       return;
     }
     damageChar(o, { dmg: def ? def.dmg : 7, kind: def ? def.kind : 'blunt', seg, point, dir, knock: def ? def.knock : 3, dism: def ? def.dism : 0, attacker: this, headPop: def && def.headPop && c.dir === 'up', attackDir: c.dir });
-    if (def && def.dmg > 35) G.shake = Math.max(G.shake, this.isPlayer ? 0.25 : 0.1);
+    if (def && def.dmg > 35) shakeAt(this.pos, this.isPlayer ? 0.25 : 0.1);
   }
   startKick() { if (this.state !== 'active' || this.kickT >= 0 || this.missing.has('legR') || this.missing.has('shinR') || this.frozen > 0) return; this.kickT = 0; this.kickHit.clear(); SFX.swing(this.pos, false); this.combatT = 3; }
   kickCheck() {
@@ -709,7 +709,7 @@ class Character {
     if (!this.alive) return;
     if (this.team === 'civ') { if (Math.random() < 0.8) SFX.scream(this.joints.neck, this.voice, this.race); }
     else SFX.grunt(this.joints.neck, this.voice, this.race);
-    if (this.isPlayer) { painFlash(clamp(eff / 30, 0.25, 1)); G.shake = Math.max(G.shake, 0.15); }
+    if (this.isPlayer) { painFlash(clamp(eff / 30, 0.25, 1)); shakeAt(this.pos, 0.15); }
   }
   makeRagdoll() {
     const R = new Ragdoll();
@@ -796,7 +796,7 @@ class Character {
     this.missing.add('head'); this.recalcMissing(); if (this.rag) this.rag.remove(PIECES.head.j);
     for (let i = 0; i < 16; i++) Debris.add(hp, new V3(rand(-3, 3) + (dir ? dir.x * 3 : 0), rand(1, 5), rand(-3, 3) + (dir ? dir.z * 3 : 0)), pick([0x8a0f0f, 0x5a0505, this.app.skin, 0xd8c8b0, 0x9a2020]), rand(0.03, 0.07));
     Blood.burst(hp, UP, 120, 4); this.stumps.push({ j: 'neck', t: 7, max: 7 });
-    SFX.squish(hp); SFX.hit(hp, true); G.shake = Math.max(G.shake, 0.3);
+    SFX.squish(hp); SFX.hit(hp, true); shakeAt(this.pos, 0.3);
     feed(`${this.isPlayer ? 'Your' : this.name + "'s"} head burst!`, 'good');
     if (this.alive) this.die(this.lastHitBy, null, null);
   }
@@ -830,7 +830,7 @@ class Character {
       this.scene.remove(g);
     }
     this.segs = {}; for (const p in PIECES) this.missing.add(p);
-    SFX.shatter(this.joints.pelvis); G.shake = Math.max(G.shake, 0.2);
+    SFX.shatter(this.joints.pelvis); shakeAt(this.pos, 0.2);
     feed(`${this.name} shattered!`, 'good');
     this.frozen = 0; this.die(killer, null, null);
     if (this.cape) { this.cape.dispose(); this.cape = null; }

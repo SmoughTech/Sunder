@@ -417,7 +417,7 @@ body.building #prompt{bottom:178px}body.building #hotbar,body.building #abilbar,
 <script src="../shared/shared.js"></script>
 <script src="sfx.js"></script>
 <script>
-var APP_VERSION = "0.99.54";
+var APP_VERSION = "0.99.55";
 'use strict';
 /* ================= CORE ================= */
 /* ---------- colour ----------
@@ -463,7 +463,7 @@ const GH = (x, z) => window.SHARED ? window.SHARED.terrainH(x, z) : 0;   // terr
 const G = {
   time: 0, timeScale: 1, slowmo: false, started: false, kills: 0,
   chars: [], gibs: [], projectiles: [], pickups: [], events: [], obstacles: [], buttons: [], stuck: [],
-  shake: 0, player: null, camTarget: new V3(0, 0, 2), zoom: 1, invOpen: false, uiFocus: false
+  player: null, camTarget: new V3(0, 0, 2), zoom: 1, invOpen: false, uiFocus: false
 };
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -751,7 +751,7 @@ const KEYBINDS = [
   ['jump', 'Jump / climb', 'Space', 'Movement'], ['sprint', 'Sprint (hold)', 'ShiftLeft', 'Movement'], ['crouch', 'Crouch (hold) · tap twice to roll', 'ControlLeft', 'Movement'],
   ['draw', 'Draw / sheathe (hold) · turn while building · respawn', 'KeyR', 'Actions'], ['gather', 'Gather, pick up, loot', 'KeyE', 'Actions'], ['use', 'Use: doors, fires, storage, mounts', 'KeyF', 'Actions'],
   ['drop', 'Drop (Shift: whole stack)', 'KeyG', 'Actions'], ['kick', 'Kick', 'KeyC', 'Actions'], ['feint', 'Feint (cancel a swing)', 'KeyQ', 'Actions'], ['ammo', 'Switch ammunition', 'KeyB', 'Actions'],
-  ['pull', 'Pull out stuck arrows', 'KeyP', 'Actions'], ['sleep', 'Sleep in a bed', 'KeyN', 'Actions'],
+  ['pull', 'Pull out stuck arrows', 'KeyP', 'Actions'], ['sleep', 'Sleep in a bed / auto-walk', 'KeyN', 'Actions'],
   ['ab1', 'Ability 1', 'KeyZ', 'Abilities'], ['ab2', 'Ability 2', 'KeyX', 'Abilities'], ['ab3', 'Ability 3', 'KeyT', 'Abilities'], ['ab4', 'Ability 4', 'KeyY', 'Abilities'], ['ab5', 'Ability 5', 'KeyU', 'Abilities'],
   ...[1, 2, 3, 4, 5, 6, 7, 8].map(n => ['hot' + n, 'Hotbar slot ' + n, 'Digit' + n, 'Hotbar']),
   ['inv', 'Inventory & crafting', 'KeyI', 'Windows'], ['char', 'Character sheet', 'KeyK', 'Windows'], ['galaxy', 'Talent constellation', 'KeyJ', 'Windows'], ['map', 'Map', 'KeyM', 'Windows'], ['build', 'Build mode', 'KeyL', 'Windows'],
@@ -1460,6 +1460,14 @@ function fishModel(sp, sz, tint) {
   if (!tint && F.spots) { const sm = M(sp === 'trout' ? 0xb8486a : 0x2a2a1a); for (let i = 0; i < 8; i++) { const sd = i % 2 ? 1 : -1, e = mk(GEOS.fishE || (GEOS.fishE = new THREE.SphereGeometry(1, 6, 4)), sm, sd * L * 0.085, L * (0.02 + (i % 3) * 0.03), L * (0.25 - i * 0.06)); e.scale.setScalar(L * 0.018); g.add(e); } }
   g.userData.tail = tail; g.userData.mats = mats; g.userData.len = L; return g;
 }
+
+/* camera shake falls off with distance: full within 10 m of you, nothing beyond 32 m. Anything that shakes the camera while a
+   server event is being handled is measured from where that event happened (G.evPos), so a fight across the map is not felt. */
+function shakeFall(p) { const c = typeof me === 'function' ? me() : null; if (!c || !p) return 1; const d = Math.hypot(p.x - c.pos.x, p.z - c.pos.z); return d < 10 ? 1 : d > 32 ? 0 : 1 - (d - 10) / 22; }
+function shakeAt(p, v) { const k = shakeFall(p); if (k > 0) G._shake = Math.max(G._shake, v * k); }
+G._shake = 0; G.evPos = null;
+Object.defineProperty(G, 'shake', { get() { return G._shake; }, set(v) { if (v > G._shake && G.evPos) v = G._shake + (v - G._shake) * shakeFall(G.evPos); G._shake = v; } });
+function evPos(e) { if (typeof e.x === 'number' && typeof e.z === 'number') return e; const id = e.t != null ? e.t : e.id, ch = (typeof id === 'number') && Net.chars.get(id); return ch && ch.c ? ch.c.pos : null; }
 /* ================= GRAPHICS =================
    The look of the world, all made in code (the game ships no picture or model files):
    - surface pictures drawn on canvases at start-up (ground, bark, thatch, stone, timber, leaves), each with a matching bump map
@@ -2810,7 +2818,7 @@ class Character {
       return;
     }
     damageChar(o, { dmg: def ? def.dmg : 7, kind: def ? def.kind : 'blunt', seg, point, dir, knock: def ? def.knock : 3, dism: def ? def.dism : 0, attacker: this, headPop: def && def.headPop && c.dir === 'up', attackDir: c.dir });
-    if (def && def.dmg > 35) G.shake = Math.max(G.shake, this.isPlayer ? 0.25 : 0.1);
+    if (def && def.dmg > 35) shakeAt(this.pos, this.isPlayer ? 0.25 : 0.1);
   }
   startKick() { if (this.state !== 'active' || this.kickT >= 0 || this.missing.has('legR') || this.missing.has('shinR') || this.frozen > 0) return; this.kickT = 0; this.kickHit.clear(); SFX.swing(this.pos, false); this.combatT = 3; }
   kickCheck() {
@@ -2849,7 +2857,7 @@ class Character {
     if (!this.alive) return;
     if (this.team === 'civ') { if (Math.random() < 0.8) SFX.scream(this.joints.neck, this.voice, this.race); }
     else SFX.grunt(this.joints.neck, this.voice, this.race);
-    if (this.isPlayer) { painFlash(clamp(eff / 30, 0.25, 1)); G.shake = Math.max(G.shake, 0.15); }
+    if (this.isPlayer) { painFlash(clamp(eff / 30, 0.25, 1)); shakeAt(this.pos, 0.15); }
   }
   makeRagdoll() {
     const R = new Ragdoll();
@@ -2936,7 +2944,7 @@ class Character {
     this.missing.add('head'); this.recalcMissing(); if (this.rag) this.rag.remove(PIECES.head.j);
     for (let i = 0; i < 16; i++) Debris.add(hp, new V3(rand(-3, 3) + (dir ? dir.x * 3 : 0), rand(1, 5), rand(-3, 3) + (dir ? dir.z * 3 : 0)), pick([0x8a0f0f, 0x5a0505, this.app.skin, 0xd8c8b0, 0x9a2020]), rand(0.03, 0.07));
     Blood.burst(hp, UP, 120, 4); this.stumps.push({ j: 'neck', t: 7, max: 7 });
-    SFX.squish(hp); SFX.hit(hp, true); G.shake = Math.max(G.shake, 0.3);
+    SFX.squish(hp); SFX.hit(hp, true); shakeAt(this.pos, 0.3);
     feed(`${this.isPlayer ? 'Your' : this.name + "'s"} head burst!`, 'good');
     if (this.alive) this.die(this.lastHitBy, null, null);
   }
@@ -2970,7 +2978,7 @@ class Character {
       this.scene.remove(g);
     }
     this.segs = {}; for (const p in PIECES) this.missing.add(p);
-    SFX.shatter(this.joints.pelvis); G.shake = Math.max(G.shake, 0.2);
+    SFX.shatter(this.joints.pelvis); shakeAt(this.pos, 0.2);
     feed(`${this.name} shattered!`, 'good');
     this.frozen = 0; this.die(killer, null, null);
     if (this.cape) { this.cape.dispose(); this.cape = null; }
@@ -4535,9 +4543,14 @@ function predict(dt) {
   const c = me(); if (!c || !Net.you) return;
   const K = Input.keys; let mx = 0, mz = 0;
   if (!G.uiFocus && !G.invOpen) { if (K.KeyW) mz -= 1; if (K.KeyS) mz += 1; if (K.KeyA) mx -= 1; if (K.KeyD) mx += 1; }
-  if (Net.lockUntil > performance.now() / 1000) { mx = 0; mz = 0; }
   const l = Math.hypot(mx, mz); if (l) { mx /= l; mz /= l; }
   { const cy = G.camYaw || 0, cs = Math.cos(cy), sn = Math.sin(cy); const rx = mx * cs + mz * sn, rz = -mx * sn + mz * cs; mx = rx; mz = rz; }
+  /* auto-walk (N): keeps you going the way you were heading until you press N or a movement key again */
+  if (Net.auto === 1) { const a = l ? [mx, mz] : [Math.sin(c.faceYaw), Math.cos(c.faceYaw)]; Net.auto = { x: a[0], z: a[1] }; }
+  if (Net.auto && (c.state === 'dead' || !Net.you || Net.you.st === 'dead')) Net.auto = null;
+  if (Net.auto) { if (!l) Net.auto.rel = true; else if (Net.auto.rel) Net.auto = null; }   // let go of the keys, then touch one again: that stops it
+  if (Net.auto) { mx = Net.auto.x; mz = Net.auto.z; }
+  if (Net.lockUntil > performance.now() / 1000) { mx = 0; mz = 0; }
   const aim = mouseWorld(); c.aim.copy(aim);
   const yaw = Math.atan2(aim.x - c.pos.x, aim.z - c.pos.z);
   Net.inp = { dv: Net.swim ? Net.dv || 0 : 0, mx, mz, ax: +aim.x.toFixed(2), ay: +aim.y.toFixed(2), az: +aim.z.toFixed(2), aid: Aim.hover ? Aim.hover.id : 0, run: !!(K.ShiftLeft || K.ShiftRight), yaw, fw: G.uiFocus || G.invOpen ? 0 : (K.KeyW ? 1 : 0) - (K.KeyS ? 1 : 0), steer: Net.ride && !G.uiFocus && !G.invOpen && Math.hypot(aim.x - c.pos.x, aim.z - c.pos.z) > 2.5 ? +yaw.toFixed(3) : undefined, blk: !G.uiFocus && !G.invOpen && Input.rDown && !Build.type, bdir: Input.dir, crouch: !G.uiFocus && !!(K.ControlLeft || K.ControlRight) };
@@ -4821,7 +4834,7 @@ function onMsg(m) {
       const now = performance.now() / 1000; const target = m.tm - now; Net.syncSnap(now, target); if (Net.lastSnapAt) Lag.snapGap((now - Net.lastSnapAt) * 1000, m.wt != null && Net.lastSnapWt != null ? (m.wt - Net.lastSnapWt + 100000000) % 100000000 : (m.tm - Net.lastSnapTm) * 1000); Net.lastSnapAt = now; Net.lastSnapTm = m.tm; Net.lastSnapWt = m.wt;
       if (m.ack && m.ack !== Net.ackSeen) { Net.ackSeen = m.ack; const h0 = Net.hist.find(q => q.seq === m.ack); if (h0 && h0.t) { const rt = performance.now() - h0.t; Lag.rtN = (Lag.rtN || 0) + 1; Lag.rtSum = (Lag.rtSum || 0) + rt; if (rt > (Lag.rtMax || 0)) Lag.rtMax = rt; if (rt > 400) Lag.rtBad = (Lag.rtBad || 0) + 1; } }
       Net.lastSnap = now; if (m.sta != null) { Net.sta = m.sta; if (Net.you) Net.you.sta = m.sta; } if (m.mana != null) Net.mana = m.mana; Net.band = m.band || 0;
-      if (m.ev) for (const e of m.ev) onEvent(e);
+      if (m.ev) { for (const e of m.ev) { G.evPos = evPos(e); onEvent(e); } G.evPos = null; }
       Net.rowsById = new Map(); for (const r of m.c) Net.rowsById.set(r[0], r);
       let built = 0; for (const r of m.c) { let e = Net.chars.get(r[0]); if (!e && (built < 3 || r[0] === Net.myId) && Net.looks.has(r[0])) { e = wakeChar(r[0]); built++; } if (!e) continue; e.seen = now; if (r[0] === Net.myId) { applyRow(e, r, true); reconcile(r, m.ack); } else { const lb = e.buf[e.buf.length - 1]; if (lb && m.tm - lb.tm > 0.6) e.buf.length = 0; e.buf.push({ tm: m.tm, r }); if (e.buf.length > 30) e.buf.shift(); } }
       /* someone who was close by and is suddenly missing from the server's updates has stepped through a portal or been moved away: take them off the screen
@@ -7256,7 +7269,7 @@ addEventListener('keydown', e => {
     case 'KeyH': $('helpPanel').classList.toggle('hidden'); break;
     case 'KeyB': if (Lane.side) send({ t: 'lane', op: 'recall' }); else send({ t: 'inv', op: 'ammo' }); break;
     case 'KeyP': if (Net.you && Net.you.arrows) send({ t: 'inv', op: 'pull' }); else feed('There is nothing stuck in you.', 'info'); break;
-    case 'KeyN': { const s = UI.bedNear && Structs.map.get(UI.bedNear); if (s && s.type === 'bed' && Net.chars.get(Net.myId) && Math.hypot(s.x - Net.chars.get(Net.myId).c.pos.x, s.z - Net.chars.get(Net.myId).c.pos.z) < 2.5) send({ t: 'bed', id: s.id, op: 'list' }); break; }
+    case 'KeyN': { const s = UI.bedNear && Structs.map.get(UI.bedNear); if (s && s.type === 'bed' && Net.chars.get(Net.myId) && Math.hypot(s.x - Net.chars.get(Net.myId).c.pos.x, s.z - Net.chars.get(Net.myId).c.pos.z) < 2.5) send({ t: 'bed', id: s.id, op: 'list' }); else if (!e.repeat) { Net.auto = Net.auto ? null : 1; feed(Net.auto ? 'Auto-walk on. Press N or a movement key to stop.' : 'Auto-walk off.', 'info'); } break; }
     case 'KeyV': G.camYaw = 0; break;
     case 'KeyM': if (Lane.side || Lane.in(me() && me().pos)) Lane.big = !Lane.big; else Social.toggleMap(); break;
     case 'KeyK': Level.toggle(); break;

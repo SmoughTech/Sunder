@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 100;
+  const PROTOCOL = 101;
   const INV_SIZE = 24;
   /* packs: worn in the pack slot, each adds places to your inventory */
   const PACKS = { satchel: 8, backpack: 16, explorer_pack: 24 };
@@ -640,8 +640,8 @@
     titanium: { name: 'Titanium', bar: 'titanium_bar', col: 0xd0d6de, k: 1.55, mine: 3.5, chop: 2.6 },
     mythril: { name: 'Mythril', bar: 'mythril_bar', col: 0x7ac0e8, k: 1.7, mine: 4, chop: 2.9 },
     dwarven: { name: 'Dwarven Steel', bar: 'dwarven_bar', col: 0x8a7a5a, k: 1.85, mine: 4.5, chop: 3.2 },
-    darksteel: { name: 'Darksteel', bar: 'darksteel_bar', col: 0x3a3448, k: 2.0, mine: 5, chop: 3.4 },
-    magmite: { name: 'Magmite', bar: 'magmite_bar', col: 0xd8602a, k: 2.1, mine: 5, chop: 3.5 },
+    magmite: { name: 'Magmite', bar: 'magmite_bar', col: 0xd8602a, k: 2.0, mine: 5, chop: 3.4 },
+    darksteel: { name: 'Darksteel', bar: 'darksteel_bar', col: 0x3a3448, k: 2.1, mine: 5, chop: 3.5 },
     star: { name: 'Star Metal', bar: 'star_bar', col: 0xc8b8ff, k: 2.3, mine: 6, chop: 3.8 }
   };
   /* tool ids per metal; iron keeps its old ids */

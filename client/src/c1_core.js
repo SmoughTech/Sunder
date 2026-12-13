@@ -684,6 +684,7 @@ defItem('horse_meat', { name: 'Raw Horse Meat', slot: null, cat: 'Food', food: 4
 defItem('horse_steak', { name: 'Horse Steak', slot: null, cat: 'Food', food: 22, desc: 'Filling.' });
 defItem('rabbit_pelt', { name: 'Rabbit Pelt', slot: null, cat: 'Hide', desc: 'Three make a fur hood.' });
 defItem('feather', { name: 'Feather', slot: null, cat: 'Resource', desc: 'Light and soft. Fletching comes later.' });
+defItem('mine_blueprint', { name: 'Mine Blueprint', slot: null, cat: 'Resources', desc: 'A surveyor\'s plan for sinking a mine shaft. You need one in your bags to lay out a Mine Shaft, and it is used up. Travelling peddlers sell them.' });
 defItem('saddlebags', { name: 'Saddlebags', slot: null, cat: 'Pet gear', desc: 'A pair of bags for a tamed animal. Put them on from the pet menu. A horse carries 12 stacks in them, a lion 8, a wolf or deer 6, small animals 3.' });
 defItem('barding_leather', { name: 'Leather Barding', slot: null, cat: 'Pet gear', desc: 'Hide armour for a tamed animal of any kind. Put it on from the pet menu: the animal takes a quarter less damage.' });
 defItem('barding_iron', { name: 'Iron Barding', slot: null, cat: 'Pet gear', desc: 'Plate armour for a tamed animal of any kind. Put it on from the pet menu: the animal takes 45% less damage.' });
@@ -921,6 +922,7 @@ function armorModel(id) {
 }
 function resourceModel(id) {
   const g = new THREE.Group();
+  if (id === 'mine_blueprint') { const pa = mat(0x3a5f9a, { rough: 0.9 }), ed = mat(0xe8e0c8, { rough: 0.9 }); const r = mk(cyl(0.025, 0.025, 0.24, 8), pa, 0, 0.03, 0); r.rotation.z = Math.PI / 2; g.add(r); for (const sx of [-1, 1]) { const e = mk(cyl(0.028, 0.028, 0.02, 8), ed, sx * 0.12, 0.03, 0); e.rotation.z = Math.PI / 2; g.add(e); } g.add(mk(box(0.03, 0.058, 0.058), mat(0x8a2a22), 0, 0.03, 0)); }
   if (id === 'saddlebags') { const lt = mat(0x8a5a32, { rough: 0.95 }), dk = mat(0x5a3a20, { rough: 0.95 }); for (const sx of [-1, 1]) { const b = mk(box(0.12, 0.13, 0.07), lt, sx * 0.085, 0.07, 0); g.add(b); g.add(mk(box(0.125, 0.05, 0.075), dk, sx * 0.085, 0.125, 0)); } g.add(mk(box(0.06, 0.02, 0.06), dk, 0, 0.13, 0)); }
   else if (id === 'barding_leather' || id === 'barding_iron') { const m = id === 'barding_iron' ? mat(0x9aa0a8, { rough: 0.45, metal: 0.7 }) : mat(0x8a5a32, { rough: 0.95 }), tr = id === 'barding_iron' ? mat(0x5a6068, { rough: 0.5, metal: 0.7 }) : mat(0x5a3a20, { rough: 0.95 }); const sh = mk(new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.5), m); sh.scale.set(0.1, 0.09, 0.16); g.add(sh); g.add(mk(box(0.21, 0.015, 0.03), tr, 0, 0.005, 0.1)); g.add(mk(box(0.21, 0.015, 0.03), tr, 0, 0.005, -0.1)); g.add(mk(box(0.02, 0.1, 0.33), tr, 0, 0.045, 0)); }
   else if (id === 'stone') { const s = mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x8a8780, { rough: 0.95 })); s.scale.set(0.075, 0.055, 0.065); s.rotation.set(Math.random() * 3, Math.random() * 3, 0); g.add(s); }

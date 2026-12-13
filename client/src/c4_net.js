@@ -518,7 +518,7 @@ function interpolate() {
 }
 
 /* ---------- local player: input, prediction, reconciliation ---------- */
-Net.localAtk = 0; Net.localY = 0; Net.localVy = 0; Net.sta = 100;
+Net.localAtk = 0; Net.localY = 0; Net.localVy = 0; Net.sta = SH.STA.max;
 function standCandsC(x, z) { const out = []; Col.near(x, z, 2.5, o => { if (o.box || o.standR) out.push(o); }); return out; }
 function freeAtC(x, z) {
   if ((x <= SH.DUN.x && !SH.inWorld(x, z, 1)) || SH.waterDepth(x, z) > 0.3 || SH.slopeAt(x, z) > SH.MAX_SLOPE) return null; let ok = true;
@@ -565,7 +565,7 @@ function localSpeed(c, mx, mz) {
   const you = Net.you; const crouch = !!(Input.keys.ControlLeft || Input.keys.ControlRight);
   const il = Math.hypot(mx, mz), back = il > 0.1 && (mx * Math.sin(c.faceYaw) + mz * Math.cos(c.faceYaw)) / il < -0.3;
   let sp = (Input.keys.ShiftLeft || Input.keys.ShiftRight) && !crouch && Net.sta > 1 && !back ? 5.8 : crouch ? 1.6 : back ? 2.5 : 3.0;
-  if (Net.band > 0) sp = Math.min(sp, 1.3); if (!Net.deck) sp *= SH.waterSpeed(c.pos.x, c.pos.z);
+  if (Net.band > 0) sp = Math.min(sp, 1.3); if (!Net.deck && !(Net.localY > SH.WL + 0.05)) sp *= SH.waterSpeed(c.pos.x, c.pos.z);
   if (c.combat.st === 'block') sp = 1.7; if (c.combat.st === 'strike') sp *= 0.6;
   const cv = you && you.carry; if (cv) sp *= cv.type === 'log' ? (cv.n > 1 ? 0.45 : 0.55) : (cv.n > 6 ? 0.82 : 0.92);
   if (you && you.pull) sp *= SH.WAGON.footMul;
@@ -595,7 +595,7 @@ function predict(dt) {
     const h = mountE.c, st = BT.seats[Net.seat || 0] || [0, 0], sy = Math.sin(h.rYaw), cy = Math.cos(h.rYaw); c.pos.set(h.pos.x + st[0] * cy + st[1] * sy, 0, h.pos.z - st[0] * sy + st[1] * cy); c.vel.copy(h.vel); const gy = SH.WL;
     Net.localY = gy; Net.localVy = 0; c.airY = 0; c.groundY = gy; Net.ground = gy; Net.swim = false; c.swimming = false; c.climbU = -1; c.rollU = -1; c.faceYaw = yaw; c.yaw += clamp(angWrap(yaw - c.yaw), -8 * dt, 8 * dt); c.mountC = h;
   } else if (mountE && Net.ride && c.state === 'active' && Net.you.st === 'active') {
-    Net.ride.cap = Net.you && Net.you.haul ? SH.WAGON.horseMul : 1; const v = SH.rideStep(Net.ride, mx, mz, !!(K.ShiftLeft || K.ShiftRight) && !(Net.you && Net.you.mex), dt), wm = SH.waterSpeed(c.pos.x, c.pos.z); c.vel.set(v[0] * wm, 0, v[1] * wm);
+    Net.ride.cap = Net.you && Net.you.haul ? SH.WAGON.horseMul : 1; const v = SH.rideStep(Net.ride, mx, mz, !!(K.ShiftLeft || K.ShiftRight) && !(Net.you && Net.you.mex), dt), wm = c.pos.y > SH.WL + 0.05 ? 1 : SH.waterSpeed(c.pos.x, c.pos.z); c.vel.set(v[0] * wm, 0, v[1] * wm);
     const ox = c.pos.x, oz = c.pos.z, hy = SH.waterDepth(ox, oz) > SH.SWIM_DEPTH ? SH.swimY('horse') : GH(ox, oz); c.pos.x += c.vel.x * dt; c.pos.z += c.vel.z * dt; slideSteep(c, ox, oz, hy); circleObstaclesY(c.pos, 0.5, hy);
     const ny = SH.waterDepth(c.pos.x, c.pos.z) > SH.SWIM_DEPTH ? SH.swimY('horse') : GH(c.pos.x, c.pos.z);
     c.faceYaw = yaw; c.yaw += clamp(angWrap(yaw - c.yaw), -8 * dt, 8 * dt); Net.localY = ny; Net.localVy = 0; c.airY = 0; c.groundY = ny; Net.ground = ny; Net.swim = false; c.swimming = false; c.climbU = -1; c.rollU = -1;
@@ -847,6 +847,7 @@ function onMsg(m) {
     case 'duel': Social.onDuel(m); break;
     case 'trade': Social.onTrade(m); break;
     case 'welcome':
+      if (typeof Preload !== 'undefined') setTimeout(() => Preload.start(), 0);
       Net.inWorld = true;   // updates are let in only from here: one that raced ahead of this message on the second connection would be wiped by the reset below (its copy on this connection follows)
       World.build(); if (m.seed != null) World.setTerrain(m.seed); resetWorld(); Net.connected = true; Net.serverV = m.v; Net.serverName = m.name; Net.time = m.time; Net.dayLen = m.dayLen; Net.timeAt = performance.now() / 1000; Weather.set(m.wx);
       Chunks.reset(m.chunk || 50); Forts.load(m.forts || []); Dungeons.load(m.dungeons); Portals.load(m.portals); Trees.load(m.trees); Rocks.load(m.rocks); for (const it of m.items) Items.set(it); Plants.load(m.plants || []); Structs.load(m.structs || []); Camps.load(m.pois || []);

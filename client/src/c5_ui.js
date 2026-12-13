@@ -154,6 +154,7 @@ const Towers = {
   side(name) { return !!name && (name === Net.name || Social.inParty(name)); },
   /* the same rule the server uses, so the build ghost can turn red with a reason */
   blocks(type, x, z) {
+    if (type === 'mine_shaft') { const k = SH.hexKeyAt(x, z); for (const s of Structs.map.values()) if (s.type === 'mine_shaft' && SH.hexKeyAt(s.x, s.z) === k) return 'there is already a mine shaft on this tile'; if (Net.you && !Net.you.inv.some(q => q && q.id === 'mine_blueprint')) return 'you need a mine blueprint (peddlers sell them)'; }
     if (SH.BUILD_ANYWHERE[type] || x > SH.DUN.x) return ''; const h = this.hexes().get(SH.hexKeyAt(x, z)); if (!h) return '';
     if (h.main === 'town') return `${SH.TOWN_NAME}'s grounds belong to no one`; if (h.main) return Forts.mine(h.main) ? '' : 'this is a fort\'s land'; if (h.camp) return `this land belongs to the ${SH.CAMPS[h.camp] ? SH.CAMPS[h.camp].name : 'camp'}: no building`;
     const t = this.towerIn(h.key); if (!t) return ''; if (!t.built) return 'unclaimed land: rebuild its watchtower first'; return this.side(t.owner) ? '' : `claimed by ${t.owner}`;
@@ -920,7 +921,8 @@ function updateHUD(dt, h) {
     const bw = $('breathwrap'); if (bw) { bw.classList.toggle('hidden', !(under || Net.breath < mx - 0.5)); $('breathfill').style.width = clamp(Net.breath / mx * 100, 0, 100) + '%'; bw.classList.toggle('low', Net.breath < mx * 0.25); }
     const dv = $('diveTint'); if (dv) dv.style.opacity = clamp(((Net.dive || 0) - 0.2) / 2.5, 0, 0.55) + (under && Net.breath < 6 ? 0.2 * (0.5 + 0.5 * Math.sin(performance.now() / 160)) : 0);
     if (under && Math.random() < 0.06) { const c0 = me(); if (c0) FXS.spawn(_sfx.set(c0.pos.x + rand(-0.15, 0.15), c0.pos.y + 1.5, c0.pos.z + rand(-0.15, 0.15)), rand(-0.1, 0.1), rand(0.6, 1.1), rand(-0.1, 0.1), 0xd8f0ff, rand(0.5, 0.9), -0.4); } }
-  $('hpfill').style.width = Math.max(0, y.hp / y.maxHp * 100) + '%'; $('stafill').style.width = clamp(Net.sta, 0, 100) + '%'; $('stawrap').classList.toggle('low', Net.sta < 25); $('manafill').style.width = clamp(Net.mana == null ? 100 : Net.mana, 0, 100) + '%';
+  $('hpfill').style.width = Math.max(0, y.hp / y.maxHp * 100) + '%'; $('stafill').style.width = clamp(Net.sta / SH.STA.max * 100, 0, 100) + '%'; $('stawrap').classList.toggle('low', Net.sta < SH.STA.max * 0.25); $('manafill').style.width = clamp(Net.mana == null ? 100 : Net.mana / SH.MANA.max * 100, 0, 100) + '%';
+  { const T = (id, a, b) => { const e = $(id), s = Math.max(0, Math.round(a)) + ' / ' + Math.round(b); if (e && e.textContent !== s) e.textContent = s; }; T('hpnum', y.hp, y.maxHp); T('stanum', Net.sta, SH.STA.max); T('mananum', Net.mana == null ? SH.MANA.max : Net.mana, SH.MANA.max); }
   { const ab = $('actbar'); if (Net.band > 0) { ab.classList.remove('hidden'); $('actlbl').textContent = 'Bandaging…'; $('actfill').style.width = Net.band * 100 + '%'; } else if (Net.rHold > 0.12) { ab.classList.remove('hidden'); $('actlbl').textContent = Net.armed ? 'Sheathing weapons…' : 'Drawing weapons…'; $('actfill').style.width = Math.min(1, Net.rHold) * 100 + '%'; } else ab.classList.add('hidden'); }
   Hotbar.render();
   const st = []; if (y.bleed) st.push('Bleeding'); if (y.st === 'kd') st.push('Knocked down'); if (y.st === 'down') st.push('Downed — bleeding out');

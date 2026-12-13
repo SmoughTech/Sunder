@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 103;
+  const PROTOCOL = 104;
   const INV_SIZE = 24;
   /* packs: worn in the pack slot, each adds places to your inventory */
   const PACKS = { satchel: 8, backpack: 16, explorer_pack: 24 };
@@ -705,6 +705,7 @@
     { id: 'plank', name: 'Planks ×4', needs: { log: 1 }, out: 4, station: 'saw', work: 8, desc: 'Lay a carried log on a sawhorse and saw it into four planks of its wood.' },
     { id: 'skin_rabbit', name: 'Skin a Rabbit', icon: 'skinned_rabbit', needs: { carcass_rabbit: 1 }, outs: [['skinned_rabbit', 1], ['rabbit_pelt', 1]], tool: 'knife', desc: 'Needs a knife. Gives meat and a pelt.' },
     { id: 'pluck_chicken', name: 'Pluck a Chicken', icon: 'plucked_chicken', needs: { carcass_chicken: 1 }, outs: [['plucked_chicken', 1], ['feather', 4]], tool: 'knife', desc: 'Needs a knife. Gives meat and feathers.' },
+    { id: 'quiver', name: 'Quiver', needs: { deer_hide: 2, fiber: 6, branch: 1 }, station: 'table', desc: 'Worn in its own slot: four more places in your bags, for arrows and bolts only. Takes an enchantment rune for an archer\'s power.' },
     { id: 'satchel', name: 'Satchel', needs: { rabbit_pelt: 2, fiber: 10 }, station: 'table', desc: 'A small bag on a strap. Worn in the pack slot: 8 more places in your inventory.' },
     { id: 'backpack', name: 'Backpack', needs: { satchel: 1, deer_hide: 3, fiber: 12 }, station: 'table', desc: 'A framed leather pack built up from a satchel: 16 more places in your inventory.' },
     { id: 'explorer_pack', name: 'Explorer\'s Pack', needs: { backpack: 1, bear_pelt: 2, iron_bar: 2 }, station: 'table', desc: 'A big iron-framed pack with a bedroll, built up from a backpack: 24 more places in your inventory.' },

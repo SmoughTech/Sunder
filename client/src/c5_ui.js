@@ -903,6 +903,8 @@ function settlementNotice(c) {
   if (b) { const n = b.pop || 0; feed(`Entering ${b.owner === Net.name ? 'your' : b.owner + "'s"} ${n >= 7 ? 'town' : n >= 3 ? 'village' : 'hamlet'}${n ? ` (${n} settler${n > 1 ? 's' : ''})` : ''}`, 'info'); }
 }
 let hudLootT = 0; const escH = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+/* the bow's draw ring round the cursor: fills yellow as the draw builds, green while it is held at full power, red once the arm starts to tire */
+function drawRing(c, nowS) { const w = $('drw'), on = c.drawing && c.state === 'active'; if (!on) { if (Net.drwOn) { w.style.display = 'none'; Net.drwOn = false; } Net.drawFull = 0; } else { const f = clamp(c.drawAmt || 0, 0, 1); if (f < 1) Net.drawFull = 0; else if (!Net.drawFull) Net.drawFull = nowS; const st = f < 1 ? '' : nowS - Net.drawFull > SH.BOW.sweet ? 'over' : 'sweet'; if (!Net.drwOn) { w.style.display = 'block'; Net.drwOn = true; } if (w.getAttribute('class') !== st) w.setAttribute('class', st); w.lastChild.setAttribute('stroke-dashoffset', (207.3 * (1 - f)).toFixed(1)); } }
 function updateHUD(dt, h) {
   const ret = $('reticle'); ret.style.left = Input.mx + 'px'; ret.style.top = Input.my + 'px';
   const c = me(), y = Net.you; if (!c || !y) return;
@@ -912,6 +914,8 @@ function updateHUD(dt, h) {
   { let boss = null, bd = 28; for (const e of Net.chars.values()) { const isB = e.c.monster || e.look.name === 'The Black Knight' || e.look.boss; if (!isB || !e.c.alive) continue; const d = Math.hypot(e.c.pos.x - c.pos.x, e.c.pos.z - c.pos.z); if (d < bd) { bd = d; boss = e; } }
     const bb = $('bossBar'); if (boss) { bb.classList.remove('hidden'); bb.querySelector('.nm').textContent = boss.look.name; bb.querySelector('i').style.width = clamp(boss.hp, 0, 100) + '%'; } else bb.classList.add('hidden'); }
   { const b = y.buff, el = $('buffBox'); if (b && b.id) { if (y.buffAt == null || y._buffRef !== b) { y._buffRef = b; y.buffAt = performance.now() / 1000; } const left = Math.max(0, b.left - (performance.now() / 1000 - y.buffAt)); el.classList.remove('hidden'); const key = b.id; if (el.dataset.id !== key) { el.dataset.id = key; el.querySelector('img').src = icon(b.id); el.title = (ITEMS[b.id] || {}).name + ': ' + SH.describeBuff(SH.ITEMS[b.id].buff); } el.querySelector('.bt').textContent = left >= 60 ? Math.ceil(left / 60) + 'm' : Math.ceil(left) + 's'; el.querySelector('.bf').style.height = clamp(left / b.t * 100, 0, 100) + '%'; } else el.classList.add('hidden'); }
+  /* the bow's draw ring round the cursor: fills yellow as the draw builds, green while it is held at full power, red once the arm starts to tire */
+  drawRing(c, performance.now() / 1000);
   { const R = Net.rl, w = $('rlw'), tx = $('rlt'); const left = R ? R.left - (performance.now() / 1000 - R.at) : 0;
     if (left > 0.05 && R.total > 0) { w.style.display = tx.style.display = 'block'; w.classList.toggle('cd', (SH.WEAPONS[y.equip.main] || {}).ranged === 'wand'); w.querySelector('.fg').style.strokeDashoffset = (207.3 * clamp(left / R.total, 0, 1)).toFixed(1); tx.textContent = left.toFixed(1) + 's'; } else w.style.display = tx.style.display = 'none'; }
   { const f = y.fed == null ? 100 : y.fed, H = SH.HUNGER.stages, i = Math.max(0, H.findIndex(s => f >= s.at)), fw = $('foodwrap'); $('foodfill').style.width = f + '%'; fw.className = 'h' + (H.findIndex(s => f >= s.at) < 0 ? 3 : i); fw.querySelector('span').textContent = (H.findIndex(s => f >= s.at) < 0 ? H[3] : H[i]).name.toUpperCase(); }

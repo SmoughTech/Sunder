@@ -917,7 +917,7 @@
   };
   /* labor: how long a recipe takes to work at its station (seconds of one worker); anvil work grows with the iron in it */
   const workOf = r => r.work != null ? r.work : r.station === 'anvil' ? 5 + 3 * Object.entries(r.needs || {}).filter(([k]) => k.endsWith('_bar')).reduce((a, [, n]) => a + n, 0) : r.station === 'table' && ITEMS[r.id] && (ITEMS[r.id].slot === 'main' || ITEMS[r.id].slot === 'off') ? 6 : 0;
-  const BOW = { holdDrain: 14, minDraw: 0.2, curve: 1.6 };
+  const BOW = { holdDrain: 14, minDraw: 0.2, curve: 1.6, sweet: 0.7 };   // sweet: seconds a full draw can be held before the arm starts to tire
   const MANA = { max: 100, regen: 6, delay: 1.2 };
   const ROLL = { dur: 0.55, dist: 3.4, i0: 0.04, i1: 0.38 };
   const BANDAGE = { dur: 3.0, heal: 40 };

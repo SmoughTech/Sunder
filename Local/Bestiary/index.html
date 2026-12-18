@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sunder Bestiary</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--stone:#0e151d;--ink:#111921;--line:#9288773d;--gold:#dfbd80;--dim:#94a1aa;--text:#e7e2d5;--seat:clamp(198px,18.2vw,272px);--header:clamp(58px,8vh,77px)}
+html,body{margin:0;width:100%;height:100%;overflow:hidden}
+body{background:var(--stone);color:var(--text);font:14px/1.35 "Segoe UI",system-ui,sans-serif;display:grid;grid-template-columns:var(--seat) 1fr;grid-template-rows:var(--header) 1fr auto;user-select:none}
+button,input,select{font:inherit;color:inherit;cursor:pointer}
+button{padding:0;border:none;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;gap:7px;background:transparent;white-space:nowrap;transition:background .16s,color .16s,border-color .16s}
+button:hover,select:hover{background-color:#ffffff09;color:#fff1d3}
+button:focus-visible,select:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+button[aria-pressed=true]{color:var(--gold);background:#deae5a12}
+small,.caps{font:600 10px/1.4 "Segoe UI",sans-serif;text-transform:uppercase;letter-spacing:.18em;color:var(--dim)}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.45;stroke-linejoin:round;stroke-linecap:round;flex:none}
+header,aside,footer{background:var(--ink);z-index:1}
+header{grid-column:span 2;display:flex;align-items:center;justify-content:space-between;gap:22px;padding:0 24px;border-bottom:1px solid var(--line);background:linear-gradient(110deg,#171f27,#0e151c 66%)}
+.brand{display:flex;gap:15px;align-items:center;font:normal 21px Georgia,serif;letter-spacing:.25em;color:#ebcb91}
+.brand svg{width:36px;height:42px;color:#c8a76c;stroke-width:1.6}
+.brand em{height:23px;margin:0 3px 0 0;border-left:1px solid #6d675a99}
+.brand span{font:normal 18px Georgia,serif;letter-spacing:.03em;color:#dedacb}
+.tools{display:flex;align-items:center;gap:4px;font-size:13px;color:#c8d0d2}
+.tools button{height:33px;padding:0 12px}
+.tools button:last-child{width:35px}
+.tools label{position:relative;display:flex;align-items:center;gap:9px;padding:0 12px 0 0;border-right:1px solid var(--line);margin-right:7px}
+.tools label svg{color:#dfbd80;position:absolute;left:8px;pointer-events:none}
+select{background:transparent;border:1px solid transparent;border-radius:4px;height:32px;padding:0 5px}
+.tools select{padding-left:33px}
+option{background:#131e28;color:var(--text)}
+aside{grid-row:2/4;display:flex;flex-direction:column;overflow:auto;border-right:1px solid var(--line);box-shadow:5px 0 24px #03090e33;background:linear-gradient(166deg,#101922,#0d141b)}
+h2{margin:0;padding:25px 22px 14px;display:flex;align-items:center;justify-content:space-between}
+h2 b{font:normal 12px Georgia,serif;letter-spacing:.05em;color:#9f9080}
+nav{display:grid;gap:3px;padding:0 10px}
+nav button{position:relative;gap:11px;text-align:left;justify-content:flex-start;white-space:normal;font-family:Georgia,serif;font-size:clamp(14px,1.19vw,18px);padding:0 11px;height:clamp(48px,7.3vh,74px);color:#cdcfc8;border:1px solid transparent}
+nav button svg{color:#98a2a2;width:clamp(30px,2.7vw,41px);height:auto;stroke-width:1.85;fill:#070c1244}
+nav button[aria-pressed=true]{color:#f2d69c;border-color:#d5b46e61;background:linear-gradient(105deg,#c2965036,#aa834f16)}
+nav button[aria-pressed=true] svg{color:#eacf92}
+nav button[aria-pressed=true]::after{content:"";position:absolute;inset:12px auto 12px -1px;border-left:2px solid #f3cf8e;border-radius:2px}
+.adjust{margin-top:auto;padding:20px 22px}
+.adjust label,.stat{display:flex;align-items:center;justify-content:space-between;gap:8px}
+output{font-variant-numeric:tabular-nums}
+#amount{color:var(--gold);font-size:13px}
+input[type=range]{--p:0%;appearance:none;margin:0;height:26px;background:transparent;display:block;width:100%;accent-color:var(--gold)}
+input[type=range]::-webkit-slider-runnable-track{height:3px;background:linear-gradient(to right,#dab575 var(--p),#43515e var(--p));border-radius:2px}
+input[type=range]::-webkit-slider-thumb{appearance:none;margin-top:-4px;width:11px;height:11px;border-radius:50%;background:#f2d396;box-shadow:0 0 3px #000}
+input:hover::-webkit-slider-thumb{background:#fff0c9}
+#damage{margin:4px 0 8px}
+.stat{color:#9cabb3;font-size:13px;margin:7px 0 0}
+.stat span{color:#e4dfd3;font-variant-numeric:tabular-nums}
+.metrics{border-top:1px solid var(--line);padding:18px 22px 24px}
+.metrics .caps{margin-bottom:13px}
+#mesh{width:100%;height:34px;border:1px solid #67757b63;font-size:13px;color:#cad0ce}
+#mesh[aria-pressed=true]{border-color:#d4b36b88;color:#e9cc94}
+main{position:relative;overflow:hidden;min-width:0;min-height:0;background:#131f28;isolation:isolate}
+canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+.nameplate,.help{position:absolute;pointer-events:none;text-shadow:0 1px 6px #0008}
+.nameplate{top:clamp(20px,3.7vh,42px);left:clamp(22px,2.8vw,50px)}
+.nameplate .caps{display:flex;align-items:center;gap:10px;color:#d8ba84}
+.nameplate .caps::after{content:"";display:inline-block;width:50px;border-top:1px solid #ab956d99}
+h1{font:normal clamp(26px,2.8vw,46px)/1.12 Georgia,serif;letter-spacing:-.028em;color:#f1e6ce;max-width:26vw;margin:7px 0}
+.help{bottom:16px;left:24px;display:flex;align-items:center;gap:6px;font-size:12px;color:#b9c2c7;opacity:.85}
+.help span{width:3px;height:3px;border-radius:100%;background:var(--dim);margin:0 4px}
+.help svg{width:15px;height:15px}
+#notice{position:absolute;inset:0;display:grid;place-items:center;background:#101820dd;padding:6%;text-align:center;color:#f4d7a3}
+#notice p{max-width:60ch;line-height:1.6}
+#notice[hidden]{display:none}
+footer{border-top:1px solid var(--line);padding:15px 24px 12px;box-shadow:0 -8px 30px #0001}
+.controls,.clips,.transport,.track{display:flex;align-items:center;gap:8px}
+.controls{justify-content:space-between}
+.clips{gap:3px}
+.clips button{height:32px;color:#a7b5be;padding:0 clamp(10px,1.15vw,22px);font-weight:500;font-size:14px;border:1px solid transparent}
+.clips button[aria-pressed=true]{color:#ebca91;border:1px solid #cfac643d}
+.transport button{height:32px;width:29px;border-radius:50%;color:#c9d1d3}
+.transport #play{background:#eac98b;color:#101921;width:37px;height:37px}
+.transport #play:hover{background:#f9dca8}
+.transport #play svg{fill:currentColor;stroke-width:1}
+#rate{font-size:13px;background-color:#0a1219;color:#d9dedf;border-color:#65758144;padding-left:9px}
+.track{margin-top:10px;gap:14px}
+.track output{font-size:12px;color:#a0adb5;min-width:37px;text-align:right}
+.track output:first-child{text-align:left;color:var(--gold)}
+@media(max-width:1150px){header{padding:0 16px}.tools button{padding:0 9px}nav button{padding:0 7px;gap:8px}.brand{gap:10px}.help{font-size:11px}footer{padding:12px 16px}.transport{gap:3px}.clips{gap:0}.clips button{font-size:13px}}
+@media(max-width:980px){.tools button span{display:none}.brand{font-size:18px}.clips button{padding:0 9px}.metrics,.adjust{padding-left:17px;padding-right:17px}}
+@media(max-height:740px){h2{padding:15px 20px 10px}nav button{height:clamp(43px,7.5vh,54px)}.metrics,.adjust{padding-top:10px;padding-bottom:10px}.metrics .caps{display:none}.stat{margin:4px 0}#damage{margin:1px 0 5px}footer{padding-top:9px;padding-bottom:6px}.track{margin-top:4px}.help{bottom:8px;left:14px}.nameplate{top:16px}.nameplate h1{font-size:29px}}
+#collection{font:600 11px/1.4 "Segoe UI",sans-serif;text-transform:uppercase;letter-spacing:.13em;color:var(--gold);margin-left:-6px;padding-right:4px;border:1px solid #d5b46e35;background:#d5b46e09}
+#collection:hover{background:#d5b46e15}
+nav button[hidden]{display:none}
+nav.dense button{height:clamp(39px,5.7vh,58px);font-size:clamp(14px,1.14vw,17px)}
+nav.dense button svg{width:clamp(28px,2.25vw,34px)}
+nav button svg{flex-shrink:0}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="display:none" aria-hidden="true"><defs>
+ <symbol id="i-fit" viewBox="0 0 24 24"><path d="M8 4H4v4m0 8v4h4m8 0h4v-4m0-8V4h-4"/><circle cx="12" cy="12" r="4"/></symbol>
+ <symbol id="i-orbit" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="5" ry="9"/><path d="M16 8c8 1 8 7-3 8S-1 11 6 9M4 7l3 2-2 3"/></symbol>
+ <symbol id="i-spin" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5M20 12a8 8 0 0 0-14-5M4 12a8 8 0 0 0 14 5"/></symbol>
+ <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></symbol>
+ <symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></symbol>
+ <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 7v5h5M4 12a8 8 0 1 1 3 6"/></symbol>
+ <symbol id="i-full" viewBox="0 0 24 24"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></symbol>
+</defs></svg>
+<header>
+ <div class="brand"><svg viewBox="0 0 40 46" aria-hidden="true"><path d="M20 2 37 14v18L20 44 3 32V14zM9 19l6 5v9l5 4 5-4V23l6-4v12l-6 4M15 35l-6-4V19M20 8l-4 8 4 4 4-4zM20 20v11"/></svg>SUNDER<em></em><span>Bestiary</span></div>
+ <div class="tools">
+ <label><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+ <select id="lighting" aria-label="Lighting"><option value="0">Studio light</option><option value="1">Firelight</option><option value="2">Moonlight</option></select></label>
+ <button id="spin" aria-pressed="false" aria-label="Turntable" title="Turntable (T)"><svg><use href="#i-spin"/></svg><span>Turntable</span></button>
+ <button id="fit" aria-label="Reset view" title="Reset view (F)"><svg><use href="#i-fit"/></svg><span>Reset view</span></button>
+ <button id="full" title="Full screen" aria-label="Full screen"><svg><use href="#i-full"/></svg></button>
+ </div>
+</header>
+<aside>
+ <h2 class="caps"><select id="collection" aria-label="Collection"><option value="0">Creatures</option><option value="1">Camp bosses</option><option value="2">Wardens</option><option value="3">Undead</option></select><b id="count">06</b></h2>
+ <nav id="creatures" aria-label="Creatures"></nav>
+ <section class="adjust">
+ <label for="damage"><span class="caps">Damage</span><output id="amount" for="damage">0%</output></label>
+ <input type="range" id="damage" min="0" max="100" value="0" step="1">
+ <button id="mesh" aria-pressed="false" title="Toggle wireframe (W)"><svg viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zm0 0L3 17h18zM3 7l9 15 9-15z"/></svg>Wireframe</button>
+ </section>
+ <section class="metrics"><div class="caps">Geometry</div><div class="stat">Triangles<span id="tris">–</span></div><div class="stat">Vertices<span id="verts">–</span></div></section>
+</aside>
+<main>
+ <canvas id="scene" aria-label="Interactive three-dimensional creature view" tabindex="0"></canvas>
+ <div class="nameplate"><div id="entry" class="caps"></div><h1 id="title" aria-live="polite"></h1></div>
+ <div class="help"><svg><use href="#i-orbit"/></svg>Drag to orbit<span></span>Scroll to zoom<span></span>Shift + drag to pan</div>
+ <div id="notice"><p id="message">Preparing the studio…</p></div>
+</main>
+<footer>
+ <div class="controls">
+ <div class="transport">
+ <button id="back" title="Step back 1/30 s (comma)" aria-label="Step backward"><svg viewBox="0 0 24 24"><path d="M6 6v12M17 6l-8 6 8 6z"/></svg></button>
+ <button id="play" title="Play or pause (Space)" aria-label="Pause"><svg><use id="transportIcon" href="#i-pause"/></svg></button>
+ <button id="forward" title="Step forward 1/30 s (period)" aria-label="Step forward"><svg viewBox="0 0 24 24"><path d="M18 6v12M7 6l8 6-8 6z"/></svg></button>
+ <button id="restart" title="Replay (R)" aria-label="Replay"><svg><use href="#i-reset"/></svg></button>
+ </div>
+ <div class="clips" id="actions" role="group" aria-label="Animation"></div>
+ <select id="rate" aria-label="Playback speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option selected value="1">1.0×</option><option value="1.5">1.5×</option><option value="2">2.0×</option></select>
+ </div>
+ <div class="track">
+ <output id="current" for="scrub">0.00s</output><input type="range" id="scrub" value="0" min="0" max="5" step="0.001" aria-label="Animation time"><output id="length" for="scrub">5.00s</output>
+ </div>
+</footer>
+<script src="../../node_modules/three/build/three.min.js"></script>
+<script src="../Environment/Dread/forge.js"></script>
+<script src="../Environment/Dread/rig.js"></script>
+<script src="../Environment/Dread/bull.js"></script>
+<script src="../Environment/Dread/giant.js"></script>
+<script src="../Environment/Dread/warlord.js"></script>
+<script src="../Environment/Dread/treant.js"></script>
+<script src="../Environment/Dread/eye.js"></script>
+<script src="../Environment/Dread/crab.js"></script>
+<script src="camps.js"></script>
+<script src="view.js"></script>
+</body>
+</html>

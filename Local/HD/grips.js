@@ -1,0 +1,147 @@
+'use strict';
+// Use the game clock and pose the visual equipment before solving both hands.
+window.PlayGrips=(()=>{
+ const V=THREE.Vector3,Y=new V(0,1,0),Z=new V(0,0,1);
+ const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+ const fist=[97,91,93,95,96,4,100],punch={fingersR:fist,fingersL:fist};
+ const brace=[62,44,51,55,56,31,79],hold={fingersR:brace,fingersL:brace};
+ const empty={};
+ function socket(id,def){
+   const shape=def?.base||id||'';
+   if(/knife|dagger/.test(shape))return -.033;
+   if(/sword|cutlass/.test(shape))return -.049;
+   if(def?.rod||shape==='hoe'||def?.wtype==='wand')return -.013;
+   if(shape==='club')return .015;
+   return -.015
+ }
+ function contacts(m,s,B){
+   const {weaponObj:main,offObj:off}=m.c,def=s.mainDef,other=s.offDef;
+   const sheath=!s.preview&&(s.armed===false||s.working||s.banding);
+   if(!sheath&&!s.carry)PlayCombat.place(m,s,B,main,off);
+   const goals={};
+   // Each socket is expressed in model units. B.local is the solver's moving
+   // shoulder frame, not the game world or the global character origin.
+   function bind(side,obj,y=0,z=0,axis=Y,extra={}){
+     const p=new V(0,y,z).multiply(obj.scale).applyQuaternion(obj.quaternion).add(obj.position);
+     goals[side]={point:B.local(p),axis:axis.clone().applyQuaternion(obj.quaternion).applyQuaternion(B.inv).normalize(),...extra}
+   }
+   if(!sheath&&!s.carry&&def&&s.weaponObj&&main){
+     if(def.wtype==='bow'){
+       bind('L',main,-.019,.005);
+       if(s.drawing){
+         // The draw callback ran earlier this frame. Follow the actual nock
+         // (different resting depths on the two bows), even during partial draw.
+         if(!m.liveString)main.traverse(o=>{
+           if(o.isLine&&o.geometry.attributes.position.count===3)m.liveString=o.geometry.attributes.position
+         });
+         let z=m.liveString?m.liveString.getZ(1):-.09-.5*s.drawAmt;
+         if(main!==s.weaponObj&&m.liveString){
+           // Limit the cosmetic nock travel against the wearer's chest.
+           // This leaves aim, velocity and draw strength on the game rig.
+           const axis=Z.clone().applyQuaternion(main.quaternion).applyQuaternion(B.inv);
+           if(axis.z>.15){
+             const stop=(B.D+.087*B.sz-B.local(main.position).z)/(axis.z*main.scale.z);
+             const setDraw=m.gearFX?.bow||main.userData.setDraw;
+             if(stop>z&&setDraw){
+               setDraw(Math.max(0,s.drawAmt-2*(stop-z)));
+               z=m.liveString.getZ(1)
+             }
+           }
+         }
+         bind('R',main,0,z,Y,{string:true})
+       }
+     }else if(def.wtype==='xbow'||def.wtype==='gun'){
+       const cross=def.wtype==='xbow';
+       bind('R',main,-.047,cross?-.022:def.twoH?-.008:-.028);
+       // Release the supporting hand for the client's animated reload.
+       if(def.twoH&&s.loaded)bind('L',main,-.025,cross?.146-.056*B.broad:.185-.057*B.broad,Z,{support:true})
+     }else if(def.twoH){
+       // Let the support hand slide on long shafts as the weapon swings.
+       // The original offGrip is a hand target, sometimes past the pommel.
+       if(def.spear){
+         bind('R',main,main.userData.rearGrip??.006);
+         bind('L',main,main.userData.leadGrip??.34)
+       }else{
+         const great=/greatsword/.test(def.base||def.id||s.equip.main);
+         bind('R',main,great?-.026:.108);
+         bind('L',main,great?-.17:-.099);
+         // When the hilt goes across the body the leading wrist rides
+         // above the pommel hand. The elbow solver gets the same hint.
+         const {x,y}=goals.R.axis;
+         const amount=clamp((x-.06)*1.64,0,1)*clamp((.94-Math.abs(y))*2.4,0,1);
+         B.stack=amount*amount*(3-2*amount)
+       }
+     }else bind('R',main,socket(s.equip.main,def))
+   }
+   if(!goals.L&&off&&s.offObj&&other&&s.carry?.type!=='log'){
+     // Torches stay in the left hand even when the main weapon is slung.
+     if(other.id==='torch')bind('L',off);
+     else if(!sheath){
+       if(other.shield)bind('L',off,0,m.gearFX?.strap?-.056:0);
+       else bind('L',off,socket(s.equip.off,other))
+     }
+   }
+   const horse=s.mountC;
+   if(horse?.sp==='horse'&&!s.seat&&s.armed===false){
+     // Use the same interpolated pose and age scale as the visible bridle.
+     // Both sockets are in the horse's local frame, ordered right then left.
+     const f=globalThis.PlayEnvironment?.animalFrame?.(horse);
+     if(f?.reins&&f.rider===s){
+       const root=horse.root;
+       for(const side of ['R','L']){
+         if(goals[side])continue;
+         const i=side==='R'?0:1;
+         const p=f.reins[i].clone().multiply(root.scale).applyQuaternion(root.quaternion).add(root.position);
+         p.x-=s.pos.x;p.y-=s.gyS||0;p.z-=s.pos.z;
+         const axis=new V(i?-.09:.09,1,-.18).applyQuaternion(f.rotation).applyQuaternion(root.quaternion);
+         goals[side]={point:B.local(p.applyAxisAngle(Y,-s.yaw)),axis:axis.applyAxisAngle(Y,-s.yaw).applyQuaternion(B.inv).normalize()}
+       }
+     }
+   }
+   const a=s.mountC&&!s.seat&&s.armed===false&&globalThis.PlayEnvironment?.crew?.frame(s);
+   if(a?.helm&&s._rip?.hw===1&&a.boat===s.mountC){
+     // Use the original wrist targets, with the palm parallel to the shaft
+     // or tangent to the wheel. The deck rotation is applied after fitting.
+     const yaw=Math.atan2(a.s,a.co)-s.yaw,boat=a.boat;
+     for(const side of ['L','R']){
+       if(goals[side])continue;
+       const sign=side==='L'?1:-1,hand=s._rip['ha'+side],x=hand.x-a.base.x,z=hand.z-a.base.z;
+       const oar=boat.boatParts.oars?.[sign>0?1:0];
+       const axis=oar?new V(-sign,0,0).applyQuaternion(oar.quaternion):
+          new V(-sign*(hand.y-a.base.y-1.05),sign*(a.co*x-a.s*z),0);
+       const p=new V(hand.x-s.pos.x,hand.y-(s.gyS||0),hand.z-s.pos.z).applyAxisAngle(Y,-s.yaw);
+       goals[side]={point:B.local(p),axis:axis.applyAxisAngle(Y,yaw).applyQuaternion(B.inv).normalize()}
+     }
+   }
+   return goals
+ }
+ function pose(m,s,clip,phase,dt){
+   if(!m.hands)return;
+   const S=m.c.segs;
+   if(!S.uArmR||!S.uArmL||!S.fArmR||!S.fArmL)return;
+   const active=s.state==='active'||s.state==='getup';
+   const special=!active||s.rollU>=0||s.climbU>=0||s.grab||s.carry||s.banding||s.working||s.swimming||s.sleeping;
+   const fists=active&&!special&&s.armed!==false&&!s.weaponObj&&!s.offObj;
+   // For a roll, ladder, hand work or other full-body animation preserve the
+   // authored shoulder and elbow positions. Never reach back to a slung weapon.
+   if(special||fists)PlayStride.clear(s);
+   const gait=special||fists?null:PlayStride.prepare(m,s,dt);
+   if(special){
+     m.contacts={};m.handScale=Math.sqrt(S.fArmR.scale.x*S.fArmR.scale.y)
+   }else{
+     PlayCombat.shoulder(m,s);
+     m.liveGrip=(_profile,B)=>{
+       const goals=contacts(m,s,B);
+       if(!s.weaponObj&&s.armed!==false&&s.state==='active'&&!s.cower&&!s.mountC){
+         goals.R=PlayCombat.punch(s,B,'R');
+         if(!s.offObj)goals.L=PlayCombat.punch(s,B,'L')
+       }
+       return goals
+     };
+     try { StudioFit.pose(m,clip,phase) } finally { m.liveGrip=null }
+   }
+   const hands=gait?PlayStride.arms(gait,m,s):fists?punch:s.carry||s.grab?hold:empty;
+   StudioHands.pose(m,clip,phase,hands)
+ }
+ return {pose}
+})();

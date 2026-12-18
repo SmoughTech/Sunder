@@ -41,12 +41,32 @@ const Social = {
   onDuel(m) { if (m.left > 0) { this.duel = { with: m.with, left: m.left, at: performance.now() / 1000 }; $('duelBox').classList.remove('hidden'); } else { if (this.duel) feed(`Your duel with ${m.with} is over.`, 'info'); this.duel = null; $('duelBox').classList.add('hidden'); } },
   onTrade(m) {
     const P = $('tradePanel'); if (m.closed) { this.trade = null; P.classList.add('hidden'); if (m.why) feed(m.why, 'info'); return; }
+    const bag=$('tInv'), same=this.trade?.with===m.with;
+    const expanded=same&&bag.querySelector('details')?.open, scroll=same?bag.scrollTop:0;
     this.trade = m; P.classList.remove('hidden'); P.querySelector('.with').textContent = m.with;
     const row = q => `<div class="trow"><img src="${icon(q.id)}" alt=""><span>${escH((ITEMS[q.id] || { name: q.id }).name)}</span><b>${q.n > 1 ? '×' + q.n : ''}</b></div>`;
     $('tMine').innerHTML = m.mine.map(row).join('') || '<div class="tempty">Click items below to offer them</div>'; $('tTheirs').innerHTML = m.theirs.map(row).join('') || '<div class="tempty">Nothing yet</div>';
     $('tOkMine').textContent = m.okMine ? '✔ You accepted' : ''; $('tOkTheirs').textContent = m.okTheirs ? `✔ ${m.with} accepted` : '';
     const offered = new Set(m.mine.map(q => q.idx)); const inv = Net.you ? Net.you.inv : [];
-    $('tInv').innerHTML = inv.map((s, i) => s ? `<div class="tslot ${offered.has(i) ? 'on' : ''}" data-i="${i}" title="${escH((ITEMS[s.id] || { name: s.id }).name)}"><img src="${icon(s.id)}" alt="">${s.n > 1 ? `<b>${s.n}</b>` : ''}</div>` : '').join('');
+    const cards=inv.find(s=>s?.id==='card_stack')?.inv||[];
+    const giving=new Map(m.mine.filter(q=>q.idx==null).map(q=>[q.id,q.n]));
+    const ordinary=inv.map((s,i)=>{
+      if(!s||s.id==='card_stack')return '';
+      const loaded=s.inv?.some(row=>row?.id==='card_stack'||ITEMS[row?.id]?.card);
+      const label=loaded?'Remove loose cards from this backpack before trading it.':ITEMS[s.id]?.name||s.id;
+      return `<div class="tslot ${offered.has(i) ? 'on' : ''}" ${loaded?'aria-disabled="true" style="opacity:.55;cursor:not-allowed"':`data-i="${i}"`} title="${escH(label)}"><img src="${icon(s.id)}" alt="">${s.n > 1 ? `<b>${s.n}</b>` : ''}</div>`;
+    }).join('');
+    const details=cards.length?`<details class="trade-cards" ${expanded?'open':''}>
+      <summary>Loose cards &middot; ${cards.reduce((n,q)=>n+q.n,0)}</summary>
+      <p>Click to offer one, Shift-click to offer all copies. Repeat to withdraw.</p>
+      <div>${[...cards].sort((a,b)=>ITEMS[a.id].name.localeCompare(ITEMS[b.id].name)).map(({id,n})=>{
+        const q=ITEMS[id],amount=giving.get(id);
+        return `<button type="button" data-offer-card="${id}" data-count="${n}" aria-pressed="${!!amount}" title="${escH(q.desc)}">
+          <img src="${icon(id)}" alt=""><span style="color:${q.color}">${escH(q.name)}</span>
+          <b>${amount?'&#10003; '+amount+' of '+n:'&times;'+n}</b></button>`;
+      }).join('')}</div></details>`:'';
+    bag.innerHTML=details+ordinary;
+    bag.scrollTop=scroll;
   },
   toggleMap(on) {
     this.mapOpen = on === undefined ? !this.mapOpen : on; $('mapPanel').classList.toggle('hidden', !this.mapOpen); if (this.mapOpen) { this.mapPan.x = this.mapPan.z = 0; this.drawMap(); }
@@ -148,8 +168,29 @@ const Explore = {
 // wiring
 $('imenu').addEventListener('click', e => { const nb = e.target.closest('button[data-n]'); if (nb && Social.menuFor) { send({ t: 'social', op: nb.dataset.n, to: Social.menuFor }); Social.closeMenu(); return; } const b = e.target.closest('button[data-k]'); if (!b || !Social.menuFor) return; send({ t: 'social', op: 'invite', kind: b.dataset.k, to: Social.menuFor }); Social.closeMenu(); });
 $('imClose').onclick = () => Social.closeMenu();
-$('tInv').addEventListener('click', e => { const s = e.target.closest('.tslot[data-i]'); if (s) send({ t: 'trade', op: 'offer', idx: +s.dataset.i }); });
-$('tAccept').onclick = () => send({ t: 'trade', op: 'accept' }); $('tCancel').onclick = () => send({ t: 'trade', op: 'cancel' });
+{
+  const sheet=document.createElement('style');
+  sheet.textContent=`
+    #tradePanel{max-height:95vh;overflow:auto}
+    #tInv{max-height:min(238px,35vh);overflow:auto}
+    #tInv .trade-cards{flex:1 0 100%;color:var(--gold2);background:#0a121d;border:1px solid var(--line);box-sizing:border-box}
+    #tInv .trade-cards summary{cursor:pointer;padding:8px 10px;font:15px Georgia,serif}
+    #tInv .trade-cards p{margin:0 9px 8px;font:11px system-ui;color:#c9c0ad}
+    #tInv .trade-cards>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;padding:0 6px 6px}
+    #tInv .trade-cards button{display:flex;gap:5px;align-items:center;background:#111e2b;border:1px solid #293343;color:var(--ink);font:12px system-ui;cursor:pointer;text-align:left}
+    #tInv .trade-cards button:is(:hover,[aria-pressed=true]){background:#28333a;border-color:var(--gold)}
+    #tInv .trade-cards b{margin-left:auto;font-size:11px;color:var(--gold2);white-space:nowrap}
+    #tInv .trade-cards img{width:26px;height:32px;object-fit:contain}
+  `;
+  document.head.appendChild(sheet);
+}
+$('tInv').addEventListener('click', e => {
+  const card=e.target.closest('[data-offer-card]');
+  if (card) return send({t:'trade',op:'offer',item:card.dataset.offerCard,all:e.shiftKey,available:+card.dataset.count});
+  const s=e.target.closest('.tslot[data-i]');
+  if (s) send({t:'trade',op:'offer',idx:+s.dataset.i});
+});
+$('tAccept').onclick = () => send({ t:'trade', op:'accept', revision:Social.trade?.revision }); $('tCancel').onclick = () => send({ t: 'trade', op: 'cancel' });
 $('mapClose').onclick = () => Social.toggleMap(false);
 addEventListener('keyup', e => { if (e.code === 'KeyF') Social.fUp(); });
 setInterval(() => Social.step(), 50);

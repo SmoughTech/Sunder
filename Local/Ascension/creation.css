@@ -1,0 +1,181 @@
+/* One full-window observatory, with every control scoped to the lobby. */
+#charsel {
+  --cs-bg:#0b1420;--cs-ink:#f6efdf;--cs-faint:#a4b7c9;--cs-line:#dec0863d;--cs-gold:#dec086;--cs-green:#70dfcf;
+  --cs-pad:clamp(18px,3.3vw,70px);--cs-gap:clamp(14px,2.25vh,31px);
+  background:radial-gradient(ellipse at 50% 42%,#1d3446 0,#0c1928 45%,#08111b 75%,#050c16 100%);
+  color:var(--cs-ink);font:clamp(13px,1vw,16px)/1.49 "Segoe UI",sans-serif;
+  position:fixed;inset:0;z-index:120;overflow:auto;isolation:isolate;
+}
+#charsel [hidden]{display:none!important}
+#charsel .csForge{
+  display:grid;grid-template-rows:clamp(72px,11vh,122px) minmax(0,1fr) clamp(82px,12vh,138px);
+  width:min(100%,2050px);height:min(100%,1240px);margin:auto;position:relative;
+  padding:0 var(--cs-pad);isolation:isolate
+}
+#charsel button{
+  font:inherit;color:inherit;cursor:pointer;border:1px solid transparent;background:none;
+  text-transform:none;letter-spacing:normal;box-shadow:none;border-radius:0;
+  display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:6px 10px;
+  transition:background .15s,color .15s,border-color .15s;line-height:1.25
+}
+#charsel button:hover{color:var(--cs-green);background:#84d1e30b}
+#charsel button:disabled{opacity:.65;cursor:progress}
+#charsel :focus-visible{outline:2px solid #82e9e1;outline-offset:-2px}
+#charsel svg{flex:none;display:block}
+#charsel .csDust{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:-1}
+#charsel .csDust i{position:absolute;width:var(--glint);height:var(--glint);border-radius:50%;background:#fff7d3;box-shadow:0 0 6px 1px #9ad6fa6b;opacity:.25;animation:csGlint 9s ease-in-out infinite}
+@keyframes csGlint{50%{opacity:.75;transform:translate(5px,-15px)}}
+#charsel .csHeader,#charsel .csFoot{display:grid;align-items:center;grid-template-columns:1fr auto 1fr;position:relative;gap:15px}
+#charsel .csHeader{border-bottom:1px solid var(--cs-line)}
+#charsel .csFoot{border-top:1px solid var(--cs-line)}
+#charsel .csMark{display:flex;align-items:center;gap:.4em;color:var(--cs-gold);text-transform:uppercase;letter-spacing:.21em;font:clamp(18px,2vw,35px) Georgia,serif;letter-spacing:.2em}
+#charsel .csMark svg{filter:drop-shadow(0 0 7px #f9ca8166)}
+#charsel #csLeave{justify-self:end;font-size:13px;color:var(--cs-faint);padding-right:0}
+#charsel #csLeave:hover{color:var(--cs-ink)}
+#charsel #csPath{display:flex;align-items:stretch;justify-content:center;height:100%}
+#charsel #csPath>span,#charsel #csPath button{color:var(--cs-faint);display:flex;align-items:center;justify-content:center;font:clamp(15px,1.3vw,23px) Georgia,serif;gap:12px;position:relative;padding:0 clamp(12px,1.8vw,36px)}
+#charsel #csPath>span{color:var(--cs-ink);font-size:clamp(19px,2vw,34px);letter-spacing:.04em;gap:20px}
+#charsel #csPath button i{font:600 10px "Segoe UI",sans-serif;color:inherit;width:26px;height:26px;border:1px solid #8da8bf57;display:grid;place-items:center;border-radius:100%}
+#charsel #csPath button:hover{color:var(--cs-ink)}
+#charsel #csPath button[aria-current=step]{color:var(--cs-ink);background:linear-gradient(transparent,#61dfcc0c)}
+#charsel #csPath button[aria-current=step]:after{content:"";position:absolute;inset:auto 4% -2px;height:2px;background:linear-gradient(90deg,transparent,#73d9c5,transparent)}
+#charsel #csPath button[aria-current=step] i{border-color:var(--cs-green);color:var(--cs-green);box-shadow:0 0 15px #72dac92e}
+#charsel .csBody{display:grid;grid-template-columns:29% minmax(0,1fr) 29%;min-height:0;position:relative}
+#charsel .csSide{position:relative;align-self:center;max-height:100%;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#456174 transparent;padding:var(--cs-gap) 2px;overscroll-behavior:contain}
+#charsel .csLabel,#charsel .csValues small,#charsel #csIdentity label{
+  display:flex;gap:10px;align-items:center;color:var(--cs-gold);font:600 clamp(10px,.8vw,13px)/1.3 "Segoe UI",sans-serif;letter-spacing:.18em;text-transform:uppercase
+}
+#charsel .csLabel:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--cs-line),#dec08607)}
+#charsel .csGem{display:inline-block;width:6px;height:6px;border:1px solid var(--cs-gold);transform:rotate(45deg);flex:none}
+#charsel h2{font:clamp(30px,3vw,55px)/1.08 Georgia,serif;letter-spacing:.01em;color:var(--cs-ink);margin:clamp(7px,1.1vh,16px) 0 0;overflow-wrap:anywhere}
+#charsel p{margin:8px 0 0;color:#c5d1dc;font:inherit;line-height:1.44}
+#charsel p.csTraits{color:var(--cs-green);font-size:.95em}
+#charsel .csRaces{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(4px,.72vh,9px);
+  margin:clamp(8px,1.45vh,18px) 0 0
+}
+#charsel .csRaces button{
+  color:#b7c9d8;flex-direction:column;gap:3px;position:relative;
+  font:clamp(12px,1.03vw,18px)/1.1 Georgia,serif;padding:clamp(4px,.68vh,9px) 0;
+  border:1px solid #abc6e11c;background:linear-gradient(#1d30412e,#1326376b);
+}
+#charsel .csRaces button img,#charsel .csSaved button img{
+  display:block;width:clamp(35px,6.75vh,88px);height:clamp(35px,6.75vh,88px);
+  object-fit:cover;max-width:90%;border-radius:50%;border:1px solid #9eb6cd33;
+  background:radial-gradient(#34495c,#132639);filter:saturate(.85)
+}
+#charsel .csRaces button:hover,#charsel .csFamilies button:hover,#charsel .csSaved button:hover,#charsel .csPick button:hover{background-color:#1e3a4d;border-color:#b4d7e670;color:white}
+#charsel .csRaces button[aria-pressed=true],#charsel .csPick button[aria-pressed=true],#charsel .csFamilies button[aria-pressed=true],#charsel .csSaved button[aria-pressed=true]{
+  border-color:#7adacbc4;color:#a4f5e7;background:radial-gradient(ellipse at 50% 40%,#39646680,#1d393eee);
+  box-shadow:inset 0 0 23px #50f0dc12,0 0 14px #85f3e114
+}
+#charsel .csRaces button[aria-pressed=true] img{border-color:var(--cs-green);filter:none}
+#charsel .csRaces button[aria-pressed=true]:before{content:"";position:absolute;top:6px;right:7px;width:5px;height:5px;transform:rotate(45deg);background:var(--cs-green);box-shadow:0 0 9px #a4fff1}
+#charsel .csValues{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin-top:var(--cs-gap);border-block:1px solid var(--cs-line);padding:clamp(7px,1.3vh,17px) 0;background:linear-gradient(90deg,transparent,#91aeb709,transparent)}
+#charsel .csValues div{display:grid;justify-items:center;gap:3px;cursor:help}
+#charsel .csValues div+div{border-left:1px solid #a0bed32e}
+#charsel .csValues small{color:var(--cs-faint);letter-spacing:.08em}
+#charsel .csValues b{font:clamp(21px,1.8vw,31px)/1.1 Georgia,serif}
+#charsel .csBlock{margin-top:var(--cs-gap)}
+#charsel .csGift{display:grid;grid-template-columns:1fr auto auto;gap:0 9px;align-items:center;margin-top:calc(var(--cs-gap)*.68)}
+#charsel .csGift b{font:clamp(17px,1.44vw,25px)/1.1 Georgia,serif}
+#charsel .csGift small{font-size:12px;color:var(--cs-faint);font-variant-numeric:tabular-nums}
+#charsel .csGift kbd{font:600 11px/1.5 "Segoe UI";padding:1px 6px;border:1px solid var(--cs-line);color:var(--cs-gold);border-radius:3px;background:#dec0860b}
+#charsel .csGift p{grid-column:1/-1;margin-top:5px;font-size:.97em}
+#charsel .csMagic{display:flex;align-items:center;gap:9px;margin-top:10px;color:var(--cs-green);font:clamp(16px,1.3vw,24px) Georgia,serif}
+#charsel .csMagic span{font:clamp(12px,1vw,16px) "Segoe UI",sans-serif;margin-left:auto;color:var(--cs-ink);text-align:right}
+#charsel #csPortrait{position:relative;min-width:0;min-height:0;isolation:isolate}
+#charsel #csPortrait:before{content:"";position:absolute;pointer-events:none;inset:-5% -17% 0;z-index:-1;background:radial-gradient(ellipse,var(--cs-halo),transparent 66%);opacity:.24}
+#charsel .csOrbit{width:98%;max-height:93%;position:absolute;top:46%;left:50%;transform:translate(-50%,-50%);color:#f7da9f;opacity:.37;pointer-events:none;z-index:-1}
+#charsel #csView{position:absolute;inset:2.6% 0 9%;cursor:grab;touch-action:none}
+#charsel #csView:active{cursor:grabbing}
+#charsel #csView canvas{position:absolute;display:block;width:100%;height:100%;inset:0}
+#charsel #csView.csCropped canvas{mask-image:linear-gradient(transparent,#000 4%,#000 87%,transparent)}
+#charsel #csFallback{display:grid;place-items:center;height:100%;color:var(--cs-gold)}
+#charsel #csFallback img{width:42%;border-radius:50%;box-shadow:0 0 80px #b0e1da66}
+#charsel .csTools{position:absolute;bottom:2%;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:5px;color:var(--cs-faint);font-size:12px;white-space:nowrap}
+#charsel .csTools button{background:#0b162151;border:1px solid #a2c8df40;padding:6px;border-radius:50%}
+#charsel .csTools i{width:1px;height:17px;margin:0 8px;background:#a2c8df40}
+#charsel .csTools button:hover{border-color:var(--cs-green);color:var(--cs-green)}
+#charsel .csColors,#charsel .csPick,#charsel .csInline{display:flex;align-items:center;gap:clamp(5px,.65vw,12px);margin-top:12px}
+#charsel .csColors button{padding:3px;border-radius:50%;border:1px solid #b4d7e643;aspect-ratio:1;width:clamp(26px,3.1vw,46px)}
+#charsel .csColors button i{display:block;border-radius:50%;width:100%;height:100%;border:1px solid #d7ebff26;box-shadow:inset 0 0 13px #0d121d3d}
+#charsel .csColors button[aria-pressed=true]{border-color:var(--cs-green);box-shadow:0 0 12px #88fff03b}
+#charsel #csOptions:has(#cDye){--cs-gap:clamp(11px,1.75vh,23px)}
+#charsel #csOptions:has(#cDye) :is(.csColors,.csPick){margin-top:clamp(5px,1vh,10px)}
+#charsel .csPick button,#charsel .csInline button,#charsel #csContext button{border:1px solid #a1bed43d;padding:11px;flex:auto}
+#charsel .csInline{margin-top:calc(var(--cs-gap)*1.7);color:var(--cs-gold)}
+#charsel .csInline button:hover,#charsel #csContext button:hover{border-color:var(--cs-gold)}
+#charsel .csFamilies,#charsel .csSaved{display:grid;gap:clamp(5px,1vh,12px);margin-top:16px}
+#charsel .csFamilies button,#charsel .csSaved button{color:#d8e2ea;background:#132636b0;border:1px solid #aec8d934;padding:clamp(9px,1.8vh,24px);gap:16px;justify-content:flex-start;text-align:left;font:clamp(18px,1.5vw,25px)/1.2 Georgia,serif}
+#charsel .csFamilies button svg:last-child{margin-left:auto}
+#charsel .csFamilies button svg:first-child{color:var(--cs-gold)}
+#charsel .csFamilies small,#charsel .csSaved small{display:block;font:13px "Segoe UI";color:var(--cs-faint);margin-top:2px}
+#charsel .csBranches{display:grid;grid-template-columns:repeat(2,1fr);margin:12px 0 16px;gap:10px;color:#f3e2c7}
+#charsel .csBranches span{display:flex;align-items:center;gap:8px}
+#charsel .csSaved button{font-size:17px;padding:7px 12px;gap:12px;overflow-wrap:anywhere}
+#charsel .csSaved button img{width:39px;height:39px}
+#charsel[data-page=choose] #csOptions{display:flex;flex-direction:column}
+#charsel[data-page=choose] #csOptions h2{font-size:clamp(24px,2.5vw,44px)}
+#charsel[data-page=choose] .csSaved{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#456174 transparent;gap:clamp(3px,.68vh,10px);margin-top:12px}
+#charsel[data-page=choose] .csSaved button{padding:clamp(3px,.55vh,8px) 10px;gap:12px}
+#charsel #csIdentity{display:flex;align-items:center;width:clamp(280px,29vw,460px);border:1px solid #dec08666;background:#050f1a92;min-height:45px;gap:10px;padding:0 4px 0 16px}
+#charsel #csIdentity:focus-within{border-color:var(--cs-green)}
+#charsel #csIdentity label{width:auto}
+#charsel #cName{background:none;color:var(--cs-ink);min-width:0;border:none;font:clamp(16px,1.32vw,21px) Georgia,serif;padding:12px 6px;outline:0}
+#charsel #cName::placeholder{color:#879caf}
+#charsel #csIdentity button{color:var(--cs-gold);padding:6px}
+#charsel #csContext{color:var(--cs-faint)}
+#charsel #csContext button{padding:10px 19px;color:var(--cs-ink)}
+#charsel #csSummary{font:clamp(18px,2vw,27px) Georgia,serif;letter-spacing:.05em}
+#charsel #csCommit{justify-self:end}
+#charsel #csCreate{padding:13px clamp(17px,2vw,37px);color:#101b22;font:600 clamp(16px,1.24vw,21px) Georgia,serif;background:linear-gradient(120deg,#c49c5f,#f3d9a1 48%,#dfb773);border:1px solid #f7dea9;outline:1px solid #dec0866a;outline-offset:3px;gap:17px}
+#charsel #csCreate:hover{filter:brightness(1.12);box-shadow:0 0 28px #f5cc7742}
+#charsel #csCreate:focus-visible{outline:2px solid var(--cs-green)}
+#charsel #csErr{position:absolute;bottom:clamp(76px,11.2vh,132px);left:50%;transform:translateX(-50%);background:#122333;border:1px solid var(--cs-gold);padding:8px 18px;text-align:center;color:#ffe2b3;box-shadow:0 5px 15px #040d19;max-width:86%}
+#charsel #csErr:empty{display:none}
+@media(max-height:740px){
+  #charsel{--cs-gap:12px}
+  #charsel .csForge{grid-template-rows:59px minmax(0,1fr) 71px}
+  #charsel .csRaces button img{width:clamp(30px,6.2vh,49px);height:clamp(30px,6.2vh,49px)}
+  #charsel .csGift p{font-size:12px}
+  #charsel .csSaved{gap:4px;margin-top:8px}
+  #charsel .csSaved button{padding:4px 8px}
+  #charsel .csSaved button img{width:33px;height:33px}
+  #charsel[data-page=choose] .csSaved small{font-size:11px;margin-top:0}
+  #charsel[data-page=choose] .csSaved button{padding:2px 8px;font-size:15px}
+  #charsel[data-page=choose] .csSaved{gap:3px;margin-top:7px}
+  #charsel .csFamilies button{padding:8px 14px}
+  #charsel #csCreate{padding:9px 18px}
+  #charsel #csView{bottom:11%}
+  #charsel #csErr{bottom:62px}
+}
+@media(max-width:965px){
+  #charsel{--cs-pad:18px}
+  #charsel .csMark{font-size:16px;letter-spacing:.09em;gap:4px}
+  #charsel #csPath button{gap:6px;padding:0 8px;font-size:14px}
+  #charsel .csTools{gap:2px}
+  #charsel .csTools button{padding:4px}
+  #charsel .csTools span{font-size:11px}
+  #charsel .csBody{grid-template-columns:30% minmax(0,1fr) 30%}
+  #charsel .csRaces button{font-size:11px}
+  #charsel .csRaces{gap:4px}
+  #charsel .csColors{gap:4px}
+  #charsel .csPick button,#charsel .csInline button{padding:8px 5px}
+}
+@media(max-width:750px){
+  #charsel .csForge{height:auto;min-height:100vh;grid-template-rows:auto auto auto}
+  #charsel .csBody{grid-template-columns:45% 55%}
+  #charsel #csDetail{grid-column:1/-1}
+  #charsel .csHeader,#charsel .csFoot{grid-template-columns:1fr auto;min-height:66px;padding:13px 0}
+  #charsel #csPath{grid-row:2;grid-column:1/-1;height:42px}
+  #charsel .csTools span,#charsel #csContext span{display:none}
+  #charsel #csPortrait{min-height:390px}
+  #charsel #csIdentity{grid-row:1;grid-column:1/-1;width:100%}
+  #charsel #csSummary{display:none}
+  #charsel #csErr{position:fixed;bottom:12px}
+  #charsel .csRaces{grid-template-columns:repeat(2,1fr)}
+  #charsel .csColors,#charsel .csPick,#charsel .csInline{flex-wrap:wrap}
+  #charsel .csRaces button img{height:45px;width:45px}
+}
+@media(prefers-reduced-motion:reduce){#charsel .csDust i{animation:none}}

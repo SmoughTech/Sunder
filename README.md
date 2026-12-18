@@ -84,3 +84,13 @@ Players join with `ws://YOUR_SERVER_IP:7777`. Open port 7777 (TCP) in the provid
 - **Never reuse a version number.** If `v0.1.1` already exists, the workflow skips the build. Bump the number for every release.
 - **Mac and Linux:** Linux AppImage builds work. Uncomment the Linux job in the workflow, or run `npm run dist:all`. Mac auto-update requires a paid Apple developer account for signing, so it's left out for now.
 - **Controls in the game window:** F11 toggles fullscreen. Ctrl+Shift+I opens developer tools if something breaks. Closing the game window returns to the launcher.
+
+## Expansion layers (0.100.0)
+
+The game in `server/`, `shared/` and `client/` is extended by the layers in `Local/` (with art sources in `Studio/`, `Djinn/`, `Frogman/` and `Underworld/`):
+
+- **Server:** `server/live.js` is the live entry (`npm run server`, and the Docker image's command). It loads `server/server.js` through `Local/Races/server.cjs`, which applies the new races, Ascension (Galaxy, magic, cards), mine workings and roads in memory. Each patch is anchored to exact source text and refuses to start if `server.js` has changed under it.
+- **Client:** `sh client/build.sh` runs `Local/Ascension/build.cjs`, which builds `game/index.html` with the shared rules, the new UI and the display layers (character models, environment, lighting, workings) baked in, and adds the character model picker to `launcher/index.html`.
+- **Wipe:** `server/live.js` moves the existing world aside once per `WIPE` id and starts a new one. Change the id to wipe again.
+- **Checks:** `node checks/cards.cjs`, `cards-hero.cjs`, `galaxy.cjs`, `galaxy-host.cjs`, `magic.cjs`.
+- **Local play:** `npx electron Local` starts a private world on 127.0.0.1 with its data in `SunderData/`.

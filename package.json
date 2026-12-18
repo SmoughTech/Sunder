@@ -1,7 +1,7 @@
 {
   "name": "sunder",
   "productName": "Sunder",
-  "version": "0.99.63",
+  "version": "0.100.0",
   "description": "Top-down physics brawler with directional combat, ragdolls and gore.",
   "author": "SmoughTech",
   "license": "UNLICENSED",
@@ -12,7 +12,7 @@
     "dist": "electron-builder --win",
     "dist:all": "electron-builder --win --linux",
     "release": "electron-builder --win --publish always",
-    "server": "node server/server.js",
+    "server": "node server/live.js",
     "build:client": "sh client/build.sh"
   },
   "dependencies": {

@@ -236,6 +236,11 @@ const Grave = {
     this.pillar.visible = d > 4; this.pillar.position.set(g.x, GH(g.x, g.z) + 20, g.z); this.pillar.material.opacity = 0.1 + 0.06 * Math.sin(performance.now() / 400);
   }
 };
+// A collection is one physical item. Its badge counts the cards inside,
+// including duplicates. Old individual hotbar bindings still count their id.
+function looseCardCount(stack, itemId) {
+  return (stack?.inv || []).reduce((n, q) => n + (q && (!itemId || q.id === itemId) ? q.n : 0), 0);
+}
 const Hotbar = {
   slots: new Array(8).fill(null), known: new Set(), key: '',
   load() { try { const a = JSON.parse(localStorage.getItem('sunder.hotbar') || 'null'); if (Array.isArray(a)) for (let i = 0; i < 8; i++) this.slots[i] = a[i] && ITEMS[a[i]] ? a[i] : null; const k = JSON.parse(localStorage.getItem('sunder.hbknown') || '[]'); for (const id of k) this.known.add(id); } catch (e) { } },
@@ -245,7 +250,14 @@ const Hotbar = {
     $('hotbar').addEventListener('contextmenu', e => { e.preventDefault(); const h = e.target.closest('.hb'); if (h) { this.slots[+h.dataset.i] = null; this.save(); this.render(true); } });
     $('hotbar').addEventListener('click', e => { const h = e.target.closest('.hb'); if (h) this.use(+h.dataset.i); });
   },
-  count(id) { const y = Net.you; let n = 0; if (!y) return 0; for (const s of y.inv) if (s && s.id === id) n += s.n; return n; },
+  count(id) {
+    const y = Net.you; let n = 0; if (!y) return 0;
+    for (const s of y.inv) {
+      if (s?.id === 'card_stack' && id.startsWith('card_')) n += looseCardCount(s, id === 'card_stack' ? null : id);
+      else if (s && s.id === id) n += s.n;
+    }
+    return n;
+  },
   usable(id) { const d = ITEMS[id], sd = SH.ITEMS[id]; return !!(d && ((d.slot === 'main' || d.slot === 'off') || id === 'bandage' || (sd && (sd.kind === 'food' || sd.kind === 'key' || sd.tree)))); },
   autoAdd() {
     const y = Net.you; if (!y) return; const have = new Set(); for (const s of y.inv) if (s) have.add(s.id); for (const k of ['main', 'off']) if (y.equip[k]) have.add(y.equip[k]);
@@ -376,7 +388,7 @@ const UI = {
       if (!dr.moved) return; const g = $('ghost'); g.style.left = e.clientX + 'px'; g.style.top = e.clientY + 'px';
       const el = document.elementFromPoint(e.clientX, e.clientY); document.querySelectorAll('.over').forEach(o => o.classList.remove('over'));
       const tg = el && (el.closest('.slot') || el.closest('.cell') || el.closest('#dollWrap') || el.closest('.hb')); if (tg) tg.classList.add('over');
-      $('dropHint').classList.toggle('hidden', !!(el && (el.closest('#invPanel') || el.closest('#hotbar'))));
+      $('dropHint').classList.toggle('hidden', dr.id === 'card_stack' || !!(el && (el.closest('#invPanel') || el.closest('#hotbar'))));
     });
     addEventListener('pointerup', e => {
       const dr = this.drag; if (!dr) return; this.drag = null; $('ghost').classList.add('hidden'); $('dropHint').classList.add('hidden');
@@ -396,11 +408,16 @@ const UI = {
     $('storeIn').addEventListener('click', e => { const x = e.target.closest('[data-takex]'); if (x && this.storeId) return send({ t: 'store', id: this.storeId, op: 'takex', i: +x.dataset.takex }); const r = e.target.closest('[data-take]'); if (r && this.storeId) move('take', r.dataset.take, howOf(e)); });
     $('storeIn').addEventListener('contextmenu', e => { const r = e.target.closest('[data-take]'); if (r && this.storeId) { e.preventDefault(); move('take', r.dataset.take, 0); } });
     $('storeMine').addEventListener('contextmenu', e => { const r = e.target.closest('[data-put]'); if (r && this.storeId) { e.preventDefault(); move('put', r.dataset.put, 0); } });
+    $('storeMine').addEventListener('click', e => {
+      if(!e.target.closest('[data-card-view]')||kindOf()!=='store')return;
+      this.storeCards=!this.storeCards;
+      this.renderStore();
+    });
     $('storeMine').addEventListener('click', e => { const x = e.target.closest('[data-putx]'); if (x && this.storeId) return send({ t: 'store', id: this.storeId, op: 'putx', idx: +x.dataset.putx }); const r = e.target.closest('[data-put]'); if (r && this.storeId) move('put', r.dataset.put, howOf(e)); });
     $('storeInfo').addEventListener('click', e => { if (!this.storeId) return; const o = e.target.closest('[data-out]'), b = e.target.closest('[data-pen]');
       if (o) send({ t: 'pen', id: this.storeId, op: 'out', i: +o.dataset.out }); else if (b) send({ t: kindOf(), id: this.storeId, op: b.dataset.pen }); });
     $('storeTakeAll').onclick = () => { if (!this.storeId) return; const k = kindOf(); if (k === 'store') return send({ t: 'store', id: this.storeId, op: 'takeall' }); document.querySelectorAll('#storeIn [data-take]').forEach(r => send({ t: k, id: this.storeId, op: 'get', item: r.dataset.take, n: 9999 })); };
-    $('storePutAll').onclick = () => { if (!this.storeId) return; const k = kindOf(); if (k === 'store') return send({ t: 'store', id: this.storeId, op: 'putall' }); if (k === 'tower') return send({ t: 'tower', id: this.storeId, op: 'stash' }); const seen = new Set(); document.querySelectorAll('#storeMine [data-put]').forEach(r => { if (seen.has(r.dataset.put)) return; seen.add(r.dataset.put); send({ t: k, id: this.storeId, op: 'put', item: r.dataset.put, n: 9999 }); }); };
+    $('storePutAll').onclick = () => { if (!this.storeId) return; const k = kindOf(); if (k === 'store') return send({ t: 'store', id: this.storeId, op: 'putall', cardsOnly:!!this.storeCards }); if (k === 'tower') return send({ t: 'tower', id: this.storeId, op: 'stash' }); const seen = new Set(); document.querySelectorAll('#storeMine [data-put]').forEach(r => { if (seen.has(r.dataset.put)) return; seen.add(r.dataset.put); send({ t: k, id: this.storeId, op: 'put', item: r.dataset.put, n: 9999 }); }); };
     $('storePerm').onchange = e => this.storeId && send({ t: 'store', id: this.storeId, op: 'perm', perm: e.target.value }); $('lootAll').onclick = () => this.lootAll();
     $('lootList').addEventListener('click', e => { const r = e.target.closest('.lrow[data-id]'); if (!r) return; send(r.dataset.idx != null ? { t: 'take', id: +r.dataset.id, idx: +r.dataset.idx } : { t: 'take', id: +r.dataset.id }); });
     $('fireOut').onclick = () => { const s0 = this.fireId && Structs.map.get(this.fireId); if (s0) send({ t: 'fire', id: this.fireId, op: Structs.fuelNow(s0) > 0 ? 'out' : 'light' }); };
@@ -430,34 +447,13 @@ const UI = {
     const prof = this.prof = Object.assign({ name: '', server: 'ws://localhost:7777', skin: SKINS[1], hair: HAIRS[0], hairStyle: 0, beard: false, race: 'human' }, saved);
     if (q.get('name')) prof.name = q.get('name'); if (q.get('server')) prof.server = q.get('server');
     let acct = ''; try { acct = localStorage.getItem('sunder.acct') || ''; } catch (e) { } if (!/^[A-Za-z0-9]{16,64}$/.test(acct)) { acct = ''; const C = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'; for (let i = 0; i < 32; i++) acct += C[Math.floor(Math.random() * C.length)]; try { localStorage.setItem('sunder.acct', acct); } catch (e) { } }
-    Net.acct = acct; $('cName').value = prof.name; $('cServer').value = prof.server;
-    const sw = (el, list, key) => { el.innerHTML = list.map(c => `<span class="sw" data-c="${c}" style="background:#${c.toString(16).padStart(6, '0')}"></span>`).join(''); const mark = () => el.querySelectorAll('.sw').forEach(s => s.classList.toggle('on', +s.dataset.c === prof[key])); mark(); el.onclick = e => { const s = e.target.closest('.sw'); if (s) { prof[key] = +s.dataset.c; mark(); } }; };
-    if (!SH.RACES[prof.race]) prof.race = 'human';
-    const raceUI = () => { const R = SH.RACES[prof.race]; $('cRace').querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.race === prof.race));
-      const ab = R.abil.map(a => `<b>${SH.ABIL[a].name}</b>: ${SH.ABIL[a].desc}`).join('<br>'); const at = Object.keys(SH.ATTRS).map(k => `${SH.ATTRS[k].short} ${R.attrs[k]}`).join(' · ');
-      $('cRaceInfo').innerHTML = `<b>${R.name}</b>: ${R.desc}<br><span class="ra">${at}${SH.describeMods(R.mods) ? ' · ' + SH.describeMods(R.mods) : ''}</span><br>${R.abil.map((a, i) => `<b>${SH.ABIL[a].name}</b> (${'XT'[i]}): ${SH.ABIL[a].desc}`).join('<br>')}`;
-      const skins = R.skins || SKINS; if (!skins.includes(prof.skin)) prof.skin = skins[0]; sw($('cSkin'), skins, 'skin'); };
-    $('cRace').innerHTML = Object.keys(SH.RACES).map(k => `<span class="chip" data-race="${k}">${SH.RACES[k].name}</span>`).join('');
-    $('cRace').querySelectorAll('.chip').forEach(c => c.onclick = () => { prof.race = c.dataset.race; raceUI(); });
-    if (!SH.CLASSES[prof.cls]) prof.cls = 'fighter';
-    const clsUI = () => { $('cClass').querySelectorAll('.cc').forEach(c => c.classList.toggle('on', c.dataset.cls === prof.cls)); const C = SH.CLASSES[prof.cls], A = SH.ABIL[SH.CLASS_ABIL[prof.cls]];
-      $('cClassInfo').innerHTML = `<b style="color:var(--gold2)">${C.name}</b>: ${C.desc}<br><span class="ra" style="color:#cfe8c0">${SH.describeMods(C.mods)}</span><br><b>${A.name}</b> (Z): ${A.desc}`; };
-    $('cClass').innerHTML = Object.keys(SH.CLASSES).map(k => `<div class="cc" data-cls="${k}"><b>${SH.CLASSES[k].name}</b><span>${SH.ABIL[SH.CLASS_ABIL[k]].name}</span></div>`).join('');
-    $('cClass').querySelectorAll('.cc').forEach(c => c.onclick = () => { prof.cls = c.dataset.cls; clsUI(); }); clsUI();
-    sw($('cSkin'), SKINS, 'skin'); sw($('cHair'), HAIRS, 'hair'); raceUI();
-    const chips = () => { document.querySelectorAll('[data-hs]').forEach(c => c.classList.toggle('on', +c.dataset.hs === prof.hairStyle)); $('cBeard').classList.toggle('on', !!prof.beard); }; chips();
-    document.querySelectorAll('[data-hs]').forEach(c => c.onclick = () => { prof.hairStyle = +c.dataset.hs; chips(); }); $('cBeard').onclick = () => { prof.beard = !prof.beard; chips(); };
+    Net.acct = acct; $('cServer').value = prof.server;
+    if (!Object.hasOwn(SH.RACES,prof.race)) prof.race = 'human';
+    if (!Object.hasOwn(SH.CLASSES,prof.cls)) prof.cls = 'fighter';
     const save = () => { try { localStorage.setItem('sunder.profile', JSON.stringify(prof)); } catch (e) { } };
     const go = () => { prof.server = $('cServer').value.trim() || 'ws://localhost:7777'; if (!/^wss?:\/\//.test(prof.server)) prof.server = 'ws://' + prof.server; save(); SFX.init(); connect(prof.server, acct); };
     if (q.get('launch') && q.get('server')) setTimeout(go, 50); // the launcher already picked the server: go straight to the character list
     $('cGo').onclick = go; $('cServer').addEventListener('keydown', e => { if (e.key === 'Enter') go(); e.stopPropagation(); });
-    $('cName').addEventListener('keydown', e => { if (e.key === 'Enter') $('csCreate').click(); e.stopPropagation(); });
-    $('csCreate').onclick = () => { prof.name = $('cName').value.trim(); save(); send({ t: 'create', name: prof.name, race: prof.race, cls: prof.cls, app: { skin: prof.skin, hair: prof.hair, hairStyle: prof.hairStyle, beard: prof.beard } }); CharSel.pendingPlay = prof.name; };
-    $('csBack').onclick = () => CharSel.showNew(false); $('csLeave').onclick = () => { try { Net.ws.close(); } catch (e) { } location.reload(); };
-    $('csSlots').onclick = e => { const t = e.target.closest('[data-act]'); if (!t) return; const { act, name } = t.dataset;
-      if (act === 'new') return CharSel.showNew(true);
-      if (act === 'delchar' && !t.classList.contains('sure')) { t.classList.add('sure'); t.textContent = `Click again to delete ${name} for good`; setTimeout(() => { if (t.isConnected) { t.classList.remove('sure'); t.textContent = 'Delete'; } }, 4000); return; } // no browser confirm(): in Electron it leaves text boxes unable to take typing
-      send({ t: act, name }); };
     this.autoName = q.get('auto') ? prof.name : null;
   },
   status(t, bad) { $('connErr').textContent = t; $('connErr').style.color = bad ? '#ff8a70' : 'var(--dim)'; },
@@ -526,8 +522,8 @@ const UI = {
   },
   /* storage window: what's inside on top, what you can put in below */
   storeId: null,
-  openStore(id) { this.storeId = id; $('storePanel').classList.remove('hidden'); $('townPanel').classList.add('hidden'); Towers.panelFor = null; this.renderStore(); },
-  closeStore() { this.storeId = null; $('storePanel').classList.add('hidden'); },
+  openStore(id) { this.storeCards=false; this.storeId = id; $('storePanel').classList.remove('hidden'); $('townPanel').classList.add('hidden'); Towers.panelFor = null; this.renderStore(); },
+  closeStore() { this.storeCards = false; this.storeId = null; $('storePanel').classList.add('hidden'); },
   /* the watchtower's stash works like a chest that only takes upkeep materials, gold and silver */
   renderTowerStore(s) {
     const tw = s.tw || {}, up = tw.up || {}, sh = tw.stash || {}, hrs = SH.upkeepHours(sh, up), side = Towers.side(s.owner), nm = k => (ITEMS[k] || { name: k }).name, hp = s.hp != null ? s.hp : SH.TOWER_HP;
@@ -574,13 +570,24 @@ const UI = {
     $('storeTitle').textContent = B.name.toUpperCase() + `  ${SH.storeUsed(B, s.inv || {})}/${SH.storeCap(B)}${B.store.stacks ? ' stacks' : ''}`;
     const xi = s.xi || [], xrow = (q, i) => `<div class="lrow" data-takex="${i}"><img src="${icon(q.id)}" alt=""><span${q.en ? ` style="color:${SH.ENCH_COL[q.en.t]}"` : ''}>${escH(q.en ? SH.enchName(q.id, q.en) : nm(q.id))}${q.en ? ` <small style="opacity:.75">${escH(q.en.desc)}</small>` : ''}${q.inv && q.inv.length ? ` <small style="opacity:.75">holds ${q.inv.length}</small>` : ''}</span><span class="n">×1</span></div>`;
     $('storeIn').hset = Object.keys(inv).length || xi.length ? Object.entries(inv).map(([id, q]) => `<div class="lrow" data-take="${id}"><img src="${icon(id)}" alt=""><span>${nm(id)}</span><span class="n">×${q}</span></div>`).join('') + xi.map(xrow).join('') : '<div class="lhint" style="border:0">Empty</div>';
-    const allow = id => !B.store.only || B.store.only.includes(id); const g = this.invGrid(allow); $('storeMine').hset = g.h; $('storeFree').textContent = (B.store.only ? '· holds ' + B.store.only.map(nm).join(', ').toLowerCase() : '· ' + g.free);
+    const allow = id => !B.store.only || B.store.only.includes(id); const g = this.invGrid(allow); $('storeFree').textContent = (B.store.only ? '· holds ' + B.store.only.map(nm).join(', ').toLowerCase() : '· ' + g.free);
+    const stack=y.inv.find(q=>q?.id==='card_stack');
+    if(this.storeCards && stack && !B.store.only){
+      const list=stack.inv.map(q=>`<div class="lrow" data-put="${q.id}" title="${escH(nm(q.id))}"><img src="${icon(q.id)}" alt=""><span>${escH(nm(q.id))}</span><span class="n">×${q.n}</span></div>`).join('');
+      $('storeMine').hset=`<div style="grid-column:1/-1"><button class="mini" data-card-view>‹ Back to bag</button><div class="slist">${list}</div></div>`;
+      $('storePutAll').textContent='Put all cards';
+    }else {this.storeCards=false;$('storeMine').hset=g.h;}
     const pm = $('storePerm'); pm.classList.toggle('hidden', s.owner !== Net.name); pm.value = s.perm || (B.store.perm ? 'me' : 'all');
   },
   /* your 24 slots as a small grid under a container; put(id) says whether a slot can go in */
   invGrid(put) {
     const y = Net.you; if (!y) return { h: '', free: '' }; const nm = id => (ITEMS[id] || { name: id }).name; let h = '', used = 0;
     for (let i = 0; i < y.inv.length; i++) { const q = y.inv[i]; if (!q) { h += '<div class="pc"></div>'; continue; } used++; const ok = put && put(q.id), whole = !!(q.en || (q.inv && q.inv.length));
+      if(q.id==='card_stack'){
+        const n=looseCardCount(q);
+        h+=`<div class="pc ${put?(ok?'put':'no'):''}" ${ok?'data-card-view':''} title="${n} loose cards${ok?' · Click to choose a card':''}"><img src="${icon(q.id)}" alt="Loose Cards"><i>${n}</i></div>`;
+        continue;
+      }
       h += `<div class="pc ${put ? (ok ? 'put' : 'no') : ''}" ${whole && q.en ? `style="box-shadow:inset 0 0 0 2px ${SH.ENCH_COL[q.en.t]}"` : ''} ${ok ? (whole ? `data-putx="${i}"` : `data-put="${q.id}"`) : ''} title="${escH(nm(q.id))}${q.n > 1 ? ' ×' + q.n : ''}"><img src="${icon(q.id)}" alt="">${q.n > 1 ? `<i>${q.n}</i>` : ''}</div>`; }
     if (y.carry && y.carry.type === 'log') { const ok = put && put('log'); h += `<div class="pc ${put ? (ok ? 'put' : 'no') : ''}" ${ok ? 'data-put="log"' : ''} title="Log (carried)"><img src="${icon('log')}" alt="">${y.carry.n > 1 ? `<i>${y.carry.n}</i>` : ''}</div>`; }
     return { h, free: `${y.inv.length - used} free` };
@@ -594,7 +601,7 @@ const UI = {
     const nm = id => (ITEMS[id] || { name: id }).name; let h = ''; const loose = L.filter(i => i.type !== 'bag');
     if (loose.length) { h += `<div class="lhead"><span>On the ground</span></div>`; const groups = new Map(); for (const it of loose) { const g = groups.get(it.type) || []; g.push(it); groups.set(it.type, g); }
       for (const [type, g] of groups) h += `<div class="lrow" data-id="${g[0].id}"><img src="${icon(type)}" alt=""><span>${nm(type)}${SH.ITEMS[type] && SH.ITEMS[type].heavy ? ' <span style="color:var(--dim)">(butcher with a knife)</span>' : ''}</span><span class="n">${g.length > 1 ? '×' + g.length : ''}</span></div>`; }
-    for (const b of L.filter(i => i.type === 'bag')) { h += `<div class="lhead"><span>${b.chest ? escH(b.label || 'Chest') + ' chest' : b.label ? escH(b.label) : b.purse ? 'Purse' : b.owner ? escH(b.owner) + "'s bag" : 'Bag'}${b.crime && b.owner !== Net.name ? ' <span style="color:#ff8a70">· crime</span>' : ''}</span></div>`; (b.inv || []).forEach((s, i) => { h += `<div class="lrow sub" data-id="${b.id}" data-idx="${i}"><img src="${icon(s.id)}" alt=""><span>${nm(s.id)}</span><span class="n">${s.n > 1 ? '×' + s.n : ''}</span></div>`; }); }
+    for (const b of L.filter(i => i.type === 'bag')) { h += `<div class="lhead"><span>${b.chest ? escH(b.label || 'Chest') + ' chest' : b.label ? escH(b.label) : b.purse ? 'Purse' : b.owner ? escH(b.owner) + "'s bag" : 'Bag'}${b.crime && b.owner !== Net.name ? ' <span style="color:#ff8a70">· crime</span>' : ''}</span></div>`; (b.inv || []).forEach((s, i) => { const count=s.id==='card_stack'?looseCardCount(s):s.n;h += `<div class="lrow sub" data-id="${b.id}" data-idx="${i}"><img src="${icon(s.id)}" alt=""><span>${nm(s.id)}</span><span class="n">${count > 1 ? '×' + count : ''}</span></div>`; }); }
     $('lootList').innerHTML = h; const g = this.invGrid(null); $('lootInv').innerHTML = g.h; $('lootFree').textContent = '· ' + g.free;
   },
   lootAll() { for (const it of this.lootItems()) if (it.type === 'bag') send({ t: 'take', id: it.id, idx: null }); else if (!(SH.ITEMS[it.type] && SH.ITEMS[it.type].heavy) && it.type !== 'log') send({ t: 'take', id: it.id }); },
@@ -709,13 +716,27 @@ const UI = {
   refresh() {
     const y = Net.you; if (!y) return; if (this.storeId) setTimeout(() => this.storeId && this.renderStore(), 0);
     { const g = $('grid'); while (g.children.length < y.inv.length) { const d = document.createElement('div'); d.className = 'cell' + (g.children.length >= INV_N ? ' packed' : ''); d.dataset.idx = g.children.length; g.appendChild(d); } while (g.children.length > Math.max(INV_N, y.inv.length)) g.lastChild.remove(); const q0 = y.equip.quiver ? y.inv.length - SH.QUIVER_SLOTS : Infinity; for (let i = INV_N; i < g.children.length; i++) { const qv = i >= q0; g.children[i].classList.toggle('quiv', qv); g.children[i].classList.toggle('packed', !qv); g.children[i].title = qv && !y.inv[i] ? 'Quiver: arrows and bolts only' : ''; } }   // a pack adds rows
-    document.querySelectorAll('.cell').forEach(el => { const s = y.inv[+el.dataset.idx]; el.innerHTML = s ? `<img src="${icon(s.id)}" alt="">${s.n > 1 ? `<span class="cnt">${s.n}</span>` : ''}${s.inv && s.inv.length ? `<span class="cnt" style="left:3px;right:auto;color:#d8c8a0">${s.inv.length}▣</span>` : ''}` : ''; el.classList.toggle('filled', !!s); el.style.boxShadow = s && s.en ? `inset 0 0 0 2px ${SH.ENCH_COL[s.en.t]}` : ''; });
+    document.querySelectorAll('#grid .cell').forEach(el => {
+      const s = y.inv[+el.dataset.idx], stack = s?.id === 'card_stack';
+      const count = stack ? looseCardCount(s) : s?.n;
+      el.classList.toggle('sd-card-stack', stack);
+      el.classList.toggle('filled', !!s);
+      el.style.boxShadow = s?.en ? `inset 0 0 0 2px ${SH.ENCH_COL[s.en.t]}` : '';
+      el.innerHTML = s ? `<img src="${icon(s.id)}" alt="">${stack || count > 1 ? `<span class="cnt">${count}</span>` : ''}${!stack && s.inv?.length ? `<span class="cnt" style="left:3px;right:auto;color:#d8c8a0">${s.inv.length}▣</span>` : ''}` : '';
+      if (stack) {
+        el.setAttribute('role','button');
+        el.setAttribute('aria-label',`Open loose cards, ${count} total`);
+        el.tabIndex=0;
+      } else if (el.hasAttribute('role')) {
+        el.removeAttribute('role'); el.removeAttribute('aria-label'); el.removeAttribute('tabindex');
+      }
+    });
     { const cen = !!(me() && me().race === 'centaur'); $('doll').classList.toggle('centaur', cen); document.querySelector('.slot[data-slot="chest"] span').textContent = cen ? 'Torso' : 'Body'; document.querySelector('.slot[data-slot="legs"] span').textContent = cen ? 'Front legs' : 'Legs'; }
     document.querySelectorAll('.slot').forEach(el => { const id = y.equip[el.dataset.slot]; const lbl = el.querySelector('span').outerHTML; el.innerHTML = (id ? `<img src="${icon(id)}" alt="">` : '') + lbl; el.classList.toggle('filled', !!id); const en = id && y.eqx && y.eqx[el.dataset.slot] && y.eqx[el.dataset.slot].en; el.style.boxShadow = en ? `inset 0 0 0 2px ${SH.ENCH_COL[en.t]}` : ''; });
     const c = me(); if (c) { const a = c.armor || { head: 0, torso: 0, arms: 0, legs: 0 }; $('armorSum').innerHTML = ['head', 'torso', 'arms', 'legs'].map(k => `<span>${k} <b>${Math.round(a[k] * 100)}%</b></span>`).join(''); }
     const d = y.equip.main ? ITEMS[y.equip.main] : null; $('wicon').src = d ? icon(d.id) : ''; $('wicon').style.visibility = d ? 'visible' : 'hidden';
     $('wname').textContent = d ? d.name : 'Bare hands';
-    $('whint').textContent = !d ? 'Punch, kick, carry. Craft in your inventory (I).' : y.equip.main === 'stone_axe' ? 'LMB chop trees, branches and logs' : y.equip.main === 'stone_pick' ? 'LMB break boulders into stones' : d.wtype === 'bow' ? 'Hold LMB to draw, release to shoot' : d.wtype === 'xbow' ? 'LMB to fire · reloads automatically' : d.wtype === 'wand' ? (d.desc || 'LMB to cast') : d.rod ? 'Hold LMB to cast · click when the float goes under · hold to reel, let go when it runs' : 'LMB attack (hold to charge) · RMB block · Q feint';
+    $('whint').textContent = !d ? 'Punch, kick, carry. Craft in your inventory (I).' : y.equip.main === 'stone_axe' ? 'LMB chop trees, branches and logs' : y.equip.main === 'stone_pick' ? 'LMB break boulders into stones' : d.wtype === 'bow' ? 'Hold LMB to draw, release to shoot' : d.wtype === 'xbow' ? 'LMB to fire · reloads automatically' : d.wtype === 'wand' ? (d.focus && Level.p && !Level.p.moba ? 'LMB · '+SH.magic.spells[SH.magic.primary(Level.p)].name+'  /  K · Spellbook' : d.desc || 'LMB to cast') : d.rod ? 'Hold LMB to cast · click when the float goes under · hold to reel, let go when it runs' : 'LMB attack (hold to charge) · RMB block · Q feint';
     { const wd = y.equip.main && SH.WEAPONS[y.equip.main]; if (wd && (wd.ranged === 'bow' || wd.ranged === 'xbow' || wd.ranged === 'gun')) { const kind = wd.ranged; let n = 0; for (const q of y.inv) if (q && SH.AMMO[q.id] && SH.AMMO[q.id].for === kind) n += q.n; const sel = y.ammoSel && y.ammoSel[kind]; const sn = sel ? y.inv.reduce((a, q) => a + (q && q.id === sel ? q.n : 0), 0) : 0; $('whint').textContent += ` · ${kind === 'bow' ? 'arrows' : kind === 'gun' ? 'shot' : 'bolts'}: ${n}${n ? '' : ' (craft some!)'}${kind === 'gun' ? ` · powder: ${y.inv.reduce((a, q) => a + (q && q.id === 'powder_satchel' ? q.n : 0), 0)}` : ''}${sel && sn ? ` · shooting ${ITEMS[sel] ? ITEMS[sel].name : sel}s (B to switch)` : n ? ' · B picks ammo' : ''}${kind === 'bow' ? ' · hold to draw fully, holding drains stamina' : ''}`; } }
     if (this.craftOpen) this.renderCraft();
     if (G.invOpen) refreshDoll();
@@ -1202,8 +1223,14 @@ function frame(now) {
   updateCamera(dt); updateHUD(dt, h); Lag.mark('hud');
   if (G.camTarget) { Far.step(G.camTarget.x, G.camTarget.z); Far.cull(camera); }
   renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = !PerfTest.noShadow && ((G.shN = (G.shN || 0) + 1) & 1) === 0;   // shadows are redrawn every other frame: the picture keeps the last ones in between
-  PerfTest.pre(); renderWorld(); Lag.mark('render'); PerfTest.post(now);
-  if (G.invOpen) { renderDoll(dt); Lag.mark('bag'); }
+  // Full-screen progression panels own the view. Keep network, combat and the
+  // simulation running without submitting a hidden 3D scene behind every flip.
+  const covered = Level.open || Galaxy.open || $('sd-modal')?.open || $('grimoire')?.open
+    || (!$('charsel').classList.contains('hidden') && !Net.connected);
+  if (!covered || Preload.busy) {
+    PerfTest.pre(); renderWorld(); Lag.mark('render'); PerfTest.post(now);
+    if (G.invOpen) { renderDoll(dt); Lag.mark('bag'); }
+  }
   Input.lPress = false; Input.rPress = false; Input.pressed = {}; Input.wheel = 0;
 }
 

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob: data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'">
+<title>Sunder | Djinn</title>
+<style>
+*{box-sizing:border-box}
+:root{--gold:#e5c486;--fg:#f4eee1;--ink:#0c0d19;--line:#32344c;--muted:#adbdbb}
+body{margin:0;background:var(--ink);color:var(--fg);font:14px "Segoe UI",sans-serif;height:100vh;height:100dvh;display:flex;flex-direction:column}
+button{font:inherit;color:var(--muted);border:0;border-radius:4px;background:transparent;cursor:pointer;transition:background .12s,color .12s;min-height:37px;padding:7px 15px;white-space:nowrap}
+button:hover{background:#242639;color:#fff6de}button:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+button[aria-pressed=true]{background:#312443;color:#ffe6b6}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header,footer{padding:17px 2vw;flex:none}
+header{border-bottom:1px solid var(--line)}
+footer{border-top:1px solid var(--line);padding-block:13px}
+.brand{display:flex;align-items:center;gap:17px}
+.brand svg{width:38px;fill:var(--gold)}.word{font:18px Georgia,serif;letter-spacing:.24em;color:var(--gold)}
+h1{margin:0;font:normal 29px Georgia,serif;letter-spacing:.01em;border-left:1px solid #455153;padding-left:18px}
+.tabs{display:flex;padding:3px;background:#101224;border:1px solid var(--line);border-radius:7px}
+.row{gap:6px}#save{border:1px solid #826f4c;color:var(--gold);padding-inline:18px}
+main{display:grid;grid-template-columns:1fr 1fr;flex:1 1 0;min-height:0;position:relative;touch-action:none;cursor:grab;user-select:none}
+main:active{cursor:grabbing}
+main[data-mode=bare],main[data-mode=gear]{grid-template-columns:1fr}
+main[data-mode=bare] .equipped,main[data-mode=gear] .bare{display:none}
+figure{margin:0;min-height:0;position:relative;min-width:0;overflow:hidden;box-shadow:inset -1px 0 #353245}
+figure:nth-child(2){border-left:1px solid #6c6552}
+main[data-mode=gear] figure:nth-child(2){border:0}
+figure canvas{position:absolute;inset:0;height:100%;width:100%;pointer-events:none}
+figcaption{position:absolute;top:0;left:0;right:0;text-align:center;letter-spacing:.13em;font:600 12px "Segoe UI",sans-serif;padding:16px 0 24px;color:#bed0cd;background:linear-gradient(#040813c4,transparent);text-transform:uppercase}
+figcaption span{font-weight:400;margin-right:.6em;opacity:.78}
+figure:nth-child(even) figcaption{color:var(--gold)}
+.controls{display:flex;align-items:center;gap:6px}
+.note{font-size:13px;color:#9b9ebb}
+#zoom{accent-color:#d2b675;width:105px}
+#home{color:var(--gold)}
+#loading{background:var(--ink);color:#e3d2b6;position:fixed;inset:0;display:grid;place-items:center;font:22px Georgia;text-align:center;padding:20px}
+#loading[hidden]{display:none}
+[hidden]{display:none!important}
+@media(max-width:1000px){.note{display:none}button{padding:6px 10px}.word{font-size:16px}.brand{gap:10px}h1{font-size:24px;padding-left:12px}}
+@media(max-width:830px) and (orientation:portrait){header{flex-wrap:wrap;padding:11px 14px;gap:10px}.tabs{order:3;flex:1 1 100%}.tabs button{flex:1}main[data-mode=all]{grid-template-columns:1fr;grid-template-rows:repeat(2,1fr)}main[data-mode=all] figure:nth-child(2){border-left:none}figcaption{font-size:10px;letter-spacing:.075em;padding:9px 0}.controls{justify-content:center}.controls button{font-size:12px;padding:5px 8px}footer{flex-wrap:wrap;justify-content:center;gap:3px;padding:6px}.brand svg{width:26px}#save{padding-inline:10px}.word{font-size:13px}h1{font-size:23px}}
+@media(max-height:600px){header,footer{padding-block:5px;gap:2px}button{padding:4px 8px;min-height:30px;font-size:12px}.word,.note{display:none}figcaption{font-size:10px;padding:7px 0}#zoom{width:72px}.brand svg{width:23px}h1{border:none;font-size:20px;padding:0}}
+@media(max-width:1080px){.note{display:none}}
+@media(max-width:620px){.controls{gap:0}.controls button{padding-inline:6px;font-size:12px}figcaption{padding-block:9px;font-size:10px}#save{padding-inline:7px}}
+@media(max-width:740px){footer{justify-content:center;flex-wrap:wrap;gap:3px;padding:5px}header{flex-wrap:wrap;gap:6px}#spin{max-width:101px;white-space:normal;line-height:1.2}}
+@media(max-width:450px){.controls button{padding-inline:5px;font-size:11px}.controls{justify-content:center;flex-wrap:wrap}.tabs button{padding-inline:5px}.note{display:none}.controls button#spin{max-width:60px}}
+</style>
+</head>
+<body>
+<div id="game" hidden></div>
+<header>
+ <div class="brand"><svg viewBox="0 0 48 46" aria-hidden="true"><path d="M24 1L29 11L40 7L36 18L47 23L36 28L40 39L29 35L24 45L19 35L8 39L12 28L1 23L12 18L8 7L19 11ZM24 8L19 18L9 23L19 28L24 38L29 28L39 23L29 18ZM24 15L27 20L32 23L27 26L24 31L21 26L16 23L21 20Z" fill-rule="evenodd"/></svg><span class="word">SUNDER</span><h1>Djinn</h1></div>
+ <div class="tabs" aria-label="Equipment"><button data-mode="all" aria-pressed="true">Compare</button><button data-mode="bare">Unarmored</button><button data-mode="gear">Armored</button></div>
+ <button id="save">Save image</button>
+</header>
+<main id="panels" data-mode="all" aria-label="Djinn comparisons. Drag to orbit, or use the view buttons.">
+ <figure class="bare"><canvas></canvas><figcaption><span>01</span> Unarmored</figcaption></figure>
+ <figure class="equipped"><canvas></canvas><figcaption><span>02</span> Armored</figcaption></figure>
+</main>
+<footer>
+ <div class="controls"><button data-view="front" aria-pressed="true">Front</button><button data-view="face">Face</button><button data-view="back">Rear</button><button data-view="high">Top-down</button><button id="motion" aria-pressed="true">Pause</button><button id="spin" aria-pressed="false">Rotate</button></div>
+ <span class="note">Drag to orbit &nbsp; / &nbsp; Scroll to zoom</span>
+ <div class="row"><button id="out" aria-label="Zoom out">&minus;</button><input id="zoom" title="Zoom" type="range" min=".65" max="4" value="1" step=".01" aria-label="Zoom"><button id="in" aria-label="Zoom in">+</button><button id="home">Reset</button></div>
+</footer>
+<div id="loading">Loading the Djinn&hellip;</div>
+<script>window.addEventListener('error',function(e){const d=document.getElementById('loading');d.hidden=false;d.textContent='The viewer needs WebGL. Open this file in Chrome or Edge with graphics acceleration enabled. '+(e.message||'')})</script>
+<!--SCRIPTS-->
+</body></html>

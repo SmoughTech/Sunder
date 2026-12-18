@@ -1,67 +1,72 @@
-
-/* ================= LEVELS: XP bar, character sheet, attribute points and card drafts ================= */
+/* Level progress and HUD. The full-screen progression atlas is installed in Local/Ascension/level-ui.js. */
 const Level = {
-  p: null, open: false,
+  p:null, open:false,
   onProg(m) {
-    const was = this.p; this.p = m; this.bar();
-    if (this.open) this.render(); Galaxy.onProg(); if (typeof Abil !== 'undefined') Abil.render(true); if (typeof Lane !== 'undefined') Lane.ui();
+    const previous=this.p;
+    this.p=m;
+    this.bar();
+    this.atlas?.refresh(previous);
+    if (typeof Abil!=='undefined') Abil.render(true);
+    if (typeof Lane!=='undefined') Lane.ui();
   },
   bar() {
-    const p = this.p, el = $('xpwrap'); if (!p) return; el.classList.remove('hidden');
-    $('xplv').textContent = 'LV ' + p.lvl; $('xpfill').style.width = (p.max ? 100 : Math.min(100, p.xp / p.need * 100)) + '%';
-    el.title = p.max ? 'Max level' : `${p.xp} / ${p.need} XP to level ${p.lvl + 1}`;
-    const todo = (p.pts || 0) + (p.draws || 0) + (p.spts || 0); const b = $('xpbadge'); b.classList.toggle('hidden', !todo); b.innerHTML = `<kbd>K</kbd> ${p.pts ? p.pts + ' point' + (p.pts > 1 ? 's' : '') : ''}${p.pts && p.draws ? ' · ' : ''}${p.draws ? p.draws + ' card' + (p.draws > 1 ? 's' : '') : ''}`;
+    const p=this.p, el=$('xpwrap');
+    if(!p) return;
+    el.classList.remove('hidden');
+    $('xplv').textContent='LV '+p.lvl;
+    $('xpfill').style.width=(p.max ? 100 : Math.min(100,p.xp/Math.max(1,p.need)*100))+'%';
+    el.title=(p.max ? 'Max level' : p.xp+' / '+p.need+' XP to level '+(p.lvl+1))+'  |  Progression';
+    const h=SH.GALAXY.races && !p.moba ? SH.starState(p).heritage : 0;
+    this.lastPacks=this.atlas?.packCount(p)??p.packs;
+    const b=$('xpbadge'), pack=p.pack || this.lastPacks, stars=(p.spts||0)+(h||0);
+    b.classList.toggle('hidden',!!p.moba || !(pack || stars || p.pts));
+    b.innerHTML=['<kbd>'+escH(Keys.lab.K||'K')+'</kbd>',p.pts && p.pts+' stat'+(p.pts===1?'':'s'),stars && stars+' star'+(stars===1?'':'s'),pack && (p.pack?'Reveal pack':this.lastPacks+' pack'+(this.lastPacks===1?'':'s'))].filter(Boolean).join(' &middot; ');
   },
-  toggle(on) { this.open = on === undefined ? !this.open : on; $('charPanel').classList.toggle('hidden', !this.open); if (this.open) { Input.lDown = Input.rDown = false; this.render(); } },
-  render() {
-    const p = this.p; if (!p) return; const A = SH.ATTRS, cls = p.cls && SH.CLASSES[p.cls];
-    const RC = SH.RACES[p.race] || SH.RACES.human;
-    $('chHead').innerHTML = `<b>Level ${p.lvl}</b> ${RC.name}${cls ? ' ' + cls.name : ''} <span class="dim">${p.max ? 'max level' : `${p.xp} / ${p.need} XP`}</span>`;
-    let h = `<div class="chsec">ATTRIBUTES ${p.pts ? `<span class="pts">${p.pts} point${p.pts > 1 ? 's' : ''} to spend</span>` : ''}</div>`;
-    let GE = 0; { const y = Net.you, X = (y && y.eqx) || {}; for (const sl in X) { const en = X[sl] && X[sl].en; if (en && y.equip[sl] && (en.k === 'might' || en.k === 'balanced')) GE += en.t >= 5 ? 3 : en.t >= 3 ? 2 : 1; } }   // enchanted gear worn or held that adds to every attribute (of Might, Balanced)
-    const GA = SH.starAttrs(p); for (const k in A) { const g = GA[k] || 0, v = p.attrs[k] + g + GE, d = v - SH.BASE_ATTR; h += `<div class="attr" title="${escH(A[k].desc)}"><span class="an">${A[k].short}</span><span class="av"${g || GE ? ` title="${p.attrs[k]} from levels and race${g ? `, +${g} from galaxy stars` : ''}${GE ? `, +${GE} from enchanted gear` : ''}"` : ''}>${v}${g ? `<i class="gx">+${g}✦</i>` : ''}${GE ? `<i class="gx" style="color:#7ad07a">+${GE}⚒</i>` : ''}</span>${p.pts ? `<button class="mini plus" data-attr="${k}">+</button>` : '<span class="plus"></span>'}<span class="ad">${escH(SH.describeMods(Object.fromEntries(Object.entries(A[k].per).map(([q, x]) => [q, x]))))} per point</span></div>`; }
-    h += `<div class="chsec">GALAXY</div><div class="drawrow"><button id="chGalaxy">✦ Open the galaxy (J)</button><span class="dim">${p.spts || 0} star point${p.spts === 1 ? '' : 's'} · ${(p.stars || []).length} stars</span></div>`;
-    h += `<div class="chsec">ABILITIES</div><div class="bon" style="color:#e8e0cc">${SH.abilSlots(p).map((a, i) => a ? `<kbd>${'ZXTYU'[i]}</kbd> <b>${escH(SH.ABIL[a].name)}</b> <span class="dim">${escH(SH.ABIL[a].desc)} (${SH.ABIL[a].cd} s)</span>` : (i === 0 ? '<kbd>Z</kbd> <span class="dim">Choose a class to unlock: Second Wind, Vanish or Teleport.</span>' : '')).filter(Boolean).join('<br>')}</div>`;
-    h += `<div class="chsec">YOUR BONUSES</div><div class="bon">${escH(SH.describeMods(p.mods)) || '<span class="dim">None yet</span>'}</div>`;
-    const owned = {}; for (const id of p.cards) owned[id] = (owned[id] || 0) + 1;
-    h += `<div class="chsec">CARDS</div><div class="owned">${Object.keys(owned).length ? Object.entries(owned).map(([id, n]) => `<span class="oc" title="${escH(SH.CARDS[id].desc)}">${escH(SH.CARDS[id].name)}${n > 1 ? ' ×' + n : ''}</span>`).join('') : '<span class="dim">No cards yet. You draw one each level.</span>'}</div>`;
-    $('chLeft').innerHTML = h;
-    // the draft
-    let d = ''; const hand = p.hand;
-    if (hand) {
-      const up = new Map(hand.up); const flipsLeft = hand.cls ? 0 : SH.XPL.flips - hand.up.length;
-      d += `<div class="chsec">${hand.cls ? 'CHOOSE YOUR CLASS' : flipsLeft ? `TURN OVER ${flipsLeft} MORE CARD${flipsLeft > 1 ? 'S' : ''}` : 'CHOOSE ONE CARD'}</div><div class="hand">`;
-      for (let i = 0; i < hand.n; i++) { const id = up.get(i);
-        if (!id) { d += `<div class="dcard back ${flipsLeft ? 'can' : ''}" data-flip="${i}"><div class="sig">✦</div><div class="cb">${flipsLeft ? 'Turn over' : ''}</div></div>`; continue; }
-        const C = hand.cls ? SH.CLASSES[id] : SH.CARDS[id]; const n = hand.cls ? 0 : p.cards.filter(x => x === id).length;
-        d += `<div class="dcard face ${hand.cls ? 'cls cls-' + id : 'deck-' + C.deck}"><div class="ct">${escH(C.name)}</div><div class="cd">${escH(hand.cls ? C.desc + ' Class bonus: ' + SH.describeMods(C.mods) + '.' : C.desc)}</div>${n ? `<div class="have">You have ${n}</div>` : ''}<button class="mini" data-pick="${i}" ${!hand.cls && flipsLeft ? 'disabled' : ''}>Choose</button></div>`; }
-      d += '</div>';
-    } else if (p.draws > 0) d += `<div class="chsec">CARD DRAW</div><div class="drawrow"><button id="chDraw">${p.cls ? `Draw ${SH.XPL.handSize} cards` : 'Choose a class'}</button><span class="dim">${p.draws} draw${p.draws > 1 ? 's' : ''} waiting${p.cls ? ` · turn over ${SH.XPL.flips}, keep 1` : ''}</span></div>`;
-    else d += `<div class="chsec">CARD DRAW</div><div class="dim" style="padding:6px 0">${p.cls ? `You draw from the ${SH.CLASSES[p.cls].name.toLowerCase()} deck each time you level up.` : 'At level 2 you choose a class: Fighter, Ranger or Mage.'}</div>`;
-    $('chRight').innerHTML = d;
-  },
-  init() {
-    $('charPanel').addEventListener('click', e => {
-      const t = e.target; if (t.id === 'chClose') return this.toggle(false);
-      if (t.dataset.attr) return send({ t: 'lvl', op: 'attr', a: t.dataset.attr });
-      if (t.id === 'chDraw') return send({ t: 'lvl', op: 'draw' }); if (t.id === 'chGalaxy') { this.toggle(false); return Galaxy.toggle(true); }
-      if (t.dataset.pick != null) return send({ t: 'lvl', op: 'pick', i: +t.dataset.pick });
-      const f = t.closest('[data-flip]'); if (f && f.classList.contains('can')) { f.classList.add('flipping'); send({ t: 'lvl', op: 'flip', i: +f.dataset.flip }); }
-    });
-  }
+  toggle(on) { this.atlas?.show((on ?? !this.open) ? 'stats' : null); },
+  render() { this.atlas?.syncGear(); }
 };
-Level.init();
 
 /* ================= ABILITIES: Z = class, X / T = race ================= */
-const ABIL_ICON = { triple: '⫸', smite: '✠', heal_circle: '✚', rally: '⚑', fey_step: '✦', stubborn: '⛰', dirty_trick: '✲', snack: '🍞', boulder: '●', rear: '♞', tail_whip: '↺', tongue: '〰', cave_rage: '☄', bone_chill: '❄', second_wind: '❤', vanish: '◌', blink: '✧', resolve: '⛨', elf_focus: '➶', stoneskin: '⬢', orc_str: '✊', orc_tough: '⛊', scurry: '»', lucky: '☘', slam: '✺', charge: '⇶', shed: '♲', leap: '⤴', stench: '☁', deathsdoor: '☠', bite: '⩔', consume: '♨', wolf: '☾', howl: '◖' };
 const Abil = {
   slots: [null, null, null, null, null], at: 0, night: false,
-  onYou(m) { this.blood = m.blood || 0; this.slots = m.ab || [null, null, null, null, null]; this.at = performance.now() / 1000; this.night = !!m.night; this.render(true); },
+  onYou(m) {
+    this.blood=m.blood||0; this.slots=m.ab||[null,null,null,null,null];
+    this.at=performance.now()/1000; this.night=!!m.night;
+    if(Level.p&&Level.atlas&&Level.lastPacks!==Level.atlas.packCount(Level.p))Level.bar();
+    this.render(true);
+  },
   use(i) { if (!Net.you || Net.you.dead || G.invOpen) return; send({ t: 'abil', slot: i }); },
-  render(full) {
-    const bar = $('abilbar'); if (!Net.you) return; if (typeof Lane !== 'undefined' && Lane.side) { bar.classList.add('hidden'); return; }   /* in the lane the match draws its own bar */ bar.classList.remove('hidden'); const keys = ['ab1', 'ab2', 'ab3', 'ab4', 'ab5'].map(k => Keys.label(k)), ORD = [2, 5, 6, 3, 4], el = performance.now() / 1000 - this.at, p = Level.p, open = p ? SH.starState({ lvl: p.lvl, race: p.race, stars: p.stars || [], sfree: p.sfree || 0 }).slots : 1, cls = p && (p.stars || []).filter(id => SH.GALAXY.stars[id] && SH.GALAXY.stars[id].kind === 'class').map(id => SH.GALAXY.stars[id]);
-    if (full || bar.children.length !== 6 || bar.dataset.kv !== String(Keys.ver)) (bar.dataset.kv = String(Keys.ver)), bar.innerHTML = `<div class="ab clsb" style="order:1;${cls && cls.length ? 'border-color:' + SH.GALAXY.col[cls[0].arm] : ''}" title="${cls && cls.length ? escH(cls.map(c => c.name).join(' / ')) + ': your class. Open the galaxy (J) to grow it.' : 'No class yet: open the galaxy (J) and take a class star.'}"><span><span style="font-size:18px">${cls && cls.length ? Galaxy.ARM_ICO[cls[0].arm] : '?'}</span><br>${cls && cls.length ? escH(cls[0].name) : 'Class'}</span></div>` + this.slots.map((s, i) => { const lock = (i === 3 && open < 2) || (i === 4 && open < 3); if (!s) return `<div class="ab empty" style="order:${ORD[i]};${lock ? 'display:none' : ''}" title="${i === 0 || i > 2 ? 'Empty skill slot: open the galaxy (J), take a skill star and put it here' : 'No ability'}"><kbd>${keys[i]}</kbd></div>`; const A = SH.ABIL[s[0]]; return `<div class="ab" data-i="${i}" style="order:${ORD[i]}" title="${escH(A.name + ': ' + A.desc + ' Cooldown ' + A.cd + ' s.')}"><kbd>${keys[i]}</kbd><span><span style="font-size:17px">${ABIL_ICON[s[0]] || A.ico || '•'}</span><br>${escH(A.name)}</span><div class="cdv"></div><span class="cdt"></span>${s[0] === 'consume' && this.blood ? `<span style="position:absolute;right:2px;top:1px;font:700 10px system-ui;color:#ff6a5a">×${this.blood}</span>` : ''}</div>`; }).join('');
-    this.slots.forEach((s, i) => { if (!s) return; const d = bar.children[i + 1]; const A = SH.ABIL[s[0]], left = Math.max(0, s[1] - el); d.classList.toggle('night', !!A.night && !this.night); const cv = d.querySelector('.cdv'); cv.style.height = (left > 0 ? left / A.cd * 100 : 0) + '%'; cv.style.top = 'auto'; d.querySelector('.cdt').textContent = left > 0 ? Math.ceil(left) : ''; });
+  render(full){
+    const bar=$('abilbar');
+    if(!Net.you)return;
+    if(typeof Lane!=='undefined' && Lane.side){bar.classList.add('hidden'); return;}
+    bar.classList.remove('hidden');
+    const order=[2,5,6,3,4],elapsed=performance.now()/1000-this.at,p=Level.p;
+    if(full || bar.children.length!==6 || bar.dataset.kv!==String(Keys.ver)){
+      bar.dataset.kv=String(Keys.ver);
+      const st=p?SH.starState(p):null, open=st?.slots||1;
+      const home=p?.cls, branch=SH.GALAXY.classes?.[st?.main],cls=branch||SH.CLASSES[home];
+      const ico=(k,n)=>Level.atlas?.icon(k,n)||'&#10022;';
+      const color=SH.GALAXY.col[home]||'#dec086';
+      const crest=`<button class="ab clsb" style="order:1;color:${color};border-color:${color}" title="Develop your class in the Galaxy (${escH(Keys.label('galaxy'))})"><span>${ico(home,20)}<br>${escH(cls?.name||'Class')}</span></button>`;
+      bar.innerHTML=crest+this.slots.map((s,i)=>{
+        const locked=(i===3&&open<2)||(i===4&&open<3),A=s&&SH.ABIL[s[0]],key=escH(Keys.label('ab'+(i+1)));
+        if(!A)return `<button class="ab empty" style="order:${order[i]};${locked?'display:none':''}" title="Assign a skill in the Galaxy"><kbd>${key}</kbd></button>`;
+        const art=i===1||i===2?'heritage':SH.magic?.spells[s[0]]?'spellbook':A.mana?'mage':A.fx==='heal'?'con':home;
+        const cd=Math.round(A.cd*(1-(st?.upgrades[s[0]]||0))*100)/100;
+        const blood=s[0]==='consume'&&this.blood?`<span style="position:absolute;right:2px;top:1px;font:700 10px system-ui;color:#ff6a5a">x${this.blood}</span>`:'';
+        return `<button class="ab" data-i="${i}" style="order:${order[i]}" title="${escH(A.name+' - '+A.desc+' Cooldown '+cd+' s.')}"><kbd>${key}</kbd><span>${ico(art,17)}<br>${escH(A.name)}</span><div class="cdv"></div><span class="cdt"></span>${blood}</button>`;
+      }).join('');
+    }
+    this.slots.forEach((s,i)=>{
+      const def=s&&SH.ABIL[s[0]],cell=bar.children[i+1],cover=cell?.querySelector('.cdv');
+      if(!def||!cover)return;
+      const left=Math.max(0,s[1]-elapsed);
+      cell.classList.toggle('night',!!def.night&&!this.night);
+      cover.style.height=(left>0?Math.min(100,left/Math.max(.01,def.cd)*100):0)+'%';
+      cover.style.top='auto';
+      cell.querySelector('.cdt').textContent=left>0?Math.ceil(left):'';
+    });
   },
   fx(e) {
     const t = Net.chars.get(e.id); const p = t ? t.c.pos.clone() : new V3(e.x || 0, 0, e.z || 0); p.y = GH(p.x, p.z) + 0.1; const me = e.id === Net.myId;
@@ -140,27 +145,5 @@ const Aim = {
   }
 };
 
-/* ================= CHARACTER SELECT: five slots ================= */
-const CharSel = {
-  list: [], auto: null, pendingPlay: null,
-  show(m) {
-    this.list = m.list; $('connect').classList.add('hidden'); $('death').classList.add('hidden'); $('charsel').classList.remove('hidden'); Net.connected = false; Net.you = null; G.player = null;
-    $('hotbar').classList.add('hidden'); $('abilbar').classList.add('hidden'); $('xpwrap').classList.add('hidden'); Level.toggle(false);
-    $('csErr').textContent = m.err || ''; $('csTag').textContent = `Pick a character or make a new one (${m.list.length}/${m.max} slots). Each character keeps its own race, level, class, cards and gear.`;
-    const play = this.pendingPlay && m.list.find(c => c.name.toLowerCase() === this.pendingPlay.toLowerCase()); this.pendingPlay = null;
-    if (play && !m.err) return send({ t: 'play', name: play.name });
-    if (UI.autoName) { const a = UI.autoName; UI.autoName = null; const c = m.list.find(x => x.name.toLowerCase() === a.toLowerCase()); if (c) return send({ t: 'play', name: c.name }); if (!c) { $('cName').value = a; return $('csCreate').click(); } }
-    this.showNew(!m.list.length && !m.err ? true : $('csNew').classList.contains('hidden') ? false : !!m.err);
-    this.render(m);
-  },
-  showNew(on) { $('csNew').classList.toggle('hidden', !on); $('csSlots').classList.toggle('hidden', on); if (on) setTimeout(() => $('cName').focus(), 50); },
-  render(m) {
-    let h = '';
-    for (let i = 0; i < m.max; i++) { const c = m.list[i];
-      if (!c) { h += `<div class="cslot empty" data-act="new">+ New character</div>`; continue; }
-      const R = SH.RACES[c.race] || SH.RACES.human, skin = (c.app && c.app.skin) || 0xd9a07a, cls = c.cls ? SH.CLASSES[c.cls].name : 'No class yet';
-      h += `<div class="cslot"><div style="display:flex;gap:8px;align-items:center"><span class="face" style="background:#${skin.toString(16).padStart(6, '0')}"></span><div><div class="nm">${escH(c.name)}</div><div class="sub">Level ${c.lvl} ${escH(R.name)} · ${escH(cls)}</div></div></div>
-        <div class="st">${c.online ? 'In the world right now.' : ''}</div><div class="btn" data-act="play" data-name="${escH(c.name)}">PLAY</div><div class="del" data-act="delchar" data-name="${escH(c.name)}">Delete</div></div>`; }
-    $('csSlots').innerHTML = h;
-  }
-};
+// Single-hero state. The creator installs show() before opening the socket.
+const CharSel = {list: [], pendingPlay: null};

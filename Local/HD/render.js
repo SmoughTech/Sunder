@@ -1,0 +1,348 @@
+// Only presentation lives here. Character.pose, orient, prediction, the
+// camera and all combat/physics inputs have already run before this pass.
+const playHD=(()=>{
+ const T=THREE,V=T.Vector3,Q=T.Quaternion,up=new V(0,1,0);
+ const original=renderWorld,drawDoll=dollRenderer.render,originalRefresh=refreshDoll;
+ const origin=new V(),rotation=new Q(),inverse=new Q(),pool=new Map(),failed=new Set();
+ const cover=[],roots=[],active=new Set(),forms=['arachnid','djinn','rat-king','gorgon'];
+ // A saved Studio outfit is an explicit, local appearance override. Never
+ // replace the active weapon with a different class, or create a server item.
+ const outfit=preference?.outfit;
+ function applyLook(v){
+   if(!outfit||!v)return;
+   for(const k of Slots.slots){
+     if(Slots.choices[k].some(x=>x.id===outfit[k]))v.gear[k]=outfit[k]
+   }
+   const catalog=StudioArmory.catalog(v.id),base=StudioArmory.base(outfit);
+   for(const k of ['main','off']){
+     if(v.gear[k]&&base[k]===v.gear[k]&&catalog[k].some(x=>x.id===outfit[k]))v.gear[k]=outfit[k]
+   }
+ }
+ const stats={preference:outfit?'outfit':preference,enabled:preference!=='classic',builds:0,errors:0,current:null,doll:null,reason:'waiting',players:0};
+ let lastT=0,now=0,notice;
+ const timeStep=x=>Math.min(.083,Math.max(.001,x));
+ const originalMeshes=a=>Object.values(a.segs).concat([a.horse?.root,a.weaponObj,a.offObj,a.cape?.mesh]);
+ function hide(o){if(o?.visible){cover.push(o);o.visible=false}}
+ function restore(){
+   for(const o of cover)o.visible=true;
+   for(const m of roots)m.root.parent?.remove(m.root);
+   cover.length=roots.length=0
+ }
+ function release(key){
+   const entry=pool.get(key);if(!entry)return;
+   pool.delete(key);
+   const {root}=entry.model;
+   root.parent?.remove(root);
+   const resources=new Set(),common=new Set([...Object.values(GEOS),...Object.values(MATS)]);
+   const collect=(object,fn)=>object.traverse(n=>{
+     if(n.geometry)fn(n.geometry);
+     for(const mat of [n.material,n.customDepthMaterial,n.customDistanceMaterial].flat())if(mat){
+       fn(mat);for(const t of [mat.map,mat.normalMap,mat.roughnessMap,mat.alphaMap,mat.bumpMap,mat.emissiveMap])if(t)fn(t)
+     }
+   });
+   collect(root,o=>resources.add(o));
+   for(const e of pool.values())collect(e.model.root,o=>resources.delete(o));
+   for(const o of resources)if(!common.has(o))o.dispose?.()
+ }
+ // The four sculpted forms bypass the humanoid hair/skin builder. Their
+ // pigments use the same saved app.skin field in the world and the creator.
+ // Studio materials are shared: clone only surfaces we are about to recolor.
+ const pigments={
+   djinn:new Map([[0x395dbe,1],[0x1f3474,.4]]),
+   'rat-king':new Map([[0x584b48,1],[0x655450,1],[0x70605a,1.2],[0x948079,1.65],[0x302832,.36]]),
+   gorgon:new Map([[0x65ac90,1],[0x408c75,.68],[0x20776b,.47],[0x317d6e,.51],[0x234644,.27]])
+ };
+ const silks={
+   djinn:new Map([[0x81204c,1],[0x481d4e,.43]]),
+   'rat-king':new Map([[0x871b35,1],[0x86152b,1],[0x510f22,.44],[0xa22032,1.35],[0x8f1735,.88]]),
+   gorgon:new Map([[0x462759,.65],[0x7d416e,1]])
+ };
+ function pigment(model,id,value,dye){
+   const spider=id==='arachnid',palette=pigments[id];
+   if(!Number.isInteger(value)||(!spider&&!palette))return;
+   const tint=new T.Color(value),recolored=new Map();
+   function surface(mat){
+     if(!mat?.color)return mat;
+     if(recolored.has(mat))return recolored.get(mat);
+     const cloth=Number.isInteger(dye)?silks[id]?.get(mat.color.getHex()):undefined;
+     const strength=palette?.get(mat.color.getHex());
+     if(strength==null&&cloth==null&&!spider)return mat;
+     const copy=mat.clone();
+     copy.customProgramCacheKey=mat.customProgramCacheKey;
+     copy.onBeforeCompile=mat.onBeforeCompile;
+     if(spider){
+       // The coat uses per-vertex colour. A luminance-normalised filter keeps
+       // the detailed blue undercoat visible even with a dark silk swatch.
+       const peak=Math.max(tint.r,tint.g,tint.b,.001);
+       copy.color.setRGB(.18+.98*tint.r/peak,.18+.98*tint.g/peak,.18+.98*tint.b/peak);
+     }else if(cloth!=null)copy.color.setHex(dye).multiplyScalar(cloth);
+     else copy.color.copy(tint).multiplyScalar(strength);
+     recolored.set(mat,copy);
+     return copy
+   }
+   model.root.traverse(o=>{
+     if(!o.isMesh||!o.material||spider&&!o.geometry?.attributes?.strand)return;
+     o.material=Array.isArray(o.material)?o.material.map(surface):surface(o.material)
+   })
+ }
+ function make(data,skin){
+   // The portrait builder uses Character to obtain its anatomy. Its temporary
+   // character is never allowed to consume a gameplay ID or advance game time.
+   const seq=CHAR_ID,time=G.time;
+   try{
+    const m=skin?Wardrobe.make(skin,data.gear):PlayLoadout.make(data);
+    if(skin===data.id) pigment(m,skin,data.app.skin,data.app.dye);
+    m.root.name='Studio '+m.id;
+    m.root.traverse(o=>{if(o.isMesh){
+      o.receiveShadow=true;
+      if(o.material && !o.material.transparent)o.castShadow=true
+    }});
+    stats.builds++;return m
+   }finally{CHAR_ID=seq;G.time=time}
+ }
+ function get(key,data,skin){
+   const id=(skin||'match')+':'+data.key;
+   let e=pool.get(key);
+   if(e?.id!==id){
+    const m=make(data,skin);
+    if(e)release(key);
+    e={id,model:m,clip:'idle',phase:0,age:now,custom:!!skin};
+    pool.set(key,e)
+   }
+   e.age=now;return e
+ }
+ // Character creation uses the same wardrobe as inventory, with an
+ // isolated pose clock. It never consumes a gameplay character ID.
+ function createRaceModel(id,app={}){
+   const v=PlayLoadout.read({race:id,isPlayer:true,app,equip:{}});
+   if(!v)throw Error('Unavailable character model: '+id);
+   const owner={},e=get(owner,v,forms.includes(id)?id:null);
+   e.age=Infinity;
+   const m=e.model;
+   return {
+     root:m.root,
+     sample(clip,phase,dt){
+       const time=G.time,seq=CHAR_ID;
+       try{LabRig.sample(m,clip,phase,{},dt)}
+       finally{G.time=time;CHAR_ID=seq}
+     },
+     release(){release(owner)}
+   }
+ }
+ function point(to,from){return to.copy(from).sub(origin).applyQuaternion(inverse)}
+ function segment(a,b){
+   point(a.position,b.position);a.quaternion.copy(inverse).multiply(b.quaternion);
+   a.scale.copy(b.scale);a.visible=b.visible
+ }
+ function local(a,b){a.position.copy(b.position);a.quaternion.copy(b.quaternion);a.scale.copy(b.scale)}
+ function syncHorse(a,b){
+   segment(a.root,b.root);a.root.updateMatrix();
+   local(a.body,b.body);
+   for(let i=0;i<b.legs.length;i++)for(const k of ['up','lo','hoof'])local(a.legs[i][k],b.legs[i][k])
+ }
+ function clock(e,c,dt){
+   const speed=Math.hypot(c.vel.x,c.vel.z),combat=c.combat,st=combat.st;
+   const progress=Math.max(0,Math.min(1,combat.t/Math.max(combat.dur,.01)));
+   const walk=speed>.18&&!c.mountC&&!c.sleeping;
+   let clip=walk?(speed>=4.5?'run':'walk'):'idle',phase;
+   if(st==='windup'||st==='strike'||st==='recover'){
+     clip='attack';phase=st==='windup'?.29*progress:st==='strike'?.29+progress*.4:.69+.31*progress
+   }else if(st==='block')clip='guard';
+   else if(c.drawing){clip='attack';phase=.29+.28*(c.drawAmt||0)}
+   else if(c.castT>0)clip='cast';
+   else if(c.airY>.06&&!c.mountC)clip='jump';
+   if(e.clip!==clip)e.phase=0;
+   e.clip=clip;
+   const moving=clip==='walk'||clip==='run',m=e.model;
+   const stride=m.spider?Skitter.distance(clip):m.id==='gorgon'?GorgonCoil.distance(clip):m.c.horse?.studioStride?.(clip==='run')||m.strideDistance;
+   e.phase=phase??((e.phase+dt*(moving?speed/(stride||(clip==='run'?3.3:1.9)):1/Creatures.info(m.id,clip).seconds))%1)
+ }
+ function follow(e,source,dt){
+   const {model:m,phase,clip}=e,c=m.c;
+   c.pos.set(0,0,0);c.vel.copy(source.vel).applyQuaternion(inverse);
+   c.yaw=0;c.faceYaw=source.faceYaw-source.yaw;c.phase=source.phase;
+   for(const k of ['_f','_tu','_fT','_rT','bladeDir','aimDirW','bowUp'])c[k].copy(source[k]).applyQuaternion(inverse);
+   for(const k of JOINTS){
+    point(c.joints[k],source.joints[k]);
+    if(c.drawJ!==c.joints)point(c.drawJ[k],source.drawJ[k])
+   }
+   if(c.horse&&source.horse)syncHorse(c.horse,source.horse);
+   // Some studio cosmetics add secondary motion. Apply them before copying
+   // native segments so that even the centaur's saddle never drives the avatar.
+   m.animate?.(phase,clip);
+   for(const k in c.segs)segment(c.segs[k],source.segs[k]);
+   for(const k of ['weaponObj','offObj']){
+    const a=c[k],b=source[k];
+    if(!a)continue;
+    if(!b){a.visible=false;continue}
+    segment(a,b);
+    const stowed=source.armed===false||source.working||source.banding;
+    if(stowed&&(m.gear.back||m.gear.torso)){
+      const id=source.equip.main;
+      const onBack=k==='offObj'?source.offDef?.shield:
+        !['torch','flintlock_pistol'].includes(id)&&!SH.isKnife(id)&&source.mainDef?.wtype!=='wand';
+      if(onBack){
+        const pack=['satchel','backpack','explorer_pack'].includes(m.gear.back);
+        const offset=pack?.214:m.gear.back?.097:.047;
+        a.position.addScaledVector(c._fT,-offset*c.sc)
+      }
+    }
+    if(k==='weaponObj'){
+      a.userData.setDraw?.(!stowed&&source.drawing?source.drawAmt:0);
+      a.userData.setLoaded?.(!stowed&&source.loaded)
+    }
+   }
+   m.stridePhase=phase;
+   PlayGrips.pose(m,source,clip,phase,dt);
+   HDKit.poseArmor(m);m.root.updateMatrixWorld(true);m.fitArmor?.();
+   if(m.gear.legs||m.gear.feet)LowerGear.pose(m);
+   m.tailMotion?.(clip,phase,dt);m.cloth?.(clip,phase,dt)
+ }
+ function matches(c){
+   if(!c||c.gone||!c.drawJ||!c.segs?.torso?.parent||!c.segs.torso.visible)return 'unavailable';
+   if(c.hiddenFx||c.fow)return 'stealth';
+   if(forms.includes(c.race))return '';
+   if(c.charred||c.frozen>0)return 'material effect';
+   if(c.missing.size)return 'missing limb';
+   if(!c.alive||!['active','getup','kd','down'].includes(c.state))return 'ragdoll';
+   return ''
+ }
+ function expose(e,source,target,hdOnly){
+   const m=e.model;
+   for(const o of originalMeshes(source)){
+    if(!o)continue;
+    if(!hdOnly&&o===source.weaponObj&&!m.c.weaponObj)continue;
+    if(!hdOnly&&o===source.offObj&&!m.c.offObj&&!m.c.focus)continue;
+    hide(o)
+   }
+   roots.push(m);target.add(m.root);
+   if(hdOnly&&source.carry&&m.c.weaponObj)m.c.weaponObj.visible=false
+ }
+ function avatar(c,dt,self){
+   const reason=matches(c);if(reason){if(self)stats.reason=reason;return}
+   const v=PlayLoadout.read(c);if(!v||failed.has(v.key)){if(self)stats.reason='unmatched appearance';return}
+   if(self)applyLook(v);
+   const skin=forms.includes(c.race)?c.race:self&&stats.enabled&&!c.wolf&&forms.includes(preference)?preference:null;
+   try{
+     const e=get(c,v,skin),m=e.model;
+     active.add(c);
+     origin.set(c.pos.x,c.gyS||0,c.pos.z);rotation.setFromAxisAngle(up,c.yaw);inverse.copy(rotation).invert();
+     m.root.position.setScalar(0);m.root.quaternion.identity();m.root.scale.setScalar(1);m.root.updateMatrixWorld(true);
+     clock(e,c,dt);
+     if(e.custom){
+       PlayRaceMotion.pose(m,c,e.clip,e.phase,dt);
+       origin.y+=c.airY||0;
+       if(c.mountC)origin.y=c.drawJ.pelvis.y-.86;
+     }else follow(e,c,dt);
+     m.root.position.applyQuaternion(rotation).add(origin);m.root.quaternion.premultiply(rotation);
+     globalThis.PlayEnvironment?.crew?.fit(m.root,c,e.custom);
+     expose(e,c,c.scene,e.custom);stats.players++;
+     if(self)globalThis.PlayLighting?.contactPose?.(c,m);
+     if(self){stats.current=m.id;stats.reason=''}
+   }catch(err){failed.add(v.key);release(c);report(err);if(self)stats.reason='fit failed'}
+ }
+ function report(err){
+   stats.errors++;console.error('Studio model fallback',err?.stack||err)
+ }
+ // The server keeps placement secret. Only the caster sees the confirmation
+ // when their own cooldown starts. Everyone sees the silk when the web trips.
+ const originalYou=Abil.onYou;
+ Abil.onYou=function(m){
+   const before=this.slots?.[1],after=m.ab?.[1];
+   const result=originalYou.call(this,m);
+   if(after?.[0]==='web_snare'&&before?.[0]===after[0]&&G.player?.race==='arachnid'&&
+      after[1]>SH.ABIL.web_snare.cd-1&&after[1]-before[1]>1){
+     this.fx({k:'abil',id:Net.myId,a:'web_snare'})
+   }
+   return result
+ };
+ const originalFX=Abil.fx;
+ Abil.fx=function(e){
+   if(PlayRaceFX.event(e)){
+     PlayRaceMotion.cast?.(Net.chars.get(e.id)?.c || (e.id===Net.myId?G.player:null),e.a);
+     return
+   }
+   return originalFX.call(this,e)
+ };
+ function world(){
+   const dt=timeStep(G.time-lastT);lastT=G.time;now=performance.now();
+   stats.players=0;stats.current=null;stats.reason='original';active.clear();
+   try{
+     const p=G.player;
+     PlayRaceFX.update(dt);
+     if(p&&!p.gone){
+      if(stats.enabled||forms.includes(p.race))avatar(p,dt,true);
+      // Bound the cost of nearby players. NPCs, monsters, sleep culling
+      // and the simulation remain wholly under the original client.
+      let nearby=[];
+      for(const e of Net.chars.values()){
+       if(e.c===p||e.asleep||e.look?.kind!=='player'||!(e.c instanceof Character))continue;
+       const d=e.c.pos.distanceToSquared(p.pos);
+       if(forms.includes(e.c.race))avatar(e.c,dt,false);
+       else if(stats.enabled&&d<196)nearby.push({d,c:e.c})
+      }
+      nearby.sort((a,b)=>a.d-b.d);
+      for(const {c} of nearby.slice(0,2))avatar(c,dt,false)
+     }
+     for(const [k,e] of pool)if(!active.has(k)&&(now-e.age>4200||k!=='doll'&&k.gone))release(k)
+   }catch(err){restore();report(err);stats.enabled=false}
+   const deck=globalThis.PlayEnvironment?.crew;
+   try{deck?.begin();return original()}finally{deck?.end();restore()}
+ }
+ // In this multiplayer client Net.app can remain empty while the player's
+ // appearance is already on G.player. Fill only the portrait's standby rig.
+ let standbyKey='';
+ function portrait(){
+   const p=G.player,y=Net.you;
+   if(Net.app||!y||!p){standbyKey='';return originalRefresh()}
+   const key=JSON.stringify([Net.myId,p.race,p.wolf,p.app,y.equip,y.missing]);
+   if(dollChar&&standbyKey===key)return;
+   const seq=CHAR_ID,time=G.time,yaw=dollChar?dollChar.yaw:.4;
+   try{
+     const actor=new Character({scene:dollScene,preview:true,team:'player',name:'doll',isPlayer:true,
+       pos:new V(),yaw,equip:{...y.equip},race:p.race,wolf:p.wolf,...p.app});
+     if(actor.body.horse){actor.makeHorse();actor.rebuild()}
+     if(y.missing?.length){actor.missing=new Set(y.missing);actor.rebuild()}
+     actor.combatT=1e9;actor.snap();
+     dollChar?.dispose();dollChar=actor;standbyKey=key
+   }catch(err){report(err);return originalRefresh()}finally{CHAR_ID=seq;G.time=time}
+ }
+ function inventory(view,cam){
+   const custom=forms.includes(G.player?.race);
+   if((!stats.enabled&&!custom)||view!==dollScene||!dollChar||!G.player||(dollChar.missing.size&&!custom))return drawDoll.apply(this,arguments);
+   stats.doll=null;
+   try{
+    const p=G.player,v=PlayLoadout.read({race:p.race,wolf:p.wolf,app:p.app,isPlayer:true,equip:dollChar.equip});
+    if(v&&!failed.has(v.key)){
+      applyLook(v);
+      const skin=custom?p.race:!p.wolf&&forms.includes(preference)?preference:null;
+      const e=get('doll',v,skin),m=e.model;
+      m.root.position.setScalar(0);m.root.rotation.set(0,0,0);m.root.updateMatrixWorld(true);
+      LabRig.sample(m,'idle',(G.time*.25)%1,{},.016);
+      // Fit the rotating preview to the bag's 248 x 380 view, independent
+      // from the gameplay camera and the player's actual world position.
+      if(!e.fit){
+       const box=new T.Box3().setFromObject(m.root),size=box.getSize(new V());
+       const wide=Math.hypot(size.x,size.z);
+       e.fit={scale:Math.min(1,1.96/size.y,1.53/Math.max(wide,.01)),y:(box.max.y+box.min.y)*.5}
+      }
+      const scale=e.fit.scale;m.root.scale.setScalar(scale);
+      m.root.rotation.y=dollChar.yaw;m.root.position.y=.86-e.fit.y*scale;
+      expose(e,dollChar,dollScene,e.custom);stats.doll=m.id
+    }
+   }catch(err){restore();release('doll');report(err)}
+   try{return drawDoll.apply(this,arguments)}finally{restore();const m=pool.get('doll')?.model;if(m)m.root.scale.setScalar(1)}
+ }
+ function toggle(){
+   stats.enabled=!stats.enabled;
+   if(!notice){notice=document.createElement('div');notice.style='position:fixed;top:65px;left:50%;transform:translateX(-50%);border:1px solid #907044;background:#19160fee;color:#f0d79c;font:16px Georgia;padding:9px 16px;border-radius:4px;pointer-events:none;z-index:2147483646';document.body.append(notice)}
+   notice.textContent=forms.includes(G.player?.race)?'Your race uses its own model. Other models '+(stats.enabled?'HD':'original'):(stats.enabled?(forms.includes(preference)?'Studio visual preview':'Studio HD'):'Original');
+   notice.hidden=false;clearTimeout(toggle.timer);toggle.timer=setTimeout(()=>notice.hidden=true,1650)
+ }
+ // the F8 comparison key is removed for release; PlayHD.toggle() still switches models
+ PlayStride.syncSteps((s,t)=>stats.enabled&&t===lastT&&active.has(s));
+ renderWorld=world;refreshDoll=portrait;dollRenderer.render=inventory;
+ return Object.freeze({status:()=>({...stats}),toggle,createRaceModel})
+})();
+Object.defineProperty(globalThis,'PlayHD',{value:playHD});
+

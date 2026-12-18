@@ -3,3 +3,6 @@ dist/
 *.log
 server/data/
 server/node_modules/
+SunderData/
+checks/desktop-*/
+work/

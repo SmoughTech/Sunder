@@ -403,7 +403,7 @@ function buildLook(L) {
   }
   if (!e) {
     const isMe = L.id === Net.myId;
-    const c = new Character({ team: L.team, name: L.name, isPlayer: isMe, pos: new V3(L.x || 0, 0, L.z || 0), equip: Object.assign({}, L.equip), hp: 100, skin: L.app.skin, hair: L.app.hair, hairStyle: L.app.hairStyle, beard: L.app.beard, race: L.app.race, wolf: L.app.wolf, voice: L.kind === 'civ' ? rand(420, 680) : L.kind === 'zombie' ? rand(110, 170) : rand(260, 420) });
+    const c = new Character({ team: L.team, name: L.name, isPlayer: isMe, pos: new V3(L.x || 0, 0, L.z || 0), equip: Object.assign({}, L.equip), hp: 100, skin: L.app.skin, dye: L.app.dye, hair: L.app.hair, hairStyle: L.app.hairStyle, beard: L.app.beard, race: L.app.race, wolf: L.app.wolf, voice: L.kind === 'civ' ? rand(420, 680) : L.kind === 'zombie' ? rand(110, 170) : rand(260, 420) });
     c.net = true; c.alive = true; c.zombie = L.kind === 'zombie';
     e = { id: L.id, c, look: L, buf: [], flagged: false, seen: 0, hp: 100 };
     Net.chars.set(L.id, e);
@@ -736,7 +736,7 @@ function onEvent(e) {
       if (e.id === Net.myId || e.t === Net.myId) Net.lockUntil = performance.now() / 1000 + e.dur + 0.3;
       if (g) { const p = g.c.pos.clone(); p.y = GH(p.x, p.z) + 1.2; if (e.kind === 'bite') { if (!SFX.play('bite', p, { v: 0.5 })) SFX.noise({ dur: 0.3, f: 300, f2: 700, q: 1, v: 0.3, pos: p }); } else SFX.noise({ dur: 0.6, f: 200, f2: 120, q: 0.8, v: 0.25, pos: p, a: 0.2 }); }
       break; }
-    case 'lvlup': { const t = Net.chars.get(e.id); if (!t) break; const p = t.c.pos.clone(); p.y = GH(p.x, p.z) + 0.2; for (let i = 0; i < 60; i++) { const a = i / 60 * 6.28; FXS.spawn(p, Math.cos(a) * 2.2, rand(1.5, 4), Math.sin(a) * 2.2, pick([0xf3d998, 0xffe8a0, 0xffffff]), rand(0.8, 1.4), 1.5); } SFX.tone({ f: 523, f2: 1046, dur: 0.6, v: 0.25, type: 'triangle', pos: p }); SFX.tone({ f: 659, f2: 1318, dur: 0.7, v: 0.18, type: 'sine', pos: p, a: 0.08 }); if (e.id === Net.myId) feed(`Level ${e.lvl}! Press K to spend your point and draw a card.`, 'good'); break; }
+    case 'lvlup': { const t = Net.chars.get(e.id); if (!t) break; const p = t.c.pos.clone(); p.y = GH(p.x, p.z) + 0.2; for (let i = 0; i < 60; i++) { const a = i / 60 * 6.28; FXS.spawn(p, Math.cos(a) * 2.2, rand(1.5, 4), Math.sin(a) * 2.2, pick([0xf3d998, 0xffe8a0, 0xffffff]), rand(0.8, 1.4), 1.5); } SFX.tone({ f: 523, f2: 1046, dur: 0.6, v: 0.25, type: 'triangle', pos: p }); SFX.tone({ f: 659, f2: 1318, dur: 0.7, v: 0.18, type: 'sine', pos: p, a: 0.08 }); if (e.id === Net.myId) feed(`Level ${e.lvl}! You earned a card pack. Press K to see your rewards.`, 'good'); break; }
     case 'zdust': { const p = new V3(e.x, GH(e.x, e.z) + (e.burn ? 1.0 : 0.15), e.z); if (e.burn) { fireBurst(p, 6, 1.2); for (let i = 0; i < 4; i++) FXS.spawn(p, rand(-0.6, 0.6), rand(1, 2.5), rand(-0.6, 0.6), 0x3a3632, rand(0.8, 1.4), -0.5); break; }
       for (let i = 0; i < (e.rise ? 26 : 16); i++) FXS.spawn(p, rand(-1.6, 1.6), rand(0.6, 2.8), rand(-1.6, 1.6), pick([0x4a3a28, 0x5a4a34, 0x2a2622]), rand(0.5, 1.1), 7);
       if (e.rise && SFX.play('zombie', p, { v: 0.5, rate: 0.85 })) { } else if (e.rise) { SFX.noise({ dur: 0.9, f: 220, f2: 90, q: 1.2, v: 0.5, pos: p, a: 0.08 }); SFX.tone({ f: 95, f2: 70, dur: 1.1, v: 0.22, type: 'sawtooth', pos: p, a: 0.2 }); } else SFX.noise({ dur: 0.5, f: 300, f2: 120, q: 1, v: 0.35, pos: p }); break; }

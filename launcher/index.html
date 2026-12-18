@@ -122,6 +122,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
 {
   // Notes for builds already installed. New release notes come from the GitHub release text.
   const LOCAL_NOTES = [
+    { v: '0.100.0', items: ['WORLD WIPE: a new world, and every character starts fresh', 'New character creation with 18 races, including Djinn, Rat King, Arachnid and Gorgon, and new HD character models (pick Studio HD or Original on the launcher)', 'Ascension: the Galaxy of 32 classes (J), 136 spells in 28 schools with wands, staffs, tomes and scrolls, and card packs with a deck (K)', 'Mine shafts now lead to diggable workings under their tile, reached by a rope lift: dig tunnels with a pick, light them with torches', 'Torches can be set on the ground with right click and picked up with E', 'Enhanced environment and lighting: regional towns, roads and bridges between them, new ocean, wildlife, monsters, strongholds, weather and world effects (Esc, Settings, Display)'] },
     { v: '0.99.63', items: ['Fixed crafting: since the quiver got its own slot, Craft buttons did nothing'] },
     { v: '0.99.62', items: ['The quiver can now be crafted at a crafting table: 2 deer hide, 6 fiber, 1 branch (under Clothing)'] },
     { v: '0.99.61', items: ['The quiver has its own equipment slot now, so you can wear it with a cape or a backpack', 'Its four arrow places are always the last ones in your bags, after any backpack places'] },
@@ -793,6 +794,53 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
   (svg.closest('.hero') || document).addEventListener('pointermove', onMove);
   setInterval(() => { const now = performance.now(); trail = trail.filter(q => now - q[2] < 110); if (trail.length < 2) trailEl.setAttribute('opacity', '0'); }, 60);
 })();
+</script>
+<script>
+/* sunder-models-picker */
+try{(function launcher(labels){
+ const field=document.getElementById('paddr');if(!field||document.getElementById('modelDetail'))return;
+ field.style.width='169px';
+ const label=document.createElement('label'),sel=document.createElement('select');
+ label.textContent='Character models';sel.id='modelDetail';label.appendChild(sel);
+ Object.assign(sel.style,{font:'15px system-ui',color:'var(--ink)',background:'#18140f',border:'1px solid var(--line)',padding:'8px',borderRadius:'3px',height:'40px',width:'176px',cursor:'pointer'});
+ const group=document.createElement('optgroup');group.label='Visual previews';
+ for(const [key,name] of Object.entries(labels)){
+   const item=new Option(name,key);(key==='hd'||key==='classic'?sel:group).appendChild(item)
+ }
+ sel.appendChild(group);sel.add(new Option('Load Studio outfit…','outfit'));
+ const input=document.createElement('input');
+ input.type='file';input.accept='.json,application/json';input.hidden=true;
+ label.append(input);input.style.display='none';
+ field.closest('.fields').append(label);
+ const hint=document.createElement('div');hint.id='modelHint';hint.className='sub';
+ const slot=document.getElementById('statusSub');slot.parentElement.append(hint);
+ function show(){
+   const preview=sel.selectedOptions[0].parentElement===group;
+   hint.textContent=sel.value==='outfit'?'Cosmetic outfit only. Your equipped items and stats stay the same.':preview?'Costume preview for your hero.':sel.value==='hd'?'Join to shape your hero or continue your journey.':'Original models for the original races. New races use their own models.';
+   hint.style.color='var(--dim)';hint.style.fontSize='12px';hint.style.marginTop='3px';
+ }
+ // Preview forms are opt-in for this launch. Only the quality choice persists.
+ try{sel.value=localStorage.getItem('sunder.local.models')==='classic'?'classic':'hd'}catch{}
+ let last=sel.value;
+ input.oncancel=()=>{sel.value=last;show()};
+ input.onchange=async()=>{
+   const f=input.files[0];input.value='';
+   try{
+     if(!f||f.size>8000000)throw Error();
+     const o=JSON.parse(await f.text()),d=o.character;
+     if(o.format!=='sunder.character-studio.v1'||!d?.gear||typeof d.gear.torso!=='string')throw Error();
+     const gear={};
+     for(const k of ['helmet','torso','arms','legs','feet','back','main','off']){
+       const id=d.gear[k]||'';
+       if(typeof id!=='string'||!/^[a-zA-Z0-9_-]{0,70}$/.test(id))throw Error();
+       gear[k]=id
+     }
+     sel.studioOutfit=gear;sel.value=last='outfit';show()
+   }catch{sel.value=last;show();hint.textContent='Choose a Character Studio equipment JSON file.'}
+ };
+ sel.onchange=()=>{if(sel.value==='outfit'){sel.value=last;input.click();return}last=sel.value;show();try{localStorage.setItem('sunder.local.models',sel.value==='classic'?'classic':'hd')}catch{}};
+ show()
+})({"hd":"Studio HD","classic":"Original","djinn":"Djinn","rat-king":"Rat King","arachnid":"Arachnid","gorgon":"Gorgon"});(function(){var sel=document.getElementById("modelDetail");if(!sel)return;function put(){try{localStorage.setItem("sunder.models.pick",JSON.stringify(sel.value==="outfit"&&sel.studioOutfit?{outfit:sel.studioOutfit}:sel.value))}catch(e){}}put();setInterval(put,400)})()}catch(err){console.warn("Character model picker",err&&err.message)}
 </script>
 </body>
 </html>

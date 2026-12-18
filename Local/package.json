@@ -1,0 +1,7 @@
+{
+  "name": "sunder-local",
+  "productName": "Sunder Local",
+  "version": "0.99.63",
+  "private": true,
+  "main": "index.cjs"
+}

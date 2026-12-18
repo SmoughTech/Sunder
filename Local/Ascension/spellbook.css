@@ -1,0 +1,93 @@
+#grimoire{--gold:#e0c491;--muted:#a4b5c2;--line:#34434d;--teal:#87e3cf;--tone:var(--gold);position:fixed;width:min(1280px,96vw);height:min(820px,95vh);box-sizing:border-box;margin:auto;border:1px solid #9b8157;background:radial-gradient(80% 100% at 55% 0%,#18303b 0%,transparent 65%),#0a131e;color:#f3ecda;box-shadow:0 0 0 4px #0c141e,0 0 0 5px #66563e,0 28px 120px #000b;padding:0;font:15px/1.4 "Segoe UI",sans-serif;letter-spacing:0;text-align:left;overflow:hidden}
+#grimoire[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+#grimoire *{box-sizing:border-box;scrollbar-color:#5b7079 #101a24;scrollbar-width:thin}
+#grimoire::backdrop,#study-manuscript::backdrop{background:#02070dd4;backdrop-filter:blur(6px)}
+#grimoire :is(header,footer){display:flex;align-items:center;gap:16px;padding:17px 26px;position:static;background:#0b1520a8;border-bottom:1px solid #92794c80}
+#grimoire :is(h1,h2,h3){margin:2px 0 0;font:normal clamp(26px,2.6vw,40px)/1.06 Georgia,serif;color:#f9eed8;letter-spacing:.01em;text-shadow:0 2px 10px #0004}
+#grimoire h3{font-size:clamp(21px,2vw,29px);margin:6px 0 10px}
+#grimoire small{font:600 10.5px/1.5 'Segoe UI',sans-serif;display:block;color:var(--muted);letter-spacing:.15em;text-transform:uppercase}
+#grimoire header small,#grimoire .gr-title small{color:var(--gold)}
+#grimoire .gr-memory{margin-left:auto;min-width:130px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:7px 16px}
+#grimoire .gr-memory i{height:3px;grid-column:1/-1;background:#3e4b51}
+#grimoire .gr-memory b{display:block;height:100%;background:var(--teal);box-shadow:0 0 14px #80eadbaa}
+#grimoire .gr-memory strong,#grimoire .gr-lit{color:var(--teal)}
+#grimoire button,#grimoire input{display:flex;align-items:center;gap:10px;font:600 14px "Segoe UI",sans-serif;justify-content:center;letter-spacing:0;text-transform:none;color:#dfe5e6;background:#112230;border-radius:3px;border:1px solid #415562;min-height:36px;box-shadow:none;margin:0;padding:9px 14px;cursor:pointer;white-space:normal;text-shadow:none}
+#grimoire button:hover:not(:disabled){background-color:#263946;border-color:var(--gold);color:#ffebcc}
+#grimoire button:disabled{opacity:.47;cursor:default}
+#grimoire button[aria-pressed=true]{background:linear-gradient(92deg,#2d474e,#192d39);border-color:var(--tone);color:#ffefd9}
+#grimoire button:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
+#grimoire button[data-action=close]{font:26px Georgia;padding:4px 12px;color:var(--gold)}
+#grimoire section{display:grid;grid-template-columns:25% 41% 34%;min-height:0}
+#grimoire section>*{position:static;overflow:auto;min-width:0;padding:clamp(16px,2vw,32px)}
+#grimoire aside{display:flex;flex-direction:column;gap:12px;background:#09121dc2;border-right:1px solid var(--line);padding:16px}
+#grimoire .gr-count{margin:6px 7px 0;color:var(--gold)}
+#grimoire .gr-empty{display:grid;align-content:center;justify-items:center;gap:18px;text-align:center;min-height:100%}
+#grimoire .gr-empty h2{font-size:24px}
+#grimoire .gr-empty .gr-action{width:auto}
+#grimoire article:empty,#grimoire footer:empty{display:none}
+#grimoire main:has(.gr-empty){grid-column:2 / -1}
+#grimoire input{cursor:text;width:100%;padding:10px 13px;background:#060f18;color:white;min-height:40px;font-weight:400}
+#grimoire input::placeholder{color:var(--muted)}
+#grimoire .gr-list{overflow:auto;flex:1;padding-right:5px}
+#grimoire .gr-list button,#grimoire .gr-chain button{width:100%;text-align:left;justify-content:flex-start}
+#grimoire .gr-list button{padding:10px 8px;border-color:transparent;background-color:transparent;border-bottom:1px solid #52636d47}
+#grimoire .gr-list button[aria-pressed=true]{border-left-color:var(--tone)}
+#grimoire .gr-list button span{flex:none;width:27px;text-align:center;font:23px 'Segoe UI Symbol',Georgia}
+#grimoire .gr-list small{font-size:10px;letter-spacing:.1em;margin-top:2px}
+#grimoire em{margin-left:auto;color:var(--muted);font:500 13px "Segoe UI";white-space:nowrap}
+#grimoire .gr-title{position:relative;margin-bottom:22px}
+#grimoire .gr-title span{font-size:13px;color:var(--tone)}
+#grimoire main{display:flex;flex-direction:column}
+#grimoire .gr-emblem{position:relative;display:flex;align-items:center;justify-content:center;flex:1;min-height:0;overflow:hidden;pointer-events:none;background:radial-gradient(ellipse closest-side,color-mix(in srgb,var(--tone) 6%,transparent),transparent)}
+#grimoire .gr-emblem svg{width:75%;height:83%;max-height:360px;opacity:.095}
+#grimoire .gr-emblem:before,#grimoire .gr-emblem:after{content:"";position:absolute;inset:20% 4%;background:radial-gradient(circle at 13% 32%,var(--tone) 1px,transparent 2px),radial-gradient(circle at 20% 2%,var(--tone) 1px,transparent 1.5px),radial-gradient(circle at 84% 29%,var(--tone) 1px,transparent 1.5px),radial-gradient(circle at 90% 55%,var(--tone) .5px,transparent 1px),radial-gradient(circle at 69% 4%,var(--tone) .5px,transparent 1px),radial-gradient(circle at 2% 7%,var(--tone) .5px,transparent 1px);opacity:.23}
+#grimoire .gr-emblem:after{transform:rotate(180deg)}
+#grimoire .gr-chain{display:grid;gap:12px}
+#grimoire .gr-chain button{padding:11px 16px;background-color:#0f1c28;border-color:#384754;gap:15px}
+#grimoire .gr-chain svg{width:clamp(45px,4.5vw,68px);flex:none}
+#grimoire .gr-chain strong{font:19px/1.35 Georgia}
+#grimoire article{border-left:1px solid var(--line);display:flex;flex-direction:column;text-align:center;background:radial-gradient(ellipse 85% 55% at 50% 20%,color-mix(in srgb,var(--tone) 12%,transparent),transparent),#0b1520}
+#grimoire .gr-detail svg{width:clamp(82px,16vh,144px);filter:drop-shadow(0 0 16px color-mix(in srgb,var(--tone) 36%,transparent))}
+#grimoire .gr-detail small{color:var(--tone);letter-spacing:.1em}
+#grimoire p{font-size:15px;line-height:1.5;margin:14px 0;color:#d5e1e8}
+:is(#grimoire,#study-manuscript) .gr-cost{display:grid;grid-template-columns:repeat(3,1fr);padding:14px 0;border-block:1px solid var(--line);font:21px Georgia;color:var(--gold)}
+:is(#grimoire,#study-manuscript) .gr-cost small{margin-top:4px}
+#grimoire .gr-bottom{margin-top:auto}
+#grimoire .gr-bottom p{color:var(--muted);font-size:14px}
+#grimoire .gr-action{width:100%;min-height:44px;background:#d7bc88;border-color:#f9deae;color:#151a20}
+#grimoire footer{border-top:1px solid #92794c80;border-bottom:none;padding-block:16px}
+#grimoire footer>div{flex:1}
+#grimoire footer>div span{font:17px/1.6 Georgia}
+#grimoire footer button{flex:0 1 20%;justify-content:flex-start}
+#grimoire kbd{font:600 14px Georgia;padding:5px 7px;border:1px solid #8b775a;background:#0a1520;color:var(--gold)}
+#study-manuscript{--gold:#e0c491;--line:#34434d;position:fixed;width:min(430px,92vw);max-height:92vh;box-sizing:border-box;margin:auto;padding:clamp(16px,3.6vh,32px);overflow:auto;text-align:center;color:#f3ecda;letter-spacing:0;font:15px/1.4 'Segoe UI',sans-serif;border:1px solid #9b8157;box-shadow:0 0 0 4px #0c141e,0 0 0 5px #66563e,0 28px 100px #000b;background:radial-gradient(ellipse 85% 50% at 50% 12%,color-mix(in srgb,var(--tone) 15%,transparent),transparent),#0b1520}
+#study-manuscript small{display:block;font:600 10.5px/1.5 'Segoe UI',sans-serif;letter-spacing:.15em;text-transform:uppercase;color:var(--gold)}
+#study-manuscript h2{margin:6px 0 0;font:normal 30px/1.1 Georgia,serif;letter-spacing:0;text-transform:none;color:#f9eed8}
+#study-manuscript .gr-page{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:17px;text-align:left}
+#study-manuscript .gr-page svg{width:68px;color:var(--tone)}
+#study-manuscript .gr-page small{color:var(--tone)}
+#study-manuscript strong{font:22px Georgia,serif}
+#study-manuscript .gr-cost small{color:#a4b5c2}
+#study-manuscript p{margin:14px 0;color:#d5e1e8}
+#study-manuscript p[role=status]{color:#b2c6d2;font-size:14px}
+#study-manuscript .gr-actions{display:flex;gap:9px}
+#study-manuscript button{flex:1;margin:0;padding:10px 5px;font:600 14px 'Segoe UI',sans-serif;letter-spacing:0;text-transform:none;color:#dfe5e6;background:#112230;box-shadow:none;border-radius:3px;border:1px solid #415562;cursor:pointer}
+#study-manuscript button.gr-action{background:#d7bc88;border-color:#f9deae;color:#151a20}
+#study-manuscript button:hover:not(:disabled){filter:brightness(1.18)}
+#study-manuscript button:disabled{opacity:.5;cursor:default}
+#study-manuscript button:focus-visible{outline:2px solid var(--tone);outline-offset:2px}
+@media(max-height:740px),(max-width:1090px){
+ #grimoire :is(header,footer){padding:10px 16px;gap:10px}
+ #grimoire section>*{padding:12px}#grimoire aside{gap:6px}
+ #grimoire .gr-title{margin-bottom:10px}
+ #grimoire .gr-chain{gap:8px}
+ #grimoire .gr-chain button{padding:8px 10px;gap:10px}
+ #grimoire .gr-chain strong{font-size:17px}
+ #grimoire .gr-detail svg{width:68px}
+ #grimoire p,#grimoire .gr-bottom p{margin:9px 0;font-size:13px}
+ #grimoire .gr-cost{font-size:18px;padding:8px 0}
+ #grimoire .gr-list button{gap:6px;padding:8px 5px;font-size:13px}
+ #grimoire small{font-size:9px}
+ #grimoire footer button{padding:6px 8px;font-size:13px}
+ #grimoire footer>div span{font-size:14px}
+}

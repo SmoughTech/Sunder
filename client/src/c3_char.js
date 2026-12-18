@@ -37,7 +37,7 @@ class Character {
     this.id = ++CHAR_ID; this.scene = o.scene || scene; this.preview = !!o.preview; this.isPlayer = !!o.isPlayer;
     this.team = o.team || 'civ'; this.name = o.name || 'Civilian'; this.voice = o.voice || rand(380, 640);
     this.pos = (o.pos || new V3()).clone(); this.pos.y = 0; this.vel = new V3(); this.desired = new V3(); this.yaw = o.yaw || 0; this.faceYaw = this.yaw;
-    this.app = { skin: o.skin != null ? o.skin : pick(SKINS), hair: o.hair != null ? o.hair : pick(HAIRS), hairStyle: o.hairStyle != null ? o.hairStyle : randi(0, 2), beard: o.beard != null ? o.beard : Math.random() < 0.25 };
+    this.app = { dye: o.dye, skin: o.skin != null ? o.skin : pick(SKINS), hair: o.hair != null ? o.hair : pick(HAIRS), hairStyle: o.hairStyle != null ? o.hairStyle : randi(0, 2), beard: o.beard != null ? o.beard : Math.random() < 0.25 };
     this.equip = { head: null, chest: null, legs: null, feet: null, hands: null, back: null, main: null, off: null }; Object.assign(this.equip, o.equip || {});
     this.maxHp = o.hp || 100; this.hp = this.maxHp; this.alive = true; this.state = 'active'; this.downed = false; this.gone = false;
     this.missing = new Set(); this.missingJ = new Set(); this.missingS = new Set();

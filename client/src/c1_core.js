@@ -435,6 +435,22 @@ defItem('wand_storm', { name: 'Storm Wand', slot: 'main', cat: 'Wand', wtype: 'w
 defItem('wand_heal', { name: 'Healing Wand', slot: 'main', cat: 'Wand', wtype: 'wand', spell: 'heal', cd: 1.3, color: 0x7dffb0, desc: 'Heals whoever you aim at for 30, or yourself if nobody is there. Costs 28 mana.' });
 defItem('bandage', { name: 'Bandage', slot: null, cat: 'Medical', desc: 'Takes 3 seconds to apply. Stops bleeding and heals 40. Use from the hotbar or double-click.' });
 defItem('wand_force', { name: 'Wand of Force', slot: 'main', cat: 'Wand', wtype: 'wand', spell: 'force', cd: 1.1, color: 0xf2f2ff, desc: 'A cone blast that throws people like dolls.' });
+// Focuses share the old wand hand pose. School colours identify a dropped
+// book or sealed scroll even before its label appears.
+if (window.SHARED?.magic) {
+  const rules = window.SHARED, M = rules.magic;
+  for (const id of [...M.focuses,...M.legacy]) {
+    const color = {wand:0x86f8e6,staff:0xfbbc63,crystal_ball:0xc79bff}[id] || ITEMS[id]?.color;
+    defItem(id,{...ITEMS[id],...rules.ITEMS[id],cat:'Spell focus',wtype:'wand',
+      twoH:!!rules.WEAPONS[id].twoH,color,cd:rules.WEAPONS[id].cd});
+  }
+  for (const A of Object.values(M.spells)) {
+    if (!A.item) continue;
+    const data=rules.ITEMS[A.item];
+    defItem(A.item,{...data,slot:null,cat:data.book?'School tome':'Spell scroll',
+      color:parseInt(A.color.slice(1),16),tier:A.tier});
+  }
+}
 // shields
 defItem('shield_round', { name: 'Round Shield', slot: 'off', cat: 'Shield', shield: true, armor: { arms: 0.05 }, weight: 0.03, desc: 'Blocks from any direction while held up. Stops arrows.' });
 defItem('shield_kite', { name: 'Kite Shield', slot: 'off', cat: 'Shield', shield: true, armor: { arms: 0.1 }, weight: 0.06, desc: 'Bigger, heavier, sturdier.' });
@@ -870,6 +886,27 @@ function weaponModel(id) {
       g.userData.setLoaded = (l) => { const p = sg.attributes.position; p.setZ(1, l ? 0.12 * s : 0.42 * s); p.needsUpdate = true; bolt.visible = l; };
       break;
     }
+    case 'wand': case 'staff': case 'crystal_ball': {
+      const staff=id==='staff',orb=id==='crystal_ball';
+      const stone=mat(d.color,{emissive:d.color,rough:.2}), ink=mat(0x312036,{rough:.42});
+      const lo=staff?-.52:-.106, hi=staff?.82:orb?.09:.308, y=hi+(staff?.125:orb?.115:.061);
+      add(cyl(staff?.026:.014,staff?.021:.019,hi-lo,10),wd,0,(hi+lo)/2,0);
+      add(cyl(.025,.025,staff?.34:.135),ink,0,-.006,0);
+      for(const h of [lo,staff?-.18:-.075,staff?.18:.064,hi]) add(cyl(.028,.028,.016),gd,0,h,0);
+      if(orb) {
+        add(cyl(.082,.026,.038),gd,0,hi+.018,0);
+        add(sph(.09,14),stone,0,y,0);
+        add(torus(.107,.006),gd,0,y,0,.78,0,-.38);
+        add(torus(.113,.004),gd,0,y,0,-.78,0,.38);
+      } else {
+        const shard=add(GEOS.focusGem || (GEOS.focusGem=new THREE.OctahedronGeometry(1)),stone,0,y,0);
+        shard.scale.set(staff?.058:.025,staff?.104:.057,staff?.058:.025);
+        add(torus(staff?.114:.059,staff?.011:.005),gd,0,y,0);
+        for (const side of [-1,1]) add(sph(staff?.019:.009,8),ink,side*(staff?.114:.059),y,0);
+      }
+      const light=glowSprite(d.color,staff?.41:orb?.32:.2);light.position.y=y;g.add(light);
+      break;
+    }
     case 'wand_fire': case 'wand_frost': case 'wand_storm': case 'wand_force': case 'wand_heal': {
       add(cyl(0.014, 0.014, 0.1, 6), lt, 0, -0.02, 0); add(cyl(0.011, 0.007, 0.3, 6), mat(0x2a1a14), 0, 0.17, 0);
       add(sph(0.024, 8), mat(d.color, { emissive: d.color }), 0, 0.33, 0); const s = glowSprite(d.color, 0.22); s.position.y = 0.33; g.add(s); break;
@@ -922,6 +959,31 @@ function armorModel(id) {
 }
 function resourceModel(id) {
   const g = new THREE.Group();
+  const page = ITEMS[id];
+  if (page?.learn) {
+    const gold=mat(0xefba63,{metal:1}), paper=mat(0xffe5ae), cover=mat(0x462638);
+    const silk=mat(page.color,{rough:.6}), wax=mat(0xa9272e,{rough:.42});
+    if(page.book) {
+      g.add(mk(box(.22,.044,.292),paper,.005,0,0));
+      for(const y of [-.027,.027])g.add(mk(box(.238,.013,.31),cover,0,y,0));
+      g.add(mk(box(.037,.068,.31),silk,-.102,0,0));
+      for(const z of [-.124,-.082,.082,.124])g.add(mk(box(.04,.071,.01),gold,-.102,0,z));
+      for(const x of [-.064,.102])g.add(mk(box(.005,.004,.273),gold,x,.034,0));
+      for(const z of [-.136,.136])g.add(mk(box(.167,.004,.005),gold,.019,.034,z));
+      const emblem=mk(box(.093,.006,.093),gold,.019,.036,0);emblem.rotation.y=Math.PI/4;g.add(emblem);
+      const inlay=mk(box(.078,.008,.078),silk,.019,.038,0);inlay.rotation.y=Math.PI/4;g.add(inlay);
+      g.add(mk(cyl(.025,.026,.012,6),gold,.019,.042,0));
+      g.add(mk(box(.021,.005,.076),silk,.062,-.004,.155));
+    } else {
+      const roll=(m,x,r,h)=>{const o=mk(cyl(r,r,h,12),m,x,0,0);o.rotation.z=Math.PI/2;g.add(o);};
+      roll(cover,0,.019,.345);roll(paper,0,.043,.286);roll(silk,0,.045,.056);
+      for(const x of [-.154,.154])roll(gold,x,.031,.018);
+      for(let i=0;i<page.tier;i++) roll(gold,(i-(page.tier-1)/2)*.012,.047,.004);
+      const ribbon=mk(box(.023,.005,.09),silk,.01,.018,.067);ribbon.rotation.y=.3;g.add(ribbon);
+      g.add(mk(cyl(.027,.023,.012,9),wax,0,.045,0));g.add(mk(cyl(.013,.015,.004,5),gold,0,.052,0));
+    }
+    return g;
+  }
   if (id === 'mine_blueprint') { const pa = mat(0x3a5f9a, { rough: 0.9 }), ed = mat(0xe8e0c8, { rough: 0.9 }); const r = mk(cyl(0.025, 0.025, 0.24, 8), pa, 0, 0.03, 0); r.rotation.z = Math.PI / 2; g.add(r); for (const sx of [-1, 1]) { const e = mk(cyl(0.028, 0.028, 0.02, 8), ed, sx * 0.12, 0.03, 0); e.rotation.z = Math.PI / 2; g.add(e); } g.add(mk(box(0.03, 0.058, 0.058), mat(0x8a2a22), 0, 0.03, 0)); }
   if (id === 'saddlebags') { const lt = mat(0x8a5a32, { rough: 0.95 }), dk = mat(0x5a3a20, { rough: 0.95 }); for (const sx of [-1, 1]) { const b = mk(box(0.12, 0.13, 0.07), lt, sx * 0.085, 0.07, 0); g.add(b); g.add(mk(box(0.125, 0.05, 0.075), dk, sx * 0.085, 0.125, 0)); } g.add(mk(box(0.06, 0.02, 0.06), dk, 0, 0.13, 0)); }
   else if (id === 'barding_leather' || id === 'barding_iron') { const m = id === 'barding_iron' ? mat(0x9aa0a8, { rough: 0.45, metal: 0.7 }) : mat(0x8a5a32, { rough: 0.95 }), tr = id === 'barding_iron' ? mat(0x5a6068, { rough: 0.5, metal: 0.7 }) : mat(0x5a3a20, { rough: 0.95 }); const sh = mk(new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.5), m); sh.scale.set(0.1, 0.09, 0.16); g.add(sh); g.add(mk(box(0.21, 0.015, 0.03), tr, 0, 0.005, 0.1)); g.add(mk(box(0.21, 0.015, 0.03), tr, 0, 0.005, -0.1)); g.add(mk(box(0.02, 0.1, 0.33), tr, 0, 0.045, 0)); }

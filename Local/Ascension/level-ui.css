@@ -1,0 +1,187 @@
+/* Progression • starmap, character ledger and heritage interface */
+#xpwrap { cursor:pointer }
+#sundAtlas {
+  --agold:#dec086; --awhite:#f6efe0; --amut:#99afc2; --ajade:#70dfcf; --aline:rgba(210,191,156,.24);
+  --apad:clamp(15px,1.65vw,38px); --abg:#0b1420;
+  position:fixed; inset:0; z-index:48; pointer-events:auto; isolation:isolate;
+  display:grid; grid-template-rows:clamp(64px,9.6vh,92px) minmax(0,1fr) clamp(62px,8.8vh,84px);
+  font:14px/1.45 "Segoe UI",sans-serif; color:var(--awhite); text-align:left; font-variant-numeric:tabular-nums;
+  background:radial-gradient(ellipse at 50% 0,#1b3244,transparent 80%),linear-gradient(120deg,#070e18,#101e2b);
+  scrollbar-color:#44596d transparent; scrollbar-width:thin; color-scheme:dark;
+}
+#sundAtlas [hidden] { display:none!important }
+#sundAtlas button,#sundAtlas select,#sundAtlas input {
+  display:flex; gap:9px; align-items:center; justify-content:center; cursor:pointer; box-sizing:border-box;
+  border:1px solid transparent; padding:0; background:none; font:inherit; border-radius:2px; color:inherit;
+  text-align:inherit; outline-offset:-1px; box-shadow:none; text-transform:none; letter-spacing:inherit;
+  transition:border-color .16s,background-color .16s,color .16s;
+}
+#sundAtlas button:hover:not(:disabled) { color:#fff5d9; background-color:#e4c68b0b; border-color:#e1c48b5e }
+#sundAtlas button:disabled { cursor:default; opacity:.36 }
+#sundAtlas :focus-visible { outline:1px solid var(--ajade) }
+#sundAtlas select { display:block; overflow:hidden; text-overflow:ellipsis; max-width:100%; min-width:0; width:100%; background:#101e2b; padding:9px; border:1px solid var(--aline) }
+#sundAtlas select option { background:#101e2b; color:var(--awhite) }
+#sundAtlas svg { flex-shrink:0 }
+#sundAtlas h2,#sundAtlas p { margin:0; font:normal clamp(23px,1.9vw,33px)/1.15 Georgia,serif; letter-spacing:.01em; color:var(--awhite); overflow-wrap:anywhere }
+#sundAtlas p { font:14px/1.58 "Segoe UI",sans-serif; color:#bbcbd9 }
+#sundAtlas small,#sundAtlas .anote { display:block; color:var(--amut); font:13px/1.4 "Segoe UI",sans-serif; letter-spacing:0; text-transform:none }
+#sundAtlas em { font:600 12px "Segoe UI"; color:var(--ajade); padding:2px 7px; border-radius:10px; background:#70dfcf15 }
+#sundAtlas :is(header,footer) { position:relative; display:flex; align-items:stretch; background:linear-gradient(0deg,#0b1420,#101e2c); padding:0 var(--apad); border-bottom:1px solid var(--aline) }
+#sundAtlas .amark { display:flex; align-items:center; gap:14px; flex:1 1 auto; min-width:0; color:var(--agold) }
+#sundAtlas .amark span { min-width:0 }
+#sundAtlas .amark b { display:block; font:normal 20px Georgia; text-overflow:ellipsis; white-space:nowrap; max-width:24vw; overflow:hidden; color:var(--awhite) }
+#sundAtlas .amark small { white-space:nowrap; margin-top:3px }
+#sundAtlas nav { display:flex; justify-content:center; gap:4px; margin-right:var(--apad) }
+#sundAtlas nav button { position:relative; color:#a6b9c9; height:100%; padding:0 clamp(11px,1.55vw,35px); font:normal clamp(15px,1.22vw,22px) Georgia,serif; border:0 }
+#sundAtlas nav button.acurrent { color:var(--awhite); background:linear-gradient(0deg,#70dfcf11,transparent); box-shadow:inset 0 -1px var(--ajade) }
+#sundAtlas nav button.acurrent svg { color:var(--ajade) }
+#sundAtlas nav button.acurrent::after { content:''; height:7px; width:7px; position:absolute; bottom:-3px; left:50%; background:var(--ajade); transform:rotate(45deg); box-shadow:0 0 12px #70dfcfa6; z-index:2 }
+#sundAtlas .aclose,#sundAtlas .asquare { height:35px; width:35px; flex-shrink:0; border:1px solid var(--aline); color:var(--agold); align-self:center }
+#sundAtlas .alabel,#sundAtlas .akind,#sundAtlas .afootlabel,#sundAtlas .aname>span {
+  display:flex; justify-content:space-between; align-items:center; font:600 11px/1.5 "Segoe UI",sans-serif; letter-spacing:.14em; color:var(--agold); text-transform:uppercase;
+}
+#sundAtlas .alabel strong { font-weight:500; letter-spacing:.05em; color:#b8cede }
+#sundAtlas main { min-height:0 }
+#sundAtlas main.astats {
+  display:grid; grid-template-columns:minmax(0,28fr) minmax(0,43fr) minmax(0,29fr);
+  width:min(100%,1700px); margin:auto; height:100%;
+  padding:clamp(18px,4.5vh,62px) clamp(18px,3.9vw,75px); gap:clamp(14px,2.5vw,50px)
+}
+#sundAtlas .astats>section { min-height:0; overflow:auto; display:flex; flex-direction:column }
+#sundAtlas .abanner {
+  padding:clamp(12px,2vh,22px) var(--apad); justify-content:safe center; align-items:center; text-align:center; gap:clamp(11px,2.15vh,25px); isolation:isolate;
+  border:1px solid #dec08666; box-shadow:inset 0 0 0 5px #091321,inset 0 0 0 6px #dec08627;
+  background:
+    radial-gradient(1.1px 1.1px at 17px 10px,#d4e5fc55,transparent) 0 0/77px 107px,
+    radial-gradient(1.15px 1.15px at 12px 18px,#d4e5fc77,transparent) 0 0/51px 53px,
+    radial-gradient(ellipse at 50% 35%,var(--atint),transparent 65%),
+    linear-gradient(142deg,#182b3e,#091421 55%,#0a121f);
+}
+#sundAtlas .acrest { width:min(100%,32vh,300px); color:var(--agold); filter:drop-shadow(0 0 18px #e8ba7321) }
+#sundAtlas .aprecess { animation:astral-rotate 150s linear infinite; transform-origin:0 0 }
+@keyframes astral-rotate { to { transform:rotate(360deg) } }
+#sundAtlas .aname>span { justify-content:center }
+#sundAtlas .aname h2 { font-size:clamp(23px,2.4vw,43px); margin:6px auto 0 }
+#sundAtlas .axp { width:100%; max-width:280px }
+#sundAtlas .axp>div:last-child { height:5px; background:#283a49; margin-top:8px }
+#sundAtlas .axp i { display:block; height:100%; background:linear-gradient(90deg,#b1874c,#ffe2a3); box-shadow:0 0 9px #ffdb9366 }
+#sundAtlas .atext { display:inline-flex; font-size:13px; color:var(--agold); padding:5px; gap:3px }
+#sundAtlas .atop { display:flex; align-items:center; justify-content:space-between; padding:5px 0 clamp(12px,2.5vh,30px); border-bottom:1px solid var(--aline) }
+#sundAtlas .atop span { color:var(--ajade); font-weight:500 }
+#sundAtlas .astatrows { flex:1; overflow:auto; display:grid; grid-template-rows:repeat(6,minmax(72px,1fr)) }
+#sundAtlas .astat { display:grid; grid-template-columns:34px auto 1fr auto; align-items:center; gap:clamp(8px,1.1vw,25px); padding:8px 2px; border-bottom:1px solid #9bbdd221 }
+#sundAtlas .astat>svg { color:var(--agold) }
+#sundAtlas .astat>b { font:normal clamp(22px,2vw,32px) Georgia; text-align:center; min-width:1.25em; color:var(--awhite) }
+#sundAtlas .astat>span { font:normal clamp(16px,1.26vw,21px) Georgia }
+#sundAtlas .astat i { color:var(--ajade); font:600 12px "Segoe UI" }
+#sundAtlas .astat small { margin-top:4px; font-size:clamp(12px,.9vw,14px); line-height:1.27; color:#a6bac9 }
+#sundAtlas .astat .asquare:not(:disabled) { background:#70dfcf11; color:var(--ajade); border-color:#70dfcf75 }
+#sundAtlas .astat .asquare:hover:not(:disabled) { background:#70dfcf28 }
+#sundAtlas .anote { margin-top:14px }
+#sundAtlas .aroutes { border-left:1px solid var(--aline); padding:8px 0 0 var(--apad); gap:clamp(7px,1.6vh,18px) }
+#sundAtlas button.aroute { display:flex; gap:clamp(8px,1vw,18px); justify-content:flex-start; text-align:left; padding:3px 7px; min-height:74px; flex:1; border-bottom:1px solid var(--aline) }
+#sundAtlas .aroute span { flex:1 }
+#sundAtlas .aroute svg { color:var(--agold) }
+#sundAtlas .aroute b { font:normal clamp(17px,1.36vw,24px) Georgia }
+#sundAtlas .aroute small { margin-top:5px }
+#sundAtlas .areward { margin:clamp(5px,1.5vh,20px) 0 0; display:grid; gap:15px; background:linear-gradient(135deg,#b98d451b,#d7b46303); border:1px solid var(--aline); padding:clamp(13px,1.3vw,24px) }
+#sundAtlas .aprimary { width:100%; color:#0d1924; background:linear-gradient(90deg,#dbb976,#f3d79d,#dbb976); border:1px solid #f1d399; padding:11px 9px; font:600 15px Georgia }
+#sundAtlas .aprimary:hover:not(:disabled) { color:#0b1420; filter:brightness(1.12) }
+#sundAtlas footer { align-items:center; gap:clamp(7px,1vw,22px); border-top:1px solid var(--aline); border-bottom:0 }
+#sundAtlas .afootlabel { display:block }
+#sundAtlas .afootlabel small { font-size:12px }
+#sundAtlas .afootlabel:not(:first-child) { margin-left:1.7vw }
+#sundAtlas .aslot { display:flex; align-items:center; flex:1; min-width:0; height:40px; border:1px solid var(--aline); padding:0 8px; gap:8px; font-size:13px; line-height:1.16; background:#0002 }
+#sundAtlas .aslot kbd { font:600 12px "Segoe UI"; color:var(--agold); background:transparent; padding:0 8px 0 3px; border:none; border-right:1px solid var(--aline) }
+#sundAtlas .aslot select { border:none; background:transparent; padding:0; height:38px }
+#sundAtlas .aslot.alocked,#sundAtlas .aslot.alocked kbd { color:#8094a6 }
+#sundAtlas main.amap { display:grid; grid-template-columns:clamp(215px,19vw,340px) minmax(0,1fr) clamp(264px,23vw,410px) }
+#sundAtlas aside { min-height:0; padding:var(--apad); background:linear-gradient(#0e1b2a,#091320); overflow:auto; border-inline-start:1px solid var(--aline) }
+#sundAtlas .abrowse { border-inline-start:0; border-right:1px solid var(--aline); display:flex; flex-direction:column; padding:0 }
+#sundAtlas .asearch { display:flex; align-items:center; gap:6px; border-bottom:1px solid var(--aline); padding:14px var(--apad); color:var(--amut) }
+#sundAtlas .asearch input { height:31px; width:100%; min-width:0; color:var(--awhite); cursor:text; padding-left:5px }
+#sundAtlas .asearch input::placeholder { color:#849caf }
+#sundAtlas .abrowselist { padding:0 clamp(9px,1vw,22px) 20px; overflow:auto }
+#sundAtlas .abrowselist .alabel { margin:20px 7px 9px }
+#sundAtlas .abrowselist .atext { margin:11px 0 }
+#sundAtlas .afamily,#sundAtlas .astarbtn { position:relative; width:100%; justify-content:flex-start; text-align:left; color:#cedbe6; padding:9px 6px; gap:10px }
+#sundAtlas .afamily { font:clamp(16px,1.2vw,22px) Georgia; min-height:clamp(37px,6.7vh,63px) }
+#sundAtlas .afamily svg:first-child { color:var(--family,var(--agold)) }
+#sundAtlas .afamily svg:last-child { color:#71899f }
+#sundAtlas .afamily span,#sundAtlas .astarbtn span { flex:1 }
+#sundAtlas .astarbtn { padding:6px; font-size:13px; line-height:1.32; color:#a6bacc }
+#sundAtlas .astarbtn i { font:11px Georgia; color:#c8b895; width:14px; text-align:center }
+#sundAtlas .astarbtn.aowned,#sundAtlas .astarbtn.aowned i { color:#efd49f }
+#sundAtlas .astarbtn.afree,#sundAtlas .astarbtn.afree i { color:var(--ajade) }
+#sundAtlas .astarbtn.achosen { border-color:#e2c8846e; background:#e2c88412 }
+#sundAtlas .aspace { min-width:0; min-height:0; position:relative; overflow:hidden }
+#sundAtlas .aspace canvas { position:absolute; inset:0; width:100%; height:100%; cursor:grab; touch-action:none }
+#sundAtlas .ahover { position:absolute; pointer-events:none; display:grid; gap:5px; max-width:min(248px,90%); padding:12px 14px; border:1px solid #a9966c; background:#081521fa; box-shadow:0 10px 40px #000a; font-size:13px; z-index:2 }
+#sundAtlas .amaptools { position:absolute; bottom:10px; right:11px; display:flex; gap:5px }
+#sundAtlas .amaptools button { height:33px; min-width:33px; background:#0b1420dd; border:1px solid var(--aline); color:var(--agold); padding:0 9px; gap:6px }
+#sundAtlas .amapguide { position:absolute; pointer-events:none; left:17px; bottom:17px; font-size:12px; color:var(--amut) }
+#sundAtlas .ainspect { display:flex; flex-direction:column; gap:9px; align-items:stretch }
+#sundAtlas .ainspect>* { flex-shrink:0 }
+#sundAtlas .ainspect .alabel,#sundAtlas .ainspect>p { margin:6px 0 3px }
+#sundAtlas .ainspect .astarbtn { margin:-4px 0 }
+#sundAtlas .abalance { display:flex; gap:12px; align-items:center; color:var(--agold); font:19px Georgia; padding-bottom:17px; border-bottom:1px solid var(--aline); margin-bottom:10px }
+#sundAtlas .abalance b { margin-left:auto; font:normal 25px Georgia; color:var(--ajade) }
+#sundAtlas .aassign,#sundAtlas .arespec { display:flex; gap:5px }
+#sundAtlas .aassign button { flex:1; min-height:32px; border-color:var(--aline); font-size:13px; color:var(--agold) }
+#sundAtlas .arespec { margin-top:auto; padding-top:14px; justify-content:space-between; border-top:1px solid var(--aline) }
+#sundAtlas .aacquired { color:var(--ajade); padding:5px 0 }
+#sundAtlas .awhy { display:flex; gap:10px; align-items:center; font-size:13px; color:#e6b891; margin-top:6px; padding:12px; background:#c4875612 }
+#sundAtlas .amodal { position:absolute; inset:0; background:#030810cf; z-index:4; display:grid; place-items:center }
+#sundAtlas .amodal section { position:relative; display:grid; gap:17px; width:min(520px,90vw); max-height:88vh; overflow:auto; padding:35px; border:1px solid #b0905b; background:#0f1e2e; box-shadow:0 20px 80px #0009 }
+#sundAtlas .amodal section h2 { padding-right:30px }
+#sundAtlas .amodal .aclose { position:absolute; right:16px; top:16px }
+#sundAtlas .amods { columns:2; font-size:14px; color:#b8d6df }
+#sundAtlas .amods span { display:block; break-inside:avoid; margin-bottom:6px }
+@media(max-width:1160px){
+  #sundAtlas main.astats { gap:14px; padding:18px; grid-template-columns:minmax(0,26fr) minmax(0,44fr) minmax(0,30fr) }
+  #sundAtlas .aroutes { padding-left:12px; gap:6px }
+  #sundAtlas .afootlabel { display:none }
+  #sundAtlas nav { gap:0; margin-right:10px }
+  #sundAtlas nav button { padding:0 10px; font-size:15px }
+  #sundAtlas .amark { gap:6px }
+  #sundAtlas .aslot { font-size:12px }
+}
+@media(max-width:960px){
+  #sundAtlas nav button>svg,#sundAtlas .amark>svg,#sundAtlas .astat>svg,#sundAtlas .aroute svg:last-child,#sundAtlas .amapguide { display:none }
+  #sundAtlas .astat { grid-template-columns:auto 1fr auto }
+  #sundAtlas .aroute { padding-inline:1px!important }
+  #sundAtlas .aroute b { font-size:15px }
+  #sundAtlas .aroute small { font-size:12px }
+  #sundAtlas main.amap { grid-template-columns:185px minmax(0,1fr) 221px }
+  #sundAtlas .amark b { font-size:16px }
+  #sundAtlas .amark small { font-size:11px }
+  #sundAtlas .abanner { padding:10px }
+  #sundAtlas .asearch { padding:9px }
+  #sundAtlas .abalance { font-size:17px; gap:6px }
+  #sundAtlas .abalance svg { width:20px }
+}
+@media(max-height:740px){
+  #sundAtlas main.astats { padding-block:14px }
+  #sundAtlas .aroutes { gap:4px }
+  #sundAtlas .aroute { min-height:62px!important }
+  #sundAtlas .anote { display:none }
+  #sundAtlas .astatrows { grid-template-rows:repeat(6,minmax(65px,1fr)) }
+  #sundAtlas .acrest { width:min(90%,29vh) }
+  #sundAtlas .abanner { gap:11px }
+}
+@media(max-height:655px){
+  #sundAtlas .astat { padding-block:4px }
+  #sundAtlas .astat small { font-size:11.5px; margin-top:2px }
+  #sundAtlas .astatrows { grid-template-rows:repeat(6,minmax(64px,1fr)) }
+}
+@media(max-width:825px){
+  #sundAtlas .amark { display:none }
+  #sundAtlas nav { flex:1; justify-content:space-between }
+  #sundAtlas .aroute>svg { display:none }
+  #sundAtlas .aslot { font-size:11px; padding-inline:3px; gap:3px }
+  #sundAtlas .aslot small { font-size:11px }
+  #sundAtlas .aslot .alocked svg { display:none }
+  #sundAtlas .alabel { letter-spacing:.06em; font-size:10px }
+}
+@media(prefers-reduced-motion:reduce){#sundAtlas .aprecess { animation:none }}
+

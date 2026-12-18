@@ -1,0 +1,57 @@
+<div id="ridge">
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="d-mount" viewBox="0 0 40 40"><path d="M2 31 14 10l3 6 6-12 16 27H2m8-4 7-11m11 11-5-10-3 2-2-5m2 16 4-6 4 6M10 18l4 3 3-5M3 35h34"/></symbol>
+    <symbol id="d-level" viewBox="0 0 32 32"><path d="M3 26h26M4 21V11l6-5h12l6 5v10M8 16h15l-5-5m5 5-5 5"/></symbol>
+    <symbol id="d-down" viewBox="0 0 32 32"><path d="m3 16 25 12H3zm2-10 22 11-3-8m3 8-9 2"/></symbol>
+    <symbol id="d-up" viewBox="0 0 32 32"><path d="M4 28h25V15L4 28m0-11L26 6l-2 8m2-8-9-2"/></symbol>
+    <symbol id="d-pick" viewBox="0 0 32 32"><path d="M7 5q13-1 21 19l-11-9L5 29l-3-3L15 13 7 5Zm9 2 5-5 3 3-4 5M8 21l3 3"/></symbol>
+    <symbol id="d-fire" viewBox="0 0 32 32"><path d="M17 2q-1 6 5 8l1-4q6 16-7 16Q4 22 8 10l3 3q1-7 6-11zm-1 12q7 7 0 8-6-1 0-8zm-5 9h10m-7 1v6h4v-6"/></symbol>
+    <symbol id="d-menu" viewBox="0 0 32 32"><path d="M4 8h24M4 16h24M4 24h24"/><path stroke-width="4" d="M10 5v6m11 2v6M12 21v6"/></symbol>
+    <symbol id="d-mouse" viewBox="0 0 18 26"><rect x="2" y="1" width="14" height="24" rx="7"/><path d="M9 1v10H2m7 0h7"/><path d="M8 3Q4 3 4 9H8Z" stroke="none" fill="currentColor"/></symbol>
+    <symbol id="d-stone" viewBox="0 0 30 30"><path d="m2 20 5-12 13-5 7 9 1 10-9 5-14-2zM7 8l8 5 5-10M2 20l13-7 4 14m-4-14 12-1"/></symbol>
+    <symbol id="d-crystal" viewBox="0 0 30 30"><path d="m9 10 6-9 6 9-4 18h-4zM9 10h12m-6 0v17M10 15l-6-3-1 9 9 7m8-14 6-6 2 10-10 10"/></symbol>
+    <symbol id="d-bag" viewBox="0 0 30 30"><path d="M4 10h22l1 15-4 2H7l-4-2zM5 10l3-5h14l3 5m-14-5V3h8v2M4 11l3 7h16l3-7M12 16h6v5h-6z"/></symbol>
+  </svg>
+  <header class="d-place d-plate">
+    <svg><use href="#d-mount"/></svg>
+    <div><div class="d-over" id="d-zone">Hollow Ridge</div><div id="d-depth">Surface</div></div>
+  </header>
+  <div class="d-compass"><canvas id="d-heading" width="640" height="92"></canvas></div>
+  <div class="d-satchel">
+    <button id="d-stock" class="d-plate" title="Ore satchel (I)" aria-controls="d-bag-list" aria-expanded="false">
+      <svg><use href="#d-bag"/></svg><span>Ore satchel</span><b id="d-total">0</b><kbd>I</kbd>
+    </button>
+    <button id="d-pause" class="d-plate" title="Expedition settings (Esc)" aria-label="Expedition settings"><svg><use href="#d-menu"/></svg></button>
+    <div id="d-bag-list" class="d-plate" hidden></div>
+  </div>
+  <div id="d-notice" role="status"></div>
+  <div id="d-bottom">
+    <div id="d-context"></div>
+    <nav class="d-plate" id="d-tools" aria-label="Excavation tools"></nav>
+    <div class="d-keys"><span><svg><use href="#d-mouse"/></svg> Dig</span><span><svg style="transform:scaleX(-1)"><use href="#d-mouse"/></svg> Fill</span><span><kbd>Q</kbd><kbd>E</kbd> Rotate</span><span><kbd>Tab</kbd> Cutaway</span><span id="d-map-key"><kbd>M</kbd> Survey</span><span><kbd>Esc</kbd> Guide</span></div>
+  </div>
+  <div id="d-save" aria-live="polite"></div>
+  <div id="d-veil" hidden>
+    <section class="d-plate" id="d-guide">
+      <div class="d-over">Sunder &nbsp; / &nbsp; Underworld</div>
+      <h1>Field guide</h1>
+      <p>Walk north from camp. Aim at a raised deposit and swing your pick to knock off a piece. Press F to collect it. Dig into the bank between the deposits to find the crystal chamber.</p>
+      <div class="d-grid">
+        <span>Walk · Sprint · Jump</span><b>WASD &nbsp; Shift &nbsp; Space</b>
+        <span>Dig · Backfill</span><b>Left · Right mouse</b>
+        <span>Collect ore · Satchel</span><b>F &nbsp; I</b>
+        <span>Level · Down · Up · Sculpt</span><b>1 &nbsp; 2 &nbsp; 3 &nbsp; 4</b>
+        <span>Place or collect a torch</span><b>T</b>
+        <span>Rotate · Zoom</span><b>Q / E &nbsp; Wheel</b>
+        <span>Survey · Cutaway · Hide interface</span><b>M &nbsp; Tab &nbsp; H</b>
+        <span>Undo last terrain edit</span><b>Ctrl + Z</b>
+        <span>Return to camp · Full screen</span><b>R &nbsp; F11</b>
+      </div>
+      <div class="d-options"><label>Miner &nbsp; <select id="d-race"></select></label><label><input type="checkbox" id="d-sound" checked> Sound</label></div>
+      <div class="d-options"><span id="d-seed"></span><button id="d-new">New ridge</button></div>
+      <p id="d-warn" hidden>The current survey will be archived in UnderworldData. Press again to start a new ridge.</p>
+      <div class="d-row"><button id="d-resume">Resume</button><button id="d-return">Return to camp</button><button id="d-exit">Save &amp; quit</button></div>
+    </section>
+  </div>
+  <div id="d-loading"><svg><use href="#d-mount"/></svg><div class="d-over">Sunder</div><h1>Underworld</h1><div id="d-progress">Surveying the ridge…</div></div>
+</div>

@@ -7,9 +7,7 @@ const PICK = 'sunder.models.pick';   // the launcher's "Character models" choice
 function layers() {
   const hd = require('./HD/index.cjs');
   let models = hd.build('hd');
-  const fixed = 'preference="hd";';
-  if (models.split(fixed).length !== 2) throw Error('Review how the character models read their launcher choice');
-  models = models.replace(fixed, 'preference=(()=>{try{const v=JSON.parse(localStorage.getItem(' + JSON.stringify(PICK) + '));if(typeof v==="string"||(v&&typeof v==="object"&&v.outfit))return v}catch{}return "hd"})();');
+  if (models.split('preference="hd";').length !== 2) throw Error('Review how the character models read their choice');   // always the Studio models now: the launcher no longer offers a choice
   const list = [
     ['environment', require('./Environment/index.cjs').build(null)],
     ['lighting', require('./Lighting/index.cjs').build()],
@@ -26,8 +24,6 @@ function layers() {
 }
 /* the launcher's "Character models" picker, and a note of the choice for the game window to read */
 function launcher() {
-  const hd = require('./HD/index.cjs');
-  return '<script>\n/* sunder-models-picker */\ntry{' + hd.launcher + ';(function(){var sel=document.getElementById("modelDetail");if(!sel)return;function put(){try{localStorage.setItem(' + JSON.stringify(PICK) +
-    ',JSON.stringify(sel.value==="outfit"&&sel.studioOutfit?{outfit:sel.studioOutfit}:sel.value))}catch(e){}}put();setInterval(put,400)})()}catch(err){console.warn("Character model picker",err&&err.message)}\n</script>\n';
+  return '<script>\n/* sunder-models-picker */\ntry{localStorage.setItem(' + JSON.stringify(PICK) + ',JSON.stringify("hd"))}catch(e){}\n</script>\n';
 }
 module.exports = { layers, launcher, PICK };

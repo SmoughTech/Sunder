@@ -13,7 +13,7 @@ window.PlayLoadout=(()=>{
  const tint=value=>Number.isInteger(value)&&value>=0&&value<=0xffffff?value:undefined;
  function read(c,app=c?.app){
    if(!c||c.gone||c.beast||c.monster||c.zombie)return null;
-   const race=c.race||app?.race||(c.isPlayer?'human':'');
+   const race=c.race||app?.race||'human';   // guards, bandits and townsfolk are people too: they wear the same models and gear as players
    if(!supported[race])return null;
    const wolf=race==='werewolf'&&(c.wolf||(!c.race&&app?.wolf));
    const id=wolf?'wolf-form-hd':supported[race],eq=c.equip||{};

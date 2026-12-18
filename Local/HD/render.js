@@ -276,13 +276,15 @@ const playHD=(()=>{
       // and the simulation remain wholly under the original client.
       let nearby=[];
       for(const e of Net.chars.values()){
-       if(e.c===p||e.asleep||e.look?.kind!=='player'||!(e.c instanceof Character))continue;
+       if(e.c===p||e.asleep||!(e.c instanceof Character))continue;
        const d=e.c.pos.distanceToSquared(p.pos);
        if(forms.includes(e.c.race))avatar(e.c,dt,false);
-       else if(stats.enabled&&d<196)nearby.push({d,c:e.c})
+       // Everyone on screen wears the Studio models: players first, then guards, bandits and
+       // townsfolk. One already drawn keeps its model a little farther out so it does not flicker at the edge.
+       else if(stats.enabled&&d<(pool.has(e.c)?1024:784))nearby.push({d:e.look?.kind==='player'?d*.25:d,c:e.c})
       }
       nearby.sort((a,b)=>a.d-b.d);
-      for(const {c} of nearby.slice(0,2))avatar(c,dt,false)
+      for(const {c} of nearby.slice(0,16))avatar(c,dt,false)
      }
      for(const [k,e] of pool)if(!active.has(k)&&(now-e.age>4200||k!=='doll'&&k.gone))release(k)
    }catch(err){restore();report(err);stats.enabled=false}
@@ -341,8 +343,24 @@ const playHD=(()=>{
  }
  // the F8 comparison key is removed for release; PlayHD.toggle() still switches models
  PlayStride.syncSteps((s,t)=>stats.enabled&&t===lastT&&active.has(s));
+ // Draw a few posed characters of some other scene with the Studio models (the title card). An armless one keeps its body and loses the arms.
+ function stage(list,dt,draw){
+   now=performance.now();
+   try{
+     for(const it of list){
+       avatar(it.c,dt,false);
+       const e=pool.get(it.c);
+       if(e&&it.armless){
+         const C=e.model.c,S=C.segs;
+         for(const o of [S.uArmL,S.fArmL,S.uArmR,S.fArmR,C.palmL,C.palmR])hide(o);
+         e.model.root.traverse(o=>{if(/arm|hand|palm|finger|wrist|sleeve|glove|bracer/i.test(o.name||''))hide(o)})
+       }
+     }
+     return draw()
+   }finally{restore()}
+ }
  renderWorld=world;refreshDoll=portrait;dollRenderer.render=inventory;
- return Object.freeze({status:()=>({...stats}),toggle,createRaceModel})
+ return Object.freeze({status:()=>({...stats}),toggle,createRaceModel,stage})
 })();
 Object.defineProperty(globalThis,'PlayHD',{value:playHD});
 

@@ -122,6 +122,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
 {
   // Notes for builds already installed. New release notes come from the GitHub release text.
   const LOCAL_NOTES = [
+    { v: '0.100.10', items: ['Guards, bandits and townsfolk now wear the same Studio character models and equipment art as players (the nearest 16 around you).', 'A Kinematic Games title card plays when the game window opens. Click or press any key to skip it.', 'Launcher: the character models dropdown and the grey hint line are gone, which fixes the text overlapping the logo. The graphics dropdown stays.'] },
     { v: '0.100.9', items: ['Sails are no longer raised and lowered with the mouse at the helm. Walk to a mast and press F to let that sail out a step, or Shift+F to haul it up. The sailboat has one sail, the galleon three: every sail adds speed.', 'A ship with sail set keeps her heading and sails on with nobody at the helm, and taking or leaving the helm no longer drops the sails.', 'Anchors: one lies at the bow of the sailboat and a bigger one on the galleon. Press F to pick it up, then G to throw it over the side. A moment later the chain snaps taut and the ship stops dead, sails or no sails. Press F at the bow to haul it back up.'] },
     { v: '0.100.8', items: ['Rock crabs live on the reefs: the weedy stone banks on the sea bed, in water deep enough that you have to swim. They potter round their stones and bolt into them when a swimmer or a boat comes close, where nothing can reach them.', 'Shoot a crab from a few metres off with a bow or crossbow: aim at it and the arrow goes down through the water. A killed crab floats up as raw crab. A reef that loses a crab is one short for five minutes.', 'New item: Crab Trap (8 sticks, 6 fiber, crafted by hand). Swim out over a reef and press F to set it. A float marks it. A crab wanders in every few minutes, four at most: loot the float to collect them and take the trap back.', 'Reef stones now come in three kinds: the old shingle heaps, big holed boulders with red weed, and stacks of flat slabs under long eelgrass.'] },
     { v: '0.100.7', items: ['Card packs: take the strip at the top by either corner and drag it across to tear the pack open. It peels and crackles as you pull, and lies back down if you let go early. The Rip open button still works.'] },
@@ -808,57 +809,14 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
 /* sunder-graphics-picker */
 (function(){ if (!window.launcher || !launcher.getGraphics) return; launcher.getGraphics().then(function (g) { if (!g || !g.choices || !g.choices.length) return; var field = document.getElementById('paddr'); if (!field) return;
   var label = document.createElement('label'), sel = document.createElement('select'); label.textContent = 'Graphics'; sel.id = 'gfxBackend';
-  sel.style.cssText = 'font:15px system-ui;color:var(--ink);background:#18140f;border:1px solid var(--line);padding:8px;border-radius:3px;height:40px;width:176px;cursor:pointer';
+  sel.style.cssText = 'font:15px system-ui;color:var(--ink);background:#18140f;border:1px solid var(--line);padding:8px;border-radius:3px;height:40px;width:214px;cursor:pointer';
   sel.add(new Option('Direct3D 11 (standard)', 'd3d11')); sel.add(new Option('OpenGL (fewer freezes)', 'gl')); sel.value = g.angle; label.appendChild(sel); field.closest('.fields').append(label);
   sel.title = 'If the game freezes for seconds when something new appears, try OpenGL. The launcher restarts to apply it.';
   sel.onchange = function () { launcher.setGraphics(sel.value); }; }).catch(function () {}); })();
 </script>
 <script>
 /* sunder-models-picker */
-try{(function launcher(labels){
- const field=document.getElementById('paddr');if(!field||document.getElementById('modelDetail'))return;
- field.style.width='169px';
- const label=document.createElement('label'),sel=document.createElement('select');
- label.textContent='Character models';sel.id='modelDetail';label.appendChild(sel);
- Object.assign(sel.style,{font:'15px system-ui',color:'var(--ink)',background:'#18140f',border:'1px solid var(--line)',padding:'8px',borderRadius:'3px',height:'40px',width:'176px',cursor:'pointer'});
- const group=document.createElement('optgroup');group.label='Visual previews';
- for(const [key,name] of Object.entries(labels)){
-   const item=new Option(name,key);(key==='hd'||key==='classic'?sel:group).appendChild(item)
- }
- sel.appendChild(group);sel.add(new Option('Load Studio outfit…','outfit'));
- const input=document.createElement('input');
- input.type='file';input.accept='.json,application/json';input.hidden=true;
- label.append(input);input.style.display='none';
- field.closest('.fields').append(label);
- const hint=document.createElement('div');hint.id='modelHint';hint.className='sub';
- const slot=document.getElementById('statusSub');slot.parentElement.append(hint);
- function show(){
-   const preview=sel.selectedOptions[0].parentElement===group;
-   hint.textContent=sel.value==='outfit'?'Cosmetic outfit only. Your equipped items and stats stay the same.':preview?'Costume preview for your hero.':sel.value==='hd'?'Join to shape your hero or continue your journey.':'Original models for the original races. New races use their own models.';
-   hint.style.color='var(--dim)';hint.style.fontSize='12px';hint.style.marginTop='3px';
- }
- // Preview forms are opt-in for this launch. Only the quality choice persists.
- try{sel.value=localStorage.getItem('sunder.local.models')==='classic'?'classic':'hd'}catch{}
- let last=sel.value;
- input.oncancel=()=>{sel.value=last;show()};
- input.onchange=async()=>{
-   const f=input.files[0];input.value='';
-   try{
-     if(!f||f.size>8000000)throw Error();
-     const o=JSON.parse(await f.text()),d=o.character;
-     if(o.format!=='sunder.character-studio.v1'||!d?.gear||typeof d.gear.torso!=='string')throw Error();
-     const gear={};
-     for(const k of ['helmet','torso','arms','legs','feet','back','main','off']){
-       const id=d.gear[k]||'';
-       if(typeof id!=='string'||!/^[a-zA-Z0-9_-]{0,70}$/.test(id))throw Error();
-       gear[k]=id
-     }
-     sel.studioOutfit=gear;sel.value=last='outfit';show()
-   }catch{sel.value=last;show();hint.textContent='Choose a Character Studio equipment JSON file.'}
- };
- sel.onchange=()=>{if(sel.value==='outfit'){sel.value=last;input.click();return}last=sel.value;show();try{localStorage.setItem('sunder.local.models',sel.value==='classic'?'classic':'hd')}catch{}};
- show()
-})({"hd":"Studio HD","classic":"Original","djinn":"Djinn","rat-king":"Rat King","arachnid":"Arachnid","gorgon":"Gorgon"});(function(){var sel=document.getElementById("modelDetail");if(!sel)return;function put(){try{localStorage.setItem("sunder.models.pick",JSON.stringify(sel.value==="outfit"&&sel.studioOutfit?{outfit:sel.studioOutfit}:sel.value))}catch(e){}}put();setInterval(put,400)})()}catch(err){console.warn("Character model picker",err&&err.message)}
+try{localStorage.setItem("sunder.models.pick",JSON.stringify("hd"))}catch(e){}
 </script>
 </body>
 </html>

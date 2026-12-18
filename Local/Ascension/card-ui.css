@@ -121,6 +121,8 @@
 #sd-modal .sd-stage:after{width:min(77vh,85vw);outline:0;background:none;border-color:#ffcb6821}
 #sd-modal button.sd-wrapper{display:block;width:min(292px,31vh);min-width:172px;aspect-ratio:.665;container-type:inline-size;transform:rotate(-4deg);transition:transform .4s;filter:drop-shadow(0 24px 30px #0008);color:#f8e1ac;animation:sd-table .45s both}
 #sd-modal .sd-wrapper:hover{transform:rotate(2deg) scale(1.03)}
+#sd-modal button.sd-wrapper{touch-action:none;cursor:grab}
+#sd-modal button.sd-wrapper.sd-grip{cursor:grabbing;transform:rotate(-1deg) scale(1.03)}
 #sd-modal .sd-seal,#sd-modal .sd-body,#sd-modal .sd-lid{display:flex;position:absolute;inset:0;justify-content:space-evenly;flex-direction:column;align-items:center}
 #sd-modal .sd-seal{overflow:hidden;box-shadow:inset 0 0 0 1px #ddbc7c,inset 0 0 0 1.8cqw #735828,inset 0 0 0 calc(1.8cqw + 1px) #ceb979,inset 0 0 3cqw 3cqw #0c142222;
  background:linear-gradient(110deg,#fff1,transparent 31%,#8ce8eb29 45%,transparent 65%,#fff1),repeating-linear-gradient(90deg,#bea98610,transparent 3px 6px),radial-gradient(circle at 70% 8%,#39717a,#192d3d 53%,#101c2e 95%)}
@@ -132,6 +134,8 @@
 #sd-modal .sd-body{clip-path:polygon(0 13%,9% 11%,12% 13%,21% 12%,33% 14%,40% 11%,47% 13%,65% 12%,71% 14%,81% 11%,88% 13%,100% 10%,100% 100%,0 100%)}
 #sd-modal .sd-lid{clip-path:polygon(0 13%,9% 11%,12% 13%,21% 12%,33% 14%,40% 11%,47% 13%,65% 12%,71% 14%,81% 11%,88% 13%,100% 10%,100% 0,0 0)}
 #sd-modal .sd-torn .sd-lid{animation:sd-tear .55s ease-out both}
+#sd-modal .sd-torn.sd-pulled .sd-lid{animation:sd-peel .45s ease-out both}
+@keyframes sd-peel{0%{transform:var(--sd-from)}100%{opacity:0;transform:translate(calc(var(--sd-dir)*-70%),-45%) rotate(calc(var(--sd-dir)*-75deg))}}
 #sd-modal .sd-torn .sd-body{animation:sd-fall .42s .13s ease-in both}
 #sd-modal .sd-fan{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(10px,1.5vw,28px);width:min(100%,160vh);max-width:1430px;perspective:1300px}
 #sd-modal button.sd-flip{container-type:inline-size;aspect-ratio:.655;transform-style:preserve-3d;cursor:pointer;animation:sd-deal .53s cubic-bezier(.16,.82,.4,1.11) calc(var(--index)*.086s) backwards;transition:translate .28s ease-out}

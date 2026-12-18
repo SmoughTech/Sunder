@@ -349,10 +349,32 @@
       <div class="sd-stage"><button class="sd-wrapper" aria-label="Rip open pack" data-act="rip">
         <span class="sd-body">${packWrap}</span><span class="sd-lid">${packWrap}</span>
       </button></div>
-      <div class="sd-captionline" role="status">Five cards, with at least one rare or better.</div>
+      <div class="sd-captionline" role="status">Five cards, with at least one rare or better. Take the top corner and drag across to tear it open.</div>
       <div class="sd-actions"><button data-act="rip" class="sd-gold">Rip open</button></div>
       </div>`;
+    grip(get('.sd-wrapper'));
     if(prog().pack)deal(prog().pack);
+  }
+  // Take the strip above the tear line by either corner and drag it across: it peels as far as you have pulled,
+  // crackling as it goes, and comes away once most of it is free. Let go early and it lies back down.
+  function grip(w){
+    const lid=w.querySelector('.sd-lid'); let from=0,x0=0,p=0,last=0,moved=false;
+    const set=v=>{p=v;lid.style.transformOrigin=(from>0?'0%':'100%')+' 13%';lid.style.transform=v?`rotate(${-from*v*38}deg) translateY(${-v*9}%)`:'';};
+    w.addEventListener('pointerdown',e=>{
+      if(torn||e.button)return; const r=w.getBoundingClientRect(),u=(e.clientX-r.left)/r.width,v=(e.clientY-r.top)/r.height;
+      if(v>.3||(u>.4&&u<.6))return;
+      from=u<.5?-1:1;x0=e.clientX;moved=false;lid.style.transition='none';w.setPointerCapture(e.pointerId);w.classList.add('sd-grip');
+    });
+    w.addEventListener('pointermove',e=>{
+      if(!from||torn)return; const r=w.getBoundingClientRect(),v=Math.max(0,Math.min(1,(x0-e.clientX)*from/(r.width*.72)));
+      if(Math.abs(e.clientX-x0)>4)moved=true;
+      if(v>last+.07){last=v;SFX.noise({dur:.07,f:1500+v*2600,v:.1+v*.08});}
+      if(v<last-.07)last=v;
+      set(v); if(v>=1){lid.style.setProperty('--sd-from',lid.style.transform);lid.style.setProperty('--sd-dir',from);w.classList.add('sd-pulled');from=0;w.classList.remove('sd-grip');rip();}
+    });
+    const drop=()=>{if(!from)return;from=0;last=0;w.classList.remove('sd-grip');if(!torn){lid.style.transition='transform .25s';set(0);}};
+    w.addEventListener('pointerup',drop);w.addEventListener('pointercancel',drop);
+    w.addEventListener('click',e=>{if(moved){moved=false;e.stopPropagation();e.preventDefault();}},true);
   }
   function rip(){
     if(torn)return;

@@ -20,6 +20,7 @@ const BEAST_DEF = {
   king_crab: { crab: true, cols: [0xa8281a], stride: 1.4, back: 0, bh: 0, bw: 1.8 },
   sporeling: { fae: true, cols: [0x8a5ab0, 0xb04a7a, 0x4a8aa0], stride: 0.5, back: 0, bh: 0, bw: 0.3 },
   giant_toad: { fae: true, cols: [0x5a7a3a, 0x6a6a2a, 0x4a6a5a], stride: 1.2, back: 0, bh: 0, bw: 0.9 },
+  gull: { fae: true, cols: [0xf6f6f2], stride: 1, back: 0, bh: 0, bw: 0.2 },
   wisp: { fae: true, cols: [0x9ad8ff, 0xc8a0ff, 0x8affd0], stride: 1, back: 0, bh: 0, bw: 0.2 },
   shark: { sea: true, cols: [0x5a6670, 0x56626e, 0x606a72], stride: 1, back: 0, bh: 0, bw: 0.4 },
   whale: { sea: true, cols: [0x2e3a48, 0x343e4a], stride: 1, back: 0, bh: 0, bw: 1.5 },
@@ -200,6 +201,13 @@ class Beast {
     const P = this.faeParts, g = this.root, t = G.time + (this.seed % 100), dead = this.state === 'dead', bite = this.bite >= 0 ? Math.sin(Math.min(1, this.bite / 0.45) * Math.PI) : 0; this.ph = (this.ph || 0) + (dt || 0.016) * (2 + sp * 3);
     if (this.sp === 'sporeling') { g.rotation.set(dead ? -Math.PI / 2 * Math.min(1, (this.deadT || 0) * 2) : Math.sin(this.ph * 2) * 0.05 * Math.min(1, sp) - bite * 0.3, this.rYaw, Math.sin(this.ph) * 0.12 * Math.min(1, sp), 'YXZ'); if (P.legs) P.legs.forEach((l, i) => l.rotation.x = Math.sin(this.ph * 2 + i * Math.PI) * 0.6 * Math.min(1, sp)); if (P.cap) P.cap.scale.setScalar(1 + bite * 0.25); }
     else if (this.sp === 'giant_toad') { const hop = sp > 0.5 ? Math.max(0, Math.sin(this.ph * 1.6)) : 0; g.position.y += hop * 0.6; g.rotation.set(-hop * 0.25 + (dead ? 0 : 0), this.rYaw, dead ? Math.min(Math.PI, (this.deadT || 0) * 3) : 0, 'YXZ'); if (P.jaw) P.jaw.rotation.x = bite * 0.6; if (P.tongue) { P.tongue.visible = bite > 0.2; P.tongue.scale.z = 0.4 + bite * 3; } if (P.throat) P.throat.scale.setScalar(1 + Math.max(0, Math.sin(t * 3)) * 0.15 + (this.full ? 0.4 : 0)); }
+    else if (this.sp === 'gull') { const air = this.scene ? Math.max(0, (this.gy ?? 0) - Math.max(GH(this.pos.x, this.pos.z), SH.WL)) : 0, fl = dead ? 0 : clamp((air - 0.15) / 0.8, 0, 1); this.gfl = (this.gfl ?? fl) + (fl - (this.gfl ?? fl)) * Math.min(1, (dt || 0.016) * 6); const f = this.gfl;
+      const turn = angWrap(this.yaw - this.rYaw); this.gbank = (this.gbank || 0) + (clamp(-turn * 1.6, -0.6, 0.6) * f - (this.gbank || 0)) * Math.min(1, (dt || 0.016) * 4);
+      const beat = 0.35 + 0.65 * Math.max(0, Math.sin(t * 0.55 + (this.seed % 7))), w = Math.sin(t * 15 + this.seed) * beat;
+      if (dead) { const k = Math.min(1, (this.deadT || 0) * 2.5); g.rotation.set(0, this.rYaw, k * 1.5, 'YXZ'); } else g.rotation.set(-0.08 * f, this.rYaw, this.gbank, 'YXZ');
+      if (P.body) P.body.position.y = 0.2 - 0.06 * (1 - f) + (f < 0.5 && !dead ? Math.max(0, Math.sin(t * 2.2 + this.seed)) * 0.012 : 0);
+      if (P.wings) for (const wg of P.wings) { const sd = wg.userData.sd; if (dead) { wg.rotation.set(0, 0, sd * 0.5); wg.userData.tip.rotation.set(0, 0, -sd * 0.9); wg.scale.set(1, 1, 1); } else { wg.rotation.set(0, -sd * 1.25 * (1 - f), sd * (f * (0.1 + w * 0.6) - (1 - f) * 0.35)); wg.userData.tip.rotation.set(0, -sd * 0.5 * (1 - f) * 0 , sd * f * (w * 0.5 - 0.2) + sd * (1 - f) * 0.2); wg.scale.set(1 - 0.55 * (1 - f), 1, 1); } }
+      if (P.legs) for (const l of P.legs) l.visible = f < 0.6 || dead; }
     else if (this.sp === 'wisp') { g.rotation.set(0, t * 1.5, 0); const s = dead ? Math.max(0.01, 1 - (this.deadT || 0) * 2) : 1 + Math.sin(t * 5) * 0.12; if (P.core) P.core.scale.setScalar(s); if (P.glow) P.glow.scale.setScalar(s * 1.6); if (P.motes) P.motes.forEach((m, i) => { const a = t * 2 + i * 2.1; m.position.set(Math.cos(a) * 0.4, Math.sin(t * 3 + i) * 0.2, Math.sin(a) * 0.4); }); }
     this.y = 0; const h = 0.5; this._head = (this._head || new V3()).set(0, 1, 0.2); this._neck = (this._neck || new V3()).set(0, 0.8, 0.1); this._sh = (this._sh || new V3()).set(0, 0.6, 0.1); this._hp = (this._hp || new V3()).set(0, 0.4, -0.1); this._fl = (this._fl || new V3()).set(0, 0, h * 0.4); this._hl = (this._hl || new V3()).set(0, 0, -h * 0.4);
     if (!this.body) this.body = { position: new V3(0, 0.4, 0) }; this.syncJ();
@@ -369,6 +377,7 @@ function beastCry(b) {
     case 'ash_hound': SFX.noise({ dur: 0.5, f: 400, f2: 160, q: 2, v: 0.3, type: 'lowpass', pos: p, a: 0.04 }); SFX.tone({ f: 160, f2: 90, dur: 0.5, v: 0.14, type: 'sawtooth', pos: p }); break;
     case 'bear': case 'lurker': SFX.noise({ dur: 0.9, f: 180, f2: 80, q: 2, v: 0.45, type: 'lowpass', pos: p, a: 0.08 }); SFX.tone({ f: 90, f2: 60, dur: 0.8, v: 0.2, type: 'sawtooth', pos: p }); break;
     case 'boar': SFX.noise({ dur: 0.35, f: 500, f2: 250, q: 3, v: 0.25, type: 'bandpass', pos: p, a: 0.02 }); break;
+    case 'gull': for (let i = 0; i < 2; i++) setTimeout(() => SFX.tone({ f: 1500 + Math.random() * 200, f2: 900, dur: 0.22, v: 0.06, type: 'sawtooth', pos: p }), i * 260); break;
     case 'chicken': for (let i = 0; i < 3; i++) setTimeout(() => SFX.tone({ f: 1100 + Math.random() * 300, f2: 800, dur: 0.07, v: 0.07, type: 'square', pos: p }), i * 90); break;
     case 'rabbit': SFX.tone({ f: 1800, f2: 1400, dur: 0.08, v: 0.05, type: 'triangle', pos: p }); break;
     case 'minotaur': case 'centaur': SFX.noise({ dur: 1.0, f: 200, f2: 90, q: 2.2, v: 0.5, type: 'lowpass', pos: p, a: 0.08 }); SFX.tone({ f: 95, f2: 60, dur: 0.9, v: 0.22, type: 'sawtooth', pos: p }); break;
@@ -577,6 +586,13 @@ function faeModel(g, sp, M, col) {
       const fl = add(S1, skin, sd * 0.7, 0.3, 0.6, 0.18, 0.3, 0.18); fl.rotation.z = sd * 0.4; const hl = add(S1, skin, sd * 0.85, 0.35, -0.45, 0.35, 0.3, 0.55); hl.rotation.y = sd * 0.4; }
     const jaw = new THREE.Group(); jaw.position.set(0, 0.62, 0.6); g.add(jaw); out.jaw = jaw; const j = mk(S1, belly, 0, -0.05, 0.25); j.scale.set(0.75, 0.15, 0.4); jaw.add(j);
     const tg = mk(cyl(0.08, 0.1, 1, 6), M(0xd85a6a), 0, 0.02, 0.5); tg.rotation.x = Math.PI / 2; const tgg = new THREE.Group(); tgg.position.set(0, 0.62, 0.8); tgg.add(tg); g.add(tgg); out.tongue = tgg; tgg.visible = false;
+  } else if (sp === 'gull') {   // a seagull: white body, grey back and wings with black tips, a yellow bill, pink feet
+    const wh = M(0xf6f6f2), gr = M(0x9aa2ac), bk = M(0x22242a), bill = M(0xe8b020), ft = M(0xe09a90), B1 = GEOS.box1 || (GEOS.box1 = new THREE.BoxGeometry(1, 1, 1));
+    const body = new THREE.Group(); body.position.y = 0.2; g.add(body); out.body = body; const put = (par, geo, m, x, y, z, sx, sy, sz) => { const o = mk(geo, m, x, y, z); o.scale.set(sx, sy, sz); par.add(o); return o; };
+    put(body, S1, wh, 0, 0, 0, 0.1, 0.09, 0.2); put(body, S1, gr, 0, 0.035, -0.03, 0.085, 0.06, 0.17); put(body, S1, wh, 0, 0.09, 0.19, 0.06, 0.06, 0.07); put(body, B1, bill, 0, 0.08, 0.275, 0.022, 0.022, 0.08); put(body, B1, wh, 0, 0.0, -0.24, 0.1, 0.012, 0.12);
+    for (const sd of [-1, 1]) put(body, S1, bk, sd * 0.035, 0.105, 0.225, 0.011, 0.011, 0.011);
+    out.wings = []; for (const sd of [-1, 1]) { const w = new THREE.Group(); w.position.set(sd * 0.07, 0.05, 0.02); body.add(w); put(w, B1, gr, sd * 0.17, 0, 0, 0.34, 0.014, 0.15); const tip = new THREE.Group(); tip.position.set(sd * 0.34, 0, 0); w.add(tip); put(tip, B1, gr, sd * 0.13, 0, -0.01, 0.26, 0.012, 0.12); put(tip, B1, bk, sd * 0.29, 0, -0.02, 0.09, 0.011, 0.09); w.userData.tip = tip; w.userData.sd = sd; out.wings.push(w); }
+    out.legs = []; for (const sd of [-1, 1]) { const l = put(g, B1, ft, sd * 0.04, 0.06, 0, 0.012, 0.12, 0.012); const f = put(g, B1, ft, sd * 0.04, 0.008, 0.025, 0.04, 0.01, 0.06); out.legs.push(l, f); }
   } else {   // a wisp: a bright core in a soft glow, with motes circling it
     const core = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.5 }); out.core = add(sph(0.16, 10), core, 0, 0, 0);
     const gm = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.25, depthWrite: false }); out.glow = add(sph(0.3, 10), gm, 0, 0, 0);

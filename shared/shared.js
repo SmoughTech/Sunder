@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 106;
+  const PROTOCOL = 107;
   const INV_SIZE = 24;
   /* packs: worn in the pack slot, each adds places to your inventory */
   const PACKS = { satchel: 8, backpack: 16, explorer_pack: 24 };
@@ -554,7 +554,7 @@
     minotaur_horn: { name: 'Minotaur Horn', stack: 5, kind: 'res', trophy: true }, giant_tooth: { name: "Giant's Tooth", stack: 5, kind: 'res', trophy: true },
     eye_lens: { name: 'Giant Eye Lens', stack: 5, kind: 'res', trophy: true }, centaur_hoof: { name: 'Centaur Hoof', stack: 5, kind: 'res', trophy: true }, knight_sigil: { name: "Black Knight's Sigil", stack: 5, kind: 'res', trophy: true },
     iron_axe: { name: 'Iron Axe', slot: 'main', stack: 1, kind: 'tool' }, iron_pick: { name: 'Iron Pickaxe', slot: 'main', stack: 1, kind: 'tool' },
-    carcass_rabbit: { name: 'Rabbit Carcass', stack: 5, kind: 'res' }, carcass_chicken: { name: 'Chicken Carcass', stack: 5, kind: 'res' },
+    carcass_rabbit: { name: 'Rabbit Carcass', stack: 5, kind: 'res' }, carcass_chicken: { name: 'Chicken Carcass', stack: 5, kind: 'res' }, carcass_gull: { name: 'Seagull Carcass', stack: 5, kind: 'res' },
     carcass_deer: { name: 'Deer Carcass', stack: 1, kind: 'res', heavy: true }, carcass_lion: { name: 'Mountain Lion Carcass', stack: 1, kind: 'res', heavy: true }, carcass_horse: { name: 'Horse Carcass', stack: 1, kind: 'res', heavy: true },
     skinned_rabbit: { name: 'Skinned Rabbit', stack: 5, kind: 'food', food: 5, cook: 'cooked_rabbit', cookT: 20 }, cooked_rabbit: { name: 'Roast Rabbit', stack: 5, kind: 'food', food: 30, buff: { hp: 0.5, t: 180 } },
     plucked_chicken: { name: 'Plucked Chicken', stack: 5, kind: 'food', food: 5, cook: 'roast_chicken', cookT: 22 }, roast_chicken: { name: 'Roast Chicken', stack: 5, kind: 'food', food: 35, buff: { hp: 0.6, t: 180 } },
@@ -704,6 +704,7 @@
     { id: 'planks_to_sticks', name: 'Sticks ×4', icon: 'branch', needs: { plank: 1 }, outs: [['branch', 4]], station: 'mill', desc: 'Rip a plank down into four sticks at a sawmill.' },
     { id: 'plank', name: 'Planks ×4', needs: { log: 1 }, out: 4, station: 'saw', work: 8, desc: 'Lay a carried log on a sawhorse and saw it into four planks of its wood.' },
     { id: 'skin_rabbit', name: 'Skin a Rabbit', icon: 'skinned_rabbit', needs: { carcass_rabbit: 1 }, outs: [['skinned_rabbit', 1], ['rabbit_pelt', 1]], tool: 'knife', desc: 'Needs a knife. Gives meat and a pelt.' },
+    { id: 'pluck_gull', name: 'Pluck a Seagull', icon: 'game_meat', needs: { carcass_gull: 1 }, outs: [['game_meat', 1], ['feather', 3]], tool: 'knife', desc: 'Needs a knife. Gives a little meat and feathers.' },
     { id: 'pluck_chicken', name: 'Pluck a Chicken', icon: 'plucked_chicken', needs: { carcass_chicken: 1 }, outs: [['plucked_chicken', 1], ['feather', 4]], tool: 'knife', desc: 'Needs a knife. Gives meat and feathers.' },
     { id: 'quiver', name: 'Quiver', needs: { deer_hide: 2, fiber: 6, branch: 1 }, station: 'table', desc: 'Worn in its own slot: four more places in your bags, for arrows and bolts only. Takes an enchantment rune for an archer\'s power.' },
     { id: 'satchel', name: 'Satchel', needs: { rabbit_pelt: 2, fiber: 10 }, station: 'table', desc: 'A small bag on a strap. Worn in the pack slot: 8 more places in your inventory.' },
@@ -1061,6 +1062,7 @@
   /* wildlife */
   const SPECIES = {
     chicken: { name: 'Chicken', hp: 12, r: 0.2, h: 0.5, walk: 0.9, run: 4.2, flee: 6, tame: { food: ['berries'], n: 2 }, carcass: 'carcass_chicken', butcher: [['plucked_chicken', 1], ['feather', 4]], wild: 60, herd: 3 },
+    gull: { name: 'Seagull', hp: 6, r: 0.26, h: 0.55, walk: 0.9, run: 4.2, flee: 0, fly: 5, gull: true, carcass: 'carcass_gull', butcher: [['game_meat', 1], ['feather', 3]], wild: 0 },
     rabbit: { name: 'Rabbit', hp: 8, r: 0.18, h: 0.35, walk: 1.1, run: 6.5, flee: 9, tame: { food: ['carrot'], n: 2 }, carcass: 'carcass_rabbit', butcher: [['skinned_rabbit', 1], ['rabbit_pelt', 1]], wild: 150, herd: 1 },
     deer: { name: 'Deer', hp: 55, r: 0.42, h: 1.45, walk: 1.4, run: 7.8, flee: 14, tame: { food: ['berries', 'carrot'], n: 4 }, carcass: 'carcass_deer', butcher: [['venison', 4], ['deer_hide', 2]], wild: 110, herd: 3 },
     lion: { name: 'Mountain Lion', hp: 90, r: 0.42, h: 1.0, walk: 1.6, run: 7.2, flee: 0, predator: true, dmg: [7, 12], tame: { food: ['venison', 'skinned_rabbit', 'plucked_chicken', 'horse_meat', 'lion_meat'], n: 2 }, carcass: 'carcass_lion', butcher: [['lion_meat', 2], ['lion_pelt', 1]], wild: 30, herd: 1 },

@@ -711,6 +711,7 @@ defItem('fiber', { name: 'Plant Fiber', slot: null, cat: 'Resource', desc: 'Gath
 defItem('plank', { name: 'Plank', slot: null, cat: 'Building', desc: 'Sawn from a log. Used for floors, doors, beds and roofs. Any kind of plank will do.' });
 for (const [w, W0] of Object.entries(SHARED.WOODS)) { defItem('plank_' + w, { name: W0.name + ' Plank', slot: null, cat: 'Building', desc: `Sawn from a ${W0.name.toLowerCase()} log. Anything that asks for planks takes any kind.` }); defItem('log_' + w, { name: W0.name + ' Log', slot: null, cat: 'Wood', desc: `A ${W0.name.toLowerCase()} log. Carried in your arms.` }); }
 defItem('carcass_rabbit', { name: 'Rabbit Carcass', slot: null, cat: 'Game', desc: 'Skin it with a knife (crafting panel) for meat and a pelt.' });
+defItem('carcass_gull', { name: 'Seagull Carcass', slot: null, cat: 'Game', desc: 'Pluck it with a knife (crafting panel) for a little meat and feathers.' });
 defItem('carcass_chicken', { name: 'Chicken Carcass', slot: null, cat: 'Game', desc: 'Pluck it with a knife (crafting panel) for meat and feathers.' });
 defItem('carcass_deer', { name: 'Deer Carcass', slot: null, cat: 'Game', desc: 'Too heavy to carry. Press F with a knife to butcher it.' });
 defItem('carcass_lion', { name: 'Mountain Lion Carcass', slot: null, cat: 'Game', desc: 'Press F with a knife to butcher it.' });
@@ -1113,7 +1114,7 @@ function resourceModel(id) {
 function buildItemModel(id) {
   if (id === 'chest' || id === 'purse' || id === 'sea_barrel' || id === 'sea_remains' || id.startsWith('ring_') || id.startsWith('neck_') || (ITEMS[id] && !ITEMS[id].slot && id !== 'bag')) return resourceModel(id);
   if (id.startsWith('log_') || id.startsWith('plank_')) return resourceModel(id);
-  if (['stone', 'branch', 'log', 'bag', 'fiber', 'bandage', 'plank', 'carcass_rabbit', 'carcass_chicken', 'carcass_deer', 'carcass_lion', 'carcass_horse', 'skinned_rabbit', 'plucked_chicken', 'venison', 'lion_meat', 'horse_meat', 'cooked_rabbit', 'roast_chicken', 'venison_steak', 'lion_steak', 'horse_steak', 'rabbit_pelt', 'deer_hide', 'lion_pelt', 'horse_hide', 'feather', 'charcoal', 'berries', 'mushroom', 'mushroom_cooked', 'carrot', 'carrot_cooked', 'onion', 'onion_cooked'].includes(id)) return resourceModel(id);
+  if (['stone', 'branch', 'log', 'bag', 'fiber', 'bandage', 'plank', 'carcass_rabbit', 'carcass_chicken', 'carcass_gull', 'carcass_deer', 'carcass_lion', 'carcass_horse', 'skinned_rabbit', 'plucked_chicken', 'venison', 'lion_meat', 'horse_meat', 'cooked_rabbit', 'roast_chicken', 'venison_steak', 'lion_steak', 'horse_steak', 'rabbit_pelt', 'deer_hide', 'lion_pelt', 'horse_hide', 'feather', 'charcoal', 'berries', 'mushroom', 'mushroom_cooked', 'carrot', 'carrot_cooked', 'onion', 'onion_cooked'].includes(id)) return resourceModel(id);
   const d = ITEMS[id]; if (!d) return new THREE.Group();
   if (d.slot === 'main' || d.slot === 'off') return weaponModel(id);
   return armorModel(id);

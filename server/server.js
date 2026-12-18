@@ -424,6 +424,7 @@ function start(opts = {}) {
     c.x = S.clampWX(c.x, 3); c.z = S.clampWZ(c.z, 3);
   }
   function moveChar(c, dt) {
+    if (c.kin && c.alive) { c.vx = c.dx; c.vz = c.dz; c.x += c.vx * dt; c.z += c.vz * dt; return; }   /* a bird on the wing: nothing on the ground is in its way */
     if (c.swallowedBy) return; if (c.deck) return deckMove(c, dt); if (c.climb || c.mount || c.sleep) return; if (isBoat(c)) return moveBoat(c, dt); if (isSea(c)) return moveSea(c, dt);
     const wm = c.y > S.WL + 0.05 ? 1 : S.waterSpeed(c.x, c.z); let dx = c.dx * wm, dz = c.dz * wm;   // wading slows you only when your feet are in the water: not on a dock or a bridge over it
     if (c.state !== 'active') { dx = 0; dz = 0; }
@@ -727,7 +728,8 @@ function start(opts = {}) {
     const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw); const o = { x: c.x + fx * 0.45, y: (type === 'arrow' || type === 'bolt' ? 1.35 : 1.3) * (c.race ? S.raceH(c.race, c.wolf) : 1) + c.y + (c.mount ? HORSE.saddle - 0.35 : 0), z: c.z + fz * 0.45 };
     let tx = c.aimX, tz = c.aimZ, ty = c.aimY; if ((tx - c.x) * fx + (tz - c.z) * fz < 0.5) { tx = c.x + fx * 10; tz = c.z + fz * 10; }
     const at = c.aimId && W.chars.get(c.aimId); // the player had this character under the cursor: aim at it, at the height they pointed to
-    if (at && at.alive && at !== c && Math.hypot(at.x - c.x, at.z - c.z) < 90 && (type === 'arrow' || type === 'bolt' || type === 'ball')) { const H = at.sp ? SPECIES[at.sp].h || 1 : 1.8 * (at.race ? S.raceH(at.race, at.wolf) : 1); tx = at.x; tz = at.z; ty = clamp(c.aimY, at.y + 0.15, at.y + H * 0.97); }
+    if (at && at.alive && at !== c && Math.hypot(at.x - c.x, at.z - c.z) < 90 && (type === 'arrow' || type === 'bolt' || type === 'ball')) { const H = at.sp ? SPECIES[at.sp].h || 1 : 1.8 * (at.race ? S.raceH(at.race, at.wolf) : 1); tx = at.x; tz = at.z; ty = clamp(c.aimY, at.y + 0.15, at.y + H * 0.97);
+      if (at.kin) { const tf = Math.hypot(at.x - c.x, at.z - c.z) / speed; tx += at.vx * tf * 0.85; tz += at.vz * tf * 0.85; ty = at.y + H * 0.5; } }   /* a bird on the wing: the archer leads it most of the way */
     else if (type === 'arrow' || type === 'bolt' || type === 'ball') { // aim assist: snap to the body of whatever is under the cursor, animals especially
       let best = null, bd = 1e9; for (const t of W.chars.values()) { if (t === c || !t.alive || t.id === c.mount) continue; const d = Math.hypot(t.x - tx, t.z - tz), lim = t.sp ? 1.6 + (SPECIES[t.sp].r || 0) : 0.9; if (d < lim && d < bd) { bd = d; best = t; } }
       if (best) { tx = best.x; tz = best.z; ty = best.y + (best.sp ? Math.max(0.25, SPECIES[best.sp].h * 0.55) : 1.25); } }
@@ -2367,7 +2369,7 @@ function start(opts = {}) {
   function spawnAnimal(sp, x, z, owner, o) {
     const SP = SPECIES[sp]; if (!SP) return null;
     const c = new Char({ kind: 'animal', name: SP.name, team: owner ? 'pet' : 'beast', x, z, hp: SP.hp, yaw: rand(-3, 3) });
-    c.sp = sp; c.rad = SP.r; c.owner = owner || null; c.armed = false; c.ai = SP.fae ? new FaeAI(c) : new AnimalAI(c); if (SP.fly) { c.ghostly = true; c.y = c.gy = S.terrainH(x, z) + SP.fly; }
+    c.sp = sp; c.rad = SP.r; c.owner = owner || null; c.armed = false; c.ai = SP.gull ? new GullAI(c) : SP.fae ? new FaeAI(c) : new AnimalAI(c); if (SP.fly) { c.ghostly = !SP.gull; c.y = c.gy = Math.max(S.terrainH(x, z), S.WL) + SP.fly; }
     const BR = S.BREED[sp]; if (BR) { c.sex = (o && o.sex) || (Math.random() < BR.mP ? 'm' : 'f'); c.ag = o && o.ag != null ? Math.min(1, Math.max(0, o.ag)) : 1; if (o && o.name) c.petName = o.name; sizeAnimal(c, true); }
     addChar(c); if (!owner && SP.predator) scaleMob(c); return c;
   }
@@ -2417,7 +2419,7 @@ function start(opts = {}) {
       if (c.farT < WILD.goneT || c.rider || c.heldBy || (c.arrows && c.arrows.length) || (c.ai && W.clock - (c.ai.scaredAt || -1e9) < 120) || (c.ai && c.ai.mode === 'hunt')) continue;
       removeChar(c); }
     for (const p of pl) {
-      if (Math.random() > 0.55) continue; let n = 0; for (const c of charsNear(p.x, p.z, WILD.near)) if (c.sp && c.alive && !c.owner && !SPECIES[c.sp].boat && !SPECIES[c.sp].boss && Math.hypot(c.x - p.x, c.z - p.z) < WILD.near) n++;
+      if (Math.random() > 0.55) continue; let n = 0; for (const c of charsNear(p.x, p.z, WILD.near)) if (c.sp && c.alive && !c.owner && !SPECIES[c.sp].boat && !SPECIES[c.sp].boss && !SPECIES[c.sp].gull && Math.hypot(c.x - p.x, c.z - p.z) < WILD.near) n++;
       if (n >= (isNight() ? WILD.capNight : WILD.cap)) continue;
       const a = rand(0, 6.283), d = rand(45, 70), x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d;
       if (!S.inWorld(x, z, 8) || freeAt(x, z) === null || S.terrainH(x, z) < S.WL + 0.3 || S.settlementAt(x, z, 14)) continue;
@@ -2426,6 +2428,35 @@ function start(opts = {}) {
       const sp = wildPick(x, z); if (!sp) continue; const SP = SPECIES[sp], m = 1 + Math.floor(Math.random() * Math.min(SP.herd || 1, 3));
       for (let i = 0; i < m; i++) { const q = { x: x + rand(-2.5, 2.5), z: z + rand(-2.5, 2.5) }; if (freeAt(q.x, q.z) === null) continue; const c = spawnAnimal(sp, q.x, q.z, null, i > 0 && S.BREED[sp] && Math.random() < 0.3 ? { ag: rand(0.15, 0.6) } : null); if (c) { c.wild = true; c.farT = 0; } }
     }
+  }
+  /* ---- seagulls: real birds over the sea shore. A small flock wheels round a point on the beach; now and then one comes down to stand on
+     the sand, and goes up again when someone walks close or it is frightened. They can be shot like any animal (lead them, or wait for one to land). */
+  const shoreAt = (x, z) => { const h = S.terrainH(x, z); return z >= 400 && h > S.WL + 0.15 && h < S.WL + 1.3; };
+  class GullAI {
+    constructor(c) { this.c = c; this.home = { x: c.x, z: c.z }; this.a = rand(0, 6.283); this.r = rand(6, 11); this.dir = Math.random() < 0.5 ? 1 : -1; this.h = rand(4.2, 6.5); this.mode = 'fly'; this.t = rand(15, 50); this.scaredAt = -1e9; c.kin = true; c.flyH = this.h; }
+    get SP() { return SPECIES[this.c.sp]; }
+    up(t) { const c = this.c; this.mode = 'fly'; this.t = t || rand(25, 60); c.kin = true; }
+    onHit() { this.scaredAt = W.clock; this.up(); }
+    update(dt) {
+      const c = this.c, scared = W.clock - this.scaredAt < 6; this.t -= dt;
+      if (this.mode === 'perch') { c.dx = c.dz = 0; c.flyH = 0; let close = false; if ((tickN + c.id) % 10 === 0) for (const t of charsNear(c.x, c.z, 7)) if (t !== c && t.alive && !(t.sp && SPECIES[t.sp].gull) && Math.hypot(t.x - c.x, t.z - c.z) < 6.5) { close = true; break; }
+        if (close || this.t <= 0 || isNight()) { if (close) this.scaredAt = W.clock; this.up(); } return; }
+      let tx, tz, spd = scared ? 6.5 : this.SP.run;
+      if (this.mode === 'land') { tx = this.lx; tz = this.lz; const d = Math.hypot(tx - c.x, tz - c.z); c.flyH = Math.min(this.h, Math.max(0, (d - 0.6) * 0.5)); spd = Math.min(spd, 1.2 + d * 0.7);
+        if (d < 0.5) { this.mode = 'perch'; this.t = rand(10, 22); c.kin = false; c.dx = c.dz = c.vx = c.vz = 0; c.flyH = 0; return; } if (this.t < -25) this.up(); }
+      else { this.a += this.dir * dt * spd / this.r; tx = this.home.x + Math.sin(this.a) * this.r * 1.25; tz = this.home.z + Math.cos(this.a) * this.r * 0.8; c.flyH += ((scared ? this.h + 2.5 : this.h) - c.flyH) * Math.min(1, dt * 0.8);
+        if (this.t <= 0 && !scared && !isNight()) { this.t = rand(20, 45); for (let k = 0; k < 6; k++) { const x = this.home.x + rand(-9, 9), z = this.home.z + rand(-9, 9); if (shoreAt(x, z) && freeAt(x, z) !== null && !charsNear(x, z, 9).some(t => t.alive && !(t.sp && SPECIES[t.sp].gull) && Math.hypot(t.x - x, t.z - z) < 9)) { this.mode = 'land'; this.lx = x; this.lz = z; this.t = 0; break; } } } }
+      const dx = tx - c.x, dz = tz - c.z, d = Math.hypot(dx, dz) || 1, wy = Math.atan2(dx, dz); let da = wy - c.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); c.yaw += clamp(da, -2.6 * dt, 2.6 * dt); c.faceYaw = c.yaw;
+      const v = this.mode === 'land' && d < 1.5 ? spd : spd * (0.75 + 0.25 * Math.cos(da)); if (this.mode === 'land' && d < 1.5) { c.dx = dx / d * v; c.dz = dz / d * v; } else { c.dx = Math.sin(c.yaw) * v; c.dz = Math.cos(c.yaw) * v; }
+    }
+  }
+  function stepGulls() {
+    if (isNight()) return;
+    for (const p of W.chars.values()) { if (p.kind !== 'player' || !p.alive || p.dun) continue; if (Math.random() > 0.5) continue;
+      let n = 0; for (const c of charsNear(p.x, p.z, 80)) if (c.sp === 'gull' && c.alive) n++; if (n >= 4) continue;
+      for (let k = 0; k < 8; k++) { const a = rand(0, 6.283), d = rand(38, 62), x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d; if (!S.inWorld(x, z, 8) || !shoreAt(x, z) || S.settlementAt(x, z, 10)) continue;
+        let seen = false; for (const q of W.chars.values()) if (q.kind === 'player' && Math.hypot(q.x - x, q.z - z) < 34) { seen = true; break; } if (seen) continue;
+        const m = randi(2, 4); for (let i = 0; i < m && n + i < 5; i++) { const g = spawnAnimal('gull', x + rand(-1, 1), z + rand(-1, 1)); if (g) { g.wild = true; g.farT = 0; g.ai.home = { x, z }; } } break; } }
   }
   const HORSE_CALM = 40;
   class AnimalAI {
@@ -5419,7 +5450,7 @@ function start(opts = {}) {
       if (isBoat(c)) { c.swim = false; c.gy = c.y = S.WL; c.vy = 0; c.onGround = true; }
       else if (isSea(c)) { c.swim = false; c.vy = 0; c.onGround = true; }
       else if (c.deck) { c.swim = false; c.vy = 0; c.onGround = true; }
-      else if (c.sp && SPECIES[c.sp] && SPECIES[c.sp].fly && c.alive) { c.swim = false; c.vy = 0; c.onGround = true; c.gy = Math.max(S.terrainH(c.x, c.z), S.WL) + SPECIES[c.sp].fly + Math.sin(W.clock * 2 + c.id) * 0.25; c.y += (c.gy - c.y) * Math.min(1, dt * 3); }
+      else if (c.sp && SPECIES[c.sp] && SPECIES[c.sp].fly && c.alive) { c.swim = false; c.vy = 0; c.onGround = true; const fh = c.flyH != null ? c.flyH : SPECIES[c.sp].fly; c.gy = Math.max(S.terrainH(c.x, c.z), S.WL) + fh + (fh > 0.5 ? Math.sin(W.clock * 2 + c.id) * 0.25 : 0); c.y += (c.gy - c.y) * Math.min(1, dt * 3); }
       else if (!c.climb && !c.mount) {
         // over deep water you only start swimming once you come down to the surface: a leap or jump carries across
         const depth = S.waterDepth(c.x, c.z), wasSwim = c.swim, deep = depth > S.SWIM_DEPTH; c.swim = deep && c.alive && (wasSwim || c.state !== 'active' || c.y <= Math.max(S.terrainH(c.x, c.z), S.swimY(c.sp)) + 0.3) && !(c.kind === 'player' && c.y > S.WL + 0.12 && c.vy <= 0.01 && S.supportAt(c.x, c.z, c.y + 0.05, standCands(c.x, c.z)) > S.WL + 0.1);
@@ -5472,7 +5503,7 @@ function start(opts = {}) {
     if (tickN % 8 === 3) stepRaidBash();
     if (tickN % 30 === 7) partySync();
     stepRings();
-    pmark('misc'); if (tickN % 60 === 7) stepWildlife(); pmark('wild');
+    pmark('misc'); if (tickN % 60 === 7) stepWildlife(); if (tickN % 120 === 37) stepGulls(); pmark('wild');
     if (tickN % 15 === 3) for (const it of [...W.items.values()]) if (it.type === 'bag' && W.clock - (it.born || 0) >= (it.life || BAG_LIFE)) removeItem(it);
     W.fear = W.fear.filter(f => W.clock - f.t < 1.5);
     pmark('misc2'); if (tickN % SNAP_EVERY === 0) snapshot(); pmark('snap');
@@ -5543,7 +5574,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); running = false; clearTimeout(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { try { gcObs && gcObs.disconnect(); loopMon && loopMon.disable(); } catch (e) { } running = false; clearTimeout(loop); for (const cl of clients) { try { stashProfile(cl); if (cl.joined && !cl.match) saveCompanions(cl.name); } catch (e) { } } save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { tick, FORTS, Salv, stepSalvage, salvageOp, roadProps, craft, lookChanged, packOn, quiverFix, invAdd, fireOp, sever, startRoll, startRoll, fortOp, stepFortAddons, shopOp, useAction: typeof useAction === 'function' ? useAction : null, takeItem, knockDown, townPopulate, stepPeddler, hwTrade, vendorOp, vendorOut, makeMine, mineEnter, usePortal, dungeons, portals, dunFree, petOp, petOf, petOut, animalUse, hostileTo, tryClimb, grabLog, dropCarry, dropAction, logWoods, spawnPlayer, deathTotem, mobaBarrel, towerRuin, laneOp, mobaBots, shopOp, mobaGain, mobaSpend, mobaWave, useAbility, damageTower, die, command, mobaJoin, mobaLeave, mobaEnd, match: () => Match, storeOp, plotUse, hwPickJob, hwFind, hwMembers, hwInv, hurt, stepWildlife, sleepIn, wake, shipFurniture, wallCross, hostileTo, TOWN, castSkill, stepWardens, hwRaidStep, findPath, losClear, navBuild, NAV, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
+  return { stop, port, world: W, save, _debug: { tick, FORTS, stepGulls, GullAI, Salv, stepSalvage, salvageOp, roadProps, craft, lookChanged, packOn, quiverFix, invAdd, fireOp, sever, startRoll, startRoll, fortOp, stepFortAddons, shopOp, useAction: typeof useAction === 'function' ? useAction : null, takeItem, knockDown, townPopulate, stepPeddler, hwTrade, vendorOp, vendorOut, makeMine, mineEnter, usePortal, dungeons, portals, dunFree, petOp, petOf, petOut, animalUse, hostileTo, tryClimb, grabLog, dropCarry, dropAction, logWoods, spawnPlayer, deathTotem, mobaBarrel, towerRuin, laneOp, mobaBots, shopOp, mobaGain, mobaSpend, mobaWave, useAbility, damageTower, die, command, mobaJoin, mobaLeave, mobaEnd, match: () => Match, storeOp, plotUse, hwPickJob, hwFind, hwMembers, hwInv, hurt, stepWildlife, sleepIn, wake, shipFurniture, wallCross, hostileTo, TOWN, castSkill, stepWardens, hwRaidStep, findPath, losClear, navBuild, NAV, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 
 module.exports = { start, VERSION };

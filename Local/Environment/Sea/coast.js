@@ -483,7 +483,8 @@ const Coasts=(()=>{
       if(centers.length<3&&hypot(gulls.x-p.x,gulls.z-p.z)<65&&
         !centers.some(c=>hypot(c.x-gulls.x,c.z-gulls.z)<43))centers.push(gulls)
     }
-    glide(centers);
+    /* the gulls are real birds now, kept by the server; the painted flock stays grounded */
+    if(flock)flock.visible=false;
   }
   return {enable,update,reset:clear};
 })();

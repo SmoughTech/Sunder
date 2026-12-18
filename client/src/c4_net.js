@@ -448,7 +448,7 @@ function removeChar(id) { Net.looks.delete(id); const e = Net.chars.get(id); if 
 
 function setSail(d) { const e = Net.mountId && Net.chars.get(Net.mountId), B = e && SH.BOATS[e.look.sp]; if (!B || !Net.ride || !B.sails) return; const n = clamp((Net.sail || 0) + d, 0, 2); if (n === (Net.sail || 0)) return; Net.sail = n; queueAction('sail', n); feed(SH.SAIL_NAMES[n], 'info'); SFX.noise({ dur: 0.35, f: d > 0 ? 500 : 900, f2: d > 0 ? 180 : 400, q: 0.8, v: 0.22, pos: e.c.pos }); }
 function applyRow(e, r, isMe) {
-  if (e.c && e.c.D && e.c.D.boat) e.c.sailLv = Net.ride && Net.mountId === e.id ? (Net.sail || 0) : (r[27] || 0);
+  if (e.c && e.c.D && e.c.D.boat) { e.c.sailCode = r[27] || 0; const BT = SH.BOATS[e.look.sp]; e.c.sailLv = BT && BT.sails ? SH.sailPower(e.c.sailCode, BT.nsail || 1) * 2 : 0; }
   const c = e.c; const st = ST_N[r[6]];
   if (c.beast) {
     c.rider = r[22] || 0; e.hp = r[12]; c.casting = !!(r[14] & 512);
@@ -476,7 +476,7 @@ function applyRow(e, r, isMe) {
   if (f2 & 4) c.burning = Math.max(c.burning, 0.25);
   const flagged = !!(fl & 1); if (flagged !== e.flagged) { e.flagged = flagged; refreshTag(e); }
   e.hp = r[12];
-  if (c.state === 'active' || c.state === 'getup') c.setCarry(r[13] ? (r[13] >= 20 ? { type: 'log', n: r[13] - 19 } : { type: 'branch', n: r[13] }) : null);
+  if (c.state === 'active' || c.state === 'getup') c.setCarry(r[13] ? (r[13] >= 98 ? { type: 'anchor', n: r[13] - 97 } : r[13] >= 20 ? { type: 'log', n: r[13] - 19 } : { type: 'branch', n: r[13] }) : null);
   // recover from missed events
   if (st === 'active' && c.state === 'kd' && c.alive) { c.state = 'active'; c.crouch = 1; c.crouchT = 0; }   // a centaur gets its legs back under it
   if (st === 'active' && c.state === 'ragdoll' && c.alive) c.getUp();
@@ -591,7 +591,7 @@ function predict(dt) {
   const mountE = Net.mountId ? Net.chars.get(Net.mountId) : null;
   const BT = mountE && SH.BOATS[mountE.look.sp];
   if (BT && Net.ride && c.state === 'active' && Net.you.st === 'active') {   // steering a boat: it only goes where the water is deep enough for its hull
-    const v = SH.boatStep(Net.ride, { steer: Net.inp.steer, sail: Net.sail || 0, fw: Net.inp.fw, run: Net.inp.run }, dt, BT), ox = c.pos.x, oz = c.pos.z; c.vel.set(v[0], 0, v[1]); c.pos.x += v[0] * dt; c.pos.z += v[1] * dt;
+    const v = SH.boatStep(Net.ride, { steer: Net.inp.steer, sail: c.mountC && c.mountC.sailCode !== undefined ? c.mountC.sailCode : ((Net.chars.get(Net.mountId) || { c: {} }).c.sailCode || 0), fw: Net.inp.fw, run: Net.inp.run }, dt, BT), ox = c.pos.x, oz = c.pos.z; c.vel.set(v[0], 0, v[1]); c.pos.x += v[0] * dt; c.pos.z += v[1] * dt;
     if (!SH.boatFits(BT, c.pos.x, c.pos.z, Net.ride.yaw)) { if (SH.boatFits(BT, c.pos.x, oz, Net.ride.yaw)) c.pos.z = oz; else if (SH.boatFits(BT, ox, c.pos.z, Net.ride.yaw)) c.pos.x = ox; else { c.pos.x = ox; c.pos.z = oz; } Net.ride.spd *= -0.25; }
     c.pos.x = clamp(c.pos.x, SH.XMIN + 3, SH.HALF - 3); c.pos.z = clamp(c.pos.z, -SH.HALF + 3, SH.ZMAX - 3); const ny = SH.WL;
     c.faceYaw = yaw; c.yaw += clamp(angWrap(yaw - c.yaw), -8 * dt, 8 * dt); Net.localY = ny; Net.localVy = 0; c.airY = 0; c.groundY = ny; Net.ground = ny; Net.swim = false; c.swimming = false; c.climbU = -1; c.rollU = -1;
@@ -742,7 +742,7 @@ function onEvent(e) {
       if (e.rise && SFX.play('zombie', p, { v: 0.5, rate: 0.85 })) { } else if (e.rise) { SFX.noise({ dur: 0.9, f: 220, f2: 90, q: 1.2, v: 0.5, pos: p, a: 0.08 }); SFX.tone({ f: 95, f2: 70, dur: 1.1, v: 0.22, type: 'sawtooth', pos: p, a: 0.2 }); } else SFX.noise({ dur: 0.5, f: 300, f2: 120, q: 1, v: 0.35, pos: p }); break; }
     case 'mount': {
       const t = Net.chars.get(e.id), h = e.h ? Net.chars.get(e.h) : null;
-      if (e.id === Net.myId) { if (e.h) { Net.mountId = e.h; Net.seat = e.seat || 0; Net.sail = 0; Net.ride = e.cen ? null : { yaw: e.yaw || 0, spd: 0 }; Net.climb = null; Net.roll = null; Net.hist = []; } else { Net.mountId = 0; Net.seat = 0; Net.ride = null; Net.snapNext = true; } }
+      if (e.id === Net.myId) { if (e.h) { Net.mountId = e.h; Net.seat = e.seat || 0; Net.sail = 0; Net.ride = e.cen ? null : { yaw: e.yaw || 0, spd: e.spd || 0 }; Net.climb = null; Net.roll = null; Net.hist = []; } else { Net.mountId = 0; Net.seat = 0; Net.ride = null; Net.snapNext = true; } }
       if (t) { t.c.mountC = h ? (h.c.horse || h.c) : null; t.c.seat = e.seat || 0; SFX.noise({ dur: 0.25, f: 500, f2: 250, q: 1, v: 0.15, pos: t.c.pos, bus: 'step' }); }
       if (h && Math.random() < 0.5) beastCry(h.c); break;
     }
@@ -763,6 +763,7 @@ function onEvent(e) {
     case 'bash': { const s = Structs.map.get(e.id); const p = new V3(e.x, GH(e.x, e.z) + 1, e.z); if (e.mx && (e.a === Net.myId || (s && s.owner === Net.name))) Nums.add(new V3(e.x, GH(e.x, e.z) + 2.2, e.z), Math.ceil(e.hp / e.mx * 100) + '%', e.a === Net.myId ? '#ffd860' : '#ff6a5a', false); SFX.thud(p, false); for (let i = 0; i < 8; i++) FXB.spawn(p, rand(-1.2, 1.2), rand(0.2, 1.2), rand(-1.2, 1.2), 0x6a5a40, rand(0.3, 0.6), 1); if (s) { s.shakeT = 0.25; (Structs.shaking = Structs.shaking || new Set()).add(s); } const a = Net.chars.get(e.a); if (a && a.c.attackPose) a.c.attackPose(); break; }
     case 'blood': { if (e.on) { SFX.noise({ dur: 4, f: 120, f2: 60, q: 0.6, v: 0.5, a: 0.8 }); G.shake = Math.max(G.shake, 0.25); } break; }
     case 'ench': { const p = new V3(e.x, GH(e.x, e.z) + 1.0, e.z), col = [0, 0xc8c8c0, 0x7ad07a, 0x6aa8ff, 0xc07aff, 0xffb040][e.t] || 0xffffff; for (let i = 0; i < 26; i++) FXB.spawn(p, rand(-0.9, 0.9), rand(0.6, 2.2), rand(-0.9, 0.9), col, rand(0.5, 1.0), -1.2); if (SFX.noise) SFX.noise({ dur: 0.5, f: 900, f2: 2600, q: 3, v: 0.18, type: 'bandpass', pos: p }); break; }
+    case 'rope': { const p = new V3(e.x, SH.WL + 2, e.z); SFX.noise({ dur: 0.45, f: 700, f2: 260, q: 0.9, v: 0.22, pos: p }); SFX.noise({ dur: 0.18, f: 1800, f2: 900, q: 2, v: 0.08, pos: p }); break; }
     case 'thud': { const p = new V3(e.x, GH(e.x, e.z) + 0.5, e.z); SFX.thud(p, !!e.big); if (e.big) { G.shake = Math.max(G.shake, 0.3); for (let i = 0; i < 30; i++) FXB.spawn(p, rand(-2, 2), rand(0, 1), rand(-2, 2), 0x6a5a40, rand(0.5, 1), 1); } else if (e.rock) SFX.clink(p); break; }
     case 'tree': Trees.update(e.tr); break;
     case 'tadd': if (Chunks.has(e.tr.x, e.tr.z)) Trees.add(e.tr); break;

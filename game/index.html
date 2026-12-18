@@ -1043,7 +1043,7 @@ body.building #prompt{bottom:178px}body.building #hotbar,body.building #abilbar,
 <script src="../shared/shared.js"></script>
 <script src="sfx.js"></script>
 <script>
-var APP_VERSION = "0.100.8";
+var APP_VERSION = "0.100.9";
 ;(()=>{const S=window.SHARED;(function install(S) {
   const races = {
     djinn: {
@@ -3047,6 +3047,12 @@ function resourceModel(id) {
   else if (id === 'fiber') { for (let i = 0; i < 7; i++) { const b = mk(cyl(0.006, 0.008, 0.45, 4), mat(0xb8a868)); b.rotation.z = Math.PI / 2 + rand(-0.15, 0.15); b.position.set(0, (i % 3) * 0.012, (i - 3) * 0.008); g.add(b); } { const tie = mk(cyl(0.03, 0.03, 0.03, 6), mat(0x6a5a3a)); tie.rotation.z = Math.PI / 2; g.add(tie); } }
   else if (id === 'plank' || id.startsWith('plank_')) { const W0 = SHARED.WOODS[id.slice(6)] || SHARED.WOODS.oak; const p = mk(box(0.9, 0.04, 0.16), mat(W0.wood, { rough: 1 })); p.position.y = 0.02; g.add(p); const p2 = mk(box(0.9, 0.04, 0.16), mat(new THREE.Color(W0.wood).multiplyScalar(0.9).getHex(), { rough: 1 })); p2.position.set(0.04, 0.06, 0.03); p2.rotation.y = 0.08; g.add(p2); }
   else if (id.startsWith('carcass_')) { g.add(carcassModel(id.slice(8))); }
+  else if (id === 'ship_anchor') {   // an iron anchor: shank, ring, stock across the top, two curved arms with flukes
+    const ir = mat(0x2e3238, { rough: 0.6, metal: 0.6 }), wd = mat(0x5a4028, { rough: 1 });
+    g.add(mk(cyl(0.035, 0.045, 0.9, 8), ir, 0, 0.5, 0)); const ring = mk(new THREE.TorusGeometry(0.07, 0.018, 6, 12), ir, 0, 1.0, 0); g.add(ring); const st = mk(cyl(0.03, 0.03, 0.62, 6), wd, 0, 0.86, 0); st.rotation.x = Math.PI / 2; g.add(st);
+    for (const sd of [-1, 1]) { const arm = mk(new THREE.TorusGeometry(0.3, 0.035, 6, 10, 1.25), ir, 0, 0.36, 0); arm.rotation.z = sd > 0 ? -Math.PI / 2 - 1.25 : -Math.PI / 2; g.add(arm); const fl = mk(cone(0.085, 0.2, 4), ir, sd * 0.29, 0.27, 0); fl.rotation.z = sd * -0.5; g.add(fl); }
+    g.add(mk(sph(0.06, 8), ir, 0, 0.06, 0));
+  }
   else if (id === 'crab_trap' || id === 'crab_buoy') {   // a wicker pot: hoops and ribs with a funnel mouth; set in the sea only its painted float and a bit of line show
     const wk = mat(0x9a7a48, { rough: 1 }), rp = mat(0xc8b888, { rough: 1 }), fl = mat(0xd8452a, { rough: 0.6 }), wh = mat(0xf0ece0, { rough: 0.6 });
     if (id === 'crab_buoy') { const b = mk(sph(0.17, 12), fl, 0, 0.02, 0); b.scale.set(1, 1.25, 1); g.add(b); const band = mk(cyl(0.172, 0.172, 0.07, 12), wh, 0, 0.04, 0); g.add(band); g.add(mk(cyl(0.015, 0.015, 0.34, 5), wk, 0, 0.36, 0)); const pen = mk(box(0.16, 0.1, 0.01), fl, 0.08, 0.47, 0); g.add(pen); g.add(mk(cyl(0.012, 0.012, 0.9, 4), rp, 0, -0.6, 0)); }
@@ -3139,7 +3145,7 @@ function resourceModel(id) {
   return g;
 }
 function buildItemModel(id) {
-  if (id === 'chest' || id === 'purse' || id === 'crab_buoy' || id === 'sea_barrel' || id === 'sea_remains' || id.startsWith('ring_') || id.startsWith('neck_') || (ITEMS[id] && !ITEMS[id].slot && id !== 'bag')) return resourceModel(id);
+  if (id === 'chest' || id === 'purse' || id === 'ship_anchor' || id === 'crab_buoy' || id === 'sea_barrel' || id === 'sea_remains' || id.startsWith('ring_') || id.startsWith('neck_') || (ITEMS[id] && !ITEMS[id].slot && id !== 'bag')) return resourceModel(id);
   if (id.startsWith('log_') || id.startsWith('plank_')) return resourceModel(id);
   if (['stone', 'branch', 'log', 'bag', 'fiber', 'bandage', 'plank', 'carcass_rabbit', 'carcass_chicken', 'carcass_gull', 'carcass_deer', 'carcass_lion', 'carcass_horse', 'skinned_rabbit', 'plucked_chicken', 'venison', 'lion_meat', 'horse_meat', 'cooked_rabbit', 'roast_chicken', 'venison_steak', 'lion_steak', 'horse_steak', 'rabbit_pelt', 'deer_hide', 'lion_pelt', 'horse_hide', 'feather', 'charcoal', 'berries', 'mushroom', 'mushroom_cooked', 'carrot', 'carrot_cooked', 'onion', 'onion_cooked'].includes(id)) return resourceModel(id);
   const d = ITEMS[id]; if (!d) return new THREE.Group();
@@ -4190,7 +4196,8 @@ class Character {
     if (this.carryObj) { this.scene.remove(this.carryObj); this.carryObj = null; }
     if (!cv) return;
     const g = new THREE.Group();
-    if (cv.type === 'log') for (let i = 0; i < cv.n; i++) { const l = resourceModel('log_' + (cv.wood || 'oak')); if (i) { l.position.y += 0.2; l.position.z -= 0.04; l.rotation.y += 0.08; } g.add(l); }
+    if (cv.type === 'anchor') { const a = resourceModel('ship_anchor'); a.scale.setScalar(cv.n > 1 ? 1.15 : 0.8); a.rotation.z = Math.PI / 2; g.add(a); }
+    else if (cv.type === 'log') for (let i = 0; i < cv.n; i++) { const l = resourceModel('log_' + (cv.wood || 'oak')); if (i) { l.position.y += 0.2; l.position.z -= 0.04; l.rotation.y += 0.08; } g.add(l); }
     else for (let i = 0; i < cv.n; i++) { const b = mk(cyl(0.018, 0.024, 0.95, 5), mat(0x6a4a30)); b.rotation.z = Math.PI / 2 + rand(-0.12, 0.12); b.rotation.y = rand(-0.15, 0.15); b.position.set(rand(-0.06, 0.06), 0.03 + Math.floor(i / 4) * 0.04, (i % 4) * 0.04 - 0.06); g.add(b); }
     this.scene.add(g); this.carryObj = g;
   }
@@ -5030,7 +5037,7 @@ class Beast {
     g.position.y += Math.sin(t * 1.3) * (big ? 0.012 : 0.035) - (this.state === 'dead' ? Math.min(6, Math.pow(this.deadT || 0, 1.6) * 0.8) : 0); g.rotation.set(Math.sin(t * 0.9) * (big ? 0.004 : 0.025) + (this.state === 'dead' ? Math.min(0.3, (this.deadT || 0) * 0.09) : 0), this.rYaw, (Math.sin(t * 1.1) * 0.03 - turn * (sp > 1 ? 1 : 0.3)) * (big ? 0.15 : 1) + (this.state === 'dead' ? Math.min(0.5, (this.deadT || 0) * 0.16) : 0), 'YXZ');   // going down: it heels over, the bow lifts and it slides under if (this.state === 'dead') g.rotation.z += Math.min(0.6, (this.deadT || 0) * 0.3);
     { const w = typeof Sea !== 'undefined' && Sea.boat(this); if (w && this.state !== 'dead') { g.position.y += w.y; g.rotation.x += w.pitch; g.rotation.z += w.roll; } }
     const P = this.boatParts; if (P && P.oars) { this.oarPh = (this.oarPh || 0) + Math.min(1, sp / 1.5) * 0.12 * 60 * (1 / 60); const a = Math.sin(this.oarPh * 3.2) * (sp > 0.15 ? 0.6 : 0.08); P.oars.forEach((o, i) => { o.rotation.y = (i ? -1 : 1) * a; o.rotation.z = (i ? 1 : -1) * (0.35 + (sp > 0.15 ? Math.cos(this.oarPh * 3.2) * 0.15 : 0)); }); }
-    Structs.placeShip(this); if (P && P.cloth) this.poseSails(P, B);
+    Structs.placeShip(this); if (big && typeof Ship !== 'undefined') Ship.dress(this); if (P && P.cloth) this.poseSails(P, B);
     this.y = 0; const L = B.len / 2; this._head = (this._head || new V3()).set(0, 0.6, L * 0.8); this._neck = (this._neck || new V3()).set(0, 0.4, L * 0.4); this._sh = (this._sh || new V3()).set(0, 0.3, L * 0.3); this._hp = (this._hp || new V3()).set(0, 0.3, -L * 0.3); this._fl = (this._fl || new V3()).set(0, 0, L * 0.4); this._hl = (this._hl || new V3()).set(0, 0, -L * 0.4);
     if (!this.body) this.body = { position: new V3(0, 0.2, 0) }; this.syncJ();
   }
@@ -5040,7 +5047,7 @@ class Beast {
      its edge when the wind is too fine, and flogs when it is let fly or the boat is head to wind. Ripples run across it faster the harder it blows. */
   poseSails(P, B) {
     const t = G.time, dt = clamp(t - (P.sailT === undefined ? t - 0.016 : P.sailT), 0.001, 0.05), _st = (P.sailT = t), W = Weather.wind, sn = Math.sin(this.rYaw), co = Math.cos(this.rYaw);
-    const S = P.sailS || (P.sailS = { f: 0.1, p: 0, pv: 0, q: 0, qv: 0, side: 1, sw: 0, t: 0, g: 1, flog: 0 }), want = [0.1, 0.56, 1][this.sailLv || 0]; S.f += clamp(want - S.f, -dt * 0.9, dt * 0.9);
+    const S = P.sailS || (P.sailS = { f: 0.1, p: 0, pv: 0, q: 0, qv: 0, side: 1, sw: 0, t: 0, g: 1, flog: 0 }), want = 0.1 + 0.9 * clamp((this.sailLv || 0) / 2, 0, 1); S.f += clamp(want - S.f, -dt * 0.9, dt * 0.9);
     const gust = 0.78 + 0.22 * Math.sin(t * 0.37 + this.seed) + 0.16 * Math.sin(t * 1.13 + this.seed * 2.1) + 0.08 * Math.sin(t * 2.9 + this.seed * 0.7); S.g += (gust - S.g) * Math.min(1, dt * 2.5);
     const wx = W.x * W.k * 7 * S.g - this.vel.x, wz = W.z * W.k * 7 * S.g - this.vel.z, ax = wx * co - wz * sn, az = wx * sn + wz * co, am = Math.hypot(ax, az);   // the wind as the boat feels it, in its own frame
     if (Math.abs(ax) > 0.8) { const sd = Math.sign(ax); if (sd !== S.side) { S.side = sd; S.flog = 1; } } const set = Math.max(0, (S.f - 0.1) / 0.9);   // going about: the sail flogs across
@@ -6140,7 +6147,7 @@ function removeChar(id) { Net.looks.delete(id); const e = Net.chars.get(id); if 
 
 function setSail(d) { const e = Net.mountId && Net.chars.get(Net.mountId), B = e && SH.BOATS[e.look.sp]; if (!B || !Net.ride || !B.sails) return; const n = clamp((Net.sail || 0) + d, 0, 2); if (n === (Net.sail || 0)) return; Net.sail = n; queueAction('sail', n); feed(SH.SAIL_NAMES[n], 'info'); SFX.noise({ dur: 0.35, f: d > 0 ? 500 : 900, f2: d > 0 ? 180 : 400, q: 0.8, v: 0.22, pos: e.c.pos }); }
 function applyRow(e, r, isMe) {
-  if (e.c && e.c.D && e.c.D.boat) e.c.sailLv = Net.ride && Net.mountId === e.id ? (Net.sail || 0) : (r[27] || 0);
+  if (e.c && e.c.D && e.c.D.boat) { e.c.sailCode = r[27] || 0; const BT = SH.BOATS[e.look.sp]; e.c.sailLv = BT && BT.sails ? SH.sailPower(e.c.sailCode, BT.nsail || 1) * 2 : 0; }
   const c = e.c; const st = ST_N[r[6]];
   if (c.beast) {
     c.rider = r[22] || 0; e.hp = r[12]; c.casting = !!(r[14] & 512);
@@ -6168,7 +6175,7 @@ function applyRow(e, r, isMe) {
   if (f2 & 4) c.burning = Math.max(c.burning, 0.25);
   const flagged = !!(fl & 1); if (flagged !== e.flagged) { e.flagged = flagged; refreshTag(e); }
   e.hp = r[12];
-  if (c.state === 'active' || c.state === 'getup') c.setCarry(r[13] ? (r[13] >= 20 ? { type: 'log', n: r[13] - 19 } : { type: 'branch', n: r[13] }) : null);
+  if (c.state === 'active' || c.state === 'getup') c.setCarry(r[13] ? (r[13] >= 98 ? { type: 'anchor', n: r[13] - 97 } : r[13] >= 20 ? { type: 'log', n: r[13] - 19 } : { type: 'branch', n: r[13] }) : null);
   // recover from missed events
   if (st === 'active' && c.state === 'kd' && c.alive) { c.state = 'active'; c.crouch = 1; c.crouchT = 0; }   // a centaur gets its legs back under it
   if (st === 'active' && c.state === 'ragdoll' && c.alive) c.getUp();
@@ -6283,7 +6290,7 @@ function predict(dt) {
   const mountE = Net.mountId ? Net.chars.get(Net.mountId) : null;
   const BT = mountE && SH.BOATS[mountE.look.sp];
   if (BT && Net.ride && c.state === 'active' && Net.you.st === 'active') {   // steering a boat: it only goes where the water is deep enough for its hull
-    const v = SH.boatStep(Net.ride, { steer: Net.inp.steer, sail: Net.sail || 0, fw: Net.inp.fw, run: Net.inp.run }, dt, BT), ox = c.pos.x, oz = c.pos.z; c.vel.set(v[0], 0, v[1]); c.pos.x += v[0] * dt; c.pos.z += v[1] * dt;
+    const v = SH.boatStep(Net.ride, { steer: Net.inp.steer, sail: c.mountC && c.mountC.sailCode !== undefined ? c.mountC.sailCode : ((Net.chars.get(Net.mountId) || { c: {} }).c.sailCode || 0), fw: Net.inp.fw, run: Net.inp.run }, dt, BT), ox = c.pos.x, oz = c.pos.z; c.vel.set(v[0], 0, v[1]); c.pos.x += v[0] * dt; c.pos.z += v[1] * dt;
     if (!SH.boatFits(BT, c.pos.x, c.pos.z, Net.ride.yaw)) { if (SH.boatFits(BT, c.pos.x, oz, Net.ride.yaw)) c.pos.z = oz; else if (SH.boatFits(BT, ox, c.pos.z, Net.ride.yaw)) c.pos.x = ox; else { c.pos.x = ox; c.pos.z = oz; } Net.ride.spd *= -0.25; }
     c.pos.x = clamp(c.pos.x, SH.XMIN + 3, SH.HALF - 3); c.pos.z = clamp(c.pos.z, -SH.HALF + 3, SH.ZMAX - 3); const ny = SH.WL;
     c.faceYaw = yaw; c.yaw += clamp(angWrap(yaw - c.yaw), -8 * dt, 8 * dt); Net.localY = ny; Net.localVy = 0; c.airY = 0; c.groundY = ny; Net.ground = ny; Net.swim = false; c.swimming = false; c.climbU = -1; c.rollU = -1;
@@ -6434,7 +6441,7 @@ function onEvent(e) {
       if (e.rise && SFX.play('zombie', p, { v: 0.5, rate: 0.85 })) { } else if (e.rise) { SFX.noise({ dur: 0.9, f: 220, f2: 90, q: 1.2, v: 0.5, pos: p, a: 0.08 }); SFX.tone({ f: 95, f2: 70, dur: 1.1, v: 0.22, type: 'sawtooth', pos: p, a: 0.2 }); } else SFX.noise({ dur: 0.5, f: 300, f2: 120, q: 1, v: 0.35, pos: p }); break; }
     case 'mount': {
       const t = Net.chars.get(e.id), h = e.h ? Net.chars.get(e.h) : null;
-      if (e.id === Net.myId) { if (e.h) { Net.mountId = e.h; Net.seat = e.seat || 0; Net.sail = 0; Net.ride = e.cen ? null : { yaw: e.yaw || 0, spd: 0 }; Net.climb = null; Net.roll = null; Net.hist = []; } else { Net.mountId = 0; Net.seat = 0; Net.ride = null; Net.snapNext = true; } }
+      if (e.id === Net.myId) { if (e.h) { Net.mountId = e.h; Net.seat = e.seat || 0; Net.sail = 0; Net.ride = e.cen ? null : { yaw: e.yaw || 0, spd: e.spd || 0 }; Net.climb = null; Net.roll = null; Net.hist = []; } else { Net.mountId = 0; Net.seat = 0; Net.ride = null; Net.snapNext = true; } }
       if (t) { t.c.mountC = h ? (h.c.horse || h.c) : null; t.c.seat = e.seat || 0; SFX.noise({ dur: 0.25, f: 500, f2: 250, q: 1, v: 0.15, pos: t.c.pos, bus: 'step' }); }
       if (h && Math.random() < 0.5) beastCry(h.c); break;
     }
@@ -6455,6 +6462,7 @@ function onEvent(e) {
     case 'bash': { const s = Structs.map.get(e.id); const p = new V3(e.x, GH(e.x, e.z) + 1, e.z); if (e.mx && (e.a === Net.myId || (s && s.owner === Net.name))) Nums.add(new V3(e.x, GH(e.x, e.z) + 2.2, e.z), Math.ceil(e.hp / e.mx * 100) + '%', e.a === Net.myId ? '#ffd860' : '#ff6a5a', false); SFX.thud(p, false); for (let i = 0; i < 8; i++) FXB.spawn(p, rand(-1.2, 1.2), rand(0.2, 1.2), rand(-1.2, 1.2), 0x6a5a40, rand(0.3, 0.6), 1); if (s) { s.shakeT = 0.25; (Structs.shaking = Structs.shaking || new Set()).add(s); } const a = Net.chars.get(e.a); if (a && a.c.attackPose) a.c.attackPose(); break; }
     case 'blood': { if (e.on) { SFX.noise({ dur: 4, f: 120, f2: 60, q: 0.6, v: 0.5, a: 0.8 }); G.shake = Math.max(G.shake, 0.25); } break; }
     case 'ench': { const p = new V3(e.x, GH(e.x, e.z) + 1.0, e.z), col = [0, 0xc8c8c0, 0x7ad07a, 0x6aa8ff, 0xc07aff, 0xffb040][e.t] || 0xffffff; for (let i = 0; i < 26; i++) FXB.spawn(p, rand(-0.9, 0.9), rand(0.6, 2.2), rand(-0.9, 0.9), col, rand(0.5, 1.0), -1.2); if (SFX.noise) SFX.noise({ dur: 0.5, f: 900, f2: 2600, q: 3, v: 0.18, type: 'bandpass', pos: p }); break; }
+    case 'rope': { const p = new V3(e.x, SH.WL + 2, e.z); SFX.noise({ dur: 0.45, f: 700, f2: 260, q: 0.9, v: 0.22, pos: p }); SFX.noise({ dur: 0.18, f: 1800, f2: 900, q: 2, v: 0.08, pos: p }); break; }
     case 'thud': { const p = new V3(e.x, GH(e.x, e.z) + 0.5, e.z); SFX.thud(p, !!e.big); if (e.big) { G.shake = Math.max(G.shake, 0.3); for (let i = 0; i < 30; i++) FXB.spawn(p, rand(-2, 2), rand(0, 1), rand(-2, 2), 0x6a5a40, rand(0.5, 1), 1); } else if (e.rock) SFX.clink(p); break; }
     case 'tree': Trees.update(e.tr); break;
     case 'tadd': if (Chunks.has(e.tr.x, e.tr.z)) Trees.add(e.tr); break;
@@ -8812,7 +8820,7 @@ function interactPrompt(c, y) {
   { const sh = Structs.nearest(c.pos.x, c.pos.z, 2.4, s => s.built && s.type === 'mine_shaft'); if (sh && !Net.mountId && c.state === 'active') return '<kbd>F</kbd> Climb down into the mine'; }
   if (Net.mountId) {
     { const me2 = Net.chars.get(Net.mountId); let grab = ''; if (me2 && SH.BOATS[me2.look.sp]) { let bd = 2.5; for (const it of Items.floats) { const d = Math.hypot(it.obj.position.x - c.pos.x, it.obj.position.z - c.pos.z); if (d < bd) { bd = d; UI.boatGrab = it; } } if (UI.boatGrab) { const g0 = UI.boatGrab; grab = `<kbd>E</kbd> ${g0.type === 'bag' ? (g0.label === 'Floating barrel' ? 'Haul in the barrel' : 'Haul in the ' + (g0.label || 'bag').toLowerCase()) : 'Fish out the ' + (ITEMS[g0.type] ? ITEMS[g0.type].name.toLowerCase() : 'item')} · `; } }
-      if (me2 && SH.BOATS[me2.look.sp]) return grab + (Net.ride ? (SH.BOATS[me2.look.sp].sails ? `<kbd>Left click</kbd> lower sails · <kbd>Right click</kbd> haul them up · mouse steers · <kbd>F</kbd> let go  ·  ${SH.SAIL_NAMES[Net.sail || 0]}` : '<kbd>W</kbd> row · <kbd>Shift</kbd> pull hard · <kbd>S</kbd> back water · mouse steers · <kbd>F</kbd> let go') : '<kbd>F</kbd> Get out'); }
+      if (me2 && SH.BOATS[me2.look.sp]) return grab + (Net.ride ? (SH.BOATS[me2.look.sp].sails ? `Mouse steers · <kbd>F</kbd> let go · the sails are worked at each mast  ·  ${Ship.state(me2)}` : '<kbd>W</kbd> row · <kbd>Shift</kbd> pull hard · <kbd>S</kbd> back water · mouse steers · <kbd>F</kbd> let go') : '<kbd>F</kbd> Get out'); }
     if (Net.you && Net.you.haul) return '<kbd>F</kbd> Get off (the wagon stays hitched) · <kbd>Shift</kbd> gallop';
     const yw = Net.ride ? Net.ride.yaw : 0, rx = c.pos.x - Math.sin(yw) * SH.WAGON.horseBack, rz = c.pos.z - Math.cos(yw) * SH.WAGON.horseBack;
     for (const s of Structs.map.values()) if (s.type === 'wagon' && s.built && !s.haul && Math.hypot(s.x + Math.sin(s.rot) * SH.WAGON.tongue - rx, s.z + Math.cos(s.rot) * SH.WAGON.tongue - rz) < 1.6) return '<kbd>F</kbd> Hitch the wagon · <kbd>Shift</kbd> gallop';
@@ -8966,7 +8974,7 @@ function updateHUD(dt, h) {
   $('status').textContent = st.join(' · ');
   const fb = $('flagbox'); if (y.flag > 0) { fb.style.display = 'block'; fb.textContent = `⚑ Flagged criminal — ${Math.floor(y.flag / 60)}:${String(y.flag % 60).padStart(2, '0')}`; } else fb.style.display = 'none';
   Grave.hud(y); Forts.hud(); Towers.hud();
-  $('carry').textContent = y.carry ? (y.carry.n > 1 ? `Carrying ${y.carry.n} logs · G drops one` : 'Carrying a log · G to drop') : '';
+  $('carry').textContent = y.carry ? (y.carry.type === 'anchor' ? 'Carrying the anchor · G throws it over the side' : y.carry.n > 1 ? `Carrying ${y.carry.n} logs · G drops one` : 'Carrying a log · G to drop') : '';
   $('clock').textContent = fmtTime(h) + ' · ' + Weather.label() + (c && c.pos.x <= SH.DUN.x ? ' · ' + SH.hexRefAt(c.pos.x, c.pos.z) : '');
   let pl = 0; for (const e of Net.chars.values()) if (e.look.kind === 'player' && e.c.alive) pl++;
   $('netinfo').textContent = `${Net.serverName} · ${pl} online${Net.admin ? ' · admin' : ''}`;
@@ -9050,7 +9058,7 @@ function playerActions() {
   const c = me(), y = Net.you; if (!c || !y || G.uiFocus || G.invOpen) return;
   if (Build.type) { if (Input.lPress) Build.place(); else if (Input.rDown && !BuildMode.on) Build.cancel(); return; }
   if (BuildMode.on) return;   // in build mode with nothing chosen: the mouse does not swing your weapon
-  if (Net.ride && Net.mountId && SH.BOATS[(Net.chars.get(Net.mountId) || { look: {} }).look.sp]) { if (Input.lPress) setSail(1); else if (Input.rPress) setSail(-1); return; }   // at the helm the mouse buttons work the sails
+  if (Net.ride && Net.mountId && SH.BOATS[(Net.chars.get(Net.mountId) || { look: {} }).look.sp]) { return; }   // at the helm the mouse buttons work the sails
   if (Net.lWas && !Input.lDown) queueAction('rel', 1);
   Net.lWas = Input.lDown;
   if (Input.lPress && c.state === 'active' && !y.carry && !Net.armed && !Net.climb && !Net.roll) { setArmedLocal(true); return; }
@@ -10134,13 +10142,34 @@ function holyChime(pos) { const N = [523.25, 659.25, 783.99, 1046.5, 1318.5]; N.
 const Salvage = { done: new Map(),
   shrines() { if (!this._s || this._seed !== (SH.terrain() && SH.terrain().seed)) { this._seed = SH.terrain() && SH.terrain().seed; this._s = []; try { for (const r of SH.trails.routes()) for (const p of r.props || []) if (p.kind === 'shrine') this._s.push(p); } catch (e) { } } return this._s; },
   near(x, z) { let best = null; const now = performance.now() / 1000;
+    const sh = Ship.near(); if (sh) return sh;
     if (globalThis.SunderWrecks) for (const w of globalThis.SunderWrecks) { if (!w.obj || !w.obj.visible) continue; const d = Math.hypot(w.x - x, w.z - z); if (d < 3.6 && (!best || d < best.d)) { const k = Math.round(w.x / 14) + ',' + Math.round(w.z / 14); if ((this.done.get(k) || 0) > now) continue; best = { d: Math.max(0, d - 2.2), k: 'wreck', x: w.x, z: w.z, text: '<kbd>F</kbd> Salvage the wreck for driftwood' }; } }
     if (!best && Net.swim && typeof UI !== 'undefined' && UI.have && UI.have('crab_trap') > 0 && SH.waterDepth(x, z) >= 1.5) best = { d: 0.6, k: 'trap', x, z, text: '<kbd>F</kbd> Set a crab trap here' };
     if (SH.trails) for (const p of this.shrines()) { const d = Math.hypot(p.x - x, p.z - z); if (d < 2.6 && (!best || d - 1.2 < best.d)) best = { d: Math.max(0, d - 1.2), k: 'shrine', x: p.x, z: p.z, text: '<kbd>F</kbd> Pause at the shrine for a blessing' }; }
     return best; },
-  use() { const c = typeof me === 'function' && me(); if (!c || !Net.you || Net.you.dead || Net.mountId) return false; const s = this.near(c.pos.x, c.pos.z); if (!s) return false; send({ t: 'salvage', k: s.k, x: +s.x.toFixed(2), z: +s.z.toFixed(2) }); return true; },
+  use() { const c = typeof me === 'function' && me(); if (!c || !Net.you || Net.you.dead || Net.mountId) return false; const s = this.near(c.pos.x, c.pos.z); if (!s) return false; send({ t: 'salvage', k: s.k, d: s.k === 'sail' ? ((Input.keys.ShiftLeft || Input.keys.ShiftRight) ? -1 : 1) : undefined, x: +s.x.toFixed(2), z: +s.z.toFixed(2) }); return true; },
   on(m) { this.done.set(Math.round(m.x / 14) + ',' + Math.round(m.z / 14), performance.now() / 1000 + (m.dur || 2700)); } };
 { const handle2 = onMsg; onMsg = function (m) { if (m && m.t === 'salv') return Salvage.on(m); return handle2(m); }; }
+
+/* ---- ships: work each sail at its own mast, carry the anchor to the side and throw it over ---- */
+const Ship = {
+  LV: ['furled', 'half set', 'full'],
+  state(e) { const sp = e.look.sp, B = SH.BOATS[sp], code = e.c.sailCode || 0, L = SH.sailLevels(code, B.nsail || 1), nm = SH.SHIP_SAILS[sp] || []; return L.map((v, i) => (nm[i] || 'sail') + ' ' + this.LV[v]).join(', ') + (code >= 54 ? ' · at anchor' : code >= 27 ? ' · anchor away' : ''); },
+  near() {
+    const D = Net.deck; if (!D || D.lvl !== 0 || Net.mountId) return null; const e = Net.chars.get(D.id), sp = e && e.look.sp, G0 = sp && SH.SHIPS[sp]; if (!G0) return null;
+    const code = e.c.sailCode || 0, L = SH.sailLevels(code, G0.masts.length), nm = SH.SHIP_SAILS[sp] || [], dh = Math.hypot(G0.wheel[0] - D.lx, G0.wheel[1] - D.lz); let best = null;
+    G0.masts.forEach((M, i) => { const d = Math.hypot(M[0] - D.lx, M[1] - D.lz); if (d < 1.6 && d < dh && (!best || d < best.d)) best = { d, k: 'sail', x: 0, z: 0, text: (L[i] < 2 ? '<kbd>F</kbd> Let out the ' + nm[i] : '') + (L[i] < 2 && L[i] > 0 ? ' · ' : '') + (L[i] > 0 ? '<kbd>Shift</kbd>+<kbd>F</kbd> Haul it up' : '') + ' · ' + this.LV[L[i]] }; });
+    const A = SH.SHIP_ANCHOR[sp], an = code >= 54 ? 2 : code >= 27 ? 1 : 0, da = A ? Math.hypot(A[0] - D.lx, A[1] - D.lz) : 9;
+    if (da < 1.8 && an !== 1 && (!best || da < best.d) && !(Net.you && Net.you.carry)) best = { d: da, k: 'anchor', x: 0, z: 0, text: an === 2 ? '<kbd>F</kbd> Haul the anchor up' : '<kbd>F</kbd> Pick up the anchor (then <kbd>G</kbd> throws it over the side)' };
+    if (best) best.d = Math.max(0, best.d - 0.9); return best; },
+  /* the anchor lashed down at the bow, and its chain over the rail once it is down */
+  dress(b) {
+    const sp = b.sp, A = SH.SHIP_ANCHOR[sp], G0 = SH.SHIPS[sp]; if (!A || !G0 || !b.root) return; const an = (b.sailCode || 0) >= 54 ? 2 : (b.sailCode || 0) >= 27 ? 1 : 0;
+    if (!b.anchorObj) { const o = resourceModel('ship_anchor'); o.scale.setScalar(sp === 'galleon' ? 1.15 : 0.8); o.rotation.set(Math.PI / 2, 0, 0.5); o.position.set(A[0], G0.deck[0] + 0.12, A[1] - 0.4); b.root.add(o); b.anchorObj = o;
+      const hw = SH.boatHalf(sp, A[1]) + 0.05, ch = mk(cyl(0.03, 0.03, 1, 5), mat(0x2a2c30, { rough: 0.7, metal: 0.5 })); ch.scale.y = G0.deck[0] + 3.2; ch.position.set(hw, (G0.deck[0] - 3.2) / 2 + 0.3, A[1]); b.root.add(ch); b.chainObj = ch;
+      const lead = mk(cyl(0.03, 0.03, 1, 5), ch.material); lead.scale.y = Math.max(0.3, hw - A[0]); lead.rotation.z = Math.PI / 2; lead.position.set((hw + A[0]) / 2, G0.deck[0] + 0.32, A[1]); b.root.add(lead); b.chainLead = lead; }
+    b.anchorObj.visible = an === 0; b.chainObj.visible = b.chainLead.visible = an === 2; }
+};
 
 /* ================= MUSIC AND SURROUNDINGS (client) ================= */
 /* Streams from game/audio through <audio> elements; every element's volume is master x music (or surroundings) x its own fade. */

@@ -228,7 +228,7 @@ class Beast {
     g.position.y += Math.sin(t * 1.3) * (big ? 0.012 : 0.035) - (this.state === 'dead' ? Math.min(6, Math.pow(this.deadT || 0, 1.6) * 0.8) : 0); g.rotation.set(Math.sin(t * 0.9) * (big ? 0.004 : 0.025) + (this.state === 'dead' ? Math.min(0.3, (this.deadT || 0) * 0.09) : 0), this.rYaw, (Math.sin(t * 1.1) * 0.03 - turn * (sp > 1 ? 1 : 0.3)) * (big ? 0.15 : 1) + (this.state === 'dead' ? Math.min(0.5, (this.deadT || 0) * 0.16) : 0), 'YXZ');   // going down: it heels over, the bow lifts and it slides under if (this.state === 'dead') g.rotation.z += Math.min(0.6, (this.deadT || 0) * 0.3);
     { const w = typeof Sea !== 'undefined' && Sea.boat(this); if (w && this.state !== 'dead') { g.position.y += w.y; g.rotation.x += w.pitch; g.rotation.z += w.roll; } }
     const P = this.boatParts; if (P && P.oars) { this.oarPh = (this.oarPh || 0) + Math.min(1, sp / 1.5) * 0.12 * 60 * (1 / 60); const a = Math.sin(this.oarPh * 3.2) * (sp > 0.15 ? 0.6 : 0.08); P.oars.forEach((o, i) => { o.rotation.y = (i ? -1 : 1) * a; o.rotation.z = (i ? 1 : -1) * (0.35 + (sp > 0.15 ? Math.cos(this.oarPh * 3.2) * 0.15 : 0)); }); }
-    Structs.placeShip(this); if (P && P.cloth) this.poseSails(P, B);
+    Structs.placeShip(this); if (big && typeof Ship !== 'undefined') Ship.dress(this); if (P && P.cloth) this.poseSails(P, B);
     this.y = 0; const L = B.len / 2; this._head = (this._head || new V3()).set(0, 0.6, L * 0.8); this._neck = (this._neck || new V3()).set(0, 0.4, L * 0.4); this._sh = (this._sh || new V3()).set(0, 0.3, L * 0.3); this._hp = (this._hp || new V3()).set(0, 0.3, -L * 0.3); this._fl = (this._fl || new V3()).set(0, 0, L * 0.4); this._hl = (this._hl || new V3()).set(0, 0, -L * 0.4);
     if (!this.body) this.body = { position: new V3(0, 0.2, 0) }; this.syncJ();
   }
@@ -238,7 +238,7 @@ class Beast {
      its edge when the wind is too fine, and flogs when it is let fly or the boat is head to wind. Ripples run across it faster the harder it blows. */
   poseSails(P, B) {
     const t = G.time, dt = clamp(t - (P.sailT === undefined ? t - 0.016 : P.sailT), 0.001, 0.05), _st = (P.sailT = t), W = Weather.wind, sn = Math.sin(this.rYaw), co = Math.cos(this.rYaw);
-    const S = P.sailS || (P.sailS = { f: 0.1, p: 0, pv: 0, q: 0, qv: 0, side: 1, sw: 0, t: 0, g: 1, flog: 0 }), want = [0.1, 0.56, 1][this.sailLv || 0]; S.f += clamp(want - S.f, -dt * 0.9, dt * 0.9);
+    const S = P.sailS || (P.sailS = { f: 0.1, p: 0, pv: 0, q: 0, qv: 0, side: 1, sw: 0, t: 0, g: 1, flog: 0 }), want = 0.1 + 0.9 * clamp((this.sailLv || 0) / 2, 0, 1); S.f += clamp(want - S.f, -dt * 0.9, dt * 0.9);
     const gust = 0.78 + 0.22 * Math.sin(t * 0.37 + this.seed) + 0.16 * Math.sin(t * 1.13 + this.seed * 2.1) + 0.08 * Math.sin(t * 2.9 + this.seed * 0.7); S.g += (gust - S.g) * Math.min(1, dt * 2.5);
     const wx = W.x * W.k * 7 * S.g - this.vel.x, wz = W.z * W.k * 7 * S.g - this.vel.z, ax = wx * co - wz * sn, az = wx * sn + wz * co, am = Math.hypot(ax, az);   // the wind as the boat feels it, in its own frame
     if (Math.abs(ax) > 0.8) { const sd = Math.sign(ax); if (sd !== S.side) { S.side = sd; S.flog = 1; } } const set = Math.max(0, (S.f - 0.1) / 0.9);   // going about: the sail flogs across

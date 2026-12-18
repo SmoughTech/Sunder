@@ -1028,6 +1028,12 @@ function resourceModel(id) {
   else if (id === 'fiber') { for (let i = 0; i < 7; i++) { const b = mk(cyl(0.006, 0.008, 0.45, 4), mat(0xb8a868)); b.rotation.z = Math.PI / 2 + rand(-0.15, 0.15); b.position.set(0, (i % 3) * 0.012, (i - 3) * 0.008); g.add(b); } { const tie = mk(cyl(0.03, 0.03, 0.03, 6), mat(0x6a5a3a)); tie.rotation.z = Math.PI / 2; g.add(tie); } }
   else if (id === 'plank' || id.startsWith('plank_')) { const W0 = SHARED.WOODS[id.slice(6)] || SHARED.WOODS.oak; const p = mk(box(0.9, 0.04, 0.16), mat(W0.wood, { rough: 1 })); p.position.y = 0.02; g.add(p); const p2 = mk(box(0.9, 0.04, 0.16), mat(new THREE.Color(W0.wood).multiplyScalar(0.9).getHex(), { rough: 1 })); p2.position.set(0.04, 0.06, 0.03); p2.rotation.y = 0.08; g.add(p2); }
   else if (id.startsWith('carcass_')) { g.add(carcassModel(id.slice(8))); }
+  else if (id === 'ship_anchor') {   // an iron anchor: shank, ring, stock across the top, two curved arms with flukes
+    const ir = mat(0x2e3238, { rough: 0.6, metal: 0.6 }), wd = mat(0x5a4028, { rough: 1 });
+    g.add(mk(cyl(0.035, 0.045, 0.9, 8), ir, 0, 0.5, 0)); const ring = mk(new THREE.TorusGeometry(0.07, 0.018, 6, 12), ir, 0, 1.0, 0); g.add(ring); const st = mk(cyl(0.03, 0.03, 0.62, 6), wd, 0, 0.86, 0); st.rotation.x = Math.PI / 2; g.add(st);
+    for (const sd of [-1, 1]) { const arm = mk(new THREE.TorusGeometry(0.3, 0.035, 6, 10, 1.25), ir, 0, 0.36, 0); arm.rotation.z = sd > 0 ? -Math.PI / 2 - 1.25 : -Math.PI / 2; g.add(arm); const fl = mk(cone(0.085, 0.2, 4), ir, sd * 0.29, 0.27, 0); fl.rotation.z = sd * -0.5; g.add(fl); }
+    g.add(mk(sph(0.06, 8), ir, 0, 0.06, 0));
+  }
   else if (id === 'crab_trap' || id === 'crab_buoy') {   // a wicker pot: hoops and ribs with a funnel mouth; set in the sea only its painted float and a bit of line show
     const wk = mat(0x9a7a48, { rough: 1 }), rp = mat(0xc8b888, { rough: 1 }), fl = mat(0xd8452a, { rough: 0.6 }), wh = mat(0xf0ece0, { rough: 0.6 });
     if (id === 'crab_buoy') { const b = mk(sph(0.17, 12), fl, 0, 0.02, 0); b.scale.set(1, 1.25, 1); g.add(b); const band = mk(cyl(0.172, 0.172, 0.07, 12), wh, 0, 0.04, 0); g.add(band); g.add(mk(cyl(0.015, 0.015, 0.34, 5), wk, 0, 0.36, 0)); const pen = mk(box(0.16, 0.1, 0.01), fl, 0.08, 0.47, 0); g.add(pen); g.add(mk(cyl(0.012, 0.012, 0.9, 4), rp, 0, -0.6, 0)); }
@@ -1120,7 +1126,7 @@ function resourceModel(id) {
   return g;
 }
 function buildItemModel(id) {
-  if (id === 'chest' || id === 'purse' || id === 'crab_buoy' || id === 'sea_barrel' || id === 'sea_remains' || id.startsWith('ring_') || id.startsWith('neck_') || (ITEMS[id] && !ITEMS[id].slot && id !== 'bag')) return resourceModel(id);
+  if (id === 'chest' || id === 'purse' || id === 'ship_anchor' || id === 'crab_buoy' || id === 'sea_barrel' || id === 'sea_remains' || id.startsWith('ring_') || id.startsWith('neck_') || (ITEMS[id] && !ITEMS[id].slot && id !== 'bag')) return resourceModel(id);
   if (id.startsWith('log_') || id.startsWith('plank_')) return resourceModel(id);
   if (['stone', 'branch', 'log', 'bag', 'fiber', 'bandage', 'plank', 'carcass_rabbit', 'carcass_chicken', 'carcass_gull', 'carcass_deer', 'carcass_lion', 'carcass_horse', 'skinned_rabbit', 'plucked_chicken', 'venison', 'lion_meat', 'horse_meat', 'cooked_rabbit', 'roast_chicken', 'venison_steak', 'lion_steak', 'horse_steak', 'rabbit_pelt', 'deer_hide', 'lion_pelt', 'horse_hide', 'feather', 'charcoal', 'berries', 'mushroom', 'mushroom_cooked', 'carrot', 'carrot_cooked', 'onion', 'onion_cooked'].includes(id)) return resourceModel(id);
   const d = ITEMS[id]; if (!d) return new THREE.Group();

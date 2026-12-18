@@ -170,7 +170,8 @@ const playHD=(()=>{
    // Some studio cosmetics add secondary motion. Apply them before copying
    // native segments so that even the centaur's saddle never drives the avatar.
    m.animate?.(phase,clip);
-   for(const k in c.segs)segment(c.segs[k],source.segs[k]);
+   // A severed part has no segment on the source body any more: hide the model's own.
+   for(const k in c.segs){if(source.segs[k])segment(c.segs[k],source.segs[k]);else c.segs[k].visible=false}
    for(const k of ['weaponObj','offObj']){
     const a=c[k],b=source[k];
     if(!a)continue;
@@ -203,8 +204,8 @@ const playHD=(()=>{
    if(c.hiddenFx||c.fow)return 'stealth';
    if(forms.includes(c.race))return '';
    if(c.charred||c.frozen>0)return 'material effect';
-   if(c.missing.size)return 'missing limb';
-   if(!c.alive||!['active','getup','kd','down'].includes(c.state))return 'ragdoll';
+   // A body that is knocked flying, cut up or dead keeps its Studio model: the model follows the same
+   // bones the old body does, and a severed part is hidden on both. Nobody swaps bodies when they fall.
    return ''
  }
  function expose(e,source,target,hdOnly){
@@ -233,7 +234,7 @@ const playHD=(()=>{
        PlayRaceMotion.pose(m,c,e.clip,e.phase,dt);
        origin.y+=c.airY||0;
        if(c.mountC)origin.y=c.drawJ.pelvis.y-.86;
-     }else follow(e,c,dt);
+     }else{follow(e,c,dt);if(c.missing.size)for(const side of ['L','R'])if(c.missing.has('arm'+side)||c.missing.has('fore'+side))hide(m.hands?.[side]?.root)}
      m.root.position.applyQuaternion(rotation).add(origin);m.root.quaternion.premultiply(rotation);
      globalThis.PlayEnvironment?.crew?.fit(m.root,c,e.custom);
      expose(e,c,c.scene,e.custom);stats.players++;

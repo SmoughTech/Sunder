@@ -220,16 +220,23 @@ const Reefs=(()=>{
     }
     return a.finish()
   }
-  function rubble(){
-    const a=model(),R=SH.rng(18839);
-    for(let i=0;i<6;i++){
-      const t=i*2.39,d=i?.83*sqrt(i/6):0;
-      a.rows(sin(t)*d,0,cos(t)*d,i?.14+.39*R():.69,[[-.6,.86,0x324950,.56],[.09,1,0x51737a,.86],
-        [.48,.71,0x657775,1],[.55,.22,0x7e8c83,1],[.57,0,0x657d74,1.1]],6,R);
+  // Three kinds of stone bank: the old shingle heap, a big holed boulder with red weed, and a stack of flat slabs under long eelgrass.
+  function rubble(K=0){
+    const a=model(),R=SH.rng(18839+K*977);
+    const stones=K===1?4:K===2?7:6,weed=K===1?16:K===2?34:26;
+    const cols=K===1?[0x8a3a4a,0xc8566a]:K===2?[0x3f8f6a,0x86b85a]:[0x5aa85a,0xb6cc52];
+    const hull=K===1?[[-.6,.8,0x2b3a44,.5],[.2,1,0x4a5f6a,.8],[.82,.86,0x62727a,1],[1.12,.45,0x77848a,1],[1.2,0,0x66777c,1.1]]
+      :K===2?[[-.5,.95,0x3a4640,.56],[.03,1,0x59685c,.86],[.2,.92,0x6f7a6a,1],[.26,.5,0x869080,1],[.27,0,0x74806f,1.1]]
+      :[[-.6,.86,0x324950,.56],[.09,1,0x51737a,.86],[.48,.71,0x657775,1],[.55,.22,0x7e8c83,1],[.57,0,0x657d74,1.1]];
+    for(let i=0;i<stones;i++){
+      const t=i*2.39,d=i?(K===2?.62:.83)*sqrt(i/stones):0;
+      a.rows(sin(t)*d,K===2?i*.085:0,cos(t)*d,i?(K===1?.12+.2*R():K===2?.3+.32*R():.14+.39*R()):(K===1?.78:.69),hull,K===2?5:6,R);
     }
-    for(let i=0;i<26;i++){
-      const t=TAU*R(),d=.55+.66*R(),h=.23+R()*.39;
-      const x=sin(t)*d,z=cos(t)*d,c=i%2?0xb6cc52:0x5aa85a;
+    // the dark mouth the crabs go to ground in
+    if(K===1)a.rows(.52,.16,.5,.2,[[-.3,.9,0x10161a,.5],[.3,1,0x0c1114,.45],[.5,0,0x0c1114,.4]],5,R);
+    for(let i=0;i<weed;i++){
+      const t=TAU*R(),d=.55+.66*R(),h=(.23+R()*.39)*(K===2?1.9:1);
+      const x=sin(t)*d,z=cos(t)*d,c=cols[i%2];
       const b=.037*sin(t),w=.037*cos(t),lean=R()-.5;
       const l=a.pt(vec(x-w,-.12,z+b),c,.35),r=a.pt(vec(x+w,-.12,z-b),c,.41);
       const u=a.pt(vec(x-w+.09,h*.64,z+b+.05),c,.88),v=a.pt(vec(x+w+.09,h*.64,z-b+.05),c,.64);
@@ -335,6 +342,7 @@ const Reefs=(()=>{
   function init(){
     add(coral(0),0,44,'staghorn');add(coral(1),0,44,'shelves');add(coral(2),0,44,'chimneys');
     add(kelp(),1,112,'kelp');add(rubble(),0,192,'shingle');add(fish(),2,90,'shoals');
+    add(rubble(1),0,128,'boulders');add(rubble(2),0,128,'slabs');
     const bed=new T.DataTexture(new Uint8Array(256*256*4),256,256,T.RGBAFormat);
     bed.magFilter=bed.minFilter=T.LinearFilter;
     uniforms.reefBed.value=bed;
@@ -407,24 +415,24 @@ const Reefs=(()=>{
           const width=min(scale,(d-.81)/(type===4?.7:type===3?1:1.5));
           const height=type===3?min(width*(.87+.55*R()),(d-1.25)/3.2):width;
           if(width>.20&&height>.23)
-            slots.push({i:type,x:a,z:b,y:h-.025,yaw:R()*TAU,r:width,h:height});
+            slots.push({i:type===4?[4,6,7][floor(abs(sin(a*12.9898+b*78.233))*43758.5453)%3]:type,x:a,z:b,y:h-.025,yaw:R()*TAU,r:width,h:height});
         }
       }
     shadeRoots(x,z);
     schools.sort((a,b)=>a.range-b.range);
   }
-  const frustum=new T.Frustum(),bounds=new T.Sphere();
+  const frustum=new T.Frustum(),bounds=new T.Sphere(),beds=[0,1,2,3,4,6,7];
   function drawBanks(){
     camera.updateMatrixWorld();
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
-    for(let i=0;i<5;i++)batches[i].count=0;
+    for(const i of beds)batches[i].count=0;
     for(const p of slots){
       const h=p.h*(p.i===3?1.8:.77);
       bounds.center.set(p.x,p.y+h,p.z);
       bounds.radius=1.6*p.r+h;
       if(frustum.intersectsSphere(bounds))instance(p.i,p.x,p.y,p.z,p.yaw,p.r,p.h)
     }
-    for(let i=0;i<5;i++)if(batches[i].count){
+    for(const i of beds)if(batches[i].count){
       batches[i].instanceMatrix.needsUpdate=true;
       batches[i].instanceColor.needsUpdate=true
     }

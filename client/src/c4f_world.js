@@ -76,6 +76,7 @@ const Critters = {
       for (const sd of [-1, 1]) for (const fz of [0.045, 0.0]) { const w = mk(box(0.16, 0.002, 0.035), wm, sd * 0.085, 0.012, fz); g.add(w); q.wings.push(w); } }
     else if (k === 'firefly') { const gm = new THREE.MeshBasicMaterial({ color: 0xd8ff60, transparent: true, opacity: 0, toneMapped: false }); mats.push(gm); g.add(new THREE.Mesh(sph(0.022, 6), gm));
       const hm = new THREE.SpriteMaterial({ map: GX.tex('glowdot'), color: 0xc8ff50, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }); hm.userData.maxA = 0.9; mats.push(hm); const h = new THREE.Sprite(hm); h.scale.setScalar(0.42); g.add(h); q.glow = hm; q.core = gm; }
+    else if (k === 'rockcrab') { const cols = [0xb8452e, 0x8a5a3a, 0x6a7a5a, 0xc86a3a, 0x7a4a5a], inner = new THREE.Group(); inner.scale.setScalar(0.34 + (id % 5) * 0.03); inner.rotation.y = Math.PI / 2; g.add(inner); q.crab = crabModel(inner, 'crab', c => M(c), cols[id % cols.length]); q.inner = inner; g.traverse(o => { if (o.isMesh) o.renderOrder = -1; }); }
     else { const cols = [0x8a5a34, 0x9a6238, 0x6a5a50, 0xa86a3a], fm = M(cols[id % cols.length]), bl = M(0xe8dcc8), dk = M(0x1a1412); fm.userData.grain = 1.8;
       const body = mk(sph(1, 8), fm); body.scale.set(0.05, 0.05, 0.085); g.add(body); const belly = mk(sph(1, 6), bl, 0, -0.012, 0.01); belly.scale.set(0.04, 0.035, 0.07); g.add(belly);
       const head = mk(sph(1, 8), fm, 0, 0.025, 0.1); head.scale.set(0.035, 0.034, 0.042); g.add(head); for (const sd of [-1, 1]) { g.add(mk(sph(0.007, 5), dk, sd * 0.024, 0.035, 0.115)); const e = mk(cone(0.012, 0.03, 4), fm, sd * 0.02, 0.06, 0.09); g.add(e); g.add(mk(box(0.012, 0.03, 0.02), fm, sd * 0.035, -0.04, 0.05)); g.add(mk(box(0.014, 0.03, 0.03), fm, sd * 0.038, -0.04, -0.05)); }
@@ -87,7 +88,7 @@ const Critters = {
   update(dt) {
     const t = G.time;
     for (const q of [...this.map.values()]) {
-      q.a = clamp(q.a + (q.gone ? -dt * 1.6 : dt * 0.9), 0, 1); if (q.gone && q.a <= 0) { this.drop(q); continue; }
+      const den = q.m === 4 && q.k === 'rockcrab'; q.a = clamp(q.a + (q.gone ? -dt * 1.6 : den ? -dt * 4 : dt * (q.k === 'rockcrab' ? 3 : 0.9)), 0, 1); if (q.gone && q.a <= 0) { this.drop(q); continue; } q.g.visible = q.a > 0.01;
       if (q.catch) { const e = Net.chars.get(q.catch); if (e) { q.tx = e.c.pos.x; q.tz = e.c.pos.z; q.ty = (e.c.groundY || 0) + 1.0; } }
       const ox = q.x, oz = q.z, k = Math.min(1, dt * (q.k === 'squirrel' ? 12 : q.catch ? 9 : 5)); q.x += (q.tx - q.x) * k; q.z += (q.tz - q.z) * k; q.y += (q.ty - q.y) * k;
       const vx = q.x - ox, vz = q.z - oz, sp = Math.hypot(vx, vz) / Math.max(dt, 1e-3); if (sp > 0.15) { const w = Math.atan2(vx, vz); let d = w - q.yaw; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; q.yaw += d * Math.min(1, dt * 8); }
@@ -95,6 +96,7 @@ const Critters = {
       if (q.k === 'butterfly') { const f = Math.sin(t * 19 + q.ph); py += Math.sin(t * 3.1 + q.ph) * 0.12 + f * 0.02; px += Math.sin(t * 1.7 + q.ph * 2) * 0.18; pz += Math.cos(t * 1.3 + q.ph) * 0.18; q.wings[0].rotation.z = 0.25 + f * 0.95; q.wings[1].rotation.z = -(0.25 + f * 0.95); g.rotation.set(0.25, q.yaw + Math.sin(t * 2 + q.ph) * 0.5, 0, 'YXZ'); }
       else if (q.k === 'dragonfly') { py += Math.sin(t * 5 + q.ph) * 0.03; const f = Math.sin(t * 70 + q.ph) * 0.35; q.wings.forEach((w, i) => { w.rotation.z = (i < 2 ? 1 : -1) * f * (i % 2 ? 1 : -1); }); g.rotation.set(0, q.yaw, 0); }
       else if (q.k === 'firefly') { px += Math.sin(t * 0.9 + q.ph) * 0.25; pz += Math.cos(t * 0.7 + q.ph * 1.3) * 0.25; py += Math.sin(t * 1.1 + q.ph * 2) * 0.15; const bl = Math.pow(Math.max(0, Math.sin(t * (1.1 + (q.id % 5) * 0.13) + q.ph)), 3); q.glow.userData.maxA = 0.15 + 0.85 * bl; q.core.userData.maxA = 0.3 + 0.7 * bl; }
+      else if (q.k === 'rockcrab') { g.rotation.set(0, q.yaw, 0); const mv = Math.min(1, sp / 0.5); if (q.crab) { q.crab.legs.forEach((l, i) => { l.rotation.x = Math.sin(t * (10 + 14 * mv) + i * 1.9 + q.ph) * 0.35 * mv; }); q.crab.claws.forEach((cl, i) => { cl.rotation.y = Math.sin(t * 1.3 + q.ph + i * 2) * 0.25; }); } py += Math.abs(Math.sin(t * 12 + q.ph)) * 0.012 * mv; }
       else { const up = q.m === 1 || q.m === 3, down = q.m === 2; if (q.m === 0) { g.rotation.set(0, q.yaw, 0); py += Math.abs(Math.sin(t * 16 + q.ph)) * 0.04 * Math.min(1, sp); } else g.rotation.set(down ? Math.PI / 2 : -Math.PI / 2, q.ph, 0, 'YXZ');   // on the trunk: nose up, or nose down on the way back
         if (q.tail) q.tail.rotation.x = (q.m === 0 ? -0.5 : 0.2) + Math.sin(t * 9 + q.ph) * 0.18; }
       g.position.set(px, py, pz); for (const m of q.mats) m.opacity = q.a * (m.userData.maxA === undefined ? 1 : m.userData.maxA);

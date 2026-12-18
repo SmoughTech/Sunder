@@ -177,7 +177,7 @@ function start(opts = {}) {
   function addRock(r) { r.y = S.terrainH(r.x, r.z); r.ore = S.oreRock(r); r.ob = 'rock'; r.hp = r.hp != null ? r.hp : Math.round(r.s * 6) + 2; W.rocks.set(r.id, r); gridAdd(r); if (CHI) CHI.put(r, 'r'); }
   function treeOut(t) { return { id: t.id, x: t.x, z: t.z, type: t.type, h: t.h, r: t.r, st: t.st, fd: r2(t.fallDir), ang: r2(t.ang), br: t.br, logs: t.logs }; }
   function rockOut(r) { return { id: r.id, x: r.x, z: r.z, s: r.s, rot: r.rot, hp: r.hp, ore: r.ore || '' }; }
-  function itemOut(i) { const o = { wood: i.wood, id: i.id, type: i.type, x: r2(i.x), y: r2(i.y), z: r2(i.z), ry: r2(i.ry), rest: i.rest ? 1 : 0 }; if (i.st) o.st = i.st; if (i.ex) { o.ex = 1; if (i.ex.inv) o.full = i.ex.inv.length; if (i.ex.en) { o.enn = S.enchName(i.type, i.ex.en); o.ent = i.ex.en.t; } } if (i.type === 'bag') { o.owner = i.ownerName || ''; o.dl = r2(Math.max(0, (i.life || BAG_LIFE) - (W.clock - (i.born || 0)))); o.dt = i.life || BAG_LIFE; o.inv = i.inv || []; if (i.owner && !i.ownerFlagged) o.crime = 1; if (i.chest) { o.chest = 1; o.label = i.label; } if (i.purse) o.purse = 1; if (i.label) o.label = i.label; if (i.barrel) o.barrel = 1; if (i.cart) o.cart = 1; if (i.remains) o.remains = 1; if (i.wreck) o.wreck = i.wreck; } return o; }
+  function itemOut(i) { const o = { wood: i.wood, id: i.id, type: i.type, x: r2(i.x), y: r2(i.y), z: r2(i.z), ry: r2(i.ry), rest: i.rest ? 1 : 0 }; if (i.st) o.st = i.st; if (i.ex) { o.ex = 1; if (i.ex.inv) o.full = i.ex.inv.length; if (i.ex.en) { o.enn = S.enchName(i.type, i.ex.en); o.ent = i.ex.en.t; } } if (i.type === 'bag') { o.owner = i.ownerName || ''; o.dl = r2(Math.max(0, (i.life || BAG_LIFE) - (W.clock - (i.born || 0)))); o.dt = i.life || BAG_LIFE; o.inv = i.inv || []; if (i.owner && !i.ownerFlagged) o.crime = 1; if (i.chest) { o.chest = 1; o.label = i.label; } if (i.purse) o.purse = 1; if (i.label) o.label = i.label; if (i.barrel) o.barrel = 1; if (i.cart) o.cart = 1; if (i.trap) o.trap = 1; if (i.remains) o.remains = 1; if (i.wreck) o.wreck = i.wreck; } return o; }
   let saving = false;
   /* how each of the big lists is written to the save */
   const SV = {
@@ -732,7 +732,8 @@ function start(opts = {}) {
       if (at.kin) { const tf = Math.hypot(at.x - c.x, at.z - c.z) / speed; tx += at.vx * tf * 0.85; tz += at.vz * tf * 0.85; ty = at.y + H * 0.5; } }   /* a bird on the wing: the archer leads it most of the way */
     else if (type === 'arrow' || type === 'bolt' || type === 'ball') { // aim assist: snap to the body of whatever is under the cursor, animals especially
       let best = null, bd = 1e9; for (const t of W.chars.values()) { if (t === c || !t.alive || t.id === c.mount) continue; const d = Math.hypot(t.x - tx, t.z - tz), lim = t.sp ? 1.6 + (SPECIES[t.sp].r || 0) : 0.9; if (d < lim && d < bd) { bd = d; best = t; } }
-      if (best) { tx = best.x; tz = best.z; ty = best.y + (best.sp ? Math.max(0.25, SPECIES[best.sp].h * 0.55) : 1.25); } }
+      if (best) { tx = best.x; tz = best.z; ty = best.y + (best.sp ? Math.max(0.25, SPECIES[best.sp].h * 0.55) : 1.25); }
+      else if (critters.size) { let cb = null, cd = 2.2; for (const q of critters.values()) if (CRIT[q.k].reef && q.m !== 4) { const d = Math.hypot(q.x - tx, q.z - tz); if (d < cd) { cd = d; cb = q; } } if (cb) { tx = cb.x; tz = cb.z; ty = cb.y + 0.05; } } }   /* a crab on the sea bed near the cursor: shoot down through the water at it */
     const g = (type === 'arrow' || type === 'bolt' || (type === 'boulder' && c.kind === 'player')) ? 9.8 : type === 'ball' ? 2.5 : 0; const dir = ballistic(o, { x: tx, y: ty, z: tz }, speed, g);
     if (spread) { const a = (Math.random() * 2 - 1) * spread, e = (Math.random() * 2 - 1) * spread * 0.6, ca = Math.cos(a), sa = Math.sin(a); const nx = dir.x * ca + dir.z * sa, nz = -dir.x * sa + dir.z * ca; dir.x = nx; dir.z = nz; dir.y += e; const l = Math.hypot(dir.x, dir.y, dir.z); dir.x /= l; dir.y /= l; dir.z /= l; }
     const p = { id: newId(), type, owner: c, x: o.x, y: o.y, z: o.z, vx: dir.x * speed, vy: dir.y * speed, vz: dir.z * speed, g, dmg, life: 4, ox: o.x, oz: o.z };
@@ -927,7 +928,7 @@ function start(opts = {}) {
      Carts and shrines stand where the shared road plan put them, so the server knows them. Beached hulls are scenery only the
      client draws, so a client asks to salvage one where it stands and the server checks the place is a beach and has not been
      picked over lately. Nothing here is saved: after a restart everything can be searched again. */
-  const Salv = { bag: new Map(), next: new Map(), barrels: null, T: { cart: 2700, barrel: 1200, wreck: 2700, shrine: 300 } };
+  const Salv = { traps: new Map(), bag: new Map(), next: new Map(), barrels: null, T: { cart: 2700, barrel: 1200, wreck: 2700, shrine: 300 } };
   const pickN = (L, n) => { const P = L.slice(), o = []; while (o.length < n && P.length) o.push(P.splice(Math.floor(Math.random() * P.length), 1)[0]); return o; };
   function salvInv(kind) {
     if (kind === 'cart') return [{ id: 'silver_coin', n: randi(3, 10) }].concat(pickN([['branch', 2, 4], ['stone', 2, 4], ['fiber', 3, 6], ['plank', 1, 2], ['bread', 1, 2], ['carrot', 1, 3], ['flint', 1, 2], ['torch', 1, 1], ['bandage', 1, 1]], 2 + (Math.random() < 0.4 ? 1 : 0)).map(([id, a, b]) => ({ id, n: randi(a, b) })));
@@ -937,6 +938,10 @@ function start(opts = {}) {
   function landBag(x, z, inv, label, kind, life) { const b = spawnItem('bag', x, 0, z, 0, 0, 0, null, true); b.inv = inv; b.label = label; b.owner = ''; b.ownerName = ''; b.life = life; b[kind] = 1; W.events = W.events.filter(e => !(e.k === 'item' && e.i.id === b.id)); ev({ k: 'item', i: itemOut(b) }); return b; }
   function roadProps(kind) { const o = []; try { for (const r of S.trails.routes()) for (const p of r.props || []) if (p.kind === kind) o.push(p); } catch (e) { } return o; }
   function stepSalvage() {
+    /* crab traps: a float over a reef. While the pot is still in it, a crab wanders in every few minutes, four at most */
+    for (const it of W.items.values()) if (it.trap && !Salv.traps.has(it.id)) Salv.traps.set(it.id, { next: W.clock + rand(200, 380) });
+    for (const [id, tr] of Salv.traps) { const b = W.items.get(id); if (!b || !b.inv) { Salv.traps.delete(id); continue; } if (W.clock < tr.next) continue; tr.next = W.clock + rand(200, 380);
+      if (!b.inv.some(q => q && q.id === 'crab_trap')) continue; const cr = b.inv.find(q => q && q.id === 'crab_meat'); if (cr && cr.n >= 4) continue; if (cr) cr.n++; else b.inv.push({ id: 'crab_meat', n: 1 }); ev({ k: 'item', i: itemOut(b) }); }
     const pl = [...W.chars.values()].filter(c => c.kind === 'player' && c.alive && !c.dun); if (!pl.length) return;
     const near = (x, z, r) => pl.some(c => Math.abs(c.x - x) < r && Math.abs(c.z - z) < r);
     const fill = (key, x, z, kind, label) => { const id = Salv.bag.get(key); if (id && W.items.has(id)) return; if (id) { Salv.bag.delete(key); Salv.next.set(key, W.clock + Salv.T[kind]); return; }   // it was emptied (or timed out) since the last look: start the wait
@@ -948,6 +953,11 @@ function start(opts = {}) {
   /* F at a beached hull (the client says where it stands) or at a roadside shrine */
   function salvageOp(c, m) {
     if (!c || !c.alive || c.mount || c.dun) return;
+    if (m.k === 'trap') { if (invCount(c, 'crab_trap') < 1) return; if (!c.swim || S.waterDepth(c.x, c.z) < 1.5) return c.msg('Swim out over a reef to set a crab trap.', 'info', 'trap');
+      if (!reefBanks(c.x, c.z, 7).length) return c.msg('No crabs here. They live among the weedy stones on the sea bed: set the trap over a reef.', 'info', 'trap');
+      for (const id of Salv.traps.keys()) { const b = W.items.get(id); if (b && Math.hypot(b.x - c.x, b.z - c.z) < 6) return c.msg('There is already a trap on this reef.', 'info', 'trap'); }
+      invTake(c, 'crab_trap', 1); c.youDirty = true; const b = seaBag(c.x + Math.sin(c.yaw) * 0.8, c.z + Math.cos(c.yaw) * 0.8, [{ id: 'crab_trap', n: 1 }], 'Crab trap', 'trap'); b.life = 6 * 3600; Salv.traps.set(b.id, { next: W.clock + rand(200, 380) });
+      ev({ k: 'splash', x: r2(b.x), z: r2(b.z) }); return c.msg('The trap sinks to the reef and its float bobs up. Come back in a few minutes and loot the float. It holds four crabs at most.', 'good', 'trap'); }
     if (m.k === 'shrine') { const p = roadProps('shrine').find(q => Math.hypot(q.x - c.x, q.z - c.z) < 3.2); if (!p) return; const key = 's' + c.id + ':' + Math.round(p.x) + ',' + Math.round(p.z);
       if ((Salv.next.get(key) || 0) > W.clock && (c.fx || []).some(f => f.id === 'shrine')) return c.msg('The shrine\'s blessing is still on you.', 'info', 'shrine');
       Salv.next.set(key, W.clock + Salv.T.shrine); addFx(c, 'shrine', 300, { sta: 0.15, mana: 0.15, res: 0.04 }); ev({ k: 'abil', id: c.id, a: 'sk', fx: 'buff', x: r2(c.x), z: r2(c.z), r: 1, s: 'sanctuary' });
@@ -5343,16 +5353,39 @@ function start(opts = {}) {
     critters.set(q.id, q); return q;
   }
   const treeTop = t => t.h * (t.type === 'pine' ? 0.34 : 0.58);   // where the trunk goes into the leaves
+  /* the reefs: banks of weedy stones on the sea bed, in the same places the client draws them (one may stand in each 9 m cell). Rock crabs live on those deep enough that you must swim. */
+  const seaEase = (a, b, x) => { const f = clamp((x - a) / (b - a), 0, 1); return f * f * (3 - 2 * f); };
+  function seaSalt(x, z) {   /* how far out into the open sea a spot lies, 0 to 1, by the same rule the client paints the sea with */
+    const T = S.terrain(); if (z < 415 || !T) return 0;
+    if (z < 520) { const k = Math.min(seaEase(70, 170, Math.abs(x - S.TC.x)), seaEase(70, 170, Math.abs(x - 385))); return seaEase(-2, 15, z - (488 - k * (44 * seaEase(0.42, 0.78, S.noise(x / 130, 7.7, T.seed + 71)) + 16 * S.noise(x / 41, 3.3, T.seed + 72)))); }
+    for (const m of T.masses || []) if (x > m.x0 && x < m.x1 && z > m.z0 && z < m.z1) { const q = S.massQ(m, x, z); if (q < 0.89) return seaEase(0.67, 0.89, q); } return 1;
+  }
+  const reefCell = new Map(), reefDead = new Map();   /* a bank that has lost a crab is one short for five minutes */
+  function reefBanks(x, z, r) {
+    const T = S.terrain(); if (!T) return []; const seed = T.seed, C = 9, out = [];
+    for (let i = Math.floor((x - r) / C); i <= Math.floor((x + r) / C); i++) for (let j = Math.floor((z - r) / C); j <= Math.floor((z + r) / C); j++) {
+      const k = i + ',' + j; let b = reefCell.get(k);
+      if (b === undefined) { b = null; const R = S.rng((Math.imul(i, 31337) ^ Math.imul(j, 95713) ^ seed) >>> 0), X = (i + 0.13 + R() * 0.74) * C, Z = (j + 0.13 + R() * 0.74) * C;
+        if (Z >= 443 && S.inWorld(X, Z, 2) && seaSalt(X, Z) >= 0.48) { const depth = S.waterDepth(X, Z), lush = S.noise(X / 29, Z / 29, seed + 326), bank = S.noise(X / 52, Z / 52, seed + 121);
+          if (depth >= 1.7 && depth <= 9 && bank >= 0.49 && bank * 0.68 + lush * 0.32 >= 0.53 + 0.015 * Math.max(0, depth - 7)) b = { x: X, z: Z, k, n: 1 + ((Math.imul(i, 7349) ^ Math.imul(j, 2671)) >>> 0) % 3 }; }
+        if (reefCell.size > 20000) reefCell.clear(); reefCell.set(k, b); }
+      if (b && Math.hypot(b.x - x, b.z - z) <= r) out.push(b); }
+    return out;
+  }
   function critGone(q, dead, by) {
     critters.delete(q.id); ev({ k: 'crgone', id: q.id, dead: dead ? 1 : 0 });
+    if (dead && q.k === 'rockcrab') { const L = reefDead.get(q.bank) || []; L.push(W.clock); reefDead.set(q.bank, L); const it = spawnItem('crab_meat', q.x, 0, q.z, 0, 0, 0, null, false); it.y = Math.max(it.y, S.WL); it.vy = 0.5; if (by && by.msg) by.msg('You killed a rock crab. It floats up.', 'info', 'crit'); }
     if (dead && q.k === 'squirrel') { const it = spawnItem('game_meat', q.x, 0.2, q.z, rand(-1, 1), 1.5, rand(-1, 1)); if (by && by.msg) by.msg('You killed a squirrel.', 'info', 'crit'); }
   }
   function critHit(q, by, dmg) { q.hp -= dmg; if (q.hp <= 0) critGone(q, true, by); else { q.flee = 3; } }
   function critStrike(a, reach, fx, fz, cosLim) {
     for (const q of [...critters.values()]) { if (Math.abs(q.x - a.x) > reach + 1 || Math.abs(q.z - a.z) > reach + 1) continue; const dx = q.x - a.x, dz = q.z - a.z, d = Math.hypot(dx, dz);
-      if (d > reach + 0.4 || (d > 0.3 && (dx * fx + dz * fz) / d < cosLim) || q.y - a.y > 2.4 || a.y - q.y > 1.2) continue; critHit(q, a, a.w.dmg * (a.c.power || 1)); }
+      if (q.m === 4 || d > reach + 0.4 || (d > 0.3 && (dx * fx + dz * fz) / d < cosLim) || q.y - a.y > 2.4 || a.y - q.y > 1.2) continue; critHit(q, a, a.w.dmg * (a.c.power || 1)); }
   }
-  function critShot(p) { for (const q of [...critters.values()]) if (Math.hypot(q.x - p.x, q.z - p.z) < 0.4 && Math.abs(q.y - p.y) < 0.5) { critHit(q, p.owner && W.chars.get(p.owner.id || p.owner), p.dmg || 10); return true; } return false; }
+  function critShot(p) {
+    if (p.y <= S.WL + 0.3 && p.vy < -0.05) for (const q of [...critters.values()]) { if (!CRIT[q.k].reef || q.m === 4 || S.WL - q.y > 3.2) continue; const t = clamp((q.y - p.y) / p.vy, 0, 0.18), ax = p.x + p.vx * t, az = p.z + p.vz * t;   /* an arrow carries on a little way down through the water */
+      if (Math.hypot(q.x - ax, q.z - az) < 0.5) { ev({ k: 'splash', x: r2(q.x), z: r2(q.z) }); critHit(q, p.owner && W.chars.get(p.owner.id || p.owner), p.dmg || 10); return true; } }
+    for (const q of [...critters.values()]) if (Math.hypot(q.x - p.x, q.z - p.z) < 0.4 && Math.abs(q.y - p.y) < 0.5) { critHit(q, p.owner && W.chars.get(p.owner.id || p.owner), p.dmg || 10); return true; } return false; }
   /* fireflies near a jar-carrier can be caught: the nearest one, and its neighbours, go into the jar */
   function critCatch(c, q) {
     if (invCount(c, 'jar') < 1) return c.msg('You need a glass jar to catch fireflies. Smelt sand into one at a furnace.', 'info', 'crit');
@@ -5364,7 +5397,9 @@ function start(opts = {}) {
     const pl = []; for (const c of W.chars.values()) if (c.kind === 'player' && c.alive && c.x <= S.DUN.x) pl.push(c);
     const night = isNight(), sn = season(), rainy = wet(), h = W.time, day = h > 6.5 && h < 19;
     if (tickN % 20 === 3) for (const c of pl) { if (critters.size > 300) break;
-      for (const kind of CRIT_K) { const D = CRIT[kind]; if ((D.day && (!day || rainy || sn === 3)) || (D.night && (!night || rainy || sn === 3))) continue; if (critNear(c.x, c.z, 30, kind) >= D.cap || Math.random() > 0.35) continue;
+      for (const kind of CRIT_K) { const D = CRIT[kind];
+        if (D.reef) { if (c.z > 400) for (const b of reefBanks(c.x, c.z, 30)) { let n = 0; for (const q of critters.values()) if (q.bank === b.k) n++; const RD = reefDead.get(b.k); if (RD) { while (RD.length && W.clock - RD[0] > 300) RD.shift(); if (!RD.length) reefDead.delete(b.k); else n += RD.length; } if (n >= b.n || pl.some(p => Math.hypot(p.x - b.x, p.z - b.z) < 9)) continue; const q = critSpawn(kind, b.x + rand(-0.4, 0.4), b.z + rand(-0.4, 0.4)); q.bank = b.k; q.hx = b.x; q.hz = b.z; q.life = rand(240, 480); q.m = 4; q.hide = rand(1, 5); q.y = S.terrainH(q.x, q.z) + 0.04; } continue; }
+        if ((D.day && (!day || rainy || sn === 3)) || (D.night && (!night || rainy || sn === 3))) continue; if (critNear(c.x, c.z, 30, kind) >= D.cap || Math.random() > 0.35) continue;
         const a = rand(0, 6.28), d = rand(9, 22), x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d; if (!S.inWorld(x, z, 4) || S.settlementAt(x, z, 2)) continue; const B = S.BIOMES[S.biomeAt(x, z)], wd = S.waterDepth(x, z);
         if (D.tree) { let best = null; near(x, z, 8, o => { if (o.ob === 'tree' && W.trees.has(o.id) && o.st === 'stand' && o.h > 5 && (!best || Math.random() < 0.4)) best = o; }); if (best && ![...critters.values()].some(q => q.tree === best.id)) critSpawn(kind, best.x, best.z, best); continue; }
         if (D.water) { let ok = wd > 0.05 && wd < 2.5; if (!ok) for (let k = 0; k < 6 && !ok; k++) { const b = k / 6 * 6.28; if (S.waterDepth(x + Math.cos(b) * 5, z + Math.sin(b) * 5) > 0.1) ok = true; } if (!ok) continue; }
@@ -5385,6 +5420,15 @@ function start(opts = {}) {
           else { q.u += Math.sign(du) * st; q.a += dt * 0.9 * Math.sign(du); q.m = du > 0 ? 1 : 2; } }
         q.x = t.x + Math.cos(q.a) * (t.r + 0.07); q.z = t.z + Math.sin(q.a) * (t.r + 0.07); q.y = g + q.u * top; if (q.wait > 0 && !q.run) q.m = q.u > 0.02 ? 3 : 0;
         continue;
+      }
+      if (D.reef) {   // a rock crab: potters about its bank of stones; bolts for the stones and stays in them while anyone is close
+        const hurt = q.flee > 0; if (hurt) q.flee -= dt;
+        if ((tickN + q.id) % 4 === 0) { q.thr = false; for (const c of charsNear(q.x, q.z, 5)) if (c.alive && !isSea(c) && Math.hypot(c.x - q.x, c.z - q.z) < (isBoat(c) ? 3.2 : 4.2) && (isBoat(c) || c.swim || c.y < S.WL + 0.3)) { q.thr = true; break; } }
+        if (hurt || q.thr) q.hide = Math.max(q.hide || 0, rand(7, 13));
+        if (q.hide > 0) { const dx = q.hx - q.x, dz = q.hz - q.z, d = Math.hypot(dx, dz); if (d > 0.25) { const st = Math.min(d, D.spd * 4.5 * dt); q.x += dx / d * st; q.z += dz / d * st; q.m = 0; } else { q.m = 4; if (!(hurt || q.thr)) q.hide -= dt; } }
+        else { q.m = 0; q.t -= dt; if (q.t <= 0) { q.t = rand(2, 6); const a = rand(0, 6.28), d = rand(0.8, 2.8), tx = q.hx + Math.cos(a) * d, tz = q.hz + Math.sin(a) * d; if (S.waterDepth(tx, tz) >= 1.5) { q.tx = tx; q.tz = tz; } if (Math.random() < 0.3) q.hold = rand(1, 3); }
+          if (q.hold > 0) q.hold -= dt; else { const dx = q.tx - q.x, dz = q.tz - q.z, d = Math.hypot(dx, dz); if (d > 0.05) { const st = Math.min(d, D.spd * dt); q.x += dx / d * st; q.z += dz / d * st; } } }
+        q.y = S.terrainH(q.x, q.z) + 0.04; continue;
       }
       // flyers drift from spot to spot round where they turned up; a hit or someone rushing in sends them off
       q.t -= dt; if (q.t <= 0) { q.t = q.k === 'dragonfly' ? rand(0.5, 1.8) : rand(1.5, 4); const a = rand(0, 6.28), d = rand(0.5, D.roam); q.tx = q.hx + Math.cos(a) * d; q.tz = q.hz + Math.sin(a) * d; q.ty = rand(D.y[0], D.y[1]); if (q.k === 'dragonfly' && Math.random() < 0.4) q.hold = rand(0.4, 1.2); }
@@ -5574,7 +5618,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); running = false; clearTimeout(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { try { gcObs && gcObs.disconnect(); loopMon && loopMon.disable(); } catch (e) { } running = false; clearTimeout(loop); for (const cl of clients) { try { stashProfile(cl); if (cl.joined && !cl.match) saveCompanions(cl.name); } catch (e) { } } save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { tick, FORTS, stepGulls, GullAI, Salv, stepSalvage, salvageOp, roadProps, craft, lookChanged, packOn, quiverFix, invAdd, fireOp, sever, startRoll, startRoll, fortOp, stepFortAddons, shopOp, useAction: typeof useAction === 'function' ? useAction : null, takeItem, knockDown, townPopulate, stepPeddler, hwTrade, vendorOp, vendorOut, makeMine, mineEnter, usePortal, dungeons, portals, dunFree, petOp, petOf, petOut, animalUse, hostileTo, tryClimb, grabLog, dropCarry, dropAction, logWoods, spawnPlayer, deathTotem, mobaBarrel, towerRuin, laneOp, mobaBots, shopOp, mobaGain, mobaSpend, mobaWave, useAbility, damageTower, die, command, mobaJoin, mobaLeave, mobaEnd, match: () => Match, storeOp, plotUse, hwPickJob, hwFind, hwMembers, hwInv, hurt, stepWildlife, sleepIn, wake, shipFurniture, wallCross, hostileTo, TOWN, castSkill, stepWardens, hwRaidStep, findPath, losClear, navBuild, NAV, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
+  return { stop, port, world: W, save, _debug: { tick, FORTS, reefBanks, critters, stepCritters, stepGulls, GullAI, Salv, stepSalvage, salvageOp, roadProps, craft, lookChanged, packOn, quiverFix, invAdd, fireOp, sever, startRoll, startRoll, fortOp, stepFortAddons, shopOp, useAction: typeof useAction === 'function' ? useAction : null, takeItem, knockDown, townPopulate, stepPeddler, hwTrade, vendorOp, vendorOut, makeMine, mineEnter, usePortal, dungeons, portals, dunFree, petOp, petOf, petOut, animalUse, hostileTo, tryClimb, grabLog, dropCarry, dropAction, logWoods, spawnPlayer, deathTotem, mobaBarrel, towerRuin, laneOp, mobaBots, shopOp, mobaGain, mobaSpend, mobaWave, useAbility, damageTower, die, command, mobaJoin, mobaLeave, mobaEnd, match: () => Match, storeOp, plotUse, hwPickJob, hwFind, hwMembers, hwInv, hurt, stepWildlife, sleepIn, wake, shipFurniture, wallCross, hostileTo, TOWN, castSkill, stepWardens, hwRaidStep, findPath, losClear, navBuild, NAV, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 
 module.exports = { start, VERSION };

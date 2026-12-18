@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 107;
+  const PROTOCOL = 108;
   const INV_SIZE = 24;
   /* packs: worn in the pack slot, each adds places to your inventory */
   const PACKS = { satchel: 8, backpack: 16, explorer_pack: 24 };
@@ -396,7 +396,8 @@
     butterfly: { name: 'Butterfly', hp: 1, spd: 1.0, roam: 5, y: [0.5, 1.7], cap: 5, group: [1, 3], day: 1 },
     dragonfly: { name: 'Dragonfly', hp: 1, spd: 3.4, roam: 8, y: [0.4, 1.3], cap: 3, group: [1, 2], day: 1, water: 1 },
     firefly: { name: 'Firefly', hp: 1, spd: 0.4, roam: 3, y: [0.4, 1.9], cap: 12, group: [4, 7], night: 1 },
-    squirrel: { name: 'Squirrel', hp: 4, spd: 3.2, cap: 3, group: [1, 1], day: 1, tree: 1 }
+    squirrel: { name: 'Squirrel', hp: 4, spd: 3.2, cap: 3, group: [1, 1], day: 1, tree: 1 },
+    rockcrab: { name: 'Rock Crab', hp: 3, spd: 0.55, cap: 9, group: [1, 3], reef: 1 }
   };
   const CRITTER_K = Object.keys(CRITTERS);
   /* ---------- seasons and weather ---------- */
@@ -554,7 +555,7 @@
     minotaur_horn: { name: 'Minotaur Horn', stack: 5, kind: 'res', trophy: true }, giant_tooth: { name: "Giant's Tooth", stack: 5, kind: 'res', trophy: true },
     eye_lens: { name: 'Giant Eye Lens', stack: 5, kind: 'res', trophy: true }, centaur_hoof: { name: 'Centaur Hoof', stack: 5, kind: 'res', trophy: true }, knight_sigil: { name: "Black Knight's Sigil", stack: 5, kind: 'res', trophy: true },
     iron_axe: { name: 'Iron Axe', slot: 'main', stack: 1, kind: 'tool' }, iron_pick: { name: 'Iron Pickaxe', slot: 'main', stack: 1, kind: 'tool' },
-    carcass_rabbit: { name: 'Rabbit Carcass', stack: 5, kind: 'res' }, carcass_chicken: { name: 'Chicken Carcass', stack: 5, kind: 'res' }, carcass_gull: { name: 'Seagull Carcass', stack: 5, kind: 'res' },
+    carcass_rabbit: { name: 'Rabbit Carcass', stack: 5, kind: 'res' }, carcass_chicken: { name: 'Chicken Carcass', stack: 5, kind: 'res' }, carcass_gull: { name: 'Seagull Carcass', stack: 5, kind: 'res' }, crab_trap: { name: 'Crab Trap', stack: 5, kind: 'res' },
     carcass_deer: { name: 'Deer Carcass', stack: 1, kind: 'res', heavy: true }, carcass_lion: { name: 'Mountain Lion Carcass', stack: 1, kind: 'res', heavy: true }, carcass_horse: { name: 'Horse Carcass', stack: 1, kind: 'res', heavy: true },
     skinned_rabbit: { name: 'Skinned Rabbit', stack: 5, kind: 'food', food: 5, cook: 'cooked_rabbit', cookT: 20 }, cooked_rabbit: { name: 'Roast Rabbit', stack: 5, kind: 'food', food: 30, buff: { hp: 0.5, t: 180 } },
     plucked_chicken: { name: 'Plucked Chicken', stack: 5, kind: 'food', food: 5, cook: 'roast_chicken', cookT: 22 }, roast_chicken: { name: 'Roast Chicken', stack: 5, kind: 'food', food: 35, buff: { hp: 0.6, t: 180 } },
@@ -704,6 +705,7 @@
     { id: 'planks_to_sticks', name: 'Sticks ×4', icon: 'branch', needs: { plank: 1 }, outs: [['branch', 4]], station: 'mill', desc: 'Rip a plank down into four sticks at a sawmill.' },
     { id: 'plank', name: 'Planks ×4', needs: { log: 1 }, out: 4, station: 'saw', work: 8, desc: 'Lay a carried log on a sawhorse and saw it into four planks of its wood.' },
     { id: 'skin_rabbit', name: 'Skin a Rabbit', icon: 'skinned_rabbit', needs: { carcass_rabbit: 1 }, outs: [['skinned_rabbit', 1], ['rabbit_pelt', 1]], tool: 'knife', desc: 'Needs a knife. Gives meat and a pelt.' },
+    { id: 'crab_trap', name: 'Crab Trap', needs: { branch: 8, fiber: 6 }, desc: 'A wicker pot on a float. Swim out over a reef and press F to set it. Rock crabs wander in: come back and loot the float.' },
     { id: 'pluck_gull', name: 'Pluck a Seagull', icon: 'game_meat', needs: { carcass_gull: 1 }, outs: [['game_meat', 1], ['feather', 3]], tool: 'knife', desc: 'Needs a knife. Gives a little meat and feathers.' },
     { id: 'pluck_chicken', name: 'Pluck a Chicken', icon: 'plucked_chicken', needs: { carcass_chicken: 1 }, outs: [['plucked_chicken', 1], ['feather', 4]], tool: 'knife', desc: 'Needs a knife. Gives meat and feathers.' },
     { id: 'quiver', name: 'Quiver', needs: { deer_hide: 2, fiber: 6, branch: 1 }, station: 'table', desc: 'Worn in its own slot: four more places in your bags, for arrows and bolts only. Takes an enchantment rune for an archer\'s power.' },

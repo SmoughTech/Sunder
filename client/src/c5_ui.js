@@ -4,12 +4,15 @@ function spawnPickup() { } function onPlayerDeath() { } function fireProjectile(
 
 /* ================= SETTINGS, MENU, HOTBAR ================= */
 const Settings = {
-  d: { av: 3, water: 'full', gfx: 'high', master: 80, fx: 50, steps: 35, music: 2, amb: 8, scale: 100, res: '1600x900', dir: 'mouse', nums: 'mine' },
-  load() { try { const sv = JSON.parse(localStorage.getItem('sunder.settings') || '{}'); if (!(sv.av >= 3)) { delete sv.master; delete sv.fx; delete sv.music; delete sv.amb; delete sv.steps; sv.av = 3; } Object.assign(this.d, sv); } catch (e) { } this.apply(); this.applyRes(); this.save(); },
+  d: { av: 3, water: 'full', gfx: 'high', master: 80, fx: 50, steps: 35, music: 2, amb: 8, scale: 100, res: 'full', fres: 'native', dir: 'mouse', nums: 'mine' },
+  load() { try { const sv = JSON.parse(localStorage.getItem('sunder.settings') || '{}'); if (!(sv.av >= 3)) { delete sv.master; delete sv.fx; delete sv.music; delete sv.amb; delete sv.steps; sv.av = 3; } Object.assign(this.d, sv); } catch (e) { }
+    try { const q = new URLSearchParams(location.search); if (q.has('full')) { const r = /^\d+x\d+$/.test(q.get('res') || '') ? q.get('res') : 'native'; this.d.fres = r; this.d.res = q.get('full') === '1' ? 'full' : (r === 'native' ? '1600x900' : r); this.fromLauncher = true; } } catch (e) { }   /* the launcher's Fullscreen box and Resolution list decide how the game opens */
+    this.apply(); if (!this.fromLauncher) this.applyRes(); this.save(); },
   save() { try { localStorage.setItem('sunder.settings', JSON.stringify(this.d)); } catch (e) { } },
   apply() {
     SFX.vols.master = this.d.master / 100; SFX.vols.fx = this.d.fx / 100; SFX.vols.steps = this.d.steps / 100; SFX.vols.music = this.d.music / 100; SFX.vols.amb = this.d.amb / 100; SFX.applyVolumes();
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75) * this.d.scale / 100); renderer.setSize(innerWidth, innerHeight);
+    let pr = Math.min(window.devicePixelRatio || 1, 1.75); if (this.d.res === 'full' && /^\d+x\d+$/.test(this.d.fres || '')) pr = Math.min(pr, (+this.d.fres.split('x')[1]) / Math.max(1, innerHeight));   /* fullscreen at a chosen resolution: draw at that many lines and let the screen stretch it */
+    renderer.setPixelRatio(pr * this.d.scale / 100); renderer.setSize(innerWidth, innerHeight);
   },
   applyRes() { const sh = window.sunderShell; if (!sh || !sh.setResolution) return; if (this.d.res === 'full') sh.setResolution(0, 0, true); else { const [w, h] = this.d.res.split('x').map(Number); sh.setResolution(w, h, false); } }
 };
@@ -21,7 +24,7 @@ const Menu = {
       const el = $(id); el.value = D[key]; $(out).textContent = D[key] + (key === 'scale' ? '%' : '');
       el.oninput = () => { D[key] = +el.value; $(out).textContent = el.value + (key === 'scale' ? '%' : ''); Settings.apply(); Settings.save(); if (key === 'fx') SFX.click(); };
     }
-    $('sRes').value = D.res; $('sRes').onchange = () => { D.res = $('sRes').value; Settings.applyRes(); Settings.save(); };
+    { const have = new Set([...$('sRes').options].map(o => o.value)); if (!have.has(D.res)) $('sRes').add(new Option(D.res.replace('x', ' × '), D.res), 0); } $('sRes').value = D.res; $('sRes').onchange = () => { D.res = $('sRes').value; Settings.applyRes(); Settings.save(); };
     if (!window.sunderShell || !window.sunderShell.setResolution) { $('resRow').classList.add('hidden'); $('resNote').textContent = 'The game fills your browser window. Lower the render scale if it runs slowly.'; }
     else $('resNote').textContent = 'F11 also toggles fullscreen.';
     const dn = () => { $('dirNote').textContent = D.dir === 'keys' ? 'The movement key you hold when you click picks the swing: W overhead, S thrust, A left, D right. Arrow keys still work.' : 'Flick the mouse left, right, up or down before you click. Arrow keys also work.'; };
@@ -50,13 +53,13 @@ const Nums = {
   update(dt) { for (let i = this.list.length - 1; i >= 0; i--) { const o = this.list[i]; o.t += dt; if (o.t > 1.1) { o.el.remove(); this.list.splice(i, 1); continue; } o.p.y += dt * 1.4; o.p.x += o.vx * dt; this._v.copy(o.p); if (!this._v.project) continue; this._v.project(camera); if (this._v.z > 1) { o.el.style.display = 'none'; continue; } o.el.style.display = ''; o.el.style.transform = `translate(${((this._v.x + 1) / 2 * innerWidth).toFixed(0)}px, ${((1 - this._v.y) / 2 * innerHeight).toFixed(0)}px) translate(-50%, -50%)`; o.el.style.opacity = o.t < 0.7 ? 1 : 1 - (o.t - 0.7) / 0.4; } },
   hit(e, p) { const m = Settings.d.nums; if (m === 'off' || !(e.e > 0)) return; const mine = e.a === Net.myId, me0 = e.t === Net.myId; if (m === 'mine' && !mine && !me0) return; this.add(p, e.e, me0 ? '#ff6a5a' : mine ? '#ffd860' : '#e8e4da', e.e >= 40); }
 };
-/* party pings: middle-click in the world or click the map; your party sees a marker for 12 seconds */
+/* party pings: middle-click in the world or click the map; your party sees a marker for 3 seconds */
 const Pings = {
   list: [],
   send(x, z) { if ((this.at || 0) > performance.now()) return; this.at = performance.now() + 700; send({ t: 'ping', x: +x.toFixed(1), z: +z.toFixed(1) }); },
   add(m) { const g = new THREE.Group(); const col = m.from === Net.name ? 0xffd860 : 0x7ad0ff; const ring = mk(new THREE.RingGeometry(0.6, 0.85, 32), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; g.add(ring); const pil = mk(new THREE.CylinderGeometry(0.07, 0.07, 8, 6, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55, depthWrite: false })); pil.position.y = 4; g.add(pil);
-    g.position.set(m.x, GH(m.x, m.z) + 0.05, m.z); scene.add(g); this.list.push({ g, ring, m, t: 0 }); if (!SFX.play('ui_ping', null, { v: 0.45, jit: 0 })) SFX.tone({ f: 880, f2: 1320, dur: 0.18, v: 0.18, type: 'sine' }); const c = me(); if (m.from !== Net.name) feed(`${m.from} pinged a spot${c ? ` ${Math.round(Math.hypot(m.x - c.pos.x, m.z - c.pos.z))} m away` : ''}.`, 'info'); },
-  update(dt) { for (let i = this.list.length - 1; i >= 0; i--) { const p = this.list[i]; p.t += dt; const k = (p.t % 1); p.ring.scale.setScalar(1 + k * 0.8); p.ring.material.opacity = 0.9 * (1 - k); if (p.t > 12) { scene.remove(p.g); this.list.splice(i, 1); } } }
+    g.position.set(m.x, GH(m.x, m.z) + 0.05, m.z); scene.add(g); this.list.push({ g, ring, m, t: 0 }); SFX.tone({ f: 1174.7, f2: 1174.7, dur: 0.5, v: 0.13, type: 'sine', a: 0.004 }); SFX.tone({ f: 2349.3, f2: 2349.3, dur: 0.22, v: 0.03, type: 'sine', a: 0.004 }); setTimeout(() => { SFX.tone({ f: 1568, f2: 1568, dur: 0.75, v: 0.12, type: 'sine', a: 0.004 }); SFX.tone({ f: 3136, f2: 3136, dur: 0.3, v: 0.025, type: 'sine', a: 0.004 }); }, 110);   /* two soft bell notes, a fourth apart */ const c = me(); if (m.from !== Net.name) feed(`${m.from} pinged a spot${c ? ` ${Math.round(Math.hypot(m.x - c.pos.x, m.z - c.pos.z))} m away` : ''}.`, 'info'); },
+  update(dt) { for (let i = this.list.length - 1; i >= 0; i--) { const p = this.list[i]; p.t += dt; const k = (p.t % 1); p.ring.scale.setScalar(1 + k * 0.8); const fade = Math.min(1, (3 - p.t) / 0.6); p.ring.material.opacity = 0.9 * (1 - k) * fade; p.g.children[1].material.opacity = 0.55 * fade; if (p.t > 3) { scene.remove(p.g); this.list.splice(i, 1); } } }
 };
 /* a jeweler's trade window: their wares, your trophies, and your jewelry they will buy */
 const Shop = {
@@ -228,9 +231,9 @@ const Grave = {
     if (!g || !c) { el.classList.add('hidden'); if (this.pillar) this.pillar.visible = false; return; }
     const left = Math.max(0, g.dl - (performance.now() / 1000 - this.at)), tm = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
     const here = (c.pos.x > SH.DUN.x) === !!g.dun; el.classList.remove('hidden');
-    if (!here) { el.querySelector('.ga').style.transform = 'none'; el.querySelector('.ga').textContent = '✝'; el.querySelector('.gt').textContent = `Your belongings are ${g.dun ? 'in the arena' : 'back in the world'} · ${tm} left`; if (this.pillar) this.pillar.visible = false; return; }
+    if (!here) { el.querySelector('.ga').style.transform = 'none'; el.querySelector('.ga').textContent = '✝'; el.querySelector('.ga').dataset.m = 'x'; el.querySelector('.gt').textContent = `Your belongings are ${g.dun ? 'in the arena' : 'back in the world'} · ${tm} left`; if (this.pillar) this.pillar.visible = false; return; }
     const dx = g.x - c.pos.x, dz = g.z - c.pos.z, d = Math.hypot(dx, dz), cy = G.camYaw || 0, sn = Math.sin(cy), cs = Math.cos(cy), f = -(dx * sn + dz * cs), r = dx * cs - dz * sn;
-    const ga = el.querySelector('.ga'); ga.textContent = d < 3 ? '✝' : '▲'; ga.style.transform = d < 3 ? 'none' : `rotate(${Math.atan2(r, f)}rad)`;
+    const ga = el.querySelector('.ga'); { const mode = d < 3 ? 'x' : 'a'; if (ga.dataset.m !== mode) { ga.dataset.m = mode; if (mode === 'x') ga.textContent = '✝'; else ga.innerHTML = '<svg width="22" height="22" viewBox="0 0 22 22" style="display:block"><path d="M11 1 L19 11 H14 V21 H8 V11 H3 Z" fill="#ffd86a" stroke="#1a1408" stroke-width="1.4" stroke-linejoin="round"/></svg>'; } } ga.style.transform = d < 3 ? 'none' : `rotate(${Math.atan2(r, f)}rad)`;
     el.querySelector('.gt').textContent = d < 3 ? `Your belongings are here · ${tm} left` : `Your belongings · ${Math.round(d)} m · ${tm} left`;
     if (!this.pillar) { this.pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.4, 40, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0x9fd0ff, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide })); this.pillar.renderOrder = 3; scene.add(this.pillar); }
     this.pillar.visible = d > 4; this.pillar.position.set(g.x, GH(g.x, g.z) + 20, g.z); this.pillar.material.opacity = 0.1 + 0.06 * Math.sin(performance.now() / 400);

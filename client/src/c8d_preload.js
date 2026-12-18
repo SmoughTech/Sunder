@@ -75,8 +75,8 @@ const Preload = {
 }
 
 /* A soft, bright chord for holy magic: stacked sine voices with slow attacks and a little shimmer above. */
-function holyChime(pos) { const N = [523.25, 659.25, 783.99, 1046.5, 1318.5]; N.forEach((f, i) => setTimeout(() => SFX.tone({ f, f2: f * 1.004, dur: 2.1 - i * 0.18, v: 0.075 - i * 0.008, type: 'sine', pos, a: 0.28 }), i * 70)); setTimeout(() => SFX.tone({ f: 2093, f2: 2637, dur: 1.2, v: 0.03, type: 'sine', pos, a: 0.4 }), 300); if (SFX.noise) SFX.noise({ dur: 1.6, f: 5200, f2: 7800, q: 3, v: 0.035, type: 'bandpass', pos, a: 0.5 }); }
-{ const fx0 = Abil.fx; Abil.fx = function (e) { if (!e || !(e.s === 'sanctuary' || e.a === 'sanctuary')) return fx0.call(this, e); const keep = {}; for (const k of ['tone', 'noise', 'whoosh', 'zap', 'boom']) { keep[k] = SFX[k]; SFX[k] = () => true; } try { fx0.call(this, e); } finally { Object.assign(SFX, keep); } const t = Net.chars.get(e.id); holyChime(t ? t.c.pos.clone() : new V3(e.x || 0, 0, e.z || 0)); }; }
+function holyChime(pos) { const N = [392, 523.25, 659.25, 783.99]; N.forEach((f, i) => SFX.tone({ f, f2: f, dur: 2.6, v: 0.05 - i * 0.006, type: 'sine', pos, a: 0.45 + i * 0.08 })); setTimeout(() => SFX.tone({ f: 1046.5, f2: 1046.5, dur: 1.8, v: 0.022, type: 'sine', pos, a: 0.5 }), 350); }   /* a held major chord that swells in and dies away: no glide, no hiss */
+{ const fx0 = Abil.fx; Abil.fx = function (e) { if (!e || !(e.s === 'sanctuary' || e.a === 'sanctuary' || e.a === 'heal_circle')) return fx0.call(this, e); const keep = {}; for (const k of ['tone', 'noise', 'whoosh', 'zap', 'boom']) { keep[k] = SFX[k]; SFX[k] = () => true; } try { fx0.call(this, e); } finally { Object.assign(SFX, keep); } const t = Net.chars.get(e.id); holyChime(t ? t.c.pos.clone() : new V3(e.x || 0, 0, e.z || 0)); }; }
 
 /* ---- salvage: beached hulls and roadside shrines answer to F ---- */
 const Salvage = { done: new Map(),
@@ -118,12 +118,11 @@ const TitleCard = {
   Z: 500, done: false,
   start(force) {
     if (this.done || (!force && navigator.webdriver)) return; this.done = true;
-    const o = document.createElement('div'); o.id = 'kgCard'; o.style.cssText = 'position:fixed;inset:0;z-index:2147483600;background:#050403;display:flex;align-items:center;justify-content:center;opacity:1;transition:opacity .9s';
-    o.innerHTML = '<div id="kgText" style="text-align:center;opacity:0;transition:opacity 1.8s;transform:translateY(-9vh)"><div style="font:600 clamp(34px,5.2vw,84px)/1.1 Georgia,\'Palatino Linotype\',serif;letter-spacing:.2em;color:#e8c880;text-shadow:0 0 34px rgba(232,180,90,.35)">KINEMATIC GAMES</div><div style="margin-top:1.4vh;font:italic clamp(15px,1.7vw,26px) Georgia,serif;letter-spacing:.34em;color:#a8936a">presents</div></div><canvas id="kgRun" style="position:absolute;left:0;bottom:0;width:100%;height:38vh"></canvas>';
-    document.body.appendChild(o); this.o = o; requestAnimationFrame(() => { const t = document.getElementById('kgText'); if (t) t.style.opacity = '1'; });
+    let o = document.getElementById('kgCard'); if (!o) { if (!force) return; o = document.createElement('div'); o.id = 'kgCard'; o.style.cssText = 'position:fixed;inset:0;z-index:2147483600;background:#050403;display:flex;align-items:center;justify-content:center;opacity:1;transition:opacity .9s'; o.innerHTML = '<div id="kgText" style="text-align:center;transform:translateY(-9vh)"><div style="font:600 clamp(34px,5.2vw,84px)/1.1 Georgia,serif;letter-spacing:.2em;color:#e8c880">KINEMATIC GAMES</div><div style="margin-top:1.4vh;font:italic clamp(15px,1.7vw,26px) Georgia,serif;letter-spacing:.34em;color:#a8936a">presents</div></div><canvas id="kgRun" style="position:absolute;left:0;bottom:0;width:100%;height:38vh"></canvas>'; document.body.appendChild(o); }
+    this.o = o;
     this.t0 = performance.now(); this.last = this.t0; this.skip = () => this.end(); addEventListener('keydown', this.skip, true); o.addEventListener('pointerdown', this.skip);
     try { this.cast(); } catch (e) { console.warn('title card cast', e && e.message); this.chars = null; }
-    const loop = () => { if (!this.o) return; const now = performance.now(), dt = Math.min(0.05, (now - this.last) / 1000); this.last = now; const t = (now - this.t0) / 1000; try { this.frame(t, dt); } catch (e) { console.warn('title card', e && e.message); this.chars = null; } if (t > 8.4) return this.end(); requestAnimationFrame(loop); };
+    const loop = () => { if (!this.o) return; const now = performance.now(), dt = Math.min(0.05, (now - this.last) / 1000); this.last = now; const t = (now - this.t0) / 1000; try { this.frame(t, dt); } catch (e) { console.warn('title card', e && e.message); this.chars = null; } if (t > 6.6) return this.end(); requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
   },
   cast() {
@@ -131,7 +130,7 @@ const TitleCard = {
     this.cam = new THREE.PerspectiveCamera(17, w / h, 1, 60); this.span = 2.9 * (w / h) / 2 + 1.2;   /* how far off-centre the edge of the picture is, plus a margin */
     const mkc = (equip, app) => { const c = new Character(Object.assign({ scene: dollScene, preview: true, team: 'player', name: '', isPlayer: true, pos: new V3(-99, 0, this.Z), yaw: Math.PI / 2, equip }, app)); c.combatT = 1e9; c.snap(); return c; };
     const victim = mkc({ legs: 'trousers', feet: 'boots' }, { skin: SKINS[0], hair: HAIRS[0], hairStyle: 1, beard: false }), hunter = mkc({ head: 'helm_kettle', chest: 'chainmail', legs: 'pants_leather', feet: 'boots', main: 'sword' }, { skin: SKINS[1 % SKINS.length], hair: HAIRS[2 % HAIRS.length], hairStyle: 0, beard: true }); hunter.combatT = 5;
-    this.chars = [{ c: victim, armless: true, at: 2.4, v: 5.3 }, { c: hunter, at: 3.35, v: 5.3 }];
+    this.chars = [{ c: victim, armless: true, at: 1.1, v: 5.3 }, { c: hunter, at: 2.05, v: 5.3 }];   /* the card itself has been up since the page first drew, so the chase starts soon after the cast is ready */
     this.drops = []; this.dropGeo = new THREE.SphereGeometry(1, 6, 5); this.dropMat = new THREE.MeshBasicMaterial({ color: 0x9a0a08 }); this.size0 = dollRenderer.getSize(new THREE.Vector2());
     dollRenderer.setSize(w, h, false);
   },
@@ -143,7 +142,8 @@ const TitleCard = {
   frame(t, dt) {
     if (!this.chars) return; const Z = this.Z;
     for (const a of this.chars) { const c = a.c, x = -this.span + Math.max(0, t - a.at) * a.v, run = t > a.at && x < this.span + 1; c.pos.set(x, 0, Z + (a.armless ? 0 : 0.25)); c.vel.set(run ? a.v : 0, 0, 0); c.yaw = c.faceYaw = Math.PI / 2; c.aim.set(x + 6, 1.2, c.pos.z);
-      for (const n of JOINTS) c.prevJ[n].copy(c.joints[n]); c.pose(dt); if (c.cape) c.cape.update(dt); c.orient(); if (a.armless && run) this.bleed(c, dt); }
+      for (const n of JOINTS) c.prevJ[n].copy(c.joints[n]); c.pose(dt); if (c.cape) c.cape.update(dt); c.orient(); if (a.armless && run) this.bleed(c, dt);
+      if (run && Math.abs(x) < this.span) { a.ft = a.ft || [1, 1]; c.feet.forEach((ft, i) => { if (ft.t >= 1 && a.ft[i] < 1) { const pan = 1 - Math.min(1, Math.abs(x) / this.span) * 0.55; try { a.armless ? SFX.noise({ dur: 0.05, f: 300, f2: 140, q: 1, v: 0.11 * pan, type: 'lowpass' }) : (SFX.noise({ dur: 0.06, f: 220, f2: 110, q: 1, v: 0.14 * pan, type: 'lowpass' }), SFX.noise({ dur: 0.03, f: 2600, f2: 1800, q: 3, v: 0.022 * pan, type: 'bandpass' })); } catch (e) { } } a.ft[i] = ft.t; }); } }   /* a footfall for every step: bare and quick for the runner, heavier with a clink of mail for the swordsman */
     for (let i = this.drops.length - 1; i >= 0; i--) { const d = this.drops[i], m = d.m; d.life += dt; if (!d.land) { d.vy -= 9.8 * dt; m.position.x += d.vx * dt; m.position.y += d.vy * dt; m.position.z += d.vz * dt; if (m.position.y <= 0.012) { d.land = true; m.position.y = 0.012; const s = m.scale.x * (1.6 + Math.random() * 1.6); m.scale.set(s, 0.004, s); } } }
     this.cam.position.set(0, 1.25, Z + 9.6); this.cam.lookAt(0, 1.05, Z);
     const draw = () => dollRenderer.render(dollScene, this.cam), list = this.chars.filter(a => Math.abs(a.c.pos.x) < this.span + 1.5);
@@ -155,4 +155,37 @@ const TitleCard = {
     setTimeout(() => { try { if (this.chars) for (const a of this.chars) a.c.dispose(); for (const d of this.drops || []) dollScene.remove(d.m); if (this.size0) dollRenderer.setSize(this.size0.x, this.size0.y, false); if (this.dropGeo) { this.dropGeo.dispose(); this.dropMat.dispose(); } } catch (e) { } this.chars = null; this.o.remove(); this.o = null; }, 950);
   }
 };
-addEventListener('load', () => setTimeout(() => TitleCard.start(), 120));
+addEventListener('load', () => setTimeout(() => TitleCard.start(), 30));
+
+/* ---- the spell bar: ten more slots above the hotbar, cast with F1 to F10 ----
+   Any spell you have prepared can go on it (from the spellbook, or right-click a slot here). It is kept on this PC for each character. */
+const FBar = {
+  slots: new Array(10).fill(null), who: null, sig: '', el: null, cd: {},
+  M() { return typeof SH !== 'undefined' && SH.magic; },
+  load() { const who = Net.name || ''; if (who === this.who) return; this.who = who; this.slots = new Array(10).fill(null); try { const v = JSON.parse(localStorage.getItem('sunder.fbar.' + who) || '[]'); for (let i = 0; i < 10; i++) if (typeof v[i] === 'string') this.slots[i] = v[i]; } catch (e) { } },
+  set(i, id) { this.load(); if (id) for (let k = 0; k < 10; k++) if (this.slots[k] === id) this.slots[k] = null; this.slots[i] = id || null; try { localStorage.setItem('sunder.fbar.' + this.who, JSON.stringify(this.slots)); } catch (e) { } this.sig = ''; this.paint(); },
+  group(id) { const M = this.M(); return M && M.groups.find(g => g.spells.includes(id)); },
+  ready() { const M = this.M(), p = typeof Level !== 'undefined' && Level.p, o = []; if (!M || !p) return o; for (const g of M.groups) for (const id of g.spells) if (M.ready(p, id)) o.push(id); return o; },
+  cast(i) { const M = this.M(), p = typeof Level !== 'undefined' && Level.p, id = this.slots[i]; if (!M || !p || !id || !Net.you || Net.you.dead || G.invOpen) return; const A = M.spells[id]; if (!A) return;
+    if (!M.known(p, id)) return feed('You no longer know ' + A.name + '.', 'info'); if (!M.ready(p, id)) return feed(A.name + ' is in your spellbook but not prepared. Prepare it there first (it takes spell memory).', 'info');
+    send({ t: 'fcast', id }); const b = this.el && this.el.children[i]; if (b) { b.style.transform = 'translateY(2px)'; setTimeout(() => { b.style.transform = ''; }, 110); } },
+  pick(i, ev) { this.unpick(); const M = this.M(), L = this.ready(), m = document.createElement('div'); m.id = 'fbarPick'; m.style.cssText = 'position:fixed;z-index:60;min-width:190px;max-height:46vh;overflow:auto;background:#14110dee;border:1px solid #8a7446;border-radius:4px;padding:4px;font:13px Georgia,serif;color:#eadfc8;box-shadow:0 8px 26px #000a';
+    m.innerHTML = '<div style="padding:4px 8px;color:#a8936a;font-size:11px;letter-spacing:.08em">F' + (i + 1) + ' · PREPARED SPELLS</div>' + (L.length ? L.map(id => '<div data-id="' + id + '" style="padding:5px 8px;cursor:pointer;border-radius:3px"><span style="color:' + ((this.group(id) || {}).color || '#e8c880') + '">' + ((this.group(id) || {}).glyph || '✦') + '</span> ' + escH(M.spells[id].name) + '</div>').join('') : '<div style="padding:5px 8px;color:#a8936a">Nothing prepared yet. Open your spellbook.</div>') + (this.slots[i] ? '<div data-id="" style="padding:5px 8px;cursor:pointer;color:#d89a8a;border-top:1px solid #3a3020;margin-top:3px">Clear this slot</div>' : '');
+    document.body.appendChild(m); const r = this.el.children[i].getBoundingClientRect(); m.style.left = Math.max(6, Math.min(innerWidth - 210, r.left - 60)) + 'px'; m.style.bottom = (innerHeight - r.top + 6) + 'px';
+    m.addEventListener('pointerdown', e => { e.stopPropagation(); const d = e.target.closest('[data-id]'); if (d) { this.set(i, d.dataset.id || null); this.unpick(); } }); m.addEventListener('mouseover', e => { for (const d of m.querySelectorAll('[data-id]')) d.style.background = d === e.target.closest('[data-id]') ? '#3a2f1c' : ''; });
+    setTimeout(() => addEventListener('pointerdown', this._un = () => this.unpick(), { once: true }), 0); },
+  unpick() { const m = document.getElementById('fbarPick'); if (m) m.remove(); if (this._un) { removeEventListener('pointerdown', this._un); this._un = null; } },
+  paint() {
+    const M = this.M(), p = typeof Level !== 'undefined' && Level.p; if (!this.el) { const el = document.createElement('div'); el.id = 'fbar'; el.style.cssText = 'position:fixed;left:50%;bottom:122px;transform:translateX(-50%);display:none;gap:4px;z-index:5;pointer-events:auto'; document.body.appendChild(el); this.el = el;
+      el.addEventListener('pointerdown', e => { e.stopPropagation(); const b = e.target.closest('[data-i]'); if (!b) return; const i = +b.dataset.i; if (e.button === 2 || !this.slots[i]) this.pick(i, e); else this.cast(i); }); el.addEventListener('contextmenu', e => e.preventDefault()); el.addEventListener('mousedown', e => e.stopPropagation()); }
+    this.load(); const inWorld = M && p && Net.you && !p.moba && document.getElementById('hotbar') && !document.getElementById('hotbar').classList.contains('hidden'), any = inWorld && (this.slots.some(Boolean) || this.ready().length > 0);
+    const sig = any ? this.slots.map(id => id + ':' + (id && M.ready(p, id) ? 1 : 0)).join() : 'off'; if (sig === this.sig) return; this.sig = sig; this.el.style.display = any ? 'flex' : 'none'; if (!any) return;
+    this.el.innerHTML = this.slots.map((id, i) => { const A = id && M.spells[id], g = A && this.group(id), ok = A && M.ready(p, id), ico = A && A.item && typeof ICONS !== 'undefined' && ICONS[A.item];
+      return '<div data-i="' + i + '" title="' + (A ? escH(A.name) + (ok ? ' · F' + (i + 1) + ' casts it · right-click to change' : ' · not prepared') : 'F' + (i + 1) + ' · click to put a prepared spell here') + '" style="position:relative;width:44px;height:44px;border-radius:4px;border:1px solid ' + (A ? (g && g.color) || '#8a7446' : '#4a4030') + ';background:rgba(16,13,10,.72);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform .08s;opacity:' + (A && !ok ? 0.45 : 1) + '">' +
+        (ico ? '<img src="' + ico + '" style="width:34px;height:34px;pointer-events:none" draggable="false">' : A ? '<span style="font-size:22px;color:' + ((g && g.color) || '#e8c880') + ';pointer-events:none">' + ((g && g.glyph) || '✦') + '</span>' : '') +
+        '<span style="position:absolute;left:3px;top:1px;font:600 10px system-ui;color:#d8c9a0;text-shadow:0 1px 2px #000;pointer-events:none">F' + (i + 1) + '</span>' + (A ? '<span style="position:absolute;left:0;right:0;bottom:0;font:9px system-ui;color:#eadfc8;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:rgba(0,0,0,.55);border-radius:0 0 3px 3px;pointer-events:none">' + escH(A.name) + '</span>' : '') + '</div>'; }).join('');
+  }
+};
+setInterval(() => { try { FBar.paint(); } catch (e) { } }, 400);
+addEventListener('keydown', e => { const m = /^F(\d+)$/.exec(e.code || ''); if (!m || +m[1] > 10 || e.ctrlKey || e.altKey || e.metaKey) return; const d = document.querySelector('dialog[open]'); if (d || (typeof G !== 'undefined' && G.uiFocus)) return; e.preventDefault(); if (e.repeat) return; try { FBar.cast(+m[1] - 1); } catch (err) { } }, true);
+addEventListener('resize', () => { try { if (typeof Settings !== 'undefined' && Settings.d) Settings.apply(); } catch (e) { } });

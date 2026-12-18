@@ -91,10 +91,7 @@ function installMagic(S) {
     if (known(p, id, state)) return 'You already know ' + A.name + '.';
     const previous = schoolById[A.school].spells[A.tier - 2];
     if (previous && !known(p, previous, state)) return 'Learn ' + spells[previous].name + ' first.';
-    const {used, max} = memory(p, state), fee = cost(p, id, state);
-    if (fee > max) return 'This spell needs ' + fee + ' memory. Gain more by leveling or unlocking Mind Palace stars.';
-    if (used + fee > max) return 'Free ' + (used + fee - max) + ' memory by unpreparing another spell first.';
-    return null;
+    return null;   // reading only writes the spell into your book. Preparing it is what takes spell memory.
   }
   function reconcile(p) {
     if (!p || p.moba) return;

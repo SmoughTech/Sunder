@@ -83,7 +83,9 @@
        const key=p.slots[i],locked=i>=st.slots;
        const visible=M.spells[key]?known(key):st.skills.has(key);
        return '<button '+(locked||!active?'disabled':'')+' data-slot="'+i+'" aria-pressed="'+(key===current)+'" title="'+(locked?'Earn another skill slot in the Galaxy':key===current?'Remove from slot':'Assign selected spell')+'"><kbd>'+esc(Keys.label(['ab1','ab4','ab5'][i]))+'</kbd> '+(locked?'Locked':esc(visible&&SH.ABIL[key]?.name||'Empty slot'))+'</button>'
-     }).join('');
+     }).join('')+(typeof FBar==='undefined'?'':'<div style="flex:1 0 100%;display:flex;gap:4px;align-items:center"><small style="flex:0 0 auto;margin-right:6px">Spell bar</small>'+FBar.slots.map((id,i)=>
+       '<button '+(active?'':'disabled')+' data-fslot="'+i+'" aria-pressed="'+(id===current)+'" title="'+(id===current?'Remove from F'+(i+1):'Put the selected spell on F'+(i+1))+'" style="flex:1 1 0;min-width:0;padding:5px 4px;font-size:11px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;justify-content:center"><kbd>F'+(i+1)+'</kbd> '+esc(M.spells[id]?.name||'')+'</button>').join('')+'</div>');
+   get('footer').style.flexWrap='wrap';
  }
  function lockInput(){
    Input.lDown=Input.rDown=Input.lPress=Input.rPress=false;Input.keys={};G.uiFocus=true;
@@ -112,6 +114,7 @@
    const b=e.target.closest('button');if(!b||b.disabled)return;
    if(b.dataset.sel){current=b.dataset.sel;paint();return}
    if(b.dataset.slot!=null){const i=+b.dataset.slot;send({t:'lvl',op:'slot',i,skill:Level.p.slots[i]===current?null:current});return}
+   if(b.dataset.fslot!=null){const i=+b.dataset.fslot;FBar.set(i,FBar.slots[i]===current?null:current);paint();return}
    switch(b.dataset.action){
      case 'close':return close();
      case 'clear':get('input').value='';paint();return get('input').focus();

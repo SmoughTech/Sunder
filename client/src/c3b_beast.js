@@ -270,6 +270,7 @@ class Beast {
     }
     let ty = this.yaw; if (!this.rider && sp > 0.8 && this.myaw !== undefined && Math.abs(angWrap(this.myaw - ty)) > 0.9) ty = this.myaw;
     const k = Math.min(1, dt * 8); this.rYaw += angWrap(ty - this.rYaw) * k; if (this.D.boat && SH.BOATS[this.sp].deck) this.rYaw = this.yaw;   // a ship's deck has to turn exactly as people on it are carried round
+    if (this.rider && this.sp === 'lion' && sp > 0.5 && this.state !== 'dead') { this.padT = (this.padT || 0) - dt * (1.5 + sp * 0.8); if (this.padT <= 0) { this.padN = ((this.padN || 0) + 1) % 4; this.padT = this.padN % 2 ? 0.55 : 1.45; SFX.noise({ dur: 0.04, f: 380, f2: 150, q: 0.8, v: 0.03 * SFX.zoomK(), type: 'lowpass', pos: this.pos, bus: 'step' }); } }   /* a ridden mountain lion: a soft pitter-patter of pads, two close together and a gap */
     this.speed = sp; this.pose(dt);
   }
   pose(dt) {

@@ -894,6 +894,7 @@ body.building #prompt{bottom:178px}body.building #hotbar,body.building #abilbar,
 </style>
 </head>
 <body>
+<div id="kgCard" style="position:fixed;inset:0;z-index:2147483600;background:#050403;display:flex;align-items:center;justify-content:center;opacity:1;transition:opacity .9s"><div id="kgText" style="text-align:center;transform:translateY(-9vh);animation:kgIn 1.8s ease-out both"><div style="font:600 clamp(34px,5.2vw,84px)/1.1 Georgia,'Palatino Linotype',serif;letter-spacing:.2em;color:#e8c880;text-shadow:0 0 34px rgba(232,180,90,.35)">KINEMATIC GAMES</div><div style="margin-top:1.4vh;font:italic clamp(15px,1.7vw,26px) Georgia,serif;letter-spacing:.34em;color:#a8936a">presents</div></div><canvas id="kgRun" style="position:absolute;left:0;bottom:0;width:100%;height:38vh"></canvas></div><style>@keyframes kgIn{from{opacity:0}to{opacity:1}}</style><script>if(navigator.webdriver)document.getElementById('kgCard').remove();</script>
 <div id="game"></div>
 <div id="flash"></div>
 <div id="hud">
@@ -960,7 +961,7 @@ body.building #prompt{bottom:178px}body.building #hotbar,body.building #abilbar,
   <div id="mTabs"><button class="mini on" data-tab="set">Settings</button><button class="mini" data-tab="keys">Keybinds</button></div>
   <div id="mPageSet">
   <h4>Display</h4>
-  <div class="row" id="resRow"><span>Window</span><select id="sRes"><option value="1280x720">1280 × 720</option><option value="1600x900">1600 × 900</option><option value="1920x1080">1920 × 1080</option><option value="2560x1440">2560 × 1440</option><option value="full">Fullscreen</option></select></div>
+  <div class="row" id="resRow"><span>Window</span><select id="sRes"><option value="1280x720">1280 × 720</option><option value="1600x900">1600 × 900</option><option value="1920x1080">1920 × 1080</option><option value="2560x1080">2560 × 1080</option><option value="2560x1440">2560 × 1440</option><option value="3440x1440">3440 × 1440</option><option value="3840x1600">3840 × 1600</option><option value="3840x2160">3840 × 2160</option><option value="5120x1440">5120 × 1440</option><option value="full">Fullscreen</option></select></div>
   <div class="note" id="resNote"></div>
   <div class="row"><span>Render scale</span><input type="range" id="sScale" min="50" max="100" step="5"><output id="oScale"></output></div>
   <h4>Audio</h4>
@@ -1043,7 +1044,7 @@ body.building #prompt{bottom:178px}body.building #hotbar,body.building #abilbar,
 <script src="../shared/shared.js"></script>
 <script src="sfx.js"></script>
 <script>
-var APP_VERSION = "0.100.10";
+var APP_VERSION = "0.100.11";
 ;(()=>{const S=window.SHARED;(function install(S) {
   const races = {
     djinn: {
@@ -1539,10 +1540,7 @@ function installMagic(S) {
     if (known(p, id, state)) return 'You already know ' + A.name + '.';
     const previous = schoolById[A.school].spells[A.tier - 2];
     if (previous && !known(p, previous, state)) return 'Learn ' + spells[previous].name + ' first.';
-    const {used, max} = memory(p, state), fee = cost(p, id, state);
-    if (fee > max) return 'This spell needs ' + fee + ' memory. Gain more by leveling or unlocking Mind Palace stars.';
-    if (used + fee > max) return 'Free ' + (used + fee - max) + ' memory by unpreparing another spell first.';
-    return null;
+    return null;   // reading only writes the spell into your book. Preparing it is what takes spell memory.
   }
   function reconcile(p) {
     if (!p || p.moba) return;
@@ -2351,7 +2349,8 @@ const SFX = {
   clink(p) { if (!this.ok('clink', 40)) return; if (this.play('mine', p, { v: 0.6 })) return; this.tone({ f: rand(1800, 2600), dur: 0.12, v: 0.15, type: 'triangle', pos: p }); this.noise({ dur: 0.05, f: 3500, q: 2, v: 0.25, pos: p }); },
   thud(p, big) { if (this.play(big ? 'thud_big' : 'thud', p, { v: big ? 0.85 : 0.5, rate: big ? 0.75 : 1 })) { if (big) this.tone({ f: 60, f2: 30, dur: 0.6, v: 0.35, pos: p }); return; } this.noise({ dur: big ? 0.7 : 0.15, f: big ? 180 : 300, f2: big ? 60 : 120, q: 0.8, v: big ? 0.9 : 0.4, type: 'lowpass', pos: p }); if (big) this.tone({ f: 60, f2: 30, dur: 0.6, v: 0.5, pos: p }); },
   click(p) { if (this.play('ui_click', p, { v: 0.35, jit: 0.02 })) return; this.tone({ f: 600, f2: 300, dur: 0.06, v: 0.25, type: 'square', pos: p }); },
-  step(p) { if (!this.ok('step', 70)) return; if (this.play(this.surface(p), p, { v: 0.09, bus: 'step', jit: 0.12, range: 40, dull: 0.18 })) return; this.noise({ dur: 0.05, f: 260, q: 1, v: 0.07, type: 'lowpass', pos: p, bus: 'step' }); },
+  zoomK() { return clamp(1.7 - 0.85 * ((typeof G !== 'undefined' && G.zoom) || 1), 0.18, 1.3); },   /* footfalls are loud with the camera close in and fade as you pull it away */
+  step(p) { if (!this.ok('step', 70)) return; const zk = this.zoomK(); if (this.play(this.surface(p), p, { v: 0.09 * zk, bus: 'step', jit: 0.12, range: 40, dull: 0.18 })) return; this.noise({ dur: 0.05, f: 260, q: 1, v: 0.07 * zk, type: 'lowpass', pos: p, bus: 'step' }); },
   roll(p) { if (this.play('cloth', p, { v: 0.5, bus: 'step' })) return; this.noise({ dur: 0.35, f: 300, f2: 120, q: 0.7, v: 0.3, type: 'lowpass', pos: p, a: 0.04, bus: 'step' }); this.noise({ dur: 0.25, f: 900, f2: 400, q: 1, v: 0.12, pos: p, a: 0.03 }); },
   climb(p) { if (this.play('cloth', p, { v: 0.35, bus: 'step', rate: 0.9 })) return; this.noise({ dur: 0.18, f: 500, f2: 250, q: 1, v: 0.18, pos: p, bus: 'step' }); this.tone({ f: 150, f2: 110, dur: 0.12, v: 0.08, pos: p }); },
   dodge(p) { this.noise({ dur: 0.22, f: 1600, f2: 3200, q: 2, v: 0.18, pos: p }); },
@@ -5079,6 +5078,7 @@ class Beast {
     }
     let ty = this.yaw; if (!this.rider && sp > 0.8 && this.myaw !== undefined && Math.abs(angWrap(this.myaw - ty)) > 0.9) ty = this.myaw;
     const k = Math.min(1, dt * 8); this.rYaw += angWrap(ty - this.rYaw) * k; if (this.D.boat && SH.BOATS[this.sp].deck) this.rYaw = this.yaw;   // a ship's deck has to turn exactly as people on it are carried round
+    if (this.rider && this.sp === 'lion' && sp > 0.5 && this.state !== 'dead') { this.padT = (this.padT || 0) - dt * (1.5 + sp * 0.8); if (this.padT <= 0) { this.padN = ((this.padN || 0) + 1) % 4; this.padT = this.padN % 2 ? 0.55 : 1.45; SFX.noise({ dur: 0.04, f: 380, f2: 150, q: 0.8, v: 0.03 * SFX.zoomK(), type: 'lowpass', pos: this.pos, bus: 'step' }); } }   /* a ridden mountain lion: a soft pitter-patter of pads, two close together and a gap */
     this.speed = sp; this.pose(dt);
   }
   pose(dt) {
@@ -8021,12 +8021,15 @@ function spawnPickup() { } function onPlayerDeath() { } function fireProjectile(
 
 /* ================= SETTINGS, MENU, HOTBAR ================= */
 const Settings = {
-  d: { av: 3, water: 'full', gfx: 'high', master: 80, fx: 50, steps: 35, music: 2, amb: 8, scale: 100, res: '1600x900', dir: 'mouse', nums: 'mine' },
-  load() { try { const sv = JSON.parse(localStorage.getItem('sunder.settings') || '{}'); if (!(sv.av >= 3)) { delete sv.master; delete sv.fx; delete sv.music; delete sv.amb; delete sv.steps; sv.av = 3; } Object.assign(this.d, sv); } catch (e) { } this.apply(); this.applyRes(); this.save(); },
+  d: { av: 3, water: 'full', gfx: 'high', master: 80, fx: 50, steps: 35, music: 2, amb: 8, scale: 100, res: 'full', fres: 'native', dir: 'mouse', nums: 'mine' },
+  load() { try { const sv = JSON.parse(localStorage.getItem('sunder.settings') || '{}'); if (!(sv.av >= 3)) { delete sv.master; delete sv.fx; delete sv.music; delete sv.amb; delete sv.steps; sv.av = 3; } Object.assign(this.d, sv); } catch (e) { }
+    try { const q = new URLSearchParams(location.search); if (q.has('full')) { const r = /^\d+x\d+$/.test(q.get('res') || '') ? q.get('res') : 'native'; this.d.fres = r; this.d.res = q.get('full') === '1' ? 'full' : (r === 'native' ? '1600x900' : r); this.fromLauncher = true; } } catch (e) { }   /* the launcher's Fullscreen box and Resolution list decide how the game opens */
+    this.apply(); if (!this.fromLauncher) this.applyRes(); this.save(); },
   save() { try { localStorage.setItem('sunder.settings', JSON.stringify(this.d)); } catch (e) { } },
   apply() {
     SFX.vols.master = this.d.master / 100; SFX.vols.fx = this.d.fx / 100; SFX.vols.steps = this.d.steps / 100; SFX.vols.music = this.d.music / 100; SFX.vols.amb = this.d.amb / 100; SFX.applyVolumes();
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75) * this.d.scale / 100); renderer.setSize(innerWidth, innerHeight);
+    let pr = Math.min(window.devicePixelRatio || 1, 1.75); if (this.d.res === 'full' && /^\d+x\d+$/.test(this.d.fres || '')) pr = Math.min(pr, (+this.d.fres.split('x')[1]) / Math.max(1, innerHeight));   /* fullscreen at a chosen resolution: draw at that many lines and let the screen stretch it */
+    renderer.setPixelRatio(pr * this.d.scale / 100); renderer.setSize(innerWidth, innerHeight);
   },
   applyRes() { const sh = window.sunderShell; if (!sh || !sh.setResolution) return; if (this.d.res === 'full') sh.setResolution(0, 0, true); else { const [w, h] = this.d.res.split('x').map(Number); sh.setResolution(w, h, false); } }
 };
@@ -8038,7 +8041,7 @@ const Menu = {
       const el = $(id); el.value = D[key]; $(out).textContent = D[key] + (key === 'scale' ? '%' : '');
       el.oninput = () => { D[key] = +el.value; $(out).textContent = el.value + (key === 'scale' ? '%' : ''); Settings.apply(); Settings.save(); if (key === 'fx') SFX.click(); };
     }
-    $('sRes').value = D.res; $('sRes').onchange = () => { D.res = $('sRes').value; Settings.applyRes(); Settings.save(); };
+    { const have = new Set([...$('sRes').options].map(o => o.value)); if (!have.has(D.res)) $('sRes').add(new Option(D.res.replace('x', ' × '), D.res), 0); } $('sRes').value = D.res; $('sRes').onchange = () => { D.res = $('sRes').value; Settings.applyRes(); Settings.save(); };
     if (!window.sunderShell || !window.sunderShell.setResolution) { $('resRow').classList.add('hidden'); $('resNote').textContent = 'The game fills your browser window. Lower the render scale if it runs slowly.'; }
     else $('resNote').textContent = 'F11 also toggles fullscreen.';
     const dn = () => { $('dirNote').textContent = D.dir === 'keys' ? 'The movement key you hold when you click picks the swing: W overhead, S thrust, A left, D right. Arrow keys still work.' : 'Flick the mouse left, right, up or down before you click. Arrow keys also work.'; };
@@ -8067,13 +8070,13 @@ const Nums = {
   update(dt) { for (let i = this.list.length - 1; i >= 0; i--) { const o = this.list[i]; o.t += dt; if (o.t > 1.1) { o.el.remove(); this.list.splice(i, 1); continue; } o.p.y += dt * 1.4; o.p.x += o.vx * dt; this._v.copy(o.p); if (!this._v.project) continue; this._v.project(camera); if (this._v.z > 1) { o.el.style.display = 'none'; continue; } o.el.style.display = ''; o.el.style.transform = `translate(${((this._v.x + 1) / 2 * innerWidth).toFixed(0)}px, ${((1 - this._v.y) / 2 * innerHeight).toFixed(0)}px) translate(-50%, -50%)`; o.el.style.opacity = o.t < 0.7 ? 1 : 1 - (o.t - 0.7) / 0.4; } },
   hit(e, p) { const m = Settings.d.nums; if (m === 'off' || !(e.e > 0)) return; const mine = e.a === Net.myId, me0 = e.t === Net.myId; if (m === 'mine' && !mine && !me0) return; this.add(p, e.e, me0 ? '#ff6a5a' : mine ? '#ffd860' : '#e8e4da', e.e >= 40); }
 };
-/* party pings: middle-click in the world or click the map; your party sees a marker for 12 seconds */
+/* party pings: middle-click in the world or click the map; your party sees a marker for 3 seconds */
 const Pings = {
   list: [],
   send(x, z) { if ((this.at || 0) > performance.now()) return; this.at = performance.now() + 700; send({ t: 'ping', x: +x.toFixed(1), z: +z.toFixed(1) }); },
   add(m) { const g = new THREE.Group(); const col = m.from === Net.name ? 0xffd860 : 0x7ad0ff; const ring = mk(new THREE.RingGeometry(0.6, 0.85, 32), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; g.add(ring); const pil = mk(new THREE.CylinderGeometry(0.07, 0.07, 8, 6, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55, depthWrite: false })); pil.position.y = 4; g.add(pil);
-    g.position.set(m.x, GH(m.x, m.z) + 0.05, m.z); scene.add(g); this.list.push({ g, ring, m, t: 0 }); if (!SFX.play('ui_ping', null, { v: 0.45, jit: 0 })) SFX.tone({ f: 880, f2: 1320, dur: 0.18, v: 0.18, type: 'sine' }); const c = me(); if (m.from !== Net.name) feed(`${m.from} pinged a spot${c ? ` ${Math.round(Math.hypot(m.x - c.pos.x, m.z - c.pos.z))} m away` : ''}.`, 'info'); },
-  update(dt) { for (let i = this.list.length - 1; i >= 0; i--) { const p = this.list[i]; p.t += dt; const k = (p.t % 1); p.ring.scale.setScalar(1 + k * 0.8); p.ring.material.opacity = 0.9 * (1 - k); if (p.t > 12) { scene.remove(p.g); this.list.splice(i, 1); } } }
+    g.position.set(m.x, GH(m.x, m.z) + 0.05, m.z); scene.add(g); this.list.push({ g, ring, m, t: 0 }); SFX.tone({ f: 1174.7, f2: 1174.7, dur: 0.5, v: 0.13, type: 'sine', a: 0.004 }); SFX.tone({ f: 2349.3, f2: 2349.3, dur: 0.22, v: 0.03, type: 'sine', a: 0.004 }); setTimeout(() => { SFX.tone({ f: 1568, f2: 1568, dur: 0.75, v: 0.12, type: 'sine', a: 0.004 }); SFX.tone({ f: 3136, f2: 3136, dur: 0.3, v: 0.025, type: 'sine', a: 0.004 }); }, 110);   /* two soft bell notes, a fourth apart */ const c = me(); if (m.from !== Net.name) feed(`${m.from} pinged a spot${c ? ` ${Math.round(Math.hypot(m.x - c.pos.x, m.z - c.pos.z))} m away` : ''}.`, 'info'); },
+  update(dt) { for (let i = this.list.length - 1; i >= 0; i--) { const p = this.list[i]; p.t += dt; const k = (p.t % 1); p.ring.scale.setScalar(1 + k * 0.8); const fade = Math.min(1, (3 - p.t) / 0.6); p.ring.material.opacity = 0.9 * (1 - k) * fade; p.g.children[1].material.opacity = 0.55 * fade; if (p.t > 3) { scene.remove(p.g); this.list.splice(i, 1); } } }
 };
 /* a jeweler's trade window: their wares, your trophies, and your jewelry they will buy */
 const Shop = {
@@ -8245,9 +8248,9 @@ const Grave = {
     if (!g || !c) { el.classList.add('hidden'); if (this.pillar) this.pillar.visible = false; return; }
     const left = Math.max(0, g.dl - (performance.now() / 1000 - this.at)), tm = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
     const here = (c.pos.x > SH.DUN.x) === !!g.dun; el.classList.remove('hidden');
-    if (!here) { el.querySelector('.ga').style.transform = 'none'; el.querySelector('.ga').textContent = '✝'; el.querySelector('.gt').textContent = `Your belongings are ${g.dun ? 'in the arena' : 'back in the world'} · ${tm} left`; if (this.pillar) this.pillar.visible = false; return; }
+    if (!here) { el.querySelector('.ga').style.transform = 'none'; el.querySelector('.ga').textContent = '✝'; el.querySelector('.ga').dataset.m = 'x'; el.querySelector('.gt').textContent = `Your belongings are ${g.dun ? 'in the arena' : 'back in the world'} · ${tm} left`; if (this.pillar) this.pillar.visible = false; return; }
     const dx = g.x - c.pos.x, dz = g.z - c.pos.z, d = Math.hypot(dx, dz), cy = G.camYaw || 0, sn = Math.sin(cy), cs = Math.cos(cy), f = -(dx * sn + dz * cs), r = dx * cs - dz * sn;
-    const ga = el.querySelector('.ga'); ga.textContent = d < 3 ? '✝' : '▲'; ga.style.transform = d < 3 ? 'none' : `rotate(${Math.atan2(r, f)}rad)`;
+    const ga = el.querySelector('.ga'); { const mode = d < 3 ? 'x' : 'a'; if (ga.dataset.m !== mode) { ga.dataset.m = mode; if (mode === 'x') ga.textContent = '✝'; else ga.innerHTML = '<svg width="22" height="22" viewBox="0 0 22 22" style="display:block"><path d="M11 1 L19 11 H14 V21 H8 V11 H3 Z" fill="#ffd86a" stroke="#1a1408" stroke-width="1.4" stroke-linejoin="round"/></svg>'; } } ga.style.transform = d < 3 ? 'none' : `rotate(${Math.atan2(r, f)}rad)`;
     el.querySelector('.gt').textContent = d < 3 ? `Your belongings are here · ${tm} left` : `Your belongings · ${Math.round(d)} m · ${tm} left`;
     if (!this.pillar) { this.pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.4, 40, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0x9fd0ff, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide })); this.pillar.renderOrder = 3; scene.add(this.pillar); }
     this.pillar.visible = d > 4; this.pillar.position.set(g.x, GH(g.x, g.z) + 20, g.z); this.pillar.material.opacity = 0.1 + 0.06 * Math.sin(performance.now() / 400);
@@ -10135,8 +10138,8 @@ const Preload = {
 }
 
 /* A soft, bright chord for holy magic: stacked sine voices with slow attacks and a little shimmer above. */
-function holyChime(pos) { const N = [523.25, 659.25, 783.99, 1046.5, 1318.5]; N.forEach((f, i) => setTimeout(() => SFX.tone({ f, f2: f * 1.004, dur: 2.1 - i * 0.18, v: 0.075 - i * 0.008, type: 'sine', pos, a: 0.28 }), i * 70)); setTimeout(() => SFX.tone({ f: 2093, f2: 2637, dur: 1.2, v: 0.03, type: 'sine', pos, a: 0.4 }), 300); if (SFX.noise) SFX.noise({ dur: 1.6, f: 5200, f2: 7800, q: 3, v: 0.035, type: 'bandpass', pos, a: 0.5 }); }
-{ const fx0 = Abil.fx; Abil.fx = function (e) { if (!e || !(e.s === 'sanctuary' || e.a === 'sanctuary')) return fx0.call(this, e); const keep = {}; for (const k of ['tone', 'noise', 'whoosh', 'zap', 'boom']) { keep[k] = SFX[k]; SFX[k] = () => true; } try { fx0.call(this, e); } finally { Object.assign(SFX, keep); } const t = Net.chars.get(e.id); holyChime(t ? t.c.pos.clone() : new V3(e.x || 0, 0, e.z || 0)); }; }
+function holyChime(pos) { const N = [392, 523.25, 659.25, 783.99]; N.forEach((f, i) => SFX.tone({ f, f2: f, dur: 2.6, v: 0.05 - i * 0.006, type: 'sine', pos, a: 0.45 + i * 0.08 })); setTimeout(() => SFX.tone({ f: 1046.5, f2: 1046.5, dur: 1.8, v: 0.022, type: 'sine', pos, a: 0.5 }), 350); }   /* a held major chord that swells in and dies away: no glide, no hiss */
+{ const fx0 = Abil.fx; Abil.fx = function (e) { if (!e || !(e.s === 'sanctuary' || e.a === 'sanctuary' || e.a === 'heal_circle')) return fx0.call(this, e); const keep = {}; for (const k of ['tone', 'noise', 'whoosh', 'zap', 'boom']) { keep[k] = SFX[k]; SFX[k] = () => true; } try { fx0.call(this, e); } finally { Object.assign(SFX, keep); } const t = Net.chars.get(e.id); holyChime(t ? t.c.pos.clone() : new V3(e.x || 0, 0, e.z || 0)); }; }
 
 /* ---- salvage: beached hulls and roadside shrines answer to F ---- */
 const Salvage = { done: new Map(),
@@ -10178,12 +10181,11 @@ const TitleCard = {
   Z: 500, done: false,
   start(force) {
     if (this.done || (!force && navigator.webdriver)) return; this.done = true;
-    const o = document.createElement('div'); o.id = 'kgCard'; o.style.cssText = 'position:fixed;inset:0;z-index:2147483600;background:#050403;display:flex;align-items:center;justify-content:center;opacity:1;transition:opacity .9s';
-    o.innerHTML = '<div id="kgText" style="text-align:center;opacity:0;transition:opacity 1.8s;transform:translateY(-9vh)"><div style="font:600 clamp(34px,5.2vw,84px)/1.1 Georgia,\'Palatino Linotype\',serif;letter-spacing:.2em;color:#e8c880;text-shadow:0 0 34px rgba(232,180,90,.35)">KINEMATIC GAMES</div><div style="margin-top:1.4vh;font:italic clamp(15px,1.7vw,26px) Georgia,serif;letter-spacing:.34em;color:#a8936a">presents</div></div><canvas id="kgRun" style="position:absolute;left:0;bottom:0;width:100%;height:38vh"></canvas>';
-    document.body.appendChild(o); this.o = o; requestAnimationFrame(() => { const t = document.getElementById('kgText'); if (t) t.style.opacity = '1'; });
+    let o = document.getElementById('kgCard'); if (!o) { if (!force) return; o = document.createElement('div'); o.id = 'kgCard'; o.style.cssText = 'position:fixed;inset:0;z-index:2147483600;background:#050403;display:flex;align-items:center;justify-content:center;opacity:1;transition:opacity .9s'; o.innerHTML = '<div id="kgText" style="text-align:center;transform:translateY(-9vh)"><div style="font:600 clamp(34px,5.2vw,84px)/1.1 Georgia,serif;letter-spacing:.2em;color:#e8c880">KINEMATIC GAMES</div><div style="margin-top:1.4vh;font:italic clamp(15px,1.7vw,26px) Georgia,serif;letter-spacing:.34em;color:#a8936a">presents</div></div><canvas id="kgRun" style="position:absolute;left:0;bottom:0;width:100%;height:38vh"></canvas>'; document.body.appendChild(o); }
+    this.o = o;
     this.t0 = performance.now(); this.last = this.t0; this.skip = () => this.end(); addEventListener('keydown', this.skip, true); o.addEventListener('pointerdown', this.skip);
     try { this.cast(); } catch (e) { console.warn('title card cast', e && e.message); this.chars = null; }
-    const loop = () => { if (!this.o) return; const now = performance.now(), dt = Math.min(0.05, (now - this.last) / 1000); this.last = now; const t = (now - this.t0) / 1000; try { this.frame(t, dt); } catch (e) { console.warn('title card', e && e.message); this.chars = null; } if (t > 8.4) return this.end(); requestAnimationFrame(loop); };
+    const loop = () => { if (!this.o) return; const now = performance.now(), dt = Math.min(0.05, (now - this.last) / 1000); this.last = now; const t = (now - this.t0) / 1000; try { this.frame(t, dt); } catch (e) { console.warn('title card', e && e.message); this.chars = null; } if (t > 6.6) return this.end(); requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
   },
   cast() {
@@ -10191,7 +10193,7 @@ const TitleCard = {
     this.cam = new THREE.PerspectiveCamera(17, w / h, 1, 60); this.span = 2.9 * (w / h) / 2 + 1.2;   /* how far off-centre the edge of the picture is, plus a margin */
     const mkc = (equip, app) => { const c = new Character(Object.assign({ scene: dollScene, preview: true, team: 'player', name: '', isPlayer: true, pos: new V3(-99, 0, this.Z), yaw: Math.PI / 2, equip }, app)); c.combatT = 1e9; c.snap(); return c; };
     const victim = mkc({ legs: 'trousers', feet: 'boots' }, { skin: SKINS[0], hair: HAIRS[0], hairStyle: 1, beard: false }), hunter = mkc({ head: 'helm_kettle', chest: 'chainmail', legs: 'pants_leather', feet: 'boots', main: 'sword' }, { skin: SKINS[1 % SKINS.length], hair: HAIRS[2 % HAIRS.length], hairStyle: 0, beard: true }); hunter.combatT = 5;
-    this.chars = [{ c: victim, armless: true, at: 2.4, v: 5.3 }, { c: hunter, at: 3.35, v: 5.3 }];
+    this.chars = [{ c: victim, armless: true, at: 1.1, v: 5.3 }, { c: hunter, at: 2.05, v: 5.3 }];   /* the card itself has been up since the page first drew, so the chase starts soon after the cast is ready */
     this.drops = []; this.dropGeo = new THREE.SphereGeometry(1, 6, 5); this.dropMat = new THREE.MeshBasicMaterial({ color: 0x9a0a08 }); this.size0 = dollRenderer.getSize(new THREE.Vector2());
     dollRenderer.setSize(w, h, false);
   },
@@ -10203,7 +10205,8 @@ const TitleCard = {
   frame(t, dt) {
     if (!this.chars) return; const Z = this.Z;
     for (const a of this.chars) { const c = a.c, x = -this.span + Math.max(0, t - a.at) * a.v, run = t > a.at && x < this.span + 1; c.pos.set(x, 0, Z + (a.armless ? 0 : 0.25)); c.vel.set(run ? a.v : 0, 0, 0); c.yaw = c.faceYaw = Math.PI / 2; c.aim.set(x + 6, 1.2, c.pos.z);
-      for (const n of JOINTS) c.prevJ[n].copy(c.joints[n]); c.pose(dt); if (c.cape) c.cape.update(dt); c.orient(); if (a.armless && run) this.bleed(c, dt); }
+      for (const n of JOINTS) c.prevJ[n].copy(c.joints[n]); c.pose(dt); if (c.cape) c.cape.update(dt); c.orient(); if (a.armless && run) this.bleed(c, dt);
+      if (run && Math.abs(x) < this.span) { a.ft = a.ft || [1, 1]; c.feet.forEach((ft, i) => { if (ft.t >= 1 && a.ft[i] < 1) { const pan = 1 - Math.min(1, Math.abs(x) / this.span) * 0.55; try { a.armless ? SFX.noise({ dur: 0.05, f: 300, f2: 140, q: 1, v: 0.11 * pan, type: 'lowpass' }) : (SFX.noise({ dur: 0.06, f: 220, f2: 110, q: 1, v: 0.14 * pan, type: 'lowpass' }), SFX.noise({ dur: 0.03, f: 2600, f2: 1800, q: 3, v: 0.022 * pan, type: 'bandpass' })); } catch (e) { } } a.ft[i] = ft.t; }); } }   /* a footfall for every step: bare and quick for the runner, heavier with a clink of mail for the swordsman */
     for (let i = this.drops.length - 1; i >= 0; i--) { const d = this.drops[i], m = d.m; d.life += dt; if (!d.land) { d.vy -= 9.8 * dt; m.position.x += d.vx * dt; m.position.y += d.vy * dt; m.position.z += d.vz * dt; if (m.position.y <= 0.012) { d.land = true; m.position.y = 0.012; const s = m.scale.x * (1.6 + Math.random() * 1.6); m.scale.set(s, 0.004, s); } } }
     this.cam.position.set(0, 1.25, Z + 9.6); this.cam.lookAt(0, 1.05, Z);
     const draw = () => dollRenderer.render(dollScene, this.cam), list = this.chars.filter(a => Math.abs(a.c.pos.x) < this.span + 1.5);
@@ -10215,7 +10218,40 @@ const TitleCard = {
     setTimeout(() => { try { if (this.chars) for (const a of this.chars) a.c.dispose(); for (const d of this.drops || []) dollScene.remove(d.m); if (this.size0) dollRenderer.setSize(this.size0.x, this.size0.y, false); if (this.dropGeo) { this.dropGeo.dispose(); this.dropMat.dispose(); } } catch (e) { } this.chars = null; this.o.remove(); this.o = null; }, 950);
   }
 };
-addEventListener('load', () => setTimeout(() => TitleCard.start(), 120));
+addEventListener('load', () => setTimeout(() => TitleCard.start(), 30));
+
+/* ---- the spell bar: ten more slots above the hotbar, cast with F1 to F10 ----
+   Any spell you have prepared can go on it (from the spellbook, or right-click a slot here). It is kept on this PC for each character. */
+const FBar = {
+  slots: new Array(10).fill(null), who: null, sig: '', el: null, cd: {},
+  M() { return typeof SH !== 'undefined' && SH.magic; },
+  load() { const who = Net.name || ''; if (who === this.who) return; this.who = who; this.slots = new Array(10).fill(null); try { const v = JSON.parse(localStorage.getItem('sunder.fbar.' + who) || '[]'); for (let i = 0; i < 10; i++) if (typeof v[i] === 'string') this.slots[i] = v[i]; } catch (e) { } },
+  set(i, id) { this.load(); if (id) for (let k = 0; k < 10; k++) if (this.slots[k] === id) this.slots[k] = null; this.slots[i] = id || null; try { localStorage.setItem('sunder.fbar.' + this.who, JSON.stringify(this.slots)); } catch (e) { } this.sig = ''; this.paint(); },
+  group(id) { const M = this.M(); return M && M.groups.find(g => g.spells.includes(id)); },
+  ready() { const M = this.M(), p = typeof Level !== 'undefined' && Level.p, o = []; if (!M || !p) return o; for (const g of M.groups) for (const id of g.spells) if (M.ready(p, id)) o.push(id); return o; },
+  cast(i) { const M = this.M(), p = typeof Level !== 'undefined' && Level.p, id = this.slots[i]; if (!M || !p || !id || !Net.you || Net.you.dead || G.invOpen) return; const A = M.spells[id]; if (!A) return;
+    if (!M.known(p, id)) return feed('You no longer know ' + A.name + '.', 'info'); if (!M.ready(p, id)) return feed(A.name + ' is in your spellbook but not prepared. Prepare it there first (it takes spell memory).', 'info');
+    send({ t: 'fcast', id }); const b = this.el && this.el.children[i]; if (b) { b.style.transform = 'translateY(2px)'; setTimeout(() => { b.style.transform = ''; }, 110); } },
+  pick(i, ev) { this.unpick(); const M = this.M(), L = this.ready(), m = document.createElement('div'); m.id = 'fbarPick'; m.style.cssText = 'position:fixed;z-index:60;min-width:190px;max-height:46vh;overflow:auto;background:#14110dee;border:1px solid #8a7446;border-radius:4px;padding:4px;font:13px Georgia,serif;color:#eadfc8;box-shadow:0 8px 26px #000a';
+    m.innerHTML = '<div style="padding:4px 8px;color:#a8936a;font-size:11px;letter-spacing:.08em">F' + (i + 1) + ' · PREPARED SPELLS</div>' + (L.length ? L.map(id => '<div data-id="' + id + '" style="padding:5px 8px;cursor:pointer;border-radius:3px"><span style="color:' + ((this.group(id) || {}).color || '#e8c880') + '">' + ((this.group(id) || {}).glyph || '✦') + '</span> ' + escH(M.spells[id].name) + '</div>').join('') : '<div style="padding:5px 8px;color:#a8936a">Nothing prepared yet. Open your spellbook.</div>') + (this.slots[i] ? '<div data-id="" style="padding:5px 8px;cursor:pointer;color:#d89a8a;border-top:1px solid #3a3020;margin-top:3px">Clear this slot</div>' : '');
+    document.body.appendChild(m); const r = this.el.children[i].getBoundingClientRect(); m.style.left = Math.max(6, Math.min(innerWidth - 210, r.left - 60)) + 'px'; m.style.bottom = (innerHeight - r.top + 6) + 'px';
+    m.addEventListener('pointerdown', e => { e.stopPropagation(); const d = e.target.closest('[data-id]'); if (d) { this.set(i, d.dataset.id || null); this.unpick(); } }); m.addEventListener('mouseover', e => { for (const d of m.querySelectorAll('[data-id]')) d.style.background = d === e.target.closest('[data-id]') ? '#3a2f1c' : ''; });
+    setTimeout(() => addEventListener('pointerdown', this._un = () => this.unpick(), { once: true }), 0); },
+  unpick() { const m = document.getElementById('fbarPick'); if (m) m.remove(); if (this._un) { removeEventListener('pointerdown', this._un); this._un = null; } },
+  paint() {
+    const M = this.M(), p = typeof Level !== 'undefined' && Level.p; if (!this.el) { const el = document.createElement('div'); el.id = 'fbar'; el.style.cssText = 'position:fixed;left:50%;bottom:122px;transform:translateX(-50%);display:none;gap:4px;z-index:5;pointer-events:auto'; document.body.appendChild(el); this.el = el;
+      el.addEventListener('pointerdown', e => { e.stopPropagation(); const b = e.target.closest('[data-i]'); if (!b) return; const i = +b.dataset.i; if (e.button === 2 || !this.slots[i]) this.pick(i, e); else this.cast(i); }); el.addEventListener('contextmenu', e => e.preventDefault()); el.addEventListener('mousedown', e => e.stopPropagation()); }
+    this.load(); const inWorld = M && p && Net.you && !p.moba && document.getElementById('hotbar') && !document.getElementById('hotbar').classList.contains('hidden'), any = inWorld && (this.slots.some(Boolean) || this.ready().length > 0);
+    const sig = any ? this.slots.map(id => id + ':' + (id && M.ready(p, id) ? 1 : 0)).join() : 'off'; if (sig === this.sig) return; this.sig = sig; this.el.style.display = any ? 'flex' : 'none'; if (!any) return;
+    this.el.innerHTML = this.slots.map((id, i) => { const A = id && M.spells[id], g = A && this.group(id), ok = A && M.ready(p, id), ico = A && A.item && typeof ICONS !== 'undefined' && ICONS[A.item];
+      return '<div data-i="' + i + '" title="' + (A ? escH(A.name) + (ok ? ' · F' + (i + 1) + ' casts it · right-click to change' : ' · not prepared') : 'F' + (i + 1) + ' · click to put a prepared spell here') + '" style="position:relative;width:44px;height:44px;border-radius:4px;border:1px solid ' + (A ? (g && g.color) || '#8a7446' : '#4a4030') + ';background:rgba(16,13,10,.72);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform .08s;opacity:' + (A && !ok ? 0.45 : 1) + '">' +
+        (ico ? '<img src="' + ico + '" style="width:34px;height:34px;pointer-events:none" draggable="false">' : A ? '<span style="font-size:22px;color:' + ((g && g.color) || '#e8c880') + ';pointer-events:none">' + ((g && g.glyph) || '✦') + '</span>' : '') +
+        '<span style="position:absolute;left:3px;top:1px;font:600 10px system-ui;color:#d8c9a0;text-shadow:0 1px 2px #000;pointer-events:none">F' + (i + 1) + '</span>' + (A ? '<span style="position:absolute;left:0;right:0;bottom:0;font:9px system-ui;color:#eadfc8;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:rgba(0,0,0,.55);border-radius:0 0 3px 3px;pointer-events:none">' + escH(A.name) + '</span>' : '') + '</div>'; }).join('');
+  }
+};
+setInterval(() => { try { FBar.paint(); } catch (e) { } }, 400);
+addEventListener('keydown', e => { const m = /^F(\d+)$/.exec(e.code || ''); if (!m || +m[1] > 10 || e.ctrlKey || e.altKey || e.metaKey) return; const d = document.querySelector('dialog[open]'); if (d || (typeof G !== 'undefined' && G.uiFocus)) return; e.preventDefault(); if (e.repeat) return; try { FBar.cast(+m[1] - 1); } catch (err) { } }, true);
+addEventListener('resize', () => { try { if (typeof Settings !== 'undefined' && Settings.d) Settings.apply(); } catch (e) { } });
 
 /* ================= MUSIC AND SURROUNDINGS (client) ================= */
 /* Streams from game/audio through <audio> elements; every element's volume is master x music (or surroundings) x its own fade. */
@@ -12315,7 +12351,9 @@ function createSunderSpiral(tree,glyphs){
        const key=p.slots[i],locked=i>=st.slots;
        const visible=M.spells[key]?known(key):st.skills.has(key);
        return '<button '+(locked||!active?'disabled':'')+' data-slot="'+i+'" aria-pressed="'+(key===current)+'" title="'+(locked?'Earn another skill slot in the Galaxy':key===current?'Remove from slot':'Assign selected spell')+'"><kbd>'+esc(Keys.label(['ab1','ab4','ab5'][i]))+'</kbd> '+(locked?'Locked':esc(visible&&SH.ABIL[key]?.name||'Empty slot'))+'</button>'
-     }).join('');
+     }).join('')+(typeof FBar==='undefined'?'':'<div style="flex:1 0 100%;display:flex;gap:4px;align-items:center"><small style="flex:0 0 auto;margin-right:6px">Spell bar</small>'+FBar.slots.map((id,i)=>
+       '<button '+(active?'':'disabled')+' data-fslot="'+i+'" aria-pressed="'+(id===current)+'" title="'+(id===current?'Remove from F'+(i+1):'Put the selected spell on F'+(i+1))+'" style="flex:1 1 0;min-width:0;padding:5px 4px;font-size:11px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;justify-content:center"><kbd>F'+(i+1)+'</kbd> '+esc(M.spells[id]?.name||'')+'</button>').join('')+'</div>');
+   get('footer').style.flexWrap='wrap';
  }
  function lockInput(){
    Input.lDown=Input.rDown=Input.lPress=Input.rPress=false;Input.keys={};G.uiFocus=true;
@@ -12344,6 +12382,7 @@ function createSunderSpiral(tree,glyphs){
    const b=e.target.closest('button');if(!b||b.disabled)return;
    if(b.dataset.sel){current=b.dataset.sel;paint();return}
    if(b.dataset.slot!=null){const i=+b.dataset.slot;send({t:'lvl',op:'slot',i,skill:Level.p.slots[i]===current?null:current});return}
+   if(b.dataset.fslot!=null){const i=+b.dataset.fslot;FBar.set(i,FBar.slots[i]===current?null:current);paint();return}
    switch(b.dataset.action){
      case 'close':return close();
      case 'clear':get('input').value='';paint();return get('input').focus();
@@ -18429,7 +18468,7 @@ const Coasts=(()=>{
     if(!gulls)return;
     // A felled tree or a newly built wall can change a headland's
     // tessellation. Keep the wreck lottery independent of that detail.
-    if(cliff)cliff.obj=outcrop(cliff,GX.rng((terrain.seed^Math.imul(cliff.x,1951)^Math.imul(cliff.z,7013))>>>0));
+    /* the slate headland stones were only for show (no collision on the server, nothing to mine), so they are no longer raised */
     // One hull to a stretch of shore: a chunk keeps its wreck only if it outranks all eight of its neighbours, so two never lie side by side.
     const rank=(i,j)=>(Math.imul(i,73856093)^Math.imul(j,19349663)^terrain.seed)>>>0,mine=rank(ch.ci,ch.cj);
     let lone=true;for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)if((i||j)&&rank(ch.ci+i,ch.cj+j)>=mine)lone=false;

@@ -9,11 +9,16 @@ const { autoUpdater } = require('electron-updater');
 const fs = require('fs');
 const GFX_FILE = () => path.join(app.getPath('userData'), 'graphics.json');
 const GFX_OK = ['d3d11', 'gl'];
-function readGfx() { try { const v = JSON.parse(fs.readFileSync(GFX_FILE(), 'utf8')).angle; return GFX_OK.includes(v) ? v : 'd3d11'; } catch (e) { return 'd3d11'; } }
+function readAll() { try { const o = JSON.parse(fs.readFileSync(GFX_FILE(), 'utf8')); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
+function writeAll(patch) { const o = Object.assign(readAll(), patch); try { fs.mkdirSync(path.dirname(GFX_FILE()), { recursive: true }); fs.writeFileSync(GFX_FILE(), JSON.stringify(o)); return true; } catch (e) { return false; } }
+function readGfx() { const v = readAll().angle; return GFX_OK.includes(v) ? v : 'd3d11'; }
+// How the game window opens: fullscreen unless the launcher's box is unticked, at the resolution picked there ('native' = the screen's own).
+function readDisplay() { const o = readAll(); return { full: o.full !== false, res: /^\d+x\d+$/.test(o.res || '') ? o.res : 'native' }; }
 const GFX = process.platform === 'win32' ? readGfx() : 'default';
 if (GFX === 'gl') app.commandLine.appendSwitch('use-angle', 'gl');
-ipcMain.handle('get-graphics', () => ({ angle: GFX, choices: process.platform === 'win32' ? GFX_OK : [] }));
-ipcMain.on('set-graphics', (_e, v) => { if (!GFX_OK.includes(v) || v === GFX) return; try { fs.mkdirSync(path.dirname(GFX_FILE()), { recursive: true }); fs.writeFileSync(GFX_FILE(), JSON.stringify({ angle: v })); } catch (e) { return; } app.relaunch(); app.exit(0); });
+ipcMain.handle('get-graphics', () => { const { screen } = require('electron'), D = screen.getPrimaryDisplay(), sf = D.scaleFactor || 1; return Object.assign({ angle: GFX, choices: process.platform === 'win32' ? GFX_OK : [], screen: { w: Math.round(D.size.width * sf), h: Math.round(D.size.height * sf) } }, readDisplay()); });
+ipcMain.on('set-display', (_e, v) => { if (!v) return; writeAll({ full: v.full !== false, res: /^\d+x\d+$/.test(v.res || '') ? v.res : 'native' }); });
+ipcMain.on('set-graphics', (_e, v) => { if (!GFX_OK.includes(v) || v === GFX) return; if (!writeAll({ angle: v })) return; app.relaunch(); app.exit(0); });
 
 // Let the game's synthesized audio start without an extra click.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
@@ -48,8 +53,11 @@ function createLauncher() {
 
 function createGame(query) {
   if (gameWin) { gameWin.focus(); return; }
+  const DSP = readDisplay(), PD = require('electron').screen.getPrimaryDisplay(), SF = PD.scaleFactor || 1; let ww = 1600, wh = 900;
+  if (DSP.res !== 'native') { const [rw, rh] = DSP.res.split('x').map(Number); ww = Math.max(960, Math.min(PD.workAreaSize.width, Math.round(rw / SF))); wh = Math.max(600, Math.min(PD.workAreaSize.height, Math.round(rh / SF))); }
+  query = Object.assign({}, query, { full: DSP.full ? '1' : '0', res: DSP.res });
   gameWin = new BrowserWindow({
-    width: 1600, height: 900, minWidth: 960, minHeight: 600,
+    width: ww, height: wh, minWidth: 960, minHeight: 600, fullscreen: DSP.full, useContentSize: true,
     backgroundColor: '#111111', autoHideMenuBar: true, title: 'Sunder',
     icon: path.join(__dirname, 'build', 'icon.png'),
     webPreferences: { contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, preload: path.join(__dirname, 'preload.js') }

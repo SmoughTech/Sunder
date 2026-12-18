@@ -81,18 +81,17 @@ function run() {
   prepare(one,true);
   d.lvlOp(c,{op:'slot',skill:one,i:0});
   assert.equal(p.slots[0],one);
+  // Reading always writes the spell into the book; only preparing it takes memory.
   study(two);
-  assert(!M.known(p,two)); assert(!M.ready(p,two));
-  assert.equal(d.invCount(c,M.spells[two].item),1,'Insufficient memory must preserve the scroll');
-  assert.match(M.canLearn(p,two),/memory/);
+  assert(M.known(p,two),'A scroll can be read with no free memory'); assert(!M.ready(p,two),'but the spell is not usable until memory is committed');
+  assert.equal(d.invCount(c,M.spells[two].item),0,'Reading uses the scroll');
+  assert.match(M.canLearn(p,two),/already know/);
   p.lvl=15;
-  study(two);
-  assert(!M.known(p,two),'Need free memory even when total capacity is sufficient');
-  assert.equal(d.invCount(c,M.spells[two].item),1);
+  prepare(two,true);
+  assert(!M.ready(p,two),'Need free memory even when total capacity is sufficient');
   prepare(one,false); assert(!p.slots[0]); assert(M.known(p,one));
   assert.equal(M.primary(p),'spell_command_1');
-  study(two); assert(M.ready(p,two));
-  assert.equal(d.invCount(c,M.spells[two].item),0);
+  prepare(two,true); assert(M.ready(p,two));
   prepare(two,false);
   p.lvl=60;
   prepare(two,true);assert(M.ready(p,two));

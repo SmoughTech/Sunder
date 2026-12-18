@@ -1188,6 +1188,7 @@ const Lag = {
   }
 };
 function frame(now) {
+  try { LightBudget.tick(); if (((frame.n = (frame.n || 0) + 1) & 7) === 0) pinPrograms(); } catch (e) { }
   requestAnimationFrame(frame); Lag.begin(performance.now());
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   let h = 12;

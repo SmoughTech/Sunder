@@ -1,3 +1,12 @@
+/* ---- shader weight ----
+   Every lit material's shader carries a copy of the lighting maths for every point light in the scene (torches, lanterns, the
+   flash of a shot), and on Windows each of those shaders takes seconds to compile the first time it is used: that was the
+   freeze on first seeing anything new. Point lights here are small, warm and short-ranged, so they now light surfaces with
+   plain diffuse shading and skip the specular highlight maths (the sun keeps all of it). Same look at a glance, a fraction of
+   the code per light. This must run before the first material is made. */
+(function () { const C = THREE.ShaderChunk, k = 'lights_fragment_begin', s = C[k], a = s.indexOf('NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )'), b = s.indexOf('#pragma unroll_loop_end', a), call = 'RE_Direct( directLight, geometry, material, reflectedLight );';
+  if (a < 0 || b < 0 || s.slice(a, b).split(call).length !== 2) { console.warn('point light shading: engine code not as expected, left as it was'); return; }
+  C[k] = s.slice(0, a) + s.slice(a, b).replace(call, '{ float plNL = saturate( dot( geometry.normal, directLight.direction ) ); vec3 plIrr = plNL * directLight.color;\n\t\t#ifndef PHYSICALLY_CORRECT_LIGHTS\n\t\tplIrr *= PI;\n\t\t#endif\n\t\treflectedLight.directDiffuse += plIrr * BRDF_Diffuse_Lambert( material.diffuseColor ); }') + s.slice(b); })();
 'use strict';
 /* ================= CORE ================= */
 /* ---------- colour ----------
@@ -83,6 +92,30 @@ sun.shadow.mapSize.set(2048, 2048);
 { const sc = sun.shadow.camera; sc.left = -22; sc.right = 22; sc.top = 22; sc.bottom = -22; sc.near = 1; sc.far = 60; }
 sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02; sun.shadow.radius = 3.5;
 scene.add(sun); scene.add(sun.target);
+/* ---- a fixed number of lights ----
+   The engine rebuilds and recompiles EVERY material's shader whenever the number of lights in the scene changes. Scenery that
+   brings its own light (a mine's lift lantern, the lamps underground) used to change that number as it came and went. So the
+   count is now held constant: every point light made anywhere is noted, the nearest ones to the view are kept on up to a
+   budget, and unlit spares make up the difference. The same is done for the one extra sun-like light the mines use. */
+const LightBudget = { points: [], dirs: [], spareP: [], spareD: [], P: 16, D: 1, v: new THREE.Vector3(),
+  init() { const self = this, PL = THREE.PointLight, DL = THREE.DirectionalLight;
+    THREE.PointLight = function (c, i, d, k) { const l = new PL(c, i, d, k); self.points.push(l); return l; }; THREE.PointLight.prototype = PL.prototype;
+    THREE.DirectionalLight = function (c, i) { const l = new DL(c, i); self.dirs.push(l); return l; }; THREE.DirectionalLight.prototype = DL.prototype;
+    for (let i = 0; i < this.P; i++) { const l = new PL(0x000000, 0, 1, 2); l.spare = true; scene.add(l); this.spareP.push(l); }
+    for (let i = 0; i < this.D; i++) { const l = new DL(0x000000, 0); l.spare = true; scene.add(l); this.spareD.push(l); } },
+  inScene(l) { let p = l.parent; while (p) { if (p === scene) return true; if (!p.visible) return false; p = p.parent; } return false; },
+  tick() { const at = typeof camera !== 'undefined' && G.camTarget ? G.camTarget : (typeof camera !== 'undefined' ? camera.position : null); let live = [];
+    for (let i = this.points.length - 1; i >= 0; i--) { const l = this.points[i]; if (!this.inScene(l)) { if (!l.parent) { this.points.splice(i, 1); l.visible = true; } continue; } l.getWorldPosition(this.v); l._bd = at ? this.v.distanceToSquared(at) - (l.intensity > 0 ? 1e6 : 0) : 0; live.push(l); }
+    if (live.length > this.P) live.sort((a, b) => a._bd - b._bd); for (let i = 0; i < live.length; i++) { const on = i < this.P; if (live[i].visible !== on) live[i].visible = on; }
+    const needP = Math.max(0, this.P - live.length); for (let i = 0; i < this.spareP.length; i++) { const on = i < needP; if (this.spareP[i].visible !== on) this.spareP[i].visible = on; }
+    let nd = 0; for (let i = this.dirs.length - 1; i >= 0; i--) { const l = this.dirs[i]; if (l.castShadow) continue; if (!this.inScene(l)) { if (!l.parent) this.dirs.splice(i, 1); continue; } const on = nd < this.D; nd++; if (l.visible !== on) l.visible = on; }
+    const needD = Math.max(0, this.D - nd); for (let i = 0; i < this.spareD.length; i++) { const on = i < needD; if (this.spareD[i].visible !== on) this.spareD[i].visible = on; } } };
+LightBudget.init();
+/* ---- compiled shaders are kept ----
+   The engine throws a compiled shader away when the last material using it is disposed, and compiles it again the next time
+   one like it is made. A character model that is rebuilt (on opening the inventory, on changing gear) did exactly that every
+   time. Each program now gets one extra, permanent user, so once compiled it stays compiled for the session. */
+function pinPrograms() { for (const R of [typeof renderer !== 'undefined' ? renderer : null, typeof dollRenderer !== 'undefined' ? dollRenderer : null]) { if (!R || !R.info || !R.info.programs) continue; for (const p of R.info.programs) if (!p._pin) { p._pin = true; p.usedTimes++; } } }
 const flashLight = new THREE.PointLight(0xff8a3a, 0, 14, 2); scene.add(flashLight);
 
 function makeEnv(r) {

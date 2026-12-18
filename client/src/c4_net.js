@@ -603,12 +603,12 @@ function predict(dt) {
     Net.ride.cap = Net.you && Net.you.haul ? SH.WAGON.horseMul : 1; const v = SH.rideStep(Net.ride, mx, mz, !!(K.ShiftLeft || K.ShiftRight) && !(Net.you && Net.you.mex), dt), wm = c.pos.y > SH.WL + 0.05 ? 1 : SH.waterSpeed(c.pos.x, c.pos.z); c.vel.set(v[0] * wm, 0, v[1] * wm);
     const ox = c.pos.x, oz = c.pos.z, hy = SH.waterDepth(ox, oz) > SH.SWIM_DEPTH ? SH.swimY('horse') : GH(ox, oz); c.pos.x += c.vel.x * dt; c.pos.z += c.vel.z * dt; slideSteep(c, ox, oz, hy); circleObstaclesY(c.pos, 0.5, hy);
     const ny = SH.waterDepth(c.pos.x, c.pos.z) > SH.SWIM_DEPTH ? SH.swimY('horse') : GH(c.pos.x, c.pos.z);
-    c.faceYaw = yaw; c.yaw += clamp(angWrap(yaw - c.yaw), -8 * dt, 8 * dt); Net.localY = ny; Net.localVy = 0; c.airY = 0; c.groundY = ny; Net.ground = ny; Net.swim = false; c.swimming = false; c.climbU = -1; c.rollU = -1;
+    { const ry = Net.ride.yaw + clamp(angWrap(yaw - Net.ride.yaw), -1.31, 1.31); c.faceYaw = ry; c.yaw += clamp(angWrap(ry - c.yaw), -8 * dt, 8 * dt); } Net.localY = ny; Net.localVy = 0; c.airY = 0; c.groundY = ny; Net.ground = ny; Net.swim = false; c.swimming = false; c.climbU = -1; c.rollU = -1;
     const h = mountE.c; h.pos.copy(c.pos); h.gy = ny; h.yaw = Net.ride.yaw; h.vel.copy(c.vel); c.mountC = h;
   } else if (mountE && !Net.ride && mountE.c.horse) {
     // riding on a centaur's back: they steer, we just sit and look around
     const h = mountE.c; c.pos.copy(h.pos); c.vel.copy(h.vel); const gy = h.gyS || 0; Net.localY = gy; Net.localVy = 0; c.airY = 0; c.groundY = gy; Net.ground = gy; Net.swim = false; c.swimming = false; c.climbU = -1; c.rollU = -1;
-    c.faceYaw = yaw; c.yaw += clamp(angWrap(yaw - c.yaw), -8 * dt, 8 * dt); c.mountC = h.horse;
+    { const ry = h.yaw + clamp(angWrap(yaw - h.yaw), -1.31, 1.31); c.faceYaw = ry; c.yaw += clamp(angWrap(ry - c.yaw), -8 * dt, 8 * dt); } c.mountC = h.horse;
   } else if (Net.deck && Net.chars.get(Net.deck.id)) {   // walking a ship's deck: move in the ship's own frame and ride along with it
     const D = Net.deck, h = Net.chars.get(D.id).c, yw = h.yaw, s = Math.sin(yw), co = Math.cos(yw), XT = Structs.shipExtras(D.id), DF = (x, z) => SH.boatDeckFree(h.sp, D.lvl, x, z, 0.3, XT);
     const sp = c.state === 'active' && Net.you.st === 'active' && !(Net.you && Net.you.sleep) ? localSpeed(c, mx, mz) : 0, wx = mx * sp, wz = mz * sp;

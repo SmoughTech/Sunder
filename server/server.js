@@ -4386,6 +4386,7 @@ function start(opts = {}) {
   const laneQ = new Map(); let laneFound = null;
   function laneState(cl) { const q = laneQ.get(cl), f = laneFound && laneFound.list.includes(cl); send(cl, { t: 'lane', q: q ? 1 : 0, cls: q ? q.cls : '', n: laneQ.size, found: f ? Math.max(1, Math.ceil(laneFound.until - W.clock)) : 0, ok: q && q.ok ? 1 : 0, inMatch: cl.match ? 1 : 0, running: Match && !Match.over ? 1 : 0, players: Match ? Match.players.size : 0 }); }
   function laneOp(cl, m) {
+    { const c0 = W.chars.get(cl.charId); if (!(c0 && c0.lane)) { if (c0 && m.op !== 'state') c0.msg('The Instances are closed.', 'info', 'lane'); return; } }   // the lane mode is retired: nobody new can queue
     const c = W.chars.get(cl.charId);
     if (m.op === 'queue') { if (cl.match) return; if (!c || !c.alive) return send(cl, { t: 'msg', text: 'You have to be alive to queue.', cls: 'info' }); laneQ.set(cl, { cls: S.CLASSES[m.cls] ? m.cls : (c.prog && c.prog.cls) || 'fighter', race: S.RACES[m.race] ? m.race : '', ok: false }); }
     else if (m.op === 'unqueue') { laneQ.delete(cl); if (laneFound) laneFound.list = laneFound.list.filter(q => q !== cl); }
@@ -5060,7 +5061,9 @@ function start(opts = {}) {
       if (c.sleep && (Math.abs(I.mx) + Math.abs(I.mz) > 0.2 || m.atk || m.jump || m.roll)) { wake(c); m.jump = 0; m.roll = 0; }
       if (c.state === 'active' && c.frozenT <= 0) {
         c.faceYaw = I.yaw;
-        if (Number.isFinite(m.ax) && Number.isFinite(m.az)) { c.aimX = m.ax; c.aimY = Number.isFinite(m.ay) ? m.ay : 1.1; c.aimZ = m.az; c.aimId = Number.isInteger(m.aid) ? m.aid : 0; }
+        if (Number.isFinite(m.ax) && Number.isFinite(m.az)) { c.aimX = m.ax; c.aimY = Number.isFinite(m.ay) ? m.ay : 1.1; c.aimZ = m.az; c.aimId = Number.isInteger(m.aid) ? m.aid : 0;
+          /* in the saddle you can aim 75 degrees to either side of where the mount is heading, no further: no shooting back over your shoulder */
+          if (c.mount) { const mt = W.chars.get(c.mount); if (mt && !isBoat(mt)) { const dx = c.aimX - c.x, dz = c.aimZ - c.z, d = Math.hypot(dx, dz) || 1; let a = Math.atan2(dx, dz) - mt.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(a) > 1.31) { const b = mt.yaw + Math.sign(a) * 1.31; c.aimX = c.x + Math.sin(b) * d; c.aimZ = c.z + Math.cos(b) * d; c.aimId = 0; } } } }
         if (m.atk && DIRS.includes(m.atk)) startAttack(c, m.atk);
         if (m.rel) { fishRelease(c); c.c.held = false; if (c.drawing) rangedRelease(c); c.wantCast = false; }
         if (m.feint) feint(c);

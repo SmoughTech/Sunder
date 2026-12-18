@@ -252,6 +252,7 @@
       const target=Net.chars.get(id)?.c?.pos;if(target&&target.distanceToSquared(center)>.7)burst(target)
     }
     const n=a.cleric?496:a.target==='summon'?147:218;
+    if(/sanctuary/i.test(a.name||'')&&typeof holyChime==='function'){holyChime(center);return}
     SFX.tone({f:n*(1+.11*a.tier),f2:n*(a.dmg?.62:2.04),type:'sine',pos:center,dur:.42,v:.14});
     if(a.tier>=3)SFX.tone({f:n*1.5,f2:n*2.5,type:'triangle',pos:center,dur:.58,v:.09,a:.06});
   }

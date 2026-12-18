@@ -73,3 +73,7 @@ const Preload = {
     requestAnimationFrame(() => setTimeout(go, 40)); setTimeout(go, 400);   // the second timer is for a window that is not being drawn (minimised)
   };
 }
+
+/* A soft, bright chord for holy magic: stacked sine voices with slow attacks and a little shimmer above. */
+function holyChime(pos) { const N = [523.25, 659.25, 783.99, 1046.5, 1318.5]; N.forEach((f, i) => setTimeout(() => SFX.tone({ f, f2: f * 1.004, dur: 2.1 - i * 0.18, v: 0.075 - i * 0.008, type: 'sine', pos, a: 0.28 }), i * 70)); setTimeout(() => SFX.tone({ f: 2093, f2: 2637, dur: 1.2, v: 0.03, type: 'sine', pos, a: 0.4 }), 300); if (SFX.noise) SFX.noise({ dur: 1.6, f: 5200, f2: 7800, q: 3, v: 0.035, type: 'bandpass', pos, a: 0.5 }); }
+{ const fx0 = Abil.fx; Abil.fx = function (e) { if (!e || !(e.s === 'sanctuary' || e.a === 'sanctuary')) return fx0.call(this, e); const keep = {}; for (const k of ['tone', 'noise', 'whoosh', 'zap', 'boom']) { keep[k] = SFX[k]; SFX[k] = () => true; } try { fx0.call(this, e); } finally { Object.assign(SFX, keep); } const t = Net.chars.get(e.id); holyChime(t ? t.c.pos.clone() : new V3(e.x || 0, 0, e.z || 0)); }; }

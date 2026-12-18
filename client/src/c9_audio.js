@@ -15,7 +15,9 @@ const Music = {
   context(c) {
     const y = Net.you; if (!y || !c) return ''; if (y.dead) return 'dead'; const now = performance.now() / 1000;
     if (this.hp0 != null && y.hp < this.hp0 - 2) this.combatUntil = now + 14; this.hp0 = y.hp;
-    if (c.pos.x > SH.DUN.x || now < this.combatUntil || !$('waveTag').classList.contains('hidden') || (y.bm && G.night > 0.2) || !$('capBar').classList.contains('hidden')) return 'combat';
+    const digging = window.PlayWorkings && PlayWorkings.status && PlayWorkings.status().active;   // your own mine is a quiet place, not a battle
+    if ((c.pos.x > SH.DUN.x && !digging) || now < this.combatUntil || !$('waveTag').classList.contains('hidden') || (y.bm && G.night > 0.2) || !$('capBar').classList.contains('hidden')) return 'combat';
+    if (digging) return 'night';
     const st = SH.settlementAt(c.pos.x, c.pos.z, 6); if (st === 'town' || (st && Forts.mine(st))) return 'town';
     for (const s of Structs.map.values()) if (s.type === 'town_banner' && s.built && s.owner === Net.name && Math.hypot(s.x - c.pos.x, s.z - c.pos.z) < 32) return 'town';
     return G.night > 0.55 ? 'night' : 'explore';

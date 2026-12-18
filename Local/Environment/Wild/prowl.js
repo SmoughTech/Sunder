@@ -243,7 +243,7 @@ const WildProwl=(()=>{
    bind(F.mesh('Skull and muzzle'),face);
    const chin=bind(jaw.mesh('Hinged mandible'),face);
    const tailLength=D.tailL;
-   let tail;
+   let tail,tailTurn=0,tailPhase=0,tailT=null;
    if(!bear){
      const M=batch(),rows=[];
      for(let k=0;k<=16;k++){
@@ -305,13 +305,16 @@ const WildProwl=(()=>{
          (i?1:-1)*(.46+.29*twitch+.12*alive*sin(1.4*t+seed+i)),-(i?1:-1)*.19)
      }
      if(tail){
-       const turn=alive*(f.turn||0)*.25;
+       const dtT=tailT==null?0:min(.1,max(0,t-tailT));tailT=t;
+       tailPhase+=dtT*(1.95+stride*1.5);   // the sway's speed changes with the gait: add it up, never multiply the clock by it
+       tailTurn+=(alive*(f.turn||0)*.25-tailTurn)*min(1,dtT*4);
+       const turn=tailTurn;
        tail.position.set(0,bog?0:H*.31,-L*.424).applyQuaternion(f.rotation).add(f.body);
        tail.quaternion.copy(f.rotation);
        const chain=tail.skeleton.bones;
        for(let i=0;i<chain.length;i++){
          const v=i/(chain.length-1),fade=alive*(1-run*.26);
-         const wave=sin(t*(1.95+stride*1.5)+seed-v*3);
+         const wave=sin(tailPhase+seed-v*3);
          const wag=(bog?.068+.161*stride:.115+.042*stride)*wave*fade-.21*turn*(1-v);
          const lift=bog?(i===0?-.165:.026):i===0?-.95+.48*run:i>3?.243+.102*wave*fade:-.088;
          chain[i].rotation.set(lift+alive*run*.071*sin(phase-v*2),wag,0)

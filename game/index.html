@@ -7,6 +7,7 @@
 <style>
 :root{--gold:#d9b25f;--gold2:#f3d998;--ink:#e9e2d0;--dim:#9a927f;--panel:rgba(18,16,13,.92);--line:rgba(217,178,95,.35);--red:#b3261e;--blue:#4a8fe0}
 *{box-sizing:border-box}
+*{user-select:none!important;-webkit-user-select:none!important}input,textarea,[contenteditable]{user-select:text!important;-webkit-user-select:text!important}
 html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);font:13px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;user-select:none;-webkit-user-select:none}
 #game{position:fixed;inset:0}
 #game canvas{display:block;cursor:none}
@@ -1038,7 +1039,7 @@ body.building #prompt{bottom:178px}body.building #hotbar,body.building #abilbar,
 <script src="../shared/shared.js"></script>
 <script src="sfx.js"></script>
 <script>
-var APP_VERSION = "0.100.3";
+var APP_VERSION = "0.100.4";
 ;(()=>{const S=window.SHARED;(function install(S) {
   const races = {
     djinn: {
@@ -5004,7 +5005,7 @@ class Beast {
   /* a boat rides the swell: a slow bob and roll, a lean into turns; the oars sweep while it moves */
   poseBoat(sp) {
     const B = SH.BOATS[this.sp], t = G.time + (this.seed % 100), g = this.root, turn = clamp(angWrap(this.yaw - (this._py ?? this.yaw)) * 8, -0.12, 0.12); this._py = this.yaw;
-    const big = !!B.deck; if (big) { const below = Net.deck && Net.deck.lvl === 1 && (Net.chars.get(Net.deck.id) || {}).c === this; if (this.boatParts && this.boatParts.upper) this.boatParts.upper.visible = !below; if (this.boatParts && this.boatParts.wheel) this.boatParts.wheel.rotation.z = (this.wheelA = (this.wheelA || 0) * 0.9 + turn * 6); if (this.boatParts && this.boatParts.sailMat) { const me0 = Net.chars.get(Net.myId), on = (Net.deck && (Net.chars.get(Net.deck.id) || {}).c === this) || (me0 && Net.mountId && (Net.chars.get(Net.mountId) || {}).c === this); const sm = this.boatParts.sailMat; sm.opacity += ((on ? 0.25 : 1) - sm.opacity) * 0.1; sm.depthWrite = sm.opacity > 0.9; } }
+    const big = !!B.deck; if (big) { const below = Net.deck && Net.deck.lvl === 1 && (Net.chars.get(Net.deck.id) || {}).c === this; if (this.boatParts && this.boatParts.upper) this.boatParts.upper.visible = !below; if (this.boatParts && this.boatParts.wheel) this.boatParts.wheel.rotation.z = (this.wheelA = (this.wheelA || 0) * 0.9 + turn * 6); if (this.boatParts && this.boatParts.sailMat) { const me0 = Net.chars.get(Net.myId), on = (Net.deck && (Net.chars.get(Net.deck.id) || {}).c === this) || (me0 && Net.mountId && (Net.chars.get(Net.mountId) || {}).c === this); const sm = this.boatParts.sailMat; sm.opacity = 1; sm.depthWrite = true; /* sails are solid cloth for everyone, the crew included */ } }
     g.position.y += Math.sin(t * 1.3) * (big ? 0.012 : 0.035) - (this.state === 'dead' ? Math.min(6, Math.pow(this.deadT || 0, 1.6) * 0.8) : 0); g.rotation.set(Math.sin(t * 0.9) * (big ? 0.004 : 0.025) + (this.state === 'dead' ? Math.min(0.3, (this.deadT || 0) * 0.09) : 0), this.rYaw, (Math.sin(t * 1.1) * 0.03 - turn * (sp > 1 ? 1 : 0.3)) * (big ? 0.15 : 1) + (this.state === 'dead' ? Math.min(0.5, (this.deadT || 0) * 0.16) : 0), 'YXZ');   // going down: it heels over, the bow lifts and it slides under if (this.state === 'dead') g.rotation.z += Math.min(0.6, (this.deadT || 0) * 0.3);
     { const w = typeof Sea !== 'undefined' && Sea.boat(this); if (w && this.state !== 'dead') { g.position.y += w.y; g.rotation.x += w.pitch; g.rotation.z += w.roll; } }
     const P = this.boatParts; if (P && P.oars) { this.oarPh = (this.oarPh || 0) + Math.min(1, sp / 1.5) * 0.12 * 60 * (1 / 60); const a = Math.sin(this.oarPh * 3.2) * (sp > 0.15 ? 0.6 : 0.08); P.oars.forEach((o, i) => { o.rotation.y = (i ? -1 : 1) * a; o.rotation.z = (i ? 1 : -1) * (0.35 + (sp > 0.15 ? Math.cos(this.oarPh * 3.2) * 0.15 : 0)); }); }
@@ -6265,12 +6266,12 @@ function predict(dt) {
     Net.ride.cap = Net.you && Net.you.haul ? SH.WAGON.horseMul : 1; const v = SH.rideStep(Net.ride, mx, mz, !!(K.ShiftLeft || K.ShiftRight) && !(Net.you && Net.you.mex), dt), wm = c.pos.y > SH.WL + 0.05 ? 1 : SH.waterSpeed(c.pos.x, c.pos.z); c.vel.set(v[0] * wm, 0, v[1] * wm);
     const ox = c.pos.x, oz = c.pos.z, hy = SH.waterDepth(ox, oz) > SH.SWIM_DEPTH ? SH.swimY('horse') : GH(ox, oz); c.pos.x += c.vel.x * dt; c.pos.z += c.vel.z * dt; slideSteep(c, ox, oz, hy); circleObstaclesY(c.pos, 0.5, hy);
     const ny = SH.waterDepth(c.pos.x, c.pos.z) > SH.SWIM_DEPTH ? SH.swimY('horse') : GH(c.pos.x, c.pos.z);
-    c.faceYaw = yaw; c.yaw += clamp(angWrap(yaw - c.yaw), -8 * dt, 8 * dt); Net.localY = ny; Net.localVy = 0; c.airY = 0; c.groundY = ny; Net.ground = ny; Net.swim = false; c.swimming = false; c.climbU = -1; c.rollU = -1;
+    { const ry = Net.ride.yaw + clamp(angWrap(yaw - Net.ride.yaw), -1.31, 1.31); c.faceYaw = ry; c.yaw += clamp(angWrap(ry - c.yaw), -8 * dt, 8 * dt); } Net.localY = ny; Net.localVy = 0; c.airY = 0; c.groundY = ny; Net.ground = ny; Net.swim = false; c.swimming = false; c.climbU = -1; c.rollU = -1;
     const h = mountE.c; h.pos.copy(c.pos); h.gy = ny; h.yaw = Net.ride.yaw; h.vel.copy(c.vel); c.mountC = h;
   } else if (mountE && !Net.ride && mountE.c.horse) {
     // riding on a centaur's back: they steer, we just sit and look around
     const h = mountE.c; c.pos.copy(h.pos); c.vel.copy(h.vel); const gy = h.gyS || 0; Net.localY = gy; Net.localVy = 0; c.airY = 0; c.groundY = gy; Net.ground = gy; Net.swim = false; c.swimming = false; c.climbU = -1; c.rollU = -1;
-    c.faceYaw = yaw; c.yaw += clamp(angWrap(yaw - c.yaw), -8 * dt, 8 * dt); c.mountC = h.horse;
+    { const ry = h.yaw + clamp(angWrap(yaw - h.yaw), -1.31, 1.31); c.faceYaw = ry; c.yaw += clamp(angWrap(ry - c.yaw), -8 * dt, 8 * dt); } c.mountC = h.horse;
   } else if (Net.deck && Net.chars.get(Net.deck.id)) {   // walking a ship's deck: move in the ship's own frame and ride along with it
     const D = Net.deck, h = Net.chars.get(D.id).c, yw = h.yaw, s = Math.sin(yw), co = Math.cos(yw), XT = Structs.shipExtras(D.id), DF = (x, z) => SH.boatDeckFree(h.sp, D.lvl, x, z, 0.3, XT);
     const sp = c.state === 'active' && Net.you.st === 'active' && !(Net.you && Net.you.sleep) ? localSpeed(c, mx, mz) : 0, wx = mx * sp, wz = mz * sp;
@@ -9000,7 +9001,6 @@ addEventListener('keydown', e => {
     case 'KeyM': if (Lane.side || Lane.in(me() && me().pos)) Lane.big = !Lane.big; else Social.toggleMap(); break;
     case 'KeyK': Level.toggle(); break;
     case 'Quote': if (!e.repeat) Pets.toggle(); break; case 'BracketLeft': if (!e.repeat) Pets.cmd('stay'); break; case 'BracketRight': if (!e.repeat) Pets.cmd('follow'); break; case 'Backslash': if (!e.repeat) Pets.cmd('attack'); break; case 'Semicolon': if (!e.repeat) Pets.cycle(); break;
-    case 'KeyO': Lane.toggle(); break;
     case 'KeyZ': Abil.use(Lane.side ? 5 : 0); break; case 'KeyX': Abil.use(Lane.side ? 6 : 1); break; case 'KeyT': if (!Lane.side) Abil.use(2); break; case 'KeyY': if (!Lane.side) Abil.use(3); break; case 'KeyU': if (!Lane.side) Abil.use(4); break;   // in the lane Z and X are the race's two abilities
     case 'KeyJ': Galaxy.toggle(true); break;
     case 'KeyR': if (y && y.dead) { if (!Lane.backAt) send({ t: 'respawn' }); } else if (Build.type) Build.turn(); else Net.rHold = 0.0001; break;
@@ -9933,7 +9933,7 @@ const Lane = {
   toggle(on) { this.panel(); this.open = on == null ? !this.open : on; if (this.open) { if (!this.cls) this.cls = (typeof Level !== 'undefined' && Level.p && !Level.p.moba && Level.p.cls) || 'fighter'; if (!this.race) this.race = (typeof Level !== 'undefined' && Level.p && Level.p.race) || 'human'; send({ t: 'lane', op: 'state' }); } this.draw(); },
   onLane(m) { if (m.hp) { this.thp = m.hp; this.bars(); return; } if (m.recall != null) { this.recallAt = m.recall ? performance.now() + m.recall * 1000 : 0; this.recallLen = m.recall || 6; this.recallTo = m.what === 'tower' ? 'your foremost tower' : 'the castle'; if (m.broke && typeof toast === 'function') toast('Recall broken.'); return; } this.panel(); if (m.result) { this.res = m; this.open = true; this.draw(); return; } const was = this.q; this.q = m; if (m.found && !(was && was.found)) { this.open = true; this.foundAt = performance.now() + m.found * 1000; } if (!m.found) this.foundAt = 0; this.draw(); },
   draw() {
-    const w = this.panel(); this.btn.style.display = typeof Net !== 'undefined' && Net.you ? 'block' : 'none'; this.btn.style.borderColor = this.q && (this.q.q || this.q.found) ? '#f0d060' : 'rgba(232,200,120,0.35)'; this.btn.textContent = this.q && this.q.found ? '⚔ Match found!' : this.q && this.q.q ? '⚔ In queue… (O)' : '⚔ Instances (O)';
+    const w = this.panel(); this.btn.style.display = 'none'; /* the Instances are closed: no button, no key, and the server refuses the queue */ this.btn.style.borderColor = this.q && (this.q.q || this.q.found) ? '#f0d060' : 'rgba(232,200,120,0.35)'; this.btn.textContent = this.q && this.q.found ? '⚔ Match found!' : this.q && this.q.q ? '⚔ In queue… (O)' : '⚔ Instances (O)';
     w.style.display = this.open ? 'block' : 'none'; if (!this.open) return; const q = this.q || {}, B = (a, label, extra) => `<span data-a="${a}" ${extra || ''} style="display:inline-block;margin:4px 6px 0 0;padding:7px 14px;border-radius:4px;cursor:pointer;background:linear-gradient(#3a2f1c,#241c10);border:1px solid #c8a858;color:#f0dca0;font:600 13px Georgia,serif">${label}</span>`;
     let h = `<div style="display:flex;justify-content:space-between;font:700 15px Georgia,serif;letter-spacing:1px;color:#f0dca0"><span>INSTANCES</span><span data-a="x" style="cursor:pointer">✕</span></div>`;
     if (this.res) { const r = this.res; h += `<div style="margin-top:10px;font:700 20px Georgia,serif;color:${r.win ? '#9fd08a' : r.drawn ? '#e8e0cc' : '#e08a70'}">${r.win ? 'VICTORY' : r.drawn ? 'MATCH ENDED' : 'DEFEAT'}</div><div style="margin:6px 0 10px;color:#c8c0ac">${r.mins} min · level ${r.lvl} · ${r.k} kill${r.k === 1 ? '' : 's'} · ${r.d} death${r.d === 1 ? '' : 's'}<br>${r.gold || r.xp ? `You take home <b style="color:#f0d060">${r.gold} gold</b> and <b>${r.xp} experience</b>.` : 'Too short a match for a reward.'}<br>Your own character is back where it stood.</div>${B('ok', 'Done')}`; w.innerHTML = h; return; }
@@ -10094,6 +10094,10 @@ const Preload = {
   };
 }
 
+/* A soft, bright chord for holy magic: stacked sine voices with slow attacks and a little shimmer above. */
+function holyChime(pos) { const N = [523.25, 659.25, 783.99, 1046.5, 1318.5]; N.forEach((f, i) => setTimeout(() => SFX.tone({ f, f2: f * 1.004, dur: 2.1 - i * 0.18, v: 0.075 - i * 0.008, type: 'sine', pos, a: 0.28 }), i * 70)); setTimeout(() => SFX.tone({ f: 2093, f2: 2637, dur: 1.2, v: 0.03, type: 'sine', pos, a: 0.4 }), 300); if (SFX.noise) SFX.noise({ dur: 1.6, f: 5200, f2: 7800, q: 3, v: 0.035, type: 'bandpass', pos, a: 0.5 }); }
+{ const fx0 = Abil.fx; Abil.fx = function (e) { if (!e || !(e.s === 'sanctuary' || e.a === 'sanctuary')) return fx0.call(this, e); const keep = {}; for (const k of ['tone', 'noise', 'whoosh', 'zap', 'boom']) { keep[k] = SFX[k]; SFX[k] = () => true; } try { fx0.call(this, e); } finally { Object.assign(SFX, keep); } const t = Net.chars.get(e.id); holyChime(t ? t.c.pos.clone() : new V3(e.x || 0, 0, e.z || 0)); }; }
+
 /* ================= MUSIC AND SURROUNDINGS (client) ================= */
 /* Streams from game/audio through <audio> elements; every element's volume is master x music (or surroundings) x its own fade. */
 const AudioLoop = {
@@ -10111,7 +10115,9 @@ const Music = {
   context(c) {
     const y = Net.you; if (!y || !c) return ''; if (y.dead) return 'dead'; const now = performance.now() / 1000;
     if (this.hp0 != null && y.hp < this.hp0 - 2) this.combatUntil = now + 14; this.hp0 = y.hp;
-    if (c.pos.x > SH.DUN.x || now < this.combatUntil || !$('waveTag').classList.contains('hidden') || (y.bm && G.night > 0.2) || !$('capBar').classList.contains('hidden')) return 'combat';
+    const digging = window.PlayWorkings && PlayWorkings.status && PlayWorkings.status().active;   // your own mine is a quiet place, not a battle
+    if ((c.pos.x > SH.DUN.x && !digging) || now < this.combatUntil || !$('waveTag').classList.contains('hidden') || (y.bm && G.night > 0.2) || !$('capBar').classList.contains('hidden')) return 'combat';
+    if (digging) return 'night';
     const st = SH.settlementAt(c.pos.x, c.pos.z, 6); if (st === 'town' || (st && Forts.mine(st))) return 'town';
     for (const s of Structs.map.values()) if (s.type === 'town_banner' && s.built && s.owner === Net.name && Math.hypot(s.x - c.pos.x, s.z - c.pos.z) < 32) return 'town';
     return G.night > 0.55 ? 'night' : 'explore';
@@ -12337,6 +12343,7 @@ function createSunderSpiral(tree,glyphs){
       const target=Net.chars.get(id)?.c?.pos;if(target&&target.distanceToSquared(center)>.7)burst(target)
     }
     const n=a.cleric?496:a.target==='summon'?147:218;
+    if(/sanctuary/i.test(a.name||'')&&typeof holyChime==='function'){holyChime(center);return}
     SFX.tone({f:n*(1+.11*a.tier),f2:n*(a.dmg?.62:2.04),type:'sine',pos:center,dur:.42,v:.14});
     if(a.tier>=3)SFX.tone({f:n*1.5,f2:n*2.5,type:'triangle',pos:center,dur:.58,v:.09,a:.06});
   }
@@ -18860,7 +18867,7 @@ const Reefs=(()=>{
         if(Z<443||range>39*39||!SH.inWorld(X,Z,2)||OceanSurface.salt(X,Z)<.48)continue;
         const depth=SH.waterDepth(X,Z);
         if(depth<1.21)continue;
-        if(R()<.22&&depth>2.45)schools.push({x:X,z:Z,d:depth,phase:R()*TAU,off:R(),size:floor(8+R()*9),range});
+        R();   // the decorative schools are gone: the only fish in the sea are the ones you can catch
         const lush=SH.noise(X/29,Z/29,seed+326);
         // Leave broad channels of open sand between the seeded reefs.
         const bank=SH.noise(X/52,Z/52,seed+121);
@@ -18872,7 +18879,7 @@ const Reefs=(()=>{
           const a=X+cos(q)*r,b=Z+sin(q)*r,h=GH(a,b),d=WL-h;
           if(d<1.14||SH.slopeAt(a,b)>.58)continue;
           const st=R(),f=(d>2&&st<.28+.45*bed&&lush>.32);
-          const type=f&&bed>.49?3:f&&R()<.67&&d<12.2?floor(3*R()):4;
+          const type=f&&bed>.49?3:f&&R()<.67&&d>6.5?floor(3*R()):4;   // coral is a deep-water sight: never in the shallows by the shore
           const scale=(.51+.65*R())*(type===4?1.21:1);
           const width=min(scale,(d-.81)/(type===4?.7:type===3?1:1.5));
           const height=type===3?min(width*(.87+.55*R()),(d-1.25)/3.2):width;
@@ -23765,7 +23772,7 @@ const WildProwl=(()=>{
    bind(F.mesh('Skull and muzzle'),face);
    const chin=bind(jaw.mesh('Hinged mandible'),face);
    const tailLength=D.tailL;
-   let tail;
+   let tail,tailTurn=0,tailPhase=0,tailT=null;
    if(!bear){
      const M=batch(),rows=[];
      for(let k=0;k<=16;k++){
@@ -23827,13 +23834,16 @@ const WildProwl=(()=>{
          (i?1:-1)*(.46+.29*twitch+.12*alive*sin(1.4*t+seed+i)),-(i?1:-1)*.19)
      }
      if(tail){
-       const turn=alive*(f.turn||0)*.25;
+       const dtT=tailT==null?0:min(.1,max(0,t-tailT));tailT=t;
+       tailPhase+=dtT*(1.95+stride*1.5);   // the sway's speed changes with the gait: add it up, never multiply the clock by it
+       tailTurn+=(alive*(f.turn||0)*.25-tailTurn)*min(1,dtT*4);
+       const turn=tailTurn;
        tail.position.set(0,bog?0:H*.31,-L*.424).applyQuaternion(f.rotation).add(f.body);
        tail.quaternion.copy(f.rotation);
        const chain=tail.skeleton.bones;
        for(let i=0;i<chain.length;i++){
          const v=i/(chain.length-1),fade=alive*(1-run*.26);
-         const wave=sin(t*(1.95+stride*1.5)+seed-v*3);
+         const wave=sin(tailPhase+seed-v*3);
          const wag=(bog?.068+.161*stride:.115+.042*stride)*wave*fade-.21*turn*(1-v);
          const lift=bog?(i===0?-.165:.026):i===0?-.95+.48*run:i>3?.243+.102*wave*fade:-.088;
          chain[i].rotation.set(lift+alive*run*.071*sin(phase-v*2),wag,0)

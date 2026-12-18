@@ -390,7 +390,7 @@ const Reefs=(()=>{
         if(Z<443||range>39*39||!SH.inWorld(X,Z,2)||OceanSurface.salt(X,Z)<.48)continue;
         const depth=SH.waterDepth(X,Z);
         if(depth<1.21)continue;
-        if(R()<.22&&depth>2.45)schools.push({x:X,z:Z,d:depth,phase:R()*TAU,off:R(),size:floor(8+R()*9),range});
+        R();   // the decorative schools are gone: the only fish in the sea are the ones you can catch
         const lush=SH.noise(X/29,Z/29,seed+326);
         // Leave broad channels of open sand between the seeded reefs.
         const bank=SH.noise(X/52,Z/52,seed+121);
@@ -402,7 +402,7 @@ const Reefs=(()=>{
           const a=X+cos(q)*r,b=Z+sin(q)*r,h=GH(a,b),d=WL-h;
           if(d<1.14||SH.slopeAt(a,b)>.58)continue;
           const st=R(),f=(d>2&&st<.28+.45*bed&&lush>.32);
-          const type=f&&bed>.49?3:f&&R()<.67&&d<12.2?floor(3*R()):4;
+          const type=f&&bed>.49?3:f&&R()<.67&&d>6.5?floor(3*R()):4;   // coral is a deep-water sight: never in the shallows by the shore
           const scale=(.51+.65*R())*(type===4?1.21:1);
           const width=min(scale,(d-.81)/(type===4?.7:type===3?1:1.5));
           const height=type===3?min(width*(.87+.55*R()),(d-1.25)/3.2):width;

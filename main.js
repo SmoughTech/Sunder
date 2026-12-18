@@ -58,11 +58,12 @@ function createGame(query) {
   query = Object.assign({}, query, { full: DSP.full ? '1' : '0', res: DSP.res });
   gameWin = new BrowserWindow({
     width: ww, height: wh, minWidth: 960, minHeight: 600, fullscreen: DSP.full, useContentSize: true,
-    backgroundColor: '#111111', autoHideMenuBar: true, title: 'Sunder',
+    backgroundColor: '#000000', autoHideMenuBar: true, title: 'Sunder',
     icon: path.join(__dirname, 'build', 'icon.png'),
     webPreferences: { contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, preload: path.join(__dirname, 'preload.js') }
   });
-  gameWin.loadFile(path.join(__dirname, 'game', 'index.html'), { query: query || {} });
+  // the studio card plays first, on a page of its own, and then hands over to the game with the same query
+  gameWin.loadFile(path.join(__dirname, 'game', 'intro.html'), { query: query || {} });
   // F11 toggles fullscreen; Ctrl+Shift+I opens devtools for debugging.
   gameWin.webContents.on('before-input-event', (e, input) => {
     if (input.type !== 'keyDown') return;

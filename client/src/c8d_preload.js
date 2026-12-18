@@ -111,7 +111,7 @@ const Ship = {
     b.anchorObj.visible = an === 0; b.chainObj.visible = b.chainLead.visible = an === 2; }
 };
 
-/* the studio card is markup and a film in head.html now; tools/title-live.js and tools/title-render.js make the film from the game's own characters */
+/* the studio card is a film on its own page (game/intro.html) that plays before this one loads; tools/title-render.js and tools/title-encode.sh make it from the game's own characters */
 
 
 /* ---- the spell bar: ten more slots above the hotbar, cast with F1 to F10 ----

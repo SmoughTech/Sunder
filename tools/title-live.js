@@ -15,7 +15,7 @@ const TitleCard = {
     requestAnimationFrame(loop);
   },
   cast() {
-    const cv = document.getElementById('kgRun'), w = Math.min(1600, Math.max(640, innerWidth)), h = Math.round(w * (innerHeight * 0.38) / innerWidth); cv.width = w; cv.height = h; this.cv = cv; this.ctx = cv.getContext('2d'); this.w = w; this.h = h;
+    const cv = document.getElementById('kgRun'), w = Math.min(1920, Math.max(640, innerWidth)), h = Math.round(w * (innerHeight * 0.38) / innerWidth); cv.width = w; cv.height = h; this.cv = cv; this.ctx = cv.getContext('2d'); this.w = w; this.h = h;
     this.cam = new THREE.PerspectiveCamera(17, w / h, 1, 60); this.span = 2.9 * (w / h) / 2 + 1.2;   /* how far off-centre the edge of the picture is, plus a margin */
     const mkc = (equip, app) => { const c = new Character(Object.assign({ scene: dollScene, preview: true, team: 'player', name: '', isPlayer: true, pos: new V3(-99, 0, this.Z), yaw: Math.PI / 2, equip }, app)); c.combatT = 1e9; c.snap(); return c; };
     const victim = mkc({ legs: 'trousers', feet: 'boots' }, { skin: SKINS[0], hair: HAIRS[0], hairStyle: 1, beard: false }), hunter = mkc({ head: 'helm_kettle', chest: 'chainmail', legs: 'pants_leather', feet: 'boots', main: 'sword' }, { skin: SKINS[1 % SKINS.length], hair: HAIRS[2 % HAIRS.length], hairStyle: 0, beard: true }); hunter.combatT = 5;

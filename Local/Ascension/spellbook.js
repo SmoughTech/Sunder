@@ -78,7 +78,7 @@
    }
    get('article').innerHTML='<div class="gr-detail">'+sprites[current]+'<h3>'+a.name+'</h3><small>'+labels[a.target]+(['area','zone','enemy','ally','blink'].includes(a.target)?' · '+a.range+' m':'')+(['area','zone','party'].includes(a.target)?' · '+a.r+' m radius':'')+'</small><p>'+a.desc+'</p></div>'+costs(a,fee)+'<div class="gr-bottom"><p>'+esc(help)+'</p>'+cta+'</div>';
    const focus=SH.WEAPONS[Net.you?.equip?.main]?.focus,primary=focus?M.primary(p):null;
-   get('footer').innerHTML='<div><small>'+(focus?'Focus &nbsp; · &nbsp; Left click':'Casting focus')+'</small><span>'+(focus?(known(primary)?M.spells[primary].name:'No spell assigned'):'Equip a wand, staff or crystal ball')+'</span></div>'+
+   get('footer').innerHTML='<div><small>Casting</small><span>Skill slots and F1 to F10. No wand needed.</span></div>'+
      [0,1,2].map(i=>{
        const key=p.slots[i],locked=i>=st.slots;
        const visible=M.spells[key]?known(key):st.skills.has(key);

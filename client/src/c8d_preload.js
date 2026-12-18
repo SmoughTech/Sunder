@@ -136,7 +136,7 @@ const FBar = {
     const M = this.M(), p = typeof Level !== 'undefined' && Level.p; if (!this.el) { const el = document.createElement('div'); el.id = 'fbar'; el.style.cssText = 'position:fixed;left:50%;bottom:122px;transform:translateX(-50%);display:none;gap:4px;z-index:5;pointer-events:auto'; document.body.appendChild(el); this.el = el;
       el.addEventListener('pointerdown', e => { e.stopPropagation(); const b = e.target.closest('[data-i]'); if (!b) return; const i = +b.dataset.i; if (e.button === 2 || !this.slots[i]) this.pick(i, e); else this.cast(i); }); el.addEventListener('contextmenu', e => e.preventDefault()); el.addEventListener('mousedown', e => e.stopPropagation()); }
     this.load(); const inWorld = M && p && Net.you && !p.moba && document.getElementById('hotbar') && !document.getElementById('hotbar').classList.contains('hidden'), any = inWorld && (this.slots.some(Boolean) || this.ready().length > 0);
-    const sig = any ? this.slots.map(id => id + ':' + (id && M.ready(p, id) ? 1 : 0)).join() : 'off'; if (sig === this.sig) return; this.sig = sig; this.el.style.display = any ? 'flex' : 'none'; if (!any) return;
+    const sig = any ? this.slots.map(id => id + ':' + (id && M.ready(p, id) ? 1 : 0)).join() : 'off'; if (sig === this.sig) return; this.sig = sig; this.el.style.display = any ? 'flex' : 'none'; { const pr = document.getElementById('prompt'); if (pr) pr.style.bottom = any ? '176px' : ''; } if (!any) return;
     this.el.innerHTML = this.slots.map((id, i) => { const A = id && M.spells[id], g = A && this.group(id), ok = A && M.ready(p, id), ico = A && A.item && typeof ICONS !== 'undefined' && ICONS[A.item];
       return '<div data-i="' + i + '" title="' + (A ? escH(A.name) + (ok ? ' · F' + (i + 1) + ' casts it · right-click to change' : ' · not prepared') : 'F' + (i + 1) + ' · click to put a prepared spell here') + '" style="position:relative;width:44px;height:44px;border-radius:4px;border:1px solid ' + (A ? (g && g.color) || '#8a7446' : '#4a4030') + ';background:rgba(16,13,10,.72);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform .08s;opacity:' + (A && !ok ? 0.45 : 1) + '">' +
         (ico ? '<img src="' + ico + '" style="width:34px;height:34px;pointer-events:none" draggable="false">' : A ? '<span style="font-size:22px;color:' + ((g && g.color) || '#e8c880') + ';pointer-events:none">' + ((g && g.glyph) || '✦') + '</span>' : '') +
@@ -146,3 +146,34 @@ const FBar = {
 setInterval(() => { try { FBar.paint(); } catch (e) { } }, 400);
 addEventListener('keydown', e => { const m = /^F(\d+)$/.exec(e.code || ''); if (!m || +m[1] > 10 || e.ctrlKey || e.altKey || e.metaKey) return; const d = document.querySelector('dialog[open]'); if (d || (typeof G !== 'undefined' && G.uiFocus)) return; e.preventDefault(); if (e.repeat) return; try { FBar.cast(+m[1] - 1); } catch (err) { } }, true);
 addEventListener('resize', () => { try { if (typeof Settings !== 'undefined' && Settings.d) Settings.apply(); } catch (e) { } });
+
+/* ---- what the three casting implements look like when they strike ----
+   the crystal ball's beam (two strands winding round each other from the hand to the target), the staff's sweeping arc of force, and the staff's ward bubble */
+const MagicFx = {
+  bub: new Map(), geo: null,
+  hand(c) { const j = c.joints && (c.joints.haR || c.joints.haL); return j ? j.clone() : new V3(c.pos.x, (c.gy || GH(c.pos.x, c.pos.z)) + 1.2, c.pos.z); },
+  beam(e) {
+    const s = Net.chars.get(e.id); if (!s) return; const a = this.hand(s.c), t = e.t && Net.chars.get(e.t), b = t ? new V3(t.c.pos.x, e.y, t.c.pos.z) : new V3(e.x, e.y, e.z), d = b.clone().sub(a), len = d.length(); if (len < 0.2) return; d.normalize();
+    const up = Math.abs(d.y) > 0.9 ? new V3(1, 0, 0) : new V3(0, 1, 0), u = new V3().crossVectors(d, up).normalize(), v = new V3().crossVectors(d, u), ph = G.time * 9, n = Math.max(8, Math.round(len * 3.2));
+    for (let k = 0; k < 2; k++) for (let i = 0; i <= n; i++) { const f = i / n, w = ph + f * len * 1.9 + k * Math.PI, r = 0.13 * Math.sin(f * Math.PI) + 0.02, p = a.clone().addScaledVector(d, f * len).addScaledVector(u, Math.cos(w) * r).addScaledVector(v, Math.sin(w) * r); FXS.spawn(p, 0, 0, 0, k ? 0xc8a0ff : 0x8fe0ff, 0.24); }
+    if (t) for (let i = 0; i < 3; i++) FXS.spawn(b, rand(-1, 1), rand(-0.2, 1.2), rand(-1, 1), 0xe8f4ff, rand(0.15, 0.3));
+    const now = performance.now(); if (!s.beamHum || now - s.beamHum > 380) { s.beamHum = now; SFX.tone({ f: 330, f2: 345, dur: 0.5, v: 0.03, type: 'sine', pos: a, a: 0.12 }); SFX.tone({ f: 660, f2: 640, dur: 0.5, v: 0.012, type: 'triangle', pos: a, a: 0.12 }); }
+  },
+  arc(e) {
+    const y = GH(e.x, e.z) + 1.0, r = e.r || 3.8; for (let step = 0; step < 3; step++) setTimeout(() => { const rr = r * (0.35 + 0.32 * step); for (let i = 0; i <= 22; i++) { const a = e.yaw - 0.95 + 1.9 * i / 22, p = new V3(e.x + Math.sin(a) * rr, y + Math.sin(i / 22 * Math.PI) * 0.25, e.z + Math.cos(a) * rr); FXS.spawn(p, Math.sin(a) * 2.2, 0.1, Math.cos(a) * 2.2, step === 2 ? 0xbfe8ff : 0xffffff, 0.22 - step * 0.03); } }, step * 55);
+    const p = new V3(e.x, y, e.z); SFX.whoosh && SFX.whoosh(p); SFX.tone({ f: 520, f2: 180, dur: 0.22, v: 0.07, type: 'triangle', pos: p });
+  },
+  bubble(e) {
+    const s = Net.chars.get(e.id); if (!s) return; let b = this.bub.get(e.id);
+    if (e.brk) { if (b) { scene.remove(b.m); this.bub.delete(e.id); } const p = new V3(s.c.pos.x, (s.c.gy || GH(s.c.pos.x, s.c.pos.z)) + 1, s.c.pos.z); for (let i = 0; i < 46; i++) { const a = rand(0, 6.28), h = rand(-1, 1); FXS.spawn(p.clone().add(new V3(Math.cos(a) * 0.9, h * 0.9, Math.sin(a) * 0.9)), Math.cos(a) * rand(2, 5), h * 3 + 1, Math.sin(a) * rand(2, 5), 0x9fd8ff, rand(0.3, 0.6), 4); } SFX.noise({ dur: 0.3, f: 3200, f2: 900, q: 1.2, v: 0.2, type: 'bandpass', pos: p }); SFX.tone({ f: 900, f2: 200, dur: 0.35, v: 0.1, type: 'triangle', pos: p }); return; }
+    if (e.off) { if (b) b.until = performance.now() + 120; return; }
+    if (!b) { const geo = this.geo || (this.geo = new THREE.SphereGeometry(1, 28, 18)), m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x8fd0ff, transparent: true, opacity: 0.26, depthWrite: false })); const rim = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xe6f6ff, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.BackSide })); rim.scale.setScalar(1.03); m.add(rim); m.renderOrder = 3; scene.add(m); b = { m, f: e.f, flash: 0 }; this.bub.set(e.id, b); if (e.up) SFX.tone({ f: 420, f2: 760, dur: 0.18, v: 0.07, type: 'sine', pos: s.c.pos }); }
+    b.f = e.f; b.until = performance.now() + 600; if (e.hit) { b.flash = 1; SFX.tone({ f: 1250, f2: 820, dur: 0.12, v: 0.09, type: 'sine', pos: s.c.pos }); }
+  },
+  tick() {
+    const now = performance.now(); for (const [id, b] of this.bub) { const s = Net.chars.get(id); if (!s || now > b.until) { scene.remove(b.m); b.m.material.dispose(); this.bub.delete(id); continue; } const c = s.c, k = 0.72 + 0.5 * b.f; b.flash = Math.max(0, b.flash - 0.08);
+      b.m.position.set(c.pos.x, (c.joints && c.joints.pelvis ? c.joints.pelvis.y : (c.gy || GH(c.pos.x, c.pos.z)) + 0.95) + 0.05, c.pos.z); b.m.scale.setScalar(k * (1 + 0.02 * Math.sin(now / 90))); b.m.material.opacity = 0.2 + 0.1 * b.f + 0.35 * b.flash; b.m.material.color.setHex(b.f < 0.3 ? 0xffa08a : 0x8fd0ff); }
+    requestAnimationFrame(() => this.tick());
+  }
+};
+requestAnimationFrame(() => MagicFx.tick());

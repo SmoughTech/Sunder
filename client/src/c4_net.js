@@ -763,6 +763,9 @@ function onEvent(e) {
     case 'bash': { const s = Structs.map.get(e.id); const p = new V3(e.x, GH(e.x, e.z) + 1, e.z); if (e.mx && (e.a === Net.myId || (s && s.owner === Net.name))) Nums.add(new V3(e.x, GH(e.x, e.z) + 2.2, e.z), Math.ceil(e.hp / e.mx * 100) + '%', e.a === Net.myId ? '#ffd860' : '#ff6a5a', false); SFX.thud(p, false); for (let i = 0; i < 8; i++) FXB.spawn(p, rand(-1.2, 1.2), rand(0.2, 1.2), rand(-1.2, 1.2), 0x6a5a40, rand(0.3, 0.6), 1); if (s) { s.shakeT = 0.25; (Structs.shaking = Structs.shaking || new Set()).add(s); } const a = Net.chars.get(e.a); if (a && a.c.attackPose) a.c.attackPose(); break; }
     case 'blood': { if (e.on) { SFX.noise({ dur: 4, f: 120, f2: 60, q: 0.6, v: 0.5, a: 0.8 }); G.shake = Math.max(G.shake, 0.25); } break; }
     case 'ench': { const p = new V3(e.x, GH(e.x, e.z) + 1.0, e.z), col = [0, 0xc8c8c0, 0x7ad07a, 0x6aa8ff, 0xc07aff, 0xffb040][e.t] || 0xffffff; for (let i = 0; i < 26; i++) FXB.spawn(p, rand(-0.9, 0.9), rand(0.6, 2.2), rand(-0.9, 0.9), col, rand(0.5, 1.0), -1.2); if (SFX.noise) SFX.noise({ dur: 0.5, f: 900, f2: 2600, q: 3, v: 0.18, type: 'bandpass', pos: p }); break; }
+    case 'beam': MagicFx.beam(e); break;
+    case 'bubble': MagicFx.bubble(e); break;
+    case 'arc': MagicFx.arc(e); break;
     case 'rope': { const p = new V3(e.x, SH.WL + 2, e.z); SFX.noise({ dur: 0.45, f: 700, f2: 260, q: 0.9, v: 0.22, pos: p }); SFX.noise({ dur: 0.18, f: 1800, f2: 900, q: 2, v: 0.08, pos: p }); break; }
     case 'thud': { const p = new V3(e.x, GH(e.x, e.z) + 0.5, e.z); SFX.thud(p, !!e.big); if (e.big) { G.shake = Math.max(G.shake, 0.3); for (let i = 0; i < 30; i++) FXB.spawn(p, rand(-2, 2), rand(0, 1), rand(-2, 2), 0x6a5a40, rand(0.5, 1), 1); } else if (e.rock) SFX.clink(p); break; }
     case 'tree': Trees.update(e.tr); break;

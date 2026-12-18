@@ -337,7 +337,7 @@ function magicHost() {
     if (!Number.isFinite(c.aimX) || !Number.isFinite(c.aimZ)) return false;
     if (!M.ready(c.prog,id)) return report(c,'Prepare that spell first.');
     if (c.silenceUntil>W.clock) return report(c,'You are silenced.');
-    if (!A.cleric && (!WEAPONS[c.equip.main]?.focus || !c.hasHand('R'))) return report(c,'Equip a wand, staff or crystal ball.');
+    // Spells need no implement: any prepared spell can be cast bare-handed or with a sword in your fist.
     const wait=(c.acd[id]||0)-W.clock;
     if (wait>0) return report(c,A.name+' is ready in '+Math.ceil(wait)+' s.');
     if (c.spellLock>W.clock) return false;
@@ -355,18 +355,64 @@ function magicHost() {
     c.msg(A.name+'!','good','abilok');
     return true;
   }
-  function primary(c) {
-    const id=M.primary(c.prog);
-    if (!id || !cast(c,id)) { c.wantCast=false; return; }
-    // Long cooldowns follow each spell, even if it changes slots. Only the
-    // short cast animation is shared with other focuses and ranged weapons.
-    c.cd=c.cdTot=.28;
+  // The three implements are weapons of their own now, each with its own basic attack on the left button:
+  // a wand throws a quick bolt a long way, a crystal ball holds a swirling beam on one target for as long
+  // as the button is down and the target stays in reach, and a staff sweeps a short arc of force like a
+  // blade that carries a little way out. A staff's right button raises a ward bubble.
+  function attack(c) {
+    const id=c.equip.main, power=1+(c.mods?.magic||0);
+    if (c.silenceUntil>W.clock || c.bubbleOn) { c.wantCast=false; return; }
+    if (!Number.isFinite(c.aimX) || !Number.isFinite(c.aimZ)) return;
+    if (id==='crystal_ball') {
+      const cost=1.5*Math.max(.1,1-(c.mods?.cost||0)), range=10, at={x:c.aimX,y:c.y,z:c.aimZ};
+      if (c.mana<cost) { c.wantCast=false; return report(c,'Not enough mana.'); }
+      const eligible=t=>t!==c && hostile(c,t,t.id===c.aimId) && visible(c,t);
+      const pick=W.chars.get(c.aimId);
+      let t=alive(pick) && eligible(pick) && dist(c,pick)<=range+(pick.rad||0) ? pick :
+        area(c,range,q=>eligible(q) && dist(q,at)<1.7+(q.rad||0)).sort((a,b)=>dist(a,at)-dist(b,at))[0];
+      c.cd=c.cdTot=.2; unhide(c); if (t) { c.mana-=cost; c.manaDelay=MANA.delay; }   // the beam only drinks mana while it has something to bite
+      let x,y,z;
+      if (t) { x=t.x; z=t.z; y=t.y+(t.sp?Math.max(.3,(SPECIES[t.sp].h||1)*.55):1.1); c.yaw=c.faceYaw=Math.atan2(t.x-c.x,t.z-c.z);
+        hurt(t,c,{dmg:7*power,kind:'blunt',src:'magic',dism:0,knock:0,seg:'torso'}); }
+      else { const dx=at.x-c.x,dz=at.z-c.z,d=Math.hypot(dx,dz)||1,k=Math.min(range,d)/d; x=c.x+dx*k; z=c.z+dz*k; y=c.y+1.1; }
+      ev({k:'beam',id:c.id,t:t?t.id:0,x:r2(x),y:r2(y),z:r2(z)});
+    } else if (id==='staff') {
+      const reach=3.8, fx=Math.sin(c.yaw), fz=Math.cos(c.yaw);
+      c.cd=c.cdTot=.62; c.spend(5); unhide(c);
+      ev({k:'cast',id:c.id,sp:'force'});
+      ev({k:'arc',id:c.id,x:r2(c.x),z:r2(c.z),yaw:r2(c.yaw),r:reach});
+      for (const t of charsNear(c.x,c.z,reach+2)) {
+        if (!alive(t) || t===c || !hostile(c,t,t.id===c.aimId)) continue;
+        const dx=t.x-c.x, dz=t.z-c.z, d=Math.hypot(dx,dz);
+        if (d>reach+(t.rad||0) || (d>.5 && (dx*fx+dz*fz)/d<.5) || !visible(c,t)) continue;
+        hurt(t,c,{dmg:15*power,kind:'blunt',src:'magic',dism:0,knock:2.6,dx:dx/(d||1),dz:dz/(d||1),seg:'torso'});
+      }
+    } else {
+      c.cd=c.cdTot=.42; c.spend(2); unhide(c);
+      ev({k:'cast',id:c.id,sp:'force'});
+      fireProj(c,'spark',36,11*power);
+    }
+    c.youDirty=true;
   }
-  function timer(c) {
-    const id=M.primary(c.prog), left=(c.acd?.[id]||0)-W.clock;
-    return left>0 ? [r2(left), c.spellDurations?.[id]||M.spells[id].cd] : null;
+  // The staff's ward: hold the right button and a bubble takes every blow for you. It wears away while it is up
+  // and faster under blows; let it break and you are left open until it has wholly mended.
+  function ward(c,dt) {
+    const B=c.bub || (c.bub={hp:60,max:60,on:false,broken:false});
+    const want=c.alive && c.state==='active' && c.equip.main==='staff' && c.inp?.blk && !c.moba && !B.broken && !c.swim && !c.mount && !c.carry && !c.climb && !(c.frozenT>0);
+    if (want) {
+      if (!B.on) { B.on=true; ev({k:'bubble',id:c.id,f:r2(B.hp/B.max),up:1}); }
+      B.hp-=7*dt; c.cd=Math.max(c.cd||0,.18);
+      if (B.hp<=0) { B.hp=0; B.on=false; B.broken=true; c.cd=c.cdTot=1.5; ev({k:'bubble',id:c.id,f:0,brk:1}); c.msg('Your ward shatters. It must mend fully before you can raise it again.','bad','ward'); }
+      else if (tickN%5===0) ev({k:'bubble',id:c.id,f:r2(B.hp/B.max)});
+    } else {
+      if (B.on) { B.on=false; ev({k:'bubble',id:c.id,f:r2(B.hp/B.max),off:1}); }
+      if (B.hp<B.max) { B.hp=Math.min(B.max,B.hp+(B.broken?8:12)*dt); if (B.broken && B.hp>=B.max) { B.broken=false; c.msg('Your ward has mended.','info','ward'); } }
+    }
+    c.bubbleOn=B.on;
   }
-  return {step,study,cast,primary,loot,drop,guide,timer};
+  function wards() { for (const c of W.chars.values()) if (c.kind==='player' && (c.bub || c.equip.main==='staff')) ward(c,TICK); }
+  function timer(c) { return c.cd>0 && c.cdTot>.3 ? [r2(c.cd), c.cdTot] : null; }
+  return {step,study,cast,attack,wards,loot,drop,guide,timer};
 }
 
 function patch(source) {
@@ -393,9 +439,10 @@ function patch(source) {
     if(!c.moba && S.magic.spells[id]) return spellcraft.cast(c,id);
     `);
   before('const cost = (w.mana || 0) * (1 - ((c.mods && c.mods.cost) || 0));',
-    "if (c.silenceUntil>W.clock) { c.wantCast=false; return; } if(c.kind==='player' && !c.moba && w.focus) return spellcraft.primary(c);\n    ");
+    "if (c.silenceUntil>W.clock) { c.wantCast=false; return; } if(c.kind==='player' && !c.moba && w.focus && !w.spell) return spellcraft.attack(c);\n    ");
   after('function timerOut(c) { const w = c.w;', ' if(w.focus && c.prog && !c.moba) return spellcraft.timer(c);');
-  after('stepCircles(TICK);', ' spellcraft.step();');
+  after('stepCircles(TICK);', ' spellcraft.step(); spellcraft.wards();');
+  before("if (t.phaseUntil > W.clock && o.dmg > 0 && o.src !== 'magic')", "if (t.bubbleOn && t.bub && o.dmg > 0) { t.bub.hp -= o.dmg * 0.55; ev({ k: 'bubble', id: t.id, f: r2(Math.max(0, t.bub.hp) / t.bub.max), hit: 1 }); return 0; }\n    ");
   edit('const hidden = c => c.hideUntil > W.clock;', 'const hidden = c => c.hideUntil > W.clock && !(c.revealedUntil>W.clock);');
   after("const seesHidden = c => !!c && (", "c.sightUntil>W.clock || ");
   after('function animalUse(c, a) {', " if(a.conjurer) return c.msg('Conjurations vanish when their spell ends.','info','pet');");

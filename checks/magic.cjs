@@ -130,11 +130,8 @@ function run() {
   const first=M.spells[one];
   reset(first);
   c.equip.main='sword';
-  d.useAbility(c,0); assert.equal(c.mana,100); assert.equal(enemy.hp,5000);
-  c.equip.main='wand_frost';d.tryCast(c);
-  assert(c.mana<100);assert(enemy.hp<5000);
-  assert(H.timer(c)[0]>0);p.slots[0]=null;assert.equal(H.timer(c),null);
-  p.slots[0]=one;
+  // Spells need no implement: a sword in the fist is no bar to casting.
+  d.useAbility(c,0); assert(c.mana<100,'cast with a sword in hand'); assert(enemy.hp<5000);
   const damaged=enemy.hp,spent=c.mana;
   d.useAbility(c,0);
   assert.equal(c.mana,spent);

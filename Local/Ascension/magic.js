@@ -36,9 +36,9 @@ function installMagic(S) {
     }
   }
   const focuses = [
-    ['wand','Wand',{branch:1, fiber:1},'One-handed focus for any prepared spell.'],
-    ['staff','Staff',{branch:3, fiber:2, stone:1},'Two-handed focus. +10% spell damage.'],
-    ['crystal_ball','Crystal Ball',{fae_crystal:1, sand:3, iron_bar:1},'One-handed focus. Spells cost 10% less mana.']
+    ['wand','Wand',{branch:1, fiber:1},'Left click throws a quick bolt of force a long way. Spells need no wand: this is a weapon of its own.'],
+    ['staff','Staff',{branch:3, fiber:2, stone:1},'Two-handed. Left click sweeps a short arc of force in front of you. Hold right click for a ward bubble that takes blows until it breaks. +10% spell damage.'],
+    ['crystal_ball','Crystal Ball',{fae_crystal:1, sand:3, iron_bar:1},'Hold left click to pour a swirling beam into one foe within 10 m: steady harm for as long as you hold it and have mana. Spells cost 10% less mana.']
   ];
   const legacy = ['wand_fire','wand_frost','wand_storm','wand_force','wand_heal'];
   for (const [id, name, needs, desc] of focuses) {

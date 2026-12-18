@@ -73,6 +73,10 @@ function load(){
    const mod = require('../Ascension/'+name+'.cjs');
    source=(mod.patch || mod)(source);
  }
+ // The live server hands its road plan to each client as it joins, so nobody's PC has to redo the survey.
+ { const at="t: 'welcome', lifts: workings.cars(),";
+   if(source.split(at).length!==2)throw Error('Sunder live server: review the join message');
+   source=source.replace(at,at+" survey: { seed: S.terrain() && S.terrain().seed, roads: S.trails.routes() },"); }
  const mod={exports:{}};
  const run=vm.compileFunction(source,['exports','require','module','__filename','__dirname','localShared'],{filename:file});
  run(mod.exports,createRequire(file),mod,file,path.dirname(file),shared());

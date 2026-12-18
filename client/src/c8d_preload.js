@@ -9,9 +9,11 @@ const Preload = {
   ui() {
     if (this.el) return this.el; const d = this.el = document.createElement('div');
     d.style.cssText = 'position:fixed;inset:0;z-index:9000;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 40%,#2a2218 0%,#0e0c09 70%);color:#e9e2d0;font:14px/1.5 Georgia,serif;transition:opacity .45s';
-    d.innerHTML = '<div style="font:700 54px/1 Georgia,serif;letter-spacing:.32em;color:#f3d998;text-shadow:0 2px 18px rgba(217,178,95,.35);margin-left:.32em">SUNDER</div><div id="plTxt" style="margin-top:26px;opacity:.85;height:22px"></div><div style="margin-top:10px;width:380px;height:8px;border:1px solid rgba(217,178,95,.45);border-radius:4px;overflow:hidden;background:rgba(0,0,0,.5)"><div id="plBar" style="height:100%;width:0;background:linear-gradient(90deg,#8a6a2a,#f3d998)"></div></div><div style="margin-top:14px;font-size:12px;opacity:.55">Getting the world ready so it does not stutter while you play</div>';
+    d.innerHTML = '<div style="font:700 54px/1 Georgia,serif;letter-spacing:.32em;color:#f3d998;text-shadow:0 2px 18px rgba(217,178,95,.35);margin-left:.32em">SUNDER</div><style>@keyframes plspin{to{transform:rotate(360deg)}}</style><div style="margin-top:26px;width:30px;height:30px;border:3px solid rgba(217,178,95,.25);border-top-color:#f3d998;border-radius:50%;animation:plspin 1s linear infinite;will-change:transform"></div><div id="plTxt" style="margin-top:14px;opacity:.85;height:22px"></div><div style="margin-top:10px;width:380px;height:8px;border:1px solid rgba(217,178,95,.45);border-radius:4px;overflow:hidden;background:rgba(0,0,0,.5)"><div id="plBar" style="height:100%;width:0;background:linear-gradient(90deg,#8a6a2a,#f3d998)"></div></div><div style="margin-top:14px;font-size:12px;opacity:.55">Getting the world ready so it does not stutter while you play</div>';
     document.body.appendChild(d); return d;
   },
+  /* the curtain goes up the moment the server lets you in, before the world is generated: that work stops the page for some seconds, and it should look like loading, not like a frozen game. The spinner is a CSS transform so it keeps turning while the page is busy. */
+  early(text) { const d = this.ui(); d.style.display = 'flex'; d.style.opacity = '1'; const tx = document.getElementById('plTxt'), bar = document.getElementById('plBar'); if (tx) tx.textContent = text + '…'; if (bar) bar.style.width = '0'; },
   /* draw these objects once, wherever they are, so their buffers and shaders exist before they are first seen */
   warm(list) {
     const keep = []; for (const o of list) if (o) o.traverse(m => { keep.push(m, m.frustumCulled, m.visible); m.frustumCulled = false; m.visible = true; });
@@ -35,14 +37,36 @@ const Preload = {
       chunk(Object.keys(ITEMS), 6, 'Painting the inventory', L => { for (const id of L) { try { icon(id); } catch (e) { } } });
       add('Drawing the map', () => { try { Social.drawMap(); } catch (e) { } try { if (UI.renderInv) UI.renderInv(); } catch (e) { } });
     }
-    add('Stepping into the world', () => { try { renderWorld(); } catch (e) { } });
+    /* one of every animal and monster, so the first wolf does not stall the game while its shader is compiled */
+    if (first && typeof BEAST_DEF !== 'undefined') chunk(Object.keys(BEAST_DEF).concat(typeof MONSTER_DEF !== 'undefined' ? Object.keys(MONSTER_DEF) : []), 5, 'Waking the wildlife', L => { const c = typeof me === 'function' && me(), at = c ? c.pos.clone() : new THREE.Vector3(), made = []; for (const sp of L) { try { made.push(MONSTER_DEF[sp] ? new Monster({ sp, pos: at }) : new Beast({ sp, seed: 7, pos: at })); } catch (e) { } } this.warm(made.map(b => b.root).filter(Boolean)); for (const b of made) { try { b.dispose(); } catch (e) { } } });
+    /* give the display layers a moment of real frames to put their own scenery, water and character models in place, then compile every material that now exists, seen or not */
+    add('Letting the world settle', () => new Promise(r => setTimeout(r, 1500)));
+    add('Kindling every lamp', () => { try { renderer.compile(scene, camera); } catch (e) { } try { renderWorld(); } catch (e) { } });
+    add('Letting the world settle', () => new Promise(r => setTimeout(r, 600)));
+    add('Stepping into the world', () => { try { renderer.compile(scene, camera); } catch (e) { } try { renderWorld(); } catch (e) { } });
     this.i = 0; this.step();
   },
   step() {
-    const J = this.jobs, t0 = performance.now();
+    const J = this.jobs, t0 = performance.now(); let wait = null;
     if (performance.now() - this.t0 > 25000 && this.i < J.length - 1) this.i = J.length - 1;   // never hold anyone at the curtain for long: on a slow machine the rest is simply done as it comes up, as before
-    while (this.i < J.length && performance.now() - t0 < 30) { const [label, fn] = J[this.i]; try { fn(); } catch (e) { } this.i++; const tx = document.getElementById('plTxt'), bar = document.getElementById('plBar'); if (tx) tx.textContent = label + '…'; if (bar) bar.style.width = Math.round(this.i / J.length * 100) + '%'; }
+    while (this.i < J.length && performance.now() - t0 < 30) { const [label, fn] = J[this.i]; let res; try { res = fn(); } catch (e) { } this.i++; const tx = document.getElementById('plTxt'), bar = document.getElementById('plBar'); if (tx) tx.textContent = label + '…'; if (bar) bar.style.width = Math.round(this.i / J.length * 100) + '%'; if (res && typeof res.then === 'function') { wait = res; break; } }
+    if (wait) return void wait.then(() => this.step(), () => this.step());   // a job that needs real frames to pass
     if (this.i < J.length) return void setTimeout(() => this.step(), 0);
     this.ms = Math.round(performance.now() - this.t0); const d = this.el; d.style.opacity = '0'; setTimeout(() => { d.style.display = 'none'; this.busy = false; }, 480);
   }
 };
+
+/* Joining: the server's road plan is kept for the planner, the curtain goes up, the page is given a moment to paint it, and
+   only then is the join message handled (generating the terrain stops the page for several seconds). Messages that arrive
+   meanwhile wait their turn, in order. */
+{ const handle = onMsg; let held = null;
+  onMsg = function (m) {
+    if (held) { held.push(m); return; }
+    if (!m || m.t !== 'welcome') return handle(m);
+    if (m.survey) { window.SunderSurvey = m.survey; }
+    held = []; let done = false; try { Preload.early('Shaping the land'); } catch (e) { }
+    Net.inWorld = true;   // updates are let in from the join message on (see onData): they carry the first sight of your own character, so they must be kept and replayed, not dropped while the join waits
+    const go = () => { if (done) return; done = true; const q = held; try { handle(m); } finally { held = null; for (const x of q) { try { onMsg(x); } catch (e) { console.warn(e); } } } };
+    requestAnimationFrame(() => setTimeout(go, 40)); setTimeout(go, 400);   // the second timer is for a window that is not being drawn (minimised)
+  };
+}

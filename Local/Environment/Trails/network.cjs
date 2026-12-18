@@ -33,7 +33,8 @@ module.exports=function installTrails(S,survey) {
     if(T===terrain)return;
     terrain=T;crossings.clear();routes=[];
     if(!T?.H || T.seed==null)return;
-    routes=survey?.seed===T.seed?survey.roads:plan(T);
+    const given=survey||globalThis.SunderSurvey;   // the live server sends its plan with the join message
+    routes=given?.seed===T.seed?given.roads:plan(T);
     for(const r of routes)for(const b of r.bridges){
       const radius=b.length*.5+3;
       for(let i=Math.floor((b.x-radius)/32);i<=Math.floor((b.x+radius)/32);i++)

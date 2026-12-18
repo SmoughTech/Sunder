@@ -30,21 +30,22 @@ const Preload = {
     if (this.busy) return; const first = !this.ran; this.ran = true; this.busy = true; this.t0 = performance.now();
     const d = this.ui(); d.style.display = 'flex'; d.style.opacity = '1'; const J = this.jobs = [], add = (label, fn) => J.push([label, fn]), chunk = (L, n, label, fn) => { for (let k = 0; k < L.length; k += n) add(label, () => fn(L.slice(k, k + n))); };
     add('Lighting the deep places', () => { if (typeof Dungeons !== 'undefined' && !Dungeons.lights.length) for (let i = 0; i < 4; i++) { const l = new THREE.PointLight(0xffa850, 0, 16, 1.6); scene.add(l); Dungeons.lights.push(l); } });
+    if (first) add('Packing your bags', () => new Promise(r => { const quiet = SFX.play; let opened = false; let n = 0; const f = () => { if (end.done) return; if (++n < 12) return requestAnimationFrame(f); end(); }; const end = () => { if (end.done) return; end.done = true; try { pinPrograms(); } catch (e) { } try { if (opened) UI.toggleInv(false); } catch (e) { } SFX.play = quiet; r(); }; SFX.play = () => { }; let tries = 0; const open = () => { if (end.done) return; try { if (!G.invOpen && Net.you) { UI.toggleInv(true); opened = G.invOpen; } } catch (e) { return end(); } if (!opened) { if (++tries < 30) return void setTimeout(open, 150); return end(); } requestAnimationFrame(f); }; setTimeout(open, 0); setTimeout(end, 90000); }));
     add('Raising walls and roofs', () => { const objs = [...Structs.map.values()].map(s => s.obj).filter(Boolean); for (let k = objs.length - 40; k > -40; k -= 40) J.splice(this.i + 1, 0, ['Raising walls and roofs', () => this.warm(objs.slice(Math.max(0, k), k + 40))]); });
+    /* one of every animal and monster, so the first wolf does not stall the game while its shader is compiled */
+    if (first && typeof BEAST_DEF !== 'undefined') chunk(Object.keys(BEAST_DEF).concat(typeof MONSTER_DEF !== 'undefined' ? Object.keys(MONSTER_DEF) : []), 5, 'Waking the wildlife', L => { const c = typeof me === 'function' && me(), at = c ? c.pos.clone() : new THREE.Vector3(), made = []; for (const sp of L) { try { made.push(MONSTER_DEF[sp] ? new Monster({ sp, pos: at }) : new Beast({ sp, seed: 7, pos: at })); } catch (e) { } } this.warm(made.map(b => b.root).filter(Boolean)); for (const b of made) { try { b.dispose(); } catch (e) { } } });
+    /* give the display layers a moment of real frames to put their own scenery, water and character models in place, then compile every material that now exists, seen or not */
+    /* the inventory draws your character in a second graphics context, where every one of its shaders has to be compiled again: open it once behind the curtain */
+    add('Letting the world settle', () => new Promise(r => setTimeout(r, 1500)));
+    add('Kindling every lamp', () => { try { renderer.compile(scene, camera); } catch (e) { } try { renderWorld(); } catch (e) { } });
+    add('Letting the world settle', () => new Promise(r => setTimeout(r, 600)));
+    /* what you will meet first comes first (the buildings around you, your own character and bags, animals, everything now in the scene); the catalogue of every building, item and icon comes last, because on a PC where shaders compile slowly the time limit may cut the list short */
     if (first) {
       chunk(Object.keys(SH.BUILDS), 10, 'Cutting timber and stone', L => { this.once(t => structModel(t), L); this.once(t => structModel(t, true, 0.5), L); });
       chunk(Object.keys(ITEMS), 40, 'Laying out the armoury', L => this.once(id => buildItemModel(id), L));
       chunk(Object.keys(ITEMS), 6, 'Painting the inventory', L => { for (const id of L) { try { icon(id); } catch (e) { } } });
       add('Drawing the map', () => { try { Social.drawMap(); } catch (e) { } try { if (UI.renderInv) UI.renderInv(); } catch (e) { } });
     }
-    /* one of every animal and monster, so the first wolf does not stall the game while its shader is compiled */
-    if (first && typeof BEAST_DEF !== 'undefined') chunk(Object.keys(BEAST_DEF).concat(typeof MONSTER_DEF !== 'undefined' ? Object.keys(MONSTER_DEF) : []), 5, 'Waking the wildlife', L => { const c = typeof me === 'function' && me(), at = c ? c.pos.clone() : new THREE.Vector3(), made = []; for (const sp of L) { try { made.push(MONSTER_DEF[sp] ? new Monster({ sp, pos: at }) : new Beast({ sp, seed: 7, pos: at })); } catch (e) { } } this.warm(made.map(b => b.root).filter(Boolean)); for (const b of made) { try { b.dispose(); } catch (e) { } } });
-    /* give the display layers a moment of real frames to put their own scenery, water and character models in place, then compile every material that now exists, seen or not */
-    /* the inventory draws your character in a second graphics context, where every one of its shaders has to be compiled again: open it once behind the curtain */
-    add('Letting the world settle', () => new Promise(r => setTimeout(r, 1500)));
-    if (first) add('Packing your bags', () => new Promise(r => { const quiet = SFX.play; let opened = false; const end = () => { if (end.done) return; end.done = true; try { pinPrograms(); } catch (e) { } try { if (opened) UI.toggleInv(false); } catch (e) { } SFX.play = quiet; r(); }; try { SFX.play = () => { }; if (!G.invOpen && Net.you) { UI.toggleInv(true); opened = G.invOpen; } } catch (e) { return end(); } if (!opened) return end(); let n = 0; const f = () => { if (end.done) return; if (++n < 12) return requestAnimationFrame(f); end(); }; requestAnimationFrame(f); setTimeout(end, 6000); }));
-    add('Kindling every lamp', () => { try { renderer.compile(scene, camera); } catch (e) { } try { renderWorld(); } catch (e) { } });
-    add('Letting the world settle', () => new Promise(r => setTimeout(r, 600)));
     add('Stepping into the world', () => { try { renderer.compile(scene, camera); } catch (e) { } try { renderWorld(); } catch (e) { } });
     this.i = 0; this.step();
   },

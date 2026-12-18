@@ -3,6 +3,18 @@ const { app, BrowserWindow, ipcMain, shell, Menu } = require('electron');
 const path = require('path');
 const { autoUpdater } = require('electron-updater');
 
+// Graphics backend. On Windows the default (Direct3D 11) compiles the game's shaders very slowly on some PCs, which shows up
+// as multi-second freezes the first time anything new is drawn. OpenGL uses the graphics driver's own compiler instead. The
+// choice is made on the launcher and kept in graphics.json; it has to be applied here, before the app is ready.
+const fs = require('fs');
+const GFX_FILE = () => path.join(app.getPath('userData'), 'graphics.json');
+const GFX_OK = ['d3d11', 'gl'];
+function readGfx() { try { const v = JSON.parse(fs.readFileSync(GFX_FILE(), 'utf8')).angle; return GFX_OK.includes(v) ? v : 'd3d11'; } catch (e) { return 'd3d11'; } }
+const GFX = process.platform === 'win32' ? readGfx() : 'default';
+if (GFX === 'gl') app.commandLine.appendSwitch('use-angle', 'gl');
+ipcMain.handle('get-graphics', () => ({ angle: GFX, choices: process.platform === 'win32' ? GFX_OK : [] }));
+ipcMain.on('set-graphics', (_e, v) => { if (!GFX_OK.includes(v) || v === GFX) return; try { fs.mkdirSync(path.dirname(GFX_FILE()), { recursive: true }); fs.writeFileSync(GFX_FILE(), JSON.stringify({ angle: v })); } catch (e) { return; } app.relaunch(); app.exit(0); });
+
 // Let the game's synthesized audio start without an extra click.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 

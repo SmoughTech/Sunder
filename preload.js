@@ -8,7 +8,9 @@ contextBridge.exposeInMainWorld('launcher', {
   checkUpdates: () => ipcRenderer.send('check-updates'),
   installUpdate: () => ipcRenderer.send('install-update'),
   openExternal: url => ipcRenderer.send('open-external', url),
-  quit: () => ipcRenderer.send('quit')
+  quit: () => ipcRenderer.send('quit'),
+  getGraphics: () => ipcRenderer.invoke('get-graphics'),
+  setGraphics: v => ipcRenderer.send('set-graphics', v)
 });
 
 // The game window uses this for the Esc menu: window size and leaving the server.

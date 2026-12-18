@@ -299,12 +299,16 @@ const Coasts=(()=>{
     // A felled tree or a newly built wall can change a headland's
     // tessellation. Keep the wreck lottery independent of that detail.
     if(cliff)cliff.obj=outcrop(cliff,GX.rng((terrain.seed^Math.imul(cliff.x,1951)^Math.imul(cliff.z,7013))>>>0));
-    if(wash&&rnd()<.26){
+    // One hull to a stretch of shore: a chunk keeps its wreck only if it outranks all eight of its neighbours, so two never lie side by side.
+    const rank=(i,j)=>(Math.imul(i,73856093)^Math.imul(j,19349663)^terrain.seed)>>>0,mine=rank(ch.ci,ch.cj);
+    let lone=true;for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)if((i||j)&&rank(ch.ci+i,ch.cj+j)>=mine)lone=false;
+    rnd();
+    if(wash&&lone){
       const obj=wreck(wash);
       const {x,y,z,yaw}=wash;
       obj.position.set(x,y+.04,z);
       obj.rotation.set(min(.22,SH.slopeAt(x,z)),yaw,.013,'YXZ');
-      scene.add(obj);wash.obj=obj;
+      scene.add(obj);wash.obj=obj;(globalThis.SunderWrecks||(globalThis.SunderWrecks=new Set())).add(wash);
     }else wash=null;
     return {gulls,cliff,wash};
   }
@@ -415,7 +419,7 @@ const Coasts=(()=>{
     scene.remove(obj);obj.geometry.dispose();obj.material.dispose()
   }
   function release(l){
-    dispose(l?.cliff?.obj);dispose(l?.wash?.obj);
+    dispose(l?.cliff?.obj);dispose(l?.wash?.obj);if(l?.wash)globalThis.SunderWrecks?.delete(l.wash);
   }
   function clear(){
     for(const v of groynes.values())release(v);

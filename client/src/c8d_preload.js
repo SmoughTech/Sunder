@@ -77,3 +77,14 @@ const Preload = {
 /* A soft, bright chord for holy magic: stacked sine voices with slow attacks and a little shimmer above. */
 function holyChime(pos) { const N = [523.25, 659.25, 783.99, 1046.5, 1318.5]; N.forEach((f, i) => setTimeout(() => SFX.tone({ f, f2: f * 1.004, dur: 2.1 - i * 0.18, v: 0.075 - i * 0.008, type: 'sine', pos, a: 0.28 }), i * 70)); setTimeout(() => SFX.tone({ f: 2093, f2: 2637, dur: 1.2, v: 0.03, type: 'sine', pos, a: 0.4 }), 300); if (SFX.noise) SFX.noise({ dur: 1.6, f: 5200, f2: 7800, q: 3, v: 0.035, type: 'bandpass', pos, a: 0.5 }); }
 { const fx0 = Abil.fx; Abil.fx = function (e) { if (!e || !(e.s === 'sanctuary' || e.a === 'sanctuary')) return fx0.call(this, e); const keep = {}; for (const k of ['tone', 'noise', 'whoosh', 'zap', 'boom']) { keep[k] = SFX[k]; SFX[k] = () => true; } try { fx0.call(this, e); } finally { Object.assign(SFX, keep); } const t = Net.chars.get(e.id); holyChime(t ? t.c.pos.clone() : new V3(e.x || 0, 0, e.z || 0)); }; }
+
+/* ---- salvage: beached hulls and roadside shrines answer to F ---- */
+const Salvage = { done: new Map(),
+  shrines() { if (!this._s || this._seed !== (SH.terrain() && SH.terrain().seed)) { this._seed = SH.terrain() && SH.terrain().seed; this._s = []; try { for (const r of SH.trails.routes()) for (const p of r.props || []) if (p.kind === 'shrine') this._s.push(p); } catch (e) { } } return this._s; },
+  near(x, z) { let best = null; const now = performance.now() / 1000;
+    if (globalThis.SunderWrecks) for (const w of globalThis.SunderWrecks) { if (!w.obj || !w.obj.visible) continue; const d = Math.hypot(w.x - x, w.z - z); if (d < 3.6 && (!best || d < best.d)) { const k = Math.round(w.x / 14) + ',' + Math.round(w.z / 14); if ((this.done.get(k) || 0) > now) continue; best = { d: Math.max(0, d - 2.2), k: 'wreck', x: w.x, z: w.z, text: '<kbd>F</kbd> Salvage the wreck for driftwood' }; } }
+    if (SH.trails) for (const p of this.shrines()) { const d = Math.hypot(p.x - x, p.z - z); if (d < 2.6 && (!best || d - 1.2 < best.d)) best = { d: Math.max(0, d - 1.2), k: 'shrine', x: p.x, z: p.z, text: '<kbd>F</kbd> Pause at the shrine for a blessing' }; }
+    return best; },
+  use() { const c = typeof me === 'function' && me(); if (!c || !Net.you || Net.you.dead || Net.mountId) return false; const s = this.near(c.pos.x, c.pos.z); if (!s) return false; send({ t: 'salvage', k: s.k, x: +s.x.toFixed(2), z: +s.z.toFixed(2) }); return true; },
+  on(m) { this.done.set(Math.round(m.x / 14) + ',' + Math.round(m.z / 14), performance.now() / 1000 + (m.dur || 2700)); } };
+{ const handle2 = onMsg; onMsg = function (m) { if (m && m.t === 'salv') return Salvage.on(m); return handle2(m); }; }

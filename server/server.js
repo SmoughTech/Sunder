@@ -177,7 +177,7 @@ function start(opts = {}) {
   function addRock(r) { r.y = S.terrainH(r.x, r.z); r.ore = S.oreRock(r); r.ob = 'rock'; r.hp = r.hp != null ? r.hp : Math.round(r.s * 6) + 2; W.rocks.set(r.id, r); gridAdd(r); if (CHI) CHI.put(r, 'r'); }
   function treeOut(t) { return { id: t.id, x: t.x, z: t.z, type: t.type, h: t.h, r: t.r, st: t.st, fd: r2(t.fallDir), ang: r2(t.ang), br: t.br, logs: t.logs }; }
   function rockOut(r) { return { id: r.id, x: r.x, z: r.z, s: r.s, rot: r.rot, hp: r.hp, ore: r.ore || '' }; }
-  function itemOut(i) { const o = { wood: i.wood, id: i.id, type: i.type, x: r2(i.x), y: r2(i.y), z: r2(i.z), ry: r2(i.ry), rest: i.rest ? 1 : 0 }; if (i.st) o.st = i.st; if (i.ex) { o.ex = 1; if (i.ex.inv) o.full = i.ex.inv.length; if (i.ex.en) { o.enn = S.enchName(i.type, i.ex.en); o.ent = i.ex.en.t; } } if (i.type === 'bag') { o.owner = i.ownerName || ''; o.dl = r2(Math.max(0, (i.life || BAG_LIFE) - (W.clock - (i.born || 0)))); o.dt = i.life || BAG_LIFE; o.inv = i.inv || []; if (i.owner && !i.ownerFlagged) o.crime = 1; if (i.chest) { o.chest = 1; o.label = i.label; } if (i.purse) o.purse = 1; if (i.label) o.label = i.label; if (i.barrel) o.barrel = 1; if (i.remains) o.remains = 1; if (i.wreck) o.wreck = i.wreck; } return o; }
+  function itemOut(i) { const o = { wood: i.wood, id: i.id, type: i.type, x: r2(i.x), y: r2(i.y), z: r2(i.z), ry: r2(i.ry), rest: i.rest ? 1 : 0 }; if (i.st) o.st = i.st; if (i.ex) { o.ex = 1; if (i.ex.inv) o.full = i.ex.inv.length; if (i.ex.en) { o.enn = S.enchName(i.type, i.ex.en); o.ent = i.ex.en.t; } } if (i.type === 'bag') { o.owner = i.ownerName || ''; o.dl = r2(Math.max(0, (i.life || BAG_LIFE) - (W.clock - (i.born || 0)))); o.dt = i.life || BAG_LIFE; o.inv = i.inv || []; if (i.owner && !i.ownerFlagged) o.crime = 1; if (i.chest) { o.chest = 1; o.label = i.label; } if (i.purse) o.purse = 1; if (i.label) o.label = i.label; if (i.barrel) o.barrel = 1; if (i.cart) o.cart = 1; if (i.remains) o.remains = 1; if (i.wreck) o.wreck = i.wreck; } return o; }
   let saving = false;
   /* how each of the big lists is written to the save */
   const SV = {
@@ -921,6 +921,42 @@ function start(opts = {}) {
   const seaT = z => clamp((z - S.HALF) / S.SEA, 0, 1);
   let levNext = 0;
   function seaFloat(type, x, z) { const it = spawnItem(type, x, 0, z, 0, 0, 0, null, true); it.y = S.WL - 0.04; W.events = W.events.filter(e => !(e.k === 'item' && e.i.id === it.id)); ev({ k: 'item', i: itemOut(it) }); return it; }
+  /* ---- salvage: wrecked carts on the roads, beached hulls on the shore, broken barrels round the starting town, roadside shrines ----
+     Carts and shrines stand where the shared road plan put them, so the server knows them. Beached hulls are scenery only the
+     client draws, so a client asks to salvage one where it stands and the server checks the place is a beach and has not been
+     picked over lately. Nothing here is saved: after a restart everything can be searched again. */
+  const Salv = { bag: new Map(), next: new Map(), barrels: null, T: { cart: 2700, barrel: 1200, wreck: 2700, shrine: 300 } };
+  const pickN = (L, n) => { const P = L.slice(), o = []; while (o.length < n && P.length) o.push(P.splice(Math.floor(Math.random() * P.length), 1)[0]); return o; };
+  function salvInv(kind) {
+    if (kind === 'cart') return [{ id: 'silver_coin', n: randi(3, 10) }].concat(pickN([['branch', 2, 4], ['stone', 2, 4], ['fiber', 3, 6], ['plank', 1, 2], ['bread', 1, 2], ['carrot', 1, 3], ['flint', 1, 2], ['torch', 1, 1], ['bandage', 1, 1]], 2 + (Math.random() < 0.4 ? 1 : 0)).map(([id, a, b]) => ({ id, n: randi(a, b) })));
+    const base = [{ id: 'bandage', n: 1 }, { id: 'branch', n: 2 }, { id: 'stone', n: 1 }]; const r = Math.random();   // a broken barrel: the bare makings of a first tool
+    return r < 0.34 ? base : r < 0.67 ? [{ id: 'branch', n: 3 }, { id: 'stone', n: 2 }, { id: 'fiber', n: 2 }] : [{ id: 'bandage', n: 1 }, { id: 'branch', n: 2 }, { id: 'flint', n: 1 }, { id: 'berries', n: 3 }];
+  }
+  function landBag(x, z, inv, label, kind, life) { const b = spawnItem('bag', x, 0, z, 0, 0, 0, null, true); b.inv = inv; b.label = label; b.owner = ''; b.ownerName = ''; b.life = life; b[kind] = 1; W.events = W.events.filter(e => !(e.k === 'item' && e.i.id === b.id)); ev({ k: 'item', i: itemOut(b) }); return b; }
+  function roadProps(kind) { const o = []; try { for (const r of S.trails.routes()) for (const p of r.props || []) if (p.kind === kind) o.push(p); } catch (e) { } return o; }
+  function stepSalvage() {
+    const pl = [...W.chars.values()].filter(c => c.kind === 'player' && c.alive && !c.dun); if (!pl.length) return;
+    const near = (x, z, r) => pl.some(c => Math.abs(c.x - x) < r && Math.abs(c.z - z) < r);
+    const fill = (key, x, z, kind, label) => { const id = Salv.bag.get(key); if (id && W.items.has(id)) return; if (id) { Salv.bag.delete(key); Salv.next.set(key, W.clock + Salv.T[kind]); return; }   // it was emptied (or timed out) since the last look: start the wait
+      if ((Salv.next.get(key) || 0) > W.clock || !near(x, z, 90)) return; const b = landBag(x, z, salvInv(kind), label, kind, 3600); Salv.bag.set(key, b.id); };
+    for (const p of roadProps('cart')) fill('c' + Math.round(p.x) + ',' + Math.round(p.z), p.x + Math.sin(p.yaw || 0) * 0.2, p.z + Math.cos(p.yaw || 0) * 0.2, 'cart', 'Wrecked cart');
+    if (!Salv.barrels) { const R = S.rng(((W.seed || 1) ^ 0x51a7e) >>> 0), L = []; for (let k = 0; k < 600 && L.length < 12; k++) { const a = R() * 6.283, d = TOWN.half + 8 + R() * 75, x = TOWN.cx + Math.sin(a) * d, z = TOWN.cz + Math.cos(a) * d; if (S.waterDepth(x, z) > -0.3 || S.slopeAt(x, z) > 0.25 || S.settlementAt(x, z, 4) || freeAt(x, z) === null || L.some(q => Math.hypot(q.x - x, q.z - z) < 18)) continue; L.push({ x, z }); } Salv.barrels = L; }
+    for (const p of Salv.barrels) fill('b' + Math.round(p.x) + ',' + Math.round(p.z), p.x, p.z, 'barrel', 'Broken barrel');
+  }
+  /* F at a beached hull (the client says where it stands) or at a roadside shrine */
+  function salvageOp(c, m) {
+    if (!c || !c.alive || c.mount || c.dun) return;
+    if (m.k === 'shrine') { const p = roadProps('shrine').find(q => Math.hypot(q.x - c.x, q.z - c.z) < 3.2); if (!p) return; const key = 's' + c.id + ':' + Math.round(p.x) + ',' + Math.round(p.z);
+      if ((Salv.next.get(key) || 0) > W.clock && (c.fx || []).some(f => f.id === 'shrine')) return c.msg('The shrine\'s blessing is still on you.', 'info', 'shrine');
+      Salv.next.set(key, W.clock + Salv.T.shrine); addFx(c, 'shrine', 300, { sta: 0.15, mana: 0.15, res: 0.04 }); ev({ k: 'abil', id: c.id, a: 'sk', fx: 'buff', x: r2(c.x), z: r2(c.z), r: 1, s: 'sanctuary' });
+      return c.msg('You pause at the shrine. For five minutes your stamina and mana return 15% faster and you take 4% less harm.', 'good', 'shrine'); }
+    const x = +m.x, z = +m.z; if (!Number.isFinite(x) || !Number.isFinite(z) || Math.hypot(x - c.x, z - c.z) > 6) return;
+    const h = S.terrainH(x, z); if (z < 400 || Math.abs(h - S.WL - 0.3) > 0.8 || S.settlementAt(x, z, 6)) return;   // a hull lies on the wash of an open beach, nowhere else
+    const key = 'w' + Math.round(x / 14) + ',' + Math.round(z / 14); if ((Salv.next.get(key) || 0) > W.clock) return c.msg('This hull has been picked over. The sea will bring more in time.', 'info', 'salv');
+    Salv.next.set(key, W.clock + Salv.T.wreck); const give = [['driftwood', randi(2, 4)]]; if (Math.random() < 0.5) give.push(['plank', randi(1, 2)]); if (Math.random() < 0.2) give.push(['fiber', randi(2, 4)]);
+    const got = []; for (const [id, n] of give) { const left = invAdd(c, id, n); if (left) { const p = frontPos(c); for (let i = 0; i < left; i++) spawnItem(id, p.x + rand(-0.4, 0.4), 0.6, p.z + rand(-0.4, 0.4), 0, 1, 0); } got.push(n + ' ' + ITEMS[id].name.toLowerCase()); }
+    c.c.st = 'idle'; ev({ k: 'chop', x: r2(x), z: r2(z) }); c.msg('You pull ' + got.join(', ') + ' from the wreck.', 'good', 'salv'); send(c.client, { t: 'salv', x: r2(x), z: r2(z), dur: Salv.T.wreck });
+  }
   function seaBag(x, z, inv, label, kind) {
     const b = spawnItem('bag', x, 0, z, 0, 0, 0, null, true); b.y = S.WL - 0.08; b.inv = inv; b.label = label; b.owner = ''; b.ownerName = ''; b.life = 900; b[kind] = 1;
     W.events = W.events.filter(e => !(e.k === 'item' && e.i.id === b.id)); ev({ k: 'item', i: itemOut(b) }); return b;
@@ -5049,6 +5085,7 @@ function start(opts = {}) {
     if (m.t === 'shop') { shopOp(c, m); return; }
     if (m.t === 'lvl') { const c = W.chars.get(cl.charId); if (c && c.alive) lvlOp(c, m); return; }
     if (m.t === 'lane') { if (cl.joined) laneOp(cl, m); return; }
+    if (m.t === 'salvage') { if (cl.joined) salvageOp(W.chars.get(cl.charId), m); return; }
     if (m.t === 'mspend') { if (cl.match) mobaSpend(cl, m.i | 0); return; }
     if (m.t === 'abil') { const c = W.chars.get(cl.charId); if (c && c.prog && [0, 1, 2, 3, 4, 5, 6].includes(m.slot) && (m.slot < 5 || c.moba)) useAbility(c, m.slot); return; }
     if (m.t === 'in') {
@@ -5428,7 +5465,7 @@ function start(opts = {}) {
     } }
     pmark('sep'); stepTrees(dt); stepItems(dt); stepStructs(dt); stepWagons(); stepProjectiles(dt); stepFish(dt); stepCritters(dt); if (tickN % 30 === 11) stepWeather(); stepLines(dt); stepSea(dt); pirateGuns(dt); stepSwallowed(dt); if (tickN % 150 === 77) stepFaeWild(); pmark('world');
     if (tickN % 30 === 0) { stepPlants(); stepRocks(); stepFarms(1); stepBagLogs(); stepPens(1); }
-    pmark('p30'); if (tickN % 60 === 1) { townPopulate(); stepSettlements(); if (tickN % 150 === 1) stepSigns(); stepPOIs(); stepTreasure(); stepIsleLife(); stepPeddler(); stepWardens(); stepMoba(); stepLaneQ(); stepFortAddons(); stepBands(); stepZombies(); stepBlood(); stepRaces(); stepDungeons(); }
+    pmark('p30'); if (tickN % 60 === 1) { if (tickN % 300 === 1) stepSalvage(); townPopulate(); stepSettlements(); if (tickN % 150 === 1) stepSigns(); stepPOIs(); stepTreasure(); stepIsleLife(); stepPeddler(); stepWardens(); stepMoba(); stepLaneQ(); stepFortAddons(); stepBands(); stepZombies(); stepBlood(); stepRaces(); stepDungeons(); }
     pmark('p60'); if (tickN % 30 === 7) stepForts(1);
     if (tickN % 150 === 11) stepTowers();
     if (tickN % 30 === 17) stepBurning();
@@ -5506,7 +5543,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); running = false; clearTimeout(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { try { gcObs && gcObs.disconnect(); loopMon && loopMon.disable(); } catch (e) { } running = false; clearTimeout(loop); for (const cl of clients) { try { stashProfile(cl); if (cl.joined && !cl.match) saveCompanions(cl.name); } catch (e) { } } save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { tick, FORTS, craft, lookChanged, packOn, quiverFix, invAdd, fireOp, sever, startRoll, startRoll, fortOp, stepFortAddons, shopOp, useAction: typeof useAction === 'function' ? useAction : null, takeItem, knockDown, townPopulate, stepPeddler, hwTrade, vendorOp, vendorOut, makeMine, mineEnter, usePortal, dungeons, portals, dunFree, petOp, petOf, petOut, animalUse, hostileTo, tryClimb, grabLog, dropCarry, dropAction, logWoods, spawnPlayer, deathTotem, mobaBarrel, towerRuin, laneOp, mobaBots, shopOp, mobaGain, mobaSpend, mobaWave, useAbility, damageTower, die, command, mobaJoin, mobaLeave, mobaEnd, match: () => Match, storeOp, plotUse, hwPickJob, hwFind, hwMembers, hwInv, hurt, stepWildlife, sleepIn, wake, shipFurniture, wallCross, hostileTo, TOWN, castSkill, stepWardens, hwRaidStep, findPath, losClear, navBuild, NAV, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
+  return { stop, port, world: W, save, _debug: { tick, FORTS, Salv, stepSalvage, salvageOp, roadProps, craft, lookChanged, packOn, quiverFix, invAdd, fireOp, sever, startRoll, startRoll, fortOp, stepFortAddons, shopOp, useAction: typeof useAction === 'function' ? useAction : null, takeItem, knockDown, townPopulate, stepPeddler, hwTrade, vendorOp, vendorOut, makeMine, mineEnter, usePortal, dungeons, portals, dunFree, petOp, petOf, petOut, animalUse, hostileTo, tryClimb, grabLog, dropCarry, dropAction, logWoods, spawnPlayer, deathTotem, mobaBarrel, towerRuin, laneOp, mobaBots, shopOp, mobaGain, mobaSpend, mobaWave, useAbility, damageTower, die, command, mobaJoin, mobaLeave, mobaEnd, match: () => Match, storeOp, plotUse, hwPickJob, hwFind, hwMembers, hwInv, hurt, stepWildlife, sleepIn, wake, shipFurniture, wallCross, hostileTo, TOWN, castSkill, stepWardens, hwRaidStep, findPath, losClear, navBuild, NAV, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 
 module.exports = { start, VERSION };

@@ -73,7 +73,9 @@ window.PlayCombat=(()=>{
    if(st==='windup')return mix(idle,wind,smooth(p));
    if(st==='recover')return mix(end,idle,smooth(p));
    if(st!=='strike')return idle;
-   const u=p*p*(3-2*p);
+   // Mostly even speed through the cut. A fully eased strike spent half its time barely moving at either end and
+   // crossed the middle two thirds of the arc in three or four frames, which read as a slide show.
+   const u=.72*p+.28*p*p*(3-2*p);
    return mix(mix(wind,through,u),mix(through,end,u),u)
  }
  const stabs=new WeakMap();

@@ -1043,7 +1043,7 @@ body.building #prompt{bottom:178px}body.building #hotbar,body.building #abilbar,
 <script src="../shared/shared.js"></script>
 <script src="sfx.js"></script>
 <script>
-var APP_VERSION = "0.100.25";
+var APP_VERSION = "0.100.26";
 ;(()=>{const S=window.SHARED;(function install(S) {
   const races = {
     djinn: {
@@ -51416,7 +51416,9 @@ window.PlayCombat=(()=>{
    if(st==='windup')return mix(idle,wind,smooth(p));
    if(st==='recover')return mix(end,idle,smooth(p));
    if(st!=='strike')return idle;
-   const u=p*p*(3-2*p);
+   // Mostly even speed through the cut. A fully eased strike spent half its time barely moving at either end and
+   // crossed the middle two thirds of the arc in three or four frames, which read as a slide show.
+   const u=.72*p+.28*p*p*(3-2*p);
    return mix(mix(wind,through,u),mix(through,end,u),u)
  }
  const stabs=new WeakMap();
@@ -53156,9 +53158,69 @@ const playHD=(()=>{
    for(const m of roots)m.root.parent?.remove(m.root);
    cover.length=roots.length=0
  }
+ // A blade crosses its whole arc in about a seventh of a second, which is only a handful of frames however fast the
+ // machine is. Sweep a pale ribbon through the space the edge has just passed, curved between the frames that were
+ // actually drawn, so the eye reads one stroke and not a few separate poses.
+ const SMEAR={life:.14,max:20,sub:6,mat:null};
+ function smearTip(w){
+   if(w.userData.smearTip)return w.userData.smearTip;
+   w.updateWorldMatrix(true,true);
+   const inv=new T.Matrix4().copy(w.matrixWorld).invert(),rel=new T.Matrix4(),v=new T.Vector3();let y=0;
+   w.traverse(o=>{
+     const g=o.geometry;if(!g?.attributes?.position)return;
+     if(!g.boundingBox)g.computeBoundingBox();
+     const b=g.boundingBox;rel.multiplyMatrices(inv,o.matrixWorld);
+     for(let i=0;i<8;i++){v.set(i&1?b.max.x:b.min.x,i&2?b.max.y:b.min.y,i&4?b.max.z:b.min.z).applyMatrix4(rel);if(v.y>y)y=v.y}
+   });
+   return w.userData.smearTip=y>.05?y:.6
+ }
+ function smearOff(e){if(e?.smear){e.smear.mesh.visible=false;e.smear.pts.length=0}}
+ function smear(e,c){
+   const swinging=c.combat.st==='strike'&&c.state==='active'&&c.wtype()==='melee';
+   let s=e.smear;
+   if(!s){
+     if(!swinging)return;
+     SMEAR.mat=SMEAR.mat||new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,
+       vertexShader:'attribute float fade;varying float vFade;void main(){vFade=fade;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+       fragmentShader:'varying float vFade;void main(){gl_FragColor=vec4(1.0,0.98,0.94,vFade);}'});
+     const n=(SMEAR.max-1)*SMEAR.sub+1,g=new T.BufferGeometry(),idx=[];
+     g.setAttribute('position',new T.BufferAttribute(new Float32Array(n*6),3));
+     g.setAttribute('fade',new T.BufferAttribute(new Float32Array(n*2),1));
+     for(let i=0;i<n-1;i++){const a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2)}
+     g.setIndex(idx);
+     const mesh=new T.Mesh(g,SMEAR.mat);mesh.frustumCulled=false;mesh.renderOrder=4;mesh.visible=false;
+     s=e.smear={mesh,pts:[],b:new T.Vector3(),d:new T.Vector3()}
+   }
+   const t=now/1000,P=s.pts;
+   if(swinging){
+     const C=e.model.c,w=c.atkLeft&&C.offObj?.visible&&c.dualOff?.()?C.offObj:C.weaponObj;
+     if(w?.visible){
+       const y=smearTip(w);w.updateWorldMatrix(true,false);
+       const b=new T.Vector3(0,y*.38,0).applyMatrix4(w.matrixWorld),tip=new T.Vector3(0,y,0).applyMatrix4(w.matrixWorld);
+       if(P.length&&P[P.length-1].tip.distanceToSquared(tip)>9)P.length=0;   // teleported: do not draw a ribbon across the map
+       P.push({b,tip,d:tip.clone().sub(b),t});if(P.length>SMEAR.max)P.shift()
+     }
+   }
+   while(P.length&&t-P[0].t>SMEAR.life)P.shift();
+   if(P.length<2){s.mesh.visible=false;return}
+   if(s.mesh.parent!==c.scene)c.scene.add(s.mesh);
+   const pos=s.mesh.geometry.attributes.position,col=s.mesh.geometry.attributes.fade;let n=0;
+   const put=(A,B,f)=>{
+     s.b.lerpVectors(A.b,B.b,f);
+     const la=A.d.length(),lb=B.d.length();
+     s.d.lerpVectors(A.d,B.d,f).setLength(la+(lb-la)*f);   // turn the edge about the hand, so the ribbon bows outward instead of cutting the corner
+     const age=(t-(A.t+(B.t-A.t)*f))/SMEAR.life,a=Math.max(0,1-age)**1.6*.46;
+     pos.setXYZ(n*2,s.b.x,s.b.y,s.b.z);pos.setXYZ(n*2+1,s.b.x+s.d.x,s.b.y+s.d.y,s.b.z+s.d.z);
+     col.setX(n*2,0);col.setX(n*2+1,a);n++
+   };
+   for(let i=0;i<P.length-1;i++)for(let j=0;j<SMEAR.sub;j++)put(P[i],P[i+1],j/SMEAR.sub);
+   put(P[P.length-2],P[P.length-1],1);
+   pos.needsUpdate=col.needsUpdate=true;s.mesh.geometry.setDrawRange(0,(n-1)*6);s.mesh.visible=true
+ }
  function release(key){
    const entry=pool.get(key);if(!entry)return;
    pool.delete(key);
+   if(entry.smear){entry.smear.mesh.parent?.remove(entry.smear.mesh);entry.smear.mesh.geometry.dispose()}
    const {root}=entry.model;
    root.parent?.remove(root);
    const resources=new Set(),common=new Set([...Object.values(GEOS),...Object.values(MATS)]);
@@ -53369,7 +53431,7 @@ const playHD=(()=>{
      const e=get(c,v,skin),m=e.model;
      active.add(c);
      // Off screen there is nothing to dress: keep the model (so it need not be rebuilt) and leave it be.
-     if(!self&&!e.custom){view.center.set(c.pos.x,(c.gyS||0)+1,c.pos.z);if(!lens.intersectsSphere(view))return}
+     if(!self&&!e.custom){view.center.set(c.pos.x,(c.gyS||0)+1,c.pos.z);if(!lens.intersectsSphere(view)){smearOff(e);return}}
      e.near=self||c.pos.distanceToSquared(G.player?.pos||c.pos)<81;
      origin.set(c.pos.x,c.gyS||0,c.pos.z);rotation.setFromAxisAngle(up,c.yaw);inverse.copy(rotation).invert();
      m.root.position.setScalar(0);m.root.quaternion.identity();m.root.scale.setScalar(1);m.root.updateMatrixWorld(true);
@@ -53382,6 +53444,7 @@ const playHD=(()=>{
      }else{follow(e,c,dt);if(c.missing.size)for(const side of ['L','R'])if(c.missing.has('arm'+side)||c.missing.has('fore'+side)){hide(m.hands?.[side]?.root);hide(m.c['palm'+side])}}
      m.root.position.applyQuaternion(rotation).add(origin);m.root.quaternion.premultiply(rotation);
      globalThis.PlayEnvironment?.crew?.fit(m.root,c,e.custom);
+     if(!e.custom)smear(e,c);
      expose(e,c,c.scene,e.custom);stats.players++;
      if(self)globalThis.PlayLighting?.contactPose?.(c,m);
      if(self){stats.current=m.id;stats.reason=''}
@@ -53433,7 +53496,7 @@ const playHD=(()=>{
       nearby.sort((a,b)=>a.d-b.d);
       for(const {c} of nearby.slice(0,12))avatar(c,dt,false)
      }
-     for(const [k,e] of pool)if(!active.has(k)&&(now-e.age>4200||k!=='doll'&&k.gone))release(k)
+     for(const [k,e] of pool)if(!active.has(k)){smearOff(e);if(now-e.age>4200||k!=='doll'&&k.gone)release(k)}
    }catch(err){restore();report(err);stats.enabled=false}
    const deck=globalThis.PlayEnvironment?.crew;
    try{deck?.begin();return original()}finally{deck?.end();restore()}

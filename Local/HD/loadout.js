@@ -12,23 +12,26 @@ window.PlayLoadout=(()=>{
  const slots=Object.fromEntries(Object.entries(Slots.choices).map(([k,opts])=>[k,new Set(opts.map(v=>v.id))]));
  const tint=value=>Number.isInteger(value)&&value>=0&&value<=0xffffff?value:undefined;
  function read(c,app=c?.app){
-   if(!c||c.gone||c.beast||c.monster||c.zombie)return null;
-   const race=c.race||app?.race||'human';   // guards, bandits and townsfolk are people too: they wear the same models and gear as players
-   if(!supported[race])return null;
+   if(!c||c.gone||c.beast||c.monster)return null;
+   // Guards, bandits, townsfolk and the walking dead are people too: they wear the same models and gear as players.
+   // Nothing here may send a person back to the old blocky body: a race with no model of its own borrows the human one,
+   // and a piece of gear with no art of its own is left off.
+   let race=c.race||app?.race||'human';
+   // (Spirits, robed wraiths and the bloated dead are monsters with shapes of their own, not people: they keep them.)
+   if(!supported[race]){if(race==='zombie'||SH.RACES[race])race='human';else return null}
    const wolf=race==='werewolf'&&(c.wolf||(!c.race&&app?.wolf));
    const id=wolf?'wolf-form-hd':supported[race],eq=c.equip||{};
    const gear=Slots.empty();
    for(const src in wear){
      const dest=wear[src],name=eq[src]||'';
-     if(!slots[dest].has(name))return null;
-     gear[dest]=name
+     gear[dest]=slots[dest].has(name)?name:''
    }
-   const main=eq.main||'',off=eq.off||'';
-   if(main&&ITEMS[main]?.slot!=='main')return null;
-   if(off&&ITEMS[off]?.slot!=='off'&&!SH.offhandable(off))return null;
+   let main=eq.main||'',off=eq.off||'';
+   if(main&&ITEMS[main]?.slot!=='main')main='';
+   if(off&&ITEMS[off]?.slot!=='off'&&!SH.offhandable(off))off='';
    gear.main=main;gear.off=ITEMS[main]?.twoH?'':off;
-   const horse=race==='centaur',chest2=horse&&eq.chest2||'',legs2=horse&&eq.legs2||'';
-   if(!slots.torso.has(chest2)||!slots.legs.has(legs2))return null;
+   const horse=race==='centaur';let chest2=horse&&eq.chest2||'',legs2=horse&&eq.legs2||'';
+   if(!slots.torso.has(chest2))chest2='';if(!slots.legs.has(legs2))legs2='';
    const look=wolf?{}:{
       skin:tint(app?.skin),hair:tint(app?.hair),dye:tint(app?.dye),
       hairStyle:[0,1,2].includes(app?.hairStyle)?app.hairStyle:0,

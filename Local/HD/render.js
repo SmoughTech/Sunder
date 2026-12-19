@@ -3,7 +3,7 @@
 const playHD=(()=>{
  const T=THREE,V=T.Vector3,Q=T.Quaternion,up=new V(0,1,0);
  const original=renderWorld,drawDoll=dollRenderer.render,originalRefresh=refreshDoll;
- const origin=new V(),rotation=new Q(),inverse=new Q(),pool=new Map(),failed=new Set();
+ const origin=new V(),rotation=new Q(),inverse=new Q(),pool=new Map(),failed=new Map();
  const lens=new T.Frustum(),lensM=new T.Matrix4(),view=new T.Sphere(new V(),1.6);
  const cover=[],roots=[],active=new Set(),forms=['arachnid','djinn','rat-king','gorgon'];
  // A saved Studio outfit is an explicit, local appearance override. Never
@@ -24,7 +24,18 @@ const playHD=(()=>{
  const timeStep=x=>Math.min(.083,Math.max(.001,x));
  const originalMeshes=a=>Object.values(a.segs).concat([a.horse?.root,a.weaponObj,a.offObj,a.cape?.mesh]);
  function hide(o){if(o?.visible){cover.push(o);o.visible=false}}
+ // Burnt, frozen or cloaked: the same model, drawn for this frame in one plain material and handed its own back afterwards.
+ const fxMats={},swaps=[];let budget=0;
+ function fxMat(kind,skinned){
+   const k=kind+(skinned?'s':'');
+   return fxMats[k]||(fxMats[k]=new T.MeshStandardMaterial(kind==='char'?{color:0x17130f,roughness:.96,metalness:0,skinning:skinned}:
+     kind==='ice'?{color:0xa8d8ff,roughness:.18,metalness:.1,emissive:0x16324a,skinning:skinned}:
+     {color:0x9db2cc,transparent:true,opacity:.4,depthWrite:false,skinning:skinned}))
+ }
+ function tint(m,kind){m.root.traverse(o=>{if(o.isMesh&&o.material){swaps.push(o,o.material);o.material=fxMat(kind,!!o.isSkinnedMesh)}})}
+ const bad=key=>{const t=failed.get(key);if(t===undefined)return false;if(now-t>6000){failed.delete(key);return false}return true};
  function restore(){
+   for(let i=0;i<swaps.length;i+=2)swaps[i].material=swaps[i+1];swaps.length=0;
    for(const o of cover)o.visible=true;
    for(const m of roots)m.root.parent?.remove(m.root);
    cover.length=roots.length=0
@@ -161,11 +172,19 @@ const playHD=(()=>{
     stats.builds++;return m
    }finally{CHAR_ID=seq;G.time=time}
  }
- function get(key,data,skin){
+ function get(key,data,skin,wait){
    const id=(skin||'match')+':'+data.key;
    let e=pool.get(key);
    if(e?.id!==id){
-    const m=make(data,skin);
+    if(wait&&budget<=0)return null;budget--;
+    // If the full outfit cannot be built, build it without what is in the hands (the old weapon model stays in view),
+    // and failing that the bare body. A person is never handed back to the old blocky model over a piece of kit.
+    let m;
+    try{m=make(data,skin)}catch(err){
+      report(err);
+      try{m=make({...data,quiver:false,gear:{...data.gear,main:'',off:''}},skin)}
+      catch(err2){m=make({...data,quiver:false,chest2:'',legs2:'',gear:Object.fromEntries(Object.keys(data.gear).map(k=>[k,'']))},skin)}
+    }
     if(e)release(key);
     e={id,model:m,clip:'idle',phase:0,age:now,custom:!!skin};
     pool.set(key,e)
@@ -230,6 +249,8 @@ const playHD=(()=>{
    // The old body stops moving the joints of a limb that has been cut off: they stay where the cut happened while
    // the owner runs on, and anything fitted between the stump and those joints (arm, hand, sleeve) would stretch
    // across the field. Fold every lost joint in to its stump.
+   // Belt and braces: no joint of a person is ever metres from their own hips. One that is has been left behind somewhere.
+   for(const J of c.drawJ!==c.joints?[c.joints,c.drawJ]:[c.joints])for(const k of JOINTS)if(J[k].distanceToSquared(J.pelvis)>12*c.sc*c.sc)J[k].copy(J.pelvis);
    if(source.missing.size)for(const piece of source.missing){
     const P=PIECES[piece];if(!P)continue;
     let n=0;for(const j of P.j){n++;for(const J of c.drawJ!==c.joints?[c.joints,c.drawJ]:[c.joints]){J[j].copy(J[P.cut]);J[j].y-=.015*n}}
@@ -266,18 +287,16 @@ const playHD=(()=>{
    // The costly fitting (armour shells bending at the joints, boots and greaves, cloth) runs every frame for you and
    // whoever is close, and every third frame, in turn, for the rest of a crowd.
    e.tick=(e.tick||0)+1;
-   if(e.near||!e.fitted||(e.tick+(m.id?.length||0))%3===0){
+   if(e.near||!e.fitted||(e.tick+(m.id?.length||0))%(e.far?6:3)===0){
      e.fitted=true;
      HDKit.poseArmor(m);m.root.updateMatrixWorld(true);m.fitArmor?.();
      if(m.gear.legs||m.gear.feet)LowerGear.pose(m);
-     m.tailMotion?.(clip,phase,dt*(e.near?1:3));m.cloth?.(clip,phase,dt*(e.near?1:3))
+     m.tailMotion?.(clip,phase,dt*(e.near?1:e.far?6:3));m.cloth?.(clip,phase,dt*(e.near?1:e.far?6:3))
    }else m.root.updateMatrixWorld(true)
  }
  function matches(c){
    if(!c||c.gone||!c.drawJ||!c.segs?.torso?.parent||!c.segs.torso.visible)return 'unavailable';
-   if(c.hiddenFx||c.fow)return 'stealth';
-   if(forms.includes(c.race))return '';
-   if(c.charred||c.frozen>0)return 'material effect';
+   if(c.fow||(c.hiddenFx&&c!==G.player))return 'stealth';   /* unseen: the old body is hidden too, so nothing is drawn at all */
    // A body that is knocked flying, cut up or dead keeps its Studio model: the model follows the same
    // bones the old body does, and a severed part is hidden on both. Nobody swaps bodies when they fall.
    return ''
@@ -295,18 +314,21 @@ const playHD=(()=>{
  }
  function avatar(c,dt,self){
    const reason=matches(c);if(reason){if(self)stats.reason=reason;return}
-   const v=PlayLoadout.read(c);if(!v||failed.has(v.key)){if(self)stats.reason='unmatched appearance';return}
+   const v=PlayLoadout.read(c);if(!v||bad(v.key)){if(self)stats.reason='unmatched appearance';return}
    if(self)applyLook(v);
    const skin=forms.includes(c.race)?c.race:self&&stats.enabled&&!c.wolf&&forms.includes(preference)?preference:null;
    try{
-     const e=get(c,v,skin),m=e.model;
+     const e=get(c,v,skin,!self);
+     // Too many new faces in one frame: this one is dressed on the next. Until then it is simply not drawn.
+     if(!e){for(const o of originalMeshes(c))hide(o);return}
+     const m=e.model;
      active.add(c);
      // Off screen there is nothing to dress: keep the model (so it need not be rebuilt) and leave it be.
      if(!self&&!e.custom){view.center.set(c.pos.x,(c.gyS||0)+1,c.pos.z);if(!lens.intersectsSphere(view)){smearOff(e);return}}
-     e.near=self||c.pos.distanceToSquared(G.player?.pos||c.pos)<81;
+     {const d2=self?0:c.pos.distanceToSquared(G.player?.pos||c.pos);e.near=d2<81;e.far=d2>900}
      origin.set(c.pos.x,c.gyS||0,c.pos.z);rotation.setFromAxisAngle(up,c.yaw);inverse.copy(rotation).invert();
      m.root.position.setScalar(0);m.root.quaternion.identity();m.root.scale.setScalar(1);m.root.updateMatrixWorld(true);
-     clock(e,c,dt);
+     clock(e,c,c.frozen>0?0:dt);
      if(e.custom){
        PlayRaceMotion.pose(m,c,e.clip,e.phase,dt);
        if(c.race==='arachnid')m.root.scale.multiplyScalar(.72);   // the spider folk stood far too large beside everyone else
@@ -317,9 +339,10 @@ const playHD=(()=>{
      globalThis.PlayEnvironment?.crew?.fit(m.root,c,e.custom);
      if(!e.custom)smear(e,c);
      expose(e,c,c.scene,e.custom);stats.players++;
+     if(c.charred)tint(m,'char');else if(c.frozen>0)tint(m,'ice');else if(c.hiddenFx)tint(m,'ghost');
      if(self)globalThis.PlayLighting?.contactPose?.(c,m);
      if(self){stats.current=m.id;stats.reason=''}
-   }catch(err){failed.add(v.key);release(c);report(err);if(self)stats.reason='fit failed'}
+   }catch(err){failed.set(v.key,now);release(c);report(err);if(self)stats.reason='fit failed'}
  }
  function report(err){
    stats.errors++;console.error('Studio model fallback',err?.stack||err)
@@ -346,7 +369,7 @@ const playHD=(()=>{
  };
  function world(){
    const dt=timeStep(G.time-lastT);lastT=G.time;now=performance.now();
-   stats.players=0;stats.current=null;stats.reason='original';active.clear();
+   stats.players=0;stats.current=null;stats.reason='original';active.clear();budget=3;
    try{camera.updateMatrixWorld();lens.setFromProjectionMatrix(lensM.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))}catch{}
    try{
      const p=G.player;
@@ -360,15 +383,19 @@ const playHD=(()=>{
        if(e.c===p||e.asleep||!(e.c instanceof Character))continue;
        const d=e.c.pos.distanceToSquared(p.pos);
        if(forms.includes(e.c.race))avatar(e.c,dt,false);
-       // Everyone on screen wears the Studio models: players first, then guards, bandits and
-       // townsfolk. One already drawn keeps its model a little farther out so it does not flicker at the edge.
-       else if(stats.enabled&&d<(pool.has(e.c)?1024:784))nearby.push({d:e.look?.kind==='player'?d*.25:d,c:e.c})
+       // Everyone on screen wears the Studio models, at any distance: players first, then guards, bandits, townsfolk
+       // and the dead. Those out of view cost nothing and keep their model ready for when they come back into it.
+       else if(stats.enabled){
+        view.center.set(e.c.pos.x,(e.c.gyS||0)+1,e.c.pos.z);
+        if(!lens.intersectsSphere(view)){const pe=pool.get(e.c);if(pe){pe.age=now;smearOff(pe)}continue}
+        nearby.push({d:e.look?.kind==='player'?d*.25:d,c:e.c})
+       }
       }
       nearby.sort((a,b)=>a.d-b.d);
-      for(const {c} of nearby.slice(0,12))avatar(c,dt,false)
+      for(const {c} of nearby.slice(0,70))avatar(c,dt,false)
      }
      for(const [k,e] of pool)if(!active.has(k)){smearOff(e);if(now-e.age>4200||k!=='doll'&&k.gone)release(k)}
-   }catch(err){restore();report(err);stats.enabled=false}
+   }catch(err){restore();report(err)}
    const deck=globalThis.PlayEnvironment?.crew;
    try{deck?.begin();return original()}finally{deck?.end();restore()}
  }
@@ -392,16 +419,17 @@ const playHD=(()=>{
  }
  function inventory(view,cam){
    const custom=forms.includes(G.player?.race);
-   if((!stats.enabled&&!custom)||view!==dollScene||!dollChar||!G.player||(dollChar.missing.size&&!custom))return drawDoll.apply(this,arguments);
+   if((!stats.enabled&&!custom)||view!==dollScene||!dollChar||!G.player)return drawDoll.apply(this,arguments);
    stats.doll=null;
    try{
     const p=G.player,v=PlayLoadout.read({race:p.race,wolf:p.wolf,app:p.app,isPlayer:true,equip:dollChar.equip});
-    if(v&&!failed.has(v.key)){
+    if(v&&!bad(v.key)){
       applyLook(v);
       const skin=custom?p.race:!p.wolf&&forms.includes(preference)?preference:null;
       const e=get('doll',v,skin),m=e.model;
       m.root.position.setScalar(0);m.root.rotation.set(0,0,0);m.root.updateMatrixWorld(true);
       LabRig.sample(m,'idle',(G.time*.25)%1,{},.016);
+      if(!custom)for(const piece of dollChar.missing){for(const k of PIECES[piece]?.s||[])hide(m.c.segs[k]);if(/^(arm|fore)/.test(piece)){hide(m.hands?.[piece.slice(-1)]?.root);hide(m.c['palm'+piece.slice(-1)])}}
       // Fit the rotating preview to the bag's 248 x 380 view, independent
       // from the gameplay camera and the player's actual world position.
       if(!e.fit){
@@ -467,7 +495,22 @@ const playHD=(()=>{
    }finally{restore()}
  }
  renderWorld=world;refreshDoll=portrait;dollRenderer.render=inventory;
- return Object.freeze({status:()=>({...stats}),toggle,createRaceModel,stage})
+ // For the checks: can this look be dressed, and with what was it dressed?
+ function probe(look){
+   const seq=CHAR_ID,time=G.time;
+   try{
+     const v=PlayLoadout.read(look);if(!v)return 'no model';
+     let step='full';
+     try{make(v,null)}catch(err){step='no weapon: '+String(err?.message).slice(0,50);
+       try{make({...v,quiver:false,gear:{...v.gear,main:'',off:''}},null)}catch(err2){step='bare body: '+String(err2?.message).slice(0,50);
+         make({...v,quiver:false,chest2:'',legs2:'',gear:Object.fromEntries(Object.keys(v.gear).map(k=>[k,'']))},null)}}
+     const eq=look.equip||{},dropped=[];
+     for(const k of ['head','chest','hands','legs','feet','back'])if(eq[k]&&!Object.values(v.gear).includes(eq[k]))dropped.push(eq[k]);
+     if(eq.main&&v.gear.main!==eq.main)dropped.push(eq.main);if(eq.off&&v.gear.off!==eq.off&&!ITEMS[eq.main]?.twoH)dropped.push(eq.off);
+     return step+(dropped.length?' (left off: '+dropped+')':'')
+   }catch(err){return 'FAILED '+String(err?.message).slice(0,60)}finally{CHAR_ID=seq;G.time=time}
+ }
+ return Object.freeze({status:()=>({...stats}),toggle,createRaceModel,stage,probe})
 })();
 Object.defineProperty(globalThis,'PlayHD',{value:playHD});
 

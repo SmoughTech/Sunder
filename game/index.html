@@ -1043,7 +1043,7 @@ body.building #prompt{bottom:178px}body.building #hotbar,body.building #abilbar,
 <script src="../shared/shared.js"></script>
 <script src="sfx.js"></script>
 <script>
-var APP_VERSION = "0.100.29";
+var APP_VERSION = "0.100.30";
 ;(()=>{const S=window.SHARED;(function install(S) {
   const races = {
     djinn: {
@@ -9027,6 +9027,7 @@ let hudLootT = 0; const escH = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&
 /* the bow's draw ring round the cursor: fills yellow as the draw builds, green while it is held at full power, red once the arm starts to tire */
 function drawRing(c, nowS) { const w = $('drw'), on = c.drawing && c.state === 'active'; if (!on) { if (Net.drwOn) { w.style.display = 'none'; Net.drwOn = false; } Net.drawFull = 0; } else { const f = clamp(c.drawAmt || 0, 0, 1); if (f < 1) Net.drawFull = 0; else if (!Net.drawFull) Net.drawFull = nowS; const st = f < 1 ? '' : nowS - Net.drawFull > SH.BOW.sweet ? 'over' : 'sweet'; if (!Net.drwOn) { w.style.display = 'block'; Net.drwOn = true; } if (w.getAttribute('class') !== st) w.setAttribute('class', st); w.lastChild.setAttribute('stroke-dashoffset', (207.3 * (1 - f)).toFixed(1)); } }
 function updateHUD(dt, h) {
+  { const F = updateHUD.fps || (updateHUD.fps = { n: 0, t: performance.now(), v: 0 }); F.n++; const tn = performance.now(); if (tn - F.t >= 500) { F.v = Math.round(F.n * 1000 / (tn - F.t)); F.n = 0; F.t = tn; } }   /* frames drawn a second, shown in the corner so a slow picture can be told from a stiff animation */
   const ret = $('reticle'); ret.style.left = Input.mx + 'px'; ret.style.top = Input.my + 'px';
   const c = me(), y = Net.you; if (!c || !y) return;
   ret.className = c.combat.st === 'block' ? 'blk' : 'atk';
@@ -9059,7 +9060,7 @@ function updateHUD(dt, h) {
   $('carry').textContent = y.carry ? (y.carry.type === 'anchor' ? 'Carrying the anchor · G throws it over the side' : y.carry.n > 1 ? `Carrying ${y.carry.n} logs · G drops one` : 'Carrying a log · G to drop') : '';
   $('clock').textContent = fmtTime(h) + ' · ' + Weather.label() + (c && c.pos.x <= SH.DUN.x ? ' · ' + SH.hexRefAt(c.pos.x, c.pos.z) : '');
   let pl = 0; for (const e of Net.chars.values()) if (e.look.kind === 'player' && e.c.alive) pl++;
-  $('netinfo').textContent = `${Net.serverName} · ${pl} online${Net.admin ? ' · admin' : ''}`;
+  $('netinfo').textContent = `${Net.serverName} · ${pl} online${Net.admin ? ' · admin' : ''} · ${updateHUD.fps ? updateHUD.fps.v : 0} fps`;
   // context prompt: E gathers and picks things up, F uses things
   const pr = $('prompt'); let txt = ''; UI.promptFire = null; UI.boatGrab = null; UI.promptLoot = false; UI.promptPile = false; UI.promptStore = null; if (UI.lootOpen && hudLootT++ % 3 === 0) UI.renderLoot();
   const gT = c.state === 'active' && !G.invOpen && !Net.mountId && !c.sleeping ? gatherPrompt(c, y) : '';
@@ -53169,7 +53170,7 @@ const playHD=(()=>{
  const originalMeshes=a=>Object.values(a.segs).concat([a.horse?.root,a.weaponObj,a.offObj,a.cape?.mesh]);
  function hide(o){if(o?.visible){cover.push(o);o.visible=false}}
  // Burnt, frozen or cloaked: the same model, drawn for this frame in one plain material and handed its own back afterwards.
- const fxMats={},swaps=[];let budget=0;
+ const fxMats={},swaps=[];let budget=0,frameN=0,spent=0;const SPARE=4.5;
  function fxMat(kind,skinned){
    const k=kind+(skinned?'s':'');
    return fxMats[k]||(fxMats[k]=new T.MeshStandardMaterial(kind==='char'?{color:0x17130f,roughness:.96,metalness:0,skinning:skinned}:
@@ -53447,15 +53448,10 @@ const playHD=(()=>{
    m.stridePhase=phase;
    PlayGrips.pose(m,source,clip,phase,dt);
    if(source.missing.size)for(const k in c.segs)if(!source.segs[k])c.segs[k].visible=false;
-   // The costly fitting (armour shells bending at the joints, boots and greaves, cloth) runs every frame for you and
-   // whoever is close, and every third frame, in turn, for the rest of a crowd.
-   e.tick=(e.tick||0)+1;
-   if(e.near||!e.fitted||(e.tick+(m.id?.length||0))%(e.far?6:3)===0){
-     e.fitted=true;
-     HDKit.poseArmor(m);m.root.updateMatrixWorld(true);m.fitArmor?.();
-     if(m.gear.legs||m.gear.feet)LowerGear.pose(m);
-     m.tailMotion?.(clip,phase,dt*(e.near?1:e.far?6:3));m.cloth?.(clip,phase,dt*(e.near?1:e.far?6:3))
-   }else m.root.updateMatrixWorld(true)
+   e.fitted=true;
+   HDKit.poseArmor(m);m.root.updateMatrixWorld(true);m.fitArmor?.();
+   if(m.gear.legs||m.gear.feet)LowerGear.pose(m);
+   m.tailMotion?.(clip,phase,dt);m.cloth?.(clip,phase,Math.min(dt,.1))
  }
  function matches(c){
    if(!c||c.gone||!c.drawJ||!c.segs?.torso?.parent||!c.segs.torso.visible)return 'unavailable';
@@ -53475,7 +53471,7 @@ const playHD=(()=>{
    roots.push(m);target.add(m.root);
    if(hdOnly&&source.carry&&m.c.weaponObj)m.c.weaponObj.visible=false
  }
- function avatar(c,dt,self){
+ function avatar(c,dt,self,spare){
    const reason=matches(c);if(reason){if(self)stats.reason=reason;return}
    const v=PlayLoadout.read(c);if(!v||bad(v.key)){if(self)stats.reason='unmatched appearance';return}
    if(self)applyLook(v);
@@ -53490,14 +53486,30 @@ const playHD=(()=>{
      if(!self&&!e.custom){view.center.set(c.pos.x,(c.gyS||0)+1,c.pos.z);if(!lens.intersectsSphere(view)){smearOff(e);return}}
      {const d2=self?0:c.pos.distanceToSquared(G.player?.pos||c.pos);e.near=d2<81;e.far=d2>900}
      origin.set(c.pos.x,c.gyS||0,c.pos.z);rotation.setFromAxisAngle(up,c.yaw);inverse.copy(rotation).invert();
-     m.root.position.setScalar(0);m.root.quaternion.identity();m.root.scale.setScalar(1);m.root.updateMatrixWorld(true);
-     clock(e,c,c.frozen>0?0:dt);
+     // Posing a model (hands solving to the weapon, armour bending at the joints, cloth) is the dear part: a few
+     // milliseconds a person. You are posed every frame. Everyone else is posed in turn, the nearest most often, for as
+     // long as this frame can spare, and on the frames between they are drawn in the pose they last struck, carried
+     // along with their body. A crowd then costs the same as a handful, and the picture keeps its frame rate.
+     const step=c.frozen>0?0:dt;
      if(e.custom){
+       m.root.position.setScalar(0);m.root.quaternion.identity();m.root.scale.setScalar(1);m.root.updateMatrixWorld(true);
+       clock(e,c,step);
        PlayRaceMotion.pose(m,c,e.clip,e.phase,dt);
        if(c.race==='arachnid')m.root.scale.multiplyScalar(.72);   // the spider folk stood far too large beside everyone else
        origin.y+=c.airY||0;
        if(c.mountC)origin.y=c.drawJ.pelvis.y-.86;
-     }else{follow(e,c,dt);if(c.missing.size)for(const side of ['L','R'])if(c.missing.has('arm'+side)||c.missing.has('fore'+side)){hide(m.hands?.[side]?.root);hide(m.c['palm'+side])}}
+     }else{
+       e.wait=(e.wait||0)+step;
+       const every=e.near?2:e.far?6:3,age=frameN-(e.posed??-99);
+       if(self||!e.fitted||(age>=every&&spare!==false)||age>=every*5){
+         const t0=performance.now();
+         m.root.position.setScalar(0);m.root.quaternion.identity();m.root.scale.setScalar(1);m.root.updateMatrixWorld(true);
+         clock(e,c,e.wait);follow(e,c,e.wait);e.wait=0;e.posed=frameN;
+         (e.rest=e.rest||{p:new V(),q:new Q(),s:new V()}).p.copy(m.root.position);e.rest.q.copy(m.root.quaternion);e.rest.s.copy(m.root.scale);
+         if(!self){spent+=performance.now()-t0;stats.posed++}
+       }else{m.root.position.copy(e.rest.p);m.root.quaternion.copy(e.rest.q);m.root.scale.copy(e.rest.s)}
+       if(c.missing.size)for(const side of ['L','R'])if(c.missing.has('arm'+side)||c.missing.has('fore'+side)){hide(m.hands?.[side]?.root);hide(m.c['palm'+side])}
+     }
      m.root.position.applyQuaternion(rotation).add(origin);m.root.quaternion.premultiply(rotation);
      globalThis.PlayEnvironment?.crew?.fit(m.root,c,e.custom);
      if(!e.custom)smear(e,c);
@@ -53532,13 +53544,15 @@ const playHD=(()=>{
  };
  function world(){
    const dt=timeStep(G.time-lastT);lastT=G.time;now=performance.now();
-   stats.players=0;stats.current=null;stats.reason='original';active.clear();budget=3;
+   stats.players=0;stats.current=null;stats.reason='original';active.clear();budget=3;frameN++;spent=0;stats.posed=0;
    try{camera.updateMatrixWorld();lens.setFromProjectionMatrix(lensM.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))}catch{}
    try{
      const p=G.player;
      PlayRaceFX.update(dt);
      if(p&&!p.gone){
+      const t0=performance.now();
       if(stats.enabled||forms.includes(p.race))avatar(p,dt,true);
+      const t1=performance.now();stats.selfMs=(stats.selfMs||0)*.95+(t1-t0)*.05;
       // Bound the cost of nearby players. NPCs, monsters, sleep culling
       // and the simulation remain wholly under the original client.
       let nearby=[];
@@ -53554,8 +53568,12 @@ const playHD=(()=>{
         nearby.push({d:e.look?.kind==='player'?d*.25:d,c:e.c})
        }
       }
-      nearby.sort((a,b)=>a.d-b.d);
-      for(const {c} of nearby.slice(0,70))avatar(c,dt,false)
+      nearby.sort((a,b)=>a.d-b.d);nearby.length=Math.min(nearby.length,70);
+      // Whoever has waited longest for a fresh pose, for how near they are, goes first. At least two are posed every frame.
+      for(const n of nearby){const pe=pool.get(n.c);n.due=pe?.fitted?(frameN-(pe.posed??-99))/(pe.near?2:pe.far?6:3):99}
+      nearby.sort((a,b)=>b.due-a.due);
+      for(const {c} of nearby)avatar(c,dt,false,spent<SPARE||stats.posed<2);
+      stats.othersMs=(stats.othersMs||0)*.95+(performance.now()-t1)*.05;stats.others=nearby.length;stats.posedAvg=(stats.posedAvg||0)*.95+stats.posed*.05
      }
      for(const [k,e] of pool)if(!active.has(k)){smearOff(e);if(now-e.age>4200||k!=='doll'&&k.gone)release(k)}
    }catch(err){restore();report(err)}

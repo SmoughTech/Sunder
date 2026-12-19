@@ -934,6 +934,7 @@ let hudLootT = 0; const escH = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&
 /* the bow's draw ring round the cursor: fills yellow as the draw builds, green while it is held at full power, red once the arm starts to tire */
 function drawRing(c, nowS) { const w = $('drw'), on = c.drawing && c.state === 'active'; if (!on) { if (Net.drwOn) { w.style.display = 'none'; Net.drwOn = false; } Net.drawFull = 0; } else { const f = clamp(c.drawAmt || 0, 0, 1); if (f < 1) Net.drawFull = 0; else if (!Net.drawFull) Net.drawFull = nowS; const st = f < 1 ? '' : nowS - Net.drawFull > SH.BOW.sweet ? 'over' : 'sweet'; if (!Net.drwOn) { w.style.display = 'block'; Net.drwOn = true; } if (w.getAttribute('class') !== st) w.setAttribute('class', st); w.lastChild.setAttribute('stroke-dashoffset', (207.3 * (1 - f)).toFixed(1)); } }
 function updateHUD(dt, h) {
+  { const F = updateHUD.fps || (updateHUD.fps = { n: 0, t: performance.now(), v: 0 }); F.n++; const tn = performance.now(); if (tn - F.t >= 500) { F.v = Math.round(F.n * 1000 / (tn - F.t)); F.n = 0; F.t = tn; } }   /* frames drawn a second, shown in the corner so a slow picture can be told from a stiff animation */
   const ret = $('reticle'); ret.style.left = Input.mx + 'px'; ret.style.top = Input.my + 'px';
   const c = me(), y = Net.you; if (!c || !y) return;
   ret.className = c.combat.st === 'block' ? 'blk' : 'atk';
@@ -966,7 +967,7 @@ function updateHUD(dt, h) {
   $('carry').textContent = y.carry ? (y.carry.type === 'anchor' ? 'Carrying the anchor · G throws it over the side' : y.carry.n > 1 ? `Carrying ${y.carry.n} logs · G drops one` : 'Carrying a log · G to drop') : '';
   $('clock').textContent = fmtTime(h) + ' · ' + Weather.label() + (c && c.pos.x <= SH.DUN.x ? ' · ' + SH.hexRefAt(c.pos.x, c.pos.z) : '');
   let pl = 0; for (const e of Net.chars.values()) if (e.look.kind === 'player' && e.c.alive) pl++;
-  $('netinfo').textContent = `${Net.serverName} · ${pl} online${Net.admin ? ' · admin' : ''}`;
+  $('netinfo').textContent = `${Net.serverName} · ${pl} online${Net.admin ? ' · admin' : ''} · ${updateHUD.fps ? updateHUD.fps.v : 0} fps`;
   // context prompt: E gathers and picks things up, F uses things
   const pr = $('prompt'); let txt = ''; UI.promptFire = null; UI.boatGrab = null; UI.promptLoot = false; UI.promptPile = false; UI.promptStore = null; if (UI.lootOpen && hudLootT++ % 3 === 0) UI.renderLoot();
   const gT = c.state === 'active' && !G.invOpen && !Net.mountId && !c.sleeping ? gatherPrompt(c, y) : '';

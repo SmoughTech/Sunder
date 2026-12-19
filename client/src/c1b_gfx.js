@@ -310,12 +310,18 @@ const Grass = {
   },
   build(i, j) {
     const T = this.T, C = World.CH, x0 = i * T, z0 = j * T, ch = World.chunks.get(Math.floor((x0 + 1) / C) + ',' + Math.floor((z0 + 1) / C)); if (!ch) return null;
-    const tile = { i, j, im: null, fern: null, trees: -1 }, cx = x0 + T / 2, cz = z0 + T / 2, B = SH.BIOMES[SH.biomeAt(cx, cz)], NT = Math.round(this.level * Math.min(1, B.grass * 1.3)); if (ch.tufts) ch.tufts.visible = false;
+    const tile = { i, j, im: null, fern: null, trees: -1 }, cx = x0 + T / 2, cz = z0 + T / 2, gq = [], gAt = (x, z) => Math.min(1, SH.BIOMES[SH.biomeAt(x, z)].grass * 1.3); if (ch.tufts) ch.tufts.visible = false;
+    /* How thick the grass grows is read on a 5 m grid across the tile and blended between the readings. It used to be one figure for the whole 25 m
+       tile, taken at its middle, so where meadow met shore or heath the grass stopped dead along the tile edges in square corners. */
+    let gMax = 0; for (let a = 0; a <= 5; a++) for (let b = 0; b <= 5; b++) { const v = gAt(x0 + a * 5, z0 + b * 5); gq.push(v); if (v > gMax) gMax = v; }
+    const gMix = gq.some(v => v !== gMax), NT = Math.round(this.level * gMax);
     if (NT > 0) {
       const im = new THREE.InstancedMesh(this.geo, this.mat, NT), R = GX.rng((i * 7919 + j * 104729 + 17) >>> 0), ca = ch.ground.geometry.attributes.color, n = C + 1, gx0 = ch.ci * C, gz0 = ch.cj * C, m4 = _pkM, q = new THREE.Quaternion(), p = new V3(), sc = new V3(), tc = new THREE.Color(); let c = 0;
       for (let t = 0; t < NT * 2 && c < NT; t++) {
-        const x = x0 + R() * T, z = z0 + R() * T, h = SH.terrainH(x, z); if (h < SH.WL + 0.25 || SH.slopeAt(x, z) > 0.6 || SH.settlementAt(x, z, 1) || (x > SH.DUN.x && (SH.mobaDirt(x, z) > 0.3 || SH.mobaRock(x, z) > 0.15 || SH.mobaRiver(x, z) > 0.2))) continue; const patch = SH.fbm(x / 6, z / 6, 77, 2); if (R() > 0.25 + patch * 1.3) continue;
-        p.set(x - cx, h - 0.02, z - cz); q.setFromAxisAngle(UP, R() * 6.283); const k = 0.7 + R() * 0.6 + patch * 0.5; sc.set(k, k * (0.7 + R() * 0.7), k); m4.compose(p, q, sc); im.setMatrixAt(c, m4);
+        const x = x0 + R() * T, z = z0 + R() * T; let thin = 1;
+        if (gMix) { const fx = Math.min(4.999, (x - x0) / 5), fz = Math.min(4.999, (z - z0) / 5), a = fx | 0, b = fz | 0, u = fx - a, w = fz - b, g = (gq[a * 6 + b] * (1 - u) + gq[(a + 1) * 6 + b] * u) * (1 - w) + (gq[a * 6 + b + 1] * (1 - u) + gq[(a + 1) * 6 + b + 1] * u) * w; thin = g / gMax; if (R() > thin * (0.75 + 0.5 * SH.fbm(x / 3.1, z / 3.1, 41, 2))) continue; }
+        const h = SH.terrainH(x, z); if (h < SH.WL + 0.25 || SH.slopeAt(x, z) > 0.6 || SH.settlementAt(x, z, 1) || (x > SH.DUN.x && (SH.mobaDirt(x, z) > 0.3 || SH.mobaRock(x, z) > 0.15 || SH.mobaRiver(x, z) > 0.2))) continue; const patch = SH.fbm(x / 6, z / 6, 77, 2); if (R() > 0.25 + patch * 1.3) continue;
+        p.set(x - cx, h - 0.02, z - cz); q.setFromAxisAngle(UP, R() * 6.283); const k = (0.7 + R() * 0.6 + patch * 0.5) * (0.62 + 0.38 * thin); sc.set(k, k * (0.7 + R() * 0.7), k); m4.compose(p, q, sc); im.setMatrixAt(c, m4);
         const vi = Math.round(z - gz0) * n + Math.round(x - gx0), dry = R() < 0.07 ? 1 : 0, v = 0.95 + R() * 0.35; tc.setRGB(ca.getX(vi) * v * (1 + dry * 0.5), ca.getY(vi) * v * (1 + dry * 0.25), ca.getZ(vi) * v * (1 - dry * 0.2)); im.setColorAt(c, tc); c++;
       }
       if (c > 0) { im.count = c; im.position.set(cx, 0, cz); im.receiveShadow = true; scene.add(im); tile.im = im; }   // (an empty tile must not be drawn: it has no colours)

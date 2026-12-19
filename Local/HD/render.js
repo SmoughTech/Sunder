@@ -260,12 +260,30 @@ const playHD=(()=>{
    // native segments so that even the centaur's saddle never drives the avatar.
    m.animate?.(phase,clip);
    // A severed part has no segment on the source body any more: hide the model's own.
-   for(const k in c.segs){if(source.segs[k])segment(c.segs[k],source.segs[k]);else c.segs[k].visible=false}
+   // The model keeps its own copy of a lost limb, hidden, and the weapon and shoulder work still reads it (the shoulder
+   // line runs through both upper arms). Left alone it was nudged a little every frame and wandered off, dragging a
+   // two-handed weapon and the arm holding it out across the field. Pin every lost part to its stump, every frame.
+   for(const k in c.segs){
+    const o=c.segs[k];
+    if(source.segs[k]){segment(o,source.segs[k]);continue}
+    o.visible=false;
+    let cut=null;for(const piece of source.missing){const P=PIECES[piece];if(P?.s.includes(k)&&(!cut||PIECES[piece].sub.length))cut=P.cut}
+    const at=cut&&c.joints[cut];
+    if(at){o.position.copy(at);o.quaternion.copy(c.segs.torso.quaternion)}
+   }
    for(const k of ['weaponObj','offObj']){
     const a=c[k],b=source[k];
     if(!a)continue;
     if(!b){a.visible=false;continue}
     segment(a,b);
+    // When an arm is cut off the old body stops carrying what that arm held (or what it steadied, for a two-handed
+    // weapon): the thing hangs in the air where the cut happened. The model then reached for it, and its remaining arm
+    // stretched across the field the farther its owner ran. Nothing is ever held farther off than an arm can reach.
+    if(a.position.distanceToSquared(c.joints.neck)>2.9*c.sc*c.sc){
+      const side=k==='offObj'?'L':'R';
+      if(source.missing.has('arm'+side)||source.missing.has('fore'+side)){a.visible=false;continue}
+      a.position.copy(c.joints['ha'+side])
+    }
     const stowed=source.armed===false||source.working||source.banding;
     if(stowed&&(m.gear.back||m.gear.torso)){
       const id=source.equip.main;
@@ -284,6 +302,7 @@ const playHD=(()=>{
    }
    m.stridePhase=phase;
    PlayGrips.pose(m,source,clip,phase,dt);
+   if(source.missing.size)for(const k in c.segs)if(!source.segs[k])c.segs[k].visible=false;
    // The costly fitting (armour shells bending at the joints, boots and greaves, cloth) runs every frame for you and
    // whoever is close, and every third frame, in turn, for the rest of a crowd.
    e.tick=(e.tick||0)+1;
@@ -510,7 +529,24 @@ const playHD=(()=>{
      return step+(dropped.length?' (left off: '+dropped+')':'')
    }catch(err){return 'FAILED '+String(err?.message).slice(0,60)}finally{CHAR_ID=seq;G.time=time}
  }
- return Object.freeze({status:()=>({...stats}),toggle,createRaceModel,stage,probe})
+ // For the checks: how far does anything drawn on each model reach from its owner, and which part reaches farthest?
+ function extent(){
+   const out=[],v=new V(),box=new T.Box3();
+   for(const [k,e] of pool){
+     if(k==='doll'||!k.pos)continue;
+     let far=0,what='';e.model.root.updateMatrixWorld(true);
+     e.model.root.traverse(o=>{
+       if(!o.isMesh||!o.geometry)return;
+       for(let q=o;q;q=q.parent)if(!q.visible)return;
+       if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();
+       box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+       for(const c of [box.min,box.max]){const d=Math.hypot(c.x-k.pos.x,c.z-k.pos.z);if(d>far){far=d;what='';for(let q=o;q&&q!==e.model.root.parent;q=q.parent)what+=(q.name||q.type)+'['+q.position.length().toFixed(1)+(q.isSkinnedMesh?',skinned':'')+'] < ';const bb=o.geometry.boundingBox;what+=' geometry box '+bb.min.length().toFixed(1)+'/'+bb.max.length().toFixed(1)}}
+     });
+     out.push({name:k.name,far:+far.toFixed(2),inView:active.has(k),state:k.state,what})
+   }
+   return out
+ }
+ return Object.freeze({status:()=>({...stats}),toggle,createRaceModel,stage,probe,extent})
 })();
 Object.defineProperty(globalThis,'PlayHD',{value:playHD});
 

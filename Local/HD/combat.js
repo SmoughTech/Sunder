@@ -68,20 +68,22 @@ window.PlayCombat=(()=>{
  // Each key is the hand midpoint, the length axis and the cutting-edge roll.
  // Windup and recovery arrive with zero speed. The strike passes its middle
  // key in one continuous arc and uses the game's actual attack clock.
- function sample(s,idle,wind,through,end){
+ function sample(s,idle,wind,through,end,great=false){
    const {st,t,dur}=s.combat,p=clamp(t/max(.001,dur||.001));
    if(st==='windup')return mix(idle,wind,smooth(p));
-   // The blade used to arrive at the end of the cut at full speed, stop dead, wait, and only then drift home. With the
-   // pause at the top of the windup that made three held poses with a jump between each: wind, end, rest. Now the cut
-   // gathers speed all the way through, carries on past its end as the weight of the weapon runs out (the follow-through),
-   // and turns for home from there. The only moments it is still are the two where a real swing changes direction.
+   // Carry the cut past its end, then turn for home.
    const past=mix(through,end,1.3);
    if(st==='recover'){
      const q=clamp(p/.3),carry=mix(end,past,1-(1-q)*(1-q));
      return p<.3?carry:mix(past,idle,smooth((p-.3)/.7))
    }
    if(st!=='strike')return idle;
-   const u=.12*p+.88*p*p;
+   // The greatsword starts from rest. Match the end speed of the quadratic
+   // cut to the start of the follow-through, which lasts .30 / weapon speed
+   // versus .17 / weapon speed for the strike. Both tangents point along
+   // (end - through), so only their time scales differ.
+   const k=.17/.30;
+   const u=great?p*p*((3-k)+(k-2)*p):.12*p+.88*p*p;
    return mix(mix(wind,through,u),mix(through,end,u),u)
  }
  const stabs=new WeakMap();
@@ -192,7 +194,7 @@ window.PlayCombat=(()=>{
        middle=[hand,.006,extension+.101*scale,.074*sweep,.167,1.94,roll];
        end=[-sweep*far,-.18*scale,guardZ+.034*scale,-sweep*.96,-.066,.497,roll]
      }
-     if(!a)a=anim?sample(s,rest,wind,middle,end):rest;
+     if(!a)a=anim?sample(s,rest,wind,middle,end,great):rest;
      if(st==='block'){
        const n=blockDir==='left'?1:-1;
        if(blockDir==='up')a=[-.125*scale,.206*scale,guardZ+.054*scale,1,.18,.22,-.16];

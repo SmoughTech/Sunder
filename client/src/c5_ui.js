@@ -1049,14 +1049,20 @@ function playerActions() {
   if (Build.type) { if (Input.lPress) Build.place(); else if (Input.rDown && !BuildMode.on) Build.cancel(); return; }
   if (BuildMode.on) return;   // in build mode with nothing chosen: the mouse does not swing your weapon
   if (Net.ride && Net.mountId && SH.BOATS[(Net.chars.get(Net.mountId) || { look: {} }).look.sp]) { return; }   // at the helm the mouse buttons work the sails
-  if (Net.lWas && !Input.lDown) queueAction('rel', 1);
+  // A quick tap can start and finish between frames. The host consumes
+  // attack before release, so send both edges together in that case.
+  if ((Net.lWas || Input.lPress) && !Input.lDown) queueAction('rel', 1);
   Net.lWas = Input.lDown;
   if (Input.lPress && c.state === 'active' && !y.carry && !Net.armed && !Net.climb && !Net.roll) { setArmedLocal(true); return; }
   if (y.equip.main === 'spyglass' && Net.armed) return;   /* the left button looks through it (see the camera) */
   if (Input.lPress && c.state === 'active' && !y.carry && !Net.climb && !Net.roll) {
     queueAction('atk', Input.dir);
     const d0 = c.mainDef; if (d0 && (d0.wtype !== 'melee' || d0.rod)) return;
-    if (c.combat.st === 'idle' || c.combat.st === 'block') { const d = c.mainDef; const sp = d && d.wtype === 'melee' ? d.speed : 1.7; c.combat.st = 'windup'; c.combat.dir = Input.dir; c.combat.t = 0; c.combat.dur = 0.3 / sp; Net.localAtk = 0.3; }
+    if (Net.sta >= 4 && (c.combat.st === 'idle' || c.combat.st === 'block')) {
+      const sp = d0 ? d0.speed : 1.7;
+      c.combat.st = 'windup'; c.combat.dir = Input.dir; c.combat.t = 0; c.combat.dur = 0.3 / sp;
+      Net.attackSeq = Net.seq + 1; Net.localAtk = 0.3;
+    }
   }
 }
 

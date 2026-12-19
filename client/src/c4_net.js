@@ -461,15 +461,12 @@ function applyRow(e, r, isMe) {
   if (!isMe || st !== 'active' || c.state !== 'active') { c.pos.set(r[1], 0, r[2]); }
   if (!isMe) { c.yaw = r[3]; c.faceYaw = r[3]; c.aim.set(r[1] + Math.sin(r[3]) * 6, 1.25 + (r[16] || 0), r[2] + Math.cos(r[3]) * 6); }
   const cs = CST_N[r[7]] || 'idle';
-  if (!(isMe && Net.localAtk > 0 && cs === 'idle')) {
-    /* The swing runs on this machine every frame; the server's word on it arrives fifteen times a second and a little late. Taking each one
-       literally dragged the swing back a few hundredths of a second every time (a choppy swing). So while both agree on which swing this is,
-       the local clock is trusted: the server only corrects it when they have drifted well apart, when it is a different swing, or when it was cut short. */
-    const L0 = c.combat, lr = SWING_RANK[L0.st] | 0, sr = SWING_RANK[cs] | 0, srvT = r[9] * (r[10] || 0), sdir = SH.DIRS[r[8]] || 'right'; let take = true;
-    if (lr && sr) { if (lr === sr) take = L0.dir !== sdir || Math.abs(srvT - L0.t) > 0.14; else if (lr - sr === 1 && L0.dir === sdir) take = false; }
-    else if (lr === 3 && cs === 'idle') take = false;   /* let the follow-through finish */
-    else if (!lr && L0.st === 'idle' && sr === 3 && G.time - (c.swingEndT || -9) < 0.4) take = false;   /* this swing has already finished here: do not replay its last instant */
-    if (take) { if (cs !== 'idle' && cs !== 'block') c.atkLeft = !!(r[14] & 8192); c.combat.st = cs; c.combat.dir = sdir; c.combat.dur = r[10] || 0.3; c.combat.t = srvT; } c.combat.blockDir = SH.DIRS[r[11]] || 'left';
+  // Only hide stale replies until the server has processed this click.
+  // An acknowledged idle is a rejected attack, e.g. insufficient stamina.
+  const pending = isMe && Net.localAtk > 0 && (Net.ackSeen ?? 0) < Net.attackSeq;
+  if (!(pending && (cs === 'idle' || cs === 'recover'))) {
+    syncNetSwing(c, cs, r);
+    c.combat.blockDir = SH.DIRS[r[11]] || 'left';
     if (cs === 'block') c.combat.dir = 'right';
   }
   const fl = r[14]; c.cower = !!(fl & 2); c.crouchT = c.cower ? 0.95 : (fl & 8 ? 0.62 : 0); c.panicArms = fl & 4 ? 1 : 0; c.kickT = r[15];
@@ -526,6 +523,59 @@ function interpolate() {
 
 /* ---------- local player: input, prediction, reconciliation ---------- */
 const SWING_RANK = { windup: 1, strike: 2, recover: 3 };
+// Only drive the rendered pose here. The offline updateCombat also runs
+// weapon sounds, reloads and other state owned by the multiplayer server.
+function advanceNetSwing(c, dt) {
+  const a = c.combat;
+  if (!SWING_RANK[a.st]) return;
+  a.t += dt;
+  if (a.t < a.dur) return;
+  if (a.st === 'recover') {
+    a.st = 'idle'; a.t = 0; c.swingEndT = G.time;
+    return;
+  }
+  // Only the local player knows when their mouse has been released.
+  // Remote windups (and forced releases) wait for the server's strike.
+  if (a.st === 'windup' && (!c.isPlayer || Input.lDown)) {
+    a.t = Math.min(a.t, a.dur + 1.6);
+    return;
+  }
+  const off = c.dualOff(), id = c.atkLeft && off ? off : c.equip.main;
+  const w = SH.WEAPONS[id] || SH.WEAPONS.fists;
+  // Carry fractional frame time across a boundary, never the charge time.
+  a.t = Math.min(dt, a.t - a.dur);
+  if (a.st === 'windup') {
+    a.st = 'strike'; a.dur = (w === SH.WEAPONS.fists ? 0.12 : 0.17) / w.speed;
+    c.charging = 0;
+  } else {
+    a.st = 'recover'; a.dur = 0.3 / w.speed * (off ? SH.DUAL.recover : 1);
+  }
+}
+function syncNetSwing(c, st, row) {
+  const a = c.combat, local = SWING_RANK[a.st], incoming = SWING_RANK[st];
+  const dir = SH.DIRS[row[8]] || 'right', dur = row[10] || 0.3, t = row[9] * (row[10] || 0);
+  // Let the last few frames play out, and ignore the tail of a completed
+  // swing arriving during the next click. Interrupts still apply immediately.
+  if (local === 3 && st === 'idle') return;
+  if (incoming === 3 && a.st === 'idle' && G.time - (c.swingEndT ?? -1) < 0.4) return;
+  if (local && incoming && a.dir === dir) {
+    // With long delays even a last windup packet can arrive during recovery.
+    // A new attack from the server can still begin near the end of recovery.
+    if (local - incoming === 1 || (local === 3 && incoming === 1 && a.t < 0.16)) return;
+    if (local === incoming) {
+      // Honour speed bonuses and hand selection without rewinding the blade
+      // to where it was when the snapshot left the server.
+      c.atkLeft = !!(row[14] & 8192);
+      a.t = a.t <= a.dur ? a.t / a.dur * dur : dur + (a.t - a.dur);
+      a.dur = dur;
+      if (t - a.t > 0.14) a.t = t;
+      return;
+    }
+  }
+  if (st !== 'idle' && st !== 'block') c.atkLeft = !!(row[14] & 8192);
+  if (st !== 'windup') c.charging = 0;
+  a.st = st; a.dir = dir; a.dur = dur; a.t = t;
+}
 Net.localAtk = 0; Net.localY = 0; Net.localVy = 0; Net.sta = SH.STA.max;
 function standCandsC(x, z) { const out = []; Col.near(x, z, 2.5, o => { if (o.box || o.standR) out.push(o); }); if (typeof Level !== 'undefined' && Level.p && Level.p.race === 'arachnid' && !Level.p.moba && Net.you && !Net.you.dead && SH.waterDepth(x, z) > 0.02) out.push({ x, z, standR: 3, top: SH.WL + 0.14 });   /* an arachnid walks on the water's skin */ return out; }
 function freeAtC(x, z) {

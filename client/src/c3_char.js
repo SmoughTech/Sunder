@@ -319,7 +319,7 @@ class Character {
   }
   netUpdate(dt) {
     if (this.gone) return;
-    if (this.state === 'active') { if (this.frozen > 0) return; this.springs(dt); this.pose(dt); }
+    if (this.state === 'active') { if (this.frozen > 0) return; advanceNetSwing(this, dt); this.springs(dt); this.pose(dt); }
     else if (this.state === 'kd') { this.vel.set(0, 0, 0); this.pose(dt); }
     else if (this.state === 'getup') {
       this.gu.t += dt / 0.7; this.vel.set(0, 0, 0); this.springs(dt); this.pose(dt);

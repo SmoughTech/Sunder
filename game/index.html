@@ -1043,7 +1043,7 @@ body.building #prompt{bottom:178px}body.building #hotbar,body.building #abilbar,
 <script src="../shared/shared.js"></script>
 <script src="sfx.js"></script>
 <script>
-var APP_VERSION = "0.100.23";
+var APP_VERSION = "0.100.24";
 ;(()=>{const S=window.SHARED;(function install(S) {
   const races = {
     djinn: {
@@ -10439,9 +10439,12 @@ function createSunderSpiral(tree,glyphs){
   const tau=2*Math.PI,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),pi=Math.PI;
   const base=i=>i*tau/6-pi/2;
   const curl=r=>2.95*(r-.17)/.815;
-  const height=(r,i)=>.028*Math.sin(7*r+i*1.9)*Math.min(1,r*4);
-  const cloudColors=['#ff6740','#52e6a1','#bc70ff','#459aff','#ffb334','#39cee9'];
-  const inks=['#ff976b','#9df4b8','#da9bff','#88baff','#ffdc83','#85edff'];
+  /* The disc has real thickness: the arms rise and fall in long waves, and every star floats a little above or below its neighbours. */
+  const height=(r,i)=>.085*Math.sin(7*r+i*1.9)*Math.min(1,r*3.2);
+  /* Each arm keeps a hint of its own colour, pulled most of the way toward one cool starlight so the whole reads as a galaxy and not a colour wheel. */
+  const mix=(a,b,k)=>'#'+[1,3,5].map(j=>Math.round(parseInt(a.substr(j,2),16)*(1-k)+parseInt(b.substr(j,2),16)*k).toString(16).padStart(2,'0')).join('');
+  const cloudColors=['#ff6740','#52e6a1','#bc70ff','#459aff','#ffb334','#39cee9'].map(v=>mix(v,'#7f8cc8',.7));
+  const inks=['#ff976b','#9df4b8','#da9bff','#88baff','#ffdc83','#85edff'].map(v=>mix(v,'#e4e9ff',.45));
   let seed=72103;
   const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
   const bell=()=>(random()+random()+random()+random()-2)*.82;
@@ -10461,7 +10464,7 @@ function createSunderSpiral(tree,glyphs){
     const ripple=.014*Math.sin(6*raw+2*i+offset*8)+.005*Math.sin(24*raw+9*offset);
     const r=raw+ripple*Math.min(1,(raw-.16)*3)+bell()*.0016;
     const a=base(i)+curl(r)+offset*(s.branch ? .62:.78)+.013*Math.sin(17*r+i)+bell()*.004;
-    const h=height(r,i)+offset*.018*Math.cos(8*r)+bell()*.0017;
+    const h=height(r,i)+offset*.018*Math.cos(8*r)+bell()*(s.kind==='minor'||s.kind==='attr' ? .075:.036)*Math.min(1,raw*3.2);
     const q={s,arm,pos:plane(r,a,h),phase:random()*tau,ink:arm.ink,
       major:['class','branch','keystone','orb'].includes(s.kind)};
     paths.set(s.id,q);arm.points.push(q);
@@ -10498,55 +10501,31 @@ function createSunderSpiral(tree,glyphs){
   function glow(c,img,x,y,r,alpha,ry=r){
     c.globalAlpha=alpha;c.drawImage(img,x-r,y-ry,2*r,2*ry);
   }
-  function buildDust(){
-    const n=1728,c=surface(n),u=n/2.5;
-    c.translate(n/2,n/2);
-    c.globalCompositeOperation='lighter';
-    for(const arm of arms){
-      const {i,color,ink}=arm,gas=stamp(color),frost=stamp(ink),white=stamp('#f7efff');
-      // Ribbon filaments, luminous knots and irregular dust lanes between them.
-      for(let j=0;j<1050;j++){
-        const r=.032+random()*1.013,a=base(i)+curl(r)+bell()*.22;
-        const spread=.033+r*.055;
-        const dx=Math.cos(a)*r+bell()*spread,dy=Math.sin(a)*r+bell()*spread;
-        const size=(.045+random()*.143)*(.68+.32*r);
-        glow(c,gas,dx*u,dy*u,size*u,(.011+random()*.015)*(1-.8*r*r));
-      }
-      for(let k=0;k<22;k++){
-        const number=bell()*.29,phase=random()*tau;
-        let r=.09+random()*.12;
-        for(let j=0;j<320;j++,r+=.00288){
-          const d=.018*Math.sin(44*r+phase)+.035*Math.sin(22*r+i);
-          const a=base(i)+curl(r)+d+number+.024*bell();
-          const x=(r*Math.cos(a)+.007*bell())*u,y=(r*Math.sin(a)+.007*bell())*u;
-          const strength=(1.28-r*.83)*(.64+.36*Math.sin(52*r+phase));
-          glow(c,j%11===0?frost:gas,x,y,(.007+random()**2*.037)*u,strength*.067);
-        }
-      }
-      for(let j=0;j<10800;j++){
-        const r=.04+random()**.93*1.015,spread=(.012+r*.038)*(j%7?1:2);
-        const a=base(i)+curl(r)+bell()*.33+.04*Math.sin(16*r+i);
-        const x=(r*Math.cos(a)+bell()*spread)*u,y=(r*Math.sin(a)+bell()*spread)*u;
-        const sz=.45+random()**5*1.95;
-        c.globalAlpha=(.12+random()*.42)*(1.1-r*.64);
-        c.fillStyle=j%6===0?'#fff9fe':ink;
-        c.fillRect(x,y,sz,sz);
-        if(j%24===0)glow(c,j%5?frost:white,x,y,sz*4,.34);
-      }
+  /* Dust and gas with body: soft clouds strung along every arm at all heights, a swollen core, and loose suns above and below the plane.
+     Each one is placed in space and drawn where it falls from the current view, so the disc has thickness when it is tilted or turned. */
+  const clouds=[],motes=[];
+  for(const arm of arms){
+    const {i,color,ink}=arm;
+    for(let j=0;j<190;j++){
+      const t=random()**.8,r=.12+.92*t,a=base(i)+curl(r)+bell()*.09,wd=(.03+.085*t)*.7;
+      clouds.push({x:Math.cos(a)*r+bell()*wd,y:Math.sin(a)*r+bell()*wd,h:bell()*(.04+.055*t)+height(r,i),
+        s:.05+random()*.12,a:(.03+random()*.05)*(1.05-.5*t),img:stamp(random()<.16?'#dfe4ff':random()<.3?ink:color)});
     }
-    for(let j=0;j<5200;j++){
-      const a=random()*tau,r=random()**2*155;
-      const x=Math.cos(a)*r,y=Math.sin(a)*r;
-      c.fillStyle=j%2?'#fac98f':'#fff5c9';c.globalAlpha=random()*.67;
-      c.fillRect(x,y,1.3,1.3);
+    /* brighter knots close along the spine of the arm */
+    for(let j=0;j<70;j++){
+      const r=.14+random()*.86,a=base(i)+curl(r)+bell()*.035;
+      clouds.push({x:Math.cos(a)*r,y:Math.sin(a)*r,h:height(r,i)+bell()*.03,s:.018+random()*.035,a:.05+random()*.07,img:stamp(ink)});
     }
-    return c.canvas;
   }
-  const disc=buildDust(),motes=[];
-  for(let i=0;i<540;i++){
-    const arm=arms[i%6],r=.07+random(),a=base(arm.i)+curl(r)+bell()*.64;
-    const p=plane(r,a,height(r,arm.i)+bell()*.144);
-    motes.push({...p,phase:random()*tau,sz:.48+random()**4*1.9,arm});
+  for(let j=0;j<190;j++){
+    const r=Math.abs(bell())*.16,a=random()*tau;
+    clouds.push({x:Math.cos(a)*r,y:Math.sin(a)*r,h:bell()*.075*Math.max(0,1-r*2.5),s:.04+random()*.08,a:.018+random()*.028,
+      img:stamp(j%3===0?'#ffe6c0':j%3===1?'#f3d2ae':'#d9d0f4')});
+  }
+  for(let i=0;i<1500;i++){
+    const arm=arms[i%6],loose=i%4===0,r=.07+random(),a=loose?random()*tau:base(arm.i)+curl(r)+bell()*.3;
+    const p=plane(r,a,(loose?0:height(r,arm.i))+bell()*(loose ? .26:.13));
+    motes.push({...p,phase:random()*tau,sz:.4+random()**4*1.9,arm,ink:i%5===0?'#f4f1ff':loose?'#cfd8f6':arm.ink});
   }
   let far=[],skySize=0;
   function backdrop(w,h){
@@ -10581,23 +10560,25 @@ function createSunderSpiral(tree,glyphs){
       c.drawImage(bg,-bg.width/2,-bg.height/2);
       c.restore();
     });
-    c.save();c.translate(ox,oy);c.scale(1,Math.cos(tilt));c.rotate(spin);
-    const dim=1.25*sc;
-    c.globalAlpha=Math.min(.83,.83/Math.pow(z,.82))*(focused ? .51:1);
-    c.drawImage(disc,-dim,-dim,dim*2,dim*2);c.restore();
     c.globalCompositeOperation='lighter';
+    const haze=Math.min(1,1/Math.pow(z,.7))*(focused ? .55:1);
+    for(const q of clouds){
+      const a=frame(q),r=q.s*sc*a.k,x=ox+sc*a.x,y=oy+sc*a.y;
+      if(x<-r||x>w+r||y<-r||y>h+r)continue;
+      glow(c,q.img,x,y,r,Math.min(1,q.a*haze*(.55+.45*a.k)));
+    }
     for(const q of motes){
       const a=frame(q);
       const x=ox+sc*a.x,y=oy+sc*a.y;
       if(x<-20||x>w+20||y<-20||y>h+20)continue;
       const r=q.sz*a.k*Math.min(2,Math.sqrt(z)),flicker=.62+.29*Math.sin(q.phase+t*.0016);
-      if(r>1.4)glow(c,stamp(q.arm.ink,true),x,y,6*r,flicker*.68);
-      c.globalAlpha=flicker;c.fillStyle=q.arm.ink;c.fillRect(x-r*.5,y-r*.5,r,r);
+      if(r>1.4)glow(c,stamp(q.ink,true),x,y,6*r,flicker*.68);
+      c.globalAlpha=flicker;c.fillStyle=q.ink;c.fillRect(x-r*.5,y-r*.5,r,r);
     }
     const core=sc*.147;
     if(ox+core*2>0&&oy+core*2>0&&ox-core*2<w&&oy-core*2<h){
       const fade=Math.min(1,1.06/z)*(focused ? .62:1),breath=.91+.075*Math.sin(.0017*t);
-      glow(c,stamp('#ff8e41'),ox,oy,core*1.84,.59*fade,core*1.23);
+      glow(c,stamp('#e2a27a'),ox,oy,core*1.84,.5*fade,core*1.23);
       glow(c,stamp('#ffde99'),ox,oy,core*.89,.91*fade,core*.63);
       glow(c,stamp('#fff4cb'),ox,oy,core*.45,breath*fade,core*.28);
       glow(c,stamp('#ffe5ad'),ox,oy,core*1.68,breath*.64*fade,core*.048);

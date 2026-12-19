@@ -87,7 +87,7 @@ const Sea = {
   ride() {
     for (const e of Net.chars.values()) { const c = e.c; if (!c || c.beast) continue; let y = 0;
       if (this.on) { const dk = e.id === Net.myId ? Net.deck : e.dk; const sh = dk && Net.chars.get(dk.id);
-        if (sh) y = this.lift(sh.c, dk.lx, dk.lz); else if (c.swimming || (e.id === Net.myId && Net.swim)) y = this.h(c.pos.x, c.pos.z); }
+        if (sh) y = this.lift(sh.c, dk.lx, dk.lz); else if (c.swimming || (e.id === Net.myId && Net.swim)) y = this.h(c.pos.x, c.pos.z); else if (typeof WaterStride !== 'undefined' && WaterStride.st.get(c) && WaterStride.st.get(c).on) y = this.h(c.pos.x, c.pos.z) - 0.085 + Math.sin(performance.now() / 420 + c.id) * 0.012; }   /* spider folk ride the swell, a little low, so their legs dimple the surface */
       c.waveY = y; }
   },
   update() {

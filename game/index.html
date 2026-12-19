@@ -1043,7 +1043,7 @@ body.building #prompt{bottom:178px}body.building #hotbar,body.building #abilbar,
 <script src="../shared/shared.js"></script>
 <script src="sfx.js"></script>
 <script>
-var APP_VERSION = "0.100.20";
+var APP_VERSION = "0.100.21";
 ;(()=>{const S=window.SHARED;(function install(S) {
   const races = {
     djinn: {
@@ -7874,7 +7874,7 @@ const Sea = {
   ride() {
     for (const e of Net.chars.values()) { const c = e.c; if (!c || c.beast) continue; let y = 0;
       if (this.on) { const dk = e.id === Net.myId ? Net.deck : e.dk; const sh = dk && Net.chars.get(dk.id);
-        if (sh) y = this.lift(sh.c, dk.lx, dk.lz); else if (c.swimming || (e.id === Net.myId && Net.swim)) y = this.h(c.pos.x, c.pos.z); }
+        if (sh) y = this.lift(sh.c, dk.lx, dk.lz); else if (c.swimming || (e.id === Net.myId && Net.swim)) y = this.h(c.pos.x, c.pos.z); else if (typeof WaterStride !== 'undefined' && WaterStride.st.get(c) && WaterStride.st.get(c).on) y = this.h(c.pos.x, c.pos.z) - 0.085 + Math.sin(performance.now() / 420 + c.id) * 0.012; }   /* spider folk ride the swell, a little low, so their legs dimple the surface */
       c.waveY = y; }
   },
   update() {
@@ -10263,6 +10263,34 @@ const MagicFx = {
   }
 };
 requestAnimationFrame(() => MagicFx.tick());
+
+/* ---- spider folk on the water: they skate on its skin like pond-skaters ----
+   Every footfall leaves a ring that spreads and fades, a faint V of ripples trails behind when they run, the body rides the swell a little
+   low so the legs dimple the surface, and each step makes a tiny plip. All of it is drawing only: the server already keeps them on top. */
+const WaterStride = {
+  rings: [], pool: [], geo: null, st: new Map(),
+  ring(x, z, r0, r1, life, a) { let o = this.pool.pop(); if (!o) { const geo = this.geo || (this.geo = new THREE.RingGeometry(0.82, 1, 28)); o = { m: new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xe6f6ff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide })) }; o.m.rotation.x = -Math.PI / 2; o.m.renderOrder = 2; } o.x = x; o.z = z; o.r0 = r0; o.r1 = r1; o.life = life; o.t = 0; o.a = a; scene.add(o.m); this.rings.push(o); if (this.rings.length > 90) this.drop(0); },
+  drop(i) { const o = this.rings[i]; scene.remove(o.m); this.rings.splice(i, 1); this.pool.push(o); },
+  tick() {
+    const now = performance.now(), dt = Math.min(0.05, (now - (this.last || now)) / 1000); this.last = now;
+    try {
+      const wave = (x, z) => SH.WL + (typeof Sea !== 'undefined' && Sea.h ? Sea.h(x, z) : 0);
+      if (typeof Net !== 'undefined' && Net.chars) for (const e of Net.chars.values()) { const c = e.c; if (!c || c.race !== 'arachnid' || !c.joints) continue; const x = c.pos.x, z = c.pos.z, gy = c.groundY || 0;
+        const on = c.alive && c.state === 'active' && !c.swimming && !c.mountC && SH.waterDepth(x, z) > 0.05 && Math.abs(gy - (SH.WL + 0.14)) < 0.12 && (c.airY || 0) < 0.08; let s = this.st.get(c);
+        if (!on) { if (s && s.on) s.on = false; continue; }
+        if (!s) this.st.set(c, s = { d: 0, side: 1, idle: 0, on: false }); s.on = true; const w = wave(x, z);
+        const sp = Math.hypot(c.vel.x, c.vel.z), fx = Math.sin(c.yaw), fz = Math.cos(c.yaw), rx = fz, rz = -fx; s.d += sp * dt;
+        if (sp > 0.3) { s.idle = 0; if (s.d > 0.42) { s.d = 0; s.side = -s.side; for (const [lat, fore] of [[0.62, 0.45], [0.7, -0.25]]) { const px = x + rx * lat * s.side + fx * fore, pz = z + rz * lat * s.side + fz * fore; this.ring(px, pz, 0.05, 0.42 + Math.min(0.3, sp * 0.05), 0.85, 0.55); }
+            const p = new V3(x - fx * 0.5, w + 0.04, z - fz * 0.5); if (sp > 3) for (let i = 0; i < 2; i++) FXS.spawn(p, -fx * sp * 0.25 + rand(-0.5, 0.5), rand(0.3, 0.9), -fz * sp * 0.25 + rand(-0.5, 0.5), 0xdff2fa, rand(0.2, 0.4), 6);
+            if (SFX.noise) SFX.noise({ dur: 0.035, f: 2100, f2: 900, q: 2, v: 0.018 * (SFX.zoomK ? SFX.zoomK() : 1), type: 'bandpass', pos: p, bus: 'step' }); }
+          s.wk = (s.wk || 0) + dt; if (sp > 2.2 && s.wk > 0.16) { s.wk = 0; for (const sd of [-1, 1]) this.ring(x - fx * 0.7 + rx * sd * 0.35, z - fz * 0.7 + rz * sd * 0.35, 0.12, 0.75, 1.1, 0.28); } }   /* the trailing V */
+        else { s.idle += dt; if (s.idle > 1.5) { s.idle = 0; this.ring(x, z, 0.35, 1.15, 1.6, 0.3); } } }
+      for (let i = this.rings.length - 1; i >= 0; i--) { const o = this.rings[i]; o.t += dt; const k = o.t / o.life; if (k >= 1) { this.drop(i); continue; } const r = o.r0 + (o.r1 - o.r0) * (1 - (1 - k) * (1 - k)); o.m.position.set(o.x, wave(o.x, o.z) + 0.03, o.z); o.m.scale.set(r, r, 1); o.m.material.opacity = o.a * (1 - k) * (1 - k); }
+    } catch (err) { }
+    requestAnimationFrame(() => this.tick());
+  }
+};
+requestAnimationFrame(() => WaterStride.tick());
 
 /* ================= MUSIC AND SURROUNDINGS (client) ================= */
 /* Streams from game/audio through <audio> elements; every element's volume is master x music (or surroundings) x its own fade. */

@@ -3888,6 +3888,10 @@ function start(opts = {}) {
     if (k === 'stone') return mine ? mk('rock', nearest(W.rocks.values(), () => true)) : null;
     if (!chop) return null;
     if (k === 'log') { const o = nearest(W.trees.values(), t => t.st === 'down' && t.logs > 0); if (o) return mk('buck', o); }
+    /* Branches: trim them off a trunk that is already down before felling anything. (They used to fell a fresh tree for every armful and leave it lying, which is how a camp ended up in a clear-cut of untouched trunks.) */
+    if (k === 'branch') { const o = nearest(W.trees.values(), t => t.st === 'down' && t.br); if (o) return mk('buck', o); }
+    /* and no new tree comes down while there is still timber lying about waiting to be cut up */
+    { let lying = 0; for (const t of W.trees.values()) if (t.st === 'down' && (t.logs > 0 || t.br) && Math.abs(t.x - H.x) < HW_R && Math.abs(t.z - H.z) < HW_R && !hwBad(t.id)) lying++; if (lying >= 2) { const o = nearest(W.trees.values(), t => t.st === 'down' && (k === 'log' ? t.logs > 0 : t.br || t.logs > 0)); if (o) return mk('buck', o); } }
     return mk('tree', nearest(W.trees.values(), t => t.st === 'stand' && !t.grow));
   }
   /* walk there; true once arrived. A walker who makes no headway gives the errand up and will not try that thing again for a while. */
@@ -3913,7 +3917,7 @@ function start(opts = {}) {
     if (k === 'clay') return hwDig(c, ai, j, dt);
     if (HW_DERIVE[k]) return hwDerive(c, ai, j, k, need, dt);
     let tg = j.tg; if (tg && tg.hit && c.c.st === 'idle' && tg.kind !== 'tree') tg = j.tg = null;
-    if (tg) { const o = tg.o, live = tg.kind === 'item' ? W.items.has(tg.id) : tg.kind === 'plant' ? o.ripe : tg.kind === 'rock' ? W.rocks.has(tg.id) : W.trees.has(tg.id) && (tg.kind === 'tree' ? o.st === 'stand' || o.st === 'fall' : o.st === 'down' && o.logs > 0);
+    if (tg) { const o = tg.o, live = tg.kind === 'item' ? W.items.has(tg.id) : tg.kind === 'plant' ? o.ripe : tg.kind === 'rock' ? W.rocks.has(tg.id) : W.trees.has(tg.id) && (tg.kind === 'tree' ? o.st === 'stand' || o.st === 'fall' : o.st === 'down' && (o.logs > 0 || !!o.br));
       if (!live || tg.k !== k) tg = j.tg = null; else if (W.clock - tg.t0 > (tg.kind === 'tree' ? 200 : 100)) { HW_BAD.set(tg.id, W.clock + 600); tg = j.tg = null; } }
     if (!tg) { tg = j.tg = hwFind(c, k, need); if (k === 'log' && c.carry && (!tg || tg.kind !== 'item')) { j.tg = null; j.needs.log = hwHeld(c, 'log'); return; }   // hands full and no more lying about: take what there is
       if (!tg) return hwQuit(c, ai, 8); }

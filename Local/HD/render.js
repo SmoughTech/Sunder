@@ -4,6 +4,7 @@ const playHD=(()=>{
  const T=THREE,V=T.Vector3,Q=T.Quaternion,up=new V(0,1,0);
  const original=renderWorld,drawDoll=dollRenderer.render,originalRefresh=refreshDoll;
  const origin=new V(),rotation=new Q(),inverse=new Q(),pool=new Map(),failed=new Set();
+ const lens=new T.Frustum(),lensM=new T.Matrix4(),view=new T.Sphere(new V(),1.6);
  const cover=[],roots=[],active=new Set(),forms=['arachnid','djinn','rat-king','gorgon'];
  // A saved Studio outfit is an explicit, local appearance override. Never
  // replace the active weapon with a different class, or create a server item.
@@ -195,9 +196,15 @@ const playHD=(()=>{
    }
    m.stridePhase=phase;
    PlayGrips.pose(m,source,clip,phase,dt);
-   HDKit.poseArmor(m);m.root.updateMatrixWorld(true);m.fitArmor?.();
-   if(m.gear.legs||m.gear.feet)LowerGear.pose(m);
-   m.tailMotion?.(clip,phase,dt);m.cloth?.(clip,phase,dt)
+   // The costly fitting (armour shells bending at the joints, boots and greaves, cloth) runs every frame for you and
+   // whoever is close, and every third frame, in turn, for the rest of a crowd.
+   e.tick=(e.tick||0)+1;
+   if(e.near||!e.fitted||(e.tick+(m.id?.length||0))%3===0){
+     e.fitted=true;
+     HDKit.poseArmor(m);m.root.updateMatrixWorld(true);m.fitArmor?.();
+     if(m.gear.legs||m.gear.feet)LowerGear.pose(m);
+     m.tailMotion?.(clip,phase,dt*(e.near?1:3));m.cloth?.(clip,phase,dt*(e.near?1:3))
+   }else m.root.updateMatrixWorld(true)
  }
  function matches(c){
    if(!c||c.gone||!c.drawJ||!c.segs?.torso?.parent||!c.segs.torso.visible)return 'unavailable';
@@ -227,6 +234,9 @@ const playHD=(()=>{
    try{
      const e=get(c,v,skin),m=e.model;
      active.add(c);
+     // Off screen there is nothing to dress: keep the model (so it need not be rebuilt) and leave it be.
+     if(!self&&!e.custom){view.center.set(c.pos.x,(c.gyS||0)+1,c.pos.z);if(!lens.intersectsSphere(view))return}
+     e.near=self||c.pos.distanceToSquared(G.player?.pos||c.pos)<81;
      origin.set(c.pos.x,c.gyS||0,c.pos.z);rotation.setFromAxisAngle(up,c.yaw);inverse.copy(rotation).invert();
      m.root.position.setScalar(0);m.root.quaternion.identity();m.root.scale.setScalar(1);m.root.updateMatrixWorld(true);
      clock(e,c,dt);
@@ -268,6 +278,7 @@ const playHD=(()=>{
  function world(){
    const dt=timeStep(G.time-lastT);lastT=G.time;now=performance.now();
    stats.players=0;stats.current=null;stats.reason='original';active.clear();
+   try{camera.updateMatrixWorld();lens.setFromProjectionMatrix(lensM.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))}catch{}
    try{
      const p=G.player;
      PlayRaceFX.update(dt);
@@ -285,7 +296,7 @@ const playHD=(()=>{
        else if(stats.enabled&&d<(pool.has(e.c)?1024:784))nearby.push({d:e.look?.kind==='player'?d*.25:d,c:e.c})
       }
       nearby.sort((a,b)=>a.d-b.d);
-      for(const {c} of nearby.slice(0,16))avatar(c,dt,false)
+      for(const {c} of nearby.slice(0,12))avatar(c,dt,false)
      }
      for(const [k,e] of pool)if(!active.has(k)&&(now-e.age>4200||k!=='doll'&&k.gone))release(k)
    }catch(err){restore();report(err);stats.enabled=false}

@@ -21,7 +21,7 @@
  const family=id=>SH.GALAXY.families?.[id]?.name||styles[id]?.[0]||id;
  const names=['Alden','Aster','Briar','Cairn','Corin','Darran','Eira','Fenn','Galen','Garrick','Halden','Iona','Kestrel','Lark','Maeve','Neris','Orrin','Rook','Sylva','Torren','Vesper','Wren'];
  const surnames=['Ash','Briar','Cairn','Crow','Dusk','Ember','Fen','Flint','Gale','Gray','Hearth','Hollow','Moon','Oak','Reed','Rowan','Sable','Snow','Vale','Ward'];
- let portraits={},hero=null,draft={},mode='create',step=0,legacy=[],selected=0,confirmed=false,busy=false,serverMessage='',deferAuto=false;
+ let portraits={},hero=null,draft={},mode='create',step=0,legacy=[],selected=0,confirmed=false,busy=false,serverMessage='',deferAuto=false,delAsk=false;
  const active=()=>!panel.classList.contains('hidden');
  const edits=new Map();
  const current=()=>mode==='choose'?legacy[selected]:mode==='return'?hero:draft;
@@ -116,7 +116,7 @@
  }
  function home(){
    return '<div class="csLabel">'+dot+' Level '+esc(hero.lvl)+'</div><h2>'+esc(hero.name)+'</h2><p>'+who(hero)+'</p>'+desc('Class family','<div class="csMagic">'+icon(familyOf(hero),28)+esc(family(familyOf(hero)))+'</div>')+desc('Starting ability',ability(SH.CLASS_ABIL[familyOf(hero)],1))+
-      '<div class="csInline">'+actions('edit','Change appearance')+'</div>'
+      '<div class="csInline">'+actions('edit','Change appearance')+actions('delete',delAsk?'Yes, delete '+esc(hero.name)+' forever':'Delete hero',delAsk?'':'Erase this hero and start again','style="'+(delAsk?'background:#7a1f18;border-color:#d0584a;color:#fff':'color:#d89a8a')+'"')+'</div>'
  }
  const steps=['Ancestry','Appearance','Calling'];
  function layout(){
@@ -220,6 +220,11 @@
    if(act==='leave'){if(window.sunderShell?.leave)return window.sunderShell.leave();try{Net.ws?.close()}catch{}location.replace(location.pathname);return}
    if(busy)return;
    serverMessage='';
+   if(act==='delete'&&mode==='return'&&hero){
+     if(!delAsk){delAsk=true;layout();notify('This erases '+hero.name+' for good: level, items, cards, spells and bed. Buildings stay standing. Press the red button to confirm.');return}
+     delAsk=false;return transmit({t:'delchar',name:hero.name})
+   }
+   delAsk=false;
    switch(act){
      case 'commit':return enter();
      case 'name':name.value=choose(names)+' '+choose(surnames);notify('');name.focus();return;

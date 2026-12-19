@@ -26,6 +26,16 @@ module.exports = function patch(source) {
       delete app.wolf;
       hero.app = {...app, race:hero.race};
       return sendChars(cl);
+    }
+    /* delete your one hero for good, to begin again (the name is free afterwards) */
+    if (m.t === "delchar") {
+      if (!own) return sendChars(cl,'Select your hero.');
+      if (onlineAs(own)) return sendChars(cl,'Leave the world before deleting your hero.');
+      W.accounts[cl.acct] = (W.accounts[cl.acct] || []).filter(n => n !== own);
+      delete W.progress[own]; delete W.profiles[own]; delete W.beds[own];
+      for (const it of W.items.values()) if (it.type === 'bag' && it.ownerName === own) it.owner = '';
+      log(own + ' deleted');
+      return sendChars(cl);
     }`);
   edit('if (mine.length >= CHAR_SLOTS) return sendChars(cl, `All ${CHAR_SLOTS} slots are full. Delete a character first.`);',
     "if (mine.length) return sendChars(cl,'You already have a hero.'); if(nm in Object.prototype) return sendChars(cl,'Please choose another name.');");
@@ -38,7 +48,7 @@ module.exports = function patch(source) {
       S.GALAXY.ensure(p);
       progOf(nm);`);
   edit('W.accounts[cl.acct] = mine.concat(nm);', 'W.accounts[cl.acct] = W.accounts[cl.acct].concat(nm);');
-  edit("m.t === 'create' || m.t === 'play' || m.t === 'delchar'", "['create','play','appearance','chooseHero'].includes(m.t)");
+  edit("m.t === 'create' || m.t === 'play' || m.t === 'delchar'", "['create','play','appearance','chooseHero','delchar'].includes(m.t)");
   source=source.replace(/^    if \(m\.t === 'delchar'\).*$/m,'');
   edit('case \'rat_swarm\':', "case 'rat_swarm': addFx(c,'royalSwarm', A.dur, {});");
   edit("const R = S.RACES[c.race], L = [];",`const R = S.RACES[c.race], L = [];

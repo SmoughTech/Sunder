@@ -25,7 +25,7 @@ function install(S){
    },
    arachnid:{
      body:{sc:.90,leg:.39,torso:.741,arm:1.03,wide:1.44,girth:1.15,hunch:.20},
-     radius:.524,
+     radius:.40,
      zones:[
        ['head',0,.624,.616,.348,.266,.295],
        ['torso',0,.617,.162,.48,.31,.462],

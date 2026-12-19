@@ -51,6 +51,7 @@ const Abil = {
       const crest=`<button class="ab clsb" style="order:1;color:${color};border-color:${color}" title="Develop your class in the Galaxy (${escH(Keys.label('galaxy'))})"><span>${ico(home,20)}<br>${escH(cls?.name||'Class')}</span></button>`;
       bar.innerHTML=crest+this.slots.map((s,i)=>{
         const locked=(i===3&&open<2)||(i===4&&open<3),A=s&&SH.ABIL[s[0]],key=escH(Keys.label('ab'+(i+1)));
+        if(i===0||i>2)return `<button class="ab empty" style="order:${order[i]};display:none"></button>`;   /* the assignable skill slots now live on the F1-F10 bar */
         if(!A)return `<button class="ab empty" style="order:${order[i]};${locked?'display:none':''}" title="Assign a skill in the Galaxy"><kbd>${key}</kbd></button>`;
         const art=i===1||i===2?'heritage':SH.magic?.spells[s[0]]?'spellbook':A.mana?'mage':A.fx==='heal'?'con':home;
         const cd=Math.round(A.cd*(1-(st?.upgrades[s[0]]||0))*100)/100;

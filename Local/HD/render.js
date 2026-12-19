@@ -242,6 +242,7 @@ const playHD=(()=>{
      clock(e,c,dt);
      if(e.custom){
        PlayRaceMotion.pose(m,c,e.clip,e.phase,dt);
+       if(c.race==='arachnid')m.root.scale.multiplyScalar(.72);   // the spider folk stood far too large beside everyone else
        origin.y+=c.airY||0;
        if(c.mountC)origin.y=c.drawJ.pelvis.y-.86;
      }else{follow(e,c,dt);if(c.missing.size)for(const side of ['L','R'])if(c.missing.has('arm'+side)||c.missing.has('fore'+side))hide(m.hands?.[side]?.root)}

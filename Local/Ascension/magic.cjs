@@ -427,7 +427,7 @@ function patch(source) {
   after('c.prog = pg;', ' S.magic.reconcile(pg);');
   after('slots: p.slots || [],', ' spells: p.spells || [], prepared: p.prepared || [],');
   before("if (m.t === 'social') { socialOp(c, m); return; }",
-    "if (m.t === 'learn' || m.t === 'prepare') return spellcraft.study(c,m);\n    if (m.t === 'fcast') { if (c && c.alive && !c.moba && typeof m.id === 'string' && S.magic.spells[m.id]) { if (c.silenceUntil>W.clock) c.msg('You are silenced.','info','magic'); else spellcraft.cast(c,m.id); } return; }\n    ");
+    "if (m.t === 'learn' || m.t === 'prepare') return spellcraft.study(c,m);\n    if (m.t === 'fcast') { if (c && c.alive && !c.moba && typeof m.id === 'string' && S.magic.spells[m.id]) { if (c.silenceUntil>W.clock) c.msg('You are silenced.','info','magic'); else spellcraft.cast(c,m.id); } else if (c && c.alive && c.prog && !c.moba && typeof m.id === 'string' && S.ABIL[m.id] && S.starState(c.prog).skills.has(m.id)) { c._abilId = m.id; try { useAbility(c, 9); } finally { c._abilId = null; } } return; }\n    ");
   before("if (m.op === 'sort') return sortInv(c);",
     "if ((m.op==='use'||m.op==='equip') && Number.isInteger(m.idx)) { const id=ITEMS[c.inv[m.idx]?.id]?.learn; if(id) return spellcraft.study(c,{t:'learn',id}); }\n    ");
   edit('if (sk && !st.skills.has(sk)) return;', 'if (sk && !st.skills.has(sk) && !S.magic.ready(p,sk,st)) return;');

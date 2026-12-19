@@ -527,7 +527,7 @@ function interpolate() {
 /* ---------- local player: input, prediction, reconciliation ---------- */
 const SWING_RANK = { windup: 1, strike: 2, recover: 3 };
 Net.localAtk = 0; Net.localY = 0; Net.localVy = 0; Net.sta = SH.STA.max;
-function standCandsC(x, z) { const out = []; Col.near(x, z, 2.5, o => { if (o.box || o.standR) out.push(o); }); return out; }
+function standCandsC(x, z) { const out = []; Col.near(x, z, 2.5, o => { if (o.box || o.standR) out.push(o); }); if (typeof Level !== 'undefined' && Level.p && Level.p.race === 'arachnid' && !Level.p.moba && Net.you && !Net.you.dead && SH.waterDepth(x, z) > 0.02) out.push({ x, z, standR: 3, top: SH.WL + 0.14 });   /* an arachnid walks on the water's skin */ return out; }
 function freeAtC(x, z) {
   if ((x <= SH.DUN.x && !SH.inWorld(x, z, 1)) || SH.waterDepth(x, z) > 0.3 || SH.slopeAt(x, z) > SH.MAX_SLOPE) return null; let ok = true;
   Col.near(x, z, 2, o => { if (o.tree && Math.hypot(o.x - x, o.z - z) < o.r + 0.3) ok = false; if (o.box && !o.high && SH.climbMode(o) !== 'top' && x > o.x0 - 0.3 && x < o.x1 + 0.3 && z > o.z0 - 0.3 && z < o.z1 + 0.3) ok = false; });

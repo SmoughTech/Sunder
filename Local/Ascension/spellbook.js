@@ -78,13 +78,9 @@
    }
    get('article').innerHTML='<div class="gr-detail">'+sprites[current]+'<h3>'+a.name+'</h3><small>'+labels[a.target]+(['area','zone','enemy','ally','blink'].includes(a.target)?' · '+a.range+' m':'')+(['area','zone','party'].includes(a.target)?' · '+a.r+' m radius':'')+'</small><p>'+a.desc+'</p></div>'+costs(a,fee)+'<div class="gr-bottom"><p>'+esc(help)+'</p>'+cta+'</div>';
    const focus=SH.WEAPONS[Net.you?.equip?.main]?.focus,primary=focus?M.primary(p):null;
-   get('footer').innerHTML='<div><small>Casting</small><span>Skill slots and F1 to F10. No wand needed.</span></div>'+
-     [0,1,2].map(i=>{
-       const key=p.slots[i],locked=i>=st.slots;
-       const visible=M.spells[key]?known(key):st.skills.has(key);
-       return '<button '+(locked||!active?'disabled':'')+' data-slot="'+i+'" aria-pressed="'+(key===current)+'" title="'+(locked?'Earn another skill slot in the Galaxy':key===current?'Remove from slot':'Assign selected spell')+'"><kbd>'+esc(Keys.label(['ab1','ab4','ab5'][i]))+'</kbd> '+(locked?'Locked':esc(visible&&SH.ABIL[key]?.name||'Empty slot'))+'</button>'
-     }).join('')+(typeof FBar==='undefined'?'':'<div style="flex:1 0 100%;display:flex;gap:4px;align-items:center"><small style="flex:0 0 auto;margin-right:6px">Spell bar</small>'+FBar.slots.map((id,i)=>
-       '<button '+(active?'':'disabled')+' data-fslot="'+i+'" aria-pressed="'+(id===current)+'" title="'+(id===current?'Remove from F'+(i+1):'Put the selected spell on F'+(i+1))+'" style="flex:1 1 0;min-width:0;padding:5px 4px;font-size:11px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;justify-content:center"><kbd>F'+(i+1)+'</kbd> '+esc(M.spells[id]?.name||'')+'</button>').join('')+'</div>');
+   get('footer').innerHTML='<div><small>Casting</small><span>F1 to F10. No wand needed.</span></div>'+
+     (typeof FBar==='undefined'?'':'<div style="flex:1 0 100%;display:flex;gap:4px;align-items:center"><small style="flex:0 0 auto;margin-right:6px">Spell bar</small>'+FBar.slots.map((id,i)=>
+       '<button '+(active?'':'disabled')+' data-fslot="'+i+'" aria-pressed="'+(id===current)+'" title="'+(id===current?'Remove from F'+(i+1):'Put the selected spell on F'+(i+1))+'" style="flex:1 1 0;min-width:0;padding:5px 4px;font-size:11px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;justify-content:center"><kbd>F'+(i+1)+'</kbd> '+esc(FBar.def(id)?.name||'')+'</button>').join('')+'</div>');
    get('footer').style.flexWrap='wrap';
  }
  function lockInput(){

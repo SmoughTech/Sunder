@@ -323,6 +323,8 @@ function start(opts = {}) {
     }
     return { x: cx, z: cz };
   }
+  /* An arachnid's feet do not break the surface: wherever there is water under it, the water's skin is a floor (so it neither wades nor swims). */
+  function wwCands(c) { const L = standCands(c.x, c.z); if (c.race === 'arachnid' && !c.wolf && c.alive && S.waterDepth(c.x, c.z) > 0.02) L.push({ x: c.x, z: c.z, standR: 3, top: S.WL + 0.14 }); return L; }
   function standCands(x, z) {
     const out = [];
     near(x, z, 2.5, o => {
@@ -4774,7 +4776,7 @@ function start(opts = {}) {
     spend(); after(); return true;
   }
   function useAbility(c, slot) {
-    const id = S.abilSlots(c.prog)[slot], A0 = id && S.ABIL[id]; if (!A0 || !c.alive) return; const A = c.prog.moba && slot < 5 ? S.mobaRanked(id, c.prog.moba.rank[id] || 1) : A0;
+    const id = c._abilId || S.abilSlots(c.prog)[slot], A0 = id && S.ABIL[id]; if (!A0 || !c.alive) return;   /* _abilId: a skill cast straight from the F-key bar, by name */ const A = c.prog.moba && slot < 5 ? S.mobaRanked(id, c.prog.moba.rank[id] || 1) : A0;
     if (id === 'wolf' && c.wolf) { c.fx = (c.fx || []).filter(f => f.id !== 'wolf'); setWolf(c, false); recalc(c); return; } // press again to change back
     const left = ((c.acd || {})[id] || 0) - W.clock; if (left > 0) return c.msg(`${A.name} is ready in ${Math.ceil(left)} s.`, 'info', 'abil');
     if (A.night && !c.moba && !isNight()) return c.msg(`${A.name} only works at night.`, 'info', 'abil');
@@ -5527,7 +5529,7 @@ function start(opts = {}) {
       else if (c.sp && SPECIES[c.sp] && SPECIES[c.sp].fly && c.alive) { c.swim = false; c.vy = 0; c.onGround = true; const fh = c.flyH != null ? c.flyH : SPECIES[c.sp].fly; c.gy = Math.max(S.terrainH(c.x, c.z), S.WL) + fh + (fh > 0.5 ? Math.sin(W.clock * 2 + c.id) * 0.25 : 0); c.y += (c.gy - c.y) * Math.min(1, dt * 3); }
       else if (!c.climb && !c.mount) {
         // over deep water you only start swimming once you come down to the surface: a leap or jump carries across
-        const depth = S.waterDepth(c.x, c.z), wasSwim = c.swim, deep = depth > S.SWIM_DEPTH; c.swim = deep && c.alive && (wasSwim || c.state !== 'active' || c.y <= Math.max(S.terrainH(c.x, c.z), S.swimY(c.sp)) + 0.3) && !(c.kind === 'player' && c.y > S.WL + 0.12 && c.vy <= 0.01 && S.supportAt(c.x, c.z, c.y + 0.05, standCands(c.x, c.z)) > S.WL + 0.1);
+        const depth = S.waterDepth(c.x, c.z), wasSwim = c.swim, deep = depth > S.SWIM_DEPTH; c.swim = deep && c.alive && (wasSwim || c.state !== 'active' || c.y <= Math.max(S.terrainH(c.x, c.z), S.swimY(c.sp)) + 0.3) && !(c.kind === 'player' && c.y > S.WL + 0.12 && c.vy <= 0.01 && S.supportAt(c.x, c.z, c.y + 0.05, wwCands(c)) > S.WL + 0.1);
         if (c.swim) { const top = S.swimY(c.sp);
           if (c.kind === 'player') { const can = c.alive && c.state === 'active'; let dv = can ? ((c.inp && c.inp.dv) || 0) : 1; if (S.DIVE.noDive[c.race] && dv < 0) dv = 0; c.dive = S.diveStep(c.dive || 0, dv, top - (S.terrainH(c.x, c.z) + 0.3), dt);
             for (const b of charsNear(c.x, c.z, 16)) { if (!isBoat(b) || !b.alive) continue; const [lx, lz] = toLocal(b, c.x, c.z), B = S.BOATS[b.sp]; if (Math.abs(lz) > B.len / 2 + 0.3) continue; const px = S.hullPush(b.sp, lx, lz, c.dive);
@@ -5535,7 +5537,7 @@ function start(opts = {}) {
           } else c.dive = 0;   // swim down with crouch, up with jump; hurt or out cold, you float up
           c.gy = top - (c.dive || 0); c.y = c.gy; c.vy = 0; c.onGround = false; if (!wasSwim) { ev({ k: 'splash', x: r2(c.x), z: r2(c.z), big: 1 }); c.c.st = 'idle'; c.drawing = false; c.band = null; c.roll = null; } }
         else {
-          const sc = standCands(c.x, c.z); c.gy = S.supportAt(c.x, c.z, c.y, sc); if (deep) c.gy = Math.max(c.gy, S.swimY(c.sp)); const y0v = c.y;
+          const sc = wwCands(c); c.gy = S.supportAt(c.x, c.z, c.y, sc); if (deep) c.gy = Math.max(c.gy, S.swimY(c.sp)); const y0v = c.y;
           if (c.onGround && c.vy <= 0 && c.y > c.gy && c.y - c.gy < 0.5) c.y = c.gy;   // follow the ground down slopes instead of hopping
           if (c.y > c.gy + 0.001 || c.vy > 0) { c.vy -= STA.grav * dt; c.y += c.vy * dt; if (c.vy > 0) { const cl = S.ceilingAt(c.x, c.z, y0v, sc); if (c.y + S.HEAD > cl) { c.y = Math.max(c.gy, cl - S.HEAD); c.vy = 0; } } if (c.y <= c.gy) { const v = c.vy; c.y = c.gy; c.vy = 0; if (v < -fallSafe(c) && !c.sp && c.alive && !deep && !(c.noFallUntil > W.clock)) fallHurt(c, -v); } } else { c.y = c.gy; c.vy = 0; }
           if (c.state !== 'active') { c.y = c.gy; c.vy = 0; }

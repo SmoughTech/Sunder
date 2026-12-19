@@ -1043,7 +1043,7 @@ body.building #prompt{bottom:178px}body.building #hotbar,body.building #abilbar,
 <script src="../shared/shared.js"></script>
 <script src="sfx.js"></script>
 <script>
-var APP_VERSION = "0.100.24";
+var APP_VERSION = "0.100.25";
 ;(()=>{const S=window.SHARED;(function install(S) {
   const races = {
     djinn: {
@@ -53294,6 +53294,13 @@ const playHD=(()=>{
     point(c.joints[k],source.joints[k]);
     if(c.drawJ!==c.joints)point(c.drawJ[k],source.drawJ[k])
    }
+   // The old body stops moving the joints of a limb that has been cut off: they stay where the cut happened while
+   // the owner runs on, and anything fitted between the stump and those joints (arm, hand, sleeve) would stretch
+   // across the field. Fold every lost joint in to its stump.
+   if(source.missing.size)for(const piece of source.missing){
+    const P=PIECES[piece];if(!P)continue;
+    let n=0;for(const j of P.j){n++;for(const J of c.drawJ!==c.joints?[c.joints,c.drawJ]:[c.joints]){J[j].copy(J[P.cut]);J[j].y-=.015*n}}
+   }
    if(c.horse&&source.horse)syncHorse(c.horse,source.horse);
    // Some studio cosmetics add secondary motion. Apply them before copying
    // native segments so that even the centaur's saddle never drives the avatar.
@@ -53372,7 +53379,7 @@ const playHD=(()=>{
        if(c.race==='arachnid')m.root.scale.multiplyScalar(.72);   // the spider folk stood far too large beside everyone else
        origin.y+=c.airY||0;
        if(c.mountC)origin.y=c.drawJ.pelvis.y-.86;
-     }else{follow(e,c,dt);if(c.missing.size)for(const side of ['L','R'])if(c.missing.has('arm'+side)||c.missing.has('fore'+side))hide(m.hands?.[side]?.root)}
+     }else{follow(e,c,dt);if(c.missing.size)for(const side of ['L','R'])if(c.missing.has('arm'+side)||c.missing.has('fore'+side)){hide(m.hands?.[side]?.root);hide(m.c['palm'+side])}}
      m.root.position.applyQuaternion(rotation).add(origin);m.root.quaternion.premultiply(rotation);
      globalThis.PlayEnvironment?.crew?.fit(m.root,c,e.custom);
      expose(e,c,c.scene,e.custom);stats.players++;

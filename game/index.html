@@ -1043,7 +1043,7 @@ body.building #prompt{bottom:178px}body.building #hotbar,body.building #abilbar,
 <script src="../shared/shared.js"></script>
 <script src="sfx.js"></script>
 <script>
-var APP_VERSION = "0.100.18";
+var APP_VERSION = "0.100.19";
 ;(()=>{const S=window.SHARED;(function install(S) {
   const races = {
     djinn: {
@@ -10820,8 +10820,40 @@ function createSunderSpiral(tree,glyphs){
    const c=SH.CLASSES[id],branches=SH.GALAXY.families?.[id]?.classes?.map(k=>SH.GALAXY.classes[k].name)||styles[id][1].split(', ');
    return '<div class="csLabel">'+dot+' Starting class</div><h2>'+esc(c.name)+'</h2><p class="csTraits">'+esc(SH.describeMods(c.mods))+'</p>'+
     desc('Starting ability',ability(SH.CLASS_ABIL[id],1))+
-    desc('Specialize at level 12','<div class="csBranches">'+branches.map(v=>'<span>'+dot+esc(v)+'</span>').join('')+'</div>')+
+    trees(id,branches)+
     '<p>Your first specialization in '+esc(family(id))+' becomes your main class. Only it can reach tier 5.</p>'
+ }
+ // The whole family at a glance: the starting tree everyone in it climbs, and every focused tree that grows out of it at level 12.
+ const treeArt={},treeHues=['#f0c060','#7fd0ff','#ff8f7a','#9be08a','#d6a0ff','#ffd27a','#7af0d8','#ff9fd0'];
+ function trees(id,fallback){
+   const G0=SH.GALAXY,F=G0.families?.[id];
+   if(!F||!G0.stars)return desc('Specialize at level 12','<div class="csBranches">'+fallback.map(v=>'<span>'+dot+esc(v)+'</span>').join('')+'</div>');
+   if(treeArt[id])return treeArt[id];
+   const stars=Object.values(G0.stars).filter(q=>q.cls===id),at={};for(const q of stars)at[q.id]=q;
+   const hue=k=>k?treeHues[F.classes.indexOf(k)%treeHues.length]:(F.col||'#e8c880');
+   let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const q of stars){x0=Math.min(x0,q.x);x1=Math.max(x1,q.x);y0=Math.min(y0,q.y);y1=Math.max(y1,q.y)}
+   const W=560,pad=26,k=(W-2*pad)/Math.max(.01,x1-x0),H=Math.round((y1-y0)*k+2*pad+14),X=q=>(pad+(q.x-x0)*k).toFixed(1),Y=q=>(pad+14+(q.y-y0)*k).toFixed(1);
+   const size={class:6.5,branch:5.5,keystone:6,skill:4.2,slot:3.4,orb:3.2,notable:2.6,upgrade:2.6,attribute:2.2,memory:2.2,minor:1.5};
+   let lines='',dots='',tags='';
+   for(const q of stars){
+     for(const l of q.links||[]){const o=at[l];if(o&&q.id<o.id)lines+='<path d="M'+X(q)+' '+Y(q)+'L'+X(o)+' '+Y(o)+'" stroke="'+hue(q.branch&&o.branch?q.branch:q.branch||o.branch)+'" stroke-opacity=".38" stroke-width="1"/>'}
+     const big=['class','branch','keystone','skill'].includes(q.kind);
+     dots+='<circle cx="'+X(q)+'" cy="'+Y(q)+'" r="'+(size[q.kind]||1.8)+'" fill="'+(big?hue(q.branch):'#141b26')+'" stroke="'+hue(q.branch)+'" stroke-width="'+(big?0:1)+'"><title>'+esc(q.name||'')+(q.lvl>1?' · level '+q.lvl:'')+'</title></circle>';
+     if(q.kind==='keystone'){const C=G0.classes[q.branch];tags+='<text x="'+X(q)+'" y="'+(Y(q)-10)+'" text-anchor="middle" fill="'+hue(q.branch)+'" font-size="17" font-family="Georgia,serif">'+esc(C?.name||q.branch)+'</text>'}
+     if(q.kind==='class')tags+='<text x="'+X(q)+'" y="'+(+Y(q)+19)+'" text-anchor="middle" fill="'+hue(null)+'" font-size="16" font-family="Georgia,serif">'+esc(family(id))+' · start</text>';
+   }
+   const names=(list,kinds)=>[...new Set(list.filter(q=>kinds.includes(q.kind)).sort((a,b)=>a.lvl-b.lvl).map(q=>q.name))];
+   const trunk=stars.filter(q=>!q.branch),row=(col,head,sub,body)=>'<div style="margin:9px 0 0;padding:8px 10px;border-left:3px solid '+col+';background:#0b121b8c;border-radius:2px"><b style="color:'+col+';font:16px Georgia,serif">'+head+'</b>'+(sub?' <small style="opacity:.75">'+sub+'</small>':'')+body+'</div>';
+   const line=(label,text)=>text?'<div style="font-size:13px;line-height:1.45;margin-top:3px"><span style="opacity:.6">'+label+'</span> '+text+'</div>':'';
+   let list=row(hue(null),esc(family(id))+' starting tree','levels 1 to 11 · '+trunk.length+' stars',line('Skills',names(trunk,['class','skill']).map(esc).join(', ')));
+   for(const key of F.classes){
+     const C=G0.classes[key],mine=stars.filter(q=>q.branch===key),cap=mine.find(q=>q.kind==='keystone'),sig=String(C.desc||'').split(' — ');
+     list+=row(hue(key),esc(C.name),'from level 12 · '+mine.length+' stars',
+       line('Signature',esc(sig[0])+(sig[1]?': <span style="opacity:.8">'+esc(sig[1])+'</span>':''))+
+       line('Skills',names(mine,['skill']).map(esc).join(', '))+
+       (cap?line('Capstone',esc(cap.name)+' <span style="opacity:.8">('+esc(cap.desc||'')+')</span>'):''));
+   }
+   return treeArt[id]=desc('Skill trees','<svg viewBox="0 0 '+W+' '+H+'" style="display:block;width:100%;height:auto;margin:6px 0 2px;background:radial-gradient(ellipse at 50% 100%,#1a2434 0%,#0b1119 70%);border:1px solid #92794c55;border-radius:3px" role="img" aria-label="The '+esc(family(id))+' family of skill trees">'+lines+dots+tags+'</svg><small style="opacity:.65">The trunk at the bottom is where you start. Each coloured arm is a focused tree you can choose at level 12. Hover a star for its name.</small>'+list)
  }
  function who(c){return esc(SH.RACES[c.race]?.name||c.race)+' · '+esc(SH.CLASSES[c.cls]?.name||SH.GALAXY.classes?.[c.cls]?.name||family(familyOf(c)))}
  function migration(){

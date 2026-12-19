@@ -790,8 +790,11 @@ function start(opts = {}) {
     if (f.hp <= 0) killFish(f, by); else if (f.st === 0) { f.flee = 2.5; f.fh = Math.atan2(f.x - (x ?? f.x), f.z - (z ?? f.z)); }
   }
   function fishStrike(a, reach, fx, fz, cosLim) {
+    let scared = false;
     for (const f of [...fishes.values()]) { if (Math.abs(f.x - a.x) > reach + 1 || Math.abs(f.z - a.z) > reach + 1) continue; const dx = f.x - a.x, dz = f.z - a.z, d = Math.hypot(dx, dz);
-      if (d > reach + 0.35 || (d > 0.3 && (dx * fx + dz * fz) / d < cosLim) || a.y - f.y > 1.6) continue; hitFish(f, a, a.w.dmg * (a.c.power || 1), a.x, a.z); }
+      if (d > reach + 0.35 || (d > 0.3 && (dx * fx + dz * fz) / d < cosLim) || a.y - f.y > 1.6) continue;
+      if (f.st !== 2) { if (!scared) { scared = true; scareFish(a.x, a.z, 4); } continue; }   /* a fish in the water cannot be clubbed or stabbed: the swing only sends the shoal off. That is what the rod is for. One landed on the bank can still be finished off. */
+      hitFish(f, a, a.w.dmg * (a.c.power || 1), a.x, a.z); }
   }
   function fishShot(p) { let hit = false; for (const f of [...fishes.values()]) { let ax = p.x, az = p.z; if (f.st !== 2 && p.vy < -0.5) { const t = clamp((f.y - p.y) / p.vy, 0, 0.06); ax += p.vx * t * 0.6; az += p.vz * t * 0.6; }   // the arrow carries on a little way under the water
       if (Math.hypot(f.x - ax, f.z - az) < 0.35 + FISH[f.sp].len * f.sz * 0.4 && (f.st !== 2 || Math.abs(f.y - p.y) < 0.5)) { hitFish(f, p.owner, p.dmg || 10, p.x - p.vx * 0.05, p.z - p.vz * 0.05); hit = true; break; } } if (!hit && p.y < S.WL + 0.3) scareFish(p.x, p.z, 4); return hit; }

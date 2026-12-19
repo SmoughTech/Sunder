@@ -462,7 +462,14 @@ function applyRow(e, r, isMe) {
   if (!isMe) { c.yaw = r[3]; c.faceYaw = r[3]; c.aim.set(r[1] + Math.sin(r[3]) * 6, 1.25 + (r[16] || 0), r[2] + Math.cos(r[3]) * 6); }
   const cs = CST_N[r[7]] || 'idle';
   if (!(isMe && Net.localAtk > 0 && cs === 'idle')) {
-    if (cs !== 'idle' && cs !== 'block') c.atkLeft = !!(r[14] & 8192); c.combat.st = cs; c.combat.dir = SH.DIRS[r[8]] || 'right'; c.combat.blockDir = SH.DIRS[r[11]] || 'left'; c.combat.dur = r[10] || 0.3; c.combat.t = r[9] * (r[10] || 0);
+    /* The swing runs on this machine every frame; the server's word on it arrives fifteen times a second and a little late. Taking each one
+       literally dragged the swing back a few hundredths of a second every time (a choppy swing). So while both agree on which swing this is,
+       the local clock is trusted: the server only corrects it when they have drifted well apart, when it is a different swing, or when it was cut short. */
+    const L0 = c.combat, lr = SWING_RANK[L0.st] | 0, sr = SWING_RANK[cs] | 0, srvT = r[9] * (r[10] || 0), sdir = SH.DIRS[r[8]] || 'right'; let take = true;
+    if (lr && sr) { if (lr === sr) take = L0.dir !== sdir || Math.abs(srvT - L0.t) > 0.14; else if (lr - sr === 1 && L0.dir === sdir) take = false; }
+    else if (lr === 3 && cs === 'idle') take = false;   /* let the follow-through finish */
+    else if (!lr && L0.st === 'idle' && sr === 3 && G.time - (c.swingEndT || -9) < 0.4) take = false;   /* this swing has already finished here: do not replay its last instant */
+    if (take) { if (cs !== 'idle' && cs !== 'block') c.atkLeft = !!(r[14] & 8192); c.combat.st = cs; c.combat.dir = sdir; c.combat.dur = r[10] || 0.3; c.combat.t = srvT; } c.combat.blockDir = SH.DIRS[r[11]] || 'left';
     if (cs === 'block') c.combat.dir = 'right';
   }
   const fl = r[14]; c.cower = !!(fl & 2); c.crouchT = c.cower ? 0.95 : (fl & 8 ? 0.62 : 0); c.panicArms = fl & 4 ? 1 : 0; c.kickT = r[15];
@@ -518,6 +525,7 @@ function interpolate() {
 }
 
 /* ---------- local player: input, prediction, reconciliation ---------- */
+const SWING_RANK = { windup: 1, strike: 2, recover: 3 };
 Net.localAtk = 0; Net.localY = 0; Net.localVy = 0; Net.sta = SH.STA.max;
 function standCandsC(x, z) { const out = []; Col.near(x, z, 2.5, o => { if (o.box || o.standR) out.push(o); }); return out; }
 function freeAtC(x, z) {

@@ -614,7 +614,7 @@ class Character {
     const c = this.combat; c.t += dt; const wt = this.wtype(); const sp = wt === 'melee' ? this.mainDef.speed : 1.7;
     if (c.st === 'windup' && c.t >= c.dur) { c.st = 'strike'; c.t = 0; c.dur = (wt === 'fists' ? 0.12 : 0.17) / sp; c.hit.clear(); this.bladePrev.ok = false; SFX.swing(this.pos, sp < 0.9); if (!this.isPlayer && this.team !== 'civ') SFX.grunt(this.pos, this.voice, this.race); }
     else if (c.st === 'strike' && c.t >= c.dur) { c.st = 'recover'; c.t = 0; c.dur = 0.3 / sp; }
-    else if (c.st === 'recover' && c.t >= c.dur) { c.st = 'idle'; c.t = 0; }
+    else if (c.st === 'recover' && c.t >= c.dur) { c.st = 'idle'; c.t = 0; this.swingEndT = G.time; }
     else if (c.st === 'stagger' && c.t >= c.dur) { c.st = 'idle'; c.t = 0; }
     else if (c.st === 'block') c.blockT += dt;
     if (wt !== 'melee' && wt !== 'fists' && c.st !== 'idle') c.st = 'idle';

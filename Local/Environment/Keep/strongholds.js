@@ -164,5 +164,7 @@ const Strongholds=(()=>{
     }
     try{KeepCollapse.update(dt)}catch(e){report(e,'debris')}
   }
-  return {enable,update,hit,reset,status:()=>({active,entries:records.size,nearby:nearby.size,types:supported.size,errors})};
+  // A piece whose shape depends on its neighbours (a pitched roof) is made again when they change.
+  function refresh(id){const r=records.get(id);if(!r)return;release(r);r.disabled=false;dirty=true}
+  return {enable,update,hit,reset,refresh,status:()=>({active,entries:records.size,nearby:nearby.size,types:supported.size,errors})};
 })();

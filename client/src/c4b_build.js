@@ -178,6 +178,10 @@ function pieceModel(type, ghost, frac, d) {
     if (!ghost || frac > 0) add(box(2.5, 0.05, 2.5), plankM, 0, 2.63, 0);
     if (!ghost) { const tM = M(0xa2462c), tM2 = M(0x8e3c26); add(box(2.6, 0.08, 2.6), tM2, 0, 2.7, 0); for (let i = 0; i < 9; i++) { const r = add(cyl(0.085, 0.085, 2.62, 8, true), i % 2 ? tM : tM2, -1.2 + i * 0.3, 2.76, 0); r.rotation.x = Math.PI / 2; r.scale.set(1, 1, 0.55); } for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, f = add(box(2.66, 0.1, 0.12), tM2, Math.sin(a) * 1.31, 2.66, Math.cos(a) * 1.31); f.rotation.order = 'YXZ'; f.rotation.set(0.4, a, 0); } }
   }
+  else if (shape === 'roof' && SH.BUILDS[type] && SH.BUILDS[type].deck) {   // a flat roof of boards with a low kerb: the one roof you can walk on
+    if (!ghost || frac > 0) add(box(2.5, 0.05, 2.5), plankM, 0, 2.63, 0);
+    if (!ghost) { for (let i = 0; i < 8; i++) add(box(0.31, 0.1, 2.6), i % 2 ? plankM : M(0xb89060), -1.14 + i * 0.326, 2.71, 0); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, f = add(box(2.64, 0.16, 0.08), darkM, Math.sin(a) * 1.3, 2.7, Math.cos(a) * 1.3); f.rotation.y = a; } }
+  }
   else if (shape === 'roof') {
     if (!ghost || frac > 0) add(box(2.5, 0.05, 2.5), plankM, 0, 2.63, 0);
     if (!ghost) { add(box(2.62, 0.22, 2.62), thatchM, 0, 2.77, 0); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, f = add(box(2.62, 0.12, 0.1), thatchM, Math.sin(a) * 1.3, 2.62, Math.cos(a) * 1.3); f.rotation.order = 'YXZ'; f.rotation.set(0.4, a, 0); } }
@@ -567,7 +571,8 @@ const Structs = {
       s = { id: d.id, type: d.type, mkey, x: d.x, y: d.y || 0, z: d.z, r: B.r, obj, built: !!d.built, piece, frac, slot: d.slot, rot: d.rot || 0, cols: [], doorAng: d.open ? -1.6 : 0 };
       if (SH.TOWERS[d.type] && d.built) TowerFade.add(s, obj); else if (d.type === 'guard_post' && d.built) foldObj(obj, null);
       if (s.built && !piece && !d.haul) s.col = Col.add({ x: d.x, z: d.z, r: B.r, h: (d.y || 0) + B.h, top: (d.y || 0) + B.h, standR: d.type === 'crafting_table' || d.type === 'bed' ? B.r * 0.8 : undefined });
-      const shp = B.shape; if (s.built && piece && obj.userData.mats && /wall|window|doorway|roof/.test(shp || '')) { const bxL = SH.pieceBoxes(shp === 'roof' ? 'log_floor' : d.type, d.x, d.z, d.rot), bx = { x0: Math.min(...bxL.map(b => b.x0)), x1: Math.max(...bxL.map(b => b.x1)), z0: Math.min(...bxL.map(b => b.z0)), z1: Math.max(...bxL.map(b => b.z1)) }; const fb = 0 ? { x0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x0)), x1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x1)), z0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z0)), z1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z1)) } : bx; Town.faders.push({ mats: obj.userData.mats, box: fb, h: /roof/.test(shp) ? 3.0 : 2.6, fade: 1, roof: /roof/.test(shp), sid: d.id }); }
+      const shp = B.shape; if (s.built && piece && obj.userData.mats && /wall|window|doorway|roof/.test(shp || '')) { const bxL = SH.pieceBoxes(shp === 'roof' ? 'log_floor' : d.type, d.x, d.z, d.rot), bx = { x0: Math.min(...bxL.map(b => b.x0)), x1: Math.max(...bxL.map(b => b.x1)), z0: Math.min(...bxL.map(b => b.z0)), z1: Math.max(...bxL.map(b => b.z1)) }; const fb = 0 ? { x0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x0)), x1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x1)), z0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z0)), z1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z1)) } : bx; Town.faders.push({ mats: obj.userData.mats, box: fb, h: /roof/.test(shp) ? (B.deck ? 3.0 : 4.6) : 2.6, fade: 1, roof: /roof/.test(shp), sid: d.id }); }
+      if (s.built && shp === 'roof') RoofShape.touch(s);
       this.map.set(d.id, s);
     }
     if (piece && s.built && (s.open !== !!d.open || !s.cols.length)) { s.open = !!d.open; for (const o of s.cols) Col.removeBox(o); s.cols = []; for (const b of SH.pieceBoxes(d.type, d.x, d.z, d.rot, d.y || 0, d.fd || 0, d)) if (!(b.door && s.open)) s.cols.push(Col.addBox(b)); }
@@ -578,7 +583,7 @@ const Structs = {
     if (UI.fireId === s.id) UI.renderFire(); if (UI.storeId === s.id) UI.renderStore();
   },
   wmove(e) { const s = this.map.get(e.id); if (!s) return; const B = SH.BUILDS[s.type]; if (s.tx === undefined) s.obj.rotation.order = 'YXZ'; s.x = s.tx = e.x; s.z = s.tz = e.z; s.y = s.ty = e.y; s.rot = s.trot = e.rot; if (s.col) { Col.remove(s.col); s.col = Col.add({ x: s.x, z: s.z, r: B.r, h: s.y + B.h, top: s.y + B.h }); } },
-  drop(s) { this.shipFurn.delete(s); this.pulsers.delete(s.obj); scene.remove(s.obj); if (typeof disposeMerged === 'function') disposeMerged(s.obj); if (s.col) Col.remove(s.col); for (const o of s.cols || []) Col.removeBox(o); Town.faders = Town.faders.filter(f => f.sid !== s.id); this.map.delete(s.id); },
+  drop(s) { if (s.built && SH.BUILDS[s.type] && SH.BUILDS[s.type].shape === 'roof') RoofShape.touch(s); this.shipFurn.delete(s); this.pulsers.delete(s.obj); scene.remove(s.obj); if (typeof disposeMerged === 'function') disposeMerged(s.obj); if (s.col) Col.remove(s.col); for (const o of s.cols || []) Col.removeBox(o); Town.faders = Town.faders.filter(f => f.sid !== s.id); this.map.delete(s.id); },
   remove(id) { const s = this.map.get(id); if (!s) return; this.drop(s); if (UI.fireId === id) UI.closeFire(); },
   fuelNow(s) { if (SH.FIRES[s.type] && SH.FIRES[s.type].needFire) return s.fuel > 0 ? 1 : 0; return Math.max(0, s.fuel - (s.fuel > 0 ? performance.now() / 1000 - s.at : 0)); },
   lit(s) { return !!SH.FIRES[s.type] && s.built && this.fuelNow(s) > 0; },
@@ -777,4 +782,55 @@ const Build = {
   place() {
     if (this.remove) { if (this.hoverId) send({ t: 'unbuild', id: this.hoverId }); if (!(Input.keys.ShiftLeft || Input.keys.ShiftRight) && !BuildMode.on) this.cancel(); return; }
     if (!this.type || !this.valid) { if (this.type) feed(this.why || 'Something is in the way.', 'info'); return; } const keep = !!SH.BUILDS[this.type].piece; send({ t: 'place', type: this.type, x: +this.pos.x.toFixed(3), z: +this.pos.z.toFixed(3), rot: +this.placeRot.toFixed(4), free: this.free ? 1 : 0, lock: this.lock || '', ins: this.ext && this.ext.ins, bend: this.ext && this.ext.bend }); if (!BuildMode.on && (!keep || !(Input.keys.ShiftLeft || Input.keys.ShiftRight))) this.cancel(); }
+};
+
+/* ---- pitched roofs ----
+   A thatch or tile roof is still laid one square at a time, but squares that touch are drawn as one roof: its height at any spot is how far
+   that spot is from the edge of the roofed area. A plain rectangle comes out hipped, an L or a T gets its valleys for free, and the eaves
+   hang a little over the walls. Each square owns the part of the surface above it and is redrawn when a neighbour comes or goes.
+   A Flat Roof (deck) is left as it is and counts as open air to the roofs beside it. */
+const RoofShape = {
+  K: 4, OV: 0.3, SLOPE: 0.74, dirtyAt: [], grp: new Map(),
+  pitched(s) { const B = s && SH.BUILDS[s.type]; return !!(B && s.built && B.shape === 'roof' && !B.deck && s.obj); },
+  touch(s) { this.dirtyAt.push([s.x, s.z]); },
+  update() {
+    if (!this.dirtyAt.length) return; const D = this.dirtyAt; this.dirtyAt = []; const all = []; for (const s of Structs.map.values()) if (this.pitched(s)) all.push(s);
+    const reach = (this.K + 1.5) * SH.GRID; for (const s of all) if (D.some(p => Math.abs(p[0] - s.x) < reach && Math.abs(p[1] - s.z) < reach)) { try { this.build(s, all); } catch (e) { console.warn('roof', e && e.message); } }
+    /* which squares make one roof, so that standing under any of it opens all of it */
+    const par = new Map(), find = a => { while (par.get(a) !== a) { par.set(a, par.get(par.get(a))); a = par.get(a); } return a; }; for (const s of all) par.set(s.id, s.id);
+    for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) { const a = all[i], b = all[j]; if (Math.abs(a.y - b.y) < 0.3 && Math.abs(Math.hypot(a.x - b.x, a.z - b.z) - SH.GRID) < 0.25) par.set(find(a.id), find(b.id)); }
+    this.grp.clear(); for (const s of all) this.grp.set(s.id, find(s.id)); for (const f of Town.faders) if (f.roof) f.grp = this.grp.get(f.sid) || 0;
+  },
+  /* the shape of the roof over one square, in that square's own axes: which neighbours are roofed, and the height at any spot */
+  list() { if (this._at !== G.time) { this._at = G.time; this._all = []; for (const s of Structs.map.values()) if (this.pitched(s)) this._all.push(s); } return this._all; },
+  field(s, all) {
+    all = all || this.list(); const G0 = SH.GRID, K = this.K, H = G0 / 2, c = Math.cos(s.rot || 0), sn = Math.sin(s.rot || 0), N = [], sy = s.y || 0; let sig = '';
+    for (let a = -K; a <= K; a++) { N[a + K] = []; for (let b = -K; b <= K; b++) { let on = !a && !b; if (!on) { const lx = a * G0, lz = b * G0, wx = s.x + lx * c + lz * sn, wz = s.z - lx * sn + lz * c; on = all.some(o => Math.abs(o.x - wx) < 0.4 && Math.abs(o.z - wz) < 0.4 && Math.abs((o.y || 0) - sy) < 0.3); } N[a + K][b + K] = on; sig += on ? '1' : '0'; } }
+    const has = (a, b) => Math.abs(a) <= K && Math.abs(b) <= K && N[a + K][b + K], rect = (x, z, a, b) => Math.hypot(Math.max(0, Math.abs(x - a * G0) - H), Math.max(0, Math.abs(z - b * G0) - H));
+    const sd = (x, z) => { const ca = Math.round(x / G0), cb = Math.round(z / G0); if (has(ca, cb)) { let d = (K + 0.5) * G0 - Math.max(Math.abs(x), Math.abs(z)); for (let a = -K; a <= K; a++) for (let b = -K; b <= K; b++) if (!N[a + K][b + K]) d = Math.min(d, rect(x, z, a, b)); return d; } let d = 9; for (let a = -K; a <= K; a++) for (let b = -K; b <= K; b++) if (N[a + K][b + K]) d = Math.min(d, rect(x, z, a, b)); return -d; };
+    const base = SH.WALL_H + 0.1, SL = this.SLOPE;
+    return { sig, has, sd, base, hgt: (x, z) => base + Math.min(3.6, SL * sd(x, z)), x0: -H - (has(-1, 0) ? 0 : this.OV), x1: H + (has(1, 0) ? 0 : this.OV), z0: -H - (has(0, -1) ? 0 : this.OV), z1: H + (has(0, 1) ? 0 : this.OV) };
+  },
+  build(s, all) {
+    const G = SH.GRID, K = this.K, H = G / 2, c = Math.cos(s.rot || 0), sn = Math.sin(s.rot || 0), N = [];
+    for (let a = -K; a <= K; a++) { N[a + K] = []; for (let b = -K; b <= K; b++) { if (!a && !b) { N[a + K][b + K] = true; continue; } const lx = a * G, lz = b * G, wx = s.x + lx * c + lz * sn, wz = s.z - lx * sn + lz * c; N[a + K][b + K] = all.some(o => Math.abs(o.x - wx) < 0.4 && Math.abs(o.z - wz) < 0.4 && Math.abs(o.y - s.y) < 0.3); } }
+    const has = (a, b) => Math.abs(a) <= K && Math.abs(b) <= K && N[a + K][b + K], rect = (x, z, a, b) => Math.hypot(Math.max(0, Math.abs(x - a * G) - H), Math.max(0, Math.abs(z - b * G) - H));
+    const sd = (x, z) => { const ca = Math.round(x / G), cb = Math.round(z / G); if (has(ca, cb)) { let d = (K + 0.5) * G - Math.max(Math.abs(x), Math.abs(z)); for (let a = -K; a <= K; a++) for (let b = -K; b <= K; b++) if (!N[a + K][b + K]) d = Math.min(d, rect(x, z, a, b)); return d; } let d = 9; for (let a = -K; a <= K; a++) for (let b = -K; b <= K; b++) if (N[a + K][b + K]) d = Math.min(d, rect(x, z, a, b)); return -d; };
+    const x0 = -H - (has(-1, 0) ? 0 : this.OV), x1 = H + (has(1, 0) ? 0 : this.OV), z0 = -H - (has(0, -1) ? 0 : this.OV), z1 = H + (has(0, 1) ? 0 : this.OV), n = 8, tile = SH.BUILDS[s.type].mat === 'tile';
+    const pos = [], col = [], idx = [], base = SH.WALL_H + 0.1, hgt = (x, z) => base + Math.min(3.6, this.SLOPE * sd(x, z)), col0 = new THREE.Color(tile ? 0xa8492e : 0xc8a85a);
+    for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, z = z0 + (z1 - z0) * j / n, y = hgt(x, z); pos.push(x, y, z); const course = Math.floor((y - base + 4) * (tile ? 5.5 : 3.2)) % 2, k = tile ? (course ? 1 : 0.82) : (course ? 1 : 0.9) * (0.94 + 0.06 * Math.sin(x * 9.1 + z * 7.3)); col.push(col0.r * k, col0.g * k, col0.b * k); }
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + 1, d = a + n + 1, e = d + 1; /* split each quad along the diagonal that follows the slope, so ridges and valleys come out crisp */ if (Math.abs(pos[a * 3 + 1] - pos[e * 3 + 1]) < Math.abs(pos[b * 3 + 1] - pos[d * 3 + 1])) idx.push(a, d, e, a, e, b); else idx.push(a, d, b, b, d, e); }
+    /* a fascia board hanging from the open eaves, so the roof has an edge and not a paper-thin rim */
+    const rim = (ia, ib) => { const o = pos.length / 3; for (const i of [ia, ib]) { pos.push(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); col.push(col0.r * 0.6, col0.g * 0.6, col0.b * 0.6); pos.push(pos[i * 3], pos[i * 3 + 1] - 0.16, pos[i * 3 + 2]); col.push(col0.r * 0.5, col0.g * 0.5, col0.b * 0.5); } idx.push(o, o + 1, o + 3, o, o + 3, o + 2); };
+    for (let i = 0; i < n; i++) { if (!has(0, -1)) rim(i, i + 1); if (!has(0, 1)) rim(n * (n + 1) + i, n * (n + 1) + i + 1); if (!has(-1, 0)) rim(i * (n + 1), (i + 1) * (n + 1)); if (!has(1, 0)) rim(i * (n + 1) + n, (i + 1) * (n + 1) + n); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+    const obj = s.obj; let mat = obj.userData.pitchMat;
+    if (!mat) { /* first time: take the flat covering off (the ceiling boards stay) and keep one of its fading materials for the new surface */
+      const keep = obj.children[0]; mat = (obj.userData.mats || [])[obj.userData.mats.length - 1] || new THREE.MeshStandardMaterial({ roughness: 0.95 }); for (const ch of [...obj.children]) if (ch !== keep) { obj.remove(ch); if (ch.geometry) ch.geometry.dispose(); }
+      mat.color.setHex(0xffffff); mat.vertexColors = true; mat.side = THREE.DoubleSide; mat.needsUpdate = true; obj.userData.pitchMat = mat; }
+    const old = obj.getObjectByName('pitch'); if (old) { obj.remove(old); old.geometry.dispose(); }
+    const m = new THREE.Mesh(geo, mat); m.name = 'pitch'; m.castShadow = true; m.receiveShadow = true; obj.add(m);
+    /* the fine joinery drawn over nearby buildings has its own copy of this roof: have it made again to the new shape */
+    try { if (typeof Strongholds !== 'undefined' && Strongholds.refresh) Strongholds.refresh(s.id); } catch (e) { }
+  }
 };

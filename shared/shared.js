@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 110;
+  const PROTOCOL = 111;
   const INV_SIZE = 24;
   /* packs: worn in the pack slot, each adds places to your inventory */
   const PACKS = { satchel: 8, backpack: 16, explorer_pack: 24 };
@@ -812,7 +812,8 @@
     log_wall: { name: 'Log Wall', needs: { log: 3 }, r: 1.2, h: 2.6, piece: 'edge', shape: 'wall', desc: 'Stacked logs, one carried log at a time.' },
     log_window: { name: 'Log Wall, Window', needs: { log: 2, plank: 2 }, r: 1.2, h: 2.6, piece: 'edge', shape: 'window', desc: 'A log wall with a shuttered window.' },
     log_doorway: { name: 'Log Wall, Door', needs: { log: 2, plank: 4 }, r: 1.2, h: 2.6, piece: 'edge', shape: 'doorway', desc: 'A log wall with a plank door. F opens and closes it.' },
-    log_roof: { name: 'Thatch Roof', needs: { plank: 4, fiber: 6 }, r: 1.2, h: 0.3, piece: 'roof', shape: 'roof', desc: 'Sits on top of walls. Needs at least two walls around its square.' },
+    log_roof: { name: 'Thatch Roof', needs: { plank: 4, fiber: 6 }, r: 1.2, h: 0.3, piece: 'roof', shape: 'roof', desc: 'Sits on top of walls. Needs at least two walls around its square. Roof squares that touch join into one pitched roof. You cannot stand on it: use a Flat Roof for that.' },
+    flat_roof: { name: 'Flat Roof', needs: { plank: 8 }, r: 1.2, h: 0.3, piece: 'roof', shape: 'roof', deck: true, desc: 'A level roof of boards you can walk on: a terrace, a lookout, a fighting platform. Sits on top of walls like any roof.' },
     log_steps: { name: 'Steps', needs: { plank: 4, log: 1 }, r: 1.2, h: 0.6, piece: 'edge', shape: 'steps', desc: 'Steps down from the edge of a floor to the ground: as many as it takes. Place them along an outer edge of a floor.' },
     palisade_wall: { name: 'Palisade Wall', needs: { log: 3, branch: 2 }, r: 1.2, h: 3.6, piece: 'pal', shape: 'pal', pal: { len: 2.4 }, desc: 'A 2.4 m run of tall sharpened logs. Each log stands on the ground under it, so it follows slopes. It can be climbed over from the inside only. While placing: the green arrow is the inside and the red arrow is the outside; F flips them. Bring an end near another palisade end and it joins on.' },
     palisade_short: { name: 'Palisade (Short)', needs: { log: 2, branch: 1 }, r: 0.6, h: 3.6, piece: 'pal', shape: 'pal', pal: { len: 1.2 }, desc: 'Half a palisade wall, for closing small gaps. Climbable from the inside only; F flips the sides while placing.' },
@@ -858,7 +859,7 @@
     brick_wall: { name: 'Brick Wall', needs: { brick: 14 }, r: 1.2, h: 2.6, piece: 'edge', shape: 'wall', mat: 'brick', desc: 'A solid brick wall.' },
     brick_window: { name: 'Brick Wall, Window', needs: { brick: 10, plank: 2 }, r: 1.2, h: 2.6, piece: 'edge', shape: 'window', mat: 'brick', desc: 'A brick wall with a shuttered window.' },
     brick_doorway: { name: 'Brick Wall, Door', needs: { brick: 10, plank: 4 }, r: 1.2, h: 2.6, piece: 'edge', shape: 'doorway', mat: 'brick', desc: 'A brick wall with a plank door. F opens and closes it.' },
-    tile_roof: { name: 'Tile Roof', needs: { roof_tile: 10, plank: 4 }, r: 1.2, h: 0.3, piece: 'roof', shape: 'roof', mat: 'tile', desc: 'Fired clay tiles. Sits on top of walls.' }
+    tile_roof: { name: 'Tile Roof', needs: { roof_tile: 10, plank: 4 }, r: 1.2, h: 0.3, piece: 'roof', shape: 'roof', mat: 'tile', desc: 'Fired clay tiles. Sits on top of walls. Roof squares that touch join into one pitched roof.' }
   };
   /* stations that burn fuel and turn what you put in them into something else */
   const FIRES = {
@@ -1056,7 +1057,8 @@
       case 'gate': return [seg(-H, -0.7, 0.1, 1.05, 'fence'), seg(0.7, H, 0.1, 1.05, 'fence'), seg(-0.7, 0.7, 0.08, 1.05, 'fence', true)];
       case 'plot': return [];
       case 'floor': return [{ x0: x - H, x1: x + H, z0: z - H, z1: z + H, h: 0.22, kind: 'floor' }];
-      case 'roof': return [{ x0: x - 1.31, x1: x + 1.31, z0: z - 1.31, z1: z + 1.31, h: 0.3, kind: 'roof', lift: WALL_H, high: true }];
+      case 'roof': return BUILDS[type] && !BUILDS[type].deck ? [{ x0: x - 1.2, x1: x + 1.2, z0: z - 1.2, z1: z + 1.2, h: 1.5, kind: 'roofp', lift: WALL_H, high: true }]   /* a pitched roof: nothing to stand on, and it stops you walking in off a flat one beside it */
+        : [{ x0: x - 1.31, x1: x + 1.31, z0: z - 1.31, z1: z + 1.31, h: 0.3, kind: 'roof', lift: WALL_H, high: true }];
       case 'guard_post': return [{ x0: x - 1.1, x1: x + 1.1, z0: z - 1.1, z1: z + 1.1, h: 4.8, kind: 'post' }];
       case 'claim_tower': case 'lookout': return towerBoxes(type, x, z, rot);
       case 'bed': return [al ? { x0: x - 0.5, x1: x + 0.5, z0: z - 1.05, z1: z + 1.05, h: 0.5, kind: 'bed' } : { x0: x - 1.05, x1: x + 1.05, z0: z - 0.5, z1: z + 0.5, h: 0.5, kind: 'bed' }];
@@ -1343,7 +1345,7 @@
       let top, ex, ez, dx, dz, d, mode, depth, latC = null;
       if (o.x0 !== undefined) {
         mode = climbMode(o); if (!mode) continue; top = boxTop(o);
-        const inX = x >= o.x0 && x <= o.x1, inZ = z >= o.z0 && z <= o.z1; if (o.kind === 'roof' && x > o.x0 - 0.05 && x < o.x1 + 0.05 && z > o.z0 - 0.05 && z < o.z1 + 0.05) continue;
+        const inX = x >= o.x0 && x <= o.x1, inZ = z >= o.z0 && z <= o.z1; if ((o.kind === 'roof' || o.kind === 'roofp') && x > o.x0 - 0.05 && x < o.x1 + 0.05 && z > o.z0 - 0.05 && z < o.z1 + 0.05) continue;
         if (o.under) { const [ux, uz, ur, uw, ud] = o.under, c = Math.cos(ur), sn = Math.sin(ur), lx = (x - ux) * c - (z - uz) * sn, lz = (x - ux) * sn + (z - uz) * c; if (Math.abs(lx) < uw && Math.abs(lz) < ud) continue; }   // from inside a house you can't climb up through its roof
         ex = cl01(x, o.x0, o.x1); ez = cl01(z, o.z0, o.z1); d = Math.hypot(ex - x, ez - z); if (d > CLIMB.reach) continue;
         let xf = !inX && (inZ || Math.abs(ex - x) >= Math.abs(ez - z));

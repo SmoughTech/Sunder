@@ -238,7 +238,28 @@ const KeepJoinery=(()=>{
   }
   // Local x runs along the ridge. Sheet panels have the same flat walkable
   // top as the collision grid. Prefab widths and slopes follow houseRoof.
+  // A roof laid square by square that has joined its neighbours into one pitched roof: shingles or tiles laid
+  // course by course down whichever way the surface falls at each spot (the shape comes from RoofShape).
+  function pitched(m,d,clay){
+    const {quad,rng,pick}=m,F=RoofShape.field(d),n=8,paint=clay?tile:straw,id=clay?1:2,th=clay?.085:.16;
+    const dx=(F.x1-F.x0)/n,dz=(F.z1-F.z0)/n;
+    for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+      const x=F.x0+i*dx,X=x+dx,z=F.z0+j*dz,Z=z+dz;
+      const h00=F.hgt(x,z),h10=F.hgt(X,z),h11=F.hgt(X,Z),h01=F.hgt(x,Z);
+      // a board under the covering, so no gap shows between courses
+      quad([x,h00+.02,z],[X,h10+.02,z],[X,h11+.02,Z],[x,h01+.02,Z],beam,.87);
+      const gx=(h10+h11-h00-h01)/2,gz=(h01+h11-h00-h10)/2,lip=th+(clay?.057:.085)+rng()*.021,c=pick(paint);
+      // corners in order: uphill, downhill, downhill, uphill, always going the same way round
+      const A=[x,h00,z],B=[X,h10,z],C=[X,h11,Z],D=[x,h01,Z];
+      const P=abs(gx)>=abs(gz)?(gx>0?[B,A,D,C]:[D,C,B,A]):(gz>0?[C,B,A,D]:[A,D,C,B]);
+      const up=(q,h)=>[q[0],q[1]+h,q[2]];
+      quad(up(P[0],th),up(P[1],lip),up(P[2],lip),up(P[3],th),c,1,id,.81);
+      quad(up(P[1],th*.4),up(P[2],th*.4),up(P[2],lip),up(P[1],lip),c,.61,id)
+    }
+    return 0
+  }
   function roof(m,d,kit,clay,f){
+    if(!kit&&f>=1&&typeof RoofShape!=='undefined'&&!SH.BUILDS[d.type]?.deck)return pitched(m,d,clay);
     const {spar,box,quad,rng,pick}=m;
     const shed=kit&&d.style==='shed',cross=kit&&!shed&&d.hd>d.hw;
     const a=kit?(cross?d.hd:d.hw)||2:1,b=kit?(cross?d.hw:d.hd)||2:1;
@@ -304,7 +325,8 @@ const KeepJoinery=(()=>{
     if(!['floor','doorway','window','wall','fence','gate','steps','roof','hroof'].includes(shape))return;
     const done=s.built,f=done?1:min(.994,max(0,frac||0)),kit=shape==='hroof',brick=B.mat==='brick';
     const st=d.steps||{n:2,run:.68},fd=d.fd>.04?d.fd+.06:0;
-    const key=[s.type,done,f,d.shut||0,fd,st.n,st.run,d.hw,d.hd,d.style,d.rmat].join('|');
+    const lay=shape==='roof'&&done&&!B.deck&&typeof RoofShape!=='undefined'?RoofShape.field(d).sig:'';
+    const key=[s.type,done,f,d.shut||0,fd,st.n,st.run,d.hw,d.hd,d.style,d.rmat,lay].join('|');
     let rec=cache.get(key);
     if(!rec){
       const m=batch(2376+shape.charCodeAt(0)*23),gate=shape==='gate';

@@ -117,9 +117,11 @@ const Town = {
   update(dt) {
     const c = me(); const px = c ? c.pos.x : 1e9, pz = c ? c.pos.z : 1e9;
     const cy = G.camYaw || 0, dx = Math.sin(cy), dz = Math.cos(cy); const k = Math.min(1, dt * 7);
+    try { RoofShape.update(); } catch (e) { }
+    let under = null; for (const f of this.faders) if (f.roof && f.grp && px > f.box.x0 && px < f.box.x1 && pz > f.box.z0 && pz < f.box.z1) { (under || (under = new Set())).add(f.grp); }   /* under any square of a pitched roof: the whole roof opens */
     for (const f of this.faders) {
       const b = f.box; if (f.fade === 1 && (Math.abs(b.x0 - px) > 40 || Math.abs(b.z0 - pz) > 40)) continue; const near = px > b.x0 - 9 && px < b.x1 + 9 && pz > b.z0 - 9 && pz < b.z1 + 9;
-      const inside = f.roof && px > b.x0 && px < b.x1 && pz > b.z0 && pz < b.z1; const target = inside ? 0.06 : near && this.occludes(b, f.h, px, pz, dx, dz) ? 0.22 : 1; if (Math.abs(target - f.fade) < 0.005 && f.fade === target) continue;
+      const inside = f.roof && ((px > b.x0 && px < b.x1 && pz > b.z0 && pz < b.z1) || (under && f.grp && under.has(f.grp))); const target = inside ? 0.06 : near && this.occludes(b, f.h, px, pz, dx, dz) ? 0.22 : 1; if (Math.abs(target - f.fade) < 0.005 && f.fade === target) continue;
       f.fade += (target - f.fade) * k; if (Math.abs(target - f.fade) < 0.01) f.fade = target;
       for (const m of f.mats) { m.opacity = f.fade; m.depthWrite = f.fade > 0.95; m.transparent = f.fade < 0.999; }
     }

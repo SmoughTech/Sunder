@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 109;
+  const PROTOCOL = 110;
   const INV_SIZE = 24;
   /* packs: worn in the pack slot, each adds places to your inventory */
   const PACKS = { satchel: 8, backpack: 16, explorer_pack: 24 };
@@ -450,6 +450,7 @@
     stone_knife: { dmg: 11, speed: 1.5, reach: 0.26, kind: 'cut', dism: 0.45, knock: 2 },
     hoe: { dmg: 9, speed: 1.1, reach: 0.6, kind: 'blunt', dism: 0, knock: 3 },
     fishing_rod: { dmg: 3, speed: 1.0, reach: 0.9, kind: 'blunt', dism: 0, knock: 1, rod: true },
+    spyglass: { dmg: 2, speed: 1.0, reach: 0.6, kind: 'blunt', dism: 0, knock: 1, spy: true },
     iron_axe: { dmg: 22, speed: 1.05, reach: 0.6, kind: 'cut', dism: 0.9, knock: 3, chop: 2 },
     iron_pick: { dmg: 19, speed: 0.95, reach: 0.6, kind: 'pierce', dism: 0.25, knock: 3, mine: 2 },
     wood_spear: { dmg: 20, speed: 1.0, reach: 1.3, kind: 'pierce', dism: 0.2, knock: 4, twoH: true, spear: true },
@@ -532,7 +533,7 @@
     vegetable_soup: { name: 'Vegetable Soup', stack: 5, kind: 'food', food: 35, buff: { hp: 1.0, sta: 0.3, t: 480 } },
     rabbit_stew: { name: 'Rabbit Stew', stack: 5, kind: 'food', food: 50, buff: { hp: 1.5, sta: 0.35, max: 20, t: 600 } },
     smoked_venison: { name: 'Smoked Venison', stack: 10, kind: 'food', food: 28, buff: { hp: 0.4, sta: 0.15, t: 600 } },
-    fishing_rod: { name: 'Fishing Rod', slot: 'main', stack: 1, kind: 'tool' },
+    fishing_rod: { name: 'Fishing Rod', slot: 'main', stack: 1, kind: 'tool' }, spyglass: { name: 'Spyglass', slot: 'main', stack: 1, kind: 'tool' },
     cooked_fish: { name: 'Grilled Fish', stack: 10, kind: 'food', food: 16, buff: { hp: 0.3, t: 180 } }, fish_steak: { name: 'Fish Steak', stack: 10, kind: 'food', food: 26, buff: { hp: 0.5, t: 180 } }, smoked_fish: { name: 'Smoked Fish', stack: 10, kind: 'food', food: 22, buff: { hp: 0.3, sta: 0.15, t: 600 } },
     crab_meat: { name: 'Raw Crab', stack: 10, kind: 'food', food: 3, cook: 'boiled_crab', cookT: 14 }, boiled_crab: { name: 'Boiled Crab', stack: 10, kind: 'food', food: 22, buff: { hp: 0.4, sta: 0.1, t: 180 } }, chitin: { name: 'Chitin Plate', stack: 30, kind: 'res' }, king_claw: { name: "King Crab's Claw", stack: 5, kind: 'res', trophy: true },
     chitin_helm: { name: 'Chitin Helm', slot: 'head', stack: 1, kind: 'wear', armor: { head: 0.36 } }, chitin_cuirass: { name: 'Chitin Cuirass', slot: 'chest', stack: 1, kind: 'wear', armor: { torso: 0.4, arms: 0.22 } }, chitin_greaves: { name: 'Chitin Greaves', slot: 'legs', stack: 1, kind: 'wear', armor: { legs: 0.36 } },
@@ -736,6 +737,7 @@
     { id: 'flintlock_pistol', name: 'Flintlock Pistol', needs: { iron_bar: 3, plank: 1 }, station: 'anvil', desc: 'One loud, heavy shot, then a long reload.' },
     { id: 'flintlock_rifle', name: 'Flintlock Rifle', needs: { iron_bar: 5, plank: 2 }, station: 'anvil', desc: 'Very accurate and deadly at range. A very long reload.' },
     { id: 'iron_rod', name: 'Iron Rods ×4', needs: { iron_bar: 1 }, out: 4, station: 'anvil', desc: 'Drawn iron for arrow and bolt shafts.' },
+    { id: 'spyglass', name: 'Spyglass', needs: { bronze_bar: 2, jar: 2 }, station: 'anvil', desc: 'Hold it in your hand and hold the left mouse button to see much farther than the naked eye, towards where you point. A lookout\'s tool.' },
     { id: 'fishing_rod', name: 'Fishing Rod', needs: { branch: 2, fiber: 6 }, desc: 'Hold the left mouse button to cast farther, then wait for a bite. Click when the float goes under, hold to reel in, and let go when the fish runs or the line snaps.' },
     { id: 'hoe', name: 'Hoe', needs: { branch: 2, stone: 1 }, desc: 'Tills soil into farm plots (Build tab).' },
     { id: 'bucket', name: 'Bucket', needs: { plank: 3, fiber: 2 }, station: 'table', desc: 'Fill it at any water (F), then water your crops (F).' },
@@ -1834,7 +1836,7 @@
 
   /* what NPCs leave behind: coins, then a few rolls from a weighted pool [id, min, max, weight]; always = [id, min, max, chance] */
   const DROPS = {   // mostly ingredients (fiber, raw meat, grain, ore); finished food, bandages and iron are rare, so crafting them still matters
-    bandit: { coins: { silver_coin: [4, 14, 1], gold_coin: [1, 3, 0.4] }, rolls: [1, 3], pool: [['arrow_crude', 2, 4, 3], ['feather', 2, 5, 3], ['fiber', 2, 4, 3], ['wheat', 1, 3, 1.5], ['game_meat', 1, 2, 1.5], ['skinned_rabbit', 1, 1, 1], ['bandage', 1, 1, 0.4], ['jerky', 1, 1, 0.3]] },
+    bandit: { coins: { silver_coin: [4, 14, 1], gold_coin: [1, 3, 0.4] }, rolls: [1, 3], pool: [['spyglass', 1, 1, 0.12], ['arrow_crude', 2, 4, 3], ['feather', 2, 5, 3], ['fiber', 2, 4, 3], ['wheat', 1, 3, 1.5], ['game_meat', 1, 2, 1.5], ['skinned_rabbit', 1, 1, 1], ['bandage', 1, 1, 0.4], ['jerky', 1, 1, 0.3]] },
     archer: { coins: { silver_coin: [3, 10, 1], gold_coin: [1, 2, 0.3] }, rolls: [2, 3], pool: [['arrow_feather', 2, 5, 4], ['arrow_crude', 2, 5, 2], ['bolt_feather', 2, 4, 2], ['feather', 3, 7, 4], ['fiber', 2, 3, 1.5], ['plucked_chicken', 1, 1, 1], ['egg', 1, 2, 1], ['arrow_iron', 1, 3, 0.4], ['bandage', 1, 1, 0.3]] },
     mage: { coins: { silver_coin: [6, 16, 1], gold_coin: [1, 3, 0.7] }, rolls: [1, 3], pool: [['mushroom', 1, 3, 2], ['onion', 1, 2, 2], ['carrot', 1, 3, 2], ['berries', 2, 4, 2], ['fiber', 2, 3, 1.5], ['feather', 2, 4, 1], ['vegetable_soup', 1, 1, 0.3], ['bandage', 1, 1, 0.3]] },
     guard: { coins: { silver_coin: [5, 15, 1], gold_coin: [1, 2, 0.4] }, rolls: [1, 2], pool: [['bolt_feather', 2, 5, 3], ['bolt_iron', 1, 3, 2], ['fiber', 2, 4, 2], ['iron_ore', 1, 2, 1], ['wheat', 1, 3, 1.5], ['venison', 1, 1, 1], ['bandage', 1, 1, 0.4], ['bread', 1, 1, 0.3]] },
@@ -1846,7 +1848,7 @@
     abomination: { coins: { gold_coin: [4, 10, 1] }, always: [['essence_i5', 1, 1, 0.22], ['undead_essence', 3, 5, 1]], rolls: [2, 3], pool: [['game_meat', 2, 3, 1], ['fiber', 3, 5, 1], ['iron_ore', 2, 4, 1], ['rabbit_stew', 1, 1, 0.2], ['bandage', 1, 2, 0.3]] }
   };
   /* bosses: their trophy plus supplies, in a bag at the body */
-  const BOSS_BAG = { coins: { gold_coin: [10, 20, 1] }, rolls: [3, 4], pool: [['game_meat', 2, 4, 2], ['venison', 2, 3, 2], ['fiber', 4, 8, 3], ['iron_ore', 3, 6, 3], ['coal', 3, 6, 2], ['arrow_iron', 4, 8, 2], ['bolt_iron', 3, 6, 1], ['iron_ball', 4, 8, 1], ['bandage', 1, 2, 0.6], ['rabbit_stew', 1, 1, 0.4]] };
+  const BOSS_BAG = { coins: { gold_coin: [10, 20, 1] }, rolls: [3, 4], pool: [['spyglass', 1, 1, 0.5], ['game_meat', 2, 4, 2], ['venison', 2, 3, 2], ['fiber', 4, 8, 3], ['iron_ore', 3, 6, 3], ['coal', 3, 6, 2], ['arrow_iron', 4, 8, 2], ['bolt_iron', 3, 6, 1], ['iron_ball', 4, 8, 1], ['bandage', 1, 2, 0.6], ['rabbit_stew', 1, 1, 0.4]] };
   function rollDrops(D, R) {
     R = R || Math.random; const out = new Map(), add = (id, n) => { if (n > 0 && ITEMS[id]) out.set(id, (out.get(id) || 0) + n); }, ri = (a, b) => a + Math.floor(R() * (b - a + 1));
     for (const id in D.coins || {}) { const [a, b, ch] = D.coins[id]; if (R() < ch) add(id, ri(a, b)); }
@@ -2279,7 +2281,7 @@
     { id: 'barding_iron', name: 'Iron Barding', needs: { iron_bar: 6, deer_hide: 2 }, station: 'anvil', desc: 'Plate armour for a tamed animal of any kind: it takes 45% less damage.' });
   for (const k of ['horse', 'wolf', 'lion']) if (SPECIES[k]) SPECIES[k].mount = true;
   /* what a traveling peddler carries on top of the usual goods, and what he takes in trade (so many of a thing for so much silver) */
-  const PEDDLER_GOODS = [{ id: 'copper_ore', n: 3, s: 9 }, { id: 'tin_ore', n: 3, s: 9 }, { id: 'iron_ore', n: 3, s: 15 }, { id: 'coal', n: 3, s: 6 }, { id: 'mine_blueprint', n: 1, s: 600 }];
+  const PEDDLER_GOODS = [{ id: 'copper_ore', n: 3, s: 9 }, { id: 'tin_ore', n: 3, s: 9 }, { id: 'iron_ore', n: 3, s: 15 }, { id: 'coal', n: 3, s: 6 }, { id: 'mine_blueprint', n: 1, s: 600 }, { id: 'spyglass', n: 1, s: 120 }];
   const PEDDLER_BUYS = [{ id: 'wheat', n: 2, s: 1 }, { id: 'carrot', n: 2, s: 1 }, { id: 'onion', n: 2, s: 1 }, { id: 'fiber', n: 4, s: 1 }, { id: 'plank', n: 2, s: 1 }, { id: 'stone', n: 5, s: 1 }, { id: 'clay', n: 4, s: 1 }, { id: 'rabbit_pelt', n: 1, s: 2 }, { id: 'deer_hide', n: 1, s: 4 }, { id: 'wolf_pelt', n: 1, s: 6 }, { id: 'bear_pelt', n: 1, s: 10 }].filter(q => ITEMS[q.id]);
   /* what the lord of a captured town can have built there, and what the alchemist charges to transmute a ring or necklace of each rarity */
   const TOWN_ADDONS = { alchemist: { name: "Alchemist's Station", cost: 250, desc: 'A bench of alembics in the yard, and an Alchemist to work it. For gold he transmutes a ring or necklace: same rarity, a fresh roll of what it gives.' } };

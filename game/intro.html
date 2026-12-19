@@ -4,7 +4,7 @@
 <body><video id="v" src="video/title.webm" autoplay playsinline preload="auto"></video>
 <script>
 /* The studio card. It plays on a page of its own, before the game starts loading, so nothing competes with it. Any key or click skips it. */
-(function(){var gone=false,v=document.getElementById('v');
+(function(){var gone=false,v=document.getElementById('v');v.volume=0.12;
  function go(){if(gone)return;gone=true;location.replace('index.html'+location.search)}
  v.addEventListener('ended',go);v.addEventListener('error',go);addEventListener('keydown',go);addEventListener('pointerdown',go);
  var p=v.play();if(p&&p.catch)p.catch(function(){v.muted=true;var q=v.play();if(q&&q.catch)q.catch(go)});

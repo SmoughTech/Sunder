@@ -1043,7 +1043,7 @@ body.building #prompt{bottom:178px}body.building #hotbar,body.building #abilbar,
 <script src="../shared/shared.js"></script>
 <script src="sfx.js"></script>
 <script>
-var APP_VERSION = "0.100.15";
+var APP_VERSION = "0.100.16";
 ;(()=>{const S=window.SHARED;(function install(S) {
   const races = {
     djinn: {
@@ -2435,7 +2435,7 @@ addEventListener('mousemove', e => {
   Input.flick.x += dx; Input.flick.y += dy; Input.mx = e.clientX; Input.my = e.clientY;
 });
 cvs.addEventListener('contextmenu', e => e.preventDefault());
-cvs.addEventListener('wheel', e => { const sg = Math.sign(e.deltaY || e.deltaX); e.preventDefault(); if (typeof BuildMode !== 'undefined' && BuildMode.on) { if (e.altKey) G.zoom = clamp(G.zoom + sg * 0.08, 0.5, G.zoomMax || 3.2); else if (e.shiftKey) Input.wheel += sg; else BuildMode.step(sg); return; } Input.wheel += sg; }, { passive: false });
+cvs.addEventListener('wheel', e => { const sg = Math.sign(e.deltaY || e.deltaX); e.preventDefault(); if (typeof BuildMode !== 'undefined' && BuildMode.on) { if (e.altKey) G.zoom = clamp(G.zoom + sg * 0.08, 0.5, G.zoomMax || 1.92); else if (e.shiftKey) Input.wheel += sg; else BuildMode.step(sg); return; } Input.wheel += sg; }, { passive: false });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
 /* ================= ITEMS ================= */
@@ -2584,6 +2584,7 @@ defItem('stone_knife', { name: 'Stone Knife', slot: 'main', cat: 'Tool', wtype: 
 defItem('wood_spear', { name: 'Wooden Spear', slot: 'main', cat: 'Weapon', wtype: 'melee', twoH: true, spear: true, dmg: 20, speed: 1.0, reach: 1.3, kind: 'pierce', dism: 0.2, knock: 4, offGrip: 0.45, desc: 'Long reach, two-handed thrusts.' });
 defItem('iron_axe', { name: 'Iron Axe', slot: 'main', cat: 'Tool', wtype: 'melee', dmg: 22, speed: 1.05, reach: 0.6, kind: 'cut', dism: 0.9, knock: 3, desc: 'Chops trees, branches and logs twice as fast as stone.' });
 defItem('iron_pick', { name: 'Iron Pickaxe', slot: 'main', cat: 'Tool', wtype: 'melee', dmg: 19, speed: 0.95, reach: 0.6, kind: 'pierce', dism: 0.25, knock: 3, desc: 'Breaks boulders twice as fast and gets more ore out of them.' });
+defItem('spyglass', { name: 'Spyglass', slot: 'main', cat: 'Tool', wtype: 'melee', spy: true, dmg: 2, speed: 1.0, reach: 0.6, kind: 'blunt', dism: 0, knock: 1, desc: 'Hold it and hold left mouse to see much farther, towards where you point. Without one the camera only pulls back so far.' });
 defItem('fishing_rod', { name: 'Fishing Rod', slot: 'main', cat: 'Tool', wtype: 'melee', rod: true, dmg: 3, speed: 1.0, reach: 0.9, kind: 'blunt', dism: 0, knock: 1, desc: 'Hold left mouse to cast (longer is farther). When the float goes under, click to hook the fish, hold to reel, and let go while it runs.' });
 defItem('hoe', { name: 'Hoe', slot: 'main', cat: 'Tool', wtype: 'melee', dmg: 9, speed: 1.1, reach: 0.6, kind: 'blunt', dism: 0, knock: 3, desc: 'Tills soil into farm plots (Build tab, Farming).' });
 defItem('bucket', { name: 'Bucket', slot: null, cat: 'Tool', desc: 'Press F at the water to fill it.' });
@@ -2904,6 +2905,7 @@ function weaponModel(id) {
     case 'sword': add(cyl(0.017, 0.017, 0.15, 6), lt, 0, -0.055, 0); add(sph(0.025, 8), gd, 0, -0.135, 0); add(box(0.17, 0.022, 0.028), gd, 0, 0.03, 0); add(box(0.046, 0.62, 0.01), st, 0, 0.35, 0); add(cone(0.023, 0.09, 4), st, 0, 0.705, 0).scale.z = 0.3; break;
     case 'axe': add(cyl(0.018, 0.02, 0.78, 6), wd, 0, 0.25, 0); add(box(0.16, 0.14, 0.014), st, 0.08, 0.56, 0); add(box(0.04, 0.2, 0.016), st, 0.16, 0.56, 0); add(box(0.06, 0.04, 0.02), ds, -0.04, 0.56, 0); break;
     case 'mace': add(cyl(0.017, 0.02, 0.5, 6), lt, 0, 0.13, 0); add(sph(0.05, 8), ds, 0, 0.44, 0); for (let i = 0; i < 4; i++) add(box(0.14, 0.11, 0.012), st, 0, 0.44, 0, 0, i * Math.PI / 4, 0); break;
+    case 'spyglass': { const br = mat(0xb8893a, { metal: 0.8, rough: 0.35 }), dk = mat(0x3a2a1c, { rough: 0.8 }), gl = mat(0x9fd8ff, { rough: 0.1 }); add(cyl(0.03, 0.03, 0.2, 10), dk, 0, 0.08, 0); add(cyl(0.034, 0.034, 0.02, 10), br, 0, 0.18, 0); add(cyl(0.026, 0.026, 0.18, 10), br, 0, 0.28, 0); add(cyl(0.021, 0.021, 0.16, 10), br, 0, 0.44, 0); add(cyl(0.03, 0.03, 0.025, 10), br, 0, 0.525, 0); add(cyl(0.022, 0.022, 0.006, 10), gl, 0, 0.54, 0); break; }
     case 'fishing_rod': { const ck = mat(0xc8a070, { rough: 1 }), rd = mat(0x5a3a22, { rough: 0.6 }); add(cyl(0.022, 0.02, 0.32, 7), ck, 0, 0.02, 0); add(cyl(0.012, 0.004, 1.95, 5), rd, 0, 1.13, 0); const rl = add(cyl(0.035, 0.035, 0.03, 10), mat(0x3a3a3e, { metal: 0.6 }), 0, 0.1, -0.05, Math.PI / 2, 0, 0); for (let i = 1; i < 5; i++) add(cyl(0.008, 0.008, 0.02, 5), mat(0xb0b0b0, { metal: 0.6 }), 0, 0.2 + i * 0.4, -0.014, Math.PI / 2, 0, 0); g.userData.tip = 2.1; break; }
     case 'cutlass': { add(cyl(0.017, 0.017, 0.13, 6), lt, 0, -0.05, 0); const bg = add(torus(0.06, 0.008), gd, 0.03, 0.02, 0, 0, Math.PI / 2, 0); bg.scale.set(1, 1.1, 1); add(box(0.12, 0.02, 0.03), gd, 0, 0.03, 0); for (let k = 0; k < 5; k++) { const b = add(box(0.05 - k * 0.003, 0.13, 0.008), st, -0.004 - k * k * 0.004, 0.1 + k * 0.12, 0, 0, 0, k * 0.07); } add(cone(0.022, 0.08, 4), st, -0.085, 0.72, 0, 0, 0, 0.45).scale.z = 0.3; break; }
     case 'club': add(cyl(0.055, 0.022, 0.62, 7), wd, 0, 0.25, 0); break;
@@ -8758,7 +8760,7 @@ const UI = {
     const c = me(); if (c) { const a = c.armor || { head: 0, torso: 0, arms: 0, legs: 0 }; $('armorSum').innerHTML = ['head', 'torso', 'arms', 'legs'].map(k => `<span>${k} <b>${Math.round(a[k] * 100)}%</b></span>`).join(''); }
     const d = y.equip.main ? ITEMS[y.equip.main] : null; $('wicon').src = d ? icon(d.id) : ''; $('wicon').style.visibility = d ? 'visible' : 'hidden';
     $('wname').textContent = d ? d.name : 'Bare hands';
-    $('whint').textContent = !d ? 'Punch, kick, carry. Craft in your inventory (I).' : y.equip.main === 'stone_axe' ? 'LMB chop trees, branches and logs' : y.equip.main === 'stone_pick' ? 'LMB break boulders into stones' : d.wtype === 'bow' ? 'Hold LMB to draw, release to shoot' : d.wtype === 'xbow' ? 'LMB to fire · reloads automatically' : d.wtype === 'wand' ? (y.equip.main === 'staff' ? 'LMB arc of force · hold RMB ward bubble' : y.equip.main === 'crystal_ball' ? 'Hold LMB to channel a beam into a foe' : y.equip.main === 'wand' ? 'LMB quick bolt · spells: skill keys and F1-F10' : d.desc || 'LMB to cast') : d.rod ? 'Hold LMB to cast · click when the float goes under · hold to reel, let go when it runs' : 'LMB attack (hold to charge) · RMB block · Q feint';
+    $('whint').textContent = !d ? 'Punch, kick, carry. Craft in your inventory (I).' : y.equip.main === 'stone_axe' ? 'LMB chop trees, branches and logs' : y.equip.main === 'stone_pick' ? 'LMB break boulders into stones' : y.equip.main === 'spyglass' ? 'Hold LMB to look far out towards your pointer' : d.wtype === 'bow' ? 'Hold LMB to draw, release to shoot' : d.wtype === 'xbow' ? 'LMB to fire · reloads automatically' : d.wtype === 'wand' ? (y.equip.main === 'staff' ? 'LMB arc of force · hold RMB ward bubble' : y.equip.main === 'crystal_ball' ? 'Hold LMB to channel a beam into a foe' : y.equip.main === 'wand' ? 'LMB quick bolt · spells: skill keys and F1-F10' : d.desc || 'LMB to cast') : d.rod ? 'Hold LMB to cast · click when the float goes under · hold to reel, let go when it runs' : 'LMB attack (hold to charge) · RMB block · Q feint';
     { const wd = y.equip.main && SH.WEAPONS[y.equip.main]; if (wd && (wd.ranged === 'bow' || wd.ranged === 'xbow' || wd.ranged === 'gun')) { const kind = wd.ranged; let n = 0; for (const q of y.inv) if (q && SH.AMMO[q.id] && SH.AMMO[q.id].for === kind) n += q.n; const sel = y.ammoSel && y.ammoSel[kind]; const sn = sel ? y.inv.reduce((a, q) => a + (q && q.id === sel ? q.n : 0), 0) : 0; $('whint').textContent += ` · ${kind === 'bow' ? 'arrows' : kind === 'gun' ? 'shot' : 'bolts'}: ${n}${n ? '' : ' (craft some!)'}${kind === 'gun' ? ` · powder: ${y.inv.reduce((a, q) => a + (q && q.id === 'powder_satchel' ? q.n : 0), 0)}` : ''}${sel && sn ? ` · shooting ${ITEMS[sel] ? ITEMS[sel].name : sel}s (B to switch)` : n ? ' · B picks ammo' : ''}${kind === 'bow' ? ' · hold to draw fully, holding drains stamina' : ''}`; } }
     if (this.craftOpen) this.renderCraft();
     if (G.invOpen) refreshDoll();
@@ -8797,10 +8799,13 @@ const CAM_OFF = new V3(0, 13.5, 8.6), _cam = new V3();
 const OTS_CAM = false;   // the over-the-shoulder zoom is switched off for now
 function updateCamera(dt) {
   const c = me(); const t = _cam.set(0, 0, 0);
-  if (c) { t.copy(c.state === 'active' || c.state === 'getup' ? c.pos : c.joints.pelvis).setY(c.state === 'active' || c.state === 'getup' ? (c.gyS ?? c.groundY ?? 0) : c.joints.pelvis.y - 0.6); if (c.alive && c.state === 'active') { t.x += clamp((c.aim.x - c.pos.x) * 0.18, -2.5, 2.5); t.z += clamp((c.aim.z - c.pos.z) * 0.18, -2.5, 2.5); } }
+  if (c) { t.copy(c.state === 'active' || c.state === 'getup' ? c.pos : c.joints.pelvis).setY(c.state === 'active' || c.state === 'getup' ? (c.gyS ?? c.groundY ?? 0) : c.joints.pelvis.y - 0.6); if (c.alive && c.state === 'active') { const lk = G.spy ? 0.5 : 0.18, lm = G.spy ? 16 : 2.5; G.spyK = (G.spyK || 0) + ((G.spy ? 1 : 0) - (G.spyK || 0)) * 0.06; const kk = 0.18 + (0.5 - 0.18) * G.spyK, mm = 2.5 + 13.5 * G.spyK; t.x += clamp((c.aim.x - c.pos.x) * kk, -mm, mm); t.z += clamp((c.aim.z - c.pos.z) * kk, -mm, mm); } }
   /* the wheel zooms from high above all the way down behind your shoulder: past the closest top-down view the camera swings down and in
      (u goes 0..1), ending a little behind and to the right of you, looking the way the view faces. There, pushing the mouse to a side of the screen turns the view. */
-  G.zoom = clamp(G.zoom + Input.wheel * (G.zoom < 0.5 ? 0.05 : 0.08), OTS_CAM ? 0.06 : 0.5, G.zoomMax || 1.8); { const mc = c && c.mountC, de = Net.deck && Net.chars.get(Net.deck.id), ship = (mc && mc.sp === 'galleon') || (de && de.c.sp === 'galleon') ? 3.2 : mc && SH.BOATS[mc.sp] ? 3.2 : 3.2; G.zoomMax = ship; if (G.zoom > ship) G.zoom += (ship - G.zoom) * 0.06; } const u = G.zoom < 0.5 ? ease((0.5 - G.zoom) / 0.44) : 0; G.camU = u; NEAR_R = 55 + 30 * u; if (c && c.tag && c.tag.material) c.tag.material.opacity = 1 - u;   // your own name fades out as the camera comes in behind you
+  { /* the naked eye only pulls the camera back so far. Hold a spyglass and hold the left button to see much farther; let go and the view comes back. */
+    const y0 = Net.you, spy = !!(y0 && !y0.dead && y0.equip && y0.equip.main === 'spyglass' && Input.lDown && !G.uiFocus && !G.invOpen && !Build.type), CAP = 1.92, FAR = 4.2; G.spy = spy;
+    if (spy) { if (G.spyBack == null) G.spyBack = G.zoom; G.zoom += (FAR - G.zoom) * 0.045; G.zoomMax = FAR; }
+    else { if (G.spyBack != null) { G.zoom += (G.spyBack - G.zoom) * 0.09; if (Math.abs(G.zoom - G.spyBack) < 0.03) { G.zoom = G.spyBack; G.spyBack = null; } } else G.zoom = clamp(G.zoom + Input.wheel * (G.zoom < 0.5 ? 0.05 : 0.08), OTS_CAM ? 0.06 : 0.5, CAP); G.zoomMax = CAP; if (G.spyBack == null && G.zoom > CAP) G.zoom += (CAP - G.zoom) * 0.06; } } const u = G.zoom < 0.5 ? ease((0.5 - G.zoom) / 0.44) : 0; G.camU = u; NEAR_R = 55 + 30 * u; if (c && c.tag && c.tag.material) c.tag.material.opacity = 1 - u;   // your own name fades out as the camera comes in behind you
   if (c && c.alive && c.state === 'active' && u > 0) { t.x -= clamp((c.aim.x - c.pos.x) * 0.18, -2.5, 2.5) * u; t.z -= clamp((c.aim.z - c.pos.z) * 0.18, -2.5, 2.5) * u; }
   G.camTarget.lerp(t, 1 - Math.exp(-dt * (6 + 8 * u)));
   if (u > 0.5 && !G.uiFocus && !G.invOpen && !Build.type && document.hasFocus()) { const nx = Input.mx / innerWidth; if (nx < 0.16) G.camYaw = (G.camYaw || 0) + (0.16 - nx) / 0.16 * 2.4 * dt * u; else if (nx > 0.84) G.camYaw = (G.camYaw || 0) - (nx - 0.84) / 0.16 * 2.4 * dt * u; }
@@ -9067,6 +9072,7 @@ function playerActions() {
   if (Net.lWas && !Input.lDown) queueAction('rel', 1);
   Net.lWas = Input.lDown;
   if (Input.lPress && c.state === 'active' && !y.carry && !Net.armed && !Net.climb && !Net.roll) { setArmedLocal(true); return; }
+  if (y.equip.main === 'spyglass' && Net.armed) return;   /* the left button looks through it (see the camera) */
   if (Input.lPress && c.state === 'active' && !y.carry && !Net.climb && !Net.roll) {
     queueAction('atk', Input.dir);
     const d0 = c.mainDef; if (d0 && (d0.wtype !== 'melee' || d0.rod)) return;
@@ -53326,6 +53332,32 @@ const playHD=(()=>{
  }
  // the F8 comparison key is removed for release; PlayHD.toggle() still switches models
  PlayStride.syncSteps((s,t)=>stats.enabled&&t===lastT&&active.has(s));
+ // A severed part flies off as a piece of the Studio model, not of the old body underneath: copy the
+ // model's own segments (with whatever armour is fitted to them, and the hand on a forearm) into the gib.
+ const sever0=Character.prototype.sever;
+ Character.prototype.sever=function(piece){
+   const e=pool.get(this),before=G.gibs.length,ok=sever0.apply(this,arguments);
+   try{
+     if(ok&&e&&!e.custom&&G.gibs.length>before){
+       const gib=G.gibs[G.gibs.length-1],S=e.model.c.segs;let swapped=false;
+       e.model.root.updateMatrixWorld(true);
+       for(const k in gib.segs){
+         const src=S[k];if(!src)continue;
+         const copy=src.clone(true);copy.visible=true;
+         const side=k.slice(-1),hand=k.startsWith('fArm')&&e.model.hands?.[side]?.root;
+         if(hand&&!hand.isSkinnedMesh){
+           const h=hand.clone(true),rel=new T.Matrix4().copy(src.matrixWorld).invert().multiply(hand.matrixWorld);
+           rel.decompose(h.position,h.quaternion,h.scale);h.visible=true;copy.add(h)
+         }
+         const old=gib.segs[k];this.scene.remove(old);disposeMerged(old);
+         this.scene.add(copy);gib.segs[k]=copy;swapped=true
+       }
+       // the copies share the model's geometry: take them off the scene when the gib goes, but free nothing
+       if(swapped)gib.dispose=function(){for(const k in this.segs)this.scene.remove(this.segs[k]);this.segs={}}
+     }
+   }catch(err){report(err)}
+   return ok
+ };
  // Draw a few posed characters of some other scene with the Studio models (the title card). An armless one keeps its body and loses the arms.
  function stage(list,dt,draw){
    now=performance.now();

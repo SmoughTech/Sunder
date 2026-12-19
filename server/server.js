@@ -467,7 +467,7 @@ function start(opts = {}) {
 
   /* ---------------- combat ---------------- */
   function startAttack(c, dir) {
-    if (c.swallowedBy) return false;
+    if (c.swallowedBy) return false; if (c.equip.main === 'spyglass') return false;   /* a spyglass is for looking, not hitting */
     if (c.state === 'active' && lines.has(c.id) && c.w.rod) return fishPress(c);
     if (c.state !== 'active' || c.carry || c.climb || c.roll || (c.swim && c.w.ranged)) return false; const cc = c.c;
     if (c.client && !c.armed) { setArmed(c, true); return false; }

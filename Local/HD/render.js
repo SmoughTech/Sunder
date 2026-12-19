@@ -344,6 +344,32 @@ const playHD=(()=>{
  }
  // the F8 comparison key is removed for release; PlayHD.toggle() still switches models
  PlayStride.syncSteps((s,t)=>stats.enabled&&t===lastT&&active.has(s));
+ // A severed part flies off as a piece of the Studio model, not of the old body underneath: copy the
+ // model's own segments (with whatever armour is fitted to them, and the hand on a forearm) into the gib.
+ const sever0=Character.prototype.sever;
+ Character.prototype.sever=function(piece){
+   const e=pool.get(this),before=G.gibs.length,ok=sever0.apply(this,arguments);
+   try{
+     if(ok&&e&&!e.custom&&G.gibs.length>before){
+       const gib=G.gibs[G.gibs.length-1],S=e.model.c.segs;let swapped=false;
+       e.model.root.updateMatrixWorld(true);
+       for(const k in gib.segs){
+         const src=S[k];if(!src)continue;
+         const copy=src.clone(true);copy.visible=true;
+         const side=k.slice(-1),hand=k.startsWith('fArm')&&e.model.hands?.[side]?.root;
+         if(hand&&!hand.isSkinnedMesh){
+           const h=hand.clone(true),rel=new T.Matrix4().copy(src.matrixWorld).invert().multiply(hand.matrixWorld);
+           rel.decompose(h.position,h.quaternion,h.scale);h.visible=true;copy.add(h)
+         }
+         const old=gib.segs[k];this.scene.remove(old);disposeMerged(old);
+         this.scene.add(copy);gib.segs[k]=copy;swapped=true
+       }
+       // the copies share the model's geometry: take them off the scene when the gib goes, but free nothing
+       if(swapped)gib.dispose=function(){for(const k in this.segs)this.scene.remove(this.segs[k]);this.segs={}}
+     }
+   }catch(err){report(err)}
+   return ok
+ };
  // Draw a few posed characters of some other scene with the Studio models (the title card). An armless one keeps its body and loses the arms.
  function stage(list,dt,draw){
    now=performance.now();

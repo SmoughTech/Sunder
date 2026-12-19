@@ -23,19 +23,6 @@ window.StudioArmory=(()=>{
   const main=native(g.main);
   return {...g,main,off:ITEMS[main]?.twoH?'':native(g.off)}
  }
- // Match entries in the old, smaller game preview without losing the HD
- // selection. Metal finishes can share one underlying silhouette.
- function original(g){
-   const ids=base(g);
-   for(const slot of ['main','off']){
-    const id=ids[slot],item=ITEMS[id];
-    if(!id||LabRoster[slot].some(q=>q.id===id))continue;
-    const key=item?.metal?id.slice(item.metal.length+1):id;
-    const shape=item?.base||({pick:'iron_pick',axe:'iron_axe',battleaxe:'axe',obsidian_dagger:'dagger',flint_knife:'stone_knife'})[key]||key;
-    ids[slot]=LabRoster[slot].some(q=>q.id===shape)?shape:''
-   }
-   return ids
- }
  let shared;
  function catalog(id){
    // All preview bodies have the same inventory.
@@ -72,9 +59,6 @@ window.StudioArmory=(()=>{
    else if(id==='orb'||id==='ember'){
     const focus={focus:node};djinnProps(focus,{armored:id==='orb'});
     return focus.updateFocus
-   }else{
-    const obj=buildItemModel(id);
-    node.add(obj);return obj.userData.setDraw
    }
  }
  function attach(m){
@@ -90,26 +74,20 @@ window.StudioArmory=(()=>{
   const hand=c.weaponObj,aux=c.offObj||c.focus;
   if(hand&&main&&!(king&&main==='key'||dj&&main==='crescent')){
    const variant=visuals.get(main);
-   if(m.enhanced&&!variant&&window.PlayForge){
+   if(!variant){
     gearFX.bow=PlayForge.build(hand,main).userData.setDraw
-   }else if(custom||variant||id==='frog-hd'&&main==='sword'){
+   }else{
     gearFX.bow=decorate(hand,main,variant);
     if(custom&&variant?.owner&&['dwarf','werewolf'].includes(variant.owner))hand.children[0].rotation.y=.09
    }
   }
   if(aux&&off&&!(king&&off==='lantern'||dj&&focus)){
    const variant=visuals.get(off);
-   if(m.enhanced&&!variant&&window.PlayForge){
-    if(dj){m.light={intensity:0};c.updateFocus=()=>{}}
-    if(king)m.lamp={intensity:0};
-    PlayForge.build(aux,off)
-   }else if(custom||variant||id==='frog-hd'&&off==='shield_round'){
-    // Spirit and king sample a local animated light. Release the original
-    // effects as well as the meshes when displaying another item.
-    if(dj){m.light={intensity:0};c.updateFocus=()=>{}}
-    if(king)m.lamp={intensity:0};
-    gearFX.orbit=decorate(aux,off,variant)
-   }
+   // Remove the animated effects when a spirit or king changes its prop.
+   if(dj){m.light={intensity:0};c.updateFocus=()=>{}}
+   if(king)m.lamp={intensity:0};
+   if(variant)gearFX.orbit=decorate(aux,off,variant);
+   else PlayForge.build(aux,off);
   }
   if(aux&&off!=='sig-shield'&&ITEMS[off]?.shield){
     gearFX.strap=true;
@@ -135,6 +113,6 @@ window.StudioArmory=(()=>{
     f.orbit(1.28+1.14*Math.sin(tau*phase))
    }
  }
- return {catalog,base,original,attach,pose}
+ return {catalog,base,attach,pose}
 })();
 

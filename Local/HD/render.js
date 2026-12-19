@@ -6,23 +6,9 @@ const playHD=(()=>{
  const origin=new V(),rotation=new Q(),inverse=new Q(),pool=new Map(),failed=new Map();
  const lens=new T.Frustum(),lensM=new T.Matrix4(),view=new T.Sphere(new V(),1.6);
  const cover=[],roots=[],active=new Set(),forms=['arachnid','djinn','rat-king','gorgon'];
- // A saved Studio outfit is an explicit, local appearance override. Never
- // replace the active weapon with a different class, or create a server item.
- const outfit=preference?.outfit;
- function applyLook(v){
-   if(!outfit||!v)return;
-   for(const k of Slots.slots){
-     if(Slots.choices[k].some(x=>x.id===outfit[k]))v.gear[k]=outfit[k]
-   }
-   const catalog=StudioArmory.catalog(v.id),base=StudioArmory.base(outfit);
-   for(const k of ['main','off']){
-     if(v.gear[k]&&base[k]===v.gear[k]&&catalog[k].some(x=>x.id===outfit[k]))v.gear[k]=outfit[k]
-   }
- }
- const stats={preference:outfit?'outfit':preference,enabled:preference!=='classic',builds:0,errors:0,current:null,doll:null,reason:'waiting',players:0};
- let lastT=0,now=0,notice;
+ const stats={pending:0,builds:0,errors:0,current:null,doll:null,reason:'waiting',players:0};
+ let lastT=0,now=0;
  const timeStep=x=>Math.min(.083,Math.max(.001,x));
- const originalMeshes=a=>Object.values(a.segs).concat([a.horse?.root,a.weaponObj,a.offObj,a.cape?.mesh]);
  function hide(o){if(o?.visible){cover.push(o);o.visible=false}}
  // Burnt, frozen or cloaked: the same model, drawn for this frame in one plain material and handed its own back afterwards.
  const fxMats={},swaps=[];let budget=0,frameN=0,spent=0;const SPARE=4.5;
@@ -176,9 +162,9 @@ const playHD=(()=>{
    const id=(skin||'match')+':'+data.key;
    let e=pool.get(key);
    if(e?.id!==id){
-    if(wait&&budget<=0)return null;budget--;
-    // If the full outfit cannot be built, build it without what is in the hands (the old weapon model stays in view),
-    // and failing that the bare body. A person is never handed back to the old blocky model over a piece of kit.
+    if(wait&&budget<=0){stats.pending++;return null}
+    budget--;
+    // A malformed item can be omitted without replacing the character.
     let m;
     try{m=make(data,skin)}catch(err){
       report(err);
@@ -310,35 +296,24 @@ const playHD=(()=>{
  }
  function matches(c){
    if(!c||c.gone||!c.drawJ||!c.segs?.torso?.parent||!c.segs.torso.visible)return 'unavailable';
-   if(c.fow||(c.hiddenFx&&c!==G.player))return 'stealth';   /* unseen: the old body is hidden too, so nothing is drawn at all */
-   // A body that is knocked flying, cut up or dead keeps its Studio model: the model follows the same
-   // bones the old body does, and a severed part is hidden on both. Nobody swaps bodies when they fall.
+   if(c.fow||(c.hiddenFx&&c!==G.player))return 'stealth';
    return ''
  }
- function expose(e,source,target,hdOnly){
+ function expose(e,source,target,custom){
    const m=e.model;
-   for(const o of originalMeshes(source)){
-    if(!o)continue;
-    if(!hdOnly&&o===source.weaponObj&&!m.c.weaponObj)continue;
-    if(!hdOnly&&o===source.offObj&&!m.c.offObj&&!m.c.focus)continue;
-    hide(o)
-   }
    roots.push(m);target.add(m.root);
-   if(hdOnly&&source.carry&&m.c.weaponObj)m.c.weaponObj.visible=false
+   if(custom&&source.carry&&m.c.weaponObj)m.c.weaponObj.visible=false
  }
  function avatar(c,dt,self,spare){
    const reason=matches(c);if(reason){if(self)stats.reason=reason;return}
    const v=PlayLoadout.read(c);if(!v||bad(v.key)){if(self)stats.reason='unmatched appearance';return}
-   if(self)applyLook(v);
-   const skin=forms.includes(c.race)?c.race:self&&stats.enabled&&!c.wolf&&forms.includes(preference)?preference:null;
+   const skin=forms.includes(c.race)?c.race:null;
    try{
      const e=get(c,v,skin,!self);
      // Too many new faces in one frame: this one is dressed on the next. Until then it is simply not drawn.
-     if(!e){for(const o of originalMeshes(c))hide(o);return}
+     if(!e)return;
      const m=e.model;
      active.add(c);
-     // Off screen there is nothing to dress: keep the model (so it need not be rebuilt) and leave it be.
-     if(!self&&!e.custom){view.center.set(c.pos.x,(c.gyS||0)+1,c.pos.z);if(!lens.intersectsSphere(view)){smearOff(e);return}}
      {const d2=self?0:c.pos.distanceToSquared(G.player?.pos||c.pos);e.near=d2<81;e.far=d2>900}
      origin.set(c.pos.x,c.gyS||0,c.pos.z);rotation.setFromAxisAngle(up,c.yaw);inverse.copy(rotation).invert();
      // Posing a model (hands solving to the weapon, armour bending at the joints, cloth) is the dear part: a few
@@ -399,29 +374,30 @@ const playHD=(()=>{
  };
  function world(){
    const dt=timeStep(G.time-lastT);lastT=G.time;now=performance.now();
-   stats.players=0;stats.current=null;stats.reason='original';active.clear();budget=3;frameN++;spent=0;stats.posed=0;
+   stats.players=0;stats.current=null;stats.reason='waiting';stats.pending=0;active.clear();budget=Preload.entering?6:3;frameN++;spent=0;stats.posed=0;
    try{camera.updateMatrixWorld();lens.setFromProjectionMatrix(lensM.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))}catch{}
    try{
      const p=G.player;
      PlayRaceFX.update(dt);
      if(p&&!p.gone){
       const t0=performance.now();
-      if(stats.enabled||forms.includes(p.race))avatar(p,dt,true);
+      avatar(p,dt,true);
       const t1=performance.now();stats.selfMs=(stats.selfMs||0)*.95+(t1-t0)*.05;
-      // Bound the cost of nearby players. NPCs, monsters, sleep culling
-      // and the simulation remain wholly under the original client.
-      let nearby=[];
+      // Cull before fitting any race. Prioritize nearby players in crowds.
+      const nearby=[];
       for(const e of Net.chars.values()){
-       if(e.c===p||e.asleep||!(e.c instanceof Character))continue;
-       const d=e.c.pos.distanceToSquared(p.pos);
-       if(forms.includes(e.c.race))avatar(e.c,dt,false);
-       // Everyone on screen wears the Studio models, at any distance: players first, then guards, bandits, townsfolk
-       // and the dead. Those out of view cost nothing and keep their model ready for when they come back into it.
-       else if(stats.enabled){
-        view.center.set(e.c.pos.x,(e.c.gyS||0)+1,e.c.pos.z);
-        if(!lens.intersectsSphere(view)){const pe=pool.get(e.c);if(pe){pe.age=now;smearOff(pe)}continue}
-        nearby.push({d:e.look?.kind==='player'?d*.25:d,c:e.c})
+       const c=e.c;
+       if(c===p||e.asleep||!(c instanceof Character))continue;
+       view.center.set(c.pos.x,(c.gyS||0)+1,c.pos.z);
+       view.radius=forms.includes(c.race)||c.horse?3.5:1.6;
+       if(!lens.intersectsSphere(view)){
+         const previous=pool.get(c);
+         if(previous){previous.age=now;smearOff(previous)}
+         continue
        }
+       if(globalThis.PlayMonsters?.owns?.(c,e.look))continue;
+       const d=c.pos.distanceToSquared(p.pos);
+       nearby.push({d:e.look?.kind==='player'?d*.25:d,c})
       }
       nearby.sort((a,b)=>a.d-b.d);nearby.length=Math.min(nearby.length,70);
       // Whoever has waited longest for a fresh pose, for how near they are, goes first. At least two are posed every frame.
@@ -455,13 +431,12 @@ const playHD=(()=>{
  }
  function inventory(view,cam){
    const custom=forms.includes(G.player?.race);
-   if((!stats.enabled&&!custom)||view!==dollScene||!dollChar||!G.player)return drawDoll.apply(this,arguments);
+   if(view!==dollScene||!dollChar||!G.player)return drawDoll.apply(this,arguments);
    stats.doll=null;
    try{
     const p=G.player,v=PlayLoadout.read({race:p.race,wolf:p.wolf,app:p.app,isPlayer:true,equip:dollChar.equip});
     if(v&&!bad(v.key)){
-      applyLook(v);
-      const skin=custom?p.race:!p.wolf&&forms.includes(preference)?preference:null;
+      const skin=custom?p.race:null;
       const e=get('doll',v,skin),m=e.model;
       m.root.position.setScalar(0);m.root.rotation.set(0,0,0);m.root.updateMatrixWorld(true);
       LabRig.sample(m,'idle',(G.time*.25)%1,{},.016);
@@ -480,16 +455,8 @@ const playHD=(()=>{
    }catch(err){restore();release('doll');report(err)}
    try{return drawDoll.apply(this,arguments)}finally{restore();const m=pool.get('doll')?.model;if(m)m.root.scale.setScalar(1)}
  }
- function toggle(){
-   stats.enabled=!stats.enabled;
-   if(!notice){notice=document.createElement('div');notice.style='position:fixed;top:65px;left:50%;transform:translateX(-50%);border:1px solid #907044;background:#19160fee;color:#f0d79c;font:16px Georgia;padding:9px 16px;border-radius:4px;pointer-events:none;z-index:2147483646';document.body.append(notice)}
-   notice.textContent=forms.includes(G.player?.race)?'Your race uses its own model. Other models '+(stats.enabled?'HD':'original'):(stats.enabled?(forms.includes(preference)?'Studio visual preview':'Studio HD'):'Original');
-   notice.hidden=false;clearTimeout(toggle.timer);toggle.timer=setTimeout(()=>notice.hidden=true,1650)
- }
- // the F8 comparison key is removed for release; PlayHD.toggle() still switches models
- PlayStride.syncSteps((s,t)=>stats.enabled&&t===lastT&&active.has(s));
- // A severed part flies off as a piece of the Studio model, not of the old body underneath: copy the
- // model's own segments (with whatever armour is fitted to them, and the hand on a forearm) into the gib.
+ PlayStride.syncSteps((s,t)=>t===lastT&&active.has(s));
+ // Copy fitted armour and hands onto the detached segment.
  const sever0=Character.prototype.sever;
  Character.prototype.sever=function(piece){
    const e=pool.get(this),before=G.gibs.length,ok=sever0.apply(this,arguments);
@@ -505,7 +472,7 @@ const playHD=(()=>{
            const h=hand.clone(true),rel=new T.Matrix4().copy(src.matrixWorld).invert().multiply(hand.matrixWorld);
            rel.decompose(h.position,h.quaternion,h.scale);h.visible=true;copy.add(h)
          }
-         const old=gib.segs[k];this.scene.remove(old);disposeMerged(old);
+         this.scene.remove(gib.segs[k]);
          this.scene.add(copy);gib.segs[k]=copy;swapped=true
        }
        // the copies share the model's geometry: take them off the scene when the gib goes, but free nothing
@@ -516,7 +483,7 @@ const playHD=(()=>{
  };
  // Draw a few posed characters of some other scene with the Studio models (the title card). An armless one keeps its body and loses the arms.
  function stage(list,dt,draw){
-   now=performance.now();
+   now=performance.now();budget=list.length;
    try{
      for(const it of list){
        avatar(it.c,dt,false);
@@ -563,7 +530,8 @@ const playHD=(()=>{
    }
    return out
  }
- return Object.freeze({status:()=>({...stats}),toggle,createRaceModel,stage,probe,extent})
+ return Object.freeze({status:()=>({...stats}),buildWeapon:id=>PlayForge.build(new T.Group(),id),
+   buildWearable:PlayWearables.build,createRaceModel,stage,probe,extent})
 })();
 Object.defineProperty(globalThis,'PlayHD',{value:playHD});
 

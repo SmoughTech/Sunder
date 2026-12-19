@@ -222,7 +222,6 @@ const Paving = (() => {
     return canvas;
   }
   const stock=new Map(), entries=new Map();
-  let active=false;
   function surface(plan,size,y) {
     if(!stock.has(plan)) {
       const map=new THREE.CanvasTexture(paint(plan));
@@ -237,32 +236,20 @@ const Paving = (() => {
     mesh.receiveShadow=true;
     return mesh;
   }
-  function display(entry) {
-    entry.group.visible=active;
-    for(const [mesh,visible] of entry.originals)mesh.visible=visible && !active;
-  }
-  function town(p,roots) {
+  function town(p) {
     if(entries.has(p))return;
-    const originals=[];
-    for(const o of roots) {
-      if(!o.isMesh || !o.material?.map || Math.abs(o.position.x-p.cx)>.001 || Math.abs(o.position.z-p.cz)>.001)continue;
-      const shape=o.geometry.parameters;
-      if(shape && ((shape.width===4.6 && shape.height===2*p.half+14) || shape.radius===5.6))originals.push([o,o.visible]);
-    }
-    if(originals.length!==3)return;
     const home=p.id==='town';
     const group=new THREE.Group();
     group.position.set(p.cx,0,p.cz);
     group.add(surface(home?'town':'fort',home?50:56,.0065),surface('square',11.6,.009));
-    const entry={group,originals};
-    entries.set(p,entry);display(entry);scene.add(group);
+    entries.set(p,group);
+    scene.add(group);
   }
   function remove(p) {
-    const entry=entries.get(p);
-    if(!entry)return;
-    for(const [o,v] of entry.originals)o.visible=v;
-    scene.remove(entry.group);entries.delete(p);
+    const group=entries.get(p);
+    if(!group)return;
+    group.parent?.remove(group);
+    entries.delete(p);
   }
-  function enable(on) {active=!!on;for(const e of entries.values())display(e)}
-  return {town,remove,enable,count:()=>entries.size};
+  return {town,remove,count:()=>entries.size};
 })();

@@ -7,13 +7,9 @@ function dirtTexture(base, rep) {
   for (let i = 0; i < 40; i++) { x.fillStyle = `rgba(60,48,30,${rand(0.05, 0.15)})`; x.beginPath(); x.ellipse(rand(0, 256), rand(0, 256), rand(6, 26), rand(4, 14), rand(0, 3), 0, 7); x.fill(); }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); t.anisotropy = 4; return t;
 }
-function cobbleTexture() {
-  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#5d574c'; x.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 140; i++) { x.fillStyle = `hsl(35,${randi(4, 10)}%,${randi(34, 50)}%)`; x.beginPath(); x.ellipse(rand(0, 256), rand(0, 256), rand(8, 14), rand(6, 11), rand(0, 3), 0, 7); x.fill(); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(4, 4); return t;
-}
 const Town = {
   roofs: [], lights: [], faders: [], built: false, forts: FORTS_C,
+  stoneWalls(place) { return ['c', 'ws', 'ne', 'nw'].includes(place.id); },
   fmat(color) { return new THREE.MeshStandardMaterial({ color, roughness: 0.95, transparent: false, opacity: 1 }); },
   occludes(b, h, px, pz, dx, dz) {
     const dmax = (h - 1.0) / 1.57 + 0.35; const pad = 0.45;
@@ -21,15 +17,32 @@ const Town = {
     return false;
   },
   /* the island city depends on this world's islands: build it when the terrain is known, and rebuild it if the world changes */
-  syncIsle(seed) { if (this.isleSeed === seed) return; this.isleSeed = seed; for (const o of this.isleObjs || []) scene.remove(o); this.isleObjs = []; const i = FORTS_C.findIndex(F => F.id === 'isle'); if (i >= 0) FORTS_C.splice(i, 1);
-    const F = SH.genForts().find(F => F.id === 'isle'); if (!F) return; FORTS_C.push(F); const n0 = scene.children.length; if (this.built) this.buildOne(F, true); this.isleObjs = scene.children.slice(n0); },
+  syncIsle(seed) {
+    if (this.isleSeed === seed) return;
+    this.isleSeed = seed;
+    for (const o of this.isleObjs || []) o.parent?.remove(o);
+    this.isleObjs = [];
+    if (this.isleRecords) {
+      for (const key of ['roofs', 'faders', 'lights']) this[key] = this[key].filter(item => !this.isleRecords.has(item));
+      this.isleRecords = null;
+    }
+    const i = FORTS_C.findIndex(F => F.id === 'isle'); if (i >= 0) FORTS_C.splice(i, 1);
+    const F = SH.genForts().find(F => F.id === 'isle'); if (!F) return;
+    FORTS_C.push(F);
+    if (this.built) this.buildOne(F, true);
+  },
   build() {
     if (this.built) return; this.built = true;
     this.buildOne(TOWN, false); for (const F of FORTS_C) this.buildOne(F, true);
   },
   /* one walled place: the starter town, or a fort (taller palisade, barracks, no well) */
   buildOne(TOWN, fort) {
-    const n0 = scene.children.length; try { this.buildParts(TOWN, fort); } finally { this.mergeStatic(n0); }
+    const n0 = scene.children.length, r0 = this.roofs.length, f0 = this.faders.length, l0 = this.lights.length;
+    try { this.buildParts(TOWN, fort); } finally { this.mergeStatic(n0); }
+    if (TOWN.id === 'isle') {
+      this.isleObjs = scene.children.slice(n0);
+      this.isleRecords = new Set([...this.roofs.slice(r0), ...this.faders.slice(f0), ...this.lights.slice(l0)]);
+    }
   },
   /* the town is hundreds of small static pieces: fold them into one mesh per look per 20 m patch (fading pieces keep their own material) */
   mergeStatic(n0) {
@@ -45,31 +58,47 @@ const Town = {
   buildParts(TOWN, fort) {
     const T = TOWN.half, CX = TOWN.cx, CZ = TOWN.cz, PH = fort ? 3.2 : 2.6;
     for (const b of TOWN.boxes) Col.addBox(b);
-    // ground inside the walls and roads
-    const flat = (w, d, mtl, x, z, y) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mtl); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true; scene.add(m); return m; };
-    { const gnd = new THREE.Mesh(new THREE.CircleGeometry(T + 0.6, 64), new THREE.MeshStandardMaterial({ map: dirtTexture(fort ? '#5a5444' : '#6a6244', [10, 10]), roughness: 1 })); gnd.rotation.x = -Math.PI / 2; gnd.position.set(CX, 0.003, CZ); gnd.receiveShadow = true; scene.add(gnd); }
-    const road = new THREE.MeshStandardMaterial({ map: dirtTexture('#7a6a4a', [1, 14]), roughness: 1 });
-    flat(4.6, T * 2 + 14, road, CX, CZ, 0.006); const road2 = flat(4.6, T * 2 + 14, road, CX, CZ, 0.0065); road2.rotation.z = Math.PI / 2;
-    const plaza = new THREE.Mesh(new THREE.CircleGeometry(5.6, 40), new THREE.MeshStandardMaterial({ map: cobbleTexture(), roughness: 0.95 })); plaza.rotation.x = -Math.PI / 2; plaza.position.set(CX, 0.009, CZ); plaza.receiveShadow = true; scene.add(plaza);
-    // palisade: a ring of pointed logs, in short arcs so the stretch between you and the camera can fade
-    const spacing = 0.36, logG = new THREE.CylinderGeometry(0.17, 0.19, PH, 6).translate(0, PH / 2, 0), tipG = new THREE.ConeGeometry(0.17, 0.4, 6).translate(0, PH + 0.2, 0);
+    // The district paving sits over this patch of earth. All forts share one soil map.
+    const soil = fort ? (this.fortSoil ??= dirtTexture('#5a5444', [10, 10])) : dirtTexture('#6a6244', [10, 10]);
+    const gnd = new THREE.Mesh(new THREE.CircleGeometry(T + 0.6, 64), new THREE.MeshStandardMaterial({ map: soil, roughness: 1 }));
+    gnd.rotation.x = -Math.PI / 2; gnd.position.set(CX, 0.003, CZ); gnd.receiveShadow = true; scene.add(gnd);
+    // Preserve the original cutaway bounds on stone and timber walls. Gateworks
+    // consumes the same arc segments for its battlements and timber braces.
+    const logs = !this.stoneWalls(TOWN);
+    const logG = logs && new THREE.CylinderGeometry(0.17, 0.19, PH, 6).translate(0, PH / 2, 0);
+    const tipG = logs && new THREE.ConeGeometry(0.17, 0.4, 6).translate(0, PH + 0.2, 0);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sv = new V3(); let li = 0;
-    for (const [a0, a1] of TOWN.arcs) { const total = Math.round((a1 - a0) * T / spacing), per = 27;
-      for (let s0 = 0; s0 < total; s0 += per) { const n = Math.min(per, total - s0); const lm = this.fmat(fort ? 0x4a3828 : 0x5a4028), tm = this.fmat(0x4a3420); const logM = new THREE.InstancedMesh(logG, lm, n), tipM = new THREE.InstancedMesh(tipG, tm, n); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
-        for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * (s0 + i + 0.5) / total, x = CX + Math.cos(a) * T, z = CZ + Math.sin(a) * T; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); const h = 0.92 + ((li * 37) % 17) / 100; q.setFromAxisAngle(UP, li++); m4.compose(new V3(x, 0, z), q, sv.set(1, h, 1)); logM.setMatrixAt(i, m4); tipM.setMatrixAt(i, m4); }
-        logM.castShadow = tipM.castShadow = true; logM.receiveShadow = true; scene.add(logM); scene.add(tipM); Far.tag(logM, (x0 + x1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0) / 2 + 0.5); Far.tag(tipM, (x0 + x1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0) / 2 + 0.5);
-        this.faders.push({ mats: [lm, tm], box: { x0: x0 - 0.3, z0: z0 - 0.3, x1: x1 + 0.3, z1: z1 + 0.3 }, h: PH + 0.4, fade: 1 }); } }
-    // towers
-    const wood = mat(0x5a4028), dark = mat(0x3e2c1c), roofC = mat(0x6a3a2a);
-    for (const b of TOWN.boxes) if (b.kind === 'tower') {
-      const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, w = b.x1 - b.x0, H = b.h; const dm = this.fmat(0x3e2c1c), wm = this.fmat(0x5a4028), rm = this.fmat(0x6a3a2a);
-      for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) scene.add(mk(box(0.2, H, 0.2), dm, cx + sx * (w / 2 - 0.1), H / 2, cz + sz * (w / 2 - 0.1)));
-      scene.add(mk(box(w + 0.3, 0.15, w + 0.3), wm, cx, H - 0.9, cz)); scene.add(mk(box(w + 0.3, 0.5, 0.08), wm, cx, H - 0.6, cz - w / 2 - 0.1)); scene.add(mk(box(w + 0.3, 0.5, 0.08), wm, cx, H - 0.6, cz + w / 2 + 0.1));
-      const rf = mk(new THREE.ConeGeometry(w * 0.95, 1.2, 4), rm, cx, H + 0.45, cz); rf.rotation.y = Math.PI / 4; scene.add(rf);
-      this.faders.push({ mats: [dm, wm, rm], box: b, h: H + 1, fade: 1 });
+    for (const [a0, a1] of TOWN.arcs) {
+      const total = Math.round((a1 - a0) * T / 0.36), per = 27, da = (a1 - a0) / total;
+      for (let s0 = 0; s0 < total; s0 += per) {
+        const n = Math.min(per, total - s0);
+        const logM = logs && new THREE.InstancedMesh(logG, this.fmat(fort ? 0x4a3828 : 0x5a4028), n);
+        const tipM = logs && new THREE.InstancedMesh(tipG, this.fmat(0x4a3420), n);
+        let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+        for (let i = 0; i < n; i++) {
+          const a = a0 + (a1 - a0) * (s0 + i + 0.5) / total, x = CX + Math.cos(a) * T, z = CZ + Math.sin(a) * T;
+          x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
+          if (!logs) continue;
+          const h = 0.92 + ((li * 37) % 17) / 100;
+          q.setFromAxisAngle(UP, li++); m4.compose(new V3(x, 0, z), q, sv.set(1, h, 1));
+          logM.setMatrixAt(i, m4); tipM.setMatrixAt(i, m4);
+        }
+        if (logs) {
+          logM.receiveShadow = true;
+          for (const mesh of [logM, tipM]) {
+            mesh.castShadow = true; scene.add(mesh);
+            Far.tag(mesh, (x0 + x1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0) / 2 + 0.5);
+          }
+        }
+        const arc = { place: TOWN, start: a0 + s0 * da, span: n * da, count: n };
+        this.faders.push({ arc, mats: logs ? [logM.material, tipM.material] : [],
+          box: { x0: x0 - 0.3, z0: z0 - 0.3, x1: x1 + 0.3, z1: z1 + 0.3 }, h: PH + 0.4, fade: 1 });
+      }
     }
+    // Gateworks reads the tower fades directly.
+    for (const b of TOWN.boxes) if (b.kind === 'tower') this.faders.push({ mats: [], box: b, h: b.h + 1, fade: 1 });
     // houses
-    const plaster = mat(0xd8cdb0, { rough: 0.95 }), timber = mat(0x4a3424), floor = mat(0x7a5a3a);
+    const timber = mat(0x4a3424), floor = mat(0x7a5a3a);
     for (const h of TOWN.houses) {
       for (const wl of h.walls) { const w = wl.x1 - wl.x0, d = wl.z1 - wl.z0; const pm = this.fmat(h.kind === 'smithy' ? 0x6a6a66 : 0xd8cdb0), tm = this.fmat(0x4a3424); const m = mk(box(w, wl.h, d), pm, (wl.x0 + wl.x1) / 2, wl.h / 2, (wl.z0 + wl.z1) / 2); m.receiveShadow = true; scene.add(m); scene.add(mk(box(w + 0.03, 0.16, d + 0.03), tm, (wl.x0 + wl.x1) / 2, wl.h - 0.05, (wl.z0 + wl.z1) / 2));
         // a timber frame over the plaster and a stone footing under it
@@ -80,21 +109,11 @@ const Town = {
       // furniture
       if (h.kind === 'house') { for (const b of h.beds || []) { const hz = Math.cos(b.yaw); scene.add(mk(box(1.0, 0.35, 1.9), mat(0x6a4a2a), b.x, 0.18, b.z)); scene.add(mk(box(0.9, 0.1, 1.7), mat(0xc8b8a0), b.x, 0.4, b.z)); scene.add(mk(box(0.6, 0.12, 0.34), mat(0xe8e0d0), b.x, 0.5, b.z + hz * 0.68)); scene.add(mk(box(1.02, 0.55, 0.1), mat(0x5a3a20), b.x, 0.45, b.z + hz * 0.95)); } scene.add(mk(box(0.9, 0.5, 0.6), mat(0x6a4a2a), h.cx + h.w / 2 - 0.8, 0.25, h.cz)); }
       if (h.kind === 'tavern') { for (const [x, z] of [[-1.5, -1.2], [1.2, 1.2], [1.5, -1.4]]) { scene.add(mk(cyl(0.5, 0.5, 0.08, 10), mat(0x7a5a3a), h.cx + x, 0.75, h.cz + z)); scene.add(mk(cyl(0.08, 0.1, 0.72, 6), timber, h.cx + x, 0.36, h.cz + z)); } scene.add(mk(box(0.6, 1.05, 4.4), mat(0x6a4a2a), h.cx + 2.6, 0.52, h.cz)); for (let i = 0; i < 3; i++) scene.add(mk(cyl(0.3, 0.3, 0.7, 10), mat(0x7a5a38), h.cx + 3.0, 0.35, h.cz - 1.4 + i * 1.4)); const sign = mk(box(0.06, 0.5, 1.2), mat(0x8a6a3a), h.cx - h.w / 2 - 0.45, 2.2, h.cz + 1.3); scene.add(sign); }
-      // roof: gable along the longer side, fades when you step inside
-      // thatch: thick layered straw, each roof weathered a little differently (the smithy's is smoke-darkened)
-      const wth = Math.random(), sk = h.kind === 'smithy' ? 0.62 : h.kind === 'tavern' ? 0.86 : 1, rm = GX.pbr('thatch', { roughness: 1, transparent: false, opacity: 1 }); rm.color.setRGB((0.92 - wth * 0.22) * sk, (0.9 - wth * 0.2) * sk, (0.84 - wth * 0.1) * sk); rm.normalScale.set(1.3, 1.3);
+      // Houses attaches the district's single roof mesh to this fade group.
       const roof = new THREE.Group(); roof.position.set(h.cx, 2.5, h.cz);
-      const along = h.w >= h.d, span = (along ? h.d : h.w) / 2 + 0.35, len = (along ? h.w : h.d) + 0.6, pitch = 0.62, slope = span / Math.cos(pitch);
-      for (const s of [-1, 1]) { const pg = new THREE.BoxGeometry(along ? len + 0.5 : slope + 0.45, 0.34, along ? slope + 0.45 : len + 0.5); GX.uvScale(pg, len / 3, slope / 3.2, !along); const p = new THREE.Mesh(pg, rm); p.castShadow = true; p.receiveShadow = true; if (along) { p.rotation.x = -s * pitch; p.position.set(0, Math.tan(pitch) * span / 2 + 0.1, -s * span / 2); } else { p.rotation.z = s * pitch; p.position.set(-s * span / 2, Math.tan(pitch) * span / 2 + 0.1, 0); } roof.add(p); }
-      // gable ends: flush with the outside of the end walls, shaped to the underside of the roof so nothing overlaps
-      const tp = Math.tan(pitch), under = x => tp * (span - Math.abs(x)) - 0.05 / Math.cos(pitch) - 0.015, bw = span - 0.11;
-      const gable = new THREE.Shape(); gable.moveTo(-bw, 0); gable.lineTo(bw, 0); gable.lineTo(bw, Math.max(0, under(bw))); gable.lineTo(0, under(0)); gable.lineTo(-bw, Math.max(0, under(bw))); gable.closePath();
-      const gg = new THREE.ShapeGeometry(gable); const gmat = new THREE.MeshStandardMaterial({ color: 0xc8bc9c, roughness: 0.95, side: THREE.DoubleSide });
-      for (const s of [-1, 1]) { const gm = new THREE.Mesh(gg, gmat); const off = len / 2 - 0.3 + 0.245; if (along) { gm.rotation.y = Math.PI / 2; gm.position.x = s * off; } else gm.position.z = s * off; roof.add(gm); }
-      { const cg = new THREE.CylinderGeometry(0.24, 0.24, len + 0.5, 9); GX.uvScale(cg, 1, len / 3); cg.rotateZ(Math.PI / 2); if (!along) cg.rotateY(Math.PI / 2); const cap = new THREE.Mesh(cg, rm); cap.position.y = tp * span + 0.24; cap.castShadow = true; roof.add(cap); }   // the ridge roll
-      scene.add(roof); this.roofs.push({ h, roof, mats: roof.children.map(c => c.material), fade: 1 });
+      scene.add(roof); this.roofs.push({ h, roof, mats: [], fade: 1 });
     }
-    // well, stalls, props, braziers
+    // stalls, props, braziers
     for (const p of TOWN.props) {
       const g = new THREE.Group(); g.position.set(p.x, 0, p.z); g.rotation.y = p.rot || 0;
       if (p.kind === 'stall') { g.add(mk(box(2.2, 0.9, 0.8), mat(0x7a5a3a), 0, 0.45, 0)); for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.add(mk(box(0.1, 2.2, 0.1), timber, sx * 1.05, 1.1, sz * 0.38)); const cl = pick([0xb03a2a, 0x2a5a9a, 0xc8a030, 0x3a7a3a]); for (let i = 0; i < 6; i++) { const s = mk(box(0.37, 0.05, 1.2), mat(i % 2 ? cl : 0xe8e0d0), -0.93 + i * 0.37, 2.25, 0); s.rotation.x = 0.18; g.add(s); } for (let i = 0; i < 5; i++) g.add(mk(sph(0.08, 6), mat(pick([0xc0182a, 0xe07a20, 0x8aa04a, 0xd8c0d0])), rand(-0.9, 0.9), 0.95, rand(-0.25, 0.25))); }
@@ -108,11 +127,8 @@ const Town = {
       else if (p.kind === 'bench') { g.add(mk(box(1.6, 0.08, 0.4), mat(0x7a5a38), 0, 0.45, 0)); g.add(mk(box(0.1, 0.45, 0.35), timber, -0.7, 0.22, 0)); g.add(mk(box(0.1, 0.45, 0.35), timber, 0.7, 0.22, 0)); }
       g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); scene.add(g);
     }
-    // well
-    const wl = new THREE.Group(); wl.add(mk(cyl(0.85, 0.9, 0.9, 14, true), mat(0x7d7a74), 0, 0.45, 0)); wl.add(mk(cyl(0.7, 0.7, 0.02, 14), mat(0x1a2a3a, { rough: 0.2 }), 0, 0.6, 0)); for (const s of [-1, 1]) wl.add(mk(box(0.12, 1.8, 0.12), timber, s * 0.8, 0.9, 0)); { const ax = mk(cyl(0.06, 0.06, 1.7, 6), timber, 0, 1.6, 0); ax.rotation.z = Math.PI / 2; wl.add(ax); } const wr = mk(new THREE.ConeGeometry(1.25, 0.7, 4), roofC, 0, 2.1, 0); wr.rotation.y = Math.PI / 4; wl.add(wr);
-    wl.position.set(CX, 0, CZ); wl.traverse(o => { if (o.isMesh) o.castShadow = true; }); if (!fort) scene.add(wl);
-    // gate arches
-    for (const [x, z, r] of [[0, -T, 0], [0, T, 0], [-T, 0, Math.PI / 2], [T, 0, Math.PI / 2]]) { const a = mk(box(5.4, 0.35, 0.4), wood, CX + x, PH + 0.7, CZ + z); a.rotation.y = r; scene.add(a); }
+    // Water inside the starter town's masonry well.
+    if (!fort) scene.add(mk(cyl(0.7, 0.7, 0.02, 14), mat(0x1a2a3a, { rough: 0.2 }), CX, 0.6, CZ));
   },
   update(dt) {
     const c = me(); const px = c ? c.pos.x : 1e9, pz = c ? c.pos.z : 1e9;
@@ -131,7 +147,7 @@ const Town = {
       const hb = { x0: r.h.cx - r.h.w / 2 - 0.4, x1: r.h.cx + r.h.w / 2 + 0.4, z0: r.h.cz - r.h.d / 2 - 0.4, z1: r.h.cz + r.h.d / 2 + 0.4 };
       const target = inside ? 0.08 : this.occludes(hb, 4.6, px, pz, dx, dz) ? 0.25 : 1; if (r.fade === target) { r.roof.visible = r.fade > 0.03; continue; }
       r.fade += (target - r.fade) * Math.min(1, dt * 6); if (Math.abs(target - r.fade) < 0.01) r.fade = target;
-      for (const m of new Set(r.mats)) { m.opacity = r.fade; m.depthWrite = r.fade > 0.95; m.transparent = r.fade < 0.999; }
+      for (const m of r.mats) { m.opacity = r.fade; m.depthWrite = r.fade > 0.95; m.transparent = r.fade < 0.999; }
       r.roof.visible = r.fade > 0.03;
     }
     for (const l of this.lights) if (l.fire && Math.abs(l.x - px) < 60 && Math.abs(l.z - pz) < 60 && Math.random() < 0.7) FXB.spawn(_sfx.set(l.x, 1.25, l.z), rand(-0.12, 0.12), rand(0.6, 1.4), rand(-0.12, 0.12), pick([0xff7a1a, 0xffa030, 0xff5010]), rand(0.3, 0.6), -1);

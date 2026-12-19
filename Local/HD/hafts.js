@@ -276,6 +276,22 @@ window.PlayHafts=({root,base,T,mat,add,cyl,box,gem,path,plate,grip})=>{
    band(edge,.95,.025,.06,.001);
    return
  }
+ if(base==='spyglass'){
+   // Brass draw tubes, bound leather grip, recessed blue objective.
+   grip(-.085,.068,.034);
+   for(const y of [-.09,.07])band(gold,y,.039,.012);
+   band(black,-.112,.027,.035);
+   band(brass,-.134,.031,.012);
+   band(black,-.141,.022,.003);
+   band(brass,.124,.032,.1);
+   band(gold,.17,.036,.012);
+   band(black,.211,.039,.074);
+   band(brass,.255,.047,.025,.051);
+   band(gold,.272,.052,.01);
+   band(black,.278,.045,.004);
+   band(mat.paint(0x3382aa,.12,.35,0x15475a,.32),.281,.039,.003);
+   return
+ }
  if(base==='fishing_rod'){
    // The line leaves the eye exactly at the gameplay casting socket.
    root.userData.tip=2.1;

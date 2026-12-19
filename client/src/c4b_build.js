@@ -64,19 +64,97 @@ function cropGeo(crop, st) {
   if (real) { const L = parts.filter(p => !p[7]), T = parts.filter(p => p[7]); out = { leaf: merge(L), top: T.length ? merge(T) : null }; } else out = { parts };
   return (GEOS[key] = out);
 }
-let _brickTex = null;
-function brickTexture() {
-  if (_brickTex) return _brickTex; const c = document.createElement('canvas'); c.width = 256; c.height = 174; const x = c.getContext('2d');
-  x.fillStyle = '#b8ad98'; x.fillRect(0, 0, 256, 174); const bw = 256, bh = 87;
-  for (let row = 0; row < 2; row++) for (let k = -1; k < 2; k++) { const off = row ? bw / 2 : 0, x0 = k * bw + off + 5, y0 = row * bh + 5; const r = 150 + Math.random() * 30 | 0, gg = 70 + Math.random() * 20 | 0, b = 48 + Math.random() * 14 | 0; x.fillStyle = `rgb(${r},${gg},${b})`; x.fillRect(x0, y0, bw - 10, bh - 10);
-    for (let i = 0; i < 60; i++) { x.fillStyle = `rgba(${Math.random() < 0.5 ? '60,30,20' : '220,160,120'},${Math.random() * 0.15})`; x.fillRect(x0 + Math.random() * (bw - 14), y0 + Math.random() * (bh - 14), 3 + Math.random() * 8, 2 + Math.random() * 5); } }
-  _brickTex = new THREE.CanvasTexture(c); _brickTex.wrapS = _brickTex.wrapT = THREE.RepeatWrapping; return _brickTex;
+// Wall and floor maps are shared, while each build keeps its own fade material.
+const brickMaps = [];
+function brickAtlas(paver) {
+  if (brickMaps[+paver]) return brickMaps[+paver];
+  const T=THREE,{max,min,sqrt,floor}=Math;
+  const n=512,mask=n-1,rng=GX.rng(paver?5301:3711);
+  const rgb=document.createElement('canvas');rgb.width=rgb.height=n;
+  const ctx=rgb.getContext('2d'),img=ctx.createImageData(n,n),out=img.data;
+  const height=new Float32Array(n*n),bump=new Uint8Array(n*n*4);
+  // Seven octaves of tileable kiln mottling, coarse clay and trowel marks.
+  const field=new Float32Array(n*n);
+  for(let d=64;d>=1;d/=2){
+    const count=n/d,rnd=new Float32Array(count*count),m=count-1;
+    for(let i=0;i<rnd.length;i++)rnd[i]=rng()-.5;
+    for(let y=0;y<n;y++){
+      const j=floor(y/d),a=j*count,b=((j+1)&m)*count,v=(y%d)/d;
+      for(let x=0;x<n;x++){
+        const k=floor(x/d),l=(k+1)&m,u=(x%d)/d;
+        const p=rnd[a+k]+u*(rnd[a+l]-rnd[a+k]),q=rnd[b+k]+u*(rnd[b+l]-rnd[b+k]);
+        field[y*n+x]+=p+v*(q-p)
+      }
+    }
+  }
+  // Running bond on walls, interlocking herringbone on floor tiles.
+  // Every grid repeats exactly over a 2.4 m build cell.
+  const palette=paver?[0x985e43,0x9e6751,0x85513c,0xa55e42,0x98503c,0xaf7051]:
+    [0xab583d,0x914636,0x9f533d,0x8c493e,0xa84f38,0xb46542,0xb35b42];
+  const cols=paver?12:5,rows=paver?12:16,tones=[];
+  for(let i=0;i<cols*rows;i++){
+    const c=palette[floor(rng()*palette.length)];
+    tones.push([c>>16,c>>8&255,c&255,.75+rng()*.62])
+  }
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    let u=x*cols/n,v=y*rows/n,oy=floor(v);
+    if(!paver)u+=(oy&1)*.5;
+    let ox=floor(u),w=1,h=1;
+    if(paver){
+      const phase=(ox+oy)&3;
+      if(phase<2){ox-=phase;w=2}
+      else{oy-=phase-2;h=2}
+    }
+    const c=tones[((oy+rows)%rows)*cols+(ox+cols)%cols];
+    const idx=y*n+x,j=idx*4,grain=field[idx],clay=rng()-.5;
+    const dx=min(u-ox,w-u+ox)*n/cols,dy=min(v-oy,h-v+oy)*n/rows;
+    const edge=min(dx,dy,(dx+dy-2.8*c[3])*.79)+grain*.49+clay*.41;
+    const bevel=min(1,max(0,(edge-1.15)*.47));
+    const face=min(1,max(0,edge-.55));
+    const patina=8*grain+clay*13+(rng()<.012?-20:0);
+    const shade=.76+.24*bevel+.074*(1-bevel)*face;
+    const mortar=paver?99:155;
+    out[j]=((1-face)*mortar+face*c[0])*shade+patina;
+    out[j+1]=((1-face)*(mortar-17)+face*c[1])*shade+patina*.88;
+    out[j+2]=((1-face)*(mortar-31)+face*c[2])*shade+patina*.76;
+    out[j+3]=255;
+    height[idx]=bevel*(2-bevel)*1.2+grain*.105+clay*.072
+  }
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const j=4*(y*n+x);
+    const dx=height[y*n+((x-1)&mask)]-height[y*n+((x+1)&mask)];
+    // Image-space rows run downwards, opposite the surface's V axis.
+    const dy=height[((y+1)&mask)*n+x]-height[((y-1)&mask)*n+x];
+    const q=127/sqrt(1+dx*dx+dy*dy);
+    bump[j]=128+dx*q;bump[j+1]=128+dy*q;bump[j+2]=128+q;bump[j+3]=255
+  }
+  ctx.putImageData(img,0,0);
+  const map=new T.CanvasTexture(rgb),normal=new T.DataTexture(bump,n,n,T.RGBAFormat);
+  map.encoding=T.sRGBEncoding;
+  normal.encoding=T.LinearEncoding;
+  // Texture origin is bottom left on both colour and normal maps.
+  normal.flipY=true;
+  for(const tex of [map,normal]){
+    tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.generateMipmaps=true;
+    tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;
+    tex.anisotropy=4;tex.needsUpdate=true
+  }
+  return brickMaps[+paver] = {map, normalMap:normal};
 }
-/* a box whose brick texture keeps real-world scale: one brick is 0.5 m x 0.17 m */
-function brickBoxGeo(w, h, d) {
-  const k = 'bb' + [w, h, d].map(v => v.toFixed(3)); if (GEOS[k]) return GEOS[k]; const g = new THREE.BoxGeometry(w, h, d); const uv = g.attributes && g.attributes.uv;
-  if (uv) { const span = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]]; for (let f = 0; f < 6; f++) for (let v = 0; v < 4; v++) { const i = f * 4 + v; uv.setXY(i, uv.getX(i) * span[f][0] / 0.5, uv.getY(i) * span[f][1] / 0.34); } uv.needsUpdate = true; }
-  return (GEOS[k] = g);
+// Project in the build cell's coordinates so jambs, lintels and partial builds line up.
+function brickBoxGeo(w, h, d, x, y, z, flooring = false) {
+  const key = 'bb' + [w, h, d, x, y, z, +flooring].map(v => v.toFixed(3)).join('/');
+  if (GEOS[key]) return GEOS[key];
+  const g = new THREE.BoxGeometry(w, h, d);
+  if (g.attributes?.uv) {
+    const { position: P, uv: U, normal: N } = g.attributes;
+    for (let i = 0; i < U.count; i++) {
+      const u = Math.abs(N.getX(i)) > 0.5 ? P.getZ(i) + z : P.getX(i) + x;
+      const v = N.getY(i) ? 1.2 - (P.getZ(i) + z) : P.getY(i) + y;
+      U.setXY(i, (u + 1.2) / 2.4, v / (flooring || N.getY(i) ? 2.4 : 2.6));
+    }
+  }
+  return (GEOS[key] = g);
 }
 /* placement markers: which side of a wall is inside (green) and which is outside (red) */
 const MARK_MAT = { in: new THREE.MeshBasicMaterial({ color: 0x5ee07a, transparent: true, opacity: 0.9, depthTest: false }), out: new THREE.MeshBasicMaterial({ color: 0xff5a44, transparent: true, opacity: 0.9, depthTest: false }), end: new THREE.MeshBasicMaterial({ color: 0xf3d998, transparent: true, opacity: 0.7, depthTest: false }) };
@@ -101,8 +179,16 @@ function pieceModel(type, ghost, frac, d) {
   const B0 = SH.BUILDS[type] || {}, shape = B0.shape || type, brick = B0.mat === 'brick', tile = B0.mat === 'tile';
   // window shutters: open, they lie back against the wall either side; shut (F), they close over the opening
   const shutters = () => { const shut = !!(d && d.shut); for (const sx of [-1, 1]) { const sh = add(box(0.45, 0.66, 0.04), plankM, shut ? sx * 0.225 : sx * 0.7, 1.36, shut ? 0.17 : 0.19); sh.rotation.y = shut ? 0 : sx * 0.25; for (const y of [1.15, 1.57]) { const b = add(box(0.43, 0.06, 0.03), darkM, sh.position.x, y, sh.position.z + 0.03); b.rotation.y = sh.rotation.y; } } };
-  let brickM = null; if (brick) { brickM = new THREE.MeshStandardMaterial({ map: brickTexture(), roughness: 0.95 }); mats.push(brickM); }
-  const bbox = (x0, x1, y0, y1, t) => { const o = add(brickBoxGeo(x1 - x0, y1 - y0, t), brickM, (x0 + x1) / 2, (y0 + y1) / 2, 0); return o; };
+  let brickM = GHOST_MAT;
+  if (brick && !d?.preview && (!ghost || frac > 0)) {
+    brickM = new THREE.MeshStandardMaterial({ ...brickAtlas(shape === 'floor'), roughness: 0.95 });
+    brickM.normalScale.set(0.81, 0.81);
+    mats.push(brickM);
+  }
+  const bbox = (x0, x1, y0, y1, t) => {
+    const x = (x0 + x1) / 2, y = (y0 + y1) / 2;
+    return add(brickBoxGeo(x1 - x0, y1 - y0, t, x, y, 0), brickM, x, y, 0);
+  };
   const brickRow = (y, x0, x1) => bbox(x0, x1, y - 0.17, y + 0.17, 0.3);
   const logRow0 = (y, x0, x1) => { const lg = add(cyl(0.17, 0.17, x1 - x0 + 0.16, 8), logM, (x0 + x1) / 2, y, 0); lg.rotation.z = Math.PI / 2; for (const ex of [x0 - 0.081, x1 + 0.081]) { const e = add(cyl(0.16, 0.16, 0.01, 8), endM, ex, y, 0); e.rotation.z = Math.PI / 2; } };
   const logRow = (y, x0, x1, i) => brick ? brickRow(y, x0, x1) : logRow0(y, x0, x1);
@@ -167,7 +253,7 @@ function pieceModel(type, ghost, frac, d) {
     }
   }
   else if (shape === 'floor' && brick) {
-    const np = ghost ? Math.round(8 * (frac || 0)) : 8; if (np > 0) { const d = 2.4 * np / 8; const f = add(brickBoxGeo(2.4, 0.22, d), brickM, 0, 0.11, -1.2 + d / 2); }
+    const np = ghost ? Math.round(8 * (frac || 0)) : 8; if (np > 0) { const d = 2.4 * np / 8, z = -1.2 + d / 2; add(brickBoxGeo(2.4, 0.22, d, 0, 0.11, z, true), brickM, 0, 0.11, z); }
   }
   else if (shape === 'floor') {
     const np = ghost ? Math.round(8 * (frac || 0)) : 8;
@@ -543,6 +629,10 @@ const TowerFade = {
 const GHOST_MAT = new THREE.MeshBasicMaterial({ color: 0x9fd0ff, transparent: true, opacity: 0.35, depthWrite: false });
 const Structs = {
   map: new Map(), shipFurn: new Set(), pulsers: new Set(),
+  // A supported fixture only needs its simulation root until it enters view.
+  model(d, frac) {
+    return globalThis.PlayEnvironment?.structureRoot?.(d) ?? structModel(d.type, !d.built, frac, d);
+  },
   /* a ship's bunks and chests follow it; you only reach them from the same deck */
   placeShip(beast) {
     const below = Net.deck && Net.deck.lvl === 1 && (Net.chars.get(Net.deck.id) || {}).c === beast, h = beast, sn = Math.sin(h.yaw), co = Math.cos(h.yaw), big = !!SH.BOATS[h.sp].deck;
@@ -560,14 +650,14 @@ const Structs = {
     if (d.ship !== undefined) {   // aboard a ship: placed with it every frame. A galleon's own bunks and chests are part of its model; a small boat's chest and anything built aboard are drawn on their own
       const real = !!d.user || d.ly != null, fr = d.built ? 1 : Object.keys(B.needs).reduce((a, k) => a + Math.min(B.needs[k], (d.have || {})[k] || 0), 0) / Math.max(1, Object.values(B.needs).reduce((a, n) => a + n, 0)), mk2 = 'ship' + (real ? (d.built ? 1 : 0) + ':' + fr.toFixed(2) + (SH.LIGHTS[d.type] ? (d.off ? 0 : 1) : '') : '');
       if (s && s.mkey !== mk2) { this.drop(s); s = null; }
-      if (!s) { const obj = real ? structModel(d.type, !d.built, fr, d) : new THREE.Object3D(); if (real) { scene.add(obj); if (obj.userData.pulse) this.pulsers.add(obj); } s = { id: d.id, type: d.type, obj, cols: [], piece: d.type === 'bed', mkey: mk2, real, r: B.r, x: d.x, z: d.z, y: d.y || 0 }; this.map.set(d.id, s); this.shipFurn.add(s); }
+      if (!s) { const obj = real ? this.model(d, fr) : new THREE.Object3D(); if (real) { scene.add(obj); if (obj.userData.pulse) this.pulsers.add(obj); } s = { id: d.id, type: d.type, obj, cols: [], piece: d.type === 'bed', mkey: mk2, real, r: B.r, x: d.x, z: d.z, y: d.y || 0 }; this.map.set(d.id, s); this.shipFurn.add(s); }
       Object.assign(s, { built: !!d.built, user: d.user || 0, ly: d.ly, ship: d.ship, lvl: d.lvl, lx: d.lx, lz: d.lz, lrot: d.lrot, owner: d.owner, perm: d.perm || null, inv: d.inv || null, xi: d.xi || null, og: d.og || null, bh: d.bh || '', slots: d.slots || [], have: d.have || {}, fuel: d.fuel || 0, gname: d.gname, at: performance.now() / 1000 }); if (UI.storeId === s.id) UI.renderStore(); return; }
     const piece = !!(B.piece || d.type === 'bed');
     const frac = d.built ? 1 : Object.keys(B.needs).reduce((a, k) => a + Math.min(B.needs[k], (d.have || {})[k] || 0), 0) / Object.values(B.needs).reduce((a, n) => a + n, 0);
     const mkey = d.type === 'guildstone' ? 'gs' + (d.way ? 1 : 0) : d.type === 'dock' ? 'dk' + (d.lv || 1) : d.type === 'settle_sign' ? 'S' + (d.open ? 1 : 0) : SH.BUILDS[d.type].shape === 'window' ? 'w' + (d.shut ? 1 : 0) : SH.LIGHTS[d.type] ? 'L' + (d.off ? 0 : 1) : SH.PENS[d.type] ? 'pen' + (d.pen && Object.keys(d.pen.food || {}).length ? 1 : 0) + Math.min(5, (d.pen && d.pen.eggs) || 0) : d.type === 'sawhorse' ? (d.log || '') : d.type === 'farm_plot' ? (d.crop || '') + ':' + Math.floor((d.g || 0) * 4) + ':' + (d.wet ? 1 : 0) : d.type === 'campfire' ? (d.pot ? 'pot' : '') : SH.BUILDS[d.type] && SH.BUILDS[d.type].store && d.type !== 'stockpile' ? 'n' + Math.ceil((d.inv ? Object.values(d.inv).reduce((a, k) => a + k, 0) : 0) / (SH.BUILDS[d.type].store.cap / 6)) : d.type === 'stockpile' && d.inv ? Object.keys(d.inv).join(',') + ':' + Math.ceil(Object.values(d.inv).reduce((a, k) => a + k, 0) / 6) : '';
     if (s && (s.built !== !!d.built || s.mkey !== mkey || (piece && !d.built && Math.abs(frac - s.frac) > 1e-3))) { this.drop(s); s = null; }
     if (!s) {
-      const obj = structModel(d.type, !d.built, frac, d); if (obj.userData.pulse) this.pulsers.add(obj); obj.position.set(d.x, d.y || 0, d.z); obj.rotation.y = SH.quarterTurn(d.type) ? SH.towerRot(d.rot) : d.rot || 0; scene.add(obj);
+      const obj = this.model(d, frac); if (obj.userData.pulse) this.pulsers.add(obj); obj.position.set(d.x, d.y || 0, d.z); obj.rotation.y = SH.quarterTurn(d.type) ? SH.towerRot(d.rot) : d.rot || 0; scene.add(obj);
       s = { id: d.id, type: d.type, mkey, x: d.x, y: d.y || 0, z: d.z, r: B.r, obj, built: !!d.built, piece, frac, slot: d.slot, rot: d.rot || 0, cols: [], doorAng: d.open ? -1.6 : 0 };
       if (SH.TOWERS[d.type] && d.built) TowerFade.add(s, obj); else if (d.type === 'guard_post' && d.built) foldObj(obj, null);
       if (s.built && !piece && !d.haul) s.col = Col.add({ x: d.x, z: d.z, r: B.r, h: (d.y || 0) + B.h, top: (d.y || 0) + B.h, standR: d.type === 'crafting_table' || d.type === 'bed' ? B.r * 0.8 : undefined });
@@ -635,7 +725,7 @@ const Lights = {
 function ghostModel(type) {
   const B = SH.BUILDS[type] || {}, shp = B.shape || type, real = type === 'bed' || (B.piece && !['floor', 'roof', 'steps', 'pal', 'plot'].includes(shp) && type !== 'guard_post' && type !== 'claim_tower');
   if (!real) return structModel(type, true, 0);
-  const g = structModel(type, false, 1); g.traverse(o => { if (o.isMesh) { o.material = GHOST_MAT; o.castShadow = o.receiveShadow = false; } }); g.userData.mats = []; g.userData.door = null; return g;
+  const g = structModel(type, false, 1, { preview: true }); g.traverse(o => { if (o.isMesh) { o.material = GHOST_MAT; o.castShadow = o.receiveShadow = false; } }); g.userData.mats = []; g.userData.door = null; return g;
 }
 const groundPlane = new THREE.Plane(new V3(0, 1, 0), 0), _gp = new V3();
 const Build = {
@@ -795,7 +885,13 @@ const RoofShape = {
   touch(s) { this.dirtyAt.push([s.x, s.z]); },
   update() {
     if (!this.dirtyAt.length) return; const D = this.dirtyAt; this.dirtyAt = []; const all = []; for (const s of Structs.map.values()) if (this.pitched(s)) all.push(s);
-    const reach = (this.K + 1.5) * SH.GRID; for (const s of all) if (D.some(p => Math.abs(p[0] - s.x) < reach && Math.abs(p[1] - s.z) < reach)) { try { this.build(s, all); } catch (e) { console.warn('roof', e && e.message); } }
+    // KeepJoinery owns the single pitched surface. Invalidate nearby pieces
+    // and give the next draw this frame's complete list of neighbours.
+    this._at = G.time; this._all = all;
+    const reach = (this.K + 1.5) * SH.GRID;
+    for (const s of all) if (D.some(p => Math.abs(p[0] - s.x) < reach && Math.abs(p[1] - s.z) < reach)) {
+      globalThis.PlayEnvironment?.refreshRoof?.(s.id);
+    }
     /* which squares make one roof, so that standing under any of it opens all of it */
     const par = new Map(), find = a => { while (par.get(a) !== a) { par.set(a, par.get(par.get(a))); a = par.get(a); } return a; }; for (const s of all) par.set(s.id, s.id);
     for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) { const a = all[i], b = all[j]; if (Math.abs(a.y - b.y) < 0.3 && Math.abs(Math.hypot(a.x - b.x, a.z - b.z) - SH.GRID) < 0.25) par.set(find(a.id), find(b.id)); }
@@ -810,27 +906,5 @@ const RoofShape = {
     const sd = (x, z) => { const ca = Math.round(x / G0), cb = Math.round(z / G0); if (has(ca, cb)) { let d = (K + 0.5) * G0 - Math.max(Math.abs(x), Math.abs(z)); for (let a = -K; a <= K; a++) for (let b = -K; b <= K; b++) if (!N[a + K][b + K]) d = Math.min(d, rect(x, z, a, b)); return d; } let d = 9; for (let a = -K; a <= K; a++) for (let b = -K; b <= K; b++) if (N[a + K][b + K]) d = Math.min(d, rect(x, z, a, b)); return -d; };
     const base = SH.WALL_H + 0.1, SL = this.SLOPE;
     return { sig, has, sd, base, hgt: (x, z) => base + Math.min(3.6, SL * sd(x, z)), x0: -H - (has(-1, 0) ? 0 : this.OV), x1: H + (has(1, 0) ? 0 : this.OV), z0: -H - (has(0, -1) ? 0 : this.OV), z1: H + (has(0, 1) ? 0 : this.OV) };
-  },
-  build(s, all) {
-    const G = SH.GRID, K = this.K, H = G / 2, c = Math.cos(s.rot || 0), sn = Math.sin(s.rot || 0), N = [];
-    for (let a = -K; a <= K; a++) { N[a + K] = []; for (let b = -K; b <= K; b++) { if (!a && !b) { N[a + K][b + K] = true; continue; } const lx = a * G, lz = b * G, wx = s.x + lx * c + lz * sn, wz = s.z - lx * sn + lz * c; N[a + K][b + K] = all.some(o => Math.abs(o.x - wx) < 0.4 && Math.abs(o.z - wz) < 0.4 && Math.abs(o.y - s.y) < 0.3); } }
-    const has = (a, b) => Math.abs(a) <= K && Math.abs(b) <= K && N[a + K][b + K], rect = (x, z, a, b) => Math.hypot(Math.max(0, Math.abs(x - a * G) - H), Math.max(0, Math.abs(z - b * G) - H));
-    const sd = (x, z) => { const ca = Math.round(x / G), cb = Math.round(z / G); if (has(ca, cb)) { let d = (K + 0.5) * G - Math.max(Math.abs(x), Math.abs(z)); for (let a = -K; a <= K; a++) for (let b = -K; b <= K; b++) if (!N[a + K][b + K]) d = Math.min(d, rect(x, z, a, b)); return d; } let d = 9; for (let a = -K; a <= K; a++) for (let b = -K; b <= K; b++) if (N[a + K][b + K]) d = Math.min(d, rect(x, z, a, b)); return -d; };
-    const x0 = -H - (has(-1, 0) ? 0 : this.OV), x1 = H + (has(1, 0) ? 0 : this.OV), z0 = -H - (has(0, -1) ? 0 : this.OV), z1 = H + (has(0, 1) ? 0 : this.OV), n = 8, tile = SH.BUILDS[s.type].mat === 'tile';
-    const pos = [], col = [], idx = [], base = SH.WALL_H + 0.1, hgt = (x, z) => base + Math.min(3.6, this.SLOPE * sd(x, z)), col0 = new THREE.Color(tile ? 0xa8492e : 0xc8a85a);
-    for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, z = z0 + (z1 - z0) * j / n, y = hgt(x, z); pos.push(x, y, z); const course = Math.floor((y - base + 4) * (tile ? 5.5 : 3.2)) % 2, k = tile ? (course ? 1 : 0.82) : (course ? 1 : 0.9) * (0.94 + 0.06 * Math.sin(x * 9.1 + z * 7.3)); col.push(col0.r * k, col0.g * k, col0.b * k); }
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + 1, d = a + n + 1, e = d + 1; /* split each quad along the diagonal that follows the slope, so ridges and valleys come out crisp */ if (Math.abs(pos[a * 3 + 1] - pos[e * 3 + 1]) < Math.abs(pos[b * 3 + 1] - pos[d * 3 + 1])) idx.push(a, d, e, a, e, b); else idx.push(a, d, b, b, d, e); }
-    /* a fascia board hanging from the open eaves, so the roof has an edge and not a paper-thin rim */
-    const rim = (ia, ib) => { const o = pos.length / 3; for (const i of [ia, ib]) { pos.push(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); col.push(col0.r * 0.6, col0.g * 0.6, col0.b * 0.6); pos.push(pos[i * 3], pos[i * 3 + 1] - 0.16, pos[i * 3 + 2]); col.push(col0.r * 0.5, col0.g * 0.5, col0.b * 0.5); } idx.push(o, o + 1, o + 3, o, o + 3, o + 2); };
-    for (let i = 0; i < n; i++) { if (!has(0, -1)) rim(i, i + 1); if (!has(0, 1)) rim(n * (n + 1) + i, n * (n + 1) + i + 1); if (!has(-1, 0)) rim(i * (n + 1), (i + 1) * (n + 1)); if (!has(1, 0)) rim(i * (n + 1) + n, (i + 1) * (n + 1) + n); }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
-    const obj = s.obj; let mat = obj.userData.pitchMat;
-    if (!mat) { /* first time: take the flat covering off (the ceiling boards stay) and keep one of its fading materials for the new surface */
-      const keep = obj.children[0]; mat = (obj.userData.mats || [])[obj.userData.mats.length - 1] || new THREE.MeshStandardMaterial({ roughness: 0.95 }); for (const ch of [...obj.children]) if (ch !== keep) { obj.remove(ch); if (ch.geometry) ch.geometry.dispose(); }
-      mat.color.setHex(0xffffff); mat.vertexColors = true; mat.side = THREE.DoubleSide; mat.needsUpdate = true; obj.userData.pitchMat = mat; }
-    const old = obj.getObjectByName('pitch'); if (old) { obj.remove(old); old.geometry.dispose(); }
-    const m = new THREE.Mesh(geo, mat); m.name = 'pitch'; m.castShadow = true; m.receiveShadow = true; obj.add(m);
-    /* the fine joinery drawn over nearby buildings has its own copy of this roof: have it made again to the new shape */
-    try { if (typeof Strongholds !== 'undefined' && Strongholds.refresh) Strongholds.refresh(s.id); } catch (e) { }
   }
 };

@@ -259,7 +259,7 @@ const Landmarks=(()=>{
     return {height,radius,parts,lamp,rotor};
   }
 
-  function town(p,roots,s){
+  function town(p,s){
     if(!s||entries.has(p))return;
     const home=p.id==='town';
     const h=p.houses.find(h=>h.kind===(home?'tavern':'smithy'));

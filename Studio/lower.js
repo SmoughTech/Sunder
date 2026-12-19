@@ -28,19 +28,19 @@ window.LowerGear=(()=>{
  // Profiles in local segment space. +Y follows the bone, +Z points towards
  // the front of the knee. The frog and Rat King have asymmetrical haunches.
  function shape(m,side,thigh){
-  const b=base(m),s=side==='L'?-1:1,classic=!Wardrobe.hd(m.id);
+  const b=base(m),s=side==='L'?-1:1;
   if(b==='rat-king')return loft(thigh?
     [[-.1,.108,.119],[0,.176,.215],[.065,.189,.235],[.149,.172,.213],[.264,.129,.155],[.325,.115,.14]]:
     [[-.03,.11,.11],[.044,.109,.094],[.132,.092,.082],[.224,.074,.066],[.267,.07,.067]]);
-  if(b==='frog'&&!classic)return loft(thigh?
+  if(b==='frog')return loft(thigh?
     [[-.046,.04,.05],[.021,.106,.117,0,.005*s],[.113,.108,.128,.003,.01*s],[.195,.103,.115,.006,.009*s],[.286,.081,.092,.01],[.389,.069,.077,.005],[.436,.064,.071]]:
     [[-.048,.061,.06],[.021,.075,.081,-.013],[.118,.078,.09,-.024,.004*s],[.194,.065,.079,-.026],[.297,.052,.06,-.016],[.404,.048,.055]]);
-  const factor=b==='undead'&&!classic?.83:b==='elf'?.958:b==='wolf-form'?1.09:1;
+  const factor=b==='undead'?.83:b==='elf'?.958:b==='wolf-form'?1.09:1;
   const f=loft(thigh?
     [[-.04,.083,.084],[.014,.097,.099],[.11,.102,.107,-.006],[.21,.094,.101,-.008],[.34,.083,.089],[.423,.078,.084]]:
     [[-.047,.076,.079],[.01,.083,.084],[.122,.081,.086,-.014],[.22,.074,.079,-.012],[.333,.062,.07,-.006],[.411,.056,.063]]);
-  return (a,y,d=0)=>{let v=f(a,y);const extra=classic?.008:0;
-   return [v[0]*factor+sin(a)*(extra+d),y,v[2]*factor+cos(a)*(extra+d)]}
+  return (a,y,d=0)=>{const v=f(a,y);
+   return [v[0]*factor+sin(a)*d,y,v[2]*factor+cos(a)*d]}
  }
  function greave(m,k,side,thigh){
   const b=base(m),rat=b==='rat-king',s=side==='L'?-1:1;
@@ -191,18 +191,18 @@ window.LowerGear=(()=>{
  // Build shoes along the actual toe vector. Hoof, claw and webbed variants
  // leave the gripping portion exposed. All profiles meet the original sole.
  function shoe(m,k,side){
-  const b=base(m),c=m.c,limb=c.segs['foot'+side],hd=Wardrobe.hd(m.id);
-  const frog=b==='frog',rat=b==='rat-king',wild=rat||frog||b==='wolf-form'||b==='reptilian'||hd&&(b==='giant'||b==='troglodyte');
+  const b=base(m),c=m.c,limb=c.segs['foot'+side];
+  const frog=b==='frog',rat=b==='rat-king',wild=rat||frog||b==='wolf-form'||b==='reptilian'||b==='giant'||b==='troglodyte';
   const {kind,metal,rag,main,shadow,trim,rim,accent,stud,leather}=k;
   const sandals=kind==='sandals',wrap=rag||kind==='fiber_wraps',boots=kind==='boots';
   if(!wild&&!sandals&&!wrap)for(const child of limb.children)child.visible=false;
   const p=group(limb,k),sign=side==='L'?-1:1;
   if(rat)p.rotation.set(-PI/2,0,PI);
-  const floor=rat?()=>-.064:!hd?y=>-.075:b==='halfling'?y=>-.0646+.341*y:y=>frog?-.056+.292*y:(-.074+.285*y*c.body.foot)*c.sc/limb.scale.z;
-  const L=rat?.214:!hd?.17:wild?.167:.215,heel=rat?-.142:hd?-.078:-.061;
+  const floor=rat?()=>-.064:b==='halfling'?y=>-.0646+.341*y:y=>frog?-.056+.292*y:(-.074+.285*y*c.body.foot)*c.sc/limb.scale.z;
+  const L=rat?.214:wild?.167:.215,heel=rat?-.142:-.078;
   const open=wrap||sandals;
-  const r=rat?.106:frog?(open?.058:.068):!hd?.061:b==='undead'?.079:open?.065:.076;
-  const z=rat?.16:frog?.1:hd?.117:.104;
+  const r=rat?.106:frog?(open?.058:.068):b==='undead'?.079:open?.065:.076;
+  const z=rat?.16:frog?.1:.117;
   const profile=loft([[-1,.06,.36],[ -.901,.633,.71],[-.485,.929,.986],[0,.929,1],[.221,.866,.793],[.45,.964,.642],[.687,1.057,.586],[.825,1.013,.483],[.964,.665,.373],[1,.012,.247]]);
   const toe=wild?.724:1;
   function form(a,t,d=0){
@@ -282,7 +282,7 @@ window.LowerGear=(()=>{
     }
   }
   // Let the cuff rotate with the ankle while the shin armor bends separately.
-  const radius=rat?.096:!hd?.064:frog?.051:.066;
+  const radius=rat?.096:frog?.051:.066;
   const tube=boots?.056:wrap?.018:metal?.037:.003;
   const width=rat?.077:frog?.041:b==='undead'?.031:.052;
   const collar=(u,t,d=0)=>{
@@ -424,33 +424,10 @@ window.LowerGear=(()=>{
      })
    }
  }
- // Classic centaurs retain the game's rigid bone frames. The HD variant
- // builds its plates inside the deforming mesh in hd-equine.js.
- function classicHorse(h,k,feet){
-   for(const limb of h.legs){
-     const bone=feet?limb.hoof:limb.lo,p=group(bone,k);
-     bone.geometry.computeBoundingBox();
-     const r=bone.geometry.boundingBox.max.x+.005;
-     const at=(u,t,d=0)=>{
-       const a=u*tau,q=r+.008*sin(t*PI)+d;
-       return [q*sin(a),feet?.064+.883*t:.173+.58*t+.046*cos(a),q*cos(a)]
-     };
-     patch(p,k.main,15,7,at,true);
-     for(let v of [.035,.872])patch(p,k.trim,16,3,(u,t)=>at(u,v+.073*t,.002),true);
-     for(let j=0;j<(k.metal?2:3);j++)patch(p,j%2?k.shadow:k.accent,16,4,(u,t)=>at(u,.212+.215*j+.132*t,.004),true);
-     merge(p)
-   }
- }
  function fit(m){
+   if(m.c.horse)return; // hd-equine.js fits plates and shoes to the deforming mesh.
    const legs=palette('legs',m.gear.legs),feet=palette('feet',m.gear.feet);
    if(!legs&&!feet)return;
-   if(m.c.horse){
-     if(m.id==='centaur'){
-       if(legs)classicHorse(m.c.horse,legs,false);
-       if(feet)classicHorse(m.c.horse,feet,true)
-     }
-     return
-   }
    if(m.coil||m.id==='djinn'){
      const updates=m.lowerUpdates=[];
      if(legs)bind(m,legs,false,updates);

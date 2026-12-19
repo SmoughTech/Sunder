@@ -339,7 +339,7 @@ function makeIcon(id) {
     const flat = mn === s0.y && s0.y < s0.z * 0.8; if (flat) pose.rotation.z = Math.PI * 0.75; else if (long > 1.7) pose.rotation.z = s1.x > s1.y ? Math.PI / 4 : -Math.PI / 4;
     dir.set(d.slot === 'off' && long <= 1.7 ? -0.35 : 0.22, 0.2, 1);
   } else if (id === 'branch' || id === 'log' || id.startsWith('log_')) model.rotation.set(0.4, 0.5, 0.3);
-  else if (d.slot === 'hands') { pose.updateMatrixWorld(true); pose.traverse(o => { if (o.isMesh && o.getWorldPosition(_ic2).x < -0.02) o.visible = false; }); dir.set(-0.5, 0.3, 1); }   // one glove, shown large, not a far-apart pair
+  else if (d.slot === 'hands') dir.set(-0.5, 0.3, 1);
   iconScene.add(pose); const b = bounds(), c = b.getCenter(new V3()); dir.normalize();
   iconCam.position.copy(c).addScaledVector(dir, 5); iconCam.lookAt(c); iconCam.updateMatrixWorld(true);
   const rt = _ic1.setFromMatrixColumn(iconCam.matrixWorld, 0), up = _ic3.setFromMatrixColumn(iconCam.matrixWorld, 1); let r = 0.01, dep = 0;
@@ -352,6 +352,11 @@ function makeIcon(id) {
   { const sg = x.createRadialGradient(64, 108, 2, 64, 108, 46); sg.addColorStop(0, 'rgba(0,0,0,0.42)'); sg.addColorStop(1, 'rgba(0,0,0,0)'); x.save(); x.translate(0, 108); x.scale(1, 0.32); x.translate(0, -108); x.fillStyle = sg; x.fillRect(0, 40, ICON_PX, 140); x.restore(); }   // a soft shadow to sit on
   x.save(); x.shadowColor = 'rgba(0,0,0,0.75)'; x.shadowBlur = 7; x.shadowOffsetY = 3; x.drawImage(dollRenderer.domElement, 0, 0, ICON_PX, ICON_PX); x.restore();
   const url = iconCv.toDataURL(); iconScene.remove(pose); dollRenderer.setSize(DOLL_W * 2, DOLL_H * 2, false);
+  // The wearable and forge factories own their geometry. Their materials
+  // and textures are shared with the models in the world.
+  if (hand || ['head','chest','legs','feet','hands','back','quiver'].includes(d.slot)) {
+    model.traverse(o => o.geometry?.dispose());
+  }
   ICONS[id] = url; return url;
 }
 const _ic1 = new V3(), _ic2 = new V3(), _ic3 = new V3();
@@ -368,7 +373,7 @@ function renderDoll(dt) {
   if (!dollChar) return;
   dollChar.yaw += dt * 0.5; dollChar.faceYaw = dollChar.yaw; dollChar.aim.set(Math.sin(dollChar.yaw) * 5, 1.1, Math.cos(dollChar.yaw) * 5);
   for (const n of JOINTS) dollChar.prevJ[n].copy(dollChar.joints[n]);
-  dollChar.pose(dt); if (dollChar.cape) dollChar.cape.update(dt); dollChar.orient();
+  dollChar.pose(dt); dollChar.orient();
   dollCam.position.set(0, 1.0, 4.3); dollCam.lookAt(0, 0.86, 0); dollRenderer.render(dollScene, dollCam);
 }
 
@@ -454,14 +459,48 @@ const UI = {
     if (!Object.hasOwn(SH.RACES,prof.race)) prof.race = 'human';
     if (!Object.hasOwn(SH.CLASSES,prof.cls)) prof.cls = 'fighter';
     const save = () => { try { localStorage.setItem('sunder.profile', JSON.stringify(prof)); } catch (e) { } };
-    const go = () => { prof.server = $('cServer').value.trim() || 'ws://localhost:7777'; if (!/^wss?:\/\//.test(prof.server)) prof.server = 'ws://' + prof.server; save(); SFX.init(); connect(prof.server, acct); };
-    if (q.get('launch') && q.get('server')) setTimeout(go, 50); // the launcher already picked the server: go straight to the character list
+    const go = () => {
+      // A retry supersedes a slow handshake. Its eventual close must not
+      // disconnect the new character screen.
+      if (Net.ws && !Net.connected) {
+        Net.ws.onopen = Net.ws.onmessage = Net.ws.onclose = null;
+        if (Net.ws.readyState < 2) Net.ws.close();
+        Net.ws = null; Net.linked = false;
+      }
+      prof.server = $('cServer').value.trim() || 'ws://localhost:7777';
+      if (!/^wss?:\/\//.test(prof.server)) prof.server = 'ws://' + prof.server;
+      save();
+      try { SFX.init(); } catch (err) { console.warn('Audio unavailable', err); }
+      connect(prof.server, acct);
+    };
+    if (q.get('launch') && q.get('server')) {
+      setTimeout(() => {
+        go();
+        // Let the attempt finish, but make the server field available again.
+        const pending = Net.ws;
+        if (pending) setTimeout(() => {
+          if (Net.ws === pending && document.documentElement.classList.contains('joining') && !$('connect').classList.contains('hidden'))
+            this.status('Still connecting. You can wait or try another server.', true);
+        }, 15000);
+      }, 0);
+    }
     $('cGo').onclick = go; $('cServer').addEventListener('keydown', e => { if (e.key === 'Enter') go(); e.stopPropagation(); });
     this.autoName = q.get('auto') ? prof.name : null;
   },
-  status(t, bad) { $('connErr').textContent = t; $('connErr').style.color = bad ? '#ff8a70' : 'var(--dim)'; },
-  connected() { $('connect').classList.add('hidden'); $('disc').classList.add('hidden'); $('hotbar').classList.remove('hidden'); Hotbar.render(true); feed(`Connected to ${Net.serverName}`, 'good'); },
-  disconnected(msg) { if (!$('connect').classList.contains('hidden')) { this.status(msg, true); return; } $('discMsg').textContent = msg; $('disc').classList.remove('hidden'); },
+  status(t, bad) {
+    if (bad) document.documentElement.classList.remove('joining');
+    $('connErr').textContent = t; $('connErr').style.color = bad ? '#ff8a70' : 'var(--dim)';
+  },
+  connected() {
+    document.documentElement.classList.remove('joining');
+    $('connect').classList.add('hidden'); $('disc').classList.add('hidden');
+    $('hotbar').classList.remove('hidden'); Hotbar.render(true); feed(`Connected to ${Net.serverName}`, 'good');
+  },
+  disconnected(msg) {
+    document.documentElement.classList.remove('joining');
+    if (!$('connect').classList.contains('hidden')) { this.status(msg, true); return; }
+    $('discMsg').textContent = msg; $('disc').classList.remove('hidden');
+  },
   showDeath(by) { $('deathMsg').textContent = by ? `Killed by ${by}.` : 'You died.'; setTimeout(() => { if (Net.you && Net.you.dead) $('death').classList.remove('hidden'); }, 1300); },
   hideDeath() { $('death').classList.add('hidden'); },
   chatLine(from, text, flagged) {
@@ -612,7 +651,7 @@ const UI = {
     if (on === undefined) on = !G.invOpen; if (on && (!Net.you || Net.you.dead)) return;
     if (on && !G.invOpen) SFX.play('book_open', null, { v: 0.45, jit: 0.04 }); G.invOpen = on; $('inv').classList.toggle('hidden', !on);
     const cr = $('craft'); if (cr.parentElement !== $('invBody')) $('invBody').appendChild(cr); this.craftOpen = on; cr.classList.toggle('hidden', !on);
-    if (on) { Input.lDown = Input.rDown = false; this.refresh(); refreshDoll(); this.renderCraft(); this.closeLoot(); } else this.tip(null);
+    if (on) { Input.lDown = Input.rDown = false; this.refresh(); this.closeLoot(); } else this.tip(null);
   },
   fireId: null, fireT: 0, promptFire: null,
   openFire(id) { this.fireId = id; $('firePanel').classList.remove('hidden'); this.renderFire(); },
@@ -716,8 +755,7 @@ const UI = {
     const esc = v => String(v).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
     t.innerHTML = `<div class="n"${en ? ` style="color:${SH.ENCH_COL[en.t]}"` : ''}>${esc(en ? SH.enchName(id, en) : d.name)}</div><div class="c">${esc(d.cat || '')}</div><div class="s">${s.map(x => `<span>${x}</span>`).join('')}</div>${d.desc ? `<div style="margin-top:6px">${esc(d.desc)}</div>` : ''}`;
   },
-  refresh() {
-    const y = Net.you; if (!y) return; if (this.storeId) setTimeout(() => this.storeId && this.renderStore(), 0);
+  refreshInventory(y) {
     { const g = $('grid'); while (g.children.length < y.inv.length) { const d = document.createElement('div'); d.className = 'cell' + (g.children.length >= INV_N ? ' packed' : ''); d.dataset.idx = g.children.length; g.appendChild(d); } while (g.children.length > Math.max(INV_N, y.inv.length)) g.lastChild.remove(); const q0 = y.equip.quiver ? y.inv.length - SH.QUIVER_SLOTS : Infinity; for (let i = INV_N; i < g.children.length; i++) { const qv = i >= q0; g.children[i].classList.toggle('quiv', qv); g.children[i].classList.toggle('packed', !qv); g.children[i].title = qv && !y.inv[i] ? 'Quiver: arrows and bolts only' : ''; } }   // a pack adds rows
     document.querySelectorAll('#grid .cell').forEach(el => {
       const s = y.inv[+el.dataset.idx], stack = s?.id === 'card_stack';
@@ -737,6 +775,12 @@ const UI = {
     { const cen = !!(me() && me().race === 'centaur'); $('doll').classList.toggle('centaur', cen); document.querySelector('.slot[data-slot="chest"] span').textContent = cen ? 'Torso' : 'Body'; document.querySelector('.slot[data-slot="legs"] span').textContent = cen ? 'Front legs' : 'Legs'; }
     document.querySelectorAll('.slot').forEach(el => { const id = y.equip[el.dataset.slot]; const lbl = el.querySelector('span').outerHTML; el.innerHTML = (id ? `<img src="${icon(id)}" alt="">` : '') + lbl; el.classList.toggle('filled', !!id); const en = id && y.eqx && y.eqx[el.dataset.slot] && y.eqx[el.dataset.slot].en; el.style.boxShadow = en ? `inset 0 0 0 2px ${SH.ENCH_COL[en.t]}` : ''; });
     const c = me(); if (c) { const a = c.armor || { head: 0, torso: 0, arms: 0, legs: 0 }; $('armorSum').innerHTML = ['head', 'torso', 'arms', 'legs'].map(k => `<span>${k} <b>${Math.round(a[k] * 100)}%</b></span>`).join(''); }
+  },
+  refresh() {
+    const y = Net.you; if (!y) return; if (this.storeId) setTimeout(() => this.storeId && this.renderStore(), 0);
+    // The first icon request renders a model and reads back its pixels.
+    // Opening the bag calls refresh() with the latest server inventory.
+    if (G.invOpen) this.refreshInventory(y);
     const d = y.equip.main ? ITEMS[y.equip.main] : null; $('wicon').src = d ? icon(d.id) : ''; $('wicon').style.visibility = d ? 'visible' : 'hidden';
     $('wname').textContent = d ? d.name : 'Bare hands';
     $('whint').textContent = !d ? 'Punch, kick, carry. Craft in your inventory (I).' : y.equip.main === 'stone_axe' ? 'LMB chop trees, branches and logs' : y.equip.main === 'stone_pick' ? 'LMB break boulders into stones' : y.equip.main === 'spyglass' ? 'Hold LMB to look far out towards your pointer' : d.wtype === 'bow' ? 'Hold LMB to draw, release to shoot' : d.wtype === 'xbow' ? 'LMB to fire · reloads automatically' : d.wtype === 'wand' ? (y.equip.main === 'staff' ? 'LMB arc of force · hold RMB ward bubble' : y.equip.main === 'crystal_ball' ? 'Hold LMB to channel a beam into a foe' : y.equip.main === 'wand' ? 'LMB quick bolt · spells: skill keys and F1-F10' : d.desc || 'LMB to cast') : d.rod ? 'Hold LMB to cast · click when the float goes under · hold to reel, let go when it runs' : 'LMB attack (hold to charge) · RMB block · Q feint';
@@ -786,7 +830,10 @@ function updateCamera(dt) {
     if (spy) { if (G.spyBack == null) G.spyBack = G.zoom; G.zoom += (FAR - G.zoom) * 0.045; G.zoomMax = FAR; }
     else { if (G.spyBack != null) { G.zoom += (G.spyBack - G.zoom) * 0.09; if (Math.abs(G.zoom - G.spyBack) < 0.03) { G.zoom = G.spyBack; G.spyBack = null; } } else G.zoom = clamp(G.zoom + Input.wheel * (G.zoom < 0.5 ? 0.05 : 0.08), OTS_CAM ? 0.06 : 0.5, CAP); G.zoomMax = CAP; if (G.spyBack == null && G.zoom > CAP) G.zoom += (CAP - G.zoom) * 0.06; } } const u = G.zoom < 0.5 ? ease((0.5 - G.zoom) / 0.44) : 0; G.camU = u; NEAR_R = 55 + 30 * u; if (c && c.tag && c.tag.material) c.tag.material.opacity = 1 - u;   // your own name fades out as the camera comes in behind you
   if (c && c.alive && c.state === 'active' && u > 0) { t.x -= clamp((c.aim.x - c.pos.x) * 0.18, -2.5, 2.5) * u; t.z -= clamp((c.aim.z - c.pos.z) * 0.18, -2.5, 2.5) * u; }
-  G.camTarget.lerp(t, 1 - Math.exp(-dt * (6 + 8 * u)));
+  // Start at the actual spawn. Interpolating from the origin takes several
+  // seconds on distant islands and can expose an empty ocean during entry.
+  if (c && Preload.entering) G.camTarget.copy(c.pos).setY(t.y);
+  else G.camTarget.lerp(t, 1 - Math.exp(-dt * (6 + 8 * u)));
   if (u > 0.5 && !G.uiFocus && !G.invOpen && !Build.type && document.hasFocus()) { const nx = Input.mx / innerWidth; if (nx < 0.16) G.camYaw = (G.camYaw || 0) + (0.16 - nx) / 0.16 * 2.4 * dt * u; else if (nx > 0.84) G.camYaw = (G.camYaw || 0) - (nx - 0.84) / 0.16 * 2.4 * dt * u; }
   const cy = G.camYaw || 0, zz = Math.max(G.zoom, 0.5), sn = Math.sin(cy), cs = Math.cos(cy), T = G.camTarget;
   const tx = T.x + sn * CAM_OFF.z * zz, ty = T.y + CAM_OFF.y * zz, tz = T.z + cs * CAM_OFF.z * zz;   // the top-down seat
@@ -1215,7 +1262,7 @@ function frame(now) {
     acc += dt; let n = 0;
     while (acc >= RAG_H && n < 4) { for (const e of Net.chars.values()) if (e.c.rag && !e.c.gone && !e.asleep) e.c.rag.step(); for (const g of G.gibs) g.rag.step(); acc -= RAG_H; n++; }
     if (n >= 4) acc = 0;
-    for (const e of Net.chars.values()) { if (e.asleep) continue; e.c.syncJoints(); if (e.c.cape) e.c.cape.update(dt); }
+    for (const e of Net.chars.values()) { if (e.asleep) continue; e.c.syncJoints(); }
     for (const g of G.gibs) g.update(dt); while (G.gibs.length > 70) G.gibs.shift().dispose();
     if (G.gibs.some(g => g.age > GIB_LIFE)) G.gibs = G.gibs.filter(g => { if (g.age <= GIB_LIFE) return true; g.dispose(); return false; }); Lag.mark('animation');
     Lane.tick(); Pets.tick(); Alch.tick(); Chunks.pump(2.5); Lag.mark('loading'); Pens.update(dt); TowerFade.update(dt); if (UI.storeId && (UI._stT = (UI._stT || 0) + dt) > 1) { UI._stT = 0; UI.renderStore(); } Aim.update(dt); Nums.update(dt); Pings.update(dt); PostTags.update(); Shop.update(); Dungeons.update(dt); Blood.update(dt); FXB.update(dt); FXS.update(dt); Smoke.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Tele.step(dt); Build.update(); UI.tickFire(dt); Town.update(dt); Camps.update(dt); Shots.step(dt); fxStep(dt); { const mc = me(); if (mc) { Trees.updateFade(mc.pos.x, mc.pos.z, dt); World.stepChunks(mc.pos.x, mc.pos.z); Explore.step(mc.pos.x, mc.pos.z); Trees.pack(mc.pos.x, mc.pos.z, dt); Guild.tick(); Plants.pack(mc.pos.x, mc.pos.z, dt); Litter.pack(mc.pos.x, mc.pos.z, dt); } } Music.step(dt); Amb.step(dt); Lag.mark('world');
@@ -1232,24 +1279,26 @@ function frame(now) {
       if (c.charging > 0.3 && c.weaponObj && Math.random() < 0.3) FXS.spawn(_sfx.copy(c.joints.haR).addScaledVector(c.bladeDir, c.reach * 0.9), rand(-0.3, 0.3), rand(0, 0.6), rand(-0.3, 0.3), 0xffe0a0, 0.25);
     }
     for (const g of G.gibs) g.sync(); Fish.update(dt); Lag.mark('bodies');
+    if (Preload.entering && G.player) G.camTarget.copy(G.player.pos).setY(G.player.gyS || 0);
     Weather.update(dt); h = applyDayNight(); Sea.update(); Grass.update(dt); Structs.pulse(); Ways.tick(dt); Critters.update(dt); if (GFX.uSnow.value > 0.01 && (G.nsT = (G.nsT || 0) + dt) > 0.5) { G.nsT = 0; for (const e of Net.chars.values()) { const c = e.c; if (SH.BOATS[c.sp]) continue; if (c.root) GX.noSnow(c.root); else for (const k in c.segs) GX.noSnow(c.segs[k]); } } MoonGlint.update(dt); Lights.update(); Lag.mark('lights');
   }
   flashT = Math.max(0, flashT - dt * 1.5); $('flash').style.opacity = flashT;
   updateCamera(dt); updateHUD(dt, h); Lag.mark('hud');
   if (G.camTarget) { Far.step(G.camTarget.x, G.camTarget.z); Far.cull(camera); }
-  renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = !PerfTest.noShadow && ((G.shN = (G.shN || 0) + 1) & 1) === 0;   // shadows are redrawn every other frame: the picture keeps the last ones in between
+  renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = !PerfTest.noShadow && (Preload.entering || ((G.shN = (G.shN || 0) + 1) & 1) === 0);   // shadows are redrawn every other frame: the picture keeps the last ones in between
   // Full-screen progression panels own the view. Keep network, combat and the
   // simulation running without submitting a hidden 3D scene behind every flip.
-  const covered = Level.open || Galaxy.open || $('sd-modal')?.open || $('grimoire')?.open
-    || (!$('charsel').classList.contains('hidden') && !Net.connected);
-  if (!covered || Preload.busy) {
-    PerfTest.pre(); renderWorld(); Lag.mark('render'); PerfTest.post(now);
+  const covered = Level.open || Galaxy.open || $('sd-modal')?.open || $('grimoire')?.open;
+  if (Net.connected && (!Preload.entering || Preload.positioned()) && (!covered || Preload.busy)) {
+    PerfTest.pre(); renderWorld(); Preload.presented(); Lag.mark('render'); PerfTest.post(now);
     if (G.invOpen) { renderDoll(dt); Lag.mark('bag'); }
   }
   Input.lPress = false; Input.rPress = false; Input.pressed = {}; Input.wheel = 0;
 }
 
 /* ================= INIT ================= */
+// The environment layer registers the existing town and forts at window load.
+// Seed-specific terrain is generated later when the server welcomes the player.
 World.build();
 UI.init(); BuildMode.init();
 Settings.load(); Menu.init(); Hotbar.load(); Hotbar.build();

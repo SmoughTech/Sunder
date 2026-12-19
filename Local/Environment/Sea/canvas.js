@@ -236,29 +236,20 @@ const Sailmaker=(()=>{
 
   function build(boat) {
     const P=boat.boatParts,slim=boat.sp==='sailboat',pieces=[],mast=SH.SHIPS[boat.sp].masts;
-    let native;
-    P.upper.traverse(o=>{
-      if(o.userData.flagF)native=o;
-      if(!o.isMesh||o.material!==P.sailMat)return;
-      const index=P.cloth.findIndex(s=>s.geo===o.geometry);
-      if(index<0)return;
+    P.cloth.forEach(({parent,fn},index)=>{
       const m=index>>1,high=index%2,kind=slim?index?'jib':'main':high?'top':m===1?'compass':'wing';
       const part=grid(slim?14:high?18:30,slim?20:high?10:12,kind);
       part.phase=index*1.713+boat.seed%7;
-      part.mast=mast[m];part.shadow=o.castShadow;
-      rig(part,P.cloth[index].fn,slim);
-      part.original=o.geometry;part.originalMat=o.material;part.mesh=o;
-      o.material=part.mat;o.geometry=part.geometry;o.userData.localCanvas=true;
-      pieces.push(part);
+      part.mast=mast[m];
+      rig(part,fn,slim);
+      const o=new T.Mesh(part.geometry,part.mat);
+      o.userData.localCanvas=true;o.frustumCulled=false;o.castShadow=true;
+      parent.add(o);part.mesh=o;pieces.push(part);
     });
-    let pennant;
-    if(native){
-      pennant=grid(20,6,slim?'flag-red':'flag-teal');
-      pennant.original=native;pennant.show=native.visible;native.visible=false;
-      const flag=new T.Mesh(pennant.geometry,pennant.mat);flag.name='Ship pennant';
-      flag.userData.localCanvas=true;flag.frustumCulled=false;flag.castShadow=true;
-      flag.position.set(0,slim?13.45:20.48,mast[slim?0:1][1]);P.upper.add(flag);pennant.mesh=flag;
-    }
+    const pennant=grid(20,6,slim?'flag-red':'flag-teal');
+    const flag=new T.Mesh(pennant.geometry,pennant.mat);flag.name='Ship pennant';
+    flag.userData.localCanvas=true;flag.frustumCulled=false;flag.castShadow=true;
+    flag.position.set(0,slim?13.45:20.48,mast[slim?0:1][1]);P.upper.add(flag);pennant.mesh=flag;
     const state={pieces,pennant,slim,P,stamp:-1};fleet.set(boat,state);return state;
   }
 
@@ -364,21 +355,15 @@ const Sailmaker=(()=>{
   function release(boat){
     const state=fleet.get(boat);if(!state)return;
     const {pieces,pennant}=state;
-    for(const p of pieces){
-      p.mesh.geometry=p.original;p.mesh.material=p.originalMat;p.mesh.castShadow=p.shadow;
-      delete p.mesh.userData.localCanvas;
+    for(const p of [...pieces,pennant]){
+      p.mesh.parent?.remove(p.mesh);
       p.geometry.dispose();p.mat.dispose();
-    }
-    if(pennant){
-      pennant.original.visible=pennant.show;
-      pennant.mesh.parent?.remove(pennant.mesh);
-      pennant.geometry.dispose();pennant.mat.dispose();
     }
     fleet.delete(boat);
   }
   function update(boat){
     const P=boat.boatParts,S=P?.sailS;
-    if(!enabled||!S||!P.upper||!P.cloth?.length||boat.gone)return;
+    if(!enabled||!S||!P.liveSails||boat.gone)return;
     let state=fleet.get(boat);
     if(state&&state.P!==P){release(boat);state=null}
     if(!state)state=build(boat);
@@ -393,7 +378,7 @@ const Sailmaker=(()=>{
       p.mesh.castShadow=p.mat.opacity>.85;
       pose(p,S,dt,ax,az,slim,first)
     }
-    if(pennant)stream(pennant,dt,ax,az,slim,S.t)
+    stream(pennant,dt,ax,az,slim,S.t)
   }
   const dispose=Beast.prototype.dispose;
   Beast.prototype.dispose=function(){if(fleet.has(this))release(this);return dispose.apply(this,arguments)};

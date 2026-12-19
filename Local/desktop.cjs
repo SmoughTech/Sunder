@@ -17,8 +17,7 @@ module.exports = function startLocal(data, port) {
   const endpoint = 'ws://127.0.0.1:' + port;
   const launcher = pathToFileURL(path.resolve(__dirname, '../launcher/index.html')).href;
   const playable = pathToFileURL(path.resolve(__dirname, '../game/index.html')).href;
-  const models = require('./HD/index.cjs');
-  let host, menu, survey, ready = false, quitting = false, failure = '';
+  let host, menu, ready = false, quitting = false, failure = '';
 
   function updateMenu() {
     if (!menu || menu.isDestroyed()) return;
@@ -41,7 +40,7 @@ module.exports = function startLocal(data, port) {
     });
     host.on('message', message => {
       if (message.error) failure = message.error;
-      if (message.ready) { survey = message.survey; ready = true; updateMenu(); }
+      if (message.ready) { ready = true; updateMenu(); }
     });
     host.on('error', err => { failure = err.message; });
     host.once('close', code => {
@@ -80,23 +79,10 @@ module.exports = function startLocal(data, port) {
     wc.on('did-finish-load', () => {
       if (wc.getURL() === launcher) {
         menu = wc;
-        wc.executeJavaScript(models.launcher).catch(err => console.warn('Character options', err.message));
         updateMenu();
       } else if (wc.getURL().split('?')[0] === playable) {
         wc.executeJavaScript("document.getElementById('cServer').readOnly = true").catch(() => {});
-        models.install(wc, menu).catch(err => console.warn('Character models', err.message));
-        try {
-          wc.executeJavaScript(require('./Environment/index.cjs').build(survey))
-            .catch(err => console.warn('Local environment', err.message));
-        } catch (err) { console.warn('Local environment', err.message); }
-        try {
-          wc.executeJavaScript(require('./Lighting/index.cjs').build())
-            .catch(err => console.warn('Local lighting', err.message));
-        } catch (err) { console.warn('Local lighting', err.message); }
-        try {
-          wc.executeJavaScript(require('./Depth/index.cjs').build())
-            .catch(err => console.warn('Mine workings', err.message));
-        } catch (err) { console.warn('Mine workings', err.message); }
+        // The playable page already contains all display layers.
       }
     });
   });

@@ -267,7 +267,7 @@ const Inlay=(()=>{
     return new T.MeshStandardMaterial({map,normalMap:normal,normalScale:new T.Vector2(.45,.45),
       roughness:.94,polygonOffset:true,polygonOffsetFactor:0,polygonOffsetUnits:-1});
   }
-  function town(place,roots,style){
+  function town(place,style){
     if(entries.has(place)||!style)return;
     const material=tablet(style),mesh=new T.Mesh(circle,material),group=new T.Group();
     group.position.set(place.cx,0,place.cz);

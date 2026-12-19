@@ -44,17 +44,17 @@ function background(what){
 }
 stage.background=background(0);
 const gear={chest:'plate',legs:'greaves',hands:'gauntlets',main:'sword',off:'shield_round'};
-function model(worn,plus){
+function model(worn){
  const root=new T.Group();stage.add(root);
  const c=new Character({scene:root,preview:true,race:'frogfolk',team:'civ',skin:0x5a9a4a,hairStyle:0,beard:false,equip:worn?gear:{}});
- if(plus)window.refineFrogman(c);
+ window.refineFrogman(c);
  const shadows=new T.Group();root.add(shadows);
  function shadow(x,z,w,d,opacity){
  const m=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshBasicMaterial({map:GX.tex('blob'),transparent:true,opacity,depthWrite:false}));
  m.rotation.x=-M.PI*.5;m.position.set(x,-.004,z);m.renderOrder=1;shadows.add(m)}
  shadow(0,.04,1.18,.72,.95);
  for(const s of [-1,1]){shadow(s*.15,.1,.34,.61,1);shadow(s*.15,.1,.28,.52,.98)}
- // Stage a relaxed portrait on the original two-bone rig, identical for each pair.
+ // Plant the feet evenly and pose the arms for the chosen loadout.
  const joints=c.joints;
  for(let i of [-1,1]){
   const side=i>0?'L':'R',hip=joints['hip'+side],foot=joints['ft'+side];
@@ -80,9 +80,9 @@ function model(worn,plus){
  const shift=-floor-.006;
  for(const o of root.children)if(o!==shadows)o.position.y+=shift;
  root.visible=false;
- return {c,root,worn,plus};
+ return {c,root,worn};
 }
-function get(i){return models[i]||(models[i]=model(i>=2,!!(i%2)))}
+function get(i){return models[i]||(models[i]=model(i===1))}
 function draw(i,w,h,opts={}){
  const {angle=-.10,pitch=.1,zoom=1,look=.699,x=0}=opts;
  const m=get(i);models.forEach(f=>{if(f)f.root.visible=f===m});

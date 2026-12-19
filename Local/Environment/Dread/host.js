@@ -2,9 +2,8 @@
 // authority, attachment transforms and render visibility outside this draw.
 const DreadStage=(()=>{
   const T=THREE,{min,max,sin,cos,hypot,abs,exp}=Math;
-  const key='sunder.local.monsters.v1',living=new Map(),cache=new Map(),blocked=new WeakSet();
+  const living=new Map(),cache=new Map(),blocked=new WeakSet();
   const flags={enabled:true,errors:0,seen:0,contacts:0,active:0,triangles:0};
-  try{flags.enabled=localStorage.getItem(key)!=='off'}catch{}
   const names=['pelvis','neck','headTop','hipL','hipR','knL','knR','ftL','ftR','toL','toR','shL','shR','elL','elR','haL','haR'];
   const table=new Map([['ogre','ogre'],['abomination','abomination'],['abom','abomination'],['skeleton','skeleton'],
     ['skeleton_archer','skeleton'],['skeleton_warrior','skeleton'],['skel','skeleton'],['zombie','zombie'],
@@ -30,20 +29,23 @@ const DreadStage=(()=>{
     }
     return boss||c.boss===true||look?.boss===true?'boss':null
   }
+  // Studio and Dread must agree on who dresses this rig before either draws.
+  function owner(c,look){
+    if(!flags.enabled||!G.player||!c?.pos||c.fow||c.hiddenFx||c.charred||c.frozen>0||
+      c.missing?.size||c.missingS?.size||blocked.has(c)||!c.segs?.torso?.parent||!c.segs.torso.visible)return null;
+    const kind=classify(c,look);
+    return kind&&copyPose(c)?kind:null
+  }
+  function owns(c,look){return !!owner(c,look)}
   function dispose(o){
     if(!o)return;
+    o.c.syncDreadGear?.(false);
     if(o.mesh.parent)o.mesh.parent.remove(o.mesh);
     o.geo.dispose();o.mat.dispose();living.delete(o.c)
   }
   function reset(){
     for(const o of living.values())dispose(o);
     cache.clear();dust.reset();flags.active=flags.triangles=0
-  }
-  function enable(on){
-    flags.enabled=!!on;if(!on)reset();
-    try{localStorage.setItem(key,on?'on':'off')}catch{}
-    const field=document.getElementById('local-monsters');
-    if(field)field.checked=!!on
   }
   function status(){return {...flags,models:DreadForge.kinds.concat(['captain']),cached:cache.size}}
   function issue(c,error){
@@ -80,48 +82,22 @@ const DreadStage=(()=>{
       offset:((c.id||0)*.637)%9||.73,visitors:0,hit:0,wind:0,attack:0,posed:false};
     scene.add(mesh);living.set(c,o);flags.seen++;return o
   }
-  // Never mask attached weapons or effects. Layer masks on individual meshes
-  // do not suppress children as group visibility would.
-  const masks=[],active=[];
-  function mask(c){
-    const mark=masks.length;
-    const visit=node=>{
-      if(!node||!node.visible||node===c.weaponObj||node===c.offObj||node===c.weaponObj?.root||
-        node===c.offObj?.root||node===c.weaponObj?.mesh||node===c.offObj?.mesh)return;
-      if(node.isMesh&&node.layers?.mask){
-        masks.push(node,node.layers.mask);node.layers.mask=0
-      }
-      if(node.children)for(const child of node.children)visit(child)
-    };
-    const parts=c.segs;
-    if(parts)for(const key in parts){
-      const seg=parts[key];
-      if(!seg?.parent||!seg.visible)continue;
-      let p=seg.parent;while(p&&p!==scene&&p.visible)p=p.parent;
-      if(p===scene)visit(seg)
-    }
-    if(masks.length!==mark&&c.cape?.mesh)visit(c.cape.mesh);
-    return masks.length!==mark
-  }
-  function restore(start=0){
-    while(masks.length>start){
-      const value=masks.pop(),node=masks.pop();node.layers.mask=value
-    }
-  }
-  function copyPose(o){
-    const c=o.c;
+  const active=[];
+  function copyPose(c,J){
     const j=c.drawJ?.pelvis?c.drawJ:c._js?.pelvis?c._js:c.joints;
     if(!j?.pelvis||!j.neck)return false;
     for(const k of names){
       const p=j[k];
-      if(!p&&(k==='headTop'||k==='toL'||k==='toR')){o.J[k]=null;continue}
+      if(!p&&(k==='headTop'||k==='toL'||k==='toR')){if(J)J[k]=null;continue}
       if(!p||!Number.isFinite(p.x+p.y+p.z))return false;
-      const q=o.J[k]||(o.J[k]=[0,0,0]);q[0]=p.x;q[1]=p.y;q[2]=p.z
+      if(!J)continue;
+      const q=J[k]||(J[k]=[0,0,0]);q[0]=p.x;q[1]=p.y;q[2]=p.z
     }
-    const a=o.J.pelvis,b=o.J.neck;
-    const len=hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
-    return len>.15&&len<3.1&&hypot(a[0]-c.pos.x,a[2]-c.pos.z)<6.5
-  }  // Short-lived ground particles are pooled and only follow observed contacts.
+    const a=j.pelvis,b=j.neck;
+    const len=hypot(a.x-b.x,a.y-b.y,a.z-b.z);
+    return len>.15&&len<3.1&&hypot(a.x-c.pos.x,a.z-c.pos.z)<6.5
+  }
+  // Short-lived ground particles are pooled and only follow observed contacts.
   // Animation impact does not imply a hit, so there is no swing-based damage cue.
   const dust=(()=>{
     const N=192,points=[],vel=[],v=new T.Vector3();
@@ -173,7 +149,7 @@ const DreadStage=(()=>{
   })();
   function update(o,entry,t,distance){
     const {c,m,J}=o;
-    if(!copyPose(o))return false;
+    copyPose(c,J);
     const dt=o.last===null||t<o.last?0:min(.19,t-o.last);
     o.last=t;
     // Replicated health is a percentage on the network entry.
@@ -210,49 +186,54 @@ const DreadStage=(()=>{
     DreadRig.pose(m,J,t,{damage:min(1,max(0,1-health/o.top)),wind:o.wind,attack:o.attack,hit:o.hit,
       dead:rest,offset:o.offset,grip:c.armed&&c.weaponObj,move:min(1,speed*.32)});
     for(const k of ['position','normal','color'])o.geo.attributes[k].needsUpdate=true;
-    o.posed=true;return true
+    o.posed=true
   }
+  const lens=new T.Frustum(),matrix=new T.Matrix4(),bounds=new T.Sphere(new T.Vector3(),4);
   let serial=0,now=-1,builds=0;
   function begin(){
     const time=G.time;
     if(!Number.isFinite(time))return;
     if(time!==now){if(time<now)reset();now=time;builds=0}
     serial++;flags.active=flags.triangles=0;
+    camera.updateMatrixWorld();
+    lens.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     for(const e of Net.chars.values()){
       const c=e?.c;
-      if(!c||!c.pos||e.asleep||c.fow||c.hiddenFx||c.charred||c.frozen>0||c.missing?.size||c.missingS?.size||blocked.has(c))continue;
-      const kind=classify(c,e.look);
+      const kind=!e.asleep&&owner(c,e.look);
       if(!kind)continue;
-      const d=hypot(c.pos.x-G.camTarget.x,c.pos.z-G.camTarget.z);
-      if(!(d<46))continue;
-      const style=variant(c,e.look);
       let o=living.get(c);
-      const fine=d<(o?.m.fine?19:16);
-      const start=masks.length;
+      bounds.center.copy(c.drawJ?.pelvis||c._js?.pelvis||c.joints.pelvis);
+      if(!lens.intersectsSphere(bounds)){
+        if(o){o.visitors=serial;c.syncDreadGear?.(false)}
+        continue
+      }
+      const d=hypot(c.pos.x-G.camTarget.x,c.pos.z-G.camTarget.z);
+      const style=variant(c,e.look);
+      let fine=d<(o?.m.fine?19:16);
       try{
-        if(!mask(c))continue;
+        // A new actor always gets a complete model on this draw. Spread
+        // additional detail upgrades across frames in a crowded encounter.
+        if(fine&&builds>=1&&!cache.has(kind+'1'+style)&&cache.has(kind+'0'+style))fine=false;
         if(!o||o.m.kind!==kind||fine!==o.m.fine||style!==o.style){
-          if(!cache.has(kind+(fine?'1':'0')+style)&&builds>=1&&Net.connected){
-            if(!o){restore(start);continue}
-          }else{
-            if(o)dispose(o);
-            o=make(c,kind,fine,style);builds++
-          }
+          if(o)dispose(o);
+          if(!cache.has(kind+(fine?'1':'0')+style))builds++;
+          o=make(c,kind,fine,style)
         }
         const due=!o.posed||o.last>time||time-o.last>=(o.m.fine?.000001:d>31?.063:.032);
-        if(due&&!update(o,e,time,d)){restore(start);dispose(o);continue}
+        if(due)update(o,e,time,d);
+        c.syncDreadGear?.(true);
         o.visitors=serial;o.mesh.visible=true;active.push(o);
         flags.active++;flags.triangles+=o.m.index.length/3
       }catch(error){
-        restore(start);dispose(o);issue(c,error)
+        dispose(o);issue(c,error)
       }
     }
     for(const o of living.values())if(o.visitors!==serial)dispose(o);
     dust.update(time)
   }
   function finish(){
-    restore();for(const o of active)o.mesh.visible=false;active.length=0;dust.hide()
+    for(const o of active)o.mesh.visible=false;active.length=0;dust.hide()
   }
-  return {begin,finish,enable,reset,status,classify,flags,issue};
+  return {begin,finish,owns,reset,status,flags,issue};
 })();
 

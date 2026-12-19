@@ -5,7 +5,6 @@ const Gateworks=(()=>{
   const T=THREE, places=new Map(), {cos,sin,PI}=Math, turn=2*PI;
   const iron=0x342b2a, shade=0x292124, brass=0xe2a956;
   const lit={value:0};
-  let active=false;
 
   // Bake local-space faces. Alternating hand-cut ashlar, painted timber,
   // laid shingles and ironwork share the game's grain, shadow and snow shader.
@@ -317,16 +316,10 @@ const Gateworks=(()=>{
   // One draw covers all four arcs. Each strip still responds separately to
   // the native cutaway of the corresponding 27-log batch.
   function curtain(e,p,style){
-    const rock=['c','ws','ne','nw'].includes(p.id), R=p.half;
+    const rock=Town.stoneWalls(p), R=p.half, H=p.id==='town'?2.6:3.2;
     const {face,rand,finish,section}=mason(94581),{wood,trim,stone,metal}=style;
-    const locals=Far.tagged.filter(o=>o.parent && Math.abs(o.userData.farC[0]-p.cx)<R+2 &&
-      Math.abs(o.userData.farC[1]-p.cz)<R+2);
-    const map=new Map(locals.map(o=>[o.material,o]));
-    const faders=Town.faders.filter(f=>f.mats.length===2&&f.mats.every(m=>map.has(m)));
-    const expected=p.arcs.reduce((n,[a,b])=>n+Math.ceil(Math.round((b-a)*R/.36)/27),0);
-    if(faders.length!==expected||expected>16)return;
-    const H=p.id==='town'?2.6:3.2;
-    if(rock)for(const o of locals)e.logs.push([o,o.layers.mask]);
+    const faders=Town.faders.filter(f=>f.arc?.place===p);
+    if(!faders.length||faders.length>16)return;
     let cursor=0;
     const point=(a,y,d)=>[(R+d)*cos(a),y,(R+d)*sin(a)];
     function band(a,b,y,h,d,col,k=1,cap=true,ends=false){
@@ -336,38 +329,34 @@ const Gateworks=(()=>{
       if(cap)face(s,q,r,t,col,k);
       if(ends){face(u,m,q,s,col,k*.65);face(n,v,t,r,col,k*.65)}
     }
-    for(const [a,b] of p.arcs){
-      const count=Math.round((b-a)*R/.36),da=(b-a)/count;
-      for(let i=0;i<count;i+=27){
-        section(++cursor);
-        const size=Math.min(count-i,27);
-        const n=Math.ceil(size/3),seg=size*da/n;
-        for(let j=0;j<n;j++){
-          const start=a+i*da+seg*j, end=start+seg;
-          if(rock){
-            band(start,end,-.02,H-.22,.211,stone,.39);
-            for(let l=0;l<7;l++){
-              // Offset alternate courses. Vary stone weight by block.
-              const y=l*(H-.23)/7;
-              const middle=start+seg*(l%2?.318:.682);
-              for(const [x,z] of [[start,middle],[middle,end]]){
-                band(x+.0005,z-.0005,y,(H-.23)/7-.018,.227,stone,.60+rand()*.31,false);
-              }
+    for(const {arc} of faders){
+      section(++cursor);
+      const n=Math.ceil(arc.count/3),seg=arc.span/n;
+      for(let j=0;j<n;j++){
+        const start=arc.start+seg*j, end=start+seg;
+        if(rock){
+          band(start,end,-.02,H-.22,.211,stone,.39);
+          for(let l=0;l<7;l++){
+            // Offset alternate courses. Vary stone weight by block.
+            const y=l*(H-.23)/7;
+            const middle=start+seg*(l%2?.318:.682);
+            for(const [x,z] of [[start,middle],[middle,end]]){
+              band(x+.0005,z-.0005,y,(H-.23)/7-.018,.227,stone,.60+rand()*.31,false);
             }
-            band(start,end,.02,.232,.256,stone,.69);
-            band(start,end,H-.37,.175,.315,stone,.98);
-            band(start,end,H-.192,.064,.322,trim,.73);
-            const l=start+seg*.21,r=end-seg*.21;
-            band(l,r,H-.13,.473,.249,stone,.77+rand()*.17,true,true);
-            band(l-.001,r+.001,H+.323,.098,.28,p.id==='ne'?metal:trim,.84,true,true);
-          }else{
-            band(start,end,.39,.139,.215,wood,.83);
-            band(start,end,H-.55,.206,.225,wood,1.18);
-            if(j%3===0){
-              const z=start+seg*.5;
-              band(z-.007,z+.007,.014,H-.16,.259,wood,.83,true,true);
-              band(z-.0075,z+.0075,H-.624,.31,.276,metal,.61,true,true);
-            }
+          }
+          band(start,end,.02,.232,.256,stone,.69);
+          band(start,end,H-.37,.175,.315,stone,.98);
+          band(start,end,H-.192,.064,.322,trim,.73);
+          const l=start+seg*.21,r=end-seg*.21;
+          band(l,r,H-.13,.473,.249,stone,.77+rand()*.17,true,true);
+          band(l-.001,r+.001,H+.323,.098,.28,p.id==='ne'?metal:trim,.84,true,true);
+        }else{
+          band(start,end,.39,.139,.215,wood,.83);
+          band(start,end,H-.55,.206,.225,wood,1.18);
+          if(j%3===0){
+            const z=start+seg*.5;
+            band(z-.007,z+.007,.014,H-.16,.259,wood,.83,true,true);
+            band(z-.0075,z+.0075,H-.624,.31,.276,metal,.61,true,true);
           }
         }
       }
@@ -419,58 +408,16 @@ const Gateworks=(()=>{
     return m;
   }
 
-  // The engine folds a gate's single lintel into a mesh of unrelated props.
-  // Identify all three corners of each of its triangles. Reindex a private
-  // copy so the old bar cannot cover the avatar as the new arch fades.
-  function lintels(entry,o,p,H) {
-    const geo=o.geometry;
-    if(!geo || !o.material?.isMeshStandardMaterial || o.isInstancedMesh)return;
-    const y=H-(p.id==='town'?1.1:1.3), w=p.half;
-    const near=(a,b)=>Math.abs(a-b)<.002;
-    const dx=Math.abs(o.position.x-p.cx), dz=Math.abs(o.position.z-p.cz);
-    if(geo.parameters?.width===5.4 && near(o.position.y,y) && near(Math.max(dx,dz),w)&&Math.min(dx,dz)<.002){
-      entry.originals.push([o,o.visible]);return;
-    }
-    if(geo.index|| !o.material.vertexColors || !geo.boundingBox || o.position.lengthSq()!==0)return;
-    const {min,max}=geo.boundingBox;
-    if(min.x>p.cx+w+1||max.x<p.cx-w-1||min.z>p.cz+w+1||max.z<p.cz-w-1||min.y>y-.169||max.y<y+.169)return;
-    const pos=geo.attributes.position;
-    function corner(i){
-      if(!near(Math.abs(pos.getY(i)-y),.175))return false;
-      const u=Math.abs(pos.getX(i)-p.cx), v=Math.abs(pos.getZ(i)-p.cz);
-      return near(Math.min(u,v),2.7)&&near(Math.abs(Math.max(u,v)-w),.2);
-    }
-    const ids=[];
-    for(let i=0;i<pos.count;i+=3)if(!corner(i)||!corner(i+1)||!corner(i+2))ids.push(i,i+1,i+2);
-    if(ids.length===pos.count)return;
-    if(!ids.length){entry.originals.push([o,o.visible]);return}
-    const copy=geo.clone();
-    copy.setIndex(ids);
-    entry.replaced.push({o,geo,copy});
-  }
-  function display(e,on){
-    e.group.visible=on;
-    for(const [log,mask] of e.logs)log.layers.mask=on?0:mask;
-    for(const [node,shown] of e.originals)node.visible=!on&&shown;
-    for(const {o,geo,copy} of e.replaced)o.geometry=on?copy:geo;
-  }
-
-  function town(place,roots,style){
+  function town(place,style){
     if(!style||places.has(place))return;
     const towers=place.boxes.filter(b=>b.kind==='tower');
     if(towers.length!==8)return;
     const faders=towers.map(b=>Town.faders.find(f=>f.box===b));
     if(faders.some(f=>!f))return;
-    const materials=new Set(faders.flatMap(f=>f.mats));
     const H=towers[0].h;
     const group=new T.Group(), top=tower(style,H), arch=crossing(style,H);
     group.name='Gateworks';group.position.set(place.cx,0,place.cz);
-    const e={group,originals:[],logs:[],replaced:[],parts:[],top,arch};
-    // Merged tower posts are in world coordinates, even for a remote fort.
-    for(const o of [...scene.children,...Park.children]){
-      if(materials.has(o.material))e.originals.push([o,o.visible]);
-      else if(o.isMesh)lintels(e,o,place,H);
-    }
+    const e={group,parts:[],top,arch};
     const add=(name,geo,x,z,angle,controller)=>{
       const alpha={value:1};
       const mesh=new T.Mesh(geo,paint(alpha));
@@ -493,19 +440,14 @@ const Gateworks=(()=>{
     }
     curtain(e,place,style);
     places.set(place,e);
-    display(e,active);scene.add(group);
+    scene.add(group);
   }
   function remove(place){
     const e=places.get(place);
     if(!e)return;
-    display(e,false);scene.remove(e.group);
+    scene.remove(e.group);
     for(const m of e.group.children)m.material.dispose();
-    for(const r of e.replaced)r.copy.dispose();
     e.wall?.dispose();e.top.dispose();e.arch.dispose();places.delete(place);
-  }
-  function enable(on){
-    active=!!on;
-    for(const e of places.values())display(e,active);
   }
   // Clip the sight line against the raised portion of each structure. The
   // extra height of a spire is outside the original tower's fade volume.
@@ -519,7 +461,6 @@ const Gateworks=(()=>{
     return Math.max(0,x-rx,z-rz,(b.y0-h-.36)/dy)<Math.min(1,x+rx,z+rz,(b.y1-h+.48)/dy);
   }
   function update(){
-    if(!active)return;
     const p=me()?.pos;
     const night=G.night||0;
     lit.value=(.023+.89*night+.16*(Weather.rain||0))*(.978+.022*sin(G.time*6.71));
@@ -532,6 +473,6 @@ const Gateworks=(()=>{
       }
     }
   }
-  return {town,remove,enable,update};
+  return {town,remove,update};
 })();
 

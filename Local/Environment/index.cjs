@@ -4,7 +4,7 @@ const path = require('node:path');
 function build(survey=null) {
   const body = ['paving', 'masonry', 'houses', 'current',
     'Settlements/styles','Settlements/craft','Settlements/landmarks',
-    'Settlements/gates','Settlements/inlay','Settlements/outposts',
+    'Settlements/gates','Settlements/inlay',
     'Trails/finish','Trails/props','Trails/spans','Trails/banks','Trails/piers','Trails/roads',
     'Sea/swell','Sea/hulls','Sea/canvas','Sea/coast','Sea/reef','Sea/crew','Sea/motion','Sea/spray',
     'Keep/towers','Keep/palings','Keep/joinery','Keep/furnish','Keep/collapse','Keep/scars','Keep/strongholds',

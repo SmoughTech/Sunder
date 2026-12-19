@@ -4,8 +4,7 @@ const Shipwright=(()=>{
   const {PI,sin,cos,min,max,abs}=Math;
   const oak=0x925731,cedar=0x6f3c23,walnut=0x4b2a1f,pitch=0x2d211f,iron=0x343338,
     brass=0xb67932,gilt=0xe0b359,rope=0xa17c4c,ropeD=0x4b3729,bone=0xebd396;
-  const yard=new Map(),live=new Map(),night={get value(){return .055+(G.night||0)*(.976+.042*sin(G.time*9)+.021*cos(G.time*19))}};
-  let enabled=false;
+  const yard=new Map(),live=new WeakMap(),night={get value(){return .055+(G.night||0)*(.976+.042*sin(G.time*9)+.021*cos(G.time*19))}};
   const craft=()=>Craft.start({id:'mariner'},night);
   const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
   function line(m,a,b,w,c,sag=0,n=1){
@@ -404,75 +403,29 @@ const Shipwright=(()=>{
   }
 
 
-  // Every boat of a class shares geometry and materials. Warm one class
-  // per idle callback during startup. A spawn can still build it on demand.
-  const classes=['rowboat','sailboat','galleon'];
-  let pending=null;
+  // Build a shared template only when a boat of this class is needed.
   function build(sp){
     if(!yard.has(sp))yard.set(sp,sp==='rowboat'?dinghy():ship(sp));
     return yard.get(sp);
   }
-  function prewarm(){
-    if(!enabled||pending!==null||typeof requestIdleCallback!=='function'||yard.size===classes.length)return;
-    pending=requestIdleCallback(()=>{
-      pending=null;
-      if(!enabled)return;
-      const sp=classes.find(key=>!yard.has(key));
-      if(sp)build(sp);
-      prewarm();
-    });
-  }
   function mount(b){
     const P=b.boatParts,g=b.root,template=build(b.sp);
-    const hidden=[],added=[];
-    function hide(o){if(o.visible){o.visible=false;hidden.push(o)}}
-    function attach(parent,part){
-      const obj=part.clone();
-      parent.add(obj);added.push(obj);return obj;
-    }
-    for(const o of g.children){
-      if(o.userData.mask||o===P.upper)continue;
-      if(o.isMesh&&!o.userData.localCanvas)hide(o);
-      else if(P.upper&&o.isGroup&&o.position.y===0&&o.position.z===SH.SHIPS[b.sp].sideZ)hide(o);
-    }
-    const rec={hidden,added};
+    const rec={};
     if(P.oars){
-      P.oars.forEach((o,i)=>{o.children.forEach(hide);attach(o,template.oars[i])});
+      P.oars.forEach((o,i)=>o.add(template.oars[i].clone()));
     }else{
-      // Keep the interactive deck furniture, original hold, masts, spars,
-      // cloth and flag groups. Only the primitive rail/hull kit is retired.
-      hide(P.wheel);
-      for(const o of P.upper.children){
-        if(!o.isMesh||o.userData.flagF||o.userData.localCanvas||o.material===P.sailMat)continue;
-        if(o.geometry.type==='BoxGeometry'||o.geometry.type==='SphereGeometry')hide(o);
-      }
-      attach(P.upper,template.upper);
-      rec.helm=attach(P.upper,template.steering);
-      rec.rudder=attach(g,template.blade);
+      P.upper.add(template.upper.clone());
+      P.wheel=rec.helm=template.steering.clone();
+      P.upper.add(rec.helm);
+      rec.rudder=template.blade.clone();
+      g.add(rec.rudder);
     }
-    attach(g,template.lower);live.set(b,rec);return rec;
-  }
-  function remove(b){
-    const r=live.get(b);if(!r)return;
-    for(const o of r.hidden)o.visible=true;
-    for(const o of r.added)o.parent?.remove(o);
-    live.delete(b);
-  }
-  const dispose=Beast.prototype.dispose;
-  Beast.prototype.dispose=function(){
-    if(this.boatParts)remove(this);
-    return dispose.apply(this,arguments);
-  };
-  function enable(on){
-    enabled=on;
-    if(on){prewarm();return}
-    if(pending!==null&&typeof cancelIdleCallback==='function'){
-      cancelIdleCallback(pending);pending=null;
-    }
-    for(const b of live.keys())remove(b);
+    g.add(template.lower.clone());
+    live.set(b,rec);
+    return rec;
   }
   function update(b){
-    if(!enabled||!b.boatParts||!b.scene||b.gone)return;
+    if(!b.boatParts||b.scene!==scene||b.gone)return;
     const rec=live.get(b)||mount(b);
     if(rec.helm){
       const turn=b.wheelA||0;
@@ -480,6 +433,6 @@ const Shipwright=(()=>{
       rec.rudder.rotation.y=max(-.48,min(.48,-turn*.25));
     }
   }
-  return {enable,update};
+  return {update};
 })();
 

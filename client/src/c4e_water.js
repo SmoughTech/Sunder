@@ -4,7 +4,15 @@
    bottom, foam along the shore and on the crests of the big swells. Ships, swimmers and floating things ride the same waves (SH.waveH). */
 const Sea = {
   mesh: null, tex: null, step: 1.6, on: true,
-  build() { try { this.build0(); } catch (e) { console.warn('water: falling back to simple', e); this.mesh = null; this.on = false; if (World.water) World.water.visible = true; } },
+  build() {
+    try { this.build0(); }
+    catch (e) {
+      console.warn('Water shader unavailable', e);
+      this.on = false;
+      if (this.mesh) this.mesh.visible = false;
+      World.basicWater().visible = true;
+    }
+  },
   build0() {
     const E = 534, X0 = SH.XMIN - 34, W = Math.ceil((E - X0) / 2), H = Math.ceil((E + SH.ZMAX + 34) / 2), data = new Uint8Array(W * H * 4);
     for (let j = 0; j < H; j++) { const z = -E + j * 2 + 1; for (let i = 0; i < W; i++) { const x = X0 + i * 2 + 1, d = SH.waterDepth(x, z), k = (j * W + i) * 4; data[k] = Math.max(0, Math.min(255, Math.round(d / 12.75 * 255))); data[k + 1] = Math.round(SH.waveSwell(x, z, d) / 1.25 * 255); data[k + 2] = 0; data[k + 3] = 255; } }
@@ -68,9 +76,16 @@ const Sea = {
     const N = 150, geo = new THREE.PlaneGeometry(N * this.step, N * this.step, N, N); geo.rotateX(-Math.PI / 2);
     if (this.mesh) { scene.remove(this.mesh); this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
     this.mesh = new THREE.Mesh(geo, m); this.mesh.position.y = SH.WL; this.mesh.renderOrder = 2; this.mesh.frustumCulled = false; scene.add(this.mesh);
-    this.apply();
+    this.seed = World.seed;
   },
-  apply() { this.on = (Settings.d.water || 'full') === 'full'; if (this.mesh) this.mesh.visible = this.on; if (World.water) World.water.visible = !this.on; },
+  apply() {
+    this.on = (Settings.d.water || 'full') === 'full';
+    if (World.seed == null) return;
+    if (this.on && (!this.mesh || this.seed !== World.seed)) this.build();
+    if (this.mesh) this.mesh.visible = this.on;
+    if (!this.on) World.basicWater();
+    if (World.water) World.water.visible = !this.on;
+  },
   t() { return serverNow(); },
   /* the height of the water at a point right now (0 with simple water) */
   h(x, z) { return this.on ? SH.waveH(x, z, this.t()) : 0; },

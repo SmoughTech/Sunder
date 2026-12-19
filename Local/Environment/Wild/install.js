@@ -1,96 +1,96 @@
-// Keep all simulation and targeting on the original Beast. The local pose
-// renders as one additional group, leaving the native scene root intact.
+// The simulation owns the scene root, collision joints and mount sockets.
+// Attach a single visual rig when an animal first comes into view.
 const Wildlife=(()=>{
   const T=THREE,V=T.Vector3;
   const species={horse:WildHorse,elk:WildHerd,deer:WildHerd,goat:WildHerd,boar:WildHerd,
     wolf:WildCanids,snow_wolf:WildCanids,ash_hound:WildCanids,fox:WildCanids,
     rabbit:WildFarm,chicken:WildFarm,bear:WildProwl,lion:WildProwl,lurker:WildProwl};
-  const live=new Map(),reserved=new WeakSet(),failed=new Set();
-  let enabled=false,errors=0,buildTime=-1;
-  function release(b){
-    const o=live.get(b);
-    if(!o)return;
-    live.delete(b);
-    for(const node of o.hidden)node.visible=true;
-    if(b.D.bird&&b.legs)for(const L of b.legs)L.up.visible=!b.sleeping;
+  const live=new Map(),pending=new Set(),carcasses=new Map(),failed=new Set();
+  const lens=new T.Frustum(),matrix=new T.Matrix4(),bounds=new T.Sphere(new V(),3);
+  let errors=0;
+  function discard(o){
     o.model.root.parent?.remove(o.model.root);
     if(o.legs){o.legs.mesh.parent?.remove(o.legs.mesh);o.legs.dispose()}
     o.model.dispose();
   }
-  function mount(b){
-    const model=species[b.sp].make(b),hidden=[];
-    const state={model,frame:WildStride.create(b),hidden};
-    live.set(b,state);
+  function release(b){
+    pending.delete(b);
+    const o=live.get(b);
+    if(!o)return;
+    live.delete(b);
+    discard(o);
+  }
+  function make(b){
+    const model=species[b.sp].make(b);
+    const state={model,frame:WildStride.create(b)};
     if(!b.D.bird){
       state.legs=WildLegs.make(b,model);
       model.root.add(state.legs.mesh);
     }
-    for(const node of b.root.children){
-      if(node===b.gearG&&b.sp!=='horse')continue;
-      if(node.visible){hidden.push(node);node.visible=false}
-    }
-    b.root.add(model.root);
     return state;
+  }
+  function applyPose(b,state,dt){
+    WildStride.update(b,state.frame,dt);
+    state.model.update(state.frame,dt);
+    state.legs?.update(state.frame);
+  }
+  function dressCarcass(b){
+    if(!species[b.sp])return;
+    let state=carcasses.get(b.sp);
+    if(!state){
+      state=make(b);
+      state.frame.near=true;
+      applyPose(b,state,0);
+      carcasses.set(b.sp,state)
+    }
+    b.root.add(state.model.root.clone());
   }
   function rider(b){
     if(G.player?.mountC===b)return G.player;
     return b.rider&&Net.chars.get(b.rider)?.c||null;
   }
   function pose(b,dt){
-    if(!enabled||!species[b.sp]||b.scene!==scene||reserved.has(b)||b.gone||failed.has(b.sp))return;
     const p=G.camTarget,x=b.pos.x-p.x,z=b.pos.z-p.z,d2=x*x+z*z;
     let state=live.get(b);
-    if(b.root.parent!==scene||b.fow||d2>(state?52*52:45*45)){
-      if(state)release(b);return
-    }
     try{
-      // When entering a herd in play, upgrade one animal per frame. The
-      // others keep animating normally until their detailed rig is ready.
       if(!state){
-        if(Net.connected&&G.player?.mountC!==b){
-          if(buildTime===G.time)return;
-          buildTime=G.time
-        }
-        state=mount(b)
+        state=make(b);
+        b.root.add(state.model.root);
+        live.set(b,state);
       }
       const f=state.frame,t=G.time;
       f.rider=b.sp==='horse'?rider(b):null;
       f.near=!!f.rider||d2<(f.near?20*20:17*17);
       if(!f.near&&t>=f.time&&t-f.time<(d2>900?.062:.031)&&dt>0)return;
       const h=t>f.time&&f.time>=0?Math.min(.09,t-f.time):Math.min(.09,dt||0);
-      WildStride.update(b,f,h);
-      state.model.update(f,h);
-      state.legs?.update(f);
-      if(b.D.bird)for(const L of b.legs)L.up.visible=false;
+      applyPose(b,state,h);
       if(b.gearG&&b.sp!=='horse'){
         b.gearG.position.copy(f.body);b.gearG.quaternion.copy(f.rotation);
       }
       if(f.near&&b.alive&&!b.sleeping)WildSigns.step(b,f,h);
     }catch(err){
       errors++;failed.add(b.sp);release(b);
-      console.error('Local animal fallback',b.sp,err?.stack||err)
+      if(errors<4)console.error('Animal rendering failed',b.sp,err?.stack||err)
     }
   }
   const old=Beast.prototype.pose,dispose=Beast.prototype.dispose,gear=Beast.prototype.setGear;
   Beast.prototype.pose=function(dt){
-    const first=!this._head;
     const result=old.apply(this,arguments);
-    if(!first)pose(this,dt);
+    if(!this.rigOnly&&species[this.sp]&&this.scene===scene&&!this.gone&&!this.fow&&this.root.parent===scene){
+      if(live.has(this)||G.player?.mountC===this)pose(this,dt);
+      else pending.add(this)
+    }
     return result
   };
   Beast.prototype.dispose=function(){release(this);return dispose.apply(this,arguments)};
   Beast.prototype.setGear=function(pg){
-    if(this.sp==='horse'&&(pg?pg.join(','):'')!==(this.gearSig||''))release(this);
+    if(this.sp==='horse'&&!this.rigOnly&&(pg?pg.join(','):'')!==(this.gearSig||'')){
+      release(this);
+      pending.add(this);
+    }
     return gear.apply(this,arguments)
   };
-  // A centaur's horse is an internal, headless rig with a separate wardrobe.
-  const centaur=Character.prototype.makeHorse;
-  Character.prototype.makeHorse=function(){
-    const ret=centaur.apply(this,arguments);
-    if(this.horse)reserved.add(this.horse);
-    return ret
-  };
-  function frame(b){return enabled&&live.get(b)?.frame||null}
+  function frame(b){return live.get(b)?.frame||null}
   const seat=Character.prototype.ridePose;
   const forward=new V(),right=new V(),up=new V();
   Character.prototype.ridePose=function(){
@@ -123,24 +123,29 @@ const Wildlife=(()=>{
   };
   function reset(){
     for(const b of live.keys())release(b);
-    failed.clear();buildTime=-1;WildSigns.reset();
-  }
-  function enable(on){
-    if(enabled===on)return;
-    enabled=on;
-    if(!on)reset()
+    for(const state of carcasses.values())discard(state);
+    pending.clear();carcasses.clear();failed.clear();WildSigns.reset();
   }
   function update(){
-    if(!enabled)return;
-    for(const [b,r]of live){
-      if(b.gone||b.root.parent!==scene||b.fow){release(b);continue}
-      if(r.frame.time<0)pose(b,0)
+    for(const b of live.keys()){
+      if(b.gone||b.root.parent!==scene||b.fow)release(b);
+    }
+    if(pending.size){
+      camera.updateMatrixWorld();
+      lens.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+      for(const b of pending){
+        if(b.gone||b.fow||b.root.parent!==scene||live.has(b)){pending.delete(b);continue}
+        bounds.center.copy(b.root.position);bounds.center.y+=1;
+        if(G.player?.mountC!==b&&!lens.intersectsSphere(bounds))continue;
+        pending.delete(b);
+        pose(b,0)
+      }
     }
     WildSigns.update();
   }
   function status(){
     let near=0;for(const r of live.values())if(r.frame.near)near++;
-    return {enabled,types:Object.keys(species).length,active:live.size,near,errors,failed:[...failed],effects:{...WildSigns.counts}}
+    return {enabled:true,types:Object.keys(species).length,active:live.size,near,errors,failed:[...failed],effects:{...WildSigns.counts}}
   }
-  return {enable,reset,update,status,frame};
+  return {reset,update,status,frame,dressCarcass};
 })();

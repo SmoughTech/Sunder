@@ -1,61 +1,68 @@
-/* ================= THE LOADING SCREEN =================
-   When you join, everything that would otherwise stall the game the first time it is needed is done up front behind a
-   curtain: every building already standing in the world is drawn once (so its geometry is on the graphics card before you
-   walk into somebody's base), one of every kind of building and item is drawn (so their shaders are compiled), every
-   inventory icon is painted, the dungeon lights are added (adding a light later recompiles every shader), and the map and
-   the inventory doll are drawn once. */
+/* ================= FIRST PLAYABLE FRAME ================= */
 const Preload = {
-  ran: false, busy: false, el: null, jobs: [], i: 0, t0: 0,
+  ran: false, busy: false, el: null, t0: 0, entering: false, draws: 0,
   ui() {
     if (this.el) return this.el; const d = this.el = document.createElement('div');
-    d.style.cssText = 'position:fixed;inset:0;z-index:9000;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 40%,#2a2218 0%,#0e0c09 70%);color:#e9e2d0;font:14px/1.5 Georgia,serif;transition:opacity .45s';
-    d.innerHTML = '<div style="font:700 54px/1 Georgia,serif;letter-spacing:.32em;color:#f3d998;text-shadow:0 2px 18px rgba(217,178,95,.35);margin-left:.32em">SUNDER</div><style>@keyframes plspin{to{transform:rotate(360deg)}}</style><div style="margin-top:26px;width:30px;height:30px;border:3px solid rgba(217,178,95,.25);border-top-color:#f3d998;border-radius:50%;animation:plspin 1s linear infinite;will-change:transform"></div><div id="plTxt" style="margin-top:14px;opacity:.85;height:22px"></div><div style="margin-top:10px;width:380px;height:8px;border:1px solid rgba(217,178,95,.45);border-radius:4px;overflow:hidden;background:rgba(0,0,0,.5)"><div id="plBar" style="height:100%;width:0;background:linear-gradient(90deg,#8a6a2a,#f3d998)"></div></div><div style="margin-top:14px;font-size:12px;opacity:.55">Getting the world ready so it does not stutter while you play. The first launch after an update takes the longest.</div>';
+    d.style.cssText = 'position:fixed;inset:0;z-index:9000;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 40%,#2a2218 0%,#0e0c09 70%);color:#e9e2d0;font:14px/1.5 Georgia,serif;transition:opacity .16s';
+    d.innerHTML = '<div style="font:700 54px/1 Georgia,serif;letter-spacing:.32em;color:#f3d998;text-shadow:0 2px 18px rgba(217,178,95,.35);margin-left:.32em">SUNDER</div><style>@keyframes plspin{to{transform:rotate(360deg)}}</style><div style="margin-top:26px;width:30px;height:30px;border:3px solid rgba(217,178,95,.25);border-top-color:#f3d998;border-radius:50%;animation:plspin 1s linear infinite;will-change:transform"></div><div id="plTxt" style="margin-top:14px;opacity:.85;height:22px"></div><div style="margin-top:10px;width:min(380px,85vw);height:8px;border:1px solid rgba(217,178,95,.45);border-radius:4px;overflow:hidden;background:rgba(0,0,0,.5)"><div id="plBar" style="height:100%;width:0;background:linear-gradient(90deg,#8a6a2a,#f3d998)"></div></div>';
     document.body.appendChild(d); return d;
   },
-  /* the curtain goes up the moment the server lets you in, before the world is generated: that work stops the page for some seconds, and it should look like loading, not like a frozen game. The spinner is a CSS transform so it keeps turning while the page is busy. */
-  early(text) { const d = this.ui(); d.style.display = 'flex'; d.style.opacity = '1'; const tx = document.getElementById('plTxt'), bar = document.getElementById('plBar'); if (tx) tx.textContent = text + '…'; if (bar) bar.style.width = '0'; },
-  /* draw these objects once, wherever they are, so their buffers and shaders exist before they are first seen */
-  warm(list) {
-    const keep = []; for (const o of list) if (o) o.traverse(m => { keep.push(m, m.frustumCulled, m.visible); m.frustumCulled = false; m.visible = true; });
-    try { renderWorld(); } catch (e) { }
-    for (let k = 0; k < keep.length; k += 3) { keep[k].frustumCulled = keep[k + 1]; keep[k].visible = keep[k + 2]; }
+  show(text, progress) {
+    this.el.querySelector('#plTxt').textContent = text;
+    this.el.querySelector('#plBar').style.width = progress + '%';
   },
-  /* build throwaway models, draw them once in front of the camera, and take them away again */
-  once(make, ids) {
-    const g = new THREE.Group(); const c = typeof me === 'function' && me(); if (c) g.position.copy(c.pos); else g.position.copy(camera.position);
-    for (const id of ids) { try { const o = make(id); if (o && o.isObject3D) g.add(o); } catch (e) { } }
-    scene.add(g); this.warm([g]); scene.remove(g);
+  early() {
+    clearTimeout(this.fade); clearTimeout(this.timeout);
+    this.ran = false; this.entering = true; this.busy = true; this.draws = 0; this.t0 = performance.now();
+    const d = this.ui();
+    d.setAttribute('role', 'status');
+    d.style.display = 'flex'; d.style.opacity = '1';
+    this.show('Shaping the land', 15);
   },
   start() {
-    if (this.busy) return; const first = !this.ran; this.ran = true; this.busy = true; this.t0 = performance.now();
-    const d = this.ui(); d.style.display = 'flex'; d.style.opacity = '1'; const J = this.jobs = [], add = (label, fn) => J.push([label, fn]), chunk = (L, n, label, fn) => { for (let k = 0; k < L.length; k += n) add(label, () => fn(L.slice(k, k + n))); };
-    add('Lighting the deep places', () => { if (typeof Dungeons !== 'undefined' && !Dungeons.lights.length) for (let i = 0; i < 4; i++) { const l = new THREE.PointLight(0xffa850, 0, 16, 1.6); scene.add(l); Dungeons.lights.push(l); } });
-    if (first) add('Packing your bags', () => new Promise(r => { const quiet = SFX.play; let opened = false; let n = 0; const f = () => { if (end.done) return; if (++n < 12) return requestAnimationFrame(f); end(); }; const end = () => { if (end.done) return; end.done = true; try { pinPrograms(); } catch (e) { } try { if (opened) UI.toggleInv(false); } catch (e) { } SFX.play = quiet; r(); }; SFX.play = () => { }; let tries = 0; const open = () => { if (end.done) return; try { if (!G.invOpen && Net.you) { UI.toggleInv(true); opened = G.invOpen; } } catch (e) { return end(); } if (!opened) { if (++tries < 30) return void setTimeout(open, 150); return end(); } requestAnimationFrame(f); }; setTimeout(open, 0); setTimeout(end, 90000); }));
-    add('Raising walls and roofs', () => { const objs = [...Structs.map.values()].map(s => s.obj).filter(Boolean); for (let k = objs.length - 40; k > -40; k -= 40) J.splice(this.i + 1, 0, ['Raising walls and roofs', () => this.warm(objs.slice(Math.max(0, k), k + 40))]); });
-    /* one of every animal and monster, so the first wolf does not stall the game while its shader is compiled */
-    if (first && typeof BEAST_DEF !== 'undefined') chunk(Object.keys(BEAST_DEF).concat(typeof MONSTER_DEF !== 'undefined' ? Object.keys(MONSTER_DEF) : []), 5, 'Waking the wildlife', L => { const c = typeof me === 'function' && me(), at = c ? c.pos.clone() : new THREE.Vector3(), made = []; for (const sp of L) { try { made.push(MONSTER_DEF[sp] ? new Monster({ sp, pos: at }) : new Beast({ sp, seed: 7, pos: at })); } catch (e) { } } this.warm(made.map(b => b.root).filter(Boolean)); for (const b of made) { try { b.dispose(); } catch (e) { } } });
-    /* give the display layers a moment of real frames to put their own scenery, water and character models in place, then compile every material that now exists, seen or not */
-    /* the inventory draws your character in a second graphics context, where every one of its shaders has to be compiled again: open it once behind the curtain */
-    add('Letting the world settle', () => new Promise(r => setTimeout(r, 1500)));
-    add('Kindling every lamp', () => { try { renderer.compile(scene, camera); } catch (e) { } try { renderWorld(); } catch (e) { } });
-    add('Letting the world settle', () => new Promise(r => setTimeout(r, 600)));
-    /* what you will meet first comes first (the buildings around you, your own character and bags, animals, everything now in the scene); the catalogue of every building, item and icon comes last, because on a PC where shaders compile slowly the time limit may cut the list short */
-    if (first) {
-      chunk(Object.keys(SH.BUILDS), 10, 'Cutting timber and stone', L => { this.once(t => structModel(t), L); this.once(t => structModel(t, true, 0.5), L); });
-      chunk(Object.keys(ITEMS), 40, 'Laying out the armoury', L => this.once(id => buildItemModel(id), L));
-      chunk(Object.keys(ITEMS), 6, 'Painting the inventory', L => { for (const id of L) { try { icon(id); } catch (e) { } } });
-      add('Drawing the map', () => { try { Social.drawMap(); } catch (e) { } try { if (UI.renderInv) UI.renderInv(); } catch (e) { } });
-    }
-    add('Stepping into the world', () => { try { renderer.compile(scene, camera); } catch (e) { } try { renderWorld(); } catch (e) { } });
-    this.i = 0; this.step();
+    this.ran = true;
+    this.show('Entering the world', 70);
+    // If the server never supplies a position, keep the player able to leave.
+    this.timeout = setTimeout(() => {
+      if (this.entering && !this.positioned()) {
+        this.cancel();
+        Net.ws?.close();
+      }
+    }, 30000);
   },
-  step() {
-    const J = this.jobs, t0 = performance.now(); let wait = null;
-    if (performance.now() - this.t0 > 60000 && this.i < J.length - 1) this.i = J.length - 1;   // never hold anyone at the curtain for long: on a slow machine the rest is simply done as it comes up, as before
-    while (this.i < J.length && performance.now() - t0 < 30) { const [label, fn] = J[this.i]; let res; try { res = fn(); } catch (e) { } this.i++; const tx = document.getElementById('plTxt'), bar = document.getElementById('plBar'); if (tx) tx.textContent = label + '…'; if (bar) bar.style.width = Math.round(this.i / J.length * 100) + '%'; if (res && typeof res.then === 'function') { wait = res; break; } }
-    if (wait) return void wait.then(() => this.step(), () => this.step());   // a job that needs real frames to pass
-    if (this.i < J.length) return void setTimeout(() => this.step(), 0);
-    this.ms = Math.round(performance.now() - this.t0); const d = this.el; d.style.opacity = '0'; setTimeout(() => { d.style.display = 'none'; this.busy = false; }, 480);
+  positioned() {
+    const hero = Net.chars.get(Net.myId);
+    return !!(this.ran && Net.you && hero?.seen && hero.c === G.player);
+  },
+  // Called after the real gameplay draw. Never render hidden meshes, open
+  // the inventory or compile the full item/building catalogue during a join.
+  presented() {
+    if (!this.entering || !this.positioned()) return;
+    const hd = globalThis.PlayHD?.status();
+    if (!hd?.current && G.player.alive && G.player.state === 'active' && !G.player.hiddenFx) {
+      if (++this.draws < 6) return;
+      this.show('Character model unavailable. Rejoin to try again.', 90);
+      this.entering = false;
+      this.fade = setTimeout(() => { this.cancel(); Net.ws?.close(); }, 1600);
+      return;
+    }
+    // Only wait for work within the player's view. Cap the wait so a busy
+    // town or a stream of newly arrived players cannot hold the screen open.
+    if (++this.draws < 5 && hd?.pending) {
+      this.show('Preparing nearby scenery', 86);
+      return;
+    }
+    clearTimeout(this.timeout);
+    this.ms = Math.round(performance.now() - this.t0);
+    this.entering = false;
+    this.show('Ready', 100);
+    this.el.style.opacity = '0';
+    this.fade = setTimeout(() => this.cancel(), 175);
+  },
+  cancel() {
+    clearTimeout(this.fade); clearTimeout(this.timeout);
+    this.entering = this.busy = false;
+    if (this.el) this.el.style.display = 'none';
   }
 };
 
@@ -67,10 +74,24 @@ const Preload = {
     if (held) { held.push(m); return; }
     if (!m || m.t !== 'welcome') return handle(m);
     if (m.survey) { window.SunderSurvey = m.survey; }
-    held = []; let done = false; try { Preload.early('Shaping the land'); } catch (e) { }
+    held = []; let done = false; Preload.early();
     Net.inWorld = true;   // updates are let in from the join message on (see onData): they carry the first sight of your own character, so they must be kept and replayed, not dropped while the join waits
-    const go = () => { if (done) return; done = true; const q = held; try { handle(m); } finally { held = null; for (const x of q) { try { onMsg(x); } catch (e) { console.warn(e); } } } };
-    requestAnimationFrame(() => setTimeout(go, 40)); setTimeout(go, 400);   // the second timer is for a window that is not being drawn (minimised)
+    const go = () => {
+      if (done) return;
+      done = true;
+      const q = held; held = null;
+      if (!Preload.entering) return;
+      try {
+        handle(m);
+        for (const x of q) onMsg(x);
+      } catch (err) {
+        Preload.cancel();
+        console.error('Could not prepare world', err);
+        Net.ws?.close();
+      }
+    };
+    requestAnimationFrame(() => setTimeout(go, 0));
+    setTimeout(go, 400); // also handle minimized windows
   };
 }
 

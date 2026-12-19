@@ -7,34 +7,25 @@ window.HatFit=(()=>{
  const mix=(x,y,t)=>x+(y-x)*t,sat=a=>max(0,min(1,a)),bell=(v,r)=>exp(-((v/r)**2));
  const ease=t=>sat(t)**2*(3-2*sat(t));
  // Half-width, front, back, longitudinal centre, crown height, nominal
- // temple line and bottom of the cheek. Game heads have smaller silhouettes.
- const compact={
-   frog:[153,154,160,-39,292,248,120],reptilian:[99,120,131,-22,328,209,111],
-   'wolf-form':[122,145,153,4,323,208,98],goblin:[127,124,135,-1,323,218,108],
-   giant:[120,132,145,0,351,233,97],troglodyte:[129,151,161,6,348,215,95],
-   halfling:[142,143,156,-5,338,222,90],dwarf:[125,145,157,0,339,220,105],
-   undead:[113,125,137,-2,358,216,84],orc:[126,139,149,1,335,234,123]
- };
+ // temple line and bottom of the cheek.
  const species={
   frog:[220,183,158,-7,301,245,121],reptilian:[159,181,165,-11,309,241,117],
   'wolf-form':[170,192,161,-6,327,238,68],troglodyte:[168,180,171,-14,338,237,66],
   undead:[137,152,152,-8,361,236,38],djinn:[139,147,154,-1,349,218,72],
   'rat-king':[352,326,326,52,517,370,103],gorgon:[157,164,155,1,152,44,-95]
  };
- function block(id,game,profile,kind,donor){
+ function block(id,profile,kind,donor){
   const frog=id==='frog',wolf=id==='wolf-form',rat=id==='rat-king',djinn=id==='djinn',snake=id==='gorgon',rep=id==='reptilian',trog=id==='troglodyte';
-  const [x,f,b,z,skull,y,low]=game?compact[id]||[122,142,157,-6,id==='vampire'||id==='elf'?364:342,222,90]:
-     species[id]||[profile[0],profile[1],profile[1]+profile[7]*.68,profile[2],profile[4],profile[3],profile[9]];
+  const [x,f,b,z,skull,y,low]=species[id]||[profile[0],profile[1],profile[1]+profile[7]*.68,profile[2],profile[4],profile[3],profile[9]];
   const ear=profile?.[6]||id==='elf'||id==='orc'||id==='goblin'||id==='vampire';
   const level=snake?54:frog?y-8:y;
   // On a low, wide skull make room for the donor hardware inside a raised
   // dome. Its mounting remains flush against the top and the face is free.
-  const size=rat?2.13:snake?.87:game?.93:min(1.26,x/126);
+  const size=rat?2.13:snake?.87:min(1.26,x/126);
   const minHeight=['helm_kettle','straw_hat','tricorne','hat_wizard','crown'].includes(kind)?y+83*size:skull;
   const top=donor&&!snake?max(skull,level+(donor[4]-donor[3])*.693*size):max(minHeight,skull);
   function rim(a){
    const c=cos(a),v=Math.acos(min(1,max(-1,c))),q=max(0,c);
-   if(game)return y-79*max(0,-c)-(frog?62:31)*(1-c*c)+(frog?19*q:0)+(ear?26*bell(v-1.571,.23):0);
    if(frog)return 111+53*q+91*bell(v-.51,.391)+14*bell(v-.856,.27);
    if(rep)return 92+99*q+64*bell(v-.774,.445)+38*bell(v-1.2,.46);
    if(trog)return 107+113*q+25*bell(v-.698,.419)+32*bell(v-1.52,.317);
@@ -65,30 +56,28 @@ window.HatFit=(()=>{
    const H=great?top+14:top;
    return [(x+pad)*s*r,mix(rim(a),H,h)+pad*h,center+((c>0?f:b)+pad)*c*r]
   }
-  return {x,f,b,z,top,y,low,dome,level,ear,frog,rat,snake,djinn,wolf,rep,trog,game}
+  return {x,f,b,z,top,y,low,dome,level,ear,frog,rat,snake,djinn,wolf,rep,trog}
  }
  const textile=(name,color,brushed,rough=.823)=>{
   const mat=paint(color,rough,.01);mat.side=T.DoubleSide;mat.map=brushed();mat.name=name;
   return mat
  };
  function fit(m,id,item,{pattern,colors,brushed,crest}){
-  const head=m.c.segs.head,game=!Wardrobe.hd(m.id),kind=item.kind,owner=item.owner;
-  const b=block(id,game,pattern[id],kind,pattern[owner]),{x,f,b:back,z,y,low,top,dome,rat,snake,djinn,frog,wolf,rep,trog}=b;
+  const head=m.c.segs.head,kind=item.kind,owner=item.owner;
+  const b=block(id,pattern[id],kind,pattern[owner]),{x,f,b:back,z,y,low,top,dome,rat,snake,djinn,frog,wolf,rep,trog}=b;
   // Covered hair is tucked only on this instance. The live snake rig and
   // the Djinn's animated flame are left intact.
-  if(!game){
-   for(const name of ['Gutter crown','Hollow circlet','Amethyst fillet']){
-    const part=head.getObjectByName(name);if(part)part.visible=false
-   }
-   if(wolf)WildHelms.tuckWolfHair(head);
-   if(djinn)for(const c of head.children)if(c.isGroup&&c.position.z<-.135&&c.position.y>.24)c.visible=false
+  for(const name of ['Gutter crown','Hollow circlet','Amethyst fillet']){
+   const part=head.getObjectByName(name);if(part)part.visible=false
   }
+  if(wolf)WildHelms.tuckWolfHair(head);
+  if(djinn)for(const c of head.children)if(c.isGroup&&c.position.z<-.135&&c.position.y>.24)c.visible=false
   const p=new T.Group();p.name=item.name;p.scale.setScalar(.001);head.add(p);
   const sig=kind==='signature',guard=kind==='guard',great=kind==='helm_iron',chitin=kind==='chitin_helm',kettle=kind==='helm_kettle';
   const steelHat=sig||guard||great||chitin||kettle;
   const k=colors(sig?owner:'human',sig?owner:'steel',pattern[owner]?.[11]??item.accent??0x4bbeca);
   const {steel,dark,rim,bronze,gold,ink,leather,wine,gem,bone}=k;
-  const scale=rat?2.13:snake?.87:game?.93:min(1.26,x/126),S=scale;
+  const scale=rat?2.13:snake?.87:min(1.26,x/126),S=scale;
   if(!sig||!pattern[owner]){
    steel.color.setHex(item.color??0x8998b4);dark.color.copy(steel.color).multiplyScalar(.37);
    gold.color.setHex(item.trim??0xe8c375);
@@ -112,7 +101,7 @@ window.HatFit=(()=>{
   function surface(tone,off=0){
    const cap=collar(tone,(a,t)=>dome(a,t,off*S),96,22);
    // Ear vents and the mineral or scale crest keep their own silhouettes.
-   if(!game&&(wolf||trog||rep)){
+   if(wolf||trog||rep){
     const g=cap.geometry,v=g.attributes.position,I=g.index.array,kept=[];
     for(let i=0;i<I.length;i+=3){
      const j=I[i],x=abs(v.getX(j)),y=v.getY(j),z=v.getZ(j);
@@ -126,7 +115,7 @@ window.HatFit=(()=>{
   }
   function cheek(s,mat,edging,soft=false){
    if(frog)return;
-   const mid=rat?1.18:rep?1.364:game&&wolf?1.31:b.ear?1.067:1.175;
+   const mid=rat?1.18:rep?1.364:b.ear?1.067:1.175;
    const width=rat?.39:rep?.38:snake?.361:b.ear?.425:id==='dwarf'?.688:.55;
    const panel=(u,t,d=0)=>{
     const a=s*(mid+(u-.5)*width*(1-.28*t)-.098*t);
@@ -163,7 +152,7 @@ window.HatFit=(()=>{
    collar(leather,(a,t)=>{const v=dome(a,.008,(6-29*t)*S);v[1]+=8*S*t;return v},92,3);
    for(let i=0;i<24;i++)pin(gold,dome((i+.5)*tau/24,.073,7*S),2.62);
    for(let i=0;i<8;i++){
-    if((wolf&&i%4===2||trog&&i%4===0||rep&&i%4===0)&&!game)continue;
+    if(wolf&&i%4===2||trog&&i%4===0||rep&&i%4===0)continue;
     const flute=(u,t,d=0)=>dome(PI*i*.25+.079*(2*u-1),.145+.819*t,S*(2+4*sin(u*PI)+d));
     patch(p,dark,6,16,flute);
     line(i%2?rim:gold,t=>flute(.5,t,.5),1.882,18)
@@ -175,8 +164,8 @@ window.HatFit=(()=>{
   // The Starmetal Guard's pierced star is a useful common reference when
   // judging brow height. On a frog the star bridges the inner eye corners.
   function starGuard(){
-    const center=dome(0,frog&&!game?.425:.238,15*S);
-    const radius=game&&frog?18:snake?26:frog?26:30;
+    const center=dome(0,frog?.425:.238,15*S);
+    const radius=snake||frog?26:30;
     for(const s of [-1,1]){
       for(let i=0;i<3;i++){
        const fin=(u,t,d=0)=>{

@@ -4,7 +4,7 @@ const Riverbanks=(()=>{
   const T=THREE,level=SH.WL,tiles=new Map(),flow={value:0},full={value:0};
   const clip=new T.Frustum(),view=new T.Matrix4();
   const clamp=x=>Math.min(1,Math.max(0,x));
-  let active=false,land,streams=[],silt,slate,texture,stone;
+  let land,streams=[],silt,slate,stone;
   // A seamless mixture of worn pebbles, fine grit and dark pockets between
   // them. Pair a relief map with the albedo so glancing light catches edges.
   function gravel(){
@@ -44,7 +44,7 @@ const Riverbanks=(()=>{
   }
   function materials(){
     if(silt)return;
-    texture??=gravel();
+    const texture=gravel();
     texture.map.needsUpdate=texture.normalMap.needsUpdate=true;
     silt=new T.MeshStandardMaterial({...texture,transparent:true,depthWrite:false,roughness:.83,
       polygonOffset:true,polygonOffsetFactor:-.6,polygonOffsetUnits:-2});
@@ -204,22 +204,7 @@ const Riverbanks=(()=>{
     for(const bar of tiles.values())release(bar);
     tiles.clear()
   }
-  function enable(on){
-    if(active===!!on)return;
-    active=!!on;
-    // Prepare the relief canvases in idle time, before the player walks
-    // up to a river. On a display toggle keep just the two small canvases
-    // and release the GL allocation, as with the other environment layers.
-    if(active){
-      if(!texture)globalThis.requestIdleCallback?.(()=>{if(active)texture??=gravel()});
-    }else{
-      flush();land=null;streams=[];
-      silt?.dispose();slate?.dispose();stone?.dispose();texture?.map.dispose();texture?.normalMap.dispose();
-      silt=slate=stone=null
-    }
-  }
   function update(){
-    if(!active)return;
     const next=SH.terrain(),p=G.camTarget;
     if(land!==next){
       flush();land=next;
@@ -243,5 +228,5 @@ const Riverbanks=(()=>{
       if(bar.children.length)bar.children[0].visible=dx*dx+dz*dz<106*106
     }
   }
-  return {enable,update}
+  return {update}
 })();

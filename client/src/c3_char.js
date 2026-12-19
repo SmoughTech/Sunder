@@ -52,7 +52,7 @@ class Character {
     this.drawing = false; this.drawAmt = 0; this.loaded = true; this.reloadT = 0; this.cd = 0; this.castT = 0;
     this.kickT = -1; this.kickHit = new Set();
     this.aim = new V3(0, 1, 5); this.frozen = 0; this.burning = 0; this.charred = false; this.bleed = 0; this.stumps = [];
-    this.segs = {}; this.weaponObj = null; this.offObj = null; this.cape = null; this.rag = null; this.ragT = 0; this.gu = null;
+    this.rigOnly = true; this.segs = {}; this.weaponObj = null; this.offObj = null; this.rag = null; this.ragT = 0; this.gu = null;
     this.ai = null; this.lastHitBy = null; this.deadT = 0; this.pooled = false; this.bladePrev = { b: new V3(), t: new V3(), ok: false }; this.writheT = 0;
     this.ring = null; this.tele = null;
     this.armed = true; this.groundY = 0; this.gyS = 0; this.climbU = -1; this.climbData = null; this.rollU = -1; this.banding = false; this._rT = new V3(-1, 0, 0); this._fT = new V3(0, 0, 1);
@@ -80,17 +80,10 @@ class Character {
     this.body = SHARED.bodyOf(this.race, this.wolf); this.sc = this.body.sc; this.wide = this.body.wide; const B = this.body; this.shaped = ['sc', 'leg', 'torso', 'arm', 'head', 'foot', 'wide', 'girth'].some(k => B[k] !== 1) || !!(B.hunch || B.horse || B.float);
     const wantHorse = !!this.body.horse && !this.preview; if (wantHorse && !this.horse) this.makeHorse(); else if (!wantHorse && this.horse) { this.scene.remove(this.horse.root); this.horse = null; }
   }
-  /* a centaur's lower body is a real horse body that walks under the human torso */
+  // Keep the horse's gait, IK and saddle anchors. Studio fits the equine
+  // body to these transforms, so this rig needs no horse meshes or barding.
   makeHorse() {
-    const h = this.horse = new Beast({ sp: 'horse', seed: this.id * 7919 + 3, pos: this.pos.clone(), yaw: this.yaw, scene: this.scene });
-    for (const m of [h.neckM, h.headM, h.maneM, h.muzzle, h.headG, ...(h.ears || [])]) if (m) m.visible = false;
-  }
-  /* horse armor: the second body piece covers the horse's barrel, leg pieces wrap the front and hind legs */
-  dressHorse() {
-    const h = this.horse; if (!h || !h.body) return; const col = id => { const v = id && ITEMS[id] && ITEMS[id].vis; const p = v && v.paint || {}; const c = p.chest || p.waist || p.thigh || p.hips || p.shin; return c == null ? null : typeof c === 'object' ? c : { c, m: 0 }; };
-    if (h.bard) { h.body.remove(h.bard); h.bard = null; } const b = col(this.equip.chest2);
-    if (b) { h.bard = new THREE.Mesh(new THREE.SphereGeometry(1.07, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), new THREE.MeshStandardMaterial({ color: b.c, roughness: b.m ? 0.35 : 0.85, metalness: b.m ? 0.7 : 0 })); h.bard.castShadow = true; h.body.add(h.bard); }
-    for (const L of h.legs || []) { L.baseMat = L.baseMat || L.up.material; const c = col(L.front ? this.equip.legs : this.equip.legs2); L.up.material = c ? new THREE.MeshStandardMaterial({ color: c.c, roughness: c.m ? 0.35 : 0.85, metalness: c.m ? 0.7 : 0 }) : L.baseMat; }
+    this.horse = new Beast({ sp: 'horse', rigOnly: true, seed: this.id * 7919 + 3, pos: this.pos, yaw: this.yaw, scene: this.scene });
   }
   stepHorse(dt) {
     const h = this.horse; if (!h || h.gone) return; const f = Math.sin(this.yaw), g = Math.cos(this.yaw);
@@ -106,152 +99,80 @@ class Character {
     o.ftL.copy(o.pel); o.ftR.copy(o.pel); o.haL.copy(o.pel); o.haR.copy(o.pel); o.knee.copy(f); o.hw = 0; return o;
   }
   setRace(race, wolf) { if (race === this.race && !!wolf === this.wolf) return; this.race = race; this.wolf = !!wolf; this.applyRace(); this.rebuild(); }
-  /* race features stuck on the head: elf and goblin ears, orc tusks, wolf ears and snout */
-  raceBits() {
-    const h = this.segs.head; if (!h) return; const R = this.race && SHARED.RACES[this.race]; const skinM = mat(this.wolf ? 0x3a3028 : this.app.skin, { rough: 0.8 });
-    const B = this.body || {}; const tor = this.segs.torso;
-    if (B.ghost) for (const k in this.segs) this.segs[k].traverse(o => { if (o.isMesh) { o.material = new THREE.MeshStandardMaterial({ color: B.ghost, transparent: true, opacity: B.alpha, roughness: 0.6, emissive: B.ghost, emissiveIntensity: 0.25, depthWrite: false }); o.castShadow = false; } });
-    if ((B.ghost || B.robe) && tor) { const sk = mk(new THREE.ConeGeometry(0.26 * B.girth, 0.95, 10, 1, true), B.robe ? mat(B.robe, { rough: 1 }) : new THREE.MeshStandardMaterial({ color: B.ghost, transparent: true, opacity: B.alpha * 0.8, depthWrite: false, side: THREE.DoubleSide }), 0, -0.25, 0); tor.add(sk); }
-    if (B.robe && h) { const hood = mk(new THREE.ConeGeometry(0.17, 0.34, 8), mat(B.robe, { rough: 1 }), 0, 0.22, -0.03); h.add(hood); }
-    if (B.eyes && h) for (const sd of [-1, 1]) h.add(mk(sph(0.022, 6), new THREE.MeshBasicMaterial({ color: B.eyes }), sd * 0.045, 0.14, 0.1));
-    if (this.race && this.race.startsWith('warden') && h) { // an iron crown of spikes and bone pauldrons
-      const iron = mat(0x3a3836, { metal: 0.7, rough: 0.45 }), bone = mat(0xd8d0bc, { rough: 0.6 }); const band = mk(new THREE.TorusGeometry(0.115, 0.018, 6, 16), iron, 0, 0.21, 0); band.rotation.x = Math.PI / 2; h.add(band);
-      for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2, sp = mk(new THREE.ConeGeometry(0.022, i % 2 ? 0.09 : 0.14, 5), iron, Math.sin(a) * 0.112, 0.27 + (i % 2 ? 0 : 0.025), Math.cos(a) * 0.112); h.add(sp); }
-      if (tor) for (const sd of [-1, 1]) { const pa = mk(sph(0.1, 8, 6), bone, sd * 0.2, 0.26, 0); pa.scale.set(1.1, 0.6, 1); tor.add(pa); for (let k = 0; k < 2; k++) { const sp = mk(new THREE.ConeGeometry(0.025, 0.12, 5), bone, sd * (0.2 + k * 0.05), 0.33, -0.02 + k * 0.04); sp.rotation.z = -sd * 0.5; tor.add(sp); } } }
-    if ((this.race === 'abomination' || this.race === 'warden_bloat') && tor) for (let i = 0; i < 4; i++) { const l = mk(sph(1, 7, 5), mat(0x9a6a62, { rough: 0.9 }), rand(-0.15, 0.15), rand(0.1, 0.4), rand(-0.12, 0.1)); l.scale.set(rand(0.05, 0.09), rand(0.05, 0.08), rand(0.05, 0.08)); tor.add(l); }
-    if (B.skel && !this.wolf) { // undead: a skull face, a ribcage showing through a sunken chest, a ridge of spine
-      const bone = mat(0xe0d8c4, { rough: 0.55 }), hole = new THREE.MeshBasicMaterial({ color: 0x120c0a });
-      if (h) { for (const sd of [-1, 1]) { const so = mk(sph(0.032, 7, 5), hole, sd * 0.046, 0.14, 0.088); so.scale.set(1, 1.15, 0.6); h.add(so); } const ns = mk(new THREE.ConeGeometry(0.014, 0.03, 3), hole, 0, 0.1, 0.1); ns.rotation.x = Math.PI; h.add(ns); h.add(mk(box(0.085, 0.024, 0.012), bone, 0, 0.055, 0.1)); for (let i = -2; i <= 2; i++) h.add(mk(box(0.003, 0.026, 0.004), hole, i * 0.016, 0.055, 0.107)); }
-      if (tor && !this.equip.chest) { tor.add(mk(box(0.27, 0.27, 0.01), mat(new THREE.Color(this.app.skin).multiplyScalar(0.45).getHex(), { rough: 1 }), 0, 0.31, 0.104)); tor.add(mk(box(0.024, 0.22, 0.016), bone, 0, 0.32, 0.112));
-        for (let i = 0; i < 5; i++) { const y = 0.42 - i * 0.052, w = 0.12 - i * 0.008; for (const sd of [-1, 1]) { const r = mk(box(w, 0.017, 0.016), bone, sd * (0.018 + w / 2), y, 0.113); r.rotation.z = -sd * 0.32; tor.add(r); const wr = mk(box(0.017, 0.05, 0.08), bone, sd * (0.02 + w), y - 0.03, 0.07); wr.rotation.y = sd * 0.4; tor.add(wr); } }
-        for (let i = 0; i < 6; i++) tor.add(mk(box(0.03, 0.03, 0.02), bone, 0, 0.12 + i * 0.065, -0.11)); }
-    }
-    if (B.tail && tor) { const tm = mat(this.wolf ? 0x3a3028 : this.app.skin, { rough: 0.85 }); const t = mk(new THREE.ConeGeometry(0.07, 0.75, 6), tm, 0, 0.02, -0.38); t.rotation.x = -1.95; tor.add(t); }
-    if (!this.wolf) this.raceKit();
-    if (this.wolf) { // a wolf's head, ruff, claws
-      const fur = mat(0x4a3c32, { rough: 0.95 }), dark = mat(0x2e2620, { rough: 1 }), bone = mat(0xece4d4, { rough: 0.6 });
-      const mz = mk(new THREE.CylinderGeometry(0.04, 0.075, 0.2, 7), fur, 0, 0.09, 0.15); mz.rotation.x = Math.PI / 2; h.add(mz);
-      const jaw = mk(box(0.08, 0.028, 0.15), dark, 0, 0.035, 0.13); jaw.rotation.x = 0.12; h.add(jaw);
-      h.add(mk(sph(0.024, 7), mat(0x101010), 0, 0.11, 0.255));
-      for (const s of [-1, 1]) {
-        const e = mk(new THREE.ConeGeometry(0.045, 0.15, 4), fur, s * 0.07, 0.27, -0.02); e.rotation.z = -s * 0.22; h.add(e);
-        h.add(mk(sph(0.016, 6), new THREE.MeshBasicMaterial({ color: 0xffd040 }), s * 0.05, 0.155, 0.095));
-        const f = mk(new THREE.ConeGeometry(0.008, 0.035, 4), bone, s * 0.028, 0.045, 0.21); f.rotation.x = Math.PI; h.add(f);
-      }
-      const tor = this.segs.torso; if (tor) { const ruff = mk(sph(1, 8, 6), dark, 0, 0.44, -0.02); ruff.scale.set(0.2, 0.13, 0.17); tor.add(ruff); const back = mk(sph(1, 7, 5), dark, 0, 0.3, -0.1); back.scale.set(0.13, 0.2, 0.06); tor.add(back); }
-      for (const sd of ['L', 'R']) { const fa = this.segs['fArm' + sd]; if (fa) for (let i = -1; i <= 1; i++) { const cl = mk(new THREE.ConeGeometry(0.009, 0.055, 4), bone, i * 0.022, 0.3, 0.02); cl.rotation.x = 0.35; fa.add(cl); } const ft = this.segs['foot' + sd]; if (ft) for (let i = -1; i <= 1; i++) { const cl = mk(new THREE.ConeGeometry(0.008, 0.04, 4), bone, i * 0.025, 0.22, -0.01); ft.add(cl); } }
-      return; }
-    if (R && R.ears && !(this._look && this._look.hideFace)) { const L = R.ears === 'long' ? 0.13 : 0.1; for (const s of [-1, 1]) { const e = mk(new THREE.ConeGeometry(0.022, L, 4), skinM, s * 0.12, 0.14, -0.01); e.rotation.z = -s * (R.ears === 'long' ? 1.05 : 1.4); h.add(e); } }
-    if (R && R.tusks) for (const s of [-1, 1]) { const t = mk(new THREE.ConeGeometry(0.01, 0.05, 5), mat(0xf0e8d0), s * 0.045, 0.122, 0.112); t.rotation.z = -s * 0.15; h.add(t); }
-  }
-  /* each race's own shape: heads reshaped from the human skull and jaw, and the bits that make them read at a glance */
-  raceKit() {
-    const race = this.race, h = this.segs.head, tor = this.segs.torso; if (!race || !h) return;
-    const L = this._look || {}, face = !L.hideFace, sk = this.app.skin;
-    const hx = c => c, mix = (a, b, t) => { const r = (a >> 16 & 255) + ((b >> 16 & 255) - (a >> 16 & 255)) * t, g = (a >> 8 & 255) + ((b >> 8 & 255) - (a >> 8 & 255)) * t, bl = (a & 255) + ((b & 255) - (a & 255)) * t; return (Math.round(r) << 16) | (Math.round(g) << 8) | Math.round(bl); };
-    const M = (c, o) => mat(c, Object.assign({ rough: 0.8 }, o || {})), skinM = M(sk), darkM = M(mix(sk, 0x000000, 0.35)), paleM = M(mix(sk, 0xf0e8b0, 0.55));
-    const of = (seg, p) => seg ? seg.children.filter(o => o.userData.part === p) : [], [skull, jaw] = of(h, 'head'), neck = of(h, 'neck')[0];
-    const E = (seg, m, x, y, z, sx, sy, sz, det) => { const o = mk(sph(1, det || 10, det ? Math.max(4, det - 2) : 8), m, x, y, z); o.scale.set(sx, sy, sz); seg.add(o); return o; };
-    const C = (seg, m, r, len, x, y, z, rx, ry, rz, n) => { const o = mk(new THREE.ConeGeometry(r, len, n || 5), m, x, y, z); o.rotation.set(rx || 0, ry || 0, rz || 0); seg.add(o); return o; };
-    const Bx = (seg, m, w, hh, d, x, y, z) => { const o = mk(box(w, hh, d), m, x, y, z); seg.add(o); return o; };
-    const hide = L2 => { for (const o of L2) o.visible = false; }; const hat = of(h, 'add').length > 0, shirt = !!(this.equip.chest || this.equip.chest2);
-    const claws = (n, len, m) => { if (this.equip.hands) return; for (const sd of ['L', 'R']) { const fa = this.segs['fArm' + sd]; if (fa) for (let i = 0; i < n; i++) C(fa, m, 0.008, len, (i - (n - 1) / 2) * 0.024, 0.305, 0.02, 0.35, 0, 0, 4); } };
-    const eyeBall = (x, y, z, r, iris, scl, slit) => { for (const s of [-1, 1]) { E(h, M(scl || 0xf4f0e0, { rough: 0.3 }), s * x, y, z, r, r, r); E(h, M(iris, { rough: 0.25 }), s * x * 1.02, y, z + r * 0.55, r * 0.72, r * 0.72, r * 0.5); const p = slit ? Bx(h, M(0x0a0a0a), slit === 'h' ? r * 0.9 : r * 0.22, slit === 'h' ? r * 0.25 : r * 0.9, 0.006, s * x * 1.03, y, z + r * 0.92) : E(h, M(0x0a0a0a), s * x * 1.03, y, z + r * 0.85, r * 0.3, r * 0.3, r * 0.2); } };
-    if (race === 'frogfolk') {   // a wide flat frog head straight on the shoulders, eyes bulging on top, a long mouth, a pale throat and belly, webbed feet
-      if (neck) neck.visible = false; hide(of(h, 'ear')); hide(of(h, 'eye')); hide(of(h, 'brow')); hide(of(h, 'nose'));
-      if (skull) { skull.position.set(0, 0.13, -0.005); skull.scale.set(1.55, 0.74, 1.3); } if (jaw) { jaw.position.set(0, 0.088, 0.018); jaw.scale.set(1.78, 0.5, 1.42); }
-      E(h, paleM, 0, 0.07, 0.04, 0.12, 0.045, 0.1);   // throat
-      if (face) {
-        const mo = mk(new THREE.TorusGeometry(0.125, 0.006, 4, 14, Math.PI * 0.86), darkM, 0, 0.102, 0.004); mo.rotation.set(Math.PI / 2, 0, Math.PI / 2 - Math.PI * 0.43); mo.scale.set(1.12, 1, 1); h.add(mo);
-        for (const s of [-1, 1]) { E(h, skinM, s * 0.085, 0.19, 0.045, 0.058, 0.052, 0.058); E(h, darkM, s * 0.022, 0.152, 0.128, 0.006, 0.004, 0.004); E(h, darkM, s * 0.158, 0.135, -0.005, 0.006, 0.03, 0.03); }   // eye mounds, nostrils, ear drums
-        eyeBall(0.088, 0.207, 0.06, 0.042, 0xd8a028, 0x8a6a1a, 'h');
-      }
-      if (tor && !this.equip.chest) { for (const o of of(tor, 'chest')) o.scale.set(0.8, 0.9, 0.95); for (const o of of(tor, 'waist')) o.scale.set(1.3, 1, 1.25); for (const o of of(tor, 'hips')) o.scale.set(1.22, 1, 1.18); }   // narrow shoulders, a round pot belly
-      if (tor && !this.equip.chest) { hide(of(tor, 'chest')); hide(of(tor, 'waist')); E(tor, skinM, 0, 0.27, -0.005, 0.175, 0.29, 0.13, 14); E(tor, skinM, 0, 0.44, -0.01, 0.17, 0.09, 0.1); E(tor, paleM, 0, 0.22, 0.045, 0.15, 0.22, 0.1, 14); for (const [x, y] of [[-0.08, 0.42], [0.09, 0.33], [-0.03, 0.22], [0.06, 0.48]]) E(tor, darkM, x, y, -0.103, 0.035, 0.03, 0.008); }
-      for (const sd of ['L', 'R']) { const ft = this.segs['foot' + sd]; if (ft && !this.equip.feet) { Bx(ft, skinM, 0.17, 0.16, 0.014, 0, 0.12, -0.064); for (const i of [-1, 0, 1]) E(ft, skinM, i * 0.075, 0.205, -0.064, 0.022, 0.022, 0.014); }
-        const fa = this.segs['fArm' + sd]; if (fa && !this.equip.hands) for (const i of [-1, 0, 1]) E(fa, skinM, i * 0.028, 0.305, 0.012, 0.016, 0.016, 0.016);
-        const th = this.segs['thigh' + sd]; if (th && !this.equip.legs) { E(th, skinM, 0, 0.2, 0.005, 0.085, 0.2, 0.085); E(th, darkM, 0.03, 0.25, -0.08, 0.03, 0.04, 0.008); } }
-    } else if (race === 'reptilian') {   // a long lizard snout and jaw, slit eyes on the sides, a crest of spines down the head and back, scaled belly, claws
-      hide(of(h, 'ear')); hide(of(h, 'nose')); hide(of(h, 'brow')); hide(of(h, 'eye'));
-      if (skull) skull.scale.set(0.86, 0.9, 1.02); if (jaw) { jaw.position.set(0, 0.1, 0.03); jaw.scale.set(0.8, 0.62, 1.1); }
-      E(h, skinM, 0, 0.142, 0.14, 0.054, 0.042, 0.15); E(h, darkM, 0, 0.1, 0.12, 0.05, 0.022, 0.14);   // snout, lower jaw
-      if (face) { for (const s of [-1, 1]) { E(h, darkM, s * 0.016, 0.158, 0.275, 0.007, 0.005, 0.005); Bx(h, darkM, 0.04, 0.014, 0.05, s * 0.05, 0.215, 0.07).rotation.z = s * 0.25; } eyeBall(0.07, 0.188, 0.068, 0.024, 0xe0c020, 0, 'v');
-        for (let i = 0; i < 5; i++) for (const s of [-1, 1]) C(h, M(0xf0ead8), 0.005, 0.018, s * 0.03, 0.117, 0.24 - i * 0.032, Math.PI, 0, 0, 3); }
-      if (!hat) for (let i = 0; i < 6; i++) C(h, darkM, 0.016, 0.05 + (i < 3 ? 0.02 : 0), 0, 0.29 - i * 0.025, 0.06 - i * 0.04, -0.5 - i * 0.18, 0, 0, 4);
-      if (tor && !shirt) { for (let i = 0; i < 7; i++) C(tor, darkM, 0.018, 0.06, 0, 0.5 - i * 0.065, -0.115, -1.0, 0, 0, 4); for (let i = 0; i < 5; i++) Bx(tor, paleM, 0.16 - Math.abs(i - 2) * 0.012, 0.035, 0.01, 0, 0.14 + i * 0.07, 0.1); }
-      claws(3, 0.045, M(0x2a2420));
-      for (const sd of ['L', 'R']) { const ft = this.segs['foot' + sd]; if (ft && !this.equip.feet) for (const i of [-1, 0, 1]) C(ft, M(0x2a2420), 0.01, 0.05, i * 0.028, 0.18, -0.03, 0, 0, 0, 4); }
-    } else if (race === 'troglodyte') {   // a cave dweller: heavy bony brow and head ridges, big milky eyes, a flat pug nose, an underbite with fangs, warty hide, long claws
-      hide(of(h, 'nose')); hide(of(h, 'eye')); hide(of(h, 'brow'));
-      if (skull) skull.scale.set(1.08, 0.98, 1.0); if (jaw) { jaw.position.set(0, 0.098, 0.03); jaw.scale.set(1.12, 0.85, 1.05); }
-      E(h, darkM, 0, 0.212, 0.08, 0.1, 0.025, 0.04); if (!hat) for (let i = 0; i < 4; i++) E(h, darkM, 0, 0.29 - i * 0.012, 0.05 - i * 0.05, 0.024, 0.018, 0.03);   // brow, head ridge
-      if (face) { eyeBall(0.045, 0.185, 0.088, 0.028, 0xc8d0d4, 0, null); E(h, darkM, 0, 0.148, 0.112, 0.035, 0.022, 0.02); for (const s of [-1, 1]) { E(h, M(0x1a1410), s * 0.013, 0.145, 0.128, 0.008, 0.008, 0.006); C(h, M(0xe8e0c8), 0.008, 0.035, s * 0.035, 0.13, 0.105, 0, 0, 0, 4); } }
-      if (!hat) for (const s of [-1, 1]) for (let i = 0; i < 3; i++) E(h, darkM, s * (0.06 + i * 0.02), 0.24 - i * 0.03, -0.02 - i * 0.02, 0.014, 0.012, 0.014);
-      if (tor && !shirt) for (let i = 0; i < 6; i++) E(tor, darkM, 0, 0.48 - i * 0.07, -0.11, 0.03, 0.022, 0.025);
-      claws(3, 0.07, M(0x2a2420));
-    } else if (race === 'goblin') {   // a long crooked nose, big yellow eyes, a wide toothy grin
-      hide(of(h, 'nose')); hide(of(h, 'eye'));
-      if (jaw) jaw.scale.set(0.8, 0.7, 0.95);
-      if (face) { const n = C(h, skinM, 0.024, 0.11, 0, 0.152, 0.155, 1.75, 0, 0, 6); n.scale.set(1, 1, 0.8); eyeBall(0.045, 0.19, 0.088, 0.024, 0xd8c030, 0, null); Bx(h, M(0x2a1a14), 0.07, 0.012, 0.01, 0, 0.098, 0.096); for (let i = -2; i <= 2; i++) C(h, M(0xe8e0b8), 0.005, 0.014, i * 0.013, 0.104, 0.1, Math.PI, 0, 0, 3); }
-    } else if (race === 'orc') {   // a heavy brow, a broad flat nose, a jutting underbite under the tusks, a hump of shoulder muscle
-      if (jaw) { jaw.position.set(0, 0.1, 0.03); jaw.scale.set(1.05, 0.92, 1.05); } hide(of(h, 'nose'));
-      if (face) { E(h, darkM, 0, 0.212, 0.082, 0.088, 0.02, 0.032); E(h, skinM, 0, 0.158, 0.11, 0.026, 0.022, 0.02); for (const s of [-1, 1]) E(h, darkM, s * 0.012, 0.15, 0.124, 0.006, 0.005, 0.004); }
-      if (tor && !shirt) for (const s of [-1, 1]) E(tor, skinM, s * 0.1, 0.5, -0.03, 0.1, 0.07, 0.09);
-    } else if (race === 'dwarf') {   // always bearded: a long braided beard down the chest, a big nose, bushy brows
-      if (face && !L.hideFace) { const hm = M(this.app.hair); E(h, hm, 0, 0.085, 0.04, 0.095, 0.075, 0.08); const bd = C(h, hm, 0.075, 0.2, 0, -0.04, 0.075, Math.PI, 0, 0, 7); bd.scale.set(1, 1, 0.55); for (let i = 0; i < 3; i++) E(h, M(0xb08a3a, { metal: 1, rough: 0.4 }), 0, 0.03 - i * 0.045, 0.1 - i * 0.008, 0.012, 0.01, 0.012); E(h, M(mix(sk, 0xd06050, 0.25)), 0, 0.15, 0.115, 0.024, 0.024, 0.022); for (const s of [-1, 1]) E(h, hm, s * 0.042, 0.22, 0.098, 0.032, 0.013, 0.014); }
-    } else if (race === 'giant') {   // a jutting brow and a big square jaw
-      if (jaw) { jaw.position.set(0, 0.1, 0.025); jaw.scale.set(1.08, 0.95, 1.05); } if (face) E(h, darkM, 0, 0.212, 0.085, 0.085, 0.02, 0.03);
-    } else if (race === 'halfling') {   // round rosy cheeks, curly hair, big hairy bare feet
-      if (face) for (const s of [-1, 1]) E(h, M(mix(sk, 0xe07060, 0.3)), s * 0.055, 0.15, 0.085, 0.022, 0.018, 0.012);
-      if (!L.hideHair) { const hm = M(this.app.hair); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; E(h, hm, Math.cos(a) * 0.09, 0.25 + Math.sin(i * 1.7) * 0.02, Math.sin(a) * 0.08 - 0.01, 0.035, 0.03, 0.035); } }
-      for (const sd of ['L', 'R']) { const ft = this.segs['foot' + sd]; if (ft && !this.equip.feet) { const hm = M(this.app.hair); for (let i = 0; i < 4; i++) E(ft, hm, (i % 2 - 0.5) * 0.04, 0.04 + i * 0.03, 0.01, 0.03, 0.025, 0.018); } }
-    } else if (race === 'elf') {   // a narrow jaw, high cheekbones, sharp swept brows
-      if (jaw) jaw.scale.set(0.74, 0.78, 0.92); if (skull) skull.scale.set(0.9, 1.12, 1.0);
-      for (const b of of(h, 'brow')) b.rotation.z *= 3;
-    } else if (race === 'vampire') {   // pointed ears, fangs, red eyes and a widow's peak
-      for (const e of of(h, 'ear')) e.scale.set(0.4, 1.4, 0.9);
-      if (face) { hide(of(h, 'eye')); for (const s of [-1, 1]) { C(h, M(0xf4f0e4), 0.006, 0.026, s * 0.016, 0.108, 0.098, Math.PI, 0, 0, 4); E(h, new THREE.MeshBasicMaterial({ color: 0xe02a2a }), s * 0.04, 0.19, 0.094, 0.016, 0.013, 0.012); E(h, M(0x1a0808), s * 0.04, 0.19, 0.106, 0.005, 0.009, 0.004); } }
-    } else if (race === 'werewolf') {   // in human shape: thick sideburns and amber eyes
-      if (face) { hide(of(h, 'eye')); for (const s of [-1, 1]) { E(h, M(this.app.hair), s * 0.088, 0.125, 0.035, 0.014, 0.04, 0.025); E(h, new THREE.MeshBasicMaterial({ color: 0xe0a020 }), s * 0.04, 0.19, 0.094, 0.016, 0.013, 0.012); E(h, M(0x100a04), s * 0.04, 0.19, 0.106, 0.006, 0.008, 0.004); } }
-    }
-    // helmets, hats, hoods and hair follow the race's skull: stretched, squashed and moved with it
-    if (skull) { const H0 = [0.95, 1.1, 1.02], k = [skull.scale.x / H0[0], skull.scale.y / H0[1], skull.scale.z / H0[2]], c = skull.position;
-      if (Math.abs(k[0] - 1) + Math.abs(k[1] - 1) + Math.abs(k[2] - 1) + Math.abs(c.y - 0.18) + Math.abs(c.z) > 0.01) for (const o of of(h, 'add').concat(of(h, 'hair'))) { const fr = race === 'frogfolk' && face, kx = fr ? k[0] * 0.8 : k[0], kz = fr ? k[2] * 0.85 : k[2];   // a frog's hat sits on top between and behind its eyes
-        o.position.set(c.x + o.position.x * kx, c.y + (o.position.y - 0.18) * k[1] + (fr ? 0.07 : 0), c.z + o.position.z * kz + (fr ? -0.035 : 0)); o.scale.set(o.scale.x * kx, o.scale.y * k[1], o.scale.z * kz); } }
-  }
-  computeLook() {
-    const R = this.race && SHARED.RACES[this.race];
-    const L = { skin: this.wolf ? 0x4a3c32 : this.app.skin, hair: this.wolf ? 0x2a2420 : this.app.hair, hairStyle: this.wolf ? 1 : this.app.hairStyle, beard: this.wolf ? false : this.app.beard, paint: { hips: this.wolf ? 0x3e3229 : 0x4a3a2a }, adds: {}, hideHair: !!this.wolf || !!(R && R.bald && !this.wolf), hideFace: !!this.wolf }; if (R && R.bald && !this.wolf) L.beard = false;
-
-    for (const s of SLOT_ORDER) { if (this.horse && s === 'legs') continue; const id = this.equip[s]; if (id && ITEMS[id]) applyItemLook(L, ITEMS[id]); }
-    if (R && R.legs) { L.paint.thigh = L.paint.shin = L.paint.hips = R.legs; L.paint.foot = 0x2a2018; }
-    return L;
-  }
   calcArmor() {
     const a = { head: 0, torso: 0, arms: 0, legs: 0 }; let w = 0;
     for (const s in this.equip) { const id = this.equip[s]; if (!id) continue; const d = ITEMS[id]; if (!d) continue; const kk = SHARED.armorK(this.race, s); if (d.armor) for (const k in d.armor) a[k] += d.armor[k] * kk; w += (d.weight || 0) * kk; }
     for (const k in a) a[k] = Math.min(0.85, a[k]); this.armor = a; this.weight = Math.min(0.45, w);
   }
   recalcMissing() { this.missingJ.clear(); this.missingS.clear(); for (const p of this.missing) { for (const j of PIECES[p].j) this.missingJ.add(j); for (const s of PIECES[p].s) this.missingS.add(s); } }
+  // Studio uses these same groups for its detailed meshes. In the gameplay
+  // scene they carry only transforms, joint visibility and item sockets.
+  handSocket(id) {
+    const socket = new THREE.Group();
+    socket.scale.setScalar(this.sc);
+    socket.visible = !this.hiddenFx || this.isPlayer;
+    if (id === 'fishing_rod') socket.userData.tip = 2.1;
+    if (id === 'torch') socket.userData.flame = new V3(0, 0.55, 0);
+    this.scene.add(socket);
+    return socket;
+  }
+  releaseHand(key) {
+    const socket = this[key];
+    if (!socket) return;
+    // Each forged prop owns its geometry. Its palette and sprite buffers are shared.
+    socket.dreadGear?.traverse(o => {
+      if (o.isMesh || o.isLine) o.geometry?.dispose();
+    });
+    socket.parent?.remove(socket);
+    this[key] = null;
+  }
+  // Dread animates the body but uses the gameplay sockets for its equipment.
+  // Only attach a prop when Dread owns the actor. Studio has its own props.
+  syncDreadGear(on) {
+    if (this.preview || this.gone) return;
+    for (const slot of ['main', 'off']) {
+      const socket = slot === 'main' ? this.weaponObj : this.offObj;
+      if (!socket) continue;
+      let item = socket.dreadGear;
+      if (!item && on) {
+        item = globalThis.PlayHD?.buildWeapon?.(this.equip[slot]);
+        if (!item) continue;
+        socket.add(item);
+        socket.dreadGear = item;
+      }
+      if (!item) continue;
+      item.visible = on;
+      if (on && slot === 'main') {
+        const ready = this.armed && !this.working && !this.banding;
+        item.userData.setDraw?.(ready && this.drawing ? this.drawAmt : 0);
+        item.userData.setLoaded?.(ready && this.loaded);
+      }
+    }
+  }
   rebuild() {
-    for (const k in this.segs) { this.scene.remove(this.segs[k]); disposeMerged(this.segs[k]); } this.segs = {};
-    if (this.weaponObj) { this.scene.remove(this.weaponObj); this.weaponObj = null; }
-    if (this.offObj) { this.scene.remove(this.offObj); this.offObj = null; }
-    this.recalcMissing(); const L = this.computeLook(); this._look = L;
+    for (const part of Object.values(this.segs)) this.scene.remove(part);
+    this.segs = {};
+    this.releaseHand('weaponObj');
+    this.releaseHand('offObj');
+    this.recalcMissing();
     const B = this.body || SHARED.bodyOf(null), k = this.sc;
-    for (const s in SEG_DEFS) { if (this.missingS.has(s)) continue; const b = segBase(s); if ((this.horse || B.noLegs) && (b === 'thigh' || b === 'shin' || b === 'foot')) continue; const g = buildSegment(s, L, false); this.scene.add(g); this.segs[s] = g;
-      if (this.shaped) { const len = b === 'torso' ? B.torso : b === 'head' ? B.head : b === 'uArm' || b === 'fArm' ? B.arm : b === 'foot' ? B.foot : B.leg, th = b === 'head' ? B.head : b === 'foot' ? Math.sqrt(B.foot) * B.girth : B.girth; g.scale.set(k * th * (b === 'torso' ? B.wide / B.girth * Math.sqrt(B.girth) : 1), k * len, k * th); } }
-    this.raceBits(); this.dressHorse();
-    // each body part's small pieces (eyes, hair, trims...) become one mesh per look: a third of the draw calls
-    for (const sg in this.segs) mergeGroup(this.segs[sg]);
+    for (const s in SEG_DEFS) {
+      if (this.missingS.has(s)) continue;
+      const b = segBase(s);
+      if ((this.horse || B.noLegs) && (b === 'thigh' || b === 'shin' || b === 'foot')) continue;
+      const g = this.segs[s] = new THREE.Group();
+      g.visible = !this.hiddenFx || this.isPlayer;
+      this.scene.add(g);
+      if (this.shaped) {
+        const len = b === 'torso' ? B.torso : b === 'head' ? B.head : b === 'uArm' || b === 'fArm' ? B.arm : b === 'foot' ? B.foot : B.leg;
+        const th = b === 'head' ? B.head : b === 'foot' ? Math.sqrt(B.foot) * B.girth : B.girth;
+        g.scale.set(k * th * (b === 'torso' ? B.wide / B.girth * Math.sqrt(B.girth) : 1), k * len, k * th);
+      }
+    }
     const md = this.mainDef;
-    if (md && this.hasRightHand() && !((md.wtype === 'bow' || md.wtype === 'xbow') && !this.hasLeftHand())) { this.weaponObj = buildItemModel(this.equip.main); this.scene.add(this.weaponObj); if (this.sc !== 1) this.weaponObj.scale.setScalar(this.sc); }
-    if (this.offDef && this.hasLeftHand() && !(md && md.twoH)) { this.offObj = buildItemModel(this.equip.off); this.scene.add(this.offObj); if (this.sc !== 1) this.offObj.scale.setScalar(this.sc); }
-    const back = this.equip.back && ITEMS[this.equip.back];
-    if (back && back.cape) { if (!this.cape || this.cape.def !== back) { if (this.cape) this.cape.dispose(); this.cape = new Cape(this, back); } }
-    else if (this.cape) { this.cape.dispose(); this.cape = null; }
+    if (md && this.hasRightHand() && !((md.wtype === 'bow' || md.wtype === 'xbow') && !this.hasLeftHand())) this.weaponObj = this.handSocket(this.equip.main);
+    if (this.offDef && this.hasLeftHand() && !md?.twoH) this.offObj = this.handSocket(this.equip.off);
     this.calcArmor();
-    if (this.charred) this.applyCharred();
   }
   snap() {
     const f = _pf.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)), r = _pr.set(-f.z, 0, f.x);
@@ -259,9 +180,10 @@ class Character {
     this.pose(0); for (const n of JOINTS) { this.prevJ[n].copy(this.joints[n]); this.jVel[n].set(0, 0, 0); }
   }
   dispose() {
-    for (const k in this.segs) { this.scene.remove(this.segs[k]); disposeMerged(this.segs[k]); } this.segs = {};
-    if (this.weaponObj) this.scene.remove(this.weaponObj); if (this.offObj) this.scene.remove(this.offObj);
-    if (this.horse) { this.scene.remove(this.horse.root); this.horse.gone = true; } if (this.cape) this.cape.dispose(); if (this.ring) this.scene.remove(this.ring); if (this.tele) this.scene.remove(this.tele); if (this.carryObj) this.scene.remove(this.carryObj); if (this.tag) this.scene.remove(this.tag); if (this.blob) { scene.remove(this.blob); this.blob = null; }
+    for (const part of Object.values(this.segs)) this.scene.remove(part);
+    this.segs = {};
+    this.releaseHand('weaponObj'); this.releaseHand('offObj');
+    if (this.horse) { this.scene.remove(this.horse.root); this.horse.gone = true; } if (this.ring) this.scene.remove(this.ring); if (this.tele) this.scene.remove(this.tele); if (this.carryObj) this.scene.remove(this.carryObj); if (this.tag) this.scene.remove(this.tag); if (this.blob) { scene.remove(this.blob); this.blob = null; }
     this.gone = true;
   }
   /* ---------- per-frame ---------- */
@@ -742,7 +664,7 @@ class Character {
     if (!this.rag) this.makeRagdoll();
     this.state = 'dead'; this.downed = false;
     if (imp) { if (seg) this.rag.impulse(SEG_DEFS[seg], imp.clone().multiplyScalar(1.3)); this.rag.impulseAll(imp, n => /^(kn|ft|to)/.test(n) ? 0.3 : 1); }
-    if (this.net) { this.setCarry(null); if (this.weaponObj) { this.scene.remove(this.weaponObj); this.weaponObj = null; } if (this.offObj) { this.scene.remove(this.offObj); this.offObj = null; } }
+    if (this.net) { this.setCarry(null); this.releaseHand('weaponObj'); this.releaseHand('offObj'); }
     else this.dropMain(); if (!this.net) this.dropOff();
     if (killer && killer.isPlayer && !this.isPlayer) G.kills++;
     if (this.team === 'civ') SFX.scream(this.joints.neck, this.voice * 1.1, this.race); else SFX.grunt(this.joints.neck, this.voice * 0.8, this.race);
@@ -773,8 +695,8 @@ class Character {
     const who = this.isPlayer ? 'You' : this.name;
     if (!this.net || (G.player && this.pos.distanceTo(G.player.pos) < 25)) feed(piece === 'head' ? `${who} ${this.isPlayer ? 'were' : 'was'} decapitated!` : `${who} lost ${this.isPlayer ? 'your' : 'their'} ${PIECE_NAME[piece]}!`, this.isPlayer ? '' : (attacker && attacker.isPlayer ? 'good' : ''));
     if (this.net) {
-      if ((piece === 'armR' || piece === 'foreR') && this.weaponObj) { this.scene.remove(this.weaponObj); this.weaponObj = null; }
-      if ((piece === 'armL' || piece === 'foreL') && this.offObj) { this.scene.remove(this.offObj); this.offObj = null; }
+      if ((piece === 'armR' || piece === 'foreR') && this.weaponObj) { this.releaseHand('weaponObj'); }
+      if ((piece === 'armL' || piece === 'foreL') && this.offObj) { this.releaseHand('offObj'); }
       return true;
     }
     if (piece === 'armR' || piece === 'foreR') this.dropMain();
@@ -804,25 +726,23 @@ class Character {
   dropMain() {
     if (!this.equip.main) return; const id = this.equip.main; this.equip.main = null; this.drawing = false;
     let p = this.joints.haR.clone(), q = null;
-    if (this.weaponObj) { p = this.weaponObj.position.clone(); q = this.weaponObj.quaternion.clone(); this.scene.remove(this.weaponObj); this.weaponObj = null; }
-    if (this.offDef && !this.offObj && this.hasLeftHand()) { this.offObj = buildItemModel(this.equip.off); this.scene.add(this.offObj); }
+    if (this.weaponObj) { p = this.weaponObj.position.clone(); q = this.weaponObj.quaternion.clone(); this.releaseHand('weaponObj'); }
+    if (this.offDef && !this.offObj && this.hasLeftHand()) { this.offObj = this.handSocket(this.equip.off); }
     if (!this.preview) spawnPickup(id, p, this.jVel.haR.clone().clampLength(0, 5).add(new V3(rand(-1, 1), 2, rand(-1, 1))), q);
     if (this.isPlayer) UI.refresh();
   }
   dropOff() {
     if (!this.equip.off) return; const id = this.equip.off; this.equip.off = null;
     let p = this.joints.haL.clone(), q = null;
-    if (this.offObj) { p = this.offObj.position.clone(); q = this.offObj.quaternion.clone(); this.scene.remove(this.offObj); this.offObj = null; }
+    if (this.offObj) { p = this.offObj.position.clone(); q = this.offObj.quaternion.clone(); this.releaseHand('offObj'); }
     if (!this.preview) spawnPickup(id, p, this.jVel.haL.clone().clampLength(0, 5).add(new V3(rand(-1, 1), 2, rand(-1, 1))), q);
     if (this.isPlayer) UI.refresh();
   }
-  eachMesh(fn) { for (const s in this.segs) this.segs[s].traverse(o => { if (o.isMesh) fn(o); }); }
   freeze(t) {
     if (!this.alive) return; if (this.state !== 'active') { this.burning = 0; return; }
-    if (this.frozen <= 0) this.eachMesh(m => { if (m.userData.om === undefined) { m.userData.om = m.material; m.material = MAT_ICE; } });
     this.frozen = Math.max(this.frozen, t); this.burning = 0; this.combat.st = 'idle'; this.drawing = false;
   }
-  unfreeze() { this.frozen = 0; this.eachMesh(m => { if (m.userData.om !== undefined) { m.material = m.userData.om; delete m.userData.om; } }); }
+  unfreeze() { this.frozen = 0; }
   shatter(dir) {
     const killer = this.lastHitBy;
     for (const s in this.segs) {
@@ -834,10 +754,9 @@ class Character {
     SFX.shatter(this.joints.pelvis); shakeAt(this.pos, 0.2);
     feed(`${this.name} shattered!`, 'good');
     this.frozen = 0; this.die(killer, null, null);
-    if (this.cape) { this.cape.dispose(); this.cape = null; }
     this.dispose(); this.gone = true;
   }
-  applyCharred() { this.charred = true; this.eachMesh(m => { if (m.material !== MAT_ICE && !(m.material.metalness > 0.5)) m.material = MAT_CHAR; }); }
+  applyCharred() { this.charred = true; }
   /* ---------- render sync ---------- */
   syncJoints() { if (this.rag && (this.state === 'ragdoll' || this.state === 'dead')) for (const n in this.rag.pts) this.joints[n].copy(this.rag.pts[n].p); }
   /* bigger and smaller races: draw from joints scaled around the feet (or the pelvis when ragdolled) */
@@ -856,8 +775,7 @@ class Character {
   }
   setHidden(on) {
     if (this.hiddenFx === on) return; this.hiddenFx = on; const vis = !on || this.isPlayer;
-    for (const k in this.segs) this.segs[k].visible = vis; if (this.weaponObj) this.weaponObj.visible = vis; if (this.offObj) this.offObj.visible = vis; if (this.tag) this.tag.visible = vis; if (this.ring) this.ring.visible = vis; if (this.carryObj) this.carryObj.visible = vis; if (this.cape && this.cape.mesh) this.cape.mesh.visible = vis;
-    if (this.isPlayer) for (const k in this.segs) this.segs[k].traverse(o => { if (o.material && !o.material._hidClone) { o.material = o.material.clone(); o.material._hidClone = true; o.material.transparent = true; } if (o.material) o.material.opacity = on ? 0.3 : 1; });
+    for (const k in this.segs) this.segs[k].visible = vis; if (this.weaponObj) this.weaponObj.visible = vis; if (this.offObj) this.offObj.visible = vis; if (this.tag) this.tag.visible = vis; if (this.ring) this.ring.visible = vis; if (this.carryObj) this.carryObj.visible = vis;
   }
   orient() {
     if (this.gone) return; if (this.grab) this.holdCorpse(); const J = this.shaped ? this.scaledJoints() : this.joints; this.drawJ = J; torsoFwd(J, _tf);

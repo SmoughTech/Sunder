@@ -152,14 +152,14 @@ window.ArmGear=(()=>{
    }else return;
    merge(p)
  }
- function shell(m,n,side,code,P,item,hd){
+ function shell(m,n,side,code,P,item){
    const segment=m.c.segs[n+code];if(!segment)return;
-   const id=Wardrobe.base(m.id),upper=n==='uArm',frog=hd&&id==='frog';
+   const id=Wardrobe.base(m.id),upper=n==='uArm',frog=id==='frog';
    if(upper&&item.kind==='gloves')return;
    const g=group(segment,item.name+' / '+n);
-   const shape=hd?({'rat-king':1.34,'wolf-form':1.133,elf:.963,halfling:.97,undead:.883,gorgon:.98,djinn:1.13,reptilian:1.068,troglodyte:1.127})[id]||1:.862;
+   const shape=({'rat-king':1.34,'wolf-form':1.133,elf:.963,halfling:.97,undead:.883,gorgon:.98,djinn:1.13,reptilian:1.068,troglodyte:1.127})[id]||1;
    const radius=(upper?.079:.064)*shape;
-   const len=upper?.28:frog?.235:!hd?.233:.28;
+   const len=!upper&&frog?.235:.28;
    const limb=(a,t,d=0)=>{
      const r=radius*(.976+.101*sin(t*PI*1.486)-t*(upper?.173:.299))+d;
      return [r*sin(a),t*len,r*cos(a)*1.036-.004*sin(PI*t)]
@@ -181,21 +181,12 @@ window.ArmGear=(()=>{
        }
      }
    }
-   if(!hd&&!upper&&item.kind!=='rags'){
-     // The original game model has the fist baked into the forearm.
-     const leather=mat(0x442f25,.774),hard=item.kind!=='gloves';
-     ball(g,leather,[0,.249,0],[.054,.063,.047],12);
-     const f=(a,t,d=0)=>[sin(a)*(.058+d),.189+t*.056,cos(a)*(.053+d)];
-     patch(g,hard?P.col:leather,20,6,(u,v)=>f(u*tau,v),true);
-     for(const t of [.076,.96])path(g,hard?P.trim:P.rim,u=>f(u*tau,t,.001),.003,22);
-     if(hard)ball(g,P.col,[0,.257,.032],[.046,.042,.019],9)
-   }
    merge(g)
  }
  function fit(m){
    const arms=m.gear.arms;if(!arms||m.spider)return;
-   const item=Slots.info('arms',arms),P=palette(item),hd=Wardrobe.hd(m.id);
-   for(const side of [-1,1])for(const n of ['uArm','fArm'])shell(m,n,side,side===1?'L':'R',P,item,hd)
+   const item=Slots.info('arms',arms),P=palette(item);
+   for(const side of [-1,1])for(const n of ['uArm','fArm'])shell(m,n,side,side===1?'L':'R',P,item)
  }
  return {fit}
 })();

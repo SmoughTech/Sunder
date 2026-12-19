@@ -2,20 +2,21 @@
 const FrogViewer=(()=>{
  const $=id=>document.getElementById(id), tabs=[...document.querySelectorAll('button[data-mode]')], views=[...document.querySelectorAll('button[data-view]')], panels=$('panels'), canvases=[...panels.querySelectorAll('canvas')];
  let which='all',params={angle:.095,pitch:.155,zoom:1,look:.701},moving=false,drag=null,last=0,requested=false;
- const ids=()=>which==='all'?[0,1,2,3]:which==='bare'?[0,1]:[2,3];
+ const ids=()=>which==='all'?[0,1]:which==='bare'?[0]:[1];
  const setActive=(buttons,key,value)=>buttons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset[key]===value)));
  function frame(i,w,h,p=params){
    const o={...p};
    if(p.zoom>2.3&&p.look>1.1) o.minWidth=1.64;
-   else if(which==='all'&&p.zoom<=1.05&&w/h<.71)o.minWidth=1.32;
-   const side=Math.abs(Math.sin(o.angle));
-   if(i>=2&&o.zoom<=1.05) o.x=-.08*Math.sin(o.angle)*Math.cos(o.angle)+.02*Math.cos(o.angle);
-   if(o.zoom<=1.05&&i>=2) o.zoom*=Math.min(1,1.38/(1.35+.13*side));
+   if(i===1&&o.zoom<=1.05){
+    const side=Math.abs(Math.sin(o.angle));
+    o.x=-.08*Math.sin(o.angle)*Math.cos(o.angle)+.02*Math.cos(o.angle);
+    o.zoom*=Math.min(1,1.38/(1.35+.13*side));
+   }
    return Studio.draw(i,w,h,o)
  }
  function redraw(){
    const list=ids(), rect=canvases[list[0]].getBoundingClientRect();
-   const scale=moving||drag?Math.min(1,590/rect.height):Math.min(2,Math.max(1.35,devicePixelRatio),1480/rect.height);
+   const scale=moving||drag?Math.min(1,590/rect.height,1960/rect.width):Math.min(2,Math.max(1.35,devicePixelRatio),1480/rect.height,2900/rect.width);
    const w=Math.max(4,Math.floor(rect.width*scale)),h=Math.max(4,Math.floor(rect.height*scale));
    for(const i of list){
     const can=canvases[i];
@@ -82,16 +83,15 @@ const FrogViewer=(()=>{
   type('SUNDER',40,68,'40px Georgia',gold,'left',9);
   g.fillStyle='#445044';g.fillRect(287,31,2,44);
   type('Frogman',320,70,'52px Georgia',white);
-  const group=n>2?'CHARACTER STUDY':list[0]===2?'PLATE  /  SWORD  /  SHIELD':'UNEQUIPPED';
-  type(group,w-36,64,'600 24px Segoe UI',gold,'right',4);
+  if(n>1)type('CHARACTER STUDY',w-36,64,'600 24px Segoe UI',gold,'right',4);
   for(let j=0;j<n;j++){
     const i=list[j],x=j*panelWidth;
     g.drawImage(frame(i,panelWidth,fh,cfg),x,104);
     g.fillStyle='#927546';g.fillRect(x,103,panelWidth,2);
-    if(j){g.fillStyle=j===2?'#917750':'#2e4545';g.fillRect(x-1,104,j===2?3:1,h-126)}
-    g.fillStyle=i%2?'#132826':'#0c1c1e';g.fillRect(x+1,h-92,panelWidth-2,92);
-    type(i%2?'After':'Before',x+32,h-31,'44px Georgia',i%2?gold:white);
-    type(i>1?'EQUIPPED':'UNEQUIPPED',x+panelWidth-32,h-34,'600 22px Segoe UI','#a8bab7','right',3);
+    if(j){g.fillStyle='#917750';g.fillRect(x-1,104,2,h-126)}
+    g.fillStyle=i?'#132826':'#0c1c1e';g.fillRect(x+1,h-92,panelWidth-2,92);
+    type(i?'Equipped':'Unequipped',x+32,h-31,'44px Georgia',i?gold:white);
+    if(i)type('LILY PLATE',x+panelWidth-32,h-34,'600 22px Segoe UI','#a8bab7','right',3);
   }
   return cv;
  }

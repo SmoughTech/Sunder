@@ -13,12 +13,9 @@ window.PlayLoadout=(()=>{
  const tint=value=>Number.isInteger(value)&&value>=0&&value<=0xffffff?value:undefined;
  function read(c,app=c?.app){
    if(!c||c.gone||c.beast||c.monster)return null;
-   // Guards, bandits, townsfolk and the walking dead are people too: they wear the same models and gear as players.
-   // Nothing here may send a person back to the old blocky body: a race with no model of its own borrows the human one,
-   // and a piece of gear with no art of its own is left off.
+   // Other humanoids, including zombies, share the human rig.
    let race=c.race||app?.race||'human';
-   // (Spirits, robed wraiths and the bloated dead are monsters with shapes of their own, not people: they keep them.)
-   if(!supported[race]){if(race==='zombie'||SH.RACES[race])race='human';else return null}
+   if(!supported[race])race='human';
    const wolf=race==='werewolf'&&(c.wolf||(!c.race&&app?.wolf));
    const id=wolf?'wolf-form-hd':supported[race],eq=c.equip||{};
    const gear=Slots.empty();
@@ -77,5 +74,5 @@ window.PlayLoadout=(()=>{
     if(quiver)arrows(model);
     return model
  }
- return {read,make}
+ return {read,make,arrows,wear}
 })();

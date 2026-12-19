@@ -2,11 +2,11 @@
 // Big procedural monsters. They share the Beast interface (beast = true) so the net code,
 // name tags and hit effects treat them like animals; only the model and animation differ.
 const MONSTER_DEF = {
-  minotaur: { kind: 'biped', s: 1.55, skin: 0x5a3a26, cloth: 0x3a2a20, head: 'bull', weapon: 'labrys' },
-  giant: { kind: 'biped', s: 2.45, skin: 0xc8957a, cloth: 0x6a5238, head: 'giant', weapon: 'trunk' },
-  centaur: { kind: 'centaur', s: 1.15, skin: 0xd0a080, coat: 0x6a3e22, weapon: 'greataxe' },
-  eye: { kind: 'eye', s: 1.0, skin: 0xe8e0d0, iris: 0x7a3aa8 },
-  treant: { kind: 'biped', s: 2.7, skin: 0x5a4028, cloth: 0x3a5a2a, head: 'treant', weapon: null }
+  minotaur: { kind: 'biped', s: 1.55 },
+  giant: { kind: 'biped', s: 2.45 },
+  centaur: { kind: 'centaur', s: 1.15 },
+  eye: { kind: 'eye', s: 1.0, iris: 0x7a3aa8 },
+  treant: { kind: 'biped', s: 2.7 }
 };
 const isMonster = sp => !!MONSTER_DEF[sp];
 class Monster {
@@ -20,55 +20,34 @@ class Monster {
     this.phase = 0; this.speed = 0; this.t = Math.random() * 10;
     this.build(); scene.add(this.root);
   }
-  M(c, o) { return new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.9 }, o || {})); }
-  part(parent, geo, mat, x, y, z) { const m = new THREE.Mesh(geo, mat); m.position.set(x || 0, y || 0, z || 0); m.castShadow = true; parent.add(m); return m; }
   piv(parent, x, y, z) { const g = new THREE.Group(); g.position.set(x || 0, y || 0, z || 0); parent.add(g); return g; }
-  weapon(hand, kind) {
-    const wd = this.M(0x4a3424), ir = this.M(0x55575c, { metalness: 0.6, roughness: 0.45 });
-    if (kind === 'labrys') { this.part(hand, new THREE.CylinderGeometry(0.035, 0.04, 1.5, 6), wd, 0, -0.1, 0); for (const sd of [-1, 1]) { const b = this.part(hand, new THREE.CylinderGeometry(0.28, 0.28, 0.04, 3, 1, false, 0, Math.PI), ir, sd * 0.14, 0.52, 0); b.rotation.set(0, sd > 0 ? 0 : Math.PI, Math.PI / 2); } }
-    else if (kind === 'trunk') { const t = this.part(hand, new THREE.CylinderGeometry(0.09, 0.16, 1.4, 7), this.M(0x5a3f28), 0, 0.15, 0); for (let i = 0; i < 3; i++) this.part(hand, new THREE.CylinderGeometry(0.02, 0.03, 0.3, 4), this.M(0x5a3f28), Math.cos(i * 2) * 0.12, 0.6 + i * 0.1, Math.sin(i * 2) * 0.12).rotation.z = 0.8; }
-    else if (kind === 'greataxe') { this.part(hand, new THREE.CylinderGeometry(0.03, 0.035, 1.6, 6), wd, 0, 0.05, 0); const b = this.part(hand, new THREE.CylinderGeometry(0.34, 0.34, 0.035, 3, 1, false, 0, Math.PI * 0.9), ir, 0.16, 0.66, 0); b.rotation.set(0, 0, Math.PI / 2); }
-  }
-  arm(parent, side, skin, len) {
-    const sh = this.piv(parent, side * 0.27, 0.5, 0); this.part(sh, new THREE.SphereGeometry(0.1, 8, 6), skin);
-    this.part(sh, new THREE.CylinderGeometry(0.075, 0.065, len, 7), skin, 0, -len / 2, 0); const el = this.piv(sh, 0, -len, 0);
-    this.part(el, new THREE.CylinderGeometry(0.065, 0.055, len * 0.95, 7), skin, 0, -len * 0.47, 0); const hand = this.piv(el, 0, -len * 0.95, 0); this.part(hand, new THREE.SphereGeometry(0.07, 7, 5), skin);
-    return { sh, el, hand };
+  // Preserve the native animation pivots for Dread and the gameplay joints
+  // used by effects. The boss mesh and its weapon attach to these pivots.
+  arm(parent, side, len) {
+    const sh = this.piv(parent, side * 0.27, 0.5, 0);
+    const el = this.piv(sh, 0, -len, 0);
+    return { sh, el, hand: this.piv(el, 0, -len * 0.95, 0) };
   }
   build() {
-    const D = this.D, r = this.root = new THREE.Group(), body = this.body = this.piv(r, 0, 0, 0); body.scale.setScalar(D.s);
-    const skin = this.M(D.skin), cloth = this.M(D.cloth || 0x3a2a20);
-    if (D.kind === 'biped') {
-      const hips = this.hips = this.piv(body, 0, 0.95, 0); this.part(hips, new THREE.BoxGeometry(0.42, 0.22, 0.26), cloth);
-      this.legs = [-1, 1].map(sd => { const h = this.piv(hips, sd * 0.13, -0.05, 0); this.part(h, new THREE.CylinderGeometry(0.1, 0.085, 0.46, 7), D.head === 'bull' ? skin : cloth, 0, -0.23, 0); const k = this.piv(h, 0, -0.46, 0); this.part(k, new THREE.CylinderGeometry(0.08, 0.065, 0.44, 7), skin, 0, -0.22, 0); this.part(k, D.head === 'bull' ? new THREE.CylinderGeometry(0.07, 0.09, 0.1, 6) : new THREE.BoxGeometry(0.14, 0.08, 0.24), this.M(0x2a2420), 0, -0.45, 0.03); return { h, k }; });
-      const torso = this.torso = this.piv(hips, 0, 0.1, 0); this.part(torso, new THREE.BoxGeometry(0.56, 0.62, 0.32), skin, 0, 0.3, 0); this.part(torso, new THREE.BoxGeometry(0.5, 0.16, 0.34), cloth, 0, 0.04, 0);
-      if (D.head === 'giant') { this.part(torso, new THREE.SphereGeometry(0.3, 10, 8), skin, 0, 0.2, 0.06).scale.set(1, 0.9, 0.8); }
-      const neck = this.neck = this.piv(torso, 0, 0.66, 0);
-      if (D.head === 'bull') { const h = this.part(neck, new THREE.BoxGeometry(0.26, 0.26, 0.3), skin, 0, 0.13, 0.04); this.part(neck, new THREE.BoxGeometry(0.2, 0.16, 0.18), this.M(0x3a261a), 0, 0.07, 0.24);
-        for (const sd of [-1, 1]) { const hn = this.part(neck, new THREE.ConeGeometry(0.045, 0.34, 6), this.M(0xe8dcc0), sd * 0.2, 0.28, 0.02); hn.rotation.z = -sd * 1.0; } this.part(neck, new THREE.TorusGeometry(0.05, 0.012, 5, 10), this.M(0xc8a040, { metalness: 0.7 }), 0, 0.02, 0.33); }
-      else if (D.head === 'treant') {   // a bark face with glowing green eyes under a crown of leaves and twisted branches
-        this.part(neck, new THREE.BoxGeometry(0.3, 0.36, 0.26), skin, 0, 0.18, 0.02); for (const sd of [-1, 1]) this.part(neck, new THREE.SphereGeometry(0.03, 6, 5), this.M(0x9aff8a, { emissive: 0x4ac03a }), sd * 0.07, 0.22, 0.15);
-        const leaf = this.M(0x2e6a2a), leaf2 = this.M(0x4a8a34); for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28; this.part(neck, new THREE.IcosahedronGeometry(0.22, 0), i % 2 ? leaf : leaf2, Math.cos(a) * 0.2, 0.5 + (i % 3) * 0.06, Math.sin(a) * 0.16); } this.part(neck, new THREE.IcosahedronGeometry(0.28, 0), leaf, 0, 0.66, 0);
-        for (const sd of [-1, 1]) { const br = this.part(neck, new THREE.CylinderGeometry(0.02, 0.04, 0.5, 5), skin, sd * 0.22, 0.4, -0.05); br.rotation.z = -sd * 0.8; } for (const sd of [-1, 1]) { const m2 = this.part(torso, new THREE.SphereGeometry(0.16, 8, 6), leaf2, sd * 0.3, 0.6, 0); m2.scale.set(1, 0.5, 1); } }
-      else { this.part(neck, new THREE.SphereGeometry(0.17, 10, 8), skin, 0, 0.16, 0.02); this.part(neck, new THREE.BoxGeometry(0.22, 0.14, 0.12), this.M(0x6a4a2a), 0, 0.06, 0.12); for (const sd of [-1, 1]) this.part(neck, new THREE.SphereGeometry(0.022, 5, 4), this.M(0x1a1410), sd * 0.06, 0.2, 0.16); }
-      this.arms = [-1, 1].map(sd => this.arm(torso, sd, skin, 0.36));
-      this.weapon(this.arms[1].hand, D.weapon); this.headY = 1.95;
-    } else if (D.kind === 'centaur') {
-      const coat = this.M(D.coat), hoof = this.M(0x2a2420);
-      const barrel = this.hips = this.piv(body, 0, 1.15, 0); this.part(barrel, new THREE.SphereGeometry(1, 12, 9), coat).scale.set(0.34, 0.36, 0.8);
-      this.legs = []; for (const fz of [0.55, -0.55]) for (const sd of [-1, 1]) { const h = this.piv(barrel, sd * 0.2, -0.15, fz); this.part(h, new THREE.CylinderGeometry(0.09, 0.06, 0.52, 7), coat, 0, -0.26, 0); const k = this.piv(h, 0, -0.52, 0); this.part(k, new THREE.CylinderGeometry(0.05, 0.045, 0.46, 6), coat, 0, -0.23, 0); this.part(k, new THREE.CylinderGeometry(0.055, 0.065, 0.08, 6), hoof, 0, -0.48, 0); this.legs.push({ h, k, front: fz > 0, sd }); }
-      const tail = this.part(barrel, new THREE.CylinderGeometry(0.06, 0.02, 0.7, 5), this.M(0x2a1a10), 0, -0.1, -0.95); tail.rotation.x = -0.6;
-      const torso = this.torso = this.piv(barrel, 0, 0.25, 0.62); this.part(torso, new THREE.BoxGeometry(0.46, 0.62, 0.28), skin, 0, 0.32, 0); this.part(torso, new THREE.BoxGeometry(0.5, 0.3, 0.32), this.M(0x5a4a3a, { metalness: 0.3 }), 0, 0.46, 0);
-      const neck = this.neck = this.piv(torso, 0, 0.68, 0); this.part(neck, new THREE.SphereGeometry(0.15, 10, 8), skin, 0, 0.14, 0); this.part(neck, new THREE.BoxGeometry(0.3, 0.16, 0.32), this.M(0x2a1a10), 0, 0.22, -0.04);
-      this.arms = [-1, 1].map(sd => this.arm(torso, sd, skin, 0.3)); this.weapon(this.arms[1].hand, 'greataxe'); this.headY = 2.3;
-    } else {
-      const eye = this.eyeG = this.piv(body, 0, 2.1, 0); this.part(eye, new THREE.SphereGeometry(0.75, 20, 14), skin);
-      this.iris = this.part(eye, new THREE.SphereGeometry(0.34, 16, 10), this.M(D.iris, { emissive: D.iris, emissiveIntensity: 0.3 }), 0, 0, 0.55); this.iris.scale.z = 0.4;
-      this.part(eye, new THREE.SphereGeometry(0.15, 10, 8), this.M(0x0a0608), 0, 0, 0.66).scale.z = 0.4;
-      for (const sd of [-1, 1]) { const lid = this.part(eye, new THREE.SphereGeometry(0.79, 16, 8, 0, Math.PI * 2, 0, 0.9), this.M(0x6a4a5a), 0, 0, 0); lid.rotation.x = sd > 0 ? -0.15 : Math.PI + 0.15; }
-      this.tents = []; for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2, segs = []; let p = this.piv(eye, Math.cos(a) * 0.45, -0.55, Math.sin(a) * 0.45); for (let k = 0; k < 5; k++) { this.part(p, new THREE.SphereGeometry(0.09 - k * 0.013, 7, 5), this.M(0x6a4a5a)); segs.push(p); p = this.piv(p, 0, -0.17, 0); } this.tents.push({ segs, a }); }
-      this.glow = glowSprite(D.iris, 2.2); this.glow.position.set(0, 0, 0.9); eye.add(this.glow); this.headY = 2.9;
+    const D = this.D, r = this.root = new THREE.Group(), body = this.body = this.piv(r, 0, 0, 0);
+    body.scale.setScalar(D.s);
+    if (D.kind === 'eye') {
+      this.eyeG = this.piv(body, 0, 2.1, 0);
+      this.glow = glowSprite(D.iris, 2.2); this.glow.position.set(0, 0, 0.9);
+      this.eyeG.add(this.glow); this.headY = 2.9;
+      return;
     }
+    const horse = D.kind === 'centaur';
+    this.hips = this.piv(body, 0, horse ? 1.15 : 0.95, 0);
+    this.legs = [];
+    for (const z of horse ? [0.55, -0.55] : [0]) for (const sd of [-1, 1]) {
+      const h = this.piv(this.hips, sd * (horse ? 0.2 : 0.13), horse ? -0.15 : -0.05, z);
+      this.legs.push({ h, k: this.piv(h, 0, horse ? -0.52 : -0.46, 0), front: z > 0, sd });
+    }
+    this.torso = this.piv(this.hips, 0, horse ? 0.25 : 0.1, horse ? 0.62 : 0);
+    this.neck = this.piv(this.torso, 0, horse ? 0.68 : 0.66, 0);
+    this.arms = [-1, 1].map(sd => this.arm(this.torso, sd, horse ? 0.3 : 0.36));
+    this.headY = horse ? 2.3 : 1.95;
   }
   saddle(out) { return out.copy(this.pos); }
   die() { if (!this.alive) return; this.alive = false; this.state = 'dead'; this.fall = 0.001; this.deadT = 0; this.bite = -1; if (this.ring) this.ring.visible = false; }
@@ -88,8 +67,7 @@ class Monster {
     const sw = this.bite >= 0 ? this.bite / 0.6 : -1, ca = this.castA;
     if (D.kind === 'eye') {
       const e = this.eyeG; e.position.y = 2.1 + Math.sin(this.t * 1.6) * 0.15 - (this.fall > 0 ? ease(this.fall) * 1.6 : 0); e.rotation.x = this.fall > 0 ? ease(this.fall) * 1.2 : Math.sin(this.t * 0.7) * 0.06;
-      this.iris.material.emissiveIntensity = 0.3 + ca * 1.6 + (this.alive ? 0 : -0.3); this.glow.material.opacity = 0.25 + ca * 0.7; this.glow.visible = this.alive; const pul = 1 + ca * 0.08 * Math.sin(this.t * 20); e.scale.setScalar(pul);
-      for (const T of this.tents) T.segs.forEach((p, k) => { if (k) { p.rotation.x = Math.sin(this.t * 2.2 + T.a * 3 + k * 0.7) * 0.35; p.rotation.z = Math.cos(this.t * 1.9 + T.a * 2 + k) * 0.3; } });
+      this.glow.material.opacity = 0.25 + ca * 0.7; this.glow.visible = this.alive; const pul = 1 + ca * 0.08 * Math.sin(this.t * 20); e.scale.setScalar(pul);
     } else {
       const fall = this.fall > 0 ? ease(this.fall) : 0; this.body.rotation.x = -fall * Math.PI / 2 * 0.98; this.body.position.y = fall * 0.25 * s;
       if (D.kind === 'biped') {

@@ -22,11 +22,6 @@ function build(){
  const out=path.join(root,'game/index.html');
  const live=require('../live-client.cjs');
  fs.writeFileSync(out,head+code+'\n</script>\n'+live.layers()+'</body>\n</html>\n');
- // the launcher gets the character model picker the dev launcher used to add
- const lp=path.join(root,'launcher/index.html'),mark='<script>\n/* sunder-models-picker */';let lh=fs.readFileSync(lp,'utf8');
- const at=lh.indexOf(mark);if(at>=0)lh=lh.slice(0,at)+lh.slice(lh.indexOf('</script>\n',at)+10);
- const end=lh.lastIndexOf('</body>');if(end<0)throw Error('launcher page has no body end');
- fs.writeFileSync(lp,lh.slice(0,end)+live.launcher()+lh.slice(end));
  return out;
 }
 module.exports=build;

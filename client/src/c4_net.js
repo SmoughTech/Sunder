@@ -10,20 +10,6 @@ const serverNow = () => performance.now() / 1000 + (Net.offset || 0);
 const me = () => { const e = Net.chars.get(Net.myId); return e ? e.c : null; };
 
 /* ---------- ground ---------- */
-function grassTexture() {
-  const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d');
-  x.fillStyle = '#4d6236'; x.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 12000; i++) { const g = randi(60, 115); x.fillStyle = `rgba(${g - 25},${g + 12},${g - 45},${rand(0.08, 0.3)})`; x.fillRect(rand(0, 512), rand(0, 512), rand(1, 3), rand(2, 7)); }
-  for (let i = 0; i < 50; i++) { x.fillStyle = `rgba(95,80,52,${rand(0.06, 0.16)})`; x.beginPath(); x.ellipse(rand(0, 512), rand(0, 512), rand(10, 46), rand(6, 28), rand(0, 3), 0, 7); x.fill(); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(30, 30); t.anisotropy = 4; return t;
-}
-function detailTexture() {
-  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
-  x.fillStyle = '#d8d8d8'; x.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 7000; i++) { const g = randi(150, 255); x.fillStyle = `rgba(${g},${g},${g},${rand(0.12, 0.35)})`; x.fillRect(rand(0, 256), rand(0, 256), rand(1, 3), rand(2, 6)); }
-  for (let i = 0; i < 30; i++) { x.fillStyle = `rgba(150,150,150,${rand(0.08, 0.18)})`; x.beginPath(); x.ellipse(rand(0, 256), rand(0, 256), rand(8, 30), rand(5, 18), rand(0, 3), 0, 7); x.fill(); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t;
-}
 const World = {
   built: false, seed: null, objs: [],
   build() { if (this.built) return; this.built = true; Trees.init(); Rocks.init(); Plants.init(); Lights.init(); Town.build(); },
@@ -33,13 +19,13 @@ const World = {
     if (this.seed === seed) return; this.seed = seed;
     for (const o of this.objs) { scene.remove(o); if (o.geometry) o.geometry.dispose(); } this.objs = [];
     for (const ch of this.chunks.values()) this.dropChunk(ch); this.chunks.clear();
-    const T = SH.genTerrain(seed); SH.setTerrain(T); const E = T.E; setTimeout(() => Sea.build(), 0); Town.syncIsle(seed);
+    const T = SH.genTerrain(seed); SH.setTerrain(T); Town.syncIsle(seed);
+    this.water?.material.dispose(); this.water = null;
+    Sea.apply();
     Grass.clear(); if (!this.groundMat) { const gt = GX.tex('ground'); this.groundMat = new THREE.MeshStandardMaterial({ map: gt.map, normalMap: gt.normalMap, vertexColors: true, roughness: 1 }); this.groundMat.normalScale.set(0.9, 0.9);
       // the same ground picture read twice more at broad scales breaks up the repeat: big soft patches of lighter and darker turf
       this.groundMat.onBeforeCompile = sh => { sh.uniforms.gfxSnow = GFX.uSnow; sh.vertexShader = sh.vertexShader.replace('#include <common>', 'varying float vGfxY;\n#include <common>').replace('#include <begin_vertex>', '#include <begin_vertex>\n vGfxY = (modelMatrix * vec4(position, 1.0)).y;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', 'uniform float gfxSnow; varying float vGfxY;\n#include <common>').replace('#include <map_fragment>', '#include <map_fragment>\n float mac = texture2D(map, vUv * 0.113).g; float mac2 = texture2D(map, vUv * 0.031 + 0.37).g; diffuseColor.rgb *= (0.62 + 0.55 * mac) * (0.7 + 0.42 * mac2); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))) * vec3(1.05, 0.98, 0.8), 0.22);').replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.54, 0.62), 0.92 * smoothstep(0.42, 0.62, mac * 0.55 + mac2 * 0.3 + gfxSnow * 0.52) * step(0.01, gfxSnow) * smoothstep(' + (SH.WL + 0.12).toFixed(3) + ', ' + (SH.WL + 0.4).toFixed(3) + ', vGfxY));'); }; const tg = new THREE.ConeGeometry(0.05, 0.28, 3); tg.translate(0, 0.14, 0); this.tuftGeo = tg; }
     this.biomeCols = SH.BIOMES.map(b => [new THREE.Color(b.ground), new THREE.Color(b.ground2)]);
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(E - SH.XMIN + 34, E + SH.ZMAX + 34), new THREE.MeshStandardMaterial({ color: 0x2d5f7c, transparent: true, opacity: 0.74, roughness: 0.15, metalness: 0.05, depthWrite: false }));
-    water.rotation.x = -Math.PI / 2; water.position.x = (E + SH.XMIN - 34) / 2; water.position.z = (SH.ZMAX + 34 - E) / 2; water.position.y = SH.WL; water.renderOrder = 2; this.add(water); this.water = water;
     // a dark forest on the mountains around the edge of the world
     { const tr = new THREE.CylinderGeometry(0.2, 0.28, 2, 6); tr.translate(0, 1, 0); const lf = new THREE.ConeGeometry(1.5, 4.2, 7); lf.translate(0, 3.6, 0);
       const pts = []; const H = SH.HALF, XW = SH.XMIN; for (let a = -H; a < H; a += 4.5) for (const off of [2, 9, 16]) { const o = off + rand(-1.5, 1.5); pts.push([a + rand(-1, 1), -H - o + 12], [XW - o + 12, a + rand(-1, 1)], [H + o - 12, a + rand(-1, 1)]); }
@@ -47,6 +33,15 @@ const World = {
       const m1 = new THREE.InstancedMesh(tr, mat(0x3a2a1c), pts.length), m2 = new THREE.InstancedMesh(lf, mat(0x223a22), pts.length); const M = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new V3();
       pts.forEach(([x, z], k) => { const s = rand(1, 1.6); sc.set(s, s, s); M.compose(new V3(x, GH(x, z), z), q, sc); m1.setMatrixAt(k, M); m2.setMatrixAt(k, M); });
       m1.frustumCulled = m2.frustumCulled = false; this.add(m1); this.add(m2); }
+  },
+  // The reduced water setting only needs a plane. Never put it under the
+  // full shader during loading, even for a single frame.
+  basicWater() {
+    if (this.water) return this.water;
+    const E = SH.terrain().E;
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(E - SH.XMIN + 34, E + SH.ZMAX + 34), new THREE.MeshStandardMaterial({ color: 0x2d5f7c, transparent: true, opacity: 0.74, roughness: 0.15, metalness: 0.05, depthWrite: false }));
+    water.rotation.x = -Math.PI / 2; water.position.x = (E + SH.XMIN - 34) / 2; water.position.z = (SH.ZMAX + 34 - E) / 2; water.position.y = SH.WL; water.renderOrder = 2; this.add(water); this.water = water;
+    return water;
   },
   /* ground for one 50 m chunk: biome colours blended at the borders, slopes go to dirt and rock, shores to sand */
   buildChunk(ci, cj) {
@@ -861,7 +856,7 @@ function connect(url, acct) {
     if (m.t === 'welcome' && m.s2 && !second) { try { const u = new URL(url); u.searchParams.set('s2', m.s2); if (Net.ws2) { try { Net.ws2.close(); } catch (e) { } } const w2 = new WebSocket(u.toString()); Net.ws2 = w2; w2.onmessage = e2 => { if (Net.ws2 === w2) onData(e2, true); }; w2.onerror = () => { }; w2.onclose = () => { if (Net.ws2 === w2) Net.ws2 = null; }; } catch (e) { Net.ws2 = null; } }
     if (m.t === 's') { Lag.sn++; Lag.sb += ev.data.length; if (ev.data.length > Lag.smax) Lag.smax = ev.data.length; } else if (ev.data.length > Lag.big) { Lag.big = ev.data.length; Lag.bigT = m.t; } const t0 = performance.now(); try { onMsg(m); } catch (e) { console.error(e && e.stack ? e.stack : e); Lag.errs = (Lag.errs || 0) + 1; Lag.lastErr = String(e && e.stack ? e.stack : e).split('\n').slice(0, 3).join(' | ').slice(0, 300); } const d = performance.now() - t0; Lag.msg += d; Lag.busy += d; };
   ws.onmessage = ev => onData(ev, false);
-  ws.onclose = () => { if (Net.ws2) { try { Net.ws2.close(); } catch (e) { } Net.ws2 = null; } const was = Net.connected || Net.linked; Net.linked = false; $('charsel').classList.add('hidden'); Net.connected = false; UI.disconnected(was ? 'Disconnected from the server.' : 'Could not reach the server at ' + url + '.'); };
+  ws.onclose = () => { if (Net.ws !== ws) return; Preload.cancel(); if (Net.ws2) { try { Net.ws2.close(); } catch (e) { } Net.ws2 = null; } const was = Net.connected || Net.linked; Net.linked = false; $('charsel').classList.add('hidden'); Net.connected = false; UI.disconnected(was ? 'Disconnected from the server.' : 'Could not reach the server at ' + url + '.'); };
   ws.onerror = () => { };
 }
 function resetWorld() {
@@ -896,6 +891,18 @@ const Chunks = {
   },
   pump(ms) {
     if (this.qi >= this.q.length) return; const t0 = performance.now();
+    // On entry build the visible ground around our feet before distant trees.
+    if (Preload.entering && G.player) {
+      const {x,z} = G.player.pos;
+      let end = this.qi;
+      for (let i = this.qi; i < this.q.length; ++i) {
+        const e = this.q[i];
+        if (e && e[0] >= 0 && (e[3]-x)**2 + (e[4]-z)**2 < 25*25) {
+          this.q[i] = this.q[end]; this.q[end++] = e;
+        }
+      }
+      ms = 12;
+    }
     while (this.qi < this.q.length) {
       const e = this.q[this.qi++]; if (!e || e[0] < 0) continue; const d = e[1]; this.pend.delete(e[0] + ':' + e[2]);
       if (e[0] === 0) { if (!Trees.map.has(e[2])) Trees.add(d); } else if (e[0] === 1) Rocks.add(d); else if (e[0] === 3) Items.set(d); else Plants.add(d);
@@ -914,12 +921,11 @@ function onMsg(m) {
     case 'duel': Social.onDuel(m); break;
     case 'trade': Social.onTrade(m); break;
     case 'welcome':
-      if (typeof Preload !== 'undefined') setTimeout(() => Preload.start(), 0);
       Net.inWorld = true;   // updates are let in only from here: one that raced ahead of this message on the second connection would be wiped by the reset below (its copy on this connection follows)
       World.build(); if (m.seed != null) World.setTerrain(m.seed); resetWorld(); Net.connected = true; Net.serverV = m.v; Net.serverName = m.name; Net.time = m.time; Net.dayLen = m.dayLen; Net.timeAt = performance.now() / 1000; Weather.set(m.wx);
       Chunks.reset(m.chunk || 50); Forts.load(m.forts || []); Dungeons.load(m.dungeons); Portals.load(m.portals); Trees.load(m.trees); Rocks.load(m.rocks); for (const it of m.items) Items.set(it); Plants.load(m.plants || []); Structs.load(m.structs || []); Camps.load(m.pois || []);
       for (const L of m.chars) onLook(L);
-      Net.name = m.me; Net.you = null; Net.myId = 0; $('charsel').classList.add('hidden'); UI.hideDeath(); UI.connected(); break;
+      Net.name = m.me; Net.you = null; Net.myId = 0; $('charsel').classList.add('hidden'); UI.hideDeath(); UI.connected(); Preload.start(); break;
     case 'you': {
       const first = !Net.you || Net.myId !== m.id; Net.you = m; Net.youAt = performance.now() / 1000; Net.admin = m.admin; Abil.onYou(m); Net.rl = m.rl ? { left: m.rl[0], total: m.rl[1], at: performance.now() / 1000 } : null;
       if (first) { Net.myId = m.id; const e = Net.chars.get(m.id) || wakeChar(m.id); if (e) { G.player = e.c; e.c.isPlayer = true; if (e.c.ring) { e.c.scene.remove(e.c.ring); } addRing(e.c, 0xf3d998); refreshTag(e); } }
@@ -955,7 +961,7 @@ function onMsg(m) {
     case 'shop': Shop.open(m); break;
     case 'bedopts': { const esc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), P = $('bedPanel'); P.innerHTML = `<h3>ASSIGN BED <span style="cursor:pointer" id="bedCl">✕</span></h3><div style="font-size:11px;color:var(--dim);margin:2px 0 6px">Now: ${esc(m.cur || 'nobody')}</div>` + m.opts.map((o, i) => `<button class="bopt" data-i="${i}">${esc(o.lbl)}</button>`).join(''); P.classList.remove('hidden');
       P.querySelectorAll('.bopt').forEach(b => b.onclick = () => { const o = m.opts[+b.dataset.i]; send({ t: 'bed', id: m.id, op: 'set', k: o.k, n: o.n }); P.classList.add('hidden'); }); $('bedCl').onclick = () => P.classList.add('hidden'); break; }
-    case 'chars': Net.inWorld = false; CharSel.show(m); break;
+    case 'chars': Preload.cancel(); Net.inWorld = false; CharSel.show(m); break;
     case 'kick': UI.disconnected(m.reason); break;
     case 'ways': Ways.open(m); break;
     case 'mine': Social.mine = m.list || []; if (typeof Social.drawMap === 'function' && !$('mapPanel')?.classList.contains('hidden')) try { Social.drawMap(); } catch (e) { } break;

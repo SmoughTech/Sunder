@@ -3,7 +3,7 @@ window.CharacterStudio=(()=>{
  const $=id=>document.getElementById(id),all=s=>Array.from(document.querySelectorAll(s)),listen=(id,fn)=>$(id).onclick=fn;
  const copy=x=>JSON.parse(JSON.stringify(x)),clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), icon=LabIcon;
  const scene=LabScene,rig=LabRig,clips=LabMotion.clips;
- const list=[...Creatures.roster,...LabRoster.list.filter(x=>x.category==='HD'),{id:'rat-king',name:'Rat King',description:'A gutter king and his living swarm.',category:'HD'},{id:'djinn',name:'Djinn',description:'A storm spirit with a crown of fire.',category:'HD'},...LabRoster.list.filter(x=>x.category!=='HD')];
+ const list=[...Creatures.roster,...LabRoster.list,{id:'rat-king',name:'Rat King',description:'A gutter king and his living swarm.',category:'HD'},{id:'djinn',name:'Djinn',description:'A storm spirit with a crown of fire.',category:'HD'}];
  const meta=id=>list.find(x=>x.id===id),clipInfo=id=>Creatures.info(doc?.id,id);
  const gearSet=id=>StudioArmory.catalog(id),stock=id=>Wardrobe.normalize(id,Slots.empty());
  let linked=Slots.empty();
@@ -14,8 +14,10 @@ window.CharacterStudio=(()=>{
  }
  const packet=()=>copy({...doc,gear:activeGear(doc)});
  const remember=()=>copy({...doc,_preview:linked});
- const pairs=new Map();
- for(const x of list.filter(q=>q.id.endsWith('-hd'))){const base=x.id==='frog-hd'?'frogfolk':x.id.slice(0,-3);pairs.set(x.id,base);pairs.set(base,x.id)}
+ // Keep saved animations, links and local drafts for the former race IDs.
+ const oldId=id=>id==='frog-hd'?'frogfolk':id.replace(/-hd$/,'');
+ const aliases=new Map(LabRoster.list.map(({id})=>[oldId(id),id]));
+ const modelId=id=>aliases.get(id)||id;
  const start=id=>({id,gear:stock(id),tracks:{},clip:'idle',tick:0});
  const cache=new Map(),library=new Map(),thumbs=[],past=[],future=[];
  const previous='sunder.studio.v1.',locals='sunder.studio.slots.',fileTag='sunder.character-studio.v1';
@@ -41,6 +43,7 @@ window.CharacterStudio=(()=>{
  function say(t){clearTimeout(reportTimeout);$('toast').textContent=t;$('toast').hidden=false;reportTimeout=setTimeout(()=>$('toast').hidden=true,2400)}
  function setIcon(el,n,title){el.innerHTML=icon(n);el.title=title;el.setAttribute('aria-label',title)}
  function validate(d){
+  if(d)d={...d,id:modelId(d.id)};
   if(!d||!meta(d.id)||!clipInfo(d.clip)||!d.gear||(typeof d.gear.armor!=='boolean'&&typeof d.gear.torso!=='string'))throw Error('Invalid character or animation.');
   const g=gearSet(d.id),a=g.main.find(x=>x.id===d.gear.main),b=g.off.find(x=>x.id===d.gear.off);
   if(!a||!b||(a.twoH&&b.id))throw Error('Invalid equipment.');
@@ -64,7 +67,8 @@ window.CharacterStudio=(()=>{
   if(library.has(id))return library.get(id);
   let y=start(id);
   try{
-   const current=localStorage.getItem(locals+id),raw=current||localStorage.getItem(previous+id);
+   const current=localStorage.getItem(locals+id)||localStorage.getItem(locals+oldId(id));
+   const raw=current||localStorage.getItem(previous+id)||localStorage.getItem(previous+oldId(id));
    if(raw){const v=validate(JSON.parse(raw));if(v.id===id)y=current?v:{...v,gear:{...stock(id),count:v.gear.count}}}
   }catch{savedOk=false}
   library.set(id,y);return y
@@ -125,24 +129,19 @@ window.CharacterStudio=(()=>{
  }
  function startRoster(){
   const frag=document.createDocumentFragment();
-  for(const category of ['HD','Game']){
-   const div=document.createElement('div');div.className='section';div.dataset.section=category;div.textContent=category==='HD'?'High detail':'Game roster';frag.append(div);
-   for(const x of list.filter(a=>a.category===category)){
+  for(const x of list){
     const el=document.createElement('button');el.className='char';el.dataset.id=x.id;el.title=x.description;
     const can=document.createElement('canvas');can.width=can.height=100;can.setAttribute('aria-hidden','true');el.append(can,document.createTextNode(x.name));
-    if(x.category==='HD'){const mark=document.createElement('small');mark.textContent='HD';el.append(mark)}
     el.onclick=()=>enter(x.id);frag.append(el);
     if(window.LabFaces?.[x.id]){
      const photo=new Image();photo.onload=()=>{can.getContext('2d').drawImage(photo,0,0,can.width,can.height)};
      photo.onerror=()=>thumbs.push({x,can});photo.src=LabFaces[x.id]
     }else thumbs.push({x,can})
-   }
   }
   $('roster').append(frag);$('count').textContent=list.length;
   $('search').oninput=()=>{
     const term=$('search').value.trim().toLowerCase();let n=0;
     for(const b of all('.char')){const x=meta(b.dataset.id);b.hidden=!(x.name+' '+x.id+' '+x.category+' '+x.description).toLowerCase().includes(term);if(!b.hidden)n++}
-    for(const h of all('.section'))h.hidden=!all('.char:not([hidden])').some(el=>meta(el.dataset.id).category===h.dataset.section);
     $('count').textContent=n;
     if(!n){if(!$('none')){const p=document.createElement('p');p.id='none';p.textContent='No matching characters.';$('roster').append(p)}}else $('none')?.remove()
   }
@@ -174,8 +173,6 @@ window.CharacterStudio=(()=>{
   doc=load(id);timeFloat=doc.tick;model=create(id,activeGear(doc));scene.activate(model);
   if(changed){scene.reset(keepView);$('view').value=spin?'orbit':keepView;$('toast').hidden=true;document.querySelector('.insides')?.scrollTo(0,0)}
   if(!changed&&$('view').value==='face')scene.reset('face');
-  $('swapLook').hidden=!pairs.has(id);
-  $('swapLook').textContent=id.endsWith('-hd')?'View original':'View HD';
   $('pack').hidden=id!=='rat-king';
   button('[data-pack]','pack',String(doc.gear.count));
   const rat=id==='rat-king';
@@ -528,12 +525,6 @@ window.CharacterStudio=(()=>{
   listen('detailView',()=>view(scene.focus==='face'?'front':'face'));
   listen('strideView',()=>view($('view').value==='top'?'front':'top'));
   listen('inspectGrip',()=>view(scene.focus==='grip'?'front':'grip'));
-  listen('swapLook',()=>{
-   const next=pairs.get(doc.id);if(!next)return;
-   const snapshot={...scene.cam},focus=scene.focus,angle=$('view').value,clip=doc.clip,tick=doc.tick;
-   persist();const temp=load(next);temp.clip=clip;temp.tick=tick;
-   enter(next,true);if(focus==='helmet')view('helmet');else if(focus&&!model.hands)view('front');else if(angle==='face')view('face');else{scene.focus=focus;Object.assign(scene.cam,snapshot);$('view').value=angle}
-  });
   listen('mirror',()=>selectJoint(poseJoint.slice(0,-1)+(poseJoint.endsWith('L')?'R':'L')));
   listen('play',()=>play(!playing));listen('prev',()=>step(-1));listen('next',()=>step(1));
   listen('loop',()=>{repeat=!repeat;pressed($('loop'),repeat)});
@@ -577,8 +568,8 @@ window.CharacterStudio=(()=>{
      linked=preview?validate({id:'human-hd',gear:preview,tracks:{},tick:0,clip:'idle'}).gear:null
     }
   }catch{}
-  try{const id=localStorage.getItem(locals+'last');if(meta(id)&&localStorage.getItem(locals+'creatures'))initial=id;
-   if(meta(location.hash.slice(1)))initial=location.hash.slice(1);localStorage.setItem(locals+'creatures','1')}catch{savedOk=false}
+  try{const id=modelId(localStorage.getItem(locals+'last'));if(meta(id)&&localStorage.getItem(locals+'creatures'))initial=id;
+   const hash=modelId(location.hash.slice(1));if(meta(hash))initial=hash;localStorage.setItem(locals+'creatures','1')}catch{savedOk=false}
   enter(initial);redraw();$('loading').hidden=true;last=performance.now();requestAnimationFrame(frame)
  }
  setup();

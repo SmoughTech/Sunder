@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sunder</title>
+<script>
+// Decide before the first paint, while the game scripts and graphics load.
+{
+  const launch = new URLSearchParams(location.search);
+  if (launch.get('launch') && launch.get('server')) document.documentElement.classList.add('joining');
+}
+</script>
 <style>
 :root{--gold:#d9b25f;--gold2:#f3d998;--ink:#e9e2d0;--dim:#9a927f;--panel:rgba(18,16,13,.92);--line:rgba(217,178,95,.35);--red:#b3261e;--blue:#4a8fe0}
 *{box-sizing:border-box}
@@ -147,6 +154,14 @@ body.building #prompt{bottom:178px}body.building #hotbar,body.building #abilbar,
 .rec button{background:linear-gradient(#3a2f1c,#241c10);color:var(--gold2);border:1px solid var(--gold);padding:7px 12px;border-radius:3px;cursor:pointer;font:600 12px Georgia,serif}
 .rec button[disabled]{opacity:.4;cursor:default}
 .cnt{position:absolute;right:4px;bottom:2px;font:600 12px system-ui;color:#fff;text-shadow:0 1px 2px #000}
+html.joining #connect,#disc{z-index:100}
+#connect,#disc{background:radial-gradient(ellipse at 50% 40%,#2a2218 0%,#0e0c09 70%)}
+#joinStatus,html.joining #connect .card{display:none}
+html.joining #joinStatus{display:flex;flex-direction:column;align-items:center;color:#e9e2d0;font:14px/1.5 Georgia,serif}
+#joinStatus strong{font:700 54px/1 Georgia,serif;letter-spacing:.32em;color:#f3d998;text-shadow:0 2px 18px rgba(217,178,95,.35);margin-left:.32em}
+#joinStatus i{margin:26px 0 14px;width:30px;height:30px;border:3px solid rgba(217,178,95,.25);border-top-color:#f3d998;border-radius:50%;animation:joinSpin 1s linear infinite}
+@keyframes joinSpin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#joinStatus i{animation:none}}
 #connect .row{display:flex;gap:10px;align-items:center;margin:8px 0}
 #connect label{width:90px;color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:.1em}
 #connect input{flex:1;background:rgba(0,0,0,.4);border:1px solid var(--line);color:var(--ink);font:15px system-ui;padding:8px 10px;border-radius:3px;outline:none}
@@ -343,11 +358,13 @@ body.building #prompt{bottom:178px}body.building #hotbar,body.building #abilbar,
   <div class="btns"><button class="mini" id="mResume">Resume</button><button class="mini" id="mChars">Character select</button><button class="mini" id="mLeave">Leave server</button></div>
 </div></div>
 <input id="chatInput" class="hidden" maxlength="160" autocomplete="off" placeholder="Say something… (Enter to send, Esc to cancel)">
-<div id="connect" class="overlay"><div class="card" style="width:min(520px,94vw)">
+<div id="connect" class="overlay">
+<div id="joinStatus" role="status"><strong>SUNDER</strong><i aria-hidden="true"></i>Connecting to the server…</div>
+<div class="card" style="width:min(520px,94vw)">
   <h1>SUNDER</h1>
   <div class="tag">You wake up in the forest with nothing. Not even clothes.</div>
-  <div class="row"><label>Server</label><input id="cServer" placeholder="ws://localhost:7777"></div>
-  <div style="margin-top:16px;display:flex;gap:12px;align-items:center"><div class="btn" id="cGo">CONNECT</div><span id="connErr"></span></div>
+  <div class="row"><label for="cServer">Server</label><input id="cServer" placeholder="ws://localhost:7777"></div>
+  <div style="margin-top:16px;display:flex;gap:12px;align-items:center"><button type="button" class="btn" id="cGo">CONNECT</button><span id="connErr" role="status"></span></div>
   <div style="margin-top:12px;color:var(--dim);font-size:11px">Contains cartoon blood and dismemberment. Sound is synthesized. Mute it from the Esc menu.</div>
 </div></div>
 <div id="charsel" class="overlay hidden"></div>

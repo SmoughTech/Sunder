@@ -71,7 +71,6 @@ window.StudioHelms=(()=>{
  // Reuse the very same crest sculpture on a custom block for another race.
  // The block maps the donor's temple line to the wearer's actual brow.
  function forge(m,id,attachment=null){
-  if(!attachment&&!Wardrobe.hd(m.id))return old(m,id);
   if(!pattern[id])return (['djinn','rat-king','gorgon'].includes(id)?RoyalHelms:WildHelms).fit(m);
   const [rx,rz,cz,brow,top,arch,ear,flare,cheek,tip,sweep,tint]=pattern[id];
   const p=attachment?.group||node(m.c.segs.head);if(!attachment){p.name=names[id];p.scale.setScalar(.001)}
@@ -329,74 +328,5 @@ window.StudioHelms=(()=>{
   merge(p);return p
  }
  function node(p){const a=new T.Group();p.add(a);return a}
-
-
- // The original low-detail roster uses a different skull and lower ear line.
- // Keep these preview overlays optional and in the same scale as its geometry.
- function old(m,id){
-   const p=node(m.c.segs.head);p.name=names[id];p.scale.setScalar(.001);
-   const pat=pattern[id];
-   const {dark,steel,rim,bronze,gold,ink,wine,gem}=colors(id,'steel',pat?.[11]??0x39a698);
-   const frog=id==='frog',beast=id==='wolf-form',gob=id==='goblin',orc=id==='orc',rep=id==='reptilian';
-   const [x,z,baseY,top,offset]=({
-    frog:[152,152,211,281,-39],reptilian:[98,120,209,327,-22],
-    'wolf-form':[121,145,208,322,4],goblin:[126,122,218,320,-1],
-    giant:[119,131,233,350,0],troglodyte:[128,150,215,347,6],
-    halfling:[141,142,222,337,-5],dwarf:[124,144,220,335,0],
-    undead:[112,124,216,357,-2],orc:[124,137,234,333,1]
-   })[id]||[121,141,222,id==='vampire'||id==='elf'?363:341,-6];
-   const tint=orc||id==='dwarf'?bronze:steel;
-   const cut=(a,u,d=0)=>{
-    const f=cos(a),s=sin(a),back=max(0,-f),v=sin(PI*u/2),r=cos(PI*u/2);
-    const y=baseY-(frog?77:81)*back-(beast?28:31)*s*s+(frog?34*max(0,f):0);
-    return [s*(x+d)*r,y+(top-y)*v+d*v,offset+f*(z+d+19*back)*r]
-   };
-   for(const mat of [tint,dark,rim])mat.side=T.DoubleSide;
-   patch(p,tint,24,10,(u,t)=>cut(u*tau,t),true);
-   patch(p,dark,26,4,(u,t)=>cut(u*tau,t*.12,4),true);
-   for(const t of [.008,.119])path(p,gold,u=>cut(tau*u,t,6),2.8,32);
-   for(let j=0;j<8;j++){
-    const a=tau*j/8;
-    path(p,j%2?dark:rim,u=>cut(a,.126+.866*u,2),2.72,12);
-    ball(p,gold,cut(a,.062,6),[4,4,4],6)
-   }
-   for(const s of [-1,1]){
-    if(!frog){
-      const plate=(u,t,d=0)=>{
-        const a=s*(1.036+(u-.5)*(gob?.25:.47)-.106*t);
-        const pt=cut(a,.024,d+4);pt[1]=pt[1]*(1-t)+(90+u*23)*t;
-        pt[2]+=12*t;return pt
-      };
-      patch(p,tint,7,4,plate);path(p,gold,t=>plate(0,t,1),3,9)
-    }
-    if(id==='dwarf'||orc){
-     const a=orc?[[96,274,1],[141,276,20],[181,303,-11],[211,374,-54]]:[[108,240,-6],[152,283,21],[184,227,53],[163,176,84],[145,188,87]];
-     curve(p,orc?rim:gold,a.map(([x,y,z])=>[x*s,y,z]),t=>1+31*(1-t),16,7)
-    }else if(gob){
-     const eye=node(p);eye.position.set(s*46,257,110);eye.rotation.y=s*.356;
-     ball(eye,gem,[0,0,0],[37,35,14],12);loops(eye,gold,[0,0,0],37,6);merge(eye)
-    }else if(frog){
-      loops(p,gold,[s*91,207,74],47,4,[0,.21*s,0],1.045);
-      ball(p,steel,[s*134,173,11],[24,44,35],12)
-    }else if(beast||id==='werewolf'||id==='elf'||id==='vampire'){
-      const high=beast?387:id==='elf'?358:id==='vampire'?405:366;
-      for(let i=0;i<(id==='elf'?3:1);i++){
-       leaf(p,id==='vampire'?wine:dark,[s*87,213,79],[s*((id==='elf'?165:137)+24*i),high-i*23,-93],beast?49:32,[s*.72,0,.72],19)
-      }
-    }else if(id==='halfling'&&s===1)leaf(p,wine,[112,225,69],[187,376,-85],22,[.6,0,.8],7)
-   }
-   if(id==='centaur'||rep||id==='human')for(let j=0;j<13;j++){
-    const a=j*.167-.62,len=id==='centaur'?80:rep?47:14;
-    cone(p,id==='centaur'?wine:rim,[0,baseY+cos(a)*(top-baseY-11),-sin(a)*z],[0,baseY+cos(a)*(top-baseY+len),-sin(a)*(z+len)],14,7,7)
-   }
-   if(id==='giant'||id==='troglodyte'||id==='undead'||frog){
-     for(let j=-2;j<=2;j++){
-       const a=j*.39;
-       cone(p,id==='troglodyte'?gem:rim,cut(a,.245),[136*sin(a),top+45-16*abs(j),38*cos(a)],21,.2,5)
-     }
-   }
-   star(p,gold,[0,baseY+(frog?45:13),z+offset+6],17,.672,3,6);
-   merge(p);return p
- }
  return {fit,name}
 })();

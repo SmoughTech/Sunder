@@ -1,17 +1,17 @@
 const pref = 'sunder.local.light.1';
 const stockDay = applyDayNight, stockWorld = renderWorld;
-const modes = ['off','sky','full'];
-let state = {enabled:true, choice:'full', atmosphere:true, amount:1, response:true}, active=false, refresh=false, tipTimer;
+const modes = ['sky','full'];
+let state = {choice:'full', atmosphere:true, amount:1, response:true}, active=false, refresh=false;
 try {
   const s=JSON.parse(localStorage.getItem(pref));
-  if(typeof s?.enabled==='boolean' && ['sky','full'].includes(s.choice)){
-    state.enabled=s.enabled;state.choice=s.choice;
+  if(modes.includes(s?.choice)){
+    state.choice=s.choice;
     if(typeof s.atmosphere==='boolean')state.atmosphere=s.atmosphere;
     if(typeof s.response==='boolean')state.response=s.response;
     if(Number.isFinite(s.amount))state.amount=clamp(s.amount,.25,1.25);
   }
 } catch {}
-const mode=()=>state.enabled?state.choice:'off';
+const mode=()=>state.choice;
 const depth=()=>mode()==='full' && DepthLight.available();
 function changeActive(on) {
   if(active===on)return;
@@ -27,7 +27,7 @@ function changeActive(on) {
 // so it can also attenuate the new inputs without another simulation step.
 applyDayNight = function() {
   const h=stockDay();
-  changeActive(state.enabled && Number.isFinite(h) && Sky.allowed());
+  changeActive(Number.isFinite(h) && Sky.allowed());
   if(active) {
     Sky.update(h);
     Weather.light();
@@ -63,12 +63,12 @@ renderWorld = function() {
 const row=document.createElement('div');
 row.className='row';
 row.innerHTML='<label for="localLighting">Lighting</label>'+
-  '<select id="localLighting"><option value="off">Original</option><option value="sky">Sun &amp; sky</option>'+
+  '<select id="localLighting"><option value="sky">Sun &amp; sky</option>'+
   '<option value="full">Full lighting</option></select>';
 const select=row.querySelector('select');
 select.title='Sun & sky adjusts sunlight, fill, exposure, shadows and haze. Full lighting adds contact shadows, ambient occlusion and color grading.';
 if(!DepthLight.available()){select.lastElementChild.disabled=true;state.choice='sky'}
-const locationRow=document.getElementById('localLandscape')?.parentNode.parentNode || document.getElementById('sScale')?.closest('.row');
+const locationRow=document.getElementById('sScale')?.closest('.row');
 locationRow?.after(row);
 const airRow=document.createElement('div');
 airRow.className='row';
@@ -129,40 +129,16 @@ document.head.appendChild(fit);
 select.value=mode();
 function setMode(value) {
   if(!modes.includes(value))return;
-  state.enabled=value!=='off';
-  if(state.enabled)state.choice=value==='full'&&!DepthLight.available()?'sky':value;
+  state.choice=value==='full'&&!DepthLight.available()?'sky':value;
   select.value=mode();
   if(!depth()){DepthLight.release();Air.release()}
   updatePanel();
   applyDayNight();
   save();
 }
-function enable(value) {setMode(value?state.choice:'off')}
 select.onchange=()=>setMode(select.value);
-const note=document.createElement('div');
-note.style.cssText='position:fixed;top:18%;left:50%;transform:translateX(-50%);background:#19140dec;color:var(--gold2);border:1px solid #887049;padding:7px 18px;border-radius:5px;pointer-events:none;z-index:29;font:15px Georgia,serif;opacity:0;transition:opacity .16s';
-document.body.appendChild(note);
-(()=>{})(e=>{   // F6, F9 and F10 comparison keys: removed for release
-  if((e.code!=='F6'&&e.code!=='F9'&&e.code!=='F10')||e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||
-    Keys.capture||Object.values(Keys.bind).includes(e.code)||e.target?.isContentEditable||
-    e.target?.matches?.('input:not([type=checkbox]):not([type=range]),textarea'))return;
-  e.preventDefault();
-  if(e.repeat)return;
-  if(e.code==='F10'){
-    if(depth())response(!state.response);
-    note.textContent=depth()?'World effects  ·  '+(state.response?'On':'Off'):'World effects require Full lighting';
-  }else if(e.code==='F9'){
-    if(depth())atmosphere(!state.atmosphere);
-    note.textContent=depth()?'Atmosphere  ·  '+(state.atmosphere?percent.value:'Off'):'Atmosphere requires Full lighting';
-  }else{
-    enable(!state.enabled);
-    note.textContent='Lighting  ·  '+select.selectedOptions[0].text;
-  }
-  note.style.opacity='1';clearTimeout(tipTimer);
-  tipTimer=setTimeout(()=>{note.style.opacity='0'},1300);
-},true);
-globalThis.PlayLighting=Object.freeze({enable,setMode,atmosphere,response,contactPose:Tracks.contactPose,status:()=>({
-  enabled:state.enabled,mode:mode(),active,depth:depth()&&active,
+globalThis.PlayLighting=Object.freeze({setMode,atmosphere,response,contactPose:Tracks.contactPose,status:()=>({
+  mode:mode(),active,depth:depth()&&active,
   response:state.response,responseActive:ResponseFX.frame.active,wet:ResponseFX.frame.wet,pool:ResponseFX.frame.pool,
   atmosphere:state.atmosphere,amount:state.amount,airActive:Air.frame.active && active && depth()
 })});

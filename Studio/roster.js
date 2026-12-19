@@ -5,22 +5,7 @@ window.LabRoster = (() => {
   const list = [
     ...Object.entries(HDKit.stock).map(([base,d])=>({id:base+'-hd',name:base==='wolf-form'?'Wolf Form':races[base].name,category:'HD',description:d[10]})),
     {id:'frog-hd',name:'Frogman',category:'HD',description:'Detailed skin, webbed hands and lily plate.'},
-    ...Object.entries(races).map(([id,r]) => ({
-      id, name:r.name, category:'Game', description:r.desc.split('.')[0]+'.'
-    })),
-    {id:'wolf-form',name:'Wolf Form',category:'Game',description:'Werewolf in its transformed state.'}
   ];
-  // Read the client mesh definitions so the selector follows the same grip rules as Character.
-  const choices = ids => [{id:'',name:'None',twoH:false},...ids.filter(id => ITEMS[id]).map(id => ({
-    id, name:ITEMS[id].name, twoH:!!ITEMS[id].twoH
-  }))];
-  const main = choices([
-    'sword','cutlass','dagger','axe','mace','club','greatsword','warhammer','execaxe','spear',
-    'shortbow','longbow','crossbow','arbalest',
-    'wand_fire','wand_frost','wand_heal','wand_storm','wand_force',
-    'fishing_rod','hoe','iron_axe','iron_pick','stone_axe','stone_pick','stone_knife','wood_spear'
-  ]);
-  const off = choices(['shield_round','shield_kite','torch']);
   // Give each model a consistent look when users swap its equipment.
   // Each row contains a skin swatch, hair swatch, haircut and beard flag.
   const looks = {
@@ -40,26 +25,17 @@ window.LabRoster = (() => {
     c.rebuild();
     c.snap();
   }
-  function frog(c,ownPlate) {
-    // The HD builder replaces both prop groups. Keep the game's alternate meshes,
-    // including the bow callbacks already bound to the original groups.
-    const keep=[];
-    if(c.weaponObj && c.equip.main!=='sword') keep.push([c.weaponObj,c.weaponObj.children.slice()]);
-    if(c.offObj && c.equip.off!=='shield_round') keep.push([c.offObj,c.offObj.children.slice()]);
-    window.refineFrogman(c,ownPlate);
-    for(const [group,children] of keep) for(const child of children) group.add(child);
-  }
   function create(id,requested={}) {
-    const hd=id==='frog-hd',base=id.endsWith('-hd')?id.slice(0,-3):id, wolf=base==='wolf-form';
-    const race=hd?'frogfolk':wolf?'werewolf':base;
-    if(!Object.hasOwn(races,race)) throw new Error('Unknown character');
-    const item=(slot,list)=>{
+    const frog=id==='frog-hd',base=id.slice(0,-3),wolf=base==='wolf-form';
+    const race=frog?'frogfolk':wolf?'werewolf':base;
+    if(!list.some(entry=>entry.id===id)) throw new Error('Unknown character');
+    const item=slot=>{
       const name=requested[slot],val=ITEMS[name];
       if(val?.slot===slot)return {id:name,twoH:!!val.twoH};
-      return list.find(x=>x.id===name)||list[0]
+      return {id:'',twoH:false};
     };
-    const a=item('main',main);
-    const b=a.twoH?off[0]:item('off',off);
+    const a=item('main');
+    const b=a.twoH?{id:''}:item('off');
     const gear={armor:!!requested.armor,main:a.id,off:b.id};
     const equip={main:a.id||null,off:b.id||null};
     if(gear.armor) {
@@ -77,12 +53,13 @@ window.LabRoster = (() => {
     });
     if(c.body.horse) centaur(c);
     c.studioGear=requested;
-    if(hd){
+    if(frog){
       c.studioWrap=!!requested.torso;
       c.studioHands=true;
-      frog(c,false)
+      // Armory attaches the chosen props after the body is complete.
+      window.refineFrogman({...c,weaponObj:null,offObj:null},false);
     }
-    const animate=!hd&&id.endsWith('-hd')?HDKit.dress(c,base,gear.armor,requested.outfit,requested.helmet):null;
+    const animate=frog?null:HDKit.dress(c,base,gear.armor,requested.outfit,requested.helmet);
     c.orient();
     root.traverse(o=>{
       if(o.isMesh && !o.material.transparent) {o.castShadow=true; o.receiveShadow=true;}
@@ -90,5 +67,5 @@ window.LabRoster = (() => {
     root.updateMatrixWorld(true);
     return {root,c,id,gear,animate};
   }
-  return {list,main,off,create};
+  return {list,create};
 })();

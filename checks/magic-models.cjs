@@ -14,10 +14,11 @@ const context={
 const {ITEMS,buildItemModel}=vm.runInNewContext([
   'const MATS={};',
   piece('function mat(color','function orientTo'),
-  piece('const STEEL =','function applyItemLook'),
+  piece('const DSTEEL =','function arrowMesh'),
   piece('function glowSprite','const DOT_TEX'),
   piece('function weaponModel','function fishModel'),
   forge,
+  'const PlayHD={buildWeapon:id=>window.PlayForge.build(new THREE.Group(),id)};',
   '({ITEMS,buildItemModel})'
 ].join('\n'),context);
 const bounds=g=>new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3());
@@ -32,8 +33,8 @@ for (const A of Object.values(SHARED.magic.spells)) if (A.item) {
 }
 for (const id of SHARED.magic.focuses) {
   assert.equal(ITEMS[id].wtype,'wand');
-  const classic=buildItemModel(id), hd=context.window.PlayForge.build(new THREE.Group(),id);
-  valid(id,classic); valid(id,hd);
-  console.log(id,'Classic',classic.children.length,'HD',hd.children.length);
+  const model=buildItemModel(id);
+  valid(id,model);
+  console.log(id,model.children.length,'meshes');
 }
 console.log('112 manuscript models built.');

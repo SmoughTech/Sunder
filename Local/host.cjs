@@ -69,9 +69,7 @@ const game = server.start({
     }
     ready = true;
     if (!process.connected) return shutdown();
-    // Reuse the same survey in the desktop window. No changes to save data
-    // or to the multiplayer protocol; this is the launcher's private IPC.
-    const S = require('./Races/server.cjs').shared();
-    process.send({ready: true, survey: {seed:S.terrain()?.seed, roads:S.trails.routes()}});
+    // The client receives the road plan in the normal welcome packet.
+    process.send({ready: true});
   }
 });

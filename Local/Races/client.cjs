@@ -32,10 +32,8 @@ function compile(){
  }\n`
 }
 function creator(){
- // Portraits were rendered from the same Studio meshes as the live preview.
- // Keep the stock creator available for client builds without the new shell.
  const catalog=JSON.parse(read('../../Studio/portraits.json'));
- return 'if(globalThis.SunderCreator){globalThis.SunderCreator.modelsLoaded('+JSON.stringify(catalog)+')}else{'+read('creator.js')+'\n}';
+ return 'globalThis.SunderCreator.modelsLoaded('+JSON.stringify(catalog)+');';
 }
 module.exports={compile,creator};
 

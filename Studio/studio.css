@@ -130,7 +130,6 @@ dialog dl{display:grid;grid-template-columns:1fr 1.2fr;gap:5px}dd{color:var(--go
 @media(max-height:805px),(max-width:1180px){#pack{left:15px;top:86px}}
 @media(max-width:1020px){#pack small{display:none}#pack button{min-width:21px;padding:1px 4px}}
 @media(max-width:820px){#pack{top:111px}}
-#swapLook{pointer-events:auto;padding:0 10px;height:29px;border:1px solid #455166;background:#121b29c9;color:#dbdeec;font-size:12px;margin-top:12px}#swapLook:hover{background:#353c49;color:var(--gold)}@media(max-width:950px){#swapLook{height:26px;padding-inline:6px;font-size:11px;margin-top:7px}}
 
 .gearTools,.gearTools label{display:flex;align-items:center;gap:8px}
 .gearTools{justify-content:space-between;margin:10px 0 7px;padding:2px 0 9px;border-bottom:1px solid #303540}

@@ -1,10 +1,9 @@
-// Local client only. Keep the original roof groups, their culling bounds and
-// their opacity controller. A single batched skin takes the place of five draws.
+// One district roof per house, using the town's fade controller.
 const Houses = (() => {
   const T = THREE, vec = (x,y,z) => new T.Vector3(x,y,z);
   const towns = new Map();
   const STRAW = 0, TILE = 1, OAK = 2, LIME = 3;
-  let active = false, regional = false, atlas, lime;
+  let atlas, lime;
 
   // Four strips of material detail in a single shared canvas texture.
   // Value and silhouette carry most of the design at playing distance.
@@ -348,75 +347,47 @@ const Houses = (() => {
     return mesh;
   }
 
-  function display(entry,on) {
-    for(const {node,visible} of entry.sources) node.visible=visible&&!on;
-    entry.skin.visible=on;
-    const local=on && regional && entry.local;
-    entry.skin.geometry=local || entry.plain;
-    for(const {material,color,map,tint,timber,scale} of entry.walls) {
-      if(on) material.color.setHex(local ? entry.wash : tint); else material.color.copy(color);
-      // Keep the existing timber texture and geometry, temper the bright bark
-      // highlights that used to break up long posts at full playing distance.
-      if(scale) timber.normalScale.copy(scale).multiplyScalar(on ? .23 : 1);
-      if(material.map!==(on?lime:map)){
-        material.map=on?lime:map;
-        material.needsUpdate=true;
-      }
-    }
-  }
-  function town(place,roots,style) {
+  function town(place,style) {
     if(!place.houses || towns.has(place)) return;
     if(!atlas) textures();
     const entries=[];
     towns.set(place,entries);
     for(const r of Town.roofs){
       const h=r.h;
-      if(!place.houses.includes(h)) continue;
+      const index=place.houses.indexOf(h);
+      if(index<0) continue;
       const seed=Math.round(h.cx*29113)^Math.round(h.cz*7591),rand=GX.rng(seed);
       const washes=[0xdbc396,0xcfb28d,0xcebfa9,0xd5bc91];
       const tint=h.kind==='smithy'?0x908576:washes[Math.floor(rand()*washes.length)];
-      const walls=[];
+      const wash=!style||style.id==='town' ? tint :
+        new T.Color(style.stone).lerp(new T.Color(style.trim),h.kind==='smithy'?.13:.48).getHex();
       for(const f of Town.faders){
         if(!h.walls.includes(f.box)) continue;
         const [material,,timber]=f.mats;
-        walls.push({material,map:material.map,color:material.color.clone(),tint,
-          timber,scale:timber?.normalScale?.clone()});
+        material.color.setHex(wash);
+        material.map=lime;
+        material.needsUpdate=true;
+        // Keep the timber grain but soften its bark highlights.
+        timber?.normalScale?.multiplyScalar(.23);
       }
-      const index=place.houses.indexOf(h);
-      const plain=roofSkin(h,rand,tint,index),skin=roofMesh(h,plain);
-      const wash=!style||style.id==='town' ? tint :
-        new T.Color(style.stone).lerp(new T.Color(style.trim),h.kind==='smithy'?.13:.48).getHex();
-      const local=style?roofSkin(h,GX.rng(seed^0x45d9f3b),wash,index,style):null;
-      const sources=r.roof.children.map(node=>({node,visible:node.visible}));
-      for(const key of ['opacity','transparent','depthWrite']) skin.material[key]=r.mats[0][key];
+      const skin=roofMesh(h,roofSkin(h,style?GX.rng(seed^0x45d9f3b):rand,wash,index,style));
+      skin.material.opacity=r.fade;
+      skin.material.transparent=r.fade<.999;
+      skin.material.depthWrite=r.fade>.95;
       r.roof.add(skin);
       r.mats.push(skin.material);
-      const entry={r,skin,sources,walls,plain,local,wash};
-      entries.push(entry);
-      display(entry,active);
+      entries.push({r,skin});
     }
   }
-  function enable(on) {
-    active=!!on;
-    for(const entries of towns.values()) for(const e of entries) display(e,active);
-  }
-  function identity(on){
-    if(regional===!!on)return;
-    regional=!!on;
-    for(const entries of towns.values())for(const entry of entries)display(entry,active);
-  }
   function remove(place) {
-    for(const entry of towns.get(place)||[]) {
-      display(entry,false);
-      const {r,skin}=entry;
+    for(const {r,skin} of towns.get(place)||[]) {
       r.roof.remove(skin);
       const index=r.mats.indexOf(skin.material);
       if(index!==-1) r.mats.splice(index,1);
-      entry.plain.dispose();
-      entry.local?.dispose();
+      skin.geometry.dispose();
       skin.material.dispose();
     }
     towns.delete(place);
   }
-  return {town,enable,remove,identity};
+  return {town,remove};
 })();

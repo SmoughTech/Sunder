@@ -255,53 +255,6 @@ class Gib {
 }
 const _v9 = new V3(), _sr = new V3(), _tf = new V3();
 
-/* ================= CAPE (cloth) ================= */
-class Cape {
-  constructor(ch, def) {
-    this.ch = ch; this.def = def; this.W = 4; this.H = 7; this.len = def.cape.len; this.init = false;
-    const n = this.W * this.H; this.p = []; this.o = []; for (let i = 0; i < n; i++) { this.p.push(new V3()); this.o.push(new V3()); }
-    const g = new THREE.BufferGeometry(); this.pos = new Float32Array(n * 3); g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
-    const idx = []; for (let j = 0; j < this.H - 1; j++) for (let i = 0; i < this.W - 1; i++) { const a = j * this.W + i, b = a + 1, c = a + this.W, d = c + 1; idx.push(a, c, b, b, c, d); }
-    g.setIndex(idx); this.geo = g;
-    this.mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: def.cape.c, roughness: 0.9, side: THREE.DoubleSide }));
-    this.mesh.castShadow = true; this.mesh.frustumCulled = false; ch.scene.add(this.mesh);
-    this.up = new V3(); this.rt = new V3(); this.fw = new V3(); this.a = new V3(); this.C = new V3();
-  }
-  frame() {
-    const J = this.ch.drawJ || this.ch.joints; this.up.subVectors(J.neck, J.pelvis).normalize(); this.rt.subVectors(J.shR, J.shL).normalize(); this.fw.crossVectors(this.up, this.rt).normalize();
-    this.C.addVectors(J.neck, J.pelvis).multiplyScalar(0.5);
-  }
-  anchor(i, out) { const J = this.ch.drawJ || this.ch.joints, B = this.ch.body; const t = 0.08 + 0.84 * i / (this.W - 1); return out.lerpVectors(J.shL, J.shR, t).addScaledVector(this.fw, -0.125 * (B ? B.sc * B.girth : 1)).addScaledVector(this.up, 0.01); }
-  update(dt) {
-    const B = this.ch.body, W = this.W, H = this.H, sv = this.len * (B ? B.sc * B.torso * (0.55 + 0.45 * B.leg) : 1) / (H - 1);
-    this.frame();
-    if (!this.init) { for (let i = 0; i < W; i++) { this.anchor(i, this.a); for (let j = 0; j < H; j++) { const k = j * W + i; this.p[k].copy(this.a).addScaledVector(this.up, -j * sv).addScaledVector(this.fw, -0.02 * j); this.o[k].copy(this.p[k]); } } this.init = true; }
-    const h = Math.min(dt, 1 / 30); if (h <= 0) { this.write(); return; }
-    const g = -12 * h * h;
-    for (let k = W; k < W * H; k++) { const p = this.p[k], o = this.o[k]; const vx = (p.x - o.x) * 0.96, vy = (p.y - o.y) * 0.96, vz = (p.z - o.z) * 0.96; o.copy(p); p.x += vx; p.y += vy + g; p.z += vz; }
-    for (let i = 0; i < W; i++) { this.anchor(i, this.p[i]); this.o[i].copy(this.p[i]); }
-    for (let it = 0; it < 4; it++) {
-      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-        const k = j * W + i;
-        if (j > 0) this.sat(k - W, k, sv, j === 1);
-        if (i > 0 && j > 0) this.sat(k - 1, k, 0.36 / (W - 1) * (1 + j / H * 0.35), false);
-      }
-      for (let k = W; k < W * H; k++) {
-        const p = this.p[k]; _v9.subVectors(p, this.C); const d = _v9.dot(this.fw);
-        if (d > -0.13) p.addScaledVector(this.fw, -(d + 0.13));
-        { const gh = GH(p.x, p.z) + 0.02; if (p.y < gh) p.y = gh; }
-      }
-    }
-    this.write();
-  }
-  sat(a, b, len, pinA) {
-    const A = this.p[a], B = this.p[b]; _v9.subVectors(B, A); const d = _v9.length() || 1e-6; const df = (d - len) / d;
-    if (pinA) B.addScaledVector(_v9, -df); else { A.addScaledVector(_v9, df * 0.5); B.addScaledVector(_v9, -df * 0.5); }
-  }
-  write() { for (let k = 0; k < this.p.length; k++) { this.pos[k * 3] = this.p[k].x; this.pos[k * 3 + 1] = this.p[k].y; this.pos[k * 3 + 2] = this.p[k].z; } this.geo.attributes.position.needsUpdate = true; this.geo.computeVertexNormals(); }
-  dispose() { this.ch.scene.remove(this.mesh); this.geo.dispose(); }
-}
-
 /* ================= WORLD COLLISION ================= */
 const Col = {
   cells: new Map(), C: 4,

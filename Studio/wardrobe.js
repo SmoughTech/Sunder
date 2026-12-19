@@ -100,7 +100,7 @@ window.Wardrobe=(()=>{
    point.set(x,y,z).applyMatrix4(side.toLeg);
    const h=clamp(point.y/.41);
    const thigh=frog?.133:.11;
-   const r=thigh+(armoured?.026:0)+(!m.enhanced?.009:0)-.028*ease((h-.33)/.56);
+   const r=thigh+(armoured?.026:0)-.028*ease((h-.33)/.56);
    contact.set(0,clamp(point.y/.409)*.409,frog?.006:-.007);
    const a=point.sub(contact),len=a.length();
    if(len<.00001||len>=r+.015)return;
@@ -183,7 +183,7 @@ window.Wardrobe=(()=>{
    StudioHeritage.dress(m,owner);return
   }
   const b=base(m.id),S=m.c.segs,rat=b==='rat-king',dj=b==='djinn',frog=b==='frog',cent=b==='centaur',wolf=b==='wolf-form',serpent=b==='gorgon',
-    steel=style==='steel'||['gorgon','arachnid'].includes(owner),rags=item.kind==='rags',game=!m.enhanced,dead=b==='undead'&&!game;
+    steel=style==='steel'||['gorgon','arachnid'].includes(owner),rags=item.kind==='rags',dead=b==='undead';
   const p=grp(S.torso,item.id+' / torso'),big=wolf||['orc','troglodyte','giant'].includes(b),wide=['dwarf','goblin','halfling'].includes(b);
   if(rat){p.scale.set(1.91,1.24,2.18);p.position.set(0,-.069,-.015)}
   // Transverse sections of the recipient. Use the same surface to cut the
@@ -194,12 +194,7 @@ window.Wardrobe=(()=>{
    [.425,.214,.155,.004],[.478,.212,.137],[.507,.179,.115],[.536,.112,.093],[.56,.095,.078]
   ];
   function section(i,x,z,offset=0){sections[i]=[sections[i][0],x,z,offset]}
-  if(game){
-   for(const i of [8,9,10,11])section(i,.207,.146);
-   section(12,.127,.095);
-   if(b==='reptilian'||b==='troglodyte'||wolf)for(const i of [4,5,6,7,8,9,10,11])sections[i][2]=wolf?.164:.15;
-   if(frog){section(5,.177,.131);section(6,.178,.152)}
-  }else if(frog){
+  if(frog){
    section(4,.18,.142,.008);section(5,.193,.151,.017);section(6,.196,.159,.022);
    section(7,.194,.155,.014);section(8,.201,.153,.003);section(12,.139,.108,.006)
   }else if(dead){
@@ -445,19 +440,11 @@ window.Wardrobe=(()=>{
     HDKit.sash(belt,k);merge(belt)
    }else band(p,k.accent,body,.081,.09,.02)
   }
-  if(game&&item.style!=='rags'){
-    // The original block torso has a wide upper cap. Roll the neckline
-    // inward at the base of the neck to cover its flat top.
-    const metal=owner?k?.trim||brass:brass;
-    const collar=(a,v)=>[(.213-.134*v)*sin(a),.476+.071*v+.024*sin(PI*v),(.149-.079*v)*cos(a)];
-    patch(p,k?.steel||steelM,46,9,(u,v)=>collar(u*tau,v),true);
-    path(p,metal,t=>collar(t*tau,.927),.005,48)
-  }
   merge(p);merge(skirt);
   if(!cent&&!dj&&!rat){
     const moving=k?p.getObjectByName('Belt'):skirt;
     if(moving)articulate(m,p,moving,rat,moving.scale.x,moving.scale.z)
   }
  }
- return {base,hd,creature,normalize,make,cloth};
+ return {base,hd,creature,normalize,make,cloth,fit};
 })();

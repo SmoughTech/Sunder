@@ -1,6 +1,6 @@
 'use strict';
 /* Samples use clip time, race proportions and the Sunder attachment rig.
-   HD bipeds use StudioGait for walk and run. Classic poses use Character.
+   Bipeds use StudioGait for walk and run.
    No simulation tick, sound, collision or network events are run here. */
 window.LabMotion=(()=>{
  const {sin,cos,PI,abs,max,min}=Math,tau=PI*2;
@@ -200,8 +200,7 @@ window.LabMotion=(()=>{
     if(w==='wand')tip.lerp(point.set(.008,.151,1),force);
     c.bladeDir.lerp(tip.normalize(),w==='wand'?1:1-native).normalize();
    }
-   // Retain the game preview's original pose. HD contacts are anchored
-   // directly on the visible prop in StudioFit after orient().
+   // Rigs with articulated hands fit the grip directly on the visible prop after orient().
    if(twoGrip&&!model.hands){
     const stick=1-max(cast,thrust,wave);
     const B=c.body,offset=c.bladeDir.clone().multiplyScalar((c.mainDef.offGrip||-.15)/B.arm);

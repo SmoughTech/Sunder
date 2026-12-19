@@ -426,11 +426,9 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
 const SKINS = [0xf1c9a5, 0xe0ac69, 0xc68642, 0x8d5524, 0xffdbac, 0x6b4226, 0xd9a07a];
 const HAIRS = [0x2b1d14, 0x4a3020, 0x8a6a3a, 0xd9c27a, 0x111111, 0x8b3a1a, 0x9a9a9a];
 const CLOTH = [0x3b5d8f, 0x4f7a3a, 0x8a3b2b, 0x7a6a3a, 0x5a3a6a, 0x2f5f6f, 0x9a7a4a, 0x6a2a2a, 0x444a55, 0xa08060, 0xb08a3a, 0x305040];
-const STEEL = 0xbcc2ca, DSTEEL = 0x8a9199, CHAIN = { c: 0x858c94, m: 1, r: 0.6 }, LEATHER = 0x6b4a2b, DLEATHER = 0x3e2a1a, WOOD = 0x7a5230, GOLD = 0xd4a92a;
-const MET = c => ({ c, m: 1 });
+const DSTEEL = 0x8a9199;
 const ITEMS = new Proxy({}, { get(t, k) { if (k in t) return t[k]; if (typeof k === 'string' && (k.startsWith('ring_') || k.startsWith('neck_')) && window.SHARED) { const d = SHARED.ringDef(k); if (!d) return undefined; const T = SHARED.RING_TIERS[d.ring.tier]; return (t[k] = { id: k, name: d.name, slot: d.slot, cat: T.name + (d.ring.neck ? ' necklace' : ' ring'), armor: {}, ring: d.ring, desc: SHARED.describeRing(d.ring) }); } return undefined; } });
 function defItem(id, d) { d.id = id; ITEMS[id] = d; return d; }
-const BELT = { seg: 'torso', s: 'box', d: [0.285, 0.035, 0.185], p: [0, 0.13, 0], c: 0x2e2015 };
 
 // melee
 defItem('cutlass', { name: 'Cutlass', slot: 'main', cat: 'One-handed sword', wtype: 'melee', dmg: 23, speed: 1.3, reach: 0.66, kind: 'cut', dism: 0.8, knock: 3, desc: 'A short, curved pirate blade. Quick to swing.' });
@@ -489,78 +487,48 @@ if (window.SHARED?.magic) {
 defItem('shield_round', { name: 'Round Shield', slot: 'off', cat: 'Shield', shield: true, armor: { arms: 0.05 }, weight: 0.03, desc: 'Blocks from any direction while held up. Stops arrows.' });
 defItem('shield_kite', { name: 'Kite Shield', slot: 'off', cat: 'Shield', shield: true, armor: { arms: 0.1 }, weight: 0.06, desc: 'Bigger, heavier, sturdier.' });
 // head
-defItem('cap_leather', { name: 'Leather Cap', slot: 'head', cat: 'Helmet', armor: { head: 0.15 }, vis: { adds: [{ seg: 'head', s: 'box', d: [0.212, 0.085, 0.232], p: [0, 0.255, 0], c: LEATHER }] } });
-defItem('helm_iron', { name: 'Great Helm', slot: 'head', cat: 'Helmet', armor: { head: 0.62 }, weight: 0.06, vis: { hideHair: true, hideFace: true, adds: [
-  { seg: 'head', s: 'box', d: [0.236, 0.262, 0.246], p: [0, 0.17, 0], c: MET(STEEL) },
-  { seg: 'head', s: 'box', d: [0.17, 0.022, 0.01], p: [0, 0.19, 0.124], c: 0x111111 },
-  { seg: 'head', s: 'box', d: [0.02, 0.05, 0.2], p: [0, 0.315, 0], c: MET(DSTEEL) }] } });
-defItem('helm_kettle', { name: 'Kettle Hat', slot: 'head', cat: 'Helmet', armor: { head: 0.42 }, weight: 0.03, vis: { hideHair: true, adds: [
-  { seg: 'head', s: 'box', d: [0.216, 0.09, 0.232], p: [0, 0.255, 0], c: MET(DSTEEL) },
-  { seg: 'head', s: 'cyl', d: [0.175, 0.175, 0.016, 14], p: [0, 0.215, 0], c: MET(DSTEEL) }] } });
-defItem('hat_wizard', { name: 'Wizard Hat', slot: 'head', cat: 'Hat', armor: {}, vis: { hideHair: true, adds: [
-  { seg: 'head', s: 'cyl', d: [0.2, 0.2, 0.016, 14], p: [0, 0.27, 0], c: 0x3d2470 },
-  { seg: 'head', s: 'cone', d: [0.11, 0.34, 10], p: [0, 0.44, -0.02], r: [-0.25, 0, 0], c: 0x3d2470 }] } });
-defItem('hood', { name: 'Hood', slot: 'head', cat: 'Hood', armor: { head: 0.05 }, vis: { hideHair: true, adds: [
-  { seg: 'head', s: 'box', d: [0.228, 0.05, 0.236], p: [0, 0.29, -0.005], c: 0x3c4a2e },
-  { seg: 'head', s: 'box', d: [0.228, 0.25, 0.05], p: [0, 0.17, -0.105], c: 0x3c4a2e },
-  { seg: 'head', s: 'box', d: [0.025, 0.22, 0.2], p: [0.108, 0.17, 0], c: 0x3c4a2e },
-  { seg: 'head', s: 'box', d: [0.025, 0.22, 0.2], p: [-0.108, 0.17, 0], c: 0x3c4a2e }] } });
-defItem('crown', { name: 'Crown', slot: 'head', cat: 'Hat', armor: {}, vis: { adds: [
-  { seg: 'head', s: 'cyl', d: [0.112, 0.112, 0.05, 12, true], p: [0, 0.3, 0], c: MET(GOLD) },
-  { seg: 'head', s: 'cone', d: [0.02, 0.06, 4], p: [0.09, 0.35, 0], c: MET(GOLD) }, { seg: 'head', s: 'cone', d: [0.02, 0.06, 4], p: [-0.09, 0.35, 0], c: MET(GOLD) },
-  { seg: 'head', s: 'cone', d: [0.02, 0.06, 4], p: [0, 0.35, 0.09], c: MET(GOLD) }, { seg: 'head', s: 'cone', d: [0.02, 0.06, 4], p: [0, 0.35, -0.09], c: MET(GOLD) }] } });
+defItem('cap_leather', { name: 'Leather Cap', slot: 'head', cat: 'Helmet', armor: { head: 0.15 } });
+defItem('helm_iron', { name: 'Great Helm', slot: 'head', cat: 'Helmet', armor: { head: 0.62 }, weight: 0.06 });
+defItem('helm_kettle', { name: 'Kettle Hat', slot: 'head', cat: 'Helmet', armor: { head: 0.42 }, weight: 0.03 });
+defItem('hat_wizard', { name: 'Wizard Hat', slot: 'head', cat: 'Hat', armor: {} });
+defItem('hood', { name: 'Hood', slot: 'head', cat: 'Hood', armor: { head: 0.05 } });
+defItem('crown', { name: 'Crown', slot: 'head', cat: 'Hat', armor: {} });
 // chest
 function tunicItem(color) {
   const id = 'tunic_' + color.toString(16); if (ITEMS[id]) return id;
-  defItem(id, { name: 'Tunic', slot: 'chest', cat: 'Clothing', armor: { torso: 0.02 }, vis: { paint: { waist: color, chest: color, uArm: color }, adds: [BELT] } }); return id;
+  defItem(id, { name: 'Tunic', slot: 'chest', cat: 'Clothing', armor: { torso: 0.02 } }); return id;
 }
 function trousersItem(color) {
   const id = 'trousers_' + color.toString(16); if (ITEMS[id]) return id;
-  defItem(id, { name: 'Trousers', slot: 'legs', cat: 'Clothing', armor: {}, vis: { paint: { hips: color, thigh: color, shin: color } } }); return id;
+  defItem(id, { name: 'Trousers', slot: 'legs', cat: 'Clothing', armor: {} }); return id;
 }
-defItem('jerkin', { name: 'Leather Jerkin', slot: 'chest', cat: 'Light armor', armor: { torso: 0.2, arms: 0.1 }, weight: 0.02, vis: { paint: { waist: LEATHER, chest: LEATHER, uArm: 0x584030 }, adds: [BELT, { seg: 'torso', s: 'box', d: [0.37, 0.05, 0.215], p: [0, 0.5, 0], c: DLEATHER }] } });
-defItem('chainmail', { name: 'Chainmail', slot: 'chest', cat: 'Medium armor', armor: { torso: 0.42, arms: 0.3 }, weight: 0.08, vis: { paint: { waist: CHAIN, chest: CHAIN, uArm: CHAIN, fArm: CHAIN }, adds: [BELT, { seg: 'torso', s: 'box', d: [0.315, 0.12, 0.205], p: [0, 0.0, 0], c: CHAIN }] } });
-defItem('plate', { name: 'Plate Cuirass', slot: 'chest', cat: 'Heavy armor', armor: { torso: 0.66, arms: 0.38 }, weight: 0.16, vis: { paint: { waist: CHAIN, chest: CHAIN, uArm: CHAIN, fArm: CHAIN }, adds: [
-  { seg: 'torso', s: 'box', d: [0.4, 0.27, 0.246], p: [0, 0.42, 0], c: MET(STEEL) },
-  { seg: 'torso', s: 'box', d: [0.305, 0.2, 0.216], p: [0, 0.22, 0], c: MET(STEEL) },
-  { seg: 'torso', s: 'box', d: [0.325, 0.1, 0.222], p: [0, 0.06, 0], c: MET(DSTEEL) },
-  { seg: 'uArm', s: 'box', d: [0.15, 0.11, 0.15], p: [0, 0.035, 0], c: MET(STEEL) },
-  { seg: 'fArm', s: 'box', d: [0.1, 0.13, 0.1], p: [0, 0.1, 0], c: MET(DSTEEL) }] } });
-defItem('robe', { name: 'Wizard Robe', slot: 'chest', cat: 'Robe', armor: { torso: 0.05 }, vis: { paint: { waist: 0x3a2a6b, chest: 0x3a2a6b, uArm: 0x3a2a6b, fArm: 0x3a2a6b, hips: 0x3a2a6b }, adds: [
-  { seg: 'torso', s: 'cyl', d: [0.165, 0.27, 0.52, 10], p: [0, -0.17, 0], c: 0x3a2a6b },
-  { seg: 'torso', s: 'box', d: [0.29, 0.04, 0.19], p: [0, 0.12, 0], c: GOLD }] } });
-defItem('doublet', { name: 'Noble Doublet', slot: 'chest', cat: 'Clothing', armor: { torso: 0.06 }, vis: { paint: { waist: 0x8a1f2a, chest: 0x8a1f2a, uArm: 0x5a1a20, fArm: 0x5a1a20 }, adds: [BELT, { seg: 'torso', s: 'box', d: [0.02, 0.3, 0.012], p: [0, 0.33, 0.108], c: MET(GOLD) }] } });
+defItem('jerkin', { name: 'Leather Jerkin', slot: 'chest', cat: 'Light armor', armor: { torso: 0.2, arms: 0.1 }, weight: 0.02 });
+defItem('chainmail', { name: 'Chainmail', slot: 'chest', cat: 'Medium armor', armor: { torso: 0.42, arms: 0.3 }, weight: 0.08 });
+defItem('plate', { name: 'Plate Cuirass', slot: 'chest', cat: 'Heavy armor', armor: { torso: 0.66, arms: 0.38 }, weight: 0.16 });
+defItem('robe', { name: 'Wizard Robe', slot: 'chest', cat: 'Robe', armor: { torso: 0.05 } });
+defItem('doublet', { name: 'Noble Doublet', slot: 'chest', cat: 'Clothing', armor: { torso: 0.06 } });
 // legs
-defItem('trousers', { name: 'Brown Trousers', slot: 'legs', cat: 'Clothing', armor: {}, vis: { paint: { hips: 0x5a4a3a, thigh: 0x5a4a3a, shin: 0x5a4a3a } } });
-defItem('trousers_dark', { name: 'Dark Trousers', slot: 'legs', cat: 'Clothing', armor: {}, vis: { paint: { hips: 0x2e3038, thigh: 0x2e3038, shin: 0x2e3038 } } });
-defItem('pants_leather', { name: 'Leather Pants', slot: 'legs', cat: 'Light armor', armor: { legs: 0.15 }, weight: 0.01, vis: { paint: { hips: DLEATHER, thigh: 0x4a3322, shin: 0x4a3322 } } });
-defItem('greaves', { name: 'Plate Greaves', slot: 'legs', cat: 'Heavy armor', armor: { legs: 0.55 }, weight: 0.1, vis: { paint: { hips: CHAIN, thigh: CHAIN, shin: CHAIN }, adds: [
-  { seg: 'thigh', s: 'box', d: [0.15, 0.34, 0.15], p: [0, 0.22, 0.004], c: MET(STEEL) },
-  { seg: 'shin', s: 'box', d: [0.122, 0.32, 0.13], p: [0, 0.2, 0.006], c: MET(STEEL) },
-  { seg: 'shin', s: 'sph', d: [0.058, 8], p: [0, 0.0, 0.03], c: MET(DSTEEL) }] } });
-defItem('kilt', { name: 'Kilt', slot: 'legs', cat: 'Clothing', armor: {}, vis: { paint: { hips: 0x2f5a3a }, adds: [{ seg: 'torso', s: 'box', d: [0.33, 0.26, 0.225], p: [0, -0.06, 0], c: 0x2f5a3a }, { seg: 'torso', s: 'box', d: [0.335, 0.02, 0.228], p: [0, -0.1, 0], c: 0xa02020 }] } });
+defItem('trousers', { name: 'Brown Trousers', slot: 'legs', cat: 'Clothing', armor: {} });
+defItem('trousers_dark', { name: 'Dark Trousers', slot: 'legs', cat: 'Clothing', armor: {} });
+defItem('pants_leather', { name: 'Leather Pants', slot: 'legs', cat: 'Light armor', armor: { legs: 0.15 }, weight: 0.01 });
+defItem('greaves', { name: 'Plate Greaves', slot: 'legs', cat: 'Heavy armor', armor: { legs: 0.55 }, weight: 0.1 });
+defItem('kilt', { name: 'Kilt', slot: 'legs', cat: 'Clothing', armor: {} });
 // feet
-defItem('boots', { name: 'Leather Boots', slot: 'feet', cat: 'Boots', armor: { legs: 0.05 }, vis: { paint: { foot: DLEATHER }, adds: [{ seg: 'shin', s: 'box', d: [0.116, 0.13, 0.116], p: [0, 0.35, 0], c: DLEATHER }] } });
-defItem('sabatons', { name: 'Iron Sabatons', slot: 'feet', cat: 'Heavy armor', armor: { legs: 0.12 }, weight: 0.03, vis: { paint: { foot: MET(DSTEEL) }, adds: [{ seg: 'foot', s: 'box', d: [0.1, 0.22, 0.085], p: [0, 0.06, -0.025], c: MET(STEEL) }, { seg: 'shin', s: 'box', d: [0.124, 0.12, 0.124], p: [0, 0.35, 0], c: MET(STEEL) }] } });
-defItem('sandals', { name: 'Sandals', slot: 'feet', cat: 'Shoes', armor: {}, vis: { adds: [{ seg: 'foot', s: 'box', d: [0.096, 0.22, 0.02], p: [0, 0.055, -0.065], c: LEATHER }] } });
+defItem('boots', { name: 'Leather Boots', slot: 'feet', cat: 'Boots', armor: { legs: 0.05 } });
+defItem('sabatons', { name: 'Iron Sabatons', slot: 'feet', cat: 'Heavy armor', armor: { legs: 0.12 }, weight: 0.03 });
+defItem('sandals', { name: 'Sandals', slot: 'feet', cat: 'Shoes', armor: {} });
 // hands
-defItem('gloves', { name: 'Leather Gloves', slot: 'hands', cat: 'Gloves', armor: { arms: 0.05 }, vis: { paint: { hand: 0x4a3322 } } });
-defItem('gauntlets', { name: 'Gauntlets', slot: 'hands', cat: 'Heavy armor', armor: { arms: 0.15 }, weight: 0.02, vis: { paint: { hand: MET(DSTEEL) }, adds: [{ seg: 'fArm', s: 'box', d: [0.104, 0.12, 0.104], p: [0, 0.18, 0], c: MET(STEEL) }] } });
+defItem('gloves', { name: 'Leather Gloves', slot: 'hands', cat: 'Gloves', armor: { arms: 0.05 } });
+defItem('gauntlets', { name: 'Gauntlets', slot: 'hands', cat: 'Heavy armor', armor: { arms: 0.15 }, weight: 0.02 });
 // back
-defItem('satchel', { name: 'Satchel', slot: 'back', cat: 'Pack', armor: {}, desc: 'Worn on your back, where a cape would go: 8 more places in your inventory. Take it off or drop it and whatever was in those places stays inside it.',
-  vis: { adds: [{ seg: 'torso', s: 'box', d: [0.2, 0.17, 0.09], p: [-0.17, 0.12, -0.1], c: 0x8a6a44 }, { seg: 'torso', s: 'box', d: [0.21, 0.07, 0.095], p: [-0.17, 0.19, -0.1], c: 0x6a4c30 }, { seg: 'torso', s: 'box', d: [0.045, 0.56, 0.25], p: [0, 0.33, 0], c: 0x4a3322, r: [0, 0, -0.62] }, { seg: 'torso', s: 'box', d: [0.03, 0.03, 0.012], p: [-0.17, 0.16, -0.15], c: 0xb89a4a }] } });
-defItem('backpack', { name: 'Backpack', slot: 'back', cat: 'Pack', armor: {}, desc: 'Worn on your back, where a cape would go: 16 more places in your inventory. Take it off or drop it and whatever was in those places stays inside it.',
-  vis: { adds: [{ seg: 'torso', s: 'box', d: [0.3, 0.36, 0.16], p: [0, 0.34, -0.2], c: 0x7a5a38 }, { seg: 'torso', s: 'box', d: [0.31, 0.13, 0.17], p: [0, 0.47, -0.2], c: 0x5a4028 }, { seg: 'torso', s: 'box', d: [0.2, 0.14, 0.05], p: [0, 0.26, -0.3], c: 0x6a4c30 }, { seg: 'torso', s: 'box', d: [0.04, 0.4, 0.26], p: [0.12, 0.36, -0.02], c: 0x4a3322 }, { seg: 'torso', s: 'box', d: [0.04, 0.4, 0.26], p: [-0.12, 0.36, -0.02], c: 0x4a3322 }, { seg: 'torso', s: 'box', d: [0.03, 0.03, 0.012], p: [0, 0.42, -0.29], c: 0xb89a4a }] } });
-defItem('explorer_pack', { name: 'Explorer\'s Pack', slot: 'back', cat: 'Pack', armor: {}, desc: 'Worn on your back, where a cape would go: 24 more places in your inventory. Take it off or drop it and whatever was in those places stays inside it.',
-  vis: { adds: [{ seg: 'torso', s: 'box', d: [0.34, 0.46, 0.2], p: [0, 0.36, -0.22], c: 0x6a5234 }, { seg: 'torso', s: 'box', d: [0.35, 0.14, 0.21], p: [0, 0.53, -0.22], c: 0x4a3622 }, { seg: 'torso', s: 'cyl', d: [0.075, 0.075, 0.4, 10], p: [0, 0.66, -0.22], c: 0x8a3a2a, r: [0, 0, 1.5708] }, { seg: 'torso', s: 'box', d: [0.22, 0.16, 0.06], p: [0, 0.26, -0.34], c: 0x5a4028 }, { seg: 'torso', s: 'box', d: [0.09, 0.2, 0.08], p: [0.2, 0.28, -0.22], c: 0x5a4028 }, { seg: 'torso', s: 'box', d: [0.09, 0.2, 0.08], p: [-0.2, 0.28, -0.22], c: 0x5a4028 },
-    { seg: 'torso', s: 'box', d: [0.02, 0.5, 0.02], p: [0.17, 0.36, -0.12], c: MET(DSTEEL) }, { seg: 'torso', s: 'box', d: [0.02, 0.5, 0.02], p: [-0.17, 0.36, -0.12], c: MET(DSTEEL) }, { seg: 'torso', s: 'box', d: [0.04, 0.4, 0.26], p: [0.12, 0.36, -0.02], c: 0x3a2a1c }, { seg: 'torso', s: 'box', d: [0.04, 0.4, 0.26], p: [-0.12, 0.36, -0.02], c: 0x3a2a1c }] } });
+defItem('satchel', { name: 'Satchel', slot: 'back', cat: 'Pack', armor: {}, desc: 'Worn on your back, where a cape would go: 8 more places in your inventory. Take it off or drop it and whatever was in those places stays inside it.' });
+defItem('backpack', { name: 'Backpack', slot: 'back', cat: 'Pack', armor: {}, desc: 'Worn on your back, where a cape would go: 16 more places in your inventory. Take it off or drop it and whatever was in those places stays inside it.' });
+defItem('explorer_pack', { name: 'Explorer\'s Pack', slot: 'back', cat: 'Pack', armor: {}, desc: 'Worn on your back, where a cape would go: 24 more places in your inventory. Take it off or drop it and whatever was in those places stays inside it.' });
 defItem('cape_red', { name: 'Red Cape', slot: 'back', cat: 'Cape', armor: {}, cape: { c: 0x9a1a1a, len: 0.85 } });
 defItem('cape_blue', { name: 'Blue Cape', slot: 'back', cat: 'Cape', armor: {}, cape: { c: 0x1d4a9a, len: 0.85 } });
 defItem('cloak_dark', { name: 'Traveler Cloak', slot: 'back', cat: 'Cloak', armor: { torso: 0.03 }, cape: { c: 0x2a2a30, len: 1.05 } });
 defItem('cape_royal', { name: 'Royal Cape', slot: 'back', cat: 'Cape', armor: {}, cape: { c: 0x5a1a7a, len: 1.1 } });
-defItem('quiver', { name: 'Quiver', slot: 'quiver', cat: 'Accessory', desc: 'Worn in its own quiver slot, alongside a cape or pack. Adds four places to your bags that hold only arrows and bolts. An enchantment rune on it (at an anvil) gives an archer\'s power: faster draws, free shots, flaming or freezing arrows, or a second arrow.', armor: {}, vis: { adds: [
-  { seg: 'torso', s: 'cyl', d: [0.05, 0.045, 0.42, 8], p: [0.07, 0.36, -0.15], r: [0, 0, 0.45], c: LEATHER },
-  { seg: 'torso', s: 'box', d: [0.07, 0.05, 0.07], p: [0.17, 0.56, -0.15], r: [0, 0, 0.45], c: 0xe8e0d0 }] } });
+defItem('quiver', { name: 'Quiver', slot: 'quiver', cat: 'Accessory', desc: 'Worn in its own quiver slot, alongside a cape or pack. Adds four places to your bags that hold only arrows and bolts. An enchantment rune on it (at an anvil) gives an archer\'s power: faster draws, free shots, flaming or freezing arrows, or a second arrow.', armor: {} });
 
 defItem('stone_axe', { name: 'Stone Axe', slot: 'main', cat: 'Tool', wtype: 'melee', dmg: 16, speed: 1.0, reach: 0.56, kind: 'cut', dism: 0.7, knock: 3, desc: 'Chops standing trees, branches off fallen trees, and trunks into logs.' });
 defItem('stone_pick', { name: 'Stone Pickaxe', slot: 'main', cat: 'Tool', wtype: 'melee', dmg: 14, speed: 0.9, reach: 0.56, kind: 'pierce', dism: 0.2, knock: 3, desc: 'Breaks boulders into stones.' });
@@ -598,9 +566,9 @@ defItem('crab_meat', { name: 'Raw Crab', slot: null, cat: 'Food', food: 3, desc:
 defItem('boiled_crab', { name: 'Boiled Crab', slot: null, cat: 'Food', food: 22, desc: 'Sweet and rich. Restores health and stamina.' });
 defItem('chitin', { name: 'Chitin Plate', slot: null, cat: 'Resource', desc: 'A hard, light plate of crab shell. Make chitin armour from it at a crafting table.' });
 defItem('king_claw', { name: "King Crab's Claw", slot: null, cat: 'Trophy', desc: 'A claw as long as your arm, taken from the King Crab of the Tide Cave.' });
-defItem('chitin_helm', { name: 'Chitin Helm', slot: 'head', cat: 'Helmet', armor: { head: 0.36 }, weight: 0.02, vis: { hideHair: true, adds: [{ seg: 'head', s: 'sph', d: [0.135, 10], p: [0, 0.2, 0], c: 0xb8482a }, { seg: 'head', s: 'box', d: [0.03, 0.05, 0.16], p: [0, 0.33, -0.02], c: 0x8a2a18 }, { seg: 'head', s: 'cone', d: [0.03, 0.09, 5], p: [0.08, 0.3, -0.04], c: 0xe8d8c0 }, { seg: 'head', s: 'cone', d: [0.03, 0.09, 5], p: [-0.08, 0.3, -0.04], c: 0xe8d8c0 }] } });
-defItem('chitin_cuirass', { name: 'Chitin Cuirass', slot: 'chest', cat: 'Medium armor', armor: { torso: 0.4, arms: 0.22 }, weight: 0.05, vis: { paint: { waist: 0x8a2a18, chest: 0xb8482a, uArm: 0xa83a20 }, adds: [BELT, { seg: 'torso', s: 'box', d: [0.3, 0.06, 0.21], p: [0, 0.38, 0.005], c: 0x8a2a18 }, { seg: 'torso', s: 'box', d: [0.3, 0.06, 0.21], p: [0, 0.26, 0.005], c: 0x8a2a18 }] } });
-defItem('chitin_greaves', { name: 'Chitin Greaves', slot: 'legs', cat: 'Medium armor', armor: { legs: 0.36 }, weight: 0.04, vis: { paint: { hips: 0x8a2a18, thigh: 0xa83a20, shin: 0xb8482a }, adds: [{ seg: 'shin', s: 'box', d: [0.12, 0.3, 0.13], p: [0, 0.2, 0.006], c: 0xb8482a }] } });
+defItem('chitin_helm', { name: 'Chitin Helm', slot: 'head', cat: 'Helmet', armor: { head: 0.36 }, weight: 0.02 });
+defItem('chitin_cuirass', { name: 'Chitin Cuirass', slot: 'chest', cat: 'Medium armor', armor: { torso: 0.4, arms: 0.22 }, weight: 0.05 });
+defItem('chitin_greaves', { name: 'Chitin Greaves', slot: 'legs', cat: 'Medium armor', armor: { legs: 0.36 }, weight: 0.04 });
 defItem('fae_crystal', { name: 'Fae Crystal', slot: null, cat: 'Resource', desc: 'A violet crystal that hums faintly. Mined on the Fae Isle, or taken from wisps. Brewed into fae potions.' });
 defItem('moonbloom', { name: 'Moonbloom', slot: null, cat: 'Herb', desc: 'A pale flower that glows at night. Grows only on the Fae Isle. Brew it into a Moonbloom Elixir.' });
 defItem('glowcap', { name: 'Glowcap', slot: null, cat: 'Food', food: 5, desc: 'A softly glowing mushroom. Eat it for a burst of stamina, or brew it into Fae Fleetfoot.' });
@@ -638,59 +606,7 @@ defItem('raw_tile', { name: 'Unfired Roof Tile', slot: null, cat: 'Resource', de
 defItem('roof_tile', { name: 'Roof Tile', slot: null, cat: 'Building', desc: 'Fired clay tile for tile roofs.' });
 defItem('iron_ore', { name: 'Iron Ore', slot: null, cat: 'Resource', desc: 'Mined from rusty boulders on cliffs and slopes. Smelt it in a furnace.' });
 defItem('iron_bar', { name: 'Iron Bar', slot: null, cat: 'Metal', desc: 'Smelted iron. Forge it into tools, weapons and armor at an anvil.' });
-/* armor looks recoloured for another metal: steel and chain parts take the metal's colour, gold trim and leather stay */
-function metalVis(vis, col) {
-  const dark = (((col >> 16 & 255) * 0.72) << 16) | (((col >> 8 & 255) * 0.72) << 8) | ((col & 255) * 0.72), isMet = v => v === STEEL || v === DSTEEL || v === CHAIN.c;
-  const re = c => c == null ? c : typeof c === 'number' ? (isMet(c) ? (c === CHAIN.c ? dark : col) : c) : (c.m ? Object.assign({}, c, { c: c.c === CHAIN.c || c.c === DSTEEL ? dark : col }) : c);
-  const out = Object.assign({}, vis); if (vis.paint) { out.paint = {}; for (const k in vis.paint) out.paint[k] = re(vis.paint[k]); } if (vis.adds) out.adds = vis.adds.map(a => a.c != null ? Object.assign({}, a, { c: re(a.c) }) : a); return out;
-}
 /* ores, metals and the tools forged from each metal */
-/* ---------- armour art pass: layers on top of the painted body, so a set reads as something worn: plates over mail over cloth,
-   rolled edges, straps and flares. Each list is added to the piece's own shapes. (torso: hips at 0, neck near 0.55; limbs run from the joint along +y.) ---------- */
-{ const more = (id, L) => { const d = ITEMS[id]; if (!d) return; d.vis = d.vis || {}; d.vis.adds = (d.vis.adds || []).concat(L); };
-  const T = (d, pp, c, r) => ({ seg: 'torso', s: 'box', d, p: pp, c, r }), TC = (d, pp, c) => ({ seg: 'torso', s: 'cyl', d, p: pp, c });
-  const A = (seg, s2, d, pp, c, r) => ({ seg, s: s2, d, p: pp, c, r }), H = (s2, d, pp, c, r) => ({ seg: 'head', s: s2, d, p: pp, c, r });
-  const ST = MET(STEEL), DS = MET(DSTEEL), GD = MET(GOLD), LE2 = 0x5a3c22, STRAP = 0x2e2015, PAD = 0x7a6a50;
-  // --- leather: a padded jerkin with a hard chest piece, shoulder caps, bracers, a skirt of flaps
-  more('jerkin', [T([0.392, 0.21, 0.236], [0, 0.4, 0], LE2), T([0.3, 0.16, 0.012], [0, 0.4, 0.122], DLEATHER), T([0.02, 0.2, 0.014], [0, 0.4, 0.13], STRAP),
-    T([0.345, 0.13, 0.222], [0, 0.03, 0], DLEATHER), T([0.14, 0.15, 0.02], [0.095, -0.03, 0.112], LE2, [0.12, 0, 0]), T([0.14, 0.15, 0.02], [-0.095, -0.03, 0.112], LE2, [0.12, 0, 0]), T([0.14, 0.15, 0.02], [0.095, -0.03, -0.112], LE2, [-0.12, 0, 0]), T([0.14, 0.15, 0.02], [-0.095, -0.03, -0.112], LE2, [-0.12, 0, 0]),
-    TC([0.1, 0.125, 0.05, 10], [0, 0.555, 0], DLEATHER), T([0.05, 0.52, 0.245], [0, 0.34, 0], STRAP, [0, 0, 0.62]),
-    A('uArm', 'box', [0.14, 0.1, 0.14], [0, 0.035, 0], DLEATHER), A('uArm', 'box', [0.125, 0.05, 0.125], [0, 0.105, 0], LE2), A('fArm', 'box', [0.096, 0.13, 0.096], [0, 0.12, 0], DLEATHER), A('fArm', 'box', [0.1, 0.02, 0.1], [0, 0.07, 0], STRAP), A('fArm', 'box', [0.1, 0.02, 0.1], [0, 0.17, 0], STRAP)]);
-  // --- chainmail: a hauberk with a mail skirt, a padded collar, a leather harness and steel spaulders
-  more('chainmail', [TC([0.17, 0.215, 0.24, 12], [0, -0.07, 0], CHAIN), TC([0.215, 0.222, 0.025, 12], [0, -0.19, 0], DS), TC([0.105, 0.15, 0.07, 10], [0, 0.55, 0], PAD),
-    T([0.375, 0.2, 0.232], [0, 0.42, 0], CHAIN), T([0.052, 0.54, 0.25], [0, 0.34, 0], STRAP, [0, 0, 0.6]), T([0.052, 0.54, 0.25], [0, 0.34, 0], STRAP, [0, 0, -0.6]), T([0.07, 0.07, 0.02], [0, 0.36, 0.128], DS),
-    A('uArm', 'sph', [0.092, 9], [0, 0.02, 0], DS), A('uArm', 'box', [0.14, 0.06, 0.14], [0, 0.09, 0], CHAIN), A('uArm', 'box', [0.125, 0.03, 0.125], [0, 0.2, 0], DS), A('fArm', 'box', [0.094, 0.11, 0.094], [0, 0.13, 0], DLEATHER)]);
-  // --- plate: a breastplate with a keel, a gorget, great pauldrons in lames, couters, a fauld and hanging tassets
-  more('plate', [T([0.05, 0.24, 0.03], [0, 0.42, 0.125], ST), TC([0.115, 0.15, 0.075, 10], [0, 0.56, 0], DS), TC([0.125, 0.125, 0.02, 10], [0, 0.6, 0], ST),
-    T([0.405, 0.03, 0.252], [0, 0.3, 0], DS), T([0.36, 0.07, 0.24], [0, 0.0, 0], ST), T([0.37, 0.07, 0.245], [0, -0.06, 0], DS),
-    T([0.15, 0.2, 0.03], [0.1, -0.13, 0.115], ST, [0.16, 0, 0]), T([0.15, 0.2, 0.03], [-0.1, -0.13, 0.115], ST, [0.16, 0, 0]), T([0.3, 0.15, 0.03], [0, -0.11, -0.108], DS, [-0.05, 0, 0]),
-    T([0.2, 0.16, 0.05], [0, 0.44, -0.125], DS),
-    A('uArm', 'sph', [0.118, 10], [0, 0.025, 0], ST), A('uArm', 'cyl', [0.1, 0.112, 0.05, 10], [0, 0.095, 0], DS), A('uArm', 'cyl', [0.09, 0.1, 0.05, 10], [0, 0.14, 0], ST), A('uArm', 'box', [0.12, 0.09, 0.12], [0, 0.215, 0], DS),
-    A('fArm', 'sph', [0.066, 8], [0, 0.0, -0.012], ST), A('fArm', 'box', [0.108, 0.035, 0.108], [0, 0.045, 0], ST)]);
-  // --- legs
-  more('pants_leather', [A('thigh', 'box', [0.14, 0.22, 0.14], [0, 0.14, 0], LEATHER), A('thigh', 'box', [0.146, 0.025, 0.146], [0, 0.24, 0], STRAP), A('shin', 'sph', [0.054, 8], [0, 0.0, 0.03], DLEATHER), A('shin', 'box', [0.112, 0.2, 0.06], [0, 0.17, 0.04], LEATHER)]);
-  more('greaves', [T([0.34, 0.09, 0.235], [0, -0.03, 0], DS), A('thigh', 'cyl', [0.088, 0.1, 0.07, 10], [0, 0.06, 0], DS), A('thigh', 'box', [0.04, 0.3, 0.03], [0, 0.22, 0.078], DS), A('thigh', 'cyl', [0.086, 0.08, 0.05, 10], [0, 0.385, 0], DS),
-    A('shin', 'box', [0.1, 0.07, 0.03], [0, -0.01, 0.075], ST), A('shin', 'box', [0.034, 0.3, 0.03], [0, 0.2, 0.07], DS), A('shin', 'cyl', [0.066, 0.078, 0.05, 10], [0, 0.36, 0], DS)]);
-  more('chitin_greaves', [A('thigh', 'box', [0.15, 0.28, 0.15], [0, 0.2, 0.004], 0xa83a20), A('thigh', 'box', [0.156, 0.03, 0.156], [0, 0.1, 0], 0x8a2a18), A('thigh', 'box', [0.156, 0.03, 0.156], [0, 0.3, 0], 0x8a2a18), A('shin', 'cone', [0.05, 0.12, 6], [0, -0.02, 0.05], 0xe8d8c0, [0.5, 0, 0])]);
-  // --- feet and hands
-  more('boots', [A('shin', 'cyl', [0.072, 0.066, 0.045, 10], [0, 0.29, 0], LEATHER), A('shin', 'box', [0.124, 0.02, 0.124], [0, 0.36, 0], STRAP), A('foot', 'box', [0.104, 0.235, 0.022], [0, 0.06, -0.068], 0x1e150e), A('foot', 'box', [0.1, 0.07, 0.088], [0, 0.14, -0.022], LEATHER)]);
-  more('sabatons', [A('foot', 'box', [0.108, 0.07, 0.092], [0, 0.135, -0.02], DS), A('foot', 'box', [0.104, 0.05, 0.09], [0, 0.075, -0.018], ST), A('foot', 'cone', [0.04, 0.07, 6], [0, 0.2, -0.03], DS), A('shin', 'cyl', [0.07, 0.082, 0.05, 10], [0, 0.3, 0], DS)]);
-  more('gloves', [A('fArm', 'cyl', [0.052, 0.064, 0.06, 10], [0, 0.2, 0], 0x4a3322), A('fArm', 'box', [0.104, 0.016, 0.104], [0, 0.175, 0], STRAP)]);
-  more('gauntlets', [A('fArm', 'cyl', [0.058, 0.08, 0.09, 10], [0, 0.125, 0], ST), A('fArm', 'box', [0.11, 0.022, 0.11], [0, 0.17, 0], DS), A('fArm', 'box', [0.108, 0.045, 0.108], [0, 0.265, 0], DS)]);
-  more('chitin_cuirass', [T([0.39, 0.12, 0.24], [0, 0.46, 0], 0xb8482a), T([0.34, 0.07, 0.225], [0, 0.32, 0.004], 0xa83a20), T([0.31, 0.07, 0.218], [0, 0.2, 0.004], 0xb8482a), T([0.03, 0.34, 0.02], [0, 0.34, 0.12], 0x8a2a18),
-    A('uArm', 'sph', [0.105, 9], [0, 0.02, 0], 0xb8482a), A('uArm', 'cone', [0.04, 0.12, 6], [0, -0.04, 0], 0xe8d8c0), A('uArm', 'box', [0.13, 0.07, 0.13], [0, 0.12, 0], 0x8a2a18), A('fArm', 'box', [0.1, 0.14, 0.1], [0, 0.12, 0], 0xa83a20)]);
-  // --- helmets
-  more('cap_leather', [H('box', [0.222, 0.03, 0.24], [0, 0.215, 0], DLEATHER), H('box', [0.024, 0.13, 0.12], [0.104, 0.15, -0.02], LEATHER), H('box', [0.024, 0.13, 0.12], [-0.104, 0.15, -0.02], LEATHER), H('box', [0.21, 0.12, 0.026], [0, 0.16, -0.112], LEATHER),
-    H('box', [0.03, 0.095, 0.236], [0, 0.262, 0], DLEATHER), H('sph', [0.02, 6], [0, 0.305, 0], MET(DSTEEL)), H('box', [0.02, 0.1, 0.02], [0.1, 0.07, 0.05], STRAP), H('box', [0.02, 0.1, 0.02], [-0.1, 0.07, 0.05], STRAP)]);
-  more('helm_kettle', [H('sph', [0.122, 12], [0, 0.262, 0], MET(STEEL)), H('cyl', [0.2, 0.215, 0.02, 16], [0, 0.222, 0], MET(STEEL)), H('cyl', [0.218, 0.218, 0.012, 16], [0, 0.212, 0], DS), H('box', [0.02, 0.1, 0.25], [0, 0.31, 0], DS),
-    H('cyl', [0.128, 0.142, 0.13, 12, true], [0, 0.1, -0.005], CHAIN), H('box', [0.02, 0.12, 0.02], [0.105, 0.09, 0.06], STRAP), H('box', [0.02, 0.12, 0.02], [-0.105, 0.09, 0.06], STRAP)]);
-  more('helm_iron', [H('box', [0.25, 0.03, 0.26], [0, 0.3, 0], DS), H('box', [0.21, 0.02, 0.22], [0, 0.322, 0], MET(STEEL)), H('box', [0.034, 0.25, 0.014], [0, 0.17, 0.128], DS), H('box', [0.25, 0.034, 0.014], [0, 0.205, 0.128], DS),
-    H('box', [0.085, 0.02, 0.012], [0.062, 0.205, 0.137], 0x0a0a0a), H('box', [0.085, 0.02, 0.012], [-0.062, 0.205, 0.137], 0x0a0a0a),
-    H('box', [0.012, 0.012, 0.012], [0.05, 0.12, 0.128], 0x0a0a0a), H('box', [0.012, 0.012, 0.012], [0.08, 0.12, 0.128], 0x0a0a0a), H('box', [0.012, 0.012, 0.012], [0.05, 0.09, 0.128], 0x0a0a0a), H('box', [0.012, 0.012, 0.012], [0.08, 0.09, 0.128], 0x0a0a0a),
-    H('box', [0.012, 0.012, 0.012], [-0.05, 0.12, 0.128], 0x0a0a0a), H('box', [0.012, 0.012, 0.012], [-0.08, 0.12, 0.128], 0x0a0a0a), H('box', [0.012, 0.012, 0.012], [-0.05, 0.09, 0.128], 0x0a0a0a), H('box', [0.012, 0.012, 0.012], [-0.08, 0.09, 0.128], 0x0a0a0a),
-    H('cyl', [0.135, 0.16, 0.06, 12], [0, 0.04, 0], DS), H('box', [0.244, 0.03, 0.252], [0, 0.085, 0], DS)]);
-  more('chitin_helm', [H('box', [0.24, 0.035, 0.25], [0, 0.17, 0.0], 0x8a2a18), H('box', [0.05, 0.12, 0.03], [0.1, 0.11, 0.09], 0xb8482a), H('box', [0.05, 0.12, 0.03], [-0.1, 0.11, 0.09], 0xb8482a), H('cone', [0.035, 0.11, 5], [0, 0.34, 0.07], 0xe8d8c0, [0.5, 0, 0]), H('box', [0.2, 0.12, 0.04], [0, 0.13, -0.11], 0xa83a20)]);
-}
 { const SHM = window.SHARED; const where = { flint: 'meadows, plains and the badlands', copper: 'meadows, plains, forest and badlands', tin: 'meadows, plains, swamps', coal: 'forests, swamps, taiga and badlands', iron: 'forests, swamps, taiga, the Rime and badlands', titanium: 'taiga, the Rime and badlands', obsidian: 'the Cinderwaste', mythril: 'the Rime', magmite: 'the Cinderwaste', star: 'fallen stars in the far, dangerous lands' };
   for (const k in SHM.ORES) { const O = SHM.ORES[k]; if (k === 'iron') continue; const bar = O.bar ? ` Smelt it in a furnace into ${SHM.ITEMS[O.bar].name.toLowerCase()}s.` : k === 'coal' ? ' Good fuel, and folded into iron at an anvil it makes steel.' : k === 'flint' ? ' Knap it into a flint knife.' : ' Knap it into an obsidian dagger, or hammer it into darksteel.';
     defItem(O.item, { name: SHM.ITEMS[O.item].name, slot: null, cat: 'Resource', desc: `Mined from boulders in ${where[k]}. Needs a pick of hardness ${O.hard} or more.${bar}` }); }
@@ -700,7 +616,7 @@ function metalVis(vis, col) {
       defItem(id, { name: SHM.ITEMS[id].name, slot: 'main', cat: t === 'sword' ? 'One-handed sword' : 'Tool', wtype: 'melee', dmg: W0.dmg, speed: W0.speed, reach: W0.reach, kind: W0.kind, dism: W0.dism, knock: W0.knock, metal: m,
         desc: t === 'pick' ? `Breaks ore up to hardness ${M.mine}.` : t === 'axe' ? `Chops ${M.chop}× as fast as stone.` : `A ${M.name.toLowerCase()} arming sword.` }); }
     if (m !== 'iron') for (const t of SHM.METAL_ARMOR) { const id = SHM.metalArmor(m, t), B0 = ITEMS[t]; if (!B0) continue; const S0 = SHM.ITEMS[id];
-      defItem(id, Object.assign({}, B0, { name: S0.name, armor: S0.armor, metal: m, base: t, vis: B0.vis ? metalVis(B0.vis, M.col) : undefined, desc: SHM.metalText(B0.desc || '', m) })); }
+      defItem(id, Object.assign({}, B0, { name: S0.name, armor: S0.armor, metal: m, base: t, desc: SHM.metalText(B0.desc || '', m) })); }
     if (m !== 'iron') for (const t in SHM.METAL_ARMS) { const A = SHM.METAL_ARMS[t], id = SHM.metalArm(m, t), W0 = SHM.WEAPONS[id], B0 = ITEMS[A.base] || {};
       defItem(id, Object.assign({}, B0, { name: SHM.ITEMS[id].name, dmg: W0.dmg, metal: m, base: A.base, desc: `${B0.desc || ''} Forged from ${M.name.toLowerCase()}: ${W0.dmg} damage (iron ${SHM.WEAPONS[A.base].dmg}).`.trim() })); } }
   defItem('flint_knife', { name: 'Flint Knife', slot: 'main', cat: 'Tool', wtype: 'melee', dmg: 13, speed: 1.5, reach: 0.28, kind: 'cut', dism: 0.55, knock: 2, desc: 'Knapped flint: sharper than a stone knife.' });
@@ -757,107 +673,16 @@ defItem('carrot_cooked', { name: 'Roasted Carrot', slot: null, cat: 'Food', food
 defItem('onion', { name: 'Wild Onion', slot: null, cat: 'Food', food: 4, desc: 'Better roasted on a campfire.' });
 defItem('onion_cooked', { name: 'Roasted Onion', slot: null, cat: 'Food', food: 10, desc: 'Caramelized.' });
 defItem('torch', { name: 'Torch', slot: 'off', cat: 'Light', armor: {}, desc: 'Held in the off hand. Lights the area around you.' });
-defItem('fiber_shirt', { name: 'Fiber Shirt', slot: 'chest', cat: 'Clothing', armor: { torso: 0.05 }, vis: { paint: { waist: 0x9a8a5a, chest: 0x9a8a5a, uArm: 0x8f7f50 }, adds: [{ seg: 'torso', s: 'box', d: [0.285, 0.03, 0.185], p: [0, 0.13, 0], c: 0x5a4a2a }] } });
-defItem('fiber_pants', { name: 'Fiber Trousers', slot: 'legs', cat: 'Clothing', armor: { legs: 0.04 }, vis: { paint: { hips: 0x857550, thigh: 0x857550, shin: 0x857550 } } });
-defItem('fiber_wraps', { name: 'Foot Wraps', slot: 'feet', cat: 'Clothing', armor: { legs: 0.02 }, vis: { paint: { foot: 0x8a7a55 }, adds: [{ seg: 'shin', s: 'box', d: [0.108, 0.12, 0.108], p: [0, 0.35, 0], c: 0x8a7a55 }] } });
-defItem('bandana', { name: 'Bandana', slot: 'head', cat: 'Clothing', armor: { head: 0.03 }, vis: { adds: [{ seg: 'head', s: 'cyl', d: [0.119, 0.123, 0.07, 12], p: [0, 0.255, -0.005], c: 0xa82020 }, { seg: 'head', s: 'cyl', d: [0.08, 0.119, 0.04, 12], p: [0, 0.31, -0.005], c: 0xa82020 }, { seg: 'head', s: 'box', d: [0.03, 0.09, 0.05], p: [0.02, 0.16, -0.125], c: 0xa82020 }, { seg: 'head', s: 'box', d: [0.03, 0.07, 0.04], p: [-0.02, 0.14, -0.13], c: 0x8a1818 }] } });
-defItem('tricorne', { name: "Captain's Tricorne", slot: 'head', cat: 'Hat', armor: { head: 0.18 }, desc: 'Taken from a pirate captain. Black felt with gold trim.', vis: { adds: [{ seg: 'head', s: 'cyl', d: [0.23, 0.23, 0.02, 3], p: [0, 0.27, 0], c: 0x141216 }, { seg: 'head', s: 'cyl', d: [0.12, 0.13, 0.1, 10], p: [0, 0.32, 0], c: 0x1a181c }, { seg: 'head', s: 'cyl', d: [0.235, 0.235, 0.012, 3, true], p: [0, 0.285, 0], c: 0xc8a040 }] } });
-defItem('pirate_coat', { name: 'Pirate Coat', slot: 'chest', cat: 'Coat', armor: { torso: 0.1, arms: 0.06 }, desc: 'A long red coat with brass buttons.', vis: { paint: { waist: 0x7a1818, chest: 0x8a1c1c, uArm: 0x7a1818, fArm: 0x6a1414 }, adds: [BELT, { seg: 'torso', s: 'box', d: [0.03, 0.3, 0.01], p: [0.05, 0.33, 0.11], c: 0xc8a040 }, { seg: 'torso', s: 'box', d: [0.03, 0.3, 0.01], p: [-0.05, 0.33, 0.11], c: 0xc8a040 }] } });
-defItem('straw_hat', { name: 'Straw Hat', slot: 'head', cat: 'Clothing', armor: { head: 0.02 }, vis: { adds: [{ seg: 'head', s: 'cyl', d: [0.215, 0.215, 0.014, 16], p: [0, 0.265, 0], c: 0xd8c078 }, { seg: 'head', s: 'cone', d: [0.12, 0.11, 10], p: [0, 0.32, 0], c: 0xcfb56a }, { seg: 'head', s: 'cyl', d: [0.112, 0.112, 0.025, 12, true], p: [0, 0.282, 0], c: 0x7a3a2a }] } });
-for (const [tid, td] of Object.entries(window.SHARED ? window.SHARED.ITEMS : {})) if (tid.startsWith('tunic_')) defItem(tid, { name: 'Tunic', slot: 'chest', cat: 'Clothing', armor: { torso: 0.02 }, vis: { paint: { waist: td.color, chest: td.color, uArm: td.color }, adds: [BELT] } });
-const SLOT_ORDER = ['legs', 'chest', 'feet', 'hands', 'head', 'back', 'quiver'];
+defItem('fiber_shirt', { name: 'Fiber Shirt', slot: 'chest', cat: 'Clothing', armor: { torso: 0.05 } });
+defItem('fiber_pants', { name: 'Fiber Trousers', slot: 'legs', cat: 'Clothing', armor: { legs: 0.04 } });
+defItem('fiber_wraps', { name: 'Foot Wraps', slot: 'feet', cat: 'Clothing', armor: { legs: 0.02 } });
+defItem('bandana', { name: 'Bandana', slot: 'head', cat: 'Clothing', armor: { head: 0.03 } });
+defItem('tricorne', { name: "Captain's Tricorne", slot: 'head', cat: 'Hat', armor: { head: 0.18 }, desc: 'Taken from a pirate captain. Black felt with gold trim.' });
+defItem('pirate_coat', { name: 'Pirate Coat', slot: 'chest', cat: 'Coat', armor: { torso: 0.1, arms: 0.06 }, desc: 'A long red coat with brass buttons.' });
+defItem('straw_hat', { name: 'Straw Hat', slot: 'head', cat: 'Clothing', armor: { head: 0.02 } });
+for (const [tid, td] of Object.entries(window.SHARED ? window.SHARED.ITEMS : {})) if (tid.startsWith('tunic_')) defItem(tid, { name: 'Tunic', slot: 'chest', cat: 'Clothing', armor: { torso: 0.02 } });
 
 /* ================= MODELS ================= */
-const PART_SEGS = { hips: ['torso'], waist: ['torso'], chest: ['torso'], neck: ['head'], head: ['head'], hair: ['head'], uArm: ['uArmL', 'uArmR'], fArm: ['fArmL', 'fArmR'], hand: ['fArmL', 'fArmR'], thigh: ['thighL', 'thighR'], shin: ['shinL', 'shinR'], foot: ['footL', 'footR'] };
-const SIDED = { uArm: 1, fArm: 1, thigh: 1, shin: 1, foot: 1 };
-function applyItemLook(L, def) {
-  const v = def && def.vis; if (!v) return;
-  if (v.paint) for (const k in v.paint) L.paint[k] = v.paint[k];
-  if (v.hideHair) L.hideHair = true; if (v.hideFace) L.hideFace = true;
-  if (v.adds) for (const a of v.adds) {
-    const segs = SIDED[a.seg] ? [a.seg + 'L', a.seg + 'R'] : [a.seg];
-    for (const s of segs) (L.adds[s] = L.adds[s] || []).push(a);
-  }
-}
-function makeAdd(a, side, round) {
-  let geo; const d = a.d;
-  if (a.s === 'box') geo = round && Math.min(d[0], d[1], d[2]) > 0.03 ? GX.limb(d[0], d[1], d[2], 1.12, 1.12, 0) : box(d[0], d[1], d[2]);   // padding and plates wrap the limb instead of boxing it in
-  else if (a.s === 'cyl') geo = cyl(d[0], d[1], d[2], d[3] || 10, !!d[4]);
-  else if (a.s === 'cone') geo = cone(d[0], d[1], d[2] || 10);
-  else geo = sph(d[0], d[1] || 10);
-  const m = mk(geo, matFor(a.c), side === 'R' ? -a.p[0] : a.p[0], a.p[1], a.p[2]);
-  if (a.r) m.rotation.set(a.r[0], side === 'R' ? -a.r[1] : a.r[1], side === 'R' ? -a.r[2] : a.r[2]);
-  m.userData.part = 'add'; return m;
-}
-function buildSegment(name, look, itemOnly) {
-  const g = new THREE.Group(); g.userData.seg = name;
-  const side = /[LR]$/.test(name) ? name.slice(-1) : ''; const base = side ? name.slice(0, -1) : name;
-  const P = (part, geo, x, y, z) => {
-    const pv = look.paint[part]; if (itemOnly && pv === undefined) return null;
-    const m = mk(geo, matFor(pv !== undefined ? pv : look.skin), x, y, z); m.userData.part = part; g.add(m); return m;
-  };
-  switch (base) {
-    case 'torso': P('hips', GX.limb(0.3, 0.16, 0.19, 1.12, 1.1, 0.03), 0, 0.05, 0); P('waist', GX.limb(0.27, 0.22, 0.17, 1.1, 1.14, 0.05), 0, 0.22, 0); P('chest', GX.limb(0.36, 0.25, 0.21, 1.08, 1.16, 0.04), 0, 0.42, 0); break;
-    case 'head': {
-      P('neck', cyl(0.045, 0.05, 0.1, 8), 0, 0.04, 0);
-      const sk = P('head', sph(0.105, 16), 0, 0.18, 0); if (sk) sk.scale.set(0.95, 1.1, 1.02);
-      const jw = P('head', sph(0.085, 12), 0, 0.108, 0.016); if (jw) jw.scale.set(0.86, 0.8, 0.95);
-      if (!itemOnly) {
-        const skin = matFor(look.skin);
-        if (!look.hideFace) {
-          const nose = mk(box(0.026, 0.05, 0.034), skin, 0, 0.158, 0.106); nose.rotation.x = -0.25; nose.userData.part = 'nose'; g.add(nose);
-          const em = mat(0x15100d);
-          for (const sx of [-1, 1]) {
-            const ey = mk(sph(0.02, 8), em, sx * 0.04, 0.19, 0.092); ey.userData.part = 'eye'; g.add(ey);
-            const br = mk(box(0.048, 0.012, 0.016), mat(look.hair), sx * 0.042, 0.214, 0.098); br.rotation.z = sx * -0.12; br.userData.part = 'brow'; g.add(br);
-          }
-        }
-        for (const sx of [-1, 1]) { const ear = mk(sph(0.026, 8), skin, sx * 0.099, 0.168, -0.004); ear.scale.set(0.45, 1, 0.75); ear.userData.part = 'ear'; g.add(ear); }
-        if (!look.hideHair && look.hairStyle < 2) {
-          if (!GEOS.hairCap) GEOS.hairCap = new THREE.SphereGeometry(0.113, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.52);
-          const hm = mat(look.hair); const cap = mk(GEOS.hairCap, hm, 0, 0.186, -0.006); cap.scale.set(0.98, 1.12, 1.07); cap.rotation.x = -0.3; cap.userData.part = 'hair'; g.add(cap);
-          if (look.hairStyle === 1) { const bk = mk(box(0.19, 0.19, 0.05), hm, 0, 0.15, -0.088); bk.userData.part = 'hair'; g.add(bk); }
-        }
-        if (look.beard && !look.hideFace) { const bd = mk(sph(0.08, 10), mat(look.hair), 0, 0.092, 0.034); bd.scale.set(0.92, 0.72, 0.8); bd.userData.part = 'hair'; g.add(bd); }
-      }
-      break;
-    }
-    case 'uArm': P('uArm', GX.limb(0.095, 0.28, 0.095, 1.3, 1.02, 0.03), 0, 0.14, 0); break;
-    case 'fArm': P('fArm', GX.limb(0.082, 0.2, 0.082, 1.14, 0.9, 0.02), 0, 0.1, 0); P('hand', GX.limb(0.075, 0.085, 0.065, 1.1, 1.0, 0.01), 0, 0.25, 0); break;
-    case 'thigh': P('thigh', GX.limb(0.125, 0.41, 0.125, 1.32, 1.02, 0.03), 0, 0.205, 0); break;
-    case 'shin': P('shin', GX.limb(0.098, 0.41, 0.098, 1.16, 0.84, 0.02), 0, 0.205, 0); break;
-    case 'foot': P('foot', GX.limb(0.09, 0.21, 0.075, 1.05, 1.2, 0), 0, 0.055, -0.03); break;
-  }
-  const adds = look.adds[name]; if (adds) for (const a of adds) g.add(makeAdd(a, side, base !== 'head'));
-  return g;
-}
-
-function bowMesh(L, c) {
-  /* a recurve bow: flat limbs that bend back toward the archer and flick forward at the tips, a wrapped grip and a string tip to tip */
-  const g = new THREE.Group(), wood = mat(c), dark = mat(0x3a2414), N = 12;
-  const zAt = t => -0.16 * Math.pow(t, 1.6) + 0.026 * Math.pow(Math.max(0, (t - 0.76) / 0.24), 2);
-  const tipZ = zAt(1);
-  for (const sd of [-1, 1]) {
-    for (let i = 0; i < N; i++) {
-      const t0 = 0.08 + 0.92 * i / N, t1 = 0.08 + 0.92 * (i + 1) / N, a = new V3(0, sd * t0 * L, zAt(t0)), b = new V3(0, sd * t1 * L, zAt(t1)), tm = (t0 + t1) / 2;
-      const seg = mk(box(0.036 - 0.02 * tm, a.distanceTo(b) + 0.006, 0.017 - 0.008 * tm), i >= N - 2 ? dark : wood);
-      seg.position.addVectors(a, b).multiplyScalar(0.5); seg.rotation.x = Math.atan2(b.z - a.z, b.y - a.y); g.add(seg);
-    }
-    g.add(mk(sph(0.011, 6), dark, 0, sd * L, tipZ));                                   // nocks
-  }
-  g.add(mk(box(0.04, 0.2, 0.034), wood, 0, 0, 0.004));                                // riser
-  const grip = mk(box(0.046, 0.12, 0.04), mat(DLEATHER), 0, -0.02, 0.006); g.add(grip);
-  for (let k = 0; k < 4; k++) g.add(mk(box(0.048, 0.006, 0.042), mat(0x2a1a10), 0, -0.07 + k * 0.034, 0.006));
-  g.add(mk(box(0.012, 0.012, 0.03), dark, 0.018, 0.05, -0.004));                      // arrow rest
-  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute([0, L, tipZ, 0, 0, tipZ, 0, -L, tipZ], 3));
-  const str = new THREE.Line(sg, new THREE.LineBasicMaterial({ color: 0xe8e2d0 })); g.add(str);
-  const arrow = arrowMesh(); arrow.rotation.x = Math.PI / 2; arrow.visible = false; g.add(arrow);
-  g.userData.setDraw = (d) => {
-    const z = tipZ - d * 0.5; const p = sg.attributes.position; p.setZ(1, z); p.needsUpdate = true;
-    arrow.visible = d > 0.02; arrow.position.set(0, 0, z + 0.7);
-  };
-  return g;
-}
 function arrowMesh(bolt) {
   const g = new THREE.Group(); const len = bolt ? 0.42 : 0.7;
   g.add(mk(cyl(0.007, 0.007, len, 5), mat(bolt ? 0x5a4030 : 0xb89a6a), 0, -len / 2, 0));
@@ -877,124 +702,10 @@ const DOT_TEX = (() => {
   x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c);
 })();
 
-function weaponModel(id) {
-  { const d0 = ITEMS[id]; if (d0 && d0.metal && d0.metal !== 'iron') { const t = id.slice(d0.metal.length + 1), g0 = weaponModel(d0.base || (t === 'pick' ? 'iron_pick' : t === 'axe' ? 'iron_axe' : 'sword')), col = SHARED.METALS[d0.metal].col; const tm = mat(col, { metal: 0.8, rough: 0.35 });
-    g0.traverse(o => { if (o.isMesh && o.material && o.material.metalness > 0.3 && o.material.color && (o.material.color.getHex ? o.material.color.getHex() : 0) !== GOLD) o.material = tm; }); return g0; } }
-  if (id === 'flint_knife' || id === 'obsidian_dagger') { const g0 = new THREE.Group(); const hd = mk(cyl(0.016, 0.016, 0.1, 6), mat(0x5a4630), 0, -0.03, 0); g0.add(hd); const b = mk(cone(0.032, id === 'flint_knife' ? 0.2 : 0.26, 4), mat(id === 'flint_knife' ? 0x4a4a52 : 0x1a1024, { rough: 0.25, metal: 0.1 }), 0, id === 'flint_knife' ? 0.12 : 0.15, 0); b.scale.z = 0.3; g0.add(b); return g0; }
-  const g = new THREE.Group(); const d = ITEMS[id];
-  const st = mat(STEEL, { metal: 1 }), ds = mat(DSTEEL, { metal: 1 }), wd = mat(WOOD), lt = mat(DLEATHER), gd = mat(GOLD, { metal: 1 });
-  const add = (geo, m, x, y, z, rx, ry, rz) => { const o = mk(geo, m, x, y, z); o.rotation.set(rx || 0, ry || 0, rz || 0); g.add(o); return o; };
-  switch (id) {
-    case 'dagger': add(cyl(0.016, 0.016, 0.1, 6), lt, 0, -0.04, 0); add(box(0.08, 0.016, 0.022), gd, 0, 0.015, 0); add(box(0.034, 0.2, 0.008), st, 0, 0.12, 0); add(cone(0.017, 0.06, 4), st, 0, 0.25, 0).scale.z = 0.3; break;
-    case 'sword': add(cyl(0.017, 0.017, 0.15, 6), lt, 0, -0.055, 0); add(sph(0.025, 8), gd, 0, -0.135, 0); add(box(0.17, 0.022, 0.028), gd, 0, 0.03, 0); add(box(0.046, 0.62, 0.01), st, 0, 0.35, 0); add(cone(0.023, 0.09, 4), st, 0, 0.705, 0).scale.z = 0.3; break;
-    case 'axe': add(cyl(0.018, 0.02, 0.78, 6), wd, 0, 0.25, 0); add(box(0.16, 0.14, 0.014), st, 0.08, 0.56, 0); add(box(0.04, 0.2, 0.016), st, 0.16, 0.56, 0); add(box(0.06, 0.04, 0.02), ds, -0.04, 0.56, 0); break;
-    case 'mace': add(cyl(0.017, 0.02, 0.5, 6), lt, 0, 0.13, 0); add(sph(0.05, 8), ds, 0, 0.44, 0); for (let i = 0; i < 4; i++) add(box(0.14, 0.11, 0.012), st, 0, 0.44, 0, 0, i * Math.PI / 4, 0); break;
-    case 'spyglass': { const br = mat(0xb8893a, { metal: 0.8, rough: 0.35 }), dk = mat(0x3a2a1c, { rough: 0.8 }), gl = mat(0x9fd8ff, { rough: 0.1 }); add(cyl(0.03, 0.03, 0.2, 10), dk, 0, 0.08, 0); add(cyl(0.034, 0.034, 0.02, 10), br, 0, 0.18, 0); add(cyl(0.026, 0.026, 0.18, 10), br, 0, 0.28, 0); add(cyl(0.021, 0.021, 0.16, 10), br, 0, 0.44, 0); add(cyl(0.03, 0.03, 0.025, 10), br, 0, 0.525, 0); add(cyl(0.022, 0.022, 0.006, 10), gl, 0, 0.54, 0); break; }
-    case 'fishing_rod': { const ck = mat(0xc8a070, { rough: 1 }), rd = mat(0x5a3a22, { rough: 0.6 }); add(cyl(0.022, 0.02, 0.32, 7), ck, 0, 0.02, 0); add(cyl(0.012, 0.004, 1.95, 5), rd, 0, 1.13, 0); const rl = add(cyl(0.035, 0.035, 0.03, 10), mat(0x3a3a3e, { metal: 0.6 }), 0, 0.1, -0.05, Math.PI / 2, 0, 0); for (let i = 1; i < 5; i++) add(cyl(0.008, 0.008, 0.02, 5), mat(0xb0b0b0, { metal: 0.6 }), 0, 0.2 + i * 0.4, -0.014, Math.PI / 2, 0, 0); g.userData.tip = 2.1; break; }
-    case 'cutlass': { add(cyl(0.017, 0.017, 0.13, 6), lt, 0, -0.05, 0); const bg = add(torus(0.06, 0.008), gd, 0.03, 0.02, 0, 0, Math.PI / 2, 0); bg.scale.set(1, 1.1, 1); add(box(0.12, 0.02, 0.03), gd, 0, 0.03, 0); for (let k = 0; k < 5; k++) { const b = add(box(0.05 - k * 0.003, 0.13, 0.008), st, -0.004 - k * k * 0.004, 0.1 + k * 0.12, 0, 0, 0, k * 0.07); } add(cone(0.022, 0.08, 4), st, -0.085, 0.72, 0, 0, 0, 0.45).scale.z = 0.3; break; }
-    case 'club': add(cyl(0.055, 0.022, 0.62, 7), wd, 0, 0.25, 0); break;
-    case 'greatsword': add(cyl(0.019, 0.019, 0.28, 6), lt, 0, -0.1, 0); add(sph(0.032, 8), gd, 0, -0.255, 0); add(box(0.28, 0.028, 0.032), ds, 0, 0.05, 0); add(box(0.062, 1.0, 0.012), st, 0, 0.56, 0); add(cone(0.031, 0.12, 4), st, 0, 1.12, 0).scale.z = 0.3; break;
-    case 'warhammer': add(cyl(0.022, 0.024, 1.05, 7), wd, 0, 0.36, 0); add(box(0.25, 0.12, 0.12), ds, 0.02, 0.84, 0); add(cone(0.035, 0.1, 6), st, -0.15, 0.84, 0, 0, 0, Math.PI / 2); add(cone(0.02, 0.08, 4), st, 0, 0.94, 0); break;
-    case 'execaxe': add(cyl(0.024, 0.026, 1.0, 7), wd, 0, 0.33, 0); add(box(0.3, 0.32, 0.016), st, 0.15, 0.7, 0); add(box(0.05, 0.4, 0.018), st, 0.3, 0.7, 0); add(box(0.06, 0.06, 0.03), ds, 0, 0.7, 0); break;
-    case 'spear': add(cyl(0.016, 0.018, 1.75, 6), wd, 0, 0.35, 0); add(cyl(0.022, 0.02, 0.07, 6), ds, 0, 1.23, 0); add(cone(0.036, 0.26, 4), st, 0, 1.39, 0).scale.z = 0.35; break;
-    case 'shortbow': return bowMesh(d.L, 0x7a5230);
-    case 'longbow': return bowMesh(d.L, 0x9a7240);
-    case 'flintlock_pistol': case 'flintlock_rifle': {
-      const rifle = id === 'flintlock_rifle', wd2 = mat(0x5a3a22, { rough: 0.7 }), ir = mat(0x3a3a3e, { metal: 0.7, rough: 0.35 }), br = mat(0xa8853a, { metal: 0.8, rough: 0.3 });
-      if (rifle) { add(box(0.05, 0.08, 0.5), wd2, 0, -0.02, -0.14); add(box(0.045, 0.14, 0.16), wd2, 0, -0.08, -0.38); add(box(0.04, 0.04, 0.52), wd2, 0, 0.01, 0.38); const b = add(cyl(0.013, 0.015, 1.0, 8), ir, 0, 0.04, 0.42); b.rotation.x = Math.PI / 2; }
-      else { const gp = add(box(0.04, 0.12, 0.05), wd2, 0, -0.05, -0.03); gp.rotation.x = -0.35; add(box(0.04, 0.05, 0.22), wd2, 0, 0.02, 0.08); const b = add(cyl(0.011, 0.013, 0.3, 8), ir, 0, 0.04, 0.2); b.rotation.x = Math.PI / 2; add(box(0.05, 0.03, 0.03), br, 0, -0.1, -0.05); }
-      add(box(0.012, 0.04, 0.05), ir, 0.03, 0.05, rifle ? 0.02 : 0.02); add(box(0.01, 0.03, 0.01), ir, 0.03, 0.08, rifle ? 0.0 : 0.0);
-      add(box(0.014, 0.012, 0.03), br, 0.03, 0.045, 0.06); add(box(0.008, 0.035, 0.012), ir, 0.03, 0.075, 0.055, 0.5, 0, 0);   // pan and frizzen
-      { const tg = add(new THREE.TorusGeometry(0.022, 0.004, 4, 10, Math.PI), br, 0, -0.012, rifle ? -0.02 : 0.03); tg.rotation.set(Math.PI, Math.PI / 2, 0); }   // trigger guard
-      for (const z of rifle ? [0.3, 0.55, 0.8] : [0.14, 0.26]) add(box(rifle ? 0.05 : 0.048, 0.02, 0.016), br, 0, 0.03, z);   // brass bands
-      { const rr = add(cyl(0.004, 0.004, rifle ? 0.6 : 0.2, 5), wd2, 0, -0.012, rifle ? 0.42 : 0.15); rr.rotation.x = Math.PI / 2; }
-      break;
-    }
-    case 'crossbow': case 'arbalest': {
-      const s = d.big ? 1.25 : 1;
-      add(box(0.05 * s, 0.06 * s, 0.62 * s), wd, 0, 0.02, 0.12 * s); add(box(0.04, 0.12, 0.05), lt, 0, -0.05, -0.02);
-      add(box(0.058 * s, 0.09 * s, 0.2 * s), wd, 0, 0.0, -0.22 * s); add(box(0.062 * s, 0.1 * s, 0.03), ds, 0, 0.0, -0.33 * s); add(box(0.03 * s, 0.012, 0.5 * s), ds, 0, 0.056 * s, 0.16 * s);   // butt, butt plate, bolt groove
-      add(box(0.012, 0.06, 0.012), ds, 0, -0.03, 0.06 * s, 0.3, 0, 0); add(box(0.07 * s, 0.04, 0.05), ds, 0, 0.05, 0.42 * s);   // trigger, prod block
-      { const st = add(new THREE.TorusGeometry(0.035 * s, 0.006, 5, 12), ds, 0, 0.02, 0.47 * s); st.rotation.y = Math.PI / 2; st.rotation.x = Math.PI / 2; }   // stirrup
-      add(box(0.36 * s, 0.03, 0.03), ds, 0.17 * s, 0.05, 0.42 * s, 0, 0.3, 0); add(box(0.36 * s, 0.03, 0.03), ds, -0.17 * s, 0.05, 0.42 * s, 0, -0.3, 0);
-      add(box(0.03, 0.04, 0.04), wd, 0.34 * s, 0.05, 0.367 * s); add(box(0.03, 0.04, 0.04), wd, -0.34 * s, 0.05, 0.367 * s);
-      const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute([0.34 * s, 0.05, 0.36 * s, 0, 0.05, 0.12 * s, -0.34 * s, 0.05, 0.36 * s], 3));
-      g.add(new THREE.Line(sg, new THREE.LineBasicMaterial({ color: 0xe8e2d0 })));
-      const bolt = arrowMesh(true); bolt.rotation.x = Math.PI / 2; bolt.position.set(0, 0.07, 0.56 * s); g.add(bolt);
-      g.userData.setLoaded = (l) => { const p = sg.attributes.position; p.setZ(1, l ? 0.12 * s : 0.42 * s); p.needsUpdate = true; bolt.visible = l; };
-      break;
-    }
-    case 'wand': case 'staff': case 'crystal_ball': {
-      const staff=id==='staff',orb=id==='crystal_ball';
-      const stone=mat(d.color,{emissive:d.color,rough:.2}), ink=mat(0x312036,{rough:.42});
-      const lo=staff?-.52:-.106, hi=staff?.82:orb?.09:.308, y=hi+(staff?.125:orb?.115:.061);
-      add(cyl(staff?.026:.014,staff?.021:.019,hi-lo,10),wd,0,(hi+lo)/2,0);
-      add(cyl(.025,.025,staff?.34:.135),ink,0,-.006,0);
-      for(const h of [lo,staff?-.18:-.075,staff?.18:.064,hi]) add(cyl(.028,.028,.016),gd,0,h,0);
-      if(orb) {
-        add(cyl(.082,.026,.038),gd,0,hi+.018,0);
-        add(sph(.09,14),stone,0,y,0);
-        add(torus(.107,.006),gd,0,y,0,.78,0,-.38);
-        add(torus(.113,.004),gd,0,y,0,-.78,0,.38);
-      } else {
-        const shard=add(GEOS.focusGem || (GEOS.focusGem=new THREE.OctahedronGeometry(1)),stone,0,y,0);
-        shard.scale.set(staff?.058:.025,staff?.104:.057,staff?.058:.025);
-        add(torus(staff?.114:.059,staff?.011:.005),gd,0,y,0);
-        for (const side of [-1,1]) add(sph(staff?.019:.009,8),ink,side*(staff?.114:.059),y,0);
-      }
-      const light=glowSprite(d.color,staff?.41:orb?.32:.2);light.position.y=y;g.add(light);
-      break;
-    }
-    case 'wand_fire': case 'wand_frost': case 'wand_storm': case 'wand_force': case 'wand_heal': {
-      add(cyl(0.014, 0.014, 0.1, 6), lt, 0, -0.02, 0); add(cyl(0.011, 0.007, 0.3, 6), mat(0x2a1a14), 0, 0.17, 0);
-      add(sph(0.024, 8), mat(d.color, { emissive: d.color }), 0, 0.33, 0); const s = glowSprite(d.color, 0.22); s.position.y = 0.33; g.add(s); break;
-    }
-    case 'stone_axe': { add(cyl(0.017, 0.02, 0.62, 6), wd, 0, 0.2, 0); const h = add(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x8a8780, { rough: 0.95 }), 0.07, 0.45, 0); h.scale.set(0.085, 0.06, 0.025); add(cyl(0.024, 0.024, 0.05, 6), mat(0x5a4630), 0, 0.45, 0); break; }
-    case 'stone_pick': { add(cyl(0.017, 0.02, 0.62, 6), wd, 0, 0.2, 0); const h = add(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), mat(0x7d7a74, { rough: 0.95 }), 0, 0.47, 0); h.scale.set(0.15, 0.035, 0.035); add(cyl(0.024, 0.024, 0.05, 6), mat(0x5a4630), 0, 0.47, 0); break; }
-    case 'hoe': { add(cyl(0.016, 0.019, 0.95, 6), wd, 0, 0.32, 0); const b = add(box(0.16, 0.025, 0.12), mat(0x7d7a74, { rough: 0.9 }), 0, 0.8, 0.06); b.rotation.x = 0.3; add(cyl(0.022, 0.022, 0.05, 6), mat(0x5a4630), 0, 0.79, 0); break; }
-    case 'iron_axe': { add(cyl(0.017, 0.02, 0.66, 6), wd, 0, 0.21, 0); const bl = add(box(0.16, 0.12, 0.018), mat(0x6a6c72, { metal: 0.6, rough: 0.4 }), 0.08, 0.47, 0); add(box(0.05, 0.06, 0.04), mat(0x55575c, { metal: 0.6 }), 0, 0.47, 0); break; }
-    case 'iron_pick': { add(cyl(0.017, 0.02, 0.66, 6), wd, 0, 0.21, 0); const h = add(cone(0.025, 0.2, 6), mat(0x6a6c72, { metal: 0.6, rough: 0.4 }), 0.1, 0.5, 0); h.rotation.z = -Math.PI / 2 + 0.15; const h2 = add(cone(0.025, 0.2, 6), mat(0x6a6c72, { metal: 0.6, rough: 0.4 }), -0.1, 0.5, 0); h2.rotation.z = Math.PI / 2 - 0.15; break; }
-    case 'stone_knife': { add(cyl(0.016, 0.016, 0.1, 6), mat(0x5a4630), 0, -0.03, 0); const b = add(cone(0.03, 0.2, 4), mat(0x55534f, { rough: 0.5 }), 0, 0.12, 0); b.scale.z = 0.3; break; }
-    case 'wood_spear': { add(cyl(0.015, 0.017, 1.6, 6), wd, 0, 0.3, 0); const t = add(cone(0.032, 0.17, 4), mat(0x6d6a64, { rough: 0.6 }), 0, 1.18, 0); t.scale.z = 0.4; add(cyl(0.02, 0.02, 0.05, 6), mat(0x5a4630), 0, 1.08, 0); break; }
-    case 'torch': {
-      add(cyl(0.018, 0.024, 0.5, 6), wd, 0, 0.12, 0); add(cyl(0.04, 0.03, 0.09, 7), mat(0x2e2418), 0, 0.4, 0);
-      add(cone(0.035, 0.12, 6), mat(0xffa040, { emissive: 0xff7a20 }), 0, 0.5, 0).castShadow = false;
-      const s = glowSprite(0xff9a40, 0.55); s.position.y = 0.52; g.add(s); g.userData.flame = new V3(0, 0.55, 0); break;
-    }
-    case 'shield_round': {
-      const f = add(cyl(0.3, 0.3, 0.035, 20), mat(0x8a5a30), 0, 0, 0.06, Math.PI / 2, 0, 0);
-      add(torus(0.3, 0.016), ds, 0, 0, 0.06); add(sph(0.06, 10), st, 0, 0, 0.08); add(box(0.06, 0.5, 0.004), mat(0xb03020), 0, 0, 0.079); add(box(0.5, 0.06, 0.004), mat(0xb03020), 0, 0, 0.079); f.castShadow = true; break;
-    }
-    case 'shield_kite': {
-      const sh = new THREE.Shape(); sh.moveTo(-0.22, 0.25); sh.lineTo(0.22, 0.25); sh.lineTo(0.22, 0.0); sh.quadraticCurveTo(0.2, -0.3, 0, -0.45); sh.quadraticCurveTo(-0.2, -0.3, -0.22, 0); sh.closePath();
-      const k = 'kite'; if (!GEOS[k]) GEOS[k] = new THREE.ExtrudeGeometry(sh, { depth: 0.03, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.01, bevelSegments: 1 });
-      add(GEOS[k], mat(0x23457a), 0, 0.02, 0.04); add(box(0.05, 0.6, 0.01), mat(0xe8d8a0), 0, -0.04, 0.085); add(box(0.4, 0.05, 0.01), mat(0xe8d8a0), 0, 0.1, 0.085); break;
-    }
-  }
-  return g;
-}
-const STD_J = {
-  pelvis: new V3(0, 0.82, 0), neck: new V3(0, 1.37, 0), headTop: new V3(0, 1.64, 0), face: new V3(0, 1.52, 0.12), sternum: new V3(0, 1.12, 0.12),
-  shL: new V3(0.19, 1.305, 0), shR: new V3(-0.19, 1.305, 0), elL: new V3(0.23, 1.03, -0.02), elR: new V3(-0.23, 1.03, -0.02), haL: new V3(0.25, 0.76, 0.04), haR: new V3(-0.25, 0.76, 0.04),
-  hipL: new V3(0.1, 0.82, 0), hipR: new V3(-0.1, 0.82, 0), knL: new V3(0.11, 0.42, 0.03), knR: new V3(-0.11, 0.42, 0.03), ftL: new V3(0.11, 0.075, 0), ftR: new V3(-0.11, 0.075, 0), toL: new V3(0.13, 0.03, 0.17), toR: new V3(-0.13, 0.03, 0.17)
-};
-function armorModel(id) {
-  const def = ITEMS[id]; const g = new THREE.Group();
-  if (def.cape) {
-    const c = mk(box(0.42, def.cape.len, 0.02), mat(def.cape.c), 0, -def.cape.len / 2, 0); c.rotation.x = 0.08; g.add(c);
-    g.add(mk(box(0.44, 0.04, 0.05), mat(GOLD, { metal: 1 }), 0, 0, 0)); return g;
-  }
-  const L = { skin: 0xd8b89a, paint: {}, adds: {}, hairStyle: 2 }; applyItemLook(L, def);
-  const segs = new Set(); for (const k in L.paint) (PART_SEGS[k] || []).forEach(s => segs.add(s)); for (const s in L.adds) segs.add(s);
-  const tf = new V3(0, 0, 1), tmp = new V3();
-  for (const s of segs) {
-    const sg = buildSegment(s, L, true); const d = SEG_DEFS[s];
-    segRef(s, STD_J, tf, tmp); orientTo(sg, STD_J[d[0]], STD_J[d[1]], tmp); g.add(sg);
-  }
-  g.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(g); const cc = bb.getCenter(new V3());
-  g.children.forEach(ch => ch.position.sub(cc));
-  return g;
-}
+// Pickups, workstations and icons share the equipped item factories.
+function weaponModel(id) { return PlayHD.buildWeapon(id); }
+function armorModel(id) { return PlayHD.buildWearable(id); }
+
 function resourceModel(id) {
   const g = new THREE.Group();
   const page = ITEMS[id];

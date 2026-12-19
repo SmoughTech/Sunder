@@ -1,6 +1,6 @@
 /* ================= GRAPHICS =================
    The look of the world, all made in code (the game ships no picture or model files):
-   - surface pictures drawn on canvases at start-up (ground, bark, thatch, stone, timber, leaves), each with a matching bump map
+   - surface pictures drawn on canvases at start-up (ground, bark, stone, timber, leaves), each with a matching bump map
    - a fine grain and bump on every plain painted surface, and a soft edge light that lifts figures off the ground
    - leaf-spray canopies, bark trunks, rounded limbs, grass and ferns */
 const GX = {
@@ -33,11 +33,6 @@ const GX = {
     else if (name === 'bark') t = this.pair(256, 21, bark('#5b4634', 'rgba(38,28,20,0.6)', 'rgba(128,104,78,0.45)'), 3.0);
     else if (name === 'birch') t = this.pair(256, 22, bark('#d2cdbf', '', '', true), 1.6);
     else if (name === 'wood') t = this.pair(256, 23, bark('#4a3524', 'rgba(30,21,14,0.5)', 'rgba(98,74,50,0.4)'), 1.6);
-    else if (name === 'thatch') t = this.pair(512, 31, (a, h, n, r) => {
-      a.fillStyle = '#9a8656'; a.fillRect(0, 0, n, n);
-      for (let b = 0; b < 6; b++) { const y0 = b * n / 6; for (let i = 0; i < 2600; i++) { const x = r() * n, y = y0 + r() * (n / 6) * 1.25, L = 18 + r() * 46, sh = (y - y0) / (n / 6), g = 0.62 + 0.5 * sh + (r() - 0.5) * 0.3, c = [176 * g | 0, 150 * g | 0, 96 * g | 0], gr = r() < 0.16, wb = (r() - 0.5) * 5; S(a, gr ? `rgba(${c[1]},${c[1]},${c[1] - 8},0.75)` : `rgba(${c[0]},${c[1]},${c[2]},0.85)`, x, y, x + wb, y + L, 1 + r() * 1.5); const hh = 60 + 170 * sh * (0.7 + r() * 0.3) | 0; S(h, `rgba(${hh},${hh},${hh},0.8)`, x, y, x + wb, y + L, 2); }
-        a.fillStyle = 'rgba(40,30,14,0.4)'; a.fillRect(0, y0 - 3, n, 7); h.fillStyle = 'rgba(0,0,0,0.85)'; h.fillRect(0, y0 - 4, n, 8); }
-    }, 3.0);
     else if (name === 'stone') t = this.pair(256, 41, (a, h, n, r) => {
       a.fillStyle = '#4c4840'; a.fillRect(0, 0, n, n); h.fillStyle = '#202020'; h.fillRect(0, 0, n, n);
       for (let row = 0; row < 4; row++) { let x = -r() * 40; while (x < n) { const w = 38 + r() * 46, g = 112 + r() * 58 | 0; a.fillStyle = `rgb(${g},${g - 4},${g - 12})`; a.fillRect(x + 3, row * 64 + 3, w - 6, 58); h.fillStyle = `rgb(${190 + r() * 60 | 0},200,200)`; h.fillRect(x + 4, row * 64 + 4, w - 8, 56); for (let i = 0; i < 14; i++) { a.fillStyle = `rgba(0,0,0,${r() * 0.12})`; a.fillRect(x + 3 + r() * (w - 12), row * 64 + 3 + r() * 50, 4 + r() * 10, 3 + r() * 8); } x += w; } }
@@ -148,24 +143,6 @@ const GX = {
     return this.geo(P, N, U, C);
   },
   core(blobs) { return this.merge(blobs.map(b => { const g = new THREE.IcosahedronGeometry(b[3] * 0.66, 0); g.scale(1, 0.86, 1); g.translate(b[0], b[1], b[2]); return g; })); },
-  /* an animal's trunk in a box of -1..1: a row of rings from rump (z = -1) to chest (z = 1), each as wide, as high and as deep as its kind asks.
-     P = [[z, half-width, top, bottom], ...]; between the given rings the shape is eased, and both ends close in a dome. */
-  body(kind) {
-    const key = 'body' + kind; if (this._g[key]) return this._g[key];
-    const K = { hoof: [[-1, 0.5, 0.55, -0.45], [-0.75, 0.9, 0.9, -0.78], [-0.3, 0.86, 0.84, -0.7], [0.25, 0.92, 0.88, -0.95], [0.65, 0.95, 1.0, -1.0], [1, 0.5, 0.6, -0.55]],
-      dog: [[-1, 0.45, 0.5, -0.35], [-0.72, 0.82, 0.86, -0.62], [-0.3, 0.72, 0.82, -0.5], [0.3, 0.92, 0.9, -0.95], [0.68, 0.96, 1.0, -1.0], [1, 0.5, 0.6, -0.5]],
-      boar: [[-1, 0.5, 0.45, -0.5], [-0.7, 0.88, 0.72, -0.86], [-0.2, 0.95, 0.84, -1.0], [0.35, 1.0, 1.0, -0.96], [0.7, 0.94, 1.04, -0.84], [1, 0.55, 0.66, -0.5]],
-      bear: [[-1, 0.55, 0.6, -0.5], [-0.7, 0.98, 0.96, -0.86], [-0.2, 0.98, 0.9, -0.94], [0.35, 1.0, 1.02, -0.96], [0.72, 0.9, 0.96, -0.86], [1, 0.5, 0.6, -0.5]] }[kind];
-    const N = 18, M = 14, P = [], at = z => { let i = 0; while (i < K.length - 2 && z > K[i + 1][0]) i++; const a = K[i], b = K[i + 1], t = clamp((z - a[0]) / (b[0] - a[0]), 0, 1), e = t * t * (3 - 2 * t), end = Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, Math.abs(z) - 0.82) / 0.18, 2))); return [(a[1] + (b[1] - a[1]) * e) * end, (a[2] + (b[2] - a[2]) * e), (a[3] + (b[3] - a[3]) * e), end]; };
-    const ring = z => { const [w, top, bot, end] = at(z), mid = (top + bot) / 2 * (1 - end) * 0 + 0, L = []; for (let j = 0; j < M; j++) { const a = j / M * 6.2832, c = Math.cos(a), s2 = Math.sin(a), sx = Math.sign(c) * Math.pow(Math.abs(c), 0.8), sy = Math.sign(s2) * Math.pow(Math.abs(s2), 0.8), cy = (top + bot) / 2, hy = (top - bot) / 2 * end; L.push([w * sx, cy + hy * sy, z]); } return L; };
-    let prev = ring(-1); for (let i = 1; i <= N; i++) { const z = -1 + 2 * i / N, cur = ring(z); for (let j = 0; j < M; j++) { const a = prev[j], b = prev[(j + 1) % M], c = cur[(j + 1) % M], d = cur[j]; P.push(...a, ...b, ...c, ...a, ...c, ...d); } prev = cur; }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals();
-    // smooth it: corners that share a spot share a normal
-    const p = g.attributes.position, nr = g.attributes.normal, acc = new Map(), kf = i => Math.round(p.getX(i) * 400) + ',' + Math.round(p.getY(i) * 400) + ',' + Math.round(p.getZ(i) * 400), v = new V3();
-    for (let i = 0; i < p.count; i++) { const k = kf(i); let a = acc.get(k); if (!a) acc.set(k, a = new V3()); a.x += nr.getX(i); a.y += nr.getY(i); a.z += nr.getZ(i); }
-    for (let i = 0; i < p.count; i++) { v.copy(acc.get(kf(i))).normalize(); nr.setXYZ(i, v.x, v.y, v.z); }
-    g.computeBoundingSphere(); return (this._g[key] = g);
-  },
   /* a flag: cloth from a pole (at x = 0) out along +x. It swings round the pole to stream down the wind, ripples harder the harder it blows, and hangs when it drops. */
   flags: [],
   flag(w, h, color, n, hang) {

@@ -6,7 +6,7 @@ const playHD=(()=>{
  const origin=new V(),rotation=new Q(),inverse=new Q(),pool=new Map(),failed=new Map();
  const lens=new T.Frustum(),lensM=new T.Matrix4(),view=new T.Sphere(new V(),1.6);
  const cover=[],roots=[],active=new Set(),forms=['arachnid','djinn','rat-king','gorgon'];
- const stats={pending:0,builds:0,errors:0,current:null,doll:null,reason:'waiting',players:0};
+ const stats={pending:0,builds:0,forges:0,errors:0,current:null,doll:null,reason:'waiting',players:0};
  let lastT=0,now=0;
  const timeStep=x=>Math.min(.083,Math.max(.001,x));
  function hide(o){if(o?.visible){cover.push(o);o.visible=false}}
@@ -85,22 +85,65 @@ const playHD=(()=>{
    put(P[P.length-2],P[P.length-1],1);
    pos.needsUpdate=col.needsUpdate=true;s.mesh.geometry.setDrawRange(0,(n-1)*6);s.mesh.visible=true
  }
- function release(key){
-   const entry=pool.get(key);if(!entry)return;
-   pool.delete(key);
-   if(entry.smear){entry.smear.mesh.parent?.remove(entry.smear.mesh);entry.smear.mesh.geometry.dispose()}
-   const {root}=entry.model;
-   root.parent?.remove(root);
-   const resources=new Set(),common=new Set([...Object.values(GEOS),...Object.values(MATS)]);
-   const collect=(object,fn)=>object.traverse(n=>{
-     if(n.geometry)fn(n.geometry);
-     for(const mat of [n.material,n.customDepthMaterial,n.customDistanceMaterial].flat())if(mat){
-       fn(mat);for(const t of [mat.map,mat.normalMap,mat.roughnessMap,mat.alphaMap,mat.bumpMap,mat.emissiveMap])if(t)fn(t)
-     }
+ // A rig owns its meshes but can share finishes and textures with many others.
+ // Count each use as it joins/leaves the pool, including detached hand props.
+ // Releasing one outfit must not walk every other player in the scene.
+ const users=new WeakMap(),spares=new Map();
+ function resources(root,delta){
+   const freed=delta<0?new Set():null;
+   function visit(o){
+     if(!o)return;
+     const n=(users.get(o)||0)+delta;
+     if(n>0)users.set(o,n);
+     else{users.delete(o);freed.add(o)}
+   }
+   function material(m){
+     if(!m)return;
+     if(Array.isArray(m)){m.forEach(material);return}
+     visit(m);
+     visit(m.map);visit(m.normalMap);visit(m.roughnessMap);visit(m.alphaMap);visit(m.bumpMap);visit(m.emissiveMap)
+   }
+   root.traverse(o=>{
+     if(o.isInstancedMesh)visit(o);
+     visit(o.geometry);material(o.material);material(o.customDepthMaterial);material(o.customDistanceMaterial)
    });
-   collect(root,o=>resources.add(o));
-   for(const e of pool.values())collect(e.model.root,o=>resources.delete(o));
-   for(const o of resources)if(!common.has(o))o.dispose?.()
+   // Hand silhouettes created after registration belong to this rig alone.
+   if(freed?.size){
+     for(const o of Object.values(GEOS))freed.delete(o);
+     for(const o of Object.values(MATS))freed.delete(o);
+     for(const o of freed)o.dispose?.()
+   }
+ }
+ function dropProps(pair){
+   if(pair.weaponObj)resources(pair.weaponObj,-1);
+   if(pair.offObj)resources(pair.offObj,-1)
+ }
+ function discard(e){
+   if(e.smear){e.smear.mesh.parent?.remove(e.smear.mesh);e.smear.mesh.geometry.dispose()}
+   const {root}=e.model;
+   root.parent?.remove(root);
+   resources(root,-1);
+   for(const pair of e.props.values())dropProps(pair)
+ }
+ function release(key){
+   const e=pool.get(key);
+   if(e){pool.delete(key);discard(e)}
+   for(const [other,owner] of spares)if(owner===key){spares.delete(other);discard(other)}
+ }
+ // Keep recent armor fits separate per wearer and per view. The entire
+ // crowd shares two spare slots. Especially large sculpted forms get one
+ // previous fit per local view. The title scene does not need any spares.
+ function park(key,e){
+   if(key!=='doll'&&key!==G.player&&!key.net){discard(e);return}
+   smearOff(e);
+   e.smear?.mesh.parent?.remove(e.smear.mesh);
+   const local=key==='doll'||key===G.player;
+   let room=local&&e.custom?1:2;
+   for(const [other,owner] of [...spares].reverse()){
+     if(local?owner!==key:owner==='doll'||owner===G.player)continue;
+     if(--room<=0){spares.delete(other);discard(other)}
+   }
+   spares.set(e,key)
  }
  // The four sculpted forms bypass the humanoid hair/skin builder. Their
  // pigments use the same saved app.skin field in the world and the creator.
@@ -151,30 +194,95 @@ const playHD=(()=>{
     const m=skin?Wardrobe.make(skin,data.gear):PlayLoadout.make(data);
     if(skin===data.id) pigment(m,skin,data.app.skin,data.app.dye);
     m.root.name='Studio '+m.id;
-    PlaySurfaces.batch(m.root);
-    m.root.traverse(o=>{if(o.isMesh){
-      o.receiveShadow=true;
-      if(o.material && !o.material.transparent)o.castShadow=true
-    }});
+    prepare(m.root);
     stats.builds++;return m
    }finally{CHAR_ID=seq;G.time=time}
  }
+ function prepare(root){
+   PlaySurfaces.batch(root);
+   root.traverse(o=>{if(o.isMesh){
+     o.receiveShadow=true;
+     if(o.material&&!o.material.transparent)o.castShadow=true
+   }})
+ }
+ // Ordinary bodies use independent weapon sockets. Keep the fitted body,
+ // hands, hair and clothing in place, even on the first use of a new tool.
+ // Sculpted forms bind their props into their own anatomy during construction.
+ function changeHands(key,e,data,id){
+   const m=e.model,c=m.c,{main,off}=data.gear;
+   let pair=e.props.get(id);
+   if(pair)e.props.delete(id);
+   else{
+     const rep=StudioArmory.base(data.gear);
+     pair={weaponObj:rep.main?c.handSocket(rep.main):null,offObj:rep.off?c.handSocket(rep.off):null};
+     try{
+       const rig={id:m.id,c:pair,gear:data.gear};
+       StudioArmory.attach(rig);
+       pair.gearFX=rig.gearFX;
+       for(const o of [pair.weaponObj,pair.offObj])if(o)prepare(o)
+     }catch(err){
+       pair.weaponObj?.parent?.remove(pair.weaponObj);pair.offObj?.parent?.remove(pair.offObj);
+       throw err
+     }
+     for(const o of [pair.weaponObj,pair.offObj])if(o)resources(o,1);
+     stats.forges++
+   }
+   const {weaponObj,offObj}=c;
+   weaponObj?.parent?.remove(weaponObj);offObj?.parent?.remove(offObj);
+   e.props.set(e.id,{weaponObj,offObj,gearFX:m.gearFX});
+   // Room for the hotbar locally, one alternate for each remote wearer.
+   if(e.props.size>(key===G.player||key==='doll'?7:1)){
+     const [old,unused]=e.props.entries().next().value;
+     e.props.delete(old);dropProps(unused)
+   }
+   c.weaponObj=pair.weaponObj;c.offObj=pair.offObj;
+   c.equip.main=main||null;c.equip.off=off||null;
+   m.gear.main=main;m.gear.off=off;m.gearFX=pair.gearFX;
+   m.fitProfile=m.contacts=m.liveString=null;
+   // LabRig restores portrait transforms from object references. Never
+   // restore a removed prop or record a posed wrist as the new rest pose.
+   if(m.rest)m.rest=m.rest.filter(([o])=>o!==weaponObj&&o!==offObj);
+   for(const o of [c.weaponObj,c.offObj])if(o){
+     if(!o.parent)m.root.add(o);
+     o.visible=true;
+     if(m.rest)m.rest.push([o,new V(),new Q(),new V().setScalar(c.sc)])
+   }
+   smearOff(e);e.fit=null;e.id=id;e.fitted=false
+ }
  function get(key,data,skin,wait){
-   const id=(skin||'match')+':'+data.key;
-   let e=pool.get(key);
-   if(e?.id!==id){
-    if(wait&&budget<=0){stats.pending++;return null}
-    budget--;
-    // A malformed item can be omitted without replacing the character.
-    let m;
-    try{m=make(data,skin)}catch(err){
-      report(err);
-      try{m=make({...data,quiver:false,gear:{...data.gear,main:'',off:''}},skin)}
-      catch(err2){m=make({...data,quiver:false,chest2:'',legs2:'',gear:Object.fromEntries(Object.keys(data.gear).map(k=>[k,'']))},skin)}
-    }
-    if(e)release(key);
-    e={id,model:m,clip:'idle',phase:0,age:now,custom:!!skin};
-    pool.set(key,e)
+   const id=(skin||'match')+':'+data.key,body=skin?id:data.body;
+   if(key==='doll'&&pool.has(key)&&pool.get(key).wearer!==G.player)release(key);
+   const prev=pool.get(key);
+   if(prev?.id===id){prev.age=now;return prev}
+   let e=prev?.body===body?prev:null;
+   if(!e)for(const [saved,owner] of spares){
+     if(key===owner&&saved.body===body){e=saved;break}
+   }
+   if(!e||e.id!==id&&!e.props.has(id)){
+     if(wait&&budget<=0){stats.pending++;return null}
+     budget--
+   }
+   if(e&&e.id!==id){
+     try{changeHands(key,e,data,id)}
+     catch(err){report(err);e=null}
+   }
+   if(!e){
+     // A malformed item can be omitted without replacing the character.
+     let m,valid=true;
+     try{m=make(data,skin)}catch(err){
+       report(err);valid=false;
+       try{m=make({...data,quiver:false,gear:{...data.gear,main:'',off:''}},skin)}
+       catch(err2){m=make({...data,quiver:false,chest2:'',legs2:'',gear:Object.fromEntries(Object.keys(data.gear).map(k=>[k,'']))},skin)}
+     }
+     resources(m.root,1);
+     e={id,body:valid?body:null,model:m,props:new Map(),custom:!!skin};
+     if(key==='doll')e.wearer=G.player
+   }
+   if(prev!==e){
+     spares.delete(e);
+     e.clip=prev?.clip||'idle';e.phase=prev?.phase||0;e.wait=0;e.fitted=false;
+     pool.set(key,e);
+     if(prev)park(key,prev)
    }
    e.age=now;return e
  }
@@ -361,7 +469,7 @@ const playHD=(()=>{
        handDetail(e,c);
        clock(e,c,e.wait);
        if(e.custom){
-         PlayRaceMotion.pose(m,c,e.clip,e.phase,Math.min(.1,e.wait));
+         PlayRaceMotion.pose(m,c,e.clip,e.phase,Math.min(.1,e.wait),!e.fitted);
          if(c.race==='arachnid')m.root.scale.multiplyScalar(.72)
        }else follow(e,c,e.wait);
        e.fitted=true;e.wait=0;e.posed=frameN;
@@ -445,7 +553,12 @@ const playHD=(()=>{
       for(const {c,onDeck} of nearby)avatar(c,dt,false,spent<SPARE||stats.posed<2,onDeck);
       stats.othersMs=(stats.othersMs||0)*.95+(performance.now()-t1)*.05;stats.others=nearby.length;stats.posedAvg=(stats.posedAvg||0)*.95+stats.posed*.05
      }
-     for(const [k,e] of pool)if(!active.has(k)){smearOff(e);if(now-e.age>4200||k!=='doll'&&k.gone)release(k)}
+     // Closing the bag for a few seconds must not destroy its shaders.
+     // The portrait belongs to this character until logout or replacement.
+     for(const [k,e] of pool)if(!active.has(k)){
+       smearOff(e);
+       if(k==='doll'?e.wearer!==p||!p||p.gone:k.gone||now-e.age>4200)release(k)
+     }
    }catch(err){restore();report(err)}
    const deck=globalThis.PlayEnvironment?.crew;
    try{deck?.begin();return original()}finally{deck?.end();restore()}
@@ -569,7 +682,7 @@ const playHD=(()=>{
    }
    return out
  }
- return Object.freeze({status:()=>({...stats}),buildWeapon:id=>PlayForge.build(new T.Group(),id),
+ return Object.freeze({status:()=>({...stats,spares:spares.size}),buildWeapon:id=>PlayForge.build(new T.Group(),id),
    buildWearable:PlayWearables.build,createRaceModel,stage,probe,extent})
 })();
 Object.defineProperty(globalThis,'PlayHD',{value:playHD});

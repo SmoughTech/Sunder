@@ -411,11 +411,23 @@ function buildLook(L) {
     if (isMe) { G.player = c; UI.refresh(); }
     return e;
   }
-  const c = e.c; const guildChanged = (e.look && e.look.guild) !== L.guild; const eqChanged = JSON.stringify(c.equip) !== JSON.stringify(L.equip); const missChanged = JSON.stringify([...c.missing].sort()) !== JSON.stringify([...L.missing].sort());
-  e.look = L; if ((L.app.race || null) !== c.race || !!L.app.wolf !== c.wolf) c.setRace(L.app.race || null, L.app.wolf);
-  if (eqChanged || (missChanged && L.missing.length < c.missing.size)) { c.equip = Object.assign({}, L.equip); if (missChanged) { c.missing = new Set(L.missing); c.stumps = []; } c.rebuild(); }
+  const c = e.c, guildChanged = e.look?.guild !== L.guild, stateChanged = e.look?.st !== L.st;
+  const raceChanged = (L.app.race || null) !== c.race || !!L.app.wolf !== c.wolf;
+  const eqChanged = JSON.stringify(c.equip) !== JSON.stringify(L.equip);
+  const missChanged = L.missing.length !== c.missing.size || L.missing.some(p => !c.missing.has(p));
+  // A sever event animates a newly lost limb. Reconcile a restored limb or
+  // a change arriving together with new gear before updating the sockets.
+  const resetLimbs = missChanged && (eqChanged || L.missing.length < c.missing.size);
+  e.look = L;
+  if (eqChanged) c.equip = { ...L.equip };
+  if (resetLimbs) { c.missing = new Set(L.missing); c.stumps = []; }
+  if (raceChanged) c.setRace(L.app.race || null, L.app.wolf);
+  else if (resetLimbs) c.rebuild();
+  else if (eqChanged) c.syncEquipment();
   if (guildChanged) refreshTag(e);
-  if (e.id === Net.myId) UI.refresh();
+  if (e.asleep && (eqChanged || resetLimbs || raceChanged || guildChanged)) setAsleep(e, true);
+  // The inventory and portrait read Net.you. Its packet follows gear swaps.
+  if (e.id === Net.myId && (raceChanged || missChanged || guildChanged || stateChanged)) UI.refresh();
 }
 function addRing(ch, color) {
   const r = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.42, 28), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.5, depthWrite: false }));

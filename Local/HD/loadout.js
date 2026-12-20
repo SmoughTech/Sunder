@@ -37,9 +37,10 @@ window.PlayLoadout=(()=>{
    const quiver=eq.quiver==='quiver';
    // Sheathing, carrying, aiming and spell state animate the same meshes.
    // Rings and necklaces have no visual geometry in the source client.
-   const key=[id,gear.helmet,gear.torso,gear.arms,gear.legs,gear.feet,gear.back,
-      gear.main,gear.off,chest2,legs2,+quiver,look.skin,look.hair,look.hairStyle,+!!look.beard,look.dye].join('|');
-   return {id,gear,key,app:look,chest2,legs2,quiver}
+   const body=[id,gear.helmet,gear.torso,gear.arms,gear.legs,gear.feet,gear.back,
+      chest2,legs2,+quiver,look.skin,look.hair,look.hairStyle,+!!look.beard,look.dye].join('|');
+   const key=body+'|'+gear.main+'|'+gear.off;
+   return {id,gear,key,body,app:look,chest2,legs2,quiver}
  }
  // The quiver is a separate inventory slot which can coexist with a pack.
  // Mount it at the side of the bag or on the back of an unladen torso.

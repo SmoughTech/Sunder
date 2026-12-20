@@ -329,7 +329,12 @@ window.PlayRaceMotion=(()=>{
      if(m.spider)m.spider.palps[side==='R'?0:1].visible=visible
    }
  }
- function pose(m,s,clip,phase,dt){
+ function pose(m,s,clip,phase,dt,rebind=false){
+   // A parked outfit must follow today's limbs and stance, even when frozen.
+   if(rebind){
+     const f=frames.get(m);
+     if(f){f.ready=false;f.fall=0}
+   }
    // Petrification holds the existing articulation, even on a moving
    // creature. A fresh model still needs one full pose to bind equipment.
    if(s.frozen>0&&s.alive&&frames.get(m)?.ready)return;

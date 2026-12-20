@@ -109,6 +109,7 @@ class Character {
   // scene they carry only transforms, joint visibility and item sockets.
   handSocket(id) {
     const socket = new THREE.Group();
+    socket.userData.itemId = id;
     socket.scale.setScalar(this.sc);
     socket.visible = !this.hiddenFx || this.isPlayer;
     if (id === 'fishing_rod') socket.userData.tip = 2.1;
@@ -125,6 +126,21 @@ class Character {
     });
     socket.parent?.remove(socket);
     this[key] = null;
+  }
+  syncHand(key, id) {
+    if ((this[key]?.userData.itemId || null) === id) return;
+    this.releaseHand(key);
+    if (id) this[key] = this.handSocket(id);
+  }
+  // Equipment changes don't alter the skeleton. Keep unchanged sockets and
+  // their Dread props, including the off hand when changing one-handed weapons.
+  syncEquipment() {
+    const md = this.mainDef, left = this.hasLeftHand();
+    const needsLeft = md?.wtype === 'bow' || md?.wtype === 'xbow';
+    const canHold = !this.net || this.alive;
+    this.syncHand('weaponObj', canHold && md && this.hasRightHand() && (!needsLeft || left) ? this.equip.main : null);
+    this.syncHand('offObj', canHold && this.offDef && left && !md?.twoH ? this.equip.off : null);
+    this.calcArmor();
   }
   // Dread animates the body but uses the gameplay sockets for its equipment.
   // Only attach a prop when Dread owns the actor. Studio has its own props.
@@ -169,10 +185,7 @@ class Character {
         g.scale.set(k * th * (b === 'torso' ? B.wide / B.girth * Math.sqrt(B.girth) : 1), k * len, k * th);
       }
     }
-    const md = this.mainDef;
-    if (md && this.hasRightHand() && !((md.wtype === 'bow' || md.wtype === 'xbow') && !this.hasLeftHand())) this.weaponObj = this.handSocket(this.equip.main);
-    if (this.offDef && this.hasLeftHand() && !md?.twoH) this.offObj = this.handSocket(this.equip.off);
-    this.calcArmor();
+    this.syncEquipment();
   }
   snap() {
     const f = _pf.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)), r = _pr.set(-f.z, 0, f.x);

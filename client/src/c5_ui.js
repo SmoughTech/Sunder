@@ -212,7 +212,9 @@ const Pens = {
       if (e.dirty || e.beasts.length !== an.length) { e.dirty = false;
         for (let i = 0; i < an.length; i++) { const q = an[i], key = q[0] + '|' + Math.round(q[1] * 20); let a = e.beasts[i]; if (a && a.key === key) continue;
           const p = a ? a.b.pos.clone() : (() => { const w = SH.penYardPt(s.type, s.x, s.z, s.rot, Math.random(), Math.random()); return new V3(w.x, 0, w.z); })(); if (a) a.b.dispose();
-          const b = new Beast({ sp: P.sp, seed: id * 31 + i * 7 + 3, pos: p, yaw: Math.random() * 6.28, sex: q[0], ag: q[1] }); e.beasts[i] = { b, key, t: Math.random() * 3, tx: p.x, tz: p.z }; }
+          const b = new Beast({ sp: P.sp, seed: id * 31 + i * 7 + 3, pos: p, yaw: Math.random() * 6.28, sex: q[0], ag: q[1] });
+          b.inPen = true;
+          e.beasts[i] = { b, key, t: Math.random() * 3, tx: p.x, tz: p.z }; }
         for (const a of e.beasts.splice(an.length)) a.b.dispose(); }
       const sp = SH.SPECIES[P.sp], walk = Math.min(1.1, sp.walk * 0.55);
       for (const a of e.beasts) { const b = a.b; a.t -= dt;

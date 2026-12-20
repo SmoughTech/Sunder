@@ -30,19 +30,25 @@ const Level = {
 const Abil = {
   slots: [null, null, null, null, null], at: 0, night: false,
   onYou(m) {
-    this.blood=m.blood||0; this.slots=m.ab||[null,null,null,null,null];
+    // Bleeding can send a fresh 'you' every snapshot. Keep cooldowns current
+    // without replacing the buttons unless their content changed.
+    const blood=m.blood||0, slots=m.ab||[null,null,null,null,null];
+    const changed=blood!==this.blood || slots.length!==this.slots.length ||
+      slots.some((s,i)=>s?.[0]!==this.slots[i]?.[0]);
+    this.blood=blood; this.slots=slots;
     this.at=performance.now()/1000; this.night=!!m.night;
     if(Level.p&&Level.atlas&&Level.lastPacks!==Level.atlas.packCount(Level.p))Level.bar();
-    this.render(true);
+    this.render(changed);
   },
   use(i) { if (!Net.you || Net.you.dead || G.invOpen) return; send({ t: 'abil', slot: i }); },
   render(full){
     const bar=$('abilbar');
+    if(full)this.dirty=true; // Keep changes pending while the lane HUD is active.
     if(!Net.you)return;
     if(typeof Lane!=='undefined' && Lane.side){bar.classList.add('hidden'); return;}
     bar.classList.remove('hidden');
     const order=[2,5,6,3,4],elapsed=performance.now()/1000-this.at,p=Level.p;
-    if(full || bar.children.length!==6 || bar.dataset.kv!==String(Keys.ver)){
+    if(this.dirty || bar.children.length!==6 || bar.dataset.kv!==String(Keys.ver)){
       bar.dataset.kv=String(Keys.ver);
       const st=p?SH.starState(p):null, open=st?.slots||1;
       const home=p?.cls, branch=SH.GALAXY.classes?.[st?.main],cls=branch||SH.CLASSES[home];
@@ -58,6 +64,7 @@ const Abil = {
         const blood=s[0]==='consume'&&this.blood?`<span style="position:absolute;right:2px;top:1px;font:700 10px system-ui;color:#ff6a5a">x${this.blood}</span>`:'';
         return `<button class="ab" data-i="${i}" style="order:${order[i]}" title="${escH(A.name+' - '+A.desc+' Cooldown '+cd+' s.')}"><kbd>${key}</kbd><span>${ico(art,17)}<br>${escH(A.name)}</span><div class="cdv"></div><span class="cdt"></span>${blood}</button>`;
       }).join('');
+      this.dirty=false;
     }
     this.slots.forEach((s,i)=>{
       const def=s&&SH.ABIL[s[0]],cell=bar.children[i+1],cover=cell?.querySelector('.cdv');
@@ -66,7 +73,8 @@ const Abil = {
       cell.classList.toggle('night',!!def.night&&!this.night);
       cover.style.height=(left>0?Math.min(100,left/Math.max(.01,def.cd)*100):0)+'%';
       cover.style.top='auto';
-      cell.querySelector('.cdt').textContent=left>0?Math.ceil(left):'';
+      const label=cell.querySelector('.cdt'), text=left>0?String(Math.ceil(left)):'';
+      if(label.textContent!==text)label.textContent=text;
     });
   },
   fx(e) {

@@ -1,8 +1,16 @@
 /* ================= EFFECTS ================= */
+// r128 resets updateRange after a partial upload. Each simulation step rewrites
+// the entire live prefix, even if the previous frame was skipped by the renderer.
+function uploadParticles(attribute, count) {
+  attribute.updateRange.count = count * attribute.itemSize;
+  attribute.needsUpdate = true;
+}
+
 const Blood = (() => {
   const MAX = 2600;
   const mesh = new THREE.InstancedMesh(box(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0x8a0606 }), MAX);
-  mesh.count = 0; mesh.frustumCulled = false; scene.add(mesh);
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.count = 0; mesh.visible = false; mesh.frustumCulled = false; scene.add(mesh);
   const P = new Float32Array(MAX * 3), Vv = new Float32Array(MAX * 3), S = new Float32Array(MAX), Lf = new Float32Array(MAX);
   let n = 0; const m4 = new THREE.Matrix4();
   function add(x, y, z, vx, vy, vz, s) {
@@ -32,9 +40,11 @@ const Blood = (() => {
         }
       }
       for (let i = 0; i < n; i++) { const s = S[i]; m4.makeScale(s, s, s); m4.setPosition(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); mesh.setMatrixAt(i, m4); }
-      mesh.count = n; mesh.instanceMatrix.needsUpdate = true;
+      // Keep zero-count draws during entry so the first hit doesn't compile shaders.
+      mesh.count = n; mesh.visible = n > 0 || Preload.entering;
+      if (n) uploadParticles(mesh.instanceMatrix, n);
     },
-    clear() { n = 0; }
+    clear() { n = mesh.count = 0; mesh.visible = false; }
   };
 })();
 
@@ -81,9 +91,11 @@ class FXPoints {
     this.pos = new Float32Array(max * 3); this.col = new Float32Array(max * 3); this.vel = new Float32Array(max * 3);
     this.base = new Float32Array(max * 3); this.life = new Float32Array(max); this.ml = new Float32Array(max); this.grav = new Float32Array(max);
     this.geo = new THREE.BufferGeometry();
-    this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); this.geo.setAttribute('color', new THREE.BufferAttribute(this.col, 3));
+    this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
+    this.geo.setAttribute('color', new THREE.BufferAttribute(this.col, 3).setUsage(THREE.DynamicDrawUsage));
+    this.geo.setDrawRange(0, 0);
     this.pts = new THREE.Points(this.geo, new THREE.PointsMaterial({ size, map: DOT_TEX, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-    this.pts.frustumCulled = false; scene.add(this.pts); this.c = new THREE.Color();
+    this.pts.visible = false; this.pts.frustumCulled = false; scene.add(this.pts); this.c = new THREE.Color();
   }
   spawn(p, vx, vy, vz, color, life, grav = 0) {
     if (this.n >= this.max) return; const i = this.n++, j = i * 3; this.c.set(color);
@@ -105,7 +117,10 @@ class FXPoints {
       { const gh = GH(P[j], P[j + 2]) + 0.02; if (P[j + 1] < gh) { P[j + 1] = gh; V[j + 1] *= -0.3; } }
       const f = this.life[i] / this.ml[i]; this.col[j] = this.base[j] * f; this.col[j + 1] = this.base[j + 1] * f; this.col[j + 2] = this.base[j + 2] * f;
     }
-    this.geo.setDrawRange(0, this.n); this.geo.attributes.position.needsUpdate = true; this.geo.attributes.color.needsUpdate = true;
+    this.geo.setDrawRange(0, this.n); this.pts.visible = this.n > 0 || Preload.entering;
+    if (!this.n) return;
+    uploadParticles(this.geo.attributes.position, this.n);
+    uploadParticles(this.geo.attributes.color, this.n);
   }
 }
 const FXB = new FXPoints(2500, 0.55), FXS = new FXPoints(3000, 0.12);
@@ -141,7 +156,9 @@ function fireBurst(p, n, spd = 2) { for (let k = 0; k < n; k++) FXB.spawn(p, ran
 const Debris = {
   list: [],
   add(p, v, color, size, mtl) {
-    const m = mk(box(size, size * rand(0.6, 1.2), size * rand(0.6, 1.2)), mtl || mat(color), p.x, p.y, p.z);
+    // box() caches dimensions permanently. Store the random shape on the mesh.
+    const m = mk(box(1, 1, 1), mtl || mat(color), p.x, p.y, p.z);
+    m.scale.set(size, size * rand(0.6, 1.2), size * rand(0.6, 1.2));
     m.userData.v = v.clone(); m.userData.spin = new V3(rand(-12, 12), rand(-12, 12), rand(-12, 12)); m.userData.r = size * 0.5; m.userData.rest = false;
     scene.add(m); this.list.push(m);
     if (this.list.length > 300) { const o = this.list.shift(); scene.remove(o); }

@@ -8,7 +8,7 @@ const sources={
  Frogman:'body armor props face',
  Djinn:'forms body armor props face vortex',
  Studio:'foot-hair hand-art hand-mesh hands tails groom hd-court hd-hearth hd-feral hd-beasts hd-equine hd-heirlooms hd-kit pelt heritage cloth grip-fit armory wardrobe roster gait motion spirit rat-head rat-robe rat-regalia rat-swarm rat-king arachnid skitter arachnid-gear gorgon-face serpents gorgon-coil gorgon creatures helms wild-helms royal-helms slots hat-fit arms lower back rig',
- 'Local/HD':'blades hafts arcana ranged forge loadout wearables locomotion polearms combat grips rat-ik spider-ik coil-ik djinn-motion race-motion race-fx'
+ 'Local/HD':'surfaces blades hafts arcana ranged forge loadout wearables locomotion polearms combat grips rat-ik spider-ik coil-ik djinn-motion race-motion race-fx'
 };
 function read(file){return fs.readFileSync(path.join(root,file),'utf8').replace(/^\uFEFF/,'').replace(/\r\n/g,'\n')}
 function build(){

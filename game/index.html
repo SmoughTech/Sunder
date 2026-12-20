@@ -3325,10 +3325,18 @@ const Grass = {
 };
 
 /* ================= EFFECTS ================= */
+// r128 resets updateRange after a partial upload. Each simulation step rewrites
+// the entire live prefix, even if the previous frame was skipped by the renderer.
+function uploadParticles(attribute, count) {
+  attribute.updateRange.count = count * attribute.itemSize;
+  attribute.needsUpdate = true;
+}
+
 const Blood = (() => {
   const MAX = 2600;
   const mesh = new THREE.InstancedMesh(box(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0x8a0606 }), MAX);
-  mesh.count = 0; mesh.frustumCulled = false; scene.add(mesh);
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.count = 0; mesh.visible = false; mesh.frustumCulled = false; scene.add(mesh);
   const P = new Float32Array(MAX * 3), Vv = new Float32Array(MAX * 3), S = new Float32Array(MAX), Lf = new Float32Array(MAX);
   let n = 0; const m4 = new THREE.Matrix4();
   function add(x, y, z, vx, vy, vz, s) {
@@ -3358,9 +3366,11 @@ const Blood = (() => {
         }
       }
       for (let i = 0; i < n; i++) { const s = S[i]; m4.makeScale(s, s, s); m4.setPosition(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); mesh.setMatrixAt(i, m4); }
-      mesh.count = n; mesh.instanceMatrix.needsUpdate = true;
+      // Keep zero-count draws during entry so the first hit doesn't compile shaders.
+      mesh.count = n; mesh.visible = n > 0 || Preload.entering;
+      if (n) uploadParticles(mesh.instanceMatrix, n);
     },
-    clear() { n = 0; }
+    clear() { n = mesh.count = 0; mesh.visible = false; }
   };
 })();
 
@@ -3407,9 +3417,11 @@ class FXPoints {
     this.pos = new Float32Array(max * 3); this.col = new Float32Array(max * 3); this.vel = new Float32Array(max * 3);
     this.base = new Float32Array(max * 3); this.life = new Float32Array(max); this.ml = new Float32Array(max); this.grav = new Float32Array(max);
     this.geo = new THREE.BufferGeometry();
-    this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); this.geo.setAttribute('color', new THREE.BufferAttribute(this.col, 3));
+    this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
+    this.geo.setAttribute('color', new THREE.BufferAttribute(this.col, 3).setUsage(THREE.DynamicDrawUsage));
+    this.geo.setDrawRange(0, 0);
     this.pts = new THREE.Points(this.geo, new THREE.PointsMaterial({ size, map: DOT_TEX, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-    this.pts.frustumCulled = false; scene.add(this.pts); this.c = new THREE.Color();
+    this.pts.visible = false; this.pts.frustumCulled = false; scene.add(this.pts); this.c = new THREE.Color();
   }
   spawn(p, vx, vy, vz, color, life, grav = 0) {
     if (this.n >= this.max) return; const i = this.n++, j = i * 3; this.c.set(color);
@@ -3431,7 +3443,10 @@ class FXPoints {
       { const gh = GH(P[j], P[j + 2]) + 0.02; if (P[j + 1] < gh) { P[j + 1] = gh; V[j + 1] *= -0.3; } }
       const f = this.life[i] / this.ml[i]; this.col[j] = this.base[j] * f; this.col[j + 1] = this.base[j + 1] * f; this.col[j + 2] = this.base[j + 2] * f;
     }
-    this.geo.setDrawRange(0, this.n); this.geo.attributes.position.needsUpdate = true; this.geo.attributes.color.needsUpdate = true;
+    this.geo.setDrawRange(0, this.n); this.pts.visible = this.n > 0 || Preload.entering;
+    if (!this.n) return;
+    uploadParticles(this.geo.attributes.position, this.n);
+    uploadParticles(this.geo.attributes.color, this.n);
   }
 }
 const FXB = new FXPoints(2500, 0.55), FXS = new FXPoints(3000, 0.12);
@@ -3467,7 +3482,9 @@ function fireBurst(p, n, spd = 2) { for (let k = 0; k < n; k++) FXB.spawn(p, ran
 const Debris = {
   list: [],
   add(p, v, color, size, mtl) {
-    const m = mk(box(size, size * rand(0.6, 1.2), size * rand(0.6, 1.2)), mtl || mat(color), p.x, p.y, p.z);
+    // box() caches dimensions permanently. Store the random shape on the mesh.
+    const m = mk(box(1, 1, 1), mtl || mat(color), p.x, p.y, p.z);
+    m.scale.set(size, size * rand(0.6, 1.2), size * rand(0.6, 1.2));
     m.userData.v = v.clone(); m.userData.spin = new V3(rand(-12, 12), rand(-12, 12), rand(-12, 12)); m.userData.r = size * 0.5; m.userData.rest = false;
     scene.add(m); this.list.push(m);
     if (this.list.length > 300) { const o = this.list.shift(); scene.remove(o); }
@@ -7343,8 +7360,19 @@ function structModel(type, ghost, frac, d) {
     else { const ch = resourceModel('chest'); if (ghost) ch.traverse(o => { if (o.isMesh) o.material = GHOST_MAT; }); g.add(ch); }
   } else if (type === 'stockpile') {
     g.add(mk(box(1.3, 0.12, 1.0), m(0x8a6a44), 0, 0.06, 0)); for (const x of [-0.6, 0.6]) g.add(mk(box(0.08, 0.7, 1.0), m(0x6a4a2a), x, 0.4, 0));
-    if (!ghost && d && d.inv) { const n = Object.values(d.inv).reduce((a, k) => a + k, 0), ids = Object.keys(d.inv).filter(k => !/seed/.test(k)).slice(0, 6);
-      for (let i = 0; i < Math.min(9, Math.ceil(n / 6)); i++) { const id = ids[i % Math.max(1, ids.length)]; if (!id) break; const o = resourceModel(id); o.position.set(-0.35 + (i % 3) * 0.35, 0.14 + Math.floor(i / 3) * 0.12, -0.25 + (i % 2) * 0.4); o.scale.setScalar(1.6); g.add(o); } }
+    if (!ghost && d && d.inv) {
+      // KeepFurnish replaces the first three children. Batch only the goods it keeps.
+      const n = Object.values(d.inv).reduce((a, k) => a + k, 0), ids = Object.keys(d.inv).filter(k => !/seed/.test(k)).slice(0, 6);
+      if (ids.length && n > 0) {
+        const cargo = new THREE.Group();
+        for (let i = 0; i < Math.min(9, Math.ceil(n / 6)); i++) {
+          const o = resourceModel(ids[i % ids.length]);
+          o.position.set(-0.35 + (i % 3) * 0.35, 0.14 + Math.floor(i / 3) * 0.12, -0.25 + (i % 2) * 0.4);
+          o.scale.setScalar(1.6); cargo.add(o);
+        }
+        mergeGroup(cargo); g.add(cargo);
+      }
+    }
   } else if (type === 'weapons_bench' || type === 'armor_bench') {
     // Keep the placement silhouette legible through the translucent ghost.
     const add = (geo, col, x, y, z) => { const o = mk(geo, m(col), x, y, z); g.add(o); return o; };
@@ -8549,7 +8577,9 @@ const Pens = {
       if (e.dirty || e.beasts.length !== an.length) { e.dirty = false;
         for (let i = 0; i < an.length; i++) { const q = an[i], key = q[0] + '|' + Math.round(q[1] * 20); let a = e.beasts[i]; if (a && a.key === key) continue;
           const p = a ? a.b.pos.clone() : (() => { const w = SH.penYardPt(s.type, s.x, s.z, s.rot, Math.random(), Math.random()); return new V3(w.x, 0, w.z); })(); if (a) a.b.dispose();
-          const b = new Beast({ sp: P.sp, seed: id * 31 + i * 7 + 3, pos: p, yaw: Math.random() * 6.28, sex: q[0], ag: q[1] }); e.beasts[i] = { b, key, t: Math.random() * 3, tx: p.x, tz: p.z }; }
+          const b = new Beast({ sp: P.sp, seed: id * 31 + i * 7 + 3, pos: p, yaw: Math.random() * 6.28, sex: q[0], ag: q[1] });
+          b.inPen = true;
+          e.beasts[i] = { b, key, t: Math.random() * 3, tx: p.x, tz: p.z }; }
         for (const a of e.beasts.splice(an.length)) a.b.dispose(); }
       const sp = SH.SPECIES[P.sp], walk = Math.min(1.1, sp.walk * 0.55);
       for (const a of e.beasts) { const b = a.b; a.t -= dt;
@@ -10667,19 +10697,25 @@ const Level = {
 const Abil = {
   slots: [null, null, null, null, null], at: 0, night: false,
   onYou(m) {
-    this.blood=m.blood||0; this.slots=m.ab||[null,null,null,null,null];
+    // Bleeding can send a fresh 'you' every snapshot. Keep cooldowns current
+    // without replacing the buttons unless their content changed.
+    const blood=m.blood||0, slots=m.ab||[null,null,null,null,null];
+    const changed=blood!==this.blood || slots.length!==this.slots.length ||
+      slots.some((s,i)=>s?.[0]!==this.slots[i]?.[0]);
+    this.blood=blood; this.slots=slots;
     this.at=performance.now()/1000; this.night=!!m.night;
     if(Level.p&&Level.atlas&&Level.lastPacks!==Level.atlas.packCount(Level.p))Level.bar();
-    this.render(true);
+    this.render(changed);
   },
   use(i) { if (!Net.you || Net.you.dead || G.invOpen) return; send({ t: 'abil', slot: i }); },
   render(full){
     const bar=$('abilbar');
+    if(full)this.dirty=true; // Keep changes pending while the lane HUD is active.
     if(!Net.you)return;
     if(typeof Lane!=='undefined' && Lane.side){bar.classList.add('hidden'); return;}
     bar.classList.remove('hidden');
     const order=[2,5,6,3,4],elapsed=performance.now()/1000-this.at,p=Level.p;
-    if(full || bar.children.length!==6 || bar.dataset.kv!==String(Keys.ver)){
+    if(this.dirty || bar.children.length!==6 || bar.dataset.kv!==String(Keys.ver)){
       bar.dataset.kv=String(Keys.ver);
       const st=p?SH.starState(p):null, open=st?.slots||1;
       const home=p?.cls, branch=SH.GALAXY.classes?.[st?.main],cls=branch||SH.CLASSES[home];
@@ -10695,6 +10731,7 @@ const Abil = {
         const blood=s[0]==='consume'&&this.blood?`<span style="position:absolute;right:2px;top:1px;font:700 10px system-ui;color:#ff6a5a">x${this.blood}</span>`:'';
         return `<button class="ab" data-i="${i}" style="order:${order[i]}" title="${escH(A.name+' - '+A.desc+' Cooldown '+cd+' s.')}"><kbd>${key}</kbd><span>${ico(art,17)}<br>${escH(A.name)}</span><div class="cdv"></div><span class="cdt"></span>${blood}</button>`;
       }).join('');
+      this.dirty=false;
     }
     this.slots.forEach((s,i)=>{
       const def=s&&SH.ABIL[s[0]],cell=bar.children[i+1],cover=cell?.querySelector('.cdv');
@@ -10703,7 +10740,8 @@ const Abil = {
       cell.classList.toggle('night',!!def.night&&!this.night);
       cover.style.height=(left>0?Math.min(100,left/Math.max(.01,def.cd)*100):0)+'%';
       cover.style.top='auto';
-      cell.querySelector('.cdt').textContent=left>0?Math.ceil(left):'';
+      const label=cell.querySelector('.cdt'), text=left>0?String(Math.ceil(left)):'';
+      if(label.textContent!==text)label.textContent=text;
     });
   },
   fx(e) {
@@ -25460,7 +25498,11 @@ const Wildlife=(()=>{
   Beast.prototype.pose=function(dt){
     const result=old.apply(this,arguments);
     if(!this.rigOnly&&species[this.sp]&&this.scene===scene&&!this.gone&&!this.fow&&this.root.parent===scene){
-      if(live.has(this)||G.player?.mountC===this)pose(this,dt);
+      // Pen animals have no riders or combat sockets. Defer only their visual
+      // rig until the camera for this frame is available.
+      const state=live.get(this);
+      if(state&&this.inPen&&dt>0)state.penStep=dt;
+      else if(state||G.player?.mountC===this)pose(this,dt);
       else pending.add(this)
     }
     return result
@@ -25509,17 +25551,34 @@ const Wildlife=(()=>{
     for(const state of carcasses.values())discard(state);
     pending.clear();carcasses.clear();failed.clear();WildSigns.reset();
   }
-  function update(){
-    for(const b of live.keys()){
-      if(b.gone||b.root.parent!==scene||b.fow)release(b);
-    }
-    if(pending.size){
+  let lensReady=false;
+  function inView(b){
+    if(!lensReady){
       camera.updateMatrixWorld();
       lens.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+      lensReady=true;
+    }
+    bounds.center.copy(b.root.position);bounds.center.y+=1;
+    return lens.intersectsSphere(bounds)
+  }
+  function update(){
+    lensReady=false;
+    for(const b of live.keys()){
+      if(b.gone||b.root.parent!==scene||b.fow)release(b);
+      else if(b.inPen){
+        const state=live.get(b),dt=state.penStep;
+        if(!dt)continue;
+        state.penStep=0;
+        // Keep offscreen shadows moving. The generous sphere restores full
+        // cadence before the animal crosses the edge, even on a camera snap.
+        const elapsed=G.time-state.frame.time;
+        if(elapsed<0||elapsed>=.08||inView(b))pose(b,dt);
+      }
+    }
+    if(pending.size){
       for(const b of pending){
         if(b.gone||b.fow||b.root.parent!==scene||live.has(b)){pending.delete(b);continue}
-        bounds.center.copy(b.root.position);bounds.center.y+=1;
-        if(G.player?.mountC!==b&&!lens.intersectsSphere(bounds))continue;
+        if(G.player?.mountC!==b&&!inView(b))continue;
         pending.delete(b);
         pose(b,0)
       }
@@ -35749,7 +35808,7 @@ const Celestial=(()=>{
     for(let i=0;i<n;i++)I.push(start+(g.index?g.index.getX(i):i));p.remove(b);g.dispose()
    }
    for(const [mat,{P,N,U,I}] of groups){
-    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('normal',new T.Float32BufferAttribute(N,3));g.setAttribute('uv',new T.Float32BufferAttribute(U,2));g.setIndex(I);mesh(g,mat,p)
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('normal',new T.Float32BufferAttribute(N,3));g.setAttribute('uv',new T.Float32BufferAttribute(U,2));g.setIndex(I);mesh(g,mat,p).userData.liveSolid=true
    }
  }
  function gleam(p,col,at,w,h,opacity){
@@ -37300,6 +37359,30 @@ window.HandArt=(()=>{
 // Neutral right hand in millimeters. +Y runs down the digits and +Z faces the palm.
 // The other side mirrors this frame. Each ring is transported through the flexion
 // arcs so the outer knuckles stay round when the inner skin is compressed.
+function liveNormals(g){
+ const {position:p,normal:n}=g.attributes,idx=g.index;
+ // Let Three allocate the first normal buffer and handle other layouts.
+ if(!idx||idx.itemSize!==1||idx.isInterleavedBufferAttribute||
+    p?.itemSize!==3||n?.itemSize!==3||p.count!==n.count||
+    p.isInterleavedBufferAttribute||n.isInterleavedBufferAttribute||
+    !(p.array instanceof Float32Array)||!(n.array instanceof Float32Array))return g.computeVertexNormals();
+ const P=p.array,N=n.array,I=idx.array;
+ N.fill(0);
+ for(let j=0;j<I.length;j+=3){
+   const a=3*I[j],b=3*I[j+1],c=3*I[j+2];
+   const ux=P[c]-P[b],uy=P[c+1]-P[b+1],uz=P[c+2]-P[b+2];
+   const vx=P[a]-P[b],vy=P[a+1]-P[b+1],vz=P[a+2]-P[b+2];
+   const x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx;
+   N[a]+=x;N[a+1]+=y;N[a+2]+=z;
+   N[b]+=x;N[b+1]+=y;N[b+2]+=z;
+   N[c]+=x;N[c+1]+=y;N[c+2]+=z
+ }
+ for(let j=0;j<N.length;j+=3){
+   const x=N[j],y=N[j+1],z=N[j+2],scale=1/(Math.sqrt(x*x+y*y+z*z)||1);
+   N[j]=x*scale;N[j+1]=y*scale;N[j+2]=z*scale
+ }
+ n.needsUpdate=true
+}
 window.HandMesh=(()=>{
  const T=THREE,V=T.Vector3,Q=T.Quaternion,{sin,cos,exp,max,min,abs,sqrt,PI,pow}=Math,tau=PI*2;
  const {paint,patch,curve,ball,merge,star}=Celestial;
@@ -37507,7 +37590,7 @@ window.HandMesh=(()=>{
         return [r*sin(a),l-9+(claw+10.2)*v,-rad*.49+rad*.46*v*v+.25*claw*v*v+r*.74*cos(a)]};
        patch(group,nails,13,11,f,true);
      }else{
-       const nail=(u,v,d=0)=>{
+       digit.nailDetail=group; const nail=(u,v,d=0)=>{
         const x=2*u-1,h=abs(x)**2.7;
         return [rad*.651*x*(.8+.16*sin(v*PI)+.076*v),l-nailL-2.5+v*(nailL+claw*.34)+h*(1.88-v*3.35),-rad*(.911-.291*x*x-.126*v*v-.056*(1-v)**3)-d]
        };
@@ -37593,7 +37676,7 @@ window.HandMesh=(()=>{
         const b=bindings[i];
         point.copy(b.v).applyQuaternion(b.ring.q).add(b.ring.P);v.setXYZ(i,point.x,point.y,point.z)
       }
-      v.needsUpdate=true;g.computeVertexNormals();g.computeBoundingSphere()
+      v.needsUpdate=true;liveNormals(g);g.computeBoundingSphere()
     }
   }
   const membranes=[];
@@ -37621,7 +37704,7 @@ window.HandMesh=(()=>{
     point.y-=sin(PI*v)*u*u*10.7;point.x-=sin(PI*v)*u*1.06;
     a.setXYZ(j*20+i,point.x,point.y,point.z)
    }
-   a.needsUpdate=true;g.computeVertexNormals();g.computeBoundingSphere()
+   a.needsUpdate=true;liveNormals(g);g.computeBoundingSphere()
   }
   const temp=new V(),normal=new V(),tangent=new V(),later=new V(),bend=new Q(),twist=new Q(),frame=new T.Matrix4();
   function setDigit(d,flex,spread,grip){
@@ -37675,11 +37758,18 @@ window.HandMesh=(()=>{
     }
    }
   }
+  let drawn,drawnGrip;
   function update(curl,grip){
+    if(drawn&&grip===drawnGrip&&curl.every((v,i)=>Math.abs(v-drawn[i])<.3))return;
+    deform(curl,grip);
+    if(!drawn)drawn=new Float64Array(curl.length);
+    drawn.set(curl);drawnGrip=grip
+  }
+  function deform(curl,grip){
     for(const d of fingers)setDigit(d,curl[d.thumb?0:d.i+1]/100,curl[5]/100,grip);
     if(lames)lames();
     if(thenar)thumbWeb();
-    pos.needsUpdate=true;geometry.computeVertexNormals();geometry.computeBoundingSphere();
+    pos.needsUpdate=true;liveNormals(geometry);geometry.computeBoundingSphere();
     if(frog)for(let j=0;j<2;j++){
      const web=membranes[j],p=web.attributes.position;
      for(let y=0;y<=9;y++)for(let x=0;x<=12;x++){
@@ -37687,7 +37777,7 @@ window.HandMesh=(()=>{
       const point=(i,v)=>{const vtx=fingers[i].points,k=q<1?0:1;return v.lerpVectors(vtx[k],vtx[k+1],q-k)};
       const loc=point(j,temp).lerp(point(j+1,later),s);loc.z+=edge*(3+sin(PI*t)*3);p.setXYZ(y*13+x,loc.x,loc.y,loc.z)
      }
-     p.needsUpdate=true;web.computeVertexNormals();web.computeBoundingSphere()
+     p.needsUpdate=true;liveNormals(web);web.computeBoundingSphere()
     }
   }
   root.traverse(o=>{if(o.isMesh){o.material.userData.grain=.001;o.receiveShadow=true;o.castShadow=!o.material.transparent}});
@@ -42866,7 +42956,7 @@ window.Wardrobe=(()=>{
      }
      dst[p]=X/scaleX;dst[p+1]=Y;dst[p+2]=Z/scaleZ
     }
-    position.needsUpdate=true;g.computeVertexNormals();g.computeBoundingSphere()
+    position.needsUpdate=true;liveNormals(g);g.computeBoundingSphere()
    }
   }
  }
@@ -50609,6 +50699,81 @@ window.LabRig=(()=>{
 })();
 
 ;var LabRig=window.LabRig;
+// Local/HD/surfaces.js
+// Studio already bakes rigid decorations into their parent's local space.
+// Pack compatible finishes together once, after fitting and dye selection.
+// Keep one draw per joint/texture, with each vertex's original PBR values.
+const PlaySurfaces=(()=>{
+ const T=THREE,base=T.MeshStandardMaterial.prototype,identity=new T.Matrix4();
+ function key(o){
+   if(!o.userData.liveSolid||!o.visible||!o.frustumCulled||o.children.length||
+      o.userData.dynamic||o.renderOrder||o.customDepthMaterial||o.customDistanceMaterial)return;
+   const g=o.geometry,m=o.material;
+   if(m?.type!=='MeshStandardMaterial'||!m.visible||m.transparent||m.opacity!==1||
+      m.onBeforeCompile!==base.onBeforeCompile||m.customProgramCacheKey!==base.customProgramCacheKey||
+      m.emissive.getHex()||m.vertexColors||m.flatShading||m.wireframe||m.polygonOffset||
+      !m.depthWrite||!m.depthTest||!m.colorWrite||m.alphaTest||m.skinning||m.morphTargets||
+      m.normalMap||m.bumpMap||m.roughnessMap||m.metalnessMap||m.emissiveMap||m.envMap||
+      m.lightMap||m.displacementMap||m.alphaMap||m.aoMap||m.clippingPlanes)return;
+   if(!g.index||g.attributes.position.usage!==T.StaticDrawUsage||g.groups.length||
+      g.drawRange.count!==Infinity||Object.keys(g.attributes).length!==3||
+      !g.attributes.normal||!g.attributes.uv)return;
+   if(o.matrixAutoUpdate)o.updateMatrix();
+   if(!o.matrix.equals(identity))return;
+   return [m.map?.id,m.side,m.shadowSide,m.userData.grain,m.userData.noSnow,m.fog,m.toneMapped,m.dithering].join('/')
+ }
+ function finishShader(shader,renderer){
+   base.onBeforeCompile.call(this,shader,renderer);
+   shader.vertexShader='attribute vec2 finish; varying vec2 vFinish;\n'+
+     shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvFinish=finish;');
+   shader.fragmentShader='varying vec2 vFinish;\n'+shader.fragmentShader
+     .replace('#include <roughnessmap_fragment>','float roughnessFactor = vFinish.x;')
+     .replace('#include <metalnessmap_fragment>','float metalnessFactor = vFinish.y;')
+ }
+ function pack(parent,list){
+   let n=0,count=0;
+   for(const {geometry:g} of list){n+=g.attributes.position.count;count+=g.index.count}
+   const geo=new T.BufferGeometry(),index=n>=65535?new Uint32Array(count):new Uint16Array(count);
+   for(const [name,size] of [['position',3],['normal',3],['uv',2],['color',3],['finish',2]]){
+     geo.setAttribute(name,new T.BufferAttribute(new Float32Array(n*size),size))
+   }
+   const {color,finish}=geo.attributes;
+   let first=0,at=0;
+   for(const o of list){
+     const {geometry:g,material:m}=o,a=g.attributes;
+     for(const name of ['position','normal','uv'])geo.attributes[name].array.set(a[name].array,first*a[name].itemSize);
+     for(let i=0;i<g.index.count;i++)index[at++]=first+g.index.array[i];
+     for(let i=first;i<first+a.position.count;i++){
+       color.setXYZ(i,m.color.r,m.color.g,m.color.b);
+       finish.setXY(i,m.roughness,m.metalness)
+     }
+     first+=a.position.count
+   }
+   geo.setIndex(new T.BufferAttribute(index,1));
+   const mat=list[0].material.clone();
+   mat.color.setRGB(1,1,1);mat.vertexColors=true;mat.onBeforeCompile=finishShader;
+   const mesh=new T.Mesh(geo,mat);
+   mesh.castShadow=mesh.receiveShadow=true;
+   // The originals have never been submitted. Their materials and textures
+   // may still be shared with other rigs. Only the packed mesh joins the pool.
+   for(const o of list)parent.remove(o);
+   parent.add(mesh)
+ }
+ function batch(root){
+   const groups=new Map();
+   root.traverse(o=>{
+     if(!o.isMesh||!o.parent)return;
+     const k=key(o);if(k===undefined)return;
+     const id=o.parent.id+'/'+k;
+     if(!groups.has(id))groups.set(id,[]);
+     groups.get(id).push(o)
+   });
+   for(const list of groups.values())if(list.length>1)pack(list[0].parent,list)
+ }
+ return {batch}
+})();
+
+;
 // Local/HD/blades.js
 'use strict';
 // A blade runs along +Y with its cutting edges on X. All section drawings
@@ -54542,6 +54707,7 @@ const playHD=(()=>{
     const m=skin?Wardrobe.make(skin,data.gear):PlayLoadout.make(data);
     if(skin===data.id) pigment(m,skin,data.app.skin,data.app.dye);
     m.root.name='Studio '+m.id;
+    PlaySurfaces.batch(m.root);
     m.root.traverse(o=>{if(o.isMesh){
       o.receiveShadow=true;
       if(o.material && !o.material.transparent)o.castShadow=true
@@ -54695,7 +54861,6 @@ const playHD=(()=>{
    m.stridePhase=phase;
    PlayGrips.pose(m,source,clip,phase,dt);
    if(source.missing.size)for(const k in c.segs)if(!source.segs[k])c.segs[k].visible=false;
-   e.fitted=true;
    HDKit.poseArmor(m);m.root.updateMatrixWorld(true);m.fitArmor?.();
    if(m.gear.legs||m.gear.feet)LowerGear.pose(m);
    m.tailMotion?.(clip,phase,dt);m.cloth?.(clip,phase,Math.min(dt,.1))
@@ -54710,6 +54875,27 @@ const playHD=(()=>{
    roots.push(m);target.add(m.root);
    if(custom&&source.carry&&m.c.weaponObj)m.c.weaponObj.visible=false
  }
+ // Fingernail decorations are separate from the flexing fingers. At world
+ // scale each one is about a pixel, yet costs three draws in each pass.
+ // Claws, frog pads and all finger surfaces stay in the silhouette.
+ function worldDetail(e,c){
+   const m=e.model;
+   if(!e.details){
+     e.details=[];
+     for(const hand of Object.values(m.hands||{}))for(const digit of hand.fingers||[]){
+       if(digit.nailDetail)e.details.push(digit.nailDetail)
+     }
+   }
+   const a=camera.matrixWorldInverse.elements;
+   const depth=-(a[2]*origin.x+a[6]*(origin.y+1)+a[10]*origin.z+a[14]);
+   const px=camera.projectionMatrix.elements[5]*renderer.domElement.height*.5;
+   if(depth>0&&px*(c.sc||1)<100*depth)for(const o of e.details)hide(o)
+ }
+ // Give the short striking arc first use of spare animation time.
+ function cadence(e,c){
+   if(e.near&&(e.custom||c.combat.st==='strike'))return 1;
+   return e.near?2:e.far?6:3
+ }
  function avatar(c,dt,self,spare,onDeck){
    const reason=matches(c);if(reason){if(self)stats.reason=reason;return}
    const v=PlayLoadout.read(c);if(!v||bad(v.key)){if(self)stats.reason='unmatched appearance';return}
@@ -54722,30 +54908,28 @@ const playHD=(()=>{
      active.add(c);
      {const d2=self?0:c.pos.distanceToSquared(G.player?.pos||c.pos);e.near=d2<81;e.far=d2>900}
      origin.set(c.pos.x,c.gyS||0,c.pos.z);rotation.setFromAxisAngle(up,c.yaw);inverse.copy(rotation).invert();
-     // Posing a model (hands solving to the weapon, armour bending at the joints, cloth) is the dear part: a few
-     // milliseconds a person. You are posed every frame. Everyone else is posed in turn, the nearest most often, for as
-     // long as this frame can spare, and on the frames between they are drawn in the pose they last struck, carried
-     // along with their body. A crowd then costs the same as a handful, and the picture keeps its frame rate.
+     // Accumulate elapsed motion between remote fits. The local player
+     // always fits immediately. Custom rigs share the same time budget.
      const step=c.frozen>0?0:dt;
-     if(e.custom){
+     e.wait=(e.wait||0)+step;
+     const age=frameN-(e.posed??-99),every=cadence(e,c);
+     if(self||!e.fitted||c.preview||c.scene!==scene||(age>=every&&spare!==false)||age>=every*5){
+       const t0=performance.now();
        m.root.position.setScalar(0);m.root.quaternion.identity();m.root.scale.setScalar(1);m.root.updateMatrixWorld(true);
-       clock(e,c,step);
-       PlayRaceMotion.pose(m,c,e.clip,e.phase,dt);
-       if(c.race==='arachnid')m.root.scale.multiplyScalar(.72);   // the spider folk stood far too large beside everyone else
+       clock(e,c,e.wait);
+       if(e.custom){
+         PlayRaceMotion.pose(m,c,e.clip,e.phase,Math.min(.1,e.wait));
+         if(c.race==='arachnid')m.root.scale.multiplyScalar(.72)
+       }else follow(e,c,e.wait);
+       e.fitted=true;e.wait=0;e.posed=frameN;
+       (e.rest=e.rest||{p:new V(),q:new Q(),s:new V()}).p.copy(m.root.position);e.rest.q.copy(m.root.quaternion);e.rest.s.copy(m.root.scale);
+       if(!self){spent+=performance.now()-t0;stats.posed++}
+     }else{m.root.position.copy(e.rest.p);m.root.quaternion.copy(e.rest.q);m.root.scale.copy(e.rest.s)}
+     if(e.custom){
        origin.y+=c.airY||0;
-       if(c.mountC)origin.y=c.drawJ.pelvis.y-.86;
-     }else{
-       e.wait=(e.wait||0)+step;
-       const every=e.near?2:e.far?6:3,age=frameN-(e.posed??-99);
-       if(self||!e.fitted||(age>=every&&spare!==false)||age>=every*5){
-         const t0=performance.now();
-         m.root.position.setScalar(0);m.root.quaternion.identity();m.root.scale.setScalar(1);m.root.updateMatrixWorld(true);
-         clock(e,c,e.wait);follow(e,c,e.wait);e.wait=0;e.posed=frameN;
-         (e.rest=e.rest||{p:new V(),q:new Q(),s:new V()}).p.copy(m.root.position);e.rest.q.copy(m.root.quaternion);e.rest.s.copy(m.root.scale);
-         if(!self){spent+=performance.now()-t0;stats.posed++}
-       }else{m.root.position.copy(e.rest.p);m.root.quaternion.copy(e.rest.q);m.root.scale.copy(e.rest.s)}
-       if(c.missing.size)for(const side of ['L','R'])if(c.missing.has('arm'+side)||c.missing.has('fore'+side)){hide(m.hands?.[side]?.root);hide(m.c['palm'+side])}
-     }
+       if(c.mountC)origin.y=c.drawJ.pelvis.y-.86
+     }else if(c.missing.size)for(const side of ['L','R'])if(c.missing.has('arm'+side)||c.missing.has('fore'+side)){hide(m.hands?.[side]?.root);hide(m.c['palm'+side])}
+     if(c.scene===scene&&!c.preview)worldDetail(e,c);
      m.root.position.applyQuaternion(rotation).add(origin);m.root.quaternion.premultiply(rotation);
      globalThis.PlayEnvironment?.crew?.fit(m.root,c,e.custom);
      // Spray comes from the rendered can, including non-humanoid rigs.
@@ -54814,7 +54998,7 @@ const playHD=(()=>{
       }
       nearby.sort((a,b)=>a.d-b.d);nearby.length=Math.min(nearby.length,70);
       // Whoever has waited longest for a fresh pose, for how near they are, goes first. At least two are posed every frame.
-      for(const n of nearby){const pe=pool.get(n.c);n.due=pe?.fitted?(frameN-(pe.posed??-99))/(pe.near?2:pe.far?6:3):99}
+      for(const n of nearby){const pe=pool.get(n.c);n.due=pe?.fitted?(frameN-(pe.posed??-99))/cadence(pe,n.c):99}
       nearby.sort((a,b)=>b.due-a.due);
       for(const {c,onDeck} of nearby)avatar(c,dt,false,spent<SPARE||stats.posed<2,onDeck);
       stats.othersMs=(stats.othersMs||0)*.95+(performance.now()-t1)*.05;stats.others=nearby.length;stats.posedAvg=(stats.posedAvg||0)*.95+stats.posed*.05

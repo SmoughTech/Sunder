@@ -647,8 +647,19 @@ function structModel(type, ghost, frac, d) {
     else { const ch = resourceModel('chest'); if (ghost) ch.traverse(o => { if (o.isMesh) o.material = GHOST_MAT; }); g.add(ch); }
   } else if (type === 'stockpile') {
     g.add(mk(box(1.3, 0.12, 1.0), m(0x8a6a44), 0, 0.06, 0)); for (const x of [-0.6, 0.6]) g.add(mk(box(0.08, 0.7, 1.0), m(0x6a4a2a), x, 0.4, 0));
-    if (!ghost && d && d.inv) { const n = Object.values(d.inv).reduce((a, k) => a + k, 0), ids = Object.keys(d.inv).filter(k => !/seed/.test(k)).slice(0, 6);
-      for (let i = 0; i < Math.min(9, Math.ceil(n / 6)); i++) { const id = ids[i % Math.max(1, ids.length)]; if (!id) break; const o = resourceModel(id); o.position.set(-0.35 + (i % 3) * 0.35, 0.14 + Math.floor(i / 3) * 0.12, -0.25 + (i % 2) * 0.4); o.scale.setScalar(1.6); g.add(o); } }
+    if (!ghost && d && d.inv) {
+      // KeepFurnish replaces the first three children. Batch only the goods it keeps.
+      const n = Object.values(d.inv).reduce((a, k) => a + k, 0), ids = Object.keys(d.inv).filter(k => !/seed/.test(k)).slice(0, 6);
+      if (ids.length && n > 0) {
+        const cargo = new THREE.Group();
+        for (let i = 0; i < Math.min(9, Math.ceil(n / 6)); i++) {
+          const o = resourceModel(ids[i % ids.length]);
+          o.position.set(-0.35 + (i % 3) * 0.35, 0.14 + Math.floor(i / 3) * 0.12, -0.25 + (i % 2) * 0.4);
+          o.scale.setScalar(1.6); cargo.add(o);
+        }
+        mergeGroup(cargo); g.add(cargo);
+      }
+    }
   } else if (type === 'weapons_bench' || type === 'armor_bench') {
     // Keep the placement silhouette legible through the translucent ghost.
     const add = (geo, col, x, y, z) => { const o = mk(geo, m(col), x, y, z); g.add(o); return o; };

@@ -151,6 +151,7 @@ const playHD=(()=>{
     const m=skin?Wardrobe.make(skin,data.gear):PlayLoadout.make(data);
     if(skin===data.id) pigment(m,skin,data.app.skin,data.app.dye);
     m.root.name='Studio '+m.id;
+    PlaySurfaces.batch(m.root);
     m.root.traverse(o=>{if(o.isMesh){
       o.receiveShadow=true;
       if(o.material && !o.material.transparent)o.castShadow=true
@@ -304,7 +305,6 @@ const playHD=(()=>{
    m.stridePhase=phase;
    PlayGrips.pose(m,source,clip,phase,dt);
    if(source.missing.size)for(const k in c.segs)if(!source.segs[k])c.segs[k].visible=false;
-   e.fitted=true;
    HDKit.poseArmor(m);m.root.updateMatrixWorld(true);m.fitArmor?.();
    if(m.gear.legs||m.gear.feet)LowerGear.pose(m);
    m.tailMotion?.(clip,phase,dt);m.cloth?.(clip,phase,Math.min(dt,.1))
@@ -319,6 +319,27 @@ const playHD=(()=>{
    roots.push(m);target.add(m.root);
    if(custom&&source.carry&&m.c.weaponObj)m.c.weaponObj.visible=false
  }
+ // Fingernail decorations are separate from the flexing fingers. At world
+ // scale each one is about a pixel, yet costs three draws in each pass.
+ // Claws, frog pads and all finger surfaces stay in the silhouette.
+ function worldDetail(e,c){
+   const m=e.model;
+   if(!e.details){
+     e.details=[];
+     for(const hand of Object.values(m.hands||{}))for(const digit of hand.fingers||[]){
+       if(digit.nailDetail)e.details.push(digit.nailDetail)
+     }
+   }
+   const a=camera.matrixWorldInverse.elements;
+   const depth=-(a[2]*origin.x+a[6]*(origin.y+1)+a[10]*origin.z+a[14]);
+   const px=camera.projectionMatrix.elements[5]*renderer.domElement.height*.5;
+   if(depth>0&&px*(c.sc||1)<100*depth)for(const o of e.details)hide(o)
+ }
+ // Give the short striking arc first use of spare animation time.
+ function cadence(e,c){
+   if(e.near&&(e.custom||c.combat.st==='strike'))return 1;
+   return e.near?2:e.far?6:3
+ }
  function avatar(c,dt,self,spare,onDeck){
    const reason=matches(c);if(reason){if(self)stats.reason=reason;return}
    const v=PlayLoadout.read(c);if(!v||bad(v.key)){if(self)stats.reason='unmatched appearance';return}
@@ -331,30 +352,28 @@ const playHD=(()=>{
      active.add(c);
      {const d2=self?0:c.pos.distanceToSquared(G.player?.pos||c.pos);e.near=d2<81;e.far=d2>900}
      origin.set(c.pos.x,c.gyS||0,c.pos.z);rotation.setFromAxisAngle(up,c.yaw);inverse.copy(rotation).invert();
-     // Posing a model (hands solving to the weapon, armour bending at the joints, cloth) is the dear part: a few
-     // milliseconds a person. You are posed every frame. Everyone else is posed in turn, the nearest most often, for as
-     // long as this frame can spare, and on the frames between they are drawn in the pose they last struck, carried
-     // along with their body. A crowd then costs the same as a handful, and the picture keeps its frame rate.
+     // Accumulate elapsed motion between remote fits. The local player
+     // always fits immediately. Custom rigs share the same time budget.
      const step=c.frozen>0?0:dt;
-     if(e.custom){
+     e.wait=(e.wait||0)+step;
+     const age=frameN-(e.posed??-99),every=cadence(e,c);
+     if(self||!e.fitted||c.preview||c.scene!==scene||(age>=every&&spare!==false)||age>=every*5){
+       const t0=performance.now();
        m.root.position.setScalar(0);m.root.quaternion.identity();m.root.scale.setScalar(1);m.root.updateMatrixWorld(true);
-       clock(e,c,step);
-       PlayRaceMotion.pose(m,c,e.clip,e.phase,dt);
-       if(c.race==='arachnid')m.root.scale.multiplyScalar(.72);   // the spider folk stood far too large beside everyone else
+       clock(e,c,e.wait);
+       if(e.custom){
+         PlayRaceMotion.pose(m,c,e.clip,e.phase,Math.min(.1,e.wait));
+         if(c.race==='arachnid')m.root.scale.multiplyScalar(.72)
+       }else follow(e,c,e.wait);
+       e.fitted=true;e.wait=0;e.posed=frameN;
+       (e.rest=e.rest||{p:new V(),q:new Q(),s:new V()}).p.copy(m.root.position);e.rest.q.copy(m.root.quaternion);e.rest.s.copy(m.root.scale);
+       if(!self){spent+=performance.now()-t0;stats.posed++}
+     }else{m.root.position.copy(e.rest.p);m.root.quaternion.copy(e.rest.q);m.root.scale.copy(e.rest.s)}
+     if(e.custom){
        origin.y+=c.airY||0;
-       if(c.mountC)origin.y=c.drawJ.pelvis.y-.86;
-     }else{
-       e.wait=(e.wait||0)+step;
-       const every=e.near?2:e.far?6:3,age=frameN-(e.posed??-99);
-       if(self||!e.fitted||(age>=every&&spare!==false)||age>=every*5){
-         const t0=performance.now();
-         m.root.position.setScalar(0);m.root.quaternion.identity();m.root.scale.setScalar(1);m.root.updateMatrixWorld(true);
-         clock(e,c,e.wait);follow(e,c,e.wait);e.wait=0;e.posed=frameN;
-         (e.rest=e.rest||{p:new V(),q:new Q(),s:new V()}).p.copy(m.root.position);e.rest.q.copy(m.root.quaternion);e.rest.s.copy(m.root.scale);
-         if(!self){spent+=performance.now()-t0;stats.posed++}
-       }else{m.root.position.copy(e.rest.p);m.root.quaternion.copy(e.rest.q);m.root.scale.copy(e.rest.s)}
-       if(c.missing.size)for(const side of ['L','R'])if(c.missing.has('arm'+side)||c.missing.has('fore'+side)){hide(m.hands?.[side]?.root);hide(m.c['palm'+side])}
-     }
+       if(c.mountC)origin.y=c.drawJ.pelvis.y-.86
+     }else if(c.missing.size)for(const side of ['L','R'])if(c.missing.has('arm'+side)||c.missing.has('fore'+side)){hide(m.hands?.[side]?.root);hide(m.c['palm'+side])}
+     if(c.scene===scene&&!c.preview)worldDetail(e,c);
      m.root.position.applyQuaternion(rotation).add(origin);m.root.quaternion.premultiply(rotation);
      globalThis.PlayEnvironment?.crew?.fit(m.root,c,e.custom);
      // Spray comes from the rendered can, including non-humanoid rigs.
@@ -423,7 +442,7 @@ const playHD=(()=>{
       }
       nearby.sort((a,b)=>a.d-b.d);nearby.length=Math.min(nearby.length,70);
       // Whoever has waited longest for a fresh pose, for how near they are, goes first. At least two are posed every frame.
-      for(const n of nearby){const pe=pool.get(n.c);n.due=pe?.fitted?(frameN-(pe.posed??-99))/(pe.near?2:pe.far?6:3):99}
+      for(const n of nearby){const pe=pool.get(n.c);n.due=pe?.fitted?(frameN-(pe.posed??-99))/cadence(pe,n.c):99}
       nearby.sort((a,b)=>b.due-a.due);
       for(const {c,onDeck} of nearby)avatar(c,dt,false,spent<SPARE||stats.posed<2,onDeck);
       stats.othersMs=(stats.othersMs||0)*.95+(performance.now()-t1)*.05;stats.others=nearby.length;stats.posedAvg=(stats.posedAvg||0)*.95+stats.posed*.05

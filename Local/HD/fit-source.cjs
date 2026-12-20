@@ -1,4 +1,31 @@
 'use strict';
+// Keep Three's area-weighted accumulation order, working directly on
+// the packed dynamic buffers of live fingers and fitted armor.
+function liveNormals(g){
+ const {position:p,normal:n}=g.attributes,idx=g.index;
+ // Let Three allocate the first normal buffer and handle other layouts.
+ if(!idx||idx.itemSize!==1||idx.isInterleavedBufferAttribute||
+    p?.itemSize!==3||n?.itemSize!==3||p.count!==n.count||
+    p.isInterleavedBufferAttribute||n.isInterleavedBufferAttribute||
+    !(p.array instanceof Float32Array)||!(n.array instanceof Float32Array))return g.computeVertexNormals();
+ const P=p.array,N=n.array,I=idx.array;
+ N.fill(0);
+ for(let j=0;j<I.length;j+=3){
+   const a=3*I[j],b=3*I[j+1],c=3*I[j+2];
+   const ux=P[c]-P[b],uy=P[c+1]-P[b+1],uz=P[c+2]-P[b+2];
+   const vx=P[a]-P[b],vy=P[a+1]-P[b+1],vz=P[a+2]-P[b+2];
+   const x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx;
+   N[a]+=x;N[a+1]+=y;N[a+2]+=z;
+   N[b]+=x;N[b+1]+=y;N[b+2]+=z;
+   N[c]+=x;N[c+1]+=y;N[c+2]+=z
+ }
+ for(let j=0;j<N.length;j+=3){
+   const x=N[j],y=N[j+1],z=N[j+2],scale=1/(Math.sqrt(x*x+y*y+z*z)||1);
+   N[j]=x*scale;N[j+1]=y*scale;N[j+2]=z*scale
+ }
+ n.needsUpdate=true
+}
+
 // Build-time adaptations are only applied to the private copy loaded by the game.
 // A changed Studio module must fail the HD build, never silently mismatch a slot.
 module.exports=function fitSource(file,source){
@@ -11,6 +38,9 @@ module.exports=function fitSource(file,source){
  switch(name){
   // The game places contacts in world space. Keep the studio's existing
   // limb and skinning routines and expose only what the live rigs need.
+  case 'Djinn/forms.js':
+   edit('g.setIndex(I);mesh(g,mat,p)','g.setIndex(I);mesh(g,mat,p).userData.liveSolid=true');
+   break;
   case 'Studio/skitter.js':
    edit('return {build,sample,distance:', 'return {build,sample,solve,distance:');
    break;
@@ -52,6 +82,8 @@ module.exports=function fitSource(file,source){
   }
   case 'Studio/wardrobe.js':
    edit('const req=StudioArmory.base(g);','if(input.live)g.live=input.live; const req=StudioArmory.base(g);');
+   edit('position.needsUpdate=true;g.computeVertexNormals();g.computeBoundingSphere()',
+        'position.needsUpdate=true;liveNormals(g);g.computeBoundingSphere()');
    break;
   case 'Studio/roster.js':
    edit('if(val?.slot===slot)',"if(val?.slot===slot||slot==='off'&&SH.offhandable(name))");
@@ -81,6 +113,23 @@ module.exports=function fitSource(file,source){
    break;
   case 'Studio/hand-mesh.js':
    edit('tintColor=colors[id]??HDKit.stock[id][0]','tintColor=m.gear.live?.app?.skin??colors[id]??HDKit.stock[id][0]');
+   // Only the small decorative nail group may drop out at gameplay zoom.
+   edit('const nail=(u,v,d=0)=>{','digit.nailDetail=group; const nail=(u,v,d=0)=>{');
+   // HandMesh and Wardrobe share the outer private PlayHD closure.
+   edit('window.HandMesh=(()=>{',liveNormals.toString()+'\nwindow.HandMesh=(()=>{');
+   for(const [attr,geo] of [['v','g'],['a','g'],['pos','geometry'],['p','web']]){
+    edit(attr+'.needsUpdate=true;'+geo+'.computeVertexNormals()',attr+'.needsUpdate=true;liveNormals('+geo+')')
+   }
+   // Compare with the last deformation, so small movements accumulate.
+   // Wrist, cuff and weapon placement still run on every pose.
+   edit('function update(curl,grip){',`let drawn,drawnGrip;
+  function update(curl,grip){
+    if(drawn&&grip===drawnGrip&&curl.every((v,i)=>Math.abs(v-drawn[i])<.3))return;
+    deform(curl,grip);
+    if(!drawn)drawn=new Float64Array(curl.length);
+    drawn.set(curl);drawnGrip=grip
+  }
+  function deform(curl,grip){`);
    break;
   case 'Studio/foot-hair.js':
    edit('const colors=[0xb25a21,','const colors=c.studioGear?.live?.app?.hair!=null?[.53,.89,1.12,1.38,1.64].map(v=>k.hair.color.clone().multiplyScalar(v)):[0xb25a21,');

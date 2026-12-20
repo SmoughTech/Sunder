@@ -77,7 +77,11 @@ const Wildlife=(()=>{
   Beast.prototype.pose=function(dt){
     const result=old.apply(this,arguments);
     if(!this.rigOnly&&species[this.sp]&&this.scene===scene&&!this.gone&&!this.fow&&this.root.parent===scene){
-      if(live.has(this)||G.player?.mountC===this)pose(this,dt);
+      // Pen animals have no riders or combat sockets. Defer only their visual
+      // rig until the camera for this frame is available.
+      const state=live.get(this);
+      if(state&&this.inPen&&dt>0)state.penStep=dt;
+      else if(state||G.player?.mountC===this)pose(this,dt);
       else pending.add(this)
     }
     return result
@@ -126,17 +130,34 @@ const Wildlife=(()=>{
     for(const state of carcasses.values())discard(state);
     pending.clear();carcasses.clear();failed.clear();WildSigns.reset();
   }
-  function update(){
-    for(const b of live.keys()){
-      if(b.gone||b.root.parent!==scene||b.fow)release(b);
-    }
-    if(pending.size){
+  let lensReady=false;
+  function inView(b){
+    if(!lensReady){
       camera.updateMatrixWorld();
       lens.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+      lensReady=true;
+    }
+    bounds.center.copy(b.root.position);bounds.center.y+=1;
+    return lens.intersectsSphere(bounds)
+  }
+  function update(){
+    lensReady=false;
+    for(const b of live.keys()){
+      if(b.gone||b.root.parent!==scene||b.fow)release(b);
+      else if(b.inPen){
+        const state=live.get(b),dt=state.penStep;
+        if(!dt)continue;
+        state.penStep=0;
+        // Keep offscreen shadows moving. The generous sphere restores full
+        // cadence before the animal crosses the edge, even on a camera snap.
+        const elapsed=G.time-state.frame.time;
+        if(elapsed<0||elapsed>=.08||inView(b))pose(b,dt);
+      }
+    }
+    if(pending.size){
       for(const b of pending){
         if(b.gone||b.fow||b.root.parent!==scene||live.has(b)){pending.delete(b);continue}
-        bounds.center.copy(b.root.position);bounds.center.y+=1;
-        if(G.player?.mountC!==b&&!lens.intersectsSphere(bounds))continue;
+        if(G.player?.mountC!==b&&!inView(b))continue;
         pending.delete(b);
         pose(b,0)
       }

@@ -225,7 +225,7 @@ html.joining #joinStatus{display:flex;flex-direction:column;align-items:center;c
 .mini[disabled]{opacity:.4;cursor:default}
 .craftTabs{display:flex;border-bottom:1px solid var(--line);flex:none}.craftTabs span{flex:1 1 auto;text-align:center;padding:8px 1px 7px;font:600 10px system-ui;letter-spacing:0;white-space:nowrap;color:var(--dim);cursor:pointer;border-bottom:2px solid transparent;user-select:none}
 .craftTabs span.on{color:var(--gold2);border-bottom-color:var(--gold2)}.craftTabs span b{display:inline-block;min-width:12px;margin-left:2px;padding:0 3px;border-radius:8px;background:#3a5a2a;color:#d8f0c8;font-size:10px}
-.craftBar{display:flex;justify-content:space-between;align-items:center;padding:6px 14px;font-size:11px;color:var(--dim);flex:none;border-bottom:1px solid rgba(255,255,255,.05)}.craftBar label{cursor:pointer;display:flex;gap:5px;align-items:center}
+.craftBar{padding:6px 14px;font-size:11px;color:var(--dim);flex:none;border-bottom:1px solid rgba(255,255,255,.05)}
 #recipes{overflow-y:auto;flex:1;min-height:0;scrollbar-width:thin;scrollbar-color:#5a4a30 transparent}#recipes::-webkit-scrollbar{width:7px}#recipes::-webkit-scrollbar-thumb{background:#5a4a30;border-radius:4px}
 .rec .need .st{color:#c8b070}.rec .need .st.no{color:#e08a70}.craftEmpty{padding:24px 14px;text-align:center;color:var(--dim);font-size:12px}
 .rgroup{padding:8px 14px 2px;font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:var(--dim)}
@@ -963,7 +963,7 @@ html.joining #joinStatus{display:flex;flex-direction:column;align-items:center;c
   <div class="sec"><div style="font-size:11px;color:var(--dim);margin-bottom:6px" id="fireSlotsHdr">Cooking (click a finished item to take it)</div><div class="fslots" id="fslots"></div></div>
   <div class="sec" id="cookList"></div>
 </div>
-<div id="craft" class="hidden"><h3><span>CRAFTING</span><span style="cursor:pointer" id="craftClose">✕</span></h3><div class="craftTabs" id="craftTabs"></div><div class="craftBar"><span id="craftWhere"></span><label><input type="checkbox" id="craftOnly">Can make now</label></div><div id="recipes"></div></div>
+<div id="craft" class="hidden"><h3><span>CRAFTING</span><span style="cursor:pointer" id="craftClose">✕</span></h3><div class="craftTabs" id="craftTabs"></div><div class="craftBar"><span id="craftWhere"></span></div><div id="recipes"></div></div>
 <div id="console" class="hidden"><div id="conMain"><div id="conLeft"><div id="conLog"></div><input id="conInput" autocomplete="off" spellcheck="false" placeholder="Enter access code or command"></div>
   <div id="dbg" class="hidden"><div class="tabs"><span data-tab="spawn" class="on">Spawn &amp; world</span><span data-tab="items">Items</span><span data-tab="players">Players</span></div>
     <div id="dbgSpawn"></div><div id="dbgItems" class="hidden"></div><div id="dbgPlayers" class="hidden" style="flex:1;overflow:auto;padding:8px;font-size:12px"></div><div class="hint">Click to use. Items: click gives 1, Shift+click gives 5. Hold Alt and move the mouse to turn the camera (V resets it).</div></div></div></div>
@@ -2572,14 +2572,21 @@ defItem('iron_pick', { name: 'Iron Pickaxe', slot: 'main', cat: 'Tool', wtype: '
 defItem('spyglass', { name: 'Spyglass', slot: 'main', cat: 'Tool', wtype: 'melee', spy: true, dmg: 2, speed: 1.0, reach: 0.6, kind: 'blunt', dism: 0, knock: 1, desc: 'Hold it and hold left mouse to see much farther, towards where you point. Without one the camera only pulls back so far.' });
 defItem('fishing_rod', { name: 'Fishing Rod', slot: 'main', cat: 'Tool', wtype: 'melee', rod: true, dmg: 3, speed: 1.0, reach: 0.9, kind: 'blunt', dism: 0, knock: 1, desc: 'Hold left mouse to cast (longer is farther). When the float goes under, click to hook the fish, hold to reel, and let go while it runs.' });
 defItem('hoe', { name: 'Hoe', slot: 'main', cat: 'Tool', wtype: 'melee', dmg: 9, speed: 1.1, reach: 0.6, kind: 'blunt', dism: 0, knock: 3, desc: 'Tills soil into farm plots (Build tab, Farming).' });
-defItem('bucket', { name: 'Bucket', slot: null, cat: 'Tool', desc: 'Press F at the water to fill it.' });
-defItem('bucket_water', { name: 'Bucket of Water', slot: null, cat: 'Tool', desc: 'Press F at a farm plot to water every plot around you.' });
+defItem('shovel', { ...SHARED.WEAPONS.shovel, name: 'Shovel', slot: 'main', cat: 'Tool', wtype: 'melee',
+  desc: 'Swing to attack. Press F at a berry bush to dig it up, E to carry it and F to replant it on open ground.' });
+for (const metal in SHARED.WATER_METALS) {
+  const id = SHARED.metalTool(metal, 'watering_can'), can = SHARED.ITEMS[id];
+  defItem(id, { ...SHARED.WEAPONS[id], name: can.name, slot: 'main', cat: 'Tool', wtype: 'melee', base: 'watering_can', metal, waterCap: can.waterCap,
+    desc: `Refill by left-clicking at the water. Tap over a plot to water it or hold for a line or a 3×3 patch. One full can waters ${can.waterCap} plots.` });
+}
+defItem('bucket', { name: 'Bucket', slot: null, cat: 'Tool', desc: 'Press E at the water to fill it.' });
+defItem('bucket_water', { name: 'Bucket of Water', slot: null, cat: 'Tool', desc: 'Press E at a dry farm plot to water nearby plots.' });
 defItem('acorn', { name: 'Acorn', slot: null, cat: 'Seed', desc: 'Grows an oak. Plant a tree: put it on your hotbar and press its key facing open ground. Grows to full size in about 20 minutes. Felled trees drop these.' });
 defItem('pine_cone', { name: 'Pine Cone', slot: null, cat: 'Seed', desc: 'Grows a pine. Plant a tree: put it on your hotbar and press its key facing open ground. Grows to full size in about 20 minutes. Felled trees drop these.' });
 defItem('birch_seed', { name: 'Birch Seeds', slot: null, cat: 'Seed', desc: 'Grows a birch. Plant a tree: put it on your hotbar and press its key facing open ground. Grows to full size in about 20 minutes. Felled trees drop these.' });
-defItem('carrot_seed', { name: 'Carrot Seeds', slot: null, cat: 'Seed', desc: 'Plant in a farm plot (F). Ready in about a day if watered.' });
-defItem('onion_seed', { name: 'Onion Sets', slot: null, cat: 'Seed', desc: 'Plant in a farm plot (F). Ready in about a day if watered.' });
-defItem('wheat_seed', { name: 'Wheat Seeds', slot: null, cat: 'Seed', desc: 'Plant in a farm plot (F). Ready in about a day and a half if watered.' });
+defItem('carrot_seed', { name: 'Carrot Seeds', slot: null, cat: 'Seed', desc: 'Plant in a farm plot (E). Ready in about a day if watered.' });
+defItem('onion_seed', { name: 'Onion Sets', slot: null, cat: 'Seed', desc: 'Plant in a farm plot (E). Ready in about a day if watered.' });
+defItem('wheat_seed', { name: 'Wheat Seeds', slot: null, cat: 'Seed', desc: 'Plant in a farm plot (E). Ready in about a day and a half if watered.' });
 defItem('wheat', { name: 'Wheat', slot: null, cat: 'Crop', desc: 'Knead three into dough at a crafting table.' });
 defItem('dough', { name: 'Dough', slot: null, cat: 'Food', food: 2, desc: 'Bake it on a campfire.' });
 defItem('bread', { name: 'Bread', slot: null, cat: 'Food', food: 40, desc: 'Warm and filling.' });
@@ -2628,7 +2635,7 @@ defItem('bolt_fire', { name: 'Fire Bolt', slot: null, cat: 'Ammo', desc: 'For cr
 defItem('bolt_crude', { name: 'Crude Bolt', slot: null, cat: 'Ammo', desc: 'For crossbows. Flies wild.' });
 defItem('bolt_feather', { name: 'Fletched Bolt', slot: null, cat: 'Ammo', desc: 'For crossbows. Accurate.' });
 defItem('bolt_iron', { name: 'Iron Bolt', slot: null, cat: 'Ammo', desc: 'For crossbows. Accurate and hits 30% harder.' });
-defItem('cauldron', { name: 'Cauldron', slot: null, cat: 'Cooking', desc: 'Open a campfire (F) and hang this over it to cook soups and stews.' });
+defItem('cauldron', { name: 'Cauldron', slot: null, cat: 'Cooking', desc: 'Press F at a fireplace or campfire to hang the cauldron and cook soups and stews.' });
 defItem('sand', { name: 'Sand', slot: null, cat: 'Resource', desc: 'Dug from a beach (E). A furnace melts it into glass jars.' });
 defItem('jar', { name: 'Glass Jar', slot: null, cat: 'Resource', desc: 'Made from sand at a furnace. Carry one at night and catch fireflies in it (E) to make a firefly lamp.' });
 defItem('firefly_lamp', { name: 'Firefly Lamp', slot: null, cat: 'Resource', desc: 'A jar of fireflies. Set it down from the build menu (lights): on the ground, a floor or a table. It needs no fuel.' });
@@ -3777,14 +3784,16 @@ class Character {
     this.effects(dt);
   }
   setCarry(cv) {
-    const key = cv ? cv.type + cv.n + (cv.wood || '') : '';
+    const key = cv ? cv.type + cv.n + (cv.wood || '') + (cv.ripe ? 'ripe' : '') : '';
     if (key === this.carryKey) return; this.carryKey = key; this.carry = cv;
     if (this.carryObj) { this.scene.remove(this.carryObj); this.carryObj = null; }
     if (!cv) return;
     const g = new THREE.Group();
     if (cv.type === 'anchor') { const a = resourceModel('ship_anchor'); a.scale.setScalar(cv.n > 1 ? 1.15 : 0.8); a.rotation.z = Math.PI / 2; g.add(a); }
+    else if (cv.type === 'berry_bush') g.add(Plants.carriedBush(cv.ripe));
     else if (cv.type === 'log') for (let i = 0; i < cv.n; i++) { const l = resourceModel('log_' + (cv.wood || 'oak')); if (i) { l.position.y += 0.2; l.position.z -= 0.04; l.rotation.y += 0.08; } g.add(l); }
     else for (let i = 0; i < cv.n; i++) { const b = mk(cyl(0.018, 0.024, 0.95, 5), mat(0x6a4a30)); b.rotation.z = Math.PI / 2 + rand(-0.12, 0.12); b.rotation.y = rand(-0.15, 0.15); b.position.set(rand(-0.06, 0.06), 0.03 + Math.floor(i / 4) * 0.04, (i % 4) * 0.04 - 0.06); g.add(b); }
+    g.visible = !(this.hiddenFx && !this.isPlayer);
     this.scene.add(g); this.carryObj = g;
   }
   applyImpulse(dir, mag) {
@@ -3978,7 +3987,7 @@ class Character {
     const fr = (this.feet[1].cur.x - this.pos.x) * f.x + (this.feet[1].cur.z - this.pos.z) * f.z;
     hR.set(0.2, -0.47 + Math.abs(fl) * 0.12, 0.04 + fl * 0.7); hL.set(-0.2, -0.47 + Math.abs(fr) * 0.12, 0.04 + fr * 0.7); bl.set(0, 0.5, 0.85);
     this.drawingPose = false;
-    if (this.carry) { const lg = this.carry.type === 'log'; hR.set(lg ? 0.2 : 0.15, lg ? -0.1 : -0.06, lg ? 0.26 : 0.3); hL.set(lg ? -0.2 : -0.15, lg ? -0.1 : -0.06, lg ? 0.26 : 0.3); }
+    if (this.carry) { const lg = SH.CARRY[this.carry.type]?.bulky; hR.set(lg ? 0.2 : 0.15, lg ? -0.1 : -0.06, lg ? 0.26 : 0.3); hL.set(lg ? -0.2 : -0.15, lg ? -0.1 : -0.06, lg ? 0.26 : 0.3); }
     else if (this.zombie && (this.combat.st === 'idle' || this.combat.st === 'block') && this.alive) { const s = Math.sin(G.time * 2.2 + this.id) * 0.04; hR.set(0.17, -0.05 + s, 0.47); hL.set(-0.16, -0.05 - s, 0.46); }
     else if (this.cower || this.heldT > G.time) { hR.set(0.09, 0.38, 0.16); hL.set(-0.09, 0.38, 0.16); }
     else if (this.working === 1) { const a = G.time * 5.2, up = Math.max(0, Math.sin(a)); hR.set(0.12, 0.05 + up * 0.32, 0.36 - up * 0.08); hL.set(-0.12, -0.08, 0.34); tw = 0.1; }
@@ -4338,7 +4347,7 @@ class Character {
       else if (J.haL && J.elL) orientTo(this.offObj, J.haL, _ta.copy(J.haL).add(_tb.subVectors(J.haL, J.elL)), UP);
     }
     if (this.weaponObj) this.weaponObj.visible = (sheath || !this.carry) && !(this.hiddenFx && !this.isPlayer);
-    if (this.offObj) this.offObj.visible = (sheath || !(this.carry && this.carry.type === 'log')) && !(this.hiddenFx && !this.isPlayer);
+    if (this.offObj) this.offObj.visible = (sheath || !SH.CARRY[this.carry?.type]?.bulky) && !(this.hiddenFx && !this.isPlayer);
     if (this.carryObj) { _ta.addVectors(J.haL, J.haR).multiplyScalar(0.5).addScaledVector(this._f, 0.06).addScaledVector(this._tu, 0.03); orientTo(this.carryObj, _ta, _tb.copy(_ta).add(this._tu), this._f); }
     if (this.ring) { this.ring.position.set(this.pos.x, 0.02, this.pos.z); this.ring.visible = this.state !== 'ragdoll' && this.state !== 'dead' && !(this.hiddenFx && !this.isPlayer); }
     // a soft patch of shade under the feet, so nobody looks like they float
@@ -5673,7 +5682,11 @@ function applyRow(e, r, isMe) {
   if (f2 & 4) c.burning = Math.max(c.burning, 0.25);
   const flagged = !!(fl & 1); if (flagged !== e.flagged) { e.flagged = flagged; refreshTag(e); }
   e.hp = r[12];
-  if (c.state === 'active' || c.state === 'getup') c.setCarry(r[13] ? (r[13] >= 98 ? { type: 'anchor', n: r[13] - 97 } : r[13] >= 20 ? { type: 'log', n: r[13] - 19 } : { type: 'branch', n: r[13] }) : null);
+  const load = r[13];
+  c.setCarry(!load || (c.state !== 'active' && c.state !== 'getup') ? null :
+    load >= 98 ? { type: 'anchor', n: load - 97 } :
+    load >= 96 ? { type: 'berry_bush', n: 1, ripe: load === 97 } :
+    load >= 20 ? { type: 'log', n: load - 19 } : { type: 'branch', n: load });
   // recover from missed events
   if (st === 'active' && c.state === 'kd' && c.alive) { c.state = 'active'; c.crouch = 1; c.crouchT = 0; }   // a centaur gets its legs back under it
   if (st === 'active' && c.state === 'ragdoll' && c.alive) c.getUp();
@@ -5796,11 +5809,11 @@ function tryJump() {
     const L = SH.findLedge(c.pos.x, c.pos.z, Net.localY, fx, fz, standCandsC(c.pos.x, c.pos.z), freeAtC);
     if (L) { Net.climb = { cl: L, t: 0 }; Net.sta -= 10; c.combat.st = 'idle'; Net.localAtk = 0; SFX.climb(c.pos); return; }
   }
-  Net.localVy = SH.STA.jumpVel * (Net.you.carry && Net.you.carry.type === 'log' ? (Net.you.carry.n > 1 ? 0.45 : 0.6) : 1) * (1 + ((Level.p && Level.p.mods && Level.p.mods.jump) || 0)); Net.sta -= SH.STA.jump;
+  Net.localVy = SH.STA.jumpVel * (SH.CARRY[Net.you.carry?.type]?.bulky ? (Net.you.carry.n > 1 ? 0.45 : 0.6) : 1) * (1 + ((Level.p && Level.p.mods && Level.p.mods.jump) || 0)); Net.sta -= SH.STA.jump;
 }
 function tryRoll() {
   const c = me(); if (!c || c.state !== 'active' || !Net.you || Net.climb || Net.roll || legGone(c) || c.frozen > 0) return;
-  if (Net.localY > (Net.ground || 0) + 0.05 || Net.swim || SH.waterDepth(c.pos.x, c.pos.z) > 0.5 || Net.sta < SH.STA.roll || (Net.you.carry && Net.you.carry.type === 'log') || c.combat.st === 'strike') return;
+  if (Net.localY > (Net.ground || 0) + 0.05 || Net.swim || SH.waterDepth(c.pos.x, c.pos.z) > 0.5 || Net.sta < SH.STA.roll || SH.CARRY[Net.you.carry?.type]?.bulky || c.combat.st === 'strike') return;
   const I = Net.inp || {}; let dx = I.mx || 0, dz = I.mz || 0; const l = Math.hypot(dx, dz); if (l < 0.2) { dx = Math.sin(c.yaw); dz = Math.cos(c.yaw); } else { dx /= l; dz /= l; }
   Net.roll = { t: 0, dx, dz }; Net.sta -= SH.STA.roll; queueAction('roll', [+dx.toFixed(3), +dz.toFixed(3)]); c.combat.st = 'idle'; Net.localAtk = 0; SFX.roll(c.pos);
 }
@@ -5818,7 +5831,7 @@ function localSpeed(c, mx, mz) {
   let sp = (Input.keys.ShiftLeft || Input.keys.ShiftRight) && !crouch && Net.sta > 1 && !back ? 5.8 : crouch ? 1.6 : back ? 2.5 : 3.0;
   if (Net.band > 0) sp = Math.min(sp, 1.3); if (!Net.deck && !(Net.localY > SH.WL + 0.05)) sp *= SH.waterSpeed(c.pos.x, c.pos.z);
   if (c.combat.st === 'block') sp = 1.7; if (c.combat.st === 'strike') sp *= 0.6;
-  const cv = you && you.carry; if (cv) sp *= cv.type === 'log' ? (cv.n > 1 ? 0.45 : 0.55) : (cv.n > 6 ? 0.82 : 0.92);
+  const cv = you && you.carry; if (cv) sp *= SH.CARRY[cv.type]?.bulky ? (cv.n > 1 ? 0.45 : 0.55) : (cv.n > 6 ? 0.82 : 0.92);
   if (you && you.pull) sp *= SH.WAGON.footMul;
   if (!c.loaded && you && you.equip && (SH.WEAPONS[you.equip.main] || {}).ranged === 'xbow') sp *= 0.5;
   if (c.missing.size) sp *= 0.85; return sp;
@@ -5967,6 +5980,7 @@ function onEvent(e) {
     case 'tshot': Lane.shot(e); break;
     case 'tp': { if (e.id === Net.myId) { Net.hist = []; Net.climb = null; Net.roll = null; } break; }
     case 'splash': { splashAt(e.x, e.z, !!e.big); break; }
+    case 'waterPlots': WateringCan.pour(e); break;
     case 'cannon': { const p = new V3(e.x, e.y, e.z); for (let i = 0; i < 26; i++) FXS.spawn(p, rand(-1.5, 1.5), rand(0.5, 3), rand(-1.5, 1.5), i < 6 ? 0xffc060 : 0x9a9690, rand(0.5, 1.1), 7); SFX.thud(p, true); SFX.noise({ dur: 0.9, f: 260, f2: 60, q: 0.7, v: 0.6, type: 'lowpass', pos: p, a: 0.005 }); break; }
     case 'spores': { const p = new V3(e.x, GH(e.x, e.z) + 0.8, e.z); for (let i = 0; i < 46; i++) FXS.spawn(p, rand(-1, 1) * e.r * 0.9, rand(0.2, 1.6), rand(-1, 1) * e.r * 0.9, i % 3 ? 0xb8e070 : 0xe0d070, rand(0.8, 1.6), 1.5); SFX.noise({ dur: 0.6, f: 900, f2: 300, q: 0.5, v: 0.18, type: 'lowpass', pos: p, a: 0.05 }); break; }
     case 'gulp': { const t = Net.chars.get(e.id); if (t) { t.c.full = true; setTimeout(() => { t.c.full = false; }, 2600); SFX.thud(t.c.pos, false); } if (e.t === Net.myId) feed('Swallowed by a giant toad!', 'bad'); break; }
@@ -6023,13 +6037,17 @@ function onEvent(e) {
     case 'tadd': if (Chunks.has(e.tr.x, e.tr.z)) Trees.add(e.tr); break;
     case 'tgone': Trees.remove(e.id); break;
     case 'rock': if (e.gone) Rocks.remove(e.id); else if (e.r && Chunks.has(e.r.x, e.r.z)) Rocks.add(e.r); break;
-    case 'dig': { const p = new V3(e.x, GH(e.x, e.z) + 0.1, e.z); if (!SFX.play('step_dirt', p, { v: 0.5, rate: 0.8 })) SFX.noise({ dur: 0.22, f: 500, f2: 200, q: 0.9, v: 0.3, type: 'lowpass', pos: p }); for (let i = 0; i < 10; i++) FXS.spawn(p, rand(-1, 1), rand(1, 2.5), rand(-1, 1), pick([0x8f6048, 0x7a5038, 0x9a6a50]), rand(0.3, 0.6), 9); break; }
+    case 'dig': {
+      if (e.bush) { const c = Net.chars.get(e.id)?.c; if (c) c.digUntil = G.time + 0.45; }
+      const p = new V3(e.x, GH(e.x, e.z) + 0.1, e.z); if (!SFX.play('step_dirt', p, { v: 0.5, rate: 0.8 })) SFX.noise({ dur: 0.22, f: 500, f2: 200, q: 0.9, v: 0.3, type: 'lowpass', pos: p }); for (let i = 0; i < 10; i++) FXS.spawn(p, rand(-1, 1), rand(1, 2.5), rand(-1, 1), pick([0x8f6048, 0x7a5038, 0x9a6a50]), rand(0.3, 0.6), 9); break;
+    }
     case 'item': if (Items.map.has(e.i.id) || Chunks.has(e.i.x, e.i.z)) Items.set(e.i); break;
     case 'ring': Tele.ring(e); break;
     case 'tele': Tele.lane(e); break;
     case 'poi': Camps.set(e.p); break;
     case 'bcast': { const t = Net.chars.get(e.id); if (t) SFX.noise({ dur: 0.7, f: 160, f2: 80, q: 1.4, v: 0.4, type: 'lowpass', pos: t.c.pos.clone(), a: 0.1 }); break; }
     case 'igone': Items.remove(e.id); break;
+    case 'pickup': if (e.id === Net.myId) SFX.pickup(); break;
     case 'craft': { const t = Net.chars.get(e.id); if (t) { if (e.id === Net.myId) SFX.pickup(); else SFX.click(t.c.pos); for (let i = 0; i < 10; i++) FXS.spawn(t.c.joints.haR, rand(-1, 1), rand(0, 2), rand(-1, 1), 0xf3d998, 0.4); } break; }
     case 'plant': Plants.set(e.p); break;
     case 'harvest': { const p = new V3(e.x, GH(e.x, e.z) + 0.3, e.z); if (!SFX.play('step_grass', p, { v: 0.45, rate: 1.3 })) SFX.noise({ dur: 0.18, f: 1400, f2: 600, q: 1.2, v: 0.25, pos: p }); for (let i = 0; i < 8; i++) FXS.spawn(p, rand(-1, 1), rand(0.5, 2), rand(-1, 1), e.type === 'berry' ? 0xc0182a : 0x8aa04a, rand(0.3, 0.6), 6); break; }
@@ -6231,7 +6249,20 @@ const Plants = {
       glowcap: [[0, 0], [0.09, 0.05], [-0.07, 0.06]].flatMap(([x, z], i) => [P(new THREE.CylinderGeometry(0.02, 0.025, 0.1 + i * 0.03, 5), 0xd8e0e0, x, 0.05 + i * 0.015, z), { geo: (() => { const g = new THREE.SphereGeometry(0.06 - i * 0.008, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2); g.translate(x, 0.1 + i * 0.03, z); return g; })(), mat: mat(0x6af0e0, { emissive: 0x20a8b0 }), ripe: true }]),
       onion: [P(new THREE.CylinderGeometry(0.08, 0.1, 0.04, 6), 0x5a4630, 0, 0.02, 0)].concat([-0.15, 0.15].map(a => P(blade, 0x3a6a3a, Math.sin(a) * 0.04, 0.22, 0, 0.5, 0.42, 0.5, true, a)))
     };
+    // One extra instanced root ball makes an uprooted bush easy to spot.
+    this.parts.berry.push({ ...P(ico(0.24), 0x654029, 0, -0.11, 0, 1, 0.82, 0.94), roots: true });
     for (const t in this.parts) { this.counts[t] = 0; this.inst[t] = this.parts[t].map(pp => { const m = new THREE.InstancedMesh(pp.geo, pp.mat, this.CAP); m.count = 0; m.castShadow = t === 'berry' && !pp.ripe; m.receiveShadow = true; m.frustumCulled = false; if (pp.mat.userData.depth) m.customDepthMaterial = pp.mat.userData.depth; scene.add(m); return m; }); }
+  },
+  carriedBush(ripe) {
+    const g = new THREE.Group();
+    for (const part of this.parts.berry) {
+      if (part.ripe && !ripe) continue;
+      const o = mk(part.geo, part.mat, 0, 0, 0);
+      if (part.mat.userData.depth) o.customDepthMaterial = part.mat.userData.depth;
+      g.add(o);
+    }
+    g.scale.setScalar(0.82); g.position.set(0, 0.1, 0.06); g.rotation.x = 0.42;
+    return g;
   },
   free: {},
   load(list) {
@@ -6239,20 +6270,32 @@ const Plants = {
     for (const r of list) this.add(r);
   },
   add(r) {
-    const [id, type, x, z, ripe] = r; if (!this.parts[type] || this.map.has(id)) return;
+    const [id, type, x, z, ripe, status] = r; if (status === 2 || !this.parts[type] || this.map.has(id)) return;
+    const loose = status === 1;
     const k = 0.8 + ((id * 7919) % 100) / 250; const q = new THREE.Quaternion().setFromAxisAngle(UP, (id * 2.399) % 6.28);
-    this.map.set(id, { id, type, x, z, ripe: !!ripe, M: new THREE.Matrix4().compose(new V3(x, GH(x, z) - 0.02, z), q, new V3(k, k, k)) }); this.dirty = true;
+    if (loose) q.multiply(new THREE.Quaternion().setFromAxisAngle(new V3(0, 0, 1), 1.18));
+    const y = GH(x, z) + (loose ? k * 0.235 : -0.02);
+    this.map.set(id, { id, type, x, z, ripe: !!ripe, loose, M: new THREE.Matrix4().compose(new V3(x, y, z), q, new V3(k, k, k)) }); this.dirty = true;
   },
   remove(id) { Chunks.kill(2, id); if (this.map.delete(id)) this.dirty = true; },
-  set(r) { const p = this.map.get(r[0]); if (!p) return; const rp = !!r[4]; if (p.ripe !== rp) { p.ripe = rp; this.dirty = true; } },
+  set(r) {
+    const [id, , x, z, ripe, status] = r, p = this.map.get(id);
+    if (status === 2) { this.remove(id); return; }
+    if (!p || p.x !== x || p.z !== z || p.loose !== (status === 1)) {
+      // Events can overtake a queued chunk. Never resurrect a picked-up
+      // plant or keep a copy in its old chunk after a transplant.
+      this.remove(id);
+      if (Chunks.has(x, z)) this.add(r);
+    } else if (p.ripe !== !!ripe) { p.ripe = !!ripe; this.dirty = true; }
+  },
   /* only plants near you are drawn; ripe-only parts (berries) only on ripe plants */
   packT: 0, px: 1e9, pz: 1e9,
   pack(px, pz, dt) {
     this.packT -= dt; if (!this.dirty && this.packT > 0 && Math.abs(px - this.px) + Math.abs(pz - this.pz) < 5) return; this.packT = 0.5; this.dirty = false; this.px = px; this.pz = pz;
     const by = {}; for (const t in this.parts) by[t] = []; for (const p of this.map.values()) if (by[p.type]) by[p.type].push(p);
-    for (const t in this.parts) { const parts = this.parts[t], inst = this.inst[t]; for (let i = 0; i < parts.length; i++) packNear(by[t], [inst[i]], this.CAP, px, pz, parts[i].ripe ? (p => p.ripe) : null); }
+    for (const t in this.parts) { const parts = this.parts[t], inst = this.inst[t]; for (let i = 0; i < parts.length; i++) packNear(by[t], [inst[i]], this.CAP, px, pz, parts[i].ripe ? (p => p.ripe) : parts[i].roots ? (p => p.loose) : null); }
   },
-  nearest(x, z, rad) { let best = null, bd = rad; for (const p of this.map.values()) { if (!p.ripe) continue; const d = Math.abs(p.x - x) + Math.abs(p.z - z); if (d > rad * 1.5) continue; const dd = Math.hypot(p.x - x, p.z - z); if (dd < bd) { bd = dd; best = p; } } return best; }
+  nearest(x, z, r, digging) { return SH.nearestPlant(this.map.values(), x, z, r, digging); }
 };
 
 /* ---------- structures ---------- */
@@ -6602,6 +6645,42 @@ function houseRoof(g, W, D, style, rm, M, y0) {
   for (const sd of [-1, 1]) { const pos = sd * ((alongX ? hd : hw) + WT - 0.07); if (alongX) R(box(2 * hw + 2 * WT, 0.42, 0.16), wood, 0, top - 0.11, pos); else R(box(0.16, 0.42, 2 * hd + 2 * WT), wood, pos, top - 0.11, 0); }   // and under the eaves
   for (const e of [-1, 1]) { const pos = e * ((alongX ? hw : hd) + ov - 0.04); for (const sd of [-1, 1]) { const b = alongX ? R(box(0.08, 0.16, sl), wood, pos, top + rise / 2 + th, sd * half / 2) : R(box(sl, 0.16, 0.08), wood, sd * half / 2, top + rise / 2 + th, pos); if (alongX) b.rotation.x = sd * a; else b.rotation.z = -sd * a; } }
 }
+// Towns and player hearths use the same bonded brick flue with a stone cap.
+// Each renderer supplies its own batch writer and local origin.
+function chimneyMasonry(box, x, z, base, top, smith = false, inn = false) {
+  const a = smith ? .32 : inn ? .29 : .24;
+  const palette = smith ? [0x534a41, 0x61564a, 0x4e4440] : [0x975941, 0x83553e, 0x714735];
+  const rows = Math.ceil((top - base) / .185), step = (top - base) / rows;
+  box(x, (base + top) * .5, z, 2 * a - .026, top - base, 2 * a - .026, 0x402e22);
+  for (let j = 0; j < rows; j++) {
+    const y = base + (j + .5) * step, cut = (j % 2 ? .19 : -.19) * a;
+    for (const s of [-1, 1]) {
+      const w = a + s * cut - .012, pos = s * (a - .5 * w);
+      box(x + (j % 2 ? pos : 0), y, z + (j % 2 ? 0 : pos), j % 2 ? w : a * 2, step - .014, j % 2 ? a * 2 : w, palette[(j + (s + 1) / 2) % 3]);
+    }
+  }
+  box(x, top - .155, z, 2 * a + .077, .068, 2 * a + .077, 0x53372b);
+  box(x, top - .01, z, 2 * a - .035, .032, 2 * a - .035, 0x100905);
+  for (const s of [-1, 1]) {
+    box(x + s * a, top + .053, z, .147, .14, 2 * a + .145, 0x826955);
+    box(x, top + .053, z + s * a, 2 * a - .147, .14, .147, 0x735d4b);
+  }
+}
+function prefabFlueTop(style, material) {
+  return SH.WALL_H + (style === 'shed' ? 1.1 : material === 'tile' ? 1.35 : 1.7) + .82;
+}
+// Show the open side in the placement ghost so the cook can face into the room.
+function fireplacePreview(g, m, x, y, z, top) {
+  const stone = m(0x847870), clay = m(0x884831);
+  const block = (w, h, d, dx, dy, dz, paint = stone) => g.add(mk(box(w, h, d), paint, x + dx, y + dy, z + dz));
+  block(1.2, .14, .82, 0, .07, 0);
+  block(1.08, .9, .15, 0, .59, -.31, clay);
+  for (const side of [-1, 1]) block(.18, .9, .57, side * .46, .59, .05);
+  block(1.2, .16, .76, 0, 1.12, 0);
+  block(.85, .26, .64, 0, 1.33, 0, clay);
+  block(.48, top - 1.46, .48, 0, (top + 1.46) * .5, 0, clay);
+  block(.63, .14, .63, 0, top + .05, 0);
+}
 /* the ghost and construction site of a ready-made house: floor, walls with the door and windows cut out, the roof and the furniture as blocks */
 function prefabPreview(g, type, m) {
   const L = SH.prefabPlan(SH.BUILDS[type].prefab), P = L.P, G = SH.GRID, hw = L.hw, hd = L.hd, wall = m(P.mat === 'brick' ? 0xa0604a : 0x6a4a30), fl = m(0xa8804e), H = SH.WALL_H;
@@ -6609,7 +6688,10 @@ function prefabPreview(g, type, m) {
   for (const e of L.edges) { const h = e.o === 'h', cx = h ? (e.u + 0.5) * G - hw : e.u * G - hw, cz = h ? e.v * G - hd : (e.v + 0.5) * G - hd, seg = (a0, a1, y0, y1) => { const o = mk(box(h ? a1 - a0 : 0.3, y1 - y0, h ? 0.3 : a1 - a0), wall, h ? cx + (a0 + a1) / 2 : cx, (y0 + y1) / 2, h ? cz : cz + (a0 + a1) / 2); g.add(o); };
     if (e.kind === 'wall') seg(-G / 2, G / 2, 0, H); else if (e.kind === 'window') { seg(-G / 2, G / 2, 0, 1.02); seg(-G / 2, G / 2, 1.7, H); seg(-G / 2, -0.45, 1.02, 1.7); seg(0.45, G / 2, 1.02, 1.7); } else { seg(-G / 2, -0.55, 0, H); seg(0.55, G / 2, 0, H); seg(-0.55, 0.55, 2.1, H); } }
   houseRoof(g, P.w, P.d, P.roof, L.roofMat, m, 0);
-  for (const [t, x, z] of P.furn) { const B = SH.BUILDS[t]; g.add(mk(box(t === 'bed' ? 1.0 : B.r * 1.4, Math.max(0.05, B.h), t === 'bed' ? 2.1 : B.r * 1.4), m(0x9a7a50), x, 0.22 + Math.max(0.05, B.h) / 2, z)); }
+  for (const [t, x, z] of P.furn) {
+    if (t === 'fireplace') { fireplacePreview(g, m, x, .22, z, prefabFlueTop(P.roof, L.roofMat) - .22); continue; }
+    const B = SH.BUILDS[t]; g.add(mk(box(t === 'bed' ? 1.0 : B.r * 1.4, Math.max(0.05, B.h), t === 'bed' ? 2.1 : B.r * 1.4), m(0x9a7a50), x, 0.22 + Math.max(0.05, B.h) / 2, z));
+  }
 }
 /* torches, braziers and lamps: open flames are bright unlit cones over glowing coals; lamps have glowing glass. Off, the flames go and the glass goes dark */
 const FLAME_SPOTS = {
@@ -6665,6 +6747,7 @@ function structModel(type, ghost, frac, d) {
     return g; }
   if (type === 'house_roof') { const mats = []; g.userData.mats = mats; houseRoof(g, (d && d.hw) || 2, (d && d.hd) || 2, (d && d.style) || 'gable', (d && d.rmat) || 'thatch', c => { if (ghost) return GHOST_MAT; const x = new THREE.MeshStandardMaterial({ color: c, roughness: 0.95 }); mats.push(x); return x; }, 0); return g; }
   if (SH.BUILDS[type] && SH.BUILDS[type].prefab) { prefabPreview(g, type, m); return g; }
+  if (type === 'fireplace') { fireplacePreview(g, m, 0, 0, 0, 2.06); return g; }
   if (type === 'settle_sign') { const wd = m(0x5a3e26), bd = m(d && d.open ? 0x3a7a3a : 0x7a2a22), tx = m(0xe8dcb0); g.add(mk(box(0.1, 1.3, 0.1), wd, -0.32, 0.65, 0)); g.add(mk(box(0.7, 0.07, 0.07), wd, -0.02, 1.26, 0));
     for (const sx of [-0.18, 0.18]) g.add(mk(cyl(0.006, 0.006, 0.14, 4), m(0x2a2a2a), sx, 1.16, 0)); g.add(mk(box(0.56, 0.3, 0.04), bd, 0, 0.95, 0)); g.add(mk(box(0.4, 0.05, 0.045), tx, 0, 1.0, 0)); g.add(mk(box(0.3, 0.04, 0.045), tx, 0, 0.9, 0)); return g; }
   if (type === 'campfire') {
@@ -6868,18 +6951,19 @@ const Structs = {
       const real = !!d.user || d.ly != null, fr = d.built ? 1 : Object.keys(B.needs).reduce((a, k) => a + Math.min(B.needs[k], (d.have || {})[k] || 0), 0) / Math.max(1, Object.values(B.needs).reduce((a, n) => a + n, 0)), mk2 = 'ship' + (real ? (d.built ? 1 : 0) + ':' + fr.toFixed(2) + (SH.LIGHTS[d.type] ? (d.off ? 0 : 1) : '') : '');
       if (s && s.mkey !== mk2) { this.drop(s); s = null; }
       if (!s) { const obj = real ? this.model(d, fr) : new THREE.Object3D(); if (real) { scene.add(obj); if (obj.userData.pulse) this.pulsers.add(obj); } s = { id: d.id, type: d.type, obj, cols: [], piece: d.type === 'bed', mkey: mk2, real, r: B.r, x: d.x, z: d.z, y: d.y || 0 }; this.map.set(d.id, s); this.shipFurn.add(s); }
-      Object.assign(s, { built: !!d.built, user: d.user || 0, ly: d.ly, ship: d.ship, lvl: d.lvl, lx: d.lx, lz: d.lz, lrot: d.lrot, owner: d.owner, perm: d.perm || null, inv: d.inv || null, xi: d.xi || null, og: d.og || null, bh: d.bh || '', slots: d.slots || [], have: d.have || {}, fuel: d.fuel || 0, gname: d.gname, at: performance.now() / 1000 }); if (UI.storeId === s.id) UI.renderStore(); return; }
+      Object.assign(s, { built: !!d.built, user: d.user || 0, ly: d.ly, ship: d.ship, lvl: d.lvl, lx: d.lx, lz: d.lz, lrot: d.lrot, owner: d.owner, perm: d.perm || null, inv: d.inv || null, xi: d.xi || null, og: d.og || null, bh: d.bh || '', slots: d.slots || [], orders: d.orders, have: d.have || {}, fuel: d.fuel || 0, gname: d.gname, at: performance.now() / 1000 }); if (UI.storeId === s.id) UI.renderStore(); return; }
     const piece = !!(B.piece || d.type === 'bed');
     const frac = d.built ? 1 : Object.keys(B.needs).reduce((a, k) => a + Math.min(B.needs[k], (d.have || {})[k] || 0), 0) / Object.values(B.needs).reduce((a, n) => a + n, 0);
-    const mkey = d.type === 'guildstone' ? 'gs' + (d.way ? 1 : 0) : d.type === 'dock' ? 'dk' + (d.lv || 1) : d.type === 'settle_sign' ? 'S' + (d.open ? 1 : 0) : SH.BUILDS[d.type].shape === 'window' ? 'w' + (d.shut ? 1 : 0) : SH.LIGHTS[d.type] ? 'L' + (d.off ? 0 : 1) : SH.PENS[d.type] ? 'pen' + (d.pen && Object.keys(d.pen.food || {}).length ? 1 : 0) + Math.min(5, (d.pen && d.pen.eggs) || 0) : d.type === 'sawhorse' ? (d.log || '') : d.type === 'farm_plot' ? (d.crop || '') + ':' + Math.floor((d.g || 0) * 4) + ':' + (d.wet ? 1 : 0) : d.type === 'campfire' ? (d.pot ? 'pot' : '') : SH.BUILDS[d.type] && SH.BUILDS[d.type].store && d.type !== 'stockpile' ? 'n' + Math.ceil((d.inv ? Object.values(d.inv).reduce((a, k) => a + k, 0) : 0) / (SH.BUILDS[d.type].store.cap / 6)) : d.type === 'stockpile' && d.inv ? Object.keys(d.inv).join(',') + ':' + Math.ceil(Object.values(d.inv).reduce((a, k) => a + k, 0) / 6) : '';
+    const mkey = d.type === 'guildstone' ? 'gs' + (d.way ? 1 : 0) : d.type === 'dock' ? 'dk' + (d.lv || 1) : d.type === 'settle_sign' ? 'S' + (d.open ? 1 : 0) : SH.BUILDS[d.type].shape === 'window' ? 'w' + (d.shut ? 1 : 0) : SH.LIGHTS[d.type] ? 'L' + (d.off ? 0 : 1) : SH.PENS[d.type] ? 'pen' + (d.pen && Object.keys(d.pen.food || {}).length ? 1 : 0) + Math.min(5, (d.pen && d.pen.eggs) || 0) : d.type === 'sawhorse' ? (d.log || '') : d.type === 'farm_plot' ? (d.crop || '') + ':' + Math.floor((d.g || 0) * 4) + ':' + (d.wet ? 1 : 0) : SH.isCookingFire(d.type) ? (d.pot ? 'pot' : '') : SH.BUILDS[d.type] && SH.BUILDS[d.type].store && d.type !== 'stockpile' ? 'n' + Math.ceil((d.inv ? Object.values(d.inv).reduce((a, k) => a + k, 0) : 0) / (SH.BUILDS[d.type].store.cap / 6)) : d.type === 'stockpile' && d.inv ? Object.keys(d.inv).join(',') + ':' + Math.ceil(Object.values(d.inv).reduce((a, k) => a + k, 0) / 6) : '';
     if (s && (s.built !== !!d.built || s.mkey !== mkey || (piece && !d.built && Math.abs(frac - s.frac) > 1e-3))) { this.drop(s); s = null; }
     if (!s) {
       const obj = this.model(d, frac); if (obj.userData.pulse) this.pulsers.add(obj); obj.position.set(d.x, d.y || 0, d.z); obj.rotation.y = SH.quarterTurn(d.type) ? SH.towerRot(d.rot) : d.rot || 0; scene.add(obj);
       s = { id: d.id, type: d.type, mkey, x: d.x, y: d.y || 0, z: d.z, r: B.r, obj, built: !!d.built, piece, frac, slot: d.slot, rot: d.rot || 0, cols: [], doorAng: d.open ? -1.6 : 0 };
       if (SH.TOWERS[d.type] && d.built) TowerFade.add(s, obj); else if (d.type === 'guard_post' && d.built) foldObj(obj, null);
       if (s.built && !piece && !d.haul) s.col = Col.add({ x: d.x, z: d.z, r: B.r, h: (d.y || 0) + B.h, top: (d.y || 0) + B.h, standR: d.type === 'crafting_table' || d.type === 'bed' ? B.r * 0.8 : undefined });
-      const shp = B.shape; if (s.built && piece && obj.userData.mats && /wall|window|doorway|roof/.test(shp || '')) { const bxL = SH.pieceBoxes(shp === 'roof' ? 'log_floor' : d.type, d.x, d.z, d.rot), bx = { x0: Math.min(...bxL.map(b => b.x0)), x1: Math.max(...bxL.map(b => b.x1)), z0: Math.min(...bxL.map(b => b.z0)), z1: Math.max(...bxL.map(b => b.z1)) }; const fb = 0 ? { x0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x0)), x1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x1)), z0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z0)), z1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z1)) } : bx; Town.faders.push({ mats: obj.userData.mats, box: fb, h: /roof/.test(shp) ? (B.deck ? 3.0 : 4.6) : 2.6, fade: 1, roof: /roof/.test(shp), sid: d.id }); }
+      const shp = B.shape; if (s.built && piece && obj.userData.mats && /wall|window|doorway|roof/.test(shp || '')) { const bxL = SH.pieceBoxes(shp === 'roof' ? 'log_floor' : d.type, d.x, d.z, d.rot, d.y, d.fd, d), bx = { x0: Math.min(...bxL.map(b => b.x0)), x1: Math.max(...bxL.map(b => b.x1)), z0: Math.min(...bxL.map(b => b.z0)), z1: Math.max(...bxL.map(b => b.z1)) }; const fb = 0 ? { x0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x0)), x1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x1)), z0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z0)), z1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z1)) } : bx; Town.faders.push({ mats: obj.userData.mats, box: fb, h: /roof/.test(shp) ? (B.deck ? 3.0 : 4.6) : 2.6, fade: 1, roof: /roof/.test(shp), sid: d.id }); }
       if (s.built && shp === 'roof') RoofShape.touch(s);
+      if (s.built && shp === 'hroof') { s.house = { hw: d.hw, hd: d.hd, style: d.style, rmat: d.rmat }; RoofShape.revision++; }
       this.map.set(d.id, s);
     }
     if (piece && s.built && (s.open !== !!d.open || !s.cols.length)) { s.open = !!d.open; for (const o of s.cols) Col.removeBox(o); s.cols = []; for (const b of SH.pieceBoxes(d.type, d.x, d.z, d.rot, d.y || 0, d.fd || 0, d)) if (!(b.door && s.open)) s.cols.push(Col.addBox(b)); }
@@ -6890,7 +6974,7 @@ const Structs = {
     if (UI.fireId === s.id) UI.renderFire(); if (UI.storeId === s.id) UI.renderStore();
   },
   wmove(e) { const s = this.map.get(e.id); if (!s) return; const B = SH.BUILDS[s.type]; if (s.tx === undefined) s.obj.rotation.order = 'YXZ'; s.x = s.tx = e.x; s.z = s.tz = e.z; s.y = s.ty = e.y; s.rot = s.trot = e.rot; if (s.col) { Col.remove(s.col); s.col = Col.add({ x: s.x, z: s.z, r: B.r, h: s.y + B.h, top: s.y + B.h }); } },
-  drop(s) { if (s.built && SH.BUILDS[s.type] && SH.BUILDS[s.type].shape === 'roof') RoofShape.touch(s); this.shipFurn.delete(s); this.pulsers.delete(s.obj); scene.remove(s.obj); if (typeof disposeMerged === 'function') disposeMerged(s.obj); if (s.col) Col.remove(s.col); for (const o of s.cols || []) Col.removeBox(o); Town.faders = Town.faders.filter(f => f.sid !== s.id); this.map.delete(s.id); },
+  drop(s) { if (s.house) RoofShape.revision++; if (s.built && SH.BUILDS[s.type] && SH.BUILDS[s.type].shape === 'roof') RoofShape.touch(s); this.shipFurn.delete(s); this.pulsers.delete(s.obj); scene.remove(s.obj); if (typeof disposeMerged === 'function') disposeMerged(s.obj); if (s.col) Col.remove(s.col); for (const o of s.cols || []) Col.removeBox(o); Town.faders = Town.faders.filter(f => f.sid !== s.id); this.map.delete(s.id); },
   remove(id) { const s = this.map.get(id); if (!s) return; this.drop(s); if (UI.fireId === id) UI.closeFire(); },
   fuelNow(s) { if (SH.FIRES[s.type] && SH.FIRES[s.type].needFire) return s.fuel > 0 ? 1 : 0; return Math.max(0, s.fuel - (s.fuel > 0 ? performance.now() / 1000 - s.at : 0)); },
   lit(s) { return !!SH.FIRES[s.type] && s.built && this.fuelNow(s) > 0; },
@@ -6903,6 +6987,7 @@ const Structs = {
         const mv = Math.hypot(p.x - ox, p.z - oz); if (mv > 1e-4) { const fx = Math.sin(o.rotation.y), fz = Math.cos(o.rotation.y), back = (p.x - ox) * fx + (p.z - oz) * fz < 0 ? -1 : 1; for (const w of o.userData.wheels || []) w.rotation.x += back * mv / 0.34; o.rotation.x = -Math.atan2(GH(p.x + fx * 0.6, p.z + fz * 0.6) - GH(p.x - fx * 0.6, p.z - fz * 0.6), 1.2); } }
       const dr = s.obj.userData.door; if (dr) { const t = s.open ? -1.6 : 0; s.doorAng += (t - s.doorAng) * Math.min(1, dt * 7); dr.rotation.y = s.doorAng; }
       if (!this.lit(s)) continue;
+      if (s.type === 'fireplace') continue; // Hearth draws the plume at the chimney cap
       const k = Math.min(1, this.fuelNow(s) / 30 + 0.4);
       if (s.type !== 'campfire') { const sy = s.obj.userData.smokeY || 1.6, sm = _sfx.set(s.x, s.y + sy, s.z); if (Math.random() < 0.35) FXS.spawn(sm, rand(-0.15, 0.15), rand(0.8, 1.4), rand(-0.15, 0.15), pick([0x5a5652, 0x6a6662, 0x4a4642]), rand(1.0, 1.8), 1); if (Math.random() < 0.25) FXB.spawn(sm, rand(-0.1, 0.1), rand(0.6, 1.2), rand(-0.1, 0.1), pick([0xff7a1a, 0xffa030]), rand(0.15, 0.3), -1); continue; }
       const p = _sfx.set(s.x, s.y + 0.15, s.z);
@@ -6915,13 +7000,21 @@ const _sfx = new V3();
 
 /* ---------- dynamic lights: nearest fires and torches ---------- */
 const Lights = {
-  pool: [],
+  pool: [], flues: [],
   init() { for (let i = 0; i < 8; i++) { const l = new THREE.PointLight(0xff9a40, 0, 12, 2); scene.add(l); this.pool.push(l); } },
   /* everything that burns or glows near you: the eight nearest get a real light (each flickering in its own time, warmer as it dips),
      and every fire gets its flame and the glow on the ground under it */
   update() {
     const src = [], fl = [], T = G.camTarget, nk = 0.45 + 0.55 * (G.night || 0), D2 = (x, z) => (x - T.x) ** 2 + (z - T.z) ** 2;
+    this.flues.length = 0;
     for (const s of Structs.map.values()) { if (!Structs.lit(s) || !Structs.sees(s)) continue; const d = D2(s.x, s.z); if (d > 4900) continue; const camp = s.type === 'campfire', k = Math.min(1, Structs.fuelNow(s) / 40 + 0.45);
+      if (s.type === 'fireplace') {
+        const x = Math.sin(s.rot), z = Math.cos(s.rot);
+        this.flues.push(s);
+        src.push({ x: s.x + x * .43, y: s.y + .52, z: s.z + z * .43, i: 2.7 * k, d, fire: 1, far: 10 });
+        fl.push([s.x + x * .17, s.y + .19, s.z + z * .17, .54 * k, (s.pot ? .43 : .65) * k, 1.8 * k, s.y + .018, d]);
+        continue;
+      }
       src.push({ x: s.x, y: s.y + (camp ? 0.75 : 0.9), z: s.z, i: (camp ? 2.9 : 2.2) * k, d, fire: 1, far: 14 }); if (camp) fl.push([s.x, s.y + 0.1, s.z, 0.78 * k, 1.1 * k, 3.0 * k, s.y, d]); else fl.push([s.x, s.y + 0.35, s.z, 0.3, 0.4, 1.6, s.y, d]); }
     for (const s of Structs.map.values()) { const L = SH.LIGHTS[s.type]; if (!L || !s.built || s.off) continue; const dd = D2(s.x, s.z); if (dd > 3600) continue; const r = s.rot || 0, ox = L.ox || 0, x = s.x + ox * Math.cos(r), z = s.z - ox * Math.sin(r);
       src.push({ x, y: s.y + L.y + 0.15, z, i: L.i * nk, d: dd, fire: !!L.fire, soft: !!L.soft, col: L.col || 0, far: L.fire ? 12 : L.soft ? 6 : 10 }); const SP = FLAME_SPOTS[s.type]; if (SP) { const cr = Math.cos(r), sr = Math.sin(r); for (const q of SP) fl.push([s.x + q[0] * cr + q[2] * sr, s.y + q[1], s.z - q[0] * sr + q[2] * cr, q[3], q[4], q[5], s.y, dd]); } }
@@ -6999,7 +7092,9 @@ const Build = {
       if (ok) for (const b of SH.footprint(this.type, x, z, rot, this.ext)) Col.near((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, 3, o => { if (o.box || !(o.tree || o.standR)) return; const d = Math.hypot(o.x - clamp(o.x, b.x0, b.x1), o.z - clamp(o.z, b.z0, b.z1)); if (d < (o.tree ? o.r + 0.05 : o.r)) { ok = false; this.why = 'Something is in the way.'; } });
       this.valid = ok; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a); return;
     }
-    const ft = SH.floorTopAt(_gp.x, _gp.z, Structs.map.values()), nb = ft !== null ? ft : SH.siteBase(this.type, _gp.x, _gp.z, this.rot); this.pos.set(_gp.x, nb ?? GH(_gp.x, _gp.z), _gp.z); this.ghost.position.copy(this.pos); this.ghost.rotation.y = this.rot; this.placeRot = this.rot;
+    const hearth = this.type === 'fireplace';
+    const ft = hearth ? SH.fireplaceBase(_gp.x, _gp.z, this.rot, Structs.map.values(), true) : SH.floorTopAt(_gp.x, _gp.z, Structs.map.values());
+    const nb = hearth || ft !== null ? ft : SH.siteBase(this.type, _gp.x, _gp.z, this.rot); this.pos.set(_gp.x, nb ?? GH(_gp.x, _gp.z), _gp.z); this.ghost.position.copy(this.pos); this.ghost.rotation.y = this.rot; this.placeRot = this.rot;
     let ok = nb !== null && SH.inWorld(_gp.x, _gp.z, 1.5) && !SH.settlementAt(_gp.x, _gp.z, 1.5);
     Col.near(_gp.x, _gp.z, 3, o => { if (o.box) { if (o.high || o.kind === 'floor' || o.kind === 'roof') return; if (Math.hypot(_gp.x - clamp(_gp.x, o.x0, o.x1), _gp.z - clamp(_gp.z, o.z0, o.z1)) < B.r + 0.1) ok = false; return; } if (Math.hypot(o.x - _gp.x, o.z - _gp.z) < o.r + B.r + 0.15) ok = false; });
     for (const s of Structs.map.values()) if (!s.piece && Math.hypot(s.x - _gp.x, s.z - _gp.z) < s.r + B.r + 0.1) ok = false;
@@ -7008,7 +7103,7 @@ const Build = {
       Col.near(_gp.x, _gp.z, 3, o => { if (o.box && !(o.high || o.kind === 'floor' || o.kind === 'roof') && Math.hypot(_gp.x - clamp(_gp.x, o.x0, o.x1), _gp.z - clamp(_gp.z, o.z0, o.z1)) < B.r + 0.05) ok = false; if (o.tree && Math.hypot(o.x - _gp.x, o.z - _gp.z) < o.r + B.r + 0.1) ok = false; });
       if (tbl) { this.pos.y = tbl.y + SH.BUILDS[tbl.type].h; this.ghost.position.y = this.pos.y; } else if (nb === null) ok = false; if (ok && UI.have(B.item) < 1) { ok = false; this.noItem = 1; } else this.noItem = 0; }
     const cw = Towers.blocks(this.type, _gp.x, _gp.z); if (cw) ok = false;
-    this.valid = ok; this.why = ok ? '' : cw ? 'Can\'t build here: ' + cw + '.' : this.noItem && B.item ? `You have no ${B.name.toLowerCase()} to set down.` : nb === null ? 'The ground there is too steep or too wet.' : ''; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a);
+    this.valid = ok; this.why = ok ? '' : cw ? 'Can\'t build here: ' + cw + '.' : this.noItem && B.item ? `You have no ${B.name.toLowerCase()} to set down.` : hearth && ft === null ? 'Place the whole fireplace on a house floor.' : nb === null ? 'The ground there is too steep or too wet.' : hearth ? 'Something is in the way.' : ''; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a);
   },
   updatePal(c, B) {
     if (Input.wheel) { this.rot += Input.wheel * 0.09; Input.wheel = 0; }
@@ -7078,6 +7173,7 @@ const Build = {
     const keep = D.lvl === 0 ? [G0.helm, G0.wheel, [SH.hullHalfOf(sp, G0.sideZ) - 0.8, G0.sideZ], [-(SH.hullHalfOf(sp, G0.sideZ) - 0.8), G0.sideZ]] : [];
     if (!SH.BOATS[sp].deck) why = 'There is no room to build in a boat this small.';
     else if (o && o !== Net.name && !Towers.side(o)) why = `This is ${o}'s ship: only its builder's crew can build aboard.`;
+    else if (this.type === 'fireplace') why = 'Place a fireplace on a house floor.';
     else if (B.piece || B.boat || B.prefab || B.shape || B.tool || this.type === 'town_banner' || this.type === 'claim_tower' || SH.PENS[this.type]) why = 'That needs solid ground. Aboard you can build furniture, storage, lights, work stations and a guildstone.';
     else if (!SH.boatDeckFree(sp, D.lvl, lx, lz, B.r + 0.15, Structs.shipExtras(D.id))) why = 'Something is in the way, or it is too close to the rail.';
     else if (keep.some(k => Math.hypot(lx - k[0], lz - k[1]) < B.r + 0.75)) why = 'Keep the wheel, the hatch and the ladders clear.';
@@ -7097,9 +7193,23 @@ const Build = {
    hang a little over the walls. Each square owns the part of the surface above it and is redrawn when a neighbour comes or goes.
    A Flat Roof (deck) is left as it is and counts as open air to the roofs beside it. */
 const RoofShape = {
-  K: 4, OV: 0.3, SLOPE: 0.74, dirtyAt: [], grp: new Map(),
+  K: 4, OV: 0.3, SLOPE: 0.74, dirtyAt: [], grp: new Map(), revision: 0,
   pitched(s) { const B = s && SH.BUILDS[s.type]; return !!(B && s.built && B.shape === 'roof' && !B.deck && s.obj); },
-  touch(s) { this.dirtyAt.push([s.x, s.z]); },
+  touch(s) { this.revision++; this._at = null; this.dirtyAt.push([s.x, s.z]); },
+  // Roof pieces are independent structures. A custom floor can get a roof
+  // after its fireplace, and adding a neighbouring piece can raise the ridge.
+  flue(s) {
+    for (const r of Structs.map.values()) {
+      if (!r.built || (!r.house && SH.BUILDS[r.type]?.shape !== 'roof') || Math.abs(r.y + .22 - s.y) > .6) continue;
+      const dx = s.x - r.x, dz = s.z - r.z, c = Math.cos(r.rot), a = Math.sin(r.rot);
+      const x = dx * c - dz * a, z = dx * a + dz * c, half = SH.GRID / 2;
+      if (Math.abs(x) > half * (r.house?.hw || 1) + .002 || Math.abs(z) > half * (r.house?.hd || 1) + .002) continue;
+      const top = r.house ? prefabFlueTop(r.house.style, r.house.rmat)
+        : SH.BUILDS[r.type].deck ? SH.WALL_H + 1.1 : this.field(r).hgt(x, z) + 1.1;
+      return { top: r.y + top - s.y, fade: r.obj.userData.mats?.[0] };
+    }
+    return { top: 2.06 }; // a short capped flue until the roof is laid
+  },
   update() {
     if (!this.dirtyAt.length) return; const D = this.dirtyAt; this.dirtyAt = []; const all = []; for (const s of Structs.map.values()) if (this.pitched(s)) all.push(s);
     // KeepJoinery owns the single pitched surface. Invalidate nearby pieces
@@ -8078,6 +8188,7 @@ function makeIcon(id) {
   let dir = new V3(0.35, 0.45, 1);
   if (id.startsWith('neck_')) { model.rotation.x = 1.25; dir.set(0.1, 0.1, 1); }
   else if (id.startsWith('ring_')) { model.rotation.set(0.25, -0.6, 0); dir.set(0, 0.25, 1); }
+  else if (d.waterCap) { model.rotation.set(Math.PI / 2, 1.12, 0, 'YXZ'); dir.set(-.1, .38, 1); }
   else if (hand) {   // held things: look square at their two longest sides, and lay long ones corner to corner
     const s0 = bounds().getSize(new V3()), mn = Math.min(s0.x, s0.y, s0.z);
     if (mn === s0.x && s0.x < s0.z * 0.8) model.rotation.y = Math.PI / 2; else if (mn === s0.y && s0.y < s0.z * 0.8) model.rotation.x = Math.PI / 2;
@@ -8177,7 +8288,6 @@ const UI = {
     $('fireOut').onclick = () => { const s0 = this.fireId && Structs.map.get(this.fireId); if (s0) send({ t: 'fire', id: this.fireId, op: Structs.fuelNow(s0) > 0 ? 'out' : 'light' }); };
     $('recipes').addEventListener('click', e => { { const mp = e.target.closest('span[data-metal]'); if (mp) { this.craftMetal = mp.dataset.metal; this.renderCraft(); return; } } const b = e.target.closest('button[data-r]'); if (b) send({ t: 'craft', id: b.dataset.r, n: +(b.dataset.n || (e.shiftKey ? 5 : 1)) }); const p = e.target.closest('button[data-b]'); if (p) Build.start(p.dataset.b); if (e.target.closest('button[data-rm]')) Build.startRemove(); });
     $('craftTabs').addEventListener('click', e => { const t = e.target.closest('[data-ct]'); if (t) { this.craftTab = t.dataset.ct; this.renderCraft(); } });
-    $('craftOnly').addEventListener('change', e => { this.craftOnly = e.target.checked; this.renderCraft(); });
     $('fireClose').onclick = () => this.closeFire();
     $('fuelBtn').onclick = () => { if (this.fireId) send({ t: 'fire', id: this.fireId, op: 'fuel' }); };
     $('fslots').addEventListener('click', e => { const s = e.target.closest('.fslot[data-i]'); if (s && this.fireId) send({ t: 'fire', id: this.fireId, op: 'take', slot: +s.dataset.i }); });
@@ -8243,6 +8353,7 @@ const UI = {
     $('hotbar').classList.remove('hidden'); Hotbar.render(true); feed(`Connected to ${Net.serverName}`, 'good');
   },
   disconnected(msg) {
+    WateringCan.cancel(); WateringCan.bursts.length = 0; WateringCan.next = 0;
     document.documentElement.classList.remove('joining');
     if (!$('connect').classList.contains('hidden')) { this.status(msg, true); return; }
     $('discMsg').textContent = msg; $('disc').classList.remove('hidden');
@@ -8287,6 +8398,7 @@ const UI = {
   toggleCraft(on) { this.toggleInv(on === undefined ? !G.invOpen : on); },
   /* F: open a fire, a loot list, or do the nearest thing */
   interactKey() {
+    if (bushUseHint(me(), Net.you)) return queueAction('use', 1);
     { const c = me(), F = c && Forts.standardNear(c.pos.x, c.pos.z, 2.4); if (F) return Forts.panel(F.id); }
     if (this.storeId) return this.closeStore();
     if (Lane.side) { if (Lane.portAt(me())) { send({ t: 'lane', op: 'recall', via: 1 }); return; } }
@@ -8370,7 +8482,7 @@ const UI = {
   /* your 24 slots as a small grid under a container; put(id) says whether a slot can go in */
   invGrid(put) {
     const y = Net.you; if (!y) return { h: '', free: '' }; const nm = id => (ITEMS[id] || { name: id }).name; let h = '', used = 0;
-    for (let i = 0; i < y.inv.length; i++) { const q = y.inv[i]; if (!q) { h += '<div class="pc"></div>'; continue; } used++; const ok = put && put(q.id), whole = !!(q.en || (q.inv && q.inv.length));
+    for (let i = 0; i < y.inv.length; i++) { const q = y.inv[i]; if (!q) { h += '<div class="pc"></div>'; continue; } used++; const ok = put && put(q.id), whole = !!(q.en || q.water > 0 || (q.inv && q.inv.length));
       if(q.id==='card_stack'){
         const n=looseCardCount(q);
         h+=`<div class="pc ${put?(ok?'put':'no'):''}" ${ok?'data-card-view':''} title="${n} loose cards${ok?' · Click to choose a card':''}"><img src="${icon(q.id)}" alt="Loose Cards"><i>${n}</i></div>`;
@@ -8405,12 +8517,12 @@ const UI = {
   tickFire(dt) { if (!this.fireId) return; const s = Structs.map.get(this.fireId), c = me(); if (!s || !c || Math.hypot(s.x - c.pos.x, s.z - c.pos.z) > 3.6) return this.closeFire(); this.fireT -= dt; if (this.fireT <= 0) { this.fireT = 0.25; this.renderFire(); } },
   renderFire() {
     const s = Structs.map.get(this.fireId); if (!s) return; const F = SH.FIRES[s.type]; if (!F) return; const y = Net.you; const fuel = Structs.fuelNow(s); const lit = fuel > 0; const el = lit ? performance.now() / 1000 - s.at : 0;
-    const camp = s.type === 'campfire', what = F.name.toLowerCase(), rack = !!F.needFire;
+    const camp = SH.isCookingFire(s.type), what = F.name.toLowerCase(), rack = !!F.needFire;
     $('fireTitle').textContent = F.name.toUpperCase(); $('fireSlotsHdr').textContent = (camp ? 'Cooking' : F.verb === 'Smelt' ? 'Smelting' : 'Firing') + ' (click a finished slot to take it)';
-    $('fireState').innerHTML = rack ? (s.fuel > 0 ? '<b style="color:#ffb060">Smoking</b> — a lit campfire is close enough' : '<b style="color:#9a927f">Cold</b> — needs a lit campfire within 2.5 m') : lit ? `<b style="color:#ffb060">Burning</b> — ${Math.ceil(fuel)}s of fuel left` : s.bank > 0 ? `<b style="color:#9a927f">Out</b> — ${Math.ceil(s.bank)}s of unburnt fuel kept. Light it again, or add more` : `<b style="color:#9a927f">Out</b> — add branches or a log to light the ${what}`; $('fireOut').textContent = lit ? 'Put out' : 'Light it again'; $('fireOut').disabled = !lit && !(s.bank > 0);
+    $('fireState').innerHTML = rack ? (s.fuel > 0 ? '<b style="color:#ffb060">Smoking</b> — a cooking fire is close enough' : '<b style="color:#9a927f">Cold</b> — needs a lit campfire or fireplace within 2.6 m') : lit ? `<b style="color:#ffb060">Burning</b> — ${Math.ceil(fuel)}s of fuel left` : s.bank > 0 ? `<b style="color:#9a927f">Out</b> — ${Math.ceil(s.bank)}s of unburnt fuel kept. Light it again, or add more` : `<b style="color:#9a927f">Out</b> — add branches or a log to light the ${what}`; $('fireOut').textContent = lit ? 'Put out' : 'Light it again'; $('fireOut').disabled = !lit && !(s.bank > 0);
     $('fuelBtn').style.display = $('fuelHint').style.display = $('fuelbar').style.display = $('fireOut').style.display = rack ? 'none' : '';
     $('fuelfill').style.width = clamp(fuel / 300 * 100, 0, 100) + '%';
-    const cv = y && y.carry, nb = this.have('branch'); $('fuelBtn').disabled = !cv && !nb; $('fuelHint').textContent = cv ? `Log: +${SH.FUEL.log}s` : nb ? `${Math.min(5, nb)} branches: +${SH.FUEL.branch * Math.min(5, nb)}s` : 'Bring branches or carry a log';
+    const cv = y?.carry?.type === 'log', nb = this.have('branch'); $('fuelBtn').disabled = !cv && !nb; $('fuelHint').textContent = cv ? `Log: +${SH.FUEL.log}s` : nb ? `${Math.min(5, nb)} branches: +${SH.FUEL.branch * Math.min(5, nb)}s` : 'Bring branches or carry a log';
     let sl = ''; for (let i = 0; i < F.slots; i++) {
       const it = s.slots[i]; if (!it) { sl += '<div class="fslot">empty</div>'; continue; }
       const mk = SH.fireMake(s.type, it.id); if (!mk) continue; const n = it.n || 1; const t = it.t + (lit ? el : 0); const out = it.out || (t >= mk.t ? mk.out : null); const burnt = out === 'charcoal' || (mk.burn && t >= mk.t + SH.BURN_AFTER);
@@ -8428,13 +8540,14 @@ const UI = {
   },
   hasKnife() { const y = Net.you; return !!y && (SH.isKnife(y.equip.main) || y.inv.some(s => s && SH.isKnife(s.id))); },
   have(k) { const y = Net.you; if (!y) return 0; if (k === 'log') return y.carry && y.carry.type === k ? y.carry.n : 0; const L = SH.CATS[k]; let n = 0; for (const s of y.inv) if (s && (s.id === k || (L && L.includes(s.id)))) n += s.n; return n; },
-  craftTab: 'tools', craftOnly: false, craftMetal: '',
-  recipeMetal(r) { for (const m in SH.METALS) if (r.needs[SH.METALS[m].bar]) return m; return ''; },
+  craftTab: 'tools', craftMetal: '', _craftT: 0,
+  recipeMetal(r) { for (const m in SH.WATER_METALS) if (r.needs[SH.WATER_METALS[m].bar]) return m; return ''; },
   /* where a recipe sits in the crafting menu: [tab, heading under that tab] */
   craftPlace(r) {
     const id = r.id, it = SH.ITEMS[id] || {}, W = SH.WEAPONS[id];
     if (/^portal_key_/.test(id)) return ['keys', 'Portal keys'];
     if (it.kind === 'ammo' || /^(arrow|bolt)_/.test(id) || id === 'iron_ball' || id === 'silver_shot') return ['ammo', /^arrow/.test(id) ? 'Arrows' : /^bolt/.test(id) ? 'Bolts' : 'Shot and powder'];
+    if (id === 'shovel' || it.waterCap) return [r.station === 'anvil' ? 'smithing' : 'tools', 'Tools'];
     if (r.station === 'anvil') return ['smithing', it.slot === 'off' ? 'Shields' : it.kind === 'wear' ? 'Armour' : W && /_pick$|_axe$/.test(id) && !/battleaxe|execaxe/.test(id) ? 'Tools' : W ? 'Weapons' : 'Bars, parts and pots'];
     if (it.kind === 'wear' && it.slot !== 'off') return ['clothing', SH.PACKS[id] ? 'Packs' : it.slot === 'back' ? 'Capes and cloaks' : 'Clothes and armour'];
     if (it.kind === 'tool' || id === 'torch' || id === 'bucket') return ['tools', !W || W.chop >= 1 || W.mine || ['hoe', 'fishing_rod', 'stone_knife', 'flint_knife', 'torch', 'bucket'].includes(id) ? 'Tools' : 'Weapons'];
@@ -8442,33 +8555,106 @@ const UI = {
   },
   craftCat(r) { return this.craftPlace(r)[0]; },
   CRAFT_GROUPS: { tools: ['Tools', 'Weapons'], ammo: ['Arrows', 'Bolts', 'Shot and powder'], clothing: ['Packs', 'Clothes and armour', 'Capes and cloaks'], supplies: ['Materials', 'Food', 'Medicine'], smithing: ['Bars, parts and pots', 'Tools', 'Weapons', 'Shields', 'Armour'], keys: ['Portal keys'] },
-  renderCraft() {
-    const c = me(); const atTable = !!(c && Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === 'crafting_table')), atFire = !!(c && Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.type === 'campfire' && Structs.lit(s))), atAnvil = !!(c && Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === 'anvil'));
-    const atSt = st => { if (st === 'table') return atTable; if (st === 'anvil') return atAnvil; if (st === 'fire') return atFire; const T = SH.STATIONS[st]; return !!(T && c && Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === T.build)); };
-    const stName = st => st === 'fire' ? 'lit campfire' : SH.STATIONS[st] ? SH.STATIONS[st].name.toLowerCase() : st;
+  // A station can still do instant recipes when its work queue is full.
+  // Match the server's closest station, including its interaction radius.
+  craftStations() {
+    const c = me(), stations = {};
+    if (!c || !c.alive) return stations;
+    const guild = Net.chars.get(Net.myId)?.look?.guild;
+    for (const [key, def] of Object.entries(SH.STATIONS)) {
+      const s = Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && (key === 'fire' ? SH.isCookingFire(s.type) && Structs.lit(s) : s.type === def.build));
+      if (!s) continue;
+      const allowed = !s.perm || s.perm === 'all' || !s.owner || s.owner === 'Town' || s.owner === Net.name || Social.inParty(s.owner) || (guild && s.og === guild);
+      stations[key] = allowed ? Math.max(0, 6 - (s.orders?.length || 0)) : 0;
+    }
+    return stations;
+  },
+  tickCraft(dt) {
+    // Inventory updates already call refresh. Walking away, fuel exhaustion
+    // and other players filling a queue can change the list independently.
+    if (!this.craftOpen || (this._craftT -= dt) > 0) return;
+    this._craftT = .2;
+    const stations = this.craftStations();
+    if (this._craftAt !== JSON.stringify(stations)) this.renderCraft(stations);
+  },
+  renderCraft(stations = this.craftStations()) {
+    this._craftAt = JSON.stringify(stations);
+    const y = Net.you;
+    if (!y) return;
+    // Count only plain ingredients, as invCount does. A filled bag or
+    // enchanted item may be equipped or carried but can't be consumed.
+    const stock = Object.create(null), spare = Object.create(null);
+    const quiverAt = y.equip.quiver ? y.inv.length - SH.QUIVER_SLOTS : Infinity;
+    let free = 0, quiver = 0;
+    for (const [i, item] of y.inv.entries()) {
+      if (!item) { if (i < quiverAt) free++; else quiver++; continue; }
+      const { id, n } = item;
+      spare[id] = (spare[id] || 0) + Math.max(0, SH.stackOf(id) - n);
+      if (!item.en && !item.inv?.length && !item.water) stock[id] = (stock[id] || 0) + n;
+    }
+    const have = k => k === 'log' ? this.have(k) : SH.CATS[k] ? SH.CATS[k].reduce((n, id) => n + (stock[id] || 0), 0) : stock[k] || 0;
+    const can = r => {
+      if (r.station && !(r.station in stations)) return false;
+      if (r.tool === 'knife' && !this.hasKnife()) return false;
+      for (const k in r.needs) if (have(k) < r.needs[k]) return false;
+      if (SH.workOf(r)) return stations[r.station] > 0;
+      // craft1 reserves room before taking materials. Single items can
+      // also go straight into an empty hand. Orders stay at the bench.
+      if (!r.outs && !r.out && !y.equip.main) return true;
+      let bag = free, arrows = quiver;
+      for (const [id, n] of r.outs || [[r.id, r.out || 1]]) {
+        const slots = Math.max(0, Math.ceil((n - (spare[id] || 0)) / SH.stackOf(id)));
+        const overflow = Math.max(0, slots - bag);
+        if (overflow && (!SH.quiverOk(id) || overflow > arrows)) return false;
+        bag -= slots - overflow;
+        arrows -= overflow;
+      }
+      return true;
+    };
     const nm = (k, n) => SH.ITEMS[k] && !['branch', 'log', 'stone', 'fiber', 'plank'].includes(k) ? SH.ITEMS[k].name.toLowerCase() : k + (n > 1 ? (k === 'branch' ? 'es' : 's') : '');
-    const can = (r, needs, build) => Object.entries(needs).every(([k, n]) => build || this.have(k) >= n) && (build || ((!r.station || atSt(r.station)) && (r.tool !== 'knife' || this.hasKnife())));
     const row = (r, needs, build) => {
-      const ok = can(r, needs, build);
-      let need = Object.entries(needs).map(([k, n]) => { const h = this.have(k); return `<span class="${h >= n ? 'ok' : 'no'}">${n} ${nm(k, n)}${build ? '' : ` (${h})`}</span>`; }).join(' · ');
+      let need = Object.entries(needs).map(([k, n]) => { const h = build ? this.have(k) : have(k); return `<span class="${h >= n ? 'ok' : 'no'}">${n} ${nm(k, n)}${build ? '' : ` (${h})`}</span>`; }).join(' · ');
       if (build && SH.BUILDS[r.id] && SH.BUILDS[r.id].tool === 'hoe') need = `<span class="${this.have('hoe') || (Net.you && Net.you.equip.main === 'hoe') ? 'ok' : 'no'}">needs a hoe</span>`;
-      if (r.tool === 'knife') need += ` · <span class="${this.hasKnife() ? 'ok' : 'no'}">knife</span>`;
-      if (r.station) need += ` · <span class="st ${atSt(r.station) ? '' : 'no'}">at ${r.station === 'anvil' ? 'an' : 'a'} ${stName(r.station)}</span>`;
+      if (r.tool === 'knife') need += ' · <span class="ok">knife</span>';
+      if (r.station) need += ` · <span class="st">at ${SH.STATIONS[r.station].name.toLowerCase()}</span>`;
       const wk = build ? 0 : SH.workOf(r); if (wk) need += ` · <span class="st">${wk} s of work</span>`;
       const ic = build ? '' : icon(r.icon || r.id);
-      return `<div class="rec" title="${(r.desc || '').replace(/"/g, '&quot;')}"><img src="${ic}" alt="" ${build ? 'style="visibility:hidden;width:0"' : ''}><div class="info"><div class="nm">${r.name}</div><div class="need">${need}</div></div>${(() => { const b1 = `<button ${build ? `data-b="${r.id}"` : `data-r="${r.id}"`} ${ok ? '' : 'disabled'} ${wk ? 'title="Puts the job on the station; then stand at it and press F to work it (or let a crafter settler do it)"' : ''}>${build ? 'Place' : wk ? 'Order' : 'Craft'}</button>`; if (build || !ok) return b1; const mx = Math.min(50, ...Object.entries(needs).map(([k, n]) => Math.floor(this.have(k) / n))); if (mx < 2) return b1; const sm = 'style="font-size:10px;padding:1px 5px;margin-top:2px"'; return `<div style="display:flex;flex-direction:column;align-items:stretch">${b1}${mx > 5 ? `<button ${sm} data-r="${r.id}" data-n="5">×5</button>` : ''}<button ${sm} data-r="${r.id}" data-n="${mx}" title="Craft as many as you can">All ×${mx}</button></div>`; })()}</div>`;
+      const attr = build ? `data-b="${r.id}"` : `data-r="${r.id}"`;
+      const title = wk ? 'title="Press F at the station to work on this order, or let a crafter settler do it."' : '';
+      let buttons = `<button ${attr} ${title}>${build ? 'Place' : wk ? 'Order' : 'Craft'}</button>`;
+      if (!build) {
+        const mx = Math.min(wk ? stations[r.station] : 50, ...Object.entries(needs).map(([k, n]) => Math.floor(have(k) / n)));
+        if (mx > 1) {
+          const sm = 'style="font-size:10px;padding:1px 5px;margin-top:2px"';
+          buttons = `<div style="display:flex;flex-direction:column;align-items:stretch">${buttons}${mx > 5 ? `<button ${sm} data-r="${r.id}" data-n="5">x5</button>` : ''}<button ${sm} data-r="${r.id}" data-n="${mx}" title="Craft as many as you can">All x${mx}</button></div>`;
+        }
+      }
+      return `<div class="rec" title="${(r.desc || '').replace(/"/g, '&quot;')}"><img src="${ic}" alt="" ${build ? 'style="visibility:hidden;width:0"' : ''}><div class="info"><div class="nm">${r.name}</div><div class="need">${need}</div></div>${buttons}</div>`;
     };
     const tabs = { tools: [], ammo: [], clothing: [], supplies: [], smithing: [], build: [], keys: [] };
-    for (const r of SH.RECIPES) tabs[this.craftCat(r)].push(r);
+    if (!y.dead && me()?.alive) for (const r of SH.RECIPES) if (can(r)) tabs[this.craftCat(r)].push(r);
     const groups = { house: [], camp: [], light: [], boats: [], pens: [], settle: [], furn: [], farm: [], craft: [], log: [], brick: [] }; for (const [id, b] of Object.entries(SH.BUILDS)) if (!b.hidden) groups[b.prefab ? 'house' : b.boat || b.piece === 'dock' ? 'boats' : SH.LIGHTS[id] && !b.furn ? 'light' : b.piece === 'pen' ? 'pens' : b.furn && id !== 'chest' ? 'furn' : id === 'town_banner' || id === 'guildstone' || id === 'stockpile' || id === 'bed' ? 'settle' : b.piece === 'plot' ? 'farm' : b.piece ? (b.mat ? 'brick' : 'log') : (SH.FIRES[id] && id !== 'campfire') || id === 'anvil' || id === 'sawmill' ? 'craft' : 'camp'].push({ id, name: b.name, needs: b.needs, desc: b.desc });
-    const counts = {}; for (const k of Object.keys(tabs)) counts[k] = k === 'build' ? 0 : tabs[k].filter(r => can(r, r.needs)).length;
     const label = { tools: 'Tools', ammo: 'Ammo', clothing: 'Clothing', supplies: 'Supplies', smithing: 'Smithing', build: 'Build', keys: 'Keys' };   // portal keys last, on a tab of their own
-    $('craftTabs').innerHTML = Object.keys(label).map(k => `<span data-ct="${k}" class="${k === this.craftTab ? 'on' : ''}">${label[k]}${counts[k] ? `<b>${counts[k]}</b>` : ''}</span>`).join('');
-    $('craftOnly').parentElement.style.visibility = this.craftTab === 'build' ? 'hidden' : ''; $('craftWhere').textContent = this.craftTab === 'build' ? 'Place a site, bring materials, press F' : (L => L.length ? 'At ' + L.join(', ') : 'Crafting by hand')([atTable && 'a crafting table', atFire && 'a campfire', atAnvil && 'an anvil'].filter(Boolean));
+    $('craftTabs').innerHTML = Object.keys(label).map(k => `<span data-ct="${k}" class="${k === this.craftTab ? 'on' : ''}">${label[k]}${tabs[k].length ? `<b>${tabs[k].length}</b>` : ''}</span>`).join('');
+    const where = Object.keys(stations).map(key => SH.STATIONS[key].name.toLowerCase());
+    $('craftWhere').textContent = this.craftTab === 'build' ? 'Place a site, bring materials, press F' : where.length ? 'Nearby · ' + where.join(', ') : 'Crafting by hand';
     const keepScroll = this._lastTab === this.craftTab ? $('recipes').scrollTop : 0; this._lastTab = this.craftTab;
     let html;
     if (this.craftTab === 'build') html = `<div class="rec"><div class="info"><div class="nm">Remove tool</div><div class="need">Take down your own pieces: half the materials back, everything from unfinished sites</div></div><button data-rm="1">Remove</button></div>` + [['camp', 'Camp'], ['craft', 'Kilns, furnace, anvil and sawmill'], ['house', 'Ready-made houses (one site, the whole house)'], ['log', 'Log building (snaps to a grid)'], ['brick', 'Brick building (snaps to a grid)'], ['furn', 'Furniture (a bedroom needs one per bed)'], ['settle', 'Settlement (bedrooms attract settlers)'], ['light', 'Torches, braziers and lamps'], ['farm', 'Farming (needs a hoe)'], ['pens', 'Animal pens'], ['boats', 'Boats and docks']].map(([k, t]) => `<div class="rgroup">${t}</div>` + groups[k].map(r => row(r, r.needs, true)).join('')).join('');
-    else { let L = tabs[this.craftTab]; L = [...L].sort((a, b) => can(b, b.needs) - can(a, a.needs)); if (this.craftOnly) L = L.filter(r => can(r, r.needs)); let pick = ''; if (this.craftTab === 'smithing') { const ms = Object.keys(SH.METALS).filter(m => L.some(r => this.recipeMetal(r) === m)); if (this.craftMetal && !ms.includes(this.craftMetal)) this.craftMetal = ''; pick = `<div class="metalPick">${[['', 'All'], ...ms.map(m => [m, SH.METALS[m].name])].map(([m, n]) => `<span data-metal="${m}" class="${this.craftMetal === m ? 'on' : ''}"${m ? ` style="border-bottom-color:#${SH.METALS[m].col.toString(16).padStart(6, '0')}"` : ''}>${n}</span>`).join('')}</div>`; if (this.craftMetal) L = L.filter(r => this.recipeMetal(r) === this.craftMetal); } html = pick + ((this.CRAFT_GROUPS[this.craftTab] || ['']).map(g => { const M = L.filter(r => this.craftPlace(r)[1] === g); if (this.craftTab === 'ammo') M.sort((a, b) => /_fire$/.test(a.id) - /_fire$/.test(b.id)); return M.length ? `<div class="rgroup">${g}</div>` + M.map(r => row(r, r.needs, false)).join('') : ''; }).join('') || '<div class="craftEmpty">Nothing you can make right now. Untick "Can make now" to see everything.</div>'); }
+    else {
+      let list = tabs[this.craftTab], pick = '';
+      if (this.craftTab === 'smithing') {
+        const metals = Object.keys(SH.WATER_METALS).filter(m => list.some(r => this.recipeMetal(r) === m));
+        if (!metals.includes(this.craftMetal)) this.craftMetal = '';
+        if (metals.length) pick = `<div class="metalPick">${[['', 'All'], ...metals.map(m => [m, SH.WATER_METALS[m].name])].map(([m, n]) => `<span data-metal="${m}" class="${this.craftMetal === m ? 'on' : ''}"${m ? ` style="border-bottom-color:#${SH.WATER_METALS[m].col.toString(16).padStart(6, '0')}"` : ''}>${n}</span>`).join('')}</div>`;
+        if (this.craftMetal) list = list.filter(r => this.recipeMetal(r) === this.craftMetal);
+      }
+      html = pick + (this.CRAFT_GROUPS[this.craftTab].map(g => {
+        const recipes = list.filter(r => this.craftPlace(r)[1] === g);
+        if (this.craftTab === 'ammo') recipes.sort((a, b) => /_fire$/.test(a.id) - /_fire$/.test(b.id));
+        return recipes.length ? `<div class="rgroup">${g}</div>` + recipes.map(r => row(r, r.needs, false)).join('') : '';
+      }).join('') || '<div class="craftEmpty">No recipes ready in this tab. Check your supplies, bag space and nearby stations.</div>');
+    }
     $('recipes').innerHTML = html; $('recipes').scrollTop = keepScroll;
   },
   handleDrop(dr, el) {
@@ -8494,7 +8680,8 @@ const UI = {
     const d = ITEMS[id] || { name: id }; let s = [];
     const en = inst && inst.en;
     if (d.wtype === 'melee') s = [`Damage <b>${d.dmg}</b>`, `Speed <b>${d.speed}</b>`, `Reach <b>${d.reach}m</b>`, `Type <b>${d.kind}</b>`, d.twoH ? '<b>Two-handed</b>' : 'One-handed'];
-    if (d.food) s.push(`Restores <b>${d.food}</b> health`, 'Double-click to eat'); if (SH.ITEMS[id] && SH.ITEMS[id].cook) s.push('Cook on a campfire'); if (d.ring) s.push(`<b>${SH.describeRing(d.ring)}</b>`, 'Wear it in the ring slot'); if (SH.ITEMS[id] && SH.ITEMS[id].buff) s.push(`Buff: <b>${SH.describeBuff(SH.ITEMS[id].buff)}</b>`);
+    if (SH.ITEMS[id]?.waterCap) s = [`Water <b>${inst?.water || 0} / ${SH.ITEMS[id].waterCap}</b>`, 'One measure per dry plot'];
+    if (d.food) s.push(`Restores <b>${d.food}</b> health`, 'Double-click to eat'); if (SH.ITEMS[id] && SH.ITEMS[id].cook) s.push('Cook on a campfire or fireplace'); if (d.ring) s.push(`<b>${SH.describeRing(d.ring)}</b>`, 'Wear it in the ring slot'); if (SH.ITEMS[id] && SH.ITEMS[id].buff) s.push(`Buff: <b>${SH.describeBuff(SH.ITEMS[id].buff)}</b>`);
     if (d.armor) for (const k in d.armor) s.push(`${k[0].toUpperCase() + k.slice(1)} armor <b>+${Math.round(d.armor[k] * 100)}%</b>`);
     if (en) s.unshift(`<b style="color:${SH.ENCH_COL[en.t]}">${SH.ENCH_RARITY[en.t]} · ${en.desc}</b>`);
     if (inst && inst.inv && inst.inv.length) s.push(`Holds <b>${inst.inv.reduce((a, q) => a + (q.n || 1), 0)}</b> things: ` + inst.inv.slice(0, 6).map(q => (q.n > 1 ? q.n + ' ' : '') + ((ITEMS[q.id] || {}).name || q.id)).join(', ') + (inst.inv.length > 6 ? ' and more' : ''));
@@ -8531,6 +8718,11 @@ const UI = {
     $('wname').textContent = d ? d.name : 'Bare hands';
     $('whint').textContent = !d ? 'Punch, kick, carry. Craft in your inventory (I).' : y.equip.main === 'stone_axe' ? 'LMB chop trees, branches and logs' : y.equip.main === 'stone_pick' ? 'LMB break boulders into stones' : y.equip.main === 'spyglass' ? 'Hold LMB to look far out towards your pointer' : d.wtype === 'bow' ? 'Hold LMB to draw, release to shoot' : d.wtype === 'xbow' ? 'LMB to fire · reloads automatically' : d.wtype === 'wand' ? (y.equip.main === 'staff' ? 'LMB arc of force · hold RMB ward bubble' : y.equip.main === 'crystal_ball' ? 'Hold LMB to channel a beam into a foe' : y.equip.main === 'wand' ? 'LMB quick bolt · spells: skill keys and F1-F10' : d.desc || 'LMB to cast') : d.rod ? 'Hold LMB to cast · click when the float goes under · hold to reel, let go when it runs' : 'LMB attack (hold to charge) · RMB block · Q feint';
     { const wd = y.equip.main && SH.WEAPONS[y.equip.main]; if (wd && (wd.ranged === 'bow' || wd.ranged === 'xbow' || wd.ranged === 'gun')) { const kind = wd.ranged; let n = 0; for (const q of y.inv) if (q && SH.AMMO[q.id] && SH.AMMO[q.id].for === kind) n += q.n; const sel = y.ammoSel && y.ammoSel[kind]; const sn = sel ? y.inv.reduce((a, q) => a + (q && q.id === sel ? q.n : 0), 0) : 0; $('whint').textContent += ` · ${kind === 'bow' ? 'arrows' : kind === 'gun' ? 'shot' : 'bolts'}: ${n}${n ? '' : ' (craft some!)'}${kind === 'gun' ? ` · powder: ${y.inv.reduce((a, q) => a + (q && q.id === 'powder_satchel' ? q.n : 0), 0)}` : ''}${sel && sn ? ` · shooting ${ITEMS[sel] ? ITEMS[sel].name : sel}s (B to switch)` : n ? ' · B picks ammo' : ''}${kind === 'bow' ? ' · hold to draw fully, holding drains stamina' : ''}`; } }
+    const cap = SH.ITEMS[y.equip.main]?.waterCap;
+    if (cap) {
+      $('wname').textContent += `   ${y.eqx?.main?.water || 0} / ${cap}`;
+      $('whint').textContent = 'Click beside water to fill. Tap a plot to water it or hold for a row or patch.';
+    }
     if (this.craftOpen) this.renderCraft();
     if (G.invOpen) refreshDoll();
   }
@@ -8633,7 +8825,6 @@ function interactPrompt(c, y) {
   { const F = Forts.standardNear(c.pos.x, c.pos.z, 2.4); if (F) { const d = Math.hypot(c.pos.x - F.standard.x, c.pos.z - F.standard.z), T = Forts.st[F.id] || {}; put(d - 1, `<kbd>F</kbd> Standard of ${F.name} · ${T.owner ? `held by ${T.owner} (level ${T.level})` : 'held by mercenaries'}`); } }
   const pl = Plants.nearest(c.pos.x, c.pos.z, 1.6); if (pl) put(Math.hypot(pl.x - c.pos.x, pl.z - c.pos.z), null);
   const site = Structs.nearest(c.pos.x, c.pos.z, 1.8, s => !s.built); if (site) put(Math.max(0, Math.hypot(site.x - c.pos.x, site.z - c.pos.z) - site.r) + 0.2, null);
-  const seed = y.inv.find(q => q && SH.ITEMS[q.id] && SH.ITEMS[q.id].seed), water = UI.have('bucket_water') > 0;
   for (const s of Structs.map.values()) {
     if (s.built && (s.type === 'waystone' || (s.type === 'guildstone' && s.ship === undefined))) { const dw = Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - s.r; if (dw < 1.5) { const known = Ways.known(s);
         if (s.type === 'waystone') put(dw - 1.2, known ? `<kbd>E</kbd> Travel from ${s.wname}` : `<kbd>E</kbd> Wake ${s.wname}`);
@@ -8659,13 +8850,6 @@ function interactPrompt(c, y) {
   for (const s of Structs.map.values()) {
     if (!s.built || !s.piece) continue; { const rr = 3 + (s.r > 2 ? s.r : 0); if (Math.abs(s.x - c.pos.x) > rr || Math.abs(s.z - c.pos.z) > rr) continue; }
     if (s.type === 'farm_plot') continue;
-    if (0) { const d = Math.hypot(c.pos.x - clamp(c.pos.x, s.x - 0.6, s.x + 0.6), c.pos.z - clamp(c.pos.z, s.z - 0.6, s.z + 0.6)) + Math.hypot(s.x - c.pos.x, s.z - c.pos.z) * 0.05; if (d >= 0.9) continue;
-      const CR = s.crop && SH.CROPS[s.crop], g = s.g || 0; let t;
-      if (CR && g >= 1) t = `<kbd>F</kbd> Harvest ${CR.name.toLowerCase()}`;
-      else if (water && !s.wet) t = `<kbd>F</kbd> Water the plots around you`;
-      else if (!CR) t = seed ? `<kbd>F</kbd> Plant ${ITEMS[seed.id].name.toLowerCase()}` : 'Farm plot: you need seeds (wild carrots, onions and fiber grass drop them)';
-      else t = `${CR.name}: ${Math.floor(g * 100)}% grown · ${s.wet ? 'wet soil' : 'dry soil (water it to grow faster)'}`;
-      put(d + 0.3, t); continue; }
     if (s.hp != null && s.mhp) { const b0 = SH.pieceBoxes(s.type, s.x, s.z, s.rot)[0]; if (b0) { const d = Math.hypot(c.pos.x - clamp(c.pos.x, b0.x0, b0.x1), c.pos.z - clamp(c.pos.z, b0.z0, b0.z1)); if (d < 2.2) put(d + 0.6, `${SH.BUILDS[s.type].name}: <b style="color:${s.hp < s.mhp * 0.35 ? '#ff8070' : '#f3d998'}">${s.hp} / ${s.mhp}</b> (it mends at dawn)`); } }
     for (const b of SH.pieceBoxes(s.type, s.x, s.z, s.rot, 0, 0, s)) { const d = Math.hypot(c.pos.x - clamp(c.pos.x, b.x0, b.x1), c.pos.z - clamp(c.pos.z, b.z0, b.z1)); if (b.door && d < 1.5 && s.owner && !s.town && s.owner !== Net.name && !((Net.you && Net.you.side) || []).includes(s.owner)) put(d - 0.1, `${s.owner}'s ${SH.BUILDS[s.type].shape === 'gate' || SH.BUILDS[s.type].pal ? 'gate' : 'door'} is barred${s.hp != null ? ` (${Math.ceil(s.hp / (s.mhp || SH.structHp(s.type)) * 100)}% left)` : ''} · break it down`); else if (b.door && d < 1.5) put(d - 0.1, `<kbd>F</kbd> ${s.open ? 'Close' : 'Open'} the ${SH.BUILDS[s.type].shape === 'gate' || SH.BUILDS[s.type].pal ? 'gate' : 'door'}`); if (s.type === 'bed' && d < 1.1) { const who = s.bh && s.bh !== Net.name ? s.bh : (!s.bh && s.owner && s.owner !== Net.name ? s.owner : ''); put(d, `<kbd>F</kbd> Sleep${who ? ` in ${who}'s bed` : ' (heals you, and you wake up here after dying)'}${(!s.owner || s.owner === Net.name) ? ' · <kbd>N</kbd> Assign bed' : ''}`); UI.bedNear = s.id; } }
   }
@@ -8689,7 +8873,15 @@ function interactPrompt(c, y) {
   for (const s of Structs.map.values()) { if (s.type !== 'dock' || !s.built || (s.lv || 1) >= 3 || !(s.owner === Net.name || Towers.side(s.owner)) || Net.localY < SH.DOCK.top - 0.3) continue; const L0 = SH.DOCK.lens[(s.lv || 1) - 1], ex = s.x + Math.sin(s.rot) * (L0 - SH.DOCK.len / 2 - 0.8), ez = s.z + Math.cos(s.rot) * (L0 - SH.DOCK.len / 2 - 0.8), d = Math.hypot(ex - c.pos.x, ez - c.pos.z); if (d < 1.6) { const need = SH.DOCK.up[s.lv || 1]; put(d + 0.4, `<kbd>F</kbd> ${(s.lv || 1) === 1 ? 'Lengthen the dock' : 'Make it a ship dock'} (${Object.entries(need).map(([k, n]) => n + ' ' + (SH.ITEMS[k] ? SH.ITEMS[k].name.toLowerCase() : k) + 's').join(', ')})`); } }
   return best;
 }
+function bushUseHint(c, y) {
+  if (!c || !y || c.state !== 'active' || c.sleeping || G.invOpen || Net.mountId || y.pull) return '';
+  if (y.carry?.type === 'berry_bush') return '<kbd>F</kbd> Replant berry bush in front of you';
+  if (!y.carry && y.equip.main === 'shovel' && Plants.nearest(c.pos.x, c.pos.z, 1.6, true)) return '<kbd>F</kbd> Dig up berry bush';
+  return '';
+}
 function gatherPrompt(c, y) {
+  const pl = Plants.nearest(c.pos.x, c.pos.z, 1.6);
+  if (pl?.loose) return y.carry ? 'Drop what you carry first (G)' : '<kbd>E</kbd> Pick up berry bush';
   const it = Items.nearest(c.pos.x, c.pos.z, 1.9); const pile = it ? UI.lootItems() : [];
   // a pile no longer forces the menu: E takes the closest thing, double-tap takes everything; only bags open the loot window
   UI.promptPile = pile.length > 1 && it && it.type !== 'bag';
@@ -8700,7 +8892,7 @@ function gatherPrompt(c, y) {
     return `<kbd>E</kbd> Pick up ${it.enn || (ITEMS[it.type] || { name: it.type }).name}` + (it.full ? ` (${it.full} thing${it.full > 1 ? 's' : ''} inside)` : '') + (UI.promptPile ? ' · double-tap <kbd>E</kbd> takes all' : '');
   }
   const cands = [];
-  const pl = Plants.nearest(c.pos.x, c.pos.z, 1.6); if (pl) cands.push({ d: Math.hypot(pl.x - c.pos.x, pl.z - c.pos.z), t: `<kbd>E</kbd> ${SH.PLANTS[pl.type].verb}` });
+  if (pl) cands.push({ d: Math.hypot(pl.x - c.pos.x, pl.z - c.pos.z), t: `<kbd>E</kbd> ${SH.PLANTS[pl.type].verb}` });
   const seed = y.inv.find(q => q && SH.ITEMS[q.id] && SH.ITEMS[q.id].seed), water = UI.have('bucket_water') > 0;
   for (const s of Structs.map.values()) {
     if (s.type !== 'farm_plot' || !s.built || Math.abs(s.x - c.pos.x) > 2 || Math.abs(s.z - c.pos.z) > 2) continue;
@@ -8751,13 +8943,19 @@ function updateHUD(dt, h) {
   { const T = (id, a, b) => { const e = $(id), s = Math.max(0, Math.round(a)) + ' / ' + Math.round(b); if (e && e.textContent !== s) e.textContent = s; }; T('hpnum', y.hp, y.maxHp); T('stanum', Net.sta, SH.STA.max); T('mananum', Net.mana == null ? SH.MANA.max : Net.mana, SH.MANA.max); }
   { const ab = $('actbar'); if (Net.band > 0) { ab.classList.remove('hidden'); $('actlbl').textContent = 'Bandaging…'; $('actfill').style.width = Net.band * 100 + '%'; } else if (Net.rHold > 0.12) { ab.classList.remove('hidden'); $('actlbl').textContent = Net.armed ? 'Sheathing weapons…' : 'Drawing weapons…'; $('actfill').style.width = Math.min(1, Net.rHold) * 100 + '%'; } else ab.classList.add('hidden'); }
   Hotbar.render();
+  if (WateringCan.charge && !Net.band && !(Net.rHold > 0.12)) {
+    const held = G.time - WateringCan.charge.at;
+    $('actbar').classList.remove('hidden');
+    $('actlbl').textContent = ['Single plot', 'Three in a row', '3 × 3 patch'][SH.FARM.waterTier(held)];
+    $('actfill').style.width = Math.min(1, held / SH.FARM.patchTime) * 100 + '%';
+  }
   const st = []; if (y.bleed) st.push('Bleeding'); if (y.st === 'kd') st.push('Knocked down'); if (y.st === 'down') st.push('Downed — bleeding out');
   if (y.fxs && y.fxs.length) { const el = performance.now() / 1000 - (Net.youAt || 0); for (const f of y.fxs) { const l = Math.max(0, f[1] - el); if (l > 0) st.push(`${f[0]} ${Math.floor(l / 60)}:${String(Math.floor(l % 60)).padStart(2, '0')}`); } }
   if (y.missing && y.missing.length) st.push('Missing: ' + y.missing.map(m => PIECE_NAME[m]).join(', '));
   $('status').textContent = st.join(' · ');
   const fb = $('flagbox'); if (y.flag > 0) { fb.style.display = 'block'; fb.textContent = `⚑ Flagged criminal — ${Math.floor(y.flag / 60)}:${String(y.flag % 60).padStart(2, '0')}`; } else fb.style.display = 'none';
   Grave.hud(y); Forts.hud(); Towers.hud();
-  $('carry').textContent = y.carry ? (y.carry.type === 'anchor' ? 'Carrying the anchor · G throws it over the side' : y.carry.n > 1 ? `Carrying ${y.carry.n} logs · G drops one` : 'Carrying a log · G to drop') : '';
+  $('carry').textContent = y.carry ? (y.carry.type === 'berry_bush' ? 'Carrying a berry bush · G to set down' : y.carry.type === 'anchor' ? 'Carrying the anchor · G throws it over the side' : y.carry.n > 1 ? `Carrying ${y.carry.n} logs · G drops one` : 'Carrying a log · G to drop') : '';
   $('clock').textContent = fmtTime(h) + ' · ' + Weather.label() + (c && c.pos.x <= SH.DUN.x ? ' · ' + SH.hexRefAt(c.pos.x, c.pos.z) : '');
   let pl = 0; for (const e of Net.chars.values()) if (e.look.kind === 'player' && e.c.alive) pl++;
   $('netinfo').textContent = `${Net.serverName} · ${pl} online${Net.admin ? ' · admin' : ''} · ${updateHUD.fps ? updateHUD.fps.v : 0} fps`;
@@ -8780,7 +8978,8 @@ function updateHUD(dt, h) {
     else if (!uT && anvil) uT = 'Anvil — smithing recipes unlocked (<kbd>I</kbd>)';
     else if (!uT && table) uT = 'Crafting table — table recipes unlocked (<kbd>I</kbd>)';
   }
-  txt = [gT, uT].filter(Boolean).join(' &nbsp;&nbsp;·&nbsp;&nbsp; ');
+  txt = [gT, bushUseHint(c, y) || uT].filter(Boolean).join(' &nbsp;&nbsp;·&nbsp;&nbsp; ');
+  if (WateringCan.hint) txt = WateringCan.hint + (txt && !WateringCan.charge ? '<br>' + txt : '');
   if (Build.type && Build.hint) txt = Build.hint;
   if (txt) { pr.style.display = 'block'; pr.innerHTML = Keys.relabel(txt); } else pr.style.display = 'none';
 }
@@ -8830,18 +9029,124 @@ addEventListener('keydown', e => {
     case 'ControlLeft': case 'ControlRight': { const t = performance.now(); if (t - (Net.ctrlT || 0) < 300) { tryRoll(); Net.ctrlT = 0; } else Net.ctrlT = t; break; }
     case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': case 'Digit5': case 'Digit6': case 'Digit7': case 'Digit8': case 'Digit9': case 'Digit0': { const n = +e.code.slice(5) || 10; if (Lane.side) { if (n <= 5) Abil.use(n - 1); else Hotbar.use(n - 6); } else if (n <= 8) Hotbar.use(n - 1); break; }   // in the lane: abilities on 1 to 5, the first five hotbar slots on 6 to 0
     case 'Minus': if (Lane.side) Hotbar.use(5); break; case 'Equal': if (Lane.side) Hotbar.use(6); break;
-    case 'KeyF': if (Build.type && Build.flipSide()) break; if (!G.invOpen && !e.repeat && !Social.menuFor && !UI.storeId && typeof Salvage !== 'undefined' && Salvage.use()) break; if (!G.invOpen && !e.repeat) { if (Social.menuFor) Social.closeMenu(); else if (UI.storeId) UI.closeStore(); else if (!Social.fDown()) UI.interactKey(); } break;
+    case 'KeyF': if (Build.type && Build.flipSide()) break; if (!G.invOpen && !e.repeat && !Social.menuFor && !UI.storeId && !bushUseHint(me(), Net.you) && typeof Salvage !== 'undefined' && Salvage.use()) break; if (!G.invOpen && !e.repeat) { if (Social.menuFor) Social.closeMenu(); else if (UI.storeId) UI.closeStore(); else if (!Social.fDown()) UI.interactKey(); } break;
     case 'KeyE': if (!G.invOpen && !e.repeat) UI.gatherKey(); break;
     case 'Space': e.preventDefault(); if (!G.invOpen) tryJump(); break;
     case 'KeyG': if (!G.invOpen) queueAction('drop', e.shiftKey ? 'all' : 1); break;
     case 'KeyQ': if (!G.invOpen) { queueAction('feint', 1); const c = me(); if (c && c.combat.st === 'windup') { c.combat.st = 'recover'; c.combat.t = 0; c.combat.dur = 0.16; Net.localAtk = 0; } } break;
   }
 });
+// A pour charges on mouse down. Release chooses the currently highlighted
+// tile and shape. Only the host can spend water or change the field.
+const WateringCan = {
+  charge: null, hint: '', nearby: [], refreshAt: 0, next: 0, bursts: [],
+  cancel() {
+    this.charge = null; this.hint = ''; this.refreshAt = 0; this.nearby.length = 0;
+    if (this.outlines) this.outlines.visible = false;
+  },
+  preview(plots, color) {
+    if (!this.outlines) {
+      const frame = new THREE.RingGeometry(0.73, 0.8, 4, 1, Math.PI / 4).rotateX(-Math.PI / 2);
+      const mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false });
+      const obj = this.outlines = new THREE.InstancedMesh(frame, mat, 9);
+      obj.frustumCulled = false; obj.name = 'Watering preview'; scene.add(obj);
+      this.matrix = new THREE.Matrix4();
+    }
+    const obj = this.outlines;
+    obj.visible = true; obj.count = plots.length; obj.material.color.setHex(color);
+    plots.forEach((p, i) => obj.setMatrixAt(i, this.matrix.makeTranslation(p.x, p.y + 0.09, p.z)));
+    obj.instanceMatrix.needsUpdate = true;
+  },
+  aim(c) {
+    const { x, z } = c.pos;
+    // Cache a small patch around the player. Refresh on either click edge
+    // so a recently rebuilt or watered plot is never used for the pour.
+    if (G.time >= this.refreshAt || Input.lPress || this.charge && !Input.lDown) {
+      this.nearby.length = 0; this.refreshAt = G.time + 0.15;
+      for (const p of Structs.map.values()) if (p.type === 'farm_plot' && p.built && Math.abs(p.x - x) < 7 && Math.abs(p.z - z) < 7) this.nearby.push(p);
+    }
+    ndc.set(Input.mx / innerWidth * 2 - 1, 1 - Input.my / innerHeight * 2);
+    raycaster.setFromCamera(ndc, camera);
+    const { origin, direction } = raycaster.ray;
+    if (direction.y >= -0.01) return;
+    let best, depth = Infinity;
+    for (const p of this.nearby) {
+      const t = (p.y + 0.06 - origin.y) / direction.y;
+      if (t < 0 || t > depth || Math.abs(origin.x + t * direction.x - p.x) > SH.FARM.cell / 2 ||
+          Math.abs(origin.z + t * direction.z - p.z) > SH.FARM.cell / 2) continue;
+      best = p; depth = t;
+    }
+    return best;
+  },
+  use(c, y) {
+    if (!c.alive || c.state !== 'active' || !c.hasRightHand() || c.sleeping || y.carry || Net.mountId || Net.deck || Net.swim ||
+        Net.climb || Net.roll || Net.band || c.airY > 0.08 || c.frozen > 0 || Input.rDown) return this.cancel();
+    const F = SH.FARM, { x, z } = c.pos, gear = y.equip.main, water = y.eqx?.main?.water || 0;
+    const plot = this.aim(c), canFill = F.canFill(x, z, c.yaw, SH.waterDepth);
+    if (this.charge && (this.charge.gear !== gear || this.charge.owner !== c || !water)) this.charge = null;
+    if (this.outlines) this.outlines.visible = false;
+    this.hint = '';
+    if (canFill && (!plot || !water) && !this.charge) {
+      this.hint = water === SH.ITEMS[gear].waterCap ? 'Watering can full' : '<kbd>LMB</kbd> Fill watering can';
+      if (Input.lPress && G.time >= this.next && water < SH.ITEMS[gear].waterCap) {
+        send({ t: 'water', op: 'fill' }); this.next = G.time + F.pourCd;
+      }
+      return;
+    }
+    if (!water) { if (plot || Input.lPress) this.hint = 'Empty watering can. Click beside water to refill.'; return; }
+    if (Input.lPress && G.time >= this.next) {
+      this.charge = { owner: c, gear, at: G.time }; send({ t: 'water', op: 'start' });
+    }
+    const tier = F.waterTier(this.charge ? G.time - this.charge.at : 0);
+    const targets = F.waterPlots(x, z, c.yaw, plot, tier, this.nearby, water);
+    if (plot) {
+      const far = Math.hypot(plot.x - x, plot.z - z) > F.reach;
+      this.preview(targets.length ? targets : [plot], far ? 0xff916e : targets.length ? 0x82dbff : 0x98b9ae);
+      this.hint = far ? 'Move closer to water this plot' : targets.length ?
+        (this.charge ? 'Release to water ' + targets.length + (targets.length === 1 ? ' plot' : ' plots') : '<kbd>LMB</kbd> Water plot · Hold for a row or patch') :
+        'Already wet · Hold to reach farther plots';
+    } else if (this.charge) this.hint = 'Aim at a farm plot';
+    if (this.charge && !Input.lDown) {
+      this.charge = null;
+      if (targets.length) { send({ t: 'water', op: 'pour', id: plot.id, tier }); this.next = G.time + F.pourCd; }
+    }
+  },
+  pour(e) {
+    const c = Net.chars.get(e.id)?.c;
+    if (!c || c.fow || c.hiddenFx || !me() || c.pos.distanceToSquared(me().pos) > 900) return;
+    const plots = e.plots.map(id => Structs.map.get(id)).filter(Boolean);
+    if (!plots.length) return;
+    c.pourUntil = G.time + 0.46;
+    this.bursts.push({ c, plots, start: G.time, sent: 0 });
+  },
+  spray() {
+    for (let i = this.bursts.length - 1; i >= 0; i--) {
+      const b = this.bursts[i], { c, plots } = b, age = G.time - b.start;
+      if (c.gone || c.fow || c.hiddenFx || age > 0.5) { this.bursts.splice(i, 1); continue; }
+      if (age < 0.13) continue;
+      const tip = c.pourSpout || c.drawJ.haR;
+      if (!b.sent) SFX.noise({ dur: 0.38, f: 2100, f2: 850, q: 0.6, v: 0.13, type: 'lowpass', pos: tip, a: 0.04 });
+      const count = 16 + 4 * plots.length, n = Math.ceil(count * Math.min(1, (age - 0.13) / 0.19));
+      while (b.sent < n) {
+        const p = plots[b.sent++ % plots.length], t = rand(0.23, 0.32);
+        FXS.spawn(tip, (p.x - tip.x + rand(-0.32, 0.32)) * 1.15 / t, (p.y + 0.1 - tip.y) / t + 8 * t,
+          (p.z - tip.z + rand(-0.32, 0.32)) * 1.15 / t, 0x8dcdfc, t + 0.07, 16);
+      }
+      if (age > 0.4) {
+        for (const p of plots) for (let j = 0; j < 5; j++)
+          FXS.spawn(_sfx.set(p.x + rand(-0.35, 0.35), p.y + 0.1, p.z + rand(-0.35, 0.35)), rand(-1, 1), rand(0.4, 1.4), rand(-1, 1), 0xbbe4ff, 0.24, 10);
+        this.bursts.splice(i, 1);
+      }
+    }
+  }
+};
+addEventListener('blur', () => WateringCan.cancel());
 function playerActions() {
   const c = me(), y = Net.you; if (!c || !y || G.uiFocus || G.invOpen) return;
   if (Build.type) { if (Input.lPress) Build.place(); else if (Input.rDown && !BuildMode.on) Build.cancel(); return; }
   if (BuildMode.on) return;   // in build mode with nothing chosen: the mouse does not swing your weapon
   if (Net.ride && Net.mountId && SH.BOATS[(Net.chars.get(Net.mountId) || { look: {} }).look.sp]) { return; }   // at the helm the mouse buttons work the sails
+  if (Net.armed && SH.ITEMS[y.equip.main]?.waterCap) return WateringCan.use(c, y);
   // A quick tap can start and finish between frames. The host consumes
   // attack before release, so send both edges together in that case.
   if ((Net.lWas || Input.lPress) && !Input.lDown) queueAction('rel', 1);
@@ -9003,7 +9308,9 @@ function frame(now) {
     G.time += dt; if (!G.uiFocus) updateDir(dt);
     stepSleep(dt); for (const e of Net.chars.values()) if (!e.asleep) for (const n of JOINTS) e.c.prevJ[n].copy(e.c.joints[n]);
     if (Net.rHold > 0) { if (Input.keys.KeyR && !G.uiFocus && !Build.type) { Net.rHold += dt; if (Net.rHold >= 1) { setArmedLocal(!Net.armed); Net.rHold = 0; } } else Net.rHold = 0; }
+    if (!Net.armed || !SH.ITEMS[Net.you?.equip?.main]?.waterCap || G.uiFocus || G.invOpen || Build.type || BuildMode.on || !me()) WateringCan.cancel();
     playerActions(); predict(dt); interpolate(); deckPlace(); Sea.ride(); Lag.mark('net');
+    if (WateringCan.bursts.length) WateringCan.spray();
     for (const e of Net.chars.values()) if (!e.asleep) e.c.netUpdate(dt);
     acc += dt; let n = 0;
     while (acc >= RAG_H && n < 4) { for (const e of Net.chars.values()) if (e.c.rag && !e.c.gone && !e.asleep) e.c.rag.step(); for (const g of G.gibs) g.rag.step(); acc -= RAG_H; n++; }
@@ -9012,6 +9319,7 @@ function frame(now) {
     for (const g of G.gibs) g.update(dt); while (G.gibs.length > 70) G.gibs.shift().dispose();
     if (G.gibs.some(g => g.age > GIB_LIFE)) G.gibs = G.gibs.filter(g => { if (g.age <= GIB_LIFE) return true; g.dispose(); return false; }); Lag.mark('animation');
     Lane.tick(); Pets.tick(); Alch.tick(); Chunks.pump(2.5); Lag.mark('loading'); Pens.update(dt); TowerFade.update(dt); if (UI.storeId && (UI._stT = (UI._stT || 0) + dt) > 1) { UI._stT = 0; UI.renderStore(); } Aim.update(dt); Nums.update(dt); Pings.update(dt); PostTags.update(); Shop.update(); Dungeons.update(dt); Blood.update(dt); FXB.update(dt); FXS.update(dt); Smoke.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Tele.step(dt); Build.update(); UI.tickFire(dt); Town.update(dt); Camps.update(dt); Shots.step(dt); fxStep(dt); { const mc = me(); if (mc) { Trees.updateFade(mc.pos.x, mc.pos.z, dt); World.stepChunks(mc.pos.x, mc.pos.z); Explore.step(mc.pos.x, mc.pos.z); Trees.pack(mc.pos.x, mc.pos.z, dt); Guild.tick(); Plants.pack(mc.pos.x, mc.pos.z, dt); Litter.pack(mc.pos.x, mc.pos.z, dt); } } Music.step(dt); Amb.step(dt); Lag.mark('world');
+    UI.tickCraft(dt);
     // keep the number of corpses bounded on the client
     const dead = [...Net.chars.values()].filter(e => !e.c.alive && e.id !== Net.myId); if (dead.length > 45) removeChar(dead.sort((a, b) => b.c.deadT - a.c.deadT)[0].id);
     for (const e of Net.chars.values()) {
@@ -20236,7 +20544,7 @@ const KeepJoinery=(()=>{
 // the existing interactive object, including movable furniture aboard ships.
 const KeepFurnish=(()=>{
   const T=THREE,{PI,sin,cos,min,max,ceil,floor}=Math;
-  const types=new Set(('campfire brick_kiln furnace anvil smoke_rack sawhorse crafting_table sawmill '+
+  const types=new Set(('campfire fireplace brick_kiln furnace anvil smoke_rack sawhorse crafting_table sawmill '+
     'bed chair bench stool table nightstand wardrobe bookshelf rug chest stick_barrel rock_box log_pallet stockpile').split(' '));
   const both=[-1,1],tau=PI*2;
   const oak=0x96603b,cut=0xc98d50,elm=0xb37844,bark=0x64391f,walnut=0x552f1e,coal=0x211a1a,
@@ -20274,6 +20582,93 @@ const KeepFurnish=(()=>{
     };
     m.diamond=(x,y,z,w,d,c)=>m.face([x-w,y,z],[x,y,z+d],[x+w,y,z],[x,y,z-d],c);
     return m;
+  }
+  // The stone surround, fireback, grate and ironwork share a single mesh.
+  // Only the stack above the hood fades away with the roof.
+  function fireplace(m,pot){
+    const {box,roll,lathe,face,drum}=m;
+    const pale=0xb19b7b,ash=0x433432,ox=0x6a392b;
+    box(0,.046,0,1.196,.092,.816,0x64554a);
+    for(let i=-1;i<=1;i++)box(i*.402,.121,0,.394,.065,.812,stone,0,i?1:.89);
+    box(0,.646,-.296,1.05,1,.152,coal);
+    box(0,1.135,-.039,1.05,.166,.658,ash);
+    for(let i=0;i<7;i++)for(let j=0;j<4;j++){
+      const x=(j-1.5)*.232+(i%2?.056:-.056);
+      box(x,.213+i*.129,-.21,.218,.119,.051,ash,0,.7+.09*((i+j)%4),.29*max(0,1-i*.17));
+    }
+    for(const side of both){
+      box(side*.453,.69,-.059,.184,1.094,.604,ash);
+      for(let j=0;j<4;j++){
+        box(side*.461,.224+j*.134,-.011,.196,.126,.719,j%2?stone:pale,0,.95-.08*(j%3));
+      }
+      box(side*.459,.685,0,.228,.062,.747,pale);
+    }
+    // A segmental arch surrounds the opening. Fill the spandrels up to
+    // the mantel with dark masonry, leaving space for the hanging pot.
+    for(let i=0;i<13;i++){
+      const a=i*PI/13+.011,b=(i+1)*PI/13-.011,outer=i===6?.542:.508;
+      const at=(t,r,z)=>[r*cos(t),.696+r*sin(t),z],front=i===6?.383:.357;
+      const A=at(a,.354,front),B=at(b,.354,front),C=at(b,outer,front),D=at(a,outer,front);
+      face(A,D,C,B,i===6?pale:i%2?0xad6342:brick,.8+.067*(i%5));
+      face(D,at(a,outer,-.281),at(b,outer,-.281),C,ox);
+      face(B,at(b,.354,-.281),at(a,.354,-.281),A,ash,.7,.16);
+      const u=at(a-.011,.485,.298),v=at(b+.011,.485,.298);
+      face(u,[u[0],1.231,u[2]],[v[0],1.231,v[2]],v,ox);
+      if(i)face(at(a-.023,.354,.34),at(a-.023,.5,.34),at(a,.5,.34),at(a,.354,.34),ash);
+    }
+    box(0,1.246,0,1.19,.084,.788,walnut);
+    box(0,1.313,0,1.14,.052,.73,oak);
+    for(let i=0;i<4;i++){
+      const y=1.397+.111*i,w=1.02-.151*i,n=i%2?2:3;
+      box(0,y,0,w-.017,.114,.64-i*.051,ash);
+      for(let j=0;j<n;j++)box(((j+.5)/n-.5)*w,y,0,w/n-.012,.101,.662-i*.051,j%2?ox:brick,0,.78+.057*((i+j)%4));
+    }
+    for(const side of both){
+      box(.48*side,1.274,.395,.056,.119,.023,iron);
+      box(.48*side,1.278,.411,.024,.026,.012,brass);
+      box(.263*side,.224,.234,.032,.157,.036,iron);
+      roll([.263*side,.226,-.125],[.263*side,.226,.24],.023,iron);
+    }
+    box(0,.235,.258,.598,.041,.039,iron);
+    for(let j=-4;j<=4;j++){
+      const x=j*.069;
+      box(x,.177,.151,.059,.042+.021*cos(j*5),.14,ox,j*.41,.75,.94+.6*sin(j*4));
+    }
+    for(const k of [-1,1])roll([-.298,.255,k*.083+.052],[.298,.255,.052-k*.083],.048,coal,8,.11);
+    // A wrought pot crane and brass hook suspend the cauldron over the coals.
+    roll([-.38,.907,.127],[.167,.907,.127],.019,iron);
+    roll([0,.892,.127],[0,.922,.127],.032,brass);
+    if(!pot)return;
+    for(const side of both){
+      roll([0,.897,.127],[side*.208,.697,.127],.012,iron);
+      box(side*.212,.679,.127,.049,.04,.038,steel);
+    }
+    lathe(0,.127,16,[[.456,0],[.468,.119],[.56,.211],[.672,.205],[.682,.223,steel],
+      [.704,.221],[.707,.184,edge],[.651,.184]],iron);
+    drum(.66,.006,.181,0x99482b,16,0,.127);
+    for(let i=0;i<7;i++)box(.131*cos(i*4),.667,.127+.104*sin(i),.043,.021,.029,[0xe8902b,0x627332,0xc79979][i%3],i);
+  }
+  function flue(s,root,light){
+    let revision=-1,stack,cover;
+    const vent=s.obj.userData.flue={x:s.x,z:s.z,seed:s.x*2.017+s.z*5.71};
+    return ()=>{
+      if(revision!==RoofShape.revision){
+        revision=RoofShape.revision;
+        const next=RoofShape.flue(s);
+        if(next.top!==cover?.top){
+          const m=kit(light);
+          chimneyMasonry(m.box,0,0,1.78,next.top);
+          const mesh=m.mesh('Chimney');
+          if(stack){root.remove(stack);stack.geometry.dispose();stack.material.dispose()}
+          root.add(mesh);stack=mesh;vent.y=s.y+next.top+.11;
+          renderer.shadowMap.needsUpdate=true;
+        }
+        cover=next;
+      }
+      const k=vent.strength=max(0,min(1,((cover.fade?.opacity??1)-.5)*2));
+      stack.visible=k>0;stack.castShadow=k>.5;
+      stack.material.opacity=k;stack.material.transparent=k<.999;stack.material.depthWrite=k>.95;
+    };
   }
   function hearth(m,s,d){
     const {box,drum,lathe,beam,roll,polar}=m;
@@ -20664,7 +21059,8 @@ const KeepFurnish=(()=>{
     if(!types.has(s.type)||(!s.built&&!(frac>0)))return;
     const root=new T.Group(),light={value:0},parts={},m=kit(light),type=s.type,keep=[];
     root.name='Settlement • '+SH.BUILDS[type].name;
-    if(type==='campfire'||type==='brick_kiln'||type==='furnace')hearth(m,s,d);
+    if(type==='fireplace')fireplace(m,d.pot);
+    else if(type==='campfire'||type==='brick_kiln'||type==='furnace')hearth(m,s,d);
     else if(type==='smoke_rack'||type==='crafting_table'||type==='sawmill'||type==='anvil'||type==='sawhorse')workshop(m,s,d,parts);
     else if(SH.BUILDS[type].store)storage(m,s,d);
     else cabinet(m,s);
@@ -20681,10 +21077,12 @@ const KeepFurnish=(()=>{
       for(const part of Object.values(parts))part.visible=false
     }
     const hot=!!SH.FIRES[type],offset=(Number(s.id)||0)*.373;
+    const chimney=type==='fireplace'&&s.built?flue(s,root,light):null;
     let drive=0,travel=0,check=-1,busy=false;
     function update(dt){
       if(!s.built)return;
       const t=G.time;
+      chimney?.();
       if(hot){
         if(s.obj.userData.embers)s.obj.userData.embers.visible=false;
         light.value=Structs.lit(s)?.82+.094*sin(11*t+offset)+.075*sin(22.4*t):0
@@ -20717,6 +21115,7 @@ const KeepFurnish=(()=>{
       // The underlying structure may have been refuelled or run cold since
       // we mounted. Restore the current state on exit, not the initial one.
       if(hot&&s.obj.userData.embers)s.obj.userData.embers.visible=Structs.lit(s);
+      if(chimney)delete s.obj.userData.flue;
       for(const v of root.children){v.geometry.dispose();v.material.dispose()}
     }}
   }
@@ -29029,23 +29428,7 @@ const Hearth = (() => {
       const top=2.84+rise+(smith? .76:inn? .87:.59);
       const base=forge?2.57:2.15+rise;
       const g=section(roof,seed);
-      const a=smith? .32:inn? .29:.24;
-      const palette=smith?[0x534a41,0x61564a,0x4e4440]:[0x975941,0x83553e,0x714735];
-      const rows=Math.ceil((top-base)/.185), step=(top-base)/rows;
-      box(x,(base+top)*.5,z,2*a-.026,top-base,2*a-.026,0x402e22);
-      for(let j=0;j<rows;j++) {
-        const y=base+(j+.5)*step, cut=(j%2? .19:-.19)*a;
-        for(const s of [-1,1]) {
-          const w=a+s*cut-.012, pos=s*(a-.5*w);
-          box(x+(j%2?pos:0),y,z+(j%2?0:pos),j%2?w:a*2,step-.014,j%2?a*2:w,palette[(j+(s+1)/2)%3]);
-        }
-      }
-      box(x,top-.155,z,2*a+.077,.068,2*a+.077,0x53372b);
-      box(x,top-.01,z,2*a-.035,.032,2*a-.035,0x100905);
-      for(const s of [-1,1]){
-        box(x+s*a,top+.053,z,.147,.14,2*a+.145,0x826955);
-        box(x,top+.053,z+s*a,2*a-.147,.14,.147,0x735d4b);
-      }
+      chimneyMasonry(box,x,z,base,top,smith,inn);
       stacks.push({x,y:top+.09,z,g,smith,inn});
 
       // Choose an actual timber bay, never a doorway or an open forge front.
@@ -29237,6 +29620,25 @@ const Hearth = (() => {
     }
   }
 
+  // Player and settlement chimneys share the same wind and smoke batch.
+  function plume(f,night,w,{x,y,z,inn,smith},{seed,strength}){
+    if(!strength)return;
+    const wind=Math.min(2.8,w.k);
+    const chimney=smith? .365:inn? .293:.131+.046*night;
+    const tint=smith ? .45-.226*f.day*(1-f.rain) : .59+.245*f.day;
+    for(let i=0;i<19;i++){
+      // The oldest puffs begin high and move horizontally faster than
+      // fresh plumes. Vary undulation at the source, then advect it.
+      const life=f.time*(smith? .278:.239)+i/19+seed,u=life-Math.floor(life);
+      const theta=f.time*1.44-u*6.45+seed*2.56;
+      const drift=wind*u*(.56+3.32*u);
+      const side=(.33*Math.sin(theta)+.189*Math.sin(2.18*theta+seed))*u;
+      const px=x+w.x*drift+w.z*side, pz=z+w.z*drift-w.x*side;
+      const height=1.42*u+2.92*(1-Math.exp(-u))/(1+wind*.4);
+      const alpha=chimney*strength*(1-u)*(1-.62*u)*sat(u*26)*(.94+.17*Math.sin(theta));
+      veils.add(px,y+height,pz,.237+u*(1.15+.19*Math.sin(theta)),1.12,3,alpha,0,1,tint,i+seed%15,0);
+    }
+  }
   function houseEffects(f,night,w) {
     const {stacks,groups,bits,panes,candles}=town;
     for(const g of groups){
@@ -29249,25 +29651,7 @@ const Hearth = (() => {
       }
     }
     bits.needsUpdate=true;
-    for(const p of stacks){
-      const {x,y,z,g,inn,smith}=p;
-      if(g.strength===0)continue;
-      const wind=Math.min(2.8,w.k), seed=g.seed;
-      const chimney=smith? .365:inn? .293:.131+.046*night;
-      const tint=smith ? .45-.226*f.day*(1-f.rain) : .59+.245*f.day;
-      for(let i=0;i<19;i++){
-        // The oldest puffs begin high and move horizontally faster than
-        // fresh plumes. Vary undulation at the source, then advect it.
-        const life=f.time*(smith? .278:.239)+i/19+seed,u=life-Math.floor(life);
-        const theta=f.time*1.44-u*6.45+seed*2.56;
-        const drift=wind*u*(.56+3.32*u);
-        const side=(.33*Math.sin(theta)+.189*Math.sin(2.18*theta+seed))*u;
-        const px=x+w.x*drift+w.z*side, pz=z+w.z*drift-w.x*side;
-        const height=1.42*u+2.92*(1-Math.exp(-u))/(1+wind*.4);
-        const strength=chimney*g.strength*(1-u)*(1-.62*u)*sat(u*26)*(.94+.17*Math.sin(theta));
-        veils.add(px,y+height,pz,.237+u*(1.15+.19*Math.sin(theta)),1.12,3,strength,0,1,tint,i+seed%15,0);
-      }
-    }
+    for(const p of stacks)plume(f,night,w,p,p.g);
     for(const p of panes){
       const {x,y,z,g,inn,door,nx,nz}=p;
       const intensity=night*g.strength*flame(f.time*.52,g.seed)*(g.lamp??1)*.92;
@@ -29297,12 +29681,16 @@ const Hearth = (() => {
       town?.dispose();town=makeTown(place);
     }
     if(town)town.mesh.visible=!!place;
-    if(!veils && !place && !Flames.mesh?.visible)return;
+    if(!veils && !place && !Flames.mesh?.visible && !Lights.flues.length)return;
     if(!veils)veils=makeVeils();
     veils.start();
     const night=1-f.day*(1-.52*f.rain);
     if(place&&town)houseEffects(f,night,Weather.wind);
     fires(f,night,Weather.wind);
+    for(const s of Lights.flues){
+      const outlet=s.obj.userData.flue;
+      if(outlet&&s.obj.parent===scene&&s.obj.visible)plume(f,night,Weather.wind,outlet,outlet);
+    }
     veils.finish();
     if(!hot){if(town?.mesh.visible)renderer.shadowMap.needsUpdate=true;hot=true;}
   }
@@ -40707,7 +41095,11 @@ window.StudioFit=(()=>{
     const val=prop.scale.y;
     const k=great?max(val,hand*.935):val;
     if(great)prop.scale.multiplyScalar(k/val);
-    if(kind==='bow'){
+    if(prop.userData.spout){
+     const angle=.94*h,center=v(-span-.114*sz,(-.338+.151*h+bob)*L,max(D+.092*sz,.293*L)+.158*L*h);
+     const q=new Q().setFromAxisAngle(side,PI/2+angle);
+     place(prop,center,q);bind('R',center,up.clone().applyQuaternion(q))
+    }else if(kind==='bow'){
      const center=v((span+.084*sz)*(1-draw)+.167*sz*draw+.04*sz*j,(-.235+rise+.196*draw+.107*g)*L,max(.296*L,D+.103*sz)+(.193*draw+.027*g+.056*swing)*L);
      // Carry the longbow higher on short legs. Lift the grip throughout the
      // stride so the lower limb clears the floor even at maximum knee bend.
@@ -40764,7 +41156,7 @@ window.StudioFit=(()=>{
      bind('R',origin.clone().addScaledVector(axis,r*k),axis);
      bind('L',origin.clone().addScaledVector(axis,l*k),axis)
     }else{
-     const sword=swordLike.has(key),wand=kind==='wand',small=key.includes('knife')||key.includes('dagger'),tool=key==='fishing_rod'||key==='hoe';
+     const sword=swordLike.has(key),wand=kind==='wand',small=key.includes('knife')||key.includes('dagger'),tool=key==='fishing_rod'||key==='hoe'||key==='shovel';
      const action=max(h,thrust),raise=max(g,.65*cast,w);
      const axis=v(sword?-.102:wand?-.16:-.198,1,small?.533:wand?.287:tool?.612:.482);
      axis.x+=.019*sin(M.a);axis.z+=.08*swing;
@@ -44918,7 +45310,13 @@ window.ArachGear=(()=>{
      p0.lerp(p1,.5);
      p0.y=max(.34,p0.y+.065+.04*guard)
     }
-    if(bow){
+    if(main.userData.spout){
+     // Lift the silk sling enough to keep the barrel and rose off the soil.
+     p0.addScaledVector(forward,.263+.175*attack);
+     p0.y=max(.64,p0.y+.105)+.196*attack;
+     q.setFromEuler(new T.Euler(PI/2+.94*attack,yaw,0,'YXZ'));
+     grip(main,p0,hold,q,.917)
+    }else if(bow){
      const w=.835;
      p0.addScaledVector(forward,.271+.321*draw);
      q.setFromEuler(new T.Euler(-.03,yaw,1.345+.09*sway+.179*attack,'YXZ'));
@@ -49219,6 +49617,76 @@ window.PlayHafts=({root,base,T,mat,add,cyl,box,gem,path,plate,grip})=>{
    band(shade,.372,.024,.075,.028);band(brass,.331,.025,.009);
    return
  }
+ if(base==='shovel'){
+   // A forked ash handle, cord lashings and a cupped, knapped spade.
+   shaft(-.11,.527,-.071,.113,.02,true);
+   for(const s of sides){
+     path(wood,[[0,-.077,0],[s*.018,-.125,0],[s*.065,-.183,0],[s*.076,-.233,0],[s*.071,-.247,0]],.014,8);
+     gem(grain,[.017,.022,.019],[s*.072,-.243,0]);
+   }
+   cyl(wrap,.019,.019,.148,[0,-.244,0],[0,0,PI/2]);
+   for(const s of sides)cyl(leather,.021,.021,.011,[s*.053,-.244,0],[0,0,PI/2]);
+   const lip=mat.paint(0xc2bdb0,.68,.05),slate=mat.paint(0x484952,.82,.03);
+   const scoop=[[1,.78],[.81,.74],[.54,.4],[0,.16],[-.54,.4],[-.81,.74],[-1,.78],[-.87,.03],[0,-.77],[.87,.03]];
+   loft('y',[[.455,0,.089,.021,-.015],[.473,0,.111,.034,-.018],
+      [.553,0,.108,.04,-.012],[.612,0,.099,.035,0],[.666,0,.073,.021,.015],
+      [.688,0,.053,.011,.023],[.714,0,.002,.003,.034]],
+      (k,i)=>k>=6||k===5&&(i===0||i===5)?lip:i===6||i===9||k===1?slate:stone,scoop);
+   // Taper the socket down the inner face and bind it through the shoulders.
+   loft('y',[[.422,0,.023,.021],[.492,0,.024,.02],[.605,0,.011,.006,.007]],wood);
+   for(let i=0;i<6;i++)band(i%2?wrap:bone,.372+i*.013,.023+i*.0008,.012).rotation.z=i%2?.073:-.073;
+   for(const s of sides){
+     path(wrap,[[0,.428,.018],[s*.052,.47,.012],[s*.051,.474,-.029],[0,.5,-.044],[-s*.051,.474,-.029],[-s*.052,.47,.012],[0,.44,.018]],.006);
+     path(bone,[[s*.017,.44,.018],[-s*.02,.469,.015],[s*.018,.502,.015]],.004);
+   }
+   return
+ }
+ if(base==='watering_can'){
+   // Grip at the origin. +Y points along the spout, +Z down to the base.
+   // The metal barrel has a rolled lip, a recessed mouth and a riveted seam.
+   const center=.059,vertical=[PI/2,0,0];
+   const drum=(m,a,b,r,t=r)=>cyl(m,t,r,b-a,[0,center,(a+b)/2],vertical,24);
+   const profile=[[.106,.213],[.106,.119],[.111,.113],[.121,.113],[.13,.127],[.143,.358]];
+   add(new T.LatheGeometry(profile.map(([r,h])=>new T.Vector2(r,h)),24),face,[0,center,0],vertical);
+   drum(black,.211,.214,.108);
+   drum(shade,.344,.368,.148,.144);
+   for(const [z,r,m] of [[.115,.121,gold],[.142,.131,edge],[.32,.142,edge],[.346,.146,gold],[.366,.143,brass]]){
+     add(new T.TorusGeometry(r,.005,5,24),m,[0,center,z]);
+   }
+   for(const s of sides){
+     // Curved hinge ears hold the wooden bail clear of the knuckles.
+     path(shade,[[0,s*.065,0],[0,s*.092,.008],[0,center+s*.128,.093],[0,center+s*.134,.168]],.012,8);
+     gem(gold,[.019,.012,.02],[0,center+s*.134,.156]);
+     for(let i=0;i<4;i++)gem(brass,[.007,.007,.007],[s*(.097+.002*i),-.033-.002*i,.17+i*.04]);
+     // Stamped droplet motif on both sides of the can.
+     cyl(accent,.058,.058,.012,[s*.135,center,.232],[0,0,PI/2],16);
+     add(new T.TorusGeometry(.057,.004,5,16),gold,[s*.142,center,.232],[0,PI/2,0]);
+     gem(gold,[.007,.024,.025],[s*.142,center,.245]);
+     cyl(gold,.002,.023,.049,[s*.143,center,.218],[-PI/2,0,0],9).scale.x=.23;
+   }
+   band(grain,0,.018,.15);
+   for(const s of sides)band(brass,s*.07,.021,.016);
+   // Tapered pipe braced to the lip, finishing in a perforated brass rose.
+   const pipe=(m,a,b,r,t)=>{
+     const p=new T.Vector3(...a),v=new T.Vector3(...b).sub(p);
+     const part=cyl(m,t,r,v.length(),p.addScaledVector(v,.5).toArray());
+     part.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),v.normalize())
+   };
+   pipe(face,[0,.168,.299],[0,.45,.087],.043,.019);
+   pipe(shade,[0,.176,.293],[0,.215,.264],.047,.041);
+   pipe(gold,[0,.209,.269],[0,.219,.261],.044,.043);
+   pipe(brass,[0,.184,.136],[0,.323,.183],.008,.008);
+   const tilt=-.38;
+   const point=(d,x=0,z=0)=>[x,.444+d*cos(tilt)-z*sin(tilt),.091+d*sin(tilt)+z*cos(tilt)];
+   cyl(brass,.059,.019,.059,point(.026),[tilt,0,0],16);
+   cyl(gold,.061,.061,.012,point(.057),[tilt,0,0],16);
+   for(let i=0;i<13;i++){
+     const q=i<8?i*PI/4:i*PI/2,r=i<8?.044:i<12?.021:0;
+     cyl(black,.0048,.0048,.003,point(.063,r*cos(q),r*sin(q)),[tilt,0,0],6)
+   }
+   root.userData.spout=point(.064);
+   return
+ }
  if(base==='hoe'){
    shaft(-.155,.808,-.101,.103);
    grip(.518,.652,.02);
@@ -49978,6 +50446,7 @@ window.PlayForge=(()=>{
  const finishes={
    // blade, polished bevel, recessed face, furniture, inlay, cabochon, light
    copper:   [0xd27e50,0xffd69f,0x723f32,0xf2ba77,0x56c9bb,0x37ffe4,.14],
+   tin:      [SH.ORES.tin.col,0xf9fff7,0x65716e,0xbf9458,0x296557,0x7ad9b0,.09],
    bronze:   [0xc68e41,0xffdc8b,0x655034,0xf5c871,0x316f71,0x51dcc8,.15],
    iron:     [0x939eae,0xe1e8f2,0x455264,0xe4aa57,0x902d25,0xff5736,.14],
    steel:    [0xb6c9dc,0xf5ffff,0x455c76,0xf3bd6c,0x235f89,0x65ccff,.22],
@@ -50005,7 +50474,7 @@ window.PlayForge=(()=>{
    const d=ITEMS[id];
    if(!d)return '';
    if(d.base)return d.base;
-   if(!d.metal)return id;
+   if(!d.metal||!id.startsWith(d.metal+'_'))return id;
    const key=id.slice(d.metal.length+1);
    return tools[key]||key
  }
@@ -50616,7 +51085,23 @@ window.PlayCombat=(()=>{
  }
  const palm={greatsword:-.098,warhammer:.0045,execaxe:.0045};
  const backs={greatsword:.285,warhammer:.165,execaxe:.17,
-   sword:.16,cutlass:.15,dagger:.127,club:.068,hoe:.155};
+   sword:.16,cutlass:.15,dagger:.127,club:.068,hoe:.155,shovel:.26};
+ // The confirmed pour tips the can about the top grip. Raise the elbow
+ // before the stream starts, hold briefly, then ease the hand back down.
+ function pour(s){
+   if(!(s.pourUntil>G.time))return 0;
+   const left=s.pourUntil-G.time;
+   return smooth((.46-left)/.13)*smooth(left/.14)
+ }
+ // Only the confirmed uproot event drives this motion. A new swing
+ // immediately takes precedence and keeps its normal attack clock.
+ function dig(s){
+   if(!(s.digUntil>G.time)||s.equip.main!=='shovel'||s.combat.st!=='idle')return 0;
+   const left=s.digUntil-G.time;
+   return smooth((.45-left)/.14)*smooth(left/.25)
+ }
+ // Distance from the normal socket at -.015 to the shovel's D grip.
+ const shovelSlide=.229;
  // Handle witnesses include the grip, the pommel, and both crossguard tips.
  function clearance(B,c,w,key,origin,q){
    const {W,D}=B,k=w.scale.y,head=c.segs.head;
@@ -50748,11 +51233,33 @@ window.PlayCombat=(()=>{
 
    const rise=sin(G.time*1.9+s.id)*.006*scale;
    const anim=active&&['windup','strike','recover'].includes(st);
-   let a;
+   let a,slide=0;
    {
      const x=two?-.035*sz:sign*side;
      const rest=two?[x,-.193*L+rise,guardZ,-.31,.91,.56,-.42]:
        [x,-.21*L+rise,guardZ,-sign*.085,.68,.81,sign*.3];
+     if(w.userData.spout){
+       const amount=pour(s),pitch=.94*amount;
+       rest[0]=sign*(span+.114*sz);
+       rest[1]=(-.338+.151*amount)*L+rise;
+       rest[2]=max(D+.092*sz,.293*L)+.158*scale*amount;
+       rest[3]=0;rest[4]=-sin(pitch);rest[5]=Math.cos(pitch);rest[6]=0
+     }
+     if(key==='shovel'&&s.digUntil>G.time){
+       const amount=dig(s);
+       // Centaurs bend farther over the forelegs, reaching forward in
+       // the tilted shoulder frame and taking hold of the crossbar.
+       if(s.horse)slide=shovelSlide*amount;
+       rest[1]-=(s.horse?.04:.237)*L*amount;
+       rest[2]+=(s.horse?.31:.088)*scale*amount;
+       // A short character runs out of clearance sooner. Stop the tip
+       // just above the soil instead of rotating through the ground.
+       const height=B.world(new V(rest[0],rest[1],rest[2])).y;
+       const down=min(.99,clamp((height-.04)/((.715+slide)*k)));
+       const target=new V(.084,-down,sqrt(1-down*down)).applyQuaternion(B.inv);
+       const axis=new V(rest[3],rest[4],rest[5]).lerp(target,amount);
+       rest[3]=axis.x;rest[4]=axis.y;rest[5]=axis.z
+     }
      // The axe mesh cuts along +X. Project forward into the plane
      // perpendicular to the haft, including for an off-hand axe.
      if(['axe','iron_axe','stone_axe','execaxe'].includes(key)){
@@ -50796,13 +51303,26 @@ window.PlayCombat=(()=>{
    const q=new Q().setFromUnitVectors(Z,axis).multiply(forward).multiply(new Q().setFromAxisAngle(Y,a[6]));
    const origin=new V(a[0],a[1],a[2]);
    if(two)origin.addScaledVector(axis,-(palm[key]||0)*k);
+   if(slide)origin.addScaledVector(axis,slide*k);
    clearance(B,c,w,key,origin,q);
    w.position.copy(B.world(origin));w.quaternion.copy(B.rot).multiply(q)
  }
  // Turn the shoulder carrying the stock back, keeping the player's gaze,
  // the projectile and the bore aimed down the original firing line.
  function shoulder(m,s){
-   const d=s.mainDef,c=m.c;
+   const d=s.mainDef,c=m.c,a=dig(s);
+   if(a){
+     // Shift the right shoulder over the spade. Pivot at the belt so the
+     // shovel can reach the soil without stretching either arm or shaft.
+     const S=c.segs,pivot=S.torso.position;
+     const q=new Q().setFromAxisAngle(X,a*(s.horse?1.08:.45)).multiply(new Q().setFromAxisAngle(Z,a*.31));
+     for(const key of ['head','uArmL','uArmR','fArmL','fArmR']){
+       const o=S[key];
+       o.position.sub(pivot).applyQuaternion(q).add(pivot);
+       o.quaternion.premultiply(q)
+     }
+     S.torso.quaternion.premultiply(q)
+   }
    if(!s.armed||!d?.twoH||!['xbow','gun'].includes(d.wtype)||!c.weaponObj)return;
    const S=c.segs,base=S.torso;
    const q=new Q().setFromAxisAngle(Y.clone().applyQuaternion(base.quaternion),-.727);
@@ -50884,7 +51404,7 @@ window.PlayCombat=(()=>{
    const a=st==='block'?brace:sample(s,guard,hand,mid,jab);
    return {point:new V(...a.slice(0,3)),axis:new V(...a.slice(3)).normalize()}
  }
- return {place,shoulder,punch}
+ return {place,shoulder,punch,pour,dig,shovelSlide}
 })();
 
 ;var PlayCombat=window.PlayCombat;
@@ -50908,7 +51428,8 @@ window.PlayGrips=(()=>{
  function contacts(m,s,B){
    const {weaponObj:main,offObj:off}=m.c,def=s.mainDef,other=s.offDef;
    const sheath=!s.preview&&(s.armed===false||s.working||s.banding);
-   if(!sheath&&!s.carry)PlayCombat.place(m,s,B,main,off);
+   const usingMain=!sheath||PlayCombat.dig(s)>0;
+   if(usingMain&&!s.carry)PlayCombat.place(m,s,B,main,sheath?null:off);
    const goals={};
    // Each socket is expressed in model units. B.local is the solver's moving
    // shoulder frame, not the game world or the global character origin.
@@ -50916,7 +51437,7 @@ window.PlayGrips=(()=>{
      const p=new V(0,y,z).multiply(obj.scale).applyQuaternion(obj.quaternion).add(obj.position);
      goals[side]={point:B.local(p),axis:axis.clone().applyQuaternion(obj.quaternion).applyQuaternion(B.inv).normalize(),...extra}
    }
-   if(!sheath&&!s.carry&&def&&s.weaponObj&&main){
+   if(usingMain&&!s.carry&&def&&s.weaponObj&&main){
      if(def.wtype==='bow'){
        bind('L',main,-.019,.005);
        if(s.drawing){
@@ -50962,6 +51483,10 @@ window.PlayGrips=(()=>{
          const amount=clamp((x-.06)*1.64,0,1)*clamp((.94-Math.abs(y))*2.4,0,1);
          B.stack=amount*amount*(3-2*amount)
        }
+     }else if(s.horse&&def.id==='shovel'){
+       // Follow the D grip as the wrist turns across the haft.
+       const a=PlayCombat.dig(s);
+       bind('R',main,socket(s.equip.main,def)-PlayCombat.shovelSlide*a,0,new V(a,1-a,0))
      }else bind('R',main,socket(s.equip.main,def))
    }
    if(!goals.L&&off&&s.offObj&&other&&s.carry?.type!=='log'){
@@ -51016,7 +51541,9 @@ window.PlayGrips=(()=>{
    // For a roll, ladder, hand work or other full-body animation preserve the
    // authored shoulder and elbow positions. Never reach back to a slung weapon.
    if(special||fists)PlayStride.clear(s);
-   const gait=special||fists?null:PlayStride.prepare(m,s,dt);
+   // Custom bodies already have a gait, including while a sheathed shovel
+   // is briefly in the hand. Their Studio rigs have no biped velocity.
+   const gait=special||fists||m.gearFX?.custom?null:PlayStride.prepare(m,s,dt);
    if(special){
      m.contacts={};m.handScale=Math.sqrt(S.fArmR.scale.x*S.fArmR.scale.y)
    }else{
@@ -51850,7 +52377,7 @@ window.PlayRaceMotion=(()=>{
      if(!o.visible)continue;
      const d=isOff?s.offDef:s.mainDef;
      o.scale.setScalar(king?1.03:1);
-     if(rest&&d?.id!=='torch'){stow(m,o,isOff,s);continue}
+     if((rest||isOff&&s.armed===false)&&d?.id!=='torch'){stow(m,o,isOff,s);continue}
      const bow=d?.wtype==='bow',flat=d?.wtype==='gun'||d?.wtype==='xbow';
      // Preserve the real aim, with grip positions tailored to each rib cage.
      const x=isOff?(king?.528:.32):bow?(s.drawing?.04:.18):king?-.511:-.29;
@@ -51984,7 +52511,7 @@ window.PlayRaceMotion=(()=>{
      const aux=o===off,b=aux?s.offObj:s.weaponObj,d=aux?s.offDef:s.mainDef;
      o.visible=!!b&&b.visible!==false&&(!s.carry||aux&&s.carry.type!=='log');
      if(!o.visible)continue;
-     if(rest&&d?.id!=='torch'){stow(m,o,aux,s);continue}
+     if((rest||aux&&s.armed===false)&&d?.id!=='torch'){stow(m,o,aux,s);continue}
      const kind=d?.wtype;
      if(kind==='bow'||kind==='gun'||kind==='xbow'){
        const aim=new Q().setFromAxisAngle(up,-s.yaw);
@@ -52003,11 +52530,18 @@ window.PlayRaceMotion=(()=>{
        continue
      }
      if(kind!=='melee'||d.rod)continue;
+     if(o.userData.spout&&st==='idle'){
+       const amount=PlayCombat.pour(s);
+       o.rotation.set(PI/2+.94*amount,0,0);
+       o.position.z+=.175*amount;o.position.y+=.196*amount;
+       continue
+     }
      const pole=d.spear,big=!!d.twoH;
      const active=aux?!!s.atkLeft:!s.atkLeft||!s.dualOff();
      const action=active?load:0;
      const center=o.position.clone();
      const axis=new V(pole?.147:big?-.251:aux?-.102:.102,pole?.162:.888,pole?1:.623);
+     if(!aux&&d.id==='shovel')axis.lerp(new V(.25,-.74,1),PlayCombat.dig(s));
      if(guard){
        axis.set(blockDir==='up'?1:blockDir==='down'?-.99:blockDir==='left'?.21:-.19,blockDir==='up'?.092:blockDir==='down'?-.152:.93,.195);
        center.y+=blockDir==='up'?.312:.087
@@ -52049,7 +52583,7 @@ window.PlayRaceMotion=(()=>{
    if(s.frozen>0&&s.alive&&frames.get(m)?.ready)return;
    const f=frame(m,s),c=m.c;
    const incapacitated=!s.alive||['dead','ragdoll','down','kd'].includes(s.state)||s.sleeping;
-   const rest=incapacitated||s.carry||s.swimming||s.rollU>=0||s.banding||s.working||s.climbU>=0||s.armed===false;
+   const rest=incapacitated||s.carry||s.swimming||s.rollU>=0||s.banding||s.working||s.climbU>=0||(s.armed===false&&!PlayCombat.dig(s));
    let [id,t]=bodyTime(m,s,f,clip,phase,dt);
    const skill=action(s);
    if(skill&&s.combat.st==='idle'&&!s.drawing&&!s.swimming){
@@ -52724,6 +53258,13 @@ const playHD=(()=>{
      }
      m.root.position.applyQuaternion(rotation).add(origin);m.root.quaternion.premultiply(rotation);
      globalThis.PlayEnvironment?.crew?.fit(m.root,c,e.custom);
+     // Spray comes from the rendered can, including non-humanoid rigs.
+     const tool=m.c.weaponObj;
+     if(c.pourUntil>G.time&&tool?.visible&&tool.userData.spout){
+       const tip=c.pourSpout??=new V();
+       tool.updateWorldMatrix(true,false);
+       tool.localToWorld(tip.fromArray(tool.userData.spout))
+     }else if(c.pourSpout)c.pourSpout=null;
      if(!e.custom)smear(e,c);
      expose(e,c,c.scene,e.custom);stats.players++;
      if(c.charred)tint(m,'char');else if(c.frozen>0)tint(m,'ice');else if(c.hiddenFx)tint(m,'ghost');

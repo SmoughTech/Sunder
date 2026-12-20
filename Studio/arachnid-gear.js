@@ -846,7 +846,13 @@ window.ArachGear=(()=>{
      p0.lerp(p1,.5);
      p0.y=max(.34,p0.y+.065+.04*guard)
     }
-    if(bow){
+    if(main.userData.spout){
+     // Lift the silk sling enough to keep the barrel and rose off the soil.
+     p0.addScaledVector(forward,.263+.175*attack);
+     p0.y=max(.64,p0.y+.105)+.196*attack;
+     q.setFromEuler(new T.Euler(PI/2+.94*attack,yaw,0,'YXZ'));
+     grip(main,p0,hold,q,.917)
+    }else if(bow){
      const w=.835;
      p0.addScaledVector(forward,.271+.321*draw);
      q.setFromEuler(new T.Euler(-.03,yaw,1.345+.09*sway+.179*attack,'YXZ'));

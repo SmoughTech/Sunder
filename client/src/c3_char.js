@@ -253,14 +253,16 @@ class Character {
     this.effects(dt);
   }
   setCarry(cv) {
-    const key = cv ? cv.type + cv.n + (cv.wood || '') : '';
+    const key = cv ? cv.type + cv.n + (cv.wood || '') + (cv.ripe ? 'ripe' : '') : '';
     if (key === this.carryKey) return; this.carryKey = key; this.carry = cv;
     if (this.carryObj) { this.scene.remove(this.carryObj); this.carryObj = null; }
     if (!cv) return;
     const g = new THREE.Group();
     if (cv.type === 'anchor') { const a = resourceModel('ship_anchor'); a.scale.setScalar(cv.n > 1 ? 1.15 : 0.8); a.rotation.z = Math.PI / 2; g.add(a); }
+    else if (cv.type === 'berry_bush') g.add(Plants.carriedBush(cv.ripe));
     else if (cv.type === 'log') for (let i = 0; i < cv.n; i++) { const l = resourceModel('log_' + (cv.wood || 'oak')); if (i) { l.position.y += 0.2; l.position.z -= 0.04; l.rotation.y += 0.08; } g.add(l); }
     else for (let i = 0; i < cv.n; i++) { const b = mk(cyl(0.018, 0.024, 0.95, 5), mat(0x6a4a30)); b.rotation.z = Math.PI / 2 + rand(-0.12, 0.12); b.rotation.y = rand(-0.15, 0.15); b.position.set(rand(-0.06, 0.06), 0.03 + Math.floor(i / 4) * 0.04, (i % 4) * 0.04 - 0.06); g.add(b); }
+    g.visible = !(this.hiddenFx && !this.isPlayer);
     this.scene.add(g); this.carryObj = g;
   }
   applyImpulse(dir, mag) {
@@ -454,7 +456,7 @@ class Character {
     const fr = (this.feet[1].cur.x - this.pos.x) * f.x + (this.feet[1].cur.z - this.pos.z) * f.z;
     hR.set(0.2, -0.47 + Math.abs(fl) * 0.12, 0.04 + fl * 0.7); hL.set(-0.2, -0.47 + Math.abs(fr) * 0.12, 0.04 + fr * 0.7); bl.set(0, 0.5, 0.85);
     this.drawingPose = false;
-    if (this.carry) { const lg = this.carry.type === 'log'; hR.set(lg ? 0.2 : 0.15, lg ? -0.1 : -0.06, lg ? 0.26 : 0.3); hL.set(lg ? -0.2 : -0.15, lg ? -0.1 : -0.06, lg ? 0.26 : 0.3); }
+    if (this.carry) { const lg = SH.CARRY[this.carry.type]?.bulky; hR.set(lg ? 0.2 : 0.15, lg ? -0.1 : -0.06, lg ? 0.26 : 0.3); hL.set(lg ? -0.2 : -0.15, lg ? -0.1 : -0.06, lg ? 0.26 : 0.3); }
     else if (this.zombie && (this.combat.st === 'idle' || this.combat.st === 'block') && this.alive) { const s = Math.sin(G.time * 2.2 + this.id) * 0.04; hR.set(0.17, -0.05 + s, 0.47); hL.set(-0.16, -0.05 - s, 0.46); }
     else if (this.cower || this.heldT > G.time) { hR.set(0.09, 0.38, 0.16); hL.set(-0.09, 0.38, 0.16); }
     else if (this.working === 1) { const a = G.time * 5.2, up = Math.max(0, Math.sin(a)); hR.set(0.12, 0.05 + up * 0.32, 0.36 - up * 0.08); hL.set(-0.12, -0.08, 0.34); tw = 0.1; }
@@ -814,7 +816,7 @@ class Character {
       else if (J.haL && J.elL) orientTo(this.offObj, J.haL, _ta.copy(J.haL).add(_tb.subVectors(J.haL, J.elL)), UP);
     }
     if (this.weaponObj) this.weaponObj.visible = (sheath || !this.carry) && !(this.hiddenFx && !this.isPlayer);
-    if (this.offObj) this.offObj.visible = (sheath || !(this.carry && this.carry.type === 'log')) && !(this.hiddenFx && !this.isPlayer);
+    if (this.offObj) this.offObj.visible = (sheath || !SH.CARRY[this.carry?.type]?.bulky) && !(this.hiddenFx && !this.isPlayer);
     if (this.carryObj) { _ta.addVectors(J.haL, J.haR).multiplyScalar(0.5).addScaledVector(this._f, 0.06).addScaledVector(this._tu, 0.03); orientTo(this.carryObj, _ta, _tb.copy(_ta).add(this._tu), this._f); }
     if (this.ring) { this.ring.position.set(this.pos.x, 0.02, this.pos.z); this.ring.visible = this.state !== 'ragdoll' && this.state !== 'dead' && !(this.hiddenFx && !this.isPlayer); }
     // a soft patch of shade under the feet, so nobody looks like they float

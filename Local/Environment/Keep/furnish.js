@@ -2,7 +2,7 @@
 // the existing interactive object, including movable furniture aboard ships.
 const KeepFurnish=(()=>{
   const T=THREE,{PI,sin,cos,min,max,ceil,floor}=Math;
-  const types=new Set(('campfire brick_kiln furnace anvil smoke_rack sawhorse crafting_table sawmill '+
+  const types=new Set(('campfire fireplace brick_kiln furnace anvil smoke_rack sawhorse crafting_table sawmill '+
     'bed chair bench stool table nightstand wardrobe bookshelf rug chest stick_barrel rock_box log_pallet stockpile').split(' '));
   const both=[-1,1],tau=PI*2;
   const oak=0x96603b,cut=0xc98d50,elm=0xb37844,bark=0x64391f,walnut=0x552f1e,coal=0x211a1a,
@@ -40,6 +40,93 @@ const KeepFurnish=(()=>{
     };
     m.diamond=(x,y,z,w,d,c)=>m.face([x-w,y,z],[x,y,z+d],[x+w,y,z],[x,y,z-d],c);
     return m;
+  }
+  // The stone surround, fireback, grate and ironwork share a single mesh.
+  // Only the stack above the hood fades away with the roof.
+  function fireplace(m,pot){
+    const {box,roll,lathe,face,drum}=m;
+    const pale=0xb19b7b,ash=0x433432,ox=0x6a392b;
+    box(0,.046,0,1.196,.092,.816,0x64554a);
+    for(let i=-1;i<=1;i++)box(i*.402,.121,0,.394,.065,.812,stone,0,i?1:.89);
+    box(0,.646,-.296,1.05,1,.152,coal);
+    box(0,1.135,-.039,1.05,.166,.658,ash);
+    for(let i=0;i<7;i++)for(let j=0;j<4;j++){
+      const x=(j-1.5)*.232+(i%2?.056:-.056);
+      box(x,.213+i*.129,-.21,.218,.119,.051,ash,0,.7+.09*((i+j)%4),.29*max(0,1-i*.17));
+    }
+    for(const side of both){
+      box(side*.453,.69,-.059,.184,1.094,.604,ash);
+      for(let j=0;j<4;j++){
+        box(side*.461,.224+j*.134,-.011,.196,.126,.719,j%2?stone:pale,0,.95-.08*(j%3));
+      }
+      box(side*.459,.685,0,.228,.062,.747,pale);
+    }
+    // A segmental arch surrounds the opening. Fill the spandrels up to
+    // the mantel with dark masonry, leaving space for the hanging pot.
+    for(let i=0;i<13;i++){
+      const a=i*PI/13+.011,b=(i+1)*PI/13-.011,outer=i===6?.542:.508;
+      const at=(t,r,z)=>[r*cos(t),.696+r*sin(t),z],front=i===6?.383:.357;
+      const A=at(a,.354,front),B=at(b,.354,front),C=at(b,outer,front),D=at(a,outer,front);
+      face(A,D,C,B,i===6?pale:i%2?0xad6342:brick,.8+.067*(i%5));
+      face(D,at(a,outer,-.281),at(b,outer,-.281),C,ox);
+      face(B,at(b,.354,-.281),at(a,.354,-.281),A,ash,.7,.16);
+      const u=at(a-.011,.485,.298),v=at(b+.011,.485,.298);
+      face(u,[u[0],1.231,u[2]],[v[0],1.231,v[2]],v,ox);
+      if(i)face(at(a-.023,.354,.34),at(a-.023,.5,.34),at(a,.5,.34),at(a,.354,.34),ash);
+    }
+    box(0,1.246,0,1.19,.084,.788,walnut);
+    box(0,1.313,0,1.14,.052,.73,oak);
+    for(let i=0;i<4;i++){
+      const y=1.397+.111*i,w=1.02-.151*i,n=i%2?2:3;
+      box(0,y,0,w-.017,.114,.64-i*.051,ash);
+      for(let j=0;j<n;j++)box(((j+.5)/n-.5)*w,y,0,w/n-.012,.101,.662-i*.051,j%2?ox:brick,0,.78+.057*((i+j)%4));
+    }
+    for(const side of both){
+      box(.48*side,1.274,.395,.056,.119,.023,iron);
+      box(.48*side,1.278,.411,.024,.026,.012,brass);
+      box(.263*side,.224,.234,.032,.157,.036,iron);
+      roll([.263*side,.226,-.125],[.263*side,.226,.24],.023,iron);
+    }
+    box(0,.235,.258,.598,.041,.039,iron);
+    for(let j=-4;j<=4;j++){
+      const x=j*.069;
+      box(x,.177,.151,.059,.042+.021*cos(j*5),.14,ox,j*.41,.75,.94+.6*sin(j*4));
+    }
+    for(const k of [-1,1])roll([-.298,.255,k*.083+.052],[.298,.255,.052-k*.083],.048,coal,8,.11);
+    // A wrought pot crane and brass hook suspend the cauldron over the coals.
+    roll([-.38,.907,.127],[.167,.907,.127],.019,iron);
+    roll([0,.892,.127],[0,.922,.127],.032,brass);
+    if(!pot)return;
+    for(const side of both){
+      roll([0,.897,.127],[side*.208,.697,.127],.012,iron);
+      box(side*.212,.679,.127,.049,.04,.038,steel);
+    }
+    lathe(0,.127,16,[[.456,0],[.468,.119],[.56,.211],[.672,.205],[.682,.223,steel],
+      [.704,.221],[.707,.184,edge],[.651,.184]],iron);
+    drum(.66,.006,.181,0x99482b,16,0,.127);
+    for(let i=0;i<7;i++)box(.131*cos(i*4),.667,.127+.104*sin(i),.043,.021,.029,[0xe8902b,0x627332,0xc79979][i%3],i);
+  }
+  function flue(s,root,light){
+    let revision=-1,stack,cover;
+    const vent=s.obj.userData.flue={x:s.x,z:s.z,seed:s.x*2.017+s.z*5.71};
+    return ()=>{
+      if(revision!==RoofShape.revision){
+        revision=RoofShape.revision;
+        const next=RoofShape.flue(s);
+        if(next.top!==cover?.top){
+          const m=kit(light);
+          chimneyMasonry(m.box,0,0,1.78,next.top);
+          const mesh=m.mesh('Chimney');
+          if(stack){root.remove(stack);stack.geometry.dispose();stack.material.dispose()}
+          root.add(mesh);stack=mesh;vent.y=s.y+next.top+.11;
+          renderer.shadowMap.needsUpdate=true;
+        }
+        cover=next;
+      }
+      const k=vent.strength=max(0,min(1,((cover.fade?.opacity??1)-.5)*2));
+      stack.visible=k>0;stack.castShadow=k>.5;
+      stack.material.opacity=k;stack.material.transparent=k<.999;stack.material.depthWrite=k>.95;
+    };
   }
   function hearth(m,s,d){
     const {box,drum,lathe,beam,roll,polar}=m;
@@ -430,7 +517,8 @@ const KeepFurnish=(()=>{
     if(!types.has(s.type)||(!s.built&&!(frac>0)))return;
     const root=new T.Group(),light={value:0},parts={},m=kit(light),type=s.type,keep=[];
     root.name='Settlement • '+SH.BUILDS[type].name;
-    if(type==='campfire'||type==='brick_kiln'||type==='furnace')hearth(m,s,d);
+    if(type==='fireplace')fireplace(m,d.pot);
+    else if(type==='campfire'||type==='brick_kiln'||type==='furnace')hearth(m,s,d);
     else if(type==='smoke_rack'||type==='crafting_table'||type==='sawmill'||type==='anvil'||type==='sawhorse')workshop(m,s,d,parts);
     else if(SH.BUILDS[type].store)storage(m,s,d);
     else cabinet(m,s);
@@ -447,10 +535,12 @@ const KeepFurnish=(()=>{
       for(const part of Object.values(parts))part.visible=false
     }
     const hot=!!SH.FIRES[type],offset=(Number(s.id)||0)*.373;
+    const chimney=type==='fireplace'&&s.built?flue(s,root,light):null;
     let drive=0,travel=0,check=-1,busy=false;
     function update(dt){
       if(!s.built)return;
       const t=G.time;
+      chimney?.();
       if(hot){
         if(s.obj.userData.embers)s.obj.userData.embers.visible=false;
         light.value=Structs.lit(s)?.82+.094*sin(11*t+offset)+.075*sin(22.4*t):0
@@ -483,6 +573,7 @@ const KeepFurnish=(()=>{
       // The underlying structure may have been refuelled or run cold since
       // we mounted. Restore the current state on exit, not the initial one.
       if(hot&&s.obj.userData.embers)s.obj.userData.embers.visible=Structs.lit(s);
+      if(chimney)delete s.obj.userData.flue;
       for(const v of root.children){v.geometry.dispose();v.material.dispose()}
     }}
   }

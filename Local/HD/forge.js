@@ -9,6 +9,7 @@ window.PlayForge=(()=>{
  const finishes={
    // blade, polished bevel, recessed face, furniture, inlay, cabochon, light
    copper:   [0xd27e50,0xffd69f,0x723f32,0xf2ba77,0x56c9bb,0x37ffe4,.14],
+   tin:      [SH.ORES.tin.col,0xf9fff7,0x65716e,0xbf9458,0x296557,0x7ad9b0,.09],
    bronze:   [0xc68e41,0xffdc8b,0x655034,0xf5c871,0x316f71,0x51dcc8,.15],
    iron:     [0x939eae,0xe1e8f2,0x455264,0xe4aa57,0x902d25,0xff5736,.14],
    steel:    [0xb6c9dc,0xf5ffff,0x455c76,0xf3bd6c,0x235f89,0x65ccff,.22],
@@ -36,7 +37,7 @@ window.PlayForge=(()=>{
    const d=ITEMS[id];
    if(!d)return '';
    if(d.base)return d.base;
-   if(!d.metal)return id;
+   if(!d.metal||!id.startsWith(d.metal+'_'))return id;
    const key=id.slice(d.metal.length+1);
    return tools[key]||key
  }

@@ -31,23 +31,7 @@ const Hearth = (() => {
       const top=2.84+rise+(smith? .76:inn? .87:.59);
       const base=forge?2.57:2.15+rise;
       const g=section(roof,seed);
-      const a=smith? .32:inn? .29:.24;
-      const palette=smith?[0x534a41,0x61564a,0x4e4440]:[0x975941,0x83553e,0x714735];
-      const rows=Math.ceil((top-base)/.185), step=(top-base)/rows;
-      box(x,(base+top)*.5,z,2*a-.026,top-base,2*a-.026,0x402e22);
-      for(let j=0;j<rows;j++) {
-        const y=base+(j+.5)*step, cut=(j%2? .19:-.19)*a;
-        for(const s of [-1,1]) {
-          const w=a+s*cut-.012, pos=s*(a-.5*w);
-          box(x+(j%2?pos:0),y,z+(j%2?0:pos),j%2?w:a*2,step-.014,j%2?a*2:w,palette[(j+(s+1)/2)%3]);
-        }
-      }
-      box(x,top-.155,z,2*a+.077,.068,2*a+.077,0x53372b);
-      box(x,top-.01,z,2*a-.035,.032,2*a-.035,0x100905);
-      for(const s of [-1,1]){
-        box(x+s*a,top+.053,z,.147,.14,2*a+.145,0x826955);
-        box(x,top+.053,z+s*a,2*a-.147,.14,.147,0x735d4b);
-      }
+      chimneyMasonry(box,x,z,base,top,smith,inn);
       stacks.push({x,y:top+.09,z,g,smith,inn});
 
       // Choose an actual timber bay, never a doorway or an open forge front.
@@ -239,6 +223,25 @@ const Hearth = (() => {
     }
   }
 
+  // Player and settlement chimneys share the same wind and smoke batch.
+  function plume(f,night,w,{x,y,z,inn,smith},{seed,strength}){
+    if(!strength)return;
+    const wind=Math.min(2.8,w.k);
+    const chimney=smith? .365:inn? .293:.131+.046*night;
+    const tint=smith ? .45-.226*f.day*(1-f.rain) : .59+.245*f.day;
+    for(let i=0;i<19;i++){
+      // The oldest puffs begin high and move horizontally faster than
+      // fresh plumes. Vary undulation at the source, then advect it.
+      const life=f.time*(smith? .278:.239)+i/19+seed,u=life-Math.floor(life);
+      const theta=f.time*1.44-u*6.45+seed*2.56;
+      const drift=wind*u*(.56+3.32*u);
+      const side=(.33*Math.sin(theta)+.189*Math.sin(2.18*theta+seed))*u;
+      const px=x+w.x*drift+w.z*side, pz=z+w.z*drift-w.x*side;
+      const height=1.42*u+2.92*(1-Math.exp(-u))/(1+wind*.4);
+      const alpha=chimney*strength*(1-u)*(1-.62*u)*sat(u*26)*(.94+.17*Math.sin(theta));
+      veils.add(px,y+height,pz,.237+u*(1.15+.19*Math.sin(theta)),1.12,3,alpha,0,1,tint,i+seed%15,0);
+    }
+  }
   function houseEffects(f,night,w) {
     const {stacks,groups,bits,panes,candles}=town;
     for(const g of groups){
@@ -251,25 +254,7 @@ const Hearth = (() => {
       }
     }
     bits.needsUpdate=true;
-    for(const p of stacks){
-      const {x,y,z,g,inn,smith}=p;
-      if(g.strength===0)continue;
-      const wind=Math.min(2.8,w.k), seed=g.seed;
-      const chimney=smith? .365:inn? .293:.131+.046*night;
-      const tint=smith ? .45-.226*f.day*(1-f.rain) : .59+.245*f.day;
-      for(let i=0;i<19;i++){
-        // The oldest puffs begin high and move horizontally faster than
-        // fresh plumes. Vary undulation at the source, then advect it.
-        const life=f.time*(smith? .278:.239)+i/19+seed,u=life-Math.floor(life);
-        const theta=f.time*1.44-u*6.45+seed*2.56;
-        const drift=wind*u*(.56+3.32*u);
-        const side=(.33*Math.sin(theta)+.189*Math.sin(2.18*theta+seed))*u;
-        const px=x+w.x*drift+w.z*side, pz=z+w.z*drift-w.x*side;
-        const height=1.42*u+2.92*(1-Math.exp(-u))/(1+wind*.4);
-        const strength=chimney*g.strength*(1-u)*(1-.62*u)*sat(u*26)*(.94+.17*Math.sin(theta));
-        veils.add(px,y+height,pz,.237+u*(1.15+.19*Math.sin(theta)),1.12,3,strength,0,1,tint,i+seed%15,0);
-      }
-    }
+    for(const p of stacks)plume(f,night,w,p,p.g);
     for(const p of panes){
       const {x,y,z,g,inn,door,nx,nz}=p;
       const intensity=night*g.strength*flame(f.time*.52,g.seed)*(g.lamp??1)*.92;
@@ -299,12 +284,16 @@ const Hearth = (() => {
       town?.dispose();town=makeTown(place);
     }
     if(town)town.mesh.visible=!!place;
-    if(!veils && !place && !Flames.mesh?.visible)return;
+    if(!veils && !place && !Flames.mesh?.visible && !Lights.flues.length)return;
     if(!veils)veils=makeVeils();
     veils.start();
     const night=1-f.day*(1-.52*f.rain);
     if(place&&town)houseEffects(f,night,Weather.wind);
     fires(f,night,Weather.wind);
+    for(const s of Lights.flues){
+      const outlet=s.obj.userData.flue;
+      if(outlet&&s.obj.parent===scene&&s.obj.visible)plume(f,night,Weather.wind,outlet,outlet);
+    }
     veils.finish();
     if(!hot){if(town?.mesh.visible)renderer.shadowMap.needsUpdate=true;hot=true;}
   }

@@ -109,7 +109,7 @@ window.PlayRaceMotion=(()=>{
      if(!o.visible)continue;
      const d=isOff?s.offDef:s.mainDef;
      o.scale.setScalar(king?1.03:1);
-     if(rest&&d?.id!=='torch'){stow(m,o,isOff,s);continue}
+     if((rest||isOff&&s.armed===false)&&d?.id!=='torch'){stow(m,o,isOff,s);continue}
      const bow=d?.wtype==='bow',flat=d?.wtype==='gun'||d?.wtype==='xbow';
      // Preserve the real aim, with grip positions tailored to each rib cage.
      const x=isOff?(king?.528:.32):bow?(s.drawing?.04:.18):king?-.511:-.29;
@@ -243,7 +243,7 @@ window.PlayRaceMotion=(()=>{
      const aux=o===off,b=aux?s.offObj:s.weaponObj,d=aux?s.offDef:s.mainDef;
      o.visible=!!b&&b.visible!==false&&(!s.carry||aux&&s.carry.type!=='log');
      if(!o.visible)continue;
-     if(rest&&d?.id!=='torch'){stow(m,o,aux,s);continue}
+     if((rest||aux&&s.armed===false)&&d?.id!=='torch'){stow(m,o,aux,s);continue}
      const kind=d?.wtype;
      if(kind==='bow'||kind==='gun'||kind==='xbow'){
        const aim=new Q().setFromAxisAngle(up,-s.yaw);
@@ -262,11 +262,18 @@ window.PlayRaceMotion=(()=>{
        continue
      }
      if(kind!=='melee'||d.rod)continue;
+     if(o.userData.spout&&st==='idle'){
+       const amount=PlayCombat.pour(s);
+       o.rotation.set(PI/2+.94*amount,0,0);
+       o.position.z+=.175*amount;o.position.y+=.196*amount;
+       continue
+     }
      const pole=d.spear,big=!!d.twoH;
      const active=aux?!!s.atkLeft:!s.atkLeft||!s.dualOff();
      const action=active?load:0;
      const center=o.position.clone();
      const axis=new V(pole?.147:big?-.251:aux?-.102:.102,pole?.162:.888,pole?1:.623);
+     if(!aux&&d.id==='shovel')axis.lerp(new V(.25,-.74,1),PlayCombat.dig(s));
      if(guard){
        axis.set(blockDir==='up'?1:blockDir==='down'?-.99:blockDir==='left'?.21:-.19,blockDir==='up'?.092:blockDir==='down'?-.152:.93,.195);
        center.y+=blockDir==='up'?.312:.087
@@ -308,7 +315,7 @@ window.PlayRaceMotion=(()=>{
    if(s.frozen>0&&s.alive&&frames.get(m)?.ready)return;
    const f=frame(m,s),c=m.c;
    const incapacitated=!s.alive||['dead','ragdoll','down','kd'].includes(s.state)||s.sleeping;
-   const rest=incapacitated||s.carry||s.swimming||s.rollU>=0||s.banding||s.working||s.climbU>=0||s.armed===false;
+   const rest=incapacitated||s.carry||s.swimming||s.rollU>=0||s.banding||s.working||s.climbU>=0||(s.armed===false&&!PlayCombat.dig(s));
    let [id,t]=bodyTime(m,s,f,clip,phase,dt);
    const skill=action(s);
    if(skill&&s.combat.st==='idle'&&!s.drawing&&!s.swimming){

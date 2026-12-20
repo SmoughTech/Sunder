@@ -475,7 +475,11 @@ function applyRow(e, r, isMe) {
   if (f2 & 4) c.burning = Math.max(c.burning, 0.25);
   const flagged = !!(fl & 1); if (flagged !== e.flagged) { e.flagged = flagged; refreshTag(e); }
   e.hp = r[12];
-  if (c.state === 'active' || c.state === 'getup') c.setCarry(r[13] ? (r[13] >= 98 ? { type: 'anchor', n: r[13] - 97 } : r[13] >= 20 ? { type: 'log', n: r[13] - 19 } : { type: 'branch', n: r[13] }) : null);
+  const load = r[13];
+  c.setCarry(!load || (c.state !== 'active' && c.state !== 'getup') ? null :
+    load >= 98 ? { type: 'anchor', n: load - 97 } :
+    load >= 96 ? { type: 'berry_bush', n: 1, ripe: load === 97 } :
+    load >= 20 ? { type: 'log', n: load - 19 } : { type: 'branch', n: load });
   // recover from missed events
   if (st === 'active' && c.state === 'kd' && c.alive) { c.state = 'active'; c.crouch = 1; c.crouchT = 0; }   // a centaur gets its legs back under it
   if (st === 'active' && c.state === 'ragdoll' && c.alive) c.getUp();
@@ -598,11 +602,11 @@ function tryJump() {
     const L = SH.findLedge(c.pos.x, c.pos.z, Net.localY, fx, fz, standCandsC(c.pos.x, c.pos.z), freeAtC);
     if (L) { Net.climb = { cl: L, t: 0 }; Net.sta -= 10; c.combat.st = 'idle'; Net.localAtk = 0; SFX.climb(c.pos); return; }
   }
-  Net.localVy = SH.STA.jumpVel * (Net.you.carry && Net.you.carry.type === 'log' ? (Net.you.carry.n > 1 ? 0.45 : 0.6) : 1) * (1 + ((Level.p && Level.p.mods && Level.p.mods.jump) || 0)); Net.sta -= SH.STA.jump;
+  Net.localVy = SH.STA.jumpVel * (SH.CARRY[Net.you.carry?.type]?.bulky ? (Net.you.carry.n > 1 ? 0.45 : 0.6) : 1) * (1 + ((Level.p && Level.p.mods && Level.p.mods.jump) || 0)); Net.sta -= SH.STA.jump;
 }
 function tryRoll() {
   const c = me(); if (!c || c.state !== 'active' || !Net.you || Net.climb || Net.roll || legGone(c) || c.frozen > 0) return;
-  if (Net.localY > (Net.ground || 0) + 0.05 || Net.swim || SH.waterDepth(c.pos.x, c.pos.z) > 0.5 || Net.sta < SH.STA.roll || (Net.you.carry && Net.you.carry.type === 'log') || c.combat.st === 'strike') return;
+  if (Net.localY > (Net.ground || 0) + 0.05 || Net.swim || SH.waterDepth(c.pos.x, c.pos.z) > 0.5 || Net.sta < SH.STA.roll || SH.CARRY[Net.you.carry?.type]?.bulky || c.combat.st === 'strike') return;
   const I = Net.inp || {}; let dx = I.mx || 0, dz = I.mz || 0; const l = Math.hypot(dx, dz); if (l < 0.2) { dx = Math.sin(c.yaw); dz = Math.cos(c.yaw); } else { dx /= l; dz /= l; }
   Net.roll = { t: 0, dx, dz }; Net.sta -= SH.STA.roll; queueAction('roll', [+dx.toFixed(3), +dz.toFixed(3)]); c.combat.st = 'idle'; Net.localAtk = 0; SFX.roll(c.pos);
 }
@@ -620,7 +624,7 @@ function localSpeed(c, mx, mz) {
   let sp = (Input.keys.ShiftLeft || Input.keys.ShiftRight) && !crouch && Net.sta > 1 && !back ? 5.8 : crouch ? 1.6 : back ? 2.5 : 3.0;
   if (Net.band > 0) sp = Math.min(sp, 1.3); if (!Net.deck && !(Net.localY > SH.WL + 0.05)) sp *= SH.waterSpeed(c.pos.x, c.pos.z);
   if (c.combat.st === 'block') sp = 1.7; if (c.combat.st === 'strike') sp *= 0.6;
-  const cv = you && you.carry; if (cv) sp *= cv.type === 'log' ? (cv.n > 1 ? 0.45 : 0.55) : (cv.n > 6 ? 0.82 : 0.92);
+  const cv = you && you.carry; if (cv) sp *= SH.CARRY[cv.type]?.bulky ? (cv.n > 1 ? 0.45 : 0.55) : (cv.n > 6 ? 0.82 : 0.92);
   if (you && you.pull) sp *= SH.WAGON.footMul;
   if (!c.loaded && you && you.equip && (SH.WEAPONS[you.equip.main] || {}).ranged === 'xbow') sp *= 0.5;
   if (c.missing.size) sp *= 0.85; return sp;
@@ -769,6 +773,7 @@ function onEvent(e) {
     case 'tshot': Lane.shot(e); break;
     case 'tp': { if (e.id === Net.myId) { Net.hist = []; Net.climb = null; Net.roll = null; } break; }
     case 'splash': { splashAt(e.x, e.z, !!e.big); break; }
+    case 'waterPlots': WateringCan.pour(e); break;
     case 'cannon': { const p = new V3(e.x, e.y, e.z); for (let i = 0; i < 26; i++) FXS.spawn(p, rand(-1.5, 1.5), rand(0.5, 3), rand(-1.5, 1.5), i < 6 ? 0xffc060 : 0x9a9690, rand(0.5, 1.1), 7); SFX.thud(p, true); SFX.noise({ dur: 0.9, f: 260, f2: 60, q: 0.7, v: 0.6, type: 'lowpass', pos: p, a: 0.005 }); break; }
     case 'spores': { const p = new V3(e.x, GH(e.x, e.z) + 0.8, e.z); for (let i = 0; i < 46; i++) FXS.spawn(p, rand(-1, 1) * e.r * 0.9, rand(0.2, 1.6), rand(-1, 1) * e.r * 0.9, i % 3 ? 0xb8e070 : 0xe0d070, rand(0.8, 1.6), 1.5); SFX.noise({ dur: 0.6, f: 900, f2: 300, q: 0.5, v: 0.18, type: 'lowpass', pos: p, a: 0.05 }); break; }
     case 'gulp': { const t = Net.chars.get(e.id); if (t) { t.c.full = true; setTimeout(() => { t.c.full = false; }, 2600); SFX.thud(t.c.pos, false); } if (e.t === Net.myId) feed('Swallowed by a giant toad!', 'bad'); break; }
@@ -825,13 +830,17 @@ function onEvent(e) {
     case 'tadd': if (Chunks.has(e.tr.x, e.tr.z)) Trees.add(e.tr); break;
     case 'tgone': Trees.remove(e.id); break;
     case 'rock': if (e.gone) Rocks.remove(e.id); else if (e.r && Chunks.has(e.r.x, e.r.z)) Rocks.add(e.r); break;
-    case 'dig': { const p = new V3(e.x, GH(e.x, e.z) + 0.1, e.z); if (!SFX.play('step_dirt', p, { v: 0.5, rate: 0.8 })) SFX.noise({ dur: 0.22, f: 500, f2: 200, q: 0.9, v: 0.3, type: 'lowpass', pos: p }); for (let i = 0; i < 10; i++) FXS.spawn(p, rand(-1, 1), rand(1, 2.5), rand(-1, 1), pick([0x8f6048, 0x7a5038, 0x9a6a50]), rand(0.3, 0.6), 9); break; }
+    case 'dig': {
+      if (e.bush) { const c = Net.chars.get(e.id)?.c; if (c) c.digUntil = G.time + 0.45; }
+      const p = new V3(e.x, GH(e.x, e.z) + 0.1, e.z); if (!SFX.play('step_dirt', p, { v: 0.5, rate: 0.8 })) SFX.noise({ dur: 0.22, f: 500, f2: 200, q: 0.9, v: 0.3, type: 'lowpass', pos: p }); for (let i = 0; i < 10; i++) FXS.spawn(p, rand(-1, 1), rand(1, 2.5), rand(-1, 1), pick([0x8f6048, 0x7a5038, 0x9a6a50]), rand(0.3, 0.6), 9); break;
+    }
     case 'item': if (Items.map.has(e.i.id) || Chunks.has(e.i.x, e.i.z)) Items.set(e.i); break;
     case 'ring': Tele.ring(e); break;
     case 'tele': Tele.lane(e); break;
     case 'poi': Camps.set(e.p); break;
     case 'bcast': { const t = Net.chars.get(e.id); if (t) SFX.noise({ dur: 0.7, f: 160, f2: 80, q: 1.4, v: 0.4, type: 'lowpass', pos: t.c.pos.clone(), a: 0.1 }); break; }
     case 'igone': Items.remove(e.id); break;
+    case 'pickup': if (e.id === Net.myId) SFX.pickup(); break;
     case 'craft': { const t = Net.chars.get(e.id); if (t) { if (e.id === Net.myId) SFX.pickup(); else SFX.click(t.c.pos); for (let i = 0; i < 10; i++) FXS.spawn(t.c.joints.haR, rand(-1, 1), rand(0, 2), rand(-1, 1), 0xf3d998, 0.4); } break; }
     case 'plant': Plants.set(e.p); break;
     case 'harvest': { const p = new V3(e.x, GH(e.x, e.z) + 0.3, e.z); if (!SFX.play('step_grass', p, { v: 0.45, rate: 1.3 })) SFX.noise({ dur: 0.18, f: 1400, f2: 600, q: 1.2, v: 0.25, pos: p }); for (let i = 0; i < 8; i++) FXS.spawn(p, rand(-1, 1), rand(0.5, 2), rand(-1, 1), e.type === 'berry' ? 0xc0182a : 0x8aa04a, rand(0.3, 0.6), 6); break; }

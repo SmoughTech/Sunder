@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 111;
+  const PROTOCOL = 112;
   const INV_SIZE = 24;
   /* packs: worn in the pack slot, each adds places to your inventory */
   const PACKS = { satchel: 8, backpack: 16, explorer_pack: 24 };
@@ -449,6 +449,7 @@
     stone_pick: { dmg: 14, speed: 0.9, reach: 0.56, kind: 'pierce', dism: 0.2, knock: 3, mine: 1 },
     stone_knife: { dmg: 11, speed: 1.5, reach: 0.26, kind: 'cut', dism: 0.45, knock: 2 },
     hoe: { dmg: 9, speed: 1.1, reach: 0.6, kind: 'blunt', dism: 0, knock: 3 },
+    shovel: { dmg: 13, speed: 1, reach: 0.68, kind: 'blunt', dism: 0, knock: 4 },
     fishing_rod: { dmg: 3, speed: 1.0, reach: 0.9, kind: 'blunt', dism: 0, knock: 1, rod: true },
     spyglass: { dmg: 2, speed: 1.0, reach: 0.6, kind: 'blunt', dism: 0, knock: 1, spy: true },
     iron_axe: { dmg: 22, speed: 1.05, reach: 0.6, kind: 'cut', dism: 0.9, knock: 3, chop: 2 },
@@ -526,6 +527,7 @@
     raw_tile: { name: 'Unfired Roof Tile', stack: 30, kind: 'res' }, roof_tile: { name: 'Roof Tile', stack: 40, kind: 'res' },
     iron_ore: { name: 'Iron Ore', stack: 20, kind: 'res' }, iron_bar: { name: 'Iron Bar', stack: 20, kind: 'res' },
     hoe: { name: 'Hoe', slot: 'main', stack: 1, kind: 'tool' }, bucket: { name: 'Bucket', stack: 1, kind: 'res' }, bucket_water: { name: 'Bucket of Water', stack: 1, kind: 'res' },
+    shovel: { name: 'Shovel', slot: 'main', stack: 1, kind: 'tool' },
     acorn: { name: 'Acorn', stack: 20, kind: 'res', tree: 'oak' }, pine_cone: { name: 'Pine Cone', stack: 20, kind: 'res', tree: 'pine' }, birch_seed: { name: 'Birch Seeds', stack: 20, kind: 'res', tree: 'birch' },
     carrot_seed: { name: 'Carrot Seeds', stack: 30, kind: 'res', seed: 'carrot' }, onion_seed: { name: 'Onion Sets', stack: 30, kind: 'res', seed: 'onion' }, wheat_seed: { name: 'Wheat Seeds', stack: 30, kind: 'res', seed: 'wheat' },
     wheat: { name: 'Wheat', stack: 30, kind: 'res' }, dough: { name: 'Dough', stack: 10, kind: 'food', food: 2, cook: 'bread', cookT: 25 }, bread: { name: 'Bread', stack: 10, kind: 'food', food: 40, buff: { sta: 0.25, t: 300 } },
@@ -648,7 +650,15 @@
     star: { name: 'Star Metal', bar: 'star_bar', col: 0xc8b8ff, k: 2.3, mine: 6, chop: 3.8 }
   };
   /* tool ids per metal; iron keeps its old ids */
-  const metalTool = (m, t) => m === 'iron' ? (t === 'sword' ? 'sword' : 'iron_' + t) : m + '_' + t;
+  const metalTool = (m, t) => m === 'iron' && (t === 'sword' || t === 'watering_can') ? t : m + '_' + t;
+  // Soft tin can hold water even though it can't hold a cutting edge.
+  const WATER_METALS = { ...METALS, tin: ORES.tin };
+  for (const [metal, M] of Object.entries(WATER_METALS)) {
+    const id = metalTool(metal, 'watering_can');
+    ITEMS0[id] = { name: M.name + ' Watering Can', slot: 'main', stack: 1, kind: 'tool', metal, waterCap: 24 };
+    WEAPONS[id] = { dmg: 0, speed: 1, reach: 0.4, kind: 'blunt', dism: 0, knock: 0, watering: true };
+    if (metal !== 'iron') WEAPONS[id].base = 'watering_can';
+  }
   /* every metal also makes every forged weapon; iron keeps the plain ids (dagger, axe, mace...) */
   const METAL_ARMS = { dagger: { base: 'dagger', nm: 'Dagger', bars: 1, wood: { branch: 1 } }, spear: { base: 'spear', nm: 'Spear', bars: 1, wood: { branch: 2 } }, battleaxe: { base: 'axe', nm: 'Battle Axe', bars: 3, wood: { plank: 1 } }, mace: { base: 'mace', nm: 'Mace', bars: 4, wood: { plank: 1 } },
     greatsword: { base: 'greatsword', nm: 'Greatsword', bars: 6, wood: { plank: 1 } }, warhammer: { base: 'warhammer', nm: 'War Hammer', bars: 6, wood: { plank: 2 } }, execaxe: { base: 'execaxe', nm: "Executioner's Axe", bars: 7, wood: { plank: 2 } } };
@@ -685,7 +695,24 @@
     smith: [['iron_bar', 20], ['brick', 40], ['clay', 30], ['roof_tile', 20], ['plank', 20], ['iron_ore', 10], ['raw_brick', 12], 'iron_pick'],
     armor: ['cap_leather', 'helm_iron', 'helm_kettle', 'hat_wizard', 'hood', 'crown', 'jerkin', 'chainmail', 'plate', 'robe', 'doublet', 'pants_leather', 'greaves', 'kilt', 'boots', 'sabatons', 'sandals', 'gloves', 'gauntlets', 'cape_red', 'cloak_dark', 'cape_royal', 'quiver']
   };
-  const CARRY = { log: { name: 'Log', max: 1 } };
+  const CARRY = {
+    log: { name: 'Log', max: 2, bulky: true },
+    berry_bush: { name: 'Berry Bush', max: 1, bulky: true }
+  };
+  // The gathering prompt and the server choose the same plant. A dug-up
+  // root ball takes priority over fruit, including in a cluster of bushes.
+  function nearestPlant(plants, x, z, r, digging = false) {
+    let best = null, bd = r;
+    for (const p of plants) {
+      if (p.held || Math.abs(p.x - x) >= r || Math.abs(p.z - z) >= r) continue;
+      if (digging ? (p.type !== 'berry' || p.loose) : (!p.ripe && !p.loose)) continue;
+      const d = Math.hypot(p.x - x, p.z - z);
+      if (d >= r) continue;
+      const score = p.loose ? d - r : d;
+      if (score < bd || (score === bd && p.id < best.id)) { bd = score; best = p; }
+    }
+    return best;
+  }
   const RECIPES = [
     ...[1, 2, 3, 4, 5].map(t => ({ id: 'portal_key_' + t, name: 'Portal Key ' + ['I', 'II', 'III', 'IV', 'V'][t - 1], needs: { ['essence_c' + t]: 1, ['essence_i' + t]: 1 }, desc: `Opens a portal to a tier ${t} dungeon. Use it from your bags out in the wild.` })),
     { id: 'stone_axe', name: 'Stone Axe', needs: { branch: 1, stone: 2 }, desc: 'Chops trees, branches and logs.' },
@@ -740,13 +767,14 @@
     { id: 'spyglass', name: 'Spyglass', needs: { bronze_bar: 2, jar: 2 }, station: 'anvil', desc: 'Hold it in your hand and hold the left mouse button to see much farther than the naked eye, towards where you point. A lookout\'s tool.' },
     { id: 'fishing_rod', name: 'Fishing Rod', needs: { branch: 2, fiber: 6 }, desc: 'Hold the left mouse button to cast farther, then wait for a bite. Click when the float goes under, hold to reel in, and let go when the fish runs or the line snaps.' },
     { id: 'hoe', name: 'Hoe', needs: { branch: 2, stone: 1 }, desc: 'Tills soil into farm plots (Build tab).' },
-    { id: 'bucket', name: 'Bucket', needs: { plank: 3, fiber: 2 }, station: 'table', desc: 'Fill it at any water (F), then water your crops (F).' },
+    { id: 'shovel', name: 'Shovel', needs: { branch: 2, stone: 2, fiber: 1 }, desc: 'Dig up berry bushes to transplant them. Doubles as a blunt weapon.' },
+    { id: 'bucket', name: 'Bucket', needs: { plank: 3, fiber: 2 }, station: 'table', desc: 'Press E by the water to fill it, then E at a dry plot to water nearby crops.' },
     { id: 'dough', name: 'Dough', needs: { wheat: 3 }, station: 'table', desc: 'Bake it on a campfire into bread.' },
     { id: 'raw_brick', name: 'Mold Bricks ×2', needs: { clay: 3 }, out: 2, desc: 'Shape clay into bricks. Fire them in a brick kiln.' },
     { id: 'raw_tile', name: 'Mold Roof Tiles ×2', needs: { clay: 3 }, out: 2, desc: 'Shape clay into roof tiles. Fire them in a brick kiln.' },
     { id: 'shortbow', name: 'Short Bow', needs: { branch: 2, fiber: 4 }, station: 'table', desc: 'Quick to draw.' },
     { id: 'longbow', name: 'Longbow', needs: { plank: 2, fiber: 6 }, station: 'table', desc: 'Slow to draw, hits hard.' },
-    { id: 'cauldron', name: 'Cauldron', needs: { iron_bar: 2 }, station: 'anvil', desc: 'Hang it over a campfire (open the fire with F) to cook soups and stews.' },
+    { id: 'cauldron', name: 'Cauldron', needs: { iron_bar: 2 }, station: 'anvil', desc: 'Hang it over a campfire or fireplace with F to cook soups and stews.' },
     { id: 'shield_round', name: 'Round Shield', needs: { plank: 4, iron_bar: 1 }, station: 'anvil', desc: 'Planks bound with an iron rim.' },
     { id: 'iron_axe', name: 'Iron Axe', needs: { iron_bar: 2, branch: 1 }, station: 'anvil', desc: 'Chops twice as fast as stone.' },
     { id: 'iron_pick', name: 'Iron Pickaxe', needs: { iron_bar: 2, branch: 1 }, station: 'anvil', desc: 'Mines twice as fast and finds more ore.' },
@@ -768,6 +796,11 @@
     { id: 'chainmail', name: 'Chainmail', needs: { iron_bar: 8 }, station: 'anvil', desc: 'Thousands of riveted rings.' },
     { id: 'plate', name: 'Plate Cuirass', needs: { iron_bar: 10, deer_hide: 1 }, station: 'anvil', desc: 'The best protection there is.' }
   ];
+  for (const [metal, M] of Object.entries(WATER_METALS)) {
+    const id = metalTool(metal, 'watering_can');
+    RECIPES.push({ id, name: ITEMS[id].name, needs: { [M.bar]: 2 }, station: 'anvil',
+      desc: 'Refill at the water. Tap to water a single plot or hold to water a row or a patch.' });
+  }
   for (const m in METALS) { if (m === 'iron') continue; const b = METALS[m].bar;
     RECIPES.push({ id: metalTool(m, 'pick'), name: `${METALS[m].name} Pickaxe`, needs: { [b]: 2, branch: 1 }, station: 'anvil', desc: `Breaks ore up to ${Object.values(ORES).filter(o => o.hard <= METALS[m].mine).map(o => o.name.toLowerCase()).slice(-2).join(' and ')}.` },
       { id: metalTool(m, 'axe'), name: `${METALS[m].name} Axe`, needs: { [b]: 2, branch: 1 }, station: 'anvil', desc: 'Chops faster the better the metal.' },
@@ -781,9 +814,10 @@
     { id: 'darksteel_bar', name: 'Darksteel ×2', needs: { steel_bar: 2, magmite_bar: 1, obsidian: 2 }, out: 2, station: 'anvil', work: 16, desc: 'Steel, magmite and black glass hammered together.' },
     { id: 'flint_knife', name: 'Flint Knife', needs: { flint: 2, branch: 1, fiber: 1 }, desc: 'A knapped flint blade: sharper than stone.' },
     { id: 'obsidian_dagger', name: 'Obsidian Dagger', needs: { obsidian: 3, branch: 1, fiber: 2 }, desc: 'Volcanic glass: the sharpest edge there is.' });
-  const STATIONS = { mill: { name: 'Sawmill', build: 'sawmill' }, saw: { name: 'Sawhorse', build: 'sawhorse' }, table: { name: 'Crafting Table', build: 'crafting_table' }, fire: { name: 'lit Campfire', build: 'campfire' }, anvil: { name: 'Anvil', build: 'anvil' } };
+  const STATIONS = { mill: { name: 'Sawmill', build: 'sawmill' }, saw: { name: 'Sawhorse', build: 'sawhorse' }, table: { name: 'Crafting Table', build: 'crafting_table' }, fire: { name: 'lit campfire or fireplace', build: 'campfire' }, anvil: { name: 'Anvil', build: 'anvil' } };
   const BUILDS = {
     campfire: { name: 'Campfire', needs: { branch: 6, stone: 4 }, r: 0.45, h: 0.35, desc: 'Burns branches and logs. Cooks food and lights the night.' },
+    fireplace: { name: 'Fireplace', needs: { stone: 12, branch: 4 }, r: 0.62, h: 2.18, furn: true, desc: 'Build on a house floor. The chimney rises through the roof. Press F to cook, hang a cauldron or feed the fire with branches or logs.' },
     sawhorse: { name: 'Sawhorse', needs: { log: 1, branch: 4, fiber: 2 }, r: 0.55, h: 0.9, desc: 'Lay a carried log on it (F), then stand at it and saw (F) to cut it into four planks. Settlers who craft will saw for you.' },
     sawmill: { name: 'Sawmill', needs: { log: 4, plank: 6, iron_bar: 2 }, r: 0.8, h: 1.3, desc: 'A treadle saw with an iron blade. Cuts planks into sticks (Sticks ×4 in the crafting menu, standing next to it).' },
     crafting_table: { name: 'Crafting Table', needs: { log: 2, branch: 4, fiber: 2 }, r: 0.55, h: 0.85, desc: 'Unlocks clothing and other table recipes.' },
@@ -834,13 +868,13 @@
     guard_post: { name: 'Guard Post', needs: { log: 4, plank: 10, iron_bar: 3 }, r: 1.3, h: 4.8, piece: 'tower', hidden: true, desc: 'A town watchtower. Guards come from it while it stands.' },
     death_totem: { name: 'Death Totem', needs: {}, r: 0.3, h: 1.9, hidden: true, desc: 'Raised where someone died. Whoever it was raised for wins back the experience they lost there by touching it. It falls if they die again first.' },
     guildstone: { name: 'Guildstone', needs: { stone: 30, plank: 4, fiber: 8 }, r: 0.6, h: 2.4, desc: 'Founds and keeps a guild: a lasting party that stays together while members are offline. Raise it anywhere you may build: outdoors, inside your house, or on the deck of your galleon. Then press F at it to found the guild. Others apply here, and the guild is managed here. One per player. Press E at your own to raise it into a Guild Waystone (20 stone, 4 iron bars, 3 incorporeal essence): a runic gate your guild can travel to and from.' },
-    cabin: { name: 'Log Cabin', needs: {}, r: 2.4, h: 4.0, piece: 'prefab', prefab: 'cabin', desc: 'A whole one-room log cabin from a single site: 2×2 floor, a door, shuttered windows, a lean-to roof, a bed, nightstand, table, chair, rug and a lamp, and a sign by the door. Ready for a settler.' },
-    cottage: { name: 'Cottage', needs: {}, r: 2.9, h: 4.2, piece: 'prefab', prefab: 'cottage', desc: 'A long log cottage with a steep thatched gable roof: 2×3 floor, a door, shuttered windows, a bed, nightstand, table, chair, bench, rug, lamp and candles, and a sign by the door.' },
-    brick_house: { name: 'Brick House', needs: {}, r: 3.0, h: 4.4, piece: 'prefab', prefab: 'brick_house', desc: 'A brick house with a tiled gable roof: 3×2 floor, a door, shuttered windows, a bed, nightstand, wardrobe, bookshelf, table, chair, rug and a lamp, and a sign by the door.' },
+    cabin: { name: 'Log Cabin', needs: {}, r: 2.4, h: 4.0, piece: 'prefab', prefab: 'cabin', desc: 'A whole one-room log cabin from a single site: 2×2 floor, a door, shuttered windows, a lean-to roof, a fireplace with a chimney, a bed, nightstand, table, chair, rug and a lamp, and a sign by the door. Ready for a settler.' },
+    cottage: { name: 'Cottage', needs: {}, r: 2.9, h: 4.2, piece: 'prefab', prefab: 'cottage', desc: 'A long log cottage with a steep thatched gable roof: 2×3 floor, a door, shuttered windows, a fireplace with a chimney, a bed, nightstand, table, chair, bench, rug, lamp and candles, and a sign by the door.' },
+    brick_house: { name: 'Brick House', needs: {}, r: 3.0, h: 4.4, piece: 'prefab', prefab: 'brick_house', desc: 'A brick house with a tiled gable roof: 3×2 floor, a door, shuttered windows, a fireplace with a chimney, a bed, nightstand, wardrobe, bookshelf, table, chair, rug and a lamp, and a sign by the door.' },
     house_roof: { name: 'Roof', needs: {}, r: 2.4, h: 1.6, piece: 'hroof', shape: 'hroof', hidden: true, desc: 'The roof of a ready-made house.' },
     settle_sign: { name: 'Settlement Sign', needs: { plank: 2, branch: 1 }, r: 0.2, h: 1.3, desc: 'A sign by a house door. F turns it between Open for settlement and Closed: a settler only moves into the bedroom next to an open sign. Shows what the house still needs.' },
     town_banner: { name: 'Settlement Banner', needs: { plank: 2, branch: 4, fiber: 6 }, r: 0.35, h: 3.2, desc: 'Founds your settlement. Settlers move in when there are free bedrooms within 30 m of it (each a small house of its own: at least 2×2 floor squares, four walls with a door, a roof over every square, one bed and a piece of furniture). One per player.' },
-    smoke_rack: { name: 'Smoke Rack', needs: { branch: 6, fiber: 4 }, r: 0.45, h: 1.4, desc: 'Smokes meat and mushrooms slowly. Needs a lit campfire within 2.5 m.' },
+    smoke_rack: { name: 'Smoke Rack', needs: { branch: 6, fiber: 4 }, r: 0.45, h: 1.4, desc: 'Smokes meat and mushrooms slowly. Needs a lit campfire or fireplace within 2.6 m.' },
     stick_barrel: { name: 'Barrel of Sticks', needs: { plank: 4, fiber: 2 }, r: 0.4, h: 1.0, store: { only: ['branch'], cap: 80 }, desc: 'Holds up to 80 branches.' },
     log_pallet: { name: 'Log Pallet', needs: { plank: 4, branch: 4 }, r: 0.95, h: 0.4, store: { only: ['log'], cap: 12 }, desc: 'Stack up to 12 logs. F with a log in your arms puts it down here.' },
     rock_box: { name: 'Box of Rocks', needs: { plank: 5 }, r: 0.5, h: 0.6, store: { only: ['stone', 'clay', 'flint', 'coal', 'obsidian'].concat(Object.values(ORES).filter(o => o.bar).map(o => o.item)), cap: 100 }, desc: 'Holds stone, clay, ore, coal, flint and obsidian.' },
@@ -851,7 +885,7 @@
     wagon: { name: 'Wagon', needs: { plank: 14, log: 2, iron_bar: 2 }, r: 0.95, h: 1.1, store: { stacks: 16 }, wagon: true, desc: 'A four-wheeled cart that holds 16 stacks and opens like an unlocked chest. Press F at its tongue to pull it by hand (you walk slower), or ride a horse up to the tongue and press F to hitch it. F at the tongue on foot unhitches it. Can be built anywhere.' },
     chest: { name: 'Chest', needs: { plank: 6, iron_bar: 1 }, r: 0.5, h: 0.6, furn: true, store: { stacks: 24, perm: true }, desc: 'Holds 24 stacks of anything. You choose who may open it: only you, your party, your guild, or anyone.' },
     stockpile: { name: 'Stockpile', store: { cap: 400 }, needs: { plank: 4, log: 1 }, r: 0.7, h: 0.7, desc: 'Settlers bring what they gather and harvest here. F takes everything that fits in your bags.' },
-    farm_plot: { name: 'Farm Plot', needs: {}, r: 0.6, h: 0.05, piece: 'plot', shape: 'plot', instant: true, tool: 'hoe', desc: 'Till a 1.2 m square of soil with a hoe. Then plant seeds in it with F.' },
+    farm_plot: { name: 'Farm Plot', needs: {}, r: 0.6, h: 0.05, piece: 'plot', shape: 'plot', instant: true, tool: 'hoe', desc: 'Till a 1.2 m square of soil with a hoe. Press E to plant seeds and harvest. Water the soil with a bucket or watering can.' },
     brick_kiln: { name: 'Brick Kiln', needs: { clay: 10, stone: 8 }, r: 0.65, h: 1.5, desc: 'Fires bricks and roof tiles. Burns branches and logs.' },
     furnace: { name: 'Furnace', needs: { brick: 12, clay: 4, stone: 4 }, r: 0.6, h: 1.7, desc: 'Smelts iron ore into iron bars. Burns branches and logs.' },
     anvil: { name: 'Anvil', needs: { copper_bar: 3, log: 1 }, r: 0.42, h: 0.8, desc: 'Forge iron tools, weapons and armor here.' },
@@ -864,11 +898,13 @@
   /* stations that burn fuel and turn what you put in them into something else */
   const FIRES = {
     campfire: { name: 'Campfire', slots: 3, verb: 'Cook' },
+    fireplace: { name: 'Fireplace', slots: 3, verb: 'Cook' },
     brick_kiln: { name: 'Brick Kiln', slots: 4, batch: 6, verb: 'Fire', make: { raw_brick: ['brick', 30], raw_tile: ['roof_tile', 30], clay: ['brick', 45] } },
     furnace: { name: 'Furnace', slots: 3, batch: 4, verb: 'Smelt', make: Object.assign({ sand: ['jar', 25] }, Object.fromEntries(Object.values(ORES).filter(o => o.bar).map(o => [o.item, [o.bar, o.t]]))) },
     smoke_rack: { name: 'Smoke Rack', slots: 4, batch: 4, verb: 'Smoke', needFire: 2.6, make: { venison: ['smoked_venison', 90], game_meat: ['jerky', 90], shark_meat: ['jerky', 90], whale_meat: ['jerky', 90], lion_meat: ['jerky', 90], horse_meat: ['jerky', 90], mushroom: ['dried_mushroom', 60], ...Object.fromEntries(Object.keys(FISH).map(k => ['fish_' + k, ['smoked_fish', 75]])) } }
   };
-  /* one-pot meals for a campfire with a cauldron hung over it; water comes from a bucket */
+  const isCookingFire = type => type === 'campfire' || type === 'fireplace';
+  /* One-pot meals use a cauldron over a cooking fire and water from a bucket. */
   const POT = {
     vegetable_soup: { name: 'Vegetable Soup', needs: { carrot: 2, onion: 1, mushroom: 1, bucket_water: 1 }, t: 40, n: 2 },
     rabbit_stew: { name: 'Rabbit Stew', needs: { skinned_rabbit: 1, carrot: 1, onion: 1, bucket_water: 1 }, t: 50, n: 2 },
@@ -891,7 +927,7 @@
   const describeBuff = b => !b ? '' : [b.hp ? `+${b.hp} health/s` : '', b.sta ? `+${Math.round(b.sta * 100)}% stamina regen` : '', b.max ? `+${b.max} max health` : ''].filter(Boolean).join(', ') + ` for ${b.t >= 120 ? Math.round(b.t / 60) + ' min' : b.t + ' s'}`;
   function fireMake(type, id) {
     const F = FIRES[type]; if (!F) return null;
-    if (id && id.startsWith('pot:')) { const P = POT[id.slice(4)]; return P && type === 'campfire' ? { out: id.slice(4), t: P.t, burn: false } : null; }
+    if (id && id.startsWith('pot:')) { const P = POT[id.slice(4)]; return P && isCookingFire(type) ? { out: id.slice(4), t: P.t, burn: false } : null; }
     if (!F.make) { const d = ITEMS[id]; return d && d.cook ? { out: d.cook, t: d.cookT, burn: true } : null; }
     const m = F.make[id]; return m ? { out: m[0], t: m[1], burn: false } : null;
   }
@@ -914,7 +950,34 @@
   };
   /* settlements: a banner, beds and the settlers who move in */
   const SETTLE = { r: 30, maxPer: 10, maxAll: 40, arrive: 0.1, gap: 70, jobs: ['farmer', 'gatherer', 'crafter', 'guard'], stock: 400 };
-  const FARM = { dry: 0.3, wetDays: 0.75, cell: 1.2, waterR: 2.0 };
+  const FARM = {
+    dry: 0.3, wetDays: 0.75, cell: 1.2, waterR: 2.0,
+    reach: 2.4, rowTime: 0.45, patchTime: 1, pourCd: 0.32,
+    waterTier(seconds) { return seconds >= this.patchTime ? 2 : seconds >= this.rowTime ? 1 : 0; },
+    canFill(x, z, yaw, depth) {
+      return depth(x, z) > 0.05 || depth(x + Math.sin(yaw) * 0.8, z + Math.cos(yaw) * 0.8) > 0.1;
+    },
+    // The client previews the same grid the server waters. The chosen plot
+    // starts the row. Skip wet cells and spend the last drops nearest first.
+    waterPlots(x, z, yaw, start, tier, plots, water) {
+      if (!start || !start.built || start.type !== 'farm_plot' || water <= 0) return [];
+      let dx = start.x - x, dz = start.z - z;
+      if (Math.hypot(dx, dz) > this.reach) return [];
+      if (Math.hypot(dx, dz) < 0.15) { dx = Math.sin(yaw); dz = Math.cos(yaw); }
+      const fx = Math.abs(dx) > Math.abs(dz) ? Math.sign(dx) : 0, fz = fx ? 0 : Math.sign(dz);
+      const cells = [];
+      for (const p of tier ? plots : [start]) {
+        if (p.type !== 'farm_plot' || !p.built || p.wet || p.wetT > 0 || p.ship != null) continue;
+        const u = (p.x - start.x) / this.cell, v = (p.z - start.z) / this.cell;
+        const a = u * fx + v * fz, b = u * fz - v * fx;
+        const row = Math.round(a), col = Math.round(b);
+        if (row < 0 || row > 2 || Math.abs(col) > (tier === 2 ? 1 : 0)) continue;
+        if (Math.abs(a - row) > 0.03 || Math.abs(b - col) > 0.03) continue;
+        cells[3 * row + (col === 0 ? 0 : col < 0 ? 1 : 2)] = p;
+      }
+      return cells.filter(Boolean).slice(0, water);
+    }
+  };
   const STA = { max: 150, regen: 20, regenBlock: 7, delay: 0.9, sprint: 14, jump: 12, kick: 12, roll: 16, jumpVel: 5.7, grav: 16, attack: w => 5 + w.dmg * 0.22, blocked: dmg => 6 + dmg * 0.35 };
   /* ammunition: bows shoot arrows, crossbows shoot bolts; the best you carry is used first */
   const quiverOk = id => !!(AMMO[id] && (AMMO[id].for === 'bow' || AMMO[id].for === 'xbow'));
@@ -936,6 +999,25 @@
   function climbMode(b) { return (b.kind === 'palisade' || b.kind === 'fence' || b.kind === 'bigpal') ? 'over' : (b.kind === 'prop' || b.kind === 'roof' || b.kind === 'stall' || b.kind === 'well' || b.kind === 'floor' || b.kind === 'bed' || b.kind === 'deck') ? 'top' : null; }
   /* building pieces on a 2.4 m grid */
   const GRID = 2.4, WALL_H = 2.6, WALL_T = 0.3;
+  // A hearth can straddle adjacent floors, including on rotated house grids.
+  // Keep its entire stone base supported. The roof can go on before or after it.
+  function fireplaceBase(x, z, rot, structures, planning = false) {
+    const floors = [];
+    for (const s of structures) {
+      if ((!planning && !s.built) || Math.abs(s.x - x) > 2.5 || Math.abs(s.z - z) > 2.5 || BUILDS[s.type]?.shape !== 'floor') continue;
+      floors.push({ x: s.x, z: s.z, y: (s.y || 0) + BUILDS[s.type].h, c: Math.cos(s.rot || 0), s: Math.sin(s.rot || 0) });
+    }
+    let top = null;
+    const ca = Math.cos(rot), sa = Math.sin(rot);
+    for (const [dx, dz] of [[0, 0], [-0.60, -0.41], [0.60, -0.41], [-0.60, 0.41], [0.60, 0.41]]) {
+      const px = x + ca * dx + sa * dz, pz = z + ca * dz - sa * dx;
+      const floor = floors.find(b => Math.abs((px - b.x) * b.c - (pz - b.z) * b.s) <= GRID / 2 + 0.01 &&
+        Math.abs((px - b.x) * b.s + (pz - b.z) * b.c) <= GRID / 2 + 0.01);
+      if (!floor || (top !== null && Math.abs(top - floor.y) > 0.03)) return null;
+      top = floor.y;
+    }
+    return +top.toFixed(2);
+  }
   /* storage capacity: most stores count items, chests count stacks */
   const stackOf = id => (ITEMS[id] && ITEMS[id].stack) || 1;
   function storeUsed(B, inv) { let n = 0; for (const k in inv || {}) if (inv[k] > 0) n += B.store.stacks ? Math.ceil(inv[k] / stackOf(k)) : inv[k]; return n; }
@@ -1403,8 +1485,8 @@
   const DOUBLE_SLOTS = { chest2: 'chest', legs2: 'legs', ring2: 'ring' };
   /* two weapons: any one-handed melee weapon can go in the off hand; swings then alternate hands. The off hand hits a little lighter, and you recover sooner between blows. */
   const DUAL = { offDmg: 0.8, recover: 0.7 };
-  const offhandable = id => { const w = WEAPONS[id]; return !!(w && id !== 'fists' && !w.twoH && !w.ranged && !w.rod && !w.spell); };
-  const dualOff = equip => { const o = equip && equip.off, m = equip && equip.main && WEAPONS[equip.main]; return o && offhandable(o) && !(m && (m.twoH || m.ranged || m.rod || m.spell)) ? o : null; };
+  const offhandable = id => { const w = WEAPONS[id]; return !!(w && id !== 'fists' && !w.twoH && !w.ranged && !w.rod && !w.spell && !w.watering); };
+  const dualOff = equip => { const o = equip && equip.off, m = equip && equip.main && WEAPONS[equip.main]; return o && offhandable(o) && !(m && (m.twoH || m.ranged || m.rod || m.spell || m.watering)) ? o : null; };
   const slotOpen = (race, slot) => slot === 'ring2' || race === 'centaur';
   const armorK = (race, slot) => race === 'centaur' && (slot === 'chest' || slot === 'chest2' || slot === 'legs' || slot === 'legs2') ? 0.5 : 1;
 
@@ -1779,9 +1861,9 @@
   /* ready-made houses: one site builds the whole thing from ordinary pieces (so doors, windows, bedrooms and settlers all work as usual).
      Plans are in the house's own space: u across (w cells), v deep (d cells), the front with the door at v = d; furniture in metres from the centre */
   const PREFABS = {
-    cabin: { w: 2, d: 2, mat: 'log', roof: 'shed', door: 1, furn: [['bed', -1.6, -1.25, Math.PI], ['nightstand', -0.85, -1.95, 0], ['rug', 0.15, 0.2, Math.PI / 2], ['table', -1.35, 1.25, 0], ['chair', -0.45, 1.3, -Math.PI / 2], ['lamp_stand', 1.85, -1.85, 0]] },
-    cottage: { w: 2, d: 3, mat: 'log', roof: 'gable', door: 1, furn: [['bed', -1.6, -2.45, Math.PI], ['nightstand', -0.85, -3.15, 0], ['rug', 0.1, -0.6, 0], ['table', -1.3, 1.6, 0], ['chair', -0.4, 1.65, -Math.PI / 2], ['bench', -1.3, 2.55, 0], ['lamp_stand', 1.85, -3.05, 0], ['candle_stand', -1.95, 0.4, 0]] },
-    brick_house: { w: 3, d: 2, mat: 'brick', roof: 'gable', door: 1, furn: [['bed', -2.8, -1.25, Math.PI], ['nightstand', -2.05, -1.95, 0], ['wardrobe', 3.25, -0.6, -Math.PI / 2], ['bookshelf', 0.3, -2.05, 0], ['rug', -0.2, 0.1, Math.PI / 2], ['table', -2.4, 1.25, 0], ['chair', -1.5, 1.3, -Math.PI / 2], ['lamp_stand', 3.15, -2.0, 0], ['candle_stand', 2.0, 1.95, 0]] }
+    cabin: { w: 2, d: 2, mat: 'log', roof: 'shed', door: 1, furn: [['fireplace', 0.65, -1.84, 0], ['bed', -1.6, -1.25, Math.PI], ['nightstand', -0.85, -1.95, 0], ['rug', 0.15, 0.2, Math.PI / 2], ['table', -1.35, 1.25, 0], ['chair', -0.45, 1.3, -Math.PI / 2], ['lamp_stand', 1.85, -1.85, 0]] },
+    cottage: { w: 2, d: 3, mat: 'log', roof: 'gable', door: 1, furn: [['fireplace', 0.65, -3.04, 0], ['bed', -1.6, -2.45, Math.PI], ['nightstand', -0.85, -3.15, 0], ['rug', 0.1, -0.6, 0], ['table', -1.3, 1.6, 0], ['chair', -0.4, 1.65, -Math.PI / 2], ['bench', -1.3, 2.55, 0], ['lamp_stand', 1.85, -3.05, 0], ['candle_stand', -1.95, 0.4, 0]] },
+    brick_house: { w: 3, d: 2, mat: 'brick', roof: 'gable', door: 1, furn: [['fireplace', 1.75, -1.84, 0], ['bed', -2.8, -1.25, Math.PI], ['nightstand', -2.05, -1.95, 0], ['wardrobe', 3.25, -0.6, -Math.PI / 2], ['bookshelf', 0.3, -2.05, 0], ['rug', -0.2, 0.1, Math.PI / 2], ['table', -2.4, 1.25, 0], ['chair', -1.5, 1.3, -Math.PI / 2], ['lamp_stand', 3.15, -2.0, 0], ['candle_stand', 2.0, 1.95, 0]] }
   };
   const PREFAB_K = 0.9;   // a kit costs 90% of building the pieces one by one
   function prefabPlan(key) {
@@ -1795,7 +1877,14 @@
   for (const [k, B] of Object.entries(BUILDS)) if (B.prefab) {   // the kit's price: every piece and piece of furniture, less 10%
     const L = prefabPlan(B.prefab), n = {}, add = (t, m = 1) => { for (const [i, q] of Object.entries(BUILDS[t].needs)) n[i] = (n[i] || 0) + q * m; };
     add(L.floor, L.P.w * L.P.d); for (const e of L.edges) add(e.type); add(L.roofMat === 'tile' ? 'tile_roof' : 'log_roof', L.P.w * L.P.d); for (const f of L.P.furn) add(f[0]); add('settle_sign'); add('log_steps');
-    for (const i in n) n[i] = Math.max(1, Math.round(n[i] * PREFAB_K)); B.needs = n; }
+    // A save made before fireplaces may already have a partly paid kit.
+    // Track the exact price difference after the kit's rounding discount.
+    const cost = count => count ? Math.max(1, Math.round(count * PREFAB_K)) : 0;
+    B.hearthCredit = {};
+    for (const [id, qty] of Object.entries(BUILDS.fireplace.needs)) B.hearthCredit[id] = cost(n[id]) - cost(n[id] - qty);
+    for (const i in n) n[i] = cost(n[i]);
+    B.needs = n;
+  }
   // where a house goes: its frame puts floor square (0,0) in the right place for a house centred on x,z facing rot
   function prefabFrame(type, x, z, rot, id) { const L = prefabPlan(BUILDS[type].prefab), c = Math.cos(rot), s = Math.sin(rot), lx = GRID / 2 - L.hw, lz = GRID / 2 - L.hd; return newFrame(id || 'F0', x + lx * c + lz * s, z - lx * s + lz * c, rot); }
   // the floor level for a house here: the highest ground under it, with foundations down to the lowest
@@ -1977,7 +2066,7 @@
   const ENCH_RARITY = ['', 'Common', 'Uncommon', 'Rare', 'Epic', 'Legendary'], ENCH_COL = ['', '#c8c8c0', '#7ad07a', '#6aa8ff', '#c07aff', '#ffb040'];
   const enchKind = id => /^whetstone_\d$/.test(id) ? 'whetstone' : /^rune_\d$/.test(id) ? 'rune' : null;
   /* what a stone can go on: whetstones on anything held as a weapon, runes on anything worn as armour or on the back (not packs, rings or necklaces) */
-  function enchFits(stoneId, targetId) { const k = enchKind(stoneId), d = ITEMS[targetId]; if (!k || !d || !d.slot) return false; if (k === 'whetstone') return (d.slot === 'main' || d.slot === 'off') && !!WEAPONS[targetId]; return ['head', 'chest', 'legs', 'feet', 'hands', 'back', 'quiver'].includes(d.slot) && !PACKS[targetId]; }
+  function enchFits(stoneId, targetId) { const k = enchKind(stoneId), d = ITEMS[targetId]; if (!k || !d || !d.slot || d.waterCap) return false; if (k === 'whetstone') return (d.slot === 'main' || d.slot === 'off') && !!WEAPONS[targetId]; return ['head', 'chest', 'legs', 'feet', 'hands', 'back', 'quiver'].includes(d.slot) && !PACKS[targetId]; }
   function enchRoll(stoneId, R, targetId) { const k = enchKind(stoneId); if (!k) return null; R = R || Math.random; const t = +stoneId.slice(-1), L = ENCH[targetId === 'quiver' && k === 'rune' ? 'quiver' : k], tot = L.reduce((a, q) => a + q.w, 0); let r = R() * tot, E = L[0]; for (const q of L) { r -= q.w; if (r <= 0) { E = q; break; } } const [mods, desc] = E.roll(t); return { k: E.id, t, name: E.name, desc, mods }; }
   const enchName = (id, en) => { const n = (ITEMS[id] || { name: id }).name; return !en ? n : en.name.startsWith('of ') ? n + ' ' + en.name : en.name + ' ' + n; };
   /* what a slain creature of this tier leaves: a chance of one stone; of those it can leave (its tier and below), the lesser ones come up more often */
@@ -2292,7 +2381,8 @@
   BUILDS.mine_shaft = { name: 'Mine Shaft', needs: { log: 6, plank: 8, stone: 16 }, r: 1.3, h: 2.6, desc: 'A timbered shaft into the deep. Press F to climb down. Each level below is richer in ore and worse in what guards it: copper and tin at the top, iron, titanium, then mythril. Do not go to the sixth. Needs a mine blueprint in your bags (travelling peddlers sell them), which is used up. One shaft to a tile. After everyone has left, the shaft is shut for an hour.' };
   ITEMS.mine_blueprint = { name: 'Mine Blueprint', stack: 1, kind: 'res' };
   const MINE = { cd: 3600, depth: 6, ores: { 1: { copper: 5, tin: 3, coal: 3 }, 2: { iron: 5, copper: 2, coal: 3 }, 3: { iron: 5, titanium: 2, coal: 2 }, 4: { titanium: 4, iron: 2, mythril: 1.5 }, 5: { mythril: 4, titanium: 3 }, 6: { mythril: 6, star: 1 } }, names: ['', 'the Upper Workings', 'the Iron Galleries', 'the Long Dark', 'the Titan Seams', 'the Mythril Deeps', 'the Fire Below'] };
-  const SHARED = { SHIP_SAILS, SHIP_ANCHOR, sailLevels, sailPower, quiverOk, QUIVER_SLOTS, TOWN_ADDONS, TRANSMUTE_COST, PEDDLER_GOODS, PEDDLER_BUYS, MINE, PET_GEAR, petBagSlots, MOBA, inMoba, inMobaWide, mobaWallAt, mobaDirt, mobaRock, mobaTop, mobaRiver, mobaRiverX, mobaZone, mobaH, mobaScenery, MOBA_LV, mobaGate, mobaRanked, structHp, isDoorPiece, onMass, massQ, coastZ, ENCH, ENCH_RARITY, ENCH_COL, enchKind, enchFits, enchRoll, enchName, enchDrop, WEST, XMIN, genMass, genIsleLife, genMasses, genWest, genTreasure, terrain: () => TERR, WAY, wayCost, genWaystones, PACKS, invSizeOf, DIVE, diveStep, breathOf, hullPush, stairY, deckStairs, sandAt, CRITTERS, CRITTER_K, SEASONS, SEASON_DAYS, WEATHERS, seasonOf, boatHalf, boatDeckY, boatDeckFree, boatDeckSpot, wind, SAIL_NAMES, dockBoxes, crabIsle, faeIsle, WAVES, waveSwell, waveH, pirateFort, hexRef, hexRefAt, DUAL, offhandable, dualOff, GALLEON, SHIPS, hullHalfOf, hullHalf, deckFree, SEA_BARREL, SEA_REMAINS, FISH, FISHING, BOATS, boatStep, boatFits, DOCK, genSea, SEA, ZMAX, inWorld, clampWX, clampWZ, seabed, PREFABS, prefabPlan, prefabFrame, prefabLevel, LIGHTS, BREED, PENS, PEN_MEAT, quarterTurn, penBoxes, penYardPt, animalTitle, youngScale, GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, starAttrs, VENDOR_GOODS, PEDDLE, metalText, METAL_ARMOR, metalArmor, METAL_ARMS, metalArm, isKnife, UPKEEP_GOLD, UPKEEP_DECAY, upkeepPay, upkeepHours, UPKEEP_SEC, UPKEEP_STASH, STASH_ITEMS, stashCap, TOWERS, towerRot, towerLadder, towerBoxes, floorTopAt, PAL, palPath, palEnds, palAttach, edgeFloors, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { SHIP_SAILS, SHIP_ANCHOR, sailLevels, sailPower, quiverOk, QUIVER_SLOTS, TOWN_ADDONS, TRANSMUTE_COST, PEDDLER_GOODS, PEDDLER_BUYS, MINE, PET_GEAR, petBagSlots, MOBA, inMoba, inMobaWide, mobaWallAt, mobaDirt, mobaRock, mobaTop, mobaRiver, mobaRiverX, mobaZone, mobaH, mobaScenery, MOBA_LV, mobaGate, mobaRanked, structHp, isDoorPiece, onMass, massQ, coastZ, ENCH, ENCH_RARITY, ENCH_COL, enchKind, enchFits, enchRoll, enchName, enchDrop, WEST, XMIN, genMass, genIsleLife, genMasses, genWest, genTreasure, terrain: () => TERR, WAY, wayCost, genWaystones, PACKS, invSizeOf, DIVE, diveStep, breathOf, hullPush, stairY, deckStairs, sandAt, CRITTERS, CRITTER_K, SEASONS, SEASON_DAYS, WEATHERS, seasonOf, boatHalf, boatDeckY, boatDeckFree, boatDeckSpot, wind, SAIL_NAMES, dockBoxes, crabIsle, faeIsle, WAVES, waveSwell, waveH, pirateFort, hexRef, hexRefAt, DUAL, offhandable, dualOff, GALLEON, SHIPS, hullHalfOf, hullHalf, deckFree, SEA_BARREL, SEA_REMAINS, FISH, FISHING, BOATS, boatStep, boatFits, DOCK, genSea, SEA, ZMAX, inWorld, clampWX, clampWZ, seabed, PREFABS, prefabPlan, prefabFrame, prefabLevel, LIGHTS, BREED, PENS, PEN_MEAT, quarterTurn, penBoxes, penYardPt, animalTitle, youngScale, GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, isCookingFire, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, WATER_METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, starAttrs, VENDOR_GOODS, PEDDLE, metalText, METAL_ARMOR, metalArmor, METAL_ARMS, metalArm, isKnife, UPKEEP_GOLD, UPKEEP_DECAY, upkeepPay, upkeepHours, UPKEEP_SEC, UPKEEP_STASH, STASH_ITEMS, stashCap, TOWERS, towerRot, towerLadder, towerBoxes, floorTopAt, fireplaceBase, PAL, palPath, palEnds, palAttach, edgeFloors, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  SHARED.nearestPlant = nearestPlant;
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

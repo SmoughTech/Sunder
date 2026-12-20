@@ -14,7 +14,20 @@ const Plants = {
       glowcap: [[0, 0], [0.09, 0.05], [-0.07, 0.06]].flatMap(([x, z], i) => [P(new THREE.CylinderGeometry(0.02, 0.025, 0.1 + i * 0.03, 5), 0xd8e0e0, x, 0.05 + i * 0.015, z), { geo: (() => { const g = new THREE.SphereGeometry(0.06 - i * 0.008, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2); g.translate(x, 0.1 + i * 0.03, z); return g; })(), mat: mat(0x6af0e0, { emissive: 0x20a8b0 }), ripe: true }]),
       onion: [P(new THREE.CylinderGeometry(0.08, 0.1, 0.04, 6), 0x5a4630, 0, 0.02, 0)].concat([-0.15, 0.15].map(a => P(blade, 0x3a6a3a, Math.sin(a) * 0.04, 0.22, 0, 0.5, 0.42, 0.5, true, a)))
     };
+    // One extra instanced root ball makes an uprooted bush easy to spot.
+    this.parts.berry.push({ ...P(ico(0.24), 0x654029, 0, -0.11, 0, 1, 0.82, 0.94), roots: true });
     for (const t in this.parts) { this.counts[t] = 0; this.inst[t] = this.parts[t].map(pp => { const m = new THREE.InstancedMesh(pp.geo, pp.mat, this.CAP); m.count = 0; m.castShadow = t === 'berry' && !pp.ripe; m.receiveShadow = true; m.frustumCulled = false; if (pp.mat.userData.depth) m.customDepthMaterial = pp.mat.userData.depth; scene.add(m); return m; }); }
+  },
+  carriedBush(ripe) {
+    const g = new THREE.Group();
+    for (const part of this.parts.berry) {
+      if (part.ripe && !ripe) continue;
+      const o = mk(part.geo, part.mat, 0, 0, 0);
+      if (part.mat.userData.depth) o.customDepthMaterial = part.mat.userData.depth;
+      g.add(o);
+    }
+    g.scale.setScalar(0.82); g.position.set(0, 0.1, 0.06); g.rotation.x = 0.42;
+    return g;
   },
   free: {},
   load(list) {
@@ -22,20 +35,32 @@ const Plants = {
     for (const r of list) this.add(r);
   },
   add(r) {
-    const [id, type, x, z, ripe] = r; if (!this.parts[type] || this.map.has(id)) return;
+    const [id, type, x, z, ripe, status] = r; if (status === 2 || !this.parts[type] || this.map.has(id)) return;
+    const loose = status === 1;
     const k = 0.8 + ((id * 7919) % 100) / 250; const q = new THREE.Quaternion().setFromAxisAngle(UP, (id * 2.399) % 6.28);
-    this.map.set(id, { id, type, x, z, ripe: !!ripe, M: new THREE.Matrix4().compose(new V3(x, GH(x, z) - 0.02, z), q, new V3(k, k, k)) }); this.dirty = true;
+    if (loose) q.multiply(new THREE.Quaternion().setFromAxisAngle(new V3(0, 0, 1), 1.18));
+    const y = GH(x, z) + (loose ? k * 0.235 : -0.02);
+    this.map.set(id, { id, type, x, z, ripe: !!ripe, loose, M: new THREE.Matrix4().compose(new V3(x, y, z), q, new V3(k, k, k)) }); this.dirty = true;
   },
   remove(id) { Chunks.kill(2, id); if (this.map.delete(id)) this.dirty = true; },
-  set(r) { const p = this.map.get(r[0]); if (!p) return; const rp = !!r[4]; if (p.ripe !== rp) { p.ripe = rp; this.dirty = true; } },
+  set(r) {
+    const [id, , x, z, ripe, status] = r, p = this.map.get(id);
+    if (status === 2) { this.remove(id); return; }
+    if (!p || p.x !== x || p.z !== z || p.loose !== (status === 1)) {
+      // Events can overtake a queued chunk. Never resurrect a picked-up
+      // plant or keep a copy in its old chunk after a transplant.
+      this.remove(id);
+      if (Chunks.has(x, z)) this.add(r);
+    } else if (p.ripe !== !!ripe) { p.ripe = !!ripe; this.dirty = true; }
+  },
   /* only plants near you are drawn; ripe-only parts (berries) only on ripe plants */
   packT: 0, px: 1e9, pz: 1e9,
   pack(px, pz, dt) {
     this.packT -= dt; if (!this.dirty && this.packT > 0 && Math.abs(px - this.px) + Math.abs(pz - this.pz) < 5) return; this.packT = 0.5; this.dirty = false; this.px = px; this.pz = pz;
     const by = {}; for (const t in this.parts) by[t] = []; for (const p of this.map.values()) if (by[p.type]) by[p.type].push(p);
-    for (const t in this.parts) { const parts = this.parts[t], inst = this.inst[t]; for (let i = 0; i < parts.length; i++) packNear(by[t], [inst[i]], this.CAP, px, pz, parts[i].ripe ? (p => p.ripe) : null); }
+    for (const t in this.parts) { const parts = this.parts[t], inst = this.inst[t]; for (let i = 0; i < parts.length; i++) packNear(by[t], [inst[i]], this.CAP, px, pz, parts[i].ripe ? (p => p.ripe) : parts[i].roots ? (p => p.loose) : null); }
   },
-  nearest(x, z, rad) { let best = null, bd = rad; for (const p of this.map.values()) { if (!p.ripe) continue; const d = Math.abs(p.x - x) + Math.abs(p.z - z); if (d > rad * 1.5) continue; const dd = Math.hypot(p.x - x, p.z - z); if (dd < bd) { bd = dd; best = p; } } return best; }
+  nearest(x, z, r, digging) { return SH.nearestPlant(this.map.values(), x, z, r, digging); }
 };
 
 /* ---------- structures ---------- */
@@ -385,6 +410,42 @@ function houseRoof(g, W, D, style, rm, M, y0) {
   for (const sd of [-1, 1]) { const pos = sd * ((alongX ? hd : hw) + WT - 0.07); if (alongX) R(box(2 * hw + 2 * WT, 0.42, 0.16), wood, 0, top - 0.11, pos); else R(box(0.16, 0.42, 2 * hd + 2 * WT), wood, pos, top - 0.11, 0); }   // and under the eaves
   for (const e of [-1, 1]) { const pos = e * ((alongX ? hw : hd) + ov - 0.04); for (const sd of [-1, 1]) { const b = alongX ? R(box(0.08, 0.16, sl), wood, pos, top + rise / 2 + th, sd * half / 2) : R(box(sl, 0.16, 0.08), wood, sd * half / 2, top + rise / 2 + th, pos); if (alongX) b.rotation.x = sd * a; else b.rotation.z = -sd * a; } }
 }
+// Towns and player hearths use the same bonded brick flue with a stone cap.
+// Each renderer supplies its own batch writer and local origin.
+function chimneyMasonry(box, x, z, base, top, smith = false, inn = false) {
+  const a = smith ? .32 : inn ? .29 : .24;
+  const palette = smith ? [0x534a41, 0x61564a, 0x4e4440] : [0x975941, 0x83553e, 0x714735];
+  const rows = Math.ceil((top - base) / .185), step = (top - base) / rows;
+  box(x, (base + top) * .5, z, 2 * a - .026, top - base, 2 * a - .026, 0x402e22);
+  for (let j = 0; j < rows; j++) {
+    const y = base + (j + .5) * step, cut = (j % 2 ? .19 : -.19) * a;
+    for (const s of [-1, 1]) {
+      const w = a + s * cut - .012, pos = s * (a - .5 * w);
+      box(x + (j % 2 ? pos : 0), y, z + (j % 2 ? 0 : pos), j % 2 ? w : a * 2, step - .014, j % 2 ? a * 2 : w, palette[(j + (s + 1) / 2) % 3]);
+    }
+  }
+  box(x, top - .155, z, 2 * a + .077, .068, 2 * a + .077, 0x53372b);
+  box(x, top - .01, z, 2 * a - .035, .032, 2 * a - .035, 0x100905);
+  for (const s of [-1, 1]) {
+    box(x + s * a, top + .053, z, .147, .14, 2 * a + .145, 0x826955);
+    box(x, top + .053, z + s * a, 2 * a - .147, .14, .147, 0x735d4b);
+  }
+}
+function prefabFlueTop(style, material) {
+  return SH.WALL_H + (style === 'shed' ? 1.1 : material === 'tile' ? 1.35 : 1.7) + .82;
+}
+// Show the open side in the placement ghost so the cook can face into the room.
+function fireplacePreview(g, m, x, y, z, top) {
+  const stone = m(0x847870), clay = m(0x884831);
+  const block = (w, h, d, dx, dy, dz, paint = stone) => g.add(mk(box(w, h, d), paint, x + dx, y + dy, z + dz));
+  block(1.2, .14, .82, 0, .07, 0);
+  block(1.08, .9, .15, 0, .59, -.31, clay);
+  for (const side of [-1, 1]) block(.18, .9, .57, side * .46, .59, .05);
+  block(1.2, .16, .76, 0, 1.12, 0);
+  block(.85, .26, .64, 0, 1.33, 0, clay);
+  block(.48, top - 1.46, .48, 0, (top + 1.46) * .5, 0, clay);
+  block(.63, .14, .63, 0, top + .05, 0);
+}
 /* the ghost and construction site of a ready-made house: floor, walls with the door and windows cut out, the roof and the furniture as blocks */
 function prefabPreview(g, type, m) {
   const L = SH.prefabPlan(SH.BUILDS[type].prefab), P = L.P, G = SH.GRID, hw = L.hw, hd = L.hd, wall = m(P.mat === 'brick' ? 0xa0604a : 0x6a4a30), fl = m(0xa8804e), H = SH.WALL_H;
@@ -392,7 +453,10 @@ function prefabPreview(g, type, m) {
   for (const e of L.edges) { const h = e.o === 'h', cx = h ? (e.u + 0.5) * G - hw : e.u * G - hw, cz = h ? e.v * G - hd : (e.v + 0.5) * G - hd, seg = (a0, a1, y0, y1) => { const o = mk(box(h ? a1 - a0 : 0.3, y1 - y0, h ? 0.3 : a1 - a0), wall, h ? cx + (a0 + a1) / 2 : cx, (y0 + y1) / 2, h ? cz : cz + (a0 + a1) / 2); g.add(o); };
     if (e.kind === 'wall') seg(-G / 2, G / 2, 0, H); else if (e.kind === 'window') { seg(-G / 2, G / 2, 0, 1.02); seg(-G / 2, G / 2, 1.7, H); seg(-G / 2, -0.45, 1.02, 1.7); seg(0.45, G / 2, 1.02, 1.7); } else { seg(-G / 2, -0.55, 0, H); seg(0.55, G / 2, 0, H); seg(-0.55, 0.55, 2.1, H); } }
   houseRoof(g, P.w, P.d, P.roof, L.roofMat, m, 0);
-  for (const [t, x, z] of P.furn) { const B = SH.BUILDS[t]; g.add(mk(box(t === 'bed' ? 1.0 : B.r * 1.4, Math.max(0.05, B.h), t === 'bed' ? 2.1 : B.r * 1.4), m(0x9a7a50), x, 0.22 + Math.max(0.05, B.h) / 2, z)); }
+  for (const [t, x, z] of P.furn) {
+    if (t === 'fireplace') { fireplacePreview(g, m, x, .22, z, prefabFlueTop(P.roof, L.roofMat) - .22); continue; }
+    const B = SH.BUILDS[t]; g.add(mk(box(t === 'bed' ? 1.0 : B.r * 1.4, Math.max(0.05, B.h), t === 'bed' ? 2.1 : B.r * 1.4), m(0x9a7a50), x, 0.22 + Math.max(0.05, B.h) / 2, z));
+  }
 }
 /* torches, braziers and lamps: open flames are bright unlit cones over glowing coals; lamps have glowing glass. Off, the flames go and the glass goes dark */
 const FLAME_SPOTS = {
@@ -448,6 +512,7 @@ function structModel(type, ghost, frac, d) {
     return g; }
   if (type === 'house_roof') { const mats = []; g.userData.mats = mats; houseRoof(g, (d && d.hw) || 2, (d && d.hd) || 2, (d && d.style) || 'gable', (d && d.rmat) || 'thatch', c => { if (ghost) return GHOST_MAT; const x = new THREE.MeshStandardMaterial({ color: c, roughness: 0.95 }); mats.push(x); return x; }, 0); return g; }
   if (SH.BUILDS[type] && SH.BUILDS[type].prefab) { prefabPreview(g, type, m); return g; }
+  if (type === 'fireplace') { fireplacePreview(g, m, 0, 0, 0, 2.06); return g; }
   if (type === 'settle_sign') { const wd = m(0x5a3e26), bd = m(d && d.open ? 0x3a7a3a : 0x7a2a22), tx = m(0xe8dcb0); g.add(mk(box(0.1, 1.3, 0.1), wd, -0.32, 0.65, 0)); g.add(mk(box(0.7, 0.07, 0.07), wd, -0.02, 1.26, 0));
     for (const sx of [-0.18, 0.18]) g.add(mk(cyl(0.006, 0.006, 0.14, 4), m(0x2a2a2a), sx, 1.16, 0)); g.add(mk(box(0.56, 0.3, 0.04), bd, 0, 0.95, 0)); g.add(mk(box(0.4, 0.05, 0.045), tx, 0, 1.0, 0)); g.add(mk(box(0.3, 0.04, 0.045), tx, 0, 0.9, 0)); return g; }
   if (type === 'campfire') {
@@ -651,18 +716,19 @@ const Structs = {
       const real = !!d.user || d.ly != null, fr = d.built ? 1 : Object.keys(B.needs).reduce((a, k) => a + Math.min(B.needs[k], (d.have || {})[k] || 0), 0) / Math.max(1, Object.values(B.needs).reduce((a, n) => a + n, 0)), mk2 = 'ship' + (real ? (d.built ? 1 : 0) + ':' + fr.toFixed(2) + (SH.LIGHTS[d.type] ? (d.off ? 0 : 1) : '') : '');
       if (s && s.mkey !== mk2) { this.drop(s); s = null; }
       if (!s) { const obj = real ? this.model(d, fr) : new THREE.Object3D(); if (real) { scene.add(obj); if (obj.userData.pulse) this.pulsers.add(obj); } s = { id: d.id, type: d.type, obj, cols: [], piece: d.type === 'bed', mkey: mk2, real, r: B.r, x: d.x, z: d.z, y: d.y || 0 }; this.map.set(d.id, s); this.shipFurn.add(s); }
-      Object.assign(s, { built: !!d.built, user: d.user || 0, ly: d.ly, ship: d.ship, lvl: d.lvl, lx: d.lx, lz: d.lz, lrot: d.lrot, owner: d.owner, perm: d.perm || null, inv: d.inv || null, xi: d.xi || null, og: d.og || null, bh: d.bh || '', slots: d.slots || [], have: d.have || {}, fuel: d.fuel || 0, gname: d.gname, at: performance.now() / 1000 }); if (UI.storeId === s.id) UI.renderStore(); return; }
+      Object.assign(s, { built: !!d.built, user: d.user || 0, ly: d.ly, ship: d.ship, lvl: d.lvl, lx: d.lx, lz: d.lz, lrot: d.lrot, owner: d.owner, perm: d.perm || null, inv: d.inv || null, xi: d.xi || null, og: d.og || null, bh: d.bh || '', slots: d.slots || [], orders: d.orders, have: d.have || {}, fuel: d.fuel || 0, gname: d.gname, at: performance.now() / 1000 }); if (UI.storeId === s.id) UI.renderStore(); return; }
     const piece = !!(B.piece || d.type === 'bed');
     const frac = d.built ? 1 : Object.keys(B.needs).reduce((a, k) => a + Math.min(B.needs[k], (d.have || {})[k] || 0), 0) / Object.values(B.needs).reduce((a, n) => a + n, 0);
-    const mkey = d.type === 'guildstone' ? 'gs' + (d.way ? 1 : 0) : d.type === 'dock' ? 'dk' + (d.lv || 1) : d.type === 'settle_sign' ? 'S' + (d.open ? 1 : 0) : SH.BUILDS[d.type].shape === 'window' ? 'w' + (d.shut ? 1 : 0) : SH.LIGHTS[d.type] ? 'L' + (d.off ? 0 : 1) : SH.PENS[d.type] ? 'pen' + (d.pen && Object.keys(d.pen.food || {}).length ? 1 : 0) + Math.min(5, (d.pen && d.pen.eggs) || 0) : d.type === 'sawhorse' ? (d.log || '') : d.type === 'farm_plot' ? (d.crop || '') + ':' + Math.floor((d.g || 0) * 4) + ':' + (d.wet ? 1 : 0) : d.type === 'campfire' ? (d.pot ? 'pot' : '') : SH.BUILDS[d.type] && SH.BUILDS[d.type].store && d.type !== 'stockpile' ? 'n' + Math.ceil((d.inv ? Object.values(d.inv).reduce((a, k) => a + k, 0) : 0) / (SH.BUILDS[d.type].store.cap / 6)) : d.type === 'stockpile' && d.inv ? Object.keys(d.inv).join(',') + ':' + Math.ceil(Object.values(d.inv).reduce((a, k) => a + k, 0) / 6) : '';
+    const mkey = d.type === 'guildstone' ? 'gs' + (d.way ? 1 : 0) : d.type === 'dock' ? 'dk' + (d.lv || 1) : d.type === 'settle_sign' ? 'S' + (d.open ? 1 : 0) : SH.BUILDS[d.type].shape === 'window' ? 'w' + (d.shut ? 1 : 0) : SH.LIGHTS[d.type] ? 'L' + (d.off ? 0 : 1) : SH.PENS[d.type] ? 'pen' + (d.pen && Object.keys(d.pen.food || {}).length ? 1 : 0) + Math.min(5, (d.pen && d.pen.eggs) || 0) : d.type === 'sawhorse' ? (d.log || '') : d.type === 'farm_plot' ? (d.crop || '') + ':' + Math.floor((d.g || 0) * 4) + ':' + (d.wet ? 1 : 0) : SH.isCookingFire(d.type) ? (d.pot ? 'pot' : '') : SH.BUILDS[d.type] && SH.BUILDS[d.type].store && d.type !== 'stockpile' ? 'n' + Math.ceil((d.inv ? Object.values(d.inv).reduce((a, k) => a + k, 0) : 0) / (SH.BUILDS[d.type].store.cap / 6)) : d.type === 'stockpile' && d.inv ? Object.keys(d.inv).join(',') + ':' + Math.ceil(Object.values(d.inv).reduce((a, k) => a + k, 0) / 6) : '';
     if (s && (s.built !== !!d.built || s.mkey !== mkey || (piece && !d.built && Math.abs(frac - s.frac) > 1e-3))) { this.drop(s); s = null; }
     if (!s) {
       const obj = this.model(d, frac); if (obj.userData.pulse) this.pulsers.add(obj); obj.position.set(d.x, d.y || 0, d.z); obj.rotation.y = SH.quarterTurn(d.type) ? SH.towerRot(d.rot) : d.rot || 0; scene.add(obj);
       s = { id: d.id, type: d.type, mkey, x: d.x, y: d.y || 0, z: d.z, r: B.r, obj, built: !!d.built, piece, frac, slot: d.slot, rot: d.rot || 0, cols: [], doorAng: d.open ? -1.6 : 0 };
       if (SH.TOWERS[d.type] && d.built) TowerFade.add(s, obj); else if (d.type === 'guard_post' && d.built) foldObj(obj, null);
       if (s.built && !piece && !d.haul) s.col = Col.add({ x: d.x, z: d.z, r: B.r, h: (d.y || 0) + B.h, top: (d.y || 0) + B.h, standR: d.type === 'crafting_table' || d.type === 'bed' ? B.r * 0.8 : undefined });
-      const shp = B.shape; if (s.built && piece && obj.userData.mats && /wall|window|doorway|roof/.test(shp || '')) { const bxL = SH.pieceBoxes(shp === 'roof' ? 'log_floor' : d.type, d.x, d.z, d.rot), bx = { x0: Math.min(...bxL.map(b => b.x0)), x1: Math.max(...bxL.map(b => b.x1)), z0: Math.min(...bxL.map(b => b.z0)), z1: Math.max(...bxL.map(b => b.z1)) }; const fb = 0 ? { x0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x0)), x1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x1)), z0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z0)), z1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z1)) } : bx; Town.faders.push({ mats: obj.userData.mats, box: fb, h: /roof/.test(shp) ? (B.deck ? 3.0 : 4.6) : 2.6, fade: 1, roof: /roof/.test(shp), sid: d.id }); }
+      const shp = B.shape; if (s.built && piece && obj.userData.mats && /wall|window|doorway|roof/.test(shp || '')) { const bxL = SH.pieceBoxes(shp === 'roof' ? 'log_floor' : d.type, d.x, d.z, d.rot, d.y, d.fd, d), bx = { x0: Math.min(...bxL.map(b => b.x0)), x1: Math.max(...bxL.map(b => b.x1)), z0: Math.min(...bxL.map(b => b.z0)), z1: Math.max(...bxL.map(b => b.z1)) }; const fb = 0 ? { x0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x0)), x1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x1)), z0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z0)), z1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z1)) } : bx; Town.faders.push({ mats: obj.userData.mats, box: fb, h: /roof/.test(shp) ? (B.deck ? 3.0 : 4.6) : 2.6, fade: 1, roof: /roof/.test(shp), sid: d.id }); }
       if (s.built && shp === 'roof') RoofShape.touch(s);
+      if (s.built && shp === 'hroof') { s.house = { hw: d.hw, hd: d.hd, style: d.style, rmat: d.rmat }; RoofShape.revision++; }
       this.map.set(d.id, s);
     }
     if (piece && s.built && (s.open !== !!d.open || !s.cols.length)) { s.open = !!d.open; for (const o of s.cols) Col.removeBox(o); s.cols = []; for (const b of SH.pieceBoxes(d.type, d.x, d.z, d.rot, d.y || 0, d.fd || 0, d)) if (!(b.door && s.open)) s.cols.push(Col.addBox(b)); }
@@ -673,7 +739,7 @@ const Structs = {
     if (UI.fireId === s.id) UI.renderFire(); if (UI.storeId === s.id) UI.renderStore();
   },
   wmove(e) { const s = this.map.get(e.id); if (!s) return; const B = SH.BUILDS[s.type]; if (s.tx === undefined) s.obj.rotation.order = 'YXZ'; s.x = s.tx = e.x; s.z = s.tz = e.z; s.y = s.ty = e.y; s.rot = s.trot = e.rot; if (s.col) { Col.remove(s.col); s.col = Col.add({ x: s.x, z: s.z, r: B.r, h: s.y + B.h, top: s.y + B.h }); } },
-  drop(s) { if (s.built && SH.BUILDS[s.type] && SH.BUILDS[s.type].shape === 'roof') RoofShape.touch(s); this.shipFurn.delete(s); this.pulsers.delete(s.obj); scene.remove(s.obj); if (typeof disposeMerged === 'function') disposeMerged(s.obj); if (s.col) Col.remove(s.col); for (const o of s.cols || []) Col.removeBox(o); Town.faders = Town.faders.filter(f => f.sid !== s.id); this.map.delete(s.id); },
+  drop(s) { if (s.house) RoofShape.revision++; if (s.built && SH.BUILDS[s.type] && SH.BUILDS[s.type].shape === 'roof') RoofShape.touch(s); this.shipFurn.delete(s); this.pulsers.delete(s.obj); scene.remove(s.obj); if (typeof disposeMerged === 'function') disposeMerged(s.obj); if (s.col) Col.remove(s.col); for (const o of s.cols || []) Col.removeBox(o); Town.faders = Town.faders.filter(f => f.sid !== s.id); this.map.delete(s.id); },
   remove(id) { const s = this.map.get(id); if (!s) return; this.drop(s); if (UI.fireId === id) UI.closeFire(); },
   fuelNow(s) { if (SH.FIRES[s.type] && SH.FIRES[s.type].needFire) return s.fuel > 0 ? 1 : 0; return Math.max(0, s.fuel - (s.fuel > 0 ? performance.now() / 1000 - s.at : 0)); },
   lit(s) { return !!SH.FIRES[s.type] && s.built && this.fuelNow(s) > 0; },
@@ -686,6 +752,7 @@ const Structs = {
         const mv = Math.hypot(p.x - ox, p.z - oz); if (mv > 1e-4) { const fx = Math.sin(o.rotation.y), fz = Math.cos(o.rotation.y), back = (p.x - ox) * fx + (p.z - oz) * fz < 0 ? -1 : 1; for (const w of o.userData.wheels || []) w.rotation.x += back * mv / 0.34; o.rotation.x = -Math.atan2(GH(p.x + fx * 0.6, p.z + fz * 0.6) - GH(p.x - fx * 0.6, p.z - fz * 0.6), 1.2); } }
       const dr = s.obj.userData.door; if (dr) { const t = s.open ? -1.6 : 0; s.doorAng += (t - s.doorAng) * Math.min(1, dt * 7); dr.rotation.y = s.doorAng; }
       if (!this.lit(s)) continue;
+      if (s.type === 'fireplace') continue; // Hearth draws the plume at the chimney cap
       const k = Math.min(1, this.fuelNow(s) / 30 + 0.4);
       if (s.type !== 'campfire') { const sy = s.obj.userData.smokeY || 1.6, sm = _sfx.set(s.x, s.y + sy, s.z); if (Math.random() < 0.35) FXS.spawn(sm, rand(-0.15, 0.15), rand(0.8, 1.4), rand(-0.15, 0.15), pick([0x5a5652, 0x6a6662, 0x4a4642]), rand(1.0, 1.8), 1); if (Math.random() < 0.25) FXB.spawn(sm, rand(-0.1, 0.1), rand(0.6, 1.2), rand(-0.1, 0.1), pick([0xff7a1a, 0xffa030]), rand(0.15, 0.3), -1); continue; }
       const p = _sfx.set(s.x, s.y + 0.15, s.z);
@@ -698,13 +765,21 @@ const _sfx = new V3();
 
 /* ---------- dynamic lights: nearest fires and torches ---------- */
 const Lights = {
-  pool: [],
+  pool: [], flues: [],
   init() { for (let i = 0; i < 8; i++) { const l = new THREE.PointLight(0xff9a40, 0, 12, 2); scene.add(l); this.pool.push(l); } },
   /* everything that burns or glows near you: the eight nearest get a real light (each flickering in its own time, warmer as it dips),
      and every fire gets its flame and the glow on the ground under it */
   update() {
     const src = [], fl = [], T = G.camTarget, nk = 0.45 + 0.55 * (G.night || 0), D2 = (x, z) => (x - T.x) ** 2 + (z - T.z) ** 2;
+    this.flues.length = 0;
     for (const s of Structs.map.values()) { if (!Structs.lit(s) || !Structs.sees(s)) continue; const d = D2(s.x, s.z); if (d > 4900) continue; const camp = s.type === 'campfire', k = Math.min(1, Structs.fuelNow(s) / 40 + 0.45);
+      if (s.type === 'fireplace') {
+        const x = Math.sin(s.rot), z = Math.cos(s.rot);
+        this.flues.push(s);
+        src.push({ x: s.x + x * .43, y: s.y + .52, z: s.z + z * .43, i: 2.7 * k, d, fire: 1, far: 10 });
+        fl.push([s.x + x * .17, s.y + .19, s.z + z * .17, .54 * k, (s.pot ? .43 : .65) * k, 1.8 * k, s.y + .018, d]);
+        continue;
+      }
       src.push({ x: s.x, y: s.y + (camp ? 0.75 : 0.9), z: s.z, i: (camp ? 2.9 : 2.2) * k, d, fire: 1, far: 14 }); if (camp) fl.push([s.x, s.y + 0.1, s.z, 0.78 * k, 1.1 * k, 3.0 * k, s.y, d]); else fl.push([s.x, s.y + 0.35, s.z, 0.3, 0.4, 1.6, s.y, d]); }
     for (const s of Structs.map.values()) { const L = SH.LIGHTS[s.type]; if (!L || !s.built || s.off) continue; const dd = D2(s.x, s.z); if (dd > 3600) continue; const r = s.rot || 0, ox = L.ox || 0, x = s.x + ox * Math.cos(r), z = s.z - ox * Math.sin(r);
       src.push({ x, y: s.y + L.y + 0.15, z, i: L.i * nk, d: dd, fire: !!L.fire, soft: !!L.soft, col: L.col || 0, far: L.fire ? 12 : L.soft ? 6 : 10 }); const SP = FLAME_SPOTS[s.type]; if (SP) { const cr = Math.cos(r), sr = Math.sin(r); for (const q of SP) fl.push([s.x + q[0] * cr + q[2] * sr, s.y + q[1], s.z - q[0] * sr + q[2] * cr, q[3], q[4], q[5], s.y, dd]); } }
@@ -782,7 +857,9 @@ const Build = {
       if (ok) for (const b of SH.footprint(this.type, x, z, rot, this.ext)) Col.near((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, 3, o => { if (o.box || !(o.tree || o.standR)) return; const d = Math.hypot(o.x - clamp(o.x, b.x0, b.x1), o.z - clamp(o.z, b.z0, b.z1)); if (d < (o.tree ? o.r + 0.05 : o.r)) { ok = false; this.why = 'Something is in the way.'; } });
       this.valid = ok; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a); return;
     }
-    const ft = SH.floorTopAt(_gp.x, _gp.z, Structs.map.values()), nb = ft !== null ? ft : SH.siteBase(this.type, _gp.x, _gp.z, this.rot); this.pos.set(_gp.x, nb ?? GH(_gp.x, _gp.z), _gp.z); this.ghost.position.copy(this.pos); this.ghost.rotation.y = this.rot; this.placeRot = this.rot;
+    const hearth = this.type === 'fireplace';
+    const ft = hearth ? SH.fireplaceBase(_gp.x, _gp.z, this.rot, Structs.map.values(), true) : SH.floorTopAt(_gp.x, _gp.z, Structs.map.values());
+    const nb = hearth || ft !== null ? ft : SH.siteBase(this.type, _gp.x, _gp.z, this.rot); this.pos.set(_gp.x, nb ?? GH(_gp.x, _gp.z), _gp.z); this.ghost.position.copy(this.pos); this.ghost.rotation.y = this.rot; this.placeRot = this.rot;
     let ok = nb !== null && SH.inWorld(_gp.x, _gp.z, 1.5) && !SH.settlementAt(_gp.x, _gp.z, 1.5);
     Col.near(_gp.x, _gp.z, 3, o => { if (o.box) { if (o.high || o.kind === 'floor' || o.kind === 'roof') return; if (Math.hypot(_gp.x - clamp(_gp.x, o.x0, o.x1), _gp.z - clamp(_gp.z, o.z0, o.z1)) < B.r + 0.1) ok = false; return; } if (Math.hypot(o.x - _gp.x, o.z - _gp.z) < o.r + B.r + 0.15) ok = false; });
     for (const s of Structs.map.values()) if (!s.piece && Math.hypot(s.x - _gp.x, s.z - _gp.z) < s.r + B.r + 0.1) ok = false;
@@ -791,7 +868,7 @@ const Build = {
       Col.near(_gp.x, _gp.z, 3, o => { if (o.box && !(o.high || o.kind === 'floor' || o.kind === 'roof') && Math.hypot(_gp.x - clamp(_gp.x, o.x0, o.x1), _gp.z - clamp(_gp.z, o.z0, o.z1)) < B.r + 0.05) ok = false; if (o.tree && Math.hypot(o.x - _gp.x, o.z - _gp.z) < o.r + B.r + 0.1) ok = false; });
       if (tbl) { this.pos.y = tbl.y + SH.BUILDS[tbl.type].h; this.ghost.position.y = this.pos.y; } else if (nb === null) ok = false; if (ok && UI.have(B.item) < 1) { ok = false; this.noItem = 1; } else this.noItem = 0; }
     const cw = Towers.blocks(this.type, _gp.x, _gp.z); if (cw) ok = false;
-    this.valid = ok; this.why = ok ? '' : cw ? 'Can\'t build here: ' + cw + '.' : this.noItem && B.item ? `You have no ${B.name.toLowerCase()} to set down.` : nb === null ? 'The ground there is too steep or too wet.' : ''; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a);
+    this.valid = ok; this.why = ok ? '' : cw ? 'Can\'t build here: ' + cw + '.' : this.noItem && B.item ? `You have no ${B.name.toLowerCase()} to set down.` : hearth && ft === null ? 'Place the whole fireplace on a house floor.' : nb === null ? 'The ground there is too steep or too wet.' : hearth ? 'Something is in the way.' : ''; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a);
   },
   updatePal(c, B) {
     if (Input.wheel) { this.rot += Input.wheel * 0.09; Input.wheel = 0; }
@@ -861,6 +938,7 @@ const Build = {
     const keep = D.lvl === 0 ? [G0.helm, G0.wheel, [SH.hullHalfOf(sp, G0.sideZ) - 0.8, G0.sideZ], [-(SH.hullHalfOf(sp, G0.sideZ) - 0.8), G0.sideZ]] : [];
     if (!SH.BOATS[sp].deck) why = 'There is no room to build in a boat this small.';
     else if (o && o !== Net.name && !Towers.side(o)) why = `This is ${o}'s ship: only its builder's crew can build aboard.`;
+    else if (this.type === 'fireplace') why = 'Place a fireplace on a house floor.';
     else if (B.piece || B.boat || B.prefab || B.shape || B.tool || this.type === 'town_banner' || this.type === 'claim_tower' || SH.PENS[this.type]) why = 'That needs solid ground. Aboard you can build furniture, storage, lights, work stations and a guildstone.';
     else if (!SH.boatDeckFree(sp, D.lvl, lx, lz, B.r + 0.15, Structs.shipExtras(D.id))) why = 'Something is in the way, or it is too close to the rail.';
     else if (keep.some(k => Math.hypot(lx - k[0], lz - k[1]) < B.r + 0.75)) why = 'Keep the wheel, the hatch and the ladders clear.';
@@ -880,9 +958,23 @@ const Build = {
    hang a little over the walls. Each square owns the part of the surface above it and is redrawn when a neighbour comes or goes.
    A Flat Roof (deck) is left as it is and counts as open air to the roofs beside it. */
 const RoofShape = {
-  K: 4, OV: 0.3, SLOPE: 0.74, dirtyAt: [], grp: new Map(),
+  K: 4, OV: 0.3, SLOPE: 0.74, dirtyAt: [], grp: new Map(), revision: 0,
   pitched(s) { const B = s && SH.BUILDS[s.type]; return !!(B && s.built && B.shape === 'roof' && !B.deck && s.obj); },
-  touch(s) { this.dirtyAt.push([s.x, s.z]); },
+  touch(s) { this.revision++; this._at = null; this.dirtyAt.push([s.x, s.z]); },
+  // Roof pieces are independent structures. A custom floor can get a roof
+  // after its fireplace, and adding a neighbouring piece can raise the ridge.
+  flue(s) {
+    for (const r of Structs.map.values()) {
+      if (!r.built || (!r.house && SH.BUILDS[r.type]?.shape !== 'roof') || Math.abs(r.y + .22 - s.y) > .6) continue;
+      const dx = s.x - r.x, dz = s.z - r.z, c = Math.cos(r.rot), a = Math.sin(r.rot);
+      const x = dx * c - dz * a, z = dx * a + dz * c, half = SH.GRID / 2;
+      if (Math.abs(x) > half * (r.house?.hw || 1) + .002 || Math.abs(z) > half * (r.house?.hd || 1) + .002) continue;
+      const top = r.house ? prefabFlueTop(r.house.style, r.house.rmat)
+        : SH.BUILDS[r.type].deck ? SH.WALL_H + 1.1 : this.field(r).hgt(x, z) + 1.1;
+      return { top: r.y + top - s.y, fade: r.obj.userData.mats?.[0] };
+    }
+    return { top: 2.06 }; // a short capped flue until the roof is laid
+  },
   update() {
     if (!this.dirtyAt.length) return; const D = this.dirtyAt; this.dirtyAt = []; const all = []; for (const s of Structs.map.values()) if (this.pitched(s)) all.push(s);
     // KeepJoinery owns the single pitched surface. Invalidate nearby pieces

@@ -539,14 +539,21 @@ defItem('iron_pick', { name: 'Iron Pickaxe', slot: 'main', cat: 'Tool', wtype: '
 defItem('spyglass', { name: 'Spyglass', slot: 'main', cat: 'Tool', wtype: 'melee', spy: true, dmg: 2, speed: 1.0, reach: 0.6, kind: 'blunt', dism: 0, knock: 1, desc: 'Hold it and hold left mouse to see much farther, towards where you point. Without one the camera only pulls back so far.' });
 defItem('fishing_rod', { name: 'Fishing Rod', slot: 'main', cat: 'Tool', wtype: 'melee', rod: true, dmg: 3, speed: 1.0, reach: 0.9, kind: 'blunt', dism: 0, knock: 1, desc: 'Hold left mouse to cast (longer is farther). When the float goes under, click to hook the fish, hold to reel, and let go while it runs.' });
 defItem('hoe', { name: 'Hoe', slot: 'main', cat: 'Tool', wtype: 'melee', dmg: 9, speed: 1.1, reach: 0.6, kind: 'blunt', dism: 0, knock: 3, desc: 'Tills soil into farm plots (Build tab, Farming).' });
-defItem('bucket', { name: 'Bucket', slot: null, cat: 'Tool', desc: 'Press F at the water to fill it.' });
-defItem('bucket_water', { name: 'Bucket of Water', slot: null, cat: 'Tool', desc: 'Press F at a farm plot to water every plot around you.' });
+defItem('shovel', { ...SHARED.WEAPONS.shovel, name: 'Shovel', slot: 'main', cat: 'Tool', wtype: 'melee',
+  desc: 'Swing to attack. Press F at a berry bush to dig it up, E to carry it and F to replant it on open ground.' });
+for (const metal in SHARED.WATER_METALS) {
+  const id = SHARED.metalTool(metal, 'watering_can'), can = SHARED.ITEMS[id];
+  defItem(id, { ...SHARED.WEAPONS[id], name: can.name, slot: 'main', cat: 'Tool', wtype: 'melee', base: 'watering_can', metal, waterCap: can.waterCap,
+    desc: `Refill by left-clicking at the water. Tap over a plot to water it or hold for a line or a 3×3 patch. One full can waters ${can.waterCap} plots.` });
+}
+defItem('bucket', { name: 'Bucket', slot: null, cat: 'Tool', desc: 'Press E at the water to fill it.' });
+defItem('bucket_water', { name: 'Bucket of Water', slot: null, cat: 'Tool', desc: 'Press E at a dry farm plot to water nearby plots.' });
 defItem('acorn', { name: 'Acorn', slot: null, cat: 'Seed', desc: 'Grows an oak. Plant a tree: put it on your hotbar and press its key facing open ground. Grows to full size in about 20 minutes. Felled trees drop these.' });
 defItem('pine_cone', { name: 'Pine Cone', slot: null, cat: 'Seed', desc: 'Grows a pine. Plant a tree: put it on your hotbar and press its key facing open ground. Grows to full size in about 20 minutes. Felled trees drop these.' });
 defItem('birch_seed', { name: 'Birch Seeds', slot: null, cat: 'Seed', desc: 'Grows a birch. Plant a tree: put it on your hotbar and press its key facing open ground. Grows to full size in about 20 minutes. Felled trees drop these.' });
-defItem('carrot_seed', { name: 'Carrot Seeds', slot: null, cat: 'Seed', desc: 'Plant in a farm plot (F). Ready in about a day if watered.' });
-defItem('onion_seed', { name: 'Onion Sets', slot: null, cat: 'Seed', desc: 'Plant in a farm plot (F). Ready in about a day if watered.' });
-defItem('wheat_seed', { name: 'Wheat Seeds', slot: null, cat: 'Seed', desc: 'Plant in a farm plot (F). Ready in about a day and a half if watered.' });
+defItem('carrot_seed', { name: 'Carrot Seeds', slot: null, cat: 'Seed', desc: 'Plant in a farm plot (E). Ready in about a day if watered.' });
+defItem('onion_seed', { name: 'Onion Sets', slot: null, cat: 'Seed', desc: 'Plant in a farm plot (E). Ready in about a day if watered.' });
+defItem('wheat_seed', { name: 'Wheat Seeds', slot: null, cat: 'Seed', desc: 'Plant in a farm plot (E). Ready in about a day and a half if watered.' });
 defItem('wheat', { name: 'Wheat', slot: null, cat: 'Crop', desc: 'Knead three into dough at a crafting table.' });
 defItem('dough', { name: 'Dough', slot: null, cat: 'Food', food: 2, desc: 'Bake it on a campfire.' });
 defItem('bread', { name: 'Bread', slot: null, cat: 'Food', food: 40, desc: 'Warm and filling.' });
@@ -595,7 +602,7 @@ defItem('bolt_fire', { name: 'Fire Bolt', slot: null, cat: 'Ammo', desc: 'For cr
 defItem('bolt_crude', { name: 'Crude Bolt', slot: null, cat: 'Ammo', desc: 'For crossbows. Flies wild.' });
 defItem('bolt_feather', { name: 'Fletched Bolt', slot: null, cat: 'Ammo', desc: 'For crossbows. Accurate.' });
 defItem('bolt_iron', { name: 'Iron Bolt', slot: null, cat: 'Ammo', desc: 'For crossbows. Accurate and hits 30% harder.' });
-defItem('cauldron', { name: 'Cauldron', slot: null, cat: 'Cooking', desc: 'Open a campfire (F) and hang this over it to cook soups and stews.' });
+defItem('cauldron', { name: 'Cauldron', slot: null, cat: 'Cooking', desc: 'Press F at a fireplace or campfire to hang the cauldron and cook soups and stews.' });
 defItem('sand', { name: 'Sand', slot: null, cat: 'Resource', desc: 'Dug from a beach (E). A furnace melts it into glass jars.' });
 defItem('jar', { name: 'Glass Jar', slot: null, cat: 'Resource', desc: 'Made from sand at a furnace. Carry one at night and catch fireflies in it (E) to make a firefly lamp.' });
 defItem('firefly_lamp', { name: 'Firefly Lamp', slot: null, cat: 'Resource', desc: 'A jar of fireflies. Set it down from the build menu (lights): on the ground, a floor or a table. It needs no fuel.' });

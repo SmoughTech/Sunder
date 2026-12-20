@@ -135,6 +135,76 @@ window.PlayHafts=({root,base,T,mat,add,cyl,box,gem,path,plate,grip})=>{
    band(shade,.372,.024,.075,.028);band(brass,.331,.025,.009);
    return
  }
+ if(base==='shovel'){
+   // A forked ash handle, cord lashings and a cupped, knapped spade.
+   shaft(-.11,.527,-.071,.113,.02,true);
+   for(const s of sides){
+     path(wood,[[0,-.077,0],[s*.018,-.125,0],[s*.065,-.183,0],[s*.076,-.233,0],[s*.071,-.247,0]],.014,8);
+     gem(grain,[.017,.022,.019],[s*.072,-.243,0]);
+   }
+   cyl(wrap,.019,.019,.148,[0,-.244,0],[0,0,PI/2]);
+   for(const s of sides)cyl(leather,.021,.021,.011,[s*.053,-.244,0],[0,0,PI/2]);
+   const lip=mat.paint(0xc2bdb0,.68,.05),slate=mat.paint(0x484952,.82,.03);
+   const scoop=[[1,.78],[.81,.74],[.54,.4],[0,.16],[-.54,.4],[-.81,.74],[-1,.78],[-.87,.03],[0,-.77],[.87,.03]];
+   loft('y',[[.455,0,.089,.021,-.015],[.473,0,.111,.034,-.018],
+      [.553,0,.108,.04,-.012],[.612,0,.099,.035,0],[.666,0,.073,.021,.015],
+      [.688,0,.053,.011,.023],[.714,0,.002,.003,.034]],
+      (k,i)=>k>=6||k===5&&(i===0||i===5)?lip:i===6||i===9||k===1?slate:stone,scoop);
+   // Taper the socket down the inner face and bind it through the shoulders.
+   loft('y',[[.422,0,.023,.021],[.492,0,.024,.02],[.605,0,.011,.006,.007]],wood);
+   for(let i=0;i<6;i++)band(i%2?wrap:bone,.372+i*.013,.023+i*.0008,.012).rotation.z=i%2?.073:-.073;
+   for(const s of sides){
+     path(wrap,[[0,.428,.018],[s*.052,.47,.012],[s*.051,.474,-.029],[0,.5,-.044],[-s*.051,.474,-.029],[-s*.052,.47,.012],[0,.44,.018]],.006);
+     path(bone,[[s*.017,.44,.018],[-s*.02,.469,.015],[s*.018,.502,.015]],.004);
+   }
+   return
+ }
+ if(base==='watering_can'){
+   // Grip at the origin. +Y points along the spout, +Z down to the base.
+   // The metal barrel has a rolled lip, a recessed mouth and a riveted seam.
+   const center=.059,vertical=[PI/2,0,0];
+   const drum=(m,a,b,r,t=r)=>cyl(m,t,r,b-a,[0,center,(a+b)/2],vertical,24);
+   const profile=[[.106,.213],[.106,.119],[.111,.113],[.121,.113],[.13,.127],[.143,.358]];
+   add(new T.LatheGeometry(profile.map(([r,h])=>new T.Vector2(r,h)),24),face,[0,center,0],vertical);
+   drum(black,.211,.214,.108);
+   drum(shade,.344,.368,.148,.144);
+   for(const [z,r,m] of [[.115,.121,gold],[.142,.131,edge],[.32,.142,edge],[.346,.146,gold],[.366,.143,brass]]){
+     add(new T.TorusGeometry(r,.005,5,24),m,[0,center,z]);
+   }
+   for(const s of sides){
+     // Curved hinge ears hold the wooden bail clear of the knuckles.
+     path(shade,[[0,s*.065,0],[0,s*.092,.008],[0,center+s*.128,.093],[0,center+s*.134,.168]],.012,8);
+     gem(gold,[.019,.012,.02],[0,center+s*.134,.156]);
+     for(let i=0;i<4;i++)gem(brass,[.007,.007,.007],[s*(.097+.002*i),-.033-.002*i,.17+i*.04]);
+     // Stamped droplet motif on both sides of the can.
+     cyl(accent,.058,.058,.012,[s*.135,center,.232],[0,0,PI/2],16);
+     add(new T.TorusGeometry(.057,.004,5,16),gold,[s*.142,center,.232],[0,PI/2,0]);
+     gem(gold,[.007,.024,.025],[s*.142,center,.245]);
+     cyl(gold,.002,.023,.049,[s*.143,center,.218],[-PI/2,0,0],9).scale.x=.23;
+   }
+   band(grain,0,.018,.15);
+   for(const s of sides)band(brass,s*.07,.021,.016);
+   // Tapered pipe braced to the lip, finishing in a perforated brass rose.
+   const pipe=(m,a,b,r,t)=>{
+     const p=new T.Vector3(...a),v=new T.Vector3(...b).sub(p);
+     const part=cyl(m,t,r,v.length(),p.addScaledVector(v,.5).toArray());
+     part.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),v.normalize())
+   };
+   pipe(face,[0,.168,.299],[0,.45,.087],.043,.019);
+   pipe(shade,[0,.176,.293],[0,.215,.264],.047,.041);
+   pipe(gold,[0,.209,.269],[0,.219,.261],.044,.043);
+   pipe(brass,[0,.184,.136],[0,.323,.183],.008,.008);
+   const tilt=-.38;
+   const point=(d,x=0,z=0)=>[x,.444+d*cos(tilt)-z*sin(tilt),.091+d*sin(tilt)+z*cos(tilt)];
+   cyl(brass,.059,.019,.059,point(.026),[tilt,0,0],16);
+   cyl(gold,.061,.061,.012,point(.057),[tilt,0,0],16);
+   for(let i=0;i<13;i++){
+     const q=i<8?i*PI/4:i*PI/2,r=i<8?.044:i<12?.021:0;
+     cyl(black,.0048,.0048,.003,point(.063,r*cos(q),r*sin(q)),[tilt,0,0],6)
+   }
+   root.userData.spout=point(.064);
+   return
+ }
  if(base==='hoe'){
    shaft(-.155,.808,-.101,.103);
    grip(.518,.652,.02);

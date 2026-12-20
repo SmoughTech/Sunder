@@ -342,6 +342,13 @@ const playHD=(()=>{
      }
      m.root.position.applyQuaternion(rotation).add(origin);m.root.quaternion.premultiply(rotation);
      globalThis.PlayEnvironment?.crew?.fit(m.root,c,e.custom);
+     // Spray comes from the rendered can, including non-humanoid rigs.
+     const tool=m.c.weaponObj;
+     if(c.pourUntil>G.time&&tool?.visible&&tool.userData.spout){
+       const tip=c.pourSpout??=new V();
+       tool.updateWorldMatrix(true,false);
+       tool.localToWorld(tip.fromArray(tool.userData.spout))
+     }else if(c.pourSpout)c.pourSpout=null;
      if(!e.custom)smear(e,c);
      expose(e,c,c.scene,e.custom);stats.players++;
      if(c.charred)tint(m,'char');else if(c.frozen>0)tint(m,'ice');else if(c.hiddenFx)tint(m,'ghost');

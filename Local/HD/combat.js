@@ -28,7 +28,23 @@ window.PlayCombat=(()=>{
  }
  const palm={greatsword:-.098,warhammer:.0045,execaxe:.0045};
  const backs={greatsword:.285,warhammer:.165,execaxe:.17,
-   sword:.16,cutlass:.15,dagger:.127,club:.068,hoe:.155};
+   sword:.16,cutlass:.15,dagger:.127,club:.068,hoe:.155,shovel:.26};
+ // The confirmed pour tips the can about the top grip. Raise the elbow
+ // before the stream starts, hold briefly, then ease the hand back down.
+ function pour(s){
+   if(!(s.pourUntil>G.time))return 0;
+   const left=s.pourUntil-G.time;
+   return smooth((.46-left)/.13)*smooth(left/.14)
+ }
+ // Only the confirmed uproot event drives this motion. A new swing
+ // immediately takes precedence and keeps its normal attack clock.
+ function dig(s){
+   if(!(s.digUntil>G.time)||s.equip.main!=='shovel'||s.combat.st!=='idle')return 0;
+   const left=s.digUntil-G.time;
+   return smooth((.45-left)/.14)*smooth(left/.25)
+ }
+ // Distance from the normal socket at -.015 to the shovel's D grip.
+ const shovelSlide=.229;
  // Handle witnesses include the grip, the pommel, and both crossguard tips.
  function clearance(B,c,w,key,origin,q){
    const {W,D}=B,k=w.scale.y,head=c.segs.head;
@@ -160,11 +176,33 @@ window.PlayCombat=(()=>{
 
    const rise=sin(G.time*1.9+s.id)*.006*scale;
    const anim=active&&['windup','strike','recover'].includes(st);
-   let a;
+   let a,slide=0;
    {
      const x=two?-.035*sz:sign*side;
      const rest=two?[x,-.193*L+rise,guardZ,-.31,.91,.56,-.42]:
        [x,-.21*L+rise,guardZ,-sign*.085,.68,.81,sign*.3];
+     if(w.userData.spout){
+       const amount=pour(s),pitch=.94*amount;
+       rest[0]=sign*(span+.114*sz);
+       rest[1]=(-.338+.151*amount)*L+rise;
+       rest[2]=max(D+.092*sz,.293*L)+.158*scale*amount;
+       rest[3]=0;rest[4]=-sin(pitch);rest[5]=Math.cos(pitch);rest[6]=0
+     }
+     if(key==='shovel'&&s.digUntil>G.time){
+       const amount=dig(s);
+       // Centaurs bend farther over the forelegs, reaching forward in
+       // the tilted shoulder frame and taking hold of the crossbar.
+       if(s.horse)slide=shovelSlide*amount;
+       rest[1]-=(s.horse?.04:.237)*L*amount;
+       rest[2]+=(s.horse?.31:.088)*scale*amount;
+       // A short character runs out of clearance sooner. Stop the tip
+       // just above the soil instead of rotating through the ground.
+       const height=B.world(new V(rest[0],rest[1],rest[2])).y;
+       const down=min(.99,clamp((height-.04)/((.715+slide)*k)));
+       const target=new V(.084,-down,sqrt(1-down*down)).applyQuaternion(B.inv);
+       const axis=new V(rest[3],rest[4],rest[5]).lerp(target,amount);
+       rest[3]=axis.x;rest[4]=axis.y;rest[5]=axis.z
+     }
      // The axe mesh cuts along +X. Project forward into the plane
      // perpendicular to the haft, including for an off-hand axe.
      if(['axe','iron_axe','stone_axe','execaxe'].includes(key)){
@@ -208,13 +246,26 @@ window.PlayCombat=(()=>{
    const q=new Q().setFromUnitVectors(Z,axis).multiply(forward).multiply(new Q().setFromAxisAngle(Y,a[6]));
    const origin=new V(a[0],a[1],a[2]);
    if(two)origin.addScaledVector(axis,-(palm[key]||0)*k);
+   if(slide)origin.addScaledVector(axis,slide*k);
    clearance(B,c,w,key,origin,q);
    w.position.copy(B.world(origin));w.quaternion.copy(B.rot).multiply(q)
  }
  // Turn the shoulder carrying the stock back, keeping the player's gaze,
  // the projectile and the bore aimed down the original firing line.
  function shoulder(m,s){
-   const d=s.mainDef,c=m.c;
+   const d=s.mainDef,c=m.c,a=dig(s);
+   if(a){
+     // Shift the right shoulder over the spade. Pivot at the belt so the
+     // shovel can reach the soil without stretching either arm or shaft.
+     const S=c.segs,pivot=S.torso.position;
+     const q=new Q().setFromAxisAngle(X,a*(s.horse?1.08:.45)).multiply(new Q().setFromAxisAngle(Z,a*.31));
+     for(const key of ['head','uArmL','uArmR','fArmL','fArmR']){
+       const o=S[key];
+       o.position.sub(pivot).applyQuaternion(q).add(pivot);
+       o.quaternion.premultiply(q)
+     }
+     S.torso.quaternion.premultiply(q)
+   }
    if(!s.armed||!d?.twoH||!['xbow','gun'].includes(d.wtype)||!c.weaponObj)return;
    const S=c.segs,base=S.torso;
    const q=new Q().setFromAxisAngle(Y.clone().applyQuaternion(base.quaternion),-.727);
@@ -296,5 +347,5 @@ window.PlayCombat=(()=>{
    const a=st==='block'?brace:sample(s,guard,hand,mid,jab);
    return {point:new V(...a.slice(0,3)),axis:new V(...a.slice(3)).normalize()}
  }
- return {place,shoulder,punch}
+ return {place,shoulder,punch,pour,dig,shovelSlide}
 })();

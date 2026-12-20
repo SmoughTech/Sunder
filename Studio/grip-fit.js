@@ -85,7 +85,11 @@ window.StudioFit=(()=>{
     const val=prop.scale.y;
     const k=great?max(val,hand*.935):val;
     if(great)prop.scale.multiplyScalar(k/val);
-    if(kind==='bow'){
+    if(prop.userData.spout){
+     const angle=.94*h,center=v(-span-.114*sz,(-.338+.151*h+bob)*L,max(D+.092*sz,.293*L)+.158*L*h);
+     const q=new Q().setFromAxisAngle(side,PI/2+angle);
+     place(prop,center,q);bind('R',center,up.clone().applyQuaternion(q))
+    }else if(kind==='bow'){
      const center=v((span+.084*sz)*(1-draw)+.167*sz*draw+.04*sz*j,(-.235+rise+.196*draw+.107*g)*L,max(.296*L,D+.103*sz)+(.193*draw+.027*g+.056*swing)*L);
      // Carry the longbow higher on short legs. Lift the grip throughout the
      // stride so the lower limb clears the floor even at maximum knee bend.
@@ -142,7 +146,7 @@ window.StudioFit=(()=>{
      bind('R',origin.clone().addScaledVector(axis,r*k),axis);
      bind('L',origin.clone().addScaledVector(axis,l*k),axis)
     }else{
-     const sword=swordLike.has(key),wand=kind==='wand',small=key.includes('knife')||key.includes('dagger'),tool=key==='fishing_rod'||key==='hoe';
+     const sword=swordLike.has(key),wand=kind==='wand',small=key.includes('knife')||key.includes('dagger'),tool=key==='fishing_rod'||key==='hoe'||key==='shovel';
      const action=max(h,thrust),raise=max(g,.65*cast,w);
      const axis=v(sword?-.102:wand?-.16:-.198,1,small?.533:wand?.287:tool?.612:.482);
      axis.x+=.019*sin(M.a);axis.z+=.08*swing;

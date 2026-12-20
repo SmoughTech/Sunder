@@ -17,7 +17,8 @@ window.PlayGrips=(()=>{
  function contacts(m,s,B){
    const {weaponObj:main,offObj:off}=m.c,def=s.mainDef,other=s.offDef;
    const sheath=!s.preview&&(s.armed===false||s.working||s.banding);
-   if(!sheath&&!s.carry)PlayCombat.place(m,s,B,main,off);
+   const usingMain=!sheath||PlayCombat.dig(s)>0;
+   if(usingMain&&!s.carry)PlayCombat.place(m,s,B,main,sheath?null:off);
    const goals={};
    // Each socket is expressed in model units. B.local is the solver's moving
    // shoulder frame, not the game world or the global character origin.
@@ -25,7 +26,7 @@ window.PlayGrips=(()=>{
      const p=new V(0,y,z).multiply(obj.scale).applyQuaternion(obj.quaternion).add(obj.position);
      goals[side]={point:B.local(p),axis:axis.clone().applyQuaternion(obj.quaternion).applyQuaternion(B.inv).normalize(),...extra}
    }
-   if(!sheath&&!s.carry&&def&&s.weaponObj&&main){
+   if(usingMain&&!s.carry&&def&&s.weaponObj&&main){
      if(def.wtype==='bow'){
        bind('L',main,-.019,.005);
        if(s.drawing){
@@ -71,6 +72,10 @@ window.PlayGrips=(()=>{
          const amount=clamp((x-.06)*1.64,0,1)*clamp((.94-Math.abs(y))*2.4,0,1);
          B.stack=amount*amount*(3-2*amount)
        }
+     }else if(s.horse&&def.id==='shovel'){
+       // Follow the D grip as the wrist turns across the haft.
+       const a=PlayCombat.dig(s);
+       bind('R',main,socket(s.equip.main,def)-PlayCombat.shovelSlide*a,0,new V(a,1-a,0))
      }else bind('R',main,socket(s.equip.main,def))
    }
    if(!goals.L&&off&&s.offObj&&other&&s.carry?.type!=='log'){
@@ -125,7 +130,9 @@ window.PlayGrips=(()=>{
    // For a roll, ladder, hand work or other full-body animation preserve the
    // authored shoulder and elbow positions. Never reach back to a slung weapon.
    if(special||fists)PlayStride.clear(s);
-   const gait=special||fists?null:PlayStride.prepare(m,s,dt);
+   // Custom bodies already have a gait, including while a sheathed shovel
+   // is briefly in the hand. Their Studio rigs have no biped velocity.
+   const gait=special||fists||m.gearFX?.custom?null:PlayStride.prepare(m,s,dt);
    if(special){
      m.contacts={};m.handScale=Math.sqrt(S.fArmR.scale.x*S.fArmR.scale.y)
    }else{

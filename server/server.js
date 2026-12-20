@@ -156,7 +156,14 @@ function start(opts = {}) {
     W.roles.push({ role: 'marshal', route: TOWN.patrols[1].slice().reverse(), id: 0, respawnAt: 0 });   // and over them all, the Marshal
     for (const F of FORTS) guardRoles(F.id);
   }
-  function loadPlants(list, keepIds) { CHI = null; W.plants.clear(); for (const p of list) { const q = { id: keepIds ? p.id : newId(), type: p.type, x: p.x, z: p.z, ripe: p.ripe !== false, regrowAt: p.regrowLeft ? W.clock + p.regrowLeft : 0 }; W.plants.set(q.id, q); } }
+  function loadPlants(list, keepIds) {
+    CHI = null; W.plants.clear();
+    for (const p of list) {
+      const q = { id: keepIds ? p.id : newId(), type: p.type, x: p.x, z: p.z, ripe: p.ripe !== false, regrowAt: p.regrowLeft ? W.clock + p.regrowLeft : 0 };
+      if (p.type === 'berry' && p.loose) q.loose = true;
+      W.plants.set(q.id, q);
+    }
+  }
   function addStruct(o) {
     const B = BUILDS[o.type]; if (!B) return null; if (o.y === undefined) o.y = o.town ? 0 : (S.siteBase(o.type, o.x, o.z, o.rot || 0) ?? S.terrainH(o.x, o.z));
     const st = Object.assign({ id: newId(), rot: 0, built: false, have: {}, fuel: 0, slots: [], owner: '' }, o);
@@ -166,7 +173,11 @@ function start(opts = {}) {
   function boxLive(o) { if (!o.sid) return true; const st = W.structs.get(o.sid); return !!(st && st.built && st.boxes && st.boxes.includes(o) && !(o.door && st.open)); }
   const isPiece = st => !!(BUILDS[st.type] && (BUILDS[st.type].piece || st.type === 'bed'));
   function structOut(st) { return { xp: st.type === 'death_totem' ? st.xp || 0 : undefined, tn: st.town ? 1 : undefined, xi: st.xi && st.xi.length ? st.xi : undefined, way: st.way || undefined, wkey: st.wkey || undefined, wname: st.wname || undefined, bank: st.bank > 0 ? Math.round(st.bank) : undefined, user: st.user || undefined, lv: st.lv || undefined, ly: st.ly != null ? st.ly : undefined, ship: st.ship ? st.shipId || -1 : undefined, lvl: st.ship ? st.lvl : undefined, lx: st.ship ? st.lx : undefined, lz: st.ship ? st.lz : undefined, lrot: st.ship ? st.lrot : undefined, bend: st.bend || undefined, haul: st.puller || undefined, frame: st.frame || undefined, steps: st.steps || undefined, ins: st.ins || undefined, gname: st.type === 'guildstone' && st.guild && W.guilds[st.guild] ? W.guilds[st.guild].name : undefined, og: st.owner && BUILDS[st.type] && BUILDS[st.type].store ? guildName(st.owner) : undefined, log: st.log || undefined, orders: st.orders && st.orders.length ? st.orders.map(o => [o.rid, r2(Math.min(1, o.prog / o.need)), o.owner, o.wood || '']) : undefined, done: st.done && st.done.length ? st.done.map(d => [d.owner, d.id, d.n]) : undefined, burn: st.burnUntil > W.clock ? 1 : undefined, hp: st.hp != null ? Math.max(0, Math.round(st.hp)) : undefined, mhp: st.hp != null ? structMaxHp(st) : undefined, bh: st.type === 'bed' ? bedHolder(st) : undefined, id: st.id, type: st.type, x: r2(st.x), y: r2(st.y || 0), z: r2(st.z), rot: r2(st.rot), built: st.built ? 1 : 0, have: st.have, fuel: Math.round(st.fuel), slots: st.slots.map(sl => ({ id: sl.id, n: sl.n || 1, t: r2(sl.t), out: sl.out || null })), owner: st.owner, open: st.open ? 1 : 0, slot: st.slot, fd: st.fd || 0, pot: st.pot ? 1 : 0, crop: st.crop || null, g: r2(st.g || 0), wet: st.wetT > 0 ? 1 : 0, inv: st.inv || undefined, perm: st.perm || undefined, pop: st.settlers ? st.settlers.length : undefined, off: st.off ? 1 : undefined, shut: st.shut ? 1 : undefined, sw: st.type === 'settle_sign' ? st.sw || '' : undefined, hw: st.hw || undefined, hd: st.hd || undefined, style: st.style || undefined, rmat: st.rmat || undefined, tw: st.type === 'claim_tower' ? towerOut(st) : undefined, pen: S.PENS[st.type] && st.built ? penOut(st) : undefined }; }
-  function plantOut(p) { return [p.id, p.type, p.x, p.z, p.ripe ? 1 : 0]; }
+  function plantOut(p) {
+    const row = [p.id, p.type, p.x, p.z, p.ripe ? 1 : 0];
+    if (p.loose) row.push(p.held ? 2 : 1);
+    return row;
+  }
   function addTree(t) {
     const n = TREE_TYPES[t.type].branches;
     t.ob = 'tree'; t.hp = t.hp != null ? t.hp : S.treeHp(t); t.fallDir = t.fallDir || 0; t.ang = t.ang || 0; t.vel = 0;
@@ -184,7 +195,12 @@ function start(opts = {}) {
     trees: t => ({ id: t.id, x: t.x, z: t.z, type: t.type, h: t.h, r: t.r, st: t.st, hp: t.hp, fallDir: t.fallDir, br: t.br, logs: t.logs, logHits: t.logHits, stumpHp: t.stumpHp, grow: t.grow ? { left: Math.max(0, t.grow.t0 + t.grow.dur - W.clock), dur: t.grow.dur, hMax: t.grow.hMax, rMax: t.grow.rMax, h0: t.grow.h0, r0: t.grow.r0 } : undefined }),
     rocks: r => ({ id: r.id, x: r.x, z: r.z, s: r.s, rot: r.rot, hp: r.hp }),
     items: i => ({ wood: i.wood, id: i.id, type: i.type, x: i.x, y: i.y, z: i.z, ry: i.ry, inv: i.inv, owner: i.owner, ownerName: i.ownerName, ownerFlagged: i.ownerFlagged, ttl: i.exp ? Math.max(1, i.exp - W.clock) : undefined, left: i.type === 'bag' ? Math.max(1, (i.life || BAG_LIFE) - (W.clock - (i.born || 0))) : undefined, wreck: i.wreck, ex: i.ex, tre: i.tre, label: i.wreck || i.tre ? i.label : undefined }),
-    plants: p => ({ id: p.id, type: p.type, x: p.x, z: p.z, ripe: p.ripe, regrowLeft: p.ripe ? 0 : Math.max(1, p.regrowAt - W.clock) })
+    plants: p => {
+      // A root ball stays a single plant even in transit. On a restart it
+      // rests at the carrier's feet, independent of character inventories.
+      const at = p.held ? bushDropPos(p, W.chars.get(p.held)) : p;
+      return { id: p.id, type: p.type, x: at.x, z: at.z, ripe: p.ripe, regrowLeft: p.ripe ? 0 : Math.max(1, p.regrowAt - W.clock), loose: p.loose || undefined };
+    }
   };
   /* The minute-by-minute save no longer stops the world: the big lists (trees, rocks, plants, loose items) are written out a few thousand at a time
      over the next second or so of ticks, then everything that must be exactly right (people, buildings, bags, cities) in one go, and the file is written in the background. */
@@ -205,6 +221,7 @@ function start(opts = {}) {
   }
   function saveData(light) {
       return {
+        prefabHearths: true,
         v: 1, tv: 2, hw: W.hw || undefined, seaV: W.seaV || 0, faeV: W.faeV || 0, westV: W.westV || 0, massV: W.massV || 0, nightN: W.nightN || 0, seasonOff: W.seasonOff || 0, seed: W.seed, time: W.time, dayLen: W.dayLen, nextId: W.nextId, rockGoal: W.rockGoal || 0, progress: W.progress || {}, bans: W.bans || undefined, accounts: W.accounts || {},
         trees: light ? undefined : [...W.trees.values()].map(SV.trees),
         rocks: light ? undefined : [...W.rocks.values()].map(SV.rocks),
@@ -246,6 +263,7 @@ function start(opts = {}) {
       for (const i of d.items) { const it = spawnItem(i.type, i.x, i.y, i.z, 0, 0, 0, i.id, true, true); it.ry = i.ry || 0; if (i.wood) it.wood = i.wood; if (i.ttl) it.exp = W.clock + i.ttl; if (i.wreck) { it.wreck = i.wreck; it.label = i.label; it.y = i.y; } if (i.tre) { it.tre = i.tre; it.chest = true; it.label = i.label; } if (i.ex) it.ex = i.ex; if (i.inv) { it.inv = i.inv; it.owner = i.owner; it.ownerName = i.ownerName; it.ownerFlagged = i.ownerFlagged; } if (i.type === 'bag') { it.life = BAG_LIFE; it.born = W.clock - (BAG_LIFE - Math.min(BAG_LIFE, i.left || BAG_LIFE)); if (it.tre) it.life = 1e9; } }
       if (d.plants) loadPlants(d.plants, true); else loadPlants(S.genWorld(W.seed).plants);
       if (d.structs) for (const st of d.structs) { if (st.arriveAt) st.arriveAt += W.clock; if (st.upLeft) { st.upAt = W.clock + st.upLeft; delete st.upLeft; } if (st.settlers) for (const r of st.settlers) r.id = 0; addStruct(st); }
+      if (!d.prefabHearths) upgradePrefabHearths();
       // windows built before shutters faced outward: turn any whose shutters sit on the floor side
       for (const st of W.structs.values()) { if (!BUILDS[st.type] || BUILDS[st.type].shape !== 'window' || !st.slot) continue; const k = st.slot.indexOf('|'), F = k < 0 ? S.FRAME0 : (st.frame || S.FRAME0), loc = k < 0 ? st.slot : st.slot.slice(k + 1), p = loc.split(':'); if (p[0] !== 'e') continue;
         const sn = p[3] === 'h' ? { o: 'h', ci: +p[1], j: +p[2], frame: F } : { o: 'v', i: +p[1], cj: +p[2], frame: F }, ef = S.edgeFloors(sn, [...W.structs.values()]), base = (p[3] === 'h' ? 0 : Math.PI / 2) + F.a, flipped = Math.abs(Math.sin(((st.rot || 0) - base) / 2)) > 0.5;
@@ -365,12 +383,13 @@ function start(opts = {}) {
   function wallAlong(c, tx, tz, d) { let wall = 0; for (let k = 0.2; k <= d + 0.01 && !wall; k += 0.2) { const x = c.x + tx * k, z = c.z + tz * k; near(x, z, 2.5, o => { if (!wall && o.ob === 'box' && S.blocksAt(o, c.y) && boxLive(o) && boxPush(o, x, z, 0.12)) wall = k; }); } return wall; }
   function startRoll(c, d) {
     if (!Array.isArray(d) || c.state !== 'active' || c.roll || c.climb || c.swim || S.waterDepth(c.x, c.z) > 0.5 || c.frozenT > 0 || c.y > c.gy + 0.05 || c.sta < STA.roll) return;
-    if ((c.carry && c.carry.type === 'log') || c.c.st === 'strike' || c.missing.has('legL') || c.missing.has('legR') || c.missing.has('shinL') || c.missing.has('shinR')) return;
+    if (CARRY[c.carry?.type]?.bulky || c.c.st === 'strike' || c.missing.has('legL') || c.missing.has('legR') || c.missing.has('shinL') || c.missing.has('shinR')) return;
     let dx = +d[0], dz = +d[1]; const l = Math.hypot(dx, dz); if (!(l > 0.1)) { dx = Math.sin(c.yaw); dz = Math.cos(c.yaw); } else { dx /= l; dz /= l; }
     c.roll = { t: 0, dx, dz }; c.spend(STA.roll * (1 - Math.min(0.7, (c.mods && c.mods.sprint) || 0))); c.c.st = 'idle'; c.c.held = false; c.drawing = false; c.band = null; c.yaw = c.faceYaw = Math.atan2(dx, dz);
   }
   function setArmed(c, on) {
     if (c.armed === on || c.state !== 'active') return; c.armed = on;
+    if (!on) c.waterCharge = null;
     if (!on) { if (c.c.st === 'block' || c.c.st === 'windup') { c.c.st = 'idle'; c.c.t = 0; } c.drawing = false; c.wantCast = false; }
   }
   /* pull an arrow or bolt out of yourself: it hurts a little, and the shaft comes back if it did not snap */
@@ -462,14 +481,14 @@ function start(opts = {}) {
     let sp = sprint ? 5.8 : c.crouch ? 1.6 : back ? 2.5 : 3.0;
     if (c.band) sp = Math.min(sp, 1.3);
     if (c.c.st === 'block') sp = 1.7; if (c.c.st === 'strike') sp *= 0.6;
-    if (c.carry) sp *= c.carry.type === 'log' ? (c.carry.n > 1 ? 0.45 : 0.55) : (c.carry.n > 6 ? 0.82 : 0.92);
+    if (c.carry) sp *= CARRY[c.carry.type]?.bulky ? (c.carry.n > 1 ? 0.45 : 0.55) : (c.carry.n > 6 ? 0.82 : 0.92);
     if (c.wagon) sp *= WG.footMul;
     if (c.missing.size) sp *= 0.85; if (!c.loaded && c.w.ranged === 'xbow') sp *= 0.5; if (c.slowUntil > W.clock) sp *= 1 - (c.slowK || 0.4); if (c.hunger) sp *= 1 + c.hunger.speed; if (c.mods && c.mods.speed) sp *= 1 + c.mods.speed; return sp;
   }
 
   /* ---------------- combat ---------------- */
   function startAttack(c, dir) {
-    if (c.swallowedBy) return false; if (c.equip.main === 'spyglass') return false;   /* a spyglass is for looking, not hitting */
+    if (c.swallowedBy || c.equip.main === 'spyglass' || S.ITEMS[c.equip.main]?.waterCap) return false;
     if (c.state === 'active' && lines.has(c.id) && c.w.rod) return fishPress(c);
     if (c.state !== 'active' || c.carry || c.climb || c.roll || (c.swim && c.w.ranged)) return false; const cc = c.c;
     if (c.client && !c.armed) { setArmed(c, true); return false; }
@@ -1537,7 +1556,7 @@ function start(opts = {}) {
   }
   function invCount(c, id) { const L = S.CATS[id]; let n = 0; for (const s of c.inv) if (s && !held(s) && (s.id === id || (L && L.includes(s.id)))) n += s.n; return n; }
   /* Things that are more than their kind: a pack with things in it (s.inv), later an enchanted blade. They never stack, and they are never counted or used up as plain materials. */
-  const held = s => !!(s && ((s.inv && s.inv.length) || s.en));
+  const held = s => !!(s && ((s.inv && s.inv.length) || s.en || s.water > 0));
   const extraOf = s => { let o = null; for (const k in s) if (k !== 'id' && k !== 'n' && s[k] != null && !(k === 'inv' && !s[k].length)) (o || (o = {}))[k] = s[k]; return o; };
   const isPack = id => !!S.PACKS[id];
   /* put a whole item (with whatever it carries) into someone's inventory: plain things stack as always; the rest take a free place, a full pack never inside another pack. Returns how many did not fit. */
@@ -1548,7 +1567,13 @@ function start(opts = {}) {
   }
   /* what is worn or held, as a whole item (with its enchantment): take it out of its slot, or put one in */
   function takeEq(c, slot) { const id = c.equip[slot]; if (!id) return null; const x = c.eqx && c.eqx[slot]; c.equip[slot] = null; if (c.eqx) delete c.eqx[slot]; return Object.assign({ id, n: 1 }, x || {}); }
-  function setEq(c, slot, s) { c.equip[slot] = s.id; if (!c.eqx) c.eqx = {}; if (s.en) c.eqx[slot] = { en: s.en }; else delete c.eqx[slot]; }
+  function setEq(c, slot, s) {
+    c.equip[slot] = s.id; if (!c.eqx) c.eqx = {};
+    if (s.en) c.eqx[slot] = { en: s.en }; else delete c.eqx[slot];
+    // Keep the reservoir on this particular can, even across swaps, drops and saves.
+    const cap = ITEMS[s.id]?.waterCap;
+    if (cap && s.water > 0) (c.eqx[slot] ||= {}).water = Math.min(cap, Math.floor(s.water));
+  }
   /* an item set down in the world keeps what it carries */
   function dropObj(s, x, y, z, vx, vy, vz) { const it = spawnItem(s.id, x, y, z, vx, vy, vz); const ex = extraOf(s); if (it && ex) { it.ex = ex; it.exp = W.clock + 1800; W.events = W.events.filter(e => !(e.k === 'item' && e.i.id === it.id)); ev({ k: 'item', i: itemOut(it) }); } return it; }
   /* take the worn pack off: what was in its places goes with it. A full pack found inside it is handed back separately (packs do not nest). */
@@ -1594,6 +1619,7 @@ function start(opts = {}) {
     for (const c of W.chars.values()) if (c.carry && c.carry.type === 'anchor') { const b = W.chars.get(c.carry.ship); if (!b || b.anch !== 1 || b.anchBy !== c.id) { c.carry = null; c.youDirty = true; } }
   }
   function dropCarry(c) {
+    if (c.carry?.type === 'berry_bush') return putBush(c, false);
     if (!c.carry) return; if (c.carry.type === 'anchor') return anchorBack(c); const p = frontPos(c, 0.5);
     if (c.carry.type === 'log') for (let i = 0, ws = logWoods(c); i < c.carry.n; i++) { const it = spawnItem('log', p.x + (i ? rand(-0.3, 0.3) : 0), 1.0 + i * 0.35, p.z + (i ? rand(-0.3, 0.3) : 0), Math.sin(c.yaw), 0.5, Math.cos(c.yaw), undefined, false, false, ws[i]); it.ry = c.yaw + Math.PI / 2; }
     else for (let i = 0; i < c.carry.n; i++) spawnItem('branch', p.x + rand(-0.3, 0.3), 1.0 + i * 0.05, p.z + rand(-0.3, 0.3), rand(-1, 1), rand(0, 1), rand(-1, 1));
@@ -1620,7 +1646,7 @@ function start(opts = {}) {
   function useTargets(c) {
     const L = [];
     for (const it of W.items.values()) { const d = Math.hypot(it.x - c.x, it.z - c.z); if (d < 1.9 && it.y - c.y < 1.3) L.push({ k: 'item', o: it, d }); }
-    const pl = nearestPlant(c, 1.6); if (pl) L.push({ k: 'plant', o: pl, d: Math.hypot(pl.x - c.x, pl.z - c.z) });
+    const pl = nearestPlant(c, 1.6); if (pl) L.push({ k: 'plant', o: pl, d: pl.loose ? -2 : Math.hypot(pl.x - c.x, pl.z - c.z) });
     for (const p of portals.values()) { const d = Math.hypot(p.x - c.x, p.z - c.z); if (d < 1.8) L.push({ k: 'portal', o: p, d: d - 0.3 }); }
     { const sh = nearStruct(c, 2.4, s2 => s2.built && s2.type === 'mine_shaft'); if (sh) L.push({ k: 'shaft', o: sh, d: Math.max(0, Math.hypot(sh.x - c.x, sh.z - c.z) - sh.r) }); }
     for (const f of fishes.values()) if (f.st === 2) { const d = Math.hypot(f.x - c.x, f.z - c.z); if (d < 1.5 && Math.abs(f.y - c.y) < 1.2) L.push({ k: 'fish', o: f, d: d - 0.4 }); }
@@ -1667,10 +1693,17 @@ function start(opts = {}) {
     if (cls !== 'gather' && c.wagon) { const w = W.structs.get(c.wagon); if (w) unhitch(w); else c.wagon = 0; c.youDirty = true; return c.msg('You let go of the wagon.', 'info'); }
     if (c.sleep) { wake(c); return; }
     if (c.state !== 'active') return;
+    if (cls !== 'gather') {
+      if (c.carry?.type === 'berry_bush') return putBush(c, true);
+      if (!c.carry && c.equip.main === 'shovel') {
+        const bush = nearestPlant(c, 1.6, true);
+        if (bush) return digBush(c, bush);
+      }
+    }
     if (cls !== 'gather' && douse(c)) return;
     const L = useTargets(c).filter(T => T.k === 'fish' || (cls === 'gather' ? GATHER_K.has(T.k) : !GATHER_K.has(T.k))); const T = L[0]; if (!T) return;
     if (T.k === 'fish') return grabFish(c, T.o);
-    if (T.k === 'plant') return harvest(c, T.o);
+    if (T.k === 'plant') return T.o.loose ? grabBush(c, T.o) : harvest(c, T.o);
     if (T.k === 'site') return deposit(c, T.o);
     if (T.k === 'door') { const st = T.o; if (st.owner && !st.town && !sameSide(st.owner, c.name)) return c.msg(`${st.owner}'s ${BUILDS[st.type].pal || BUILDS[st.type].shape === 'gate' ? 'gate' : 'door'} is barred. Only they, their party and their guild can open it; anyone else has to break it down.`, 'info', 'lock'); st.open = !st.open; ev({ k: 'struct', s: structOut(st) }); ev({ k: 'door', id: st.id, open: st.open ? 1 : 0 }); return; }
     if (T.k === 'bed') return sleepIn(c, T.o);
@@ -1710,7 +1743,7 @@ function start(opts = {}) {
     if (it.type === 'log') { if (grabLog(c, it.wood)) removeItem(it); return; }
     return takeItem(c, it, 'all');
   }
-  const LOG_MAX = 2;
+  const LOG_MAX = CARRY.log.max;
   /* carried logs can be of different woods: woods lists them bottom to top, and wood is always the top one (the next to come off) */
   function logWoods(c) { const k = c.carry; if (!k.woods) k.woods = Array(k.n).fill(k.wood || 'oak'); while (k.woods.length > k.n) k.woods.pop(); while (k.woods.length < k.n) k.woods.push(k.wood || 'oak'); if (k.woods.length) k.wood = k.woods[k.woods.length - 1]; return k.woods; }
   function logAdd(c, wood) { const ws = c.carry && c.carry.type === 'log' ? logWoods(c).slice() : []; ws.push(wood || 'oak'); c.carry = { type: 'log', n: ws.length, wood: ws[ws.length - 1], woods: ws }; }
@@ -1861,14 +1894,137 @@ function start(opts = {}) {
     if (h) { const rx = -Math.cos(h.yaw), rz = Math.sin(h.yaw); for (const [ox, oz] of [[rx, rz], [-rx, -rz], [-Math.sin(h.yaw), -Math.cos(h.yaw)]]) { const x = h.x + ox * 0.95, z = h.z + oz * 0.95; if (freeAt(x, z) !== null) { c.x = x; c.z = z; break; } } }
     c.y = Math.max(S.terrainH(c.x, c.z), S.WL - 1.2); c.vy = 0; ev({ k: 'mount', id: c.id, h: 0, thrown: thrown ? 1 : 0 });
   }
-  function nearestPlant(c, r) { let best = null, bd = r; for (const p of W.plants.values()) { if (!p.ripe) continue; const d = Math.hypot(p.x - c.x, p.z - c.z); if (d < bd) { bd = d; best = p; } } return best; }
+  function nearestPlant(c, r, digging) { return S.nearestPlant(W.plants.values(), c.x, c.z, r, digging); }
+  // Digging and gathering are separate actions. The original plant keeps
+  // its id and harvest clock all the way from the wild to the garden.
+  function bushAccess(c, x, z) {
+    if (!c.onGround || c.swim || c.deck || c.mount || c.climb || c.roll || c.wagon || c.lift ||
+        c.x > S.DUN.x || Math.abs(c.y - S.terrainH(x, z)) > 1.2 || wallCross(c.x, c.z, x, z)) return 'Stand on clear ground within reach of the bush.';
+    if (S.settlementAt(x, z, 2)) return 'Leave town and fort grounds undisturbed.';
+    const tower = towerOf(S.hexKeyAt(x, z));
+    if (tower?.built && !sameSide(tower.owner, c.name)) return 'This land is claimed by another homestead.';
+    return '';
+  }
+  function digBush(c, p) {
+    if (!c.hasHand('R')) return c.msg('You need a free hand for the shovel.', 'info');
+    const why = bushAccess(c, p.x, p.z);
+    if (why) return c.msg(why, 'info', 'bush');
+    p.loose = true;
+    ev({ k: 'plant', p: plantOut(p) });
+    ev({ k: 'dig', id: c.id, x: p.x, z: p.z, bush: 1 });
+    c.msg('Dug up a berry bush. Press E to carry it.', 'good');
+  }
+  function grabBush(c, p) {
+    if (c.carry) return c.msg('Put down what you are carrying first (G).', 'info', 'full');
+    if (!c.onGround || c.swim || c.deck || c.roll || c.climb || c.wagon || Math.abs(c.y - S.terrainH(p.x, p.z)) > 1.2 || wallCross(c.x, c.z, p.x, p.z))
+      return c.msg('Stand on the ground beside the bush.', 'info', 'bush');
+    p.held = c.id;
+    c.carry = { type: 'berry_bush', id: p.id, n: 1 };
+    c.c.st = 'idle'; c.drawing = false; c.youDirty = true;
+    ev({ k: 'plant', p: plantOut(p) });
+    ev({ k: 'pickup', id: c.id });
+    c.msg('Face open ground and press F to replant, or G to set it down.', 'good');
+  }
+  function bushDropPos(p, c) {
+    // In deep water or a dungeon, return to the last recoverable spot.
+    if (c && c.x < S.DUN.x && S.inWorld(c.x, c.z, 1) && S.waterDepth(c.x, c.z) <= 0 && !S.settlementAt(c.x, c.z, 2))
+      return { x: r2(c.x), z: r2(c.z) };
+    return p;
+  }
+  function bushSite(c, x, z) {
+    if (!S.inWorld(x, z, 4) || S.waterDepth(x, z) > -0.1 || S.slopeAt(x, z) > 0.8) return 'Find dry, level ground for the berry bush.';
+    let why = bushAccess(c, x, z);
+    if (why) return why;
+    near(x, z, 3, o => {
+      if (o.ob === 'tree' && W.trees.has(o.id) && Math.hypot(o.x - x, o.z - z) < o.r + 0.65) why = 'Too close to a tree.';
+      if (o.ob === 'rock' && W.rocks.has(o.id) && Math.hypot(o.x - x, o.z - z) < o.s + 0.45) why = 'A rock is in the way.';
+      if (o.ob === 'box' && boxLive(o) && x > o.x0 - 0.4 && x < o.x1 + 0.4 && z > o.z0 - 0.4 && z < o.z1 + 0.4) why = 'Something is built there.';
+      if (o.ob === 'struct' && W.structs.has(o.id) && Math.hypot(o.x - x, o.z - z) < o.r + 0.45) why = 'Something is built there.';
+    });
+    if (why) return why;
+    for (const p of W.plants.values()) {
+      if (!p.held && Math.abs(p.x - x) < 1 && Math.hypot(p.x - x, p.z - z) < (p.type === 'berry' ? 0.95 : 0.55)) return 'Give the bush room to grow.';
+    }
+    return '';
+  }
+  function putBush(c, plant) {
+    const p = W.plants.get(c.carry.id);
+    if (!p || p.held !== c.id) { c.carry = null; c.youDirty = true; return; }
+    const at = plant ? frontPos(c, 1.2) : bushDropPos(p, c);
+    const x = r2(at.x), z = r2(at.z);
+    if (plant) {
+      const why = bushSite(c, x, z);
+      if (why) return c.msg(why, 'info', 'bush');
+    }
+    const moved = CHI && chKey(p.x, p.z) !== chKey(x, z);
+    if (moved) {
+      const old = CHI.get(chKey(p.x, p.z))?.p, i = old?.indexOf(p);
+      if (i >= 0) old.splice(i, 1);
+    }
+    p.x = x; p.z = z; delete p.held;
+    if (plant) delete p.loose;
+    if (moved) CHI.put(p, 'p');
+    c.carry = null; c.youDirty = true;
+    ev({ k: 'plant', p: plantOut(p) });
+    if (plant) {
+      ev({ k: 'dig', id: c.id, x, z });
+      c.msg('Replanted the berry bush.', 'good');
+    } else if (at === p && c.alive) c.msg('No dry ground here. The bush is back where you picked it up.', 'info');
+  }
   const seedOf = c => { for (let i = 0; i < c.inv.length; i++) { const s = c.inv[i]; if (s && ITEMS[s.id] && ITEMS[s.id].seed) return i; } return -1; };
+  function waterCan(c, m) {
+    const cap = ITEMS[c.equip.main]?.waterCap, F = S.FARM;
+    const charge = c.waterCharge;
+    c.waterCharge = null;
+    if (!cap || !c.armed || !c.alive || c.state !== 'active' || c.c.st !== 'idle' ||
+        !c.hasHand('R') || c.carry || c.grab || c.heldBy || c.roll || c.climb || c.band ||
+        c.mount || c.deck || c.swim || c.sleep || c.swallowedBy || c.frozenT > 0 || c.y > c.gy + 0.08) return;
+    const can = c.eqx.main, water = can?.water || 0;
+    if (m.op === 'start') {
+      if (!water) return c.msg('Empty can. Stand by water and click to refill it.', 'info', 'water');
+      c.waterCharge = { at: W.clock, can };
+      return;
+    }
+    if (c.waterReady > W.clock) return;
+    if (m.op === 'fill') {
+      if (!F.canFill(c.x, c.z, c.yaw, S.waterDepth)) return c.msg('Step closer and face the water.', 'info', 'water');
+      if (water >= cap) return c.msg('The can is already full.', 'info', 'water');
+      (c.eqx.main ||= {}).water = cap;
+      c.waterReady = W.clock + F.pourCd; c.youDirty = true;
+      ev({ k: 'splash', x: r2(c.x + Math.sin(c.yaw) * 0.7), z: r2(c.z + Math.cos(c.yaw) * 0.7) });
+      return c.msg('Watering can filled.', 'good', 'water');
+    }
+    if (m.op !== 'pour' || !charge || !water || charge.can !== can || W.clock - charge.at > 12) return;
+    if (!Number.isInteger(m.tier) || m.tier < 0 || m.tier > 2) return;
+    const first = W.structs.get(m.id);
+    if (!first?.built || first.type !== 'farm_plot' || first.ship != null || Math.hypot(first.x - c.x, first.z - c.z) > F.reach)
+      return c.msg('Stand closer to the selected plot.', 'info', 'water');
+    // Allow one input tick of jitter. The client cannot claim a charged
+    // patch on a tap or request individual cells outside the pattern.
+    const tier = Math.min(m.tier, F.waterTier(W.clock - charge.at + TICK));
+    c.waterReady = W.clock + F.pourCd;
+    const targets = F.waterPlots(c.x, c.z, c.yaw, first, tier, W.structs.values(), water);
+    const plots = [];
+    for (const p of targets) {
+      const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz);
+      if (Math.abs(p.y - c.y) > 1.4 || (d && wallAlong(c, dx / d, dz / d, d))) continue;
+      p.wetT = F.wetDays * W.dayLen;
+      plots.push(p.id);
+      ev({ k: 'struct', s: structOut(p) });
+    }
+    if (!plots.length) return c.msg(targets.length ? 'There is an obstacle in the way.' : 'That soil is already wet.', 'info', 'water');
+    can.water -= plots.length;
+    if (!can.water) { delete can.water; if (!can.en) delete c.eqx.main; }
+    c.youDirty = true;
+    ev({ k: 'waterPlots', id: c.id, plots });
+  }
   function plotUse(c, st) {
     const CR = st.crop && S.CROPS[st.crop];
     if (CR && st.g >= 1) {
       if (st.owner === HW && c.kind === 'player') hwProvoke(c);   // reaping their field is stealing too
       const n = CR.n[0] + Math.floor(Math.random() * (CR.n[1] - CR.n[0] + 1)), ns = Math.random() < 0.75 ? 1 + (Math.random() < 0.4 ? 1 : 0) : 0; const got = [];
       for (const [id, k] of [[CR.give, n], [CR.seed, ns]]) { if (!k) continue; const left = invAdd(c, id, k); for (let i = 0; i < left; i++) spawnItem(id, st.x, 0.5, st.z, rand(-1, 1), 2, rand(-1, 1)); got.push(`${k} ${ITEMS[id].name}`); }
+      gainXp(c, XPL.act.harvest * n, 'harvest');
       st.crop = null; st.g = 0; ev({ k: 'struct', s: structOut(st) }); ev({ k: 'harvest', id: c.id, type: 'crop', x: r2(st.x), z: r2(st.z) }); c.youDirty = true; return c.msg(`Harvested ${got.join(' and ')}.`, 'good');
     }
     const wb = c.inv.findIndex(s => s && s.id === 'bucket_water');
@@ -1879,7 +2035,7 @@ function start(opts = {}) {
     if (!CR) {
       const si = seedOf(c); if (si < 0) return c.msg('You have no seeds. Wild carrots, wild onions and fiber grass sometimes drop them.', 'info', 'seed');
       const s = c.inv[si]; st.crop = ITEMS[s.id].seed; st.g = 0; s.n--; if (!s.n) c.inv[si] = null; c.youDirty = true;
-      ev({ k: 'struct', s: structOut(st) }); ev({ k: 'harvest', id: c.id, type: 'plant', x: r2(st.x), z: r2(st.z) }); return c.msg(`Planted ${S.CROPS[st.crop].name.toLowerCase()}.${st.wetT > 0 ? '' : ' Water it with a bucket to make it grow faster.'}`, 'good');
+      ev({ k: 'struct', s: structOut(st) }); ev({ k: 'harvest', id: c.id, type: 'plant', x: r2(st.x), z: r2(st.z) }); return c.msg(`Planted ${S.CROPS[st.crop].name.toLowerCase()}.${st.wetT > 0 ? '' : ' Water it with a can or bucket to speed up growth.'}`, 'good');
     }
     return c.msg(`${CR.name}: ${Math.floor(st.g * 100)}% grown${st.wetT > 0 ? ', soil is wet' : ' — the soil is dry; water it to speed it up'}.`, 'info', 'grow');
   }
@@ -1993,6 +2149,9 @@ function start(opts = {}) {
   function nearStruct(c, r, fn) { let best = null, bd = r; for (const st of W.structs.values()) { if (fn && !fn(st)) continue; const d = Math.hypot(st.x - c.x, st.z - c.z) - st.r; if (d < bd) { bd = d; best = st; } } return best; }
   function deposit(c, st) {
     const B = BUILDS[st.type]; let gave = false;
+    if (st.type === 'fireplace' && S.fireplaceBase(st.x, st.z, st.rot, W.structs.values()) !== st.y) {
+      c.msg('Finish the house floor under this fireplace first.', 'info', 'site'); return true;
+    }
     const who = c.team === 'warden' ? HW : c.name; if (st.type === 'claim_tower') { if (st.builder && st.builder !== who && !sameSide(st.builder, who) && W.clock - (st.lastDep || 0) < 1800) { c.msg(`${st.builder} is rebuilding this watchtower.`, 'info', 'site'); return true; } }
     if (st.type === 'guard_post' && !fortSide(st.fort, c.name)) { const T = W.forts[st.fort] || {}; c.msg(T.owner ? `Only ${T.owner} and their party can rebuild these guard posts.` : 'The mercenaries rebuild their own guard posts. Capture the fort first.', 'info', 'site'); return true; }
     for (const k in B.needs) {
@@ -2003,7 +2162,7 @@ function start(opts = {}) {
     }
     if (!gave) { const miss = Object.keys(B.needs).filter(k => (st.have[k] || 0) < B.needs[k]).map(k => `${B.needs[k] - (st.have[k] || 0)} ${k}`).join(', '); c.msg(`${B.name} still needs ${miss}.`, 'info', 'site'); return true; }
     c.youDirty = true; if (st.type === 'claim_tower') { if (!st.builder || (st.builder !== who && !sameSide(st.builder, who))) st.builder = who; st.lastDep = W.clock; }
-    if (Object.keys(B.needs).every(k => (st.have[k] || 0) >= B.needs[k])) { if (st.type === 'claim_tower') towerClaimed(st, c); st.built = true; gainXp(c, XPL.act.build, 'build'); navDirty(st.x, st.z, 4); if (B.prefab) { expandPrefab(st, c); return true; } if (B.boat) { launchBoat(st, c); return true; } if (isPiece(st)) addPieceBoxes(st); c.msg(`${B.name} built!`, 'good'); ev({ k: 'built', id: st.id }); if (st.type === 'guard_post') { st.hp = null; broadcastMsg(`${c.name} rebuilt one of ${FORT[st.fort].name}'s guard posts.`, 'info'); setTimeout(() => fortSync(st.fort), 0); } }
+    if (Object.keys(B.needs).every(k => (st.have[k] || 0) >= B.needs[k])) { if (st.type === 'claim_tower') towerClaimed(st, c); st.built = true; if (st.type === 'fireplace') st.fuel = B.needs.branch * FUEL.branch; gainXp(c, XPL.act.build, 'build'); navDirty(st.x, st.z, 4); if (B.prefab) { expandPrefab(st, c); return true; } if (B.boat) { launchBoat(st, c); return true; } if (isPiece(st)) addPieceBoxes(st); c.msg(`${B.name} built!`, 'good'); ev({ k: 'built', id: st.id }); if (st.type === 'guard_post') { st.hp = null; broadcastMsg(`${c.name} rebuilt one of ${FORT[st.fort].name}'s guard posts.`, 'info'); setTimeout(() => fortSync(st.fort), 0); } }
     ev({ k: 'struct', s: structOut(st) }); return true;
   }
   function placeBuild(c, m) {
@@ -2060,7 +2219,7 @@ function start(opts = {}) {
         const dist = (px, pz) => Math.hypot(px - clamp(px, b.x0, b.x1), pz - clamp(pz, b.z0, b.z1));
         if (o.ob === 'tree' && W.trees.has(o.id) && dist(o.x, o.z) < o.r + 0.05) blocked = true;
         if (o.ob === 'rock' && W.rocks.has(o.id) && dist(o.x, o.z) < o.s * 0.85) blocked = true;
-        if (o.ob === 'struct' && W.structs.has(o.id) && !isPiece(o) && !BUILDS[o.type].flat && !(B && B.flat) && dist(o.x, o.z) < o.r) blocked = true;
+        if (o.ob === 'struct' && W.structs.has(o.id) && !isPiece(o) && !BUILDS[o.type].flat && !(B && B.flat) && !(B.piece === 'roof' && o.type === 'fireplace') && dist(o.x, o.z) < o.r) blocked = true;
         if (m.type === 'bed' && o.ob === 'struct' && o.type === 'bed' && W.structs.has(o.id) && Math.hypot(o.x - x, o.z - z) < 1) blocked = true;
       });
       if (blocked) return c.msg('Something is in the way.', 'info');
@@ -2081,7 +2240,9 @@ function start(opts = {}) {
       if (o.ob === 'struct' && W.structs.has(o.id)) { if (isPiece(o)) { for (const b of o.boxes || []) if (b.kind !== 'floor' && b.kind !== 'roof' && !b.high && Math.hypot(x - clamp(x, b.x0, b.x1), z - clamp(z, b.z0, b.z1)) < B.r + 0.05) blocked = true; } else if (B.item && o.built && (o.type === 'table' || o.type === 'crafting_table') && Math.hypot(o.x - x, o.z - z) < o.r - 0.05) tableY = (o.y || 0) + BUILDS[o.type].h; else if (B.item && BUILDS[o.type].item) { if (Math.hypot(o.x - x, o.z - z) < 0.22) blocked = true; } else if (Math.hypot(o.x - x, o.z - z) < o.r + B.r + 0.1) blocked = true; }   // floors and roofs don't block furniture; walls do
     });
     if (blocked) return c.msg('Something is in the way.', 'info');
-    const onFloor = S.floorTopAt(x, z, W.structs.values()); if (onFloor === null && S.siteBase(m.type, x, z, rot) === null) return c.msg('The ground there is too steep or too wet to build on.', 'info');
+    const onFloor = m.type === 'fireplace' ? S.fireplaceBase(x, z, rot, W.structs.values(), true) : S.floorTopAt(x, z, W.structs.values());
+    if (m.type === 'fireplace' && onFloor === null) return c.msg('Place the whole fireplace on a house floor.', 'info');
+    if (onFloor === null && S.siteBase(m.type, x, z, rot) === null) return c.msg('The ground there is too steep or too wet to build on.', 'info');
     if (B.item) { if (invCount(c, B.item) < 1) return c.msg(`You have no ${B.name.toLowerCase()} to set down.`, 'info'); invTake(c, B.item, 1); c.youDirty = true; const st = addStruct(Object.assign({ type: m.type, x, z, rot: +m.rot || 0, owner: c.name, built: true, have: { [B.item]: 1 } }, tableY !== null ? { y: tableY } : onFloor !== null ? { y: onFloor } : {})); ev({ k: 'struct', s: structOut(st) }); return; }
     if ([...W.structs.values()].filter(st => !st.built && st.owner === c.name).length >= 5) return c.msg('Finish some of your construction sites first (max 5).', 'info');
     if (m.type === 'guildstone') {
@@ -2107,6 +2268,7 @@ function start(opts = {}) {
   }
   /* building aboard a galleon: both decks are its builder's ground. Things with a footprint of their own (chests, beds, benches, lights, a guildstone) ride with the ship. */
   function shipBuild(c, m, B) {
+    if (m.type === 'fireplace') return c.msg('Place a fireplace on a house floor.', 'info', 'build');
     const b = W.chars.get(c.deck.id), D = c.deck; if (!b || !isGalleon(b)) return c.msg('There is no room to build in a boat this small.', 'info', 'build');
     if (!b.owner || !sameSide(b.owner, c.name)) return c.msg(`This is ${b.owner || 'someone'}'s ship. Only its builder's crew can build aboard.`, 'info', 'claim');
     if (B.piece || B.boat || B.prefab || B.shape || B.tool || m.type === 'town_banner' || m.type === 'claim_tower' || S.PENS[m.type]) return c.msg('That needs solid ground. Aboard you can build furniture, storage, lights, work stations and a guildstone.', 'info', 'build');
@@ -2143,15 +2305,15 @@ function start(opts = {}) {
   function fireOp(c, m) {
     const st = W.structs.get(m.id); const F = st && S.FIRES[st.type]; if (!F || !st.built || !c.alive) return;
     if (Math.hypot(st.x - c.x, st.z - c.z) > 3) return c.msg(`Get closer to the ${F.name.toLowerCase()}.`, 'info');
-    if (m.op === 'pot' && st.type === 'campfire') { if (st.pot) return; const i = c.inv.findIndex(q => q && q.id === 'cauldron'); if (i < 0) return c.msg('You need a cauldron. Forge one at an anvil (2 iron bars).', 'info'); c.inv[i] = null; st.pot = true; c.youDirty = true; ev({ k: 'struct', s: structOut(st) }); return c.msg('You hang the cauldron over the fire.', 'good'); }
-    if (m.op === 'unpot' && st.type === 'campfire') { if (!st.pot || st.slots.some(q => q.id.startsWith('pot:'))) return c.msg('Empty the cauldron first.', 'info'); if (invAdd(c, 'cauldron', 1)) return c.msg('Inventory full.', 'info'); st.pot = false; c.youDirty = true; ev({ k: 'struct', s: structOut(st) }); return; }
-    if (m.op === 'stew' && st.type === 'campfire') {
+    if (m.op === 'pot' && S.isCookingFire(st.type)) { if (st.pot) return; const i = c.inv.findIndex(q => q && q.id === 'cauldron'); if (i < 0) return c.msg('You need a cauldron. Forge one at an anvil (2 iron bars).', 'info'); c.inv[i] = null; st.pot = true; c.youDirty = true; ev({ k: 'struct', s: structOut(st) }); return c.msg('You hang the cauldron over the fire.', 'good'); }
+    if (m.op === 'unpot' && S.isCookingFire(st.type)) { if (!st.pot || st.slots.some(q => q.id.startsWith('pot:'))) return c.msg('Empty the cauldron first.', 'info'); if (invAdd(c, 'cauldron', 1)) return c.msg('Inventory full.', 'info'); st.pot = false; c.youDirty = true; ev({ k: 'struct', s: structOut(st) }); return; }
+    if (m.op === 'stew' && S.isCookingFire(st.type)) {
       const P = S.POT[m.r]; if (!P || !st.pot) return; if (st.slots.length >= F.slots) return c.msg('The fire is full.', 'info');
       for (const [k, n] of Object.entries(P.needs)) if (invCount(c, k) < n) return c.msg(`${P.name} needs ${Object.entries(P.needs).map(([k2, n2]) => n2 + ' ' + ITEMS[k2].name.toLowerCase()).join(', ')}.`, 'info');
       for (const [k, n] of Object.entries(P.needs)) { invTake(c, k, n); if (k === 'bucket_water') invAdd(c, 'bucket', n); }
       st.slots.push({ id: 'pot:' + m.r, n: P.n, t: 0, out: null }); c.youDirty = true; ev({ k: 'struct', s: structOut(st) }); return;
     }
-    if (m.op === 'fuel' && F.needFire) return c.msg('A smoke rack burns no fuel. Keep a lit campfire within 2.5 m of it.', 'info');
+    if (m.op === 'fuel' && F.needFire) return c.msg('A smoke rack burns no fuel. Keep a lit campfire or fireplace within 2.6 m of it.', 'info');
     if (m.op === 'light') { if (st.fuel > 0 || !(st.bank > 0)) return; st.fuel = st.bank; st.bank = 0; ev({ k: 'struct', s: structOut(st) }); return c.msg(`You light the ${F.name.toLowerCase()} again.`, 'info'); }
     if (m.op === 'out') { if (st.fuel <= 0) return; if (!st.eternal) st.bank = Math.min(900, (st.bank || 0) + st.fuel); st.fuel = 0; ev({ k: 'struct', s: structOut(st) }); ev({ k: 'splash', x: r2(st.x), z: r2(st.z) }); return c.msg(`You put out the ${F.name.toLowerCase()}. The unburnt fuel is kept: light it again when you like.`, 'info'); }
     if (m.op === 'fuel') {
@@ -2165,19 +2327,20 @@ function start(opts = {}) {
     } else if (m.op === 'take') {
       const sl = st.slots[m.slot]; if (!sl) return; if (!sl.out && sl.id.startsWith('pot:')) return c.msg('That is still cooking. Give it a moment.', 'info'); const give = sl.out || sl.id, n = sl.n || 1;
       const left = invAdd(c, give, n); if (left >= n) return c.msg('Inventory full.', 'info');
+      // Grant cooking credit only for finished food actually collected.
+      if (S.isCookingFire(st.type) && sl.out && sl.out !== 'charcoal') gainXp(c, XPL.act.cook * (n - left), 'cook');
       if (left > 0) sl.n = left; else st.slots.splice(m.slot, 1); c.youDirty = true;
     } else return;
     ev({ k: 'struct', s: structOut(st) });
   }
   function stationNear(c, station) {
-    const want = STATIONS[station].build;
-    return !!nearStruct(c, 2.6, st => st.built && st.type === want && (want !== 'campfire' || st.fuel > 0));
+    return !!stationOf(c, station);
   }
   function stepStructs(dt) {
     for (const st of W.structs.values()) {
       if (!S.FIRES[st.type] || !st.built) continue;
       if (st.eternal) st.fuel = 9999; const F = S.FIRES[st.type]; let changed = false;
-      if (F.needFire) { let lit = false; for (const o of W.structs.values()) if (o.type === 'campfire' && o.built && o.fuel > 0 && Math.hypot(o.x - st.x, o.z - st.z) < F.needFire) { lit = true; break; } const f0 = st.fuel > 0; st.fuel = lit ? 1 : 0; if (f0 !== lit) changed = true; if (!lit) { if (changed) ev({ k: 'struct', s: structOut(st) }); continue; } }
+      if (F.needFire) { let lit = false; for (const o of W.structs.values()) if (S.isCookingFire(o.type) && o.built && o.fuel > 0 && Math.hypot(o.x - st.x, o.z - st.z) < F.needFire) { lit = true; break; } const f0 = st.fuel > 0; st.fuel = lit ? 1 : 0; if (f0 !== lit) changed = true; if (!lit) { if (changed) ev({ k: 'struct', s: structOut(st) }); continue; } }
       else { if (st.fuel <= 0) continue; st.fuel -= dt; changed = st.fuel <= 0; }
       for (const sl of st.slots) {
         const mk = S.fireMake(st.type, sl.id); if (!mk) continue; sl.t += dt;
@@ -2262,6 +2425,7 @@ function start(opts = {}) {
     if (b.hp && c.hp < c.maxHp && c.state === 'active') { c.hp = Math.min(c.maxHp, c.hp + b.hp * healMul(c) * dt); c.hudT = (c.hudT || 0) + dt; if (c.hudT > 1) { c.hudT = 0; c.youDirty = true; } }
   }
   function dropAction(c, all) {
+    if (c.state === 'active' && c.carry?.type === 'berry_bush') return putBush(c, false);
     if (!c.carry || c.state !== 'active') return; if (c.carry.type === 'anchor') return anchorThrow(c); const p = frontPos(c, 0.6);
     if (c.carry.type === 'log') { const n = all ? c.carry.n : 1, ws = logWoods(c); for (let i = 0; i < n; i++) { const it = spawnItem('log', p.x, 1.0 + i * 0.35, p.z, Math.sin(c.yaw) * 1.2, 0.5, Math.cos(c.yaw) * 1.2, undefined, false, false, ws[ws.length - 1 - i]); it.ry = c.yaw + Math.PI / 2; } c.carry.n -= n; if (c.carry.n <= 0) c.carry = null; }
     else { const n = all ? c.carry.n : 1; for (let i = 0; i < n; i++) spawnItem('branch', p.x + rand(-0.2, 0.2), 1.0 + i * 0.04, p.z + rand(-0.2, 0.2), Math.sin(c.yaw) * 1 + rand(-0.4, 0.4), 0.5, Math.cos(c.yaw) * 1 + rand(-0.4, 0.4)); c.carry.n -= n; if (c.carry.n <= 0) c.carry = null; }
@@ -2341,7 +2505,8 @@ function start(opts = {}) {
     if (k) c.msg(`Crafted ${r.name}${k > 1 ? ` (${k} times)` : ''}`, 'good');
   }
   /* ---------------- labor: work orders at stations ---------------- */
-  const stationOf = (c, station) => nearStruct(c, 2.6, st => st.built && st.type === STATIONS[station].build && (STATIONS[station].build !== 'campfire' || st.fuel > 0));
+  const stationOf = (c, station) => nearStruct(c, 2.6, st => st.built && (station === 'fire'
+    ? S.isCookingFire(st.type) && st.fuel > 0 : st.type === STATIONS[station].build));
   const mayUse = (c, st) => !st.owner || st.owner === 'Town' || st.owner === c.name || (partyOf(st.owner) && partyOf(st.owner).members.has(c.name)) || guildmates(st.owner, c.name) || (st.perm || 'all') === 'all';
   function placeOrder(c, r, work) {
     const st = stationOf(c, r.station); if (!st) return; if (!mayUse(c, st)) return c.msg('That is not yours to use.', 'info');
@@ -3494,6 +3659,38 @@ function start(opts = {}) {
   }
   /* ---------- ready-made houses ---------- */
   // the finished kit becomes real pieces on a frame of its own: floors, walls, windows, the door, one roof, the furniture and a sign by the door
+  // Old kits keep their original price. Retrofit intact prefab houses once.
+  // Respect any furniture or renovations in the proposed location. The save
+  // flag keeps a deliberately removed hearth from reappearing after a restart.
+  function upgradePrefabHearths() {
+    const structures = [...W.structs.values()];
+    for (const st of structures) {
+      const kit = BUILDS[st.type];
+      if (kit.prefab && !st.built) {
+        for (const [id, n] of Object.entries(kit.hearthCredit)) st.have[id] = (st.have[id] || 0) + n;
+        continue;
+      }
+      if (st.type !== 'house_roof' || !st.built || !st.frame) continue;
+      const plan = Object.values(S.PREFABS).find(p => p.w === st.hw && p.d === st.hd && p.roof === st.style);
+      const hearth = plan?.furn.find(([type]) => type === 'fireplace');
+      if (!hearth) continue;
+      const [, dx, dz, angle] = hearth, rot = st.frame.a + angle;
+      const [x, z] = S.toWorld(st.frame, plan.w * S.GRID / 2 + dx, plan.d * S.GRID / 2 + dz);
+      const y = S.fireplaceBase(x, z, rot, structures);
+      if (y === null || Math.abs(y - st.y - 0.22) > 0.03) continue;
+      let blocked = false;
+      near(x, z, 3, o => {
+        if (o.ob === 'struct' && !isPiece(o) && !BUILDS[o.type].flat && Math.hypot(x - o.x, z - o.z) < o.r + BUILDS.fireplace.r + 0.1) blocked = true;
+        if (o.ob !== 'box' || o.kind === 'floor' || o.high) return;
+        // The base sits flush against the original back wall. At an angle
+        // its axis-aligned collision boxes extend slightly into the room.
+        const piece = W.structs.get(o.sid);
+        if (piece?.frame?.id === st.frame.id && piece?.slot?.endsWith(':0:h') && BUILDS[piece.type].shape === 'wall') return;
+        if (Math.hypot(x - clamp(x, o.x0, o.x1), z - clamp(z, o.z0, o.z1)) < BUILDS.fireplace.r) blocked = true;
+      });
+      if (!blocked) addStruct({ type: 'fireplace', x, z, y, rot, frame: st.frame, owner: st.owner, built: true, fuel: BUILDS.fireplace.needs.branch * FUEL.branch });
+    }
+  }
   function expandPrefab(kit, c) {
     const B = BUILDS[kit.type], L = S.prefabPlan(B.prefab), P = L.P, rot = kit.rot || 0, y = kit.y || 0, owner = kit.owner, G = S.GRID;
     W.structs.delete(kit.id); ev({ k: 'sgone', id: kit.id }); const F = S.prefabFrame(kit.type, kit.x, kit.z, rot, 'F' + newId()), pre = F.id + '|', made = [];
@@ -3504,7 +3701,12 @@ function start(opts = {}) {
     { const de = L.edges.find(e => e.kind === 'doorway'), [px, pz] = S.toWorld(F, (de.u + 0.5) * G, de.v * G + 0.2), sn = S.snapPiece('log_steps', px, pz, 'x', F), pl = S.stepsPlan(sn, W.structs.values());   // steps down from the door
       if (pl.ok) made.push(addStruct({ type: 'log_steps', x: pl.x, z: pl.z, rot: pl.rot, slot: pl.slot, steps: pl.steps, y: pl.steps.top, owner, built: true, frame: F })); }
     const ctr = [P.w * G / 2, P.d * G / 2]; mkP('house_roof', ctr[0], ctr[1], 0, 'R', { hw: P.w, hd: P.d, style: P.roof, rmat: L.roofMat });
-    let bed = null; for (const [t, fx, fz, fr] of P.furn) { const st = mkP(t, ctr[0] + fx, ctr[1] + fz, fr, null, { y: +(y + 0.22).toFixed(2) }); if (t === 'bed') { bed = st; addPieceBoxes(st); } }
+    let bed = null;
+    for (const [t, fx, fz, fr] of P.furn) {
+      const st = mkP(t, ctr[0] + fx, ctr[1] + fz, fr, null, { y: +(y + 0.22).toFixed(2) });
+      if (t === 'bed') { bed = st; addPieceBoxes(st); }
+      if (t === 'fireplace') st.fuel = BUILDS.fireplace.needs.branch * FUEL.branch;
+    }
     const sg = mkP('settle_sign', ctr[0] + L.sign.lx, ctr[1] + L.sign.lz, L.sign.rot, null, { y: undefined }); sg.y = S.terrainH(sg.x, sg.z); if (bed) sg.bed = bed.id; sg.open = false;
     for (const st of made) { if (isPiece(st) && !st.boxes && st.type !== 'bed') addPieceBoxes(st); ev({ k: 'struct', s: structOut(st) }); }
     navDirty(kit.x, kit.z, Math.max(P.w, P.d) * G); if (c) { gainXp(c, XPL.act.build * 4, 'build'); c.msg(`${B.name} built! The sign by the door opens it for settlement (F).`, 'good'); }
@@ -3605,7 +3807,7 @@ function start(opts = {}) {
         return best ? { kind: 'work', id: best.id, x: best.x, z: best.z } : null;
       }
       if (job === 'gatherer') {
-        let best = null, bd = 1e9; for (const p of W.plants.values()) { if (!p.ripe || !inSettle(b, p.x, p.z, 15)) continue; if (taken.has(p.id)) continue; const d = Math.hypot(p.x - c.x, p.z - c.z); if (d < bd) { bd = d; best = p; } }
+        let best = null, bd = 1e9; for (const p of W.plants.values()) { if (p.loose || !p.ripe || !inSettle(b, p.x, p.z, 15)) continue; if (taken.has(p.id)) continue; const d = Math.hypot(p.x - c.x, p.z - c.z); if (d < bd) { bd = d; best = p; } }
         return best ? { kind: 'plant', id: best.id, x: best.x, z: best.z } : null;
       }
       return null;
@@ -3620,7 +3822,7 @@ function start(opts = {}) {
           if (seed) { s.crop = ITEMS[seed].seed; s.g = 0; ev({ k: 'harvest', id: c.id, type: 'plant', x: r2(s.x), z: r2(s.z) }); } }
         ev({ k: 'struct', s: structOut(s) });
       } else if (t.kind === 'plant') {
-        const p = W.plants.get(t.id); if (!p || !p.ripe) return; const P = PLANTS[p.type]; const n = P.n[0] + Math.floor(Math.random() * (P.n[1] - P.n[0] + 1));
+        const p = W.plants.get(t.id); if (!p || p.loose || !p.ripe || p.x !== t.x || p.z !== t.z) return; const P = PLANTS[p.type]; const n = P.n[0] + Math.floor(Math.random() * (P.n[1] - P.n[0] + 1));
         this.load[P.give] = (this.load[P.give] || 0) + n; if (P.seed && Math.random() < P.seed[1]) this.load[P.seed[0]] = (this.load[P.seed[0]] || 0) + 1;
         p.ripe = false; p.regrowAt = W.clock + P.regrow * rand(0.8, 1.2); ev({ k: 'plant', p: plantOut(p) }); ev({ k: 'harvest', id: c.id, type: p.type, x: r2(p.x), z: r2(p.z) });
       }
@@ -4689,6 +4891,7 @@ function start(opts = {}) {
   /* leave the world (or the body) and go back to the character list */
   function toSelect(cl) {
     const c = W.chars.get(cl.charId);
+    if (c?.carry?.type === 'berry_bush') dropCarry(c);
     if (c && c.alive) { W.profiles[cl.name] = { inv: c.inv, equip: c.equip, eqx: c.eqx, carry: c.carry, x: c.x, z: c.z, deck: deckSave(c), hp: Math.min(c.hp, c.maxHp - (c.ringHp || 0)), fed: c.fed, blood: c.blood || undefined }; saveCompanions(cl.name); removeChar(c); }
     else if (c) { c.client = null; c.kind = 'corpse'; }
     broadcastMsg(`${cl.name} left`, 'info'); socialLeft(cl.name); cl.joined = false; cl.charId = 0; cl.name = null; sendChars(cl);
@@ -5184,11 +5387,12 @@ function start(opts = {}) {
         if (m.kick && !c.climb && !c.roll && c.kickT < 0 && !c.missing.has('legR') && !c.missing.has('shinR') && !c.carry && c.sta >= 6) { c.kickT = 0; c.kicked = false; c.spend(STA.kick); }
         if (m.jump && !c.climb && !c.mount && !c.carry && c.y < S.WL + 1.2) for (const b of charsNear(c.x, c.z, 16)) if (isGalleon(b) && b.alive && (!b.owner || sameSide(b.owner, c.name)) && ladderNear(b, c.x, c.z)[0] < 1.7) { galleonBoard(c, b); m.jump = 0; break; }
         if (m.jump && c.swim && !c.climb && !c.mount && c.state === 'active' && tryClimb(c, +m.fx || 0, +m.fz || 0, true)) m.jump = 0;
-        if (m.jump && !c.roll && !c.climb && !c.swim && c.y <= c.gy + 0.02 && c.sta >= 6 && !tryClimb(c, +m.fx || 0, +m.fz || 0) && !c.missing.has('legL') && !c.missing.has('legR') && !c.missing.has('shinL') && !c.missing.has('shinR')) { c.vy = STA.jumpVel * (c.carry && c.carry.type === 'log' ? (c.carry.n > 1 ? 0.45 : 0.6) : 1) * (1 + ((c.mods && c.mods.jump) || 0)); c.spend(STA.jump); c.band = null; }
+        if (m.jump && !c.roll && !c.climb && !c.swim && c.y <= c.gy + 0.02 && c.sta >= 6 && !tryClimb(c, +m.fx || 0, +m.fz || 0) && !c.missing.has('legL') && !c.missing.has('legR') && !c.missing.has('shinL') && !c.missing.has('shinR')) { c.vy = STA.jumpVel * (CARRY[c.carry?.type]?.bulky ? (c.carry.n > 1 ? 0.45 : 0.6) : 1) * (1 + ((c.mods && c.mods.jump) || 0)); c.spend(STA.jump); c.band = null; }
         if (m.use) useAction(c, 'use'); if (m.gather) useAction(c, 'gather'); if (m.drop) dropAction(c, m.drop === 'all');
       }
       return;
     }
+    if (m.t === 'water') { waterCan(c, m); return; }
     if (m.t === 'inv') { invOp(c, m); return; }
     if (m.t === 'craft') { craft(c, m.id, m.n); return; }
     if (m.t === 'place') { placeBuild(c, m); return; }
@@ -5591,7 +5795,7 @@ function start(opts = {}) {
     timeT += dt; if (timeT > 15) { timeT = 0; sendTime(); }
   }
   function charRow(c) {
-    const cc = c.c; const carry = c.carry ? (c.carry.type === 'anchor' ? 97 + c.carry.n : c.carry.type === 'log' ? 19 + c.carry.n : c.carry.n) : 0;
+    const cc = c.c; const carry = c.carry ? (c.carry.type === 'berry_bush' ? (W.plants.get(c.carry.id)?.ripe ? 97 : 96) : c.carry.type === 'anchor' ? 97 + c.carry.n : c.carry.type === 'log' ? 19 + c.carry.n : c.carry.n) : 0;
     const flags = (hidden(c) ? 1024 : 0) | (c.casting > 0 ? 512 : 0) | (c.flagT > 0 ? 1 : 0) | (c.cower ? 2 : 0) | (c.panic ? 4 : 0) | (c.crouch ? 8 : 0) | (c.armed ? 16 : 0) | (c.band ? 32 : 0) | (c.sleep || c.townBed ? 64 : 0) | (c.owner ? 128 : 0) | (c.swim ? 256 : 0) | (c.working ? (c.workKind === 2 ? 4096 : 2048) : 0) | (cc.hand === 'L' && c.offW ? 8192 : 0);
     return [c.id, r2(c.x), r2(c.z), r2(c.yaw), r2(c.vx), r2(c.vz), ST[c.state], CST[cc.st] || 0, DIRS.indexOf(cc.st === 'block' ? cc.bdir : cc.dir), r2(cc.dur ? (cc.t + (cc.st === 'windup' ? cc.charge : 0)) / cc.dur : 0), r2(cc.dur), DIRS.indexOf(cc.bdir), Math.max(0, Math.round(c.hp / c.maxHp * 100)), carry, flags, c.kickT >= 0 ? r2(c.kickT) : -1, r2(c.y),
       c.drawing ? r2(Math.min(1, c.drawT / (((WEAPONS[c.equip.main] || {}).draw || 1) / (1 + ((ringOf(c) || NO_RING).draw || 0) + ((c.mods && c.mods.draw) || 0))))) : -1, (c.loaded ? 1 : 0) | (c.frozenT > 0 ? 2 : 0) | (c.burnT > 0 ? 4 : 0), r2(c.gy), c.climb ? r2(Math.min(1, c.climb.t / c.climb.dur)) : -1, c.roll ? r2(c.roll.t / ROLL.dur) : -1, c.mount || c.rider || 0, c.deck ? c.deck.id : 0, c.deck ? r2(c.deck.lx) : 0, c.deck ? r2(c.deck.lz) : 0, c.deck ? c.deck.lvl : 0, c.sail || 0];
@@ -5640,6 +5844,7 @@ function start(opts = {}) {
     ws.on('close', () => {
       clients.delete(cl); if (cl.ws2) { try { cl.ws2.close(); } catch (e) { } cl.ws2 = null; } if (!cl.joined) return;
       const c = W.chars.get(cl.charId);
+      if (c?.carry?.type === 'berry_bush') dropCarry(c);
       if (c && c.alive) { if (!cl.match) { W.profiles[cl.name] = { inv: c.inv, equip: c.equip, eqx: c.eqx, carry: c.carry, x: c.x, z: c.z, deck: deckSave(c), hp: Math.min(c.hp, c.maxHp - (c.ringHp || 0)), fed: c.fed, blood: c.blood || undefined }; saveCompanions(cl.name); } removeChar(c); }   // in a match the real character was put away on joining; the match character is simply dropped
       else if (c) c.client = null;
       broadcastMsg(`${cl.name} left`, 'info'); log(`${cl.name} left`); socialLeft(cl.name);

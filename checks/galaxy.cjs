@@ -26,6 +26,8 @@ assert.equal(Object.keys(G.classes).length,32);assert.equal(Object.keys(G.races)
 assert.equal(S.starPointsAt(60),90);
 for(const s of stars){
   assert.ok(s.name&&s.desc&&!/undefined|NaN/.test(s.name+s.desc),s.id);
+  if(s.kind==='class')assert.equal(s.name,G.families[s.cls].name,s.id);
+  if(s.kind==='branch')assert.equal(s.name,G.classes[s.branch].name,s.id);
   assert.ok(Number.isFinite(s.x+s.y)&&Math.hypot(s.x,s.y)<1.01,s.id);
   for(const k of s.links)assert.ok(G.stars[k].links.includes(s.id));
   for(const n of Object.values(s.mods||{}))assert.ok(Number.isFinite(n));

@@ -117,7 +117,7 @@ function installGalaxy(S) {
     const f=families[cls],a=index*Math.PI/3-Math.PI/2, root=cls+':0';
     const sig=S.CLASS_ABIL[cls];
     const trunk=[
-      {kind:'class',name:S.CLASSES[cls].name,desc:fmt(S.CLASSES[cls].mods)+'. Learn '+S.ABIL[sig].name+'.',skill:sig},
+      {kind:'class',name:f.name,desc:fmt(S.CLASSES[cls].mods)+'. Learn '+S.ABIL[sig].name+'.',skill:sig},
       {mods:mod(f.pool[0])}, ability(f.skills[0]),att(f.attr),{mods:mod(f.pool[1])},
       cls==='mage'?mem(2):['cleric','paladin'].includes(cls)?mem(1):{mods:mod(f.pool[2])},
       {mods:mod(f.pool[3])}, ability(f.skills[1]),{mods:mod(f.pool[4])},
@@ -154,7 +154,7 @@ function installGalaxy(S) {
         const aSkill=core[offset];
         const bSkill=cls==='cleric'?faith[faithPairs[bi][1]][offset]:skills.find(k=>!repeats(k));
         const node=[
-          t===2 ? {kind:'branch',name:b.name+' class',desc:b.desc,skill:b.skill} :
+          t===2 ? {kind:'branch',name:b.name,desc:b.desc,skill:b.skill} :
             {kind:'notable',name:b.name+' '+['','','','Adept','Master','Paragon'][t],mods:mod(b.focus[offset%3],2)},
           {mods:mod(f.pool[(bi+t)%8])},ability(aSkill),{mods:mod(b.focus[0])},
           focusStar(b,t,2,b.name+' '+['Instinct','Resolve','Fervor','Supremacy'][offset]),

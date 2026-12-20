@@ -51,6 +51,16 @@ setTimeout(()=>end(Error('desktop timeout')),470000);
  await js("Level.toggle(true)");await snap('level');
  await js("Level.atlas.show('galaxy')");await snap('galaxy');
  if(!await js("Level.atlas.dots.length===2248&&Level.atlas.labels.filter(b=>b.family).length===6"))throw Error('Spiral missing arms');
+ if(!await js(`(()=>{
+   const a=Level.atlas,crusader=a.byId['crusader:2:0'],templar=a.byId['templar:2:0'];
+   const start=a.dots.find(q=>q.s===crusader).radius;
+   a.camera=a.spiral.initial();a.centerAt(crusader,6);a.draw();
+   return [crusader,templar].every(s=>{
+     const dot=a.dots.find(q=>q.s===s),label=a.labels.find(b=>b.s===s);
+     return dot&&dot.radius>start*2&&label&&label.y>dot.y+dot.radius&&Math.abs(label.x-dot.x)<label.w/2;
+   });
+ })()`))throw Error('Galaxy focus stars or captions missing on zoom');
+ await snap('galaxy-focus');
  await js("Level.atlas.show(null);openSpellbook()");
  if(await js("/pyromancy|firebolt/i.test(document.querySelector('#grimoire').textContent)"))throw Error('Unlearned tome appeared in spellbook');
  await snap('native');await click('#grimoire [data-action=close]');

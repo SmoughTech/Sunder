@@ -28,9 +28,13 @@ function createSunderSpiral(tree,glyphs){
     const raw=Math.hypot(s.x,s.y),delta=Math.atan2(s.y,s.x)-base(i);
     const offset=Math.atan2(Math.sin(delta),Math.cos(delta));
     const ripple=.014*Math.sin(6*raw+2*i+offset*8)+.005*Math.sin(24*raw+9*offset);
-    const r=raw+ripple*Math.min(1,(raw-.16)*3)+bell()*.0016;
-    const a=base(i)+curl(r)+offset*(s.branch ? .62:.78)+.013*Math.sin(17*r+i)+bell()*.004;
-    const h=height(r,i)+offset*.018*Math.cos(8*r)+bell()*(s.kind==='minor'||s.kind==='attr' ? .075:.036)*Math.min(1,raw*3.2);
+    // Leave space between a focus star and its first skills. Keep the forks
+    // evenly spaced in the disc plane, then ease back into the usual scatter.
+    const fork=clamp(1-Math.abs(raw-.34)/.16,0,1);
+    const gap=!s.branch?0:s.kind==='branch' ? .02 : .08*clamp((.985-raw)/.645,0,1);
+    const r=raw+gap+(ripple*Math.min(1,(raw-.16)*3)+bell()*.0016)*(1-fork);
+    const a=base(i)+curl(r)+offset*(s.branch ? .62+.26*fork:.78)+(.013*Math.sin(17*r+i)+bell()*.004)*(1-fork);
+    const h=(height(r,i)+offset*.018*Math.cos(8*r)+bell()*(s.kind==='minor'||s.kind==='attr' ? .075:.036)*Math.min(1,raw*3.2))*(1-fork);
     const q={s,arm,pos:plane(r,a,h),phase:random()*tau,ink:arm.ink,
       major:['class','branch','keystone','orb'].includes(s.kind)};
     paths.set(s.id,q);arm.points.push(q);
@@ -187,10 +191,16 @@ function createSunderSpiral(tree,glyphs){
     }
     c.closePath();c.fill();
   }
+  // Try directly underneath first, then stagger neighbouring names while
+  // keeping each star over its own caption. Other skills can label above.
+  const below=[0,-.23,.23,-.42,.42].flatMap(dx=>[15,22,29,36,43].map(dy=>({dx,dy})))
+    .sort((a,b)=>a.dy-b.dy+65*(Math.abs(a.dx)-Math.abs(b.dx)));
+  const either=[{dx:0,dy:18},{dx:0,dy:-18}];
   function paintStars(c,A,w,h,time,ox,oy,sc,frame){
     const {z}=A.camera,overview=z<1.48&&!A.family,own=A.st.own;
     const pulse=.64+.34*Math.sin(.0036*time),mag=Math.sqrt(z);
     const titles=[],visible=A.dots=[],links=[[],[]];
+    const focusRadius=clamp(3.3+9.8*(mag-1),3.3,22);
     const family=A.family||A.hoverFamily||A.sel?.cls;
     const detail=A.branch&&A.branch!=='trunk'?A.branch:null;
     for(const arm of arms){
@@ -200,7 +210,7 @@ function createSunderSpiral(tree,glyphs){
         q.x=ox+sc*p.x;q.y=oy+sc*p.y;q.k=p.k;
         q.active=active&&(!detail||!s.branch||s.branch===detail);
         q.lit=own.has(s.id);q.highlight=A.sel===s||A.hover?.s===s;
-        if(q.x<-18||q.x>w+18||q.y<-18||q.y>h+18)continue;
+        if(q.x<-28||q.x>w+28||q.y<-28||q.y>h+28)continue;
         q.can=!q.lit&&!A.block(s);
         visible.push(q);
       }
@@ -228,27 +238,35 @@ function createSunderSpiral(tree,glyphs){
     for(const q of visible){
       const {x,y,s,k,lit,can,highlight,active,major}=q;
       const tint=lit?'#ffe9a9':can?'#70ffef':q.ink;
-      const r=q.radius=Math.min(9.5,(s.kind==='class'?5.1:major?2.15:s.kind==='skill'||s.kind==='slot'?1.52:s.kind==='notable'?1.3:.81)*mag*k*(overview?1:1.24));
+      const focus=s.kind==='branch',landmark=focus||s.kind==='class';
+      const r=q.radius=focus?focusRadius*k:Math.min(9.5,(s.kind==='class'?5.1:major?2.15:s.kind==='skill'||s.kind==='slot'?1.52:s.kind==='notable'?1.3:.81)*mag*k*(overview?1:1.24));
       const twinkle=.84+.16*Math.sin(time*.0021+q.phase);
       const brightness=(lit||highlight?1:can ? .7+pulse*.3:active?(family ? .98:.73):.24);
       if(lit||can||major||highlight||r>2.7){
-        const size=(lit||highlight?5.3:can?4.2:3.4)*r;
+        const size=(focus?2.4:lit||highlight?5.3:can?4.2:3.4)*r;
         glow(c,stamp(tint,lit||s.kind==='keystone'||s.kind==='class'),x,y,size,brightness*(lit||highlight ? .87:can ? .68:.5)*twinkle);
       }
       c.globalAlpha=brightness*twinkle;
       c.fillStyle=tint;
-      if(s.kind==='keystone')sun(c,x,y,r*1.65,6);
-      else if(s.kind==='skill'||s.kind==='slot'||s.kind==='branch')sun(c,x,y,r*1.55,4);
+      if(focus){
+        sun(c,x,y,r*.62,8);
+        sun(c,x,y,r,4);
+        c.fillStyle='#fff';sun(c,x,y,r*.72,4);
+      }else if(s.kind==='keystone')sun(c,x,y,r*1.65,6);
+      else if(s.kind==='skill'||s.kind==='slot')sun(c,x,y,r*1.55,4);
       else if(s.kind==='orb'&&r>3){
         trace(c,x,y,r);c.lineWidth=1.15;c.strokeStyle=tint;c.stroke();
         trace(c,x,y,r*.4);c.fill();
       }else{trace(c,x,y,r);c.fill();}
-      if(r>1.3){
+      if(!focus&&r>1.3){
         c.globalAlpha=brightness*(major ? .93:.6);c.fillStyle='#fff';
         trace(c,x,y,r*.45);c.fill();
       }
-      if(!overview&&(highlight||active&&(s.kind==='branch'||s.kind==='class'||z>2&&s.kind==='keystone'||z>3.8&&s.kind==='orb'||z>5&&s.kind==='skill'||z>9&&can))){
-        titles.push({q,rank:highlight?5:can?4:major?3:lit?2:1});
+      const showName=landmark?(!family||family===s.cls):active&&(z>2&&s.kind==='keystone'||z>3.8&&s.kind==='orb'||z>5&&s.kind==='skill'||z>9&&can);
+      if(!overview&&(highlight||showName)){
+        // A caption must stay under the cursor between hover and click.
+        const rank=landmark?(A.sel===s?8:active?7:6):highlight?5:can?4:major?3:lit?2:1;
+        titles.push({q,landmark,rank});
       }
     }
     c.globalCompositeOperation='source-over';
@@ -310,18 +328,27 @@ function createSunderSpiral(tree,glyphs){
       }
       c.letterSpacing='0px';
     }else{
-      c.font='13px "Segoe UI"';c.textAlign='center';c.textBaseline='middle';
+      c.textAlign='center';c.textBaseline='middle';
+      const titleFont='bold '+Math.round(clamp(11+2*mag,13,19))+'px Georgia';
       const taken=[];
-      for(const {q} of titles.sort((a,b)=>b.rank-a.rank)){
+      for(const {q,landmark} of titles.sort((a,b)=>b.rank-a.rank)){
         const text=q.s.kind==='orb'?'Orb  '+['','I','II','III','IV','V'][q.s.tier]:q.s.name;
-        const len=c.measureText(text).width+16;
-        const x=clamp(q.x,len/2+4,w-len/2-4);
-        for(const sign of [1,-1]){
-          const y=q.y+sign*(q.radius+18);
-          if(y<12||y>h-39||taken.some(v=>Math.abs(v.x-x)<(len+v.w)*.5&&Math.abs(v.y-y)<23))continue;
-          if(visible.some(v=>q!==v&&Math.abs(v.x-x)<len*.5+2&&Math.abs(v.y-y)<v.radius+10))continue;
-          c.globalAlpha=.95;c.fillStyle='#060916df';c.fillRect(x-len/2,y-10,len,20);
+        c.font=landmark?titleFont:'13px "Segoe UI"';
+        const len=c.measureText(text).width+(landmark?10:16);
+        for(const {dx,dy} of landmark?below:either){
+          const x=clamp(q.x+dx*len,len/2+4,w-len/2-4);
+          const y=q.y+Math.sign(dy)*q.radius+dy;
+          if(y<12||y>h-39||taken.some(v=>Math.abs(v.x-x)<(len+v.w)*.5&&Math.abs(v.y-y)<24))continue;
+          if(visible.some(v=>q!==v&&Math.abs(v.x-x)<len*.5+(landmark?v.radius:2)&&Math.abs(v.y-y)<v.radius+12))continue;
+          c.globalAlpha=q.active||q.highlight||q.lit?1:.68;
+          if(landmark){
+            c.lineJoin='round';c.lineWidth=4;c.strokeStyle='#050918ec';c.strokeText(text,x,y);
+            c.shadowColor='#020312';c.shadowBlur=5;
+          }else{
+            c.fillStyle='#060916df';c.fillRect(x-len/2,y-10,len,20);
+          }
           c.fillStyle=q.highlight||q.lit?'#ffe4a9':q.can?'#90ffec':q.ink;c.fillText(text,x,y);
+          c.shadowBlur=0;
           taken.push({x,y,w:len,s:q.s});break;
         }
       }

@@ -193,7 +193,7 @@
       const reset=action('all',icon('back',15)+' All families','atext');
       let html='';
       if(this.query){
-        const match=this.stars.filter(s=>`${s.name} ${s.desc} ${nameOf(s.branch)||''} ${nameOf(s.cls)||''} ${s.kind}`.toLowerCase().includes(this.query));
+        const match=this.stars.filter(s=>`${s.name} ${s.kind==='class'?SH.CLASSES[s.cls].name:''} ${s.desc} ${nameOf(s.branch)||''} ${nameOf(s.cls)||''} ${s.kind}`.toLowerCase().includes(this.query));
         html=label('Results',match.length)+match.slice(0,180).map(s=>this.starBtn(s)).join('')+(match.length>180?'<p>Narrow your search to see more.</p>':match.length?'':'<p>No matching stars.</p>');
       } else if(this.page==='heritage'){
         const stars=this.stars.filter(s=>s.race);
@@ -204,7 +204,7 @@
       } else if(this.branch){
         const outer=this.branch==='trunk',nodes=this.stars.filter(s=>s.cls===this.family&&(outer?!s.branch:s.branch===this.branch));
         html=action('family',icon('back',15)+E(nameOf(this.family)),'atext',`data-id="${this.family}"`);
-        html+=`<h2>${E(outer?SH.CLASSES[this.family].name:nameOf(this.branch))}</h2>`;
+        html+=`<h2>${E(nameOf(outer?this.family:this.branch))}</h2>`;
         for(const i of outer?[1]:[2,3,4,5]){
           const at=nodes.filter(s=>s.tier===i);
           html+=label(`Tier ${roman[i]}`,'Lv. '+[0,1,12,24,36,48][i])+at.map(s=>this.starBtn(s)).join('');
@@ -212,7 +212,7 @@
       } else if(this.family){
         const f=tree.families[this.family];
         const row=(id,text,i)=>action('branch',`<span>${text}</span>${i?icon('next',17):'<em>Main</em>'}`,'afamily',`data-id="${id}"`);
-        html=reset+`<h2>${E(f.name)}</h2>`+label('Shared path','Lv. 1')+row('trunk',SH.CLASSES[this.family].name,true)+label('Classes','Lv. 12')+f.classes.map(k=>row(k,nameOf(k),k!==this.st.main)).join('');
+        html=reset+`<h2>${E(f.name)}</h2>`+label('Shared path','Lv. 1')+row('trunk',f.name,true)+label('Classes','Lv. 12')+f.classes.map(k=>row(k,nameOf(k),k!==this.st.main)).join('');
       } else {
         html=label('Families','6')+tree.arms.map(f=>action('family',`${icon(f,24)}<span>${E(nameOf(f))}</span>${this.home===f?'<em>Home</em>':icon('next',16)}`,'afamily',`style="--family:${col(f)}" data-id="${f}"`)).join('');
         html+=label('Lineage')+action('heritage',icon('heritage',24)+`<span>${E(SH.RACES[Level.p.race].name)}</span>`+icon('next',16),'afamily');
@@ -230,9 +230,10 @@
         html+='<p>Only your first class in your home family reaches tier V. Transposition orbs borrow one earlier tier from a different family.</p>';
       }else{
         const owned=st.own.has(s.id),why=owned?null:this.block(s),skill=s.skill&&SH.ABIL[s.skill];
-        const subj=s.race?s.legacy||SH.RACES[p.race].name:nameOf(s.branch||s.cls);
+        const subj=s.race?s.legacy||SH.RACES[p.race].name:nameOf(s.kind==='branch'?s.cls:s.branch||s.cls);
+        const kind=s.kind==='class'?'Shared path':s.kind==='branch'?'Focus':s.kind;
         const price=s.kind==='class'&&!st.classes?0:s.cost??1;
-        html+=`<div class="akind" style="color:${col(s.cls)}">${E(subj)} &nbsp;·&nbsp; ${E(s.kind)} &nbsp;${roman[s.tier]||''}</div><h2>${E(s.name)}</h2>${s.name===s.desc?'':'<p>'+E(s.desc||skill?.desc)+'</p>'}`;
+        html+=`<div class="akind" style="color:${col(s.cls)}">${s.kind==='class'?'':E(subj)+' &nbsp;·&nbsp; '}${E(kind)} &nbsp;${roman[s.tier]||''}</div><h2>${E(s.name)}</h2>${s.name===s.desc?'':'<p>'+E(s.desc||skill?.desc)+'</p>'}`;
         const favored=tree.classes[s.branch]?.favored;
         if(s.kind==='branch'&&favored?.length)html+=`<p>Favored schools &nbsp; ${E(favored.map(k=>SH.magic?.schools?.find(sc=>sc.id===k)?.name||k).join(', '))}</p>`;
         if(skill)html+=`<small>${cd(skill,s.skill,st)}s cooldown${skill.mana?' &nbsp;·&nbsp; '+skill.mana+' mana':''}</small>`;
@@ -338,7 +339,7 @@
         let found,dist=Infinity;
         for(const q of this.dots){
           const d=(x-q.x)**2+(y-q.y)**2;
-          if(spiral&&q.s.kind==='class'&&d<=q.radius*q.radius)return q;
+          if(spiral&&(q.s.kind==='class'||q.s.kind==='branch')&&d<=q.radius*q.radius)return q;
           const reach=spiral?Math.max(5,Math.min(15,q.radius+3+this.camera.z*.85)):14;
           if(d<reach*reach&&d<dist){found=q;dist=d;}
         }

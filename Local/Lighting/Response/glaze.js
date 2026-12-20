@@ -11,7 +11,6 @@ const Glaze=(()=>{
   };
   const u=uniforms;
   function update(f){
-    Catchment.update(f);
     u.rainNoise.value=Air.noise();
     u.rainWeather.value.set(f.wet,f.pool,f.rain,f.snow);
     u.rainSky.value.copy(scene.background).convertLinearToSRGB();

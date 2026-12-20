@@ -27,19 +27,24 @@ const assert=require('node:assert/strict');
       renderer.render=()=>{};
       const fire=()=>Structs.map.get(1).obj;
       const cap=()=>fire().userData.flue;
-      function frame(fade=false){
+      function frame(fade=false,effects=true){
         G.time+=.08;
         if(!fade)Town.update(.3);
         applyDayNight();Lights.update();renderWorld();
-        check(PlayLighting.status().responseActive,'world effects unavailable');
+        check(PlayLighting.status().responseActive===effects,'unexpected world effects state');
         const mesh=scene.children.find(q=>q.name.includes('plume and firelight'));
         if(!mesh?.visible)return 0;
-        const g=mesh.geometry,{axisMode,centerRadius}=g.attributes;
-        let puffs=0;
+        const g=mesh.geometry,{axisMode,centerRadius,energy}=g.attributes;
+        let puffs=0,peak=0;
         for(let i=0;i<g.instanceCount;i++){
           if(axisMode.getW(i)!==3||Math.abs(centerRadius.getX(i)-x)>10||Math.abs(centerRadius.getZ(i)-z)>10)continue;
           check(centerRadius.getY(i)>=cap().y-.01,'smoke below cap');puffs++;
+          if(Weather.cover===1){
+            peak=Math.max(peak,energy.getW(i));
+            check(energy.getX(i)<.5,'smoke washed out by midday snow');
+          }
         }
+        if(puffs&&Weather.cover===1)check(peak>.17,'faint smoke');
         return puffs;
       }
       Structs.set({...base,type:'log_floor',id:3});Structs.set(hearth);frame();
@@ -64,11 +69,30 @@ const assert=require('node:assert/strict');
         Structs.set({...hearth,x:x+dx*c+dz*s,z:z-dx*s+dz*c,rot:rot+a});
         Structs.set({...roof,type:'house_roof',rot,hw:P.w,hd:P.d,rmat:roofMat,style:P.roof});
         check(frame()>5&&cap().y>4.4,type+' smoke');
+        fire().updateMatrixWorld(true);
+        const rim=new THREE.Box3().setFromObject(fire().getObjectByName('Chimney')).max.y;
+        check(Math.abs(cap().y-rim)<.02,type+' smoke outlet at chimney rim');
         const preview=new THREE.Box3().setFromObject(ghostModel(type));
         check(Math.abs(preview.max.y-cap().y)<.08,type+' preview');
         Structs.map.get(2).obj.userData.mats[0].opacity=.06;
         check(!frame(true)&&!fire().getObjectByName('Chimney').visible,type+' interior fade');
       }
+      Structs.map.get(2).obj.userData.mats[0].opacity=1;
+      Object.assign(Net,{time:12,timeAt:performance.now()/1000,connected:true});
+      Weather.cover=1;
+      check(frame()>5,'midday snow');
+      PlayLighting.response(false);
+      check(frame(false,false)>5,'world effects disabled');
+      PlayLighting.response(true);PlayLighting.setMode('sky');
+      check(frame(false,false)>5,'sun and sky');
+      Net.dive=1;check(!frame(false,false),'diving');Net.dive=0;
+      check(frame(false,false)>5,'resurfacing');
+      Structs.clear();check(!frame(false,false),'removed fireplace in sky mode');
+      // Fill the shared sprite batch from farther away before adding the
+      // closest chimney. It still gets a plume regardless of load order.
+      PlayLighting.setMode('full');
+      for(let i=0;i<30;i++)Structs.set({...hearth,id:i+10,x:x+18+i%6*2,z:z+2*Math.floor(i/6)});
+      Structs.set(hearth);check(frame()>5&&Lights.flues.length===31,'nearby chimney priority');
       Structs.clear();frame();
       check(!scene.getObjectByName('Chimney')&&!PlayEnvironment.fortStatus().errors,'cleanup');
       return plans;

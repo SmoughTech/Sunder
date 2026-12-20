@@ -224,11 +224,12 @@ const Hearth = (() => {
   }
 
   // Player and settlement chimneys share the same wind and smoke batch.
-  function plume(f,night,w,{x,y,z,inn,smith},{seed,strength}){
+  function plume(f,night,w,{x,y,z,inn,smith},{seed,strength},home=false){
     if(!strength)return;
     const wind=Math.min(2.8,w.k);
-    const chimney=smith? .365:inn? .293:.131+.046*night;
-    const tint=smith ? .45-.226*f.day*(1-f.rain) : .59+.245*f.day;
+    const chimney=smith? .365:inn||home? .293:.131+.046*night;
+    // Pale smoke over sunlit snow disappears into the ground behind the roof.
+    const tint=smith ? .45-.226*f.day*(1-f.rain) : .59+f.day*(.245-.5*f.snow);
     for(let i=0;i<19;i++){
       // The oldest puffs begin high and move horizontally faster than
       // fresh plumes. Vary undulation at the source, then advect it.
@@ -279,23 +280,25 @@ const Hearth = (() => {
   const near=p=>distance(p.cx,p.cz)<(p.half+60)**2;
   function update(f) {
     lights.length=0;
-    const place=near(TOWN)?TOWN:FORTS_C.find(near);
+    const place=f.active&&(near(TOWN)?TOWN:FORTS_C.find(near));
     if(place&&Town.built&&place!==town?.place){
       town?.dispose();town=makeTown(place);
     }
     if(town)town.mesh.visible=!!place;
-    if(!veils && !place && !Flames.mesh?.visible && !Lights.flues.length)return;
+    if(!place && !(f.active&&Flames.mesh?.visible) && !Lights.flues.length)return hide();
     if(!veils)veils=makeVeils();
     veils.start();
     const night=1-f.day*(1-.52*f.rain);
-    if(place&&town)houseEffects(f,night,Weather.wind);
-    fires(f,night,Weather.wind);
+    // Give nearby working fireplaces first use of the limited sprite batch.
+    if(Lights.flues.length>1)Lights.flues.sort((a,b)=>distance(a.x,a.z)-distance(b.x,b.z));
     for(const s of Lights.flues){
       const outlet=s.obj.userData.flue;
-      if(outlet&&s.obj.parent===scene&&s.obj.visible)plume(f,night,Weather.wind,outlet,outlet);
+      if(outlet&&s.obj.parent===scene&&s.obj.visible)plume(f,night,Weather.wind,outlet,outlet,true);
     }
+    if(place&&town)houseEffects(f,night,Weather.wind);
+    if(f.active)fires(f,night,Weather.wind);
     veils.finish();
-    if(!hot){if(town?.mesh.visible)renderer.shadowMap.needsUpdate=true;hot=true;}
+    if(f.active&&!hot){if(town?.mesh.visible)renderer.shadowMap.needsUpdate=true;hot=true;}
   }
   function hide() {
     if(town)town.mesh.visible=false;

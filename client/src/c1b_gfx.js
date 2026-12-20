@@ -239,6 +239,17 @@ GFX.uRim = { value: 0.36 }; GFX.uBump = { value: 0.0035 }; GFX.uTime = { value: 
 GX.nsMats = new Map();
 GX.noSnow = function (root) { if (root) root.traverse(o => { const m = o.material; if (!o.isMesh || !m || !m.isMeshStandardMaterial || m.userData.noSnow) return; let c = GX.nsMats.get(m); if (!c) { c = m.clone(); c.userData.noSnow = 1; if (m.userData.grain) c.userData.grain = m.userData.grain; GX.nsMats.set(m, c); } o.material = c; }); };
 GFX.uLeaf = { value: new THREE.Color(1, 1, 1) }; GFX.uWhite = { value: new THREE.Color(1, 1, 1) }; GFX.uBare = { value: 0 }; GFX.uZero = { value: 0 }; GFX.coreMats = [];
+// Apply shelter in world space. A shared timber material can cover a dry
+// table and a snow-covered one in the same frame. Dry weather skips the lookup.
+GX.snowCover = function (sh) {
+  const map = GFX.shelter;
+  let code = 'float snowHere = gfxSnow;';
+  if (map) {
+    Object.assign(sh.uniforms, map.uniforms);
+    code += ' if (gfxSnow > 0.001) snowHere *= rainfallAt(cameraPosition - (vec4(vViewPosition, 0.) * viewMatrix).xyz).x;';
+  }
+  sh.fragmentShader = (map?.glsl || '') + sh.fragmentShader.replace('#include <color_fragment>', code + '\n#include <color_fragment>');
+};
 /* a fine grain and bump on every plain painted surface (stronger on fur: material.userData.grain), a cool edge light, and snow on whatever faces the sky;
    surfaces with their own picture keep it but still take the snow */
 if (renderer.capabilities.isWebGL2) THREE.MeshStandardMaterial.prototype.onBeforeCompile = function (sh) {
@@ -258,8 +269,9 @@ if (renderer.capabilities.isWebGL2) THREE.MeshStandardMaterial.prototype.onBefor
     vec3 gr1 = cross(gsy, normal), gr2 = cross(normal, gsx); float gdet = dot(gsx, gr1) * (gl_FrontFacing ? 1.0 : -1.0);
     normal = normalize(abs(gdet) * normal - sign(gdet) * (gdh.x * gr1 + gdh.y * gr2)); }
   #endif
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.54, 0.62), gfxSnow * 0.85 * smoothstep(0.6, 0.92, vGfxUp) * (1.0 - metalnessFactor));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.54, 0.62), snowHere * 0.85 * smoothstep(0.6, 0.92, vGfxUp) * (1.0 - metalnessFactor));
   { float rimF = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0); totalEmissiveRadiance += vec3(0.55, 0.7, 0.9) * rimF * gfxRim; }`);
+  GX.snowCover(sh);
 };
 
 /* ---------- grass and ferns: built in 25 m tiles round you, a tile a frame, and only the tiles in view are drawn ---------- */

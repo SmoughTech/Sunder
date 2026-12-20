@@ -96,7 +96,9 @@ STREAMS = [
   ['mus_town1', SRC + '/music/The_Old_Tower_Inn.mp3', -20, 1, 0, 0], ['mus_town2', SRC + '/music/Loop_Market_Day.mp3', -21, 1, 0, 0],
   ['mus_town3', SRC + '/music/Kings_Feast.mp3', -20, 1, 0, 0], ['mus_town4', SRC + '/music/Minstrel_Dance.mp3', -20, 1, 0, 0],
   ['mus_explore1', SRC + '/music/Exploration.mp3', -20, 1, 0, 0], ['mus_explore2', SRC + '/music/harvestseason.mp3', -20, 1, 0, 0],
-  ['mus_explore3', SRC + '/music/VistulaShort.mp3', -20, 1, 0, 0], ['mus_explore4', SRC + '/music/Rejoicing.mp3', -20, 1, 0, 0],
+  ['mus_explore4', SRC + '/music/Rejoicing.mp3', -20, 1, 0, 0],
+  # Water recording from the RandomMind pack. Its runtime layer matches the stream level.
+  ['amb_ocean', SRC + '/music/VistulaShort.mp3', -20, 1, 0, 0],
   ['mus_night1', SRC + '/music/Lament_for_a_Warriors_Soul_REUPLOAD.mp3', -21, 1, 0, 0],
   ['mus_battle', SRC + '/music/battle.mp3', -19, 1, 3, 0], ['mus_defeat', SRC + '/music/defeat.mp3', -19, 1, 0, 0]
 ]
@@ -104,7 +106,7 @@ STREAMS = [
 NOTCH = { 'amb_forest_night': [1270, 2540, 3810], 'amb_evening': [2160, 3590, 4320], 'amb_pine': [6550, 3275], 'amb_swamp': [5527, 4264, 5570], 'amb_clearing': [2856, 2546, 2150], 'amb_peak': [3327, 3214], 'amb_forest_day': [4358, 4450] }
 def amb_filter(name):
     f = ['equalizer=f=%d:t=q:w=4:g=-26' % hz for hz in NOTCH.get(name, [])]
-    if name.startswith('amb_') and name not in ('amb_campfire', 'amb_bonfire', 'amb_embers'): f.append('highshelf=f=2800:g=-9')
+    if name.startswith('amb_') and name not in ('amb_campfire', 'amb_bonfire', 'amb_embers', 'amb_ocean'): f.append('highshelf=f=2800:g=-9')
     return ','.join(f)
 def build_streams():
     for name, src, lufs, q, xf, clip in STREAMS:
@@ -118,7 +120,8 @@ def build_streams():
         r = run(args + ['-ar', '44100', '-ac', '2', '-c:a', 'libvorbis', '-q:a', str(q), dst])
         print('%-16s %s %.1f MB' % (name, 'ERR ' + r.stderr[-200:] if r.returncode else 'ok', os.path.getsize(dst) / 1e6 if os.path.exists(dst) else 0))
     open(os.path.join(OUT, 'CREDITS.txt'), 'w').write("""Sunder - audio credits
-Music: RandomMind (CC0) - The Old Tower Inn, Market Day, King's Feast, Minstrel Dance, Exploration, Harvest Season, Vistula, Rejoicing, Lament for a Warrior's Soul, Battle, Defeat Theme.
+Music: RandomMind (CC0) - The Old Tower Inn, Market Day, King's Feast, Minstrel Dance, Exploration, Harvest Season, Rejoicing, Lament for a Warrior's Soul, Battle, Defeat Theme.
+Water ambience: RandomMind (CC0) - Vistula.
 Background sound: "Nature Ambient Pack Vol 1" by JC Sounds, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), opengameart.org/node/180349. Trimmed, levelled and looped.
 Sound effects (CC0): Kenney (kenney.nl: Impact Sounds, RPG Audio, Interface Sounds), artisticdude (RPG Sound Pack), Ogrebane (Monster Sound Effects 2).
 """)

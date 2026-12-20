@@ -283,6 +283,7 @@ const Tracks = (() => {
     const tread=shape>=WEB?(shape-WEB)%5-1:shape;
     const pressure=shape===COIL?.68:shape===TIP?.82:tread===PLATE?1.27:tread===BOOT?1.21:1;
     if(biome==='snow'||f.snow>.28){
+      if(f.snow>.28&&Catchment.covered(x,y,z))return;
       mark(x,z,angle,side,w,len,shape,SNOW,pressure*.58,12-6*Weather.snow,head);
     }else if(SH.sandAt(x,z)||biome==='tide'){
       mark(x,z,angle,side,w,len,shape,SAND,pressure*.56,8-4*f.rain,head);

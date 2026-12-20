@@ -3,7 +3,7 @@
 // materials. Only architecture and ground receive water or snow.
 const Surface=(()=>{
   const T=THREE, coats=new WeakMap(), moved=[],originals=[], townPieces=[];
-  let lastTown, lastSeed, next=0, originX=NaN, originZ=NaN,lastCount=-1;
+  let lastTown, lastSeed, next=0, originX=NaN, originZ=NaN,lastCount=-1,lastRoof=-1;
   const uniforms={rainPlaza:{value:new T.Vector4()}};
   function put(o,type){
     const m=o?.material;
@@ -32,8 +32,8 @@ const Surface=(()=>{
   function collect(f,place){
     const p=G.camTarget;
     if(place===lastTown && f.seed===lastSeed && Math.abs(p.x-originX)<12 &&
-       Math.abs(p.z-originZ)<12 && Structs.map.size===lastCount && f.time<next && f.time>next-2)return;
-    lastSeed=f.seed;lastTown=place;next=f.time+1.5;originX=p.x;originZ=p.z;lastCount=Structs.map.size;
+       Math.abs(p.z-originZ)<12 && Structs.map.size===lastCount && RoofShape.revision===lastRoof && f.time<next && f.time>next-2)return;
+    lastSeed=f.seed;lastTown=place;next=f.time+1.5;originX=p.x;originZ=p.z;lastCount=Structs.map.size;lastRoof=RoofShape.revision;
     townPieces.length=0;
     const target=(o,type)=>{if(o.isMesh&&o.material?.isMeshStandardMaterial)townPieces.push({o,type})};
     if(place){
@@ -60,7 +60,7 @@ const Surface=(()=>{
       if(!s.built || !(s.piece||b?.pal||SH.TOWERS[s.type]||s.type==='dock') ||
           Math.abs(p.x-s.x)>74||Math.abs(p.z-s.z)>74)continue;
       if(!/roof|wall|window|fence|doorway|gate|floor|pal|dock|tower|steps/.test(b?.shape||s.type))continue;
-      s.obj.traverse(o=>target(o,b?.shape==='roof'?'roof':'solid'));
+      s.obj.traverse(o=>target(o,s.house||b?.shape==='roof'?'roof':'solid'));
     }
   }
   // Retain the native particle positions, lengths and wind. Feather individual

@@ -40,6 +40,10 @@ applyDayNight = function() {
 };
 renderWorld = function() {
   globalThis.PlayEnvironment?.prepare?.();
+  // The roof cutaway and chimney outlets are now current. Keep smoke from
+  // lit fireplaces visible even without the optional depth and world effects.
+  if(Net.deck?.lvl===1||Net.dive>=.25)Hearth.hide();
+  else Hearth.update(ResponseFX.frame);
   if(refresh && !PerfTest.noShadow){
     renderer.shadowMap.needsUpdate=true;refresh=false;
   }

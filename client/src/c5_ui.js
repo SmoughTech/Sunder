@@ -4,8 +4,16 @@ function spawnPickup() { } function onPlayerDeath() { } function fireProjectile(
 
 /* ================= SETTINGS, MENU, HOTBAR ================= */
 const Settings = {
-  d: { av: 3, water: 'full', gfx: 'high', master: 80, fx: 50, steps: 35, music: 2, amb: 8, scale: 100, res: 'full', fres: 'native', dir: 'mouse', nums: 'mine' },
-  load() { try { const sv = JSON.parse(localStorage.getItem('sunder.settings') || '{}'); if (!(sv.av >= 3)) { delete sv.master; delete sv.fx; delete sv.music; delete sv.amb; delete sv.steps; sv.av = 3; } Object.assign(this.d, sv); } catch (e) { }
+  d: { av: 4, water: 'full', gfx: 'high', master: 80, fx: 50, steps: 35, music: 12, amb: 8, scale: 100, res: 'full', fres: 'native', dir: 'mouse', nums: 'mine' },
+  load() {
+    try {
+      const sv = JSON.parse(localStorage.getItem('sunder.settings') || '{}');
+      if (!(sv.av >= 3)) { delete sv.master; delete sv.fx; delete sv.amb; delete sv.steps; }
+      // Only raise the old factory mix once. Preserve muted and customized mixes.
+      if (sv.av === 3 && sv.music === 2 && sv.master === 80 && sv.fx === 50 && sv.steps === 35 && sv.amb === 8) delete sv.music;
+      if (!(sv.av >= 4)) sv.av = 4;
+      Object.assign(this.d, sv);
+    } catch (e) { }
     try { const q = new URLSearchParams(location.search); if (q.has('full')) { const r = /^\d+x\d+$/.test(q.get('res') || '') ? q.get('res') : 'native'; this.d.fres = r; this.d.res = q.get('full') === '1' ? 'full' : (r === 'native' ? '1600x900' : r); this.fromLauncher = true; } } catch (e) { }   /* the launcher's Fullscreen box and Resolution list decide how the game opens */
     this.apply(); if (!this.fromLauncher) this.applyRes(); this.save(); },
   save() { try { localStorage.setItem('sunder.settings', JSON.stringify(this.d)); } catch (e) { } },

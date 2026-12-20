@@ -3347,6 +3347,17 @@ GFX.uRim = { value: 0.36 }; GFX.uBump = { value: 0.0035 }; GFX.uTime = { value: 
 GX.nsMats = new Map();
 GX.noSnow = function (root) { if (root) root.traverse(o => { const m = o.material; if (!o.isMesh || !m || !m.isMeshStandardMaterial || m.userData.noSnow) return; let c = GX.nsMats.get(m); if (!c) { c = m.clone(); c.userData.noSnow = 1; if (m.userData.grain) c.userData.grain = m.userData.grain; GX.nsMats.set(m, c); } o.material = c; }); };
 GFX.uLeaf = { value: new THREE.Color(1, 1, 1) }; GFX.uWhite = { value: new THREE.Color(1, 1, 1) }; GFX.uBare = { value: 0 }; GFX.uZero = { value: 0 }; GFX.coreMats = [];
+// Apply shelter in world space. A shared timber material can cover a dry
+// table and a snow-covered one in the same frame. Dry weather skips the lookup.
+GX.snowCover = function (sh) {
+  const map = GFX.shelter;
+  let code = 'float snowHere = gfxSnow;';
+  if (map) {
+    Object.assign(sh.uniforms, map.uniforms);
+    code += ' if (gfxSnow > 0.001) snowHere *= rainfallAt(cameraPosition - (vec4(vViewPosition, 0.) * viewMatrix).xyz).x;';
+  }
+  sh.fragmentShader = (map?.glsl || '') + sh.fragmentShader.replace('#include <color_fragment>', code + '\n#include <color_fragment>');
+};
 /* a fine grain and bump on every plain painted surface (stronger on fur: material.userData.grain), a cool edge light, and snow on whatever faces the sky;
    surfaces with their own picture keep it but still take the snow */
 if (renderer.capabilities.isWebGL2) THREE.MeshStandardMaterial.prototype.onBeforeCompile = function (sh) {
@@ -3366,8 +3377,9 @@ if (renderer.capabilities.isWebGL2) THREE.MeshStandardMaterial.prototype.onBefor
     vec3 gr1 = cross(gsy, normal), gr2 = cross(normal, gsx); float gdet = dot(gsx, gr1) * (gl_FrontFacing ? 1.0 : -1.0);
     normal = normalize(abs(gdet) * normal - sign(gdet) * (gdh.x * gr1 + gdh.y * gr2)); }
   #endif
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.54, 0.62), gfxSnow * 0.85 * smoothstep(0.6, 0.92, vGfxUp) * (1.0 - metalnessFactor));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.54, 0.62), snowHere * 0.85 * smoothstep(0.6, 0.92, vGfxUp) * (1.0 - metalnessFactor));
   { float rimF = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0); totalEmissiveRadiance += vec3(0.55, 0.7, 0.9) * rimF * gfxRim; }`);
+  GX.snowCover(sh);
 };
 
 /* ---------- grass and ferns: built in 25 m tiles round you, a tile a frame, and only the tiles in view are drawn ---------- */
@@ -5729,7 +5741,7 @@ const World = {
     Sea.apply();
     Grass.clear(); if (!this.groundMat) { const gt = GX.tex('ground'); this.groundMat = new THREE.MeshStandardMaterial({ map: gt.map, normalMap: gt.normalMap, vertexColors: true, roughness: 1 }); this.groundMat.normalScale.set(0.9, 0.9);
       // the same ground picture read twice more at broad scales breaks up the repeat: big soft patches of lighter and darker turf
-      this.groundMat.onBeforeCompile = sh => { sh.uniforms.gfxSnow = GFX.uSnow; sh.vertexShader = sh.vertexShader.replace('#include <common>', 'varying float vGfxY;\n#include <common>').replace('#include <begin_vertex>', '#include <begin_vertex>\n vGfxY = (modelMatrix * vec4(position, 1.0)).y;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', 'uniform float gfxSnow; varying float vGfxY;\n#include <common>').replace('#include <map_fragment>', '#include <map_fragment>\n float mac = texture2D(map, vUv * 0.113).g; float mac2 = texture2D(map, vUv * 0.031 + 0.37).g; diffuseColor.rgb *= (0.62 + 0.55 * mac) * (0.7 + 0.42 * mac2); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))) * vec3(1.05, 0.98, 0.8), 0.22);').replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.54, 0.62), 0.92 * smoothstep(0.42, 0.62, mac * 0.55 + mac2 * 0.3 + gfxSnow * 0.52) * step(0.01, gfxSnow) * smoothstep(' + (SH.WL + 0.12).toFixed(3) + ', ' + (SH.WL + 0.4).toFixed(3) + ', vGfxY));'); }; const tg = new THREE.ConeGeometry(0.05, 0.28, 3); tg.translate(0, 0.14, 0); this.tuftGeo = tg; }
+      this.groundMat.onBeforeCompile = sh => { sh.uniforms.gfxSnow = GFX.uSnow; sh.vertexShader = sh.vertexShader.replace('#include <common>', 'varying float vGfxY;\n#include <common>').replace('#include <begin_vertex>', '#include <begin_vertex>\n vGfxY = (modelMatrix * vec4(position, 1.0)).y;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', 'uniform float gfxSnow; varying float vGfxY;\n#include <common>').replace('#include <map_fragment>', '#include <map_fragment>\n float mac = texture2D(map, vUv * 0.113).g; float mac2 = texture2D(map, vUv * 0.031 + 0.37).g; diffuseColor.rgb *= (0.62 + 0.55 * mac) * (0.7 + 0.42 * mac2); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))) * vec3(1.05, 0.98, 0.8), 0.22);').replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.54, 0.62), 0.92 * smoothstep(0.42, 0.62, mac * 0.55 + mac2 * 0.3 + snowHere * 0.52) * step(0.01, snowHere) * smoothstep(' + (SH.WL + 0.12).toFixed(3) + ', ' + (SH.WL + 0.4).toFixed(3) + ', vGfxY));'); GX.snowCover(sh); }; const tg = new THREE.ConeGeometry(0.05, 0.28, 3); tg.translate(0, 0.14, 0); this.tuftGeo = tg; }
     this.biomeCols = SH.BIOMES.map(b => [new THREE.Color(b.ground), new THREE.Color(b.ground2)]);
     // a dark forest on the mountains around the edge of the world
     { const tr = new THREE.CylinderGeometry(0.2, 0.28, 2, 6); tr.translate(0, 1, 0); const lf = new THREE.ConeGeometry(1.5, 4.2, 7); lf.translate(0, 3.6, 0);
@@ -8680,8 +8692,16 @@ function spawnPickup() { } function onPlayerDeath() { } function fireProjectile(
 
 /* ================= SETTINGS, MENU, HOTBAR ================= */
 const Settings = {
-  d: { av: 3, water: 'full', gfx: 'high', master: 80, fx: 50, steps: 35, music: 2, amb: 8, scale: 100, res: 'full', fres: 'native', dir: 'mouse', nums: 'mine' },
-  load() { try { const sv = JSON.parse(localStorage.getItem('sunder.settings') || '{}'); if (!(sv.av >= 3)) { delete sv.master; delete sv.fx; delete sv.music; delete sv.amb; delete sv.steps; sv.av = 3; } Object.assign(this.d, sv); } catch (e) { }
+  d: { av: 4, water: 'full', gfx: 'high', master: 80, fx: 50, steps: 35, music: 12, amb: 8, scale: 100, res: 'full', fres: 'native', dir: 'mouse', nums: 'mine' },
+  load() {
+    try {
+      const sv = JSON.parse(localStorage.getItem('sunder.settings') || '{}');
+      if (!(sv.av >= 3)) { delete sv.master; delete sv.fx; delete sv.amb; delete sv.steps; }
+      // Only raise the old factory mix once. Preserve muted and customized mixes.
+      if (sv.av === 3 && sv.music === 2 && sv.master === 80 && sv.fx === 50 && sv.steps === 35 && sv.amb === 8) delete sv.music;
+      if (!(sv.av >= 4)) sv.av = 4;
+      Object.assign(this.d, sv);
+    } catch (e) { }
     try { const q = new URLSearchParams(location.search); if (q.has('full')) { const r = /^\d+x\d+$/.test(q.get('res') || '') ? q.get('res') : 'native'; this.d.fres = r; this.d.res = q.get('full') === '1' ? 'full' : (r === 'native' ? '1600x900' : r); this.fromLauncher = true; } } catch (e) { }   /* the launcher's Fullscreen box and Resolution list decide how the game opens */
     this.apply(); if (!this.fromLauncher) this.applyRes(); this.save(); },
   save() { try { localStorage.setItem('sunder.settings', JSON.stringify(this.d)); } catch (e) { } },
@@ -11980,7 +12000,7 @@ const AudioLoop = {
 /* music by situation: town tunes inside walls, roaming tunes out in the wilds, a sad one at night, the battle theme in fights, the defeat theme when you fall */
 const Music = {
   cur: null, fading: [], ctx: '', gapUntil: 0, last: '', hp0: null, combatUntil: 0, wasDead: false,
-  pools: { town: ['mus_town1', 'mus_town2', 'mus_town3', 'mus_town4'], explore: ['mus_explore1', 'mus_explore2', 'mus_explore3', 'mus_explore4'], night: ['mus_night1', 'mus_explore2', 'mus_explore1'], combat: ['mus_battle'] },
+  pools: { town: ['mus_town1', 'mus_town2', 'mus_town3', 'mus_town4'], explore: ['mus_explore1', 'mus_explore2', 'mus_explore4'], night: ['mus_night1', 'mus_explore2', 'mus_explore1'], combat: ['mus_battle'] },
   start(name, loop, speed) { const el = AudioLoop.make(name, loop); if (!el) return; this.cur = { el, name, f: 0, target: 1, gain: name === 'mus_battle' ? 0.9 : 1, speed: speed || 0.35 }; this.last = name; AudioLoop.play(el); },
   stop(sec) { if (!this.cur) return; this.cur.target = 0; this.cur.speed = 1 / Math.max(0.2, sec); this.fading.push(this.cur); this.cur = null; },
   context(c) {
@@ -12002,17 +12022,17 @@ const Music = {
         if (ctx === 'dead') { this.stop(1.5); this.start('mus_defeat', false, 1); this.gapUntil = 1e12; }
         else if (ctx === 'combat') { if (!this.cur || this.cur.name !== 'mus_battle') { this.stop(2); this.start('mus_battle', true, 0.8); } }
         else if (prev === 'combat' || prev === 'dead') { this.stop(prev === 'dead' ? 3 : 5); this.gapUntil = now + rand(4, 10); }
-        else if (!prev) this.gapUntil = now + 3;
+        else if (!prev) this.gapUntil = now;
         else if (this.cur && !(this.pools[ctx] || []).includes(this.cur.name)) { this.stop(5); this.gapUntil = now + 3; }
       }
-      if (this.cur && this.cur.el.ended) { this.cur = null; this.gapUntil = now + (this.ctx === 'dead' ? 1e12 : rand(40, 110)); }
+      if (this.cur && (this.cur.el.ended || this.cur.el.error)) { this.cur = null; this.gapUntil = now + (this.ctx === 'dead' ? 1e12 : rand(3, 8)); }
       if (!this.cur && now >= this.gapUntil && this.pools[this.ctx]) { const P = this.pools[this.ctx].filter(n => n !== this.last); this.start(pick(P.length ? P : this.pools[this.ctx]), this.ctx === 'combat'); }
     }
     AudioLoop.fade(this.cur, dt, base);
     for (let i = this.fading.length - 1; i >= 0; i--) { const e = this.fading[i]; AudioLoop.fade(e, dt, base); if (e.f <= 0.001) { try { e.el.pause(); e.el.src = ''; } catch (x) { } this.fading.splice(i, 1); } }
   }
 };
-/* surroundings: one background loop for the biome and time of day, plus running water near rivers and lakes and crackling near fires */
+/* surroundings: one background loop for the biome and time of day, plus nearby surf, streams and crackling fires */
 const Amb = {
   base: null, old: [], water: null, fire: null, scanT: 0, waterD: 99, fireD: 99,
   pickBase(c) {
@@ -12033,9 +12053,25 @@ const Amb = {
   },
   layer(name) { const el = AudioLoop.make(name, true); AudioLoop.play(el); return { el, name, f: 0, target: 0, gain: 1, speed: 0.4 }; },
   scan(c) {
-    // nearest water: sample rings around you
-    let wd = 99; for (const r of [3, 7, 12, 18]) { for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2, x = c.pos.x + Math.cos(a) * r, z = c.pos.z + Math.sin(a) * r; if (SH.waterDepth(x, z) > 0.15) { wd = r; break; } } if (wd < 99) break; }
-    this.waterD = c.pos.x > SH.DUN.x ? 99 : wd;
+    // Classify the nearest wet sample using the same sea boundary as fishing.
+    // Vistula was mastered 10 dB above the stream. Match it on this channel.
+    let water = null;
+    this.waterD = 99;
+    if (c.pos.x <= SH.DUN.x) {
+      search: for (const r of [3, 7, 12, 18]) for (let k = 0; k < 8; k++) {
+        const a = k / 8 * Math.PI * 2, x = c.pos.x + Math.cos(a) * r, z = c.pos.z + Math.sin(a) * r;
+        if (SH.waterDepth(x, z) > 0.15) {
+          this.waterD = r;
+          water = z > SH.HALF - 8 ? 'amb_ocean' : 'amb_stream';
+          break search;
+        }
+      }
+    }
+    if (water !== (this.water?.name || null)) {
+      if (this.water) { this.water.target = 0; this.old.push(this.water); }
+      this.water = water ? this.layer(water) : null;
+      if (water === 'amb_ocean') this.water.gain = 0.316;
+    }
     let fd = 99; for (const s of Structs.map.values()) if (Math.abs(s.x - c.pos.x) < 12 && Math.abs(s.z - c.pos.z) < 12 && Structs.lit && Structs.lit(s)) fd = Math.min(fd, Math.hypot(s.x - c.pos.x, s.z - c.pos.z));
     for (const l of Town.lights) if (l.fire && Math.abs(l.x - c.pos.x) < 10 && Math.abs(l.z - c.pos.z) < 10) fd = Math.min(fd, Math.hypot(l.x - c.pos.x, l.z - c.pos.z) + 1.5);
     this.fireD = fd;
@@ -12044,8 +12080,9 @@ const Amb = {
     const c = me(), base = SFX.vols.master * SFX.vols.amb; if (!SFX.ctx || !c) { for (const e of [this.base, this.water, this.fire]) if (e) { e.target = 0; AudioLoop.fade(e, dt, base); } return; }
     this.scanT -= dt; if (this.scanT <= 0) { this.scanT = 0.5; this.scan(c);
       const want = this.pickBase(c); if (!this.base || this.base.name !== want) { if (this.base) { this.base.target = 0; this.base.speed = 0.3; this.old.push(this.base); } this.base = this.layer(want); this.base.target = 1; this.base.speed = 0.3; } }
-    if (!this.water) this.water = this.layer('amb_stream'); if (!this.fire) this.fire = this.layer('amb_campfire');
-    this.water.target = clamp(1 - this.waterD / 20, 0, 1) * 0.9; this.fire.target = clamp(1 - this.fireD / 9, 0, 1);
+    if (!this.fire) this.fire = this.layer('amb_campfire');
+    if (this.water) this.water.target = clamp(1 - this.waterD / 20, 0, 1) * 0.9;
+    this.fire.target = clamp(1 - this.fireD / 9, 0, 1);
     AudioLoop.fade(this.base, dt, base); AudioLoop.fade(this.water, dt, base); AudioLoop.fade(this.fire, dt, base);
     for (let i = this.old.length - 1; i >= 0; i--) { const e = this.old[i]; AudioLoop.fade(e, dt, base); if (e.f <= 0.001) { try { e.el.pause(); e.el.src = ''; } catch (x) { } this.old.splice(i, 1); } }
   }
@@ -30280,24 +30317,17 @@ const Catchment=(()=>{
   const anchor=new T.Vector4(0,0,1/span,0);
   const uniforms={rainGrid:{value:tex},rainRect:{value:anchor}};
   const heights=new Float32Array(129*129);
-  let stamp=-1,seed,buildCount=-1,lastCheck=-1;
+  let revision=-1,seed,townCount=-1,drainage=false;
   function update(f) {
     const g=G.camTarget, x=6*Math.round(g.x/6)-span*.5,z=6*Math.round(g.z/6)-span*.5;
     const y=4*Math.round((GH(g.x,g.z)||0)/4);
     const move=seed!==f.seed||x!==anchor.x||z!==anchor.y||y!==anchor.w;
-    const count=Structs.map.size;
-    if(!move && stamp===count && f.time>=lastCheck && f.time-lastCheck<1.5)return;
-    lastCheck=f.time;
-    let hash=0;
-    const roofs=[];
-    for(const s of Structs.map.values()){
-      if(!s.built || SH.BUILDS[s.type]?.shape!=='roof'||Math.abs(s.x-g.x)>56||Math.abs(s.z-g.z)>56)continue;
-      roofs.push(s);hash=(Math.imul(hash,31)+s.obj.id)|0;
-    }
-    stamp=count;
-    if(!move && buildCount===hash)return;
-    buildCount=hash;seed=f.seed;anchor.set(x,z,1/span,y);
-    if(move){
+    const needDrainage=f.active&&(f.wet>=.001||f.rain>=.01)&&(move||!drainage);
+    if(!move&&!needDrainage&&revision===RoofShape.revision&&townCount===Town.roofs.length)return;
+    revision=RoofShape.revision;townCount=Town.roofs.length;seed=f.seed;anchor.set(x,z,1/span,y);
+    if(move)drainage=false;
+    if(needDrainage){
+      drainage=true;
       // Compare a patch to its neighbours. Bowls retain runoff and convex
       // ridges shed it. Terrain normals reject steep facets in the shader.
       for(let j=0;j<=128;j++)for(let i=0;i<=128;i++){
@@ -30314,36 +30344,87 @@ const Catchment=(()=>{
         bytes[a+1]=bytes[a+5]=bytes[a+4*n+1]=bytes[a+4*n+5]=Math.round(255*bias);
       }
     }
-    for(let i=0;i<bytes.length;i+=4)bytes[i]=0;
-    function box(cx,cz,w,d,eave,pitch){
-      const left=Math.max(0,Math.floor((cx-w-x)/step)),right=Math.min(n,Math.ceil((cx+w-x)/step));
-      const top=Math.max(0,Math.floor((cz-d-z)/step)),bottom=Math.min(n,Math.ceil((cz+d-z)/step));
+    for(let i=0;i<bytes.length;i+=4)bytes[i]=bytes[i+2]=bytes[i+3]=0;
+    // Transform the texel centres into the roof's own frame. Prefabs may
+    // follow a neighbouring wall at any angle, including along a hillside.
+    function box(cx,cz,w,d,eave,pitch,rot=0,shed=false){
+      const c=Math.cos(rot),s=Math.sin(rot),pad=step*.7;
+      const dx=Math.abs(c)*w+Math.abs(s)*d+pad,dz=Math.abs(s)*w+Math.abs(c)*d+pad;
+      const left=Math.max(0,Math.floor((cx-dx-x)/step)),right=Math.min(n,Math.ceil((cx+dx-x)/step));
+      const top=Math.max(0,Math.floor((cz-dz-z)/step)),bottom=Math.min(n,Math.ceil((cz+dz-z)/step));
       for(let j=top;j<bottom;j++)for(let i=left;i<right;i++){
-        const h=eave+pitch*(w>d?d-Math.abs(z+(j+.5)*step-cz):w-Math.abs(x+(i+.5)*step-cx));
-        const k=4*(j*n+i);
+        const rx=x+(i+.5)*step-cx,rz=z+(j+.5)*step-cz;
+        const u=Math.abs(rx*c-rz*s),v=rx*s+rz*c;
+        // Store sub-cell coverage in alpha. Blue marks valid heights even
+        // for partially covered cells at the edge of a rotated roof.
+        const edge=Math.min(w-u,d-Math.abs(v));
+        if(edge<=-pad)continue;
+        const run=shed?(d-v)*.5:w>=d?d-Math.abs(v):w-u;
+        const h=eave+pitch*run,k=4*(j*n+i);
         bytes[k]=Math.max(bytes[k],clamp(Math.round((h-y+16)*8),1,255));
+        bytes[k+2]=255;
+        bytes[k+3]=Math.max(bytes[k+3],Math.min(255,Math.round(127.5*(1+edge/pad))));
       }
     }
     for(const {h} of Town.roofs){
       if(Math.abs(h.cx-g.x)<68 && Math.abs(h.cz-g.z)<68)
         box(h.cx,h.cz,h.w*.5+.42,h.d*.5+.42,2.67,.70);
     }
-    for(const s of roofs)box(s.x,s.z,1.24,1.24,s.y+2.72,0);
+    for(const s of Structs.map.values()){
+      if(!s.built||Math.abs(s.x-g.x)>56||Math.abs(s.z-g.z)>56)continue;
+      const h=s.house,half=SH.GRID*.5;
+      if(h){
+        // The server sends widths and depths in grid cells. Cutaway opacity
+        // only affects the view, so the shelter remains when the roof fades.
+        const w=h.hw*half+.25,d=h.hd*half+.25,shed=h.style==='shed';
+        const rise=shed?1.1:h.rmat==='tile'?1.35:1.7;
+        box(s.x,s.z,w,d,s.y+SH.WALL_H,rise/(shed?d:Math.min(w,d)),s.rot,shed);
+      }else if(SH.BUILDS[s.type]?.shape==='roof'){
+        box(s.x,s.z,half+.12,half+.12,s.y+SH.WALL_H+.09,0,s.rot);
+      }
+    }
     tex.needsUpdate=true;
   }
+  function covered(x,y,z){
+    const i=Math.floor((x-anchor.x)/step),j=Math.floor((z-anchor.y)/step);
+    if(i<0||i>=n||j<0||j>=n)return false;
+    const k=4*(j*n+i);
+    return bytes[k+3]>=128&&y<anchor.w+bytes[k]/8-16;
+  }
+  // Weather refills these world-space buffers before each draw. Cull by
+  // centre without changing the simulation, swapping in the last particle.
+  function clip(mesh,stride){
+    if(!mesh?.visible)return;
+    const g=mesh.geometry,p=g.attributes.position.array;
+    let end=Math.min(g.drawRange.count*3,p.length);
+    for(let i=0;i<end;){
+      if(covered(p[i],p[i+1],p[i+2])){
+        end-=stride;p.copyWithin(i,end,end+stride)
+      }else i+=stride
+    }
+    g.setDrawRange(0,end/3);
+  }
   const glsl=`
+    #ifndef SUNDER_SHELTER
+    #define SUNDER_SHELTER
     uniform sampler2D rainGrid;
     uniform vec4 rainRect;
     vec2 rainfallAt(vec3 p){
       vec2 uv=(p.xz-rainRect.xy)*rainRect.z;
-      vec2 grid=texture2D(rainGrid,uv).rg;
+      vec4 grid=texture2D(rainGrid,uv);
       float edge=1.-smoothstep(.44,.50,max(abs(uv.x-.5),abs(uv.y-.5)));
-      float h=rainRect.w+grid.r*31.875-16.;
-      float shelter=smoothstep(.02,.24,grid.r)*smoothstep(-.08,.20,h-p.y);
+      // Filter coverage separately so open sky never pulls the interpolated
+      // roof height down to ground level at an angled eave.
+      float h=rainRect.w+grid.r*31.875/max(grid.b,.01)-16.;
+      float shelter=smoothstep(.15,.76,grid.a)*smoothstep(-.08,.20,h-p.y);
       return vec2(1.-edge*shelter,mix(.5,grid.g,edge));
     }
+    #endif
   `;
-  return {uniforms,glsl,update};
+  // Use the same map for the native snow on furniture and terrain and
+  // for the enhanced weather materials. Keep a single set of uniforms.
+  GFX.shelter={uniforms,glsl};
+  return {uniforms,glsl,update,clip,covered};
 })();
 
 ;
@@ -30360,7 +30441,6 @@ const Glaze=(()=>{
   };
   const u=uniforms;
   function update(f){
-    Catchment.update(f);
     u.rainNoise.value=Air.noise();
     u.rainWeather.value.set(f.wet,f.pool,f.rain,f.snow);
     u.rainSky.value.copy(scene.background).convertLinearToSRGB();
@@ -30563,7 +30643,7 @@ const Glaze=(()=>{
 // materials. Only architecture and ground receive water or snow.
 const Surface=(()=>{
   const T=THREE, coats=new WeakMap(), moved=[],originals=[], townPieces=[];
-  let lastTown, lastSeed, next=0, originX=NaN, originZ=NaN,lastCount=-1;
+  let lastTown, lastSeed, next=0, originX=NaN, originZ=NaN,lastCount=-1,lastRoof=-1;
   const uniforms={rainPlaza:{value:new T.Vector4()}};
   function put(o,type){
     const m=o?.material;
@@ -30592,8 +30672,8 @@ const Surface=(()=>{
   function collect(f,place){
     const p=G.camTarget;
     if(place===lastTown && f.seed===lastSeed && Math.abs(p.x-originX)<12 &&
-       Math.abs(p.z-originZ)<12 && Structs.map.size===lastCount && f.time<next && f.time>next-2)return;
-    lastSeed=f.seed;lastTown=place;next=f.time+1.5;originX=p.x;originZ=p.z;lastCount=Structs.map.size;
+       Math.abs(p.z-originZ)<12 && Structs.map.size===lastCount && RoofShape.revision===lastRoof && f.time<next && f.time>next-2)return;
+    lastSeed=f.seed;lastTown=place;next=f.time+1.5;originX=p.x;originZ=p.z;lastCount=Structs.map.size;lastRoof=RoofShape.revision;
     townPieces.length=0;
     const target=(o,type)=>{if(o.isMesh&&o.material?.isMeshStandardMaterial)townPieces.push({o,type})};
     if(place){
@@ -30620,7 +30700,7 @@ const Surface=(()=>{
       if(!s.built || !(s.piece||b?.pal||SH.TOWERS[s.type]||s.type==='dock') ||
           Math.abs(p.x-s.x)>74||Math.abs(p.z-s.z)>74)continue;
       if(!/roof|wall|window|fence|doorway|gate|floor|pal|dock|tower|steps/.test(b?.shape||s.type))continue;
-      s.obj.traverse(o=>target(o,b?.shape==='roof'?'roof':'solid'));
+      s.obj.traverse(o=>target(o,s.house||b?.shape==='roof'?'roof':'solid'));
     }
   }
   // Retain the native particle positions, lengths and wind. Feather individual
@@ -31001,6 +31081,7 @@ const Tracks = (() => {
     const tread=shape>=WEB?(shape-WEB)%5-1:shape;
     const pressure=shape===COIL?.68:shape===TIP?.82:tread===PLATE?1.27:tread===BOOT?1.21:1;
     if(biome==='snow'||f.snow>.28){
+      if(f.snow>.28&&Catchment.covered(x,y,z))return;
       mark(x,z,angle,side,w,len,shape,SNOW,pressure*.58,12-6*Weather.snow,head);
     }else if(SH.sandAt(x,z)||biome==='tide'){
       mark(x,z,angle,side,w,len,shape,SAND,pressure*.56,8-4*f.rain,head);
@@ -31967,11 +32048,12 @@ const Hearth = (() => {
   }
 
   // Player and settlement chimneys share the same wind and smoke batch.
-  function plume(f,night,w,{x,y,z,inn,smith},{seed,strength}){
+  function plume(f,night,w,{x,y,z,inn,smith},{seed,strength},home=false){
     if(!strength)return;
     const wind=Math.min(2.8,w.k);
-    const chimney=smith? .365:inn? .293:.131+.046*night;
-    const tint=smith ? .45-.226*f.day*(1-f.rain) : .59+.245*f.day;
+    const chimney=smith? .365:inn||home? .293:.131+.046*night;
+    // Pale smoke over sunlit snow disappears into the ground behind the roof.
+    const tint=smith ? .45-.226*f.day*(1-f.rain) : .59+f.day*(.245-.5*f.snow);
     for(let i=0;i<19;i++){
       // The oldest puffs begin high and move horizontally faster than
       // fresh plumes. Vary undulation at the source, then advect it.
@@ -32022,23 +32104,25 @@ const Hearth = (() => {
   const near=p=>distance(p.cx,p.cz)<(p.half+60)**2;
   function update(f) {
     lights.length=0;
-    const place=near(TOWN)?TOWN:FORTS_C.find(near);
+    const place=f.active&&(near(TOWN)?TOWN:FORTS_C.find(near));
     if(place&&Town.built&&place!==town?.place){
       town?.dispose();town=makeTown(place);
     }
     if(town)town.mesh.visible=!!place;
-    if(!veils && !place && !Flames.mesh?.visible && !Lights.flues.length)return;
+    if(!place && !(f.active&&Flames.mesh?.visible) && !Lights.flues.length)return hide();
     if(!veils)veils=makeVeils();
     veils.start();
     const night=1-f.day*(1-.52*f.rain);
-    if(place&&town)houseEffects(f,night,Weather.wind);
-    fires(f,night,Weather.wind);
+    // Give nearby working fireplaces first use of the limited sprite batch.
+    if(Lights.flues.length>1)Lights.flues.sort((a,b)=>distance(a.x,a.z)-distance(b.x,b.z));
     for(const s of Lights.flues){
       const outlet=s.obj.userData.flue;
-      if(outlet&&s.obj.parent===scene&&s.obj.visible)plume(f,night,Weather.wind,outlet,outlet);
+      if(outlet&&s.obj.parent===scene&&s.obj.visible)plume(f,night,Weather.wind,outlet,outlet,true);
     }
+    if(place&&town)houseEffects(f,night,Weather.wind);
+    if(f.active)fires(f,night,Weather.wind);
     veils.finish();
-    if(!hot){if(town?.mesh.visible)renderer.shadowMap.needsUpdate=true;hot=true;}
+    if(f.active&&!hot){if(town?.mesh.visible)renderer.shadowMap.needsUpdate=true;hot=true;}
   }
   function hide() {
     if(town)town.mesh.visible=false;
@@ -32075,12 +32159,15 @@ const ResponseFX = (() => {
     f.wet=clamp(f.wet+f.dt*(.34*rain*(1-f.wet)-.012*drying-.052*f.snow),0,1);
     const supply=rain*ease((f.wet-.28)/.52);
     f.pool=clamp(f.pool+f.dt*(.14*supply*(1-f.pool)-.026*drying-.08*f.snow),0,1);
+    // Interior shelter also applies with Sun & sky or World effects off.
+    if(f.snow>=.001||Weather.snowM?.visible||Weather.rainM?.visible||(f.active&&(f.wet>=.001||f.rain>=.01)))Catchment.update(f);
+    Catchment.clip(Weather.snowM,3);
+    if(!f.active)Catchment.clip(Weather.rainM,6);
     if(!f.active)hide();
   }
   function prepare(){
     if(!frame.active)return;
     shown=true;
-    Hearth.update(frame);
     Breeze.update(frame);
     Tracks.update(frame);
     Wakes.update(frame);
@@ -32328,6 +32415,10 @@ applyDayNight = function() {
 };
 renderWorld = function() {
   globalThis.PlayEnvironment?.prepare?.();
+  // The roof cutaway and chimney outlets are now current. Keep smoke from
+  // lit fireplaces visible even without the optional depth and world effects.
+  if(Net.deck?.lvl===1||Net.dive>=.25)Hearth.hide();
+  else Hearth.update(ResponseFX.frame);
   if(refresh && !PerfTest.noShadow){
     renderer.shadowMap.needsUpdate=true;refresh=false;
   }

@@ -23,12 +23,15 @@ const ResponseFX = (() => {
     f.wet=clamp(f.wet+f.dt*(.34*rain*(1-f.wet)-.012*drying-.052*f.snow),0,1);
     const supply=rain*ease((f.wet-.28)/.52);
     f.pool=clamp(f.pool+f.dt*(.14*supply*(1-f.pool)-.026*drying-.08*f.snow),0,1);
+    // Interior shelter also applies with Sun & sky or World effects off.
+    if(f.snow>=.001||Weather.snowM?.visible||Weather.rainM?.visible||(f.active&&(f.wet>=.001||f.rain>=.01)))Catchment.update(f);
+    Catchment.clip(Weather.snowM,3);
+    if(!f.active)Catchment.clip(Weather.rainM,6);
     if(!f.active)hide();
   }
   function prepare(){
     if(!frame.active)return;
     shown=true;
-    Hearth.update(frame);
     Breeze.update(frame);
     Tracks.update(frame);
     Wakes.update(frame);

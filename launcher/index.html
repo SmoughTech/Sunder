@@ -9,9 +9,11 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;user-select:none;overflow:hidden}
 .wrap{display:grid;grid-template-columns:minmax(0,1fr) 340px;height:100%}
-.hero{position:relative;overflow:hidden;background:radial-gradient(ellipse at 30% 70%,#3a2a18 0%,#1a150f 55%,#0f0c09 100%)}
-.hero #scene{position:absolute;inset:0;width:100%;height:100%}
-.title{position:absolute;left:44px;bottom:250px}
+.hero{position:relative;overflow:hidden;container-type:size;background:radial-gradient(ellipse at 30% 70%,#3a2a18 0%,#1a150f 55%,#0f0c09 100%)}
+/* Match the original 800x620 artwork's centered crop. Only the moving layers animate. */
+#scene{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:max(100%,calc(100cqh * 800 / 620));aspect-ratio:800/620;pointer-events:none}
+#scene>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.title{position:absolute;left:0;bottom:max(216px,calc(100% + 18px))}
 .title h1{margin:0;font:normal 54px/1 Georgia,"Palatino Linotype",serif;letter-spacing:.08em;color:var(--gold2);text-shadow:0 3px 18px rgba(0,0,0,.7)}
 .title p{margin:10px 0 0;color:var(--dim);max-width:440px}
 .playbar{position:absolute;left:44px;right:44px;bottom:34px;display:flex;flex-direction:column;gap:10px}
@@ -38,62 +40,86 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
 .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#8a6a2a,var(--gold2));transition:width .2s}
 .side{background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
 .side h2{margin:0;padding:18px 20px 12px;font:normal 15px Georgia,serif;letter-spacing:.12em;color:var(--gold2);border-bottom:1px solid var(--line)}
-.notes{flex:1;overflow:auto;padding:14px 20px;font-size:13px;color:var(--ink)}
+.notes{flex:1;overflow:auto;contain:layout paint;padding:14px 20px;font-size:13px;color:var(--ink)}
 .notes .v{font:600 13px Georgia,serif;color:var(--gold2);margin:14px 0 4px}
 .notes .v:first-child{margin-top:0}
+.notes #remote{margin-bottom:14px}
 .notes ul{margin:0;padding-left:18px;color:#cfc6b0}
 .notes li{margin:3px 0}
 .notes pre{white-space:pre-wrap;font:13px/1.5 system-ui;margin:0;color:#cfc6b0}
 .foot{padding:12px 20px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--dim)}
 .foot a{color:var(--gold);text-decoration:none;cursor:pointer}
 .ver{font-variant-numeric:tabular-nums}
-.hero canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#embers,.blade{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#embers i{position:absolute;bottom:-6px;border-radius:50%;animation:rise linear infinite}
+@keyframes rise{
+  0%{transform:translate(0,0);opacity:0}
+  25%{transform:translate(var(--sway),-26cqh);opacity:.55}
+  50%{transform:translate(var(--drift),-52cqh);opacity:.8}
+  75%{transform:translate(var(--sway),-78cqh);opacity:.55}
+  100%{transform:translate(0,-104cqh);opacity:0}
+}
+.blade{z-index:1}
+.paused #scene>svg,.paused #embers i{animation-play-state:paused!important}
+.title .fragment{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
 .title .logo{width:420px;height:89px;display:block;overflow:visible;filter:drop-shadow(0 4px 14px rgba(0,0,0,.7));cursor:crosshair}
 .fog{animation:drift 38s ease-in-out infinite alternate}.fog.f2{animation-duration:52s;animation-direction:alternate-reverse}
 @keyframes drift{from{transform:translateX(-40px)}to{transform:translateX(40px)}}
-#flag{transform-origin:0 0;animation:wave 2.6s ease-in-out infinite alternate}
+#scene>#flag{width:2.5%;height:auto;transform-origin:0 0;animation:wave 2.6s ease-in-out infinite alternate}
 @keyframes wave{from{transform:skewY(-6deg) scaleX(1)}to{transform:skewY(5deg) scaleX(.92)}}
 .flame{animation:flick .35s steps(2) infinite alternate}@keyframes flick{from{opacity:.75}to{opacity:1}}
-@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation-play-state:paused!important}}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="hero">
-    <svg id="scene" viewBox="0 0 800 620" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <defs>
-        <linearGradient id="sky" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#07060c"/><stop offset=".45" stop-color="#1b1220"/><stop offset=".72" stop-color="#4a1e18"/><stop offset=".86" stop-color="#7a3416"/><stop offset="1" stop-color="#2a140c"/></linearGradient>
-        <radialGradient id="moonGlow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ff6a3a" stop-opacity=".45"/><stop offset=".5" stop-color="#c8381e" stop-opacity=".14"/><stop offset="1" stop-color="#c8381e" stop-opacity="0"/></radialGradient>
-        <radialGradient id="moon" cx="40%" cy="38%" r="65%"><stop offset="0" stop-color="#f4b08a"/><stop offset=".6" stop-color="#d8643c"/><stop offset="1" stop-color="#9a2e1c"/></radialGradient>
-        <radialGradient id="fire" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffb04a" stop-opacity=".9"/><stop offset=".35" stop-color="#ff7a1a" stop-opacity=".35"/><stop offset="1" stop-color="#ff5a10" stop-opacity="0"/></radialGradient>
-        <filter id="soft" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
-      </defs>
-      <rect width="800" height="620" fill="url(#sky)"/>
-      <g id="stars" fill="#f3e6d0"></g>
-      <circle cx="585" cy="190" r="190" fill="url(#moonGlow)"/>
-      <g id="moonG" transform="translate(-15 20)"><circle cx="600" cy="170" r="64" fill="url(#moon)"/><g fill="#a8402a" opacity=".35"><circle cx="578" cy="152" r="11"/><circle cx="622" cy="190" r="15"/><circle cx="612" cy="140" r="6"/><circle cx="582" cy="196" r="7"/></g></g>
-      <path id="far" fill="#2a1824"/>
-      <path id="farSnow" fill="#4a3440" opacity=".55"/>
-      <g class="fog f1"><ellipse cx="300" cy="420" rx="420" ry="26" fill="#6a3a30" opacity=".22" filter="url(#soft)"/></g>
-      <path id="mid" fill="#1a1016"/>
-      <g id="fort"></g>
-      <g class="fog f2"><ellipse cx="520" cy="500" rx="460" ry="30" fill="#3a2422" opacity=".35" filter="url(#soft)"/></g>
-      <path id="near" fill="#0d090b"/>
-      <g id="pines" fill="#080607"></g>
-    </svg>
-    <canvas id="embers"></canvas>
-    <div class="title">
-      <svg class="logo" id="logo" viewBox="0 0 520 110" aria-label="Sunder" role="img">
+    <div id="scene" aria-hidden="true">
+      <svg viewBox="0 0 800 620">
         <defs>
-          <linearGradient id="gold" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff1c4"/><stop offset=".45" stop-color="#e8c06a"/><stop offset=".55" stop-color="#b0822e"/><stop offset="1" stop-color="#f0cf84"/></linearGradient>
+          <linearGradient id="sky" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#07060c"/><stop offset=".45" stop-color="#1b1220"/><stop offset=".72" stop-color="#4a1e18"/><stop offset=".86" stop-color="#7a3416"/><stop offset="1" stop-color="#2a140c"/></linearGradient>
+          <radialGradient id="moonGlow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ff6a3a" stop-opacity=".45"/><stop offset=".5" stop-color="#c8381e" stop-opacity=".14"/><stop offset="1" stop-color="#c8381e" stop-opacity="0"/></radialGradient>
+          <radialGradient id="moon" cx="40%" cy="38%" r="65%"><stop offset="0" stop-color="#f4b08a"/><stop offset=".6" stop-color="#d8643c"/><stop offset="1" stop-color="#9a2e1c"/></radialGradient>
+          <radialGradient id="fire" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffb04a" stop-opacity=".9"/><stop offset=".35" stop-color="#ff7a1a" stop-opacity=".35"/><stop offset="1" stop-color="#ff5a10" stop-opacity="0"/></radialGradient>
+          <filter id="soft" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
         </defs>
-        <g id="logoWord" font-family="Georgia,'Palatino Linotype',serif" font-size="96" letter-spacing="10">
-          <text id="logoMeasure" x="260" y="88" text-anchor="middle" fill="none">SUNDER</text>
-        </g>
-        <g id="logoFx" font-family="Georgia,'Palatino Linotype',serif" font-size="96" letter-spacing="10"></g>
+        <rect width="800" height="620" fill="url(#sky)"/>
+        <g id="stars" fill="#f3e6d0"></g>
+        <circle cx="585" cy="190" r="190" fill="url(#moonGlow)"/>
+        <g id="moonG" transform="translate(-15 20)"><circle cx="600" cy="170" r="64" fill="url(#moon)"/><g fill="#a8402a" opacity=".35"><circle cx="578" cy="152" r="11"/><circle cx="622" cy="190" r="15"/><circle cx="612" cy="140" r="6"/><circle cx="582" cy="196" r="7"/></g></g>
+        <path id="far" fill="#2a1824"/>
+        <path id="farSnow" fill="#4a3440" opacity=".55"/>
+      </svg>
+      <svg class="fog f1" viewBox="0 0 800 620">
+        <ellipse cx="300" cy="420" rx="420" ry="26" fill="#6a3a30" opacity=".22" filter="url(#soft)"/>
+      </svg>
+      <svg viewBox="0 0 800 620">
+        <path id="mid" fill="#1a1016"/>
+        <g id="fort"></g>
+      </svg>
+      <svg class="flame" viewBox="0 0 800 620"></svg>
+      <svg class="fog f2" viewBox="0 0 800 620">
+        <ellipse cx="520" cy="500" rx="460" ry="30" fill="#3a2422" opacity=".35" filter="url(#soft)"/>
+      </svg>
+      <svg viewBox="0 0 800 620">
+        <path id="near" fill="#0d090b"/>
+        <g id="pines" fill="#080607"></g>
       </svg>
     </div>
+    <div id="embers" aria-hidden="true"></div>
+    <canvas class="blade" aria-hidden="true"></canvas>
     <div class="playbar">
+      <div class="title">
+        <svg class="logo" id="logo" viewBox="0 0 520 110" aria-label="Sunder" role="img">
+          <defs>
+            <linearGradient id="gold" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff1c4"/><stop offset=".45" stop-color="#e8c06a"/><stop offset=".55" stop-color="#b0822e"/><stop offset="1" stop-color="#f0cf84"/></linearGradient>
+          </defs>
+          <g id="logoWord" font-family="Georgia,'Palatino Linotype',serif" font-size="96" letter-spacing="10">
+            <text id="logoMeasure" x="260" y="88" text-anchor="middle" fill="none">SUNDER</text>
+          </g>
+          <g id="logoFx" font-family="Georgia,'Palatino Linotype',serif" font-size="96" letter-spacing="10"></g>
+        </svg>
+      </div>
       <div class="fields">
         <label>Server to join<input id="paddr" placeholder="ws://192.168.1.20:7777"></label>
       </div>
@@ -697,13 +723,32 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const stripTags = s => String(s).replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|li|h\d)>/gi, '\n').replace(/<li>/gi, '• ').replace(/<[^>]+>/g, '');
   const fmtMB = b => (b / 1048576).toFixed(1) + ' MB';
-  let remoteNotes = null;
-
-  function renderNotes() {
-    let html = '';
-    if (remoteNotes) html += `<div class="v">v${esc(remoteNotes.version)} — new</div><pre>${esc(stripTags(remoteNotes.text || 'No notes for this release.'))}</pre>`;
-    html += LOCAL_NOTES.map(n => `<div class="v">v${esc(n.v)}</div><ul>${n.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>`).join('');
-    $('notes').innerHTML = html;
+  // Append older releases as the reader nears the bottom, even on tall windows.
+  const notes = $('notes');
+  let shown = 0;
+  const more = new IntersectionObserver(entries => {
+    if (entries.some(entry => entry.isIntersecting)) appendNotes();
+  }, { root: notes, rootMargin: '0px 0px 600px' });
+  function appendNotes() {
+    more.disconnect();
+    const batch = LOCAL_NOTES.slice(shown, shown + 6);
+    shown += batch.length;
+    notes.insertAdjacentHTML('beforeend', batch.map(n =>
+      `<div class="v">v${esc(n.v)}</div><ul>${n.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>`
+    ).join(''));
+    if (shown < LOCAL_NOTES.length) more.observe(notes.lastElementChild);
+  }
+  function showUpdate(s) {
+    let remote = $('remote');
+    if (!remote) {
+      remote = document.createElement('div');
+      remote.id = 'remote';
+      remote.innerHTML = '<div class="v"></div><pre></pre>';
+      notes.prepend(remote);
+    }
+    const heading = `v${s.version} — new`, text = stripTags(s.notes || 'No notes for this release.');
+    if (remote.firstChild.textContent !== heading) remote.firstChild.textContent = heading;
+    if (remote.lastChild.textContent !== text) remote.lastChild.textContent = text;
   }
   function setStatus(s) {
     const line = $('statusLine'), sub = $('statusSub'), bar = $('bar');
@@ -711,7 +756,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
     switch (s.state) {
       case 'checking': line.textContent = 'Checking for updates…'; break;
       case 'latest': line.textContent = 'You have the latest version.'; break;
-      case 'available': line.textContent = `Update ${s.version} found — downloading…`; remoteNotes = { version: s.version, text: s.notes }; renderNotes(); break;
+      case 'available': line.textContent = `Update ${s.version} found — downloading…`; showUpdate(s); break;
       case 'downloading':
         line.textContent = `Downloading update… ${Math.floor(s.percent || 0)}%`;
         sub.textContent = s.total ? `${fmtMB(s.transferred)} of ${fmtMB(s.total)} · ${fmtMB(s.bps || 0)}/s` : '';
@@ -719,13 +764,13 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
       case 'ready':
         line.textContent = `Update ${s.version} is ready.`; sub.textContent = 'Restart to install it, or keep playing on this version.';
         $('restart').hidden = false; $('check').hidden = true;
-        if (s.notes) { remoteNotes = { version: s.version, text: s.notes }; renderNotes(); } break;
+        if (s.notes) showUpdate(s); break;
       case 'error': line.textContent = 'Could not check for updates.'; sub.textContent = 'If the server says your game is out of date, ask for the newest installer.'; break;
       case 'dev': line.textContent = 'Development build — updates are only checked in the installed game.'; break;
       default: line.textContent = 'Ready.';
     }
   }
-  renderNotes();
+  appendNotes();
   window.launcher.getInfo().then(info => { $('ver').textContent = info.version; setStatus(info.status); });
   window.launcher.onStatus(setStatus);
   let prof = {}; try { prof = JSON.parse(localStorage.getItem('sunder.launcher') || '{}'); } catch (e) { }
@@ -760,23 +805,32 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
   mk('path', { d: stakes, fill: '#0e080b' }, fort);
   for (const gx of [fx - 24, fx + 18]) { mk('rect', { x: gx, y: fy - 56, width: 10, height: hillY(gx + 5) + 5 - (fy - 56), fill: '#0e080b' }, fort); mk('polygon', { points: `${gx - 4},${fy - 56} ${gx + 5},${fy - 70} ${gx + 14},${fy - 56}`, fill: '#0e080b' }, fort); }
   const tx = fx + 70; mk('rect', { x: tx, y: fy - 92, width: 14, height: hillY(tx + 7) + 5 - (fy - 92), fill: '#0e080b' }, fort); mk('rect', { x: tx - 5, y: fy - 98, width: 24, height: 8, fill: '#0e080b' }, fort); mk('polygon', { points: `${tx - 7},${fy - 98} ${tx + 7},${fy - 118} ${tx + 21},${fy - 98}`, fill: '#0e080b' }, fort);
-  mk('rect', { x: tx + 6.5, y: fy - 140, width: 1.6, height: 24, fill: '#0e080b' }, fort); const fl = mk('g', { transform: `translate(${tx + 8} ${fy - 139})` }, fort); mk('path', { id: 'flag', d: 'M0 0 L20 3 L17 7 L20 11 L0 12 Z', fill: '#8a1e16' }, fl);
-  for (const [bx, by] of [[fx - 40, fy - 20], [fx + 34, fy - 18], [tx + 7, fy - 104]]) { mk('circle', { cx: bx, cy: by, r: 16, fill: 'url(#fire)', class: 'flame' }, fort); mk('circle', { cx: bx, cy: by, r: 1.8, fill: '#ffd28a' }, fort); }
+  mk('rect', { x: tx + 6.5, y: fy - 140, width: 1.6, height: 24, fill: '#0e080b' }, fort);
+  const flag = mk('svg', { id: 'flag', viewBox: '0 0 20 12' }, el('scene'));
+  flag.style.left = (tx + 8) / 800 * 100 + '%';
+  flag.style.top = (fy - 139) / 620 * 100 + '%';
+  mk('path', { d: 'M0 0 L20 3 L17 7 L20 11 L0 12 Z', fill: '#8a1e16' }, flag);
+  const fires = document.querySelector('#scene .flame');
+  for (const [bx, by] of [[fx - 40, fy - 20], [fx + 34, fy - 18], [tx + 7, fy - 104]]) {
+    mk('circle', { cx: bx, cy: by, r: 16, fill: 'url(#fire)' }, fires);
+    mk('circle', { cx: bx, cy: by, r: 1.8, fill: '#ffd28a' }, fires);
+  }
   el('near').setAttribute('d', ridge(520, 26, 16, 0.6));
   // pines: dark spires along the foreground, bigger toward the edges
   const pines = el('pines'); const pine = (px, py, h) => { let p = ''; const w = h * 0.36; for (let k = 0; k < 4; k++) { const ty = py - h + k * h * 0.2, bw = w * (0.45 + k * 0.2); p += `M${px} ${ty} L${px - bw} ${ty + h * 0.32} L${px + bw} ${ty + h * 0.32} Z `; } p += `M${px - h * 0.03} ${py} L${px - h * 0.03} ${py - h * 0.12} L${px + h * 0.03} ${py - h * 0.12} L${px + h * 0.03} ${py} Z`; mk('path', { d: p }, pines); };
   for (let i = 0; i < 46; i++) { const px = R() * 800, edge = Math.min(px, 800 - px) / 400, h = 50 + (1 - edge) * 130 * (0.6 + R() * 0.6); if (px > 420 && px < 680 && h < 130) continue; pine(px, 600 - edge * 70 + R() * 20, h); }
-  // embers rising from the fires below
-  const cv = el('embers'), cx = cv.getContext('2d'), E = []; let W = 0, H = 0; const fit = () => { W = cv.width = cv.clientWidth; H = cv.height = cv.clientHeight; }; fit(); addEventListener('resize', fit);
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const spawn = () => ({ x: Math.random() * W, y: H + 10, vx: (Math.random() - 0.5) * 12, vy: -(18 + Math.random() * 40), life: 0, max: 5 + Math.random() * 7, r: 0.8 + Math.random() * 1.8 });
-  for (let i = 0; i < 60; i++) { const e = spawn(); e.y = Math.random() * H; e.life = Math.random() * e.max; E.push(e); }
-  let last = performance.now();
-  const frame = now => { const dt = Math.min(0.05, (now - last) / 1000); last = now; cx.clearRect(0, 0, W, H);
-    for (const e of E) { e.life += dt; e.vx += (Math.random() - 0.5) * 30 * dt; e.x += e.vx * dt; e.y += e.vy * dt; if (e.life > e.max || e.y < -10) Object.assign(e, spawn());
-      const a = Math.sin(Math.PI * e.life / e.max); cx.fillStyle = `rgba(255,${140 + (e.r * 30) | 0},60,${(a * 0.8).toFixed(2)})`; cx.beginPath(); cx.arc(e.x, e.y, e.r, 0, Math.PI * 2); cx.fill(); }
-    if (!still) requestAnimationFrame(frame); };
-  requestAnimationFrame(frame);
+  // Let the compositor move the sparks. No canvas redraw or JS loop while idle.
+  const embers = el('embers');
+  for (let i = 0; i < 60; i++) {
+    const spark = document.createElement('i'), r = .8 + R() * 1.8, duration = 10 + R() * 17;
+    spark.style.cssText = `left:${R()*100}%;width:${2*r}px;height:${2*r}px;
+      background:rgb(255,${Math.floor(140+30*r)},60);--sway:${R()*50-25}px;--drift:${R()*80-40}px;
+      animation-duration:${duration}s;animation-delay:-${R()*duration}s`;
+    embers.append(spark);
+  }
+  const pause = () => document.body.classList.toggle('paused', document.hidden);
+  document.addEventListener('visibilitychange', pause);
+  pause();
 })();
 
 </script>
@@ -788,8 +842,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
   let uid = 0; const letters = [];
   const build = () => {
     const txt = meas.textContent;
+    const metrics = Array.from(txt, (_, i) => [meas.getStartPositionOfChar(i), meas.getExtentOfChar(i)]);
     for (let i = 0; i < txt.length; i++) {
-      const p = meas.getStartPositionOfChar(i), ex = meas.getExtentOfChar(i), g = el('g', {}, word);
+      const [p, ex] = metrics[i], g = el('g', {}, word);
       el('text', { x: p.x + 3, y: p.y + 3, fill: '#000', opacity: '.55' }, g).textContent = txt[i];
       el('text', { x: p.x, y: p.y, fill: 'url(#gold)', stroke: '#5a3a12', 'stroke-width': '1.2' }, g).textContent = txt[i];
       letters.push({ g, box: { x0: ex.x - 2, x1: ex.x + ex.width + 2, y0: ex.y + 8, y1: ex.y + ex.height - 4 }, cut: false, enter: null });
@@ -804,7 +859,26 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
     for (let i = 0; i < 4; i++) { const p = R[i], q = R[(i + 1) % 4], ip = want(p), iq = want(q); if (ip) out.push(p); if (ip !== iq) { const sp = side(p), sq = side(q), t = sp / (sp - sq); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); } }
     return out.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ');
   };
-  let ac = null; const shing = () => { try { ac = ac || new AudioContext(); const t = ac.currentTime, n = ac.createBufferSource(), buf = ac.createBuffer(1, ac.sampleRate * 0.18, ac.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2.5); n.buffer = buf; const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(5200, t); f.frequency.exponentialRampToValueAtTime(2400, t + 0.15); f.Q.value = 3; const g = ac.createGain(); g.gain.value = 0.07; n.connect(f).connect(g).connect(ac.destination); n.start(); } catch (e) { } };
+  let ac, noise;
+  function shing() {
+    try {
+      if (!noise) {
+        ac = new AudioContext();
+        noise = ac.createBuffer(1, ac.sampleRate * .18, ac.sampleRate);
+        const samples = noise.getChannelData(0);
+        for (let i = 0; i < samples.length; i++) samples[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / samples.length, 2.5);
+      }
+      const t = ac.currentTime, n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+      n.buffer = noise;
+      f.type = 'bandpass';
+      f.frequency.setValueAtTime(5200, t);
+      f.frequency.exponentialRampToValueAtTime(2400, t + .15);
+      f.Q.value = 3;
+      g.gain.value = .07;
+      n.connect(f).connect(g).connect(ac.destination);
+      n.start();
+    } catch (e) { }
+  }
   const cut = (L, a, b) => {
     L.cut = true; const id = 'lc' + (++uid);
     // which side is "up": test a point well above the letter
@@ -812,24 +886,85 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
     const defs = svg.querySelector('defs'), cpB = el('clipPath', { id: id + 'b' }, defs), cpT = el('clipPath', { id: id + 't' }, defs);
     el('polygon', { points: half(a, b, !sideTop) }, cpB); el('polygon', { points: half(a, b, sideTop) }, cpT);
     L.g.setAttribute('clip-path', `url(#${id}b)`);
-    const piece = L.g.cloneNode(true); piece.setAttribute('clip-path', `url(#${id}t)`); const wrap = el('g', {}, fx); wrap.appendChild(piece);
-    // the falling top half: slides off along the cut, tumbles and fades
-    const cx = (L.box.x0 + L.box.x1) / 2, cy = (L.box.y0 + L.box.y1) / 2, dx = b[0] - a[0], dir = dx === 0 ? 1 : Math.sign(dx), spin = (Math.random() * 0.6 + 0.5) * dir;
-    let vx = dir * (18 + Math.random() * 16), vy = -26 - Math.random() * 14, x = 0, y = 0, r = 0; const t0 = performance.now(); let last = t0, FADE = 1.7;
-    const step = now => { const dt = Math.min(0.05, (now - last) / 1000); last = now; const age = (now - t0) / 1000; vy += 95 * dt; vx *= 1 - 0.6 * dt; x += vx * dt; y += vy * dt; r += spin * 26 * dt;
-      wrap.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${r.toFixed(1)} ${cx} ${cy})`); const k = Math.min(1, age / FADE); wrap.setAttribute('opacity', (1 - k * k * (3 - 2 * k)).toFixed(3));   // drifts down a little and fades out where it was cut
-      if (age < FADE) requestAnimationFrame(step); else { wrap.remove(); cpT.remove(); } };
-    requestAnimationFrame(step);
+    // Each falling half gets a separate surface. Sample the arc once and let
+    // the compositor interpolate it without repainting the filtered word.
+    const piece = L.g.cloneNode(true);
+    piece.setAttribute('clip-path', `url(#${id}t)`);
+    const layer = el('svg', { class: 'fragment', viewBox: svg.getAttribute('viewBox'), 'aria-hidden': 'true' }, svg.parentElement);
+    const copy = word.cloneNode(false);
+    copy.removeAttribute('id');
+    copy.append(piece);
+    layer.append(copy);
+    const cx = (L.box.x0 + L.box.x1) / 2, cy = (L.box.y0 + L.box.y1) / 2;
+    layer.style.transformOrigin = `${cx / 520 * 100}% ${cy / 110 * 100}%`;
+    const dir = Math.sign(b[0] - a[0]) || 1, spin = (Math.random() * .6 + .5) * dir;
+    const vx = dir * (18 + Math.random() * 16), vy = -26 - Math.random() * 14;
+    const arc = Array.from({ length: 13 }, (_, i) => {
+      const k = i / 12, t = k * 1.7;
+      const x = vx * (1 - Math.exp(-.6 * t)) / .6, y = vy * t + 47.5 * t * t;
+      return { transform: `translate(${x / 520 * 100}%, ${y / 110 * 100}%) rotate(${spin * 26 * t}deg)`, opacity: 1 - k*k*(3 - 2*k) };
+    });
+    const fall = layer.animate(arc, { duration: 1700, fill: 'forwards' });
+    fall.onfinish = () => { layer.remove(); cpT.remove(); };
     // a bright edge where the blade went through
     const glint = el('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: '#fff8e0', 'stroke-width': '2', opacity: '.9' }, fx); setTimeout(() => glint.remove(), 160);
     // mend: a few seconds later the letter fades back whole
-    setTimeout(() => { const ghost = L.g.cloneNode(true); ghost.removeAttribute('clip-path'); ghost.setAttribute('opacity', '0'); word.insertBefore(ghost, L.g.nextSibling); const m0 = performance.now();
-      const mend = now => { const k = Math.min(1, (now - m0) / 900); ghost.setAttribute('opacity', k.toFixed(3)); if (k < 1) requestAnimationFrame(mend); else { L.g.remove(); L.g = ghost; ghost.removeAttribute('opacity'); cpB.remove(); L.cut = false; } };
-      requestAnimationFrame(mend); }, 3000);
+    setTimeout(() => {
+      const ghost = L.g.cloneNode(true);
+      ghost.removeAttribute('clip-path');
+      word.insertBefore(ghost, L.g.nextSibling);
+      ghost.animate([{ opacity: 0 }, { opacity: 1 }], 900).onfinish = () => {
+        L.g.remove();
+        L.g = ghost;
+        cpB.remove();
+        L.cut = false;
+      };
+    }, 3000);
   };
   // the blade: only a quick stroke cuts; its trail fades behind the cursor
-  const pt = svg.createSVGPoint(), toSvg = e => { pt.x = e.clientX; pt.y = e.clientY; const q = pt.matrixTransform(svg.getScreenCTM().inverse()); return [q.x, q.y]; };
-  let prev = null, trail = []; const trailEl = el('polyline', { fill: 'none', stroke: '#fff6dc', 'stroke-width': '3', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: '0' }, fx);
+  // Keep hit testing in logo space. The controls can wrap or change height
+  // when graphics settings arrive or the updater changes state.
+  const hero = svg.closest('.hero'), blade = hero.querySelector('.blade');
+  const ink = blade.getContext('2d'), reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const trail = [], trailBottom = svg.viewBox.baseVal.height + 15;
+  let inverse, prev = null, pending = 0, drawn = false;
+  function resetStroke() {
+    cancelAnimationFrame(pending);
+    pending = 0;
+    prev = null;
+    trail.length = 0;
+    for (const L of letters) L.enter = null;
+    if (drawn) ink.clearRect(0, 0, blade.width, blade.height);
+    drawn = false;
+  }
+  const bounds = new ResizeObserver(() => {
+    resetStroke();
+    inverse = svg.getScreenCTM().inverse();
+    const { clientWidth, clientHeight } = hero;
+    if (blade.width !== clientWidth) blade.width = clientWidth;
+    if (blade.height !== clientHeight) blade.height = clientHeight;
+    ink.lineJoin = ink.lineCap = 'round';
+    ink.lineWidth = 2.4;
+    ink.strokeStyle = 'rgba(255,246,220,.75)';
+  });
+  bounds.observe(hero);
+  bounds.observe(svg.closest('.playbar'));
+  // The trail has its own surface, outside the logo's shadow filter. Draw at
+  // most once per displayed frame and stop as soon as the stroke disappears.
+  function drawStroke(now) {
+    pending = 0;
+    while (trail.length && now - trail[0].time >= 110) trail.shift();
+    if (drawn) ink.clearRect(0, 0, blade.width, blade.height);
+    drawn = false;
+    if (trail.length < 3) return;
+    const first = trail[0], last = trail[trail.length - 1];
+    if (Math.hypot(last.x - first.x, last.y - first.y) < 48) return;
+    ink.beginPath();
+    for (const pt of trail) ink.lineTo(pt.x, pt.y);
+    ink.stroke();
+    drawn = true;
+    pending = requestAnimationFrame(drawStroke);
+  }
   const inBox = (p, B) => p[0] >= B.x0 && p[0] <= B.x1 && p[1] >= B.y0 && p[1] <= B.y1;
   const segBox = (p, q, B) => { // first and last points of p->q inside box B (Liang-Barsky)
     let t0 = 0, t1 = 1; const dx = q[0] - p[0], dy = q[1] - p[1];
@@ -837,17 +972,41 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
     return [[p[0] + dx * t0, p[1] + dy * t0], [p[0] + dx * t1, p[1] + dy * t1]];
   };
   const onMove = e => {
-    const now = performance.now(), p = toSvg(e); trail.push([p[0], p[1], now]); trail = trail.filter(q => now - q[2] < 110);
-    if (prev) { const dt = (now - prev[2]) / 1000, v = Math.hypot(p[0] - prev[0], p[1] - prev[1]) / Math.max(dt, 0.001), fast = v > 700;
-      for (const L of letters) { if (L.cut) continue; const hit = fast && segBox(prev, p, L.box);
-        if (hit) { if (!L.enter) L.enter = hit[0]; if (!inBox(p, L.box)) { const a = L.enter, b = hit[1]; L.enter = null; if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 12) { cut(L, a, b); shing(); } } }
-        else if (!fast || !inBox(p, L.box)) L.enter = null; } }
+    if (!inverse || document.hidden || reduced.matches) return;
+    const now = performance.now(), x = e.clientX, y = e.clientY;
+    const p = [x * inverse.a + inverse.e, y * inverse.d + inverse.f];
+    // Don't paint a swipe through the server address and buttons.
+    if (p[1] <= trailBottom) {
+      trail.push({ x, y, time: now });
+      if (!pending) pending = requestAnimationFrame(drawStroke);
+    } else trail.length = 0;
+    if (prev && (prev[1] <= trailBottom || p[1] <= trailBottom)) {
+      const dt = Math.max((now - prev[2]) / 1000, .001);
+      const fast = Math.hypot(p[0] - prev[0], p[1] - prev[1]) / dt > 700;
+      for (const L of letters) {
+        if (L.cut) continue;
+        const hit = fast && segBox(prev, p, L.box);
+        if (!hit) {
+          if (!fast || !inBox(p, L.box)) L.enter = null;
+          continue;
+        }
+        if (!L.enter) L.enter = hit[0];
+        if (inBox(p, L.box)) continue;
+        const a = L.enter, b = hit[1];
+        L.enter = null;
+        if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 12) {
+          cut(L, a, b);
+          shing();
+        }
+      }
+    }
     prev = [p[0], p[1], now];
-    trailEl.setAttribute('points', trail.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ')); trailEl.setAttribute('opacity', trail.length > 2 && Math.hypot(trail[trail.length - 1][0] - trail[0][0], trail[trail.length - 1][1] - trail[0][1]) > 60 ? '.75' : '0');
   };
-  // the blade can start outside the logo: watch the whole hero, not just the letters
-  (svg.closest('.hero') || document).addEventListener('pointermove', onMove);
-  setInterval(() => { const now = performance.now(); trail = trail.filter(q => now - q[2] < 110); if (trail.length < 2) trailEl.setAttribute('opacity', '0'); }, 60);
+  // A fast swipe can start and end outside the word.
+  hero.addEventListener('pointermove', onMove, { passive: true });
+  hero.addEventListener('pointerleave', resetStroke);
+  document.addEventListener('visibilitychange', resetStroke);
+  reduced.addEventListener('change', resetStroke);
 })();
 </script>
 <script>
@@ -868,9 +1027,6 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
   fl.style.cssText = 'flex-direction:row;align-items:center;height:40px;cursor:pointer;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink)'; fl.appendChild(fc); fl.appendChild(document.createTextNode('Fullscreen'));
   fl.title = 'On: the game fills the screen and draws at the chosen resolution. Off: it opens in a window of that size. F11 switches in game.';
   row.appendChild(label); row.appendChild(rl); row.appendChild(fl); field.closest('.fields').after(row);
-  /* keep the logo clear of the fields however many rows there are */
-  var clear = function () { var lg = document.querySelector('.title .logo') || document.getElementById('logo'), fd = field.closest('.fields'); if (!lg || !fd) return; lg.style.transform = ''; var gap = fd.getBoundingClientRect().top - lg.getBoundingClientRect().bottom; if (gap < 18) lg.style.transform = 'translateY(' + Math.round(gap - 18) + 'px)'; };
-  clear(); addEventListener('resize', clear); setTimeout(clear, 300);
   var put = function () { if (launcher.setDisplay) launcher.setDisplay({ full: fc.checked, res: rs.value }); }; rs.onchange = put; fc.onchange = put;
   }).catch(function () {}); })();
 </script>

@@ -26,6 +26,7 @@ module.exports = function powerSystem({ S, W, ev, structOut, invCount, invTake, 
       p.prog = round(d.work / cut.work); p.logs ??= 0; p.planks ??= 0;
     } else if (s.type === 'horse_mill') {
       p.horse = d.horse?.name || null; p.sex = d.horse?.sex;
+      p.sp = d.horse ? d.horse.sp || 'horse' : null;
       p.feed = d.feed; p.water = d.water; p.stamina = Math.round(d.horse?.sta || 0);
     } else if (s.type === 'hand_crank') p.operator = W.chars.get(s.turner)?.name || null;
     return p;
@@ -65,21 +66,22 @@ module.exports = function powerSystem({ S, W, ev, structOut, invCount, invTake, 
     return packet;
   }
 
-  function hitch(c, s, d, aid) {
-    if (d.horse) return c.msg('There is already a horse at this capstan.', 'info');
-    let horse, best = 8;
+  function hitch(c, s, d, aid, sp = 'horse') {
+    if (sp !== 'horse' && sp !== 'cattle') return;
+    if (d.horse) return c.msg('There is already an animal at this capstan.', 'info');
+    let animal, best = 8;
     for (const a of W.chars.values()) {
-      if (a.sp !== 'horse' || a.owner !== c.name || !a.alive || (a.ag ?? 1) < 1 ||
+      if (a.sp !== sp || a.owner !== c.name || !a.alive || (a.ag ?? 1) < 1 ||
           a.state !== 'active' || a.wagon || a.rider || a.deck || a.swim || a.heldBy || (aid != null && aid !== a.id)) continue;
       const dist = Math.hypot(a.x - s.x, a.z - s.z);
-      if (dist < best) { best = dist; horse = a; }
+      if (dist < best) { best = dist; animal = a; }
     }
-    if (!horse) return c.msg('Bring your unmounted adult horse within 8 m and unhitch any wagon.', 'info');
-    // As at a stable, the animal has one home at a time. Preserve its actual
-    // health, training, equipment and name when moving it into the machine.
-    d.horse = { name: horse.petName || horse.name, petName: horse.petName, sex: horse.sex,
-      hp: horse.hp, sta: horse.sta, resting: !!horse.exh, pet: horse.pet, owner: horse.owner };
-    removeChar(horse);
+    if (!animal) return c.msg(sp === 'cattle' ? 'Bring your tame adult bull or cow within 8 m.' :
+      'Bring your unmounted adult horse within 8 m and unhitch any wagon.', 'info');
+    // Keep the original save key for capstans that already hold a horse.
+    d.horse = { sp, name: animal.petName || animal.name, petName: animal.petName, sex: animal.sex,
+      hp: animal.hp, sta: animal.sta, resting: !!animal.exh, pet: animal.pet, owner: animal.owner, pregnancy: animal.pregnancy };
+    removeChar(animal);
     c.msg(d.horse.name + ' hitched to the capstan.', 'good');
   }
 
@@ -91,8 +93,8 @@ module.exports = function powerSystem({ S, W, ev, structOut, invCount, invTake, 
       pos = spawnPoint(s.x, s.z, s.r + .85, s.r + 2.5);
       if (freeAt(pos.x, pos.z) !== null && Math.hypot(pos.x - s.x, pos.z - s.z) > s.r) break;
     }
-    const a = spawnAnimal('horse', pos.x, pos.z, h.owner, { sex: h.sex, ag: 1, name: h.petName });
-    a.hp = h.hp; a.sta = h.sta; a.exh = h.resting; a.pet = h.pet;
+    const a = spawnAnimal(h.sp || 'horse', pos.x, pos.z, h.owner, { sex: h.sex, ag: 1, name: h.petName });
+    a.hp = h.hp; a.sta = h.sta; a.exh = h.resting; a.pet = h.pet; a.pregnancy = h.pregnancy;
     a.ai.follow = follow;
     delete s.drive.horse;
   }
@@ -124,11 +126,11 @@ module.exports = function powerSystem({ S, W, ev, structOut, invCount, invTake, 
       if (typeof m.enabled !== 'boolean' || !valid(m.reserve) || !valid(m.target)) return;
       d.enabled = m.enabled; d.target = m.target; d.reserve = m.reserve;
     } else if (s.type === 'horse_mill') {
-      if (m.op === 'hitch') hitch(c, s, d, m.aid);
+      if (m.op === 'hitch') hitch(c, s, d, m.aid, m.sp);
       else if (m.op === 'release') release(s, true);
       else if (m.op === 'feed') {
         if (d.feed >= 12) return c.msg('The feed box is full.', 'info');
-        if (!invCount(c, 'wheat')) return c.msg('Bring wheat for the horse.', 'info');
+        if (!invCount(c, 'wheat')) return c.msg('Bring wheat for the trough.', 'info');
         invTake(c, 'wheat', 1); d.feed++;
       } else if (m.op === 'water') {
         if (d.water >= 6) return c.msg('The trough is full.', 'info');
@@ -205,23 +207,24 @@ module.exports = function powerSystem({ S, W, ev, structOut, invCount, invTake, 
     b.planks += cut.out; b.room -= cut.out;
   }
 
-  // Renewables are always available. The horse and the hand crank only
+  // Renewables are always available. Draft animals and the hand crank only
   // expend effort when a connected saw can actually use their extra power.
   function animalPower(d, v, need, dt) {
     const h = d.horse;
     v.working = false;
-    if (!h) { v.status = 'Hitch an adult horse'; return; }
+    if (!h) { v.status = 'Hitch an ox or horse'; return; }
     if (h.resting && h.sta >= 50) h.resting = false;
     if (h.resting || h.sta <= 0 || !d.feed || !d.water || !need) {
       if (h.sta <= 0) h.resting = true;
-      h.sta = Math.min(100, h.sta + dt * 2);
+      h.sta = Math.min(S.STA.max, h.sta + dt * 2);
       v.status = !d.feed ? 'Needs wheat' : !d.water ? 'Needs water' : h.resting ? 'Resting' : 'Standing by';
       return;
     }
-    v.rate = Math.min(.8, need);
+    const ox = h.sp === 'cattle', capacity = ox ? 1.2 : .8;
+    v.rate = Math.min(capacity, need);
     v.working = true; v.status = 'Turning the capstan';
-    const effort = dt * v.rate / .8;
-    h.sta = Math.max(0, h.sta - effort);
+    const effort = dt * v.rate / capacity;
+    h.sta = Math.max(0, h.sta - effort * (ox ? .5 : 1));
     if (!h.sta) h.resting = true;
     d.fed += effort; d.drank += effort;
     if (d.fed >= 60) { d.fed -= 60; d.feed--; }

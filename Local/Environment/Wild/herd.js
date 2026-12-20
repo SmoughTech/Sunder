@@ -75,19 +75,25 @@ const WildHerd=(()=>{
   }
   function template(b,col,k){
     const D=b.D,elk=b.sp==='elk',goat=b.sp==='goat',boar=b.sp==='boar',deer=b.sp==='deer',young=b.ag<.75;
-    const W=D.bw,H=D.bh,L=D.len,R=D.headR*(boar?1.145:goat?1.153:1.31),F=D.headL,N=D.neckL;
+    const cattle=b.sp==='cattle',bull=cattle&&b.sex==='m'&&b.ag>=1,calf=cattle&&b.ag<1;
+    const W=D.bw,H=D.bh,L=D.len,R=D.headR*(cattle?bull?1.17:1.05:boar?1.145:goat?1.153:1.31),F=D.headL,N=D.neckL;
     const r=GX.rng(84213+col%127),C=x=>new T.Color(x);
-    const base=C(col).lerp(C(elk?0xb08052:boar?0x664538:goat?0xe9e2c8:0xbd753a),elk?.61:.34);
+    const base=cattle?C(col).lerp(C(0xcc844a),calf?.38:bull?0:.13):C(col).lerp(C(elk?0xb08052:boar?0x664538:goat?0xe9e2c8:0xbd753a),elk?.61:.34);
     const bright=base.clone().multiplyScalar(1.37),mid=base.clone().multiplyScalar(.72),dark=base.clone().multiplyScalar(.42);
-    const mane=elk?C(0x4c3528):boar?C(0x423027):mid;
-    const cream=C(boar?0x9f704d:elk?0xe5c797:goat?0xfff6df:0xffe8ba);
+    const mane=cattle?base.clone().multiplyScalar(bull?.45:.68):elk?C(0x4c3528):boar?C(0x423027):mid;
+    const cream=C(cattle?0xe9cc9b:boar?0x9f704d:elk?0xe5c797:goat?0xfff6df:0xffe8ba);
     const coal=C(0x211a1b),umber=C(0x664832),ivory=C(0xffeac2);
     const fleece=new T.MeshStandardMaterial({map:texture??=pelage(),roughness:.93,vertexColors:true,side:T.DoubleSide});
     const bone=new T.MeshStandardMaterial({roughness:.74,vertexColors:true,side:T.DoubleSide});
     const wet=new T.MeshStandardMaterial({roughness:.22,vertexColors:true,side:T.DoubleSide});
     const body=batch(),neck=batch(),head=batch(),rack=batch(),tail=batch(),fur=batch(),ruff=batch();
     // Shoulder blade, high withers, ribs, belly and sacrum.
-    const rows=boar?[
+    const rows=cattle?[
+      [-.51,.01,-.04,-.03],[-.49,.51,-.56,.51],[-.437,.86,-.78,.86],[-.35,1,-.84,1],[-.28,.98,-.77,.96],
+      [-.18,.94,-.85,.91],[-.09,.97,-.95,.89],[.04,1.04,-1.01,.94],[.15,1.03,-1.06,bull?1.1:1],
+      [.243,1.06,-1.09,bull?1.25:1.1],[.331,1.04,-1.03,bull?1.24:1.08],[.42,.91,-.91,.96],
+      [.5,.66,-.71,.67],[.551,.26,-.36,.39],[.563,0,0,0]
+    ]:boar?[
       [-.521,.014,-.03,-.02],[-.486,.49,-.58,.49],[-.412,.77,-.75,.66],[-.31,.9,-.77,.83],[-.1,.94,-.89,.95],
       [.065,1.01,-1.01,1.09],[.196,1.045,-1,1.18],[.308,1.01,-.96,1.16],[.416,.88,-.8,.9],[.49,.62,-.53,.6],[.552,.01,.13,.14]
     ]:[
@@ -98,6 +104,12 @@ const WildHerd=(()=>{
     function coat(y,t,x,z){
       const u=z/L;
       const c=base.clone().lerp(bright,.56*(1-abs(y)));
+      if(cattle){
+        c.lerp(mane,clamp01(4.8*(u-.11)));
+        c.lerp(cream,clamp01((-y-.66)*3)*.59);
+        // The pale dorsal stripe tapers to a point above the shoulder.
+        return c.lerp(cream,clamp01((y-.972)*36)*clamp01((.28-u)*3)*.48)
+      }
       if(y<-.52)c.lerp(cream,clamp01((-y-.52)*2.35)*(goat?.6:boar?.26:.87));
       if(y>.78)c.lerp(dark,clamp01((y-.78)*3.2));
       if(elk||deer)c.lerp(cream,clamp01((-u-.384)*13)*clamp01((.78-y)*2.4));
@@ -118,7 +130,8 @@ const WildHerd=(()=>{
       const span=(crest?.206*clamp01(1.67+z*3.12):goat?.208:.117)*(.43+r()*.81),w=H*(crest?.063:.03);
       const c=crest?mane.clone():coat(v,0,u,z*L);
       const tip=c.clone().multiplyScalar(.8+.98*r());
-      fur.tuft(x*.988,y*.99,z*L,-v*w,u*w,.26*u*span*W,span*H*(crest?1.35:.5*v-.29),-span*L*.38,c.multiplyScalar(.79),tip);
+      const lift=crest?1.35:bull&&v>.89&&z>.13?.85:.5*v-.29;
+      fur.tuft(x*.988,y*.99,z*L,-v*w,u*w,.26*u*span*W,span*H*lift,-span*L*.38,c.multiplyScalar(.79),tip);
     }
     if(young&&(elk||deer)){
       for(const [z,y] of flecks){
@@ -131,22 +144,35 @@ const WildHerd=(()=>{
     // The neck's local +z is its long axis. Its base runs well into the
     // brisket, so a deep browsing pose never exposes a gap at the withers.
     const A=(boar?.97:goat?1.52:elk?1.52:1.31)*D.neckR;
-    const throat=boar?[
+    const throat=cattle?[
+      [-.48,.03,-.38,-.35],[-.32,.76,-1.26,.67],[-.12,1.08,-1.65,.92],[.18,1.02,-1.71,1.05],
+      [.42,.86,-1.49,.97],[.73,.67,-1.09,.74],[.97,.57,-.82,.55],[1.17,.02,-.12,-.1]
+    ]:boar?[
       [-1.72,.52,-.87,.69],[-1.19,.95,-1.28,.97],[-.61,1.12,-1.66,1.09],[.02,1.12,-1.7,1.07],[.77,.96,-1.5,.93],[1.27,.873,-1.23,.82],[1.69,.61,-1.07,.41],[1.94,.01,-.6,-.58]
     ]:[[-.28,.05,-.29,-.27],[-.235,.85,-1.27,.51],[-.11,1.14,-1.58,.81],[.14,1.12,-1.53,1.11],[.35,1,-1.26,1.08],[.63,.79,-.95,.95],[.87,.65,-.78,.83],[1.02,.6,-.65,.68],[1.11,.01,.04,.05]];
     neck.skin(throat.map(([z,w,u,v])=>[N*z,A*w,A*u,A*v]),16,
-      (y,t)=>base.clone().lerp(mane,elk||boar?.84:.18).lerp(cream,(deer||goat)?clamp01((-y-.35)*1.8)*t:0).multiplyScalar(1.04-.28*y*y));
+      (y,t)=>base.clone().lerp(mane,elk||boar||cattle?.84:.18).lerp(cream,(deer||goat)?clamp01((-y-.35)*1.8)*t:0).multiplyScalar(1.04-.28*y*y));
+    if(cattle&&!calf){
+      // Fold of loose hide below the throat.
+      neck.skin([[.01,.02,-.73,-.65],[.29,.32,-1.72,-.61],[.43,.23,bull?-1.87:-1.68,-.73],
+        [.55,.19,bull?-1.74:-1.53,-.72],[.71,.18,-1.29,-.65],[.89,.15,-1.04,-.49],[1.01,0,-.56,-.56]]
+        .map(([z,w,u,v])=>[N*z,A*w,A*u,A*v]),10,mane);
+    }
     for(let i=0;i<(elk||goat?486:235);i++){
       const t=boar?r()*1.88-.69:r()*.87-.1,a=tau*r(),y=sin(a),x=cos(a),m=(.15+r()*.41)*A;
       const j=throat.findIndex(q=>q[0]>t),l=throat[j-1],h=throat[j],s=(t-l[0])/(h[0]-l[0]);
       const w=mix(l[1],h[1],s)*A,py=mix(mix(l[2],h[2],s),mix(l[3],h[3],s),.5+.5*y)*A;
-      const c=elk||boar?mane:base.clone().lerp(cream,clamp01((-y-.35)*1.8)*clamp01(t));
+      const c=elk||boar||cattle?mane:base.clone().lerp(cream,clamp01((-y-.35)*1.8)*clamp01(t));
       ruff.tuft(w*x*.968,py*.968,N*t,.048*A*y,-.048*A*x,m*.5*x,m*(y-.19)*.59,-m,c,c.clone().multiplyScalar(.88+r()*.33))
     }
     // Eye socket, cheekbone, nasal bridge and the rounded lip are a single
     // contoured head. A darker cap and bleached cheeks retain the silhouette
     // from the usual high camera angle.
-    const face=boar?[
+    const face=cattle?[
+      [-.2,0,0,0],[-.12,.79,-.73,.91],[.04,1.03,-.95,1.08],[.19,1.07,-1.04,1.07],[.29,1,-1,.95],
+      [.438,.87,-.92,.73],[.58,.71,-.78,.65],[.72,.66,-.71,.55],[.826,.71,-.63,.52],
+      [.92,.72,-.53,.42],[.986,.51,-.43,.31],[1,0,-.03,-.03]
+    ]:boar?[
       [-.12,.02,0,.01],[-.04,.76,-.81,.8],[.11,.96,-.95,1.16],[.26,.97,-.94,1.07],[.43,.84,-.92,.72],
       [.6,.67,-.83,.42],[.74,.56,-.72,.27],[.87,.44,-.52,.18],[.98,.43,-.44,.27],[1,.02,-.17,-.14]
     ]:[
@@ -156,6 +182,10 @@ const WildHerd=(()=>{
     ];
     head.skin(face.map(([z,w,bot,top])=>[z*F,w*R,bot*R,top*R*(goat?1.14:1)]),16,(v,t,u,z)=>{
       const c=base.clone().lerp(mane,elk||boar?.67:.19);
+      if(cattle){
+        const blaze=clamp01((v-.88)*10)*clamp01((z/F-.01)*7)*clamp01((.74-z/F)*4);
+        return c.lerp(mane,.62).lerp(cream,blaze*(bull?.55:.93)).lerp(cream,clamp01((z/F-.69)*6));
+      }
       if(v>.05)c.lerp(dark,v*.39);
       if(goat)c.lerp(cream,.44);
       if(!boar&&v<-.44)c.lerp(cream,min(1,(-v-.44)*1.86));
@@ -163,19 +193,24 @@ const WildHerd=(()=>{
       return c
     });
     const nose=boar?C(0x865342):goat?C(0x51403d):coal;
-    head.bulb(0,(boar?-.081:.084)*R,F*.97,R*(boar?.47:.513),R*(boar?.399:.305),R*(boar?.251:.344),nose,12,7);
-    head.bulb(0,-R*(boar?.589:.493),F*(boar?.671:.773),R*.48,R*.18,F*(boar?.231:.201),boar?mid:cream,11,5);
+    head.bulb(0,(boar?-.081:.084)*R,F*.97,R*(cattle?.74:boar?.47:.513),R*(cattle?.411:boar?.399:.305),R*(boar?.251:.344),nose,12,7);
+    head.bulb(0,-R*(cattle?.524:boar?.589:.493),F*(boar?.671:.773),R*(cattle?.607:.48),R*.18,F*(boar?.231:.201),boar?mid:cream,11,5);
+    if(cattle)for(let i=0;i<64;i++){
+      const x=r()-.5;
+      head.tuft(R*x,R*(1.055-.45*x*x),F*r()*.15,.11*R,0,x*.29*R,R*(.056+.18*r()),-F*r()*.13,mane,bright);
+    }
     const ears=[],eyes=[];
     for(const s of [-1,1]){
-      head.bulb(s*R*(boar?.244:.275),R*(boar?-.02:.105),F*.97+R*(boar?.199:.273),R*(boar?.111:.107),R*(boar?.172:.08),R*.053,C(0x090606),7,5);
+      head.bulb(s*R*(cattle?.398:boar?.244:.275),R*(boar?-.02:.105),F*.97+R*(boar?.199:.273),R*(cattle?.172:boar?.111:.107),R*(cattle?.143:boar?.172:.08),R*.053,C(0x090606),7,5);
       const stripe=(path,color,n=6)=>head.tine(path.map(([x,y,z,k])=>[x*s*R,y*R,z*F,k*R]),n,color);
-      stripe(boar?[[.672,-.39,.58,.018],[.56,-.416,.74,.042],[.416,-.423,.826,.009]]:
+      stripe(cattle?[[.61,-.32,.723,.013],[.647,-.35,.836,.04],[.62,-.32,.93,.047],[.19,-.28,.997,.024]]:
+        boar?[[.672,-.39,.58,.018],[.56,-.416,.74,.042],[.416,-.423,.826,.009]]:
         [[.55,-.29,.689,.009],[.568,-.315,.811,.033],[.501,-.3,.913,.035],[.186,-.268,.994,.009]],coal);
-      const outer=boar?.759:.899,height=boar?.254:.307,z=boar?.404:.309,socket=goat?.185:boar?.119:.183;
+      const outer=cattle?.937:boar?.759:.899,height=boar?.254:.307,z=boar?.404:.309,socket=goat?.185:boar?.119:.183;
       head.bulb(s*outer*R,height*R,z*F,.081*R,socket*1.19*R,socket*1.53*R,boar?dark:cream);
       head.bulb(s*(outer+.035)*R,height*R,z*F,.066*R,socket*.69*R,socket*1.34*R,dark);
       if(!boar){
-        stripe([[.9,.43,.152,.015],[1,.49,.229,.085],[.978,.49,.32,.06],[.84,.41,.422,.01]],goat?mid:cream);
+        stripe([[.9,.43,.152,.015],[1,.49,.229,.085],[.978,.49,.32,.06],[.84,.41,.422,.01]],cattle?bright:goat?mid:cream);
         stripe([[.97,.16,.337,.048],[.832,.05,.433,.042],[.767,-.03,.47,.004]],dark);
       }else{
         stripe([[.969,.506,.25,.023],[.847,.469,.398,.089],[.73,.403,.493,.013]],mid);
@@ -202,8 +237,16 @@ const WildHerd=(()=>{
       whorl(boar?mane:cream,.089*el,.823,ew*.319);
       whorl(boar?C(0x905f4a):C(0xb87d60),.162*el,.668,ew*.596);
       const ear=e.mesh(fleece,'Listening ear');
-      ear.position.set(s*.692*R,.674*R,.081*F);ear.scale.z=.46;
+      ear.position.set(s*(cattle?.829:.692)*R,(cattle?.16:.674)*R,.081*F);ear.scale.z=.46;
       ears.push(ear);
+      if(cattle&&!calf){
+        // Swept horns share the head batch. Both sexes have black tips.
+        const scale=bull?1:.61;
+        const sweep=[[0,0,0,.083],[.084,.05,-.025,.088],[.202,.081,-.043,.068],[.328,.114,-.057,.057],
+          [.416,.175,-.078,.042],[.451,.251,-.092,.03],[.442,.337,-.102,.019],[.388,.437,-.111,0]];
+        head.tine(sweep.map(([x,y,z,w])=>[s*(.635*R+scale*x),.594*R+scale*y,.069*F+scale*z,w*scale]),10,
+          t=>umber.clone().lerp(ivory,clamp01(4*t)).lerp(coal,clamp01((t-.59)*4.4)));
+      }
       if(goat&&!young){
         const beats=17;
         const hook=[];
@@ -248,7 +291,10 @@ const WildHerd=(()=>{
       }
     }
     const Tlen=D.tailL;
-    if(boar){
+    if(cattle){
+      tail.tine([[0,0,.031,.065],[0,-.12*Tlen,-.066,.047],[0,-.34*Tlen,-.086,.029],[0,-.69*Tlen,-.076,.022],
+        [0,-.77*Tlen,-.074,.044],[0,-.9*Tlen,-.1,.065],[0,-1.07*Tlen,-.123,0]],9,t=>t<.58?mid:dark);
+    }else if(boar){
       tail.tine([[0,0,0,.02],[.012,-.025,-.078,.012],[.037,-.084,-.085,.012],[.022,-.154,-.101,.01],[.016,-.204,-.115,.021],[.022,-.247,-.126,0]],7,dark)
     }else{
       tail.tine([[0,0,.017,.021],[0,-Tlen*.34,-.017,.047],[0,-Tlen*.68,-.029,.039],[0,-Tlen*1.09,-.032,.001]],9,(t,i,j)=>j===1||j===2||j===3?cream:goat?bright:mid)
@@ -275,7 +321,7 @@ const WildHerd=(()=>{
     root.name='Wild herd · '+b.sp;root.add(shell,trunk,poll);
     const eyes=poll.children.filter(m=>m.name==='Amber eye'),ears=poll.children.filter(m=>m.name==='Listening ear');
     const hairs=shell.children[0],brush=shell.children[1],ruff=trunk.children[0],boar=b.sp==='boar',goat=b.sp==='goat';
-    const base=goat?2.31:boar?.19:.47,seed=b.seed%151;
+    const cattle=b.sp==='cattle',base=cattle?.107:goat?2.31:boar?.19:.47,seed=b.seed%151;
     const dir=new V(),zAxis=new V(0,0,1),twist=new T.Quaternion(),up=new V(0,1,0);
     let flick=0,pace=0,tailAngle=0,finished=false;
     function update(f,dt){
@@ -295,7 +341,7 @@ const WildHerd=(()=>{
       dir.subVectors(f.nose,f.skull).normalize();
       poll.quaternion.setFromUnitVectors(zAxis,dir);
       const near=f.near!==false;
-      const splay=boar?.68:goat?.824:.74;
+      const splay=cattle?1.44:boar?.68:goat?.824:.74;
       const scan=k*(1-run)*(.084*sin(t*1.42)+.029*sin(t*4.12))*(1-.74*f.graze);
       poll.quaternion.multiply(twist.setFromAxisAngle(up,scan));
       hairs.visible=ruff.visible=near;

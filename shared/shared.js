@@ -568,6 +568,8 @@
     plucked_chicken: { name: 'Plucked Chicken', stack: 5, kind: 'food', food: 5, cook: 'roast_chicken', cookT: 22 }, roast_chicken: { name: 'Roast Chicken', stack: 5, kind: 'food', food: 35, buff: { hp: 0.6, t: 180 } },
     venison: { name: 'Raw Venison', stack: 10, kind: 'food', food: 5, cook: 'venison_steak', cookT: 18 }, venison_steak: { name: 'Venison Steak', stack: 10, kind: 'food', food: 25, buff: { hp: 0.5, t: 180 } },
     lion_meat: { name: 'Raw Lion Meat', stack: 10, kind: 'food', food: 4, cook: 'lion_steak', cookT: 18 }, lion_steak: { name: 'Lion Steak', stack: 10, kind: 'food', food: 22, buff: { hp: 0.4, sta: 0.1, t: 180 } },
+    carcass_cattle: { name: 'Cattle Carcass', stack: 1, kind: 'res', heavy: true }, cattle_hide: { name: 'Cattle Hide', stack: 10, kind: 'res' },
+    beef: { name: 'Raw Beef', stack: 10, kind: 'food', food: 4, cook: 'beef_steak', cookT: 18 }, beef_steak: { name: 'Beef Steak', stack: 10, kind: 'food', food: 24, buff: { hp: 0.4, t: 180 } },
     horse_meat: { name: 'Raw Horse Meat', stack: 10, kind: 'food', food: 4, cook: 'horse_steak', cookT: 18 }, horse_steak: { name: 'Horse Steak', stack: 10, kind: 'food', food: 22, buff: { hp: 0.4, t: 180 } },
     rabbit_pelt: { name: 'Rabbit Pelt', stack: 10, kind: 'res' }, feather: { name: 'Feather', stack: 30, kind: 'res' }, deer_hide: { name: 'Deer Hide', stack: 10, kind: 'res' },
     lion_pelt: { name: 'Lion Pelt', stack: 5, kind: 'res' }, horse_hide: { name: 'Horse Hide', stack: 10, kind: 'res' },
@@ -805,7 +807,7 @@
     sawmill: { name: 'Sawmill', needs: { log: 4, plank: 6, iron_bar: 2 }, r: 0.8, h: 1.3, desc: 'Connect power and press F to saw logs from pallets into four matching planks each. Use the crafting menu here to cut sticks by hand.' },
     windmill: { name: 'Windmill', needs: { log: 6, plank: 18, fiber: 16, iron_bar: 3 }, r: 1.6, h: 7.5, desc: 'Wind turns the sails. Place within 4.5 m of your sawmill or connect a drive to carry power farther.' },
     waterwheel: { name: 'Waterwheel', needs: { log: 4, plank: 14, iron_bar: 3 }, r: 1, h: 3.2, desc: 'Place on a riverbank with the paddles in the current. Supplies steady power to machinery within 4.5 m.' },
-    horse_mill: { name: 'Horse Mill', needs: { log: 4, plank: 8, fiber: 6, iron_bar: 2 }, r: 2.6, h: 2.4, desc: 'Hitch an adult horse to turn the capstan. Keep wheat and water in the trough and allow time for rest.' },
+    horse_mill: { name: 'Draft Mill', needs: { log: 4, plank: 8, fiber: 6, iron_bar: 2 }, r: 2.6, h: 2.4, desc: 'Hitch an adult bull, cow or horse to turn the capstan. Oxen pull harder and work longer. Supply wheat and water.' },
     hand_crank: { name: 'Hand Crank', needs: { plank: 2, branch: 3, fiber: 2 }, r: .5, h: 1.2, desc: 'Press F to power nearby machinery by hand. Turning the crank costs stamina.' },
     drive_shaft: { name: 'Drive Shaft', needs: { plank: 3, iron_bar: 1 }, r: .5, h: 1, desc: 'Carry power between machines up to 7.5 m away on either side.' },
     gearbox: { name: 'Gearbox', needs: { plank: 3, iron_bar: 2 }, r: .6, h: 1.15, desc: 'Join several machines within 5.5 m to share power between sawmills.' },
@@ -852,6 +854,7 @@
     rabbit_hutch: { name: 'Rabbit Hutch', needs: { plank: 8, branch: 6, fiber: 4 }, r: 1.6, h: 1.3, piece: 'pen', desc: 'A hutch on legs with a small run. A buck and a doe with carrots, wheat or berries in the feed box will raise litters of kits.' },
     kennel: { name: 'Wolf Kennel', needs: { log: 2, plank: 12, branch: 6 }, r: 2.4, h: 1.4, piece: 'pen', desc: 'A plank-fenced yard with a den box for tamed wolves. Keep raw meat in its feed box; a male and a female will raise pups.' },
     deer_paddock: { name: 'Deer Paddock', needs: { log: 6, branch: 16, fiber: 8 }, r: 3.2, h: 2.3, piece: 'pen', desc: 'A tall rail fence round a grazing yard, with a hay rack under a lean-to. A buck and a doe with berries, carrots or wheat in the rack will raise fawns.' },
+    cattle_pen: { name: 'Cattle Pen', needs: { log: 10, plank: 20, branch: 12, fiber: 8 }, r: 4.2, h: 3.2, piece: 'pen', desc: 'Keep a bull and a cow together with wheat or carrots in the trough to raise calves. Adults can work as oxen at the Draft Mill.' },
     stable: { name: 'Stable', needs: { log: 8, plank: 20, branch: 10, fiber: 8 }, r: 3.6, h: 3.2, piece: 'pen', desc: 'A timber stable with stalls, a feed trough and a fenced paddock. A stallion and a mare with carrots, onions or wheat in the trough will raise foals.' },
     lion_den: { name: 'Lion Den', needs: { stone: 30, log: 4, plank: 8 }, r: 3.0, h: 2.0, piece: 'pen', desc: 'A dry-stone enclosure with a rock shelter for tamed mountain lions. Keep raw meat in its feed box; a lion and a lioness will raise cubs.' },
     waystone: { name: 'Waystone', needs: {}, r: 1.1, h: 3.2, hidden: true, desc: 'An old runic gate, broken but not dead. Wake it and you can travel between the waystones you know.' },
@@ -894,7 +897,7 @@
     fireplace: { name: 'Fireplace', slots: 3, verb: 'Cook' },
     brick_kiln: { name: 'Brick Kiln', slots: 4, batch: 6, verb: 'Fire', make: { raw_brick: ['brick', 30], raw_tile: ['roof_tile', 30], clay: ['brick', 45] } },
     furnace: { name: 'Furnace', slots: 3, batch: 4, verb: 'Smelt', make: Object.assign({ sand: ['jar', 25] }, Object.fromEntries(Object.values(ORES).filter(o => o.bar).map(o => [o.item, [o.bar, o.t]]))) },
-    smoke_rack: { name: 'Smoke Rack', slots: 4, batch: 4, verb: 'Smoke', needFire: 2.6, make: { venison: ['smoked_venison', 90], game_meat: ['jerky', 90], shark_meat: ['jerky', 90], whale_meat: ['jerky', 90], lion_meat: ['jerky', 90], horse_meat: ['jerky', 90], mushroom: ['dried_mushroom', 60], ...Object.fromEntries(Object.keys(FISH).map(k => ['fish_' + k, ['smoked_fish', 75]])) } }
+    smoke_rack: { name: 'Smoke Rack', slots: 4, batch: 4, verb: 'Smoke', needFire: 2.6, make: { venison: ['smoked_venison', 90], game_meat: ['jerky', 90], shark_meat: ['jerky', 90], whale_meat: ['jerky', 90], lion_meat: ['jerky', 90], beef: ['jerky', 90], horse_meat: ['jerky', 90], mushroom: ['dried_mushroom', 60], ...Object.fromEntries(Object.keys(FISH).map(k => ['fish_' + k, ['smoked_fish', 75]])) } }
   };
   const isCookingFire = type => type === 'campfire' || type === 'fireplace';
   /* One-pot meals use a cauldron over a cooking fire and water from a bucket. */
@@ -1302,7 +1305,8 @@
     gull: { name: 'Seagull', hp: 6, r: 0.26, h: 0.55, walk: 0.9, run: 4.2, flee: 0, fly: 5, gull: true, carcass: 'carcass_gull', butcher: [['game_meat', 1], ['feather', 3]], wild: 0 },
     rabbit: { name: 'Rabbit', hp: 8, r: 0.18, h: 0.35, walk: 1.1, run: 6.5, flee: 9, tame: { food: ['carrot'], n: 2 }, carcass: 'carcass_rabbit', butcher: [['skinned_rabbit', 1], ['rabbit_pelt', 1]], wild: 150, herd: 1 },
     deer: { name: 'Deer', hp: 55, r: 0.42, h: 1.45, walk: 1.4, run: 7.8, flee: 14, tame: { food: ['berries', 'carrot'], n: 4 }, carcass: 'carcass_deer', butcher: [['venison', 4], ['deer_hide', 2]], wild: 110, herd: 3 },
-    lion: { name: 'Mountain Lion', hp: 90, r: 0.42, h: 1.0, walk: 1.6, run: 7.2, flee: 0, predator: true, dmg: [7, 12], tame: { food: ['venison', 'skinned_rabbit', 'plucked_chicken', 'horse_meat', 'lion_meat'], n: 2 }, carcass: 'carcass_lion', butcher: [['lion_meat', 2], ['lion_pelt', 1]], wild: 30, herd: 1 },
+    lion: { name: 'Mountain Lion', hp: 90, r: 0.42, h: 1.0, walk: 1.6, run: 7.2, flee: 0, predator: true, dmg: [7, 12], tame: { food: ['venison', 'skinned_rabbit', 'plucked_chicken', 'beef', 'horse_meat', 'lion_meat'], n: 2 }, carcass: 'carcass_lion', butcher: [['lion_meat', 2], ['lion_pelt', 1]], wild: 30, herd: 1 },
+    cattle: { name: 'Cattle', hp: 190, r: 0.58, h: 1.7, walk: 1.25, run: 5, flee: 8, sneakFlee: 1.15, tame: { food: ['wheat', 'carrot'], n: 3 }, carcass: 'carcass_cattle', butcher: [['beef', 6], ['cattle_hide', 2]], wild: 60, herd: 3, biomes: ['meadow', 'plains'] },
     horse: { name: 'Horse', hp: 140, r: 0.5, h: 1.75, walk: 1.5, run: 7.5, flee: 10, ride: true, tame: { food: ['carrot', 'onion'], n: 3 }, carcass: 'carcass_horse', butcher: [['horse_meat', 5], ['horse_hide', 2]], wild: 50, herd: 3 }
   };
   /* wild beasts by biome: where they live (biomes), how far from town they start (minTier), and how they treat you */
@@ -1311,7 +1315,7 @@
     goat: { name: 'Mountain Goat', hp: 45, r: 0.3, h: 0.9, walk: 1.2, run: 6.8, flee: 11, carcass: 'carcass_goat', butcher: [['game_meat', 2], ['deer_hide', 1]], wild: 60, herd: 3, biomes: ['snow', 'taiga', 'badlands'] },
     elk: { name: 'Elk', hp: 120, r: 0.55, h: 2.0, walk: 1.5, run: 7.6, flee: 15, carcass: 'carcass_elk', butcher: [['game_meat', 5], ['deer_hide', 3]], wild: 45, herd: 3, biomes: ['taiga', 'snow', 'forest'] },
     boar: { name: 'Wild Boar', hp: 80, r: 0.38, h: 0.85, walk: 1.3, run: 6.6, flee: 0, predator: true, aggroR: 2.5, dmg: [8, 14], carcass: 'carcass_boar', butcher: [['game_meat', 3], ['deer_hide', 1]], wild: 60, herd: 2, biomes: ['forest', 'swamp', 'plains', 'meadow'] },
-    wolf: { name: 'Grey Wolf', tame: { food: ['game_meat', 'venison', 'lion_meat'], n: 3 }, hp: 70, r: 0.35, h: 0.85, walk: 1.6, run: 7.8, flee: 0, predator: true, aggroR: 8, dmg: [7, 11], carcass: 'carcass_wolf', butcher: [['game_meat', 2], ['wolf_pelt', 1]], wild: 50, herd: 3, biomes: ['forest', 'taiga', 'plains'], minTier: 2 },
+    wolf: { name: 'Grey Wolf', tame: { food: ['beef', 'game_meat', 'venison', 'lion_meat'], n: 3 }, hp: 70, r: 0.35, h: 0.85, walk: 1.6, run: 7.8, flee: 0, predator: true, aggroR: 8, dmg: [7, 11], carcass: 'carcass_wolf', butcher: [['game_meat', 2], ['wolf_pelt', 1]], wild: 50, herd: 3, biomes: ['forest', 'taiga', 'plains'], minTier: 2 },
     snow_wolf: { name: 'Rime Wolf', hp: 110, r: 0.4, h: 0.95, walk: 1.7, run: 8.2, flee: 0, predator: true, aggroR: 10, dmg: [11, 16], carcass: 'carcass_snow_wolf', butcher: [['game_meat', 2], ['wolf_pelt', 2]], wild: 30, herd: 3, biomes: ['snow'], minTier: 3 },
     bear: { name: 'Brown Bear', hp: 260, r: 0.62, h: 1.4, walk: 1.4, run: 6.8, flee: 0, predator: true, aggroR: 7, dmg: [16, 26], carcass: 'carcass_bear', butcher: [['game_meat', 6], ['bear_pelt', 1]], wild: 25, herd: 1, biomes: ['forest', 'taiga'], minTier: 2 },
     lurker: { name: 'Bog Lurker', hp: 160, r: 0.5, h: 0.6, walk: 1.0, run: 6.0, flee: 0, predator: true, aggroR: 6, dmg: [14, 22], carcass: 'carcass_lurker', butcher: [['game_meat', 3], ['lurker_hide', 1]], wild: 30, herd: 1, biomes: ['swamp'], minTier: 2 },
@@ -2160,11 +2164,12 @@
   /* animal pens and breeding. Every tamable animal is male or female and starts life young (age 0 to 1, grown at 1).
      A pen keeps its animals as records, feeds them from its feed box, and breeds them: hens lay eggs (fertile only with a rooster),
      mammals need a grown male and female. Times are in game days (W.dayLen seconds). */
-  const PEN_MEAT = ['game_meat', 'venison', 'lion_meat', 'horse_meat', 'skinned_rabbit', 'plucked_chicken'];
+  const PEN_MEAT = ['beef', 'game_meat', 'venison', 'lion_meat', 'horse_meat', 'skinned_rabbit', 'plucked_chicken'];
   const BREED = {
     chicken: { pen: 'chicken_coop', m: 'Rooster', f: 'Hen', y: 'Chick', mP: 0.35, grow: 1.5, eat: 1, food: ['wheat', 'wheat_seed', 'berries'], lay: 0.5, hatch: 1 },
     rabbit: { pen: 'rabbit_hutch', m: 'Buck', f: 'Doe', y: 'Kit', mP: 0.5, grow: 1, eat: 1, food: ['carrot', 'wheat', 'berries'], mate: 0.25, gest: 0.75, litter: [2, 4] },
     deer: { pen: 'deer_paddock', m: 'Buck', f: 'Doe', y: 'Fawn', mP: 0.45, grow: 2.5, eat: 2, food: ['berries', 'carrot', 'wheat'], mate: 0.4, gest: 2, litter: [1, 1] },
+    cattle: { pen: 'cattle_pen', m: 'Bull', f: 'Cow', y: 'Calf', mP: 0.45, grow: 3, eat: 3, food: ['wheat', 'carrot'], mate: 0.5, gest: 3, litter: [1, 1] },
     horse: { pen: 'stable', m: 'Stallion', f: 'Mare', y: 'Foal', mP: 0.45, grow: 3, eat: 3, food: ['carrot', 'onion', 'wheat'], mate: 0.5, gest: 3, litter: [1, 1] },
     lion: { pen: 'lion_den', m: 'Lion', f: 'Lioness', y: 'Cub', mP: 0.4, grow: 2.5, eat: 2, food: PEN_MEAT, mate: 0.5, gest: 2, litter: [1, 3] },
     wolf: { pen: 'kennel', m: 'Wolf', f: 'She-wolf', y: 'Pup', mP: 0.5, grow: 2, eat: 2, food: PEN_MEAT, mate: 0.4, gest: 1.5, litter: [1, 3] }
@@ -2175,6 +2180,7 @@
     rabbit_hutch: { sp: 'rabbit', cap: 10, hx: 1.6, hz: 1.5, fence: 0.7, house: [-1.6, -1.5, 1.6, -0.8, 1.3], yard: [-1.4, -0.55, 1.4, 1.3] },
     kennel: { sp: 'wolf', cap: 6, hx: 2.4, hz: 2.2, fence: 1.4, house: [-2.4, -2.2, -0.8, -0.9, 1.4], yard: [-2.1, -0.6, 2.1, 1.95] },
     deer_paddock: { sp: 'deer', cap: 6, hx: 3.2, hz: 3.2, fence: 1.8, house: [-3.2, -3.2, 0.2, -2.1, 2.3], yard: [-2.85, -1.75, 2.85, 2.85] },
+    cattle_pen: { sp: 'cattle', cap: 6, hx: 4.2, hz: 3.8, fence: 1.5, house: [-4.2, -3.8, 4.2, -1.6, 3.2], yard: [-2.6, 0, 2.6, 2.2] },
     stable: { sp: 'horse', cap: 4, hx: 3.6, hz: 3.4, fence: 1.4, house: [-3.6, -3.4, 3.6, -1.4, 3.2], yard: [-3.15, -0.95, 3.15, 3.05] },
     lion_den: { sp: 'lion', cap: 4, hx: 3.0, hz: 3.0, fence: 2.0, house: [-3.0, -3.0, -0.4, -1.5, 2.0], yard: [-2.6, -1.2, 2.6, 2.6] }
   };
@@ -2350,7 +2356,7 @@
   const describeMods = m => Object.entries(m || {}).filter(([k, v]) => Math.abs(v) > 1e-9 && MOD_TEXT[k]).map(([k, v]) => { const [t, u] = MOD_TEXT[k], neg = v < 0 && MOD_NEG[k]; const n = u === '%' ? Math.round(Math.abs(v) * 100) + '%' : Math.round(Math.abs(v)); return (neg ? '+' : v > 0 ? '+' : '-') + n + ' ' + (neg || t); }).join(', ');
   for (const id in CARDS) CARDS[id].desc = describeMods(CARDS[id].mods);
   const XPL = { max: 60, need: L => Math.round(80 * Math.pow(L, 1.6)), handSize: 5, flips: 3,
-    kill: { bandit: 30, archer: 30, mage: 40, guard: 35, knight: 400, zombie: 18, ghost: 30, spectre: 45, wraith: 70, abomination: 150, civ: 5, player: 60, rabbit: 4, chicken: 3, deer: 10, horse: 12, lion: 40, boss: 400 },
+    kill: { bandit: 30, archer: 30, mage: 40, guard: 35, knight: 400, zombie: 18, ghost: 30, spectre: 45, wraith: 70, abomination: 150, civ: 5, player: 60, rabbit: 4, chicken: 3, deer: 10, cattle: 14, horse: 12, lion: 40, boss: 400 },
     act: { tree: 8, rock: 6, ore: 2, harvest: 1, craft: 3, build: 4, tame: 25, cook: 2 } };
   /* sum every source of mods: attributes (relative to 5), class, cards, and anything extra (race, abilities) */
   /* Whetstones and enchantment runes. Monsters drop them: tougher ones drop the better kinds, and the lesser kinds more often.
@@ -2685,9 +2691,9 @@
   }
   /* pets and mounts: what they can wear, how much a pack on each holds, and which of them can be ridden */
   const PET_GEAR = { barding_leather: { slot: 'armor', res: 0.25 }, barding_iron: { slot: 'armor', res: 0.45 }, saddlebags: { slot: 'bags' } };
-  const petBagSlots = sp => ({ horse: 12, lion: 8, wolf: 6, snow_wolf: 6, deer: 6, bear: 8, boar: 6 }[sp] || 3);
+  const petBagSlots = sp => ({ cattle: 16, horse: 12, lion: 8, wolf: 6, snow_wolf: 6, deer: 6, bear: 8, boar: 6 }[sp] || 3);
   Object.assign(ITEMS, { barding_leather: { name: 'Leather Barding', stack: 1, kind: 'res' }, barding_iron: { name: 'Iron Barding', stack: 1, kind: 'res' }, saddlebags: { name: 'Saddlebags', stack: 1, kind: 'res' } });
-  RECIPES.push({ id: 'saddlebags', name: 'Saddlebags', needs: { deer_hide: 2, fiber: 12 }, station: 'table', desc: 'A pair of bags for a tamed animal. A horse carries 12 stacks in them, a lion 8, a wolf or deer 6, small animals 3.' },
+  RECIPES.push({ id: 'saddlebags', name: 'Saddlebags', needs: { deer_hide: 2, fiber: 12 }, station: 'table', desc: 'A pair of bags for a tamed animal. An ox carries 16 stacks, a horse 12, a lion 8, a wolf or deer 6, small animals 3.' },
     { id: 'barding_leather', name: 'Leather Barding', needs: { deer_hide: 4, fiber: 10 }, station: 'table', desc: 'Hide armour for a tamed animal of any kind: it takes a quarter less damage.' },
     { id: 'barding_iron', name: 'Iron Barding', needs: { iron_bar: 6, deer_hide: 2 }, station: 'anvil', desc: 'Plate armour for a tamed animal of any kind: it takes 45% less damage.' });
   for (const k of ['horse', 'wolf', 'lion']) if (SPECIES[k]) SPECIES[k].mount = true;
@@ -2764,6 +2770,7 @@
   const PADDING = {
     deer_hide:  { name: 'Deer hide',  bonus: 0 },
     rabbit_pelt:{ name: 'Rabbit',     bonus: -.01 },
+    cattle_hide: { name: 'Cattle hide', bonus: .015 },
     horse_hide: { name: 'Horse hide', bonus: .01 },
     wolf_pelt:  { name: 'Wolf',       bonus: .015 },
     lion_pelt:  { name: 'Lion',       bonus: .02 },

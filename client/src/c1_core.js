@@ -644,6 +644,7 @@ defItem('carcass_gull', { name: 'Seagull Carcass', slot: null, cat: 'Game', desc
 defItem('carcass_chicken', { name: 'Chicken Carcass', slot: null, cat: 'Game', desc: 'Pluck it with a knife (crafting panel) for meat and feathers.' });
 defItem('carcass_deer', { name: 'Deer Carcass', slot: null, cat: 'Game', desc: 'Too heavy to carry. Press F with a knife to butcher it.' });
 defItem('carcass_lion', { name: 'Mountain Lion Carcass', slot: null, cat: 'Game', desc: 'Press F with a knife to butcher it.' });
+defItem('carcass_cattle', { name: 'Cattle Carcass', slot: null, cat: 'Game', desc: 'Too heavy to carry. Press E with a knife to butcher it for beef and hide.' });
 defItem('carcass_horse', { name: 'Horse Carcass', slot: null, cat: 'Game', desc: 'Press F with a knife to butcher it.' });
 for (const k of ['fox', 'goat', 'elk', 'boar', 'wolf', 'snow_wolf', 'bear', 'lurker', 'ash_hound']) defItem('carcass_' + k, { name: window.SHARED.ITEMS['carcass_' + k].name, slot: null, cat: 'Game', desc: 'Too heavy to carry. Press F with a knife to butcher it.' });
 defItem('game_meat', { name: 'Raw Game Meat', slot: null, cat: 'Food', food: 4, desc: 'Boar, elk, goat, bear or wolf. Cook it first.' });
@@ -659,16 +660,19 @@ defItem('venison', { name: 'Raw Venison', slot: null, cat: 'Food', food: 5, desc
 defItem('venison_steak', { name: 'Venison Steak', slot: null, cat: 'Food', food: 25, desc: 'Rich and lean.' });
 defItem('lion_meat', { name: 'Raw Lion Meat', slot: null, cat: 'Food', food: 4, desc: 'Tough. Cook it first.' });
 defItem('lion_steak', { name: 'Lion Steak', slot: null, cat: 'Food', food: 22, desc: 'Chewy.' });
+defItem('beef', { name: 'Raw Beef', slot: null, cat: 'Food', food: 4, desc: 'Cook over a fire for steak, or smoke on a rack for jerky.' });
+defItem('beef_steak', { name: 'Beef Steak', slot: null, cat: 'Food', food: 24, desc: 'A thick cut of beef, seared over the fire. Restores health.' });
 defItem('horse_meat', { name: 'Raw Horse Meat', slot: null, cat: 'Food', food: 4, desc: 'Cook it first.' });
 defItem('horse_steak', { name: 'Horse Steak', slot: null, cat: 'Food', food: 22, desc: 'Filling.' });
 defItem('rabbit_pelt', { name: 'Rabbit Pelt', slot: null, cat: 'Hide', desc: 'Three make a fur hood.' });
 defItem('feather', { name: 'Feather', slot: null, cat: 'Resource', desc: 'Light and soft. Fletching comes later.' });
 defItem('mine_blueprint', { name: 'Mine Blueprint', slot: null, cat: 'Resources', desc: 'A surveyor\'s plan for sinking a mine shaft. You need one in your bags to lay out a Mine Shaft, and it is used up. Travelling peddlers sell them.' });
-defItem('saddlebags', { name: 'Saddlebags', slot: null, cat: 'Pet gear', desc: 'A pair of bags for a tamed animal. Put them on from the pet menu. A horse carries 12 stacks in them, a lion 8, a wolf or deer 6, small animals 3.' });
+defItem('saddlebags', { name: 'Saddlebags', slot: null, cat: 'Pet gear', desc: 'A pair of bags for a tamed animal. Put them on from the pet menu. Cattle carry 16 stacks, horses 12, lions and bears 8, wolves, deer and boars 6, and small animals 3.' });
 defItem('barding_leather', { name: 'Leather Barding', slot: null, cat: 'Pet gear', desc: 'Hide armour for a tamed animal of any kind. Put it on from the pet menu: the animal takes a quarter less damage.' });
 defItem('barding_iron', { name: 'Iron Barding', slot: null, cat: 'Pet gear', desc: 'Plate armour for a tamed animal of any kind. Put it on from the pet menu: the animal takes 45% less damage.' });
 defItem('deer_hide', { name: 'Deer Hide', slot: null, cat: 'Hide', desc: 'Stitch it into leather caps, boots, pants and jerkins at a crafting table.' });
 defItem('lion_pelt', { name: 'Lion Pelt', slot: null, cat: 'Hide', desc: 'Make a cape out of it at a crafting table.' });
+defItem('cattle_hide', { name: 'Cattle Hide', slot: null, cat: 'Hide', desc: 'Use this thick hide as padding at an armor workbench.' });
 defItem('horse_hide', { name: 'Horse Hide', slot: null, cat: 'Hide', desc: 'Thick hide.' });
 defItem('cape_lion', { name: 'Lion Pelt Cape', slot: 'back', cat: 'Cape', armor: { torso: 0.04 }, cape: { c: 0xc8955a, len: 0.75 } });
 defItem('cape_wolf', { name: 'Wolf Pelt Cloak', slot: 'back', cat: 'Cape', armor: { torso: 0.05 }, cape: { c: 0x7a7670, len: 0.8 } });
@@ -788,6 +792,29 @@ function resourceModel(id) {
   else if (id === 'sea_barrel') { const wd = mat(0x7a5634, { rough: 0.9 }), ir = mat(0x3a3a3e, { metal: 0.5 }); const b = mk(cyl(0.3, 0.3, 0.8, 12), wd, 0, 0, 0); b.rotation.z = Math.PI / 2; b.scale.set(1, 1, 1); g.add(b); const mid = mk(sph(0.34, 12), wd, 0, 0, 0); mid.scale.set(1.15, 0.95, 0.95); g.add(mid); for (const x of [-0.3, 0, 0.3]) { const h = mk(cyl(0.335 + (x ? -0.02 : 0.03), 0.335 + (x ? -0.02 : 0.03), 0.04, 12, true), ir, x, 0, 0); h.rotation.z = Math.PI / 2; g.add(h); } g.rotation.y = 0.4; }
   else if (id === 'sea_remains') { const m = mat(0xa83a38, { rough: 0.7 }), w = mat(0xe8e0d0); for (let i = 0; i < 4; i++) { const b = mk(sph(0.14, 8), i % 2 ? m : mat(0x8a3030), (i - 1.5) * 0.18, 0.02, (i % 2) * 0.15 - 0.07); b.scale.set(1.3, 0.45, 1); g.add(b); } g.add(mk(cyl(0.02, 0.02, 0.5, 5), w, 0, 0.06, 0).rotateZ(Math.PI / 2)); }
   else if (id === 'driftwood') { const m = mat(0xb8ac98, { rough: 1 }); const l = mk(cyl(0.07, 0.09, 0.9, 7), m); l.rotation.z = Math.PI / 2; l.rotation.y = 0.2; g.add(l); const br = mk(cyl(0.025, 0.035, 0.35, 5), m, 0.15, 0.05, 0.1); br.rotation.set(0.9, 0, 0.6); g.add(br); }
+  else if (id === 'beef' || id === 'beef_steak') {
+    const cooked = id === 'beef_steak', bone = mat(cooked ? 0xe7b97d : 0xffead0);
+    const cut = mk(cyl(.1, .105, .04, 12), mat(cooked ? 0x703016 : 0xb82b32, { rough: .65 }), 0, .02);
+    cut.scale.z = .74; g.add(cut);
+    // Leave the T-bone visible on both the raw cut and the seared steak.
+    g.add(mk(box(.016, .045, .1), bone, .018, .023, .002));
+    g.add(mk(box(.1, .046, .014), bone, .012, .024, -.046));
+    if (cooked) for (const x of [-.065, -.035, -.005, .05]) {
+      const mark = mk(box(.009, .004, .075), mat(0x411a10), x, .041, .008);
+      mark.rotation.y = .22; g.add(mark);
+    }
+  }
+  else if (id === 'cattle_hide') {
+    const hide = mat(0x924c2a, { rough: 1 }), lining = mat(0xe9c698, { rough: 1 });
+    g.add(mk(box(.4, .018, .29), lining, 0, .01));
+    g.add(mk(box(.4, .012, .29), hide, 0, .025));
+    for (const [x, z, r] of [[-.12, .04, .065], [.09, -.025, .07], [.02, .08, .036]]) {
+      const patch = mk(cyl(r, r, .004, 7), lining, x, .032, z);
+      patch.scale.z = .76; g.add(patch);
+    }
+    g.add(mk(cyl(.04, .04, .4, 9), hide, 0, .055, -.115).rotateZ(Math.PI / 2));
+    g.add(mk(cyl(.026, .026, .406, 9), lining, 0, .055, -.115).rotateZ(Math.PI / 2));
+  }
   else if (['skinned_rabbit', 'plucked_chicken', 'venison', 'lion_meat', 'horse_meat', 'game_meat', 'cooked_rabbit', 'roast_chicken', 'venison_steak', 'lion_steak', 'horse_steak', 'game_steak', 'shark_meat', 'shark_steak', 'whale_meat', 'whale_steak', 'crab_meat', 'boiled_crab'].includes(id)) {
     const ck = /cooked|roast|steak/.test(id), poultry = /rabbit|chicken/.test(id); const m = mat(ck ? 0x8a4a20 : id === 'plucked_chicken' ? 0xf0d0b0 : 0xb0383a, { rough: 0.7 });
     if (poultry) { const b = mk(sph(0.08, 8), m); b.scale.set(1, 0.7, 1.3); b.position.y = 0.05; g.add(b); for (const s of [-1, 1]) { const l = mk(cyl(0.022, 0.012, 0.09, 6), m); l.rotation.x = 1.2; l.position.set(s * 0.04, 0.04, -0.1); g.add(l); } }

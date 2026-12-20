@@ -503,8 +503,12 @@ const KeepFurnish=(()=>{
       yoke.beam([1.72+sign*.342,1.301,.426],[1.72+sign*.211,1.635,.312],.061,iron);
       yoke.box(1.72+sign*.343,1.263,.274,.088,.107,.106,brass);
     }
-    yoke.beam([1.501,1.64,.31],[1.939,1.64,.31],.061,bark);
+    yoke.box(1.72,1.64,.31,.564,.073,.1,oak);
+    for(const sign of both)yoke.box(1.72+sign*.209,1.64,.31,.048,.086,.116,brass);
     parts.yoke=yoke.mesh('Draught harness');
+    // Resize around the animal at the height of the sweep, keeping the attachment fixed.
+    parts.yoke.geometry.translate(-1.72,-1.28,0);
+    parts.yoke.visible=false;
     // The feed and water troughs stay below the sweep of the arm.
     for(const side of both){
       m.box(side*.358,.125,.92,.636,.21,.395,walnut);
@@ -515,7 +519,7 @@ const KeepFurnish=(()=>{
       const trough=kit({value:0});
       trough.box(side*.358,0,.92,.54,.02,.328,side<0?cut:0x699da4);
       if(side<0)for(let i=0;i<9;i++)trough.box(-.559+i*.051,.01,.91,.049,.028,.295,0xd6b364,i*.056);
-      parts[side<0?'grain':'water']=trough.mesh(side<0?'Horse feed':'Drinking water');
+      parts[side<0?'grain':'water']=trough.mesh(side<0?'Draft animal feed':'Drinking water');
     }
   }
   // Free-standing line shaft bearings, capstan, pulleys and angle gear.
@@ -627,7 +631,7 @@ const KeepFurnish=(()=>{
   }
   function millMotion(s,root,parts){
     const links=new Map(),type=s.type,rotor=parts.rotor;
-    let horse,travel=0,lastWood,feed,prog=0,source,dirty=true;
+    let animal,travel=0,lastWood,feed,prog=0,source,dirty=true;
     function remove(obj){
       root.remove(obj);obj.geometry.dispose();obj.material.dispose()
     }
@@ -646,7 +650,10 @@ const KeepFurnish=(()=>{
       }
     }
     function draft(p,h){
-      if(!p?.horse&&horse){horse.dispose();horse=null}
+      const sp=p?.sp||'horse';
+      if(animal&&(!p?.horse||animal.sp!==sp||animal.sex!==(p.sex||null))){
+        animal.dispose();animal=null
+      }
       parts.yoke.visible=!!p?.horse;
       parts.grain.visible=!!p?.feed;
       parts.water.visible=!!p?.water;
@@ -655,13 +662,16 @@ const KeepFurnish=(()=>{
       if(!p?.horse)return;
       const r=s.rot-travel;
       rotor.rotation.y=parts.yoke.rotation.y=-travel;
+      parts.yoke.position.set(1.72*cos(travel),1.28,1.72*sin(travel));
+      const ox=sp==='cattle',bull=ox&&p.sex==='m';
+      parts.yoke.scale.set(bull?1.41:ox?1.1:1,bull?1.4:ox ? .72 : 1,1);
       const x=s.x+1.72*cos(r),z=s.z-1.72*sin(r);
-      if(!horse){
-        horse=new Beast({sp:'horse',seed:s.id*7919,pos:new V3(x,0,z),yaw:r,sex:p.sex,ag:1});
-        horse.inPen=true;
+      if(!animal){
+        animal=new Beast({sp,seed:s.id*7919,pos:new V3(x,0,z),yaw:r,sex:p.sex,ag:1});
+        animal.inPen=true;
       }
-      horse.pos.set(x,0,z);horse.gy=s.y+.035;horse.yaw=horse.rYaw=r;
-      horse.netUpdate(h)
+      animal.pos.set(x,0,z);animal.gy=s.y+.035;animal.yaw=animal.rYaw=r;
+      animal.netUpdate(h)
     }
     function logFeed(p,h){
       if(p?.wood&&p.enabled&&lastWood!==p.wood){
@@ -692,7 +702,7 @@ const KeepFurnish=(()=>{
       }
       if(parts.blade){logFeed(p,h);return}
       if(type==='horse_mill'){
-        travel=(travel+step*.62)%tau;
+        travel=(travel+step*(p?.sp==='cattle' ? .47 : .62))%tau;
         draft(p,h);
         return
       }
@@ -708,7 +718,7 @@ const KeepFurnish=(()=>{
       rotor.rotation.z=travel;
       if(parts.pinion)parts.pinion.rotation.z=travel*(type==='gearbox'?-1.75:1.6)
     }
-    return {update,dispose(){horse?.dispose()}};
+    return {update,dispose(){animal?.dispose()}};
   }
   // Ghost meshes share geometry between placements. They use the same
   // millwright's plans as the detailed, separately animated assemblies.

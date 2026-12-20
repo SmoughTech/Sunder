@@ -25,7 +25,7 @@ const WildStride=(()=>{
   }
   function update(b,f,dt){
     const D=b.D,t=G.time||0,r=b.root,p=r.position,yaw=b.rYaw,k=b.ks||1;
-    const {H,L,horse,elk,deer,bear,cat,low,boar,feet}=f,fly=D.bird;
+    const {H,L,horse,elk,deer,bear,cat,low,boar,feet}=f,fly=D.bird,cattle=b.sp==='cattle';
     const C=cos(yaw),S=sin(yaw),dx=p.x-f.last.x,dz=p.z-f.last.z,dist=hypot(dx,dz);
     const reset=f.time<0||t<f.time||t-f.time>.26||dist>max(.9,dt*19)||abs(p.y-f.last.y)>1.35;
     const h=reset?0:min(.11,max(0,dt));
@@ -74,7 +74,7 @@ const WildStride=(()=>{
     const creep=active&&D.pred&&!low&&!bear?(1-bite)*(1-canterW)*move:0;
     const pitch=(rest?0:f.slope)-.058*creep+(.041*flight*canterW-.013*cos(phi)*move)*(bear?.6:1)
       +rear*.68+pounce*.29-.079*graze-(D.hop?.185*cos(phi)*move:0);
-    const heel=f.bank-.029*clamp(f.turn*speed,-3,3)+.015*move*cos(phi);
+    const heel=f.bank-.029*clamp(f.turn*speed,-3,3)+(cattle?.037:.015)*move*cos(phi);
     f.body.set(0,(fly?.3:D.back)+(rest?-H*.5:up*move+H*.005*breath)+rear*.41+pounce*H-.025*H*graze,0);
     if(!rest)f.body.y-=H*.074*creep+(D.hop?.041*(1-move):0);
     f.rotation.setFromEuler(eul.set(-pitch,0,heel,'YXZ'));
@@ -83,7 +83,7 @@ const WildStride=(()=>{
     for(const a of feet)if(!a.stance)airborne++;
     for(let i=0;i<feet.length;i++){
       const a=feet[i],sign=a.side,front=a.front,j=f.lead?i^1:i;
-      const initial=fly?walk[i]:D.hop?hop[i]:low||cat?stalk[i]:bear?amble[i]:walk[i];
+      const initial=fly?walk[i]:D.hop?hop[i]:low||cat?stalk[i]:bear||cattle?amble[i]:walk[i];
       const quick=fly||D.hop||low?initial:mix(mix(initial,trot[i],trotW),
         deer||elk||cat?mix(gallop[j],bound[j],.82):mix(canter[j],gallop[j],fast),canterW);
       a.offset=reset?quick:mix(a.offset,quick,1-exp(-9*h));
@@ -148,7 +148,7 @@ const WildStride=(()=>{
     const reachHead=(low?.17:cat?.19:.125)*bite;
     const nz=D.neckL*cos(na)+reachHead;
     f.skull.set(nz*sin(look),D.neckL*sin(na),nz*cos(look)).add(f.neck);
-    const headRest=D.hop?-.12:low?-.04:boar?-.32:D.paw?-.065:horse?-.91:-.52;
+    const headRest=D.hop?-.12:low?-.04:boar?-.32:D.paw?-.065:horse?-.91:cattle?-.69:-.52;
     const ha=mix(headRest+.3*f.slope+nod*.63-.15*bite,boar?-.62:-1.38,graze)+.34*rear;
     const headYaw=look*1.42;
     f.nose.set(sin(headYaw)*cos(ha),sin(ha),cos(headYaw)*cos(ha)).multiplyScalar(D.headL).add(f.skull);

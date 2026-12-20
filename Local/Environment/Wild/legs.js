@@ -6,7 +6,7 @@ const WildLegs=(()=>{
   const tables=[7,11].map(n=>Array.from({length:n},(_,i)=>[cos(i*PI*2/n),sin(i*PI*2/n)]));
   function make(b,kit){
     const D=b.D,horse=b.sp==='horse',hare=D.hop,croc=b.sp==='lurker',bear=b.sp==='bear',
-      pig=b.sp==='boar',paw=D.paw||hare,cat=b.sp==='lion';
+      pig=b.sp==='boar',cattle=b.sp==='cattle',paw=D.paw||hare,cat=b.sp==='lion';
     const radius=D.legT,bottom=D.legB,H=D.hipH;
     const baseColor=new T.Color(kit.legColor??D.legCol??D.cols[b.seed%D.cols.length]);
     const ash=b.sp==='ash_hound',snow=b.sp==='snow_wolf';
@@ -52,7 +52,7 @@ const WildLegs=(()=>{
         const o={at:color.length/3,data:[]};layout.push(o);
         strip(o.at,ringCount,n);
         for(let u=0;u<ringCount;u++)for(let j=0;j<n;j++){
-          const c=u<=7?baseColor:u<10?pale:u<15?foot:pads;
+          const c=cattle&&front&&u<=7?dark:u<=7?baseColor:u<10?pale:u<15?foot:pads;
           vertex(c,(.93+.105*angles[j][0]*side)*(u===9?.84:u===16?.61:1));
         }
         if(paw){
@@ -86,7 +86,7 @@ const WildLegs=(()=>{
       // Keep the distal limb under the carpus, even at full extension.
       hip.copy(a.hip);sh.copy(hip);
       sh.y+=min(D.bh*.82,H*.32);sh.z+=front?-.038*D.len:.014*D.len;
-      sh.x+=s*(D.bw*.10);
+      sh.x+=s*D.bw*(cattle?-.05:.10);
       end.copy(l);end.z+=bottom*.34;end.y+=bottom*.5;
       toe.copy(l);toe.y+=bottom*(paw?1.76:1.58);
       ankle.copy(l);ankle.y+=bottom*(paw?2.12:2.17);

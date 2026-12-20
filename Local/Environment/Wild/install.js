@@ -2,7 +2,7 @@
 // Attach a single visual rig when an animal first comes into view.
 const Wildlife=(()=>{
   const T=THREE,V=T.Vector3;
-  const species={horse:WildHorse,elk:WildHerd,deer:WildHerd,goat:WildHerd,boar:WildHerd,
+  const species={horse:WildHorse,cattle:WildHerd,elk:WildHerd,deer:WildHerd,goat:WildHerd,boar:WildHerd,
     wolf:WildCanids,snow_wolf:WildCanids,ash_hound:WildCanids,fox:WildCanids,
     rabbit:WildFarm,chicken:WildFarm,bear:WildProwl,lion:WildProwl,lurker:WildProwl};
   const live=new Map(),pending=new Set(),carcasses=new Map(),failed=new Set();

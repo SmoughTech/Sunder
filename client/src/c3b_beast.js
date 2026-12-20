@@ -1,6 +1,7 @@
 /* ================= ANIMALS ================= */
 // Each beast faces +z in its own space; legs are two-bone IK chains that step on the ground.
 const BEAST_DEF = {
+  cattle: { len: 1.78, bw: 0.405, bh: 0.441, back: 1.03, hipH: 0.88, legT: 0.15, legB: 0.076, uLeg: 0.474, lLeg: 0.48, neckL: 0.515, neckA: 0.29, neckR: 0.226, headL: 0.522, headR: 0.17, ear: [0.061, 0.156], tail: 'thin', tailL: 0.92, cols: [0x703e28, 0x4b3128, 0x97482b, 0x553526, 0x3b302d, 0xac6940], belly: 0xc99d6d, hoof: 0x2a2420, stride: 1.69, lift: 0.11 },
   horse: { len: 1.75, bw: 0.3, bh: 0.38, back: 1.3, hipH: 1.14, legT: 0.12, legB: 0.065, uLeg: 0.6, lLeg: 0.62, neckL: 0.78, neckA: 0.85, neckR: 0.15, headL: 0.56, headR: 0.11, ear: [0.035, 0.13], tail: 'hair', tailL: 0.75, cols: [0x6a4630, 0x4a2e1e, 0x8a5a36, 0x3a3330, 0xb8b0a4, 0x2a2420], mane: 0x24180f, hoof: 0x2a2420, stride: 2.0, lift: 0.14 },
   deer: { len: 1.05, bw: 0.18, bh: 0.23, back: 1.0, hipH: 0.88, legT: 0.055, legB: 0.03, uLeg: 0.47, lLeg: 0.5, neckL: 0.52, neckA: 1.0, neckR: 0.075, headL: 0.3, headR: 0.07, ear: [0.035, 0.12], tail: 'short', tailL: 0.12, cols: [0x9a6a3e, 0x8a5c34, 0xa87848], belly: 0xe8dcc4, hoof: 0x2a2420, antlers: true, stride: 1.5, lift: 0.12 },
   lion: { len: 1.2, bw: 0.2, bh: 0.22, back: 0.74, hipH: 0.64, legT: 0.08, legB: 0.055, uLeg: 0.36, lLeg: 0.37, neckL: 0.3, neckA: 0.35, neckR: 0.11, headL: 0.26, headR: 0.15, ear: [0.04, 0.05], tail: 'thin', tailL: 0.85, cols: [0xc8955a, 0xb88550, 0xd0a066], belly: 0xead8bc, hoof: 0x9a7a56, paw: true, stride: 1.3, lift: 0.1 },
@@ -31,7 +32,7 @@ const BEAST_DEF = {
   chicken: { bird: true, cols: [0xf0ece4, 0x9a5a2a, 0x6a4a2a, 0xd8c8a8], comb: 0xd02a1a, leg: 0xd8a830, stride: 0.3 }
 };
 const _bA = new V3(), _bB = new V3(), _bM = new V3(), _bE = new V3(), _bP = new V3(), _bQ = new V3();
-const BEAST_SEX = { chicken: [1.15, 1], horse: [1.04, 0.97], deer: [1.06, 0.94], lion: [1.08, 0.9], wolf: [1.06, 0.95], rabbit: [1.04, 0.98] };   // male, female size
+const BEAST_SEX = { chicken: [1.15, 1], horse: [1.04, 0.97], cattle: [1.06, 0.965], deer: [1.06, 0.94], lion: [1.08, 0.9], wolf: [1.06, 0.95], rabbit: [1.04, 0.98] };   // male, female size
 function limb(mesh, a, b, ref) { orientTo(mesh, a, b, ref); mesh.scale.set(1, Math.max(0.001, a.distanceTo(b)), 1); }
 
 class Beast {
@@ -341,6 +342,13 @@ function beastCry(b) {
     case 'horse': SFX.tone({ f: 620, f2: 380, dur: 0.5, v: 0.12, type: 'sawtooth', pos: p }); SFX.tone({ f: 540, f2: 300, dur: 0.6, v: 0.08, type: 'square', pos: p }); break;
     case 'lion': SFX.noise({ dur: 0.7, f: 260, f2: 140, q: 2, v: 0.35, type: 'lowpass', pos: p, a: 0.06 }); SFX.tone({ f: 120, f2: 80, dur: 0.6, v: 0.16, type: 'sawtooth', pos: p }); break;
     case 'deer': SFX.tone({ f: 900, f2: 500, dur: 0.25, v: 0.08, type: 'triangle', pos: p }); break;
+    case 'cattle': {
+      const f = b.ag < 1 ? 228 : b.sex === 'm' ? 101 : 138;
+      SFX.tone({ f, f2: f * 0.72, dur: 1.14, a: 0.19, v: 0.14, type: 'triangle', pos: p });
+      SFX.tone({ f: f * 2, f2: f * 1.44, dur: 0.94, a: 0.22, v: 0.07, type: 'sine', pos: p });
+      SFX.noise({ dur: 0.81, f: 430, f2: 220, q: 2, v: 0.07, type: 'bandpass', pos: p, a: 0.14 });
+      break;
+    }
     case 'elk': SFX.tone({ f: 700, f2: 1300, dur: 0.6, v: 0.08, type: 'triangle', pos: p }); break;
     case 'goat': SFX.tone({ f: 700, f2: 620, dur: 0.4, v: 0.07, type: 'square', pos: p }); break;
     case 'fox': SFX.tone({ f: 1400, f2: 900, dur: 0.18, v: 0.06, type: 'sawtooth', pos: p }); break;

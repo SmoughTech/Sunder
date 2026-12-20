@@ -195,7 +195,7 @@ const Towers = {
 /* animals kept in pens: drawn wandering the yard, pecking and grazing; rebuilt when one grows or is let out */
 // set an element's HTML only when it changed, so a panel that refreshes every second doesn't eat clicks
 Object.defineProperty(HTMLElement.prototype, 'hset', { set(h) { if (this._hs !== h || this.innerHTML === '' && h) { this._hs = h; this.innerHTML = h; } } });
-const PEN_ICON = { chicken: '🐔', rabbit: '🐇', deer: '🦌', horse: '🐎', lion: '🦁', wolf: '🐺' };
+const PEN_ICON = { chicken: '🐔', rabbit: '🐇', deer: '🦌', horse: '🐎', cattle: '🐂', lion: '🦁', wolf: '🐺' };
 const Pens = {
   list: new Map(),
   sync(s) { const e = this.list.get(s.id) || { beasts: [] }; e.dirty = true; this.list.set(s.id, e); },
@@ -203,6 +203,27 @@ const Pens = {
   at(x, z, pad) { let best = null, bd = 1e9; for (const s of Structs.map.values()) { const P = SH.PENS[s.type]; if (!P || !s.built) continue; const r = SH.towerRot(s.rot), c = Math.cos(r), sn = Math.sin(r), dx = x - s.x, dz = z - s.z, lx = dx * c - dz * sn, lz = dx * sn + dz * c;
       const d = Math.hypot(Math.max(0, Math.abs(lx) - P.hx), Math.max(0, Math.abs(lz) - P.hz)); if (d < pad && d < bd) { bd = d; best = s; } } return best; },
   clear(e) { for (const a of e.beasts) a.b.dispose(); e.beasts = []; },
+  yardPoint(s, beasts, moving) {
+    const cattle = s.type === 'cattle_pen';
+    // Cattle take up most of the paddock. Check resting spots and destinations
+    // when choosing a new grazing patch, never in the per-frame pose loop.
+    let best, score = -1;
+    for (let i = 0; i < 12; i++) {
+      const w = SH.penYardPt(s.type, s.x, s.z, s.rot, Math.random(), Math.random());
+      if (!cattle || !beasts.length) return w;
+      const p = moving?.b.pos;
+      if (p && Math.hypot(w.x - p.x, w.z - p.z) > 2) continue;
+      let room = Infinity;
+      for (const a of beasts) if (a !== moving) {
+        const q = a.b.pos;
+        room = Math.min(room, Math.hypot(w.x - q.x, w.z - q.z), Math.hypot(w.x - a.tx, w.z - a.tz));
+        if (p) room = Math.min(room, Math.hypot((w.x + p.x) / 2 - q.x, (w.z + p.z) / 2 - q.z));
+      }
+      if (room >= 2.25) return w;
+      if (room > score) { best = w; score = room; }
+    }
+    return moving && score < 1.8 ? moving.b.pos : best;
+  },
   update(dt) {
     const c = me();
     for (const [id, e] of this.list) {
@@ -210,15 +231,15 @@ const Pens = {
       const P = SH.PENS[s.type], an = (s.built && s.pen && s.pen.an) || [], near = c && Math.hypot(s.x - c.pos.x, s.z - c.pos.z) < 80;
       if (!near || !an.length) { if (e.beasts.length) this.clear(e); continue; }
       if (e.dirty || e.beasts.length !== an.length) { e.dirty = false;
-        for (let i = 0; i < an.length; i++) { const q = an[i], key = q[0] + '|' + Math.round(q[1] * 20); let a = e.beasts[i]; if (a && a.key === key) continue;
-          const p = a ? a.b.pos.clone() : (() => { const w = SH.penYardPt(s.type, s.x, s.z, s.rot, Math.random(), Math.random()); return new V3(w.x, 0, w.z); })(); if (a) a.b.dispose();
+        for (let i = 0; i < an.length; i++) { const q = an[i], key = q[0] + '|' + Math.floor(q[1] * 20); let a = e.beasts[i]; if (a && a.key === key) continue;
+          const p = a ? a.b.pos.clone() : (() => { const w = this.yardPoint(s, e.beasts); return new V3(w.x, 0, w.z); })(); if (a) a.b.dispose();
           const b = new Beast({ sp: P.sp, seed: id * 31 + i * 7 + 3, pos: p, yaw: Math.random() * 6.28, sex: q[0], ag: q[1] });
           b.inPen = true;
           e.beasts[i] = { b, key, t: Math.random() * 3, tx: p.x, tz: p.z }; }
         for (const a of e.beasts.splice(an.length)) a.b.dispose(); }
       const sp = SH.SPECIES[P.sp], walk = Math.min(1.1, sp.walk * 0.55);
       for (const a of e.beasts) { const b = a.b; a.t -= dt;
-        if (a.t <= 0) { const w = SH.penYardPt(s.type, s.x, s.z, s.rot, Math.random(), Math.random()); a.tx = w.x; a.tz = w.z; a.t = rand(3, 9); }
+        if (a.t <= 0) { const w = this.yardPoint(s, e.beasts, a); a.tx = w.x; a.tz = w.z; a.t = rand(3, 9); }
         const dx = a.tx - b.pos.x, dz = a.tz - b.pos.z, d = Math.hypot(dx, dz), step = walk * (b.ks || 1) * dt;
         if (d > 0.08 && a.t < 7) { b.pos.x += dx / d * Math.min(step, d); b.pos.z += dz / d * Math.min(step, d); b.yaw = Math.atan2(dx, dz); }
         b.gy = Math.max(GH(b.pos.x, b.pos.z), (s.y || 0) + 0.03); b.netUpdate(dt); }
@@ -343,6 +364,7 @@ function makeIcon(id) {
     const flat = mn === s0.y && s0.y < s0.z * 0.8; if (flat) pose.rotation.z = Math.PI * 0.75; else if (long > 1.7) pose.rotation.z = s1.x > s1.y ? Math.PI / 4 : -Math.PI / 4;
     dir.set(d.slot === 'off' && long <= 1.7 ? -0.35 : 0.22, 0.2, 1);
   } else if (id === 'branch' || id === 'log' || id.startsWith('log_')) model.rotation.set(0.4, 0.5, 0.3);
+  else if (id === 'beef' || id === 'beef_steak' || id === 'cattle_hide') dir.set(.55, 1.45, 1);
   else if (d.slot === 'hands') dir.set(-0.5, 0.3, 1);
   iconScene.add(pose); const b = bounds(), c = b.getCenter(new V3()); dir.normalize();
   iconCam.position.copy(c).addScaledVector(dir, 5); iconCam.lookAt(c); iconCam.updateMatrixWorld(true);
@@ -655,15 +677,29 @@ const UI = {
     const an = pn.an || [], adult = an.filter(q => q[1] >= 1), males = adult.filter(q => q[0] === 'm').length, fem = adult.filter(q => q[0] === 'f').length, food = Object.values(pn.food || {}).reduce((a, n) => a + n, 0);
     const per = an.reduce((a, q) => a + (q[1] >= 1 ? 1 : 0.5), 0) * BR.eat, lasts = per ? food / per * day / 3600 : 0, title = (sx, ag) => SH.animalTitle(P.sp, sx, ag);
     $('storeTitle').textContent = `${B.name.toUpperCase()} · ${an.length + (pn.nest || []).length}/${P.cap}`; $('storePerm').classList.add('hidden'); $('storeInL').textContent = `Feed box · ${food}`; $('storePutAll').textContent = 'Put all feed'; $('storeTakeAll').classList.toggle('hidden', !side);
-    const ico = PEN_ICON[P.sp] || '🐾', near = [...Net.chars.values()].filter(e => e.look && e.look.sp === P.sp && e.look.owner === Net.name && e.c && Math.hypot(e.c.pos.x - s.x, e.c.pos.z - s.z) < 14).length;
+    const herd = P.sp === 'cattle' ? 'cattle' : P.sp === 'deer' ? 'deer' : P.sp === 'wolf' ? 'wolves' : SH.SPECIES[P.sp].name.toLowerCase() + 's';
+    const ico = PEN_ICON[P.sp] || '🐾', near = [...Net.chars.values()].filter(e => e.look && e.look.sp === P.sp && e.look.owner === Net.name && e.c?.alive && !e.c.rider && Math.hypot(e.c.pos.x - s.x, e.c.pos.z - s.z) < 14).length;
     let breed;
     if (BR.lay) breed = fem ? (males ? `${fem} ${fem === 1 ? 'hen lays' : 'hens lay'} eggs; with a rooster they are fertile and hatch into chicks here (about ${Math.round(BR.hatch * day / 60)} min)` : `${fem} ${fem === 1 ? 'hen lays' : 'hens lay'} eggs to collect. Add a rooster and the eggs hatch into chicks instead`) : 'No hens: nothing lays. Put a hen in.';
+    else if (P.sp === 'cattle') {
+      const expecting = an.filter(q => q[2] > 0).length;
+      if (expecting > P.cap - an.length) breed = '<b style="color:#ffb06c">Make room for the ' + (expecting === 1 ? 'calf' : 'calves') + '</b>';
+      else if (expecting) breed = 'Keep expecting cows fed. Pregnancy pauses outside the pen';
+      else if (!males || !fem) breed = 'Keep a grown bull and cow here to raise a calf';
+      else if (an.length >= P.cap) breed = 'The pen is full. Make room for a calf';
+      else breed = 'Keep the bull and cow fed. Each cow can raise one calf at a time';
+    }
     else breed = males && fem ? `A ${BR.m.toLowerCase()} and ${fem === 1 ? 'a ' + BR.f.toLowerCase() : fem + ' ' + BR.f.toLowerCase() + 's'}: they will raise young (${BR.litter[0] === BR.litter[1] ? BR.litter[0] : BR.litter[0] + '–' + BR.litter[1]} at a time)` : `To breed, put in a grown ${BR.m.toLowerCase()} and a grown ${BR.f.toLowerCase()}.`;
     const info = $('storeInfo'); info.classList.remove('hidden');
     info.hset = `<div>${s.owner === Net.name ? 'Yours' : escH(s.owner) + "'s"} · ${pn.hungry ? '<b style="color:#ff8a70">Hungry: the feed box is empty</b>' : food ? `<b style="color:#9fd08a">Fed</b> · the feed lasts about ${lasts < 1 ? Math.max(1, Math.round(lasts * 60)) + ' min' : Math.round(lasts * 10) / 10 + ' h'}` : an.length ? 'Fed for now · add feed' : 'Empty'}</div>
       <div class="dim">${breed}. Eats ${BR.food.map(k => nm(k).toLowerCase()).join(', ')}.</div>
-      <div class="pens">${an.map((q, i) => `<div class="pa" ${side ? `data-out="${i}"` : ''} title="${side ? 'Click to let it out: it follows you' : ''}"><span class="ic">${q[1] < 1 && P.sp === 'chicken' && q[1] < 0.5 ? '🐣' : ico}</span><b>${q[3] ? escH(q[3]) : title(q[0], q[1])}</b> <span class="sx ${q[0]}">${q[0] === 'm' ? '♂' : '♀'}</span><i>${q[1] < 1 ? 'growing ' + Math.round(q[1] * 100) + '%' : q[2] > 0 ? 'expecting · ' + mins(q[2]) : 'grown'}</i></div>`).join('')}${(pn.nest || []).map(t => `<div class="pa egg"><span class="ic">🥚</span><b>Fertile egg</b><i>hatches in ${mins(t)}</i></div>`).join('')}${an.length || (pn.nest || []).length ? '' : `<div class="dim" style="grid-column:1/-1">No animals yet.</div>`}</div>
-      ${side ? `<div class="pbtn"><button class="mini" data-pen="in" ${near && an.length + (pn.nest || []).length < P.cap ? '' : 'disabled'}>Bring in your ${SH.SPECIES[P.sp].name.toLowerCase()}s nearby (${near})</button>${BR.lay ? `<button class="mini" data-pen="eggs" ${pn.eggs ? '' : 'disabled'}>Take ${pn.eggs || 0} egg${pn.eggs === 1 ? '' : 's'}</button>` : ''}</div>` : ''}
+      <div class="pens">${an.map(([sex, age, due, name], i) => {
+        const kind = title(sex, age), label = name ? escH(name) + (P.sp === 'cattle' && name !== kind ? ' · ' + kind : '') : kind;
+        const status = age < 1 ? 'growing ' + Math.round(age * 100) + '%' : due > 0 ? 'expecting · ' + (pn.hungry ? 'paused' : P.sp === 'cattle' && due <= 1 && an.length >= P.cap ? 'needs space' : mins(due)) : 'grown';
+        const tip = due > 0 && P.sp === 'cattle' ? 'Let her out. Pregnancy pauses until she returns to a pen.' : 'Click to let it out. It will follow you.';
+        return `<div class="pa" ${side ? `data-out="${i}" title="${tip}"` : ''}><span class="ic">${P.sp === 'chicken' && age < 0.5 ? '🐣' : ico}</span><b>${label}</b> <span class="sx ${sex}">${sex === 'm' ? '♂' : '♀'}</span><i>${status}</i></div>`;
+      }).join('')}${(pn.nest || []).map(t => `<div class="pa egg"><span class="ic">🥚</span><b>Fertile egg</b><i>hatches in ${mins(t)}</i></div>`).join('')}${an.length || (pn.nest || []).length ? '' : `<div class="dim" style="grid-column:1/-1">No animals yet.</div>`}</div>
+      ${side ? `<div class="pbtn"><button class="mini" data-pen="in" ${near && an.length + (pn.nest || []).length < P.cap ? '' : 'disabled'}>Bring in nearby ${herd} (${near})</button>${BR.lay ? `<button class="mini" data-pen="eggs" ${pn.eggs ? '' : 'disabled'}>Take ${pn.eggs || 0} egg${pn.eggs === 1 ? '' : 's'}</button>` : ''}</div>` : ''}
       ${(pn.log || []).length ? `<details${this.penLogOpen ? ' open' : ''} id="penLog"><summary>Recent</summary>${pn.log.slice().reverse().map(([t, x]) => `<div class="dim">${escH(x)}</div>`).join('')}</details>` : ''}`;
     if ($('penLog')) $('penLog').ontoggle = e => { this.penLogOpen = e.target.open; };
     const rows = Object.entries(pn.food || {}).filter(([, n]) => n > 0);
@@ -778,8 +814,10 @@ const UI = {
         reserve: $('powerReserve').valueAsNumber, target: $('powerTarget').valueAsNumber });
     };
     for (const btn of $('powerPanel').querySelectorAll('[data-power-op]')) btn.onclick = () => {
-      if (this.powerId && Structs.map.get(this.powerId)?.owner === Net.name)
-        send({ t: 'power', id: this.powerId, op: btn.dataset.powerOp });
+      if (!this.powerId || Structs.map.get(this.powerId)?.owner !== Net.name) return;
+      const op = btn.dataset.powerOp;
+      if (op === 'ox') send({ t: 'power', id: this.powerId, op: 'hitch', sp: 'cattle' });
+      else send({ t: 'power', id: this.powerId, op });
     };
   },
   openPower(id) {
@@ -812,7 +850,7 @@ const UI = {
         Net.swim || Math.abs((Net.localY || 0) - (s.y || 0)) >= 2.2 ||
         Math.hypot(s.x - c.pos.x, s.z - c.pos.z) > s.r + 1.9) return this.closePower();
     const B = SH.BUILDS[s.type], p = s.power || {}, mine = s.owner === Net.name;
-    const saw = s.type === 'sawmill', horse = s.type === 'horse_mill', crank = s.type === 'hand_crank';
+    const saw = s.type === 'sawmill', draft = s.type === 'horse_mill', crank = s.type === 'hand_crank';
     const show = (el, on) => el.classList.toggle('hidden', !on);
     const op = k => $('powerPanel').querySelector('[data-power-op="' + k + '"]');
     const text = (id, value) => { if ($(id).textContent !== String(value)) $(id).textContent = value; };
@@ -822,7 +860,7 @@ const UI = {
     if (saw && !this.cutTime) this.cutTime = SH.workOf(SH.RECIPES.find(r => r.id === 'plank'));
     text('powerRate', !p.rate ? '' : saw ? (this.cutTime / p.rate).toFixed(1) + ' s per log' : Math.round(p.rate * 100) + '% speed');
     show($('powerSaw'), saw && mine);
-    show($('powerHorse'), horse && mine);
+    show($('powerHorse'), draft && mine);
     show($('powerCrank'), crank && mine);
     if (saw && mine) {
       const progress = Math.round((p.prog || 0) * 100);
@@ -853,20 +891,24 @@ const UI = {
       const tile = SH.poolTile(s);
       text('powerStorage', 'Tile ' + SH.hexRef(...tile.split(',').map(Number)) + ' · Uses your pooled log pallets. Planks fill plank pallets first, then stockpiles.');
     }
-    if (horse && mine) {
-      const hitched = !!p.horse, stamina = Math.round(p.stamina || 0);
-      text('powerAnimal', p.horse || 'No horse hitched');
+    if (draft && mine) {
+      const hitched = !!p.horse, ox = p.sp === 'cattle';
+      const stamina = clamp(Math.round(100 * (p.stamina || 0) / (p.maxStamina || SH.STA.max)), 0, 100);
+      const title = ox && p.sex ? SH.animalTitle('cattle', p.sex, 1) : '';
+      text('powerAnimal', hitched ? p.horse + (title && p.horse !== title ? ' · ' + title : '') : 'No animal hitched');
       text('powerStamina', hitched ? stamina + '% stamina' : '');
       show($('powerEnergy').parentElement, hitched);
       $('powerEnergy').style.width = stamina + '%';
       text('powerFeed', 'Wheat  ' + (p.feed || 0) + ' / 12');
       text('powerWater', 'Water  ' + (p.water || 0) + ' / 6');
       show(op('hitch'), !hitched);
+      show(op('ox'), !hitched);
       show(op('release'), hitched);
+      op('release').textContent = ox ? 'Unhitch ox' : 'Unhitch horse';
       op('feed').disabled = p.feed >= 12 || !this.have('wheat');
       op('water').disabled = p.water >= 6 || !this.have('bucket_water');
-      text('powerHorseHint', hitched ? 'Supply wheat and buckets of water. Your horse rests when tired.' :
-        'Bring your adult horse within 8 m and unhitch any wagon first.');
+      text('powerHorseHint', hitched ? 'Supply wheat and buckets of water. Your ' + (ox ? 'ox' : 'horse') + ' rests when tired.' :
+        'Bring your adult horse, bull or cow within 8 m. Unhitch any wagon first. Bulls and cows work as oxen and go longer between rests.');
     }
     if (crank && mine) {
       const turning = p.operator === Net.name;
@@ -881,7 +923,7 @@ const UI = {
     text('powerHint', !mine ? 'Only ' + (s.owner || 'the owner') + ' can operate this machine.' :
       !links.length ? 'Place another machine within ' + reach + ' m on level ground. Shafts and belts extend your reach.' :
       saw ? 'Working saws share power. A single mill can run at double speed.' :
-      horse || crank ? 'This drive only works when a saw needs more power.' : B.desc);
+      draft || crank ? 'This drive only works when a saw needs more power.' : B.desc);
   },
   fireId: null, fireT: 0,
   openFire(id) { this.fireId = id; $('firePanel').classList.remove('hidden'); this.renderFire(); },
@@ -915,7 +957,7 @@ const UI = {
     const ids = new Set((y?.inv || []).filter(Boolean).map(it => it.id));
     for (const id of Object.keys(supply.stock)) ids.add(id);
     const ok = [...ids].filter(id => ITEMS[id] && SH.fireMake(s.type, id) && supply.have(id) > 0);
-    const hint = rack ? 'Nothing to smoke. Raw venison, lion or horse meat and mushrooms keep for a long time once smoked.' : camp ? 'Nothing to roast. Mushrooms, wild carrots, onions and raw meat roast here.' : s.type === 'furnace' ? 'Nothing to smelt. Add ore for metal bars or sand for jars.' : 'Nothing to fire. Mold clay into unfired bricks or roof tiles (I, crafting), then fire them here.';
+    const hint = rack ? 'Nothing to smoke. Add raw beef for jerky, or try venison, fish or mushrooms.' : camp ? 'Nothing to roast. Mushrooms, wild carrots, onions and raw meat roast here.' : s.type === 'furnace' ? 'Nothing to smelt. Add ore for metal bars or sand for jars.' : 'Nothing to fire. Mold clay into unfired bricks or roof tiles (I, crafting), then fire them here.';
     const roast = !(camp && s.pot) || this.fireTab === 'roast';
     const source = supply.count ? `<small style="color:var(--dim)">Bags + ${supply.count} linked container${supply.count === 1 ? '' : 's'} on this tile</small>` : '';
     $('cookList').innerHTML = source + pot + (!roast ? '' : ok.length ? ok.map(id => {
@@ -1483,7 +1525,7 @@ function interactPrompt(c, y) {
   if (Lane.side) { const w = Lane.portAt(c); if (w) put(0.1, w === 'keep' ? '<kbd>F</kbd> Teleport to your foremost tower (5 s)' : '<kbd>F</kbd> Teleport back to your castle (5 s)', 'lane'); }
 
   { const p = (Net.localY || 0) < GH(c.pos.x, c.pos.z) + 1.5 && Pens.at(c.pos.x, c.pos.z, 1.4); if (p) { const P = SH.PENS[p.type], an = (p.pen && p.pen.an) || [], cnt = {}; for (const q of an) { const w = SH.animalTitle(P.sp, q[0], q[1]); cnt[w] = (cnt[w] || 0) + 1; } const food = p.pen ? Object.values(p.pen.food || {}).reduce((a, n) => a + n, 0) : 0;
-    put(0.3, `<kbd>F</kbd> ${SH.BUILDS[p.type].name}${Towers.side(p.owner) ? '' : ` (${escH(p.owner)}'s)`} · ${an.length ? Object.entries(cnt).map(([w, n]) => n + ' ' + w.toLowerCase() + (n > 1 && !/s$/.test(w) ? 's' : '')).join(', ') : 'empty'} · feed ${food}${p.pen && p.pen.eggs ? ' · ' + p.pen.eggs + ' eggs' : ''}${p.pen && p.pen.hungry ? ' · <span style="color:#ff8a70">hungry</span>' : ''}`, 'store', p.id); } }
+    put(0.3, `<kbd>F</kbd> ${SH.BUILDS[p.type].name}${Towers.side(p.owner) ? '' : ` (${escH(p.owner)}'s)`} · ${an.length ? Object.entries(cnt).map(([w, n]) => n + ' ' + (n > 1 && w === 'Calf' ? 'calves' : w.toLowerCase() + (n > 1 && !/s$/.test(w) ? 's' : ''))).join(', ') : 'empty'} · feed ${food}${p.pen && p.pen.eggs ? ' · ' + p.pen.eggs + ' eggs' : ''}${p.pen && p.pen.hungry ? ' · <span style="color:#ff8a70">hungry</span>' : ''}`, 'store', p.id); } }
   { const F = Forts.standardNear(c.pos.x, c.pos.z, 2.4); if (F) { const d = Math.hypot(c.pos.x - F.standard.x, c.pos.z - F.standard.z), T = Forts.st[F.id] || {}; put(d - 1, `<kbd>F</kbd> Standard of ${F.name} · ${T.owner ? `held by ${T.owner} (level ${T.level})` : 'held by mercenaries'}`, 'fort', F.id); } }
 
   const site = Structs.nearest(c.pos.x, c.pos.z, 1.8, s => !s.built); if (site) put(Math.max(0, Math.hypot(site.x - c.pos.x, site.z - c.pos.z) - site.r) + 0.2, site.type === 'claim_tower' ? `<kbd>F</kbd> Rebuild the ruined watchtower to claim this land — needs ${Structs.missing(site).join(', ')}` : `<kbd>F</kbd> Add materials — ${SH.BUILDS[site.type].name} needs ${Structs.missing(site).join(', ')}`);
@@ -1520,11 +1562,22 @@ function interactPrompt(c, y) {
     if (SH.BOATS[a.sp]) { if (Net.deck || Net.mountId || Net.climb || Math.abs(a.pos.x - c.pos.x) > 12 || Math.abs(a.pos.z - c.pos.z) > 12) continue; const big = !!SH.BOATS[a.sp].deck, sn = Math.sin(a.yaw), co = Math.cos(a.yaw), dx = c.pos.x - a.pos.x, dz = c.pos.z - a.pos.z, lx = dx * co - dz * sn, lz = dx * sn + dz * co, o = e.look.owner, mine = !(o && o !== Net.name && !Towers.side(o)), patch = (e.hp < 100 ? ` · hull ${e.hp}% · <kbd>E</kbd> patch it (1 plank)` : '') + ' · <kbd>C</kbd> shove it off';
       if (big) { const G = SH.SHIPS[a.sp] || SH.GALLEON, nm = SH.BOATS[a.sp].name.toLowerCase(), dl = Math.hypot(Math.abs(lx) - (SH.hullHalfOf(a.sp, G.sideZ) + 0.45), lz - G.sideZ), dh = Math.abs(lz) > G.L ? 9 : Math.max(0, Math.abs(lx) - SH.hullHalfOf(a.sp, lz)); if (dl < 2.0 && Net.localY < SH.WL + 1.2) put(dl * 0.5 + 0.15, mine ? '<kbd>Space</kbd> Climb the ladder aboard' + patch : `${o}'s ${nm}`); else if (dh < 2.2) put(dh + 0.6, mine ? 'The boarding ladders hang amidships (or jump across from a dock)' + patch : `${o}'s ${nm}`); continue; }
       const hz = SH.BOATS[a.sp].len / 2, ds = Math.hypot(Math.max(0, Math.abs(lx) - SH.boatHalf(a.sp, clamp(lz, -hz, hz))), Math.max(0, Math.abs(lz) - hz)); if (ds < 1.3) put(ds + 0.15, mine ? `<kbd>F</kbd> Climb into the ${SH.BOATS[a.sp].name.toLowerCase()}` + patch : `${o}'s ${SH.BOATS[a.sp].name.toLowerCase()}`); continue; }
+    if (a.sp === 'cattle') {
+      d += SH.SPECIES.cattle.r * (1 - Math.max(.5, SH.youngScale(e.look.ag)));
+      if (!e.look.owner && d >= 1.7 && d < 11 && !Net.mountId && !Net.deck)
+        put(d + 2, `${SH.animalTitle(a.sp, e.look.sex, e.look.ag)} · Crouch to approach with wheat or carrots`);
+    }
     if (d >= 1.7) continue;
-    const SP = SH.SPECIES[a.sp], nm = SP.name.toLowerCase(), o = e.look.owner; let t;
+    const SP = SH.SPECIES[a.sp], name = a.sp === 'cattle' ? SH.animalTitle(a.sp, e.look.sex, e.look.ag) : SP.name, nm = name.toLowerCase(), o = e.look.owner; let t;
     if (SP.boat) t = o && o !== Net.name && !Towers.side(o) ? `${o}'s ${nm}` : `<kbd>F</kbd> ${a.rider ? 'Get aboard as a passenger' : a.sp === 'rowboat' ? 'Take the oars' : 'Take the helm'} · ${nm}` + (e.hp < 100 ? ` · hull ${e.hp}% · <kbd>E</kbd> patch it (1 plank)` : '');
-    else if (o) t = o !== Net.name ? `${o}'s ${nm}` : SP.mount && (e.look.ag == null || e.look.ag >= 1) ? (a.rider ? 'Someone is riding it' : `<kbd>F</kbd> Ride your ${nm} · ${KB('petmenu')} orders, armour and bags`) : `<kbd>F</kbd> Your ${nm}: orders, armour and bags`;
-    else if (!SP.tame) t = SP.predator ? `${SP.name}: dangerous!` : `${SP.name}`; else { const f = SP.tame.food.find(k => UI.have(k) > 0); t = f ? `<kbd>F</kbd> Feed the ${nm} ${ITEMS[f].name.toLowerCase()} (${SP.tame.n} to tame it)` : `${SP.name}: tame it with ${SP.tame.food.map(k => ITEMS[k].name.toLowerCase()).join(' or ')}`; }
+    else if (o) t = o !== Net.name ? `${escH(o)}'s ${nm}` : SP.mount && (e.look.ag == null || e.look.ag >= 1) ? (a.rider ? 'Someone is riding it' : `<kbd>F</kbd> Ride your ${nm} · ${KB('petmenu')} orders, armour and bags`) : `<kbd>F</kbd> Your ${nm}: orders, armour and bags`;
+    else if (!SP.tame) t = SP.predator ? `${SP.name}: dangerous!` : SP.name;
+    else {
+      const f = SP.tame.food.find(k => UI.have(k) > 0);
+      if (f) t = `<kbd>F</kbd> Feed the ${nm} ${ITEMS[f].name.toLowerCase()} (${SP.tame.n} to tame it)`;
+      else if (a.sp === 'cattle') t = `${name} · Crouch and feed ${SP.tame.n} wheat or carrots to tame`;
+      else t = `${SP.name}: tame it with ${SP.tame.food.map(k => ITEMS[k].name.toLowerCase()).join(' or ')}`;
+    }
     put(d + 0.15, t);
   }
   { const fp = Fish.prompt(c); if (fp) put(fp[0], fp[1]); }

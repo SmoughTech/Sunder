@@ -238,7 +238,7 @@ function start(opts = {}) {
         plants: light ? undefined : [...W.plants.values()].map(SV.plants),
         structs: [...W.structs.values()].filter(st => !st.moba).map(st => ({ drive: st.drive, mineAt: st.mineAt > Date.now() ? st.mineAt : undefined, xp: st.xp || undefined, xi: st.xi && st.xi.length ? st.xi : undefined, way: st.way || undefined, bank: st.bank || undefined, lv: st.lv || undefined, ly: st.ly != null ? st.ly : undefined, user: st.user || undefined, ship: st.ship || undefined, lvl: st.ship ? st.lvl : undefined, lx: st.ship ? st.lx : undefined, lz: st.ship ? st.lz : undefined, lrot: st.ship ? st.lrot : undefined, bend: st.bend || undefined, frame: st.frame || undefined, steps: st.steps || undefined, ins: st.ins || undefined, guild: st.guild || undefined, id: st.id, type: st.type, x: st.x, z: st.z, rot: st.rot, built: st.built, have: st.have, fuel: st.fuel, slots: st.slots, owner: st.owner, assigned: st.assigned, orders: st.orders && st.orders.length ? st.orders : undefined, done: st.done && st.done.length ? st.done : undefined, log: st.log || undefined, town: !!st.town, eternal: !!st.eternal, slot: st.slot, open: !!st.open, y: st.y, fd: st.fd || undefined, pot: st.pot || undefined, crop: st.crop || undefined, g: st.g || undefined, wetT: st.wetT || undefined, settlers: st.settlers ? st.settlers.map(r => ({ name: r.name, job: r.job, bed: r.bed, app: r.app })) : undefined, inv: st.inv || undefined, perm: st.perm || undefined, noPool: st.noPool || undefined, arriveAt: st.arriveAt ? st.arriveAt - W.clock : undefined, hex: st.hex || undefined, builder: st.builder || undefined, stash: st.stash || undefined, pen: st.pen || undefined, off: st.off || undefined, shut: st.shut || undefined, bed: st.bed || undefined, hw: st.hw || undefined, hd: st.hd || undefined, style: st.style || undefined, rmat: st.rmat || undefined, ledger: st.ledger && st.ledger.length ? st.ledger : undefined, upLeft: st.upAt ? Math.max(1, st.upAt - W.clock) : undefined, hp: st.hp != null ? Math.round(st.hp) : undefined })),
         guilds: W.guilds, profiles: W.profiles, beds: W.beds, forts: Object.fromEntries(FORTS.map(F => { const T = W.forts[F.id]; return [F.id, { addons: T.addons || {}, owner: T.owner, level: T.level, coffer: T.coffer, posts: [...W.structs.values()].filter(s => s.type === 'guard_post' && s.fort === F.id).map(s => ({ i: s.post, built: s.built, have: s.have, hp: s.hp })) }]; })),
-        pets: [...W.chars.values()].filter(c => c.sp && c.owner && c.alive).map(c => ({ sp: c.sp, x: c.x, z: c.z, owner: c.owner, hp: c.hp, follow: c.ai ? c.ai.follow : true, pet: c.pet || undefined, name: c.petName || null, key: c.key || undefined, fv: c.fv || undefined, artillery: c.artillery, yaw: SPECIES[c.sp] && SPECIES[c.sp].boat ? r2(c.yaw) : undefined, sex: c.sex || undefined, ag: c.ag != null && c.ag < 1 ? c.ag : undefined }))
+        pets: [...W.chars.values()].filter(c => c.sp && c.owner && c.alive).map(c => ({ sp: c.sp, x: c.x, z: c.z, owner: c.owner, hp: c.hp, follow: c.ai ? c.ai.follow : true, pet: c.pet || undefined, pregnancy: c.pregnancy, name: c.petName || null, key: c.key || undefined, fv: c.fv || undefined, artillery: c.artillery, yaw: SPECIES[c.sp] && SPECIES[c.sp].boat ? r2(c.yaw) : undefined, sex: c.sex || undefined, ag: c.ag != null && c.ag < 1 ? c.ag : undefined }))
       };
   }
   function save(bg) {
@@ -279,7 +279,7 @@ function start(opts = {}) {
         const want = ef[1] && !ef[0]; if (want !== flipped) st.rot = +(base + (want ? Math.PI : 0)).toFixed(4); }
       W.forts = freshForts(); for (const id in d.forts || {}) if (W.forts[id]) Object.assign(W.forts[id], d.forts[id]); clearIsleFort(); W.beds = d.beds || {}; W.graves = {}; { const best = {}; for (const it of W.items.values()) if (it.type === 'bag' && it.owner && !it.chest && (!best[it.owner] || (it.born || 0) > (best[it.owner].born || 0))) best[it.owner] = it; for (const n in best) W.graves[n] = best[n].id; }
       setupTown();
-      for (const pt of d.pets || []) { if (SPECIES[pt.sp] && SPECIES[pt.sp].boat) { const b = spawnBoat(pt.sp, pt.x, pt.z, pt.yaw || 0, pt.owner, pt.key, pt.artillery); if (b) { b.hp = Math.min(b.maxHp, pt.hp || b.maxHp); b.fv = pt.fv || 0; } continue; } const a = spawnAnimal(pt.sp, pt.x, pt.z, pt.owner, { sex: pt.sex, ag: pt.ag, name: pt.name }); if (a) { a.hp = Math.min(a.maxHp, pt.hp || a.maxHp); a.ai.follow = pt.follow !== false; if (pt.pet) a.pet = { stance: pt.pet.stance || 'def', armor: pt.pet.armor || null, bags: pt.pet.bags || null, inv: pt.pet.inv || {} }; } }
+      for (const pt of d.pets || []) { if (SPECIES[pt.sp] && SPECIES[pt.sp].boat) { const b = spawnBoat(pt.sp, pt.x, pt.z, pt.yaw || 0, pt.owner, pt.key, pt.artillery); if (b) { b.hp = Math.min(b.maxHp, pt.hp || b.maxHp); b.fv = pt.fv || 0; } continue; } const a = spawnAnimal(pt.sp, pt.x, pt.z, pt.owner, { sex: pt.sex, ag: pt.ag, name: pt.name }); if (a) { a.hp = Math.min(a.maxHp, pt.hp || a.maxHp); a.ai.follow = pt.follow !== false; a.pregnancy = pt.pregnancy; if (pt.pet) a.pet = { stance: pt.pet.stance || 'def', armor: pt.pet.armor || null, bags: pt.pet.bags || null, inv: pt.pet.inv || {} }; } }
       log(`loaded world from ${savePath}: ${W.trees.size} trees, ${W.rocks.size} rocks, ${W.items.size} items`); return true;
     } catch (e) { log('load failed, generating a new world:', e.message); return false; }
   }
@@ -335,7 +335,7 @@ function start(opts = {}) {
     hasShield() { const id = this.equip.off; return !!(id && /^shield_/.test(ITEMS[id]?.base || id) && this.hasHand('L') && !(this.wid && this.w.twoH)); }
     spend(n) { this.sta = Math.max(0, this.sta - n); this.staDelay = STA.delay; }
     armor() { const a = { head: 0, torso: 0, arms: 0, legs: 0 }; for (const s in this.equip) { const id = this.equip[s]; const d = id && ITEMS[id]; if (d && d.armor) { const kk = S.armorK(this.race, s); for (const k in d.armor) a[k] += d.armor[k] * kk; } } for (const k in a) a[k] = Math.min(0.85, a[k]); return a; }
-    lookOut() { return { sd: this.side || undefined, k: 'look', id: this.id, x: Math.round(this.x * 100) / 100, z: Math.round(this.z * 100) / 100, name: this.name, kind: this.kind, team: this.team, app: this.app, equip: this.wore && this.state === 'dead' ? this.wore : this.equip /* the dead are seen as they fell: their gear is gone from the game (they leave a loot bag instead), but not from the body */, missing: [...this.missing], st: this.state, sp: this.sp || undefined, artillery: this.artillery, pg: this.sp && this.pet && (this.pet.armor || this.pet.bags) ? [this.pet.armor || '', this.pet.bags || ''] : undefined, sex: this.sex || undefined, ag: this.ag != null && this.ag < 1 ? Math.round(this.ag * 20) / 20 : undefined, owner: this.owner || undefined, job: this.settle ? this.settle.rec.job : undefined, comp: this.companion || undefined, recruit: this.ai instanceof TownCivAI ? 1 : undefined, jeweler: this.ai instanceof TownCivAI && this.ai.role.job === 'trader' ? 1 : undefined, vendor: this.vendor || undefined, home: this.settle ? this.settle.owner : undefined, boss: this.dunBoss ? 1 : undefined, guild: this.kind === 'player' ? guildName(this.name) : undefined }; }
+    lookOut() { return { sd: this.side || undefined, k: 'look', id: this.id, x: Math.round(this.x * 100) / 100, z: Math.round(this.z * 100) / 100, name: this.name, kind: this.kind, team: this.team, app: this.app, equip: this.wore && this.state === 'dead' ? this.wore : this.equip /* the dead are seen as they fell: their gear is gone from the game (they leave a loot bag instead), but not from the body */, missing: [...this.missing], st: this.state, sp: this.sp || undefined, artillery: this.artillery, pg: this.sp && this.pet && (this.pet.armor || this.pet.bags) ? [this.pet.armor || '', this.pet.bags || ''] : undefined, sex: this.sex || undefined, ag: this.ag != null && this.ag < 1 ? Math.floor(this.ag * 20) / 20 : undefined, owner: this.owner || undefined, job: this.settle ? this.settle.rec.job : undefined, comp: this.companion || undefined, recruit: this.ai instanceof TownCivAI ? 1 : undefined, jeweler: this.ai instanceof TownCivAI && this.ai.role.job === 'trader' ? 1 : undefined, vendor: this.vendor || undefined, home: this.settle ? this.settle.owner : undefined, boss: this.dunBoss ? 1 : undefined, guild: this.kind === 'player' ? guildName(this.name) : undefined }; }
     msg(text, cls, key) { if (!this.client) return; if (key) { const t = W.clock; if (this.lastMsg[key] && t - this.lastMsg[key] < 2) return; this.lastMsg[key] = t; } send(this.client, { t: 'msg', text, cls: cls || 'info' }); }
   }
   function lookChanged(c) { ev(c.lookOut()); c.youDirty = true; }
@@ -2087,8 +2087,9 @@ function start(opts = {}) {
     c.msg(`You climb into the ${B.name.toLowerCase()}. F at the ${b.sp === 'rowboat' ? 'oars' : 'helm'} (the stern) takes it; Space hops out.`, 'info', 'boat');
   }
   function seatPos(b, i) { const B = S.BOATS[b.sp], o = B.seats[i] || [0, 0], s = Math.sin(b.yaw), c = Math.cos(b.yaw); return [b.x + o[0] * c + o[1] * s, b.z - o[0] * s + o[1] * c]; }
+  const animalPlural = sp => SPECIES[sp].name + (sp === 'cattle' || sp === 'deer' ? '' : 's');
   function animalUse(c, a) {
-    const SP = SPECIES[a.sp], nm = SP.name.toLowerCase();
+    const SP = SPECIES[a.sp], nm = (a.sp === 'cattle' ? S.animalTitle(a.sp, a.sex, a.ag) : SP.name).toLowerCase();
     if (SP.boat) return isGalleon(a) ? galleonBoard(c, a) : boardBoat(c, a);
     if (a.owner) {
       if (a.owner !== c.name) return c.msg(`That is ${a.owner}'s ${nm}.`, 'info', 'pet');
@@ -2097,7 +2098,7 @@ function start(opts = {}) {
     }
     if (!SP.tame) return c.msg(`You can't tame a ${nm}.`, 'info', 'tame');
     const food = SP.tame.food.find(f => invCount(c, f) > 0);
-    if (!food) return c.msg(`${SP.name}s can be tamed with ${SP.tame.food.map(f => ITEMS[f].name.toLowerCase()).join(' or ')}. Approach crouched so it doesn't run.`, 'info', 'tame');
+    if (!food) return c.msg(`${animalPlural(a.sp)} can be tamed with ${SP.tame.food.map(f => ITEMS[f].name.toLowerCase()).join(' or ')}. Approach crouched so it doesn't run.`, 'info', 'tame');
     invTake(c, food, 1); c.youDirty = true; a.ai.calmT = 20; a.ai.calmBy = c.name; if (a.ai.target) { a.ai.target = null; a.ai.mode = 'idle'; a.ai.t = 2; a.ai.gaveUp = W.clock; }
     a.tame = a.tame || {}; const n = a.tame[c.name] = (a.tame[c.name] || 0) + 1; ev({ k: 'feed', id: a.id, by: c.id });
     if (n >= SP.tame.n) {
@@ -2312,9 +2313,9 @@ function start(opts = {}) {
   function penNote(st, text) { const pn = penInit(st); pn.log.push([Date.now(), text]); if (pn.log.length > 10) pn.log.splice(0, pn.log.length - 10); }
   function penOut(st) {
     const pn = penInit(st);
-    return { an: pn.an.map(q => [q.s, Math.round(q.ag * 100) / 100, q.p > 0 ? Math.round(q.p) : 0, q.nm || '']), food: pn.food, eggs: pn.eggs || 0, nest: pn.nest.map(t => Math.round(t)), hungry: pn.hungry ? 1 : 0, log: pn.log.slice(-6), at: Math.round(W.clock) };
+    return { an: pn.an.map(q => [q.s, q.ag < 1 ? Math.min(.99, r2(q.ag)) : 1, q.p > 0 ? Math.round(q.p) : 0, q.nm || '']), food: pn.food, eggs: pn.eggs || 0, nest: pn.nest.map(t => Math.round(t)), hungry: pn.hungry ? 1 : 0, log: pn.log.slice(-6), at: Math.round(W.clock) };
   }
-  const plural = (n, w) => `${n} ${n === 1 ? w : w.endsWith('y') ? w.slice(0, -1) + 'ies' : w === 'Wolf' ? 'Wolves' : w + 's'}`.toLowerCase();
+  const plural = (n, w) => `${n} ${n === 1 ? w : w.endsWith('y') ? w.slice(0, -1) + 'ies' : w === 'Wolf' ? 'Wolves' : w === 'Calf' ? 'Calves' : w + 's'}`.toLowerCase();
   function penYoung(sp) { const BR = S.BREED[sp]; return { s: Math.random() < BR.mP ? 'm' : 'f', ag: 0 }; }
   function stepPens(dt) {
     for (const st of W.structs.values()) {
@@ -2338,6 +2339,8 @@ function start(opts = {}) {
             if (q.t <= 0) { q.t = BR.lay * day * rand(0.8, 1.2); changed = true;
               if (males && pn.an.length + born.length + pn.nest.length < P.cap) pn.nest.push(BR.hatch * day * rand(0.9, 1.1)); else pn.eggs = Math.min(PEN_EGG_MAX, (pn.eggs || 0) + 1); }
           } else if (q.p > 0) {   // carrying young
+            // Hold a calf at term if the last space filled up during gestation.
+            if (P.sp === 'cattle' && pn.an.length + born.length >= P.cap) { q.p = Math.max(1, q.p - t); continue; }
             q.p -= t; if (q.p <= 0) { q.p = 0; q.t = null; changed = true; const n = BR.litter[0] + Math.floor(Math.random() * (BR.litter[1] - BR.litter[0] + 1)); let k = 0; for (; k < n && pn.an.length + born.length < P.cap; k++) born.push(penYoung(P.sp));
               penNote(st, k ? `A ${BR.f.toLowerCase()} gave birth to ${k === 1 ? 'a ' + BR.y.toLowerCase() : plural(k, BR.y)}.` : `A ${BR.f.toLowerCase()} lost her young: the pen was too crowded.`); const o = settlerOnline(st.owner); if (o && k) o.msg(`New ${k === 1 ? BR.y.toLowerCase() : plural(k, BR.y)} in your ${BUILDS[st.type].name.toLowerCase()}!`, 'good', 'penborn'); }
           } else if (males && pn.an.length + born.length < P.cap) {
@@ -2349,10 +2352,20 @@ function start(opts = {}) {
       if (changed) ev({ k: 'struct', s: structOut(st) });
     }
   }
+  // Keep the animal's condition and pack private on the server while penned.
+  function unpen(sp, q, p, owner, follow) {
+    const a = spawnAnimal(sp, p.x, p.z, q.owner || owner, { sex: q.s, ag: q.ag, name: q.nm });
+    if (q.pet) a.pet = q.pet;
+    if (sp === 'cattle' && q.p > 0) a.pregnancy = q.p;
+    if (q.health != null) a.hp = Math.max(1, Math.round(a.maxHp * q.health));
+    if (q.sta != null) { a.sta = q.sta; a.exh = !!q.exh; }
+    a.ai.follow = follow;
+    return a;
+  }
   // let the animals out of a pen that is taken down or broken: they come out tame and stay put
   function penSpill(st) {
     const pn = st.pen; if (!pn) return; const sp = penKey(st);
-    for (const q of pn.an) { const p = spawnPoint(st.x, st.z, 0.5, 3.5); const a = spawnAnimal(sp, p.x, p.z, st.owner || null, { sex: q.s, ag: q.ag, name: q.nm }); if (a && a.ai) a.ai.follow = false; }
+    for (const q of pn.an) { const p = spawnPoint(st.x, st.z, 0.5, 3.5); unpen(sp, q, p, st.owner || null, false); }
     const loot = Object.entries(pn.food).filter(([, n]) => n > 0).map(([id, n]) => ({ id, n })); if (pn.eggs) loot.push({ id: 'egg', n: pn.eggs }); if (loot.length) lootBag(st.x + 1.5, st.z, loot, BUILDS[st.type].name + ' feed box');
     st.pen = null;
   }
@@ -2363,16 +2376,28 @@ function start(opts = {}) {
     const pn = penInit(st), BR = S.BREED[P.sp], nm = BUILDS[st.type].name.toLowerCase();
     if (m.op === 'in') {   // every animal of yours of the right kind nearby walks in
       const room = P.cap - pn.an.length - pn.nest.length; if (room <= 0) return c.msg(`The ${nm} is full (${P.cap}).`, 'info', 'pen');
-      const list = [...W.chars.values()].filter(a => a.sp === P.sp && a.alive && a.owner === c.name && !a.rider && Math.hypot(a.x - st.x, a.z - st.z) < 14 && (m.aid == null || a.id === +m.aid)).slice(0, room);
-      if (!list.length) return c.msg(`Bring your tamed ${SPECIES[P.sp].name.toLowerCase()}s close to the ${nm} first (they follow you when you press F on them).`, 'info', 'pen');
-      const cnt = {}; for (const a of list) { pn.an.push({ s: a.sex || 'f', ag: a.ag ?? 1, nm: a.petName || undefined }); cnt[a.name] = (cnt[a.name] || 0) + 1; ev({ k: 'zdust', x: r2(a.x), z: r2(a.z) }); removeChar(a); }
+      const list = [...W.chars.values()].filter(a => a.sp === P.sp && a.alive && a.owner === c.name && !a.rider && !a.wagon && !a.heldBy && a.state === 'active' && Math.hypot(a.x - st.x, a.z - st.z) < 14 && (m.aid == null || a.id === +m.aid)).slice(0, room);
+      if (!list.length) return c.msg(`Bring your tamed ${animalPlural(P.sp).toLowerCase()} close to the ${nm} first (they follow you when you press F on them).`, 'info', 'pen');
+      const cnt = Object.create(null);
+      for (const a of list) {
+        const title = S.animalTitle(a.sp, a.sex, a.ag);
+        pn.an.push({ s: a.sex || 'f', ag: a.ag ?? 1, nm: a.petName || undefined, pet: a.pet, p: a.pregnancy,
+          owner: a.pet?.bags || a.pet?.armor ? a.owner : undefined, health: a.hp / a.maxHp, sta: a.sta, exh: a.exh });
+        cnt[title] = (cnt[title] || 0) + 1; ev({ k: 'zdust', x: r2(a.x), z: r2(a.z) }); removeChar(a);
+      }
       const txt = Object.entries(cnt).map(([w, n]) => n === 1 ? `a ${w.toLowerCase()}` : plural(n, w)).join(' and '); penNote(st, `${c.name} put in ${txt}.`); c.msg(`You put ${txt} in the ${nm}.`, 'good');
     } else if (m.op === 'out') {
-      const q = pn.an[m.i | 0]; if (!q) return; pn.an.splice(m.i | 0, 1); q.t = null;
-      const P2 = S.penYardPt(st.type, st.x, st.z, st.rot, 0.5, 1), r = S.towerRot(st.rot), gx = P2.x + Math.sin(r) * 1.4, gz = P2.z + Math.cos(r) * 1.4, p = spawnPoint(gx, gz, 0, 1.5) || { x: gx, z: gz };
-      const a = spawnAnimal(P.sp, p.x, p.z, c.name, { sex: q.s, ag: q.ag, name: q.nm }); if (a) { a.ai.follow = true; if (q.p > 0) penNote(st, `${c.name} let out a ${a.name.toLowerCase()} that was expecting; she lost her young.`); else penNote(st, `${c.name} let out a ${a.name.toLowerCase()}.`); c.msg(`Your ${a.name.toLowerCase()} follows you.`, 'good'); }
+      const q = pn.an[m.i | 0]; if (!q) return;
+      if (q.owner && q.owner !== c.name) return c.msg('Only the owner can let out an equipped animal.', 'info', 'pen');
+      pn.an.splice(m.i | 0, 1); q.t = null;
+      const r = S.towerRot(st.rot), exit = P.hz + 1.7;
+      const p = spawnPoint(st.x + Math.sin(r) * exit, st.z + Math.cos(r) * exit, 0, 1);
+      const a = unpen(P.sp, q, p, c.name, true);
+      const note = a.pregnancy ? ' Her pregnancy will resume in a cattle pen.' : q.p > 0 ? ' She lost her young.' : '';
+      penNote(st, `${c.name} let out a ${a.name.toLowerCase()}.${note}`);
+      c.msg(`Your ${a.name.toLowerCase()} follows you.${note}`, 'good');
     } else if (m.op === 'put' || m.op === 'get') {
-      const k = m.item; if (!BR.food.includes(k)) return c.msg(`The ${SPECIES[P.sp].name.toLowerCase()}s won't eat that.`, 'info', 'pen'); const want = Math.max(1, Math.min(9999, m.n | 0 || 1));
+      const k = m.item; if (!BR.food.includes(k)) return c.msg(`The ${animalPlural(P.sp).toLowerCase()} won't eat that.`, 'info', 'pen'); const want = Math.max(1, Math.min(9999, m.n | 0 || 1));
       if (m.op === 'put') { const tot = Object.values(pn.food).reduce((a, n) => a + n, 0), n = Math.min(want, PEN_FOOD_MAX - tot, invCount(c, k)); if (n <= 0) return tot >= PEN_FOOD_MAX ? c.msg(`The feed box is full (${PEN_FOOD_MAX}).`, 'info', 'pen') : undefined; invTake(c, k, n); pn.food[k] = (pn.food[k] || 0) + n; if (pn.hungry && pn.debt >= 1) { pn.debt = Math.max(0, pn.debt - 1); pn.food[k]--; if (!pn.food[k]) delete pn.food[k]; pn.hungry = false; } }
       else { let n = Math.min(want, pn.food[k] || 0); if (n <= 0) return; n -= invAdd(c, k, n); if (n <= 0) return c.msg('Your bags are full.', 'info'); pn.food[k] -= n; if (!pn.food[k]) delete pn.food[k]; }
     } else if (m.op === 'eggs') {
@@ -2908,6 +2933,25 @@ function start(opts = {}) {
       if (SP.predator) w *= (0.35 + dg) * (night ? 1.5 : 1); if (sp === 'lion' && Math.hypot(x - S.TC.x, z - S.TC.z) < 200) continue; W0[sp] = w; tot += w; }
     if (!tot) return null; let r = Math.random() * tot; for (const sp in W0) { r -= W0[sp]; if (r <= 0) return sp; } return null;
   }
+  // Place the family together or skip the spawn. A single remaining wildlife slot
+  // shouldn't strand one adult, or force the other onto unsuitable terrain.
+  function spawnCattleHerd(x, z, limit = SPECIES.cattle.herd) {
+    const valid = (u, v) => S.inWorld(u, v, 8) && S.terrainH(u, v) >= S.WL + .3 &&
+      SPECIES.cattle.biomes.includes(S.BIOMES[S.biomeAt(u, v)].id) && freeAt(u, v) !== null;
+    if (limit < 2 || !valid(x, z)) return [];
+    const points = [{ x, z }], count = limit >= 3 && Math.random() < .45 ? 3 : 2;
+    for (let i = 0; i < 14 && points.length < count; i++) {
+      const angle = rand(0, 2 * Math.PI), d = rand(2.3, 3.5);
+      const u = x + d * Math.cos(angle), v = z + d * Math.sin(angle);
+      if (points.every(p => Math.hypot(p.x - u, p.z - v) >= 2.3) && valid(u, v)) points.push({ x: u, z: v });
+    }
+    if (points.length < 2) return [];
+    return points.map((p, i) => {
+      const a = spawnAnimal('cattle', p.x, p.z, null, i === 2 ? { ag: rand(.15, .6) } : { sex: i ? 'f' : 'm' });
+      a.wild = true; a.farT = 0; a.ai.home = { x, z };
+      return a;
+    });
+  }
   function stepWildlife() {
     huntLog = huntLog.filter(h => W.clock - h.t < 600);
     const pl = []; for (const c of W.chars.values()) if (c.kind === 'player' && c.alive && c.x <= S.DUN.x) pl.push(c);
@@ -2924,7 +2968,9 @@ function start(opts = {}) {
       if (!S.inWorld(x, z, 8) || freeAt(x, z) === null || S.terrainH(x, z) < S.WL + 0.3 || S.settlementAt(x, z, 14)) continue;
       if (pl.some(q => Math.hypot(q.x - x, q.z - z) < 42)) continue; let built = false; for (const st of W.structs.values()) if (Math.abs(st.x - x) < 12 && Math.abs(st.z - z) < 12) { built = true; break; } if (built) continue;
       let kills = 0; for (const h of huntLog) if (Math.hypot(h.x - x, h.z - z) < 100) kills++; if (Math.random() > 1 / (1 + 0.5 * kills)) continue;
-      const sp = wildPick(x, z); if (!sp) continue; const SP = SPECIES[sp], m = 1 + Math.floor(Math.random() * Math.min(SP.herd || 1, 3));
+      const sp = wildPick(x, z); if (!sp) continue;
+      if (sp === 'cattle') { spawnCattleHerd(x, z, (isNight() ? WILD.capNight : WILD.cap) - n); continue; }
+      const SP = SPECIES[sp], m = 1 + Math.floor(Math.random() * Math.min(SP.herd || 1, 3));
       for (let i = 0; i < m; i++) { const q = { x: x + rand(-2.5, 2.5), z: z + rand(-2.5, 2.5) }; if (freeAt(q.x, q.z) === null) continue; const c = spawnAnimal(sp, q.x, q.z, null, i > 0 && S.BREED[sp] && Math.random() < 0.3 ? { ag: rand(0.15, 0.6) } : null); if (c) { c.wild = true; c.farT = 0; } }
     }
   }
@@ -2974,7 +3020,7 @@ function start(opts = {}) {
         if (t === c || !t.alive || t.state === 'dead' || t.id === c.rider) continue; let R;
         if (calm && !t.sp && Math.hypot(t.vx, t.vz) < 4) continue;
         if (t.sp) { const TS = SPECIES[t.sp]; if (TS.predator && !t.owner && !SP.predator && !c.owner) R = SP.flee * 1.1; else continue; }
-        else { if (c.owner && t.name === c.owner) continue; if (this.calmT > 0 && t.name === this.calmBy) continue; R = SP.flee; const v = Math.hypot(t.vx, t.vz); if (t.crouch && v < 2.2) R *= 0.28; else if (v < 0.4) R *= 0.6; if (t.mount) R *= 0.6; if (c.owner) R *= 0.3; }
+        else { if (c.owner && t.name === c.owner) continue; if (this.calmT > 0 && t.name === this.calmBy) continue; R = SP.flee; const v = Math.hypot(t.vx, t.vz); if (t.crouch && v < 2.2) R = SP.sneakFlee ?? R * 0.28; else if (v < 0.4) R *= 0.6; if (t.mount) R *= 0.6; if (c.owner) R *= 0.3; }
         const d = Math.hypot(t.x - c.x, t.z - c.z); if (d < R && d < bd) { bd = d; best = t; }
       }
       return best;
@@ -5191,7 +5237,7 @@ function start(opts = {}) {
     for (const cl of clients) { const c = W.chars.get(cl.charId); if (!c) continue; const L = (by.get(c.name) || []).filter(a => Math.hypot(a.x - c.x, a.z - c.z) < 80); if (!L.length && !cl.hadPets) continue; cl.hadPets = L.length > 0;
       send(cl, { t: 'pets', L: L.slice(0, 8).map(a => [a.id, petName(a), Math.max(0, Math.round(a.hp)), Math.round(a.maxHp), Math.round(a.sta == null ? 100 : a.sta), c.mount === a.id ? 1 : 0]) }); } }
   function petOf(a) { return a.pet || (a.pet = { stance: 'def', armor: null, bags: null, inv: {} }); }
-  const petName = a => a.petName || SPECIES[a.sp].name;
+  const petName = a => a.petName || (a.sp === 'cattle' ? S.animalTitle(a.sp, a.sex, a.ag) : SPECIES[a.sp].name);
   const petStore = a => ({ name: 'pack', store: { stacks: a.pet && a.pet.bags ? S.petBagSlots(a.sp) : 0 } });
   function petOut(a, open) { const P = petOf(a), SP = SPECIES[a.sp]; return { t: 'pet', open: open ? 1 : undefined, id: a.id, sp: a.sp, name: petName(a), hp: Math.round(a.hp), mhp: Math.round(a.maxHp), stance: P.stance, follow: a.ai && a.ai.follow ? 1 : 0, armor: P.armor, bags: P.bags, inv: P.inv, slots: P.bags ? S.petBagSlots(a.sp) : 0, fights: SP.predator ? 1 : 0, mount: SP.mount ? 1 : 0 }; }
   const myPets = (c, r) => [...W.chars.values()].filter(a => a.sp && a.alive && a.owner === c.name && !SPECIES[a.sp].boat && Math.hypot(a.x - c.x, a.z - c.z) < r);
@@ -6315,7 +6361,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); running = false; clearTimeout(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { try { gcObs && gcObs.disconnect(); loopMon && loopMon.disable(); } catch (e) { } running = false; clearTimeout(loop); for (const cl of clients) { try { stashProfile(cl); if (cl.joined && !cl.match) saveCompanions(cl.name); } catch (e) { } } save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { tick, FORTS, structOut, stepPower, powerOp, ev, cgBuild, tryCast, sendProg, shipOp, shipCode, stepShips, dropAction, reefBanks, critters, stepCritters, stepGulls, GullAI, Salv, stepSalvage, salvageOp, roadProps, craft, lookChanged, packOn, quiverFix, invAdd, fireOp, sever, startRoll, startRoll, fortOp, stepFortAddons, shopOp, useAction: typeof useAction === 'function' ? useAction : null, takeItem, knockDown, townPopulate, stepPeddler, hwTrade, vendorOp, vendorOut, makeMine, mineEnter, usePortal, dungeons, portals, dunFree, petOp, petOf, petOut, animalUse, hostileTo, tryClimb, grabLog, dropCarry, dropAction, logWoods, spawnPlayer, deathTotem, mobaBarrel, towerRuin, laneOp, mobaBots, shopOp, mobaGain, mobaSpend, mobaWave, useAbility, damageTower, die, command, mobaJoin, mobaLeave, mobaEnd, match: () => Match, storeOp, plotUse, hwPickJob, hwFind, hwMembers, hwInv, hurt, stepWildlife, sleepIn, wake, shipFurniture, wallCross, hostileTo, TOWN, castSkill, stepWardens, hwRaidStep, findPath, losClear, navBuild, NAV, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, fireBroadside, stepProjectiles, projs } };
+  return { stop, port, world: W, save, _debug: { tick, FORTS, structOut, spawnCattleHerd, stepPower, powerOp, ev, cgBuild, tryCast, sendProg, shipOp, shipCode, stepShips, dropAction, reefBanks, critters, stepCritters, stepGulls, GullAI, Salv, stepSalvage, salvageOp, roadProps, craft, lookChanged, packOn, quiverFix, invAdd, fireOp, sever, startRoll, startRoll, fortOp, stepFortAddons, shopOp, useAction: typeof useAction === 'function' ? useAction : null, takeItem, knockDown, townPopulate, stepPeddler, hwTrade, vendorOp, vendorOut, makeMine, mineEnter, usePortal, dungeons, portals, dunFree, petOp, petOf, petOut, animalUse, hostileTo, tryClimb, grabLog, dropCarry, dropAction, logWoods, spawnPlayer, deathTotem, mobaBarrel, towerRuin, laneOp, mobaBots, shopOp, mobaGain, mobaSpend, mobaWave, useAbility, damageTower, die, command, mobaJoin, mobaLeave, mobaEnd, match: () => Match, storeOp, plotUse, hwPickJob, hwFind, hwMembers, hwInv, hurt, stepWildlife, sleepIn, wake, shipFurniture, wallCross, hostileTo, TOWN, castSkill, stepWardens, hwRaidStep, findPath, losClear, navBuild, NAV, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, fireBroadside, stepProjectiles, projs } };
 }
 
 module.exports = { start, VERSION };

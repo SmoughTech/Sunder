@@ -2,7 +2,7 @@
 // handles the rest of its life, even after the animal has left view.
 const WildSigns=(()=>{
   const T=THREE,{min,max,abs,sin,cos,PI}=Math;
-  const patterns={horse:[0,.225,.245],elk:[1,.176,.235],deer:[1,.128,.186],
+  const patterns={horse:[0,.225,.245],cattle:[1,.206,.246],elk:[1,.176,.235],deer:[1,.128,.186],
     goat:[1,.112,.142],boar:[1,.162,.192],wolf:[2,.157,.179],fox:[2,.103,.126],
     snow_wolf:[2,.18,.206],ash_hound:[2,.176,.21],lion:[3,.183,.184],bear:[4,.265,.31],
     rabbit:[5,.066,.124],chicken:[6,.119,.139],lurker:[7,.186,.226]};

@@ -17,7 +17,7 @@ const Pets = {
     if (!this.hd) { const d = this.hd = document.createElement('div'); d.style.cssText = 'position:fixed;left:18px;top:128px;z-index:19;width:190px;pointer-events:none;font:600 11px/1.2 Georgia,serif;color:#e8e0cc;text-shadow:0 1px 2px #000'; document.body.appendChild(d); }
     const d = this.hd, inLane = typeof Lane !== 'undefined' && Lane.side; d.style.display = L && L.length && !inLane ? 'block' : 'none'; if (!L || !L.length) return;
     const bar = (v, mx, col, h) => `<div style="height:${h}px;margin-top:2px;border-radius:3px;background:rgba(0,0,0,0.55);overflow:hidden"><div style="height:100%;width:${Math.max(0, Math.min(100, v / mx * 100))}%;background:${col}"></div></div>`;
-    d.innerHTML = L.map(p => `<div style="margin-bottom:7px"><div style="display:flex;justify-content:space-between"><span>${escH(p[1])}${p[5] ? ' <small style="opacity:.8">(riding)</small>' : ''}</span><span style="opacity:.75">${p[2]}/${p[3]}</span></div>${bar(p[2], p[3], '#c8483a', 6)}${bar(p[4], 100, p[4] < 30 ? '#c8a03a' : '#7ab648', 4)}</div>`).join('');
+    d.innerHTML = L.map(p => `<div style="margin-bottom:7px"><div style="display:flex;justify-content:space-between"><span>${escH(p[1])}${p[5] ? ' <small style="opacity:.8">(riding)</small>' : ''}</span><span style="opacity:.75">${p[2]}/${p[3]}</span></div>${bar(p[2], p[3], '#c8483a', 6)}${bar(p[4], SH.STA.max, p[4] < .3 * SH.STA.max ? '#c8a03a' : '#7ab648', 4)}</div>`).join('');
   },
   on(m) { this.p = m; this.stance = m.stance; if (m.open) this.open = true; if (this.open) this.draw(); },
   toggle() { if (this.open) this.close(); else send({ t: 'pet', op: 'open' }); },
@@ -31,6 +31,13 @@ const Pets = {
     const cell = (a, id, n) => `<span data-a="${a}" data-v="${id}" title="${escH(nm(id))} ×${n}" style="position:relative;display:inline-block;width:38px;height:38px;margin:2px;border-radius:5px;background:rgba(255,255,255,0.06);border:1px solid rgba(232,200,120,0.22);cursor:pointer"><img src="${icon(id)}" alt="" style="width:100%;height:100%">${n > 1 ? `<i style="position:absolute;right:2px;bottom:0;font:700 11px Georgia;color:#fff;text-shadow:0 0 3px #000">${n}</i>` : ''}</span>`;
     let h = `<div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:16px;color:#ffe9b0">${escH(p.name)}</b><span data-a="close" style="cursor:pointer;opacity:.7">✕</span></div>`;
     h += `<div style="height:7px;margin:5px 0 2px;border-radius:4px;background:rgba(255,255,255,0.12);overflow:hidden"><div style="height:100%;width:${Math.max(0, Math.min(100, p.hp / p.mhp * 100))}%;background:#c8483a"></div></div><div style="font-size:11px;opacity:.75">${p.hp}/${p.mhp} health${p.mount ? ' · press F beside it to ride' : ''}</div>`;
+    if (p.sp === 'cattle') {
+      const look = Net.chars.get(p.id)?.look;
+      const title = look?.sex ? SH.animalTitle(p.sp, look.sex, look.ag) : '';
+      const hint = look?.ag < 1 ? 'Keep this calf fed in a Cattle Pen until it grows up.' :
+        'Keep a bull and a cow together in a Cattle Pen for calves. Either adult can work as an ox at the Draft Mill.';
+      h += `<div style="margin-top:7px;color:#e8d6ab">${title && title !== p.name ? '<b>' + title + '</b> · ' : ''}${hint} Saddlebags hold ${SH.petBagSlots(p.sp)} stacks.</div>`;
+    }
     h += `<div style="margin-top:9px;opacity:.75">Orders</div>` + btn('follow', 1, 'Follow', p.follow) + btn('follow', 0, 'Stay', !p.follow) + (p.fights ? btn('attack', 1, 'Attack what I point at', false) : '');
     h += `<div style="margin-top:7px;opacity:.75">Stance${p.fights ? '' : ' <small>(this animal does not fight)</small>'}</div>` + btn('stance', 'agg', 'Aggressive', p.stance === 'agg', 'Goes for bandits, the dead and wild predators that come near') + btn('stance', 'def', 'Defensive', p.stance === 'def', 'Fights what attacks you') + btn('stance', 'pas', 'Passive', p.stance === 'pas', 'Never fights unless ordered');
     const mine = id => y.inv.filter(q => q && q.id === id && !q.en).length;

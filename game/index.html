@@ -241,7 +241,9 @@ html.joining #joinStatus{display:flex;flex-direction:column;align-items:center;c
 #powerPanel small{display:block;color:#c0b7a4;font:12px/1.4 system-ui;margin-top:6px}
 #powerPanel .mini:enabled:hover,#powerClose:hover{color:white}
 #powerPanel .mini:disabled{cursor:default;opacity:.5}
-#powerPanel .powerRow+.powerRow,#powerPanel button[data-power-op=hitch],#powerPanel button[data-power-op=release]{margin-top:7px}
+#powerPanel .powerRow+.powerRow{margin-top:7px}
+#powerHorse .draftActions{display:flex;gap:8px;margin-top:9px}
+#powerHorse .draftActions button{flex:1}
 #powerOrder{margin-top:12px;border-top:1px solid #ffffff14;padding:10px 0 5px}
 #powerOrder>label{display:flex;align-items:center;gap:6px;margin-bottom:8px;color:var(--gold2);cursor:pointer}
 #powerOrder input[type=checkbox]{accent-color:var(--gold);margin:0}
@@ -1064,7 +1066,11 @@ body.inventory-open #fbar{display:none!important}
     <div class="powerTrack"><div id="powerEnergy"></div></div>
     <div class="powerRow"><span id="powerFeed"></span><button class="mini" data-power-op="feed">Add wheat</button></div>
     <div class="powerRow"><span id="powerWater"></span><button class="mini" data-power-op="water">Pour a bucket</button></div>
-    <button class="mini" data-power-op="hitch">Hitch nearest horse</button><button class="mini" data-power-op="release">Unhitch horse</button>
+    <div class="draftActions">
+      <button class="mini" data-power-op="hitch">Hitch horse</button>
+      <button class="mini" data-power-op="ox">Hitch ox</button>
+      <button class="mini" data-power-op="release">Unhitch</button>
+    </div>
     <small id="powerHorseHint"></small>
   </div>
   <div id="powerCrank" class="hidden">
@@ -2804,6 +2810,7 @@ defItem('carcass_gull', { name: 'Seagull Carcass', slot: null, cat: 'Game', desc
 defItem('carcass_chicken', { name: 'Chicken Carcass', slot: null, cat: 'Game', desc: 'Pluck it with a knife (crafting panel) for meat and feathers.' });
 defItem('carcass_deer', { name: 'Deer Carcass', slot: null, cat: 'Game', desc: 'Too heavy to carry. Press F with a knife to butcher it.' });
 defItem('carcass_lion', { name: 'Mountain Lion Carcass', slot: null, cat: 'Game', desc: 'Press F with a knife to butcher it.' });
+defItem('carcass_cattle', { name: 'Cattle Carcass', slot: null, cat: 'Game', desc: 'Too heavy to carry. Press E with a knife to butcher it for beef and hide.' });
 defItem('carcass_horse', { name: 'Horse Carcass', slot: null, cat: 'Game', desc: 'Press F with a knife to butcher it.' });
 for (const k of ['fox', 'goat', 'elk', 'boar', 'wolf', 'snow_wolf', 'bear', 'lurker', 'ash_hound']) defItem('carcass_' + k, { name: window.SHARED.ITEMS['carcass_' + k].name, slot: null, cat: 'Game', desc: 'Too heavy to carry. Press F with a knife to butcher it.' });
 defItem('game_meat', { name: 'Raw Game Meat', slot: null, cat: 'Food', food: 4, desc: 'Boar, elk, goat, bear or wolf. Cook it first.' });
@@ -2819,16 +2826,19 @@ defItem('venison', { name: 'Raw Venison', slot: null, cat: 'Food', food: 5, desc
 defItem('venison_steak', { name: 'Venison Steak', slot: null, cat: 'Food', food: 25, desc: 'Rich and lean.' });
 defItem('lion_meat', { name: 'Raw Lion Meat', slot: null, cat: 'Food', food: 4, desc: 'Tough. Cook it first.' });
 defItem('lion_steak', { name: 'Lion Steak', slot: null, cat: 'Food', food: 22, desc: 'Chewy.' });
+defItem('beef', { name: 'Raw Beef', slot: null, cat: 'Food', food: 4, desc: 'Cook over a fire for steak, or smoke on a rack for jerky.' });
+defItem('beef_steak', { name: 'Beef Steak', slot: null, cat: 'Food', food: 24, desc: 'A thick cut of beef, seared over the fire. Restores health.' });
 defItem('horse_meat', { name: 'Raw Horse Meat', slot: null, cat: 'Food', food: 4, desc: 'Cook it first.' });
 defItem('horse_steak', { name: 'Horse Steak', slot: null, cat: 'Food', food: 22, desc: 'Filling.' });
 defItem('rabbit_pelt', { name: 'Rabbit Pelt', slot: null, cat: 'Hide', desc: 'Three make a fur hood.' });
 defItem('feather', { name: 'Feather', slot: null, cat: 'Resource', desc: 'Light and soft. Fletching comes later.' });
 defItem('mine_blueprint', { name: 'Mine Blueprint', slot: null, cat: 'Resources', desc: 'A surveyor\'s plan for sinking a mine shaft. You need one in your bags to lay out a Mine Shaft, and it is used up. Travelling peddlers sell them.' });
-defItem('saddlebags', { name: 'Saddlebags', slot: null, cat: 'Pet gear', desc: 'A pair of bags for a tamed animal. Put them on from the pet menu. A horse carries 12 stacks in them, a lion 8, a wolf or deer 6, small animals 3.' });
+defItem('saddlebags', { name: 'Saddlebags', slot: null, cat: 'Pet gear', desc: 'A pair of bags for a tamed animal. Put them on from the pet menu. Cattle carry 16 stacks, horses 12, lions and bears 8, wolves, deer and boars 6, and small animals 3.' });
 defItem('barding_leather', { name: 'Leather Barding', slot: null, cat: 'Pet gear', desc: 'Hide armour for a tamed animal of any kind. Put it on from the pet menu: the animal takes a quarter less damage.' });
 defItem('barding_iron', { name: 'Iron Barding', slot: null, cat: 'Pet gear', desc: 'Plate armour for a tamed animal of any kind. Put it on from the pet menu: the animal takes 45% less damage.' });
 defItem('deer_hide', { name: 'Deer Hide', slot: null, cat: 'Hide', desc: 'Stitch it into leather caps, boots, pants and jerkins at a crafting table.' });
 defItem('lion_pelt', { name: 'Lion Pelt', slot: null, cat: 'Hide', desc: 'Make a cape out of it at a crafting table.' });
+defItem('cattle_hide', { name: 'Cattle Hide', slot: null, cat: 'Hide', desc: 'Use this thick hide as padding at an armor workbench.' });
 defItem('horse_hide', { name: 'Horse Hide', slot: null, cat: 'Hide', desc: 'Thick hide.' });
 defItem('cape_lion', { name: 'Lion Pelt Cape', slot: 'back', cat: 'Cape', armor: { torso: 0.04 }, cape: { c: 0xc8955a, len: 0.75 } });
 defItem('cape_wolf', { name: 'Wolf Pelt Cloak', slot: 'back', cat: 'Cape', armor: { torso: 0.05 }, cape: { c: 0x7a7670, len: 0.8 } });
@@ -2948,6 +2958,29 @@ function resourceModel(id) {
   else if (id === 'sea_barrel') { const wd = mat(0x7a5634, { rough: 0.9 }), ir = mat(0x3a3a3e, { metal: 0.5 }); const b = mk(cyl(0.3, 0.3, 0.8, 12), wd, 0, 0, 0); b.rotation.z = Math.PI / 2; b.scale.set(1, 1, 1); g.add(b); const mid = mk(sph(0.34, 12), wd, 0, 0, 0); mid.scale.set(1.15, 0.95, 0.95); g.add(mid); for (const x of [-0.3, 0, 0.3]) { const h = mk(cyl(0.335 + (x ? -0.02 : 0.03), 0.335 + (x ? -0.02 : 0.03), 0.04, 12, true), ir, x, 0, 0); h.rotation.z = Math.PI / 2; g.add(h); } g.rotation.y = 0.4; }
   else if (id === 'sea_remains') { const m = mat(0xa83a38, { rough: 0.7 }), w = mat(0xe8e0d0); for (let i = 0; i < 4; i++) { const b = mk(sph(0.14, 8), i % 2 ? m : mat(0x8a3030), (i - 1.5) * 0.18, 0.02, (i % 2) * 0.15 - 0.07); b.scale.set(1.3, 0.45, 1); g.add(b); } g.add(mk(cyl(0.02, 0.02, 0.5, 5), w, 0, 0.06, 0).rotateZ(Math.PI / 2)); }
   else if (id === 'driftwood') { const m = mat(0xb8ac98, { rough: 1 }); const l = mk(cyl(0.07, 0.09, 0.9, 7), m); l.rotation.z = Math.PI / 2; l.rotation.y = 0.2; g.add(l); const br = mk(cyl(0.025, 0.035, 0.35, 5), m, 0.15, 0.05, 0.1); br.rotation.set(0.9, 0, 0.6); g.add(br); }
+  else if (id === 'beef' || id === 'beef_steak') {
+    const cooked = id === 'beef_steak', bone = mat(cooked ? 0xe7b97d : 0xffead0);
+    const cut = mk(cyl(.1, .105, .04, 12), mat(cooked ? 0x703016 : 0xb82b32, { rough: .65 }), 0, .02);
+    cut.scale.z = .74; g.add(cut);
+    // Leave the T-bone visible on both the raw cut and the seared steak.
+    g.add(mk(box(.016, .045, .1), bone, .018, .023, .002));
+    g.add(mk(box(.1, .046, .014), bone, .012, .024, -.046));
+    if (cooked) for (const x of [-.065, -.035, -.005, .05]) {
+      const mark = mk(box(.009, .004, .075), mat(0x411a10), x, .041, .008);
+      mark.rotation.y = .22; g.add(mark);
+    }
+  }
+  else if (id === 'cattle_hide') {
+    const hide = mat(0x924c2a, { rough: 1 }), lining = mat(0xe9c698, { rough: 1 });
+    g.add(mk(box(.4, .018, .29), lining, 0, .01));
+    g.add(mk(box(.4, .012, .29), hide, 0, .025));
+    for (const [x, z, r] of [[-.12, .04, .065], [.09, -.025, .07], [.02, .08, .036]]) {
+      const patch = mk(cyl(r, r, .004, 7), lining, x, .032, z);
+      patch.scale.z = .76; g.add(patch);
+    }
+    g.add(mk(cyl(.04, .04, .4, 9), hide, 0, .055, -.115).rotateZ(Math.PI / 2));
+    g.add(mk(cyl(.026, .026, .406, 9), lining, 0, .055, -.115).rotateZ(Math.PI / 2));
+  }
   else if (['skinned_rabbit', 'plucked_chicken', 'venison', 'lion_meat', 'horse_meat', 'game_meat', 'cooked_rabbit', 'roast_chicken', 'venison_steak', 'lion_steak', 'horse_steak', 'game_steak', 'shark_meat', 'shark_steak', 'whale_meat', 'whale_steak', 'crab_meat', 'boiled_crab'].includes(id)) {
     const ck = /cooked|roast|steak/.test(id), poultry = /rabbit|chicken/.test(id); const m = mat(ck ? 0x8a4a20 : id === 'plucked_chicken' ? 0xf0d0b0 : 0xb0383a, { rough: 0.7 });
     if (poultry) { const b = mk(sph(0.08, 8), m); b.scale.set(1, 0.7, 1.3); b.position.y = 0.05; g.add(b); for (const s of [-1, 1]) { const l = mk(cyl(0.022, 0.012, 0.09, 6), m); l.rotation.x = 1.2; l.position.set(s * 0.04, 0.04, -0.1); g.add(l); } }
@@ -4630,6 +4663,7 @@ function damageChar(t, o) {
 /* ================= ANIMALS ================= */
 // Each beast faces +z in its own space; legs are two-bone IK chains that step on the ground.
 const BEAST_DEF = {
+  cattle: { len: 1.78, bw: 0.405, bh: 0.441, back: 1.03, hipH: 0.88, legT: 0.15, legB: 0.076, uLeg: 0.474, lLeg: 0.48, neckL: 0.515, neckA: 0.29, neckR: 0.226, headL: 0.522, headR: 0.17, ear: [0.061, 0.156], tail: 'thin', tailL: 0.92, cols: [0x703e28, 0x4b3128, 0x97482b, 0x553526, 0x3b302d, 0xac6940], belly: 0xc99d6d, hoof: 0x2a2420, stride: 1.69, lift: 0.11 },
   horse: { len: 1.75, bw: 0.3, bh: 0.38, back: 1.3, hipH: 1.14, legT: 0.12, legB: 0.065, uLeg: 0.6, lLeg: 0.62, neckL: 0.78, neckA: 0.85, neckR: 0.15, headL: 0.56, headR: 0.11, ear: [0.035, 0.13], tail: 'hair', tailL: 0.75, cols: [0x6a4630, 0x4a2e1e, 0x8a5a36, 0x3a3330, 0xb8b0a4, 0x2a2420], mane: 0x24180f, hoof: 0x2a2420, stride: 2.0, lift: 0.14 },
   deer: { len: 1.05, bw: 0.18, bh: 0.23, back: 1.0, hipH: 0.88, legT: 0.055, legB: 0.03, uLeg: 0.47, lLeg: 0.5, neckL: 0.52, neckA: 1.0, neckR: 0.075, headL: 0.3, headR: 0.07, ear: [0.035, 0.12], tail: 'short', tailL: 0.12, cols: [0x9a6a3e, 0x8a5c34, 0xa87848], belly: 0xe8dcc4, hoof: 0x2a2420, antlers: true, stride: 1.5, lift: 0.12 },
   lion: { len: 1.2, bw: 0.2, bh: 0.22, back: 0.74, hipH: 0.64, legT: 0.08, legB: 0.055, uLeg: 0.36, lLeg: 0.37, neckL: 0.3, neckA: 0.35, neckR: 0.11, headL: 0.26, headR: 0.15, ear: [0.04, 0.05], tail: 'thin', tailL: 0.85, cols: [0xc8955a, 0xb88550, 0xd0a066], belly: 0xead8bc, hoof: 0x9a7a56, paw: true, stride: 1.3, lift: 0.1 },
@@ -4660,7 +4694,7 @@ const BEAST_DEF = {
   chicken: { bird: true, cols: [0xf0ece4, 0x9a5a2a, 0x6a4a2a, 0xd8c8a8], comb: 0xd02a1a, leg: 0xd8a830, stride: 0.3 }
 };
 const _bA = new V3(), _bB = new V3(), _bM = new V3(), _bE = new V3(), _bP = new V3(), _bQ = new V3();
-const BEAST_SEX = { chicken: [1.15, 1], horse: [1.04, 0.97], deer: [1.06, 0.94], lion: [1.08, 0.9], wolf: [1.06, 0.95], rabbit: [1.04, 0.98] };   // male, female size
+const BEAST_SEX = { chicken: [1.15, 1], horse: [1.04, 0.97], cattle: [1.06, 0.965], deer: [1.06, 0.94], lion: [1.08, 0.9], wolf: [1.06, 0.95], rabbit: [1.04, 0.98] };   // male, female size
 function limb(mesh, a, b, ref) { orientTo(mesh, a, b, ref); mesh.scale.set(1, Math.max(0.001, a.distanceTo(b)), 1); }
 
 class Beast {
@@ -4970,6 +5004,13 @@ function beastCry(b) {
     case 'horse': SFX.tone({ f: 620, f2: 380, dur: 0.5, v: 0.12, type: 'sawtooth', pos: p }); SFX.tone({ f: 540, f2: 300, dur: 0.6, v: 0.08, type: 'square', pos: p }); break;
     case 'lion': SFX.noise({ dur: 0.7, f: 260, f2: 140, q: 2, v: 0.35, type: 'lowpass', pos: p, a: 0.06 }); SFX.tone({ f: 120, f2: 80, dur: 0.6, v: 0.16, type: 'sawtooth', pos: p }); break;
     case 'deer': SFX.tone({ f: 900, f2: 500, dur: 0.25, v: 0.08, type: 'triangle', pos: p }); break;
+    case 'cattle': {
+      const f = b.ag < 1 ? 228 : b.sex === 'm' ? 101 : 138;
+      SFX.tone({ f, f2: f * 0.72, dur: 1.14, a: 0.19, v: 0.14, type: 'triangle', pos: p });
+      SFX.tone({ f: f * 2, f2: f * 1.44, dur: 0.94, a: 0.22, v: 0.07, type: 'sine', pos: p });
+      SFX.noise({ dur: 0.81, f: 430, f2: 220, q: 2, v: 0.07, type: 'bandpass', pos: p, a: 0.14 });
+      break;
+    }
     case 'elk': SFX.tone({ f: 700, f2: 1300, dur: 0.6, v: 0.08, type: 'triangle', pos: p }); break;
     case 'goat': SFX.tone({ f: 700, f2: 620, dur: 0.4, v: 0.07, type: 'square', pos: p }); break;
     case 'fox': SFX.tone({ f: 1400, f2: 900, dur: 0.18, v: 0.06, type: 'sawtooth', pos: p }); break;
@@ -7172,7 +7213,7 @@ function towerFrame(g, type, m, ghost) {
   const lz = H + 0.24, lt = D + 0.9; for (const sx of [-0.27, 0.27]) { const r = mk(box(0.07, lt, 0.07), beam, sx, lt / 2, lz); g.add(r); } for (let y = 0.3; y < lt - 0.1; y += 0.32) g.add(mk(box(0.54, 0.05, 0.06), board, 0, y, lz));
 }
 /* animal pens: a fenced yard (gate on local +z) with a house at the back. The animals inside are drawn by Pens */
-function penModel(g, type, m, ghost, d) {
+function penModel(g, type, m, d) {
   const P = SH.PENS[type], hx = P.hx, hz = P.hz, F = P.fence, [a0, b0, a1, b1, hh] = P.house, R = (geo, mt, x, y, z, ry) => { const o = mk(geo, mt, x, y, z); if (ry) o.rotation.y = ry; g.add(o); return o; };
   const post = m(0x4a3424), rail = m(0x6a4a2c), board = m(0x7a5838), dark = m(0x2a2018), roof = m(0x5a3e30), straw = m(0xc8a85a), stone = m(0x8a847a), stone2 = m(0x6e6a62), wire = m(0x9a9a90);
   const pn = d && d.pen, food = pn ? Object.values(pn.food || {}).reduce((a, n) => a + n, 0) : 0, eggs = pn ? pn.eggs || 0 : 0;
@@ -7182,12 +7223,15 @@ function penModel(g, type, m, ghost, d) {
         if (gate && Math.hypot(cx, cz - hz) < 0.7) continue; R(box(0.5, 0.48, 0.5), (i + k) % 3 ? stone : stone2, cx, 0.25 + k * 0.48, cz, ang + ((i * 7 + k) % 5 - 2) * 0.05); }
       if (gate) { for (const sx of [-0.72, 0.72]) R(box(0.2, F + 0.3, 0.2), post, sx, (F + 0.3) / 2, hz); for (let i = 0; i < 6; i++) R(box(0.07, F - 0.1, 0.07), m(0x3a3a3a), -0.55 + i * 0.22, F / 2, hz); R(box(1.4, 0.08, 0.08), m(0x3a3a3a), 0, F - 0.1, hz); R(box(1.4, 0.08, 0.08), m(0x3a3a3a), 0, 0.2, hz); }
       return; }
-    for (let i = 0; i <= n; i++) { const t = i / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t; R(box(0.12, F + 0.55, 0.12), post, x, (F + 0.55) / 2 - 0.45, z); }
+    const gw = type === 'stable' || type === 'deer_paddock' || type === 'cattle_pen' ? 0.85 : 0.6;
+    for (let i = 0; i <= n; i++) { const t = i / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
+      if (gate && type === 'cattle_pen' && Math.abs(x) < gw) continue;
+      R(box(0.12, F + 0.55, 0.12), post, x, (F + 0.55) / 2 - 0.45, z); }
     const seg = (s0, s1) => { const sx = x0 + ux * s0, sz = z0 + uz * s0, ex = x0 + ux * s1, ez = z0 + uz * s1, cx = (sx + ex) / 2, cz = (sz + ez) / 2, w = s1 - s0; if (w < 0.05) return;
       if (type === 'kennel') { const k = Math.round(w / 0.16); for (let j = 0; j < k; j++) { const tt = s0 + (j + 0.5) * w / k; R(box(0.14, F - 0.05, 0.035), board, x0 + ux * tt, (F - 0.05) / 2, z0 + uz * tt, ang + Math.PI / 2); } R(box(0.05, 0.09, w), rail, cx, F - 0.25, cz, ang); }
       else if (type === 'chicken_coop' || type === 'rabbit_hutch') { for (const y of [0.08, F - 0.05]) R(box(0.05, 0.07, w), rail, cx, y, cz, ang); const k = Math.round(w / 0.12); for (let j = 1; j < k; j++) { const tt = s0 + j * w / k; R(box(0.012, F - 0.1, 0.012), wire, x0 + ux * tt, F / 2, z0 + uz * tt); } R(box(0.012, 0.012, w), wire, cx, F * 0.5, cz, ang); }
       else { const ys = type === 'deer_paddock' ? [0.45, 0.95, 1.4, F - 0.1] : [0.4, 0.85, F - 0.1]; for (const y of ys) R(box(0.07, 0.11, w), rail, cx, y, cz, ang); } };
-    if (!gate) seg(0, L); else { const gw = type === 'stable' || type === 'deer_paddock' ? 0.85 : 0.6; seg(0, L / 2 - gw); seg(L / 2 + gw, L);
+    if (!gate) seg(0, L); else { seg(0, L / 2 - gw); seg(L / 2 + gw, L);
       for (const sd of [-1, 1]) R(box(0.16, F + 0.7, 0.16), post, x0 + ux * (L / 2 + sd * gw), (F + 0.7) / 2 - 0.45, z0 + uz * (L / 2 + sd * gw));
       const gx = x0 + ux * L / 2, gz = z0 + uz * L / 2, gh = F - 0.1; for (const y of [0.25, gh / 2 + 0.1, gh]) R(box(0.06, 0.1, gw * 2 - 0.1), board, gx, y, gz, ang);
       for (const sx of [-1, 1]) R(box(0.06, gh, 0.08), board, gx + ux * sx * (gw - 0.1), gh / 2 + 0.1, gz + uz * sx * (gw - 0.1), ang);
@@ -7218,6 +7262,48 @@ function penModel(g, type, m, ghost, d) {
     for (const sx of [a0 + 0.12, a1 - 0.12]) for (const [sz, h] of [[b0 + 0.12, hh], [b1 - 0.12, hh - 0.45]]) R(box(0.16, h, 0.16), post, sx, h / 2, sz);
     const rf = R(box(W + 0.3, 0.07, D + 0.4), roof, cx, hh - 0.2, cz); rf.rotation.x = Math.atan2(0.45, D); for (let i = 0; i < 6; i++) { const r2 = R(box(0.05, 0.03, D + 0.42), dark, a0 + 0.2 + i * (W - 0.4) / 5, hh - 0.16, cz); r2.rotation.x = rf.rotation.x; }
     const rk = R(box(W * 0.6, 0.65, 0.45), straw, cx, 1.05, cz); rk.scale.y = food ? 1 : 0.15; for (let i = 0; i < 8; i++) { const sl = R(box(0.04, 0.8, 0.04), rail, cx - W * 0.28 + i * W * 0.08, 1.05, cz + 0.25); sl.rotation.x = -0.3; }
+  } else if (type === 'cattle_pen') {   // open-front cowshed with a thatched roof and three braced bays
+    const bay = (W - 0.24) / 3, front = b1 - 0.12, beam = hh - 0.94, ochre = m(0x94492e), oak = m(0xb4824b);
+    R(box(W - 0.24, beam, 0.12), ochre, cx, beam / 2, b0 + 0.14);
+    for (const x of [a0 + 0.14, a1 - 0.14]) R(box(0.12, beam, D - 0.24), ochre, x, beam / 2, cz);
+    for (const z of [b0 + 0.12, front]) {
+      R(box(W + 0.12, 0.2, 0.2), post, cx, beam, z);
+      for (let i = 0; i <= 3; i++) {
+        const x = cx + (i - 1.5) * bay;
+        R(box(0.2, beam - 0.1, 0.2), rail, x, (beam - 0.1) / 2, z);
+        if (z === front) for (const s of [-1, 1]) {
+          if ((!i && s < 0) || (i === 3 && s > 0)) continue;
+          R(box(0.76, 0.12, 0.14), board, x + s * 0.32, beam - 0.32, z).rotation.z = s * Math.PI / 4;
+        }
+      }
+    }
+    const rise = 0.86, half = D / 2 + 0.28, slope = Math.atan2(rise, half);
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) {
+      const t = (i + 0.5) / 3, thatch = i === 1 ? m(0xb28c46) : m(0xa67c3e);
+      R(box(W + 0.46, 0.16, Math.hypot(half, rise) / 3 + 0.05), thatch, cx, hh - 0.1 - rise * t - 0.025 * i, cz + s * half * t).rotation.x = s * slope;
+    }
+    R(box(W + 0.6, 0.16, 0.24), post, cx, hh - 0.08, cz);
+    // Bound hay bales to the left, a draft yoke hanging on the right.
+    for (const [dx, y] of [[-0.53, 0.38], [0.53, 0.38], [0, 1.05]]) {
+      const x = cx - bay + dx;
+      R(box(1, 0.66, 1.18), straw, x, y, cz);
+      for (const s of [-1, 1]) R(box(0.05, 0.68, 1.2), rail, x + s * 0.3, y, cz);
+    }
+    R(box(1.94, 0.16, 0.18), oak, cx + bay, 1.57, front);
+    for (const s of [-1, 1]) {
+      const x = cx + bay + s * 0.52;
+      R(box(0.04, beam - 1.57, 0.04), dark, x, (beam + 1.57) / 2, front);
+      for (const dx of [-0.24, 0.24]) R(box(0.06, 0.58, 0.06), board, x + dx, 1.3, front);
+      R(box(0.54, 0.06, 0.06), board, x, 1.02, front);
+    }
+    // Keep the manger within the shed's collision box, clear of the herd's path.
+    const z = b1 - 0.42;
+    R(box(2.3, 0.13, 0.66), dark, cx, 0.25, z);
+    for (const s of [-1, 1]) {
+      R(box(0.13, 0.72, 0.76), post, cx + s * 1.09, 0.36, z);
+      R(box(2.1, 0.43, 0.08), oak, cx, 0.46, z + s * 0.32).rotation.x = s * 0.25;
+    }
+    if (food) R(box(2.04, 0.2, 0.58), straw, cx, 0.68, z);
   } else if (type === 'stable') {   // a stable: board walls, three stalls with half doors, a gable roof with an overhang over the yard
     R(box(W, hh - 0.4, 0.12), board, cx, (hh - 0.4) / 2, b0 + 0.06); for (const sx of [a0 + 0.06, a1 - 0.06]) R(box(0.12, hh - 0.4, D), board, sx, (hh - 0.4) / 2, cz);
     for (let i = 0; i < 4; i++) { const x = a0 + i * W / 3; R(box(0.18, hh - 0.4, 0.18), post, Math.min(a1 - 0.09, Math.max(a0 + 0.09, x)), (hh - 0.4) / 2, b1 - 0.09); if (i && i < 3) R(box(0.08, 1.3, D - 0.2), board, x, 0.65, cz); }
@@ -7229,7 +7315,7 @@ function penModel(g, type, m, ghost, d) {
     R(new THREE.SphereGeometry(0.55, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), dark, cx, 0, b1 - 0.15).scale.set(1.2, 1.3, 0.5); for (let i = 0; i < 3; i++) { const bn = R(cyl(0.03, 0.03, 0.4, 5), m(0xe8e0c8), cx + 0.6 + i * 0.25, 0.04, b1 + 0.6 + i * 0.1); bn.rotation.set(Math.PI / 2, 0, i); }
   }
   // the feed box inside the fence by the gate (birds and rabbits), a trough for the others; it shows food when there is some
-  if (type !== 'stable' && type !== 'deer_paddock') { const fx = hx - 0.55, fz = hz - 0.45; R(box(0.7, 0.28, 0.34), board, fx, 0.14, fz); if (food) R(box(0.6, 0.04, 0.26), PEN_FOOD_COL[type] ? m(PEN_FOOD_COL[type]) : straw, fx, 0.27, fz); }
+  if (type !== 'stable' && type !== 'deer_paddock' && type !== 'cattle_pen') { const fx = hx - 0.55, fz = hz - 0.45; R(box(0.7, 0.28, 0.34), board, fx, 0.14, fz); if (food) R(box(0.6, 0.04, 0.26), PEN_FOOD_COL[type] ? m(PEN_FOOD_COL[type]) : straw, fx, 0.27, fz); }
 }
 const PEN_FOOD_COL = { kennel: 0x8a2a24, lion_den: 0x8a2a24, rabbit_hutch: 0xe07a2a, chicken_coop: 0xd8b85a };
 /* a ready-made house's roof, sitting on walls 2.6 m tall: a steep thatched or tiled gable along the long side, or a lean-to sloping to the front.
@@ -7344,7 +7430,8 @@ function structModel(type, ghost, frac, d) {
   if (SH.BUILDS[type] && ((SH.BUILDS[type].piece && type !== 'guard_post' && type !== 'claim_tower' && type !== 'lookout' && !SH.PENS[type] && !SH.BUILDS[type].prefab && type !== 'house_roof' && type !== 'dock') || type === 'bed')) return pieceModel(type, ghost, frac, d);
   const g = new THREE.Group(); const m = c => ghost ? GHOST_MAT : mat(c);
   if (ghost && (SH.POWER[type] || type === 'plank_pallet') && Structs.millPreview) return Structs.millPreview(type);
-  if (SH.PENS[type]) { penModel(g, type, m, ghost, d); if (!ghost) mergeGroup(g); return g; }
+  // Merge the timberwork before applying transparency so a planned pen also draws as one mesh.
+  if (SH.PENS[type]) { penModel(g, type, mat, d); mergeGroup(g); return ghost ? asGhost(g) : g; }
   if (SH.LIGHTS[type] && type !== 'firefly_lamp') { lightModel(g, type, m, ghost, !(d && d.off)); return g; }
   if (SH.BOATS[type]) { boatModel(g, type, m, 0x7a5232); return g; }
   if (type === 'dock') {   // plank decks on posts, drawn from the same boxes you walk on: pier, steps to the bank, landing, and for a ship dock the head, stairs and stage
@@ -7673,10 +7760,13 @@ const Lights = {
 
 /* ---------- placement mode ---------- */
 /* the placement preview: the real model in see-through ghost colours, so you can tell what you are placing (beds, doorways, windows, fences...) */
+function asGhost(g) {
+  g.traverse(o => { if (o.isMesh) { o.material = GHOST_MAT; o.castShadow = o.receiveShadow = false; } }); g.userData.mats = []; g.userData.door = null; return g;
+}
 function ghostModel(type) {
   const B = SH.BUILDS[type] || {}, shp = B.shape || type, real = type === 'bed' || (B.piece && !['floor', 'roof', 'steps', 'pal', 'plot'].includes(shp) && type !== 'guard_post' && type !== 'claim_tower');
   if (!real) return structModel(type, true, 0);
-  const g = structModel(type, false, 1, { preview: true }); g.traverse(o => { if (o.isMesh) { o.material = GHOST_MAT; o.castShadow = o.receiveShadow = false; } }); g.userData.mats = []; g.userData.door = null; return g;
+  return asGhost(structModel(type, false, 1, { preview: true }));
 }
 const groundPlane = new THREE.Plane(new V3(0, 1, 0), 0), _gp = new V3();
 const Build = {
@@ -8750,7 +8840,7 @@ const Towers = {
 /* animals kept in pens: drawn wandering the yard, pecking and grazing; rebuilt when one grows or is let out */
 // set an element's HTML only when it changed, so a panel that refreshes every second doesn't eat clicks
 Object.defineProperty(HTMLElement.prototype, 'hset', { set(h) { if (this._hs !== h || this.innerHTML === '' && h) { this._hs = h; this.innerHTML = h; } } });
-const PEN_ICON = { chicken: '🐔', rabbit: '🐇', deer: '🦌', horse: '🐎', lion: '🦁', wolf: '🐺' };
+const PEN_ICON = { chicken: '🐔', rabbit: '🐇', deer: '🦌', horse: '🐎', cattle: '🐂', lion: '🦁', wolf: '🐺' };
 const Pens = {
   list: new Map(),
   sync(s) { const e = this.list.get(s.id) || { beasts: [] }; e.dirty = true; this.list.set(s.id, e); },
@@ -8758,6 +8848,27 @@ const Pens = {
   at(x, z, pad) { let best = null, bd = 1e9; for (const s of Structs.map.values()) { const P = SH.PENS[s.type]; if (!P || !s.built) continue; const r = SH.towerRot(s.rot), c = Math.cos(r), sn = Math.sin(r), dx = x - s.x, dz = z - s.z, lx = dx * c - dz * sn, lz = dx * sn + dz * c;
       const d = Math.hypot(Math.max(0, Math.abs(lx) - P.hx), Math.max(0, Math.abs(lz) - P.hz)); if (d < pad && d < bd) { bd = d; best = s; } } return best; },
   clear(e) { for (const a of e.beasts) a.b.dispose(); e.beasts = []; },
+  yardPoint(s, beasts, moving) {
+    const cattle = s.type === 'cattle_pen';
+    // Cattle take up most of the paddock. Check resting spots and destinations
+    // when choosing a new grazing patch, never in the per-frame pose loop.
+    let best, score = -1;
+    for (let i = 0; i < 12; i++) {
+      const w = SH.penYardPt(s.type, s.x, s.z, s.rot, Math.random(), Math.random());
+      if (!cattle || !beasts.length) return w;
+      const p = moving?.b.pos;
+      if (p && Math.hypot(w.x - p.x, w.z - p.z) > 2) continue;
+      let room = Infinity;
+      for (const a of beasts) if (a !== moving) {
+        const q = a.b.pos;
+        room = Math.min(room, Math.hypot(w.x - q.x, w.z - q.z), Math.hypot(w.x - a.tx, w.z - a.tz));
+        if (p) room = Math.min(room, Math.hypot((w.x + p.x) / 2 - q.x, (w.z + p.z) / 2 - q.z));
+      }
+      if (room >= 2.25) return w;
+      if (room > score) { best = w; score = room; }
+    }
+    return moving && score < 1.8 ? moving.b.pos : best;
+  },
   update(dt) {
     const c = me();
     for (const [id, e] of this.list) {
@@ -8765,15 +8876,15 @@ const Pens = {
       const P = SH.PENS[s.type], an = (s.built && s.pen && s.pen.an) || [], near = c && Math.hypot(s.x - c.pos.x, s.z - c.pos.z) < 80;
       if (!near || !an.length) { if (e.beasts.length) this.clear(e); continue; }
       if (e.dirty || e.beasts.length !== an.length) { e.dirty = false;
-        for (let i = 0; i < an.length; i++) { const q = an[i], key = q[0] + '|' + Math.round(q[1] * 20); let a = e.beasts[i]; if (a && a.key === key) continue;
-          const p = a ? a.b.pos.clone() : (() => { const w = SH.penYardPt(s.type, s.x, s.z, s.rot, Math.random(), Math.random()); return new V3(w.x, 0, w.z); })(); if (a) a.b.dispose();
+        for (let i = 0; i < an.length; i++) { const q = an[i], key = q[0] + '|' + Math.floor(q[1] * 20); let a = e.beasts[i]; if (a && a.key === key) continue;
+          const p = a ? a.b.pos.clone() : (() => { const w = this.yardPoint(s, e.beasts); return new V3(w.x, 0, w.z); })(); if (a) a.b.dispose();
           const b = new Beast({ sp: P.sp, seed: id * 31 + i * 7 + 3, pos: p, yaw: Math.random() * 6.28, sex: q[0], ag: q[1] });
           b.inPen = true;
           e.beasts[i] = { b, key, t: Math.random() * 3, tx: p.x, tz: p.z }; }
         for (const a of e.beasts.splice(an.length)) a.b.dispose(); }
       const sp = SH.SPECIES[P.sp], walk = Math.min(1.1, sp.walk * 0.55);
       for (const a of e.beasts) { const b = a.b; a.t -= dt;
-        if (a.t <= 0) { const w = SH.penYardPt(s.type, s.x, s.z, s.rot, Math.random(), Math.random()); a.tx = w.x; a.tz = w.z; a.t = rand(3, 9); }
+        if (a.t <= 0) { const w = this.yardPoint(s, e.beasts, a); a.tx = w.x; a.tz = w.z; a.t = rand(3, 9); }
         const dx = a.tx - b.pos.x, dz = a.tz - b.pos.z, d = Math.hypot(dx, dz), step = walk * (b.ks || 1) * dt;
         if (d > 0.08 && a.t < 7) { b.pos.x += dx / d * Math.min(step, d); b.pos.z += dz / d * Math.min(step, d); b.yaw = Math.atan2(dx, dz); }
         b.gy = Math.max(GH(b.pos.x, b.pos.z), (s.y || 0) + 0.03); b.netUpdate(dt); }
@@ -8898,6 +9009,7 @@ function makeIcon(id) {
     const flat = mn === s0.y && s0.y < s0.z * 0.8; if (flat) pose.rotation.z = Math.PI * 0.75; else if (long > 1.7) pose.rotation.z = s1.x > s1.y ? Math.PI / 4 : -Math.PI / 4;
     dir.set(d.slot === 'off' && long <= 1.7 ? -0.35 : 0.22, 0.2, 1);
   } else if (id === 'branch' || id === 'log' || id.startsWith('log_')) model.rotation.set(0.4, 0.5, 0.3);
+  else if (id === 'beef' || id === 'beef_steak' || id === 'cattle_hide') dir.set(.55, 1.45, 1);
   else if (d.slot === 'hands') dir.set(-0.5, 0.3, 1);
   iconScene.add(pose); const b = bounds(), c = b.getCenter(new V3()); dir.normalize();
   iconCam.position.copy(c).addScaledVector(dir, 5); iconCam.lookAt(c); iconCam.updateMatrixWorld(true);
@@ -9210,15 +9322,29 @@ const UI = {
     const an = pn.an || [], adult = an.filter(q => q[1] >= 1), males = adult.filter(q => q[0] === 'm').length, fem = adult.filter(q => q[0] === 'f').length, food = Object.values(pn.food || {}).reduce((a, n) => a + n, 0);
     const per = an.reduce((a, q) => a + (q[1] >= 1 ? 1 : 0.5), 0) * BR.eat, lasts = per ? food / per * day / 3600 : 0, title = (sx, ag) => SH.animalTitle(P.sp, sx, ag);
     $('storeTitle').textContent = `${B.name.toUpperCase()} · ${an.length + (pn.nest || []).length}/${P.cap}`; $('storePerm').classList.add('hidden'); $('storeInL').textContent = `Feed box · ${food}`; $('storePutAll').textContent = 'Put all feed'; $('storeTakeAll').classList.toggle('hidden', !side);
-    const ico = PEN_ICON[P.sp] || '🐾', near = [...Net.chars.values()].filter(e => e.look && e.look.sp === P.sp && e.look.owner === Net.name && e.c && Math.hypot(e.c.pos.x - s.x, e.c.pos.z - s.z) < 14).length;
+    const herd = P.sp === 'cattle' ? 'cattle' : P.sp === 'deer' ? 'deer' : P.sp === 'wolf' ? 'wolves' : SH.SPECIES[P.sp].name.toLowerCase() + 's';
+    const ico = PEN_ICON[P.sp] || '🐾', near = [...Net.chars.values()].filter(e => e.look && e.look.sp === P.sp && e.look.owner === Net.name && e.c?.alive && !e.c.rider && Math.hypot(e.c.pos.x - s.x, e.c.pos.z - s.z) < 14).length;
     let breed;
     if (BR.lay) breed = fem ? (males ? `${fem} ${fem === 1 ? 'hen lays' : 'hens lay'} eggs; with a rooster they are fertile and hatch into chicks here (about ${Math.round(BR.hatch * day / 60)} min)` : `${fem} ${fem === 1 ? 'hen lays' : 'hens lay'} eggs to collect. Add a rooster and the eggs hatch into chicks instead`) : 'No hens: nothing lays. Put a hen in.';
+    else if (P.sp === 'cattle') {
+      const expecting = an.filter(q => q[2] > 0).length;
+      if (expecting > P.cap - an.length) breed = '<b style="color:#ffb06c">Make room for the ' + (expecting === 1 ? 'calf' : 'calves') + '</b>';
+      else if (expecting) breed = 'Keep expecting cows fed. Pregnancy pauses outside the pen';
+      else if (!males || !fem) breed = 'Keep a grown bull and cow here to raise a calf';
+      else if (an.length >= P.cap) breed = 'The pen is full. Make room for a calf';
+      else breed = 'Keep the bull and cow fed. Each cow can raise one calf at a time';
+    }
     else breed = males && fem ? `A ${BR.m.toLowerCase()} and ${fem === 1 ? 'a ' + BR.f.toLowerCase() : fem + ' ' + BR.f.toLowerCase() + 's'}: they will raise young (${BR.litter[0] === BR.litter[1] ? BR.litter[0] : BR.litter[0] + '–' + BR.litter[1]} at a time)` : `To breed, put in a grown ${BR.m.toLowerCase()} and a grown ${BR.f.toLowerCase()}.`;
     const info = $('storeInfo'); info.classList.remove('hidden');
     info.hset = `<div>${s.owner === Net.name ? 'Yours' : escH(s.owner) + "'s"} · ${pn.hungry ? '<b style="color:#ff8a70">Hungry: the feed box is empty</b>' : food ? `<b style="color:#9fd08a">Fed</b> · the feed lasts about ${lasts < 1 ? Math.max(1, Math.round(lasts * 60)) + ' min' : Math.round(lasts * 10) / 10 + ' h'}` : an.length ? 'Fed for now · add feed' : 'Empty'}</div>
       <div class="dim">${breed}. Eats ${BR.food.map(k => nm(k).toLowerCase()).join(', ')}.</div>
-      <div class="pens">${an.map((q, i) => `<div class="pa" ${side ? `data-out="${i}"` : ''} title="${side ? 'Click to let it out: it follows you' : ''}"><span class="ic">${q[1] < 1 && P.sp === 'chicken' && q[1] < 0.5 ? '🐣' : ico}</span><b>${q[3] ? escH(q[3]) : title(q[0], q[1])}</b> <span class="sx ${q[0]}">${q[0] === 'm' ? '♂' : '♀'}</span><i>${q[1] < 1 ? 'growing ' + Math.round(q[1] * 100) + '%' : q[2] > 0 ? 'expecting · ' + mins(q[2]) : 'grown'}</i></div>`).join('')}${(pn.nest || []).map(t => `<div class="pa egg"><span class="ic">🥚</span><b>Fertile egg</b><i>hatches in ${mins(t)}</i></div>`).join('')}${an.length || (pn.nest || []).length ? '' : `<div class="dim" style="grid-column:1/-1">No animals yet.</div>`}</div>
-      ${side ? `<div class="pbtn"><button class="mini" data-pen="in" ${near && an.length + (pn.nest || []).length < P.cap ? '' : 'disabled'}>Bring in your ${SH.SPECIES[P.sp].name.toLowerCase()}s nearby (${near})</button>${BR.lay ? `<button class="mini" data-pen="eggs" ${pn.eggs ? '' : 'disabled'}>Take ${pn.eggs || 0} egg${pn.eggs === 1 ? '' : 's'}</button>` : ''}</div>` : ''}
+      <div class="pens">${an.map(([sex, age, due, name], i) => {
+        const kind = title(sex, age), label = name ? escH(name) + (P.sp === 'cattle' && name !== kind ? ' · ' + kind : '') : kind;
+        const status = age < 1 ? 'growing ' + Math.round(age * 100) + '%' : due > 0 ? 'expecting · ' + (pn.hungry ? 'paused' : P.sp === 'cattle' && due <= 1 && an.length >= P.cap ? 'needs space' : mins(due)) : 'grown';
+        const tip = due > 0 && P.sp === 'cattle' ? 'Let her out. Pregnancy pauses until she returns to a pen.' : 'Click to let it out. It will follow you.';
+        return `<div class="pa" ${side ? `data-out="${i}" title="${tip}"` : ''}><span class="ic">${P.sp === 'chicken' && age < 0.5 ? '🐣' : ico}</span><b>${label}</b> <span class="sx ${sex}">${sex === 'm' ? '♂' : '♀'}</span><i>${status}</i></div>`;
+      }).join('')}${(pn.nest || []).map(t => `<div class="pa egg"><span class="ic">🥚</span><b>Fertile egg</b><i>hatches in ${mins(t)}</i></div>`).join('')}${an.length || (pn.nest || []).length ? '' : `<div class="dim" style="grid-column:1/-1">No animals yet.</div>`}</div>
+      ${side ? `<div class="pbtn"><button class="mini" data-pen="in" ${near && an.length + (pn.nest || []).length < P.cap ? '' : 'disabled'}>Bring in nearby ${herd} (${near})</button>${BR.lay ? `<button class="mini" data-pen="eggs" ${pn.eggs ? '' : 'disabled'}>Take ${pn.eggs || 0} egg${pn.eggs === 1 ? '' : 's'}</button>` : ''}</div>` : ''}
       ${(pn.log || []).length ? `<details${this.penLogOpen ? ' open' : ''} id="penLog"><summary>Recent</summary>${pn.log.slice().reverse().map(([t, x]) => `<div class="dim">${escH(x)}</div>`).join('')}</details>` : ''}`;
     if ($('penLog')) $('penLog').ontoggle = e => { this.penLogOpen = e.target.open; };
     const rows = Object.entries(pn.food || {}).filter(([, n]) => n > 0);
@@ -9333,8 +9459,10 @@ const UI = {
         reserve: $('powerReserve').valueAsNumber, target: $('powerTarget').valueAsNumber });
     };
     for (const btn of $('powerPanel').querySelectorAll('[data-power-op]')) btn.onclick = () => {
-      if (this.powerId && Structs.map.get(this.powerId)?.owner === Net.name)
-        send({ t: 'power', id: this.powerId, op: btn.dataset.powerOp });
+      if (!this.powerId || Structs.map.get(this.powerId)?.owner !== Net.name) return;
+      const op = btn.dataset.powerOp;
+      if (op === 'ox') send({ t: 'power', id: this.powerId, op: 'hitch', sp: 'cattle' });
+      else send({ t: 'power', id: this.powerId, op });
     };
   },
   openPower(id) {
@@ -9367,7 +9495,7 @@ const UI = {
         Net.swim || Math.abs((Net.localY || 0) - (s.y || 0)) >= 2.2 ||
         Math.hypot(s.x - c.pos.x, s.z - c.pos.z) > s.r + 1.9) return this.closePower();
     const B = SH.BUILDS[s.type], p = s.power || {}, mine = s.owner === Net.name;
-    const saw = s.type === 'sawmill', horse = s.type === 'horse_mill', crank = s.type === 'hand_crank';
+    const saw = s.type === 'sawmill', draft = s.type === 'horse_mill', crank = s.type === 'hand_crank';
     const show = (el, on) => el.classList.toggle('hidden', !on);
     const op = k => $('powerPanel').querySelector('[data-power-op="' + k + '"]');
     const text = (id, value) => { if ($(id).textContent !== String(value)) $(id).textContent = value; };
@@ -9377,7 +9505,7 @@ const UI = {
     if (saw && !this.cutTime) this.cutTime = SH.workOf(SH.RECIPES.find(r => r.id === 'plank'));
     text('powerRate', !p.rate ? '' : saw ? (this.cutTime / p.rate).toFixed(1) + ' s per log' : Math.round(p.rate * 100) + '% speed');
     show($('powerSaw'), saw && mine);
-    show($('powerHorse'), horse && mine);
+    show($('powerHorse'), draft && mine);
     show($('powerCrank'), crank && mine);
     if (saw && mine) {
       const progress = Math.round((p.prog || 0) * 100);
@@ -9408,20 +9536,24 @@ const UI = {
       const tile = SH.poolTile(s);
       text('powerStorage', 'Tile ' + SH.hexRef(...tile.split(',').map(Number)) + ' · Uses your pooled log pallets. Planks fill plank pallets first, then stockpiles.');
     }
-    if (horse && mine) {
-      const hitched = !!p.horse, stamina = Math.round(p.stamina || 0);
-      text('powerAnimal', p.horse || 'No horse hitched');
+    if (draft && mine) {
+      const hitched = !!p.horse, ox = p.sp === 'cattle';
+      const stamina = clamp(Math.round(100 * (p.stamina || 0) / (p.maxStamina || SH.STA.max)), 0, 100);
+      const title = ox && p.sex ? SH.animalTitle('cattle', p.sex, 1) : '';
+      text('powerAnimal', hitched ? p.horse + (title && p.horse !== title ? ' · ' + title : '') : 'No animal hitched');
       text('powerStamina', hitched ? stamina + '% stamina' : '');
       show($('powerEnergy').parentElement, hitched);
       $('powerEnergy').style.width = stamina + '%';
       text('powerFeed', 'Wheat  ' + (p.feed || 0) + ' / 12');
       text('powerWater', 'Water  ' + (p.water || 0) + ' / 6');
       show(op('hitch'), !hitched);
+      show(op('ox'), !hitched);
       show(op('release'), hitched);
+      op('release').textContent = ox ? 'Unhitch ox' : 'Unhitch horse';
       op('feed').disabled = p.feed >= 12 || !this.have('wheat');
       op('water').disabled = p.water >= 6 || !this.have('bucket_water');
-      text('powerHorseHint', hitched ? 'Supply wheat and buckets of water. Your horse rests when tired.' :
-        'Bring your adult horse within 8 m and unhitch any wagon first.');
+      text('powerHorseHint', hitched ? 'Supply wheat and buckets of water. Your ' + (ox ? 'ox' : 'horse') + ' rests when tired.' :
+        'Bring your adult horse, bull or cow within 8 m. Unhitch any wagon first. Bulls and cows work as oxen and go longer between rests.');
     }
     if (crank && mine) {
       const turning = p.operator === Net.name;
@@ -9436,7 +9568,7 @@ const UI = {
     text('powerHint', !mine ? 'Only ' + (s.owner || 'the owner') + ' can operate this machine.' :
       !links.length ? 'Place another machine within ' + reach + ' m on level ground. Shafts and belts extend your reach.' :
       saw ? 'Working saws share power. A single mill can run at double speed.' :
-      horse || crank ? 'This drive only works when a saw needs more power.' : B.desc);
+      draft || crank ? 'This drive only works when a saw needs more power.' : B.desc);
   },
   fireId: null, fireT: 0,
   openFire(id) { this.fireId = id; $('firePanel').classList.remove('hidden'); this.renderFire(); },
@@ -9470,7 +9602,7 @@ const UI = {
     const ids = new Set((y?.inv || []).filter(Boolean).map(it => it.id));
     for (const id of Object.keys(supply.stock)) ids.add(id);
     const ok = [...ids].filter(id => ITEMS[id] && SH.fireMake(s.type, id) && supply.have(id) > 0);
-    const hint = rack ? 'Nothing to smoke. Raw venison, lion or horse meat and mushrooms keep for a long time once smoked.' : camp ? 'Nothing to roast. Mushrooms, wild carrots, onions and raw meat roast here.' : s.type === 'furnace' ? 'Nothing to smelt. Add ore for metal bars or sand for jars.' : 'Nothing to fire. Mold clay into unfired bricks or roof tiles (I, crafting), then fire them here.';
+    const hint = rack ? 'Nothing to smoke. Add raw beef for jerky, or try venison, fish or mushrooms.' : camp ? 'Nothing to roast. Mushrooms, wild carrots, onions and raw meat roast here.' : s.type === 'furnace' ? 'Nothing to smelt. Add ore for metal bars or sand for jars.' : 'Nothing to fire. Mold clay into unfired bricks or roof tiles (I, crafting), then fire them here.';
     const roast = !(camp && s.pot) || this.fireTab === 'roast';
     const source = supply.count ? `<small style="color:var(--dim)">Bags + ${supply.count} linked container${supply.count === 1 ? '' : 's'} on this tile</small>` : '';
     $('cookList').innerHTML = source + pot + (!roast ? '' : ok.length ? ok.map(id => {
@@ -10038,7 +10170,7 @@ function interactPrompt(c, y) {
   if (Lane.side) { const w = Lane.portAt(c); if (w) put(0.1, w === 'keep' ? '<kbd>F</kbd> Teleport to your foremost tower (5 s)' : '<kbd>F</kbd> Teleport back to your castle (5 s)', 'lane'); }
 
   { const p = (Net.localY || 0) < GH(c.pos.x, c.pos.z) + 1.5 && Pens.at(c.pos.x, c.pos.z, 1.4); if (p) { const P = SH.PENS[p.type], an = (p.pen && p.pen.an) || [], cnt = {}; for (const q of an) { const w = SH.animalTitle(P.sp, q[0], q[1]); cnt[w] = (cnt[w] || 0) + 1; } const food = p.pen ? Object.values(p.pen.food || {}).reduce((a, n) => a + n, 0) : 0;
-    put(0.3, `<kbd>F</kbd> ${SH.BUILDS[p.type].name}${Towers.side(p.owner) ? '' : ` (${escH(p.owner)}'s)`} · ${an.length ? Object.entries(cnt).map(([w, n]) => n + ' ' + w.toLowerCase() + (n > 1 && !/s$/.test(w) ? 's' : '')).join(', ') : 'empty'} · feed ${food}${p.pen && p.pen.eggs ? ' · ' + p.pen.eggs + ' eggs' : ''}${p.pen && p.pen.hungry ? ' · <span style="color:#ff8a70">hungry</span>' : ''}`, 'store', p.id); } }
+    put(0.3, `<kbd>F</kbd> ${SH.BUILDS[p.type].name}${Towers.side(p.owner) ? '' : ` (${escH(p.owner)}'s)`} · ${an.length ? Object.entries(cnt).map(([w, n]) => n + ' ' + (n > 1 && w === 'Calf' ? 'calves' : w.toLowerCase() + (n > 1 && !/s$/.test(w) ? 's' : ''))).join(', ') : 'empty'} · feed ${food}${p.pen && p.pen.eggs ? ' · ' + p.pen.eggs + ' eggs' : ''}${p.pen && p.pen.hungry ? ' · <span style="color:#ff8a70">hungry</span>' : ''}`, 'store', p.id); } }
   { const F = Forts.standardNear(c.pos.x, c.pos.z, 2.4); if (F) { const d = Math.hypot(c.pos.x - F.standard.x, c.pos.z - F.standard.z), T = Forts.st[F.id] || {}; put(d - 1, `<kbd>F</kbd> Standard of ${F.name} · ${T.owner ? `held by ${T.owner} (level ${T.level})` : 'held by mercenaries'}`, 'fort', F.id); } }
 
   const site = Structs.nearest(c.pos.x, c.pos.z, 1.8, s => !s.built); if (site) put(Math.max(0, Math.hypot(site.x - c.pos.x, site.z - c.pos.z) - site.r) + 0.2, site.type === 'claim_tower' ? `<kbd>F</kbd> Rebuild the ruined watchtower to claim this land — needs ${Structs.missing(site).join(', ')}` : `<kbd>F</kbd> Add materials — ${SH.BUILDS[site.type].name} needs ${Structs.missing(site).join(', ')}`);
@@ -10075,11 +10207,22 @@ function interactPrompt(c, y) {
     if (SH.BOATS[a.sp]) { if (Net.deck || Net.mountId || Net.climb || Math.abs(a.pos.x - c.pos.x) > 12 || Math.abs(a.pos.z - c.pos.z) > 12) continue; const big = !!SH.BOATS[a.sp].deck, sn = Math.sin(a.yaw), co = Math.cos(a.yaw), dx = c.pos.x - a.pos.x, dz = c.pos.z - a.pos.z, lx = dx * co - dz * sn, lz = dx * sn + dz * co, o = e.look.owner, mine = !(o && o !== Net.name && !Towers.side(o)), patch = (e.hp < 100 ? ` · hull ${e.hp}% · <kbd>E</kbd> patch it (1 plank)` : '') + ' · <kbd>C</kbd> shove it off';
       if (big) { const G = SH.SHIPS[a.sp] || SH.GALLEON, nm = SH.BOATS[a.sp].name.toLowerCase(), dl = Math.hypot(Math.abs(lx) - (SH.hullHalfOf(a.sp, G.sideZ) + 0.45), lz - G.sideZ), dh = Math.abs(lz) > G.L ? 9 : Math.max(0, Math.abs(lx) - SH.hullHalfOf(a.sp, lz)); if (dl < 2.0 && Net.localY < SH.WL + 1.2) put(dl * 0.5 + 0.15, mine ? '<kbd>Space</kbd> Climb the ladder aboard' + patch : `${o}'s ${nm}`); else if (dh < 2.2) put(dh + 0.6, mine ? 'The boarding ladders hang amidships (or jump across from a dock)' + patch : `${o}'s ${nm}`); continue; }
       const hz = SH.BOATS[a.sp].len / 2, ds = Math.hypot(Math.max(0, Math.abs(lx) - SH.boatHalf(a.sp, clamp(lz, -hz, hz))), Math.max(0, Math.abs(lz) - hz)); if (ds < 1.3) put(ds + 0.15, mine ? `<kbd>F</kbd> Climb into the ${SH.BOATS[a.sp].name.toLowerCase()}` + patch : `${o}'s ${SH.BOATS[a.sp].name.toLowerCase()}`); continue; }
+    if (a.sp === 'cattle') {
+      d += SH.SPECIES.cattle.r * (1 - Math.max(.5, SH.youngScale(e.look.ag)));
+      if (!e.look.owner && d >= 1.7 && d < 11 && !Net.mountId && !Net.deck)
+        put(d + 2, `${SH.animalTitle(a.sp, e.look.sex, e.look.ag)} · Crouch to approach with wheat or carrots`);
+    }
     if (d >= 1.7) continue;
-    const SP = SH.SPECIES[a.sp], nm = SP.name.toLowerCase(), o = e.look.owner; let t;
+    const SP = SH.SPECIES[a.sp], name = a.sp === 'cattle' ? SH.animalTitle(a.sp, e.look.sex, e.look.ag) : SP.name, nm = name.toLowerCase(), o = e.look.owner; let t;
     if (SP.boat) t = o && o !== Net.name && !Towers.side(o) ? `${o}'s ${nm}` : `<kbd>F</kbd> ${a.rider ? 'Get aboard as a passenger' : a.sp === 'rowboat' ? 'Take the oars' : 'Take the helm'} · ${nm}` + (e.hp < 100 ? ` · hull ${e.hp}% · <kbd>E</kbd> patch it (1 plank)` : '');
-    else if (o) t = o !== Net.name ? `${o}'s ${nm}` : SP.mount && (e.look.ag == null || e.look.ag >= 1) ? (a.rider ? 'Someone is riding it' : `<kbd>F</kbd> Ride your ${nm} · ${KB('petmenu')} orders, armour and bags`) : `<kbd>F</kbd> Your ${nm}: orders, armour and bags`;
-    else if (!SP.tame) t = SP.predator ? `${SP.name}: dangerous!` : `${SP.name}`; else { const f = SP.tame.food.find(k => UI.have(k) > 0); t = f ? `<kbd>F</kbd> Feed the ${nm} ${ITEMS[f].name.toLowerCase()} (${SP.tame.n} to tame it)` : `${SP.name}: tame it with ${SP.tame.food.map(k => ITEMS[k].name.toLowerCase()).join(' or ')}`; }
+    else if (o) t = o !== Net.name ? `${escH(o)}'s ${nm}` : SP.mount && (e.look.ag == null || e.look.ag >= 1) ? (a.rider ? 'Someone is riding it' : `<kbd>F</kbd> Ride your ${nm} · ${KB('petmenu')} orders, armour and bags`) : `<kbd>F</kbd> Your ${nm}: orders, armour and bags`;
+    else if (!SP.tame) t = SP.predator ? `${SP.name}: dangerous!` : SP.name;
+    else {
+      const f = SP.tame.food.find(k => UI.have(k) > 0);
+      if (f) t = `<kbd>F</kbd> Feed the ${nm} ${ITEMS[f].name.toLowerCase()} (${SP.tame.n} to tame it)`;
+      else if (a.sp === 'cattle') t = `${name} · Crouch and feed ${SP.tame.n} wheat or carrots to tame`;
+      else t = `${SP.name}: tame it with ${SP.tame.food.map(k => ITEMS[k].name.toLowerCase()).join(' or ')}`;
+    }
     put(d + 0.15, t);
   }
   { const fp = Fish.prompt(c); if (fp) put(fp[0], fp[1]); }
@@ -11499,7 +11642,7 @@ const Pets = {
     if (!this.hd) { const d = this.hd = document.createElement('div'); d.style.cssText = 'position:fixed;left:18px;top:128px;z-index:19;width:190px;pointer-events:none;font:600 11px/1.2 Georgia,serif;color:#e8e0cc;text-shadow:0 1px 2px #000'; document.body.appendChild(d); }
     const d = this.hd, inLane = typeof Lane !== 'undefined' && Lane.side; d.style.display = L && L.length && !inLane ? 'block' : 'none'; if (!L || !L.length) return;
     const bar = (v, mx, col, h) => `<div style="height:${h}px;margin-top:2px;border-radius:3px;background:rgba(0,0,0,0.55);overflow:hidden"><div style="height:100%;width:${Math.max(0, Math.min(100, v / mx * 100))}%;background:${col}"></div></div>`;
-    d.innerHTML = L.map(p => `<div style="margin-bottom:7px"><div style="display:flex;justify-content:space-between"><span>${escH(p[1])}${p[5] ? ' <small style="opacity:.8">(riding)</small>' : ''}</span><span style="opacity:.75">${p[2]}/${p[3]}</span></div>${bar(p[2], p[3], '#c8483a', 6)}${bar(p[4], 100, p[4] < 30 ? '#c8a03a' : '#7ab648', 4)}</div>`).join('');
+    d.innerHTML = L.map(p => `<div style="margin-bottom:7px"><div style="display:flex;justify-content:space-between"><span>${escH(p[1])}${p[5] ? ' <small style="opacity:.8">(riding)</small>' : ''}</span><span style="opacity:.75">${p[2]}/${p[3]}</span></div>${bar(p[2], p[3], '#c8483a', 6)}${bar(p[4], SH.STA.max, p[4] < .3 * SH.STA.max ? '#c8a03a' : '#7ab648', 4)}</div>`).join('');
   },
   on(m) { this.p = m; this.stance = m.stance; if (m.open) this.open = true; if (this.open) this.draw(); },
   toggle() { if (this.open) this.close(); else send({ t: 'pet', op: 'open' }); },
@@ -11513,6 +11656,13 @@ const Pets = {
     const cell = (a, id, n) => `<span data-a="${a}" data-v="${id}" title="${escH(nm(id))} ×${n}" style="position:relative;display:inline-block;width:38px;height:38px;margin:2px;border-radius:5px;background:rgba(255,255,255,0.06);border:1px solid rgba(232,200,120,0.22);cursor:pointer"><img src="${icon(id)}" alt="" style="width:100%;height:100%">${n > 1 ? `<i style="position:absolute;right:2px;bottom:0;font:700 11px Georgia;color:#fff;text-shadow:0 0 3px #000">${n}</i>` : ''}</span>`;
     let h = `<div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:16px;color:#ffe9b0">${escH(p.name)}</b><span data-a="close" style="cursor:pointer;opacity:.7">✕</span></div>`;
     h += `<div style="height:7px;margin:5px 0 2px;border-radius:4px;background:rgba(255,255,255,0.12);overflow:hidden"><div style="height:100%;width:${Math.max(0, Math.min(100, p.hp / p.mhp * 100))}%;background:#c8483a"></div></div><div style="font-size:11px;opacity:.75">${p.hp}/${p.mhp} health${p.mount ? ' · press F beside it to ride' : ''}</div>`;
+    if (p.sp === 'cattle') {
+      const look = Net.chars.get(p.id)?.look;
+      const title = look?.sex ? SH.animalTitle(p.sp, look.sex, look.ag) : '';
+      const hint = look?.ag < 1 ? 'Keep this calf fed in a Cattle Pen until it grows up.' :
+        'Keep a bull and a cow together in a Cattle Pen for calves. Either adult can work as an ox at the Draft Mill.';
+      h += `<div style="margin-top:7px;color:#e8d6ab">${title && title !== p.name ? '<b>' + title + '</b> · ' : ''}${hint} Saddlebags hold ${SH.petBagSlots(p.sp)} stacks.</div>`;
+    }
     h += `<div style="margin-top:9px;opacity:.75">Orders</div>` + btn('follow', 1, 'Follow', p.follow) + btn('follow', 0, 'Stay', !p.follow) + (p.fights ? btn('attack', 1, 'Attack what I point at', false) : '');
     h += `<div style="margin-top:7px;opacity:.75">Stance${p.fights ? '' : ' <small>(this animal does not fight)</small>'}</div>` + btn('stance', 'agg', 'Aggressive', p.stance === 'agg', 'Goes for bandits, the dead and wild predators that come near') + btn('stance', 'def', 'Defensive', p.stance === 'def', 'Fights what attacks you') + btn('stance', 'pas', 'Passive', p.stance === 'pas', 'Never fights unless ordered');
     const mine = id => y.inv.filter(q => q && q.id === id && !q.en).length;
@@ -22532,8 +22682,12 @@ const KeepFurnish=(()=>{
       yoke.beam([1.72+sign*.342,1.301,.426],[1.72+sign*.211,1.635,.312],.061,iron);
       yoke.box(1.72+sign*.343,1.263,.274,.088,.107,.106,brass);
     }
-    yoke.beam([1.501,1.64,.31],[1.939,1.64,.31],.061,bark);
+    yoke.box(1.72,1.64,.31,.564,.073,.1,oak);
+    for(const sign of both)yoke.box(1.72+sign*.209,1.64,.31,.048,.086,.116,brass);
     parts.yoke=yoke.mesh('Draught harness');
+    // Resize around the animal at the height of the sweep, keeping the attachment fixed.
+    parts.yoke.geometry.translate(-1.72,-1.28,0);
+    parts.yoke.visible=false;
     // The feed and water troughs stay below the sweep of the arm.
     for(const side of both){
       m.box(side*.358,.125,.92,.636,.21,.395,walnut);
@@ -22544,7 +22698,7 @@ const KeepFurnish=(()=>{
       const trough=kit({value:0});
       trough.box(side*.358,0,.92,.54,.02,.328,side<0?cut:0x699da4);
       if(side<0)for(let i=0;i<9;i++)trough.box(-.559+i*.051,.01,.91,.049,.028,.295,0xd6b364,i*.056);
-      parts[side<0?'grain':'water']=trough.mesh(side<0?'Horse feed':'Drinking water');
+      parts[side<0?'grain':'water']=trough.mesh(side<0?'Draft animal feed':'Drinking water');
     }
   }
   // Free-standing line shaft bearings, capstan, pulleys and angle gear.
@@ -22656,7 +22810,7 @@ const KeepFurnish=(()=>{
   }
   function millMotion(s,root,parts){
     const links=new Map(),type=s.type,rotor=parts.rotor;
-    let horse,travel=0,lastWood,feed,prog=0,source,dirty=true;
+    let animal,travel=0,lastWood,feed,prog=0,source,dirty=true;
     function remove(obj){
       root.remove(obj);obj.geometry.dispose();obj.material.dispose()
     }
@@ -22675,7 +22829,10 @@ const KeepFurnish=(()=>{
       }
     }
     function draft(p,h){
-      if(!p?.horse&&horse){horse.dispose();horse=null}
+      const sp=p?.sp||'horse';
+      if(animal&&(!p?.horse||animal.sp!==sp||animal.sex!==(p.sex||null))){
+        animal.dispose();animal=null
+      }
       parts.yoke.visible=!!p?.horse;
       parts.grain.visible=!!p?.feed;
       parts.water.visible=!!p?.water;
@@ -22684,13 +22841,16 @@ const KeepFurnish=(()=>{
       if(!p?.horse)return;
       const r=s.rot-travel;
       rotor.rotation.y=parts.yoke.rotation.y=-travel;
+      parts.yoke.position.set(1.72*cos(travel),1.28,1.72*sin(travel));
+      const ox=sp==='cattle',bull=ox&&p.sex==='m';
+      parts.yoke.scale.set(bull?1.41:ox?1.1:1,bull?1.4:ox ? .72 : 1,1);
       const x=s.x+1.72*cos(r),z=s.z-1.72*sin(r);
-      if(!horse){
-        horse=new Beast({sp:'horse',seed:s.id*7919,pos:new V3(x,0,z),yaw:r,sex:p.sex,ag:1});
-        horse.inPen=true;
+      if(!animal){
+        animal=new Beast({sp,seed:s.id*7919,pos:new V3(x,0,z),yaw:r,sex:p.sex,ag:1});
+        animal.inPen=true;
       }
-      horse.pos.set(x,0,z);horse.gy=s.y+.035;horse.yaw=horse.rYaw=r;
-      horse.netUpdate(h)
+      animal.pos.set(x,0,z);animal.gy=s.y+.035;animal.yaw=animal.rYaw=r;
+      animal.netUpdate(h)
     }
     function logFeed(p,h){
       if(p?.wood&&p.enabled&&lastWood!==p.wood){
@@ -22721,7 +22881,7 @@ const KeepFurnish=(()=>{
       }
       if(parts.blade){logFeed(p,h);return}
       if(type==='horse_mill'){
-        travel=(travel+step*.62)%tau;
+        travel=(travel+step*(p?.sp==='cattle' ? .47 : .62))%tau;
         draft(p,h);
         return
       }
@@ -22737,7 +22897,7 @@ const KeepFurnish=(()=>{
       rotor.rotation.z=travel;
       if(parts.pinion)parts.pinion.rotation.z=travel*(type==='gearbox'?-1.75:1.6)
     }
-    return {update,dispose(){horse?.dispose()}};
+    return {update,dispose(){animal?.dispose()}};
   }
   // Ghost meshes share geometry between placements. They use the same
   // millwright's plans as the detailed, separately animated assemblies.
@@ -23793,7 +23953,7 @@ const WildStride=(()=>{
   }
   function update(b,f,dt){
     const D=b.D,t=G.time||0,r=b.root,p=r.position,yaw=b.rYaw,k=b.ks||1;
-    const {H,L,horse,elk,deer,bear,cat,low,boar,feet}=f,fly=D.bird;
+    const {H,L,horse,elk,deer,bear,cat,low,boar,feet}=f,fly=D.bird,cattle=b.sp==='cattle';
     const C=cos(yaw),S=sin(yaw),dx=p.x-f.last.x,dz=p.z-f.last.z,dist=hypot(dx,dz);
     const reset=f.time<0||t<f.time||t-f.time>.26||dist>max(.9,dt*19)||abs(p.y-f.last.y)>1.35;
     const h=reset?0:min(.11,max(0,dt));
@@ -23842,7 +24002,7 @@ const WildStride=(()=>{
     const creep=active&&D.pred&&!low&&!bear?(1-bite)*(1-canterW)*move:0;
     const pitch=(rest?0:f.slope)-.058*creep+(.041*flight*canterW-.013*cos(phi)*move)*(bear?.6:1)
       +rear*.68+pounce*.29-.079*graze-(D.hop?.185*cos(phi)*move:0);
-    const heel=f.bank-.029*clamp(f.turn*speed,-3,3)+.015*move*cos(phi);
+    const heel=f.bank-.029*clamp(f.turn*speed,-3,3)+(cattle?.037:.015)*move*cos(phi);
     f.body.set(0,(fly?.3:D.back)+(rest?-H*.5:up*move+H*.005*breath)+rear*.41+pounce*H-.025*H*graze,0);
     if(!rest)f.body.y-=H*.074*creep+(D.hop?.041*(1-move):0);
     f.rotation.setFromEuler(eul.set(-pitch,0,heel,'YXZ'));
@@ -23851,7 +24011,7 @@ const WildStride=(()=>{
     for(const a of feet)if(!a.stance)airborne++;
     for(let i=0;i<feet.length;i++){
       const a=feet[i],sign=a.side,front=a.front,j=f.lead?i^1:i;
-      const initial=fly?walk[i]:D.hop?hop[i]:low||cat?stalk[i]:bear?amble[i]:walk[i];
+      const initial=fly?walk[i]:D.hop?hop[i]:low||cat?stalk[i]:bear||cattle?amble[i]:walk[i];
       const quick=fly||D.hop||low?initial:mix(mix(initial,trot[i],trotW),
         deer||elk||cat?mix(gallop[j],bound[j],.82):mix(canter[j],gallop[j],fast),canterW);
       a.offset=reset?quick:mix(a.offset,quick,1-exp(-9*h));
@@ -23916,7 +24076,7 @@ const WildStride=(()=>{
     const reachHead=(low?.17:cat?.19:.125)*bite;
     const nz=D.neckL*cos(na)+reachHead;
     f.skull.set(nz*sin(look),D.neckL*sin(na),nz*cos(look)).add(f.neck);
-    const headRest=D.hop?-.12:low?-.04:boar?-.32:D.paw?-.065:horse?-.91:-.52;
+    const headRest=D.hop?-.12:low?-.04:boar?-.32:D.paw?-.065:horse?-.91:cattle?-.69:-.52;
     const ha=mix(headRest+.3*f.slope+nod*.63-.15*bite,boar?-.62:-1.38,graze)+.34*rear;
     const headYaw=look*1.42;
     f.nose.set(sin(headYaw)*cos(ha),sin(ha),cos(headYaw)*cos(ha)).multiplyScalar(D.headL).add(f.skull);
@@ -23939,7 +24099,7 @@ const WildLegs=(()=>{
   const tables=[7,11].map(n=>Array.from({length:n},(_,i)=>[cos(i*PI*2/n),sin(i*PI*2/n)]));
   function make(b,kit){
     const D=b.D,horse=b.sp==='horse',hare=D.hop,croc=b.sp==='lurker',bear=b.sp==='bear',
-      pig=b.sp==='boar',paw=D.paw||hare,cat=b.sp==='lion';
+      pig=b.sp==='boar',cattle=b.sp==='cattle',paw=D.paw||hare,cat=b.sp==='lion';
     const radius=D.legT,bottom=D.legB,H=D.hipH;
     const baseColor=new T.Color(kit.legColor??D.legCol??D.cols[b.seed%D.cols.length]);
     const ash=b.sp==='ash_hound',snow=b.sp==='snow_wolf';
@@ -23985,7 +24145,7 @@ const WildLegs=(()=>{
         const o={at:color.length/3,data:[]};layout.push(o);
         strip(o.at,ringCount,n);
         for(let u=0;u<ringCount;u++)for(let j=0;j<n;j++){
-          const c=u<=7?baseColor:u<10?pale:u<15?foot:pads;
+          const c=cattle&&front&&u<=7?dark:u<=7?baseColor:u<10?pale:u<15?foot:pads;
           vertex(c,(.93+.105*angles[j][0]*side)*(u===9?.84:u===16?.61:1));
         }
         if(paw){
@@ -24019,7 +24179,7 @@ const WildLegs=(()=>{
       // Keep the distal limb under the carpus, even at full extension.
       hip.copy(a.hip);sh.copy(hip);
       sh.y+=min(D.bh*.82,H*.32);sh.z+=front?-.038*D.len:.014*D.len;
-      sh.x+=s*(D.bw*.10);
+      sh.x+=s*D.bw*(cattle?-.05:.10);
       end.copy(l);end.z+=bottom*.34;end.y+=bottom*.5;
       toe.copy(l);toe.y+=bottom*(paw?1.76:1.58);
       ankle.copy(l);ankle.y+=bottom*(paw?2.12:2.17);
@@ -24613,19 +24773,25 @@ const WildHerd=(()=>{
   }
   function template(b,col,k){
     const D=b.D,elk=b.sp==='elk',goat=b.sp==='goat',boar=b.sp==='boar',deer=b.sp==='deer',young=b.ag<.75;
-    const W=D.bw,H=D.bh,L=D.len,R=D.headR*(boar?1.145:goat?1.153:1.31),F=D.headL,N=D.neckL;
+    const cattle=b.sp==='cattle',bull=cattle&&b.sex==='m'&&b.ag>=1,calf=cattle&&b.ag<1;
+    const W=D.bw,H=D.bh,L=D.len,R=D.headR*(cattle?bull?1.17:1.05:boar?1.145:goat?1.153:1.31),F=D.headL,N=D.neckL;
     const r=GX.rng(84213+col%127),C=x=>new T.Color(x);
-    const base=C(col).lerp(C(elk?0xb08052:boar?0x664538:goat?0xe9e2c8:0xbd753a),elk?.61:.34);
+    const base=cattle?C(col).lerp(C(0xcc844a),calf?.38:bull?0:.13):C(col).lerp(C(elk?0xb08052:boar?0x664538:goat?0xe9e2c8:0xbd753a),elk?.61:.34);
     const bright=base.clone().multiplyScalar(1.37),mid=base.clone().multiplyScalar(.72),dark=base.clone().multiplyScalar(.42);
-    const mane=elk?C(0x4c3528):boar?C(0x423027):mid;
-    const cream=C(boar?0x9f704d:elk?0xe5c797:goat?0xfff6df:0xffe8ba);
+    const mane=cattle?base.clone().multiplyScalar(bull?.45:.68):elk?C(0x4c3528):boar?C(0x423027):mid;
+    const cream=C(cattle?0xe9cc9b:boar?0x9f704d:elk?0xe5c797:goat?0xfff6df:0xffe8ba);
     const coal=C(0x211a1b),umber=C(0x664832),ivory=C(0xffeac2);
     const fleece=new T.MeshStandardMaterial({map:texture??=pelage(),roughness:.93,vertexColors:true,side:T.DoubleSide});
     const bone=new T.MeshStandardMaterial({roughness:.74,vertexColors:true,side:T.DoubleSide});
     const wet=new T.MeshStandardMaterial({roughness:.22,vertexColors:true,side:T.DoubleSide});
     const body=batch(),neck=batch(),head=batch(),rack=batch(),tail=batch(),fur=batch(),ruff=batch();
     // Shoulder blade, high withers, ribs, belly and sacrum.
-    const rows=boar?[
+    const rows=cattle?[
+      [-.51,.01,-.04,-.03],[-.49,.51,-.56,.51],[-.437,.86,-.78,.86],[-.35,1,-.84,1],[-.28,.98,-.77,.96],
+      [-.18,.94,-.85,.91],[-.09,.97,-.95,.89],[.04,1.04,-1.01,.94],[.15,1.03,-1.06,bull?1.1:1],
+      [.243,1.06,-1.09,bull?1.25:1.1],[.331,1.04,-1.03,bull?1.24:1.08],[.42,.91,-.91,.96],
+      [.5,.66,-.71,.67],[.551,.26,-.36,.39],[.563,0,0,0]
+    ]:boar?[
       [-.521,.014,-.03,-.02],[-.486,.49,-.58,.49],[-.412,.77,-.75,.66],[-.31,.9,-.77,.83],[-.1,.94,-.89,.95],
       [.065,1.01,-1.01,1.09],[.196,1.045,-1,1.18],[.308,1.01,-.96,1.16],[.416,.88,-.8,.9],[.49,.62,-.53,.6],[.552,.01,.13,.14]
     ]:[
@@ -24636,6 +24802,12 @@ const WildHerd=(()=>{
     function coat(y,t,x,z){
       const u=z/L;
       const c=base.clone().lerp(bright,.56*(1-abs(y)));
+      if(cattle){
+        c.lerp(mane,clamp01(4.8*(u-.11)));
+        c.lerp(cream,clamp01((-y-.66)*3)*.59);
+        // The pale dorsal stripe tapers to a point above the shoulder.
+        return c.lerp(cream,clamp01((y-.972)*36)*clamp01((.28-u)*3)*.48)
+      }
       if(y<-.52)c.lerp(cream,clamp01((-y-.52)*2.35)*(goat?.6:boar?.26:.87));
       if(y>.78)c.lerp(dark,clamp01((y-.78)*3.2));
       if(elk||deer)c.lerp(cream,clamp01((-u-.384)*13)*clamp01((.78-y)*2.4));
@@ -24656,7 +24828,8 @@ const WildHerd=(()=>{
       const span=(crest?.206*clamp01(1.67+z*3.12):goat?.208:.117)*(.43+r()*.81),w=H*(crest?.063:.03);
       const c=crest?mane.clone():coat(v,0,u,z*L);
       const tip=c.clone().multiplyScalar(.8+.98*r());
-      fur.tuft(x*.988,y*.99,z*L,-v*w,u*w,.26*u*span*W,span*H*(crest?1.35:.5*v-.29),-span*L*.38,c.multiplyScalar(.79),tip);
+      const lift=crest?1.35:bull&&v>.89&&z>.13?.85:.5*v-.29;
+      fur.tuft(x*.988,y*.99,z*L,-v*w,u*w,.26*u*span*W,span*H*lift,-span*L*.38,c.multiplyScalar(.79),tip);
     }
     if(young&&(elk||deer)){
       for(const [z,y] of flecks){
@@ -24669,22 +24842,35 @@ const WildHerd=(()=>{
     // The neck's local +z is its long axis. Its base runs well into the
     // brisket, so a deep browsing pose never exposes a gap at the withers.
     const A=(boar?.97:goat?1.52:elk?1.52:1.31)*D.neckR;
-    const throat=boar?[
+    const throat=cattle?[
+      [-.48,.03,-.38,-.35],[-.32,.76,-1.26,.67],[-.12,1.08,-1.65,.92],[.18,1.02,-1.71,1.05],
+      [.42,.86,-1.49,.97],[.73,.67,-1.09,.74],[.97,.57,-.82,.55],[1.17,.02,-.12,-.1]
+    ]:boar?[
       [-1.72,.52,-.87,.69],[-1.19,.95,-1.28,.97],[-.61,1.12,-1.66,1.09],[.02,1.12,-1.7,1.07],[.77,.96,-1.5,.93],[1.27,.873,-1.23,.82],[1.69,.61,-1.07,.41],[1.94,.01,-.6,-.58]
     ]:[[-.28,.05,-.29,-.27],[-.235,.85,-1.27,.51],[-.11,1.14,-1.58,.81],[.14,1.12,-1.53,1.11],[.35,1,-1.26,1.08],[.63,.79,-.95,.95],[.87,.65,-.78,.83],[1.02,.6,-.65,.68],[1.11,.01,.04,.05]];
     neck.skin(throat.map(([z,w,u,v])=>[N*z,A*w,A*u,A*v]),16,
-      (y,t)=>base.clone().lerp(mane,elk||boar?.84:.18).lerp(cream,(deer||goat)?clamp01((-y-.35)*1.8)*t:0).multiplyScalar(1.04-.28*y*y));
+      (y,t)=>base.clone().lerp(mane,elk||boar||cattle?.84:.18).lerp(cream,(deer||goat)?clamp01((-y-.35)*1.8)*t:0).multiplyScalar(1.04-.28*y*y));
+    if(cattle&&!calf){
+      // Fold of loose hide below the throat.
+      neck.skin([[.01,.02,-.73,-.65],[.29,.32,-1.72,-.61],[.43,.23,bull?-1.87:-1.68,-.73],
+        [.55,.19,bull?-1.74:-1.53,-.72],[.71,.18,-1.29,-.65],[.89,.15,-1.04,-.49],[1.01,0,-.56,-.56]]
+        .map(([z,w,u,v])=>[N*z,A*w,A*u,A*v]),10,mane);
+    }
     for(let i=0;i<(elk||goat?486:235);i++){
       const t=boar?r()*1.88-.69:r()*.87-.1,a=tau*r(),y=sin(a),x=cos(a),m=(.15+r()*.41)*A;
       const j=throat.findIndex(q=>q[0]>t),l=throat[j-1],h=throat[j],s=(t-l[0])/(h[0]-l[0]);
       const w=mix(l[1],h[1],s)*A,py=mix(mix(l[2],h[2],s),mix(l[3],h[3],s),.5+.5*y)*A;
-      const c=elk||boar?mane:base.clone().lerp(cream,clamp01((-y-.35)*1.8)*clamp01(t));
+      const c=elk||boar||cattle?mane:base.clone().lerp(cream,clamp01((-y-.35)*1.8)*clamp01(t));
       ruff.tuft(w*x*.968,py*.968,N*t,.048*A*y,-.048*A*x,m*.5*x,m*(y-.19)*.59,-m,c,c.clone().multiplyScalar(.88+r()*.33))
     }
     // Eye socket, cheekbone, nasal bridge and the rounded lip are a single
     // contoured head. A darker cap and bleached cheeks retain the silhouette
     // from the usual high camera angle.
-    const face=boar?[
+    const face=cattle?[
+      [-.2,0,0,0],[-.12,.79,-.73,.91],[.04,1.03,-.95,1.08],[.19,1.07,-1.04,1.07],[.29,1,-1,.95],
+      [.438,.87,-.92,.73],[.58,.71,-.78,.65],[.72,.66,-.71,.55],[.826,.71,-.63,.52],
+      [.92,.72,-.53,.42],[.986,.51,-.43,.31],[1,0,-.03,-.03]
+    ]:boar?[
       [-.12,.02,0,.01],[-.04,.76,-.81,.8],[.11,.96,-.95,1.16],[.26,.97,-.94,1.07],[.43,.84,-.92,.72],
       [.6,.67,-.83,.42],[.74,.56,-.72,.27],[.87,.44,-.52,.18],[.98,.43,-.44,.27],[1,.02,-.17,-.14]
     ]:[
@@ -24694,6 +24880,10 @@ const WildHerd=(()=>{
     ];
     head.skin(face.map(([z,w,bot,top])=>[z*F,w*R,bot*R,top*R*(goat?1.14:1)]),16,(v,t,u,z)=>{
       const c=base.clone().lerp(mane,elk||boar?.67:.19);
+      if(cattle){
+        const blaze=clamp01((v-.88)*10)*clamp01((z/F-.01)*7)*clamp01((.74-z/F)*4);
+        return c.lerp(mane,.62).lerp(cream,blaze*(bull?.55:.93)).lerp(cream,clamp01((z/F-.69)*6));
+      }
       if(v>.05)c.lerp(dark,v*.39);
       if(goat)c.lerp(cream,.44);
       if(!boar&&v<-.44)c.lerp(cream,min(1,(-v-.44)*1.86));
@@ -24701,19 +24891,24 @@ const WildHerd=(()=>{
       return c
     });
     const nose=boar?C(0x865342):goat?C(0x51403d):coal;
-    head.bulb(0,(boar?-.081:.084)*R,F*.97,R*(boar?.47:.513),R*(boar?.399:.305),R*(boar?.251:.344),nose,12,7);
-    head.bulb(0,-R*(boar?.589:.493),F*(boar?.671:.773),R*.48,R*.18,F*(boar?.231:.201),boar?mid:cream,11,5);
+    head.bulb(0,(boar?-.081:.084)*R,F*.97,R*(cattle?.74:boar?.47:.513),R*(cattle?.411:boar?.399:.305),R*(boar?.251:.344),nose,12,7);
+    head.bulb(0,-R*(cattle?.524:boar?.589:.493),F*(boar?.671:.773),R*(cattle?.607:.48),R*.18,F*(boar?.231:.201),boar?mid:cream,11,5);
+    if(cattle)for(let i=0;i<64;i++){
+      const x=r()-.5;
+      head.tuft(R*x,R*(1.055-.45*x*x),F*r()*.15,.11*R,0,x*.29*R,R*(.056+.18*r()),-F*r()*.13,mane,bright);
+    }
     const ears=[],eyes=[];
     for(const s of [-1,1]){
-      head.bulb(s*R*(boar?.244:.275),R*(boar?-.02:.105),F*.97+R*(boar?.199:.273),R*(boar?.111:.107),R*(boar?.172:.08),R*.053,C(0x090606),7,5);
+      head.bulb(s*R*(cattle?.398:boar?.244:.275),R*(boar?-.02:.105),F*.97+R*(boar?.199:.273),R*(cattle?.172:boar?.111:.107),R*(cattle?.143:boar?.172:.08),R*.053,C(0x090606),7,5);
       const stripe=(path,color,n=6)=>head.tine(path.map(([x,y,z,k])=>[x*s*R,y*R,z*F,k*R]),n,color);
-      stripe(boar?[[.672,-.39,.58,.018],[.56,-.416,.74,.042],[.416,-.423,.826,.009]]:
+      stripe(cattle?[[.61,-.32,.723,.013],[.647,-.35,.836,.04],[.62,-.32,.93,.047],[.19,-.28,.997,.024]]:
+        boar?[[.672,-.39,.58,.018],[.56,-.416,.74,.042],[.416,-.423,.826,.009]]:
         [[.55,-.29,.689,.009],[.568,-.315,.811,.033],[.501,-.3,.913,.035],[.186,-.268,.994,.009]],coal);
-      const outer=boar?.759:.899,height=boar?.254:.307,z=boar?.404:.309,socket=goat?.185:boar?.119:.183;
+      const outer=cattle?.937:boar?.759:.899,height=boar?.254:.307,z=boar?.404:.309,socket=goat?.185:boar?.119:.183;
       head.bulb(s*outer*R,height*R,z*F,.081*R,socket*1.19*R,socket*1.53*R,boar?dark:cream);
       head.bulb(s*(outer+.035)*R,height*R,z*F,.066*R,socket*.69*R,socket*1.34*R,dark);
       if(!boar){
-        stripe([[.9,.43,.152,.015],[1,.49,.229,.085],[.978,.49,.32,.06],[.84,.41,.422,.01]],goat?mid:cream);
+        stripe([[.9,.43,.152,.015],[1,.49,.229,.085],[.978,.49,.32,.06],[.84,.41,.422,.01]],cattle?bright:goat?mid:cream);
         stripe([[.97,.16,.337,.048],[.832,.05,.433,.042],[.767,-.03,.47,.004]],dark);
       }else{
         stripe([[.969,.506,.25,.023],[.847,.469,.398,.089],[.73,.403,.493,.013]],mid);
@@ -24740,8 +24935,16 @@ const WildHerd=(()=>{
       whorl(boar?mane:cream,.089*el,.823,ew*.319);
       whorl(boar?C(0x905f4a):C(0xb87d60),.162*el,.668,ew*.596);
       const ear=e.mesh(fleece,'Listening ear');
-      ear.position.set(s*.692*R,.674*R,.081*F);ear.scale.z=.46;
+      ear.position.set(s*(cattle?.829:.692)*R,(cattle?.16:.674)*R,.081*F);ear.scale.z=.46;
       ears.push(ear);
+      if(cattle&&!calf){
+        // Swept horns share the head batch. Both sexes have black tips.
+        const scale=bull?1:.61;
+        const sweep=[[0,0,0,.083],[.084,.05,-.025,.088],[.202,.081,-.043,.068],[.328,.114,-.057,.057],
+          [.416,.175,-.078,.042],[.451,.251,-.092,.03],[.442,.337,-.102,.019],[.388,.437,-.111,0]];
+        head.tine(sweep.map(([x,y,z,w])=>[s*(.635*R+scale*x),.594*R+scale*y,.069*F+scale*z,w*scale]),10,
+          t=>umber.clone().lerp(ivory,clamp01(4*t)).lerp(coal,clamp01((t-.59)*4.4)));
+      }
       if(goat&&!young){
         const beats=17;
         const hook=[];
@@ -24786,7 +24989,10 @@ const WildHerd=(()=>{
       }
     }
     const Tlen=D.tailL;
-    if(boar){
+    if(cattle){
+      tail.tine([[0,0,.031,.065],[0,-.12*Tlen,-.066,.047],[0,-.34*Tlen,-.086,.029],[0,-.69*Tlen,-.076,.022],
+        [0,-.77*Tlen,-.074,.044],[0,-.9*Tlen,-.1,.065],[0,-1.07*Tlen,-.123,0]],9,t=>t<.58?mid:dark);
+    }else if(boar){
       tail.tine([[0,0,0,.02],[.012,-.025,-.078,.012],[.037,-.084,-.085,.012],[.022,-.154,-.101,.01],[.016,-.204,-.115,.021],[.022,-.247,-.126,0]],7,dark)
     }else{
       tail.tine([[0,0,.017,.021],[0,-Tlen*.34,-.017,.047],[0,-Tlen*.68,-.029,.039],[0,-Tlen*1.09,-.032,.001]],9,(t,i,j)=>j===1||j===2||j===3?cream:goat?bright:mid)
@@ -24813,7 +25019,7 @@ const WildHerd=(()=>{
     root.name='Wild herd · '+b.sp;root.add(shell,trunk,poll);
     const eyes=poll.children.filter(m=>m.name==='Amber eye'),ears=poll.children.filter(m=>m.name==='Listening ear');
     const hairs=shell.children[0],brush=shell.children[1],ruff=trunk.children[0],boar=b.sp==='boar',goat=b.sp==='goat';
-    const base=goat?2.31:boar?.19:.47,seed=b.seed%151;
+    const cattle=b.sp==='cattle',base=cattle?.107:goat?2.31:boar?.19:.47,seed=b.seed%151;
     const dir=new V(),zAxis=new V(0,0,1),twist=new T.Quaternion(),up=new V(0,1,0);
     let flick=0,pace=0,tailAngle=0,finished=false;
     function update(f,dt){
@@ -24833,7 +25039,7 @@ const WildHerd=(()=>{
       dir.subVectors(f.nose,f.skull).normalize();
       poll.quaternion.setFromUnitVectors(zAxis,dir);
       const near=f.near!==false;
-      const splay=boar?.68:goat?.824:.74;
+      const splay=cattle?1.44:boar?.68:goat?.824:.74;
       const scan=k*(1-run)*(.084*sin(t*1.42)+.029*sin(t*4.12))*(1-.74*f.graze);
       poll.quaternion.multiply(twist.setFromAxisAngle(up,scan));
       hairs.visible=ruff.visible=near;
@@ -25892,7 +26098,7 @@ const WildProwl=(()=>{
 // handles the rest of its life, even after the animal has left view.
 const WildSigns=(()=>{
   const T=THREE,{min,max,abs,sin,cos,PI}=Math;
-  const patterns={horse:[0,.225,.245],elk:[1,.176,.235],deer:[1,.128,.186],
+  const patterns={horse:[0,.225,.245],cattle:[1,.206,.246],elk:[1,.176,.235],deer:[1,.128,.186],
     goat:[1,.112,.142],boar:[1,.162,.192],wolf:[2,.157,.179],fox:[2,.103,.126],
     snow_wolf:[2,.18,.206],ash_hound:[2,.176,.21],lion:[3,.183,.184],bear:[4,.265,.31],
     rabbit:[5,.066,.124],chicken:[6,.119,.139],lurker:[7,.186,.226]};
@@ -26109,7 +26315,7 @@ const WildSigns=(()=>{
 // Attach a single visual rig when an animal first comes into view.
 const Wildlife=(()=>{
   const T=THREE,V=T.Vector3;
-  const species={horse:WildHorse,elk:WildHerd,deer:WildHerd,goat:WildHerd,boar:WildHerd,
+  const species={horse:WildHorse,cattle:WildHerd,elk:WildHerd,deer:WildHerd,goat:WildHerd,boar:WildHerd,
     wolf:WildCanids,snow_wolf:WildCanids,ash_hound:WildCanids,fox:WildCanids,
     rabbit:WildFarm,chicken:WildFarm,bear:WildProwl,lion:WildProwl,lurker:WildProwl};
   const live=new Map(),pending=new Set(),carcasses=new Map(),failed=new Set();

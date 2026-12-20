@@ -328,7 +328,7 @@ function towerFrame(g, type, m, ghost) {
   const lz = H + 0.24, lt = D + 0.9; for (const sx of [-0.27, 0.27]) { const r = mk(box(0.07, lt, 0.07), beam, sx, lt / 2, lz); g.add(r); } for (let y = 0.3; y < lt - 0.1; y += 0.32) g.add(mk(box(0.54, 0.05, 0.06), board, 0, y, lz));
 }
 /* animal pens: a fenced yard (gate on local +z) with a house at the back. The animals inside are drawn by Pens */
-function penModel(g, type, m, ghost, d) {
+function penModel(g, type, m, d) {
   const P = SH.PENS[type], hx = P.hx, hz = P.hz, F = P.fence, [a0, b0, a1, b1, hh] = P.house, R = (geo, mt, x, y, z, ry) => { const o = mk(geo, mt, x, y, z); if (ry) o.rotation.y = ry; g.add(o); return o; };
   const post = m(0x4a3424), rail = m(0x6a4a2c), board = m(0x7a5838), dark = m(0x2a2018), roof = m(0x5a3e30), straw = m(0xc8a85a), stone = m(0x8a847a), stone2 = m(0x6e6a62), wire = m(0x9a9a90);
   const pn = d && d.pen, food = pn ? Object.values(pn.food || {}).reduce((a, n) => a + n, 0) : 0, eggs = pn ? pn.eggs || 0 : 0;
@@ -338,12 +338,15 @@ function penModel(g, type, m, ghost, d) {
         if (gate && Math.hypot(cx, cz - hz) < 0.7) continue; R(box(0.5, 0.48, 0.5), (i + k) % 3 ? stone : stone2, cx, 0.25 + k * 0.48, cz, ang + ((i * 7 + k) % 5 - 2) * 0.05); }
       if (gate) { for (const sx of [-0.72, 0.72]) R(box(0.2, F + 0.3, 0.2), post, sx, (F + 0.3) / 2, hz); for (let i = 0; i < 6; i++) R(box(0.07, F - 0.1, 0.07), m(0x3a3a3a), -0.55 + i * 0.22, F / 2, hz); R(box(1.4, 0.08, 0.08), m(0x3a3a3a), 0, F - 0.1, hz); R(box(1.4, 0.08, 0.08), m(0x3a3a3a), 0, 0.2, hz); }
       return; }
-    for (let i = 0; i <= n; i++) { const t = i / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t; R(box(0.12, F + 0.55, 0.12), post, x, (F + 0.55) / 2 - 0.45, z); }
+    const gw = type === 'stable' || type === 'deer_paddock' || type === 'cattle_pen' ? 0.85 : 0.6;
+    for (let i = 0; i <= n; i++) { const t = i / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
+      if (gate && type === 'cattle_pen' && Math.abs(x) < gw) continue;
+      R(box(0.12, F + 0.55, 0.12), post, x, (F + 0.55) / 2 - 0.45, z); }
     const seg = (s0, s1) => { const sx = x0 + ux * s0, sz = z0 + uz * s0, ex = x0 + ux * s1, ez = z0 + uz * s1, cx = (sx + ex) / 2, cz = (sz + ez) / 2, w = s1 - s0; if (w < 0.05) return;
       if (type === 'kennel') { const k = Math.round(w / 0.16); for (let j = 0; j < k; j++) { const tt = s0 + (j + 0.5) * w / k; R(box(0.14, F - 0.05, 0.035), board, x0 + ux * tt, (F - 0.05) / 2, z0 + uz * tt, ang + Math.PI / 2); } R(box(0.05, 0.09, w), rail, cx, F - 0.25, cz, ang); }
       else if (type === 'chicken_coop' || type === 'rabbit_hutch') { for (const y of [0.08, F - 0.05]) R(box(0.05, 0.07, w), rail, cx, y, cz, ang); const k = Math.round(w / 0.12); for (let j = 1; j < k; j++) { const tt = s0 + j * w / k; R(box(0.012, F - 0.1, 0.012), wire, x0 + ux * tt, F / 2, z0 + uz * tt); } R(box(0.012, 0.012, w), wire, cx, F * 0.5, cz, ang); }
       else { const ys = type === 'deer_paddock' ? [0.45, 0.95, 1.4, F - 0.1] : [0.4, 0.85, F - 0.1]; for (const y of ys) R(box(0.07, 0.11, w), rail, cx, y, cz, ang); } };
-    if (!gate) seg(0, L); else { const gw = type === 'stable' || type === 'deer_paddock' ? 0.85 : 0.6; seg(0, L / 2 - gw); seg(L / 2 + gw, L);
+    if (!gate) seg(0, L); else { seg(0, L / 2 - gw); seg(L / 2 + gw, L);
       for (const sd of [-1, 1]) R(box(0.16, F + 0.7, 0.16), post, x0 + ux * (L / 2 + sd * gw), (F + 0.7) / 2 - 0.45, z0 + uz * (L / 2 + sd * gw));
       const gx = x0 + ux * L / 2, gz = z0 + uz * L / 2, gh = F - 0.1; for (const y of [0.25, gh / 2 + 0.1, gh]) R(box(0.06, 0.1, gw * 2 - 0.1), board, gx, y, gz, ang);
       for (const sx of [-1, 1]) R(box(0.06, gh, 0.08), board, gx + ux * sx * (gw - 0.1), gh / 2 + 0.1, gz + uz * sx * (gw - 0.1), ang);
@@ -374,6 +377,48 @@ function penModel(g, type, m, ghost, d) {
     for (const sx of [a0 + 0.12, a1 - 0.12]) for (const [sz, h] of [[b0 + 0.12, hh], [b1 - 0.12, hh - 0.45]]) R(box(0.16, h, 0.16), post, sx, h / 2, sz);
     const rf = R(box(W + 0.3, 0.07, D + 0.4), roof, cx, hh - 0.2, cz); rf.rotation.x = Math.atan2(0.45, D); for (let i = 0; i < 6; i++) { const r2 = R(box(0.05, 0.03, D + 0.42), dark, a0 + 0.2 + i * (W - 0.4) / 5, hh - 0.16, cz); r2.rotation.x = rf.rotation.x; }
     const rk = R(box(W * 0.6, 0.65, 0.45), straw, cx, 1.05, cz); rk.scale.y = food ? 1 : 0.15; for (let i = 0; i < 8; i++) { const sl = R(box(0.04, 0.8, 0.04), rail, cx - W * 0.28 + i * W * 0.08, 1.05, cz + 0.25); sl.rotation.x = -0.3; }
+  } else if (type === 'cattle_pen') {   // open-front cowshed with a thatched roof and three braced bays
+    const bay = (W - 0.24) / 3, front = b1 - 0.12, beam = hh - 0.94, ochre = m(0x94492e), oak = m(0xb4824b);
+    R(box(W - 0.24, beam, 0.12), ochre, cx, beam / 2, b0 + 0.14);
+    for (const x of [a0 + 0.14, a1 - 0.14]) R(box(0.12, beam, D - 0.24), ochre, x, beam / 2, cz);
+    for (const z of [b0 + 0.12, front]) {
+      R(box(W + 0.12, 0.2, 0.2), post, cx, beam, z);
+      for (let i = 0; i <= 3; i++) {
+        const x = cx + (i - 1.5) * bay;
+        R(box(0.2, beam - 0.1, 0.2), rail, x, (beam - 0.1) / 2, z);
+        if (z === front) for (const s of [-1, 1]) {
+          if ((!i && s < 0) || (i === 3 && s > 0)) continue;
+          R(box(0.76, 0.12, 0.14), board, x + s * 0.32, beam - 0.32, z).rotation.z = s * Math.PI / 4;
+        }
+      }
+    }
+    const rise = 0.86, half = D / 2 + 0.28, slope = Math.atan2(rise, half);
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) {
+      const t = (i + 0.5) / 3, thatch = i === 1 ? m(0xb28c46) : m(0xa67c3e);
+      R(box(W + 0.46, 0.16, Math.hypot(half, rise) / 3 + 0.05), thatch, cx, hh - 0.1 - rise * t - 0.025 * i, cz + s * half * t).rotation.x = s * slope;
+    }
+    R(box(W + 0.6, 0.16, 0.24), post, cx, hh - 0.08, cz);
+    // Bound hay bales to the left, a draft yoke hanging on the right.
+    for (const [dx, y] of [[-0.53, 0.38], [0.53, 0.38], [0, 1.05]]) {
+      const x = cx - bay + dx;
+      R(box(1, 0.66, 1.18), straw, x, y, cz);
+      for (const s of [-1, 1]) R(box(0.05, 0.68, 1.2), rail, x + s * 0.3, y, cz);
+    }
+    R(box(1.94, 0.16, 0.18), oak, cx + bay, 1.57, front);
+    for (const s of [-1, 1]) {
+      const x = cx + bay + s * 0.52;
+      R(box(0.04, beam - 1.57, 0.04), dark, x, (beam + 1.57) / 2, front);
+      for (const dx of [-0.24, 0.24]) R(box(0.06, 0.58, 0.06), board, x + dx, 1.3, front);
+      R(box(0.54, 0.06, 0.06), board, x, 1.02, front);
+    }
+    // Keep the manger within the shed's collision box, clear of the herd's path.
+    const z = b1 - 0.42;
+    R(box(2.3, 0.13, 0.66), dark, cx, 0.25, z);
+    for (const s of [-1, 1]) {
+      R(box(0.13, 0.72, 0.76), post, cx + s * 1.09, 0.36, z);
+      R(box(2.1, 0.43, 0.08), oak, cx, 0.46, z + s * 0.32).rotation.x = s * 0.25;
+    }
+    if (food) R(box(2.04, 0.2, 0.58), straw, cx, 0.68, z);
   } else if (type === 'stable') {   // a stable: board walls, three stalls with half doors, a gable roof with an overhang over the yard
     R(box(W, hh - 0.4, 0.12), board, cx, (hh - 0.4) / 2, b0 + 0.06); for (const sx of [a0 + 0.06, a1 - 0.06]) R(box(0.12, hh - 0.4, D), board, sx, (hh - 0.4) / 2, cz);
     for (let i = 0; i < 4; i++) { const x = a0 + i * W / 3; R(box(0.18, hh - 0.4, 0.18), post, Math.min(a1 - 0.09, Math.max(a0 + 0.09, x)), (hh - 0.4) / 2, b1 - 0.09); if (i && i < 3) R(box(0.08, 1.3, D - 0.2), board, x, 0.65, cz); }
@@ -385,7 +430,7 @@ function penModel(g, type, m, ghost, d) {
     R(new THREE.SphereGeometry(0.55, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), dark, cx, 0, b1 - 0.15).scale.set(1.2, 1.3, 0.5); for (let i = 0; i < 3; i++) { const bn = R(cyl(0.03, 0.03, 0.4, 5), m(0xe8e0c8), cx + 0.6 + i * 0.25, 0.04, b1 + 0.6 + i * 0.1); bn.rotation.set(Math.PI / 2, 0, i); }
   }
   // the feed box inside the fence by the gate (birds and rabbits), a trough for the others; it shows food when there is some
-  if (type !== 'stable' && type !== 'deer_paddock') { const fx = hx - 0.55, fz = hz - 0.45; R(box(0.7, 0.28, 0.34), board, fx, 0.14, fz); if (food) R(box(0.6, 0.04, 0.26), PEN_FOOD_COL[type] ? m(PEN_FOOD_COL[type]) : straw, fx, 0.27, fz); }
+  if (type !== 'stable' && type !== 'deer_paddock' && type !== 'cattle_pen') { const fx = hx - 0.55, fz = hz - 0.45; R(box(0.7, 0.28, 0.34), board, fx, 0.14, fz); if (food) R(box(0.6, 0.04, 0.26), PEN_FOOD_COL[type] ? m(PEN_FOOD_COL[type]) : straw, fx, 0.27, fz); }
 }
 const PEN_FOOD_COL = { kennel: 0x8a2a24, lion_den: 0x8a2a24, rabbit_hutch: 0xe07a2a, chicken_coop: 0xd8b85a };
 /* a ready-made house's roof, sitting on walls 2.6 m tall: a steep thatched or tiled gable along the long side, or a lean-to sloping to the front.
@@ -500,7 +545,8 @@ function structModel(type, ghost, frac, d) {
   if (SH.BUILDS[type] && ((SH.BUILDS[type].piece && type !== 'guard_post' && type !== 'claim_tower' && type !== 'lookout' && !SH.PENS[type] && !SH.BUILDS[type].prefab && type !== 'house_roof' && type !== 'dock') || type === 'bed')) return pieceModel(type, ghost, frac, d);
   const g = new THREE.Group(); const m = c => ghost ? GHOST_MAT : mat(c);
   if (ghost && (SH.POWER[type] || type === 'plank_pallet') && Structs.millPreview) return Structs.millPreview(type);
-  if (SH.PENS[type]) { penModel(g, type, m, ghost, d); if (!ghost) mergeGroup(g); return g; }
+  // Merge the timberwork before applying transparency so a planned pen also draws as one mesh.
+  if (SH.PENS[type]) { penModel(g, type, mat, d); mergeGroup(g); return ghost ? asGhost(g) : g; }
   if (SH.LIGHTS[type] && type !== 'firefly_lamp') { lightModel(g, type, m, ghost, !(d && d.off)); return g; }
   if (SH.BOATS[type]) { boatModel(g, type, m, 0x7a5232); return g; }
   if (type === 'dock') {   // plank decks on posts, drawn from the same boxes you walk on: pier, steps to the bank, landing, and for a ship dock the head, stairs and stage
@@ -829,10 +875,13 @@ const Lights = {
 
 /* ---------- placement mode ---------- */
 /* the placement preview: the real model in see-through ghost colours, so you can tell what you are placing (beds, doorways, windows, fences...) */
+function asGhost(g) {
+  g.traverse(o => { if (o.isMesh) { o.material = GHOST_MAT; o.castShadow = o.receiveShadow = false; } }); g.userData.mats = []; g.userData.door = null; return g;
+}
 function ghostModel(type) {
   const B = SH.BUILDS[type] || {}, shp = B.shape || type, real = type === 'bed' || (B.piece && !['floor', 'roof', 'steps', 'pal', 'plot'].includes(shp) && type !== 'guard_post' && type !== 'claim_tower');
   if (!real) return structModel(type, true, 0);
-  const g = structModel(type, false, 1, { preview: true }); g.traverse(o => { if (o.isMesh) { o.material = GHOST_MAT; o.castShadow = o.receiveShadow = false; } }); g.userData.mats = []; g.userData.door = null; return g;
+  return asGhost(structModel(type, false, 1, { preview: true }));
 }
 const groundPlane = new THREE.Plane(new V3(0, 1, 0), 0), _gp = new V3();
 const Build = {

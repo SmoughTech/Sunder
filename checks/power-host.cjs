@@ -241,7 +241,10 @@ function exercise() {
   again.power(drive,'water');
   run(40);
   assert(state(drive).working);
-  run(62);
+  // At full load a horse spends one point per second. Idle recharge uses
+  // the character stamina cap, so run through the remaining shift.
+  const remaining = state(drive).stamina;
+  run(remaining + 1);
   assert(!state(drive).working && state(drive).status === 'Resting', 'tired horse takes a break');
   run(25);
   assert(state(drive).working && state(drive).stamina > 0, 'horse resumes after resting');

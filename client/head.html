@@ -241,7 +241,9 @@ html.joining #joinStatus{display:flex;flex-direction:column;align-items:center;c
 #powerPanel small{display:block;color:#c0b7a4;font:12px/1.4 system-ui;margin-top:6px}
 #powerPanel .mini:enabled:hover,#powerClose:hover{color:white}
 #powerPanel .mini:disabled{cursor:default;opacity:.5}
-#powerPanel .powerRow+.powerRow,#powerPanel button[data-power-op=hitch],#powerPanel button[data-power-op=release]{margin-top:7px}
+#powerPanel .powerRow+.powerRow{margin-top:7px}
+#powerHorse .draftActions{display:flex;gap:8px;margin-top:9px}
+#powerHorse .draftActions button{flex:1}
 #powerOrder{margin-top:12px;border-top:1px solid #ffffff14;padding:10px 0 5px}
 #powerOrder>label{display:flex;align-items:center;gap:6px;margin-bottom:8px;color:var(--gold2);cursor:pointer}
 #powerOrder input[type=checkbox]{accent-color:var(--gold);margin:0}
@@ -421,7 +423,11 @@ body.inventory-open #fbar{display:none!important}
     <div class="powerTrack"><div id="powerEnergy"></div></div>
     <div class="powerRow"><span id="powerFeed"></span><button class="mini" data-power-op="feed">Add wheat</button></div>
     <div class="powerRow"><span id="powerWater"></span><button class="mini" data-power-op="water">Pour a bucket</button></div>
-    <button class="mini" data-power-op="hitch">Hitch nearest horse</button><button class="mini" data-power-op="release">Unhitch horse</button>
+    <div class="draftActions">
+      <button class="mini" data-power-op="hitch">Hitch horse</button>
+      <button class="mini" data-power-op="ox">Hitch ox</button>
+      <button class="mini" data-power-op="release">Unhitch</button>
+    </div>
     <small id="powerHorseHint"></small>
   </div>
   <div id="powerCrank" class="hidden">

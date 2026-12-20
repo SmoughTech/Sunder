@@ -44,7 +44,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 #bbItems{display:flex;gap:5px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:thin}#bbItems .bi{flex:none;padding:6px 10px;border:1px solid rgba(255,255,255,.1);border-radius:3px;background:rgba(255,255,255,.04);font-size:13px;color:var(--ink);cursor:pointer;white-space:nowrap}#bbItems .bi:hover{border-color:var(--line)}#bbItems .bi.on{border-color:var(--gold);background:rgba(217,178,95,.2);color:var(--gold2)}#bbItems .bi small{color:var(--dim);margin-left:6px}#bbItems .none{color:var(--dim);font-size:13px;padding:6px}
 #bbTabs{display:flex;gap:3px;flex-wrap:wrap;border-top:1px solid rgba(255,255,255,.07);padding-top:5px}#bbTabs span{padding:4px 10px;font:600 12px Georgia,serif;color:var(--dim);cursor:pointer;border-radius:3px;border:1px solid transparent}#bbTabs span:hover{color:var(--ink)}#bbTabs span.on{color:var(--gold2);border-color:var(--line);background:rgba(217,178,95,.12)}#bbTabs span.rm{margin-left:auto;color:#e0907c}
 #bbHint{font-size:11px;color:var(--dim);padding:4px 4px 0}
-body.building #prompt{bottom:178px}body.building #hotbar,body.building #abilbar,body.building #xpwrap,body.building #weaponbox,body.building #actbar{display:none!important}
+body.building #prompt{bottom:178px}body.building #hotbar,body.building #fbar,body.building #abilbar,body.building #xpwrap,body.building #weaponbox,body.building #actbar{display:none!important}
 #prompt{position:absolute;left:50%;bottom:74px;transform:translateX(-50%);background:rgba(0,0,0,.65);border:1px solid var(--line);padding:7px 14px;border-radius:3px;font-size:14px;display:none;white-space:nowrap}
 #prompt kbd,#bottomhint kbd,.help kbd{display:inline-block;min-width:18px;padding:1px 5px;border:1px solid var(--gold);border-radius:3px;color:var(--gold2);font:600 11px/1.3 system-ui;text-align:center;margin-right:3px}
 #bottomhint{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);font-size:12px;color:var(--dim);background:rgba(0,0,0,.4);padding:6px 12px;border-radius:3px;white-space:nowrap;text-shadow:0 1px 2px #000}
@@ -3394,7 +3394,10 @@ const Smoke = {
   update(dt) {
     for (let i = this.list.length - 1; i >= 0; i--) {
       const o = this.list[i]; o.t += dt; const k = o.t / o.life; if (k >= 1) { scene.remove(o.s); this.pool.push(o.s); this.list.splice(i, 1); continue; }
-      const drag = Math.exp(-dt * 2.6); o.vx *= drag; o.vz *= drag; o.vy = o.vy * drag + 0.25 * dt;
+      const drag = Math.exp(-dt * 2.6), w = Weather.wind;
+      const drift = o.s.position.x < SH.DUN.x ? w.k * 1.6 * (1 - drag) : 0;
+      o.vx = o.vx * drag + w.x * drift; o.vz = o.vz * drag + w.z * drift;
+      o.vy = o.vy * drag + 0.25 * dt;
       o.s.position.x += o.vx * dt; o.s.position.y += o.vy * dt; o.s.position.z += o.vz * dt;
       o.s.scale.setScalar(o.size * (0.4 + 1.6 * Math.sqrt(k))); o.s.material.opacity = Math.min(1, o.t / 0.08) * 0.62 * (1 - k) * (1 - k); o.s.material.rotation += o.rot * dt;
     }
@@ -3847,7 +3850,8 @@ class Character {
     if (this.horse) this.stepHorse(dt);
     const GR = this.grab && this.alive && this.state === 'active' ? this.grabPose(f, r, G0) : null;
     const CE = !GR && this.horse && (this.state === 'active' || this.state === 'getup' || this.state === 'kd' || this.state === 'down') ? this.centaurPose(f) : null;
-    const CL = !CE && this.climbU >= 0 && this.climbData ? this.climbPose(this.climbU) : null;
+    const CL = this.rope != null && this.state === 'active' ? this.ropePose(f, r, G0, CE) :
+      !CE && this.climbU >= 0 && this.climbData ? this.climbPose(this.climbU) : null;
     const RO = !CE && !CL && this.rollU >= 0 ? this.rollPose(this.rollU, f, r, G0) : null;
     const RI = !CL && !RO && this.mountC && !this.mountC.gone ? this.ridePose() : null, SL = !CL && !RO && !RI && this.sleeping ? this.sleepPose(f, r) : null, SW = !CL && !RO && !RI && !SL && this.swimming ? this.swimPose(f, r) : null;
     const cs = this.crouch;
@@ -3855,7 +3859,7 @@ class Character {
     const extra = cs * 0.6 + this.atkLean;
     const tu = _pu.set(this.lean.x + f.x * extra, 1, this.lean.z + f.z * extra).normalize();
     J.pelvis.set(this.pos.x + this.pOff.x, hipH + this.pOff.y + (this.airY || 0) + G0, this.pos.z + this.pOff.z);
-    const SP = GR || CE || CL || RO || RI || SL || SW; if (SP) { tu.copy(SP.tu); J.pelvis.copy(SP.pel); }
+    const SP = GR || CL || CE || RO || RI || SL || SW; if (SP) { tu.copy(SP.tu); J.pelvis.copy(SP.pel); }
     const tw = this.twist;
     const rT = _prT.copy(r).multiplyScalar(Math.cos(tw)).addScaledVector(f, -Math.sin(tw)); rT.addScaledVector(tu, -rT.dot(tu)).normalize();
     const fT = _pfT.crossVectors(tu, rT);
@@ -3887,6 +3891,47 @@ class Character {
     _pp.copy(tu).multiplyScalar(-0.6).addScaledVector(fT, -0.35).addScaledVector(rT, -0.5); ik2(J.shL, this.hL, 0.28, 0.28, _pp, J.elL, J.haL);
     _pp.copy(tu).multiplyScalar(-0.6).addScaledVector(fT, -0.35).addScaledVector(rT, 0.5); ik2(J.shR, this.hR, 0.28, 0.28, _pp, J.elR, J.haR);
     if (dt > 0) for (const n of JOINTS) this.jVel[n].subVectors(J[n], this.prevJ[n]).multiplyScalar(1 / dt);
+  }
+  // Drive the gait by height, so a paused or descending sailor stays on the
+  // same rungs. One boot bears weight while the other steps past it.
+  ropePose(f, r, ground, horse) {
+    const o = this._ropePose ||= { pel: new V3(), tu: new V3(), ftL: new V3(), ftR: new V3(), haL: new V3(), haR: new V3(), knee: new V3(), kOut: .58, hw: 1 };
+    const G = SH.GALLEON, step = G.nest.step, height = G.nest.y - G.deck[0], h = height * this.rope, n = h / step;
+    const on = ease(Math.min(h, height - h) / (2 * step));
+    const sc = this.sc, leg = sc * this.body.leg, foot = sc * this.body.foot;
+    const sway = Math.cos(Math.PI * n), pull = 1 - sway * sway;
+    const lift = .85 * leg - on * (.2 + .03 * leg + .02 * pull);
+    o.pel.copy(this.pos).addScaledVector(r, -.038 * sway * on).addScaledVector(f, -.075 * leg * on).setY(ground + lift / sc);
+    o.tu.copy(UP).addScaledVector(f, (.16 + .06 * pull) * on).normalize();
+    o.knee.copy(f).addScaledVector(UP, .15);
+    // Pick a reachable pair of rungs even for the shortest races. The
+    // opposite hand leads the boot, then releases to take the next grip.
+    const hip = horse ? this.horse.D.back + this.horse.D.bh * .45 : .82 * leg - .21;
+    const reach = (hip + sc * (.485 * this.body.torso + .19 * this.body.arm)) / step;
+    const above = Math.round(reach);
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1, boot = i ? o.ftR : o.ftL, hand = i ? o.haR : o.haL;
+      const base = 2 * Math.floor((n + .5 - i) / 2) + i;
+      const t = ease(n - base - .5);
+      boot.copy(this.pos).addScaledVector(r, side * .12).addScaledVector(f, on * (.30 - .14 * foot - .13 * Math.sin(Math.PI * t)));
+      boot.y = ground + .075 * foot + on * (base + 2 * t - n) * step;
+      const k = n + reach - above, grip = 2 * Math.floor((k + .5 - (1 - i)) / 2) + (1 - i);
+      const u = ease(k - grip - .5);
+      const y = (grip + 2 * u + above) * step;
+      hand.copy(this.pos).addScaledVector(r, side * (.228 + .1 * ease((y - height) / step))).addScaledVector(f, on * (.28 - .105 * Math.sin(Math.PI * u)));
+      hand.y = ground + lerp(horse ? hip : lift, Math.min(height + .85, y) - h, on);
+      if (horse) {
+        // Fold the forelegs in the horse's own frame while the hind legs hang.
+        const D = this.horse.D, leg = this.horse.legs[1 - i], hoist = boot.y - ground;
+        const end = _cE.set(-side * .16, hoist + .07, D.len * .34 + .15 * on);
+        const pole = _cD.set(-side * .36, .2, 1);
+        ik2(leg.up.position, end, D.uLeg, D.lLeg, pole, _cR, _cT);
+        limb(leg.up, leg.up.position, _cR, pole); limb(leg.lo, _cR, _cT, pole);
+        limb(leg.hoof, end.copy(_cT).addScaledVector(UP, -D.legB * 1.2), _cT, pole);
+      }
+    }
+    if (horse) { horse.haL.copy(o.haL); horse.haR.copy(o.haR); horse.hw = 1; return horse; }
+    return o;
   }
   climbPose(u) {
     const cl = this.climbData, E = _cE.set(cl.ex, cl.top, cl.ez), d = _cD.set(cl.dx, 0, cl.dz), rr = _cR.set(-cl.dz, 0, cl.dx), o = this._cp || (this._cp = { pel: new V3(), tu: new V3(), ftL: new V3(), ftR: new V3(), haL: new V3(), haR: new V3(), knee: new V3(), hw: 1 });
@@ -4335,10 +4380,23 @@ class Character {
     for (const [c, p, f] of BONE_PLAN) { const fk = B[f]; if (!J[c] || !J[p]) continue; S[c].copy(S[p]).addScaledVector(_bv.subVectors(J[c], J[p]), fk); }
     if (B.hunch && !rag) { const pv = S.pelvis, fw = this._f; for (const n of HUNCH_J) if (S[n]) { const up = S[n].y - pv.y; S[n].addScaledVector(fw, up * B.hunch * 0.35); S[n].y -= up * B.hunch * 0.12; } }
     const ride = !rag && !this.horse && !!this.mountC && this.state === 'active';
-    if (!rag && !this.horse && !ride) { const lo = Math.min(S.ftL.y, S.ftR.y) - Math.min(J.ftL.y, J.ftR.y) - (B.float ? B.float + Math.sin(G.time * 2 + this.id) * 0.06 : 0); for (const n in S) S[n].y -= lo; }
+    const rope = this.rope != null && this.state === 'active' && this._ropePose;
+    if (!rag && !this.horse && !ride && !rope) { const lo = Math.min(S.ftL.y, S.ftR.y) - Math.min(J.ftL.y, J.ftR.y) - (B.float ? B.float + Math.sin(G.time * 2 + this.id) * 0.06 : 0); for (const n in S) S[n].y -= lo; }
     // riders scale around the seat so a small or large race still sits on the saddle
     const ox = rag || ride ? S.pelvis.x : this.pos.x, oz = rag || ride ? S.pelvis.z : this.pos.z, oy = rag || ride || this.horse ? S.pelvis.y : (this.gyS || 0);
     if (k !== 1) for (const n in S) S[n].set(ox + (S[n].x - ox) * k, oy + (S[n].y - oy) * k, oz + (S[n].z - oz) * k);
+    // Race proportions change bone lengths, but the rung positions are fixed.
+    if (rope) for (const side of ['L', 'R']) {
+      const sign = side === 'L' ? -1 : 1, arm = .28 * k * B.arm, leg = .41 * k * B.leg;
+      _pp.copy(this._tu).multiplyScalar(-.6).addScaledVector(this._fT, -.35).addScaledVector(this._rT, sign * .5);
+      ik2(S['sh' + side], rope['ha' + side], arm, arm, _pp, S['el' + side], S['ha' + side]);
+      if (this.horse) continue;
+      _pp.copy(rope.knee).addScaledVector(this._rT, sign * rope.kOut);
+      const ankle = S['ft' + side], toe = S['to' + side];
+      toe.sub(ankle);
+      ik2(S['hip' + side], rope['ft' + side], leg, leg, _pp, S['kn' + side], ankle);
+      toe.add(ankle);
+    }
     return S;
   }
   setHidden(on) {
@@ -4349,7 +4407,7 @@ class Character {
     if (this.gone) return; if (this.grab) this.holdCorpse(); const J = this.shaped ? this.scaledJoints() : this.joints; this.drawJ = J; torsoFwd(J, _tf);
     for (const s in this.segs) { const d = SEG_DEFS[s]; segRef(s, J, _tf, _sr); orientTo(this.segs[s], J[d[0]], J[d[1]], _sr); }
     const active = this.state === 'active' || this.state === 'getup';
-    const sheath = active && (this.armed === false || this.banding || this.working) && !this.preview;
+    const sheath = active && (this.armed === false || this.banding || this.working || this.rope != null) && !this.preview;
     if (sheath && (this.weaponObj || this.offObj)) {
       const rT = this._rT, tu = this._tu, fT = this._fT; const back = _ta.addVectors(J.shL, J.shR).multiplyScalar(0.5);
       const shieldBack = this.offObj && this.offDef && this.offDef.shield;
@@ -4382,12 +4440,12 @@ class Character {
       else if (J.haL && J.elL) orientTo(this.offObj, J.haL, _ta.copy(J.haL).add(_tb.subVectors(J.haL, J.elL)), UP);
     }
     if (this.weaponObj) this.weaponObj.visible = (sheath || !this.carry) && !(this.hiddenFx && !this.isPlayer);
-    if (this.offObj) this.offObj.visible = (sheath || !SH.CARRY[this.carry?.type]?.bulky) && !(this.hiddenFx && !this.isPlayer);
+    if (this.offObj) this.offObj.visible = (sheath || !SH.CARRY[this.carry?.type]?.bulky) && !(this.hiddenFx && !this.isPlayer) && !(this.rope != null && this.equip.off === 'torch');
     if (this.carryObj) { _ta.addVectors(J.haL, J.haR).multiplyScalar(0.5).addScaledVector(this._f, 0.06).addScaledVector(this._tu, 0.03); orientTo(this.carryObj, _ta, _tb.copy(_ta).add(this._tu), this._f); }
     if (this.ring) { this.ring.position.set(this.pos.x, 0.02, this.pos.z); this.ring.visible = this.state !== 'ragdoll' && this.state !== 'dead' && !(this.hiddenFx && !this.isPlayer); }
     // a soft patch of shade under the feet, so nobody looks like they float
     if (!this.preview && this.scene === scene) { if (!this.blob) { this.blob = new THREE.Mesh(GEOS.blob || (GEOS.blob = new THREE.PlaneGeometry(0.95, 0.95).rotateX(-Math.PI / 2)), MATS.blob || (MATS.blob = new THREE.MeshBasicMaterial({ map: GX.tex('blob'), transparent: true, depthWrite: false }))); this.blob.renderOrder = 1; scene.add(this.blob); }
-      const k = this.sc * (this.horse ? 1.9 : 1) * (this.wide || 1); this.blob.scale.set(k, 1, k); this.blob.position.set((J.ftL.x + J.ftR.x) / 2, (this.groundY || 0) + (this.waveY || 0) + 0.035, (J.ftL.z + J.ftR.z) / 2); this.blob.visible = !this.swimming && !(this.hiddenFx && !this.isPlayer) && J.pelvis.y - this.blob.position.y < 3; }
+      const k = this.sc * (this.horse ? 1.9 : 1) * (this.wide || 1); this.blob.scale.set(k, 1, k); this.blob.position.set((J.ftL.x + J.ftR.x) / 2, (this.groundY || 0) + (this.waveY || 0) + 0.035, (J.ftL.z + J.ftR.z) / 2); this.blob.visible = this.rope == null && !this.swimming && !(this.hiddenFx && !this.isPlayer) && J.pelvis.y - this.blob.position.y < 3; }
     if (this.tag) { this.tag.position.set(J.headTop.x, J.headTop.y + 0.42, J.headTop.z); }
   }
 }
@@ -4591,25 +4649,76 @@ class Beast {
     this.y = 0; const L = B.len / 2; this._head = (this._head || new V3()).set(0, 0.6, L * 0.8); this._neck = (this._neck || new V3()).set(0, 0.4, L * 0.4); this._sh = (this._sh || new V3()).set(0, 0.3, L * 0.3); this._hp = (this._hp || new V3()).set(0, 0.3, -L * 0.3); this._fl = (this._fl || new V3()).set(0, 0, L * 0.4); this._hl = (this._hl || new V3()).set(0, 0, -L * 0.4);
     if (!this.body) this.body = { position: new V3(0, 0.2, 0) }; this.syncJ();
   }
-  /* sails: how far they are let down follows the helm (furled, half, full); the wind over the deck fills them, swings the boom to leeward
-     and streams the pennant. Each sail's belly is a weight on a spring, so it fills with a lag, overshoots a little and shivers when the wind drops off it. */
-  /* Sails as cloth with weight. The wind comes in gusts, so a sail fills, strains and eases; it overshoots and settles when it takes the wind, shivers along
-     its edge when the wind is too fine, and flogs when it is let fly or the boat is head to wind. Ripples run across it faster the harder it blows. */
+  // The masthead pennant and all panels see one apparent wind in deck space.
   poseSails(P, B) {
-    const t = G.time, dt = clamp(t - (P.sailT === undefined ? t - 0.016 : P.sailT), 0.001, 0.05), _st = (P.sailT = t), W = Weather.wind, sn = Math.sin(this.rYaw), co = Math.cos(this.rYaw);
-    const S = P.sailS || (P.sailS = { f: 0.1, p: 0, pv: 0, q: 0, qv: 0, side: 1, sw: 0, t: 0, g: 1, flog: 0 }), want = 0.1 + 0.9 * clamp((this.sailLv || 0) / 2, 0, 1); S.f += clamp(want - S.f, -dt * 0.9, dt * 0.9);
-    const gust = 0.78 + 0.22 * Math.sin(t * 0.37 + this.seed) + 0.16 * Math.sin(t * 1.13 + this.seed * 2.1) + 0.08 * Math.sin(t * 2.9 + this.seed * 0.7); S.g += (gust - S.g) * Math.min(1, dt * 2.5);
-    const wx = W.x * W.k * 7 * S.g - this.vel.x, wz = W.z * W.k * 7 * S.g - this.vel.z, ax = wx * co - wz * sn, az = wx * sn + wz * co, am = Math.hypot(ax, az);   // the wind as the boat feels it, in its own frame
-    if (Math.abs(ax) > 0.8) { const sd = Math.sign(ax); if (sd !== S.side) { S.side = sd; S.flog = 1; } } const set = Math.max(0, (S.f - 0.1) / 0.9);   // going about: the sail flogs across
-    const fine = clamp(1 - (Math.abs(ax) / (am + 0.01)) * 2.2 - Math.max(0, az) / (am + 0.01), 0, 1);   // head to wind: nothing to fill it
-    const tp = S.side * Math.min(1.25, am / 6) * (0.35 + 0.65 * Math.min(1, Math.abs(ax) / (am + 0.01) + 0.25)) * set * (1 - fine * 0.8), tq = clamp(az / 5, -0.4, 1.25) * set;   // fore-and-aft sails fill sideways, square sails from astern
-    S.pv += ((tp - S.p) * 26 - S.pv * 3.4) * dt; S.p += S.pv * dt; S.qv += ((tq - S.q) * 20 - S.qv * 3.0) * dt; S.q += S.qv * dt;   // lightly damped: it snaps full, bellies past and comes back
-    S.flog = Math.max(0, S.flog - dt * 0.9); if (Math.abs(want - S.f) > 0.02) S.flog = Math.max(S.flog, 0.6);
-    S.fl = set * clamp(Math.max(1.1 - Math.abs(S.p) * 1.4 - Math.max(0, S.q), fine * 1.6, S.flog * 2.2), 0.14, 2.4) * Math.min(1.3, am / 4);
-    S.t += dt * (0.55 + Math.min(2.2, am / 4.5)); S.sw += (clamp(-S.p * 0.55, -0.5, 0.5) - S.sw) * Math.min(1, dt * 3);
-    if (P.sail) P.sail.rotation.y = S.sw;
+    const t = G.time, dt = clamp(t - (P.sailT ?? t - .016), 0, .05);
+    P.sailT = t;
+    const S = P.sailS || (P.sailS = { f: .1, p: 0, pv: 0, q: 0, qv: 0, side: 1, sw: 0, t: 0, flog: 0 });
+    const W = Weather.wind, yaw = B.deck ? this.yaw : this.rYaw, sn = Math.sin(yaw), co = Math.cos(yaw);
+    const wx = W.x * W.k * 16 - this.vel.x, wz = W.z * W.k * 16 - this.vel.z;
+    S.ax = wx * co - wz * sn; S.az = wx * sn + wz * co;
+    const speed = Math.hypot(S.ax, S.az);
+    S.t += dt * (.55 + Math.min(2.2, speed / 10));
+    if (P.rigs) {
+      // Each mast pays out only its own canvas. Ignore the anchor digits,
+      // and keep a moving reef in flight when a different mast changes.
+      const code = (this.sailCode | 0) % 27;
+      if (P.reefCode !== code) {
+        const levels = SH.sailLevels(code, P.rigs.length);
+        for (const [i, R] of P.rigs.entries()) {
+          const target = .1 + .45 * levels[i];
+          if (R.target === target) continue;
+          R.from = R.f; R.target = target; R.progress = 0;
+        }
+        P.reefCode = code;
+      }
+      const trim = SH.sailTrim(yaw, W);
+      for (const R of P.rigs) {
+        if (R.progress < 1) {
+          const u = R.progress = Math.min(1, R.progress + dt / (.25 + Math.abs(R.target - R.from) * 1.1));
+          R.f = u === 1 ? R.target : R.from + (R.target - R.from) * u * u * (3 - 2 * u);
+        }
+        // Swing the whole yard, including its braces. Pressure acts along
+        // the normal of the turned cloth, even on a beam reach.
+        const Y = R.pivot.rotation;
+        const step = clamp((trim - Y.y) * (1 - Math.exp(-3 * dt)), -dt * 1.1, dt * 1.1);
+        Y.y += step;
+        const c = Math.cos(Y.y), s = Math.sin(Y.y), set = (R.f - .1) / .9;
+        R.ax = S.ax * c - S.az * s; R.az = S.ax * s + S.az * c;
+        const force = clamp(R.az / 12, -.36, 1.25) * set;
+        R.qv += ((force - R.q) * 24 - R.qv * 4.4) * dt;
+        R.q += R.qv * dt;
+        if (!set) R.q = R.qv = 0;
+        R.fl = set * Math.min(1.3, speed / 9) * Math.max(.14, 1.3 - 1.2 * R.q, R.progress < 1 ? 1.65 : 0);
+        R.t = S.t;
+      }
+    } else {
+      // Keep the fore-and-aft rig's original cloth tuning and boom travel.
+      const ax = S.ax * 7 / 16, az = S.az * 7 / 16, am = speed * 7 / 16;
+      const want = .1 + .9 * clamp((this.sailLv || 0) / 2, 0, 1);
+      S.f += clamp(want - S.f, -dt * .9, dt * .9);
+      if (Math.abs(ax) > .8 && Math.sign(ax) !== S.side) { S.side = Math.sign(ax); S.flog = 1; }
+      const set = Math.max(0, (S.f - .1) / .9);
+      const fine = clamp(1 - (Math.abs(ax) / (am + .01)) * 2.2 - Math.max(0, az) / (am + .01), 0, 1);
+      const tp = S.side * Math.min(1.25, am / 6) * (.35 + .65 * Math.min(1, Math.abs(ax) / (am + .01) + .25)) * set * (1 - fine * .8);
+      const tq = clamp(az / 5, -.4, 1.25) * set;
+      S.pv += ((tp - S.p) * 26 - S.pv * 3.4) * dt; S.p += S.pv * dt;
+      S.qv += ((tq - S.q) * 20 - S.qv * 3) * dt; S.q += S.qv * dt;
+      S.flog = Math.max(0, S.flog - dt * .9);
+      if (Math.abs(want - S.f) > .02) S.flog = Math.max(S.flog, .6);
+      S.fl = set * clamp(Math.max(1.1 - Math.abs(S.p) * 1.4 - Math.max(0, S.q), fine * 1.6, S.flog * 2.2), .14, 2.4) * Math.min(1.3, am / 4);
+      S.sw += (clamp(-S.p * .55, -.5, .5) - S.sw) * Math.min(1, dt * 3);
+      if (P.sail) P.sail.rotation.y = S.sw;
+    }
     if (P.liveSails) return; // Sailmaker deforms the live panels using these wind controls.
-    for (const c of P.cloth) { const a = c.geo.attributes.position, n = c.n, o = [0, 0, 0]; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { c.fn(i / n, j / n, S, o); a.setXYZ(j * (n + 1) + i, o[0], o[1], o[2]); } a.needsUpdate = true; c.geo.computeVertexNormals(); }
+    for (const c of P.cloth) {
+      const a = c.geo.attributes.position, n = c.n, o = [0, 0, 0];
+      for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
+        c.fn(i / n, j / n, c.rig || S, o);
+        a.setXYZ(j * (n + 1) + i, o[0], o[1], o[2]);
+      }
+      a.needsUpdate = true; c.geo.computeVertexNormals();
+    }
   }
   get fwd() { return _bQ.set(Math.sin(this.rYaw), 0, Math.cos(this.rYaw)); }
   netUpdate(dt) {
@@ -5048,6 +5157,7 @@ function galleonModel(g, M, sp, live = false) {
   }
   // masts through both decks, yards and square sails, a bowsprit with a jib
   const H = slim ? [13.5] : [18, 20.5, 15.5];
+  if (!slim) out.rigs = [];
   if (slim) {   // one mast: a mainsail on a boom that swings to leeward, and a jib to the bow
     const [mx, mz, mr] = G.masts[0], Hm = H[0], boomY = D0 + 2.35, bl = 5.0, sin = Math.sin, PI = Math.PI;
     upper.add(mk(cyl(mr * 0.6, mr, Hm - D0, 10), hullD, mx, (Hm + D0) / 2, mz)); upper.add(mk(cyl(mr + 0.1, mr + 0.14, 0.2, 10), wale, mx, D0 + 0.1, mz));
@@ -5060,8 +5170,34 @@ function galleonModel(g, M, sp, live = false) {
     { const bs = mk(cyl(0.08, 0.12, 3.2, 7), hullD, 0, D0 + 0.75, L + 0.7); bs.rotation.x = Math.PI / 2 - 0.2; upper.add(bs); }
   } else G.masts.forEach(([mx, mz, mr], i) => {
     upper.add(mk(cyl(mr * 0.7, mr, H[i] - D0, 10), hullD, mx, (H[i] + D0) / 2, mz)); upper.add(mk(cyl(mr + 0.12, mr + 0.16, 0.22, 10), wale, mx, D0 + 0.11, mz));   // stepped on the main deck: nothing stands in the way below
-    for (const [yy, w, hgt] of [[H[i] * 0.45 + 1.5, 9.4 - i * 0.9, 4.8], [H[i] * 0.78 + 1, 7 - i * 0.7, 3.6]]) { const yd = mk(cyl(0.1, 0.1, w + 0.6, 6), hullD, mx, yy, mz + 0.25); yd.rotation.z = Math.PI / 2; upper.add(yd); const ph = i * 1.7 + yy; panel(upper, sail, 6, (u, v, S, o) => { const e = v * S.f, bl = Math.sin(Math.PI * u) * Math.sin(Math.PI * Math.min(1, e + 0.02)) * (0.4 + 0.6 * S.f); o[0] = mx + (u - 0.5) * w * (1 - 0.05 * e); o[1] = yy - 0.1 - e * hgt; o[2] = mz + 0.32 + S.q * 0.85 * bl + S.fl * 0.07 * Math.sin(S.t * 8 + ph + u * 8 + v * 5) * v + (1 - S.f) * 0.06 * Math.sin(u * 14 + ph); }, out.cloth); }
-    if (i === 1) { upper.add(mk(cyl(0.9, 0.7, 0.5, 10), hullD, mx, H[i] * 0.78 + 1.7, mz)); }   // crow's nest
+    const pivot = new THREE.Group();
+    pivot.position.set(mx, 0, mz); upper.add(pivot);
+    const rig = { pivot, f: .1, target: .1, progress: 1, q: 0, qv: 0 };
+    out.rigs.push(rig);
+    for (const [yy, w, hgt] of [[H[i] * .45 + 1.5, 9.4 - i * .9, 4.8], [H[i] * .78 + 1, 7 - i * .7, 3.6]]) {
+      const yd = mk(cyl(.1, .1, w + .6, 6), hullD, 0, yy, mr + .01);
+      yd.rotation.z = Math.PI / 2; pivot.add(yd);
+      const ph = i * 1.7 + yy;
+      panel(pivot, sail, 6, (u, v, S, o) => {
+        const e = v * S.f, bl = Math.sin(Math.PI * u) * Math.sin(Math.PI * Math.min(1, e + .02)) * (.4 + .6 * S.f);
+        o[0] = (u - .5) * w * (1 - .05 * e);
+        o[1] = yy - .1 - e * hgt;
+        o[2] = mr + .065 + S.q * .85 * bl + S.fl * .07 * Math.sin(S.t * 8 + ph + u * 8 + v * 5) * v + (1 - S.f) * .06 * Math.sin(u * 14 + ph);
+      }, out.cloth);
+      out.cloth[out.cloth.length - 1].rig = rig;
+    }
+    if (i === 1 && !live) {   // Simplified rig for placement previews. Shipwright batches the live ladder into the deck.
+      const { x, z, y, r, step } = G.nest, rig = new THREE.Group();
+      rig.add(mk(cyl(r, .46, .5, 12), hullD, mx, y - .25, mz));
+      for (const d of [-1, 1]) B(rig, rope, x + d * .345, (D0 + y) / 2, z, .057, y - D0, .057);
+      for (let k = 1; k < Math.round((y - D0) / step); k++) B(rig, deckM, x, D0 + step * k - .032, z, .764, .064, .098);
+      for (let k = 0; k < 12; k++) {
+        const a = (k + .5) * Math.PI / 6, next = (k + 1) * Math.PI / 6;
+        B(rig, hullD, mx + r * Math.sin(a), y + .37, mz - r * Math.cos(a), .079, .83, .079);
+        if (k < 11) B(rig, trim, mx + r * .966 * Math.sin(next), y + .77, mz - r * .966 * Math.cos(next), r * .53, .085, .11, -next);
+      }
+      upper.add(rig);
+    }
     if (!live) for (const sd of [-1, 1]) { const st = B(upper, rope, sd * HH(mz) * 0.85, (D0 + H[i] * 0.75) / 2, mz - 0.4, 0.03, H[i] * 0.75 - D0, 0.03); st.rotation.z = sd * Math.atan2(HH(mz) * 0.85, H[i] * 0.75 - D0); }   // shrouds
   });
   if (!slim) { const bs = mk(cyl(0.14, 0.2, 8, 7), hullD, 0, D0 + 1.6, L + 2.2); bs.rotation.x = Math.PI / 2 - 0.35; upper.add(bs); const fs = mk(cyl(0.02, 0.02, 1, 4), rope, 0, 0, 0), a0 = new V3(0, D0 + 2.95, L + 5.9), a1 = new V3(G.masts[0][0], H[0] * 0.8, G.masts[0][1]); fs.position.copy(a0).add(a1).multiplyScalar(0.5); fs.scale.y = a0.distanceTo(a1); fs.quaternion.setFromUnitVectors(new V3(0, 1, 0), a1.clone().sub(a0).normalize()); upper.add(fs); }   // a forestay from the bowsprit to the foremast (the loose sail that hung here is gone)
@@ -5819,6 +5955,25 @@ function stepSleep(dt) {
 function removeChar(id) { Net.looks.delete(id); const e = Net.chars.get(id); if (!e) return; e.c.dispose(); Net.chars.delete(id); }
 
 function setSail(d) { const e = Net.mountId && Net.chars.get(Net.mountId), B = e && SH.BOATS[e.look.sp]; if (!B || !Net.ride || !B.sails) return; const n = clamp((Net.sail || 0) + d, 0, 2); if (n === (Net.sail || 0)) return; Net.sail = n; queueAction('sail', n); feed(SH.SAIL_NAMES[n], 'info'); SFX.noise({ dur: 0.35, f: d > 0 ? 500 : 900, f2: d > 0 ? 180 : 400, q: 0.8, v: 0.22, pos: e.c.pos }); }
+// Vertical position already travels in the deck snapshot. Smooth the climb
+// in ship coordinates so our hands and feet follow a moving ladder.
+function syncLadder(c, D, r) {
+  if (!D || D.lvl < 3) { c.rope = null; return; }
+  const G0 = SH.GALLEON;
+  D.ropeAt = clamp((r[19] - SH.WL - G0.deck[0]) / (G0.nest.y - G0.deck[0]), 0, 1);
+  D.ropeTime = performance.now();
+  if (c.rope == null || Math.abs(c.rope - D.ropeAt) > .1) c.rope = D.ropeAt;
+}
+function poseLadder(c, D, h, dt) {
+  const G0 = SH.GALLEON, dir = D.lvl === 3 ? 1 : -1;
+  const elapsed = c.frozen > 0 || c.state !== 'active' ? 0 : clamp((performance.now() - D.ropeTime) / 1000, 0, .12);
+  const target = clamp(D.ropeAt + dir * elapsed * G0.nest.speed / (G0.nest.y - G0.deck[0]), 0, 1);
+  c.rope += (target - c.rope) * (1 - Math.exp(-dt * 24));
+  SH.ladderPosition(D, c.rope);
+  c.yaw = c.faceYaw = h.yaw;
+  c.vel.set(0, 0, 0);
+  c.groundY = SH.WL + SH.boatDeckY(h.sp, D.lvl, D.lx, D.lz, c.rope);
+}
 function applyRow(e, r, isMe) {
   if (e.c && e.c.D && e.c.D.boat) { e.c.sailCode = r[27] || 0; const BT = SH.BOATS[e.look.sp]; e.c.sailLv = BT && BT.sails ? SH.sailPower(e.c.sailCode, BT.nsail || 1) * 2 : 0; }
   const c = e.c; const st = ST_N[r[6]];
@@ -5828,7 +5983,7 @@ function applyRow(e, r, isMe) {
     if (st === 'dead' && c.alive) c.die(); if (r[15] >= 0 && r[15] < 0.2 && c.bite < 0) c.bite = r[15];
     return;
   }
-  c.setHidden(!!(r[14] & 1024) || !!c.fow); c.sleeping = !!(r[14] & 64); if (!isMe) { c.swimming = !!(r[14] & 256); e.dk = r[23] ? { id: r[23], lx: r[24], lz: r[25] } : null; } { const me2 = r[22] ? Net.chars.get(r[22]) : null; c.mountC = me2 && me2.c.beast ? me2.c : me2 && me2.c.horse ? me2.c.horse : null; }
+  c.setHidden(!!(r[14] & 1024) || !!c.fow); c.sleeping = !!(r[14] & 64); if (!isMe) { c.swimming = !!(r[14] & 256); e.dk = r[23] ? { id: r[23], lx: r[24], lz: r[25], lvl: r[26] } : null; syncLadder(c, e.dk, r); } { const me2 = r[22] ? Net.chars.get(r[22]) : null; c.mountC = me2 && me2.c.beast ? me2.c : me2 && me2.c.horse ? me2.c.horse : null; }
   // A delayed snapshot from mid-dash must not kick the player forward
   // again after local prediction has already finished the step.
   const stepping = !!(r[14] & SH.QUICK_STEP.flag);
@@ -5848,6 +6003,7 @@ function applyRow(e, r, isMe) {
   const fl = r[14]; c.cower = !!(fl & 2); c.crouchT = c.cower ? 0.95 : (fl & 8 ? 0.62 : 0); c.panicArms = fl & 4 ? 1 : 0; c.kickT = r[15];
   if (!isMe) { const py = c.airY || 0; c.groundY = r[19] || 0; c.airY = Math.max(0, (r[16] || 0) - c.groundY); if (py > 0.08 && c.airY < 0.01) c.pOffV.y -= 1.2; c.climbU = r[20] == null ? -1 : r[20]; c.rollU = r[21] == null ? -1 : r[21]; c.armed = !!(fl & 16); }
   else { { const dk = Net.noDeckT > performance.now() ? 0 : r[23] || 0; if (r[23] && !dk) { } else if (dk) { if (!Net.deck || Net.deck.id !== dk || (Net.deck.lvl !== r[26] && SH.stairY(Net.deck.lx, Net.deck.lz, ((Net.chars.get(Net.deck.id) || {}).look || {}).sp) === null)) { Net.deck = { id: dk, lx: r[24], lz: r[25], lvl: r[26] }; Net.hist = []; Net.climb = null; } } else if (Net.deck) { Net.deck = null; Net.hist = []; } }
+    syncLadder(c, Net.deck, r);
     if (Net.you) Net.you.st = st; if (performance.now() - (Net.armT || 0) > 700) Net.armed = !!(fl & 16); c.armed = Net.armed; if (!Net.climb && r[20] >= 0 && st === 'active') { c.pos.set(r[1], 0, r[2]); Net.localY = r[16] || 0; c.climbU = r[20]; c._srvClimbT = performance.now(); } }
   c.banding = !!(fl & 32); c.working = (fl & 4096) ? 2 : (fl & 2048) ? 1 : 0;
   if (st === 'active' && c.state === 'ragdoll' && c.alive && c.rag && !c.downed) { const now = performance.now(); if (!c._upWait) c._upWait = now; else if (now - c._upWait > 700) { c._upWait = 0; c.getUp(); } } else c._upWait = 0;
@@ -6061,7 +6217,7 @@ function predict(dt) {
   const mountE = Net.mountId ? Net.chars.get(Net.mountId) : null;
   const BT = mountE && SH.BOATS[mountE.look.sp];
   if (BT && Net.ride && c.state === 'active' && Net.you.st === 'active') {   // steering a boat: it only goes where the water is deep enough for its hull
-    const v = SH.boatStep(Net.ride, { steer: Net.inp.steer, sail: c.mountC && c.mountC.sailCode !== undefined ? c.mountC.sailCode : ((Net.chars.get(Net.mountId) || { c: {} }).c.sailCode || 0), fw: Net.inp.fw, run: Net.inp.run }, dt, BT), ox = c.pos.x, oz = c.pos.z; c.vel.set(v[0], 0, v[1]); c.pos.x += v[0] * dt; c.pos.z += v[1] * dt;
+    const v = SH.boatStep(Net.ride, { steer: Net.inp.steer, sail: c.mountC && c.mountC.sailCode !== undefined ? c.mountC.sailCode : ((Net.chars.get(Net.mountId) || { c: {} }).c.sailCode || 0), fw: Net.inp.fw, run: Net.inp.run }, dt, BT, SH.wind(serverNow(), Weather)), ox = c.pos.x, oz = c.pos.z; c.vel.set(v[0], 0, v[1]); c.pos.x += v[0] * dt; c.pos.z += v[1] * dt;
     if (!SH.boatFits(BT, c.pos.x, c.pos.z, Net.ride.yaw)) { if (SH.boatFits(BT, c.pos.x, oz, Net.ride.yaw)) c.pos.z = oz; else if (SH.boatFits(BT, ox, c.pos.z, Net.ride.yaw)) c.pos.x = ox; else { c.pos.x = ox; c.pos.z = oz; } Net.ride.spd *= -0.25; }
     c.pos.x = clamp(c.pos.x, SH.XMIN + 3, SH.HALF - 3); c.pos.z = clamp(c.pos.z, -SH.HALF + 3, SH.ZMAX - 3); const ny = SH.WL;
     c.faceYaw = yaw; c.yaw += clamp(angWrap(yaw - c.yaw), -8 * dt, 8 * dt); Net.localY = ny; Net.localVy = 0; c.airY = 0; c.groundY = ny; Net.ground = ny; Net.swim = false; c.swimming = false; c.climbU = -1; c.rollU = -1;
@@ -6081,12 +6237,21 @@ function predict(dt) {
     { const ry = h.yaw + clamp(angWrap(yaw - h.yaw), -1.31, 1.31); c.faceYaw = ry; c.yaw += clamp(angWrap(ry - c.yaw), -8 * dt, 8 * dt); } c.mountC = h.horse;
   } else if (Net.deck && Net.chars.get(Net.deck.id)) {   // walking a ship's deck: move in the ship's own frame and ride along with it
     const D = Net.deck, h = Net.chars.get(D.id).c, yw = h.yaw, s = Math.sin(yw), co = Math.cos(yw), XT = Structs.shipExtras(D.id), DF = (x, z) => SH.boatDeckFree(h.sp, D.lvl, x, z, 0.3, XT);
-    const sp = c.state === 'active' && Net.you.st === 'active' && !(Net.you && Net.you.sleep) ? localSpeed(c, mx, mz) : 0, wx = mx * sp, wz = mz * sp;
-    let nx = D.lx + (wx * co - wz * s) * dt, nz = D.lz + (wx * s + wz * co) * dt;
-    if (!DF(nx, nz)) { if (DF(nx, D.lz)) nz = D.lz; else if (DF(D.lx, nz)) nx = D.lx; else { nx = D.lx; nz = D.lz; } }
-    D.lx = nx; D.lz = nz; SH.deckStairs(h.sp, D); const hp = h.pos; c.pos.set(hp.x + nx * co + nz * s, 0, hp.z - nx * s + nz * co); c.vel.set(wx, 0, wz); if (c.desired) c.desired.set(wx, 0, wz);
-    const gy = SH.WL + SH.boatDeckY(h.sp, D.lvl, D.lx, D.lz); Net.localY = gy; Net.localVy = 0; c.airY = 0; c.groundY = gy; Net.ground = gy; Net.swim = false; c.swimming = false; c.climbU = -1; c.rollU = -1; c.mountC = null;
-    c.faceYaw = yaw; c.yaw += clamp(angWrap(yaw - c.yaw), -10 * dt, 10 * dt);
+    if (D.ropeAt != null) {
+      poseLadder(c, D, h, dt);
+      Net.auto = null;
+      Net.inp.mx = Net.inp.mz = 0;
+      c.desired?.set(0, 0, 0);
+    } else {
+      const sp = c.state === 'active' && Net.you.st === 'active' && !Net.you.sleep ? localSpeed(c, mx, mz) : 0, wx = mx * sp, wz = mz * sp;
+      let nx = D.lx + (wx * co - wz * s) * dt, nz = D.lz + (wx * s + wz * co) * dt;
+      if (!DF(nx, nz)) { if (DF(nx, D.lz)) nz = D.lz; else if (DF(D.lx, nz)) nx = D.lx; else { nx = D.lx; nz = D.lz; } }
+      D.lx = nx; D.lz = nz; SH.deckStairs(h.sp, D);
+      c.vel.set(wx, 0, wz); if (c.desired) c.desired.set(wx, 0, wz);
+      c.faceYaw = yaw; c.yaw += clamp(angWrap(yaw - c.yaw), -10 * dt, 10 * dt);
+    }
+    c.pos.set(h.pos.x + D.lx * co + D.lz * s, 0, h.pos.z - D.lx * s + D.lz * co);
+    const gy = SH.WL + SH.boatDeckY(h.sp, D.lvl, D.lx, D.lz, D.rope); Net.localY = gy; Net.localVy = 0; c.airY = 0; c.groundY = gy; Net.ground = gy; Net.swim = false; c.swimming = false; c.climbU = -1; c.rollU = -1; c.mountC = null;
   } else if (Net.climb) {
     // climbing: follow the shared climb path
     Net.climb.t += dt; const cl = Net.climb.cl, u = Math.min(1, Net.climb.t / cl.dur), p = SH.climbPath(cl, u);
@@ -6161,11 +6326,16 @@ function deckPlace() {
   const fdt = Math.min(0.1, Net.dkT ? performance.now() / 1000 - Net.dkT : 0.016); Net.dkT = performance.now() / 1000;
   for (const e of Net.chars.values()) { if (e.id === Net.myId || !e.dk || !e.c || e.c.state === 'dead') { if (e.dkS) e.dkS = null; continue; } const be = Net.chars.get(e.dk.id); if (!be || !be.c) continue; const h = be.c, s = Math.sin(h.yaw), co = Math.cos(h.yaw);
     const S0 = e.dkS && e.dkS.id === e.dk.id ? e.dkS : (e.dkS = { id: e.dk.id, lx: e.dk.lx, lz: e.dk.lz }), k = 1 - Math.exp(-fdt * 12), ox = S0.lx, oz = S0.lz; S0.lx += (e.dk.lx - S0.lx) * k; S0.lz += (e.dk.lz - S0.lz) * k;
+    if (e.dk.ropeAt != null) {
+      poseLadder(e.c, e.dk, h, fdt);
+      S0.lx = e.dk.lx; S0.lz = e.dk.lz;
+    }
     const vx = fdt > 0 ? (S0.lx - ox) / fdt : 0, vz = fdt > 0 ? (S0.lz - oz) / fdt : 0; e.c.pos.x = h.pos.x + S0.lx * co + S0.lz * s; e.c.pos.z = h.pos.z - S0.lx * s + S0.lz * co; e.c.vel.set(vx * co + vz * s, 0, -vx * s + vz * co); }
   if (!Net.deck) return; const e = Net.chars.get(Net.deck.id), c = me(); if (!e || !c) return; const h = e.c, s = Math.sin(h.yaw), co = Math.cos(h.yaw); c.pos.set(h.pos.x + Net.deck.lx * co + Net.deck.lz * s, 0, h.pos.z - Net.deck.lx * s + Net.deck.lz * co); }
 function reconcile(row, ack) {
   const c = me(); if (!c) return;
   if (Net.deck && row[23]) {   // on a deck: correct the place in the ship's frame
+    if (Net.deck.ropeAt != null) { Net.hist = []; return; }
     const i = Net.hist.findIndex(h => h.seq === ack); if (i < 0) return; const h = Net.hist[i]; Net.hist.splice(0, i + 1); if (!h.dl) return;
     const ex = row[24] - h.dl[0], ez = row[25] - h.dl[1], err = Math.hypot(ex, ez); if (err > 1.5) { Net.deck.lx = row[24]; Net.deck.lz = row[25]; Net.hist = []; return; }
     const k = err > 0.4 ? 0.5 : 0.2; Net.deck.lx += ex * k; Net.deck.lz += ez * k; for (const q of Net.hist) if (q.dl) { q.dl[0] += ex * k; q.dl[1] += ez * k; } return; }
@@ -6208,7 +6378,13 @@ function onEvent(e) {
     case 'tp': { if (e.id === Net.myId) { cancelQuickStep(); Net.hist = []; Net.climb = null; Net.roll = null; } break; }
     case 'splash': { splashAt(e.x, e.z, !!e.big); break; }
     case 'waterPlots': WateringCan.pour(e); break;
-    case 'cannon': { const ship = e.ship && Net.chars.get(e.ship)?.c; if (ship) (ship.gunRecoil ||= [])[e.gun] = performance.now(); const p = new V3(e.x, e.y, e.z); for (let i = 0; i < 26; i++) FXS.spawn(p, rand(-1.5, 1.5), rand(0.5, 3), rand(-1.5, 1.5), i < 6 ? 0xffc060 : 0x9a9690, rand(0.5, 1.1), 7); SFX.thud(p, true); SFX.noise({ dur: 0.9, f: 260, f2: 60, q: 0.7, v: 0.6, type: 'lowpass', pos: p, a: 0.005 }); break; }
+    case 'cannon': { const ship = e.ship && Net.chars.get(e.ship)?.c; const p = new V3(e.x, e.y, e.z);
+      if (ship) {
+        (ship.gunRecoil ||= [])[e.gun] = performance.now();
+        const side = Math.sign(SH.GALLEON.guns[e.gun][0]);
+        Smoke.plume(p, new V3(side * Math.cos(ship.yaw), .08, -side * Math.sin(ship.yaw)), 3, 9);
+      }
+      for (let i = 0; i < 26; i++) FXS.spawn(p, rand(-1.5, 1.5), rand(0.5, 3), rand(-1.5, 1.5), i < 6 ? 0xffc060 : 0x9a9690, rand(0.5, 1.1), 7); SFX.thud(p, true); SFX.noise({ dur: 0.9, f: 260, f2: 60, q: 0.7, v: 0.6, type: 'lowpass', pos: p, a: 0.005 }); break; }
     case 'spores': { const p = new V3(e.x, GH(e.x, e.z) + 0.8, e.z); for (let i = 0; i < 46; i++) FXS.spawn(p, rand(-1, 1) * e.r * 0.9, rand(0.2, 1.6), rand(-1, 1) * e.r * 0.9, i % 3 ? 0xb8e070 : 0xe0d070, rand(0.8, 1.6), 1.5); SFX.noise({ dur: 0.6, f: 900, f2: 300, q: 0.5, v: 0.18, type: 'lowpass', pos: p, a: 0.05 }); break; }
     case 'gulp': { const t = Net.chars.get(e.id); if (t) { t.c.full = true; setTimeout(() => { t.c.full = false; }, 2600); SFX.thud(t.c.pos, false); } if (e.t === Net.myId) feed('Swallowed by a giant toad!', 'bad'); break; }
     case 'spout': { const p = new V3(e.x, SH.WL + 0.6, e.z); for (let i = 0; i < 40; i++) FXS.spawn(p, rand(-0.6, 0.6), rand(5, 9), rand(-0.6, 0.6), 0xe8f4f8, rand(0.5, 0.9), 8); SFX.noise({ dur: 1.0, f: 700, f2: 300, q: 0.5, v: 0.25, type: 'lowpass', pos: p, a: 0.08 }); break; }
@@ -7400,7 +7576,8 @@ const Build = {
     const D = Net.deck, e = Net.chars.get(D.id), h = e && e.c; let ok = false, why = ''; if (!h) return; if (Input.wheel) { this.rot += Math.sign(Input.wheel) * Math.PI / 12; Input.wheel = 0; }
     const sp = e.look.sp, sn = Math.sin(h.yaw), co = Math.cos(h.yaw), dx = _gp.x - h.pos.x, dz = _gp.z - h.pos.z, lx = dx * co - dz * sn, lz = dx * sn + dz * co, top = SH.WL + SH.boatDeckY(sp, D.lvl), o = e.look.owner, G0 = SH.SHIPS[sp] || SH.GALLEON;
     const keep = D.lvl === 0 ? [G0.helm, G0.wheel, [SH.hullHalfOf(sp, G0.sideZ) - 0.8, G0.sideZ], [-(SH.hullHalfOf(sp, G0.sideZ) - 0.8), G0.sideZ]] : [];
-    if (!SH.BOATS[sp].deck) why = 'There is no room to build in a boat this small.';
+    if (D.lvl >= 2) why = 'Return to the deck to build.';
+    else if (!SH.BOATS[sp].deck) why = 'There is no room to build in a boat this small.';
     else if (o && o !== Net.name && !Towers.side(o)) why = `This is ${o}'s ship: only its builder's crew can build aboard.`;
     else if (this.type === 'fireplace') why = 'Place a fireplace on a house floor.';
     else if (B.piece || B.boat || B.prefab || B.shape || B.tool || this.type === 'town_banner' || this.type === 'claim_tower' || SH.PENS[this.type]) why = 'That needs solid ground. Aboard you can build furniture, storage, lights, work stations and a guildstone.';
@@ -7951,7 +8128,7 @@ const Sea = {
 const Weather = {
   k: 'clear', p: 0, season: 1, day: 1, rain: 0, snow: 0, dark: 0, gust: 1, haze: 0, cover: 0, flash: 0, nextBolt: 8, rainM: null, snowM: null, wind: { x: 1, z: 0, k: 0.6, a: 0 },
   LEAF: [[0.9, 1.1, 0.82], [1, 1, 1], [3.3, 1.2, 0.3], [1.2, 0.8, 0.5]], BARE: [0, 0, 0.12, 0.72], GROUND: [[0.94, 1.08, 0.88], [1, 1, 1], [1.14, 0.98, 0.76], [0.92, 0.92, 0.95]],
-  set(wx) { if (!wx) return; this.k = wx.k || 'clear'; this.p = wx.p || 0; if (wx.s !== undefined) this.season = wx.s; this.day = wx.d || 1; },
+  set(wx) { if (!wx) return; this.k = wx.k || 'clear'; this.windFrom = wx.windFrom; this.windAt = wx.windAt; this.p = wx.p || 0; if (wx.s !== undefined) this.season = wx.s; this.day = wx.d || 1; },
   init() {
     const N = 1500, rp = new Float32Array(N * 6), rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.BufferAttribute(rp, 3));
     this.rainM = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: 0xb8c8dc, transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); this.rainM.frustumCulled = false; this.rainM.renderOrder = 5; this.rainM.visible = false; scene.add(this.rainM);
@@ -7967,9 +8144,9 @@ const Weather = {
     const cold = this.season === 3 || (c && SH.BIOMES[SH.biomeAt(c.pos.x, c.pos.z)].id === 'snow'), wet = this.k !== 'clear' && !inDun, hard = this.k === 'storm' || this.k === 'blizzard';
     const snowing = wet && (this.k === 'snow' || this.k === 'blizzard' || cold), k = Math.min(1, dt * 0.35), to = (a, b) => a + (b - a) * k;
     this.rain = to(this.rain, wet && !snowing ? (hard ? 1 : 0.55) : 0); this.snow = to(this.snow, snowing ? (hard ? 1 : 0.55) : 0);
-    this.dark = to(this.dark, wet ? (hard ? 0.62 : 0.34) : 0); this.haze = to(this.haze, wet ? (this.k === 'blizzard' ? 0.85 : hard ? 0.5 : snowing ? 0.42 : 0.28) : 0); this.gust = to(this.gust, hard ? 2.5 : wet ? 1.5 : 1);
+    this.dark = to(this.dark, wet ? (hard ? 0.62 : 0.34) : 0); this.haze = to(this.haze, wet ? (this.k === 'blizzard' ? 0.85 : hard ? 0.5 : snowing ? 0.42 : 0.28) : 0); this.gust = SH.windGust(t, this);
     this.cover += ((inDun ? 0 : Math.max(this.season === 3 ? 0.72 : 0, snowing ? 1 : 0, cold && !inDun && this.season !== 3 ? 0 : 0)) - this.cover) * Math.min(1, dt * (snowing ? 0.05 : 0.03)); if (this.first === undefined) { this.first = 1; this.cover = this.season === 3 ? 0.72 : 0; }
-    const W = SH.wind(t); this.wind.x = W.x; this.wind.z = W.z; this.wind.a = W.a; this.wind.k = W.k * this.gust;
+    const W = SH.wind(t, this); this.wind.x = W.x; this.wind.z = W.z; this.wind.a = W.a; this.wind.k = W.k;
     GFX.uTime.value = t % 10000; GFX.uWind.value.set(W.x, W.z, this.wind.k); GFX.uSnow.value = this.cover;
     // the season colours ease over as it turns
     const L = this.LEAF[this.season], Gd = this.GROUND[this.season], e = Math.min(1, dt * 0.2), lf = GFX.uLeaf.value; lf.r += (L[0] - lf.r) * e; lf.g += (L[1] - lf.g) * e; lf.b += (L[2] - lf.b) * e; GFX.uBare.value += (this.BARE[this.season] - GFX.uBare.value) * e;
@@ -8641,6 +8818,7 @@ const UI = {
       case 'fire': return this.openFire(target.id);
       case 'fort': return Forts.panel(target.id);
       case 'lane': return send({ t: 'lane', op: 'recall', via: 1 });
+      case 'nest':
       case 'artillery': return send(target.action);
       case 'salvage': return Salvage.use();
       default: queueAction('use', 1);
@@ -8648,6 +8826,7 @@ const UI = {
   },
   lastE: 0,
   gatherKey() {
+    if (Net.deck?.lvl >= 2) return;
     const rack = Net.deck && !this.lootOpen && useTarget(me(), Net.you);
     if (rack?.take) { this.lastE = 0; return send(rack.take); }
     const deposit = quickDeposit(me(), Net.you);
@@ -9183,9 +9362,28 @@ function artilleryTarget(c, y) {
   } else target.text = `<kbd>F</kbd> Fire ${state === 3 ? 'iron' : 'stone'} cannonball over this side`;
   return target;
 }
+function nestTarget(c, y) {
+  const D = Net.deck;
+  if (!D || D.lvl === 1 || Net.mountId || !c?.alive || c.state !== 'active' || c.sleeping || !y || G.invOpen) return null;
+  if (Net.chars.get(D.id)?.look?.sp !== 'galleon') return null;
+  const { nest, masts, racks } = SH.GALLEON;
+  if (!SH.ladderReach(D)) return D.lvl === 2 ? { kind:'locked', text:'Move to the rope ladder to climb down' } : null;
+  if (D.lvl === 0) {
+    const d = Math.hypot(D.lx - nest.x, D.lz - nest.z);
+    // The mainmast lines and both ammunition stores remain accessible.
+    if ([masts[1], ...racks].some(([x,z]) => Math.hypot(D.lx - x, D.lz - z) < d)) return null;
+  }
+  const up = D.lvl === 0 || D.lvl === 4;
+  const label = D.lvl === 0 ? 'Climb to the crow&#39;s nest' : D.lvl === 2 ? 'Climb down the rope ladder' :
+    (up ? 'Turn around and climb up' : 'Turn around and climb down');
+  return { kind:'nest', action:{ t:'nest', ship:D.id, up }, text:'<kbd>F</kbd> ' + label };
+}
 function useTarget(c, y) {
+  const ladder = Net.deck && nestTarget(c, y);
+  if (Net.deck?.lvl >= 2) return ladder;
   const target = bushUseHint(c, y) || interactPrompt(c, y);
   if (Net.deck && !target?.aimed) {
+    if (ladder) return ladder;
     const station = artilleryTarget(c, y);
     if (station) return station;
   }
@@ -9300,7 +9498,7 @@ function quickDeposit(c, y, panel) {
   return { id: s.id, item: panel.quick, n, name: B.name };
 }
 function gatherPrompt(c, y, panel) {
-  if (panel?.take) return '';
+  if (panel?.take || Net.deck?.lvl >= 2) return '';
   const deposit = quickDeposit(c, y, panel);
   if (deposit) return `<kbd>E</kbd> Store ${deposit.n} in ${deposit.name.toLowerCase()}`;
   const pl = Plants.nearest(c.pos.x, c.pos.z, 1.6);
@@ -9607,6 +9805,7 @@ const WateringCan = {
 };
 addEventListener('blur', () => WateringCan.cancel());
 function playerActions() {
+  if (Net.deck?.ropeAt != null) return;
   const c = me(), y = Net.you; if (!c || !y || G.uiFocus || G.invOpen) return;
   if (Build.type) { if (Input.lPress) Build.place(); else if (Input.rDown && !BuildMode.on) Build.cancel(); return; }
   if (BuildMode.on) return;   // in build mode with nothing chosen: the mouse does not swing your weapon
@@ -9643,6 +9842,7 @@ const BuildMode = {
   toggle(on) {
     on = on === undefined ? !this.on : on; if (on === this.on) return; this.on = on; document.body.classList.toggle('building', on); $('buildBar').classList.toggle('hidden', !on);
     if (!on) { this.searching = false; this.q = ''; $('bbSearch').value = ''; $('bbSearch').blur(); this.rm = false; Build.cancel(); UI.focus(); return; }
+    FBar.unpick();
     if (G.invOpen) UI.toggleInv(false); Build.rot = 0; this.rm = false; const L = this.groups()[this.tab]; this.idx = Math.max(0, L.indexOf(this.last[this.tab])); this.pick(L[this.idx], true);
   },
   /* choose a piece: its ghost goes to the mouse */
@@ -17755,6 +17955,52 @@ const Shipwright=(()=>{
       }
     }
   }
+  // Mainmast lookout. Bake the ladder into the same mesh as the deck so the
+  // lashings and rungs ride the roll of the hull without extra draw calls.
+  function lookout(m,ship){
+    const {x,z,y,r,step}=ship.nest,[mx,mz]=ship.masts[1],D=ship.deck[0];
+    const steps=Math.round((y-D)/step),width=.345;
+    // The platform edge is the last step. Each hand rope continues up to
+    // a rail post, leaving the aft side open for the final step through.
+    for(const sign of [-1,1]){
+      const u=x+sign*width;
+      m.box(u,D+.03,z,.165,.06,.215,iron);
+      m.drum(D+.04,.139,.063,brass,7,u,z);
+      m.drum(D+.16,y-D-.16,.032,rope,6,u,z);
+      for(const h of [D+.145,y-.34]){
+        m.drum(h,.16,.047,ropeD,6,u,z);
+        for(let k=0;k<3;k++)m.drum(h+.015+k*.05,.031,.05,bone,6,u,z);
+      }
+    }
+    for(let j=1;j<steps;j++){
+      const top=D+j*step;
+      m.box(x,top-.032,z,.764,.064,.098,j%3?0xbd864d:0xa36b3a);
+      for(const d of [-1,1])m.box(x+d*width,top-.038,z,.084,.104,.111,j%5?ropeD:bone);
+    }
+    // Tapered timber base, brass hoops and an oak floor around the mast.
+    m.lathe(mx,mz,12,[[y-.69,.30],[y-.63,.41,brass],[y-.30,r-.16,walnut],
+      [y-.25,r-.09,brass],[y-.14,r,cedar],[y-.085,r,gilt],[y-.009,r,pitch],
+      [y-.009,0,pitch]],walnut,PI/12,0,.22);
+    for(let j=-5;j<=5;j++){
+      const p=j*r/6,w=Math.sqrt((r*.978)**2-(abs(p)+r/12)**2);
+      m.box(mx,y-.028,mz+p,2*w,.056,r/6-.01,j%2?0xb1804c:0xa97544);
+    }
+    // The two ends of the horseshoe double as handholds for the climber.
+    const post=(i,h)=>{
+      if(i===0||i===11)return [x+(i?1:-1)*width,y+h,z];
+      const a=(i+.5)*PI/6;
+      return [mx-r*.96*sin(a),y+h,mz-r*.96*cos(a)];
+    };
+    m.box(x,y-.05,z,.86,.10,.21,oak);
+    for(let i=0;i<12;i++){
+      m.beam(post(i,-.139),post(i,.835),.089,walnut);
+      m.beam(post(i,.806),post(i,.88),.109,gilt);
+      if(i===11)break;
+      m.beam(post(i,.074),post(i+1,.074),.076,cedar,.18);
+      line(m,post(i,.445),post(i+1,.445),.032,rope,.036,2);
+      m.beam(post(i,.767),post(i+1,.767),.119,brass,.085);
+    }
+  }
   function ship(sp){
     const upper=craft(),low=craft(),helm=craft(),fin=craft();
     const big=sp==='galleon',Gd=SH.SHIPS[sp],{L,masts,wheel,stair:st,sideZ,zl}=Gd,[D,F]=Gd.deck;
@@ -17958,7 +18204,7 @@ const Shipwright=(()=>{
       lamp(low,x,y,z,.69);inside.push([x,y+.122,z,4.04*K]);
     }
     // Standing rigging: ratlines, deadeyes, yard braces and mast bands.
-    const peaks=big?[18,20.5,15.5]:[13.5];
+    const peaks=big?[18,20.5,15.5]:[13.5],braces=big?masts.map(()=>craft()):[];
     masts.forEach(([mx,mz,r],i)=>{
       const high=peaks[i],base=[mx,high*.755,mz],mastY=high*.78+1;
       for(const y of [D+.238,D+.675,high*.45+1.63,high*.742,high-.19]){
@@ -17966,12 +18212,13 @@ const Shipwright=(()=>{
         upper.drum(y,.094*K,r*(1-.29*t)+.021,brass,11,mx,mz);
       }
       upper.drum(high-.11,.207*K,r*.797,gilt,9,mx,mz,r*.193);
-      if(i===1){
-        upper.drum(mastY+.68,.071,1.004,brass,12,mx,mz);
-        for(let k=0;k<10;k++)upper.box(mx+.859*cos(k*PI/5),mastY+.962,mz+.859*sin(k*PI/5),.051,.64,.059,walnut);
-        loop(upper,[mx,mastY+1.26,mz],X,Z,.89,.061,brass);
+      if(i===1)lookout(upper,Gd);
+      // Lead the stays to the cheeks under the lookout. A centreline stay
+      // from the masthead to the mizzen would cross the climber's head.
+      if(big&&i!==1)for(const side of [-1,1]){
+        const [cx,cz]=masts[1],N=Gd.nest;
+        line(upper,[cx+side*N.r*.82,N.y-.21,cz+Math.sign(mz-cz)*.43],[mx,high-.31,mz],.036,ropeD,.22,6);
       }
-      if(i>0)line(upper,[0,peaks[i-1]-.36,masts[i-1][1]],[0,high-.31,mz],.039,ropeD,.367,7);
       for(const d of [-1,1]){
         const spread=big?1.47:1.05;
         const foot=u=>{
@@ -17989,10 +18236,12 @@ const Shipwright=(()=>{
           const t=j/n;upper.beam(mix(foot(0),base,t),mix(foot(1),base,t),.022*K,rope);
         }
         if(big)for(const [y,wid] of [[high*.45+1.5,9.4-i*.9],[mastY,7-i*.7]]){
-          const tip=[d*(wid*.5+.17),y,mz+.25];
-          upper.beam([tip[0]-d*.21,y,mz+.25],tip,.176,brass);
-          line(upper,tip,[0,min(high-.32,y+4.18),mz],.031,ropeD,.19,5);
-          upper.beam(tip,[tip[0],y-.286,mz+.25],.079,rope);
+          // Lifts and hardware turn with their yard around the mast axis.
+          // The upper main yard hangs from beneath the lookout platform.
+          const tip=[d*(wid*.5+.17),y,r+.01],lift=i===1&&y===mastY?y+.35:min(high-.32,y+4.18);
+          braces[i].beam([tip[0]-d*.21,y,tip[2]],tip,.176,brass);
+          line(braces[i],tip,[0,lift,0],.031,ropeD,.19,5);
+          braces[i].beam(tip,[tip[0],y-.286,tip[2]],.079,rope);
         }
       }
     });
@@ -18010,7 +18259,8 @@ const Shipwright=(()=>{
     figure(upper,D+(big?.39:.11),L,big?1:.52,big);
     const steering=finish(helm,sp+' helm'),blade=finish(fin,sp+' rudder');
     steering.position.set(wx,cy,wz);blade.position.set(0,0,-L-.151);
-    return {lower:finish(low,sp+' hold',inside),upper:finish(upper,sp+' deck',lights),steering,blade};
+    return {lower:finish(low,sp+' hold',inside),upper:finish(upper,sp+' deck',lights),steering,blade,
+      braces:braces.map(m=>m.mesh('Yard lifts'))};
   }
 
 
@@ -18026,6 +18276,7 @@ const Shipwright=(()=>{
       P.oars.forEach((o,i)=>o.add(template.oars[i].clone()));
     }else{
       P.upper.add(template.upper.clone());
+      template.braces.forEach((mesh,i)=>P.rigs[i].pivot.add(mesh.clone()));
       P.wheel=rec.helm=template.steering.clone();
       P.upper.add(rec.helm);
       rec.rudder=template.blade.clone();
@@ -18049,8 +18300,7 @@ const Shipwright=(()=>{
 
 
 ;
-// Keep the original helm, apparent-wind spring, boom and cutaway controls.
-// These panels are stretched over the game's existing yards and boom.
+// The canvas lives in the moving frame of its own yard or boom.
 const Sailmaker=(()=>{
   const T=THREE,{sin,cos,PI,min,max,abs,sqrt,atan2}=Math,tau=2*PI;
   const fleet=new Map(),patterns=new Map();
@@ -18287,11 +18537,11 @@ const Sailmaker=(()=>{
 
   function build(boat) {
     const P=boat.boatParts,slim=boat.sp==='sailboat',pieces=[],mast=SH.SHIPS[boat.sp].masts;
-    P.cloth.forEach(({parent,fn},index)=>{
+    P.cloth.forEach(({parent,fn,rig:controls},index)=>{
       const m=index>>1,high=index%2,kind=slim?index?'jib':'main':high?'top':m===1?'compass':'wing';
       const part=grid(slim?14:high?18:30,slim?20:high?10:12,kind);
       part.phase=index*1.713+boat.seed%7;
-      part.mast=mast[m];
+      part.radius=mast[m][2];part.controls=controls;
       rig(part,fn,slim);
       const o=new T.Mesh(part.geometry,part.mat);
       o.userData.localCanvas=true;o.frustumCulled=false;o.castShadow=true;
@@ -18307,8 +18557,9 @@ const Sailmaker=(()=>{
   // A damped membrane across each stretched panel. Displacement is normal
   // to the unloaded sheet. Lateral and vertical springs carry pressure to
   // adjacent nodes, while the yard and the corner hanks hold their position.
-  function pose(p,S,delta,windX,windZ,slim,first){
-    const {nx,ny,position,uv,offset,speed,phase,mast,type,base,span,target,shape,loose,roll,relief}=p;
+  function pose(p,S,delta,slim,first){
+    const windX=S.ax,windZ=S.az;
+    const {nx,ny,position,uv,offset,speed,phase,radius,type,base,span,target,shape,loose,roll,relief}=p;
     const width=nx+1,main=type==='main',open=smooth((S.f-.1)*3.2/.9),reef=1-open;
     // A fully bundled sail is tied off. Keep animating the pennant.
     if(S.f===.1&&p.tied)return;
@@ -18316,7 +18567,7 @@ const Sailmaker=(()=>{
     const force=slim?S.p:S.q,head=slim?abs(windX):abs(windZ);
     const shiver=min(1.5,S.fl*.56+.25*abs(slim?S.pv:S.qv));
     const t=S.t+phase,steps=max(1,Math.ceil(delta*60)),dt=delta/steps;
-    const wind=.5+min(1,head*.13),pressure=force*(slim?.56:.79);
+    const wind=.5+min(1,head*.057),pressure=force*(slim?.56:.79);
     // Cache pressure for all substeps in this frame. The target changes with
     // the boat's apparent wind, including gusts and the snap when tacking.
     if(p.tied){speed.fill(0);offset.fill(0)}
@@ -18343,10 +18594,11 @@ const Sailmaker=(()=>{
         for(let k=width;k<offset.length;k++)offset[k]+=speed[k]*dt;
       }
     }
-    const changeUV=p.lastOpen!==open;
+    // Reveal the painted bolts from the yard down as the cloth drops.
+    const reveal=slim?open:sat((S.f-.1)/.9),changeUV=p.lastOpen!==reveal;
     for(let j=0;j<=ny;j++){
       const v=j/ny,arch=sin(PI*v);
-      const tv=slim?v*(.085+.915*open):1-v*(.074+.926*open);
+      const tv=slim?v*(.085+.915*open):1-v*(.074+.926*reveal);
       for(let i=0;i<=nx;i++){
         const u=i/nx,k=j*width+i,r=3*k,full=p.full[i];
         let x=base[r]+span[r]*S.f,y=base[r+1]+span[r+1]*S.f,z=base[r+2]+span[r+2]*S.f;
@@ -18362,24 +18614,23 @@ const Sailmaker=(()=>{
         }else{
           // Tightened buntlines gather a furled sail into separate scallops.
           const knot=p.knot[i],flutter=.021*shiver*sin(12*t+15*u-4*v);
-          x+=.0064*windX*open*v*(1-full*.6);
+          x+=.0028*windX*open*v*(1-full*.6);
           y+=reef*v*((1-knot)*.22-.035)+open*v*v*(.14*full+.054*knot+flutter);
           z+=offset[k]+reef*roll[k]+relief[k]+open*(.039*sin(u*15+t+2*v)*v+flutter*v*v);
           // A backed sail wraps around the spar. Spread that contact across
           // the adjacent panels so the cloth doesn't kink against the pole.
-          const dx=x-mast[0],radius=mast[2];
-          if(abs(dx)<1.6)z=max(z,mast[1]+radius+.033-.45*dx*dx);
+          if(abs(x)<1.6)z=max(z,radius+.033-.45*x*x);
         }
         if(changeUV)uv.setY(k,tv);
         position.setXYZ(k,x,y,z);
       }
     }
-    if(changeUV){p.lastOpen=open;uv.needsUpdate=true}
+    if(changeUV){p.lastOpen=reveal;uv.needsUpdate=true}
     surface(p)
   }
   function stream(flag,dt,wx,wz,slim,t){
     const {position,nx,ny,mesh}=flag,len=slim?1.83:3.26,h=slim?.7:1.23;
-    const strength=sat(Math.hypot(wx,wz)/6),target=atan2(-wz,wx);
+    const strength=sat(Math.hypot(wx,wz)/13.7),target=atan2(-wz,wx);
     if(flag.yaw===undefined){flag.yaw=target;flag.rate=0;flag.tension=strength}
     const diff=target-flag.yaw;
     flag.rate+=(atan2(sin(diff),cos(diff))*(7+24*strength)-flag.rate*7.1)*dt;
@@ -18412,6 +18663,16 @@ const Sailmaker=(()=>{
     }
     fleet.delete(boat);
   }
+  // Fade only the canvas between the local climber and the camera.
+  const eye=new T.Vector3(),chest=new T.Vector3(),aim=new T.Vector3(),hit=new T.Vector3(),ray=new T.Ray();
+  function obscures(p){
+    p.mesh.worldToLocal(eye.copy(camera.position));
+    p.mesh.worldToLocal(aim.copy(chest));
+    p.geometry.computeBoundingBox();
+    const box=p.geometry.boundingBox,dist=eye.distanceToSquared(aim);
+    ray.set(eye,aim.sub(eye).normalize());
+    return box.containsPoint(eye)||!!ray.intersectBox(box,hit)&&hit.distanceToSquared(eye)<dist
+  }
   function update(boat){
     const P=boat.boatParts,S=P?.sailS;
     if(!enabled||!S||!P.liveSails||boat.gone)return;
@@ -18421,15 +18682,17 @@ const Sailmaker=(()=>{
     const {pieces,pennant,slim}=state;
     if(!P.upper.visible||state.stamp===G.time)return;
     const first=state.stamp<0,dt=min(.05,max(.001,G.time-state.stamp));state.stamp=G.time;
-    const W=Weather.wind,sn=sin(boat.rYaw),cs=cos(boat.rYaw);
-    const x=W.x*W.k*7*S.g-boat.vel.x,z=W.z*W.k*7*S.g-boat.vel.z;
-    const ax=x*cs-z*sn,az=x*sn+z*cs;
+    const deck=Net.deck,climbing=deck?.rope!=null&&Net.chars.get(deck.id)?.c===boat;
+    if(climbing)boat.root.localToWorld(chest.set(deck.lx,SH.boatDeckY(boat.sp,deck.lvl,deck.lx,deck.lz,deck.rope)+.9,deck.lz));
     for(const p of pieces){
-      p.mat.opacity=P.sailMat.opacity;p.mat.depthWrite=P.sailMat.depthWrite;
+      pose(p,p.controls||S,dt,slim,first);
+      const target=climbing&&obscures(p) ? .2 : P.sailMat.opacity;
+      p.mat.opacity+=(target-p.mat.opacity)*(1-Math.exp(-dt*12));
+      if(abs(p.mat.opacity-target)<.005)p.mat.opacity=target;
+      p.mat.depthWrite=P.sailMat.depthWrite&&p.mat.opacity>.98;
       p.mesh.castShadow=p.mat.opacity>.85;
-      pose(p,S,dt,ax,az,slim,first)
     }
-    stream(pennant,dt,ax,az,slim,S.t)
+    stream(pennant,dt,S.ax,S.az,slim,S.t)
   }
   const dispose=Beast.prototype.dispose;
   Beast.prototype.dispose=function(){if(fleet.has(this))release(this);return dispose.apply(this,arguments)};
@@ -52052,7 +52315,7 @@ window.PlayGrips=(()=>{
    const S=m.c.segs;
    if(!S.uArmR||!S.uArmL||!S.fArmR||!S.fArmL)return;
    const active=s.state==='active'||s.state==='getup';
-   const special=!active||s.rollU>=0||s.climbU>=0||s.grab||s.carry||s.banding||s.working||s.swimming||s.sleeping;
+   const special=!active||s.rollU>=0||s.climbU>=0||s.rope!=null||s.grab||s.carry||s.banding||s.working||s.swimming||s.sleeping;
    const fists=active&&!special&&s.armed!==false&&!s.weaponObj&&!s.offObj;
    // For a roll, ladder, hand work or other full-body animation preserve the
    // authored shoulder and elbow positions. Never reach back to a slung weapon.
@@ -52074,7 +52337,7 @@ window.PlayGrips=(()=>{
      };
      try { StudioFit.pose(m,clip,phase) } finally { m.liveGrip=null }
    }
-   const hands=gait?PlayStride.arms(gait,m,s):fists?punch:s.carry||s.grab?hold:empty;
+   const hands=gait?PlayStride.arms(gait,m,s):fists?punch:s.carry||s.grab||s.rope!=null?hold:empty;
    StudioHands.pose(m,clip,phase,hands)
  }
  return {pose}
@@ -52908,6 +53171,11 @@ window.PlayRaceMotion=(()=>{
  // The crew layer applies ship pitch and roll to the entire model after IK.
  // Work in the unbanked seat frame to avoid applying either rotation twice.
  function sailing(s,skill){
+   if(s.rope!=null&&s.state==='active'&&s._ropePose){
+     const local=p=>p.clone().sub(s.pos).setY(p.y-s.gyS).applyAxisAngle(up,-s.yaw);
+     const o=s._ropePose;
+     return {rope:true,R:local(o.haR),L:local(o.haL),ftL:local(o.ftL),ftR:local(o.ftR)}
+   }
    if(!s.mountC||s.armed!==false||s.seat||skill||s.state!=='active'||!s.alive||
       s.combat.st!=='idle'||s.drawing||s.castT>0||s.swimming||s.sleeping||s.carry||
       s.grab||s.banding||s.working||s.rollU>=0||s.climbU>=0||s.frozen>0||s.crouch>.01)return;
@@ -52924,7 +53192,7 @@ window.PlayRaceMotion=(()=>{
  }
  function brace(m,helm){
    const c=m.c,S=c.segs,hip=S.torso.position;
-   const pitch=helm.row?.18+1.08*(helm.R.z-.35):m.id==='rat-king'?.33:.26;
+   const pitch=helm.rope?.07:helm.row?.18+1.08*(helm.R.z-.35):m.id==='rat-king'?.33:.26;
    const lean=new Q().setFromAxisAngle(new V(1,0,0),pitch);
    // Lean at the waist, keeping the gaze level and the lower body attached.
    for(const part of [S.head,S.uArmL,S.fArmL,S.uArmR,S.fArmR,c.palmL,c.palmR]){
@@ -52968,6 +53236,16 @@ window.PlayRaceMotion=(()=>{
    }else if(m.id==='rat-king'){
      LabKing.sample(m,id,t);
      PlayRatIK.pose(m,globalThis.PlayEnvironment?.crew?.relative(s)||s,dt,grounded,id,t);
+     m.pack.visible=!helm?.rope;
+     if(helm?.rope)for(const side of ['L','R']){
+       const sign=side==='L'?1:-1,S=c.segs,thigh=S['thigh'+side],shin=S['shin'+side],foot=S['foot'+side];
+       const hip=thigh.position,p=helm['ft'+side],knee=new V(),paw=new V();
+       p.x=sign*.22;p.z-=.1;
+       ik2(hip,p,.291,.268,new V(sign*.48,.05,1),knee,paw);
+       thigh.quaternion.setFromUnitVectors(up,new V().subVectors(knee,hip).normalize());
+       shin.position.copy(knee);shin.quaternion.setFromUnitVectors(up,new V().subVectors(paw,knee).normalize());
+       foot.position.copy(paw)
+     }
      if(skill?.id==='rat_swarm')m.swarm('attack',skill.u);
      else if(moving(id)&&s.combat.st!=='idle')m.swarm(s.combat.st==='block'?'guard':'attack',phase)
    }else{
@@ -53099,7 +53377,7 @@ window.PlayRaceMotion=(()=>{
    if(s.frozen>0&&s.alive&&frames.get(m)?.ready)return;
    const f=frame(m,s),c=m.c;
    const incapacitated=!s.alive||['dead','ragdoll','down','kd'].includes(s.state)||s.sleeping;
-   const rest=incapacitated||s.carry||s.swimming||s.rollU>=0||s.banding||s.working||s.climbU>=0||(s.armed===false&&!PlayCombat.dig(s));
+   const rest=incapacitated||s.carry||s.swimming||s.rollU>=0||s.banding||s.working||s.climbU>=0||s.rope!=null||(s.armed===false&&!PlayCombat.dig(s));
    let [id,t]=bodyTime(m,s,f,clip,phase,dt);
    const skill=action(s);
    if(skill&&s.combat.st==='idle'&&!s.drawing&&!s.swimming){
@@ -53116,12 +53394,18 @@ window.PlayRaceMotion=(()=>{
    f.draw=rest||!s.drawing?0:sat(s.drawAmt||0);
    c.weaponObj?.userData.setDraw?.(f.draw);
    c.weaponObj?.userData.setLoaded?.(!rest&&s.loaded);
-   const grounded=!incapacitated&&!s.mountC&&!s.swimming&&!s.grab&&
+   const grounded=!incapacitated&&!s.mountC&&!s.swimming&&!s.grab&&s.rope==null&&
      !(s.rollU>=0||s.climbU>=0||s.airY>.03);
    const helm=sailing(s,skill);
    if(m.spider){
+     if(helm?.rope){
+       // An arachnid crawls directly up the ladder, turning back onto the deck at each end.
+       const climb=SH.GALLEON.nest.y-SH.GALLEON.deck[0],h=s.rope*climb,weight=ease(min(h,climb-h)/1.1);
+       id='walk';t=(h/(Skitter.distance(id)*.72))%1;
+       m.root.rotation.x=-PI*.5*weight;m.root.position.set(0,.84*weight,.30*weight)
+     }
      skitter(m,s,f,id,t,phase,dt,rest);
-     if(helm)palpGrip(m,helm);
+     if(helm&&!helm.rope)palpGrip(m,helm);
      PlaySpiderIK.pose(m,s,dt,grounded,id,t)
    }else arms(m,s,id,t,phase,dt,rest,skill,grounded,helm);
    const root=m.root;
@@ -53139,7 +53423,7 @@ window.PlayRaceMotion=(()=>{
      root.scale.y=1-.184*tuck;
      if(!grounded)root.rotation.x=(m.coil||m.spider?.039:.124)*tuck
    }
-   if(m.spider)for(const leg of m.spider.legs)leg.shadow.visible=!incapacitated&&!s.mountC&&!s.swimming&&s.airY<.04;
+   if(m.spider)for(const leg of m.spider.legs)leg.shadow.visible=!incapacitated&&!s.mountC&&!s.swimming&&s.rope==null&&s.airY<.04;
    limbs(m,s);f.ready=true
  }
  return {pose,cast}
@@ -53702,7 +53986,7 @@ const playHD=(()=>{
       if(source.missing.has('arm'+side)||source.missing.has('fore'+side)){a.visible=false;continue}
       a.position.copy(c.joints['ha'+side])
     }
-    const stowed=source.armed===false||source.working||source.banding;
+    const stowed=source.armed===false||source.working||source.banding||source.rope!=null;
     if(stowed&&(m.gear.back||m.gear.torso)){
       const id=source.equip.main;
       const onBack=k==='offObj'?source.offDef?.shield:

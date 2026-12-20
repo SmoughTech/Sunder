@@ -443,6 +443,25 @@ function stepSleep(dt) {
 function removeChar(id) { Net.looks.delete(id); const e = Net.chars.get(id); if (!e) return; e.c.dispose(); Net.chars.delete(id); }
 
 function setSail(d) { const e = Net.mountId && Net.chars.get(Net.mountId), B = e && SH.BOATS[e.look.sp]; if (!B || !Net.ride || !B.sails) return; const n = clamp((Net.sail || 0) + d, 0, 2); if (n === (Net.sail || 0)) return; Net.sail = n; queueAction('sail', n); feed(SH.SAIL_NAMES[n], 'info'); SFX.noise({ dur: 0.35, f: d > 0 ? 500 : 900, f2: d > 0 ? 180 : 400, q: 0.8, v: 0.22, pos: e.c.pos }); }
+// Vertical position already travels in the deck snapshot. Smooth the climb
+// in ship coordinates so our hands and feet follow a moving ladder.
+function syncLadder(c, D, r) {
+  if (!D || D.lvl < 3) { c.rope = null; return; }
+  const G0 = SH.GALLEON;
+  D.ropeAt = clamp((r[19] - SH.WL - G0.deck[0]) / (G0.nest.y - G0.deck[0]), 0, 1);
+  D.ropeTime = performance.now();
+  if (c.rope == null || Math.abs(c.rope - D.ropeAt) > .1) c.rope = D.ropeAt;
+}
+function poseLadder(c, D, h, dt) {
+  const G0 = SH.GALLEON, dir = D.lvl === 3 ? 1 : -1;
+  const elapsed = c.frozen > 0 || c.state !== 'active' ? 0 : clamp((performance.now() - D.ropeTime) / 1000, 0, .12);
+  const target = clamp(D.ropeAt + dir * elapsed * G0.nest.speed / (G0.nest.y - G0.deck[0]), 0, 1);
+  c.rope += (target - c.rope) * (1 - Math.exp(-dt * 24));
+  SH.ladderPosition(D, c.rope);
+  c.yaw = c.faceYaw = h.yaw;
+  c.vel.set(0, 0, 0);
+  c.groundY = SH.WL + SH.boatDeckY(h.sp, D.lvl, D.lx, D.lz, c.rope);
+}
 function applyRow(e, r, isMe) {
   if (e.c && e.c.D && e.c.D.boat) { e.c.sailCode = r[27] || 0; const BT = SH.BOATS[e.look.sp]; e.c.sailLv = BT && BT.sails ? SH.sailPower(e.c.sailCode, BT.nsail || 1) * 2 : 0; }
   const c = e.c; const st = ST_N[r[6]];
@@ -452,7 +471,7 @@ function applyRow(e, r, isMe) {
     if (st === 'dead' && c.alive) c.die(); if (r[15] >= 0 && r[15] < 0.2 && c.bite < 0) c.bite = r[15];
     return;
   }
-  c.setHidden(!!(r[14] & 1024) || !!c.fow); c.sleeping = !!(r[14] & 64); if (!isMe) { c.swimming = !!(r[14] & 256); e.dk = r[23] ? { id: r[23], lx: r[24], lz: r[25] } : null; } { const me2 = r[22] ? Net.chars.get(r[22]) : null; c.mountC = me2 && me2.c.beast ? me2.c : me2 && me2.c.horse ? me2.c.horse : null; }
+  c.setHidden(!!(r[14] & 1024) || !!c.fow); c.sleeping = !!(r[14] & 64); if (!isMe) { c.swimming = !!(r[14] & 256); e.dk = r[23] ? { id: r[23], lx: r[24], lz: r[25], lvl: r[26] } : null; syncLadder(c, e.dk, r); } { const me2 = r[22] ? Net.chars.get(r[22]) : null; c.mountC = me2 && me2.c.beast ? me2.c : me2 && me2.c.horse ? me2.c.horse : null; }
   // A delayed snapshot from mid-dash must not kick the player forward
   // again after local prediction has already finished the step.
   const stepping = !!(r[14] & SH.QUICK_STEP.flag);
@@ -472,6 +491,7 @@ function applyRow(e, r, isMe) {
   const fl = r[14]; c.cower = !!(fl & 2); c.crouchT = c.cower ? 0.95 : (fl & 8 ? 0.62 : 0); c.panicArms = fl & 4 ? 1 : 0; c.kickT = r[15];
   if (!isMe) { const py = c.airY || 0; c.groundY = r[19] || 0; c.airY = Math.max(0, (r[16] || 0) - c.groundY); if (py > 0.08 && c.airY < 0.01) c.pOffV.y -= 1.2; c.climbU = r[20] == null ? -1 : r[20]; c.rollU = r[21] == null ? -1 : r[21]; c.armed = !!(fl & 16); }
   else { { const dk = Net.noDeckT > performance.now() ? 0 : r[23] || 0; if (r[23] && !dk) { } else if (dk) { if (!Net.deck || Net.deck.id !== dk || (Net.deck.lvl !== r[26] && SH.stairY(Net.deck.lx, Net.deck.lz, ((Net.chars.get(Net.deck.id) || {}).look || {}).sp) === null)) { Net.deck = { id: dk, lx: r[24], lz: r[25], lvl: r[26] }; Net.hist = []; Net.climb = null; } } else if (Net.deck) { Net.deck = null; Net.hist = []; } }
+    syncLadder(c, Net.deck, r);
     if (Net.you) Net.you.st = st; if (performance.now() - (Net.armT || 0) > 700) Net.armed = !!(fl & 16); c.armed = Net.armed; if (!Net.climb && r[20] >= 0 && st === 'active') { c.pos.set(r[1], 0, r[2]); Net.localY = r[16] || 0; c.climbU = r[20]; c._srvClimbT = performance.now(); } }
   c.banding = !!(fl & 32); c.working = (fl & 4096) ? 2 : (fl & 2048) ? 1 : 0;
   if (st === 'active' && c.state === 'ragdoll' && c.alive && c.rag && !c.downed) { const now = performance.now(); if (!c._upWait) c._upWait = now; else if (now - c._upWait > 700) { c._upWait = 0; c.getUp(); } } else c._upWait = 0;
@@ -685,7 +705,7 @@ function predict(dt) {
   const mountE = Net.mountId ? Net.chars.get(Net.mountId) : null;
   const BT = mountE && SH.BOATS[mountE.look.sp];
   if (BT && Net.ride && c.state === 'active' && Net.you.st === 'active') {   // steering a boat: it only goes where the water is deep enough for its hull
-    const v = SH.boatStep(Net.ride, { steer: Net.inp.steer, sail: c.mountC && c.mountC.sailCode !== undefined ? c.mountC.sailCode : ((Net.chars.get(Net.mountId) || { c: {} }).c.sailCode || 0), fw: Net.inp.fw, run: Net.inp.run }, dt, BT), ox = c.pos.x, oz = c.pos.z; c.vel.set(v[0], 0, v[1]); c.pos.x += v[0] * dt; c.pos.z += v[1] * dt;
+    const v = SH.boatStep(Net.ride, { steer: Net.inp.steer, sail: c.mountC && c.mountC.sailCode !== undefined ? c.mountC.sailCode : ((Net.chars.get(Net.mountId) || { c: {} }).c.sailCode || 0), fw: Net.inp.fw, run: Net.inp.run }, dt, BT, SH.wind(serverNow(), Weather)), ox = c.pos.x, oz = c.pos.z; c.vel.set(v[0], 0, v[1]); c.pos.x += v[0] * dt; c.pos.z += v[1] * dt;
     if (!SH.boatFits(BT, c.pos.x, c.pos.z, Net.ride.yaw)) { if (SH.boatFits(BT, c.pos.x, oz, Net.ride.yaw)) c.pos.z = oz; else if (SH.boatFits(BT, ox, c.pos.z, Net.ride.yaw)) c.pos.x = ox; else { c.pos.x = ox; c.pos.z = oz; } Net.ride.spd *= -0.25; }
     c.pos.x = clamp(c.pos.x, SH.XMIN + 3, SH.HALF - 3); c.pos.z = clamp(c.pos.z, -SH.HALF + 3, SH.ZMAX - 3); const ny = SH.WL;
     c.faceYaw = yaw; c.yaw += clamp(angWrap(yaw - c.yaw), -8 * dt, 8 * dt); Net.localY = ny; Net.localVy = 0; c.airY = 0; c.groundY = ny; Net.ground = ny; Net.swim = false; c.swimming = false; c.climbU = -1; c.rollU = -1;
@@ -705,12 +725,21 @@ function predict(dt) {
     { const ry = h.yaw + clamp(angWrap(yaw - h.yaw), -1.31, 1.31); c.faceYaw = ry; c.yaw += clamp(angWrap(ry - c.yaw), -8 * dt, 8 * dt); } c.mountC = h.horse;
   } else if (Net.deck && Net.chars.get(Net.deck.id)) {   // walking a ship's deck: move in the ship's own frame and ride along with it
     const D = Net.deck, h = Net.chars.get(D.id).c, yw = h.yaw, s = Math.sin(yw), co = Math.cos(yw), XT = Structs.shipExtras(D.id), DF = (x, z) => SH.boatDeckFree(h.sp, D.lvl, x, z, 0.3, XT);
-    const sp = c.state === 'active' && Net.you.st === 'active' && !(Net.you && Net.you.sleep) ? localSpeed(c, mx, mz) : 0, wx = mx * sp, wz = mz * sp;
-    let nx = D.lx + (wx * co - wz * s) * dt, nz = D.lz + (wx * s + wz * co) * dt;
-    if (!DF(nx, nz)) { if (DF(nx, D.lz)) nz = D.lz; else if (DF(D.lx, nz)) nx = D.lx; else { nx = D.lx; nz = D.lz; } }
-    D.lx = nx; D.lz = nz; SH.deckStairs(h.sp, D); const hp = h.pos; c.pos.set(hp.x + nx * co + nz * s, 0, hp.z - nx * s + nz * co); c.vel.set(wx, 0, wz); if (c.desired) c.desired.set(wx, 0, wz);
-    const gy = SH.WL + SH.boatDeckY(h.sp, D.lvl, D.lx, D.lz); Net.localY = gy; Net.localVy = 0; c.airY = 0; c.groundY = gy; Net.ground = gy; Net.swim = false; c.swimming = false; c.climbU = -1; c.rollU = -1; c.mountC = null;
-    c.faceYaw = yaw; c.yaw += clamp(angWrap(yaw - c.yaw), -10 * dt, 10 * dt);
+    if (D.ropeAt != null) {
+      poseLadder(c, D, h, dt);
+      Net.auto = null;
+      Net.inp.mx = Net.inp.mz = 0;
+      c.desired?.set(0, 0, 0);
+    } else {
+      const sp = c.state === 'active' && Net.you.st === 'active' && !Net.you.sleep ? localSpeed(c, mx, mz) : 0, wx = mx * sp, wz = mz * sp;
+      let nx = D.lx + (wx * co - wz * s) * dt, nz = D.lz + (wx * s + wz * co) * dt;
+      if (!DF(nx, nz)) { if (DF(nx, D.lz)) nz = D.lz; else if (DF(D.lx, nz)) nx = D.lx; else { nx = D.lx; nz = D.lz; } }
+      D.lx = nx; D.lz = nz; SH.deckStairs(h.sp, D);
+      c.vel.set(wx, 0, wz); if (c.desired) c.desired.set(wx, 0, wz);
+      c.faceYaw = yaw; c.yaw += clamp(angWrap(yaw - c.yaw), -10 * dt, 10 * dt);
+    }
+    c.pos.set(h.pos.x + D.lx * co + D.lz * s, 0, h.pos.z - D.lx * s + D.lz * co);
+    const gy = SH.WL + SH.boatDeckY(h.sp, D.lvl, D.lx, D.lz, D.rope); Net.localY = gy; Net.localVy = 0; c.airY = 0; c.groundY = gy; Net.ground = gy; Net.swim = false; c.swimming = false; c.climbU = -1; c.rollU = -1; c.mountC = null;
   } else if (Net.climb) {
     // climbing: follow the shared climb path
     Net.climb.t += dt; const cl = Net.climb.cl, u = Math.min(1, Net.climb.t / cl.dur), p = SH.climbPath(cl, u);
@@ -785,11 +814,16 @@ function deckPlace() {
   const fdt = Math.min(0.1, Net.dkT ? performance.now() / 1000 - Net.dkT : 0.016); Net.dkT = performance.now() / 1000;
   for (const e of Net.chars.values()) { if (e.id === Net.myId || !e.dk || !e.c || e.c.state === 'dead') { if (e.dkS) e.dkS = null; continue; } const be = Net.chars.get(e.dk.id); if (!be || !be.c) continue; const h = be.c, s = Math.sin(h.yaw), co = Math.cos(h.yaw);
     const S0 = e.dkS && e.dkS.id === e.dk.id ? e.dkS : (e.dkS = { id: e.dk.id, lx: e.dk.lx, lz: e.dk.lz }), k = 1 - Math.exp(-fdt * 12), ox = S0.lx, oz = S0.lz; S0.lx += (e.dk.lx - S0.lx) * k; S0.lz += (e.dk.lz - S0.lz) * k;
+    if (e.dk.ropeAt != null) {
+      poseLadder(e.c, e.dk, h, fdt);
+      S0.lx = e.dk.lx; S0.lz = e.dk.lz;
+    }
     const vx = fdt > 0 ? (S0.lx - ox) / fdt : 0, vz = fdt > 0 ? (S0.lz - oz) / fdt : 0; e.c.pos.x = h.pos.x + S0.lx * co + S0.lz * s; e.c.pos.z = h.pos.z - S0.lx * s + S0.lz * co; e.c.vel.set(vx * co + vz * s, 0, -vx * s + vz * co); }
   if (!Net.deck) return; const e = Net.chars.get(Net.deck.id), c = me(); if (!e || !c) return; const h = e.c, s = Math.sin(h.yaw), co = Math.cos(h.yaw); c.pos.set(h.pos.x + Net.deck.lx * co + Net.deck.lz * s, 0, h.pos.z - Net.deck.lx * s + Net.deck.lz * co); }
 function reconcile(row, ack) {
   const c = me(); if (!c) return;
   if (Net.deck && row[23]) {   // on a deck: correct the place in the ship's frame
+    if (Net.deck.ropeAt != null) { Net.hist = []; return; }
     const i = Net.hist.findIndex(h => h.seq === ack); if (i < 0) return; const h = Net.hist[i]; Net.hist.splice(0, i + 1); if (!h.dl) return;
     const ex = row[24] - h.dl[0], ez = row[25] - h.dl[1], err = Math.hypot(ex, ez); if (err > 1.5) { Net.deck.lx = row[24]; Net.deck.lz = row[25]; Net.hist = []; return; }
     const k = err > 0.4 ? 0.5 : 0.2; Net.deck.lx += ex * k; Net.deck.lz += ez * k; for (const q of Net.hist) if (q.dl) { q.dl[0] += ex * k; q.dl[1] += ez * k; } return; }
@@ -832,7 +866,13 @@ function onEvent(e) {
     case 'tp': { if (e.id === Net.myId) { cancelQuickStep(); Net.hist = []; Net.climb = null; Net.roll = null; } break; }
     case 'splash': { splashAt(e.x, e.z, !!e.big); break; }
     case 'waterPlots': WateringCan.pour(e); break;
-    case 'cannon': { const ship = e.ship && Net.chars.get(e.ship)?.c; if (ship) (ship.gunRecoil ||= [])[e.gun] = performance.now(); const p = new V3(e.x, e.y, e.z); for (let i = 0; i < 26; i++) FXS.spawn(p, rand(-1.5, 1.5), rand(0.5, 3), rand(-1.5, 1.5), i < 6 ? 0xffc060 : 0x9a9690, rand(0.5, 1.1), 7); SFX.thud(p, true); SFX.noise({ dur: 0.9, f: 260, f2: 60, q: 0.7, v: 0.6, type: 'lowpass', pos: p, a: 0.005 }); break; }
+    case 'cannon': { const ship = e.ship && Net.chars.get(e.ship)?.c; const p = new V3(e.x, e.y, e.z);
+      if (ship) {
+        (ship.gunRecoil ||= [])[e.gun] = performance.now();
+        const side = Math.sign(SH.GALLEON.guns[e.gun][0]);
+        Smoke.plume(p, new V3(side * Math.cos(ship.yaw), .08, -side * Math.sin(ship.yaw)), 3, 9);
+      }
+      for (let i = 0; i < 26; i++) FXS.spawn(p, rand(-1.5, 1.5), rand(0.5, 3), rand(-1.5, 1.5), i < 6 ? 0xffc060 : 0x9a9690, rand(0.5, 1.1), 7); SFX.thud(p, true); SFX.noise({ dur: 0.9, f: 260, f2: 60, q: 0.7, v: 0.6, type: 'lowpass', pos: p, a: 0.005 }); break; }
     case 'spores': { const p = new V3(e.x, GH(e.x, e.z) + 0.8, e.z); for (let i = 0; i < 46; i++) FXS.spawn(p, rand(-1, 1) * e.r * 0.9, rand(0.2, 1.6), rand(-1, 1) * e.r * 0.9, i % 3 ? 0xb8e070 : 0xe0d070, rand(0.8, 1.6), 1.5); SFX.noise({ dur: 0.6, f: 900, f2: 300, q: 0.5, v: 0.18, type: 'lowpass', pos: p, a: 0.05 }); break; }
     case 'gulp': { const t = Net.chars.get(e.id); if (t) { t.c.full = true; setTimeout(() => { t.c.full = false; }, 2600); SFX.thud(t.c.pos, false); } if (e.t === Net.myId) feed('Swallowed by a giant toad!', 'bad'); break; }
     case 'spout': { const p = new V3(e.x, SH.WL + 0.6, e.z); for (let i = 0; i < 40; i++) FXS.spawn(p, rand(-0.6, 0.6), rand(5, 9), rand(-0.6, 0.6), 0xe8f4f8, rand(0.5, 0.9), 8); SFX.noise({ dur: 1.0, f: 700, f2: 300, q: 0.5, v: 0.25, type: 'lowpass', pos: p, a: 0.08 }); break; }

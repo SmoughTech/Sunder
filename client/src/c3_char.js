@@ -281,7 +281,8 @@ class Character {
     if (this.horse) this.stepHorse(dt);
     const GR = this.grab && this.alive && this.state === 'active' ? this.grabPose(f, r, G0) : null;
     const CE = !GR && this.horse && (this.state === 'active' || this.state === 'getup' || this.state === 'kd' || this.state === 'down') ? this.centaurPose(f) : null;
-    const CL = !CE && this.climbU >= 0 && this.climbData ? this.climbPose(this.climbU) : null;
+    const CL = this.rope != null && this.state === 'active' ? this.ropePose(f, r, G0, CE) :
+      !CE && this.climbU >= 0 && this.climbData ? this.climbPose(this.climbU) : null;
     const RO = !CE && !CL && this.rollU >= 0 ? this.rollPose(this.rollU, f, r, G0) : null;
     const RI = !CL && !RO && this.mountC && !this.mountC.gone ? this.ridePose() : null, SL = !CL && !RO && !RI && this.sleeping ? this.sleepPose(f, r) : null, SW = !CL && !RO && !RI && !SL && this.swimming ? this.swimPose(f, r) : null;
     const cs = this.crouch;
@@ -289,7 +290,7 @@ class Character {
     const extra = cs * 0.6 + this.atkLean;
     const tu = _pu.set(this.lean.x + f.x * extra, 1, this.lean.z + f.z * extra).normalize();
     J.pelvis.set(this.pos.x + this.pOff.x, hipH + this.pOff.y + (this.airY || 0) + G0, this.pos.z + this.pOff.z);
-    const SP = GR || CE || CL || RO || RI || SL || SW; if (SP) { tu.copy(SP.tu); J.pelvis.copy(SP.pel); }
+    const SP = GR || CL || CE || RO || RI || SL || SW; if (SP) { tu.copy(SP.tu); J.pelvis.copy(SP.pel); }
     const tw = this.twist;
     const rT = _prT.copy(r).multiplyScalar(Math.cos(tw)).addScaledVector(f, -Math.sin(tw)); rT.addScaledVector(tu, -rT.dot(tu)).normalize();
     const fT = _pfT.crossVectors(tu, rT);
@@ -321,6 +322,47 @@ class Character {
     _pp.copy(tu).multiplyScalar(-0.6).addScaledVector(fT, -0.35).addScaledVector(rT, -0.5); ik2(J.shL, this.hL, 0.28, 0.28, _pp, J.elL, J.haL);
     _pp.copy(tu).multiplyScalar(-0.6).addScaledVector(fT, -0.35).addScaledVector(rT, 0.5); ik2(J.shR, this.hR, 0.28, 0.28, _pp, J.elR, J.haR);
     if (dt > 0) for (const n of JOINTS) this.jVel[n].subVectors(J[n], this.prevJ[n]).multiplyScalar(1 / dt);
+  }
+  // Drive the gait by height, so a paused or descending sailor stays on the
+  // same rungs. One boot bears weight while the other steps past it.
+  ropePose(f, r, ground, horse) {
+    const o = this._ropePose ||= { pel: new V3(), tu: new V3(), ftL: new V3(), ftR: new V3(), haL: new V3(), haR: new V3(), knee: new V3(), kOut: .58, hw: 1 };
+    const G = SH.GALLEON, step = G.nest.step, height = G.nest.y - G.deck[0], h = height * this.rope, n = h / step;
+    const on = ease(Math.min(h, height - h) / (2 * step));
+    const sc = this.sc, leg = sc * this.body.leg, foot = sc * this.body.foot;
+    const sway = Math.cos(Math.PI * n), pull = 1 - sway * sway;
+    const lift = .85 * leg - on * (.2 + .03 * leg + .02 * pull);
+    o.pel.copy(this.pos).addScaledVector(r, -.038 * sway * on).addScaledVector(f, -.075 * leg * on).setY(ground + lift / sc);
+    o.tu.copy(UP).addScaledVector(f, (.16 + .06 * pull) * on).normalize();
+    o.knee.copy(f).addScaledVector(UP, .15);
+    // Pick a reachable pair of rungs even for the shortest races. The
+    // opposite hand leads the boot, then releases to take the next grip.
+    const hip = horse ? this.horse.D.back + this.horse.D.bh * .45 : .82 * leg - .21;
+    const reach = (hip + sc * (.485 * this.body.torso + .19 * this.body.arm)) / step;
+    const above = Math.round(reach);
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1, boot = i ? o.ftR : o.ftL, hand = i ? o.haR : o.haL;
+      const base = 2 * Math.floor((n + .5 - i) / 2) + i;
+      const t = ease(n - base - .5);
+      boot.copy(this.pos).addScaledVector(r, side * .12).addScaledVector(f, on * (.30 - .14 * foot - .13 * Math.sin(Math.PI * t)));
+      boot.y = ground + .075 * foot + on * (base + 2 * t - n) * step;
+      const k = n + reach - above, grip = 2 * Math.floor((k + .5 - (1 - i)) / 2) + (1 - i);
+      const u = ease(k - grip - .5);
+      const y = (grip + 2 * u + above) * step;
+      hand.copy(this.pos).addScaledVector(r, side * (.228 + .1 * ease((y - height) / step))).addScaledVector(f, on * (.28 - .105 * Math.sin(Math.PI * u)));
+      hand.y = ground + lerp(horse ? hip : lift, Math.min(height + .85, y) - h, on);
+      if (horse) {
+        // Fold the forelegs in the horse's own frame while the hind legs hang.
+        const D = this.horse.D, leg = this.horse.legs[1 - i], hoist = boot.y - ground;
+        const end = _cE.set(-side * .16, hoist + .07, D.len * .34 + .15 * on);
+        const pole = _cD.set(-side * .36, .2, 1);
+        ik2(leg.up.position, end, D.uLeg, D.lLeg, pole, _cR, _cT);
+        limb(leg.up, leg.up.position, _cR, pole); limb(leg.lo, _cR, _cT, pole);
+        limb(leg.hoof, end.copy(_cT).addScaledVector(UP, -D.legB * 1.2), _cT, pole);
+      }
+    }
+    if (horse) { horse.haL.copy(o.haL); horse.haR.copy(o.haR); horse.hw = 1; return horse; }
+    return o;
   }
   climbPose(u) {
     const cl = this.climbData, E = _cE.set(cl.ex, cl.top, cl.ez), d = _cD.set(cl.dx, 0, cl.dz), rr = _cR.set(-cl.dz, 0, cl.dx), o = this._cp || (this._cp = { pel: new V3(), tu: new V3(), ftL: new V3(), ftR: new V3(), haL: new V3(), haR: new V3(), knee: new V3(), hw: 1 });
@@ -769,10 +811,23 @@ class Character {
     for (const [c, p, f] of BONE_PLAN) { const fk = B[f]; if (!J[c] || !J[p]) continue; S[c].copy(S[p]).addScaledVector(_bv.subVectors(J[c], J[p]), fk); }
     if (B.hunch && !rag) { const pv = S.pelvis, fw = this._f; for (const n of HUNCH_J) if (S[n]) { const up = S[n].y - pv.y; S[n].addScaledVector(fw, up * B.hunch * 0.35); S[n].y -= up * B.hunch * 0.12; } }
     const ride = !rag && !this.horse && !!this.mountC && this.state === 'active';
-    if (!rag && !this.horse && !ride) { const lo = Math.min(S.ftL.y, S.ftR.y) - Math.min(J.ftL.y, J.ftR.y) - (B.float ? B.float + Math.sin(G.time * 2 + this.id) * 0.06 : 0); for (const n in S) S[n].y -= lo; }
+    const rope = this.rope != null && this.state === 'active' && this._ropePose;
+    if (!rag && !this.horse && !ride && !rope) { const lo = Math.min(S.ftL.y, S.ftR.y) - Math.min(J.ftL.y, J.ftR.y) - (B.float ? B.float + Math.sin(G.time * 2 + this.id) * 0.06 : 0); for (const n in S) S[n].y -= lo; }
     // riders scale around the seat so a small or large race still sits on the saddle
     const ox = rag || ride ? S.pelvis.x : this.pos.x, oz = rag || ride ? S.pelvis.z : this.pos.z, oy = rag || ride || this.horse ? S.pelvis.y : (this.gyS || 0);
     if (k !== 1) for (const n in S) S[n].set(ox + (S[n].x - ox) * k, oy + (S[n].y - oy) * k, oz + (S[n].z - oz) * k);
+    // Race proportions change bone lengths, but the rung positions are fixed.
+    if (rope) for (const side of ['L', 'R']) {
+      const sign = side === 'L' ? -1 : 1, arm = .28 * k * B.arm, leg = .41 * k * B.leg;
+      _pp.copy(this._tu).multiplyScalar(-.6).addScaledVector(this._fT, -.35).addScaledVector(this._rT, sign * .5);
+      ik2(S['sh' + side], rope['ha' + side], arm, arm, _pp, S['el' + side], S['ha' + side]);
+      if (this.horse) continue;
+      _pp.copy(rope.knee).addScaledVector(this._rT, sign * rope.kOut);
+      const ankle = S['ft' + side], toe = S['to' + side];
+      toe.sub(ankle);
+      ik2(S['hip' + side], rope['ft' + side], leg, leg, _pp, S['kn' + side], ankle);
+      toe.add(ankle);
+    }
     return S;
   }
   setHidden(on) {
@@ -783,7 +838,7 @@ class Character {
     if (this.gone) return; if (this.grab) this.holdCorpse(); const J = this.shaped ? this.scaledJoints() : this.joints; this.drawJ = J; torsoFwd(J, _tf);
     for (const s in this.segs) { const d = SEG_DEFS[s]; segRef(s, J, _tf, _sr); orientTo(this.segs[s], J[d[0]], J[d[1]], _sr); }
     const active = this.state === 'active' || this.state === 'getup';
-    const sheath = active && (this.armed === false || this.banding || this.working) && !this.preview;
+    const sheath = active && (this.armed === false || this.banding || this.working || this.rope != null) && !this.preview;
     if (sheath && (this.weaponObj || this.offObj)) {
       const rT = this._rT, tu = this._tu, fT = this._fT; const back = _ta.addVectors(J.shL, J.shR).multiplyScalar(0.5);
       const shieldBack = this.offObj && this.offDef && this.offDef.shield;
@@ -816,12 +871,12 @@ class Character {
       else if (J.haL && J.elL) orientTo(this.offObj, J.haL, _ta.copy(J.haL).add(_tb.subVectors(J.haL, J.elL)), UP);
     }
     if (this.weaponObj) this.weaponObj.visible = (sheath || !this.carry) && !(this.hiddenFx && !this.isPlayer);
-    if (this.offObj) this.offObj.visible = (sheath || !SH.CARRY[this.carry?.type]?.bulky) && !(this.hiddenFx && !this.isPlayer);
+    if (this.offObj) this.offObj.visible = (sheath || !SH.CARRY[this.carry?.type]?.bulky) && !(this.hiddenFx && !this.isPlayer) && !(this.rope != null && this.equip.off === 'torch');
     if (this.carryObj) { _ta.addVectors(J.haL, J.haR).multiplyScalar(0.5).addScaledVector(this._f, 0.06).addScaledVector(this._tu, 0.03); orientTo(this.carryObj, _ta, _tb.copy(_ta).add(this._tu), this._f); }
     if (this.ring) { this.ring.position.set(this.pos.x, 0.02, this.pos.z); this.ring.visible = this.state !== 'ragdoll' && this.state !== 'dead' && !(this.hiddenFx && !this.isPlayer); }
     // a soft patch of shade under the feet, so nobody looks like they float
     if (!this.preview && this.scene === scene) { if (!this.blob) { this.blob = new THREE.Mesh(GEOS.blob || (GEOS.blob = new THREE.PlaneGeometry(0.95, 0.95).rotateX(-Math.PI / 2)), MATS.blob || (MATS.blob = new THREE.MeshBasicMaterial({ map: GX.tex('blob'), transparent: true, depthWrite: false }))); this.blob.renderOrder = 1; scene.add(this.blob); }
-      const k = this.sc * (this.horse ? 1.9 : 1) * (this.wide || 1); this.blob.scale.set(k, 1, k); this.blob.position.set((J.ftL.x + J.ftR.x) / 2, (this.groundY || 0) + (this.waveY || 0) + 0.035, (J.ftL.z + J.ftR.z) / 2); this.blob.visible = !this.swimming && !(this.hiddenFx && !this.isPlayer) && J.pelvis.y - this.blob.position.y < 3; }
+      const k = this.sc * (this.horse ? 1.9 : 1) * (this.wide || 1); this.blob.scale.set(k, 1, k); this.blob.position.set((J.ftL.x + J.ftR.x) / 2, (this.groundY || 0) + (this.waveY || 0) + 0.035, (J.ftL.z + J.ftR.z) / 2); this.blob.visible = this.rope == null && !this.swimming && !(this.hiddenFx && !this.isPlayer) && J.pelvis.y - this.blob.position.y < 3; }
     if (this.tag) { this.tag.position.set(J.headTop.x, J.headTop.y + 0.42, J.headTop.z); }
   }
 }

@@ -126,7 +126,10 @@ const Smoke = {
   update(dt) {
     for (let i = this.list.length - 1; i >= 0; i--) {
       const o = this.list[i]; o.t += dt; const k = o.t / o.life; if (k >= 1) { scene.remove(o.s); this.pool.push(o.s); this.list.splice(i, 1); continue; }
-      const drag = Math.exp(-dt * 2.6); o.vx *= drag; o.vz *= drag; o.vy = o.vy * drag + 0.25 * dt;
+      const drag = Math.exp(-dt * 2.6), w = Weather.wind;
+      const drift = o.s.position.x < SH.DUN.x ? w.k * 1.6 * (1 - drag) : 0;
+      o.vx = o.vx * drag + w.x * drift; o.vz = o.vz * drag + w.z * drift;
+      o.vy = o.vy * drag + 0.25 * dt;
       o.s.position.x += o.vx * dt; o.s.position.y += o.vy * dt; o.s.position.z += o.vz * dt;
       o.s.scale.setScalar(o.size * (0.4 + 1.6 * Math.sqrt(k))); o.s.material.opacity = Math.min(1, o.t / 0.08) * 0.62 * (1 - k) * (1 - k); o.s.material.rotation += o.rot * dt;
     }

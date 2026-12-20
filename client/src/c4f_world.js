@@ -5,7 +5,7 @@
 const Weather = {
   k: 'clear', p: 0, season: 1, day: 1, rain: 0, snow: 0, dark: 0, gust: 1, haze: 0, cover: 0, flash: 0, nextBolt: 8, rainM: null, snowM: null, wind: { x: 1, z: 0, k: 0.6, a: 0 },
   LEAF: [[0.9, 1.1, 0.82], [1, 1, 1], [3.3, 1.2, 0.3], [1.2, 0.8, 0.5]], BARE: [0, 0, 0.12, 0.72], GROUND: [[0.94, 1.08, 0.88], [1, 1, 1], [1.14, 0.98, 0.76], [0.92, 0.92, 0.95]],
-  set(wx) { if (!wx) return; this.k = wx.k || 'clear'; this.p = wx.p || 0; if (wx.s !== undefined) this.season = wx.s; this.day = wx.d || 1; },
+  set(wx) { if (!wx) return; this.k = wx.k || 'clear'; this.windFrom = wx.windFrom; this.windAt = wx.windAt; this.p = wx.p || 0; if (wx.s !== undefined) this.season = wx.s; this.day = wx.d || 1; },
   init() {
     const N = 1500, rp = new Float32Array(N * 6), rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.BufferAttribute(rp, 3));
     this.rainM = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: 0xb8c8dc, transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); this.rainM.frustumCulled = false; this.rainM.renderOrder = 5; this.rainM.visible = false; scene.add(this.rainM);
@@ -21,9 +21,9 @@ const Weather = {
     const cold = this.season === 3 || (c && SH.BIOMES[SH.biomeAt(c.pos.x, c.pos.z)].id === 'snow'), wet = this.k !== 'clear' && !inDun, hard = this.k === 'storm' || this.k === 'blizzard';
     const snowing = wet && (this.k === 'snow' || this.k === 'blizzard' || cold), k = Math.min(1, dt * 0.35), to = (a, b) => a + (b - a) * k;
     this.rain = to(this.rain, wet && !snowing ? (hard ? 1 : 0.55) : 0); this.snow = to(this.snow, snowing ? (hard ? 1 : 0.55) : 0);
-    this.dark = to(this.dark, wet ? (hard ? 0.62 : 0.34) : 0); this.haze = to(this.haze, wet ? (this.k === 'blizzard' ? 0.85 : hard ? 0.5 : snowing ? 0.42 : 0.28) : 0); this.gust = to(this.gust, hard ? 2.5 : wet ? 1.5 : 1);
+    this.dark = to(this.dark, wet ? (hard ? 0.62 : 0.34) : 0); this.haze = to(this.haze, wet ? (this.k === 'blizzard' ? 0.85 : hard ? 0.5 : snowing ? 0.42 : 0.28) : 0); this.gust = SH.windGust(t, this);
     this.cover += ((inDun ? 0 : Math.max(this.season === 3 ? 0.72 : 0, snowing ? 1 : 0, cold && !inDun && this.season !== 3 ? 0 : 0)) - this.cover) * Math.min(1, dt * (snowing ? 0.05 : 0.03)); if (this.first === undefined) { this.first = 1; this.cover = this.season === 3 ? 0.72 : 0; }
-    const W = SH.wind(t); this.wind.x = W.x; this.wind.z = W.z; this.wind.a = W.a; this.wind.k = W.k * this.gust;
+    const W = SH.wind(t, this); this.wind.x = W.x; this.wind.z = W.z; this.wind.a = W.a; this.wind.k = W.k;
     GFX.uTime.value = t % 10000; GFX.uWind.value.set(W.x, W.z, this.wind.k); GFX.uSnow.value = this.cover;
     // the season colours ease over as it turns
     const L = this.LEAF[this.season], Gd = this.GROUND[this.season], e = Math.min(1, dt * 0.2), lf = GFX.uLeaf.value; lf.r += (L[0] - lf.r) * e; lf.g += (L[1] - lf.g) * e; lf.b += (L[2] - lf.b) * e; GFX.uBare.value += (this.BARE[this.season] - GFX.uBare.value) * e;

@@ -144,6 +144,52 @@ const Shipwright=(()=>{
       }
     }
   }
+  // Mainmast lookout. Bake the ladder into the same mesh as the deck so the
+  // lashings and rungs ride the roll of the hull without extra draw calls.
+  function lookout(m,ship){
+    const {x,z,y,r,step}=ship.nest,[mx,mz]=ship.masts[1],D=ship.deck[0];
+    const steps=Math.round((y-D)/step),width=.345;
+    // The platform edge is the last step. Each hand rope continues up to
+    // a rail post, leaving the aft side open for the final step through.
+    for(const sign of [-1,1]){
+      const u=x+sign*width;
+      m.box(u,D+.03,z,.165,.06,.215,iron);
+      m.drum(D+.04,.139,.063,brass,7,u,z);
+      m.drum(D+.16,y-D-.16,.032,rope,6,u,z);
+      for(const h of [D+.145,y-.34]){
+        m.drum(h,.16,.047,ropeD,6,u,z);
+        for(let k=0;k<3;k++)m.drum(h+.015+k*.05,.031,.05,bone,6,u,z);
+      }
+    }
+    for(let j=1;j<steps;j++){
+      const top=D+j*step;
+      m.box(x,top-.032,z,.764,.064,.098,j%3?0xbd864d:0xa36b3a);
+      for(const d of [-1,1])m.box(x+d*width,top-.038,z,.084,.104,.111,j%5?ropeD:bone);
+    }
+    // Tapered timber base, brass hoops and an oak floor around the mast.
+    m.lathe(mx,mz,12,[[y-.69,.30],[y-.63,.41,brass],[y-.30,r-.16,walnut],
+      [y-.25,r-.09,brass],[y-.14,r,cedar],[y-.085,r,gilt],[y-.009,r,pitch],
+      [y-.009,0,pitch]],walnut,PI/12,0,.22);
+    for(let j=-5;j<=5;j++){
+      const p=j*r/6,w=Math.sqrt((r*.978)**2-(abs(p)+r/12)**2);
+      m.box(mx,y-.028,mz+p,2*w,.056,r/6-.01,j%2?0xb1804c:0xa97544);
+    }
+    // The two ends of the horseshoe double as handholds for the climber.
+    const post=(i,h)=>{
+      if(i===0||i===11)return [x+(i?1:-1)*width,y+h,z];
+      const a=(i+.5)*PI/6;
+      return [mx-r*.96*sin(a),y+h,mz-r*.96*cos(a)];
+    };
+    m.box(x,y-.05,z,.86,.10,.21,oak);
+    for(let i=0;i<12;i++){
+      m.beam(post(i,-.139),post(i,.835),.089,walnut);
+      m.beam(post(i,.806),post(i,.88),.109,gilt);
+      if(i===11)break;
+      m.beam(post(i,.074),post(i+1,.074),.076,cedar,.18);
+      line(m,post(i,.445),post(i+1,.445),.032,rope,.036,2);
+      m.beam(post(i,.767),post(i+1,.767),.119,brass,.085);
+    }
+  }
   function ship(sp){
     const upper=craft(),low=craft(),helm=craft(),fin=craft();
     const big=sp==='galleon',Gd=SH.SHIPS[sp],{L,masts,wheel,stair:st,sideZ,zl}=Gd,[D,F]=Gd.deck;
@@ -347,7 +393,7 @@ const Shipwright=(()=>{
       lamp(low,x,y,z,.69);inside.push([x,y+.122,z,4.04*K]);
     }
     // Standing rigging: ratlines, deadeyes, yard braces and mast bands.
-    const peaks=big?[18,20.5,15.5]:[13.5];
+    const peaks=big?[18,20.5,15.5]:[13.5],braces=big?masts.map(()=>craft()):[];
     masts.forEach(([mx,mz,r],i)=>{
       const high=peaks[i],base=[mx,high*.755,mz],mastY=high*.78+1;
       for(const y of [D+.238,D+.675,high*.45+1.63,high*.742,high-.19]){
@@ -355,12 +401,13 @@ const Shipwright=(()=>{
         upper.drum(y,.094*K,r*(1-.29*t)+.021,brass,11,mx,mz);
       }
       upper.drum(high-.11,.207*K,r*.797,gilt,9,mx,mz,r*.193);
-      if(i===1){
-        upper.drum(mastY+.68,.071,1.004,brass,12,mx,mz);
-        for(let k=0;k<10;k++)upper.box(mx+.859*cos(k*PI/5),mastY+.962,mz+.859*sin(k*PI/5),.051,.64,.059,walnut);
-        loop(upper,[mx,mastY+1.26,mz],X,Z,.89,.061,brass);
+      if(i===1)lookout(upper,Gd);
+      // Lead the stays to the cheeks under the lookout. A centreline stay
+      // from the masthead to the mizzen would cross the climber's head.
+      if(big&&i!==1)for(const side of [-1,1]){
+        const [cx,cz]=masts[1],N=Gd.nest;
+        line(upper,[cx+side*N.r*.82,N.y-.21,cz+Math.sign(mz-cz)*.43],[mx,high-.31,mz],.036,ropeD,.22,6);
       }
-      if(i>0)line(upper,[0,peaks[i-1]-.36,masts[i-1][1]],[0,high-.31,mz],.039,ropeD,.367,7);
       for(const d of [-1,1]){
         const spread=big?1.47:1.05;
         const foot=u=>{
@@ -378,10 +425,12 @@ const Shipwright=(()=>{
           const t=j/n;upper.beam(mix(foot(0),base,t),mix(foot(1),base,t),.022*K,rope);
         }
         if(big)for(const [y,wid] of [[high*.45+1.5,9.4-i*.9],[mastY,7-i*.7]]){
-          const tip=[d*(wid*.5+.17),y,mz+.25];
-          upper.beam([tip[0]-d*.21,y,mz+.25],tip,.176,brass);
-          line(upper,tip,[0,min(high-.32,y+4.18),mz],.031,ropeD,.19,5);
-          upper.beam(tip,[tip[0],y-.286,mz+.25],.079,rope);
+          // Lifts and hardware turn with their yard around the mast axis.
+          // The upper main yard hangs from beneath the lookout platform.
+          const tip=[d*(wid*.5+.17),y,r+.01],lift=i===1&&y===mastY?y+.35:min(high-.32,y+4.18);
+          braces[i].beam([tip[0]-d*.21,y,tip[2]],tip,.176,brass);
+          line(braces[i],tip,[0,lift,0],.031,ropeD,.19,5);
+          braces[i].beam(tip,[tip[0],y-.286,tip[2]],.079,rope);
         }
       }
     });
@@ -399,7 +448,8 @@ const Shipwright=(()=>{
     figure(upper,D+(big?.39:.11),L,big?1:.52,big);
     const steering=finish(helm,sp+' helm'),blade=finish(fin,sp+' rudder');
     steering.position.set(wx,cy,wz);blade.position.set(0,0,-L-.151);
-    return {lower:finish(low,sp+' hold',inside),upper:finish(upper,sp+' deck',lights),steering,blade};
+    return {lower:finish(low,sp+' hold',inside),upper:finish(upper,sp+' deck',lights),steering,blade,
+      braces:braces.map(m=>m.mesh('Yard lifts'))};
   }
 
 
@@ -415,6 +465,7 @@ const Shipwright=(()=>{
       P.oars.forEach((o,i)=>o.add(template.oars[i].clone()));
     }else{
       P.upper.add(template.upper.clone());
+      template.braces.forEach((mesh,i)=>P.rigs[i].pivot.add(mesh.clone()));
       P.wheel=rec.helm=template.steering.clone();
       P.upper.add(rec.helm);
       rec.rudder=template.blade.clone();

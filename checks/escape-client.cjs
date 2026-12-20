@@ -43,15 +43,28 @@ const { chromium } = require('playwright');
       } };
     });
     await dismiss('Social.trade');
+    async function checkBuildHud(building) {
+      const visible = await page.evaluate(() =>
+        ['buildBar', 'bbHint', 'hotbar', 'fbar'].map(id => $(id).getBoundingClientRect().height > 0));
+      assert.deepEqual(visible, [building, building, !building, !building], 'Build instructions must replace both hotbars');
+    }
+    await page.evaluate("$('hotbar').classList.remove('hidden'); FBar.paint(); FBar.pick(0)");
+    await checkBuildHud(false);
     await page.keyboard.press('l');
+    await checkBuildHud(true);
+    assert.ok(await page.evaluate("!$('fbarPick')"), 'Build mode must dismiss the spell picker');
     await dismiss('BuildMode.on');
+    await checkBuildHud(false);
     await page.keyboard.press('l');
     await page.fill('#bbSearch', 'bed');
+    await page.evaluate("FBar.sig = ''; FBar.paint()");
+    await checkBuildHud(true);
     await dismiss('BuildMode.on && BuildMode.searching');
+    await checkBuildHud(false);
     assert.ok(await page.evaluate('!BuildMode.on && !Build.type && !Build.ghost && !G.uiFocus'));
     await page.evaluate("Ways.open({ here:'Camp', fuel:0, list:[] })");
     await dismiss("!$('wayPanel').classList.contains('hidden')");
-    await page.evaluate("$('hotbar').classList.remove('hidden'); FBar.paint(); UI.openFire(2)");
+    await page.evaluate('UI.openFire(2)');
     for (const height of [480, 720]) {
       await page.setViewportSize({ width: 1280, height });
       assert.ok(await page.evaluate(() => {

@@ -556,6 +556,7 @@ const UI = {
       case 'fire': return this.openFire(target.id);
       case 'fort': return Forts.panel(target.id);
       case 'lane': return send({ t: 'lane', op: 'recall', via: 1 });
+      case 'nest':
       case 'artillery': return send(target.action);
       case 'salvage': return Salvage.use();
       default: queueAction('use', 1);
@@ -563,6 +564,7 @@ const UI = {
   },
   lastE: 0,
   gatherKey() {
+    if (Net.deck?.lvl >= 2) return;
     const rack = Net.deck && !this.lootOpen && useTarget(me(), Net.you);
     if (rack?.take) { this.lastE = 0; return send(rack.take); }
     const deposit = quickDeposit(me(), Net.you);
@@ -1098,9 +1100,28 @@ function artilleryTarget(c, y) {
   } else target.text = `<kbd>F</kbd> Fire ${state === 3 ? 'iron' : 'stone'} cannonball over this side`;
   return target;
 }
+function nestTarget(c, y) {
+  const D = Net.deck;
+  if (!D || D.lvl === 1 || Net.mountId || !c?.alive || c.state !== 'active' || c.sleeping || !y || G.invOpen) return null;
+  if (Net.chars.get(D.id)?.look?.sp !== 'galleon') return null;
+  const { nest, masts, racks } = SH.GALLEON;
+  if (!SH.ladderReach(D)) return D.lvl === 2 ? { kind:'locked', text:'Move to the rope ladder to climb down' } : null;
+  if (D.lvl === 0) {
+    const d = Math.hypot(D.lx - nest.x, D.lz - nest.z);
+    // The mainmast lines and both ammunition stores remain accessible.
+    if ([masts[1], ...racks].some(([x,z]) => Math.hypot(D.lx - x, D.lz - z) < d)) return null;
+  }
+  const up = D.lvl === 0 || D.lvl === 4;
+  const label = D.lvl === 0 ? 'Climb to the crow&#39;s nest' : D.lvl === 2 ? 'Climb down the rope ladder' :
+    (up ? 'Turn around and climb up' : 'Turn around and climb down');
+  return { kind:'nest', action:{ t:'nest', ship:D.id, up }, text:'<kbd>F</kbd> ' + label };
+}
 function useTarget(c, y) {
+  const ladder = Net.deck && nestTarget(c, y);
+  if (Net.deck?.lvl >= 2) return ladder;
   const target = bushUseHint(c, y) || interactPrompt(c, y);
   if (Net.deck && !target?.aimed) {
+    if (ladder) return ladder;
     const station = artilleryTarget(c, y);
     if (station) return station;
   }
@@ -1215,7 +1236,7 @@ function quickDeposit(c, y, panel) {
   return { id: s.id, item: panel.quick, n, name: B.name };
 }
 function gatherPrompt(c, y, panel) {
-  if (panel?.take) return '';
+  if (panel?.take || Net.deck?.lvl >= 2) return '';
   const deposit = quickDeposit(c, y, panel);
   if (deposit) return `<kbd>E</kbd> Store ${deposit.n} in ${deposit.name.toLowerCase()}`;
   const pl = Plants.nearest(c.pos.x, c.pos.z, 1.6);
@@ -1522,6 +1543,7 @@ const WateringCan = {
 };
 addEventListener('blur', () => WateringCan.cancel());
 function playerActions() {
+  if (Net.deck?.ropeAt != null) return;
   const c = me(), y = Net.you; if (!c || !y || G.uiFocus || G.invOpen) return;
   if (Build.type) { if (Input.lPress) Build.place(); else if (Input.rDown && !BuildMode.on) Build.cancel(); return; }
   if (BuildMode.on) return;   // in build mode with nothing chosen: the mouse does not swing your weapon
@@ -1558,6 +1580,7 @@ const BuildMode = {
   toggle(on) {
     on = on === undefined ? !this.on : on; if (on === this.on) return; this.on = on; document.body.classList.toggle('building', on); $('buildBar').classList.toggle('hidden', !on);
     if (!on) { this.searching = false; this.q = ''; $('bbSearch').value = ''; $('bbSearch').blur(); this.rm = false; Build.cancel(); UI.focus(); return; }
+    FBar.unpick();
     if (G.invOpen) UI.toggleInv(false); Build.rot = 0; this.rm = false; const L = this.groups()[this.tab]; this.idx = Math.max(0, L.indexOf(this.last[this.tab])); this.pick(L[this.idx], true);
   },
   /* choose a piece: its ghost goes to the mouse */

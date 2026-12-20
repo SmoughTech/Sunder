@@ -937,7 +937,8 @@ const Build = {
     const D = Net.deck, e = Net.chars.get(D.id), h = e && e.c; let ok = false, why = ''; if (!h) return; if (Input.wheel) { this.rot += Math.sign(Input.wheel) * Math.PI / 12; Input.wheel = 0; }
     const sp = e.look.sp, sn = Math.sin(h.yaw), co = Math.cos(h.yaw), dx = _gp.x - h.pos.x, dz = _gp.z - h.pos.z, lx = dx * co - dz * sn, lz = dx * sn + dz * co, top = SH.WL + SH.boatDeckY(sp, D.lvl), o = e.look.owner, G0 = SH.SHIPS[sp] || SH.GALLEON;
     const keep = D.lvl === 0 ? [G0.helm, G0.wheel, [SH.hullHalfOf(sp, G0.sideZ) - 0.8, G0.sideZ], [-(SH.hullHalfOf(sp, G0.sideZ) - 0.8), G0.sideZ]] : [];
-    if (!SH.BOATS[sp].deck) why = 'There is no room to build in a boat this small.';
+    if (D.lvl >= 2) why = 'Return to the deck to build.';
+    else if (!SH.BOATS[sp].deck) why = 'There is no room to build in a boat this small.';
     else if (o && o !== Net.name && !Towers.side(o)) why = `This is ${o}'s ship: only its builder's crew can build aboard.`;
     else if (this.type === 'fireplace') why = 'Place a fireplace on a house floor.';
     else if (B.piece || B.boat || B.prefab || B.shape || B.tool || this.type === 'town_banner' || this.type === 'claim_tower' || SH.PENS[this.type]) why = 'That needs solid ground. Aboard you can build furniture, storage, lights, work stations and a guildstone.';

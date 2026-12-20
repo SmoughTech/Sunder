@@ -1151,9 +1151,33 @@ function start(opts = {}) {
     if (c.mount) dismount(c); c.deck = { id: b.id, lvl, lx, lz }; c.swim = false; c.vy = 0; c.vx = c.vz = 0; c.climb = null; c.roll = null; placeOnDeck(c, b);
   }
   function leaveDeck(c, x, z, hop, quiet) { const y0 = c.y; c.deck = null; if (x !== undefined) { c.x = x; c.z = z; } const g = Math.max(S.terrainH(c.x, c.z), S.WL - 1.2), sup = Math.max(g, S.supportAt(c.x, c.z, (hop ? y0 : c.y) + 0.3, standCands(c.x, c.z))); if (hop && y0 > sup) { c.y = y0; c.vy = hop; c.gy = sup; c.onGround = false; } else { c.y = sup; c.vy = 0; } c.vx = c.vz = 0; if (!quiet) ev({ k: 'tp', id: c.id }); }
-  function placeOnDeck(c, b) { const D = c.deck, [x, z] = toWorld(b, D.lx, D.lz); c.x = x; c.z = z; c.y = c.gy = S.WL + S.boatDeckY(b.sp, D.lvl, D.lx, D.lz); c.onGround = true; c.swim = false; D.wx = x; D.wz = z; }
+  function placeOnDeck(c, b) { const D = c.deck, [x, z] = toWorld(b, D.lx, D.lz); c.x = x; c.z = z; c.y = c.gy = S.WL + S.boatDeckY(b.sp, D.lvl, D.lx, D.lz, D.rope); c.onGround = true; c.swim = false; D.wx = x; D.wz = z; }
+  // The ladder moves in the ship's frame. Only the host chooses its height
+  // and endpoints. F can turn the climber around partway up or down.
+  function useNest(c, m) {
+    const D = c.deck, b = D && W.chars.get(D.id);
+    if (!c.alive || c.state !== 'active' || c.sleep || c.frozenT > 0 || c.mount ||
+        !b?.alive || b.sp !== 'galleon' || m.ship !== b.id || !S.ladderReach(D)) return;
+    if (c.carry || c.drawing || c.c.st !== 'idle') return c.msg('Free your hands to climb the rope ladder.', 'info', 'ship');
+    const up = D.lvl === 0 || D.lvl === 4;
+    if (m.up !== up) return;
+    S.ladderPosition(D, D.rope ?? (up ? 0 : 1));
+    D.lvl = up ? 3 : 4;
+    c.vx = c.vz = c.dx = c.dz = 0; c.crouch = false; c.inp.blk = false;
+    c.yaw = c.faceYaw = b.yaw;
+    placeOnDeck(c, b);
+    ev({ k: 'rope', id: b.id, x: r2(c.x), z: r2(c.z) });
+  }
   function deckMove(c, dt) {
     const D = c.deck, b = W.chars.get(D.id); if (!b || !b.alive) return;
+    if (D.rope != null) {
+      c.yaw = c.faceYaw = b.yaw; c.vx = c.vz = c.dx = c.dz = 0;
+      if (c.state !== 'active' || c.frozenT > 0) return;
+      const N = GAL.nest, up = D.lvl === 3, step = dt * N.speed / (N.y - GAL.deck[0]);
+      S.ladderPosition(D, D.rope + (up ? step : -step));
+      if (up ? D.rope === 1 : D.rope === 0) { D.lvl = up ? 2 : 0; delete D.rope; }
+      return;
+    }
     let dx = c.dx, dz = c.dz; if (c.state !== 'active' || c.sleep) { dx = 0; dz = 0; }
     const acc = 22 * dt, ex = dx - c.vx, ez = dz - c.vz, el = Math.hypot(ex, ez); if (el > acc) { c.vx += ex / el * acc; c.vz += ez / el * acc; } else { c.vx = dx; c.vz = dz; }
     const s = Math.sin(b.yaw), co = Math.cos(b.yaw), lvx = c.vx * co - c.vz * s, lvz = c.vx * s + c.vz * co; let nx = D.lx + lvx * dt, nz = D.lz + lvz * dt; const r = 0.3, F = (x, z) => S.boatDeckFree(b.sp, D.lvl, x, z, r, b.furn);
@@ -1251,7 +1275,13 @@ function start(opts = {}) {
     const inv = Object.entries(tot).map(([id, n]) => ({ id, n })), w = seaBag(b.x, b.z, inv, `Wreck of ${b.owner ? b.owner + '\'s ' : 'a '}${b.name.toLowerCase()}`, 'wreck');
     w.wreck = b.sp; w.ry = b.yaw; w.y = Math.min(S.WL - 0.1, S.terrainH(b.x, b.z) + 0.05); w.life = 3600; W.events = W.events.filter(e => !(e.k === 'item' && e.i.id === w.id)); ev({ k: 'item', i: itemOut(w) }); return w;
   }
-  const deckSave = c => { if (!c.deck) return undefined; const b = W.chars.get(c.deck.id); return b && b.key ? { key: b.key, lvl: c.deck.lvl, lx: r2(c.deck.lx), lz: r2(c.deck.lz) } : undefined; };
+  const deckSave = c => {
+    const D = c.deck, b = D && W.chars.get(D.id);
+    if (!b?.key) return undefined;
+    // Mid-climb disconnects resume at the foot of the ladder.
+    if (D.rope != null) return { key: b.key, lvl: 0, lx: GAL.nest.x, lz: GAL.nest.z - .3 };
+    return { key: b.key, lvl: D.lvl, lx: r2(D.lx), lz: r2(D.lz) };
+  };
   /* ---------------- the pirate fortress ----------------
      Its gun towers fire on anyone coming by sea while the pirates hold it; clear the waves and the captain and the guns fall silent until they return */
   let PFORT = null; const towerCd = [0, 0, 0, 0];
@@ -2411,6 +2441,7 @@ function start(opts = {}) {
   /* building aboard a galleon: both decks are its builder's ground. Things with a footprint of their own (chests, beds, benches, lights, a guildstone) ride with the ship. */
   function shipBuild(c, m, B) {
     if (m.type === 'fireplace') return c.msg('Place a fireplace on a house floor.', 'info', 'build');
+    if (c.deck.lvl >= 2) return c.msg('Return to the deck to build.', 'info', 'build');
     const b = W.chars.get(c.deck.id), D = c.deck; if (!b || !isGalleon(b)) return c.msg('There is no room to build in a boat this small.', 'info', 'build');
     if (!b.owner || !sameSide(b.owner, c.name)) return c.msg(`This is ${b.owner || 'someone'}'s ship. Only its builder's crew can build aboard.`, 'info', 'claim');
     if (B.piece || B.boat || B.prefab || B.shape || B.tool || m.type === 'town_banner' || m.type === 'claim_tower' || S.PENS[m.type]) return c.msg('That needs solid ground. Aboard you can build furniture, storage, lights, work stations and a guildstone.', 'info', 'build');
@@ -5623,8 +5654,10 @@ function start(opts = {}) {
     if (m.t === 'way') { wayGo(c, m); return; }
     if (m.t === 'mine') { const L = []; for (const b of W.chars.values()) if (isBoat(b) && b.alive && b.owner && sameSide(b.owner, c.name)) L.push([b.sp, r2(b.x), r2(b.z), b.owner === c.name ? 1 : 0]); for (const st of W.structs.values()) if (st.type === 'wagon' && st.built && st.owner && sameSide(st.owner, c.name)) L.push(['wagon', r2(st.x), r2(st.z), st.owner === c.name ? 1 : 0]); for (const it of W.items.values()) if (it.wreck && it.label && it.label.includes(c.name + "'s")) L.push(['wreck', r2(it.x), r2(it.z), 1]); send(cl, { t: 'mine', list: L.slice(0, 60) }); return; }
     if (!c) return;
+    if (c.deck?.rope != null && ['abil', 'fcast', 'take', 'build', 'salvage'].includes(m.t)) return;
     if (m.t === 'social') { socialOp(c, m); return; }
     if (m.t === 'trade') { tradeOp(c, m); return; }
+    if (m.t === 'nest') { useNest(c, m); return; }
     if (m.t === 'artillery') { artilleryOp(c, m); return; }
     if (m.t === 'store') { storeOp(c, m); return; }
     if (m.t === 'pet') { petOp(c, m); return; }
@@ -5642,6 +5675,8 @@ function start(opts = {}) {
     if (m.t === 'in') {
       const I = c.inp; if (Number.isFinite(m.seq) && m.seq <= I.seq && I.seq - m.seq < 60) return; I.mx = clamp(+m.mx || 0, -1, 1); I.mz = clamp(+m.mz || 0, -1, 1); I.run = !!m.run; I.dv = m.dv > 0 ? 1 : m.dv < 0 ? -1 : 0; if (Number.isFinite(m.yaw)) I.yaw = m.yaw;
       I.blk = !!m.blk; I.bdir = DIRS.includes(m.bdir) ? m.bdir : I.bdir; if (Number.isFinite(m.seq)) I.seq = m.seq; I.fw = m.fw > 0 ? 1 : m.fw < 0 ? -1 : 0; I.steer = Number.isFinite(m.steer) ? m.steer : null;
+      if (c.deck?.rope != null) { I.mx = I.mz = 0; I.blk = false; return; }
+      if (c.deck?.lvl === 2) m.gather = m.use = 0;
       /* sails are no longer set from the helm: each is worked at its own mast (shipOp) */
       c.crouch = !!m.crouch && c.state === 'active' && !c.mount && !c.sleep;
       if (m.kick && c.alive && c.state === 'active' && shoveBoat(c)) m.kick = 0;
@@ -5846,9 +5881,9 @@ function start(opts = {}) {
      A season lasts SEASON_DAYS days. The weather turns every few minutes: mostly fair, with rain and the odd storm; in winter it snows instead,
      and a storm is a blizzard. It is the same over the whole map (the snow country shows its rain as snow). Nothing here is saved but the season. */
   const season = () => S.seasonOf((W.nightN || 0) + (W.seasonOff || 0) * S.SEASON_DAYS);
-  const wxOut = () => ({ k: W.wx ? W.wx.k : 'clear', p: W.wx ? r2(W.wx.p) : 0, s: season(), d: ((W.nightN || 0) % S.SEASON_DAYS) + 1 });
+  const wxOut = () => ({ k: W.wx ? W.wx.k : 'clear', windAt: W.wx?.windAt, windFrom: W.wx?.windFrom, p: W.wx ? r2(W.wx.p) : 0, s: season(), d: ((W.nightN || 0) % S.SEASON_DAYS) + 1 });
   const wet = () => !!W.wx && W.wx.k !== 'clear';
-  function setWeather(k, mins) { W.wx = { k, p: k === 'clear' ? 0 : k === 'storm' || k === 'blizzard' ? 1 : 0.6, until: W.clock + (mins || rand(3, 7)) * 60 }; sendTime(); }
+  function setWeather(k, mins) { W.wx = { k, windAt: W.clock, windFrom: S.windGust(W.clock, W.wx), p: k === 'clear' ? 0 : k === 'storm' || k === 'blizzard' ? 1 : 0.6, until: W.clock + (mins || rand(3, 7)) * 60 }; sendTime(); }
   function stepWeather() {
     if (!W.wx) W.wx = { k: 'clear', p: 0, until: W.clock + rand(4, 9) * 60 };
     const sn = season(); if (W.wxSeason !== sn) { const first = W.wxSeason === undefined; W.wxSeason = sn; if (!first) broadcastMsg(['Spring has come: the land greens again.', 'Summer is here.', 'Autumn: the leaves are turning.', 'Winter has come. Snow lies on the ground.'][sn], 'info'); sendTime(); }
@@ -5972,6 +6007,7 @@ function start(opts = {}) {
     const t0 = now_(); pmark();
     const dt = TICK; W.clock += dt; tickN++; NAV.budget = 4; navMaybeRebuild(); pmark('nav');
     W.time = (W.time + 24 * dt / W.dayLen) % 24;
+    const sailingWind = S.wind(W.clock, W.wx);
     if (tickN % 15 === 4) { stepDormancy(); for (const cl of clients) if (cl.joined) chunkSync(cl); } pmark('chunks');
     for (const c of W.chars.values()) {
       if (c.dorm) continue;
@@ -5987,8 +6023,8 @@ function start(opts = {}) {
       if (c.ai && c.state === 'active' && c.frozenT <= 0 && (!c.lod || (tickN + c.id) % 3 === 0)) { c.ai.update(c.lod ? dt * 3 : dt); if (c.ai instanceof FighterAI && c.carry && !(c.team === 'warden' && !c.ai.target)) dropCarry(c); }
       if (c.ai && !(c.ai instanceof FighterAI)) { /* civ */ } else if (c.ai) { const sp = Math.hypot(c.dx, c.dz); if (sp > 4.3) { c.dx *= 4.3 / sp; c.dz *= 4.3 / sp; } }
       if (c.climb) { c.climb.t += dt; const u = Math.min(1, c.climb.t / c.climb.dur); const p = S.climbPath(c.climb, u); c.x = p.x; c.z = p.z; c.y = p.y; c.vx = c.vz = c.vy = 0; c.dx = c.dz = 0; if (u >= 1 || c.state !== 'active') { const cl = c.climb, sh = cl.ship && W.chars.get(cl.ship); c.climb = null; c.gy = S.supportAt(c.x, c.z, c.y, standCands(c.x, c.z)); if (sh && sh.alive && u >= 1 && c.alive) deckBoard(c, sh, 0, cl.lx, cl.lz); } }
-      if (c.rider) { const r = W.chars.get(c.rider); if (!r || r.mount !== c.id) { c.rider = 0; c.ride = null; } else if (c.state === 'active' && c.ride) { c.ride.cap = c.wagon ? WG.horseMul : 1; c.rideVel = isBoat(c) ? S.boatStep(c.ride, { steer: r.inp.steer, sail: c.sail, fw: r.inp.fw, run: r.inp.run }, dt, S.BOATS[c.sp]) : S.rideStep(c.ride, r.inp.mx, r.inp.mz, mountRun(c, r, dt), dt); c.yaw = c.faceYaw = c.ride.yaw; } }
-      else if (c.sp && c.alive && c.state === 'active' && S.BOATS[c.sp] && S.BOATS[c.sp].sails && ((c.sail | 0) % 27 || (c.adrift && Math.abs(c.adrift.spd) > 0.02))) { if (!c.adrift) c.adrift = { yaw: c.yaw, spd: 0 }; c.adrift.yaw = c.yaw; c.rideVel = S.boatStep(c.adrift, { sail: c.sail }, dt, S.BOATS[c.sp]); }   /* nobody at the helm: with canvas set she holds her course and sails on */
+      if (c.rider) { const r = W.chars.get(c.rider); if (!r || r.mount !== c.id) { c.rider = 0; c.ride = null; } else if (c.state === 'active' && c.ride) { c.ride.cap = c.wagon ? WG.horseMul : 1; c.rideVel = isBoat(c) ? S.boatStep(c.ride, { steer: r.inp.steer, sail: c.sail, fw: r.inp.fw, run: r.inp.run }, dt, S.BOATS[c.sp], sailingWind) : S.rideStep(c.ride, r.inp.mx, r.inp.mz, mountRun(c, r, dt), dt); c.yaw = c.faceYaw = c.ride.yaw; } }
+      else if (c.sp && c.alive && c.state === 'active' && S.BOATS[c.sp] && S.BOATS[c.sp].sails && ((c.sail | 0) % 27 || (c.adrift && Math.abs(c.adrift.spd) > 0.02))) { if (!c.adrift) c.adrift = { yaw: c.yaw, spd: 0 }; c.adrift.yaw = c.yaw; c.rideVel = S.boatStep(c.adrift, { sail: c.sail }, dt, S.BOATS[c.sp], sailingWind); }   /* nobody at the helm: with canvas set she holds her course and sails on */
       if (c.sleep) { const b = W.structs.get(c.sleep.bed); if (!b || !b.built) wake(c); else { c.x = b.x; c.z = b.z; c.vx = c.vz = 0; if (c.alive && c.hp < c.maxHp) { c.hp = Math.min(c.maxHp, c.hp + 1.5 * dt); if (tickN % 30 === 0) c.youDirty = true; } } }
       moveChar(c, dt);
       if (c.roll) { c.roll.t += dt; if (c.roll.t >= ROLL.dur || c.state !== 'active') c.roll = null; }

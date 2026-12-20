@@ -270,7 +270,7 @@ const playHD=(()=>{
       if(source.missing.has('arm'+side)||source.missing.has('fore'+side)){a.visible=false;continue}
       a.position.copy(c.joints['ha'+side])
     }
-    const stowed=source.armed===false||source.working||source.banding;
+    const stowed=source.armed===false||source.working||source.banding||source.rope!=null;
     if(stowed&&(m.gear.back||m.gear.torso)){
       const id=source.equip.main;
       const onBack=k==='offObj'?source.offDef?.shield:

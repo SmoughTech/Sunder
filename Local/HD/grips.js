@@ -125,7 +125,7 @@ window.PlayGrips=(()=>{
    const S=m.c.segs;
    if(!S.uArmR||!S.uArmL||!S.fArmR||!S.fArmL)return;
    const active=s.state==='active'||s.state==='getup';
-   const special=!active||s.rollU>=0||s.climbU>=0||s.grab||s.carry||s.banding||s.working||s.swimming||s.sleeping;
+   const special=!active||s.rollU>=0||s.climbU>=0||s.rope!=null||s.grab||s.carry||s.banding||s.working||s.swimming||s.sleeping;
    const fists=active&&!special&&s.armed!==false&&!s.weaponObj&&!s.offObj;
    // For a roll, ladder, hand work or other full-body animation preserve the
    // authored shoulder and elbow positions. Never reach back to a slung weapon.
@@ -147,7 +147,7 @@ window.PlayGrips=(()=>{
      };
      try { StudioFit.pose(m,clip,phase) } finally { m.liveGrip=null }
    }
-   const hands=gait?PlayStride.arms(gait,m,s):fists?punch:s.carry||s.grab?hold:empty;
+   const hands=gait?PlayStride.arms(gait,m,s):fists?punch:s.carry||s.grab||s.rope!=null?hold:empty;
    StudioHands.pose(m,clip,phase,hands)
  }
  return {pose}

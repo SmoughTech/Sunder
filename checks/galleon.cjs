@@ -15,9 +15,11 @@ function start() {
   debug = game._debug;
 }
 function join(name, create = true) {
-  const ships = new Map();
+  const ships = new Map(), rows = new Map();
   const socket = Object.assign(new EventEmitter(), { readyState: 1, send(data) {
-    for (const e of JSON.parse(data).ev || []) if (e.k === 'look' && e.artillery) ships.set(e.id, e.artillery);
+    const packet = JSON.parse(data);
+    if (packet.t === 's') for (const row of packet.c) rows.set(row[0], row);
+    for (const e of packet.ev || []) if (e.k === 'look' && e.artillery) ships.set(e.id, e.artillery);
   } });
   listener.emit('connection', socket, { headers: {}, socket: { remoteAddress: '127.0.0.1' } });
   function send(m) { socket.emit('message', JSON.stringify(m)); assert.deepEqual(errors, []); }
@@ -26,13 +28,88 @@ function join(name, create = true) {
   send({ t: 'play', name });
   const c = [...game.world.chars.values()].find(o => o.name === name && o.client);
   assert(c?.alive);
-  return { c, send, lastShip: id => ships.get(id),
+  return { c, send, rows, lastShip: id => ships.get(id),
     leave() { socket.readyState = 3; socket.emit('close'); } };
+}
+
+function windChecks() {
+  const base = S.wind(123), storm = {k:'storm',windAt:123,windFrom:1};
+  assert.deepEqual(S.wind(123,storm), base);
+  assert(S.wind(135,storm).k > S.wind(135).k * 2.4);
+  const W = { x:0, z:1, k:.8 };
+  const run = (yaw, wind, sail, type='galleon', fw=1) => {
+    const state = { yaw, spd:0 };
+    for (let i=0; i<1200; i++) S.boatStep(state,{sail,fw},1/30,S.BOATS[type],wind);
+    return state.spd;
+  };
+  for (const [type, full] of [['galleon',26], ['sailboat',2]]) {
+    const head = run(Math.PI,W,full,type), beam = run(Math.PI/2,W,full,type), following = run(0,W,full,type);
+    assert(0 < head && head < beam && beam < following);
+    assert(following < run(0,{...W,k:2},full,type));
+    assert.equal(run(0,W,full+54,type),0);
+    assert.equal(run(0,W,0,type),0);
+    assert.equal(run(0,W,0,type,-1),S.BOATS[type].back);
+  }
+  assert.equal(run(0,W,0,'rowboat'),run(Math.PI,base,0,'rowboat'));
+  assert.equal(run(0,W,1),run(0,W,9));
+  assert(run(0,W,1) < run(0,W,2));
+  assert(Math.abs(S.sailTrim(-Math.PI/2,W)-Math.PI/4) < 1e-6);
+  console.log('Wind direction, gusts, steering, furled sails, anchor, backing and rowing passed.');
+}
+
+function rigging(owner, mate) {
+  const G = S.GALLEON, N = G.nest, c = owner.c;
+  const x = -500, z = 700, yaw = .4;
+  const b = debug.spawnBoat('galleon', x, z, yaw, c.name);
+  const climb = up => owner.send({ t:'nest', ship:b.id, up });
+  const sail = d => owner.send({ t:'salvage', k:'sail', d });
+  const step = n => { for (let i = 0; i < n; i++) debug.tick(); };
+  debug.deckBoard(mate.c, b, 0, 1, 7.2);
+  debug.deckBoard(c, b, 0, 1, G.masts[0][1]);
+  climb(true);
+  assert.equal(c.deck.lvl, 0, 'cannot board a distant ladder');
+  sail(1);
+  assert.deepEqual(b.sails, [1,0,0]);
+  debug.deckBoard(c, b, 0, 1, G.masts[1][1]); sail(1); sail(1);
+  debug.deckBoard(c, b, 0, 1, G.masts[2][1]); sail(1); sail(-1);
+  assert.deepEqual(S.sailLevels(b.sail,3), [1,2,0]);
+  debug.deckBoard(c, b, 0, 0, N.z - .3);
+  climb(true); climb(true);
+  assert.equal(c.deck.lvl, 3, 'climb is not a toggle on repeated messages');
+  step(24);
+  assert(c.deck.rope > 0 && c.deck.rope < 1);
+  assert.equal(mate.rows.get(c.id)[26], 3);
+  // 30 Hz simulation, 15 Hz snapshots. A packet can trail one step.
+  assert(Math.abs(mate.rows.get(c.id)[19] - c.y) <= N.speed / 30 + .005);
+  assert.equal(mate.rows.get(b.id)[27], 7);
+  assert(Math.hypot(b.x - x, b.z - z) > .05, 'ship underway');
+  climb(false); step(29);
+  assert.equal(c.deck.lvl, 0);
+  climb(true);
+  owner.send({t:'in', mx:1, mz:1, jump:1});
+  step(90);
+  assert.equal(c.deck.lx, 0);
+  assert(Math.abs(c.y - S.WL - G.deck[0] - 3 * N.speed) < .001);
+  b.yaw += .25;
+  owner.send({t:'in', mx:0, mz:0});
+  step(115);
+  assert.equal(c.deck.lvl, 2);
+  assert.equal(c.y, S.WL + N.y);
+  assert.equal(mate.rows.get(c.id)[26], 2);
+  assert(Math.abs(c.x - b.x - Math.sin(b.yaw) * c.deck.lz) < .001);
+  sail(-1); assert.equal(b.sail, 7, 'no working the mainsail from aloft');
+  assert(!S.boatDeckFree('galleon', 2, 2, N.z, .3));
+  climb(false); step(205);
+  assert.equal(c.deck.lvl, 0);
+  assert.equal(c.y, S.WL + G.deck[0]);
+  assert(S.boatDeckFree('galleon', 0, c.deck.lx, c.deck.lz, .3));
+  console.log('Independent mast settings and moving ladder ascent, reversal, lookout, descent and replication passed.');
 }
 
 function exercise() {
   const owner = join('Captain'), mate = join('Gunner');
-  const ship = debug.spawnBoat('galleon', -500, 700, .4, owner.c.name);
+  rigging(owner, mate);
+  const ship = debug.spawnBoat('galleon', -675, 720, .4, owner.c.name);
   const gun = ship.artillery, G = S.GALLEON;
   const count = (p, id) => debug.invCount(p.c, id);
   const give = (p, id, n) => assert.equal(debug.invAdd(p.c, id, n), 0);
@@ -113,7 +190,7 @@ function exercise() {
 try {
   http.createServer = () => Object.assign(new EventEmitter(), { listen(port, ready) { ready(); }, close() {} });
   ws.WebSocketServer = class extends EventEmitter { constructor() { super(); listener = this; } close() {} };
-  start(); exercise();
+  windChecks(); start(); exercise();
   assert.deepEqual(errors, []);
 } finally {
   if (game) game.stop();

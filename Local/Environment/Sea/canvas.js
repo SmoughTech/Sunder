@@ -1,5 +1,4 @@
-// Keep the original helm, apparent-wind spring, boom and cutaway controls.
-// These panels are stretched over the game's existing yards and boom.
+// The canvas lives in the moving frame of its own yard or boom.
 const Sailmaker=(()=>{
   const T=THREE,{sin,cos,PI,min,max,abs,sqrt,atan2}=Math,tau=2*PI;
   const fleet=new Map(),patterns=new Map();
@@ -236,11 +235,11 @@ const Sailmaker=(()=>{
 
   function build(boat) {
     const P=boat.boatParts,slim=boat.sp==='sailboat',pieces=[],mast=SH.SHIPS[boat.sp].masts;
-    P.cloth.forEach(({parent,fn},index)=>{
+    P.cloth.forEach(({parent,fn,rig:controls},index)=>{
       const m=index>>1,high=index%2,kind=slim?index?'jib':'main':high?'top':m===1?'compass':'wing';
       const part=grid(slim?14:high?18:30,slim?20:high?10:12,kind);
       part.phase=index*1.713+boat.seed%7;
-      part.mast=mast[m];
+      part.radius=mast[m][2];part.controls=controls;
       rig(part,fn,slim);
       const o=new T.Mesh(part.geometry,part.mat);
       o.userData.localCanvas=true;o.frustumCulled=false;o.castShadow=true;
@@ -256,8 +255,9 @@ const Sailmaker=(()=>{
   // A damped membrane across each stretched panel. Displacement is normal
   // to the unloaded sheet. Lateral and vertical springs carry pressure to
   // adjacent nodes, while the yard and the corner hanks hold their position.
-  function pose(p,S,delta,windX,windZ,slim,first){
-    const {nx,ny,position,uv,offset,speed,phase,mast,type,base,span,target,shape,loose,roll,relief}=p;
+  function pose(p,S,delta,slim,first){
+    const windX=S.ax,windZ=S.az;
+    const {nx,ny,position,uv,offset,speed,phase,radius,type,base,span,target,shape,loose,roll,relief}=p;
     const width=nx+1,main=type==='main',open=smooth((S.f-.1)*3.2/.9),reef=1-open;
     // A fully bundled sail is tied off. Keep animating the pennant.
     if(S.f===.1&&p.tied)return;
@@ -265,7 +265,7 @@ const Sailmaker=(()=>{
     const force=slim?S.p:S.q,head=slim?abs(windX):abs(windZ);
     const shiver=min(1.5,S.fl*.56+.25*abs(slim?S.pv:S.qv));
     const t=S.t+phase,steps=max(1,Math.ceil(delta*60)),dt=delta/steps;
-    const wind=.5+min(1,head*.13),pressure=force*(slim?.56:.79);
+    const wind=.5+min(1,head*.057),pressure=force*(slim?.56:.79);
     // Cache pressure for all substeps in this frame. The target changes with
     // the boat's apparent wind, including gusts and the snap when tacking.
     if(p.tied){speed.fill(0);offset.fill(0)}
@@ -292,10 +292,11 @@ const Sailmaker=(()=>{
         for(let k=width;k<offset.length;k++)offset[k]+=speed[k]*dt;
       }
     }
-    const changeUV=p.lastOpen!==open;
+    // Reveal the painted bolts from the yard down as the cloth drops.
+    const reveal=slim?open:sat((S.f-.1)/.9),changeUV=p.lastOpen!==reveal;
     for(let j=0;j<=ny;j++){
       const v=j/ny,arch=sin(PI*v);
-      const tv=slim?v*(.085+.915*open):1-v*(.074+.926*open);
+      const tv=slim?v*(.085+.915*open):1-v*(.074+.926*reveal);
       for(let i=0;i<=nx;i++){
         const u=i/nx,k=j*width+i,r=3*k,full=p.full[i];
         let x=base[r]+span[r]*S.f,y=base[r+1]+span[r+1]*S.f,z=base[r+2]+span[r+2]*S.f;
@@ -311,24 +312,23 @@ const Sailmaker=(()=>{
         }else{
           // Tightened buntlines gather a furled sail into separate scallops.
           const knot=p.knot[i],flutter=.021*shiver*sin(12*t+15*u-4*v);
-          x+=.0064*windX*open*v*(1-full*.6);
+          x+=.0028*windX*open*v*(1-full*.6);
           y+=reef*v*((1-knot)*.22-.035)+open*v*v*(.14*full+.054*knot+flutter);
           z+=offset[k]+reef*roll[k]+relief[k]+open*(.039*sin(u*15+t+2*v)*v+flutter*v*v);
           // A backed sail wraps around the spar. Spread that contact across
           // the adjacent panels so the cloth doesn't kink against the pole.
-          const dx=x-mast[0],radius=mast[2];
-          if(abs(dx)<1.6)z=max(z,mast[1]+radius+.033-.45*dx*dx);
+          if(abs(x)<1.6)z=max(z,radius+.033-.45*x*x);
         }
         if(changeUV)uv.setY(k,tv);
         position.setXYZ(k,x,y,z);
       }
     }
-    if(changeUV){p.lastOpen=open;uv.needsUpdate=true}
+    if(changeUV){p.lastOpen=reveal;uv.needsUpdate=true}
     surface(p)
   }
   function stream(flag,dt,wx,wz,slim,t){
     const {position,nx,ny,mesh}=flag,len=slim?1.83:3.26,h=slim?.7:1.23;
-    const strength=sat(Math.hypot(wx,wz)/6),target=atan2(-wz,wx);
+    const strength=sat(Math.hypot(wx,wz)/13.7),target=atan2(-wz,wx);
     if(flag.yaw===undefined){flag.yaw=target;flag.rate=0;flag.tension=strength}
     const diff=target-flag.yaw;
     flag.rate+=(atan2(sin(diff),cos(diff))*(7+24*strength)-flag.rate*7.1)*dt;
@@ -361,6 +361,16 @@ const Sailmaker=(()=>{
     }
     fleet.delete(boat);
   }
+  // Fade only the canvas between the local climber and the camera.
+  const eye=new T.Vector3(),chest=new T.Vector3(),aim=new T.Vector3(),hit=new T.Vector3(),ray=new T.Ray();
+  function obscures(p){
+    p.mesh.worldToLocal(eye.copy(camera.position));
+    p.mesh.worldToLocal(aim.copy(chest));
+    p.geometry.computeBoundingBox();
+    const box=p.geometry.boundingBox,dist=eye.distanceToSquared(aim);
+    ray.set(eye,aim.sub(eye).normalize());
+    return box.containsPoint(eye)||!!ray.intersectBox(box,hit)&&hit.distanceToSquared(eye)<dist
+  }
   function update(boat){
     const P=boat.boatParts,S=P?.sailS;
     if(!enabled||!S||!P.liveSails||boat.gone)return;
@@ -370,15 +380,17 @@ const Sailmaker=(()=>{
     const {pieces,pennant,slim}=state;
     if(!P.upper.visible||state.stamp===G.time)return;
     const first=state.stamp<0,dt=min(.05,max(.001,G.time-state.stamp));state.stamp=G.time;
-    const W=Weather.wind,sn=sin(boat.rYaw),cs=cos(boat.rYaw);
-    const x=W.x*W.k*7*S.g-boat.vel.x,z=W.z*W.k*7*S.g-boat.vel.z;
-    const ax=x*cs-z*sn,az=x*sn+z*cs;
+    const deck=Net.deck,climbing=deck?.rope!=null&&Net.chars.get(deck.id)?.c===boat;
+    if(climbing)boat.root.localToWorld(chest.set(deck.lx,SH.boatDeckY(boat.sp,deck.lvl,deck.lx,deck.lz,deck.rope)+.9,deck.lz));
     for(const p of pieces){
-      p.mat.opacity=P.sailMat.opacity;p.mat.depthWrite=P.sailMat.depthWrite;
+      pose(p,p.controls||S,dt,slim,first);
+      const target=climbing&&obscures(p) ? .2 : P.sailMat.opacity;
+      p.mat.opacity+=(target-p.mat.opacity)*(1-Math.exp(-dt*12));
+      if(abs(p.mat.opacity-target)<.005)p.mat.opacity=target;
+      p.mat.depthWrite=P.sailMat.depthWrite&&p.mat.opacity>.98;
       p.mesh.castShadow=p.mat.opacity>.85;
-      pose(p,S,dt,ax,az,slim,first)
     }
-    stream(pennant,dt,ax,az,slim,S.t)
+    stream(pennant,dt,S.ax,S.az,slim,S.t)
   }
   const dispose=Beast.prototype.dispose;
   Beast.prototype.dispose=function(){if(fleet.has(this))release(this);return dispose.apply(this,arguments)};

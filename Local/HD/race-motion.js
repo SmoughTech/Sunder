@@ -124,6 +124,11 @@ window.PlayRaceMotion=(()=>{
  // The crew layer applies ship pitch and roll to the entire model after IK.
  // Work in the unbanked seat frame to avoid applying either rotation twice.
  function sailing(s,skill){
+   if(s.rope!=null&&s.state==='active'&&s._ropePose){
+     const local=p=>p.clone().sub(s.pos).setY(p.y-s.gyS).applyAxisAngle(up,-s.yaw);
+     const o=s._ropePose;
+     return {rope:true,R:local(o.haR),L:local(o.haL),ftL:local(o.ftL),ftR:local(o.ftR)}
+   }
    if(!s.mountC||s.armed!==false||s.seat||skill||s.state!=='active'||!s.alive||
       s.combat.st!=='idle'||s.drawing||s.castT>0||s.swimming||s.sleeping||s.carry||
       s.grab||s.banding||s.working||s.rollU>=0||s.climbU>=0||s.frozen>0||s.crouch>.01)return;
@@ -140,7 +145,7 @@ window.PlayRaceMotion=(()=>{
  }
  function brace(m,helm){
    const c=m.c,S=c.segs,hip=S.torso.position;
-   const pitch=helm.row?.18+1.08*(helm.R.z-.35):m.id==='rat-king'?.33:.26;
+   const pitch=helm.rope?.07:helm.row?.18+1.08*(helm.R.z-.35):m.id==='rat-king'?.33:.26;
    const lean=new Q().setFromAxisAngle(new V(1,0,0),pitch);
    // Lean at the waist, keeping the gaze level and the lower body attached.
    for(const part of [S.head,S.uArmL,S.fArmL,S.uArmR,S.fArmR,c.palmL,c.palmR]){
@@ -184,6 +189,16 @@ window.PlayRaceMotion=(()=>{
    }else if(m.id==='rat-king'){
      LabKing.sample(m,id,t);
      PlayRatIK.pose(m,globalThis.PlayEnvironment?.crew?.relative(s)||s,dt,grounded,id,t);
+     m.pack.visible=!helm?.rope;
+     if(helm?.rope)for(const side of ['L','R']){
+       const sign=side==='L'?1:-1,S=c.segs,thigh=S['thigh'+side],shin=S['shin'+side],foot=S['foot'+side];
+       const hip=thigh.position,p=helm['ft'+side],knee=new V(),paw=new V();
+       p.x=sign*.22;p.z-=.1;
+       ik2(hip,p,.291,.268,new V(sign*.48,.05,1),knee,paw);
+       thigh.quaternion.setFromUnitVectors(up,new V().subVectors(knee,hip).normalize());
+       shin.position.copy(knee);shin.quaternion.setFromUnitVectors(up,new V().subVectors(paw,knee).normalize());
+       foot.position.copy(paw)
+     }
      if(skill?.id==='rat_swarm')m.swarm('attack',skill.u);
      else if(moving(id)&&s.combat.st!=='idle')m.swarm(s.combat.st==='block'?'guard':'attack',phase)
    }else{
@@ -315,7 +330,7 @@ window.PlayRaceMotion=(()=>{
    if(s.frozen>0&&s.alive&&frames.get(m)?.ready)return;
    const f=frame(m,s),c=m.c;
    const incapacitated=!s.alive||['dead','ragdoll','down','kd'].includes(s.state)||s.sleeping;
-   const rest=incapacitated||s.carry||s.swimming||s.rollU>=0||s.banding||s.working||s.climbU>=0||(s.armed===false&&!PlayCombat.dig(s));
+   const rest=incapacitated||s.carry||s.swimming||s.rollU>=0||s.banding||s.working||s.climbU>=0||s.rope!=null||(s.armed===false&&!PlayCombat.dig(s));
    let [id,t]=bodyTime(m,s,f,clip,phase,dt);
    const skill=action(s);
    if(skill&&s.combat.st==='idle'&&!s.drawing&&!s.swimming){
@@ -332,12 +347,18 @@ window.PlayRaceMotion=(()=>{
    f.draw=rest||!s.drawing?0:sat(s.drawAmt||0);
    c.weaponObj?.userData.setDraw?.(f.draw);
    c.weaponObj?.userData.setLoaded?.(!rest&&s.loaded);
-   const grounded=!incapacitated&&!s.mountC&&!s.swimming&&!s.grab&&
+   const grounded=!incapacitated&&!s.mountC&&!s.swimming&&!s.grab&&s.rope==null&&
      !(s.rollU>=0||s.climbU>=0||s.airY>.03);
    const helm=sailing(s,skill);
    if(m.spider){
+     if(helm?.rope){
+       // An arachnid crawls directly up the ladder, turning back onto the deck at each end.
+       const climb=SH.GALLEON.nest.y-SH.GALLEON.deck[0],h=s.rope*climb,weight=ease(min(h,climb-h)/1.1);
+       id='walk';t=(h/(Skitter.distance(id)*.72))%1;
+       m.root.rotation.x=-PI*.5*weight;m.root.position.set(0,.84*weight,.30*weight)
+     }
      skitter(m,s,f,id,t,phase,dt,rest);
-     if(helm)palpGrip(m,helm);
+     if(helm&&!helm.rope)palpGrip(m,helm);
      PlaySpiderIK.pose(m,s,dt,grounded,id,t)
    }else arms(m,s,id,t,phase,dt,rest,skill,grounded,helm);
    const root=m.root;
@@ -355,7 +376,7 @@ window.PlayRaceMotion=(()=>{
      root.scale.y=1-.184*tuck;
      if(!grounded)root.rotation.x=(m.coil||m.spider?.039:.124)*tuck
    }
-   if(m.spider)for(const leg of m.spider.legs)leg.shadow.visible=!incapacitated&&!s.mountC&&!s.swimming&&s.airY<.04;
+   if(m.spider)for(const leg of m.spider.legs)leg.shadow.visible=!incapacitated&&!s.mountC&&!s.swimming&&s.rope==null&&s.airY<.04;
    limbs(m,s);f.ready=true
  }
  return {pose,cast}

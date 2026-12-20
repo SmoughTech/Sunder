@@ -156,25 +156,76 @@ class Beast {
     this.y = 0; const L = B.len / 2; this._head = (this._head || new V3()).set(0, 0.6, L * 0.8); this._neck = (this._neck || new V3()).set(0, 0.4, L * 0.4); this._sh = (this._sh || new V3()).set(0, 0.3, L * 0.3); this._hp = (this._hp || new V3()).set(0, 0.3, -L * 0.3); this._fl = (this._fl || new V3()).set(0, 0, L * 0.4); this._hl = (this._hl || new V3()).set(0, 0, -L * 0.4);
     if (!this.body) this.body = { position: new V3(0, 0.2, 0) }; this.syncJ();
   }
-  /* sails: how far they are let down follows the helm (furled, half, full); the wind over the deck fills them, swings the boom to leeward
-     and streams the pennant. Each sail's belly is a weight on a spring, so it fills with a lag, overshoots a little and shivers when the wind drops off it. */
-  /* Sails as cloth with weight. The wind comes in gusts, so a sail fills, strains and eases; it overshoots and settles when it takes the wind, shivers along
-     its edge when the wind is too fine, and flogs when it is let fly or the boat is head to wind. Ripples run across it faster the harder it blows. */
+  // The masthead pennant and all panels see one apparent wind in deck space.
   poseSails(P, B) {
-    const t = G.time, dt = clamp(t - (P.sailT === undefined ? t - 0.016 : P.sailT), 0.001, 0.05), _st = (P.sailT = t), W = Weather.wind, sn = Math.sin(this.rYaw), co = Math.cos(this.rYaw);
-    const S = P.sailS || (P.sailS = { f: 0.1, p: 0, pv: 0, q: 0, qv: 0, side: 1, sw: 0, t: 0, g: 1, flog: 0 }), want = 0.1 + 0.9 * clamp((this.sailLv || 0) / 2, 0, 1); S.f += clamp(want - S.f, -dt * 0.9, dt * 0.9);
-    const gust = 0.78 + 0.22 * Math.sin(t * 0.37 + this.seed) + 0.16 * Math.sin(t * 1.13 + this.seed * 2.1) + 0.08 * Math.sin(t * 2.9 + this.seed * 0.7); S.g += (gust - S.g) * Math.min(1, dt * 2.5);
-    const wx = W.x * W.k * 7 * S.g - this.vel.x, wz = W.z * W.k * 7 * S.g - this.vel.z, ax = wx * co - wz * sn, az = wx * sn + wz * co, am = Math.hypot(ax, az);   // the wind as the boat feels it, in its own frame
-    if (Math.abs(ax) > 0.8) { const sd = Math.sign(ax); if (sd !== S.side) { S.side = sd; S.flog = 1; } } const set = Math.max(0, (S.f - 0.1) / 0.9);   // going about: the sail flogs across
-    const fine = clamp(1 - (Math.abs(ax) / (am + 0.01)) * 2.2 - Math.max(0, az) / (am + 0.01), 0, 1);   // head to wind: nothing to fill it
-    const tp = S.side * Math.min(1.25, am / 6) * (0.35 + 0.65 * Math.min(1, Math.abs(ax) / (am + 0.01) + 0.25)) * set * (1 - fine * 0.8), tq = clamp(az / 5, -0.4, 1.25) * set;   // fore-and-aft sails fill sideways, square sails from astern
-    S.pv += ((tp - S.p) * 26 - S.pv * 3.4) * dt; S.p += S.pv * dt; S.qv += ((tq - S.q) * 20 - S.qv * 3.0) * dt; S.q += S.qv * dt;   // lightly damped: it snaps full, bellies past and comes back
-    S.flog = Math.max(0, S.flog - dt * 0.9); if (Math.abs(want - S.f) > 0.02) S.flog = Math.max(S.flog, 0.6);
-    S.fl = set * clamp(Math.max(1.1 - Math.abs(S.p) * 1.4 - Math.max(0, S.q), fine * 1.6, S.flog * 2.2), 0.14, 2.4) * Math.min(1.3, am / 4);
-    S.t += dt * (0.55 + Math.min(2.2, am / 4.5)); S.sw += (clamp(-S.p * 0.55, -0.5, 0.5) - S.sw) * Math.min(1, dt * 3);
-    if (P.sail) P.sail.rotation.y = S.sw;
+    const t = G.time, dt = clamp(t - (P.sailT ?? t - .016), 0, .05);
+    P.sailT = t;
+    const S = P.sailS || (P.sailS = { f: .1, p: 0, pv: 0, q: 0, qv: 0, side: 1, sw: 0, t: 0, flog: 0 });
+    const W = Weather.wind, yaw = B.deck ? this.yaw : this.rYaw, sn = Math.sin(yaw), co = Math.cos(yaw);
+    const wx = W.x * W.k * 16 - this.vel.x, wz = W.z * W.k * 16 - this.vel.z;
+    S.ax = wx * co - wz * sn; S.az = wx * sn + wz * co;
+    const speed = Math.hypot(S.ax, S.az);
+    S.t += dt * (.55 + Math.min(2.2, speed / 10));
+    if (P.rigs) {
+      // Each mast pays out only its own canvas. Ignore the anchor digits,
+      // and keep a moving reef in flight when a different mast changes.
+      const code = (this.sailCode | 0) % 27;
+      if (P.reefCode !== code) {
+        const levels = SH.sailLevels(code, P.rigs.length);
+        for (const [i, R] of P.rigs.entries()) {
+          const target = .1 + .45 * levels[i];
+          if (R.target === target) continue;
+          R.from = R.f; R.target = target; R.progress = 0;
+        }
+        P.reefCode = code;
+      }
+      const trim = SH.sailTrim(yaw, W);
+      for (const R of P.rigs) {
+        if (R.progress < 1) {
+          const u = R.progress = Math.min(1, R.progress + dt / (.25 + Math.abs(R.target - R.from) * 1.1));
+          R.f = u === 1 ? R.target : R.from + (R.target - R.from) * u * u * (3 - 2 * u);
+        }
+        // Swing the whole yard, including its braces. Pressure acts along
+        // the normal of the turned cloth, even on a beam reach.
+        const Y = R.pivot.rotation;
+        const step = clamp((trim - Y.y) * (1 - Math.exp(-3 * dt)), -dt * 1.1, dt * 1.1);
+        Y.y += step;
+        const c = Math.cos(Y.y), s = Math.sin(Y.y), set = (R.f - .1) / .9;
+        R.ax = S.ax * c - S.az * s; R.az = S.ax * s + S.az * c;
+        const force = clamp(R.az / 12, -.36, 1.25) * set;
+        R.qv += ((force - R.q) * 24 - R.qv * 4.4) * dt;
+        R.q += R.qv * dt;
+        if (!set) R.q = R.qv = 0;
+        R.fl = set * Math.min(1.3, speed / 9) * Math.max(.14, 1.3 - 1.2 * R.q, R.progress < 1 ? 1.65 : 0);
+        R.t = S.t;
+      }
+    } else {
+      // Keep the fore-and-aft rig's original cloth tuning and boom travel.
+      const ax = S.ax * 7 / 16, az = S.az * 7 / 16, am = speed * 7 / 16;
+      const want = .1 + .9 * clamp((this.sailLv || 0) / 2, 0, 1);
+      S.f += clamp(want - S.f, -dt * .9, dt * .9);
+      if (Math.abs(ax) > .8 && Math.sign(ax) !== S.side) { S.side = Math.sign(ax); S.flog = 1; }
+      const set = Math.max(0, (S.f - .1) / .9);
+      const fine = clamp(1 - (Math.abs(ax) / (am + .01)) * 2.2 - Math.max(0, az) / (am + .01), 0, 1);
+      const tp = S.side * Math.min(1.25, am / 6) * (.35 + .65 * Math.min(1, Math.abs(ax) / (am + .01) + .25)) * set * (1 - fine * .8);
+      const tq = clamp(az / 5, -.4, 1.25) * set;
+      S.pv += ((tp - S.p) * 26 - S.pv * 3.4) * dt; S.p += S.pv * dt;
+      S.qv += ((tq - S.q) * 20 - S.qv * 3) * dt; S.q += S.qv * dt;
+      S.flog = Math.max(0, S.flog - dt * .9);
+      if (Math.abs(want - S.f) > .02) S.flog = Math.max(S.flog, .6);
+      S.fl = set * clamp(Math.max(1.1 - Math.abs(S.p) * 1.4 - Math.max(0, S.q), fine * 1.6, S.flog * 2.2), .14, 2.4) * Math.min(1.3, am / 4);
+      S.sw += (clamp(-S.p * .55, -.5, .5) - S.sw) * Math.min(1, dt * 3);
+      if (P.sail) P.sail.rotation.y = S.sw;
+    }
     if (P.liveSails) return; // Sailmaker deforms the live panels using these wind controls.
-    for (const c of P.cloth) { const a = c.geo.attributes.position, n = c.n, o = [0, 0, 0]; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { c.fn(i / n, j / n, S, o); a.setXYZ(j * (n + 1) + i, o[0], o[1], o[2]); } a.needsUpdate = true; c.geo.computeVertexNormals(); }
+    for (const c of P.cloth) {
+      const a = c.geo.attributes.position, n = c.n, o = [0, 0, 0];
+      for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
+        c.fn(i / n, j / n, c.rig || S, o);
+        a.setXYZ(j * (n + 1) + i, o[0], o[1], o[2]);
+      }
+      a.needsUpdate = true; c.geo.computeVertexNormals();
+    }
   }
   get fwd() { return _bQ.set(Math.sin(this.rYaw), 0, Math.cos(this.rYaw)); }
   netUpdate(dt) {
@@ -613,6 +664,7 @@ function galleonModel(g, M, sp, live = false) {
   }
   // masts through both decks, yards and square sails, a bowsprit with a jib
   const H = slim ? [13.5] : [18, 20.5, 15.5];
+  if (!slim) out.rigs = [];
   if (slim) {   // one mast: a mainsail on a boom that swings to leeward, and a jib to the bow
     const [mx, mz, mr] = G.masts[0], Hm = H[0], boomY = D0 + 2.35, bl = 5.0, sin = Math.sin, PI = Math.PI;
     upper.add(mk(cyl(mr * 0.6, mr, Hm - D0, 10), hullD, mx, (Hm + D0) / 2, mz)); upper.add(mk(cyl(mr + 0.1, mr + 0.14, 0.2, 10), wale, mx, D0 + 0.1, mz));
@@ -625,8 +677,34 @@ function galleonModel(g, M, sp, live = false) {
     { const bs = mk(cyl(0.08, 0.12, 3.2, 7), hullD, 0, D0 + 0.75, L + 0.7); bs.rotation.x = Math.PI / 2 - 0.2; upper.add(bs); }
   } else G.masts.forEach(([mx, mz, mr], i) => {
     upper.add(mk(cyl(mr * 0.7, mr, H[i] - D0, 10), hullD, mx, (H[i] + D0) / 2, mz)); upper.add(mk(cyl(mr + 0.12, mr + 0.16, 0.22, 10), wale, mx, D0 + 0.11, mz));   // stepped on the main deck: nothing stands in the way below
-    for (const [yy, w, hgt] of [[H[i] * 0.45 + 1.5, 9.4 - i * 0.9, 4.8], [H[i] * 0.78 + 1, 7 - i * 0.7, 3.6]]) { const yd = mk(cyl(0.1, 0.1, w + 0.6, 6), hullD, mx, yy, mz + 0.25); yd.rotation.z = Math.PI / 2; upper.add(yd); const ph = i * 1.7 + yy; panel(upper, sail, 6, (u, v, S, o) => { const e = v * S.f, bl = Math.sin(Math.PI * u) * Math.sin(Math.PI * Math.min(1, e + 0.02)) * (0.4 + 0.6 * S.f); o[0] = mx + (u - 0.5) * w * (1 - 0.05 * e); o[1] = yy - 0.1 - e * hgt; o[2] = mz + 0.32 + S.q * 0.85 * bl + S.fl * 0.07 * Math.sin(S.t * 8 + ph + u * 8 + v * 5) * v + (1 - S.f) * 0.06 * Math.sin(u * 14 + ph); }, out.cloth); }
-    if (i === 1) { upper.add(mk(cyl(0.9, 0.7, 0.5, 10), hullD, mx, H[i] * 0.78 + 1.7, mz)); }   // crow's nest
+    const pivot = new THREE.Group();
+    pivot.position.set(mx, 0, mz); upper.add(pivot);
+    const rig = { pivot, f: .1, target: .1, progress: 1, q: 0, qv: 0 };
+    out.rigs.push(rig);
+    for (const [yy, w, hgt] of [[H[i] * .45 + 1.5, 9.4 - i * .9, 4.8], [H[i] * .78 + 1, 7 - i * .7, 3.6]]) {
+      const yd = mk(cyl(.1, .1, w + .6, 6), hullD, 0, yy, mr + .01);
+      yd.rotation.z = Math.PI / 2; pivot.add(yd);
+      const ph = i * 1.7 + yy;
+      panel(pivot, sail, 6, (u, v, S, o) => {
+        const e = v * S.f, bl = Math.sin(Math.PI * u) * Math.sin(Math.PI * Math.min(1, e + .02)) * (.4 + .6 * S.f);
+        o[0] = (u - .5) * w * (1 - .05 * e);
+        o[1] = yy - .1 - e * hgt;
+        o[2] = mr + .065 + S.q * .85 * bl + S.fl * .07 * Math.sin(S.t * 8 + ph + u * 8 + v * 5) * v + (1 - S.f) * .06 * Math.sin(u * 14 + ph);
+      }, out.cloth);
+      out.cloth[out.cloth.length - 1].rig = rig;
+    }
+    if (i === 1 && !live) {   // Simplified rig for placement previews. Shipwright batches the live ladder into the deck.
+      const { x, z, y, r, step } = G.nest, rig = new THREE.Group();
+      rig.add(mk(cyl(r, .46, .5, 12), hullD, mx, y - .25, mz));
+      for (const d of [-1, 1]) B(rig, rope, x + d * .345, (D0 + y) / 2, z, .057, y - D0, .057);
+      for (let k = 1; k < Math.round((y - D0) / step); k++) B(rig, deckM, x, D0 + step * k - .032, z, .764, .064, .098);
+      for (let k = 0; k < 12; k++) {
+        const a = (k + .5) * Math.PI / 6, next = (k + 1) * Math.PI / 6;
+        B(rig, hullD, mx + r * Math.sin(a), y + .37, mz - r * Math.cos(a), .079, .83, .079);
+        if (k < 11) B(rig, trim, mx + r * .966 * Math.sin(next), y + .77, mz - r * .966 * Math.cos(next), r * .53, .085, .11, -next);
+      }
+      upper.add(rig);
+    }
     if (!live) for (const sd of [-1, 1]) { const st = B(upper, rope, sd * HH(mz) * 0.85, (D0 + H[i] * 0.75) / 2, mz - 0.4, 0.03, H[i] * 0.75 - D0, 0.03); st.rotation.z = sd * Math.atan2(HH(mz) * 0.85, H[i] * 0.75 - D0); }   // shrouds
   });
   if (!slim) { const bs = mk(cyl(0.14, 0.2, 8, 7), hullD, 0, D0 + 1.6, L + 2.2); bs.rotation.x = Math.PI / 2 - 0.35; upper.add(bs); const fs = mk(cyl(0.02, 0.02, 1, 4), rope, 0, 0, 0), a0 = new V3(0, D0 + 2.95, L + 5.9), a1 = new V3(G.masts[0][0], H[0] * 0.8, G.masts[0][1]); fs.position.copy(a0).add(a1).multiplyScalar(0.5); fs.scale.y = a0.distanceTo(a1); fs.quaternion.setFromUnitVectors(new V3(0, 1, 0), a1.clone().sub(a0).normalize()); upper.add(fs); }   // a forestay from the bowsprit to the foremast (the loose sail that hung here is gone)

@@ -21,6 +21,15 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 .serif{font-family:Georgia,'Palatino Linotype',serif}
 #hud{position:fixed;inset:0;pointer-events:none}
 #hpwrap{position:absolute;left:18px;top:16px;width:260px}
+#vitals{display:flex;align-items:flex-start;gap:8px}
+#vitalBars{flex:1;min-width:0}
+#injuryDoll{flex:none;width:54px;height:84px;overflow:visible;pointer-events:none;
+  filter:drop-shadow(0 1px 2px #100b07) drop-shadow(0 0 1px #100b07)}
+#injuryDoll .part{stroke:#241911;stroke-width:1.15;stroke-linejoin:round;fill:currentColor;transition:color .18s}
+#injuryDoll .critical{animation:woundPulse .95s ease-in-out infinite}
+#injuryDoll .lost{fill:#060506;stroke:#b5a689;stroke-width:1}
+@keyframes woundPulse{0%,100%{fill:#9a0715}50%{fill:#ff3b30}}
+@media(prefers-reduced-motion:reduce){#injuryDoll .critical{animation:none;fill:#fa3025}#injuryDoll .part{transition:none}}
 #hpwrap .lbl{font:600 10px/1 system-ui;letter-spacing:.18em;color:var(--dim);margin-bottom:5px}
 #hpbar,#stabar,#manabar{position:relative}.bnum{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;font:700 9px/1 system-ui;letter-spacing:.04em;color:#fff;text-shadow:0 0 2px #000,0 1px 2px #000;pointer-events:none}
 #hpbar{height:13px;background:rgba(0,0,0,.55);border:1px solid var(--line);border-radius:2px;overflow:hidden}
@@ -189,7 +198,7 @@ html.joining #joinStatus{display:flex;flex-direction:column;align-items:center;c
 #tInv{display:flex;flex-wrap:wrap;gap:4px;padding:4px 12px}#tInv .tslot{position:relative;width:40px;height:40px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.3);cursor:pointer}#tInv .tslot img{width:36px;height:36px;margin:2px}#tInv .tslot b{position:absolute;right:2px;bottom:0;font:600 10px system-ui;color:#fff}#tInv .tslot.on{border-color:var(--gold2);background:rgba(217,178,95,.25)}
 #tradePanel .tbtn{padding:10px 12px;text-align:right;border-top:1px solid rgba(255,255,255,.06)}
 #grave{position:fixed;left:50%;top:14px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:rgba(10,8,12,.62);border:1px solid #6a7a8a;border-radius:3px;padding:4px 11px 4px 8px;font-size:12px;color:#cfe0f0;text-shadow:0 1px 2px #000;pointer-events:none;z-index:5}#grave .ga{display:inline-block;color:#9fd0ff;font-size:13px;transition:transform .1s}
-#bossBar{position:fixed;left:50%;top:58px;transform:translateX(-50%);width:min(520px,60vw);text-align:center;pointer-events:none}#bossBar .nm{font:15px Georgia,serif;letter-spacing:.14em;color:#ffb8a0;text-shadow:0 2px 6px #000;margin-bottom:4px;text-transform:uppercase}#bossBar .bar{height:10px;background:rgba(0,0,0,.6);border:1px solid rgba(255,140,110,.5)}#bossBar .bar i{display:block;height:100%;background:linear-gradient(#d0402a,#8a2014);transition:width .2s}
+#bossBar{position:fixed;left:50%;top:58px;transform:translateX(-50%);width:min(520px,60vw,calc(100vw - 600px));text-align:center;pointer-events:none}#bossBar .nm{font:15px Georgia,serif;letter-spacing:.14em;color:#ffb8a0;text-shadow:0 2px 6px #000;margin-bottom:4px;text-transform:uppercase}#bossBar .bar{height:10px;background:rgba(0,0,0,.6);border:1px solid rgba(255,140,110,.5)}#bossBar .bar i{display:block;height:100%;background:linear-gradient(#d0402a,#8a2014);transition:width .2s}
 #townPanel{position:fixed;left:50%;top:18%;transform:translateX(-50%);width:400px;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.6);pointer-events:auto;z-index:7;padding:9px 14px 12px}#townPanel h3{margin:0 0 6px;font-size:12px;letter-spacing:.08em;display:flex;justify-content:space-between;color:var(--gold2)}#townPanel .tl{font-size:12px;margin:4px 0;line-height:1.45}#townPanel .dim{color:var(--dim)}#townPanel button{margin:6px 6px 2px 0}
 #capBar{position:fixed;left:50%;top:92px;transform:translateX(-50%);width:440px;pointer-events:none;z-index:5;text-align:center}#capBar .ct{font-size:12px;color:#f3d998;text-shadow:0 1px 3px #000;margin-bottom:3px}#capBar .cb{height:8px;background:rgba(0,0,0,.55);border:1px solid #8a6a3a;border-radius:2px;overflow:hidden}#capBar .cf{height:100%;background:linear-gradient(90deg,#c8902a,#f3d998);transition:width .4s}#capBar.stall .cf{background:#6a6a6a}
 #twistTag{position:fixed;right:16px;top:56px;font:600 12px system-ui;color:#ff9a6a;background:rgba(10,8,12,.6);border:1px solid #6a3a2a;border-radius:3px;padding:3px 9px;pointer-events:none;z-index:5}
@@ -296,7 +305,20 @@ html.joining #joinStatus{display:flex;flex-direction:column;align-items:center;c
 <div id="flash"></div>
 <div id="hud">
   <div id="topleft">
-    <div id="hpwrap" style="position:static;width:auto"><div class="lbl">HEALTH</div><div id="hpbar"><div id="hpfill"></div><span class="bnum" id="hpnum"></span></div><div id="stawrap"><div id="stabar"><div id="stafill"></div><span class="bnum" id="stanum"></span></div></div><div id="manawrap"><div id="manabar"><div id="manafill"></div><span class="bnum" id="mananum"></span></div></div><div id="foodwrap" title="Hunger: eat to stay strong"><div id="foodbar"><div id="foodfill"></div></div><span>FED</span></div><div id="breathwrap" class="hidden"><div id="breathbar"><div id="breathfill"></div></div><span>AIR</span></div><div id="status"></div><div id="buffBox" class="hidden"><img alt=""><div class="bfw"><div class="bf"></div></div><span class="bt"></span></div><div id="duelBox" class="hidden"></div><div id="partyBox" class="hidden"></div></div>
+    <div id="hpwrap" style="position:static;width:auto">
+      <div id="vitals">
+        <svg id="injuryDoll" viewBox="0 0 60 94" role="img" aria-label="Body condition">
+          <defs>
+            <g id="cutMark" stroke-linejoin="round">
+              <path d="M-7 3L-2-2 0-1 7-6 2 1 0 0Z M2 2Q-2 7 2 8Q6 7 2 2Z" stroke="#230906" stroke-width="3"/>
+              <path d="M-7 3L-2-2 0-1 7-6 2 1 0 0Z M2 2Q-2 7 2 8Q6 7 2 2Z" fill="#fb201a" stroke="#fff2d6" stroke-width="1.1"/>
+            </g>
+          </defs>
+          <g id="injuryParts"></g><g id="injuryCuts"></g>
+        </svg>
+        <div id="vitalBars"><div class="lbl">HEALTH</div><div id="hpbar"><div id="hpfill"></div><span class="bnum" id="hpnum"></span></div><div id="stawrap"><div id="stabar"><div id="stafill"></div><span class="bnum" id="stanum"></span></div></div><div id="manawrap"><div id="manabar"><div id="manafill"></div><span class="bnum" id="mananum"></span></div></div><div id="foodwrap" title="Hunger: eat to stay strong"><div id="foodbar"><div id="foodfill"></div></div><span>FED</span></div><div id="breathwrap" class="hidden"><div id="breathbar"><div id="breathfill"></div></div><span>AIR</span></div></div>
+      </div>
+      <div id="status"></div><div id="buffBox" class="hidden"><img alt=""><div class="bfw"><div class="bf"></div></div><span class="bt"></span></div><div id="duelBox" class="hidden"></div><div id="partyBox" class="hidden"></div></div>
     <div id="flagbox"></div>
     <div id="carry"></div>
   </div>

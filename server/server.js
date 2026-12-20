@@ -314,7 +314,7 @@ function start(opts = {}) {
     constructor(o) {
       this.id = newId(); this.kind = o.kind; this.name = o.name; this.team = o.team || 'player';
       this.x = o.x; this.z = o.z; this.vx = 0; this.vz = 0; this.dx = 0; this.dz = 0; this.yaw = o.yaw || 0; this.faceYaw = this.yaw;
-      this.maxHp = o.hp || 100; this.hp = this.maxHp; this.state = 'active'; this.stateT = 0; this.missing = new Set(); this.bleed = 0; this.burnT = 0;
+      this.maxHp = o.hp || 100; this.hp = this.maxHp; this.state = 'active'; this.stateT = 0; this.missing = new Set(); this.limbHp = null; this.cuts = null; this.bleed = 0; this.burnT = 0;
       this.eqx = {}; this.inv = new Array(INV_SIZE).fill(null); this.equip = { head: null, chest: null, legs: null, feet: null, hands: null, back: null, main: null, off: null, chest2: null, legs2: null, ring2: null, neck: null, quiver: null };
       Object.assign(this.equip, o.equip || {});
       this.carry = null; this.app = o.app || { skin: pick(SKINS), hair: pick(HAIRS), hairStyle: Math.floor(Math.random() * 3), beard: Math.random() < 0.3 };
@@ -425,7 +425,11 @@ function start(opts = {}) {
   function pullArrow(c) {
     if (!c.alive || !c.arrows || !c.arrows.length) return c.msg('There is nothing stuck in you.', 'info', 'pull');
     if ((c.pullAt || 0) > W.clock) return; if (c.state !== 'active' && c.state !== 'down') return;
-    c.pullAt = W.clock + 0.6; const a = c.arrows.pop(); c.hp = Math.max(1, c.hp - 3); c.bleed = Math.max(c.bleed || 0, 0.4);
+    c.pullAt = W.clock + 0.6; const a = c.arrows.pop();
+    const part = SEG_PIECE[bodySegment(c, a.seg || 'torso')] || 'torso';
+    S.damageLimb(c, part, Math.min(3, c.hp - 1));
+    c.hp = Math.max(1, c.hp - 3); c.bleed = Math.max(c.bleed || 0, 0.4);
+    markCut(c, part);
     const A = a.ammo && S.AMMO[a.ammo]; let back = false; if (A && A.keep > 0 && Math.random() < Math.max(0.5, A.keep)) back = invAdd(c, a.ammo, 1) === 0;
     ev({ k: 'pull', t: c.id, pid: a.pid }); c.youDirty = true;
     c.msg(`You pull out ${a.ammo && /bolt/.test(a.ammo) ? 'a bolt' : 'an arrow'}${back ? ' and keep it' : A ? '. It snapped' : ''}.${c.arrows.length ? ` ${c.arrows.length} still in you.` : ''}`, back ? 'good' : 'info', 'pull');
@@ -456,14 +460,14 @@ function start(opts = {}) {
   function startBandage(c) {
     if (c.state !== 'active' || c.band || c.roll || c.climb) return;
     if (invCount(c, 'bandage') < 1) return c.msg('You have no bandages.', 'info', 'band');
-    if (c.hp >= c.maxHp && !c.bleed) return c.msg('You are not hurt.', 'info', 'band');
+    if (c.hp >= c.maxHp && !c.bleed && !(c.limbHp && Object.keys(c.limbHp).length)) return c.msg('You are not hurt.', 'info', 'band');
     if (c.c.st !== 'idle' && c.c.st !== 'block') return;
     c.c.st = 'idle'; c.drawing = false; c.band = { t: 0 }; ev({ k: 'bandage', id: c.id });
   }
   function healSpell(c) {
     let best = null, bd = 1.8;
     for (const t of W.chars.values()) { if (t === c || !t.alive) continue; if (Math.hypot(t.x - c.x, t.z - c.z) > 12) continue; const d = Math.hypot(t.x - c.aimX, t.z - c.aimZ); if (d < bd) { bd = d; best = t; } }
-    const t = best || c; t.hp = Math.min(t.maxHp, t.hp + 30 * (1 + ((c.mods && c.mods.magic) || 0)) * healMul(t)); t.bleed = 0; t.youDirty = true;
+    const t = best || c; healBody(t, 30 * (1 + ((c.mods && c.mods.magic) || 0)) * healMul(t)); stopBleeding(t); t.youDirty = true;
     ev({ k: 'heal', id: t.id, from: c.id }); if (t !== c) t.msg(`${c.name} healed you.`, 'good', 'healed');
   }
   function moveBoat(c, dt) {
@@ -583,8 +587,8 @@ function start(opts = {}) {
         return;
       }
       const eff = hurt(t, a, { src: 'melee', dmg: w.dmg * cc.power * (a.dmgMul || 1) * (a.swim && !fxFlag(a, 'tide') ? S.SWIM.dmg : 1) * (a.hunger ? 1 + a.hunger.dmg : 1), kind: w.kind, dism: w.dism * cc.power, knock: w.knock * cc.power, dx: fx, dz: fz, attackDir: cc.dir });
-      if (a.night === 'wraith' && eff > 0 && a.alive) a.hp = Math.min(a.maxHp, a.hp + eff * 0.5);
-      if (a.mods && a.mods.leech && eff > 0 && a.alive) { a.hp = Math.min(a.maxHp, a.hp + eff * a.mods.leech * healMul(a)); a.youDirty = true; }
+      if (a.night === 'wraith' && eff > 0 && a.alive) healBody(a, eff * 0.5);
+      if (a.mods && a.mods.leech && eff > 0 && a.alive) { healBody(a, eff * a.mods.leech * healMul(a)); a.youDirty = true; }
       if (++hits >= maxHits) break;
     }
     if (!hits) worldHit(a);
@@ -612,6 +616,44 @@ function start(opts = {}) {
     if (a.kind === 'player' && t.kind === 'player' && duelOn(a.name, t.name)) { duelTouch(a.name, t.name); return false; } if (t.sp) return !!(t.owner && a.kind === 'player' && a.name !== t.owner); if (t.team === 'bandit' || t.team === 'undead' || t.flagT > 0) return false; if (a.team === 'law' || a.team === 'bandit' || a.team === 'undead') return false; return true; }
   function flag(c, why) { if (c.team === 'law' || c.team === 'bandit' || c.team === 'undead') return; const was = c.flagT > 0; c.flagT = 180 * (1 - Math.min(0.6, (c.mods && c.mods.flag) || 0)); c.youDirty = true; if (!was) { c.msg(`You are flagged as a criminal (${why}). Guards will attack you.`, 'bad'); ev({ k: 'flag', id: c.id, on: 1 }); } }
   const ownKind = (a, t) => !!a && a !== t && !a.client && !t.client && !a.companion && !t.companion && (a.team === 'undead' || a.team === 'bandit') && a.team === t.team;
+  // A cut marks the wound responsible for an active bleed. Subsequent
+  // hits, including damage from the bleed itself, must not move the mark.
+  function markCut(c, part) {
+    (c.cuts || (c.cuts = new Set())).add(part);
+    c.youDirty = true;
+  }
+  function stopBleeding(c) {
+    c.bleed = 0; c.cuts = null; c.youDirty = true;
+  }
+  function healBody(c, amount) {
+    c.hp = Math.min(c.maxHp, c.hp + amount);
+    if (!c.limbHp || !(amount > 0)) return;
+    // Apply the same points of healing to attached parts. Only regrowth
+    // restores a severed part. Equipment changes do not count as healing.
+    for (const part in c.limbHp) {
+      if (c.missing.has(part)) continue;
+      const hp = c.limbHp[part] + 100 * amount / (c.maxHp * S.LIMB_CAPACITY[part]);
+      if (hp >= 100 || c.hp >= c.maxHp) {
+        delete c.limbHp[part];
+        c.youDirty = true;
+      } else {
+        if (Math.ceil(hp) !== Math.ceil(c.limbHp[part])) c.youDirty = true;
+        c.limbHp[part] = hp;
+      }
+    }
+  }
+  function woundState(c) {
+    const limbHp = {};
+    // Round up so 20.1% never flashes as critical. Missing is authoritative
+    // even when the parent and child were lost in a single strike.
+    for (const part in c.limbHp) limbHp[part] = Math.ceil(c.limbHp[part]);
+    for (const part of c.missing) limbHp[part] = 0;
+    return { limbHp, cuts: c.bleed > 0 && c.cuts ? [...c.cuts] : [] };
+  }
+  function bodySegment(c, seg) {
+    if (c.race === 'centaur' && /^(thigh|shin|foot)/.test(seg)) return 'torso';
+    return seg.replace(/^foot/, 'shin');
+  }
   function hurt(t, a, o) {
     if (t.laneShop || (a && a !== t && a.side && a.side === t.side)) return 0;
     if (a && a !== t && a.team === 'warden' && t.team === 'warden') return 0;
@@ -640,7 +682,7 @@ function start(opts = {}) {
     if (t.sleep) wake(t);
     if (t.sp) return hurtAnimal(t, a, o);
     if (t.alive && t.frozenT > 0) { o = Object.assign({}, o, { dmg: o.dmg * 1.5 }); thaw(t); }
-    let seg = o.seg || pickSeg(o.attackDir); if (t.race === 'centaur' && /^(thigh|shin|foot)/.test(seg)) seg = 'torso'; const base = seg.replace(/[LR]$/, '');
+    const seg = bodySegment(t, o.seg || pickSeg(o.attackDir)), base = seg.replace(/[LR]$/, '');
     const armor = t.armor()[SEG_REGION[base]] || 0;
     let kind = o.kind, dism = o.dism, dmg = o.dmg;
     if (o.attackDir === 'down' && kind === 'cut') { kind = 'pierce'; dism *= 0.15; }
@@ -652,14 +694,12 @@ function start(opts = {}) {
     W.fear.push({ x: t.x, z: t.z, r: 16, t: W.clock });
     if (t.alive && a && innocent(t, a)) flag(a, 'attacked an innocent');
     if (t.alive) { t.hp -= eff; t.youDirty = true; t.lastHit = a; t.lastHitT = W.clock; if (t.hp < 1 && t.mods && t.mods.undying) t.hp = 1; }
+    S.damageLimb(t, SEG_PIECE[seg] || 'torso', eff);
     const piece = SEG_PIECE[seg];
-    if (piece && !t.missing.has(piece) && !(PIECE_PARENT[piece] && t.missing.has(PIECE_PARENT[piece]))) {
-      const minEff = base === 'head' ? 18 : 10;
-      if ((kind === 'cut' || kind === 'pierce' || (kind === 'blunt' && dism > 0.1)) && eff > minEff) {
-        let ch = dism * eff / 32 * (metal ? 0.45 : 1); if (t.alive && t.hp <= 0) ch *= 1.9; if (!t.alive) ch *= 1.6; if (base === 'head') ch *= 0.6;
-        const headSafe = base === 'head' && t.kind === 'player' && t.alive && t.hp > 0 && t.hp + eff > t.maxHp * 0.2;   // no beheading a player who was above a fifth of their health: the blow has to finish them the ordinary way
-        if (Math.random() < ch && !headSafe && !(t.mods && t.mods.undying) && !(isBoss(t) && t.hp > 0)) sever(t, piece, o.dx, o.dz, a);   // a boss can't lose a limb or its head until it is dead
-      }
+    if (piece && !t.mods?.undying && !(isBoss(t) && t.hp > 0) &&
+        !(t.alive && (t.hp <= 0 || piece === 'head') && fxFlag(t, 'undeath')) &&
+        S.severHit(t, piece, kind, dism, eff, metal)) {
+      sever(t, piece, o.dx, o.dz, a);
     }
     if (!t.alive) return eff;
     if (t.hp <= 0) { die(t, a, o.dx, o.dz, 3 + o.knock * 0.5); return eff; }
@@ -690,12 +730,19 @@ function start(opts = {}) {
   }
   const isBoss = t => !!(t.dunBoss || (t.sp && SPECIES[t.sp] && SPECIES[t.sp].boss) || (t.poi && t.ai instanceof BossAI));
   function sever(t, piece, dx, dz, a) {
-    if (t.missing.has(piece)) return; t.missing.add(piece); for (const s of PIECE_SUB[piece] || []) t.missing.add(s);
+    if (t.missing.has(piece)) return;
+    for (const part of [piece, ...(PIECE_SUB[piece] || [])]) {
+      t.missing.add(part);
+      if (t.limbHp) delete t.limbHp[part];
+      t.cuts?.delete(part);
+    }
+    if (t.arrows?.length) t.arrows = t.arrows.filter(a => !t.missing.has(SEG_PIECE[a.seg]));
     ev({ k: 'sever', t: t.id, p: piece, dx: r2(dx), dz: r2(dz) }); t.youDirty = true;
     if (piece === 'armR' || piece === 'foreR') dropSlot(t, 'main', true);
     if (piece === 'armL' || piece === 'foreL') dropSlot(t, 'off', true);
     if (!t.alive) return;
     if (piece === 'head') { die(t, a, dx, dz, 2); return; }
+    markCut(t, piece);
     if (piece.startsWith('leg') || piece.startsWith('shin')) { if (t.state !== 'dead') { t.state = 'down'; t.stateT = 0; t.c.st = 'idle'; dropCarry(t); ev({ k: 'down', t: t.id, dx: r2(dx), dz: r2(dz), f: 3, perm: 1 }); } t.bleed = Math.max(t.bleed, t.hp / rand(3.5, 6)); }
     else { t.bleed += 2.5; if (t.ai && t.ai.onMaimed) t.ai.onMaimed(); }
     if (t.kind === 'player') t.msg(`You lost your ${piece.replace(/L$/, ' (left)').replace(/R$/, ' (right)')}!`, 'bad');
@@ -708,8 +755,8 @@ function start(opts = {}) {
   function die(t, killer, dx, dz, f) {
     if (t.sp && t.pet && t.alive) petDrop(t);
     if (t.sp && t.wild && killer && killer.kind === 'player') huntLog.push({ x: t.x, z: t.z, t: W.clock });
-    if (t.alive && fxFlag(t, 'undeath')) { t.fx = t.fx.filter(q => q.flag !== 'undeath'); recalc(t); t.hp = Math.max(1, t.maxHp / 3); t.bleed = 0; if (t.state === 'down' && !['legL', 'legR', 'shinL', 'shinR'].some(q => t.missing.has(q))) t.state = 'active'; t.youDirty = true; ev({ k: 'heal', id: t.id }); ev({ k: 'drink', id: t.id, col: 0x7a2a9a, big: 1 }); t.msg('Death refuses you! The Draught of Undeath is spent.', 'good'); return; }
-    if (!t.alive) return; t.state = 'dead'; t.hp = 0; t.c.st = 'idle'; t.deadT = 0; t.bleed = 0; t.youDirty = true;
+    if (t.alive && fxFlag(t, 'undeath')) { t.fx = t.fx.filter(q => q.flag !== 'undeath'); recalc(t); t.hp = Math.max(1, t.maxHp / 3); stopBleeding(t); if (t.state === 'down' && !['legL', 'legR', 'shinL', 'shinR'].some(q => t.missing.has(q))) t.state = 'active'; t.youDirty = true; ev({ k: 'heal', id: t.id }); ev({ k: 'drink', id: t.id, col: 0x7a2a9a, big: 1 }); t.msg('Death refuses you! The Draught of Undeath is spent.', 'good'); return; }
+    if (!t.alive) return; t.state = 'dead'; t.hp = 0; t.c.st = 'idle'; t.deadT = 0; stopBleeding(t); t.youDirty = true;
     // the body flies about as far as the client's ragdoll does, so the corpse, its loot and its name tag end up where you see it land
     { const L = Math.hypot(dx || 0, dz || 0); if (L > 0.01 && !t.sp && !t.mount && (t.x > S.DUN.x || NAV.blocked)) { const ux = dx / L, uz = dz / L, D = Math.min(4.5, 0.45 * (f || 2) * Math.min(1, L)); let k = 0; for (let q = 0.25; q <= D + 1e-6; q += 0.25) { const nx = t.x + ux * q, nz = t.z + uz * q; if (blockedAt(nx, nz) || (nx <= S.DUN.x && S.waterDepth(nx, nz) > 0.6)) break; k = q; } if (k > 0) { t.x += ux * k; t.z += uz * k; t.y = t.gy = S.supportAt(t.x, t.z, t.y + 0.4, standCands(t.x, t.z)); t.vx = t.vz = 0; } } }
     if (t.mount) dismount(t, true); if (t.rider) { const r = W.chars.get(t.rider); if (r) dismount(r, true); } t.sleep = null;
@@ -1466,10 +1513,10 @@ function start(opts = {}) {
     const sp = Math.hypot(p.vx, p.vy, p.vz) || 1; const dx = p.vx / sp, dz = p.vz / sp;
     if (p.type === 'arrow' || p.type === 'bolt' || p.type === 'ball') {
       if (c.state === 'active' && c.hasShield() && p.type !== 'ball') { const dot = -(dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw)); if (dot > 0.3 && (c.c.st === 'block' || Math.random() < 0.45)) { ev({ k: 'phit', id: p.id, t: c.id, shield: 1 }); return; } }
-      const seg = segFromHeight(c, q); ev({ k: 'phit', id: p.id, t: c.id, seg, x: r2(q.x), y: r2(q.y), z: r2(q.z) });
+      const seg = bodySegment(c, segFromHeight(c, q)); ev({ k: 'phit', id: p.id, t: c.id, seg, x: r2(q.x), y: r2(q.y), z: r2(q.z) });
       if (p.fire && c.alive) c.burnT = Math.max(c.burnT || 0, 3.5); if (p.frost && c.alive) { c.slowUntil = W.clock + 3; c.slowK = 0.35; }
-      hurt(c, p.owner, { src: p.type === 'ball' ? 'gun' : 'ranged', dmg: p.dmg, kind: 'pierce', dism: p.type === 'ball' ? 0.6 : p.type === 'bolt' ? 0.35 : 0.2, knock: p.type === 'ball' ? 7 : p.type === 'bolt' ? 5 : 3, dx, dz, seg });
-      if (p.type !== 'ball' && c.kind === 'player' && c.alive) { (c.arrows = c.arrows || []).push({ pid: p.id, ammo: p.ammo || null, seg }); if (c.arrows.length > 12) c.arrows.shift(); c.youDirty = true; c.msg(`${p.type === 'bolt' ? 'A bolt' : 'An arrow'} is stuck in you. Press P to pull it out.`, 'bad', 'arrowin'); }
+      const damage = hurt(c, p.owner, { src: p.type === 'ball' ? 'gun' : 'ranged', dmg: p.dmg, kind: 'pierce', dism: p.type === 'ball' ? 0.6 : p.type === 'bolt' ? 0.35 : 0.2, knock: p.type === 'ball' ? 7 : p.type === 'bolt' ? 5 : 3, dx, dz, seg });
+      if (damage > 0 && p.type !== 'ball' && c.kind === 'player' && c.alive && !c.missing.has(SEG_PIECE[seg])) { (c.arrows = c.arrows || []).push({ pid: p.id, ammo: p.ammo || null, seg }); if (c.arrows.length > 12) c.arrows.shift(); c.youDirty = true; c.msg(`${p.type === 'bolt' ? 'A bolt' : 'An arrow'} is stuck in you. Press P to pull it out.`, 'bad', 'arrowin'); }
       else if (p.ammo && S.AMMO[p.ammo].keep && Math.random() < S.AMMO[p.ammo].keep * 0.6) spawnItem(p.ammo, c.x + rand(-0.4, 0.4), 0.3, c.z + rand(-0.4, 0.4), rand(-0.5, 0.5), 1, rand(-0.5, 0.5));
     } else if (p.type === 'fire') { ev({ k: 'phit', id: p.id, gone: 1 }); explosion(q.x, q.y, q.z, 1.8, 26, p.owner, true); }
     else if (p.type === 'cannon') {
@@ -1526,7 +1573,7 @@ function start(opts = {}) {
       const d = Math.hypot(c.x - x, (0.9 - y) * 0.5, c.z - z); if (d > R) continue; const fall = 1 - d / R;
       let dx = c.x - x, dz = c.z - z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
       if (c.alive) {
-        const om = (owner && owner.mods) || {}, e = dmg * fall * (1 - c.armor().torso * 0.3) * (c.frozenT > 0 ? 1.5 : 1) * (1 + (om.dmg || 0) + (om.magic || 0) + (om.fire || 0)) * (1 - ((c.mods && c.mods.res) || 0)); thaw(c); c.hp -= e; c.youDirty = true; if (owner) c.lastHit = owner; c.burnT = Math.max(c.burnT, 2 + fall * 3);
+        const om = (owner && owner.mods) || {}, e = dmg * fall * (1 - c.armor().torso * 0.3) * (c.frozenT > 0 ? 1.5 : 1) * (1 + (om.dmg || 0) + (om.magic || 0) + (om.fire || 0)) * (1 - ((c.mods && c.mods.res) || 0)); thaw(c); c.hp -= e; if (!c.sp) S.damageLimb(c, 'torso', e); c.youDirty = true; if (owner) c.lastHit = owner; c.burnT = Math.max(c.burnT, 2 + fall * 3);
         if (owner && innocent(c, owner)) flag(owner, 'attacked an innocent');
         ev({ k: 'hit', t: c.id, a: owner ? owner.id : 0, seg: 'torso', dx: r2(dx), dz: r2(dz), e: Math.round(e), m: 0 });
         if (fall > 0.55) ev({ k: 'char', t: c.id });
@@ -2593,7 +2640,11 @@ function start(opts = {}) {
     else { const p = [...c.missing].find(q => !(PIECE_PARENT[q] && c.missing.has(PIECE_PARENT[q]))) || [...c.missing][0]; c.missing.delete(p); back = [p]; }
     const legs = ['legL', 'legR', 'shinL', 'shinR'].some(q => c.missing.has(q));
     if (!legs && c.state === 'down' && c.alive) { c.state = 'active'; c.stateT = 0; ev({ k: 'up', t: c.id }); }
-    if (!c.missing.size) c.bleed = 0;
+    for (const part of back) {
+      if (c.limbHp) delete c.limbHp[part];
+      c.cuts?.delete(part);
+    }
+    if (!c.cuts?.size) stopBleeding(c);
     lookChanged(c); ev({ k: 'heal', id: c.id });
     const nm = q => q.replace(/^fore/, 'forearm').replace(/^shin/, 'shin').replace(/L$/, ' (left)').replace(/R$/, ' (right)');
     if (c.kind === 'player') c.msg(all ? 'Your lost limbs grow back!' : `Your ${nm(back[0])} grows back.`, 'good');
@@ -2601,11 +2652,11 @@ function start(opts = {}) {
   function eat(c, idx) {
     const s = c.inv[idx]; if (!s || !c.alive) return; const d = ITEMS[s.id]; if (!d || d.kind !== 'food') return;
     if (d.potion) { const Pn = S.POTIONS[s.id]; if (!Pn) return; s.n--; if (!s.n) c.inv[idx] = null; addFx(c, s.id, Pn.t, Pn.mods); const f = c.fx.find(q => q.id === s.id); f.flag = Pn.flag; f.show = Pn.name.replace(/^(Potion of (the )?|Draught of |Elixir of )/, ''); c.youDirty = true; ev({ k: 'eat', id: c.id }); ev({ k: 'drink', id: c.id, col: Pn.col }); return c.msg(`You drink the ${Pn.name}: ${Pn.desc || S.describeMods(Pn.mods)} (${Math.round(Pn.t / 60)} min).`, 'good'); }
-    if (d.regrow) { if (!c.missing.size) return c.msg('You have nothing to regrow.', 'info', 'eat'); s.n--; if (!s.n) c.inv[idx] = null; regrow(c, true); c.hp = Math.min(c.maxHp, c.hp + d.food * healMul(c)); c.youDirty = true; ev({ k: 'eat', id: c.id }); return; }
+    if (d.regrow) { if (!c.missing.size) return c.msg('You have nothing to regrow.', 'info', 'eat'); s.n--; if (!s.n) c.inv[idx] = null; regrow(c, true); healBody(c, d.food * healMul(c)); c.youDirty = true; ev({ k: 'eat', id: c.id }); return; }
     // a full stomach takes no more food, however hurt you are: food can't be spammed as healing (potions still work)
     if (c.fed != null ? c.fed > 92 : (c.hp >= c.maxHp && !d.buff)) return c.msg('You are full.', 'info', 'eat');
     if (d.buff) setBuff(c, s.id, d.buff);
-    c.hp = Math.min(c.maxHp, c.hp + d.food * healMul(c)); if (c.fed != null) { c.fed = Math.min(100, c.fed + d.food * S.HUNGER.perFood); hungerStage(c); } s.n--; if (!s.n) c.inv[idx] = null; c.youDirty = true; ev({ k: 'eat', id: c.id }); c.msg(`Ate ${d.name} (+${d.food} health${d.buff ? '; ' + S.describeBuff(d.buff) : ''})`, 'good');
+    healBody(c, d.food * healMul(c)); if (c.fed != null) { c.fed = Math.min(100, c.fed + d.food * S.HUNGER.perFood); hungerStage(c); } s.n--; if (!s.n) c.inv[idx] = null; c.youDirty = true; ev({ k: 'eat', id: c.id }); c.msg(`Ate ${d.name} (+${d.food} health${d.buff ? '; ' + S.describeBuff(d.buff) : ''})`, 'good');
   }
   /* hunger: you get hungrier over time, and each stage of hunger weakens you more */
   function hungerStage(c) { const H = S.HUNGER, st = H.stages.findIndex(s => c.fed >= s.at); const i = st < 0 ? H.stages.length - 1 : st; if (i !== c.hungerI) { const was = c.hungerI; c.hungerI = i; c.hunger = H.stages[i]; c.youDirty = true; if (was != null && i > was && H.stages[i].msg) c.msg(H.stages[i].msg, 'bad', 'hunger'); } }
@@ -2622,7 +2673,7 @@ function start(opts = {}) {
   function stepBuff(c, dt) {
     const b = c.buff; if (!b) return;
     if (W.clock >= b.until || !c.alive) { if (b.max) { c.maxHp -= b.max; c.hp = Math.min(c.hp, c.maxHp); } c.buff = null; c.youDirty = true; c.msg(`The ${ITEMS[b.id] ? ITEMS[b.id].name.toLowerCase() : 'meal'} has worn off.`, 'info'); return; }
-    if (b.hp && c.hp < c.maxHp && c.state === 'active') { c.hp = Math.min(c.maxHp, c.hp + b.hp * healMul(c) * dt); c.hudT = (c.hudT || 0) + dt; if (c.hudT > 1) { c.hudT = 0; c.youDirty = true; } }
+    if (b.hp && c.hp < c.maxHp && c.state === 'active') { healBody(c, b.hp * healMul(c) * dt); c.hudT = (c.hudT || 0) + dt; if (c.hudT > 1) { c.hudT = 0; c.youDirty = true; } }
   }
   function dropAction(c, all) {
     if (c.state === 'active' && c.carry?.type === 'berry_bush') return putBush(c, false);
@@ -3061,7 +3112,7 @@ function start(opts = {}) {
     update(dt) {
       const c = this.c; if (c.state !== 'active') return; c.panic = false; if (c.night) nightTricks(c, this, TICK);
       if (c.sleep && c.team === 'warden') { if (isNight() && !c.hwGone) return; wake(c); }
-      if (this.leash && this.post) { const hd = Math.hypot(c.x - this.post[0], c.z - this.post[1]); if (hd > this.leash) this.returning = true; if (this.returning) { if (hd < 3) { this.returning = false; c.hp = c.maxHp; } else { this.target = null; setBlock(c, false); pathSteer(c, this, this.post[0], this.post[1], 3.4); c.faceYaw = Math.atan2(c.dx, c.dz); return; } } }
+      if (this.leash && this.post) { const hd = Math.hypot(c.x - this.post[0], c.z - this.post[1]); if (hd > this.leash) this.returning = true; if (this.returning) { if (hd < 3) { this.returning = false; healBody(c, c.maxHp); } else { this.target = null; setBlock(c, false); pathSteer(c, this, this.post[0], this.post[1], 3.4); c.faceYaw = Math.atan2(c.dx, c.dz); return; } } }
       if (this.fleeing) { const t = this.target; let dx = rand(-1, 1), dz = rand(-1, 1); if (t) { dx = c.x - t.x; dz = c.z - t.z; } const d = Math.hypot(dx, dz) || 1; steer(c, dx / d, dz / d, 4.2); c.faceYaw = Math.atan2(c.dx, c.dz); c.panic = true; setBlock(c, false); return; }
       this.re -= dt;
       if (this.re <= 0 || !this.target || !this.target.alive || !W.chars.has(this.target.id) || (c.team === 'law' && !(this.target.flagT > 0 || this.target.team === 'bandit'))) {
@@ -3674,7 +3725,7 @@ function start(opts = {}) {
       this.scanT -= dt; if (this.scanT <= 0) { this.scanT = 0.5; const t = this.target; if (!t || !t.alive || !W.chars.has(t.id) || Math.hypot(t.x - this.home.x, t.z - this.home.z) > this.L + 4) this.target = this.pickTarget(); }
       const hd = Math.hypot(c.x - this.home.x, c.z - this.home.z), t = this.target;
       // leash: too far from home, or nobody to fight -> go home and recover
-      if (!t || hd > this.L) { this.cast = null; c.casting = 0; if (hd > this.L) this.target = null; if (hd > 2.5) { pathSteer(c, this, this.home.x, this.home.z, c.sp ? SP.run * 0.7 : 3.2); c.faceYaw = Math.atan2(c.dx, c.dz); } else { c.dx = c.dz = 0; c.hp = Math.min(c.maxHp, c.hp + c.maxHp * 0.05 * dt); } return; }
+      if (!t || hd > this.L) { this.cast = null; c.casting = 0; if (hd > this.L) this.target = null; if (hd > 2.5) { pathSteer(c, this, this.home.x, this.home.z, c.sp ? SP.run * 0.7 : 3.2); c.faceYaw = Math.atan2(c.dx, c.dz); } else { c.dx = c.dz = 0; healBody(c, c.maxHp * 0.05 * dt); } return; }
       const dx = t.x - c.x, dz = t.z - c.z, d = Math.hypot(dx, dz) || 0.01;
       // a move in progress
       if (this.cast) {
@@ -3683,7 +3734,7 @@ function start(opts = {}) {
           for (const o of W.chars.values()) { if (!o.alive || o === c || o.sp || o.team === 'bandit' || m.hit.has(o.id)) continue; if (Math.hypot(o.x - c.x, o.z - c.z) < c.rad + 0.7) { m.hit.add(o.id); if (o.roll && o.roll.t > ROLL.i0 && o.roll.t < ROLL.i1) { ev({ k: 'dodge', id: o.id }); continue; } hurt(o, c, { dmg: m.dmg, kind: 'blunt', dism: 0, knock: 10, dx: m.dx, dz: m.dz, seg: 'torso' }); if (o.alive) knockDown(o, m.dx, m.dz, 8); } }
           if (m.t <= 0) { this.cast = null; c.casting = 0; c.dx = c.dz = 0; } return; }
         c.dx = c.dz = 0; c.faceYaw = Math.atan2(dx, dz);
-        if (m.k === 'drain' && m.t <= 0.15 && !m.fired) { m.fired = true; let got = 0; ev({ k: 'abil', id: c.id, a: 'drain', x: r2(c.x), z: r2(c.z), r: m.r }); for (const o of W.chars.values()) { if (!o.alive || o === c || o.team === c.team || o.sp || Math.hypot(o.x - c.x, o.z - c.z) > m.r) continue; got += hurt(o, c, { src: 'magic', dmg: m.dmg, kind: 'blunt', dism: 0, knock: 0, dx: 0, dz: 0 }) || 0; } if (got) { c.hp = Math.min(c.maxHp, c.hp + got * 0.8); ev({ k: 'heal', id: c.id }); } }
+        if (m.k === 'drain' && m.t <= 0.15 && !m.fired) { m.fired = true; let got = 0; ev({ k: 'abil', id: c.id, a: 'drain', x: r2(c.x), z: r2(c.z), r: m.r }); for (const o of W.chars.values()) { if (!o.alive || o === c || o.team === c.team || o.sp || Math.hypot(o.x - c.x, o.z - c.z) > m.r) continue; got += hurt(o, c, { src: 'magic', dmg: m.dmg, kind: 'blunt', dism: 0, knock: 0, dx: 0, dz: 0 }) || 0; } if (got) { healBody(c, got * 0.8); ev({ k: 'heal', id: c.id }); } }
         if (m.t <= 0) { if (m.k === 'charge') { m.run = true; m.t = m.dur; m.hit = new Set(); } else { this.cast = null; c.casting = 0; } }
         return;
       }
@@ -3786,7 +3837,7 @@ function start(opts = {}) {
         if (!poi.nextAt) poi.nextAt = W.clock + 5;
         if (W.clock >= poi.nextAt) { poi.nextAt = 0; if (poi.wave < campWaves(poi)) spawnWave(poi); else spawnBossAt(poi); }
       }
-      for (const m of alive) if (m.ai && m.ai.post && !m.ai.target && Math.hypot(m.x - m.ai.post[0], m.z - m.ai.post[1]) < 3) m.hp = Math.min(m.maxHp, m.hp + 2);
+      for (const m of alive) if (m.ai && m.ai.post && !m.ai.target && Math.hypot(m.x - m.ai.post[0], m.z - m.ai.post[1]) < 3) healBody(m, 2);
     }
   }
 
@@ -4786,7 +4837,7 @@ function start(opts = {}) {
     const fid = F.id, T = W.forts[fid], cz = F.center; let changed = false;
     if (T.owner && W.clock >= (T.taxAt || 0)) { T.taxAt = W.clock + 300; if (T.coffer < 300 * T.level) { T.coffer = Math.min(300 * T.level, T.coffer + fortLv(fid).tax * (1 + 0.25 * (F.tier - 3))); T.coffer = Math.round(T.coffer); changed = true; } }
     if (!T.owner) for (const s of W.structs.values()) if (s.type === 'guard_post' && s.fort === fid && !s.built && W.clock - (s.ruinAt || 0) > 600) { s.built = true; s.have = Object.assign({}, BUILDS.guard_post.needs); s.hp = null; addPieceBoxes(s); navDirty(s.x, s.z, 3); ev({ k: 'struct', s: structOut(s) }); changed = true; }
-    if (fortLv(fid).heal) for (const c of W.chars.values()) if (c.kind === 'player' && c.alive && fortSide(fid, c.name) && Math.hypot(c.x - F.cx, c.z - F.cz) < F.half) c.hp = Math.min(c.maxHp, c.hp + fortLv(fid).heal * dt);
+    if (fortLv(fid).heal) for (const c of W.chars.values()) if (c.kind === 'player' && c.alive && fortSide(fid, c.name) && Math.hypot(c.x - F.cx, c.z - F.cz) < F.half) healBody(c, fortLv(fid).heal * dt);
     const inZone = [...W.chars.values()].filter(c => c.kind === 'player' && c.alive && c.state !== 'dead' && c.x <= S.DUN.x && Math.hypot(c.x - cz.x, c.z - cz.z) < cz.r);
     const att = inZone.filter(c => !fortSide(fid, c.name)), def = inZone.filter(c => fortSide(fid, c.name)), guards = guardsAlive(fid).length;
     const groups = new Map(); for (const c of att) { const P = partyOf(c.name), k = P ? 'p' + P.id : c.name; if (!groups.has(k)) groups.set(k, c.name); }
@@ -4924,7 +4975,7 @@ function start(opts = {}) {
   function mobaGain(cl, gold, xp) {
     const m = cl.match; if (!m) return; m.gold += gold; const p = m.prog, c = W.chars.get(cl.charId); let up = 0;
     if (p.lvl < S.MOBA_LV.max) { p.xp += xp; while (p.lvl < S.MOBA_LV.max && p.xp >= S.MOBA_LV.need(p.lvl)) { p.xp -= S.MOBA_LV.need(p.lvl); p.lvl++; p.moba.pts++; up++; } if (p.lvl >= S.MOBA_LV.max) p.xp = 0; }
-    if (c && c.alive && c.client === cl) { if (up) { recalc(c); c.hp = Math.min(c.maxHp, c.hp + c.maxHp * 0.25); ev({ k: 'lvlup', id: c.id, lvl: p.lvl }); c.msg(`Level ${p.lvl}! You have ${p.moba.pts} point${p.moba.pts === 1 ? '' : 's'} to spend on your abilities.`, 'good', 'lvl'); } if (gold) send(cl, { t: 'msg', text: `+${gold} gold`, cls: 'good' }); sendProg(c); }
+    if (c && c.alive && c.client === cl) { if (up) { recalc(c); healBody(c, c.maxHp * 0.25); ev({ k: 'lvlup', id: c.id, lvl: p.lvl }); c.msg(`Level ${p.lvl}! You have ${p.moba.pts} point${p.moba.pts === 1 ? '' : 's'} to spend on your abilities.`, 'good', 'lvl'); } if (gold) send(cl, { t: 'msg', text: `+${gold} gold`, cls: 'good' }); sendProg(c); }
     mobaHud(cl);
   }
   /* who gets what for a kill: everyone on the other side who hurt it in its last moments shares the gold, and each gets experience; the one who struck the last blow gets more of both */
@@ -5089,7 +5140,7 @@ function start(opts = {}) {
     M.mobs = M.mobs.filter(id => { const m = W.chars.get(id); if (m && !m.alive && W.clock - (m.deadAt || (m.deadAt = W.clock)) > 12) { removeChar(m); return false; } return !!m; });
     stepBots();
     if (!M.over && W.clock >= M.waveAt && M.players.size) { M.waveAt = W.clock + 30; mobaWave('A'); mobaWave('B'); }
-    for (const cl of mobaClients()) { const c = W.chars.get(cl.charId), C = MB.castle[cl.match.side]; if (c && c.alive && Math.abs(c.z) < 10.5 && Math.abs(c.x - C.x) < MB.gateD && c.hp < c.maxHp) { c.hp = Math.min(c.maxHp, c.hp + c.maxHp * 0.14); c.sta = STA.max; if (c.mana != null) c.mana = Math.max(c.mana, c.maxMana || c.mana); c.youDirty = true; } }   // the castle yard mends its own
+    for (const cl of mobaClients()) { const c = W.chars.get(cl.charId), C = MB.castle[cl.match.side]; if (c && c.alive && Math.abs(c.z) < 10.5 && Math.abs(c.x - C.x) < MB.gateD && c.hp < c.maxHp) { healBody(c, c.maxHp * 0.14); c.sta = STA.max; if (c.mana != null) c.mana = Math.max(c.mana, c.maxMana || c.mana); c.youDirty = true; } }   // the castle yard mends its own
     mobaTowerHp(); stepCamps(); stepBarrels(); M.chars = M.chars.filter(id => { const a = W.chars.get(id); if (a && a.camp && !a.alive && W.clock - (a.deadAt || (a.deadAt = W.clock)) > 12) { removeChar(a); return false; } return !!a; });
     for (const id of M.chars) { const a = W.chars.get(id); if (a && a.laneShop) { a.hp = a.maxHp; continue; } if (a && a.alive && a.perch) { a.y = a.gy = a.perch; a.vy = 0; } }
     if (!M.over) for (const side of ['A', 'B']) { const core = W.structs.get(M.core[side]); if (!core || !core.built) { M.over = W.clock; M.winner = side === 'A' ? 'B' : 'A'; mobaSay(`The keep of ${mobaName(side)} has fallen. ${mobaName(M.winner)} wins!`, 'good'); break; } }
@@ -5151,7 +5202,7 @@ function start(opts = {}) {
     const r = (W.roles || []).find(q => q.role === 'marshal'), c = r && r.id && W.chars.get(r.id); if (!c || !c.alive || !c.ai) return; const M = c.M || (c.M = { blink: 0, slam: 0, bind: 0, look: 0 }), ai = c.ai;
     if (c.state === 'kd' || c.state === 'down') { c.state = 'active'; c.stateT = 0; ev({ k: 'up', t: c.id }); }   // he does not stay down
     if (c.frozenT > 0) c.frozenT = 0; if (c.burnT > 1) c.burnT = 1;
-    if (!ai.target || !ai.target.alive) { if (c.hp < c.maxHp) c.hp = Math.min(c.maxHp, c.hp + 40 * dt);   // out of a fight he mends fast
+    if (!ai.target || !ai.target.alive) { if (c.hp < c.maxHp) healBody(c, 40 * dt);   // out of a fight he mends fast
       if (W.clock >= M.look) { M.look = W.clock + 1;   // he walks his round like the rest of the watch. A guard of the town with a quarry he would take himself calls him to it.
         let t = null; for (const g of W.chars.values()) { if (g === c || g.team !== 'law' || !g.alive || !g.ai || g.fort) continue; const q = g.ai.target; if (!q || !q.alive || q === c || !hostileTo(ai, q) || Math.hypot(q.x - S.TC.x, q.z - S.TC.z) > S.TOWN_HALF + 45) continue; t = q; break; }
         if (t) ai.target = t; else if (Math.hypot(c.x - S.TC.x, c.z - S.TC.z) > S.TOWN_HALF + 30 && W.clock >= M.blink && ai.route && ai.route.length) { const q = spawnPoint(ai.route[0][0], ai.route[0][1], 0.3, 1.8); if (q) { ev({ k: 'abil', id: c.id, a: 'blinkout', x: r2(c.x), z: r2(c.z) }); c.x = q.x; c.z = q.z; c.y = c.gy = S.terrainH(q.x, q.z); ev({ k: 'tp', id: c.id }); M.blink = W.clock + 6; } } }   // far outside the walls with nothing to do: he steps home
@@ -5175,9 +5226,27 @@ function start(opts = {}) {
   }
   function stepTotems() {
     for (const st of W.structs.values()) { if (st.type !== 'death_totem') continue; if (!st.born) st.born = W.clock; if (!(st.xp > 0) || W.clock - st.born > 86400) { W.structs.delete(st.id); gridRemovePt(st); ev({ k: 'sgone', id: st.id }); return; } const c = settlerOnline(st.owner); if (!c || !c.alive || c.moba || Math.hypot(c.x - st.x, c.z - st.z) > 2.3) continue;
-      const p = c.prog, n = st.xp || 0; W.structs.delete(st.id); gridRemovePt(st); ev({ k: 'sgone', id: st.id }); if (n > 0 && p) { p.xp += n; let up = 0; while (p.lvl < XPL.max && p.xp >= XPL.need(p.lvl)) { p.xp -= XPL.need(p.lvl); p.lvl++; p.pts++; p.draws++; up++; } if (up) { ev({ k: 'lvlup', id: c.id, lvl: p.lvl }); c.hp = c.maxHp; } sendProg(c); c.msg(`You touch your death totem and win back ${n} experience.`, 'good'); ev({ k: 'heal', id: c.id }); } return; }
+      const p = c.prog, n = st.xp || 0; W.structs.delete(st.id); gridRemovePt(st); ev({ k: 'sgone', id: st.id }); if (n > 0 && p) { p.xp += n; let up = 0; while (p.lvl < XPL.max && p.xp >= XPL.need(p.lvl)) { p.xp -= XPL.need(p.lvl); p.lvl++; p.pts++; p.draws++; up++; } if (up) { ev({ k: 'lvlup', id: c.id, lvl: p.lvl }); healBody(c, c.maxHp); } sendProg(c); c.msg(`You touch your death totem and win back ${n} experience.`, 'good'); ev({ k: 'heal', id: c.id }); } return; }
   }
-  function stashProfile(cl) { if (cl.match) return; const c = cl.joined && W.chars.get(cl.charId); if (c && c.alive && c.client) W.profiles[cl.name] = { inv: c.inv, equip: c.equip, eqx: c.eqx, carry: c.carry, x: c.x, z: c.z, deck: deckSave(c), hp: Math.min(c.hp, c.maxHp - (c.ringHp || 0)), fed: c.fed, blood: c.blood || undefined }; }
+  function playerProfile(c) {
+    const injured = c.missing.size || c.bleed || (c.limbHp && Object.keys(c.limbHp).length);
+    return {
+      inv: c.inv, equip: c.equip, eqx: c.eqx, carry: c.carry, x: c.x, z: c.z, deck: deckSave(c),
+      hp: Math.min(c.hp, c.maxHp - (c.ringHp || 0)), fed: c.fed, blood: c.blood || undefined,
+      wounds: injured ? { limbHp: { ...c.limbHp }, missing: [...c.missing], bleed: c.bleed,
+        cuts: c.cuts ? [...c.cuts] : [], regrowT: c.regrowT } : undefined
+    };
+  }
+  function restoreWounds(c, wounds) {
+    if (!wounds) return;
+    c.limbHp = { ...wounds.limbHp };
+    c.missing = new Set(wounds.missing);
+    if (['legL', 'legR', 'shinL', 'shinR'].some(part => c.missing.has(part))) c.state = 'down';
+    c.regrowT = wounds.regrowT || 0;
+    c.bleed = wounds.bleed || 0;
+    if (c.bleed) c.cuts = new Set(wounds.cuts);
+  }
+  function stashProfile(cl) { if (cl.match) return; const c = cl.joined && W.chars.get(cl.charId); if (c && c.alive && c.client) W.profiles[cl.name] = playerProfile(c); }
   function send(cl, obj) { if (cl.ws.readyState === 1) cl.ws.send(JSON.stringify(obj)); }
   function broadcastMsg(text, cls) { for (const cl of clients) send(cl, { t: 'msg', text, cls }); }
   function nearbyMsg(x, z, r, text, cls) { for (const cl of clients) { const c = W.chars.get(cl.charId); if (c && Math.hypot(c.x - x, c.z - z) < r) send(cl, { t: 'msg', text, cls }); } }
@@ -5217,7 +5286,7 @@ function start(opts = {}) {
   function toSelect(cl) {
     const c = W.chars.get(cl.charId);
     if (c?.carry?.type === 'berry_bush') dropCarry(c);
-    if (c && c.alive) { W.profiles[cl.name] = { inv: c.inv, equip: c.equip, eqx: c.eqx, carry: c.carry, x: c.x, z: c.z, deck: deckSave(c), hp: Math.min(c.hp, c.maxHp - (c.ringHp || 0)), fed: c.fed, blood: c.blood || undefined }; saveCompanions(cl.name); removeChar(c); }
+    if (c && c.alive) { W.profiles[cl.name] = playerProfile(c); saveCompanions(cl.name); removeChar(c); }
     else if (c) { c.client = null; c.kind = 'corpse'; }
     broadcastMsg(`${cl.name} left`, 'info'); socialLeft(cl.name); cl.joined = false; cl.charId = 0; cl.name = null; sendChars(cl);
   }
@@ -5262,7 +5331,7 @@ function start(opts = {}) {
   function stepFx(c) {
     if (!c.fx || !c.fx.length) return; const n = c.fx.length; c.fx = c.fx.filter(f => f.until > W.clock);
     if (c.fx.length !== n) { c.youDirty = true; if (c.wolf && !c.fx.some(f => f.id === 'wolf')) setWolf(c, false); recalc(c); }
-    if (c.mods && c.mods.regen && c.alive && c.hp < c.maxHp && c.state !== 'dead') { c.hp = Math.min(c.maxHp, c.hp + c.mods.regen * healMul(c) / 30); if (tickN % 15 === 0) c.youDirty = true; }
+    if (c.mods && c.mods.regen && c.alive && c.hp < c.maxHp && c.state !== 'dead') { healBody(c, c.mods.regen * healMul(c) / 30); if (tickN % 15 === 0) c.youDirty = true; }
   }
   function setWolf(c, on) { c.wolf = on; c.app = Object.assign({}, c.app, { wolf: on ? 1 : undefined }); lookChanged(c); if (!on) c.msg('You turn back.', 'info'); }
   function abilOut(c) { if (!c.prog) return null; return S.abilSlots(c.prog).map(id => id ? [id, r2(Math.max(0, ((c.acd || {})[id] || 0) - W.clock))] : null); }
@@ -5271,7 +5340,7 @@ function start(opts = {}) {
   const ally = (c, t) => c.side || t.side ? t === c || (!!c.side && c.side === t.side) : t === c || (t.kind === 'player' && c.kind === 'player' && ((partyOf(c.name) && partyOf(c.name) === partyOf(t.name)) || guildmates(c.name, t.name))) || t.companion === c.name || (t.sp && t.owner === c.name) || (t.companion && partyOf(c.name) && partyOf(c.name).members.has(t.companion));
   function debuff(t, c, dur, weak, slow) { if (weak) { t.weakUntil = W.clock + dur; t.weakK = weak; } if (slow) { t.slowUntil = W.clock + dur; t.slowK = slow; } if (t.alive && t.state === 'active' && (t.c.st === 'windup' || t.c.st === 'idle')) { t.c.st = 'stagger'; t.c.t = 0; t.c.dur = 0.5; } if (t.ai && t.ai.onHit) t.ai.onHit(c); if (t.kind === 'player') t.msg(slow ? 'You are chilled to the bone!' : 'You are blinded and reeling!', 'bad', 'debuff'); }
   const circles = [];
-  function stepCircles(dt) { for (let i = circles.length - 1; i >= 0; i--) { const C = circles[i]; if (W.clock > C.until) { circles.splice(i, 1); continue; } for (const t of W.chars.values()) { if (!t.alive || t.state === 'dead' || !ally(C.owner, t) || Math.hypot(t.x - C.x, t.z - C.z) > C.r) continue; if (t.hp < t.maxHp) { t.hp = Math.min(t.maxHp, t.hp + 6 * healMul(t) * (1 + ((C.owner.mods && C.owner.mods.magic) || 0)) * dt); if (tickN % 15 === 0) t.youDirty = true; } } } }
+  function stepCircles(dt) { for (let i = circles.length - 1; i >= 0; i--) { const C = circles[i]; if (W.clock > C.until) { circles.splice(i, 1); continue; } for (const t of W.chars.values()) { if (!t.alive || t.state === 'dead' || !ally(C.owner, t) || Math.hypot(t.x - C.x, t.z - C.z) > C.r) continue; if (t.hp < t.maxHp) { healBody(t, 6 * healMul(t) * (1 + ((C.owner.mods && C.owner.mods.magic) || 0)) * dt); if (tickN % 15 === 0) t.youDirty = true; } } } }
   /* skills from the galaxy, described by data: strike, cone, nova, ring, proj, lightning, dash, tp, hide, heal, circle, buff */
   const EVIL = t => t.zombie || t.race === 'undead' || t.race === 'vampire' || t.wolf || t.team === 'undead';
   function castSkill(c, A, id) {
@@ -5282,7 +5351,7 @@ function start(opts = {}) {
     const spend = () => { if (A.mana) { c.mana -= A.mana * (1 - ((c.mods && c.mods.cost) || 0)); c.manaDelay = MANA.delay; } };
     switch (A.fx) {
       case 'strike': { aimAt(); const t = frontChar(c, 2.4, 0.3); if (!t) { c.msg('Nobody in front of you.', 'info', 'abil'); return false; }
-        for (let k = 0; k < (A.n || 1); k++) setTimeout(() => { if (!c.alive || !t.alive) return; let dmg = A.dmg; if (A.wdmg) dmg = Math.max(dmg, A.wdmg * ((c.equip.main && WEAPONS[c.equip.main] && !WEAPONS[c.equip.main].ranged ? WEAPONS[c.equip.main].dmg : 0))); if (A.exec && t.hp < t.maxHp * 0.35) dmg *= A.exec; const before = t.hp; hit(t, dmg, A.kd, t.x - c.x, t.z - c.z); if (A.drain) { c.hp = Math.min(c.maxHp, c.hp + Math.max(0, before - t.hp) * A.drain); c.youDirty = true; } if (t.alive && A.stagger && t.state === 'active') { t.c.st = 'stagger'; t.c.t = 0; t.c.dur = 0.7; } ev({ k: 'abil', id: c.id, a: 'sk', fx: 'strike', x: r2(t.x), z: r2(t.z), s: id }); }, k * (A.gap || 0.15) * 1000);
+        for (let k = 0; k < (A.n || 1); k++) setTimeout(() => { if (!c.alive || !t.alive) return; let dmg = A.dmg; if (A.wdmg) dmg = Math.max(dmg, A.wdmg * ((c.equip.main && WEAPONS[c.equip.main] && !WEAPONS[c.equip.main].ranged ? WEAPONS[c.equip.main].dmg : 0))); if (A.exec && t.hp < t.maxHp * 0.35) dmg *= A.exec; const before = t.hp; hit(t, dmg, A.kd, t.x - c.x, t.z - c.z); if (A.drain) { healBody(c, Math.max(0, before - t.hp) * A.drain); c.youDirty = true; } if (t.alive && A.stagger && t.state === 'active') { t.c.st = 'stagger'; t.c.t = 0; t.c.dur = 0.7; } ev({ k: 'abil', id: c.id, a: 'sk', fx: 'strike', x: r2(t.x), z: r2(t.z), s: id }); }, k * (A.gap || 0.15) * 1000);
         c.c.st = 'idle'; break; }
       case 'cone': { aimAt(); const f2x = Math.sin(c.yaw), f2z = Math.cos(c.yaw); for (const t of [...W.chars.values()]) { if (!foe(c, t)) continue; const dx = t.x - c.x, dz = t.z - c.z, d = Math.hypot(dx, dz); if (d > A.r + (t.rad || 0.3) || d < 0.01 || (dx * f2x + dz * f2z) / d < (A.arc || 0.3)) continue; hit(t, A.dmg, A.kd, dx, dz); if (t.alive && A.stagger && t.state === 'active') { t.c.st = 'stagger'; t.c.t = 0; t.c.dur = 0.8; } }
         ev({ k: 'abil', id: c.id, a: 'sk', fx: 'cone', x: r2(c.x), z: r2(c.z), r: A.r, yaw: r2(c.yaw), fire: A.fire ? 1 : 0, s: id }); break; }
@@ -5299,7 +5368,7 @@ function start(opts = {}) {
         for (let k = d; k >= 0.5; k -= 0.25) { const x = c.x + tx * k, z = c.z + tz * k; if ((x <= S.DUN.x && !S.inWorld(x, z, 2)) || freeAt(x, z) === null || S.waterDepth(x, z) > S.SWIM_DEPTH) continue; best = { x, z }; break; }
         if (!best) { c.msg('Nowhere to step there.', 'info', 'abil'); return false; } ev({ k: 'abil', id: c.id, a: 'blinkout', x: r2(c.x), z: r2(c.z) }); c.x = best.x; c.z = best.z; c.vx = c.vz = 0; c.y = c.gy = S.terrainH(c.x, c.z); ev({ k: 'tp', id: c.id }); break; }
       case 'hide': c.hideUntil = W.clock + A.dur; c.c.st = 'idle'; c.drawing = false; for (const o of W.chars.values()) if (o.ai && o.ai.target === c && !seesHidden(o)) o.ai.target = null; ev({ k: 'abil', id: c.id, a: 'vanish' }); break;
-      case 'heal': { for (const t of W.chars.values()) { if (!t.alive || !(t === c || (A.allies && ally(c, t) && Math.hypot(t.x - c.x, t.z - c.z) < A.allies))) continue; t.hp = Math.min(t.maxHp, t.hp + t.maxHp * A.pct * healMul(t)); if (A.cleanse) { t.bleed = 0; t.burnT = 0; t.slowUntil = 0; t.weakUntil = 0; } t.youDirty = true; ev({ k: 'heal', id: t.id, from: c.id }); } break; }
+      case 'heal': { for (const t of W.chars.values()) { if (!t.alive || !(t === c || (A.allies && ally(c, t) && Math.hypot(t.x - c.x, t.z - c.z) < A.allies))) continue; healBody(t, t.maxHp * A.pct * healMul(t)); if (A.cleanse) { stopBleeding(t); t.burnT = 0; t.slowUntil = 0; t.weakUntil = 0; } t.youDirty = true; ev({ k: 'heal', id: t.id, from: c.id }); } break; }
       case 'circle': circles.push({ x: c.x, z: c.z, r: A.r, until: W.clock + A.dur, owner: c }); ev({ k: 'abil', id: c.id, a: 'heal_circle', x: r2(c.x), z: r2(c.z), r: A.r, dur: A.dur }); if (A.mods) for (const t of W.chars.values()) if (t.alive && (t === c || (ally(c, t) && Math.hypot(t.x - c.x, t.z - c.z) < (A.allies || 6)))) addFx(t, id, A.dur, A.mods); break;
       case 'buff': for (const t of W.chars.values()) { if (!t.alive || !(t === c || (A.allies && ally(c, t) && t.prog && Math.hypot(t.x - c.x, t.z - c.z) < A.allies))) continue; addFx(t, id, A.dur, A.mods); } ev({ k: 'abil', id: c.id, a: 'sk', fx: 'buff', x: r2(c.x), z: r2(c.z), r: A.allies || 1, s: id }); break;
       default: return false;
@@ -5316,18 +5385,18 @@ function start(opts = {}) {
     if (A.mana && c.mana < A.mana) return c.msg('Not enough mana.', 'info', 'mana');
     const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw); let ok = true;
     switch (id) {
-      case 'second_wind': c.hp = Math.min(c.maxHp, c.hp + c.maxHp * 0.3 * healMul(c)); c.sta = STA.max; c.bleed = 0; break;
+      case 'second_wind': healBody(c, c.maxHp * 0.3 * healMul(c)); c.sta = STA.max; stopBleeding(c); break;
       case 'vanish': c.hideUntil = W.clock + A.dur; c.c.st = 'idle'; c.drawing = false; for (const o of W.chars.values()) if (o.ai && o.ai.target === c && !seesHidden(o)) o.ai.target = null; break;
       case 'blink': { let tx = c.aimX - c.x, tz = c.aimZ - c.z; let d = Math.hypot(tx, tz); if (d < 0.5) { tx = fx; tz = fz; d = 1; } tx /= d; tz /= d; d = Math.min(A.range, Math.max(d, 2));
         let best = null; for (let k = d; k >= 1; k -= 0.5) { const x = c.x + tx * k, z = c.z + tz * k; if ((x <= S.DUN.x && !S.inWorld(x, z, 2)) || freeAt(x, z) === null || S.waterDepth(x, z) > S.SWIM_DEPTH || wallCross(c.x, c.z, x, z)) continue; best = { x, z }; break; }
         if (!best) { ok = false; c.msg('Nowhere to teleport there.', 'info', 'abil'); break; } ev({ k: 'abil', id: c.id, a: 'blinkout', x: r2(c.x), z: r2(c.z) }); c.x = best.x; c.z = best.z; c.vx = c.vz = 0; c.y = c.gy = S.terrainH(c.x, c.z); ev({ k: 'tp', id: c.id }); c.mana -= A.mana; c.manaDelay = MANA.delay; break; }
-      case 'resolve': if (c.state === 'kd') { c.state = 'active'; c.stateT = 0; ev({ k: 'up', t: c.id }); } else if (c.state !== 'active') { ok = false; break; } c.bleed = 0; addFx(c, id, A.dur, A.mods); break;
+      case 'resolve': if (c.state === 'kd') { c.state = 'active'; c.stateT = 0; ev({ k: 'up', t: c.id }); } else if (c.state !== 'active') { ok = false; break; } stopBleeding(c); addFx(c, id, A.dur, A.mods); break;
       case 'orc_str': case 'orc_tough': addFx(c, id, A.dur, attrMods(A.attrs)); break;
       case 'slam': { ev({ k: 'abil', id: c.id, a: 'slam', x: r2(c.x), z: r2(c.z), r: A.r }); W.fear.push({ x: c.x, z: c.z, r: 14, t: W.clock });
         for (const t of [...W.chars.values()]) { if (!foe(c, t) || t.sp && SPECIES[t.sp].boss) continue; const dx = t.x - c.x, dz = t.z - c.z, dd = Math.hypot(dx, dz); if (dd > A.r || dd < 0.01) continue; hurt(t, c, { src: 'melee', dmg: A.dmg, kind: 'blunt', dism: 0, knock: 4, dx: dx / dd, dz: dz / dd, seg: 'shinL' }); if (t.alive) knockDown(t, dx / dd, dz / dd, 6); } break; }
       case 'charge': c.dash = { t: 0, dur: 0.5, dx: fx, dz: fz, sp: 15, hit: new Set(), dmg: 14 }; c.c.st = 'idle'; ev({ k: 'abil', id: c.id, a: 'charge', dx: r2(fx), dz: r2(fz), sp: 15, dur: 0.5 }); break;
       case 'leap': { const dk = c.deck && c.deck.lvl === 0 ? W.chars.get(c.deck.id) : null; if (!dk && (c.deck || c.y > c.gy + 0.05 || c.swim)) { ok = false; break; } if (dk) offDeckInAir(c, dk, 0); const vy = 15, air = 2 * vy / STA.grav; c.vy = vy; c.dash = { t: 0, dur: air, dx: fx, dz: fz, sp: 6.5 }; c.noFallUntil = W.clock + air + 1; ev({ k: 'abil', id: c.id, a: 'leap', dx: r2(fx), dz: r2(fz), sp: 6.5, dur: r2(air), vy }); break; }
-      case 'shed': c.bleed = 0; addFx(c, id, A.dur, A.mods); break;
+      case 'shed': stopBleeding(c); addFx(c, id, A.dur, A.mods); break;
       case 'stench': { ev({ k: 'abil', id: c.id, a: 'stench', x: r2(c.x), z: r2(c.z) }); for (const t of W.chars.values()) { if (!foe(c, t) || Math.hypot(t.x - c.x, t.z - c.z) > A.r) continue; t.fx = (t.fx || []).filter(f => f.id !== 'stench'); t.fx.push({ id: 'stench', until: W.clock + A.dur, mods: { weak: 0.25 } }); t.weakUntil = W.clock + A.dur; t.weakK = 0.25; if (t.c.st === 'windup' || t.c.st === 'idle') { t.c.st = 'stagger'; t.c.t = 0; t.c.dur = 0.6; } if (t.prog) recalc(t); if (t.ai && t.ai.onHit) t.ai.onHit(c); } break; }
       case 'bite': { const ad = Math.atan2(c.aimX - c.x, c.aimZ - c.z); if (Number.isFinite(ad) && Math.hypot(c.aimX - c.x, c.aimZ - c.z) > 0.3) c.yaw = c.faceYaw = ad; const t = frontChar(c, 1.6, 0.2);
         if (!t || (t.sp && SPECIES[t.sp].boss) || t.heldBy || t.mount) { ok = false; c.msg('Nobody close enough to grab.', 'info', 'abil'); break; } startGrab(c, t, 'bite', 1.0); break; }
@@ -5348,7 +5417,7 @@ function start(opts = {}) {
           best = d >= 0.5 ? okAt(d) : null; for (let k = d + 0.25; !wall && !best && k <= A.range + 0.01; k += 0.25) best = okAt(k); for (let k = d - 0.25; !best && k >= 0.5; k -= 0.25) best = okAt(k); }
         if (!best) { ok = false; c.msg('Nowhere to step to there.', 'info', 'abil'); break; } ev({ k: 'abil', id: c.id, a: 'blinkout', x: r2(c.x), z: r2(c.z) }); c.x = best.x; c.z = best.z; c.vx = c.vz = 0; c.y = c.gy = S.terrainH(c.x, c.z); ev({ k: 'tp', id: c.id }); break; }
       case 'dirty_trick': ev({ k: 'abil', id: c.id, a: 'dirty_trick', x: r2(c.x), z: r2(c.z), yaw: r2(c.yaw) }); for (const t of W.chars.values()) { if (!foe(c, t)) continue; const dx = t.x - c.x, dz = t.z - c.z, d = Math.hypot(dx, dz); if (d > A.r || d < 0.01 || (dx * fx + dz * fz) / d < 0.45) continue; debuff(t, c, A.dur, 0.25, 0); } break;
-      case 'snack': c.hp = Math.min(c.maxHp, c.hp + c.maxHp * 0.2 * healMul(c)); if (c.fed != null) { c.fed = Math.min(100, c.fed + 25); hungerStage(c); } ev({ k: 'eat', id: c.id }); break;
+      case 'snack': healBody(c, c.maxHp * 0.2 * healMul(c)); if (c.fed != null) { c.fed = Math.min(100, c.fed + 25); hungerStage(c); } ev({ k: 'eat', id: c.id }); break;
       case 'boulder': fireProj(c, 'boulder', 19, A.dmg); ev({ k: 'abil', id: c.id, a: 'boulder' }); break;
       case 'rear': ev({ k: 'abil', id: c.id, a: 'rear' }); for (const t of [...W.chars.values()]) { if (!foe(c, t) || (t.sp && SPECIES[t.sp].boss)) continue; const dx = t.x - c.x, dz = t.z - c.z, d = Math.hypot(dx, dz); if (d > A.r + (t.rad || 0.3) || d < 0.01 || (dx * fx + dz * fz) / d < 0.3) continue; hurt(t, c, { src: 'melee', dmg: A.dmg, kind: 'blunt', dism: 0, knock: 8, dx: dx / d, dz: dz / d, seg: 'torso' }); if (t.alive) knockDown(t, dx / d, dz / d, 7); } break;
       case 'tail_whip': ev({ k: 'abil', id: c.id, a: 'tail_whip', x: r2(c.x), z: r2(c.z) }); for (const t of [...W.chars.values()]) { if (!foe(c, t) || (t.sp && SPECIES[t.sp].boss)) continue; const dx = t.x - c.x, dz = t.z - c.z, d = Math.hypot(dx, dz); if (d > A.r + (t.rad || 0.3) || d < 0.01) continue; hurt(t, c, { src: 'melee', dmg: A.dmg, kind: 'blunt', dism: 0, knock: 10, dx: dx / d, dz: dz / d, seg: Math.random() < 0.5 ? 'shinL' : 'shinR' }); if (t.alive && t.state === 'active') { t.c.st = 'stagger'; t.c.t = 0; t.c.dur = 0.6; } } break;
@@ -5360,7 +5429,7 @@ function start(opts = {}) {
           for (const f of fishes.values()) { const d = near(f.x, f.z); if (d < pd) { pd = d; prey = { k: 'fish', o: f, x: f.x, z: f.z, y: Math.min(f.y, S.WL) + 0.05, fed: 26, hp: 30, name: 'fish' }; } }
           if (prey) { const ux = prey.x - c.x, uz = prey.z - c.z; c.yaw = c.faceYaw = Math.atan2(ux, uz); ev({ k: 'abil', id: c.id, a: 'tongue', t: 0, x: r2(prey.x), z: r2(prey.z), y: r2(prey.y), eat: 1 });
             if (prey.k === 'beast') removeChar(prey.o); else if (prey.k === 'crit') { critters.delete(prey.o.id); ev({ k: 'crgone', id: prey.o.id, caught: c.id }); } else { const f = prey.o; fishes.delete(f.id); ev({ k: 'fgone', id: f.id, dead: 1 }); if (f.lure) { const ln = lines.get(f.lure); if (ln && ln.fish === f.id) endLine(ln, 'gone'); } }
-            if (c.fed != null) c.fed = Math.min(100, c.fed + prey.fed); { const h0 = c.hp; c.hp = Math.min(c.maxHp, c.hp + prey.hp); c.bleed = Math.max(0, (c.bleed || 0) - 1); c.youDirty = true; ev({ k: 'eat', id: c.id }); ev({ k: 'heal', id: c.id }); c.msg(`You swallow the ${prey.name} whole${c.hp > h0 ? ` (+${Math.round(c.hp - h0)} health)` : ''}.`, 'good', 'abil'); } break; } }
+            if (c.fed != null) c.fed = Math.min(100, c.fed + prey.fed); { const h0 = c.hp; healBody(c, prey.hp); if (c.bleed > 1) c.bleed--; else stopBleeding(c); c.youDirty = true; ev({ k: 'eat', id: c.id }); ev({ k: 'heal', id: c.id }); c.msg(`You swallow the ${prey.name} whole${c.hp > h0 ? ` (+${Math.round(c.hp - h0)} health)` : ''}.`, 'good', 'abil'); } break; } }
         if (!best) { ok = false; c.msg('Aim at someone or at small prey within 7 m.', 'info', 'abil'); break; } const ox = best.x, oz = best.z; const ux = (best.x - c.x), uz = (best.z - c.z), ul = Math.hypot(ux, uz) || 1; best.x = c.x + ux / ul * 1.1; best.z = c.z + uz / ul * 1.1; best.vx = best.vz = 0; ev({ k: 'tp', id: best.id });
         if (best.alive && best.state === 'active') { best.c.st = 'stagger'; best.c.t = 0; best.c.dur = 0.9; } c.yaw = c.faceYaw = Math.atan2(ux, uz); ev({ k: 'abil', id: c.id, a: 'tongue', t: best.id, x: r2(ox), z: r2(oz) }); if (best.ai && best.ai.onHit) best.ai.onHit(c); if (innocent(best, c)) flag(c, 'attacked an innocent'); break; }
       case 'bone_chill': ev({ k: 'abil', id: c.id, a: 'bone_chill', x: r2(c.x), z: r2(c.z), r: A.r }); for (const t of W.chars.values()) { if (!foe(c, t) || Math.hypot(t.x - c.x, t.z - c.z) > A.r) continue; debuff(t, c, A.dur, 0.15, 0.4); } break;
@@ -5391,9 +5460,9 @@ function start(opts = {}) {
     const g = c.grab; if (!g) return; g.T += dt; const t = W.chars.get(g.t);
     if (!t || c.state !== 'active' || !c.alive || Math.hypot(t.x - c.x, t.z - c.z) > 3 || (g.kind === 'bite' && (!t.alive || t.state === 'dead') && !g.bit)) return endGrab(c);
     c.vx = c.vz = 0; c.dx = c.dz = 0; c.yaw = c.faceYaw = Math.atan2(t.x - c.x, t.z - c.z);
-    if (g.kind === 'bite' && !g.bit && g.T >= 0.6) { g.bit = true; const A = S.ABIL.bite; const e = hurt(t, c, { src: 'melee', dmg: A.dmg, kind: 'pierce', dism: 0, knock: 0, dx: Math.sin(c.yaw), dz: Math.cos(c.yaw), seg: 'head' }); if (e > 0 && c.alive) { c.hp = Math.min(c.maxHp, c.hp + e * healMul(c)); c.youDirty = true; } ev({ k: 'abil', id: c.id, a: 'bite', t: t.id }); }
+    if (g.kind === 'bite' && !g.bit && g.T >= 0.6) { g.bit = true; const A = S.ABIL.bite; const e = hurt(t, c, { src: 'melee', dmg: A.dmg, kind: 'pierce', dism: 0, knock: 0, dx: Math.sin(c.yaw), dz: Math.cos(c.yaw), seg: 'head' }); if (e > 0 && c.alive) { healBody(c, e * healMul(c)); c.youDirty = true; } ev({ k: 'abil', id: c.id, a: 'bite', t: t.id }); }
     if (g.T >= g.dur) {
-      if (g.kind === 'consume') { t.drained = true; c.hp = Math.min(c.maxHp, c.hp + c.maxHp * 0.35 * healMul(c)); if (c.fed != null) { c.fed = Math.min(100, c.fed + 40); hungerStage(c); }
+      if (g.kind === 'consume') { t.drained = true; healBody(c, c.maxHp * 0.35 * healMul(c)); if (c.fed != null) { c.fed = Math.min(100, c.fed + 40); hungerStage(c); }
         if ((c.blood || 0) < BLOOD_MAX) { c.blood = (c.blood || 0) + 1; recalc(c); } c.msg(`You drink deep. Blood ×${c.blood}: ${S.describeMods(Object.fromEntries(Object.entries(BLOOD_PER).map(([k, v]) => [k, v * c.blood])))} until you die.`, 'good', 'blood'); ev({ k: 'abil', id: c.id, a: 'consume', t: t.id, x: r2(t.x), z: r2(t.z) }); c.youDirty = true; }
       endGrab(c);
     }
@@ -5416,7 +5485,7 @@ function start(opts = {}) {
     if (!share) { const pt = partyOf(c.name); if (pt) for (const nm of pt.members) { if (nm === c.name) continue; const o = [...W.chars.values()].find(q => q.kind === 'player' && q.name === nm && q.alive); if (o && Math.hypot(o.x - c.x, o.z - c.z) < 40) gainXp(o, n * (0.4 + ((c.mods && c.mods.party) || 0)), why, true); } }
     if (p.lvl >= XPL.max) return; p.xp += n * (1 + ((c.mods && c.mods.xp) || 0)); let up = 0;
     while (p.lvl < XPL.max && p.xp >= XPL.need(p.lvl)) { p.xp -= XPL.need(p.lvl); p.lvl++; p.pts++; p.draws++; up++; }
-    if (up) { c.msg(`Level ${p.lvl}! You have ${p.pts} attribute point${p.pts === 1 ? '' : 's'} and ${p.draws} card draw${p.draws === 1 ? '' : 's'} (K), and ${S.starState(p).avail} star point${S.starState(p).avail === 1 ? '' : 's'} for the galaxy (J).`, 'good', 'lvl'); ev({ k: 'lvlup', id: c.id, lvl: p.lvl }); c.hp = c.maxHp; c.youDirty = true; }
+    if (up) { c.msg(`Level ${p.lvl}! You have ${p.pts} attribute point${p.pts === 1 ? '' : 's'} and ${p.draws} card draw${p.draws === 1 ? '' : 's'} (K), and ${S.starState(p).avail} star point${S.starState(p).avail === 1 ? '' : 's'} for the galaxy (J).`, 'good', 'lvl'); ev({ k: 'lvlup', id: c.id, lvl: p.lvl }); healBody(c, c.maxHp); c.youDirty = true; }
     sendProg(c);
   }
   /* ---------------- arenas: a portal key opens a way into a generated arena with waves of enemies and a Warden ---------------- */
@@ -5607,7 +5676,7 @@ function start(opts = {}) {
       else { p.cards.push(id); c.msg(`${S.CARDS[id].name}: ${S.CARDS[id].desc}.`, 'good'); }
       p.draws--; p.hand = null; recalc(c); if (h.cls) c.msg(`Your ${S.CLASSES[id].name} arm is open in the galaxy (J): spend star points there for skills like ${S.ABIL[S.CLASS_ABIL[id]].name}.`, 'good'); return sendProg(c); }
   }
-  function youOut(c) { if (c.carry && c.carry.type === 'log') logWoods(c); const hm = c.mount && W.chars.get(c.mount); if (c.inv && c.equip) fitInv(c); return { t: 'you', poolHex: S.hexKeyAt(c.x, c.z), ways: c.client ? waysOf(c).map(o => [wayKey(o), wayName(o), r2(o.x), r2(o.z), o.type === 'waystone' ? 1 : 0]) : undefined, br: c.breath == null ? undefined : Math.round(c.breath), pull: c.wagon || undefined, haul: hm && hm.wagon ? 1 : undefined, side: c.client ? sideNames(c.name) : undefined, id: c.id, hp: Math.max(0, Math.round(c.hp)), maxHp: c.maxHp, inv: c.inv, equip: c.equip, eqx: c.eqx && Object.keys(c.eqx).length ? c.eqx : undefined, carry: c.carry, flag: Math.ceil(c.flagT), dead: !c.alive, st: c.state, ammoSel: c.ammoSel || null, bm: W.blood ? 1 : 0, fxs: (c.fx || []).filter(f => f.show && f.until > W.clock).map(f => [f.show, Math.ceil(f.until - W.clock), f.flag || '']), missing: [...c.missing], bleed: c.bleed > 0 ? 1 : 0, arrows: c.arrows ? c.arrows.length : 0, grave: graveOut(c), admin: c.admin, buff: c.buff ? { id: c.buff.id, left: Math.ceil(c.buff.until - W.clock), t: c.buff.t } : null, rl: timerOut(c), fed: Math.round(c.fed == null ? 100 : c.fed), ab: abilOut(c), mex: (() => { const h = c.mount && W.chars.get(c.mount); return h && h.exh ? 1 : undefined; })(), night: c.moba || isNight() ? 1 : 0, blood: c.blood || 0, grab: c.grab ? 1 : 0, held: c.heldBy ? 1 : 0 }; }
+  function youOut(c) { if (c.carry && c.carry.type === 'log') logWoods(c); const hm = c.mount && W.chars.get(c.mount); if (c.inv && c.equip) fitInv(c); return { t: 'you', poolHex: S.hexKeyAt(c.x, c.z), ways: c.client ? waysOf(c).map(o => [wayKey(o), wayName(o), r2(o.x), r2(o.z), o.type === 'waystone' ? 1 : 0]) : undefined, br: c.breath == null ? undefined : Math.round(c.breath), pull: c.wagon || undefined, haul: hm && hm.wagon ? 1 : undefined, side: c.client ? sideNames(c.name) : undefined, id: c.id, hp: Math.max(0, Math.round(c.hp)), maxHp: c.maxHp, inv: c.inv, equip: c.equip, eqx: c.eqx && Object.keys(c.eqx).length ? c.eqx : undefined, carry: c.carry, flag: Math.ceil(c.flagT), dead: !c.alive, st: c.state, ammoSel: c.ammoSel || null, bm: W.blood ? 1 : 0, fxs: (c.fx || []).filter(f => f.show && f.until > W.clock).map(f => [f.show, Math.ceil(f.until - W.clock), f.flag || '']), missing: [...c.missing], ...woundState(c), bleed: c.bleed > 0 ? 1 : 0, arrows: c.arrows ? c.arrows.length : 0, grave: graveOut(c), admin: c.admin, buff: c.buff ? { id: c.buff.id, left: Math.ceil(c.buff.until - W.clock), t: c.buff.t } : null, rl: timerOut(c), fed: Math.round(c.fed == null ? 100 : c.fed), ab: abilOut(c), mex: (() => { const h = c.mount && W.chars.get(c.mount); return h && h.exh ? 1 : undefined; })(), night: c.moba || isNight() ? 1 : 0, blood: c.blood || 0, grab: c.grab ? 1 : 0, held: c.heldBy ? 1 : 0 }; }
   /* what the reload wheel shows: [seconds left, full time] for a reload, a bow nock or a spell cooldown */
   function timerOut(c) { const w = c.w; if (!c.loaded && c.reloadT > 0) return [r2(c.reloadT), c.reloadTot || w.reload || c.reloadT]; if (c.nockT > 0) return [r2(c.nockT), c.nockTot || w.nock || c.nockT]; if (c.cd > 0 && w.ranged === 'wand') return [r2(c.cd), c.cdTot || w.cd || c.cd]; return null; }
   function spawnPlayer(cl) {
@@ -5624,6 +5693,7 @@ function start(opts = {}) {
     c.prog = pg; c.race = pg.race; c.app = Object.assign({}, c.app, { race: pg.race }); c.fx = []; c.acd = {};
     if (prof && prof.blood) c.blood = Math.min(BLOOD_MAX, prof.blood);   // a vampire's Blood stacks last until death, not until logout
     if (c.fed == null) c.fed = S.HUNGER.start; hungerStage(c); recalc(c);
+    restoreWounds(c, prof?.wounds);
     if (cl.race && cl.race !== pg.race) setTimeout(() => c.msg(`${cl.name} is a ${S.RACES[pg.race].name}. A name keeps the race it first played as.`, 'info'), 500);
     c.client = cl; c.admin = !!cl.admin; cl.charId = c.id; addChar(c); if (onDeck && W.chars.get(onDeck.id)) { { const sh = W.chars.get(onDeck.id); if (!S.boatDeckFree(sh.sp, onDeck.lvl, onDeck.lx, onDeck.lz, 0.3)) { const sp = S.boatDeckSpot(sh.sp, onDeck.lvl, 0, onDeck.lvl ? 0 : 1.8) || [0, 0]; onDeck.lx = sp[0]; onDeck.lz = sp[1]; } } deckBoard(c, W.chars.get(onDeck.id), onDeck.lvl, onDeck.lx, onDeck.lz); } applyRingHp(c); send(cl, youOut(c)); sendProg(c); if (prof && prof.companions) for (const cm of prof.companions) spawnCompanion(c, cm); return c;
   }
@@ -5773,7 +5843,7 @@ function start(opts = {}) {
         if (!ITEMS[a0]) return out('Unknown item. Items: ' + Object.keys(ITEMS).join(', ') + ', branch, log');
         const left = invAdd(c, a0, Math.min(99, parseInt(args[1]) || 1)); return out(left ? `Inventory full (${left} not given).` : `Gave ${a0}.`);
       }
-      case 'heal': if (c && c.alive) { c.hp = c.maxHp; c.missing.clear(); c.bleed = 0; if (c.state === 'down' || c.state === 'kd') { c.state = 'active'; c.youDirty = true; ev({ k: 'up', t: c.id }); } lookChanged(c); ev({ k: 'heal', id: c.id }); return out('Healed.'); } return out('You need to be alive.');
+      case 'heal': if (c && c.alive) { c.hp = c.maxHp; c.limbHp = null; c.missing.clear(); stopBleeding(c); if (c.state === 'down' || c.state === 'kd') { c.state = 'active'; c.youDirty = true; ev({ k: 'up', t: c.id }); } lookChanged(c); ev({ k: 'heal', id: c.id }); return out('Healed.'); } return out('You need to be alive.');
       case 'raid': { const names = RAID_LV.map(q => q.n.toLowerCase()), want = String(a0 || '').toLowerCase(); let i = names.indexOf(want); if (i < 0 && /^[1-5]$/.test(want)) i = +want - 1; if (want === 'off') { W.raidNext = 0; W.forceBlood = false; return out('Next night is an ordinary night again.'); } if (i < 0) return out('Usage: raid <' + names.join('|') + '|off>   sets how hard the raid on the next night is.');
         W.raidNext = i; W.forceBlood = true; const any = banners().length || FORTS.some(F => W.forts[F.id].owner); return out(`Next night: a ${RAID_LV[i].n.toLowerCase()} raid (${RAID_LV[i].waves} waves, about ${RAID_LV[i].k}x the numbers).` + (any ? '' : ' Nobody holds a settlement or a fort to be raided yet: the dead will only roam thicker.') + (isNight() ? ' It is night already, so it comes with the next nightfall.' : '')); }
       case 'boats': { if (String(a0 || '').toLowerCase() !== 'clear') return out('Usage: boats clear (removes every boat and ship in the world, with what is aboard)'); let n = 0; for (const b of [...W.chars.values()]) { if (!isBoat(b)) continue; for (const c of W.chars.values()) { if (c.deck && c.deck.id === b.id) leaveDeck(c); if (c.mount === b.id) dismount(c, true); } if (b.key) for (const st of [...W.structs.values()]) if (st.ship === b.key) { W.structs.delete(st.id); ev({ k: 'sgone', id: st.id }); for (const [nm, id] of Object.entries(W.beds)) if (id === st.id) delete W.beds[nm]; } removeChar(b); n++; } for (const it of [...W.items.values()]) if (it.wreck) removeItem(it); return out(`Removed ${n} boat${n === 1 ? '' : 's'} and every wreck.`); }
@@ -5852,7 +5922,7 @@ function start(opts = {}) {
       case 'bans': { const B = W.bans || { accts: {} }, L = Object.values(B.accts); return out(L.length ? L.map(b => `${(b.names || []).join(', ') || '(no characters)'} — by ${b.by || '?'}${b.reason ? ', ' + b.reason : ''}${b.ip ? ', address too' : ''}`) : 'Nobody is banned.'); }
       case 'totems': { const L = [...W.structs.values()].filter(st => st.type === 'death_totem'); if (/clear/.test(text)) { for (const st of L) { W.structs.delete(st.id); gridRemovePt(st); ev({ k: 'sgone', id: st.id }); } return out(`Removed ${L.length} death totem${L.length === 1 ? '' : 's'}.`); } return out(L.length ? L.map(st => `${st.owner}: ${st.xp || 0} xp at ${Math.round(st.x)}, ${Math.round(st.z)} (${S.hexRefAt(st.x, st.z)})`).join('\n') : 'No death totems stand.'); }
       case 'tame': { if (!c) return; let best = null, bd = 6; for (const a of W.chars.values()) if (a.sp && a.alive) { const d = Math.hypot(a.x - c.x, a.z - c.z); if (d < bd) { bd = d; best = a; } } if (!best) return out('No animal within 6 m.'); best.owner = c.name; best.team = 'pet'; best.ai.follow = true; best.ai.mode = 'idle'; best.ai.target = null; lookChanged(best); return out(`Tamed the ${SPECIES[best.sp].name.toLowerCase()}.`); }
-      case 'levelup': { if (!c || !c.prog) return out('No character.'); const p = c.prog, n = Math.max(1, Math.min(100, parseInt(a0) || 1)); let up = 0; while (up < n && p.lvl < XPL.max) { p.lvl++; p.pts++; p.draws++; up++; } if (!up) return out(`Already at the top level (${XPL.max}).`); p.xp = 0; ev({ k: 'lvlup', id: c.id, lvl: p.lvl }); c.hp = c.maxHp; c.youDirty = true; sendProg(c); return out(`Level ${p.lvl}: ${p.pts} attribute point${p.pts === 1 ? '' : 's'}, ${p.draws} card draw${p.draws === 1 ? '' : 's'}.`); }
+      case 'levelup': { if (!c || !c.prog) return out('No character.'); const p = c.prog, n = Math.max(1, Math.min(100, parseInt(a0) || 1)); let up = 0; while (up < n && p.lvl < XPL.max) { p.lvl++; p.pts++; p.draws++; up++; } if (!up) return out(`Already at the top level (${XPL.max}).`); p.xp = 0; ev({ k: 'lvlup', id: c.id, lvl: p.lvl }); healBody(c, c.maxHp); c.youDirty = true; sendProg(c); return out(`Level ${p.lvl}: ${p.pts} attribute point${p.pts === 1 ? '' : 's'}, ${p.draws} card draw${p.draws === 1 ? '' : 's'}.`); }
       case 'clearbags': { let k = 0; for (const it of [...W.items.values()]) if (it.type === 'bag') { removeItem(it); k++; } return out(`Removed ${k} loot bag${k === 1 ? '' : 's'}.`); }
       case 'resetworld': {
         if (a0 !== 'confirm') return out('This wipes the entire world: every structure, item, NPC and player inventory. Type: resetworld confirm');
@@ -6053,7 +6123,7 @@ function start(opts = {}) {
       if (c.climb) { c.climb.t += dt; const u = Math.min(1, c.climb.t / c.climb.dur); const p = S.climbPath(c.climb, u); c.x = p.x; c.z = p.z; c.y = p.y; c.vx = c.vz = c.vy = 0; c.dx = c.dz = 0; if (u >= 1 || c.state !== 'active') { const cl = c.climb, sh = cl.ship && W.chars.get(cl.ship); c.climb = null; c.gy = S.supportAt(c.x, c.z, c.y, standCands(c.x, c.z)); if (sh && sh.alive && u >= 1 && c.alive) deckBoard(c, sh, 0, cl.lx, cl.lz); } }
       if (c.rider) { const r = W.chars.get(c.rider); if (!r || r.mount !== c.id) { c.rider = 0; c.ride = null; } else if (c.state === 'active' && c.ride) { c.ride.cap = c.wagon ? WG.horseMul : 1; c.rideVel = isBoat(c) ? S.boatStep(c.ride, { steer: r.inp.steer, sail: c.sail, fw: r.inp.fw, run: r.inp.run }, dt, S.BOATS[c.sp], sailingWind) : S.rideStep(c.ride, r.inp.mx, r.inp.mz, mountRun(c, r, dt), dt); c.yaw = c.faceYaw = c.ride.yaw; } }
       else if (c.sp && c.alive && c.state === 'active' && S.BOATS[c.sp] && S.BOATS[c.sp].sails && ((c.sail | 0) % 27 || (c.adrift && Math.abs(c.adrift.spd) > 0.02))) { if (!c.adrift) c.adrift = { yaw: c.yaw, spd: 0 }; c.adrift.yaw = c.yaw; c.rideVel = S.boatStep(c.adrift, { sail: c.sail }, dt, S.BOATS[c.sp], sailingWind); }   /* nobody at the helm: with canvas set she holds her course and sails on */
-      if (c.sleep) { const b = W.structs.get(c.sleep.bed); if (!b || !b.built) wake(c); else { c.x = b.x; c.z = b.z; c.vx = c.vz = 0; if (c.alive && c.hp < c.maxHp) { c.hp = Math.min(c.maxHp, c.hp + 1.5 * dt); if (tickN % 30 === 0) c.youDirty = true; } } }
+      if (c.sleep) { const b = W.structs.get(c.sleep.bed); if (!b || !b.built) wake(c); else { c.x = b.x; c.z = b.z; c.vx = c.vz = 0; if (c.alive && c.hp < c.maxHp) { healBody(c, 1.5 * dt); if (tickN % 30 === 0) c.youDirty = true; } } }
       moveChar(c, dt);
       if (c.roll) { c.roll.t += dt; if (c.roll.t >= ROLL.dur || c.state !== 'active') c.roll = null; }
       if (c.state === 'active' && c.frozenT <= 0 && !c.sp) updateCombat(c, dt);
@@ -6061,7 +6131,7 @@ function start(opts = {}) {
       if (c.band) {
         c.band.t += dt;
         if (c.state !== 'active' || c.roll || c.climb || c.c.st === 'windup' || c.c.st === 'strike') c.band = null;
-        else if (c.band.t >= BANDAGE.dur / (1 + ((c.mods && c.mods.band) || 0))) { c.band = null; if (invCount(c, 'bandage')) { invTake(c, 'bandage', 1); c.hp = Math.min(c.maxHp, c.hp + BANDAGE.heal * healMul(c)); c.bleed = 0; c.youDirty = true; c.msg(`Bandaged (+${BANDAGE.heal} health, bleeding stopped).`, 'good'); ev({ k: 'heal', id: c.id, band: 1 }); } }
+        else if (c.band.t >= BANDAGE.dur / (1 + ((c.mods && c.mods.band) || 0))) { c.band = null; if (invCount(c, 'bandage')) { invTake(c, 'bandage', 1); healBody(c, BANDAGE.heal * healMul(c)); stopBleeding(c); c.youDirty = true; c.msg(`Bandaged (+${BANDAGE.heal} health, bleeding stopped).`, 'good'); ev({ k: 'heal', id: c.id, band: 1 }); } }
       }
       // stamina & vertical motion
       const onBoat = c.mount && isBoat(W.chars.get(c.mount)), moving = Math.hypot(c.vx, c.vz) > 3.4 && !(onBoat && (c.seat || W.chars.get(c.mount).sp !== 'rowboat'));
@@ -6189,7 +6259,7 @@ function start(opts = {}) {
       clients.delete(cl); if (cl.ws2) { try { cl.ws2.close(); } catch (e) { } cl.ws2 = null; } if (!cl.joined) return;
       const c = W.chars.get(cl.charId);
       if (c?.carry?.type === 'berry_bush') dropCarry(c);
-      if (c && c.alive) { if (!cl.match) { W.profiles[cl.name] = { inv: c.inv, equip: c.equip, eqx: c.eqx, carry: c.carry, x: c.x, z: c.z, deck: deckSave(c), hp: Math.min(c.hp, c.maxHp - (c.ringHp || 0)), fed: c.fed, blood: c.blood || undefined }; saveCompanions(cl.name); } removeChar(c); }   // in a match the real character was put away on joining; the match character is simply dropped
+      if (c && c.alive) { if (!cl.match) { W.profiles[cl.name] = playerProfile(c); saveCompanions(cl.name); } removeChar(c); }   // in a match the real character was put away on joining; the match character is simply dropped
       else if (c) c.client = null;
       broadcastMsg(`${cl.name} left`, 'info'); log(`${cl.name} left`); socialLeft(cl.name);
     });

@@ -9,7 +9,7 @@ exports.patch=function patch(input){
     src=src.split(a).join(b)
   };
   const profiles='carry: c.carry, x: c.x, z: c.z, deck: deckSave(c)';
-  replace(profiles,'carry: c.carry, x: workings.anchor(c).x, z: workings.anchor(c).z, deck: deckSave(c)',3);
+  replace(profiles,'carry: c.carry, x: workings.anchor(c).x, z: workings.anchor(c).z, deck: deckSave(c)');
   replace('v: 1, tv: 2, hw:','v: 1, tv: 2, workings: workings.stores, hw:');
   replace('S.setTerrain(S.genTerrain(d.seed)); syncIsleFort();','workings.load(d.workings); S.setTerrain(S.genTerrain(d.seed)); syncIsleFort();');
   replace("if (m.t === 'social') { socialOp(c, m); return; }","if(m.t==='workings'){ workings.command(c,m);return }\n    if (m.t === 'social') { socialOp(c, m); return; }");

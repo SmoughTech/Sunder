@@ -1434,6 +1434,89 @@ function settlementNotice(c) {
 let hudLootT = 0; const escH = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 /* the bow's draw ring round the cursor: fills yellow as the draw builds, green while it is held at full power, red once the arm starts to tire */
 function drawRing(c, nowS) { const w = $('drw'), on = c.drawing && c.state === 'active'; if (!on) { if (Net.drwOn) { w.style.display = 'none'; Net.drwOn = false; } Net.drawFull = 0; } else { const f = clamp(c.drawAmt || 0, 0, 1); if (f < 1) Net.drawFull = 0; else if (!Net.drawFull) Net.drawFull = nowS; const st = f < 1 ? '' : nowS - Net.drawFull > SH.BOW.sweet ? 'over' : 'sweet'; if (!Net.drwOn) { w.style.display = 'block'; Net.drwOn = true; } if (w.getAttribute('class') !== st) w.setAttribute('class', st); w.lastChild.setAttribute('stroke-dashoffset', (207.3 * (1 - f)).toFixed(1)); } }
+// Front view, so the character's left appears on the right. Every path uses
+// the same part key as the hit, sever and regrowth events. The forearm includes
+// its hand and the lower leg includes its foot.
+const InjuryHUD = {
+  shapes: {
+    head: ['M24 7Q24 1 30 1Q36 1 36 7L35 12 32 16H28L25 12Z', 30, 8],
+    torso: ['M27 15Q30 18 33 15L34 18 42 21Q42 28 39 32L38 37 40 44 30 50 20 44 22 37 21 32Q18 28 18 21L26 18Z', 30, 30],
+    arm: ['M18 21Q12 21 12 28L10 36 16 38 20 30Q18 26 18 21Z', 15, 28],
+    fore: ['M10 36L16 38Q15 43 10 49L11 53 9 52 8 56 5 56 3 53 6 47Q6 41 10 36Z', 10, 45],
+    leg: ['M20 44L30 50 27 66 19 65Q16 54 20 44Z', 23, 54],
+    shin: ['M19 65L27 66Q28 71 25 79L24 87 25 91 14 91 14 89 19 85Q19 80 17 74Q17 68 19 65Z', 22, 75]
+  },
+  // Bodies with a coil, vortex or multiple legs still have left and right
+  // lower hit zones. A centaur's horse body takes torso hits.
+  lower: {
+    gorgon: {
+      legR: ['M20 44L30 50Q28 56 37 66L30 70Q15 59 20 44Z', 25, 56],
+      legL: ['M40 44L30 50Q28 56 37 66L44 62Q38 55 40 44Z', 35, 56],
+      shinR: ['M30 70L37 66C49 84 14 76 13 85Q8 78 23 75Q34 73 30 70Z', 29, 76],
+      shinL: ['M44 62L37 66C49 84 14 76 13 85Q15 93 35 89Q24 89 24 86C26 84 59 85 44 62Z', 42, 74]
+    },
+    djinn: {
+      leg: ['M20 44L30 50 30 65Q15 63 13 52L19 55Z', 23, 56],
+      shin: ['M18 62L30 66 30 89Q27 77 19 75L23 74 12 66Q22 72 25 69Z', 23, 70]
+    },
+    arachnid: {
+      leg: ['M30 50L20 44 18 52 8 45 1 67 9 52 18 60 30 64Z', 20, 55],
+      shin: ['M30 64L18 60 7 58 2 83 10 64 16 66 12 72 13 91 18 74 21 68 24 73 23 86 28 73Z', 16, 69]
+    },
+    centaur: {
+      torso: ['M20 44L30 50V68L26 68 26 79 23 91H17L20 85 19 69 14 75 13 87H7L10 81 10 70Q10 61 20 44Z', 22, 57]
+    }
+  },
+  build(form) {
+    this.form = form;
+    const parts = [], cuts = [], lower = this.lower[form];
+    const add = (id, shape, mirror = false, mark = true) => {
+      const [path, x, y] = shape;
+      parts.push(`<path class="part" data-part="${id}" d="${path}"${mirror ? ' transform="translate(60 0) scale(-1 1)"' : ''}/>`);
+      if (mark) cuts.push(`<use href="#cutMark" data-cut="${id}" x="${mirror ? 60 - x : x}" y="${y}" display="none"/>`);
+    };
+    for (const side of ['R', 'L']) {
+      if (form === 'centaur') add('torso', lower.torso, side === 'L', false);
+      else for (const key of ['leg', 'shin']) {
+        const shape = lower?.[key + side];
+        add(key + side, shape || lower?.[key] || this.shapes[key], !shape && side === 'L');
+      }
+      for (const key of ['arm', 'fore']) add(key + side, this.shapes[key], side === 'L');
+    }
+    add('torso', this.shapes.torso);
+    add('head', this.shapes.head);
+    $('injuryParts').innerHTML = parts.join('');
+    $('injuryCuts').innerHTML = cuts.join('');
+    this.parts = Array.from($('injuryParts').children, path => ({
+      path, id: path.dataset.part, cut: $('injuryCuts').querySelector(`[data-cut="${path.dataset.part}"]`)
+    }));
+  },
+  render(y, race) {
+    const form = Object.hasOwn(this.lower, race) ? race : 'human';
+    if (form !== this.form) this.build(form);
+    let changed = false;
+    for (const part of this.parts) {
+      const { id, path, cut } = part;
+      const lost = !!y.missing?.includes(id), bleeding = !!y.bleed && !!y.cuts?.includes(id);
+      const hp = lost ? 0 : clamp(y.limbHp?.[id] ?? 100, 0, 100);
+      if (hp === part.hp && lost === part.lost && bleeding === part.bleeding) continue;
+      changed = true;
+      part.hp = hp; part.lost = lost; part.bleeding = bleeding;
+      const f = clamp((hp - SH.LIMB_CRITICAL) / (100 - SH.LIMB_CRITICAL), 0, 1);
+      path.style.color = `rgb(${Math.round(175 + 80 * f)},${Math.round(12 + 243 * f)},${Math.round(17 + 238 * f)})`;
+      path.classList.toggle('lost', lost);
+      path.classList.toggle('critical', !lost && hp <= SH.LIMB_CRITICAL);
+      cut.setAttribute('display', bleeding ? 'inline' : 'none');
+    }
+    if (changed) {
+      const list = new Set();
+      for (const { id, lost, hp, bleeding } of this.parts) {
+        if (hp < 100 || bleeding) list.add((PIECE_NAME[id] || id) + (lost ? ' missing' : ' ' + Math.ceil(hp) + '%') + (bleeding ? ', bleeding' : ''));
+      }
+      $('injuryDoll').setAttribute('aria-label', [...list].join('. ') || 'All body parts healthy');
+    }
+  }
+};
 function updateHUD(dt, h) {
   { const F = updateHUD.fps || (updateHUD.fps = { n: 0, t: performance.now(), v: 0 }); F.n++; const tn = performance.now(); if (tn - F.t >= 500) { F.v = Math.round(F.n * 1000 / (tn - F.t)); F.n = 0; F.t = tn; } }   /* frames drawn a second, shown in the corner so a slow picture can be told from a stiff animation */
   const ret = $('reticle'); ret.style.left = Input.mx + 'px'; ret.style.top = Input.my + 'px';
@@ -1455,6 +1538,7 @@ function updateHUD(dt, h) {
     const bw = $('breathwrap'); if (bw) { bw.classList.toggle('hidden', !(under || Net.breath < mx - 0.5)); $('breathfill').style.width = clamp(Net.breath / mx * 100, 0, 100) + '%'; bw.classList.toggle('low', Net.breath < mx * 0.25); }
     const dv = $('diveTint'); if (dv) dv.style.opacity = clamp(((Net.dive || 0) - 0.2) / 2.5, 0, 0.55) + (under && Net.breath < 6 ? 0.2 * (0.5 + 0.5 * Math.sin(performance.now() / 160)) : 0);
     if (under && Math.random() < 0.06) { const c0 = me(); if (c0) FXS.spawn(_sfx.set(c0.pos.x + rand(-0.15, 0.15), c0.pos.y + 1.5, c0.pos.z + rand(-0.15, 0.15)), rand(-0.1, 0.1), rand(0.6, 1.1), rand(-0.1, 0.1), 0xd8f0ff, rand(0.5, 0.9), -0.4); } }
+  InjuryHUD.render(y, c.race || y.race || Level.p?.race);
   $('hpfill').style.width = Math.max(0, y.hp / y.maxHp * 100) + '%'; $('stafill').style.width = clamp(Net.sta / SH.STA.max * 100, 0, 100) + '%'; $('stawrap').classList.toggle('low', Net.sta < SH.STA.max * 0.25); $('manafill').style.width = clamp(Net.mana == null ? 100 : Net.mana / SH.MANA.max * 100, 0, 100) + '%';
   { const T = (id, a, b) => { const e = $(id), s = Math.max(0, Math.round(a)) + ' / ' + Math.round(b); if (e && e.textContent !== s) e.textContent = s; }; T('hpnum', y.hp, y.maxHp); T('stanum', Net.sta, SH.STA.max); T('mananum', Net.mana == null ? SH.MANA.max : Net.mana, SH.MANA.max); }
   { const ab = $('actbar'); if (Net.band > 0) { ab.classList.remove('hidden'); $('actlbl').textContent = 'Bandaging…'; $('actfill').style.width = Net.band * 100 + '%'; } else if (Net.rHold > 0.12) { ab.classList.remove('hidden'); $('actlbl').textContent = Net.armed ? 'Sheathing weapons…' : 'Drawing weapons…'; $('actfill').style.width = Math.min(1, Net.rHold) * 100 + '%'; } else ab.classList.add('hidden'); }
@@ -1465,7 +1549,7 @@ function updateHUD(dt, h) {
     $('actlbl').textContent = ['Single plot', 'Three in a row', '3 × 3 patch'][SH.FARM.waterTier(held)];
     $('actfill').style.width = Math.min(1, held / SH.FARM.patchTime) * 100 + '%';
   }
-  const st = []; if (y.bleed) st.push('Bleeding'); if (y.st === 'kd') st.push('Knocked down'); if (y.st === 'down') st.push('Downed — bleeding out');
+  const st = []; if (y.bleed) st.push('Bleeding'); if (y.st === 'kd') st.push('Knocked down'); if (y.st === 'down') st.push('Downed');
   if (y.fxs && y.fxs.length) { const el = performance.now() / 1000 - (Net.youAt || 0); for (const f of y.fxs) { const l = Math.max(0, f[1] - el); if (l > 0) st.push(`${f[0]} ${Math.floor(l / 60)}:${String(Math.floor(l % 60)).padStart(2, '0')}`); } }
   if (y.missing && y.missing.length) st.push('Missing: ' + y.missing.map(m => PIECE_NAME[m]).join(', '));
   $('status').textContent = st.join(' · ');

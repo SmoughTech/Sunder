@@ -177,7 +177,7 @@ const PIECES = {
   shinL: { cut: 'knL', j: ['ftL', 'toL'], s: ['shinL', 'footL'], sub: [] }, shinR: { cut: 'knR', j: ['ftR', 'toR'], s: ['shinR', 'footR'], sub: [] }
 };
 const SEG_PIECE = { head: 'head', uArmL: 'armL', fArmL: 'foreL', uArmR: 'armR', fArmR: 'foreR', thighL: 'legL', shinL: 'shinL', footL: 'shinL', thighR: 'legR', shinR: 'shinR', footR: 'shinR' };
-const PIECE_NAME = { head: 'head', armL: 'left arm', armR: 'right arm', foreL: 'left hand', foreR: 'right hand', legL: 'left leg', legR: 'right leg', shinL: 'left foot', shinR: 'right foot' };
+const PIECE_NAME = { head: 'head', torso: 'torso', armL: 'left upper arm', armR: 'right upper arm', foreL: 'left forearm', foreR: 'right forearm', legL: 'left thigh', legR: 'right thigh', shinL: 'left shin', shinR: 'right shin' };
 const STUMP_FROM = { neck: 'pelvis', shL: 'shR', shR: 'shL', elL: 'shL', elR: 'shR', hipL: 'neck', hipR: 'neck', knL: 'hipL', knR: 'hipR' };
 const RAG_LINKS = [
   ['pelvis', 'neck', 1], ['neck', 'headTop', 1], ['neck', 'face', 1], ['headTop', 'face', 1],

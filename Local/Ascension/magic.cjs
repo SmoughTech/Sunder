@@ -99,12 +99,13 @@ function magicHost() {
     return hit;
   }
   function restore(t,n,c) {
-    t.hp = Math.min(t.maxHp,t.hp + n*healMul(t));
+    healBody(t, n*healMul(t));
     t.youDirty = true;
     ev({k:'heal',id:t.id,from:c.id});
   }
   function purge(t) {
-    t.burnT = t.bleed = t.slowUntil = t.weakUntil = t.silenceUntil = t.stoneUntil = 0;
+    stopBleeding(t);
+    t.burnT = t.slowUntil = t.weakUntil = t.silenceUntil = t.stoneUntil = 0;
     thaw(t);
     for (const E of effects) if (E.target===t) effects.delete(E);
   }

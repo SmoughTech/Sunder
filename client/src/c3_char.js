@@ -897,14 +897,9 @@ function damageChar(t, o) {
   G.events.push({ pos: p.clone(), r: 16, t: G.time, type: 'violence' });
   if (t.alive) { t.hp -= eff; t.combatT = 4; if (o.attacker) t.lastHitBy = o.attacker; }
   const piece = SEG_PIECE[o.seg];
-  if (piece && !t.missing.has(piece)) {
-    const minEff = base === 'head' ? 18 : 10;
-    if (o.headPop && base === 'head' && eff > 30) t.explodeHead(dir);
-    else if ((kind === 'cut' || (kind === 'blunt' && dism > 0.1) || kind === 'pierce') && eff > minEff) {
-      let ch = dism * eff / 32 * (metal ? 0.45 : 1); if (t.alive && t.hp <= 0) ch *= 1.9; if (!t.alive) ch *= 1.6; if (base === 'head') ch *= 0.6;
-      if (Math.random() < ch) t.sever(piece, dir, o.attacker);
-    }
-  }
+  SHARED.damageLimb(t, piece || 'torso', eff);
+  if (o.headPop && base === 'head' && !t.missing.has('head') && eff > 30 && t.limbHp?.head <= SHARED.LIMB_CRITICAL) t.explodeHead(dir);
+  else if (SHARED.severHit(t, piece, kind, dism, eff, metal)) t.sever(piece, dir, o.attacker);
   const kv = dir.clone().setY(0); if (kv.lengthSq() < 1e-6) kv.set(0, 0, 1); kv.normalize();
   if (t.alive) {
     if (t.hp <= 0) t.die(o.attacker, kv.clone().multiplyScalar(2 + o.knock * 0.5).add(new V3(0, 1.5, 0)), o.seg);

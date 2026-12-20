@@ -21,6 +21,15 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 .serif{font-family:Georgia,'Palatino Linotype',serif}
 #hud{position:fixed;inset:0;pointer-events:none}
 #hpwrap{position:absolute;left:18px;top:16px;width:260px}
+#vitals{display:flex;align-items:flex-start;gap:8px}
+#vitalBars{flex:1;min-width:0}
+#injuryDoll{flex:none;width:54px;height:84px;overflow:visible;pointer-events:none;
+  filter:drop-shadow(0 1px 2px #100b07) drop-shadow(0 0 1px #100b07)}
+#injuryDoll .part{stroke:#241911;stroke-width:1.15;stroke-linejoin:round;fill:currentColor;transition:color .18s}
+#injuryDoll .critical{animation:woundPulse .95s ease-in-out infinite}
+#injuryDoll .lost{fill:#060506;stroke:#b5a689;stroke-width:1}
+@keyframes woundPulse{0%,100%{fill:#9a0715}50%{fill:#ff3b30}}
+@media(prefers-reduced-motion:reduce){#injuryDoll .critical{animation:none;fill:#fa3025}#injuryDoll .part{transition:none}}
 #hpwrap .lbl{font:600 10px/1 system-ui;letter-spacing:.18em;color:var(--dim);margin-bottom:5px}
 #hpbar,#stabar,#manabar{position:relative}.bnum{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;font:700 9px/1 system-ui;letter-spacing:.04em;color:#fff;text-shadow:0 0 2px #000,0 1px 2px #000;pointer-events:none}
 #hpbar{height:13px;background:rgba(0,0,0,.55);border:1px solid var(--line);border-radius:2px;overflow:hidden}
@@ -189,7 +198,7 @@ html.joining #joinStatus{display:flex;flex-direction:column;align-items:center;c
 #tInv{display:flex;flex-wrap:wrap;gap:4px;padding:4px 12px}#tInv .tslot{position:relative;width:40px;height:40px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.3);cursor:pointer}#tInv .tslot img{width:36px;height:36px;margin:2px}#tInv .tslot b{position:absolute;right:2px;bottom:0;font:600 10px system-ui;color:#fff}#tInv .tslot.on{border-color:var(--gold2);background:rgba(217,178,95,.25)}
 #tradePanel .tbtn{padding:10px 12px;text-align:right;border-top:1px solid rgba(255,255,255,.06)}
 #grave{position:fixed;left:50%;top:14px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:rgba(10,8,12,.62);border:1px solid #6a7a8a;border-radius:3px;padding:4px 11px 4px 8px;font-size:12px;color:#cfe0f0;text-shadow:0 1px 2px #000;pointer-events:none;z-index:5}#grave .ga{display:inline-block;color:#9fd0ff;font-size:13px;transition:transform .1s}
-#bossBar{position:fixed;left:50%;top:58px;transform:translateX(-50%);width:min(520px,60vw);text-align:center;pointer-events:none}#bossBar .nm{font:15px Georgia,serif;letter-spacing:.14em;color:#ffb8a0;text-shadow:0 2px 6px #000;margin-bottom:4px;text-transform:uppercase}#bossBar .bar{height:10px;background:rgba(0,0,0,.6);border:1px solid rgba(255,140,110,.5)}#bossBar .bar i{display:block;height:100%;background:linear-gradient(#d0402a,#8a2014);transition:width .2s}
+#bossBar{position:fixed;left:50%;top:58px;transform:translateX(-50%);width:min(520px,60vw,calc(100vw - 600px));text-align:center;pointer-events:none}#bossBar .nm{font:15px Georgia,serif;letter-spacing:.14em;color:#ffb8a0;text-shadow:0 2px 6px #000;margin-bottom:4px;text-transform:uppercase}#bossBar .bar{height:10px;background:rgba(0,0,0,.6);border:1px solid rgba(255,140,110,.5)}#bossBar .bar i{display:block;height:100%;background:linear-gradient(#d0402a,#8a2014);transition:width .2s}
 #townPanel{position:fixed;left:50%;top:18%;transform:translateX(-50%);width:400px;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.6);pointer-events:auto;z-index:7;padding:9px 14px 12px}#townPanel h3{margin:0 0 6px;font-size:12px;letter-spacing:.08em;display:flex;justify-content:space-between;color:var(--gold2)}#townPanel .tl{font-size:12px;margin:4px 0;line-height:1.45}#townPanel .dim{color:var(--dim)}#townPanel button{margin:6px 6px 2px 0}
 #capBar{position:fixed;left:50%;top:92px;transform:translateX(-50%);width:440px;pointer-events:none;z-index:5;text-align:center}#capBar .ct{font-size:12px;color:#f3d998;text-shadow:0 1px 3px #000;margin-bottom:3px}#capBar .cb{height:8px;background:rgba(0,0,0,.55);border:1px solid #8a6a3a;border-radius:2px;overflow:hidden}#capBar .cf{height:100%;background:linear-gradient(90deg,#c8902a,#f3d998);transition:width .4s}#capBar.stall .cf{background:#6a6a6a}
 #twistTag{position:fixed;right:16px;top:56px;font:600 12px system-ui;color:#ff9a6a;background:rgba(10,8,12,.6);border:1px solid #6a3a2a;border-radius:3px;padding:3px 9px;pointer-events:none;z-index:5}
@@ -939,7 +948,20 @@ html.joining #joinStatus{display:flex;flex-direction:column;align-items:center;c
 <div id="flash"></div>
 <div id="hud">
   <div id="topleft">
-    <div id="hpwrap" style="position:static;width:auto"><div class="lbl">HEALTH</div><div id="hpbar"><div id="hpfill"></div><span class="bnum" id="hpnum"></span></div><div id="stawrap"><div id="stabar"><div id="stafill"></div><span class="bnum" id="stanum"></span></div></div><div id="manawrap"><div id="manabar"><div id="manafill"></div><span class="bnum" id="mananum"></span></div></div><div id="foodwrap" title="Hunger: eat to stay strong"><div id="foodbar"><div id="foodfill"></div></div><span>FED</span></div><div id="breathwrap" class="hidden"><div id="breathbar"><div id="breathfill"></div></div><span>AIR</span></div><div id="status"></div><div id="buffBox" class="hidden"><img alt=""><div class="bfw"><div class="bf"></div></div><span class="bt"></span></div><div id="duelBox" class="hidden"></div><div id="partyBox" class="hidden"></div></div>
+    <div id="hpwrap" style="position:static;width:auto">
+      <div id="vitals">
+        <svg id="injuryDoll" viewBox="0 0 60 94" role="img" aria-label="Body condition">
+          <defs>
+            <g id="cutMark" stroke-linejoin="round">
+              <path d="M-7 3L-2-2 0-1 7-6 2 1 0 0Z M2 2Q-2 7 2 8Q6 7 2 2Z" stroke="#230906" stroke-width="3"/>
+              <path d="M-7 3L-2-2 0-1 7-6 2 1 0 0Z M2 2Q-2 7 2 8Q6 7 2 2Z" fill="#fb201a" stroke="#fff2d6" stroke-width="1.1"/>
+            </g>
+          </defs>
+          <g id="injuryParts"></g><g id="injuryCuts"></g>
+        </svg>
+        <div id="vitalBars"><div class="lbl">HEALTH</div><div id="hpbar"><div id="hpfill"></div><span class="bnum" id="hpnum"></span></div><div id="stawrap"><div id="stabar"><div id="stafill"></div><span class="bnum" id="stanum"></span></div></div><div id="manawrap"><div id="manabar"><div id="manafill"></div><span class="bnum" id="mananum"></span></div></div><div id="foodwrap" title="Hunger: eat to stay strong"><div id="foodbar"><div id="foodfill"></div></div><span>FED</span></div><div id="breathwrap" class="hidden"><div id="breathbar"><div id="breathfill"></div></div><span>AIR</span></div></div>
+      </div>
+      <div id="status"></div><div id="buffBox" class="hidden"><img alt=""><div class="bfw"><div class="bf"></div></div><span class="bt"></span></div><div id="duelBox" class="hidden"></div><div id="partyBox" class="hidden"></div></div>
     <div id="flagbox"></div>
     <div id="carry"></div>
   </div>
@@ -3476,7 +3498,7 @@ const PIECES = {
   shinL: { cut: 'knL', j: ['ftL', 'toL'], s: ['shinL', 'footL'], sub: [] }, shinR: { cut: 'knR', j: ['ftR', 'toR'], s: ['shinR', 'footR'], sub: [] }
 };
 const SEG_PIECE = { head: 'head', uArmL: 'armL', fArmL: 'foreL', uArmR: 'armR', fArmR: 'foreR', thighL: 'legL', shinL: 'shinL', footL: 'shinL', thighR: 'legR', shinR: 'shinR', footR: 'shinR' };
-const PIECE_NAME = { head: 'head', armL: 'left arm', armR: 'right arm', foreL: 'left hand', foreR: 'right hand', legL: 'left leg', legR: 'right leg', shinL: 'left foot', shinR: 'right foot' };
+const PIECE_NAME = { head: 'head', torso: 'torso', armL: 'left upper arm', armR: 'right upper arm', foreL: 'left forearm', foreR: 'right forearm', legL: 'left thigh', legR: 'right thigh', shinL: 'left shin', shinR: 'right shin' };
 const STUMP_FROM = { neck: 'pelvis', shL: 'shR', shR: 'shL', elL: 'shL', elR: 'shR', hipL: 'neck', hipR: 'neck', knL: 'hipL', knR: 'hipR' };
 const RAG_LINKS = [
   ['pelvis', 'neck', 1], ['neck', 'headTop', 1], ['neck', 'face', 1], ['headTop', 'face', 1],
@@ -4497,14 +4519,9 @@ function damageChar(t, o) {
   G.events.push({ pos: p.clone(), r: 16, t: G.time, type: 'violence' });
   if (t.alive) { t.hp -= eff; t.combatT = 4; if (o.attacker) t.lastHitBy = o.attacker; }
   const piece = SEG_PIECE[o.seg];
-  if (piece && !t.missing.has(piece)) {
-    const minEff = base === 'head' ? 18 : 10;
-    if (o.headPop && base === 'head' && eff > 30) t.explodeHead(dir);
-    else if ((kind === 'cut' || (kind === 'blunt' && dism > 0.1) || kind === 'pierce') && eff > minEff) {
-      let ch = dism * eff / 32 * (metal ? 0.45 : 1); if (t.alive && t.hp <= 0) ch *= 1.9; if (!t.alive) ch *= 1.6; if (base === 'head') ch *= 0.6;
-      if (Math.random() < ch) t.sever(piece, dir, o.attacker);
-    }
-  }
+  SHARED.damageLimb(t, piece || 'torso', eff);
+  if (o.headPop && base === 'head' && !t.missing.has('head') && eff > 30 && t.limbHp?.head <= SHARED.LIMB_CRITICAL) t.explodeHead(dir);
+  else if (SHARED.severHit(t, piece, kind, dism, eff, metal)) t.sever(piece, dir, o.attacker);
   const kv = dir.clone().setY(0); if (kv.lengthSq() < 1e-6) kv.set(0, 0, 1); kv.normalize();
   if (t.alive) {
     if (t.hp <= 0) t.die(o.attacker, kv.clone().multiplyScalar(2 + o.knock * 0.5).add(new V3(0, 1.5, 0)), o.seg);
@@ -9749,6 +9766,89 @@ function settlementNotice(c) {
 let hudLootT = 0; const escH = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 /* the bow's draw ring round the cursor: fills yellow as the draw builds, green while it is held at full power, red once the arm starts to tire */
 function drawRing(c, nowS) { const w = $('drw'), on = c.drawing && c.state === 'active'; if (!on) { if (Net.drwOn) { w.style.display = 'none'; Net.drwOn = false; } Net.drawFull = 0; } else { const f = clamp(c.drawAmt || 0, 0, 1); if (f < 1) Net.drawFull = 0; else if (!Net.drawFull) Net.drawFull = nowS; const st = f < 1 ? '' : nowS - Net.drawFull > SH.BOW.sweet ? 'over' : 'sweet'; if (!Net.drwOn) { w.style.display = 'block'; Net.drwOn = true; } if (w.getAttribute('class') !== st) w.setAttribute('class', st); w.lastChild.setAttribute('stroke-dashoffset', (207.3 * (1 - f)).toFixed(1)); } }
+// Front view, so the character's left appears on the right. Every path uses
+// the same part key as the hit, sever and regrowth events. The forearm includes
+// its hand and the lower leg includes its foot.
+const InjuryHUD = {
+  shapes: {
+    head: ['M24 7Q24 1 30 1Q36 1 36 7L35 12 32 16H28L25 12Z', 30, 8],
+    torso: ['M27 15Q30 18 33 15L34 18 42 21Q42 28 39 32L38 37 40 44 30 50 20 44 22 37 21 32Q18 28 18 21L26 18Z', 30, 30],
+    arm: ['M18 21Q12 21 12 28L10 36 16 38 20 30Q18 26 18 21Z', 15, 28],
+    fore: ['M10 36L16 38Q15 43 10 49L11 53 9 52 8 56 5 56 3 53 6 47Q6 41 10 36Z', 10, 45],
+    leg: ['M20 44L30 50 27 66 19 65Q16 54 20 44Z', 23, 54],
+    shin: ['M19 65L27 66Q28 71 25 79L24 87 25 91 14 91 14 89 19 85Q19 80 17 74Q17 68 19 65Z', 22, 75]
+  },
+  // Bodies with a coil, vortex or multiple legs still have left and right
+  // lower hit zones. A centaur's horse body takes torso hits.
+  lower: {
+    gorgon: {
+      legR: ['M20 44L30 50Q28 56 37 66L30 70Q15 59 20 44Z', 25, 56],
+      legL: ['M40 44L30 50Q28 56 37 66L44 62Q38 55 40 44Z', 35, 56],
+      shinR: ['M30 70L37 66C49 84 14 76 13 85Q8 78 23 75Q34 73 30 70Z', 29, 76],
+      shinL: ['M44 62L37 66C49 84 14 76 13 85Q15 93 35 89Q24 89 24 86C26 84 59 85 44 62Z', 42, 74]
+    },
+    djinn: {
+      leg: ['M20 44L30 50 30 65Q15 63 13 52L19 55Z', 23, 56],
+      shin: ['M18 62L30 66 30 89Q27 77 19 75L23 74 12 66Q22 72 25 69Z', 23, 70]
+    },
+    arachnid: {
+      leg: ['M30 50L20 44 18 52 8 45 1 67 9 52 18 60 30 64Z', 20, 55],
+      shin: ['M30 64L18 60 7 58 2 83 10 64 16 66 12 72 13 91 18 74 21 68 24 73 23 86 28 73Z', 16, 69]
+    },
+    centaur: {
+      torso: ['M20 44L30 50V68L26 68 26 79 23 91H17L20 85 19 69 14 75 13 87H7L10 81 10 70Q10 61 20 44Z', 22, 57]
+    }
+  },
+  build(form) {
+    this.form = form;
+    const parts = [], cuts = [], lower = this.lower[form];
+    const add = (id, shape, mirror = false, mark = true) => {
+      const [path, x, y] = shape;
+      parts.push(`<path class="part" data-part="${id}" d="${path}"${mirror ? ' transform="translate(60 0) scale(-1 1)"' : ''}/>`);
+      if (mark) cuts.push(`<use href="#cutMark" data-cut="${id}" x="${mirror ? 60 - x : x}" y="${y}" display="none"/>`);
+    };
+    for (const side of ['R', 'L']) {
+      if (form === 'centaur') add('torso', lower.torso, side === 'L', false);
+      else for (const key of ['leg', 'shin']) {
+        const shape = lower?.[key + side];
+        add(key + side, shape || lower?.[key] || this.shapes[key], !shape && side === 'L');
+      }
+      for (const key of ['arm', 'fore']) add(key + side, this.shapes[key], side === 'L');
+    }
+    add('torso', this.shapes.torso);
+    add('head', this.shapes.head);
+    $('injuryParts').innerHTML = parts.join('');
+    $('injuryCuts').innerHTML = cuts.join('');
+    this.parts = Array.from($('injuryParts').children, path => ({
+      path, id: path.dataset.part, cut: $('injuryCuts').querySelector(`[data-cut="${path.dataset.part}"]`)
+    }));
+  },
+  render(y, race) {
+    const form = Object.hasOwn(this.lower, race) ? race : 'human';
+    if (form !== this.form) this.build(form);
+    let changed = false;
+    for (const part of this.parts) {
+      const { id, path, cut } = part;
+      const lost = !!y.missing?.includes(id), bleeding = !!y.bleed && !!y.cuts?.includes(id);
+      const hp = lost ? 0 : clamp(y.limbHp?.[id] ?? 100, 0, 100);
+      if (hp === part.hp && lost === part.lost && bleeding === part.bleeding) continue;
+      changed = true;
+      part.hp = hp; part.lost = lost; part.bleeding = bleeding;
+      const f = clamp((hp - SH.LIMB_CRITICAL) / (100 - SH.LIMB_CRITICAL), 0, 1);
+      path.style.color = `rgb(${Math.round(175 + 80 * f)},${Math.round(12 + 243 * f)},${Math.round(17 + 238 * f)})`;
+      path.classList.toggle('lost', lost);
+      path.classList.toggle('critical', !lost && hp <= SH.LIMB_CRITICAL);
+      cut.setAttribute('display', bleeding ? 'inline' : 'none');
+    }
+    if (changed) {
+      const list = new Set();
+      for (const { id, lost, hp, bleeding } of this.parts) {
+        if (hp < 100 || bleeding) list.add((PIECE_NAME[id] || id) + (lost ? ' missing' : ' ' + Math.ceil(hp) + '%') + (bleeding ? ', bleeding' : ''));
+      }
+      $('injuryDoll').setAttribute('aria-label', [...list].join('. ') || 'All body parts healthy');
+    }
+  }
+};
 function updateHUD(dt, h) {
   { const F = updateHUD.fps || (updateHUD.fps = { n: 0, t: performance.now(), v: 0 }); F.n++; const tn = performance.now(); if (tn - F.t >= 500) { F.v = Math.round(F.n * 1000 / (tn - F.t)); F.n = 0; F.t = tn; } }   /* frames drawn a second, shown in the corner so a slow picture can be told from a stiff animation */
   const ret = $('reticle'); ret.style.left = Input.mx + 'px'; ret.style.top = Input.my + 'px';
@@ -9770,6 +9870,7 @@ function updateHUD(dt, h) {
     const bw = $('breathwrap'); if (bw) { bw.classList.toggle('hidden', !(under || Net.breath < mx - 0.5)); $('breathfill').style.width = clamp(Net.breath / mx * 100, 0, 100) + '%'; bw.classList.toggle('low', Net.breath < mx * 0.25); }
     const dv = $('diveTint'); if (dv) dv.style.opacity = clamp(((Net.dive || 0) - 0.2) / 2.5, 0, 0.55) + (under && Net.breath < 6 ? 0.2 * (0.5 + 0.5 * Math.sin(performance.now() / 160)) : 0);
     if (under && Math.random() < 0.06) { const c0 = me(); if (c0) FXS.spawn(_sfx.set(c0.pos.x + rand(-0.15, 0.15), c0.pos.y + 1.5, c0.pos.z + rand(-0.15, 0.15)), rand(-0.1, 0.1), rand(0.6, 1.1), rand(-0.1, 0.1), 0xd8f0ff, rand(0.5, 0.9), -0.4); } }
+  InjuryHUD.render(y, c.race || y.race || Level.p?.race);
   $('hpfill').style.width = Math.max(0, y.hp / y.maxHp * 100) + '%'; $('stafill').style.width = clamp(Net.sta / SH.STA.max * 100, 0, 100) + '%'; $('stawrap').classList.toggle('low', Net.sta < SH.STA.max * 0.25); $('manafill').style.width = clamp(Net.mana == null ? 100 : Net.mana / SH.MANA.max * 100, 0, 100) + '%';
   { const T = (id, a, b) => { const e = $(id), s = Math.max(0, Math.round(a)) + ' / ' + Math.round(b); if (e && e.textContent !== s) e.textContent = s; }; T('hpnum', y.hp, y.maxHp); T('stanum', Net.sta, SH.STA.max); T('mananum', Net.mana == null ? SH.MANA.max : Net.mana, SH.MANA.max); }
   { const ab = $('actbar'); if (Net.band > 0) { ab.classList.remove('hidden'); $('actlbl').textContent = 'Bandaging…'; $('actfill').style.width = Net.band * 100 + '%'; } else if (Net.rHold > 0.12) { ab.classList.remove('hidden'); $('actlbl').textContent = Net.armed ? 'Sheathing weapons…' : 'Drawing weapons…'; $('actfill').style.width = Math.min(1, Net.rHold) * 100 + '%'; } else ab.classList.add('hidden'); }
@@ -9780,7 +9881,7 @@ function updateHUD(dt, h) {
     $('actlbl').textContent = ['Single plot', 'Three in a row', '3 × 3 patch'][SH.FARM.waterTier(held)];
     $('actfill').style.width = Math.min(1, held / SH.FARM.patchTime) * 100 + '%';
   }
-  const st = []; if (y.bleed) st.push('Bleeding'); if (y.st === 'kd') st.push('Knocked down'); if (y.st === 'down') st.push('Downed — bleeding out');
+  const st = []; if (y.bleed) st.push('Bleeding'); if (y.st === 'kd') st.push('Knocked down'); if (y.st === 'down') st.push('Downed');
   if (y.fxs && y.fxs.length) { const el = performance.now() / 1000 - (Net.youAt || 0); for (const f of y.fxs) { const l = Math.max(0, f[1] - el); if (l > 0) st.push(`${f[0]} ${Math.floor(l / 60)}:${String(Math.floor(l % 60)).padStart(2, '0')}`); } }
   if (y.missing && y.missing.length) st.push('Missing: ' + y.missing.map(m => PIECE_NAME[m]).join(', '));
   $('status').textContent = st.join(' · ');

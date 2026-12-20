@@ -383,6 +383,13 @@ function renderDoll(dt) {
 const INV_N = SH.INV_SIZE;
 const UI = {
   drag: null, hoverKey: null, craftOpen: false, conOpen: false, chatOpen: false,
+  cancelDrag() {
+    if (!this.drag) return;
+    this.drag = null;
+    $('ghost').classList.add('hidden');
+    $('dropHint').classList.add('hidden');
+    document.querySelectorAll('#invPanel .over, #invPanel .can, #hotbar .over').forEach(o => o.classList.remove('over', 'can'));
+  },
   init() {
     const grid = $('grid'); for (let i = 0; i < INV_N; i++) { const d = document.createElement('div'); d.className = 'cell'; d.dataset.idx = i; grid.appendChild(d); }
     const panel = $('invPanel');
@@ -398,13 +405,17 @@ const UI = {
       if (!dr.moved) return; const g = $('ghost'); g.style.left = e.clientX + 'px'; g.style.top = e.clientY + 'px';
       const el = document.elementFromPoint(e.clientX, e.clientY); document.querySelectorAll('.over').forEach(o => o.classList.remove('over'));
       const tg = el && (el.closest('.slot') || el.closest('.cell') || el.closest('#dollWrap') || el.closest('.hb')); if (tg) tg.classList.add('over');
-      $('dropHint').classList.toggle('hidden', dr.id === 'card_stack' || !!(el && (el.closest('#invPanel') || el.closest('#hotbar'))));
+      $('dropHint').classList.toggle('hidden', dr.id === 'card_stack' || el !== $('inv'));
     });
     addEventListener('pointerup', e => {
-      const dr = this.drag; if (!dr) return; this.drag = null; $('ghost').classList.add('hidden'); $('dropHint').classList.add('hidden');
-      document.querySelectorAll('.over,.can').forEach(o => o.classList.remove('over', 'can')); if (!dr.moved) return;
-      this.handleDrop(dr, document.elementFromPoint(e.clientX, e.clientY));
+      const dr = this.drag;
+      if (!dr) return;
+      const target = dr.moved && document.elementFromPoint(e.clientX, e.clientY);
+      this.cancelDrag();
+      if (target) this.handleDrop(dr, target);
     });
+    addEventListener('pointercancel', () => this.cancelDrag());
+    addEventListener('blur', () => this.cancelDrag());
     panel.addEventListener('dblclick', e => { const cell = e.target.closest('.cell'), slot = e.target.closest('.slot'); const cs = cell && Net.you.inv[+cell.dataset.idx]; if (cs && cs.id === 'bandage') send({ t: 'inv', op: 'bandage' }); else if (cs && SH.ITEMS[cs.id] && SH.ITEMS[cs.id].kind === 'key') send({ t: 'inv', op: 'usekey', idx: +cell.dataset.idx }); else if (cs && ITEMS[cs.id] && ITEMS[cs.id].food) send({ t: 'inv', op: 'eat', idx: +cell.dataset.idx }); else if (cs && SH.ITEMS[cs.id] && SH.ITEMS[cs.id].tree) send({ t: 'inv', op: 'plant', idx: +cell.dataset.idx }); else if (cs) send({ t: 'inv', op: 'equip', idx: +cell.dataset.idx }); else if (slot) send({ t: 'inv', op: 'unequip', slot: slot.dataset.slot }); });
     panel.addEventListener('mouseover', e => { if (!Net.you) return; const cell = e.target.closest('.cell'), slot = e.target.closest('.slot'); const s = cell ? Net.you.inv[+cell.dataset.idx] : null; const id = s ? s.id : slot ? Net.you.equip[slot.dataset.slot] : null; const inst = s || (slot && Net.you.eqx && Net.you.eqx[slot.dataset.slot]) || null, hk = id ? id + (cell ? '#' + cell.dataset.idx : '') + (inst && inst.en ? inst.en.k + inst.en.t : '') : null; if (hk !== this.hoverKey) { this.hoverKey = hk; this.tip(id, inst); } });
     $('invClose').onclick = () => this.toggleInv(false);
@@ -722,6 +733,8 @@ const UI = {
   toggleInv(on) {
     if (on === undefined) on = !G.invOpen; if (on && (!Net.you || Net.you.dead)) return;
     if (on && !G.invOpen) SFX.play('book_open', null, { v: 0.45, jit: 0.04 }); G.invOpen = on; $('inv').classList.toggle('hidden', !on);
+    document.body.classList.toggle('inventory-open', on);
+    if (!on) this.cancelDrag();
     const cr = $('craft'); if (cr.parentElement !== $('invBody')) $('invBody').appendChild(cr); this.craftOpen = on; cr.classList.toggle('hidden', !on);
     if (on) { Input.lDown = Input.rDown = false; this.refresh(); this.closeLoot(); } else this.tip(null);
   },
@@ -1022,7 +1035,7 @@ const UI = {
   },
   handleDrop(dr, el) {
     const hbEl = el && el.closest('.hb'); if (hbEl) { const i = +hbEl.dataset.i; const j = Hotbar.slots.indexOf(dr.id); if (j >= 0) Hotbar.slots[j] = Hotbar.slots[i]; Hotbar.slots[i] = dr.id; Hotbar.known.add(dr.id); Hotbar.save(); Hotbar.render(true); return; }
-    const slotEl = el && el.closest('.slot'), cellEl = el && el.closest('.cell'), dollEl = el && el.closest('#dollWrap'), inPanel = el && el.closest('#invPanel'); const d = ITEMS[dr.id] || {};
+    const slotEl = el && el.closest('.slot'), cellEl = el && el.closest('.cell'), dollEl = el && el.closest('#dollWrap'); const d = ITEMS[dr.id] || {};
     if (slotEl || dollEl) {
       if (dr.src.type !== 'cell') return;
       if (SH.enchKind(dr.id)) { const sl = slotEl && slotEl.dataset.slot, tid = sl && Net.you.equip[sl]; if (tid && SH.enchFits(dr.id, tid)) send({ t: 'inv', op: 'enhance', from: dr.src.idx, slot: sl }); else feed(SH.enchKind(dr.id) === 'whetstone' ? 'Drag a whetstone onto a weapon, at an anvil' : 'Drag a rune onto a piece of armour or a cape, at an anvil', 'info'); return; }
@@ -1033,7 +1046,8 @@ const UI = {
       const idx = +cellEl.dataset.idx;
       if (dr.src.type === 'cell') send({ t: 'inv', op: 'move', from: dr.src.idx, to: idx });
       else send({ t: 'inv', op: 'unequip', slot: dr.src.slot, idx });
-    } else if (!inPanel) {
+    } else if (el === $('inv')) {
+      // Only the exposed backdrop drops items. Hotbar gaps and other UI are safe.
       if (dr.src.type === 'cell') send({ t: 'inv', op: 'drop', idx: dr.src.idx, all: true }); else send({ t: 'inv', op: 'drop', slot: dr.src.slot });
       SFX.thunk();
     }

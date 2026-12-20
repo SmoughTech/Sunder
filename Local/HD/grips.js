@@ -103,19 +103,19 @@ window.PlayGrips=(()=>{
        }
      }
    }
-   const a=s.mountC&&!s.seat&&s.armed===false&&globalThis.PlayEnvironment?.crew?.frame(s);
+   const a=s.mountC&&!s.horse&&!s.seat&&s.armed===false&&globalThis.PlayEnvironment?.crew?.frame(s);
    if(a?.helm&&s._rip?.hw===1&&a.boat===s.mountC){
      // Use the original wrist targets, with the palm parallel to the shaft
      // or tangent to the wheel. The deck rotation is applied after fitting.
-     const yaw=Math.atan2(a.s,a.co)-s.yaw,boat=a.boat;
+     const boat=a.boat;
      for(const side of ['L','R']){
        if(goals[side])continue;
        const sign=side==='L'?1:-1,hand=s._rip['ha'+side],x=hand.x-a.base.x,z=hand.z-a.base.z;
-       const oar=boat.boatParts.oars?.[sign>0?1:0];
+       const p=new V(a.co*x-a.s*z,hand.y-a.base.y,a.s*x+a.co*z);
+       const oar=boat.boatParts?.oars?.[sign>0?1:0];
        const axis=oar?new V(-sign,0,0).applyQuaternion(oar.quaternion):
-          new V(-sign*(hand.y-a.base.y-1.05),sign*(a.co*x-a.s*z),0);
-       const p=new V(hand.x-s.pos.x,hand.y-(s.gyS||0),hand.z-s.pos.z).applyAxisAngle(Y,-s.yaw);
-       goals[side]={point:B.local(p),axis:axis.applyAxisAngle(Y,yaw).applyQuaternion(B.inv).normalize()}
+          new V(-sign*(p.y-1.05),sign*p.x,0);
+       goals[side]={point:B.local(p),axis:axis.applyQuaternion(B.inv).normalize()}
      }
    }
    return goals

@@ -346,10 +346,10 @@ const playHD=(()=>{
    const stride=m.spider?Skitter.distance(clip):m.id==='gorgon'?GorgonCoil.distance(clip):m.c.horse?.studioStride?.(clip==='run')||m.strideDistance;
    e.phase=phase??((e.phase+dt*(moving?speed/(stride||(clip==='run'?3.3:1.9)):1/Creatures.info(m.id,clip).seconds))%1)
  }
- function follow(e,source,dt){
+ function follow(e,source,dt,yaw,resetCloth){
    const {model:m,phase,clip}=e,c=m.c;
    c.pos.set(0,0,0);c.vel.copy(source.vel).applyQuaternion(inverse);
-   c.yaw=0;c.faceYaw=source.faceYaw-source.yaw;c.phase=source.phase;
+   c.yaw=0;c.faceYaw=source.faceYaw-yaw;c.phase=source.phase;
    for(const k of ['_f','_tu','_fT','_rT','bladeDir','aimDirW','bowUp'])c[k].copy(source[k]).applyQuaternion(inverse);
    for(const k of JOINTS){
     point(c.joints[k],source.joints[k]);
@@ -415,7 +415,7 @@ const playHD=(()=>{
    if(source.missing.size)for(const k in c.segs)if(!source.segs[k])c.segs[k].visible=false;
    HDKit.poseArmor(m);m.root.updateMatrixWorld(true);m.fitArmor?.();
    if(m.gear.legs||m.gear.feet)LowerGear.pose(m);
-   m.tailMotion?.(clip,phase,dt);m.cloth?.(clip,phase,Math.min(dt,.1))
+   m.tailMotion?.(clip,phase,dt);m.cloth?.(clip,phase,resetCloth?0:Math.min(dt,.1))
  }
  function matches(c){
    if(!c||c.gone||!c.drawJ||!c.segs?.torso?.parent||!c.segs.torso.visible)return 'unavailable';
@@ -457,13 +457,29 @@ const playHD=(()=>{
      const m=e.model;
      active.add(c);
      {const d2=self?0:c.pos.distanceToSquared(G.player?.pos||c.pos);e.near=d2<81;e.far=d2>900}
-     origin.set(c.pos.x,c.gyS||0,c.pos.z);rotation.setFromAxisAngle(up,c.yaw);inverse.copy(rotation).invert();
+     // The predictor steers from the hull centre. Simulate clothing at the
+     // actual seat so turning the cursor cannot swing the pins around the ship.
+     const boat=!e.custom&&!c.horse&&c.mountC?.D?.boat&&!c.mountC.gone?c.mountC:null;
+     const seat=boat&&globalThis.PlayEnvironment?.crew?.frame(c);
+     let yaw=c.yaw;
+     if(seat?.helm){
+       origin.copy(seat.base);
+       if(!c.seat&&c.armed===false)yaw=Math.atan2(seat.s,seat.co);
+     }else if(boat){
+       // Reduced water uses the native saddle, with no wave frame.
+       origin.copy(c.drawJ.pelvis);
+       origin.y-=SH.BOATS[boat.sp].deck ? .95 : .44;
+     }else origin.set(c.pos.x,c.gyS||0,c.pos.z);
+     rotation.setFromAxisAngle(up,yaw);inverse.copy(rotation).invert();
+     // Refit on boarding or release, even if a remote pose would otherwise
+     // be reused. Cloth in the old coordinates must not carry velocity across.
+     const anchor=seat||boat,changed=anchor!==(e.anchor??null);
      // Accumulate elapsed motion between remote fits. The local player
      // always fits immediately. Custom rigs share the same time budget.
      const step=c.frozen>0?0:dt;
      e.wait=(e.wait||0)+step;
      const age=frameN-(e.posed??-99),every=cadence(e,c);
-     if(self||!e.fitted||c.preview||c.scene!==scene||(age>=every&&spare!==false)||age>=every*5){
+     if(self||changed||!e.fitted||c.preview||c.scene!==scene||(age>=every&&spare!==false)||age>=every*5){
        const t0=performance.now();
        m.root.position.setScalar(0);m.root.quaternion.identity();m.root.scale.setScalar(1);m.root.updateMatrixWorld(true);
        handDetail(e,c);
@@ -471,7 +487,8 @@ const playHD=(()=>{
        if(e.custom){
          PlayRaceMotion.pose(m,c,e.clip,e.phase,Math.min(.1,e.wait),!e.fitted);
          if(c.race==='arachnid')m.root.scale.multiplyScalar(.72)
-       }else follow(e,c,e.wait);
+       }else follow(e,c,e.wait,yaw,changed);
+       e.anchor=anchor;
        e.fitted=true;e.wait=0;e.posed=frameN;
        (e.rest=e.rest||{p:new V(),q:new Q(),s:new V()}).p.copy(m.root.position);e.rest.q.copy(m.root.quaternion);e.rest.s.copy(m.root.scale);
        if(!self){spent+=performance.now()-t0;stats.posed++}

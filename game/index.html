@@ -49,6 +49,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--ink);
 @keyframes fin{from{transform:translateX(20px);opacity:0}}
 #buildBar{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);width:min(1040px,96vw);background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:6px 8px 5px;pointer-events:auto;z-index:6}
 #bbTop{display:flex;align-items:baseline;gap:12px;padding:0 4px 5px;min-height:22px}#bbName{font:600 15px Georgia,serif;color:var(--gold2);white-space:nowrap}#bbCost{flex:1;font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#bbCost .ok{color:#9fd49a}#bbCost .no{color:#e08a78}
+#bbCost.powerCost{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+@media(max-width:970px){#buildBar #bbTabs span{padding-inline:5px}}
 #bbSearch{width:170px;background:rgba(0,0,0,.45);border:1px solid var(--line);color:var(--ink);padding:4px 8px;border-radius:3px;font-size:13px;outline:none}#bbSearch:focus{border-color:var(--gold)}
 #bbItems{display:flex;gap:5px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:thin}#bbItems .bi{flex:none;padding:6px 10px;border:1px solid rgba(255,255,255,.1);border-radius:3px;background:rgba(255,255,255,.04);font-size:13px;color:var(--ink);cursor:pointer;white-space:nowrap}#bbItems .bi:hover{border-color:var(--line)}#bbItems .bi.on{border-color:var(--gold);background:rgba(217,178,95,.2);color:var(--gold2)}#bbItems .bi small{color:var(--dim);margin-left:6px}#bbItems .none{color:var(--dim);font-size:13px;padding:6px}
 #bbTabs{display:flex;gap:3px;flex-wrap:wrap;border-top:1px solid rgba(255,255,255,.07);padding-top:5px}#bbTabs span{padding:4px 10px;font:600 12px Georgia,serif;color:var(--dim);cursor:pointer;border-radius:3px;border:1px solid transparent}#bbTabs span:hover{color:var(--ink)}#bbTabs span.on{color:var(--gold2);border-color:var(--line);background:rgba(217,178,95,.12)}#bbTabs span.rm{margin-left:auto;color:#e0907c}
@@ -223,6 +225,34 @@ html.joining #joinStatus{display:flex;flex-direction:column;align-items:center;c
 .pgrid{display:grid;grid-template-columns:repeat(6,46px);gap:4px;padding:4px 12px 8px}.pgrid .pc{position:relative;width:46px;height:46px;border:1px solid var(--line);background:rgba(0,0,0,.45);border-radius:3px;display:flex;align-items:center;justify-content:center}.pgrid .pc img{width:38px;height:38px;pointer-events:none}.pgrid .pc i{position:absolute;right:2px;bottom:0;font:600 10px system-ui;font-style:normal;color:#e8e0cc;text-shadow:0 1px 2px #000;pointer-events:none}.pgrid .pc.put{cursor:pointer}.pgrid .pc.put:hover{border-color:var(--gold);background:rgba(217,178,95,.2)}.pgrid .pc.no{opacity:.35}.phead{padding:6px 12px 3px;font:600 11px system-ui;letter-spacing:.08em;color:var(--gold2);text-transform:uppercase;display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line)}.phead .fr{color:var(--dim);font-weight:400;letter-spacing:0;text-transform:none}
 #lootPanel .lhint{padding:6px 12px;font:11px system-ui;color:var(--dim);border-top:1px solid rgba(255,255,255,.06)}
 #invBody #craft{position:static;width:350px;max-height:none;height:430px;box-shadow:none;flex:none}#invBody #craft h3 #craftClose{display:none}
+#powerPanel{position:fixed;right:clamp(12px,calc(50vw - 457px),20vw);bottom:var(--spellbar-clearance,122px);z-index:6;pointer-events:auto;width:min(358px,calc(100vw - 24px));max-height:calc(100vh - var(--spellbar-clearance,122px) - 14px);overflow:auto;background:linear-gradient(125deg,#2b2418e6,transparent 36%),#15120ff5;border:1px solid var(--line);border-radius:4px;box-shadow:0 12px 40px #0009;font:13px/1.4 system-ui;font-variant-numeric:tabular-nums}
+#powerPanel h3,#powerPanel .driveState,#powerPanel .powerRow{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#powerPanel h3{margin:0;padding:8px 14px;border-bottom:1px solid var(--line);color:var(--gold2);font:normal 16px Georgia,serif;letter-spacing:.1em;text-transform:uppercase}
+#powerClose{border:0;color:var(--gold2);background:none;font-size:20px;cursor:pointer;padding:0 3px}
+#powerPanel>div{padding:10px 14px;border-bottom:1px solid #ffffff14}
+#powerPanel .driveState{background:#0003;color:var(--gold2)}
+#powerPanel .active{color:#b4db97}
+#powerRate{white-space:nowrap}
+#powerPanel .powerTrack{height:6px;margin:7px 0;background:#080705;overflow:hidden;border-radius:3px}
+#powerPanel .powerTrack>div{height:100%;background:linear-gradient(90deg,#ac7a39,#f3d998)}
+#powerPanel #powerEnergy{background:#9dc578}
+#powerPanel b,#powerPanel strong{font-weight:600;overflow-wrap:anywhere}
+#powerPanel b{color:var(--gold2)}
+#powerPanel small{display:block;color:#c0b7a4;font:12px/1.4 system-ui;margin-top:6px}
+#powerPanel .mini:enabled:hover,#powerClose:hover{color:white}
+#powerPanel .mini:disabled{cursor:default;opacity:.5}
+#powerPanel .powerRow+.powerRow,#powerPanel button[data-power-op=hitch],#powerPanel button[data-power-op=release]{margin-top:7px}
+#powerOrder{margin-top:12px;border-top:1px solid #ffffff14;padding:10px 0 5px}
+#powerOrder>label{display:flex;align-items:center;gap:6px;margin-bottom:8px;color:var(--gold2);cursor:pointer}
+#powerOrder input[type=checkbox]{accent-color:var(--gold);margin:0}
+#powerOrder .powerRow>*{flex:1;font-size:12px;min-width:0}
+#powerOrder input[type=number]{display:block;width:100%;margin-top:3px;background:#0005;border:1px solid var(--line);border-radius:3px;color:var(--ink);padding:5px 8px;font:14px system-ui}
+#powerOrder input:focus{outline:1px solid var(--gold)}
+#powerOrder small+.powerRow{margin-top:10px}
+#powerSave{background:linear-gradient(#684d23,#392810)}
+#powerPanel #powerNetwork{font-size:12px;color:#cfc5b1;background:#0002;overflow-wrap:anywhere}
+#powerNetwork strong{font:600 14px Georgia,serif;color:var(--gold2)}
+#powerLinks{margin-top:5px}
 #firePanel{--fire-bottom:var(--spellbar-clearance,122px);position:fixed;left:50%;bottom:var(--fire-bottom);transform:translateX(-50%);z-index:6;width:min(360px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.6);pointer-events:auto}
 #firePanel h3{margin:0;padding:10px 14px;font:normal 15px Georgia,serif;letter-spacing:.12em;color:var(--gold2);border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
 #firePanel .sec{padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.05)}
@@ -1011,6 +1041,42 @@ body.inventory-open #fbar{display:none!important}
     <span class="k">Law</span><span>Attacking innocent people or looting someone else's bag flags you red. Guards attack flagged players.</span>
   </div></div></div>
 </div>
+<section id="powerPanel" class="hidden" aria-labelledby="powerTitle">
+  <h3><span id="powerTitle"></span><button type="button" id="powerClose" aria-label="Close machine controls" title="Close (Esc)">&times;</button></h3>
+  <div class="driveState"><strong id="powerStatus" role="status"></strong><span id="powerRate"></span></div>
+  <div id="powerSaw" class="hidden">
+    <div class="powerRow"><span id="powerRecipe"></span><b id="powerPercent"></b></div>
+    <div class="powerTrack"><div id="powerProgress"></div></div>
+    <div class="powerRow"><span>Logs in pallets <b id="powerLogs"></b></span><span>Planks stored <b id="powerPlanks"></b></span></div>
+    <form id="powerOrder">
+      <label><input id="powerEnabled" type="checkbox"> Saw logs automatically</label>
+      <div class="powerRow">
+        <label>Keep this many logs<input type="number" min="0" max="9999" required id="powerReserve"></label>
+        <label>Plank target<input type="number" min="0" max="9999" required id="powerTarget"></label>
+      </div>
+      <small>Set the target to 0 to keep cutting until storage fills.</small>
+      <div class="powerRow"><button id="powerSave" class="mini" type="submit">Apply order</button><button id="powerCraft" class="mini" type="button" title="Cut planks into sticks under Supplies">Manual crafting</button></div>
+    </form>
+    <small id="powerStorage"></small>
+  </div>
+  <div id="powerHorse" class="hidden">
+    <div class="powerRow"><b id="powerAnimal"></b><span id="powerStamina"></span></div>
+    <div class="powerTrack"><div id="powerEnergy"></div></div>
+    <div class="powerRow"><span id="powerFeed"></span><button class="mini" data-power-op="feed">Add wheat</button></div>
+    <div class="powerRow"><span id="powerWater"></span><button class="mini" data-power-op="water">Pour a bucket</button></div>
+    <button class="mini" data-power-op="hitch">Hitch nearest horse</button><button class="mini" data-power-op="release">Unhitch horse</button>
+    <small id="powerHorseHint"></small>
+  </div>
+  <div id="powerCrank" class="hidden">
+    <div class="powerRow"><button class="mini" data-power-op="crank">Start cranking</button><span id="powerOperator"></span></div>
+    <small>Cranking costs stamina. Move away to stop.</small>
+  </div>
+  <div id="powerNetwork">
+    <div class="powerRow"><strong>Drivetrain</strong><span id="powerSupply"></span></div>
+    <div id="powerLinks"></div>
+    <small id="powerHint"></small>
+  </div>
+</section>
 <div id="firePanel" class="hidden"><h3><span id="fireTitle">CAMPFIRE</span><span style="cursor:pointer" id="fireClose">✕</span></h3>
   <div class="sec"><div id="fireState"></div><div id="fuelbar"><div id="fuelfill"></div></div><button class="mini" id="fuelBtn">Add carried fuel</button> <button class="mini" id="fireOut">Put out</button> <span id="fuelHint" style="font-size:11px;color:var(--dim)"></span></div>
   <div class="sec"><div style="font-size:11px;color:var(--dim);margin-bottom:6px" id="fireSlotsHdr">Cooking (click a finished item to take it)</div><div class="fslots" id="fslots"></div></div>
@@ -1086,7 +1152,7 @@ body.inventory-open #fbar{display:none!important}
   <label title="Allow hand crafting and workstations on this tile to use these materials. Uncheck to exclude this container from crafting and sorting."><input id="poolEnabled" type="checkbox">Include in tile materials pool</label>
   <span id="poolTile"></span>
   <button class="mini" data-sort-pool="chests" title="Consolidate your pooled chests on this tile. Chests with different access settings stay separate.">Sort all chests <span></span></button>
-  <button class="mini" data-sort-pool="stockpiles" title="Sort your pooled stockpiles on this tile. Fill log pallets, stick barrels and rock boxes first. Storage with different access settings stays separate.">Sort all stockpiles <span></span></button>
+  <button class="mini" data-sort-pool="stockpiles" title="Sort your pooled stockpiles on this tile. Fill log pallets, plank pallets, stick barrels and rock boxes first. Storage with different access settings stays separate.">Sort all stockpiles <span></span></button>
 </div>
 <div class="lhead"><span id="storeInL">Inside</span><button class="mini" id="storeTakeAll">Take all</button></div><div id="storeIn" class="slist"></div><div class="phead"><span>Your inventory <span class="fr" id="storeFree"></span></span><button class="mini" id="storePutAll">Put all</button></div><div id="storeMine" class="pgrid"></div><div class="lhint">Click moves one · Ctrl+click or right-click moves one stack · Shift+click moves all of it · <kbd>F</kbd> or <kbd>Esc</kbd> closes</div></div>
 <div id="lootPanel" class="hidden"><h3><span>LOOT</span><span><button class="mini" id="lootAll">Take all</button> <span style="cursor:pointer" id="lootClose">✕</span></span></h3><div id="lootList"></div><div class="phead"><span>Your inventory <span class="fr" id="lootFree"></span></span></div><div id="lootInv" class="pgrid"></div><div class="lhint">Click an item to take it · double-tap <kbd>E</kbd> takes all · <kbd>F</kbd> or <kbd>Esc</kbd> closes</div></div>
@@ -6586,8 +6652,14 @@ function onEvent(e) {
     case 'craft': { const t = Net.chars.get(e.id); if (t) { if (e.id === Net.myId) SFX.pickup(); else SFX.click(t.c.pos); for (let i = 0; i < 10; i++) FXS.spawn(t.c.joints.haR, rand(-1, 1), rand(0, 2), rand(-1, 1), 0xf3d998, 0.4); } break; }
     case 'plant': Plants.set(e.p); break;
     case 'harvest': { const p = new V3(e.x, GH(e.x, e.z) + 0.3, e.z); if (!SFX.play('step_grass', p, { v: 0.45, rate: 1.3 })) SFX.noise({ dur: 0.18, f: 1400, f2: 600, q: 1.2, v: 0.25, pos: p }); for (let i = 0; i < 8; i++) FXS.spawn(p, rand(-1, 1), rand(0.5, 2), rand(-1, 1), e.type === 'berry' ? 0xc0182a : 0x8aa04a, rand(0.3, 0.6), 6); break; }
-    case 'struct': Structs.set(e.s); if (e.s.type === 'guard_post') Forts.refresh(); break;
-    case 'sgone': Structs.remove(e.id); break;
+    case 'power': {
+      const s = Structs.map.get(e.id);
+      if (s) s.power = e.power;
+      if (UI.powerId === e.id) UI.renderPower();
+      break;
+    }
+    case 'struct': Structs.set(e.s); if (e.s.type === 'guard_post') Forts.refresh(); if (UI.powerId === e.s.id) UI.renderPower(); break;
+    case 'sgone': Structs.remove(e.id); if (UI.powerId === e.id) UI.closePower(); break;
     case 'built': { const s = Structs.map.get(e.id); const p = s ? new V3(s.x, (s.y || 0) + 0.5, s.z) : null; if (p) { if (!SFX.play('plank', p, { v: 0.6 })) SFX.tone({ f: 300, f2: 600, dur: 0.3, v: 0.25, type: 'triangle', pos: p }); for (let i = 0; i < 24; i++) FXS.spawn(p, rand(-1.5, 1.5), rand(0.5, 2.5), rand(-1.5, 1.5), 0xf3d998, rand(0.4, 0.8), 4); } break; }
     case 'drink': { const t = Net.chars.get(e.id); if (t) { const p = t.c.joints.headTop.clone(); FXB.burst(p, e.big ? 30 : 12, e.big ? 3 : 1.6, e.col, 0.1, 2.5); } break; }
     case 'eat': { const t = Net.chars.get(e.id); if (t && !SFX.play('eat', t.c.joints.headTop, { v: 0.35 })) SFX.noise({ dur: 0.25, f: 700, f2: 300, q: 2, v: 0.25, pos: t.c.joints.headTop }); break; }
@@ -6611,6 +6683,7 @@ function connect(url, acct) {
   ws.onerror = () => { };
 }
 function resetWorld() {
+  if (UI.powerId) UI.closePower();
   cancelQuickStep(); Net.quickReady = 0;
   for (const id of [...Net.chars.keys()]) removeChar(id); Net.looks.clear();
   Items.clear(); Shots.clear(); for (const g of G.gibs) g.dispose(); G.gibs = []; Debris.clear(); Blood.clear(); Decals.clear(); Net.hist = []; Net.offset = null; Net.mountId = 0; Net.ride = null;
@@ -7270,6 +7343,7 @@ function lightModel(g, type, m, ghost, on) {
 function structModel(type, ghost, frac, d) {
   if (SH.BUILDS[type] && ((SH.BUILDS[type].piece && type !== 'guard_post' && type !== 'claim_tower' && type !== 'lookout' && !SH.PENS[type] && !SH.BUILDS[type].prefab && type !== 'house_roof' && type !== 'dock') || type === 'bed')) return pieceModel(type, ghost, frac, d);
   const g = new THREE.Group(); const m = c => ghost ? GHOST_MAT : mat(c);
+  if (ghost && (SH.POWER[type] || type === 'plank_pallet') && Structs.millPreview) return Structs.millPreview(type);
   if (SH.PENS[type]) { penModel(g, type, m, ghost, d); if (!ghost) mergeGroup(g); return g; }
   if (SH.LIGHTS[type] && type !== 'firefly_lamp') { lightModel(g, type, m, ghost, !(d && d.off)); return g; }
   if (SH.BOATS[type]) { boatModel(g, type, m, 0x7a5232); return g; }
@@ -7519,7 +7593,7 @@ const Structs = {
       Object.assign(s, { built: !!d.built, user: d.user || 0, ly: d.ly, ship: d.ship, lvl: d.lvl, lx: d.lx, lz: d.lz, lrot: d.lrot, owner: d.owner, perm: d.perm || null, inv: d.inv || null, xi: d.xi || null, og: d.og || null, bh: d.bh || '', slots: d.slots || [], orders: d.orders, have: d.have || {}, fuel: d.fuel || 0, gname: d.gname, at: performance.now() / 1000 }); if (UI.storeId === s.id) UI.renderStore(); return; }
     const piece = !!(B.piece || d.type === 'bed');
     const frac = d.built ? 1 : Object.keys(B.needs).reduce((a, k) => a + Math.min(B.needs[k], (d.have || {})[k] || 0), 0) / Object.values(B.needs).reduce((a, n) => a + n, 0);
-    const mkey = d.type === 'guildstone' ? 'gs' + (d.way ? 1 : 0) : d.type === 'dock' ? 'dk' + (d.lv || 1) : d.type === 'settle_sign' ? 'S' + (d.open ? 1 : 0) : SH.BUILDS[d.type].shape === 'window' ? 'w' + (d.shut ? 1 : 0) : SH.LIGHTS[d.type] ? 'L' + (d.off ? 0 : 1) : SH.PENS[d.type] ? 'pen' + (d.pen && Object.keys(d.pen.food || {}).length ? 1 : 0) + Math.min(5, (d.pen && d.pen.eggs) || 0) : d.type === 'sawhorse' ? (d.log || '') : d.type === 'farm_plot' ? (d.crop || '') + ':' + Math.floor((d.g || 0) * 4) + ':' + (d.wet ? 1 : 0) : SH.isCookingFire(d.type) ? (d.pot ? 'pot' : '') : SH.BUILDS[d.type] && SH.BUILDS[d.type].store && d.type !== 'stockpile' ? 'n' + Math.ceil((d.inv ? Object.values(d.inv).reduce((a, k) => a + k, 0) : 0) / (SH.BUILDS[d.type].store.cap / 6)) : d.type === 'stockpile' && d.inv ? Object.keys(d.inv).join(',') + ':' + Math.ceil(Object.values(d.inv).reduce((a, k) => a + k, 0) / 6) : '';
+    const mkey = d.type === 'plank_pallet' ? JSON.stringify(d.inv || {}) : d.type === 'guildstone' ? 'gs' + (d.way ? 1 : 0) : d.type === 'dock' ? 'dk' + (d.lv || 1) : d.type === 'settle_sign' ? 'S' + (d.open ? 1 : 0) : SH.BUILDS[d.type].shape === 'window' ? 'w' + (d.shut ? 1 : 0) : SH.LIGHTS[d.type] ? 'L' + (d.off ? 0 : 1) : SH.PENS[d.type] ? 'pen' + (d.pen && Object.keys(d.pen.food || {}).length ? 1 : 0) + Math.min(5, (d.pen && d.pen.eggs) || 0) : d.type === 'sawhorse' ? (d.log || '') : d.type === 'farm_plot' ? (d.crop || '') + ':' + Math.floor((d.g || 0) * 4) + ':' + (d.wet ? 1 : 0) : SH.isCookingFire(d.type) ? (d.pot ? 'pot' : '') : SH.BUILDS[d.type] && SH.BUILDS[d.type].store && d.type !== 'stockpile' ? 'n' + Math.ceil((d.inv ? Object.values(d.inv).reduce((a, k) => a + k, 0) : 0) / (SH.BUILDS[d.type].store.cap / 6)) : d.type === 'stockpile' && d.inv ? Object.keys(d.inv).join(',') + ':' + Math.ceil(Object.values(d.inv).reduce((a, k) => a + k, 0) / 6) : '';
     if (s && (s.built !== !!d.built || s.mkey !== mkey || (piece && !d.built && Math.abs(frac - s.frac) > 1e-3))) { this.drop(s); s = null; }
     if (!s) {
       const obj = this.model(d, frac); if (obj.userData.pulse) this.pulsers.add(obj); obj.position.set(d.x, d.y || 0, d.z); obj.rotation.y = SH.quarterTurn(d.type) ? SH.towerRot(d.rot) : d.rot || 0; scene.add(obj);
@@ -7533,6 +7607,7 @@ const Structs = {
     }
     if (piece && s.built && (s.open !== !!d.open || !s.cols.length)) { s.open = !!d.open; for (const o of s.cols) Col.removeBox(o); s.cols = []; for (const b of SH.pieceBoxes(d.type, d.x, d.z, d.rot, d.y || 0, d.fd || 0, d)) if (!(b.door && s.open)) s.cols.push(Col.addBox(b)); }
     s.poolHex = d.poolHex; s.noPool = !!d.noPool;
+    if (SH.POWER[d.type]) s.power = d.power;
     s.town = !!d.tn; s.bank = d.bank || 0; if (d.lv) s.lv = d.lv; s.way = d.way || 0; s.wkey = d.wkey; s.wname = d.wname; Object.assign(s, { sw: d.sw || '', sopen: !!d.open, shut: !!d.shut, off: !!d.off, og: d.og || null, frame: d.frame || null, steps: d.steps, ins: d.ins, bend: d.bend, orders: d.orders, done: d.done, log: d.log, burn: d.burn, hp: d.hp, mhp: d.mhp, have: d.have || {}, fuel: d.fuel || 0, slots: d.slots || [], owner: d.owner, bh: d.bh || '', crop: d.crop || null, g: d.g || 0, wet: !!d.wet, inv: d.inv || null, xi: d.xi || null, xp: d.xp || 0, pop: d.pop || 0, pot: !!d.pot, perm: d.perm || null, at: performance.now() / 1000 });
     if (d.type === 'wagon') { this.wmove({ id: d.id, x: d.x, z: d.z, y: d.y || 0, rot: d.rot || 0 }); s.haul = d.haul || 0; if (s.haul && s.col) { Col.remove(s.col); s.col = null; } else if (!s.haul && !s.col && s.built) s.col = Col.add({ x: s.x, z: s.z, r: B.r, h: s.y + B.h, top: s.y + B.h }); }
     s.tw = d.tw || null; s.pen = d.pen || null; if (s.pen) s.pen.rx = performance.now() / 1000; if (SH.PENS[d.type]) Pens.sync(s); if (d.type === 'claim_tower' && s.obj && s.obj.userData.townFlag) s.obj.userData.townFlag.color.setHex(!d.owner ? 0x8a8070 : d.owner === Net.name || Social.inParty(d.owner) ? 0x2a8a3a : 0x9a2a22);
@@ -7610,7 +7685,7 @@ const Build = {
   startRemove() { this.cancel(); this.type = '__remove'; this.remove = true; this.ghost = new THREE.Group(); this.hl = new THREE.Mesh(box(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xff5a4a, transparent: true, opacity: 0.35, depthWrite: false })); this.ghost.add(this.hl); scene.add(this.ghost); if (BuildMode.on) return; UI.toggleInv(false); feed('Remove tool: click one of your own pieces to take it down (you get half the materials back, or everything from an unfinished site). Hold Shift to keep going, right-click to stop.', 'info'); },
   turn() { if (this.remove) return; const B = SH.BUILDS[this.type]; if (B && B.piece === 'edge') { this.lock = this.lock === '' ? 'x' : this.lock === 'x' ? 'z' : ''; feed(this.lock === '' ? 'Walls: snap to the nearest edge' : this.lock === 'x' ? 'Walls: running east–west' : 'Walls: running north–south', 'info'); } else this.rot += SH.BUILDS[this.type] && (SH.BUILDS[this.type].piece === 'tower' || SH.BUILDS[this.type].piece === 'pen') ? Math.PI / 2 : SH.BUILDS[this.type] && (SH.BUILDS[this.type].piece === 'cell' || SH.BUILDS[this.type].piece === 'pal') ? Math.PI / 12 : Math.PI / 4; },
   start(type, quiet) { const rot0 = quiet ? this.rot : 0; this.cancel(); this.type = type; this.rot = rot0 || 0; this.ghostKey = null; this.flip = 1; this.hint = ''; this.ghost = ghostModel(type); scene.add(this.ghost); if (quiet) return; UI.toggleCraft(false); feed(SH.BUILDS[type].piece === 'plot' ? 'Tilling farm plots: left-click to till, hold Shift to keep tilling, right-click to stop' : SH.BUILDS[type].piece ? `Placing ${SH.BUILDS[type].name}: it snaps to the building grid. Left-click to place, right-click to cancel` : `Placing ${SH.BUILDS[type].name}: left-click to place, R to rotate, right-click to cancel`, 'info'); },
-  cancel() { if (this.ghost) scene.remove(this.ghost); this.ghost = null; this.type = null; this.hint = ''; this.remove = false; this.hoverId = null; this.foundM = null; this.edgeM = null; this.edgeArr = null; this.edgeOut = null; },
+  cancel() { if (this.powerLine?.parent) this.powerLine.parent.remove(this.powerLine); if (this.ghost) scene.remove(this.ghost); this.ghost = null; this.type = null; this.hint = ''; this.remove = false; this.hoverId = null; this.foundM = null; this.edgeM = null; this.edgeArr = null; this.edgeOut = null; },
   update() {
     if (!this.type) return; const c = me(); if (!c || !c.alive) return this.cancel();
     ndc.set(Input.mx / innerWidth * 2 - 1, -(Input.my / innerHeight) * 2 + 1); raycaster.setFromCamera(ndc, camera);
@@ -7626,6 +7701,7 @@ const Build = {
       return;
     }
     const B = SH.BUILDS[this.type]; this.hint = '';
+    if (this.powerLine) this.powerLine.visible = false;
     if (Net.deck) return this.updateShip(c, B);
     if (B.piece === 'pal') return this.updatePal(c, B);
     if (B.piece === 'tower' || B.piece === 'pen') return this.updateTower(c, B);
@@ -7658,18 +7734,72 @@ const Build = {
       if (ok) for (const b of SH.footprint(this.type, x, z, rot, this.ext)) Col.near((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, 3, o => { if (o.box || !(o.tree || o.standR)) return; const d = Math.hypot(o.x - clamp(o.x, b.x0, b.x1), o.z - clamp(o.z, b.z0, b.z1)); if (d < (o.tree ? o.r + 0.05 : o.r)) { ok = false; this.why = 'Something is in the way.'; } });
       this.valid = ok; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a); return;
     }
-    const hearth = this.type === 'fireplace';
+    const hearth = this.type === 'fireplace', machine = SH.POWER[this.type];
+    if (machine) {
+      if (Input.wheel) { this.rot += Math.sign(Input.wheel) * Math.PI / 12; Input.wheel = 0; }
+      // Match the submitted coordinates at the riverbank and at maximum reach.
+      _gp.x = +_gp.x.toFixed(3); _gp.z = +_gp.z.toFixed(3);
+    }
     const ft = hearth ? SH.fireplaceBase(_gp.x, _gp.z, this.rot, Structs.map.values(), true) : SH.floorTopAt(_gp.x, _gp.z, Structs.map.values());
-    const nb = hearth || ft !== null ? ft : SH.siteBase(this.type, _gp.x, _gp.z, this.rot); this.pos.set(_gp.x, nb ?? GH(_gp.x, _gp.z), _gp.z); this.ghost.position.copy(this.pos); this.ghost.rotation.y = this.rot; this.placeRot = this.rot;
+    this.placeRot = machine ? +this.rot.toFixed(4) : this.rot;
+    const nb = hearth || ft !== null ? ft : SH.siteBase(this.type, _gp.x, _gp.z, this.placeRot); this.pos.set(_gp.x, nb ?? GH(_gp.x, _gp.z), _gp.z); this.ghost.position.copy(this.pos); this.ghost.rotation.y = this.placeRot;
     let ok = nb !== null && SH.inWorld(_gp.x, _gp.z, 1.5) && !SH.settlementAt(_gp.x, _gp.z, 1.5);
-    Col.near(_gp.x, _gp.z, 3, o => { if (o.box) { if (o.high || o.kind === 'floor' || o.kind === 'roof') return; if (Math.hypot(_gp.x - clamp(_gp.x, o.x0, o.x1), _gp.z - clamp(_gp.z, o.z0, o.z1)) < B.r + 0.1) ok = false; return; } if (Math.hypot(o.x - _gp.x, o.z - _gp.z) < o.r + B.r + 0.15) ok = false; });
-    for (const s of Structs.map.values()) if (!s.piece && Math.hypot(s.x - _gp.x, s.z - _gp.z) < s.r + B.r + 0.1) ok = false;
+    let covered = machine?.outdoor && ft !== null;
+    Col.near(_gp.x, _gp.z, machine ? B.r + 3 : 3, o => {
+      if (o.box) {
+        const d = Math.hypot(_gp.x - clamp(_gp.x, o.x0, o.x1), _gp.z - clamp(_gp.z, o.z0, o.z1));
+        if (machine?.outdoor && (o.kind === 'floor' || o.kind === 'roof' || o.kind === 'roofp') && d < B.r) covered = true;
+        if (!(o.high || o.kind === 'floor' || o.kind === 'roof') && d < B.r + .1) ok = false;
+      } else if (Math.hypot(o.x - _gp.x, o.z - _gp.z) < o.r + B.r + (machine && o.tree ? .2 : .15)) ok = false;
+    });
+    if (covered) ok = false;
+    const site = machine && { type: this.type, x: _gp.x, z: _gp.z, y: this.pos.y, built: true, owner: Net.name };
+    let link = null, best = Infinity;
+    for (const s of Structs.map.values()) {
+      if (s.piece) continue;
+      const d = Math.hypot(s.x - _gp.x, s.z - _gp.z);
+      if (d < s.r + B.r + .1) ok = false;
+      // Prefer an existing machine. Planned sites can also guide the next blueprint.
+      if (!site || !ok || !SH.POWER[s.type] || !SH.powerCanLink(site, s.built ? s : { ...s, built: true })) continue;
+      if (!link || (s.built && !link.built) || (!!s.built === !!link.built && d < best)) { link = s; best = d; }
+    }
     if (B.item) {   // something set down from your pack: on the ground, a floor, or a table top
       let tbl = null; ok = nb !== null || true; for (const s of Structs.map.values()) { if (s.piece || s.ship !== undefined) continue; const dd = Math.hypot(s.x - _gp.x, s.z - _gp.z); if (s.built && (s.type === 'table' || s.type === 'crafting_table') && dd < s.r - 0.05) tbl = s; else if (SH.BUILDS[s.type].item ? dd < 0.22 : dd < s.r + B.r + 0.1) ok = false; }
       Col.near(_gp.x, _gp.z, 3, o => { if (o.box && !(o.high || o.kind === 'floor' || o.kind === 'roof') && Math.hypot(_gp.x - clamp(_gp.x, o.x0, o.x1), _gp.z - clamp(_gp.z, o.z0, o.z1)) < B.r + 0.05) ok = false; if (o.tree && Math.hypot(o.x - _gp.x, o.z - _gp.z) < o.r + B.r + 0.1) ok = false; });
       if (tbl) { this.pos.y = tbl.y + SH.BUILDS[tbl.type].h; this.ghost.position.y = this.pos.y; } else if (nb === null) ok = false; if (ok && UI.have(B.item) < 1) { ok = false; this.noItem = 1; } else this.noItem = 0; }
     const cw = Towers.blocks(this.type, _gp.x, _gp.z); if (cw) ok = false;
     this.valid = ok; this.why = ok ? '' : cw ? 'Can\'t build here: ' + cw + '.' : this.noItem && B.item ? `You have no ${B.name.toLowerCase()} to set down.` : hearth && ft === null ? 'Place the whole fireplace on a house floor.' : nb === null ? 'The ground there is too steep or too wet.' : hearth ? 'Something is in the way.' : ''; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a);
+    if (machine) {
+      if (covered) this.why = 'Leave room on open ground outside.';
+      else if (nb === null && this.type === 'waterwheel') this.why = 'Set the base on a riverbank and turn the paddles into the current.';
+      else if (!ok && !this.why) this.why = 'Something is in the way.';
+      this.powerPreview(B, link, best);
+    }
+  },
+  powerPreview(B, link, distance) {
+    if (this.type === 'waterwheel') {
+      // The post sits on the bank, but the paddles must follow the waterline.
+      const rotor = this.ghost.getObjectByName('Mill rotor');
+      if (rotor) rotor.position.y = this.valid ? SH.WL + 1.22 - this.ghost.position.y : .95;
+    }
+    let note;
+    if (!this.valid) note = `<span style="color:#ff8a70">${this.why}</span>`;
+    else if (!link) note = 'No link in range. Extend with a shaft or belt.';
+    else {
+      const color = link.built ? '#82f3bd' : '#ffda83';
+      note = `<span style="color:${color}">${link.built ? 'Links to' : 'Planned link to'} ${SH.BUILDS[link.type].name} &middot; ${distance.toFixed(1)} m</span>`;
+      // Reuse one preview bar as the cursor moves and the ghost rotates.
+      const bar = this.powerLine || (this.powerLine = new THREE.Mesh(box(.1, .1, 1),
+        new THREE.MeshBasicMaterial({ transparent: true, opacity: .83, depthWrite: false })));
+      if (bar.parent !== this.ghost) this.ghost.add(bar);
+      bar.material.color.set(color); bar.visible = true;
+      const dx = link.x - this.pos.x, dz = link.z - this.pos.z, dy = link.y - this.pos.y;
+      const c = Math.cos(this.placeRot), s = Math.sin(this.placeRot);
+      bar.position.set((dx*c - dz*s)/2, .42 + dy/2, (dx*s + dz*c)/2);
+      bar.rotation.set(-Math.atan2(dy, distance), Math.atan2(dx, dz) - this.placeRot, 0, 'YXZ');
+      bar.scale.z = Math.hypot(distance, dy);
+    }
+    this.hint = `<b>${B.name}</b> &middot; ${note}<br>Wheel or <kbd>R</kbd> to rotate`;
   },
   updatePal(c, B) {
     if (Input.wheel) { this.rot += Input.wheel * 0.09; Input.wheel = 0; }
@@ -7741,12 +7871,14 @@ const Build = {
     else if (!SH.BOATS[sp].deck) why = 'There is no room to build in a boat this small.';
     else if (o && o !== Net.name && !Towers.side(o)) why = `This is ${o}'s ship: only its builder's crew can build aboard.`;
     else if (this.type === 'fireplace') why = 'Place a fireplace on a house floor.';
+    else if (SH.POWER[this.type] && this.type !== 'sawmill') why = 'Power machinery needs a site on land.';
     else if (B.piece || B.boat || B.prefab || B.shape || B.tool || this.type === 'town_banner' || this.type === 'claim_tower' || SH.PENS[this.type]) why = 'That needs solid ground. Aboard you can build furniture, storage, lights, work stations and a guildstone.';
     else if (!SH.boatDeckFree(sp, D.lvl, lx, lz, B.r + 0.15, Structs.shipExtras(D.id))) why = 'Something is in the way, or it is too close to the rail.';
     else if (keep.some(k => Math.hypot(lx - k[0], lz - k[1]) < B.r + 0.75)) why = 'Keep the wheel, the hatch and the ladders clear.';
     else ok = true;
     this.pos.set(_gp.x, top, _gp.z); this.placeRot = this.rot; this.slot = null; this.free = false; this.ext = null; this.ghost.position.set(_gp.x, top + (typeof Sea !== 'undefined' ? Sea.lift(h, lx, lz) : 0), _gp.z); this.ghost.rotation.y = this.rot;
     this.valid = ok; this.why = why; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a); this.hint = `<b>${B.name}</b> · building aboard · wheel or <kbd>R</kbd> turns it` + (ok ? '' : ` · <span style="color:#ff8a70">${why}</span>`);
+    if (ok && this.type === 'sawmill') this.hint += '<br>Manual use only aboard ships';
   },
   flipSide() { const B = SH.BUILDS[this.type]; if (!B || !B.pal || B.pal.ring) return false; this.flip = -(this.flip || 1); this.ghostKey = null; return true; },
   place() {
@@ -8848,6 +8980,7 @@ const UI = {
     $('inv').addEventListener('contextmenu', e => e.preventDefault());
     $('craftClose').onclick = () => this.toggleCraft(false);
     $('lootClose').onclick = () => this.closeLoot();
+    this.initPower();
     $('storeClose').onclick = () => this.closeStore();
     const kindOf = () => { const s = Structs.map.get(this.storeId); return !s ? '' : s.type === 'claim_tower' ? 'tower' : SH.PENS[s.type] ? 'pen' : 'store'; };
     const move = (op, item, how) => { const k = kindOf(); if (!k) return; if (k === 'store') send({ t: 'store', id: this.storeId, op, item, n: how }); else send({ t: k, id: this.storeId, op: op === 'take' ? 'get' : 'put', item, n: how === 1 ? 1 : how === 0 ? ((ITEMS[item] || {}).stack || SH.stackOf(item) || 1) : 9999 }); }, howOf = e => e.shiftKey ? -1 : (e.ctrlKey || e.metaKey || e.button === 2) ? 0 : 1;   // click one · Ctrl or right-click a stack · Shift all of it
@@ -8945,6 +9078,7 @@ const UI = {
     $('hotbar').classList.remove('hidden'); Hotbar.render(true); feed(`Connected to ${Net.serverName}`, 'good');
   },
   disconnected(msg) {
+    this.closePower();
     WateringCan.cancel(); WateringCan.bursts.length = 0; WateringCan.next = 0;
     document.documentElement.classList.remove('joining');
     if (!$('connect').classList.contains('hidden')) { this.status(msg, true); return; }
@@ -9005,6 +9139,7 @@ const UI = {
   toggleCraft(on) { this.toggleInv(on === undefined ? !G.invOpen : on); },
   /* F uses the same target as the prompt. Loot stays on E. */
   interactKey() {
+    if (this.powerId) return this.closePower();
     if (this.storeId) return this.closeStore();
     const c = me(); if (!c) return;
     const target = useTarget(c, Net.you);
@@ -9019,6 +9154,7 @@ const UI = {
         return queueAction('use', 1);
       case 'store': return this.openStore(target.id);
       case 'fire': return this.openFire(target.id);
+      case 'power': return this.openPower(target.id);
       case 'fort': return Forts.panel(target.id);
       case 'lane': return send({ t: 'lane', op: 'recall', via: 1 });
       case 'nest':
@@ -9035,6 +9171,8 @@ const UI = {
     const deposit = quickDeposit(me(), Net.you);
     if (deposit) {
       this.lastE = 0;
+      // Plank pallets accept the whole family. The server preserves each wood species.
+      if (deposit.item === 'plank') return send({ t: 'store', id: deposit.id, op: 'putall' });
       return send({ t: 'store', id: deposit.id, op: 'put', item: deposit.item, n: -1 });
     }
     const now = performance.now(), dbl = now - this.lastE < 330; this.lastE = now;
@@ -9119,7 +9257,7 @@ const UI = {
     $('storeFree').textContent = '· ' + g.free;
     if (B.store.only) {
       $('storeFree').title = B.store.only.map(nm).join(', ');
-      $('storeFree').textContent = '· ' + ({ rock_box: 'rock, clay & ore', log_pallet: 'logs only', stick_barrel: 'branches only' }[s.type] || $('storeFree').title.toLowerCase());
+      $('storeFree').textContent = '· ' + ({ rock_box: 'rock, clay & ore', log_pallet: 'logs only', plank_pallet: 'planks only', stick_barrel: 'branches only' }[s.type] || $('storeFree').title.toLowerCase());
     }
     const stack=y.inv.find(q=>q?.id==='card_stack');
     if(this.storeCards && stack && !B.store.only){
@@ -9157,11 +9295,148 @@ const UI = {
   lootAll() { for (const it of this.lootItems()) if (it.type === 'bag') send({ t: 'take', id: it.id, idx: null }); else if (!(SH.ITEMS[it.type] && SH.ITEMS[it.type].heavy) && it.type !== 'log') send({ t: 'take', id: it.id }); },
   toggleInv(on) {
     if (on === undefined) on = !G.invOpen; if (on && (!Net.you || Net.you.dead)) return;
+    if (on && this.powerId) this.closePower();
     if (on && !G.invOpen) SFX.play('book_open', null, { v: 0.45, jit: 0.04 }); G.invOpen = on; $('inv').classList.toggle('hidden', !on);
     document.body.classList.toggle('inventory-open', on);
     if (!on) this.cancelDrag();
     const cr = $('craft'); if (cr.parentElement !== $('invBody')) $('invBody').appendChild(cr); this.craftOpen = on; cr.classList.toggle('hidden', !on);
     if (on) { Input.lDown = Input.rDown = false; this.refresh(); this.closeLoot(); } else this.tip(null);
+  },
+  powerId: null,
+  initPower() {
+    $('powerClose').onclick = () => this.closePower();
+    $('powerCraft').onclick = () => {
+      this.closePower();
+      this.craftTab = 'supplies';
+      this.toggleCraft(true);
+    };
+    // Number keys edit the order without triggering the hotbar.
+    $('powerPanel').addEventListener('keydown', e => {
+      if (e.code === 'Escape') return;
+      if (e.target.tagName === 'INPUT' && e.code === Keys.code('use') && !/^Digit|^Numpad/.test(e.code)) {
+        e.preventDefault();
+        this.closePower();
+      }
+      if (e.target.tagName === 'INPUT' || ['Tab', 'Space', 'Enter'].includes(e.code)) e.stopPropagation();
+    });
+    $('powerOrder').oninput = () => {
+      this.powerEditing = true;
+      $('powerSave').textContent = 'Apply order';
+    };
+    $('powerOrder').onsubmit = e => {
+      e.preventDefault();
+      if (!this.powerId || Structs.map.get(this.powerId)?.owner !== Net.name) return;
+      this.powerEditing = false;
+      this.powerWait = performance.now() + 2000;
+      $('powerSave').textContent = 'Applying…';
+      send({ t: 'power', id: this.powerId, op: 'set', enabled: $('powerEnabled').checked,
+        reserve: $('powerReserve').valueAsNumber, target: $('powerTarget').valueAsNumber });
+    };
+    for (const btn of $('powerPanel').querySelectorAll('[data-power-op]')) btn.onclick = () => {
+      if (this.powerId && Structs.map.get(this.powerId)?.owner === Net.name)
+        send({ t: 'power', id: this.powerId, op: btn.dataset.powerOp });
+    };
+  },
+  openPower(id) {
+    const s = Structs.map.get(id);
+    if (!s?.built || !SH.POWER[s.type] || s.ship != null) return;
+    this.closeLoot(); this.closeStore(); this.closeFire();
+    if (BuildMode.on) BuildMode.toggle(false);
+    this.powerId = id;
+    this.powerEditing = false;
+    this.powerWait = 0;
+    this.powerT = 0;
+    $('powerSave').textContent = 'Apply order';
+    $('powerPanel').classList.remove('hidden');
+    $('powerPanel').scrollTop = 0;
+    this.renderPower();
+  },
+  closePower() {
+    this.powerId = null;
+    $('powerPanel').classList.add('hidden');
+  },
+  tickPower(dt) {
+    if (this.powerId && (this.powerT -= dt) <= 0) {
+      this.powerT = .25;
+      this.renderPower();
+    }
+  },
+  renderPower() {
+    const s = Structs.map.get(this.powerId), c = me();
+    if (!s?.built || !c?.alive || c.state !== 'active' || c.sleeping || Net.mountId || Net.deck ||
+        Net.swim || Math.abs((Net.localY || 0) - (s.y || 0)) >= 2.2 ||
+        Math.hypot(s.x - c.pos.x, s.z - c.pos.z) > s.r + 1.9) return this.closePower();
+    const B = SH.BUILDS[s.type], p = s.power || {}, mine = s.owner === Net.name;
+    const saw = s.type === 'sawmill', horse = s.type === 'horse_mill', crank = s.type === 'hand_crank';
+    const show = (el, on) => el.classList.toggle('hidden', !on);
+    const op = k => $('powerPanel').querySelector('[data-power-op="' + k + '"]');
+    const text = (id, value) => { if ($(id).textContent !== String(value)) $(id).textContent = value; };
+    text('powerTitle', B.name);
+    text('powerStatus', p.status || 'Checking connections…');
+    $('powerStatus').classList.toggle('active', p.rate > 0);
+    if (saw && !this.cutTime) this.cutTime = SH.workOf(SH.RECIPES.find(r => r.id === 'plank'));
+    text('powerRate', !p.rate ? '' : saw ? (this.cutTime / p.rate).toFixed(1) + ' s per log' : Math.round(p.rate * 100) + '% speed');
+    show($('powerSaw'), saw && mine);
+    show($('powerHorse'), horse && mine);
+    show($('powerCrank'), crank && mine);
+    if (saw && mine) {
+      const progress = Math.round((p.prog || 0) * 100);
+      text('powerRecipe', '1 ' + (SH.WOODS[p.wood] ? SH.WOODS[p.wood].name.toLowerCase() + ' ' : '') + 'log → 4 planks');
+      text('powerPercent', progress + '%');
+      const bar = $('powerProgress');
+      bar.style.transition = parseFloat(bar.style.width) < progress ? 'width .2s linear' : '';
+      bar.style.width = progress + '%';
+      text('powerLogs', p.logs || 0);
+      text('powerPlanks', p.planks || 0);
+      // A progress snapshot must never overwrite an order in the middle of an edit.
+      if (!this.powerEditing) {
+        if (this.powerWait && !!p.enabled === $('powerEnabled').checked &&
+            p.reserve === $('powerReserve').valueAsNumber && p.target === $('powerTarget').valueAsNumber) {
+          text('powerSave', 'Order saved');
+          this.powerWait = 0;
+        }
+        if (this.powerWait && performance.now() > this.powerWait) {
+          text('powerSave', 'Apply order');
+          this.powerWait = 0;
+        }
+        if (!this.powerWait) {
+          $('powerEnabled').checked = !!p.enabled;
+          if (document.activeElement !== $('powerReserve')) $('powerReserve').value = p.reserve || 0;
+          if (document.activeElement !== $('powerTarget')) $('powerTarget').value = p.target || 0;
+        }
+      }
+      const tile = SH.poolTile(s);
+      text('powerStorage', 'Tile ' + SH.hexRef(...tile.split(',').map(Number)) + ' · Uses your pooled log pallets. Planks fill plank pallets first, then stockpiles.');
+    }
+    if (horse && mine) {
+      const hitched = !!p.horse, stamina = Math.round(p.stamina || 0);
+      text('powerAnimal', p.horse || 'No horse hitched');
+      text('powerStamina', hitched ? stamina + '% stamina' : '');
+      show($('powerEnergy').parentElement, hitched);
+      $('powerEnergy').style.width = stamina + '%';
+      text('powerFeed', 'Wheat  ' + (p.feed || 0) + ' / 12');
+      text('powerWater', 'Water  ' + (p.water || 0) + ' / 6');
+      show(op('hitch'), !hitched);
+      show(op('release'), hitched);
+      op('feed').disabled = p.feed >= 12 || !this.have('wheat');
+      op('water').disabled = p.water >= 6 || !this.have('bucket_water');
+      text('powerHorseHint', hitched ? 'Supply wheat and buckets of water. Your horse rests when tired.' :
+        'Bring your adult horse within 8 m and unhitch any wagon first.');
+    }
+    if (crank && mine) {
+      const turning = p.operator === Net.name;
+      op('crank').textContent = turning ? 'Stop cranking' : 'Start cranking';
+      op('crank').disabled = !!p.operator && !turning;
+      text('powerOperator', turning ? Math.round(Net.sta) + ' stamina' : p.operator || '');
+    }
+    const links = (p.links || []).map(id => SH.BUILDS[Structs.map.get(id)?.type]?.name).filter(Boolean);
+    text('powerSupply', (p.mills || 0) + (p.mills === 1 ? ' sawmill' : ' sawmills') + ' · ' + Math.round((p.supply || 0) * 100) + '% power');
+    text('powerLinks', links.length ? 'Linked to ' + links.join(', ') : 'No direct connections');
+    const reach = SH.POWER[s.type].reach;
+    text('powerHint', !mine ? 'Only ' + (s.owner || 'the owner') + ' can operate this machine.' :
+      !links.length ? 'Place another machine within ' + reach + ' m on level ground. Shafts and belts extend your reach.' :
+      saw ? 'Working saws share power. A single mill can run at double speed.' :
+      horse || crank ? 'This drive only works when a saw needs more power.' : B.desc);
   },
   fireId: null, fireT: 0,
   openFire(id) { this.fireId = id; $('firePanel').classList.remove('hidden'); this.renderFire(); },
@@ -9434,7 +9709,7 @@ const UI = {
     $('craftWhere').textContent = this.craftTab === 'build' ? 'Place a site, bring materials, press F' : [byHand, nearby].filter(Boolean).join(' · ') || 'Crafting by hand';
     const keepScroll = this._lastTab === this.craftTab ? $('recipes').scrollTop : 0; this._lastTab = this.craftTab;
     let html;
-    if (this.craftTab === 'build') html = `<div class="rec"><div class="info"><div class="nm">Remove tool</div><div class="need">Take down your own pieces: half the materials back, everything from unfinished sites</div></div><button data-rm="1">Remove</button></div>` + [['camp', 'Camp'], ['craft', 'Kilns, furnace, anvil and sawmill'], ['house', 'Ready-made houses (one site, the whole house)'], ['log', 'Log building (snaps to a grid)'], ['brick', 'Brick building (snaps to a grid)'], ['furn', 'Furniture (a bedroom needs one per bed)'], ['settle', 'Settlement (bedrooms attract settlers)'], ['light', 'Torches, braziers and lamps'], ['farm', 'Farming (needs a hoe)'], ['pens', 'Animal pens'], ['boats', 'Boats and docks']].map(([k, t]) => `<div class="rgroup">${t}</div>` + groups[k].map(r => row(r, r.needs, true)).join('')).join('');
+    if (this.craftTab === 'build') html = `<div class="rec"><div class="info"><div class="nm">Remove tool</div><div class="need">Take down your own pieces: half the materials back, everything from unfinished sites</div></div><button data-rm="1">Remove</button></div>` + [['camp', 'Camp'], ['craft', 'Kilns, furnace and workbenches'], ['power', 'Power and sawmills'], ['house', 'Ready-made houses (one site, the whole house)'], ['log', 'Log building (snaps to a grid)'], ['brick', 'Brick building (snaps to a grid)'], ['furn', 'Furniture (a bedroom needs one per bed)'], ['settle', 'Settlement (bedrooms attract settlers)'], ['light', 'Torches, braziers and lamps'], ['farm', 'Farming (needs a hoe)'], ['pens', 'Animal pens'], ['boats', 'Boats and docks']].map(([k, t]) => `<div class="rgroup">${t}</div>` + groups[k].map(r => row(r, r.needs, true)).join('')).join('');
     else {
       let list = tabs[this.craftTab], pick = '';
       if (this.craftTab === 'smithing') {
@@ -9598,7 +9873,9 @@ function nearbyPanel(c) {
   for (const s of Structs.map.values()) {
     if (!s.built || !Structs.sees(s)) continue;
     const B = SH.BUILDS[s.type], tower = s.type === 'claim_tower', fire = SH.FIRES[s.type];
-    if (tower ? Lane.side || (Net.localY || 0) >= (s.y || 0) + 2 : !fire && !B?.store && !B?.craftTab) continue;
+    const power = SH.POWER[s.type] && s.ship == null && !s.town && !s.noPool && !Net.deck &&
+      !Net.swim && Math.abs((Net.localY || 0) - (s.y || 0)) < 2.2;
+    if (tower ? Lane.side || (Net.localY || 0) >= (s.y || 0) + 2 : !fire && !B?.store && !B?.craftTab && !power) continue;
     const edge = Math.max(0, Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - s.r);
     if (edge >= (tower || fire ? 2.2 : B.craftTab ? 1.4 : 1.6)) continue;
     count++;
@@ -9610,13 +9887,16 @@ function nearbyPanel(c) {
     // walk-up use and break close ties in favor of the smaller container.
     const d = edge + (tower ? .25 : B.craftTab ? (s.done?.some(q => q[0] === Net.name) ? -.2 : s.orders?.length ? -.1 : .1) : 0);
     const score = aimed ? miss - 1 : d;
-    if (!pick || score < pick.score) pick = { s, d, aimed, score };
+    if (!pick || score < pick.score) pick = { s, d, aimed, score, power };
   }
   if (!pick) return null;
   const { s, d, aimed } = pick, B = SH.BUILDS[s.type];
   let kind = 'store', text, quick;
   if (s.type === 'claim_tower') {
     text = `<kbd>F</kbd> ${s.owner === Net.name ? 'Your watchtower' : escH(s.owner) + "'s watchtower"} &middot; upkeep and stash`;
+  } else if (pick.power) {
+    kind = 'power';
+    text = '<kbd>F</kbd> ' + B.name + (s.power?.status ? ' &middot; ' + escH(s.power.status) : '');
   } else if (B.craftTab) {
     const mine = s.done?.filter(q => q[0] === Net.name), order = s.orders?.[0];
     if (mine?.length) {
@@ -10009,6 +10289,7 @@ function updateHUD(dt, h) {
   }
   txt = [gT, uT].filter(Boolean).join(' &nbsp;&nbsp;·&nbsp;&nbsp; ');
   if (WateringCan.hint) txt = WateringCan.hint + (txt && !WateringCan.charge ? '<br>' + txt : '');
+  if (UI.powerId) txt = '';
   if (Build.type && Build.hint) txt = Build.hint;
   if (txt) { pr.style.display = 'block'; pr.innerHTML = Keys.relabel(txt); } else pr.style.display = 'none';
 }
@@ -10072,6 +10353,7 @@ function escapeWindow() {
   if (G.invOpen || UI.craftOpen) return UI.toggleInv(false);
   if (UI.lootOpen) return UI.closeLoot();
   if (UI.storeId) return UI.closeStore();
+  if (UI.powerId) return UI.closePower();
   if (UI.fireId) return UI.closeFire();
   if (BuildMode.on) return BuildMode.toggle(false);
   if (Build.type) return Build.cancel();
@@ -10109,7 +10391,7 @@ addEventListener('keydown', e => {
     case 'ControlLeft': case 'ControlRight': { const t = performance.now(); if (t - (Net.ctrlT || 0) < 300) { tryRoll(); Net.ctrlT = 0; } else Net.ctrlT = t; break; }
     case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': case 'Digit5': case 'Digit6': case 'Digit7': case 'Digit8': case 'Digit9': case 'Digit0': { const n = +e.code.slice(5) || 10; if (Lane.side) { if (n <= 5) Abil.use(n - 1); else Hotbar.use(n - 6); } else if (n <= 8) Hotbar.use(n - 1); break; }   // in the lane: abilities on 1 to 5, the first five hotbar slots on 6 to 0
     case 'Minus': if (Lane.side) Hotbar.use(5); break; case 'Equal': if (Lane.side) Hotbar.use(6); break;
-    case 'KeyF': if (Build.type && Build.flipSide()) break; if (!G.invOpen && !e.repeat) { if (Social.menuFor) Social.closeMenu(); else if (UI.storeId) UI.closeStore(); else if (!Social.fDown()) UI.interactKey(); } break;
+    case 'KeyF': if (UI.powerId) { if (!e.repeat) UI.closePower(); break; } if (Build.type && Build.flipSide()) break; if (!G.invOpen && !e.repeat) { if (Social.menuFor) Social.closeMenu(); else if (UI.storeId) UI.closeStore(); else if (!Social.fDown()) UI.interactKey(); } break;
     case 'KeyE': if (!G.invOpen && !e.repeat) UI.gatherKey(); break;
     case 'Space': e.preventDefault(); if (!G.invOpen) tryJump(); break;
     case 'KeyG': if (!G.invOpen) queueAction('drop', e.shiftKey ? 'all' : 1); break;
@@ -10256,14 +10538,23 @@ let last = performance.now(), acc = 0;
    to be placed as many times as you like. Click the search box to type a name; clicking a result goes straight back to placing. */
 const BuildMode = {
   on: false, tab: 'camp', idx: 0, q: '', searching: false, last: {}, rm: false,
-  TABS: [['camp', 'Camp'], ['craft', 'Crafting'], ['house', 'Houses'], ['log', 'Log'], ['brick', 'Brick'], ['furn', 'Furniture'], ['settle', 'Settlement'], ['light', 'Lights'], ['farm', 'Farming'], ['pens', 'Pens'], ['boats', 'Boats']],
-  groupOf(id, b) { return b.prefab ? 'house' : b.boat || b.piece === 'dock' ? 'boats' : SH.LIGHTS[id] && !b.furn ? 'light' : b.piece === 'pen' ? 'pens' : b.furn && id !== 'chest' ? 'furn' : id === 'town_banner' || id === 'guildstone' || id === 'stockpile' || id === 'bed' ? 'settle' : b.piece === 'plot' ? 'farm' : b.piece ? (b.mat ? 'brick' : 'log') : (SH.FIRES[id] && id !== 'campfire') || b.craftTab || id === 'sawmill' ? 'craft' : 'camp'; },
-  groups() { if (this._g) return this._g; const g = {}; for (const [k] of this.TABS) g[k] = []; for (const [id, b] of Object.entries(SH.BUILDS)) if (!b.hidden) g[this.groupOf(id, b)].push(id); return (this._g = g); },
-  list() { const q = this.q.trim().toLowerCase(); if (!q) return this.groups()[this.tab]; const out = []; for (const [k] of this.TABS) for (const id of this.groups()[k]) if (SH.BUILDS[id].name.toLowerCase().includes(q)) out.push(id); return out; },
+  TABS: [['camp', 'Camp'], ['craft', 'Crafting'], ['power', 'Power'], ['house', 'Houses'], ['log', 'Log'], ['brick', 'Brick'], ['furn', 'Furniture'], ['settle', 'Settlement'], ['light', 'Lights'], ['farm', 'Farming'], ['pens', 'Pens'], ['boats', 'Boats']],
+  groupOf(id, b) { return SH.POWER[id] || id === 'plank_pallet' ? 'power' : b.prefab ? 'house' : b.boat || b.piece === 'dock' ? 'boats' : SH.LIGHTS[id] && !b.furn ? 'light' : b.piece === 'pen' ? 'pens' : b.furn && id !== 'chest' ? 'furn' : id === 'town_banner' || id === 'guildstone' || id === 'stockpile' || id === 'bed' ? 'settle' : b.piece === 'plot' ? 'farm' : b.piece ? (b.mat ? 'brick' : 'log') : (SH.FIRES[id] && id !== 'campfire') || b.craftTab ? 'craft' : 'camp'; },
+  groups() {
+    if (this._g) return this._g;
+    const g = {};
+    for (const [k] of this.TABS) g[k] = [];
+    for (const [id, b] of Object.entries(SH.BUILDS)) if (!b.hidden) g[this.groupOf(id, b)].push(id);
+    // Keep the original Camp location and put both pallets together in Power.
+    g.power.splice(g.power.indexOf('plank_pallet'), 0, 'log_pallet');
+    return (this._g = g);
+  },
+  list() { const q = this.q.trim().toLowerCase(); if (!q) return this.groups()[this.tab]; const out = []; for (const [k] of this.TABS) for (const id of this.groups()[k]) if (SH.BUILDS[id].name.toLowerCase().includes(q) && !out.includes(id)) out.push(id); return out; },
   toggle(on) {
     on = on === undefined ? !this.on : on; if (on === this.on) return; this.on = on; document.body.classList.toggle('building', on); $('buildBar').classList.toggle('hidden', !on);
     if (!on) { this.searching = false; this.q = ''; $('bbSearch').value = ''; $('bbSearch').blur(); this.rm = false; Build.cancel(); UI.focus(); return; }
     FBar.unpick();
+    if (UI.powerId) UI.closePower();
     if (G.invOpen) UI.toggleInv(false); Build.rot = 0; this.rm = false; const L = this.groups()[this.tab]; this.idx = Math.max(0, L.indexOf(this.last[this.tab])); this.pick(L[this.idx], true);
   },
   /* choose a piece: its ghost goes to the mouse */
@@ -10288,6 +10579,8 @@ const BuildMode = {
     if (this.rm) { $('bbName').textContent = 'Remove'; $('bbCost').textContent = 'Click one of your own pieces to take it down: half the materials back, everything from an unfinished site'; }
     else if (cur && SH.BUILDS[cur]) { const b = SH.BUILDS[cur]; $('bbName').textContent = b.name; $('bbCost').innerHTML = (b.tool === 'hoe' ? 'needs a hoe' : Object.entries(b.needs || {}).map(([k, n]) => `<span class="${UI.have(k) >= n ? 'ok' : 'no'}">${n} ${escH(nm(k, n))}</span>`).join(' · ')) + (b.desc ? ` — ${escH(b.desc)}` : ''); }
     else { $('bbName').textContent = ''; $('bbCost').textContent = ''; }
+    $('bbCost').classList.toggle('powerCost', !!SH.POWER[cur] || cur === 'plank_pallet');
+    $('bbCost').title = $('bbCost').textContent;
     $('bbHint').innerHTML = this.searching ? 'Type a name, then click a piece (or press Enter for the first) to go back to placing · Esc leaves build mode' : `Wheel: next piece · Click: place · ${Keys.name(Keys.code('draw'))} or Shift+wheel: turn · Alt+wheel: zoom · ${Keys.name(Keys.code('build'))} or Esc: leave build mode`;
   },
   init() {
@@ -10295,7 +10588,7 @@ const BuildMode = {
     bar.addEventListener('mousedown', e => e.stopPropagation()); bar.addEventListener('contextmenu', e => e.preventDefault());
     bar.addEventListener('wheel', e => { e.preventDefault(); e.stopPropagation(); this.step(Math.sign(e.deltaY || e.deltaX)); }, { passive: false });
     $('bbTabs').addEventListener('click', e => { const t = e.target.closest('span[data-bt]'); if (!t) return; inp.blur(); if (t.dataset.bt === '__rm') return this.remove(); this.q = ''; inp.value = ''; this.tab = t.dataset.bt; const L = this.groups()[this.tab]; this.pick(L[Math.max(0, L.indexOf(this.last[this.tab]))], true); });
-    $('bbItems').addEventListener('click', e => { const t = e.target.closest('.bi[data-bi]'); if (!t) return; inp.blur(); this.pick(t.dataset.bi); });
+    $('bbItems').addEventListener('click', e => { const t = e.target.closest('.bi[data-bi]'); if (!t) return; inp.blur(); this.pick(t.dataset.bi, true); });
     inp.addEventListener('focus', () => { this.searching = true; UI.focus(); this.render(); });
     inp.addEventListener('blur', () => { this.searching = false; UI.focus(); this.render(); });
     inp.addEventListener('input', () => { this.q = inp.value; const L = this.list(); if (this.q.trim() && L.length && !L.includes(Build.type)) { Build.start(L[0], true); this.rm = false; } this.render(); });
@@ -10406,6 +10699,7 @@ function frame(now) {
     if (G.gibs.some(g => g.age > GIB_LIFE)) G.gibs = G.gibs.filter(g => { if (g.age <= GIB_LIFE) return true; g.dispose(); return false; }); Lag.mark('animation');
     Lane.tick(); Pets.tick(); Alch.tick(); Chunks.pump(2.5); Lag.mark('loading'); Pens.update(dt); TowerFade.update(dt); if (UI.storeId && (UI._stT = (UI._stT || 0) + dt) > 1) { UI._stT = 0; UI.renderStore(); } Aim.update(dt); Nums.update(dt); Pings.update(dt); PostTags.update(); Shop.update(); Dungeons.update(dt); Blood.update(dt); FXB.update(dt); FXS.update(dt); Smoke.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Tele.step(dt); Build.update(); UI.tickFire(dt); Town.update(dt); Camps.update(dt); Shots.step(dt); fxStep(dt); { const mc = me(); if (mc) { Trees.updateFade(mc.pos.x, mc.pos.z, dt); World.stepChunks(mc.pos.x, mc.pos.z); Explore.step(mc.pos.x, mc.pos.z); Trees.pack(mc.pos.x, mc.pos.z, dt); Guild.tick(); Plants.pack(mc.pos.x, mc.pos.z, dt); Litter.pack(mc.pos.x, mc.pos.z, dt); } } Music.step(dt); Amb.step(dt); Lag.mark('world');
     UI.tickCraft(dt);
+    UI.tickPower(dt);
     // keep the number of corpses bounded on the client
     const dead = [...Net.chars.values()].filter(e => !e.c.alive && e.id !== Net.myId); if (dead.length > 45) removeChar(dead.sort((a, b) => b.c.deadT - a.c.deadT)[0].id);
     for (const e of Net.chars.values()) {
@@ -21738,7 +22032,8 @@ const KeepJoinery=(()=>{
 const KeepFurnish=(()=>{
   const T=THREE,{PI,sin,cos,min,max,ceil,floor}=Math;
   const types=new Set(('campfire fireplace brick_kiln furnace anvil smoke_rack sawhorse crafting_table sawmill weapons_bench armor_bench '+
-    'bed chair bench stool table nightstand wardrobe bookshelf rug chest stick_barrel rock_box log_pallet stockpile').split(' '));
+    'bed chair bench stool table nightstand wardrobe bookshelf rug chest stick_barrel rock_box log_pallet stockpile plank_pallet').split(' '));
+  for(const type of Object.keys(SH.POWER))types.add(type);
   const both=[-1,1],tau=PI*2;
   const oak=0x96603b,cut=0xc98d50,elm=0xb37844,bark=0x64391f,walnut=0x552f1e,coal=0x211a1a,
         iron=0x353642,steel=0x717684,edge=0xb8bec0,brass=0xcd8737,gold=0xf1c06c,
@@ -22133,6 +22428,334 @@ const KeepFurnish=(()=>{
       for(const side of both)beam([.094+side*.267,.359,.345],[.094+side*.054,.807,.345],.022,coal,.038)
     }
   }
+  // All moving assemblies are baked separately. Work, fuel and hitch updates
+  // only change transforms and visibility, never the whole building.
+  function wheel(m,r,n,width,teeth=false){
+    const xy=(j,R,z)=>[sin(j*tau/n)*R,cos(j*tau/n)*R,z];
+    m.roll([0,0,-width],[0,0,width],r*.205,oak,10);
+    m.roll([0,0,-width-.015],[0,0,width+.015],r*.128,brass,9);
+    for(let i=0;i<n;i++){
+      if(!(i%2))m.beam(xy(i,.03,0),xy(i,.92*r,0),.12*r,elm,width);
+      m.beam(xy(i,r*.86,0),xy(i+1,r*.86,0),width*1.25,walnut,.17*r);
+      m.beam(xy(i,r*.82,width*.66),xy(i+1,r*.82,width*.66),.03,cut,.04);
+      if(teeth)m.beam(xy(i,r*.86,0),xy(i,r*1.055,0),width,iron,.13*r);
+    }
+  }
+  function windTower(m,rotor){
+    m.masonry(-.21,1.65,1.48,1.32,0xbba382,16);
+    m.lathe(0,0,12,[[1.4,1.34],[1.57,1.3],[4.64,.93],[4.75,1.05]],0xe3cea7,0,0,.12);
+    for(let j=0;j<12;j++){
+      const p=(i,r,y)=>m.polar(0,0,r,y,i*tau/12);
+      m.beam(p(j,1.33,1.45),p(j,.95,4.68),.096,walnut);
+      m.beam(p(j,1.34,1.52),p(j+1,1.18,3.00),.074,oak);
+      m.beam(p(j,1.22,2.72),p(j,1.63,3.15),.105,bark);
+      m.beam(p(j,1.65,3.13),p(j+1,1.65,3.13),.079,walnut);
+      m.beam(p(j,1.62,3.63),p(j+1,1.62,3.63),.059,elm);
+      m.beam(p(j,1.62,3.16),p(j,1.62,3.7),.071,oak);
+    }
+    m.drum(3.05,.105,1.66,bark,12);
+    m.ports(4.06,1.04,.56,.32,6,elm,0);
+    m.lathe(0,0,12,[[4.51,.99],[4.61,1.16],[4.83,1.16,oak],[4.9,1.23,walnut]],iron);
+    for(let i=0;i<5;i++)m.drum(4.88+.22*i,.245,1.32-i*.238,i%2?0x804331:0xa15334,12,0,0,1.01-i*.238);
+    m.drum(5.91,.33,.104,brass,8,0,0,.018);
+    m.box(0,.73,1.445,.84,1.46,.11,walnut);
+    for(let j=-2;j<=2;j++)m.box(j*.133,.677,1.51,.125,1.33,.042,oak,0,.86+(j+2)*.065);
+    for(const y of [.31,1.08])m.box(0,y,1.543,.682,.075,.041,iron);
+    m.box(.22,.689,1.566,.075,.086,.05,brass);
+    // The windshaft and sail stocks turn together on the tower's cap.
+    rotor.roll([0,0,-1.24],[0,0,1.95],.147,walnut);
+    rotor.roll([0,0,1.65],[0,0,2.06],.268,iron);
+    rotor.roll([0,0,2.06],[0,0,2.12],.174,brass);
+    for(let j=0;j<4;j++){
+      const a=j*PI/2,point=(l,d,h=0)=>[cos(a)*l-sin(a)*d,sin(a)*l+cos(a)*d,1.86-.166*d+h];
+      rotor.beam(point(.1,0),point(2.985,0),.125,oak,.124,.58);
+      rotor.beam(point(.72,.547),point(2.93,.685),.045,bark);
+      for(let i=0;i<=8;i++){
+        const l=.727+i*.272,edge=.54+i*.018;
+        rotor.beam(point(l,-.16),point(l,edge+.041),.041,elm);
+        if(i<8){
+          rotor.face(point(l,.043,.035),point(l+.272,.043,.035),point(l+.272,edge+.018,.035),point(l,edge,.035),
+            i===0||i===7?wool:flax,i%2?.94:1);
+          rotor.face(point(l,edge-.061,.04),point(l+.272,edge-.043,.04),point(l+.272,edge+.018,.04),point(l,edge,.04),brass);
+        }
+      }
+    }
+  }
+  function riverWheel(m,rotor,y){
+    m.board(0,.074,0,1.5,.15,1.42,bark,6);
+    for(const sd of both){
+      m.box(.613*sd,.257,0,.117,.45,1.29,oak);
+      m.beam([sd*.617,.22,.434],[sd*.103,y,.93],.148,elm);
+      for(const z of [-.63,.63])m.box(sd*.617,.302,z,.164,.601,.15,iron);
+    }
+    m.roll([0,y,-.49],[0,y,3.2],.131,walnut,10);
+    m.box(0,.42,0,.583,.65,.615,oak);
+    for(const z of [1.79,3.015]){
+      m.box(0,(y-1.72)/2,z,.246,y+1.93,.235,bark);
+      m.roll([0,y,z-.123],[0,y,z+.123],.204,iron,10);
+    }
+    m.roll([0,y,3.183],[0,y,3.254],.127,brass);
+    // Two rims, staggered iron bolts and radial paddles. The lower blades dip into the river.
+    const p=(j,r,z)=>[sin(j*PI/8)*r,cos(j*PI/8)*r,z];
+    rotor.roll([0,0,-.507],[0,0,.507],.252,oak,12);
+    for(let i=0;i<16;i++){
+      for(const side of both){
+        const z=side*.383;
+        if(!(i%2))rotor.beam(p(i,.1,z),p(i,1.14,z),.1,elm,.106);
+        rotor.beam(p(i,1.082,z),p(i+1,1.082,z),.116,walnut,.168);
+        rotor.beam(p(i,1.09,z*1.17),p(i+1,1.09,z*1.17),.029,iron,.096);
+        rotor.roll(p(i,1.09,z*1.16),p(i,1.09,z*1.25),.037,brass,6);
+      }
+      for(let j=0;j<3;j++){
+        const a=i+.055+j*.067,r=1.15+j*.085;
+        rotor.beam(p(a,r,-.462),p(a,r,.462),.088,i%2?oak:elm,.088);
+      }
+    }
+  }
+  function capstan(m,rotor,parts){
+    m.drum(-.14,.167,2.61,0x856546,36);
+    for(let j=0;j<40;j++){
+      const p=(u,r,y)=>m.polar(0,0,r,y,u*tau/40);
+      m.face(p(j,1.22,.03),p(j,2.14,.03),p(j+1,2.14,.03),p(j+1,1.22,.03),0x705235,.9+.088*(j%3));
+      m.beam(p(j,2.53,.086),p(j+1,2.53,.086),.103,bark);
+    }
+    m.drum(.02,.233,.57,stone,12);
+    m.lathe(0,0,10,[[.211,.48],[.337,.391],[.377,.284],[1.08,.247],[1.19,.291]],bark);
+    for(const y of [.324,.526,.776,1.02])m.drum(y,.073,y<.4?.433:.31,iron,10);
+    rotor.drum(1.084,.442,.24,oak,10);
+    rotor.drum(1.516,.07,.268,brass,10);
+    rotor.box(.543,1.285,.106,1.84,.131,.121,elm);
+    rotor.beam([.089,1.495,0],[1.112,1.343,.089],.065,walnut);
+    const yoke=kit({value:0});
+    for(const sign of both){
+      yoke.box(1.72+sign*.346,1.275,.083,.057,.081,.883,walnut);
+      yoke.beam([1.72+sign*.342,1.301,.426],[1.72+sign*.211,1.635,.312],.061,iron);
+      yoke.box(1.72+sign*.343,1.263,.274,.088,.107,.106,brass);
+    }
+    yoke.beam([1.501,1.64,.31],[1.939,1.64,.31],.061,bark);
+    parts.yoke=yoke.mesh('Draught harness');
+    // The feed and water troughs stay below the sweep of the arm.
+    for(const side of both){
+      m.box(side*.358,.125,.92,.636,.21,.395,walnut);
+      for(const sign of both){
+        m.box(side*.358,.273,.92+sign*.19,.642,.211,.054,oak);
+        m.box(side*.358+sign*.3,.273,.92,.052,.211,.39,elm);
+      }
+      const trough=kit({value:0});
+      trough.box(side*.358,0,.92,.54,.02,.328,side<0?cut:0x699da4);
+      if(side<0)for(let i=0;i<9;i++)trough.box(-.559+i*.051,.01,.91,.049,.028,.295,0xd6b364,i*.056);
+      parts[side<0?'grain':'water']=trough.mesh(side<0?'Horse feed':'Drinking water');
+    }
+  }
+  // Free-standing line shaft bearings, capstan, pulleys and angle gear.
+  function millwork(m,type,parts,y){
+    const rotor=kit({value:0}),p=kit({value:0});
+    let x=0,h=.42,z=0;
+    if(type==='windmill'){
+      windTower(m,rotor);h=4.74;
+    }else if(type==='waterwheel'){
+      // The shaft runs out from the bank along the building's forward axis.
+      h=SH.WL-y+1.22;z=2.4;riverWheel(m,rotor,h);
+    }else if(type==='horse_mill'){
+      h=0;capstan(m,rotor,parts);
+    }else{
+      m.board(0,.062,0,1.012,.13,.847,oak,5);
+      for(const side of both){
+        const q=side*.277;
+        m.box(0,.279,q,.21,.32,.128,bark);
+        for(const sign of both){
+          m.beam([sign*.372,.117,q],[sign*.072,.407,q],.078,elm);
+          m.box(sign*.372,.151,q,.11,.05,.132,iron);
+        }
+        m.roll([0,.42,q-.077],[0,.42,q+.077],.139,iron);
+      }
+      rotor.roll([0,0,-.49],[0,0,.504],.074,oak,8);
+      for(const side of both)rotor.roll([0,0,side*.445],[0,0,side*.521],.086,brass);
+      if(type==='hand_crank'){
+        wheel(rotor,.31,12,.082);
+        rotor.beam([0,0,.473],[0,.288,.473],.065,iron);
+        rotor.roll([0,.288,.47],[0,.288,.758],.039,elm);
+        rotor.roll([0,.288,.747],[0,.288,.803],.047,brass);
+      }else if(type==='drive_shaft'){
+        rotor.roll([0,0,-.192],[0,0,.192],.164,oak,8);
+        for(let j=0;j<6;j++)rotor.box(.163*sin(j*PI/3),.163*cos(j*PI/3),0,.051,.051,.342,iron);
+        for(const side of both)rotor.roll([0,0,side*.136],[0,0,side*.189],.194,steel,12);
+      }else if(type==='gearbox'){
+        wheel(rotor,.3,14,.088,true);
+        m.beam([.34,.136,0],[.34,.697,0],.101,bark);
+        m.roll([.326,.679,0],[.412,.679,0],.082,iron);
+        wheel(p,.148,8,.071,true);
+        parts.pinion=p.mesh('Pinion');parts.pinion.position.set(.342,.682,0);
+      }else if(type==='belt_drive'){
+        wheel(rotor,.286,12,.092);
+        m.beam([-.07,.15,-.127],[.285,.963,-.127],.1,bark);
+        m.roll([.284,.912,-.183],[.284,.912,.093],.057,iron);
+        wheel(p,.179,10,.079);
+        parts.pinion=p.mesh('Pulley');parts.pinion.position.set(.284,.912,0);
+        m.beam([-.236,.509,0],[.135,1.001,0],.023,coal,.154);
+        m.beam([.199,.259,0],[.405,.802,0],.023,coal,.154);
+      }
+    }
+    parts.rotor=rotor.mesh('Mill rotor');
+    parts.rotor.rotation.order='YXZ';
+    parts.rotor.position.set(x,h,z);
+  }
+  function plankStack(m,d){
+    m.board(0,.141,0,1.932,.09,1.096,oak,6);
+    for(const sign of both){
+      m.box(sign*.706,.048,0,.172,.099,1.118,bark);
+      for(const end of both){
+        m.box(sign*.823,.262,end*.52,.062,.532,.066,walnut);
+        m.box(sign*.823,.472,end*.52,.079,.066,.084,iron);
+      }
+    }
+    const B=SH.BUILDS.plank_pallet,step=SH.storeCap(B)/36;
+    let count=0,index=0;
+    for(const [id,n] of Object.entries(d.inv||{})){
+      count+=n;
+      const wood=SH.WOODS[id.replace(/^plank_/,'')]||SH.WOODS.oak;
+      while(index<min(36,ceil(count/step))){
+        const k=floor(index/4),z=(index%4-1.5)*.235;
+        m.box(.027*sin(index*3),.219+k*.071,z,1.836,.063,.22,wood.wood,0,.86+.04*(index%5));
+        index++;
+      }
+    }
+  }
+  // A link belongs to the low ID endpoint. Its local +Z is the actual axis
+  // joining the two bearings, including the height change over sloping ground.
+  function lineShaft(s,to){
+    const sn=sin(s.rot),cs=cos(s.rot),dx=to.x-s.x,dz=to.z-s.z;
+    const axis=new T.Vector3(dx*cs-dz*sn,0,dx*sn+dz*cs);
+    const distance=axis.length();
+    axis.normalize();
+    // Take the drive out under the horse's track and raise it at the rim.
+    const a=s.type==='horse_mill'?2.53:0,b=to.type==='horse_mill'?2.53:0;
+    const start=axis.clone().multiplyScalar(a);start.y=.42;
+    axis.multiplyScalar(distance-a-b);axis.y=to.y-s.y;
+    const length=axis.length();
+    const m=kit({value:0});
+    m.roll([0,0,0],[0,0,length],.068,oak,8);
+    m.box(0,.068,length*.5,.032,.014,length,cut);
+    const n=ceil(length/1.65);
+    for(let i=0;i<n;i++){
+      const k=(i+.5)*length/n;
+      m.roll([0,0,k-.083],[0,0,k+.083],.103,iron,8);
+      m.box(.078,0,k,.091,.056,.054,brass);
+    }
+    const rod=m.mesh('Power link '+to.id);
+    rod.position.copy(start);
+    if(a||b){
+      const box=kit({value:0});
+      if(a)box.drum(-.05,.61,.176,iron,8,start.x,start.z);
+      if(b)box.drum(axis.y-.05,.61,.176,iron,8,start.x+axis.x,start.z+axis.z);
+      rod.bearing=box.mesh('Capstan bearing');
+    }
+    rod.linkId=to.id;
+    rod.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),axis.normalize());
+    return rod;
+  }
+  function millMotion(s,root,parts){
+    const links=new Map(),type=s.type,rotor=parts.rotor;
+    let horse,travel=0,lastWood,feed,prog=0,source,dirty=true;
+    function remove(obj){
+      root.remove(obj);obj.geometry.dispose();obj.material.dispose()
+    }
+    function sync(p){
+      dirty=false;source=p?.links;
+      for(const [id,obj] of links)if(!source?.includes(id)||!Structs.map.get(id)?.built){
+        if(obj.bearing)remove(obj.bearing);
+        remove(obj);links.delete(id)
+      }
+      if(source)for(const id of source){
+        if(id<=s.id||links.has(id))continue;
+        const to=Structs.map.get(id);
+        if(!to?.built){dirty=true;continue}
+        const rod=lineShaft(s,to);links.set(id,rod);root.add(rod);
+        if(rod.bearing)root.add(rod.bearing)
+      }
+    }
+    function draft(p,h){
+      if(!p?.horse&&horse){horse.dispose();horse=null}
+      parts.yoke.visible=!!p?.horse;
+      parts.grain.visible=!!p?.feed;
+      parts.water.visible=!!p?.water;
+      parts.grain.position.y=.222+.128*(p?.feed||0)/12;
+      parts.water.position.y=.222+.128*(p?.water||0)/6;
+      if(!p?.horse)return;
+      const r=s.rot-travel;
+      rotor.rotation.y=parts.yoke.rotation.y=-travel;
+      const x=s.x+1.72*cos(r),z=s.z-1.72*sin(r);
+      if(!horse){
+        horse=new Beast({sp:'horse',seed:s.id*7919,pos:new V3(x,0,z),yaw:r,sex:p.sex,ag:1});
+        horse.inPen=true;
+      }
+      horse.pos.set(x,0,z);horse.gy=s.y+.035;horse.yaw=horse.rYaw=r;
+      horse.netUpdate(h)
+    }
+    function logFeed(p,h){
+      if(p?.wood&&p.enabled&&lastWood!==p.wood){
+        if(feed)remove(feed);
+        const log=kit({value:0});
+        log.log(1.064,.043,1.48,.159,SH.WOODS[p.wood]);
+        feed=log.mesh('Saw carriage');root.add(feed);lastWood=p.wood;
+      }
+      if(!feed)return;
+      feed.visible=!!p?.wood&&p.enabled;
+      const target=p?.prog||0;
+      if(prog>target+.2||Math.abs(target-prog)>.4)prog=target;
+      prog=min(1,max(target,prog)+h*(p?.rate||0)/8);
+      feed.position.x=.094+(prog-.5)*1.525
+    }
+    function update(h){
+      const p=s.power;
+      if(dirty||source!==p?.links)sync(p);
+      let speed=p?.rate||0;
+      if(type==='horse_mill'&&(!p?.horse||!p.working))speed=0;
+      if(type==='hand_crank'&&!p?.operator&&!p?.working)speed=0;
+      const step=h*speed;
+      for(const rod of links.values()){
+        const to=Structs.map.get(rod.linkId);
+        if(!to?.built){sync(p);break}
+        const rate=min(speed,to.power?.rate||0);
+        if(rate)rod.rotateZ(4*h*rate);
+      }
+      if(parts.blade){logFeed(p,h);return}
+      if(type==='horse_mill'){
+        travel=(travel+step*.62)%tau;
+        draft(p,h);
+        return
+      }
+      if(type==='windmill'){
+        const w=Weather.wind;
+        if(w){
+          const offset=angWrap(Math.atan2(-w.x,-w.z)-s.rot-rotor.rotation.y);
+          rotor.rotation.y+=Math.max(-h*.67,Math.min(h*.67,offset))
+        }
+      }
+      const rate=type==='windmill'?.73:type==='waterwheel'?.92:3.6;
+      travel=(travel+step*rate)%tau;
+      rotor.rotation.z=travel;
+      if(parts.pinion)parts.pinion.rotation.z=travel*(type==='gearbox'?-1.75:1.6)
+    }
+    return {update,dispose(){horse?.dispose()}};
+  }
+  // Ghost meshes share geometry between placements. They use the same
+  // millwright's plans as the detailed, separately animated assemblies.
+  const plans=new Map();
+  Structs.millPreview=type=>{
+    if(!plans.has(type)){
+      const m=kit({value:0}),parts={},root=new T.Group();
+      if(type==='plank_pallet')plankStack(m,{});
+      else if(type==='sawmill')workshop(m,{type},{},parts);
+      else millwork(m,type,parts,SH.WL+.27);
+      for(const mesh of [m.mesh(type),...Object.values(parts)]){
+        mesh.material.dispose();mesh.material=GHOST_MAT;
+        mesh.castShadow=mesh.receiveShadow=false;root.add(mesh)
+      }
+      plans.set(type,root);
+    }
+    return plans.get(type).clone()
+  };
   function cabinet(m,s){
     const {box,beam,drum,lathe,board,diamond}=m;
     switch(s.type){
@@ -22356,6 +22979,8 @@ const KeepFurnish=(()=>{
     else if(type==='campfire'||type==='brick_kiln'||type==='furnace')hearth(m,s,d);
     else if(type==='weapons_bench'||type==='armor_bench')outfitter(m,type==='armor_bench');
     else if(type==='smoke_rack'||type==='crafting_table'||type==='sawmill'||type==='anvil'||type==='sawhorse')workshop(m,s,d,parts);
+    else if(SH.POWER[type])millwork(m,type,parts,s.y);
+    else if(type==='plank_pallet')plankStack(m,d);
     else if(SH.BUILDS[type].store)storage(m,s,d);
     else cabinet(m,s);
     const body=m.mesh(type);
@@ -22372,6 +22997,7 @@ const KeepFurnish=(()=>{
     }
     const hot=!!SH.FIRES[type],offset=(Number(s.id)||0)*.373;
     const chimney=type==='fireplace'&&s.built?flue(s,root,light):null;
+    const mill=s.built&&SH.POWER[type]?millMotion(s,root,parts):null;
     let drive=0,travel=0,check=-1,busy=false;
     function update(dt){
       if(!s.built)return;
@@ -22382,8 +23008,9 @@ const KeepFurnish=(()=>{
         light.value=Structs.lit(s)?.82+.094*sin(11*t+offset)+.075*sin(22.4*t):0
       }
       else if(type==='nightstand')light.value=.64+.083*sin(t*7.5+offset);
+      mill?.update(min(.1,max(0,dt||0)));
       if(!parts.blade&&!parts.tool)return;
-      if(t>=check||check>t+.3){
+      if(parts.tool&&(t>=check||check>t+.3)){
         busy=false;check=t+.16;
         for(const e of Net.chars.values()){
           const c=e.c;
@@ -22397,8 +23024,8 @@ const KeepFurnish=(()=>{
         parts.tool.rotation.x=.143+cos(12*t)*.026*drive
       }
       if(parts.blade){
-        // The light treadle idles slowly and gathers speed under load.
-        drive+=((busy?1:.19)-drive)*(1-Math.exp(-3*h));
+        // Let the flywheel coast down as the log feed stops.
+        drive+=((s.power?.rate||0)-drive)*(1-Math.exp(-9*h));
         travel=(travel+h*drive*4)%tau;
         parts.blade.rotation.z=travel*5;
         parts.hub.rotation.z=travel
@@ -22410,6 +23037,7 @@ const KeepFurnish=(()=>{
       // we mounted. Restore the current state on exit, not the initial one.
       if(hot&&s.obj.userData.embers)s.obj.userData.embers.visible=Structs.lit(s);
       if(chimney)delete s.obj.userData.flue;
+      mill?.dispose();
       for(const v of root.children){v.geometry.dispose();v.material.dispose()}
     }}
   }

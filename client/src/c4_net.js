@@ -1004,8 +1004,14 @@ function onEvent(e) {
     case 'craft': { const t = Net.chars.get(e.id); if (t) { if (e.id === Net.myId) SFX.pickup(); else SFX.click(t.c.pos); for (let i = 0; i < 10; i++) FXS.spawn(t.c.joints.haR, rand(-1, 1), rand(0, 2), rand(-1, 1), 0xf3d998, 0.4); } break; }
     case 'plant': Plants.set(e.p); break;
     case 'harvest': { const p = new V3(e.x, GH(e.x, e.z) + 0.3, e.z); if (!SFX.play('step_grass', p, { v: 0.45, rate: 1.3 })) SFX.noise({ dur: 0.18, f: 1400, f2: 600, q: 1.2, v: 0.25, pos: p }); for (let i = 0; i < 8; i++) FXS.spawn(p, rand(-1, 1), rand(0.5, 2), rand(-1, 1), e.type === 'berry' ? 0xc0182a : 0x8aa04a, rand(0.3, 0.6), 6); break; }
-    case 'struct': Structs.set(e.s); if (e.s.type === 'guard_post') Forts.refresh(); break;
-    case 'sgone': Structs.remove(e.id); break;
+    case 'power': {
+      const s = Structs.map.get(e.id);
+      if (s) s.power = e.power;
+      if (UI.powerId === e.id) UI.renderPower();
+      break;
+    }
+    case 'struct': Structs.set(e.s); if (e.s.type === 'guard_post') Forts.refresh(); if (UI.powerId === e.s.id) UI.renderPower(); break;
+    case 'sgone': Structs.remove(e.id); if (UI.powerId === e.id) UI.closePower(); break;
     case 'built': { const s = Structs.map.get(e.id); const p = s ? new V3(s.x, (s.y || 0) + 0.5, s.z) : null; if (p) { if (!SFX.play('plank', p, { v: 0.6 })) SFX.tone({ f: 300, f2: 600, dur: 0.3, v: 0.25, type: 'triangle', pos: p }); for (let i = 0; i < 24; i++) FXS.spawn(p, rand(-1.5, 1.5), rand(0.5, 2.5), rand(-1.5, 1.5), 0xf3d998, rand(0.4, 0.8), 4); } break; }
     case 'drink': { const t = Net.chars.get(e.id); if (t) { const p = t.c.joints.headTop.clone(); FXB.burst(p, e.big ? 30 : 12, e.big ? 3 : 1.6, e.col, 0.1, 2.5); } break; }
     case 'eat': { const t = Net.chars.get(e.id); if (t && !SFX.play('eat', t.c.joints.headTop, { v: 0.35 })) SFX.noise({ dur: 0.25, f: 700, f2: 300, q: 2, v: 0.25, pos: t.c.joints.headTop }); break; }
@@ -1029,6 +1035,7 @@ function connect(url, acct) {
   ws.onerror = () => { };
 }
 function resetWorld() {
+  if (UI.powerId) UI.closePower();
   cancelQuickStep(); Net.quickReady = 0;
   for (const id of [...Net.chars.keys()]) removeChar(id); Net.looks.clear();
   Items.clear(); Shots.clear(); for (const g of G.gibs) g.dispose(); G.gibs = []; Debris.clear(); Blood.clear(); Decals.clear(); Net.hist = []; Net.offset = null; Net.mountId = 0; Net.ride = null;

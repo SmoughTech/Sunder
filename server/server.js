@@ -181,7 +181,7 @@ function start(opts = {}) {
   // Coordinates on the wire are rounded. Send the actual tile for benches
   // and stores so structures right on a hex edge agree with the server.
   const poolSites = new Set([...Object.values(STATIONS).map(x => x.build), ...Object.keys(S.FIRES)]);
-  function structOut(st) { return { poolHex: st.built && (poolSites.has(st.type) || S.poolGroup(st)) ? S.poolTile(st) : undefined, noPool: st.noPool || undefined, xp: st.type === 'death_totem' ? st.xp || 0 : undefined, tn: st.town ? 1 : undefined, xi: st.xi && st.xi.length ? st.xi : undefined, way: st.way || undefined, wkey: st.wkey || undefined, wname: st.wname || undefined, bank: st.bank > 0 ? Math.round(st.bank) : undefined, user: st.user || undefined, lv: st.lv || undefined, ly: st.ly != null ? st.ly : undefined, ship: st.ship ? st.shipId || -1 : undefined, lvl: st.ship ? st.lvl : undefined, lx: st.ship ? st.lx : undefined, lz: st.ship ? st.lz : undefined, lrot: st.ship ? st.lrot : undefined, bend: st.bend || undefined, haul: st.puller || undefined, frame: st.frame || undefined, steps: st.steps || undefined, ins: st.ins || undefined, gname: st.type === 'guildstone' && st.guild && W.guilds[st.guild] ? W.guilds[st.guild].name : undefined, og: st.owner && BUILDS[st.type] && BUILDS[st.type].store ? guildName(st.owner) : undefined, log: st.log || undefined, orders: st.orders && st.orders.length ? st.orders.map(o => [o.rid, r2(Math.min(1, o.prog / o.need)), o.owner, o.wood || '']) : undefined, done: st.done && st.done.length ? st.done.map(d => [d.owner, d.id, d.n]) : undefined, burn: st.burnUntil > W.clock ? 1 : undefined, hp: st.hp != null ? Math.max(0, Math.round(st.hp)) : undefined, mhp: st.hp != null ? structMaxHp(st) : undefined, bh: st.type === 'bed' ? bedHolder(st) : undefined, id: st.id, type: st.type, x: r2(st.x), y: r2(st.y || 0), z: r2(st.z), rot: r2(st.rot), built: st.built ? 1 : 0, have: st.have, fuel: Math.round(st.fuel), slots: st.slots.map(sl => ({ id: sl.id, n: sl.n || 1, t: r2(sl.t), out: sl.out || null })), owner: st.owner, open: st.open ? 1 : 0, slot: st.slot, fd: st.fd || 0, pot: st.pot ? 1 : 0, crop: st.crop || null, g: r2(st.g || 0), wet: st.wetT > 0 ? 1 : 0, inv: st.inv || undefined, perm: st.perm || undefined, pop: st.settlers ? st.settlers.length : undefined, off: st.off ? 1 : undefined, shut: st.shut ? 1 : undefined, sw: st.type === 'settle_sign' ? st.sw || '' : undefined, hw: st.hw || undefined, hd: st.hd || undefined, style: st.style || undefined, rmat: st.rmat || undefined, tw: st.type === 'claim_tower' ? towerOut(st) : undefined, pen: S.PENS[st.type] && st.built ? penOut(st) : undefined }; }
+  function structOut(st) { return { power: powerOut(st), poolHex: st.built && (poolSites.has(st.type) || S.poolGroup(st)) ? S.poolTile(st) : undefined, noPool: st.noPool || undefined, xp: st.type === 'death_totem' ? st.xp || 0 : undefined, tn: st.town ? 1 : undefined, xi: st.xi && st.xi.length ? st.xi : undefined, way: st.way || undefined, wkey: st.wkey || undefined, wname: st.wname || undefined, bank: st.bank > 0 ? Math.round(st.bank) : undefined, user: st.user || undefined, lv: st.lv || undefined, ly: st.ly != null ? st.ly : undefined, ship: st.ship ? st.shipId || -1 : undefined, lvl: st.ship ? st.lvl : undefined, lx: st.ship ? st.lx : undefined, lz: st.ship ? st.lz : undefined, lrot: st.ship ? st.lrot : undefined, bend: st.bend || undefined, haul: st.puller || undefined, frame: st.frame || undefined, steps: st.steps || undefined, ins: st.ins || undefined, gname: st.type === 'guildstone' && st.guild && W.guilds[st.guild] ? W.guilds[st.guild].name : undefined, og: st.owner && BUILDS[st.type] && BUILDS[st.type].store ? guildName(st.owner) : undefined, log: st.log || undefined, orders: st.orders && st.orders.length ? st.orders.map(o => [o.rid, r2(Math.min(1, o.prog / o.need)), o.owner, o.wood || '']) : undefined, done: st.done && st.done.length ? st.done.map(d => [d.owner, d.id, d.n]) : undefined, burn: st.burnUntil > W.clock ? 1 : undefined, hp: st.hp != null ? Math.max(0, Math.round(st.hp)) : undefined, mhp: st.hp != null ? structMaxHp(st) : undefined, bh: st.type === 'bed' ? bedHolder(st) : undefined, id: st.id, type: st.type, x: r2(st.x), y: r2(st.y || 0), z: r2(st.z), rot: r2(st.rot), built: st.built ? 1 : 0, have: st.have, fuel: Math.round(st.fuel), slots: st.slots.map(sl => ({ id: sl.id, n: sl.n || 1, t: r2(sl.t), out: sl.out || null })), owner: st.owner, open: st.open ? 1 : 0, slot: st.slot, fd: st.fd || 0, pot: st.pot ? 1 : 0, crop: st.crop || null, g: r2(st.g || 0), wet: st.wetT > 0 ? 1 : 0, inv: st.inv || undefined, perm: st.perm || undefined, pop: st.settlers ? st.settlers.length : undefined, off: st.off ? 1 : undefined, shut: st.shut ? 1 : undefined, sw: st.type === 'settle_sign' ? st.sw || '' : undefined, hw: st.hw || undefined, hd: st.hd || undefined, style: st.style || undefined, rmat: st.rmat || undefined, tw: st.type === 'claim_tower' ? towerOut(st) : undefined, pen: S.PENS[st.type] && st.built ? penOut(st) : undefined }; }
   function plantOut(p) {
     const row = [p.id, p.type, p.x, p.z, p.ripe ? 1 : 0];
     if (p.loose) row.push(p.held ? 2 : 1);
@@ -236,7 +236,7 @@ function start(opts = {}) {
         rocks: light ? undefined : [...W.rocks.values()].map(SV.rocks),
         items: [...W.items.values()].filter(i => !light || i.type === 'bag').map(SV.items),
         plants: light ? undefined : [...W.plants.values()].map(SV.plants),
-        structs: [...W.structs.values()].filter(st => !st.moba).map(st => ({ mineAt: st.mineAt > Date.now() ? st.mineAt : undefined, xp: st.xp || undefined, xi: st.xi && st.xi.length ? st.xi : undefined, way: st.way || undefined, bank: st.bank || undefined, lv: st.lv || undefined, ly: st.ly != null ? st.ly : undefined, user: st.user || undefined, ship: st.ship || undefined, lvl: st.ship ? st.lvl : undefined, lx: st.ship ? st.lx : undefined, lz: st.ship ? st.lz : undefined, lrot: st.ship ? st.lrot : undefined, bend: st.bend || undefined, frame: st.frame || undefined, steps: st.steps || undefined, ins: st.ins || undefined, guild: st.guild || undefined, id: st.id, type: st.type, x: st.x, z: st.z, rot: st.rot, built: st.built, have: st.have, fuel: st.fuel, slots: st.slots, owner: st.owner, assigned: st.assigned, orders: st.orders && st.orders.length ? st.orders : undefined, done: st.done && st.done.length ? st.done : undefined, log: st.log || undefined, town: !!st.town, eternal: !!st.eternal, slot: st.slot, open: !!st.open, y: st.y, fd: st.fd || undefined, pot: st.pot || undefined, crop: st.crop || undefined, g: st.g || undefined, wetT: st.wetT || undefined, settlers: st.settlers ? st.settlers.map(r => ({ name: r.name, job: r.job, bed: r.bed, app: r.app })) : undefined, inv: st.inv || undefined, perm: st.perm || undefined, noPool: st.noPool || undefined, arriveAt: st.arriveAt ? st.arriveAt - W.clock : undefined, hex: st.hex || undefined, builder: st.builder || undefined, stash: st.stash || undefined, pen: st.pen || undefined, off: st.off || undefined, shut: st.shut || undefined, bed: st.bed || undefined, hw: st.hw || undefined, hd: st.hd || undefined, style: st.style || undefined, rmat: st.rmat || undefined, ledger: st.ledger && st.ledger.length ? st.ledger : undefined, upLeft: st.upAt ? Math.max(1, st.upAt - W.clock) : undefined, hp: st.hp != null ? Math.round(st.hp) : undefined })),
+        structs: [...W.structs.values()].filter(st => !st.moba).map(st => ({ drive: st.drive, mineAt: st.mineAt > Date.now() ? st.mineAt : undefined, xp: st.xp || undefined, xi: st.xi && st.xi.length ? st.xi : undefined, way: st.way || undefined, bank: st.bank || undefined, lv: st.lv || undefined, ly: st.ly != null ? st.ly : undefined, user: st.user || undefined, ship: st.ship || undefined, lvl: st.ship ? st.lvl : undefined, lx: st.ship ? st.lx : undefined, lz: st.ship ? st.lz : undefined, lrot: st.ship ? st.lrot : undefined, bend: st.bend || undefined, frame: st.frame || undefined, steps: st.steps || undefined, ins: st.ins || undefined, guild: st.guild || undefined, id: st.id, type: st.type, x: st.x, z: st.z, rot: st.rot, built: st.built, have: st.have, fuel: st.fuel, slots: st.slots, owner: st.owner, assigned: st.assigned, orders: st.orders && st.orders.length ? st.orders : undefined, done: st.done && st.done.length ? st.done : undefined, log: st.log || undefined, town: !!st.town, eternal: !!st.eternal, slot: st.slot, open: !!st.open, y: st.y, fd: st.fd || undefined, pot: st.pot || undefined, crop: st.crop || undefined, g: st.g || undefined, wetT: st.wetT || undefined, settlers: st.settlers ? st.settlers.map(r => ({ name: r.name, job: r.job, bed: r.bed, app: r.app })) : undefined, inv: st.inv || undefined, perm: st.perm || undefined, noPool: st.noPool || undefined, arriveAt: st.arriveAt ? st.arriveAt - W.clock : undefined, hex: st.hex || undefined, builder: st.builder || undefined, stash: st.stash || undefined, pen: st.pen || undefined, off: st.off || undefined, shut: st.shut || undefined, bed: st.bed || undefined, hw: st.hw || undefined, hd: st.hd || undefined, style: st.style || undefined, rmat: st.rmat || undefined, ledger: st.ledger && st.ledger.length ? st.ledger : undefined, upLeft: st.upAt ? Math.max(1, st.upAt - W.clock) : undefined, hp: st.hp != null ? Math.round(st.hp) : undefined })),
         guilds: W.guilds, profiles: W.profiles, beds: W.beds, forts: Object.fromEntries(FORTS.map(F => { const T = W.forts[F.id]; return [F.id, { addons: T.addons || {}, owner: T.owner, level: T.level, coffer: T.coffer, posts: [...W.structs.values()].filter(s => s.type === 'guard_post' && s.fort === F.id).map(s => ({ i: s.post, built: s.built, have: s.have, hp: s.hp })) }]; })),
         pets: [...W.chars.values()].filter(c => c.sp && c.owner && c.alive).map(c => ({ sp: c.sp, x: c.x, z: c.z, owner: c.owner, hp: c.hp, follow: c.ai ? c.ai.follow : true, pet: c.pet || undefined, name: c.petName || null, key: c.key || undefined, fv: c.fv || undefined, artillery: c.artillery, yaw: SPECIES[c.sp] && SPECIES[c.sp].boat ? r2(c.yaw) : undefined, sex: c.sex || undefined, ag: c.ag != null && c.ag < 1 ? c.ag : undefined }))
       };
@@ -446,12 +446,15 @@ function start(opts = {}) {
     c.inv = out.concat(Array(c.inv.length - out.length).fill(null)); c.youDirty = true; c.msg('Inventory sorted.', 'info', 'sort');
   }
   /* put what you carry into nearby containers that already hold some of it, or that are made for it (sticks into the stick barrel), never what is on your hotbar */
+  // Recipes accept any plank. Storage must always move the exact species.
+  const depositCount = (c, id) => S.CATS[id] ? countInv(c, id) : invCount(c, id);
+  const depositTake = (c, id, n) => S.CATS[id] ? takeInv(c, id, n) : invTake(c, id, n);
   function quickStack(c, keep) {
     const keepS = new Set(keep); let moved = 0, boxes = 0;
     for (const st of W.structs.values()) {
       const B = BUILDS[st.type]; if (!st.built || !B || !B.store || !st.inv || Math.hypot(st.x - c.x, st.z - c.z) > 6 || Math.abs((st.y || 0) - c.y) > 3 || !storeAccess(c, st)) continue;
       let here = 0;
-      for (const id of new Set([...Object.keys(st.inv), ...(B.store.only || [])])) { if (id === 'log' || (!(st.inv[id] > 0) && !B.store.only) || keepS.has(id) || (B.store.only && !B.store.only.includes(id))) continue; const have = invCount(c, id); if (!have) continue; const room = S.storeRoom(B, st.inv, id); if (room <= 0) break; const n = Math.min(room, have); invTake(c, id, n); st.inv[id] = (st.inv[id] || 0) + n; here += n; }
+      for (const id of new Set([...Object.keys(st.inv), ...(B.store.only || [])])) { if (id === 'log' || (!(st.inv[id] > 0) && !B.store.only) || keepS.has(id) || (B.store.only && !B.store.only.includes(id))) continue; const have = depositCount(c, id); if (!have) continue; const room = S.storeRoom(B, st.inv, id); if (room <= 0) break; const n = Math.min(room, have); depositTake(c, id, n); st.inv[id] = (st.inv[id] || 0) + n; here += n; }
       if (here) { moved += here; boxes++; ev({ k: 'struct', s: structOut(st) }); }
     }
     if (!moved) return c.msg('Nothing to stack: no chest nearby already holds what you carry.', 'info', 'qstack');
@@ -1740,7 +1743,8 @@ function start(opts = {}) {
     for (let i = 0; i < c.inv.length && n > 0; i++) if (!c.inv[i] && slotOk(c, i, id)) { const k = Math.min(n, max); c.inv[i] = { id, n: k }; n -= k; }
     c.youDirty = true; return n;
   }
-  function invCount(c, id) { const L = S.CATS[id]; let n = 0; for (const s of c.inv) if (s && !held(s) && (s.id === id || (L && L.includes(s.id)))) n += s.n; return n; }
+  function invCount(c, id) { return countInv(c, id, S.CATS[id]); }
+  function countInv(c, id, L) { let n = 0; for (const s of c.inv) if (s && !held(s) && (s.id === id || (L && L.includes(s.id)))) n += s.n; return n; }
   /* Things that are more than their kind: a pack with things in it (s.inv), later an enchanted blade. They never stack, and they are never counted or used up as plain materials. */
   const held = s => !!(s && ((s.inv && s.inv.length) || s.en || s.water > 0));
   const extraOf = s => { let o = null; for (const k in s) if (k !== 'id' && k !== 'n' && s[k] != null && !(k === 'inv' && !s[k].length)) (o || (o = {}))[k] = s[k]; return o; };
@@ -1776,7 +1780,8 @@ function start(opts = {}) {
   }
   /* find a home for things that came loose: a free place, else the ground at your feet */
   function settle(c, list) { for (const q of list) { if (!q) continue; const left = invPut(c, q); if (left) { const p = frontPos(c); dropObj(Object.assign({}, q, { n: left }), p.x, 1, p.z, 0, 1, 0); } } }
-  function invTake(c, id, n) { const L = S.CATS[id]; for (let i = c.inv.length - 1; i >= 0 && n > 0; i--) { const s = c.inv[i]; if (s && !held(s) && (s.id === id || (L && L.includes(s.id)))) { const k = Math.min(n, s.n); s.n -= k; n -= k; if (!s.n) c.inv[i] = null; } } c.youDirty = true; }
+  function invTake(c, id, n) { takeInv(c, id, n, S.CATS[id]); }
+  function takeInv(c, id, n, L) { for (let i = c.inv.length - 1; i >= 0 && n > 0; i--) { const s = c.inv[i]; if (s && !held(s) && (s.id === id || (L && L.includes(s.id)))) { const k = Math.min(n, s.n); s.n -= k; n -= k; if (!s.n) c.inv[i] = null; } } c.youDirty = true; }
   function frontPos(c, d = 0.7) { return { x: c.x + Math.sin(c.yaw) * d, z: c.z + Math.cos(c.yaw) * d }; }
   /* ---- ships: every sail is worked by hand at its own mast, and the anchor is carried to the side and thrown over ---- */
   function shipCode(b) { let k = 0; (b.sails || []).forEach((v, i) => { k += (v | 0) * Math.pow(3, i); }); b.sail = k + 27 * (b.anch | 0); return b.sail; }
@@ -2414,6 +2419,9 @@ function start(opts = {}) {
   function placeBuild(c, m) {
     const B = BUILDS[m.type]; if (!B || B.hidden || !c.alive || c.state !== 'active') return; if (c.moba) return c.msg('Nothing can be built in the lane.', 'info', 'build');
     let x = +m.x, z = +m.z, rot = +m.rot || 0, slot; if (!Number.isFinite(x) || !Number.isFinite(z)) return;
+    const machine = S.POWER[m.type];
+    if (machine && !Number.isFinite(rot)) return;
+    if (c.deck && machine && m.type !== 'sawmill') return c.msg('Power machinery needs a site on land.', 'info', 'build');
     if (c.deck) return shipBuild(c, m, B);
     if (B.boat) {   // a boat is built where it floats
       if (Math.hypot(x - c.x, z - c.z) > 9) return c.msg('Too far away to place that.', 'info'); if (!S.boatFits(S.BOATS[m.type], x, z, rot)) return c.msg(`The water there is too shallow for a ${B.name.toLowerCase()}.`, 'info');
@@ -2479,16 +2487,21 @@ function start(opts = {}) {
     if (!S.inWorld(x, z, 1.5)) return c.msg('Too close to the edge of the world.', 'info');
     if (S.settlementAt(x, z, 1.5)) return c.msg('You can\'t build inside these walls. Find a spot outside.', 'info');
     { const why = claimBlocks(c, m.type, x, z); if (why) return c.msg(why, 'info', 'claim'); }
-    let blocked = false, tableY = null;
-    near(x, z, 3, o => {
+    let blocked = false, tableY = null, covered = false;
+    near(x, z, machine ? B.r + 3 : 3, o => {
+      if (machine?.outdoor && o.ob === 'box' && (o.kind === 'floor' || o.kind === 'roof' || o.kind === 'roofp') &&
+          boxLive(o) && Math.hypot(x - clamp(x, o.x0, o.x1), z - clamp(z, o.z0, o.z1)) < B.r) covered = true;
       if (o.ob === 'tree' && W.trees.has(o.id) && Math.hypot(o.x - x, o.z - z) < o.r + B.r + 0.2) blocked = true;
       if (o.ob === 'rock' && W.rocks.has(o.id) && Math.hypot(o.x - x, o.z - z) < o.s * 0.85 + B.r + 0.1) blocked = true;
       if (o.ob === 'struct' && W.structs.has(o.id)) { if (isPiece(o)) { for (const b of o.boxes || []) if (b.kind !== 'floor' && b.kind !== 'roof' && !b.high && Math.hypot(x - clamp(x, b.x0, b.x1), z - clamp(z, b.z0, b.z1)) < B.r + 0.05) blocked = true; } else if (B.item && o.built && (o.type === 'table' || o.type === 'crafting_table') && Math.hypot(o.x - x, o.z - z) < o.r - 0.05) tableY = (o.y || 0) + BUILDS[o.type].h; else if (B.item && BUILDS[o.type].item) { if (Math.hypot(o.x - x, o.z - z) < 0.22) blocked = true; } else if (Math.hypot(o.x - x, o.z - z) < o.r + B.r + 0.1) blocked = true; }   // floors and roofs don't block furniture; walls do
     });
+    if (covered) return c.msg('Leave room for the mechanism on open ground outside.', 'info');
     if (blocked) return c.msg('Something is in the way.', 'info');
     const onFloor = m.type === 'fireplace' ? S.fireplaceBase(x, z, rot, W.structs.values(), true) : S.floorTopAt(x, z, W.structs.values());
     if (m.type === 'fireplace' && onFloor === null) return c.msg('Place the whole fireplace on a house floor.', 'info');
-    if (onFloor === null && S.siteBase(m.type, x, z, rot) === null) return c.msg('The ground there is too steep or too wet to build on.', 'info');
+    if (machine?.outdoor && onFloor !== null) return c.msg('Build this on open ground outside.', 'info');
+    if (onFloor === null && S.siteBase(m.type, x, z, rot) === null) return c.msg(m.type === 'waterwheel' ?
+      'Set the base on a riverbank and turn the paddles into the current.' : 'The ground there is too steep or too wet to build on.', 'info');
     if (B.item) { if (invCount(c, B.item) < 1) return c.msg(`You have no ${B.name.toLowerCase()} to set down.`, 'info'); invTake(c, B.item, 1); c.youDirty = true; const st = addStruct(Object.assign({ type: m.type, x, z, rot: +m.rot || 0, owner: c.name, built: true, have: { [B.item]: 1 } }, tableY !== null ? { y: tableY } : onFloor !== null ? { y: onFloor } : {})); ev({ k: 'struct', s: structOut(st) }); return; }
     if ([...W.structs.values()].filter(st => !st.built && st.owner === c.name).length >= 5) return c.msg('Finish some of your construction sites first (max 5).', 'info');
     if (m.type === 'guildstone') {
@@ -2539,6 +2552,7 @@ function start(opts = {}) {
     if (st.inv) for (const [k, n] of Object.entries(st.inv)) back[k] = (back[k] || 0) + n;
     if (st.xi) { for (const q of st.xi) dropObj(q, st.x + rand(-0.4, 0.4), 1, st.z + rand(-0.4, 0.4), 0, 1, 0); st.xi = []; }
     if (st.pot) back.cauldron = 1;
+    removeDrive(st);
     if (st.pen) penSpill(st); W.structs.delete(st.id); if (st.ship) { const sh = shipByKey(st.ship); if (sh) shipExtras(sh); } navDirty(st.x, st.z, 4); for (const [n, id] of Object.entries(W.beds)) if (id === st.id) delete W.beds[n];
     for (const o of W.chars.values()) if (o.sleep && o.sleep.bed === st.id) wake(o);
     ev({ k: 'sgone', id: st.id }); ev({ k: 'thud', x: r2(st.x), z: r2(st.z), big: B.h > 2 ? 1 : 0 });
@@ -2600,6 +2614,9 @@ function start(opts = {}) {
   function stationNear(c, station) {
     return !!stationOf(c, station);
   }
+  const { powerOut, powerOp, removeDrive, stepPower, powerEvents } = require('./power.js')({
+    S, W, ev, structOut, invCount, invTake, held, spawnAnimal, removeChar, spawnPoint, freeAt, lootBag
+  });
   function stepStructs(dt) {
     for (const st of W.structs.values()) {
       if (!S.FIRES[st.type] || !st.built) continue;
@@ -3623,6 +3640,7 @@ function start(opts = {}) {
     if (st.hp <= 0) breakStruct(st, a); else ev({ k: 'struct', s: structOut(st) }); return true;
   }
   function breakStruct(st, by, how) {
+    removeDrive(st);
     const B = BUILDS[st.type]; if (st.pen) penSpill(st); W.structs.delete(st.id); if (st.ship) { const sh = shipByKey(st.ship); if (sh) shipExtras(sh); } navDirty(st.x, st.z, 4); ev({ k: 'sgone', id: st.id }); ev({ k: 'thud', x: r2(st.x), z: r2(st.z), big: 1 });
     for (const [k, n] of Object.entries(B.needs)) { const r = Math.floor(n / 3); for (let i = 0; i < Math.min(r, 4); i++) spawnItem(k, st.x + rand(-0.8, 0.8), 0.5, st.z + rand(-0.8, 0.8), rand(-1, 1), 1.5, rand(-1, 1)); }
     const o = st.owner && settlerOnline(st.owner); if (o && o !== by) o.msg(how === 'fire' ? `Your ${B.name.toLowerCase()} has burned down${by && by.name ? ' (' + by.name + ' set the fire)' : ''}!` : by && by.name ? `${by.name} broke down your ${B.name.toLowerCase()}!` : `The dead broke through your ${B.name.toLowerCase()}!`, 'bad', 'broke'); if (by && by.kind === 'player' && by.msg) by.msg(`${st.owner ? st.owner + "'s " : 'The '}${B.name.toLowerCase()} ${how === 'fire' ? 'burns down' : 'comes down'}.`, 'good', 'broke');
@@ -4133,7 +4151,8 @@ function start(opts = {}) {
       for (const id of ids) {
         if (!allow(id)) continue; const room = S.storeRoom(B, st.inv, id); if (room <= 0) { c.msg(`The ${B.name.toLowerCase()} ${B.store.stacks ? 'has no room for that' : 'is full'}.`, 'info'); continue; }
         if (id === 'log') { if (!(c.carry && c.carry.type === 'log')) { if (m.op !== 'putall') c.msg('Carry a log to put it here.', 'info'); continue; } const k = Math.min(room, m.n === 1 ? 1 : c.carry.n); { const ws = logWoods(c); for (let i = 0; i < k; i++) { const key = 'log_' + ws[ws.length - 1 - i]; st.inv[key] = (st.inv[key] || 0) + 1; } } c.carry.n -= k; if (c.carry.n <= 0) c.carry = null; moved += k; continue; }
-        const n = Math.min(room, m.op === 'putall' || m.n === -1 ? invCount(c, id) : Math.min(invCount(c, id), m.n > 0 ? m.n : (ITEMS[id] ? ITEMS[id].stack || 1 : 1))); if (n <= 0) continue; invTake(c, id, n); st.inv[id] = (st.inv[id] || 0) + n; moved += n;
+        const have = depositCount(c, id);
+        const n = Math.min(room, m.op === 'putall' || m.n === -1 ? have : Math.min(have, m.n > 0 ? m.n : (ITEMS[id] ? ITEMS[id].stack || 1 : 1))); if (n <= 0) continue; depositTake(c, id, n); st.inv[id] = (st.inv[id] || 0) + n; moved += n;
       }
       if (moved) { c.youDirty = true; ev({ k: 'struct', s: structOut(st) }); } return;
     }
@@ -5774,6 +5793,7 @@ function start(opts = {}) {
     if (m.t === 'trade') { tradeOp(c, m); return; }
     if (m.t === 'nest') { useNest(c, m); return; }
     if (m.t === 'artillery') { artilleryOp(c, m); return; }
+    if (m.t === 'power') { powerOp(c, m); return; }
     if (m.t === 'store') { storeOp(c, m); return; }
     if (m.t === 'pet') { petOp(c, m); return; }
     if (m.t === 'bed') { bedOp(c, m); return; }
@@ -5916,7 +5936,7 @@ function start(opts = {}) {
         return out('Forest and rocks regrown.');
       }
       case 'build': { if (!c) return; let k = 0; for (const st of [...W.structs.values()]) if (!st.built && Math.hypot(st.x - c.x, st.z - c.z) < 12) { st.built = true; NAV.dirty = true; st.have = Object.assign({}, BUILDS[st.type].needs); if (BUILDS[st.type].prefab) { expandPrefab(st, c); k++; continue; } if (BUILDS[st.type].boat) { launchBoat(st, c); k++; continue; } if (isPiece(st)) addPieceBoxes(st); ev({ k: 'struct', s: structOut(st) }); k++; } return out(`Finished ${k} construction site${k === 1 ? '' : 's'} near you.`); }
-      case 'unbuild': { if (!c) return; const st = nearStruct(c, 3); if (!st) return out('No structure within 3 m.'); W.structs.delete(st.id); if (W.beds[c.name] === st.id) delete W.beds[c.name]; NAV.dirty = true; ev({ k: 'sgone', id: st.id }); return out('Removed.'); }
+      case 'unbuild': { if (!c) return; const st = nearStruct(c, 3); if (!st) return out('No structure within 3 m.'); removeDrive(st); W.structs.delete(st.id); if (W.beds[c.name] === st.id) delete W.beds[c.name]; NAV.dirty = true; ev({ k: 'sgone', id: st.id }); return out('Removed.'); }
       case 'camps': { return out((W.pois || []).map(p => `${p.id} ${p.type} at ${p.x}, ${p.z} — ${p.state}`).join('\n')); }
       case 'kit': {
         if (!c || !c.alive) return out('You need to be alive.'); const list = S.KITS[a0]; if (!list) return out('Usage: kit <weapons|armor|supplies|smith>');
@@ -6207,6 +6227,7 @@ function start(opts = {}) {
       const d = Math.sqrt(d2), p = (R - d) * 0.5; a.x -= dx / d * p; a.z -= dz / d * p; b.x += dx / d * p; b.z += dz / d * p;
     } }
     pmark('sep'); stepTrees(dt); stepItems(dt); stepStructs(dt); stepWagons(); stepProjectiles(dt); stepFish(dt); stepCritters(dt); if (tickN % 30 === 11) stepWeather(); stepLines(dt); stepSea(dt); pirateGuns(dt); stepSwallowed(dt); if (tickN % 150 === 77) stepFaeWild(); pmark('world');
+    if (tickN % 15 === 0) stepPower(dt * 15, sailingWind);
     if (tickN % 30 === 0) { stepPlants(); stepRocks(); stepFarms(1); stepBagLogs(); stepPens(1); }
     pmark('p30'); if (tickN % 60 === 1) { if (tickN % 300 === 1) stepSalvage(); townPopulate(); stepSettlements(); if (tickN % 150 === 1) stepSigns(); stepPOIs(); stepTreasure(); stepIsleLife(); stepPeddler(); stepWardens(); stepMoba(); stepLaneQ(); stepFortAddons(); stepBands(); stepZombies(); stepBlood(); stepRaces(); stepDungeons(); }
     pmark('p60'); if (tickN % 30 === 7) stepForts(1);
@@ -6237,7 +6258,9 @@ function start(opts = {}) {
       const rows = []; for (const c of W.chars.values()) if (Math.abs(c.x - vx) < VIEW && Math.abs(c.z - vz) < VIEW) rows.push(charRow(c));
       const its = moving.filter(i => Math.abs(i.x - vx) < VIEW && Math.abs(i.z - vz) < VIEW).map(i => [i.id, r2(i.x), r2(i.y), r2(i.z)]);
       const [fr, lr] = fishSnap(vx, vz), cr = critters.size ? critSnap(vx, vz) : [];
-      const msg = { t: 's', wt: Date.now() % 100000000, tm: r2(W.clock), c: rows, ack: me ? me.inp.seq : 0, sta: me ? Math.round(me.sta) : 0, mana: me ? Math.round(me.mana) : 0, band: me && me.band ? r2(me.band.t * (1 + ((me.mods && me.mods.band) || 0)) / BANDAGE.dur) : 0 }; if (its.length) msg.i = its; if (fr.length) msg.f = fr; if (cr.length) msg.cr = cr; if (lr.length) msg.ln = lr; if (events.length) msg.ev = events;
+      const msg = { t: 's', wt: Date.now() % 100000000, tm: r2(W.clock), c: rows, ack: me ? me.inp.seq : 0, sta: me ? Math.round(me.sta) : 0, mana: me ? Math.round(me.mana) : 0, band: me && me.band ? r2(me.band.t * (1 + ((me.mods && me.mods.band) || 0)) / BANDAGE.dur) : 0 }; if (its.length) msg.i = its; if (fr.length) msg.f = fr; if (cr.length) msg.cr = cr; if (lr.length) msg.ln = lr;
+      const visibleEvents = powerEvents(cl, vx, vz, VIEW, events);
+      if (visibleEvents.length) msg.ev = visibleEvents;
       msg.q = ++cl.sq; { const str = JSON.stringify(msg); if (cl.ws.readyState === 1) cl.ws.send(str); if (cl.ws2 && cl.ws2.readyState === 1 && cl.ws2.bufferedAmount < 262144) cl.ws2.send(str); }
       if (me && (me.youDirty || cl.lastPoolHex !== S.hexKeyAt(me.x, me.z))) {
         if (me.equip.quiver) quiverFix(me);
@@ -6292,7 +6315,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); running = false; clearTimeout(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { try { gcObs && gcObs.disconnect(); loopMon && loopMon.disable(); } catch (e) { } running = false; clearTimeout(loop); for (const cl of clients) { try { stashProfile(cl); if (cl.joined && !cl.match) saveCompanions(cl.name); } catch (e) { } } save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { tick, FORTS, structOut, ev, cgBuild, tryCast, sendProg, shipOp, shipCode, stepShips, dropAction, reefBanks, critters, stepCritters, stepGulls, GullAI, Salv, stepSalvage, salvageOp, roadProps, craft, lookChanged, packOn, quiverFix, invAdd, fireOp, sever, startRoll, startRoll, fortOp, stepFortAddons, shopOp, useAction: typeof useAction === 'function' ? useAction : null, takeItem, knockDown, townPopulate, stepPeddler, hwTrade, vendorOp, vendorOut, makeMine, mineEnter, usePortal, dungeons, portals, dunFree, petOp, petOf, petOut, animalUse, hostileTo, tryClimb, grabLog, dropCarry, dropAction, logWoods, spawnPlayer, deathTotem, mobaBarrel, towerRuin, laneOp, mobaBots, shopOp, mobaGain, mobaSpend, mobaWave, useAbility, damageTower, die, command, mobaJoin, mobaLeave, mobaEnd, match: () => Match, storeOp, plotUse, hwPickJob, hwFind, hwMembers, hwInv, hurt, stepWildlife, sleepIn, wake, shipFurniture, wallCross, hostileTo, TOWN, castSkill, stepWardens, hwRaidStep, findPath, losClear, navBuild, NAV, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, fireBroadside, stepProjectiles, projs } };
+  return { stop, port, world: W, save, _debug: { tick, FORTS, structOut, stepPower, powerOp, ev, cgBuild, tryCast, sendProg, shipOp, shipCode, stepShips, dropAction, reefBanks, critters, stepCritters, stepGulls, GullAI, Salv, stepSalvage, salvageOp, roadProps, craft, lookChanged, packOn, quiverFix, invAdd, fireOp, sever, startRoll, startRoll, fortOp, stepFortAddons, shopOp, useAction: typeof useAction === 'function' ? useAction : null, takeItem, knockDown, townPopulate, stepPeddler, hwTrade, vendorOp, vendorOut, makeMine, mineEnter, usePortal, dungeons, portals, dunFree, petOp, petOf, petOut, animalUse, hostileTo, tryClimb, grabLog, dropCarry, dropAction, logWoods, spawnPlayer, deathTotem, mobaBarrel, towerRuin, laneOp, mobaBots, shopOp, mobaGain, mobaSpend, mobaWave, useAbility, damageTower, die, command, mobaJoin, mobaLeave, mobaEnd, match: () => Match, storeOp, plotUse, hwPickJob, hwFind, hwMembers, hwInv, hurt, stepWildlife, sleepIn, wake, shipFurniture, wallCross, hostileTo, TOWN, castSkill, stepWardens, hwRaidStep, findPath, losClear, navBuild, NAV, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, fireBroadside, stepProjectiles, projs } };
 }
 
 module.exports = { start, VERSION };

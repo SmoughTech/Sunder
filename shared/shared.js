@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 114;
+  const PROTOCOL = 115;
   const INV_SIZE = 24;
   /* packs: worn in the pack slot, each adds places to your inventory */
   const PACKS = { satchel: 8, backpack: 16, explorer_pack: 24 };
@@ -434,6 +434,7 @@
   /* the top of a built floor under x,z (furniture and stations stand on it), or null */
   function floorTopAt(x, z, list) { let top = null; for (const s of list || []) { const B = BUILDS[s.type]; if (!B || B.shape !== 'floor' || s.built === false || s.built === 0 || Math.abs(s.x - x) > 2.2 || Math.abs(s.z - z) > 2.2) continue; for (const b of pieceBoxes(s.type, s.x, s.z, s.rot, s.y || 0, s.fd || 0, s)) if (x >= b.x0 - 0.05 && x <= b.x1 + 0.05 && z >= b.z0 - 0.05 && z <= b.z1 + 0.05) { const t = +((b.y0 || 0) + b.h).toFixed(2); if (top === null || t > top) top = t; } } return top; }
   function siteBase(type, x, z, rot) {
+    if (type === 'waterwheel') return waterwheelSite(x, z, rot) ? +terrainH(x, z).toFixed(2) : null;
     const B = BUILDS[type]; if (!B) return null; const boxes = footprint(type, x, z, rot);
     let lo = 1e9, hi = -1e9;
     for (const b of boxes) for (const [px, pz] of [[b.x0, b.z0], [b.x1, b.z0], [b.x0, b.z1], [b.x1, b.z1], [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2]]) { const h = terrainH(px, pz); lo = Math.min(lo, h); hi = Math.max(hi, h); }
@@ -796,11 +797,19 @@
     { id: 'obsidian_dagger', name: 'Obsidian Dagger', needs: { obsidian: 3, branch: 1, fiber: 2 }, desc: 'Volcanic glass: the sharpest edge there is.' });
   const STATIONS = { mill: { name: 'Sawmill', build: 'sawmill' }, saw: { name: 'Sawhorse', build: 'sawhorse' }, table: { name: 'Crafting Table', build: 'crafting_table' }, fire: { name: 'lit campfire or fireplace', build: 'campfire' }, anvil: { name: 'Anvil', build: 'anvil' },
     weapons: { name: 'Weapons Workbench', build: 'weapons_bench' }, armor: { name: 'Armor Workbench', build: 'armor_bench' } };
+  const CATS = { plank: ['plank', 'plank_oak', 'plank_birch', 'plank_pine'] };
   const BUILDS = {
     campfire: { name: 'Campfire', needs: { branch: 6, stone: 4 }, r: 0.45, h: 0.35, desc: 'Burns branches and logs. Cooks food and lights the night.' },
     fireplace: { name: 'Fireplace', needs: { stone: 12, branch: 4 }, r: 0.62, h: 2.18, furn: true, desc: 'Build on a house floor. The chimney rises through the roof. Press F to cook, hang a cauldron or feed the fire with branches or logs.' },
     sawhorse: { name: 'Sawhorse', needs: { log: 1, branch: 4, fiber: 2 }, r: 0.55, h: 0.9, desc: 'Lay a carried log on it (F), then stand at it and saw (F) to cut it into four planks. Settlers who craft will saw for you.' },
-    sawmill: { name: 'Sawmill', needs: { log: 4, plank: 6, iron_bar: 2 }, r: 0.8, h: 1.3, desc: 'A treadle saw with an iron blade. Cuts planks into sticks (Sticks ×4 in the crafting menu, standing next to it).' },
+    sawmill: { name: 'Sawmill', needs: { log: 4, plank: 6, iron_bar: 2 }, r: 0.8, h: 1.3, desc: 'Connect power and press F to saw logs from pallets into four matching planks each. Use the crafting menu here to cut sticks by hand.' },
+    windmill: { name: 'Windmill', needs: { log: 6, plank: 18, fiber: 16, iron_bar: 3 }, r: 1.6, h: 7.5, desc: 'Wind turns the sails. Place within 4.5 m of your sawmill or connect a drive to carry power farther.' },
+    waterwheel: { name: 'Waterwheel', needs: { log: 4, plank: 14, iron_bar: 3 }, r: 1, h: 3.2, desc: 'Place on a riverbank with the paddles in the current. Supplies steady power to machinery within 4.5 m.' },
+    horse_mill: { name: 'Horse Mill', needs: { log: 4, plank: 8, fiber: 6, iron_bar: 2 }, r: 2.6, h: 2.4, desc: 'Hitch an adult horse to turn the capstan. Keep wheat and water in the trough and allow time for rest.' },
+    hand_crank: { name: 'Hand Crank', needs: { plank: 2, branch: 3, fiber: 2 }, r: .5, h: 1.2, desc: 'Press F to power nearby machinery by hand. Turning the crank costs stamina.' },
+    drive_shaft: { name: 'Drive Shaft', needs: { plank: 3, iron_bar: 1 }, r: .5, h: 1, desc: 'Carry power between machines up to 7.5 m away on either side.' },
+    gearbox: { name: 'Gearbox', needs: { plank: 3, iron_bar: 2 }, r: .6, h: 1.15, desc: 'Join several machines within 5.5 m to share power between sawmills.' },
+    belt_drive: { name: 'Belt Drive', needs: { plank: 4, fiber: 8, iron_bar: 2 }, r: .6, h: 1.3, desc: 'Run a belt and pulleys between machines up to 10 m away.' },
     crafting_table: { name: 'Crafting Table', needs: { log: 2, branch: 4, fiber: 2 }, r: 0.55, h: 0.85, desc: 'Unlocks clothing and other table recipes.' },
     bed: { name: 'Bed', needs: { plank: 4, fiber: 8, log: 1 }, r: 0.7, h: 0.5, desc: 'F to sleep: heals you and sets where you wake up after dying. Settlers move in for a bed in a bedroom of their own: a small house of their own: at least 2×2 floor squares, four walls with a door, a roof over every square, one bed and a piece of furniture.' },
     // furniture: a settler's bedroom needs at least one piece
@@ -858,6 +867,7 @@
     smoke_rack: { name: 'Smoke Rack', needs: { branch: 6, fiber: 4 }, r: 0.45, h: 1.4, desc: 'Smokes meat and mushrooms slowly. Needs a lit campfire or fireplace within 2.6 m.' },
     stick_barrel: { name: 'Barrel of Sticks', needs: { plank: 4, fiber: 2 }, r: 0.4, h: 1.0, store: { only: ['branch'], cap: 80, quick: 'branch' }, desc: 'Holds up to 80 branches. Press E to deposit branches.' },
     log_pallet: { name: 'Log Pallet', needs: { plank: 4, branch: 4 }, r: 0.95, h: 0.4, store: { only: ['log'], cap: 12, quick: 'log' }, desc: 'Stack up to 12 logs. Press E to deposit carried logs.' },
+    plank_pallet: { name: 'Plank Pallet', needs: { plank: 4, branch: 4 }, r: 1.05, h: .75, store: { only: CATS.plank, cap: 96, quick: 'plank' }, desc: 'Holds 96 planks of any wood. Sawmills on this tile deliver here. Press E to deposit planks.' },
     rock_box: { name: 'Box of Rocks', needs: { plank: 5 }, r: 0.5, h: 0.6, store: { only: ['stone', 'clay', 'flint', 'coal', 'obsidian'].concat(Object.values(ORES).filter(o => o.bar).map(o => o.item)), cap: 100, quick: 'stone' }, desc: 'Holds stone, clay, ore, coal, flint and obsidian. Press E to deposit stone.' },
     rowboat: { name: 'Rowboat', needs: { plank: 16, log: 2, fiber: 6 }, r: 0.8, h: 0.8, boat: true, desc: 'A small wooden boat with oars. Build it on water by the shore: once finished, F gets in. WASD rows, Shift pulls harder (costs stamina), F gets out. Narrow enough for the rivers.' },
     galleon: { name: 'Galleon', needs: { log: 40, plank: 220, iron_bar: 24, fiber: 140 }, r: 6.5, h: 9, boat: true, desc: 'A tough three-masted ship with four cannon mounts and stores for cannonballs and gunpowder between the masts. Four bunks and three chests below deck. Slow to turn but fast in open water. Build in deep water off the coast or beside a dock.' },
@@ -1009,6 +1019,94 @@
     }
     return +top.toFixed(2);
   }
+  // Maximum span from the centre of each machine. Couplings on either
+  // end can reach the other machine, so only one long drive is needed.
+  const POWER = Object.assign(Object.create(null), {
+    sawmill: { reach: 4.5, outdoor: false },
+    hand_crank: { reach: 4.5, outdoor: false },
+    horse_mill: { reach: 4.5, outdoor: true },
+    windmill: { reach: 4.5, outdoor: true },
+    waterwheel: { reach: 4.5, outdoor: true },
+    gearbox: { reach: 5.5, outdoor: false },
+    drive_shaft: { reach: 7.5, outdoor: false },
+    belt_drive: { reach: 10, outdoor: false }
+  });
+  function powerReach(a, b) {
+    const A = POWER[a.type], B = POWER[b.type];
+    return A && B ? Math.max(A.reach, B.reach) : 0;
+  }
+  function powerSite(s) {
+    return POWER[s.type] && s.built && s.owner && !s.ship && !s.moba && !s.town && !s.tn && !s.noPool;
+  }
+  function powerCanLink(a, b) {
+    if (!powerSite(a) || !powerSite(b) || a.owner !== b.owner || a === b) return false;
+    if (Math.abs((a.y ?? 0) - (b.y ?? 0)) > 1.25) return false;
+    const d2 = (a.x - b.x) ** 2 + (a.z - b.z) ** 2;
+    return d2 > 0 && d2 <= powerReach(a, b) ** 2;
+  }
+  // Check only neighbouring cells. Keep the shortest links that connect
+  // each network, breaking equal lengths by id so the shafts stay put on reload.
+  const POWER_CELL = Math.max(...Object.values(POWER).map(p => p.reach));
+  function powerNetworks(structs) {
+    const nodes = Array.from(structs).filter(powerSite).sort((a, b) => a.id - b.id);
+    const cells = new Map(), edges = [], parent = nodes.map((_, i) => i);
+    for (const [i, a] of nodes.entries()) {
+      const cx = Math.floor(a.x / POWER_CELL), cz = Math.floor(a.z / POWER_CELL);
+      for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+        const near = cells.get((cx + dx) + ',' + (cz + dz));
+        if (!near) continue;
+        for (const j of near) {
+          const b = nodes[j];
+          if (powerCanLink(a, b)) edges.push({ i, j, d2: (a.x - b.x) ** 2 + (a.z - b.z) ** 2 });
+        }
+      }
+      const key = cx + ',' + cz;
+      if (!cells.has(key)) cells.set(key, []);
+      cells.get(key).push(i);
+    }
+    function root(i) {
+      while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; }
+      return i;
+    }
+    const links = nodes.map(() => []);
+    edges.sort((a, b) => a.d2 - b.d2 || a.i - b.i || a.j - b.j);
+    for (const { i, j } of edges) {
+      const ri = root(i), rj = root(j);
+      if (ri === rj) continue;
+      parent[ri] = rj;
+      links[i].push(nodes[j].id);
+      links[j].push(nodes[i].id);
+    }
+    const nets = new Map();
+    for (const [i, s] of nodes.entries()) {
+      const r = root(i);
+      if (!nets.has(r)) nets.set(r, { nodes: [], links: new Map() });
+      const net = nets.get(r);
+      net.nodes.push(s);
+      net.links.set(s.id, links[i]);
+    }
+    return [...nets.values()];
+  }
+
+  // The drive post stands on dry land, with the paddles 2.4 m forward
+  // in a carved river channel. Lakes and sea shores alone have no current.
+  function waterwheelSite(x, z, rot = 0) {
+    if (!TERR || !inWorld(x, z) || !Number.isFinite(rot)) return false;
+    const h = terrainH(x, z) - WL;
+    if (h < .05 || h > 1.15) return false;
+    const wx = x + Math.sin(rot) * 2.4, wz = z + Math.cos(rot) * 2.4;
+    if (!inWorld(wx, wz) || waterDepth(wx, wz) < .12) return false;
+    const rivers = wx < -HALF ? TERR.wrivers : TERR.rivers;
+    for (const rv of rivers || []) {
+      const t = rv.axis === 'x' ? wx : wz, c = rv.axis === 'x' ? wz : wx;
+      if (t < rv.from || t > rv.to) continue;
+      const slope = rv.f(t + .5) - rv.f(t - .5);
+      const width = rv.w + noise(t / 30, 3, TERR.seed + 5) * 1.6;
+      if (Math.abs(c - rv.f(t)) <= width * Math.hypot(1, slope)) return true;
+    }
+    return false;
+  }
+
   /* storage capacity: most stores count items, chests count stacks */
   const stackOf = id => (ITEMS[id] && ITEMS[id].stack) || 1;
   function storeUsed(B, inv) { let n = 0; for (const k in inv || {}) if (inv[k] > 0) n += B.store.stacks ? Math.ceil(inv[k] / stackOf(k)) : inv[k]; return n; }
@@ -1737,7 +1835,6 @@
   const TOWN_HOLD = 300, TOWN_ZONE = 6;
   /* wood: each kind of tree gives its own logs and planks; recipes that ask for planks take any kind */
   const WOODS = { oak: { name: 'Oak', bark: 0x5a3f28, wood: 0xb08a5a, end: 0xc8a070 }, birch: { name: 'Birch', bark: 0xe6e2d6, wood: 0xe4d2a8, end: 0xeadcb8 }, pine: { name: 'Pine', bark: 0x6a4030, wood: 0xd8b072, end: 0xe0bc80 } };
-  const CATS = { plank: ['plank', 'plank_oak', 'plank_birch', 'plank_pine'] };
   const logIds = ['log', ...Object.keys(WOODS).map(w => 'log_' + w)];
   function materialIds(k) { return k === 'log' ? logIds : CATS[k] || [k]; }
   function materialCount(stock, k) {
@@ -2746,6 +2843,7 @@
   SHARED.QUICK_STEP = QUICK_STEP;
   SHARED.quickStepSpeed = quickStepSpeed;
   Object.assign(SHARED, { poolGroup, poolTile, storePermission, storeAllowed, poolStock, materialIds, materialCount });
+  Object.assign(SHARED, { POWER, powerReach, powerCanLink, powerNetworks, waterwheelSite });
   SHARED.sortPool = sortPool;
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;

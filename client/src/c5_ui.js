@@ -425,6 +425,7 @@ const UI = {
     $('inv').addEventListener('contextmenu', e => e.preventDefault());
     $('craftClose').onclick = () => this.toggleCraft(false);
     $('lootClose').onclick = () => this.closeLoot();
+    this.initPower();
     $('storeClose').onclick = () => this.closeStore();
     const kindOf = () => { const s = Structs.map.get(this.storeId); return !s ? '' : s.type === 'claim_tower' ? 'tower' : SH.PENS[s.type] ? 'pen' : 'store'; };
     const move = (op, item, how) => { const k = kindOf(); if (!k) return; if (k === 'store') send({ t: 'store', id: this.storeId, op, item, n: how }); else send({ t: k, id: this.storeId, op: op === 'take' ? 'get' : 'put', item, n: how === 1 ? 1 : how === 0 ? ((ITEMS[item] || {}).stack || SH.stackOf(item) || 1) : 9999 }); }, howOf = e => e.shiftKey ? -1 : (e.ctrlKey || e.metaKey || e.button === 2) ? 0 : 1;   // click one · Ctrl or right-click a stack · Shift all of it
@@ -522,6 +523,7 @@ const UI = {
     $('hotbar').classList.remove('hidden'); Hotbar.render(true); feed(`Connected to ${Net.serverName}`, 'good');
   },
   disconnected(msg) {
+    this.closePower();
     WateringCan.cancel(); WateringCan.bursts.length = 0; WateringCan.next = 0;
     document.documentElement.classList.remove('joining');
     if (!$('connect').classList.contains('hidden')) { this.status(msg, true); return; }
@@ -582,6 +584,7 @@ const UI = {
   toggleCraft(on) { this.toggleInv(on === undefined ? !G.invOpen : on); },
   /* F uses the same target as the prompt. Loot stays on E. */
   interactKey() {
+    if (this.powerId) return this.closePower();
     if (this.storeId) return this.closeStore();
     const c = me(); if (!c) return;
     const target = useTarget(c, Net.you);
@@ -596,6 +599,7 @@ const UI = {
         return queueAction('use', 1);
       case 'store': return this.openStore(target.id);
       case 'fire': return this.openFire(target.id);
+      case 'power': return this.openPower(target.id);
       case 'fort': return Forts.panel(target.id);
       case 'lane': return send({ t: 'lane', op: 'recall', via: 1 });
       case 'nest':
@@ -612,6 +616,8 @@ const UI = {
     const deposit = quickDeposit(me(), Net.you);
     if (deposit) {
       this.lastE = 0;
+      // Plank pallets accept the whole family. The server preserves each wood species.
+      if (deposit.item === 'plank') return send({ t: 'store', id: deposit.id, op: 'putall' });
       return send({ t: 'store', id: deposit.id, op: 'put', item: deposit.item, n: -1 });
     }
     const now = performance.now(), dbl = now - this.lastE < 330; this.lastE = now;
@@ -696,7 +702,7 @@ const UI = {
     $('storeFree').textContent = '· ' + g.free;
     if (B.store.only) {
       $('storeFree').title = B.store.only.map(nm).join(', ');
-      $('storeFree').textContent = '· ' + ({ rock_box: 'rock, clay & ore', log_pallet: 'logs only', stick_barrel: 'branches only' }[s.type] || $('storeFree').title.toLowerCase());
+      $('storeFree').textContent = '· ' + ({ rock_box: 'rock, clay & ore', log_pallet: 'logs only', plank_pallet: 'planks only', stick_barrel: 'branches only' }[s.type] || $('storeFree').title.toLowerCase());
     }
     const stack=y.inv.find(q=>q?.id==='card_stack');
     if(this.storeCards && stack && !B.store.only){
@@ -734,11 +740,148 @@ const UI = {
   lootAll() { for (const it of this.lootItems()) if (it.type === 'bag') send({ t: 'take', id: it.id, idx: null }); else if (!(SH.ITEMS[it.type] && SH.ITEMS[it.type].heavy) && it.type !== 'log') send({ t: 'take', id: it.id }); },
   toggleInv(on) {
     if (on === undefined) on = !G.invOpen; if (on && (!Net.you || Net.you.dead)) return;
+    if (on && this.powerId) this.closePower();
     if (on && !G.invOpen) SFX.play('book_open', null, { v: 0.45, jit: 0.04 }); G.invOpen = on; $('inv').classList.toggle('hidden', !on);
     document.body.classList.toggle('inventory-open', on);
     if (!on) this.cancelDrag();
     const cr = $('craft'); if (cr.parentElement !== $('invBody')) $('invBody').appendChild(cr); this.craftOpen = on; cr.classList.toggle('hidden', !on);
     if (on) { Input.lDown = Input.rDown = false; this.refresh(); this.closeLoot(); } else this.tip(null);
+  },
+  powerId: null,
+  initPower() {
+    $('powerClose').onclick = () => this.closePower();
+    $('powerCraft').onclick = () => {
+      this.closePower();
+      this.craftTab = 'supplies';
+      this.toggleCraft(true);
+    };
+    // Number keys edit the order without triggering the hotbar.
+    $('powerPanel').addEventListener('keydown', e => {
+      if (e.code === 'Escape') return;
+      if (e.target.tagName === 'INPUT' && e.code === Keys.code('use') && !/^Digit|^Numpad/.test(e.code)) {
+        e.preventDefault();
+        this.closePower();
+      }
+      if (e.target.tagName === 'INPUT' || ['Tab', 'Space', 'Enter'].includes(e.code)) e.stopPropagation();
+    });
+    $('powerOrder').oninput = () => {
+      this.powerEditing = true;
+      $('powerSave').textContent = 'Apply order';
+    };
+    $('powerOrder').onsubmit = e => {
+      e.preventDefault();
+      if (!this.powerId || Structs.map.get(this.powerId)?.owner !== Net.name) return;
+      this.powerEditing = false;
+      this.powerWait = performance.now() + 2000;
+      $('powerSave').textContent = 'Applying…';
+      send({ t: 'power', id: this.powerId, op: 'set', enabled: $('powerEnabled').checked,
+        reserve: $('powerReserve').valueAsNumber, target: $('powerTarget').valueAsNumber });
+    };
+    for (const btn of $('powerPanel').querySelectorAll('[data-power-op]')) btn.onclick = () => {
+      if (this.powerId && Structs.map.get(this.powerId)?.owner === Net.name)
+        send({ t: 'power', id: this.powerId, op: btn.dataset.powerOp });
+    };
+  },
+  openPower(id) {
+    const s = Structs.map.get(id);
+    if (!s?.built || !SH.POWER[s.type] || s.ship != null) return;
+    this.closeLoot(); this.closeStore(); this.closeFire();
+    if (BuildMode.on) BuildMode.toggle(false);
+    this.powerId = id;
+    this.powerEditing = false;
+    this.powerWait = 0;
+    this.powerT = 0;
+    $('powerSave').textContent = 'Apply order';
+    $('powerPanel').classList.remove('hidden');
+    $('powerPanel').scrollTop = 0;
+    this.renderPower();
+  },
+  closePower() {
+    this.powerId = null;
+    $('powerPanel').classList.add('hidden');
+  },
+  tickPower(dt) {
+    if (this.powerId && (this.powerT -= dt) <= 0) {
+      this.powerT = .25;
+      this.renderPower();
+    }
+  },
+  renderPower() {
+    const s = Structs.map.get(this.powerId), c = me();
+    if (!s?.built || !c?.alive || c.state !== 'active' || c.sleeping || Net.mountId || Net.deck ||
+        Net.swim || Math.abs((Net.localY || 0) - (s.y || 0)) >= 2.2 ||
+        Math.hypot(s.x - c.pos.x, s.z - c.pos.z) > s.r + 1.9) return this.closePower();
+    const B = SH.BUILDS[s.type], p = s.power || {}, mine = s.owner === Net.name;
+    const saw = s.type === 'sawmill', horse = s.type === 'horse_mill', crank = s.type === 'hand_crank';
+    const show = (el, on) => el.classList.toggle('hidden', !on);
+    const op = k => $('powerPanel').querySelector('[data-power-op="' + k + '"]');
+    const text = (id, value) => { if ($(id).textContent !== String(value)) $(id).textContent = value; };
+    text('powerTitle', B.name);
+    text('powerStatus', p.status || 'Checking connections…');
+    $('powerStatus').classList.toggle('active', p.rate > 0);
+    if (saw && !this.cutTime) this.cutTime = SH.workOf(SH.RECIPES.find(r => r.id === 'plank'));
+    text('powerRate', !p.rate ? '' : saw ? (this.cutTime / p.rate).toFixed(1) + ' s per log' : Math.round(p.rate * 100) + '% speed');
+    show($('powerSaw'), saw && mine);
+    show($('powerHorse'), horse && mine);
+    show($('powerCrank'), crank && mine);
+    if (saw && mine) {
+      const progress = Math.round((p.prog || 0) * 100);
+      text('powerRecipe', '1 ' + (SH.WOODS[p.wood] ? SH.WOODS[p.wood].name.toLowerCase() + ' ' : '') + 'log → 4 planks');
+      text('powerPercent', progress + '%');
+      const bar = $('powerProgress');
+      bar.style.transition = parseFloat(bar.style.width) < progress ? 'width .2s linear' : '';
+      bar.style.width = progress + '%';
+      text('powerLogs', p.logs || 0);
+      text('powerPlanks', p.planks || 0);
+      // A progress snapshot must never overwrite an order in the middle of an edit.
+      if (!this.powerEditing) {
+        if (this.powerWait && !!p.enabled === $('powerEnabled').checked &&
+            p.reserve === $('powerReserve').valueAsNumber && p.target === $('powerTarget').valueAsNumber) {
+          text('powerSave', 'Order saved');
+          this.powerWait = 0;
+        }
+        if (this.powerWait && performance.now() > this.powerWait) {
+          text('powerSave', 'Apply order');
+          this.powerWait = 0;
+        }
+        if (!this.powerWait) {
+          $('powerEnabled').checked = !!p.enabled;
+          if (document.activeElement !== $('powerReserve')) $('powerReserve').value = p.reserve || 0;
+          if (document.activeElement !== $('powerTarget')) $('powerTarget').value = p.target || 0;
+        }
+      }
+      const tile = SH.poolTile(s);
+      text('powerStorage', 'Tile ' + SH.hexRef(...tile.split(',').map(Number)) + ' · Uses your pooled log pallets. Planks fill plank pallets first, then stockpiles.');
+    }
+    if (horse && mine) {
+      const hitched = !!p.horse, stamina = Math.round(p.stamina || 0);
+      text('powerAnimal', p.horse || 'No horse hitched');
+      text('powerStamina', hitched ? stamina + '% stamina' : '');
+      show($('powerEnergy').parentElement, hitched);
+      $('powerEnergy').style.width = stamina + '%';
+      text('powerFeed', 'Wheat  ' + (p.feed || 0) + ' / 12');
+      text('powerWater', 'Water  ' + (p.water || 0) + ' / 6');
+      show(op('hitch'), !hitched);
+      show(op('release'), hitched);
+      op('feed').disabled = p.feed >= 12 || !this.have('wheat');
+      op('water').disabled = p.water >= 6 || !this.have('bucket_water');
+      text('powerHorseHint', hitched ? 'Supply wheat and buckets of water. Your horse rests when tired.' :
+        'Bring your adult horse within 8 m and unhitch any wagon first.');
+    }
+    if (crank && mine) {
+      const turning = p.operator === Net.name;
+      op('crank').textContent = turning ? 'Stop cranking' : 'Start cranking';
+      op('crank').disabled = !!p.operator && !turning;
+      text('powerOperator', turning ? Math.round(Net.sta) + ' stamina' : p.operator || '');
+    }
+    const links = (p.links || []).map(id => SH.BUILDS[Structs.map.get(id)?.type]?.name).filter(Boolean);
+    text('powerSupply', (p.mills || 0) + (p.mills === 1 ? ' sawmill' : ' sawmills') + ' · ' + Math.round((p.supply || 0) * 100) + '% power');
+    text('powerLinks', links.length ? 'Linked to ' + links.join(', ') : 'No direct connections');
+    const reach = SH.POWER[s.type].reach;
+    text('powerHint', !mine ? 'Only ' + (s.owner || 'the owner') + ' can operate this machine.' :
+      !links.length ? 'Place another machine within ' + reach + ' m on level ground. Shafts and belts extend your reach.' :
+      saw ? 'Working saws share power. A single mill can run at double speed.' :
+      horse || crank ? 'This drive only works when a saw needs more power.' : B.desc);
   },
   fireId: null, fireT: 0,
   openFire(id) { this.fireId = id; $('firePanel').classList.remove('hidden'); this.renderFire(); },
@@ -1011,7 +1154,7 @@ const UI = {
     $('craftWhere').textContent = this.craftTab === 'build' ? 'Place a site, bring materials, press F' : [byHand, nearby].filter(Boolean).join(' · ') || 'Crafting by hand';
     const keepScroll = this._lastTab === this.craftTab ? $('recipes').scrollTop : 0; this._lastTab = this.craftTab;
     let html;
-    if (this.craftTab === 'build') html = `<div class="rec"><div class="info"><div class="nm">Remove tool</div><div class="need">Take down your own pieces: half the materials back, everything from unfinished sites</div></div><button data-rm="1">Remove</button></div>` + [['camp', 'Camp'], ['craft', 'Kilns, furnace, anvil and sawmill'], ['house', 'Ready-made houses (one site, the whole house)'], ['log', 'Log building (snaps to a grid)'], ['brick', 'Brick building (snaps to a grid)'], ['furn', 'Furniture (a bedroom needs one per bed)'], ['settle', 'Settlement (bedrooms attract settlers)'], ['light', 'Torches, braziers and lamps'], ['farm', 'Farming (needs a hoe)'], ['pens', 'Animal pens'], ['boats', 'Boats and docks']].map(([k, t]) => `<div class="rgroup">${t}</div>` + groups[k].map(r => row(r, r.needs, true)).join('')).join('');
+    if (this.craftTab === 'build') html = `<div class="rec"><div class="info"><div class="nm">Remove tool</div><div class="need">Take down your own pieces: half the materials back, everything from unfinished sites</div></div><button data-rm="1">Remove</button></div>` + [['camp', 'Camp'], ['craft', 'Kilns, furnace and workbenches'], ['power', 'Power and sawmills'], ['house', 'Ready-made houses (one site, the whole house)'], ['log', 'Log building (snaps to a grid)'], ['brick', 'Brick building (snaps to a grid)'], ['furn', 'Furniture (a bedroom needs one per bed)'], ['settle', 'Settlement (bedrooms attract settlers)'], ['light', 'Torches, braziers and lamps'], ['farm', 'Farming (needs a hoe)'], ['pens', 'Animal pens'], ['boats', 'Boats and docks']].map(([k, t]) => `<div class="rgroup">${t}</div>` + groups[k].map(r => row(r, r.needs, true)).join('')).join('');
     else {
       let list = tabs[this.craftTab], pick = '';
       if (this.craftTab === 'smithing') {
@@ -1175,7 +1318,9 @@ function nearbyPanel(c) {
   for (const s of Structs.map.values()) {
     if (!s.built || !Structs.sees(s)) continue;
     const B = SH.BUILDS[s.type], tower = s.type === 'claim_tower', fire = SH.FIRES[s.type];
-    if (tower ? Lane.side || (Net.localY || 0) >= (s.y || 0) + 2 : !fire && !B?.store && !B?.craftTab) continue;
+    const power = SH.POWER[s.type] && s.ship == null && !s.town && !s.noPool && !Net.deck &&
+      !Net.swim && Math.abs((Net.localY || 0) - (s.y || 0)) < 2.2;
+    if (tower ? Lane.side || (Net.localY || 0) >= (s.y || 0) + 2 : !fire && !B?.store && !B?.craftTab && !power) continue;
     const edge = Math.max(0, Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - s.r);
     if (edge >= (tower || fire ? 2.2 : B.craftTab ? 1.4 : 1.6)) continue;
     count++;
@@ -1187,13 +1332,16 @@ function nearbyPanel(c) {
     // walk-up use and break close ties in favor of the smaller container.
     const d = edge + (tower ? .25 : B.craftTab ? (s.done?.some(q => q[0] === Net.name) ? -.2 : s.orders?.length ? -.1 : .1) : 0);
     const score = aimed ? miss - 1 : d;
-    if (!pick || score < pick.score) pick = { s, d, aimed, score };
+    if (!pick || score < pick.score) pick = { s, d, aimed, score, power };
   }
   if (!pick) return null;
   const { s, d, aimed } = pick, B = SH.BUILDS[s.type];
   let kind = 'store', text, quick;
   if (s.type === 'claim_tower') {
     text = `<kbd>F</kbd> ${s.owner === Net.name ? 'Your watchtower' : escH(s.owner) + "'s watchtower"} &middot; upkeep and stash`;
+  } else if (pick.power) {
+    kind = 'power';
+    text = '<kbd>F</kbd> ' + B.name + (s.power?.status ? ' &middot; ' + escH(s.power.status) : '');
   } else if (B.craftTab) {
     const mine = s.done?.filter(q => q[0] === Net.name), order = s.orders?.[0];
     if (mine?.length) {
@@ -1586,6 +1734,7 @@ function updateHUD(dt, h) {
   }
   txt = [gT, uT].filter(Boolean).join(' &nbsp;&nbsp;·&nbsp;&nbsp; ');
   if (WateringCan.hint) txt = WateringCan.hint + (txt && !WateringCan.charge ? '<br>' + txt : '');
+  if (UI.powerId) txt = '';
   if (Build.type && Build.hint) txt = Build.hint;
   if (txt) { pr.style.display = 'block'; pr.innerHTML = Keys.relabel(txt); } else pr.style.display = 'none';
 }
@@ -1649,6 +1798,7 @@ function escapeWindow() {
   if (G.invOpen || UI.craftOpen) return UI.toggleInv(false);
   if (UI.lootOpen) return UI.closeLoot();
   if (UI.storeId) return UI.closeStore();
+  if (UI.powerId) return UI.closePower();
   if (UI.fireId) return UI.closeFire();
   if (BuildMode.on) return BuildMode.toggle(false);
   if (Build.type) return Build.cancel();
@@ -1686,7 +1836,7 @@ addEventListener('keydown', e => {
     case 'ControlLeft': case 'ControlRight': { const t = performance.now(); if (t - (Net.ctrlT || 0) < 300) { tryRoll(); Net.ctrlT = 0; } else Net.ctrlT = t; break; }
     case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': case 'Digit5': case 'Digit6': case 'Digit7': case 'Digit8': case 'Digit9': case 'Digit0': { const n = +e.code.slice(5) || 10; if (Lane.side) { if (n <= 5) Abil.use(n - 1); else Hotbar.use(n - 6); } else if (n <= 8) Hotbar.use(n - 1); break; }   // in the lane: abilities on 1 to 5, the first five hotbar slots on 6 to 0
     case 'Minus': if (Lane.side) Hotbar.use(5); break; case 'Equal': if (Lane.side) Hotbar.use(6); break;
-    case 'KeyF': if (Build.type && Build.flipSide()) break; if (!G.invOpen && !e.repeat) { if (Social.menuFor) Social.closeMenu(); else if (UI.storeId) UI.closeStore(); else if (!Social.fDown()) UI.interactKey(); } break;
+    case 'KeyF': if (UI.powerId) { if (!e.repeat) UI.closePower(); break; } if (Build.type && Build.flipSide()) break; if (!G.invOpen && !e.repeat) { if (Social.menuFor) Social.closeMenu(); else if (UI.storeId) UI.closeStore(); else if (!Social.fDown()) UI.interactKey(); } break;
     case 'KeyE': if (!G.invOpen && !e.repeat) UI.gatherKey(); break;
     case 'Space': e.preventDefault(); if (!G.invOpen) tryJump(); break;
     case 'KeyG': if (!G.invOpen) queueAction('drop', e.shiftKey ? 'all' : 1); break;
@@ -1833,14 +1983,23 @@ let last = performance.now(), acc = 0;
    to be placed as many times as you like. Click the search box to type a name; clicking a result goes straight back to placing. */
 const BuildMode = {
   on: false, tab: 'camp', idx: 0, q: '', searching: false, last: {}, rm: false,
-  TABS: [['camp', 'Camp'], ['craft', 'Crafting'], ['house', 'Houses'], ['log', 'Log'], ['brick', 'Brick'], ['furn', 'Furniture'], ['settle', 'Settlement'], ['light', 'Lights'], ['farm', 'Farming'], ['pens', 'Pens'], ['boats', 'Boats']],
-  groupOf(id, b) { return b.prefab ? 'house' : b.boat || b.piece === 'dock' ? 'boats' : SH.LIGHTS[id] && !b.furn ? 'light' : b.piece === 'pen' ? 'pens' : b.furn && id !== 'chest' ? 'furn' : id === 'town_banner' || id === 'guildstone' || id === 'stockpile' || id === 'bed' ? 'settle' : b.piece === 'plot' ? 'farm' : b.piece ? (b.mat ? 'brick' : 'log') : (SH.FIRES[id] && id !== 'campfire') || b.craftTab || id === 'sawmill' ? 'craft' : 'camp'; },
-  groups() { if (this._g) return this._g; const g = {}; for (const [k] of this.TABS) g[k] = []; for (const [id, b] of Object.entries(SH.BUILDS)) if (!b.hidden) g[this.groupOf(id, b)].push(id); return (this._g = g); },
-  list() { const q = this.q.trim().toLowerCase(); if (!q) return this.groups()[this.tab]; const out = []; for (const [k] of this.TABS) for (const id of this.groups()[k]) if (SH.BUILDS[id].name.toLowerCase().includes(q)) out.push(id); return out; },
+  TABS: [['camp', 'Camp'], ['craft', 'Crafting'], ['power', 'Power'], ['house', 'Houses'], ['log', 'Log'], ['brick', 'Brick'], ['furn', 'Furniture'], ['settle', 'Settlement'], ['light', 'Lights'], ['farm', 'Farming'], ['pens', 'Pens'], ['boats', 'Boats']],
+  groupOf(id, b) { return SH.POWER[id] || id === 'plank_pallet' ? 'power' : b.prefab ? 'house' : b.boat || b.piece === 'dock' ? 'boats' : SH.LIGHTS[id] && !b.furn ? 'light' : b.piece === 'pen' ? 'pens' : b.furn && id !== 'chest' ? 'furn' : id === 'town_banner' || id === 'guildstone' || id === 'stockpile' || id === 'bed' ? 'settle' : b.piece === 'plot' ? 'farm' : b.piece ? (b.mat ? 'brick' : 'log') : (SH.FIRES[id] && id !== 'campfire') || b.craftTab ? 'craft' : 'camp'; },
+  groups() {
+    if (this._g) return this._g;
+    const g = {};
+    for (const [k] of this.TABS) g[k] = [];
+    for (const [id, b] of Object.entries(SH.BUILDS)) if (!b.hidden) g[this.groupOf(id, b)].push(id);
+    // Keep the original Camp location and put both pallets together in Power.
+    g.power.splice(g.power.indexOf('plank_pallet'), 0, 'log_pallet');
+    return (this._g = g);
+  },
+  list() { const q = this.q.trim().toLowerCase(); if (!q) return this.groups()[this.tab]; const out = []; for (const [k] of this.TABS) for (const id of this.groups()[k]) if (SH.BUILDS[id].name.toLowerCase().includes(q) && !out.includes(id)) out.push(id); return out; },
   toggle(on) {
     on = on === undefined ? !this.on : on; if (on === this.on) return; this.on = on; document.body.classList.toggle('building', on); $('buildBar').classList.toggle('hidden', !on);
     if (!on) { this.searching = false; this.q = ''; $('bbSearch').value = ''; $('bbSearch').blur(); this.rm = false; Build.cancel(); UI.focus(); return; }
     FBar.unpick();
+    if (UI.powerId) UI.closePower();
     if (G.invOpen) UI.toggleInv(false); Build.rot = 0; this.rm = false; const L = this.groups()[this.tab]; this.idx = Math.max(0, L.indexOf(this.last[this.tab])); this.pick(L[this.idx], true);
   },
   /* choose a piece: its ghost goes to the mouse */
@@ -1865,6 +2024,8 @@ const BuildMode = {
     if (this.rm) { $('bbName').textContent = 'Remove'; $('bbCost').textContent = 'Click one of your own pieces to take it down: half the materials back, everything from an unfinished site'; }
     else if (cur && SH.BUILDS[cur]) { const b = SH.BUILDS[cur]; $('bbName').textContent = b.name; $('bbCost').innerHTML = (b.tool === 'hoe' ? 'needs a hoe' : Object.entries(b.needs || {}).map(([k, n]) => `<span class="${UI.have(k) >= n ? 'ok' : 'no'}">${n} ${escH(nm(k, n))}</span>`).join(' · ')) + (b.desc ? ` — ${escH(b.desc)}` : ''); }
     else { $('bbName').textContent = ''; $('bbCost').textContent = ''; }
+    $('bbCost').classList.toggle('powerCost', !!SH.POWER[cur] || cur === 'plank_pallet');
+    $('bbCost').title = $('bbCost').textContent;
     $('bbHint').innerHTML = this.searching ? 'Type a name, then click a piece (or press Enter for the first) to go back to placing · Esc leaves build mode' : `Wheel: next piece · Click: place · ${Keys.name(Keys.code('draw'))} or Shift+wheel: turn · Alt+wheel: zoom · ${Keys.name(Keys.code('build'))} or Esc: leave build mode`;
   },
   init() {
@@ -1872,7 +2033,7 @@ const BuildMode = {
     bar.addEventListener('mousedown', e => e.stopPropagation()); bar.addEventListener('contextmenu', e => e.preventDefault());
     bar.addEventListener('wheel', e => { e.preventDefault(); e.stopPropagation(); this.step(Math.sign(e.deltaY || e.deltaX)); }, { passive: false });
     $('bbTabs').addEventListener('click', e => { const t = e.target.closest('span[data-bt]'); if (!t) return; inp.blur(); if (t.dataset.bt === '__rm') return this.remove(); this.q = ''; inp.value = ''; this.tab = t.dataset.bt; const L = this.groups()[this.tab]; this.pick(L[Math.max(0, L.indexOf(this.last[this.tab]))], true); });
-    $('bbItems').addEventListener('click', e => { const t = e.target.closest('.bi[data-bi]'); if (!t) return; inp.blur(); this.pick(t.dataset.bi); });
+    $('bbItems').addEventListener('click', e => { const t = e.target.closest('.bi[data-bi]'); if (!t) return; inp.blur(); this.pick(t.dataset.bi, true); });
     inp.addEventListener('focus', () => { this.searching = true; UI.focus(); this.render(); });
     inp.addEventListener('blur', () => { this.searching = false; UI.focus(); this.render(); });
     inp.addEventListener('input', () => { this.q = inp.value; const L = this.list(); if (this.q.trim() && L.length && !L.includes(Build.type)) { Build.start(L[0], true); this.rm = false; } this.render(); });
@@ -1983,6 +2144,7 @@ function frame(now) {
     if (G.gibs.some(g => g.age > GIB_LIFE)) G.gibs = G.gibs.filter(g => { if (g.age <= GIB_LIFE) return true; g.dispose(); return false; }); Lag.mark('animation');
     Lane.tick(); Pets.tick(); Alch.tick(); Chunks.pump(2.5); Lag.mark('loading'); Pens.update(dt); TowerFade.update(dt); if (UI.storeId && (UI._stT = (UI._stT || 0) + dt) > 1) { UI._stT = 0; UI.renderStore(); } Aim.update(dt); Nums.update(dt); Pings.update(dt); PostTags.update(); Shop.update(); Dungeons.update(dt); Blood.update(dt); FXB.update(dt); FXS.update(dt); Smoke.update(dt); Debris.update(dt); Decals.update(dt); Items.step(dt); Trees.step(dt); Structs.step(dt); Tele.step(dt); Build.update(); UI.tickFire(dt); Town.update(dt); Camps.update(dt); Shots.step(dt); fxStep(dt); { const mc = me(); if (mc) { Trees.updateFade(mc.pos.x, mc.pos.z, dt); World.stepChunks(mc.pos.x, mc.pos.z); Explore.step(mc.pos.x, mc.pos.z); Trees.pack(mc.pos.x, mc.pos.z, dt); Guild.tick(); Plants.pack(mc.pos.x, mc.pos.z, dt); Litter.pack(mc.pos.x, mc.pos.z, dt); } } Music.step(dt); Amb.step(dt); Lag.mark('world');
     UI.tickCraft(dt);
+    UI.tickPower(dt);
     // keep the number of corpses bounded on the client
     const dead = [...Net.chars.values()].filter(e => !e.c.alive && e.id !== Net.myId); if (dead.length > 45) removeChar(dead.sort((a, b) => b.c.deadT - a.c.deadT)[0].id);
     for (const e of Net.chars.values()) {

@@ -7,7 +7,7 @@ COPY shared/ ./shared/
 COPY server/package.json ./server/package.json
 RUN cd server && npm install --omit=dev
 COPY package.json ./package.json
-COPY server/server.js server/live.js ./server/
+COPY server/server.js server/live.js server/power.js ./server/
 # the expansion layers the live server applies to server.js at start (races, Ascension, mine workings, roads)
 COPY Local/ ./Local/
 COPY Underworld/ ./Underworld/

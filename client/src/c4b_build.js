@@ -499,6 +499,7 @@ function lightModel(g, type, m, ghost, on) {
 function structModel(type, ghost, frac, d) {
   if (SH.BUILDS[type] && ((SH.BUILDS[type].piece && type !== 'guard_post' && type !== 'claim_tower' && type !== 'lookout' && !SH.PENS[type] && !SH.BUILDS[type].prefab && type !== 'house_roof' && type !== 'dock') || type === 'bed')) return pieceModel(type, ghost, frac, d);
   const g = new THREE.Group(); const m = c => ghost ? GHOST_MAT : mat(c);
+  if (ghost && (SH.POWER[type] || type === 'plank_pallet') && Structs.millPreview) return Structs.millPreview(type);
   if (SH.PENS[type]) { penModel(g, type, m, ghost, d); if (!ghost) mergeGroup(g); return g; }
   if (SH.LIGHTS[type] && type !== 'firefly_lamp') { lightModel(g, type, m, ghost, !(d && d.off)); return g; }
   if (SH.BOATS[type]) { boatModel(g, type, m, 0x7a5232); return g; }
@@ -748,7 +749,7 @@ const Structs = {
       Object.assign(s, { built: !!d.built, user: d.user || 0, ly: d.ly, ship: d.ship, lvl: d.lvl, lx: d.lx, lz: d.lz, lrot: d.lrot, owner: d.owner, perm: d.perm || null, inv: d.inv || null, xi: d.xi || null, og: d.og || null, bh: d.bh || '', slots: d.slots || [], orders: d.orders, have: d.have || {}, fuel: d.fuel || 0, gname: d.gname, at: performance.now() / 1000 }); if (UI.storeId === s.id) UI.renderStore(); return; }
     const piece = !!(B.piece || d.type === 'bed');
     const frac = d.built ? 1 : Object.keys(B.needs).reduce((a, k) => a + Math.min(B.needs[k], (d.have || {})[k] || 0), 0) / Object.values(B.needs).reduce((a, n) => a + n, 0);
-    const mkey = d.type === 'guildstone' ? 'gs' + (d.way ? 1 : 0) : d.type === 'dock' ? 'dk' + (d.lv || 1) : d.type === 'settle_sign' ? 'S' + (d.open ? 1 : 0) : SH.BUILDS[d.type].shape === 'window' ? 'w' + (d.shut ? 1 : 0) : SH.LIGHTS[d.type] ? 'L' + (d.off ? 0 : 1) : SH.PENS[d.type] ? 'pen' + (d.pen && Object.keys(d.pen.food || {}).length ? 1 : 0) + Math.min(5, (d.pen && d.pen.eggs) || 0) : d.type === 'sawhorse' ? (d.log || '') : d.type === 'farm_plot' ? (d.crop || '') + ':' + Math.floor((d.g || 0) * 4) + ':' + (d.wet ? 1 : 0) : SH.isCookingFire(d.type) ? (d.pot ? 'pot' : '') : SH.BUILDS[d.type] && SH.BUILDS[d.type].store && d.type !== 'stockpile' ? 'n' + Math.ceil((d.inv ? Object.values(d.inv).reduce((a, k) => a + k, 0) : 0) / (SH.BUILDS[d.type].store.cap / 6)) : d.type === 'stockpile' && d.inv ? Object.keys(d.inv).join(',') + ':' + Math.ceil(Object.values(d.inv).reduce((a, k) => a + k, 0) / 6) : '';
+    const mkey = d.type === 'plank_pallet' ? JSON.stringify(d.inv || {}) : d.type === 'guildstone' ? 'gs' + (d.way ? 1 : 0) : d.type === 'dock' ? 'dk' + (d.lv || 1) : d.type === 'settle_sign' ? 'S' + (d.open ? 1 : 0) : SH.BUILDS[d.type].shape === 'window' ? 'w' + (d.shut ? 1 : 0) : SH.LIGHTS[d.type] ? 'L' + (d.off ? 0 : 1) : SH.PENS[d.type] ? 'pen' + (d.pen && Object.keys(d.pen.food || {}).length ? 1 : 0) + Math.min(5, (d.pen && d.pen.eggs) || 0) : d.type === 'sawhorse' ? (d.log || '') : d.type === 'farm_plot' ? (d.crop || '') + ':' + Math.floor((d.g || 0) * 4) + ':' + (d.wet ? 1 : 0) : SH.isCookingFire(d.type) ? (d.pot ? 'pot' : '') : SH.BUILDS[d.type] && SH.BUILDS[d.type].store && d.type !== 'stockpile' ? 'n' + Math.ceil((d.inv ? Object.values(d.inv).reduce((a, k) => a + k, 0) : 0) / (SH.BUILDS[d.type].store.cap / 6)) : d.type === 'stockpile' && d.inv ? Object.keys(d.inv).join(',') + ':' + Math.ceil(Object.values(d.inv).reduce((a, k) => a + k, 0) / 6) : '';
     if (s && (s.built !== !!d.built || s.mkey !== mkey || (piece && !d.built && Math.abs(frac - s.frac) > 1e-3))) { this.drop(s); s = null; }
     if (!s) {
       const obj = this.model(d, frac); if (obj.userData.pulse) this.pulsers.add(obj); obj.position.set(d.x, d.y || 0, d.z); obj.rotation.y = SH.quarterTurn(d.type) ? SH.towerRot(d.rot) : d.rot || 0; scene.add(obj);
@@ -762,6 +763,7 @@ const Structs = {
     }
     if (piece && s.built && (s.open !== !!d.open || !s.cols.length)) { s.open = !!d.open; for (const o of s.cols) Col.removeBox(o); s.cols = []; for (const b of SH.pieceBoxes(d.type, d.x, d.z, d.rot, d.y || 0, d.fd || 0, d)) if (!(b.door && s.open)) s.cols.push(Col.addBox(b)); }
     s.poolHex = d.poolHex; s.noPool = !!d.noPool;
+    if (SH.POWER[d.type]) s.power = d.power;
     s.town = !!d.tn; s.bank = d.bank || 0; if (d.lv) s.lv = d.lv; s.way = d.way || 0; s.wkey = d.wkey; s.wname = d.wname; Object.assign(s, { sw: d.sw || '', sopen: !!d.open, shut: !!d.shut, off: !!d.off, og: d.og || null, frame: d.frame || null, steps: d.steps, ins: d.ins, bend: d.bend, orders: d.orders, done: d.done, log: d.log, burn: d.burn, hp: d.hp, mhp: d.mhp, have: d.have || {}, fuel: d.fuel || 0, slots: d.slots || [], owner: d.owner, bh: d.bh || '', crop: d.crop || null, g: d.g || 0, wet: !!d.wet, inv: d.inv || null, xi: d.xi || null, xp: d.xp || 0, pop: d.pop || 0, pot: !!d.pot, perm: d.perm || null, at: performance.now() / 1000 });
     if (d.type === 'wagon') { this.wmove({ id: d.id, x: d.x, z: d.z, y: d.y || 0, rot: d.rot || 0 }); s.haul = d.haul || 0; if (s.haul && s.col) { Col.remove(s.col); s.col = null; } else if (!s.haul && !s.col && s.built) s.col = Col.add({ x: s.x, z: s.z, r: B.r, h: s.y + B.h, top: s.y + B.h }); }
     s.tw = d.tw || null; s.pen = d.pen || null; if (s.pen) s.pen.rx = performance.now() / 1000; if (SH.PENS[d.type]) Pens.sync(s); if (d.type === 'claim_tower' && s.obj && s.obj.userData.townFlag) s.obj.userData.townFlag.color.setHex(!d.owner ? 0x8a8070 : d.owner === Net.name || Social.inParty(d.owner) ? 0x2a8a3a : 0x9a2a22);
@@ -839,7 +841,7 @@ const Build = {
   startRemove() { this.cancel(); this.type = '__remove'; this.remove = true; this.ghost = new THREE.Group(); this.hl = new THREE.Mesh(box(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xff5a4a, transparent: true, opacity: 0.35, depthWrite: false })); this.ghost.add(this.hl); scene.add(this.ghost); if (BuildMode.on) return; UI.toggleInv(false); feed('Remove tool: click one of your own pieces to take it down (you get half the materials back, or everything from an unfinished site). Hold Shift to keep going, right-click to stop.', 'info'); },
   turn() { if (this.remove) return; const B = SH.BUILDS[this.type]; if (B && B.piece === 'edge') { this.lock = this.lock === '' ? 'x' : this.lock === 'x' ? 'z' : ''; feed(this.lock === '' ? 'Walls: snap to the nearest edge' : this.lock === 'x' ? 'Walls: running east–west' : 'Walls: running north–south', 'info'); } else this.rot += SH.BUILDS[this.type] && (SH.BUILDS[this.type].piece === 'tower' || SH.BUILDS[this.type].piece === 'pen') ? Math.PI / 2 : SH.BUILDS[this.type] && (SH.BUILDS[this.type].piece === 'cell' || SH.BUILDS[this.type].piece === 'pal') ? Math.PI / 12 : Math.PI / 4; },
   start(type, quiet) { const rot0 = quiet ? this.rot : 0; this.cancel(); this.type = type; this.rot = rot0 || 0; this.ghostKey = null; this.flip = 1; this.hint = ''; this.ghost = ghostModel(type); scene.add(this.ghost); if (quiet) return; UI.toggleCraft(false); feed(SH.BUILDS[type].piece === 'plot' ? 'Tilling farm plots: left-click to till, hold Shift to keep tilling, right-click to stop' : SH.BUILDS[type].piece ? `Placing ${SH.BUILDS[type].name}: it snaps to the building grid. Left-click to place, right-click to cancel` : `Placing ${SH.BUILDS[type].name}: left-click to place, R to rotate, right-click to cancel`, 'info'); },
-  cancel() { if (this.ghost) scene.remove(this.ghost); this.ghost = null; this.type = null; this.hint = ''; this.remove = false; this.hoverId = null; this.foundM = null; this.edgeM = null; this.edgeArr = null; this.edgeOut = null; },
+  cancel() { if (this.powerLine?.parent) this.powerLine.parent.remove(this.powerLine); if (this.ghost) scene.remove(this.ghost); this.ghost = null; this.type = null; this.hint = ''; this.remove = false; this.hoverId = null; this.foundM = null; this.edgeM = null; this.edgeArr = null; this.edgeOut = null; },
   update() {
     if (!this.type) return; const c = me(); if (!c || !c.alive) return this.cancel();
     ndc.set(Input.mx / innerWidth * 2 - 1, -(Input.my / innerHeight) * 2 + 1); raycaster.setFromCamera(ndc, camera);
@@ -855,6 +857,7 @@ const Build = {
       return;
     }
     const B = SH.BUILDS[this.type]; this.hint = '';
+    if (this.powerLine) this.powerLine.visible = false;
     if (Net.deck) return this.updateShip(c, B);
     if (B.piece === 'pal') return this.updatePal(c, B);
     if (B.piece === 'tower' || B.piece === 'pen') return this.updateTower(c, B);
@@ -887,18 +890,72 @@ const Build = {
       if (ok) for (const b of SH.footprint(this.type, x, z, rot, this.ext)) Col.near((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, 3, o => { if (o.box || !(o.tree || o.standR)) return; const d = Math.hypot(o.x - clamp(o.x, b.x0, b.x1), o.z - clamp(o.z, b.z0, b.z1)); if (d < (o.tree ? o.r + 0.05 : o.r)) { ok = false; this.why = 'Something is in the way.'; } });
       this.valid = ok; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a); return;
     }
-    const hearth = this.type === 'fireplace';
+    const hearth = this.type === 'fireplace', machine = SH.POWER[this.type];
+    if (machine) {
+      if (Input.wheel) { this.rot += Math.sign(Input.wheel) * Math.PI / 12; Input.wheel = 0; }
+      // Match the submitted coordinates at the riverbank and at maximum reach.
+      _gp.x = +_gp.x.toFixed(3); _gp.z = +_gp.z.toFixed(3);
+    }
     const ft = hearth ? SH.fireplaceBase(_gp.x, _gp.z, this.rot, Structs.map.values(), true) : SH.floorTopAt(_gp.x, _gp.z, Structs.map.values());
-    const nb = hearth || ft !== null ? ft : SH.siteBase(this.type, _gp.x, _gp.z, this.rot); this.pos.set(_gp.x, nb ?? GH(_gp.x, _gp.z), _gp.z); this.ghost.position.copy(this.pos); this.ghost.rotation.y = this.rot; this.placeRot = this.rot;
+    this.placeRot = machine ? +this.rot.toFixed(4) : this.rot;
+    const nb = hearth || ft !== null ? ft : SH.siteBase(this.type, _gp.x, _gp.z, this.placeRot); this.pos.set(_gp.x, nb ?? GH(_gp.x, _gp.z), _gp.z); this.ghost.position.copy(this.pos); this.ghost.rotation.y = this.placeRot;
     let ok = nb !== null && SH.inWorld(_gp.x, _gp.z, 1.5) && !SH.settlementAt(_gp.x, _gp.z, 1.5);
-    Col.near(_gp.x, _gp.z, 3, o => { if (o.box) { if (o.high || o.kind === 'floor' || o.kind === 'roof') return; if (Math.hypot(_gp.x - clamp(_gp.x, o.x0, o.x1), _gp.z - clamp(_gp.z, o.z0, o.z1)) < B.r + 0.1) ok = false; return; } if (Math.hypot(o.x - _gp.x, o.z - _gp.z) < o.r + B.r + 0.15) ok = false; });
-    for (const s of Structs.map.values()) if (!s.piece && Math.hypot(s.x - _gp.x, s.z - _gp.z) < s.r + B.r + 0.1) ok = false;
+    let covered = machine?.outdoor && ft !== null;
+    Col.near(_gp.x, _gp.z, machine ? B.r + 3 : 3, o => {
+      if (o.box) {
+        const d = Math.hypot(_gp.x - clamp(_gp.x, o.x0, o.x1), _gp.z - clamp(_gp.z, o.z0, o.z1));
+        if (machine?.outdoor && (o.kind === 'floor' || o.kind === 'roof' || o.kind === 'roofp') && d < B.r) covered = true;
+        if (!(o.high || o.kind === 'floor' || o.kind === 'roof') && d < B.r + .1) ok = false;
+      } else if (Math.hypot(o.x - _gp.x, o.z - _gp.z) < o.r + B.r + (machine && o.tree ? .2 : .15)) ok = false;
+    });
+    if (covered) ok = false;
+    const site = machine && { type: this.type, x: _gp.x, z: _gp.z, y: this.pos.y, built: true, owner: Net.name };
+    let link = null, best = Infinity;
+    for (const s of Structs.map.values()) {
+      if (s.piece) continue;
+      const d = Math.hypot(s.x - _gp.x, s.z - _gp.z);
+      if (d < s.r + B.r + .1) ok = false;
+      // Prefer an existing machine. Planned sites can also guide the next blueprint.
+      if (!site || !ok || !SH.POWER[s.type] || !SH.powerCanLink(site, s.built ? s : { ...s, built: true })) continue;
+      if (!link || (s.built && !link.built) || (!!s.built === !!link.built && d < best)) { link = s; best = d; }
+    }
     if (B.item) {   // something set down from your pack: on the ground, a floor, or a table top
       let tbl = null; ok = nb !== null || true; for (const s of Structs.map.values()) { if (s.piece || s.ship !== undefined) continue; const dd = Math.hypot(s.x - _gp.x, s.z - _gp.z); if (s.built && (s.type === 'table' || s.type === 'crafting_table') && dd < s.r - 0.05) tbl = s; else if (SH.BUILDS[s.type].item ? dd < 0.22 : dd < s.r + B.r + 0.1) ok = false; }
       Col.near(_gp.x, _gp.z, 3, o => { if (o.box && !(o.high || o.kind === 'floor' || o.kind === 'roof') && Math.hypot(_gp.x - clamp(_gp.x, o.x0, o.x1), _gp.z - clamp(_gp.z, o.z0, o.z1)) < B.r + 0.05) ok = false; if (o.tree && Math.hypot(o.x - _gp.x, o.z - _gp.z) < o.r + B.r + 0.1) ok = false; });
       if (tbl) { this.pos.y = tbl.y + SH.BUILDS[tbl.type].h; this.ghost.position.y = this.pos.y; } else if (nb === null) ok = false; if (ok && UI.have(B.item) < 1) { ok = false; this.noItem = 1; } else this.noItem = 0; }
     const cw = Towers.blocks(this.type, _gp.x, _gp.z); if (cw) ok = false;
     this.valid = ok; this.why = ok ? '' : cw ? 'Can\'t build here: ' + cw + '.' : this.noItem && B.item ? `You have no ${B.name.toLowerCase()} to set down.` : hearth && ft === null ? 'Place the whole fireplace on a house floor.' : nb === null ? 'The ground there is too steep or too wet.' : hearth ? 'Something is in the way.' : ''; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a);
+    if (machine) {
+      if (covered) this.why = 'Leave room on open ground outside.';
+      else if (nb === null && this.type === 'waterwheel') this.why = 'Set the base on a riverbank and turn the paddles into the current.';
+      else if (!ok && !this.why) this.why = 'Something is in the way.';
+      this.powerPreview(B, link, best);
+    }
+  },
+  powerPreview(B, link, distance) {
+    if (this.type === 'waterwheel') {
+      // The post sits on the bank, but the paddles must follow the waterline.
+      const rotor = this.ghost.getObjectByName('Mill rotor');
+      if (rotor) rotor.position.y = this.valid ? SH.WL + 1.22 - this.ghost.position.y : .95;
+    }
+    let note;
+    if (!this.valid) note = `<span style="color:#ff8a70">${this.why}</span>`;
+    else if (!link) note = 'No link in range. Extend with a shaft or belt.';
+    else {
+      const color = link.built ? '#82f3bd' : '#ffda83';
+      note = `<span style="color:${color}">${link.built ? 'Links to' : 'Planned link to'} ${SH.BUILDS[link.type].name} &middot; ${distance.toFixed(1)} m</span>`;
+      // Reuse one preview bar as the cursor moves and the ghost rotates.
+      const bar = this.powerLine || (this.powerLine = new THREE.Mesh(box(.1, .1, 1),
+        new THREE.MeshBasicMaterial({ transparent: true, opacity: .83, depthWrite: false })));
+      if (bar.parent !== this.ghost) this.ghost.add(bar);
+      bar.material.color.set(color); bar.visible = true;
+      const dx = link.x - this.pos.x, dz = link.z - this.pos.z, dy = link.y - this.pos.y;
+      const c = Math.cos(this.placeRot), s = Math.sin(this.placeRot);
+      bar.position.set((dx*c - dz*s)/2, .42 + dy/2, (dx*s + dz*c)/2);
+      bar.rotation.set(-Math.atan2(dy, distance), Math.atan2(dx, dz) - this.placeRot, 0, 'YXZ');
+      bar.scale.z = Math.hypot(distance, dy);
+    }
+    this.hint = `<b>${B.name}</b> &middot; ${note}<br>Wheel or <kbd>R</kbd> to rotate`;
   },
   updatePal(c, B) {
     if (Input.wheel) { this.rot += Input.wheel * 0.09; Input.wheel = 0; }
@@ -970,12 +1027,14 @@ const Build = {
     else if (!SH.BOATS[sp].deck) why = 'There is no room to build in a boat this small.';
     else if (o && o !== Net.name && !Towers.side(o)) why = `This is ${o}'s ship: only its builder's crew can build aboard.`;
     else if (this.type === 'fireplace') why = 'Place a fireplace on a house floor.';
+    else if (SH.POWER[this.type] && this.type !== 'sawmill') why = 'Power machinery needs a site on land.';
     else if (B.piece || B.boat || B.prefab || B.shape || B.tool || this.type === 'town_banner' || this.type === 'claim_tower' || SH.PENS[this.type]) why = 'That needs solid ground. Aboard you can build furniture, storage, lights, work stations and a guildstone.';
     else if (!SH.boatDeckFree(sp, D.lvl, lx, lz, B.r + 0.15, Structs.shipExtras(D.id))) why = 'Something is in the way, or it is too close to the rail.';
     else if (keep.some(k => Math.hypot(lx - k[0], lz - k[1]) < B.r + 0.75)) why = 'Keep the wheel, the hatch and the ladders clear.';
     else ok = true;
     this.pos.set(_gp.x, top, _gp.z); this.placeRot = this.rot; this.slot = null; this.free = false; this.ext = null; this.ghost.position.set(_gp.x, top + (typeof Sea !== 'undefined' ? Sea.lift(h, lx, lz) : 0), _gp.z); this.ghost.rotation.y = this.rot;
     this.valid = ok; this.why = why; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a); this.hint = `<b>${B.name}</b> · building aboard · wheel or <kbd>R</kbd> turns it` + (ok ? '' : ` · <span style="color:#ff8a70">${why}</span>`);
+    if (ok && this.type === 'sawmill') this.hint += '<br>Manual use only aboard ships';
   },
   flipSide() { const B = SH.BUILDS[this.type]; if (!B || !B.pal || B.pal.ring) return false; this.flip = -(this.flip || 1); this.ghostKey = null; return true; },
   place() {

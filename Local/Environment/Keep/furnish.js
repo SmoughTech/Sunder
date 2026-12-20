@@ -3,7 +3,8 @@
 const KeepFurnish=(()=>{
   const T=THREE,{PI,sin,cos,min,max,ceil,floor}=Math;
   const types=new Set(('campfire fireplace brick_kiln furnace anvil smoke_rack sawhorse crafting_table sawmill weapons_bench armor_bench '+
-    'bed chair bench stool table nightstand wardrobe bookshelf rug chest stick_barrel rock_box log_pallet stockpile').split(' '));
+    'bed chair bench stool table nightstand wardrobe bookshelf rug chest stick_barrel rock_box log_pallet stockpile plank_pallet').split(' '));
+  for(const type of Object.keys(SH.POWER))types.add(type);
   const both=[-1,1],tau=PI*2;
   const oak=0x96603b,cut=0xc98d50,elm=0xb37844,bark=0x64391f,walnut=0x552f1e,coal=0x211a1a,
         iron=0x353642,steel=0x717684,edge=0xb8bec0,brass=0xcd8737,gold=0xf1c06c,
@@ -398,6 +399,334 @@ const KeepFurnish=(()=>{
       for(const side of both)beam([.094+side*.267,.359,.345],[.094+side*.054,.807,.345],.022,coal,.038)
     }
   }
+  // All moving assemblies are baked separately. Work, fuel and hitch updates
+  // only change transforms and visibility, never the whole building.
+  function wheel(m,r,n,width,teeth=false){
+    const xy=(j,R,z)=>[sin(j*tau/n)*R,cos(j*tau/n)*R,z];
+    m.roll([0,0,-width],[0,0,width],r*.205,oak,10);
+    m.roll([0,0,-width-.015],[0,0,width+.015],r*.128,brass,9);
+    for(let i=0;i<n;i++){
+      if(!(i%2))m.beam(xy(i,.03,0),xy(i,.92*r,0),.12*r,elm,width);
+      m.beam(xy(i,r*.86,0),xy(i+1,r*.86,0),width*1.25,walnut,.17*r);
+      m.beam(xy(i,r*.82,width*.66),xy(i+1,r*.82,width*.66),.03,cut,.04);
+      if(teeth)m.beam(xy(i,r*.86,0),xy(i,r*1.055,0),width,iron,.13*r);
+    }
+  }
+  function windTower(m,rotor){
+    m.masonry(-.21,1.65,1.48,1.32,0xbba382,16);
+    m.lathe(0,0,12,[[1.4,1.34],[1.57,1.3],[4.64,.93],[4.75,1.05]],0xe3cea7,0,0,.12);
+    for(let j=0;j<12;j++){
+      const p=(i,r,y)=>m.polar(0,0,r,y,i*tau/12);
+      m.beam(p(j,1.33,1.45),p(j,.95,4.68),.096,walnut);
+      m.beam(p(j,1.34,1.52),p(j+1,1.18,3.00),.074,oak);
+      m.beam(p(j,1.22,2.72),p(j,1.63,3.15),.105,bark);
+      m.beam(p(j,1.65,3.13),p(j+1,1.65,3.13),.079,walnut);
+      m.beam(p(j,1.62,3.63),p(j+1,1.62,3.63),.059,elm);
+      m.beam(p(j,1.62,3.16),p(j,1.62,3.7),.071,oak);
+    }
+    m.drum(3.05,.105,1.66,bark,12);
+    m.ports(4.06,1.04,.56,.32,6,elm,0);
+    m.lathe(0,0,12,[[4.51,.99],[4.61,1.16],[4.83,1.16,oak],[4.9,1.23,walnut]],iron);
+    for(let i=0;i<5;i++)m.drum(4.88+.22*i,.245,1.32-i*.238,i%2?0x804331:0xa15334,12,0,0,1.01-i*.238);
+    m.drum(5.91,.33,.104,brass,8,0,0,.018);
+    m.box(0,.73,1.445,.84,1.46,.11,walnut);
+    for(let j=-2;j<=2;j++)m.box(j*.133,.677,1.51,.125,1.33,.042,oak,0,.86+(j+2)*.065);
+    for(const y of [.31,1.08])m.box(0,y,1.543,.682,.075,.041,iron);
+    m.box(.22,.689,1.566,.075,.086,.05,brass);
+    // The windshaft and sail stocks turn together on the tower's cap.
+    rotor.roll([0,0,-1.24],[0,0,1.95],.147,walnut);
+    rotor.roll([0,0,1.65],[0,0,2.06],.268,iron);
+    rotor.roll([0,0,2.06],[0,0,2.12],.174,brass);
+    for(let j=0;j<4;j++){
+      const a=j*PI/2,point=(l,d,h=0)=>[cos(a)*l-sin(a)*d,sin(a)*l+cos(a)*d,1.86-.166*d+h];
+      rotor.beam(point(.1,0),point(2.985,0),.125,oak,.124,.58);
+      rotor.beam(point(.72,.547),point(2.93,.685),.045,bark);
+      for(let i=0;i<=8;i++){
+        const l=.727+i*.272,edge=.54+i*.018;
+        rotor.beam(point(l,-.16),point(l,edge+.041),.041,elm);
+        if(i<8){
+          rotor.face(point(l,.043,.035),point(l+.272,.043,.035),point(l+.272,edge+.018,.035),point(l,edge,.035),
+            i===0||i===7?wool:flax,i%2?.94:1);
+          rotor.face(point(l,edge-.061,.04),point(l+.272,edge-.043,.04),point(l+.272,edge+.018,.04),point(l,edge,.04),brass);
+        }
+      }
+    }
+  }
+  function riverWheel(m,rotor,y){
+    m.board(0,.074,0,1.5,.15,1.42,bark,6);
+    for(const sd of both){
+      m.box(.613*sd,.257,0,.117,.45,1.29,oak);
+      m.beam([sd*.617,.22,.434],[sd*.103,y,.93],.148,elm);
+      for(const z of [-.63,.63])m.box(sd*.617,.302,z,.164,.601,.15,iron);
+    }
+    m.roll([0,y,-.49],[0,y,3.2],.131,walnut,10);
+    m.box(0,.42,0,.583,.65,.615,oak);
+    for(const z of [1.79,3.015]){
+      m.box(0,(y-1.72)/2,z,.246,y+1.93,.235,bark);
+      m.roll([0,y,z-.123],[0,y,z+.123],.204,iron,10);
+    }
+    m.roll([0,y,3.183],[0,y,3.254],.127,brass);
+    // Two rims, staggered iron bolts and radial paddles. The lower blades dip into the river.
+    const p=(j,r,z)=>[sin(j*PI/8)*r,cos(j*PI/8)*r,z];
+    rotor.roll([0,0,-.507],[0,0,.507],.252,oak,12);
+    for(let i=0;i<16;i++){
+      for(const side of both){
+        const z=side*.383;
+        if(!(i%2))rotor.beam(p(i,.1,z),p(i,1.14,z),.1,elm,.106);
+        rotor.beam(p(i,1.082,z),p(i+1,1.082,z),.116,walnut,.168);
+        rotor.beam(p(i,1.09,z*1.17),p(i+1,1.09,z*1.17),.029,iron,.096);
+        rotor.roll(p(i,1.09,z*1.16),p(i,1.09,z*1.25),.037,brass,6);
+      }
+      for(let j=0;j<3;j++){
+        const a=i+.055+j*.067,r=1.15+j*.085;
+        rotor.beam(p(a,r,-.462),p(a,r,.462),.088,i%2?oak:elm,.088);
+      }
+    }
+  }
+  function capstan(m,rotor,parts){
+    m.drum(-.14,.167,2.61,0x856546,36);
+    for(let j=0;j<40;j++){
+      const p=(u,r,y)=>m.polar(0,0,r,y,u*tau/40);
+      m.face(p(j,1.22,.03),p(j,2.14,.03),p(j+1,2.14,.03),p(j+1,1.22,.03),0x705235,.9+.088*(j%3));
+      m.beam(p(j,2.53,.086),p(j+1,2.53,.086),.103,bark);
+    }
+    m.drum(.02,.233,.57,stone,12);
+    m.lathe(0,0,10,[[.211,.48],[.337,.391],[.377,.284],[1.08,.247],[1.19,.291]],bark);
+    for(const y of [.324,.526,.776,1.02])m.drum(y,.073,y<.4?.433:.31,iron,10);
+    rotor.drum(1.084,.442,.24,oak,10);
+    rotor.drum(1.516,.07,.268,brass,10);
+    rotor.box(.543,1.285,.106,1.84,.131,.121,elm);
+    rotor.beam([.089,1.495,0],[1.112,1.343,.089],.065,walnut);
+    const yoke=kit({value:0});
+    for(const sign of both){
+      yoke.box(1.72+sign*.346,1.275,.083,.057,.081,.883,walnut);
+      yoke.beam([1.72+sign*.342,1.301,.426],[1.72+sign*.211,1.635,.312],.061,iron);
+      yoke.box(1.72+sign*.343,1.263,.274,.088,.107,.106,brass);
+    }
+    yoke.beam([1.501,1.64,.31],[1.939,1.64,.31],.061,bark);
+    parts.yoke=yoke.mesh('Draught harness');
+    // The feed and water troughs stay below the sweep of the arm.
+    for(const side of both){
+      m.box(side*.358,.125,.92,.636,.21,.395,walnut);
+      for(const sign of both){
+        m.box(side*.358,.273,.92+sign*.19,.642,.211,.054,oak);
+        m.box(side*.358+sign*.3,.273,.92,.052,.211,.39,elm);
+      }
+      const trough=kit({value:0});
+      trough.box(side*.358,0,.92,.54,.02,.328,side<0?cut:0x699da4);
+      if(side<0)for(let i=0;i<9;i++)trough.box(-.559+i*.051,.01,.91,.049,.028,.295,0xd6b364,i*.056);
+      parts[side<0?'grain':'water']=trough.mesh(side<0?'Horse feed':'Drinking water');
+    }
+  }
+  // Free-standing line shaft bearings, capstan, pulleys and angle gear.
+  function millwork(m,type,parts,y){
+    const rotor=kit({value:0}),p=kit({value:0});
+    let x=0,h=.42,z=0;
+    if(type==='windmill'){
+      windTower(m,rotor);h=4.74;
+    }else if(type==='waterwheel'){
+      // The shaft runs out from the bank along the building's forward axis.
+      h=SH.WL-y+1.22;z=2.4;riverWheel(m,rotor,h);
+    }else if(type==='horse_mill'){
+      h=0;capstan(m,rotor,parts);
+    }else{
+      m.board(0,.062,0,1.012,.13,.847,oak,5);
+      for(const side of both){
+        const q=side*.277;
+        m.box(0,.279,q,.21,.32,.128,bark);
+        for(const sign of both){
+          m.beam([sign*.372,.117,q],[sign*.072,.407,q],.078,elm);
+          m.box(sign*.372,.151,q,.11,.05,.132,iron);
+        }
+        m.roll([0,.42,q-.077],[0,.42,q+.077],.139,iron);
+      }
+      rotor.roll([0,0,-.49],[0,0,.504],.074,oak,8);
+      for(const side of both)rotor.roll([0,0,side*.445],[0,0,side*.521],.086,brass);
+      if(type==='hand_crank'){
+        wheel(rotor,.31,12,.082);
+        rotor.beam([0,0,.473],[0,.288,.473],.065,iron);
+        rotor.roll([0,.288,.47],[0,.288,.758],.039,elm);
+        rotor.roll([0,.288,.747],[0,.288,.803],.047,brass);
+      }else if(type==='drive_shaft'){
+        rotor.roll([0,0,-.192],[0,0,.192],.164,oak,8);
+        for(let j=0;j<6;j++)rotor.box(.163*sin(j*PI/3),.163*cos(j*PI/3),0,.051,.051,.342,iron);
+        for(const side of both)rotor.roll([0,0,side*.136],[0,0,side*.189],.194,steel,12);
+      }else if(type==='gearbox'){
+        wheel(rotor,.3,14,.088,true);
+        m.beam([.34,.136,0],[.34,.697,0],.101,bark);
+        m.roll([.326,.679,0],[.412,.679,0],.082,iron);
+        wheel(p,.148,8,.071,true);
+        parts.pinion=p.mesh('Pinion');parts.pinion.position.set(.342,.682,0);
+      }else if(type==='belt_drive'){
+        wheel(rotor,.286,12,.092);
+        m.beam([-.07,.15,-.127],[.285,.963,-.127],.1,bark);
+        m.roll([.284,.912,-.183],[.284,.912,.093],.057,iron);
+        wheel(p,.179,10,.079);
+        parts.pinion=p.mesh('Pulley');parts.pinion.position.set(.284,.912,0);
+        m.beam([-.236,.509,0],[.135,1.001,0],.023,coal,.154);
+        m.beam([.199,.259,0],[.405,.802,0],.023,coal,.154);
+      }
+    }
+    parts.rotor=rotor.mesh('Mill rotor');
+    parts.rotor.rotation.order='YXZ';
+    parts.rotor.position.set(x,h,z);
+  }
+  function plankStack(m,d){
+    m.board(0,.141,0,1.932,.09,1.096,oak,6);
+    for(const sign of both){
+      m.box(sign*.706,.048,0,.172,.099,1.118,bark);
+      for(const end of both){
+        m.box(sign*.823,.262,end*.52,.062,.532,.066,walnut);
+        m.box(sign*.823,.472,end*.52,.079,.066,.084,iron);
+      }
+    }
+    const B=SH.BUILDS.plank_pallet,step=SH.storeCap(B)/36;
+    let count=0,index=0;
+    for(const [id,n] of Object.entries(d.inv||{})){
+      count+=n;
+      const wood=SH.WOODS[id.replace(/^plank_/,'')]||SH.WOODS.oak;
+      while(index<min(36,ceil(count/step))){
+        const k=floor(index/4),z=(index%4-1.5)*.235;
+        m.box(.027*sin(index*3),.219+k*.071,z,1.836,.063,.22,wood.wood,0,.86+.04*(index%5));
+        index++;
+      }
+    }
+  }
+  // A link belongs to the low ID endpoint. Its local +Z is the actual axis
+  // joining the two bearings, including the height change over sloping ground.
+  function lineShaft(s,to){
+    const sn=sin(s.rot),cs=cos(s.rot),dx=to.x-s.x,dz=to.z-s.z;
+    const axis=new T.Vector3(dx*cs-dz*sn,0,dx*sn+dz*cs);
+    const distance=axis.length();
+    axis.normalize();
+    // Take the drive out under the horse's track and raise it at the rim.
+    const a=s.type==='horse_mill'?2.53:0,b=to.type==='horse_mill'?2.53:0;
+    const start=axis.clone().multiplyScalar(a);start.y=.42;
+    axis.multiplyScalar(distance-a-b);axis.y=to.y-s.y;
+    const length=axis.length();
+    const m=kit({value:0});
+    m.roll([0,0,0],[0,0,length],.068,oak,8);
+    m.box(0,.068,length*.5,.032,.014,length,cut);
+    const n=ceil(length/1.65);
+    for(let i=0;i<n;i++){
+      const k=(i+.5)*length/n;
+      m.roll([0,0,k-.083],[0,0,k+.083],.103,iron,8);
+      m.box(.078,0,k,.091,.056,.054,brass);
+    }
+    const rod=m.mesh('Power link '+to.id);
+    rod.position.copy(start);
+    if(a||b){
+      const box=kit({value:0});
+      if(a)box.drum(-.05,.61,.176,iron,8,start.x,start.z);
+      if(b)box.drum(axis.y-.05,.61,.176,iron,8,start.x+axis.x,start.z+axis.z);
+      rod.bearing=box.mesh('Capstan bearing');
+    }
+    rod.linkId=to.id;
+    rod.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),axis.normalize());
+    return rod;
+  }
+  function millMotion(s,root,parts){
+    const links=new Map(),type=s.type,rotor=parts.rotor;
+    let horse,travel=0,lastWood,feed,prog=0,source,dirty=true;
+    function remove(obj){
+      root.remove(obj);obj.geometry.dispose();obj.material.dispose()
+    }
+    function sync(p){
+      dirty=false;source=p?.links;
+      for(const [id,obj] of links)if(!source?.includes(id)||!Structs.map.get(id)?.built){
+        if(obj.bearing)remove(obj.bearing);
+        remove(obj);links.delete(id)
+      }
+      if(source)for(const id of source){
+        if(id<=s.id||links.has(id))continue;
+        const to=Structs.map.get(id);
+        if(!to?.built){dirty=true;continue}
+        const rod=lineShaft(s,to);links.set(id,rod);root.add(rod);
+        if(rod.bearing)root.add(rod.bearing)
+      }
+    }
+    function draft(p,h){
+      if(!p?.horse&&horse){horse.dispose();horse=null}
+      parts.yoke.visible=!!p?.horse;
+      parts.grain.visible=!!p?.feed;
+      parts.water.visible=!!p?.water;
+      parts.grain.position.y=.222+.128*(p?.feed||0)/12;
+      parts.water.position.y=.222+.128*(p?.water||0)/6;
+      if(!p?.horse)return;
+      const r=s.rot-travel;
+      rotor.rotation.y=parts.yoke.rotation.y=-travel;
+      const x=s.x+1.72*cos(r),z=s.z-1.72*sin(r);
+      if(!horse){
+        horse=new Beast({sp:'horse',seed:s.id*7919,pos:new V3(x,0,z),yaw:r,sex:p.sex,ag:1});
+        horse.inPen=true;
+      }
+      horse.pos.set(x,0,z);horse.gy=s.y+.035;horse.yaw=horse.rYaw=r;
+      horse.netUpdate(h)
+    }
+    function logFeed(p,h){
+      if(p?.wood&&p.enabled&&lastWood!==p.wood){
+        if(feed)remove(feed);
+        const log=kit({value:0});
+        log.log(1.064,.043,1.48,.159,SH.WOODS[p.wood]);
+        feed=log.mesh('Saw carriage');root.add(feed);lastWood=p.wood;
+      }
+      if(!feed)return;
+      feed.visible=!!p?.wood&&p.enabled;
+      const target=p?.prog||0;
+      if(prog>target+.2||Math.abs(target-prog)>.4)prog=target;
+      prog=min(1,max(target,prog)+h*(p?.rate||0)/8);
+      feed.position.x=.094+(prog-.5)*1.525
+    }
+    function update(h){
+      const p=s.power;
+      if(dirty||source!==p?.links)sync(p);
+      let speed=p?.rate||0;
+      if(type==='horse_mill'&&(!p?.horse||!p.working))speed=0;
+      if(type==='hand_crank'&&!p?.operator&&!p?.working)speed=0;
+      const step=h*speed;
+      for(const rod of links.values()){
+        const to=Structs.map.get(rod.linkId);
+        if(!to?.built){sync(p);break}
+        const rate=min(speed,to.power?.rate||0);
+        if(rate)rod.rotateZ(4*h*rate);
+      }
+      if(parts.blade){logFeed(p,h);return}
+      if(type==='horse_mill'){
+        travel=(travel+step*.62)%tau;
+        draft(p,h);
+        return
+      }
+      if(type==='windmill'){
+        const w=Weather.wind;
+        if(w){
+          const offset=angWrap(Math.atan2(-w.x,-w.z)-s.rot-rotor.rotation.y);
+          rotor.rotation.y+=Math.max(-h*.67,Math.min(h*.67,offset))
+        }
+      }
+      const rate=type==='windmill'?.73:type==='waterwheel'?.92:3.6;
+      travel=(travel+step*rate)%tau;
+      rotor.rotation.z=travel;
+      if(parts.pinion)parts.pinion.rotation.z=travel*(type==='gearbox'?-1.75:1.6)
+    }
+    return {update,dispose(){horse?.dispose()}};
+  }
+  // Ghost meshes share geometry between placements. They use the same
+  // millwright's plans as the detailed, separately animated assemblies.
+  const plans=new Map();
+  Structs.millPreview=type=>{
+    if(!plans.has(type)){
+      const m=kit({value:0}),parts={},root=new T.Group();
+      if(type==='plank_pallet')plankStack(m,{});
+      else if(type==='sawmill')workshop(m,{type},{},parts);
+      else millwork(m,type,parts,SH.WL+.27);
+      for(const mesh of [m.mesh(type),...Object.values(parts)]){
+        mesh.material.dispose();mesh.material=GHOST_MAT;
+        mesh.castShadow=mesh.receiveShadow=false;root.add(mesh)
+      }
+      plans.set(type,root);
+    }
+    return plans.get(type).clone()
+  };
   function cabinet(m,s){
     const {box,beam,drum,lathe,board,diamond}=m;
     switch(s.type){
@@ -621,6 +950,8 @@ const KeepFurnish=(()=>{
     else if(type==='campfire'||type==='brick_kiln'||type==='furnace')hearth(m,s,d);
     else if(type==='weapons_bench'||type==='armor_bench')outfitter(m,type==='armor_bench');
     else if(type==='smoke_rack'||type==='crafting_table'||type==='sawmill'||type==='anvil'||type==='sawhorse')workshop(m,s,d,parts);
+    else if(SH.POWER[type])millwork(m,type,parts,s.y);
+    else if(type==='plank_pallet')plankStack(m,d);
     else if(SH.BUILDS[type].store)storage(m,s,d);
     else cabinet(m,s);
     const body=m.mesh(type);
@@ -637,6 +968,7 @@ const KeepFurnish=(()=>{
     }
     const hot=!!SH.FIRES[type],offset=(Number(s.id)||0)*.373;
     const chimney=type==='fireplace'&&s.built?flue(s,root,light):null;
+    const mill=s.built&&SH.POWER[type]?millMotion(s,root,parts):null;
     let drive=0,travel=0,check=-1,busy=false;
     function update(dt){
       if(!s.built)return;
@@ -647,8 +979,9 @@ const KeepFurnish=(()=>{
         light.value=Structs.lit(s)?.82+.094*sin(11*t+offset)+.075*sin(22.4*t):0
       }
       else if(type==='nightstand')light.value=.64+.083*sin(t*7.5+offset);
+      mill?.update(min(.1,max(0,dt||0)));
       if(!parts.blade&&!parts.tool)return;
-      if(t>=check||check>t+.3){
+      if(parts.tool&&(t>=check||check>t+.3)){
         busy=false;check=t+.16;
         for(const e of Net.chars.values()){
           const c=e.c;
@@ -662,8 +995,8 @@ const KeepFurnish=(()=>{
         parts.tool.rotation.x=.143+cos(12*t)*.026*drive
       }
       if(parts.blade){
-        // The light treadle idles slowly and gathers speed under load.
-        drive+=((busy?1:.19)-drive)*(1-Math.exp(-3*h));
+        // Let the flywheel coast down as the log feed stops.
+        drive+=((s.power?.rate||0)-drive)*(1-Math.exp(-9*h));
         travel=(travel+h*drive*4)%tau;
         parts.blade.rotation.z=travel*5;
         parts.hub.rotation.z=travel
@@ -675,6 +1008,7 @@ const KeepFurnish=(()=>{
       // we mounted. Restore the current state on exit, not the initial one.
       if(hot&&s.obj.userData.embers)s.obj.userData.embers.visible=Structs.lit(s);
       if(chimney)delete s.obj.userData.flue;
+      mill?.dispose();
       for(const v of root.children){v.geometry.dispose();v.material.dispose()}
     }}
   }

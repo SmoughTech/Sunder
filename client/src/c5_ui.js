@@ -1195,6 +1195,23 @@ function updateHUD(dt, h) {
 addEventListener('mousemove', e => { if (e.altKey && Net.connected && !G.uiFocus) { G.camYaw = (G.camYaw || 0) - (e.movementX || 0) * 0.006; Input.flick.set(0, 0); } });
 addEventListener('keydown', e => { if (e.key === 'Alt') e.preventDefault(); });
 const DIR_KEY = { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD' };
+// Listen after key remapping. Use the second key's own direction, even
+// when another movement key is still down or both taps occur in one frame.
+const stepKeys = { KeyW: [0, -1], KeyA: [-1, 0], KeyS: [0, 1], KeyD: [1, 0] };
+addEventListener('keyup', e => {
+  if (Input.moveTap?.code === e.code) Input.moveTap.released = true;
+});
+addEventListener('blur', () => { Input.moveTap = null; });
+function movementTap(e) {
+  const last = Input.moveTap;
+  Input.moveTap = null;
+  if (!Net.connected || G.uiFocus || G.invOpen || Menu.open || BuildMode.on || e.isComposing ||
+      e.target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName)) return;
+  if (last?.code === e.code && last.keys === Input.keys && last.released &&
+      e.timeStamp >= last.at && e.timeStamp - last.at <= SH.QUICK_STEP.tap * 1000) {
+    tryQuickStep(...stepKeys[e.code]);
+  } else Input.moveTap = { code: e.code, at: e.timeStamp, keys: Input.keys, released: false };
+}
 function updateDir(dt) {
   if (Input.keys.AltLeft || Input.keys.AltRight) { Input.flick.set(0, 0); return; }
   if (Settings.d.dir === 'keys') {
@@ -1209,6 +1226,10 @@ function updateDir(dt) {
   const P = Input.pressed; if (P.ArrowLeft) Input.dir = 'left'; if (P.ArrowRight) Input.dir = 'right'; if (P.ArrowUp) Input.dir = 'up'; if (P.ArrowDown) Input.dir = 'down';
 }
 addEventListener('keydown', e => {
+  if (!e.repeat) {
+    if (Object.hasOwn(stepKeys, e.code)) movementTap(e);
+    else if (e.code !== 'ShiftLeft' && e.code !== 'ShiftRight') Input.moveTap = null;
+  }
   if (!Net.connected) return;
   if (e.code === 'Backquote') { e.preventDefault(); if (Menu.open) Menu.toggle(false); UI.toggleConsole(); return; }
   if (e.code === 'Escape' && Menu.open) { Menu.toggle(false); return; }
@@ -1221,7 +1242,7 @@ addEventListener('keydown', e => {
     case 'KeyI': case 'Tab': UI.toggleInv(); break;
     case 'KeyL': BuildMode.toggle(); break;
     case 'Escape': if (Alch.open) Alch.close(); else if (Pets.open) Pets.close(); else if (Lane.open) Lane.toggle(false); else if (BuildMode.on) BuildMode.toggle(false); else if (Level.open) Level.toggle(false); else if (UI.storeId) UI.closeStore(); else if (Social.mapOpen) Social.toggleMap(false); else if (Social.menuFor) Social.closeMenu(); else if (UI.lootOpen) UI.closeLoot(); else if (Build.type) Build.cancel(); else if (UI.fireId) UI.closeFire(); else if (G.invOpen) UI.toggleInv(false); else if (UI.craftOpen) UI.toggleCraft(false); else if (!$('helpPanel').classList.contains('hidden')) $('helpPanel').classList.add('hidden'); else Menu.toggle(true); break;
-    case 'KeyC': if (!G.invOpen) queueAction('kick', 1); break;
+    case 'KeyC': if (!G.invOpen && !Net.quickStep) queueAction('kick', 1); break;
     case 'KeyH': $('helpPanel').classList.toggle('hidden'); break;
     case 'KeyB': if (Lane.side) send({ t: 'lane', op: 'recall' }); else send({ t: 'inv', op: 'ammo' }); break;
     case 'KeyP': if (Net.you && Net.you.arrows) send({ t: 'inv', op: 'pull' }); else feed('There is nothing stuck in you.', 'info'); break;

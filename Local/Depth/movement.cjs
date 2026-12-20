@@ -67,7 +67,7 @@ function prediction(){
   const a=source.indexOf('function predict(dt) {');
   const b=source.indexOf('  const mountE = Net.mountId',a);
   const c=source.indexOf("    if (c.state === 'active' && Net.you.st === 'active') {",b);
-  const d=source.indexOf('      const ox = c.pos.x, oz = c.pos.z; c.pos.x += c.vel.x * dt;',c);
+  const d=source.indexOf('      const steps = Net.quickStep ?',c);
   const e=source.indexOf('  if (Net.localAtk > 0)',d);
   const f=source.indexOf('\nfunction r20Climbing(',e);
   if(!(0<a&&a<b&&b<c&&c<d&&d<e&&e<f))throw Error('Review local excavation predictor in c4_net.js');
@@ -98,6 +98,7 @@ function client(){
   predict=function(dt){
     // A lift rider goes where the car goes, at the pit-head and below.
     const car=me()&&workings.ride();
+    Net.inLift=!!car;
     if(car)return predictMine(dt,car);
     const c=me(),site=c&&inMine(c.pos.x);
     if(!site||Net.mountId||Net.deck||Net.climb)return ordinary(dt);
@@ -126,7 +127,7 @@ function client(){
     const dy=h&&Number.isFinite(h.mineY)?row[16]-h.mineY:0;
     const snap=changed||Net.snapNext||Math.hypot(row[1]-c.pos.x,row[2]-c.pos.z)>3.2;
     if(snap){
-      Net.hist=[];Net.snapNext=false;Net.roll=Net.climb=Net.dash=null;
+      cancelQuickStep();Net.hist=[];Net.snapNext=false;Net.roll=Net.climb=Net.dash=null;
       c.pos.set(row[1],0,row[2]);c.vel.set(row[4]||0,0,row[5]||0);
       c.rollU=c.climbU=-1;Net.localY=row[16];Net.localVy=0;
       Net.ground=c.groundY=c.gyS=row[19]??row[16];

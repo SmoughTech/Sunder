@@ -384,7 +384,27 @@ function start(opts = {}) {
   }
   // how far a blink may go along a line before a wall stops it (0 = no wall in the way)
   function wallAlong(c, tx, tz, d) { let wall = 0; for (let k = 0.2; k <= d + 0.01 && !wall; k += 0.2) { const x = c.x + tx * k, z = c.z + tz * k; near(x, z, 2.5, o => { if (!wall && o.ob === 'box' && S.blocksAt(o, c.y) && boxLive(o) && boxPush(o, x, z, 0.12)) wall = k; }); } return wall; }
+  function canQuickStep(c) {
+    return c.alive && c.state === 'active' && c.onGround && c.y <= c.gy + 0.05 && c.vy <= 0.01 &&
+      !c.swim && (c.y > S.WL + 0.05 || S.waterDepth(c.x, c.z) <= 0.5) &&
+      !c.roll && !c.climb && !c.mount && !c.deck && !c.lift && !c.wagon && !c.sleep && !c.swallowedBy &&
+      !c.grab && !c.heldBy && !(c.frozenT > 0) && !CARRY[c.carry?.type]?.bulky &&
+      !c.missing.has('legL') && !c.missing.has('legR') && !c.missing.has('shinL') && !c.missing.has('shinR');
+  }
+  function startQuickStep(c, d) {
+    const Q = S.QUICK_STEP;
+    if (!Array.isArray(d) || d.length !== 2 || !d.every(Number.isFinite) ||
+        c.dash || c.quickReady > W.clock || c.sta < Q.cost || !canQuickStep(c) ||
+        c.c.st === 'strike' || c.c.st === 'stagger') return;
+    const len = Math.hypot(d[0], d[1]);
+    if (Math.abs(len - 1) > 0.01) return;
+    c.dash = { quick: true, t: 0, dur: Q.dur, dx: d[0] / len, dz: d[1] / len };
+    c.quickReady = W.clock + Q.cooldown;
+    c.band = null; c.workAt = 0;
+    c.spend(Q.cost);
+  }
   function startRoll(c, d) {
+    if (c.dash?.quick) return;
     if (!Array.isArray(d) || c.state !== 'active' || c.roll || c.climb || c.swim || S.waterDepth(c.x, c.z) > 0.5 || c.frozenT > 0 || c.y > c.gy + 0.05 || c.sta < STA.roll) return;
     if (CARRY[c.carry?.type]?.bulky || c.c.st === 'strike' || c.missing.has('legL') || c.missing.has('legR') || c.missing.has('shinL') || c.missing.has('shinR')) return;
     let dx = +d[0], dz = +d[1]; const l = Math.hypot(dx, dz); if (!(l > 0.1)) { dx = Math.sin(c.yaw); dz = Math.cos(c.yaw); } else { dx /= l; dz /= l; }
@@ -448,6 +468,11 @@ function start(opts = {}) {
     c.x = S.clampWX(c.x, 3); c.z = S.clampWZ(c.z, 3);
   }
   function moveChar(c, dt) {
+    if (c.dash?.quick) {
+      if (!canQuickStep(c) || c.c.st === 'stagger') {
+        c.dash = null; c.vx = c.vz = 0;
+      } else c.dash.sp = S.quickStepSpeed(c.dash.t, dt);
+    }
     if (c.kin && c.alive) { c.vx = c.dx; c.vz = c.dz; c.x += c.vx * dt; c.z += c.vz * dt; return; }   /* a bird on the wing: nothing on the ground is in its way */
     if (c.swallowedBy) return; if (c.deck) return deckMove(c, dt); if (c.climb || c.mount || c.sleep) return; if (isBoat(c)) return moveBoat(c, dt); if (isSea(c)) return moveSea(c, dt);
     const wm = c.y > S.WL + 0.05 ? 1 : S.waterSpeed(c.x, c.z); let dx = c.dx * wm, dz = c.dz * wm;   // wading slows you only when your feet are in the water: not on a dock or a bridge over it
@@ -5106,6 +5131,7 @@ function start(opts = {}) {
     spend(); after(); return true;
   }
   function useAbility(c, slot) {
+    if (c.dash?.quick) return;
     const id = c._abilId || S.abilSlots(c.prog)[slot], A0 = id && S.ABIL[id]; if (!A0 || !c.alive) return;   /* _abilId: a skill cast straight from the F-key bar, by name */ const A = c.prog.moba && slot < 5 ? S.mobaRanked(id, c.prog.moba.rank[id] || 1) : A0;
     if (id === 'wolf' && c.wolf) { c.fx = (c.fx || []).filter(f => f.id !== 'wolf'); setWolf(c, false); recalc(c); return; } // press again to change back
     const left = ((c.acd || {})[id] || 0) - W.clock; if (left > 0) return c.msg(`${A.name} is ready in ${Math.ceil(left)} s.`, 'info', 'abil');
@@ -5198,6 +5224,11 @@ function start(opts = {}) {
   }
   /* trample and leap move the body; trample knocks down whoever it runs through */
   function stepDash(c, dt) {
+    if (c.dash?.quick) {
+      c.dash.t += dt;
+      if (c.dash.t >= c.dash.dur) { c.dash = null; c.vx = c.dx; c.vz = c.dz; }
+      return;
+    }
     const D = c.dash; if (!D) return; D.t += dt; if (D.t >= D.dur || c.state !== 'active') { c.dash = null; c.vx *= 0.3; c.vz *= 0.3; return; }
     if (D.hit) for (const t of [...W.chars.values()]) { if (!foe(c, t) || D.hit.has(t.id) || t.sp && SPECIES[t.sp].boss) continue; if (Math.hypot(t.x - c.x, t.z - c.z) < 1.1 + (t.rad || 0.3)) { D.hit.add(t.id); hurt(t, c, { src: 'melee', dmg: D.dmg, kind: 'blunt', dism: 0, knock: 8, dx: D.dx, dz: D.dz, seg: 'torso' }); if (t.alive) knockDown(t, D.dx, D.dz, 8); } }
   }
@@ -5497,7 +5528,7 @@ function start(opts = {}) {
       c.crouch = !!m.crouch && c.state === 'active' && !c.mount && !c.sleep;
       if (m.kick && c.alive && c.state === 'active' && shoveBoat(c)) m.kick = 0;
       if (c.mount) { m.jump = 0; m.roll = 0; m.kick = 0; } if (c.deck) { if (m.jump && c.state === 'active' && c.frozenT <= 0) deckJump(c, +m.fx || 0, +m.fz || 0); m.jump = 0; m.roll = 0; }
-      if (c.sleep && (Math.abs(I.mx) + Math.abs(I.mz) > 0.2 || m.atk || m.jump || m.roll)) { wake(c); m.jump = 0; m.roll = 0; }
+      if (c.sleep && (Math.abs(I.mx) + Math.abs(I.mz) > 0.2 || m.atk || m.jump || m.roll)) { wake(c); m.jump = 0; m.roll = 0; m.quickStep = null; }
       if (c.state === 'active' && c.frozenT <= 0) {
         c.faceYaw = I.yaw;
         if (Number.isFinite(m.ax) && Number.isFinite(m.az)) { c.aimX = m.ax; c.aimY = Number.isFinite(m.ay) ? m.ay : 1.1; c.aimZ = m.az; c.aimId = Number.isInteger(m.aid) ? m.aid : 0;
@@ -5507,7 +5538,9 @@ function start(opts = {}) {
         if (m.rel) { fishRelease(c); c.c.held = false; if (c.drawing) rangedRelease(c); c.wantCast = false; }
         if (m.feint) feint(c);
         if (m.arm !== undefined) setArmed(c, !!m.arm);
+        if (c.dash?.quick) m.jump = m.kick = 0;
         if (m.roll) startRoll(c, m.roll);
+        else if (m.quickStep && !m.jump && !m.kick) startQuickStep(c, m.quickStep);
         if (m.kick && !c.climb && !c.roll && c.kickT < 0 && !c.missing.has('legR') && !c.missing.has('shinR') && !c.carry && c.sta >= 6) { c.kickT = 0; c.kicked = false; c.spend(STA.kick); }
         if (m.jump && !c.climb && !c.mount && !c.carry && c.y < S.WL + 1.2) for (const b of charsNear(c.x, c.z, 16)) if (isGalleon(b) && b.alive && (!b.owner || sameSide(b.owner, c.name)) && ladderNear(b, c.x, c.z)[0] < 1.7) { galleonBoard(c, b); m.jump = 0; break; }
         if (m.jump && c.swim && !c.climb && !c.mount && c.state === 'active' && tryClimb(c, +m.fx || 0, +m.fz || 0, true)) m.jump = 0;
@@ -5850,7 +5883,7 @@ function start(opts = {}) {
       }
       // stamina & vertical motion
       const onBoat = c.mount && isBoat(W.chars.get(c.mount)), moving = Math.hypot(c.vx, c.vz) > 3.4 && !(onBoat && (c.seat || W.chars.get(c.mount).sp !== 'rowboat'));
-      if (c.client && c.inp.run && moving && !c.crouch && c.sta > 0 && c.state === 'active' && (!c.mount || onBoat)) { c.sta = Math.max(0, c.sta - STA.sprint * (1 - Math.min(0.7, (c.mods && c.mods.sprint) || 0)) * dt); c.staDelay = 0.5; }
+      if (c.client && c.inp.run && moving && !c.dash?.quick && !c.crouch && c.sta > 0 && c.state === 'active' && (!c.mount || onBoat)) { c.sta = Math.max(0, c.sta - STA.sprint * (1 - Math.min(0.7, (c.mods && c.mods.sprint) || 0)) * dt); c.staDelay = 0.5; }
       else if (c.staDelay > 0) c.staDelay -= dt;
       else if (c.sta < STA.max && !c.swim) c.sta = Math.min(STA.max, c.sta + (c.c.st === 'block' ? STA.regenBlock : STA.regen) * (c.buff ? 1 + c.buff.sta : 1) * (1 + ((ringOf(c) || NO_RING).sta || 0)) * (c.hunger ? 1 + c.hunger.sta : 1) * (1 + ((c.mods && c.mods.sta) || 0)) * dt);
       if (c.buff) stepBuff(c, dt); if (c.kind === 'player') stepHunger(c, dt); stepFx(c); if (c.dash) stepDash(c, dt); if (c.grab) stepGrab(c, dt); if (c.hideUntil && !hidden(c) && c.hideUntil > 0) { c.hideUntil = 0; ev({ k: 'abil', id: c.id, a: 'unhide' }); }
@@ -5920,7 +5953,7 @@ function start(opts = {}) {
   }
   function charRow(c) {
     const cc = c.c; const carry = c.carry ? (c.carry.type === 'berry_bush' ? (W.plants.get(c.carry.id)?.ripe ? 97 : 96) : c.carry.type === 'anchor' ? 97 + c.carry.n : c.carry.type === 'log' ? 19 + c.carry.n : c.carry.n) : 0;
-    const flags = (hidden(c) ? 1024 : 0) | (c.casting > 0 ? 512 : 0) | (c.flagT > 0 ? 1 : 0) | (c.cower ? 2 : 0) | (c.panic ? 4 : 0) | (c.crouch ? 8 : 0) | (c.armed ? 16 : 0) | (c.band ? 32 : 0) | (c.sleep || c.townBed ? 64 : 0) | (c.owner ? 128 : 0) | (c.swim ? 256 : 0) | (c.working ? (c.workKind === 2 ? 4096 : 2048) : 0) | (cc.hand === 'L' && c.offW ? 8192 : 0);
+    const flags = (c.dash?.quick ? S.QUICK_STEP.flag : 0) | (hidden(c) ? 1024 : 0) | (c.casting > 0 ? 512 : 0) | (c.flagT > 0 ? 1 : 0) | (c.cower ? 2 : 0) | (c.panic ? 4 : 0) | (c.crouch ? 8 : 0) | (c.armed ? 16 : 0) | (c.band ? 32 : 0) | (c.sleep || c.townBed ? 64 : 0) | (c.owner ? 128 : 0) | (c.swim ? 256 : 0) | (c.working ? (c.workKind === 2 ? 4096 : 2048) : 0) | (cc.hand === 'L' && c.offW ? 8192 : 0);
     return [c.id, r2(c.x), r2(c.z), r2(c.yaw), r2(c.vx), r2(c.vz), ST[c.state], CST[cc.st] || 0, DIRS.indexOf(cc.st === 'block' ? cc.bdir : cc.dir), r2(cc.dur ? (cc.t + (cc.st === 'windup' ? cc.charge : 0)) / cc.dur : 0), r2(cc.dur), DIRS.indexOf(cc.bdir), Math.max(0, Math.round(c.hp / c.maxHp * 100)), carry, flags, c.kickT >= 0 ? r2(c.kickT) : -1, r2(c.y),
       c.drawing ? r2(Math.min(1, c.drawT / (((WEAPONS[c.equip.main] || {}).draw || 1) / (1 + ((ringOf(c) || NO_RING).draw || 0) + ((c.mods && c.mods.draw) || 0))))) : -1, (c.loaded ? 1 : 0) | (c.frozenT > 0 ? 2 : 0) | (c.burnT > 0 ? 4 : 0), r2(c.gy), c.climb ? r2(Math.min(1, c.climb.t / c.climb.dur)) : -1, c.roll ? r2(c.roll.t / ROLL.dur) : -1, c.mount || c.rider || 0, c.deck ? c.deck.id : 0, c.deck ? r2(c.deck.lx) : 0, c.deck ? r2(c.deck.lz) : 0, c.deck ? c.deck.lvl : 0, c.sail || 0];
   }

@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 113;
+  const PROTOCOL = 114;
   const INV_SIZE = 24;
   /* packs: worn in the pack slot, each adds places to your inventory */
   const PACKS = { satchel: 8, backpack: 16, explorer_pack: 24 };
@@ -991,6 +991,14 @@
   const BOW = { holdDrain: 14, minDraw: 0.2, curve: 1.6, sweet: 0.7 };   // sweet: seconds a full draw can be held before the arm starts to tire
   const MANA = { max: 100, regen: 6, delay: 1.2 };
   const ROLL = { dur: 0.55, dist: 3.4, i0: 0.04, i1: 0.38 };
+  const QUICK_STEP = { tap: 0.25, dur: 0.18, dist: 2, cost: 12, cooldown: 0.8, flag: 16384 };
+  // Integrate a fast push-off easing to rest. The last partial tick covers
+  // exactly the remaining distance, independent of rendering frame rate.
+  function quickStepSpeed(t, dt) {
+    if (!(dt > 0)) return 0;
+    const a = Math.min(1, t / QUICK_STEP.dur), b = Math.min(1, (t + dt) / QUICK_STEP.dur);
+    return QUICK_STEP.dist * (b - a) * (1.5 - 0.5 * (a * a + a * b + b * b)) / dt;
+  }
   const BANDAGE = { dur: 3.0, heal: 40 };
   const BAG_LIFE = 600;
   /* climbing and standing on things. Boxes: {x0,z0,x1,z1,h,kind}; circles: {x,z,r,top,standR} */
@@ -2449,6 +2457,8 @@
   const MINE = { cd: 3600, depth: 6, ores: { 1: { copper: 5, tin: 3, coal: 3 }, 2: { iron: 5, copper: 2, coal: 3 }, 3: { iron: 5, titanium: 2, coal: 2 }, 4: { titanium: 4, iron: 2, mythril: 1.5 }, 5: { mythril: 4, titanium: 3 }, 6: { mythril: 6, star: 1 } }, names: ['', 'the Upper Workings', 'the Iron Galleries', 'the Long Dark', 'the Titan Seams', 'the Mythril Deeps', 'the Fire Below'] };
   const SHARED = { SHIP_SAILS, SHIP_ANCHOR, sailLevels, sailPower, quiverOk, QUIVER_SLOTS, TOWN_ADDONS, TRANSMUTE_COST, PEDDLER_GOODS, PEDDLER_BUYS, MINE, PET_GEAR, petBagSlots, MOBA, inMoba, inMobaWide, mobaWallAt, mobaDirt, mobaRock, mobaTop, mobaRiver, mobaRiverX, mobaZone, mobaH, mobaScenery, MOBA_LV, mobaGate, mobaRanked, structHp, isDoorPiece, onMass, massQ, coastZ, ENCH, ENCH_RARITY, ENCH_COL, enchKind, enchFits, enchRoll, enchName, enchDrop, WEST, XMIN, genMass, genIsleLife, genMasses, genWest, genTreasure, terrain: () => TERR, WAY, wayCost, genWaystones, PACKS, invSizeOf, DIVE, diveStep, breathOf, hullPush, stairY, deckStairs, sandAt, CRITTERS, CRITTER_K, SEASONS, SEASON_DAYS, WEATHERS, seasonOf, boatHalf, boatDeckY, boatDeckFree, boatDeckSpot, wind, SAIL_NAMES, dockBoxes, crabIsle, faeIsle, WAVES, waveSwell, waveH, pirateFort, hexRef, hexRefAt, DUAL, offhandable, dualOff, GALLEON, SHIPS, hullHalfOf, hullHalf, deckFree, SEA_BARREL, SEA_REMAINS, FISH, FISHING, BOATS, boatStep, boatFits, DOCK, genSea, SEA, ZMAX, inWorld, clampWX, clampWZ, seabed, PREFABS, prefabPlan, prefabFrame, prefabLevel, LIGHTS, BREED, PENS, PEN_MEAT, quarterTurn, penBoxes, penYardPt, animalTitle, youngScale, GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, isCookingFire, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, WATER_METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, starAttrs, VENDOR_GOODS, PEDDLE, metalText, METAL_ARMOR, metalArmor, METAL_ARMS, metalArm, isKnife, UPKEEP_GOLD, UPKEEP_DECAY, upkeepPay, upkeepHours, UPKEEP_SEC, UPKEEP_STASH, STASH_ITEMS, stashCap, TOWERS, towerRot, towerLadder, towerBoxes, floorTopAt, fireplaceBase, PAL, palPath, palEnds, palAttach, edgeFloors, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   SHARED.nearestPlant = nearestPlant;
+  SHARED.QUICK_STEP = QUICK_STEP;
+  SHARED.quickStepSpeed = quickStepSpeed;
   Object.assign(SHARED, { poolGroup, poolTile, storePermission, storeAllowed, poolStock, materialIds, materialCount });
   SHARED.sortPool = sortPool;
   root.SHARED = SHARED;

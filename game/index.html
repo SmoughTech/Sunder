@@ -940,7 +940,7 @@ html.joining #joinStatus{display:flex;flex-direction:column;align-items:center;c
   <div id="netinfo"></div>
   <div id="reticle"><div class="ar up"></div><div class="ar down"></div><div class="ar left"></div><div class="ar right"></div><div class="ring"></div><div class="core"></div><svg id="rlw" viewBox="0 0 76 76"><circle class="bg" cx="38" cy="38" r="33"/><circle class="fg" cx="38" cy="38" r="33" stroke-dasharray="207.3" stroke-dashoffset="0"/></svg><svg id="drw" viewBox="0 0 76 76"><circle class="bg" cx="38" cy="38" r="33"/><circle class="fg" cx="38" cy="38" r="33" stroke-dasharray="207.3" stroke-dashoffset="207.3"/></svg><div id="rlt"></div></div>
   <div id="helpPanel" class="hidden"><div class="card"><div class="help">
-    <span class="k"><kbd>WASD</kbd></span><span>Move · <kbd>Shift</kbd> sprint (not backwards) · <kbd>Space</kbd> jump · <kbd>Ctrl</kbd> crouch, double-tap to roll (the start of a roll dodges hits)</span>
+    <span class="k"><kbd>WASD</kbd></span><span>Move · Double-tap a movement key to dash in that direction · <kbd>Shift</kbd> sprint forward · <kbd>Space</kbd> jump · <kbd>Ctrl</kbd> crouch, double-tap to roll and dodge hits</span>
     <span class="k">Climb</span><span>Press <kbd>Space</kbd> facing a crate, rock, stall or wall to climb onto it or over it</span>
     <span class="k"><kbd>R</kbd> hold</span><span>Draw or sheathe your weapons. Sheathed weapons ride on your back. Clicking while sheathed draws them</span>
     <span class="k"><kbd>1</kbd>-<kbd>8</kbd></span><span>Hotbar: drag items from the inventory onto it. Equips gear, eats food, applies bandages. Right-click a slot to clear it</span>
@@ -5671,7 +5671,11 @@ function applyRow(e, r, isMe) {
     return;
   }
   c.setHidden(!!(r[14] & 1024) || !!c.fow); c.sleeping = !!(r[14] & 64); if (!isMe) { c.swimming = !!(r[14] & 256); e.dk = r[23] ? { id: r[23], lx: r[24], lz: r[25] } : null; } { const me2 = r[22] ? Net.chars.get(r[22]) : null; c.mountC = me2 && me2.c.beast ? me2.c : me2 && me2.c.horse ? me2.c.horse : null; }
-  c.vel.set(r[4], 0, r[5]);
+  // A delayed snapshot from mid-dash must not kick the player forward
+  // again after local prediction has already finished the step.
+  const stepping = !!(r[14] & SH.QUICK_STEP.flag);
+  if (isMe && Net.quickStep && !stepping && Net.ackSeen >= Net.quickStep.seq) Net.quickStep = null;
+  if (!isMe || st !== 'active' || (!stepping && !Net.quickStep)) c.vel.set(r[4], 0, r[5]);
   if (!isMe || st !== 'active' || c.state !== 'active') { c.pos.set(r[1], 0, r[2]); }
   if (!isMe) { c.yaw = r[3]; c.faceYaw = r[3]; c.aim.set(r[1] + Math.sin(r[3]) * 6, 1.25 + (r[16] || 0), r[2] + Math.cos(r[3]) * 6); }
   const cs = CST_N[r[7]] || 'idle';
@@ -5812,6 +5816,7 @@ function circleObstaclesY(p, r, y) {
 const legGone = c => c.missing.has('legL') || c.missing.has('legR') || c.missing.has('shinL') || c.missing.has('shinR');
 function facingFor(c) { const I = Net.inp || {}; let fx = I.mx || 0, fz = I.mz || 0; const l = Math.hypot(fx, fz); if (l < 0.3) return [Math.sin(c.yaw), Math.cos(c.yaw)]; return [fx / l, fz / l]; }
 function tryJump() {
+  if (Net.quickStep) return;
   const c = me(); if (c && c.state === 'active' && Net.you && Net.swim && !Net.climb) { queueAction('jump', 1); return; }   // in the water Space still reaches the server: it climbs a ship's ladder if you are at one
   if (!c || c.state !== 'active' || !Net.you || Net.climb || Net.roll || Net.swim || legGone(c)) return;
   if (Net.deck) { if (Net.deck.lvl !== 0 || Net.sta < 6) return; const e = Net.chars.get(Net.deck.id); Net.shipAir = Net.deck.id; Net.shipAirP = e ? { x: e.c.pos.x, z: e.c.pos.z } : null; Net.shipAirT = performance.now(); Net.noDeckT = performance.now() + 450; Net.deck = null; Net.ground = Net.localY; }   // aboard: a real jump from where you stand; the ship carries you while you are in the air
@@ -5824,10 +5829,37 @@ function tryJump() {
   Net.localVy = SH.STA.jumpVel * (SH.CARRY[Net.you.carry?.type]?.bulky ? (Net.you.carry.n > 1 ? 0.45 : 0.6) : 1) * (1 + ((Level.p && Level.p.mods && Level.p.mods.jump) || 0)); Net.sta -= SH.STA.jump;
 }
 function tryRoll() {
+  if (Net.quickStep) return;
   const c = me(); if (!c || c.state !== 'active' || !Net.you || Net.climb || Net.roll || legGone(c) || c.frozen > 0) return;
   if (Net.localY > (Net.ground || 0) + 0.05 || Net.swim || SH.waterDepth(c.pos.x, c.pos.z) > 0.5 || Net.sta < SH.STA.roll || SH.CARRY[Net.you.carry?.type]?.bulky || c.combat.st === 'strike') return;
   const I = Net.inp || {}; let dx = I.mx || 0, dz = I.mz || 0; const l = Math.hypot(dx, dz); if (l < 0.2) { dx = Math.sin(c.yaw); dz = Math.cos(c.yaw); } else { dx /= l; dz /= l; }
   Net.roll = { t: 0, dx, dz }; Net.sta -= SH.STA.roll; queueAction('roll', [+dx.toFixed(3), +dz.toFixed(3)]); c.combat.st = 'idle'; Net.localAtk = 0; SFX.roll(c.pos);
+}
+function tryQuickStep(mx, mz) {
+  const c = me(), y = Net.you, Q = SH.QUICK_STEP, now = performance.now() / 1000;
+  if (!c?.alive || c.state !== 'active' || y?.st !== 'active' || c.sleeping || y.sleep || c.grab ||
+      Net.lockUntil > now || Net.mountId || Net.deck || Net.inLift || Net.climb || Net.roll || Net.swim || y.pull ||
+      !Net.onGround || Net.localVy > 0.01 || c.frozen > 0 || legGone(c) || SH.CARRY[y.carry?.type]?.bulky ||
+      c.combat.st === 'strike' || c.combat.st === 'stagger' || Net.queued.jump || Net.queued.kick ||
+      Net.quickStep || Net.dash?.until > now || Net.quickReady > now || Net.sta < Q.cost ||
+      (Net.localY <= SH.WL + 0.05 && SH.waterDepth(c.pos.x, c.pos.z) > 0.5)) return;
+  const [dx, dz] = cameraMove(mx, mz);
+  Net.auto = null;
+  Net.quickStep = { t: 0, dx, dz, seq: Net.seq + 1 };
+  Net.quickReady = now + Q.cooldown;
+  Net.sta -= Q.cost;
+  queueAction('quickStep', [dx, dz]);
+  SFX.play('cloth', c.pos, { v: 0.32, rate: 1.4, bus: 'step' });
+}
+function cancelQuickStep() {
+  if (Net.quickStep) me()?.vel.set(0, 0, 0);
+  Net.quickStep = null;
+  delete Net.queued.quickStep;
+  Input.moveTap = null;
+}
+function cameraMove(x, z) {
+  const yaw = G.camYaw || 0, cs = Math.cos(yaw), sn = Math.sin(yaw);
+  return [x * cs + z * sn, -x * sn + z * cs];
 }
 function slideSteep(c, ox, oz, y) {
   if (!SH.steepAt(ox, oz, c.pos.x, c.pos.z, y)) return;
@@ -5850,10 +5882,14 @@ function localSpeed(c, mx, mz) {
 }
 function predict(dt) {
   const c = me(); if (!c || !Net.you) return;
+  if (Net.quickStep && (c.state !== 'active' || Net.you.st !== 'active' || c.frozen > 0 || c.sleeping ||
+      Net.climb || Net.roll || Net.swim || Net.mountId || Net.deck || Net.inLift || !Net.onGround ||
+      Net.you.pull || legGone(c) || SH.CARRY[Net.you.carry?.type]?.bulky || c.combat.st === 'stagger' ||
+      Net.dash?.until > performance.now() / 1000 || Net.lockUntil > performance.now() / 1000)) cancelQuickStep();
   const K = Input.keys; let mx = 0, mz = 0;
   if (!G.uiFocus && !G.invOpen) { if (K.KeyW) mz -= 1; if (K.KeyS) mz += 1; if (K.KeyA) mx -= 1; if (K.KeyD) mx += 1; }
   const l = Math.hypot(mx, mz); if (l) { mx /= l; mz /= l; }
-  { const cy = G.camYaw || 0, cs = Math.cos(cy), sn = Math.sin(cy); const rx = mx * cs + mz * sn, rz = -mx * sn + mz * cs; mx = rx; mz = rz; }
+  if (l) [mx, mz] = cameraMove(mx, mz);
   /* auto-walk (N): keeps you going the way you were heading until you press N or a movement key again */
   if (Net.auto === 1) { const a = l ? [mx, mz] : [Math.sin(c.faceYaw), Math.cos(c.faceYaw)]; Net.auto = { x: a[0], z: a[1] }; }
   if (Net.auto && (c.state === 'dead' || !Net.you || Net.you.st === 'dead')) Net.auto = null;
@@ -5918,7 +5954,13 @@ function predict(dt) {
     Net.swim = swim; c.swimming = swim; Net.ground = g;
     c.groundY = g; c.airY = Math.max(0, Net.localY - g);
     if (c.state === 'active' && Net.you.st === 'active') {
-      if (Net.dash && performance.now() / 1000 < Net.dash.until) { c.vel.set(Net.dash.vx, 0, Net.dash.vz); c.rollU = -1; }
+      if (Net.quickStep) {
+        const step = Net.quickStep, speed = SH.quickStepSpeed(step.t, dt);
+        step.t += dt;
+        c.vel.set(step.dx * speed, 0, step.dz * speed);
+        c.rollU = -1; c.faceYaw = yaw;
+        c.yaw += clamp(angWrap(yaw - c.yaw), -11 * dt, 11 * dt);
+      } else if (Net.dash && performance.now() / 1000 < Net.dash.until) { c.vel.set(Net.dash.vx, 0, Net.dash.vz); c.rollU = -1; }
       else if (Net.roll) {
         Net.roll.t += dt; const u = Math.min(1, Net.roll.t / SH.ROLL.dur), sp = SH.rollSpeed(u);
         c.vel.set(Net.roll.dx * sp, 0, Net.roll.dz * sp); c.rollU = u; c.yaw = c.faceYaw = Math.atan2(Net.roll.dx, Net.roll.dz);
@@ -5930,10 +5972,22 @@ function predict(dt) {
         if (el > acc) { c.vel.x += ex / el * acc; c.vel.z += ez / el * acc; } else { c.vel.x = c.desired.x; c.vel.z = c.desired.z; }
         const tr = (c.combat.st === 'strike' ? 4 : 11) * dt; c.yaw += clamp(angWrap(c.faceYaw - c.yaw), -tr, tr);
       }
-      const ox = c.pos.x, oz = c.pos.z; c.pos.x += c.vel.x * dt; c.pos.z += c.vel.z * dt; slideSteep(c, ox, oz, Net.localY); circleObstaclesY(c.pos, 0.3, Net.localY);
+      // Sweep fast steps against thin walls, as the server does.
+      const steps = Net.quickStep ? Math.max(1, Math.ceil(Math.hypot(c.vel.x, c.vel.z) * dt / 0.1)) : 1;
+      for (let i = 0; i < steps; i++) {
+        const ox = c.pos.x, oz = c.pos.z;
+        c.pos.x += c.vel.x * dt / steps; c.pos.z += c.vel.z * dt / steps;
+        slideSteep(c, ox, oz, Net.localY); circleObstaclesY(c.pos, 0.3, Net.localY);
+      }
     } else { Net.roll = null; c.rollU = -1; }
   }
   if (Net.localAtk > 0) Net.localAtk -= dt;
+  if (Net.quickStep?.t >= SH.QUICK_STEP.dur) {
+    // Holding the second press leads straight into a walk or sprint.
+    Net.quickStep = null;
+    const speed = localSpeed(c, mx, mz);
+    c.vel.set(mx * speed, 0, mz * speed);
+  }
   Net.sendT += dt;
   if (Net.sendT >= 1 / 30) {
     Net.sendT = 0; const m = Object.assign({ t: 'in', seq: ++Net.seq }, Net.inp, Net.queued); Net.queued = {};
@@ -5963,6 +6017,9 @@ function reconcile(row, ack) {
   const i = Net.hist.findIndex(h => h.seq === ack); if (i < 0) return;
   const h = Net.hist[i]; const ex = row[1] - h.x, ez = row[2] - h.z; const err = Math.hypot(ex, ez);
   Net.hist.splice(0, i + 1);
+  // The server tick and the rendered frame may sample different parts
+  // of the burst. Resume correction at the first settled snapshot.
+  if (row[14] & SH.QUICK_STEP.flag) return;
   if (err > 2.5) { c.pos.set(row[1], 0, row[2]); Net.hist = []; return; }
   const k = err > 0.6 ? 0.5 : 0.25; c.pos.x += ex * k; c.pos.z += ez * k; for (const q of Net.hist) { q.x += ex * k; q.z += ez * k; }
   if (Net.ride && h.ry !== undefined) { const hr = Net.rowsById && Net.rowsById.get(Net.mountId); if (hr) { const ey = angWrap(hr[3] - h.ry); Net.ride.yaw = angWrap(Net.ride.yaw + ey * k); for (const q of Net.hist) if (q.ry !== undefined) q.ry += ey * k; const hs = Math.hypot(hr[4], hr[5]) * Math.sign(Math.cos(Math.atan2(hr[4], hr[5]) - hr[3]) || 1); Net.ride.spd += (hs - h.rs) * k * 0.5; } }
@@ -5990,7 +6047,7 @@ function onEvent(e) {
     case 'die': { const t = Net.chars.get(e.t); if (!t) { const L0 = Net.looks.get(e.t); if (L0) L0.st = 'dead'; break; } const c = t.c; if (c.beast) { if (e.dx || e.dz) c.applyImpulse(new V3(e.dx || 0, 0, e.dz || 0), 6); c.die(); beastCry(c); Blood.burst(c.joints.pelvis, new V3(e.dx, 0.5, e.dz), 40, 2); break; } if (c.state === 'getup') { c.state = 'active'; c.gu = null; } c.die(null, new V3(e.dx * e.f, 1.5, e.dz * e.f), 'torso'); break; }
     case 'heal': { const t = Net.chars.get(e.id); if (!t) break; const c = t.c; if (e.from || e.band) { if (!e.band) SFX.heal(c.joints.pelvis); for (let i = 0; i < (e.band ? 10 : 22); i++) FXS.spawn(c.joints.pelvis, rand(-0.6, 0.6), rand(0.6, 2.4), rand(-0.6, 0.6), e.band ? 0xf0e8d0 : 0x80ffb0, rand(0.35, 0.7), -1); const a = e.from && Net.chars.get(e.from); if (a && a !== t) { const A = a.c.joints.haR, B = c.joints.sternum; for (let i = 0; i < 16; i++) { const q = new V3().lerpVectors(A, B, i / 16); FXS.spawn(q, rand(-0.3, 0.3), rand(0.2, 1), rand(-0.3, 0.3), 0x80ffb0, rand(0.25, 0.45), -1); } } break; } c.missing.clear(); c.stumps = []; c.downed = false; c.rebuild(); if (c.state === 'ragdoll') c.getUp(); for (let i = 0; i < 24; i++) FXS.spawn(c.joints.pelvis, rand(-1, 1), rand(0.5, 3), rand(-1, 1), 0x80ffc0, rand(0.4, 0.9)); break; }
     case 'tshot': Lane.shot(e); break;
-    case 'tp': { if (e.id === Net.myId) { Net.hist = []; Net.climb = null; Net.roll = null; } break; }
+    case 'tp': { if (e.id === Net.myId) { cancelQuickStep(); Net.hist = []; Net.climb = null; Net.roll = null; } break; }
     case 'splash': { splashAt(e.x, e.z, !!e.big); break; }
     case 'waterPlots': WateringCan.pour(e); break;
     case 'cannon': { const p = new V3(e.x, e.y, e.z); for (let i = 0; i < 26; i++) FXS.spawn(p, rand(-1.5, 1.5), rand(0.5, 3), rand(-1.5, 1.5), i < 6 ? 0xffc060 : 0x9a9690, rand(0.5, 1.1), 7); SFX.thud(p, true); SFX.noise({ dur: 0.9, f: 260, f2: 60, q: 0.7, v: 0.6, type: 'lowpass', pos: p, a: 0.005 }); break; }
@@ -6088,6 +6145,7 @@ function connect(url, acct) {
   ws.onerror = () => { };
 }
 function resetWorld() {
+  cancelQuickStep(); Net.quickReady = 0;
   for (const id of [...Net.chars.keys()]) removeChar(id); Net.looks.clear();
   Items.clear(); Shots.clear(); for (const g of G.gibs) g.dispose(); G.gibs = []; Debris.clear(); Blood.clear(); Decals.clear(); Net.hist = []; Net.offset = null; Net.mountId = 0; Net.ride = null;
 }
@@ -9064,6 +9122,23 @@ function updateHUD(dt, h) {
 addEventListener('mousemove', e => { if (e.altKey && Net.connected && !G.uiFocus) { G.camYaw = (G.camYaw || 0) - (e.movementX || 0) * 0.006; Input.flick.set(0, 0); } });
 addEventListener('keydown', e => { if (e.key === 'Alt') e.preventDefault(); });
 const DIR_KEY = { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD' };
+// Listen after key remapping. Use the second key's own direction, even
+// when another movement key is still down or both taps occur in one frame.
+const stepKeys = { KeyW: [0, -1], KeyA: [-1, 0], KeyS: [0, 1], KeyD: [1, 0] };
+addEventListener('keyup', e => {
+  if (Input.moveTap?.code === e.code) Input.moveTap.released = true;
+});
+addEventListener('blur', () => { Input.moveTap = null; });
+function movementTap(e) {
+  const last = Input.moveTap;
+  Input.moveTap = null;
+  if (!Net.connected || G.uiFocus || G.invOpen || Menu.open || BuildMode.on || e.isComposing ||
+      e.target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName)) return;
+  if (last?.code === e.code && last.keys === Input.keys && last.released &&
+      e.timeStamp >= last.at && e.timeStamp - last.at <= SH.QUICK_STEP.tap * 1000) {
+    tryQuickStep(...stepKeys[e.code]);
+  } else Input.moveTap = { code: e.code, at: e.timeStamp, keys: Input.keys, released: false };
+}
 function updateDir(dt) {
   if (Input.keys.AltLeft || Input.keys.AltRight) { Input.flick.set(0, 0); return; }
   if (Settings.d.dir === 'keys') {
@@ -9078,6 +9153,10 @@ function updateDir(dt) {
   const P = Input.pressed; if (P.ArrowLeft) Input.dir = 'left'; if (P.ArrowRight) Input.dir = 'right'; if (P.ArrowUp) Input.dir = 'up'; if (P.ArrowDown) Input.dir = 'down';
 }
 addEventListener('keydown', e => {
+  if (!e.repeat) {
+    if (Object.hasOwn(stepKeys, e.code)) movementTap(e);
+    else if (e.code !== 'ShiftLeft' && e.code !== 'ShiftRight') Input.moveTap = null;
+  }
   if (!Net.connected) return;
   if (e.code === 'Backquote') { e.preventDefault(); if (Menu.open) Menu.toggle(false); UI.toggleConsole(); return; }
   if (e.code === 'Escape' && Menu.open) { Menu.toggle(false); return; }
@@ -9090,7 +9169,7 @@ addEventListener('keydown', e => {
     case 'KeyI': case 'Tab': UI.toggleInv(); break;
     case 'KeyL': BuildMode.toggle(); break;
     case 'Escape': if (Alch.open) Alch.close(); else if (Pets.open) Pets.close(); else if (Lane.open) Lane.toggle(false); else if (BuildMode.on) BuildMode.toggle(false); else if (Level.open) Level.toggle(false); else if (UI.storeId) UI.closeStore(); else if (Social.mapOpen) Social.toggleMap(false); else if (Social.menuFor) Social.closeMenu(); else if (UI.lootOpen) UI.closeLoot(); else if (Build.type) Build.cancel(); else if (UI.fireId) UI.closeFire(); else if (G.invOpen) UI.toggleInv(false); else if (UI.craftOpen) UI.toggleCraft(false); else if (!$('helpPanel').classList.contains('hidden')) $('helpPanel').classList.add('hidden'); else Menu.toggle(true); break;
-    case 'KeyC': if (!G.invOpen) queueAction('kick', 1); break;
+    case 'KeyC': if (!G.invOpen && !Net.quickStep) queueAction('kick', 1); break;
     case 'KeyH': $('helpPanel').classList.toggle('hidden'); break;
     case 'KeyB': if (Lane.side) send({ t: 'lane', op: 'recall' }); else send({ t: 'inv', op: 'ammo' }); break;
     case 'KeyP': if (Net.you && Net.you.arrows) send({ t: 'inv', op: 'pull' }); else feed('There is nothing stuck in you.', 'info'); break;
@@ -33100,10 +33179,14 @@ window.PlayWorkings={status:workings.status};
 }
   function predictMine(dt,site) {
   const c = me(); if (!c || !Net.you) return;
+  if (Net.quickStep && (c.state !== 'active' || Net.you.st !== 'active' || c.frozen > 0 || c.sleeping ||
+      Net.climb || Net.roll || Net.swim || Net.mountId || Net.deck || Net.inLift || !Net.onGround ||
+      Net.you.pull || legGone(c) || SH.CARRY[Net.you.carry?.type]?.bulky || c.combat.st === 'stagger' ||
+      Net.dash?.until > performance.now() / 1000 || Net.lockUntil > performance.now() / 1000)) cancelQuickStep();
   const K = Input.keys; let mx = 0, mz = 0;
   if (!G.uiFocus && !G.invOpen) { if (K.KeyW) mz -= 1; if (K.KeyS) mz += 1; if (K.KeyA) mx -= 1; if (K.KeyD) mx += 1; }
   const l = Math.hypot(mx, mz); if (l) { mx /= l; mz /= l; }
-  { const cy = G.camYaw || 0, cs = Math.cos(cy), sn = Math.sin(cy); const rx = mx * cs + mz * sn, rz = -mx * sn + mz * cs; mx = rx; mz = rz; }
+  if (l) [mx, mz] = cameraMove(mx, mz);
   /* auto-walk (N): keeps you going the way you were heading until you press N or a movement key again */
   if (Net.auto === 1) { const a = l ? [mx, mz] : [Math.sin(c.faceYaw), Math.cos(c.faceYaw)]; Net.auto = { x: a[0], z: a[1] }; }
   if (Net.auto && (c.state === 'dead' || !Net.you || Net.you.st === 'dead')) Net.auto = null;
@@ -33117,7 +33200,13 @@ window.PlayWorkings={status:workings.status};
 
     c.climbU=-1; Net.swim=c.swimming=false; Net.dive=Net.dv=0;
         if (c.state === 'active' && Net.you.st === 'active') {
-      if (Net.dash && performance.now() / 1000 < Net.dash.until) { c.vel.set(Net.dash.vx, 0, Net.dash.vz); c.rollU = -1; }
+      if (Net.quickStep) {
+        const step = Net.quickStep, speed = SH.quickStepSpeed(step.t, dt);
+        step.t += dt;
+        c.vel.set(step.dx * speed, 0, step.dz * speed);
+        c.rollU = -1; c.faceYaw = yaw;
+        c.yaw += clamp(angWrap(yaw - c.yaw), -11 * dt, 11 * dt);
+      } else if (Net.dash && performance.now() / 1000 < Net.dash.until) { c.vel.set(Net.dash.vx, 0, Net.dash.vz); c.rollU = -1; }
       else if (Net.roll) {
         Net.roll.t += dt; const u = Math.min(1, Net.roll.t / SH.ROLL.dur), sp = SH.rollSpeed(u);
         c.vel.set(Net.roll.dx * sp, 0, Net.roll.dz * sp); c.rollU = u; c.yaw = c.faceYaw = Math.atan2(Net.roll.dx, Net.roll.dz);
@@ -33129,6 +33218,7 @@ window.PlayWorkings={status:workings.status};
         if (el > acc) { c.vel.x += ex / el * acc; c.vel.z += ez / el * acc; } else { c.vel.x = c.desired.x; c.vel.z = c.desired.z; }
         const tr = (c.combat.st === 'strike' ? 4 : 11) * dt; c.yaw += clamp(angWrap(c.faceYaw - c.yaw), -tr, tr);
       }
+      // Sweep fast steps against thin walls, as the server does.
 
     }else{ Net.roll=null; c.rollU=-1; c.vel.set(0,0,0); }
     const p=sweepMine(site,c.pos.x,Net.localY,c.pos.z,c.vel.x,Net.localVy,c.vel.z,
@@ -33139,6 +33229,12 @@ window.PlayWorkings={status:workings.status};
     if(p.impact<-2.5){c.pOffV.y-=1.3;SFX.step(c.pos)}
     if(p.impact<-10.5)G.shake=Math.max(G.shake,.5);
       if (Net.localAtk > 0) Net.localAtk -= dt;
+  if (Net.quickStep?.t >= SH.QUICK_STEP.dur) {
+    // Holding the second press leads straight into a walk or sprint.
+    Net.quickStep = null;
+    const speed = localSpeed(c, mx, mz);
+    c.vel.set(mx * speed, 0, mz * speed);
+  }
   Net.sendT += dt;
   if (Net.sendT >= 1 / 30) {
     Net.sendT = 0; const m = Object.assign({ t: 'in', seq: ++Net.seq }, Net.inp, Net.queued); Net.queued = {};
@@ -33151,6 +33247,7 @@ window.PlayWorkings={status:workings.status};
   predict=function(dt){
     // A lift rider goes where the car goes, at the pit-head and below.
     const car=me()&&workings.ride();
+    Net.inLift=!!car;
     if(car)return predictMine(dt,car);
     const c=me(),site=c&&inMine(c.pos.x);
     if(!site||Net.mountId||Net.deck||Net.climb)return ordinary(dt);
@@ -33179,7 +33276,7 @@ window.PlayWorkings={status:workings.status};
     const dy=h&&Number.isFinite(h.mineY)?row[16]-h.mineY:0;
     const snap=changed||Net.snapNext||Math.hypot(row[1]-c.pos.x,row[2]-c.pos.z)>3.2;
     if(snap){
-      Net.hist=[];Net.snapNext=false;Net.roll=Net.climb=Net.dash=null;
+      cancelQuickStep();Net.hist=[];Net.snapNext=false;Net.roll=Net.climb=Net.dash=null;
       c.pos.set(row[1],0,row[2]);c.vel.set(row[4]||0,0,row[5]||0);
       c.rollU=c.climbU=-1;Net.localY=row[16];Net.localVy=0;
       Net.ground=c.groundY=c.gyS=row[19]??row[16];

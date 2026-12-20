@@ -304,7 +304,7 @@ const playHD=(()=>{
    roots.push(m);target.add(m.root);
    if(custom&&source.carry&&m.c.weaponObj)m.c.weaponObj.visible=false
  }
- function avatar(c,dt,self,spare){
+ function avatar(c,dt,self,spare,onDeck){
    const reason=matches(c);if(reason){if(self)stats.reason=reason;return}
    const v=PlayLoadout.read(c);if(!v||bad(v.key)){if(self)stats.reason='unmatched appearance';return}
    const skin=forms.includes(c.race)?c.race:null;
@@ -345,7 +345,7 @@ const playHD=(()=>{
      if(!e.custom)smear(e,c);
      expose(e,c,c.scene,e.custom);stats.players++;
      if(c.charred)tint(m,'char');else if(c.frozen>0)tint(m,'ice');else if(c.hiddenFx)tint(m,'ghost');
-     if(self)globalThis.PlayLighting?.contactPose?.(c,m);
+     if(!e.far&&!onDeck&&c.scene===scene&&!c.preview)globalThis.PlayLighting?.contactPose?.(c,m);
      if(self){stats.current=m.id;stats.reason=''}
    }catch(err){failed.set(v.key,now);release(c);report(err);if(self)stats.reason='fit failed'}
  }
@@ -397,13 +397,13 @@ const playHD=(()=>{
        }
        if(globalThis.PlayMonsters?.owns?.(c,e.look))continue;
        const d=c.pos.distanceToSquared(p.pos);
-       nearby.push({d:e.look?.kind==='player'?d*.25:d,c})
+       nearby.push({d:e.look?.kind==='player'?d*.25:d,c,onDeck:e.dkS||e.dk})
       }
       nearby.sort((a,b)=>a.d-b.d);nearby.length=Math.min(nearby.length,70);
       // Whoever has waited longest for a fresh pose, for how near they are, goes first. At least two are posed every frame.
       for(const n of nearby){const pe=pool.get(n.c);n.due=pe?.fitted?(frameN-(pe.posed??-99))/(pe.near?2:pe.far?6:3):99}
       nearby.sort((a,b)=>b.due-a.due);
-      for(const {c} of nearby)avatar(c,dt,false,spent<SPARE||stats.posed<2);
+      for(const {c,onDeck} of nearby)avatar(c,dt,false,spent<SPARE||stats.posed<2,onDeck);
       stats.othersMs=(stats.othersMs||0)*.95+(performance.now()-t1)*.05;stats.others=nearby.length;stats.posedAvg=(stats.posedAvg||0)*.95+stats.posed*.05
      }
      for(const [k,e] of pool)if(!active.has(k)){smearOff(e);if(now-e.age>4200||k!=='doll'&&k.gone)release(k)}

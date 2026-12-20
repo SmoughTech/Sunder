@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 115;
+  const PROTOCOL = 116;
   const INV_SIZE = 24;
   /* packs: worn in the pack slot, each adds places to your inventory */
   const PACKS = { satchel: 8, backpack: 16, explorer_pack: 24 };
@@ -804,13 +804,14 @@
     campfire: { name: 'Campfire', needs: { branch: 6, stone: 4 }, r: 0.45, h: 0.35, desc: 'Burns branches and logs. Cooks food and lights the night.' },
     fireplace: { name: 'Fireplace', needs: { stone: 12, branch: 4 }, r: 0.62, h: 2.18, furn: true, desc: 'Build on a house floor. The chimney rises through the roof. Press F to cook, hang a cauldron or feed the fire with branches or logs.' },
     sawhorse: { name: 'Sawhorse', needs: { log: 1, branch: 4, fiber: 2 }, r: 0.55, h: 0.9, desc: 'Lay a carried log on it (F), then stand at it and saw (F) to cut it into four planks. Settlers who craft will saw for you.' },
-    sawmill: { name: 'Sawmill', needs: { log: 4, plank: 6, iron_bar: 2 }, r: 0.8, h: 1.3, desc: 'Connect power and press F to saw logs from pallets into four matching planks each. Use the crafting menu here to cut sticks by hand.' },
-    windmill: { name: 'Windmill', needs: { log: 6, plank: 18, fiber: 16, iron_bar: 3 }, r: 1.6, h: 7.5, desc: 'Wind turns the sails. Place within 4.5 m of your sawmill or connect a drive to carry power farther.' },
-    waterwheel: { name: 'Waterwheel', needs: { log: 4, plank: 14, iron_bar: 3 }, r: 1, h: 3.2, desc: 'Place on a riverbank with the paddles in the current. Supplies steady power to machinery within 4.5 m.' },
+    sawmill: { name: 'Sawmill', needs: { log: 4, plank: 6, iron_bar: 2 }, r: .8, h: 1.3, craftTab: 'supplies', desc: 'Press F at this table to cut a plank into four sticks. Uses planks from your pack or connected storage.' },
+    lumber_mill: { name: 'Lumber Mill', needs: { log: 6, plank: 12, iron_bar: 4 }, r: 2.25, h: 2.4, desc: 'Connect power within 5.5 m. Press F to turn logs from a log pallet into four planks each. Output goes to a plank pallet or stockpile on this tile.' },
+    windmill: { name: 'Windmill', needs: { log: 6, plank: 18, fiber: 16, iron_bar: 3 }, r: 1.6, h: 7.5, desc: 'Wind turns the sails. Place within 5.5 m of a Lumber Mill or connect a drive to carry power farther.' },
+    waterwheel: { name: 'Waterwheel', needs: { log: 4, plank: 14, iron_bar: 3 }, r: 1, h: 3.2, desc: 'Place on a riverbank with the paddles in the current. Supplies steady power to a Lumber Mill within 5.5 m.' },
     horse_mill: { name: 'Draft Mill', needs: { log: 4, plank: 8, fiber: 6, iron_bar: 2 }, r: 2.6, h: 2.4, desc: 'Hitch an adult bull, cow or horse to turn the capstan. Oxen pull harder and work longer. Supply wheat and water.' },
     hand_crank: { name: 'Hand Crank', needs: { plank: 2, branch: 3, fiber: 2 }, r: .5, h: 1.2, desc: 'Press F to power nearby machinery by hand. Turning the crank costs stamina.' },
     drive_shaft: { name: 'Drive Shaft', needs: { plank: 3, iron_bar: 1 }, r: .5, h: 1, desc: 'Carry power between machines up to 7.5 m away on either side.' },
-    gearbox: { name: 'Gearbox', needs: { plank: 3, iron_bar: 2 }, r: .6, h: 1.15, desc: 'Join several machines within 5.5 m to share power between sawmills.' },
+    gearbox: { name: 'Gearbox', needs: { plank: 3, iron_bar: 2 }, r: .6, h: 1.15, desc: 'Join several machines within 5.5 m to share power between lumber mills.' },
     belt_drive: { name: 'Belt Drive', needs: { plank: 4, fiber: 8, iron_bar: 2 }, r: .6, h: 1.3, desc: 'Run a belt and pulleys between machines up to 10 m away.' },
     crafting_table: { name: 'Crafting Table', needs: { log: 2, branch: 4, fiber: 2 }, r: 0.55, h: 0.85, desc: 'Unlocks clothing and other table recipes.' },
     bed: { name: 'Bed', needs: { plank: 4, fiber: 8, log: 1 }, r: 0.7, h: 0.5, desc: 'F to sleep: heals you and sets where you wake up after dying. Settlers move in for a bed in a bedroom of their own: a small house of their own: at least 2×2 floor squares, four walls with a door, a roof over every square, one bed and a piece of furniture.' },
@@ -870,7 +871,7 @@
     smoke_rack: { name: 'Smoke Rack', needs: { branch: 6, fiber: 4 }, r: 0.45, h: 1.4, desc: 'Smokes meat and mushrooms slowly. Needs a lit campfire or fireplace within 2.6 m.' },
     stick_barrel: { name: 'Barrel of Sticks', needs: { plank: 4, fiber: 2 }, r: 0.4, h: 1.0, store: { only: ['branch'], cap: 80, quick: 'branch' }, desc: 'Holds up to 80 branches. Press E to deposit branches.' },
     log_pallet: { name: 'Log Pallet', needs: { plank: 4, branch: 4 }, r: 0.95, h: 0.4, store: { only: ['log'], cap: 12, quick: 'log' }, desc: 'Stack up to 12 logs. Press E to deposit carried logs.' },
-    plank_pallet: { name: 'Plank Pallet', needs: { plank: 4, branch: 4 }, r: 1.05, h: .75, store: { only: CATS.plank, cap: 96, quick: 'plank' }, desc: 'Holds 96 planks of any wood. Sawmills on this tile deliver here. Press E to deposit planks.' },
+    plank_pallet: { name: 'Plank Pallet', needs: { plank: 4, branch: 4 }, r: 1.05, h: .75, store: { only: CATS.plank, cap: 96, quick: 'plank' }, desc: 'Holds 96 planks of any wood. Lumber Mills on this tile deliver here. Press E to deposit planks.' },
     rock_box: { name: 'Box of Rocks', needs: { plank: 5 }, r: 0.5, h: 0.6, store: { only: ['stone', 'clay', 'flint', 'coal', 'obsidian'].concat(Object.values(ORES).filter(o => o.bar).map(o => o.item)), cap: 100, quick: 'stone' }, desc: 'Holds stone, clay, ore, coal, flint and obsidian. Press E to deposit stone.' },
     rowboat: { name: 'Rowboat', needs: { plank: 16, log: 2, fiber: 6 }, r: 0.8, h: 0.8, boat: true, desc: 'A small wooden boat with oars. Build it on water by the shore: once finished, F gets in. WASD rows, Shift pulls harder (costs stamina), F gets out. Narrow enough for the rivers.' },
     galleon: { name: 'Galleon', needs: { log: 40, plank: 220, iron_bar: 24, fiber: 140 }, r: 6.5, h: 9, boat: true, desc: 'A tough three-masted ship with four cannon mounts and stores for cannonballs and gunpowder between the masts. Four bunks and three chests below deck. Slow to turn but fast in open water. Build in deep water off the coast or beside a dock.' },
@@ -1025,7 +1026,7 @@
   // Maximum span from the centre of each machine. Couplings on either
   // end can reach the other machine, so only one long drive is needed.
   const POWER = Object.assign(Object.create(null), {
-    sawmill: { reach: 4.5, outdoor: false },
+    lumber_mill: { reach: 5.5, outdoor: false },
     hand_crank: { reach: 4.5, outdoor: false },
     horse_mill: { reach: 4.5, outdoor: true },
     windmill: { reach: 4.5, outdoor: true },
@@ -1034,6 +1035,28 @@
     drive_shaft: { reach: 7.5, outdoor: false },
     belt_drive: { reach: 10, outdoor: false }
   });
+  // The Lumber Mill's build radius reserves enough room to turn it, but
+  // players can walk right up to the long sides of the roller bed.
+  const LUMBER_BED = { x0: -2.1, x1: 2.1, z0: -.82, z1: .88, h: BUILDS.lumber_mill.h };
+  function millContact(m, p, radius = 0) {
+    const c = Math.cos(m.rot || 0), s = Math.sin(m.rot || 0);
+    const dx = p.x - m.x, dz = p.z - m.z, u = dx * c - dz * s, v = dx * s + dz * c;
+    const { x0, x1, z0, z1 } = LUMBER_BED;
+    const x = u - Math.min(x1, Math.max(u, x0)), z = v - Math.min(z1, Math.max(v, z0)), d = Math.hypot(x, z);
+    if (d >= radius) return d;
+    let du = 0, dv = 0;
+    if (d > 1e-8) {
+      du = x * (radius - d) / d; dv = z * (radius - d) / d;
+    } else {
+      const edge = Math.min(u - x0, x1 - u, v - z0, z1 - v);
+      if (edge === u - x0) du = x0 - u - radius;
+      else if (edge === x1 - u) du = x1 - u + radius;
+      else dv = edge === v - z0 ? z0 - v - radius : z1 - v + radius;
+    }
+    p.x += du * c + dv * s; p.z += dv * c - du * s;
+    return d;
+  }
+  const machineDistance = (s, p) => s.type === 'lumber_mill' ? millContact(s, p) : Math.max(0, Math.hypot(s.x - p.x, s.z - p.z) - s.r);
   function powerReach(a, b) {
     const A = POWER[a.type], B = POWER[b.type];
     return A && B ? Math.max(A.reach, B.reach) : 0;
@@ -2850,7 +2873,7 @@
   SHARED.QUICK_STEP = QUICK_STEP;
   SHARED.quickStepSpeed = quickStepSpeed;
   Object.assign(SHARED, { poolGroup, poolTile, storePermission, storeAllowed, poolStock, materialIds, materialCount });
-  Object.assign(SHARED, { POWER, powerReach, powerCanLink, powerNetworks, waterwheelSite });
+  Object.assign(SHARED, { POWER, LUMBER_BED, millContact, machineDistance, powerReach, powerCanLink, powerNetworks, waterwheelSite });
   SHARED.sortPool = sortPool;
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;

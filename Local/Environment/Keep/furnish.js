@@ -523,10 +523,87 @@ const KeepFurnish=(()=>{
     }
   }
   // Free-standing line shaft bearings, capstan, pulleys and angle gear.
+  // A gang of three blades on a common arbor rips four boards. The feed
+  // axis is local +X. Leave the top open so the kerf reads from overhead.
+  const bed=.91,arbor=1.645,pitch=.137,stockLength=1.62;
+  function lumberMill(m,rotor,parts){
+    const {box,beam,roll}=m;
+    for(const side of both){
+      const z=side*.612;
+      // Mortised longitudinal rails, iron shoes and pegged A-frames.
+      box(0,.68,z,4.18,.245,.172,oak);
+      box(0,.824,z,4.215,.05,.19,walnut);
+      box(0,.26,z,3.716,.133,.133,walnut);
+      for(const x of [-1.79,0,1.79]){
+        box(x,.04,z,.371,.175,.352,stone);
+        box(x,.415,z,.193,.789,.196,bark);
+        box(x,.164,z,.217,.11,.224,iron);
+        box(x,.699,z,.233,.093,.218,steel);
+        roll([x,.699,z],[x,.699,z+side*.147],.036,brass,6);
+      }
+      for(const end of both){
+        beam([end*1.79,.235,z],[end*1.23,.663,z],.108,elm,.119);
+        beam([end*.665,.766,z],[0,1.42,z],.127,elm,.149);
+        box(end*2.021,.695,z,.1,.282,.193,iron);
+        box(end*2.021,.837,z,.101,.038,.205,brass);
+      }
+      box(0,1.098,z,.227,.96,.214,walnut);
+      box(0,1.485,z,.388,.081,.31,elm);
+      box(0,arbor,z,.311,.265,.236,iron);
+      box(0,arbor+.14,z,.338,.045,.257,brass);
+      for(const end of both)m.drum(arbor+.155,.041,.038,steel,6,end*.119,z);
+      roll([0,arbor,z-.155],[0,arbor,z+.155],.117,steel,12);
+      roll([0,.42,z-.153],[0,.42,z+.153],.101,iron,12);
+      // Infeed and delivery rollers flank the blade slot.
+      for(let i=0;i<6;i++){
+        const x=(.483+i*.286)*side;
+        roll([x,.82,-.543],[x,.82,.543],.09,i%2?steel:iron,10);
+        for(const a of both)roll([x,.82,a*.493],[x,.82,a*.54],.094,brass);
+      }
+      for(const x of [.89,1.8])box(side*x,.38,0,.119,.123,1.29,oak);
+      // Axle and flanges on the outside of each bearing.
+      rotor.roll([0,0,side*.74],[0,0,side*.919],.09,walnut,10);
+      rotor.roll([0,0,side*.914],[0,0,side*.986],.069,brass,8);
+    }
+    roll([0,.42,-.765],[0,.42,.871],.067,steel,10);
+    m.drum(.315,.205,.146,iron,10);
+    rotor.roll([0,0,-.79],[0,0,.79],.075,iron,12);
+    // Silver teeth, dark gullets and riveted hubs have distinct silhouettes
+    // even when looking down along the faces of the saws.
+    for(let i=-1;i<=1;i++){
+      const z=i*pitch,n=22;
+      rotor.roll([0,0,z-.016],[0,0,z+.016],.672,steel,n);
+      rotor.roll([0,0,z-.022],[0,0,z+.022],.529,0x4d5361,n);
+      rotor.roll([0,0,z-.041],[0,0,z+.041],.162,iron,12);
+      rotor.roll([0,0,z-.055],[0,0,z+.055],.105,brass,10);
+      for(let j=0;j<n;j++){
+        const a=(j+i*.33)*tau/n;
+        const at=(r,t,h)=>[r*cos(a+t),r*sin(a+t),z+h];
+        for(const side of both){
+          const h=side*.018;
+          rotor.tri(at(.659,0,h),at(.749,.085,h),at(.659,.25,h),edge);
+          if(!(j%4))rotor.beam(at(.242,.14,h*1.32),at(.447,.09,h*1.32),.022,steel,.006);
+        }
+        rotor.face(at(.659,0,-.018),at(.749,.085,-.018),at(.749,.085,.018),at(.659,0,.018),edge);
+        rotor.face(at(.659,.25,-.018),at(.749,.085,-.018),at(.749,.085,.018),at(.659,.25,.018),iron);
+      }
+    }
+    // A leather belt steps the line shaft up to the saw arbor.
+    const hub=kit({value:0});
+    wheel(hub,.385,16,.096);
+    parts.hub=hub.mesh('Flywheel');parts.hub.position.set(0,.42,.864);
+    rotor.roll([0,0,.798],[0,0,.924],.133,oak,14);
+    for(const side of both){
+      rotor.roll([0,0,.863+.057*side],[0,0,.863+.079*side],.155,iron,14);
+      beam([side*.338,.489,.864],[side*.131,arbor+.024,.864],.113,0x35241e,.025);
+    }
+  }
   function millwork(m,type,parts,y){
     const rotor=kit({value:0}),p=kit({value:0});
     let x=0,h=.42,z=0;
-    if(type==='windmill'){
+    if(type==='lumber_mill'){
+      lumberMill(m,rotor,parts);h=arbor;
+    }else if(type==='windmill'){
       windTower(m,rotor);h=4.74;
     }else if(type==='waterwheel'){
       // The shaft runs out from the bank along the building's forward axis.
@@ -629,9 +706,117 @@ const KeepFurnish=(()=>{
     rod.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),axis.normalize());
     return rod;
   }
+  // Clip only the vertices beyond the teeth. Translating full-length
+  // stock rather than stretching two meshes keeps knots and bark moving
+  // with the grain. The same buffers are reused for every cut of a species.
+  function millStock(root,wood,lane){
+    const m=kit({value:0}),timber=SH.WOODS[wood]||SH.WOODS.oak,log=lane==null;
+    if(log){
+      m.log(0,0,stockLength,.302,timber);
+      for(let i=0;i<9;i++){
+        const a=(i+.5)*tau/9;
+        for(let j=-1;j<=1;j++){
+          const x=j*.531+.056*sin(11*i+j);
+          m.box(x,.285*cos(a),.285*sin(a),.165+.114*cos(i+4*j),.012,.012,timber.bark,.047,.57);
+        }
+      }
+    }else{
+      m.box(0,0,0,stockLength,.278,.116,timber.wood,0,.95+.041*lane);
+      for(const end of both)m.box(end*(stockLength*.5-.003),0,0,.009,.276,.114,timber.end);
+      for(let i=0;i<3;i++)m.box(.16*cos(i+lane),.1395,(i-1)*.027,.971+.181*sin(i*6+lane),.002,.006,timber.end,.016);
+    }
+    const mesh=m.mesh(log?'Saw carriage':'Sawn plank '+(lane+1)),g=mesh.geometry;
+    root.add(mesh);
+    const a=g.attributes.position,x=a.array.slice();
+    a.setUsage(T.DynamicDrawUsage);
+    g.computeBoundingBox();
+    const lo=g.boundingBox.min.x,hi=g.boundingBox.max.x;
+    let previous;
+    function position(center,y,z){
+      mesh.position.set(center,y,z);
+      const stop=max(lo,min(hi,-center));
+      mesh.visible=log?stop>lo+.01:stop<hi-.01;
+      if(!mesh.visible||stop===previous)return;
+      previous=stop;
+      for(let i=0;i<x.length;i+=3)a.array[i]=log?min(x[i],stop):max(x[i],stop);
+      if(log)g.boundingBox.max.x=stop;else g.boundingBox.min.x=stop;
+      a.needsUpdate=true;
+    }
+    return {mesh,wood,position}
+  }
+  function carriage(s,root,parts,remove){
+    let pending,input,boards=[],previous,elapsed=0,phase=0,drive=0,turn=0,exit=.4;
+    const chips=new T.InstancedMesh(new T.BoxGeometry(.038,.016,.024),
+      new T.MeshLambertMaterial({color:0xe2b475}),21);
+    const transform=new T.Object3D();
+    chips.name='Sawdust';chips.visible=false;root.add(chips);
+    function spray(active){
+      const camera=G.camTarget;
+      chips.visible=active&&camera&&(camera.x-s.x)**2+(camera.z-s.z)**2<26*26;
+      if(!chips.visible)return;
+      // Short ballistic arcs from the entering edge, bounded to one draw.
+      for(let i=0;i<chips.count;i++){
+        const t=((G.time*2.75+i*.618)%1)*.36;
+        transform.position.set(-.62-t*(.52+.43*cos(i*3)),1.43+t*(1.04+.35*sin(i)-5*t),
+          (i%3-1)*pitch+t*sin(i*7)*1.38);
+        transform.rotation.set(17*t,i,22*t+i);
+        transform.updateMatrix();chips.setMatrixAt(i,transform.matrix);
+      }
+      chips.instanceMatrix.needsUpdate=true
+    }
+    function update(p,h){
+      const rate=p?.enabled?p.rate||0:0;
+      drive+=(rate-drive)*(1-Math.exp(-8*h));
+      turn=(turn+h*drive*5)%tau;
+      parts.hub.rotation.z=-turn;
+      parts.rotor.rotation.z=-turn*3;
+      if(p!==previous){
+        // The server commits the last log and may clear wood or move to a
+        // new species immediately. Let those four boards finish independently.
+        if(previous&&p?.cuts>previous.cuts&&p.prog<.16){
+          pending=p.lastWood||previous.wood;exit=0;
+        }
+        elapsed=0;previous=p;
+      }
+      elapsed=min(.65,elapsed+h);
+      const target=min(1,(p?.prog||0)+elapsed*rate/8);
+      // Reconcile half-second snapshots without reversing the carriage on jitter.
+      if(!h||!rate||Math.abs(target-phase)>.24)phase=target;
+      else phase=max(phase,min(1,target+(phase+rate*h/8-target)*Math.exp(-11*h)));
+      const center=(phase-.5)*2.56;
+      const wood=p?.enabled&&(rate||p.prog)&&p.wood;
+      if(wood&&input?.wood!==wood){
+        if(input)remove(input.mesh);
+        input=millStock(root,wood);
+      }
+      if(input){
+        if(wood)input.position(center,bed+.298,0);
+        else input.mesh.visible=false;
+      }
+      const head=center+stockLength/2;
+      spray(!!wood&&rate>0&&head>-.59&&head<stockLength-.35);
+      const finishing=exit<.4&&pending&&head<0;
+      const output=finishing?pending:wood;
+      if(output&&boards[0]?.wood!==output){
+        for(const b of boards)remove(b.mesh);
+        boards=Array.from({length:4},(_,i)=>millStock(root,output,i));
+      }
+      const t=finishing?exit/.4:0;
+      const spread=finishing?1:max(0,min(1,(phase-.68)/.3));
+      for(let i=0;i<boards.length;i++){
+        const b=boards[i],k=i-1.5;
+        if(!output){b.mesh.visible=false;continue}
+        // Stay on the delivery rollers until the batch goes to storage.
+        b.position(finishing?1.28+.41*t*t:center,bed+.145,k*(pitch+spread*.096));
+      }
+      exit+=h;
+    }
+    return {update,dispose(){chips.dispose()}}
+  }
   function millMotion(s,root,parts){
     const links=new Map(),type=s.type,rotor=parts.rotor;
-    let animal,travel=0,lastWood,feed,prog=0,source,dirty=true;
+    let animal,travel=0,source,dirty=true;
+    const saw=type==='lumber_mill'?carriage(s,root,parts,remove):null;
     function remove(obj){
       root.remove(obj);obj.geometry.dispose();obj.material.dispose()
     }
@@ -673,20 +858,6 @@ const KeepFurnish=(()=>{
       animal.pos.set(x,0,z);animal.gy=s.y+.035;animal.yaw=animal.rYaw=r;
       animal.netUpdate(h)
     }
-    function logFeed(p,h){
-      if(p?.wood&&p.enabled&&lastWood!==p.wood){
-        if(feed)remove(feed);
-        const log=kit({value:0});
-        log.log(1.064,.043,1.48,.159,SH.WOODS[p.wood]);
-        feed=log.mesh('Saw carriage');root.add(feed);lastWood=p.wood;
-      }
-      if(!feed)return;
-      feed.visible=!!p?.wood&&p.enabled;
-      const target=p?.prog||0;
-      if(prog>target+.2||Math.abs(target-prog)>.4)prog=target;
-      prog=min(1,max(target,prog)+h*(p?.rate||0)/8);
-      feed.position.x=.094+(prog-.5)*1.525
-    }
     function update(h){
       const p=s.power;
       if(dirty||source!==p?.links)sync(p);
@@ -700,7 +871,7 @@ const KeepFurnish=(()=>{
         const rate=min(speed,to.power?.rate||0);
         if(rate)rod.rotateZ(4*h*rate);
       }
-      if(parts.blade){logFeed(p,h);return}
+      if(saw)return saw.update(p,h);
       if(type==='horse_mill'){
         travel=(travel+step*(p?.sp==='cattle' ? .47 : .62))%tau;
         draft(p,h);
@@ -718,7 +889,7 @@ const KeepFurnish=(()=>{
       rotor.rotation.z=travel;
       if(parts.pinion)parts.pinion.rotation.z=travel*(type==='gearbox'?-1.75:1.6)
     }
-    return {update,dispose(){animal?.dispose()}};
+    return {update,dispose(){animal?.dispose();saw?.dispose()}};
   }
   // Ghost meshes share geometry between placements. They use the same
   // millwright's plans as the detailed, separately animated assemblies.
@@ -979,7 +1150,7 @@ const KeepFurnish=(()=>{
     const hot=!!SH.FIRES[type],offset=(Number(s.id)||0)*.373;
     const chimney=type==='fireplace'&&s.built?flue(s,root,light):null;
     const mill=s.built&&SH.POWER[type]?millMotion(s,root,parts):null;
-    let drive=0,travel=0,check=-1,busy=false;
+    let drive=0,check=-1,busy=false;
     function update(dt){
       if(!s.built)return;
       const t=G.time;
@@ -990,8 +1161,8 @@ const KeepFurnish=(()=>{
       }
       else if(type==='nightstand')light.value=.64+.083*sin(t*7.5+offset);
       mill?.update(min(.1,max(0,dt||0)));
-      if(!parts.blade&&!parts.tool)return;
-      if(parts.tool&&(t>=check||check>t+.3)){
+      if(!parts.tool)return;
+      if(t>=check||check>t+.3){
         busy=false;check=t+.16;
         for(const e of Net.chars.values()){
           const c=e.c;
@@ -999,18 +1170,9 @@ const KeepFurnish=(()=>{
         }
       }
       const h=min(.1,max(0,dt||0));
-      if(parts.tool){
-        drive+=((busy?1:0)-drive)*(1-Math.exp(-9*h));
-        parts.tool.position.z=sin(12*t)*.164*drive;
-        parts.tool.rotation.x=.143+cos(12*t)*.026*drive
-      }
-      if(parts.blade){
-        // Let the flywheel coast down as the log feed stops.
-        drive+=((s.power?.rate||0)-drive)*(1-Math.exp(-9*h));
-        travel=(travel+h*drive*4)%tau;
-        parts.blade.rotation.z=travel*5;
-        parts.hub.rotation.z=travel
-      }
+      drive+=((busy?1:0)-drive)*(1-Math.exp(-9*h));
+      parts.tool.position.z=sin(12*t)*.164*drive;
+      parts.tool.rotation.x=.143+cos(12*t)*.026*drive
     }
     update(0);
     return {root,keep,update,dispose(){

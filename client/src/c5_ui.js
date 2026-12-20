@@ -786,11 +786,6 @@ const UI = {
   powerId: null,
   initPower() {
     $('powerClose').onclick = () => this.closePower();
-    $('powerCraft').onclick = () => {
-      this.closePower();
-      this.craftTab = 'supplies';
-      this.toggleCraft(true);
-    };
     // Number keys edit the order without triggering the hotbar.
     $('powerPanel').addEventListener('keydown', e => {
       if (e.code === 'Escape') return;
@@ -848,9 +843,9 @@ const UI = {
     const s = Structs.map.get(this.powerId), c = me();
     if (!s?.built || !c?.alive || c.state !== 'active' || c.sleeping || Net.mountId || Net.deck ||
         Net.swim || Math.abs((Net.localY || 0) - (s.y || 0)) >= 2.2 ||
-        Math.hypot(s.x - c.pos.x, s.z - c.pos.z) > s.r + 1.9) return this.closePower();
+        SH.machineDistance(s, c.pos) > 1.9) return this.closePower();
     const B = SH.BUILDS[s.type], p = s.power || {}, mine = s.owner === Net.name;
-    const saw = s.type === 'sawmill', draft = s.type === 'horse_mill', crank = s.type === 'hand_crank';
+    const saw = s.type === 'lumber_mill', draft = s.type === 'horse_mill', crank = s.type === 'hand_crank';
     const show = (el, on) => el.classList.toggle('hidden', !on);
     const op = k => $('powerPanel').querySelector('[data-power-op="' + k + '"]');
     const text = (id, value) => { if ($(id).textContent !== String(value)) $(id).textContent = value; };
@@ -871,6 +866,7 @@ const UI = {
       bar.style.width = progress + '%';
       text('powerLogs', p.logs || 0);
       text('powerPlanks', p.planks || 0);
+      show($('powerInherited'), p.inherited);
       // A progress snapshot must never overwrite an order in the middle of an edit.
       if (!this.powerEditing) {
         if (this.powerWait && !!p.enabled === $('powerEnabled').checked &&
@@ -917,13 +913,13 @@ const UI = {
       text('powerOperator', turning ? Math.round(Net.sta) + ' stamina' : p.operator || '');
     }
     const links = (p.links || []).map(id => SH.BUILDS[Structs.map.get(id)?.type]?.name).filter(Boolean);
-    text('powerSupply', (p.mills || 0) + (p.mills === 1 ? ' sawmill' : ' sawmills') + ' · ' + Math.round((p.supply || 0) * 100) + '% power');
+    text('powerSupply', (p.mills || 0) + (p.mills === 1 ? ' lumber mill' : ' lumber mills') + ' · ' + Math.round((p.supply || 0) * 100) + '% power');
     text('powerLinks', links.length ? 'Linked to ' + links.join(', ') : 'No direct connections');
     const reach = SH.POWER[s.type].reach;
     text('powerHint', !mine ? 'Only ' + (s.owner || 'the owner') + ' can operate this machine.' :
       !links.length ? 'Place another machine within ' + reach + ' m on level ground. Shafts and belts extend your reach.' :
-      saw ? 'Working saws share power. A single mill can run at double speed.' :
-      draft || crank ? 'This drive only works when a saw needs more power.' : B.desc);
+      saw ? 'Active lumber mills share power. Each mill can run at up to double speed.' :
+      draft || crank ? 'This drive only turns when a lumber mill needs more power.' : B.desc);
   },
   fireId: null, fireT: 0,
   openFire(id) { this.fireId = id; $('firePanel').classList.remove('hidden'); this.renderFire(); },
@@ -973,6 +969,7 @@ const UI = {
   craftPlace(r) {
     const id = r.id, it = SH.ITEMS[id] || {}, W = SH.WEAPONS[id];
     if (/^portal_key_/.test(id)) return ['keys', 'Portal keys'];
+    if (r.station === 'mill') return ['supplies', 'Sawmill'];
     if (id === 'iron_cannon') return ['smithing', 'Weapons'];
     if (id.endsWith('_cannonball')) return ['ammo', 'Cannonballs'];
     if (it.kind === 'ammo' || /^(arrow|bolt)_/.test(id) || id === 'iron_ball' || id === 'silver_shot') return ['ammo', /^arrow/.test(id) ? 'Arrows' : /^bolt/.test(id) ? 'Bolts' : 'Shot and powder'];
@@ -997,10 +994,15 @@ const UI = {
     smithing: ['Weapon heads', 'Armor parts', 'Bars, parts and pots', 'Farm equipment', 'Weapons'],
     ammo: ['Arrows', 'Bolts', 'Shot and powder', 'Cannonballs'],
     clothing: ['Packs', 'Clothes and armour', 'Capes and cloaks'],
-    supplies: ['Field equipment', 'Materials', 'Food', 'Medicine'],
+    supplies: ['Sawmill', 'Field equipment', 'Materials', 'Food', 'Medicine'],
     keys: ['Portal keys']
   },
   craftNote(tab, stations, list, ready) {
+    if (tab === 'supplies' && stations.mill && !list.some(r => r.station === 'mill')) {
+      const note = stations.mill.have('plank') ? 'Make room in your pack for four sticks.' :
+        Net.deck ? 'Bring a plank to the sawmill to cut four sticks.' : 'Bring a plank to the sawmill or put one in linked storage on this tile.';
+      return '<div class="craftNote">' + note + '</div>';
+    }
     if (ready || !['weapons', 'armor', 'smithing'].includes(tab)) return '';
     const station = tab === 'smithing' ? 'anvil' : tab, bench = SH.STATIONS[station].name;
     const here = stations[station];
@@ -1196,7 +1198,7 @@ const UI = {
     $('craftWhere').textContent = this.craftTab === 'build' ? 'Place a site, bring materials, press F' : [byHand, nearby].filter(Boolean).join(' · ') || 'Crafting by hand';
     const keepScroll = this._lastTab === this.craftTab ? $('recipes').scrollTop : 0; this._lastTab = this.craftTab;
     let html;
-    if (this.craftTab === 'build') html = `<div class="rec"><div class="info"><div class="nm">Remove tool</div><div class="need">Take down your own pieces: half the materials back, everything from unfinished sites</div></div><button data-rm="1">Remove</button></div>` + [['camp', 'Camp'], ['craft', 'Kilns, furnace and workbenches'], ['power', 'Power and sawmills'], ['house', 'Ready-made houses (one site, the whole house)'], ['log', 'Log building (snaps to a grid)'], ['brick', 'Brick building (snaps to a grid)'], ['furn', 'Furniture (a bedroom needs one per bed)'], ['settle', 'Settlement (bedrooms attract settlers)'], ['light', 'Torches, braziers and lamps'], ['farm', 'Farming (needs a hoe)'], ['pens', 'Animal pens'], ['boats', 'Boats and docks']].map(([k, t]) => `<div class="rgroup">${t}</div>` + groups[k].map(r => row(r, r.needs, true)).join('')).join('');
+    if (this.craftTab === 'build') html = `<div class="rec"><div class="info"><div class="nm">Remove tool</div><div class="need">Take down your own pieces: half the materials back, everything from unfinished sites</div></div><button data-rm="1">Remove</button></div>` + [['camp', 'Camp'], ['craft', 'Kilns, furnace and workbenches'], ['power', 'Power and lumber mills'], ['house', 'Ready-made houses (one site, the whole house)'], ['log', 'Log building (snaps to a grid)'], ['brick', 'Brick building (snaps to a grid)'], ['furn', 'Furniture (a bedroom needs one per bed)'], ['settle', 'Settlement (bedrooms attract settlers)'], ['light', 'Torches, braziers and lamps'], ['farm', 'Farming (needs a hoe)'], ['pens', 'Animal pens'], ['boats', 'Boats and docks']].map(([k, t]) => `<div class="rgroup">${t}</div>` + groups[k].map(r => row(r, r.needs, true)).join('')).join('');
     else {
       let list = tabs[this.craftTab], pick = '';
       if (this.craftTab === 'smithing') {
@@ -1363,7 +1365,7 @@ function nearbyPanel(c) {
     const power = SH.POWER[s.type] && s.ship == null && !s.town && !s.noPool && !Net.deck &&
       !Net.swim && Math.abs((Net.localY || 0) - (s.y || 0)) < 2.2;
     if (tower ? Lane.side || (Net.localY || 0) >= (s.y || 0) + 2 : !fire && !B?.store && !B?.craftTab && !power) continue;
-    const edge = Math.max(0, Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - s.r);
+    const edge = SH.machineDistance(s, c.pos);
     if (edge >= (tower || fire ? 2.2 : B.craftTab ? 1.4 : 1.6)) continue;
     count++;
     const y = s.y || 0, height = Math.min(B.h || 1, 1.6);
@@ -1401,7 +1403,7 @@ function nearbyPanel(c) {
       text += c.working ? ' &middot; Move to stop' : ' &middot; <kbd>I</kbd> Crafting';
     } else {
       kind = 'bench';
-      text = '<kbd>F</kbd> Use ' + B.name;
+      text = '<kbd>F</kbd> Use ' + B.name + (s.type === 'sawmill' ? ' &middot; Cut planks into sticks' : '');
     }
   } else if (SH.FIRES[s.type]) {
     kind = 'fire';
@@ -2077,7 +2079,7 @@ const BuildMode = {
     if (this.rm) { $('bbName').textContent = 'Remove'; $('bbCost').textContent = 'Click one of your own pieces to take it down: half the materials back, everything from an unfinished site'; }
     else if (cur && SH.BUILDS[cur]) { const b = SH.BUILDS[cur]; $('bbName').textContent = b.name; $('bbCost').innerHTML = (b.tool === 'hoe' ? 'needs a hoe' : Object.entries(b.needs || {}).map(([k, n]) => `<span class="${UI.have(k) >= n ? 'ok' : 'no'}">${n} ${escH(nm(k, n))}</span>`).join(' · ')) + (b.desc ? ` — ${escH(b.desc)}` : ''); }
     else { $('bbName').textContent = ''; $('bbCost').textContent = ''; }
-    $('bbCost').classList.toggle('powerCost', !!SH.POWER[cur] || cur === 'plank_pallet');
+    $('bbCost').classList.toggle('powerCost', !!SH.POWER[cur] || cur === 'sawmill' || cur === 'plank_pallet');
     $('bbCost').title = $('bbCost').textContent;
     $('bbHint').innerHTML = this.searching ? 'Type a name, then click a piece (or press Enter for the first) to go back to placing · Esc leaves build mode' : `Wheel: next piece · Click: place · ${Keys.name(Keys.code('draw'))} or Shift+wheel: turn · Alt+wheel: zoom · ${Keys.name(Keys.code('build'))} or Esc: leave build mode`;
   },

@@ -544,7 +544,7 @@ function lightModel(g, type, m, ghost, on) {
 function structModel(type, ghost, frac, d) {
   if (SH.BUILDS[type] && ((SH.BUILDS[type].piece && type !== 'guard_post' && type !== 'claim_tower' && type !== 'lookout' && !SH.PENS[type] && !SH.BUILDS[type].prefab && type !== 'house_roof' && type !== 'dock') || type === 'bed')) return pieceModel(type, ghost, frac, d);
   const g = new THREE.Group(); const m = c => ghost ? GHOST_MAT : mat(c);
-  if (ghost && (SH.POWER[type] || type === 'plank_pallet') && Structs.millPreview) return Structs.millPreview(type);
+  if (ghost && (SH.POWER[type] || type === 'sawmill' || type === 'plank_pallet') && Structs.millPreview) return Structs.millPreview(type);
   // Merge the timberwork before applying transparency so a planned pen also draws as one mesh.
   if (SH.PENS[type]) { penModel(g, type, mat, d); mergeGroup(g); return ghost ? asGhost(g) : g; }
   if (SH.LIGHTS[type] && type !== 'firefly_lamp') { lightModel(g, type, m, ghost, !(d && d.off)); return g; }
@@ -802,6 +802,7 @@ const Structs = {
       s = { id: d.id, type: d.type, mkey, x: d.x, y: d.y || 0, z: d.z, r: B.r, obj, built: !!d.built, piece, frac, slot: d.slot, rot: d.rot || 0, cols: [], doorAng: d.open ? -1.6 : 0 };
       if (SH.TOWERS[d.type] && d.built) TowerFade.add(s, obj); else if (d.type === 'guard_post' && d.built) foldObj(obj, null);
       if (s.built && !piece && !d.haul) s.col = Col.add({ x: d.x, z: d.z, r: B.r, h: (d.y || 0) + B.h, top: (d.y || 0) + B.h, standR: d.type === 'crafting_table' || d.type === 'bed' ? B.r * 0.8 : undefined });
+      if (s.col && d.type === 'lumber_mill') { s.col.mill = true; s.col.rot = s.rot; }
       const shp = B.shape; if (s.built && piece && obj.userData.mats && /wall|window|doorway|roof/.test(shp || '')) { const bxL = SH.pieceBoxes(shp === 'roof' ? 'log_floor' : d.type, d.x, d.z, d.rot, d.y, d.fd, d), bx = { x0: Math.min(...bxL.map(b => b.x0)), x1: Math.max(...bxL.map(b => b.x1)), z0: Math.min(...bxL.map(b => b.z0)), z1: Math.max(...bxL.map(b => b.z1)) }; const fb = 0 ? { x0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x0)), x1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x1)), z0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z0)), z1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z1)) } : bx; Town.faders.push({ mats: obj.userData.mats, box: fb, h: /roof/.test(shp) ? (B.deck ? 3.0 : 4.6) : 2.6, fade: 1, roof: /roof/.test(shp), sid: d.id }); }
       if (s.built && shp === 'roof') RoofShape.touch(s);
       if (s.built && shp === 'hroof') { s.house = { hw: d.hw, hd: d.hd, style: d.style, rmat: d.rmat }; RoofShape.revision++; }
@@ -979,7 +980,7 @@ const Build = {
       else if (nb === null && this.type === 'waterwheel') this.why = 'Set the base on a riverbank and turn the paddles into the current.';
       else if (!ok && !this.why) this.why = 'Something is in the way.';
       this.powerPreview(B, link, best);
-    }
+    } else if (ok && this.type === 'sawmill') this.hint = `<b>${B.name}</b> &middot; Cut 1 plank into 4 sticks`;
   },
   powerPreview(B, link, distance) {
     if (this.type === 'waterwheel') {
@@ -1004,7 +1005,8 @@ const Build = {
       bar.rotation.set(-Math.atan2(dy, distance), Math.atan2(dx, dz) - this.placeRot, 0, 'YXZ');
       bar.scale.z = Math.hypot(distance, dy);
     }
-    this.hint = `<b>${B.name}</b> &middot; ${note}<br>Wheel or <kbd>R</kbd> to rotate`;
+    const product = this.type === 'lumber_mill' && this.valid ? '1 log &rarr; 4 planks &middot; ' : '';
+    this.hint = `<b>${B.name}</b> &middot; ${note}<br>${product}Wheel or <kbd>R</kbd> to rotate`;
   },
   updatePal(c, B) {
     if (Input.wheel) { this.rot += Input.wheel * 0.09; Input.wheel = 0; }
@@ -1076,14 +1078,14 @@ const Build = {
     else if (!SH.BOATS[sp].deck) why = 'There is no room to build in a boat this small.';
     else if (o && o !== Net.name && !Towers.side(o)) why = `This is ${o}'s ship: only its builder's crew can build aboard.`;
     else if (this.type === 'fireplace') why = 'Place a fireplace on a house floor.';
-    else if (SH.POWER[this.type] && this.type !== 'sawmill') why = 'Power machinery needs a site on land.';
+    else if (SH.POWER[this.type]) why = 'Power machinery needs a site on land.';
     else if (B.piece || B.boat || B.prefab || B.shape || B.tool || this.type === 'town_banner' || this.type === 'claim_tower' || SH.PENS[this.type]) why = 'That needs solid ground. Aboard you can build furniture, storage, lights, work stations and a guildstone.';
     else if (!SH.boatDeckFree(sp, D.lvl, lx, lz, B.r + 0.15, Structs.shipExtras(D.id))) why = 'Something is in the way, or it is too close to the rail.';
     else if (keep.some(k => Math.hypot(lx - k[0], lz - k[1]) < B.r + 0.75)) why = 'Keep the wheel, the hatch and the ladders clear.';
     else ok = true;
     this.pos.set(_gp.x, top, _gp.z); this.placeRot = this.rot; this.slot = null; this.free = false; this.ext = null; this.ghost.position.set(_gp.x, top + (typeof Sea !== 'undefined' ? Sea.lift(h, lx, lz) : 0), _gp.z); this.ghost.rotation.y = this.rot;
     this.valid = ok; this.why = why; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a); this.hint = `<b>${B.name}</b> · building aboard · wheel or <kbd>R</kbd> turns it` + (ok ? '' : ` · <span style="color:#ff8a70">${why}</span>`);
-    if (ok && this.type === 'sawmill') this.hint += '<br>Manual use only aboard ships';
+    if (ok && this.type === 'sawmill') this.hint += '<br>Cut 1 plank into 4 sticks';
   },
   flipSide() { const B = SH.BUILDS[this.type]; if (!B || !B.pal || B.pal.ring) return false; this.flip = -(this.flip || 1); this.ghostKey = null; return true; },
   place() {

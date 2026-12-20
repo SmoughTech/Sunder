@@ -10,9 +10,32 @@ module.exports = function powerSystem({ S, W, ev, structOut, invCount, invTake, 
   const crankCost = 4, cut = S.RECIPES.find(r => r.id === 'plank');
   const logIds = S.materialIds('log'), plankIds = S.materialIds('plank');
 
+  // The old sawmill stays a table, even in a cramped workshop. Move its
+  // saved order once when the owner builds a Lumber Mill on that tile.
+  // No stock is committed until a cut finishes. Let the owner start it.
+  function newMill(s) {
+    let source, best = Infinity;
+    const tile = S.poolTile(s);
+    for (const t of W.structs.values()) {
+      if (t.type !== 'sawmill' || !t.built || !t.drive || t.ship || t.town ||
+          t.owner !== s.owner || S.poolTile(t) !== tile) continue;
+      const { enabled, reserve, target, work } = t.drive;
+      if (!enabled && !reserve && !target && !work) continue;
+      const distance = (s.x - t.x) ** 2 + (s.z - t.z) ** 2;
+      if (distance < best) { source = t; best = distance; }
+    }
+    const d = { enabled: false, reserve: 0, target: 0, work: 0, cuts: 0 };
+    if (source) {
+      const { reserve, target, work } = source.drive;
+      Object.assign(d, { reserve, target, work, inherited: true });
+      delete source.drive;
+    }
+    return d;
+  }
+
   function settings(s) {
     if (s.drive) return s.drive;
-    if (s.type === 'sawmill') return s.drive = { enabled: false, reserve: 0, target: 0, work: 0 };
+    if (s.type === 'lumber_mill') return s.drive = newMill(s);
     if (s.type === 'horse_mill') return s.drive = { feed: 0, water: 0, fed: 0, drank: 0 };
     return {};
   }
@@ -21,9 +44,11 @@ module.exports = function powerSystem({ S, W, ev, structOut, invCount, invTake, 
     if (!isMachine(s)) return;
     const d = settings(s), v = views.get(s);
     const p = v ? { ...v } : { links: [], rate: 0, status: 'Waiting for connection', supply: 0, mills: 0 };
-    if (s.type === 'sawmill') {
+    if (s.type === 'lumber_mill') {
       p.enabled = d.enabled; p.reserve = d.reserve; p.target = d.target;
-      p.prog = round(d.work / cut.work); p.logs ??= 0; p.planks ??= 0;
+      p.prog = Math.min(.999, Math.round(d.work / cut.work * 1000) / 1000);
+      p.cuts = d.cuts || 0; p.lastWood = d.lastWood; p.inherited = d.inherited;
+      p.logs ??= 0; p.planks ??= 0;
     } else if (s.type === 'horse_mill') {
       p.horse = d.horse?.name || null; p.sex = d.horse?.sex;
       p.sp = d.horse ? d.horse.sp || 'horse' : null;
@@ -38,10 +63,10 @@ module.exports = function powerSystem({ S, W, ev, structOut, invCount, invTake, 
     // Keep active cuts responsive without sending every small change of
     // wind speed to every client for every shaft and gearbox.
     const old = sent.get(s);
-    if (!force && old && old.until > W.clock && old.links === power.links && old.status === power.status) return;
+    if (!force && old && old.until > W.clock && old.links === power.links && old.status === power.status && old.power.cuts === power.cuts) return;
     const key = JSON.stringify(power);
     if (old?.key === key) return;
-    const interval = s.type === 'sawmill' && power.rate ? .5 : 2;
+    const interval = s.type === 'lumber_mill' && power.rate ? .5 : 2;
     sent.set(s, { key, until: W.clock + interval, links: power.links, status: power.status, power });
     if (force) revision++;
   }
@@ -108,7 +133,7 @@ module.exports = function powerSystem({ S, W, ev, structOut, invCount, invTake, 
 
   function canOperate(c, s) {
     return c?.alive && c.state === 'active' && s.owner === c.name && !c.mount && !c.sleep && !c.swim &&
-      !c.deck && !c.climb && !c.heldBy && !(c.frozenT > 0) && Math.hypot(c.x - s.x, c.z - s.z) <= s.r + 2.2 &&
+      !c.deck && !c.climb && !c.heldBy && !(c.frozenT > 0) && S.machineDistance(s, c) <= 2.2 &&
       Math.abs(c.y - (s.y || 0)) < 2.2;
   }
   function canTurn(c, s) {
@@ -121,10 +146,10 @@ module.exports = function powerSystem({ S, W, ev, structOut, invCount, invTake, 
     const s = W.structs.get(m.id);
     if (!s || !isMachine(s) || !canOperate(c, s)) return;
     const d = settings(s);
-    if (s.type === 'sawmill' && m.op === 'set') {
+    if (s.type === 'lumber_mill' && m.op === 'set') {
       const valid = n => Number.isInteger(n) && n >= 0 && n <= 9999;
       if (typeof m.enabled !== 'boolean' || !valid(m.reserve) || !valid(m.target)) return;
-      d.enabled = m.enabled; d.target = m.target; d.reserve = m.reserve;
+      d.enabled = m.enabled; d.target = m.target; d.reserve = m.reserve; delete d.inherited;
     } else if (s.type === 'horse_mill') {
       if (m.op === 'hitch') hitch(c, s, d, m.aid, m.sp);
       else if (m.op === 'release') release(s, true);
@@ -173,7 +198,12 @@ module.exports = function powerSystem({ S, W, ev, structOut, invCount, invTake, 
     }
     return bins;
   }
-  function nextLog(b) {
+  function nextLog(b, preferred) {
+    // Keep the species on the carriage stable when more logs are deposited.
+    // Revalidate at the kerf because players and other mills share pallets.
+    if (preferred) for (const from of b.inputs) {
+      if (from.inv?.[preferred] > 0) return { from, id: preferred, wood: preferred === 'log' ? 'oak' : preferred.slice(4) };
+    }
     for (const from of b.inputs) for (const id of logIds) {
       if (from.inv?.[id] > 0) return { from, id, wood: id === 'log' ? 'oak' : id.slice(4) };
     }
@@ -181,7 +211,6 @@ module.exports = function powerSystem({ S, W, ev, structOut, invCount, invTake, 
   function blocked(s, b) {
     const d = settings(s);
     if (!d.enabled) return 'Paused';
-    if (s.orders?.length) return 'Manual order in progress';
     if (!b?.inputs.length) return 'Connect a log pallet on this tile';
     if (!b.outputs.length) return 'Connect a plank pallet or stockpile';
     if (d.target && b.planks >= d.target) return 'Plank target reached';
@@ -190,8 +219,8 @@ module.exports = function powerSystem({ S, W, ev, structOut, invCount, invTake, 
     if (b.room < cut.out) return 'Output full';
     return '';
   }
-  function finishCut(b, changed) {
-    const { from, id, wood } = nextLog(b);
+  function finishCut(b, changed, d) {
+    const { from, id, wood } = nextLog(b, d.input);
     const board = 'plank_' + wood;
     if (!--from.inv[id]) delete from.inv[id];
     b.logs--; changed.add(from);
@@ -205,6 +234,8 @@ module.exports = function powerSystem({ S, W, ev, structOut, invCount, invTake, 
       if (!left) break;
     }
     b.planks += cut.out; b.room -= cut.out;
+    d.lastWood = wood; d.cuts = (d.cuts || 0) + 1;
+    delete d.input;
   }
 
   // Renewables are always available. Draft animals and the hand crank only
@@ -275,7 +306,7 @@ module.exports = function powerSystem({ S, W, ev, structOut, invCount, invTake, 
       for (const s of nodes) {
         const v = { links: links.get(s.id) || [], rate: 0, status: '' };
         views.set(s, v);
-        if (s.type === 'sawmill') {
+        if (s.type === 'lumber_mill') {
           mills++;
           const b = bins.get(S.poolTile(s) + '/' + s.owner);
           const job = { s, v, b };
@@ -304,14 +335,14 @@ module.exports = function powerSystem({ S, W, ev, structOut, invCount, invTake, 
         const d = settings(s);
         d.work += dt * speed;
         if (d.work + 1e-8 >= cut.work) {
-          finishCut(b, changed);
+          finishCut(b, changed, d);
           d.work = Math.max(0, d.work - cut.work);
         }
       }
       for (const s of nodes) {
         const v = views.get(s);
         v.mills = mills; v.supply = round(supply);
-        if (!v.status && s.type !== 'sawmill') {
+        if (!v.status && s.type !== 'lumber_mill') {
           v.rate = speed;
           v.status = !v.links.length ? 'Not connected' : !supply ? 'No power' : speed ? 'Transmitting' : 'Idle';
         }
@@ -321,7 +352,11 @@ module.exports = function powerSystem({ S, W, ev, structOut, invCount, invTake, 
     // Report final shared totals even for saws in separate drive networks.
     for (const { s, b, v } of jobs) {
       v.logs = b?.logs || 0; v.planks = b?.planks || 0;
-      v.wood = v.logs ? nextLog(b).wood : undefined;
+      const d = settings(s), log = v.logs && nextLog(b, d.input);
+      if (log) {
+        v.wood = log.wood;
+        if (d.work > 0) d.input = log.id;
+      }
       v.status = blocked(s, b);
       if (v.status) v.rate = 0;
       else v.status = v.rate ? 'Sawing' : 'Connect a power source';

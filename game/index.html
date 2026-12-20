@@ -1050,6 +1050,7 @@ body.inventory-open #fbar{display:none!important}
     <div class="powerRow"><span id="powerRecipe"></span><b id="powerPercent"></b></div>
     <div class="powerTrack"><div id="powerProgress"></div></div>
     <div class="powerRow"><span>Logs in pallets <b id="powerLogs"></b></span><span>Planks stored <b id="powerPlanks"></b></span></div>
+    <small id="powerInherited" class="hidden">Your sawmill settings and progress carried over. Check “Saw logs automatically” and apply the order to resume.</small>
     <form id="powerOrder">
       <label><input id="powerEnabled" type="checkbox"> Saw logs automatically</label>
       <div class="powerRow">
@@ -1057,7 +1058,7 @@ body.inventory-open #fbar{display:none!important}
         <label>Plank target<input type="number" min="0" max="9999" required id="powerTarget"></label>
       </div>
       <small>Set the target to 0 to keep cutting until storage fills.</small>
-      <div class="powerRow"><button id="powerSave" class="mini" type="submit">Apply order</button><button id="powerCraft" class="mini" type="button" title="Cut planks into sticks under Supplies">Manual crafting</button></div>
+      <div class="powerRow"><button id="powerSave" class="mini" type="submit">Apply order</button></div>
     </form>
     <small id="powerStorage"></small>
   </div>
@@ -3715,6 +3716,7 @@ function pushOutObstacles(p, r, o) {
   Col.near(p.x, p.z, 2.5, b => {
     const bt = b.box ? (b.y0 || 0) + b.h : b.h; if (p.y - r > bt) return; if (b.box && p.y + r < (b.y0 || 0)) return;
     if (b.box) { const cx = clamp(p.x, b.x0, b.x1), cz = clamp(p.z, b.z0, b.z1); const dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz; if (d2 >= r * r) return; const pen = r - Math.sqrt(d2); if (bt - (p.y - r) < pen + 0.05 && o) { p.y = bt + r; return; } if (d2 > 1e-8) { const d = Math.sqrt(d2); p.x = cx + dx / d * r; p.z = cz + dz / d * r; } else { const l = p.x - b.x0, rr = b.x1 - p.x, f = p.z - b.z0, bk = b.z1 - p.z, m = Math.min(l, rr, f, bk); if (m === l) p.x = b.x0 - r; else if (m === rr) p.x = b.x1 + r; else if (m === f) p.z = b.z0 - r; else p.z = b.z1 + r; } return; }
+    if (b.mill) { SH.millContact(b, p, r); return; }
     const R = b.r + r; const dx = p.x - b.x, dz = p.z - b.z; const d2 = dx * dx + dz * dz; if (d2 >= R * R) return;
     const d = Math.sqrt(d2) || 1e-4; const pen = R - d;
     if (bt - (p.y - r) < pen && o) { p.y = bt + r; o.x = p.x - (p.x - o.x) * 0.86; o.z = p.z - (p.z - o.z) * 0.86; return; }
@@ -3727,11 +3729,12 @@ function circleObstacles(p, r) {
   Col.near(p.x, p.z, 2.5, b => {
     if (b.high) return;
     if (b.box) { const cx = clamp(p.x, b.x0, b.x1), cz = clamp(p.z, b.z0, b.z1); const dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz; if (d2 >= r * r) return; if (d2 > 1e-8) { const d = Math.sqrt(d2); p.x = cx + dx / d * r; p.z = cz + dz / d * r; } else { const l = p.x - b.x0, rr = b.x1 - p.x, f = p.z - b.z0, bk = b.z1 - p.z, m = Math.min(l, rr, f, bk); if (m === l) p.x = b.x0 - r; else if (m === rr) p.x = b.x1 + r; else if (m === f) p.z = b.z0 - r; else p.z = b.z1 + r; } return; }
+    if (b.mill) { SH.millContact(b, p, r); return; }
     if (b.h < 0.3) return; const R = b.r + r; const dx = p.x - b.x, dz = p.z - b.z; const d = Math.hypot(dx, dz); if (d < R && d > 1e-4) { p.x = b.x + dx / d * R; p.z = b.z + dz / d * R; } });
   if (p.x > SH.DUN.x) return;
   const lim = ARENA - r; p.x = clamp(p.x, SH.XMIN + r, lim); p.z = clamp(p.z, -lim, SH.ZMAX - r);
 }
-function insideObstacle(p) { let hit = false; Col.near(p.x, p.z, 2, b => { if (b.box) { if (p.y < (b.y0 || 0) + b.h && p.y > (b.y0 || 0) && p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1) hit = true; return; } if (p.y < b.h && Math.hypot(p.x - b.x, p.z - b.z) < b.r) hit = true; }); return hit || (p.x <= SH.DUN.x && (Math.abs(p.x) > ARENA || Math.abs(p.z) > ARENA)); }
+function insideObstacle(p) { let hit = false; Col.near(p.x, p.z, 2, b => { if (b.box) { if (p.y < (b.y0 || 0) + b.h && p.y > (b.y0 || 0) && p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1) hit = true; return; } if (p.y < b.h && (b.mill ? SH.millContact(b, p) === 0 : Math.hypot(p.x - b.x, p.z - b.z) < b.r)) hit = true; }); return hit || (p.x <= SH.DUN.x && (Math.abs(p.x) > ARENA || Math.abs(p.z) > ARENA)); }
 
 /* feed / flash */
 function feed(text, cls) {
@@ -6319,6 +6322,7 @@ function circleObstaclesY(p, r, y) {
   Col.near(p.x, p.z, 2.5, b => {
     if (b.box) { if ((b.y0 || 0) + b.h <= y + st || (b.y0 || 0) > y + 1.6) return; const cx = clamp(p.x, b.x0, b.x1), cz = clamp(p.z, b.z0, b.z1); const dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz; if (d2 >= r * r) return; if (d2 > 1e-8) { const d = Math.sqrt(d2); p.x = cx + dx / d * r; p.z = cz + dz / d * r; } else { const l = p.x - b.x0, rr = b.x1 - p.x, f = p.z - b.z0, bk = b.z1 - p.z, m = Math.min(l, rr, f, bk); if (m === l) p.x = b.x0 - r; else if (m === rr) p.x = b.x1 + r; else if (m === f) p.z = b.z0 - r; else p.z = b.z1 + r; } return; }
     if (b.h < 0.3 && !b.top) return; const top = b.top !== undefined ? b.top : b.h; if (!b.tree && top <= y + st) return;
+    if (b.mill) { SH.millContact(b, p, r); return; }
     const R = b.r + r; const dx = p.x - b.x, dz = p.z - b.z; const d = Math.hypot(dx, dz); if (d < R && d > 1e-4) { p.x = b.x + dx / d * R; p.z = b.z + dz / d * R; }
   });
 }
@@ -7429,7 +7433,7 @@ function lightModel(g, type, m, ghost, on) {
 function structModel(type, ghost, frac, d) {
   if (SH.BUILDS[type] && ((SH.BUILDS[type].piece && type !== 'guard_post' && type !== 'claim_tower' && type !== 'lookout' && !SH.PENS[type] && !SH.BUILDS[type].prefab && type !== 'house_roof' && type !== 'dock') || type === 'bed')) return pieceModel(type, ghost, frac, d);
   const g = new THREE.Group(); const m = c => ghost ? GHOST_MAT : mat(c);
-  if (ghost && (SH.POWER[type] || type === 'plank_pallet') && Structs.millPreview) return Structs.millPreview(type);
+  if (ghost && (SH.POWER[type] || type === 'sawmill' || type === 'plank_pallet') && Structs.millPreview) return Structs.millPreview(type);
   // Merge the timberwork before applying transparency so a planned pen also draws as one mesh.
   if (SH.PENS[type]) { penModel(g, type, mat, d); mergeGroup(g); return ghost ? asGhost(g) : g; }
   if (SH.LIGHTS[type] && type !== 'firefly_lamp') { lightModel(g, type, m, ghost, !(d && d.off)); return g; }
@@ -7687,6 +7691,7 @@ const Structs = {
       s = { id: d.id, type: d.type, mkey, x: d.x, y: d.y || 0, z: d.z, r: B.r, obj, built: !!d.built, piece, frac, slot: d.slot, rot: d.rot || 0, cols: [], doorAng: d.open ? -1.6 : 0 };
       if (SH.TOWERS[d.type] && d.built) TowerFade.add(s, obj); else if (d.type === 'guard_post' && d.built) foldObj(obj, null);
       if (s.built && !piece && !d.haul) s.col = Col.add({ x: d.x, z: d.z, r: B.r, h: (d.y || 0) + B.h, top: (d.y || 0) + B.h, standR: d.type === 'crafting_table' || d.type === 'bed' ? B.r * 0.8 : undefined });
+      if (s.col && d.type === 'lumber_mill') { s.col.mill = true; s.col.rot = s.rot; }
       const shp = B.shape; if (s.built && piece && obj.userData.mats && /wall|window|doorway|roof/.test(shp || '')) { const bxL = SH.pieceBoxes(shp === 'roof' ? 'log_floor' : d.type, d.x, d.z, d.rot, d.y, d.fd, d), bx = { x0: Math.min(...bxL.map(b => b.x0)), x1: Math.max(...bxL.map(b => b.x1)), z0: Math.min(...bxL.map(b => b.z0)), z1: Math.max(...bxL.map(b => b.z1)) }; const fb = 0 ? { x0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x0)), x1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.x1)), z0: Math.min(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z0)), z1: Math.max(...SH.pieceBoxes(d.type, d.x, d.z, d.rot).map(b => b.z1)) } : bx; Town.faders.push({ mats: obj.userData.mats, box: fb, h: /roof/.test(shp) ? (B.deck ? 3.0 : 4.6) : 2.6, fade: 1, roof: /roof/.test(shp), sid: d.id }); }
       if (s.built && shp === 'roof') RoofShape.touch(s);
       if (s.built && shp === 'hroof') { s.house = { hw: d.hw, hd: d.hd, style: d.style, rmat: d.rmat }; RoofShape.revision++; }
@@ -7864,7 +7869,7 @@ const Build = {
       else if (nb === null && this.type === 'waterwheel') this.why = 'Set the base on a riverbank and turn the paddles into the current.';
       else if (!ok && !this.why) this.why = 'Something is in the way.';
       this.powerPreview(B, link, best);
-    }
+    } else if (ok && this.type === 'sawmill') this.hint = `<b>${B.name}</b> &middot; Cut 1 plank into 4 sticks`;
   },
   powerPreview(B, link, distance) {
     if (this.type === 'waterwheel') {
@@ -7889,7 +7894,8 @@ const Build = {
       bar.rotation.set(-Math.atan2(dy, distance), Math.atan2(dx, dz) - this.placeRot, 0, 'YXZ');
       bar.scale.z = Math.hypot(distance, dy);
     }
-    this.hint = `<b>${B.name}</b> &middot; ${note}<br>Wheel or <kbd>R</kbd> to rotate`;
+    const product = this.type === 'lumber_mill' && this.valid ? '1 log &rarr; 4 planks &middot; ' : '';
+    this.hint = `<b>${B.name}</b> &middot; ${note}<br>${product}Wheel or <kbd>R</kbd> to rotate`;
   },
   updatePal(c, B) {
     if (Input.wheel) { this.rot += Input.wheel * 0.09; Input.wheel = 0; }
@@ -7961,14 +7967,14 @@ const Build = {
     else if (!SH.BOATS[sp].deck) why = 'There is no room to build in a boat this small.';
     else if (o && o !== Net.name && !Towers.side(o)) why = `This is ${o}'s ship: only its builder's crew can build aboard.`;
     else if (this.type === 'fireplace') why = 'Place a fireplace on a house floor.';
-    else if (SH.POWER[this.type] && this.type !== 'sawmill') why = 'Power machinery needs a site on land.';
+    else if (SH.POWER[this.type]) why = 'Power machinery needs a site on land.';
     else if (B.piece || B.boat || B.prefab || B.shape || B.tool || this.type === 'town_banner' || this.type === 'claim_tower' || SH.PENS[this.type]) why = 'That needs solid ground. Aboard you can build furniture, storage, lights, work stations and a guildstone.';
     else if (!SH.boatDeckFree(sp, D.lvl, lx, lz, B.r + 0.15, Structs.shipExtras(D.id))) why = 'Something is in the way, or it is too close to the rail.';
     else if (keep.some(k => Math.hypot(lx - k[0], lz - k[1]) < B.r + 0.75)) why = 'Keep the wheel, the hatch and the ladders clear.';
     else ok = true;
     this.pos.set(_gp.x, top, _gp.z); this.placeRot = this.rot; this.slot = null; this.free = false; this.ext = null; this.ghost.position.set(_gp.x, top + (typeof Sea !== 'undefined' ? Sea.lift(h, lx, lz) : 0), _gp.z); this.ghost.rotation.y = this.rot;
     this.valid = ok; this.why = why; GHOST_MAT.color.setHex(ok ? 0x9fd0ff : 0xff6a5a); this.hint = `<b>${B.name}</b> · building aboard · wheel or <kbd>R</kbd> turns it` + (ok ? '' : ` · <span style="color:#ff8a70">${why}</span>`);
-    if (ok && this.type === 'sawmill') this.hint += '<br>Manual use only aboard ships';
+    if (ok && this.type === 'sawmill') this.hint += '<br>Cut 1 plank into 4 sticks';
   },
   flipSide() { const B = SH.BUILDS[this.type]; if (!B || !B.pal || B.pal.ring) return false; this.flip = -(this.flip || 1); this.ghostKey = null; return true; },
   place() {
@@ -9431,11 +9437,6 @@ const UI = {
   powerId: null,
   initPower() {
     $('powerClose').onclick = () => this.closePower();
-    $('powerCraft').onclick = () => {
-      this.closePower();
-      this.craftTab = 'supplies';
-      this.toggleCraft(true);
-    };
     // Number keys edit the order without triggering the hotbar.
     $('powerPanel').addEventListener('keydown', e => {
       if (e.code === 'Escape') return;
@@ -9493,9 +9494,9 @@ const UI = {
     const s = Structs.map.get(this.powerId), c = me();
     if (!s?.built || !c?.alive || c.state !== 'active' || c.sleeping || Net.mountId || Net.deck ||
         Net.swim || Math.abs((Net.localY || 0) - (s.y || 0)) >= 2.2 ||
-        Math.hypot(s.x - c.pos.x, s.z - c.pos.z) > s.r + 1.9) return this.closePower();
+        SH.machineDistance(s, c.pos) > 1.9) return this.closePower();
     const B = SH.BUILDS[s.type], p = s.power || {}, mine = s.owner === Net.name;
-    const saw = s.type === 'sawmill', draft = s.type === 'horse_mill', crank = s.type === 'hand_crank';
+    const saw = s.type === 'lumber_mill', draft = s.type === 'horse_mill', crank = s.type === 'hand_crank';
     const show = (el, on) => el.classList.toggle('hidden', !on);
     const op = k => $('powerPanel').querySelector('[data-power-op="' + k + '"]');
     const text = (id, value) => { if ($(id).textContent !== String(value)) $(id).textContent = value; };
@@ -9516,6 +9517,7 @@ const UI = {
       bar.style.width = progress + '%';
       text('powerLogs', p.logs || 0);
       text('powerPlanks', p.planks || 0);
+      show($('powerInherited'), p.inherited);
       // A progress snapshot must never overwrite an order in the middle of an edit.
       if (!this.powerEditing) {
         if (this.powerWait && !!p.enabled === $('powerEnabled').checked &&
@@ -9562,13 +9564,13 @@ const UI = {
       text('powerOperator', turning ? Math.round(Net.sta) + ' stamina' : p.operator || '');
     }
     const links = (p.links || []).map(id => SH.BUILDS[Structs.map.get(id)?.type]?.name).filter(Boolean);
-    text('powerSupply', (p.mills || 0) + (p.mills === 1 ? ' sawmill' : ' sawmills') + ' · ' + Math.round((p.supply || 0) * 100) + '% power');
+    text('powerSupply', (p.mills || 0) + (p.mills === 1 ? ' lumber mill' : ' lumber mills') + ' · ' + Math.round((p.supply || 0) * 100) + '% power');
     text('powerLinks', links.length ? 'Linked to ' + links.join(', ') : 'No direct connections');
     const reach = SH.POWER[s.type].reach;
     text('powerHint', !mine ? 'Only ' + (s.owner || 'the owner') + ' can operate this machine.' :
       !links.length ? 'Place another machine within ' + reach + ' m on level ground. Shafts and belts extend your reach.' :
-      saw ? 'Working saws share power. A single mill can run at double speed.' :
-      draft || crank ? 'This drive only works when a saw needs more power.' : B.desc);
+      saw ? 'Active lumber mills share power. Each mill can run at up to double speed.' :
+      draft || crank ? 'This drive only turns when a lumber mill needs more power.' : B.desc);
   },
   fireId: null, fireT: 0,
   openFire(id) { this.fireId = id; $('firePanel').classList.remove('hidden'); this.renderFire(); },
@@ -9618,6 +9620,7 @@ const UI = {
   craftPlace(r) {
     const id = r.id, it = SH.ITEMS[id] || {}, W = SH.WEAPONS[id];
     if (/^portal_key_/.test(id)) return ['keys', 'Portal keys'];
+    if (r.station === 'mill') return ['supplies', 'Sawmill'];
     if (id === 'iron_cannon') return ['smithing', 'Weapons'];
     if (id.endsWith('_cannonball')) return ['ammo', 'Cannonballs'];
     if (it.kind === 'ammo' || /^(arrow|bolt)_/.test(id) || id === 'iron_ball' || id === 'silver_shot') return ['ammo', /^arrow/.test(id) ? 'Arrows' : /^bolt/.test(id) ? 'Bolts' : 'Shot and powder'];
@@ -9642,10 +9645,15 @@ const UI = {
     smithing: ['Weapon heads', 'Armor parts', 'Bars, parts and pots', 'Farm equipment', 'Weapons'],
     ammo: ['Arrows', 'Bolts', 'Shot and powder', 'Cannonballs'],
     clothing: ['Packs', 'Clothes and armour', 'Capes and cloaks'],
-    supplies: ['Field equipment', 'Materials', 'Food', 'Medicine'],
+    supplies: ['Sawmill', 'Field equipment', 'Materials', 'Food', 'Medicine'],
     keys: ['Portal keys']
   },
   craftNote(tab, stations, list, ready) {
+    if (tab === 'supplies' && stations.mill && !list.some(r => r.station === 'mill')) {
+      const note = stations.mill.have('plank') ? 'Make room in your pack for four sticks.' :
+        Net.deck ? 'Bring a plank to the sawmill to cut four sticks.' : 'Bring a plank to the sawmill or put one in linked storage on this tile.';
+      return '<div class="craftNote">' + note + '</div>';
+    }
     if (ready || !['weapons', 'armor', 'smithing'].includes(tab)) return '';
     const station = tab === 'smithing' ? 'anvil' : tab, bench = SH.STATIONS[station].name;
     const here = stations[station];
@@ -9841,7 +9849,7 @@ const UI = {
     $('craftWhere').textContent = this.craftTab === 'build' ? 'Place a site, bring materials, press F' : [byHand, nearby].filter(Boolean).join(' · ') || 'Crafting by hand';
     const keepScroll = this._lastTab === this.craftTab ? $('recipes').scrollTop : 0; this._lastTab = this.craftTab;
     let html;
-    if (this.craftTab === 'build') html = `<div class="rec"><div class="info"><div class="nm">Remove tool</div><div class="need">Take down your own pieces: half the materials back, everything from unfinished sites</div></div><button data-rm="1">Remove</button></div>` + [['camp', 'Camp'], ['craft', 'Kilns, furnace and workbenches'], ['power', 'Power and sawmills'], ['house', 'Ready-made houses (one site, the whole house)'], ['log', 'Log building (snaps to a grid)'], ['brick', 'Brick building (snaps to a grid)'], ['furn', 'Furniture (a bedroom needs one per bed)'], ['settle', 'Settlement (bedrooms attract settlers)'], ['light', 'Torches, braziers and lamps'], ['farm', 'Farming (needs a hoe)'], ['pens', 'Animal pens'], ['boats', 'Boats and docks']].map(([k, t]) => `<div class="rgroup">${t}</div>` + groups[k].map(r => row(r, r.needs, true)).join('')).join('');
+    if (this.craftTab === 'build') html = `<div class="rec"><div class="info"><div class="nm">Remove tool</div><div class="need">Take down your own pieces: half the materials back, everything from unfinished sites</div></div><button data-rm="1">Remove</button></div>` + [['camp', 'Camp'], ['craft', 'Kilns, furnace and workbenches'], ['power', 'Power and lumber mills'], ['house', 'Ready-made houses (one site, the whole house)'], ['log', 'Log building (snaps to a grid)'], ['brick', 'Brick building (snaps to a grid)'], ['furn', 'Furniture (a bedroom needs one per bed)'], ['settle', 'Settlement (bedrooms attract settlers)'], ['light', 'Torches, braziers and lamps'], ['farm', 'Farming (needs a hoe)'], ['pens', 'Animal pens'], ['boats', 'Boats and docks']].map(([k, t]) => `<div class="rgroup">${t}</div>` + groups[k].map(r => row(r, r.needs, true)).join('')).join('');
     else {
       let list = tabs[this.craftTab], pick = '';
       if (this.craftTab === 'smithing') {
@@ -10008,7 +10016,7 @@ function nearbyPanel(c) {
     const power = SH.POWER[s.type] && s.ship == null && !s.town && !s.noPool && !Net.deck &&
       !Net.swim && Math.abs((Net.localY || 0) - (s.y || 0)) < 2.2;
     if (tower ? Lane.side || (Net.localY || 0) >= (s.y || 0) + 2 : !fire && !B?.store && !B?.craftTab && !power) continue;
-    const edge = Math.max(0, Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - s.r);
+    const edge = SH.machineDistance(s, c.pos);
     if (edge >= (tower || fire ? 2.2 : B.craftTab ? 1.4 : 1.6)) continue;
     count++;
     const y = s.y || 0, height = Math.min(B.h || 1, 1.6);
@@ -10046,7 +10054,7 @@ function nearbyPanel(c) {
       text += c.working ? ' &middot; Move to stop' : ' &middot; <kbd>I</kbd> Crafting';
     } else {
       kind = 'bench';
-      text = '<kbd>F</kbd> Use ' + B.name;
+      text = '<kbd>F</kbd> Use ' + B.name + (s.type === 'sawmill' ? ' &middot; Cut planks into sticks' : '');
     }
   } else if (SH.FIRES[s.type]) {
     kind = 'fire';
@@ -10722,7 +10730,7 @@ const BuildMode = {
     if (this.rm) { $('bbName').textContent = 'Remove'; $('bbCost').textContent = 'Click one of your own pieces to take it down: half the materials back, everything from an unfinished site'; }
     else if (cur && SH.BUILDS[cur]) { const b = SH.BUILDS[cur]; $('bbName').textContent = b.name; $('bbCost').innerHTML = (b.tool === 'hoe' ? 'needs a hoe' : Object.entries(b.needs || {}).map(([k, n]) => `<span class="${UI.have(k) >= n ? 'ok' : 'no'}">${n} ${escH(nm(k, n))}</span>`).join(' · ')) + (b.desc ? ` — ${escH(b.desc)}` : ''); }
     else { $('bbName').textContent = ''; $('bbCost').textContent = ''; }
-    $('bbCost').classList.toggle('powerCost', !!SH.POWER[cur] || cur === 'plank_pallet');
+    $('bbCost').classList.toggle('powerCost', !!SH.POWER[cur] || cur === 'sawmill' || cur === 'plank_pallet');
     $('bbCost').title = $('bbCost').textContent;
     $('bbHint').innerHTML = this.searching ? 'Type a name, then click a piece (or press Enter for the first) to go back to placing · Esc leaves build mode' : `Wheel: next piece · Click: place · ${Keys.name(Keys.code('draw'))} or Shift+wheel: turn · Alt+wheel: zoom · ${Keys.name(Keys.code('build'))} or Esc: leave build mode`;
   },
@@ -22702,10 +22710,87 @@ const KeepFurnish=(()=>{
     }
   }
   // Free-standing line shaft bearings, capstan, pulleys and angle gear.
+  // A gang of three blades on a common arbor rips four boards. The feed
+  // axis is local +X. Leave the top open so the kerf reads from overhead.
+  const bed=.91,arbor=1.645,pitch=.137,stockLength=1.62;
+  function lumberMill(m,rotor,parts){
+    const {box,beam,roll}=m;
+    for(const side of both){
+      const z=side*.612;
+      // Mortised longitudinal rails, iron shoes and pegged A-frames.
+      box(0,.68,z,4.18,.245,.172,oak);
+      box(0,.824,z,4.215,.05,.19,walnut);
+      box(0,.26,z,3.716,.133,.133,walnut);
+      for(const x of [-1.79,0,1.79]){
+        box(x,.04,z,.371,.175,.352,stone);
+        box(x,.415,z,.193,.789,.196,bark);
+        box(x,.164,z,.217,.11,.224,iron);
+        box(x,.699,z,.233,.093,.218,steel);
+        roll([x,.699,z],[x,.699,z+side*.147],.036,brass,6);
+      }
+      for(const end of both){
+        beam([end*1.79,.235,z],[end*1.23,.663,z],.108,elm,.119);
+        beam([end*.665,.766,z],[0,1.42,z],.127,elm,.149);
+        box(end*2.021,.695,z,.1,.282,.193,iron);
+        box(end*2.021,.837,z,.101,.038,.205,brass);
+      }
+      box(0,1.098,z,.227,.96,.214,walnut);
+      box(0,1.485,z,.388,.081,.31,elm);
+      box(0,arbor,z,.311,.265,.236,iron);
+      box(0,arbor+.14,z,.338,.045,.257,brass);
+      for(const end of both)m.drum(arbor+.155,.041,.038,steel,6,end*.119,z);
+      roll([0,arbor,z-.155],[0,arbor,z+.155],.117,steel,12);
+      roll([0,.42,z-.153],[0,.42,z+.153],.101,iron,12);
+      // Infeed and delivery rollers flank the blade slot.
+      for(let i=0;i<6;i++){
+        const x=(.483+i*.286)*side;
+        roll([x,.82,-.543],[x,.82,.543],.09,i%2?steel:iron,10);
+        for(const a of both)roll([x,.82,a*.493],[x,.82,a*.54],.094,brass);
+      }
+      for(const x of [.89,1.8])box(side*x,.38,0,.119,.123,1.29,oak);
+      // Axle and flanges on the outside of each bearing.
+      rotor.roll([0,0,side*.74],[0,0,side*.919],.09,walnut,10);
+      rotor.roll([0,0,side*.914],[0,0,side*.986],.069,brass,8);
+    }
+    roll([0,.42,-.765],[0,.42,.871],.067,steel,10);
+    m.drum(.315,.205,.146,iron,10);
+    rotor.roll([0,0,-.79],[0,0,.79],.075,iron,12);
+    // Silver teeth, dark gullets and riveted hubs have distinct silhouettes
+    // even when looking down along the faces of the saws.
+    for(let i=-1;i<=1;i++){
+      const z=i*pitch,n=22;
+      rotor.roll([0,0,z-.016],[0,0,z+.016],.672,steel,n);
+      rotor.roll([0,0,z-.022],[0,0,z+.022],.529,0x4d5361,n);
+      rotor.roll([0,0,z-.041],[0,0,z+.041],.162,iron,12);
+      rotor.roll([0,0,z-.055],[0,0,z+.055],.105,brass,10);
+      for(let j=0;j<n;j++){
+        const a=(j+i*.33)*tau/n;
+        const at=(r,t,h)=>[r*cos(a+t),r*sin(a+t),z+h];
+        for(const side of both){
+          const h=side*.018;
+          rotor.tri(at(.659,0,h),at(.749,.085,h),at(.659,.25,h),edge);
+          if(!(j%4))rotor.beam(at(.242,.14,h*1.32),at(.447,.09,h*1.32),.022,steel,.006);
+        }
+        rotor.face(at(.659,0,-.018),at(.749,.085,-.018),at(.749,.085,.018),at(.659,0,.018),edge);
+        rotor.face(at(.659,.25,-.018),at(.749,.085,-.018),at(.749,.085,.018),at(.659,.25,.018),iron);
+      }
+    }
+    // A leather belt steps the line shaft up to the saw arbor.
+    const hub=kit({value:0});
+    wheel(hub,.385,16,.096);
+    parts.hub=hub.mesh('Flywheel');parts.hub.position.set(0,.42,.864);
+    rotor.roll([0,0,.798],[0,0,.924],.133,oak,14);
+    for(const side of both){
+      rotor.roll([0,0,.863+.057*side],[0,0,.863+.079*side],.155,iron,14);
+      beam([side*.338,.489,.864],[side*.131,arbor+.024,.864],.113,0x35241e,.025);
+    }
+  }
   function millwork(m,type,parts,y){
     const rotor=kit({value:0}),p=kit({value:0});
     let x=0,h=.42,z=0;
-    if(type==='windmill'){
+    if(type==='lumber_mill'){
+      lumberMill(m,rotor,parts);h=arbor;
+    }else if(type==='windmill'){
       windTower(m,rotor);h=4.74;
     }else if(type==='waterwheel'){
       // The shaft runs out from the bank along the building's forward axis.
@@ -22808,9 +22893,117 @@ const KeepFurnish=(()=>{
     rod.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),axis.normalize());
     return rod;
   }
+  // Clip only the vertices beyond the teeth. Translating full-length
+  // stock rather than stretching two meshes keeps knots and bark moving
+  // with the grain. The same buffers are reused for every cut of a species.
+  function millStock(root,wood,lane){
+    const m=kit({value:0}),timber=SH.WOODS[wood]||SH.WOODS.oak,log=lane==null;
+    if(log){
+      m.log(0,0,stockLength,.302,timber);
+      for(let i=0;i<9;i++){
+        const a=(i+.5)*tau/9;
+        for(let j=-1;j<=1;j++){
+          const x=j*.531+.056*sin(11*i+j);
+          m.box(x,.285*cos(a),.285*sin(a),.165+.114*cos(i+4*j),.012,.012,timber.bark,.047,.57);
+        }
+      }
+    }else{
+      m.box(0,0,0,stockLength,.278,.116,timber.wood,0,.95+.041*lane);
+      for(const end of both)m.box(end*(stockLength*.5-.003),0,0,.009,.276,.114,timber.end);
+      for(let i=0;i<3;i++)m.box(.16*cos(i+lane),.1395,(i-1)*.027,.971+.181*sin(i*6+lane),.002,.006,timber.end,.016);
+    }
+    const mesh=m.mesh(log?'Saw carriage':'Sawn plank '+(lane+1)),g=mesh.geometry;
+    root.add(mesh);
+    const a=g.attributes.position,x=a.array.slice();
+    a.setUsage(T.DynamicDrawUsage);
+    g.computeBoundingBox();
+    const lo=g.boundingBox.min.x,hi=g.boundingBox.max.x;
+    let previous;
+    function position(center,y,z){
+      mesh.position.set(center,y,z);
+      const stop=max(lo,min(hi,-center));
+      mesh.visible=log?stop>lo+.01:stop<hi-.01;
+      if(!mesh.visible||stop===previous)return;
+      previous=stop;
+      for(let i=0;i<x.length;i+=3)a.array[i]=log?min(x[i],stop):max(x[i],stop);
+      if(log)g.boundingBox.max.x=stop;else g.boundingBox.min.x=stop;
+      a.needsUpdate=true;
+    }
+    return {mesh,wood,position}
+  }
+  function carriage(s,root,parts,remove){
+    let pending,input,boards=[],previous,elapsed=0,phase=0,drive=0,turn=0,exit=.4;
+    const chips=new T.InstancedMesh(new T.BoxGeometry(.038,.016,.024),
+      new T.MeshLambertMaterial({color:0xe2b475}),21);
+    const transform=new T.Object3D();
+    chips.name='Sawdust';chips.visible=false;root.add(chips);
+    function spray(active){
+      const camera=G.camTarget;
+      chips.visible=active&&camera&&(camera.x-s.x)**2+(camera.z-s.z)**2<26*26;
+      if(!chips.visible)return;
+      // Short ballistic arcs from the entering edge, bounded to one draw.
+      for(let i=0;i<chips.count;i++){
+        const t=((G.time*2.75+i*.618)%1)*.36;
+        transform.position.set(-.62-t*(.52+.43*cos(i*3)),1.43+t*(1.04+.35*sin(i)-5*t),
+          (i%3-1)*pitch+t*sin(i*7)*1.38);
+        transform.rotation.set(17*t,i,22*t+i);
+        transform.updateMatrix();chips.setMatrixAt(i,transform.matrix);
+      }
+      chips.instanceMatrix.needsUpdate=true
+    }
+    function update(p,h){
+      const rate=p?.enabled?p.rate||0:0;
+      drive+=(rate-drive)*(1-Math.exp(-8*h));
+      turn=(turn+h*drive*5)%tau;
+      parts.hub.rotation.z=-turn;
+      parts.rotor.rotation.z=-turn*3;
+      if(p!==previous){
+        // The server commits the last log and may clear wood or move to a
+        // new species immediately. Let those four boards finish independently.
+        if(previous&&p?.cuts>previous.cuts&&p.prog<.16){
+          pending=p.lastWood||previous.wood;exit=0;
+        }
+        elapsed=0;previous=p;
+      }
+      elapsed=min(.65,elapsed+h);
+      const target=min(1,(p?.prog||0)+elapsed*rate/8);
+      // Reconcile half-second snapshots without reversing the carriage on jitter.
+      if(!h||!rate||Math.abs(target-phase)>.24)phase=target;
+      else phase=max(phase,min(1,target+(phase+rate*h/8-target)*Math.exp(-11*h)));
+      const center=(phase-.5)*2.56;
+      const wood=p?.enabled&&(rate||p.prog)&&p.wood;
+      if(wood&&input?.wood!==wood){
+        if(input)remove(input.mesh);
+        input=millStock(root,wood);
+      }
+      if(input){
+        if(wood)input.position(center,bed+.298,0);
+        else input.mesh.visible=false;
+      }
+      const head=center+stockLength/2;
+      spray(!!wood&&rate>0&&head>-.59&&head<stockLength-.35);
+      const finishing=exit<.4&&pending&&head<0;
+      const output=finishing?pending:wood;
+      if(output&&boards[0]?.wood!==output){
+        for(const b of boards)remove(b.mesh);
+        boards=Array.from({length:4},(_,i)=>millStock(root,output,i));
+      }
+      const t=finishing?exit/.4:0;
+      const spread=finishing?1:max(0,min(1,(phase-.68)/.3));
+      for(let i=0;i<boards.length;i++){
+        const b=boards[i],k=i-1.5;
+        if(!output){b.mesh.visible=false;continue}
+        // Stay on the delivery rollers until the batch goes to storage.
+        b.position(finishing?1.28+.41*t*t:center,bed+.145,k*(pitch+spread*.096));
+      }
+      exit+=h;
+    }
+    return {update,dispose(){chips.dispose()}}
+  }
   function millMotion(s,root,parts){
     const links=new Map(),type=s.type,rotor=parts.rotor;
-    let animal,travel=0,lastWood,feed,prog=0,source,dirty=true;
+    let animal,travel=0,source,dirty=true;
+    const saw=type==='lumber_mill'?carriage(s,root,parts,remove):null;
     function remove(obj){
       root.remove(obj);obj.geometry.dispose();obj.material.dispose()
     }
@@ -22852,20 +23045,6 @@ const KeepFurnish=(()=>{
       animal.pos.set(x,0,z);animal.gy=s.y+.035;animal.yaw=animal.rYaw=r;
       animal.netUpdate(h)
     }
-    function logFeed(p,h){
-      if(p?.wood&&p.enabled&&lastWood!==p.wood){
-        if(feed)remove(feed);
-        const log=kit({value:0});
-        log.log(1.064,.043,1.48,.159,SH.WOODS[p.wood]);
-        feed=log.mesh('Saw carriage');root.add(feed);lastWood=p.wood;
-      }
-      if(!feed)return;
-      feed.visible=!!p?.wood&&p.enabled;
-      const target=p?.prog||0;
-      if(prog>target+.2||Math.abs(target-prog)>.4)prog=target;
-      prog=min(1,max(target,prog)+h*(p?.rate||0)/8);
-      feed.position.x=.094+(prog-.5)*1.525
-    }
     function update(h){
       const p=s.power;
       if(dirty||source!==p?.links)sync(p);
@@ -22879,7 +23058,7 @@ const KeepFurnish=(()=>{
         const rate=min(speed,to.power?.rate||0);
         if(rate)rod.rotateZ(4*h*rate);
       }
-      if(parts.blade){logFeed(p,h);return}
+      if(saw)return saw.update(p,h);
       if(type==='horse_mill'){
         travel=(travel+step*(p?.sp==='cattle' ? .47 : .62))%tau;
         draft(p,h);
@@ -22897,7 +23076,7 @@ const KeepFurnish=(()=>{
       rotor.rotation.z=travel;
       if(parts.pinion)parts.pinion.rotation.z=travel*(type==='gearbox'?-1.75:1.6)
     }
-    return {update,dispose(){animal?.dispose()}};
+    return {update,dispose(){animal?.dispose();saw?.dispose()}};
   }
   // Ghost meshes share geometry between placements. They use the same
   // millwright's plans as the detailed, separately animated assemblies.
@@ -23158,7 +23337,7 @@ const KeepFurnish=(()=>{
     const hot=!!SH.FIRES[type],offset=(Number(s.id)||0)*.373;
     const chimney=type==='fireplace'&&s.built?flue(s,root,light):null;
     const mill=s.built&&SH.POWER[type]?millMotion(s,root,parts):null;
-    let drive=0,travel=0,check=-1,busy=false;
+    let drive=0,check=-1,busy=false;
     function update(dt){
       if(!s.built)return;
       const t=G.time;
@@ -23169,8 +23348,8 @@ const KeepFurnish=(()=>{
       }
       else if(type==='nightstand')light.value=.64+.083*sin(t*7.5+offset);
       mill?.update(min(.1,max(0,dt||0)));
-      if(!parts.blade&&!parts.tool)return;
-      if(parts.tool&&(t>=check||check>t+.3)){
+      if(!parts.tool)return;
+      if(t>=check||check>t+.3){
         busy=false;check=t+.16;
         for(const e of Net.chars.values()){
           const c=e.c;
@@ -23178,18 +23357,9 @@ const KeepFurnish=(()=>{
         }
       }
       const h=min(.1,max(0,dt||0));
-      if(parts.tool){
-        drive+=((busy?1:0)-drive)*(1-Math.exp(-9*h));
-        parts.tool.position.z=sin(12*t)*.164*drive;
-        parts.tool.rotation.x=.143+cos(12*t)*.026*drive
-      }
-      if(parts.blade){
-        // Let the flywheel coast down as the log feed stops.
-        drive+=((s.power?.rate||0)-drive)*(1-Math.exp(-9*h));
-        travel=(travel+h*drive*4)%tau;
-        parts.blade.rotation.z=travel*5;
-        parts.hub.rotation.z=travel
-      }
+      drive+=((busy?1:0)-drive)*(1-Math.exp(-9*h));
+      parts.tool.position.z=sin(12*t)*.164*drive;
+      parts.tool.rotation.x=.143+cos(12*t)*.026*drive
     }
     update(0);
     return {root,keep,update,dispose(){

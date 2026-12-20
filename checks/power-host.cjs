@@ -38,6 +38,41 @@ const state = st => debug.structOut(st).power;
 function run(seconds) {
   for (let i = 0; i < seconds * 2; i++) { game.world.clock += .5; debug.stepPower(.5); }
 }
+function manualTable(owner, table, wind, mill) {
+  const sticks = () => owner.send({ t:'craft', id:'planks_to_sticks' });
+  const count = id => debug.invCount(owner.c, id);
+  owner.c.inv.fill(null);
+  debug.invAdd(owner.c, 'plank_oak', 1);
+  owner.near(mill);
+  sticks();
+  assert.equal(count('branch'), 0, 'the powered mill is not a stick workbench');
+  assert.equal(count('plank_oak'), 1, 'wrong station keeps the plank');
+
+  // Put a complete supply chain next to the table and try to start it
+  // through the old power packet, then use the normal crafting request.
+  wind.built = table.built = true;
+  const logs = add('log_pallet', 0, {log_oak:2}, {x:wind.x,z:wind.z+5});
+  const boards = add('plank_pallet', 0, {plank_birch:2}, {x:wind.x+4,z:wind.z+5});
+  assert.equal(S.STATIONS.mill.build, table.type);
+  assert(!S.POWER.sawmill);
+  assert.equal(debug.structOut(table).poolHex, S.poolTile(boards));
+  owner.near(table);
+  owner.power(table,'set',{enabled:true,reserve:0,target:0});
+  run(60);
+  assert.equal(state(table), undefined, 'table has no power panel');
+  assert.equal(state(wind).mills, 0);
+  assert.deepEqual(state(wind).links, []);
+  assert.deepEqual(logs.inv, {log_oak:2});
+  assert.deepEqual(boards.inv, {plank_birch:2});
+  sticks();
+  assert.equal(count('branch'), 4);
+  assert.equal(count('plank_oak'), 0, 'carried plank spent first');
+  sticks();
+  assert.equal(count('branch'), 8, 'another four sticks from a linked plank');
+  assert.deepEqual(boards.inv, {plank_birch:1});
+  assert.deepEqual(logs.inv, {log_oak:2});
+  console.log('Manual sawmill uses carried and stored planks, without entering the drive network.');
+}
 function placement(owner) {
   // Give our fixture a claim on the chosen land before exercising the actual
   // placement handler. Keep the real terrain and obstacle checks.
@@ -53,8 +88,11 @@ function placement(owner) {
   assert.equal(place('waterwheel', -400, 65), null, 'dry ground has no current');
   const wind = place('windmill', -400, 65);
   assert(wind && !wind.built);
-  const wheel = place('waterwheel', -372, 175.7), mill = place('sawmill', -372, 171.7);
+  const table = place('sawmill', -396, 65);
+  assert(table && !table.built);
+  const wheel = place('waterwheel', -372, 175.7), mill = place('lumber_mill', -372, 171.2);
   assert(wheel && mill && !wheel.built && !mill.built, 'seeded riverbank');
+  assert(mill.r > S.BUILDS.sawmill.r, 'the lumber mill needs a larger site');
   const logs = add('log_pallet', 0, {log_birch:1}, {x:-369,z:177});
   const output = add('plank_pallet', 0, {}, {x:-375,z:177});
   mill.built = true;
@@ -65,9 +103,16 @@ function placement(owner) {
   wheel.built = true;
   run(1);
   assert.equal(state(mill).rate, 1);
+  assert.equal(state(mill).wood, 'birch');
+  assert.equal(state(mill).cuts, 0, 'a partial cut has no completion event');
   run(10);
   assert.deepEqual(logs.inv, {});
   assert.deepEqual(output.inv, {plank_birch:4});
+  assert.equal(state(mill).cuts, 1, 'last log finishes even when the input empties');
+  assert.equal(state(mill).lastWood, 'birch');
+  assert.equal(state(mill).wood, undefined);
+  assert.equal(state(mill).rate, 0);
+  manualTable(owner, table, wind, mill);
   owner.near(output);
   owner.c.inv.fill(null);
   for (const id of ['plank','plank_oak','plank_birch','plank_pine','stone']) debug.invAdd(owner.c,id,3);
@@ -86,7 +131,7 @@ function placement(owner) {
 function exercise() {
   const owner = join('Sawyer'), visitor = join('Scout');
   placement(owner);
-  const saw = add('sawmill', 0), logs = add('log_pallet', 9, { log_pine: 3 });
+  const saw = add('lumber_mill', 0), logs = add('log_pallet', 9, { log_pine: 3 });
   const boards = add('plank_pallet', 12, {});
   const hidden = [
     add('log_pallet', 3, { log_birch: 5 }, { noPool: true, z:z+9 }),
@@ -114,6 +159,7 @@ function exercise() {
   visitor.near({x:x+110,z,r:0});
   for (let i=0; i<30; i++) debug.tick();
   assert(owner.seen.get(saw.id)?.rate > 0, 'operator receives live power state');
+  assert.equal(owner.seen.get(saw.id).cuts, 0, 'cut counter reaches nearby clients');
   assert(!visitor.seen.has(saw.id), 'distant machines do not stream');
   visitor.near(saw);
   for (let i=0; i<16; i++) debug.tick();
@@ -133,37 +179,42 @@ function exercise() {
   connect(true);
   run(40);
   assert.deepEqual(boards.inv, {plank_pine:4}, 'target can round up to one whole cut');
+  assert.equal(state(saw).cuts, 1);
   assert.deepEqual(logs.inv, {log_pine:2});
   owner.near(saw); set(true, 1);
   run(40);
   assert.deepEqual(boards.inv, {plank_pine:8});
+  assert.equal(state(saw).cuts, 2);
   assert.deepEqual(logs.inv, {log_pine:1}, 'respect log reserve');
   set(false); run(20);
   assert.deepEqual(logs.inv, {log_pine:1}, 'paused mill');
   boards.inv = {plank_oak:94}; set(true); run(40);
   assert.deepEqual(logs.inv, {log_pine:1}, 'partial output space never spends a log');
+  assert.equal(state(saw).cuts, 2, 'full output does not trigger a plank animation');
   assert.deepEqual(hidden.map(s=>s.inv), untouched);
   const overflow = add('stockpile', 19, {stone:398});
   run(40);
   assert.deepEqual(boards.inv, {plank_oak:94, plank_pine:2});
   assert.deepEqual(overflow.inv, {stone:398, plank_pine:2}, 'cut spreads across allowed stores');
+  assert.equal(state(saw).cuts, 3, 'split output still counts as one cut');
   assert.deepEqual(logs.inv, {});
   assert.deepEqual(hidden.map(s=>s.inv), untouched);
   console.log('Power links, access, target, reserve, tile limits, output capacity and wood species passed.');
 
   boards.inv = {}; logs.inv = {log_birch:1};
-  const second = add('sawmill', 0, null, {z:z-3});
+  const second = add('lumber_mill', 0, null, {z:z-5});
   owner.near(second); owner.power(second, 'set', {enabled:true, reserve:0, target:0});
   run(1);
   const one = state(saw).supply;
   assert(one > 0 && state(saw).mills === 2);
   assert.equal(one, Math.round(S.wind(game.world.clock, game.world.wx).k * 100) / 100, 'same wind as sailing');
   assert.equal(state(saw).rate, state(second).rate, 'two saws share the drive');
-  const boost = add('windmill', -3, null, {z:z-3});
+  const boost = add('windmill', -4.25, null, {z:z-5});
   run(1);
   assert(state(saw).supply > one, 'connected windmills supplement each other');
   run(35);
   assert.deepEqual(boards.inv, {plank_birch:4}, 'two mills cannot spend the same log');
+  assert.equal(state(saw).cuts + state(second).cuts, 4);
   assert.deepEqual(logs.inv, {});
   for (const st of [wind, boost, second]) {
     owner.near(st); owner.send({t:'unbuild', id:st.id});
@@ -178,7 +229,7 @@ function exercise() {
   owner.near(logs); run(2);
   assert(!state(crank).operator && !state(saw).rate, 'walking away stops cranking');
 
-  const capstan = add('horse_mill', 4);
+  const capstan = add('horse_mill', 5.2);
   owner.near(capstan);
   const horse = (name, ag, keeper) => debug.spawnAnimal('horse', capstan.x, capstan.z+3, keeper, {name, sex:'f', ag});
   horse('Foal', .3, 'Sawyer'); horse('Guest', 1, 'Scout');

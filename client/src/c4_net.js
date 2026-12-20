@@ -630,6 +630,7 @@ function circleObstaclesY(p, r, y) {
   Col.near(p.x, p.z, 2.5, b => {
     if (b.box) { if ((b.y0 || 0) + b.h <= y + st || (b.y0 || 0) > y + 1.6) return; const cx = clamp(p.x, b.x0, b.x1), cz = clamp(p.z, b.z0, b.z1); const dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz; if (d2 >= r * r) return; if (d2 > 1e-8) { const d = Math.sqrt(d2); p.x = cx + dx / d * r; p.z = cz + dz / d * r; } else { const l = p.x - b.x0, rr = b.x1 - p.x, f = p.z - b.z0, bk = b.z1 - p.z, m = Math.min(l, rr, f, bk); if (m === l) p.x = b.x0 - r; else if (m === rr) p.x = b.x1 + r; else if (m === f) p.z = b.z0 - r; else p.z = b.z1 + r; } return; }
     if (b.h < 0.3 && !b.top) return; const top = b.top !== undefined ? b.top : b.h; if (!b.tree && top <= y + st) return;
+    if (b.mill) { SH.millContact(b, p, r); return; }
     const R = b.r + r; const dx = p.x - b.x, dz = p.z - b.z; const d = Math.hypot(dx, dz); if (d < R && d > 1e-4) { p.x = b.x + dx / d * R; p.z = b.z + dz / d * R; }
   });
 }

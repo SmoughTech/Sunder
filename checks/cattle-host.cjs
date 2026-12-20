@@ -138,9 +138,9 @@ function exercise() {
   assert(calf && calf.petName === 'Sprout' && calf.sex === young.s && calf.ag === 0);
   console.log('Wild breeding pair, wheat and carrot taming, feeding, pregnancy and birth passed.');
 
-  const drive = add('horse_mill',0,10), saw = add('sawmill',4,10);
-  add('log_pallet',8,10,{log_birch:2});
-  const boards = add('plank_pallet',11,10,{});
+  const drive = add('horse_mill',0,10), saw = add('lumber_mill',5.2,10);
+  add('log_pallet',9,10,{log_birch:2});
+  const boards = add('plank_pallet',12,10,{});
   function hitch(a) {
     a.x = drive.x; a.z = drive.z + 3; near(drive);
     send({t:'power', id:drive.id, op:'hitch', sp:'cattle'});
@@ -173,6 +173,7 @@ function exercise() {
   assert.equal(state(saw).rate,1.2);
   assert.equal(state(drive).stamina,initialStamina - 2);
   assert.equal(state(saw).prog,.6);
+  assert.equal(state(saw).cuts,0);
   gate('out',{i:0});
   assert.equal(myCattle()[0].pregnancy,remaining);
   days(breed.grow * .4);
@@ -190,6 +191,7 @@ function exercise() {
   assert.equal(stock().an[0].ag,age);
   turn(4);
   assert.deepEqual(game.world.structs.get(boards.id).inv,{plank_birch:4});
+  assert.equal(state(game.world.structs.get(saw.id)).cuts,1,'resumed cut completes once');
   gate('in',{aid:mother.id});
   assert.equal(stock().an[1].p,remaining);
   days(breed.grow * .7);

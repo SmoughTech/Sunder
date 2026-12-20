@@ -508,7 +508,10 @@ function start(opts = {}) {
     near(c.x, c.z, 2.5, o => {
       let R;
       if (o.ob === 'tree') { if (!W.trees.has(o.id)) return; R = o.r + 0.3; }
-      else if (o.ob === 'struct') { if (!W.structs.has(o.id) || !o.built || isPiece(o) || (o.puller && o.puller === c.id)) return; if (BUILDS[o.type] && (o.y || 0) + BUILDS[o.type].h <= c.y + CLIMB.step) return; R = o.r + c.rad - 0.05; }
+      else if (o.ob === 'struct') { if (!W.structs.has(o.id) || !o.built || isPiece(o) || (o.puller && o.puller === c.id)) return; if (BUILDS[o.type] && (o.y || 0) + BUILDS[o.type].h <= c.y + CLIMB.step) return;
+        if (o.type === 'lumber_mill') { S.millContact(o, c, c.rad); return; }
+        R = o.r + c.rad - 0.05;
+      }
       else if (o.ob === 'box') { if (!S.blocksAt(o, c.y) || !boxLive(o)) return; const q = boxPush(o, c.x, c.z, c.rad); if (q) { c.x = q[0]; c.z = q[1]; } return; }
       else { if (!W.rocks.has(o.id) || (o.y || 0) + o.s * 0.95 <= c.y + CLIMB.step) return; R = o.s * 0.85 + c.rad - 0.02; }
       const ox = c.x - o.x, oz = c.z - o.z; const d = Math.hypot(ox, oz);
@@ -852,6 +855,11 @@ function start(opts = {}) {
       else { let a = (lo - p) / d, c = (hi - p) / d; if (a > c) { const q = a; a = c; c = q; } t0 = Math.max(t0, a); t1 = Math.min(t1, c); if (t0 > t1) return null; }
     }
     const y = p0.y + (p1.y - p0.y) * t0; return b.y0 !== undefined ? (y >= b.y0 - 0.05 && y < b.y0 + b.h ? t0 : null) : (y < b.h ? t0 : null);
+  }
+  function segMill(p0, p1, m) {
+    const c = Math.cos(m.rot || 0), s = Math.sin(m.rot || 0);
+    const local = p => ({ x: (p.x - m.x) * c - (p.z - m.z) * s, y: p.y, z: (p.x - m.x) * s + (p.z - m.z) * c });
+    return segBox(local(p0), local(p1), { ...S.LUMBER_BED, y0: m.y || 0 });
   }
   function segCircle(p0, p1, cx, cz, r, h) {
     const dx = p1.x - p0.x, dz = p1.z - p0.z, L2 = dx * dx + dz * dz; const fx = p0.x - cx, fz = p0.z - cz;
@@ -1518,7 +1526,7 @@ function start(opts = {}) {
         if (o.ob === 'box') { if (boxLive(o) && !(o.kind === 'rail' && p.ox !== undefined && Math.hypot(clamp(p.ox, o.x0, o.x1) - p.ox, clamp(p.oz, o.z0, o.z1) - p.oz) < 2.6)) { t = segBox(p0, p1, o); if (t !== null && t < tw) p.hitSid = o.sid || 0; } }
         else if (o.ob === 'tree') { if (W.trees.has(o.id)) t = segCircle(p0, p1, o.x, o.z, o.r, o.st === 'stand' || o.st === 'fall' ? 8 : 0.4); }
         else if (o.ob === 'rock') { if (W.rocks.has(o.id)) t = segCircle(p0, p1, o.x, o.z, o.s * 0.85, o.s * 0.9); }
-        else if (o.ob === 'struct') { if (W.structs.has(o.id) && o.built && !isPiece(o)) t = segCircle(p0, p1, o.x, o.z, o.r, BUILDS[o.type].h); }
+        else if (o.ob === 'struct') { if (W.structs.has(o.id) && o.built && !isPiece(o)) t = o.type === 'lumber_mill' ? segMill(p0, p1, o) : segCircle(p0, p1, o.x, o.z, o.r, BUILDS[o.type].h); }
         if (t !== null && t < tw) { tw = t; p.hitSt = o.ob === 'struct' ? o.id : 0; if (o.ob !== 'box') p.hitSid = 0; }
       });
       if (hit && (tw > 1 || Math.sqrt(hd) / (L || 1) < tw)) { projs.splice(i, 1); projHitChar(p, hit.c, hit.q); continue; }
@@ -2446,7 +2454,7 @@ function start(opts = {}) {
     let x = +m.x, z = +m.z, rot = +m.rot || 0, slot; if (!Number.isFinite(x) || !Number.isFinite(z)) return;
     const machine = S.POWER[m.type];
     if (machine && !Number.isFinite(rot)) return;
-    if (c.deck && machine && m.type !== 'sawmill') return c.msg('Power machinery needs a site on land.', 'info', 'build');
+    if (c.deck && machine) return c.msg('Power machinery needs a site on land.', 'info', 'build');
     if (c.deck) return shipBuild(c, m, B);
     if (B.boat) {   // a boat is built where it floats
       if (Math.hypot(x - c.x, z - c.z) > 9) return c.msg('Too far away to place that.', 'info'); if (!S.boatFits(S.BOATS[m.type], x, z, rot)) return c.msg(`The water there is too shallow for a ${B.name.toLowerCase()}.`, 'info');

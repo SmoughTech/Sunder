@@ -290,6 +290,7 @@ function pushOutObstacles(p, r, o) {
   Col.near(p.x, p.z, 2.5, b => {
     const bt = b.box ? (b.y0 || 0) + b.h : b.h; if (p.y - r > bt) return; if (b.box && p.y + r < (b.y0 || 0)) return;
     if (b.box) { const cx = clamp(p.x, b.x0, b.x1), cz = clamp(p.z, b.z0, b.z1); const dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz; if (d2 >= r * r) return; const pen = r - Math.sqrt(d2); if (bt - (p.y - r) < pen + 0.05 && o) { p.y = bt + r; return; } if (d2 > 1e-8) { const d = Math.sqrt(d2); p.x = cx + dx / d * r; p.z = cz + dz / d * r; } else { const l = p.x - b.x0, rr = b.x1 - p.x, f = p.z - b.z0, bk = b.z1 - p.z, m = Math.min(l, rr, f, bk); if (m === l) p.x = b.x0 - r; else if (m === rr) p.x = b.x1 + r; else if (m === f) p.z = b.z0 - r; else p.z = b.z1 + r; } return; }
+    if (b.mill) { SH.millContact(b, p, r); return; }
     const R = b.r + r; const dx = p.x - b.x, dz = p.z - b.z; const d2 = dx * dx + dz * dz; if (d2 >= R * R) return;
     const d = Math.sqrt(d2) || 1e-4; const pen = R - d;
     if (bt - (p.y - r) < pen && o) { p.y = bt + r; o.x = p.x - (p.x - o.x) * 0.86; o.z = p.z - (p.z - o.z) * 0.86; return; }
@@ -302,11 +303,12 @@ function circleObstacles(p, r) {
   Col.near(p.x, p.z, 2.5, b => {
     if (b.high) return;
     if (b.box) { const cx = clamp(p.x, b.x0, b.x1), cz = clamp(p.z, b.z0, b.z1); const dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz; if (d2 >= r * r) return; if (d2 > 1e-8) { const d = Math.sqrt(d2); p.x = cx + dx / d * r; p.z = cz + dz / d * r; } else { const l = p.x - b.x0, rr = b.x1 - p.x, f = p.z - b.z0, bk = b.z1 - p.z, m = Math.min(l, rr, f, bk); if (m === l) p.x = b.x0 - r; else if (m === rr) p.x = b.x1 + r; else if (m === f) p.z = b.z0 - r; else p.z = b.z1 + r; } return; }
+    if (b.mill) { SH.millContact(b, p, r); return; }
     if (b.h < 0.3) return; const R = b.r + r; const dx = p.x - b.x, dz = p.z - b.z; const d = Math.hypot(dx, dz); if (d < R && d > 1e-4) { p.x = b.x + dx / d * R; p.z = b.z + dz / d * R; } });
   if (p.x > SH.DUN.x) return;
   const lim = ARENA - r; p.x = clamp(p.x, SH.XMIN + r, lim); p.z = clamp(p.z, -lim, SH.ZMAX - r);
 }
-function insideObstacle(p) { let hit = false; Col.near(p.x, p.z, 2, b => { if (b.box) { if (p.y < (b.y0 || 0) + b.h && p.y > (b.y0 || 0) && p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1) hit = true; return; } if (p.y < b.h && Math.hypot(p.x - b.x, p.z - b.z) < b.r) hit = true; }); return hit || (p.x <= SH.DUN.x && (Math.abs(p.x) > ARENA || Math.abs(p.z) > ARENA)); }
+function insideObstacle(p) { let hit = false; Col.near(p.x, p.z, 2, b => { if (b.box) { if (p.y < (b.y0 || 0) + b.h && p.y > (b.y0 || 0) && p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1) hit = true; return; } if (p.y < b.h && (b.mill ? SH.millContact(b, p) === 0 : Math.hypot(p.x - b.x, p.z - b.z) < b.r)) hit = true; }); return hit || (p.x <= SH.DUN.x && (Math.abs(p.x) > ARENA || Math.abs(p.z) > ARENA)); }
 
 /* feed / flash */
 function feed(text, cls) {

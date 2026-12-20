@@ -407,6 +407,7 @@ body.inventory-open #fbar{display:none!important}
     <div class="powerRow"><span id="powerRecipe"></span><b id="powerPercent"></b></div>
     <div class="powerTrack"><div id="powerProgress"></div></div>
     <div class="powerRow"><span>Logs in pallets <b id="powerLogs"></b></span><span>Planks stored <b id="powerPlanks"></b></span></div>
+    <small id="powerInherited" class="hidden">Your sawmill settings and progress carried over. Check “Saw logs automatically” and apply the order to resume.</small>
     <form id="powerOrder">
       <label><input id="powerEnabled" type="checkbox"> Saw logs automatically</label>
       <div class="powerRow">
@@ -414,7 +415,7 @@ body.inventory-open #fbar{display:none!important}
         <label>Plank target<input type="number" min="0" max="9999" required id="powerTarget"></label>
       </div>
       <small>Set the target to 0 to keep cutting until storage fills.</small>
-      <div class="powerRow"><button id="powerSave" class="mini" type="submit">Apply order</button><button id="powerCraft" class="mini" type="button" title="Cut planks into sticks under Supplies">Manual crafting</button></div>
+      <div class="powerRow"><button id="powerSave" class="mini" type="submit">Apply order</button></div>
     </form>
     <small id="powerStorage"></small>
   </div>

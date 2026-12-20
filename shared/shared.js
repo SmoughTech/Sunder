@@ -1375,7 +1375,7 @@
     stair: { x: 0, w: 0.6, z0: 1.2, z1: 4.6 }, hatch: [0, 2.9], ladder: [0, 1.2],
     // Two pairs of broadside mounts, with the shot and powder stores amidships.
     guns: [[-2.75, -5.2], [2.75, -5.2], [-2.75, 4.4], [2.75, 4.4]],
-    racks: [[-0.9, -3.6], [0.9, -3.6]], rackCap: 24, gunReach: 1.4,
+    racks: [[-1.1, -3.6], [1.1, -3.6]], rackCap: 24, gunReach: 1.4,
     // Levels 0 and 1 are the decks, 2 is the lookout, 3 and 4 are the two directions on the rope ladder.
     nest: { x: 0, z: -2.4, y: 18, r: 1.2, step: .4, speed: 2.4, reach: .95 },
     masts: [[0, 7.2, 0.34], [0, -1.2, 0.38], [0, -6.6, 0.3]],
@@ -1420,9 +1420,15 @@
   function hullHalfOf(sp, z) { return sp === 'sailboat' ? sloopHalf(z) : hullHalf(z); }
   function hullHalf(z) { if (z > 12 || z < -12) return 0; if (z > 3) return 3.6 * Math.sqrt(Math.max(0, 1 - ((z - 3) / 9) ** 2)); if (z < -7.5) return 3.6 - 0.68 * (-7.5 - z) / 4.5; return 3.6; }
   /* on the stairs: the height of the tread under you (from the waterline), or null when you are not on them */
-  function stairY(x, z, sp) { const G = SHIPS[sp] || GALLEON, st = G.stair; if (Math.abs(x - st.x) > st.w + 0.02 || z <= st.z0 || z >= st.z1) return null; return G.deck[1] + (G.deck[0] - G.deck[1]) * (z - st.z0) / (st.z1 - st.z0); }
+  function stairY(x, z, sp) { const G = SHIPS[sp] || GALLEON, st = G.stair; if (Math.abs(x - st.x) > st.w || z <= st.z0 || z >= st.z1) return null; return G.deck[1] + (G.deck[0] - G.deck[1]) * (z - st.z0) / (st.z1 - st.z0); }
   /* after a step aboard: walking the stairs carries you from one deck to the other */
-  function deckStairs(sp, D) { if (!SHIPS[sp]) return; const st = SHIPS[sp].stair; if (Math.abs(D.lx - st.x) > st.w + 0.02 || D.lz <= st.z0 || D.lz >= st.z1) return; D.lvl = (D.lz - st.z0) / (st.z1 - st.z0) > 0.5 ? 0 : 1; }
+  function deckStairs(sp, D) {
+    if (!SHIPS[sp] || D.lvl >= 2 || stairY(D.lx, D.lz, sp) === null) return;
+    const st = SHIPS[sp].stair;
+    D.lvl = D.lz > (st.z0 + st.z1) / 2 ? 0 : 1;
+  }
+  const RACK_W = .44, RACK_L = .68;
+  function rackOffset(d, half) { return d - Math.max(-half, Math.min(half, d)); }
   function deckFree(lvl, x, z, r, sp) {
     r = r || 0.3; const G = SHIPS[sp] || GALLEON, hullHalf = q => hullHalfOf(sp, q), st = G.stair, ax = Math.abs(x - st.x), big = Math.max(0, r - 0.3);
     if (lvl >= 2) {
@@ -1434,16 +1440,20 @@
       if (z < G.zu[0] || z > G.zu[1] || Math.abs(x) > hullHalf(z) - 0.35 - r * 0.5) return false; for (const [mx, mz, mr] of G.masts) if (Math.hypot(x - mx, z - mz) < mr + r) return false; if (Math.hypot(x - G.wheel[0], z - G.wheel[1]) < 0.35 + r) return false;
       if (sp === 'galleon') {
         if (big && Math.hypot(x - G.nest.x, z - G.nest.z) < .8 + r) return false;
-        for (const [rx, rz] of G.racks) if (Math.abs(x - rx) < .44 + r && Math.abs(z - rz) < .68 + r) return false;
+        for (const [rx, rz] of G.racks) {
+          const dx = x - rx, dz = z - rz;
+          if (Math.abs(dx) < RACK_W + r && Math.abs(dz) < RACK_L + r &&
+              (big || Math.hypot(rackOffset(dx, RACK_W), rackOffset(dz, RACK_L)) < r)) return false;
+        }
         // Reserve the mounts for construction. Crew can walk across an empty mount.
         if (big) for (const [gx, gz] of G.guns) if (Math.hypot(x - gx, z - gz) < .65 + r) return false;
       }
       if (big) { if (ax < st.w + 0.5 + r && z > st.z0 - 0.5 - r && z < st.z1 + 0.9 + r) return false; }   // nothing gets built on or at the head of the stairs
-      else { if (ax > st.w && ax < st.w + 0.42 && z > st.z0 - 0.4 && z < st.z1 - 0.25) return false; if (ax <= st.w + 0.42 && z > st.z0 - 0.45 && z <= st.z0) return false; }   // the rails round the stairwell: the way in is at the head of the stairs
+      else { if (ax > st.w && ax < st.w + 0.42 && z > st.z0 - 0.4 && z < st.z1) return false; if (ax <= st.w + 0.42 && z > st.z0 - 0.45 && z <= st.z0) return false; }   // the rails round the stairwell: the way in is at the head of the stairs
       return true; }
     if (z < G.zl[0] || z > G.zl[1] || Math.abs(x) > hullHalf(z) - 0.55 - r * 0.5) return false;
     if (big) { if (ax < st.w + 0.5 + r && z > st.z0 - 0.9 - r && z < st.z1 + 0.5 + r) return false; }
-    else { if (ax > st.w && ax < st.w + 0.42 && z > st.z0 + 0.3 && z < st.z1 + 0.4) return false; if (ax <= st.w + 0.42 && z >= st.z1 && z < st.z1 + 0.45) return false; }   // the sides of the stairs: the way up is at their foot
+    else { if (ax > st.w && ax < st.w + 0.42 && z > st.z0 && z < st.z1 + 0.4) return false; if (ax <= st.w + 0.42 && z >= st.z1 && z < st.z1 + 0.45) return false; }   // the sides of the stairs: the way up is at their foot
     for (const [bx, bz] of G.beds) if (Math.abs(x - bx) < 0.48 + r * 0.8 && Math.abs(z - bz) < 1.05 + r * 0.8) return false;
     for (const [cx, cz, cr] of G.chests) { const w = Math.abs(Math.sin(cr)) > 0.5 ? [0.32, 0.5] : [0.5, 0.32]; if (Math.abs(x - cx) < w[0] + r * 0.8 && Math.abs(z - cz) < w[1] + r * 0.8) return false; }
     return true;
@@ -1517,6 +1527,86 @@
     const B = BOATS[sp], L = B.len / 2; let tz = Math.max(-L + 0.5, Math.min(L - 0.8, z)), h = Math.max(0, boatHalf(sp, tz) - (SHIPS[sp] ? 0.75 : 0.3)), tx = Math.max(-h, Math.min(h, x));
     for (let k = 0; k < 40 && !boatDeckFree(sp, lvl, tx, tz, 0.3, extra); k++) { tz += tz > -0.5 ? -0.2 : 0.2; tx *= 0.8; }
     return boatDeckFree(sp, lvl, tx, tz, 0.3, extra) ? [tx, tz] : null;
+  }
+  // Preserve the takeoff frame while a ship translates and turns under a jump.
+  function carryShipJump(pos, prev, boat, yaw) {
+    if (Math.abs(boat.x - prev.x) + Math.abs(boat.z - prev.z) < 2) {
+      const x = pos.x - prev.x, z = pos.z - prev.z, s = Math.sin(yaw - prev.yaw), co = Math.cos(yaw - prev.yaw);
+      pos.x = boat.x + x * co + z * s;
+      pos.z = boat.z - x * s + z * co;
+    }
+    prev.x = boat.x; prev.z = boat.z; prev.yaw = yaw;
+  }
+  // Contact with the deck and clearance for walking are different. A rail,
+  // gun or crate can obstruct the landing point without opening a hole there.
+  function clearDeckSpot(sp, lvl, x, z, extra) {
+    if (boatDeckFree(sp, lvl, x, z, .3, extra)) return [x, z];
+    // Search around the obstruction, not towards the ship's centre. Never
+    // relocate someone from the walkway through a handrail onto the stairs.
+    for (let i = 0; i <= 32; i++) {
+      const r = i ? i * .075 : .01;
+      for (let j = 0; j < 16; j++) {
+        const a = j * Math.PI / 8, tx = x + r * Math.cos(a), tz = z + r * Math.sin(a);
+        if (stairY(tx, tz, sp) === null && boatDeckFree(sp, lvl, tx, tz, .3, extra)) return [tx, tz];
+      }
+    }
+    return null;
+  }
+  // Only for a passenger descending onto the ship they jumped from. Past
+  // the physical hull they are free to jump overboard or onto another ship.
+  function shipLanding(sp, x, z, y, extra) {
+    const G = SHIPS[sp];
+    if (!G || Math.abs(z) >= G.L || Math.abs(x) >= hullHalfOf(sp, z)) return null;
+    const floor = stairY(x, z, sp) ?? G.deck[0];
+    if (y > floor + .001) return null;
+    const D = { lx: x, lz: z, lvl: 0 };
+    deckStairs(sp, D);
+    const p = clearDeckSpot(sp, D.lvl, x, z, extra);
+    if (!p) return null;
+    [D.lx, D.lz] = p;
+    return D;
+  }
+  // The server, prediction and small network corrections all move through
+  // the same sequence of short steps in ship coordinates.
+  function moveDeck(sp, D, dx, dz, extra) {
+    const G = SHIPS[sp], st = G?.stair;
+    const free = (x, z) => boatDeckFree(sp, D.lvl, x, z, .3, extra);
+    if (!free(D.lx, D.lz)) {
+      const p = G && D.lvl < 2 ? clearDeckSpot(sp, D.lvl, D.lx, D.lz, extra) : boatDeckSpot(sp, D.lvl, D.lx, D.lz, extra);
+      if (!p) return;
+      [D.lx, D.lz] = p;
+    }
+    const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / .08));
+    dx /= n; dz /= n;
+    for (let i = 0; i < n; i++) {
+      const x = D.lx, z = D.lz;
+      let nx = x + dx, nz = z + dz;
+      if (!free(nx, nz)) {
+        // Project onto rounded rack corners so a glancing approach slides
+        // into the aisle. A straight push against a flat face still stops.
+        if (G?.racks && D.lvl === 0) for (const [rx, rz] of G.racks) {
+          const ax = rackOffset(nx - rx, RACK_W), az = rackOffset(nz - rz, RACK_L);
+          const d = Math.hypot(ax, az);
+          if (d > 0 && d < .3) {
+            const k = .30001 / d - 1;
+            if (free(nx + ax * k, nz + az * k)) { nx += ax * k; nz += az * k; }
+          }
+        }
+        if (!free(nx, nz)) {
+          // Guide a near miss around the end of a stair post. The sides
+          // stay solid along the whole slope, even at low frame rates.
+          const lip = st && (D.lvl === 0 ? z >= st.z1 && nz < st.z1 : D.lvl === 1 && z <= st.z0 && nz > st.z0);
+          if (lip && Math.abs(dx) < Math.abs(dz) * .5 && Math.abs(x - st.x) > st.w && Math.abs(x - st.x) < st.w + .42) {
+            nx = x + Math.sign(x - st.x) * (Math.abs(x - st.x) < st.w + .21 ? -1 : 1) * Math.abs(dz);
+            nz = z;
+            if (!free(nx, nz)) break;
+          } else if (free(nx, z)) nz = z;
+          else { nx = x; if (!free(x, nz)) nz = z; }
+        }
+      }
+      D.lx = nx; D.lz = nz;
+      deckStairs(sp, D);
+    }
   }
   // can a boat's hull sit here? (deep enough under its bow, middle and stern)
   function boatFits(B, x, z, yaw) { const fx = Math.sin(yaw), fz = Math.cos(yaw), L = B.len * 0.42; for (const k of [-L, 0, L]) if (waterDepth(x + fx * k, z + fz * k) < B.draft) return false; if (B.beam > 3) for (const k of [-L * 0.5, L * 0.3]) for (const sd of [-1, 1]) if (waterDepth(x + fx * k + fz * sd * B.beam * 0.42, z + fz * k - fx * sd * B.beam * 0.42) < B.draft * 0.6) return false; return inWorld(x, z, 3); }
@@ -2651,7 +2741,7 @@
     return Math.random() < chance * (head ? .6 : 1);
   }
 
-  const SHARED = { LIMB_CAPACITY, LIMB_CRITICAL, damageLimb, severHit, HANDLES, HEADS, PADDING, ladderReach, ladderPosition, sailTrim, sailDrive, windGust, galleonArtillery, gunObstacles, SHIP_SAILS, SHIP_ANCHOR, sailLevels, sailPower, quiverOk, QUIVER_SLOTS, TOWN_ADDONS, TRANSMUTE_COST, PEDDLER_GOODS, PEDDLER_BUYS, MINE, PET_GEAR, petBagSlots, MOBA, inMoba, inMobaWide, mobaWallAt, mobaDirt, mobaRock, mobaTop, mobaRiver, mobaRiverX, mobaZone, mobaH, mobaScenery, MOBA_LV, mobaGate, mobaRanked, structHp, isDoorPiece, onMass, massQ, coastZ, ENCH, ENCH_RARITY, ENCH_COL, enchKind, enchFits, enchRoll, enchName, enchDrop, WEST, XMIN, genMass, genIsleLife, genMasses, genWest, genTreasure, terrain: () => TERR, WAY, wayCost, genWaystones, PACKS, invSizeOf, DIVE, diveStep, breathOf, hullPush, stairY, deckStairs, sandAt, CRITTERS, CRITTER_K, SEASONS, SEASON_DAYS, WEATHERS, seasonOf, boatHalf, boatDeckY, boatDeckFree, boatDeckSpot, wind, SAIL_NAMES, dockBoxes, crabIsle, faeIsle, WAVES, waveSwell, waveH, pirateFort, hexRef, hexRefAt, DUAL, offhandable, dualOff, GALLEON, SHIPS, hullHalfOf, hullHalf, deckFree, SEA_BARREL, SEA_REMAINS, FISH, FISHING, BOATS, boatStep, boatFits, DOCK, genSea, SEA, ZMAX, inWorld, clampWX, clampWZ, seabed, PREFABS, prefabPlan, prefabFrame, prefabLevel, LIGHTS, BREED, PENS, PEN_MEAT, quarterTurn, penBoxes, penYardPt, animalTitle, youngScale, GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, isCookingFire, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, WATER_METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, starAttrs, VENDOR_GOODS, PEDDLE, metalText, METAL_ARMOR, metalArmor, METAL_ARMS, metalArm, isKnife, UPKEEP_GOLD, UPKEEP_DECAY, upkeepPay, upkeepHours, UPKEEP_SEC, UPKEEP_STASH, STASH_ITEMS, stashCap, TOWERS, towerRot, towerLadder, towerBoxes, floorTopAt, fireplaceBase, PAL, palPath, palEnds, palAttach, edgeFloors, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
+  const SHARED = { LIMB_CAPACITY, LIMB_CRITICAL, damageLimb, severHit, HANDLES, HEADS, PADDING, ladderReach, ladderPosition, sailTrim, sailDrive, windGust, galleonArtillery, gunObstacles, SHIP_SAILS, SHIP_ANCHOR, sailLevels, sailPower, quiverOk, QUIVER_SLOTS, TOWN_ADDONS, TRANSMUTE_COST, PEDDLER_GOODS, PEDDLER_BUYS, MINE, PET_GEAR, petBagSlots, MOBA, inMoba, inMobaWide, mobaWallAt, mobaDirt, mobaRock, mobaTop, mobaRiver, mobaRiverX, mobaZone, mobaH, mobaScenery, MOBA_LV, mobaGate, mobaRanked, structHp, isDoorPiece, onMass, massQ, coastZ, ENCH, ENCH_RARITY, ENCH_COL, enchKind, enchFits, enchRoll, enchName, enchDrop, WEST, XMIN, genMass, genIsleLife, genMasses, genWest, genTreasure, terrain: () => TERR, WAY, wayCost, genWaystones, PACKS, invSizeOf, DIVE, diveStep, breathOf, hullPush, stairY, deckStairs, sandAt, CRITTERS, CRITTER_K, SEASONS, SEASON_DAYS, WEATHERS, seasonOf, boatHalf, boatDeckY, boatDeckFree, boatDeckSpot, moveDeck, shipLanding, carryShipJump, wind, SAIL_NAMES, dockBoxes, crabIsle, faeIsle, WAVES, waveSwell, waveH, pirateFort, hexRef, hexRefAt, DUAL, offhandable, dualOff, GALLEON, SHIPS, hullHalfOf, hullHalf, deckFree, SEA_BARREL, SEA_REMAINS, FISH, FISHING, BOATS, boatStep, boatFits, DOCK, genSea, SEA, ZMAX, inWorld, clampWX, clampWZ, seabed, PREFABS, prefabPlan, prefabFrame, prefabLevel, LIGHTS, BREED, PENS, PEN_MEAT, quarterTurn, penBoxes, penYardPt, animalTitle, youngScale, GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, isCookingFire, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, WATER_METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, starAttrs, VENDOR_GOODS, PEDDLE, metalText, METAL_ARMOR, metalArmor, METAL_ARMS, metalArm, isKnife, UPKEEP_GOLD, UPKEEP_DECAY, upkeepPay, upkeepHours, UPKEEP_SEC, UPKEEP_STASH, STASH_ITEMS, stashCap, TOWERS, towerRot, towerLadder, towerBoxes, floorTopAt, fireplaceBase, PAL, palPath, palEnds, palAttach, edgeFloors, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   SHARED.nearestPlant = nearestPlant;
   SHARED.QUICK_STEP = QUICK_STEP;
   SHARED.quickStepSpeed = quickStepSpeed;

@@ -152,8 +152,77 @@ const { chromium } = require('playwright');
       check(Math.abs(c.rope-.25)<.002,'climbing down');
       aboard(0,2,-2.7);
       check(c.rope==null && c.groundY===SH.WL+2,'back on deck');
+
+      // Keep the camera aligned with this rotated ship. Run local prediction
+      // without a server snapshot that could pull a falling sailor back aboard.
+      G.camYaw = ship.yaw;
+      SH.setTerrain({ N:2, E:100, res:200, H:[-8,-8,-8,-8] });
+      const { racks, nest, stair, deck } = SH.GALLEON;
+      const frame = () => { predict(1/60); deckPlace(); };
+      function start(lx,lz) {
+        Input.keys = {};
+        Net.deck = { id:50, lvl:0, lx, lz };
+        Net.sta = SH.STA.max;
+        c.vel.set(0,0,0);
+        frame();
+      }
+      function walkTo(z) {
+        const dir = Math.sign(z-Net.deck.lz);
+        Input.keys = dir > 0 ? { KeyS:true } : { KeyW:true };
+        for (let i=0; i<150 && dir*(z-Net.deck.lz)>0; i++) {
+          const y = Net.localY;
+          frame();
+          check(Net.deck?.id===50 && Math.abs(Net.localY-y)<.05, 'abrupt deck height change');
+        }
+        check(Math.abs(Net.deck.lz-z)<.06, 'blocked on the way to deck z='+z);
+      }
+      // A glancing approach at the end post should enter the stairs, while
+      // walking across the side rail must leave us on the upper deck.
+      start(stair.x+stair.w+.1,stair.z1+.3);
+      walkTo(stair.z0-.3);
+      check(Net.deck.lvl===1 && Net.localY===SH.WL+deck[1], 'walk down into the hold');
+      walkTo(stair.z1+.3);
+      check(Net.deck.lvl===0 && Net.localY===SH.WL+deck[0], 'walk back up to the deck');
+      start(stair.x+stair.w+.8,stair.z1-.15);
+      Input.keys = { KeyA:true };
+      for (let i=0; i<30; i++) frame();
+      check(Net.deck.lx>stair.x+stair.w && Net.localY===SH.WL+deck[0], 'rail blocks side entry');
+
+      for (const [x,z] of racks) {
+        start(x,z-1.85);
+        Input.keys = { KeyS:true };
+        tryJump();
+        check(Net.localVy>0, 'jump toward rack '+x);
+        for (let i=0; i<60; i++) {
+          if (i===36) Input.keys = {};
+          frame();
+          if (i===20) check(Net.localY>SH.WL+deck[0]+.5, 'clear the rack in midair');
+          check(!Net.swim && Net.localY>=SH.WL+deck[0]-.01, 'fell through rack '+x);
+        }
+        const d = Net.deck;
+        check(d?.id===50 && d.lvl===0 && SH.boatDeckFree('galleon',0,d.lx,d.lz,.3),
+          'land on walkable deck by rack '+x);
+        // One last airborne snapshot must not detach the predicted landing.
+        // If the server chose the other side of an obstacle, reconcile to it
+        // on confirmation. A gradual correction cannot cross a solid rack.
+        row[23] = 0;
+        applyRow(e,row,true);
+        check(Net.deck === d, 'late airborne snapshot detached landing');
+        row[23] = 50; row[24] = x + (d.lx > x ? -.75 : .75); row[25] = z;
+        applyRow(e,row,true);
+        check(Net.deck.lx===row[24] && Net.deck.lz===z, 'confirmed landing on opposite side of rack');
+        // Brush the inside corner instead of starting perfectly centered.
+        start(Math.sign(x)*.45,z-1.3);
+        walkTo(nest.z-.3);
+        check(useTarget(c,Net.you)?.kind==='nest', 'reach ladder between racks from side '+x);
+      }
+      start(2.7,nest.z);
+      Input.keys = { KeyD:true };
+      tryJump();
+      for (let i=0; i<90; i++) frame();
+      check(!Net.deck && Net.swim, 'jumping beyond the hull still reaches the water');
     });
     assert.deepEqual(errors, []);
-    console.log('Galleon crew controls, artillery, independent sail cloth, wind trim and ladder camera passed.');
+    console.log('Galleon crew controls, artillery, independent sail cloth, wind trim, ladder camera, stairs and rack jumps passed.');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

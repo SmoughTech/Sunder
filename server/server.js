@@ -1233,16 +1233,32 @@ function start(opts = {}) {
     }
     let dx = c.dx, dz = c.dz; if (c.state !== 'active' || c.sleep) { dx = 0; dz = 0; }
     const acc = 22 * dt, ex = dx - c.vx, ez = dz - c.vz, el = Math.hypot(ex, ez); if (el > acc) { c.vx += ex / el * acc; c.vz += ez / el * acc; } else { c.vx = dx; c.vz = dz; }
-    const s = Math.sin(b.yaw), co = Math.cos(b.yaw), lvx = c.vx * co - c.vz * s, lvz = c.vx * s + c.vz * co; let nx = D.lx + lvx * dt, nz = D.lz + lvz * dt; const r = 0.3, F = (x, z) => S.boatDeckFree(b.sp, D.lvl, x, z, r, b.furn);
-    if (!F(nx, nz)) { if (F(nx, D.lz)) nz = D.lz; else if (F(D.lx, nz)) nx = D.lx; else { nx = D.lx; nz = D.lz; if (!F(nx, nz)) { const sp = S.boatDeckSpot(b.sp, D.lvl, nx, nz, b.furn); if (sp) { nx = sp[0]; nz = sp[1]; } } } }   // (stuck inside something: step out of it)
+    const s = Math.sin(b.yaw), co = Math.cos(b.yaw), lvx = c.vx * co - c.vz * s, lvz = c.vx * s + c.vz * co;
+    const ox = D.lx, oz = D.lz;
+    S.moveDeck(b.sp, D, lvx * dt, lvz * dt, b.furn);
     if (!isGalleon(b) && D.lvl === 0 && (Math.abs(lvx) + Math.abs(lvz)) > 0.5) {   // a small boat has no rail: keep walking at the side and you step out, into the water or onto whatever is there
-      const tx = D.lx + lvx * dt * 4, tz = D.lz + lvz * dt * 4, B = S.BOATS[b.sp]; if ((Math.abs(tx) > S.boatHalf(b.sp, clamp(tz, -B.len / 2 + 0.05, B.len / 2 - 0.05)) - 0.12 || Math.abs(tz) > B.len / 2 - 0.15) && !F(tx, tz) && nx === D.lx && nz === D.lz) { c.edgeT = (c.edgeT || 0) + dt; if (c.edgeT > 0.22) { c.edgeT = 0; const l = Math.hypot(lvx, lvz), ox = D.lx + lvx / l * 0.75, oz = D.lz + lvz / l * 0.75, [wx, wz] = toWorld(b, ox, oz); if (freeAt(wx, wz) !== null || S.waterDepth(wx, wz) > 0.3) { const vx = c.vx, vz = c.vz; leaveDeck(c, wx, wz, 0.01, true); c.vx = vx; c.vz = vz; c.noBoardT = W.clock + 0.8; return; } } } else c.edgeT = 0; }
-    D.lx = nx; D.lz = nz; S.deckStairs(b.sp, D);
+      const tx = D.lx + lvx * dt * 4, tz = D.lz + lvz * dt * 4, B = S.BOATS[b.sp]; if ((Math.abs(tx) > S.boatHalf(b.sp, clamp(tz, -B.len / 2 + 0.05, B.len / 2 - 0.05)) - 0.12 || Math.abs(tz) > B.len / 2 - 0.15) && !S.boatDeckFree(b.sp, D.lvl, tx, tz, .3, b.furn) && ox === D.lx && oz === D.lz) { c.edgeT = (c.edgeT || 0) + dt; if (c.edgeT > 0.22) { c.edgeT = 0; const l = Math.hypot(lvx, lvz), ox = D.lx + lvx / l * 0.75, oz = D.lz + lvz / l * 0.75, [wx, wz] = toWorld(b, ox, oz); if (freeAt(wx, wz) !== null || S.waterDepth(wx, wz) > 0.3) { const vx = c.vx, vz = c.vz; leaveDeck(c, wx, wz, 0.01, true); c.vx = vx; c.vz = vz; c.noBoardT = W.clock + 0.8; return; } } } else c.edgeT = 0; }
+  }
+  function landOnDeck(c, b, lvl, lx, lz) {
+    const vx = c.vx, vz = c.vz;
+    deckBoard(c, b, lvl, lx, lz);
+    c.vx = vx; c.vz = vz; c.shipAir = 0;
+    ev({ k: 'tp', id: c.id }); ev({ k: 'thud', x: r2(c.x), z: r2(c.z) });
   }
   function stepDecks() {
-    for (const b of W.chars.values()) if (isBoat(b)) { b._dx = b._px === undefined ? 0 : b.x - b._px; b._dz = b._pz === undefined ? 0 : b.z - b._pz; b._px = b.x; b._pz = b.z; }
-    for (const c of W.chars.values()) if (c.shipAir) { const b = W.chars.get(c.shipAir); if (!b || c.deck || c.swim || c.y <= c.gy + 0.02 || !c.alive) { c.shipAir = 0; continue; } if (Math.abs(b._dx) + Math.abs(b._dz) < 2) { c.x += b._dx; c.z += b._dz; } }
     const ships = new Map(); for (const c of W.chars.values()) if (isBoat(c) && c.key) { ships.set(c.key, c); if ((c.fv | 0) < 3 && c.alive) shipFurniture(c); if (!c.furn) shipExtras(c); }
+    for (const c of W.chars.values()) if (c.shipAir) {
+      const b = W.chars.get(c.shipAir);
+      if (!b?.alive || c.deck || c.mount || c.climb || c.swim || !c.alive) { c.shipAir = 0; continue; }
+      S.carryShipJump(c, c.shipAirP, b, b.yaw);
+      // Already aboard at takeoff. New boarding restrictions and the
+      // rail catch must not make a returning passenger miss the deck.
+      if (isGalleon(b) && c.vy <= 0 && c.y <= S.WL + S.SHIPS[b.sp].deck[0] + .001) {
+        const [x, z] = toLocal(b, c.x, c.z), spot = S.shipLanding(b.sp, x, z, c.y - S.WL, b.furn);
+        if (spot) { landOnDeck(c, b, spot.lvl, spot.lx, spot.lz); continue; }
+      }
+      if (c.onGround) c.shipAir = 0;
+    }
     for (const st of W.structs.values()) if (st.ship) { const b = ships.get(st.ship); if (b && b.alive) placeFurn(st, b); }
     for (const c of W.chars.values()) { if (!c.deck) continue; const b = W.chars.get(c.deck.id);
       if (!b || !b.alive) { const D = c.deck; c.deck = null; c.y = S.WL - 1.2; if (c.sleep) wake(c); ev({ k: 'tp', id: c.id }); continue; }
@@ -1252,11 +1268,12 @@ function start(opts = {}) {
     // dropping or jumping onto a boat (from a dock, a stage, another boat) lands you aboard
     for (const b of ships.values()) { if (!b.alive || b.state !== 'active') continue; const R = S.BOATS[b.sp].len / 2 + 0.5, top = S.WL + S.boatDeckY(b.sp, 0);
       for (const c of charsNear(b.x, b.z, R)) { if (c.kind !== 'player' || !c.alive || c.state !== 'active' || c.deck || c.mount || c.climb || c.swim || c.carry || (c.noBoardT || 0) > W.clock) continue;
+        if (c.shipAir === b.id && isGalleon(b)) continue;
         if (b.owner && !sameSide(b.owner, c.name)) continue; let [lx, lz] = toLocal(b, c.x, c.z);
         if (isGalleon(b) && c.y > c.gy + 0.2 && c.y > top - 1.3 && c.y < top - 0.3 && c.vy < 2) { if (c.noRail === b.id && c.noRailT > W.clock) continue;   // in the air beside or over a galleon: you catch the rail and swing aboard
           if (Math.abs(lz) > S.SHIPS[b.sp].L + 0.6 || Math.abs(lx) > S.hullHalfOf(b.sp, clamp(lz, -S.SHIPS[b.sp].L + 0.5, S.SHIPS[b.sp].L - 1.5)) + 0.9) continue; const sp = S.boatDeckSpot(b.sp, 0, lx, lz, b.furn); if (!sp || Math.hypot(sp[0] - lx, sp[1] - lz) > 2.4) continue; lx = sp[0]; lz = sp[1]; }
         else { if (c.vy > 0.5 || c.y > top + 0.16 || c.y < top - 0.3) continue; if (!S.boatDeckFree(b.sp, 0, lx, lz, 0.25, b.furn)) continue; }
-        { const vx = c.vx, vz = c.vz; deckBoard(c, b, 0, lx, lz); c.vx = vx; c.vz = vz; c.shipAir = 0; } ev({ k: 'tp', id: c.id }); ev({ k: 'thud', x: r2(c.x), z: r2(c.z) }); } }
+        landOnDeck(c, b, 0, lx, lz); } }
   }
   /* what you can do aboard: take the helm, go below or up, climb out or over the side */
   const helmOf = b => isGalleon(b) ? S.SHIPS[b.sp].helm : [S.BOATS[b.sp].seats[0][0], S.BOATS[b.sp].seats[0][1] + 0.35];
@@ -1288,7 +1305,7 @@ function start(opts = {}) {
     const D = c.deck, b = D && W.chars.get(D.id); if (!b || D.lvl !== 0 || c.state !== 'active' || c.sleep || c.sta < 6) return;
     c.spend(STA.jump); c.band = null; offDeckInAir(c, b, STA.jumpVel * (1 + ((c.mods && c.mods.jump) || 0)));
   }
-  function offDeckInAir(c, b, vy) { const vx = c.vx, vz = c.vz; leaveDeck(c, undefined, undefined, 0.01, true); c.vy = vy; c.vx = vx; c.vz = vz; c.onGround = false; c.shipAir = b.id; c.noBoardT = W.clock + 0.25; c.noRail = b.id; c.noRailT = W.clock + 1.6; }
+  function offDeckInAir(c, b, vy) { const vx = c.vx, vz = c.vz; leaveDeck(c, undefined, undefined, 0.01, true); c.vy = vy; c.vx = vx; c.vz = vz; c.onGround = false; c.shipAir = b.id; c.shipAirP = { x: b.x, z: b.z, yaw: b.yaw }; c.noBoardT = W.clock + 0.25; c.noRail = b.id; c.noRailT = W.clock + 1.6; }
   /* boarding from outside: how far you are from the hull, and the deck spot nearest you */
   function hullDist(b, x, z) { const [lx, lz] = toLocal(b, x, z); if (lz > S.SHIPS[b.sp].L || lz < -S.SHIPS[b.sp].L) return Math.hypot(Math.max(0, Math.abs(lz) - S.SHIPS[b.sp].L), Math.max(0, Math.abs(lx) - (lz > 0 ? 0 : S.hullHalfOf(b.sp, -S.SHIPS[b.sp].L)))); return Math.max(0, Math.abs(lx) - S.hullHalfOf(b.sp, lz)); }
   /* the galleon's boarding ladders hang amidships, one each side: [distance to the nearer foot, which side] */
@@ -6183,7 +6200,10 @@ function start(opts = {}) {
     for (const c of W.chars.values()) if (c.mount) { const h = W.chars.get(c.mount); if (!h || !h.alive || h.state !== 'active' || c.state !== 'active') { dismount(c, true); continue; } if (isBoat(h) && c.seat) { const [sx, sz] = seatPos(h, c.seat); c.x = sx; c.z = sz; } else { c.x = h.x; c.z = h.z; } c.y = h.y + (isBoat(h) ? S.boatDeckY(h.sp, 0) : 0); c.gy = c.y; c.vx = h.vx; c.vz = h.vz; }
     // separation between living characters
     cgBuild();
-    for (const a of W.chars.values()) { if (a.state !== 'active' || a.dorm) continue; for (const b of charsNear(a.x, a.z, 2)) { if (b.id <= a.id || b.state !== 'active' || b.dorm) continue; if (a.mount || b.mount || a.sleep || b.sleep || a.deck || b.deck) continue; const R = a.rad + b.rad; const dx = b.x - a.x, dz = b.z - a.z, d2 = dx * dx + dz * dz; if (d2 > R * R || d2 < 1e-8) continue;
+    for (const a of W.chars.values()) { if (a.state !== 'active' || a.dorm) continue; for (const b of charsNear(a.x, a.z, 2)) { if (b.id <= a.id || b.state !== 'active' || b.dorm) continue; if (a.mount || b.mount || a.sleep || b.sleep || a.deck || b.deck) continue;
+      // Jumping clears deck until touchdown. Don't push the jumper and their own hull apart.
+      if (a.shipAir === b.id || b.shipAir === a.id) continue;
+      const R = a.rad + b.rad; const dx = b.x - a.x, dz = b.z - a.z, d2 = dx * dx + dz * dz; if (d2 > R * R || d2 < 1e-8) continue;
       const d = Math.sqrt(d2), p = (R - d) * 0.5; a.x -= dx / d * p; a.z -= dz / d * p; b.x += dx / d * p; b.z += dz / d * p;
     } }
     pmark('sep'); stepTrees(dt); stepItems(dt); stepStructs(dt); stepWagons(); stepProjectiles(dt); stepFish(dt); stepCritters(dt); if (tickN % 30 === 11) stepWeather(); stepLines(dt); stepSea(dt); pirateGuns(dt); stepSwallowed(dt); if (tickN % 150 === 77) stepFaeWild(); pmark('world');

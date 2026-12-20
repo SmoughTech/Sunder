@@ -57,6 +57,72 @@ function windChecks() {
   console.log('Wind direction, gusts, steering, furled sails, anchor, backing and rowing passed.');
 }
 
+function deckMovement(owner) {
+  const { c, send } = owner, G = S.GALLEON, st = G.stair;
+  const b = debug.spawnBoat('galleon', -530, 700, 0, c.name);
+  const stand = (x, z) => {
+    assert(S.boatDeckFree(b.sp, 0, x, z, .3, b.furn));
+    debug.deckBoard(c, b, 0, x, z);
+  };
+  const move = (mx, mz, ticks, jump = 0) => {
+    send({t:'in', mx, mz, jump});
+    for (let i = 0; i < ticks; i++) debug.tick();
+  };
+
+  // Even near the centre of the hull, a jump must not push the ship away.
+  for (const [x, z] of [[1.2, .2], [0, G.nest.z - .3], [0, st.z1 - 1]]) {
+    stand(x, z);
+    const y = c.y;
+    move(0, 0, 6, 1);
+    assert(c.y > y + .4, 'jump left the deck');
+    move(0, 0, 30);
+    assert.equal(c.deck?.id, b.id, 'landed on the same ship');
+    assert(Math.hypot(c.x - b.x - x, c.z - b.z - z, c.y - y) < .01, 'landed where the jump started');
+    assert(Math.hypot(b.x + 530, b.z - 700) < .01, 'jump did not move the ship');
+  }
+
+  // Release movement over each rack, where the floor used to reject the landing.
+  for (const [rx, rz] of G.racks) {
+    stand(0, rz + .2);
+    move(Math.sign(rx), 0, 9, 1);
+    assert(Math.abs(c.x - b.x) > .6, 'jump reached the rack');
+    move(0, 0, 30);
+    assert.equal(c.deck?.id, b.id, 'landed aboard by the rack');
+    assert(S.boatDeckFree(b.sp, 0, c.deck.lx, c.deck.lz, .3, b.furn));
+    assert(Math.hypot(c.deck.lx - rx, c.deck.lz - rz) < 1.2, 'landed nearby');
+  }
+  stand(0, G.racks[1][1] + .2);
+  move(1, 0, 30, 1);
+  assert(c.deck?.id === b.id && c.deck.lx > G.racks[1][0], 'jumped clear across the rack');
+
+  stand(.24, G.racks[0][1] - 1.6);
+  move(0, 1, 30);
+  assert(S.ladderReach(c.deck), 'walked between the racks to the ladder');
+  send({t:'nest', ship:b.id, up:true});
+  assert.equal(c.deck.lvl, 3);
+
+  stand(st.x + 1.5, st.z0 + 1);
+  move(-1, 0, 18);
+  assert(c.deck.lx > st.x + st.w && c.y === S.WL + G.deck[0], 'rail blocks side entry');
+  // Aim slightly into the end post. It should guide us onto the steps.
+  stand(st.x + st.w + .12, st.z1 + .5);
+  for (const dir of [-1, 1]) {
+    send({t:'in', mx:0, mz:dir});
+    for (let i = 0; i < 60; i++) {
+      const y = c.y;
+      debug.tick();
+      assert(Math.abs(c.y - y) < .12, 'no height snap on the stairs');
+    }
+    assert.equal(c.y, S.WL + G.deck[dir < 0 ? 1 : 0], 'crossed the entire stairway');
+  }
+
+  stand(2.8, .2);
+  move(1, 0, 40, 1);
+  assert(!c.deck && c.swim, 'jumping clear of the rail still goes overboard');
+  send({t:'in', mx:0, mz:0});
+  console.log('Galleon jumps, rack aisle, stair rails and both stair directions passed.');
+}
+
 function rigging(owner, mate) {
   const G = S.GALLEON, N = G.nest, c = owner.c;
   const x = -500, z = 700, yaw = .4;
@@ -103,12 +169,23 @@ function rigging(owner, mate) {
   assert.equal(c.deck.lvl, 0);
   assert.equal(c.y, S.WL + G.deck[0]);
   assert(S.boatDeckFree('galleon', 0, c.deck.lx, c.deck.lz, .3));
+  // Jump in place after coming down the ladder while the ship is still underway.
+  const bx = b.x, bz = b.z, { lx, lz } = c.deck;
+  owner.send({t:'in', mx:0, mz:0, jump:1});
+  step(6);
+  assert(c.y > S.WL + G.deck[0] + .4);
+  b.yaw += .08;
+  step(30);
+  assert(Math.hypot(b.x - bx, b.z - bz) > .05);
+  assert.equal(c.deck?.id, b.id);
+  assert(Math.hypot(c.deck.lx - lx, c.deck.lz - lz) < .05, 'jump stayed with the moving ship');
   console.log('Independent mast settings and moving ladder ascent, reversal, lookout, descent and replication passed.');
 }
 
 function exercise() {
   const owner = join('Captain'), mate = join('Gunner');
   rigging(owner, mate);
+  deckMovement(owner);
   const ship = debug.spawnBoat('galleon', -675, 720, .4, owner.c.name);
   const gun = ship.artillery, G = S.GALLEON;
   const count = (p, id) => debug.invCount(p.c, id);

@@ -459,7 +459,10 @@ for (let t = 1; t <= 5; t++) { const R = ['I', 'II', 'III', 'IV', 'V'][t - 1];
 defItem('iron_ball', { name: 'Iron Shot', slot: null, cat: 'Ammo', desc: 'Round iron shot for flintlocks. Forge 8 from an iron bar at an anvil. Every shot also burns a gunpowder satchel.' });
 defItem('stone_shot', { name: 'Stone Shot', slot: null, cat: 'Ammo', desc: 'Chipped pebbles for a flintlock: 2 stones make 8 by hand. Weak and wild. Every shot also burns a gunpowder satchel.' });
 defItem('silver_shot', { name: 'Silver Shot', slot: null, cat: 'Ammo', desc: 'Dense shot cast from silver coin at an anvil. Hits harder than iron. Every shot also burns a gunpowder satchel.' });
-defItem('powder_satchel', { name: 'Gunpowder Satchel', slot: null, cat: 'Ammo', desc: 'Black powder in a cloth satchel. A flintlock burns one with every shot. 2 charcoal, 1 flint and 2 fiber make 6 at a crafting table.' });
+defItem('powder_satchel', { name: 'Gunpowder Satchel', slot: null, cat: 'Ammo', desc: 'A cannon or flintlock burns one per shot. At a crafting table, 2 charcoal, 1 flint and 2 fiber make 6 satchels. Stow spares in the galleon’s powder kegs.' });
+defItem('iron_cannon', { name: 'Iron Cannon', slot: null, cat: 'Ship equipment', desc: 'Press F at an empty galleon mount to install. Press F to load a cannonball and a gunpowder satchel, then F again to fire.' });
+defItem('stone_cannonball', { name: 'Stone Cannonball', slot: null, cat: 'Naval ammo', desc: 'Load a galleon cannon with one ball and one gunpowder satchel. Hold Shift while loading to choose stone when carrying both kinds.' });
+defItem('iron_cannonball', { name: 'Iron Cannonball', slot: null, cat: 'Naval ammo', desc: 'Load a galleon cannon with one ball and one gunpowder satchel. The cannon uses iron first when you carry both kinds.' });
 // wands
 defItem('wand_fire', { name: 'Wand of Fire', slot: 'main', cat: 'Wand', wtype: 'wand', spell: 'fire', cd: 1.0, color: 0xff6a1a, desc: 'Fireballs that explode and burn.' });
 defItem('wand_frost', { name: 'Frost Wand', slot: 'main', cat: 'Wand', wtype: 'wand', spell: 'frost', cd: 0.45, color: 0x8fe3ff, desc: 'Ice shards freeze targets. Hit frozen people to shatter them.' });
@@ -819,6 +822,21 @@ function resourceModel(id) {
   else if (id.startsWith('portal_key_')) { const t = +id.slice(-1), col = [0, 0x9a7aff, 0xa86aff, 0xc05ae8, 0xe04ab8, 0xff3a6a][t]; const m = mat(0x8a7a5a, { metal: 0.8, rough: 0.35 }); const b = mk(cyl(0.012, 0.012, 0.18, 6), m, 0, 0.02, 0); b.rotation.z = Math.PI / 2; g.add(b); const r = mk(new THREE.TorusGeometry(0.04, 0.01, 6, 14), m, -0.11, 0.02, 0); r.rotation.x = Math.PI / 2; g.add(r);
     g.add(mk(box(0.03, 0.01, 0.04), m, 0.07, 0.02, 0.02)); g.add(mk(sph(0.025, 8), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.9 }), -0.11, 0.03, 0)); }
   else if (id === 'undead_essence') { const b = mk(sph(0.06, 8), mat(0x6a5a40, { rough: 1 })); b.scale.set(1, 1.1, 1); b.position.y = 0.06; g.add(b); const top = mk(cyl(0.03, 0.045, 0.04, 8), mat(0x6a5a40, { rough: 1 })); top.position.y = 0.13; g.add(top); const pw = mk(sph(0.055, 8), mat(0x16141a, { rough: 1 })); pw.scale.set(1.2, 0.3, 1.2); pw.position.set(0.09, 0.01, 0.03); g.add(pw); }
+  else if (id === 'iron_cannon') {
+    const cannon = ironCannonModel();
+    cannon.scale.setScalar(.46);
+    g.add(cannon);
+  }
+  else if (id === 'iron_cannonball' || id === 'stone_cannonball') {
+    const stone = id === 'stone_cannonball';
+    if (stone && !GEOS.stoneBall) {
+      GEOS.stoneBall = new THREE.IcosahedronGeometry(.14, 1);
+      GEOS.stoneBall.computeVertexNormals(); // Keep visible facets on the hewn stone.
+    }
+    const shape = stone ? GEOS.stoneBall : sph(.14, 20);
+    const finish = stone ? mat(0xb49f86, { rough: .98 }) : mat(0x444b50, { metal: true, rough: .32 });
+    g.add(mk(shape, finish, 0, .14, 0));
+  }
   else if (id === 'iron_ball' || id === 'stone_shot' || id === 'silver_shot') { const m = id === 'iron_ball' ? mat(0x3a3a3e, { metal: 0.75, rough: 0.35 }) : id === 'silver_shot' ? mat(0xd8dce4, { metal: 0.95, rough: 0.18 }) : mat(0x8a867c, { rough: 0.95 });   // a small heap of shot
     const P = [[-0.022, 0, -0.02], [0.022, 0, -0.02], [0, 0, 0.02], [-0.044, 0, 0.022], [0.044, 0, 0.02], [0, 0.03, -0.006], [-0.022, 0.03, 0.012], [0.022, 0.03, 0.014], [0, 0.058, 0.004]];
     for (const [x, y, z] of P) { const b = id === 'stone_shot' ? mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), m, x, 0.02 + y, z) : mk(sph(0.02, 10), m, x, 0.02 + y, z); if (id === 'stone_shot') { b.scale.setScalar(0.021); b.rotation.set(x * 90, y * 70, z * 50); } g.add(b); } }

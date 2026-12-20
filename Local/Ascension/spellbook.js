@@ -40,13 +40,14 @@
    const native=M.native(p),schoolText=g=>g.id===native?'Native school':g.cleric?'Faith':g.race?SH.RACES[g.race].name:'Arcane school';
    const listing=get('.gr-list'),scroll=listing.scrollTop;
    const query=get('input').value.trim().toLowerCase();
-   // Filter the source before searching, selecting a school, counting or rendering.
-   // A respec can revoke a grant while its page is already selected.
-   const results=M.groups.map(group=>({
-     ...group,
-     spells:group.spells.filter(known).filter(id=>!query||
-       [group.name,M.spells[id].name,schoolText(group)].join(' ').toLowerCase().includes(query))
-   })).filter(group=>group.spells.length).sort((x,y)=>Number(y.id===native)-Number(x.id===native));
+   // Only learned pages participate in search, selection and counts. Preserve
+   // the tier positions on a school's page, even when a scroll was skipped.
+   const results=M.groups.map(group=>{
+     const fullSchool=!query||[group.name,schoolText(group)].join(' ').toLowerCase().includes(query);
+     const spells=group.spells.filter(known).filter(id=>fullSchool||
+       [group.name,M.spells[id].name,schoolText(group)].join(' ').toLowerCase().includes(query));
+     return {...group,spells,rows:fullSchool?group.spells:spells};
+   }).filter(group=>group.spells.length).sort((x,y)=>Number(y.id===native)-Number(x.id===native));
    const g=results.find(group=>group.spells.includes(current))||results[0];
    if(g&&!g.spells.includes(current))current=g.spells[0];
    book.style.setProperty('--tone',g?.color||'var(--gold)');
@@ -64,8 +65,10 @@
    }
    const a=M.spells[current],active=ready(current),fee=M.cost(p,current,st),canFit=used+fee<=max;
    get('main').innerHTML='<div class="gr-title"><small>'+schoolText(g)+'</small><h2>'+g.name+'</h2><span>'+(st.favored?.includes(g.id)?'Favored · reduced cost':g.id===native&&st.affinity?'Ancestral affinity':'')+'</span></div>'+
-     '<div class="gr-chain">'+g.spells.map(id=>{
-       const A=M.spells[id],status=ready(id)?(p.slots.includes(id)?'Slotted':'Prepared'):'Learned';
+     '<div class="gr-chain">'+g.rows.map(id=>{
+       const A=M.spells[id];
+       if(!known(id))return '<button class="gr-unknown" disabled aria-label="Tier '+tier(A)+', unknown spell">'+sprites[id]+'<div><small>Tier '+tier(A)+'</small><strong>???</strong></div></button>';
+       const status=ready(id)?(p.slots.includes(id)?'Slotted':'Prepared'):'Learned';
        return '<button data-sel="'+id+'" aria-pressed="'+(current===id)+'">'+sprites[id]+'<div><small>Tier '+tier(A)+'</small><strong>'+A.name+'</strong></div><em class="'+(ready(id)?'gr-lit':'')+'">'+status+'</em></button>'
      }).join('')+'</div><div class="gr-emblem" aria-hidden="true">'+sprites[current]+'</div>';
    let help='',cta='';
@@ -80,7 +83,7 @@
    const focus=SH.WEAPONS[Net.you?.equip?.main]?.focus,primary=focus?M.primary(p):null;
    get('footer').innerHTML='<div><small>Casting</small><span>F1 to F10. No wand needed.</span></div>'+
      (typeof FBar==='undefined'?'':'<div style="flex:1 0 100%;display:flex;gap:4px;align-items:center"><small style="flex:0 0 auto;margin-right:6px">Spell bar</small>'+FBar.slots.map((id,i)=>
-       '<button '+(active?'':'disabled')+' data-fslot="'+i+'" aria-pressed="'+(id===current)+'" title="'+(id===current?'Remove from F'+(i+1):'Put the selected spell on F'+(i+1))+'" style="flex:1 1 0;min-width:0;padding:5px 4px;font-size:11px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;justify-content:center"><kbd>F'+(i+1)+'</kbd> '+esc(FBar.def(id)?.name||'')+'</button>').join('')+'</div>');
+       '<button '+(active?'':'disabled')+' data-fslot="'+i+'" aria-pressed="'+(id===current)+'" title="'+(id===current?'Remove from F'+(i+1):'Put the selected spell on F'+(i+1))+'" style="flex:1 1 0;min-width:0;padding:5px 4px;font-size:11px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;justify-content:center"><kbd>F'+(i+1)+'</kbd> '+esc(M.spells[id]&&!known(id)?'':FBar.def(id)?.name||'')+'</button>').join('')+'</div>');
    get('footer').style.flexWrap='wrap';
  }
  function lockInput(){
@@ -133,7 +136,9 @@
    if(M.known(p,a.id)){closeStudy();return openSpellbook(a.id)}
    const item=SH.ITEMS[a.item],n=count(a.item),fee=M.cost(p,a.id);
    const reason=M.canLearn(p,a.id);
-   const help=!n?'This item is no longer in your inventory.':reason||'Learning this spell consumes one '+(item.book?'tome':'scroll')+' and prepares it.';
+   const {used,max}=M.memory(p);
+   const help=!n?'This item is no longer in your inventory.':reason||'Learning consumes one '+(item.book?'tome':'scroll')+
+     (used+fee<=max?' and prepares this spell.':'. Free '+(used+fee-max)+' more memory to prepare this spell after learning it.');
    study.style.setProperty('--tone',a.color);
    study.innerHTML='<small>Inventory &nbsp; / &nbsp; '+(item.book?'Tome':'Scroll')+'</small>'+
      '<h2 id="gr-item-title">'+esc(item.name)+'</h2>'+

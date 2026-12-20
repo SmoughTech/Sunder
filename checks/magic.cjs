@@ -29,6 +29,7 @@ for (const race of Object.keys(S.RACES)) {
   assert.equal(native.race,race);
   assert(M.ready(p,native.spells[0]));
   assert(!M.known(p,native.spells[1]));
+  assert.equal(M.canLearn(p,native.spells[3]),null);
   assert.equal(M.cost(p,native.spells[0]),0);
   p.stars.push(race+':r7');
   assert(M.ready(p,native.spells[1]));
@@ -65,16 +66,25 @@ function run() {
     assert(S.WEAPONS[id].focus);
   }
   for(const id of M.legacy) assert(S.WEAPONS[id].focus);
-  const [one,two,three]=M.groups.find(g=>g.id==='pyromancy').spells;
+  const [one,two,three,four]=M.groups.find(g=>g.id==='pyromancy').spells;
   const study=(id)=>H.study(c,{t:'learn',id});
   const prepare=(id,on)=>H.study(c,{t:'prepare',id,on});
   const give=(id,n=1)=>d.invAdd(c,M.spells[id].item,n);
   study(one); assert(!M.known(p,one));
   give(two); study(two); assert(!M.known(p,two));
   assert.equal(d.invCount(c,M.spells[two].item),1);
+  give(four); study(four);
+  assert(!M.known(p,four));
+  assert.match(M.canLearn(p,four),/Pyromancy Tome/);
+  assert.equal(d.invCount(c,M.spells[four].item),1);
   give(one,2); study(one); study(one);
   assert(M.ready(p,one));
   assert.equal(d.invCount(c,M.spells[one].item),1);
+  study(four);
+  assert(M.known(p,four)&&!M.ready(p,four));
+  assert(!M.known(p,two)&&!M.known(p,three));
+  assert.equal(d.invCount(c,M.spells[four].item),0);
+  assert.equal(M.canLearn(p,three),null);
   p.prepared=[]; p.slots[0]=null;
   d.lvlOp(c,{op:'slot',skill:one,i:0});
   assert.equal(p.slots[0],null);
@@ -99,6 +109,7 @@ function run() {
   assert.equal(M.memory(p).used,2);
   const latest=packets.findLast(q=>q.t==='prog');
   assert(latest.prepared.includes(two)&&latest.spells.includes(one));
+  assert(latest.spells.includes(four)&&!latest.spells.includes(three));
   study('__proto__'); study('unknown'); study(M.cleric[0]);
   assert(!p.spells.includes(M.cleric[0]));
   // Locate an unobstructed meadow in the procedural world for grounded spells.

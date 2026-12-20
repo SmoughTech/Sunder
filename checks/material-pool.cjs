@@ -91,6 +91,20 @@ function exercise() {
   const changes = game.world.events.slice(beforeBatch).filter(e => e.k === 'struct');
   assert.deepEqual(changes.map(e => e.s.id).sort(), [pile.id, anvil.id].sort(), 'one update per structure');
 
+  const forge = add('anvil', -47);
+  move(a, -46); a.craft('iron_cannon'); a.craft('iron_cannonball');
+  assert.deepEqual(forge.orders.map(o => o.rid), ['iron_cannon', 'iron_cannonball']);
+  assert.deepEqual(pile.inv, { plank_pine: 2 });
+  for (const order of forge.orders) order.prog = order.need - .001;
+  a.send({ t: 'in', use: 1 }); debug.tick(); debug.tick();
+  assert.equal(debug.invCount(a.c, 'iron_cannon'), 1);
+  assert.equal(debug.invCount(a.c, 'iron_cannonball'), 2);
+  move(a, -38); pile.inv.stone = 4; a.craft('stone_cannonball');
+  assert.equal(debug.invCount(a.c, 'stone_cannonball'), 2);
+  assert.deepEqual(pile.inv, { plank_pine: 2 });
+  for (const id of ['iron_cannonball', 'stone_cannonball']) assert(!S.AMMO[id] && !S.quiverOk(id));
+  console.log('Galleon cannon and dedicated ammunition crafting passed');
+
   add('crafting_table', -7); move(a, -6);
   chest.inv = { plank_oak: 1, fiber: 3 }; pile.inv = { plank_pine: 2, branch: 2, stone: 2 };
   a.craft('bucket');
@@ -173,12 +187,34 @@ function exercise() {
   assert.equal(debug.invCount(a.c, 'bucket'), 1);
   assert.deepEqual(pile.inv, {});
   console.log('Smelting, fuel selection, cauldron and bucket return passed');
+  // E uses the ordinary authoritative store transfer, restricted to one item.
+  const deposit = s => a.store(s, 'put', { item: S.BUILDS[s.type].store.quick, n: -1 });
+  a.c.inv.fill(null);
+  debug.invAdd(a.c, 'stone', 6); debug.invAdd(a.c, 'iron_ore', 1);
+  debug.invAdd(a.c, 'branch', 30);
+  stones.inv = { clay: 98 }; sticks.inv = {};
+  deposit(sticks);
+  assert.deepEqual(sticks.inv, {}, 'no distant deposit');
+  move(a, -24); deposit(sticks); deposit(stones);
+  assert.deepEqual(sticks.inv, { branch: 30 });
+  assert.deepEqual(stones.inv, { clay: 98, stone: 2 });
+  assert.equal(debug.invCount(a.c, 'stone'), 4, 'keep overflow');
+  assert.equal(debug.invCount(a.c, 'iron_ore'), 1, 'keep other accepted resources');
+  move(a, -38); extra.inv = { log_oak: 11 };
+  a.c.carry = { type: 'log', n: 2, woods: ['birch', 'pine'] };
+  deposit(extra);
+  assert.deepEqual(extra.inv, { log_oak: 11, log_pine: 1 });
+  assert.equal(a.c.carry.n, 1);
+  move(a, -44); deposit(pallet);
+  assert.deepEqual(pallet.inv, { log_birch: 4 });
+  assert.equal(a.c.carry, null);
+  console.log('Quick deposits passed for matching resources, capacity, log species and reach');
   a.leave(); b.leave(); game.stop(); game = null;
   start();
   const again = join('Smith', false), restored = id => game.world.structs.get(id);
   assert(debug.structOut(restored(excluded.id)).noPool, 'opt-out persists on rejoin');
   assert(!restored(chest.id).noPool, 'reenabled chest stays connected');
-  assert.deepEqual(restored(pallet.id).inv, { log_birch: 3 });
+  assert.deepEqual(restored(pallet.id).inv, { log_birch: 4 });
   again.leave();
   console.log('Separate chest and stockpile sorts, opt-out and save reload passed');
 }

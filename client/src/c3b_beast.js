@@ -276,7 +276,10 @@ class Beast {
   die() { if (!this.alive) return; this.alive = false; this.state = 'dead'; this.fall = 0.001; this.deadT = 0; this.bite = -1; if (this.ring) this.ring.visible = false;
     const h = this.lastHit; if (h && performance.now() - h.t < 900) { this.fallSign = h.sgn; const k = Math.min(1.2, 0.25 + (h.f || 5) * 0.06); this.slide = { x: h.x * k, z: h.z * k }; } }
   knockdown() { } getUp() { } freeze() { } unfreeze() { } setCarry() { } rebuild() { } syncJoints() { } orient() { const gy = this.gy ?? GH(this.pos.x, this.pos.z); if (this.tag) this.tag.position.set(this.pos.x, gy + (this.D.bird ? 0.95 : (this.D.back || 0.5) * (this.ks || 1) + 0.95), this.pos.z); if (this.ring) { this.ring.position.set(this.pos.x, gy + 0.02, this.pos.z); } }
-  dispose() { this.gone = true; if (this.scene) this.scene.remove(this.root); if (this.tag) this.scene.remove(this.tag); if (this.ring) this.scene.remove(this.ring); }
+  dispose() {
+    const deck = this.boatParts?.gunDeck;
+    if (deck) { deck.balls.dispose(); deck.powder.dispose(); }
+    this.gone = true; if (this.scene) this.scene.remove(this.root); if (this.tag) this.scene.remove(this.tag); if (this.ring) this.scene.remove(this.ring); }
 }
 const BEAST_VOICE = { wolf: ['beast', 1.35, 0.4], snow_wolf: ['beast', 1.2, 0.45], ash_hound: ['beast', 1.1, 0.5], lion: ['beast', 0.9, 0.5], bear: ['ogre', 0.8, 0.6], lurker: ['beast', 0.7, 0.55], boar: ['beast', 1.5, 0.35],
   giant: ['giant', 1, 0.8], minotaur: ['ogre', 0.75, 0.8], centaur: ['ogre', 1.1, 0.7], eye: ['shade', 0.6, 0.6] };
@@ -429,6 +432,137 @@ function seaModel(g, sp, M, col) {
   }
   return out;
 }
+// A shared two-material gun for the inventory, dropped items and working deck.
+// The carriage sits on y=0. The bore faces +X, with the muzzle at (1.5,1,0).
+function ironCannonModel() {
+  if (ironCannonModel.template) return ironCannonModel.template.clone();
+  const gun = new THREE.Group(), wood = mat(0x9e462c), oak = mat(0xc78748), dark = mat(0x4e281a);
+  const metal = { metal: true, rough: .4 }, iron = mat(0x424a56, metal), brass = mat(0xe0aa53, metal);
+  const add = (g, m, x, y, z = 0) => { const o = mk(g, m, x, y, z); gun.add(o); return o; };
+  add(box(1.25,.13,.72), dark, -.08,.29);
+  for (const side of [-1,1]) {
+    // Stepped red oak cheeks and iron trunnion caps.
+    const z = side * .305;
+    add(box(1.28,.24,.135), wood, -.08,.47,z);
+    add(box(1.02,.18,.135), wood, .04,.67,z);
+    add(box(.71,.16,.135), oak, .19,.84,z);
+    add(box(.24,.066,.155), iron, .08,.94,z);
+    add(cyl(.095,.095,.2,12), iron, .08,.88,z).rotation.x = Math.PI/2;
+    for (const x of [-.49,.36]) {
+      add(cyl(.211,.211,.135,14), dark, x,.211,side*.424).rotation.x = Math.PI/2;
+      add(cyl(.163,.163,.144,14), oak, x,.211,side*.424).rotation.x = Math.PI/2;
+      add(cyl(.075,.075,.17,10), brass, x,.211,side*.424).rotation.x = Math.PI/2;
+      add(box(.085,.238,.141), iron, x,.47,z);
+    }
+  }
+  // Turn the bell, chase, breech and recessed muzzle in one continuous profile.
+  const barrel = new THREE.Group();
+  barrel.position.y = .94; barrel.rotation.z = -Math.PI/2 + .04; gun.add(barrel);
+  const profile = [[0,-.79],[.062,-.78],[.076,-.72],[.054,-.66],[.14,-.625],[.228,-.545],
+    [.256,-.47],[.256,-.39],[.225,-.36],[.2,.27],[.218,.28],[.218,.344],[.194,.36],
+    [.166,1.19],[.196,1.31],[.226,1.37],[.226,1.47],[.21,1.5],[.14,1.5],[.136,1.47],[.136,.93],[0,.93]];
+  barrel.add(mk(new THREE.LatheGeometry(profile.map(([r,y]) => new THREE.Vector2(r,y)),20), iron));
+  barrel.add(mk(cyl(.137,.137,.01,20), mat(0x09090c, metal),0,.95,0));
+  for (const [y,r,w] of [[-.43,.26,.046],[-.24,.228,.032],[.31,.221,.035],[1.18,.179,.042],[1.415,.229,.039]])
+    barrel.add(mk(cyl(r,r,w,20,true), brass,0,y,0));
+  add(cyl(.065,.075,.06,8), brass,-.34,1.143);
+  mergeGroup(gun);
+  ironCannonModel.template = gun;
+  return gun.clone();
+}
+
+// Batch mounts, ammo racks and the wooden powder keg once across the fleet.
+function gunDeckParts() {
+  if (gunDeckParts.template) return gunDeckParts.template;
+  const { guns, racks } = SH.GALLEON;
+  const fittings = new THREE.Group(), oak = mat(0x915631), dark = mat(0x472d24), brass = mat(0xe6ae57);
+  const piece = (m,x,y,z,w,h,d) => fittings.add(mk(box(w,h,d),m,x,y,z));
+  for (const [x,z] of guns) {
+    // Empty mounts are runners with brass corner brackets, flush to the planks.
+    for (const side of [-1,1]) {
+      piece(dark,x,.017,z + side*.42,1.43,.032,.175);
+      for (const end of [-1,1]) {
+        piece(brass,x + end*.62,.04,z + side*.42,.17,.02,.18);
+        piece(brass,x + end*.68,.04,z + side*.31,.05,.02,.13);
+      }
+    }
+  }
+  racks.forEach(([x,z],i) => {
+    const paint = mat(i ? 0xa03123 : 0x21515a);
+    piece(dark,x,.045,z,.84,.09,1.33);
+    for (const side of [-1,1]) {
+      piece(oak,x + side*.364,.17,z,.078,.20,1.29);
+      piece(paint,x,.17,z + side*.625,.81,.20,.074);
+      piece(brass,x,.274,z + side*.625,.81,.035,.08);
+      for (const end of [-1,1]) {
+        piece(dark,x + side*.38,.236,z + end*.62,.1,.47,.1);
+        piece(brass,x + side*.38,.466,z + end*.62,.105,.062,.105);
+      }
+    }
+  });
+  mergeGroup(fittings);
+  const keg = new THREE.Group();
+  for (const [y,r,h,m] of [[.15,.119,.285,mat(0xb44627)],[.15,.131,.17,mat(0xcd552c)],
+    [.055,.127,.035,mat(0x37353a)],[.245,.127,.035,mat(0x37353a)],[.29,.11,.02,mat(0xe6b277)]])
+    keg.add(mk(cyl(r,r,h,10),m,0,y,0));
+  keg.add(mk(cyl(.032,.032,.018,6),dark,.046,.307,0));
+  mergeGroup(keg);
+  return gunDeckParts.template = {
+    fittings, keg: keg.children[0], ballMat: new THREE.MeshStandardMaterial({metalness:.24,roughness:.52}),
+    stoneColor: new THREE.Color(0xb49f86), ironColor: new THREE.Color(0x444b50)
+  };
+}
+// Only the two instance lists are per vessel. Each tier holds eight pieces.
+function makeGunDeck(upper) {
+  const { guns, racks, rackCap, deck } = SH.GALLEON, parts = gunDeckParts();
+  const fittings = parts.fittings.clone();
+  const balls = new THREE.InstancedMesh(sph(.14,12),parts.ballMat,rackCap);
+  const powder = new THREE.InstancedMesh(parts.keg.geometry,parts.keg.material,rackCap);
+  // Three allocates the colour buffer using count at the first setColorAt.
+  balls.setColorAt(0,parts.ironColor);
+  const matrix = new THREE.Matrix4();
+  for (let i = 0; i < rackCap; i++) {
+    const x = i % 2 ? .15 : -.15, z = (Math.floor(i / 2) % 4 - 1.5) * .295, tier = Math.floor(i / 8);
+    balls.setMatrixAt(i,matrix.makeTranslation(x,.23 + tier*.28,z));
+    powder.setMatrixAt(i,matrix.makeTranslation(x,.09 + tier*.316,z));
+  }
+  [balls,powder].forEach((mesh,i) => {
+    mesh.position.set(racks[i][0],0,racks[i][1]);
+    mesh.computeBoundingSphere?.(); // Keep full-rack bounds when a ship first appears empty.
+    mesh.castShadow = true; mesh.count = 0; fittings.add(mesh);
+  });
+  const mounts = guns.map(([x,z]) => {
+    const gun = ironCannonModel(), side = Math.sign(x);
+    gun.rotation.y = side < 0 ? Math.PI : 0;
+    const primed = mk(sph(.068,8),mat(0xffc23b,{emissive:0xff641e}),-.34,1.21,0);
+    gun.add(primed); fittings.add(gun);
+    return { gun, primed, x, z, side };
+  });
+  fittings.position.y = deck[0]; upper.add(fittings);
+  return { mounts, balls, powder, parts };
+}
+function dressGunDeck(b) {
+  const P = b.boatParts;
+  if (!P?.upper) return;
+  const model = P.gunDeck || (P.gunDeck = makeGunDeck(P.upper));
+  const load = b.artillery, stone = load?.stone || 0, iron = load?.iron || 0;
+  if (model.stone !== stone || model.iron !== iron) {
+    model.stone = stone; model.iron = iron;
+    model.balls.count = stone + iron;
+    for (let i = 0; i < stone + iron; i++) model.balls.setColorAt(i, i < stone ? model.parts.stoneColor : model.parts.ironColor);
+    model.balls.instanceColor.needsUpdate = true;
+  }
+  model.powder.count = load?.powder || 0;
+  const now = performance.now();
+  for (let i = 0; i < model.mounts.length; i++) {
+    const mount = model.mounts[i], state = load?.guns?.[i] || 0;
+    mount.gun.visible = state > 0; mount.primed.visible = state >= 2;
+    const t = Math.max(0, now - (b.gunRecoil?.[i] ?? -Infinity));
+    const recoil = t < 90 ? 1 - (1 - t/90)**2 : t < 590 ? (1 - (t-90)/500)**2 : 0;
+    mount.gun.position.set(mount.x - mount.side*.27*recoil,0,mount.z);
+  }
+}
+
 /* the galleon, built in its own frame (y = 0 at the waterline). Everything above the main deck goes in out.upper, hidden while you are below deck */
 /* a decked ship: the galleon, or (slim) the single-masted sailboat, which is laid out the same way at half the size */
 function galleonModel(g, M, sp, live = false) {

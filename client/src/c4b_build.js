@@ -704,7 +704,7 @@ const Structs = {
     for (const s of this.shipFurn) { const e = Net.chars.get(s.ship); if (!e || e.c !== beast) continue; s.x = h.pos.x + s.lx * co + s.lz * sn; s.z = h.pos.z - s.lx * sn + s.lz * co; s.y = SH.WL + (s.ly != null ? s.ly : SH.boatDeckY(h.sp, s.lvl)); s.rot = h.yaw + s.lrot;
       if (s.real) { s.obj.position.set(s.x, s.y + (typeof Sea !== 'undefined' ? Sea.lift(h, s.lx, s.lz) : 0), s.z); s.obj.rotation.y = s.rot; s.obj.visible = h.state !== 'dead' && (!big || (s.lvl === 1 ? !!below : !below)); } } },
   /* things built aboard a ship get in the way on its decks: [x, z, radius, level] */
-  shipExtras(id) { const L = []; for (const s of this.shipFurn) if (s.ship === id && s.user) L.push([s.lx, s.lz, Math.max(0.3, s.r * 0.8), s.lvl]); return L; },
+  shipExtras(id) { const L = []; SH.gunObstacles(L, Net.chars.get(id)?.c.artillery); for (const s of this.shipFurn) if (s.ship === id && s.user) L.push([s.lx, s.lz, Math.max(0.3, s.r * 0.8), s.lvl]); return L; },
   /* runes and other marks that fade in and out */
   pulse() { if (!this.pulsers.size) return; const t = G.time; for (const o of this.pulsers) for (const q of o.userData.pulse) { const lo = q.lo == null ? 0.1 : q.lo; q.m.opacity = q.a * (lo + (1 - lo) * Math.pow(0.5 + 0.5 * Math.sin(t * q.w + q.ph), 1.7)); } },
   sees(s) { return s.ship === undefined || (Net.deck && Net.deck.id === s.ship && Net.deck.lvl === s.lvl) || (s.ly != null && Net.mountId === s.ship); },

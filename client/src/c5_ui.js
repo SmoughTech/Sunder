@@ -333,6 +333,7 @@ function makeIcon(id) {
   if (id.startsWith('neck_')) { model.rotation.x = 1.25; dir.set(0.1, 0.1, 1); }
   else if (id.startsWith('ring_')) { model.rotation.set(0.25, -0.6, 0); dir.set(0, 0.25, 1); }
   else if (d.waterCap) { model.rotation.set(Math.PI / 2, 1.12, 0, 'YXZ'); dir.set(-.1, .38, 1); }
+  else if (id === 'iron_cannon') { pose.rotation.z = .32; dir.set(.55, .34, 1); }
   else if (hand) {   // held things: look square at their two longest sides, and lay long ones corner to corner
     const s0 = bounds().getSize(new V3()), mn = Math.min(s0.x, s0.y, s0.z);
     if (mn === s0.x && s0.x < s0.z * 0.8) model.rotation.y = Math.PI / 2; else if (mn === s0.y && s0.y < s0.z * 0.8) model.rotation.x = Math.PI / 2;
@@ -555,12 +556,20 @@ const UI = {
       case 'fire': return this.openFire(target.id);
       case 'fort': return Forts.panel(target.id);
       case 'lane': return send({ t: 'lane', op: 'recall', via: 1 });
+      case 'artillery': return send(target.action);
       case 'salvage': return Salvage.use();
       default: queueAction('use', 1);
     }
   },
   lastE: 0,
   gatherKey() {
+    const rack = Net.deck && !this.lootOpen && useTarget(me(), Net.you);
+    if (rack?.take) { this.lastE = 0; return send(rack.take); }
+    const deposit = quickDeposit(me(), Net.you);
+    if (deposit) {
+      this.lastE = 0;
+      return send({ t: 'store', id: deposit.id, op: 'put', item: deposit.item, n: -1 });
+    }
     const now = performance.now(), dbl = now - this.lastE < 330; this.lastE = now;
     if (dbl && (this.lootOpen || this.promptLoot || this.promptPile)) { this.lootAll(); this.closeLoot(); return; }
     if (this.lootOpen) return this.closeLoot();
@@ -733,6 +742,8 @@ const UI = {
   craftPlace(r) {
     const id = r.id, it = SH.ITEMS[id] || {}, W = SH.WEAPONS[id];
     if (/^portal_key_/.test(id)) return ['keys', 'Portal keys'];
+    if (id === 'iron_cannon') return ['smithing', 'Weapons'];
+    if (id.endsWith('_cannonball')) return ['ammo', 'Cannonballs'];
     if (it.kind === 'ammo' || /^(arrow|bolt)_/.test(id) || id === 'iron_ball' || id === 'silver_shot') return ['ammo', /^arrow/.test(id) ? 'Arrows' : /^bolt/.test(id) ? 'Bolts' : 'Shot and powder'];
     if (id === 'shovel' || it.waterCap) return [r.station === 'anvil' ? 'smithing' : 'tools', 'Tools'];
     if (r.station === 'anvil') return ['smithing', it.slot === 'off' ? 'Shields' : it.kind === 'wear' ? 'Armour' : W && /_pick$|_axe$/.test(id) && !/battleaxe|execaxe/.test(id) ? 'Tools' : W ? 'Weapons' : 'Bars, parts and pots'];
@@ -741,7 +752,7 @@ const UI = {
     return ['supplies', it.kind === 'med' ? 'Medicine' : it.kind === 'food' || /^(skin|pluck)_/.test(id) ? 'Food' : 'Materials'];
   },
   craftCat(r) { return this.craftPlace(r)[0]; },
-  CRAFT_GROUPS: { tools: ['Tools', 'Weapons'], ammo: ['Arrows', 'Bolts', 'Shot and powder'], clothing: ['Packs', 'Clothes and armour', 'Capes and cloaks'], supplies: ['Materials', 'Food', 'Medicine'], smithing: ['Bars, parts and pots', 'Tools', 'Weapons', 'Shields', 'Armour'], keys: ['Portal keys'] },
+  CRAFT_GROUPS: { tools: ['Tools', 'Weapons'], ammo: ['Arrows', 'Bolts', 'Shot and powder', 'Cannonballs'], clothing: ['Packs', 'Clothes and armour', 'Capes and cloaks'], supplies: ['Materials', 'Food', 'Medicine'], smithing: ['Bars, parts and pots', 'Tools', 'Weapons', 'Shields', 'Armour'], keys: ['Portal keys'] },
   // Hand recipes draw from the player's tile. A bench across a border
   // keeps drawing from its own tile even when both are in reach.
   stationSupply(s, tiles) {
@@ -1025,7 +1036,7 @@ function nearbyPanel(c) {
   }
   if (!pick) return null;
   const { s, d, aimed } = pick, B = SH.BUILDS[s.type];
-  let kind = 'store', text;
+  let kind = 'store', text, quick;
   if (s.type === 'claim_tower') {
     text = `<kbd>F</kbd> ${s.owner === Net.name ? 'Your watchtower' : escH(s.owner) + "'s watchtower"} &middot; upkeep and stash`;
   } else if (SH.FIRES[s.type]) {
@@ -1039,14 +1050,60 @@ function nearbyPanel(c) {
       text = `${escH(s.owner)}'s ${B.name.toLowerCase()} (locked)`;
     } else {
       const theft = !SH.storeAllowed(s, Net.name, party, mate, true);
+      if (!theft && B.store.quick && SH.poolGroup(s)) quick = B.store.quick;
       text = `<kbd>F</kbd> Open ${B.name.toLowerCase()} (${SH.storeUsed(B, s.inv || {})}/${SH.storeCap(B)}${B.store.stacks ? ' stacks' : ''})${theft ? ' <span style="color:#ff8a70">(taking is theft)</span>' : ''}`;
     }
   }
   if (count > 1) text += ' &middot; Point to choose';
-  return { kind, id: s.id, text, d, aimed };
+  return { kind, id: s.id, text, d, aimed, quick };
+}
+// Measure in the same moving deck frame as the host. E draws a single
+// charge, F stows supplies or performs the displayed step on one mount.
+function artilleryTarget(c, y) {
+  const D = Net.deck;
+  if (!D || D.lvl !== 0 || Net.mountId || !c?.alive || c.state !== 'active' || c.sleeping || G.invOpen || !y || y.carry) return null;
+  const e = Net.chars.get(D.id);
+  if (e?.look.sp !== 'galleon' || !e.c.artillery) return null;
+  const a = e.c.artillery, ship = D.id, deck = SH.GALLEON;
+  let best = deck.gunReach, index = -1, rack = false;
+  for (const spots of [deck.guns, deck.racks]) {
+    for (let i = 0; i < spots.length; i++) {
+      const [x, z] = spots[i], d = Math.hypot(D.lx - x, D.lz - z);
+      if (d < best) { best = d; index = i; rack = spots === deck.racks; }
+    }
+  }
+  if (index < 0) return null;
+  const shift = Input.keys.ShiftLeft || Input.keys.ShiftRight;
+  const iron = rack ? a.iron : UI.have('iron_cannonball'), stone = rack ? a.stone : UI.have('stone_cannonball');
+  const item = stone && (!iron || shift) ? 'stone_cannonball' : 'iron_cannonball';
+  const select = iron && stone ? ' &middot; <kbd>Shift</kbd> for stone' : '';
+  const packet = op => ({ t: 'artillery', ship, index, op });
+  if (rack) {
+    const powder = index === 1, n = powder ? a.powder : iron + stone;
+    const title = powder ? 'Gunpowder' : `Cannonballs (${iron} iron, ${stone} stone)`;
+    const controls = (n ? '<kbd>E</kbd> Take one' + (powder ? '' : select) : 'Empty') +
+      (n < deck.rackCap ? ' &middot; <kbd>F</kbd> Stow all' : ' &middot; Full');
+    const take = packet('take');
+    if (!powder) take.item = item;
+    return { kind: 'artillery', action: packet('stow'), take, text: `${title} ${n}/${deck.rackCap}<br>${controls}` };
+  }
+  const state = a.guns[index];
+  const target = { kind: 'artillery', action: packet(state === 0 ? 'install' : state === 1 ? 'load' : 'fire') };
+  if (!state) target.text = '<kbd>F</kbd> Install iron cannon' + (UI.have('iron_cannon') ? '' : ' (forge at an anvil)');
+  else if (state === 1) {
+    target.action.item = item;
+    const ball = iron || stone ? (item === 'iron_cannonball' ? 'iron' : 'stone') + ' cannonball' : 'cannonball';
+    target.text = `<kbd>F</kbd> Load ${ball} + gunpowder${select}`;
+    if (!(iron || stone) || !UI.have('powder_satchel')) target.text += '<br>Take supplies between the masts';
+  } else target.text = `<kbd>F</kbd> Fire ${state === 3 ? 'iron' : 'stone'} cannonball over this side`;
+  return target;
 }
 function useTarget(c, y) {
   const target = bushUseHint(c, y) || interactPrompt(c, y);
+  if (Net.deck && !target?.aimed) {
+    const station = artilleryTarget(c, y);
+    if (station) return station;
+  }
   return typeof target === 'string' ? { text: target } : target;
 }
 // Plain hints use the normal server action. Local panels also carry their action and id.
@@ -1143,7 +1200,24 @@ function bushUseHint(c, y) {
   if (!y.carry && y.equip.main === 'shovel' && Plants.nearest(c.pos.x, c.pos.z, 1.6, true)) return '<kbd>F</kbd> Dig up berry bush';
   return '';
 }
-function gatherPrompt(c, y) {
+// Only transfer the resource named on the bin. A stone deposit must never
+// sweep the player's ore, flint or fuel into the same box.
+function quickDeposit(c, y, panel) {
+  if (!c || !y || !c.alive || c.state !== 'active' || c.sleeping || Net.mountId || Net.deck || Lane.side || G.invOpen || UI.lootOpen) return;
+  if (panel === undefined) panel = useTarget(c, y);
+  if (!panel?.quick || panel.d >= 1.3) return;
+  const s = Structs.map.get(panel.id), B = SH.BUILDS[s.type];
+  const n = Math.min(UI.have(panel.quick), SH.storeRoom(B, s.inv, panel.quick));
+  if (!n) return;
+  // Picking up loose objects still works beside a bin. Point at it to override.
+  const { x, z } = c.pos;
+  if (!panel.aimed && (Items.nearest(x, z, 1.9) || Plants.nearest(x, z, 1.6) || Fish.prompt(c)?.[0] < 5)) return;
+  return { id: s.id, item: panel.quick, n, name: B.name };
+}
+function gatherPrompt(c, y, panel) {
+  if (panel?.take) return '';
+  const deposit = quickDeposit(c, y, panel);
+  if (deposit) return `<kbd>E</kbd> Store ${deposit.n} in ${deposit.name.toLowerCase()}`;
   const pl = Plants.nearest(c.pos.x, c.pos.z, 1.6);
   if (pl?.loose) return y.carry ? 'Drop what you carry first (G)' : '<kbd>E</kbd> Pick up berry bush';
   const it = Items.nearest(c.pos.x, c.pos.z, 1.9); const pile = it ? UI.lootItems() : [];
@@ -1225,8 +1299,9 @@ function updateHUD(dt, h) {
   $('netinfo').textContent = `${Net.serverName} · ${pl} online${Net.admin ? ' · admin' : ''} · ${updateHUD.fps ? updateHUD.fps.v : 0} fps`;
   // context prompt: E gathers and picks things up, F uses things
   const pr = $('prompt'); let txt = ''; UI.boatGrab = null; UI.promptLoot = false; UI.promptPile = false; if (UI.lootOpen && hudLootT++ % 3 === 0) UI.renderLoot();
-  const gT = c.state === 'active' && !G.invOpen && !Net.mountId && !c.sleeping ? gatherPrompt(c, y) : '';
-  let uT = useTarget(c, y)?.text || '';
+  const target = useTarget(c, y);
+  const gT = c.state === 'active' && !G.invOpen && !Net.mountId && !c.sleeping ? gatherPrompt(c, y, target) : '';
+  let uT = target?.text || '';
   if (!uT && !Net.mountId && !c.sleeping && c.state === 'active' && !G.invOpen) {
     const anvil = Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === 'anvil'), table = Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === 'crafting_table');
     if (anvil) uT = 'Anvil — smithing recipes unlocked (<kbd>I</kbd>)';

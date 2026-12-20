@@ -64,6 +64,37 @@ const { chromium } = require('playwright');
     assert.equal((await point(3)).id, 2, 'out of range');
     await page.evaluate('Net.localY = 4');
     assert.equal(await page.evaluate('nearbyPanel(me())'), null, 'above the tower base');
+    // Use the same overlapping panel targets for E. No storage window opens.
+    await page.evaluate(() => {
+      Net.localY = 0; Structs.map.clear();
+      window.deposits = [];
+      send = m => { if (m.t === 'store') deposits.push(m); };
+      Net.you.inv = [{ id:'stone', n:6 }, { id:'branch', n:19 }, { id:'iron_ore', n:5 }];
+      Net.you.carry = { type:'log', n:2 };
+      for (const [id,type,x,z,inv] of [[6,'log_pallet',-1.35,0,{}],[7,'stick_barrel',1,0,{}],[8,'rock_box',0,-1.35,{ stone:98 }]]) {
+        Structs.map.set(id, { id, type, x, z, y:0, r:SH.BUILDS[type].r, owner:Net.name, built:true, inv });
+      }
+    });
+    for (const [id,item,n] of [[6,'log',2],[7,'branch',19],[8,'stone',2]]) {
+      await point(id);
+      assert.ok((await page.evaluate('gatherPrompt(me(), Net.you)')).includes('Store ' + n + ' in'));
+      await page.keyboard.press('e');
+      assert.deepEqual(await page.evaluate('deposits.pop()'), { t:'store', id, op:'put', item, n:-1 });
+      assert.ok(await page.evaluate('!UI.storeId && !Net.queued.gather'));
+    }
+    await page.evaluate('Structs.map.get(8).inv.stone = 100');
+    await page.keyboard.press('e');
+    assert.ok(await page.evaluate('Net.queued.gather && !deposits.length'), 'full box leaves E free');
+    await page.evaluate("Structs.map.get(7).owner='Stranger'");
+    await point(7);
+    await page.keyboard.press('e');
+    assert.ok(await page.evaluate('!deposits.length'), 'never auto-deposit in a stranger-owned bin');
+    await page.evaluate("Structs.map.delete(7); Structs.map.delete(8)");
+    await page.mouse.move(15, 15);
+    await page.keyboard.press('e');
+    assert.equal(await page.evaluate('deposits.pop()?.id'), 6, 'walk-up deposit');
+    await page.evaluate('Net.deck = { id: 20, lvl: 0 }');
+    assert.ok(await page.evaluate('!quickDeposit(me(),Net.you)'), 'no shore deposit from a ship');
     assert.deepEqual(errors, []);
     console.log('Nearby interaction checks passed for stockpiles, tower, chest, fire, locks, range and deck.');
   } finally { await browser.close(); }

@@ -89,8 +89,9 @@ function installMagic(S) {
     if (A.cleric) return 'Unlock this spell in the Faith family.';
     const state = S.starState(p);
     if (known(p, id, state)) return 'You already know ' + A.name + '.';
-    const previous = schoolById[A.school].spells[A.tier - 2];
-    if (previous && !known(p, previous, state)) return 'Learn ' + spells[previous].name + ' first.';
+    // A tome or innate grant opens the whole school. Each scroll stands alone.
+    const school = schoolById[A.school];
+    if (A.tier > 1 && !known(p, school.spells[0], state)) return 'Study the ' + school.name + ' Tome first.';
     return null;   // reading only writes the spell into your book. Preparing it is what takes spell memory.
   }
   function reconcile(p) {

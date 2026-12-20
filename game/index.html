@@ -866,6 +866,9 @@ html.joining #joinStatus{display:flex;flex-direction:column;align-items:center;c
 #grimoire .gr-chain button{padding:11px 16px;background-color:#0f1c28;border-color:#384754;gap:15px}
 #grimoire .gr-chain svg{width:clamp(45px,4.5vw,68px);flex:none}
 #grimoire .gr-chain strong{font:19px/1.35 Georgia}
+#grimoire .gr-chain .gr-unknown{opacity:1;border-style:dashed;background:#09152080;color:var(--muted)}
+#grimoire .gr-unknown svg{opacity:.38}
+#grimoire .gr-unknown strong{letter-spacing:.18em}
 #grimoire article{border-left:1px solid var(--line);display:flex;flex-direction:column;text-align:center;background:radial-gradient(ellipse 85% 55% at 50% 20%,color-mix(in srgb,var(--tone) 12%,transparent),transparent),#0b1520}
 #grimoire .gr-detail svg{width:clamp(82px,16vh,144px);filter:drop-shadow(0 0 16px color-mix(in srgb,var(--tone) 36%,transparent))}
 #grimoire .gr-detail small{color:var(--tone);letter-spacing:.1em}
@@ -1567,8 +1570,9 @@ function installMagic(S) {
     if (A.cleric) return 'Unlock this spell in the Faith family.';
     const state = S.starState(p);
     if (known(p, id, state)) return 'You already know ' + A.name + '.';
-    const previous = schoolById[A.school].spells[A.tier - 2];
-    if (previous && !known(p, previous, state)) return 'Learn ' + spells[previous].name + ' first.';
+    // A tome or innate grant opens the whole school. Each scroll stands alone.
+    const school = schoolById[A.school];
+    if (A.tier > 1 && !known(p, school.spells[0], state)) return 'Study the ' + school.name + ' Tome first.';
     return null;   // reading only writes the spell into your book. Preparing it is what takes spell memory.
   }
   function reconcile(p) {
@@ -2505,7 +2509,10 @@ for (let t = 1; t <= 5; t++) { const R = ['I', 'II', 'III', 'IV', 'V'][t - 1];
 defItem('iron_ball', { name: 'Iron Shot', slot: null, cat: 'Ammo', desc: 'Round iron shot for flintlocks. Forge 8 from an iron bar at an anvil. Every shot also burns a gunpowder satchel.' });
 defItem('stone_shot', { name: 'Stone Shot', slot: null, cat: 'Ammo', desc: 'Chipped pebbles for a flintlock: 2 stones make 8 by hand. Weak and wild. Every shot also burns a gunpowder satchel.' });
 defItem('silver_shot', { name: 'Silver Shot', slot: null, cat: 'Ammo', desc: 'Dense shot cast from silver coin at an anvil. Hits harder than iron. Every shot also burns a gunpowder satchel.' });
-defItem('powder_satchel', { name: 'Gunpowder Satchel', slot: null, cat: 'Ammo', desc: 'Black powder in a cloth satchel. A flintlock burns one with every shot. 2 charcoal, 1 flint and 2 fiber make 6 at a crafting table.' });
+defItem('powder_satchel', { name: 'Gunpowder Satchel', slot: null, cat: 'Ammo', desc: 'A cannon or flintlock burns one per shot. At a crafting table, 2 charcoal, 1 flint and 2 fiber make 6 satchels. Stow spares in the galleon’s powder kegs.' });
+defItem('iron_cannon', { name: 'Iron Cannon', slot: null, cat: 'Ship equipment', desc: 'Press F at an empty galleon mount to install. Press F to load a cannonball and a gunpowder satchel, then F again to fire.' });
+defItem('stone_cannonball', { name: 'Stone Cannonball', slot: null, cat: 'Naval ammo', desc: 'Load a galleon cannon with one ball and one gunpowder satchel. Hold Shift while loading to choose stone when carrying both kinds.' });
+defItem('iron_cannonball', { name: 'Iron Cannonball', slot: null, cat: 'Naval ammo', desc: 'Load a galleon cannon with one ball and one gunpowder satchel. The cannon uses iron first when you carry both kinds.' });
 // wands
 defItem('wand_fire', { name: 'Wand of Fire', slot: 'main', cat: 'Wand', wtype: 'wand', spell: 'fire', cd: 1.0, color: 0xff6a1a, desc: 'Fireballs that explode and burn.' });
 defItem('wand_frost', { name: 'Frost Wand', slot: 'main', cat: 'Wand', wtype: 'wand', spell: 'frost', cd: 0.45, color: 0x8fe3ff, desc: 'Ice shards freeze targets. Hit frozen people to shatter them.' });
@@ -2865,6 +2872,21 @@ function resourceModel(id) {
   else if (id.startsWith('portal_key_')) { const t = +id.slice(-1), col = [0, 0x9a7aff, 0xa86aff, 0xc05ae8, 0xe04ab8, 0xff3a6a][t]; const m = mat(0x8a7a5a, { metal: 0.8, rough: 0.35 }); const b = mk(cyl(0.012, 0.012, 0.18, 6), m, 0, 0.02, 0); b.rotation.z = Math.PI / 2; g.add(b); const r = mk(new THREE.TorusGeometry(0.04, 0.01, 6, 14), m, -0.11, 0.02, 0); r.rotation.x = Math.PI / 2; g.add(r);
     g.add(mk(box(0.03, 0.01, 0.04), m, 0.07, 0.02, 0.02)); g.add(mk(sph(0.025, 8), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.9 }), -0.11, 0.03, 0)); }
   else if (id === 'undead_essence') { const b = mk(sph(0.06, 8), mat(0x6a5a40, { rough: 1 })); b.scale.set(1, 1.1, 1); b.position.y = 0.06; g.add(b); const top = mk(cyl(0.03, 0.045, 0.04, 8), mat(0x6a5a40, { rough: 1 })); top.position.y = 0.13; g.add(top); const pw = mk(sph(0.055, 8), mat(0x16141a, { rough: 1 })); pw.scale.set(1.2, 0.3, 1.2); pw.position.set(0.09, 0.01, 0.03); g.add(pw); }
+  else if (id === 'iron_cannon') {
+    const cannon = ironCannonModel();
+    cannon.scale.setScalar(.46);
+    g.add(cannon);
+  }
+  else if (id === 'iron_cannonball' || id === 'stone_cannonball') {
+    const stone = id === 'stone_cannonball';
+    if (stone && !GEOS.stoneBall) {
+      GEOS.stoneBall = new THREE.IcosahedronGeometry(.14, 1);
+      GEOS.stoneBall.computeVertexNormals(); // Keep visible facets on the hewn stone.
+    }
+    const shape = stone ? GEOS.stoneBall : sph(.14, 20);
+    const finish = stone ? mat(0xb49f86, { rough: .98 }) : mat(0x444b50, { metal: true, rough: .32 });
+    g.add(mk(shape, finish, 0, .14, 0));
+  }
   else if (id === 'iron_ball' || id === 'stone_shot' || id === 'silver_shot') { const m = id === 'iron_ball' ? mat(0x3a3a3e, { metal: 0.75, rough: 0.35 }) : id === 'silver_shot' ? mat(0xd8dce4, { metal: 0.95, rough: 0.18 }) : mat(0x8a867c, { rough: 0.95 });   // a small heap of shot
     const P = [[-0.022, 0, -0.02], [0.022, 0, -0.02], [0, 0, 0.02], [-0.044, 0, 0.022], [0.044, 0, 0.02], [0, 0.03, -0.006], [-0.022, 0.03, 0.012], [0.022, 0.03, 0.014], [0, 0.058, 0.004]];
     for (const [x, y, z] of P) { const b = id === 'stone_shot' ? mk(GEOS.ico || (GEOS.ico = new THREE.IcosahedronGeometry(1, 0)), m, x, 0.02 + y, z) : mk(sph(0.02, 10), m, x, 0.02 + y, z); if (id === 'stone_shot') { b.scale.setScalar(0.021); b.rotation.set(x * 90, y * 70, z * 50); } g.add(b); } }
@@ -4689,7 +4711,10 @@ class Beast {
   die() { if (!this.alive) return; this.alive = false; this.state = 'dead'; this.fall = 0.001; this.deadT = 0; this.bite = -1; if (this.ring) this.ring.visible = false;
     const h = this.lastHit; if (h && performance.now() - h.t < 900) { this.fallSign = h.sgn; const k = Math.min(1.2, 0.25 + (h.f || 5) * 0.06); this.slide = { x: h.x * k, z: h.z * k }; } }
   knockdown() { } getUp() { } freeze() { } unfreeze() { } setCarry() { } rebuild() { } syncJoints() { } orient() { const gy = this.gy ?? GH(this.pos.x, this.pos.z); if (this.tag) this.tag.position.set(this.pos.x, gy + (this.D.bird ? 0.95 : (this.D.back || 0.5) * (this.ks || 1) + 0.95), this.pos.z); if (this.ring) { this.ring.position.set(this.pos.x, gy + 0.02, this.pos.z); } }
-  dispose() { this.gone = true; if (this.scene) this.scene.remove(this.root); if (this.tag) this.scene.remove(this.tag); if (this.ring) this.scene.remove(this.ring); }
+  dispose() {
+    const deck = this.boatParts?.gunDeck;
+    if (deck) { deck.balls.dispose(); deck.powder.dispose(); }
+    this.gone = true; if (this.scene) this.scene.remove(this.root); if (this.tag) this.scene.remove(this.tag); if (this.ring) this.scene.remove(this.ring); }
 }
 const BEAST_VOICE = { wolf: ['beast', 1.35, 0.4], snow_wolf: ['beast', 1.2, 0.45], ash_hound: ['beast', 1.1, 0.5], lion: ['beast', 0.9, 0.5], bear: ['ogre', 0.8, 0.6], lurker: ['beast', 0.7, 0.55], boar: ['beast', 1.5, 0.35],
   giant: ['giant', 1, 0.8], minotaur: ['ogre', 0.75, 0.8], centaur: ['ogre', 1.1, 0.7], eye: ['shade', 0.6, 0.6] };
@@ -4842,6 +4867,137 @@ function seaModel(g, sp, M, col) {
   }
   return out;
 }
+// A shared two-material gun for the inventory, dropped items and working deck.
+// The carriage sits on y=0. The bore faces +X, with the muzzle at (1.5,1,0).
+function ironCannonModel() {
+  if (ironCannonModel.template) return ironCannonModel.template.clone();
+  const gun = new THREE.Group(), wood = mat(0x9e462c), oak = mat(0xc78748), dark = mat(0x4e281a);
+  const metal = { metal: true, rough: .4 }, iron = mat(0x424a56, metal), brass = mat(0xe0aa53, metal);
+  const add = (g, m, x, y, z = 0) => { const o = mk(g, m, x, y, z); gun.add(o); return o; };
+  add(box(1.25,.13,.72), dark, -.08,.29);
+  for (const side of [-1,1]) {
+    // Stepped red oak cheeks and iron trunnion caps.
+    const z = side * .305;
+    add(box(1.28,.24,.135), wood, -.08,.47,z);
+    add(box(1.02,.18,.135), wood, .04,.67,z);
+    add(box(.71,.16,.135), oak, .19,.84,z);
+    add(box(.24,.066,.155), iron, .08,.94,z);
+    add(cyl(.095,.095,.2,12), iron, .08,.88,z).rotation.x = Math.PI/2;
+    for (const x of [-.49,.36]) {
+      add(cyl(.211,.211,.135,14), dark, x,.211,side*.424).rotation.x = Math.PI/2;
+      add(cyl(.163,.163,.144,14), oak, x,.211,side*.424).rotation.x = Math.PI/2;
+      add(cyl(.075,.075,.17,10), brass, x,.211,side*.424).rotation.x = Math.PI/2;
+      add(box(.085,.238,.141), iron, x,.47,z);
+    }
+  }
+  // Turn the bell, chase, breech and recessed muzzle in one continuous profile.
+  const barrel = new THREE.Group();
+  barrel.position.y = .94; barrel.rotation.z = -Math.PI/2 + .04; gun.add(barrel);
+  const profile = [[0,-.79],[.062,-.78],[.076,-.72],[.054,-.66],[.14,-.625],[.228,-.545],
+    [.256,-.47],[.256,-.39],[.225,-.36],[.2,.27],[.218,.28],[.218,.344],[.194,.36],
+    [.166,1.19],[.196,1.31],[.226,1.37],[.226,1.47],[.21,1.5],[.14,1.5],[.136,1.47],[.136,.93],[0,.93]];
+  barrel.add(mk(new THREE.LatheGeometry(profile.map(([r,y]) => new THREE.Vector2(r,y)),20), iron));
+  barrel.add(mk(cyl(.137,.137,.01,20), mat(0x09090c, metal),0,.95,0));
+  for (const [y,r,w] of [[-.43,.26,.046],[-.24,.228,.032],[.31,.221,.035],[1.18,.179,.042],[1.415,.229,.039]])
+    barrel.add(mk(cyl(r,r,w,20,true), brass,0,y,0));
+  add(cyl(.065,.075,.06,8), brass,-.34,1.143);
+  mergeGroup(gun);
+  ironCannonModel.template = gun;
+  return gun.clone();
+}
+
+// Batch mounts, ammo racks and the wooden powder keg once across the fleet.
+function gunDeckParts() {
+  if (gunDeckParts.template) return gunDeckParts.template;
+  const { guns, racks } = SH.GALLEON;
+  const fittings = new THREE.Group(), oak = mat(0x915631), dark = mat(0x472d24), brass = mat(0xe6ae57);
+  const piece = (m,x,y,z,w,h,d) => fittings.add(mk(box(w,h,d),m,x,y,z));
+  for (const [x,z] of guns) {
+    // Empty mounts are runners with brass corner brackets, flush to the planks.
+    for (const side of [-1,1]) {
+      piece(dark,x,.017,z + side*.42,1.43,.032,.175);
+      for (const end of [-1,1]) {
+        piece(brass,x + end*.62,.04,z + side*.42,.17,.02,.18);
+        piece(brass,x + end*.68,.04,z + side*.31,.05,.02,.13);
+      }
+    }
+  }
+  racks.forEach(([x,z],i) => {
+    const paint = mat(i ? 0xa03123 : 0x21515a);
+    piece(dark,x,.045,z,.84,.09,1.33);
+    for (const side of [-1,1]) {
+      piece(oak,x + side*.364,.17,z,.078,.20,1.29);
+      piece(paint,x,.17,z + side*.625,.81,.20,.074);
+      piece(brass,x,.274,z + side*.625,.81,.035,.08);
+      for (const end of [-1,1]) {
+        piece(dark,x + side*.38,.236,z + end*.62,.1,.47,.1);
+        piece(brass,x + side*.38,.466,z + end*.62,.105,.062,.105);
+      }
+    }
+  });
+  mergeGroup(fittings);
+  const keg = new THREE.Group();
+  for (const [y,r,h,m] of [[.15,.119,.285,mat(0xb44627)],[.15,.131,.17,mat(0xcd552c)],
+    [.055,.127,.035,mat(0x37353a)],[.245,.127,.035,mat(0x37353a)],[.29,.11,.02,mat(0xe6b277)]])
+    keg.add(mk(cyl(r,r,h,10),m,0,y,0));
+  keg.add(mk(cyl(.032,.032,.018,6),dark,.046,.307,0));
+  mergeGroup(keg);
+  return gunDeckParts.template = {
+    fittings, keg: keg.children[0], ballMat: new THREE.MeshStandardMaterial({metalness:.24,roughness:.52}),
+    stoneColor: new THREE.Color(0xb49f86), ironColor: new THREE.Color(0x444b50)
+  };
+}
+// Only the two instance lists are per vessel. Each tier holds eight pieces.
+function makeGunDeck(upper) {
+  const { guns, racks, rackCap, deck } = SH.GALLEON, parts = gunDeckParts();
+  const fittings = parts.fittings.clone();
+  const balls = new THREE.InstancedMesh(sph(.14,12),parts.ballMat,rackCap);
+  const powder = new THREE.InstancedMesh(parts.keg.geometry,parts.keg.material,rackCap);
+  // Three allocates the colour buffer using count at the first setColorAt.
+  balls.setColorAt(0,parts.ironColor);
+  const matrix = new THREE.Matrix4();
+  for (let i = 0; i < rackCap; i++) {
+    const x = i % 2 ? .15 : -.15, z = (Math.floor(i / 2) % 4 - 1.5) * .295, tier = Math.floor(i / 8);
+    balls.setMatrixAt(i,matrix.makeTranslation(x,.23 + tier*.28,z));
+    powder.setMatrixAt(i,matrix.makeTranslation(x,.09 + tier*.316,z));
+  }
+  [balls,powder].forEach((mesh,i) => {
+    mesh.position.set(racks[i][0],0,racks[i][1]);
+    mesh.computeBoundingSphere?.(); // Keep full-rack bounds when a ship first appears empty.
+    mesh.castShadow = true; mesh.count = 0; fittings.add(mesh);
+  });
+  const mounts = guns.map(([x,z]) => {
+    const gun = ironCannonModel(), side = Math.sign(x);
+    gun.rotation.y = side < 0 ? Math.PI : 0;
+    const primed = mk(sph(.068,8),mat(0xffc23b,{emissive:0xff641e}),-.34,1.21,0);
+    gun.add(primed); fittings.add(gun);
+    return { gun, primed, x, z, side };
+  });
+  fittings.position.y = deck[0]; upper.add(fittings);
+  return { mounts, balls, powder, parts };
+}
+function dressGunDeck(b) {
+  const P = b.boatParts;
+  if (!P?.upper) return;
+  const model = P.gunDeck || (P.gunDeck = makeGunDeck(P.upper));
+  const load = b.artillery, stone = load?.stone || 0, iron = load?.iron || 0;
+  if (model.stone !== stone || model.iron !== iron) {
+    model.stone = stone; model.iron = iron;
+    model.balls.count = stone + iron;
+    for (let i = 0; i < stone + iron; i++) model.balls.setColorAt(i, i < stone ? model.parts.stoneColor : model.parts.ironColor);
+    model.balls.instanceColor.needsUpdate = true;
+  }
+  model.powder.count = load?.powder || 0;
+  const now = performance.now();
+  for (let i = 0; i < model.mounts.length; i++) {
+    const mount = model.mounts[i], state = load?.guns?.[i] || 0;
+    mount.gun.visible = state > 0; mount.primed.visible = state >= 2;
+    const t = Math.max(0, now - (b.gunRecoil?.[i] ?? -Infinity));
+    const recoil = t < 90 ? 1 - (1 - t/90)**2 : t < 590 ? (1 - (t-90)/500)**2 : 0;
+    mount.gun.position.set(mount.x - mount.side*.27*recoil,0,mount.z);
+  }
+}
+
 /* the galleon, built in its own frame (y = 0 at the waterline). Everything above the main deck goes in out.upper, hidden while you are below deck */
 /* a decked ship: the galleon, or (slim) the single-masted sailboat, which is laid out the same way at half the size */
 function galleonModel(g, M, sp, live = false) {
@@ -5610,10 +5766,11 @@ function restChars(now) {   // called now and then: creatures long out of sight 
 function buildLook(L) {
   let e = Net.chars.get(L.id);
   if (L.sp) {
-    if (e && e.c.beast) { const o = e.c;   // an animal that grew a stage rebuilds in place
+    if (e && e.c.beast) { const o = e.c; if (L.sp === 'galleon') o.artillery = L.artillery;   // an animal that grew a stage rebuilds in place
       if ((L.sex || null) === (o.sex || null) && (L.ag == null ? 1 : L.ag) === (o.ag == null ? 1 : o.ag)) { e.look = L; refreshTag(e); return e; }
       const c = new Beast({ sp: L.sp, seed: L.id * 7919, pos: o.pos.clone(), yaw: o.yaw, sex: L.sex, ag: L.ag }); c.rYaw = o.rYaw; c.faceYaw = o.faceYaw; c.gy = o.gy; c.hp = o.hp; o.dispose(); e.c = c; e.look = L; refreshTag(e); return e; }
     const P0 = new V3(L.x || 0, 0, L.z || 0), c = isMonster(L.sp) ? new Monster({ sp: L.sp, pos: P0 }) : new Beast({ sp: L.sp, seed: L.id * 7919, pos: P0, sex: L.sex, ag: L.ag }); e = { id: L.id, c, look: L, buf: [], flagged: false, seen: 0, hp: 100 }; Net.chars.set(L.id, e); refreshTag(e);
+    if (L.sp === 'galleon') c.artillery = L.artillery;
     if (L.st === 'dead') c.die(); return e;
   }
   if (!e) {
@@ -6051,7 +6208,7 @@ function onEvent(e) {
     case 'tp': { if (e.id === Net.myId) { cancelQuickStep(); Net.hist = []; Net.climb = null; Net.roll = null; } break; }
     case 'splash': { splashAt(e.x, e.z, !!e.big); break; }
     case 'waterPlots': WateringCan.pour(e); break;
-    case 'cannon': { const p = new V3(e.x, e.y, e.z); for (let i = 0; i < 26; i++) FXS.spawn(p, rand(-1.5, 1.5), rand(0.5, 3), rand(-1.5, 1.5), i < 6 ? 0xffc060 : 0x9a9690, rand(0.5, 1.1), 7); SFX.thud(p, true); SFX.noise({ dur: 0.9, f: 260, f2: 60, q: 0.7, v: 0.6, type: 'lowpass', pos: p, a: 0.005 }); break; }
+    case 'cannon': { const ship = e.ship && Net.chars.get(e.ship)?.c; if (ship) (ship.gunRecoil ||= [])[e.gun] = performance.now(); const p = new V3(e.x, e.y, e.z); for (let i = 0; i < 26; i++) FXS.spawn(p, rand(-1.5, 1.5), rand(0.5, 3), rand(-1.5, 1.5), i < 6 ? 0xffc060 : 0x9a9690, rand(0.5, 1.1), 7); SFX.thud(p, true); SFX.noise({ dur: 0.9, f: 260, f2: 60, q: 0.7, v: 0.6, type: 'lowpass', pos: p, a: 0.005 }); break; }
     case 'spores': { const p = new V3(e.x, GH(e.x, e.z) + 0.8, e.z); for (let i = 0; i < 46; i++) FXS.spawn(p, rand(-1, 1) * e.r * 0.9, rand(0.2, 1.6), rand(-1, 1) * e.r * 0.9, i % 3 ? 0xb8e070 : 0xe0d070, rand(0.8, 1.6), 1.5); SFX.noise({ dur: 0.6, f: 900, f2: 300, q: 0.5, v: 0.18, type: 'lowpass', pos: p, a: 0.05 }); break; }
     case 'gulp': { const t = Net.chars.get(e.id); if (t) { t.c.full = true; setTimeout(() => { t.c.full = false; }, 2600); SFX.thud(t.c.pos, false); } if (e.t === Net.myId) feed('Swallowed by a giant toad!', 'bad'); break; }
     case 'spout': { const p = new V3(e.x, SH.WL + 0.6, e.z); for (let i = 0; i < 40; i++) FXS.spawn(p, rand(-0.6, 0.6), rand(5, 9), rand(-0.6, 0.6), 0xe8f4f8, rand(0.5, 0.9), 8); SFX.noise({ dur: 1.0, f: 700, f2: 300, q: 0.5, v: 0.25, type: 'lowpass', pos: p, a: 0.08 }); break; }
@@ -7010,7 +7167,7 @@ const Structs = {
     for (const s of this.shipFurn) { const e = Net.chars.get(s.ship); if (!e || e.c !== beast) continue; s.x = h.pos.x + s.lx * co + s.lz * sn; s.z = h.pos.z - s.lx * sn + s.lz * co; s.y = SH.WL + (s.ly != null ? s.ly : SH.boatDeckY(h.sp, s.lvl)); s.rot = h.yaw + s.lrot;
       if (s.real) { s.obj.position.set(s.x, s.y + (typeof Sea !== 'undefined' ? Sea.lift(h, s.lx, s.lz) : 0), s.z); s.obj.rotation.y = s.rot; s.obj.visible = h.state !== 'dead' && (!big || (s.lvl === 1 ? !!below : !below)); } } },
   /* things built aboard a ship get in the way on its decks: [x, z, radius, level] */
-  shipExtras(id) { const L = []; for (const s of this.shipFurn) if (s.ship === id && s.user) L.push([s.lx, s.lz, Math.max(0.3, s.r * 0.8), s.lvl]); return L; },
+  shipExtras(id) { const L = []; SH.gunObstacles(L, Net.chars.get(id)?.c.artillery); for (const s of this.shipFurn) if (s.ship === id && s.user) L.push([s.lx, s.lz, Math.max(0.3, s.r * 0.8), s.lvl]); return L; },
   /* runes and other marks that fade in and out */
   pulse() { if (!this.pulsers.size) return; const t = G.time; for (const o of this.pulsers) for (const q of o.userData.pulse) { const lo = q.lo == null ? 0.1 : q.lo; q.m.opacity = q.a * (lo + (1 - lo) * Math.pow(0.5 + 0.5 * Math.sin(t * q.w + q.ph), 1.7)); } },
   sees(s) { return s.ship === undefined || (Net.deck && Net.deck.id === s.ship && Net.deck.lvl === s.lvl) || (s.ly != null && Net.mountId === s.ship); },
@@ -8261,6 +8418,7 @@ function makeIcon(id) {
   if (id.startsWith('neck_')) { model.rotation.x = 1.25; dir.set(0.1, 0.1, 1); }
   else if (id.startsWith('ring_')) { model.rotation.set(0.25, -0.6, 0); dir.set(0, 0.25, 1); }
   else if (d.waterCap) { model.rotation.set(Math.PI / 2, 1.12, 0, 'YXZ'); dir.set(-.1, .38, 1); }
+  else if (id === 'iron_cannon') { pose.rotation.z = .32; dir.set(.55, .34, 1); }
   else if (hand) {   // held things: look square at their two longest sides, and lay long ones corner to corner
     const s0 = bounds().getSize(new V3()), mn = Math.min(s0.x, s0.y, s0.z);
     if (mn === s0.x && s0.x < s0.z * 0.8) model.rotation.y = Math.PI / 2; else if (mn === s0.y && s0.y < s0.z * 0.8) model.rotation.x = Math.PI / 2;
@@ -8483,12 +8641,20 @@ const UI = {
       case 'fire': return this.openFire(target.id);
       case 'fort': return Forts.panel(target.id);
       case 'lane': return send({ t: 'lane', op: 'recall', via: 1 });
+      case 'artillery': return send(target.action);
       case 'salvage': return Salvage.use();
       default: queueAction('use', 1);
     }
   },
   lastE: 0,
   gatherKey() {
+    const rack = Net.deck && !this.lootOpen && useTarget(me(), Net.you);
+    if (rack?.take) { this.lastE = 0; return send(rack.take); }
+    const deposit = quickDeposit(me(), Net.you);
+    if (deposit) {
+      this.lastE = 0;
+      return send({ t: 'store', id: deposit.id, op: 'put', item: deposit.item, n: -1 });
+    }
     const now = performance.now(), dbl = now - this.lastE < 330; this.lastE = now;
     if (dbl && (this.lootOpen || this.promptLoot || this.promptPile)) { this.lootAll(); this.closeLoot(); return; }
     if (this.lootOpen) return this.closeLoot();
@@ -8661,6 +8827,8 @@ const UI = {
   craftPlace(r) {
     const id = r.id, it = SH.ITEMS[id] || {}, W = SH.WEAPONS[id];
     if (/^portal_key_/.test(id)) return ['keys', 'Portal keys'];
+    if (id === 'iron_cannon') return ['smithing', 'Weapons'];
+    if (id.endsWith('_cannonball')) return ['ammo', 'Cannonballs'];
     if (it.kind === 'ammo' || /^(arrow|bolt)_/.test(id) || id === 'iron_ball' || id === 'silver_shot') return ['ammo', /^arrow/.test(id) ? 'Arrows' : /^bolt/.test(id) ? 'Bolts' : 'Shot and powder'];
     if (id === 'shovel' || it.waterCap) return [r.station === 'anvil' ? 'smithing' : 'tools', 'Tools'];
     if (r.station === 'anvil') return ['smithing', it.slot === 'off' ? 'Shields' : it.kind === 'wear' ? 'Armour' : W && /_pick$|_axe$/.test(id) && !/battleaxe|execaxe/.test(id) ? 'Tools' : W ? 'Weapons' : 'Bars, parts and pots'];
@@ -8669,7 +8837,7 @@ const UI = {
     return ['supplies', it.kind === 'med' ? 'Medicine' : it.kind === 'food' || /^(skin|pluck)_/.test(id) ? 'Food' : 'Materials'];
   },
   craftCat(r) { return this.craftPlace(r)[0]; },
-  CRAFT_GROUPS: { tools: ['Tools', 'Weapons'], ammo: ['Arrows', 'Bolts', 'Shot and powder'], clothing: ['Packs', 'Clothes and armour', 'Capes and cloaks'], supplies: ['Materials', 'Food', 'Medicine'], smithing: ['Bars, parts and pots', 'Tools', 'Weapons', 'Shields', 'Armour'], keys: ['Portal keys'] },
+  CRAFT_GROUPS: { tools: ['Tools', 'Weapons'], ammo: ['Arrows', 'Bolts', 'Shot and powder', 'Cannonballs'], clothing: ['Packs', 'Clothes and armour', 'Capes and cloaks'], supplies: ['Materials', 'Food', 'Medicine'], smithing: ['Bars, parts and pots', 'Tools', 'Weapons', 'Shields', 'Armour'], keys: ['Portal keys'] },
   // Hand recipes draw from the player's tile. A bench across a border
   // keeps drawing from its own tile even when both are in reach.
   stationSupply(s, tiles) {
@@ -8953,7 +9121,7 @@ function nearbyPanel(c) {
   }
   if (!pick) return null;
   const { s, d, aimed } = pick, B = SH.BUILDS[s.type];
-  let kind = 'store', text;
+  let kind = 'store', text, quick;
   if (s.type === 'claim_tower') {
     text = `<kbd>F</kbd> ${s.owner === Net.name ? 'Your watchtower' : escH(s.owner) + "'s watchtower"} &middot; upkeep and stash`;
   } else if (SH.FIRES[s.type]) {
@@ -8967,14 +9135,60 @@ function nearbyPanel(c) {
       text = `${escH(s.owner)}'s ${B.name.toLowerCase()} (locked)`;
     } else {
       const theft = !SH.storeAllowed(s, Net.name, party, mate, true);
+      if (!theft && B.store.quick && SH.poolGroup(s)) quick = B.store.quick;
       text = `<kbd>F</kbd> Open ${B.name.toLowerCase()} (${SH.storeUsed(B, s.inv || {})}/${SH.storeCap(B)}${B.store.stacks ? ' stacks' : ''})${theft ? ' <span style="color:#ff8a70">(taking is theft)</span>' : ''}`;
     }
   }
   if (count > 1) text += ' &middot; Point to choose';
-  return { kind, id: s.id, text, d, aimed };
+  return { kind, id: s.id, text, d, aimed, quick };
+}
+// Measure in the same moving deck frame as the host. E draws a single
+// charge, F stows supplies or performs the displayed step on one mount.
+function artilleryTarget(c, y) {
+  const D = Net.deck;
+  if (!D || D.lvl !== 0 || Net.mountId || !c?.alive || c.state !== 'active' || c.sleeping || G.invOpen || !y || y.carry) return null;
+  const e = Net.chars.get(D.id);
+  if (e?.look.sp !== 'galleon' || !e.c.artillery) return null;
+  const a = e.c.artillery, ship = D.id, deck = SH.GALLEON;
+  let best = deck.gunReach, index = -1, rack = false;
+  for (const spots of [deck.guns, deck.racks]) {
+    for (let i = 0; i < spots.length; i++) {
+      const [x, z] = spots[i], d = Math.hypot(D.lx - x, D.lz - z);
+      if (d < best) { best = d; index = i; rack = spots === deck.racks; }
+    }
+  }
+  if (index < 0) return null;
+  const shift = Input.keys.ShiftLeft || Input.keys.ShiftRight;
+  const iron = rack ? a.iron : UI.have('iron_cannonball'), stone = rack ? a.stone : UI.have('stone_cannonball');
+  const item = stone && (!iron || shift) ? 'stone_cannonball' : 'iron_cannonball';
+  const select = iron && stone ? ' &middot; <kbd>Shift</kbd> for stone' : '';
+  const packet = op => ({ t: 'artillery', ship, index, op });
+  if (rack) {
+    const powder = index === 1, n = powder ? a.powder : iron + stone;
+    const title = powder ? 'Gunpowder' : `Cannonballs (${iron} iron, ${stone} stone)`;
+    const controls = (n ? '<kbd>E</kbd> Take one' + (powder ? '' : select) : 'Empty') +
+      (n < deck.rackCap ? ' &middot; <kbd>F</kbd> Stow all' : ' &middot; Full');
+    const take = packet('take');
+    if (!powder) take.item = item;
+    return { kind: 'artillery', action: packet('stow'), take, text: `${title} ${n}/${deck.rackCap}<br>${controls}` };
+  }
+  const state = a.guns[index];
+  const target = { kind: 'artillery', action: packet(state === 0 ? 'install' : state === 1 ? 'load' : 'fire') };
+  if (!state) target.text = '<kbd>F</kbd> Install iron cannon' + (UI.have('iron_cannon') ? '' : ' (forge at an anvil)');
+  else if (state === 1) {
+    target.action.item = item;
+    const ball = iron || stone ? (item === 'iron_cannonball' ? 'iron' : 'stone') + ' cannonball' : 'cannonball';
+    target.text = `<kbd>F</kbd> Load ${ball} + gunpowder${select}`;
+    if (!(iron || stone) || !UI.have('powder_satchel')) target.text += '<br>Take supplies between the masts';
+  } else target.text = `<kbd>F</kbd> Fire ${state === 3 ? 'iron' : 'stone'} cannonball over this side`;
+  return target;
 }
 function useTarget(c, y) {
   const target = bushUseHint(c, y) || interactPrompt(c, y);
+  if (Net.deck && !target?.aimed) {
+    const station = artilleryTarget(c, y);
+    if (station) return station;
+  }
   return typeof target === 'string' ? { text: target } : target;
 }
 // Plain hints use the normal server action. Local panels also carry their action and id.
@@ -9071,7 +9285,24 @@ function bushUseHint(c, y) {
   if (!y.carry && y.equip.main === 'shovel' && Plants.nearest(c.pos.x, c.pos.z, 1.6, true)) return '<kbd>F</kbd> Dig up berry bush';
   return '';
 }
-function gatherPrompt(c, y) {
+// Only transfer the resource named on the bin. A stone deposit must never
+// sweep the player's ore, flint or fuel into the same box.
+function quickDeposit(c, y, panel) {
+  if (!c || !y || !c.alive || c.state !== 'active' || c.sleeping || Net.mountId || Net.deck || Lane.side || G.invOpen || UI.lootOpen) return;
+  if (panel === undefined) panel = useTarget(c, y);
+  if (!panel?.quick || panel.d >= 1.3) return;
+  const s = Structs.map.get(panel.id), B = SH.BUILDS[s.type];
+  const n = Math.min(UI.have(panel.quick), SH.storeRoom(B, s.inv, panel.quick));
+  if (!n) return;
+  // Picking up loose objects still works beside a bin. Point at it to override.
+  const { x, z } = c.pos;
+  if (!panel.aimed && (Items.nearest(x, z, 1.9) || Plants.nearest(x, z, 1.6) || Fish.prompt(c)?.[0] < 5)) return;
+  return { id: s.id, item: panel.quick, n, name: B.name };
+}
+function gatherPrompt(c, y, panel) {
+  if (panel?.take) return '';
+  const deposit = quickDeposit(c, y, panel);
+  if (deposit) return `<kbd>E</kbd> Store ${deposit.n} in ${deposit.name.toLowerCase()}`;
   const pl = Plants.nearest(c.pos.x, c.pos.z, 1.6);
   if (pl?.loose) return y.carry ? 'Drop what you carry first (G)' : '<kbd>E</kbd> Pick up berry bush';
   const it = Items.nearest(c.pos.x, c.pos.z, 1.9); const pile = it ? UI.lootItems() : [];
@@ -9153,8 +9384,9 @@ function updateHUD(dt, h) {
   $('netinfo').textContent = `${Net.serverName} · ${pl} online${Net.admin ? ' · admin' : ''} · ${updateHUD.fps ? updateHUD.fps.v : 0} fps`;
   // context prompt: E gathers and picks things up, F uses things
   const pr = $('prompt'); let txt = ''; UI.boatGrab = null; UI.promptLoot = false; UI.promptPile = false; if (UI.lootOpen && hudLootT++ % 3 === 0) UI.renderLoot();
-  const gT = c.state === 'active' && !G.invOpen && !Net.mountId && !c.sleeping ? gatherPrompt(c, y) : '';
-  let uT = useTarget(c, y)?.text || '';
+  const target = useTarget(c, y);
+  const gT = c.state === 'active' && !G.invOpen && !Net.mountId && !c.sleeping ? gatherPrompt(c, y, target) : '';
+  let uT = target?.text || '';
   if (!uT && !Net.mountId && !c.sleeping && c.state === 'active' && !G.invOpen) {
     const anvil = Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === 'anvil'), table = Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === 'crafting_table');
     if (anvil) uT = 'Anvil — smithing recipes unlocked (<kbd>I</kbd>)';
@@ -10518,6 +10750,7 @@ const Ship = {
     if (best) best.d = Math.max(0, best.d - 0.9); return best; },
   /* the anchor lashed down at the bow, and its chain over the rail once it is down */
   dress(b) {
+    if (b.sp === 'galleon') dressGunDeck(b);
     const sp = b.sp, A = SH.SHIP_ANCHOR[sp], G0 = SH.SHIPS[sp]; if (!A || !G0 || !b.root) return; const an = (b.sailCode || 0) >= 54 ? 2 : (b.sailCode || 0) >= 27 ? 1 : 0;
     if (!b.anchorObj) { const o = resourceModel('ship_anchor'); o.scale.setScalar(sp === 'galleon' ? 1.15 : 0.8); o.rotation.set(Math.PI / 2, 0, 0.5); o.position.set(A[0], G0.deck[0] + 0.12, A[1] - 0.4); b.root.add(o); b.anchorObj = o;
       const hw = SH.boatHalf(sp, A[1]) + 0.05, ch = mk(cyl(0.03, 0.03, 1, 5), mat(0x2a2c30, { rough: 0.7, metal: 0.5 })); ch.scale.y = G0.deck[0] + 3.2; ch.position.set(hw, (G0.deck[0] - 3.2) / 2 + 0.3, A[1]); b.root.add(ch); b.chainObj = ch;
@@ -12727,13 +12960,14 @@ function createSunderSpiral(tree,glyphs){
    const native=M.native(p),schoolText=g=>g.id===native?'Native school':g.cleric?'Faith':g.race?SH.RACES[g.race].name:'Arcane school';
    const listing=get('.gr-list'),scroll=listing.scrollTop;
    const query=get('input').value.trim().toLowerCase();
-   // Filter the source before searching, selecting a school, counting or rendering.
-   // A respec can revoke a grant while its page is already selected.
-   const results=M.groups.map(group=>({
-     ...group,
-     spells:group.spells.filter(known).filter(id=>!query||
-       [group.name,M.spells[id].name,schoolText(group)].join(' ').toLowerCase().includes(query))
-   })).filter(group=>group.spells.length).sort((x,y)=>Number(y.id===native)-Number(x.id===native));
+   // Only learned pages participate in search, selection and counts. Preserve
+   // the tier positions on a school's page, even when a scroll was skipped.
+   const results=M.groups.map(group=>{
+     const fullSchool=!query||[group.name,schoolText(group)].join(' ').toLowerCase().includes(query);
+     const spells=group.spells.filter(known).filter(id=>fullSchool||
+       [group.name,M.spells[id].name,schoolText(group)].join(' ').toLowerCase().includes(query));
+     return {...group,spells,rows:fullSchool?group.spells:spells};
+   }).filter(group=>group.spells.length).sort((x,y)=>Number(y.id===native)-Number(x.id===native));
    const g=results.find(group=>group.spells.includes(current))||results[0];
    if(g&&!g.spells.includes(current))current=g.spells[0];
    book.style.setProperty('--tone',g?.color||'var(--gold)');
@@ -12751,8 +12985,10 @@ function createSunderSpiral(tree,glyphs){
    }
    const a=M.spells[current],active=ready(current),fee=M.cost(p,current,st),canFit=used+fee<=max;
    get('main').innerHTML='<div class="gr-title"><small>'+schoolText(g)+'</small><h2>'+g.name+'</h2><span>'+(st.favored?.includes(g.id)?'Favored · reduced cost':g.id===native&&st.affinity?'Ancestral affinity':'')+'</span></div>'+
-     '<div class="gr-chain">'+g.spells.map(id=>{
-       const A=M.spells[id],status=ready(id)?(p.slots.includes(id)?'Slotted':'Prepared'):'Learned';
+     '<div class="gr-chain">'+g.rows.map(id=>{
+       const A=M.spells[id];
+       if(!known(id))return '<button class="gr-unknown" disabled aria-label="Tier '+tier(A)+', unknown spell">'+sprites[id]+'<div><small>Tier '+tier(A)+'</small><strong>???</strong></div></button>';
+       const status=ready(id)?(p.slots.includes(id)?'Slotted':'Prepared'):'Learned';
        return '<button data-sel="'+id+'" aria-pressed="'+(current===id)+'">'+sprites[id]+'<div><small>Tier '+tier(A)+'</small><strong>'+A.name+'</strong></div><em class="'+(ready(id)?'gr-lit':'')+'">'+status+'</em></button>'
      }).join('')+'</div><div class="gr-emblem" aria-hidden="true">'+sprites[current]+'</div>';
    let help='',cta='';
@@ -12767,7 +13003,7 @@ function createSunderSpiral(tree,glyphs){
    const focus=SH.WEAPONS[Net.you?.equip?.main]?.focus,primary=focus?M.primary(p):null;
    get('footer').innerHTML='<div><small>Casting</small><span>F1 to F10. No wand needed.</span></div>'+
      (typeof FBar==='undefined'?'':'<div style="flex:1 0 100%;display:flex;gap:4px;align-items:center"><small style="flex:0 0 auto;margin-right:6px">Spell bar</small>'+FBar.slots.map((id,i)=>
-       '<button '+(active?'':'disabled')+' data-fslot="'+i+'" aria-pressed="'+(id===current)+'" title="'+(id===current?'Remove from F'+(i+1):'Put the selected spell on F'+(i+1))+'" style="flex:1 1 0;min-width:0;padding:5px 4px;font-size:11px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;justify-content:center"><kbd>F'+(i+1)+'</kbd> '+esc(FBar.def(id)?.name||'')+'</button>').join('')+'</div>');
+       '<button '+(active?'':'disabled')+' data-fslot="'+i+'" aria-pressed="'+(id===current)+'" title="'+(id===current?'Remove from F'+(i+1):'Put the selected spell on F'+(i+1))+'" style="flex:1 1 0;min-width:0;padding:5px 4px;font-size:11px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;justify-content:center"><kbd>F'+(i+1)+'</kbd> '+esc(M.spells[id]&&!known(id)?'':FBar.def(id)?.name||'')+'</button>').join('')+'</div>');
    get('footer').style.flexWrap='wrap';
  }
  function lockInput(){
@@ -12820,7 +13056,9 @@ function createSunderSpiral(tree,glyphs){
    if(M.known(p,a.id)){closeStudy();return openSpellbook(a.id)}
    const item=SH.ITEMS[a.item],n=count(a.item),fee=M.cost(p,a.id);
    const reason=M.canLearn(p,a.id);
-   const help=!n?'This item is no longer in your inventory.':reason||'Learning this spell consumes one '+(item.book?'tome':'scroll')+' and prepares it.';
+   const {used,max}=M.memory(p);
+   const help=!n?'This item is no longer in your inventory.':reason||'Learning consumes one '+(item.book?'tome':'scroll')+
+     (used+fee<=max?' and prepares this spell.':'. Free '+(used+fee-max)+' more memory to prepare this spell after learning it.');
    study.style.setProperty('--tone',a.color);
    study.innerHTML='<small>Inventory &nbsp; / &nbsp; '+(item.book?'Tome':'Scroll')+'</small>'+
      '<h2 id="gr-item-title">'+esc(item.name)+'</h2>'+

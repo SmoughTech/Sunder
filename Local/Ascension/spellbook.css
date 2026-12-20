@@ -46,6 +46,9 @@
 #grimoire .gr-chain button{padding:11px 16px;background-color:#0f1c28;border-color:#384754;gap:15px}
 #grimoire .gr-chain svg{width:clamp(45px,4.5vw,68px);flex:none}
 #grimoire .gr-chain strong{font:19px/1.35 Georgia}
+#grimoire .gr-chain .gr-unknown{opacity:1;border-style:dashed;background:#09152080;color:var(--muted)}
+#grimoire .gr-unknown svg{opacity:.38}
+#grimoire .gr-unknown strong{letter-spacing:.18em}
 #grimoire article{border-left:1px solid var(--line);display:flex;flex-direction:column;text-align:center;background:radial-gradient(ellipse 85% 55% at 50% 20%,color-mix(in srgb,var(--tone) 12%,transparent),transparent),#0b1520}
 #grimoire .gr-detail svg{width:clamp(82px,16vh,144px);filter:drop-shadow(0 0 16px color-mix(in srgb,var(--tone) 36%,transparent))}
 #grimoire .gr-detail small{color:var(--tone);letter-spacing:.1em}

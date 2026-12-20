@@ -232,7 +232,7 @@ function start(opts = {}) {
         plants: light ? undefined : [...W.plants.values()].map(SV.plants),
         structs: [...W.structs.values()].filter(st => !st.moba).map(st => ({ mineAt: st.mineAt > Date.now() ? st.mineAt : undefined, xp: st.xp || undefined, xi: st.xi && st.xi.length ? st.xi : undefined, way: st.way || undefined, bank: st.bank || undefined, lv: st.lv || undefined, ly: st.ly != null ? st.ly : undefined, user: st.user || undefined, ship: st.ship || undefined, lvl: st.ship ? st.lvl : undefined, lx: st.ship ? st.lx : undefined, lz: st.ship ? st.lz : undefined, lrot: st.ship ? st.lrot : undefined, bend: st.bend || undefined, frame: st.frame || undefined, steps: st.steps || undefined, ins: st.ins || undefined, guild: st.guild || undefined, id: st.id, type: st.type, x: st.x, z: st.z, rot: st.rot, built: st.built, have: st.have, fuel: st.fuel, slots: st.slots, owner: st.owner, assigned: st.assigned, orders: st.orders && st.orders.length ? st.orders : undefined, done: st.done && st.done.length ? st.done : undefined, log: st.log || undefined, town: !!st.town, eternal: !!st.eternal, slot: st.slot, open: !!st.open, y: st.y, fd: st.fd || undefined, pot: st.pot || undefined, crop: st.crop || undefined, g: st.g || undefined, wetT: st.wetT || undefined, settlers: st.settlers ? st.settlers.map(r => ({ name: r.name, job: r.job, bed: r.bed, app: r.app })) : undefined, inv: st.inv || undefined, perm: st.perm || undefined, noPool: st.noPool || undefined, arriveAt: st.arriveAt ? st.arriveAt - W.clock : undefined, hex: st.hex || undefined, builder: st.builder || undefined, stash: st.stash || undefined, pen: st.pen || undefined, off: st.off || undefined, shut: st.shut || undefined, bed: st.bed || undefined, hw: st.hw || undefined, hd: st.hd || undefined, style: st.style || undefined, rmat: st.rmat || undefined, ledger: st.ledger && st.ledger.length ? st.ledger : undefined, upLeft: st.upAt ? Math.max(1, st.upAt - W.clock) : undefined, hp: st.hp != null ? Math.round(st.hp) : undefined })),
         guilds: W.guilds, profiles: W.profiles, beds: W.beds, forts: Object.fromEntries(FORTS.map(F => { const T = W.forts[F.id]; return [F.id, { addons: T.addons || {}, owner: T.owner, level: T.level, coffer: T.coffer, posts: [...W.structs.values()].filter(s => s.type === 'guard_post' && s.fort === F.id).map(s => ({ i: s.post, built: s.built, have: s.have, hp: s.hp })) }]; })),
-        pets: [...W.chars.values()].filter(c => c.sp && c.owner && c.alive).map(c => ({ sp: c.sp, x: c.x, z: c.z, owner: c.owner, hp: c.hp, follow: c.ai ? c.ai.follow : true, pet: c.pet || undefined, name: c.petName || null, key: c.key || undefined, fv: c.fv || undefined, yaw: SPECIES[c.sp] && SPECIES[c.sp].boat ? r2(c.yaw) : undefined, sex: c.sex || undefined, ag: c.ag != null && c.ag < 1 ? c.ag : undefined }))
+        pets: [...W.chars.values()].filter(c => c.sp && c.owner && c.alive).map(c => ({ sp: c.sp, x: c.x, z: c.z, owner: c.owner, hp: c.hp, follow: c.ai ? c.ai.follow : true, pet: c.pet || undefined, name: c.petName || null, key: c.key || undefined, fv: c.fv || undefined, artillery: c.artillery, yaw: SPECIES[c.sp] && SPECIES[c.sp].boat ? r2(c.yaw) : undefined, sex: c.sex || undefined, ag: c.ag != null && c.ag < 1 ? c.ag : undefined }))
       };
   }
   function save(bg) {
@@ -273,7 +273,7 @@ function start(opts = {}) {
         const want = ef[1] && !ef[0]; if (want !== flipped) st.rot = +(base + (want ? Math.PI : 0)).toFixed(4); }
       W.forts = freshForts(); for (const id in d.forts || {}) if (W.forts[id]) Object.assign(W.forts[id], d.forts[id]); clearIsleFort(); W.beds = d.beds || {}; W.graves = {}; { const best = {}; for (const it of W.items.values()) if (it.type === 'bag' && it.owner && !it.chest && (!best[it.owner] || (it.born || 0) > (best[it.owner].born || 0))) best[it.owner] = it; for (const n in best) W.graves[n] = best[n].id; }
       setupTown();
-      for (const pt of d.pets || []) { if (SPECIES[pt.sp] && SPECIES[pt.sp].boat) { const b = spawnBoat(pt.sp, pt.x, pt.z, pt.yaw || 0, pt.owner, pt.key); if (b) { b.hp = Math.min(b.maxHp, pt.hp || b.maxHp); b.fv = pt.fv || 0; } continue; } const a = spawnAnimal(pt.sp, pt.x, pt.z, pt.owner, { sex: pt.sex, ag: pt.ag, name: pt.name }); if (a) { a.hp = Math.min(a.maxHp, pt.hp || a.maxHp); a.ai.follow = pt.follow !== false; if (pt.pet) a.pet = { stance: pt.pet.stance || 'def', armor: pt.pet.armor || null, bags: pt.pet.bags || null, inv: pt.pet.inv || {} }; } }
+      for (const pt of d.pets || []) { if (SPECIES[pt.sp] && SPECIES[pt.sp].boat) { const b = spawnBoat(pt.sp, pt.x, pt.z, pt.yaw || 0, pt.owner, pt.key, pt.artillery); if (b) { b.hp = Math.min(b.maxHp, pt.hp || b.maxHp); b.fv = pt.fv || 0; } continue; } const a = spawnAnimal(pt.sp, pt.x, pt.z, pt.owner, { sex: pt.sex, ag: pt.ag, name: pt.name }); if (a) { a.hp = Math.min(a.maxHp, pt.hp || a.maxHp); a.ai.follow = pt.follow !== false; if (pt.pet) a.pet = { stance: pt.pet.stance || 'def', armor: pt.pet.armor || null, bags: pt.pet.bags || null, inv: pt.pet.inv || {} }; } }
       log(`loaded world from ${savePath}: ${W.trees.size} trees, ${W.rocks.size} rocks, ${W.items.size} items`); return true;
     } catch (e) { log('load failed, generating a new world:', e.message); return false; }
   }
@@ -329,7 +329,7 @@ function start(opts = {}) {
     hasShield() { return !!(this.equip.off && /^shield/.test(this.equip.off) && this.hasHand('L') && !(this.wid && this.w.twoH)); }
     spend(n) { this.sta = Math.max(0, this.sta - n); this.staDelay = STA.delay; }
     armor() { const a = { head: 0, torso: 0, arms: 0, legs: 0 }; for (const s in this.equip) { const id = this.equip[s]; const d = id && ITEMS[id]; if (d && d.armor) { const kk = S.armorK(this.race, s); for (const k in d.armor) a[k] += d.armor[k] * kk; } } for (const k in a) a[k] = Math.min(0.85, a[k]); return a; }
-    lookOut() { return { sd: this.side || undefined, k: 'look', id: this.id, x: Math.round(this.x * 100) / 100, z: Math.round(this.z * 100) / 100, name: this.name, kind: this.kind, team: this.team, app: this.app, equip: this.wore && this.state === 'dead' ? this.wore : this.equip /* the dead are seen as they fell: their gear is gone from the game (they leave a loot bag instead), but not from the body */, missing: [...this.missing], st: this.state, sp: this.sp || undefined, pg: this.sp && this.pet && (this.pet.armor || this.pet.bags) ? [this.pet.armor || '', this.pet.bags || ''] : undefined, sex: this.sex || undefined, ag: this.ag != null && this.ag < 1 ? Math.round(this.ag * 20) / 20 : undefined, owner: this.owner || undefined, job: this.settle ? this.settle.rec.job : undefined, comp: this.companion || undefined, recruit: this.ai instanceof TownCivAI ? 1 : undefined, jeweler: this.ai instanceof TownCivAI && this.ai.role.job === 'trader' ? 1 : undefined, vendor: this.vendor || undefined, home: this.settle ? this.settle.owner : undefined, boss: this.dunBoss ? 1 : undefined, guild: this.kind === 'player' ? guildName(this.name) : undefined }; }
+    lookOut() { return { sd: this.side || undefined, k: 'look', id: this.id, x: Math.round(this.x * 100) / 100, z: Math.round(this.z * 100) / 100, name: this.name, kind: this.kind, team: this.team, app: this.app, equip: this.wore && this.state === 'dead' ? this.wore : this.equip /* the dead are seen as they fell: their gear is gone from the game (they leave a loot bag instead), but not from the body */, missing: [...this.missing], st: this.state, sp: this.sp || undefined, artillery: this.artillery, pg: this.sp && this.pet && (this.pet.armor || this.pet.bags) ? [this.pet.armor || '', this.pet.bags || ''] : undefined, sex: this.sex || undefined, ag: this.ag != null && this.ag < 1 ? Math.round(this.ag * 20) / 20 : undefined, owner: this.owner || undefined, job: this.settle ? this.settle.rec.job : undefined, comp: this.companion || undefined, recruit: this.ai instanceof TownCivAI ? 1 : undefined, jeweler: this.ai instanceof TownCivAI && this.ai.role.job === 'trader' ? 1 : undefined, vendor: this.vendor || undefined, home: this.settle ? this.settle.owner : undefined, boss: this.dunBoss ? 1 : undefined, guild: this.kind === 'player' ? guildName(this.name) : undefined }; }
     msg(text, cls, key) { if (!this.client) return; if (key) { const t = W.clock; if (this.lastMsg[key] && t - this.lastMsg[key] < 2) return; this.lastMsg[key] = t; } send(this.client, { t: 'msg', text, cls: cls || 'info' }); }
   }
   function lookChanged(c) { ev(c.lookOut()); c.youDirty = true; }
@@ -1146,7 +1146,7 @@ function start(opts = {}) {
     return true; }
   function placeFurn(st, b) { const [x, z] = toWorld(b, st.lx, st.lz); st.x = x; st.z = z; st.rot = b.yaw + st.lrot; st.y = S.WL + (st.ly != null ? st.ly : S.boatDeckY(b.sp, st.lvl)); if (st.shipId !== b.id) { st.shipId = b.id; ev({ k: 'struct', s: structOut(st) }); } }
   /* things built aboard get in the way of people walking the deck: [x, z, radius, level] */
-  function shipExtras(b) { b.furn = []; for (const st of W.structs.values()) if (st.ship === b.key && st.user) b.furn.push([st.lx, st.lz, Math.max(0.3, st.r * 0.8), st.lvl]); return b.furn; }
+  function shipExtras(b) { b.furn = []; S.gunObstacles(b.furn, b.artillery); for (const st of W.structs.values()) if (st.ship === b.key && st.user) b.furn.push([st.lx, st.lz, Math.max(0.3, st.r * 0.8), st.lvl]); return b.furn; }
   function deckBoard(c, b, lvl, lx, lz) {
     if (c.mount) dismount(c); c.deck = { id: b.id, lvl, lx, lz }; c.swim = false; c.vy = 0; c.vx = c.vz = 0; c.climb = null; c.roll = null; placeOnDeck(c, b);
   }
@@ -1239,6 +1239,14 @@ function start(opts = {}) {
   function shipWreck(b) {
     const tot = {}; if (b.key) for (const st of [...W.structs.values()]) { if (st.ship !== b.key) continue; for (const [id, n] of Object.entries(st.inv || {})) if (n > 0) { const k = id.startsWith('log_') ? 'log' : id; tot[k] = (tot[k] || 0) + n; }
       W.structs.delete(st.id); ev({ k: 'sgone', id: st.id }); for (const [n, id] of Object.entries(W.beds)) if (id === st.id) delete W.beds[n]; }
+    if (b.artillery) {
+      const { guns, iron, stone, powder } = b.artillery;
+      const add = (id, count) => { if (count) tot[id] = (tot[id] || 0) + count; };
+      add('iron_cannon', guns.filter(Boolean).length);
+      add('iron_cannonball', iron + guns.filter(v => v === 3).length);
+      add('stone_cannonball', stone + guns.filter(v => v === 2).length);
+      add('powder_satchel', powder + guns.filter(v => v >= 2).length);
+    }
     tot.plank = (tot.plank || 0) + (b.sp === 'galleon' ? randi(8, 14) : b.sp === 'sailboat' ? randi(3, 6) : randi(1, 3));
     const inv = Object.entries(tot).map(([id, n]) => ({ id, n })), w = seaBag(b.x, b.z, inv, `Wreck of ${b.owner ? b.owner + '\'s ' : 'a '}${b.name.toLowerCase()}`, 'wreck');
     w.wreck = b.sp; w.ry = b.yaw; w.y = Math.min(S.WL - 0.1, S.terrainH(b.x, b.z) + 0.05); w.life = 3600; W.events = W.events.filter(e => !(e.k === 'item' && e.i.id === w.id)); ev({ k: 'item', i: itemOut(w) }); return w;
@@ -1255,6 +1263,18 @@ function start(opts = {}) {
     for (const b of F.boxes) gridAdd(Object.assign({ ob: 'box' }, b));
     const inFort = (x, z, pad) => (Math.abs(x - F.x) < F.H + 2 + pad && Math.abs(z - F.z) < F.H + 2 + pad) || (Math.abs(x - F.x) < 2.5 + pad && z < F.gate[1] + 1 && z > F.pier[2] - 1) || (Math.abs(x - F.ship.x) < 3 + pad && Math.abs(z - F.ship.z) < 8.5 + pad);
     for (const t of [...W.trees.values()]) if (inFort(t.x, t.z, 1)) W.trees.delete(t.id); for (const r of [...W.rocks.values()]) if (inFort(r.x, r.z, 0.5)) W.rocks.delete(r.id); for (const p of [...W.plants.values()]) if (inFort(p.x, p.z, 0)) W.plants.delete(p.id);
+  }
+  // The muzzle moves with the carriage. Only the host chooses its origin,
+  // direction and shot weight, regardless of where the gunner aims.
+  function fireBroadside(c, b, index, iron) {
+    const [lx, lz] = GAL.guns[index], side = Math.sign(lx);
+    const [x, z] = toWorld(b, lx + side * 1.5, lz), y = S.WL + GAL.deck[0] + 1;
+    const p = { id: newId(), type: 'cannon', owner: c, ship: b.id, x, y, z,
+      vx: side * 68 * Math.cos(b.yaw), vz: -side * 68 * Math.sin(b.yaw), vy: 0,
+      g: 9.8, life: 2, dmg: iron ? 72 : 45, hullDmg: iron ? 175 : 110 };
+    projs.push(p);
+    ev({ k: 'proj', id: p.id, type: p.type, o: c.id, x: r2(x), y: r2(y), z: r2(z), vx: r2(p.vx), vy: 0, vz: r2(p.vz), g: p.g });
+    ev({ k: 'cannon', ship: b.id, gun: index, x: r2(x), y: r2(y), z: r2(z) });
   }
   function pirateGuns(dt) {
     const F = PFORT; if (!F) return; const poi = (W.pois || []).find(p => p.type === 'pirate'); if (!poi || poi.state === 'open' || poi.state === 'cool') return;
@@ -1348,13 +1368,43 @@ function start(opts = {}) {
     for (const t of [...W.trees.values()]) if (Math.hypot(t.x - F.x, t.z - F.z) < F.r * 1.3) W.trees.delete(t.id);
     for (const r of [...W.rocks.values()]) if (Math.hypot(r.x - F.cave[0], r.z - F.cave[1]) < 10 || F.pools.some(q => Math.hypot(q[0] - r.x, q[1] - r.z) < q[2] + 1)) W.rocks.delete(r.id);
   }
+  // A ship's ordinary character radius misses both ends of the hull. Sweep
+  // in deck space, sampling no farther apart than the shot's hit radius.
+  function broadsideHullHit(b, a, end) {
+    const half = S.BOATS[b.sp].len / 2, r = .2;
+    const dx = end.x - a.x, dy = end.y - a.y, dz = end.z - a.z;
+    const reach = half + 1 + Math.max(Math.abs(dx), Math.abs(dz));
+    if (Math.abs(a.x - b.x) > reach || Math.abs(a.z - b.z) > reach) return null;
+    const top = S.WL + (S.SHIPS[b.sp]?.deck[0] || 0) + 1;
+    const [x0, z0] = toLocal(b, a.x, a.z), [x1, z1] = toLocal(b, end.x, end.z);
+    const n = Math.max(1, Math.ceil(Math.hypot(dx, dy, dz) / r));
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, y = a.y + t * dy, z = z0 + t * (z1 - z0);
+      if (y < S.WL || y > top || Math.abs(z) > half) continue;
+      if (Math.abs(x0 + t * (x1 - x0)) <= S.boatHalf(b.sp, z) + r)
+        return { x: a.x + t * dx, y, z: a.z + t * dz };
+    }
+    return null;
+  }
   function stepProjectiles(dt) {
     for (let i = projs.length - 1; i >= 0; i--) {
       const p = projs[i]; const p0 = { x: p.x, y: p.y, z: p.z };
       p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.life -= dt; const p1 = { x: p.x, y: p.y, z: p.z };
       const R = p.type === 'cannon' ? 0.5 : p.type === 'ball' ? 0.32 : p.type === 'fire' ? 0.42 : p.type === 'ice' ? 0.36 : p.type === 'boulder' ? 0.7 : p.type === 'spark' ? 0.45 : 0.3; let hit = null, hd = 1e9;
       for (const c of W.chars.values()) {
-        if (c === p.owner || !c.alive || c.state === 'kd' || c.state === 'down' || (p.owner && (c.id === p.owner.mount || c.id === p.owner.rider))) continue; if (Math.abs(c.x - p.x) > 4 || Math.abs(c.z - p.z) > 4) continue;
+        if (c === p.owner || !c.alive || c.state === 'kd' || c.state === 'down' || (p.owner && (c.id === p.owner.mount || c.id === p.owner.rider))) continue;
+        if (p.ship) {
+          if (c.id === p.ship || c.deck?.id === p.ship || c.mount === p.ship) continue;
+          if (isBoat(c)) {
+            const q = broadsideHullHit(c, p0, p1);
+            if (q) {
+              const dd = (q.x - p0.x) ** 2 + (q.z - p0.z) ** 2;
+              if (dd < hd) { hd = dd; hit = { c, q }; }
+            }
+            continue;
+          }
+        }
+        if (Math.abs(c.x - p.x) > 4 || Math.abs(c.z - p.z) > 4) continue;
         const cy = c.y + (c.mount ? HORSE.saddle - 0.35 : 0), top = c.sp ? SPECIES[c.sp].h + 0.15 : 1.75;
         const q = axisHit(p0, p1, c.x, c.z); if (q.d < R + c.rad - 0.3 + (c.sp ? 0.18 : 0) && q.y > 0.1 + cy && q.y < top + cy) { const dd = (q.x - p0.x) ** 2 + (q.z - p0.z) ** 2; if (dd < hd) { hd = dd; hit = { c, q }; } }
       }
@@ -1366,7 +1416,7 @@ function start(opts = {}) {
         else if (o.ob === 'tree') { if (W.trees.has(o.id)) t = segCircle(p0, p1, o.x, o.z, o.r, o.st === 'stand' || o.st === 'fall' ? 8 : 0.4); }
         else if (o.ob === 'rock') { if (W.rocks.has(o.id)) t = segCircle(p0, p1, o.x, o.z, o.s * 0.85, o.s * 0.9); }
         else if (o.ob === 'struct') { if (W.structs.has(o.id) && o.built && !isPiece(o)) t = segCircle(p0, p1, o.x, o.z, o.r, BUILDS[o.type].h); }
-        if (t !== null && t < tw) { tw = t; p.hitSt = o.ob === 'struct' ? o.id : 0; }
+        if (t !== null && t < tw) { tw = t; p.hitSt = o.ob === 'struct' ? o.id : 0; if (o.ob !== 'box') p.hitSid = 0; }
       });
       if (hit && (tw > 1 || Math.sqrt(hd) / (L || 1) < tw)) { projs.splice(i, 1); projHitChar(p, hit.c, hit.q); continue; }
       if (tw <= 1) { const back = L > 1e-6 ? 0.04 / L : 0; const tt = Math.max(0, tw - back); p.x = p0.x + sdx * tt; p.z = p0.z + sdz * tt; p.y = p0.y + (p1.y - p0.y) * tt; projs.splice(i, 1); { const bs = p.hitSt && W.structs.get(p.hitSt); if (bs && bs.barrel) mobaBarrel(bs, p.owner); } if (p.hitSid) { const st = W.structs.get(p.hitSid); const k = st && st.moba ? 1 : p.type === 'ball' ? 0.8 : p.fire ? 0.75 : 0.25;   /* in the lane arrows, bolts and spells do a tower their full harm */ if (st && st.type === 'guard_post' && p.owner) damagePost(st, p.owner, p.dmg * k); else if (st && st.type === 'claim_tower' && p.owner) damageTower(st, p.owner, p.dmg * k); else if (st && p.owner && (p.type === 'ball' || S.isDoorPiece(st.type))) damageStruct(st, p.owner, p.dmg * k); if (FIRE_BURNS && st && W.structs.has(st.id) && p.fire) ignite(st, p.owner); } projHitWorld(p); }
@@ -1386,7 +1436,15 @@ function start(opts = {}) {
       if (p.type !== 'ball' && c.kind === 'player' && c.alive) { (c.arrows = c.arrows || []).push({ pid: p.id, ammo: p.ammo || null, seg }); if (c.arrows.length > 12) c.arrows.shift(); c.youDirty = true; c.msg(`${p.type === 'bolt' ? 'A bolt' : 'An arrow'} is stuck in you. Press P to pull it out.`, 'bad', 'arrowin'); }
       else if (p.ammo && S.AMMO[p.ammo].keep && Math.random() < S.AMMO[p.ammo].keep * 0.6) spawnItem(p.ammo, c.x + rand(-0.4, 0.4), 0.3, c.z + rand(-0.4, 0.4), rand(-0.5, 0.5), 1, rand(-0.5, 0.5));
     } else if (p.type === 'fire') { ev({ k: 'phit', id: p.id, gone: 1 }); explosion(q.x, q.y, q.z, 1.8, 26, p.owner, true); }
-    else if (p.type === 'cannon') { ev({ k: 'phit', id: p.id, gone: 1 }); ev({ k: 'thud', x: r2(q.x), z: r2(q.z), big: 1 }); ev({ k: 'splash', x: r2(q.x), z: r2(q.z), big: 1 }); hurt(c, null, { dmg: isBoat(c) ? 45 : p.dmg, kind: 'blunt', dism: 0.3, knock: isBoat(c) ? 0 : 8, dx, dz, seg: 'torso' }); if (c.alive && !c.sp && !c.deck && !c.mount) knockDown(c, dx, dz, 5); }
+    else if (p.type === 'cannon') {
+      ev({ k: 'phit', id: p.id, gone: 1 }); ev({ k: 'thud', x: r2(q.x), z: r2(q.z), big: 1 }); ev({ k: 'splash', x: r2(q.x), z: r2(q.z), big: 1 });
+      const boat = isBoat(c);
+      // Friendly hulls still intercept the shot. Hostile hits use the normal
+      // damage path so attacks are attributed to the player who fired.
+      if (p.ship && sameSide(p.owner.name, c.kind === 'player' ? c.name : c.owner) && !(c.kind === 'player' && duelOn(p.owner.name, c.name))) return;
+      const dealt = hurt(c, p.owner, { dmg: boat ? p.hullDmg || 45 : p.dmg, kind: 'blunt', dism: 0.3, knock: boat ? 0 : 8, dx, dz, seg: 'torso' });
+      if ((!p.ship || dealt) && c.alive && !c.sp && !c.deck && !c.mount) knockDown(c, dx, dz, 5);
+    }
     else if (p.type === 'boulder') { ev({ k: 'phit', id: p.id, gone: 1 }); ev({ k: 'thud', x: r2(q.x), z: r2(q.z), big: 1 }); if (c.roll && c.roll.t > ROLL.i0 && c.roll.t < ROLL.i1) return; hurt(c, p.owner, { dmg: p.dmg, kind: 'blunt', dism: 0, knock: 9, dx, dz, seg: 'torso' }); if (c.alive) knockDown(c, dx, dz, 6); }
     else if (p.type === 'spark') { ev({ k: 'phit', id: p.id, gone: 1 }); ev({ k: 'zap', pts: [[r2(q.x), r2(q.y + 0.6), r2(q.z)], [r2(q.x), r2(q.y), r2(q.z)]] }); hurt(c, p.owner, { dmg: p.dmg, kind: 'blunt', dism: 0, knock: 2, dx, dz, seg: 'torso' }); }
     else {
@@ -1628,6 +1686,61 @@ function start(opts = {}) {
     c.carry = null; c.youDirty = true; b.anchBy = 0; b.anchT = W.clock + 1.3; shipCode(b); const hw = S.boatHalf(b.sp, c.deck.lz) + 0.8, sd = c.deck.lx < 0 ? -1 : 1, [x, z] = toWorld(b, sd * hw, c.deck.lz);
     c.spend(10); ev({ k: 'splash', x: r2(x), z: r2(z) }); ev({ k: 'thud', x: r2(x), z: r2(z), big: 1 }); c.msg('The anchor goes over the side and the chain runs out after it.', 'good', 'ship');
   }
+  // Each message names one action. A second crew member pressing "load" at
+  // the same time must never fire the gun or spend a second set of supplies.
+  function artilleryOp(c, m) {
+    const D = c.deck, b = D && D.lvl === 0 && W.chars.get(D.id);
+    if (!c.alive || c.state !== 'active' || c.sleep || c.mount || !b?.alive || b.sp !== 'galleon' || m.ship !== b.id) return;
+    const fail = text => c.msg(text, 'info', 'artillery');
+    if (b.owner && !sameSide(b.owner, c.name)) return fail('Only the crew can work this ship.');
+    if (c.carry) return fail('Set down what you are carrying first.');
+    const G = S.GALLEON, rack = m.op === 'take' || m.op === 'stow';
+    const i = m.index, spots = rack ? G.racks : G.guns;
+    if (!Number.isInteger(i) || i < 0 || i >= spots.length) return;
+    const [x, z] = spots[i];
+    if (Math.hypot(D.lx - x, D.lz - z) > G.gunReach + .25) return fail('Move closer on the upper deck.');
+    const a = b.artillery, state = a.guns[i];
+    const ball = m.item === 'iron_cannonball' ? 'iron' : m.item === 'stone_cannonball' ? 'stone' : null;
+    if (rack) {
+      if (m.op === 'take') {
+        const key = i === 1 ? 'powder' : ball;
+        if (!key || !a[key]) return fail('That supply is empty.');
+        if (invAdd(c, i === 1 ? 'powder_satchel' : m.item, 1)) return fail('Make room in your inventory.');
+        a[key]--;
+      } else {
+        let room = G.rackCap - (i === 1 ? a.powder : a.iron + a.stone);
+        if (!room) return fail('This store is full.');
+        let moved = 0;
+        for (const key of i === 1 ? ['powder'] : ['iron', 'stone']) {
+          const item = key === 'powder' ? 'powder_satchel' : key + '_cannonball';
+          const n = Math.min(room, invCount(c, item));
+          if (!n) continue;
+          invTake(c, item, n); a[key] += n; room -= n; moved += n;
+        }
+        if (!moved) return fail(i === 1 ? 'Bring gunpowder satchels.' : 'Bring stone or iron cannonballs.');
+      }
+    } else if (m.op === 'install' && state === 0) {
+      if (!invCount(c, 'iron_cannon')) return fail('Forge an iron cannon at an anvil first.');
+      for (const s of W.structs.values()) {
+        if (s.ship === b.key && s.user && s.lvl === 0 && Math.hypot(x - s.lx, z - s.lz) < s.r + .65)
+          return fail('Clear the furniture from this mount first.');
+      }
+      invTake(c, 'iron_cannon', 1);
+      a.guns[i] = 1;
+      shipExtras(b);
+      c.msg('Cannon fitted. Load one cannonball and a gunpowder satchel.', 'good');
+    } else if (m.op === 'load' && state === 1) {
+      if (!ball || !invCount(c, m.item) || !invCount(c, 'powder_satchel'))
+        return fail('Take one cannonball and one gunpowder satchel from the stores between the masts.');
+      invTake(c, m.item, 1); invTake(c, 'powder_satchel', 1);
+      a.guns[i] = ball === 'iron' ? 3 : 2;
+      ev({ k: 'thud', x: r2(c.x), z: r2(c.z) });
+    } else if (m.op === 'fire' && (state === 2 || state === 3)) {
+      a.guns[i] = 1;
+      fireBroadside(c, b, i, state === 3);
+    } else return;
+    ev(b.lookOut());
+  }
   function shipOp(c, m) {
     const b = c.deck && c.deck.lvl === 0 && W.chars.get(c.deck.id), G0 = b && S.SHIPS[b.sp]; if (!b || !G0 || !b.alive) return;
     if (b.owner && !sameSide(b.owner, c.name)) return c.msg(`Only ${b.owner}'s crew can work this ship.`, 'info', 'boat');
@@ -1849,8 +1962,9 @@ function start(opts = {}) {
     ev({ k: 'sleep', id: c.id, on: 0 }); ev({ k: 'tp', id: c.id });
   }
   /* ---------- boats: characters that float, steered from the first seat like a horse; other seats carry passengers ---------- */
-  function spawnBoat(type, x, z, yaw, owner, key) {
+  function spawnBoat(type, x, z, yaw, owner, key, artillery) {
     const B = S.BOATS[type]; if (!B) return null; const c = new Char({ kind: 'boat', name: B.name, team: 'boat', x, z, hp: B.hp, yaw });
+    if (type === 'galleon') c.artillery = S.galleonArtillery(artillery);
     c.sp = type; c.rad = B.r; c.owner = owner || null; c.armed = false; c.y = c.gy = S.WL; c.faceYaw = yaw; c.seats = []; c.sail = 0; c.key = key || ('ship' + newId() + Math.random().toString(36).slice(2, 7)); addChar(c); return c;
   }
   function launchBoat(st, c) { W.structs.delete(st.id); gridRemovePt(st); ev({ k: 'sgone', id: st.id }); const b = spawnBoat(st.type, st.x, st.z, st.rot || 0, st.owner || (c && c.name)); if (b) shipFurniture(b); ev({ k: 'splash', x: r2(st.x), z: r2(st.z), big: 1 }); if (c) { gainXp(c, XPL.act.build * 2, 'build'); c.msg(`Your ${BUILDS[st.type].name.toLowerCase()} is in the water! ${st.type === 'galleon' ? 'Climb one of the ladders amidships (F), or jump across from a ship dock.' : 'Press F beside it to climb in, or drop into it from a dock.'}`, 'good'); } return b; }
@@ -5511,6 +5625,7 @@ function start(opts = {}) {
     if (!c) return;
     if (m.t === 'social') { socialOp(c, m); return; }
     if (m.t === 'trade') { tradeOp(c, m); return; }
+    if (m.t === 'artillery') { artilleryOp(c, m); return; }
     if (m.t === 'store') { storeOp(c, m); return; }
     if (m.t === 'pet') { petOp(c, m); return; }
     if (m.t === 'bed') { bedOp(c, m); return; }
@@ -6023,7 +6138,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); running = false; clearTimeout(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { try { gcObs && gcObs.disconnect(); loopMon && loopMon.disable(); } catch (e) { } running = false; clearTimeout(loop); for (const cl of clients) { try { stashProfile(cl); if (cl.joined && !cl.match) saveCompanions(cl.name); } catch (e) { } } save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { tick, FORTS, structOut, ev, cgBuild, tryCast, sendProg, shipOp, shipCode, stepShips, dropAction, reefBanks, critters, stepCritters, stepGulls, GullAI, Salv, stepSalvage, salvageOp, roadProps, craft, lookChanged, packOn, quiverFix, invAdd, fireOp, sever, startRoll, startRoll, fortOp, stepFortAddons, shopOp, useAction: typeof useAction === 'function' ? useAction : null, takeItem, knockDown, townPopulate, stepPeddler, hwTrade, vendorOp, vendorOut, makeMine, mineEnter, usePortal, dungeons, portals, dunFree, petOp, petOf, petOut, animalUse, hostileTo, tryClimb, grabLog, dropCarry, dropAction, logWoods, spawnPlayer, deathTotem, mobaBarrel, towerRuin, laneOp, mobaBots, shopOp, mobaGain, mobaSpend, mobaWave, useAbility, damageTower, die, command, mobaJoin, mobaLeave, mobaEnd, match: () => Match, storeOp, plotUse, hwPickJob, hwFind, hwMembers, hwInv, hurt, stepWildlife, sleepIn, wake, shipFurniture, wallCross, hostileTo, TOWN, castSkill, stepWardens, hwRaidStep, findPath, losClear, navBuild, NAV, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
+  return { stop, port, world: W, save, _debug: { tick, FORTS, structOut, ev, cgBuild, tryCast, sendProg, shipOp, shipCode, stepShips, dropAction, reefBanks, critters, stepCritters, stepGulls, GullAI, Salv, stepSalvage, salvageOp, roadProps, craft, lookChanged, packOn, quiverFix, invAdd, fireOp, sever, startRoll, startRoll, fortOp, stepFortAddons, shopOp, useAction: typeof useAction === 'function' ? useAction : null, takeItem, knockDown, townPopulate, stepPeddler, hwTrade, vendorOp, vendorOut, makeMine, mineEnter, usePortal, dungeons, portals, dunFree, petOp, petOf, petOut, animalUse, hostileTo, tryClimb, grabLog, dropCarry, dropAction, logWoods, spawnPlayer, deathTotem, mobaBarrel, towerRuin, laneOp, mobaBots, shopOp, mobaGain, mobaSpend, mobaWave, useAbility, damageTower, die, command, mobaJoin, mobaLeave, mobaEnd, match: () => Match, storeOp, plotUse, hwPickJob, hwFind, hwMembers, hwInv, hurt, stepWildlife, sleepIn, wake, shipFurniture, wallCross, hostileTo, TOWN, castSkill, stepWardens, hwRaidStep, findPath, losClear, navBuild, NAV, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, fireBroadside, stepProjectiles, projs } };
 }
 
 module.exports = { start, VERSION };

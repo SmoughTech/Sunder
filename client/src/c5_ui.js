@@ -428,14 +428,18 @@ const UI = {
     $('storeTakeAll').onclick = () => { if (!this.storeId) return; const k = kindOf(); if (k === 'store') return send({ t: 'store', id: this.storeId, op: 'takeall' }); document.querySelectorAll('#storeIn [data-take]').forEach(r => send({ t: k, id: this.storeId, op: 'get', item: r.dataset.take, n: 9999 })); };
     $('storePutAll').onclick = () => { if (!this.storeId) return; const k = kindOf(); if (k === 'store') return send({ t: 'store', id: this.storeId, op: 'putall', cardsOnly:!!this.storeCards }); if (k === 'tower') return send({ t: 'tower', id: this.storeId, op: 'stash' }); const seen = new Set(); document.querySelectorAll('#storeMine [data-put]').forEach(r => { if (seen.has(r.dataset.put)) return; seen.add(r.dataset.put); send({ t: k, id: this.storeId, op: 'put', item: r.dataset.put, n: 9999 }); }); };
     $('storePerm').onchange = e => this.storeId && send({ t: 'store', id: this.storeId, op: 'perm', perm: e.target.value }); $('lootAll').onclick = () => this.lootAll();
+    $('poolEnabled').onchange = e => this.storeId && send({ t: 'store', id: this.storeId, op: 'pool', enabled: e.target.checked });
+    for (const button of $('storePool').querySelectorAll('[data-sort-pool]')) {
+      button.onclick = () => this.storeId && send({ t: 'store', id: this.storeId, op: 'sortPool', group: button.dataset.sortPool });
+    }
     $('lootList').addEventListener('click', e => { const r = e.target.closest('.lrow[data-id]'); if (!r) return; send(r.dataset.idx != null ? { t: 'take', id: +r.dataset.id, idx: +r.dataset.idx } : { t: 'take', id: +r.dataset.id }); });
     $('fireOut').onclick = () => { const s0 = this.fireId && Structs.map.get(this.fireId); if (s0) send({ t: 'fire', id: this.fireId, op: Structs.fuelNow(s0) > 0 ? 'out' : 'light' }); };
     $('recipes').addEventListener('click', e => { { const mp = e.target.closest('span[data-metal]'); if (mp) { this.craftMetal = mp.dataset.metal; this.renderCraft(); return; } } const b = e.target.closest('button[data-r]'); if (b) send({ t: 'craft', id: b.dataset.r, n: +(b.dataset.n || (e.shiftKey ? 5 : 1)) }); const p = e.target.closest('button[data-b]'); if (p) Build.start(p.dataset.b); if (e.target.closest('button[data-rm]')) Build.startRemove(); });
     $('craftTabs').addEventListener('click', e => { const t = e.target.closest('[data-ct]'); if (t) { this.craftTab = t.dataset.ct; this.renderCraft(); } });
     $('fireClose').onclick = () => this.closeFire();
-    $('fuelBtn').onclick = () => { if (this.fireId) send({ t: 'fire', id: this.fireId, op: 'fuel' }); };
+    $('fuelBtn').onclick = e => { if (this.fireId) send({ t: 'fire', id: this.fireId, op: 'fuel', item: e.currentTarget.dataset.item }); };
     $('fslots').addEventListener('click', e => { const s = e.target.closest('.fslot[data-i]'); if (s && this.fireId) send({ t: 'fire', id: this.fireId, op: 'take', slot: +s.dataset.i }); });
-    $('cookList').addEventListener('click', e => { const ft = e.target.closest('[data-ftab]'); if (ft) { this.fireTab = ft.dataset.ftab; return this.renderFire(); } const pb = e.target.closest('button[data-pot]'); if (pb && this.fireId) return send({ t: 'fire', id: this.fireId, op: pb.dataset.pot }); const sb = e.target.closest('button[data-stew]'); if (sb && this.fireId) return send({ t: 'fire', id: this.fireId, op: 'stew', r: sb.dataset.stew }); const b = e.target.closest('button[data-idx]'); if (b && this.fireId) send({ t: 'fire', id: this.fireId, op: 'cook', idx: +b.dataset.idx }); });
+    $('cookList').addEventListener('click', e => { const ft = e.target.closest('[data-ftab]'); if (ft) { this.fireTab = ft.dataset.ftab; return this.renderFire(); } const pb = e.target.closest('button[data-pot]'); if (pb && this.fireId) return send({ t: 'fire', id: this.fireId, op: pb.dataset.pot }); const sb = e.target.closest('button[data-stew]'); if (sb && this.fireId) return send({ t: 'fire', id: this.fireId, op: 'stew', r: sb.dataset.stew }); const b = e.target.closest('button[data-cook]'); if (b && this.fireId) send({ t: 'fire', id: this.fireId, op: 'cook', item: b.dataset.cook }); });
     $('respawnBtn').onclick = () => { if (!Lane.backAt) send({ t: 'respawn' }); }; $('deathSel').onclick = () => send({ t: 'tosel' }); $('mChars').onclick = () => { Menu.toggle(false); send({ t: 'tosel' }); };
     $('reconnectBtn').onclick = () => { $('disc').classList.add('hidden'); connect(Net.url, Net.acct); };
     $('conInput').addEventListener('keydown', e => {
@@ -607,14 +611,39 @@ const UI = {
     const g = this.invGrid(side ? id => BR.food.includes(id) : null); $('storeMine').hset = g.h; $('storeFree').textContent = '· feed: ' + BR.food.map(k => nm(k).toLowerCase()).join(', ');
   },
   closeStoreX() { $('storeInfo').innerHTML = ''; $('storeInfo').classList.add('hidden'); $('storeTakeAll').classList.remove('hidden'); $('storeInL').textContent = 'Inside'; $('storePutAll').textContent = 'Put all'; },
+  renderStorePool(s) {
+    const panel = $('storePool'), show = s.owner === Net.name && SH.poolGroup(s);
+    panel.classList.toggle('hidden', !show);
+    if (!show) return;
+    $('poolEnabled').checked = !s.noPool;
+    const tile = SH.poolTile(s), counts = { chests: 0, stockpiles: 0 };
+    $('poolTile').textContent = 'Tile ' + SH.hexRef(...tile.split(',').map(Number));
+    for (const box of Structs.map.values()) {
+      if (box.owner !== Net.name || box.noPool) continue;
+      const group = SH.poolGroup(box);
+      if (group && SH.poolTile(box) === tile) counts[group]++;
+    }
+    for (const button of panel.querySelectorAll('[data-sort-pool]')) {
+      const n = counts[button.dataset.sortPool];
+      button.disabled = !n;
+      button.firstElementChild.textContent = '(' + n + ')';
+    }
+  },
   renderStore() {
     const s = Structs.map.get(this.storeId), c = me(), y = Net.you; if (!s || !c || !y || Math.hypot(s.x - c.pos.x, s.z - c.pos.z) > s.r + 2.6) return this.closeStore();
+    this.renderStorePool(s);
+    $('storeFree').title = '';
     if (s.type === 'claim_tower') return this.renderTowerStore(s); if (SH.PENS[s.type]) return this.renderPenStore(s); this.closeStoreX();
     const B = SH.BUILDS[s.type], inv = s.inv || {}, n = Object.values(inv).reduce((a, q) => a + q, 0), nm = id => (ITEMS[id] || { name: id }).name;
     $('storeTitle').textContent = B.name.toUpperCase() + `  ${SH.storeUsed(B, s.inv || {})}/${SH.storeCap(B)}${B.store.stacks ? ' stacks' : ''}`;
     const xi = s.xi || [], xrow = (q, i) => `<div class="lrow" data-takex="${i}"><img src="${icon(q.id)}" alt=""><span${q.en ? ` style="color:${SH.ENCH_COL[q.en.t]}"` : ''}>${escH(q.en ? SH.enchName(q.id, q.en) : nm(q.id))}${q.en ? ` <small style="opacity:.75">${escH(q.en.desc)}</small>` : ''}${q.inv && q.inv.length ? ` <small style="opacity:.75">holds ${q.inv.length}</small>` : ''}</span><span class="n">×1</span></div>`;
     $('storeIn').hset = Object.keys(inv).length || xi.length ? Object.entries(inv).map(([id, q]) => `<div class="lrow" data-take="${id}"><img src="${icon(id)}" alt=""><span>${nm(id)}</span><span class="n">×${q}</span></div>`).join('') + xi.map(xrow).join('') : '<div class="lhint" style="border:0">Empty</div>';
-    const allow = id => !B.store.only || B.store.only.includes(id); const g = this.invGrid(allow); $('storeFree').textContent = (B.store.only ? '· holds ' + B.store.only.map(nm).join(', ').toLowerCase() : '· ' + g.free);
+    const allow = id => !B.store.only || B.store.only.includes(id); const g = this.invGrid(allow);
+    $('storeFree').textContent = '· ' + g.free;
+    if (B.store.only) {
+      $('storeFree').title = B.store.only.map(nm).join(', ');
+      $('storeFree').textContent = '· ' + ({ rock_box: 'rock, clay & ore', log_pallet: 'logs only', stick_barrel: 'branches only' }[s.type] || $('storeFree').title.toLowerCase());
+    }
     const stack=y.inv.find(q=>q?.id==='card_stack');
     if(this.storeCards && stack && !B.store.only){
       const list=stack.inv.map(q=>`<div class="lrow" data-put="${q.id}" title="${escH(nm(q.id))}"><img src="${icon(q.id)}" alt=""><span>${escH(nm(q.id))}</span><span class="n">×${q.n}</span></div>`).join('');
@@ -666,7 +695,13 @@ const UI = {
     $('fireState').innerHTML = rack ? (s.fuel > 0 ? '<b style="color:#ffb060">Smoking</b> — a cooking fire is close enough' : '<b style="color:#9a927f">Cold</b> — needs a lit campfire or fireplace within 2.6 m') : lit ? `<b style="color:#ffb060">Burning</b> — ${Math.ceil(fuel)}s of fuel left` : s.bank > 0 ? `<b style="color:#9a927f">Out</b> — ${Math.ceil(s.bank)}s of unburnt fuel kept. Light it again, or add more` : `<b style="color:#9a927f">Out</b> — add branches or a log to light the ${what}`; $('fireOut').textContent = lit ? 'Put out' : 'Light it again'; $('fireOut').disabled = !lit && !(s.bank > 0);
     $('fuelBtn').style.display = $('fuelHint').style.display = $('fuelbar').style.display = $('fireOut').style.display = rack ? 'none' : '';
     $('fuelfill').style.width = clamp(fuel / 300 * 100, 0, 100) + '%';
-    const cv = y?.carry?.type === 'log', nb = this.have('branch'); $('fuelBtn').disabled = !cv && !nb; $('fuelHint').textContent = cv ? `Log: +${SH.FUEL.log}s` : nb ? `${Math.min(5, nb)} branches: +${SH.FUEL.branch * Math.min(5, nb)}s` : 'Bring branches or carry a log';
+    const supply = this.stationSupply(s);
+    const branches = y?.carry?.type === 'log' ? 0 : Math.min(supply.have('branch'), 5);
+    const fuelItem = branches ? 'branch' : 'log', nFuel = branches || Math.min(1, supply.have('log'));
+    $('fuelBtn').disabled = !nFuel;
+    $('fuelBtn').dataset.item = fuelItem;
+    $('fuelBtn').textContent = !nFuel ? 'Add fuel' : branches ? `Add ${branches} branch${branches === 1 ? '' : 'es'}` : 'Add log';
+    $('fuelHint').textContent = nFuel ? `+${SH.FUEL[fuelItem] * nFuel}s` : 'Needs branches or a log';
     let sl = ''; for (let i = 0; i < F.slots; i++) {
       const it = s.slots[i]; if (!it) { sl += '<div class="fslot">empty</div>'; continue; }
       const mk = SH.fireMake(s.type, it.id); if (!mk) continue; const n = it.n || 1; const t = it.t + (lit ? el : 0); const out = it.out || (t >= mk.t ? mk.out : null); const burnt = out === 'charcoal' || (mk.burn && t >= mk.t + SH.BURN_AFTER);
@@ -675,12 +710,19 @@ const UI = {
     }
     $('fslots').innerHTML = sl;
     let pot = '';
-    if (camp) { if (!s.pot) pot = this.have('cauldron') ? '<div class="cookrow"><span>You have a cauldron.</span><button class="mini" data-pot="pot">Hang it over the fire</button></div>' : '<div style="font-size:11px;color:var(--dim);margin-bottom:6px">Hang a cauldron here (forge one at an anvil) to cook soups and stews.</div>';
+    if (camp) { if (!s.pot) pot = supply.have('cauldron') ? '<div class="cookrow"><span>Cauldron available.</span><button class="mini" data-pot="pot">Hang it over the fire</button></div>' : '<div style="font-size:11px;color:var(--dim);margin-bottom:6px">Hang a cauldron here (forge one at an anvil) to cook soups and stews.</div>';
       else { const busy = s.slots.some(q => q.id.startsWith('pot:')); const tab = this.fireTab || 'meals', nPot = k => /^potion/.test(k); this.fireTab = tab;
-        pot = `<div class="ftabs">${[['roast', 'Roast'], ['meals', 'Cauldron meals'], ['potions', 'Potions']].map(([k, n]) => `<span data-ftab="${k}" class="${tab === k ? 'on' : ''}">${n}</span>`).join('')}</div>` + (tab === 'roast' ? '' : Object.entries(SH.POT).filter(([k]) => tab === 'potions' ? nPot(k) : !nPot(k)).map(([k, P]) => { const can = Object.entries(P.needs).every(([q, n]) => this.have(q) >= n); return `<div class="cookrow" title="${SH.describeBuff(SH.ITEMS[k].buff)}"><img src="${icon(k)}" alt=""><span>${P.name} ×${P.n}<br><small style="color:var(--dim)">${Object.entries(P.needs).map(([q, n]) => `<span style="color:${this.have(q) >= n ? '#9fd08a' : '#e08a70'}">${n} ${ITEMS[q].name.toLowerCase()}</span>`).join(', ')}</small></span><button class="mini" data-stew="${k}" ${can && s.slots.length < F.slots ? '' : 'disabled'}>Cook</button></div>`; }).join('')) + `<div style="text-align:right;margin:2px 0 4px"><button class="mini" data-pot="unpot" ${busy ? 'disabled' : ''}>Take the cauldron down</button></div>`; } }
-    const ok = (y ? y.inv : []).map((it, i) => ({ it, i })).filter(o => o.it && SH.fireMake(s.type, o.it.id));
-    const hint = rack ? 'Nothing to smoke. Raw venison, lion or horse meat and mushrooms keep for a long time once smoked.' : camp ? 'Nothing cookable in your inventory. Mushrooms, wild carrots, onions and raw meat roast here.' : s.type === 'furnace' ? 'No iron ore in your inventory. Mine the rusty boulders on cliffs and slopes with a pickaxe.' : 'Nothing to fire. Mold clay into unfired bricks or roof tiles (I, crafting), then fire them here.';
-    const roast = !(camp && s.pot) || this.fireTab === 'roast'; $('cookList').innerHTML = pot + (!roast ? '' : ok.length ? ok.map(o => { const m = SH.fireMake(s.type, o.it.id); const take = Math.min(o.it.n, F.batch || 1); return `<div class="cookrow"><img src="${icon(o.it.id)}" alt=""><span>${ITEMS[o.it.id].name} ×${o.it.n}${camp ? '' : ` → ${ITEMS[m.out].name}`}</span><button class="mini" data-idx="${o.i}" ${s.slots.length >= F.slots ? 'disabled' : ''}>${F.verb}${take > 1 ? ' ' + take : ''}</button></div>`; }).join('') : `<div style="font-size:12px;color:var(--dim)">${hint}</div>`);
+        pot = `<div class="ftabs">${[['roast', 'Roast'], ['meals', 'Cauldron meals'], ['potions', 'Potions']].map(([k, n]) => `<span data-ftab="${k}" class="${tab === k ? 'on' : ''}">${n}</span>`).join('')}</div>` + (tab === 'roast' ? '' : Object.entries(SH.POT).filter(([k]) => tab === 'potions' ? nPot(k) : !nPot(k)).map(([k, P]) => { const can = Object.entries(P.needs).every(([q, n]) => supply.have(q) >= n); return `<div class="cookrow" title="${SH.describeBuff(SH.ITEMS[k].buff)}"><img src="${icon(k)}" alt=""><span>${P.name} ×${P.n}<br><small style="color:var(--dim)">${Object.entries(P.needs).map(([q, n]) => `<span style="color:${supply.have(q) >= n ? '#9fd08a' : '#e08a70'}">${n} ${ITEMS[q].name.toLowerCase()}</span>`).join(', ')}</small></span><button class="mini" data-stew="${k}" ${can && s.slots.length < F.slots ? '' : 'disabled'}>Cook</button></div>`; }).join('')) + `<div style="text-align:right;margin:2px 0 4px"><button class="mini" data-pot="unpot" ${busy ? 'disabled' : ''}>Take the cauldron down</button></div>`; } }
+    const ids = new Set((y?.inv || []).filter(Boolean).map(it => it.id));
+    for (const id of Object.keys(supply.stock)) ids.add(id);
+    const ok = [...ids].filter(id => ITEMS[id] && SH.fireMake(s.type, id) && supply.have(id) > 0);
+    const hint = rack ? 'Nothing to smoke. Raw venison, lion or horse meat and mushrooms keep for a long time once smoked.' : camp ? 'Nothing to roast. Mushrooms, wild carrots, onions and raw meat roast here.' : s.type === 'furnace' ? 'Nothing to smelt. Add ore for metal bars or sand for jars.' : 'Nothing to fire. Mold clay into unfired bricks or roof tiles (I, crafting), then fire them here.';
+    const roast = !(camp && s.pot) || this.fireTab === 'roast';
+    const source = supply.count ? `<small style="color:var(--dim)">Bags + ${supply.count} linked container${supply.count === 1 ? '' : 's'} on this tile</small>` : '';
+    $('cookList').innerHTML = source + pot + (!roast ? '' : ok.length ? ok.map(id => {
+      const m = SH.fireMake(s.type, id), n = supply.have(id), take = Math.min(n, F.batch || 1);
+      return `<div class="cookrow"><img src="${icon(id)}" alt=""><span>${ITEMS[id].name} ×${n}${camp ? '' : ' → ' + ITEMS[m.out].name}</span><button class="mini" data-cook="${id}" ${s.slots.length >= F.slots ? 'disabled' : ''}>${F.verb}${take > 1 ? ' ' + take : ''}</button></div>`;
+    }).join('') : `<div style="font-size:12px;color:var(--dim)">${hint}</div>`);
   },
   hasKnife() { const y = Net.you; return !!y && (SH.isKnife(y.equip.main) || y.inv.some(s => s && SH.isKnife(s.id))); },
   have(k) { const y = Net.you; if (!y) return 0; if (k === 'log') return y.carry && y.carry.type === k ? y.carry.n : 0; const L = SH.CATS[k]; let n = 0; for (const s of y.inv) if (s && (s.id === k || (L && L.includes(s.id)))) n += s.n; return n; },
@@ -699,23 +741,42 @@ const UI = {
   },
   craftCat(r) { return this.craftPlace(r)[0]; },
   CRAFT_GROUPS: { tools: ['Tools', 'Weapons'], ammo: ['Arrows', 'Bolts', 'Shot and powder'], clothing: ['Packs', 'Clothes and armour', 'Capes and cloaks'], supplies: ['Materials', 'Food', 'Medicine'], smithing: ['Bars, parts and pots', 'Tools', 'Weapons', 'Shields', 'Armour'], keys: ['Portal keys'] },
+  // Read the tile under the bench. Two nearby benches may be on opposite
+  // sides of a border. Hand crafting has no station and uses only the bag.
+  stationSupply(s, tiles) {
+    const tile = s && !s.ship ? SH.poolTile(s) : null;
+    if (tile && tiles?.has(tile)) return tiles.get(tile);
+    const stores = [], y = Net.you, bag = Object.create(null);
+    if (tile) {
+      const guild = Net.chars.get(Net.myId)?.look?.guild;
+      for (const box of Structs.map.values()) {
+        if (box.noPool || !SH.poolGroup(box) || SH.poolTile(box) !== tile) continue;
+        if (SH.storeAllowed(box, Net.name, Social.inParty(box.owner), guild && box.og === guild, true)) stores.push(box);
+      }
+    }
+    const stock = SH.poolStock(stores);
+    for (const q of y?.inv || []) if (q && !q.en && !q.inv?.length && !q.water) bag[q.id] = (bag[q.id] || 0) + q.n;
+    const personal = k => k === 'log' ? (y?.carry?.type === 'log' ? y.carry.n : 0) : SH.materialCount(bag, k);
+    const supply = { count: stores.length, stock, have: k => personal(k) + SH.materialCount(stock, k) };
+    if (tile && tiles) tiles.set(tile, supply);
+    return supply;
+  },
   // A station can still do instant recipes when its work queue is full.
   // Match the server's closest station, including its interaction radius.
   craftStations() {
-    const c = me(), stations = {};
+    const c = me(), stations = {}, tiles = new Map();
     if (!c || !c.alive) return stations;
     const guild = Net.chars.get(Net.myId)?.look?.guild;
     for (const [key, def] of Object.entries(SH.STATIONS)) {
       const s = Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && (key === 'fire' ? SH.isCookingFire(s.type) && Structs.lit(s) : s.type === def.build));
       if (!s) continue;
       const allowed = !s.perm || s.perm === 'all' || !s.owner || s.owner === 'Town' || s.owner === Net.name || Social.inParty(s.owner) || (guild && s.og === guild);
-      stations[key] = allowed ? Math.max(0, 6 - (s.orders?.length || 0)) : 0;
+      if (allowed) stations[key] = { slots: Math.max(0, 6 - (s.orders?.length || 0)), ...this.stationSupply(s, tiles) };
     }
     return stations;
   },
   tickCraft(dt) {
-    // Inventory updates already call refresh. Walking away, fuel exhaustion
-    // and other players filling a queue can change the list independently.
+    // Other players can also use the storage or fill the work queue.
     if (!this.craftOpen || (this._craftT -= dt) > 0) return;
     this._craftT = .2;
     const stations = this.craftStations();
@@ -725,23 +786,20 @@ const UI = {
     this._craftAt = JSON.stringify(stations);
     const y = Net.you;
     if (!y) return;
-    // Count only plain ingredients, as invCount does. A filled bag or
-    // enchanted item may be equipped or carried but can't be consumed.
-    const stock = Object.create(null), spare = Object.create(null);
+    const hand = this.stationSupply(), spare = Object.create(null);
     const quiverAt = y.equip.quiver ? y.inv.length - SH.QUIVER_SLOTS : Infinity;
     let free = 0, quiver = 0;
     for (const [i, item] of y.inv.entries()) {
       if (!item) { if (i < quiverAt) free++; else quiver++; continue; }
       const { id, n } = item;
       spare[id] = (spare[id] || 0) + Math.max(0, SH.stackOf(id) - n);
-      if (!item.en && !item.inv?.length && !item.water) stock[id] = (stock[id] || 0) + n;
     }
-    const have = k => k === 'log' ? this.have(k) : SH.CATS[k] ? SH.CATS[k].reduce((n, id) => n + (stock[id] || 0), 0) : stock[k] || 0;
     const can = r => {
-      if (r.station && !(r.station in stations)) return false;
+      const supply = r.station ? stations[r.station] : hand;
+      if (!supply) return false;
       if (r.tool === 'knife' && !this.hasKnife()) return false;
-      for (const k in r.needs) if (have(k) < r.needs[k]) return false;
-      if (SH.workOf(r)) return stations[r.station] > 0;
+      for (const k in r.needs) if (supply.have(k) < r.needs[k]) return false;
+      if (SH.workOf(r)) return supply.slots > 0;
       // craft1 reserves room before taking materials. Single items can
       // also go straight into an empty hand. Orders stay at the bench.
       if (!r.outs && !r.out && !y.equip.main) return true;
@@ -757,7 +815,12 @@ const UI = {
     };
     const nm = (k, n) => SH.ITEMS[k] && !['branch', 'log', 'stone', 'fiber', 'plank'].includes(k) ? SH.ITEMS[k].name.toLowerCase() : k + (n > 1 ? (k === 'branch' ? 'es' : 's') : '');
     const row = (r, needs, build) => {
-      let need = Object.entries(needs).map(([k, n]) => { const h = build ? this.have(k) : have(k); return `<span class="${h >= n ? 'ok' : 'no'}">${n} ${nm(k, n)}${build ? '' : ` (${h})`}</span>`; }).join(' · ');
+      const supply = build || !r.station ? hand : stations[r.station];
+      let need = Object.entries(needs).map(([k, n]) => {
+        const h = build ? this.have(k) : supply.have(k), stored = SH.materialCount(supply.stock, k);
+        const detail = stored ? ` title="${h - stored} carried + ${stored} stored on this tile. Carried materials are used first."` : '';
+        return `<span class="${h >= n ? 'ok' : 'no'}"${detail}>${n} ${nm(k, n)}${build ? '' : ` (${h})`}</span>`;
+      }).join(' · ');
       if (build && SH.BUILDS[r.id] && SH.BUILDS[r.id].tool === 'hoe') need = `<span class="${this.have('hoe') || (Net.you && Net.you.equip.main === 'hoe') ? 'ok' : 'no'}">needs a hoe</span>`;
       if (r.tool === 'knife') need += ' · <span class="ok">knife</span>';
       if (r.station) need += ` · <span class="st">at ${SH.STATIONS[r.station].name.toLowerCase()}</span>`;
@@ -767,7 +830,7 @@ const UI = {
       const title = wk ? 'title="Press F at the station to work on this order, or let a crafter settler do it."' : '';
       let buttons = `<button ${attr} ${title}>${build ? 'Place' : wk ? 'Order' : 'Craft'}</button>`;
       if (!build) {
-        const mx = Math.min(wk ? stations[r.station] : 50, ...Object.entries(needs).map(([k, n]) => Math.floor(have(k) / n)));
+        const mx = Math.min(wk ? supply.slots : 50, ...Object.entries(needs).map(([k, n]) => Math.floor(supply.have(k) / n)));
         if (mx > 1) {
           const sm = 'style="font-size:10px;padding:1px 5px;margin-top:2px"';
           buttons = `<div style="display:flex;flex-direction:column;align-items:stretch">${buttons}${mx > 5 ? `<button ${sm} data-r="${r.id}" data-n="5">x5</button>` : ''}<button ${sm} data-r="${r.id}" data-n="${mx}" title="Craft as many as you can">All x${mx}</button></div>`;
@@ -780,7 +843,7 @@ const UI = {
     const groups = { house: [], camp: [], light: [], boats: [], pens: [], settle: [], furn: [], farm: [], craft: [], log: [], brick: [] }; for (const [id, b] of Object.entries(SH.BUILDS)) if (!b.hidden) groups[b.prefab ? 'house' : b.boat || b.piece === 'dock' ? 'boats' : SH.LIGHTS[id] && !b.furn ? 'light' : b.piece === 'pen' ? 'pens' : b.furn && id !== 'chest' ? 'furn' : id === 'town_banner' || id === 'guildstone' || id === 'stockpile' || id === 'bed' ? 'settle' : b.piece === 'plot' ? 'farm' : b.piece ? (b.mat ? 'brick' : 'log') : (SH.FIRES[id] && id !== 'campfire') || id === 'anvil' || id === 'sawmill' ? 'craft' : 'camp'].push({ id, name: b.name, needs: b.needs, desc: b.desc });
     const label = { tools: 'Tools', ammo: 'Ammo', clothing: 'Clothing', supplies: 'Supplies', smithing: 'Smithing', build: 'Build', keys: 'Keys' };   // portal keys last, on a tab of their own
     $('craftTabs').innerHTML = Object.keys(label).map(k => `<span data-ct="${k}" class="${k === this.craftTab ? 'on' : ''}">${label[k]}${tabs[k].length ? `<b>${tabs[k].length}</b>` : ''}</span>`).join('');
-    const where = Object.keys(stations).map(key => SH.STATIONS[key].name.toLowerCase());
+    const where = Object.entries(stations).map(([key, { count }]) => SH.STATIONS[key].name.toLowerCase() + (count ? ` (${count} linked)` : ''));
     $('craftWhere').textContent = this.craftTab === 'build' ? 'Place a site, bring materials, press F' : where.length ? 'Nearby · ' + where.join(', ') : 'Crafting by hand';
     const keepScroll = this._lastTab === this.craftTab ? $('recipes').scrollTop : 0; this._lastTab = this.craftTab;
     let html;

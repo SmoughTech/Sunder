@@ -1,7 +1,7 @@
 /* Sunder — shared rules used by both the server (Node) and the game client (browser). */
 (function (root) {
   'use strict';
-  const PROTOCOL = 112;
+  const PROTOCOL = 113;
   const INV_SIZE = 24;
   /* packs: worn in the pack slot, each adds places to your inventory */
   const PACKS = { satchel: 8, backpack: 16, explorer_pack: 24 };
@@ -731,7 +731,7 @@
     { id: 'straw_hat', name: 'Straw Hat', needs: { fiber: 4 }, station: 'table', desc: 'Keeps the sun off.' },
     { id: 'sticks_to_planks', name: 'Plank from Sticks', icon: 'plank', needs: { branch: 6 }, outs: [['plank', 1]], desc: 'Lash and trim six sticks into a rough plank.' },
     { id: 'planks_to_sticks', name: 'Sticks ×4', icon: 'branch', needs: { plank: 1 }, outs: [['branch', 4]], station: 'mill', desc: 'Rip a plank down into four sticks at a sawmill.' },
-    { id: 'plank', name: 'Planks ×4', needs: { log: 1 }, out: 4, station: 'saw', work: 8, desc: 'Lay a carried log on a sawhorse and saw it into four planks of its wood.' },
+    { id: 'plank', name: 'Planks ×4', needs: { log: 1 }, out: 4, station: 'saw', work: 8, desc: 'Saw a carried or stored log into four planks of the same wood.' },
     { id: 'skin_rabbit', name: 'Skin a Rabbit', icon: 'skinned_rabbit', needs: { carcass_rabbit: 1 }, outs: [['skinned_rabbit', 1], ['rabbit_pelt', 1]], tool: 'knife', desc: 'Needs a knife. Gives meat and a pelt.' },
     { id: 'crab_trap', name: 'Crab Trap', needs: { branch: 8, fiber: 6 }, desc: 'A wicker pot on a float. Swim out over a reef and press F to set it. Rock crabs wander in: come back and loot the float.' },
     { id: 'pluck_gull', name: 'Pluck a Seagull', icon: 'game_meat', needs: { carcass_gull: 1 }, outs: [['game_meat', 1], ['feather', 3]], tool: 'knife', desc: 'Needs a knife. Gives a little meat and feathers.' },
@@ -884,7 +884,7 @@
     dock: { name: 'Dock', needs: { log: 4, plank: 14 }, r: 1.2, h: 0.6, piece: 'dock', desc: 'A plank pier from the shore out over the water, with steps up from the bank and a low landing for small boats. Place it with the land end on the bank; any angle (wheel or R turns it). Press F on your finished dock to lengthen it, and again to make it a ship dock with a stage level with a galleon\'s deck.' },
     wagon: { name: 'Wagon', needs: { plank: 14, log: 2, iron_bar: 2 }, r: 0.95, h: 1.1, store: { stacks: 16 }, wagon: true, desc: 'A four-wheeled cart that holds 16 stacks and opens like an unlocked chest. Press F at its tongue to pull it by hand (you walk slower), or ride a horse up to the tongue and press F to hitch it. F at the tongue on foot unhitches it. Can be built anywhere.' },
     chest: { name: 'Chest', needs: { plank: 6, iron_bar: 1 }, r: 0.5, h: 0.6, furn: true, store: { stacks: 24, perm: true }, desc: 'Holds 24 stacks of anything. You choose who may open it: only you, your party, your guild, or anyone.' },
-    stockpile: { name: 'Stockpile', store: { cap: 400 }, needs: { plank: 4, log: 1 }, r: 0.7, h: 0.7, desc: 'Settlers bring what they gather and harvest here. F takes everything that fits in your bags.' },
+    stockpile: { name: 'Stockpile', store: { cap: 400 }, needs: { plank: 4, log: 1 }, r: 0.7, h: 0.7, desc: 'Settlers bring gathered materials and crops here. Press F to manage supplies for workstations on this tile.' },
     farm_plot: { name: 'Farm Plot', needs: {}, r: 0.6, h: 0.05, piece: 'plot', shape: 'plot', instant: true, tool: 'hoe', desc: 'Till a 1.2 m square of soil with a hoe. Press E to plant seeds and harvest. Water the soil with a bucket or watering can.' },
     brick_kiln: { name: 'Brick Kiln', needs: { clay: 10, stone: 8 }, r: 0.65, h: 1.5, desc: 'Fires bricks and roof tiles. Burns branches and logs.' },
     furnace: { name: 'Furnace', needs: { brick: 12, clay: 4, stone: 4 }, r: 0.6, h: 1.7, desc: 'Smelts iron ore into iron bars. Burns branches and logs.' },
@@ -1023,6 +1023,66 @@
   function storeUsed(B, inv) { let n = 0; for (const k in inv || {}) if (inv[k] > 0) n += B.store.stacks ? Math.ceil(inv[k] / stackOf(k)) : inv[k]; return n; }
   function storeRoom(B, inv, id) { const cur = (inv && inv[id]) || 0; if (B.store.stacks) return Math.max(0, (B.store.stacks - (storeUsed(B, inv) - Math.ceil(cur / stackOf(id)))) * stackOf(id) - cur); return Math.max(0, B.store.cap - storeUsed(B, inv)); }
   const storeCap = B => B.store.stacks || B.store.cap;
+  // Only fixed storage belongs to a tile. A passing wagon or ship never
+  // supplies a bench, even when the owner is standing beside it.
+  function poolGroup(s) {
+    if (!s.built || s.ship || s.town || s.moba) return '';
+    if (s.type === 'chest') return 'chests';
+    return s.type === 'stockpile' || BUILDS[s.type]?.store?.only ? 'stockpiles' : '';
+  }
+  const poolTile = s => s.poolHex || hexKeyAt(s.x, s.z);
+  function storePermission(s) { return s.perm || (BUILDS[s.type].store.perm ? 'me' : 'all'); }
+  function storeAllowed(s, name, party, guild, automatic = false) {
+    if (!s.owner || s.owner === name) return true;
+    const p = storePermission(s);
+    if (p === 'party') return !!party;
+    if (p === 'guild') return !!guild;
+    // An open stockpile can be looted manually at the cost of a theft flag.
+    // Automatic withdrawals must never steal on the player's behalf.
+    return p === 'all' && (!automatic || BUILDS[s.type].store.perm || !!party || !!guild);
+  }
+  function poolStock(stores) {
+    const stock = Object.create(null);
+    for (const s of stores) for (const [id, n] of Object.entries(s.inv || {}))
+      if (Number.isSafeInteger(n) && n > 0) stock[id] = (stock[id] || 0) + n;
+    return stock;
+  }
+  // Plan one access group at a time. Only counted goods move. The caller
+  // applies the whole plan or none of it, leaving individual items (xi) alone.
+  function sortPool(stores) {
+    const totals = new Map(), result = stores.map(() => ({}));
+    for (const s of stores) {
+      for (const [id, n] of Object.entries(s.inv || {})) {
+        if (id in Object.prototype || !Number.isSafeInteger(n) || n < 0) return null;
+        const total = (totals.get(id) || 0) + n;
+        if (!Number.isSafeInteger(total)) return null;
+        if (total) totals.set(id, total);
+      }
+    }
+    // Match inventory's kind and name order. Use the id to break name ties.
+    const rank = { blunt: 0, cut: 0, pierce: 0, tool: 1, wear: 2, ammo: 3, food: 4, med: 4, key: 5, res: 7 };
+    const pending = new Map([...totals].sort(([a], [b]) => {
+      const A = ITEMS[a] || {}, B = ITEMS[b] || {}, x = A.name || a, y = B.name || b;
+      return (rank[A.kind] ?? 6) - (rank[B.kind] ?? 6) || (x < y ? -1 : x > y ? 1 : a < b ? -1 : a > b ? 1 : 0);
+    }));
+    // Pallets, barrels and rock boxes have disjoint filters. Fill them
+    // before using general space so a full tile can always be repacked.
+    for (const restricted of [true, false]) for (const [i, s] of stores.entries()) {
+      const B = BUILDS[s.type], only = B.store.only;
+      if (!!only !== restricted) continue;
+      const allowed = only && new Set(only.flatMap(materialIds));
+      let room = storeCap(B);
+      for (const [id, n] of pending) {
+        if (allowed && !allowed.has(id)) continue;
+        const size = B.store.stacks ? stackOf(id) : 1, moved = Math.min(n, room * size);
+        result[i][id] = moved;
+        if (moved === n) pending.delete(id); else pending.set(id, n - moved);
+        room -= Math.ceil(moved / size);
+        if (!room) break;
+      }
+    }
+    return pending.size ? null : result;
+  }
   /* building frames: the first floor of a building can sit at any angle; every piece next to it snaps to that building's grid.
      Pieces without a frame (built before frames existed) use the world grid. */
   const FRAME0 = { id: '', x: 0, z: 0, a: 0 };
@@ -1523,6 +1583,12 @@
   /* wood: each kind of tree gives its own logs and planks; recipes that ask for planks take any kind */
   const WOODS = { oak: { name: 'Oak', bark: 0x5a3f28, wood: 0xb08a5a, end: 0xc8a070 }, birch: { name: 'Birch', bark: 0xe6e2d6, wood: 0xe4d2a8, end: 0xeadcb8 }, pine: { name: 'Pine', bark: 0x6a4030, wood: 0xd8b072, end: 0xe0bc80 } };
   const CATS = { plank: ['plank', 'plank_oak', 'plank_birch', 'plank_pine'] };
+  const logIds = ['log', ...Object.keys(WOODS).map(w => 'log_' + w)];
+  function materialIds(k) { return k === 'log' ? logIds : CATS[k] || [k]; }
+  function materialCount(stock, k) {
+    if (k !== 'log' && !CATS[k]) return stock[k] || 0;
+    return materialIds(k).reduce((n, id) => n + (stock[id] || 0), 0);
+  }
   /* every portal key rolls a twist on its arena: the rarer the twist, the richer the hoard */
   const TWISTS = {
     none: { w: 40, name: '', desc: '' },
@@ -2383,6 +2449,8 @@
   const MINE = { cd: 3600, depth: 6, ores: { 1: { copper: 5, tin: 3, coal: 3 }, 2: { iron: 5, copper: 2, coal: 3 }, 3: { iron: 5, titanium: 2, coal: 2 }, 4: { titanium: 4, iron: 2, mythril: 1.5 }, 5: { mythril: 4, titanium: 3 }, 6: { mythril: 6, star: 1 } }, names: ['', 'the Upper Workings', 'the Iron Galleries', 'the Long Dark', 'the Titan Seams', 'the Mythril Deeps', 'the Fire Below'] };
   const SHARED = { SHIP_SAILS, SHIP_ANCHOR, sailLevels, sailPower, quiverOk, QUIVER_SLOTS, TOWN_ADDONS, TRANSMUTE_COST, PEDDLER_GOODS, PEDDLER_BUYS, MINE, PET_GEAR, petBagSlots, MOBA, inMoba, inMobaWide, mobaWallAt, mobaDirt, mobaRock, mobaTop, mobaRiver, mobaRiverX, mobaZone, mobaH, mobaScenery, MOBA_LV, mobaGate, mobaRanked, structHp, isDoorPiece, onMass, massQ, coastZ, ENCH, ENCH_RARITY, ENCH_COL, enchKind, enchFits, enchRoll, enchName, enchDrop, WEST, XMIN, genMass, genIsleLife, genMasses, genWest, genTreasure, terrain: () => TERR, WAY, wayCost, genWaystones, PACKS, invSizeOf, DIVE, diveStep, breathOf, hullPush, stairY, deckStairs, sandAt, CRITTERS, CRITTER_K, SEASONS, SEASON_DAYS, WEATHERS, seasonOf, boatHalf, boatDeckY, boatDeckFree, boatDeckSpot, wind, SAIL_NAMES, dockBoxes, crabIsle, faeIsle, WAVES, waveSwell, waveH, pirateFort, hexRef, hexRefAt, DUAL, offhandable, dualOff, GALLEON, SHIPS, hullHalfOf, hullHalf, deckFree, SEA_BARREL, SEA_REMAINS, FISH, FISHING, BOATS, boatStep, boatFits, DOCK, genSea, SEA, ZMAX, inWorld, clampWX, clampWZ, seabed, PREFABS, prefabPlan, prefabFrame, prefabLevel, LIGHTS, BREED, PENS, PEN_MEAT, quarterTurn, penBoxes, penYardPt, animalTitle, youngScale, GALAXY, SKILLS, starPointsAt, starState, starBlock, CLASS_LV, TOWN_NAME, workOf, WOODS, CATS, TWISTS, TOWN_LV, TOWN_HOLD, TOWN_ZONE, POTIONS, HEAD, ceilingAt, DUN, slotOpen, DOUBLE_SLOTS, armorK, BODY, bodyOf, raceH, RACES, ABIL, CLASS_ABIL, ABIL_KEYS, abilSlots, MOD_TEXT, BASE_ATTR, ATTRS, CLASSES, CARDS, XPL, calcMods, describeMods, HUNGER, SWIM, DROPS, BOSS_BAG, rollDrops, PROTOCOL, INV_SIZE, KITS, TOWN_HALF, inTown, genTown, genForts, genSettlement, settlementAt, inFort, TC, FORTS, FORT_R, danger, tierAt, BIOMES, BIOME_ID, biomeAt, climate, HEX, hexOf, hexKey, hexKeyAt, hexCenter, hexCorners, genHexes, TOWER_HP, UPKEEP_ITEMS, upkeepFor, BUILD_ANYWHERE, HALF, SPAWN_R, DIRS, MIRROR, WEAPONS, ITEMS, CARRY, RECIPES, SLOTS, STATIONS, BUILDS, FUEL, COOK_SLOTS, BURN_AFTER, PLANTS, FIRES, isCookingFire, fireMake, clayAt, oreRock, ORES, ORE_OF_ITEM, BIOME_ORES, METALS, WATER_METALS, metalTool, CROPS, FARM, footprint, SETTLE, AMMO, BOW, RING_TIERS, RING_STATS, ringDef, describeRing, pieceLevel, LEVEL_WHY, POT, describeBuff, CAMPS, BOSS_MOVES, genPOIs, STA, MANA, ROLL, BANDAGE, BAG_LIFE, CLIMB, climbMode, GRID, WALL_H, snapPiece, cellEdges, roomCells, starAttrs, VENDOR_GOODS, PEDDLE, metalText, METAL_ARMOR, metalArmor, METAL_ARMS, metalArm, isKnife, UPKEEP_GOLD, UPKEEP_DECAY, upkeepPay, upkeepHours, UPKEEP_SEC, UPKEEP_STASH, STASH_ITEMS, stashCap, TOWERS, towerRot, towerLadder, towerBoxes, floorTopAt, fireplaceBase, PAL, palPath, palEnds, palAttach, edgeFloors, WAGON, FRAME0, toLocal, toWorld, newFrame, frameNear, stepsPlan, STEP, storeUsed, storeRoom, storeCap, stackOf, pieceBoxes, WL, genTerrain, setTerrain, terrainH, waterDepth, slopeAt, steepAt, siteBase, MAX_SLOPE, SWIM_DEPTH, fbm, boxTop, waterSpeed, swimY, SPECIES, HORSE, rideStep, blocksAt, supportAt, findLedge, climbPath, rollSpeed, TREE_TYPES, LOG_LEN, treeHp, logCount, trunkLen, branchPos, fallStep, genWorld, rng, noise };
   SHARED.nearestPlant = nearestPlant;
+  Object.assign(SHARED, { poolGroup, poolTile, storePermission, storeAllowed, poolStock, materialIds, materialCount });
+  SHARED.sortPool = sortPool;
   root.SHARED = SHARED;
   if (typeof module !== 'undefined' && module.exports) module.exports = SHARED;
 })(typeof self !== 'undefined' ? self : globalThis);

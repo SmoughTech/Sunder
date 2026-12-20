@@ -113,8 +113,10 @@ module.exports=function fitSource(file,source){
    break;
   case 'Studio/hand-mesh.js':
    edit('tintColor=colors[id]??HDKit.stock[id][0]','tintColor=m.gear.live?.app?.skin??colors[id]??HDKit.stock[id][0]');
-   // Only the small decorative nail group may drop out at gameplay zoom.
-   edit('const nail=(u,v,d=0)=>{','digit.nailDetail=group; const nail=(u,v,d=0)=>{');
+   // Expose the authored grids only to the game's distance renderer.
+   edit('const obj=patch(base,palm,72,58,','const obj=hand.palmMesh=patch(base,palm,72,58,');
+   edit('return Object.assign(hand,{fingers,tips,update})',
+        'return Object.assign(hand,{fingers,tips,update,source:{digits,thenar,membranes,steel,polish,claw,nails,bone,palm,piece}})');
    // HandMesh and Wardrobe share the outer private PlayHD closure.
    edit('window.HandMesh=(()=>{',liveNormals.toString()+'\nwindow.HandMesh=(()=>{');
    for(const [attr,geo] of [['v','g'],['a','g'],['pos','geometry'],['p','web']]){

@@ -32,7 +32,8 @@ function replay(){
     for(let i=Net.chars.size;i<n;i++){
       const id=i+1,r=i===0?0:i<8?2.1:3.8, a=i*(2*Math.PI/7);
       const equip={main:'greatsword',head:'helm_iron',chest:'plate',legs:'pants_leather'};
-      const race=mix?['human','frog','elf','orc','gorgon','rat-king','djinn','arachnid'][i%8]:'human';
+      const race=mix?['human','frogfolk','elf','orc','gorgon','rat-king','djinn','arachnid'][i%8]:'human';
+      if(!SH.RACES[race])throw Error('Unknown race '+race);
       const c=new Character({name:'Spar'+i,team:'player',isPlayer:true,race,equip,pos:new V3(X+Math.sin(a)*r,Y,Z+Math.cos(a)*r),yaw:a+Math.PI});
       c.net=true;c.armed=true;c.gy=c.gyS=Y;c.snap();
       Net.chars.set(id,{id,c,look:{kind:'player',team:'player',race,equip},seen:1,buf:[],a,r});
@@ -72,7 +73,7 @@ async function measure({n,base,mix,frames}){
   // Count actual submissions only after timing. renderer.info may contain
   // multiple passes, including the shadow map every other frame.
   const draw=renderer.renderBufferDirect;
-  let main=0,shadow=0;
+  let main=0,shadow=0,handDraws=0,handTriangles=0;
   const seen=new Set(),gear=new Set();
   renderer.renderBufferDirect=function(cam,sc,g,m,o){
     let root=o;
@@ -80,7 +81,14 @@ async function measure({n,base,mix,frames}){
     if(root.name.startsWith('Studio ')){
       if(cam===camera){
         main++;seen.add(root.id);
-        for(let p=o;p&&p!==root;p=p.parent)if(p.name==='Greatsword')gear.add(root.id);
+        for(let p=o;p&&p!==root;p=p.parent){
+          if(p.name==='Greatsword')gear.add(root.id);
+          if(p.name==='Right hand'||p.name==='Left hand'){
+            handDraws++;
+            handTriangles+=Math.min(g.drawRange.count,g.index?.count||g.attributes.position.count)/3;
+            break
+          }
+        }
       }else shadow++;
     }
     return draw.apply(this,arguments)
@@ -89,7 +97,7 @@ async function measure({n,base,mix,frames}){
   const quant=(v,q)=>+v.sort((a,b)=>a-b)[Math.floor(q*v.length)].toFixed(2);
   return {players:seen.size,weapons:gear.size,structures:Structs.map.size,frames,
     fps:+(1000*frames/gaps.reduce((a,b)=>a+b)).toFixed(1),medianMs:quant(gaps,.5),p95Ms:quant(gaps,.95),
-    cpuMs:quant(cpu,.5),remoteFits:+(posed/frames).toFixed(2),fighterDraws:main/2,shadowDrawsInTwoFrames:shadow}
+    cpuMs:quant(cpu,.5),remoteFits:+(posed/frames).toFixed(2),fighterDraws:main/2,handDraws:handDraws/2,handTriangles:handTriangles/2,shadowDrawsInTwoFrames:shadow}
 }
 
 (async()=>{
@@ -125,22 +133,32 @@ async function measure({n,base,mix,frames}){
       assert.ok(result.fighterDraws>=n&&result.p95Ms>0&&Number.isFinite(result.fps));
       if(n>1)assert.ok(result.remoteFits>0)
     }
-    // The local character is human in both fixtures. Only the nail
-    // decorations should disappear at distance, never the fingers.
+    // Zoom all the way in and out, then return to the normal grip.
+    // Both representations must never appear in the same draw.
     const details=await page.evaluate(()=>{
       const render=renderer.render,counts=[];
       renderer.render=function(s,cam){
         if(s===scene&&cam===camera){
-          const hero=s.getObjectByName('Studio human-hd');
-          const hand=hero?.getObjectByName('Right hand');
-          if(hand)counts.push([hand.getObjectByName('Index tip')?.visible,hand.getObjectByName('Flexor surfaces')?.visible])
+          const hand=s.getObjectByName('Studio human-hd')?.getObjectByName('Right hand');
+          const row={full:0,small:0,triangles:0};
+          hand?.traverseVisible(o=>{
+            if(o.name==='Flexor surfaces')row.full++;
+            if(o.name==='Hand silhouette')row.small++;
+            if(o.isMesh)row.triangles+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3;
+          });
+          counts.push(row)
         }
         return render.apply(this,arguments)
       };
-      try{for(const zoom of [1.7,.5,1.7]){G.zoom=zoom;tick(201)}}finally{renderer.render=render}
+      try{for(const zoom of [1,.5,1.9,1,.5]){G.zoom=zoom;tick(201)}}finally{renderer.render=render}
       return counts
     });
-    assert.deepEqual(details,[[false,true],[true,true],[false,true]]);
+    console.log('Right hand through zoom',details);
+    assert.deepEqual(details.map(r=>[r.full,r.small]),[[0,1],[1,0],[0,1],[0,1],[1,0]]);
+    const [normal,full,far,back,close]=details.map(r=>r.triangles);
+    assert.ok(far>0&&far<400&&far<normal&&normal<1500&&full>10000);
+    assert.equal(back,normal);
+    assert.equal(close,full);
     assert.deepEqual(errors,[]);
   }finally{await browser.close()}
 })().catch(e=>{console.error(e.stack);process.exitCode=1});

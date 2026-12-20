@@ -319,21 +319,19 @@ const playHD=(()=>{
    roots.push(m);target.add(m.root);
    if(custom&&source.carry&&m.c.weaponObj)m.c.weaponObj.visible=false
  }
- // Fingernail decorations are separate from the flexing fingers. At world
- // scale each one is about a pixel, yet costs three draws in each pass.
- // Claws, frog pads and all finger surfaces stay in the silhouette.
- function worldDetail(e,c){
-   const m=e.model;
-   if(!e.details){
-     e.details=[];
-     for(const hand of Object.values(m.hands||{}))for(const digit of hand.fingers||[]){
-       if(digit.nailDetail)e.details.push(digit.nailDetail)
-     }
-   }
+ // Use apparent size at a reference viewport height so resolution changes
+ // don't change the grip. Separate enter/leave thresholds avoid flicker
+ // during camera shake or when two players circle one another.
+ function handDetail(e,c){
+   const hands=e.model.hands;
+   if(!hands||c.preview||c.scene!==scene)return;
    const a=camera.matrixWorldInverse.elements;
    const depth=-(a[2]*origin.x+a[6]*(origin.y+1)+a[10]*origin.z+a[14]);
-   const px=camera.projectionMatrix.elements[5]*renderer.domElement.height*.5;
-   if(depth>0&&px*(c.sc||1)<100*depth)for(const o of e.details)hide(o)
+   const size=camera.projectionMatrix.elements[5]*540*(c.sc||1)/Math.max(.01,depth);
+   const level=size>(e.detail===0?120:136)?0:size<(e.detail===2?65:58)?2:1;
+   if(level===e.detail)return;
+   e.detail=level;
+   for(const hand of Object.values(hands))PlayHandDetail.set(hand,level)
  }
  // Give the short striking arc first use of spare animation time.
  function cadence(e,c){
@@ -360,6 +358,7 @@ const playHD=(()=>{
      if(self||!e.fitted||c.preview||c.scene!==scene||(age>=every&&spare!==false)||age>=every*5){
        const t0=performance.now();
        m.root.position.setScalar(0);m.root.quaternion.identity();m.root.scale.setScalar(1);m.root.updateMatrixWorld(true);
+       handDetail(e,c);
        clock(e,c,e.wait);
        if(e.custom){
          PlayRaceMotion.pose(m,c,e.clip,e.phase,Math.min(.1,e.wait));
@@ -373,7 +372,6 @@ const playHD=(()=>{
        origin.y+=c.airY||0;
        if(c.mountC)origin.y=c.drawJ.pelvis.y-.86
      }else if(c.missing.size)for(const side of ['L','R'])if(c.missing.has('arm'+side)||c.missing.has('fore'+side)){hide(m.hands?.[side]?.root);hide(m.c['palm'+side])}
-     if(c.scene===scene&&!c.preview)worldDetail(e,c);
      m.root.position.applyQuaternion(rotation).add(origin);m.root.quaternion.premultiply(rotation);
      globalThis.PlayEnvironment?.crew?.fit(m.root,c,e.custom);
      // Spray comes from the rendered can, including non-humanoid rigs.

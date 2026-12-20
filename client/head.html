@@ -80,7 +80,7 @@ body.building #prompt{bottom:178px}body.building #hotbar,body.building #abilbar,
 #helpPanel .help{margin:0;font-size:12px}
 #death h1{color:#e05a4a}
 /* Inventory */
-#inv{position:fixed;inset:0;background:rgba(6,5,4,.62);display:flex;align-items:center;justify-content:center}
+#inv{position:fixed;inset:0;z-index:6;background:rgba(6,5,4,.62);display:flex;align-items:center;justify-content:center}
 #invPanel{background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 30px 80px rgba(0,0,0,.7);width:min(1370px,98vw)}
 #invHead{display:flex;align-items:baseline;gap:14px;padding:12px 16px;border-bottom:1px solid var(--line)}
 #invHead .t{font-family:Georgia,serif;font-size:18px;letter-spacing:.12em;color:var(--gold2)}
@@ -214,10 +214,11 @@ html.joining #joinStatus{display:flex;flex-direction:column;align-items:center;c
 .pgrid{display:grid;grid-template-columns:repeat(6,46px);gap:4px;padding:4px 12px 8px}.pgrid .pc{position:relative;width:46px;height:46px;border:1px solid var(--line);background:rgba(0,0,0,.45);border-radius:3px;display:flex;align-items:center;justify-content:center}.pgrid .pc img{width:38px;height:38px;pointer-events:none}.pgrid .pc i{position:absolute;right:2px;bottom:0;font:600 10px system-ui;font-style:normal;color:#e8e0cc;text-shadow:0 1px 2px #000;pointer-events:none}.pgrid .pc.put{cursor:pointer}.pgrid .pc.put:hover{border-color:var(--gold);background:rgba(217,178,95,.2)}.pgrid .pc.no{opacity:.35}.phead{padding:6px 12px 3px;font:600 11px system-ui;letter-spacing:.08em;color:var(--gold2);text-transform:uppercase;display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line)}.phead .fr{color:var(--dim);font-weight:400;letter-spacing:0;text-transform:none}
 #lootPanel .lhint{padding:6px 12px;font:11px system-ui;color:var(--dim);border-top:1px solid rgba(255,255,255,.06)}
 #invBody #craft{position:static;width:350px;max-height:none;height:430px;box-shadow:none;flex:none}#invBody #craft h3 #craftClose{display:none}
-#firePanel{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);width:360px;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.6);pointer-events:auto}
+#firePanel{--fire-bottom:var(--spellbar-clearance,122px);position:fixed;left:50%;bottom:var(--fire-bottom);transform:translateX(-50%);z-index:6;width:min(360px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.6);pointer-events:auto}
 #firePanel h3{margin:0;padding:10px 14px;font:normal 15px Georgia,serif;letter-spacing:.12em;color:var(--gold2);border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
 #firePanel .sec{padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.05)}
-#firePanel{display:flex;flex-direction:column;max-height:calc(100vh - 150px)}#firePanel #cookList{overflow-y:auto;min-height:0;flex:1 1 auto;padding-top:6px}#firePanel .cookrow small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:220px;line-height:1.25}
+#firePanel{display:flex;flex-direction:column;max-height:calc(100vh - var(--fire-bottom) - 16px)}#firePanel #cookList{overflow-y:auto;min-height:0;flex:1 1 auto;padding-top:6px}#firePanel .cookrow small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:220px;line-height:1.25}
+@media(max-height:560px){#firePanel{display:block;overflow-y:auto}#firePanel h3{position:sticky;top:0;z-index:1;background:var(--panel)}#firePanel #cookList{overflow:visible}#firePanel .ftabs{position:static}}
 .ftabs{display:flex;gap:4px;margin:0 0 6px;position:sticky;top:-6px;background:var(--panel);padding:2px 0 4px;z-index:1}.ftabs span{flex:1;text-align:center;font:600 11px system-ui;padding:4px 0;border:1px solid var(--line);border-radius:3px;color:var(--dim);cursor:pointer}.ftabs span.on{color:var(--gold2);border-color:var(--gold);background:rgba(217,178,95,.12)}
 #fuelbar{height:8px;background:rgba(0,0,0,.5);border:1px solid var(--line);border-radius:2px;overflow:hidden;margin:6px 0}
 #fuelfill{height:100%;background:linear-gradient(90deg,#a03a10,#ffb040)}
@@ -260,7 +261,7 @@ html.joining #joinStatus{display:flex;flex-direction:column;align-items:center;c
 #hotbar .hb.flash{animation:hbf .25s}@keyframes hbf{from{background:rgba(243,217,152,.5)}to{background:rgba(0,0,0,.5)}}
 #actbar{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);width:220px;text-align:center;font:600 12px system-ui;color:var(--gold2);text-shadow:0 1px 2px #000;pointer-events:none}
 #actbar .b{height:6px;margin-top:4px;background:rgba(0,0,0,.6);border:1px solid var(--line);border-radius:2px;overflow:hidden}#actbar .b i{display:block;height:100%;width:0;background:linear-gradient(90deg,#a08040,#f3d998)}
-#prompt{bottom:108px}
+#prompt{bottom:var(--spellbar-clearance,108px)}
 #menu{z-index:30}#menu .card{width:min(460px,94vw);max-height:90vh;overflow:auto}
 #menu h2{margin:0 0 6px;font:normal 26px Georgia,serif;letter-spacing:.2em;color:var(--gold2);text-align:center}
 #mKeys .kgrp{margin:10px 0 3px;font:600 10px system-ui;letter-spacing:.12em;color:var(--gold2);text-transform:uppercase}#mKeys .krow{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:3px 0;font-size:12.5px;color:var(--ink)}#mKeys .kb{min-width:64px;background:#1a1610;color:var(--gold2);border:1px solid var(--line);border-radius:3px;padding:3px 8px;font:600 12px system-ui;cursor:pointer}#mKeys .kb:hover{border-color:var(--gold)}#mKeys .kb.changed{border-color:var(--gold)}#mKeys .kb.wait{color:#9fd0ff;border-color:#9fd0ff}#mKeys .kfix{color:var(--dim);font:600 12px system-ui;padding:3px 8px}
@@ -395,7 +396,7 @@ html.joining #joinStatus{display:flex;flex-direction:column;align-items:center;c
 <div id="capBar" class="hidden"><div class="ct"></div><div class="cb"><div class="cf"></div></div></div>
 <div id="storePanel" class="hidden"><h3><span id="storeTitle">STORAGE</span><span><select id="storePerm" class="hidden"><option value="me">Only me</option><option value="party">My party</option><option value="guild">My guild</option><option value="all">Anyone</option></select> <span style="cursor:pointer" id="storeClose">✕</span></span></h3><div id="storeInfo" class="hidden"></div>
 <div id="storePool" class="hidden">
-  <label title="Allow workstations on this tile to use these materials. Uncheck to exclude this container from crafting and sorting."><input id="poolEnabled" type="checkbox">Include in tile materials pool</label>
+  <label title="Allow hand crafting and workstations on this tile to use these materials. Uncheck to exclude this container from crafting and sorting."><input id="poolEnabled" type="checkbox">Include in tile materials pool</label>
   <span id="poolTile"></span>
   <button class="mini" data-sort-pool="chests" title="Consolidate your pooled chests on this tile. Chests with different access settings stay separate.">Sort all chests <span></span></button>
   <button class="mini" data-sort-pool="stockpiles" title="Sort your pooled stockpiles on this tile. Fill log pallets, stick barrels and rock boxes first. Storage with different access settings stays separate.">Sort all stockpiles <span></span></button>

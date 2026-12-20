@@ -80,7 +80,7 @@ body.building #prompt{bottom:178px}body.building #hotbar,body.building #abilbar,
 #helpPanel .help{margin:0;font-size:12px}
 #death h1{color:#e05a4a}
 /* Inventory */
-#inv{position:fixed;inset:0;background:rgba(6,5,4,.62);display:flex;align-items:center;justify-content:center}
+#inv{position:fixed;inset:0;z-index:6;background:rgba(6,5,4,.62);display:flex;align-items:center;justify-content:center}
 #invPanel{background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 30px 80px rgba(0,0,0,.7);width:min(1370px,98vw)}
 #invHead{display:flex;align-items:baseline;gap:14px;padding:12px 16px;border-bottom:1px solid var(--line)}
 #invHead .t{font-family:Georgia,serif;font-size:18px;letter-spacing:.12em;color:var(--gold2)}
@@ -214,10 +214,11 @@ html.joining #joinStatus{display:flex;flex-direction:column;align-items:center;c
 .pgrid{display:grid;grid-template-columns:repeat(6,46px);gap:4px;padding:4px 12px 8px}.pgrid .pc{position:relative;width:46px;height:46px;border:1px solid var(--line);background:rgba(0,0,0,.45);border-radius:3px;display:flex;align-items:center;justify-content:center}.pgrid .pc img{width:38px;height:38px;pointer-events:none}.pgrid .pc i{position:absolute;right:2px;bottom:0;font:600 10px system-ui;font-style:normal;color:#e8e0cc;text-shadow:0 1px 2px #000;pointer-events:none}.pgrid .pc.put{cursor:pointer}.pgrid .pc.put:hover{border-color:var(--gold);background:rgba(217,178,95,.2)}.pgrid .pc.no{opacity:.35}.phead{padding:6px 12px 3px;font:600 11px system-ui;letter-spacing:.08em;color:var(--gold2);text-transform:uppercase;display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line)}.phead .fr{color:var(--dim);font-weight:400;letter-spacing:0;text-transform:none}
 #lootPanel .lhint{padding:6px 12px;font:11px system-ui;color:var(--dim);border-top:1px solid rgba(255,255,255,.06)}
 #invBody #craft{position:static;width:350px;max-height:none;height:430px;box-shadow:none;flex:none}#invBody #craft h3 #craftClose{display:none}
-#firePanel{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);width:360px;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.6);pointer-events:auto}
+#firePanel{--fire-bottom:var(--spellbar-clearance,122px);position:fixed;left:50%;bottom:var(--fire-bottom);transform:translateX(-50%);z-index:6;width:min(360px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.6);pointer-events:auto}
 #firePanel h3{margin:0;padding:10px 14px;font:normal 15px Georgia,serif;letter-spacing:.12em;color:var(--gold2);border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
 #firePanel .sec{padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.05)}
-#firePanel{display:flex;flex-direction:column;max-height:calc(100vh - 150px)}#firePanel #cookList{overflow-y:auto;min-height:0;flex:1 1 auto;padding-top:6px}#firePanel .cookrow small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:220px;line-height:1.25}
+#firePanel{display:flex;flex-direction:column;max-height:calc(100vh - var(--fire-bottom) - 16px)}#firePanel #cookList{overflow-y:auto;min-height:0;flex:1 1 auto;padding-top:6px}#firePanel .cookrow small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:220px;line-height:1.25}
+@media(max-height:560px){#firePanel{display:block;overflow-y:auto}#firePanel h3{position:sticky;top:0;z-index:1;background:var(--panel)}#firePanel #cookList{overflow:visible}#firePanel .ftabs{position:static}}
 .ftabs{display:flex;gap:4px;margin:0 0 6px;position:sticky;top:-6px;background:var(--panel);padding:2px 0 4px;z-index:1}.ftabs span{flex:1;text-align:center;font:600 11px system-ui;padding:4px 0;border:1px solid var(--line);border-radius:3px;color:var(--dim);cursor:pointer}.ftabs span.on{color:var(--gold2);border-color:var(--gold);background:rgba(217,178,95,.12)}
 #fuelbar{height:8px;background:rgba(0,0,0,.5);border:1px solid var(--line);border-radius:2px;overflow:hidden;margin:6px 0}
 #fuelfill{height:100%;background:linear-gradient(90deg,#a03a10,#ffb040)}
@@ -260,7 +261,7 @@ html.joining #joinStatus{display:flex;flex-direction:column;align-items:center;c
 #hotbar .hb.flash{animation:hbf .25s}@keyframes hbf{from{background:rgba(243,217,152,.5)}to{background:rgba(0,0,0,.5)}}
 #actbar{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);width:220px;text-align:center;font:600 12px system-ui;color:var(--gold2);text-shadow:0 1px 2px #000;pointer-events:none}
 #actbar .b{height:6px;margin-top:4px;background:rgba(0,0,0,.6);border:1px solid var(--line);border-radius:2px;overflow:hidden}#actbar .b i{display:block;height:100%;width:0;background:linear-gradient(90deg,#a08040,#f3d998)}
-#prompt{bottom:108px}
+#prompt{bottom:var(--spellbar-clearance,108px)}
 #menu{z-index:30}#menu .card{width:min(460px,94vw);max-height:90vh;overflow:auto}
 #menu h2{margin:0 0 6px;font:normal 26px Georgia,serif;letter-spacing:.2em;color:var(--gold2);text-align:center}
 #mKeys .kgrp{margin:10px 0 3px;font:600 10px system-ui;letter-spacing:.12em;color:var(--gold2);text-transform:uppercase}#mKeys .krow{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:3px 0;font-size:12.5px;color:var(--ink)}#mKeys .kb{min-width:64px;background:#1a1610;color:var(--gold2);border:1px solid var(--line);border-radius:3px;padding:3px 8px;font:600 12px system-ui;cursor:pointer}#mKeys .kb:hover{border-color:var(--gold)}#mKeys .kb.changed{border-color:var(--gold)}#mKeys .kb.wait{color:#9fd0ff;border-color:#9fd0ff}#mKeys .kfix{color:var(--dim);font:600 12px system-ui;padding:3px 8px}
@@ -1035,7 +1036,7 @@ html.joining #joinStatus{display:flex;flex-direction:column;align-items:center;c
 <div id="capBar" class="hidden"><div class="ct"></div><div class="cb"><div class="cf"></div></div></div>
 <div id="storePanel" class="hidden"><h3><span id="storeTitle">STORAGE</span><span><select id="storePerm" class="hidden"><option value="me">Only me</option><option value="party">My party</option><option value="guild">My guild</option><option value="all">Anyone</option></select> <span style="cursor:pointer" id="storeClose">✕</span></span></h3><div id="storeInfo" class="hidden"></div>
 <div id="storePool" class="hidden">
-  <label title="Allow workstations on this tile to use these materials. Uncheck to exclude this container from crafting and sorting."><input id="poolEnabled" type="checkbox">Include in tile materials pool</label>
+  <label title="Allow hand crafting and workstations on this tile to use these materials. Uncheck to exclude this container from crafting and sorting."><input id="poolEnabled" type="checkbox">Include in tile materials pool</label>
   <span id="poolTile"></span>
   <button class="mini" data-sort-pool="chests" title="Consolidate your pooled chests on this tile. Chests with different access settings stay separate.">Sort all chests <span></span></button>
   <button class="mini" data-sort-pool="stockpiles" title="Sort your pooled stockpiles on this tile. Fill log pallets, stick barrels and rock boxes first. Storage with different access settings stays separate.">Sort all stockpiles <span></span></button>
@@ -8471,19 +8472,20 @@ const UI = {
   toggleConsole(on) { this.conOpen = on === undefined ? !this.conOpen : on; $('console').classList.toggle('hidden', !this.conOpen); if (this.conOpen) { if (!$('conLog').children.length) this.conLines(['Sunder debug console. Enter the access code to unlock commands.']); setTimeout(() => $('conInput').focus(), 0); } else $('conInput').blur(); this.focus(); },
   toggleChat(on) { this.chatOpen = on === undefined ? !this.chatOpen : on; $('chatInput').classList.toggle('hidden', !this.chatOpen); if (this.chatOpen) setTimeout(() => $('chatInput').focus(), 0); else { $('chatInput').value = ''; $('chatInput').blur(); } this.focus(); },
   toggleCraft(on) { this.toggleInv(on === undefined ? !G.invOpen : on); },
-  /* F: open a fire, a loot list, or do the nearest thing */
+  /* F uses the same target as the prompt. Loot stays on E. */
   interactKey() {
-    if (bushUseHint(me(), Net.you)) return queueAction('use', 1);
-    { const c = me(), F = c && Forts.standardNear(c.pos.x, c.pos.z, 2.4); if (F) return Forts.panel(F.id); }
     if (this.storeId) return this.closeStore();
-    if (Lane.side) { if (Lane.portAt(me())) { send({ t: 'lane', op: 'recall', via: 1 }); return; } }
-    else { const c = me(), t = c && Structs.nearest(c.pos.x, c.pos.z, 2.2, s => s.built && s.type === 'claim_tower' && (Net.localY || 0) < (s.y || 0) + 2); if (t) return this.openStore(t.id); }
-    { const c = me(), p = c && (Net.localY || 0) < GH(c.pos.x, c.pos.z) + 1.5 && Pens.at(c.pos.x, c.pos.z, 1.4); if (p) return this.openStore(p.id); }
-    if (this.promptFire) return this.openFire(this.promptFire);
-    if (this.promptStore) return this.openStore(this.promptStore);
-    { const c = me(); if (c && Portals.nearest(c.pos.x, c.pos.z, 1.8)) return queueAction('use', 1); }
-    // bags are looted with E only, so F still works doors, gates and fires with bags lying around
-    queueAction('use', 1);
+    const c = me(); if (!c) return;
+    const target = useTarget(c, Net.you);
+    switch (target?.kind) {
+      case 'locked': return;
+      case 'store': return this.openStore(target.id);
+      case 'fire': return this.openFire(target.id);
+      case 'fort': return Forts.panel(target.id);
+      case 'lane': return send({ t: 'lane', op: 'recall', via: 1 });
+      case 'salvage': return Salvage.use();
+      default: queueAction('use', 1);
+    }
   },
   lastE: 0,
   gatherKey() {
@@ -8611,7 +8613,7 @@ const UI = {
     const cr = $('craft'); if (cr.parentElement !== $('invBody')) $('invBody').appendChild(cr); this.craftOpen = on; cr.classList.toggle('hidden', !on);
     if (on) { Input.lDown = Input.rDown = false; this.refresh(); this.closeLoot(); } else this.tip(null);
   },
-  fireId: null, fireT: 0, promptFire: null,
+  fireId: null, fireT: 0,
   openFire(id) { this.fireId = id; $('firePanel').classList.remove('hidden'); this.renderFire(); },
   closeFire() { this.fireId = null; $('firePanel').classList.add('hidden'); },
   tickFire(dt) { if (!this.fireId) return; const s = Structs.map.get(this.fireId), c = me(); if (!s || !c || Math.hypot(s.x - c.pos.x, s.z - c.pos.z) > 3.6) return this.closeFire(); this.fireT -= dt; if (this.fireT <= 0) { this.fireT = 0.25; this.renderFire(); } },
@@ -8668,8 +8670,8 @@ const UI = {
   },
   craftCat(r) { return this.craftPlace(r)[0]; },
   CRAFT_GROUPS: { tools: ['Tools', 'Weapons'], ammo: ['Arrows', 'Bolts', 'Shot and powder'], clothing: ['Packs', 'Clothes and armour', 'Capes and cloaks'], supplies: ['Materials', 'Food', 'Medicine'], smithing: ['Bars, parts and pots', 'Tools', 'Weapons', 'Shields', 'Armour'], keys: ['Portal keys'] },
-  // Read the tile under the bench. Two nearby benches may be on opposite
-  // sides of a border. Hand crafting has no station and uses only the bag.
+  // Hand recipes draw from the player's tile. A bench across a border
+  // keeps drawing from its own tile even when both are in reach.
   stationSupply(s, tiles) {
     const tile = s && !s.ship ? SH.poolTile(s) : null;
     if (tile && tiles?.has(tile)) return tiles.get(tile);
@@ -8690,9 +8692,12 @@ const UI = {
   },
   // A station can still do instant recipes when its work queue is full.
   // Match the server's closest station, including its interaction radius.
-  craftStations() {
+  craftSupplies() {
     const c = me(), stations = {}, tiles = new Map();
-    if (!c || !c.alive) return stations;
+    // Positions in snapshots are rounded and the local player is predicted.
+    const anchor = Net.you?.poolHex ? Net.you : c?.pos;
+    const hand = this.stationSupply(c?.alive && !Level.p?.moba ? anchor : null, tiles);
+    if (!c?.alive) return { hand, stations };
     const guild = Net.chars.get(Net.myId)?.look?.guild;
     for (const [key, def] of Object.entries(SH.STATIONS)) {
       const s = Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && (key === 'fire' ? SH.isCookingFire(s.type) && Structs.lit(s) : s.type === def.build));
@@ -8700,20 +8705,20 @@ const UI = {
       const allowed = !s.perm || s.perm === 'all' || !s.owner || s.owner === 'Town' || s.owner === Net.name || Social.inParty(s.owner) || (guild && s.og === guild);
       if (allowed) stations[key] = { slots: Math.max(0, 6 - (s.orders?.length || 0)), ...this.stationSupply(s, tiles) };
     }
-    return stations;
+    return { hand, stations };
   },
   tickCraft(dt) {
     // Other players can also use the storage or fill the work queue.
     if (!this.craftOpen || (this._craftT -= dt) > 0) return;
     this._craftT = .2;
-    const stations = this.craftStations();
-    if (this._craftAt !== JSON.stringify(stations)) this.renderCraft(stations);
+    const supplies = this.craftSupplies();
+    if (this._craftAt !== JSON.stringify(supplies)) this.renderCraft(supplies);
   },
-  renderCraft(stations = this.craftStations()) {
-    this._craftAt = JSON.stringify(stations);
+  renderCraft(supplies = this.craftSupplies()) {
+    this._craftAt = JSON.stringify(supplies);
     const y = Net.you;
     if (!y) return;
-    const hand = this.stationSupply(), spare = Object.create(null);
+    const { hand, stations } = supplies, spare = Object.create(null);
     const quiverAt = y.equip.quiver ? y.inv.length - SH.QUIVER_SLOTS : Infinity;
     let free = 0, quiver = 0;
     for (const [i, item] of y.inv.entries()) {
@@ -8744,7 +8749,7 @@ const UI = {
     const row = (r, needs, build) => {
       const supply = build || !r.station ? hand : stations[r.station];
       let need = Object.entries(needs).map(([k, n]) => {
-        const h = build ? this.have(k) : supply.have(k), stored = SH.materialCount(supply.stock, k);
+        const h = build ? this.have(k) : supply.have(k), stored = build ? 0 : SH.materialCount(supply.stock, k);
         const detail = stored ? ` title="${h - stored} carried + ${stored} stored on this tile. Carried materials are used first."` : '';
         return `<span class="${h >= n ? 'ok' : 'no'}"${detail}>${n} ${nm(k, n)}${build ? '' : ` (${h})`}</span>`;
       }).join(' · ');
@@ -8771,7 +8776,9 @@ const UI = {
     const label = { tools: 'Tools', ammo: 'Ammo', clothing: 'Clothing', supplies: 'Supplies', smithing: 'Smithing', build: 'Build', keys: 'Keys' };   // portal keys last, on a tab of their own
     $('craftTabs').innerHTML = Object.keys(label).map(k => `<span data-ct="${k}" class="${k === this.craftTab ? 'on' : ''}">${label[k]}${tabs[k].length ? `<b>${tabs[k].length}</b>` : ''}</span>`).join('');
     const where = Object.entries(stations).map(([key, { count }]) => SH.STATIONS[key].name.toLowerCase() + (count ? ` (${count} linked)` : ''));
-    $('craftWhere').textContent = this.craftTab === 'build' ? 'Place a site, bring materials, press F' : where.length ? 'Nearby · ' + where.join(', ') : 'Crafting by hand';
+    const nearby = where.length ? 'Nearby · ' + where.join(', ') : '';
+    const byHand = hand.count ? 'By hand (' + hand.count + ' linked)' : '';
+    $('craftWhere').textContent = this.craftTab === 'build' ? 'Place a site, bring materials, press F' : [byHand, nearby].filter(Boolean).join(' · ') || 'Crafting by hand';
     const keepScroll = this._lastTab === this.craftTab ? $('recipes').scrollTop : 0; this._lastTab = this.craftTab;
     let html;
     if (this.craftTab === 'build') html = `<div class="rec"><div class="info"><div class="nm">Remove tool</div><div class="need">Take down your own pieces: half the materials back, everything from unfinished sites</div></div><button data-rm="1">Remove</button></div>` + [['camp', 'Camp'], ['craft', 'Kilns, furnace, anvil and sawmill'], ['house', 'Ready-made houses (one site, the whole house)'], ['log', 'Log building (snaps to a grid)'], ['brick', 'Brick building (snaps to a grid)'], ['furn', 'Furniture (a bedroom needs one per bed)'], ['settle', 'Settlement (bedrooms attract settlers)'], ['light', 'Torches, braziers and lamps'], ['farm', 'Farming (needs a hoe)'], ['pens', 'Animal pens'], ['boats', 'Boats and docks']].map(([k, t]) => `<div class="rgroup">${t}</div>` + groups[k].map(r => row(r, r.needs, true)).join('')).join('');
@@ -8921,7 +8928,56 @@ const Compass = { el: null, marks: [] };
 addEventListener('DOMContentLoaded', () => { const el = document.getElementById('compass'); if (!el) return; [['N', 0, 1], ['NE', Math.PI / 4, 0], ['E', Math.PI / 2, 1], ['SE', Math.PI * 0.75, 0], ['S', Math.PI, 1], ['SW', -Math.PI * 0.75, 0], ['W', -Math.PI / 2, 1], ['NW', -Math.PI / 4, 0]].forEach(([t, a, big]) => { const d = document.createElement('span'); d.textContent = big ? t : '·'; d.className = big ? 'c' : 'm'; if (t === 'N') d.classList.add('n'); el.appendChild(d); Compass.marks.push({ a, el: d }); }); });
 let hudT = 0;
 function fmtTime(h) { const hh = Math.floor(h), mm = Math.floor((h - hh) * 60); const part = h < 5 ? 'Night' : h < 7 ? 'Dawn' : h < 12 ? 'Morning' : h < 17 ? 'Afternoon' : h < 19.5 ? 'Dusk' : 'Night'; return `${part} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`; }
-/* prompts for doors, beds, animals and riding (null = fall through to the usual item/plant/site prompts) */
+// The HUD and F both resolve from the current cursor, even between HUD ticks.
+// Limit checks to nearby structures on the current deck. A tower's reach isn't its pick radius.
+function nearbyPanel(c) {
+  let pick = null, count = 0;
+  ndc.set(Input.mx / innerWidth * 2 - 1, 1 - Input.my / innerHeight * 2);
+  raycaster.setFromCamera(ndc, camera);
+  for (const s of Structs.map.values()) {
+    if (!s.built || !Structs.sees(s)) continue;
+    const B = SH.BUILDS[s.type], tower = s.type === 'claim_tower', fire = SH.FIRES[s.type];
+    if (tower ? Lane.side || (Net.localY || 0) >= (s.y || 0) + 2 : !fire && !B?.store) continue;
+    const edge = Math.max(0, Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - s.r);
+    if (edge >= (tower || fire ? 2.2 : 1.6)) continue;
+    count++;
+    const y = s.y || 0, height = Math.min(B.h || 1, 1.6);
+    const bottom = _ac.set(s.x, y, s.z), top = _aq.set(s.x, y + height, s.z);
+    const [miss] = rayToSeg(raycaster.ray.origin, raycaster.ray.direction, bottom, top, Aim.tmp);
+    const aimed = miss <= Math.min(.95, s.r);
+    // Prefer the closest center under the pointer. Away from a target, keep
+    // walk-up use and break close ties in favor of the smaller container.
+    const d = edge + (tower ? .25 : 0);
+    const score = aimed ? miss - 1 : d;
+    if (!pick || score < pick.score) pick = { s, d, aimed, score };
+  }
+  if (!pick) return null;
+  const { s, d, aimed } = pick, B = SH.BUILDS[s.type];
+  let kind = 'store', text;
+  if (s.type === 'claim_tower') {
+    text = `<kbd>F</kbd> ${s.owner === Net.name ? 'Your watchtower' : escH(s.owner) + "'s watchtower"} &middot; upkeep and stash`;
+  } else if (SH.FIRES[s.type]) {
+    kind = 'fire';
+    text = `<kbd>F</kbd> Open ${SH.FIRES[s.type].name.toLowerCase()}${Structs.lit(s) ? '' : ' (not lit - add fuel)'}`;
+  } else {
+    const guild = Net.chars.get(Net.myId)?.look?.guild, party = Social.inParty(s.owner);
+    const mate = !!guild && s.og === guild;
+    if (!SH.storeAllowed(s, Net.name, party, mate)) {
+      kind = 'locked';
+      text = `${escH(s.owner)}'s ${B.name.toLowerCase()} (locked)`;
+    } else {
+      const theft = !SH.storeAllowed(s, Net.name, party, mate, true);
+      text = `<kbd>F</kbd> Open ${B.name.toLowerCase()} (${SH.storeUsed(B, s.inv || {})}/${SH.storeCap(B)}${B.store.stacks ? ' stacks' : ''})${theft ? ' <span style="color:#ff8a70">(taking is theft)</span>' : ''}`;
+    }
+  }
+  if (count > 1) text += ' &middot; Point to choose';
+  return { kind, id: s.id, text, d, aimed };
+}
+function useTarget(c, y) {
+  const target = bushUseHint(c, y) || interactPrompt(c, y);
+  return typeof target === 'string' ? { text: target } : target;
+}
+// Plain hints use the normal server action. Local panels also carry their action and id.
 function interactPrompt(c, y) {
   UI.bedNear = null;
   { const p = Portals.nearest(c.pos.x, c.pos.z, 1.8); if (p && !Net.mountId && c.state === 'active') return p.kind === 'down' ? `<kbd>F</kbd> Go down to level ${(p.mine || 1) + 1}: ${SH.MINE.names[(p.mine || 1) + 1]}` : p.kind === 'exit' ? (p.mine ? '<kbd>F</kbd> Climb back up to the surface' : '<kbd>F</kbd> Step through the portal back to the world') : `<kbd>F</kbd> Enter the portal (tier ${p.tier} arena)`; }
@@ -8940,7 +8996,8 @@ function interactPrompt(c, y) {
   for (const s of Structs.map.values()) { if (!s.built || !SH.TOWERS[s.type] || Math.abs(s.x - c.pos.x) > 3 || Math.abs(s.z - c.pos.z) > 3) continue; const L = SH.towerLadder(s.type, s.x, s.z, s.rot), top = (s.y || 0) + L.deck;
     if (Math.abs((Net.localY || 0) - top) < 0.4 && Math.hypot(c.pos.x - (L.ex - L.nx * 0.45), c.pos.z - (L.ez - L.nz * 0.45)) < 1.1) return '<kbd>F</kbd> Climb down the ladder';
     if ((Net.localY || 0) < top - 1 && Math.hypot(c.pos.x - (L.ex + L.nx * 0.4), c.pos.z - (L.ez + L.nz * 0.4)) < 0.9) return '<kbd>Space</kbd> facing the ladder: climb up'; }
-  let best = null, bd = 1e9; const put = (d, t) => { if (d < bd) { bd = d; best = t; } };
+  let best = null, bd = Infinity;
+  const put = (d, text, kind, id) => { if (d < bd) { bd = d; best = { text, kind, id }; } };
   for (const s of Structs.map.values()) { if (!s.built || Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - (s.r || 0.6) > 1.4 || !Structs.sees(s)) continue; const d = Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - (s.r || 0.6); const nm = SH.BUILDS[s.type].name.toLowerCase();
     if (s.type === 'settle_sign' && Math.hypot(s.x - c.pos.x, s.z - c.pos.z) < 1.3) put(Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - 0.1, s.sopen ? `<kbd>F</kbd> Close to settlers · <span style="color:#9fd08a">Open for settlement</span>${s.sw ? ' · ' + escH(s.sw) : ' · a settler is on the way'}` : `<kbd>F</kbd> Open for settlement${s.sw && !/^home of/.test(s.sw) ? ' · <span style="color:#ff8a70">' + escH(s.sw) + '</span>' : s.sw ? ' · ' + escH(s.sw) : ' · ready for a settler'}`);
     if (SH.BUILDS[s.type].shape === 'window' && Math.hypot(s.x - c.pos.x, s.z - c.pos.z) < 1.3) put(Math.hypot(s.x - c.pos.x, s.z - c.pos.z) + 0.1, `<kbd>F</kbd> ${s.shut ? 'Open' : 'Close'} the shutters`);
@@ -8952,13 +9009,13 @@ function interactPrompt(c, y) {
     if (s.type === 'sawhorse' && !(s.orders && s.orders.length) && Net.you && Net.you.carry && Net.you.carry.type === 'log') { put(d - 0.15, `<kbd>F</kbd> Lay the ${(SH.WOODS[Net.you.carry.wood || 'oak'] || {}).name.toLowerCase()} log on the sawhorse and saw it`); continue; }
     if (s.orders && s.orders.length) { const o = s.orders[0], on = o[0] === 'plank' ? `${(SH.WOODS[o[3] || 'oak'] || {}).name} planks` : ((SH.RECIPES.find(r => r.id === o[0]) || {}).name || o[0]); const meWorking = c.working; put(d - 0.1, `${meWorking ? 'Working' : `<kbd>F</kbd> Work the ${nm}`}: ${on} <b>${Math.round(o[1] * 100)}%</b>${o[2] !== Net.name ? ` (for ${o[2]})` : ''}${s.orders.length > 1 ? ` · ${s.orders.length - 1} more waiting` : ''}${meWorking ? ' · move to stop' : ''}`); } }
   for (const s of Structs.map.values()) if (s.burn && Math.hypot(s.x - c.pos.x, s.z - c.pos.z) < 3) { put(0.05, `<kbd>F</kbd> Douse the fire${Net.you && Net.you.inv.some(q => q && q.id === 'bucket_water') ? '' : ' (you need a bucket of water)'}`); break; }
-  if (Lane.side) { const w = Lane.portAt(c); if (w) put(0.1, w === 'keep' ? '<kbd>F</kbd> Teleport to your foremost tower (5 s)' : '<kbd>F</kbd> Teleport back to your castle (5 s)'); }
-  else { const t = Structs.nearest(c.pos.x, c.pos.z, 2.2, s => s.built && s.type === 'claim_tower' && (Net.localY || 0) < (s.y || 0) + 2); if (t) { const d = Math.max(0, Math.hypot(t.x - c.pos.x, t.z - c.pos.z) - t.r); put(d, `<kbd>F</kbd> ${t.owner === Net.name ? 'Your watchtower' : `${t.owner}'s watchtower`} · upkeep and stash`); } }
+  if (Lane.side) { const w = Lane.portAt(c); if (w) put(0.1, w === 'keep' ? '<kbd>F</kbd> Teleport to your foremost tower (5 s)' : '<kbd>F</kbd> Teleport back to your castle (5 s)', 'lane'); }
+
   { const p = (Net.localY || 0) < GH(c.pos.x, c.pos.z) + 1.5 && Pens.at(c.pos.x, c.pos.z, 1.4); if (p) { const P = SH.PENS[p.type], an = (p.pen && p.pen.an) || [], cnt = {}; for (const q of an) { const w = SH.animalTitle(P.sp, q[0], q[1]); cnt[w] = (cnt[w] || 0) + 1; } const food = p.pen ? Object.values(p.pen.food || {}).reduce((a, n) => a + n, 0) : 0;
-    put(0.3, `<kbd>F</kbd> ${SH.BUILDS[p.type].name}${Towers.side(p.owner) ? '' : ` (${escH(p.owner)}'s)`} · ${an.length ? Object.entries(cnt).map(([w, n]) => n + ' ' + w.toLowerCase() + (n > 1 && !/s$/.test(w) ? 's' : '')).join(', ') : 'empty'} · feed ${food}${p.pen && p.pen.eggs ? ' · ' + p.pen.eggs + ' eggs' : ''}${p.pen && p.pen.hungry ? ' · <span style="color:#ff8a70">hungry</span>' : ''}`); } }
-  { const F = Forts.standardNear(c.pos.x, c.pos.z, 2.4); if (F) { const d = Math.hypot(c.pos.x - F.standard.x, c.pos.z - F.standard.z), T = Forts.st[F.id] || {}; put(d - 1, `<kbd>F</kbd> Standard of ${F.name} · ${T.owner ? `held by ${T.owner} (level ${T.level})` : 'held by mercenaries'}`); } }
-  const pl = Plants.nearest(c.pos.x, c.pos.z, 1.6); if (pl) put(Math.hypot(pl.x - c.pos.x, pl.z - c.pos.z), null);
-  const site = Structs.nearest(c.pos.x, c.pos.z, 1.8, s => !s.built); if (site) put(Math.max(0, Math.hypot(site.x - c.pos.x, site.z - c.pos.z) - site.r) + 0.2, null);
+    put(0.3, `<kbd>F</kbd> ${SH.BUILDS[p.type].name}${Towers.side(p.owner) ? '' : ` (${escH(p.owner)}'s)`} · ${an.length ? Object.entries(cnt).map(([w, n]) => n + ' ' + w.toLowerCase() + (n > 1 && !/s$/.test(w) ? 's' : '')).join(', ') : 'empty'} · feed ${food}${p.pen && p.pen.eggs ? ' · ' + p.pen.eggs + ' eggs' : ''}${p.pen && p.pen.hungry ? ' · <span style="color:#ff8a70">hungry</span>' : ''}`, 'store', p.id); } }
+  { const F = Forts.standardNear(c.pos.x, c.pos.z, 2.4); if (F) { const d = Math.hypot(c.pos.x - F.standard.x, c.pos.z - F.standard.z), T = Forts.st[F.id] || {}; put(d - 1, `<kbd>F</kbd> Standard of ${F.name} · ${T.owner ? `held by ${T.owner} (level ${T.level})` : 'held by mercenaries'}`, 'fort', F.id); } }
+
+  const site = Structs.nearest(c.pos.x, c.pos.z, 1.8, s => !s.built); if (site) put(Math.max(0, Math.hypot(site.x - c.pos.x, site.z - c.pos.z) - site.r) + 0.2, site.type === 'claim_tower' ? `<kbd>F</kbd> Rebuild the ruined watchtower to claim this land — needs ${Structs.missing(site).join(', ')}` : `<kbd>F</kbd> Add materials — ${SH.BUILDS[site.type].name} needs ${Structs.missing(site).join(', ')}`);
   for (const s of Structs.map.values()) {
     if (s.built && (s.type === 'waystone' || (s.type === 'guildstone' && s.ship === undefined))) { const dw = Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - s.r; if (dw < 1.5) { const known = Ways.known(s);
         if (s.type === 'waystone') put(dw - 1.2, known ? `<kbd>E</kbd> Travel from ${s.wname}` : `<kbd>E</kbd> Wake ${s.wname}`);
@@ -8968,7 +9025,7 @@ function interactPrompt(c, y) {
     if (s.type === 'town_banner') put(d + 0.1, `<kbd>F</kbd> ${s.owner === Net.name ? 'Your' : s.owner + "'s"} settlement · ${s.pop || 0} settler${s.pop === 1 ? '' : 's'}`);
     else if (0) { const n = s.inv ? Object.values(s.inv).reduce((a, k) => a + k, 0) : 0; put(d + 0.1, n ? `<kbd>F</kbd> Take everything from the stockpile (${n} items)${s.owner && s.owner !== Net.name ? ' <span style="color:#ff8a70">(theft)</span>' : ''}` : 'Stockpile: empty'); }
   }
-  if (typeof Salvage !== 'undefined') { const sv = Salvage.near(c.pos.x, c.pos.z); if (sv) put(sv.d, sv.text); }
+  if (typeof Salvage !== 'undefined') { const sv = Salvage.near(c.pos.x, c.pos.z); if (sv) put(sv.d, sv.text, 'salvage'); }
   for (const e of Net.chars.values()) {
     const a = e.c; if (!a.alive || a.beast || !(e.look.jeweler || e.look.vendor || e.look.comp === Net.name)) continue; const d = Math.hypot(a.pos.x - c.pos.x, a.pos.z - c.pos.z) - 0.3; if (d >= 1.4) continue;
     if (e.look.comp) put(d + 0.2, `<kbd>F</kbd> Tell ${e.look.name} to stay or follow · hold <kbd>F</kbd> to dismiss`);
@@ -9005,7 +9062,8 @@ function interactPrompt(c, y) {
       const edge = SH.boatHalf(sp, D.lz) - (big ? 0.35 : 0.1) - Math.abs(D.lx); if (edge < 0.7) put(edge + (big ? 0.3 : 0.9), big ? (Math.abs(D.lz - G.sideZ) < 1.3 ? '<kbd>F</kbd> Climb down the ladder · <kbd>Space</kbd> jump overboard' : '<kbd>F</kbd> Climb over the side · <kbd>Space</kbd> jump overboard') : '<kbd>F</kbd> Step out · <kbd>Space</kbd> hop out'); }
     }
   for (const s of Structs.map.values()) { if (s.type !== 'dock' || !s.built || (s.lv || 1) >= 3 || !(s.owner === Net.name || Towers.side(s.owner)) || Net.localY < SH.DOCK.top - 0.3) continue; const L0 = SH.DOCK.lens[(s.lv || 1) - 1], ex = s.x + Math.sin(s.rot) * (L0 - SH.DOCK.len / 2 - 0.8), ez = s.z + Math.cos(s.rot) * (L0 - SH.DOCK.len / 2 - 0.8), d = Math.hypot(ex - c.pos.x, ez - c.pos.z); if (d < 1.6) { const need = SH.DOCK.up[s.lv || 1]; put(d + 0.4, `<kbd>F</kbd> ${(s.lv || 1) === 1 ? 'Lengthen the dock' : 'Make it a ship dock'} (${Object.entries(need).map(([k, n]) => n + ' ' + (SH.ITEMS[k] ? SH.ITEMS[k].name.toLowerCase() : k) + 's').join(', ')})`); } }
-  return best;
+  const panel = nearbyPanel(c);
+  return panel && (panel.aimed || panel.d < bd) ? panel : best;
 }
 function bushUseHint(c, y) {
   if (!c || !y || c.state !== 'active' || c.sleeping || G.invOpen || Net.mountId || y.pull) return '';
@@ -9094,25 +9152,15 @@ function updateHUD(dt, h) {
   let pl = 0; for (const e of Net.chars.values()) if (e.look.kind === 'player' && e.c.alive) pl++;
   $('netinfo').textContent = `${Net.serverName} · ${pl} online${Net.admin ? ' · admin' : ''} · ${updateHUD.fps ? updateHUD.fps.v : 0} fps`;
   // context prompt: E gathers and picks things up, F uses things
-  const pr = $('prompt'); let txt = ''; UI.promptFire = null; UI.boatGrab = null; UI.promptLoot = false; UI.promptPile = false; UI.promptStore = null; if (UI.lootOpen && hudLootT++ % 3 === 0) UI.renderLoot();
+  const pr = $('prompt'); let txt = ''; UI.boatGrab = null; UI.promptLoot = false; UI.promptPile = false; if (UI.lootOpen && hudLootT++ % 3 === 0) UI.renderLoot();
   const gT = c.state === 'active' && !G.invOpen && !Net.mountId && !c.sleeping ? gatherPrompt(c, y) : '';
-  const P = interactPrompt(c, y); let uT = P || '';
-  if (!Net.mountId && !c.sleeping && c.state === 'active' && !G.invOpen) {
-    const site = Structs.nearest(c.pos.x, c.pos.z, 1.8, s => !s.built);
-    const fire = Structs.nearest(c.pos.x, c.pos.z, 2.2, s => s.built && !!SH.FIRES[s.type]);
-    const store = Structs.nearest(c.pos.x, c.pos.z, 1.6, s => s.built && !!(SH.BUILDS[s.type] || {}).store);
+  let uT = useTarget(c, y)?.text || '';
+  if (!uT && !Net.mountId && !c.sleeping && c.state === 'active' && !G.invOpen) {
     const anvil = Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === 'anvil'), table = Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === 'crafting_table');
-    const edge = s => Math.max(0, Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - s.r); const cands = [];
-    if (site) cands.push({ k: 'site', d: edge(site) + 0.2 }); if (fire) cands.push({ k: 'fire', d: edge(fire) }); if (store && !(Net.you && Net.you.pull)) cands.push({ k: 'store', d: edge(store) });
-    cands.sort((a, b) => a.d - b.d); const k = cands.length && (!P || cands[0].d < 0.8) ? cands[0].k : null;
-    if (k === 'site') uT = site.type === 'claim_tower' ? `<kbd>F</kbd> Rebuild the ruined watchtower to claim this land — needs ${Structs.missing(site).join(', ')}` : `<kbd>F</kbd> Add materials — ${SH.BUILDS[site.type].name} needs ${Structs.missing(site).join(', ')}`;
-    else if (k === 'fire') { uT = `<kbd>F</kbd> Open ${SH.FIRES[fire.type].name.toLowerCase()}${Structs.lit(fire) ? '' : ' (not lit — add fuel)'}`; UI.promptFire = fire.id; }
-    else if (k === 'store') { const B = SH.BUILDS[store.type], n = store.inv ? Object.values(store.inv).reduce((a, q) => a + q, 0) : 0, pm0 = store.perm || (B.store.perm ? 'me' : 'all'), myG = (Net.chars.get(Net.myId) || { look: {} }).look.guild, locked = store.owner && store.owner !== Net.name && (pm0 === 'me' || (pm0 === 'party' && !Social.inParty(store.owner)) || (pm0 === 'guild' && !(myG && store.og === myG)));
-      uT = locked ? `${store.owner}'s ${B.name.toLowerCase()} (locked)` : `<kbd>F</kbd> Open ${B.name.toLowerCase()} (${SH.storeUsed(B, store.inv || {})}/${SH.storeCap(B)}${B.store.stacks ? ' stacks' : ''})${store.owner && store.owner !== Net.name && !B.store.perm && pm0 === 'all' && !Social.inParty(store.owner) ? ' <span style="color:#ff8a70">(taking is theft)</span>' : ''}`; if (!locked) UI.promptStore = store.id; }
-    else if (!uT && anvil) uT = 'Anvil — smithing recipes unlocked (<kbd>I</kbd>)';
-    else if (!uT && table) uT = 'Crafting table — table recipes unlocked (<kbd>I</kbd>)';
+    if (anvil) uT = 'Anvil — smithing recipes unlocked (<kbd>I</kbd>)';
+    else if (table) uT = 'Crafting table — table recipes unlocked (<kbd>I</kbd>)';
   }
-  txt = [gT, bushUseHint(c, y) || uT].filter(Boolean).join(' &nbsp;&nbsp;·&nbsp;&nbsp; ');
+  txt = [gT, uT].filter(Boolean).join(' &nbsp;&nbsp;·&nbsp;&nbsp; ');
   if (WateringCan.hint) txt = WateringCan.hint + (txt && !WateringCan.charge ? '<br>' + txt : '');
   if (Build.type && Build.hint) txt = Build.hint;
   if (txt) { pr.style.display = 'block'; pr.innerHTML = Keys.relabel(txt); } else pr.style.display = 'none';
@@ -9152,6 +9200,37 @@ function updateDir(dt) {
   f.multiplyScalar(Math.exp(-dt * 10));
   const P = Input.pressed; if (P.ArrowLeft) Input.dir = 'left'; if (P.ArrowRight) Input.dir = 'right'; if (P.ArrowUp) Input.dir = 'up'; if (P.ArrowDown) Input.dir = 'down';
 }
+// Modal dialogs and text fields get first refusal. Holding Escape must
+// never dismiss a second layer, including when the first one had focus.
+addEventListener('keydown', e => {
+  if (e.code === 'Escape' && e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); }
+}, true);
+function escapeWindow() {
+  const visible = id => !$(id).classList.contains('hidden');
+  if ($('fbarPick')) return FBar.unpick();
+  if (Menu.open) return Menu.toggle(false);
+  if (UI.conOpen) return UI.toggleConsole(false);
+  if (UI.chatOpen) return UI.toggleChat(false);
+  if (visible('wayPanel')) return Ways.close();
+  if (Alch.open) return Alch.close();
+  if (Pets.open) return Pets.close();
+  if (Lane.open) return Lane.toggle(false);
+  if (Lane.big) { Lane.big = false; return; }
+  if (Social.menuFor) return Social.closeMenu();
+  if (Social.trade) return $('tCancel').click();
+  if (Social.mapOpen) return Social.toggleMap(false);
+  if (visible('townPanel')) return $('townCl').click();
+  if (visible('bedPanel')) return $('bedCl').click();
+  if (visible('shopPanel')) return $('shopCl').click();
+  if (G.invOpen || UI.craftOpen) return UI.toggleInv(false);
+  if (UI.lootOpen) return UI.closeLoot();
+  if (UI.storeId) return UI.closeStore();
+  if (UI.fireId) return UI.closeFire();
+  if (BuildMode.on) return BuildMode.toggle(false);
+  if (Build.type) return Build.cancel();
+  if (visible('helpPanel')) return $('helpPanel').classList.add('hidden');
+  if (!G.uiFocus) Menu.toggle(true);
+}
 addEventListener('keydown', e => {
   if (!e.repeat) {
     if (Object.hasOwn(stepKeys, e.code)) movementTap(e);
@@ -9159,7 +9238,7 @@ addEventListener('keydown', e => {
   }
   if (!Net.connected) return;
   if (e.code === 'Backquote') { e.preventDefault(); if (Menu.open) Menu.toggle(false); UI.toggleConsole(); return; }
-  if (e.code === 'Escape' && Menu.open) { Menu.toggle(false); return; }
+  if (e.code === 'Escape') { e.preventDefault(); return escapeWindow(); }
   if (G.uiFocus) return;
   if (e.code === 'Enter') { e.preventDefault(); UI.toggleChat(true); return; }
   if (e.repeat) return;
@@ -9168,7 +9247,6 @@ addEventListener('keydown', e => {
   switch (e.code) {
     case 'KeyI': case 'Tab': UI.toggleInv(); break;
     case 'KeyL': BuildMode.toggle(); break;
-    case 'Escape': if (Alch.open) Alch.close(); else if (Pets.open) Pets.close(); else if (Lane.open) Lane.toggle(false); else if (BuildMode.on) BuildMode.toggle(false); else if (Level.open) Level.toggle(false); else if (UI.storeId) UI.closeStore(); else if (Social.mapOpen) Social.toggleMap(false); else if (Social.menuFor) Social.closeMenu(); else if (UI.lootOpen) UI.closeLoot(); else if (Build.type) Build.cancel(); else if (UI.fireId) UI.closeFire(); else if (G.invOpen) UI.toggleInv(false); else if (UI.craftOpen) UI.toggleCraft(false); else if (!$('helpPanel').classList.contains('hidden')) $('helpPanel').classList.add('hidden'); else Menu.toggle(true); break;
     case 'KeyC': if (!G.invOpen && !Net.quickStep) queueAction('kick', 1); break;
     case 'KeyH': $('helpPanel').classList.toggle('hidden'); break;
     case 'KeyB': if (Lane.side) send({ t: 'lane', op: 'recall' }); else send({ t: 'inv', op: 'ammo' }); break;
@@ -9184,7 +9262,7 @@ addEventListener('keydown', e => {
     case 'ControlLeft': case 'ControlRight': { const t = performance.now(); if (t - (Net.ctrlT || 0) < 300) { tryRoll(); Net.ctrlT = 0; } else Net.ctrlT = t; break; }
     case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': case 'Digit5': case 'Digit6': case 'Digit7': case 'Digit8': case 'Digit9': case 'Digit0': { const n = +e.code.slice(5) || 10; if (Lane.side) { if (n <= 5) Abil.use(n - 1); else Hotbar.use(n - 6); } else if (n <= 8) Hotbar.use(n - 1); break; }   // in the lane: abilities on 1 to 5, the first five hotbar slots on 6 to 0
     case 'Minus': if (Lane.side) Hotbar.use(5); break; case 'Equal': if (Lane.side) Hotbar.use(6); break;
-    case 'KeyF': if (Build.type && Build.flipSide()) break; if (!G.invOpen && !e.repeat && !Social.menuFor && !UI.storeId && !bushUseHint(me(), Net.you) && typeof Salvage !== 'undefined' && Salvage.use()) break; if (!G.invOpen && !e.repeat) { if (Social.menuFor) Social.closeMenu(); else if (UI.storeId) UI.closeStore(); else if (!Social.fDown()) UI.interactKey(); } break;
+    case 'KeyF': if (Build.type && Build.flipSide()) break; if (!G.invOpen && !e.repeat) { if (Social.menuFor) Social.closeMenu(); else if (UI.storeId) UI.closeStore(); else if (!Social.fDown()) UI.interactKey(); } break;
     case 'KeyE': if (!G.invOpen && !e.repeat) UI.gatherKey(); break;
     case 'Space': e.preventDefault(); if (!G.invOpen) tryJump(); break;
     case 'KeyG': if (!G.invOpen) queueAction('drop', e.shiftKey ? 'all' : 1); break;
@@ -9357,7 +9435,7 @@ const BuildMode = {
     if (this.rm) { $('bbName').textContent = 'Remove'; $('bbCost').textContent = 'Click one of your own pieces to take it down: half the materials back, everything from an unfinished site'; }
     else if (cur && SH.BUILDS[cur]) { const b = SH.BUILDS[cur]; $('bbName').textContent = b.name; $('bbCost').innerHTML = (b.tool === 'hoe' ? 'needs a hoe' : Object.entries(b.needs || {}).map(([k, n]) => `<span class="${UI.have(k) >= n ? 'ok' : 'no'}">${n} ${escH(nm(k, n))}</span>`).join(' · ')) + (b.desc ? ` — ${escH(b.desc)}` : ''); }
     else { $('bbName').textContent = ''; $('bbCost').textContent = ''; }
-    $('bbHint').innerHTML = this.searching ? 'Type a name, then click a piece (or press Enter for the first) to go back to placing · Esc leaves the search' : `Wheel: next piece · Click: place · ${Keys.name(Keys.code('draw'))} or Shift+wheel: turn · Alt+wheel: zoom · ${Keys.name(Keys.code('build'))} or Esc: leave build mode`;
+    $('bbHint').innerHTML = this.searching ? 'Type a name, then click a piece (or press Enter for the first) to go back to placing · Esc leaves build mode' : `Wheel: next piece · Click: place · ${Keys.name(Keys.code('draw'))} or Shift+wheel: turn · Alt+wheel: zoom · ${Keys.name(Keys.code('build'))} or Esc: leave build mode`;
   },
   init() {
     const bar = $('buildBar'), inp = $('bbSearch');
@@ -9368,7 +9446,7 @@ const BuildMode = {
     inp.addEventListener('focus', () => { this.searching = true; UI.focus(); this.render(); });
     inp.addEventListener('blur', () => { this.searching = false; UI.focus(); this.render(); });
     inp.addEventListener('input', () => { this.q = inp.value; const L = this.list(); if (this.q.trim() && L.length && !L.includes(Build.type)) { Build.start(L[0], true); this.rm = false; } this.render(); });
-    inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.code === 'Escape') { inp.value = ''; this.q = ''; inp.blur(); } else if (e.code === 'Enter') { const L = this.list(); inp.blur(); if (L.length) this.pick(L.includes(Build.type) ? Build.type : L[0]); } });
+    inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.code === 'Escape') { e.preventDefault(); this.toggle(false); } else if (e.code === 'Enter') { const L = this.list(); inp.blur(); if (L.length) this.pick(L.includes(Build.type) ? Build.type : L[0]); } });
   }
 };
 /* the console's 'perf test': draws the same view several ways for a couple of seconds each (one kind of thing left out at a time) and
@@ -9542,7 +9620,6 @@ const Ways = {
   fx(e) { const p = new V3(e.x, GH(e.x, e.z) + 1.4, e.z); for (let i = 0; i < 40; i++) { const a = Math.random() * 6.283, r = 0.9 + Math.random() * 0.4; FXB.spawn(_sfx.set(p.x + Math.sin(a) * r, p.y + Math.cos(a) * r * 0.9, p.z), rand(-0.6, 0.6), rand(0.2, 1.6), rand(-0.6, 0.6), pick([0x7fd8ff, 0xb8e8ff, 0x9fb8ff]), rand(0.5, 1.1), -0.6); } if (SFX.noise) SFX.noise({ dur: 0.9, f: 300, f2: 1800, q: 2, v: 0.2, type: 'bandpass', pos: p }); }
 };
 $('wayPanel').addEventListener('click', e => { const b = e.target.closest('button[data-way]'); if (b) { send({ t: 'way', at: Ways.at, to: b.dataset.way }); Ways.close(); } else if (e.target.id === 'wayClose') Ways.close(); });
-addEventListener('keydown', e => { if (e.code === 'Escape' && !$('wayPanel').classList.contains('hidden')) { e.preventDefault(); e.stopPropagation(); Ways.close(); } }, true);
 
 /* ================= SOCIAL: map, hold-F menu, parties, duels, trades ================= */
 const Social = {
@@ -10479,7 +10556,8 @@ const FBar = {
     this.load(); const inWorld = M && p && Net.you && !p.moba && document.getElementById('hotbar') && !document.getElementById('hotbar').classList.contains('hidden'), any = inWorld && (this.slots.some(Boolean) || this.ready().length > 0);
     /* the first time, the skills that sat on the old slot keys move up here */
     if (inWorld && !this.slots.some(Boolean) && !this.seeded) { this.seeded = true; try { if (!localStorage.getItem('sunder.fbar.' + this.who)) { let k = 0; for (const id of (p.slots || [])) if (id && this.usable(id) && k < 10) this.slots[k++] = id; if (k) localStorage.setItem('sunder.fbar.' + this.who, JSON.stringify(this.slots)); } } catch (e) { } }
-    const sig = any || this.slots.some(Boolean) ? this.slots.map(id => id + ':' + (this.usable(id) ? 1 : 0)).join() : 'off'; if (sig === this.sig) return; this.sig = sig; this.el.style.display = any ? 'flex' : 'none'; { const pr = document.getElementById('prompt'); if (pr) pr.style.bottom = any ? '176px' : ''; } if (!any) return;
+    const sig = any ? this.slots.map(id => id + ':' + (this.usable(id) ? 1 : 0)).join() : 'off'; if (sig === this.sig) return; this.sig = sig; this.el.style.display = any ? 'flex' : 'none';
+    document.body.style.setProperty('--spellbar-clearance', any ? '176px' : ''); if (!any) return;
     this.el.innerHTML = this.slots.map((id, i) => { const A = id && this.def(id), g = A && this.group(id), ok = A && this.usable(id), ico = A && A.item && typeof ICONS !== 'undefined' && ICONS[A.item];
       return '<div data-i="' + i + '" title="' + (A ? escH(A.name) + (ok ? ' · F' + (i + 1) + ' casts it · right-click to change' : ' · not prepared') : 'F' + (i + 1) + ' · click to put a skill or prepared spell here') + '" style="position:relative;width:44px;height:44px;border-radius:4px;border:1px solid ' + (A ? (g && g.color) || '#8a7446' : '#4a4030') + ';background:rgba(16,13,10,.72);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform .08s;opacity:' + (A && !ok ? 0.45 : 1) + '">' +
         (ico ? '<img src="' + ico + '" style="width:34px;height:34px;pointer-events:none" draggable="false">' : A ? '<span style="font-size:22px;color:' + ((g && g.color) || '#e8c880') + ';pointer-events:none">' + ((g && g.glyph) || '✦') + '</span>' : '') +
@@ -12008,7 +12086,6 @@ function createSunderSpiral(tree,glyphs){
     if(e.code==='Escape'){
       e.preventDefault();
       if(A.modal)return A.pop(null);
-      if(A.query){A.query=$a('input').value='';A.browse();return;}
       return A.show(null);
     }
     if(A.modal||e.repeat||e.target.tagName==='INPUT')return;

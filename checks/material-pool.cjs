@@ -15,7 +15,10 @@ function start() {
   debug = game._debug;
 }
 function join(name, create = true) {
-  const socket = Object.assign(new EventEmitter(), { readyState: 1, send() {} });
+  let poolHex;
+  const socket = Object.assign(new EventEmitter(), { readyState: 1, send(data) {
+    if (data.startsWith('{"t":"you"')) poolHex = JSON.parse(data).poolHex;
+  } });
   listener.emit('connection', socket, { headers: {}, socket: { remoteAddress: '127.0.0.1' } });
   function send(m) { socket.emit('message', JSON.stringify(m)); assert.deepEqual(errors, []); }
   send({ t: 'hello', acct: 'PoolFixture' + name, protocol: S.PROTOCOL });
@@ -23,7 +26,7 @@ function join(name, create = true) {
   send({ t: 'play', name });
   const c = [...game.world.chars.values()].find(o => o.name === name && o.client);
   assert(c?.alive);
-  return { c, send, craft: (id, n) => send({ t: 'craft', id, n }),
+  return { c, send, tile: () => poolHex, craft: (id, n) => send({ t: 'craft', id, n }),
     store: (s, op, args) => send({ t: 'store', id: s.id, op, ...args }),
     leave() { socket.readyState = 3; socket.emit('close'); } };
 }
@@ -92,9 +95,10 @@ function exercise() {
   chest.inv = { plank_oak: 1, fiber: 3 }; pile.inv = { plank_pine: 2, branch: 2, stone: 2 };
   a.craft('bucket');
   assert.equal(debug.invCount(a.c, 'bucket'), 1);
-  a.craft('shovel');
-  assert.deepEqual(chest.inv, { fiber: 1 });
-  assert.deepEqual(pile.inv, { branch: 2, stone: 2 }, 'hand crafting cannot draw stored materials');
+  move(a, -38); a.craft('shovel');
+  assert.deepEqual([chest.inv, pile.inv], [{}, {}], 'hand crafting combines the chest and pile away from any station');
+  assert.equal(debug.invCount(a.c, 'shovel') + Number(a.c.equip.main === 'shovel'), 1);
+  chest.inv = { fiber: 1 }; pile.inv = { branch: 2, stone: 2 };
   const saw = add('sawhorse', -12), pallet = add('log_pallet', -45, { log_pine: 1 });
   const extra = add('log_pallet', -39, { log_birch: 1 });
   move(a, -11); a.craft('plank', 2);
@@ -130,6 +134,23 @@ function exercise() {
   a.store(first, 'sortPool', { group: 'stockpiles' });
   assert.equal(JSON.stringify([first.inv, second.inv]), before);
   assert.deepEqual([pile.inv, stones.inv, sticks.inv, pallet.inv], [{}, { stone: 2 }, { branch: 2 }, { log_birch: 3 }]);
+
+  // A hand recipe uses the player's tile, not the nearest bench's tile.
+  stones.inv.stone = 4; sticks.inv.branch = 6; a.c.inv.fill(null);
+  move(a, 1); debug.tick(); debug.tick();
+  assert.equal(a.tile(), S.hexKeyAt(a.c.x, z));
+  a.craft('wood_spear');
+  assert.deepEqual([stones.inv, sticks.inv], [{ stone: 4 }, { branch: 6 }], 'across a border');
+  move(a, -24); debug.tick(); debug.tick();
+  assert.equal(a.tile(), S.poolTile(sticks), 'crossing the border updates the client tile');
+  a.store(sticks, 'pool', { enabled: false });
+  a.craft('wood_spear');
+  assert.deepEqual([stones.inv, sticks.inv], [{ stone: 4 }, { branch: 6 }], 'opt-out leaves both bins intact');
+  a.store(sticks, 'pool', { enabled: true });
+  move(a, -38); a.craft('wood_spear', 2);
+  assert.equal(debug.invCount(a.c, 'wood_spear') + Number(a.c.equip.main === 'wood_spear'), 2);
+  assert.deepEqual([stones.inv, sticks.inv], [{ stone: 2 }, { branch: 2 }]);
+  console.log('Hand crafting from linked rock boxes and stick barrels passed');
 
   const furnace = add('furnace', -27), hearth = add('fireplace', -29);
   const fire = (s, op, args) => a.send({ t: 'fire', id: s.id, op, ...args });

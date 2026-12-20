@@ -611,7 +611,6 @@
     if(e.code==='Escape'){
       e.preventDefault();
       if(A.modal)return A.pop(null);
-      if(A.query){A.query=$a('input').value='';A.browse();return;}
       return A.show(null);
     }
     if(A.modal||e.repeat||e.target.tagName==='INPUT')return;

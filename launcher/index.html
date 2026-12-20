@@ -122,6 +122,11 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
 {
   // Notes for builds already installed. New release notes come from the GitHub release text.
   const LOCAL_NOTES = [
+    { v: '0.100.34', items: [
+      'The body outline beside your health bar shows where you are hurt. Each part fades from white to red as it takes damage. A cut marks active bleeding, and missing parts turn black.',
+      'At 20% health or less, a body part flashes red and can be severed. A blow strong enough to kill you from full health always severs the part it hits if the attack can dismember.',
+      'Bandages stop bleeding and help injured parts heal. Frogfolk and regrowth potions can restore lost limbs. Your wounds persist when you reconnect.'
+    ] },
     { v: '0.100.33', items: [
       'Forge blades, weapon heads and armor parts at an anvil. Press F at an idle weapons or armor workbench to open its recipes. Both benches are beside the town smithy or available to build with L.',
       'Fit any forged head to any of seven handles. Try a spearhead on a one-handed hilt or a greatblade on an axe handle. Preview the damage, speed and reach before ordering.',

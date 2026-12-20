@@ -649,6 +649,24 @@ function structModel(type, ghost, frac, d) {
     g.add(mk(box(1.3, 0.12, 1.0), m(0x8a6a44), 0, 0.06, 0)); for (const x of [-0.6, 0.6]) g.add(mk(box(0.08, 0.7, 1.0), m(0x6a4a2a), x, 0.4, 0));
     if (!ghost && d && d.inv) { const n = Object.values(d.inv).reduce((a, k) => a + k, 0), ids = Object.keys(d.inv).filter(k => !/seed/.test(k)).slice(0, 6);
       for (let i = 0; i < Math.min(9, Math.ceil(n / 6)); i++) { const id = ids[i % Math.max(1, ids.length)]; if (!id) break; const o = resourceModel(id); o.position.set(-0.35 + (i % 3) * 0.35, 0.14 + Math.floor(i / 3) * 0.12, -0.25 + (i % 2) * 0.4); o.scale.setScalar(1.6); g.add(o); } }
+  } else if (type === 'weapons_bench' || type === 'armor_bench') {
+    // Keep the placement silhouette legible through the translucent ghost.
+    const add = (geo, col, x, y, z) => { const o = mk(geo, m(col), x, y, z); g.add(o); return o; };
+    add(box(1.85, .08, .90), 0xb37844, 0, .86, 0);
+    add(box(1.63, .04, .65), 0x64391f, 0, .248, 0);
+    for (const x of [-.855, .855]) for (const z of [-.39, .39]) add(box(.11, .82, .11), 0x96603b, x, .41, z);
+    if (type === 'armor_bench') {
+      add(cyl(.16, .064, .45, 8), 0x552f1e, -.347, 1.125, -.023);
+      add(cyl(.25, .19, .36, 8), 0x717684, -.347, 1.22, -.023).scale.z = .7;
+      for (const side of [-1, 1]) add(cyl(.076, .117, .14, 8), 0xb8bec0, -.347 + side * .25, 1.35, -.023);
+      add(cyl(.173, .16, .384, 12), 0x717684, .424, 1.092, .109);
+    } else {
+      add(cyl(.247, .247, .128, 14), 0x837872, .565, 1.18, -.13).rotation.z = Math.PI / 2;
+      for (const x of [-.721, .138]) add(box(.066, .565, .072), 0x64391f, x, 1.168, -.361);
+      for (const y of [1.055, 1.213, 1.371]) add(box(1.11, .064, .064), 0xc98d50, -.285, y, -.28);
+      add(box(1.6, .045, .11), 0xb8bec0, 0, .94, .174);
+      add(box(.052, .061, .39), 0xcd8737, -.41, .94, .174);
+    }
   } else if (type === 'crafting_table') {
     const top = mk(box(1.25, 0.08, 0.72), m(0x9a7448), 0, 0.82, 0); g.add(top);
     for (const [x, z] of [[-0.55, -0.28], [0.55, -0.28], [-0.55, 0.28], [0.55, 0.28]]) g.add(mk(box(0.09, 0.8, 0.09), m(0x6a4a2a), x, 0.4, z));

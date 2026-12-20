@@ -57,6 +57,15 @@ window.LowerGear=(()=>{
   }
   const L=rat?(thigh?.291:.27):.41,form=shape(m,side,thigh),f=(a,t,d=0)=>form(a,t*L,d);
   const {o,metal,rag,main,shadow,trim,rim,accent,stud,leather,kind}=k;
+  if(k.lining)band(p,Wardrobe.cloth(k.lining),form,L*(thigh?.2:.905),.034,.019);
+  if(k.panels){
+    const wrap=(u,v,d=0)=>f(u*tau,(thigh?.015:.024)+v*(thigh?.975:.88),d+.009);
+    sweep(p,leather,f,0,thigh?1:.91,.007);
+    if(!thigh)ball(p,leather,[0,0,0],rat?[.135,.125,.134]:[.085,.078,.089],14);
+    Wardrobe.paneling(p,k,wrap,thigh?10:9,5,.92);
+    for(const t of [.015,.96])hem(p,trim,wrap,t,.003,26);
+    merge(p);return
+  }
   if(!metal){
    const skirt=kind==='kilt';
    if(thigh||!skirt&&!rag){
@@ -293,6 +302,8 @@ window.LowerGear=(()=>{
   patch(p,wrap?main:sandals?leather:shadow,26,7,collar,true,true);
   patch(p,leather,26,3,(u,t)=>collar(u,1,-(radius-width+.018)*t),true);
   if(!wrap&&!sandals)patch(p,main,26,4,(u,t)=>collar(u,.642+.144*t,.002),true,true);
+  if(k.lining)patch(p,Wardrobe.cloth(k.lining),28,4,(u,v)=>collar(u,.8+.2*v,.005),true);
+  if(k.panels)Wardrobe.paneling(p,k,(u,v,d)=>collar(u,.74*v,d+.002),9,2,.6);
   hem(p,wrap?accent:trim,collar,.913,.0037);
   if(!wrap){
    for(let j=0;j<5;j++)pin(p,metal?rim:trim,collar(j/5,.57,.002),.0054);

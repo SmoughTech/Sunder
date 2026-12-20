@@ -2,7 +2,7 @@
 // the existing interactive object, including movable furniture aboard ships.
 const KeepFurnish=(()=>{
   const T=THREE,{PI,sin,cos,min,max,ceil,floor}=Math;
-  const types=new Set(('campfire fireplace brick_kiln furnace anvil smoke_rack sawhorse crafting_table sawmill '+
+  const types=new Set(('campfire fireplace brick_kiln furnace anvil smoke_rack sawhorse crafting_table sawmill weapons_bench armor_bench '+
     'bed chair bench stool table nightstand wardrobe bookshelf rug chest stick_barrel rock_box log_pallet stockpile').split(' '));
   const both=[-1,1],tau=PI*2;
   const oak=0x96603b,cut=0xc98d50,elm=0xb37844,bark=0x64391f,walnut=0x552f1e,coal=0x211a1a,
@@ -211,6 +211,106 @@ const KeepFurnish=(()=>{
         m.box(x,.043,side*z,legs+.017,.084,legs+.017,iron);
         m.box(x,h-.161,side*z,legs+.012,.023,legs+.012,brass)
       }
+    }
+  }
+  // Heavy, iron-shod benches. A red sword cloth and blue fitting apron
+  // distinguish the two specialisms even from straight overhead.
+  function outfitter(m,armor){
+    const {box,board,roll,drum,lathe,tri,face,beam}=m;
+    stand(m,1.85,.90,.90,5,.109);
+    board(0,.248,0,1.63,.04,.652,bark,4);
+    for(const side of both){
+      box(side*.87,.864,0,.052,.085,.911,iron);
+      for(const end of both)drum(.908,.008,.014,brass,6,side*.87,end*.368);
+      beam([side*.811,.339,-.357],[side*.419,.774,-.357],.082,bark);
+    }
+    const thread=armor?gold:0xf2bf77,cloth=armor?blue:wool;
+    box(0,.907,.063,1.415,.012,.643,cloth);
+    for(const side of both)box(0,.915,.063+side*.29,1.37,.004,.011,thread);
+    for(let i=0;i<3;i++){
+      const z=(i-1)*.2,y=.353;
+      if(armor){
+        // Rolls of lining fur, tied with leather thongs.
+        const c=[flax,walnut,0xb67846][i];
+        roll([-.71,y,z],[.2+i*.192,y,z],.095,c,10);
+        for(const x of [-.5,.106])roll([x,y,z],[x+.046,y,z],.101,i===1?cut:bark,10);
+      }else{
+        roll([-.786,y-.043,z],[.718+i*.04,y-.043,z],.042,i===1?cut:oak);
+        roll([-.742,y-.043,z],[-.418,y-.043,z],.049,walnut);
+        roll([-.47,y-.043,z],[-.437,y-.043,z],.052,brass);
+      }
+    }
+    if(armor){
+      // A flared breastplate around the fitter's wooden form.
+      const X=-.347,Z=-.023;
+      drum(.915,.044,.201,walnut,12,X,Z);
+      drum(.955,.441,.067,oak,9,X,Z);
+      const rows=[[1.004,.237,.146,iron],[1.03,.227,.142,brass],[1.077,.199,.129,steel],
+        [1.119,.192,.127,iron],[1.276,.245,.174,steel],[1.367,.243,.166,edge],
+        [1.426,.194,.124,steel],[1.445,.103,.086,iron],[1.465,.106,.088,gold]];
+      const point=([y,w,d],j)=>[X+w*sin(j*PI/6),y,Z+d*cos(j*PI/6)];
+      for(let j=0;j<12;j++)for(let i=1;i<rows.length;i++){
+        const a=rows[i-1],b=rows[i];
+        face(point(a,j),point(a,j+1),point(b,j+1),point(b,j),b[3],j%3?.97:.82);
+      }
+      drum(1.442,.062,.079,cut,10,X,Z);
+      for(const side of both){
+        const x=X+side*.251;
+        lathe(x,Z,9,[[1.273,.117],[1.291,.116,brass],[1.348,.109],[1.415,.06],[1.428,0,edge]],steel);
+        roll([X+side*.117,1.411,Z+.091],[X+side*.074,1.325,Z+.164],.02,bark);
+        box(X+side*.074,1.323,Z+.171,.032,.034,.021,gold,.18);
+      }
+      // Steel great helm, dark eye slit and central brass nasal.
+      const x=.424,z=.109;
+      lathe(x,z,14,[[.915,.161],[.936,.163,brass],[1.14,.18],[1.146,.175,edge],
+        [1.152,.162,iron],[1.181,.162,coal],[1.184,.18],[1.212,.179,brass],
+        [1.278,.166],[1.29,.153,edge],[1.29,0]],steel);
+      for(let i=-2;i<=2;i++)if(i)for(let j=0;j<2;j++)
+        box(x+.173*sin(i*.32),1.013+j*.052,z+.173*cos(i*.32),.017,.036,.013,coal,.32*i);
+      box(x,1.086,z+.17,.035,.286,.027,brass);
+      box(x,1.295,z,.028,.011,.301,brass);
+      // Awl, thread spool and mallet.
+      drum(.913,.146,.058,flax,8,.718,-.204);
+      for(const y of [.905,1.057])drum(y,.016,.074,bark,8,.718,-.204);
+      roll([.12,.926,-.137],[.447,.926,-.169],.012,steel);
+      roll([.08,.93,-.132],[.224,.93,-.147],.023,walnut);
+      roll([-.653,.941,.279],[-.187,.941,.212],.022,oak);
+      roll([-.178,.969,.108],[-.148,.969,.318],.056,cut);
+    }else{
+      // Grinding wheel with an iron crank, a rack of axe handles, and
+      // a double-bevelled blade set out on the cloth for assembly.
+      const x=.565,y=1.18,z=-.13;
+      for(const side of both){
+        const X=x+side*.103;
+        for(const end of both)beam([X,.902,z+.165*end],[X,y,z],.056,bark);
+        box(X,y,z,.079,.079,.122,iron);
+      }
+      roll([x-.064,y,z],[x+.064,y,z],.247,stone,18);
+      roll([x-.174,y,z],[x+.229,y,z],.037,iron,10);
+      for(const side of both)roll([x+side*.065,y,z],[x+side*.077,y,z],.091,brass,12);
+      beam([x+.205,y,z],[x+.205,y+.122,z+.078],.034,steel);
+      roll([x+.188,y+.122,z+.078],[x+.317,y+.122,z+.078],.025,walnut);
+      for(const X of [-.721,.138])box(X,1.168,-.361,.066,.565,.072,bark);
+      for(let j=0;j<3;j++){
+        const Y=1.012+j*.158;
+        for(const X of [-.721,.138])box(X,Y,-.293,.036,.034,.128,brass);
+        roll([-.839,Y+.043,-.279],[.253,Y+.043,-.279],.032,j===1?elm:cut);
+        roll([-.769,Y+.043,-.279],[-.526,Y+.043,-.279],.039,walnut);
+        roll([.216,Y+.043,-.279],[.27,Y+.043,-.279],.037,iron);
+      }
+      const Z=.174,guard=-.41;
+      roll([-.758,.952,Z],[guard,.952,Z],.034,walnut);
+      for(let j=0;j<5;j++)roll([-.71+j*.055,.952,Z],[-.698+j*.055,.952,Z],.037,bark);
+      roll([-.813,.965,Z],[-.735,.965,Z],.054,brass);
+      box(guard,.952,Z,.056,.065,.393,brass);
+      for(const side of both){
+        box(guard+.02,.954,Z+side*.194,.078,.069,.052,gold,.32*side);
+        const a=[guard,.964,Z],b=[guard,.933,Z+side*.098],c=[.531,.932,Z+side*.067],d=[.531,.955,Z];
+        face(a,b,c,d,side===1?edge:steel);
+        tri(c,d,[.826,.941,Z],side===1?edge:steel);
+      }
+      roll([guard,.965,Z],[.531,.956,Z],.008,edge,5);
+      m.diamond(guard,.987,Z,.049,.058,gold);
     }
   }
   function workshop(m,s,d,parts){
@@ -519,6 +619,7 @@ const KeepFurnish=(()=>{
     root.name='Settlement • '+SH.BUILDS[type].name;
     if(type==='fireplace')fireplace(m,d.pot);
     else if(type==='campfire'||type==='brick_kiln'||type==='furnace')hearth(m,s,d);
+    else if(type==='weapons_bench'||type==='armor_bench')outfitter(m,type==='armor_bench');
     else if(type==='smoke_rack'||type==='crafting_table'||type==='sawmill'||type==='anvil'||type==='sawhorse')workshop(m,s,d,parts);
     else if(SH.BUILDS[type].store)storage(m,s,d);
     else cabinet(m,s);

@@ -164,7 +164,13 @@ window.ArmGear=(()=>{
      const r=radius*(.976+.101*sin(t*PI*1.486)-t*(upper?.173:.299))+d;
      return [r*sin(a),t*len,r*cos(a)*1.036-.004*sin(PI*t)]
    };
-   if(item.kind==='rags')wraps(g,side,upper,limb,radius);
+   if(item.lining&&!upper)patch(g,Wardrobe.cloth(item.lining),24,4,(u,v)=>limb(tau*u,.865+.113*v,.013),true);
+   if(item.panels){
+     const shell=(u,v,d=0)=>limb(tau*u,.06+v*.82,.008+d);
+     patch(g,P.iron,30,10,(u,v)=>shell(u,v),true);
+     Wardrobe.paneling(g,item,shell,9,4,.8);
+     for(const v of [0,1])path(g,P.trim,u=>shell(u,v,.007),.0035,26)
+   }else if(item.kind==='rags')wraps(g,side,upper,limb,radius);
    else if(item.kind==='gloves')glove(g,limb,side);
    else{
      HDKit.sharedArm({g,s:side,b:id,upper,radius,limb,...P,signet:(p,pt,r)=>badge(p,P,pt,r)});

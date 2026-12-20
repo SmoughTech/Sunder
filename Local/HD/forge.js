@@ -105,15 +105,28 @@ window.PlayForge=(()=>{
    aura.material.map=aura.material.map.clone();aura.material.map.needsUpdate=true;
    aura.material.opacity=.34;aura.position.y=y;aura.userData.dynamic=true;root.add(aura);
  }
+ // Each forged head is drawn in its original weapon's frame. Rebase its
+ // socket onto the chosen handle before merging the geometry for rendering.
+ const seats={sword:.03,greatsword:.055,dagger:.02,spear:1.2,battleaxe:.40,
+   execaxe:.47,mace:.348,warhammer:.56};
+ const grips={
+   hilt_1h:['sword',-.049],hilt_2h:['greatsword',-.026,-.17],dagger:['dagger',-.033],
+   axe_1h:['axe',-.015],axe_2h:['execaxe',.108,-.099],
+   spear_1h:['spear',-.015],spear_2h:['spear',-.012,.34]
+ };
  function build(root,id){
-   const d=ITEMS[id],base=shape(id),metal=d.metal||'iron',mat=palette(metal);
+   const d=ITEMS[id],item=SH.ITEMS[id],base=shape(id),metal=d.metal||item?.metal||'iron',mat=palette(metal);
+   const assembly=item?.assembly?.kind==='weapon'?item.assembly:null;
+   const handle=assembly?SH.ITEMS[assembly.handle].handle:item?.handle;
+   const head=assembly?SH.ITEMS[assembly.head].head:item?.head;
+   let offsetY=0;
    root.clear();
    root.name=d.name;
    root.userData={forge:id,shape:base,metal};
    function add(geometry,material,pos=[0,0,0],rotation=[0,0,0]){
       if(!geometry.attributes.normal)geometry.computeVertexNormals();
       const o=new T.Mesh(geometry,material);
-      o.position.set(...pos);o.rotation.set(...rotation);root.add(o);
+      o.position.set(...pos);o.position.y+=offsetY;o.rotation.set(...rotation);root.add(o);
       return o
    }
    const cyl=(m,r1,r2,h,p,r,n=12)=>add(new T.CylinderGeometry(r1,r2,h,n),m,p,r);
@@ -143,9 +156,32 @@ window.PlayForge=(()=>{
       }
       path(cord,pts,radius*.108,5)
    }
-   const make=['wand','staff','crystal_ball'].includes(base)?focus:blades.has(base)?PlayBlades:/^wand_|^shield_|^torch$/.test(base)?PlayArcana:
-     ['bow','xbow','gun'].includes(d.wtype)?PlayRanged:PlayHafts;
-   make({root,id,base,d,T,metal,mat,add,cyl,box,gem,path,plate,grip});
+   const ctx={root,id,base,d,T,metal,mat,add,cyl,box,gem,path,plate,grip};
+   if(handle||head){
+     const meta=root.userData;
+     if(handle){
+       const [profile,rightHand,leftHand]=grips[handle],size=SH.HANDLES[handle];
+       Object.assign(meta,{handle,rightHand,leftHand});
+       const make=blades.has(profile)?PlayBlades:PlayHafts;
+       make({...ctx,base:profile,part:'handle',size});
+     }
+     if(head){
+       const profile=head==='battleaxe'?'axe':head,socket=handle?SH.HANDLES[handle].socket:0;
+       meta.head=head;meta.tip=socket+SH.HEADS[head].length;
+       offsetY=socket-seats[head];
+       const make=blades.has(profile)?PlayBlades:PlayHafts;
+       make({...ctx,base:profile,part:'head'});
+       if(!handle){
+         // A loose blade shows the tang that disappears into the grip.
+         offsetY=0;
+         if(blades.has(profile))box(mat.shade,[.019,.082,.009],[0,-.039,0]);
+       }
+     }
+   }else{
+     const make=['wand','staff','crystal_ball'].includes(base)?focus:blades.has(base)?PlayBlades:/^wand_|^shield_|^torch$/.test(base)?PlayArcana:
+       ['bow','xbow','gun'].includes(d.wtype)?PlayRanged:PlayHafts;
+     make(ctx)
+   }
    if(!root.children.length)throw Error('Missing weapon shape '+id);
    Celestial.merge(root);
    root.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true});

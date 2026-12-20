@@ -177,6 +177,35 @@ window.Wardrobe=(()=>{
    }
   }
  }
+ // A garment supplies its fitted surface from top to bottom. Stagger
+ // overlapping scales, or nail vertical splints to horizontal bindings.
+ function paneling(parent,item,point,columns,rows,size=1){
+   const scale=item.panels==='scale',tone=c=>cloth(c,'steel',scale?.42:.57,scale?.28:.13);
+   const face=tone(item.color),shade=tone(scale?0x224f58:0x613524),rim=tone(item.trim);
+   if(scale){
+     for(let j=0;j<rows;j++)for(let i=0;i<columns;i++){
+       const tile=(u,v,d=0)=>{
+         const x=u*2-1,a=(i+(j%2)*.5+x*(.517-.069*v))/columns;
+         const y=(j+v*(1.27-.36*x*x))/(rows+.27);
+         return point(a,y,size*(.002+.010*v+.004*(1-x*x)+d))
+       };
+       patch(parent,(i+2*j)%3?face:shade,6,4,tile);
+       patch(parent,rim,6,1,(u,v)=>tile(u,.94+.06*v,.00045))
+     }
+   }else{
+     for(let i=0;i<columns;i++){
+       const bar=(u,v,d=0)=>{
+         const x=2*u-1;
+         return point((i+.415*x)/columns,.027*x*x+v*(1-.054*x*x),
+           size*(.004+.005*(1-x*x)+.002*sin(PI*v)+d))
+       };
+       patch(parent,i%3?face:shade,4,9,bar);
+       for(const y of [.135,.854])pin(parent,rim,bar(.5,y,.006),.0045*size);
+     }
+     for(const y of [.135,.854])patch(parent,leather,columns*3,2,
+       (u,v)=>point(u,y+.047*(v-.5),size*.012),true)
+   }
+ }
  function fit(m,item){
   const style=item.style,owner=item.owner;
   if(['frog','djinn','rat-king'].includes(owner)){
@@ -241,7 +270,27 @@ window.Wardrobe=(()=>{
   };
   let k;
   const skirt=grp(p,'Hip armor');
-  if(steel&&item.kind!=='chainmail'){
+  if(item.lining){
+   // A padded collar is visible above both the metal gorget and the jerkin.
+   const edge=a=>.538-.041*max(0,cos(a))**5;
+   patch(p,wine,56,6,(u,v)=>body(u*tau,edge(u*tau)+.028*(v-.5),.028+.006*sin(PI*v)),true);
+   path(p,thread,u=>body(u*tau,edge(u*tau)+.009,.034),.002,56)
+  }
+  if(item.panels){
+   const shell=(u,t,d=0)=>{
+    const a=tau*u,high=.526-.044*max(0,cos(a))**5;
+    return body(a,high-t*(high-.111),d+.022+.006*sin(t*PI))
+   };
+   patch(p,leather,48,16,(u,t)=>shell(u,t),true);
+   paneling(p,item,shell,18,6);
+   for(const y of [.01,.99])path(p,brass,u=>shell(u,y,.012),.004,48);
+   const hip=(u,t,d=0)=>body(u*tau,.122-(cent?.104:rat?.195:serpent?.186:.251)*t,.022+.014*t+d);
+   patch(skirt,wine,42,10,(u,t)=>hip(u,t),true);
+   if(!cent)paneling(skirt,item,hip,18,3);
+   band(skirt,leather,body,.105,.057,.051);
+   for(const y of [.081,.129])band(skirt,edge,body,y,.006,.053);
+   signet(skirt,body(0,.103,.058),.032)
+  }else if(steel&&item.kind!=='chainmail'){
    surface(p,mail,body,cent?.024:.04,.533,42,24);
    if(!cent)surface(rat?p:skirt,mail,(a,y)=>body(a,y,rat?.012-.041*max(0,-y/.112)**2:.004),rat?-.105:-.132,.069,42,10);
    // Overlapping bevels, recessed waist, rolled neckline and fluted breastplate.
@@ -446,5 +495,5 @@ window.Wardrobe=(()=>{
     if(moving)articulate(m,p,moving,rat,moving.scale.x,moving.scale.z)
   }
  }
- return {base,hd,creature,normalize,make,cloth,fit};
+ return {base,hd,creature,normalize,make,cloth,paneling,fit};
 })();

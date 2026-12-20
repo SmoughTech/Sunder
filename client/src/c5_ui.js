@@ -328,7 +328,7 @@ function makeIcon(id) {
   const d = ITEMS[id] || {}; const model = buildItemModel(id), pose = new THREE.Group(); pose.add(model);
   const vis = o => { let p = o; while (p) { if (!p.visible) return false; p = p.parent; } return true; };
   const bounds = () => { pose.updateMatrixWorld(true); const b = new THREE.Box3(), t = new THREE.Box3(); pose.traverse(o => { if (!o.isMesh || !vis(o) || (o.material && o.material.visible === false) || !o.geometry) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); t.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); if (isFinite(t.min.x) && t.getSize(_ic2).length() < 20) b.union(t); }); if (b.isEmpty()) b.setFromObject(pose); return b; };
-  const jewel = id.startsWith('ring_') || id.startsWith('neck_'), hand = d.slot === 'main' || d.slot === 'off';
+  const jewel = id.startsWith('ring_') || id.startsWith('neck_'), hand = d.slot === 'main' || d.slot === 'off' || d.head || d.handle;
   let dir = new V3(0.35, 0.45, 1);
   if (id.startsWith('neck_')) { model.rotation.x = 1.25; dir.set(0.1, 0.1, 1); }
   else if (id.startsWith('ring_')) { model.rotation.set(0.25, -0.6, 0); dir.set(0, 0.25, 1); }
@@ -356,7 +356,7 @@ function makeIcon(id) {
   const url = iconCv.toDataURL(); iconScene.remove(pose); dollRenderer.setSize(DOLL_W * 2, DOLL_H * 2, false);
   // The wearable and forge factories own their geometry. Their materials
   // and textures are shared with the models in the world.
-  if (hand || ['head','chest','legs','feet','hands','back','quiver'].includes(d.slot)) {
+  if (hand || d.armorPart || ['head','chest','legs','feet','hands','back','quiver'].includes(d.slot)) {
     model.traverse(o => o.geometry?.dispose());
   }
   ICONS[id] = url; return url;
@@ -436,6 +436,13 @@ const UI = {
     $('lootList').addEventListener('click', e => { const r = e.target.closest('.lrow[data-id]'); if (!r) return; send(r.dataset.idx != null ? { t: 'take', id: +r.dataset.id, idx: +r.dataset.idx } : { t: 'take', id: +r.dataset.id }); });
     $('fireOut').onclick = () => { const s0 = this.fireId && Structs.map.get(this.fireId); if (s0) send({ t: 'fire', id: this.fireId, op: Structs.fuelNow(s0) > 0 ? 'out' : 'light' }); };
     $('recipes').addEventListener('click', e => { { const mp = e.target.closest('span[data-metal]'); if (mp) { this.craftMetal = mp.dataset.metal; this.renderCraft(); return; } } const b = e.target.closest('button[data-r]'); if (b) send({ t: 'craft', id: b.dataset.r, n: +(b.dataset.n || (e.shiftKey ? 5 : 1)) }); const p = e.target.closest('button[data-b]'); if (p) Build.start(p.dataset.b); if (e.target.closest('button[data-rm]')) Build.startRemove(); });
+    $('recipes').addEventListener('change', e => {
+      const key = e.target.dataset.fit;
+      if (!key || !this.fitChoices[this.craftTab]) return;
+      this.fitChoices[this.craftTab][key] = e.target.value;
+      this.renderCraft();
+      $('recipes').querySelector('[data-fit="' + key + '"]')?.focus({preventScroll:true});
+    });
     $('craftTabs').addEventListener('click', e => { const t = e.target.closest('[data-ct]'); if (t) { this.craftTab = t.dataset.ct; this.renderCraft(); } });
     $('fireClose').onclick = () => this.closeFire();
     $('fuelBtn').onclick = e => { if (this.fireId) send({ t: 'fire', id: this.fireId, op: 'fuel', item: e.currentTarget.dataset.item }); };
@@ -530,13 +537,28 @@ const UI = {
   },
   conLines(lines, isInput) { if (this._perfWait && !isInput) { this._perfWait = false; setTimeout(() => this.conCopy(this._perfMark || 0), 0); } if (Net.admin || (lines[0] && /Access granted/.test(lines[0]))) { this.buildDebug(); $('dbg').classList.remove('hidden'); } const el = $('conLog'); for (const l of lines) { const d = document.createElement('div'); d.textContent = l; if (isInput) d.className = 'in'; el.appendChild(d); } el.scrollTop = el.scrollHeight; },
   focus() { G.uiFocus = this.conOpen || this.chatOpen || Menu.open || BuildMode.searching; if (G.uiFocus) { Input.keys = {}; Input.lDown = Input.rDown = false; } },
+  // First-time model renders are expensive. Only request thumbnails near the
+  // visible part of the list, especially at an anvil with every metal in stock.
+  watchIcons(grid) {
+    const visible = new IntersectionObserver(entries => {
+      for (const entry of entries) if (entry.isIntersecting) {
+        const img = entry.target;
+        img.src = icon(img.dataset.icon);
+        visible.unobserve(entry.target);
+      }
+    }, { root: grid, rootMargin: '60px' });
+    for (const img of grid.querySelectorAll('img[data-icon]')) visible.observe(img);
+    return visible;
+  },
   buildDebug() {
     if (this.dbgBuilt) return; this.dbgBuilt = true;
     const B = [['Civilian', 'spawn civ', 'green'], ['Crowd ×6', 'spawn civ 6', 'green'], ['Guard', 'spawn guard', 'blue'], ['Bandit', 'spawn bandit', 'red'], ['Knight', 'spawn knight', 'red'], ['Archer', 'spawn archer', 'red'], ['Battle Mage', 'spawn mage', 'red'], ['Bandits ×5', 'spawn bandit 5', 'red'], ['Battle 6v6', 'battle', ''], ['Weapon kit', 'kit weapons', ''], ['Armor kit', 'kit armor', ''], ['Loot rain', 'lootrain', ''], ['Heal me', 'heal', 'green'], ['Clear bodies', 'clear', ''], ['Kill NPCs', 'kill npcs', 'red'], ['Daytime', 'time 12', ''], ['Night', 'time 22', ''], ['Raid: basic', 'raid basic', 'warn'], ['Raid: hard', 'raid hard', 'warn'], ['Raid: brutal', 'raid brutal', 'red'], ['Raid: nightmare', 'raid nightmare', 'red'], ['Raid: insane', 'raid insane', 'danger'], ['Raid: off', 'raid off', ''], ['Weather: clear', 'weather clear', ''], ['Rain', 'weather rain', ''], ['Storm', 'weather storm', 'warn'], ['Delete all boats', 'boats clear', 'red'], ['Reveal map', 'map reveal', 'green'], ['Hide map', 'map hide', 'warn'], ['Snow', 'weather snow', ''], ['Snow storm', 'weather blizzard', 'warn'], ['Spring', 'season spring', 'green'], ['Summer', 'season summer', 'green'], ['Autumn', 'season autumn', 'warn'], ['Winter', 'season winter', 'blue'], ['Regrow forest', 'regrow', ''], ['Finish my sites', 'build', ''], ['Unflag me', 'unflag', ''], ['Save world', 'save', '']];
     B.push(['Level up', 'levelup', 'green'], ['Level up ×5', 'levelup 5', 'green'], ['Supplies kit', 'kit supplies', 'green'], ['Clear loot bags', 'clearbags', 'warn'], ['Reset world', 'resetworld confirm', 'danger']);
     $('dbgSpawn').innerHTML = B.map(([l, c, k]) => `<button class="${k}" data-c="${c}">${l}</button>`).join('');
     const ids = Object.keys(SH.ITEMS).filter(id => ITEMS[id]);
-    $('dbgItems').innerHTML = ids.map(id => `<div data-id="${id}" title="${(ITEMS[id] || {}).name || id}"><img src="${icon(id)}" alt=""></div>`).join('');
+    const grid = $('dbgItems');
+    grid.innerHTML = ids.map(id => `<div data-id="${id}" title="${ITEMS[id].name || id}"><img alt="" data-icon="${id}"></div>`).join('');
+    this.watchIcons(grid);
     $('dbgSpawn').onclick = e => { const b = e.target.closest('button[data-c]'); if (b && b.classList.contains('danger') && !b.dataset.sure) { const t0 = b.textContent; b.dataset.sure = 1; b.textContent = 'Click again: wipes everything'; setTimeout(() => { delete b.dataset.sure; b.textContent = t0; }, 3000); return; } if (b && b.dataset.c.startsWith('map ')) { Explore.setAll(b.dataset.c === 'map reveal'); this.conLines(['> ' + b.dataset.c, b.dataset.c === 'map reveal' ? 'The whole map is revealed.' : 'The map is dark again, but for the town and where you stand.']); return; } if (b) { delete b.dataset.sure; send({ t: 'cmd', text: b.dataset.c }); this.conLines(['> ' + b.dataset.c], true); } };
     $('dbgItems').onclick = e => { const d = e.target.closest('div[data-id]'); if (d) send({ t: 'cmd', text: `give ${d.dataset.id}${e.shiftKey ? ' 5' : ''}` }); };
     document.querySelectorAll('#dbg .tabs span').forEach(t => t.onclick = () => { document.querySelectorAll('#dbg .tabs span').forEach(x => x.classList.toggle('on', x === t)); $('dbgSpawn').classList.toggle('hidden', t.dataset.tab !== 'spawn'); $('dbgItems').classList.toggle('hidden', t.dataset.tab !== 'items'); $('dbgPlayers').classList.toggle('hidden', t.dataset.tab !== 'players'); if (t.dataset.tab === 'players') send({ t: 'cmd', text: 'players' }); });
@@ -552,6 +574,13 @@ const UI = {
     const target = useTarget(c, Net.you);
     switch (target?.kind) {
       case 'locked': return;
+      case 'bench':
+        $('recipes').scrollTop = 0;
+        this.craftTab = target.tab;
+        return this.toggleCraft(true);
+      case 'benchJob':
+        queueAction('bench', target.id);
+        return queueAction('use', 1);
       case 'store': return this.openStore(target.id);
       case 'fire': return this.openFire(target.id);
       case 'fort': return Forts.panel(target.id);
@@ -747,14 +776,89 @@ const UI = {
     if (id === 'iron_cannon') return ['smithing', 'Weapons'];
     if (id.endsWith('_cannonball')) return ['ammo', 'Cannonballs'];
     if (it.kind === 'ammo' || /^(arrow|bolt)_/.test(id) || id === 'iron_ball' || id === 'silver_shot') return ['ammo', /^arrow/.test(id) ? 'Arrows' : /^bolt/.test(id) ? 'Bolts' : 'Shot and powder'];
-    if (id === 'shovel' || it.waterCap) return [r.station === 'anvil' ? 'smithing' : 'tools', 'Tools'];
-    if (r.station === 'anvil') return ['smithing', it.slot === 'off' ? 'Shields' : it.kind === 'wear' ? 'Armour' : W && /_pick$|_axe$/.test(id) && !/battleaxe|execaxe/.test(id) ? 'Tools' : W ? 'Weapons' : 'Bars, parts and pots'];
+    if (r.assembly) return [r.station, 'Assembly'];
+    if (it.head) return ['smithing', 'Weapon heads'];
+    if (it.armorPart) return ['smithing', 'Armor parts'];
+    if (it.handle) return ['weapons', 'Handles'];
+    if (['shovel', 'stone_pick', 'stone_axe', 'stone_knife', 'wood_spear'].includes(id)) return ['tools', 'Tools'];
+    if (W && /_(pick|axe)$/.test(id)) return ['tools', 'Metal tools'];
+    if (it.waterCap && r.station === 'anvil') return ['smithing', 'Farm equipment'];
+    if (['hoe','fishing_rod','bucket','torch','spyglass','crab_trap'].includes(id)) return ['supplies', 'Field equipment'];
+    if (W) return ['weapons', 'Other weapons'];
+    if (r.station === 'anvil') return ['smithing', 'Bars, parts and pots'];
     if (it.kind === 'wear' && it.slot !== 'off') return ['clothing', SH.PACKS[id] ? 'Packs' : it.slot === 'back' ? 'Capes and cloaks' : 'Clothes and armour'];
-    if (it.kind === 'tool' || id === 'torch' || id === 'bucket') return ['tools', !W || W.chop >= 1 || W.mine || ['hoe', 'fishing_rod', 'stone_knife', 'flint_knife', 'torch', 'bucket'].includes(id) ? 'Tools' : 'Weapons'];
     return ['supplies', it.kind === 'med' ? 'Medicine' : it.kind === 'food' || /^(skin|pluck)_/.test(id) ? 'Food' : 'Materials'];
   },
   craftCat(r) { return this.craftPlace(r)[0]; },
-  CRAFT_GROUPS: { tools: ['Tools', 'Weapons'], ammo: ['Arrows', 'Bolts', 'Shot and powder', 'Cannonballs'], clothing: ['Packs', 'Clothes and armour', 'Capes and cloaks'], supplies: ['Materials', 'Food', 'Medicine'], smithing: ['Bars, parts and pots', 'Tools', 'Weapons', 'Shields', 'Armour'], keys: ['Portal keys'] },
+  CRAFT_GROUPS: {
+    tools: ['Tools', 'Metal tools'],
+    weapons: ['Handles', 'Other weapons'],
+    armor: [],
+    smithing: ['Weapon heads', 'Armor parts', 'Bars, parts and pots', 'Farm equipment', 'Weapons'],
+    ammo: ['Arrows', 'Bolts', 'Shot and powder', 'Cannonballs'],
+    clothing: ['Packs', 'Clothes and armour', 'Capes and cloaks'],
+    supplies: ['Field equipment', 'Materials', 'Food', 'Medicine'],
+    keys: ['Portal keys']
+  },
+  craftNote(tab, stations, list, ready) {
+    if (ready || !['weapons', 'armor', 'smithing'].includes(tab)) return '';
+    const station = tab === 'smithing' ? 'anvil' : tab, bench = SH.STATIONS[station].name;
+    const here = stations[station];
+    let text = '';
+    if (here && !here.slots) text = bench + ' queue full. Finish an order with F.';
+    else if (tab === 'smithing') text = here ? 'Forge parts here, then fit them at a weapons or armor workbench.' : 'Stand at an anvil with metal bars to forge heads and armor parts.';
+    else if (tab === 'weapons') text = here ? 'Pair any forged head with a handle. Make handles here and heads at an anvil.' : 'Use a weapons workbench to make handles and fit forged heads.';
+    else text = here ? 'Bring forged parts or hides, then add a pelt or hide for padding.' : 'Use an armor workbench to line metal parts or make hide armor.';
+    return '<div class="craftNote">' + text + '</div>';
+  },
+  fitChoices: { weapons: {}, armor: {} },
+  // Only consider combinations the player can actually order. Keep the
+  // chosen head or pattern when a different handle or lining runs out.
+  fitting(list, supply, orderButtons) {
+    const weapon = this.craftTab === 'weapons', pick = this.fitChoices[this.craftTab];
+    const first = r => weapon ? r.assembly.head : r.assembly.design;
+    const second = r => weapon ? r.assembly.handle : r.assembly.padding;
+    const designs = new Map();
+    for (const r of list) {
+      const key = first(r);
+      if (!designs.has(key)) designs.set(key, []);
+      designs.get(key).push(r);
+    }
+    if (!designs.has(pick.first)) pick.first = first(list[0]);
+    const available = designs.get(pick.first);
+    const r = available.find(x => second(x) === pick.second) || available.find(x => {
+      const a = x.assembly;
+      return weapon ? a.handle === 'handle_' + SH.HEADS[SH.ITEMS[a.head].head].handle : a.padding === 'deer_hide';
+    }) || available[0];
+    const a = r.assembly, piece = a.head || a.part, mate = second(r), shield = a.style === 'shield';
+    const name = id => SH.ITEMS[id].name;
+    const option = (value, text, selected) => `<option value="${value}"${selected ? ' selected' : ''}>${escH(text)}</option>`;
+    const field = (key, label, id, qty, options) => {
+      const h = supply.have(id), stored = SH.materialCount(supply.stock, id);
+      const tip = `${name(id)} · ${h - stored} carried + ${stored} stored`;
+      return `<label title="${escH(tip)}"><img src="${icon(id)}" alt=""><span>${label}
+        <select data-fit="${key}" aria-label="${label}">${options}</select></span>
+        <small>${qty} / ${h}</small></label>`;
+    };
+    const parts = [...designs].map(([id, entries]) => {
+      const p = entries[0].assembly.part;
+      const text = weapon ? name(id) : SH.ITEMS[p].armorPart ? name(p) : name(id) + ' · ' + name(p);
+      return option(id, text, id === pick.first);
+    }).join('');
+    const options = available.map(x => option(second(x), name(second(x)), x === r)).join('');
+    const w = SH.WEAPONS[r.id];
+    const primary = field('first', weapon ? 'Weapon head' : 'Piece', piece, a.amount || 1, parts);
+    const secondary = field('second', weapon ? 'Handle' : shield ? 'Frame' : 'Padding', mate, shield ? 4 : 1, options);
+    const stats = weapon ? [w.twoH ? 'Two hands' : 'One hand', w.dmg + ' dmg', +w.speed.toFixed(2) + ' speed', +w.reach.toFixed(2) + ' m reach']
+      : Object.entries(SH.ITEMS[r.id].armor).map(([zone, x]) => '+' + +(x * 100).toFixed(1) + '% ' + zone);
+    if (piece === mate) stats.push(r.needs[piece] + ' ' + name(piece).toLowerCase() + ' total');
+    return `<section class="fitBench"><div class="fitTitle">Assemble ${weapon ? 'weapon' : shield ? 'shield' : 'armor'}<small>Need / Have</small></div>
+      ${primary}${secondary}
+      <div class="rec fitResult" aria-live="polite"><img src="${icon(r.id)}" alt="">
+        <div class="info"><div class="nm">${escH(r.name)}</div>
+          <div class="need">${stats.join(' · ')}</div><div class="fitWork">${SH.workOf(r)} s of work</div></div>
+        ${orderButtons(r, r.needs, false, supply)}</div></section>`;
+  },
   // Hand recipes draw from the player's tile. A bench across a border
   // keeps drawing from its own tile even when both are in reach.
   stationSupply(s, tiles) {
@@ -775,6 +879,11 @@ const UI = {
     if (tile && tiles) tiles.set(tile, supply);
     return supply;
   },
+  stationAllowed(s) {
+    const guild = Net.chars.get(Net.myId)?.look?.guild;
+    return !s.perm || s.perm === 'all' || !s.owner || s.owner === 'Town' || s.owner === Net.name ||
+      Social.inParty(s.owner) || (guild && s.og === guild);
+  },
   // A station can still do instant recipes when its work queue is full.
   // Match the server's closest station, including its interaction radius.
   craftSupplies() {
@@ -783,24 +892,29 @@ const UI = {
     const anchor = Net.you?.poolHex ? Net.you : c?.pos;
     const hand = this.stationSupply(c?.alive && !Level.p?.moba ? anchor : null, tiles);
     if (!c?.alive) return { hand, stations };
-    const guild = Net.chars.get(Net.myId)?.look?.guild;
     for (const [key, def] of Object.entries(SH.STATIONS)) {
-      const s = Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && (key === 'fire' ? SH.isCookingFire(s.type) && Structs.lit(s) : s.type === def.build));
-      if (!s) continue;
-      const allowed = !s.perm || s.perm === 'all' || !s.owner || s.owner === 'Town' || s.owner === Net.name || Social.inParty(s.owner) || (guild && s.og === guild);
-      if (allowed) stations[key] = { slots: Math.max(0, 6 - (s.orders?.length || 0)), ...this.stationSupply(s, tiles) };
+      const s = Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built &&
+        (key === 'fire' ? SH.isCookingFire(s.type) && Structs.lit(s) : s.type === def.build) && this.stationAllowed(s));
+      if (s) stations[key] = { slots: Math.max(0, 6 - (s.orders?.length || 0)), ...this.stationSupply(s, tiles) };
     }
     return { hand, stations };
+  },
+  craftState(supplies) {
+    // A status update with an unchanged inventory must leave open selectors alone.
+    const y = Net.you;
+    return JSON.stringify([this.craftTab, this.craftMetal, y?.dead, me()?.alive, y?.inv, y?.equip, y?.carry, supplies]);
+  },
+  refreshCraft() {
+    const supplies = this.craftSupplies();
+    if (this._craftAt !== this.craftState(supplies)) this.renderCraft(supplies);
   },
   tickCraft(dt) {
     // Other players can also use the storage or fill the work queue.
     if (!this.craftOpen || (this._craftT -= dt) > 0) return;
     this._craftT = .2;
-    const supplies = this.craftSupplies();
-    if (this._craftAt !== JSON.stringify(supplies)) this.renderCraft(supplies);
+    this.refreshCraft();
   },
   renderCraft(supplies = this.craftSupplies()) {
-    this._craftAt = JSON.stringify(supplies);
     const y = Net.you;
     if (!y) return;
     const { hand, stations } = supplies, spare = Object.create(null);
@@ -831,6 +945,20 @@ const UI = {
       return true;
     };
     const nm = (k, n) => SH.ITEMS[k] && !['branch', 'log', 'stone', 'fiber', 'plank'].includes(k) ? SH.ITEMS[k].name.toLowerCase() : k + (n > 1 ? (k === 'branch' ? 'es' : 's') : '');
+    const orderButtons = (r, needs, build, supply) => {
+      const wk = build ? 0 : SH.workOf(r);
+      const attr = build ? `data-b="${r.id}"` : `data-r="${r.id}"`;
+      const title = wk ? 'title="Press F at the station to work on this order, or let a crafter settler do it."' : '';
+      let buttons = `<button ${attr} ${title}>${build ? 'Place' : wk ? 'Order' : 'Craft'}</button>`;
+      if (!build) {
+        const mx = Math.min(wk ? supply.slots : 50, ...Object.entries(needs).map(([k, n]) => Math.floor(supply.have(k) / n)));
+        if (mx > 1) {
+          const sm = 'style="font-size:10px;padding:1px 5px;margin-top:2px"';
+          buttons = `<div style="display:flex;flex-direction:column;align-items:stretch">${buttons}${mx > 5 ? `<button ${sm} data-r="${r.id}" data-n="5">x5</button>` : ''}<button ${sm} data-r="${r.id}" data-n="${mx}" title="Craft as many as you can">All x${mx}</button></div>`;
+        }
+      }
+      return buttons;
+    };
     const row = (r, needs, build) => {
       const supply = build || !r.station ? hand : stations[r.station];
       let need = Object.entries(needs).map(([k, n]) => {
@@ -842,24 +970,26 @@ const UI = {
       if (r.tool === 'knife') need += ' · <span class="ok">knife</span>';
       if (r.station) need += ` · <span class="st">at ${SH.STATIONS[r.station].name.toLowerCase()}</span>`;
       const wk = build ? 0 : SH.workOf(r); if (wk) need += ` · <span class="st">${wk} s of work</span>`;
-      const ic = build ? '' : icon(r.icon || r.id);
-      const attr = build ? `data-b="${r.id}"` : `data-r="${r.id}"`;
-      const title = wk ? 'title="Press F at the station to work on this order, or let a crafter settler do it."' : '';
-      let buttons = `<button ${attr} ${title}>${build ? 'Place' : wk ? 'Order' : 'Craft'}</button>`;
-      if (!build) {
-        const mx = Math.min(wk ? supply.slots : 50, ...Object.entries(needs).map(([k, n]) => Math.floor(supply.have(k) / n)));
-        if (mx > 1) {
-          const sm = 'style="font-size:10px;padding:1px 5px;margin-top:2px"';
-          buttons = `<div style="display:flex;flex-direction:column;align-items:stretch">${buttons}${mx > 5 ? `<button ${sm} data-r="${r.id}" data-n="5">x5</button>` : ''}<button ${sm} data-r="${r.id}" data-n="${mx}" title="Craft as many as you can">All x${mx}</button></div>`;
-        }
-      }
-      return `<div class="rec" title="${(r.desc || '').replace(/"/g, '&quot;')}"><img src="${ic}" alt="" ${build ? 'style="visibility:hidden;width:0"' : ''}><div class="info"><div class="nm">${r.name}</div><div class="need">${need}</div></div>${buttons}</div>`;
+      const id = r.icon || r.id;
+      const thumb = build ? 'style="visibility:hidden;width:0"' : ICONS[id] ? `src="${ICONS[id]}"` : `data-icon="${id}"`;
+      const buttons = orderButtons(r, needs, build, supply);
+      return `<div class="rec" title="${(r.desc || '').replace(/"/g, '&quot;')}"><img ${thumb} alt=""><div class="info"><div class="nm">${r.name}</div><div class="need">${need}</div></div>${buttons}</div>`;
     };
-    const tabs = { tools: [], ammo: [], clothing: [], supplies: [], smithing: [], build: [], keys: [] };
-    if (!y.dead && me()?.alive) for (const r of SH.RECIPES) if (can(r)) tabs[this.craftCat(r)].push(r);
-    const groups = { house: [], camp: [], light: [], boats: [], pens: [], settle: [], furn: [], farm: [], craft: [], log: [], brick: [] }; for (const [id, b] of Object.entries(SH.BUILDS)) if (!b.hidden) groups[b.prefab ? 'house' : b.boat || b.piece === 'dock' ? 'boats' : SH.LIGHTS[id] && !b.furn ? 'light' : b.piece === 'pen' ? 'pens' : b.furn && id !== 'chest' ? 'furn' : id === 'town_banner' || id === 'guildstone' || id === 'stockpile' || id === 'bed' ? 'settle' : b.piece === 'plot' ? 'farm' : b.piece ? (b.mat ? 'brick' : 'log') : (SH.FIRES[id] && id !== 'campfire') || id === 'anvil' || id === 'sawmill' ? 'craft' : 'camp'].push({ id, name: b.name, needs: b.needs, desc: b.desc });
-    const label = { tools: 'Tools', ammo: 'Ammo', clothing: 'Clothing', supplies: 'Supplies', smithing: 'Smithing', build: 'Build', keys: 'Keys' };   // portal keys last, on a tab of their own
-    $('craftTabs').innerHTML = Object.keys(label).map(k => `<span data-ct="${k}" class="${k === this.craftTab ? 'on' : ''}">${label[k]}${tabs[k].length ? `<b>${tabs[k].length}</b>` : ''}</span>`).join('');
+    const label = { tools:'Tools', weapons:'Weapons', armor:'Armor', smithing:'Smithing', ammo:'Ammo', clothing:'Clothing', supplies:'Supplies', build:'Build', keys:'Keys' };
+    const tabs = Object.fromEntries(Object.keys(label).map(k => [k, []]));
+    const pairs = { weapons: [], armor: [] };
+    if (!y.dead && me()?.alive) for (const r of SH.RECIPES) {
+      if (!can(r)) continue;
+      if (r.assembly) pairs[r.station].push(r);
+      else tabs[this.craftCat(r)].push(r);
+    }
+    const groups = {};
+    for (const [group, ids] of Object.entries(BuildMode.groups()))
+      groups[group] = ids.map(id => ({ id, ...SH.BUILDS[id] }));
+    $('craftTabs').innerHTML = Object.keys(label).map(k => {
+      const n = tabs[k].length + (pairs[k]?.length || 0);
+      return `<span data-ct="${k}" class="${k === this.craftTab ? 'on' : ''}">${label[k]}${n ? `<b>${n}</b>` : ''}</span>`;
+    }).join('');
     const where = Object.entries(stations).map(([key, { count }]) => SH.STATIONS[key].name.toLowerCase() + (count ? ` (${count} linked)` : ''));
     const nearby = where.length ? 'Nearby · ' + where.join(', ') : '';
     const byHand = hand.count ? 'By hand (' + hand.count + ' linked)' : '';
@@ -875,13 +1005,20 @@ const UI = {
         if (metals.length) pick = `<div class="metalPick">${[['', 'All'], ...metals.map(m => [m, SH.WATER_METALS[m].name])].map(([m, n]) => `<span data-metal="${m}" class="${this.craftMetal === m ? 'on' : ''}"${m ? ` style="border-bottom-color:#${SH.WATER_METALS[m].col.toString(16).padStart(6, '0')}"` : ''}>${n}</span>`).join('')}</div>`;
         if (this.craftMetal) list = list.filter(r => this.recipeMetal(r) === this.craftMetal);
       }
-      html = pick + (this.CRAFT_GROUPS[this.craftTab].map(g => {
+      const fits = pairs[this.craftTab];
+      const assembly = fits?.length ? this.fitting(fits, stations[this.craftTab], orderButtons) : '';
+      const note = this.craftNote(this.craftTab, stations, list, !!assembly);
+      html = pick + note + assembly + this.CRAFT_GROUPS[this.craftTab].map(g => {
         const recipes = list.filter(r => this.craftPlace(r)[1] === g);
         if (this.craftTab === 'ammo') recipes.sort((a, b) => /_fire$/.test(a.id) - /_fire$/.test(b.id));
         return recipes.length ? `<div class="rgroup">${g}</div>` + recipes.map(r => row(r, r.needs, false)).join('') : '';
-      }).join('') || '<div class="craftEmpty">No recipes ready in this tab. Check your supplies, bag space and nearby stations.</div>');
+      }).join('');
+      if (!html) html = '<div class="craftEmpty">No recipes ready here. Check your supplies, bag space and nearby stations.</div>';
     }
+    this._craftAt = this.craftState(supplies);
+    this._recipeIcons?.disconnect();
     $('recipes').innerHTML = html; $('recipes').scrollTop = keepScroll;
+    this._recipeIcons = this.watchIcons($('recipes'));
   },
   handleDrop(dr, el) {
     const hbEl = el && el.closest('.hb'); if (hbEl) { const i = +hbEl.dataset.i; const j = Hotbar.slots.indexOf(dr.id); if (j >= 0) Hotbar.slots[j] = Hotbar.slots[i]; Hotbar.slots[i] = dr.id; Hotbar.known.add(dr.id); Hotbar.save(); Hotbar.render(true); return; }
@@ -949,7 +1086,7 @@ const UI = {
       $('wname').textContent += `   ${y.eqx?.main?.water || 0} / ${cap}`;
       $('whint').textContent = 'Click beside water to fill. Tap a plot to water it or hold for a row or patch.';
     }
-    if (this.craftOpen) this.renderCraft();
+    if (this.craftOpen) this.refreshCraft();
     if (G.invOpen) refreshDoll();
   }
 };
@@ -1022,9 +1159,9 @@ function nearbyPanel(c) {
   for (const s of Structs.map.values()) {
     if (!s.built || !Structs.sees(s)) continue;
     const B = SH.BUILDS[s.type], tower = s.type === 'claim_tower', fire = SH.FIRES[s.type];
-    if (tower ? Lane.side || (Net.localY || 0) >= (s.y || 0) + 2 : !fire && !B?.store) continue;
+    if (tower ? Lane.side || (Net.localY || 0) >= (s.y || 0) + 2 : !fire && !B?.store && !B?.craftTab) continue;
     const edge = Math.max(0, Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - s.r);
-    if (edge >= (tower || fire ? 2.2 : 1.6)) continue;
+    if (edge >= (tower || fire ? 2.2 : B.craftTab ? 1.4 : 1.6)) continue;
     count++;
     const y = s.y || 0, height = Math.min(B.h || 1, 1.6);
     const bottom = _ac.set(s.x, y, s.z), top = _aq.set(s.x, y + height, s.z);
@@ -1032,7 +1169,7 @@ function nearbyPanel(c) {
     const aimed = miss <= Math.min(.95, s.r);
     // Prefer the closest center under the pointer. Away from a target, keep
     // walk-up use and break close ties in favor of the smaller container.
-    const d = edge + (tower ? .25 : 0);
+    const d = edge + (tower ? .25 : B.craftTab ? (s.done?.some(q => q[0] === Net.name) ? -.2 : s.orders?.length ? -.1 : .1) : 0);
     const score = aimed ? miss - 1 : d;
     if (!pick || score < pick.score) pick = { s, d, aimed, score };
   }
@@ -1041,6 +1178,25 @@ function nearbyPanel(c) {
   let kind = 'store', text, quick;
   if (s.type === 'claim_tower') {
     text = `<kbd>F</kbd> ${s.owner === Net.name ? 'Your watchtower' : escH(s.owner) + "'s watchtower"} &middot; upkeep and stash`;
+  } else if (B.craftTab) {
+    const mine = s.done?.filter(q => q[0] === Net.name), order = s.orders?.[0];
+    if (mine?.length) {
+      kind = 'benchJob';
+      text = '<kbd>F</kbd> Collect ' + mine.map(([, id, n]) => (n > 1 ? n + ' ' : '') + (ITEMS[id]?.name || id)).join(', ');
+    } else if (!UI.stationAllowed(s)) {
+      kind = 'locked';
+      text = B.name + ' (locked)';
+    } else if (order) {
+      const [rid, progress, owner] = order, job = ITEMS[rid]?.name || rid;
+      kind = 'benchJob';
+      text = (c.working ? 'Working' : '<kbd>F</kbd> Work') + ' &middot; ' + job + ' <b>' + Math.round(progress * 100) + '%</b>';
+      if (owner !== Net.name) text += ' for ' + escH(owner);
+      if (s.orders.length > 1) text += ' &middot; ' + (s.orders.length - 1) + ' more waiting';
+      text += c.working ? ' &middot; Move to stop' : ' &middot; <kbd>I</kbd> Crafting';
+    } else {
+      kind = 'bench';
+      text = '<kbd>F</kbd> Use ' + B.name;
+    }
   } else if (SH.FIRES[s.type]) {
     kind = 'fire';
     text = `<kbd>F</kbd> Open ${SH.FIRES[s.type].name.toLowerCase()}${Structs.lit(s) ? '' : ' (not lit - add fuel)'}`;
@@ -1057,7 +1213,7 @@ function nearbyPanel(c) {
     }
   }
   if (count > 1) text += ' &middot; Point to choose';
-  return { kind, id: s.id, text, d, aimed, quick };
+  return { kind, id: s.id, text, d, aimed, quick, tab: B.craftTab };
 }
 // Measure in the same moving deck frame as the host. E draws a single
 // charge, F stows supplies or performs the displayed step on one mount.
@@ -1155,6 +1311,7 @@ function interactPrompt(c, y) {
     if (s.type === 'death_totem') { put(d, s.owner === Net.name ? `Your death totem: ${s.xp || 0} experience. Walk into it to win it back` : `${s.owner}'s death totem (${s.xp || 0} experience). Only they can claim it`); continue; }
     if (s.type === 'wagon' && s.built && Net.you && Net.you.carry && Net.you.carry.type === 'log' && Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - s.r < 1.5) put(-1, '<kbd>E</kbd> Load the logs into the wagon');
     if (s.type === 'wagon') { const td = Math.hypot(s.x + Math.sin(s.rot) * SH.WAGON.tongue - c.pos.x, s.z + Math.cos(s.rot) * SH.WAGON.tongue - c.pos.z); const hc = s.haul && Net.chars.get(s.haul); if (td < 1.1 && (!s.haul || (hc && hc.look && hc.look.sp))) put(td - 0.3, s.haul ? '<kbd>F</kbd> Unhitch the wagon' : '<kbd>F</kbd> Pull the wagon'); }
+    if (SH.BUILDS[s.type].craftTab) continue; // nearbyPanel resolves the exact bench under the cursor
     const mine = (s.done || []).filter(q => q[0] === Net.name); if (mine.length) { put(d - 0.2, `<kbd>F</kbd> Take your ${mine.map(q => `${q[2] > 1 ? q[2] + ' ' : ''}${ITEMS[q[1]] ? ITEMS[q[1]].name : q[1]}`).join(', ')}`); continue; }
     if (s.type === 'sawhorse' && !(s.orders && s.orders.length) && Net.you && Net.you.carry && Net.you.carry.type === 'log') { put(d - 0.15, `<kbd>F</kbd> Lay the ${(SH.WOODS[Net.you.carry.wood || 'oak'] || {}).name.toLowerCase()} log on the sawhorse and saw it`); continue; }
     if (s.orders && s.orders.length) { const o = s.orders[0], on = o[0] === 'plank' ? `${(SH.WOODS[o[3] || 'oak'] || {}).name} planks` : ((SH.RECIPES.find(r => r.id === o[0]) || {}).name || o[0]); const meWorking = c.working; put(d - 0.1, `${meWorking ? 'Working' : `<kbd>F</kbd> Work the ${nm}`}: ${on} <b>${Math.round(o[1] * 100)}%</b>${o[2] !== Net.name ? ` (for ${o[2]})` : ''}${s.orders.length > 1 ? ` · ${s.orders.length - 1} more waiting` : ''}${meWorking ? ' · move to stop' : ''}`); } }
@@ -1324,9 +1481,8 @@ function updateHUD(dt, h) {
   const gT = c.state === 'active' && !G.invOpen && !Net.mountId && !c.sleeping ? gatherPrompt(c, y, target) : '';
   let uT = target?.text || '';
   if (!uT && !Net.mountId && !c.sleeping && c.state === 'active' && !G.invOpen) {
-    const anvil = Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === 'anvil'), table = Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === 'crafting_table');
-    if (anvil) uT = 'Anvil — smithing recipes unlocked (<kbd>I</kbd>)';
-    else if (table) uT = 'Crafting table — table recipes unlocked (<kbd>I</kbd>)';
+    const bench = Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && (SH.BUILDS[s.type].craftTab || s.type === 'crafting_table') && UI.stationAllowed(s));
+    if (bench) uT = SH.BUILDS[bench.type].name + ' &middot; <kbd>I</kbd> Crafting';
   }
   txt = [gT, uT].filter(Boolean).join(' &nbsp;&nbsp;·&nbsp;&nbsp; ');
   if (WateringCan.hint) txt = WateringCan.hint + (txt && !WateringCan.charge ? '<br>' + txt : '');
@@ -1559,7 +1715,11 @@ function playerActions() {
     queueAction('atk', Input.dir);
     const d0 = c.mainDef; if (d0 && (d0.wtype !== 'melee' || d0.rod)) return;
     if (Net.sta >= 4 && (c.combat.st === 'idle' || c.combat.st === 'block')) {
-      const sp = d0 ? d0.speed : 1.7;
+      const off = c.dualOff();
+      if (off && (SH.ITEMS[off]?.assembly || SH.ITEMS[c.equip.main]?.assembly)) {
+        c.atkLeft = !c.hasRightHand() || G.time - (c.lastRightT ?? -Infinity) < 2.5;
+      }
+      const sp = c.atkLeft && off ? SH.WEAPONS[off].speed : d0 ? d0.speed : 1.7;
       c.combat.st = 'windup'; c.combat.dir = Input.dir; c.combat.t = 0; c.combat.dur = 0.3 / sp;
       Net.attackSeq = Net.seq + 1; Net.localAtk = 0.3;
     }
@@ -1574,7 +1734,7 @@ let last = performance.now(), acc = 0;
 const BuildMode = {
   on: false, tab: 'camp', idx: 0, q: '', searching: false, last: {}, rm: false,
   TABS: [['camp', 'Camp'], ['craft', 'Crafting'], ['house', 'Houses'], ['log', 'Log'], ['brick', 'Brick'], ['furn', 'Furniture'], ['settle', 'Settlement'], ['light', 'Lights'], ['farm', 'Farming'], ['pens', 'Pens'], ['boats', 'Boats']],
-  groupOf(id, b) { return b.prefab ? 'house' : b.boat || b.piece === 'dock' ? 'boats' : SH.LIGHTS[id] && !b.furn ? 'light' : b.piece === 'pen' ? 'pens' : b.furn && id !== 'chest' ? 'furn' : id === 'town_banner' || id === 'guildstone' || id === 'stockpile' || id === 'bed' ? 'settle' : b.piece === 'plot' ? 'farm' : b.piece ? (b.mat ? 'brick' : 'log') : (SH.FIRES[id] && id !== 'campfire') || id === 'anvil' || id === 'sawmill' ? 'craft' : 'camp'; },
+  groupOf(id, b) { return b.prefab ? 'house' : b.boat || b.piece === 'dock' ? 'boats' : SH.LIGHTS[id] && !b.furn ? 'light' : b.piece === 'pen' ? 'pens' : b.furn && id !== 'chest' ? 'furn' : id === 'town_banner' || id === 'guildstone' || id === 'stockpile' || id === 'bed' ? 'settle' : b.piece === 'plot' ? 'farm' : b.piece ? (b.mat ? 'brick' : 'log') : (SH.FIRES[id] && id !== 'campfire') || b.craftTab || id === 'sawmill' ? 'craft' : 'camp'; },
   groups() { if (this._g) return this._g; const g = {}; for (const [k] of this.TABS) g[k] = []; for (const [id, b] of Object.entries(SH.BUILDS)) if (!b.hidden) g[this.groupOf(id, b)].push(id); return (this._g = g); },
   list() { const q = this.q.trim().toLowerCase(); if (!q) return this.groups()[this.tab]; const out = []; for (const [k] of this.TABS) for (const id of this.groups()[k]) if (SH.BUILDS[id].name.toLowerCase().includes(q)) out.push(id); return out; },
   toggle(on) {
@@ -1733,7 +1893,10 @@ function frame(now) {
         else if (c.tele) c.tele.visible = false;
       }
       if (c.tag) c.tag.visible = c.alive && !(c.hiddenFx && !c.isPlayer);   // a vanished character's name goes with them
-      if (c.charging > 0.3 && c.weaponObj && Math.random() < 0.3) FXS.spawn(_sfx.copy(c.joints.haR).addScaledVector(c.bladeDir, c.reach * 0.9), rand(-0.3, 0.3), rand(0, 0.6), rand(-0.3, 0.3), 0xffe0a0, 0.25);
+      if (c.charging > 0.3 && c.weaponObj && Math.random() < 0.3) {
+        const off = c.atkLeft && c.bladeDirL && c.dualOff();
+        FXS.spawn(_sfx.copy(off ? c.joints.haL : c.joints.haR).addScaledVector(off ? c.bladeDirL : c.bladeDir, (off ? c.offDef.reach : c.reach) * 0.9), rand(-0.3, 0.3), rand(0, 0.6), rand(-0.3, 0.3), 0xffe0a0, 0.25);
+      }
     }
     for (const g of G.gibs) g.sync(); Fish.update(dt); Lag.mark('bodies');
     if (Preload.entering && G.player) G.camTarget.copy(G.player.pos).setY(G.player.gyS || 0);

@@ -1,7 +1,7 @@
 'use strict';
 // A blade runs along +Y with its cutting edges on X. All section drawings
 // below use millimetres from the original weapon socket, including the hilt.
-window.PlayBlades=({base,T,metal,mat,add,cyl,gem,path,plate,grip})=>{
+window.PlayBlades=({base,T,metal,mat,add,cyl,gem,path,plate,grip,part,size})=>{
  const {face,edge,shade,black,gold,brass,leather,wrap,wood,bone,accent,jewel}=mat;
  const great=base==='greatsword',saber=base==='cutlass',short=base==='dagger';
  const mm=x=>x*.001, sides=[-1,1],scaled=p=>p.map(mm);
@@ -19,6 +19,7 @@ window.PlayBlades=({base,T,metal,mat,add,cyl,gem,path,plate,grip})=>{
  // Each longitudinal strip has its own surface normal. The fuller is a true
  // hollow with a narrow metal floor, so the ridges catch the light in a swing.
  function forge(sections,cross,finish){
+   if(part==='handle')return;
    const groups=new Map();
    for(const f of sides){
      let prior;
@@ -78,13 +79,16 @@ window.PlayBlades=({base,T,metal,mat,add,cyl,gem,path,plate,grip})=>{
    const profile=[[-1,0],[-.75,.69],[-.31,1],[-.19,.69],[-.063,.69],[.063,.69],[.19,.69],[.31,1],[.75,.69],[1,0]];
    const rare=['mythril','star','darksteel','magmite','dwarven'].includes(metal);
    const vein=rare?accent:brass;
-   if(rare&&(great||base==='sword'))mark();
+   if(part!=='handle'&&rare&&(great||base==='sword'))mark();
+   const foot=size?size.socket-size.length:0;
    if(great){
      // Broad ricasso, secondary parrying ears, then a long taper to a steel point.
      forge([[55,0,33,11],[115,0,33,11],[163,0,25,10],[205,0,25,10],
        [216,0,48,10],[246,0,55,8],[259,0,37,9],[344,0,40,9],
        [920,0,29,7],[998,0,25,6],[1120,0,0,0]],profile,
        [edge,face,shade,black,vein,black,shade,face,edge]);
+     inlay(brass,[[0,135],[6,160],[0,192],[-6,160]],8.6,5);
+     if(part==='head')return;
      const wing=[[12,40],[50,44],[95,60],[130,88],[149,125],[118,110],
        [91,83],[62,79],[42,89],[46,72],[18,71]];
      for(const s of sides){
@@ -100,11 +104,10 @@ window.PlayBlades=({base,T,metal,mat,add,cyl,gem,path,plate,grip})=>{
      seal(62,22,21);
      // Arrow-shaped crest runs up both sides of the ricasso.
      inlay(gold,[[-10,84],[0,90],[10,84],[0,107]],22.1,1.3);
-     inlay(brass,[[0,135],[6,160],[0,192],[-6,160]],8.6,5);
-     grip(-.232,.032,.0185,leather,wrap);
+     grip(size?foot+.05:-.232,.032,.0185,leather,wrap);
      disk(brass,-98,20,9);disk(gold,-98,21,3);
      disk(shade,31,22,11,27);disk(gold,26,23,3);
-     pommel(-256,26)
+     pommel(size?foot*1000+26:-256,26)
    }else if(saber){
      // Single-edged clip point. Move the spine away from the sharpened edge
      // as the belly swells, then pull it back into the point.
@@ -125,17 +128,19 @@ window.PlayBlades=({base,T,metal,mat,add,cyl,gem,path,plate,grip})=>{
    }else if(short){
      forge([[20,0,24,9],[52,0,24,9],[67,0,19,8],[108,0,20,8],[219,0,12,6],[280,0,0,0]],
        [[-1,0],[-.65,.6],[-.09,1],[.09,1],[.65,.6],[1,0]],[edge,face,vein,shade,edge]);
-     grip(-.091,.018,.0158,leather,wrap);
+     if(part==='head')return;
+     grip(size?foot+.033:-.091,.018,.0158,leather,wrap);
      for(const s of sides){
        shape(shade,[[0,16],[37*s,17],[54*s,39],[33*s,33],[21*s,40],[0,35]],25,0,1.5);
        inlay(gold,[[10*s,20],[35*s,20],[50*s,36],[34*s,28]],13,1.3)
      }
-     seal(28,13,13);pommel(-106,18)
+     seal(28,13,13);pommel(size?foot*1000+18:-106,18)
    }else{
      forge([[30,0,31,9],[85,0,32,9],[138,0,29,8],[465,0,24,7],
        [606,0,21,6],[666,0,17,5],[740,0,0,0]],profile,
        [edge,face,shade,black,vein,black,shade,face,edge]);
-     grip(-.115,.018,.017,leather,wrap);
+     if(part==='head')return;
+     grip(size?foot+.042:-.115,.018,.017,leather,wrap);
      // The arming sword uses downturned quillons and a stepped lozenge.
      for(const s of sides){
        const reflect=p=>p.map(([x,y])=>[s*x,y]);
@@ -145,7 +150,7 @@ window.PlayBlades=({base,T,metal,mat,add,cyl,gem,path,plate,grip})=>{
      }
      shape(brass,[[-31,34],[0,15],[31,34],[0,86]],35,0,2);
      inlay(black,[[-23,35],[0,22],[23,35],[0,76]],18,1.5);
-     seal(40,19,15);pommel(-134,23)
+     seal(40,19,15);pommel(size?foot*1000+23:-134,23)
    }
  }
  function knapped(){

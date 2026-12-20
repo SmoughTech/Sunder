@@ -145,7 +145,13 @@ window.HatFit=(()=>{
     }
    }
   }
-  if(steelHat){
+  if(item.panels){
+   surface(leather);
+   Wardrobe.paneling(p,item,(u,v,d)=>dome(u*tau,.9-.768*v,d),14,4,1000*S);
+   band(gold,.096,.133,6);
+   if(!frog)for(const s of [-1,1])cheek(s,leather,gold,true);
+   if(frog||rep)visor()
+  }else if(steelHat){
    surface(steel);band(dark,.004,.154,4.5);
    edge(gold,a=>dome(a,.017,6*S),3.3,100);
    edge(rim,a=>dome(a,.146,5*S),2.02,96);
@@ -446,7 +452,8 @@ window.HatFit=(()=>{
     }
     crestPlate(...pt,23*S,false)
   }
-  if(sig)insignia();
+  if(item.panels)crestPlate(...dome(0,.16,13*S),12*S,false);
+  else if(sig)insignia();
   else if(guard)starGuard();
   else if(great)greatHelm();
   else if(kettle)brim(steel,gold,64,'helm_kettle');
@@ -462,6 +469,11 @@ window.HatFit=(()=>{
     curve(p,bone,[at,[at[0]+s*36*S,at[1]+44*S,at[2]+44*S],[at[0]+s*28*S,at[1]+111*S,at[2]+39*S]],t=>S*(24*(1-t)+.6),18,9)
    }
   }else clothHat();
+  if(item.lining){
+    const fur=Wardrobe.cloth(item.lining);
+    band(fur,.002,.088,8);
+    edge(fur,a=>dome(a,.012,9*S),4.1,74)
+  }
   merge(p);return p
  }
  return {fit}

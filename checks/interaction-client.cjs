@@ -64,6 +64,35 @@ const { chromium } = require('playwright');
     assert.equal((await point(3)).id, 2, 'out of range');
     await page.evaluate('Net.localY = 4');
     assert.equal(await page.evaluate('nearbyPanel(me())'), null, 'above the tower base');
+    // Idle benches open the right crafting page, even beside another bench.
+    await page.evaluate(() => {
+      Net.localY = 0; Structs.map.clear();
+      for (const [id,type,x,z] of [[9,'anvil',-1.25,0],[10,'weapons_bench',1.3,0],[11,'armor_bench',0,1.45]]) {
+        Structs.map.set(id, {id,type,x,z,y:0,r:SH.BUILDS[type].r,owner:'Town',built:true});
+      }
+    });
+    for (const [id,tab] of [[9,'smithing'],[10,'weapons'],[11,'armor']]) {
+      assert.equal((await point(id)).kind, 'bench');
+      await page.keyboard.press('f');
+      assert.equal(await page.evaluate('UI.craftOpen && UI.craftTab'), tab, errors.join(', '));
+      await page.keyboard.press('Escape');
+      assert.ok(await page.evaluate('!G.invOpen && !UI.craftOpen && !Menu.open'));
+    }
+    await page.evaluate(() => {
+      Structs.map.get(10).orders = [['copper_sword', .25, Net.name]];
+      Structs.map.get(11).done = [[Net.name, 'copper_helm_kettle', 1]];
+    });
+    for (const [id,action] of [[10,/Work.*25%/],[11,/Collect.*Kettle Hat/]]) {
+      const t = await point(id);
+      assert.equal(t.kind, 'benchJob');
+      assert.match(t.text, action);
+      await page.keyboard.press('f');
+      assert.equal(await page.evaluate('Net.queued.use && Net.queued.bench'), id);
+      await page.evaluate('Net.queued = {}');
+    }
+    await page.evaluate("Object.assign(Structs.map.get(10), {owner:'Stranger',perm:'owner'})");
+    assert.equal((await point(10)).kind, 'locked');
+    assert.ok(await page.evaluate('!UI.craftSupplies().stations.weapons'));
     // Use the same overlapping panel targets for E. No storage window opens.
     await page.evaluate(() => {
       Net.localY = 0; Structs.map.clear();
@@ -96,6 +125,6 @@ const { chromium } = require('playwright');
     await page.evaluate('Net.deck = { id: 20, lvl: 0 }');
     assert.ok(await page.evaluate('!quickDeposit(me(),Net.you)'), 'no shore deposit from a ship');
     assert.deepEqual(errors, []);
-    console.log('Nearby interaction checks passed for stockpiles, tower, chest, fire, locks, range and deck.');
+    console.log('Nearby interaction checks passed for stockpiles, tower, chest, fire, smithing benches, locks, range and deck.');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

@@ -88,7 +88,9 @@ window.PlayPolearms=(()=>{
    return pose
  }
  function place(s,c,B,w,turn){
-   const style=shapes[w.userData.shape]||forged;
+   // Use the fitted head's actual tip on polearms assembled at the bench.
+   const rig=w.userData;
+   const style=rig.handle ? { ...forged, tip:rig.tip, rear:rig.rightHand } : shapes[rig.shape]||forged;
    const [rear,lead,height,pitch,bearing,open,roll]=motion(w,s,style);
    const {sz,W,D,L,broad}=B,k=w.scale.y;
    // The shaft always lies on a tangent to the breastplate. Its ferrule

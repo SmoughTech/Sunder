@@ -64,8 +64,8 @@ window.PlayGrips=(()=>{
          bind('L',main,main.userData.leadGrip??.34)
        }else{
          const great=/greatsword/.test(def.base||def.id||s.equip.main);
-         bind('R',main,great?-.026:.108);
-         bind('L',main,great?-.17:-.099);
+         bind('R',main,main.userData.rightHand??(great?-.026:.108));
+         bind('L',main,main.userData.leftHand??(great?-.17:-.099));
          // When the hilt goes across the body the leading wrist rides
          // above the pommel hand. The elbow solver gets the same hint.
          const {x,y}=goals.R.axis;
@@ -76,14 +76,14 @@ window.PlayGrips=(()=>{
        // Follow the D grip as the wrist turns across the haft.
        const a=PlayCombat.dig(s);
        bind('R',main,socket(s.equip.main,def)-PlayCombat.shovelSlide*a,0,new V(a,1-a,0))
-     }else bind('R',main,socket(s.equip.main,def))
+     }else bind('R',main,main.userData.rightHand??socket(s.equip.main,def))
    }
    if(!goals.L&&off&&s.offObj&&other&&s.carry?.type!=='log'){
      // Torches stay in the left hand even when the main weapon is slung.
      if(other.id==='torch')bind('L',off);
      else if(!sheath){
        if(other.shield)bind('L',off,0,m.gearFX?.strap?-.056:0);
-       else bind('L',off,socket(s.equip.off,other))
+       else bind('L',off,off.userData.rightHand??socket(s.equip.off,other))
      }
    }
    const horse=s.mountC;

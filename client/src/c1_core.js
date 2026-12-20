@@ -535,8 +535,8 @@ defItem('quiver', { name: 'Quiver', slot: 'quiver', cat: 'Accessory', desc: 'Wor
 
 defItem('stone_axe', { name: 'Stone Axe', slot: 'main', cat: 'Tool', wtype: 'melee', dmg: 16, speed: 1.0, reach: 0.56, kind: 'cut', dism: 0.7, knock: 3, desc: 'Chops standing trees, branches off fallen trees, and trunks into logs.' });
 defItem('stone_pick', { name: 'Stone Pickaxe', slot: 'main', cat: 'Tool', wtype: 'melee', dmg: 14, speed: 0.9, reach: 0.56, kind: 'pierce', dism: 0.2, knock: 3, desc: 'Breaks boulders into stones.' });
-defItem('stone_knife', { name: 'Stone Knife', slot: 'main', cat: 'Tool', wtype: 'melee', dmg: 11, speed: 1.5, reach: 0.26, kind: 'cut', dism: 0.45, knock: 2, desc: 'Fast and short.' });
-defItem('wood_spear', { name: 'Wooden Spear', slot: 'main', cat: 'Weapon', wtype: 'melee', twoH: true, spear: true, dmg: 20, speed: 1.0, reach: 1.3, kind: 'pierce', dism: 0.2, knock: 4, offGrip: 0.45, desc: 'Long reach, two-handed thrusts.' });
+defItem('stone_knife', { name: 'Stone Knife', slot: 'main', cat: 'Tool', wtype: 'melee', dmg: 11, speed: 1.5, reach: 0.26, kind: 'cut', dism: 0.45, knock: 2, desc: 'A skinning knife for game and hides.' });
+defItem('wood_spear', { name: 'Stone Spear', slot: 'main', cat: 'Weapon', wtype: 'melee', twoH: true, spear: true, dmg: 20, speed: 1.0, reach: 1.3, kind: 'pierce', dism: 0.2, knock: 4, offGrip: 0.45, desc: 'Long reach, two-handed thrusts.' });
 defItem('iron_axe', { name: 'Iron Axe', slot: 'main', cat: 'Tool', wtype: 'melee', dmg: 22, speed: 1.05, reach: 0.6, kind: 'cut', dism: 0.9, knock: 3, desc: 'Chops trees, branches and logs twice as fast as stone.' });
 defItem('iron_pick', { name: 'Iron Pickaxe', slot: 'main', cat: 'Tool', wtype: 'melee', dmg: 19, speed: 0.95, reach: 0.6, kind: 'pierce', dism: 0.25, knock: 3, desc: 'Breaks boulders twice as fast and gets more ore out of them.' });
 defItem('spyglass', { name: 'Spyglass', slot: 'main', cat: 'Tool', wtype: 'melee', spy: true, dmg: 2, speed: 1.0, reach: 0.6, kind: 'blunt', dism: 0, knock: 1, desc: 'Hold it and hold left mouse to see much farther, towards where you point. Without one the camera only pulls back so far.' });
@@ -615,13 +615,13 @@ defItem('brick', { name: 'Brick', slot: null, cat: 'Building', desc: 'Fired clay
 defItem('raw_tile', { name: 'Unfired Roof Tile', slot: null, cat: 'Resource', desc: 'Soft clay tile. Fire it in a brick kiln.' });
 defItem('roof_tile', { name: 'Roof Tile', slot: null, cat: 'Building', desc: 'Fired clay tile for tile roofs.' });
 defItem('iron_ore', { name: 'Iron Ore', slot: null, cat: 'Resource', desc: 'Mined from rusty boulders on cliffs and slopes. Smelt it in a furnace.' });
-defItem('iron_bar', { name: 'Iron Bar', slot: null, cat: 'Metal', desc: 'Smelted iron. Forge it into tools, weapons and armor at an anvil.' });
+defItem('iron_bar', { name: 'Iron Bar', slot: null, cat: 'Metal', desc: 'Forge tools, weapon heads and armor parts at an anvil.' });
 /* ores, metals and the tools forged from each metal */
 { const SHM = window.SHARED; const where = { flint: 'meadows, plains and the badlands', copper: 'meadows, plains, forest and badlands', tin: 'meadows, plains, swamps', coal: 'forests, swamps, taiga and badlands', iron: 'forests, swamps, taiga, the Rime and badlands', titanium: 'taiga, the Rime and badlands', obsidian: 'the Cinderwaste', mythril: 'the Rime', magmite: 'the Cinderwaste', star: 'fallen stars in the far, dangerous lands' };
   for (const k in SHM.ORES) { const O = SHM.ORES[k]; if (k === 'iron') continue; const bar = O.bar ? ` Smelt it in a furnace into ${SHM.ITEMS[O.bar].name.toLowerCase()}s.` : k === 'coal' ? ' Good fuel, and folded into iron at an anvil it makes steel.' : k === 'flint' ? ' Knap it into a flint knife.' : ' Knap it into an obsidian dagger, or hammer it into darksteel.';
     defItem(O.item, { name: SHM.ITEMS[O.item].name, slot: null, cat: 'Resource', desc: `Mined from boulders in ${where[k]}. Needs a pick of hardness ${O.hard} or more.${bar}` }); }
   defItem('tin_bar', { name: 'Tin Bar', slot: null, cat: 'Metal', desc: 'Soft and pale. Three copper bars and one tin make four bronze at an anvil.' });
-  for (const m in SHM.METALS) { const M = SHM.METALS[m]; if (m !== 'iron') defItem(M.bar, { name: SHM.ITEMS[M.bar].name, slot: null, cat: 'Metal', desc: `${M.name}: forge it into tools and swords at an anvil.` });
+  for (const m in SHM.METALS) { const M = SHM.METALS[m]; if (m !== 'iron') defItem(M.bar, { name: SHM.ITEMS[M.bar].name, slot: null, cat: 'Metal', desc: `${M.name}: forge tools, heads and armor parts at an anvil.` });
     for (const t of ['pick', 'axe', 'sword']) { const id = SHM.metalTool(m, t); const W0 = SHM.WEAPONS[id]; if (m === 'iron') { if (ITEMS[id]) Object.assign(ITEMS[id], { dmg: W0.dmg }); continue; }
       defItem(id, { name: SHM.ITEMS[id].name, slot: 'main', cat: t === 'sword' ? 'One-handed sword' : 'Tool', wtype: 'melee', dmg: W0.dmg, speed: W0.speed, reach: W0.reach, kind: W0.kind, dism: W0.dism, knock: W0.knock, metal: m,
         desc: t === 'pick' ? `Breaks ore up to hardness ${M.mine}.` : t === 'axe' ? `Chops ${M.chop}× as fast as stone.` : `A ${M.name.toLowerCase()} arming sword.` }); }
@@ -650,7 +650,7 @@ defItem('game_meat', { name: 'Raw Game Meat', slot: null, cat: 'Food', food: 4, 
 defItem('game_steak', { name: 'Game Steak', slot: null, cat: 'Food', food: 24, desc: 'Cooked over a fire. Filling.' });
 defItem('wolf_pelt', { name: 'Wolf Pelt', slot: null, cat: 'Hide', desc: 'Two make a wolf pelt cloak at a crafting table.' });
 defItem('bear_pelt', { name: 'Bear Pelt', slot: null, cat: 'Hide', desc: 'Makes a heavy bearskin cloak at a crafting table.' });
-defItem('lurker_hide', { name: 'Lurker Hide', slot: null, cat: 'Hide', desc: 'Scaly hide from the fens. Makes a tough mantle at a crafting table.' });
+defItem('lurker_hide', { name: 'Lurker Hide', slot: null, cat: 'Hide', desc: 'Make scale armor or padding at an armor workbench, or a mantle at a crafting table.' });
 defItem('skinned_rabbit', { name: 'Skinned Rabbit', slot: null, cat: 'Food', food: 5, desc: 'Cook it on a campfire. Also tames mountain lions.' });
 defItem('cooked_rabbit', { name: 'Roast Rabbit', slot: null, cat: 'Food', food: 30, desc: 'Crisp and filling.' });
 defItem('plucked_chicken', { name: 'Plucked Chicken', slot: null, cat: 'Food', food: 5, desc: 'Cook it on a campfire.' });
@@ -713,10 +713,24 @@ const DOT_TEX = (() => {
 })();
 
 // Pickups, workstations and icons share the equipped item factories.
+// Derive grip, range and protection from the same definition used for hits.
+for (const [id, part] of Object.entries(SHARED.ITEMS)) {
+  if (part.head || part.handle || part.armorPart) {
+    defItem(id, { ...part, slot: null, cat: part.head ? 'Weapon head' : part.handle ? 'Handle' : 'Armor parts' });
+  } else if (part.assembly?.kind === 'weapon') {
+    const w = SHARED.WEAPONS[id];
+    defItem(id, { ...ITEMS[part.base], ...part, ...w, wtype: 'melee', cat: w.twoH ? 'Two-handed weapon' : 'One-handed weapon',
+      twoH: !!w.twoH, spear: !!w.spear, offGrip: w.offGrip });
+  } else if (part.assembly?.kind === 'armor') {
+    defItem(id, { ...ITEMS[part.base], ...part, cat: part.slot === 'off' ? 'Shield' : 'Armor' });
+  }
+}
 function weaponModel(id) { return PlayHD.buildWeapon(id); }
 function armorModel(id) { return PlayHD.buildWearable(id); }
 
 function resourceModel(id) {
+  if (SHARED.ITEMS[id]?.head || SHARED.ITEMS[id]?.handle) return weaponModel(id);
+  if (SHARED.ITEMS[id]?.armorPart) return armorModel(id);
   const g = new THREE.Group();
   const page = ITEMS[id];
   if (page?.learn) {

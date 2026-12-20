@@ -229,8 +229,25 @@ html.joining #joinStatus{display:flex;flex-direction:column;align-items:center;c
 .cookrow{display:flex;align-items:center;gap:8px;margin:4px 0}.cookrow img{width:30px;height:30px}.cookrow span{flex:1}
 .mini{background:linear-gradient(#3a2f1c,#241c10);color:var(--gold2);border:1px solid var(--gold);padding:5px 10px;border-radius:3px;cursor:pointer;font:600 12px Georgia,serif}
 .mini[disabled]{opacity:.4;cursor:default}
-.craftTabs{display:flex;border-bottom:1px solid var(--line);flex:none}.craftTabs span{flex:1 1 auto;text-align:center;padding:8px 1px 7px;font:600 10px system-ui;letter-spacing:0;white-space:nowrap;color:var(--dim);cursor:pointer;border-bottom:2px solid transparent;user-select:none}
-.craftTabs span.on{color:var(--gold2);border-bottom-color:var(--gold2)}.craftTabs span b{display:inline-block;min-width:12px;margin-left:2px;padding:0 3px;border-radius:8px;background:#3a5a2a;color:#d8f0c8;font-size:10px}
+.craftTabs{display:flex;flex-wrap:wrap;border-bottom:1px solid var(--line);flex:none}.craftTabs span{min-width:0;box-sizing:border-box;flex:1 0 20%;text-align:center;padding:6px 0 5px;font:600 10px system-ui;letter-spacing:0;white-space:nowrap;color:var(--dim);cursor:pointer;border-bottom:2px solid transparent;user-select:none}
+.craftTabs span.on{color:var(--gold2);border-bottom-color:var(--gold2)}.craftTabs span b{display:inline-block;min-width:12px;margin-left:2px;padding:0 2px;border-radius:8px;background:#3a5a2a;color:#d8f0c8;font-size:9px}
+.craftTabs span:hover,.craftTabs span.on{background:#c6a55b10}
+.craftNote{margin:8px 12px 4px;padding:6px 9px;border-left:2px solid #947644;font-size:11px;color:#d5c4a2;line-height:1.45;background:#d0a3490a}
+.fitBench{margin:8px 9px;border:1px solid #846437;border-radius:4px;background:linear-gradient(150deg,#35291888,#15120f88);overflow:hidden}
+.fitTitle,.fitBench label{display:flex;align-items:center;gap:7px;padding:4px 9px;font:11px system-ui;color:#cfbc94}
+.fitTitle{justify-content:space-between;font:normal 14px Georgia,serif;letter-spacing:.035em;color:var(--gold2);padding-top:9px}
+.fitTitle small{font:10px system-ui;color:var(--dim)}
+.fitBench label img{width:29px;height:29px;border-radius:3px;background:#130f0a66}
+.fitBench label span{min-width:0;flex:1;font-size:10px;color:#cfbc94}
+.fitBench label img,.fitBench label small{margin-top:14px}
+.fitBench select{display:block;width:100%;margin-top:2px;cursor:pointer;border:1px solid #6c5737;border-radius:3px;padding:5px 3px;color:#f0e5c9;background:#231e16;font:12px Georgia,serif;text-overflow:ellipsis}
+.fitBench select:hover,.fitBench select:focus-visible{border-color:var(--gold2);outline:none}
+.fitBench label small{font-variant-numeric:tabular-nums;min-width:40px;text-align:right;color:#afd89d;font-size:11px}
+.fitResult{border:0;border-top:1px solid #544127;background:#16100969;padding:8px;gap:7px;margin-top:4px}
+.fitResult img{width:55px;height:55px;background:radial-gradient(#c99d4a22,transparent)}
+.fitResult .nm{color:var(--gold2);line-height:1.1}
+.fitResult .need{line-height:1.35;color:#e2d5bb;margin-top:4px}
+.fitResult .fitWork{color:#bf9d5c;font-size:10px;margin-top:3px}
 .craftBar{padding:6px 14px;font-size:11px;color:var(--dim);flex:none;border-bottom:1px solid rgba(255,255,255,.05)}
 #recipes{overflow-y:auto;flex:1;min-height:0;scrollbar-width:thin;scrollbar-color:#5a4a30 transparent}#recipes::-webkit-scrollbar{width:7px}#recipes::-webkit-scrollbar-thumb{background:#5a4a30;border-radius:4px}
 .rec .need .st{color:#c8b070}.rec .need .st.no{color:#e08a70}.craftEmpty{padding:24px 14px;text-align:center;color:var(--dim);font-size:12px}
@@ -2585,8 +2602,8 @@ defItem('quiver', { name: 'Quiver', slot: 'quiver', cat: 'Accessory', desc: 'Wor
 
 defItem('stone_axe', { name: 'Stone Axe', slot: 'main', cat: 'Tool', wtype: 'melee', dmg: 16, speed: 1.0, reach: 0.56, kind: 'cut', dism: 0.7, knock: 3, desc: 'Chops standing trees, branches off fallen trees, and trunks into logs.' });
 defItem('stone_pick', { name: 'Stone Pickaxe', slot: 'main', cat: 'Tool', wtype: 'melee', dmg: 14, speed: 0.9, reach: 0.56, kind: 'pierce', dism: 0.2, knock: 3, desc: 'Breaks boulders into stones.' });
-defItem('stone_knife', { name: 'Stone Knife', slot: 'main', cat: 'Tool', wtype: 'melee', dmg: 11, speed: 1.5, reach: 0.26, kind: 'cut', dism: 0.45, knock: 2, desc: 'Fast and short.' });
-defItem('wood_spear', { name: 'Wooden Spear', slot: 'main', cat: 'Weapon', wtype: 'melee', twoH: true, spear: true, dmg: 20, speed: 1.0, reach: 1.3, kind: 'pierce', dism: 0.2, knock: 4, offGrip: 0.45, desc: 'Long reach, two-handed thrusts.' });
+defItem('stone_knife', { name: 'Stone Knife', slot: 'main', cat: 'Tool', wtype: 'melee', dmg: 11, speed: 1.5, reach: 0.26, kind: 'cut', dism: 0.45, knock: 2, desc: 'A skinning knife for game and hides.' });
+defItem('wood_spear', { name: 'Stone Spear', slot: 'main', cat: 'Weapon', wtype: 'melee', twoH: true, spear: true, dmg: 20, speed: 1.0, reach: 1.3, kind: 'pierce', dism: 0.2, knock: 4, offGrip: 0.45, desc: 'Long reach, two-handed thrusts.' });
 defItem('iron_axe', { name: 'Iron Axe', slot: 'main', cat: 'Tool', wtype: 'melee', dmg: 22, speed: 1.05, reach: 0.6, kind: 'cut', dism: 0.9, knock: 3, desc: 'Chops trees, branches and logs twice as fast as stone.' });
 defItem('iron_pick', { name: 'Iron Pickaxe', slot: 'main', cat: 'Tool', wtype: 'melee', dmg: 19, speed: 0.95, reach: 0.6, kind: 'pierce', dism: 0.25, knock: 3, desc: 'Breaks boulders twice as fast and gets more ore out of them.' });
 defItem('spyglass', { name: 'Spyglass', slot: 'main', cat: 'Tool', wtype: 'melee', spy: true, dmg: 2, speed: 1.0, reach: 0.6, kind: 'blunt', dism: 0, knock: 1, desc: 'Hold it and hold left mouse to see much farther, towards where you point. Without one the camera only pulls back so far.' });
@@ -2665,13 +2682,13 @@ defItem('brick', { name: 'Brick', slot: null, cat: 'Building', desc: 'Fired clay
 defItem('raw_tile', { name: 'Unfired Roof Tile', slot: null, cat: 'Resource', desc: 'Soft clay tile. Fire it in a brick kiln.' });
 defItem('roof_tile', { name: 'Roof Tile', slot: null, cat: 'Building', desc: 'Fired clay tile for tile roofs.' });
 defItem('iron_ore', { name: 'Iron Ore', slot: null, cat: 'Resource', desc: 'Mined from rusty boulders on cliffs and slopes. Smelt it in a furnace.' });
-defItem('iron_bar', { name: 'Iron Bar', slot: null, cat: 'Metal', desc: 'Smelted iron. Forge it into tools, weapons and armor at an anvil.' });
+defItem('iron_bar', { name: 'Iron Bar', slot: null, cat: 'Metal', desc: 'Forge tools, weapon heads and armor parts at an anvil.' });
 /* ores, metals and the tools forged from each metal */
 { const SHM = window.SHARED; const where = { flint: 'meadows, plains and the badlands', copper: 'meadows, plains, forest and badlands', tin: 'meadows, plains, swamps', coal: 'forests, swamps, taiga and badlands', iron: 'forests, swamps, taiga, the Rime and badlands', titanium: 'taiga, the Rime and badlands', obsidian: 'the Cinderwaste', mythril: 'the Rime', magmite: 'the Cinderwaste', star: 'fallen stars in the far, dangerous lands' };
   for (const k in SHM.ORES) { const O = SHM.ORES[k]; if (k === 'iron') continue; const bar = O.bar ? ` Smelt it in a furnace into ${SHM.ITEMS[O.bar].name.toLowerCase()}s.` : k === 'coal' ? ' Good fuel, and folded into iron at an anvil it makes steel.' : k === 'flint' ? ' Knap it into a flint knife.' : ' Knap it into an obsidian dagger, or hammer it into darksteel.';
     defItem(O.item, { name: SHM.ITEMS[O.item].name, slot: null, cat: 'Resource', desc: `Mined from boulders in ${where[k]}. Needs a pick of hardness ${O.hard} or more.${bar}` }); }
   defItem('tin_bar', { name: 'Tin Bar', slot: null, cat: 'Metal', desc: 'Soft and pale. Three copper bars and one tin make four bronze at an anvil.' });
-  for (const m in SHM.METALS) { const M = SHM.METALS[m]; if (m !== 'iron') defItem(M.bar, { name: SHM.ITEMS[M.bar].name, slot: null, cat: 'Metal', desc: `${M.name}: forge it into tools and swords at an anvil.` });
+  for (const m in SHM.METALS) { const M = SHM.METALS[m]; if (m !== 'iron') defItem(M.bar, { name: SHM.ITEMS[M.bar].name, slot: null, cat: 'Metal', desc: `${M.name}: forge tools, heads and armor parts at an anvil.` });
     for (const t of ['pick', 'axe', 'sword']) { const id = SHM.metalTool(m, t); const W0 = SHM.WEAPONS[id]; if (m === 'iron') { if (ITEMS[id]) Object.assign(ITEMS[id], { dmg: W0.dmg }); continue; }
       defItem(id, { name: SHM.ITEMS[id].name, slot: 'main', cat: t === 'sword' ? 'One-handed sword' : 'Tool', wtype: 'melee', dmg: W0.dmg, speed: W0.speed, reach: W0.reach, kind: W0.kind, dism: W0.dism, knock: W0.knock, metal: m,
         desc: t === 'pick' ? `Breaks ore up to hardness ${M.mine}.` : t === 'axe' ? `Chops ${M.chop}× as fast as stone.` : `A ${M.name.toLowerCase()} arming sword.` }); }
@@ -2700,7 +2717,7 @@ defItem('game_meat', { name: 'Raw Game Meat', slot: null, cat: 'Food', food: 4, 
 defItem('game_steak', { name: 'Game Steak', slot: null, cat: 'Food', food: 24, desc: 'Cooked over a fire. Filling.' });
 defItem('wolf_pelt', { name: 'Wolf Pelt', slot: null, cat: 'Hide', desc: 'Two make a wolf pelt cloak at a crafting table.' });
 defItem('bear_pelt', { name: 'Bear Pelt', slot: null, cat: 'Hide', desc: 'Makes a heavy bearskin cloak at a crafting table.' });
-defItem('lurker_hide', { name: 'Lurker Hide', slot: null, cat: 'Hide', desc: 'Scaly hide from the fens. Makes a tough mantle at a crafting table.' });
+defItem('lurker_hide', { name: 'Lurker Hide', slot: null, cat: 'Hide', desc: 'Make scale armor or padding at an armor workbench, or a mantle at a crafting table.' });
 defItem('skinned_rabbit', { name: 'Skinned Rabbit', slot: null, cat: 'Food', food: 5, desc: 'Cook it on a campfire. Also tames mountain lions.' });
 defItem('cooked_rabbit', { name: 'Roast Rabbit', slot: null, cat: 'Food', food: 30, desc: 'Crisp and filling.' });
 defItem('plucked_chicken', { name: 'Plucked Chicken', slot: null, cat: 'Food', food: 5, desc: 'Cook it on a campfire.' });
@@ -2763,10 +2780,24 @@ const DOT_TEX = (() => {
 })();
 
 // Pickups, workstations and icons share the equipped item factories.
+// Derive grip, range and protection from the same definition used for hits.
+for (const [id, part] of Object.entries(SHARED.ITEMS)) {
+  if (part.head || part.handle || part.armorPart) {
+    defItem(id, { ...part, slot: null, cat: part.head ? 'Weapon head' : part.handle ? 'Handle' : 'Armor parts' });
+  } else if (part.assembly?.kind === 'weapon') {
+    const w = SHARED.WEAPONS[id];
+    defItem(id, { ...ITEMS[part.base], ...part, ...w, wtype: 'melee', cat: w.twoH ? 'Two-handed weapon' : 'One-handed weapon',
+      twoH: !!w.twoH, spear: !!w.spear, offGrip: w.offGrip });
+  } else if (part.assembly?.kind === 'armor') {
+    defItem(id, { ...ITEMS[part.base], ...part, cat: part.slot === 'off' ? 'Shield' : 'Armor' });
+  }
+}
 function weaponModel(id) { return PlayHD.buildWeapon(id); }
 function armorModel(id) { return PlayHD.buildWearable(id); }
 
 function resourceModel(id) {
+  if (SHARED.ITEMS[id]?.head || SHARED.ITEMS[id]?.handle) return weaponModel(id);
+  if (SHARED.ITEMS[id]?.armorPart) return armorModel(id);
   const g = new THREE.Group();
   const page = ITEMS[id];
   if (page?.learn) {
@@ -3637,7 +3668,7 @@ class Character {
     if (dt > 0) { const v = _tc.subVectors(dir, e.p), sp = v.length() / dt; e.p.copy(dir); const tgt = sp > 2.2 ? v.normalize() : _tc.copy(fwd).addScaledVector(dir, -fwd.dot(dir)); if (tgt.lengthSq() > 1e-4) e.d.lerp(tgt.normalize(), 1 - Math.exp(-dt * (sp > 2.2 ? 30 : 7))).normalize(); }
     e.ref.crossVectors(e.d, dir); if (e.ref.lengthSq() < 1e-4) e.ref.set(1, 0, 0); return e.ref;
   }
-  headed(id) { return id === 'axe' || id === 'iron_axe' || id === 'execaxe' || id === 'iron_pick'; }
+  headed(id) { id = ITEMS[id]?.base || id; return id === 'axe' || id === 'iron_axe' || id === 'execaxe' || id === 'iron_pick'; }
   /* a second weapon in the off hand (and a main hand that leaves it free) */
   dualOff() { return this.offObj && this.hasLeftHand() ? SHARED.dualOff(this.equip) : null; }
   wtype() { const d = this.mainDef; return d && this.weaponObj ? d.wtype : 'fists'; }
@@ -5838,7 +5869,7 @@ const Items = {
     if (it.lit != null && !it.rest) this.unlit(it);
     const o = it.obj; if (o.userData.stuck) { o.position.set(d.x, d.y, d.z); return; } o.rotation.order = 'YXZ';
     // only tools and gear are laid flat; resources, food and carcasses rest the way they are modelled
-    const res = d.type === 'branch' || d.type === 'log' || d.type === 'stone' || d.type === 'bag' || !ITEMS[d.type] || !ITEMS[d.type].slot;
+    const res = !ITEMS[d.type]?.slot && !o.userData.head && !o.userData.handle;
     if (it.rest) {
       o.position.set(d.x, d.y, d.z);
       if (res) o.rotation.set(0, it.ry, 0);
@@ -6090,6 +6121,10 @@ function advanceNetSwing(c, dt) {
 function syncNetSwing(c, st, row) {
   const a = c.combat, local = SWING_RANK[a.st], incoming = SWING_RANK[st];
   const dir = SH.DIRS[row[8]] || 'right', dur = row[10] || 0.3, t = row[9] * (row[10] || 0);
+  // The host alternates hands for 2.5 seconds after the previous swing.
+  // Base prediction on an acknowledged attack: a rejected click never
+  // advances the sequence. Recovery starts when the last strike ends.
+  if (c.isPlayer && incoming && Net.ackSeen >= Net.attackSeq) c.lastRightT = row[14] & 8192 ? null : G.time - t;
   // Let the last few frames play out, and ignore the tail of a completed
   // swing arriving during the next click. Interrupts still apply immediately.
   if (local === 3 && st === 'idle') return;
@@ -7288,6 +7323,24 @@ function structModel(type, ghost, frac, d) {
     g.add(mk(box(1.3, 0.12, 1.0), m(0x8a6a44), 0, 0.06, 0)); for (const x of [-0.6, 0.6]) g.add(mk(box(0.08, 0.7, 1.0), m(0x6a4a2a), x, 0.4, 0));
     if (!ghost && d && d.inv) { const n = Object.values(d.inv).reduce((a, k) => a + k, 0), ids = Object.keys(d.inv).filter(k => !/seed/.test(k)).slice(0, 6);
       for (let i = 0; i < Math.min(9, Math.ceil(n / 6)); i++) { const id = ids[i % Math.max(1, ids.length)]; if (!id) break; const o = resourceModel(id); o.position.set(-0.35 + (i % 3) * 0.35, 0.14 + Math.floor(i / 3) * 0.12, -0.25 + (i % 2) * 0.4); o.scale.setScalar(1.6); g.add(o); } }
+  } else if (type === 'weapons_bench' || type === 'armor_bench') {
+    // Keep the placement silhouette legible through the translucent ghost.
+    const add = (geo, col, x, y, z) => { const o = mk(geo, m(col), x, y, z); g.add(o); return o; };
+    add(box(1.85, .08, .90), 0xb37844, 0, .86, 0);
+    add(box(1.63, .04, .65), 0x64391f, 0, .248, 0);
+    for (const x of [-.855, .855]) for (const z of [-.39, .39]) add(box(.11, .82, .11), 0x96603b, x, .41, z);
+    if (type === 'armor_bench') {
+      add(cyl(.16, .064, .45, 8), 0x552f1e, -.347, 1.125, -.023);
+      add(cyl(.25, .19, .36, 8), 0x717684, -.347, 1.22, -.023).scale.z = .7;
+      for (const side of [-1, 1]) add(cyl(.076, .117, .14, 8), 0xb8bec0, -.347 + side * .25, 1.35, -.023);
+      add(cyl(.173, .16, .384, 12), 0x717684, .424, 1.092, .109);
+    } else {
+      add(cyl(.247, .247, .128, 14), 0x837872, .565, 1.18, -.13).rotation.z = Math.PI / 2;
+      for (const x of [-.721, .138]) add(box(.066, .565, .072), 0x64391f, x, 1.168, -.361);
+      for (const y of [1.055, 1.213, 1.371]) add(box(1.11, .064, .064), 0xc98d50, -.285, y, -.28);
+      add(box(1.6, .045, .11), 0xb8bec0, 0, .94, .174);
+      add(box(.052, .061, .39), 0xcd8737, -.41, .94, .174);
+    }
   } else if (type === 'crafting_table') {
     const top = mk(box(1.25, 0.08, 0.72), m(0x9a7448), 0, 0.82, 0); g.add(top);
     for (const [x, z] of [[-0.55, -0.28], [0.55, -0.28], [-0.55, 0.28], [0.55, 0.28]]) g.add(mk(box(0.09, 0.8, 0.09), m(0x6a4a2a), x, 0.4, z));
@@ -8590,7 +8643,7 @@ function makeIcon(id) {
   const d = ITEMS[id] || {}; const model = buildItemModel(id), pose = new THREE.Group(); pose.add(model);
   const vis = o => { let p = o; while (p) { if (!p.visible) return false; p = p.parent; } return true; };
   const bounds = () => { pose.updateMatrixWorld(true); const b = new THREE.Box3(), t = new THREE.Box3(); pose.traverse(o => { if (!o.isMesh || !vis(o) || (o.material && o.material.visible === false) || !o.geometry) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); t.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); if (isFinite(t.min.x) && t.getSize(_ic2).length() < 20) b.union(t); }); if (b.isEmpty()) b.setFromObject(pose); return b; };
-  const jewel = id.startsWith('ring_') || id.startsWith('neck_'), hand = d.slot === 'main' || d.slot === 'off';
+  const jewel = id.startsWith('ring_') || id.startsWith('neck_'), hand = d.slot === 'main' || d.slot === 'off' || d.head || d.handle;
   let dir = new V3(0.35, 0.45, 1);
   if (id.startsWith('neck_')) { model.rotation.x = 1.25; dir.set(0.1, 0.1, 1); }
   else if (id.startsWith('ring_')) { model.rotation.set(0.25, -0.6, 0); dir.set(0, 0.25, 1); }
@@ -8618,7 +8671,7 @@ function makeIcon(id) {
   const url = iconCv.toDataURL(); iconScene.remove(pose); dollRenderer.setSize(DOLL_W * 2, DOLL_H * 2, false);
   // The wearable and forge factories own their geometry. Their materials
   // and textures are shared with the models in the world.
-  if (hand || ['head','chest','legs','feet','hands','back','quiver'].includes(d.slot)) {
+  if (hand || d.armorPart || ['head','chest','legs','feet','hands','back','quiver'].includes(d.slot)) {
     model.traverse(o => o.geometry?.dispose());
   }
   ICONS[id] = url; return url;
@@ -8698,6 +8751,13 @@ const UI = {
     $('lootList').addEventListener('click', e => { const r = e.target.closest('.lrow[data-id]'); if (!r) return; send(r.dataset.idx != null ? { t: 'take', id: +r.dataset.id, idx: +r.dataset.idx } : { t: 'take', id: +r.dataset.id }); });
     $('fireOut').onclick = () => { const s0 = this.fireId && Structs.map.get(this.fireId); if (s0) send({ t: 'fire', id: this.fireId, op: Structs.fuelNow(s0) > 0 ? 'out' : 'light' }); };
     $('recipes').addEventListener('click', e => { { const mp = e.target.closest('span[data-metal]'); if (mp) { this.craftMetal = mp.dataset.metal; this.renderCraft(); return; } } const b = e.target.closest('button[data-r]'); if (b) send({ t: 'craft', id: b.dataset.r, n: +(b.dataset.n || (e.shiftKey ? 5 : 1)) }); const p = e.target.closest('button[data-b]'); if (p) Build.start(p.dataset.b); if (e.target.closest('button[data-rm]')) Build.startRemove(); });
+    $('recipes').addEventListener('change', e => {
+      const key = e.target.dataset.fit;
+      if (!key || !this.fitChoices[this.craftTab]) return;
+      this.fitChoices[this.craftTab][key] = e.target.value;
+      this.renderCraft();
+      $('recipes').querySelector('[data-fit="' + key + '"]')?.focus({preventScroll:true});
+    });
     $('craftTabs').addEventListener('click', e => { const t = e.target.closest('[data-ct]'); if (t) { this.craftTab = t.dataset.ct; this.renderCraft(); } });
     $('fireClose').onclick = () => this.closeFire();
     $('fuelBtn').onclick = e => { if (this.fireId) send({ t: 'fire', id: this.fireId, op: 'fuel', item: e.currentTarget.dataset.item }); };
@@ -8792,13 +8852,28 @@ const UI = {
   },
   conLines(lines, isInput) { if (this._perfWait && !isInput) { this._perfWait = false; setTimeout(() => this.conCopy(this._perfMark || 0), 0); } if (Net.admin || (lines[0] && /Access granted/.test(lines[0]))) { this.buildDebug(); $('dbg').classList.remove('hidden'); } const el = $('conLog'); for (const l of lines) { const d = document.createElement('div'); d.textContent = l; if (isInput) d.className = 'in'; el.appendChild(d); } el.scrollTop = el.scrollHeight; },
   focus() { G.uiFocus = this.conOpen || this.chatOpen || Menu.open || BuildMode.searching; if (G.uiFocus) { Input.keys = {}; Input.lDown = Input.rDown = false; } },
+  // First-time model renders are expensive. Only request thumbnails near the
+  // visible part of the list, especially at an anvil with every metal in stock.
+  watchIcons(grid) {
+    const visible = new IntersectionObserver(entries => {
+      for (const entry of entries) if (entry.isIntersecting) {
+        const img = entry.target;
+        img.src = icon(img.dataset.icon);
+        visible.unobserve(entry.target);
+      }
+    }, { root: grid, rootMargin: '60px' });
+    for (const img of grid.querySelectorAll('img[data-icon]')) visible.observe(img);
+    return visible;
+  },
   buildDebug() {
     if (this.dbgBuilt) return; this.dbgBuilt = true;
     const B = [['Civilian', 'spawn civ', 'green'], ['Crowd ×6', 'spawn civ 6', 'green'], ['Guard', 'spawn guard', 'blue'], ['Bandit', 'spawn bandit', 'red'], ['Knight', 'spawn knight', 'red'], ['Archer', 'spawn archer', 'red'], ['Battle Mage', 'spawn mage', 'red'], ['Bandits ×5', 'spawn bandit 5', 'red'], ['Battle 6v6', 'battle', ''], ['Weapon kit', 'kit weapons', ''], ['Armor kit', 'kit armor', ''], ['Loot rain', 'lootrain', ''], ['Heal me', 'heal', 'green'], ['Clear bodies', 'clear', ''], ['Kill NPCs', 'kill npcs', 'red'], ['Daytime', 'time 12', ''], ['Night', 'time 22', ''], ['Raid: basic', 'raid basic', 'warn'], ['Raid: hard', 'raid hard', 'warn'], ['Raid: brutal', 'raid brutal', 'red'], ['Raid: nightmare', 'raid nightmare', 'red'], ['Raid: insane', 'raid insane', 'danger'], ['Raid: off', 'raid off', ''], ['Weather: clear', 'weather clear', ''], ['Rain', 'weather rain', ''], ['Storm', 'weather storm', 'warn'], ['Delete all boats', 'boats clear', 'red'], ['Reveal map', 'map reveal', 'green'], ['Hide map', 'map hide', 'warn'], ['Snow', 'weather snow', ''], ['Snow storm', 'weather blizzard', 'warn'], ['Spring', 'season spring', 'green'], ['Summer', 'season summer', 'green'], ['Autumn', 'season autumn', 'warn'], ['Winter', 'season winter', 'blue'], ['Regrow forest', 'regrow', ''], ['Finish my sites', 'build', ''], ['Unflag me', 'unflag', ''], ['Save world', 'save', '']];
     B.push(['Level up', 'levelup', 'green'], ['Level up ×5', 'levelup 5', 'green'], ['Supplies kit', 'kit supplies', 'green'], ['Clear loot bags', 'clearbags', 'warn'], ['Reset world', 'resetworld confirm', 'danger']);
     $('dbgSpawn').innerHTML = B.map(([l, c, k]) => `<button class="${k}" data-c="${c}">${l}</button>`).join('');
     const ids = Object.keys(SH.ITEMS).filter(id => ITEMS[id]);
-    $('dbgItems').innerHTML = ids.map(id => `<div data-id="${id}" title="${(ITEMS[id] || {}).name || id}"><img src="${icon(id)}" alt=""></div>`).join('');
+    const grid = $('dbgItems');
+    grid.innerHTML = ids.map(id => `<div data-id="${id}" title="${ITEMS[id].name || id}"><img alt="" data-icon="${id}"></div>`).join('');
+    this.watchIcons(grid);
     $('dbgSpawn').onclick = e => { const b = e.target.closest('button[data-c]'); if (b && b.classList.contains('danger') && !b.dataset.sure) { const t0 = b.textContent; b.dataset.sure = 1; b.textContent = 'Click again: wipes everything'; setTimeout(() => { delete b.dataset.sure; b.textContent = t0; }, 3000); return; } if (b && b.dataset.c.startsWith('map ')) { Explore.setAll(b.dataset.c === 'map reveal'); this.conLines(['> ' + b.dataset.c, b.dataset.c === 'map reveal' ? 'The whole map is revealed.' : 'The map is dark again, but for the town and where you stand.']); return; } if (b) { delete b.dataset.sure; send({ t: 'cmd', text: b.dataset.c }); this.conLines(['> ' + b.dataset.c], true); } };
     $('dbgItems').onclick = e => { const d = e.target.closest('div[data-id]'); if (d) send({ t: 'cmd', text: `give ${d.dataset.id}${e.shiftKey ? ' 5' : ''}` }); };
     document.querySelectorAll('#dbg .tabs span').forEach(t => t.onclick = () => { document.querySelectorAll('#dbg .tabs span').forEach(x => x.classList.toggle('on', x === t)); $('dbgSpawn').classList.toggle('hidden', t.dataset.tab !== 'spawn'); $('dbgItems').classList.toggle('hidden', t.dataset.tab !== 'items'); $('dbgPlayers').classList.toggle('hidden', t.dataset.tab !== 'players'); if (t.dataset.tab === 'players') send({ t: 'cmd', text: 'players' }); });
@@ -8814,6 +8889,13 @@ const UI = {
     const target = useTarget(c, Net.you);
     switch (target?.kind) {
       case 'locked': return;
+      case 'bench':
+        $('recipes').scrollTop = 0;
+        this.craftTab = target.tab;
+        return this.toggleCraft(true);
+      case 'benchJob':
+        queueAction('bench', target.id);
+        return queueAction('use', 1);
       case 'store': return this.openStore(target.id);
       case 'fire': return this.openFire(target.id);
       case 'fort': return Forts.panel(target.id);
@@ -9009,14 +9091,89 @@ const UI = {
     if (id === 'iron_cannon') return ['smithing', 'Weapons'];
     if (id.endsWith('_cannonball')) return ['ammo', 'Cannonballs'];
     if (it.kind === 'ammo' || /^(arrow|bolt)_/.test(id) || id === 'iron_ball' || id === 'silver_shot') return ['ammo', /^arrow/.test(id) ? 'Arrows' : /^bolt/.test(id) ? 'Bolts' : 'Shot and powder'];
-    if (id === 'shovel' || it.waterCap) return [r.station === 'anvil' ? 'smithing' : 'tools', 'Tools'];
-    if (r.station === 'anvil') return ['smithing', it.slot === 'off' ? 'Shields' : it.kind === 'wear' ? 'Armour' : W && /_pick$|_axe$/.test(id) && !/battleaxe|execaxe/.test(id) ? 'Tools' : W ? 'Weapons' : 'Bars, parts and pots'];
+    if (r.assembly) return [r.station, 'Assembly'];
+    if (it.head) return ['smithing', 'Weapon heads'];
+    if (it.armorPart) return ['smithing', 'Armor parts'];
+    if (it.handle) return ['weapons', 'Handles'];
+    if (['shovel', 'stone_pick', 'stone_axe', 'stone_knife', 'wood_spear'].includes(id)) return ['tools', 'Tools'];
+    if (W && /_(pick|axe)$/.test(id)) return ['tools', 'Metal tools'];
+    if (it.waterCap && r.station === 'anvil') return ['smithing', 'Farm equipment'];
+    if (['hoe','fishing_rod','bucket','torch','spyglass','crab_trap'].includes(id)) return ['supplies', 'Field equipment'];
+    if (W) return ['weapons', 'Other weapons'];
+    if (r.station === 'anvil') return ['smithing', 'Bars, parts and pots'];
     if (it.kind === 'wear' && it.slot !== 'off') return ['clothing', SH.PACKS[id] ? 'Packs' : it.slot === 'back' ? 'Capes and cloaks' : 'Clothes and armour'];
-    if (it.kind === 'tool' || id === 'torch' || id === 'bucket') return ['tools', !W || W.chop >= 1 || W.mine || ['hoe', 'fishing_rod', 'stone_knife', 'flint_knife', 'torch', 'bucket'].includes(id) ? 'Tools' : 'Weapons'];
     return ['supplies', it.kind === 'med' ? 'Medicine' : it.kind === 'food' || /^(skin|pluck)_/.test(id) ? 'Food' : 'Materials'];
   },
   craftCat(r) { return this.craftPlace(r)[0]; },
-  CRAFT_GROUPS: { tools: ['Tools', 'Weapons'], ammo: ['Arrows', 'Bolts', 'Shot and powder', 'Cannonballs'], clothing: ['Packs', 'Clothes and armour', 'Capes and cloaks'], supplies: ['Materials', 'Food', 'Medicine'], smithing: ['Bars, parts and pots', 'Tools', 'Weapons', 'Shields', 'Armour'], keys: ['Portal keys'] },
+  CRAFT_GROUPS: {
+    tools: ['Tools', 'Metal tools'],
+    weapons: ['Handles', 'Other weapons'],
+    armor: [],
+    smithing: ['Weapon heads', 'Armor parts', 'Bars, parts and pots', 'Farm equipment', 'Weapons'],
+    ammo: ['Arrows', 'Bolts', 'Shot and powder', 'Cannonballs'],
+    clothing: ['Packs', 'Clothes and armour', 'Capes and cloaks'],
+    supplies: ['Field equipment', 'Materials', 'Food', 'Medicine'],
+    keys: ['Portal keys']
+  },
+  craftNote(tab, stations, list, ready) {
+    if (ready || !['weapons', 'armor', 'smithing'].includes(tab)) return '';
+    const station = tab === 'smithing' ? 'anvil' : tab, bench = SH.STATIONS[station].name;
+    const here = stations[station];
+    let text = '';
+    if (here && !here.slots) text = bench + ' queue full. Finish an order with F.';
+    else if (tab === 'smithing') text = here ? 'Forge parts here, then fit them at a weapons or armor workbench.' : 'Stand at an anvil with metal bars to forge heads and armor parts.';
+    else if (tab === 'weapons') text = here ? 'Pair any forged head with a handle. Make handles here and heads at an anvil.' : 'Use a weapons workbench to make handles and fit forged heads.';
+    else text = here ? 'Bring forged parts or hides, then add a pelt or hide for padding.' : 'Use an armor workbench to line metal parts or make hide armor.';
+    return '<div class="craftNote">' + text + '</div>';
+  },
+  fitChoices: { weapons: {}, armor: {} },
+  // Only consider combinations the player can actually order. Keep the
+  // chosen head or pattern when a different handle or lining runs out.
+  fitting(list, supply, orderButtons) {
+    const weapon = this.craftTab === 'weapons', pick = this.fitChoices[this.craftTab];
+    const first = r => weapon ? r.assembly.head : r.assembly.design;
+    const second = r => weapon ? r.assembly.handle : r.assembly.padding;
+    const designs = new Map();
+    for (const r of list) {
+      const key = first(r);
+      if (!designs.has(key)) designs.set(key, []);
+      designs.get(key).push(r);
+    }
+    if (!designs.has(pick.first)) pick.first = first(list[0]);
+    const available = designs.get(pick.first);
+    const r = available.find(x => second(x) === pick.second) || available.find(x => {
+      const a = x.assembly;
+      return weapon ? a.handle === 'handle_' + SH.HEADS[SH.ITEMS[a.head].head].handle : a.padding === 'deer_hide';
+    }) || available[0];
+    const a = r.assembly, piece = a.head || a.part, mate = second(r), shield = a.style === 'shield';
+    const name = id => SH.ITEMS[id].name;
+    const option = (value, text, selected) => `<option value="${value}"${selected ? ' selected' : ''}>${escH(text)}</option>`;
+    const field = (key, label, id, qty, options) => {
+      const h = supply.have(id), stored = SH.materialCount(supply.stock, id);
+      const tip = `${name(id)} · ${h - stored} carried + ${stored} stored`;
+      return `<label title="${escH(tip)}"><img src="${icon(id)}" alt=""><span>${label}
+        <select data-fit="${key}" aria-label="${label}">${options}</select></span>
+        <small>${qty} / ${h}</small></label>`;
+    };
+    const parts = [...designs].map(([id, entries]) => {
+      const p = entries[0].assembly.part;
+      const text = weapon ? name(id) : SH.ITEMS[p].armorPart ? name(p) : name(id) + ' · ' + name(p);
+      return option(id, text, id === pick.first);
+    }).join('');
+    const options = available.map(x => option(second(x), name(second(x)), x === r)).join('');
+    const w = SH.WEAPONS[r.id];
+    const primary = field('first', weapon ? 'Weapon head' : 'Piece', piece, a.amount || 1, parts);
+    const secondary = field('second', weapon ? 'Handle' : shield ? 'Frame' : 'Padding', mate, shield ? 4 : 1, options);
+    const stats = weapon ? [w.twoH ? 'Two hands' : 'One hand', w.dmg + ' dmg', +w.speed.toFixed(2) + ' speed', +w.reach.toFixed(2) + ' m reach']
+      : Object.entries(SH.ITEMS[r.id].armor).map(([zone, x]) => '+' + +(x * 100).toFixed(1) + '% ' + zone);
+    if (piece === mate) stats.push(r.needs[piece] + ' ' + name(piece).toLowerCase() + ' total');
+    return `<section class="fitBench"><div class="fitTitle">Assemble ${weapon ? 'weapon' : shield ? 'shield' : 'armor'}<small>Need / Have</small></div>
+      ${primary}${secondary}
+      <div class="rec fitResult" aria-live="polite"><img src="${icon(r.id)}" alt="">
+        <div class="info"><div class="nm">${escH(r.name)}</div>
+          <div class="need">${stats.join(' · ')}</div><div class="fitWork">${SH.workOf(r)} s of work</div></div>
+        ${orderButtons(r, r.needs, false, supply)}</div></section>`;
+  },
   // Hand recipes draw from the player's tile. A bench across a border
   // keeps drawing from its own tile even when both are in reach.
   stationSupply(s, tiles) {
@@ -9037,6 +9194,11 @@ const UI = {
     if (tile && tiles) tiles.set(tile, supply);
     return supply;
   },
+  stationAllowed(s) {
+    const guild = Net.chars.get(Net.myId)?.look?.guild;
+    return !s.perm || s.perm === 'all' || !s.owner || s.owner === 'Town' || s.owner === Net.name ||
+      Social.inParty(s.owner) || (guild && s.og === guild);
+  },
   // A station can still do instant recipes when its work queue is full.
   // Match the server's closest station, including its interaction radius.
   craftSupplies() {
@@ -9045,24 +9207,29 @@ const UI = {
     const anchor = Net.you?.poolHex ? Net.you : c?.pos;
     const hand = this.stationSupply(c?.alive && !Level.p?.moba ? anchor : null, tiles);
     if (!c?.alive) return { hand, stations };
-    const guild = Net.chars.get(Net.myId)?.look?.guild;
     for (const [key, def] of Object.entries(SH.STATIONS)) {
-      const s = Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && (key === 'fire' ? SH.isCookingFire(s.type) && Structs.lit(s) : s.type === def.build));
-      if (!s) continue;
-      const allowed = !s.perm || s.perm === 'all' || !s.owner || s.owner === 'Town' || s.owner === Net.name || Social.inParty(s.owner) || (guild && s.og === guild);
-      if (allowed) stations[key] = { slots: Math.max(0, 6 - (s.orders?.length || 0)), ...this.stationSupply(s, tiles) };
+      const s = Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built &&
+        (key === 'fire' ? SH.isCookingFire(s.type) && Structs.lit(s) : s.type === def.build) && this.stationAllowed(s));
+      if (s) stations[key] = { slots: Math.max(0, 6 - (s.orders?.length || 0)), ...this.stationSupply(s, tiles) };
     }
     return { hand, stations };
+  },
+  craftState(supplies) {
+    // A status update with an unchanged inventory must leave open selectors alone.
+    const y = Net.you;
+    return JSON.stringify([this.craftTab, this.craftMetal, y?.dead, me()?.alive, y?.inv, y?.equip, y?.carry, supplies]);
+  },
+  refreshCraft() {
+    const supplies = this.craftSupplies();
+    if (this._craftAt !== this.craftState(supplies)) this.renderCraft(supplies);
   },
   tickCraft(dt) {
     // Other players can also use the storage or fill the work queue.
     if (!this.craftOpen || (this._craftT -= dt) > 0) return;
     this._craftT = .2;
-    const supplies = this.craftSupplies();
-    if (this._craftAt !== JSON.stringify(supplies)) this.renderCraft(supplies);
+    this.refreshCraft();
   },
   renderCraft(supplies = this.craftSupplies()) {
-    this._craftAt = JSON.stringify(supplies);
     const y = Net.you;
     if (!y) return;
     const { hand, stations } = supplies, spare = Object.create(null);
@@ -9093,6 +9260,20 @@ const UI = {
       return true;
     };
     const nm = (k, n) => SH.ITEMS[k] && !['branch', 'log', 'stone', 'fiber', 'plank'].includes(k) ? SH.ITEMS[k].name.toLowerCase() : k + (n > 1 ? (k === 'branch' ? 'es' : 's') : '');
+    const orderButtons = (r, needs, build, supply) => {
+      const wk = build ? 0 : SH.workOf(r);
+      const attr = build ? `data-b="${r.id}"` : `data-r="${r.id}"`;
+      const title = wk ? 'title="Press F at the station to work on this order, or let a crafter settler do it."' : '';
+      let buttons = `<button ${attr} ${title}>${build ? 'Place' : wk ? 'Order' : 'Craft'}</button>`;
+      if (!build) {
+        const mx = Math.min(wk ? supply.slots : 50, ...Object.entries(needs).map(([k, n]) => Math.floor(supply.have(k) / n)));
+        if (mx > 1) {
+          const sm = 'style="font-size:10px;padding:1px 5px;margin-top:2px"';
+          buttons = `<div style="display:flex;flex-direction:column;align-items:stretch">${buttons}${mx > 5 ? `<button ${sm} data-r="${r.id}" data-n="5">x5</button>` : ''}<button ${sm} data-r="${r.id}" data-n="${mx}" title="Craft as many as you can">All x${mx}</button></div>`;
+        }
+      }
+      return buttons;
+    };
     const row = (r, needs, build) => {
       const supply = build || !r.station ? hand : stations[r.station];
       let need = Object.entries(needs).map(([k, n]) => {
@@ -9104,24 +9285,26 @@ const UI = {
       if (r.tool === 'knife') need += ' · <span class="ok">knife</span>';
       if (r.station) need += ` · <span class="st">at ${SH.STATIONS[r.station].name.toLowerCase()}</span>`;
       const wk = build ? 0 : SH.workOf(r); if (wk) need += ` · <span class="st">${wk} s of work</span>`;
-      const ic = build ? '' : icon(r.icon || r.id);
-      const attr = build ? `data-b="${r.id}"` : `data-r="${r.id}"`;
-      const title = wk ? 'title="Press F at the station to work on this order, or let a crafter settler do it."' : '';
-      let buttons = `<button ${attr} ${title}>${build ? 'Place' : wk ? 'Order' : 'Craft'}</button>`;
-      if (!build) {
-        const mx = Math.min(wk ? supply.slots : 50, ...Object.entries(needs).map(([k, n]) => Math.floor(supply.have(k) / n)));
-        if (mx > 1) {
-          const sm = 'style="font-size:10px;padding:1px 5px;margin-top:2px"';
-          buttons = `<div style="display:flex;flex-direction:column;align-items:stretch">${buttons}${mx > 5 ? `<button ${sm} data-r="${r.id}" data-n="5">x5</button>` : ''}<button ${sm} data-r="${r.id}" data-n="${mx}" title="Craft as many as you can">All x${mx}</button></div>`;
-        }
-      }
-      return `<div class="rec" title="${(r.desc || '').replace(/"/g, '&quot;')}"><img src="${ic}" alt="" ${build ? 'style="visibility:hidden;width:0"' : ''}><div class="info"><div class="nm">${r.name}</div><div class="need">${need}</div></div>${buttons}</div>`;
+      const id = r.icon || r.id;
+      const thumb = build ? 'style="visibility:hidden;width:0"' : ICONS[id] ? `src="${ICONS[id]}"` : `data-icon="${id}"`;
+      const buttons = orderButtons(r, needs, build, supply);
+      return `<div class="rec" title="${(r.desc || '').replace(/"/g, '&quot;')}"><img ${thumb} alt=""><div class="info"><div class="nm">${r.name}</div><div class="need">${need}</div></div>${buttons}</div>`;
     };
-    const tabs = { tools: [], ammo: [], clothing: [], supplies: [], smithing: [], build: [], keys: [] };
-    if (!y.dead && me()?.alive) for (const r of SH.RECIPES) if (can(r)) tabs[this.craftCat(r)].push(r);
-    const groups = { house: [], camp: [], light: [], boats: [], pens: [], settle: [], furn: [], farm: [], craft: [], log: [], brick: [] }; for (const [id, b] of Object.entries(SH.BUILDS)) if (!b.hidden) groups[b.prefab ? 'house' : b.boat || b.piece === 'dock' ? 'boats' : SH.LIGHTS[id] && !b.furn ? 'light' : b.piece === 'pen' ? 'pens' : b.furn && id !== 'chest' ? 'furn' : id === 'town_banner' || id === 'guildstone' || id === 'stockpile' || id === 'bed' ? 'settle' : b.piece === 'plot' ? 'farm' : b.piece ? (b.mat ? 'brick' : 'log') : (SH.FIRES[id] && id !== 'campfire') || id === 'anvil' || id === 'sawmill' ? 'craft' : 'camp'].push({ id, name: b.name, needs: b.needs, desc: b.desc });
-    const label = { tools: 'Tools', ammo: 'Ammo', clothing: 'Clothing', supplies: 'Supplies', smithing: 'Smithing', build: 'Build', keys: 'Keys' };   // portal keys last, on a tab of their own
-    $('craftTabs').innerHTML = Object.keys(label).map(k => `<span data-ct="${k}" class="${k === this.craftTab ? 'on' : ''}">${label[k]}${tabs[k].length ? `<b>${tabs[k].length}</b>` : ''}</span>`).join('');
+    const label = { tools:'Tools', weapons:'Weapons', armor:'Armor', smithing:'Smithing', ammo:'Ammo', clothing:'Clothing', supplies:'Supplies', build:'Build', keys:'Keys' };
+    const tabs = Object.fromEntries(Object.keys(label).map(k => [k, []]));
+    const pairs = { weapons: [], armor: [] };
+    if (!y.dead && me()?.alive) for (const r of SH.RECIPES) {
+      if (!can(r)) continue;
+      if (r.assembly) pairs[r.station].push(r);
+      else tabs[this.craftCat(r)].push(r);
+    }
+    const groups = {};
+    for (const [group, ids] of Object.entries(BuildMode.groups()))
+      groups[group] = ids.map(id => ({ id, ...SH.BUILDS[id] }));
+    $('craftTabs').innerHTML = Object.keys(label).map(k => {
+      const n = tabs[k].length + (pairs[k]?.length || 0);
+      return `<span data-ct="${k}" class="${k === this.craftTab ? 'on' : ''}">${label[k]}${n ? `<b>${n}</b>` : ''}</span>`;
+    }).join('');
     const where = Object.entries(stations).map(([key, { count }]) => SH.STATIONS[key].name.toLowerCase() + (count ? ` (${count} linked)` : ''));
     const nearby = where.length ? 'Nearby · ' + where.join(', ') : '';
     const byHand = hand.count ? 'By hand (' + hand.count + ' linked)' : '';
@@ -9137,13 +9320,20 @@ const UI = {
         if (metals.length) pick = `<div class="metalPick">${[['', 'All'], ...metals.map(m => [m, SH.WATER_METALS[m].name])].map(([m, n]) => `<span data-metal="${m}" class="${this.craftMetal === m ? 'on' : ''}"${m ? ` style="border-bottom-color:#${SH.WATER_METALS[m].col.toString(16).padStart(6, '0')}"` : ''}>${n}</span>`).join('')}</div>`;
         if (this.craftMetal) list = list.filter(r => this.recipeMetal(r) === this.craftMetal);
       }
-      html = pick + (this.CRAFT_GROUPS[this.craftTab].map(g => {
+      const fits = pairs[this.craftTab];
+      const assembly = fits?.length ? this.fitting(fits, stations[this.craftTab], orderButtons) : '';
+      const note = this.craftNote(this.craftTab, stations, list, !!assembly);
+      html = pick + note + assembly + this.CRAFT_GROUPS[this.craftTab].map(g => {
         const recipes = list.filter(r => this.craftPlace(r)[1] === g);
         if (this.craftTab === 'ammo') recipes.sort((a, b) => /_fire$/.test(a.id) - /_fire$/.test(b.id));
         return recipes.length ? `<div class="rgroup">${g}</div>` + recipes.map(r => row(r, r.needs, false)).join('') : '';
-      }).join('') || '<div class="craftEmpty">No recipes ready in this tab. Check your supplies, bag space and nearby stations.</div>');
+      }).join('');
+      if (!html) html = '<div class="craftEmpty">No recipes ready here. Check your supplies, bag space and nearby stations.</div>';
     }
+    this._craftAt = this.craftState(supplies);
+    this._recipeIcons?.disconnect();
     $('recipes').innerHTML = html; $('recipes').scrollTop = keepScroll;
+    this._recipeIcons = this.watchIcons($('recipes'));
   },
   handleDrop(dr, el) {
     const hbEl = el && el.closest('.hb'); if (hbEl) { const i = +hbEl.dataset.i; const j = Hotbar.slots.indexOf(dr.id); if (j >= 0) Hotbar.slots[j] = Hotbar.slots[i]; Hotbar.slots[i] = dr.id; Hotbar.known.add(dr.id); Hotbar.save(); Hotbar.render(true); return; }
@@ -9211,7 +9401,7 @@ const UI = {
       $('wname').textContent += `   ${y.eqx?.main?.water || 0} / ${cap}`;
       $('whint').textContent = 'Click beside water to fill. Tap a plot to water it or hold for a row or patch.';
     }
-    if (this.craftOpen) this.renderCraft();
+    if (this.craftOpen) this.refreshCraft();
     if (G.invOpen) refreshDoll();
   }
 };
@@ -9284,9 +9474,9 @@ function nearbyPanel(c) {
   for (const s of Structs.map.values()) {
     if (!s.built || !Structs.sees(s)) continue;
     const B = SH.BUILDS[s.type], tower = s.type === 'claim_tower', fire = SH.FIRES[s.type];
-    if (tower ? Lane.side || (Net.localY || 0) >= (s.y || 0) + 2 : !fire && !B?.store) continue;
+    if (tower ? Lane.side || (Net.localY || 0) >= (s.y || 0) + 2 : !fire && !B?.store && !B?.craftTab) continue;
     const edge = Math.max(0, Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - s.r);
-    if (edge >= (tower || fire ? 2.2 : 1.6)) continue;
+    if (edge >= (tower || fire ? 2.2 : B.craftTab ? 1.4 : 1.6)) continue;
     count++;
     const y = s.y || 0, height = Math.min(B.h || 1, 1.6);
     const bottom = _ac.set(s.x, y, s.z), top = _aq.set(s.x, y + height, s.z);
@@ -9294,7 +9484,7 @@ function nearbyPanel(c) {
     const aimed = miss <= Math.min(.95, s.r);
     // Prefer the closest center under the pointer. Away from a target, keep
     // walk-up use and break close ties in favor of the smaller container.
-    const d = edge + (tower ? .25 : 0);
+    const d = edge + (tower ? .25 : B.craftTab ? (s.done?.some(q => q[0] === Net.name) ? -.2 : s.orders?.length ? -.1 : .1) : 0);
     const score = aimed ? miss - 1 : d;
     if (!pick || score < pick.score) pick = { s, d, aimed, score };
   }
@@ -9303,6 +9493,25 @@ function nearbyPanel(c) {
   let kind = 'store', text, quick;
   if (s.type === 'claim_tower') {
     text = `<kbd>F</kbd> ${s.owner === Net.name ? 'Your watchtower' : escH(s.owner) + "'s watchtower"} &middot; upkeep and stash`;
+  } else if (B.craftTab) {
+    const mine = s.done?.filter(q => q[0] === Net.name), order = s.orders?.[0];
+    if (mine?.length) {
+      kind = 'benchJob';
+      text = '<kbd>F</kbd> Collect ' + mine.map(([, id, n]) => (n > 1 ? n + ' ' : '') + (ITEMS[id]?.name || id)).join(', ');
+    } else if (!UI.stationAllowed(s)) {
+      kind = 'locked';
+      text = B.name + ' (locked)';
+    } else if (order) {
+      const [rid, progress, owner] = order, job = ITEMS[rid]?.name || rid;
+      kind = 'benchJob';
+      text = (c.working ? 'Working' : '<kbd>F</kbd> Work') + ' &middot; ' + job + ' <b>' + Math.round(progress * 100) + '%</b>';
+      if (owner !== Net.name) text += ' for ' + escH(owner);
+      if (s.orders.length > 1) text += ' &middot; ' + (s.orders.length - 1) + ' more waiting';
+      text += c.working ? ' &middot; Move to stop' : ' &middot; <kbd>I</kbd> Crafting';
+    } else {
+      kind = 'bench';
+      text = '<kbd>F</kbd> Use ' + B.name;
+    }
   } else if (SH.FIRES[s.type]) {
     kind = 'fire';
     text = `<kbd>F</kbd> Open ${SH.FIRES[s.type].name.toLowerCase()}${Structs.lit(s) ? '' : ' (not lit - add fuel)'}`;
@@ -9319,7 +9528,7 @@ function nearbyPanel(c) {
     }
   }
   if (count > 1) text += ' &middot; Point to choose';
-  return { kind, id: s.id, text, d, aimed, quick };
+  return { kind, id: s.id, text, d, aimed, quick, tab: B.craftTab };
 }
 // Measure in the same moving deck frame as the host. E draws a single
 // charge, F stows supplies or performs the displayed step on one mount.
@@ -9417,6 +9626,7 @@ function interactPrompt(c, y) {
     if (s.type === 'death_totem') { put(d, s.owner === Net.name ? `Your death totem: ${s.xp || 0} experience. Walk into it to win it back` : `${s.owner}'s death totem (${s.xp || 0} experience). Only they can claim it`); continue; }
     if (s.type === 'wagon' && s.built && Net.you && Net.you.carry && Net.you.carry.type === 'log' && Math.hypot(s.x - c.pos.x, s.z - c.pos.z) - s.r < 1.5) put(-1, '<kbd>E</kbd> Load the logs into the wagon');
     if (s.type === 'wagon') { const td = Math.hypot(s.x + Math.sin(s.rot) * SH.WAGON.tongue - c.pos.x, s.z + Math.cos(s.rot) * SH.WAGON.tongue - c.pos.z); const hc = s.haul && Net.chars.get(s.haul); if (td < 1.1 && (!s.haul || (hc && hc.look && hc.look.sp))) put(td - 0.3, s.haul ? '<kbd>F</kbd> Unhitch the wagon' : '<kbd>F</kbd> Pull the wagon'); }
+    if (SH.BUILDS[s.type].craftTab) continue; // nearbyPanel resolves the exact bench under the cursor
     const mine = (s.done || []).filter(q => q[0] === Net.name); if (mine.length) { put(d - 0.2, `<kbd>F</kbd> Take your ${mine.map(q => `${q[2] > 1 ? q[2] + ' ' : ''}${ITEMS[q[1]] ? ITEMS[q[1]].name : q[1]}`).join(', ')}`); continue; }
     if (s.type === 'sawhorse' && !(s.orders && s.orders.length) && Net.you && Net.you.carry && Net.you.carry.type === 'log') { put(d - 0.15, `<kbd>F</kbd> Lay the ${(SH.WOODS[Net.you.carry.wood || 'oak'] || {}).name.toLowerCase()} log on the sawhorse and saw it`); continue; }
     if (s.orders && s.orders.length) { const o = s.orders[0], on = o[0] === 'plank' ? `${(SH.WOODS[o[3] || 'oak'] || {}).name} planks` : ((SH.RECIPES.find(r => r.id === o[0]) || {}).name || o[0]); const meWorking = c.working; put(d - 0.1, `${meWorking ? 'Working' : `<kbd>F</kbd> Work the ${nm}`}: ${on} <b>${Math.round(o[1] * 100)}%</b>${o[2] !== Net.name ? ` (for ${o[2]})` : ''}${s.orders.length > 1 ? ` · ${s.orders.length - 1} more waiting` : ''}${meWorking ? ' · move to stop' : ''}`); } }
@@ -9586,9 +9796,8 @@ function updateHUD(dt, h) {
   const gT = c.state === 'active' && !G.invOpen && !Net.mountId && !c.sleeping ? gatherPrompt(c, y, target) : '';
   let uT = target?.text || '';
   if (!uT && !Net.mountId && !c.sleeping && c.state === 'active' && !G.invOpen) {
-    const anvil = Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === 'anvil'), table = Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && s.type === 'crafting_table');
-    if (anvil) uT = 'Anvil — smithing recipes unlocked (<kbd>I</kbd>)';
-    else if (table) uT = 'Crafting table — table recipes unlocked (<kbd>I</kbd>)';
+    const bench = Structs.nearest(c.pos.x, c.pos.z, 2.6, s => s.built && (SH.BUILDS[s.type].craftTab || s.type === 'crafting_table') && UI.stationAllowed(s));
+    if (bench) uT = SH.BUILDS[bench.type].name + ' &middot; <kbd>I</kbd> Crafting';
   }
   txt = [gT, uT].filter(Boolean).join(' &nbsp;&nbsp;·&nbsp;&nbsp; ');
   if (WateringCan.hint) txt = WateringCan.hint + (txt && !WateringCan.charge ? '<br>' + txt : '');
@@ -9821,7 +10030,11 @@ function playerActions() {
     queueAction('atk', Input.dir);
     const d0 = c.mainDef; if (d0 && (d0.wtype !== 'melee' || d0.rod)) return;
     if (Net.sta >= 4 && (c.combat.st === 'idle' || c.combat.st === 'block')) {
-      const sp = d0 ? d0.speed : 1.7;
+      const off = c.dualOff();
+      if (off && (SH.ITEMS[off]?.assembly || SH.ITEMS[c.equip.main]?.assembly)) {
+        c.atkLeft = !c.hasRightHand() || G.time - (c.lastRightT ?? -Infinity) < 2.5;
+      }
+      const sp = c.atkLeft && off ? SH.WEAPONS[off].speed : d0 ? d0.speed : 1.7;
       c.combat.st = 'windup'; c.combat.dir = Input.dir; c.combat.t = 0; c.combat.dur = 0.3 / sp;
       Net.attackSeq = Net.seq + 1; Net.localAtk = 0.3;
     }
@@ -9836,7 +10049,7 @@ let last = performance.now(), acc = 0;
 const BuildMode = {
   on: false, tab: 'camp', idx: 0, q: '', searching: false, last: {}, rm: false,
   TABS: [['camp', 'Camp'], ['craft', 'Crafting'], ['house', 'Houses'], ['log', 'Log'], ['brick', 'Brick'], ['furn', 'Furniture'], ['settle', 'Settlement'], ['light', 'Lights'], ['farm', 'Farming'], ['pens', 'Pens'], ['boats', 'Boats']],
-  groupOf(id, b) { return b.prefab ? 'house' : b.boat || b.piece === 'dock' ? 'boats' : SH.LIGHTS[id] && !b.furn ? 'light' : b.piece === 'pen' ? 'pens' : b.furn && id !== 'chest' ? 'furn' : id === 'town_banner' || id === 'guildstone' || id === 'stockpile' || id === 'bed' ? 'settle' : b.piece === 'plot' ? 'farm' : b.piece ? (b.mat ? 'brick' : 'log') : (SH.FIRES[id] && id !== 'campfire') || id === 'anvil' || id === 'sawmill' ? 'craft' : 'camp'; },
+  groupOf(id, b) { return b.prefab ? 'house' : b.boat || b.piece === 'dock' ? 'boats' : SH.LIGHTS[id] && !b.furn ? 'light' : b.piece === 'pen' ? 'pens' : b.furn && id !== 'chest' ? 'furn' : id === 'town_banner' || id === 'guildstone' || id === 'stockpile' || id === 'bed' ? 'settle' : b.piece === 'plot' ? 'farm' : b.piece ? (b.mat ? 'brick' : 'log') : (SH.FIRES[id] && id !== 'campfire') || b.craftTab || id === 'sawmill' ? 'craft' : 'camp'; },
   groups() { if (this._g) return this._g; const g = {}; for (const [k] of this.TABS) g[k] = []; for (const [id, b] of Object.entries(SH.BUILDS)) if (!b.hidden) g[this.groupOf(id, b)].push(id); return (this._g = g); },
   list() { const q = this.q.trim().toLowerCase(); if (!q) return this.groups()[this.tab]; const out = []; for (const [k] of this.TABS) for (const id of this.groups()[k]) if (SH.BUILDS[id].name.toLowerCase().includes(q)) out.push(id); return out; },
   toggle(on) {
@@ -9995,7 +10208,10 @@ function frame(now) {
         else if (c.tele) c.tele.visible = false;
       }
       if (c.tag) c.tag.visible = c.alive && !(c.hiddenFx && !c.isPlayer);   // a vanished character's name goes with them
-      if (c.charging > 0.3 && c.weaponObj && Math.random() < 0.3) FXS.spawn(_sfx.copy(c.joints.haR).addScaledVector(c.bladeDir, c.reach * 0.9), rand(-0.3, 0.3), rand(0, 0.6), rand(-0.3, 0.3), 0xffe0a0, 0.25);
+      if (c.charging > 0.3 && c.weaponObj && Math.random() < 0.3) {
+        const off = c.atkLeft && c.bladeDirL && c.dualOff();
+        FXS.spawn(_sfx.copy(off ? c.joints.haL : c.joints.haR).addScaledVector(off ? c.bladeDirL : c.bladeDir, (off ? c.offDef.reach : c.reach) * 0.9), rand(-0.3, 0.3), rand(0, 0.6), rand(-0.3, 0.3), 0xffe0a0, 0.25);
+      }
     }
     for (const g of G.gibs) g.sync(); Fish.update(dt); Lag.mark('bodies');
     if (Preload.entering && G.player) G.camTarget.copy(G.player.pos).setY(G.player.gyS || 0);
@@ -21305,7 +21521,7 @@ const KeepJoinery=(()=>{
 // the existing interactive object, including movable furniture aboard ships.
 const KeepFurnish=(()=>{
   const T=THREE,{PI,sin,cos,min,max,ceil,floor}=Math;
-  const types=new Set(('campfire fireplace brick_kiln furnace anvil smoke_rack sawhorse crafting_table sawmill '+
+  const types=new Set(('campfire fireplace brick_kiln furnace anvil smoke_rack sawhorse crafting_table sawmill weapons_bench armor_bench '+
     'bed chair bench stool table nightstand wardrobe bookshelf rug chest stick_barrel rock_box log_pallet stockpile').split(' '));
   const both=[-1,1],tau=PI*2;
   const oak=0x96603b,cut=0xc98d50,elm=0xb37844,bark=0x64391f,walnut=0x552f1e,coal=0x211a1a,
@@ -21514,6 +21730,106 @@ const KeepFurnish=(()=>{
         m.box(x,.043,side*z,legs+.017,.084,legs+.017,iron);
         m.box(x,h-.161,side*z,legs+.012,.023,legs+.012,brass)
       }
+    }
+  }
+  // Heavy, iron-shod benches. A red sword cloth and blue fitting apron
+  // distinguish the two specialisms even from straight overhead.
+  function outfitter(m,armor){
+    const {box,board,roll,drum,lathe,tri,face,beam}=m;
+    stand(m,1.85,.90,.90,5,.109);
+    board(0,.248,0,1.63,.04,.652,bark,4);
+    for(const side of both){
+      box(side*.87,.864,0,.052,.085,.911,iron);
+      for(const end of both)drum(.908,.008,.014,brass,6,side*.87,end*.368);
+      beam([side*.811,.339,-.357],[side*.419,.774,-.357],.082,bark);
+    }
+    const thread=armor?gold:0xf2bf77,cloth=armor?blue:wool;
+    box(0,.907,.063,1.415,.012,.643,cloth);
+    for(const side of both)box(0,.915,.063+side*.29,1.37,.004,.011,thread);
+    for(let i=0;i<3;i++){
+      const z=(i-1)*.2,y=.353;
+      if(armor){
+        // Rolls of lining fur, tied with leather thongs.
+        const c=[flax,walnut,0xb67846][i];
+        roll([-.71,y,z],[.2+i*.192,y,z],.095,c,10);
+        for(const x of [-.5,.106])roll([x,y,z],[x+.046,y,z],.101,i===1?cut:bark,10);
+      }else{
+        roll([-.786,y-.043,z],[.718+i*.04,y-.043,z],.042,i===1?cut:oak);
+        roll([-.742,y-.043,z],[-.418,y-.043,z],.049,walnut);
+        roll([-.47,y-.043,z],[-.437,y-.043,z],.052,brass);
+      }
+    }
+    if(armor){
+      // A flared breastplate around the fitter's wooden form.
+      const X=-.347,Z=-.023;
+      drum(.915,.044,.201,walnut,12,X,Z);
+      drum(.955,.441,.067,oak,9,X,Z);
+      const rows=[[1.004,.237,.146,iron],[1.03,.227,.142,brass],[1.077,.199,.129,steel],
+        [1.119,.192,.127,iron],[1.276,.245,.174,steel],[1.367,.243,.166,edge],
+        [1.426,.194,.124,steel],[1.445,.103,.086,iron],[1.465,.106,.088,gold]];
+      const point=([y,w,d],j)=>[X+w*sin(j*PI/6),y,Z+d*cos(j*PI/6)];
+      for(let j=0;j<12;j++)for(let i=1;i<rows.length;i++){
+        const a=rows[i-1],b=rows[i];
+        face(point(a,j),point(a,j+1),point(b,j+1),point(b,j),b[3],j%3?.97:.82);
+      }
+      drum(1.442,.062,.079,cut,10,X,Z);
+      for(const side of both){
+        const x=X+side*.251;
+        lathe(x,Z,9,[[1.273,.117],[1.291,.116,brass],[1.348,.109],[1.415,.06],[1.428,0,edge]],steel);
+        roll([X+side*.117,1.411,Z+.091],[X+side*.074,1.325,Z+.164],.02,bark);
+        box(X+side*.074,1.323,Z+.171,.032,.034,.021,gold,.18);
+      }
+      // Steel great helm, dark eye slit and central brass nasal.
+      const x=.424,z=.109;
+      lathe(x,z,14,[[.915,.161],[.936,.163,brass],[1.14,.18],[1.146,.175,edge],
+        [1.152,.162,iron],[1.181,.162,coal],[1.184,.18],[1.212,.179,brass],
+        [1.278,.166],[1.29,.153,edge],[1.29,0]],steel);
+      for(let i=-2;i<=2;i++)if(i)for(let j=0;j<2;j++)
+        box(x+.173*sin(i*.32),1.013+j*.052,z+.173*cos(i*.32),.017,.036,.013,coal,.32*i);
+      box(x,1.086,z+.17,.035,.286,.027,brass);
+      box(x,1.295,z,.028,.011,.301,brass);
+      // Awl, thread spool and mallet.
+      drum(.913,.146,.058,flax,8,.718,-.204);
+      for(const y of [.905,1.057])drum(y,.016,.074,bark,8,.718,-.204);
+      roll([.12,.926,-.137],[.447,.926,-.169],.012,steel);
+      roll([.08,.93,-.132],[.224,.93,-.147],.023,walnut);
+      roll([-.653,.941,.279],[-.187,.941,.212],.022,oak);
+      roll([-.178,.969,.108],[-.148,.969,.318],.056,cut);
+    }else{
+      // Grinding wheel with an iron crank, a rack of axe handles, and
+      // a double-bevelled blade set out on the cloth for assembly.
+      const x=.565,y=1.18,z=-.13;
+      for(const side of both){
+        const X=x+side*.103;
+        for(const end of both)beam([X,.902,z+.165*end],[X,y,z],.056,bark);
+        box(X,y,z,.079,.079,.122,iron);
+      }
+      roll([x-.064,y,z],[x+.064,y,z],.247,stone,18);
+      roll([x-.174,y,z],[x+.229,y,z],.037,iron,10);
+      for(const side of both)roll([x+side*.065,y,z],[x+side*.077,y,z],.091,brass,12);
+      beam([x+.205,y,z],[x+.205,y+.122,z+.078],.034,steel);
+      roll([x+.188,y+.122,z+.078],[x+.317,y+.122,z+.078],.025,walnut);
+      for(const X of [-.721,.138])box(X,1.168,-.361,.066,.565,.072,bark);
+      for(let j=0;j<3;j++){
+        const Y=1.012+j*.158;
+        for(const X of [-.721,.138])box(X,Y,-.293,.036,.034,.128,brass);
+        roll([-.839,Y+.043,-.279],[.253,Y+.043,-.279],.032,j===1?elm:cut);
+        roll([-.769,Y+.043,-.279],[-.526,Y+.043,-.279],.039,walnut);
+        roll([.216,Y+.043,-.279],[.27,Y+.043,-.279],.037,iron);
+      }
+      const Z=.174,guard=-.41;
+      roll([-.758,.952,Z],[guard,.952,Z],.034,walnut);
+      for(let j=0;j<5;j++)roll([-.71+j*.055,.952,Z],[-.698+j*.055,.952,Z],.037,bark);
+      roll([-.813,.965,Z],[-.735,.965,Z],.054,brass);
+      box(guard,.952,Z,.056,.065,.393,brass);
+      for(const side of both){
+        box(guard+.02,.954,Z+side*.194,.078,.069,.052,gold,.32*side);
+        const a=[guard,.964,Z],b=[guard,.933,Z+side*.098],c=[.531,.932,Z+side*.067],d=[.531,.955,Z];
+        face(a,b,c,d,side===1?edge:steel);
+        tri(c,d,[.826,.941,Z],side===1?edge:steel);
+      }
+      roll([guard,.965,Z],[.531,.956,Z],.008,edge,5);
+      m.diamond(guard,.987,Z,.049,.058,gold);
     }
   }
   function workshop(m,s,d,parts){
@@ -21822,6 +22138,7 @@ const KeepFurnish=(()=>{
     root.name='Settlement • '+SH.BUILDS[type].name;
     if(type==='fireplace')fireplace(m,d.pot);
     else if(type==='campfire'||type==='brick_kiln'||type==='furnace')hearth(m,s,d);
+    else if(type==='weapons_bench'||type==='armor_bench')outfitter(m,type==='armor_bench');
     else if(type==='smoke_rack'||type==='crafting_table'||type==='sawmill'||type==='anvil'||type==='sawhorse')workshop(m,s,d,parts);
     else if(SH.BUILDS[type].store)storage(m,s,d);
     else cabinet(m,s);
@@ -29461,6 +29778,8 @@ const Tracks = (() => {
   const shoe={w:.2,len:.33,offset:.069};
   function treadFor(feet){
     if(!feet)return NONE;
+    // A change of lining preserves the sole fitted to the underlying boot.
+    feet=SH.ITEMS[feet]?.base||feet;
     if(feet==='boots')return BOOT;
     if(feet.endsWith('sabatons'))return PLATE;
     if(feet==='sandals')return SANDAL;
@@ -42431,6 +42750,35 @@ window.Wardrobe=(()=>{
    }
   }
  }
+ // A garment supplies its fitted surface from top to bottom. Stagger
+ // overlapping scales, or nail vertical splints to horizontal bindings.
+ function paneling(parent,item,point,columns,rows,size=1){
+   const scale=item.panels==='scale',tone=c=>cloth(c,'steel',scale?.42:.57,scale?.28:.13);
+   const face=tone(item.color),shade=tone(scale?0x224f58:0x613524),rim=tone(item.trim);
+   if(scale){
+     for(let j=0;j<rows;j++)for(let i=0;i<columns;i++){
+       const tile=(u,v,d=0)=>{
+         const x=u*2-1,a=(i+(j%2)*.5+x*(.517-.069*v))/columns;
+         const y=(j+v*(1.27-.36*x*x))/(rows+.27);
+         return point(a,y,size*(.002+.010*v+.004*(1-x*x)+d))
+       };
+       patch(parent,(i+2*j)%3?face:shade,6,4,tile);
+       patch(parent,rim,6,1,(u,v)=>tile(u,.94+.06*v,.00045))
+     }
+   }else{
+     for(let i=0;i<columns;i++){
+       const bar=(u,v,d=0)=>{
+         const x=2*u-1;
+         return point((i+.415*x)/columns,.027*x*x+v*(1-.054*x*x),
+           size*(.004+.005*(1-x*x)+.002*sin(PI*v)+d))
+       };
+       patch(parent,i%3?face:shade,4,9,bar);
+       for(const y of [.135,.854])pin(parent,rim,bar(.5,y,.006),.0045*size);
+     }
+     for(const y of [.135,.854])patch(parent,leather,columns*3,2,
+       (u,v)=>point(u,y+.047*(v-.5),size*.012),true)
+   }
+ }
  function fit(m,item){
   const style=item.style,owner=item.owner;
   if(['frog','djinn','rat-king'].includes(owner)){
@@ -42495,7 +42843,27 @@ window.Wardrobe=(()=>{
   };
   let k;
   const skirt=grp(p,'Hip armor');
-  if(steel&&item.kind!=='chainmail'){
+  if(item.lining){
+   // A padded collar is visible above both the metal gorget and the jerkin.
+   const edge=a=>.538-.041*max(0,cos(a))**5;
+   patch(p,wine,56,6,(u,v)=>body(u*tau,edge(u*tau)+.028*(v-.5),.028+.006*sin(PI*v)),true);
+   path(p,thread,u=>body(u*tau,edge(u*tau)+.009,.034),.002,56)
+  }
+  if(item.panels){
+   const shell=(u,t,d=0)=>{
+    const a=tau*u,high=.526-.044*max(0,cos(a))**5;
+    return body(a,high-t*(high-.111),d+.022+.006*sin(t*PI))
+   };
+   patch(p,leather,48,16,(u,t)=>shell(u,t),true);
+   paneling(p,item,shell,18,6);
+   for(const y of [.01,.99])path(p,brass,u=>shell(u,y,.012),.004,48);
+   const hip=(u,t,d=0)=>body(u*tau,.122-(cent?.104:rat?.195:serpent?.186:.251)*t,.022+.014*t+d);
+   patch(skirt,wine,42,10,(u,t)=>hip(u,t),true);
+   if(!cent)paneling(skirt,item,hip,18,3);
+   band(skirt,leather,body,.105,.057,.051);
+   for(const y of [.081,.129])band(skirt,edge,body,y,.006,.053);
+   signet(skirt,body(0,.103,.058),.032)
+  }else if(steel&&item.kind!=='chainmail'){
    surface(p,mail,body,cent?.024:.04,.533,42,24);
    if(!cent)surface(rat?p:skirt,mail,(a,y)=>body(a,y,rat?.012-.041*max(0,-y/.112)**2:.004),rat?-.105:-.132,.069,42,10);
    // Overlapping bevels, recessed waist, rolled neckline and fluted breastplate.
@@ -42700,7 +43068,7 @@ window.Wardrobe=(()=>{
     if(moving)articulate(m,p,moving,rat,moving.scale.x,moving.scale.z)
   }
  }
- return {base,hd,creature,normalize,make,cloth,fit};
+ return {base,hd,creature,normalize,make,cloth,paneling,fit};
 })();
 
 ;var Wardrobe=window.Wardrobe;
@@ -48577,6 +48945,11 @@ window.Slots=(()=>{
  const sigNames={...Object.fromEntries(Object.entries(stock).map(([id,k])=>[id,k[10]])),frog:'Lily knight',djinn:'Storm regalia','rat-king':'Gutter crown',arachnid:'Eightfold',gorgon:'Coilguard'};
  const suffix={helmet:'helmet',torso:'cuirass',arms:'armguards',legs:'greaves',feet:'boots',back:'cape'};
  const ragNames={helmet:'Rags / Hood',torso:'Rags / Shirt',arms:'Rags / Sleeves',legs:'Rags / Leggings',feet:'Rags / Footwraps',back:'Rags / Cape'};
+ // Base fittings determine the silhouette. Padding changes the exposed
+ // lining and bindings, independently of the metal or hide on the outside.
+ const hides={rabbit_pelt:0xe6d9bc,deer_hide:0xb16d3a,horse_hide:0x854927,
+  lion_pelt:0xdc9a41,wolf_pelt:0x80838f,bear_pelt:0x55372b,lurker_hide:0x34716b};
+ const laid={scale:[0x337579,0xa9d8ab],splint:[0x965334,0xe8b364]};
  const metalGroups={guard:'Guard helmets',helm_iron:'Great helms',helm_kettle:'Kettle hats',plate:'Cuirasses',chainmail:'Chainmail',gauntlets:'Gauntlets',greaves:'Greaves',sabatons:'Sabatons'};
  const metalKind={helmet:['guard','helm_iron','helm_kettle'],torso:['plate','chainmail'],arms:['gauntlets'],legs:['greaves'],feet:['sabatons'],back:[]};
  const metalName={helm_iron:'Great Helm',helm_kettle:'Kettle Hat',guard:'Guard Helmet',plate:'Plate Cuirass',chainmail:'Chainmail',gauntlets:'Gauntlets',greaves:'Greaves',sabatons:'Sabatons'};
@@ -48603,6 +48976,16 @@ window.Slots=(()=>{
        const pal=colors[metal]||[M.col,metal==='darksteel'?0xb2cee3:metal==='magmite'?0xffb547:0xe0af5a,metal==='mythril'?0x216478:metal==='dwarven'?0x7a2522:0x384864];
        add(idOf(metal,kind),display+' '+metalName[kind],metalGroups[kind],kind,'steel',pal,metal)
      }
+   }
+   for(const [id,d] of Object.entries(SH.ITEMS)){
+     const a=d.assembly;
+     if(a?.kind!=='armor'||d.slot!==map[slot])continue;
+     const fitting=list.get(d.metal?idOf(d.metal,d.base):d.base);
+     if(!fitting)throw Error('Missing armor fitting for '+id);
+     const [color,trim]=laid[a.style]||[fitting.color,fitting.trim];
+     const lining=hides[a.padding]??colors.leather[0];
+     list.set(id,Object.freeze({...fitting,id,name:d.name,color,trim,lining,accent:lining,
+       panels:laid[a.style]?a.style:''}))
    }
    for(const [owner,title] of Object.entries(sigNames)){
      const q=stock[owner],pal=q?[q[5],q[6],q[3]]:colors[owner];
@@ -48795,7 +49178,13 @@ window.HatFit=(()=>{
     }
    }
   }
-  if(steelHat){
+  if(item.panels){
+   surface(leather);
+   Wardrobe.paneling(p,item,(u,v,d)=>dome(u*tau,.9-.768*v,d),14,4,1000*S);
+   band(gold,.096,.133,6);
+   if(!frog)for(const s of [-1,1])cheek(s,leather,gold,true);
+   if(frog||rep)visor()
+  }else if(steelHat){
    surface(steel);band(dark,.004,.154,4.5);
    edge(gold,a=>dome(a,.017,6*S),3.3,100);
    edge(rim,a=>dome(a,.146,5*S),2.02,96);
@@ -49096,7 +49485,8 @@ window.HatFit=(()=>{
     }
     crestPlate(...pt,23*S,false)
   }
-  if(sig)insignia();
+  if(item.panels)crestPlate(...dome(0,.16,13*S),12*S,false);
+  else if(sig)insignia();
   else if(guard)starGuard();
   else if(great)greatHelm();
   else if(kettle)brim(steel,gold,64,'helm_kettle');
@@ -49112,6 +49502,11 @@ window.HatFit=(()=>{
     curve(p,bone,[at,[at[0]+s*36*S,at[1]+44*S,at[2]+44*S],[at[0]+s*28*S,at[1]+111*S,at[2]+39*S]],t=>S*(24*(1-t)+.6),18,9)
    }
   }else clothHat();
+  if(item.lining){
+    const fur=Wardrobe.cloth(item.lining);
+    band(fur,.002,.088,8);
+    edge(fur,a=>dome(a,.012,9*S),4.1,74)
+  }
   merge(p);return p
  }
  return {fit}
@@ -49286,7 +49681,13 @@ window.ArmGear=(()=>{
      const r=radius*(.976+.101*sin(t*PI*1.486)-t*(upper?.173:.299))+d;
      return [r*sin(a),t*len,r*cos(a)*1.036-.004*sin(PI*t)]
    };
-   if(item.kind==='rags')wraps(g,side,upper,limb,radius);
+   if(item.lining&&!upper)patch(g,Wardrobe.cloth(item.lining),24,4,(u,v)=>limb(tau*u,.865+.113*v,.013),true);
+   if(item.panels){
+     const shell=(u,v,d=0)=>limb(tau*u,.06+v*.82,.008+d);
+     patch(g,P.iron,30,10,(u,v)=>shell(u,v),true);
+     Wardrobe.paneling(g,item,shell,9,4,.8);
+     for(const v of [0,1])path(g,P.trim,u=>shell(u,v,.007),.0035,26)
+   }else if(item.kind==='rags')wraps(g,side,upper,limb,radius);
    else if(item.kind==='gloves')glove(g,limb,side);
    else{
      HDKit.sharedArm({g,s:side,b:id,upper,radius,limb,...P,signet:(p,pt,r)=>badge(p,P,pt,r)});
@@ -49374,6 +49775,15 @@ window.LowerGear=(()=>{
   }
   const L=rat?(thigh?.291:.27):.41,form=shape(m,side,thigh),f=(a,t,d=0)=>form(a,t*L,d);
   const {o,metal,rag,main,shadow,trim,rim,accent,stud,leather,kind}=k;
+  if(k.lining)band(p,Wardrobe.cloth(k.lining),form,L*(thigh?.2:.905),.034,.019);
+  if(k.panels){
+    const wrap=(u,v,d=0)=>f(u*tau,(thigh?.015:.024)+v*(thigh?.975:.88),d+.009);
+    sweep(p,leather,f,0,thigh?1:.91,.007);
+    if(!thigh)ball(p,leather,[0,0,0],rat?[.135,.125,.134]:[.085,.078,.089],14);
+    Wardrobe.paneling(p,k,wrap,thigh?10:9,5,.92);
+    for(const t of [.015,.96])hem(p,trim,wrap,t,.003,26);
+    merge(p);return
+  }
   if(!metal){
    const skirt=kind==='kilt';
    if(thigh||!skirt&&!rag){
@@ -49610,6 +50020,8 @@ window.LowerGear=(()=>{
   patch(p,wrap?main:sandals?leather:shadow,26,7,collar,true,true);
   patch(p,leather,26,3,(u,t)=>collar(u,1,-(radius-width+.018)*t),true);
   if(!wrap&&!sandals)patch(p,main,26,4,(u,t)=>collar(u,.642+.144*t,.002),true,true);
+  if(k.lining)patch(p,Wardrobe.cloth(k.lining),28,4,(u,v)=>collar(u,.8+.2*v,.005),true);
+  if(k.panels)Wardrobe.paneling(p,k,(u,v,d)=>collar(u,.74*v,d+.002),9,2,.6);
   hem(p,wrap?accent:trim,collar,.913,.0037);
   if(!wrap){
    for(let j=0;j<5;j++)pin(p,metal?rim:trim,collar(j/5,.57,.002),.0054);
@@ -50081,7 +50493,7 @@ window.LabRig=(()=>{
 'use strict';
 // A blade runs along +Y with its cutting edges on X. All section drawings
 // below use millimetres from the original weapon socket, including the hilt.
-window.PlayBlades=({base,T,metal,mat,add,cyl,gem,path,plate,grip})=>{
+window.PlayBlades=({base,T,metal,mat,add,cyl,gem,path,plate,grip,part,size})=>{
  const {face,edge,shade,black,gold,brass,leather,wrap,wood,bone,accent,jewel}=mat;
  const great=base==='greatsword',saber=base==='cutlass',short=base==='dagger';
  const mm=x=>x*.001, sides=[-1,1],scaled=p=>p.map(mm);
@@ -50099,6 +50511,7 @@ window.PlayBlades=({base,T,metal,mat,add,cyl,gem,path,plate,grip})=>{
  // Each longitudinal strip has its own surface normal. The fuller is a true
  // hollow with a narrow metal floor, so the ridges catch the light in a swing.
  function forge(sections,cross,finish){
+   if(part==='handle')return;
    const groups=new Map();
    for(const f of sides){
      let prior;
@@ -50158,13 +50571,16 @@ window.PlayBlades=({base,T,metal,mat,add,cyl,gem,path,plate,grip})=>{
    const profile=[[-1,0],[-.75,.69],[-.31,1],[-.19,.69],[-.063,.69],[.063,.69],[.19,.69],[.31,1],[.75,.69],[1,0]];
    const rare=['mythril','star','darksteel','magmite','dwarven'].includes(metal);
    const vein=rare?accent:brass;
-   if(rare&&(great||base==='sword'))mark();
+   if(part!=='handle'&&rare&&(great||base==='sword'))mark();
+   const foot=size?size.socket-size.length:0;
    if(great){
      // Broad ricasso, secondary parrying ears, then a long taper to a steel point.
      forge([[55,0,33,11],[115,0,33,11],[163,0,25,10],[205,0,25,10],
        [216,0,48,10],[246,0,55,8],[259,0,37,9],[344,0,40,9],
        [920,0,29,7],[998,0,25,6],[1120,0,0,0]],profile,
        [edge,face,shade,black,vein,black,shade,face,edge]);
+     inlay(brass,[[0,135],[6,160],[0,192],[-6,160]],8.6,5);
+     if(part==='head')return;
      const wing=[[12,40],[50,44],[95,60],[130,88],[149,125],[118,110],
        [91,83],[62,79],[42,89],[46,72],[18,71]];
      for(const s of sides){
@@ -50180,11 +50596,10 @@ window.PlayBlades=({base,T,metal,mat,add,cyl,gem,path,plate,grip})=>{
      seal(62,22,21);
      // Arrow-shaped crest runs up both sides of the ricasso.
      inlay(gold,[[-10,84],[0,90],[10,84],[0,107]],22.1,1.3);
-     inlay(brass,[[0,135],[6,160],[0,192],[-6,160]],8.6,5);
-     grip(-.232,.032,.0185,leather,wrap);
+     grip(size?foot+.05:-.232,.032,.0185,leather,wrap);
      disk(brass,-98,20,9);disk(gold,-98,21,3);
      disk(shade,31,22,11,27);disk(gold,26,23,3);
-     pommel(-256,26)
+     pommel(size?foot*1000+26:-256,26)
    }else if(saber){
      // Single-edged clip point. Move the spine away from the sharpened edge
      // as the belly swells, then pull it back into the point.
@@ -50205,17 +50620,19 @@ window.PlayBlades=({base,T,metal,mat,add,cyl,gem,path,plate,grip})=>{
    }else if(short){
      forge([[20,0,24,9],[52,0,24,9],[67,0,19,8],[108,0,20,8],[219,0,12,6],[280,0,0,0]],
        [[-1,0],[-.65,.6],[-.09,1],[.09,1],[.65,.6],[1,0]],[edge,face,vein,shade,edge]);
-     grip(-.091,.018,.0158,leather,wrap);
+     if(part==='head')return;
+     grip(size?foot+.033:-.091,.018,.0158,leather,wrap);
      for(const s of sides){
        shape(shade,[[0,16],[37*s,17],[54*s,39],[33*s,33],[21*s,40],[0,35]],25,0,1.5);
        inlay(gold,[[10*s,20],[35*s,20],[50*s,36],[34*s,28]],13,1.3)
      }
-     seal(28,13,13);pommel(-106,18)
+     seal(28,13,13);pommel(size?foot*1000+18:-106,18)
    }else{
      forge([[30,0,31,9],[85,0,32,9],[138,0,29,8],[465,0,24,7],
        [606,0,21,6],[666,0,17,5],[740,0,0,0]],profile,
        [edge,face,shade,black,vein,black,shade,face,edge]);
-     grip(-.115,.018,.017,leather,wrap);
+     if(part==='head')return;
+     grip(size?foot+.042:-.115,.018,.017,leather,wrap);
      // The arming sword uses downturned quillons and a stepped lozenge.
      for(const s of sides){
        const reflect=p=>p.map(([x,y])=>[s*x,y]);
@@ -50225,7 +50642,7 @@ window.PlayBlades=({base,T,metal,mat,add,cyl,gem,path,plate,grip})=>{
      }
      shape(brass,[[-31,34],[0,15],[31,34],[0,86]],35,0,2);
      inlay(black,[[-23,35],[0,22],[23,35],[0,76]],18,1.5);
-     seal(40,19,15);pommel(-134,23)
+     seal(40,19,15);pommel(size?foot*1000+23:-134,23)
    }
  }
  function knapped(){
@@ -50262,7 +50679,7 @@ window.PlayBlades=({base,T,metal,mat,add,cyl,gem,path,plate,grip})=>{
 'use strict';
 // The origin is the game's weapon pivot. All lengths are in metres, with
 // the haft pointing along local Y and the leading edge of an axe on +X.
-window.PlayHafts=({root,base,T,mat,add,cyl,box,gem,path,plate,grip})=>{
+window.PlayHafts=({root,base,T,mat,add,cyl,box,gem,path,plate,grip,part,size})=>{
  const {face,edge,shade,black,gold,brass,wood,grain,leather,wrap,stone,bone,accent,jewel}=mat;
  const {PI,cos,sin}=Math, sides=[-1,1];
  const chisel=[[1,0],[.73,.69],[0,1],[-.73,.69],[-1,0],[-.73,-.69],[0,-1],[.73,-.69]];
@@ -50342,10 +50759,32 @@ window.PlayHafts=({root,base,T,mat,add,cyl,box,gem,path,plate,grip})=>{
      ].map(([x,v,d])=>[s*x,v,d]),.0036,5)
    }
  }
+ if(part==='handle'){
+   const pole=base==='spear',two=size.twoH,hi=size.socket,lo=hi-size.length;
+   const r=pole?.0175:two?.022:.019;
+   const start=two&&!pole?-.178:-.084,end=two?(pole?.41:.19):.117;
+   shaft(lo,hi,start,end,r);
+   // Socket ferrule and a chased band under the join. A second coloured
+   // wrap on the pole distinguishes the long spear haft from an axe.
+   cuff(hi-.023,r+.006,.046);
+   if(pole){
+     const y=two?.593:.297;
+     for(let i=0;i<5;i++)band(i%2?gold:accent,y+i*.013,r+.002,.011);
+     band(shade,lo+.033,r*1.34,.041);
+     for(let i=0;i<3;i++)band(brass,lo+.036+i*.016,r+.006,.007)
+   }else{
+     for(let i=0;i<3;i++)band(i===1?accent:brass,hi-.088+i*.013,r+.002,.009);
+     if(two)grip(lo+.067,lo+.218,r+.0015,leather,wrap)
+   }
+   return
+ }
  if(base==='spear'||base==='wood_spear'){
    const crude=base==='wood_spear',neck=crude?1.08:1.2;
-   shaft(crude?-.5:-.525,neck+.038,-.065,.407,.0175,crude);
-   band(crude?leather:shade,neck-.016,.021,.139,.027);
+   if(part==='head')band(shade,neck+.019,.024,.039,.028);
+   else{
+     shaft(crude?-.5:-.525,neck+.038,-.065,.407,.0175,crude);
+     band(crude?leather:shade,neck-.016,.021,.139,.027);
+   }
    if(crude){
      // Flaked flint point seated in a split shaft.
      loft('y',[[1.08,0,.019,.013],[1.117,.002,.042,.016],[1.133,-.002,.038,.016],
@@ -50362,10 +50801,10 @@ window.PlayHafts=({root,base,T,mat,add,cyl,box,gem,path,plate,grip})=>{
      plate(brass,[[0,1.19],[s*.049,1.218],[s*.080,1.263],[s*.041,1.241],[0,1.213]],.015,0,.003);
    }
    loft('y',[[1.22,0,.005,.018],[1.272,0,.012,.021],[1.414,0,.001,.011]],accent);
-   cuff(1.162,.028,.067);
+   if(part!=='head')cuff(1.162,.028,.067);
    band(gold,1.218,.033,.012,.026);
    diamond(0,1.25,.02,.014,.026,brass);stud(0,1.25,.024,.008,jewel);
-   band(accent,1.093,.023,.043);band(gold,1.069,.024,.008);
+   if(part!=='head'){band(accent,1.093,.023,.043);band(gold,1.069,.024,.008)}
    return
  }
  if(base==='stone_axe'||base==='stone_pick'){
@@ -50499,7 +50938,7 @@ window.PlayHafts=({root,base,T,mat,add,cyl,box,gem,path,plate,grip})=>{
    const y=large?.728:tool?.477:.56;
    // Full-size and one-handed axe heads share the smith's crest, but the
    // executioner's edge has a pierced beard and a much deeper return hook.
-   shaft(large?-.17:tool?-.12:-.14,y+.057,large?-.14:-.088,large?.209:.103,large?.022:.018);
+   if(part!=='head')shaft(large?-.17:tool?-.12:-.14,y+.057,large?-.14:-.088,large?.209:.103,large?.022:.018);
    const head=large?[
      [-.021,.789],[.064,.804],[.121,.847],[.16,.904],[.24,.944],[.277,.899],
      [.309,.822],[.322,.739],[.321,.632],[.292,.532],[.247,.449],[.184,.475],
@@ -50560,13 +50999,15 @@ window.PlayHafts=({root,base,T,mat,add,cyl,box,gem,path,plate,grip})=>{
    return
  }
  if(base==='mace'){
-   shaft(-.12,.398,-.083,.114,.018);
-   band(shade,.24,.0225,.232,.017);
-   for(const s of sides){
-     const y=.24+s*.089;
-     band(brass,y,.024,.013);
-     band(gold,y-s*.014,.023,.005)
-   }
+   if(part!=='head'){
+     shaft(-.12,.398,-.083,.114,.018);
+     band(shade,.24,.0225,.232,.017);
+     for(const s of sides){
+       const y=.24+s*.089;
+       band(brass,y,.024,.013);
+       band(gold,y-s*.014,.023,.005)
+     }
+   }else band(shade,.357,.033,.024);
    band(black,.431,.035,.134,.034);
    // Six forged flanges, each with a raised central rib.
    for(let i=0;i<6;i++){
@@ -50580,11 +51021,11 @@ window.PlayHafts=({root,base,T,mat,add,cyl,box,gem,path,plate,grip})=>{
      }
    }
    band(brass,.359,.034,.018,.044);band(gold,.494,.041,.012,.033);
-   gem(jewel,[.027,.023,.027],[0,.497,0]);
+   gem(jewel,[.027,.027,.027],[0,.501,0]);
    return
  }
  if(base==='warhammer'){
-   shaft(-.165,.839,-.137,.228,.022);
+   if(part!=='head')shaft(-.165,.839,-.137,.228,.022);
    band(shade,.674,.023,.211,.041);
    cuff(.576,.029,.034);cuff(.749,.044,.053);
    // Faceted peen, raised saddle, striking face and chamfered impact rim.
@@ -51321,15 +51762,28 @@ window.PlayForge=(()=>{
    aura.material.map=aura.material.map.clone();aura.material.map.needsUpdate=true;
    aura.material.opacity=.34;aura.position.y=y;aura.userData.dynamic=true;root.add(aura);
  }
+ // Each forged head is drawn in its original weapon's frame. Rebase its
+ // socket onto the chosen handle before merging the geometry for rendering.
+ const seats={sword:.03,greatsword:.055,dagger:.02,spear:1.2,battleaxe:.40,
+   execaxe:.47,mace:.348,warhammer:.56};
+ const grips={
+   hilt_1h:['sword',-.049],hilt_2h:['greatsword',-.026,-.17],dagger:['dagger',-.033],
+   axe_1h:['axe',-.015],axe_2h:['execaxe',.108,-.099],
+   spear_1h:['spear',-.015],spear_2h:['spear',-.012,.34]
+ };
  function build(root,id){
-   const d=ITEMS[id],base=shape(id),metal=d.metal||'iron',mat=palette(metal);
+   const d=ITEMS[id],item=SH.ITEMS[id],base=shape(id),metal=d.metal||item?.metal||'iron',mat=palette(metal);
+   const assembly=item?.assembly?.kind==='weapon'?item.assembly:null;
+   const handle=assembly?SH.ITEMS[assembly.handle].handle:item?.handle;
+   const head=assembly?SH.ITEMS[assembly.head].head:item?.head;
+   let offsetY=0;
    root.clear();
    root.name=d.name;
    root.userData={forge:id,shape:base,metal};
    function add(geometry,material,pos=[0,0,0],rotation=[0,0,0]){
       if(!geometry.attributes.normal)geometry.computeVertexNormals();
       const o=new T.Mesh(geometry,material);
-      o.position.set(...pos);o.rotation.set(...rotation);root.add(o);
+      o.position.set(...pos);o.position.y+=offsetY;o.rotation.set(...rotation);root.add(o);
       return o
    }
    const cyl=(m,r1,r2,h,p,r,n=12)=>add(new T.CylinderGeometry(r1,r2,h,n),m,p,r);
@@ -51359,9 +51813,32 @@ window.PlayForge=(()=>{
       }
       path(cord,pts,radius*.108,5)
    }
-   const make=['wand','staff','crystal_ball'].includes(base)?focus:blades.has(base)?PlayBlades:/^wand_|^shield_|^torch$/.test(base)?PlayArcana:
-     ['bow','xbow','gun'].includes(d.wtype)?PlayRanged:PlayHafts;
-   make({root,id,base,d,T,metal,mat,add,cyl,box,gem,path,plate,grip});
+   const ctx={root,id,base,d,T,metal,mat,add,cyl,box,gem,path,plate,grip};
+   if(handle||head){
+     const meta=root.userData;
+     if(handle){
+       const [profile,rightHand,leftHand]=grips[handle],size=SH.HANDLES[handle];
+       Object.assign(meta,{handle,rightHand,leftHand});
+       const make=blades.has(profile)?PlayBlades:PlayHafts;
+       make({...ctx,base:profile,part:'handle',size});
+     }
+     if(head){
+       const profile=head==='battleaxe'?'axe':head,socket=handle?SH.HANDLES[handle].socket:0;
+       meta.head=head;meta.tip=socket+SH.HEADS[head].length;
+       offsetY=socket-seats[head];
+       const make=blades.has(profile)?PlayBlades:PlayHafts;
+       make({...ctx,base:profile,part:'head'});
+       if(!handle){
+         // A loose blade shows the tang that disappears into the grip.
+         offsetY=0;
+         if(blades.has(profile))box(mat.shade,[.019,.082,.009],[0,-.039,0]);
+       }
+     }
+   }else{
+     const make=['wand','staff','crystal_ball'].includes(base)?focus:blades.has(base)?PlayBlades:/^wand_|^shield_|^torch$/.test(base)?PlayArcana:
+       ['bow','xbow','gun'].includes(d.wtype)?PlayRanged:PlayHafts;
+     make(ctx)
+   }
    if(!root.children.length)throw Error('Missing weapon shape '+id);
    Celestial.merge(root);
    root.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true});
@@ -51458,7 +51935,69 @@ window.PlayLoadout=(()=>{
 // supply the sockets the piece needs. Every build owns its mesh geometry.
 window.PlayWearables=(()=>{
  const T=THREE;
+ // Show the unfinished shell and loose fittings on the ground and in
+ // the pack. None of these meshes include the lining or a wearer's body.
+ function parts(id,def){
+   const {patch,merge,ball}=Celestial,{pin,path}=HDKit,{PI,cos,sin}=Math;
+   const root=new T.Group(),out=new T.Group(),kind=def.armorPart;
+   const color=SH.METALS[def.metal].col;
+   const plate=Wardrobe.cloth(color,'steel',.36,.72),edge=Wardrobe.cloth(0xd6c19a,'steel',.4,.68);
+   const dark=Wardrobe.cloth(new T.Color(color).multiplyScalar(.33).getHex(),'steel',.49,.63);
+   const panel=(fn,material=plate)=>{
+     patch(root,material,26,10,(u,v)=>fn(u,v));
+     for(const v of [0,1])path(root,edge,u=>fn(u,v),.0034,26);
+     for(const u of [.08,.92])for(const v of [.14,.86])pin(root,dark,fn(u,v,.001),.005)
+   };
+   if(kind==='helm_kettle'||kind==='helm_iron'){
+     const kettle=kind==='helm_kettle';
+     const cap=(u,v,d=0)=>{
+       const a=PI*2*u,r=.124*cos(1.55*v)+d;
+       return [r*sin(a),.018+.123*sin(1.55*v),r*cos(a)]
+     };
+     panel(cap);
+     if(kettle)panel((u,v,d=0)=>{
+       const a=PI*2*u,r=.121+.073*v;
+       return [sin(a)*r,-.005-.034*v+d,cos(a)*r]
+     });
+     else panel((u,v,d=0)=>{
+       const a=3.6*(u-.5),r=.118+d;
+       return [r*sin(a),-.115+.105*v+.017*(1-cos(a)),r*cos(a)+.022]
+     },dark)
+   }else if(kind==='shield_round'||kind==='shield_kite'){
+     const kite=kind==='shield_kite';
+     const ring=(u,v,d=0)=>{
+       const a=PI*2*u,r=.158+.029*v,f=kite?.81+.24*cos(a):1;
+       return [sin(a)*r*f,r*cos(a)*(kite?1.26:1),d+.012*sin(PI*v)]
+     };
+     panel(ring);
+     for(let i=0;i<14;i++)pin(root,dark,ring(i/14,.5,.003),.006);
+     ball(root,plate,[0,0,0],[.072,.072,.044],14);
+     for(const x of [-.093,.093])path(root,dark,t=>[x,.083*(2*t-1),.023*sin(PI*t)],.009,11)
+   }else if(kind==='plate'||kind==='chainmail'){
+     const mail=kind==='chainmail';
+     for(let n=0;n<2;n++)panel((u,v,d=0)=>{
+       const a=(u-.5)*2.64,r=.142+.028*v+d;
+       return [r*sin(a)+n*.035,.297*(v-.5)-n*.055-.045*v*cos(a)**6,.105*cos(a)+d+n*.042]
+     },mail?Wardrobe.cloth(color,'mail',.42,.7):n?plate:dark);
+     if(mail)for(let j=0;j<5;j++)Celestial.loops(root,plate,[(j-2)*.036,.1,.154],.024,.004,[0,j%2?.63:-.63,0]);
+     else for(const s of [-1,1])path(root,edge,t=>[s*(.106*t+.013),.021+.088*t,.153-.028*t*t],.006,12)
+   }else{
+     const leg=kind==='greaves',foot=kind==='sabatons',len=leg?.286:.17;
+     for(const side of [-1,1])for(let i=0;i<(leg?2:3);i++)panel((u,v,d=0)=>{
+       const a=(u-.5)*3.21,r=(leg?.083:.071)+d-.009*i;
+       const y=(i+.88*v)/(leg?2:3);
+       if(foot)return [side*.088+sin(a)*r,.05*cos(a)+d-.04*y,.216*y-.108+.016*cos(a)];
+       return [side*.088+sin(a)*r,.5*len-len*y,cos(a)*(r+.005*sin(PI*v))]
+     },i%2?dark:plate)
+   }
+   merge(root);
+   new T.Box3().setFromObject(root).getCenter(root.position).negate();
+   out.name=id;out.add(root);
+   return out
+ }
  function build(id){
+   const def=SH.ITEMS[id];
+   if(def?.armorPart)return parts(id,def);
    const equipped=ITEMS[id]?.slot,slot=PlayLoadout.wear[equipped]||equipped;
    if(!Slots.slots.includes(slot)&&slot!=='quiver')return null;
    const root=new T.Group(),segs={},gear=Slots.empty();
@@ -51800,7 +52339,9 @@ window.PlayPolearms=(()=>{
    return pose
  }
  function place(s,c,B,w,turn){
-   const style=shapes[w.userData.shape]||forged;
+   // Use the fitted head's actual tip on polearms assembled at the bench.
+   const rig=w.userData;
+   const style=rig.handle ? { ...forged, tip:rig.tip, rear:rig.rightHand } : shapes[rig.shape]||forged;
    const [rear,lead,height,pitch,bearing,open,roll]=motion(w,s,style);
    const {sz,W,D,L,broad}=B,k=w.scale.y;
    // The shaft always lies on a tangent to the breastplate. Its ferrule
@@ -51862,6 +52403,7 @@ window.PlayCombat=(()=>{
    b.last=pose;
    return pose
  }
+ const guardProfiles={hilt_2h:'greatsword',hilt_1h:'sword',dagger:'dagger'};
  const palm={greatsword:-.098,warhammer:.0045,execaxe:.0045};
  const backs={greatsword:.285,warhammer:.165,execaxe:.17,
    sword:.16,cutlass:.15,dagger:.127,club:.068,hoe:.155,shovel:.26};
@@ -51902,18 +52444,22 @@ window.PlayCombat=(()=>{
      const face=(hh+pad)**2-(vy-center.y)**2-b*b;
      if(face>0)shift=max(shift,sqrt(face)+center.z-vz)
    }
-   const back=backs[key]||.14;
-   const end=.57;
+   // A hammer can have a dagger grip and a dagger can have a long haft.
+   // The socket determines clearance behind the hands and guard location.
+   const handle=w.userData.handle,H=SH.HANDLES?.[handle];
+   const back=H ? H.length-H.socket : backs[key]||.14;
+   const end=H ? min(.57,w.userData.tip) : .57;
    for(let i=0,n=Math.ceil((back+end)/.044);i<=n;i++){
      const y=-back+(end+back)*i/n;
      keep(y,key==='greatsword'?.041:y<0?.046:.038)
    }
    // The reel extends behind and to the side of the rod grip.
    if(key==='fishing_rod')keep(.117,.126);
-   const great=key==='greatsword';
-   if(great||key==='sword'||key==='dagger'||key==='cutlass'){
-     const span=great?.152:key==='dagger'?.057:.105;
-     for(let j=-4;j<=4;j++)keep(.05+(great?.07:0)*(j/4)**2,.024,span*j/4)
+   const guard=H ? guardProfiles[handle] : key;
+   const great=guard==='greatsword';
+   if(great||guard==='sword'||guard==='dagger'||guard==='cutlass'){
+     const span=great?.152:guard==='dagger'?.057:.105;
+     for(let j=-4;j<=4;j++)keep((H?.socket??.05)+(great?.07:0)*(j/4)**2,.024,span*j/4)
    }
    origin.z+=shift
  }
@@ -52081,7 +52627,11 @@ window.PlayCombat=(()=>{
    const axis=new V(a[3],a[4],a[5]).normalize();
    const q=new Q().setFromUnitVectors(Z,axis).multiply(forward).multiply(new Q().setFromAxisAngle(Y,a[6]));
    const origin=new V(a[0],a[1],a[2]);
-   if(two)origin.addScaledVector(axis,-(palm[key]||0)*k);
+   if(two){
+     const rig=w.userData;
+     const center=rig.handle ? (rig.rightHand+rig.leftHand)*.5 : palm[key]||0;
+     origin.addScaledVector(axis,-center*k)
+   }
    if(slide)origin.addScaledVector(axis,slide*k);
    clearance(B,c,w,key,origin,q);
    w.position.copy(B.world(origin));w.quaternion.copy(B.rot).multiply(q)
@@ -52254,8 +52804,8 @@ window.PlayGrips=(()=>{
          bind('L',main,main.userData.leadGrip??.34)
        }else{
          const great=/greatsword/.test(def.base||def.id||s.equip.main);
-         bind('R',main,great?-.026:.108);
-         bind('L',main,great?-.17:-.099);
+         bind('R',main,main.userData.rightHand??(great?-.026:.108));
+         bind('L',main,main.userData.leftHand??(great?-.17:-.099));
          // When the hilt goes across the body the leading wrist rides
          // above the pommel hand. The elbow solver gets the same hint.
          const {x,y}=goals.R.axis;
@@ -52266,14 +52816,14 @@ window.PlayGrips=(()=>{
        // Follow the D grip as the wrist turns across the haft.
        const a=PlayCombat.dig(s);
        bind('R',main,socket(s.equip.main,def)-PlayCombat.shovelSlide*a,0,new V(a,1-a,0))
-     }else bind('R',main,socket(s.equip.main,def))
+     }else bind('R',main,main.userData.rightHand??socket(s.equip.main,def))
    }
    if(!goals.L&&off&&s.offObj&&other&&s.carry?.type!=='log'){
      // Torches stay in the left hand even when the main weapon is slung.
      if(other.id==='torch')bind('L',off);
      else if(!sheath){
        if(other.shield)bind('L',off,0,m.gearFX?.strap?-.056:0);
-       else bind('L',off,socket(s.equip.off,other))
+       else bind('L',off,off.userData.rightHand??socket(s.equip.off,other))
      }
    }
    const horse=s.mountC;
@@ -53124,6 +53674,7 @@ window.PlayRaceMotion=(()=>{
    const spider=m.spider,torso=spider?spider.body:m.c.segs.torso;
    const p=torso.position,q=torso.quaternion,kind=(off?s.offDef:s.mainDef)?.wtype;
    const rat=m.id==='rat-king',long=!!s.mainDef?.spear;
+   const H=SH.HANDLES[o.userData.handle],tip=o.userData.tip;
    if(spider){
      place(o,p,q,off?.056:-.097,off?.545:.619,-.515);
      if(off&&s.offDef?.shield)o.rotateX(-PI/2);
@@ -53134,6 +53685,9 @@ window.PlayRaceMotion=(()=>{
    const pack=m.gear.back?.106:0,depth=(rat?.46:.216)+pack;
    if(off&&s.offDef?.shield){
      place(o,p,q,0,.299,-depth);o.rotateY(PI)
+   }else if(H&&tip>(off||SH.isKnife(o.userData.forge) ? .74 : 1.42)){
+     place(o,p,q,0,.138,-depth-(off?.143:s.offDef?.shield?.106:0));
+     o.rotateZ((off?1:-1)*(rat?1.24:.83)).translateY(.5*(H.length-H.socket-tip)*o.scale.y)
    }else if(off||kind==='wand'||/knife|dagger|pistol/.test(m.gear.main)){
      place(o,p,q,(off?1:-1)*(rat?.495:.268),.096,-.051);
      if(kind==='gun')o.rotateX(1.41);else o.rotateX(-2.59).rotateY(PI/2)
@@ -53354,7 +53908,8 @@ window.PlayRaceMotion=(()=>{
      if(cut)x.applyAxisAngle(y,cut*.91*action);
      o.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,x.clone().cross(y)));
      o.position.copy(center);
-     const length=pole?1.52:big?1.24:.79,heel=pole?.53:big?.29:.15;
+     const H=SH.HANDLES[o.userData.handle];
+     const length=H?o.userData.tip:pole?1.52:big?1.24:.79,heel=H?H.length-H.socket:pole?.53:big?.29:.15;
      o.position.y=max(o.position.y,.101+o.scale.y*max(-length*y.y,heel*y.y))
    }
    const web=!!(main?.visible||off?.visible)&&!rest;
@@ -53912,6 +54467,20 @@ const playHD=(()=>{
    }
  }
  function point(to,from){return to.copy(from).sub(origin).applyQuaternion(inverse)}
+ // When the tip would drag from a hip or shoulder, sling the full weapon
+ // across the back, centering the actual shaft and head between the shoulders.
+ const slingAxis=new V(),slingTip=new V();
+ function sling(c,o,off,shield){
+   const {handle,tip}=o.userData,H=SH.HANDLES[handle];
+   if(!H||tip<=(off||SH.isKnife(o.userData.forge) ? .74 : 1.42))return false;
+   slingAxis.copy(c._tu).multiplyScalar(.575).addScaledVector(c._rT,off?-.818:.818).normalize();
+   o.position.addVectors(c.joints.shL,c.joints.shR).multiplyScalar(.5)
+     .addScaledVector(c._fT,-(off?.32:shield?.27:.18)*c.sc)
+     .addScaledVector(c._tu,-.20*c.sc)
+     .addScaledVector(slingAxis,.5*(H.length-H.socket-tip)*c.sc);
+   orientTo(o,o.position,slingTip.copy(o.position).add(slingAxis),c._fT);
+   return true
+ }
  function segment(a,b){
    point(a.position,b.position);a.quaternion.copy(inverse).multiply(b.quaternion);
    a.scale.copy(b.scale);a.visible=b.visible
@@ -53987,10 +54556,11 @@ const playHD=(()=>{
       a.position.copy(c.joints['ha'+side])
     }
     const stowed=source.armed===false||source.working||source.banding||source.rope!=null;
+    const slung=stowed&&sling(c,a,k==='offObj',source.offDef?.shield);
     if(stowed&&(m.gear.back||m.gear.torso)){
       const id=source.equip.main;
-      const onBack=k==='offObj'?source.offDef?.shield:
-        !['torch','flintlock_pistol'].includes(id)&&!SH.isKnife(id)&&source.mainDef?.wtype!=='wand';
+      const onBack=slung||(k==='offObj'?source.offDef?.shield:
+        !['torch','flintlock_pistol'].includes(id)&&!SH.isKnife(id)&&source.mainDef?.wtype!=='wand');
       if(onBack){
         const pack=['satchel','backpack','explorer_pack'].includes(m.gear.back);
         const offset=pack?.214:m.gear.back?.097:.047;

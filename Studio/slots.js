@@ -21,6 +21,11 @@ window.Slots=(()=>{
  const sigNames={...Object.fromEntries(Object.entries(stock).map(([id,k])=>[id,k[10]])),frog:'Lily knight',djinn:'Storm regalia','rat-king':'Gutter crown',arachnid:'Eightfold',gorgon:'Coilguard'};
  const suffix={helmet:'helmet',torso:'cuirass',arms:'armguards',legs:'greaves',feet:'boots',back:'cape'};
  const ragNames={helmet:'Rags / Hood',torso:'Rags / Shirt',arms:'Rags / Sleeves',legs:'Rags / Leggings',feet:'Rags / Footwraps',back:'Rags / Cape'};
+ // Base fittings determine the silhouette. Padding changes the exposed
+ // lining and bindings, independently of the metal or hide on the outside.
+ const hides={rabbit_pelt:0xe6d9bc,deer_hide:0xb16d3a,horse_hide:0x854927,
+  lion_pelt:0xdc9a41,wolf_pelt:0x80838f,bear_pelt:0x55372b,lurker_hide:0x34716b};
+ const laid={scale:[0x337579,0xa9d8ab],splint:[0x965334,0xe8b364]};
  const metalGroups={guard:'Guard helmets',helm_iron:'Great helms',helm_kettle:'Kettle hats',plate:'Cuirasses',chainmail:'Chainmail',gauntlets:'Gauntlets',greaves:'Greaves',sabatons:'Sabatons'};
  const metalKind={helmet:['guard','helm_iron','helm_kettle'],torso:['plate','chainmail'],arms:['gauntlets'],legs:['greaves'],feet:['sabatons'],back:[]};
  const metalName={helm_iron:'Great Helm',helm_kettle:'Kettle Hat',guard:'Guard Helmet',plate:'Plate Cuirass',chainmail:'Chainmail',gauntlets:'Gauntlets',greaves:'Greaves',sabatons:'Sabatons'};
@@ -47,6 +52,16 @@ window.Slots=(()=>{
        const pal=colors[metal]||[M.col,metal==='darksteel'?0xb2cee3:metal==='magmite'?0xffb547:0xe0af5a,metal==='mythril'?0x216478:metal==='dwarven'?0x7a2522:0x384864];
        add(idOf(metal,kind),display+' '+metalName[kind],metalGroups[kind],kind,'steel',pal,metal)
      }
+   }
+   for(const [id,d] of Object.entries(SH.ITEMS)){
+     const a=d.assembly;
+     if(a?.kind!=='armor'||d.slot!==map[slot])continue;
+     const fitting=list.get(d.metal?idOf(d.metal,d.base):d.base);
+     if(!fitting)throw Error('Missing armor fitting for '+id);
+     const [color,trim]=laid[a.style]||[fitting.color,fitting.trim];
+     const lining=hides[a.padding]??colors.leather[0];
+     list.set(id,Object.freeze({...fitting,id,name:d.name,color,trim,lining,accent:lining,
+       panels:laid[a.style]?a.style:''}))
    }
    for(const [owner,title] of Object.entries(sigNames)){
      const q=stock[owner],pal=q?[q[5],q[6],q[3]]:colors[owner];

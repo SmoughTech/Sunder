@@ -77,6 +77,7 @@ window.PlayRaceMotion=(()=>{
    const spider=m.spider,torso=spider?spider.body:m.c.segs.torso;
    const p=torso.position,q=torso.quaternion,kind=(off?s.offDef:s.mainDef)?.wtype;
    const rat=m.id==='rat-king',long=!!s.mainDef?.spear;
+   const H=SH.HANDLES[o.userData.handle],tip=o.userData.tip;
    if(spider){
      place(o,p,q,off?.056:-.097,off?.545:.619,-.515);
      if(off&&s.offDef?.shield)o.rotateX(-PI/2);
@@ -87,6 +88,9 @@ window.PlayRaceMotion=(()=>{
    const pack=m.gear.back?.106:0,depth=(rat?.46:.216)+pack;
    if(off&&s.offDef?.shield){
      place(o,p,q,0,.299,-depth);o.rotateY(PI)
+   }else if(H&&tip>(off||SH.isKnife(o.userData.forge) ? .74 : 1.42)){
+     place(o,p,q,0,.138,-depth-(off?.143:s.offDef?.shield?.106:0));
+     o.rotateZ((off?1:-1)*(rat?1.24:.83)).translateY(.5*(H.length-H.socket-tip)*o.scale.y)
    }else if(off||kind==='wand'||/knife|dagger|pistol/.test(m.gear.main)){
      place(o,p,q,(off?1:-1)*(rat?.495:.268),.096,-.051);
      if(kind==='gun')o.rotateX(1.41);else o.rotateX(-2.59).rotateY(PI/2)
@@ -307,7 +311,8 @@ window.PlayRaceMotion=(()=>{
      if(cut)x.applyAxisAngle(y,cut*.91*action);
      o.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,x.clone().cross(y)));
      o.position.copy(center);
-     const length=pole?1.52:big?1.24:.79,heel=pole?.53:big?.29:.15;
+     const H=SH.HANDLES[o.userData.handle];
+     const length=H?o.userData.tip:pole?1.52:big?1.24:.79,heel=H?H.length-H.socket:pole?.53:big?.29:.15;
      o.position.y=max(o.position.y,.101+o.scale.y*max(-length*y.y,heel*y.y))
    }
    const web=!!(main?.visible||off?.visible)&&!rest;

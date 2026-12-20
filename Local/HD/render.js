@@ -196,6 +196,20 @@ const playHD=(()=>{
    }
  }
  function point(to,from){return to.copy(from).sub(origin).applyQuaternion(inverse)}
+ // When the tip would drag from a hip or shoulder, sling the full weapon
+ // across the back, centering the actual shaft and head between the shoulders.
+ const slingAxis=new V(),slingTip=new V();
+ function sling(c,o,off,shield){
+   const {handle,tip}=o.userData,H=SH.HANDLES[handle];
+   if(!H||tip<=(off||SH.isKnife(o.userData.forge) ? .74 : 1.42))return false;
+   slingAxis.copy(c._tu).multiplyScalar(.575).addScaledVector(c._rT,off?-.818:.818).normalize();
+   o.position.addVectors(c.joints.shL,c.joints.shR).multiplyScalar(.5)
+     .addScaledVector(c._fT,-(off?.32:shield?.27:.18)*c.sc)
+     .addScaledVector(c._tu,-.20*c.sc)
+     .addScaledVector(slingAxis,.5*(H.length-H.socket-tip)*c.sc);
+   orientTo(o,o.position,slingTip.copy(o.position).add(slingAxis),c._fT);
+   return true
+ }
  function segment(a,b){
    point(a.position,b.position);a.quaternion.copy(inverse).multiply(b.quaternion);
    a.scale.copy(b.scale);a.visible=b.visible
@@ -271,10 +285,11 @@ const playHD=(()=>{
       a.position.copy(c.joints['ha'+side])
     }
     const stowed=source.armed===false||source.working||source.banding||source.rope!=null;
+    const slung=stowed&&sling(c,a,k==='offObj',source.offDef?.shield);
     if(stowed&&(m.gear.back||m.gear.torso)){
       const id=source.equip.main;
-      const onBack=k==='offObj'?source.offDef?.shield:
-        !['torch','flintlock_pistol'].includes(id)&&!SH.isKnife(id)&&source.mainDef?.wtype!=='wand';
+      const onBack=slung||(k==='offObj'?source.offDef?.shield:
+        !['torch','flintlock_pistol'].includes(id)&&!SH.isKnife(id)&&source.mainDef?.wtype!=='wand');
       if(onBack){
         const pack=['satchel','backpack','explorer_pack'].includes(m.gear.back);
         const offset=pack?.214:m.gear.back?.097:.047;

@@ -129,11 +129,13 @@ const path=require('node:path');
       const single=prints().slice(start);
       check(single.length&&single.every(p=>p.left&&p.tile===12),'missing foot or crew on deck');
       clear();
-      const footwear=Object.keys(ITEMS).filter(k=>ITEMS[k].slot==='feet');
+      const footwear=Object.keys(SH.ITEMS).filter(k=>SH.ITEMS[k].slot==='feet');
       for(const feet of footwear){
+        check(ITEMS[feet]?.slot==='feet',feet+' absent from client footwear');
         const c=spawn('human');
         c.equip.feet=feet;c.armed=true;walk(4.8,30);
-        expect(prints(),feet.endsWith('sabatons')?1:({boots:0,sandals:2,fiber_wraps:3})[feet],feet);
+        const sole=SH.ITEMS[feet]?.base||feet;
+        expect(prints(),({boots:0,sabatons:1,sandals:2,fiber_wraps:3})[sole],feet);
         clear();
       }
       SH.sandAt=SH.clayAt=()=>false;

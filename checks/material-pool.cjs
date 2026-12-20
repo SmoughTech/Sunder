@@ -49,19 +49,19 @@ function exercise() {
   move(a, 1); move(b, 1);
   assert.notEqual(S.hexKeyAt(a.c.x, z), S.hexKeyAt(anvil.x, z));
   assert.equal(debug.invAdd(a.c, 'iron_bar', 1), 0);
-  a.craft('sword');
-  assert.equal(anvil.orders?.[0]?.rid, 'sword');
+  a.craft('iron_head_sword');
+  assert.equal(anvil.orders?.[0]?.rid, 'iron_head_sword');
   assert.equal(debug.invCount(a.c, 'iron_bar'), 0);
-  assert.deepEqual([chest.inv, pile.inv], [{}, {}]);
+  assert.deepEqual([chest.inv, pile.inv], [{}, { plank_birch: 1 }], 'no wood until assembly');
   assert.deepEqual(across.inv, { iron_bar: 20, plank_oak: 20 });
 
   pile.inv = { iron_bar: 3, plank_oak: 1 };
-  b.craft('sword');
+  b.craft('iron_head_sword');
   assert.equal(anvil.orders.length, 1, 'no automatic theft from a stranger');
   a.send({ t: 'social', op: 'invite', kind: 'party', to: b.c.id });
   b.send({ t: 'social', op: 'accept', kind: 'party', from: a.c.name });
   chest.inv = { iron_bar: 2 }; pile.inv.iron_bar = 1;
-  b.craft('sword');
+  b.craft('iron_head_sword');
   assert.equal(anvil.orders.length, 1, 'owner-only chest stays private even in a party');
   move(a, -54);
   a.store(chest, 'perm', { perm: 'party' });
@@ -73,18 +73,18 @@ function exercise() {
   add('wagon', -34, { iron_bar: 1 });
   add('chest', -42, { iron_bar: 1 }, { built: false });
   assert.equal(debug.invAdd(a.c, 'iron_bar', 1), 0);
-  a.craft('sword');
+  a.craft('iron_head_sword');
   assert.equal(anvil.orders.length, 1, 'opted out chest and adjacent tile excluded');
   assert.equal(debug.invCount(a.c, 'iron_bar'), 1, 'failed order leaves bags intact');
   assert.deepEqual(pile.inv, { iron_bar: 1, plank_oak: 1 });
   move(a, -54); a.store(chest, 'pool', { enabled: true }); move(a, 1);
   // Both requests hit in the same tick. Only one player can spend the stock.
-  b.craft('sword'); a.craft('sword');
+  b.craft('iron_head_sword'); a.craft('iron_head_sword');
   assert.deepEqual(anvil.orders.map(o => o.owner), ['Smith', 'Helper']);
-  assert.deepEqual([chest.inv, pile.inv], [{}, {}]);
-  pile.inv = { iron_bar: 20, plank_pine: 10 };
+  assert.deepEqual([chest.inv, pile.inv], [{}, { plank_oak: 1 }]);
+  pile.inv = { iron_bar: 20, plank_pine: 6 };
   const beforeBatch = game.world.events.length;
-  a.craft('sword', 50);
+  a.craft('iron_head_sword', 50);
   assert.equal(anvil.orders.length, 6);
   assert.equal(debug.invCount(a.c, 'iron_bar'), 0, 'bags used first');
   assert.deepEqual(pile.inv, { iron_bar: 9, plank_pine: 6 }, 'no spend beyond queue capacity');
@@ -104,6 +104,52 @@ function exercise() {
   assert.deepEqual(pile.inv, { plank_pine: 2 });
   for (const id of ['iron_cannonball', 'stone_cannonball']) assert(!S.AMMO[id] && !S.quiverOk(id));
   console.log('Galleon cannon and dedicated ammunition crafting passed');
+
+  // A paid part is a real item. Neither the anvil nor the wrong workbench
+  // may turn it into a finished piece. Both benches use the usual tile pool.
+  const weapons = add('weapons_bench', -63), armor = add('armor_bench', -65.4);
+  for (const st of [weapons, armor]) assert.equal(debug.structOut(st).poolHex, S.poolTile(st));
+  function finish(st, n = st.orders.length) {
+    for (const o of st.orders.slice(0, n)) o.prog = o.need - .001;
+    a.send({ t: 'in', use: 1, bench: st.id });
+    for (let i=0; i<n; i++) debug.tick();
+  }
+  a.c.inv.fill(null);
+  chest.inv = { steel_bar: 6, iron_bar: 3 }; pile.inv = { steel_bar: 5, plank_birch: 3 };
+  move(a, -46);
+  a.craft('sword'); a.craft('steel_helm_iron'); a.craft('handle_hilt_1h');
+  assert.equal(forge.orders.length, 0);
+  a.craft('iron_head_sword'); a.craft('steel_head_greatsword'); a.craft('steel_parts_helm_iron');
+  assert.deepEqual(forge.orders.map(o=>o.rid), ['iron_head_sword','steel_head_greatsword','steel_parts_helm_iron']);
+  finish(forge);
+  for (const part of ['iron_head_sword','steel_head_greatsword','steel_parts_helm_iron']) assert.equal(debug.invCount(a.c, part), 1);
+  assert.deepEqual(pile.inv, { plank_birch: 3 });
+  move(a, -61);
+  a.craft('handle_hilt_1h'); a.craft('handle_axe_2h');
+  assert.deepEqual(weapons.orders.map(o=>o.rid), ['handle_hilt_1h','handle_axe_2h']);
+  assert.deepEqual(pile.inv, {});
+  finish(weapons);
+  chest.inv = { deer_hide: 1, bear_pelt: 1, iron_head_spear: 1 };
+  pile.inv = { lurker_hide: 4, handle_hilt_1h: 1 };
+  a.craft('steel_helm_iron');
+  assert.equal(debug.invCount(a.c,'steel_parts_helm_iron'), 1, 'wrong bench');
+  a.craft('sword'); a.craft('steel_head_greatsword_axe_2h'); a.craft('iron_head_spear_hilt_1h');
+  assert.equal(weapons.orders.length, 3);
+  move(a, -64.2); move(b, -64.2);
+  b.craft('scale_chest_lined_bear_pelt'); a.craft('scale_chest_lined_bear_pelt');
+  a.craft('steel_helm_iron');
+  assert.deepEqual(armor.orders.map(o=>o.rid), ['scale_chest_lined_bear_pelt','steel_helm_iron']);
+  assert.deepEqual([chest.inv,pile.inv], [{},{}]);
+  assert.equal(debug.invCount(a.c, 'steel_head_greatsword'), 0);
+  assert.equal(debug.invCount(a.c, 'handle_axe_2h'), 0);
+  assert.equal(debug.invCount(a.c, 'steel_parts_helm_iron'), 0);
+  finish(armor);
+  assert.equal(debug.invCount(b.c, 'scale_chest_lined_bear_pelt'), 1);
+  assert.equal(debug.invCount(a.c, 'steel_helm_iron'), 1);
+  assert(weapons.orders.every(o => o.prog === 0), 'F works the indicated bench');
+  finish(weapons);
+  for (const id of ['sword','steel_head_greatsword_axe_2h','iron_head_spear_hilt_1h']) assert.equal(debug.invCount(a.c, id), 1);
+  console.log('Forging, handle carving, mixed weapons, metal and scale armor, targeted F and shared workbenches passed');
 
   add('crafting_table', -7); move(a, -6);
   chest.inv = { plank_oak: 1, fiber: 3 }; pile.inv = { plank_pine: 2, branch: 2, stone: 2 };
@@ -209,12 +255,32 @@ function exercise() {
   assert.deepEqual(pallet.inv, { log_birch: 4 });
   assert.equal(a.c.carry, null);
   console.log('Quick deposits passed for matching resources, capacity, log species and reach');
+  // Persist a queued player order, unclaimed equipment and public smithy work.
+  move(a, -64.2);
+  chest.inv = { iron_head_spear: 1, handle_hilt_1h: 1, steel_parts_helm_iron: 1, deer_hide: 1 };
+  a.craft('iron_head_spear_hilt_1h'); a.craft('steel_helm_iron');
+  a.c.inv.fill({ id:'stone', n:1 }); finish(armor);
+  assert.equal(armor.done[0].id,'steel_helm_iron');
+  const publicBench = type => [...game.world.structs.values()].find(s => s.town && s.type === type);
+  const townBench = publicBench('weapons_bench');
+  assert(townBench && publicBench('armor_bench'));
+  a.c.inv.fill(null); debug.invAdd(a.c, 'plank_oak', 1);
+  a.c.x = townBench.x + 1; a.c.z = townBench.z;
+  a.craft('handle_hilt_1h');
+  assert.equal(townBench.orders.length, 1);
   a.leave(); b.leave(); game.stop(); game = null;
   start();
   const again = join('Smith', false), restored = id => game.world.structs.get(id);
   assert(debug.structOut(restored(excluded.id)).noPool, 'opt-out persists on rejoin');
   assert(!restored(chest.id).noPool, 'reenabled chest stays connected');
   assert.deepEqual(restored(pallet.id).inv, { log_birch: 4 });
+  assert.deepEqual(restored(weapons.id).orders.map(o => o.rid), ['iron_head_spear_hilt_1h']);
+  assert.deepEqual(restored(armor.id).done, [{owner:'Smith',id:'steel_helm_iron',n:1}]);
+  assert.deepEqual(publicBench('weapons_bench').orders.map(o => o.rid), ['handle_hilt_1h']);
+  move(again, -64.2);
+  again.send({ t:'in', use:1, bench:armor.id }); again.send({ t:'in', use:1, bench:armor.id });
+  assert.equal(debug.invCount(again.c, 'steel_helm_iron'), 1, 'collect exactly once');
+  assert(!again.c.workAt, 'stale collect does not start work at the neighboring bench');
   again.leave();
   console.log('Separate chest and stockpile sorts, opt-out and save reload passed');
 }

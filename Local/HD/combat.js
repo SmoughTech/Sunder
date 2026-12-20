@@ -26,6 +26,7 @@ window.PlayCombat=(()=>{
    b.last=pose;
    return pose
  }
+ const guardProfiles={hilt_2h:'greatsword',hilt_1h:'sword',dagger:'dagger'};
  const palm={greatsword:-.098,warhammer:.0045,execaxe:.0045};
  const backs={greatsword:.285,warhammer:.165,execaxe:.17,
    sword:.16,cutlass:.15,dagger:.127,club:.068,hoe:.155,shovel:.26};
@@ -66,18 +67,22 @@ window.PlayCombat=(()=>{
      const face=(hh+pad)**2-(vy-center.y)**2-b*b;
      if(face>0)shift=max(shift,sqrt(face)+center.z-vz)
    }
-   const back=backs[key]||.14;
-   const end=.57;
+   // A hammer can have a dagger grip and a dagger can have a long haft.
+   // The socket determines clearance behind the hands and guard location.
+   const handle=w.userData.handle,H=SH.HANDLES?.[handle];
+   const back=H ? H.length-H.socket : backs[key]||.14;
+   const end=H ? min(.57,w.userData.tip) : .57;
    for(let i=0,n=Math.ceil((back+end)/.044);i<=n;i++){
      const y=-back+(end+back)*i/n;
      keep(y,key==='greatsword'?.041:y<0?.046:.038)
    }
    // The reel extends behind and to the side of the rod grip.
    if(key==='fishing_rod')keep(.117,.126);
-   const great=key==='greatsword';
-   if(great||key==='sword'||key==='dagger'||key==='cutlass'){
-     const span=great?.152:key==='dagger'?.057:.105;
-     for(let j=-4;j<=4;j++)keep(.05+(great?.07:0)*(j/4)**2,.024,span*j/4)
+   const guard=H ? guardProfiles[handle] : key;
+   const great=guard==='greatsword';
+   if(great||guard==='sword'||guard==='dagger'||guard==='cutlass'){
+     const span=great?.152:guard==='dagger'?.057:.105;
+     for(let j=-4;j<=4;j++)keep((H?.socket??.05)+(great?.07:0)*(j/4)**2,.024,span*j/4)
    }
    origin.z+=shift
  }
@@ -245,7 +250,11 @@ window.PlayCombat=(()=>{
    const axis=new V(a[3],a[4],a[5]).normalize();
    const q=new Q().setFromUnitVectors(Z,axis).multiply(forward).multiply(new Q().setFromAxisAngle(Y,a[6]));
    const origin=new V(a[0],a[1],a[2]);
-   if(two)origin.addScaledVector(axis,-(palm[key]||0)*k);
+   if(two){
+     const rig=w.userData;
+     const center=rig.handle ? (rig.rightHand+rig.leftHand)*.5 : palm[key]||0;
+     origin.addScaledVector(axis,-center*k)
+   }
    if(slide)origin.addScaledVector(axis,slide*k);
    clearance(B,c,w,key,origin,q);
    w.position.copy(B.world(origin));w.quaternion.copy(B.rot).multiply(q)

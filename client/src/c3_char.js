@@ -68,7 +68,7 @@ class Character {
     if (dt > 0) { const v = _tc.subVectors(dir, e.p), sp = v.length() / dt; e.p.copy(dir); const tgt = sp > 2.2 ? v.normalize() : _tc.copy(fwd).addScaledVector(dir, -fwd.dot(dir)); if (tgt.lengthSq() > 1e-4) e.d.lerp(tgt.normalize(), 1 - Math.exp(-dt * (sp > 2.2 ? 30 : 7))).normalize(); }
     e.ref.crossVectors(e.d, dir); if (e.ref.lengthSq() < 1e-4) e.ref.set(1, 0, 0); return e.ref;
   }
-  headed(id) { return id === 'axe' || id === 'iron_axe' || id === 'execaxe' || id === 'iron_pick'; }
+  headed(id) { id = ITEMS[id]?.base || id; return id === 'axe' || id === 'iron_axe' || id === 'execaxe' || id === 'iron_pick'; }
   /* a second weapon in the off hand (and a main hand that leaves it free) */
   dualOff() { return this.offObj && this.hasLeftHand() ? SHARED.dualOff(this.equip) : null; }
   wtype() { const d = this.mainDef; return d && this.weaponObj ? d.wtype : 'fists'; }

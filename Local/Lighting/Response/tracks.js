@@ -326,6 +326,8 @@ const Tracks = (() => {
   const shoe={w:.2,len:.33,offset:.069};
   function treadFor(feet){
     if(!feet)return NONE;
+    // A change of lining preserves the sole fitted to the underlying boot.
+    feet=SH.ITEMS[feet]?.base||feet;
     if(feet==='boots')return BOOT;
     if(feet.endsWith('sabatons'))return PLATE;
     if(feet==='sandals')return SANDAL;

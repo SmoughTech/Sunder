@@ -326,7 +326,7 @@ const Items = {
     if (it.lit != null && !it.rest) this.unlit(it);
     const o = it.obj; if (o.userData.stuck) { o.position.set(d.x, d.y, d.z); return; } o.rotation.order = 'YXZ';
     // only tools and gear are laid flat; resources, food and carcasses rest the way they are modelled
-    const res = d.type === 'branch' || d.type === 'log' || d.type === 'stone' || d.type === 'bag' || !ITEMS[d.type] || !ITEMS[d.type].slot;
+    const res = !ITEMS[d.type]?.slot && !o.userData.head && !o.userData.handle;
     if (it.rest) {
       o.position.set(d.x, d.y, d.z);
       if (res) o.rotation.set(0, it.ry, 0);
@@ -578,6 +578,10 @@ function advanceNetSwing(c, dt) {
 function syncNetSwing(c, st, row) {
   const a = c.combat, local = SWING_RANK[a.st], incoming = SWING_RANK[st];
   const dir = SH.DIRS[row[8]] || 'right', dur = row[10] || 0.3, t = row[9] * (row[10] || 0);
+  // The host alternates hands for 2.5 seconds after the previous swing.
+  // Base prediction on an acknowledged attack: a rejected click never
+  // advances the sequence. Recovery starts when the last strike ends.
+  if (c.isPlayer && incoming && Net.ackSeen >= Net.attackSeq) c.lastRightT = row[14] & 8192 ? null : G.time - t;
   // Let the last few frames play out, and ignore the tail of a completed
   // swing arriving during the next click. Interrupts still apply immediately.
   if (local === 3 && st === 'idle') return;

@@ -1,7 +1,7 @@
 'use strict';
 // The origin is the game's weapon pivot. All lengths are in metres, with
 // the haft pointing along local Y and the leading edge of an axe on +X.
-window.PlayHafts=({root,base,T,mat,add,cyl,box,gem,path,plate,grip})=>{
+window.PlayHafts=({root,base,T,mat,add,cyl,box,gem,path,plate,grip,part,size})=>{
  const {face,edge,shade,black,gold,brass,wood,grain,leather,wrap,stone,bone,accent,jewel}=mat;
  const {PI,cos,sin}=Math, sides=[-1,1];
  const chisel=[[1,0],[.73,.69],[0,1],[-.73,.69],[-1,0],[-.73,-.69],[0,-1],[.73,-.69]];
@@ -81,10 +81,32 @@ window.PlayHafts=({root,base,T,mat,add,cyl,box,gem,path,plate,grip})=>{
      ].map(([x,v,d])=>[s*x,v,d]),.0036,5)
    }
  }
+ if(part==='handle'){
+   const pole=base==='spear',two=size.twoH,hi=size.socket,lo=hi-size.length;
+   const r=pole?.0175:two?.022:.019;
+   const start=two&&!pole?-.178:-.084,end=two?(pole?.41:.19):.117;
+   shaft(lo,hi,start,end,r);
+   // Socket ferrule and a chased band under the join. A second coloured
+   // wrap on the pole distinguishes the long spear haft from an axe.
+   cuff(hi-.023,r+.006,.046);
+   if(pole){
+     const y=two?.593:.297;
+     for(let i=0;i<5;i++)band(i%2?gold:accent,y+i*.013,r+.002,.011);
+     band(shade,lo+.033,r*1.34,.041);
+     for(let i=0;i<3;i++)band(brass,lo+.036+i*.016,r+.006,.007)
+   }else{
+     for(let i=0;i<3;i++)band(i===1?accent:brass,hi-.088+i*.013,r+.002,.009);
+     if(two)grip(lo+.067,lo+.218,r+.0015,leather,wrap)
+   }
+   return
+ }
  if(base==='spear'||base==='wood_spear'){
    const crude=base==='wood_spear',neck=crude?1.08:1.2;
-   shaft(crude?-.5:-.525,neck+.038,-.065,.407,.0175,crude);
-   band(crude?leather:shade,neck-.016,.021,.139,.027);
+   if(part==='head')band(shade,neck+.019,.024,.039,.028);
+   else{
+     shaft(crude?-.5:-.525,neck+.038,-.065,.407,.0175,crude);
+     band(crude?leather:shade,neck-.016,.021,.139,.027);
+   }
    if(crude){
      // Flaked flint point seated in a split shaft.
      loft('y',[[1.08,0,.019,.013],[1.117,.002,.042,.016],[1.133,-.002,.038,.016],
@@ -101,10 +123,10 @@ window.PlayHafts=({root,base,T,mat,add,cyl,box,gem,path,plate,grip})=>{
      plate(brass,[[0,1.19],[s*.049,1.218],[s*.080,1.263],[s*.041,1.241],[0,1.213]],.015,0,.003);
    }
    loft('y',[[1.22,0,.005,.018],[1.272,0,.012,.021],[1.414,0,.001,.011]],accent);
-   cuff(1.162,.028,.067);
+   if(part!=='head')cuff(1.162,.028,.067);
    band(gold,1.218,.033,.012,.026);
    diamond(0,1.25,.02,.014,.026,brass);stud(0,1.25,.024,.008,jewel);
-   band(accent,1.093,.023,.043);band(gold,1.069,.024,.008);
+   if(part!=='head'){band(accent,1.093,.023,.043);band(gold,1.069,.024,.008)}
    return
  }
  if(base==='stone_axe'||base==='stone_pick'){
@@ -238,7 +260,7 @@ window.PlayHafts=({root,base,T,mat,add,cyl,box,gem,path,plate,grip})=>{
    const y=large?.728:tool?.477:.56;
    // Full-size and one-handed axe heads share the smith's crest, but the
    // executioner's edge has a pierced beard and a much deeper return hook.
-   shaft(large?-.17:tool?-.12:-.14,y+.057,large?-.14:-.088,large?.209:.103,large?.022:.018);
+   if(part!=='head')shaft(large?-.17:tool?-.12:-.14,y+.057,large?-.14:-.088,large?.209:.103,large?.022:.018);
    const head=large?[
      [-.021,.789],[.064,.804],[.121,.847],[.16,.904],[.24,.944],[.277,.899],
      [.309,.822],[.322,.739],[.321,.632],[.292,.532],[.247,.449],[.184,.475],
@@ -299,13 +321,15 @@ window.PlayHafts=({root,base,T,mat,add,cyl,box,gem,path,plate,grip})=>{
    return
  }
  if(base==='mace'){
-   shaft(-.12,.398,-.083,.114,.018);
-   band(shade,.24,.0225,.232,.017);
-   for(const s of sides){
-     const y=.24+s*.089;
-     band(brass,y,.024,.013);
-     band(gold,y-s*.014,.023,.005)
-   }
+   if(part!=='head'){
+     shaft(-.12,.398,-.083,.114,.018);
+     band(shade,.24,.0225,.232,.017);
+     for(const s of sides){
+       const y=.24+s*.089;
+       band(brass,y,.024,.013);
+       band(gold,y-s*.014,.023,.005)
+     }
+   }else band(shade,.357,.033,.024);
    band(black,.431,.035,.134,.034);
    // Six forged flanges, each with a raised central rib.
    for(let i=0;i<6;i++){
@@ -319,11 +343,11 @@ window.PlayHafts=({root,base,T,mat,add,cyl,box,gem,path,plate,grip})=>{
      }
    }
    band(brass,.359,.034,.018,.044);band(gold,.494,.041,.012,.033);
-   gem(jewel,[.027,.023,.027],[0,.497,0]);
+   gem(jewel,[.027,.027,.027],[0,.501,0]);
    return
  }
  if(base==='warhammer'){
-   shaft(-.165,.839,-.137,.228,.022);
+   if(part!=='head')shaft(-.165,.839,-.137,.228,.022);
    band(shade,.674,.023,.211,.041);
    cuff(.576,.029,.034);cuff(.749,.044,.053);
    // Faceted peen, raised saddle, striking face and chamfered impact rim.

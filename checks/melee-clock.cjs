@@ -16,6 +16,7 @@ const server = source('server/server.js'), net = source('client/src/c4_net.js');
 const char = source('client/src/c3_char.js'), ui = source('client/src/c5_ui.js');
 const harness = new vm.Script([
   server('const TICK =', 'const SEG_PIECE ='),
+  'class HostFighter {', server('    get offW()', '    spend(n)'), '}',
   server('function startAttack(', 'function blocksAgainst('),
   server('function charRow(', 'function snapshot('),
   'function receive(c, m) {', server('if (m.atk && DIRS.includes', 'if (m.feint)'), '}',
@@ -25,7 +26,7 @@ const harness = new vm.Script([
   // The end of predict() sends queued clicks and releases at the input rate.
   'function transmit(c, dt) {', net('if (Net.localAtk > 0)', 'function deckPlace('),
   ui('function playerActions()', '/* ================= MAIN LOOP'),
-  '({ Character, Net, playerActions, transmit, receive, updateCombat, charRow, applyRow, TICK, SNAP_EVERY })'
+  '({ HostFighter, startAttack, syncNetSwing, Character, Net, playerActions, transmit, receive, updateCombat, charRow, applyRow, TICK, SNAP_EVERY })'
 ].join('\n'), { filename: 'melee-clock-fixture.js' });
 
 function check(fps, parity, lag) {
@@ -124,6 +125,44 @@ function check(fps, parity, lag) {
   api.applyRow(entry, api.charRow(actor), false);
   assert.equal(c.combat.st, 'stagger', 'A server interruption must cancel a swing');
 }
+// Use two differently paced weapons with the head and grip sizes reversed.
+// Check prediction against the actual hand selected by the host before each ack.
+function checkAssembly() {
+  const G = { time: 10 }, W = { clock: 10 }, Input = { lPress: true, lDown: true, dir: 'left' };
+  const equip = { main: 'steel_head_greatsword_spear_1h', off: 'steel_head_spear_hilt_1h' };
+  const ITEMS = { ...S.ITEMS }, noop = () => {};
+  for (const id of Object.values(equip)) ITEMS[id] = { ...ITEMS[id], ...S.WEAPONS[id], wtype: 'melee' };
+  const api = harness.runInNewContext({
+    S, W, G, Input, SHARED: S, window: { SHARED: S }, DIRS: S.DIRS, STA: S.STA, ITEMS, WEAPONS: S.WEAPONS,
+    Build: {}, BuildMode: {}, lines: new Map(), performance: { now: () => G.time * 1000 },
+    ringOf: noop, NO_RING: {}, unhide: noop, hidden: noop
+  });
+  const { Net } = api;
+  const actor = Object.assign(new api.HostFighter(), { id: 1, state: 'active', kind: 'player', armed: true, equip,
+    missing: new Set(), sta: 100, c: {}, spend: noop });
+  const c = Object.assign(Object.create(api.Character.prototype), { isPlayer: true, armed: true, equip,
+    weaponObj: {}, offObj: {}, state: 'active', combat: {}, missing: actor.missing });
+  Object.assign(Net, { myId: 1, armed: true, you: { equip } });
+  Net.chars.set(1, { c });
+  for (const [pause, left] of [[0, false], [1, true], [1, false], [3, false]]) {
+    W.clock = G.time += pause;
+    c.combat.st = actor.c.st = 'idle';
+    api.playerActions();
+    assert(api.startAttack(actor, Input.dir));
+    assert.equal(actor.wid, left ? equip.off : equip.main);
+    assert.equal(c.atkLeft, left);
+    assert.equal(c.combat.dur, actor.c.dur);
+    Net.ackSeen = Net.seq = Net.attackSeq;
+    api.syncNetSwing(c, 'windup', api.charRow(actor));
+  }
+  equip.off = 'steel_shield_round';
+  assert(actor.hasShield());
+  equip.main = 'steel_head_greatsword_axe_2h';
+  assert(!actor.hasShield());
+  equip.off = 'steel_head_spear_hilt_1h';
+  assert(!actor.offW && !c.dualOff());
+}
+checkAssembly();
 for (const fps of [30, 60, 120]) {
   for (const parity of [0, 1]) for (const lag of [0, 1, 2, 3, 4]) check(fps, parity, lag);
 }

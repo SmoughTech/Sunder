@@ -91,19 +91,43 @@ const { pathToFileURL } = require('node:url');
     // of the resized word must still hit all six letters, then clean up.
     await page.setViewportSize({width:820,height:504});
     await settle();
-    const swipe = () => page.evaluate(() => {
-      const hero = document.querySelector('.hero'), rect = document.querySelector('#logo').getBoundingClientRect();
-      const gap = document.querySelector('.fields').getBoundingClientRect().top - rect.bottom;
-      hero.dispatchEvent(new PointerEvent('pointerleave'));
-      for (const x of [rect.left - 10, rect.left + 120, rect.right + 5]) {
-        hero.dispatchEvent(new PointerEvent('pointermove', { clientX:x, clientY:rect.top + rect.height/2, bubbles:true }));
-      }
-      return {gap, cuts:document.querySelectorAll('#logoWord > g[clip-path]').length};
+    await page.evaluate(() => {
+      const hero = document.querySelector('.hero'), logo = document.querySelector('#logo');
+      window.slash = (y, from = 0, to = 520) => {
+        const rect = logo.getBoundingClientRect();
+        hero.dispatchEvent(new PointerEvent('pointerleave'));
+        for (const x of [from, (from + to)/2, to]) {
+          hero.dispatchEvent(new PointerEvent('pointermove', {
+            clientX:rect.left + rect.width*x/520, clientY:rect.top + rect.height*y/110, bubbles:true
+          }));
+        }
+        return document.querySelectorAll('.fragment').length;
+      };
     });
-    const result = await swipe();
-    assert.ok(result.gap >= 17);
-    assert.equal(result.cuts, 6);
-    assert.equal(await $('.fragment').count(), 6);
+    const gap = await page.evaluate(() => document.querySelector('.fields').getBoundingClientRect().top
+      - document.querySelector('#logo').getBoundingClientRect().bottom);
+    assert.ok(gap >= 17);
+    // All on the same frame. Reverse over the exact cut, shave a new strip
+    // from the bases, then split the detached tops while they're in flight.
+    const counts = await page.evaluate(() => [slash(55), slash(55,520,0), slash(70,520,0), slash(40)]);
+    assert.deepEqual(counts, [6,6,12,18]);
+    assert.equal(await $('#logoWord > g[clip-path]').count(), 6);
+    assert.equal(await $('#logo clipPath').count(), 24);
+    const strips = await page.evaluate(() => Array.from(document.querySelectorAll('.fragment'), layer => {
+      const id = layer.querySelector('[clip-path]').getAttribute('clip-path').slice(5,-1);
+      const ys = Array.from(document.getElementById(id).firstChild.points, p => Math.round(p.y));
+      return [Math.min(...ys), Math.max(...ys)];
+    }));
+    assert.deepEqual(strips.slice(6,12), Array(6).fill([55,70]));
+    assert.deepEqual(strips.slice(12), Array(6).fill([0,40]));
+
+    // A recut during the fade must cancel just that letter's stale repair.
+    await page.waitForFunction(() => document.querySelectorAll('#logoWord > g').length === 12);
+    const recut = await page.evaluate(() => [slash(40), slash(79,0,88), document.querySelectorAll('#logoWord > g').length]);
+    assert.deepEqual(recut, [0,1,11]);
+    await page.waitForFunction(() => document.querySelectorAll('#logoWord > g').length === 6
+      && !document.querySelector('.fragment'));
+    assert.equal(await $('#logoWord > g[clip-path]').count(), 1);
 
     // Reach every release, keeping the original list and the update header.
     await page.evaluate(async () => {
@@ -116,11 +140,11 @@ const { pathToFileURL } = require('node:url');
     assert.equal(await $('#notes .v').last().textContent(), 'v0.1.0');
     assert.equal(await $('#notes pre').count(), 1);
     assert.equal(await page.evaluate(() => firstNote.isConnected), true);
-    await page.waitForFunction(() => !document.querySelector('#logo clipPath, .fragment'), null, {timeout:8000});
+    await page.waitForFunction(() => !document.querySelector('#logo clipPath, .fragment, #logoFx > *'), null, {timeout:8000});
     assert.equal(await $('#logoWord > g').count(), 6);
     await page.emulateMedia({ reducedMotion:'reduce' });
     await settle();
-    assert.equal((await swipe()).cuts, 0);
+    assert.equal(await page.evaluate(() => slash(55)), 0);
     assert.ok(await page.evaluate(() => document.getAnimations().every(a => a.playState === 'paused')));
     await page.emulateMedia({ reducedMotion:'no-preference' });
     await settle();
@@ -132,10 +156,10 @@ const { pathToFileURL } = require('node:url');
       return document.getAnimations().every(a => a.playState === (hidden ? 'paused' : 'running'));
     }, hidden);
     assert.ok(await visibility(true));
-    assert.equal((await swipe()).cuts, 0);
+    assert.equal(await page.evaluate(() => slash(55)), 0);
     assert.ok(await visibility(false));
     assert.deepEqual(errors, []);
-    console.log('Launcher passed idle, pointer, update, join, graphics, resize, cut/mend, history and motion checks.');
+    console.log('Launcher passed idle, pointer, update, join, graphics, resize, repeated cuts, moving fragments, mending, history and motion checks.');
   } finally {
     await browser.close();
   }

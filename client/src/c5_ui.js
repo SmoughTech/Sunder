@@ -1254,6 +1254,17 @@ const UI = {
     const d = ITEMS[id] || { name: id }; let s = [];
     const en = inst && inst.en;
     if (d.wtype === 'melee') s = [`Damage <b>${d.dmg}</b>`, `Speed <b>${d.speed}</b>`, `Reach <b>${d.reach}m</b>`, `Type <b>${d.kind}</b>`, d.twoH ? '<b>Two-handed</b>' : 'One-handed'];
+    if (d.focus && !Level.p?.moba) {
+      const w = SH.WEAPONS[id];
+      if (id === 'staff') {
+        s = [`Strike <b>${w.dmg} blunt</b>`, `Slash <b>${w.wave.dmg} magic</b>`, `Range <b>${w.wave.range} m</b>`, 'Two-handed'];
+      } else if (id === 'crystal_ball') {
+        s = [`Beam <b>${w.dmg} per tick</b>`, `Ticks <b>${+(1/w.cd).toFixed(1)}/s</b>`, `Range <b>${w.range} m</b>`];
+      } else {
+        const bolt = SH.WEAPONS.wand;
+        s = [`Bolt <b>${bolt.dmg} magic</b>`, `Speed <b>${bolt.vel} m/s</b>`, `Recovery <b>${bolt.cd} s</b>`];
+      }
+    }
     if (SH.ITEMS[id]?.waterCap) s = [`Water <b>${inst?.water || 0} / ${SH.ITEMS[id].waterCap}</b>`, 'One measure per dry plot'];
     if (d.food) s.push(`Restores <b>${d.food}</b> health`, 'Double-click to eat'); if (SH.ITEMS[id] && SH.ITEMS[id].cook) s.push('Cook on a campfire or fireplace'); if (d.ring) s.push(`<b>${SH.describeRing(d.ring)}</b>`, 'Wear it in the ring slot'); if (SH.ITEMS[id] && SH.ITEMS[id].buff) s.push(`Buff: <b>${SH.describeBuff(SH.ITEMS[id].buff)}</b>`);
     if (d.armor) for (const k in d.armor) s.push(`${k[0].toUpperCase() + k.slice(1)} armor <b>+${Math.round(d.armor[k] * 100)}%</b>`);
@@ -1290,7 +1301,7 @@ const UI = {
     if (G.invOpen) this.refreshInventory(y);
     const d = y.equip.main ? ITEMS[y.equip.main] : null; $('wicon').src = d ? icon(d.id) : ''; $('wicon').style.visibility = d ? 'visible' : 'hidden';
     $('wname').textContent = d ? d.name : 'Bare hands';
-    $('whint').textContent = !d ? 'Punch, kick, carry. Craft in your inventory (I).' : y.equip.main === 'stone_axe' ? 'LMB chop trees, branches and logs' : y.equip.main === 'stone_pick' ? 'LMB break boulders into stones' : y.equip.main === 'spyglass' ? 'Hold LMB to look far out towards your pointer' : d.wtype === 'bow' ? 'Hold LMB to draw, release to shoot' : d.wtype === 'xbow' ? 'LMB to fire · reloads automatically' : d.wtype === 'wand' ? (y.equip.main === 'staff' ? 'LMB arc of force · hold RMB ward bubble' : y.equip.main === 'crystal_ball' ? 'Hold LMB to channel a beam into a foe' : y.equip.main === 'wand' ? 'LMB quick bolt · spells: skill keys and F1-F10' : d.desc || 'LMB to cast') : d.rod ? 'Hold LMB to cast · click when the float goes under · hold to reel, let go when it runs' : 'LMB attack (hold to charge) · RMB block · Q feint';
+    $('whint').textContent = !d ? 'Punch, kick, carry. Craft in your inventory (I).' : y.equip.main === 'stone_axe' ? 'LMB chop trees, branches and logs' : y.equip.main === 'stone_pick' ? 'LMB break boulders into stones' : y.equip.main === 'spyglass' ? 'Hold LMB to look far out towards your pointer' : d.wtype === 'bow' ? 'Hold LMB to draw, release to shoot' : d.wtype === 'xbow' ? 'LMB to fire · reloads automatically' : y.equip.main === 'staff' ? 'LMB directional slash · Hold RMB to ward' : y.equip.main === 'crystal_ball' ? 'Hold LMB on a foe to channel · ' + SH.WEAPONS.crystal_ball.range + ' m' : d.wtype === 'wand' ? (d.focus && !Level.p?.moba ? 'Hold LMB to fire · Hold RMB to aim' : d.desc || 'LMB to cast') : d.rod ? 'Hold LMB to cast · click when the float goes under · hold to reel, let go when it runs' : 'LMB attack (hold to charge) · RMB block · Q feint';
     { const wd = y.equip.main && SH.WEAPONS[y.equip.main]; if (wd && (wd.ranged === 'bow' || wd.ranged === 'xbow' || wd.ranged === 'gun')) { const kind = wd.ranged; let n = 0; for (const q of y.inv) if (q && SH.AMMO[q.id] && SH.AMMO[q.id].for === kind) n += q.n; const sel = y.ammoSel && y.ammoSel[kind]; const sn = sel ? y.inv.reduce((a, q) => a + (q && q.id === sel ? q.n : 0), 0) : 0; $('whint').textContent += ` · ${kind === 'bow' ? 'arrows' : kind === 'gun' ? 'shot' : 'bolts'}: ${n}${n ? '' : ' (craft some!)'}${kind === 'gun' ? ` · powder: ${y.inv.reduce((a, q) => a + (q && q.id === 'powder_satchel' ? q.n : 0), 0)}` : ''}${sel && sn ? ` · shooting ${ITEMS[sel] ? ITEMS[sel].name : sel}s (B to switch)` : n ? ' · B picks ammo' : ''}${kind === 'bow' ? ' · hold to draw fully, holding drains stamina' : ''}`; } }
     const cap = SH.ITEMS[y.equip.main]?.waterCap;
     if (cap) {
@@ -1748,8 +1759,16 @@ function updateHUD(dt, h) {
   { const F = updateHUD.fps || (updateHUD.fps = { n: 0, t: performance.now(), v: 0 }); F.n++; const tn = performance.now(); if (tn - F.t >= 500) { F.v = Math.round(F.n * 1000 / (tn - F.t)); F.n = 0; F.t = tn; } }   /* frames drawn a second, shown in the corner so a slow picture can be told from a stiff animation */
   const ret = $('reticle'); ret.style.left = Input.mx + 'px'; ret.style.top = Input.my + 'px';
   const c = me(), y = Net.you; if (!c || !y) return;
-  ret.className = c.combat.st === 'block' ? 'blk' : 'atk';
-  ret.querySelectorAll('.ar').forEach(a => a.classList.toggle('on', a.classList.contains(c.combat.st === 'block' ? c.combat.blockDir : Input.dir)));
+  const main = y.equip.main, focus = Net.armed && SH.WEAPONS[main]?.focus && !Level.p?.moba;
+  const ball = focus && main === 'crystal_ball';
+  if (focus && main === 'staff' && MagicFx.bub.has(Net.myId)) ret.className = 'blk ranged';
+  else if (focus && main !== 'staff') ret.className = ball ? (MagicFx.beams.has(Net.myId) ? 'ranged focus ball channel' : 'ranged focus ball') : 'ranged focus';
+  else {
+    ret.className = c.combat.st === 'block' ? 'blk' : 'atk';
+    const dir = c.combat.st === 'block' ? c.combat.blockDir :
+      main === 'staff' && (c.combat.st === 'windup' || c.combat.st === 'strike') ? c.combat.dir : Input.dir;
+    ret.querySelectorAll('.ar').forEach(a => a.classList.toggle('on', a.classList.contains(dir)));
+  }
   hudT -= dt; if (hudT > 0) return; hudT = 0.1; settlementNotice(c);
   { let boss = null, bd = 28; for (const e of Net.chars.values()) { const isB = e.c.monster || e.look.name === 'The Black Knight' || e.look.boss; if (!isB || !e.c.alive) continue; const d = Math.hypot(e.c.pos.x - c.pos.x, e.c.pos.z - c.pos.z); if (d < bd) { bd = d; boss = e; } }
     const bb = $('bossBar'); if (boss) { bb.classList.remove('hidden'); bb.querySelector('.nm').textContent = boss.look.name; bb.querySelector('i').style.width = clamp(boss.hp, 0, 100) + '%'; } else bb.classList.add('hidden'); }
@@ -1757,7 +1776,7 @@ function updateHUD(dt, h) {
   /* the bow's draw ring round the cursor: fills yellow as the draw builds, green while it is held at full power, red once the arm starts to tire */
   drawRing(c, performance.now() / 1000);
   { const R = Net.rl, w = $('rlw'), tx = $('rlt'); const left = R ? R.left - (performance.now() / 1000 - R.at) : 0;
-    if (left > 0.05 && R.total > 0) { w.style.display = tx.style.display = 'block'; w.classList.toggle('cd', (SH.WEAPONS[y.equip.main] || {}).ranged === 'wand'); w.querySelector('.fg').style.strokeDashoffset = (207.3 * clamp(left / R.total, 0, 1)).toFixed(1); tx.textContent = left.toFixed(1) + 's'; } else w.style.display = tx.style.display = 'none'; }
+    if (left > 0.05 && R.total > 0) { w.style.display = tx.style.display = 'block'; w.classList.toggle('cd', !!focus || SH.WEAPONS[main]?.ranged === 'wand'); w.querySelector('.fg').style.strokeDashoffset = (207.3 * clamp(left / R.total, 0, 1)).toFixed(1); tx.textContent = left.toFixed(1) + 's'; } else w.style.display = tx.style.display = 'none'; }
   { const f = y.fed == null ? 100 : y.fed, H = SH.HUNGER.stages, i = Math.max(0, H.findIndex(s => f >= s.at)), fw = $('foodwrap'); $('foodfill').style.width = f + '%'; fw.className = 'h' + (H.findIndex(s => f >= s.at) < 0 ? 3 : i); fw.querySelector('span').textContent = (H.findIndex(s => f >= s.at) < 0 ? H[3] : H[i]).name.toUpperCase(); }
   { const mx0 = SH.breathOf(y.race || (Level.p && Level.p.race), (y.fxs || []).some(f => f[2] === 'tide')), mx = isFinite(mx0) ? mx0 : 999, dtB = Math.min(0.2, (performance.now() - (Net.brT || performance.now())) / 1000); Net.brT = performance.now();
     if (y.br !== undefined && y.br !== Net.brS) { Net.brS = y.br; if (Net.breath === undefined || Math.abs(Net.breath - y.br) > 2.5) Net.breath = y.br; } if (Net.breath === undefined) Net.breath = mx;
@@ -2011,20 +2030,38 @@ const WateringCan = {
   }
 };
 addEventListener('blur', () => WateringCan.cancel());
+function releaseHeldFocus() {
+  // A hidden window can suspend frames. End a channel or ward immediately
+  // instead of waiting for predict() to send its next packet.
+  if (!Net.connected || !SH.WEAPONS[Net.you?.equip?.main]?.focus) return;
+  if (!Net.lWas && !Net.inp?.blk && !Net.queued.atk && !Net.queued.rel) return;
+  Input.lPress = Input.lDown = Input.rDown = false;
+  Net.lWas = false;
+  delete Net.queued.atk; delete Net.queued.rel;
+  send({ t: 'in', seq: ++Net.seq, rel: 1, blk: false });
+}
+addEventListener('blur', releaseHeldFocus);
+document.addEventListener('visibilitychange', () => { if (document.hidden) releaseHeldFocus(); });
 function playerActions() {
-  if (Net.deck?.ropeAt != null) return;
-  const c = me(), y = Net.you; if (!c || !y || G.uiFocus || G.invOpen) return;
+  const c = me(), y = Net.you;
+  const helm = Net.ride && Net.mountId && SH.BOATS[Net.chars.get(Net.mountId)?.look?.sp];
+  const blocked = !c || !y || G.uiFocus || G.invOpen || Net.deck?.ropeAt != null;
+  // Opening a panel, switching hands and taking the helm must also release a held weapon.
+  if (Net.lWas && (!Input.lDown || blocked || Build.type || BuildMode.on || helm || !Net.armed || y.equip.main !== Net.holdMain)) {
+    queueAction('rel', 1); Net.lWas = false;
+  }
+  if (blocked) return;
   if (Build.type) { if (Input.lPress) Build.place(); else if (Input.rDown && !BuildMode.on) Build.cancel(); return; }
-  if (BuildMode.on) return;   // in build mode with nothing chosen: the mouse does not swing your weapon
-  if (Net.ride && Net.mountId && SH.BOATS[(Net.chars.get(Net.mountId) || { look: {} }).look.sp]) { return; }   // at the helm the mouse buttons work the sails
+  if (BuildMode.on || helm) return;
   if (Net.armed && SH.ITEMS[y.equip.main]?.waterCap) return WateringCan.use(c, y);
-  // A quick tap can start and finish between frames. The host consumes
-  // attack before release, so send both edges together in that case.
-  if ((Net.lWas || Input.lPress) && !Input.lDown) queueAction('rel', 1);
-  Net.lWas = Input.lDown;
+  // Quick taps can start and finish between frames. The host consumes attack first.
+  if (Input.lPress && !Input.lDown) queueAction('rel', 1);
   if (Input.lPress && c.state === 'active' && !y.carry && !Net.armed && !Net.climb && !Net.roll) { setArmedLocal(true); return; }
   if (y.equip.main === 'spyglass' && Net.armed) return;   /* the left button looks through it (see the camera) */
   if (Input.lPress && c.state === 'active' && !y.carry && !Net.climb && !Net.roll) {
+    if (y.equip.main === 'staff' && Input.rDown) return;
+    if (Input.lDown && SH.WEAPONS[y.equip.main]?.ranged === 'wand') delete Net.queued.rel;
+    Net.lWas = Input.lDown; Net.holdMain = y.equip.main;
     queueAction('atk', Input.dir);
     const d0 = c.mainDef; if (d0 && (d0.wtype !== 'melee' || d0.rod)) return;
     if (Net.sta >= 4 && (c.combat.st === 'idle' || c.combat.st === 'block')) {
@@ -2223,6 +2260,7 @@ function frame(now) {
         FXS.spawn(_sfx.copy(off ? c.joints.haL : c.joints.haR).addScaledVector(off ? c.bladeDirL : c.bladeDir, (off ? c.offDef.reach : c.reach) * 0.9), rand(-0.3, 0.3), rand(0, 0.6), rand(-0.3, 0.3), 0xffe0a0, 0.25);
       }
     }
+    MagicFx.tick(dt);
     for (const g of G.gibs) g.sync(); Fish.update(dt); Lag.mark('bodies');
     if (Preload.entering && G.player) G.camTarget.copy(G.player.pos).setY(G.player.gyS || 0);
     Weather.update(dt); h = applyDayNight(); Sea.update(); Grass.update(dt); Structs.pulse(); Ways.tick(dt); Critters.update(dt); if (GFX.uSnow.value > 0.01 && (G.nsT = (G.nsT || 0) + dt) > 0.5) { G.nsT = 0; for (const e of Net.chars.values()) { const c = e.c; if (SH.BOATS[c.sp]) continue; if (c.root) GX.noSnow(c.root); else for (const k in c.segs) GX.noSnow(c.segs[k]); } } MoonGlint.update(dt); Lights.update(); Lag.mark('lights');

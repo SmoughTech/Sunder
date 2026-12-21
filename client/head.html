@@ -76,6 +76,12 @@ body.building #prompt{bottom:178px}body.building #hotbar,body.building #fbar,bod
 #mTabs{display:flex;gap:6px;margin:2px 0 10px}#mTabs button{flex:1;opacity:.6}#mTabs button.on{opacity:1;border-color:#d8b860;color:#ffe9a8}#breathwrap{margin-top:4px;display:flex;align-items:center;gap:6px}#breathbar{flex:1;height:5px;background:rgba(0,0,0,.55);border:1px solid var(--line);border-radius:2px;overflow:hidden}#breathfill{height:100%;width:100%;background:linear-gradient(90deg,#3a8ac0,#a8e0ff)}#breathwrap span{font:600 10px system-ui;letter-spacing:.06em;color:#a8d8f0;min-width:58px}#breathwrap.low #breathfill{background:#e05a4a}#breathwrap.low span{color:#ff9a80}#diveTint{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:2;background:radial-gradient(ellipse at center,rgba(20,90,130,.35) 0%,rgba(6,40,80,.85) 100%)}#foodwrap{margin-top:4px;display:flex;align-items:center;gap:6px}#foodbar{flex:1;height:5px;background:rgba(0,0,0,.55);border:1px solid var(--line);border-radius:2px;overflow:hidden}#foodfill{height:100%;width:100%;background:linear-gradient(90deg,#8a5a1a,#d8a050);transition:width .3s}#foodwrap span{font:600 10px system-ui;letter-spacing:.06em;color:var(--dim);min-width:58px}#foodwrap.h1 span{color:#e0b060}#foodwrap.h2 span{color:#ff9a50}#foodwrap.h3 span{color:#ff5a4a}#foodwrap.h3 #foodfill{background:#a02a1a}
 #reticle .ring{position:absolute;inset:14px;border-radius:50%;display:none}
 #reticle.ranged .ring{display:block}
+#reticle.focus{--tint:#88f3df}
+#reticle.focus.ball{--tint:#d6aeff}
+#reticle.focus .core{background:var(--tint);box-shadow:0 0 2px 1px #1b141b,0 0 8px var(--tint)}
+#reticle.focus .ring{inset:19px;border:1.5px solid var(--tint);box-shadow:0 0 1px 1px #14112580,inset 0 0 2px 1px #14112580}
+#reticle.focus.ball.channel .ring{inset:16px;box-shadow:0 0 6px var(--tint),inset 0 0 3px #141125}
+#reticle.focus #rlw .fg{stroke:var(--tint)}
 #flash{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 45%,rgba(160,0,0,.55));opacity:0;transition:opacity .25s}
 .overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(8,7,6,.72)}
 .hidden{display:none!important}

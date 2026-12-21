@@ -32,6 +32,7 @@ function gfxRenderer(r) { r.outputEncoding = THREE.sRGBEncoding; r.toneMapping =
 const _skyKeep = new THREE.Color(), _fogKeep = new THREE.Color();
 function renderWorld() {
   const bg = scene.background, fg = scene.fog && scene.fog.color; if (bg && bg.isColor) { _skyKeep.copy(bg); bg.convertLinearToSRGB(); } if (fg) { _fogKeep.copy(fg); fg.convertLinearToSRGB(); }
+  MagicFx.present(); // Attach the beam after the high-detail skeletons have been fitted.
   renderer.render(scene, camera);
   if (bg && bg.isColor) bg.copy(_skyKeep); if (fg) fg.copy(_fogKeep);
 }
@@ -410,7 +411,7 @@ addEventListener('keydown', e => {
   if (e.repeat) return; Input.keys[e.code] = true; Input.pressed[e.code] = true;
 });
 addEventListener('keyup', e => { Input.keys[e.code] = false; });
-addEventListener('blur', () => { Input.keys = {}; Input.lDown = Input.rDown = false; });
+addEventListener('blur', () => { Input.keys = {}; Input.lDown = Input.lPress = Input.rDown = Input.rPress = false; });
 const cvs = renderer.domElement;
 cvs.addEventListener('mousedown', e => { if (e.button === 0) { Input.lDown = true; Input.lPress = true; } if (e.button === 2) { Input.rDown = true; Input.rPress = true; } });
 addEventListener('mouseup', e => { if (e.button === 0) Input.lDown = false; if (e.button === 2) Input.rDown = false; });
@@ -470,14 +471,16 @@ defItem('wand_storm', { name: 'Storm Wand', slot: 'main', cat: 'Wand', wtype: 'w
 defItem('wand_heal', { name: 'Healing Wand', slot: 'main', cat: 'Wand', wtype: 'wand', spell: 'heal', cd: 1.3, color: 0x7dffb0, desc: 'Heals whoever you aim at for 30, or yourself if nobody is there. Costs 28 mana.' });
 defItem('bandage', { name: 'Bandage', slot: null, cat: 'Medical', desc: 'Takes 3 seconds to apply. Stops bleeding and heals 40. Use from the hotbar or double-click.' });
 defItem('wand_force', { name: 'Wand of Force', slot: 'main', cat: 'Wand', wtype: 'wand', spell: 'force', cd: 1.1, color: 0xf2f2ff, desc: 'A cone blast that throws people like dolls.' });
-// Focuses share the old wand hand pose. School colours identify a dropped
-// book or sealed scroll even before its label appears.
+// The staff uses the same directional prediction and grip as a two-handed weapon.
 if (window.SHARED?.magic) {
   const rules = window.SHARED, M = rules.magic;
   for (const id of [...M.focuses,...M.legacy]) {
     const color = {wand:0x86f8e6,staff:0xfbbc63,crystal_ball:0xc79bff}[id] || ITEMS[id]?.color;
-    defItem(id,{...ITEMS[id],...rules.ITEMS[id],cat:'Spell focus',wtype:'wand',
-      twoH:!!rules.WEAPONS[id].twoH,color,cd:rules.WEAPONS[id].cd});
+    const w = rules.WEAPONS[id];
+    defItem(id,{...ITEMS[id], ...rules.ITEMS[id], color,
+      ...(id === 'staff'
+        ? {...w, cat:'Two-handed staff', wtype:'melee', offGrip:-.22}
+        : {cat:'Spell focus', wtype:'wand', cd:w.cd, twoH:false})});
   }
   for (const A of Object.values(M.spells)) {
     if (!A.item) continue;

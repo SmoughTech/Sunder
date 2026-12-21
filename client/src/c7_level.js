@@ -121,19 +121,85 @@ const Abil = {
 };
 setInterval(() => { if (Net.you) Abil.render(false); }, 200);
 
-/* ================= AIM: right mouse with a drawn bow or loaded crossbow/gun shows where the shot will go ================= */
+/* ================= AIM: preview a shot with the right mouse button ================= */
 const Aim = {
   hover: null, pt: new V3(), tmp: new V3(), on: false, line: null, mark: null, dir: new V3(),
   init() {
+    this.origin = new V3(); this.guidePoint = new V3(); this.guideHit = new V3();
+    this.guideRay = new THREE.Ray(); this.guideBox = new THREE.Box3();
     const n = 360; this.buf = new Float32Array(n * 3); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.buf, 3));
     this.line = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xd0d0d0, transparent: true, opacity: 0.75, depthWrite: false })); this.line.frustumCulled = false; this.line.renderOrder = 6; this.line.visible = false; scene.add(this.line);
     this.mark = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), new THREE.MeshBasicMaterial({ color: 0xf3d998, transparent: true, opacity: 0.85, depthWrite: false })); this.mark.visible = false; this.mark.renderOrder = 6; scene.add(this.mark);
   },
+  // Use the host's launch velocity and 30 Hz gravity steps, including drop
+  // beyond the zeroed distance. The endpoint stays on the terrain or cover.
+  wandGuide(c) {
+    const sx = Math.sin(c.yaw), sz = Math.cos(c.yaw);
+    const saddle = SH.HORSE.saddle - .35;
+    const origin = this.origin.set(c.pos.x + sx * .45,
+      (Net.localY ?? 0) + 1.3 * SH.raceH(c.race, c.wolf) + (Net.mountId ? saddle : 0), c.pos.z + sz * .45);
+    const target = this.tmp.copy(c.aim), actor = this.hover?.c;
+    if (actor) {
+      const sp = SH.SPECIES[this.hover.look.sp];
+      const chest = sp ? clamp(sp.h * .55, .28, 2.2) : 1.05 * SH.raceH(actor.race, actor.wolf);
+      const floor = actor.gyS ?? actor.gy ?? GH(actor.pos.x, actor.pos.z);
+      target.set(actor.pos.x, floor + (actor.airY || 0) + chest + (actor.mountC ? saddle : 0), actor.pos.z);
+    }
+    if ((target.x - c.pos.x) * sx + (target.z - c.pos.z) * sz < .5)
+      target.set(c.pos.x + sx * 10, origin.y, c.pos.z + sz * 10);
+    const shot = SH.magic.wandShot(origin, target), dt = 1 / 30;
+    this.on = true;
+    c.launchDir = this.dir.set(shot.vx, shot.vy, shot.vz).normalize();
+    const p = this.guidePoint.copy(origin), ray = this.guideRay, box = this.guideBox, hit = this.guideHit;
+    const targetD = actor ? Math.hypot(target.x - origin.x, target.z - origin.z) : Infinity;
+    let n = 1, color = 0x86f8e6, capped = false, closest;
+    p.toArray(this.buf, 0);
+    const cover = o => {
+      if (o.box) {
+        if (o.kind === 'rail' && Math.hypot(clamp(origin.x, o.x0, o.x1) - origin.x, clamp(origin.z, o.z0, o.z1) - origin.z) < 2.6) return;
+        box.min.set(o.x0, (o.y0 ?? -Infinity) - .05, o.z0);
+        box.max.set(o.x1, (o.y0 || 0) + o.h, o.z1);
+        if (!ray.intersectBox(box, hit)) return;
+      } else {
+        // Trees, rocks and freestanding furniture use upright cylinders.
+        if (!o.r) return;
+        const a = ray.direction, b = ray.origin, x = b.x - o.x, z = b.z - o.z;
+        const dot = a.x * x + a.z * z, len = a.x * a.x + a.z * a.z;
+        const disc = dot * dot - len * (x * x + z * z - o.r * o.r);
+        if (disc < 0 || !len) return;
+        ray.at(Math.max(0, (-dot - Math.sqrt(disc)) / len), hit);
+        if (hit.y >= o.h || (hit.x - o.x) ** 2 + (hit.z - o.z) ** 2 > o.r * o.r + .001) return;
+      }
+      const d = ray.origin.distanceToSquared(hit);
+      if (d <= closest) { closest = d; p.copy(hit); capped = true; }
+    };
+    for (let i = 0; i < Math.ceil(shot.life / dt) && n < this.buf.length / 3; i++) {
+      ray.origin.copy(p);
+      shot.vy -= shot.g * dt;
+      ray.direction.set(shot.vx, shot.vy, shot.vz).multiplyScalar(dt);
+      p.add(ray.direction);
+      closest = ray.direction.lengthSq();
+      ray.direction.normalize();
+      Col.near(p.x, p.z, 2.5, cover);
+      const floor = Math.max(GH(p.x, p.z) + .02, SH.WL);
+      if (p.y <= floor) { p.y = floor; capped = true; }
+      if (!capped && Math.hypot(p.x - origin.x, p.z - origin.z) >= targetD && Math.abs(p.y - target.y) < .65) {
+        color = 0xffd060; capped = true;
+      }
+      p.toArray(this.buf, n++ * 3);
+      if (capped) break;
+    }
+    this.n = n; this.line.geometry.setDrawRange(0, n); this.line.geometry.attributes.position.needsUpdate = true;
+    this.line.material.color.setHex(color); this.mark.material.color.setHex(color);
+    this.line.visible = this.mark.visible = true; this.mark.position.copy(p);
+  },
   update() {
     if (!this.line) this.init(); const c = me(), y = Net.you; this.on = false; if (c) c.launchDir = null;
     const w = y && SH.WEAPONS[y.equip.main]; const kind = w && w.ranged;
-    const ready = c && y && !y.dead && c.state === 'active' && Net.armed !== false && (kind === 'bow' ? c.drawing : (kind === 'xbow' || kind === 'gun') && c.loaded);
-    if (!ready || !Input.rDown || G.invOpen || G.uiFocus || Build.type || Net.swim) { this.line.visible = this.mark.visible = false; return; }
+    const wand = kind === 'wand' && w.focus && !Level.p?.moba && y.equip.main !== 'crystal_ball';
+    const ready = c && y && !y.dead && c.state === 'active' && Net.armed !== false && (wand || (kind === 'bow' ? c.drawing : (kind === 'xbow' || kind === 'gun') && c.loaded));
+    if (!ready || !Input.rDown || G.invOpen || G.uiFocus || Build.type || BuildMode.on || Net.swim) { this.line.visible = this.mark.visible = false; return; }
+    if (wand) return this.wandGuide(c);
     this.on = true; const type = kind === 'bow' ? 'arrow' : kind === 'xbow' ? 'bolt' : 'ball', g = kind === 'gun' ? 2.5 : 9.8;
     const T = c.aim, yaw = Math.atan2(T.x - c.pos.x, T.z - c.pos.z), fx = Math.sin(yaw), fz = Math.cos(yaw);
     const o = new V3(c.pos.x + fx * 0.45, (Net.localY || 0) + (type === 'ball' ? 1.3 : 1.35) * SH.raceH(c.race, c.wolf), c.pos.z + fz * 0.45);

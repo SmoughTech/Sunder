@@ -209,6 +209,8 @@ window.PlayArcana=({root,id,base,d,T,metal,mat,add,cyl,box,gem,path,plate,grip})
      }
      stone(trim,[0,359,0],[11,19,11])
    }
+   root.userData.focusTip={x:0,y:.313,z:0};
+   root.userData.rightHand=-.01;
    aura(d.color||light,313,181,.38);
  }
  function torch(){

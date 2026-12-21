@@ -5,6 +5,7 @@ window.PlayGrips=(()=>{
  const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
  const fist=[97,91,93,95,96,4,100],punch={fingersR:fist,fingersL:fist};
  const brace=[62,44,51,55,56,31,79],hold={fingersR:brace,fingersL:brace};
+ const cradle={fingersL:[35,12,19,27,34,64,95]};
  const empty={};
  function socket(id,def){
    const shape=def?.base||id||'';
@@ -73,6 +74,14 @@ window.PlayGrips=(()=>{
          const amount=clamp((x-.06)*1.64,0,1)*clamp((.94-Math.abs(y))*2.4,0,1);
          B.stack=amount*amount*(3-2*amount)
        }
+     }else if(s.focusPose?.ball&&!off&&s.hasLeftHand()){
+       // Cup the sphere from the side. Keep the fingers relaxed and rotate
+       // the free wrist gently even during a walking channel.
+       bind('R',main,main.userData.rightHand??-.01);
+       const center=B.local(new V().copy(main.userData.focusTip||{x:0,y:.222,z:0}).multiply(main.scale).applyQuaternion(main.quaternion).add(main.position));
+       center.x+=.154*B.sz; center.y-=.091*B.sz; center.z-=.042*B.sz;
+       center.z=Math.min(center.z,.545*B.L+B.slide);
+       goals.L={point:center,axis:new V(-.61,1,.21*Math.sin(G.time*6)).normalize(),cradle:true}
      }else if(s.horse&&def.id==='shovel'){
        // Follow the D grip as the wrist turns across the haft.
        const a=PlayCombat.dig(s);
@@ -150,7 +159,7 @@ window.PlayGrips=(()=>{
      try { StudioFit.pose(m,clip,phase) } finally { m.liveGrip=null }
    }
    const hands=gait?PlayStride.arms(gait,m,s):fists?punch:s.carry||s.grab||s.rope!=null?hold:empty;
-   StudioHands.pose(m,clip,phase,hands)
+   StudioHands.pose(m,clip,phase,m.contacts?.L?.cradle?cradle:hands)
  }
  return {pose}
 })();

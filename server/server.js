@@ -713,7 +713,7 @@ function start(opts = {}) {
     if (!t.alive) return eff;
     if (t.hp <= 0) { die(t, a, o.dx, o.dz, 3 + o.knock * 0.5); return eff; }
     if (t.state === 'active') {
-      if (t.c.st === 'windup' || (t.c.st === 'strike' && eff > 20)) { t.c.st = 'stagger'; t.c.t = 0; t.c.dur = 0.35; }
+      if (!o.noStagger && (t.c.st === 'windup' || (t.c.st === 'strike' && eff > 20))) { t.c.st = 'stagger'; t.c.t = 0; t.c.dur = 0.35; }
       if (!isBoat(t)) { t.vx += o.dx * (o.knock * 0.35 + eff * 0.05); t.vz += o.dz * (o.knock * 0.35 + eff * 0.05); }
       if (o.forceDown || o.knock * eff > 230 || (kind === 'blunt' && eff > 28 && Math.random() < 0.5)) knockDown(t, o.dx, o.dz, o.knock * 0.6 + 2);
     }

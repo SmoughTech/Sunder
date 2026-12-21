@@ -76,6 +76,12 @@ body.building #prompt{bottom:178px}body.building #hotbar,body.building #fbar,bod
 #mTabs{display:flex;gap:6px;margin:2px 0 10px}#mTabs button{flex:1;opacity:.6}#mTabs button.on{opacity:1;border-color:#d8b860;color:#ffe9a8}#breathwrap{margin-top:4px;display:flex;align-items:center;gap:6px}#breathbar{flex:1;height:5px;background:rgba(0,0,0,.55);border:1px solid var(--line);border-radius:2px;overflow:hidden}#breathfill{height:100%;width:100%;background:linear-gradient(90deg,#3a8ac0,#a8e0ff)}#breathwrap span{font:600 10px system-ui;letter-spacing:.06em;color:#a8d8f0;min-width:58px}#breathwrap.low #breathfill{background:#e05a4a}#breathwrap.low span{color:#ff9a80}#diveTint{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:2;background:radial-gradient(ellipse at center,rgba(20,90,130,.35) 0%,rgba(6,40,80,.85) 100%)}#foodwrap{margin-top:4px;display:flex;align-items:center;gap:6px}#foodbar{flex:1;height:5px;background:rgba(0,0,0,.55);border:1px solid var(--line);border-radius:2px;overflow:hidden}#foodfill{height:100%;width:100%;background:linear-gradient(90deg,#8a5a1a,#d8a050);transition:width .3s}#foodwrap span{font:600 10px system-ui;letter-spacing:.06em;color:var(--dim);min-width:58px}#foodwrap.h1 span{color:#e0b060}#foodwrap.h2 span{color:#ff9a50}#foodwrap.h3 span{color:#ff5a4a}#foodwrap.h3 #foodfill{background:#a02a1a}
 #reticle .ring{position:absolute;inset:14px;border-radius:50%;display:none}
 #reticle.ranged .ring{display:block}
+#reticle.focus{--tint:#88f3df}
+#reticle.focus.ball{--tint:#d6aeff}
+#reticle.focus .core{background:var(--tint);box-shadow:0 0 2px 1px #1b141b,0 0 8px var(--tint)}
+#reticle.focus .ring{inset:19px;border:1.5px solid var(--tint);box-shadow:0 0 1px 1px #14112580,inset 0 0 2px 1px #14112580}
+#reticle.focus.ball.channel .ring{inset:16px;box-shadow:0 0 6px var(--tint),inset 0 0 3px #141125}
+#reticle.focus #rlw .fg{stroke:var(--tint)}
 #flash{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 45%,rgba(160,0,0,.55));opacity:0;transition:opacity .25s}
 .overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(8,7,6,.72)}
 .hidden{display:none!important}
@@ -1634,14 +1640,19 @@ function installMagic(S) {
     }
   }
   const focuses = [
-    ['wand','Wand',{branch:1, fiber:1},'Left click throws a quick bolt of force a long way. Spells need no wand: this is a weapon of its own.'],
-    ['staff','Staff',{branch:3, fiber:2, stone:1},'Two-handed. Left click sweeps a short arc of force in front of you. Hold right click for a ward bubble that takes blows until it breaks. +10% spell damage.'],
-    ['crystal_ball','Crystal Ball',{fae_crystal:1, sand:3, iron_bar:1},'Hold left click to pour a swirling beam into one foe within 10 m: steady harm for as long as you hold it and have mana. Spells cost 10% less mana.']
+    ['wand','Wand',{branch:1, fiber:1},'Hold left click to flick arcing bolts. Aim with right click to preview the drop beyond 16 m.'],
+    ['staff','Staff',{branch:3, fiber:2, stone:1},'Swing with both hands to strike and launch a force slash up to 8 m. Side swings sweep wide. Vertical blows concentrate the force. Hold right click to ward. +10% spell damage.'],
+    ['crystal_ball','Crystal Ball',{fae_crystal:1, sand:3, iron_bar:1},'Hold left click to channel a beam into one visible foe within 10 m. The beam follows its target and spends mana only while connected. Spells cost 10% less mana.']
   ];
   const legacy = ['wand_fire','wand_frost','wand_storm','wand_force','wand_heal'];
   for (const [id, name, needs, desc] of focuses) {
     S.ITEMS[id] = {name, desc, slot:'main', kind:'tool', stack:1, focus:true};
-    S.WEAPONS[id] = {...S.WEAPONS.wand_fire, focus:true, twoH:id === 'staff', mana:0, spell:null};
+    S.WEAPONS[id] = id === 'staff'
+      ? {focus:true, twoH:true, kind:'blunt', dmg:31, speed:.81, reach:1.08, dism:0, knock:4.5,
+          wave:{range:8, speed:14, wide:1.85, narrow:.50, dmg:12}}
+      : {...S.WEAPONS.wand_fire, focus:true, spell:null, ...(id === 'wand'
+          ? {vel:22, gravity:14, cd:.50, dmg:13, mana:0, sta:2, zero:16}
+          : {cd:4/30, dmg:4, mana:1.25, range:10})};
     S.RECIPES.push({id, name, needs, desc});
   }
   // Keep old save ids and AI attack parameters valid. Every player-held
@@ -1651,6 +1662,16 @@ function installMagic(S) {
     S.WEAPONS[id].focus = true;
   }
   S.KITS.weapons = S.KITS.weapons.filter(id => !legacy.includes(id)).concat(focuses.map(f => f[0]));
+
+  // Shared with the aiming guide. Compensate gravity through the sighted distance,
+  // then let the projectile fall. The host applies gravity before each 30 Hz step.
+  function wandShot(origin, target) {
+    const w=S.WEAPONS.wand, dx=target.x-origin.x, dz=target.z-origin.z;
+    const d=Math.hypot(dx,dz), duration=Math.min(w.zero,Math.max(.5,d))/w.vel;
+    const rise=(target.y-origin.y)/Math.max(.5,d)*w.vel;
+    const vy=Math.max(-11,Math.min(11,rise+w.gravity*(duration+1/30)*.5));
+    return {vx:dx/(d||1)*w.vel, vy, vz:dz/(d||1)*w.vel, g:w.gravity, life:2.2};
+  }
 
   function native(p) { return heritage[p?.race || 'human']; }
   function innate(p, A, state) {
@@ -1716,7 +1737,7 @@ function installMagic(S) {
       || schoolById[native(p)]?.spells[0];
   }
   S.magic = {schools, groups, spells, cleric, native, known, ready, cost, canLearn, memory,
-    reconcile, primary, focuses:focuses.map(f => f[0]), legacy};
+    reconcile, primary, wandShot, focuses:focuses.map(f => f[0]), legacy};
   return S.magic;
 }
 if (typeof module !== 'undefined' && module.exports) module.exports = installMagic;
@@ -2199,6 +2220,7 @@ function gfxRenderer(r) { r.outputEncoding = THREE.sRGBEncoding; r.toneMapping =
 const _skyKeep = new THREE.Color(), _fogKeep = new THREE.Color();
 function renderWorld() {
   const bg = scene.background, fg = scene.fog && scene.fog.color; if (bg && bg.isColor) { _skyKeep.copy(bg); bg.convertLinearToSRGB(); } if (fg) { _fogKeep.copy(fg); fg.convertLinearToSRGB(); }
+  MagicFx.present(); // Attach the beam after the high-detail skeletons have been fitted.
   renderer.render(scene, camera);
   if (bg && bg.isColor) bg.copy(_skyKeep); if (fg) fg.copy(_fogKeep);
 }
@@ -2577,7 +2599,7 @@ addEventListener('keydown', e => {
   if (e.repeat) return; Input.keys[e.code] = true; Input.pressed[e.code] = true;
 });
 addEventListener('keyup', e => { Input.keys[e.code] = false; });
-addEventListener('blur', () => { Input.keys = {}; Input.lDown = Input.rDown = false; });
+addEventListener('blur', () => { Input.keys = {}; Input.lDown = Input.lPress = Input.rDown = Input.rPress = false; });
 const cvs = renderer.domElement;
 cvs.addEventListener('mousedown', e => { if (e.button === 0) { Input.lDown = true; Input.lPress = true; } if (e.button === 2) { Input.rDown = true; Input.rPress = true; } });
 addEventListener('mouseup', e => { if (e.button === 0) Input.lDown = false; if (e.button === 2) Input.rDown = false; });
@@ -2637,14 +2659,16 @@ defItem('wand_storm', { name: 'Storm Wand', slot: 'main', cat: 'Wand', wtype: 'w
 defItem('wand_heal', { name: 'Healing Wand', slot: 'main', cat: 'Wand', wtype: 'wand', spell: 'heal', cd: 1.3, color: 0x7dffb0, desc: 'Heals whoever you aim at for 30, or yourself if nobody is there. Costs 28 mana.' });
 defItem('bandage', { name: 'Bandage', slot: null, cat: 'Medical', desc: 'Takes 3 seconds to apply. Stops bleeding and heals 40. Use from the hotbar or double-click.' });
 defItem('wand_force', { name: 'Wand of Force', slot: 'main', cat: 'Wand', wtype: 'wand', spell: 'force', cd: 1.1, color: 0xf2f2ff, desc: 'A cone blast that throws people like dolls.' });
-// Focuses share the old wand hand pose. School colours identify a dropped
-// book or sealed scroll even before its label appears.
+// The staff uses the same directional prediction and grip as a two-handed weapon.
 if (window.SHARED?.magic) {
   const rules = window.SHARED, M = rules.magic;
   for (const id of [...M.focuses,...M.legacy]) {
     const color = {wand:0x86f8e6,staff:0xfbbc63,crystal_ball:0xc79bff}[id] || ITEMS[id]?.color;
-    defItem(id,{...ITEMS[id],...rules.ITEMS[id],cat:'Spell focus',wtype:'wand',
-      twoH:!!rules.WEAPONS[id].twoH,color,cd:rules.WEAPONS[id].cd});
+    const w = rules.WEAPONS[id];
+    defItem(id,{...ITEMS[id], ...rules.ITEMS[id], color,
+      ...(id === 'staff'
+        ? {...w, cat:'Two-handed staff', wtype:'melee', offGrip:-.22}
+        : {cat:'Spell focus', wtype:'wand', cd:w.cd, twoH:false})});
   }
   for (const A of Object.values(M.spells)) {
     if (!A.item) continue;
@@ -3786,6 +3810,91 @@ function bez(out, a, m, e, u) { const w0 = (1 - u) * (1 - u), w1 = 2 * u * (1 - 
 function bladeFor(out, h, A) { if (A && A.thrust) return out.copy(A.b).normalize(); return out.subVectors(h, PIVOT).normalize(); }
 const toW = (out, C, r, u, f, l) => out.copy(C).addScaledVector(r, l.x).addScaledVector(u, l.y).addScaledVector(f, l.z);
 
+// The body and the fitted HD hands sample the same shoulder-relative keys.
+// Each key is grip midpoint, shaft direction, shoulder turn, lean, knee bend and wrist roll.
+const FocusMotion = (() => {
+  const ready = [.067,-.174,.347, .46,.88,.23, .11,.016,.008,-.32];
+  const ward = [.028,.012,.45, -.24,.954,.18, -.21,.083,.083,.18];
+  const staff = {
+    right: [[.111,.073,.334, .9,.44,.12, .54,-.046,.072,-.56],
+            [.026,-.018,.462, 0,.14,1, 0,.15,.061,-.24],
+            [-.073,-.165,.35, -.899,-.16,.39, -.58,.13,.052,.48]],
+    left:  [[-.091,.074,.344, -.91,.42,.12, -.53,-.046,.075,.53],
+            [.022,-.02,.462, 0,.13,1, 0,.15,.061,.23],
+            [.099,-.16,.354, .89,-.16,.39, .59,.13,.054,-.47]],
+    up:    [[.102,-.223,.373, .29,-.69,.68, .31,.16,.116,-.21],
+            [.025,-.053,.455, -.037,.07,1, 0,.086,.05,-.05],
+            [-.063,.221,.382, -.174,.875,.46, -.29,-.065,.004,.38]],
+    down:  [[.053,.31,.336, .06,1,-.21, .17,-.107,.03,-.27],
+            [.031,.049,.455, -.012,.178,1, 0,.17,.063,-.13],
+            [-.028,-.175,.387, -.068,-.526,.868, -.16,.205,.114,.15]]
+  };
+  const ballRest = [.174,-.193,.343, .01,.97,.225, .075,.01,0,.1];
+  const beam = [.048,-.098,.502, -.04,.89,.45, -.18,.114,.076,-.24];
+  const wandRest = [.212,-.159,.324, .22,.82,.55, .084,.015,0,-.33];
+  const cast = [.095,.01,.535, -.11,.221,.97, -.255,.113,.035,-.05];
+  const recoil = [.191,.082,.367, .235,.89,.35, .158,-.018,.014,.385];
+  function blend(out, a, b, u) {
+    for (let i=0; i<a.length; i++) out[i] = a[i] + (b[i]-a[i])*u;
+  }
+  function swing(c, a, u) {
+    const [wind, contact, end] = staff[c.dir] || staff.right;
+    if (c.st === 'windup') {
+      blend(a,ready,wind,ease(u));
+      const hold = ease((c.t-c.dur)/.8);
+      a[8]+=.018*hold; a[6]*=1+.08*hold;
+    } else if (c.st === 'strike') {
+      // Pass directly through contact at the server's half-strike damage frame.
+      const v = ease(u), b = 4*v*(1-v);
+      for (let i=0; i<a.length; i++) a[i] = lerp(wind[i],end[i],v)+b*(contact[i]-(wind[i]+end[i])*.5);
+    } else if (c.st === 'recover') {
+      const carry = Math.sin(Math.PI*clamp(u/.47,0,1))**2;
+      blend(a,end,ready,ease((u-.17)/.83));
+      a[6] += end[6]*.17*carry;
+      a[2] -= .025*carry;
+    }
+  }
+  function sample(c,dt) {
+    const id=c.equip.main;
+    // Elemental wands in NPC hands retain their individual spell cues.
+    if (!c.mainDef?.focus || (!c.isPlayer && c.team!=='player' && id.startsWith('wand_')) || !c.weaponObj || !c.alive || c.state!=='active' || !c.armed || c.carry ||
+        c.banding || c.working || c.cower || c.heldT>G.time || c.rollU>=0 || c.swimming || c.grab ||
+        c.sleeping || c.rope!=null || c.climbU>=0 || c.attackCue || c.combat.st==='stagger') return null;
+    const p=c._focusMotion ||= { a:new Float64Array(10), level:0 };
+    const a=p.a, C=c.combat, u=clamp(C.t/Math.max(.001,C.dur),0,1);
+    p.staff=id==='staff'; p.ball=id==='crystal_ball'; p.active=false;
+    const target=p.ball?c.beamUntil>G.time:p.staff?c.wardUntil>G.time:false;
+    p.level+=((target?1:0)-p.level)*(dt>0?1-Math.exp(-dt*(target?24:17)):1);
+    if (p.staff) {
+      p.active=C.st==='windup'||C.st==='strike'||C.st==='recover';
+      if (p.active) swing(C,a,u);
+      else { blend(a,ready,ward,p.level); p.active=p.level>.035; }
+    } else if (p.ball) {
+      // A steady brace, with the release hand cupping the light. Individual
+      // damage ticks extend the channel without replaying the lift.
+      blend(a,ballRest,beam,p.level);
+      a[0]+=.012*p.level*Math.sin(8*G.time);
+      a[1]+=.008*p.level*Math.cos(8*G.time);
+      p.active=p.level>.035;
+    } else {
+      const t=G.time-(c.flickAt??-1);
+      p.active=t>=0&&t<.445;
+      const idle=c.launchDir?cast:wandRest;
+      if (p.active && t<.066) blend(a,idle,cast,ease(t/.066));
+      else if(p.active && t<.193) blend(a,cast,recoil,ease((t-.066)/.127));
+      else blend(a,recoil,idle,p.active?ease((t-.193)/.252):1);
+    }
+    if (!p.active) a[1]+=.007*Math.sin(2*G.time+c.id);
+    return p;
+  }
+  return {
+    sample,
+    flick(c) { if (c) c.flickAt=G.time; },
+    channel(c,on) { if(c) c.beamUntil=on?G.time+.35:0; },
+    ward(c,on) { if(c) c.wardUntil=on?G.time+.45:0; }
+  };
+})();
+
 let CHAR_ID = 0;
 /* [child, parent, which body-plan length applies] */
 const BONE_PLAN = [['neck', 'pelvis', 'torso'], ['sternum', 'pelvis', 'torso'], ['headTop', 'neck', 'head'], ['face', 'neck', 'head'], ['shL', 'neck', 'wide'], ['shR', 'neck', 'wide'], ['elL', 'shL', 'arm'], ['elR', 'shR', 'arm'], ['haL', 'elL', 'arm'], ['haR', 'elR', 'arm'], ['hipL', 'pelvis', 'wide'], ['hipR', 'pelvis', 'wide'], ['knL', 'hipL', 'leg'], ['knR', 'hipR', 'leg'], ['ftL', 'knL', 'leg'], ['ftR', 'knR', 'leg'], ['toL', 'ftL', 'foot'], ['toR', 'ftR', 'foot']];
@@ -3888,6 +3997,10 @@ class Character {
   syncHand(key, id) {
     if ((this[key]?.userData.itemId || null) === id) return;
     this.releaseHand(key);
+    if (key==='weaponObj' && this._focusMotion) {
+      this._focusMotion=this.focusPose=this.focusTip=null;
+      this.flickAt=null; this.wardUntil=this.beamUntil=0;
+    }
     if (id) this[key] = this.handSocket(id);
   }
   // Equipment changes don't alter the skeleton. Keep unchanged sockets and
@@ -4057,13 +4170,14 @@ class Character {
     const RO = !CE && !CL && this.rollU >= 0 ? this.rollPose(this.rollU, f, r, G0) : null;
     const RI = !CL && !RO && this.mountC && !this.mountC.gone ? this.ridePose() : null, SL = !CL && !RO && !RI && this.sleeping ? this.sleepPose(f, r) : null, SW = !CL && !RO && !RI && !SL && this.swimming ? this.swimPose(f, r) : null;
     const cue = this.attackCue && EnemyTell.sample(this);
+    const fp = this.focusPose = FocusMotion.sample(this,dt);
     const cs = this.crouch;
-    const hipH = 0.85 - (cue?.drop || 0) - cs * 0.38 - Math.min(speed, 6) * 0.022 - 0.03 * Math.min(speed / 5, 1) * (0.5 + 0.5 * Math.cos(this.phase * 2));
-    const extra = cs * 0.6 + this.atkLean + (cue?.lean || 0);
+    const hipH = 0.85 - (fp?.a[8] || 0) - (cue?.drop || 0) - cs * 0.38 - Math.min(speed, 6) * 0.022 - 0.03 * Math.min(speed / 5, 1) * (0.5 + 0.5 * Math.cos(this.phase * 2));
+    const extra = cs * 0.6 + (fp ? fp.a[7] : this.atkLean) + (cue?.lean || 0);
     const tu = _pu.set(this.lean.x + f.x * extra, 1, this.lean.z + f.z * extra).normalize();
     J.pelvis.set(this.pos.x + this.pOff.x, hipH + this.pOff.y + (this.airY || 0) + G0, this.pos.z + this.pOff.z);
     const SP = GR || CL || CE || RO || RI || SL || SW; if (SP) { tu.copy(SP.tu); J.pelvis.copy(SP.pel); }
-    const tw = this.twist + (cue?.turn || 0);
+    const tw = (fp ? fp.a[6] : this.twist) + (cue?.turn || 0);
     const rT = _prT.copy(r).multiplyScalar(Math.cos(tw)).addScaledVector(f, -Math.sin(tw)); rT.addScaledVector(tu, -rT.dot(tu)).normalize();
     const fT = _pfT.crossVectors(tu, rT);
     J.neck.copy(J.pelvis).addScaledVector(tu, 0.55);
@@ -4280,6 +4394,19 @@ class Character {
       const br = Math.sin(G.time * 1.7 + this.id) * 0.008, sw = Math.min(1, speed / 3) * 0.2;
       hR.set(0.19 - sw * 0.04, -0.47 + Math.abs(fl) * 0.14 + br, 0.03 + fl * (0.75 + sw)); hL.set(-0.19 + sw * 0.04, -0.47 + Math.abs(fr) * 0.14 + br, 0.03 + fr * (0.75 + sw)); bl.set(0, -0.3, 1);
     }
+    else if (this.focusPose) {
+      const p=this.focusPose, a=p.a;
+      this._lAtk=this._dual=false;
+      hR.set(a[0],a[1]+.075,a[2]);
+      bl.set(a[3],a[4],a[5]).normalize();
+      if (p.staff) {
+        hR.addScaledVector(bl,.11); twoH=true; offGrip=-.22;
+        this.charging=c.st==='windup'?clamp((c.t-c.dur)/.8,0,1):0;
+      } else if (p.ball && !this.offObj) {
+        hL.set(-.188,-.098+.168*p.level,.26+.192*p.level);
+      } else if (this.offDef?.shield) hL.set(-.244,-.036,.29);
+      else if (p.active && !this.offObj) hL.set(-.234,-.205,.181);
+    }
     else if (wt === 'melee' || (wt === 'fists' && (c.st !== 'idle' || (this.team !== 'civ' && (this.combatT > 0 || this.isPlayer))))) {
       const fists = wt === 'fists';
       const idle = fists ? IDLE.fist : def.spear ? IDLE.spear : def.twoH ? IDLE.two : IDLE.one;
@@ -4325,13 +4452,14 @@ class Character {
       if (cue.left) twoH = false;
       sm = Math.max(sm, 36);
     }
-    const k = dt > 0 ? 1 - Math.exp(-dt * sm) : 1;
+    const k = this.focusPose ? 1 : dt > 0 ? 1 - Math.exp(-dt * sm) : 1;
     this.hRL.lerp(hR, k); this.bladeL.lerp(bl.normalize(), k).normalize();
     if (twoH && this.hasLeftHand()) this.hLL.copy(this.hRL).addScaledVector(this.bladeL, offGrip); else this.hLL.lerp(hL, dt > 0 ? 1 - Math.exp(-dt * (this._lAtk || cue ? sm : 14)) : 1);
     if (this._bl2) { const b2 = this.bladeL2 || (this.bladeL2 = new V3(-0.08, 0.6, 0.8).normalize()); if (this._dual) b2.lerp(_tb.copy(this._bl2).normalize(), k).normalize(); (this.bladeDirL || (this.bladeDirL = new V3())).set(0, 0, 0).addScaledVector(r, b2.x).addScaledVector(tu, b2.y).addScaledVector(f, b2.z).normalize(); this.edgeOf('L', this.bladeDirL, f, dt); }
     if (dt > 0) { this.twist += (tw - this.twist) * Math.min(1, dt * 12); this.atkLean += (lean - this.atkLean) * Math.min(1, dt * 10); }
-    toW(this.hR, C, r, tu, f, this.hRL); toW(this.hL, C, r, tu, f, this.hLL);
-    this.bladeDir.set(0, 0, 0).addScaledVector(r, this.bladeL.x).addScaledVector(tu, this.bladeL.y).addScaledVector(f, this.bladeL.z).normalize();
+    const right=this.focusPose?rT:r, front=this.focusPose?fT:f;
+    toW(this.hR, C, right, tu, front, this.hRL); toW(this.hL, C, right, tu, front, this.hLL);
+    this.bladeDir.set(0, 0, 0).addScaledVector(right, this.bladeL.x).addScaledVector(tu, this.bladeL.y).addScaledVector(front, this.bladeL.z).normalize();
     this.edgeOf('R', this.bladeDir, f, dt);
     this.aimDirW.subVectors(this.aim, C); this.aimDirW.y = clamp(this.aimDirW.y, -0.3, 0.3); if (this.aimDirW.lengthSq() < 1e-4) this.aimDirW.copy(f); this.aimDirW.normalize();
     if (this.launchDir) { this.aimDirW.copy(this.launchDir); if (wt === 'xbow' || wt === 'gun') this.bladeDir.copy(this.launchDir); }
@@ -4639,6 +4767,10 @@ class Character {
       if (active) {
         if (wt === 'bow') { orientTo(w, J.haL, _ta.copy(J.haL).add(this.bowUp), this.aimDirW); if (w.userData.setDraw) w.userData.setDraw(this.drawing ? this.drawAmt : 0); }
         else if (wt === 'xbow' || wt === 'gun') { orientTo(w, J.haR, _ta.copy(J.haR).add(this._tu), this.bladeDir); if (w.userData.setLoaded) w.userData.setLoaded(this.loaded); }
+        else if (this.focusPose?.staff) {
+          const grip = _tb.copy(J.haR).addScaledVector(this.bladeDir,-.105*this.sc);
+          orientTo(w, grip, _ta.copy(grip).add(this.bladeDir), this._rT);
+        }
         else orientTo(w, J.haR, _ta.copy(J.haR).add(this.bladeDir), this.headed(this.equip.main) && this._edge && this._edge.R ? this._edge.R.ref : _tf);
       } else { const h = wt === 'bow' ? J.haL : J.haR, e = wt === 'bow' ? J.elL : J.elR; if (h && e) orientTo(w, h, _ta.copy(h).add(_tb.subVectors(h, e)), UP); }
     }
@@ -6708,7 +6840,7 @@ function predict(dt) {
   if (Net.lockUntil > performance.now() / 1000) { mx = 0; mz = 0; }
   const aim = mouseWorld(); c.aim.copy(aim);
   const yaw = Math.atan2(aim.x - c.pos.x, aim.z - c.pos.z);
-  Net.inp = { dv: Net.swim ? Net.dv || 0 : 0, mx, mz, ax: +aim.x.toFixed(2), ay: +aim.y.toFixed(2), az: +aim.z.toFixed(2), aid: Aim.hover ? Aim.hover.id : 0, run: !!(K.ShiftLeft || K.ShiftRight), yaw, fw: G.uiFocus || G.invOpen ? 0 : (K.KeyW ? 1 : 0) - (K.KeyS ? 1 : 0), steer: Net.ride && !G.uiFocus && !G.invOpen && Math.hypot(aim.x - c.pos.x, aim.z - c.pos.z) > 2.5 ? +yaw.toFixed(3) : undefined, blk: !G.uiFocus && !G.invOpen && Input.rDown && !Build.type, bdir: Input.dir, crouch: !G.uiFocus && !!(K.ControlLeft || K.ControlRight) };
+  Net.inp = { dv: Net.swim ? Net.dv || 0 : 0, mx, mz, ax: +aim.x.toFixed(2), ay: +aim.y.toFixed(2), az: +aim.z.toFixed(2), aid: Aim.hover ? Aim.hover.id : 0, run: !!(K.ShiftLeft || K.ShiftRight), yaw, fw: G.uiFocus || G.invOpen ? 0 : (K.KeyW ? 1 : 0) - (K.KeyS ? 1 : 0), steer: Net.ride && !G.uiFocus && !G.invOpen && Math.hypot(aim.x - c.pos.x, aim.z - c.pos.z) > 2.5 ? +yaw.toFixed(3) : undefined, blk: !G.uiFocus && !G.invOpen && Input.rDown && !Build.type && !BuildMode.on, bdir: Input.dir, crouch: !G.uiFocus && !!(K.ControlLeft || K.ControlRight) };
   if (Net.climb && (c.state !== 'active' || Net.you.st !== 'active')) { Net.climb = null; c.climbU = -1; }
   const mountE = Net.mountId ? Net.chars.get(Net.mountId) : null;
   const BT = mountE && SH.BOATS[mountE.look.sp];
@@ -7007,7 +7139,7 @@ function resetWorld() {
   if (UI.powerId) UI.closePower();
   cancelQuickStep(); Net.quickReady = 0;
   for (const id of [...Net.chars.keys()]) removeChar(id); Net.looks.clear();
-  Items.clear(); Shots.clear(); for (const g of G.gibs) g.dispose(); G.gibs = []; Debris.clear(); Blood.clear(); Decals.clear(); Net.hist = []; Net.offset = null; Net.mountId = 0; Net.ride = null;
+  Items.clear(); Shots.clear(); MagicFx.clear(); for (const g of G.gibs) g.dispose(); G.gibs = []; Debris.clear(); Blood.clear(); Decals.clear(); Net.hist = []; Net.offset = null; Net.mountId = 0; Net.ride = null;
 }
 /* which 50 m chunks of trees, rocks, plants and items the server has sent us */
 const Chunks = {
@@ -8581,12 +8713,28 @@ function thrownMesh(stone) {
     mk(cyl(.029, .029, .24, 7), mat(0x682e20), 0, -.8));
   return spear;
 }
+// Evaluate the host's 30 Hz gravity curve at display time. Connect to the
+// rendered tip only at launch, without changing the predicted landing point.
+function wandPoint(s, t, out) {
+  out.copy(s.origin).addScaledVector(s.vel,t);
+  out.y -= .5*s.g*t*(t+1/30);
+  return out.addScaledVector(s.tipOffset,Math.max(0,1-t/.095)**2);
+}
 const Shots = {
-  map: new Map(),
+  map: new Map(), wands: new Set(),
   spawn(e) {
     const fx = e.type === 'spark' ? (e.pattern === 'spiral' ? 1 : e.pattern === 'fan' ? 2 : e.pattern === 'pulse' ? 3 : 0)
       : e.thrown && e.type === 'boulder' ? 4 : e.thrown && e.type === 'arrow' ? 5 : 0;
     if (this.map.has(e.id)) this.drop(e.id);
+    if (e.wand) {
+      const origin = new V3(e.x,e.y,e.z), c = Net.chars.get(e.o)?.c;
+      const tipOffset = c ? MagicFx.tip(c,new V3()).sub(origin) : new V3();
+      if (tipOffset.lengthSq() > 4) tipOffset.set(0,0,0);
+      const s = { id:e.id, type:e.type, wand:true, origin, tipOffset, vel:new V3(e.vx,e.vy,e.vz),
+        g:e.g, age:0, life:e.life || 2.2, pos:origin.clone().add(tipOffset) };
+      this.map.set(e.id,s); this.wands.add(s);
+      return;
+    }
     if (fx) {
       const mesh = fx > 3 ? thrownMesh(fx === 4) : null;
       const s = { id: e.id, type: e.type, fx, mesh, pos: new V3(e.x, e.y, e.z), vel: new V3(e.vx, e.vy, e.vz), g: e.g || 0, age: 0, life: e.life || 5 };
@@ -8610,6 +8758,12 @@ const Shots = {
   orient(s) { orientTo(s.mesh, s.pos, _pa2.copy(s.pos).add(s.vel), UP); },
   step(dt) {
     for (const s of this.map.values()) {
+      if (s.wand) {
+        s.age += dt;
+        if (s.age >= s.life) this.drop(s.id);
+        else wandPoint(s,s.age,s.pos);
+        continue;
+      }
       s.vel.y -= s.g * dt; s.pos.addScaledVector(s.vel, dt); s.age += dt;
       if (s.fx) {
         if (s.age >= s.life) { this.drop(s.id); continue; }
@@ -8626,9 +8780,16 @@ const Shots = {
     // arrows in the ground and walls go away after a minute, ones in shields and creatures after three; ones in players stay until pulled out
     this.sweep = (this.sweep || 0) + dt; if (this.sweep > 1) { this.sweep = 0; for (let i = G.stuck.length - 1; i >= 0; i--) { const m = G.stuck[i], u = m.userData, age = G.time - (u.born != null ? u.born : (u.born = G.time)); const pl = u.cid && Net.chars.get(u.cid), keep = pl && pl.look && !pl.look.sp && pl.c.alive && u.pid; if ((!m.parent || m.parent === scene) ? age > 60 : (!keep && age > 180)) { if (m.parent) m.parent.remove(m); G.stuck.splice(i, 1); } } }
   },
-  drop(id) { const s = this.map.get(id); if (!s) return; if (s.mesh) scene.remove(s.mesh); this.map.delete(id); },
+  drop(id) { const s = this.map.get(id); if (!s) return; if (s.wand) this.wands.delete(s); if (s.mesh) scene.remove(s.mesh); this.map.delete(id); },
   hit(e) {
     const s = this.map.get(e.id); if (!s) return;
+    if (s.wand) {
+      if (e.x != null) s.pos.set(e.x,e.y,e.z);
+      FXS.burst(s.pos,14,2.6,0x7ffff1,.28,5);
+      FXB.burst(s.pos,3,.8,0x27d5bd,.14);
+      SFX.tone({ f: 1030, f2: 420, dur: .14, v: .038, type: 'sine', pos: s.pos });
+      return this.drop(e.id);
+    }
     if (s.fx) return this.drop(e.id);
     this.map.delete(e.id);
     const dir = s.vel.clone().normalize();
@@ -8643,7 +8804,7 @@ const Shots = {
     }
     s.pos.set(e.x, e.y, e.z); this.orient(s); SFX.thunk(s.pos); s.mesh.userData.born = G.time; G.stuck.push(s.mesh); trimStuck();
   },
-  clear() { for (const s of this.map.values()) if (s.mesh) scene.remove(s.mesh); this.map.clear(); ShotBatch.clear(); }
+  clear() { for (const s of this.map.values()) if (s.mesh) scene.remove(s.mesh); this.map.clear(); this.wands.clear(); ShotBatch.clear(); }
 };
 const _pa2 = new V3();
 function trimStuck() { while (G.stuck.length > 160) { const m = G.stuck.shift(); if (m.parent) m.parent.remove(m); } }
@@ -8672,7 +8833,15 @@ function onMagicEvent(e) {
         for (let i = 0; i < 14; i++) FXB.spawn(p, rand(-0.6, 0.6), rand(-0.2, 0.6), rand(-0.6, 0.6), pick([0xffd080, 0xffa040]), rand(0.15, 0.3), -1); for (let i = 0; i < 18; i++) FXS.spawn(p, rand(-0.5, 0.5), rand(0.2, 1.2), rand(-0.5, 0.5), pick([0xd8d4cc, 0xc0bcb4, 0xe8e4dc]), rand(0.8, 1.6), 1); { const W0 = SH.WEAPONS[t.c.equip.main] || {}, rifle = !!W0.twoH, d = new V3(Math.sin(t.c.yaw), 0, Math.cos(t.c.yaw)); const bd = t.c.bladeDir; if (bd) { d.copy(bd); d.y = clamp(d.y, -0.15, 0.25); d.normalize(); } Smoke.plume(p, d, rifle ? 6.5 : 3, rifle ? 26 : 12); } flashLight.position.copy(p); flashLight.intensity = 3; flashLight.color.set(0xffc080); return true; }
       SFX.twang(hp); if (e.x) SFX.thunk(hp); return true; }
     case 'reloaded': { const t = Net.chars.get(e.id); if (t) SFX.click(t.c.joints.haR); return true; }
-    case 'cast': { const t = Net.chars.get(e.id); if (!t) return true; t.c.castT = 0.3; const col = { fire: 0xff6a1a, frost: 0x8fe3ff, storm: 0xc8b8ff, force: 0xf2f2ff }[e.sp] || 0xffffff; const p = t.c.joints.haR.clone().addScaledVector(t.c.bladeDir, 0.34); for (let i = 0; i < 10; i++) FXS.spawn(p, rand(-1, 1), rand(-1, 1), rand(-1, 1), col, 0.35); if (e.sp === 'fire') SFX.fire(p); else if (e.sp === 'frost') SFX.frost(p); return true; }
+    case 'cast': { const t = Net.chars.get(e.id); if (!t) return true;
+      if (e.focus === 'wand') {
+        FocusMotion.flick(t.c);
+        const pos = MagicFx.tip(t.c,new V3());
+        FXS.burst(pos,6,1.2,0x8bffeb,.17);
+        SFX.tone({ f: 475, f2: 910, dur: .16, v: .038, type: 'triangle', pos });
+        return true;
+      }
+      t.c.castT = 0.3; const col = { fire: 0xff6a1a, frost: 0x8fe3ff, storm: 0xc8b8ff, force: 0xf2f2ff }[e.sp] || 0xffffff; const p = t.c.joints.haR.clone().addScaledVector(t.c.bladeDir, 0.34); for (let i = 0; i < 10; i++) FXS.spawn(p, rand(-1, 1), rand(-1, 1), rand(-1, 1), col, 0.35); if (e.sp === 'fire') SFX.fire(p); else if (e.sp === 'frost') SFX.frost(p); return true; }
     case 'boom': { const p = new V3(e.x, e.y, e.z); SFX.boom(p); G.shake = Math.max(G.shake, 0.5); flashLight.position.copy(p).setY(1.5); flashLight.intensity = 7; flashLight.color.set(0xff8a3a); fireBurst(p, 110, 4); FXS.burst(p, 50, 7, 0xffd060, 0.6, 8); Decals.add(p.x, p.z, e.r * 0.45, 0x161211, 0.009); for (const g of G.gibs) for (const n in g.rag.pts) { const q = g.rag.pts[n]; const d = q.p.distanceTo(p); if (d < e.r * 1.3) g.rag.impulse([n], new V3().subVectors(q.p, p).setY(0).normalize().multiplyScalar(8 * (1 - d / (e.r * 1.3))).add(new V3(0, 5 * (1 - d / (e.r * 1.3)), 0))); } return true; }
     case 'zap': { SFX.zap(new V3(e.pts[0][0], e.pts[0][1], e.pts[0][2])); for (let i = 1; i < e.pts.length; i++) { const a = new V3(...e.pts[i - 1]), b = new V3(...e.pts[i]); boltLine(a, b); sparks(b, 12); } return true; }
     case 'force': { const p = new V3(e.x, GH(e.x, e.z) + 0.6, e.z); SFX.whoosh(p); G.shake = Math.max(G.shake, 0.2); const fx = Math.sin(e.yaw), fz = Math.cos(e.yaw); for (let k = 0; k < 70; k++) FXS.spawn(p, fx * rand(4, 10) + rand(-2.5, 2.5), rand(-0.5, 1.5), fz * rand(4, 10) + rand(-2.5, 2.5), 0xe8f0ff, rand(0.3, 0.6)); const ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 32, 1, -0.6, 1.2), new THREE.MeshBasicMaterial({ color: 0xe8f0ff, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.rotation.z = Math.atan2(fz, fx); ring.position.copy(p); scene.add(ring); RINGS.push({ m: ring, t: 0 }); return true; }
@@ -10318,6 +10487,17 @@ const UI = {
     const d = ITEMS[id] || { name: id }; let s = [];
     const en = inst && inst.en;
     if (d.wtype === 'melee') s = [`Damage <b>${d.dmg}</b>`, `Speed <b>${d.speed}</b>`, `Reach <b>${d.reach}m</b>`, `Type <b>${d.kind}</b>`, d.twoH ? '<b>Two-handed</b>' : 'One-handed'];
+    if (d.focus && !Level.p?.moba) {
+      const w = SH.WEAPONS[id];
+      if (id === 'staff') {
+        s = [`Strike <b>${w.dmg} blunt</b>`, `Slash <b>${w.wave.dmg} magic</b>`, `Range <b>${w.wave.range} m</b>`, 'Two-handed'];
+      } else if (id === 'crystal_ball') {
+        s = [`Beam <b>${w.dmg} per tick</b>`, `Ticks <b>${+(1/w.cd).toFixed(1)}/s</b>`, `Range <b>${w.range} m</b>`];
+      } else {
+        const bolt = SH.WEAPONS.wand;
+        s = [`Bolt <b>${bolt.dmg} magic</b>`, `Speed <b>${bolt.vel} m/s</b>`, `Recovery <b>${bolt.cd} s</b>`];
+      }
+    }
     if (SH.ITEMS[id]?.waterCap) s = [`Water <b>${inst?.water || 0} / ${SH.ITEMS[id].waterCap}</b>`, 'One measure per dry plot'];
     if (d.food) s.push(`Restores <b>${d.food}</b> health`, 'Double-click to eat'); if (SH.ITEMS[id] && SH.ITEMS[id].cook) s.push('Cook on a campfire or fireplace'); if (d.ring) s.push(`<b>${SH.describeRing(d.ring)}</b>`, 'Wear it in the ring slot'); if (SH.ITEMS[id] && SH.ITEMS[id].buff) s.push(`Buff: <b>${SH.describeBuff(SH.ITEMS[id].buff)}</b>`);
     if (d.armor) for (const k in d.armor) s.push(`${k[0].toUpperCase() + k.slice(1)} armor <b>+${Math.round(d.armor[k] * 100)}%</b>`);
@@ -10354,7 +10534,7 @@ const UI = {
     if (G.invOpen) this.refreshInventory(y);
     const d = y.equip.main ? ITEMS[y.equip.main] : null; $('wicon').src = d ? icon(d.id) : ''; $('wicon').style.visibility = d ? 'visible' : 'hidden';
     $('wname').textContent = d ? d.name : 'Bare hands';
-    $('whint').textContent = !d ? 'Punch, kick, carry. Craft in your inventory (I).' : y.equip.main === 'stone_axe' ? 'LMB chop trees, branches and logs' : y.equip.main === 'stone_pick' ? 'LMB break boulders into stones' : y.equip.main === 'spyglass' ? 'Hold LMB to look far out towards your pointer' : d.wtype === 'bow' ? 'Hold LMB to draw, release to shoot' : d.wtype === 'xbow' ? 'LMB to fire · reloads automatically' : d.wtype === 'wand' ? (y.equip.main === 'staff' ? 'LMB arc of force · hold RMB ward bubble' : y.equip.main === 'crystal_ball' ? 'Hold LMB to channel a beam into a foe' : y.equip.main === 'wand' ? 'LMB quick bolt · spells: skill keys and F1-F10' : d.desc || 'LMB to cast') : d.rod ? 'Hold LMB to cast · click when the float goes under · hold to reel, let go when it runs' : 'LMB attack (hold to charge) · RMB block · Q feint';
+    $('whint').textContent = !d ? 'Punch, kick, carry. Craft in your inventory (I).' : y.equip.main === 'stone_axe' ? 'LMB chop trees, branches and logs' : y.equip.main === 'stone_pick' ? 'LMB break boulders into stones' : y.equip.main === 'spyglass' ? 'Hold LMB to look far out towards your pointer' : d.wtype === 'bow' ? 'Hold LMB to draw, release to shoot' : d.wtype === 'xbow' ? 'LMB to fire · reloads automatically' : y.equip.main === 'staff' ? 'LMB directional slash · Hold RMB to ward' : y.equip.main === 'crystal_ball' ? 'Hold LMB on a foe to channel · ' + SH.WEAPONS.crystal_ball.range + ' m' : d.wtype === 'wand' ? (d.focus && !Level.p?.moba ? 'Hold LMB to fire · Hold RMB to aim' : d.desc || 'LMB to cast') : d.rod ? 'Hold LMB to cast · click when the float goes under · hold to reel, let go when it runs' : 'LMB attack (hold to charge) · RMB block · Q feint';
     { const wd = y.equip.main && SH.WEAPONS[y.equip.main]; if (wd && (wd.ranged === 'bow' || wd.ranged === 'xbow' || wd.ranged === 'gun')) { const kind = wd.ranged; let n = 0; for (const q of y.inv) if (q && SH.AMMO[q.id] && SH.AMMO[q.id].for === kind) n += q.n; const sel = y.ammoSel && y.ammoSel[kind]; const sn = sel ? y.inv.reduce((a, q) => a + (q && q.id === sel ? q.n : 0), 0) : 0; $('whint').textContent += ` · ${kind === 'bow' ? 'arrows' : kind === 'gun' ? 'shot' : 'bolts'}: ${n}${n ? '' : ' (craft some!)'}${kind === 'gun' ? ` · powder: ${y.inv.reduce((a, q) => a + (q && q.id === 'powder_satchel' ? q.n : 0), 0)}` : ''}${sel && sn ? ` · shooting ${ITEMS[sel] ? ITEMS[sel].name : sel}s (B to switch)` : n ? ' · B picks ammo' : ''}${kind === 'bow' ? ' · hold to draw fully, holding drains stamina' : ''}`; } }
     const cap = SH.ITEMS[y.equip.main]?.waterCap;
     if (cap) {
@@ -10812,8 +10992,16 @@ function updateHUD(dt, h) {
   { const F = updateHUD.fps || (updateHUD.fps = { n: 0, t: performance.now(), v: 0 }); F.n++; const tn = performance.now(); if (tn - F.t >= 500) { F.v = Math.round(F.n * 1000 / (tn - F.t)); F.n = 0; F.t = tn; } }   /* frames drawn a second, shown in the corner so a slow picture can be told from a stiff animation */
   const ret = $('reticle'); ret.style.left = Input.mx + 'px'; ret.style.top = Input.my + 'px';
   const c = me(), y = Net.you; if (!c || !y) return;
-  ret.className = c.combat.st === 'block' ? 'blk' : 'atk';
-  ret.querySelectorAll('.ar').forEach(a => a.classList.toggle('on', a.classList.contains(c.combat.st === 'block' ? c.combat.blockDir : Input.dir)));
+  const main = y.equip.main, focus = Net.armed && SH.WEAPONS[main]?.focus && !Level.p?.moba;
+  const ball = focus && main === 'crystal_ball';
+  if (focus && main === 'staff' && MagicFx.bub.has(Net.myId)) ret.className = 'blk ranged';
+  else if (focus && main !== 'staff') ret.className = ball ? (MagicFx.beams.has(Net.myId) ? 'ranged focus ball channel' : 'ranged focus ball') : 'ranged focus';
+  else {
+    ret.className = c.combat.st === 'block' ? 'blk' : 'atk';
+    const dir = c.combat.st === 'block' ? c.combat.blockDir :
+      main === 'staff' && (c.combat.st === 'windup' || c.combat.st === 'strike') ? c.combat.dir : Input.dir;
+    ret.querySelectorAll('.ar').forEach(a => a.classList.toggle('on', a.classList.contains(dir)));
+  }
   hudT -= dt; if (hudT > 0) return; hudT = 0.1; settlementNotice(c);
   { let boss = null, bd = 28; for (const e of Net.chars.values()) { const isB = e.c.monster || e.look.name === 'The Black Knight' || e.look.boss; if (!isB || !e.c.alive) continue; const d = Math.hypot(e.c.pos.x - c.pos.x, e.c.pos.z - c.pos.z); if (d < bd) { bd = d; boss = e; } }
     const bb = $('bossBar'); if (boss) { bb.classList.remove('hidden'); bb.querySelector('.nm').textContent = boss.look.name; bb.querySelector('i').style.width = clamp(boss.hp, 0, 100) + '%'; } else bb.classList.add('hidden'); }
@@ -10821,7 +11009,7 @@ function updateHUD(dt, h) {
   /* the bow's draw ring round the cursor: fills yellow as the draw builds, green while it is held at full power, red once the arm starts to tire */
   drawRing(c, performance.now() / 1000);
   { const R = Net.rl, w = $('rlw'), tx = $('rlt'); const left = R ? R.left - (performance.now() / 1000 - R.at) : 0;
-    if (left > 0.05 && R.total > 0) { w.style.display = tx.style.display = 'block'; w.classList.toggle('cd', (SH.WEAPONS[y.equip.main] || {}).ranged === 'wand'); w.querySelector('.fg').style.strokeDashoffset = (207.3 * clamp(left / R.total, 0, 1)).toFixed(1); tx.textContent = left.toFixed(1) + 's'; } else w.style.display = tx.style.display = 'none'; }
+    if (left > 0.05 && R.total > 0) { w.style.display = tx.style.display = 'block'; w.classList.toggle('cd', !!focus || SH.WEAPONS[main]?.ranged === 'wand'); w.querySelector('.fg').style.strokeDashoffset = (207.3 * clamp(left / R.total, 0, 1)).toFixed(1); tx.textContent = left.toFixed(1) + 's'; } else w.style.display = tx.style.display = 'none'; }
   { const f = y.fed == null ? 100 : y.fed, H = SH.HUNGER.stages, i = Math.max(0, H.findIndex(s => f >= s.at)), fw = $('foodwrap'); $('foodfill').style.width = f + '%'; fw.className = 'h' + (H.findIndex(s => f >= s.at) < 0 ? 3 : i); fw.querySelector('span').textContent = (H.findIndex(s => f >= s.at) < 0 ? H[3] : H[i]).name.toUpperCase(); }
   { const mx0 = SH.breathOf(y.race || (Level.p && Level.p.race), (y.fxs || []).some(f => f[2] === 'tide')), mx = isFinite(mx0) ? mx0 : 999, dtB = Math.min(0.2, (performance.now() - (Net.brT || performance.now())) / 1000); Net.brT = performance.now();
     if (y.br !== undefined && y.br !== Net.brS) { Net.brS = y.br; if (Net.breath === undefined || Math.abs(Net.breath - y.br) > 2.5) Net.breath = y.br; } if (Net.breath === undefined) Net.breath = mx;
@@ -11075,20 +11263,38 @@ const WateringCan = {
   }
 };
 addEventListener('blur', () => WateringCan.cancel());
+function releaseHeldFocus() {
+  // A hidden window can suspend frames. End a channel or ward immediately
+  // instead of waiting for predict() to send its next packet.
+  if (!Net.connected || !SH.WEAPONS[Net.you?.equip?.main]?.focus) return;
+  if (!Net.lWas && !Net.inp?.blk && !Net.queued.atk && !Net.queued.rel) return;
+  Input.lPress = Input.lDown = Input.rDown = false;
+  Net.lWas = false;
+  delete Net.queued.atk; delete Net.queued.rel;
+  send({ t: 'in', seq: ++Net.seq, rel: 1, blk: false });
+}
+addEventListener('blur', releaseHeldFocus);
+document.addEventListener('visibilitychange', () => { if (document.hidden) releaseHeldFocus(); });
 function playerActions() {
-  if (Net.deck?.ropeAt != null) return;
-  const c = me(), y = Net.you; if (!c || !y || G.uiFocus || G.invOpen) return;
+  const c = me(), y = Net.you;
+  const helm = Net.ride && Net.mountId && SH.BOATS[Net.chars.get(Net.mountId)?.look?.sp];
+  const blocked = !c || !y || G.uiFocus || G.invOpen || Net.deck?.ropeAt != null;
+  // Opening a panel, switching hands and taking the helm must also release a held weapon.
+  if (Net.lWas && (!Input.lDown || blocked || Build.type || BuildMode.on || helm || !Net.armed || y.equip.main !== Net.holdMain)) {
+    queueAction('rel', 1); Net.lWas = false;
+  }
+  if (blocked) return;
   if (Build.type) { if (Input.lPress) Build.place(); else if (Input.rDown && !BuildMode.on) Build.cancel(); return; }
-  if (BuildMode.on) return;   // in build mode with nothing chosen: the mouse does not swing your weapon
-  if (Net.ride && Net.mountId && SH.BOATS[(Net.chars.get(Net.mountId) || { look: {} }).look.sp]) { return; }   // at the helm the mouse buttons work the sails
+  if (BuildMode.on || helm) return;
   if (Net.armed && SH.ITEMS[y.equip.main]?.waterCap) return WateringCan.use(c, y);
-  // A quick tap can start and finish between frames. The host consumes
-  // attack before release, so send both edges together in that case.
-  if ((Net.lWas || Input.lPress) && !Input.lDown) queueAction('rel', 1);
-  Net.lWas = Input.lDown;
+  // Quick taps can start and finish between frames. The host consumes attack first.
+  if (Input.lPress && !Input.lDown) queueAction('rel', 1);
   if (Input.lPress && c.state === 'active' && !y.carry && !Net.armed && !Net.climb && !Net.roll) { setArmedLocal(true); return; }
   if (y.equip.main === 'spyglass' && Net.armed) return;   /* the left button looks through it (see the camera) */
   if (Input.lPress && c.state === 'active' && !y.carry && !Net.climb && !Net.roll) {
+    if (y.equip.main === 'staff' && Input.rDown) return;
+    if (Input.lDown && SH.WEAPONS[y.equip.main]?.ranged === 'wand') delete Net.queued.rel;
+    Net.lWas = Input.lDown; Net.holdMain = y.equip.main;
     queueAction('atk', Input.dir);
     const d0 = c.mainDef; if (d0 && (d0.wtype !== 'melee' || d0.rod)) return;
     if (Net.sta >= 4 && (c.combat.st === 'idle' || c.combat.st === 'block')) {
@@ -11287,6 +11493,7 @@ function frame(now) {
         FXS.spawn(_sfx.copy(off ? c.joints.haL : c.joints.haR).addScaledVector(off ? c.bladeDirL : c.bladeDir, (off ? c.offDef.reach : c.reach) * 0.9), rand(-0.3, 0.3), rand(0, 0.6), rand(-0.3, 0.3), 0xffe0a0, 0.25);
       }
     }
+    MagicFx.tick(dt);
     for (const g of G.gibs) g.sync(); Fish.update(dt); Lag.mark('bodies');
     if (Preload.entering && G.player) G.camTarget.copy(G.player.pos).setY(G.player.gyS || 0);
     Weather.update(dt); h = applyDayNight(); Sea.update(); Grass.update(dt); Structs.pulse(); Ways.tick(dt); Critters.update(dt); if (GFX.uSnow.value > 0.01 && (G.nsT = (G.nsT || 0) + dt) > 0.5) { G.nsT = 0; for (const e of Net.chars.values()) { const c = e.c; if (SH.BOATS[c.sp]) continue; if (c.root) GX.noSnow(c.root); else for (const k in c.segs) GX.noSnow(c.segs[k]); } } MoonGlint.update(dt); Lights.update(); Lag.mark('lights');
@@ -11712,19 +11919,85 @@ const Abil = {
 };
 setInterval(() => { if (Net.you) Abil.render(false); }, 200);
 
-/* ================= AIM: right mouse with a drawn bow or loaded crossbow/gun shows where the shot will go ================= */
+/* ================= AIM: preview a shot with the right mouse button ================= */
 const Aim = {
   hover: null, pt: new V3(), tmp: new V3(), on: false, line: null, mark: null, dir: new V3(),
   init() {
+    this.origin = new V3(); this.guidePoint = new V3(); this.guideHit = new V3();
+    this.guideRay = new THREE.Ray(); this.guideBox = new THREE.Box3();
     const n = 360; this.buf = new Float32Array(n * 3); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.buf, 3));
     this.line = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xd0d0d0, transparent: true, opacity: 0.75, depthWrite: false })); this.line.frustumCulled = false; this.line.renderOrder = 6; this.line.visible = false; scene.add(this.line);
     this.mark = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), new THREE.MeshBasicMaterial({ color: 0xf3d998, transparent: true, opacity: 0.85, depthWrite: false })); this.mark.visible = false; this.mark.renderOrder = 6; scene.add(this.mark);
   },
+  // Use the host's launch velocity and 30 Hz gravity steps, including drop
+  // beyond the zeroed distance. The endpoint stays on the terrain or cover.
+  wandGuide(c) {
+    const sx = Math.sin(c.yaw), sz = Math.cos(c.yaw);
+    const saddle = SH.HORSE.saddle - .35;
+    const origin = this.origin.set(c.pos.x + sx * .45,
+      (Net.localY ?? 0) + 1.3 * SH.raceH(c.race, c.wolf) + (Net.mountId ? saddle : 0), c.pos.z + sz * .45);
+    const target = this.tmp.copy(c.aim), actor = this.hover?.c;
+    if (actor) {
+      const sp = SH.SPECIES[this.hover.look.sp];
+      const chest = sp ? clamp(sp.h * .55, .28, 2.2) : 1.05 * SH.raceH(actor.race, actor.wolf);
+      const floor = actor.gyS ?? actor.gy ?? GH(actor.pos.x, actor.pos.z);
+      target.set(actor.pos.x, floor + (actor.airY || 0) + chest + (actor.mountC ? saddle : 0), actor.pos.z);
+    }
+    if ((target.x - c.pos.x) * sx + (target.z - c.pos.z) * sz < .5)
+      target.set(c.pos.x + sx * 10, origin.y, c.pos.z + sz * 10);
+    const shot = SH.magic.wandShot(origin, target), dt = 1 / 30;
+    this.on = true;
+    c.launchDir = this.dir.set(shot.vx, shot.vy, shot.vz).normalize();
+    const p = this.guidePoint.copy(origin), ray = this.guideRay, box = this.guideBox, hit = this.guideHit;
+    const targetD = actor ? Math.hypot(target.x - origin.x, target.z - origin.z) : Infinity;
+    let n = 1, color = 0x86f8e6, capped = false, closest;
+    p.toArray(this.buf, 0);
+    const cover = o => {
+      if (o.box) {
+        if (o.kind === 'rail' && Math.hypot(clamp(origin.x, o.x0, o.x1) - origin.x, clamp(origin.z, o.z0, o.z1) - origin.z) < 2.6) return;
+        box.min.set(o.x0, (o.y0 ?? -Infinity) - .05, o.z0);
+        box.max.set(o.x1, (o.y0 || 0) + o.h, o.z1);
+        if (!ray.intersectBox(box, hit)) return;
+      } else {
+        // Trees, rocks and freestanding furniture use upright cylinders.
+        if (!o.r) return;
+        const a = ray.direction, b = ray.origin, x = b.x - o.x, z = b.z - o.z;
+        const dot = a.x * x + a.z * z, len = a.x * a.x + a.z * a.z;
+        const disc = dot * dot - len * (x * x + z * z - o.r * o.r);
+        if (disc < 0 || !len) return;
+        ray.at(Math.max(0, (-dot - Math.sqrt(disc)) / len), hit);
+        if (hit.y >= o.h || (hit.x - o.x) ** 2 + (hit.z - o.z) ** 2 > o.r * o.r + .001) return;
+      }
+      const d = ray.origin.distanceToSquared(hit);
+      if (d <= closest) { closest = d; p.copy(hit); capped = true; }
+    };
+    for (let i = 0; i < Math.ceil(shot.life / dt) && n < this.buf.length / 3; i++) {
+      ray.origin.copy(p);
+      shot.vy -= shot.g * dt;
+      ray.direction.set(shot.vx, shot.vy, shot.vz).multiplyScalar(dt);
+      p.add(ray.direction);
+      closest = ray.direction.lengthSq();
+      ray.direction.normalize();
+      Col.near(p.x, p.z, 2.5, cover);
+      const floor = Math.max(GH(p.x, p.z) + .02, SH.WL);
+      if (p.y <= floor) { p.y = floor; capped = true; }
+      if (!capped && Math.hypot(p.x - origin.x, p.z - origin.z) >= targetD && Math.abs(p.y - target.y) < .65) {
+        color = 0xffd060; capped = true;
+      }
+      p.toArray(this.buf, n++ * 3);
+      if (capped) break;
+    }
+    this.n = n; this.line.geometry.setDrawRange(0, n); this.line.geometry.attributes.position.needsUpdate = true;
+    this.line.material.color.setHex(color); this.mark.material.color.setHex(color);
+    this.line.visible = this.mark.visible = true; this.mark.position.copy(p);
+  },
   update() {
     if (!this.line) this.init(); const c = me(), y = Net.you; this.on = false; if (c) c.launchDir = null;
     const w = y && SH.WEAPONS[y.equip.main]; const kind = w && w.ranged;
-    const ready = c && y && !y.dead && c.state === 'active' && Net.armed !== false && (kind === 'bow' ? c.drawing : (kind === 'xbow' || kind === 'gun') && c.loaded);
-    if (!ready || !Input.rDown || G.invOpen || G.uiFocus || Build.type || Net.swim) { this.line.visible = this.mark.visible = false; return; }
+    const wand = kind === 'wand' && w.focus && !Level.p?.moba && y.equip.main !== 'crystal_ball';
+    const ready = c && y && !y.dead && c.state === 'active' && Net.armed !== false && (wand || (kind === 'bow' ? c.drawing : (kind === 'xbow' || kind === 'gun') && c.loaded));
+    if (!ready || !Input.rDown || G.invOpen || G.uiFocus || Build.type || BuildMode.on || Net.swim) { this.line.visible = this.mark.visible = false; return; }
+    if (wand) return this.wandGuide(c);
     this.on = true; const type = kind === 'bow' ? 'arrow' : kind === 'xbow' ? 'bolt' : 'ball', g = kind === 'gun' ? 2.5 : 9.8;
     const T = c.aim, yaw = Math.atan2(T.x - c.pos.x, T.z - c.pos.z), fx = Math.sin(yaw), fz = Math.cos(yaw);
     const o = new V3(c.pos.x + fx * 0.45, (Net.localY || 0) + (type === 'ball' ? 1.3 : 1.35) * SH.raceH(c.race, c.wolf), c.pos.z + fz * 0.45);
@@ -12306,36 +12579,275 @@ setInterval(() => { try { FBar.paint(); } catch (e) { } }, 400);
 addEventListener('keydown', e => { const m = /^F(\d+)$/.exec(e.code || ''); if (!m || +m[1] > 10 || e.ctrlKey || e.altKey || e.metaKey) return; const d = document.querySelector('dialog[open]'); if (d || (typeof G !== 'undefined' && G.uiFocus)) return; e.preventDefault(); if (e.repeat) return; try { FBar.cast(+m[1] - 1); } catch (err) { } }, true);
 addEventListener('resize', () => { try { if (typeof Settings !== 'undefined' && Settings.d) Settings.apply(); } catch (e) { } });
 
-/* ---- what the three casting implements look like when they strike ----
-   the crystal ball's beam (two strands winding round each other from the hand to the target), the staff's sweeping arc of force, and the staff's ward bubble */
+/* One dynamic mesh for every focus. Continuous strips share vertices at joins,
+   so a beam can wind around itself without bright knots at every sample. */
+const FocusRibbons = (() => {
+  function geometry(n) {
+    const g = new THREE.BufferGeometry();
+    for (const name of ['position', 'flow', 'aura']) {
+      const size = name === 'position' ? 3 : 4;
+      g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(n * size), size).setUsage(THREE.DynamicDrawUsage));
+    }
+    g.setIndex(new THREE.BufferAttribute(new (n > 65535 ? Uint32Array : Uint16Array)(n * 3), 1).setUsage(THREE.DynamicDrawUsage));
+    g.setDrawRange(0, 0);
+    return g;
+  }
+  const material = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
+    vertexShader: `
+      attribute vec4 flow, aura;
+      varying vec4 ink;
+      void main() {
+        vec4 p = viewMatrix * vec4(position, 1.);
+        if (aura.y > 1.5) {
+          vec2 d = (mat3(viewMatrix) * flow.xyz).xy;
+          p.xy += vec2(-d.y, d.x) / max(.00001, length(d)) * aura.x * flow.w;
+        } else p.xy += aura.xy * flow.w;
+        ink = aura;
+        gl_Position = projectionMatrix * p;
+      }`,
+    fragmentShader: `
+      varying vec4 ink;
+      void main() {
+        vec3 tint = ink.z < .5 ? vec3(.15,.98,.88) : ink.z < 1.5 ? vec3(.61,.22,1.)
+                  : ink.z < 2.5 ? vec3(.26,.80,1.) : ink.z < 3.5 ? vec3(.98,.29,.79)
+                  : ink.z < 4.5 ? vec3(1.,.64,.14) : vec3(1.,.31,.12);
+        bool flare = ink.y < 1.5;
+        float radius = flare ? length(ink.xy) : abs(ink.x);
+        float hot = 1.-smoothstep(.06,.22,radius);
+        float body = 1.-smoothstep(.18,.40,radius);
+        float glow = 1.-smoothstep(.23,1.,radius);
+        // Saturated edge between the white core and the bloom stays visible on snow.
+        vec3 color = mix(tint*.36, tint, body);
+        color = mix(color, vec3(1.), hot);
+        float alpha = body*.71 + glow*glow*.29;
+        if (flare) {
+          float star = (1.-smoothstep(.0,.055,min(abs(ink.x),abs(ink.y))))*(1.-smoothstep(.18,.94,radius));
+          color = mix(color,vec3(1.),star);
+          alpha = max(alpha,star);
+        }
+        gl_FragColor = vec4(color, ink.w*alpha);
+      }`
+  });
+  const mesh = new THREE.Mesh(geometry(2048), material);
+  mesh.name = 'Focus ribbons';
+  mesh.frustumCulled = mesh.visible = false;
+  mesh.renderOrder = 6;
+  scene.add(mesh);
+  let vertices = 0, indices = 0, g = mesh.geometry;
+  const trace = new Float32Array(96 * 5);
+  function pair(x, y, z, dx, dy, dz, r, color, alpha, v, link) {
+    if (link) {
+      const i = g.index.array, n = vertices;
+      i[indices++] = n-2; i[indices++] = n-1; i[indices++] = n;
+      i[indices++] = n; i[indices++] = n-1; i[indices++] = n+1;
+    }
+    const a = g.attributes;
+    for (let side = -1; side <= 1; side += 2) {
+      a.position.setXYZ(vertices,x,y,z);
+      a.flow.setXYZW(vertices,dx,dy,dz,r);
+      a.aura.setXYZW(vertices++,side,v,color,alpha);
+    }
+  }
+  return {
+    begin(max) {
+      vertices = indices = 0;
+      if (max > g.attributes.position.count) {
+        g.dispose();
+        mesh.geometry = g = geometry(2 ** Math.ceil(Math.log2(max)));
+      }
+    },
+    point(i, p, radius, alpha) {
+      const j = i * 5;
+      trace[j] = p.x; trace[j+1] = p.y; trace[j+2] = p.z; trace[j+3] = radius; trace[j+4] = alpha;
+    },
+    strip(last, color) {
+      for (let i = 0; i <= last; i++) {
+        const j = i * 5, a = i ? j-5 : j, b = i < last ? j+5 : j;
+        pair(trace[j],trace[j+1],trace[j+2],trace[b]-trace[a],trace[b+1]-trace[a+1],trace[b+2]-trace[a+2],
+          trace[j+3],color,trace[j+4],2,i);
+      }
+    },
+    flare(p, radius, color, alpha = 1) {
+      pair(p.x,p.y,p.z,0,0,0,radius,color,alpha,-1,false);
+      pair(p.x,p.y,p.z,0,0,0,radius,color,alpha, 1,true);
+    },
+    flush() {
+      g.setDrawRange(0, indices);
+      mesh.visible = !!indices || Preload.entering;
+      if (!indices) return;
+      uploadParticles(g.index,indices);
+      for (const attr of Object.values(g.attributes)) uploadParticles(attr,vertices);
+    }
+  };
+})();
 const MagicFx = {
-  bub: new Map(), geo: null,
-  hand(c) { const j = c.joints && (c.joints.haR || c.joints.haL); return j ? j.clone() : new V3(c.pos.x, (c.gy || GH(c.pos.x, c.pos.z)) + 1.2, c.pos.z); },
+  bub: new Map(), beams: new Map(), arcs: new Map(), geo: null,
+  a: new V3(), b: new V3(), d: new V3(), u: new V3(), v: new V3(), p: new V3(),
+  tip(c, out) {
+    if (c.focusTip) return out.copy(c.focusTip);
+    const w = c.weaponObj;
+    if (w?.userData?.focusTip) {
+      w.updateWorldMatrix(true,false);
+      return w.localToWorld(out.copy(w.userData.focusTip));
+    }
+    return c.joints?.haR ? out.copy(c.joints.haR) : out.copy(c.pos).setY(c.gyS + 1.2);
+  },
   beam(e) {
-    const s = Net.chars.get(e.id); if (!s) return; const a = this.hand(s.c), t = e.t && Net.chars.get(e.t), b = t ? new V3(t.c.pos.x, e.y, t.c.pos.z) : new V3(e.x, e.y, e.z), d = b.clone().sub(a), len = d.length(); if (len < 0.2) return; d.normalize();
-    const up = Math.abs(d.y) > 0.9 ? new V3(1, 0, 0) : new V3(0, 1, 0), u = new V3().crossVectors(d, up).normalize(), v = new V3().crossVectors(d, u), ph = G.time * 9, n = Math.max(8, Math.round(len * 3.2));
-    for (let k = 0; k < 2; k++) for (let i = 0; i <= n; i++) { const f = i / n, w = ph + f * len * 1.9 + k * Math.PI, r = 0.13 * Math.sin(f * Math.PI) + 0.02, p = a.clone().addScaledVector(d, f * len).addScaledVector(u, Math.cos(w) * r).addScaledVector(v, Math.sin(w) * r); FXS.spawn(p, 0, 0, 0, k ? 0xc8a0ff : 0x8fe0ff, 0.24); }
-    if (t) for (let i = 0; i < 3; i++) FXS.spawn(b, rand(-1, 1), rand(-0.2, 1.2), rand(-1, 1), 0xe8f4ff, rand(0.15, 0.3));
-    const now = performance.now(); if (!s.beamHum || now - s.beamHum > 380) { s.beamHum = now; SFX.tone({ f: 330, f2: 345, dur: 0.5, v: 0.03, type: 'sine', pos: a, a: 0.12 }); SFX.tone({ f: 660, f2: 640, dur: 0.5, v: 0.012, type: 'triangle', pos: a, a: 0.12 }); }
+    const c = Net.chars.get(e.id)?.c;
+    if (!c || e.off || !e.t) {
+      this.beams.delete(e.id);
+      if (c) FocusMotion.channel(c,false);
+      return;
+    }
+    FocusMotion.channel(c,true);
+    const s = this.beams.get(e.id) || { hum: 0 };
+    s.event = e; s.age = 0; s.sparked = false;
+    this.beams.set(e.id,s);
+    const now = performance.now();
+    if (now >= s.hum) {
+      s.hum = now + 360;
+      const pos = this.tip(c,this.a);
+      SFX.tone({ f: 240, f2: 263, dur: .45, v: .028, type: 'sine', pos, a: .075 });
+      SFX.tone({ f: 495, f2: 475, dur: .44, v: .012, type: 'triangle', pos, a: .07 });
+    }
+  },
+  drawBeam(s) {
+    const e = s.event, c = Net.chars.get(e.id)?.c, t = Net.chars.get(e.t)?.c;
+    if (!c || !t) return;
+    const a = this.tip(c,this.a), { b, d, u, v, p } = this;
+    if (!t.sp && t.joints?.sternum) b.lerpVectors(t.joints.pelvis,t.joints.sternum,.72);
+    else b.set(t.pos.x,e.y,t.pos.z);
+    const len = d.subVectors(b,a).length();
+    if (len < .03) return;
+    d.normalize();
+    if (Math.abs(d.y) < .98) u.crossVectors(d,UP).normalize();
+    else u.set(1,0,0);
+    v.crossVectors(d,u).normalize();
+    const n = clamp(Math.ceil(len * 7),16,88), time = G.time, pulse = Math.exp(-s.age * 20);
+    const spread = Math.min(1,len/3);
+    // A restless bright filament and three strands twisting independently around it.
+    // Pin both ends to the live skeletons, regardless of the network tick cadence.
+    for (let layer = 0; layer < 4; layer++) {
+      for (let i = 0; i <= n; i++) {
+        const f = i/n, x = len*f, w = spread*Math.sin(Math.PI*f);
+        const phase = x*2.75-time*12 + Math.sin(x*2-time*8)*.55 + layer*2.0944;
+        const radius = layer ? (.145+.04*Math.sin(x*4-time*11+layer))*w : 0;
+        const side = .088*Math.sin(1.7*x-time*8) + .028*Math.sin(7*x-time*19);
+        const lift = .07*Math.sin(x*2.3-time*6) + .021*Math.cos(9*x-time*15);
+        p.lerpVectors(a,b,f).addScaledVector(u,side*w+radius*Math.cos(phase)).addScaledVector(v,lift*w+radius*Math.sin(phase));
+        const wave = .5+.5*Math.cos(x*5.4-time*36);
+        FocusRibbons.point(i,p,layer ? .066+.036*wave : .145+.045*wave,layer ? .72+.24*wave : 1);
+      }
+      FocusRibbons.strip(n,layer === 0 ? 1 : layer === 1 ? 2 : layer === 2 ? 3 : 1);
+    }
+    FocusRibbons.flare(a,.29+.055*pulse,1);
+    FocusRibbons.flare(b,.28+.12*pulse,2);
+    if (!s.sparked) { s.sparked = true; FXS.burst(b,4,1.65,0xe2bdff,.2,3); }
   },
   arc(e) {
-    const y = GH(e.x, e.z) + 1.0, r = e.r || 3.8; for (let step = 0; step < 3; step++) setTimeout(() => { const rr = r * (0.35 + 0.32 * step); for (let i = 0; i <= 22; i++) { const a = e.yaw - 0.95 + 1.9 * i / 22, p = new V3(e.x + Math.sin(a) * rr, y + Math.sin(i / 22 * Math.PI) * 0.25, e.z + Math.cos(a) * rr); FXS.spawn(p, Math.sin(a) * 2.2, 0.1, Math.cos(a) * 2.2, step === 2 ? 0xbfe8ff : 0xffffff, 0.22 - step * 0.03); } }, step * 55);
-    const p = new V3(e.x, y, e.z); SFX.whoosh && SFX.whoosh(p); SFX.tone({ f: 520, f2: 180, dur: 0.22, v: 0.07, type: 'triangle', pos: p });
+    if (e.off) { this.arcs.delete(e.id); return; }
+    const y = e.y ?? GH(e.x,e.z)+1;
+    this.arcs.set(e.id,{ ...e, y, age: 0 });
+    const pos = new V3(e.x,y,e.z);
+    SFX.whoosh(pos);
+    SFX.tone({ f: 550, f2: 155, dur: .31, v: .05, type: 'triangle', pos });
+  },
+  drawArc(e) {
+    const speed = e.speed || 14, range = e.r || 3.8, travel = e.age*speed;
+    const vertical = e.dir === 'up' || e.dir === 'down', width = e.width || (vertical ? .5 : 1.85);
+    const dx = Math.sin(e.yaw), dz = Math.cos(e.yaw), sign = e.dir === 'right' || e.dir === 'down' ? -1 : 1;
+    const fade = clamp((range-travel)/.8,0,1), power = .83 + .52*clamp(e.power ?? .4,0,1);
+    const front = Math.min(1,travel/1.9), p = this.p;
+    // Left and right swing across the actor's body. The other cuts roll upright
+    // into a narrow blade. The bright edge travels ahead of two tapering wakes.
+    for (let layer = 2; layer >= 0; layer--) {
+      for (let i = 0; i <= 32; i++) {
+        const f = i/32, w = f*2-1, a = w*sign, mid = 1-w*w;
+        const side = -a*width*(vertical ? .6 : 1);
+        const height = vertical ? a*.98 : -w*.17;
+        const along = travel-.55*w*w-layer*(.085+.09*mid+.095*f);
+        const alpha = fade*clamp(1+(front-f)*4,0,1)*clamp(mid*6,0,1);
+        p.set(e.x+dx*along+dz*side,e.y+height+(e.vy||0)*e.age,e.z+dz*along-dx*side);
+        FocusRibbons.point(i,p,(layer === 2 ? .08 : layer ? .26 : .155)*power*(.4+.9*mid),alpha*(layer ? .41 : 1));
+      }
+      FocusRibbons.strip(32,layer ? 5 : 4);
+    }
+    if (e.age >= (e.sparkAt || 0)) {
+      e.sparkAt = e.age+.038;
+      const a = rand(-.8,.8), side = -a*width*(vertical ? .6 : 1);
+      p.set(e.x+dx*travel+dz*side,e.y+(vertical ? a : -.17*a*sign)+(e.vy||0)*e.age,e.z+dz*travel-dx*side);
+      FXS.spawn(p,dx*1.4,rand(-.75,1.1),dz*1.4,0xffdc85,.16,2);
+    }
+  },
+  drawWand(s) {
+    const p = this.p, tail = Math.min(s.age,.135);
+    for (let i = 0; i <= 12; i++) {
+      const f = i/12;
+      wandPoint(s,s.age-tail*f,p);
+      FocusRibbons.point(i,p,.16*(1-.77*f),1-f*f);
+    }
+    FocusRibbons.strip(12,0);
+    FocusRibbons.flare(s.pos,.39,0);
+    if (s.age >= (s.sparkAt || 0)) {
+      s.sparkAt = s.age+.03;
+      FXS.spawn(s.pos,rand(-.5,.5),rand(-.6,.5),rand(-.5,.5),0x84fdea,.22,4);
+    }
   },
   bubble(e) {
     const s = Net.chars.get(e.id); if (!s) return; let b = this.bub.get(e.id);
-    if (e.brk) { if (b) { scene.remove(b.m); this.bub.delete(e.id); } const p = new V3(s.c.pos.x, (s.c.gy || GH(s.c.pos.x, s.c.pos.z)) + 1, s.c.pos.z); for (let i = 0; i < 46; i++) { const a = rand(0, 6.28), h = rand(-1, 1); FXS.spawn(p.clone().add(new V3(Math.cos(a) * 0.9, h * 0.9, Math.sin(a) * 0.9)), Math.cos(a) * rand(2, 5), h * 3 + 1, Math.sin(a) * rand(2, 5), 0x9fd8ff, rand(0.3, 0.6), 4); } SFX.noise({ dur: 0.3, f: 3200, f2: 900, q: 1.2, v: 0.2, type: 'bandpass', pos: p }); SFX.tone({ f: 900, f2: 200, dur: 0.35, v: 0.1, type: 'triangle', pos: p }); return; }
+    FocusMotion.ward(s.c,!e.brk && !e.off);
+    if (e.brk) { if (b) { this.removeWard(b); this.bub.delete(e.id); } const p = new V3(s.c.pos.x, (s.c.gy || GH(s.c.pos.x, s.c.pos.z)) + 1, s.c.pos.z); for (let i = 0; i < 46; i++) { const a = rand(0, 6.28), h = rand(-1, 1); FXS.spawn(p.clone().add(new V3(Math.cos(a) * 0.9, h * 0.9, Math.sin(a) * 0.9)), Math.cos(a) * rand(2, 5), h * 3 + 1, Math.sin(a) * rand(2, 5), 0x9fd8ff, rand(0.3, 0.6), 4); } SFX.noise({ dur: 0.3, f: 3200, f2: 900, q: 1.2, v: 0.2, type: 'bandpass', pos: p }); SFX.tone({ f: 900, f2: 200, dur: 0.35, v: 0.1, type: 'triangle', pos: p }); return; }
     if (e.off) { if (b) b.until = performance.now() + 120; return; }
     if (!b) { const geo = this.geo || (this.geo = new THREE.SphereGeometry(1, 28, 18)), m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x8fd0ff, transparent: true, opacity: 0.26, depthWrite: false })); const rim = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xe6f6ff, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.BackSide })); rim.scale.setScalar(1.03); m.add(rim); m.renderOrder = 3; scene.add(m); b = { m, f: e.f, flash: 0 }; this.bub.set(e.id, b); if (e.up) SFX.tone({ f: 420, f2: 760, dur: 0.18, v: 0.07, type: 'sine', pos: s.c.pos }); }
     b.f = e.f; b.until = performance.now() + 600; if (e.hit) { b.flash = 1; SFX.tone({ f: 1250, f2: 820, dur: 0.12, v: 0.09, type: 'sine', pos: s.c.pos }); }
   },
-  tick() {
-    const now = performance.now(); for (const [id, b] of this.bub) { const s = Net.chars.get(id); if (!s || now > b.until) { scene.remove(b.m); b.m.material.dispose(); this.bub.delete(id); continue; } const c = s.c, k = 0.72 + 0.5 * b.f; b.flash = Math.max(0, b.flash - 0.08);
-      b.m.position.set(c.pos.x, (c.joints && c.joints.pelvis ? c.joints.pelvis.y : (c.gy || GH(c.pos.x, c.pos.z)) + 0.95) + 0.05, c.pos.z); b.m.scale.setScalar(k * (1 + 0.02 * Math.sin(now / 90))); b.m.material.opacity = 0.2 + 0.1 * b.f + 0.35 * b.flash; b.m.material.color.setHex(b.f < 0.3 ? 0xffa08a : 0x8fd0ff); }
-    requestAnimationFrame(() => this.tick());
+  removeWard(b) {
+    scene.remove(b.m);
+    b.m.material.dispose(); b.m.children[0].material.dispose();
+  },
+  clear() {
+    for (const b of this.bub.values()) this.removeWard(b);
+    this.bub.clear(); this.beams.clear(); this.arcs.clear();
+    FocusRibbons.begin(0); FocusRibbons.flush();
+  },
+  present() {
+    // Vertex budgets include two vertices per strip point and four per glint.
+    FocusRibbons.begin(720*this.beams.size + 198*this.arcs.size + 30*Shots.wands.size);
+    for (const s of this.beams.values()) this.drawBeam(s);
+    for (const e of this.arcs.values()) this.drawArc(e);
+    for (const s of Shots.wands) this.drawWand(s);
+    FocusRibbons.flush();
+  },
+  tick(dt) {
+    for (const s of this.beams.values()) {
+      const e = s.event, c = Net.chars.get(e.id)?.c, t = Net.chars.get(e.t)?.c;
+      s.age += dt;
+      if (!c?.alive || !t?.alive || s.age > .32 || c.hiddenFx && !c.isPlayer) {
+        if (c) FocusMotion.channel(c,false);
+        this.beams.delete(e.id);
+      }
+    }
+    for (const e of this.arcs.values()) {
+      e.age += dt;
+      if (e.age*(e.speed || 14) >= (e.r || 3.8)) this.arcs.delete(e.id);
+    }
+    const now = performance.now();
+    for (const [id,b] of this.bub) {
+      const c = Net.chars.get(id)?.c;
+      if (!c || now > b.until) {
+        if (c) FocusMotion.ward(c,false);
+        this.removeWard(b); this.bub.delete(id); continue;
+      }
+      const k = .72+.5*b.f;
+      b.flash = Math.max(0,b.flash-dt*4.8);
+      b.m.position.set(c.pos.x,(c.joints?.pelvis?.y ?? c.gyS+.95)+.05,c.pos.z);
+      b.m.scale.setScalar(k*(1+.02*Math.sin(now/90)));
+      b.m.material.opacity = .2+.1*b.f+.35*b.flash;
+      b.m.material.color.setHex(b.f < .3 ? 0xffa08a : 0x8fd0ff);
+    }
   }
 };
-requestAnimationFrame(() => MagicFx.tick());
 
 /* ---- spider folk on the water: they skate on its skin like pond-skaters ----
    Every footfall leaves a ring that spreads and fades, a faint V of ripples trails behind when they run, the body rides the swell a little
@@ -35863,7 +36375,7 @@ window.PlayWorkings={status:workings.status};
   if (Net.lockUntil > performance.now() / 1000) { mx = 0; mz = 0; }
   const aim = mouseWorld(); c.aim.copy(aim);
   const yaw = Math.atan2(aim.x - c.pos.x, aim.z - c.pos.z);
-  Net.inp = { dv: Net.swim ? Net.dv || 0 : 0, mx, mz, ax: +aim.x.toFixed(2), ay: +aim.y.toFixed(2), az: +aim.z.toFixed(2), aid: Aim.hover ? Aim.hover.id : 0, run: !!(K.ShiftLeft || K.ShiftRight), yaw, fw: G.uiFocus || G.invOpen ? 0 : (K.KeyW ? 1 : 0) - (K.KeyS ? 1 : 0), steer: Net.ride && !G.uiFocus && !G.invOpen && Math.hypot(aim.x - c.pos.x, aim.z - c.pos.z) > 2.5 ? +yaw.toFixed(3) : undefined, blk: !G.uiFocus && !G.invOpen && Input.rDown && !Build.type, bdir: Input.dir, crouch: !G.uiFocus && !!(K.ControlLeft || K.ControlRight) };
+  Net.inp = { dv: Net.swim ? Net.dv || 0 : 0, mx, mz, ax: +aim.x.toFixed(2), ay: +aim.y.toFixed(2), az: +aim.z.toFixed(2), aid: Aim.hover ? Aim.hover.id : 0, run: !!(K.ShiftLeft || K.ShiftRight), yaw, fw: G.uiFocus || G.invOpen ? 0 : (K.KeyW ? 1 : 0) - (K.KeyS ? 1 : 0), steer: Net.ride && !G.uiFocus && !G.invOpen && Math.hypot(aim.x - c.pos.x, aim.z - c.pos.z) > 2.5 ? +yaw.toFixed(3) : undefined, blk: !G.uiFocus && !G.invOpen && Input.rDown && !Build.type && !BuildMode.on, bdir: Input.dir, crouch: !G.uiFocus && !!(K.ControlLeft || K.ControlRight) };
   if (Net.climb && (c.state !== 'active' || Net.you.st !== 'active')) { Net.climb = null; c.climbU = -1; }
 
     c.climbU=-1; Net.swim=c.swimming=false; Net.dive=Net.dv=0;
@@ -53292,6 +53804,8 @@ window.PlayArcana=({root,id,base,d,T,metal,mat,add,cyl,box,gem,path,plate,grip})
      }
      stone(trim,[0,359,0],[11,19,11])
    }
+   root.userData.focusTip={x:0,y:.313,z:0};
+   root.userData.rightHand=-.01;
    aura(d.color||light,313,181,.38);
  }
  function torch(){
@@ -53678,69 +54192,169 @@ window.PlayForge=(()=>{
    const key=id.slice(d.metal.length+1);
    return tools[key]||key
  }
- // Focuses are held along +Y, with the staff grip spanning both hand targets.
- // The open rings leave a silhouette around the stone at overhead camera angles.
- function focus({root,id,d,T,mat,add,cyl,gem,path,grip}){
-   const {paint,brass,gold,leather,bone,edge}=mat;
+ // Along +Y, in metres. The grip solver and spell effects read the same
+ // sockets on equipped, preview and inventory models.
+ function focus({root,id,d,T,mat,add,cyl,gem,path,plate,grip}){
+   const {paint,brass,gold,leather}=mat;
    const staff=id==='staff', orb=id==='crystal_ball';
-   const ink=paint(0x2b1c38,.4,.22), wood=paint(0x532e23,.67,.12);
-   const enamel=paint(orb?0x573095:staff?0x893429:0x125457,.25,.45);
-   const crystal=paint(d.color,.14,.28,d.color,.56), highlight=paint(0xfff4d3,.15,.22,d.color,.85);
-   const rod=(m,lo,hi,a,b=a,n=12)=>cyl(m,b,a,hi-lo,[0,(hi+lo)*.5,0],undefined,n);
-   const hoop=(m,y,r,w,tilt=0,turn=0)=>add(new T.TorusGeometry(r,w,6,32),m,[0,y,0],[tilt,turn,0]);
-   const lo=staff?-.43:-.112,hi=staff?.775:orb?.083:.286;
-   rod(wood,lo,hi,staff?.021:.016,staff?.027:.011);
-   const h=staff?.162:.062;
-   grip(-h-.01,h,.022,leather,staff?mat.wrap:enamel);
-   for(const y of [-h-.017,h+.007,lo+.012]){
-     rod(brass,y-.01,y+.01,.025);
-     rod(gold,y-.004,y+.004,.026);
-   }
-   gem(enamel,[.022,.036,.022],[0,lo-.014,0]);
-   if(staff){
-     for(const side of [-1,1]){
-       const points=[];
-       for(let i=0;i<=24;i++){
-         const a=.19*i,r=.024+.003*i/24;
-         points.push([side*r*cos(a),.18+.022*i,side*r*sin(a)]);
-       }
-       path(side===1?gold:mat.grain,points,.003,5);
-     }
-     rod(ink,.68,.75,.031,.041);
-     for(const y of [.698,.716,.734])rod(gold,y,y+.006,.041);
-     for(const y of [-.37,-.352,-.24,.21,.23])rod(brass,y,y+.009,.025);
-   }
-   const y=hi+(orb?.121:staff?.139:.067);
+   const wood=paint(0x4b2921,.64,.09),ink=paint(0x241932,.42,.32);
+   const enamel=paint(orb?0x432676:staff?0x872713:0x075258,.32,.34);
+   const bright=paint(0xffe7aa,.24,.53);
+   const crystal=paint(staff?0xf78221:0x008c85,.16,.26,staff?0xe54500:0x00bdd2,.48);
+   const light=paint(0xfff5d9,.2,.12,d.color,.76);
+   const rod=(m,lo,hi,a,b=a)=>cyl(m,b,a,hi-lo,[0,(hi+lo)*.5,0]);
+   const hoop=(m,y,r,w,tilt=0,turn=0)=>add(new T.TorusGeometry(r,w,6,36),m,[0,y,0],[tilt,turn,0]);
+   const collar=(y,r)=>{
+     rod(brass,y-.01,y+.01,r);
+     rod(gold,y-.005,y+.005,r+.002);
+   };
+   const y=staff?1.135:orb?.222:.445;
+   root.userData.focusTip={x:0,y,z:0};
+   root.userData.rightHand=staff?.105:-.01;
+   if(staff)root.userData.leftHand=-.115;
+   // Narrow bronze ferrules clear both palms, even during the staff's backswing.
+   const lo=staff?-.188:-.104,hi=staff?.169:.071;
+   grip(lo+.014,hi,.022,leather,staff?mat.wrap:enamel);
+   collar(lo+.012,.026);collar(hi+.008,.026);
+   gem(enamel,[.024,.025,.024],[0,lo-.003,0]);
+   rod(gold,lo-.028,lo-.015,.009,.021);
    if(orb){
-     rod(brass,hi,hi+.035,.026,.084);rod(ink,hi+.027,hi+.041,.073,.093);
-     rod(gold,hi+.035,hi+.044,.096);
-     add(new T.SphereGeometry(.096,24,18),crystal,[0,y,0]);
-     hoop(gold,y,.109,.006,1.19,0);hoop(brass,y,.118,.004,-.55,1.04);
-     hoop(edge,y,.107,.002,1.44,0);
-     for(let i=0;i<6;i++){
-       const a=i*tau/6;
-       gem(i%2?highlight:gold,[.012,.013,.011],[.109*cos(a),y+.109*sin(a)*cos(1.19),.109*sin(a)*sin(1.19)]);
-     }
-     gem(highlight,[.019,.012,.01],[-.035,y+.058,.067]);
-   }else{
-     const radius=staff?.125:.057;
-     rod(brass,hi-.03,hi+.022,radius*.32,radius*.25);
-     rod(gold,hi-.008,hi+.004,radius*.36);
-     hoop(gold,y,radius,staff?.01:.005);
-     hoop(enamel,y,radius*.87,staff?.007:.003);
-     hoop(brass,y,radius*.83,staff?.005:.003,0,1.09);
-     const shard=add(new T.OctahedronGeometry(1),crystal,[0,y,0],[0,.44,0]);
-     shard.scale.set(radius*.43,radius*.81,radius*.43);
+     // A compass cradle, with one low equator and one oblique meridian.
+     rod(ink,.085,.132,.024,.068);
+     rod(brass,.096,.125,.038,.072);
+     collar(.101,.043);
+     hoop(gold,y-.092,.07,.008,Math.PI/2);
+     const tilt=1.24,ring=.125;
+     hoop(brass,y,ring,.006,tilt);
+     hoop(bright,y,ring+.006,.0025,tilt);
+     hoop(gold,y,.133,.0045,-.66,.9);
      for(const side of [-1,1]){
-       const wing=[[.15,-1.08],[.73,-.77],[1.13,-.22],[1.17,.4],[.92,.95],[.52,1.26]];
-       path(staff?bone:brass,wing.map(([x,h])=>[side*x*radius,y+h*radius,0]),staff?.01:.004);
-       gem(staff?enamel:highlight,[radius*.17,radius*.25,radius*.18],[side*radius,y,0]);
+       const arm=[[.023,.092],[.092,.126],[.128,.175],[ring,y]];
+       path(gold,arm.map(([x,h])=>[side*x,h,0]),.008);
+       gem(enamel,[.019,.028,.021],[side*ring,y,0]);
+       for(const f of [-1,1])gem(light,[.008,.012,.007],[side*ring,y,f*.016]);
      }
-     gem(gold,[radius*.12,radius*.26,radius*.1],[0,y+radius,0]);
+     for(let i=1;i<12;i++){
+       if(i===6)continue;
+       const a=i*tau/12;
+       gem(i%3?gold:light,[.008,.013,.009],[ring*cos(a),y+ring*sin(a)*cos(tilt),ring*sin(a)*sin(tilt)]);
+     }
+     // The vortex is inside one opaque lens. Its rim and glint follow the
+     // viewing angle even as the bearer turns the cradle during a channel.
+     const lens=new T.ShaderMaterial({
+       fog:true,uniforms:{...T.UniformsUtils.clone(T.UniformsLib.fog),clock:{value:0}},
+       vertexShader:`
+         varying vec3 n;
+         #include <fog_pars_vertex>
+         void main(){
+           n=normalMatrix*normal;
+           vec4 mvPosition=modelViewMatrix*vec4(position,1.);
+           gl_Position=projectionMatrix*mvPosition;
+           #include <fog_vertex>
+         }`,
+       fragmentShader:`
+         varying vec3 n;
+         uniform float clock;
+         #include <fog_pars_fragment>
+         void main(){
+           vec3 N=normalize(n);
+           vec2 p=N.xy;
+           float r=length(p),az=atan(p.y,p.x+.00001),time=clock*1.45;
+           float curl=3.*az+12.*r-time+sin(2.*az+4.*r+.55*time);
+           float mist=.5+.5*cos(curl);
+           float spark=pow(.5+.5*cos(curl+.7*sin(8.*r+time)),8.);
+           vec3 color=mix(vec3(.025,.012,.135),vec3(.44,.089,.89),mist);
+           color+=vec3(.27,.48,.92)*spark;
+           color+=vec3(.13,.075,.21)*max(0.,N.y-N.x);
+           color=mix(color,vec3(1.,.93,1.),1.-smoothstep(.035,.40,r));
+           color=mix(color,vec3(.068,.032,.18),smoothstep(.67,.97,r));
+           color+=vec3(.50,.64,.96)*pow(1.-max(0.,N.z),2.);
+           color+=vec3(.32,.5,.92)*pow(max(0.,dot(N,normalize(vec3(.45,-.59,.37)))),38.);
+           color+=vec3(1.5)*pow(max(0.,dot(N,normalize(vec3(-.54,.42,.61)))),540.);
+           color+=vec3(1.5)*pow(max(0.,dot(N,normalize(vec3(-.42,.56,.58)))),125.);
+           gl_FragColor=vec4(color,1.);
+           #include <tonemapping_fragment>
+           #include <encodings_fragment>
+           #include <fog_fragment>
+         }`
+     });
+     const sphere=add(new T.SphereGeometry(.11,32,20),lens,[0,y,0]);
+     sphere.userData.dynamic=true;
+     sphere.onBeforeRender=()=>{lens.uniforms.clock.value=G.time};
+   }else{
+     // The wand has a prismatic dart between three swept tines. The heavy
+     // staff has two gilded flukes and a sunstone suspended in their opening.
+     const neck=staff?.932:.313;
+     rod(wood,hi,neck,.021,staff?.033:.014);
+     rod(enamel,neck-.096,neck,.024,staff?.042:.026);
+     collar(neck-.09,staff?.033:.022);
+     collar(neck-.026,staff?.045:.027);
+     if(staff){
+       for(const side of [-1,1]){
+         const points=[];
+         for(let i=0;i<=30;i++){
+           const a=i*.26,r=.022+.011*i/30;
+           points.push([side*r*cos(a),.19+.022*i,side*r*sin(a)]);
+         }
+         path(side===1?gold:mat.grain,points,.0035,5);
+       }
+       for(const h of [.257,.705,.748])collar(h,h>.5?.034:.027);
+       rod(brass,neck-.02,neck+.089,.045,.023);
+       hoop(gold,y,.118,.012);
+       hoop(brass,y,.113,.006,0,1.25);
+       const wing=[[.015,.919],[.126,.975],[.194,1.074],[.202,1.18],[.168,1.272],[.09,1.326],
+         [.126,1.222],[.142,1.129],[.113,1.047],[.032,1.003]];
+       const channel=[[.053,.956],[.115,.989],[.18,1.079],[.187,1.176],[.155,1.258],[.123,1.288],
+         [.155,1.205],[.16,1.125],[.123,1.037]];
+       for(const side of [-1,1]){
+         const mirror=pts=>pts.map(([x,h])=>[x*side,h]);
+         plate(gold,mirror(wing),.048,0,.007);
+         plate(enamel,mirror(channel),.053,0,.002);
+         for(const face of [-1,1]){
+           path(bright,mirror(wing.slice(0,6)).map(([x,h])=>[x,h,face*.018]),.006);
+           gem(crystal,[.016,.032,.012],[side*.174,y,face*.026]);
+         }
+       }
+       for(const face of [-1,1]){
+         gem(enamel,[.034,.047,.024],[0,.967,face*.025]);
+         gem(light,[.012,.029,.012],[0,.967,face*.044]);
+       }
+       gem(gold,[.02,.043,.021],[0,y+.123,0]);
+     }else{
+       for(const side of [-1,1]){
+         const curl=[[.009,.106],[.017,.16],[.02,.218],[.024,.259],[.018,.291]];
+         path(gold,curl.map(([x,h],i)=>[side*x*cos(i*.6),h,side*x*sin(i*.6)]),.003);
+         gem(crystal,[.008,.021,.008],[0,.251,side*.024]);
+       }
+       for(let i=0;i<3;i++){
+         const a=tau*i/3+.31;
+         const wing=[[.012,.286],[.051,.338],[.076,.398],[.069,.451],[.047,.494]];
+         const tine=wing.map(([r,h])=>[r*cos(a),h,r*sin(a)]);
+         path(brass,tine,.01);
+         path(bright,wing.map(([r,h])=>[(r+.008)*cos(a),h,(r+.008)*sin(a)]),.004);
+         gem(gold,[.009,.027,.009],tine[4],[0,-a,.29]);
+       }
+       hoop(gold,.347,.055,.004,Math.PI/2);
+     }
+     // The cap, girdle and point have true flat-cut facets instead of smoothed
+     // normals. Let the primary colour carry at game distance.
+     const r=staff?.067:.043,h=staff?.102:.103;
+     const cut=(m,start,end,base,top)=>{
+       const g=new T.CylinderGeometry(top,base,end-start,6,1,true);
+       const facets=g.toNonIndexed();facets.computeVertexNormals();g.dispose();
+       add(facets,m,[0,y+(start+end)*.5,0],[0,.13,0]);
+     };
+     cut(crystal,-h,-.04,0,r*.74);
+     cut(crystal,-.04,.03,r*.74,r);
+     cut(light,.03,h,r,0);
+     for(let i=0;i<3;i++){
+       const a=tau*i/3+.13,x=sin(a)*r,z=cos(a)*r;
+       path(light,[[x,y+.03,z],[x*.74,y-.04,z*.74],[0,y-h,0]],.0024,4);
+     }
    }
-   const aura=glowSprite(d.color,staff?.45:orb?.36:.21);
+   const aura=glowSprite(d.color,staff?.43:orb?.4:.26);
    aura.material.map=aura.material.map.clone();aura.material.map.needsUpdate=true;
-   aura.material.opacity=.34;aura.position.y=y;aura.userData.dynamic=true;root.add(aura);
+   aura.material.opacity=.31;aura.position.y=y;aura.userData.dynamic=true;root.add(aura);
  }
  // Each forged head is drawn in its original weapon's frame. Rebase its
  // socket onto the chosen handle before merging the geometry for rendering.
@@ -54386,7 +55000,7 @@ window.PlayCombat=(()=>{
  }
  const guardProfiles={hilt_2h:'greatsword',hilt_1h:'sword',dagger:'dagger'};
  const palm={greatsword:-.098,warhammer:.0045,execaxe:.0045};
- const backs={greatsword:.285,warhammer:.165,execaxe:.17,
+ const backs={greatsword:.285,warhammer:.165,execaxe:.17,staff:.218,
    sword:.16,cutlass:.15,dagger:.127,club:.068,hoe:.155,shovel:.26};
  // The confirmed pour tips the can about the top grip. Raise the elbow
  // before the stream starts, hold briefly, then ease the hand back down.
@@ -54642,6 +55256,19 @@ window.PlayCombat=(()=>{
    }
    base.quaternion.premultiply(q)
  }
+ // The native rig uses +X toward the right hand. The HD solver uses
+ // +X toward the left. Fit the midpoint once and bind both staff sockets
+ // to that rigid transform, including when a broad chest needs clearance.
+ function focus(c,B,w,pose){
+   const a=pose.a,k=w.scale.y,scale=min(B.L,B.sz*1.06);
+   const axis=new V(-a[3],a[4],a[5]).normalize();
+   const q=new Q().setFromUnitVectors(Z,axis).multiply(forward).multiply(new Q().setFromAxisAngle(Y,a[9]));
+   const origin=new V(-a[0]*B.sz,a[1]*scale,max(a[2]*scale,B.D+.094*B.sz));
+   const grip=pose.staff?((w.userData.rightHand??.105)+(w.userData.leftHand??-.115))/2:w.userData.rightHand??-.01;
+   origin.addScaledVector(axis,-grip*k);
+   if(pose.staff)clearance(B,c,w,'staff',origin,q);
+   w.position.copy(B.world(origin));w.quaternion.copy(B.rot).multiply(q)
+ }
  function place(m,s,B,main,off){
    const d=s.mainDef,o=s.offDef;
    const separate=main&&main!==s.weaponObj;
@@ -54650,7 +55277,8 @@ window.PlayCombat=(()=>{
    const offLeads=off&&off!==s.offObj&&o?.wtype==='melee'&&!o.rod&&s.atkLeft&&s.dualOff();
    if(offLeads)melee(s,m.c,B,off,o,true);
    if(separate&&d){
-     if(d.wtype==='melee'){
+     if(s.focusPose)focus(m.c,B,main,s.focusPose);
+     else if(d.wtype==='melee'){
        if(d.rod&&s.combat.st==='idle'){
          // The client attaches the fishing line to its original rod tip.
          // Move just the handle outside the belt and pivot around that tip.
@@ -54726,6 +55354,7 @@ window.PlayGrips=(()=>{
  const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
  const fist=[97,91,93,95,96,4,100],punch={fingersR:fist,fingersL:fist};
  const brace=[62,44,51,55,56,31,79],hold={fingersR:brace,fingersL:brace};
+ const cradle={fingersL:[35,12,19,27,34,64,95]};
  const empty={};
  function socket(id,def){
    const shape=def?.base||id||'';
@@ -54794,6 +55423,14 @@ window.PlayGrips=(()=>{
          const amount=clamp((x-.06)*1.64,0,1)*clamp((.94-Math.abs(y))*2.4,0,1);
          B.stack=amount*amount*(3-2*amount)
        }
+     }else if(s.focusPose?.ball&&!off&&s.hasLeftHand()){
+       // Cup the sphere from the side. Keep the fingers relaxed and rotate
+       // the free wrist gently even during a walking channel.
+       bind('R',main,main.userData.rightHand??-.01);
+       const center=B.local(new V().copy(main.userData.focusTip||{x:0,y:.222,z:0}).multiply(main.scale).applyQuaternion(main.quaternion).add(main.position));
+       center.x+=.154*B.sz; center.y-=.091*B.sz; center.z-=.042*B.sz;
+       center.z=Math.min(center.z,.545*B.L+B.slide);
+       goals.L={point:center,axis:new V(-.61,1,.21*Math.sin(G.time*6)).normalize(),cradle:true}
      }else if(s.horse&&def.id==='shovel'){
        // Follow the D grip as the wrist turns across the haft.
        const a=PlayCombat.dig(s);
@@ -54871,7 +55508,7 @@ window.PlayGrips=(()=>{
      try { StudioFit.pose(m,clip,phase) } finally { m.liveGrip=null }
    }
    const hands=gait?PlayStride.arms(gait,m,s):fists?punch:s.carry||s.grab||s.rope!=null?hold:empty;
-   StudioHands.pose(m,clip,phase,hands)
+   StudioHands.pose(m,clip,phase,m.contacts?.L?.cradle?cradle:hands)
  }
  return {pose}
 })();
@@ -56702,7 +57339,7 @@ const playHD=(()=>{
  }
  // Give the short striking arc first use of spare animation time.
  function cadence(e,c){
-   if(e.near&&(e.custom||c.attackCue||c.combat.st==='strike'))return 1;
+   if(e.near&&(e.custom||c.attackCue||c.focusPose?.active||c.combat.st==='strike'))return 1;
    return e.near?2:e.far?6:3
  }
  function avatar(c,dt,self,spare,onDeck){
@@ -56758,8 +57395,13 @@ const playHD=(()=>{
      }else if(c.missing.size)for(const side of ['L','R'])if(c.missing.has('arm'+side)||c.missing.has('fore'+side)){hide(m.hands?.[side]?.root);hide(m.c['palm'+side])}
      m.root.position.applyQuaternion(rotation).add(origin);m.root.quaternion.premultiply(rotation);
      globalThis.PlayEnvironment?.crew?.fit(m.root,c,e.custom);
-     // Spray comes from the rendered can, including non-humanoid rigs.
+     // Keep emitters on the fitted prop after the crew and race transforms.
      const tool=m.c.weaponObj;
+     if(c.focusPose&&tool?.visible&&tool.userData.focusTip){
+       const tip=c.focusTip??=new V();
+       tool.updateWorldMatrix(true,false);
+       tool.localToWorld(tip.copy(tool.userData.focusTip))
+     }else if(c.focusTip)c.focusTip=null;
      if(c.pourUntil>G.time&&tool?.visible&&tool.userData.spout){
        const tip=c.pourSpout??=new V();
        tool.updateWorldMatrix(true,false);

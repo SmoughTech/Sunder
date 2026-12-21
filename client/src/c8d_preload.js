@@ -176,36 +176,275 @@ setInterval(() => { try { FBar.paint(); } catch (e) { } }, 400);
 addEventListener('keydown', e => { const m = /^F(\d+)$/.exec(e.code || ''); if (!m || +m[1] > 10 || e.ctrlKey || e.altKey || e.metaKey) return; const d = document.querySelector('dialog[open]'); if (d || (typeof G !== 'undefined' && G.uiFocus)) return; e.preventDefault(); if (e.repeat) return; try { FBar.cast(+m[1] - 1); } catch (err) { } }, true);
 addEventListener('resize', () => { try { if (typeof Settings !== 'undefined' && Settings.d) Settings.apply(); } catch (e) { } });
 
-/* ---- what the three casting implements look like when they strike ----
-   the crystal ball's beam (two strands winding round each other from the hand to the target), the staff's sweeping arc of force, and the staff's ward bubble */
+/* One dynamic mesh for every focus. Continuous strips share vertices at joins,
+   so a beam can wind around itself without bright knots at every sample. */
+const FocusRibbons = (() => {
+  function geometry(n) {
+    const g = new THREE.BufferGeometry();
+    for (const name of ['position', 'flow', 'aura']) {
+      const size = name === 'position' ? 3 : 4;
+      g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(n * size), size).setUsage(THREE.DynamicDrawUsage));
+    }
+    g.setIndex(new THREE.BufferAttribute(new (n > 65535 ? Uint32Array : Uint16Array)(n * 3), 1).setUsage(THREE.DynamicDrawUsage));
+    g.setDrawRange(0, 0);
+    return g;
+  }
+  const material = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
+    vertexShader: `
+      attribute vec4 flow, aura;
+      varying vec4 ink;
+      void main() {
+        vec4 p = viewMatrix * vec4(position, 1.);
+        if (aura.y > 1.5) {
+          vec2 d = (mat3(viewMatrix) * flow.xyz).xy;
+          p.xy += vec2(-d.y, d.x) / max(.00001, length(d)) * aura.x * flow.w;
+        } else p.xy += aura.xy * flow.w;
+        ink = aura;
+        gl_Position = projectionMatrix * p;
+      }`,
+    fragmentShader: `
+      varying vec4 ink;
+      void main() {
+        vec3 tint = ink.z < .5 ? vec3(.15,.98,.88) : ink.z < 1.5 ? vec3(.61,.22,1.)
+                  : ink.z < 2.5 ? vec3(.26,.80,1.) : ink.z < 3.5 ? vec3(.98,.29,.79)
+                  : ink.z < 4.5 ? vec3(1.,.64,.14) : vec3(1.,.31,.12);
+        bool flare = ink.y < 1.5;
+        float radius = flare ? length(ink.xy) : abs(ink.x);
+        float hot = 1.-smoothstep(.06,.22,radius);
+        float body = 1.-smoothstep(.18,.40,radius);
+        float glow = 1.-smoothstep(.23,1.,radius);
+        // Saturated edge between the white core and the bloom stays visible on snow.
+        vec3 color = mix(tint*.36, tint, body);
+        color = mix(color, vec3(1.), hot);
+        float alpha = body*.71 + glow*glow*.29;
+        if (flare) {
+          float star = (1.-smoothstep(.0,.055,min(abs(ink.x),abs(ink.y))))*(1.-smoothstep(.18,.94,radius));
+          color = mix(color,vec3(1.),star);
+          alpha = max(alpha,star);
+        }
+        gl_FragColor = vec4(color, ink.w*alpha);
+      }`
+  });
+  const mesh = new THREE.Mesh(geometry(2048), material);
+  mesh.name = 'Focus ribbons';
+  mesh.frustumCulled = mesh.visible = false;
+  mesh.renderOrder = 6;
+  scene.add(mesh);
+  let vertices = 0, indices = 0, g = mesh.geometry;
+  const trace = new Float32Array(96 * 5);
+  function pair(x, y, z, dx, dy, dz, r, color, alpha, v, link) {
+    if (link) {
+      const i = g.index.array, n = vertices;
+      i[indices++] = n-2; i[indices++] = n-1; i[indices++] = n;
+      i[indices++] = n; i[indices++] = n-1; i[indices++] = n+1;
+    }
+    const a = g.attributes;
+    for (let side = -1; side <= 1; side += 2) {
+      a.position.setXYZ(vertices,x,y,z);
+      a.flow.setXYZW(vertices,dx,dy,dz,r);
+      a.aura.setXYZW(vertices++,side,v,color,alpha);
+    }
+  }
+  return {
+    begin(max) {
+      vertices = indices = 0;
+      if (max > g.attributes.position.count) {
+        g.dispose();
+        mesh.geometry = g = geometry(2 ** Math.ceil(Math.log2(max)));
+      }
+    },
+    point(i, p, radius, alpha) {
+      const j = i * 5;
+      trace[j] = p.x; trace[j+1] = p.y; trace[j+2] = p.z; trace[j+3] = radius; trace[j+4] = alpha;
+    },
+    strip(last, color) {
+      for (let i = 0; i <= last; i++) {
+        const j = i * 5, a = i ? j-5 : j, b = i < last ? j+5 : j;
+        pair(trace[j],trace[j+1],trace[j+2],trace[b]-trace[a],trace[b+1]-trace[a+1],trace[b+2]-trace[a+2],
+          trace[j+3],color,trace[j+4],2,i);
+      }
+    },
+    flare(p, radius, color, alpha = 1) {
+      pair(p.x,p.y,p.z,0,0,0,radius,color,alpha,-1,false);
+      pair(p.x,p.y,p.z,0,0,0,radius,color,alpha, 1,true);
+    },
+    flush() {
+      g.setDrawRange(0, indices);
+      mesh.visible = !!indices || Preload.entering;
+      if (!indices) return;
+      uploadParticles(g.index,indices);
+      for (const attr of Object.values(g.attributes)) uploadParticles(attr,vertices);
+    }
+  };
+})();
 const MagicFx = {
-  bub: new Map(), geo: null,
-  hand(c) { const j = c.joints && (c.joints.haR || c.joints.haL); return j ? j.clone() : new V3(c.pos.x, (c.gy || GH(c.pos.x, c.pos.z)) + 1.2, c.pos.z); },
+  bub: new Map(), beams: new Map(), arcs: new Map(), geo: null,
+  a: new V3(), b: new V3(), d: new V3(), u: new V3(), v: new V3(), p: new V3(),
+  tip(c, out) {
+    if (c.focusTip) return out.copy(c.focusTip);
+    const w = c.weaponObj;
+    if (w?.userData?.focusTip) {
+      w.updateWorldMatrix(true,false);
+      return w.localToWorld(out.copy(w.userData.focusTip));
+    }
+    return c.joints?.haR ? out.copy(c.joints.haR) : out.copy(c.pos).setY(c.gyS + 1.2);
+  },
   beam(e) {
-    const s = Net.chars.get(e.id); if (!s) return; const a = this.hand(s.c), t = e.t && Net.chars.get(e.t), b = t ? new V3(t.c.pos.x, e.y, t.c.pos.z) : new V3(e.x, e.y, e.z), d = b.clone().sub(a), len = d.length(); if (len < 0.2) return; d.normalize();
-    const up = Math.abs(d.y) > 0.9 ? new V3(1, 0, 0) : new V3(0, 1, 0), u = new V3().crossVectors(d, up).normalize(), v = new V3().crossVectors(d, u), ph = G.time * 9, n = Math.max(8, Math.round(len * 3.2));
-    for (let k = 0; k < 2; k++) for (let i = 0; i <= n; i++) { const f = i / n, w = ph + f * len * 1.9 + k * Math.PI, r = 0.13 * Math.sin(f * Math.PI) + 0.02, p = a.clone().addScaledVector(d, f * len).addScaledVector(u, Math.cos(w) * r).addScaledVector(v, Math.sin(w) * r); FXS.spawn(p, 0, 0, 0, k ? 0xc8a0ff : 0x8fe0ff, 0.24); }
-    if (t) for (let i = 0; i < 3; i++) FXS.spawn(b, rand(-1, 1), rand(-0.2, 1.2), rand(-1, 1), 0xe8f4ff, rand(0.15, 0.3));
-    const now = performance.now(); if (!s.beamHum || now - s.beamHum > 380) { s.beamHum = now; SFX.tone({ f: 330, f2: 345, dur: 0.5, v: 0.03, type: 'sine', pos: a, a: 0.12 }); SFX.tone({ f: 660, f2: 640, dur: 0.5, v: 0.012, type: 'triangle', pos: a, a: 0.12 }); }
+    const c = Net.chars.get(e.id)?.c;
+    if (!c || e.off || !e.t) {
+      this.beams.delete(e.id);
+      if (c) FocusMotion.channel(c,false);
+      return;
+    }
+    FocusMotion.channel(c,true);
+    const s = this.beams.get(e.id) || { hum: 0 };
+    s.event = e; s.age = 0; s.sparked = false;
+    this.beams.set(e.id,s);
+    const now = performance.now();
+    if (now >= s.hum) {
+      s.hum = now + 360;
+      const pos = this.tip(c,this.a);
+      SFX.tone({ f: 240, f2: 263, dur: .45, v: .028, type: 'sine', pos, a: .075 });
+      SFX.tone({ f: 495, f2: 475, dur: .44, v: .012, type: 'triangle', pos, a: .07 });
+    }
+  },
+  drawBeam(s) {
+    const e = s.event, c = Net.chars.get(e.id)?.c, t = Net.chars.get(e.t)?.c;
+    if (!c || !t) return;
+    const a = this.tip(c,this.a), { b, d, u, v, p } = this;
+    if (!t.sp && t.joints?.sternum) b.lerpVectors(t.joints.pelvis,t.joints.sternum,.72);
+    else b.set(t.pos.x,e.y,t.pos.z);
+    const len = d.subVectors(b,a).length();
+    if (len < .03) return;
+    d.normalize();
+    if (Math.abs(d.y) < .98) u.crossVectors(d,UP).normalize();
+    else u.set(1,0,0);
+    v.crossVectors(d,u).normalize();
+    const n = clamp(Math.ceil(len * 7),16,88), time = G.time, pulse = Math.exp(-s.age * 20);
+    const spread = Math.min(1,len/3);
+    // A restless bright filament and three strands twisting independently around it.
+    // Pin both ends to the live skeletons, regardless of the network tick cadence.
+    for (let layer = 0; layer < 4; layer++) {
+      for (let i = 0; i <= n; i++) {
+        const f = i/n, x = len*f, w = spread*Math.sin(Math.PI*f);
+        const phase = x*2.75-time*12 + Math.sin(x*2-time*8)*.55 + layer*2.0944;
+        const radius = layer ? (.145+.04*Math.sin(x*4-time*11+layer))*w : 0;
+        const side = .088*Math.sin(1.7*x-time*8) + .028*Math.sin(7*x-time*19);
+        const lift = .07*Math.sin(x*2.3-time*6) + .021*Math.cos(9*x-time*15);
+        p.lerpVectors(a,b,f).addScaledVector(u,side*w+radius*Math.cos(phase)).addScaledVector(v,lift*w+radius*Math.sin(phase));
+        const wave = .5+.5*Math.cos(x*5.4-time*36);
+        FocusRibbons.point(i,p,layer ? .066+.036*wave : .145+.045*wave,layer ? .72+.24*wave : 1);
+      }
+      FocusRibbons.strip(n,layer === 0 ? 1 : layer === 1 ? 2 : layer === 2 ? 3 : 1);
+    }
+    FocusRibbons.flare(a,.29+.055*pulse,1);
+    FocusRibbons.flare(b,.28+.12*pulse,2);
+    if (!s.sparked) { s.sparked = true; FXS.burst(b,4,1.65,0xe2bdff,.2,3); }
   },
   arc(e) {
-    const y = GH(e.x, e.z) + 1.0, r = e.r || 3.8; for (let step = 0; step < 3; step++) setTimeout(() => { const rr = r * (0.35 + 0.32 * step); for (let i = 0; i <= 22; i++) { const a = e.yaw - 0.95 + 1.9 * i / 22, p = new V3(e.x + Math.sin(a) * rr, y + Math.sin(i / 22 * Math.PI) * 0.25, e.z + Math.cos(a) * rr); FXS.spawn(p, Math.sin(a) * 2.2, 0.1, Math.cos(a) * 2.2, step === 2 ? 0xbfe8ff : 0xffffff, 0.22 - step * 0.03); } }, step * 55);
-    const p = new V3(e.x, y, e.z); SFX.whoosh && SFX.whoosh(p); SFX.tone({ f: 520, f2: 180, dur: 0.22, v: 0.07, type: 'triangle', pos: p });
+    if (e.off) { this.arcs.delete(e.id); return; }
+    const y = e.y ?? GH(e.x,e.z)+1;
+    this.arcs.set(e.id,{ ...e, y, age: 0 });
+    const pos = new V3(e.x,y,e.z);
+    SFX.whoosh(pos);
+    SFX.tone({ f: 550, f2: 155, dur: .31, v: .05, type: 'triangle', pos });
+  },
+  drawArc(e) {
+    const speed = e.speed || 14, range = e.r || 3.8, travel = e.age*speed;
+    const vertical = e.dir === 'up' || e.dir === 'down', width = e.width || (vertical ? .5 : 1.85);
+    const dx = Math.sin(e.yaw), dz = Math.cos(e.yaw), sign = e.dir === 'right' || e.dir === 'down' ? -1 : 1;
+    const fade = clamp((range-travel)/.8,0,1), power = .83 + .52*clamp(e.power ?? .4,0,1);
+    const front = Math.min(1,travel/1.9), p = this.p;
+    // Left and right swing across the actor's body. The other cuts roll upright
+    // into a narrow blade. The bright edge travels ahead of two tapering wakes.
+    for (let layer = 2; layer >= 0; layer--) {
+      for (let i = 0; i <= 32; i++) {
+        const f = i/32, w = f*2-1, a = w*sign, mid = 1-w*w;
+        const side = -a*width*(vertical ? .6 : 1);
+        const height = vertical ? a*.98 : -w*.17;
+        const along = travel-.55*w*w-layer*(.085+.09*mid+.095*f);
+        const alpha = fade*clamp(1+(front-f)*4,0,1)*clamp(mid*6,0,1);
+        p.set(e.x+dx*along+dz*side,e.y+height+(e.vy||0)*e.age,e.z+dz*along-dx*side);
+        FocusRibbons.point(i,p,(layer === 2 ? .08 : layer ? .26 : .155)*power*(.4+.9*mid),alpha*(layer ? .41 : 1));
+      }
+      FocusRibbons.strip(32,layer ? 5 : 4);
+    }
+    if (e.age >= (e.sparkAt || 0)) {
+      e.sparkAt = e.age+.038;
+      const a = rand(-.8,.8), side = -a*width*(vertical ? .6 : 1);
+      p.set(e.x+dx*travel+dz*side,e.y+(vertical ? a : -.17*a*sign)+(e.vy||0)*e.age,e.z+dz*travel-dx*side);
+      FXS.spawn(p,dx*1.4,rand(-.75,1.1),dz*1.4,0xffdc85,.16,2);
+    }
+  },
+  drawWand(s) {
+    const p = this.p, tail = Math.min(s.age,.135);
+    for (let i = 0; i <= 12; i++) {
+      const f = i/12;
+      wandPoint(s,s.age-tail*f,p);
+      FocusRibbons.point(i,p,.16*(1-.77*f),1-f*f);
+    }
+    FocusRibbons.strip(12,0);
+    FocusRibbons.flare(s.pos,.39,0);
+    if (s.age >= (s.sparkAt || 0)) {
+      s.sparkAt = s.age+.03;
+      FXS.spawn(s.pos,rand(-.5,.5),rand(-.6,.5),rand(-.5,.5),0x84fdea,.22,4);
+    }
   },
   bubble(e) {
     const s = Net.chars.get(e.id); if (!s) return; let b = this.bub.get(e.id);
-    if (e.brk) { if (b) { scene.remove(b.m); this.bub.delete(e.id); } const p = new V3(s.c.pos.x, (s.c.gy || GH(s.c.pos.x, s.c.pos.z)) + 1, s.c.pos.z); for (let i = 0; i < 46; i++) { const a = rand(0, 6.28), h = rand(-1, 1); FXS.spawn(p.clone().add(new V3(Math.cos(a) * 0.9, h * 0.9, Math.sin(a) * 0.9)), Math.cos(a) * rand(2, 5), h * 3 + 1, Math.sin(a) * rand(2, 5), 0x9fd8ff, rand(0.3, 0.6), 4); } SFX.noise({ dur: 0.3, f: 3200, f2: 900, q: 1.2, v: 0.2, type: 'bandpass', pos: p }); SFX.tone({ f: 900, f2: 200, dur: 0.35, v: 0.1, type: 'triangle', pos: p }); return; }
+    FocusMotion.ward(s.c,!e.brk && !e.off);
+    if (e.brk) { if (b) { this.removeWard(b); this.bub.delete(e.id); } const p = new V3(s.c.pos.x, (s.c.gy || GH(s.c.pos.x, s.c.pos.z)) + 1, s.c.pos.z); for (let i = 0; i < 46; i++) { const a = rand(0, 6.28), h = rand(-1, 1); FXS.spawn(p.clone().add(new V3(Math.cos(a) * 0.9, h * 0.9, Math.sin(a) * 0.9)), Math.cos(a) * rand(2, 5), h * 3 + 1, Math.sin(a) * rand(2, 5), 0x9fd8ff, rand(0.3, 0.6), 4); } SFX.noise({ dur: 0.3, f: 3200, f2: 900, q: 1.2, v: 0.2, type: 'bandpass', pos: p }); SFX.tone({ f: 900, f2: 200, dur: 0.35, v: 0.1, type: 'triangle', pos: p }); return; }
     if (e.off) { if (b) b.until = performance.now() + 120; return; }
     if (!b) { const geo = this.geo || (this.geo = new THREE.SphereGeometry(1, 28, 18)), m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x8fd0ff, transparent: true, opacity: 0.26, depthWrite: false })); const rim = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xe6f6ff, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.BackSide })); rim.scale.setScalar(1.03); m.add(rim); m.renderOrder = 3; scene.add(m); b = { m, f: e.f, flash: 0 }; this.bub.set(e.id, b); if (e.up) SFX.tone({ f: 420, f2: 760, dur: 0.18, v: 0.07, type: 'sine', pos: s.c.pos }); }
     b.f = e.f; b.until = performance.now() + 600; if (e.hit) { b.flash = 1; SFX.tone({ f: 1250, f2: 820, dur: 0.12, v: 0.09, type: 'sine', pos: s.c.pos }); }
   },
-  tick() {
-    const now = performance.now(); for (const [id, b] of this.bub) { const s = Net.chars.get(id); if (!s || now > b.until) { scene.remove(b.m); b.m.material.dispose(); this.bub.delete(id); continue; } const c = s.c, k = 0.72 + 0.5 * b.f; b.flash = Math.max(0, b.flash - 0.08);
-      b.m.position.set(c.pos.x, (c.joints && c.joints.pelvis ? c.joints.pelvis.y : (c.gy || GH(c.pos.x, c.pos.z)) + 0.95) + 0.05, c.pos.z); b.m.scale.setScalar(k * (1 + 0.02 * Math.sin(now / 90))); b.m.material.opacity = 0.2 + 0.1 * b.f + 0.35 * b.flash; b.m.material.color.setHex(b.f < 0.3 ? 0xffa08a : 0x8fd0ff); }
-    requestAnimationFrame(() => this.tick());
+  removeWard(b) {
+    scene.remove(b.m);
+    b.m.material.dispose(); b.m.children[0].material.dispose();
+  },
+  clear() {
+    for (const b of this.bub.values()) this.removeWard(b);
+    this.bub.clear(); this.beams.clear(); this.arcs.clear();
+    FocusRibbons.begin(0); FocusRibbons.flush();
+  },
+  present() {
+    // Vertex budgets include two vertices per strip point and four per glint.
+    FocusRibbons.begin(720*this.beams.size + 198*this.arcs.size + 30*Shots.wands.size);
+    for (const s of this.beams.values()) this.drawBeam(s);
+    for (const e of this.arcs.values()) this.drawArc(e);
+    for (const s of Shots.wands) this.drawWand(s);
+    FocusRibbons.flush();
+  },
+  tick(dt) {
+    for (const s of this.beams.values()) {
+      const e = s.event, c = Net.chars.get(e.id)?.c, t = Net.chars.get(e.t)?.c;
+      s.age += dt;
+      if (!c?.alive || !t?.alive || s.age > .32 || c.hiddenFx && !c.isPlayer) {
+        if (c) FocusMotion.channel(c,false);
+        this.beams.delete(e.id);
+      }
+    }
+    for (const e of this.arcs.values()) {
+      e.age += dt;
+      if (e.age*(e.speed || 14) >= (e.r || 3.8)) this.arcs.delete(e.id);
+    }
+    const now = performance.now();
+    for (const [id,b] of this.bub) {
+      const c = Net.chars.get(id)?.c;
+      if (!c || now > b.until) {
+        if (c) FocusMotion.ward(c,false);
+        this.removeWard(b); this.bub.delete(id); continue;
+      }
+      const k = .72+.5*b.f;
+      b.flash = Math.max(0,b.flash-dt*4.8);
+      b.m.position.set(c.pos.x,(c.joints?.pelvis?.y ?? c.gyS+.95)+.05,c.pos.z);
+      b.m.scale.setScalar(k*(1+.02*Math.sin(now/90)));
+      b.m.material.opacity = .2+.1*b.f+.35*b.flash;
+      b.m.material.color.setHex(b.f < .3 ? 0xffa08a : 0x8fd0ff);
+    }
   }
 };
-requestAnimationFrame(() => MagicFx.tick());
 
 /* ---- spider folk on the water: they skate on its skin like pond-skaters ----
    Every footfall leaves a ring that spreads and fades, a faint V of ripples trails behind when they run, the body rides the swell a little

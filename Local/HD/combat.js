@@ -28,7 +28,7 @@ window.PlayCombat=(()=>{
  }
  const guardProfiles={hilt_2h:'greatsword',hilt_1h:'sword',dagger:'dagger'};
  const palm={greatsword:-.098,warhammer:.0045,execaxe:.0045};
- const backs={greatsword:.285,warhammer:.165,execaxe:.17,
+ const backs={greatsword:.285,warhammer:.165,execaxe:.17,staff:.218,
    sword:.16,cutlass:.15,dagger:.127,club:.068,hoe:.155,shovel:.26};
  // The confirmed pour tips the can about the top grip. Raise the elbow
  // before the stream starts, hold briefly, then ease the hand back down.
@@ -284,6 +284,19 @@ window.PlayCombat=(()=>{
    }
    base.quaternion.premultiply(q)
  }
+ // The native rig uses +X toward the right hand. The HD solver uses
+ // +X toward the left. Fit the midpoint once and bind both staff sockets
+ // to that rigid transform, including when a broad chest needs clearance.
+ function focus(c,B,w,pose){
+   const a=pose.a,k=w.scale.y,scale=min(B.L,B.sz*1.06);
+   const axis=new V(-a[3],a[4],a[5]).normalize();
+   const q=new Q().setFromUnitVectors(Z,axis).multiply(forward).multiply(new Q().setFromAxisAngle(Y,a[9]));
+   const origin=new V(-a[0]*B.sz,a[1]*scale,max(a[2]*scale,B.D+.094*B.sz));
+   const grip=pose.staff?((w.userData.rightHand??.105)+(w.userData.leftHand??-.115))/2:w.userData.rightHand??-.01;
+   origin.addScaledVector(axis,-grip*k);
+   if(pose.staff)clearance(B,c,w,'staff',origin,q);
+   w.position.copy(B.world(origin));w.quaternion.copy(B.rot).multiply(q)
+ }
  function place(m,s,B,main,off){
    const d=s.mainDef,o=s.offDef;
    const separate=main&&main!==s.weaponObj;
@@ -292,7 +305,8 @@ window.PlayCombat=(()=>{
    const offLeads=off&&off!==s.offObj&&o?.wtype==='melee'&&!o.rod&&s.atkLeft&&s.dualOff();
    if(offLeads)melee(s,m.c,B,off,o,true);
    if(separate&&d){
-     if(d.wtype==='melee'){
+     if(s.focusPose)focus(m.c,B,main,s.focusPose);
+     else if(d.wtype==='melee'){
        if(d.rod&&s.combat.st==='idle'){
          // The client attaches the fishing line to its original rod tip.
          // Move just the handle outside the belt and pivot around that tip.

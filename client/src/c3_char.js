@@ -28,6 +28,91 @@ function bez(out, a, m, e, u) { const w0 = (1 - u) * (1 - u), w1 = 2 * u * (1 - 
 function bladeFor(out, h, A) { if (A && A.thrust) return out.copy(A.b).normalize(); return out.subVectors(h, PIVOT).normalize(); }
 const toW = (out, C, r, u, f, l) => out.copy(C).addScaledVector(r, l.x).addScaledVector(u, l.y).addScaledVector(f, l.z);
 
+// The body and the fitted HD hands sample the same shoulder-relative keys.
+// Each key is grip midpoint, shaft direction, shoulder turn, lean, knee bend and wrist roll.
+const FocusMotion = (() => {
+  const ready = [.067,-.174,.347, .46,.88,.23, .11,.016,.008,-.32];
+  const ward = [.028,.012,.45, -.24,.954,.18, -.21,.083,.083,.18];
+  const staff = {
+    right: [[.111,.073,.334, .9,.44,.12, .54,-.046,.072,-.56],
+            [.026,-.018,.462, 0,.14,1, 0,.15,.061,-.24],
+            [-.073,-.165,.35, -.899,-.16,.39, -.58,.13,.052,.48]],
+    left:  [[-.091,.074,.344, -.91,.42,.12, -.53,-.046,.075,.53],
+            [.022,-.02,.462, 0,.13,1, 0,.15,.061,.23],
+            [.099,-.16,.354, .89,-.16,.39, .59,.13,.054,-.47]],
+    up:    [[.102,-.223,.373, .29,-.69,.68, .31,.16,.116,-.21],
+            [.025,-.053,.455, -.037,.07,1, 0,.086,.05,-.05],
+            [-.063,.221,.382, -.174,.875,.46, -.29,-.065,.004,.38]],
+    down:  [[.053,.31,.336, .06,1,-.21, .17,-.107,.03,-.27],
+            [.031,.049,.455, -.012,.178,1, 0,.17,.063,-.13],
+            [-.028,-.175,.387, -.068,-.526,.868, -.16,.205,.114,.15]]
+  };
+  const ballRest = [.174,-.193,.343, .01,.97,.225, .075,.01,0,.1];
+  const beam = [.048,-.098,.502, -.04,.89,.45, -.18,.114,.076,-.24];
+  const wandRest = [.212,-.159,.324, .22,.82,.55, .084,.015,0,-.33];
+  const cast = [.095,.01,.535, -.11,.221,.97, -.255,.113,.035,-.05];
+  const recoil = [.191,.082,.367, .235,.89,.35, .158,-.018,.014,.385];
+  function blend(out, a, b, u) {
+    for (let i=0; i<a.length; i++) out[i] = a[i] + (b[i]-a[i])*u;
+  }
+  function swing(c, a, u) {
+    const [wind, contact, end] = staff[c.dir] || staff.right;
+    if (c.st === 'windup') {
+      blend(a,ready,wind,ease(u));
+      const hold = ease((c.t-c.dur)/.8);
+      a[8]+=.018*hold; a[6]*=1+.08*hold;
+    } else if (c.st === 'strike') {
+      // Pass directly through contact at the server's half-strike damage frame.
+      const v = ease(u), b = 4*v*(1-v);
+      for (let i=0; i<a.length; i++) a[i] = lerp(wind[i],end[i],v)+b*(contact[i]-(wind[i]+end[i])*.5);
+    } else if (c.st === 'recover') {
+      const carry = Math.sin(Math.PI*clamp(u/.47,0,1))**2;
+      blend(a,end,ready,ease((u-.17)/.83));
+      a[6] += end[6]*.17*carry;
+      a[2] -= .025*carry;
+    }
+  }
+  function sample(c,dt) {
+    const id=c.equip.main;
+    // Elemental wands in NPC hands retain their individual spell cues.
+    if (!c.mainDef?.focus || (!c.isPlayer && c.team!=='player' && id.startsWith('wand_')) || !c.weaponObj || !c.alive || c.state!=='active' || !c.armed || c.carry ||
+        c.banding || c.working || c.cower || c.heldT>G.time || c.rollU>=0 || c.swimming || c.grab ||
+        c.sleeping || c.rope!=null || c.climbU>=0 || c.attackCue || c.combat.st==='stagger') return null;
+    const p=c._focusMotion ||= { a:new Float64Array(10), level:0 };
+    const a=p.a, C=c.combat, u=clamp(C.t/Math.max(.001,C.dur),0,1);
+    p.staff=id==='staff'; p.ball=id==='crystal_ball'; p.active=false;
+    const target=p.ball?c.beamUntil>G.time:p.staff?c.wardUntil>G.time:false;
+    p.level+=((target?1:0)-p.level)*(dt>0?1-Math.exp(-dt*(target?24:17)):1);
+    if (p.staff) {
+      p.active=C.st==='windup'||C.st==='strike'||C.st==='recover';
+      if (p.active) swing(C,a,u);
+      else { blend(a,ready,ward,p.level); p.active=p.level>.035; }
+    } else if (p.ball) {
+      // A steady brace, with the release hand cupping the light. Individual
+      // damage ticks extend the channel without replaying the lift.
+      blend(a,ballRest,beam,p.level);
+      a[0]+=.012*p.level*Math.sin(8*G.time);
+      a[1]+=.008*p.level*Math.cos(8*G.time);
+      p.active=p.level>.035;
+    } else {
+      const t=G.time-(c.flickAt??-1);
+      p.active=t>=0&&t<.445;
+      const idle=c.launchDir?cast:wandRest;
+      if (p.active && t<.066) blend(a,idle,cast,ease(t/.066));
+      else if(p.active && t<.193) blend(a,cast,recoil,ease((t-.066)/.127));
+      else blend(a,recoil,idle,p.active?ease((t-.193)/.252):1);
+    }
+    if (!p.active) a[1]+=.007*Math.sin(2*G.time+c.id);
+    return p;
+  }
+  return {
+    sample,
+    flick(c) { if (c) c.flickAt=G.time; },
+    channel(c,on) { if(c) c.beamUntil=on?G.time+.35:0; },
+    ward(c,on) { if(c) c.wardUntil=on?G.time+.45:0; }
+  };
+})();
+
 let CHAR_ID = 0;
 /* [child, parent, which body-plan length applies] */
 const BONE_PLAN = [['neck', 'pelvis', 'torso'], ['sternum', 'pelvis', 'torso'], ['headTop', 'neck', 'head'], ['face', 'neck', 'head'], ['shL', 'neck', 'wide'], ['shR', 'neck', 'wide'], ['elL', 'shL', 'arm'], ['elR', 'shR', 'arm'], ['haL', 'elL', 'arm'], ['haR', 'elR', 'arm'], ['hipL', 'pelvis', 'wide'], ['hipR', 'pelvis', 'wide'], ['knL', 'hipL', 'leg'], ['knR', 'hipR', 'leg'], ['ftL', 'knL', 'leg'], ['ftR', 'knR', 'leg'], ['toL', 'ftL', 'foot'], ['toR', 'ftR', 'foot']];
@@ -130,6 +215,10 @@ class Character {
   syncHand(key, id) {
     if ((this[key]?.userData.itemId || null) === id) return;
     this.releaseHand(key);
+    if (key==='weaponObj' && this._focusMotion) {
+      this._focusMotion=this.focusPose=this.focusTip=null;
+      this.flickAt=null; this.wardUntil=this.beamUntil=0;
+    }
     if (id) this[key] = this.handSocket(id);
   }
   // Equipment changes don't alter the skeleton. Keep unchanged sockets and
@@ -299,13 +388,14 @@ class Character {
     const RO = !CE && !CL && this.rollU >= 0 ? this.rollPose(this.rollU, f, r, G0) : null;
     const RI = !CL && !RO && this.mountC && !this.mountC.gone ? this.ridePose() : null, SL = !CL && !RO && !RI && this.sleeping ? this.sleepPose(f, r) : null, SW = !CL && !RO && !RI && !SL && this.swimming ? this.swimPose(f, r) : null;
     const cue = this.attackCue && EnemyTell.sample(this);
+    const fp = this.focusPose = FocusMotion.sample(this,dt);
     const cs = this.crouch;
-    const hipH = 0.85 - (cue?.drop || 0) - cs * 0.38 - Math.min(speed, 6) * 0.022 - 0.03 * Math.min(speed / 5, 1) * (0.5 + 0.5 * Math.cos(this.phase * 2));
-    const extra = cs * 0.6 + this.atkLean + (cue?.lean || 0);
+    const hipH = 0.85 - (fp?.a[8] || 0) - (cue?.drop || 0) - cs * 0.38 - Math.min(speed, 6) * 0.022 - 0.03 * Math.min(speed / 5, 1) * (0.5 + 0.5 * Math.cos(this.phase * 2));
+    const extra = cs * 0.6 + (fp ? fp.a[7] : this.atkLean) + (cue?.lean || 0);
     const tu = _pu.set(this.lean.x + f.x * extra, 1, this.lean.z + f.z * extra).normalize();
     J.pelvis.set(this.pos.x + this.pOff.x, hipH + this.pOff.y + (this.airY || 0) + G0, this.pos.z + this.pOff.z);
     const SP = GR || CL || CE || RO || RI || SL || SW; if (SP) { tu.copy(SP.tu); J.pelvis.copy(SP.pel); }
-    const tw = this.twist + (cue?.turn || 0);
+    const tw = (fp ? fp.a[6] : this.twist) + (cue?.turn || 0);
     const rT = _prT.copy(r).multiplyScalar(Math.cos(tw)).addScaledVector(f, -Math.sin(tw)); rT.addScaledVector(tu, -rT.dot(tu)).normalize();
     const fT = _pfT.crossVectors(tu, rT);
     J.neck.copy(J.pelvis).addScaledVector(tu, 0.55);
@@ -522,6 +612,19 @@ class Character {
       const br = Math.sin(G.time * 1.7 + this.id) * 0.008, sw = Math.min(1, speed / 3) * 0.2;
       hR.set(0.19 - sw * 0.04, -0.47 + Math.abs(fl) * 0.14 + br, 0.03 + fl * (0.75 + sw)); hL.set(-0.19 + sw * 0.04, -0.47 + Math.abs(fr) * 0.14 + br, 0.03 + fr * (0.75 + sw)); bl.set(0, -0.3, 1);
     }
+    else if (this.focusPose) {
+      const p=this.focusPose, a=p.a;
+      this._lAtk=this._dual=false;
+      hR.set(a[0],a[1]+.075,a[2]);
+      bl.set(a[3],a[4],a[5]).normalize();
+      if (p.staff) {
+        hR.addScaledVector(bl,.11); twoH=true; offGrip=-.22;
+        this.charging=c.st==='windup'?clamp((c.t-c.dur)/.8,0,1):0;
+      } else if (p.ball && !this.offObj) {
+        hL.set(-.188,-.098+.168*p.level,.26+.192*p.level);
+      } else if (this.offDef?.shield) hL.set(-.244,-.036,.29);
+      else if (p.active && !this.offObj) hL.set(-.234,-.205,.181);
+    }
     else if (wt === 'melee' || (wt === 'fists' && (c.st !== 'idle' || (this.team !== 'civ' && (this.combatT > 0 || this.isPlayer))))) {
       const fists = wt === 'fists';
       const idle = fists ? IDLE.fist : def.spear ? IDLE.spear : def.twoH ? IDLE.two : IDLE.one;
@@ -567,13 +670,14 @@ class Character {
       if (cue.left) twoH = false;
       sm = Math.max(sm, 36);
     }
-    const k = dt > 0 ? 1 - Math.exp(-dt * sm) : 1;
+    const k = this.focusPose ? 1 : dt > 0 ? 1 - Math.exp(-dt * sm) : 1;
     this.hRL.lerp(hR, k); this.bladeL.lerp(bl.normalize(), k).normalize();
     if (twoH && this.hasLeftHand()) this.hLL.copy(this.hRL).addScaledVector(this.bladeL, offGrip); else this.hLL.lerp(hL, dt > 0 ? 1 - Math.exp(-dt * (this._lAtk || cue ? sm : 14)) : 1);
     if (this._bl2) { const b2 = this.bladeL2 || (this.bladeL2 = new V3(-0.08, 0.6, 0.8).normalize()); if (this._dual) b2.lerp(_tb.copy(this._bl2).normalize(), k).normalize(); (this.bladeDirL || (this.bladeDirL = new V3())).set(0, 0, 0).addScaledVector(r, b2.x).addScaledVector(tu, b2.y).addScaledVector(f, b2.z).normalize(); this.edgeOf('L', this.bladeDirL, f, dt); }
     if (dt > 0) { this.twist += (tw - this.twist) * Math.min(1, dt * 12); this.atkLean += (lean - this.atkLean) * Math.min(1, dt * 10); }
-    toW(this.hR, C, r, tu, f, this.hRL); toW(this.hL, C, r, tu, f, this.hLL);
-    this.bladeDir.set(0, 0, 0).addScaledVector(r, this.bladeL.x).addScaledVector(tu, this.bladeL.y).addScaledVector(f, this.bladeL.z).normalize();
+    const right=this.focusPose?rT:r, front=this.focusPose?fT:f;
+    toW(this.hR, C, right, tu, front, this.hRL); toW(this.hL, C, right, tu, front, this.hLL);
+    this.bladeDir.set(0, 0, 0).addScaledVector(right, this.bladeL.x).addScaledVector(tu, this.bladeL.y).addScaledVector(front, this.bladeL.z).normalize();
     this.edgeOf('R', this.bladeDir, f, dt);
     this.aimDirW.subVectors(this.aim, C); this.aimDirW.y = clamp(this.aimDirW.y, -0.3, 0.3); if (this.aimDirW.lengthSq() < 1e-4) this.aimDirW.copy(f); this.aimDirW.normalize();
     if (this.launchDir) { this.aimDirW.copy(this.launchDir); if (wt === 'xbow' || wt === 'gun') this.bladeDir.copy(this.launchDir); }
@@ -881,6 +985,10 @@ class Character {
       if (active) {
         if (wt === 'bow') { orientTo(w, J.haL, _ta.copy(J.haL).add(this.bowUp), this.aimDirW); if (w.userData.setDraw) w.userData.setDraw(this.drawing ? this.drawAmt : 0); }
         else if (wt === 'xbow' || wt === 'gun') { orientTo(w, J.haR, _ta.copy(J.haR).add(this._tu), this.bladeDir); if (w.userData.setLoaded) w.userData.setLoaded(this.loaded); }
+        else if (this.focusPose?.staff) {
+          const grip = _tb.copy(J.haR).addScaledVector(this.bladeDir,-.105*this.sc);
+          orientTo(w, grip, _ta.copy(grip).add(this.bladeDir), this._rT);
+        }
         else orientTo(w, J.haR, _ta.copy(J.haR).add(this.bladeDir), this.headed(this.equip.main) && this._edge && this._edge.R ? this._edge.R.ref : _tf);
       } else { const h = wt === 'bow' ? J.haL : J.haR, e = wt === 'bow' ? J.elL : J.elR; if (h && e) orientTo(w, h, _ta.copy(h).add(_tb.subVectors(h, e)), UP); }
     }

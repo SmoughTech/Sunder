@@ -272,12 +272,28 @@ function thrownMesh(stone) {
     mk(cyl(.029, .029, .24, 7), mat(0x682e20), 0, -.8));
   return spear;
 }
+// Evaluate the host's 30 Hz gravity curve at display time. Connect to the
+// rendered tip only at launch, without changing the predicted landing point.
+function wandPoint(s, t, out) {
+  out.copy(s.origin).addScaledVector(s.vel,t);
+  out.y -= .5*s.g*t*(t+1/30);
+  return out.addScaledVector(s.tipOffset,Math.max(0,1-t/.095)**2);
+}
 const Shots = {
-  map: new Map(),
+  map: new Map(), wands: new Set(),
   spawn(e) {
     const fx = e.type === 'spark' ? (e.pattern === 'spiral' ? 1 : e.pattern === 'fan' ? 2 : e.pattern === 'pulse' ? 3 : 0)
       : e.thrown && e.type === 'boulder' ? 4 : e.thrown && e.type === 'arrow' ? 5 : 0;
     if (this.map.has(e.id)) this.drop(e.id);
+    if (e.wand) {
+      const origin = new V3(e.x,e.y,e.z), c = Net.chars.get(e.o)?.c;
+      const tipOffset = c ? MagicFx.tip(c,new V3()).sub(origin) : new V3();
+      if (tipOffset.lengthSq() > 4) tipOffset.set(0,0,0);
+      const s = { id:e.id, type:e.type, wand:true, origin, tipOffset, vel:new V3(e.vx,e.vy,e.vz),
+        g:e.g, age:0, life:e.life || 2.2, pos:origin.clone().add(tipOffset) };
+      this.map.set(e.id,s); this.wands.add(s);
+      return;
+    }
     if (fx) {
       const mesh = fx > 3 ? thrownMesh(fx === 4) : null;
       const s = { id: e.id, type: e.type, fx, mesh, pos: new V3(e.x, e.y, e.z), vel: new V3(e.vx, e.vy, e.vz), g: e.g || 0, age: 0, life: e.life || 5 };
@@ -301,6 +317,12 @@ const Shots = {
   orient(s) { orientTo(s.mesh, s.pos, _pa2.copy(s.pos).add(s.vel), UP); },
   step(dt) {
     for (const s of this.map.values()) {
+      if (s.wand) {
+        s.age += dt;
+        if (s.age >= s.life) this.drop(s.id);
+        else wandPoint(s,s.age,s.pos);
+        continue;
+      }
       s.vel.y -= s.g * dt; s.pos.addScaledVector(s.vel, dt); s.age += dt;
       if (s.fx) {
         if (s.age >= s.life) { this.drop(s.id); continue; }
@@ -317,9 +339,16 @@ const Shots = {
     // arrows in the ground and walls go away after a minute, ones in shields and creatures after three; ones in players stay until pulled out
     this.sweep = (this.sweep || 0) + dt; if (this.sweep > 1) { this.sweep = 0; for (let i = G.stuck.length - 1; i >= 0; i--) { const m = G.stuck[i], u = m.userData, age = G.time - (u.born != null ? u.born : (u.born = G.time)); const pl = u.cid && Net.chars.get(u.cid), keep = pl && pl.look && !pl.look.sp && pl.c.alive && u.pid; if ((!m.parent || m.parent === scene) ? age > 60 : (!keep && age > 180)) { if (m.parent) m.parent.remove(m); G.stuck.splice(i, 1); } } }
   },
-  drop(id) { const s = this.map.get(id); if (!s) return; if (s.mesh) scene.remove(s.mesh); this.map.delete(id); },
+  drop(id) { const s = this.map.get(id); if (!s) return; if (s.wand) this.wands.delete(s); if (s.mesh) scene.remove(s.mesh); this.map.delete(id); },
   hit(e) {
     const s = this.map.get(e.id); if (!s) return;
+    if (s.wand) {
+      if (e.x != null) s.pos.set(e.x,e.y,e.z);
+      FXS.burst(s.pos,14,2.6,0x7ffff1,.28,5);
+      FXB.burst(s.pos,3,.8,0x27d5bd,.14);
+      SFX.tone({ f: 1030, f2: 420, dur: .14, v: .038, type: 'sine', pos: s.pos });
+      return this.drop(e.id);
+    }
     if (s.fx) return this.drop(e.id);
     this.map.delete(e.id);
     const dir = s.vel.clone().normalize();
@@ -334,7 +363,7 @@ const Shots = {
     }
     s.pos.set(e.x, e.y, e.z); this.orient(s); SFX.thunk(s.pos); s.mesh.userData.born = G.time; G.stuck.push(s.mesh); trimStuck();
   },
-  clear() { for (const s of this.map.values()) if (s.mesh) scene.remove(s.mesh); this.map.clear(); ShotBatch.clear(); }
+  clear() { for (const s of this.map.values()) if (s.mesh) scene.remove(s.mesh); this.map.clear(); this.wands.clear(); ShotBatch.clear(); }
 };
 const _pa2 = new V3();
 function trimStuck() { while (G.stuck.length > 160) { const m = G.stuck.shift(); if (m.parent) m.parent.remove(m); } }
@@ -363,7 +392,15 @@ function onMagicEvent(e) {
         for (let i = 0; i < 14; i++) FXB.spawn(p, rand(-0.6, 0.6), rand(-0.2, 0.6), rand(-0.6, 0.6), pick([0xffd080, 0xffa040]), rand(0.15, 0.3), -1); for (let i = 0; i < 18; i++) FXS.spawn(p, rand(-0.5, 0.5), rand(0.2, 1.2), rand(-0.5, 0.5), pick([0xd8d4cc, 0xc0bcb4, 0xe8e4dc]), rand(0.8, 1.6), 1); { const W0 = SH.WEAPONS[t.c.equip.main] || {}, rifle = !!W0.twoH, d = new V3(Math.sin(t.c.yaw), 0, Math.cos(t.c.yaw)); const bd = t.c.bladeDir; if (bd) { d.copy(bd); d.y = clamp(d.y, -0.15, 0.25); d.normalize(); } Smoke.plume(p, d, rifle ? 6.5 : 3, rifle ? 26 : 12); } flashLight.position.copy(p); flashLight.intensity = 3; flashLight.color.set(0xffc080); return true; }
       SFX.twang(hp); if (e.x) SFX.thunk(hp); return true; }
     case 'reloaded': { const t = Net.chars.get(e.id); if (t) SFX.click(t.c.joints.haR); return true; }
-    case 'cast': { const t = Net.chars.get(e.id); if (!t) return true; t.c.castT = 0.3; const col = { fire: 0xff6a1a, frost: 0x8fe3ff, storm: 0xc8b8ff, force: 0xf2f2ff }[e.sp] || 0xffffff; const p = t.c.joints.haR.clone().addScaledVector(t.c.bladeDir, 0.34); for (let i = 0; i < 10; i++) FXS.spawn(p, rand(-1, 1), rand(-1, 1), rand(-1, 1), col, 0.35); if (e.sp === 'fire') SFX.fire(p); else if (e.sp === 'frost') SFX.frost(p); return true; }
+    case 'cast': { const t = Net.chars.get(e.id); if (!t) return true;
+      if (e.focus === 'wand') {
+        FocusMotion.flick(t.c);
+        const pos = MagicFx.tip(t.c,new V3());
+        FXS.burst(pos,6,1.2,0x8bffeb,.17);
+        SFX.tone({ f: 475, f2: 910, dur: .16, v: .038, type: 'triangle', pos });
+        return true;
+      }
+      t.c.castT = 0.3; const col = { fire: 0xff6a1a, frost: 0x8fe3ff, storm: 0xc8b8ff, force: 0xf2f2ff }[e.sp] || 0xffffff; const p = t.c.joints.haR.clone().addScaledVector(t.c.bladeDir, 0.34); for (let i = 0; i < 10; i++) FXS.spawn(p, rand(-1, 1), rand(-1, 1), rand(-1, 1), col, 0.35); if (e.sp === 'fire') SFX.fire(p); else if (e.sp === 'frost') SFX.frost(p); return true; }
     case 'boom': { const p = new V3(e.x, e.y, e.z); SFX.boom(p); G.shake = Math.max(G.shake, 0.5); flashLight.position.copy(p).setY(1.5); flashLight.intensity = 7; flashLight.color.set(0xff8a3a); fireBurst(p, 110, 4); FXS.burst(p, 50, 7, 0xffd060, 0.6, 8); Decals.add(p.x, p.z, e.r * 0.45, 0x161211, 0.009); for (const g of G.gibs) for (const n in g.rag.pts) { const q = g.rag.pts[n]; const d = q.p.distanceTo(p); if (d < e.r * 1.3) g.rag.impulse([n], new V3().subVectors(q.p, p).setY(0).normalize().multiplyScalar(8 * (1 - d / (e.r * 1.3))).add(new V3(0, 5 * (1 - d / (e.r * 1.3)), 0))); } return true; }
     case 'zap': { SFX.zap(new V3(e.pts[0][0], e.pts[0][1], e.pts[0][2])); for (let i = 1; i < e.pts.length; i++) { const a = new V3(...e.pts[i - 1]), b = new V3(...e.pts[i]); boltLine(a, b); sparks(b, 12); } return true; }
     case 'force': { const p = new V3(e.x, GH(e.x, e.z) + 0.6, e.z); SFX.whoosh(p); G.shake = Math.max(G.shake, 0.2); const fx = Math.sin(e.yaw), fz = Math.cos(e.yaw); for (let k = 0; k < 70; k++) FXS.spawn(p, fx * rand(4, 10) + rand(-2.5, 2.5), rand(-0.5, 1.5), fz * rand(4, 10) + rand(-2.5, 2.5), 0xe8f0ff, rand(0.3, 0.6)); const ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 32, 1, -0.6, 1.2), new THREE.MeshBasicMaterial({ color: 0xe8f0ff, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.rotation.z = Math.atan2(fz, fx); ring.position.copy(p); scene.add(ring); RINGS.push({ m: ring, t: 0 }); return true; }

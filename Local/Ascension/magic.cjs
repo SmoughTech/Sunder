@@ -171,6 +171,7 @@ function magicHost() {
   }
   const dodging = t => t.roll && t.roll.t>ROLL.i0 && t.roll.t<ROLL.i1;
   function step() {
+    stepSlashes();
     for (const E of effects) {
       const {c,A,target}=E;
       if (!alive(c) || c.moba || E.dun!==c.dun || (target && !hostile(c,target,true))) { effects.delete(E); continue; }
@@ -356,50 +357,162 @@ function magicHost() {
     c.msg(A.name+'!','good','abilok');
     return true;
   }
-  // The three implements are weapons of their own now, each with its own basic attack on the left button:
-  // a wand throws a quick bolt a long way, a crystal ball holds a swirling beam on one target for as long
-  // as the button is down and the target stays in reach, and a staff sweeps a short arc of force like a
-  // blade that carries a little way out. A staff's right button raises a ward bubble.
-  function attack(c) {
-    const id=c.equip.main, power=1+(c.mods?.magic||0);
-    if (c.silenceUntil>W.clock || c.bubbleOn) { c.wantCast=false; return; }
-    if (!Number.isFinite(c.aimX) || !Number.isFinite(c.aimZ)) return;
-    if (id==='crystal_ball') {
-      const cost=1.5*Math.max(.1,1-(c.mods?.cost||0)), range=10, at={x:c.aimX,y:c.y,z:c.aimZ};
-      if (c.mana<cost) { c.wantCast=false; return report(c,'Not enough mana.'); }
-      const eligible=t=>t!==c && hostile(c,t,t.id===c.aimId) && visible(c,t);
-      const pick=W.chars.get(c.aimId);
-      let t=alive(pick) && eligible(pick) && dist(c,pick)<=range+(pick.rad||0) ? pick :
-        area(c,range,q=>eligible(q) && dist(q,at)<1.7+(q.rad||0)).sort((a,b)=>dist(a,at)-dist(b,at))[0];
-      c.cd=c.cdTot=.2; unhide(c); if (t) { c.mana-=cost; c.manaDelay=MANA.delay; }   // the beam only drinks mana while it has something to bite
-      let x,y,z;
-      if (t) { x=t.x; z=t.z; y=t.y+(t.sp?Math.max(.3,(SPECIES[t.sp].h||1)*.55):1.1); c.yaw=c.faceYaw=Math.atan2(t.x-c.x,t.z-c.z);
-        hurt(t,c,{dmg:7*power,kind:'blunt',src:'magic',dism:0,knock:0,seg:'torso'}); }
-      else { const dx=at.x-c.x,dz=at.z-c.z,d=Math.hypot(dx,dz)||1,k=Math.min(range,d)/d; x=c.x+dx*k; z=c.z+dz*k; y=c.y+1.1; }
-      ev({k:'beam',id:c.id,t:t?t.id:0,x:r2(x),y:r2(y),z:r2(z)});
-    } else if (id==='staff') {
-      const reach=3.8, fx=Math.sin(c.yaw), fz=Math.cos(c.yaw);
-      c.cd=c.cdTot=.62; c.spend(5); unhide(c);
-      ev({k:'cast',id:c.id,sp:'force'});
-      ev({k:'arc',id:c.id,x:r2(c.x),z:r2(c.z),yaw:r2(c.yaw),r:reach});
-      for (const t of charsNear(c.x,c.z,reach+2)) {
-        if (!alive(t) || t===c || !hostile(c,t,t.id===c.aimId)) continue;
-        const dx=t.x-c.x, dz=t.z-c.z, d=Math.hypot(dx,dz);
-        if (d>reach+(t.rad||0) || (d>.5 && (dx*fx+dz*fz)/d<.5) || !visible(c,t)) continue;
-        hurt(t,c,{dmg:15*power,kind:'blunt',src:'magic',dism:0,knock:2.6,dx:dx/(d||1),dz:dz/(d||1),seg:'torso'});
-      }
-    } else {
-      c.cd=c.cdTot=.42; c.spend(2); unhide(c);
-      ev({k:'cast',id:c.id,sp:'force'});
-      fireProj(c,'spark',36,11*power);
+  // Player implements use the existing attack/release input and the world clock.
+  // AI and lane kits keep their original elemental spells.
+  function usable(c) {
+    return c.alive && c.armed && c.state==='active' && c.c.st==='idle' && c.hasHand('R') &&
+      !c.swim && !c.climb && !c.roll && !c.carry && !c.heldBy && !c.grab && !c.bubbleOn &&
+      !(c.frozenT>0 || c.silenceUntil>W.clock || c.deck?.rope!=null);
+  }
+  function endBeam(c) {
+    if (!c.beamId) return;
+    c.beamId=0;
+    ev({k:'beam',id:c.id,t:0,off:1});
+  }
+  function release(c) {
+    endBeam(c);
+    c.wantCast=false;
+    c.focusHeld=null;
+  }
+  function clearTarget(c,t,range,explicit) {
+    if (!t || t===c || !alive(t) || t.id===c.mount || unseenBy(c,t)) return false;
+    const dx=t.x-c.x, dz=t.z-c.z;
+    if (Math.hypot(dx,dz,combatHeight(t)-combatHeight(c))>range) return false;
+    const mt=c.mount && W.chars.get(c.mount);
+    if (mt && !isBoat(mt) && Math.abs(angWrap(Math.atan2(dx,dz)-mt.yaw))>1.31) return false;
+    return hostile(c,t,explicit) && combatSight(c,t);
+  }
+  function beamTarget(c,range) {
+    const lock=W.chars.get(c.beamId);
+    if (clearTarget(c,lock,range,true)) return lock;
+    const hovered=W.chars.get(c.aimId);
+    if (clearTarget(c,hovered,range,true)) return hovered;
+    // Prefer the cursor, then a nearby threat. Don't pull bystanders or
+    // start a fight with a neutral animal just for walking into range.
+    let best=null, score=Infinity;
+    for (const t of charsNear(c.x,c.z,range+1)) {
+      if (t.sp && !SPECIES[t.sp]?.predator && t.team!=='bandit' && t.ai?.target!==c) continue;
+      if (!clearTarget(c,t,range,false)) continue;
+      const aim=Math.hypot(t.x-c.aimX,t.z-c.aimZ);
+      const cost=aim<1.7+(t.rad||0) ? aim : 4+dist(c,t);
+      if (cost<score) { score=cost; best=t; }
     }
+    return best;
+  }
+  function channel(c) {
+    const w=WEAPONS.crystal_ball;
+    c.cd=c.cdTot=w.cd;
+    const t=beamTarget(c,w.range);
+    if (!t) { endBeam(c); return; }
+    const cost=w.mana*Math.max(.1,1-(c.mods?.cost||0));
+    if (c.mana+1e-8<cost) {
+      release(c); return report(c,'Not enough mana.');
+    }
+    c.beamId=t.id;
+    c.mana=Math.max(0,c.mana-cost); c.manaDelay=MANA.delay;
+    c.yaw=c.faceYaw=Math.atan2(t.x-c.x,t.z-c.z);
+    unhide(c);
+    ev({k:'beam',id:c.id,t:t.id,x:r2(t.x),y:r2(combatHeight(t)),z:r2(t.z)});
+    // Continuous chip damage must not cancel every windup of a slower weapon.
+    hurt(t,c,{dmg:w.dmg,kind:'blunt',src:'magic',dism:0,knock:0,dx:0,dz:0,noStagger:true,seg:'torso'});
     c.youDirty=true;
+  }
+  function flick(c) {
+    const w=WEAPONS.wand;
+    if (c.sta<w.sta) return release(c);
+    const fx=Math.sin(c.yaw), fz=Math.cos(c.yaw);
+    const o={x:c.x+fx*.45, z:c.z+fz*.45,
+      y:c.y+1.3*(c.race?S.raceH(c.race,c.wolf):1)+(c.mount?HORSE.saddle-.35:0)};
+    const target=W.chars.get(c.aimId);
+    let aim={x:c.aimX,y:Number.isFinite(c.aimY)?c.aimY:combatHeight(c),z:c.aimZ};
+    // Aim at the current torso once. Movement after launch can dodge the shot.
+    if (alive(target) && target!==c && !unseenBy(c,target) && dist(target,aim)<2+(target.rad||0)) {
+      aim={x:target.x,y:combatHeight(target),z:target.z};
+    }
+    if ((aim.x-c.x)*fx+(aim.z-c.z)*fz<.5) aim={x:c.x+fx*10,y:o.y,z:c.z+fz*10};
+    const flight=M.wandShot(o,aim);
+    const p={id:newId(),type:'spark',wand:true,owner:c,...o,...flight,ox:o.x,oz:o.z,dmg:w.dmg};
+    c.cd=c.cdTot=w.cd; c.spend(w.sta); unhide(c);
+    projs.push(p);
+    ev({k:'cast',id:c.id,sp:'force',focus:'wand'});
+    ev({k:'proj',id:p.id,type:p.type,wand:true,o:c.id,x:r2(p.x),y:r2(p.y),z:r2(p.z),...flight});
+    c.youDirty=true;
+  }
+  function wandImpact(p,q,t) {
+    ev({k:'phit',id:p.id,gone:1,wand:true,x:r2(q.x),y:r2(q.y),z:r2(q.z)});
+    if (!t || !hostile(p.owner,t,true)) return;
+    const speed=Math.hypot(p.vx,p.vz)||1;
+    hurt(t,p.owner,{src:'magic',dmg:p.dmg,kind:'blunt',dism:0,knock:1.5,
+      dx:p.vx/speed,dz:p.vz/speed,seg:'torso'});
+  }
+  function attack(c) {
+    if (!usable(c) || !Number.isFinite(c.aimX) || !Number.isFinite(c.aimZ)) return release(c);
+    c.focusHeld=c.equip.main;
+    if (c.cd>1e-6) return;
+    if (c.focusHeld==='crystal_ball') channel(c);
+    else flick(c);
+  }
+  const waves=new Set();
+  function slash(c) {
+    // resolveStrike reaches this point only after physical contact/parry resolution.
+    // Charge adds more force without multiplying the entire heavy swing a second time.
+    if (!c.alive || c.moba || c.silenceUntil>W.clock || c.bubbleOn || c.swim) return;
+    const w=WEAPONS.staff.wave, dir=c.c.dir, yaw=c.yaw;
+    const vertical=dir==='up'||dir==='down', width=vertical?w.narrow:w.wide;
+    const power=clamp((c.c.power-.55)/1.05,0,1);
+    const start={x:c.x,y:combatHeight(c),z:c.z};
+    const fx=Math.sin(yaw), fz=Math.cos(yaw);
+    const t=W.chars.get(c.aimId);
+    const vy=alive(t) && !unseenBy(c,t) && dist(c,t)>.5 && dist(c,t)<=w.range+1
+      ? clamp((combatHeight(t)-start.y)*w.speed/dist(c,t),-5,5) : 0;
+    const dmg=w.dmg*(vertical?1.25:1)*(1+power*.45);
+    waves.add({c,dir,fx,fz,vy,start,width,dmg,vertical,aimId:c.aimId,dun:c.dun,
+      d:0,last:start,hit:new Set()});
+    ev({k:'arc',id:c.id,x:r2(start.x),y:r2(start.y),z:r2(start.z),yaw,dir,r:w.range,speed:w.speed,width,power,vy});
+  }
+  function stepSlashes() {
+    const w=WEAPONS.staff.wave;
+    for (const a of waves) {
+      const {c,start,fx,fz,width,dir}=a;
+      if (!alive(c) || c.dun!==a.dun || c.moba) { waves.delete(a); ev({k:'arc',id:c.id,off:1}); continue; }
+      const d=Math.min(w.range,a.d+w.speed*TICK);
+      const next={x:start.x+fx*d,y:start.y+a.vy*d/w.speed,z:start.z+fz*d};
+      // Sweep the leading edge through thin walls. The tips follow behind and
+      // must also have a clear path from the point of release.
+      let stop=terrainHit(a.last,next,d-a.d);
+      near(next.x,next.z,2.2,o=>{
+        const f=projectileObstacle(a.last,next,o,start);
+        if (f!==null && f<stop) stop=f;
+      });
+      const front=stop<=1 ? a.d+stop*(d-a.d) : d;
+      for (const t of charsNear(next.x,next.z,width+3)) {
+        if (t===c || !t.alive || a.hit.has(t.id) || t.id===c.mount) continue;
+        const dx=t.x-start.x,dz=t.z-start.z, along=dx*fx+dz*fz, side=Math.abs(dx*fz-dz*fx);
+        const radius=t.rad||.3;
+        if (along<0 || side>width+radius) continue;
+        const lag=a.vertical?0:.55*Math.min(1,side/width)**2;
+        if (along+lag-radius>front || along+lag+radius<a.d) continue;
+        if (Math.abs(combatHeight(t)-next.y)>(a.vertical?1.45:.75)+radius) continue;
+        if (!hostile(c,t,t.id===a.aimId) || !combatSight({x:start.x,y:start.y-1.05,z:start.z},t)) continue;
+        a.hit.add(t.id);
+        const facing=-(fx*Math.sin(t.yaw)+fz*Math.cos(t.yaw));
+        if (t.c.st==='block' && facing>.3 && (t.hasShield() || (t.wid && t.c.bdir===MIRROR[dir]))) {
+          ev({k:'block',a:c.id,t:t.id,p:0}); continue;
+        }
+        hurt(t,c,{src:'magic',dmg:a.dmg,kind:'blunt',dism:0,knock:2.5,dx:fx,dz:fz,seg:'torso'});
+      }
+      a.d=d; a.last=next;
+      if (stop<=1 || d>=w.range) {
+        waves.delete(a);
+        if (stop<=1) ev({k:'arc',id:c.id,off:1});
+      }
+    }
   }
   // The staff's ward: hold the right button and a bubble takes every blow for you. It wears away while it is up
   // and faster under blows; let it break and you are left open until it has wholly mended.
   function ward(c,dt) {
     const B=c.bub || (c.bub={hp:60,max:60,on:false,broken:false});
-    const want=c.alive && c.state==='active' && c.equip.main==='staff' && c.inp?.blk && !c.moba && !B.broken && !c.swim && !c.mount && !c.carry && !c.climb && !(c.frozenT>0);
+    const want=c.alive && c.armed && c.state==='active' && c.c.st==='idle' && c.wid==='staff' && c.hasHand('L') && c.inp?.blk && !(c.silenceUntil>W.clock) && !c.moba && !B.broken && !c.swim && !c.mount && !c.carry && !c.climb && !(c.frozenT>0);
     if (want) {
       if (!B.on) { B.on=true; ev({k:'bubble',id:c.id,f:r2(B.hp/B.max),up:1}); }
       B.hp-=7*dt; c.cd=Math.max(c.cd||0,.18);
@@ -411,9 +524,16 @@ function magicHost() {
     }
     c.bubbleOn=B.on;
   }
-  function wards() { for (const c of W.chars.values()) if (c.kind==='player' && (c.bub || c.equip.main==='staff')) ward(c,TICK); }
+  function wards() {
+    for (const c of W.chars.values()) {
+      if (c.kind!=='player') continue;
+      if (c.bub || c.equip.main==='staff') ward(c,TICK);
+      if (c.focusHeld && (!c.wantCast || c.focusHeld!==c.equip.main || !usable(c))) release(c);
+      if (c.beamId && !clearTarget(c,W.chars.get(c.beamId),WEAPONS.crystal_ball.range,true)) endBeam(c);
+    }
+  }
   function timer(c) { return c.cd>0 && c.cdTot>.3 ? [r2(c.cd), c.cdTot] : null; }
-  return {step,study,cast,attack,wards,loot,drop,guide,timer};
+  return {step,study,cast,attack,wandImpact,slash,usable,release,wards,loot,drop,guide,timer};
 }
 
 function patch(source) {
@@ -439,8 +559,17 @@ function patch(source) {
     if(!c.moba && c.silenceUntil>W.clock && (A.mana || S.magic.spells[id])) return c.msg('You are silenced.','info','magic');
     if(!c.moba && S.magic.spells[id]) return spellcraft.cast(c,id);
     `);
-  before('const cost = (w.mana || 0) * (1 - ((c.mods && c.mods.cost) || 0));',
-    "if (c.silenceUntil>W.clock) { c.wantCast=false; return; } if(c.kind==='player' && !c.moba && w.focus && !w.spell) return spellcraft.attack(c);\n    ");
+  after("function tryCast(c) {", `
+    if(c.kind==='player' && !c.moba && c.w.focus && c.w.ranged==='wand') return spellcraft.attack(c);
+    if(c.silenceUntil>W.clock) { c.wantCast=false; return; }`);
+  after("function stepRanged(c, dt) {", `
+    if (c.focusHeld && (c.focusHeld!==c.equip.main || !c.wantCast || !spellcraft.usable(c))) spellcraft.release(c);`);
+  after("if (m.rel) { fishRelease(c);", " if(c.focusHeld) spellcraft.release(c);");
+  after("function projHitChar(p, c, q) {", " if(p.wand) return spellcraft.wandImpact(p,q,c);");
+  after("function projHitWorld(p) {", " if(p.wand) return spellcraft.wandImpact(p,p);");
+  before("if (!hits) worldHit(a);", "if (a.kind==='player' && a.wid==='staff') spellcraft.slash(a);\n    ");
+  after("function startAttack(c, dir) {", " if(c.equip.main==='staff' && (c.inp?.blk || !c.hasHand('L'))) return false;");
+  edit("I.blk && !c.carry && !c.w.ranged", "I.blk && !c.carry && !c.w.ranged && c.equip.main!=='staff'");
   after('function timerOut(c) { const w = c.w;', ' if(w.focus && c.prog && !c.moba) return spellcraft.timer(c);');
   after('stepCircles(TICK);', ' spellcraft.step(); spellcraft.wards();');
   before("if (t.phaseUntil > W.clock && o.dmg > 0 && o.src !== 'magic')", "if (t.bubbleOn && t.bub && o.dmg > 0) { t.bub.hp -= o.dmg * 0.55; ev({ k: 'bubble', id: t.id, f: r2(Math.max(0, t.bub.hp) / t.bub.max), hit: 1 }); return 0; }\n    ");
@@ -454,7 +583,7 @@ function patch(source) {
   after('ch.inv = treasureLoot(t.q.tier);', ' ch.inv.push(...spellcraft.loot(ch.x,ch.z,null,2));');
   after('ch.inv = loot; ch.chest = true;', ' ch.inv.push(...spellcraft.loot(ch.x,ch.z));');
   after('function seaBag(x, z, inv, label, kind) {', " if(kind==='barrel') inv=inv.concat(spellcraft.loot(x,z,null,1,'sea'));");
-  after('return { stop, port, world: W, save, _debug: {', ' spellcraft,');
+  after('return { stop, port, world: W, save, _debug: {', ' spellcraft, onMessage,');
   return source;
 }
 module.exports={patch};

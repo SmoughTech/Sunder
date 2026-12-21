@@ -443,7 +443,7 @@ const playHD=(()=>{
  }
  // Give the short striking arc first use of spare animation time.
  function cadence(e,c){
-   if(e.near&&(e.custom||c.attackCue||c.combat.st==='strike'))return 1;
+   if(e.near&&(e.custom||c.attackCue||c.focusPose?.active||c.combat.st==='strike'))return 1;
    return e.near?2:e.far?6:3
  }
  function avatar(c,dt,self,spare,onDeck){
@@ -499,8 +499,13 @@ const playHD=(()=>{
      }else if(c.missing.size)for(const side of ['L','R'])if(c.missing.has('arm'+side)||c.missing.has('fore'+side)){hide(m.hands?.[side]?.root);hide(m.c['palm'+side])}
      m.root.position.applyQuaternion(rotation).add(origin);m.root.quaternion.premultiply(rotation);
      globalThis.PlayEnvironment?.crew?.fit(m.root,c,e.custom);
-     // Spray comes from the rendered can, including non-humanoid rigs.
+     // Keep emitters on the fitted prop after the crew and race transforms.
      const tool=m.c.weaponObj;
+     if(c.focusPose&&tool?.visible&&tool.userData.focusTip){
+       const tip=c.focusTip??=new V();
+       tool.updateWorldMatrix(true,false);
+       tool.localToWorld(tip.copy(tool.userData.focusTip))
+     }else if(c.focusTip)c.focusTip=null;
      if(c.pourUntil>G.time&&tool?.visible&&tool.userData.spout){
        const tip=c.pourSpout??=new V();
        tool.updateWorldMatrix(true,false);

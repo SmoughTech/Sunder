@@ -36,14 +36,19 @@ function installMagic(S) {
     }
   }
   const focuses = [
-    ['wand','Wand',{branch:1, fiber:1},'Left click throws a quick bolt of force a long way. Spells need no wand: this is a weapon of its own.'],
-    ['staff','Staff',{branch:3, fiber:2, stone:1},'Two-handed. Left click sweeps a short arc of force in front of you. Hold right click for a ward bubble that takes blows until it breaks. +10% spell damage.'],
-    ['crystal_ball','Crystal Ball',{fae_crystal:1, sand:3, iron_bar:1},'Hold left click to pour a swirling beam into one foe within 10 m: steady harm for as long as you hold it and have mana. Spells cost 10% less mana.']
+    ['wand','Wand',{branch:1, fiber:1},'Hold left click to flick arcing bolts. Aim with right click to preview the drop beyond 16 m.'],
+    ['staff','Staff',{branch:3, fiber:2, stone:1},'Swing with both hands to strike and launch a force slash up to 8 m. Side swings sweep wide. Vertical blows concentrate the force. Hold right click to ward. +10% spell damage.'],
+    ['crystal_ball','Crystal Ball',{fae_crystal:1, sand:3, iron_bar:1},'Hold left click to channel a beam into one visible foe within 10 m. The beam follows its target and spends mana only while connected. Spells cost 10% less mana.']
   ];
   const legacy = ['wand_fire','wand_frost','wand_storm','wand_force','wand_heal'];
   for (const [id, name, needs, desc] of focuses) {
     S.ITEMS[id] = {name, desc, slot:'main', kind:'tool', stack:1, focus:true};
-    S.WEAPONS[id] = {...S.WEAPONS.wand_fire, focus:true, twoH:id === 'staff', mana:0, spell:null};
+    S.WEAPONS[id] = id === 'staff'
+      ? {focus:true, twoH:true, kind:'blunt', dmg:31, speed:.81, reach:1.08, dism:0, knock:4.5,
+          wave:{range:8, speed:14, wide:1.85, narrow:.50, dmg:12}}
+      : {...S.WEAPONS.wand_fire, focus:true, spell:null, ...(id === 'wand'
+          ? {vel:22, gravity:14, cd:.50, dmg:13, mana:0, sta:2, zero:16}
+          : {cd:4/30, dmg:4, mana:1.25, range:10})};
     S.RECIPES.push({id, name, needs, desc});
   }
   // Keep old save ids and AI attack parameters valid. Every player-held
@@ -53,6 +58,16 @@ function installMagic(S) {
     S.WEAPONS[id].focus = true;
   }
   S.KITS.weapons = S.KITS.weapons.filter(id => !legacy.includes(id)).concat(focuses.map(f => f[0]));
+
+  // Shared with the aiming guide. Compensate gravity through the sighted distance,
+  // then let the projectile fall. The host applies gravity before each 30 Hz step.
+  function wandShot(origin, target) {
+    const w=S.WEAPONS.wand, dx=target.x-origin.x, dz=target.z-origin.z;
+    const d=Math.hypot(dx,dz), duration=Math.min(w.zero,Math.max(.5,d))/w.vel;
+    const rise=(target.y-origin.y)/Math.max(.5,d)*w.vel;
+    const vy=Math.max(-11,Math.min(11,rise+w.gravity*(duration+1/30)*.5));
+    return {vx:dx/(d||1)*w.vel, vy, vz:dz/(d||1)*w.vel, g:w.gravity, life:2.2};
+  }
 
   function native(p) { return heritage[p?.race || 'human']; }
   function innate(p, A, state) {
@@ -118,7 +133,7 @@ function installMagic(S) {
       || schoolById[native(p)]?.spells[0];
   }
   S.magic = {schools, groups, spells, cleric, native, known, ready, cost, canLearn, memory,
-    reconcile, primary, focuses:focuses.map(f => f[0]), legacy};
+    reconcile, primary, wandShot, focuses:focuses.map(f => f[0]), legacy};
   return S.magic;
 }
 if (typeof module !== 'undefined' && module.exports) module.exports = installMagic;

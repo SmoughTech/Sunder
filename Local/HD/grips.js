@@ -18,7 +18,8 @@ window.PlayGrips=(()=>{
    const {weaponObj:main,offObj:off}=m.c,def=s.mainDef,other=s.offDef;
    const sheath=!s.preview&&(s.armed===false||s.working||s.banding);
    const usingMain=!sheath||PlayCombat.dig(s)>0;
-   if(usingMain&&!s.carry)PlayCombat.place(m,s,B,main,sheath?null:off);
+   // Preserve the native attack arc while fitting the HD fingers to the grip.
+   if(usingMain&&!s.carry&&(!s.attackCue||s.attackCue.s==='aim'))PlayCombat.place(m,s,B,main,sheath?null:off);
    const goals={};
    // Each socket is expressed in model units. B.local is the solver's moving
    // shoulder frame, not the game world or the global character origin.
@@ -118,6 +119,7 @@ window.PlayGrips=(()=>{
        goals[side]={point:B.local(p),axis:axis.applyQuaternion(B.inv).normalize()}
      }
    }
+   if(s.attackCue?.left)delete goals.L;
    return goals
  }
  function pose(m,s,clip,phase,dt){
@@ -139,7 +141,7 @@ window.PlayGrips=(()=>{
      PlayCombat.shoulder(m,s);
      m.liveGrip=(_profile,B)=>{
        const goals=contacts(m,s,B);
-       if(!s.weaponObj&&s.armed!==false&&s.state==='active'&&!s.cower&&!s.mountC){
+       if(!s.attackCue&&!s.weaponObj&&s.armed!==false&&s.state==='active'&&!s.cower&&!s.mountC){
          goals.R=PlayCombat.punch(s,B,'R');
          if(!s.offObj)goals.L=PlayCombat.punch(s,B,'L')
        }

@@ -298,13 +298,14 @@ class Character {
       !CE && this.climbU >= 0 && this.climbData ? this.climbPose(this.climbU) : null;
     const RO = !CE && !CL && this.rollU >= 0 ? this.rollPose(this.rollU, f, r, G0) : null;
     const RI = !CL && !RO && this.mountC && !this.mountC.gone ? this.ridePose() : null, SL = !CL && !RO && !RI && this.sleeping ? this.sleepPose(f, r) : null, SW = !CL && !RO && !RI && !SL && this.swimming ? this.swimPose(f, r) : null;
+    const cue = this.attackCue && EnemyTell.sample(this);
     const cs = this.crouch;
-    const hipH = 0.85 - cs * 0.38 - Math.min(speed, 6) * 0.022 - 0.03 * Math.min(speed / 5, 1) * (0.5 + 0.5 * Math.cos(this.phase * 2));
-    const extra = cs * 0.6 + this.atkLean;
+    const hipH = 0.85 - (cue?.drop || 0) - cs * 0.38 - Math.min(speed, 6) * 0.022 - 0.03 * Math.min(speed / 5, 1) * (0.5 + 0.5 * Math.cos(this.phase * 2));
+    const extra = cs * 0.6 + this.atkLean + (cue?.lean || 0);
     const tu = _pu.set(this.lean.x + f.x * extra, 1, this.lean.z + f.z * extra).normalize();
     J.pelvis.set(this.pos.x + this.pOff.x, hipH + this.pOff.y + (this.airY || 0) + G0, this.pos.z + this.pOff.z);
     const SP = GR || CL || CE || RO || RI || SL || SW; if (SP) { tu.copy(SP.tu); J.pelvis.copy(SP.pel); }
-    const tw = this.twist;
+    const tw = this.twist + (cue?.turn || 0);
     const rT = _prT.copy(r).multiplyScalar(Math.cos(tw)).addScaledVector(f, -Math.sin(tw)); rT.addScaledVector(tu, -rT.dot(tu)).normalize();
     const fT = _pfT.crossVectors(tu, rT);
     J.neck.copy(J.pelvis).addScaledVector(tu, 0.55);
@@ -330,7 +331,7 @@ class Character {
       to.copy(an).addScaledVector(ff, 0.17).addScaledVector(UP, -0.045 - ft.lift * 0.25 + kick * 0.12);
     }
     // arms
-    this.poseHands(dt, f, r, tu, fT, rT, speed);
+    this.poseHands(dt, f, r, tu, fT, rT, speed, cue);
     if (SP && SP.haL) { if (SP.hw >= 1) { this.hL.copy(SP.haL); this.hR.copy(SP.haR); } else { this.hL.lerp(SP.haL, SP.hw); this.hR.lerp(SP.haR, SP.hw); } }
     _pp.copy(tu).multiplyScalar(-0.6).addScaledVector(fT, -0.35).addScaledVector(rT, -0.5); ik2(J.shL, this.hL, 0.28, 0.28, _pp, J.elL, J.haL);
     _pp.copy(tu).multiplyScalar(-0.6).addScaledVector(fT, -0.35).addScaledVector(rT, 0.5); ik2(J.shR, this.hR, 0.28, 0.28, _pp, J.elR, J.haR);
@@ -503,7 +504,7 @@ class Character {
       if (bd > 1.5) { ft.cur.copy(ft.to); ft.t = 1; }
     }
   }
-  poseHands(dt, f, r, tu, fT, rT, speed) {
+  poseHands(dt, f, r, tu, fT, rT, speed, cue) {
     const J = this.joints; const C = _pc.copy(J.neck).addScaledVector(tu, -0.14);
     const c = this.combat; const wt = this.wtype(); const def = this.mainDef;
     const hR = _lR, hL = _lL, bl = _lB; let tw = 0, lean = 0, sm = 14, twoH = false, offGrip = 0;
@@ -561,9 +562,14 @@ class Character {
       if (this.castT > 0) { hR.set(0.08, 0.14, 0.56); bl.set(0, 0.3, 1); } else if (this.combatT > 0 || this.isPlayer) { hR.set(0.14, 0.02, 0.46); bl.set(0, 0.1, 1); } else { hR.set(0.25, -0.12, 0.3); bl.set(0, 0.6, 0.8); }
     } else if (this.panicArms > 0) { const s = Math.sin(G.time * 13 + this.id); hR.set(0.24, 0.24 + s * 0.12, 0.14); hL.set(-0.24, 0.24 - s * 0.12, 0.14); }
     if (!this.carry && this.offDef && this.offDef.id === 'torch' && this.offObj && !(def && def.twoH) && !this.cower) hL.set(-0.22, 0.08, 0.3);
+    if (cue) {
+      EnemyTell.hands(cue, hR, hL, bl, wt);
+      if (cue.left) twoH = false;
+      sm = Math.max(sm, 36);
+    }
     const k = dt > 0 ? 1 - Math.exp(-dt * sm) : 1;
     this.hRL.lerp(hR, k); this.bladeL.lerp(bl.normalize(), k).normalize();
-    if (twoH && this.hasLeftHand()) this.hLL.copy(this.hRL).addScaledVector(this.bladeL, offGrip); else this.hLL.lerp(hL, dt > 0 ? 1 - Math.exp(-dt * (this._lAtk ? sm : 14)) : 1);
+    if (twoH && this.hasLeftHand()) this.hLL.copy(this.hRL).addScaledVector(this.bladeL, offGrip); else this.hLL.lerp(hL, dt > 0 ? 1 - Math.exp(-dt * (this._lAtk || cue ? sm : 14)) : 1);
     if (this._bl2) { const b2 = this.bladeL2 || (this.bladeL2 = new V3(-0.08, 0.6, 0.8).normalize()); if (this._dual) b2.lerp(_tb.copy(this._bl2).normalize(), k).normalize(); (this.bladeDirL || (this.bladeDirL = new V3())).set(0, 0, 0).addScaledVector(r, b2.x).addScaledVector(tu, b2.y).addScaledVector(f, b2.z).normalize(); this.edgeOf('L', this.bladeDirL, f, dt); }
     if (dt > 0) { this.twist += (tw - this.twist) * Math.min(1, dt * 12); this.atkLean += (lean - this.atkLean) * Math.min(1, dt * 10); }
     toW(this.hR, C, r, tu, f, this.hRL); toW(this.hL, C, r, tu, f, this.hLL);

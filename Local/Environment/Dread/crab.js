@@ -171,7 +171,8 @@ const DreadCrab=(()=>{
      const sway=roll?0:min(1,b.speed||0),tilt=sin((b.ph||0)*2)*.03*sway;
      const bank=sin(b.ph||0)*.06*sway;
      const hit=b.bite>=0?sat(b.bite/.45):0;
-     const strike=sin(PI*hit)**4*alive,wind=sin(PI*hit)*alive;
+     const cue=b.attackCue;
+     const strike=max(sin(PI*hit)**4*alive,cue?.hit||0),wind=max(sin(PI*hit)*alive,cue?.wind||0);
      body.position.set(.041*walk*sin(ph),1.018+.032*beat+.049*walk*cos(ph*2)-.13*strike,wind*.114);
      body.rotation.set(.071*strike+.022*beat,.039*walk*sin(ph),.053*walk*sin(ph)+.019*beat);
      mats[1].emissiveIntensity=.53+hurt*.98+strike+.09*beat;
@@ -195,6 +196,12 @@ const DreadCrab=(()=>{
        attach(a,.765*s,-.06,.396);
        e.set(s*(1.561+.156*wind),.902+.053*idle+.166*wind,.672+.18*strike);
        k.set(s*(1.333-.444*strike+.164*wind),(large?1.19:.89)+.108*idle+.296*wind-.46*strike,1.164+.566*strike-.107*wind);
+       if(cue){
+         const rear=cue.s==='slam'?.72:cue.s==='charge'?-.42:.34;
+         e.y+=.5*rear*wind; k.y+=rear*wind+s*.34*cue.sweep;
+         k.x+=s*(cue.s==='pulse'?.61*(strike-wind):.22*cue.turn);
+         k.z+=.37*cue.kick
+       }
        link(arm,a,e);link(wrist,e,k);
        palm.position.copy(k);palm.scale.set(scale,scale*(large?1.08:.86),scale);
        palm.rotation.set(-.203+.277*strike-.066*idle,-s*(.267+.084*idle+.069*strike),s*(.426-.29*strike));

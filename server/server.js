@@ -577,10 +577,13 @@ function start(opts = {}) {
     if (w.rod && a.kind === 'player') return castLine(a);
     const slash = (cc.dir === 'left' || cc.dir === 'right') && a.wid && !w.spear;
     const cosLim = Math.cos((slash ? 75 : 38) * Math.PI / 180); if (fishes.size) fishStrike(a, reach, fx, fz, cosLim); if (critters.size) critStrike(a, reach, fx, fz, cosLim);
-    const cands = [];
+    const cands = [], mob = fieldFighter(a) || a.ai instanceof BossAI;
     for (const t of W.chars.values()) {
-      if (t === a || t.id === a.mount || t.id === a.rider) continue; const dx = t.x - a.x, dz = t.z - a.z; const d = Math.hypot(dx, dz) - (t.rad - 0.3); if (d > reach || d < 0.01) continue;
-      if ((dx * fx + dz * fz) / d < cosLim) continue; if (d > 0.9 && !losClear(a.x, a.z, t.x, t.z)) continue; cands.push({ t, d });
+      if (t === a || t.id === a.mount || t.id === a.rider) continue;
+      // Filter before the optional race-specific hit shapes as well.
+      if (mob && (!t.alive || ownKind(a, t))) continue;
+      const dx = t.x - a.x, dz = t.z - a.z; const d = Math.hypot(dx, dz) - (t.rad - 0.3); if (d > reach || d < 0.01) continue;
+      if ((dx * fx + dz * fz) / d < cosLim) continue; if (!combatSight(a, t)) continue; cands.push({ t, d });
     }
     cands.sort((p, q) => p.d - q.d);
     let hits = 0; const maxHits = slash ? 2 : 1;
@@ -754,7 +757,7 @@ function start(opts = {}) {
     if (t.kind === 'player') t.msg(`You lost your ${piece.replace(/L$/, ' (left)').replace(/R$/, ' (right)')}!`, 'bad');
   }
   function knockDown(t, dx, dz, f) {
-    if (t.state !== 'active' || t.sp) return; if (t.mods && t.mods.kdres && Math.random() < t.mods.kdres) { t.msg('You keep your feet!', 'good', 'kdres'); return; } if (t.mount) dismount(t, true); if (t.sleep) wake(t); t.state = 'kd'; t.stateT = rand(1.4, 2.4); t.c.st = 'idle'; t.kickT = -1; t.cower = false;
+    if (t.state !== 'active' || t.sp) return; if (t.mods && t.mods.kdres && Math.random() < t.mods.kdres) { t.msg('You keep your feet!', 'good', 'kdres'); return; } if (t.mount) dismount(t, true); if (t.sleep) wake(t); interruptAttack(t); t.state = 'kd'; t.stateT = rand(1.4, 2.4); t.c.st = 'idle'; t.kickT = -1; t.cower = false;
     t.vx = dx * f * 0.5; t.vz = dz * f * 0.5; dropCarry(t);
     ev({ k: 'down', t: t.id, dx: r2(dx), dz: r2(dz), f: r2(f) });
   }
@@ -762,7 +765,7 @@ function start(opts = {}) {
     if (t.sp && t.pet && t.alive) petDrop(t);
     if (t.sp && t.wild && killer && killer.kind === 'player') huntLog.push({ x: t.x, z: t.z, t: W.clock });
     if (t.alive && fxFlag(t, 'undeath')) { t.fx = t.fx.filter(q => q.flag !== 'undeath'); recalc(t); t.hp = Math.max(1, t.maxHp / 3); stopBleeding(t); if (t.state === 'down' && !['legL', 'legR', 'shinL', 'shinR'].some(q => t.missing.has(q))) t.state = 'active'; t.youDirty = true; ev({ k: 'heal', id: t.id }); ev({ k: 'drink', id: t.id, col: 0x7a2a9a, big: 1 }); t.msg('Death refuses you! The Draught of Undeath is spent.', 'good'); return; }
-    if (!t.alive) return; t.state = 'dead'; t.hp = 0; t.c.st = 'idle'; t.deadT = 0; stopBleeding(t); t.youDirty = true;
+    if (!t.alive) return; interruptAttack(t); t.state = 'dead'; t.hp = 0; t.c.st = 'idle'; t.deadT = 0; stopBleeding(t); t.youDirty = true;
     // the body flies about as far as the client's ragdoll does, so the corpse, its loot and its name tag end up where you see it land
     { const L = Math.hypot(dx || 0, dz || 0); if (L > 0.01 && !t.sp && !t.mount && (t.x > S.DUN.x || NAV.blocked)) { const ux = dx / L, uz = dz / L, D = Math.min(4.5, 0.45 * (f || 2) * Math.min(1, L)); let k = 0; for (let q = 0.25; q <= D + 1e-6; q += 0.25) { const nx = t.x + ux * q, nz = t.z + uz * q; if (blockedAt(nx, nz) || (nx <= S.DUN.x && S.waterDepth(nx, nz) > 0.6)) break; k = q; } if (k > 0) { t.x += ux * k; t.z += uz * k; t.y = t.gy = S.supportAt(t.x, t.z, t.y + 0.4, standCands(t.x, t.z)); t.vx = t.vz = 0; } } }
     if (t.mount) dismount(t, true); if (t.rider) { const r = W.chars.get(t.rider); if (r) dismount(r, true); } t.sleep = null;
@@ -838,7 +841,7 @@ function start(opts = {}) {
     const at = c.aimId && W.chars.get(c.aimId); // the player had this character under the cursor: aim at it, at the height they pointed to
     if (at && at.alive && at !== c && Math.hypot(at.x - c.x, at.z - c.z) < 90 && (type === 'arrow' || type === 'bolt' || type === 'ball')) { const H = at.sp ? SPECIES[at.sp].h || 1 : 1.8 * (at.race ? S.raceH(at.race, at.wolf) : 1); tx = at.x; tz = at.z; ty = clamp(c.aimY, at.y + 0.15, at.y + H * 0.97);
       if (at.kin) { const tf = Math.hypot(at.x - c.x, at.z - c.z) / speed; tx += at.vx * tf * 0.85; tz += at.vz * tf * 0.85; ty = at.y + H * 0.5; } }   /* a bird on the wing: the archer leads it most of the way */
-    else if (type === 'arrow' || type === 'bolt' || type === 'ball') { // aim assist: snap to the body of whatever is under the cursor, animals especially
+    else if (!c.ai && (type === 'arrow' || type === 'bolt' || type === 'ball')) { // aim assist: snap to the body of whatever is under the cursor, animals especially
       let best = null, bd = 1e9; for (const t of W.chars.values()) { if (t === c || !t.alive || t.id === c.mount) continue; const d = Math.hypot(t.x - tx, t.z - tz), lim = t.sp ? 1.6 + (SPECIES[t.sp].r || 0) : 0.9; if (d < lim && d < bd) { bd = d; best = t; } }
       if (best) { tx = best.x; tz = best.z; ty = best.y + (best.sp ? Math.max(0.25, SPECIES[best.sp].h * 0.55) : 1.25); }
       else if (critters.size) { let cb = null, cd = 2.2; for (const q of critters.values()) if (CRIT[q.k].reef && q.m !== 4) { const d = Math.hypot(q.x - tx, q.z - tz); if (d < cd) { cd = d; cb = q; } } if (cb) { tx = cb.x; tz = cb.z; ty = cb.y + 0.05; } } }   /* a crab on the sea bed near the cursor: shoot down through the water at it */
@@ -1132,11 +1135,30 @@ function start(opts = {}) {
   class SeaAI {
     constructor(c) { this.c = c; this.mode = 'cruise'; this.t = rand(2, 6); this.cd = rand(4, 9); this.tgt = 0; this.angryT = 0; this.want = c.yaw; this.spd = 0; this.yd = S.WL - SPECIES[c.sp].swimD; this.surf = rand(10, 16); this.up = true; this.orbit = Math.random() < 0.5 ? 1 : -1; }
     get SP() { return SPECIES[this.c.sp]; }
-    onHit(a) { if (!a || !a.alive) return; this.tgt = a.id; this.angryT = 45; if (this.c.sp === 'whale' && this.c.hp < this.c.maxHp * 0.35) { this.mode = 'flee'; this.t = 25; this.fx = a.x; this.fz = a.z; return; } if (this.mode === 'cruise') { this.mode = 'circle'; this.cd = Math.min(this.cd, 1.5); } }
+    onHit(a) {
+      if (!a || !a.alive) return;
+      if (this.c.sp === 'whale' && this.c.hp < this.c.maxHp * 0.35) { this.tgt = 0; this.mode = 'flee'; this.t = 25; this.fx = a.x; this.fz = a.z; return; }
+      if (this.ram || !this.quarry(a)) return;
+      this.tgt = a.id; this.angryT = 45;
+      if (this.mode === 'cruise') { this.mode = 'circle'; this.cd = Math.min(this.cd, 1.5); }
+    }
+    // Check both new and existing targets. A protected ship must never keep
+    // a shark circling while a swimmer is in reach, even after retaliation.
+    quarry(t) {
+      if (!t || t.kind !== 'player' || !t.alive || t.state === 'dead' || unseenBy(this.c, t)) return null;
+      if (t.mount || t.deck) {
+        const b = W.chars.get(t.deck ? t.deck.id : t.mount);
+        if (!b?.alive || !isBoat(b) || (this.c.sp === 'shark' && S.BOATS[b.sp].deck)) return null;
+        return b;
+      }
+      return t.swim && t.y < S.WL + 0.1 && seaDepth(t.x, t.z) > this.SP.minD * 0.6 ? t : null;
+    }
     prey() {   // someone out on the water: swimming, or in a boat
       const c = this.c, SP = this.SP; let best = null, bd = SP.aggro;
-      for (const t of charsNear(c.x, c.z, SP.aggro)) { if (t.kind !== 'player' || !t.alive || t.state === 'dead' || unseenBy(c, t)) continue; const inBoat = (t.mount && isBoat(W.chars.get(t.mount))) || t.deck; if (!inBoat && !(t.swim && t.y < S.WL + 0.1 && seaDepth(t.x, t.z) > SP.minD * 0.6)) continue;
-        const d = Math.hypot(t.x - c.x, t.z - c.z); if (d < bd) { bd = d; best = t; } }
+      for (const t of charsNear(c.x, c.z, SP.aggro)) {
+        const body = this.quarry(t); if (!body) continue;
+        const d = Math.hypot(body.x - c.x, body.z - c.z); if (d < bd) { bd = d; best = t; }
+      }
       return best;
     }
     steer(want) {   // look ahead and turn away from water too shallow to swim in
@@ -1155,21 +1177,57 @@ function start(opts = {}) {
     update(dt) {
       const c = this.c, SP = this.SP; if (c.state !== 'active') { this.spd = 0; return; }
       this.t -= dt; this.cd -= dt; this.angryT -= dt; this.scan = (this.scan || 0) - dt; if (c.kickT >= 0) { c.kickT += dt; if (c.kickT > 0.5) c.kickT = -1; }
-      const hunter = SP.aggro > 0 || this.angryT > 0; let T = this.tgt && W.chars.get(this.tgt);
-      if (T && (!T.alive || Math.hypot(T.x - c.x, T.z - c.z) > Math.max(SP.aggro, 40) * 1.5)) { T = null; this.tgt = 0; if (this.mode !== 'flee') this.mode = 'cruise'; }
-      if (hunter && !T && this.scan <= 0 && SP.aggro > 0) { this.scan = 0.7; const p = this.prey(); if (p) { this.tgt = p.id; T = p; this.mode = 'circle'; this.cd = rand(3, 7); } }
+      let T = this.tgt && W.chars.get(this.tgt), ax = T && this.quarry(T);
+      if (this.tgt && (!ax || (this.ram && this.ram.id !== ax.id) || Math.hypot(ax.x - c.x, ax.z - c.z) > Math.max(SP.aggro, 40) * 1.5)) {
+        T = this.ram = null; this.tgt = 0; this.scan = 0;
+        if (this.mode !== 'flee') this.mode = 'cruise';
+      }
+      if (!T && this.scan <= 0 && SP.aggro > 0) {
+        this.scan = 0.7; T = this.prey();
+        if (T) { this.tgt = T.id; ax = this.quarry(T); this.mode = 'circle'; this.cd = rand(3, 7); }
+      }
       let want = this.want, spd = SP.cruise, yd = S.WL - SP.swimD;
       if (this.mode === 'flee') { want = Math.atan2(c.x - this.fx, c.z - this.fz); spd = SP.burst * 0.7; if (this.t <= 0) this.mode = 'cruise'; }
       else if (T && this.mode !== 'cruise') {
-        const ax = T.deck ? W.chars.get(T.deck.id) || T : T.mount ? W.chars.get(T.mount) || T : T, dx = ax.x - c.x, dz = ax.z - c.z, d = Math.hypot(dx, dz), reach = SP.r + (ax.rad || 0.4) + (c.sp === 'shark' ? 1.0 : SP.len * 0.25);
+        const dx = ax.x - c.x, dz = ax.z - c.z, d = Math.hypot(dx, dz), reach = SP.r + (ax.rad || 0.4) + (c.sp === 'shark' ? 1.0 : SP.len * 0.25);
         if (this.mode === 'circle') {   // round and round, just out of reach, then in
           const R = c.sp === 'leviathan' ? 16 : c.sp === 'whale' ? 18 : 7.5, a = Math.atan2(dx, dz); want = a + this.orbit * (Math.PI / 2 - clamp((d - R) / R, -0.9, 0.9)); spd = SP.cruise * 1.2;
-          if (c.sp === 'leviathan') yd = S.WL - SP.swimD; if (c.sp === 'whale') { spd = SP.cruise; if (this.angryT <= 0) { this.mode = 'cruise'; this.tgt = 0; } }
-          if (this.cd <= 0 && (c.sp !== 'whale' || this.angryT > 0) && !(c.sp === 'shark' && S.BOATS[ax.sp] && S.BOATS[ax.sp].deck)) { this.mode = 'charge'; this.t = 9; }
+          if (c.sp === 'leviathan' && d > R * 1.5) want = a;
+          if (c.sp === 'whale') { spd = SP.cruise; if (this.angryT <= 0) { this.mode = 'cruise'; this.tgt = 0; } }
+          if (this.cd <= 0 && !(this.recoverUntil > W.clock) && (c.sp !== 'whale' || this.angryT > 0)) { this.mode = 'charge'; this.t = 9; }
         } else if (this.mode === 'charge') {
-          want = Math.atan2(dx, dz); spd = SP.burst; if (c.sp === 'leviathan') yd = S.WL - (d < 14 ? 0.5 : 2);
-          if (d < reach) { this.strike(T); this.mode = 'away'; this.t = rand(2, 3.5); this.cd = c.sp === 'shark' ? rand(5, 10) : c.sp === 'whale' ? rand(9, 14) : rand(6, 9); this.orbit = Math.random() < 0.5 ? 1 : -1; }
-          else if (this.t <= 0) { this.mode = 'circle'; this.cd = rand(2, 4); }
+          want = Math.atan2(dx, dz); spd = SP.burst;
+          let contact = d < reach;
+          if (c.sp === 'leviathan') {
+            // Lead the moving hull, then commit to the line shown by the
+            // surface spray. Turning or swimming across it can dodge the ram.
+            contact = false;
+            if (!this.ram) {
+              const lead = 1.5, px = dx + (ax.vx || 0) * lead, pz = dz + (ax.vz || 0) * lead;
+              want = Math.atan2(px, pz);
+              const turn = Math.abs(angWrap(want - c.yaw));
+              if (turn > 0.6) spd = SP.cruise;
+              if (turn < 0.28 && Math.hypot(px, pz) < reach + SP.burst * lead && this.t > 1.2 && this.steer(want) === want) {
+                const x = Math.sin(want), z = Math.cos(want);
+                this.ram = { id: ax.id, yaw: want, x, z, age: 0 };
+                ev({ k: 'spout', x: r2(c.x + x * 4), z: r2(c.z + z * 4) });
+                ev({ k: 'splash', x: r2(c.x + x * 10), z: r2(c.z + z * 10), big: 1 });
+              }
+            } else {
+              const r = this.ram; want = r.yaw; r.age += dt;
+              const ahead = dx * r.x + dz * r.z, side = Math.abs(dx * r.z - dz * r.x);
+              if (ahead <= 0 || r.age > 2.8 || this.blocked || this.steer(want) !== want) this.t = 0;
+              else if (r.age >= 1.2) contact = d < reach && side < SP.r + (ax.rad || 0.4);
+              else if (d < reach) spd = SP.cruise;
+            }
+            yd = S.WL - (this.ram || d < 14 ? 0.5 : 2);
+          }
+          if (contact) {
+            this.strike(T); this.mode = 'away'; this.t = rand(2, 3.5); this.ram = null;
+            this.cd = c.sp === 'shark' ? rand(5, 10) : c.sp === 'whale' ? rand(9, 14) : rand(6, 9);
+            this.recoverUntil = W.clock + this.cd;
+            this.orbit = Math.random() < 0.5 ? 1 : -1;
+          } else if (this.t <= 0) { this.ram = null; this.mode = 'circle'; this.cd = rand(2, 4); }
         } else if (this.mode === 'away') { want = Math.atan2(-dx, -dz) + this.orbit * 0.6; spd = SP.burst * 0.6; if (this.t <= 0) this.mode = 'circle'; }
       } else {
         this.mode = 'cruise'; if (this.t <= 0) { this.t = rand(3, 8); this.want = c.yaw + rand(-1, 1); } want = this.want;
@@ -1445,22 +1503,24 @@ function start(opts = {}) {
     update(dt) {
       const c = this.c, SP = this.SP; if (c.state !== 'active') { c.dx = c.dz = 0; return; }
       this.t -= dt; this.cd -= dt; this.scd -= dt; this.scanT -= dt; if (c.kickT >= 0) { c.kickT += dt; if (c.kickT > 0.45) c.kickT = -1; }
-      if (c.holding) { c.dx = c.dz = 0; return; }   // a full toad sits still
-      let T = this.target; if (T && (!T.alive || T.state === 'dead' || T.swallowedBy || Math.hypot(T.x - c.x, T.z - c.z) > SP.aggroR * 2.2 || Math.hypot(c.x - this.home.x, c.z - this.home.z) > 45)) T = this.target = null;
+      if (c.holding) { if (this.rush) stopWildRush(this); c.dx = c.dz = 0; return; }   // a full toad sits still
+      let T = this.target; if (T && (!T.alive || T.state === 'dead' || T.swallowedBy || unseenBy(c, T) || Math.hypot(T.x - c.x, T.z - c.z) > SP.aggroR * 2.2 || Math.hypot(c.x - this.home.x, c.z - this.home.z) > 45)) T = this.target = null;
       if (!T && this.scanT <= 0) { this.scanT = 0.5; let bd = SP.aggroR; for (const o of charsNear(c.x, c.z, SP.aggroR)) { if (o.kind !== 'player' || !o.alive || o.state === 'dead' || o.swallowedBy || o.mount || o.deck || hidden(o)) continue; const d = Math.hypot(o.x - c.x, o.z - c.z); if (d < bd) { bd = d; T = this.target = o; } } }
+      if (this.rush && this.rush.target !== T) stopWildRush(this);
       if (c.sp === 'wisp') {   // drift round its prey just out of reach and drink its mana
         if (!T) { if (this.t <= 0) { this.t = rand(2, 5); const a = rand(0, 6.28); this.tx = this.home.x + Math.cos(a) * 6; this.tz = this.home.z + Math.sin(a) * 6; } const dx = this.tx - c.x, dz = this.tz - c.z, d = Math.hypot(dx, dz); if (d > 0.5) { c.dx = dx / d * SP.walk; c.dz = dz / d * SP.walk; } else c.dx = c.dz = 0; return; }
         const dx = T.x - c.x, dz = T.z - c.z, d = Math.hypot(dx, dz) || 0.01, want = 4.2, rad = (d - want) / Math.max(1, d), tang = Math.sin(W.clock * 0.7 + c.id) > 0 ? 1 : -1;
         c.dx = (dx / d * clamp(rad * 4, -1, 1) - dz / d * tang * 0.7) * SP.run * 0.8; c.dz = (dz / d * clamp(rad * 4, -1, 1) + dx / d * tang * 0.7) * SP.run * 0.8; c.faceYaw = Math.atan2(dx, dz);
-        if (d < SP.drain.r) { T.mana = Math.max(0, (T.mana || 0) - SP.drain.mana * dt); T.manaDelay = 1; this.dr = (this.dr || 0) + dt; if (this.dr > 0.5) { this.dr = 0; hurt(T, c, { dmg: SP.drain.hp * 0.5, kind: 'blunt', dism: 0, knock: 0, seg: 'torso', src: 'magic', spell: 'drain' }); ev({ k: 'zap', pts: [[r2(c.x), r2(c.y + 0.3), r2(c.z)], [r2(T.x), r2(T.y + 1.2), r2(T.z)]] }); } }
+        if (d < SP.drain.r && combatSight(c, T)) { T.mana = Math.max(0, (T.mana || 0) - SP.drain.mana * dt); T.manaDelay = 1; this.dr = (this.dr || 0) + dt; if (this.dr > 0.5) { this.dr = 0; hurt(T, c, { dmg: SP.drain.hp * 0.5, kind: 'blunt', dism: 0, knock: 0, seg: 'torso', src: 'magic', spell: 'drain' }); ev({ k: 'zap', pts: [[r2(c.x), r2(c.y + 0.3), r2(c.z)], [r2(T.x), r2(T.y + 1.2), r2(T.z)]] }); } }
         return;
       }
       if (!T) { if (this.t <= 0) { this.t = rand(3, 7); const a = rand(0, 6.28), r = rand(2, 8); this.tx = this.home.x + Math.cos(a) * r; this.tz = this.home.z + Math.sin(a) * r; } const d = Math.hypot(this.tx - c.x, this.tz - c.z); if (d > 0.8 && this.t > 1) pathSteer(c, this, this.tx, this.tz, SP.walk); else c.dx = c.dz = 0; return; }
       const dx = T.x - c.x, dz = T.z - c.z, d = Math.hypot(dx, dz), reach = SP.reach + c.rad + 0.25;
-      if (SP.spores && this.scd <= 0 && d < SP.spores.r) {   // a puff of drowsy spores
-        this.scd = SP.spores.cd; ev({ k: 'spores', x: r2(c.x), z: r2(c.z), r: SP.spores.r }); for (const o of charsNear(c.x, c.z, SP.spores.r)) { if (o.kind !== 'player' || !o.alive || Math.hypot(o.x - c.x, o.z - c.z) > SP.spores.r) continue; o.slowUntil = W.clock + SP.spores.t; o.slowK = SP.spores.slow; o.sta = Math.max(0, o.sta - 25); o.youDirty = true; o.msg('Drowsy spores! You can barely keep your eyes open.', 'bad', 'spores'); }
+      if (wildRush(this, T, d, reach)) return;
+      if (SP.spores && this.scd <= 0 && d < SP.spores.r && combatSight(c, T)) {   // a puff of drowsy spores
+        this.scd = SP.spores.cd; ev({ k: 'spores', x: r2(c.x), z: r2(c.z), r: SP.spores.r }); for (const o of charsNear(c.x, c.z, SP.spores.r)) { if (o.kind !== 'player' || !o.alive || Math.hypot(o.x - c.x, o.z - c.z) > SP.spores.r || !combatSight(c, o)) continue; o.slowUntil = W.clock + SP.spores.t; o.slowK = SP.spores.slow; o.sta = Math.max(0, o.sta - 25); o.youDirty = true; o.msg('Drowsy spores! You can barely keep your eyes open.', 'bad', 'spores'); }
       }
-      if (d > reach) { const sp = c.sp === 'giant_toad' ? (Math.sin(W.clock * 4 + c.id) > 0 ? SP.run * 1.3 : 0.4) : SP.run; pathSteer(c, this, T.x, T.z, sp); if (SP.isle === 'crab' && d > 2.5) { const w = Math.sin(W.clock * 3 + c.id) * 0.8; c.dx += -dz / d * w * sp; c.dz += dx / d * w * sp; } c.faceYaw = Math.atan2(dx, dz); }
+      if (d > reach || !combatSight(c, T)) { const sp = c.sp === 'giant_toad' ? (Math.sin(W.clock * 4 + c.id) > 0 ? SP.run * 1.3 : 0.4) : SP.run; pathSteer(c, this, T.x, T.z, sp); if (SP.isle === 'crab' && d > 2.5) { const w = Math.sin(W.clock * 3 + c.id) * 0.8; c.dx += -dz / d * w * sp; c.dz += dx / d * w * sp; } c.faceYaw = Math.atan2(dx, dz); }
       else { c.dx = c.dz = 0; c.faceYaw = Math.atan2(dx, dz); if (this.cd <= 0) { this.cd = rand(1.2, 1.9); this.bite(T); } }
     }
   }
@@ -1497,12 +1557,51 @@ function start(opts = {}) {
     }
     return null;
   }
+  // Sight follows the actual shot, including open doors and islands outside the path grid.
+  function projectileObstacle(a, b, o, origin) {
+    if (o.ob === 'box' && boxLive(o)) {
+      if (o.kind === 'rail' && origin.ox !== undefined && Math.hypot(clamp(origin.ox, o.x0, o.x1) - origin.ox, clamp(origin.oz, o.z0, o.z1) - origin.oz) < 2.6) return null;
+      return segBox(a, b, o);
+    }
+    if (o.ob === 'tree' && W.trees.has(o.id)) return segCircle(a, b, o.x, o.z, o.r, (o.y ?? S.terrainH(o.x, o.z)) + (o.st === 'stand' || o.st === 'fall' ? 8 : 0.4));
+    if (o.ob === 'rock' && W.rocks.has(o.id)) return segCircle(a, b, o.x, o.z, o.s * 0.85, (o.y ?? S.terrainH(o.x, o.z)) + o.s * 0.9);
+    if (o.ob === 'struct' && W.structs.has(o.id) && o.built && !isPiece(o)) return o.type === 'lumber_mill' ? segMill(a, b, o) : segCircle(a, b, o.x, o.z, o.r, o.y + BUILDS[o.type].h);
+    return null;
+  }
+  function combatHeight(c) {
+    return (c.y ?? S.terrainH(c.x, c.z)) + (c.sp ? clamp(SPECIES[c.sp].h * 0.55, 0.28, 2.2) : 1.05 * (c.race ? S.raceH(c.race, c.wolf) : 1)) + (c.mount ? HORSE.saddle - 0.35 : 0);
+  }
+  function terrainHit(a, b, d) {
+    const dungeon = a.x > S.DUN.x;
+    if (dungeon !== (b.x > S.DUN.x)) return 0;
+    const n = Math.max(1, Math.ceil(d / (dungeon ? 0.35 : 0.8)));
+    for (let i = 1; i <= n; i++) {
+      const f = i / n, x = a.x + f * (b.x - a.x), z = a.z + f * (b.z - a.z);
+      if (dungeon ? !dunFree(x, z) : S.terrainH(x, z) + 0.02 >= a.y + f * (b.y - a.y)) return f;
+    }
+    return 2;
+  }
+  function combatSight(c, t) {
+    const a = { x: c.x, y: combatHeight(c), z: c.z, ox: c.x, oz: c.z }, b = { x: t.x, y: combatHeight(t), z: t.z };
+    const d = Math.hypot(b.x - a.x, b.z - a.z);
+    if (terrainHit(a, b, d) <= 1) return false;
+    let clear = true;
+    near((a.x + b.x) / 2, (a.z + b.z) / 2, d / 2 + 1.6, o => {
+      if (clear && projectileObstacle(a, b, o, a) !== null) clear = false;
+    });
+    return clear;
+  }
   function stepProjectiles(dt) {
     for (let i = projs.length - 1; i >= 0; i--) {
       const p = projs[i]; const p0 = { x: p.x, y: p.y, z: p.z };
       p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.life -= dt; const p1 = { x: p.x, y: p.y, z: p.z };
-      const R = p.type === 'cannon' ? 0.5 : p.type === 'ball' ? 0.32 : p.type === 'fire' ? 0.42 : p.type === 'ice' ? 0.36 : p.type === 'boulder' ? 0.7 : p.type === 'spark' ? 0.45 : 0.3; let hit = null, hd = 1e9;
-      for (const c of W.chars.values()) {
+      const sdx = p1.x - p0.x, sdz = p1.z - p0.z, L = Math.hypot(sdx, sdz);
+      const mx = (p0.x + p.x) / 2, mz = (p0.z + p.z) / 2, reach = 4 + L / 2;
+      const R = p.pattern ? 0.51 : p.thrown ? 0.46 : p.type === 'cannon' ? 0.5 : p.type === 'ball' ? 0.32 : p.type === 'fire' ? 0.42 : p.type === 'ice' ? 0.36 : p.type === 'boulder' ? 0.7 : p.type === 'spark' ? 0.45 : 0.3; let hit = null, hd = 1e9;
+      // Batch the dense attacks against nearby bodies. Ordinary ammunition and
+      // cannons must also see hulls added or teleported since the last grid build.
+      const targets = p.pattern || p.thrown ? charsNear(mx, mz, reach + 1) : W.chars.values();
+      for (const c of targets) {
         if (c === p.owner || !c.alive || c.state === 'kd' || c.state === 'down' || (p.owner && (c.id === p.owner.mount || c.id === p.owner.rider))) continue;
         if (p.ship) {
           if (c.id === p.ship || c.deck?.id === p.ship || c.mount === p.ship) continue;
@@ -1515,19 +1614,17 @@ function start(opts = {}) {
             continue;
           }
         }
-        if (Math.abs(c.x - p.x) > 4 || Math.abs(c.z - p.z) > 4) continue;
+        if (Math.abs(c.x - mx) > reach || Math.abs(c.z - mz) > reach) continue;
+        if ((p.pattern || p.thrown) && (ownKind(p.owner, c) || (p.owner.team && c.team === p.owner.team))) continue;
         const cy = c.y + (c.mount ? HORSE.saddle - 0.35 : 0), top = c.sp ? SPECIES[c.sp].h + 0.15 : 1.75;
         const q = axisHit(p0, p1, c.x, c.z); if (q.d < R + c.rad - 0.3 + (c.sp ? 0.18 : 0) && q.y > 0.1 + cy && q.y < top + cy) { const dd = (q.x - p0.x) ** 2 + (q.z - p0.z) ** 2; if (dd < hd) { hd = dd; hit = { c, q }; } }
       }
       // swept test against the world, so fast arrows can't skip through thin walls between ticks
-      const sdx = p1.x - p0.x, sdz = p1.z - p0.z, L = Math.hypot(sdx, sdz); const pg = S.terrainH(p.x, p.z); let tw = (p.y <= Math.max(pg + 0.02, S.WL) || p.life <= 0 || (p.x <= S.DUN.x && !S.inWorld(p.x, p.z))) ? 1 : 2; if (p.y <= S.WL && pg < S.WL) p.wet = true;
-      near((p0.x + p1.x) / 2, (p0.z + p1.z) / 2, L / 2 + 1.6, o => {
-        let t = null;
-        if (o.ob === 'box') { if (boxLive(o) && !(o.kind === 'rail' && p.ox !== undefined && Math.hypot(clamp(p.ox, o.x0, o.x1) - p.ox, clamp(p.oz, o.z0, o.z1) - p.oz) < 2.6)) { t = segBox(p0, p1, o); if (t !== null && t < tw) p.hitSid = o.sid || 0; } }
-        else if (o.ob === 'tree') { if (W.trees.has(o.id)) t = segCircle(p0, p1, o.x, o.z, o.r, o.st === 'stand' || o.st === 'fall' ? 8 : 0.4); }
-        else if (o.ob === 'rock') { if (W.rocks.has(o.id)) t = segCircle(p0, p1, o.x, o.z, o.s * 0.85, o.s * 0.9); }
-        else if (o.ob === 'struct') { if (W.structs.has(o.id) && o.built && !isPiece(o)) t = o.type === 'lumber_mill' ? segMill(p0, p1, o) : segCircle(p0, p1, o.x, o.z, o.r, BUILDS[o.type].h); }
-        if (t !== null && t < tw) { tw = t; p.hitSt = o.ob === 'struct' ? o.id : 0; if (o.ob !== 'box') p.hitSid = 0; }
+      const pg = S.terrainH(p.x, p.z); let tw = (p.y <= Math.max(pg + 0.02, S.WL) || p.life <= 0 || (p.x <= S.DUN.x && !S.inWorld(p.x, p.z))) ? 1 : 2; if (p.y <= S.WL && pg < S.WL) p.wet = true;
+      if (p.owner?.ai && p0.x > S.DUN.x) tw = Math.min(tw, terrainHit(p0, p1, L));
+      near(mx, mz, L / 2 + 1.6, o => {
+        const t = projectileObstacle(p0, p1, o, p);
+        if (t !== null && t < tw) { tw = t; p.hitSt = o.ob === 'struct' ? o.id : 0; p.hitSid = o.ob === 'box' ? o.sid || 0 : 0; }
       });
       if (hit && (tw > 1 || Math.sqrt(hd) / (L || 1) < tw)) { projs.splice(i, 1); projHitChar(p, hit.c, hit.q); continue; }
       if (tw <= 1) { const back = L > 1e-6 ? 0.04 / L : 0; const tt = Math.max(0, tw - back); p.x = p0.x + sdx * tt; p.z = p0.z + sdz * tt; p.y = p0.y + (p1.y - p0.y) * tt; projs.splice(i, 1); { const bs = p.hitSt && W.structs.get(p.hitSt); if (bs && bs.barrel) mobaBarrel(bs, p.owner); } if (p.hitSid) { const st = W.structs.get(p.hitSid); const k = st && st.moba ? 1 : p.type === 'ball' ? 0.8 : p.fire ? 0.75 : 0.25;   /* in the lane arrows, bolts and spells do a tower their full harm */ if (st && st.type === 'guard_post' && p.owner) damagePost(st, p.owner, p.dmg * k); else if (st && st.type === 'claim_tower' && p.owner) damageTower(st, p.owner, p.dmg * k); else if (st && p.owner && (p.type === 'ball' || S.isDoorPiece(st.type))) damageStruct(st, p.owner, p.dmg * k); if (FIRE_BURNS && st && W.structs.has(st.id) && p.fire) ignite(st, p.owner); } projHitWorld(p); }
@@ -1539,6 +1636,18 @@ function start(opts = {}) {
   }
   function projHitChar(p, c, q) {
     const sp = Math.hypot(p.vx, p.vy, p.vz) || 1; const dx = p.vx / sp, dz = p.vz / sp;
+    if (p.pattern || p.thrown) {
+      ev({ k: 'phit', id: p.id, gone: 1 });
+      if (c.roll && c.roll.t > ROLL.i0 && c.roll.t < ROLL.i1) return;
+      if (p.barrage) {
+        // Crossing several spokes at their origin should cost one hit, even at point blank.
+        if (p.barrage.get(c.id) > W.clock) return;
+        p.barrage.set(c.id, W.clock + 0.32);
+      }
+      if (c.c.st === 'block' && c.hasShield() && -(dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw)) > 0.3) return;
+      hurt(c, p.owner, { src: 'ranged', dmg: p.dmg, kind: p.type === 'arrow' ? 'pierce' : 'blunt', dism: 0, knock: p.pattern ? 0 : 2, dx, dz, seg: 'torso' });
+      return;
+    }
     if (p.type === 'arrow' || p.type === 'bolt' || p.type === 'ball') {
       if (c.state === 'active' && c.hasShield() && p.type !== 'ball') { const dot = -(dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw)); if (dot > 0.3 && (c.c.st === 'block' || Math.random() < 0.45)) { ev({ k: 'phit', id: p.id, t: c.id, shield: 1 }); return; } }
       const seg = bodySegment(c, segFromHeight(c, q)); ev({ k: 'phit', id: p.id, t: c.id, seg, x: r2(q.x), y: r2(q.y), z: r2(q.z) });
@@ -1564,6 +1673,7 @@ function start(opts = {}) {
     }
   }
   function projHitWorld(p) {
+    if (p.pattern || p.thrown) return ev({ k: 'phit', id: p.id, gone: 1 });
     if (p.type === 'cannon' && !(p.wet || (p.y <= S.WL + 0.05 && S.terrainH(p.x, p.z) < S.WL))) { ev({ k: 'phit', id: p.id, gone: 1 }); ev({ k: 'thud', x: r2(p.x), z: r2(p.z), big: 1 }); ev({ k: 'mine', x: r2(p.x), z: r2(p.z) }); return; }
     if (fishes.size && (p.type === 'arrow' || p.type === 'bolt' || p.type === 'ball') && fishShot(p)) { ev({ k: 'phit', id: p.id, gone: 1 }); return; }
     if (critters.size && (p.type === 'arrow' || p.type === 'bolt' || p.type === 'ball') && critShot(p)) { ev({ k: 'phit', id: p.id, gone: 1 }); return; }
@@ -1586,7 +1696,7 @@ function start(opts = {}) {
   }
   function freeze(c, t) {
     if (!c.alive || c.state !== 'active') return; const was = c.frozenT > 0;
-    c.frozenT = Math.max(c.frozenT, t); c.burnT = 0; c.c.st = 'idle'; c.drawing = false; c.wantCast = false;
+    interruptAttack(c); c.frozenT = Math.max(c.frozenT, t); c.burnT = 0; c.c.st = 'idle'; c.drawing = false; c.wantCast = false;
     if (!was) { ev({ k: 'freeze', t: c.id, on: 1 }); c.msg('Frozen! The next hit breaks the ice and lands harder.', 'bad', 'frz'); }
   }
   function thaw(c) { if (c.frozenT > 0) { c.frozenT = 0; ev({ k: 'freeze', t: c.id, on: 0 }); } }
@@ -1598,7 +1708,8 @@ function start(opts = {}) {
   function explosion(x, y, z, R, dmg, owner, small) {
     ev({ k: 'boom', x: r2(x), y: r2(y), z: r2(z), r: R }); W.fear.push({ x, z, r: 28, t: W.clock });
     for (const c of [...W.chars.values()]) {
-      const d = Math.hypot(c.x - x, (0.9 - y) * 0.5, c.z - z); if (d > R) continue; const fall = 1 - d / R;
+      const d = Math.hypot(c.x - x, (c.y + 0.9 - y) * 0.5, c.z - z); if (d > R) continue; const fall = 1 - d / R;
+      if (owner?.ai && (ownKind(owner, c) || (c.roll && c.roll.t > ROLL.i0 && c.roll.t < ROLL.i1) || !combatSight({ x, y: y - 1.05, z }, c))) continue;
       let dx = c.x - x, dz = c.z - z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
       if (c.alive) {
         const om = (owner && owner.mods) || {}, e = dmg * fall * (1 - c.armor().torso * 0.3) * (c.frozenT > 0 ? 1.5 : 1) * (1 + (om.dmg || 0) + (om.magic || 0) + (om.fire || 0)) * (1 - ((c.mods && c.mods.res) || 0)); thaw(c); c.hp -= e; if (!c.sp) S.damageLimb(c, 'torso', e); c.youDirty = true; if (owner) c.lastHit = owner; c.burnT = Math.max(c.burnT, 2 + fall * 3);
@@ -1613,20 +1724,20 @@ function start(opts = {}) {
   }
   function lightning(c) {
     const pts = [[r2(c.x + Math.sin(c.yaw) * 0.5), r2(1.3 + c.y), r2(c.z + Math.cos(c.yaw) * 0.5)]];
-    let best = null, bd = 2.4; for (const t of W.chars.values()) { if (t === c || !t.alive) continue; const d = Math.hypot(t.x - c.aimX, t.z - c.aimZ); if (d < bd) { bd = d; best = t; } }
+    let best = null, bd = 2.4; for (const t of W.chars.values()) { if (t === c || !t.alive) continue; const d = Math.hypot(t.x - c.aimX, t.z - c.aimZ); if (d < bd && (!c.ai || (!ownKind(c, t) && combatSight(c, t)))) { bd = d; best = t; } }
     if (!best) { pts.push([r2(c.aimX), r2(S.terrainH(c.aimX, c.aimZ) + 0.05), r2(c.aimZ)]); ev({ k: 'zap', pts }); return; }
     const hit = new Set(); let cur = best, n = 0;
     while (cur && n < 5) {
       hit.add(cur); pts.push([r2(cur.x), r2(1.15 + cur.y), r2(cur.z)]);
       { hurt(cur, c, { src: 'magic', spell: 'storm', dmg: 10 * Math.pow(0.8, n) * (1 + cur.armor().torso * 0.4), kind: 'blunt', dism: 0, knock: 0, dx: 0, dz: 0, seg: 'torso' }); if (!cur.alive) ev({ k: 'char', t: cur.id }); }
-      let nb = null, nd = 6; for (const t of W.chars.values()) { if (hit.has(t) || t === c || !t.alive) continue; const d = Math.hypot(t.x - cur.x, t.z - cur.z); if (d < nd) { nd = d; nb = t; } } cur = nb; n++;
+      let nb = null, nd = 6; for (const t of W.chars.values()) { if (hit.has(t) || t === c || !t.alive) continue; const d = Math.hypot(t.x - cur.x, t.z - cur.z); if (d < nd && (!c.ai || (!ownKind(c, t) && combatSight(cur, t)))) { nd = d; nb = t; } } cur = nb; n++;
     }
     ev({ k: 'zap', pts });
   }
   function forcePush(c) {
     const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw); ev({ k: 'force', id: c.id, x: r2(c.x), z: r2(c.z), yaw: r2(c.yaw) });
     for (const t of [...W.chars.values()]) {
-      if (t === c) continue; let dx = t.x - c.x, dz = t.z - c.z; const d = Math.hypot(dx, dz); if (d > 7 || d < 0.01) continue; dx /= d; dz /= d; if (dx * fx + dz * fz < Math.cos(0.6)) continue;
+      if (t === c) continue; let dx = t.x - c.x, dz = t.z - c.z; const d = Math.hypot(dx, dz); if (d > 7 || d < 0.01) continue; dx /= d; dz /= d; if (dx * fx + dz * fz < Math.cos(0.6) || (c.ai && (!combatSight(c, t) || (t.roll && t.roll.t > ROLL.i0 && t.roll.t < ROLL.i1)))) continue;
       const fall = 1 - d / 7, f = (8 + 12 * fall) * (1 + ((c.mods && c.mods.force) || 0));
       if (t.alive && !ownKind(c, t)) { hurt(t, c, { src: 'magic', spell: 'force', dmg: 6 * fall, kind: 'blunt', dism: 0, knock: 0, dx, dz, seg: 'torso' }); if (t.alive) { if (t.state === 'active') knockDown(t, dx, dz, f); else ev({ k: 'push', t: t.id, dx: r2(dx), dz: r2(dz), f: r2(f) }); } }
       else ev({ k: 'push', t: t.id, dx: r2(dx), dz: r2(dz), f: r2(f) });
@@ -3012,6 +3123,79 @@ function start(opts = {}) {
         const m = randi(2, 4); for (let i = 0; i < m && n + i < 5; i++) { const g = spawnAnimal('gull', x + rand(-1, 1), z + rand(-1, 1)); if (g) { g.wild = true; g.farT = 0; g.ai.home = { x, z }; } } break; } }
   }
   const HORSE_CALM = 40;
+  // A predator commits to a line, never to a guaranteed hit. Heavy animals
+  // give a longer warning. The normal movement sweep still handles contact
+  // with trees, walls and banks, and a miss leaves time to counterattack.
+  const pounce = { tell: 0.35, reach: 8, speed: 13, cd: 5.5 };
+  const charge = { tell: 0.56, reach: 10, speed: 12, cd: 7 };
+  const scuttle = { tell: 0.42, reach: 7, speed: 10.5, cd: 6 };
+  const wildRushes = {
+    lion: pounce, wolf: pounce, snow_wolf: pounce, ash_hound: pounce,
+    boar: charge, bear: charge, shellback: charge, lurker: scuttle, crab: scuttle,
+    giant_toad: { tell: 0.5, reach: 9, speed: 12, cd: 7 },
+    sporeling: { tell: 0.46, reach: 6, speed: 9, cd: 8 }
+  };
+  function stopWildRush(ai) {
+    const c = ai.c;
+    if (ai.rush.running) { c.vx *= 0.2; c.vz *= 0.2; }
+    else ev({ k: 'bcast', id: c.id, s: 'cancel' });
+    c.dx = c.dz = 0; ai.rush = null;
+  }
+  function wildLaneClear(c, x, z) {
+    if (navIdx(c.x, c.z) >= 0 && navIdx(x, z) >= 0) return losClear(c.x, c.z, x, z);
+    // The navigation grid ends on the mainland. Check the island's ground
+    // directly, so an open view across a deep pool isn't a charge lane.
+    const dx = x - c.x, dz = z - c.z, n = Math.ceil(Math.hypot(dx, dz) / 0.5);
+    for (let i = 1; i <= n; i++) {
+      const px = c.x + dx * i / n, pz = c.z + dz * i / n;
+      if (S.waterDepth(px, pz) > 0.95 || S.slopeAt(px, pz) > S.MAX_SLOPE * 0.85) return false;
+    }
+    return true;
+  }
+  function wildRush(ai, t, d, reach) {
+    const c = ai.c, move = wildRushes[c.sp], now = W.clock;
+    if (!move || !t || t.kind !== 'player' || !t.alive || t.mount || t.deck || t.swallowedBy ||
+        c.owner || c.rider || c.swim || c.holding || c.slowUntil > now || c.c.st === 'stagger' ||
+        (ai.calmT > 0 && ai.calmBy === t.name) || unseenBy(c, t) || Math.abs(t.y - c.y) > 1.35) {
+      if (ai.rush) stopWildRush(ai);
+      return false;
+    }
+    const r = ai.rush;
+    if (!r) {
+      if (ai.cd > 0 || ai.rushAt > now || d < reach + 1.2 || d > move.reach) return false;
+      // Keep chasing until the burst can catch a runner, then lock the line.
+      const tx = t.x - c.x, tz = t.z - c.z, away = (t.vx * tx + t.vz * tz) / d;
+      if (d - reach + away * (move.tell + move.reach / move.speed) > move.reach) return false;
+      const lead = Math.min(0.32, d / move.speed), x = tx + clamp(t.vx, -6, 6) * lead, z = tz + clamp(t.vz, -6, 6) * lead;
+      const len = Math.hypot(x, z);
+      ai.rushAt = now + 0.25;  // don't repeat a blocked route check every tick
+      if (len < reach || !wildLaneClear(c, t.x, t.z) || !combatSight(c, t)) return false;
+      if (Math.hypot(x - tx, z - tz) > 0.25 && !wildLaneClear(c, c.x + x, c.z + z)) return false;
+      const dx = x / len, dz = z / len;
+      ai.rush = { target: t, dx, dz, go: now + move.tell };
+      ai.rushAt = now + move.cd;
+      c.dx = c.dz = 0; c.faceYaw = Math.atan2(dx, dz);
+      ev({ k: 'bcast', id: c.id, s: 'rush', t: move.tell, dx, dz });
+      return true;
+    }
+    if (r.target !== t) { stopWildRush(ai); return false; }
+    if (now < r.go) return true;
+    if (r.running && now >= r.end) { stopWildRush(ai); ai.cd = 0.65; return true; }
+    if (!r.running) {
+      // A stun, newly closed gate or long simulation pause cancels the rush.
+      if (now > r.go + 0.15 || !combatSight(c, t)) { stopWildRush(ai); return false; }
+      r.running = true; r.end = now + move.reach / move.speed;
+      c.vx = c.dx = r.dx * move.speed; c.vz = c.dz = r.dz * move.speed;
+    }
+    const along = (t.x - c.x) * r.dx + (t.z - c.z) * r.dz;
+    if (d <= reach && along > d * 0.5 && combatSight(c, t)) {
+      stopWildRush(ai); ai.cd = ai.SP.fae ? rand(1.2, 1.9) : 1.6; c.kickT = 0;
+      ai.bite(t);
+    } else if (along <= 0 || c.vx * r.dx + c.vz * r.dz < move.speed * 0.5) {
+      stopWildRush(ai); ai.cd = 0.65;
+    }
+    return true;
+  }
   class AnimalAI {
     constructor(c) { this.c = c; this.mode = 'idle'; this.t = rand(1, 5); this.tx = c.x; this.tz = c.z; this.calmT = 0; this.cd = 0; this.target = null; this.follow = true; this.scanT = rand(0, 0.3); this.home = { x: c.x, z: c.z }; this.biteT = 0; this.scaredAt = -1e9; this.fearSeen = 0; }
     get SP() { return SPECIES[this.c.sp]; }
@@ -3043,7 +3227,9 @@ function start(opts = {}) {
       else if (this.mode === 'walk') { const d = Math.hypot(this.tx - c.x, this.tz - c.z); if (d < 0.6 || this.t <= 0) { this.mode = 'idle'; this.t = rand(2, 8); c.dx = c.dz = 0; } else pathSteer(c, this, this.tx, this.tz, sp); }
     }
     update(dt) {
-      const c = this.c; this.think(dt); if (c.rider || c.state !== 'active') return;
+      const c = this.c; this.think(dt);
+      if (this.rush && (c.owner || c.rider || this.mode !== 'hunt' || this.rush.target !== this.target)) stopWildRush(this);
+      if (c.rider || c.state !== 'active') return;
       if (Math.hypot(c.dx, c.dz) > 0.2) c.faceYaw = Math.atan2(c.dx, c.dz);
       this.stT = (this.stT || 0) + dt;
       if (this.stT > 1) { this.stT = 0; const lp = this.lp || { x: c.x, z: c.z }; const moved = Math.hypot(c.x - lp.x, c.z - lp.z); this.lp = { x: c.x, z: c.z };
@@ -3094,10 +3280,24 @@ function start(opts = {}) {
     }
     attack(t) {
       const c = this.c, SP = this.SP; const dx = t.x - c.x, dz = t.z - c.z, d = Math.hypot(dx, dz) || 0.01, reach = 0.85 + c.rad + t.rad;
-      if (d > reach) pathSteer(c, this, t.x, t.z, d > 4 ? SP.run : SP.run * 0.55); else { c.dx = c.dz = 0; c.faceYaw = Math.atan2(dx, dz); if (this.cd <= 0) { this.cd = 1.6; c.kickT = 0; this.biteT = 0.22; this.biteTarget = t; } }
+      const wild = !c.owner && t.kind === 'player';
+      if (wild && wildRush(this, t, d, reach)) return;
+      if (d > reach || (wild && !combatSight(c, t))) {
+        // Brake for stationary prey, but keep closing on a retreating player.
+        const away = wild ? Math.max(0, (t.vx * dx + t.vz * dz) / d) : 0;
+        pathSteer(c, this, t.x, t.z, d > 4 ? SP.run : Math.min(SP.run, SP.run * 0.55 + away));
+      } else {
+        c.dx = c.dz = 0; c.faceYaw = Math.atan2(dx, dz);
+        if (this.cd <= 0) { this.cd = 1.6; c.kickT = 0; this.biteT = 0.22; this.biteTarget = t; }
+      }
     }
-    bite() {
-      const c = this.c, b = this.biteTarget, SP = this.SP; if (!b || !b.alive || c.state !== 'active') return; const dx = b.x - c.x, dz = b.z - c.z, d = Math.hypot(dx, dz) || 0.01; if (d > 1.4 + c.rad + b.rad) return;
+    bite(b = this.biteTarget) {
+      const c = this.c, SP = this.SP; if (!b || !b.alive || c.state !== 'active') return; const dx = b.x - c.x, dz = b.z - c.z, d = Math.hypot(dx, dz) || 0.01; if (d > 1.4 + c.rad + b.rad) return;
+      if (b.kind === 'player' && (b.name === c.owner || (this.calmT > 0 && this.calmBy === b.name))) return;
+      if (!c.owner && b.kind === 'player') {
+        if (this.target !== b || this.mode !== 'hunt' || unseenBy(c, b) || !combatSight(c, b)) return;
+        if (b.roll && b.roll.t > ROLL.i0 && b.roll.t < ROLL.i1) { ev({ k: 'dodge', id: b.id }); return; }
+      }
       if (b.c && b.c.st === 'block' && b.state === 'active' && (-(dx * Math.sin(b.yaw) + dz * Math.cos(b.yaw)) / d) > 0.3) { ev({ k: 'block', a: c.id, t: b.id, p: 0 }); b.spend(14); this.cd = 1.9; return; }
       hurt(b, c, { dmg: rand(SP.dmg[0], SP.dmg[1]) * (c.dmgMul || 1), kind: 'cut', dism: 0, knock: 3, dx: dx / d, dz: dz / d, seg: pick(['torso', 'torso', 'thighL', 'thighR', 'fArmL', 'fArmR', 'shinL', 'shinR']) }); if (SP.burn && b.alive) b.burnT = Math.max(b.burnT || 0, SP.burn);
     }
@@ -3193,21 +3393,200 @@ function start(opts = {}) {
       if (this.mode === 'idle' && this.t > 0 && Math.random() < dt * 0.05) c.faceYaw += rand(-1.5, 1.5);
     }
   }
+  // Companions, bosses and lane bots can also delegate to FighterAI. Keep their own pacing.
+  function fieldFighter(c) {
+    return (c.team === 'bandit' || c.team === 'undead') && !c.client && !c.companion && !c.side && !c.dunBoss && c.ai instanceof FighterAI;
+  }
+  function meleeFlank(c, t, tx, tz) {
+    // Split only when approaching from the same side. Stable ties separate fighters in single file.
+    let best = 9, side = 0;
+    for (const o of charsNear(c.x, c.z, 3)) {
+      if (o === c || o.team !== c.team || o.state !== 'active' || o.ai?.target !== t || o.w.ranged) continue;
+      const x = o.x - c.x, z = o.z - c.z, d2 = x * x + z * z;
+      if (d2 >= best || (t.x - o.x) * tx + (t.z - o.z) * tz <= 0) continue;
+      const across = z * tx - x * tz;
+      side = Math.abs(across) < 0.08 ? (c.id < o.id ? 1 : -1) : (across > 0 ? -1 : 1);
+      best = d2;
+    }
+    return side;
+  }
+  function fieldMelee(ai, t, d, tx, tz, dt) {
+    const c = ai.c, cc = c.c, tc = t.c, skill = ai.skill;
+    const reach = c.w.reach + 0.8 + (t.rad - 0.3), retreat = tx * t.vx + tz * t.vz;
+    if (ai.meleeTarget !== t.id) {
+      ai.meleeTarget = t.id; ai.reacting = false; ai.flankT = 0; ai.strafe = c.id % 2 ? 1 : -1;
+    }
+    if (cc.st === 'stagger') { c.dx = c.dz = 0; return; }
+    // Cool down on approach. A held swing and its release still take the full animation time.
+    if (cc.st !== 'windup' && cc.st !== 'strike') ai.atkCd = Math.max(0, ai.atkCd - dt * ai.aggr);
+
+    // React once per visible melee threat, with time for the attacker to change plans.
+    const threat = t.state === 'active' && (tc.st === 'windup' || tc.st === 'strike') && !t.w.ranged &&
+      d < t.w.reach + 1.3 && tx * Math.sin(t.yaw) + tz * Math.cos(t.yaw) < -0.1 && (c.wid || !t.wid || c.hasShield());
+    if (!threat) ai.reacting = false;
+    else {
+      if (!ai.reacting) { ai.reacting = true; ai.decided = false; ai.reactT = rand(0.12, 0.29) / (0.6 + skill); }
+      ai.reactT -= dt;
+      if (!ai.decided && ai.reactT <= 0 && (cc.st === 'idle' || cc.st === 'block')) {
+        ai.decided = true;
+        if (Math.random() < skill * (c.hasShield() ? 1.1 : 0.92)) setBlock(c, true, Math.random() < skill + 0.2 ? MIRROR[tc.dir] : pick(DIRS));
+      }
+    }
+    if (cc.st === 'block') {
+      if (threat) ai.linger = 0.18;
+      else if (tc.st === 'stagger' || (ai.linger -= dt) <= 0) {
+        setBlock(c, false);
+        if (tc.st === 'stagger') ai.atkCd = Math.min(ai.atkCd, 0.12);
+      }
+    }
+    if (cc.st === 'idle' && ai.atkCd <= 0 && d <= reach - 0.1 && c.sta >= 4) {
+      let dir = pick(DIRS);
+      // Experienced fighters can read a sustained weapon guard, but shields cover every direction.
+      if (tc.st === 'block' && tc.bt > 0.25 && !t.hasShield() && tc.bdir === MIRROR[dir] && Math.random() < skill) dir = pick(DIRS.filter(k => k !== dir));
+      if (startAttack(c, dir)) {
+        ai.atkCd = rand(0.85, 1.55); ai.feinted = false;
+        ai.holdT = retreat < 1 && tc.st !== 'stagger' && Math.random() < 0.23 ? rand(0.3, 0.65) : 0;
+      }
+    }
+    if (cc.st === 'windup') {
+      if (retreat > 1.5) ai.holdT = 0;
+      if (!ai.feinted && cc.t > cc.dur * 0.4 && tc.bt > 0.12 && !t.hasShield() && blocksAgainst(t, c)) {
+        ai.feinted = true;
+        if (c.sta > 12 && W.clock >= (ai.nextFeint || 0) && Math.random() < skill * 0.65 && feint(c)) {
+          ai.atkCd = rand(0.18, 0.3); ai.nextFeint = W.clock + 3;
+        }
+      }
+    }
+    // Work just inside weapon reach, following a walking retreat but committing to the strike.
+    const swinging = cc.st === 'windup' || cc.st === 'strike';
+    let side = 0;
+    if (!swinging && d < 5) {
+      if ((ai.flankT -= dt) <= 0) { ai.flankT = 0.35; ai.flank = meleeFlank(c, t, tx, tz); }
+      if ((ai.strafeT -= dt) <= 0) { ai.strafeT = rand(1, 2.2); ai.strafe *= -1; }
+      side = ai.flank ? ai.flank * 1.8 : d < reach + 0.5 ? ai.strafe * 0.9 : 0;
+    }
+    const cap = cc.st === 'strike' ? 1.8 : swinging ? 3.1 : d > 5 ? 4.2 : 3.8;
+    const forward = clamp((d - reach + 0.26) * 4 + Math.max(0, retreat), swinging ? 0 : -1.5, cap);
+    const speed = Math.hypot(forward, side);
+    if (speed > 0.01) steer(c, (tx * forward - tz * side) / speed, (tz * forward + tx * side) / speed, speed);
+    else c.dx = c.dz = 0;
+  }
+  // Keep a clear lane to the predicted intercept. A friendly body calls for a side step,
+  // not a fresh reload. Use the same broad phase as the projectile simulation.
+  function firingLane(c, t, x, z) {
+    const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz) || 1;
+    for (const m of charsNear(c.x + dx / 2, c.z + dz / 2, d / 2 + 2)) {
+      if (m === c || m === t || !m.alive || m.state !== 'active' || m.id === c.mount) continue;
+      if (!(c.side ? c.side === m.side : c.team === m.team || c.companion && (m.name === c.companion || m.companion === c.companion))) continue;
+      const rx = m.x - c.x, rz = m.z - c.z, along = (rx * dx + rz * dz) / d;
+      if (along < 0.1 || along >= d || Math.abs(combatHeight(m) - combatHeight(c)) > 1.6) continue;
+      const side = (rx * dz - rz * dx) / d;
+      if (Math.abs(side) < m.rad + 0.32) return side === 0 ? (c.id % 2 ? 1 : -1) : Math.sign(side);
+    }
+    return 0;
+  }
+  function intercept(c, t, d, speed, skill) {
+    const lead = speed ? Math.min(1.2, d / speed) * (0.72 + 0.28 * skill) : 0;
+    return { x: t.x + (t.vx || 0) * lead, y: combatHeight(t), z: t.z + (t.vz || 0) * lead };
+  }
+  function signalCast(c, s, t, yaw, span = 0, interval, turn) {
+    ev({ k: 'bcast', id: c.id, s, t, dx: Math.sin(yaw), dz: Math.cos(yaw), span, interval, turn });
+  }
+  function sendHazard(c, type, origin, vx, vy, vz, g, dmg, life, pattern, barrage) {
+    const p = { id: newId(), type, owner: c, ...origin, vx, vy, vz, g, dmg, life, pattern, barrage, thrown: !pattern };
+    projs.push(p);
+    ev({ k: 'proj', id: p.id, type, o: c.id, x: r2(p.x), y: r2(p.y), z: r2(p.z), vx: r2(vx), vy: r2(vy), vz: r2(vz), g, life, pattern, thrown: p.thrown || undefined });
+  }
+  function punishKite(ai, t, d, dt) {
+    const c = ai.c;
+    if (!(fieldFighter(c) || c.hwRaid) || c.night === 'spectre') return false;
+    const shot = ai.throwing;
+    if (shot) {
+      if (!ai.sees || c.c.st !== 'idle' || c.swim || !c.hasHand('R')) { ai.cancelAim(); return false; }
+      c.dx = c.dz = 0; c.faceYaw = shot.yaw;
+      if ((shot.time -= dt) > 0) return true;
+      ai.throwing = null;
+      if (!combatSight(c, t) || firingLane(c, t, shot.to.x, shot.to.z)) { signalCast(c, 'cancel', 0, c.yaw); return false; }
+      const o = { x: c.x, y: combatHeight(c) + 0.25, z: c.z };
+      const g = shot.type === 'spark' ? 0 : 6, dir = ballistic(o, shot.to, shot.speed, g);
+      sendHazard(c, shot.type, o, dir.x * shot.speed, dir.y * shot.speed, dir.z * shot.speed, g, shot.dmg, 2);
+      ai.throwAt = W.clock + rand(5.5, 8);
+      return true;
+    }
+    if (!ai.sees || d < 5 || d > 22 || c.swim || ai.throwAt > W.clock) { ai.pursuit = 0; return false; }
+    ai.pursuit = (ai.pursuit || 0) + dt;
+    if (ai.pursuit < 0.84 + (c.id % 7) * 0.09 || c.c.st !== 'idle' || !c.hasHand('R')) return false;
+    const type = c.ghostly ? 'spark' : /spear|pike|halberd/.test(c.equip.main) ? 'arrow' : 'boulder';
+    const speed = type === 'boulder' ? 16 : 21, to = intercept(c, t, d, speed, ai.skill);
+    if (firingLane(c, t, to.x, to.z) || !combatSight(c, t)) return false;
+    const yaw = Math.atan2(to.x - c.x, to.z - c.z), time = type === 'boulder' ? 0.72 : 0.56;
+    ai.throwing = { to, yaw, time, type, speed, dmg: (type === 'boulder' ? 13 : 17) * (c.dunK || 1) };
+    ai.pursuit = 0; c.faceYaw = yaw; c.dx = c.dz = 0;
+    signalCast(c, 'throw', time, yaw);
+    return true;
+  }
   class FighterAI {
-    constructor(c, o) { this.c = c; this.skill = o.skill || 0.5; this.windup = o.windup || 0.6; this.aggr = o.aggr || 1; this.target = null; this.holdT = 0; this.feinted = false; this.shootT = rand(0.6, 1.5); this.post = o.post || null; this.route = o.route || null; this.wp = 0; this.range = o.range || null; this.re = 0; this.atkCd = rand(0.6, 1.5); this.strafe = 1; this.strafeT = 1; this.reacting = false; this.reactT = 0; this.decided = false; this.blocking = false; this.linger = 0; this.homeX = c.x; this.homeZ = c.z; this.wx = c.x; this.wz = c.z; this.wT = 0; this.fleeing = false; }
-    onHit(a) { if (this.c.sleep && this.c.team === 'warden') wake(this.c); if (a && this.c.team === 'warden') hwProvoke(a); if (a && a.sp && a.alive && !SPECIES[a.sp].boat) { this.bit = { id: a.id, until: W.clock + 40 }; for (const m of charsNear(this.c.x, this.c.z, 16)) if (m !== this.c && m.alive && m.team === this.c.team && m.ai instanceof FighterAI && !m.ai.target) { m.ai.bit = this.bit; m.ai.target = a; } } if (a && a.alive && a !== this.c && (this.c.team === 'law' ? true : a.team !== this.c.team)) { this.target = a; if (this.c.team === 'merc') { this.grudge = this.grudge || {}; this.grudge[a.id] = W.clock + 30; } } }
+    constructor(c, o) { this.c = c; this.skill = o.skill || 0.5; this.windup = o.windup || 0.6; this.aggr = o.aggr || 1; this.target = null; this.holdT = 0; this.feinted = false; this.shootT = rand(0.07, 0.26); this.post = o.post || null; this.route = o.route || null; this.wp = 0; this.range = o.range || null; this.re = 0; this.atkCd = rand(0.6, 1.5); this.strafe = 1; this.strafeT = 1; this.reacting = false; this.reactT = 0; this.decided = false; this.blocking = false; this.linger = 0; this.homeX = c.x; this.homeZ = c.z; this.wx = c.x; this.wz = c.z; this.wT = 0; this.fleeing = false; }
+    onHit(a) {
+      const c = this.c;
+      if (c.sleep && c.team === 'warden') wake(c);
+      if (a && c.team === 'warden') hwProvoke(a);
+      if (!a || !a.alive || a === c) return;
+      if (a.sp && !SPECIES[a.sp].boat) {
+        this.bit = { id: a.id, until: W.clock + 40 };
+        for (const m of charsNear(c.x, c.z, 16)) {
+          if (m !== c && m.alive && m.team === c.team && m.ai instanceof FighterAI && !m.ai.target) {
+            m.ai.bit = this.bit; m.ai.target = a;
+          }
+        }
+      }
+      if (c.team !== 'law' && a.team === c.team) return;
+      if (c.team === 'merc') { this.grudge = this.grudge || {}; this.grudge[a.id] = W.clock + 30; }
+      this.target = a;
+      if (!fieldFighter(c) || a.sp || !hostileTo(this, a)) return;
+      // A long shot alerts the immediate group, without propagating to the next camp.
+      this.alertUntil = W.clock + 6;
+      for (const m of charsNear(c.x, c.z, 14)) {
+        if (m === c || !m.alive || m.team !== c.team || !fieldFighter(m) || m.ai.target || m.ai.returning) continue;
+        if (Math.hypot(m.x - c.x, m.z - c.z) > 14 || !hostileTo(m.ai, a) || !combatSight(m, c)) continue;
+        m.ai.target = a; m.ai.alertUntil = this.alertUntil;
+      }
+    }
     onMaimed() { if (!this.c.hasHand('R')) this.fleeing = true; }
     update(dt) {
-      const c = this.c; if (c.state !== 'active') return; c.panic = false; if (c.night) nightTricks(c, this, TICK);
+      const c = this.c; if (c.state !== 'active' || c.frozenT > 0) { this.cancelAim(); return; } c.panic = false;
       if (c.sleep && c.team === 'warden') { if (isNight() && !c.hwGone) return; wake(c); }
-      if (this.leash && this.post) { const hd = Math.hypot(c.x - this.post[0], c.z - this.post[1]); if (hd > this.leash) this.returning = true; if (this.returning) { if (hd < 3) { this.returning = false; healBody(c, c.maxHp); } else { this.target = null; setBlock(c, false); pathSteer(c, this, this.post[0], this.post[1], 3.4); c.faceYaw = Math.atan2(c.dx, c.dz); return; } } }
-      if (this.fleeing) { const t = this.target; let dx = rand(-1, 1), dz = rand(-1, 1); if (t) { dx = c.x - t.x; dz = c.z - t.z; } const d = Math.hypot(dx, dz) || 1; steer(c, dx / d, dz / d, 4.2); c.faceYaw = Math.atan2(c.dx, c.dz); c.panic = true; setBlock(c, false); return; }
+      if (this.leash && this.post) { const hd = Math.hypot(c.x - this.post[0], c.z - this.post[1]); if (hd > this.leash) this.returning = true; if (this.returning) { if (hd < 3) { this.returning = false; healBody(c, c.maxHp); } else { this.target = null; this.cancelAim(); setBlock(c, false); pathSteer(c, this, this.post[0], this.post[1], 3.4); c.faceYaw = Math.atan2(c.dx, c.dz); return; } } }
+      if (this.fleeing) { this.cancelAim(); const t = this.target; let dx = rand(-1, 1), dz = rand(-1, 1); if (t) { dx = c.x - t.x; dz = c.z - t.z; } const d = Math.hypot(dx, dz) || 1; steer(c, dx / d, dz / d, 4.2); c.faceYaw = Math.atan2(c.dx, c.dz); c.panic = true; setBlock(c, false); return; }
       this.re -= dt;
-      if (this.re <= 0 || !this.target || !this.target.alive || !W.chars.has(this.target.id) || (c.team === 'law' && !(this.target.flagT > 0 || this.target.team === 'bandit'))) {
-        this.re = 0.6; let best = null, bd = this.range || (c.team === 'law' ? 20 : 15);
-        for (const t of charsNear(c.x, c.z, bd)) { if (!hostileTo(this, t)) continue; const d = Math.hypot(t.x - c.x, t.z - c.z); if (d < bd) { bd = d; best = t; } }
-        if (this.target && this.target.alive && W.chars.has(this.target.id) && hostileTo(this, this.target) && Math.hypot(this.target.x - c.x, this.target.z - c.z) < 30) best = best || this.target;
+      const old = this.target, ranged = !!c.w.ranged;
+      // Bosses and companions supply their own targets to their embedded fighter.
+      const lost = old && (!old.alive || !W.chars.has(old.id) || (c.ai === this && !hostileTo(this, old)));
+      if (this.re <= 0 || lost) {
+        this.re = old ? 0.32 : 0.22;
+        const base = this.range || (ranged ? 22 : c.team === 'law' ? 20 : 15);
+        const range = ranged && fieldFighter(c) ? Math.max(base, c.w.ranged === 'gun' ? 28 : 22) : base;
+        let best = null, score = Infinity;
+        for (const m of charsNear(c.x, c.z, range)) {
+          if (!hostileTo(this, m)) continue;
+          const dist = Math.hypot(m.x - c.x, m.z - c.z);
+          if (dist > range) continue;
+          let cost = dist - (m === old ? 1.5 : 0);
+          if (cost >= score) continue;
+          if (ranged && !combatSight(c, m)) {
+            if (dist > base) continue;
+            cost += range + 2;
+          } else if (ranged && (m.state === 'kd' || m.state === 'down' || firingLane(c, m, m.x, m.z))) {
+            cost += range;
+          }
+          if (cost < score) { best = m; score = cost; }
+        }
+        if (!best && old && !lost && Math.hypot(old.x - c.x, old.z - c.z) < Math.max(this.alertUntil > W.clock ? 60 : 30, range)) best = old;
+        if (best !== old) this.alertUntil = 0;
         this.target = best; if (best && c.carry && c.team === 'warden') hwDropLogs(c);
+      }
+      if (this.focus !== this.target) {
+        this.cancelAim(); this.focus = this.target; this.seeT = 0; this.pursuit = 0;
       }
       if (c.hw && this.target && c.c.st === 'idle' && !c.drawing) { const far = Math.hypot(this.target.x - c.x, this.target.z - c.z) > 3.2, shoot = far && invCount(c, 'arrow_crude') > 0 && (c.equip.main === 'shortbow' || invCount(c, 'shortbow') > 0), want = shoot ? 'shortbow' : hwHas(c, 'copper_spear') ? 'copper_spear' : hwToolOf(c); if (c.equip.main !== want && (c.equip.main === 'shortbow' ? far && !shoot || !far : true)) hwWield(c, want);
       }
@@ -3228,11 +3607,19 @@ function start(opts = {}) {
         const dx = this.wx - c.x, dz = this.wz - c.z, d = Math.hypot(dx, dz); if (d > 0.6) { pathSteer(c, this, this.wx, this.wz, 1.3); c.faceYaw = Math.atan2(c.dx, c.dz); } else c.dx = c.dz = 0; return;
       }
       const dx = t.x - c.x, dz = t.z - c.z, d = Math.hypot(dx, dz) || 0.01, tx = dx / d, tz = dz / d;
-      this.seeT = (this.seeT || 0) - dt; if (this.seeT <= 0) { this.seeT = 0.25; this.sees = losClear(c.x, c.z, t.x, t.z); }
-      if (!this.sees) { setBlock(c, false); if (c.drawing) c.drawing = false; pathSteer(c, this, t.x, t.z, d > 5 ? 4.2 : 2.8); c.faceYaw = Math.atan2(c.dx, c.dz); return; }
+      this.seeT = (this.seeT || 0) - dt;
+      if (this.seeT <= 0) { this.seeT = 0.15; this.sees = combatSight(c, t); }
       c.faceYaw = Math.atan2(dx, dz);
       if (c.w.ranged) return this.ranged(dt, t, d, tx, tz);
+      if (c.night && c.ai === this && !this.throwing && (this.sees || c.slam)) {
+        const winding = !!c.slam;
+        nightTricks(c, this, dt);
+        if (winding || c.slam) { c.dx = c.dz = 0; return; }
+      }
+      if (punishKite(this, t, d, dt)) return;
+      if (!this.sees) { setBlock(c, false); pathSteer(c, this, t.x, t.z, d > 5 ? 4.2 : 2.8); c.faceYaw = Math.atan2(c.dx, c.dz); return; }
       const reach = c.w.reach + 0.5, tc = t.c;
+      if (fieldFighter(c)) return fieldMelee(this, t, d, tx, tz, dt);
       const threat = t.state === 'active' && (tc.st === 'windup' || tc.st === 'strike') && d < t.w.reach + 1.3;
       if (threat) { if (!this.reacting) { this.reacting = true; this.decided = false; this.reactT = rand(0.08, 0.3) / (0.5 + this.skill); } } else this.reacting = false;
       if (this.reacting && !this.decided) { this.reactT -= dt; if (this.reactT <= 0) { this.decided = true; if (Math.random() < this.skill * (c.hasShield() ? 1.15 : 0.9) && (c.c.st === 'idle' || c.c.st === 'block')) { setBlock(c, true, Math.random() < this.skill + 0.2 ? MIRROR[tc.dir] : pick(DIRS)); this.blocking = true; } } }
@@ -3249,19 +3636,64 @@ function start(opts = {}) {
         this.feinted = true; if (feint(c)) { this.atkCd = rand(0.15, 0.3); }
       }
     }
+    cancelAim() {
+      const c = this.c;
+      if (this.throwing || this.aiming || c.slam) signalCast(c, 'cancel', 0, c.yaw);
+      this.throwing = this.aiming = c.slam = null;
+      c.drawing = false; c.drawT = this.obstructed = 0;
+    }
     ranged(dt, t, d, tx, tz) {
-      const c = this.c, w = c.w; this.shootT -= dt;
-      if (this.hold) { c.dx = c.dz = 0; } else
-      if (d < 4.5) steer(c, -tx, -tz, 2.6); else if (d > 15) pathSteer(c, this, t.x, t.z, 3.4);
-      else { this.strafeT -= dt; if (this.strafeT < 0) { this.strafe *= -1; this.strafeT = rand(1, 3); } c.dx = -tz * this.strafe * 0.7; c.dz = tx * this.strafe * 0.7; }
-      if (c.drawing) { c.dx *= 0.4; c.dz *= 0.4; }
-      const err = (1 - this.skill) * 1.6, lead = d / 40;
-      c.aimX = t.x + t.vx * lead + rand(-err, err); c.aimZ = t.z + t.vz * lead + rand(-err, err); c.aimY = 1.1 + t.y;
-      if (d > 22) { c.drawing = false; return; }
-      if (w.ranged === 'bow') { if (!c.drawing && this.shootT <= 0) rangedPress(c); if (c.drawing && c.drawT >= w.draw) { rangedRelease(c); this.shootT = rand(0.7, 1.8); } }
-      else if (w.ranged === 'xbow') { if (c.loaded && this.shootT <= 0) { rangedPress(c); this.shootT = rand(0.5, 1.2); } }
-      else if (w.ranged === 'gun') { if (c.loaded && this.shootT <= 0) { rangedPress(c); this.shootT = rand(1.0, 2.2); } }
-      else if (this.shootT <= 0) { c.wantCast = true; tryCast(c); c.wantCast = false; this.shootT = rand(1.6, 3.0); }
+      const c = this.c, w = c.w, force = w.spell === 'force', bow = w.ranged === 'bow', wand = w.ranged === 'wand';
+      const max = force ? 5.5 : w.ranged === 'gun' ? 28 : 23;
+      const speed = w.vel || (w.spell === 'fire' ? 20 : w.spell === 'frost' ? 28 : 0);
+      this.shootT -= dt;
+      if (c.c.st === 'block') setBlock(c, false);
+      if (c.c.st !== 'idle' || c.swim || c.carry || c.frozenT > 0) { this.cancelAim(); return; }
+      const aim = intercept(c, t, d, speed, this.skill);
+      const lane = this.sees && d <= max && !force ? firingLane(c, t, aim.x, aim.z) : 0;
+      if (!this.sees || lane || d > max) {
+        this.obstructed = (this.obstructed || 0) + dt;
+        if (this.aiming || this.obstructed > 0.42) this.cancelAim();
+        if (lane) { this.strafe = lane; steer(c, -tz * lane, tx * lane, 3.2); }
+        else if (!this.hold || !this.sees) pathSteer(c, this, t.x, t.z, 3.8);
+        else c.dx = c.dz = 0;
+        return;
+      }
+      this.obstructed = 0;
+      c.faceYaw = Math.atan2(aim.x - c.x, aim.z - c.z);
+      if (this.hold || this.aiming) c.dx = c.dz = 0;
+      else if (d < (force ? 1.8 : 5.5)) steer(c, -tx, -tz, 2.9);
+      else if (d > (force ? 3 : 16)) pathSteer(c, this, t.x, t.z, 3.4);
+      else {
+        this.strafeT -= dt;
+        if (this.strafeT < 0) { this.strafe *= -1; this.strafeT = rand(1, 2.4); }
+        const pace = (c.drawing ? 0.55 : 1.6) * this.strafe;
+        c.dx = -tz * pace; c.dz = tx * pace;
+      }
+      // Bolts, arrows and shot pass over prone bodies. Save the loaded shot.
+      if (t.state === 'kd' || t.state === 'down') { this.cancelAim(); return; }
+      if (this.shootT > 0) return;
+      if (bow) {
+        if (!c.drawing) { if (!(c.nockT > 0)) rangedPress(c); return; }
+        if (c.drawT < w.draw) return;
+      } else {
+        if (wand ? c.cd > 0 || c.sta < 3 : !c.loaded) return;
+        if (!this.aiming) {
+          const time = w.ranged === 'gun' ? 0.58 : 0.4;
+          this.aiming = { time }; signalCast(c, 'aim', time, c.faceYaw); return;
+        }
+        if ((this.aiming.time -= dt) > 0) return;
+      }
+      // Verify cover at release, including when it changed between sight samples.
+      if (!combatSight(c, t)) { this.sees = false; this.seeT = 0.08; return; }
+      const err = Math.max(0, 1 - this.skill) * Math.min(0.65, d * 0.04);
+      c.aimX = aim.x + rand(-err, err); c.aimZ = aim.z + rand(-err, err); c.aimY = aim.y;
+      c.yaw = c.faceYaw; this.aiming = null;
+      let fired;
+      if (bow) { rangedRelease(c); fired = c.nockT > 0; }
+      else if (wand) { tryCast(c); fired = c.cd > 0; }
+      else fired = rangedPress(c);
+      if (fired) this.shootT = rand(0.2, 0.4);
     }
   }
 
@@ -3380,13 +3812,13 @@ function start(opts = {}) {
   /* special moves, on a timer, while a night creature has someone to chase */
   function nightTricks(c, ai, dt) {
     if (c.slam) { const q = c.slam; if (W.clock >= q.at) { c.slam = null; if (c.alive && c.state === 'active' && W.clock < q.at + 1) { ev({ k: 'abil', id: c.id, a: 'slam', x: r2(q.x), z: r2(q.z), r: q.r }); ev({ k: 'thud', x: r2(q.x), z: r2(q.z), big: 1 });
-        for (const o of [...W.chars.values()]) { if (!o.alive || o === c || o.team === 'undead' || o.race === 'undead') continue; const dx = o.x - q.x, dz = o.z - q.z, dd = Math.hypot(dx, dz); if (dd > q.r || dd < 0.01) continue; hurt(o, c, { dmg: 22 * (c.dunK || 1), kind: 'blunt', dism: 0, knock: 6, dx: dx / dd, dz: dz / dd, seg: 'torso' }); if (o.alive) knockDown(o, dx / dd, dz / dd, 7); } } } else { c.dx = c.dz = 0; } return; }
+        for (const o of [...W.chars.values()]) { if (!o.alive || o === c || o.team === 'undead' || o.race === 'undead') continue; const dx = o.x - q.x, dz = o.z - q.z, dd = Math.hypot(dx, dz); if (dd > q.r || dd < 0.01 || !combatSight(q, o) || (o.roll && o.roll.t > ROLL.i0 && o.roll.t < ROLL.i1)) continue; hurt(o, c, { dmg: 22 * (c.dunK || 1), kind: 'blunt', dism: 0, knock: 6, dx: dx / dd, dz: dz / dd, seg: 'torso' }); if (o.alive) knockDown(o, dx / dd, dz / dd, 7); } } } else { c.dx = c.dz = 0; } return; }
     const t = ai.target; c.abT -= dt; if (!t || !t.alive || c.abT > 0 || c.state !== 'active' || c.c.st !== 'idle') return; const d = Math.hypot(t.x - c.x, t.z - c.z);
     if (c.night === 'ghost' && d < 6) { c.abT = rand(8, 11); ev({ k: 'abil', id: c.id, a: 'wail', x: r2(c.x), z: r2(c.z) }); for (const o of W.chars.values()) if (o.alive && o.team !== 'undead' && Math.hypot(o.x - c.x, o.z - c.z) < 6) debuff(o, c, 3, 0.2, 0.3); }
     else if (c.night === 'spectre') { if (d < 3.5) { c.abT = rand(1.5, 3); const a = Math.atan2(c.x - t.x, c.z - t.z) + rand(-0.6, 0.6); for (let k = 6; k > 2; k--) { const x = c.x + Math.sin(a) * k, z = c.z + Math.cos(a) * k; if (freeAt(x, z) !== null) { ev({ k: 'abil', id: c.id, a: 'blinkout', x: r2(c.x), z: r2(c.z) }); c.x = x; c.z = z; ev({ k: 'tp', id: c.id }); break; } } }
-      else if (d < 15 && losClear(c.x, c.z, t.x, t.z)) { c.abT = rand(2.2, 3.4); c.aimX = t.x; c.aimZ = t.z; c.aimY = t.y + 1.2; c.yaw = c.faceYaw = Math.atan2(t.x - c.x, t.z - c.z); fireProj(c, 'ice', 24, 12); ev({ k: 'cast', id: c.id, sp: 'frost' }); } }
+      else if (d < 22 && combatSight(c, t)) { c.abT = rand(2.2, 3.4); c.aimX = t.x; c.aimZ = t.z; c.aimY = t.y + 1.2; c.yaw = c.faceYaw = Math.atan2(t.x - c.x, t.z - c.z); fireProj(c, 'ice', 24, 12); ev({ k: 'cast', id: c.id, sp: 'frost' }); } }
     else if (c.night === 'wraith' && d < 9 && d > 2.5) { c.abT = rand(9, 13); ev({ k: 'abil', id: c.id, a: 'vanish' }); const a = t.yaw + Math.PI; const x = t.x + Math.sin(a) * 1.3, z = t.z + Math.cos(a) * 1.3; if (freeAt(x, z) !== null) { c.x = x; c.z = z; ev({ k: 'tp', id: c.id }); } c.hideUntil = W.clock + 1.2; }
-    else if (c.night === 'abomination' && d < 3.4) { c.abT = rand(6, 8); c.slam = { at: W.clock + 1.3, x: c.x, z: c.z, r: 3.6 }; ev({ k: 'ring', x: r2(c.x), z: r2(c.z), r: 3.6, t: 1.3, zap: 0 }); c.dx = c.dz = 0; }   // a red ring on the ground shows where the slam will land; get out of it in time and it misses
+    else if (c.night === 'abomination' && d < 3.4) { c.abT = rand(6, 8); signalCast(c, 'slam', 1.3, c.faceYaw); c.slam = { at: W.clock + 1.3, x: c.x, z: c.z, r: 3.6 }; ev({ k: 'ring', x: r2(c.x), z: r2(c.z), r: 3.6, t: 1.3, zap: 0 }); c.dx = c.dz = 0; }   // a red ring on the ground shows where the slam will land; get out of it in time and it misses
   }
   function spawnNpc(kind, x, z, role) {
     const pr = kind === 'townsfolk' ? PRESETS.townsfolk(role.job) : PRESETS[kind]();
@@ -3788,9 +4220,15 @@ function start(opts = {}) {
   function stepRings() {
     for (let i = rings.length - 1; i >= 0; i--) {
       const g = rings[i]; if (W.clock < g.at) continue; rings.splice(i, 1);
+      if (g.owner?.ai instanceof BossAI && (!g.owner.alive || !W.chars.has(g.owner.id))) continue;
       if (g.zap) ev({ k: 'zap', pts: [[r2(g.x), r2(S.terrainH(g.x, g.z) + 9), r2(g.z)], [r2(g.x + rand(-0.5, 0.5)), r2(S.terrainH(g.x, g.z) + 4), r2(g.z + rand(-0.5, 0.5))], [r2(g.x), r2(S.terrainH(g.x, g.z)), r2(g.z)]] }); else ev({ k: 'thud', x: r2(g.x), z: r2(g.z), big: 1 });
-      for (const c of W.chars.values()) { if (!c.alive || c === g.owner || (g.owner && g.owner.kind === 'player' ? !foe(g.owner, c) : c.team === 'bandit') || (c.sp && SPECIES[c.sp].boss)) continue; const dx = c.x - g.x, dz = c.z - g.z, d = Math.hypot(dx, dz); if (d > g.r + (c.rad || 0.3) * 0.5) continue;
-        if (c.roll && c.roll.t > ROLL.i0 && c.roll.t < ROLL.i1) { ev({ k: 'dodge', id: c.id }); continue; } hurt(c, g.owner, { src: g.opt && g.opt.src, dmg: g.dmg, kind: 'blunt', dism: 0, knock: g.fire ? 1 : 6, dx: dx / (d || 1), dz: dz / (d || 1), seg: 'torso' }); if (g.fire && c.alive) c.burnT = Math.max(c.burnT || 0, 2.5); if (c.alive && !g.zap && !c.sp && (!g.opt || g.opt.kd)) knockDown(c, dx / (d || 1), dz / (d || 1), 4); if (g.opt && c.alive && (g.opt.slow || g.opt.weak)) debuff(c, g.owner, g.opt.sdur || 4, g.opt.weak || 0, g.opt.slow || 0); }
+      for (const c of W.chars.values()) { if (!c.alive || c === g.owner || (g.owner && g.owner.kind === 'player' ? !foe(g.owner, c) : c.team === g.owner?.team) || (c.sp && SPECIES[c.sp].boss)) continue; const dx = c.x - g.x, dz = c.z - g.z, d = Math.hypot(dx, dz); if (d > g.r + (c.rad || 0.3) * 0.5 || (g.owner?.ai instanceof BossAI && !combatSight(g, c))) continue;
+        if (c.roll && c.roll.t > ROLL.i0 && c.roll.t < ROLL.i1) { ev({ k: 'dodge', id: c.id }); continue; }
+        if (g.opt?.victims) {
+          if (g.opt.victims.has(c.id)) continue;
+          g.opt.victims.add(c.id);
+        }
+        hurt(c, g.owner, { src: g.opt && g.opt.src, dmg: g.dmg, kind: 'blunt', dism: 0, knock: g.fire ? 1 : 6, dx: dx / (d || 1), dz: dz / (d || 1), seg: 'torso' }); if (g.fire && c.alive) c.burnT = Math.max(c.burnT || 0, 2.5); if (c.alive && !g.zap && !c.sp && (!g.opt || g.opt.kd)) knockDown(c, dx / (d || 1), dz / (d || 1), 4); if (g.opt && c.alive && (g.opt.slow || g.opt.weak)) debuff(c, g.owner, g.opt.sdur || 4, g.opt.weak || 0, g.opt.slow || 0); }
     }
   }
   function bossProj(c, type, tx, ty, tz, speed, dmg) {
@@ -3799,64 +4237,184 @@ function start(opts = {}) {
     const p = { id: newId(), type, owner: c, x: o.x, y: o.y, z: o.z, vx: dir.x * speed, vy: dir.y * speed, vz: dir.z * speed, g, dmg, life: 4 };
     projs.push(p); ev({ k: 'proj', id: p.id, type, o: c.id, x: r2(p.x), y: r2(p.y), z: r2(p.z), vx: r2(p.vx), vy: r2(p.vy), vz: r2(p.vz), g });
   }
+  function interruptAttack(c) {
+    if (c.ai instanceof BossAI) c.ai.interrupt();
+    else if (c.ai instanceof FighterAI) c.ai.cancelAim();
+    else if (c.ai?.rush) stopWildRush(c.ai);
+  }
   class BossAI {
     constructor(c, poi, bossKey) { this.L = 30; this.c = c; this.poi = poi; this.key = bossKey; this.moves = (S.BOSS_MOVES[bossKey] || []).map(m => Object.assign({ cdT: rand(1.5, m.cd * 0.6) }, m)); this.target = null; this.scanT = 0; this.cast = null; this.cd = 0; this.home = { x: poi.x, z: poi.z };
       if (!c.sp) this.fighter = new FighterAI(c, { skill: 0.75, windup: 0.58, aggr: 1.2, post: [poi.x + 2, poi.z, 0], range: 16 }); }
-    onHit(a) { if (a && a.alive && a !== this.c && !a.sp) this.target = a; if (this.fighter) this.fighter.onHit(a); }
+    onHit(a) {
+      if (!a || !a.alive || a === this.c || a.sp || a.team === this.c.team) return;
+      // A sniper just outside the patrol radius is a valid target, but never drag the
+      // boss itself beyond its leash or interrupt a committed attack by switching aggro.
+      if (!this.cast && Math.hypot(a.x - this.home.x, a.z - this.home.z) <= this.L + 18) {
+        this.target = a; this.alertUntil = W.clock + 7;
+        if (this.fighter) this.fighter.onHit(a);
+      }
+    }
     onMaimed() {}
     onDeath(killer) { poiBossDied(this.poi, killer); }
-    pickTarget() { let best = null, bd = this.L > 30 ? 60 : 20; for (const t of W.chars.values()) { if (!t.alive || t.sp || t.team === 'bandit' || t === this.c || (t.kind !== 'player' && !t.settle)) continue; const d = Math.hypot(t.x - this.c.x, t.z - this.c.z); if (d < bd && Math.hypot(t.x - this.home.x, t.z - this.home.z) < this.L + 2) { bd = d; best = t; } } return best; }
+    interrupt() {
+      const c = this.c;
+      if (this.cast) {
+        signalCast(c, 'cancel', 0, c.yaw);
+        for (let i = rings.length - 1; i >= 0; i--) if (rings[i].owner === c) rings.splice(i, 1);
+      }
+      this.cast = null; this.biteT = c.casting = 0;
+      if (this.fighter) this.fighter.cancelAim();
+    }
+    canTarget(t) {
+      return t && t.alive && t !== this.c && !t.sp && t.team !== this.c.team && !unseenBy(this.c, t) &&
+        W.chars.has(t.id) && Math.hypot(t.x - this.home.x, t.z - this.home.z) <= this.L + (t === this.target && this.alertUntil > W.clock ? 18 : 2);
+    }
+    pickTarget() {
+      const c = this.c, range = this.L > 30 ? Math.min(this.L, 60) : 25;
+      let best = null, score = Infinity;
+      for (const t of charsNear(c.x, c.z, range)) {
+        if ((t.kind !== 'player' && !t.settle) || !this.canTarget(t)) continue;
+        const d = Math.hypot(t.x - c.x, t.z - c.z);
+        if (d > range) continue;
+        const cost = d - (t === this.target ? 2 : 0) + (combatSight(c, t) ? 0 : range + 3);
+        if (cost < score) { best = t; score = cost; }
+      }
+      return best;
+    }
+    beginBarrage(m, t, yaw, d) {
+      // Commit aim on the tell. A sidestep remains a sidestep even if the server ticks late.
+      const enraged = this.c.hp <= this.c.maxHp * 0.5, volley = m.k === 'volley';
+      const waves = volley ? m.n : m.waves + (enraged && m.k === 'spiral' ? 3 : 0);
+      const interval = volley ? 0.14 : m.interval * (enraged ? 0.82 : 1);
+      const time = m.t || (m.proj === 'boulder' ? 0.85 : 0.58);
+      this.rotation = -(this.rotation || 1);
+      this.cast = { ...m, yaw, d, y: combatHeight(t), t: time, interval, waves, wave: 0, enraged, barrage: new Map() };
+      signalCast(this.c, m.k, time, yaw, interval * (waves - 1), interval, this.rotation);
+    }
+    releaseWave(m) {
+      const c = this.c, i = m.wave++, turn = this.rotation;
+      if (m.k === 'volley') {
+        const a = m.yaw + (i - (m.n - 1) / 2) * m.spread;
+        bossProj(c, m.proj, c.x + Math.sin(a) * m.d, m.y, c.z + Math.cos(a) * m.d, m.speed, m.dmg);
+      } else {
+        const origin = { x: c.x, y: c.y + 1.05, z: c.z };
+        const vy = clamp((m.y - origin.y) * m.speed / Math.max(3, m.d), -5, 5);
+        const step = 2 * Math.PI / m.n;
+        for (let lane = 0; lane < m.n; lane++) {
+          let a = m.yaw;
+          if (m.k === 'fan') {
+            // Successive rows fill the previous gaps, leaving room at both edges.
+            a += (lane - (m.n - 1) / 2 + turn * (i % 2) * 0.5) * 0.21;
+          } else if (m.k === 'pulse') {
+            // Two wide opposing exits shift one lane per wave.
+            if (lane === 1 || lane === 1 + m.n / 2) continue;
+            a += (lane + turn * i) * step;
+          } else {
+            a += lane * step + turn * i * (m.enraged ? 0.19 : 0.16);
+          }
+          sendHazard(c, 'spark', origin, Math.sin(a) * m.speed, vy, Math.cos(a) * m.speed,
+            0, m.dmg, 27 / m.speed, m.k, m.barrage);
+        }
+      }
+      if (m.wave < m.waves) m.t += m.interval;
+      else { this.cast = null; c.casting = 0; this.recovery = m.enraged ? 0.46 : 0.68; }
+    }
     update(dt) {
-      const c = this.c; if (c.state !== 'active' || !c.alive) return; const SP = SPECIES[c.sp] || {};
+      const c = this.c; if (c.state !== 'active' || !c.alive || c.frozenT > 0) { this.interrupt(); return; } const SP = SPECIES[c.sp] || {};
       if (c.wsplit && c.wsplit.length && c.hp < c.maxHp * c.wsplit[0]) { c.wsplit.shift(); ev({ k: 'thud', x: r2(c.x), z: r2(c.z), big: 1 }); ev({ k: 'abil', id: c.id, a: 'split' }); for (let i = 0; i < 2; i++) { const a = rand(0, 6.28), x = c.x + Math.cos(a) * 2.5, z = c.z + Math.sin(a) * 2.5; if (freeAt(x, z) === null) continue; const s0 = spawnNpc('abomination', x, z, null); s0.name = 'Bloated Spawn'; s0.maxHp = s0.hp = Math.round(s0.maxHp * 0.45); s0.dun = c.dun; s0.ai.range = 60; s0.ai.leash = 200; s0.ai.target = this.target; lookChanged(s0); } }
       if (c.kickT >= 0) { c.kickT += dt; if (c.kickT > 0.45) c.kickT = -1; }
-      if (this.biteT > 0) { this.biteT -= dt; if (this.biteT <= 0) this.swing(); }
-      this.scanT -= dt; if (this.scanT <= 0) { this.scanT = 0.5; const t = this.target; if (!t || !t.alive || !W.chars.has(t.id) || Math.hypot(t.x - this.home.x, t.z - this.home.z) > this.L + 4) this.target = this.pickTarget(); }
+      this.scanT -= dt;
+      if (this.target && !this.canTarget(this.target)) { this.interrupt(); this.target = null; this.scanT = 0; }
+      if (this.scanT <= 0 && !this.cast && !(this.biteT > 0)) {
+        this.scanT = 0.45;
+        if (!this.target || !combatSight(c, this.target)) this.target = this.pickTarget() || this.target;
+      }
       const hd = Math.hypot(c.x - this.home.x, c.z - this.home.z), t = this.target;
-      // leash: too far from home, or nobody to fight -> go home and recover
-      if (!t || hd > this.L) { this.cast = null; c.casting = 0; if (hd > this.L) this.target = null; if (hd > 2.5) { pathSteer(c, this, this.home.x, this.home.z, c.sp ? SP.run * 0.7 : 3.2); c.faceYaw = Math.atan2(c.dx, c.dz); } else { c.dx = c.dz = 0; healBody(c, c.maxHp * 0.05 * dt); } return; }
-      const dx = t.x - c.x, dz = t.z - c.z, d = Math.hypot(dx, dz) || 0.01;
-      // a move in progress
-      if (this.cast) {
-        const m = this.cast; m.t -= dt; c.casting = 1;
-        if (m.k === 'charge' && m.run) { c.dx = m.dx * m.speed; c.dz = m.dz * m.speed; c.faceYaw = Math.atan2(m.dx, m.dz);
-          for (const o of W.chars.values()) { if (!o.alive || o === c || o.sp || o.team === 'bandit' || m.hit.has(o.id)) continue; if (Math.hypot(o.x - c.x, o.z - c.z) < c.rad + 0.7) { m.hit.add(o.id); if (o.roll && o.roll.t > ROLL.i0 && o.roll.t < ROLL.i1) { ev({ k: 'dodge', id: o.id }); continue; } hurt(o, c, { dmg: m.dmg, kind: 'blunt', dism: 0, knock: 10, dx: m.dx, dz: m.dz, seg: 'torso' }); if (o.alive) knockDown(o, m.dx, m.dz, 8); } }
-          if (m.t <= 0) { this.cast = null; c.casting = 0; c.dx = c.dz = 0; } return; }
-        c.dx = c.dz = 0; c.faceYaw = Math.atan2(dx, dz);
-        if (m.k === 'drain' && m.t <= 0.15 && !m.fired) { m.fired = true; let got = 0; ev({ k: 'abil', id: c.id, a: 'drain', x: r2(c.x), z: r2(c.z), r: m.r }); for (const o of W.chars.values()) { if (!o.alive || o === c || o.team === c.team || o.sp || Math.hypot(o.x - c.x, o.z - c.z) > m.r) continue; got += hurt(o, c, { src: 'magic', dmg: m.dmg, kind: 'blunt', dism: 0, knock: 0, dx: 0, dz: 0 }) || 0; } if (got) { healBody(c, got * 0.8); ev({ k: 'heal', id: c.id }); } }
-        if (m.t <= 0) { if (m.k === 'charge') { m.run = true; m.t = m.dur; m.hit = new Set(); } else { this.cast = null; c.casting = 0; } }
+      if (!t || hd > this.L) {
+        this.interrupt();
+        if (hd > this.L) this.target = null;
+        if (hd > 2.5) { pathSteer(c, this, this.home.x, this.home.z, c.sp ? SP.run * 0.7 : 3.2); c.faceYaw = Math.atan2(c.dx, c.dz); }
+        else { c.dx = c.dz = 0; healBody(c, c.maxHp * 0.05 * dt); }
         return;
       }
+      if (this.biteT > 0) { this.biteT -= dt; if (this.biteT <= 0) this.swing(); }
       for (const m of this.moves) m.cdT -= dt;
-      const ready = this.moves.filter(m => m.cdT <= 0 && (m.k !== 'charge' || (d > 4 && d < 16)) && (m.k !== 'slam' || d < m.r + 1.5) && (m.k !== 'volley' || d > 3.5));
-      if (ready.length && Math.random() < dt * 3) { const m = pick(ready); m.cdT = m.cd * rand(0.85, 1.15); return this.start(m, t, dx / d, dz / d, d); }
+      this.cd -= dt;
+      const dx = t.x - c.x, dz = t.z - c.z, d = Math.hypot(dx, dz) || 0.01;
+      if (this.recovery > 0) { this.recovery -= dt; c.dx = c.dz = 0; return; }
+      if (this.cast) {
+        const m = this.cast; m.t -= dt; c.casting = 1;
+        if (c.c.st !== 'idle') { this.interrupt(); return; }
+        if (m.barrage) {
+          c.dx = c.dz = 0; c.faceYaw = m.yaw;
+          if (m.t <= 0) this.releaseWave(m);
+          return;
+        }
+        if (m.k === 'charge' && m.run) { c.dx = m.dx * m.speed; c.dz = m.dz * m.speed; c.faceYaw = Math.atan2(m.dx, m.dz);
+          for (const o of W.chars.values()) { if (!o.alive || o === c || o.sp || o.team === c.team || m.hit.has(o.id)) continue; if (Math.hypot(o.x - c.x, o.z - c.z) < c.rad + 0.7 && combatSight(c, o)) { m.hit.add(o.id); if (o.roll && o.roll.t > ROLL.i0 && o.roll.t < ROLL.i1) { ev({ k: 'dodge', id: o.id }); continue; } hurt(o, c, { dmg: m.dmg, kind: 'blunt', dism: 0, knock: 10, dx: m.dx, dz: m.dz, seg: 'torso' }); if (o.alive) knockDown(o, m.dx, m.dz, 8); } }
+          if (m.t <= 0) { this.cast = null; c.casting = 0; this.recovery = 0.55; c.dx = c.dz = 0; } return; }
+        c.dx = c.dz = 0; c.faceYaw = m.k === 'charge' ? Math.atan2(m.dx, m.dz) : Math.atan2(dx, dz);
+        if (m.k === 'drain' && m.t <= 0.15 && !m.fired) { m.fired = true; let got = 0; ev({ k: 'abil', id: c.id, a: 'drain', x: r2(c.x), z: r2(c.z), r: m.r }); for (const o of W.chars.values()) { if (!o.alive || o === c || o.team === c.team || o.sp || Math.hypot(o.x - c.x, o.z - c.z) > m.r || !combatSight(c, o)) continue; got += hurt(o, c, { src: 'magic', dmg: m.dmg, kind: 'blunt', dism: 0, knock: 0, dx: 0, dz: 0 }) || 0; } if (got) { healBody(c, got * 0.8); ev({ k: 'heal', id: c.id }); } }
+        if (m.t <= 0) { if (m.k === 'charge') { m.run = true; m.t = m.dur; m.hit = new Set(); } else { this.cast = null; c.casting = 0; this.recovery = m.k === 'blink' ? 0.12 : 0.4; } }
+        return;
+      }
+      if (!(this.biteT > 0) && c.c.st === 'idle' && !c.drawing && !this.fighter?.aiming) {
+        const ready = this.moves.filter(m => {
+          if (m.cdT > 0) return false;
+          switch (m.k) {
+            case 'charge': return d > 4 && d < 16;
+            case 'slam': return d < m.r + 1.1;
+            case 'drain': case 'wail': return d < m.r;
+            case 'volley': return d > 3.5 && d < (m.proj === 'boulder' ? 22 : 32);
+            case 'fan': return d > 3 && d < 25;
+            case 'spiral': case 'pulse': return d < 24;
+            default: return d < 26;
+          }
+        });
+        if (ready.length && combatSight(c, t)) {
+          const m = pick(ready);
+          m.cdT = m.cd * rand(0.92, 1.08);
+          return this.start(m, t, dx / d, dz / d, d);
+        }
+      }
       // ordinary fighting
       if (this.fighter) { this.fighter.target = t; this.fighter.re = 1; this.fighter.update(dt); return; }
       if (SP.fly) { const want = 9; const k = d > want + 2 ? 1 : d < want - 2 ? -1 : 0; if (k) pathSteer(c, this, c.x + dx / d * k * 3, c.z + dz / d * k * 3, SP.walk * 1.4); else { const sx = -dz / d, sz = dx / d; steer(c, sx, sz, 1.2); } c.faceYaw = Math.atan2(dx, dz); return; }
       const reach = SP.reach + (t.rad || 0.3);
       if (d > reach) { pathSteer(c, this, t.x, t.z, d > 6 ? SP.run : SP.walk * 1.6); c.faceYaw = Math.atan2(c.dx, c.dz); }
-      else { c.dx = c.dz = 0; c.faceYaw = Math.atan2(dx, dz); this.cd -= dt; if (this.cd <= 0) { this.cd = rand(1.4, 2.0); c.kickT = 0; this.biteT = 0.42; this.biteTarget = t; } }
-      this.cd -= dt;
+      else { c.dx = c.dz = 0; c.faceYaw = Math.atan2(dx, dz); if (this.cd <= 0) { this.cd = rand(1.05, 1.4); c.kickT = 0; this.biteT = 0.42; this.biteTarget = t; } }
     }
     swing() {
-      const c = this.c, b = this.biteTarget, SP = SPECIES[c.sp]; if (!b || !b.alive || c.state !== 'active') return; const dx = b.x - c.x, dz = b.z - c.z, d = Math.hypot(dx, dz) || 0.01; if (d > SP.reach + 0.8 + b.rad) return;
+      const c = this.c, b = this.biteTarget, SP = SPECIES[c.sp]; if (!b || !b.alive || c.state !== 'active') return; const dx = b.x - c.x, dz = b.z - c.z, d = Math.hypot(dx, dz) || 0.01; if (d > SP.reach + 0.8 + b.rad || !combatSight(c, b)) return;
       if (b.roll && b.roll.t > ROLL.i0 && b.roll.t < ROLL.i1) { ev({ k: 'dodge', id: b.id }); return; }
       if (b.c && b.c.st === 'block' && b.state === 'active' && (-(dx * Math.sin(b.yaw) + dz * Math.cos(b.yaw)) / d) > 0.3) { ev({ k: 'block', a: c.id, t: b.id, p: 0 }); b.spend(30); if (b.sta <= 0 && !b.sp) knockDown(b, dx / d, dz / d, 5); return; }
       hurt(b, c, { dmg: rand(SP.dmg[0], SP.dmg[1]), kind: c.sp === 'giant' ? 'blunt' : 'cut', dism: 0.15, knock: 8, dx: dx / d, dz: dz / d, seg: pick(['torso', 'torso', 'torso', 'thighL', 'thighR', 'uArmL', 'uArmR']) });
       if (b.alive && c.sp === 'giant' && !b.sp) knockDown(b, dx / d, dz / d, 7);
     }
     start(m, t, ux, uz, d) {
-      const c = this.c; c.dx = c.dz = 0; c.faceYaw = Math.atan2(ux, uz); c.casting = 1; ev({ k: 'bcast', id: c.id, s: m.k });
+      const c = this.c; c.dx = c.dz = 0; c.faceYaw = Math.atan2(ux, uz); c.casting = 1;
+      if (m.waves || m.k === 'volley') return this.beginBarrage(m, t, c.faceYaw, d);
+      signalCast(c, m.k, m.t, c.faceYaw);
       if (m.k === 'slam') { addRing(c, c.x, c.z, m.r, m.t, m.dmg); this.cast = { k: 'slam', t: m.t }; return; }
-      if (m.k === 'rings') { const L = W.chars.values(); let n = 0; for (const o of L) { if (n >= m.n || !o.alive || o.sp || o.team === 'bandit' || Math.hypot(o.x - c.x, o.z - c.z) > 22) continue; addRing(c, o.x + rand(-0.6, 0.6), o.z + rand(-0.6, 0.6), m.r, m.t, m.dmg, m.zap); n++; }
-        for (; n < m.n; n++) addRing(c, t.x + rand(-4, 4), t.z + rand(-4, 4), m.r, m.t + rand(0, 0.5), m.dmg, m.zap); this.cast = { k: 'rings', t: Math.min(1, m.t) }; return; }
-      if (m.k === 'volley') { this.cast = { k: 'volley', t: 0.55 + m.n * 0.12 }; for (let i = 0; i < m.n; i++) setTimeout(() => { if (!c.alive || !t.alive) return; const a = Math.atan2(t.x - c.x, t.z - c.z) + (i - (m.n - 1) / 2) * m.spread, dd = Math.hypot(t.x - c.x, t.z - c.z); c.yaw = Math.atan2(t.x - c.x, t.z - c.z); bossProj(c, m.proj, c.x + Math.sin(a) * dd, t.y + 1.0, c.z + Math.cos(a) * dd, m.speed, m.dmg); }, 450 + i * 120); return; }
+      if (m.k === 'rings') {
+        // Several markers can land on one player. Resolve a single hit per cast.
+        const group = { victims: new Set(), kd: true };
+        let n = 0;
+        for (const o of W.chars.values()) {
+          if (n >= m.n) break;
+          if (!o.alive || o === c || o.sp || o.team === c.team || Math.hypot(o.x - c.x, o.z - c.z) > 22 || !combatSight(c, o)) continue;
+          addRing(c, o.x + rand(-0.6, 0.6), o.z + rand(-0.6, 0.6), m.r, m.t, m.dmg, m.zap, false, group);
+          n++;
+        }
+        for (; n < m.n; n++) addRing(c, t.x + rand(-4, 4), t.z + rand(-4, 4), m.r, m.t + rand(0, 0.5), m.dmg, m.zap, false, group);
+        this.cast = { k: 'rings', t: m.t }; return;
+      }
       if (m.k === 'blink') { const bx = t.x - Math.sin(t.yaw || 0) * 2.2, bz = t.z - Math.cos(t.yaw || 0) * 2.2; if (freeAt(bx, bz) !== null) { ev({ k: 'abil', id: c.id, a: 'blinkout', x: r2(c.x), z: r2(c.z) }); c.x = bx; c.z = bz; c.vx = c.vz = 0; c.y = c.gy = S.terrainH(bx, bz); ev({ k: 'tp', id: c.id }); ev({ k: 'abil', id: c.id, a: 'blink' }); c.faceYaw = c.yaw = Math.atan2(t.x - c.x, t.z - c.z); } this.cast = { k: 'blink', t: m.t }; return; }
       if (m.k === 'phase') { c.phaseUntil = W.clock + m.dur; ev({ k: 'abil', id: c.id, a: 'phase', t: m.dur }); this.cast = { k: 'phase', t: m.t }; return; }
-      if (m.k === 'wail') { ev({ k: 'abil', id: c.id, a: 'wail', x: r2(c.x), z: r2(c.z) }); for (const o of W.chars.values()) if (o.alive && o !== c && o.team !== c.team && Math.hypot(o.x - c.x, o.z - c.z) < m.r) debuff(o, c, 4, 0.25, 0.35); this.cast = { k: 'wail', t: m.t }; return; }
+      if (m.k === 'wail') { ev({ k: 'abil', id: c.id, a: 'wail', x: r2(c.x), z: r2(c.z) }); for (const o of W.chars.values()) if (o.alive && o !== c && o.team !== c.team && Math.hypot(o.x - c.x, o.z - c.z) < m.r && combatSight(c, o)) debuff(o, c, 4, 0.25, 0.35); this.cast = { k: 'wail', t: m.t }; return; }
       if (m.k === 'drain') { this.cast = { k: 'drain', t: m.t, r: m.r, dmg: m.dmg, fired: false }; ev({ k: 'abil', id: c.id, a: 'drainup', x: r2(c.x), z: r2(c.z), r: m.r }); return; }
-      if (m.k === 'summon') { this.cast = { k: 'summon', t: m.t }; ev({ k: 'abil', id: c.id, a: 'wail', x: r2(c.x), z: r2(c.z) }); for (let i = 0; i < m.n; i++) { const a = rand(0, 6.28), x = c.x + Math.cos(a) * 3, z = c.z + Math.sin(a) * 3; if (freeAt(x, z) === null) continue; if (SPECIES[m.kind]) { const a2 = spawnAnimal(m.kind, x, z); scaleMob(a2); a2.ai.target = t; if (this.poi) { a2.poi = this.poi.id; this.poi.mobs.push(a2.id); } ev({ k: 'zdust', x: r2(x), z: r2(z), rise: 1 }); continue; } const z0 = spawnNpc(m.kind, x, z, null); z0.dun = c.dun; z0.ai.range = 60; z0.ai.leash = 200; z0.ai.target = t; ev({ k: 'zdust', x: r2(x), z: r2(z), rise: 1 }); } return; }
-      if (m.k === 'charge') { const L = Math.min(18, d + 4); this.cast = { k: 'charge', t: m.t, dx: ux, dz: uz, speed: m.speed, dur: m.dur, dmg: m.dmg }; ev({ k: 'tele', x: r2(c.x), z: r2(c.z), dx: r2(ux), dz: r2(uz), len: r2(Math.min(L, m.speed * m.dur)), w: r2(c.rad * 2 + 0.6), t: m.t }); }
+      if (m.k === 'summon') { this.cast = { k: 'summon', t: m.t }; ev({ k: 'abil', id: c.id, a: 'wail', x: r2(c.x), z: r2(c.z) }); for (let i = 0; i < m.n; i++) { const a = rand(0, 6.28), x = c.x + Math.cos(a) * 3, z = c.z + Math.sin(a) * 3; if (freeAt(x, z) === null) continue; if (SPECIES[m.kind]) { const a2 = spawnAnimal(m.kind, x, z); scaleMob(a2); a2.ai.target = t; if (this.poi) { a2.poi = this.poi.id; this.poi.mobs.push(a2.id); } ev({ k: 'zdust', x: r2(x), z: r2(z), rise: 1 }); continue; } const z0 = spawnNpc(m.kind, x, z, { post: [this.home.x, this.home.z, a] }); z0.dun = c.dun; z0.ai.range = this.L; z0.ai.leash = this.L + 12; z0.ai.target = t; if (this.poi?.mobs) { z0.poi = this.poi.id; this.poi.mobs.push(z0.id); } ev({ k: 'zdust', x: r2(x), z: r2(z), rise: 1 }); } return; }
+      if (m.k === 'charge') { const L = Math.min(18, d + 4); this.cast = { k: 'charge', t: m.t, dx: ux, dz: uz, speed: m.speed, dur: Math.min(m.dur, L / m.speed), dmg: m.dmg }; ev({ k: 'tele', x: r2(c.x), z: r2(c.z), dx: r2(ux), dz: r2(uz), len: r2(Math.min(L, m.speed * m.dur)), w: r2(c.rad * 2 + 0.6), t: m.t }); }
     }
   }
   /* camps fight in waves: walk up and they come at you, wave after wave by the camp's tier, then the boss with its guard;
@@ -5721,7 +6279,7 @@ function start(opts = {}) {
       for (let k = 0; k < cnt; k++) { const a = rand(0, 6.28), x = c0.x + Math.cos(a) * rand(0.5, (R.r - 1.2) * T), z = c0.z + Math.sin(a) * rand(0.5, (R.r - 1.2) * T); if (!dunFree(x, z)) continue; const m = spawnNpc(pick(MINE_POOL[depth] || MINE_POOL[5]), x, z, { post: [x, z, a], route: null });
         m.dun = d.id; m.team = 'undead'; m.dunTier = Math.min(5, depth); m.dunK = K; m.mineMob = true; m.maxHp = m.hp = Math.round(m.maxHp * K); m.dmgMul = (m.dmgMul || 1) * (1 + 0.3 * (depth - 1)); m.ai.range = 13; m.ai.leash = 26; d.mobs.push(m.id); } }
     if (depth >= S.MINE.depth) for (let q = Math.max(1, A.rooms.length - 3); q < A.rooms.length; q++) { const R = A.rooms[q], c0 = tileC(d, R.i, R.j), m = spawnNpc('abomination', c0.x, c0.z, { post: [c0.x, c0.z, 0], route: null });
-      m.dun = d.id; m.team = 'undead'; m.dunTier = 5; m.dunK = 6; m.balrog = true; m.name = 'Balrog'; m.maxHp = m.hp = 5200; m.dmgMul = 5.5; m.spd = 1.35; m.rad = 0.8; m.app = Object.assign({}, m.app, { skin: 0x3a0c06 }); m.equip = Object.assign({}, m.equip, { main: 'execaxe' }); m.ai.range = 30; m.ai.leash = 70; m.ai.skill = 0.9; recalc(m); lookChanged(m); d.mobs.push(m.id); }
+      m.dun = d.id; m.team = 'undead'; m.dunTier = 5; m.dunK = 6; m.balrog = true; m.name = 'Balrog'; m.maxHp = m.hp = 5200; m.dmgMul = 5.5; m.spd = 1.35; m.rad = 0.8; m.app = Object.assign({}, m.app, { skin: 0x3a0c06 }); m.equip = Object.assign({}, m.equip, { main: 'execaxe' }); m.ai = new BossAI(m, { x: c0.x, z: c0.z }, 'balrog'); m.ai.L = 35; m.ai.fighter.skill = 0.9; recalc(m); lookChanged(m); d.mobs.push(m.id); }
     return d;
   }
   function mineHail(c, d) { c.msg(`Level ${d.depth}: ${S.MINE.names[d.depth] || 'the deep'}. ${Object.keys(S.MINE.ores[d.depth] || {}).map(k => S.ORES[k].name).join(', ')} in the rock.${d.depth >= S.MINE.depth ? ' Something vast is burning down here.' : d.depth === S.MINE.depth - 1 ? ' The way down from here glows red. Nobody comes back from it.' : ''} The blue way leads back to the surface.`, d.depth >= 5 ? 'bad' : 'info'); }
@@ -6369,7 +6927,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); running = false; clearTimeout(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { try { gcObs && gcObs.disconnect(); loopMon && loopMon.disable(); } catch (e) { } running = false; clearTimeout(loop); for (const cl of clients) { try { stashProfile(cl); if (cl.joined && !cl.match) saveCompanions(cl.name); } catch (e) { } } save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { tick, FORTS, structOut, spawnCattleHerd, stepPower, powerOp, ev, cgBuild, tryCast, sendProg, shipOp, shipCode, stepShips, dropAction, reefBanks, critters, stepCritters, stepGulls, GullAI, Salv, stepSalvage, salvageOp, roadProps, craft, lookChanged, packOn, quiverFix, invAdd, fireOp, sever, startRoll, startRoll, fortOp, stepFortAddons, shopOp, useAction: typeof useAction === 'function' ? useAction : null, takeItem, knockDown, townPopulate, stepPeddler, hwTrade, vendorOp, vendorOut, makeMine, mineEnter, usePortal, dungeons, portals, dunFree, petOp, petOf, petOut, animalUse, hostileTo, tryClimb, grabLog, dropCarry, dropAction, logWoods, spawnPlayer, deathTotem, mobaBarrel, towerRuin, laneOp, mobaBots, shopOp, mobaGain, mobaSpend, mobaWave, useAbility, damageTower, die, command, mobaJoin, mobaLeave, mobaEnd, match: () => Match, storeOp, plotUse, hwPickJob, hwFind, hwMembers, hwInv, hurt, stepWildlife, sleepIn, wake, shipFurniture, wallCross, hostileTo, TOWN, castSkill, stepWardens, hwRaidStep, findPath, losClear, navBuild, NAV, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, fireBroadside, stepProjectiles, projs } };
+  return { stop, port, world: W, save, _debug: { tick, stepRanged, combatSight, moveChar, updateCombat, BossAI, stepRings, FORTS, structOut, spawnCattleHerd, stepPower, powerOp, ev, cgBuild, tryCast, sendProg, shipOp, shipCode, stepShips, dropAction, reefBanks, critters, stepCritters, stepGulls, GullAI, Salv, stepSalvage, salvageOp, roadProps, craft, lookChanged, packOn, quiverFix, invAdd, fireOp, sever, startRoll, startRoll, fortOp, stepFortAddons, shopOp, useAction: typeof useAction === 'function' ? useAction : null, takeItem, knockDown, townPopulate, stepPeddler, hwTrade, vendorOp, vendorOut, makeMine, mineEnter, usePortal, dungeons, portals, dunFree, petOp, petOf, petOut, animalUse, hostileTo, tryClimb, grabLog, dropCarry, dropAction, logWoods, spawnPlayer, deathTotem, mobaBarrel, towerRuin, laneOp, mobaBots, shopOp, mobaGain, mobaSpend, mobaWave, useAbility, damageTower, die, command, mobaJoin, mobaLeave, mobaEnd, match: () => Match, storeOp, plotUse, hwPickJob, hwFind, hwMembers, hwInv, hurt, stepWildlife, sleepIn, wake, shipFurniture, wallCross, hostileTo, TOWN, castSkill, stepWardens, hwRaidStep, findPath, losClear, navBuild, NAV, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, fireBroadside, stepProjectiles, projs } };
 }
 
 module.exports = { start, VERSION };

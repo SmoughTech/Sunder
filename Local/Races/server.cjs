@@ -39,7 +39,7 @@ function patch(source){
       const plan = S.playBodies.plans[t.race];
       if (plan) {
         const d=S.playBodies.melee(plan,t,a,fx,fz,cosLim,reach);
-        if(d!==null&&(d<=.9||losClear(a.x,a.z,t.x,t.z)))cands.push({t,d});
+        if(d!==null&&combatSight(a,t))cands.push({t,d});
         continue;
       }
       const d = Math.hypot(dx, dz) - (t.rad - 0.3); if (d > reach || d < 0.01) continue;`);

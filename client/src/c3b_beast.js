@@ -134,6 +134,13 @@ class Beast {
       if (P.wings) for (const wg of P.wings) { const sd = wg.userData.sd; if (dead) { wg.rotation.set(0, 0, sd * 0.5); wg.userData.tip.rotation.set(0, 0, -sd * 0.9); wg.scale.set(1, 1, 1); } else { wg.rotation.set(0, -sd * 1.25 * (1 - f), sd * (f * (0.1 + w * 0.6) - (1 - f) * 0.35)); wg.userData.tip.rotation.set(0, -sd * 0.5 * (1 - f) * 0 , sd * f * (w * 0.5 - 0.2) + sd * (1 - f) * 0.2); wg.scale.set(1 - 0.55 * (1 - f), 1, 1); } }
       if (P.legs) for (const l of P.legs) l.visible = f < 0.6 || dead; }
     else if (this.sp === 'wisp') { g.rotation.set(0, t * 1.5, 0); const s = dead ? Math.max(0.01, 1 - (this.deadT || 0) * 2) : 1 + Math.sin(t * 5) * 0.12; if (P.core) P.core.scale.setScalar(s); if (P.glow) P.glow.scale.setScalar(s * 1.6); if (P.motes) P.motes.forEach((m, i) => { const a = t * 2 + i * 2.1; m.position.set(Math.cos(a) * 0.4, Math.sin(t * 3 + i) * 0.2, Math.sin(a) * 0.4); }); }
+    if (this.attackCue) {
+      const { wind, hit } = this.attackCue;
+      g.position.y += .115 * hit - .08 * wind;
+      g.rotation.x += .24 * wind - .17 * hit;
+      if (P.throat) P.throat.scale.multiplyScalar(1 + .4 * wind);
+      if (P.cap) P.cap.scale.y *= 1 - .28 * wind;
+    }
     this.y = 0; const h = 0.5; this._head = (this._head || new V3()).set(0, 1, 0.2); this._neck = (this._neck || new V3()).set(0, 0.8, 0.1); this._sh = (this._sh || new V3()).set(0, 0.6, 0.1); this._hp = (this._hp || new V3()).set(0, 0.4, -0.1); this._fl = (this._fl || new V3()).set(0, 0, h * 0.4); this._hl = (this._hl || new V3()).set(0, 0, -h * 0.4);
     if (!this.body) this.body = { position: new V3(0, 0.4, 0) }; this.syncJ();
   }
@@ -142,7 +149,8 @@ class Beast {
     const P = this.crabParts, g = this.root, dead = this.state === 'dead', bite = this.bite >= 0 ? Math.sin(Math.min(1, this.bite / 0.45) * Math.PI) : 0; this.ph = (this.ph || 0) + (dt || 0.016) * (3 + sp * 5);
     g.rotation.set(dead ? 0 : Math.sin(this.ph * 2) * 0.03 * Math.min(1, sp), this.rYaw, dead ? Math.min(Math.PI, (this.deadT || 0) * 3) : Math.sin(this.ph) * 0.06 * Math.min(1, sp), 'YXZ'); if (!dead) g.position.y += Math.abs(Math.sin(this.ph * 2)) * 0.03 * Math.min(1, sp);
     P?.legs.forEach((l, i) => { const k = i % 4, sd = i < 4 ? 1 : -1; l.rotation.z = sd * (0.55 + Math.sin(this.ph * 2 + k * 0.8 + (sd > 0 ? 0 : Math.PI)) * 0.25 * Math.min(1, sp + 0.1)); l.rotation.y = Math.cos(this.ph * 2 + k * 0.8) * 0.2 * Math.min(1, sp); });
-    P?.claws.forEach((c, i) => { c.rotation.x = -0.3 - bite * 0.6; c.userData.pin.rotation.y = (i ? -1 : 1) * (0.15 + bite * 0.5 + Math.max(0, Math.sin(G.time * 2 + i)) * 0.1); });
+    if (P && this.attackCue) g.rotation.x -= .19 * this.attackCue.wind - .16 * this.attackCue.hit;
+    P?.claws.forEach((c, i) => { c.rotation.x = -0.3 - bite * 0.6 - (this.attackCue?.wind || 0) * .64; c.userData.pin.rotation.y = (i ? -1 : 1) * (0.15 + bite * 0.5 + Math.max(0, Math.sin(G.time * 2 + i)) * 0.1); });
     this.y = 0; const h = 0.5; this._head = (this._head || new V3()).set(0, 0.6, 0.6); this._neck = (this._neck || new V3()).set(0, 0.5, 0.3); this._sh = (this._sh || new V3()).set(0, 0.4, 0.2); this._hp = (this._hp || new V3()).set(0, 0.4, -0.2); this._fl = (this._fl || new V3()).set(0, 0, h * 0.4); this._hl = (this._hl || new V3()).set(0, 0, -h * 0.4);
     if (!this.body) this.body = { position: new V3(0, 0.4, 0) }; this.syncJ();
   }
@@ -256,6 +264,7 @@ class Beast {
     const ph = this.phase, mv = clamp(sp / 1.2, 0, 1);
     if (D.boat) return this.poseBoat(sp);
     if (D.sea) return this.poseSea(sp);
+    if (this.attackCue) EnemyTell.sample(this);
     if (D.fae) return this.poseFae(sp, dt);
     if (D.crab) return this.poseCrab(sp, dt);
     if (this.fall > 0) {

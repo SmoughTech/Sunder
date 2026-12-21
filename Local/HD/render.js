@@ -443,7 +443,7 @@ const playHD=(()=>{
  }
  // Give the short striking arc first use of spare animation time.
  function cadence(e,c){
-   if(e.near&&(e.custom||c.combat.st==='strike'))return 1;
+   if(e.near&&(e.custom||c.attackCue||c.combat.st==='strike'))return 1;
    return e.near?2:e.far?6:3
  }
  function avatar(c,dt,self,spare,onDeck){

@@ -183,7 +183,7 @@ const DreadStage=(()=>{
       if(dead&&!o.fell&&rest>.55){dust.burst(J.pelvis,1.5);o.fell=true}
       if(!dead)o.fell=false
     }
-    DreadRig.pose(m,J,t,{damage:min(1,max(0,1-health/o.top)),wind:o.wind,attack:o.attack,hit:o.hit,
+    DreadRig.pose(m,J,t,{damage:min(1,max(0,1-health/o.top)),wind:max(o.wind,c.attackCue?.wind||0),attack:max(o.attack,c.attackCue?.hit||0),hit:o.hit,
       dead:rest,offset:o.offset,grip:c.armed&&c.weaponObj,move:min(1,speed*.32)});
     for(const k of ['position','normal','color'])o.geo.attributes[k].needsUpdate=true;
     o.posed=true

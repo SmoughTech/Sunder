@@ -1375,21 +1375,26 @@
     centaur: { name: 'Centaur war camp', boss: 'centaur', mobs: ['archer', 'archer', 'archer', 'bandit'] }
   };
   /* each boss's moves: rings on the ground that fill in before they hit, and volleys of projectiles */
+  // n is the number of lanes, waves the number of releases. Pulse reserves two lanes as exits.
+  const fan = (n, waves, dmg, cd) => ({ k: 'fan', n, waves, dmg, cd, t: 0.8, speed: 13, interval: 0.52 });
+  const pulse = (n, waves, dmg, cd) => ({ k: 'pulse', n, waves, dmg, cd, t: 1.05, speed: 10, interval: 0.72 });
+  const spiral = (n, waves, dmg, cd) => ({ k: 'spiral', n, waves, dmg, cd, t: 1.1, speed: 9, interval: 0.21 });
   const BOSS_MOVES = {
-    black_knight: [{ k: 'slam', r: 3.4, t: 1.4, dmg: 26, cd: 9 }],
-    king_crab: [{ k: 'slam', r: 4.6, t: 1.3, dmg: 36, cd: 8 }, { k: 'rings', n: 4, r: 2.6, t: 1.6, dmg: 28, cd: 11 }, { k: 'summon', kind: 'crab', n: 3, t: 1.0, cd: 18 }, { k: 'charge', t: 0.7, speed: 11, dur: 1.0, dmg: 30, cd: 13 }],
-    treant: [{ k: 'rings', n: 5, r: 2.4, t: 1.6, dmg: 30, cd: 9 }, { k: 'slam', r: 4.4, t: 1.4, dmg: 34, cd: 10 }, { k: 'summon', kind: 'sporeling', n: 3, t: 1.2, cd: 20 }],
-    pirate_captain: [{ k: 'volley', proj: 'ball', n: 2, speed: 45, dmg: 28, spread: 0.07, cd: 6 }, { k: 'slam', r: 3.2, t: 1.1, dmg: 24, cd: 8 }, { k: 'summon', kind: 'pirate', n: 2, t: 1.0, cd: 22 }],
-    warden: [{ k: 'slam', r: 3.8, t: 1.3, dmg: 24, cd: 8 }, { k: 'charge', t: 0.65, speed: 13, dur: 1.0, dmg: 24, cd: 11 }, { k: 'rings', n: 4, r: 2.4, t: 1.6, dmg: 26, cd: 13 }],
-    warden1: [{ k: 'slam', r: 3.8, t: 1.3, dmg: 22, cd: 8 }, { k: 'charge', t: 0.65, speed: 13, dur: 1.0, dmg: 22, cd: 11 }, { k: 'summon', kind: 'zombie', n: 3, t: 1.2, cd: 22 }],
-    warden2: [{ k: 'phase', t: 0.4, dur: 2.6, cd: 12 }, { k: 'blink', t: 0.35, cd: 8 }, { k: 'wail', r: 7, t: 0.8, cd: 14 }, { k: 'slam', r: 3.4, t: 1.2, dmg: 22, cd: 9 }],
-    warden3: [{ k: 'volley', proj: 'spark', n: 5, speed: 17, dmg: 16, spread: 0.16, cd: 5 }, { k: 'blink', t: 0.35, cd: 7 }, { k: 'rings', n: 4, r: 2.2, t: 1.5, dmg: 26, cd: 10, zap: 1 }, { k: 'slam', r: 3.4, t: 1.2, dmg: 24, cd: 10 }],
-    warden4: [{ k: 'drain', r: 6.5, t: 1.1, dmg: 14, cd: 9 }, { k: 'charge', t: 0.6, speed: 14, dur: 1.0, dmg: 26, cd: 10 }, { k: 'slam', r: 3.6, t: 1.2, dmg: 26, cd: 9 }],
-    warden5: [{ k: 'slam', r: 4.8, t: 1.5, dmg: 32, cd: 8, kd: 1 }, { k: 'charge', t: 0.7, speed: 12, dur: 1.1, dmg: 30, cd: 12 }, { k: 'rings', n: 5, r: 2.6, t: 1.7, dmg: 30, cd: 12 }],
-    minotaur: [{ k: 'slam', r: 4.2, t: 1.3, dmg: 34, cd: 8 }, { k: 'charge', t: 0.7, speed: 12, dur: 1.1, dmg: 30, cd: 11 }],
-    giant: [{ k: 'rings', n: 4, r: 2.6, t: 1.7, dmg: 38, cd: 9 }, { k: 'volley', proj: 'boulder', n: 3, speed: 15, dmg: 30, spread: 0.22, cd: 7 }, { k: 'slam', r: 5.0, t: 1.5, dmg: 30, cd: 12 }],
-    eye: [{ k: 'volley', proj: 'spark', n: 5, speed: 17, dmg: 18, spread: 0.18, cd: 3.2 }, { k: 'rings', n: 5, r: 2.2, t: 1.5, dmg: 30, cd: 7.5, zap: 1 }],
-    centaur: [{ k: 'charge', t: 0.6, speed: 15, dur: 1.0, dmg: 32, cd: 8 }, { k: 'slam', r: 3.6, t: 1.1, dmg: 28, cd: 7 }, { k: 'volley', proj: 'arrow', n: 5, speed: 34, dmg: 22, spread: 0.12, cd: 9 }]
+    balrog: [spiral(4, 12, 21, 12), fan(9, 3, 22, 8), { k: 'slam', r: 4.8, t: 1.35, dmg: 55, cd: 9 }, { k: 'charge', t: 0.8, speed: 13, dur: 0.85, dmg: 42, cd: 13 }],
+    black_knight: [{ k: 'charge', t: 0.7, speed: 12, dur: 0.8, dmg: 21, cd: 10 }, fan(7, 2, 13, 7), { k: 'slam', r: 3.4, t: 1.4, dmg: 26, cd: 9 }],
+    king_crab: [pulse(16, 2, 16, 9), { k: 'slam', r: 4.6, t: 1.3, dmg: 36, cd: 8 }, { k: 'rings', n: 4, r: 2.6, t: 1.6, dmg: 28, cd: 11 }, { k: 'summon', kind: 'crab', n: 3, t: 1.0, cd: 18 }, { k: 'charge', t: 0.7, speed: 11, dur: 1.0, dmg: 30, cd: 13 }],
+    treant: [fan(9, 3, 16, 8), { k: 'rings', n: 5, r: 2.4, t: 1.6, dmg: 30, cd: 9 }, { k: 'slam', r: 4.4, t: 1.4, dmg: 34, cd: 10 }, { k: 'summon', kind: 'sporeling', n: 3, t: 1.2, cd: 20 }],
+    pirate_captain: [{ k: 'charge', t: 0.6, speed: 12, dur: 0.7, dmg: 20, cd: 11 }, { k: 'volley', proj: 'ball', n: 2, speed: 45, dmg: 28, spread: 0.07, cd: 6 }, { k: 'slam', r: 3.2, t: 1.1, dmg: 24, cd: 8 }, { k: 'summon', kind: 'pirate', n: 2, t: 1.0, cd: 22 }],
+    warden: [fan(7, 2, 13, 8), { k: 'slam', r: 3.8, t: 1.3, dmg: 24, cd: 8 }, { k: 'charge', t: 0.65, speed: 13, dur: 1.0, dmg: 24, cd: 11 }, { k: 'rings', n: 4, r: 2.4, t: 1.6, dmg: 26, cd: 13 }],
+    warden1: [fan(7, 2, 12, 8), { k: 'slam', r: 3.8, t: 1.3, dmg: 22, cd: 8 }, { k: 'charge', t: 0.65, speed: 13, dur: 1.0, dmg: 22, cd: 11 }, { k: 'summon', kind: 'zombie', n: 3, t: 1.2, cd: 22 }],
+    warden2: [pulse(16, 2, 13, 8), { k: 'phase', t: 0.4, dur: 2.6, cd: 12 }, { k: 'blink', t: 0.35, cd: 8 }, { k: 'wail', r: 7, t: 0.8, cd: 14 }, { k: 'slam', r: 3.4, t: 1.2, dmg: 22, cd: 9 }],
+    warden3: [spiral(4, 11, 11, 10), { k: 'volley', proj: 'spark', n: 5, speed: 17, dmg: 16, spread: 0.16, cd: 5 }, { k: 'blink', t: 0.35, cd: 7 }, { k: 'rings', n: 4, r: 2.2, t: 1.5, dmg: 26, cd: 10, zap: 1 }, { k: 'slam', r: 3.4, t: 1.2, dmg: 24, cd: 10 }],
+    warden4: [fan(9, 3, 12, 8), pulse(16, 2, 12, 12), { k: 'drain', r: 6.5, t: 1.1, dmg: 14, cd: 9 }, { k: 'charge', t: 0.6, speed: 14, dur: 1.0, dmg: 26, cd: 10 }, { k: 'slam', r: 3.6, t: 1.2, dmg: 26, cd: 9 }],
+    warden5: [spiral(4, 12, 12, 11), pulse(18, 3, 14, 10), { k: 'slam', r: 4.8, t: 1.5, dmg: 32, cd: 8, kd: 1 }, { k: 'charge', t: 0.7, speed: 12, dur: 1.1, dmg: 30, cd: 12 }, { k: 'rings', n: 5, r: 2.6, t: 1.7, dmg: 30, cd: 12 }],
+    minotaur: [pulse(18, 3, 17, 9), fan(7, 2, 15, 11), { k: 'slam', r: 4.2, t: 1.3, dmg: 34, cd: 8 }, { k: 'charge', t: 0.7, speed: 12, dur: 1.1, dmg: 30, cd: 11 }],
+    giant: [pulse(18, 3, 18, 10), { k: 'rings', n: 4, r: 2.6, t: 1.7, dmg: 38, cd: 9 }, { k: 'volley', proj: 'boulder', n: 3, speed: 15, dmg: 30, spread: 0.22, cd: 7 }, { k: 'slam', r: 5.0, t: 1.5, dmg: 30, cd: 12 }],
+    eye: [spiral(4, 12, 14, 9), pulse(18, 3, 15, 11), { k: 'volley', proj: 'spark', n: 5, speed: 17, dmg: 18, spread: 0.18, cd: 3.2 }, { k: 'rings', n: 5, r: 2.2, t: 1.5, dmg: 30, cd: 7.5, zap: 1 }],
+    centaur: [fan(9, 3, 16, 8), { k: 'charge', t: 0.6, speed: 15, dur: 1.0, dmg: 32, cd: 8 }, { k: 'slam', r: 3.6, t: 1.1, dmg: 28, cd: 7 }, { k: 'volley', proj: 'arrow', n: 5, speed: 34, dmg: 22, spread: 0.12, cd: 9 }]
   };
   /* boss camps all over the map: the weaker kinds near the starter town, the worst ones far away */
   const CAMP_BAND = { knight: [0.06, 0.3, 3], centaur: [0.22, 0.6, 3], minotaur: [0.4, 0.78, 3], giant: [0.5, 0.9, 3], eye: [0.6, 1, 3] };

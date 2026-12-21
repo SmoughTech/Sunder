@@ -64,9 +64,11 @@ class Monster {
     const D = this.D, r = this.root, sp = this.speed, mv = clamp(sp / 2, 0, 1), s = D.s;
     const gy = this.gy ?? GH(this.pos.x, this.pos.z); r.position.set(this.pos.x, gy, this.pos.z); r.rotation.set(0, this.rYaw, 0);
     this.phase += dt * sp / (D.kind === 'centaur' ? 2.4 : 1.1 * s) * Math.PI * 2; const ph = this.phase;
-    const sw = this.bite >= 0 ? this.bite / 0.6 : -1, ca = this.castA;
+    const cue = this.attackCue && EnemyTell.sample(this);
+    if (cue) this.castA = cue.light; // Dread uses this for expressions and emissive inlays.
+    const sw = this.bite >= 0 ? this.bite / 0.6 : -1, ca = cue ? 0 : this.castA;
     if (D.kind === 'eye') {
-      const e = this.eyeG; e.position.y = 2.1 + Math.sin(this.t * 1.6) * 0.15 - (this.fall > 0 ? ease(this.fall) * 1.6 : 0); e.rotation.x = this.fall > 0 ? ease(this.fall) * 1.2 : Math.sin(this.t * 0.7) * 0.06;
+      const e = this.eyeG; e.rotation.z = 0; e.position.y = 2.1 + Math.sin(this.t * 1.6) * 0.15 - (this.fall > 0 ? ease(this.fall) * 1.6 : 0); e.rotation.x = this.fall > 0 ? ease(this.fall) * 1.2 : Math.sin(this.t * 0.7) * 0.06;
       this.glow.material.opacity = 0.25 + ca * 0.7; this.glow.visible = this.alive; const pul = 1 + ca * 0.08 * Math.sin(this.t * 20); e.scale.setScalar(pul);
     } else {
       const fall = this.fall > 0 ? ease(this.fall) : 0; this.body.rotation.x = -fall * Math.PI / 2 * 0.98; this.body.position.y = fall * 0.25 * s;
@@ -76,7 +78,7 @@ class Monster {
         this.torso.rotation.x = 0.08 + (sw >= 0 ? (sw < 0.45 ? -0.25 * sw / 0.45 : 0.45 * Math.sin((sw - 0.45) / 0.55 * Math.PI)) : 0) + ca * -0.15;
       } else {
         this.legs.forEach(L => { const p = ph + (L.front ? 0 : Math.PI) + (L.sd > 0 ? Math.PI / 2 : 0); L.h.rotation.x = Math.sin(p) * 0.6 * mv; L.k.rotation.x = Math.max(0, Math.cos(p)) * 0.9 * mv; });
-        this.hips.position.y = 1.15 + Math.abs(Math.sin(ph)) * 0.05 * mv; this.torso.rotation.x = -0.1 + (sw >= 0 ? 0.4 * Math.sin(sw * Math.PI) : 0);
+        this.torso.rotation.y = 0; this.hips.position.y = 1.15 + Math.abs(Math.sin(ph)) * 0.05 * mv; this.torso.rotation.x = -0.1 + (sw >= 0 ? 0.4 * Math.sin(sw * Math.PI) : 0);
       }
       const [aL, aR] = this.arms; const swing = Math.sin(ph) * 0.4 * mv;
       aL.sh.rotation.set(-swing - ca * 2.6, 0, -0.15 - ca * 0.3); aL.el.rotation.x = -0.3 - ca * 0.4;
@@ -85,6 +87,7 @@ class Monster {
       aR.sh.rotation.set(rx - ca * 2.4, 0, 0.15 + ca * 0.3); aR.el.rotation.x = ez - ca * 0.3; aR.hand.rotation.x = 1.3;
       if (this.neck) this.neck.rotation.x = -0.1 + ca * -0.3;
     }
+    if (cue) EnemyTell.boss(this, cue);
     // points the rest of the game uses (tags, blood, rings)
     const top = this.root.localToWorld(_mT.set(0, D.kind === 'eye' ? 2.9 : (this.headY + 0.2) * s, 0));
     this.joints.headTop.copy(top); this.joints.pelvis.set(this.pos.x, gy + (D.kind === 'eye' ? 2.1 : 1.0 * s), this.pos.z); this.joints.neck.copy(this.joints.pelvis).lerp(top, 0.75); this.joints.sternum.copy(this.joints.pelvis).lerp(top, 0.5);
@@ -95,6 +98,218 @@ class Monster {
   dispose() { this.gone = true; scene.remove(this.root); if (this.tag) scene.remove(this.tag); if (this.ring) scene.remove(this.ring); }
 }
 const _mT = new V3();
+
+/* Time the body and the hand flare from the same attack event. The network
+   owns movement and damage. The poses are offsets on the normal gait, before
+   the grip, hand IK and HD/Dread skinning passes. */
+const EnemyTell = (() => {
+  // Each pair is anticipation, release. Hand targets are relative to the
+  // chest in the character's right/up/forward basis. The last three values
+  // are the grip axis. A held weapon stays attached through the follow-through.
+  function key(turn, lean, drop, right, left, blade) { return { turn, lean, drop, right, left, blade }; }
+  function move(color, time, from, to) { return { color: new THREE.Color(color), time, from, to }; }
+  const moves = {
+    throw: move(0xffdb90, .53,
+      key(.63,-.21,.1, [.34,.42,-.14],[-.18,.12,.52], [.31,.85,-.41]),
+      key(-.42,.35,.08, [.07,.13,.61],[-.41,-.24,-.1], [-.3,.04,1])),
+    aim: move(0xffdf9a, .46,
+      key(.14,.14,.08, [.24,.31,.29],[-.19,.04,.38], [.12,.52,.87]),
+      key(-.14,-.07,.04, [.08,.17,.58],[-.22,-.09,.1], [.02,.1,1])),
+    fan: move(0xff702e, .83,
+      key(.72,-.1,.13, [.61,.22,.06],[-.11,.07,.42], [.79,.59,.22]),
+      key(-.61,.22,.12, [-.16,.05,.49],[-.52,-.08,.15], [-.74,.11,.66])),
+    spiral: move(0xae66ff, 1,
+      key(-.47,-.19,.05, [.36,.48,.16],[-.53,-.22,.12], [.38,.88,.29]),
+      key(.31,.11,.05, [.64,.08,.27],[-.64,.08,.27], [.7,.28,.65])),
+    pulse: move(0xff2857, 1,
+      key(0,.36,.24, [.055,.08,.27],[-.055,.08,.27], [.02,1,.19]),
+      key(0,-.26,.01, [.68,.18,.14],[-.68,.18,.14], [.8,.48,.36])),
+    volley: move(0x83d8ff, .45,
+      key(.34,-.16,.06, [.36,.36,.17],[-.21,.02,.42], [.21,.76,.64]),
+      key(-.19,.19,.12, [.1,.1,.58],[-.18,.04,.47], [.04,.04,1])),
+    slam: move(0xff7637, 1,
+      key(.23,-.25,.04, [.2,.61,.04],[-.21,.53,.17], [.16,.74,-.65]),
+      key(-.14,.73,.29, [.08,-.34,.44],[-.18,-.32,.4], [-.04,-.57,.84])),
+    rings: move(0xa694ff, 1.1,
+      key(-.1,-.24,.03, [.35,.53,.21],[-.35,.53,.21], [.12,1,.09]),
+      key(.04,.38,.14, [.46,-.14,.43],[-.46,-.14,.43], [.23,-.48,.88])),
+    charge: move(0xff582b, .78,
+      key(.43,.46,.24, [.31,-.19,-.19],[-.17,.21,.42], [.22,.08,1]),
+      key(.21,.53,.07, [.19,.05,.36],[-.19,.15,.49], [-.05,.06,1])),
+    drain: move(0xe53477, 1,
+      key(-.16,.31,.13, [.28,.13,.53],[-.28,.13,.53], [.08,.14,1]),
+      key(.17,-.25,.06, [.09,.18,.22],[-.09,.18,.22], [.23,.92,.36])),
+    summon: move(0x93ffb7, .8,
+      key(-.14,.32,.22, [.49,-.24,.24],[-.49,-.24,.24], [.48,-.36,.82]),
+      key(.17,-.23,.01, [.44,.47,.19],[-.44,.47,.19], [.26,.96,.18]))
+  };
+  moves.rush = moves.charge;
+  const active = new Map();
+  function clear(c) { active.delete(c); c.attackCue = null; }
+  function start(entry, e) {
+    const c = entry.c;
+    if (c.isPlayer || c === G.player || entry.look.kind === 'player') return false;
+    if (e.s === 'cancel') { clear(c); return false; }
+    const s = e.s || 'summon', pose = moves[s];
+    // Preserve sound for legacy instantaneous casts such as phase and blink.
+    if (!pose?.from) return true;
+    const t = Number.isFinite(e.t) && e.t > 0 ? e.t : pose.time;
+    const span = Number.isFinite(e.span) ? clamp(e.span, 0, 8) : 0;
+    // Free the left hand to throw while carrying a weapon. A shield or
+    // second weapon keeps its grip, so use the main arm to launch instead.
+    const left = s === 'throw' && !!c.weaponObj && !c.offObj && c.hasLeftHand();
+    c.attackCue = { s, pose, start: G.time, t, span, left, wind: 0, hit: 0,
+      dx: e.dx || 0, dz: e.dz || 0, direction: e.turn < 0 ? -1 : 1,
+      interval: e.interval > 0 ? e.interval : s === 'volley' ? .14 : s === 'spiral' ? .21 : span || 1,
+      minor: s === 'aim' || s === 'throw' || s === 'rush' };
+    active.set(c, entry);
+    return !!sample(c);
+  }
+  function sample(c) {
+    const a = c.attackCue, age = G.time - a.start, after = age - a.t;
+    const entry = active.get(c);
+    if (!entry || Net.chars.get(entry.id) !== entry || entry.c !== c || entry.asleep || c.gone ||
+        !c.alive || c.state !== 'active' || c.hiddenFx || c.fow || c.frozen > 0 || c.sleeping ||
+        c.combat?.st === 'stagger' || (after > 0 && (c.combat?.st === 'windup' || c.combat?.st === 'strike')) ||
+        age < 0 || after > a.span + .38) {
+      clear(c); return null;
+    }
+    const p = age / a.t, release = ease((p - .72) / .28);
+    // Ease back between fan rows and contract before each new pulse. The
+    // host shortens the interval when enraged, so drive recoil by wave phase.
+    const wave = clamp(after, 0, a.span) / a.interval;
+    const reload = Math.sin(wave * Math.PI) ** 2 * (a.s === 'pulse' ? .92 : a.s === 'fan' ? .64 : 0);
+    const w = a.wind = ease(p / .65) * (1 - release) + reload;
+    const h = a.hit = release * (1 - reload) * (1 - ease((after - a.span - .04) / .34));
+    const { from, to } = a.pose;
+    a.turn = from.turn * w + to.turn * h;
+    a.lean = from.lean * w + to.lean * h;
+    a.drop = from.drop * w + to.drop * h;
+    a.sweep = a.s === 'spiral' ? h * a.direction * Math.sin(wave * Math.PI / 3) : 0;
+    a.kick = a.s === 'volley' ? h * Math.sin(2 * Math.PI * wave) : 0;
+    a.turn += .59 * a.sweep;
+    if (a.left) a.turn *= -1;
+    a.lean -= .07 * a.kick;
+    a.p = clamp(p, 0, 1);
+    a.light = ease(p / .3) * (1 - ease((after - a.span) / .17));
+    return a;
+  }
+  function blend(v, a, field, sign) {
+    const u = a.pose.from[field], b = a.pose.to[field], w = a.wind, h = a.hit, rest = 1 - w - h;
+    v.x = v.x * rest + (u[0] * w + b[0] * h) * sign;
+    v.y = v.y * rest + u[1] * w + b[1] * h;
+    v.z = v.z * rest + u[2] * w + b[2] * h;
+  }
+  function hands(a, right, left, blade, type) {
+    // Keep the bow string and firearm sockets on their replicated draw/reload.
+    if (type === 'bow' || type === 'gun' || type === 'xbow') return;
+    blend(a.left ? left : right, a, 'right', a.left ? -1 : 1);
+    blend(a.left ? right : left, a, 'left', a.left ? -1 : 1);
+    if (!a.left) blend(blade, a, 'blade', 1);
+    right.y += .24 * a.sweep; left.y -= .24 * a.sweep;
+    right.z -= .08 * a.kick;
+  }
+  function raise(p) { return Math.atan2(Math.max(.04, p[2]), .075 - p[1]); }
+  function boss(c, a) {
+    const w = a.wind, h = a.hit;
+    if (c.eyeG) {
+      const e = c.eyeG, pulse = a.s === 'pulse';
+      e.position.y += (pulse ? -.44 : .51) * w - .17 * h;
+      e.rotation.x += a.lean * .55 + a.kick * .12;
+      e.rotation.z = a.turn;
+      e.scale.set(1 + .15 * h, 1 - (pulse ? .4 : .16) * w + .22 * h, 1 + .12 * w);
+      c.glow.material.opacity = .25 + .69 * a.light;
+      return;
+    }
+    // Fold the legs as the pelvis drops, keeping the feet under the hips.
+    const bend = Math.acos(1 - a.drop / .91);
+    c.hips.position.y -= Math.max(0, a.drop - .14 * Math.sin(bend));
+    for (const l of c.legs) { l.h.rotation.x -= bend; l.k.rotation.x += 2 * bend; }
+    c.torso.rotation.x += a.lean; c.torso.rotation.y += a.turn;
+    // The club and axe run up the grip's Y axis. Roll the crown through
+    // vertical on the downswing, ending with the striking end at ground level.
+    if (a.s === 'slam') c.arms[1].hand.rotation.x += .73 * w + 1.04 * h;
+    c.neck.rotation.x -= .59 * a.lean;
+    for (let i = 0; i < 2; i++) {
+      const arm = c.arms[i], side = i ? 1 : -1, field = i ? 'right' : 'left';
+      const u = a.pose.from[field], v = a.pose.to[field], rest = 1 - w - h;
+      // Drive these long, jointed arms from the same silhouette as the human
+      // targets, interpolating angles so overhead attacks trace an arc.
+      const lift = raise(u) * w + raise(v) * h + .42 * side * a.sweep - .14 * a.kick;
+      const spread = (u[0] * w + v[0] * h) * side;
+      arm.sh.rotation.x = arm.sh.rotation.x * rest - lift + .26 * (w + h);
+      arm.sh.rotation.z = arm.sh.rotation.z * rest + side * (1.94 * spread - .15 * (w + h));
+      arm.el.rotation.x = arm.el.rotation.x * rest - .68 * w - .29 * h;
+    }
+  }
+
+  // All enemies share one draw. A contracting orbit marks a boss windup,
+  // a small glint marks an ordinary shot, and the dark rim survives on snow.
+  const p = new V3(), scale = new V3(), front = new V3(), mat4 = new THREE.Matrix4(), white = new THREE.Color(0xffffff);
+  let flares;
+  function buildFlares() {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 96;
+    const ctx = canvas.getContext('2d'), g = ctx.createRadialGradient(48,48,0,48,48,48);
+    g.addColorStop(0,'white'); g.addColorStop(.27,'white');
+    g.addColorStop(.34,'rgba(255,255,255,.91)'); g.addColorStop(.38,'rgba(45,41,60,.77)');
+    g.addColorStop(.44,'rgba(255,255,255,.43)'); g.addColorStop(1,'rgba(255,255,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(0,0,96,96);
+    const material = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas),
+      transparent: true, depthWrite: false, toneMapped: false });
+    const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1), material, 512);
+    // Three r128 allocates the color attribute for the current live count.
+    m.setColorAt(0, white); m.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    m.name = 'Enemy windups'; m.count = 0; m.frustumCulled = false; m.renderOrder = 2;
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    scene.add(m); return m;
+  }
+  function glint(size, color) {
+    if (flares.count >= flares.instanceMatrix.count) return;
+    flares.setMatrixAt(flares.count, mat4.compose(p, camera.quaternion, scale.set(size,size,1)));
+    flares.setColorAt(flares.count++, color);
+  }
+  function step() {
+    if (flares) { flares.visible = false; flares.count = 0; }
+    for (const c of active.keys()) {
+      const a = sample(c);
+      if (!a || !a.light) continue;
+      if (!flares) flares = buildFlares();
+      const j = c.drawJ || c.joints, wt = c.mainDef?.wtype;
+      if (c.eyeG) c.eyeG.localToWorld(p.set(0,0,1.04));
+      else if (c.monster) c.arms[1].hand.getWorldPosition(p);
+      else if (c.sp === 'king_crab') c.root.localToWorld(p.set(0,1.46,1.08));
+      else if (c.beast) { p.copy(j.headTop); p.y += .11; }
+      else {
+        p.copy(a.left || wt === 'bow' ? j.haL : j.haR);
+        if (wt === 'wand' || wt === 'gun' || wt === 'xbow')
+          p.addScaledVector(c.bladeDir, wt === 'wand' ? .34 : c.mainDef.twoH ? .52 : .24);
+      }
+      const factor = c.D?.s || (c.sp === 'king_crab' ? 1.8 : 1);
+      const size = factor * (a.minor ? .49 : .8) * (.53 + .47 * a.p - .15 * a.kick) * a.light;
+      // Put the center on the near side of the fist, preserving scene occlusion.
+      p.addScaledVector(front.subVectors(camera.position, p).normalize(), .2 * factor);
+      glint(size, a.pose.color); glint(size * .41, white);
+      if (a.s === 'rush' && a.p < 1) {
+        p.x += a.dx * .36; p.z += a.dz * .36; glint(size * .6, a.pose.color);
+        p.x += a.dx * .29; p.z += a.dz * .29; glint(size * .33, white);
+      }
+      if (!a.minor && a.p < 1) {
+        const r = (.58 - .45 * a.p) * factor, x = p.x, y = p.y, z = p.z;
+        for (let i = 0; i < 3; i++) {
+          const angle = i * 2.0944 + a.direction * a.p * (4 + a.p * 4);
+          p.set(x + r * Math.cos(angle), y + .61 * r * Math.sin(angle), z + r * Math.sin(angle));
+          glint(size * .32, a.pose.color);
+        }
+      }
+    }
+    if (flares?.count) {
+      flares.visible = true;
+      flares.instanceMatrix.needsUpdate = flares.instanceColor.needsUpdate = true;
+    }
+  }
+  return { start, sample, hands, boss, step };
+})();
 
 /* ground telegraphs: rings fill in, then land; a charge shows its lane */
 const Tele = {
@@ -114,6 +329,7 @@ const Tele = {
     this.list.push({ g, fill, out: base, t: 0, dur: e.t, kind: 'lane', len });
   },
   step(dt) {
+    EnemyTell.step();
     for (let i = this.list.length - 1; i >= 0; i--) {
       const T = this.list[i]; T.t += dt; const f = clamp(T.t / T.dur, 0, 1);
       if (T.kind === 'ring') { T.fill.scale.setScalar(0.05 + 0.95 * f); T.fill.material.opacity = 0.1 + 0.5 * f; T.out.material.opacity = 0.5 + 0.5 * Math.abs(Math.sin(T.t * (6 + f * 14))); }

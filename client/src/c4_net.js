@@ -1011,7 +1011,15 @@ function onEvent(e) {
     case 'ring': Tele.ring(e); break;
     case 'tele': Tele.lane(e); break;
     case 'poi': Camps.set(e.p); break;
-    case 'bcast': { const t = Net.chars.get(e.id); if (t) SFX.noise({ dur: 0.7, f: 160, f2: 80, q: 1.4, v: 0.4, type: 'lowpass', pos: t.c.pos.clone(), a: 0.1 }); break; }
+    case 'bcast': {
+      const t = Net.chars.get(e.id);
+      if (t && EnemyTell.start(t, e)) {
+        const minor = t.c.attackCue?.minor;
+        SFX.noise({ dur: minor ? .28 : .7, f: minor ? 700 : 160, f2: minor ? 320 : 80,
+          q: 1.4, v: minor ? .11 : .4, type: 'lowpass', pos: t.c.pos.clone(), a: .1 });
+      }
+      break;
+    }
     case 'igone': Items.remove(e.id); break;
     case 'pickup': if (e.id === Net.myId) SFX.pickup(); break;
     case 'craft': { const t = Net.chars.get(e.id); if (t) { if (e.id === Net.myId) SFX.pickup(); else SFX.click(t.c.pos); for (let i = 0; i < 10; i++) FXS.spawn(t.c.joints.haR, rand(-1, 1), rand(0, 2), rand(-1, 1), 0xf3d998, 0.4); } break; }

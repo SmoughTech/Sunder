@@ -155,9 +155,136 @@ const Town = {
 };
 
 /* ================= PROJECTILES & MAGIC EFFECTS (client) ================= */
+// All pattern shots share one draw, including the terrain marks and velocity
+// streaks. The solid rim of the orb is the host's 0.21 m collision radius.
+const ShotBatch = (() => {
+  function geometry(capacity) {
+    const g = new THREE.InstancedBufferGeometry(), vertices = [], indices = [];
+    for (let layer = 0; layer < 3; layer++) {
+      const i = layer * 4;
+      vertices.push(-1,-1,layer, 1,-1,layer, 1,1,layer, -1,1,layer);
+      indices.push(i,i+1,i+2, i,i+2,i+3);
+    }
+    g.setIndex(indices);
+    g.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+    for (const key of ['centerFloor', 'tailKind']) {
+      g.setAttribute(key, new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(THREE.DynamicDrawUsage));
+    }
+    g.instanceCount = 0;
+    return g;
+  }
+  const material = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide,
+    vertexShader: `
+      attribute vec4 centerFloor, tailKind;
+      varying vec3 local, tint;
+      void main() {
+        local = position;
+        float kind = tailKind.w;
+        bool thrown = kind > 3.5;
+        // Screen colours shared with the attack windups.
+        tint = kind < 1.5 ? vec3(.682,.40,1.) : kind < 2.5 ? vec3(1.,.439,.18)
+             : kind < 3.5 ? vec3(1.,.157,.341) : vec3(1.,.859,.565);
+        vec4 p = viewMatrix * vec4(centerFloor.xyz, 1.);
+        if (position.z < .5) {
+          vec3 ground = vec3(centerFloor.x,centerFloor.w+.045,centerFloor.z);
+          ground.xz += position.xy * (thrown ? .21 : .36);
+          p = viewMatrix * vec4(ground,1.);
+        } else if (position.z < 1.5) {
+          vec3 back = -mat3(viewMatrix) * tailKind.xyz;
+          vec2 side = vec2(-back.y,back.x) / max(.001,length(back.xy));
+          float t = .5 + .5*position.y;
+          if (kind > 4.5) p.xyz += back * (1.35 / max(.001,length(back)));
+          p.xyz += back * t;
+          p.xy += side * position.x * (1.-.85*t) * (thrown ? .085 : .18);
+        } else {
+          // Stones and javelins already have physical models.
+          p.xy += position.xy * (thrown ? 0. : .525);
+        }
+        gl_Position = projectionMatrix * p;
+      }`,
+    fragmentShader: `
+      varying vec3 local, tint;
+      void main() {
+        float r = length(local.xy);
+        vec3 ink = tint * .16;
+        if (local.z < .5) {
+          float ring = 1. - smoothstep(.018,.095,abs(r-.58));
+          gl_FragColor = vec4(mix(ink,tint,ring),.52*(1.-smoothstep(.28,.98,r))+.21*ring);
+        } else if (local.z < 1.5) {
+          float stripe = 1.-abs(local.x);
+          float fade = .5-.5*local.y;
+          gl_FragColor = vec4(mix(tint,vec3(1.),.76*stripe*stripe),stripe*fade*.95);
+        } else {
+          float core = 1.-smoothstep(.12,.265,r);
+          float rim = smoothstep(.30,.38,r)*(1.-smoothstep(.40,.465,r));
+          float halo = 1.-smoothstep(.40,1.,r);
+          vec2 star = abs(local.xy);
+          float glint = (1.-smoothstep(0.,.038,min(star.x,star.y))) * (1.-smoothstep(.14,.73,r));
+          vec3 rgb = mix(mix(tint,vec3(1.),core),ink,rim);
+          float alpha = mix(halo*halo*.59,1.,1.-smoothstep(.39,.44,r));
+          gl_FragColor = vec4(mix(rgb,vec3(1.),glint),max(alpha,glint));
+        }
+      }`
+  });
+  const mesh = new THREE.Mesh(geometry(128), material);
+  mesh.frustumCulled = mesh.visible = false;
+  mesh.renderOrder = 5;
+  scene.add(mesh);
+  let count = 0;
+  return {
+    add(s, total) {
+      // Grow before writing the first instance so a second boss can't cause
+      // invisible shots. Dispose the old buffers, keeping the shader warm.
+      if (!count && total > mesh.geometry.attributes.centerFloor.count) {
+        mesh.geometry.dispose();
+        mesh.geometry = geometry(2 ** Math.ceil(Math.log2(total)));
+      }
+      const { centerFloor, tailKind } = mesh.geometry.attributes, p = s.pos, v = s.vel;
+      const trail = Math.min(s.age, s.fx > 3 ? .055 : .092);
+      centerFloor.setXYZW(count, p.x, p.y, p.z, GH(p.x, p.z));
+      tailKind.setXYZW(count++, v.x * trail, v.y * trail, v.z * trail, s.fx);
+    },
+    flush() {
+      mesh.visible = count > 0 || Preload.entering;
+      mesh.geometry.instanceCount = count;
+      if (count) {
+        uploadParticles(mesh.geometry.attributes.centerFloor, count);
+        uploadParticles(mesh.geometry.attributes.tailKind, count);
+        count = 0;
+      }
+    },
+    clear() { count = mesh.geometry.instanceCount = 0; mesh.visible = false; }
+  };
+})();
+
+function thrownMesh(stone) {
+  if (stone) {
+    const rock = mk(GEOS.thrownStone || (GEOS.thrownStone = new THREE.DodecahedronGeometry(.119, 0)), mat(0x978370, { rough: 1 }));
+    rock.scale.set(.84, 1.08, .88);
+    return rock;
+  }
+  // The tip is the hit position. orientTo points local +Y along velocity.
+  const spear = new THREE.Group();
+  spear.add(mk(cyl(.022, .017, 1.22, 7), mat(0xb37b45), 0, -.78),
+    mk(cone(.066, .22, 5), mat(0xdce3ec, { metal: 1 }), 0, -.11),
+    mk(cyl(.037, .025, .12, 7), mat(0xffcf76), 0, -.255),
+    mk(cyl(.029, .029, .24, 7), mat(0x682e20), 0, -.8));
+  return spear;
+}
 const Shots = {
   map: new Map(),
   spawn(e) {
+    const fx = e.type === 'spark' ? (e.pattern === 'spiral' ? 1 : e.pattern === 'fan' ? 2 : e.pattern === 'pulse' ? 3 : 0)
+      : e.thrown && e.type === 'boulder' ? 4 : e.thrown && e.type === 'arrow' ? 5 : 0;
+    if (this.map.has(e.id)) this.drop(e.id);
+    if (fx) {
+      const mesh = fx > 3 ? thrownMesh(fx === 4) : null;
+      const s = { id: e.id, type: e.type, fx, mesh, pos: new V3(e.x, e.y, e.z), vel: new V3(e.vx, e.vy, e.vz), g: e.g || 0, age: 0, life: e.life || 5 };
+      if (mesh) { scene.add(mesh); this.orient(s); }
+      this.map.set(e.id, s);
+      return;
+    }
     let mesh;
     if (e.type === 'arrow' || e.type === 'bolt') mesh = arrowMesh(e.type === 'bolt');
     else if (e.type === 'ball') { mesh = new THREE.Group(); mesh.add(mk(sph(0.03, 6), mat(0x2a2a2e))); const tr = mk(cyl(0.01, 0.01, 1.2, 4), new THREE.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: 0.35 })); tr.rotation.x = Math.PI / 2; tr.position.z = -0.6; mesh.add(tr); }
@@ -174,17 +301,27 @@ const Shots = {
   orient(s) { orientTo(s.mesh, s.pos, _pa2.copy(s.pos).add(s.vel), UP); },
   step(dt) {
     for (const s of this.map.values()) {
-      s.vel.y -= s.g * dt; s.pos.addScaledVector(s.vel, dt); s.age += dt; this.orient(s); if (s.fire && Math.random() < 0.7) FXS.spawn(s.pos.clone(), rand(-0.2, 0.2), rand(0.2, 0.6), rand(-0.2, 0.2), pick([0xff7a20, 0xffb040]), rand(0.25, 0.45));
+      s.vel.y -= s.g * dt; s.pos.addScaledVector(s.vel, dt); s.age += dt;
+      if (s.fx) {
+        if (s.age >= s.life) { this.drop(s.id); continue; }
+        if (s.mesh) this.orient(s);
+        ShotBatch.add(s, this.map.size);
+        continue;
+      }
+      this.orient(s); if (s.fire && Math.random() < 0.7) FXS.spawn(s.pos.clone(), rand(-0.2, 0.2), rand(0.2, 0.6), rand(-0.2, 0.2), pick([0xff7a20, 0xffb040]), rand(0.25, 0.45));
       if (s.type === 'fire' && Math.random() < 0.9) FXB.spawn(s.pos, rand(-0.3, 0.3), rand(0, 0.5), rand(-0.3, 0.3), pick([0xff7a1a, 0xffa030, 0xff4a10]), rand(0.2, 0.45), -1);
       else if (s.type === 'ice') FXS.spawn(s.pos, rand(-0.2, 0.2), rand(-0.2, 0.2), rand(-0.2, 0.2), 0xbff0ff, 0.3);
       if (s.age > 5) this.drop(s.id);
     }
+    ShotBatch.flush();
     // arrows in the ground and walls go away after a minute, ones in shields and creatures after three; ones in players stay until pulled out
     this.sweep = (this.sweep || 0) + dt; if (this.sweep > 1) { this.sweep = 0; for (let i = G.stuck.length - 1; i >= 0; i--) { const m = G.stuck[i], u = m.userData, age = G.time - (u.born != null ? u.born : (u.born = G.time)); const pl = u.cid && Net.chars.get(u.cid), keep = pl && pl.look && !pl.look.sp && pl.c.alive && u.pid; if ((!m.parent || m.parent === scene) ? age > 60 : (!keep && age > 180)) { if (m.parent) m.parent.remove(m); G.stuck.splice(i, 1); } } }
   },
-  drop(id) { const s = this.map.get(id); if (!s) return; scene.remove(s.mesh); this.map.delete(id); },
+  drop(id) { const s = this.map.get(id); if (!s) return; if (s.mesh) scene.remove(s.mesh); this.map.delete(id); },
   hit(e) {
-    const s = this.map.get(e.id); if (!s) return; this.map.delete(e.id);
+    const s = this.map.get(e.id); if (!s) return;
+    if (s.fx) return this.drop(e.id);
+    this.map.delete(e.id);
     const dir = s.vel.clone().normalize();
     if (e.ice) { scene.remove(s.mesh); const p = new V3(e.x != null ? e.x : s.pos.x, e.y != null ? e.y : s.pos.y, e.z != null ? e.z : s.pos.z); SFX.frost(p); FXS.burst(p, 30, 3, 0xbff0ff, 0.5, 6); return; }
     if (e.gone) { scene.remove(s.mesh); return; }
@@ -197,7 +334,7 @@ const Shots = {
     }
     s.pos.set(e.x, e.y, e.z); this.orient(s); SFX.thunk(s.pos); s.mesh.userData.born = G.time; G.stuck.push(s.mesh); trimStuck();
   },
-  clear() { for (const s of this.map.values()) scene.remove(s.mesh); this.map.clear(); }
+  clear() { for (const s of this.map.values()) if (s.mesh) scene.remove(s.mesh); this.map.clear(); ShotBatch.clear(); }
 };
 const _pa2 = new V3();
 function trimStuck() { while (G.stuck.length > 160) { const m = G.stuck.shift(); if (m.parent) m.parent.remove(m); } }
